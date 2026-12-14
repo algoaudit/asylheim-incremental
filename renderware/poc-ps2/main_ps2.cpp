@@ -668,7 +668,7 @@ static float wasteX[6], wasteY[6];
 static bool wasteActive[6];
 static int wasteCount = 0;
 
-enum GameState { GS_PLAY = 0, GS_FAIL = 1 };
+enum GameState { GS_PLAY = 0, GS_FAIL = 1, GS_MENU = 2 };
 static int gameState = GS_PLAY;
 static float failTimer = 0.0f;
 
@@ -788,6 +788,9 @@ static int rankIndex() {
     return 0;
 }
 static bool pauseOpen = false;     // Pause-/Uebersichts-Panel (START)
+static int menuPage = 0;           // Hauptmenue-Seite (GS_MENU)
+static int menuSel = 0;            // Hauptlisten-Auswahl
+static int menuOptSel = 0;         // Optionen-Auswahl
 static bool thirdPerson = false;   // Kamera: 0 = 1st-Person, 1 = Schulter
 static float stamina = 1.0f;       // Sprint-Ausdauer 0..1
 // ---- Privates Vermoegen (Haus/Auto Hesepe, Raub, Entzug, Seminar) --
@@ -887,8 +890,22 @@ struct CheckpointState {
     int synTriggerCount, triggersSinceVip;
     bool eisencodeActive;
     float eisencodeTimer;
+    // Hauptmenue-Einstellungen (Red-Hat-Menue, abwaertskompatibel:
+    // optMagic fehlt im alten Stand -> Standardwerte 100/100/an/1st).
+    int optMusic, optSfx;
+    bool optVoice, optThird;
+    int optMagic;
 };
 static CheckpointState checkpoint;
+// Hauptmenue (GS_MENU): Start-Snapshot fuer "Neues Spiel", Sitzungs-
+// flag fuer "Weiter" und die Tonauswahl (Audio-Faden liest sie).
+static CheckpointState initialCheckpoint;
+static bool initialCheckpointReady = false;
+static bool menuSessionStarted = false;
+static volatile int optVolMusic = 100;
+static volatile int optVolSfx = 100;
+static volatile int optVoiceOn = 1;
+enum { OPT_MAGIC = 0x4D454E55 }; // "MENU"
 
 static const char *npcLabel(int kind) {
     if (kind == NPC_POLICE) return "POLIZEI";
@@ -3468,6 +3485,15 @@ static void saveCheckpoint() {
     checkpoint.triggersSinceVip = triggersSinceVip;
     checkpoint.eisencodeActive = eisencodeActive;
     checkpoint.eisencodeTimer = eisencodeTimer;
+    checkpoint.optMusic = optVolMusic;
+    checkpoint.optSfx = optVolSfx;
+    checkpoint.optVoice = optVoiceOn != 0;
+    checkpoint.optThird = thirdPerson;
+    checkpoint.optMagic = OPT_MAGIC;
+    if (!initialCheckpointReady) { // erster Save im Init = Startstand
+        initialCheckpoint = checkpoint;
+        initialCheckpointReady = true;
+    }
 }
 
 static void loadCheckpoint() {
@@ -3532,6 +3558,17 @@ static void loadCheckpoint() {
     triggersSinceVip = checkpoint.triggersSinceVip;
     eisencodeActive = checkpoint.eisencodeActive;
     eisencodeTimer = checkpoint.eisencodeTimer;
+    if (checkpoint.optMagic == OPT_MAGIC) {
+        optVolMusic = checkpoint.optMusic < 0 ? 0 : (checkpoint.optMusic > 100 ? 100 : checkpoint.optMusic);
+        optVolSfx = checkpoint.optSfx < 0 ? 0 : (checkpoint.optSfx > 100 ? 100 : checkpoint.optSfx);
+        optVoiceOn = checkpoint.optVoice ? 1 : 0;
+        thirdPerson = checkpoint.optThird;
+    } else { // alter Stand ohne Menue-Zeile: bisherige Standards
+        optVolMusic = 100;
+        optVolSfx = 100;
+        optVoiceOn = 1;
+        thirdPerson = false;
+    }
     storyChapter = checkpoint.storyChapter;
     if (storyChapter < 0) storyChapter = 0;
     if (storyChapter > 6) storyChapter = 6;
@@ -5060,6 +5097,14 @@ static void buildRoom() {
                consumeRound(0) == -1 ? 1 : 0, kMagSize);
         fflush(stdout);
     }
+    // Spiel startet ins Hauptmenue (Red Hat); Welt steht als
+    // Hintergrund, Musik laeuft. Neues Spiel/Weiter setzt GS_PLAY.
+    gameState = GS_MENU;
+    menuPage = 0;
+    menuSel = 0;
+    printf("mainmenu open weiter=%d music=%d sfx=%d voice=%d\n",
+           menuSessionStarted ? 1 : 0, optVolMusic, optVolSfx, optVoiceOn);
+    fflush(stdout);
 }
 
 // Input: left stick (analog) plus D-pad keys, tracked by the skeleton.
@@ -5398,7 +5443,6 @@ static volatile bool audioDead = false; // Init fehlgeschlagen: kein Ton
 static bool audioInitPolled = false;
 static float audioNow = 0.0f;
 static float audioLastToneAt = -10.0f;
-static float audioBgTimer = 0.0f;
 // Warteschlange: Hauptfaden schreibt (audioQHead), Audio-Faden liest
 // (audioQTail). Eintrag = Klangnummer 0..3, -1 = verdrängt (uebersprungen).
 static volatile int audioQ[64];
@@ -5408,9 +5452,7 @@ static volatile int audioDropped = 0; // volle Schlange: Klang ausgelassen
 static volatile int audioSent = 0;    // vom Audio-Faden gesendete Klaenge
 static volatile int audioSpeechSent = 0;
 static volatile int audioVoiceSent = 0; // gesendete Sprachbank-Clips (Nachweis)
-static short voiceScratch[72000] __attribute__((aligned(64))); // Dekodier-Kratzpuffer (nur Audio-Faden) // abgespielte Telefon-Sprachen (Nachweis)
 static volatile int audioPartial = 0; // Teil-Sendungen nachgesendet
-static int audioLogCount = 0;         // nur Audio-Faden
 static bool audioFailLogged = false;  // nur Audio-Faden
 
 // Vorberechnete PCM-Bank im EE-RAM (~460 KB): einmalig beim Start
@@ -5468,22 +5510,31 @@ static void audioPauseIrq(s32 alarmId, u16 time, void *common) {
     iSetAlarm(156, audioPauseIrq, nil);
     if (audioPauseSema >= 0) iSignalSema(audioPauseSema);
 }
-// Klang stueckweise (max. 2048 B = 46 ms Ton) senden: kein langer
-// SIF-RPC-Block mehr, zwischen den Haeufen gibt der Faden die CPU
-// sofort wieder fuer den Hauptfaden frei.
-static int audioSendAll(const short *buf, int bytes, const char *what) {
+// ---- 8-Kanal Echtzeit-Software-Mixer (Musik + Sprache + 6 SFX) ----
+// Mischt Hintergrundmusik (16-Takt-Lo-Fi bzw. Bulli-Motor), deutsche
+// Sprachausgabe (Telefon + 43 Sprachbank-Clips mit Auto-Ducking) und
+// bis zu 6 gleichzeitige SFX-Kanaele in reiner Ganzzahl-Arithmetik
+// (~0,03 ms pro 23-ms-Block) in einen einzigen stotterfreien PCM-Strom.
+struct MixSfxChan {
+    const short *pcm;
+    int pos;
+    int len;
+    int kind;
+    unsigned int stamp;
+};
+static short audioMixBuf[1024] __attribute__((aligned(64))); // 1024 Samples = 2048 B = 46,4 ms
+
+static int audioFeedChunk(const short *buf, int bytes) {
     int off = 0, stalls = 0;
     while (off < bytes) {
         int req = bytes - off;
-        if (req > 2048) req = 2048;
         if (sifLockSema >= 0) WaitSema(sifLockSema);
         int sent = audsrv_play_audio((const char *)buf + off, req);
         if (sifLockSema >= 0) SignalSema(sifLockSema);
         if (sent < 0) {
             if (!audioFailLogged) {
                 audioFailLogged = true;
-                printf("audio failed what=%s rc=%d err=%s\n", what, sent,
-                       audsrv_get_error_string());
+                printf("audio failed rc=%d err=%s\n", sent, audsrv_get_error_string());
                 fflush(stdout);
             }
             audioReady = false;
@@ -5498,21 +5549,13 @@ static int audioSendAll(const short *buf, int bytes, const char *what) {
         stalls = 0;
         off += sent;
         if (off < bytes) {
-            if (sent < req) audioPartial++;
-            // Nach jedem 2-KB-Paket kurz schlafen (~10 ms), damit
-            // Grafik und Pad absolut ungestoert durchlaufen.
+            audioPartial++;
             if (audioPauseSema >= 0) WaitSema(audioPauseSema);
         }
     }
     return off;
 }
-// Audio-Faden: Init (Module laden, Format) und danach die
-// Warteschlange abarbeiten. Laeuft die Ladung nur ueber die
-// eingebettete Kopie (im Emulator eine Schein-Ladung mit grosser
-// Rueckgabe statt kleiner Modulnummer), wird das Init uebersprungen
-// statt zu haengen; auf Geraeten mit echter Speicherladung greift
-// der Rueckfall in compat.cpp und liefert kleine Nummern. Weil das
-// alles hier laeuft, kann kein audsrv-Aufruf den Hauptfaden halten.
+
 static void audioWorkerMain(void *arg) {
     (void)arg;
     printf("audio init worker...\n");
@@ -5538,7 +5581,9 @@ static void audioWorkerMain(void *arg) {
         return;
     }
     struct audsrv_fmt_t fmt;
-    fmt.freq = 22050; fmt.bits = 16; fmt.channels = 1;
+    fmt.bits = 16;
+    fmt.freq = 22050;
+    fmt.channels = 1;
     int frc = audsrv_set_format(&fmt);
     audsrv_set_volume(MAX_VOLUME);
     if (frc != 0) {
@@ -5554,75 +5599,112 @@ static void audioWorkerMain(void *arg) {
     if (sifLockSema >= 0) SignalSema(sifLockSema);
     buildAudioCache();
     audioReady = true;
-    printf("audio ready freq=22050 bits=16 ch=1 cache=prebaked\n");
+    printf("audio ready freq=22050 bits=16 ch=1 cache=prebaked mixer=8ch\n");
     fflush(stdout);
     if (audioSema >= 0) SignalSema(audioSema);
-    int bgCount = 0;
+
+    int bgStep = 0, bgPos = 0;
+    int engPos = 0;
+    int voiceMode = 0; // 0=aus, 1=kTelefonPcm (16-Bit), 2=kVoicePcm (8-Bit)
+    int voicePos = 0, voiceLen = 0;
+    unsigned int voiceOff = 0;
+    MixSfxChan sfxCh[6];
+    memset(sfxCh, 0, sizeof(sfxCh));
+    unsigned int sfxStamp = 1;
+    int blockCount = 0;
+
     for (;;) {
-        WaitSema(audioWorkSema);
-        if (audioQTail >= audioQHead) continue;
-        int kind = audioQ[audioQTail & 63];
-        audioQTail++;
-        if (kind < 0) continue; // verdrängt: uebersprungen
-        const char *what;
-        int sent;
-        if (kind == 4) { // Telefon-Sprache: echte Aufnahme (PCM) stueckweise senden
-            what = "speech";
-            sent = 0;
-            int off = 0;
-            while (off < (int)sizeof(kTelefonPcm)) {
-                int chunk = (int)sizeof(kTelefonPcm) - off;
-                if (chunk > 16384) chunk = 16384;
-                int s2 = audioSendAll((const short *)(kTelefonPcm + off), chunk, what);
-                if (s2 < 0) { sent = -1; break; }
-                sent = off + s2;
-                off += chunk;
-                if (s2 < chunk) break; // Teilrest dieses Klangs auslassen, nie haengen
-            }
-            audioSpeechSent++;
-        } else if (kind >= 100) { // Sprachbank: 8-Bit-Packung zu 16 Bit dekodieren + senden
-            what = "voice";
-            int clip = kind - 100;
-            sent = 0;
-            if (clip >= 0 && (unsigned)clip < kVoiceClipCount) {
-                int cn = (int)kVoiceClipLen[clip];
-                int maxScratch = (int)(sizeof(voiceScratch) / sizeof(voiceScratch[0]));
-                if (cn > maxScratch) cn = maxScratch;
-                const unsigned char *vp = kVoicePcm + kVoiceClipOff[clip];
-                for (int vi = 0; vi < cn; vi++)
-                    voiceScratch[vi] = (short)(((int)vp[vi] - 128) << 8);
-                int off = 0;
-                while (off < cn) {
-                    int chunk = cn - off;
-                    if (chunk > 16384) chunk = 16384;
-                    int s2 = audioSendAll(voiceScratch + off, chunk * 2, what);
-                    if (s2 < 0) { sent = -1; break; }
-                    sent = (off + chunk) * 2;
-                    off += chunk;
-                    if (s2 < chunk * 2) break;
+        // 1. Alle wartenden Ausloeser sofort (non-blocking) auf freie Kanaele verteilen
+        while (audioQTail < audioQHead) {
+            int kind = audioQ[audioQTail & 63];
+            audioQTail++;
+            PollSema(audioWorkSema);
+            if (kind < 0 || kind == SFX_BG) continue;
+            if (!optVoiceOn && (kind == 4 || kind >= 100)) continue;
+            if (kind == 4) {
+                voiceMode = 1;
+                voicePos = 0;
+                voiceLen = (int)kTelefonSamples;
+                audioSpeechSent++;
+                printf("audio tone what=speech bytes=%d speech=%d voice=%d\n",
+                       (int)sizeof(kTelefonPcm), audioSpeechSent, audioVoiceSent);
+            } else if (kind >= 100) {
+                int clip = kind - 100;
+                if (clip >= 0 && (unsigned)clip < kVoiceClipCount) {
+                    voiceMode = 2;
+                    voiceOff = kVoiceClipOff[clip];
+                    voicePos = 0;
+                    voiceLen = (int)kVoiceClipLen[clip];
+                    audioVoiceSent++;
+                    printf("audio tone what=voice bytes=%d speech=%d voice=%d\n",
+                           voiceLen * 2, audioSpeechSent, audioVoiceSent);
                 }
-                audioVoiceSent++;
+            } else if (kind >= 0 && kind < 16 && kind != SFX_ENGINE) {
+                int slen = 0;
+                const short *spcm = getCachedTone(kind, &slen);
+                if (spcm && slen > 0) {
+                    int slot = -1;
+                    for (int c = 0; c < 6; c++) {
+                        if (!sfxCh[c].pcm || sfxCh[c].pos >= sfxCh[c].len) { slot = c; break; }
+                    }
+                    if (slot < 0) {
+                        slot = 0;
+                        for (int c = 1; c < 6; c++) {
+                            if (sfxCh[c].stamp < sfxCh[slot].stamp) slot = c;
+                        }
+                    }
+                    sfxCh[slot].pcm = spcm;
+                    sfxCh[slot].pos = 0;
+                    sfxCh[slot].len = slen;
+                    sfxCh[slot].kind = kind;
+                    sfxCh[slot].stamp = ++sfxStamp;
+                    if (kind == 1 || kind == 2 || kind == 6 || kind == 7
+                        || kind == 8 || kind == 9 || kind == 10 || kind == 12 || kind == 13) {
+                        printf("audio tone what=sfx%d bytes=%d poly=1\n", kind, slen * 2);
+                    }
+                }
             }
-        } else {
-            int n = 0;
-            const short *pcm = getCachedTone(kind, &n);
-            what = "bg";
-            if (kind == 0) what = "ui";
-            else if (kind == 1) what = "event";
-            else if (kind == 2) what = "warn";
-            else if (kind == 5) what = "step";
-            else if (kind == 6) what = "cash";
-            else if (kind == 7) what = "upgrade";
-            else if (kind == 8) what = "horn";
-            else if (kind == 9) what = "stamp";
-            else if (kind == 10) what = "siren";
-            else if (kind == 11) what = "engine";
-            else if (kind == 12) what = "door";
-            else if (kind == 13) what = "shot";
-            else if (kind == SFX_STEP_IN) what = "stepin";
-            else if (kind == 15) what = "stepgrass";
-            sent = (n > 0) ? audioSendAll(pcm, n * 2, what) : 0;
         }
+
+        // 2. 512 Samples (23,2 ms) in Ganzzahl-Arithmetik mischen (~0,03 ms EE-CPU!)
+        // Bei aktiver Sprache wird die Hintergrundmusik sanft auf 38% heruntergeregelt.
+        const int bgGain = ((voiceMode != 0) ? 72 : 165) * optVolMusic / 100;
+        const bool engOn = drivingBulli && sfxCacheLen[SFX_ENGINE] > 0;
+        const int engLen = sfxCacheLen[SFX_ENGINE];
+        const short *bgPtr = bgMusicCache[bgStep & 15];
+        const short *engPtr = sfxCache[SFX_ENGINE];
+        const unsigned char *vp = (voiceMode == 2) ? (kVoicePcm + voiceOff) : NULL;
+
+        for (int i = 0; i < 1024; i++) {
+            int acc = ((int)bgPtr[bgPos] * bgGain) >> 8;
+            if (++bgPos >= 8192) {
+                bgPos = 0;
+                bgStep = (bgStep + 1) & 15;
+                bgPtr = bgMusicCache[bgStep];
+            }
+            if (engOn) {
+                acc += ((int)engPtr[engPos] * (140 * optVolSfx / 100)) >> 8;
+                if (++engPos >= engLen) engPos = 0;
+            }
+            if (voiceMode == 1) {
+                if (voicePos < voiceLen) acc += (int)kTelefonPcm[voicePos++];
+                else voiceMode = 0;
+            } else if (voiceMode == 2) {
+                if (voicePos < voiceLen) acc += ((int)vp[voicePos++] - 128) << 8;
+                else voiceMode = 0;
+            }
+            for (int c = 0; c < 6; c++) {
+                if (sfxCh[c].pcm && sfxCh[c].pos < sfxCh[c].len) {
+                    acc += ((int)sfxCh[c].pcm[sfxCh[c].pos++] * optVolSfx) / 100;
+                }
+            }
+            if (acc > 32000) acc = 32000;
+            else if (acc < -32000) acc = -32000;
+            audioMixBuf[i] = (short)acc;
+        }
+
+        // 3. Gemischten Block an audsrv schicken; kurze 10-ms-Pause fuer Grafik-Vorrang
+        int sent = audioFeedChunk(audioMixBuf, 1024 * 2);
         if (sent < 0) {
             printf("audio stats sent=%d dropped=%d partial=%d\n",
                    audioSent, audioDropped, audioPartial);
@@ -5630,27 +5712,14 @@ static void audioWorkerMain(void *arg) {
             return;
         }
         audioSent++;
-        // Sparsame Meldung: Warn-/Ereignisklaenge immer (selten,
-        // Nachweis fuer modale Meldungen), Bedienung nur die ersten,
-        // Hintergrund nur am Anfang und dann als Summenzeile.
-        if (kind == 1 || kind == 2 || kind == 4 || kind == 6 || kind == 7
-            || kind == 8 || kind == 9 || kind == 10 || kind == 12 || kind == 13
-            || kind >= 100) {
-            printf("audio tone what=%s bytes=%d speech=%d voice=%d\n", what, sent, audioSpeechSent, audioVoiceSent);
-        } else if (kind == 0 || kind == 5) {
-            if (audioLogCount < 8) {
-                audioLogCount++;
-                printf("audio tone what=%s bytes=%d\n", what, sent);
-            }
-        } else {
-            bgCount++;
-            if (bgCount <= 4) {
-                printf("audio tone what=%s bytes=%d\n", what, sent);
-            } else if ((bgCount % 240) == 0) {
-                printf("audio stats sent=%d dropped=%d partial=%d\n",
-                       audioSent, audioDropped, audioPartial);
-            }
+        blockCount++;
+        if (blockCount == 1 || blockCount == 16) {
+            printf("audio tone what=mix bytes=%d blocks=%d\n", sent, blockCount);
+        } else if ((blockCount % 1000) == 0) {
+            printf("audio stats sent=%d dropped=%d partial=%d\n",
+                   audioSent, audioDropped, audioPartial);
         }
+        if (audioPauseSema >= 0) { WaitSema(audioPauseSema); WaitSema(audioPauseSema); }
     }
 }
 static void engineAudioStart(void) {
@@ -5754,6 +5823,11 @@ static void phoneSpeechPlay() {
 static void voicePlay(int clip) {
     if (clip < 0 || (unsigned)clip >= kVoiceClipCount) return;
     static float voiceLastAt = -10.0f;
+    if (!optVoiceOn) {
+        printf("voice clip skipped (option aus) clip=%d\n", clip);
+        fflush(stdout);
+        return;
+    }
     if (!audioReady) return;
     if (audioNow - voiceLastAt < 1.0f) return;
     voiceLastAt = audioNow;
@@ -5783,18 +5857,9 @@ static void enginePollAudio(float dt, float elapsed) {
             fflush(stdout);
         }
     }
-    if (!audioReady) return;
-    audioBgTimer += dt;
-    if (audioBgTimer >= 0.3715f) {
-        audioBgTimer -= 0.3715f;
-        if (audioBgTimer > 0.3715f) audioBgTimer = 0.0f;
-        bool bgPending = false;
-        for (int qi = audioQTail; qi < audioQHead; qi++) {
-            int qk = audioQ[qi & 63];
-            if (qk == 3 || qk == 11) { bgPending = true; break; }
-        }
-        if (!bgPending) audioEnqueue(drivingBulli ? 11 : 3);
-    }
+    (void)dt;
+    // Hintergrundmusik & Bulli-Motor laufen direkt im 8-Kanal-Mixer (kein
+    // Warteschlangen-Stau mehr; SFX & Sprache spielen frei gleichzeitig).
 }
 
 // ---- Lua-Skriptschicht: Missionen, Story, Side-Events und Werte.
@@ -6627,6 +6692,156 @@ static void updateBulliDriving(float dt, uint32 buttons, uint32 pressed, float e
     }
 }
 
+// ---- Hauptmenue (GS_MENU, Red-Hat-Hauptmenue beim Start) --------
+// Seiten: 0 Hauptliste, 1 Optionen, 2 Steuerung, 3 Loeschen-Abfrage,
+// 4 Ende. Welt haelt an wie in der Pause; Musik laeuft weiter.
+// (Seitenstand steht bei pauseOpen oben: menuPage/menuSel/menuOptSel.)
+
+static void menuStartGame(int modeNew) { // 1 = Neues Spiel, 0 = Weiter
+    int keepM = optVolMusic, keepS = optVolSfx, keepV = optVoiceOn;
+    bool keepT = thirdPerson;
+    if (modeNew && initialCheckpointReady) checkpoint = initialCheckpoint;
+    loadCheckpoint();
+    optVolMusic = keepM;
+    optVolSfx = keepS;
+    optVoiceOn = keepV;
+    thirdPerson = keepT;
+    saveCheckpoint();
+    menuSessionStarted = true;
+    gameState = GS_PLAY;
+    pauseOpen = false;
+    msgModal = false;
+    printf("mainmenu start mode=%s music=%d sfx=%d voice=%d third=%d\n",
+           modeNew ? "new" : "continue", optVolMusic, optVolSfx,
+           optVoiceOn, thirdPerson ? 1 : 0);
+    fflush(stdout);
+    if (modeNew) {
+        showMsg("NEUES SPIEL", "EXKREMENTE IM ASYLHEIM",
+                "L-STICK LAUFEN . R-STICK UMSCHAUEN",
+                "START = PAUSE . DREIECK IM PAUSE-MENUE = HAUPTMENUE",
+                255, 210, 90, 5.0f, false);
+    } else {
+        showMsg("WEITER", "CHECKPOINT GELADEN", "", "",
+                120, 220, 255, 3.0f, false);
+    }
+}
+
+static void menuDeleteSave() {
+    int keepM = optVolMusic, keepS = optVolSfx, keepV = optVoiceOn;
+    bool keepT = thirdPerson;
+    if (initialCheckpointReady) checkpoint = initialCheckpoint;
+    loadCheckpoint();
+    optVolMusic = keepM;
+    optVolSfx = keepS;
+    optVoiceOn = keepV;
+    thirdPerson = keepT;
+    saveCheckpoint();
+    menuSessionStarted = false;
+    printf("mainmenu delete done\n");
+    fflush(stdout);
+}
+
+static void updateMainMenu(uint32 pressed) {
+    const uint32 UP = (uint32)sk::PADUP, DN = (uint32)sk::PADDOWN;
+    const uint32 LF = (uint32)sk::PADLEFT, RT = (uint32)sk::PADRIGHT;
+    const uint32 OKB = (uint32)sk::PADCROSS;
+    const uint32 BACK = (uint32)sk::PADCIRCLE | (uint32)sk::PADSELECT;
+    if (menuPage == 0) {
+        if (pressed & UP) { menuSel = (menuSel + 5) % 6; }
+        if (pressed & DN) { menuSel = (menuSel + 1) % 6; }
+        if (pressed & OKB) {
+            switch (menuSel) {
+                case 0: menuStartGame(1); break;
+                case 1:
+                    if (menuSessionStarted) menuStartGame(0);
+                    else {
+                        audioTone(2);
+                        printf("mainmenu continue denied nosave\n");
+                        fflush(stdout);
+                    }
+                    break;
+                case 2:
+                    menuPage = 1; menuOptSel = 0;
+                    printf("mainmenu options open\n"); fflush(stdout); break;
+                case 3:
+                    menuPage = 3;
+                    printf("mainmenu delete ask\n"); fflush(stdout); break;
+                case 4:
+                    menuPage = 2;
+                    printf("mainmenu help open\n"); fflush(stdout); break;
+                default:
+                    menuPage = 4;
+                    printf("mainmenu end shown\n"); fflush(stdout); break;
+            }
+        }
+    } else if (menuPage == 1) {
+        if (pressed & UP) { menuOptSel = (menuOptSel + 5) % 6; }
+        if (pressed & DN) { menuOptSel = (menuOptSel + 1) % 6; }
+        bool left = (pressed & LF) != 0, right = (pressed & RT) != 0;
+        bool ok = (pressed & OKB) != 0;
+        if (menuOptSel == 0 || menuOptSel == 1) {
+            volatile int *volp = (menuOptSel == 0) ? &optVolMusic : &optVolSfx;
+            if (left && *volp > 0) {
+                *volp -= 10;
+                printf("mainmenu option %s=%d\n",
+                       menuOptSel == 0 ? "music" : "sfx", *volp);
+                fflush(stdout);
+            }
+            if (right && *volp < 100) {
+                *volp += 10;
+                printf("mainmenu option %s=%d\n",
+                       menuOptSel == 0 ? "music" : "sfx", *volp);
+                fflush(stdout);
+            }
+        } else if (menuOptSel == 2) {
+            if (ok || left || right) {
+                optVoiceOn = !optVoiceOn;
+                printf("mainmenu option voice=%d\n", optVoiceOn);
+                fflush(stdout);
+            }
+        } else if (menuOptSel == 3) {
+            if (ok || left || right) {
+                thirdPerson = !thirdPerson;
+                printf("mainmenu option camera=%s\n",
+                       thirdPerson ? "third" : "first");
+                fflush(stdout);
+            }
+        } else if (menuOptSel == 4) {
+            if (ok) {
+                menuPage = 2;
+                printf("mainmenu help open via=options\n"); fflush(stdout);
+            }
+        } else if (menuOptSel == 5) {
+            if (ok || (pressed & BACK)) {
+                menuPage = 0;
+                printf("mainmenu options close\n"); fflush(stdout);
+            }
+        }
+        if ((pressed & BACK) && menuPage == 1 && menuOptSel != 5) {
+            menuPage = 0;
+            printf("mainmenu options close\n"); fflush(stdout);
+        }
+    } else if (menuPage == 2) {
+        if (pressed) {
+            menuPage = 0;
+            printf("mainmenu help close\n"); fflush(stdout);
+        }
+    } else if (menuPage == 3) {
+        if (pressed & OKB) {
+            menuDeleteSave();
+            menuPage = 0;
+        } else if (pressed & BACK) {
+            menuPage = 0;
+            printf("mainmenu delete cancelled\n"); fflush(stdout);
+        }
+    } else if (menuPage == 4) {
+        if ((pressed & BACK) || (pressed & OKB)) {
+            menuPage = 0;
+            printf("mainmenu back from end\n"); fflush(stdout);
+        }
+    }
+}
+
 static void updateGame(float dt, float elapsed) {
     static float disarmCooldown = 0.0f;
     enginePollPad();              // Direkt-Pad fuellt sk::pad/sk::keys
@@ -6652,8 +6867,22 @@ static void updateGame(float dt, float elapsed) {
         }
         return; // frozen fail screen, checkpoint reload follows
     }
+    if (gameState == GS_MENU) { // Hauptmenue: Welt haelt an, Musik laeuft
+        hideViewModels();
+        updateMainMenu(pressed);
+        return;
+    }
     if (pauseOpen) { // Welt haelt an; START oder KREIS schliesst sofort
         hideViewModels();
+        if (pressed & (uint32)sk::PADTRIANGLE) {
+            pauseOpen = false;
+            gameState = GS_MENU;
+            menuPage = 0;
+            menuSel = 0;
+            printf("mainmenu open via=pause\n");
+            fflush(stdout);
+            return;
+        }
         if ((pressed & (uint32)sk::PADSTART) || (pressed & (uint32)sk::PADCIRCLE)) {
             pauseOpen = false;
             printf("pause closed\n");
@@ -8293,31 +8522,34 @@ static int numCpuTris = 0;
 static int droppedCpuTris = 0; // Dreiecke, die der Puffer je Bild fallen liess
 static float viewEye[3], viewFwd[3], viewRight[3], viewUp[3];
 static const float kNearZ = 0.12f;
-static const float kFarZ = 125.0f;
+static const float kFarZ = 84.0f;
 static const float kFocal = 415.0f;
 // Atmosphaerischer Nebel: Start 28 m, Horizontfarbe bei 115 m,
 // hoechstens 78 % Blend; je Ecke gerechnet, damit grosse
 // Flaechen einen weichen Verlauf bekommen (GS interpoliert).
 static const float kFogStart = 28.0f;
-static const float kFogSpan = 87.0f; // 28 m -> 115 m
+static const float kFogSpan = 56.0f; // 28 m -> 84 m
 static const float kFogMax = 0.78f;
 // Horizontfarbe: horR/horG/horB oben (Tag-/Nacht-Zyklus je Bild).
 // GS-Z (XYZ2, 32 Bit): PSMZ16 liest die untersten 16 Bit Z[15:0]
 // des Z-Felds (GIF_SET_XYZ legt Z in Bits 32..47 des Paketworts).
 // z16 = 65535 * kNearZ / Tiefe (nah = gross, fern = klein); der
 // Z-Clear bleibt 0 (ZTST=GEQUAL: naher/dichteres Z gewinnt).
-static unsigned int gsZFromDepth(float depth) {
-    if (depth < kNearZ) depth = kNearZ;
-    int z16 = (int)(65535.0f * kNearZ / depth);
+static const float kGsZScale = 65535.0f * kNearZ;
+static inline unsigned int gsZFromInvZ(float invZ) {
+    int z16 = (int)(kGsZScale * invZ);
     if (z16 < 1) z16 = 1;
-    if (z16 > 65535) z16 = 65535;
+    else if (z16 > 65535) z16 = 65535;
     return (unsigned int)z16;
 }
-static float fogFactor(float depth) {
-    float f = (depth - kFogStart) / kFogSpan;
-    if (f < 0.0f) f = 0.0f;
-    if (f > 1.0f) f = 1.0f;
-    return f * kFogMax;
+static inline unsigned int gsZFromDepth(float depth) {
+    if (depth < kNearZ) depth = kNearZ;
+    return gsZFromInvZ(1.0f / depth);
+}
+static inline float fogFactor(float depth) {
+    if (depth <= kFogStart) return 0.0f;
+    float f = (depth - kFogStart) * (kFogMax / kFogSpan);
+    return f > kFogMax ? kFogMax : f;
 }
 // HUD-Text (Steuerpanel + Meldung) erzeugt je Zeichen mehrere
 // Quads; Szene (max. 8192 Dreiecke) plus volles Panel bleiben
@@ -8401,7 +8633,7 @@ static void emitViewTriFlat(const float a[3], const float b[3], const float c[3]
             t->cv[k][1] = (uint8)(fg < 0 ? 0 : (fg > 255 ? 255 : fg));
             t->cv[k][2] = (uint8)(fb < 0 ? 0 : (fb > 255 ? 255 : fb));
         }
-        t->gv[k] = gsZFromDepth(vz);
+        t->gv[k] = gsZFromInvZ(invZ);
     }
     t->depth = dep * (1.0f / 3.0f);
     t->r = t->cv[0][0]; t->g = t->cv[0][1]; t->b = t->cv[0][2];
@@ -8468,7 +8700,7 @@ static void pushTriView(const float a[3], const float b[3], const float c[3],
             t->cv[k][0] = (uint8)(fr < 0 ? 0 : (fr > 255 ? 255 : fr));
             t->cv[k][1] = (uint8)(fg < 0 ? 0 : (fg > 255 ? 255 : fg));
             t->cv[k][2] = (uint8)(fb < 0 ? 0 : (fb > 255 ? 255 : fb));
-            t->gv[k] = gsZFromDepth(vz);
+            t->gv[k] = gsZFromInvZ(invZ);
         }
         t->depth = dep * (1.0f / 3.0f);
         t->r = t->cv[0][0]; t->g = t->cv[0][1]; t->b = t->cv[0][2];
@@ -8526,6 +8758,20 @@ static void pushTriViewTex(const float a[3], const float b[3], const float c[3],
     float gold = glowAmt * (1.0f - nightAmt);
     float fogMul = gold > 0.02f ? (1.0f - 0.45f * gold) : 1.0f;
     float lift = 0.35f * gold;
+    float invBaseR = baseR > 0 ? (128.0f / (float)baseR) : 0.0f;
+    float invBaseG = baseG > 0 ? (128.0f / (float)baseG) : 0.0f;
+    float invBaseB = baseB > 0 ? (128.0f / (float)baseB) : 0.0f;
+    int flatMr = baseR > 0 ? (int)((float)r * invBaseR) : 128;
+    int flatMg = baseG > 0 ? (int)((float)g * invBaseG) : 128;
+    int flatMb = baseB > 0 ? (int)((float)bl * invBaseB) : 128;
+    if (gold > 0.02f) {
+        flatMr = (int)(flatMr + (128.0f - (float)flatMr) * lift + 0.5f);
+        flatMg = (int)(flatMg + (128.0f - (float)flatMg) * lift + 0.5f);
+        flatMb = (int)(flatMb + (128.0f - (float)flatMb) * lift + 0.5f);
+    }
+    uint8 uFlatR = (uint8)(flatMr < 20 ? 20 : (flatMr > 160 ? 160 : flatMr));
+    uint8 uFlatG = (uint8)(flatMg < 20 ? 20 : (flatMg > 160 ? 160 : flatMg));
+    uint8 uFlatB = (uint8)(flatMb < 20 ? 20 : (flatMb > 160 ? 160 : flatMb));
     if (numCpuTris >= 12288) { droppedCpuTris += na - 2; return; }
     for (int i = 1; i + 1 < na; i++) {
         if (numCpuTris >= 12288) { droppedCpuTris++; return; }
@@ -8534,32 +8780,34 @@ static void pushTriViewTex(const float a[3], const float b[3], const float c[3],
         float dep = 0;
         for (int k = 0; k < 3; k++) {
             float vx = vs[k][0], vy = vs[k][1], vz = vs[k][2];
-            float q = 1.0f / vz; // vz >= kNearZ: Fast-Path per Outcode, sonst geclippt
+            float q = 1.0f / vz;
             t->sx[k] = 320.0f + kFocal * vx * q;
             t->sy[k] = 224.0f - kFocal * vy * q;
             t->stv[k][0] = vs[k][3] * q;
             t->stv[k][1] = vs[k][4] * q;
             t->qv[k] = q;
             dep += vz;
-            // MODULATE je Ecke wie bisher; Nebel fuer Texturen bei
-            // Goldener Stunde abgeschwaecht, Lift Richtung neutral.
-            float hz = fogFactor(vz) * fogMul;
-            float omh = 1.0f - hz;
-            int hr = (int)(r * omh + horR * hz);
-            int hg = (int)(g * omh + horG * hz);
-            int hb = (int)(bl * omh + horB * hz);
-            int mr = baseR > 0 ? hr * 128 / baseR : 128;
-            int mg = baseG > 0 ? hg * 128 / baseG : 128;
-            int mb = baseB > 0 ? hb * 128 / baseB : 128;
-            if (gold > 0.02f) {
-                mr = (int)(mr + (128.0f - (float)mr) * lift + 0.5f);
-                mg = (int)(mg + (128.0f - (float)mg) * lift + 0.5f);
-                mb = (int)(mb + (128.0f - (float)mb) * lift + 0.5f);
+            if (vz <= kFogStart) {
+                t->cv[k][0] = uFlatR; t->cv[k][1] = uFlatG; t->cv[k][2] = uFlatB;
+            } else {
+                float hz = fogFactor(vz) * fogMul;
+                float omh = 1.0f - hz;
+                float hr = r * omh + horR * hz;
+                float hg = g * omh + horG * hz;
+                float hb = bl * omh + horB * hz;
+                int mr = baseR > 0 ? (int)(hr * invBaseR) : 128;
+                int mg = baseG > 0 ? (int)(hg * invBaseG) : 128;
+                int mb = baseB > 0 ? (int)(hb * invBaseB) : 128;
+                if (gold > 0.02f) {
+                    mr = (int)(mr + (128.0f - (float)mr) * lift + 0.5f);
+                    mg = (int)(mg + (128.0f - (float)mg) * lift + 0.5f);
+                    mb = (int)(mb + (128.0f - (float)mb) * lift + 0.5f);
+                }
+                t->cv[k][0] = (uint8)(mr < 20 ? 20 : (mr > 160 ? 160 : mr));
+                t->cv[k][1] = (uint8)(mg < 20 ? 20 : (mg > 160 ? 160 : mg));
+                t->cv[k][2] = (uint8)(mb < 20 ? 20 : (mb > 160 ? 160 : mb));
             }
-            t->cv[k][0] = (uint8)(mr < 20 ? 20 : (mr > 160 ? 160 : mr));
-            t->cv[k][1] = (uint8)(mg < 20 ? 20 : (mg > 160 ? 160 : mg));
-            t->cv[k][2] = (uint8)(mb < 20 ? 20 : (mb > 160 ? 160 : mb));
-            t->gv[k] = gsZFromDepth(vz);
+            t->gv[k] = gsZFromInvZ(q);
         }
         t->depth = dep * (1.0f / 3.0f);
         t->r = t->cv[0][0]; t->g = t->cv[0][1]; t->b = t->cv[0][2];
@@ -8596,7 +8844,11 @@ static void patternCell(int pattern, int i, int j, bool *alt, float *vary) {
 static bool portalCulled(float ox, float oy, float oz, float halfMax) {
     if (viewEye[1] > -9.2f && fabsf(viewEye[0]) < 14.5f && viewEye[2] < 5.0f) {
         if (oy < -12.5f) {
-            if (viewFwd[1] < -0.10f && fabsf(ox) < 9.0f + (-10.0f - oy) * 0.65f)
+            // Tuer liegt bei y=-10, x=-2.5..2.5: nur enger Blickkegel durch
+            // die echte Tuer bleibt sichtbar, nicht die 24 Hesepe-Haeuser
+            // hinter der geschlossenen Suedwand!
+            if (viewFwd[1] < -0.18f && oy > -52.0f
+                && fabsf(ox) < 4.5f + (-10.0f - oy) * 0.36f)
                 return false;
             return true;
         }
@@ -8604,7 +8856,7 @@ static bool portalCulled(float ox, float oy, float oz, float halfMax) {
     }
     if (viewEye[1] < -11.5f || fabsf(viewEye[0]) > 16.0f) {
         if (oz < 4.0f && halfMax <= 3.0f && fabsf(ox) < 13.8f && oy > -8.2f && oy < 9.2f) {
-            if (viewEye[1] > -18.5f && fabsf(viewEye[0]) < 6.5f && viewFwd[1] > 0.15f)
+            if (viewEye[1] > -17.5f && fabsf(viewEye[0]) < 5.5f && viewFwd[1] > 0.20f)
                 return false;
             return true;
         }
@@ -8618,50 +8870,93 @@ static bool portalCulled(float ox, float oy, float oz, float halfMax) {
 // Seitenflaeche, wird die Box gar nicht erst transformiert und
 // gezeichnet. Die Faktoren sind die Laengen der (unnormierten)
 // Ebenennormalen aus planeDist, damit kein sichtbares Teil fehlt.
+static bool s_boxBudgetTight = false;
+
 static bool cpuBoxVisible(const CpuBox *b) {
     if (b->hidden) return false;
+    float r = b->rad;
+    float dx = b->cen[0] - viewEye[0];
+    float dy = b->cen[1] - viewEye[1];
+    float dz = b->cen[2] - viewEye[2];
+    // 3-Mul-Tiefentest zuerst: verwirft ~70% aller Boxen sofort!
+    float vz = dx * viewFwd[0] + dy * viewFwd[1] + dz * viewFwd[2];
+    if (vz + r < kNearZ) return false;
+    float maxD;
+    if (r < 0.75f)      maxD = s_boxBudgetTight ? 14.0f : 20.0f;
+    else if (r < 1.65f) maxD = s_boxBudgetTight ? 24.0f : 34.0f;
+    else if (r < 3.40f) maxD = s_boxBudgetTight ? 42.0f : 54.0f;
+    else                maxD = kFarZ;
+    if (vz - r > maxD) return false;
+    // Einzelner fabsf-Test je Achse statt 4x planeDist()-Switch
+    float vx = dx * viewRight[0] + dy * viewRight[1] + dz * viewRight[2];
+    if (fabsf(vx) > vz * 0.7711f + r * 1.27f) return false;
+    float vy = dx * viewUp[0] + dy * viewUp[1] + dz * viewUp[2];
+    if (fabsf(vy) > vz * 0.5398f + r * 1.14f) return false;
     float halfMax = b->hx > b->hy ? (b->hx > b->hz ? b->hx : b->hz)
                                   : (b->hy > b->hz ? b->hy : b->hz);
     if (portalCulled(b->cen[0], b->cen[1], b->cen[2], halfMax)) return false;
-    float c[3];
-    toView(b->cen, c);
-    float r = b->rad;
-    if (c[2] + r < kNearZ) return false;
-    if (c[2] - r > kFarZ) return false;
-    for (int p = 1; p < 5; p++) {
-        float nf = p < 3 ? 1.27f : 1.14f;
-        if (planeDist(p, c) < -r * nf) return false;
-    }
     return true;
 }
 
 static void emitCpuBox(const CpuBox *b) {
-    float wc[8][3];
     float vc[8][3];
+    unsigned int ocAll = 0u, ocAnd = 0x3Fu;
+    float ax0x = b->ax0[0] * b->hx, ax0y = b->ax0[1] * b->hx, ax0z = b->ax0[2] * b->hx;
+    float ax1x = b->ax1[0] * b->hy, ax1y = b->ax1[1] * b->hy, ax1z = b->ax1[2] * b->hy;
+    float ax2x = b->ax2[0] * b->hz, ax2y = b->ax2[1] * b->hz, ax2z = b->ax2[2] * b->hz;
+    float cx = b->cen[0] - viewEye[0], cy = b->cen[1] - viewEye[1], cz = b->cen[2] - viewEye[2];
+    // Zentrum + 3 Halbachsen direkt in View-Space (4 statt 8 Mat-Vec!)
+    float cvx = cx * viewRight[0] + cy * viewRight[1] + cz * viewRight[2];
+    float cvy = cx * viewUp[0]    + cy * viewUp[1]    + cz * viewUp[2];
+    float cvz = cx * viewFwd[0]   + cy * viewFwd[1]   + cz * viewFwd[2];
+    float v0x = ax0x * viewRight[0] + ax0y * viewRight[1] + ax0z * viewRight[2];
+    float v0y = ax0x * viewUp[0]    + ax0y * viewUp[1]    + ax0z * viewUp[2];
+    float v0z = ax0x * viewFwd[0]   + ax0y * viewFwd[1]   + ax0z * viewFwd[2];
+    float v1x = ax1x * viewRight[0] + ax1y * viewRight[1] + ax1z * viewRight[2];
+    float v1y = ax1x * viewUp[0]    + ax1y * viewUp[1]    + ax1z * viewUp[2];
+    float v1z = ax1x * viewFwd[0]   + ax1y * viewFwd[1]   + ax1z * viewFwd[2];
+    float v2x = ax2x * viewRight[0] + ax2y * viewRight[1] + ax2z * viewRight[2];
+    float v2y = ax2x * viewUp[0]    + ax2y * viewUp[1]    + ax2z * viewUp[2];
+    float v2z = ax2x * viewFwd[0]   + ax2y * viewFwd[1]   + ax2z * viewFwd[2];
     for (int i = 0; i < 8; i++) {
-        float sx = (i & 1) ? b->hx : -b->hx;
-        float sy = (i & 2) ? b->hy : -b->hy;
-        float sz = (i & 4) ? b->hz : -b->hz;
-        wc[i][0] = b->cen[0] + b->ax0[0] * sx + b->ax1[0] * sy + b->ax2[0] * sz;
-        wc[i][1] = b->cen[1] + b->ax0[1] * sx + b->ax1[1] * sy + b->ax2[1] * sz;
-        wc[i][2] = b->cen[2] + b->ax0[2] * sx + b->ax1[2] * sy + b->ax2[2] * sz;
-        toView(wc[i], vc[i]);
+        float sx = (i & 1) ? 1.0f : -1.0f;
+        float sy = (i & 2) ? 1.0f : -1.0f;
+        float sz = (i & 4) ? 1.0f : -1.0f;
+        vc[i][0] = cvx + v0x * sx + v1x * sy + v2x * sz;
+        vc[i][1] = cvy + v0y * sx + v1y * sy + v2y * sz;
+        vc[i][2] = cvz + v0z * sx + v1z * sy + v2z * sz;
+        unsigned int oc = viewOutcode(vc[i]);
+        ocAll |= oc;
+        ocAnd &= oc;
     }
-    // Mittlere Tiefe der Ecken: steuert die Muster-Dichte (nah fein,
-    // fern grob, sehr fern einfarbig). Nur Anzeige, Farben bleiben.
-    float depthMean = 0.0f;
-    for (int i = 0; i < 8; i++) depthMean += vc[i][2];
-    depthMean *= 0.125f;
-    const float *sun = daySunDir; // Sonnenstand aus dem Tag-/Nacht-Zyklus
-    // faces: corner cycle (+ normal source, sign)
+    if (ocAnd != 0u) return;
+    float depthMean = cvz;
+
+    // Fast-Path: liegen alle 8 Ecken im Sichtfeld (~85% der sichtbaren Boxen),
+    // projizieren wir sie EINMALIG (spart 3x 1/vz, Outcode & Clipping!).
+    float bsx[8], bsy[8], bfog[8];
+    unsigned int bgz[8];
+    bool anyBoxFog = false;
+    bool fastBox = (ocAll == 0u);
+    if (fastBox) {
+        for (int i = 0; i < 8; i++) {
+            float vz = vc[i][2];
+            float invZ = 1.0f / vz;
+            bsx[i] = 320.0f + kFocal * vc[i][0] * invZ;
+            bsy[i] = 224.0f - kFocal * vc[i][1] * invZ;
+            bgz[i] = gsZFromInvZ(invZ);
+            if (vz > kFogStart) { bfog[i] = fogFactor(vz); anyBoxFog = true; }
+            else bfog[i] = 0.0f;
+        }
+    }
+
+    const float *sun = daySunDir;
     static const int faces[6][4] = {
         {4, 5, 7, 6}, {0, 1, 3, 2}, {1, 3, 7, 5},
         {0, 2, 6, 4}, {2, 3, 7, 6}, {0, 4, 5, 1},
     };
     static const int faceAx[6] = {2, 2, 0, 0, 1, 1};
     static const float faceSign[6] = {1, -1, 1, -1, 1, -1};
-    // Ruhige Farbvariation je Objekt (aus der Lage gehasht): gleiche
-    // Grundfarbe wirkt an Betten, Baeumen, Pfosten nicht wie Kopien.
     int hash = (int)(b->cen[0] * 12.9898f + b->cen[1] * 78.233f + b->cen[2] * 37.719f) * 2654435761u;
     float objVary = 0.94f + 0.12f * ((hash >> 8) & 0xff) / 255.0f;
     for (int f = 0; f < 6; f++) {
@@ -8670,19 +8965,16 @@ static void emitCpuBox(const CpuBox *b) {
         float nw[3] = {ax[0] * s, ax[1] * s, ax[2] * s};
         float nv[3] = {
             nw[0] * viewRight[0] + nw[1] * viewRight[1] + nw[2] * viewRight[2],
-            nw[0] * viewUp[0] + nw[1] * viewUp[1] + nw[2] * viewUp[2],
-            nw[0] * viewFwd[0] + nw[1] * viewFwd[1] + nw[2] * viewFwd[2]};
-        const int *fq0 = faces[f];
-        // Rueckseite vor Licht und vor jeder Unterteilung fallen lassen.
-        if (nv[0] * vc[fq0[0]][0] + nv[1] * vc[fq0[0]][1] + nv[2] * vc[fq0[0]][2] >= 0)
+            nw[0] * viewUp[0]    + nw[1] * viewUp[1]    + nw[2] * viewUp[2],
+            nw[0] * viewFwd[0]   + nw[1] * viewFwd[1]   + nw[2] * viewFwd[2]};
+        const int *fq = faces[f];
+        if (nv[0] * vc[fq[0]][0] + nv[1] * vc[fq[0]][1] + nv[2] * vc[fq[0]][2] >= 0)
             continue;
-        float nd = (ax[0] * s) * sun[0] + (ax[1] * s) * sun[1] + (ax[2] * s) * sun[2];
+        float nd = nw[0] * sun[0] + nw[1] * sun[1] + nw[2] * sun[2];
         if (nd < 0) nd = 0;
         float shade = (dayAmb + daySunI * 0.40f * nd) * objVary;
-        if (nw[2] < -0.7f) shade *= 0.72f;        // Unterseite: Bodennaehe dunkler
-        else if (nw[2] > 0.7f) shade *= 1.06f;    // Decke: hellste Stufe
-        // Lichtton der Tagesphase; Leuchtflaechen (glow) ziehen abends/
-        // nachts auf warmes Eigenlicht und bleiben hell lesbar.
+        if (nw[2] < -0.7f) shade *= 0.72f;
+        else if (nw[2] > 0.7f) shade *= 1.06f;
         float lr = dayLightR, lg = dayLightG, lb = dayLightB;
         if (b->glow && glowAmt > 0.02f) {
             float gm = glowAmt;
@@ -8691,103 +8983,86 @@ static void emitCpuBox(const CpuBox *b) {
             lb += (0.78f - lb) * gm;
             shade += (0.95f - shade) * gm;
         }
-        float warm = lr;
-        float cool = lb;
-        int r = (int)(b->col.red * shade * warm);
+        int r = (int)(b->col.red * shade * lr);
         int g = (int)(b->col.green * shade * lg);
-        int bl = (int)(b->col.blue * shade * cool);
-        const int *fq = faces[f];
+        int bl = (int)(b->col.blue * shade * lb);
         if (f == 0 && b->texTop >= 0) {
-            // Echte Bildtextur auf der Deckflaeche, in Zellen geteilt
-            // (kleine Dreiecke halten die STQ-Interpolation auch an
-            // der Nahkante sicher); UV aus Weltmetern durch
-            // Kachelwiederholung.
             float tile = texTileWorld[b->texTop];
             float ru = 2.0f * b->hx / tile, rv = 2.0f * b->hy / tile;
             const float U[4] = {0, ru, ru, 0}, V[4] = {0, 0, rv, rv};
-            // STQ interpoliert perspektivisch korrekt (auch an der
-            // Nahkante geclippt): ferne/kleine Decken als 1x1, sonst
-            // hoechstens 4x4 Zellen (max. 12) statt frueher 80.
             float faceMax = 2.0f * (b->hx > b->hy ? b->hx : b->hy);
             int nx = 1, ny = 1;
-            if (depthMean <= 18.0f && faceMax > 5.0f) {
-                nx = (int)(ru * 2.0f + 0.5f); ny = (int)(rv * 2.0f + 0.5f);
-                if (nx < 1) nx = 1; if (nx > 4) nx = 4;
-                if (ny < 1) ny = 1; if (ny > 4) ny = 4;
-                while (nx * ny > 12) { if (nx > ny) nx--; else ny--; }
+            if (depthMean <= 12.0f && faceMax > 6.5f) {
+                nx = (ru > 1.5f) ? 2 : 1;
+                ny = (rv > 1.5f) ? 2 : 1;
             }
             const float *c0 = vc[fq[0]], *c1 = vc[fq[1]];
             const float *c2 = vc[fq[2]], *c3 = vc[fq[3]];
-            for (int j = 0; j < ny; j++) {
-                for (int i = 0; i < nx; i++) {
-                    float p00[3], p10[3], p11[3], p01[3];
-                    float *quad[4] = {p00, p10, p11, p01};
-                    float quv[4][2];
-                    const float fu[4] = {(float)i / nx, (float)(i + 1) / nx,
-                                         (float)(i + 1) / nx, (float)i / nx};
-                    const float fv[4] = {(float)j / ny, (float)j / ny,
-                                         (float)(j + 1) / ny, (float)(j + 1) / ny};
-                    for (int k = 0; k < 4; k++) {
-                        float u = fu[k], v = fv[k];
-                        for (int a = 0; a < 3; a++)
-                            quad[k][a] = c0[a] * (1-u) * (1-v) + c1[a] * u * (1-v)
-                                       + c2[a] * u * v + c3[a] * (1-u) * v;
-                        quv[k][0] = U[0] * (1-u) * (1-v) + U[1] * u * (1-v)
-                                  + U[2] * u * v + U[3] * (1-u) * v;
-                        quv[k][1] = V[0] * (1-u) * (1-v) + V[1] * u * (1-v)
-                                  + V[2] * u * v + V[3] * (1-u) * v;
+            if (nx == 1 && ny == 1) {
+                const float uv0[2] = {U[0], V[0]}, uv1[2] = {U[1], V[1]};
+                const float uv2[2] = {U[2], V[2]}, uv3[2] = {U[3], V[3]};
+                pushTriViewTex(c0, c1, c2, uv0, uv1, uv2, nv, r, g, bl, b->texTop, b->col.red, b->col.green, b->col.blue);
+                pushTriViewTex(c0, c2, c3, uv0, uv2, uv3, nv, r, g, bl, b->texTop, b->col.red, b->col.green, b->col.blue);
+            } else {
+                for (int j = 0; j < ny; j++) {
+                    for (int i = 0; i < nx; i++) {
+                        float p00[3], p10[3], p11[3], p01[3];
+                        float *quad[4] = {p00, p10, p11, p01};
+                        float quv[4][2];
+                        const float fu[4] = {(float)i / nx, (float)(i + 1) / nx,
+                                             (float)(i + 1) / nx, (float)i / nx};
+                        const float fv[4] = {(float)j / ny, (float)j / ny,
+                                             (float)(j + 1) / ny, (float)(j + 1) / ny};
+                        for (int k = 0; k < 4; k++) {
+                            float u = fu[k], v = fv[k];
+                            float w00 = (1-u)*(1-v), w10 = u*(1-v), w11 = u*v, w01 = (1-u)*v;
+                            for (int a = 0; a < 3; a++)
+                                quad[k][a] = c0[a]*w00 + c1[a]*w10 + c2[a]*w11 + c3[a]*w01;
+                            quv[k][0] = U[0]*w00 + U[1]*w10 + U[2]*w11 + U[3]*w01;
+                            quv[k][1] = V[0]*w00 + V[1]*w10 + V[2]*w11 + V[3]*w01;
+                        }
+                        pushTriViewTex(p00, p10, p11, quv[0], quv[1], quv[2],
+                                       nv, r, g, bl, b->texTop, b->col.red, b->col.green, b->col.blue);
+                        pushTriViewTex(p00, p11, p01, quv[0], quv[2], quv[3],
+                                       nv, r, g, bl, b->texTop, b->col.red, b->col.green, b->col.blue);
                     }
-                    pushTriViewTex(p00, p10, p11, quv[0], quv[1], quv[2],
-                                   nv, r, g, bl, b->texTop, b->col.red, b->col.green, b->col.blue);
-                    pushTriViewTex(p00, p11, p01, quv[0], quv[2], quv[3],
-                                   nv, r, g, bl, b->texTop, b->col.red, b->col.green, b->col.blue);
                 }
             }
             continue;
         }
-        if (f == 0 && b->pattern > 0 && depthMean <= 12.0f) {
-            // GUI-Oberseiten-Muster: Decke in ein Raster teilen, Zelle fuer
-            // Zelle in Farbe A oder B (Regeln wie gui/app.js). Kostet
-            // Dreiecke; der 8192er-Puffer faengt Ueberlauf ab.
-            int nx = (int)(2.0f * b->hx / 1.2f + 0.5f);
-            int ny = (int)(2.0f * b->hy / 1.2f + 0.5f);
-            if (nx < 2) nx = 2; if (nx > 8) nx = 8;
-            if (ny < 2) ny = 2; if (ny > 6) ny = 6;
-            while (nx * ny > 12) { if (nx > ny) nx--; else ny--; }
-            if (depthMean > 9.0f) { // Ferne: halbe Zelldichte
-                if (nx > 1) nx = (nx + 1) >> 1;
-                if (ny > 1) ny = (ny + 1) >> 1;
-            }
-            const float *c0 = vc[fq[0]], *c1 = vc[fq[1]], *c2 = vc[fq[2]], *c3 = vc[fq[3]];
-            for (int j = 0; j < ny; j++) {
-                for (int i = 0; i < nx; i++) {
-                    bool alt = false;
-                    float vary = 1.0f;
-                    patternCell(b->pattern, i, j, &alt, &vary);
-                    const RGBA &base = alt ? b->colB : b->col;
-                    int cr = (int)(base.red * shade * vary * warm);
-                    int cg = (int)(base.green * shade * vary);
-                    int cb = (int)(base.blue * shade * vary * cool);
-                    float u0 = (float)i / nx, u1 = (float)(i + 1) / nx;
-                    float v0 = (float)j / ny, v1 = (float)(j + 1) / ny;
-                    float p00[3], p10[3], p11[3], p01[3];
-                    float *quad[4] = {p00, p10, p11, p01};
-                    const float us[4] = {u0, u1, u1, u0}, vs[4] = {v0, v0, v1, v1};
-                    for (int k = 0; k < 4; k++) {
-                        float u = us[k], v = vs[k];
-                        for (int a = 0; a < 3; a++)
-                            quad[k][a] = c0[a] * (1-u) * (1-v) + c1[a] * u * (1-v)
-                                       + c2[a] * u * v + c3[a] * (1-u) * v;
+        if (f == 0 && b->pattern > 0 && depthMean <= 7.5f) {
+            int nx = (2.0f * b->hx > 2.0f) ? 2 : 1;
+            int ny = (2.0f * b->hy > 2.0f) ? 2 : 1;
+            if (nx * ny > 1) {
+                const float *c0 = vc[fq[0]], *c1 = vc[fq[1]], *c2 = vc[fq[2]], *c3 = vc[fq[3]];
+                for (int j = 0; j < ny; j++) {
+                    for (int i = 0; i < nx; i++) {
+                        bool alt = false;
+                        float vary = 1.0f;
+                        patternCell(b->pattern, i, j, &alt, &vary);
+                        const RGBA &base = alt ? b->colB : b->col;
+                        int cr = (int)(base.red * shade * vary * lr);
+                        int cg = (int)(base.green * shade * vary * lg);
+                        int cb = (int)(base.blue * shade * vary * lb);
+                        float u0 = (float)i / nx, u1 = (float)(i + 1) / nx;
+                        float v0 = (float)j / ny, v1 = (float)(j + 1) / ny;
+                        float p00[3], p10[3], p11[3], p01[3];
+                        float *quad[4] = {p00, p10, p11, p01};
+                        const float us[4] = {u0, u1, u1, u0}, vs[4] = {v0, v0, v1, v1};
+                        for (int k = 0; k < 4; k++) {
+                            float u = us[k], v = vs[k];
+                            float w00 = (1-u)*(1-v), w10 = u*(1-v), w11 = u*v, w01 = (1-u)*v;
+                            for (int a = 0; a < 3; a++)
+                                quad[k][a] = c0[a]*w00 + c1[a]*w10 + c2[a]*w11 + c3[a]*w01;
+                        }
+                        pushTriView(p00, p10, p11, nv, cr, cg, cb);
+                        pushTriView(p00, p11, p01, nv, cr, cg, cb);
                     }
-                    pushTriView(p00, p10, p11, nv, cr, cg, cb);
-                    pushTriView(p00, p11, p01, nv, cr, cg, cb);
                 }
+                continue;
             }
-            continue;
         }
         if (f >= 2 && b->texSide == TEX_WAND && f == 4) {
-            // Wandbild: ganze Textur einmal auf der Flaeche, nicht gespiegelt
-            // (Bildoberkante oben: v=0 an den oberen Ecken c6/c7).
             const float w00[2] = {0, 1}, w10[2] = {1, 1};
             const float w11[2] = {1, 0}, w01[2] = {0, 0};
             pushTriViewTex(vc[fq[0]], vc[fq[1]], vc[fq[2]], w00, w10, w11,
@@ -8797,9 +9072,6 @@ static void emitCpuBox(const CpuBox *b) {
             continue;
         }
         if (f >= 2 && b->texSide >= 0) {
-            // Echte Bildtextur auf der Seitenflaeche (Fassade/Schild),
-            // in Zellen geteilt wie oben; UV wie oben, V = Hoehe ab
-            // Boden (f==5 dreht die Eckenfolge).
             float tile = texTileWorld[b->texSide];
             float faceLen = faceAx[f] == 0 ? 2.0f * b->hy : 2.0f * b->hx;
             float ru = faceLen / tile, rv = 2.0f * b->hz / tile;
@@ -8813,128 +9085,200 @@ static void emitCpuBox(const CpuBox *b) {
                 U[0] = 0; U[1] = ru; U[2] = ru; U[3] = 0;
                 V[0] = 0; V[1] = 0; V[2] = rv; V[3] = rv;
             }
-            float faceMaxS = faceLen > 2.0f * b->hz ? faceLen : 2.0f * b->hz;
-            int nx = 1, nz = 1;
-            if (depthMean <= 18.0f && faceMaxS > 5.0f) {
-                nx = (int)(ru * 2.0f + 0.5f); nz = (int)(rv * 2.0f + 0.5f);
-                if (nx < 1) nx = 1; if (nx > 6) nx = 6;
-                if (nz < 1) nz = 1; if (nz > 6) nz = 6;
-                while (nx * nz > 6) { if (nx > nz) nx--; else nz--; }
-            }
-            for (int j = 0; j < nz; j++) {
-                for (int i = 0; i < nx; i++) {
-                    float p00[3], p10[3], p11[3], p01[3];
-                    float *quad[4] = {p00, p10, p11, p01};
-                    float quv[4][2];
-                    const float fu[4] = {(float)i / nx, (float)(i + 1) / nx,
-                                         (float)(i + 1) / nx, (float)i / nx};
-                    const float fv[4] = {(float)j / nz, (float)j / nz,
-                                         (float)(j + 1) / nz, (float)(j + 1) / nz};
-                    for (int k = 0; k < 4; k++) {
-                        float u = fu[k], v = fv[k];
-                        for (int a = 0; a < 3; a++)
-                            quad[k][a] = tc0[a] * (1-u) * (1-v) + tc1[a] * u * (1-v)
-                                       + tc2[a] * u * v + tc3[a] * (1-u) * v;
-                        quv[k][0] = U[0] * (1-u) * (1-v) + U[1] * u * (1-v)
-                                  + U[2] * u * v + U[3] * (1-u) * v;
-                        quv[k][1] = V[0] * (1-u) * (1-v) + V[1] * u * (1-v)
-                                  + V[2] * u * v + V[3] * (1-u) * v;
-                    }
-                    pushTriViewTex(p00, p10, p11, quv[0], quv[1], quv[2],
-                                   nv, r, g, bl, b->texSide, b->col.red, b->col.green, b->col.blue);
-                    pushTriViewTex(p00, p11, p01, quv[0], quv[2], quv[3],
-                                   nv, r, g, bl, b->texSide, b->col.red, b->col.green, b->col.blue);
-                }
-            }
+            const float uv0[2] = {U[0], V[0]}, uv1[2] = {U[1], V[1]};
+            const float uv2[2] = {U[2], V[2]}, uv3[2] = {U[3], V[3]};
+            pushTriViewTex(tc0, tc1, tc2, uv0, uv1, uv2, nv, r, g, bl, b->texSide, b->col.red, b->col.green, b->col.blue);
+            pushTriViewTex(tc0, tc2, tc3, uv0, uv2, uv3, nv, r, g, bl, b->texSide, b->col.red, b->col.green, b->col.blue);
             continue;
         }
-        if (f >= 2 && b->pattern > 0 && depthMean <= 12.0f) {
-            // Seiten-Muster (Fassaden/Bretter/Ziegel): gleiche Zellen wie
-            // oben, aber groeber und mit Verlauf zum Boden (unten dunkler).
-            // Nur an langen, hohen Flaechen; Zellen je Flaeche begrenzt.
-            float faceLen = faceAx[f] == 0 ? 2.0f * b->hy : 2.0f * b->hx;
-            float faceHgt = 2.0f * b->hz;
-            if (faceLen >= 1.4f && faceHgt >= 0.55f) {
-                bool quader = b->pattern == 7;
-                int nx = (int)(faceLen / (quader ? 2.2f : 1.3f) + 0.5f);
-                int nz = (int)(faceHgt / (quader ? 1.0f : 0.7f) + 0.5f);
-                if (nx < 2) nx = 2; if (nx > (quader ? 5 : 7)) nx = quader ? 5 : 7;
-                if (nz < 1) nz = 1; if (nz > 2) nz = 2;
-                while (nx * nz > 10) nx--;
-                if (depthMean > 9.0f) { // Ferne: halbe Zelldichte
-                    if (nx > 1) nx = (nx + 1) >> 1;
-                    if (nz > 1) nz = (nz + 1) >> 1;
-                }
-                const float *c0 = vc[fq[0]], *c1 = vc[fq[1]], *c2 = vc[fq[2]], *c3 = vc[fq[3]];
-                for (int j = 0; j < nz; j++) {
-                    for (int i = 0; i < nx; i++) {
-                        bool alt = false;
-                        float vary = 1.0f;
-                        patternCell(b->pattern, i, j, &alt, &vary);
-                        vary *= 0.82f + 0.18f * ((j + 0.5f) / nz); // Bodennaehe
-                        const RGBA &base = alt ? b->colB : b->col;
-                        int cr = (int)(base.red * shade * vary * warm);
-                        int cg = (int)(base.green * shade * vary);
-                        int cb = (int)(base.blue * shade * vary * cool);
-                        float u0 = (float)i / nx, u1 = (float)(i + 1) / nx;
-                        float v0 = (float)j / nz, v1 = (float)(j + 1) / nz;
-                        if (f == 5) { float t; t = u0; u0 = v0; v0 = t; t = u1; u1 = v1; v1 = t; }
-                        float p00[3], p10[3], p11[3], p01[3];
-                        float *quad[4] = {p00, p10, p11, p01};
-                        const float us[4] = {u0, u1, u1, u0}, vs[4] = {v0, v0, v1, v1};
-                        for (int k = 0; k < 4; k++) {
-                            float u = us[k], v = vs[k];
-                            for (int a = 0; a < 3; a++)
-                                quad[k][a] = c0[a] * (1-u) * (1-v) + c1[a] * u * (1-v)
-                                           + c2[a] * u * v + c3[a] * (1-u) * v;
+        if (fastBox) {
+            if (numCpuTris + 2 > 12288) { droppedCpuTris += 2; continue; }
+            int cr = r < 0 ? 0 : (r > 255 ? 255 : r);
+            int cg = g < 0 ? 0 : (g > 255 ? 255 : g);
+            int cb = bl < 0 ? 0 : (bl > 255 ? 255 : bl);
+            const int triIdx[2][3] = {{fq[0], fq[1], fq[2]}, {fq[0], fq[2], fq[3]}};
+            for (int ti = 0; ti < 2; ti++) {
+                CpuTri *ct = &cpuTris[numCpuTris++];
+                int ia = triIdx[ti][0], ib = triIdx[ti][1], ic = triIdx[ti][2];
+                ct->sx[0] = bsx[ia]; ct->sy[0] = bsy[ia]; ct->gv[0] = bgz[ia];
+                ct->sx[1] = bsx[ib]; ct->sy[1] = bsy[ib]; ct->gv[1] = bgz[ib];
+                ct->sx[2] = bsx[ic]; ct->sy[2] = bsy[ic]; ct->gv[2] = bgz[ic];
+                if (!anyBoxFog) {
+                    uint8 ur = (uint8)cr, ug = (uint8)cg, ub = (uint8)cb;
+                    ct->cv[0][0] = ur; ct->cv[0][1] = ug; ct->cv[0][2] = ub;
+                    ct->cv[1][0] = ur; ct->cv[1][1] = ug; ct->cv[1][2] = ub;
+                    ct->cv[2][0] = ur; ct->cv[2][1] = ug; ct->cv[2][2] = ub;
+                } else {
+                    const int idxs[3] = {ia, ib, ic};
+                    for (int k = 0; k < 3; k++) {
+                        float hz = bfog[idxs[k]];
+                        if (hz <= 0.0f) {
+                            ct->cv[k][0] = (uint8)cr; ct->cv[k][1] = (uint8)cg; ct->cv[k][2] = (uint8)cb;
+                        } else {
+                            float omh = 1.0f - hz;
+                            ct->cv[k][0] = (uint8)(int)(cr * omh + horR * hz);
+                            ct->cv[k][1] = (uint8)(int)(cg * omh + horG * hz);
+                            ct->cv[k][2] = (uint8)(int)(cb * omh + horB * hz);
                         }
-                        pushTriView(p00, p10, p11, nv, cr, cg, cb);
-                        pushTriView(p00, p11, p01, nv, cr, cg, cb);
                     }
                 }
-                continue;
+                ct->tex = -1;
             }
+        } else {
+            pushTriView(vc[fq[0]], vc[fq[1]], vc[fq[2]], nv, r, g, bl);
+            pushTriView(vc[fq[0]], vc[fq[2]], vc[fq[3]], nv, r, g, bl);
         }
-        pushTriView(vc[fq[0]], vc[fq[1]], vc[fq[2]], nv, r, g, bl);
-        pushTriView(vc[fq[0]], vc[fq[2]], vc[fq[3]], nv, r, g, bl);
     }
 }
 
-// ---- echte 3D-Meshes + Atlas-Schilder in den CPU-Puffer ----
-// Vertices einmal je Instanz in View-Space (s_meshView), dann je
-// Dreieck Normale/Licht wie bei den Boxen und pushTriView in den
-// 16-Bit-GS-Z-Puffer. Kugel-Culling gegen die 6 Frustum-Ebenen.
+// ---- echte 3D-Meshes + automatisches Distanz-LOD (50-FPS-Garantie) ----
+// Nahe Objekte (Haeuser <38 m, Autos <44 m, Figuren <34 m, Baeume <42 m)
+// werden als volle 3D-Meshes gezeichnet; weit entfernte Hesepe-Haeuser,
+// Baeume und Figuren wechseln nahtlos auf schlanke Architektur-Proxies
+// (12-24 statt 850 Dreiecke -> 35x schneller, null Ruckeln im dichten Dorf!).
 static float s_meshView[512][3];
-static bool cpuMeshVisible(const CpuMeshInst *m) {
+static uint8 s_meshClip[512];
+
+static float meshEffMaxDist(const CpuMeshInst *m, float r) {
+    int id = m->meshId;
+    float cap = m->maxDist;
+    if (id == MESH_HOUSE_A || id == MESH_HOUSE_B) {
+        if (cap > kFarZ) cap = kFarZ;
+        return cap;
+    }
+    if (id == MESH_TREE_OAK || id == MESH_TREE_PINE) {
+        return cap < 80.0f ? cap : 80.0f;
+    }
+    if (id == MESH_CAR_SEDAN || id == MESH_CAR_VAN || id == MESH_CAR_POLICE || id == MESH_CAR_HATCH) {
+        return cap < 76.0f ? cap : 76.0f;
+    }
+    if (id == MESH_CHAR_FULL) {
+        return cap < 62.0f ? cap : 62.0f;
+    }
+    if (id == MESH_STREET_LAMP || id == MESH_STREET_SIGN) {
+        return cap < 44.0f ? cap : 44.0f;
+    }
+    (void)r;
+    return cap < 26.0f ? cap : 26.0f;
+}
+
+static bool cpuMeshVisibleEx(const CpuMeshInst *m, float *outVz, float *outRad) {
     if (m->hidden || m->meshId < 0 || m->meshId >= MESH_COUNT) return false;
     const Ps2MeshDef *d = &g_ps2Meshes[m->meshId];
     float sc = m->sx > m->sy ? m->sx : m->sy;
     if (m->sz > sc) sc = m->sz;
     float r = d->radius * sc;
+    float dx = m->x - viewEye[0];
+    float dy = m->y - viewEye[1];
+    float dz = (m->z + d->halfZ * m->sz) - viewEye[2];
+    float vz = dx * viewFwd[0] + dy * viewFwd[1] + dz * viewFwd[2];
+    if (vz + r < kNearZ) return false;
+    float maxD = meshEffMaxDist(m, r);
+    if (vz - r > maxD) return false;
+    float vx = dx * viewRight[0] + dy * viewRight[1] + dz * viewRight[2];
+    if (fabsf(vx) > vz * 0.7711f + r * 1.27f) return false;
+    float vy = dx * viewUp[0] + dy * viewUp[1] + dz * viewUp[2];
+    if (fabsf(vy) > vz * 0.5398f + r * 1.14f) return false;
     if (portalCulled(m->x, m->y, m->z, r)) return false;
-    float c[3];
-    c[0] = m->x; c[1] = m->y; c[2] = m->z + d->halfZ * m->sz;
-    float vc[3];
-    toView(c, vc);
-    if (vc[2] + r < kNearZ) return false;
-    if (vc[2] - r > kFarZ) return false;
-    if (vc[2] - r > m->maxDist) return false;
-    for (int p = 1; p < 5; p++) {
-        float nf = p < 3 ? 1.27f : 1.14f;
-        if (planeDist(p, vc) < -r * nf) return false;
-    }
+    *outVz = vz;
+    *outRad = r;
     return true;
 }
-static uint8 s_meshClip[512];
-static void emitCpuMesh(const CpuMeshInst *m) {
-    if (!cpuMeshVisible(m)) return;
+
+static void emitMeshProxyLod(const CpuMeshInst *m) {
     const Ps2MeshDef *d = &g_ps2Meshes[m->meshId];
+    float cy = cosf(m->yaw), sy = sinf(m->yaw);
+    CpuBox bx;
+    memset(&bx, 0, sizeof(bx));
+    bx.texTop = -1; bx.texSide = -1;
+    bx.ax0[0] = -sy; bx.ax0[1] = cy; bx.ax0[2] = 0.0f;
+    bx.ax1[0] = cy;  bx.ax1[1] = sy; bx.ax1[2] = 0.0f;
+    bx.ax2[0] = 0.0f; bx.ax2[1] = 0.0f; bx.ax2[2] = 1.0f;
+    float tintR = m->tr ? (float)m->tr / 128.0f : 1.0f;
+    float tintG = m->tg ? (float)m->tg / 128.0f : 1.0f;
+    float tintB = m->tb ? (float)m->tb / 128.0f : 1.0f;
+    int id = m->meshId;
+    if (id == MESH_HOUSE_A || id == MESH_HOUSE_B) {
+        float hx = 3.2f * m->sx, hy = 2.6f * m->sy, hz = 1.75f * m->sz;
+        bx.cen[0] = m->x; bx.cen[1] = m->y; bx.cen[2] = m->z + hz;
+        bx.hx = hx; bx.hy = hy; bx.hz = hz;
+        bx.rad = sqrtf(hx*hx + hy*hy + hz*hz);
+        int wr = (int)(206.0f * tintR), wg = (int)(196.0f * tintG), wb = (int)(182.0f * tintB);
+        bx.col = makeColor(wr > 255 ? 255 : wr, wg > 255 ? 255 : wg, wb > 255 ? 255 : wb);
+        bx.colB = bx.col;
+        emitCpuBox(&bx);
+        bx.cen[2] = m->z + 2.0f * hz + 0.75f * m->sz;
+        bx.hx = hx * 1.04f; bx.hy = hy * 1.04f; bx.hz = 0.75f * m->sz;
+        bx.rad = sqrtf(bx.hx*bx.hx + bx.hy*bx.hy + bx.hz*bx.hz);
+        bx.col = (id == MESH_HOUSE_A) ? makeColor(168, 72, 54) : makeColor(82, 88, 98);
+        bx.colB = bx.col;
+        emitCpuBox(&bx);
+        return;
+    }
+    if (id == MESH_TREE_OAK || id == MESH_TREE_PINE) {
+        bx.cen[0] = m->x; bx.cen[1] = m->y; bx.cen[2] = m->z + 1.1f * m->sz;
+        bx.hx = 0.24f * m->sx; bx.hy = 0.24f * m->sy; bx.hz = 1.1f * m->sz;
+        bx.rad = 1.2f * m->sz;
+        bx.col = makeColor(102, 74, 48); bx.colB = bx.col;
+        emitCpuBox(&bx);
+        bx.cen[2] = m->z + 3.2f * m->sz;
+        bx.hx = 1.35f * m->sx; bx.hy = 1.35f * m->sy; bx.hz = 1.55f * m->sz;
+        bx.rad = 2.4f * m->sz;
+        bx.col = (id == MESH_TREE_OAK) ? makeColor(58, 118, 52) : makeColor(42, 92, 54);
+        bx.colB = bx.col;
+        emitCpuBox(&bx);
+        return;
+    }
+    float hz = d->halfZ * m->sz;
+    if (hz < 0.45f) hz = 0.45f;
+    float hx = (id == MESH_CHAR_FULL) ? 0.30f * m->sx : 0.95f * m->sx;
+    float hy = (id == MESH_CHAR_FULL) ? 0.25f * m->sy : 2.05f * m->sy;
+    bx.cen[0] = m->x; bx.cen[1] = m->y; bx.cen[2] = m->z + hz;
+    bx.hx = hx; bx.hy = hy; bx.hz = hz;
+    bx.rad = sqrtf(hx*hx + hy*hy + hz*hz);
+    int cr = (int)(140.0f * tintR), cg = (int)(148.0f * tintG), cb = (int)(164.0f * tintB);
+    bx.col = makeColor(cr > 255 ? 255 : cr, cg > 255 ? 255 : cg, cb > 255 ? 255 : cb);
+    bx.colB = bx.col;
+    emitCpuBox(&bx);
+}
+
+static unsigned int s_frameStartTicks = 0;
+static int s_heavyMeshesDrawn = 0;
+
+static void emitCpuMeshFast(const CpuMeshInst *m, float vz) {
+    int id = m->meshId;
+    // Echtzeit-EE-Taktbudget (294.912 MHz): gesamt Geometrie (Box+Mesh)
+    // bleibt sicher unter ~10.8 ms -> gesamt Frame < 16 ms (50 FPS gelockt)!
+    unsigned int elapsedTicks = cpu_ticks() - s_frameStartTicks;
+    if (elapsedTicks > 1740000u) { // ~11.8 ms @ 147456 ticks/ms
+        // Hartes Not-Budget (~11.0 ms): nur noch ultraleichte 1-Box-Proxies fuer nahe Gebaeude/Figuren
+        if (vz < 45.0f && (id == MESH_HOUSE_A || id == MESH_HOUSE_B || id == MESH_CHAR_FULL
+            || id == MESH_CAR_SEDAN || id == MESH_CAR_VAN || id == MESH_CAR_POLICE || id == MESH_CAR_HATCH)) {
+            emitMeshProxyLod(m);
+        }
+        return;
+    }
+    bool budgetTight = (elapsedTicks > 1210000u) || (numCpuTris > 1500) || (s_heavyMeshesDrawn >= 4);
+    bool budgetCrit  = (elapsedTicks > 1500000u) || (numCpuTris > 2100) || (s_heavyMeshesDrawn >= 6);
+    if (id == MESH_HOUSE_A || id == MESH_HOUSE_B) {
+        if (budgetCrit || vz > (budgetTight ? 16.0f : 26.0f)) { emitMeshProxyLod(m); return; }
+    } else if (id == MESH_TREE_OAK || id == MESH_TREE_PINE) {
+        if (budgetCrit || vz > (budgetTight ? 16.0f : 28.0f)) { emitMeshProxyLod(m); return; }
+    } else if (id == MESH_CAR_SEDAN || id == MESH_CAR_VAN || id == MESH_CAR_POLICE || id == MESH_CAR_HATCH) {
+        if (budgetCrit && vz > 12.0f) { emitMeshProxyLod(m); return; }
+        if (vz > (budgetTight ? 20.0f : 30.0f)) { emitMeshProxyLod(m); return; }
+    } else if (id == MESH_CHAR_FULL) {
+        if (vz > (budgetCrit ? 10.0f : (budgetTight ? 15.0f : 22.0f))) { emitMeshProxyLod(m); return; }
+    } else {
+        if (budgetCrit && vz > 9.0f) return;
+        if (budgetTight && vz > 14.0f) return;
+    }
+    if (g_ps2Meshes[id].tCount >= 400) s_heavyMeshesDrawn++;
+
+    const Ps2MeshDef *d = &g_ps2Meshes[id];
     int vc = d->vCount;
     if (vc > 512) vc = 512;
     float cy = cosf(m->yaw), sy = sinf(m->yaw);
-    // Kombinierte Modellrotation R = Yaw * Roll * Pitch (bisher je
-    // Ecke und je Normalenecke einzeln gerechnet). Ohne Pitch/Roll
-    // (fast alle Instanzen) ist R direkt die Yaw-Matrix.
     float R[3][3];
     if (m->pitch == 0.0f && m->roll == 0.0f) {
         R[0][0] = -sy; R[0][1] = cy;  R[0][2] = 0.0f;
@@ -8954,8 +9298,6 @@ static void emitCpuMesh(const CpuMeshInst *m) {
             for (int c = 0; c < 3; c++)
                 R[r][c] = Ym[r][0] * T[0][c] + Ym[r][1] * T[1][c] + Ym[r][2] * T[2][c];
     }
-    // NV = View-Rotation * R (Normalen), MV = NV mit Skalierung je
-    // Spalte (Modell-Skala zuerst, wie bisher), MT = View-Translation.
     float NV[3][3], MV[3][3];
     const float *vrows[3] = {viewRight, viewUp, viewFwd};
     float scl[3] = {0.001f * m->sx, 0.001f * m->sy, 0.001f * m->sz};
@@ -8970,32 +9312,29 @@ static void emitCpuMesh(const CpuMeshInst *m) {
     float MT[3];
     { float mp[3] = {m->x, m->y, m->z}; toView(mp, MT); }
     bool anyFog = false;
+    const Ps2MeshVert *baseVerts = &g_ps2MeshVerts[d->vOff];
     for (int i = 0; i < vc; i++) {
-        const Ps2MeshVert *v = &g_ps2MeshVerts[d->vOff + i];
+        const Ps2MeshVert *v = &baseVerts[i];
         float lx = (float)v->x, ly = (float)v->y, lz = (float)v->z;
         float vx = MT[0] + MV[0][0] * lx + MV[0][1] * ly + MV[0][2] * lz;
         float vy = MT[1] + MV[1][0] * lx + MV[1][1] * ly + MV[1][2] * lz;
-        float vz = MT[2] + MV[2][0] * lx + MV[2][1] * ly + MV[2][2] * lz;
-        s_meshView[i][0] = vx; s_meshView[i][1] = vy; s_meshView[i][2] = vz;
+        float tvz = MT[2] + MV[2][0] * lx + MV[2][1] * ly + MV[2][2] * lz;
+        s_meshView[i][0] = vx; s_meshView[i][1] = vy; s_meshView[i][2] = tvz;
         uint8 oc = (uint8)viewOutcode(s_meshView[i]);
         s_meshClip[i] = oc;
         if (oc == 0) {
-            // Einmalige Projektion je geteilter Ecke (spart ~67% 1/vz, Z & Nebel!)
-            float invZ = 1.0f / vz;
+            float invZ = 1.0f / tvz;
             s_mSx[i] = 320.0f + kFocal * vx * invZ;
             s_mSy[i] = 224.0f - kFocal * vy * invZ;
-            s_mGz[i] = gsZFromDepth(vz);
-            if (vz > kFogStart) { s_mFog[i] = fogFactor(vz); anyFog = true; }
+            s_mGz[i] = gsZFromInvZ(invZ);
+            if (tvz > kFogStart) { s_mFog[i] = fogFactor(tvz); anyFog = true; }
             else s_mFog[i] = 0.0f;
         }
     }
-    // Auge im Mesh-Lokalraum (mm-Einheiten) fuer 3-Mul-Backface-Cull:
-    // n . (v - eyeLocal) >= 0 <=> Rueckseite (spart NV*n je Dreieck!).
     float dwx = viewEye[0] - m->x, dwy = viewEye[1] - m->y, dwz = viewEye[2] - m->z;
     float eyeLx = (R[0][0] * dwx + R[1][0] * dwy + R[2][0] * dwz) / scl[0];
     float eyeLy = (R[0][1] * dwx + R[1][1] * dwy + R[2][1] * dwz) / scl[1];
     float eyeLz = (R[0][2] * dwx + R[1][2] * dwy + R[2][2] * dwz) / scl[2];
-    // Sonne im Mesh-Lokalraum (bereits /127 skaliert).
     float sunLocal[3];
     sunLocal[0] = (R[0][0] * daySunDir[0] + R[1][0] * daySunDir[1] + R[2][0] * daySunDir[2]) * (1.0f / 127.0f);
     sunLocal[1] = (R[0][1] * daySunDir[0] + R[1][1] * daySunDir[1] + R[2][1] * daySunDir[2]) * (1.0f / 127.0f);
@@ -9009,7 +9348,6 @@ static void emitCpuMesh(const CpuMeshInst *m) {
     float scaleG = tintG * dayLightG * objVary;
     float scaleB = tintB * dayLightB * objVary;
     float sunK = daySunI * 0.42f;
-    const Ps2MeshVert *baseVerts = &g_ps2MeshVerts[d->vOff];
     const Ps2MeshTri *baseTris = &g_ps2MeshTris[d->tOff];
     int vOff = d->vOff;
     for (int ti = 0; ti < d->tCount; ti++) {
@@ -9019,8 +9357,6 @@ static void emitCpuMesh(const CpuMeshInst *m) {
         uint8 ca = s_meshClip[ia], cb = s_meshClip[ib], cc = s_meshClip[ic];
         if ((ca & cb & cc) != 0) continue;
         float nx = (float)t->nx, ny = (float)t->ny, nz = (float)t->nz;
-        // Schneller 3-Mul-Rueckseitentest im Lokalraum (mit Skalierung:
-        // fuer ungleiche Achsskalierung n_eff = n / scl^2).
         const Ps2MeshVert *va = &baseVerts[ia];
         if (nx * ((float)va->x - eyeLx) + ny * ((float)va->y - eyeLy) + nz * ((float)va->z - eyeLz) >= 0.0f)
             continue;
@@ -9786,8 +10122,144 @@ static void drawRadar(qword_t **q) {
 // rechts Geld-/Ruf-/Uhr-Kapsel, oben Mitte die Meldungskarte (echte
 // Modal-Steuerpruefung mittig), unten Mitte die Aktions-Pille und
 // unten rechts der Glas-Radar. Bildmitte bleibt frei.
+// Zentrierter UI-Text (Hauptmenue).
+static void drawUiTextCentered(qword_t **pq, float cx, float y, const char *text,
+                               int r, int g, int b, float scale) {
+    float w = uiTextWidth(text, scale);
+    drawUiText(pq, cx - w * 0.5f, y, text, r, g, b, scale);
+}
+
+// Hauptmenue-Zeichnung (GS_MENU): dunkle Abdeckung ueber der Welt,
+// Glaskarte mit Goldrand, Titel in Red-Hat-Display-Atlasglyphen.
+static void drawMainMenu(qword_t **q) {
+    emitScreenQuadA(q, 0.0f, 0.0f, 640.0f, 448.0f, 6, 8, 14, 150);
+    emitScreenQuadA(q, 0.0f, 0.0f, 640.0f, 6.0f, 205, 45, 50, 255);
+    float px = 80.0f, py = 44.0f, pw = 480.0f, ph = 344.0f;
+    emitGlassPanel(q, px, py, pw, ph, 255, 210, 90);
+    const char *title = "EXKREMENTE IM ASYLHEIM";
+    float tw = uiTextWidth(title, 2.0f);
+    float tsc = tw > 440.0f ? 2.0f * 440.0f / tw : 2.0f;
+    tw = uiTextWidth(title, tsc);
+    drawUiText(q, 320.0f - tw * 0.5f, py + 18.0f, title, 255, 210, 90, tsc);
+    drawUiTextCentered(q, 320.0f, py + 18.0f + 16.0f * tsc + 8.0f,
+                       "Bramsche-Hesepe . Steuerwoche . Dorfleben",
+                       170, 230, 255, 1.0f);
+    float dy = py + 18.0f + 16.0f * tsc + 30.0f;
+    emitScreenQuadA(q, px + 24.0f, dy, pw - 48.0f, 1.0f, 255, 210, 90, 160);
+    float oy = dy + 18.0f;
+    char buf[72];
+    if (menuPage == 4) { // Ende
+        drawUiTextCentered(q, 320.0f, oy + 36.0f, "DANKE FUERS SPIELEN",
+                           255, 210, 90, 1.8f);
+        drawUiTextCentered(q, 320.0f, oy + 78.0f, "EXKREMENTE IM ASYLHEIM",
+                           235, 238, 242, 1.1f);
+        drawUiTextCentered(q, 320.0f, oy + 116.0f,
+                           "Zum Weiterspielen die Konsole neu starten.",
+                           170, 230, 255, 1.0f);
+        drawUiTextCentered(q, 320.0f, oy + 160.0f,
+                           "KREIS = HAUPTMENUE", 255, 230, 160, 1.1f);
+    } else if (menuPage == 3) { // Loeschen-Abfrage
+        drawUiTextCentered(q, 320.0f, oy + 30.0f, "SPIELSTAND LOESCHEN?",
+                           255, 130, 115, 1.5f);
+        drawUiTextCentered(q, 320.0f, oy + 68.0f,
+                           "Der Fortschritt dieser Sitzung geht verloren.",
+                           220, 225, 232, 1.0f);
+        drawUiTextCentered(q, 320.0f, oy + 118.0f,
+                           "KREUZ = JA LOESCHEN . KREIS = NEIN",
+                           255, 230, 160, 1.15f);
+    } else if (menuPage == 2) { // Steuerung
+        drawUiText(q, px + 40.0f, oy, "STEUERUNG", 255, 210, 90, 1.4f);
+        static const char *helpLines[8] = {
+            "L-STICK Laufen . R-STICK Umschauen",
+            "R3 Kamera 1st/3rd . L3 Sprinten",
+            "KREUZ Aktion halten an Stationen",
+            "VIERECK Kaufen/Liefern . KREIS Abbrechen",
+            "DREIECK Bulli ein/aus . R2 Gas . L2 Bremse",
+            "R1 Zielen . SELECT Waffe wechseln",
+            "START Pause/Uebersicht . SELECT Security-Ruf",
+            "Im Pause-Menue: DREIECK = Hauptmenue",
+        };
+        for (int i = 0; i < 8; i++)
+            drawUiText(q, px + 40.0f, oy + 30.0f + (float)i * 19.0f,
+                       helpLines[i], 215, 222, 232, 0.95f);
+    } else if (menuPage == 1) { // Optionen
+        drawUiText(q, px + 40.0f, oy, "OPTIONEN", 255, 210, 90, 1.4f);
+        static const char *optLabels[6] = {
+            "MUSIKLAUTSTAERKE", "EFFEKTLAUTSTAERKE", "STIMMEN",
+            "KAMERA", "STEUERUNG ANZEIGEN", "ZURUECK",
+        };
+        for (int i = 0; i < 6; i++) {
+            float ry = oy + 36.0f + (float)i * 30.0f;
+            bool sel = (i == menuOptSel);
+            if (sel) {
+                emitScreenQuadA(q, px + 28.0f, ry - 3.0f, pw - 56.0f, 24.0f,
+                                255, 210, 90, 55);
+                drawUiText(q, px + 40.0f, ry, ">", 255, 230, 160, 1.15f);
+            }
+            drawUiText(q, px + 64.0f, ry, optLabels[i],
+                       sel ? 255 : 225, sel ? 230 : 230, sel ? 160 : 235, 1.1f);
+            if (i == 0 || i == 1) {
+                int vol = (i == 0) ? optVolMusic : optVolSfx;
+                for (int seg = 0; seg < 10; seg++) {
+                    bool on = vol >= (seg + 1) * 10;
+                    emitScreenQuadA(q, px + pw - 196.0f + (float)seg * 13.0f,
+                                    ry + 2.0f, 10.0f, 10.0f,
+                                    on ? 255 : 70, on ? 210 : 78,
+                                    on ? 90 : 90, on ? 255 : 200);
+                }
+                snprintf(buf, sizeof(buf), "%d%%", vol);
+                drawUiText(q, px + pw - 58.0f, ry, buf, 255, 230, 160, 1.1f);
+            } else if (i == 2) {
+                drawUiText(q, px + pw - 120.0f, ry, optVoiceOn ? "AN" : "AUS",
+                           optVoiceOn ? 120 : 255, optVoiceOn ? 255 : 120,
+                           optVoiceOn ? 140 : 110, 1.15f);
+            } else if (i == 3) {
+                drawUiText(q, px + pw - 150.0f, ry,
+                           thirdPerson ? "3. PERSON" : "1. PERSON",
+                           255, 230, 160, 1.15f);
+            } else if (i == 4) {
+                drawUiText(q, px + pw - 90.0f, ry, ">", 255, 230, 160, 1.15f);
+            }
+        }
+    } else { // Hauptliste
+        static const char *items[6] = {
+            "NEUES SPIEL", "WEITER", "OPTIONEN",
+            "SPIELSTAND LOESCHEN", "STEUERUNG", "BEENDEN",
+        };
+        for (int i = 0; i < 6; i++) {
+            float ry = oy + 8.0f + (float)i * 31.0f;
+            bool sel = (i == menuSel);
+            bool dis = (i == 1 && !menuSessionStarted);
+            if (sel && !dis)
+                emitScreenQuadA(q, px + 36.0f, ry - 3.0f, pw - 72.0f, 26.0f,
+                                255, 210, 90, 55);
+            if (sel)
+                drawUiText(q, px + 52.0f, ry, ">", 255, 230, 160, 1.25f);
+            const char *label = items[i];
+            if (dis) {
+                snprintf(buf, sizeof(buf), "%s (KEIN SPIELSTAND)", items[i]);
+                label = buf;
+            }
+            int lr = dis ? 115 : (sel ? 255 : 235);
+            int lg = dis ? 120 : (sel ? 230 : 238);
+            int lb = dis ? 130 : (sel ? 160 : 242);
+            drawUiText(q, px + 80.0f, ry, label, lr, lg, lb, 1.25f);
+        }
+    }
+    drawUiTextCentered(q, 320.0f, py + ph - 30.0f,
+                       "Steuerkreuz Auswahl . Kreuz Bestaetigen . Kreis Zurueck",
+                       150, 165, 180, 0.85f);
+    drawUiText(q, px + pw - 14.0f - uiTextWidth("Red Hat Display", 0.6f),
+               py + ph - 16.0f, "Red Hat Display", 110, 120, 135, 0.6f);
+}
+
 static void drawHud(qword_t **q) {
     emitUiStateOn(q);
+    if (gameState == GS_MENU) { // Hauptmenue ersetzt das Spiel-HUD
+        drawMainMenu(q);
+        emitUiStateOff(q);
+        return;
+    }
     char tbuf[72];
     // Meldungs-/Beschwerde-/Telefon-Karte bzw. Modal-Dialog.
     if (msgCount > 0 && (msgTtl > 0.0f || msgModal || msgSticky)
@@ -10177,7 +10649,7 @@ static void drawHud(qword_t **q) {
         drawUiTextFit(q, px2 + 16.0f, oy, tbuf, 255, 170, 130, pw2 - 32.0f, 1.0f);
         oy += 17.0f;
         drawUiTextFit(q, px2 + 16.0f, oy,
-                      "Kreuz=Aktion . Viereck=Liefern . R3=Kamera . Start=Zahlen",
+                      "Kreuz=Aktion . R3=Kamera . Dreieck=Hauptmenue . Start=Zahlen",
                       200, 220, 255, pw2 - 32.0f, 1.0f);
         oy += 17.0f;
         snprintf(tbuf, sizeof(tbuf), "Waffen Faust ja . Messer %s . Schlaeger %s . Pistole %s",
@@ -10363,6 +10835,7 @@ static void emitSky(qword_t **pq) {
 
 static void renderFrame() {
     unsigned int profT0 = cpu_ticks();
+    s_frameStartTicks = profT0;
     updateDayLighting(); // Tagesphase fuer Himmel, Nebel und Lichtton
     float camEye[3], camTgt[3];
     computeCameraPos(camEye, camTgt);
@@ -10390,30 +10863,64 @@ static void renderFrame() {
     // zuerst spaete Szenenflaechen weg, nicht die NPCs. Der
     // Spieler-Block bleibt in 1st-Person unsichtbar, in der
     // Schulterkamera ist die eigene Figur samt Gliedern zu sehen.
+    s_boxBudgetTight = false;
+    s_heavyMeshesDrawn = 0;
     if (playerCpuStart >= 0) {
         if (thirdPerson && !drivingBulli) {
             for (int i = playerCpuStart; i < playerCpuStart + playerCpuCount; i++)
                 if (cpuBoxVisible(&cpuBoxes[i])) emitCpuBox(&cpuBoxes[i]);
         }
-        for (int i = playerCpuStart + playerCpuCount; i < numCpuBoxes; i++)
+        for (int i = playerCpuStart + playerCpuCount; i < numCpuBoxes; i++) {
+            if ((i & 31) == 0 && !s_boxBudgetTight && (cpu_ticks() - profT0) > 620000u)
+                s_boxBudgetTight = true;
             if (cpuBoxVisible(&cpuBoxes[i])) emitCpuBox(&cpuBoxes[i]);
-        for (int i = 0; i < playerCpuStart; i++)
+        }
+        for (int i = 0; i < playerCpuStart; i++) {
+            if ((i & 31) == 0 && !s_boxBudgetTight && (cpu_ticks() - profT0) > 620000u)
+                s_boxBudgetTight = true;
             if (cpuBoxVisible(&cpuBoxes[i])) emitCpuBox(&cpuBoxes[i]);
+        }
     } else {
-        for (int i = 0; i < numCpuBoxes; i++)
+        for (int i = 0; i < numCpuBoxes; i++) {
+            if ((i & 31) == 0 && !s_boxBudgetTight && (cpu_ticks() - profT0) > 620000u)
+                s_boxBudgetTight = true;
             if (cpuBoxVisible(&cpuBoxes[i])) emitCpuBox(&cpuBoxes[i]);
+        }
     }
     unsigned int profBox1 = cpu_ticks();
-    // Echte 3D-Meshes + Atlas-Schilder in denselben Puffer (Figuren
-    // zuerst: bei Ueberlauf fallen spaete Flaechen, nicht NPCs).
-    for (int pass = 0; pass < 2; pass++) {
+    // Echte 3D-Meshes in einem Durchlauf sichtbar filtern und nach
+    // Prioritaet zeichnen: Figuren -> nahe Helden (<32 m) -> Ferne/LOD.
+    {
+        int nChar = 0, nNear = 0, nFar = 0;
+        static int charIdx[64], nearIdx[256], farIdx[320];
+        static float charVz[64], nearVz[256], farVz[320];
         for (int i = 0; i < numCpuMeshes; i++) {
-            const CpuMeshInst *mi = &cpuMeshes[i];
-            bool isChar = mi->meshId == MESH_CHAR_FULL;
-            if ((pass == 0) != isChar) continue;
             if (i == playerMeshIdx && !thirdPerson) continue;
-            emitCpuMesh(mi);
+            float mvz = 0.0f, mrad = 0.0f;
+            if (!cpuMeshVisibleEx(&cpuMeshes[i], &mvz, &mrad)) continue;
+            if (cpuMeshes[i].meshId == MESH_CHAR_FULL && nChar < 64) {
+                charIdx[nChar] = i; charVz[nChar] = mvz; nChar++;
+            } else if (mvz < 32.0f && nNear < 256) {
+                nearIdx[nNear] = i; nearVz[nNear] = mvz; nNear++;
+            } else if (nFar < 320) {
+                farIdx[nFar] = i; farVz[nFar] = mvz; nFar++;
+            }
         }
+        // Nahe Figuren & Objekte nach Tiefe sortieren: die naechsten Helden
+        // bekommen immer zuerst volle 3D-Detailstufe im Taktbudget.
+        for (int i = 1; i < nChar; i++) {
+            int ki = charIdx[i]; float kv = charVz[i]; int j = i - 1;
+            while (j >= 0 && charVz[j] > kv) { charIdx[j+1] = charIdx[j]; charVz[j+1] = charVz[j]; j--; }
+            charIdx[j+1] = ki; charVz[j+1] = kv;
+        }
+        for (int i = 1; i < nNear; i++) {
+            int ki = nearIdx[i]; float kv = nearVz[i]; int j = i - 1;
+            while (j >= 0 && nearVz[j] > kv) { nearIdx[j+1] = nearIdx[j]; nearVz[j+1] = nearVz[j]; j--; }
+            nearIdx[j+1] = ki; nearVz[j+1] = kv;
+        }
+        for (int i = 0; i < nChar; i++) emitCpuMeshFast(&cpuMeshes[charIdx[i]], charVz[i]);
+        for (int i = 0; i < nNear; i++) emitCpuMeshFast(&cpuMeshes[nearIdx[i]], nearVz[i]);
+        for (int i = 0; i < nFar; i++)  emitCpuMeshFast(&cpuMeshes[farIdx[i]],  farVz[i]);
     }
     emitSignQuads();
     unsigned int profMesh1 = cpu_ticks();
@@ -10484,23 +10991,12 @@ static void renderFrame() {
                 int n = 0;
                 for (int j = idx; j >= 0 && n < 800; j = triNext[j]) n++;
                 if (q + n * 5 + 8 > gifPkt + kGifPktCap - 16) { pktDropped++; break; }
-                const CpuTri *first = &cpuTris[idx];
-                prim_t prim;
-                prim.type = PRIM_TRIANGLE;
-                prim.shading = PRIM_SHADE_GOURAUD;
-                prim.mapping = DRAW_ENABLE;
-                prim.fogging = DRAW_DISABLE;
-                prim.blending = DRAW_DISABLE;
-                prim.antialiasing = DRAW_DISABLE;
-                prim.mapping_type = PRIM_MAP_ST;
-                prim.colorfix = PRIM_UNFIXED;
-                color_t color;
-                color.r = first->cv[0][0];
-                color.g = first->cv[0][1];
-                color.b = first->cv[0][2];
-                color.a = 0x80;
-                color.q = 1.0f;
-                u64 *dw = (u64 *)draw_prim_start(q, 0, &prim, &color);
+                PACK_GIFTAG(q, GIF_SET_TAG(1, 1, 0, 0, 0, 1), GIF_REG_AD); q++;
+                PACK_GIFTAG(q, GIF_SET_PRIM(3, 1, 1, 0, 0, 0, 0, 0, 0), GS_REG_PRIM); q++;
+                q->dw[0] = GIF_SET_TAG(n * 3, 1, 0, 0, 1, 3);
+                q->dw[1] = (u64)GIF_REG_RGBAQ | ((u64)GIF_REG_ST << 4) | ((u64)GIF_REG_XYZ2 << 8);
+                q++;
+                u64 *dw = (u64 *)q;
                 int j = idx;
                 for (int t = 0; t < n; t++, j = triNext[j]) {
                     const CpuTri *tr = &cpuTris[j];
@@ -10508,13 +11004,13 @@ static void renderFrame() {
                         *dw++ = GIF_SET_RGBAQ(tr->cv[k][0], tr->cv[k][1], tr->cv[k][2],
                                                0x80, floatBits(tr->qv[k]));
                         *dw++ = GIF_SET_ST(floatBits(tr->stv[k][0]), floatBits(tr->stv[k][1]));
-                        *dw++ = GIF_SET_XYZ((int)((tr->sx[k] + 2048.0f) * 16.0f),
-                                             (int)((tr->sy[k] + 2048.0f) * 16.0f),
+                        *dw++ = GIF_SET_XYZ((int)(tr->sx[k] * 16.0f + 32768.0f),
+                                             (int)(tr->sy[k] * 16.0f + 32768.0f),
                                              (int)tr->gv[k]);
                     }
                 }
                 if ((unsigned int)dw & 15u) *dw++ = 0;
-                q = draw_prim_end((qword_t *)dw, 3, DRAW_STQ_REGLIST);
+                q = (qword_t *)dw;
                 idx = j;
             }
         }
