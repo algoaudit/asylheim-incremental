@@ -51,7 +51,7 @@ $(OBJDIR)/vu1/%.o: $(LIBRW)/src/ps2/vu1/%.dsm
 	mkdir -p $(dir $@)
 	$(CPP) -x assembler-with-cpp "$<" | $(DVPAS) -I "$(dir $<)" -o "$@"
 
-$(OBJDIR)/main_ps2.o: main_ps2.cpp scene_tweaks.h village_data.h textures_embedded_v2.h meshes_embedded.h audio_sfx_v2.h signs_embedded.h wandbild_embedded.h
+$(OBJDIR)/main_ps2.o: main_ps2.cpp scene_tweaks.h village_data.h textures_embedded_v2.h meshes_embedded.h audio_sfx_v2.h signs_embedded.h wandbild_embedded.h font_embedded.h
 	mkdir -p $(OBJDIR)
 	$(CXX) $(CXXFLAGS) -c $< -o $@
 

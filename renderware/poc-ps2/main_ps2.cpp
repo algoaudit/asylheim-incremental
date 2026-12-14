@@ -35,6 +35,7 @@
 #include "signs_embedded.h" // 256x256-Atlas mit 16 lesbaren Schildern (tools/gen_signs_atlas.py)
 #include "telefon_pcm.h" // Telefon-Sprache PCM 22050/16/1 (audio_src/erzeuge_sprache.sh)
 #include "wandbild_embedded.h" // Wandbild armenisch 1024x256 (tools/gen_wandbild.py)
+#include "font_embedded.h" // Anti-Aliased-Schrift 256x128, proportional (tools/gen_ps2_font.py)
 
 // Engine-Schicht (diese Runde): direkter PS2SDK-Pad-Weg, Audio ueber
 // audsrv und Lua-Skripte von der Disc. harte Spiellogik bleibt C++.
@@ -125,10 +126,10 @@ struct CpuBox {
 enum { TEX_STONE = 0, TEX_PLASTER = 1, TEX_ASPHALT = 2, TEX_WOOD = 3,
        TEX_ROOF = 4, TEX_BRICK = 5, TEX_GRASS = 6, TEX_FLOOR_TILE = 7,
        TEX_HEDGE = 8, TEX_METAL = 9, TEX_SIGN = 10, TEX_WAND = 11,
-       TEX_COUNT = 12 };
+       TEX_FONT = 12, TEX_COUNT = 13 };
 static const float texTileWorld[TEX_COUNT] = {2.0f, 2.6f, 4.0f, 1.6f,
                                              2.0f, 2.4f, 3.0f, 1.8f,
-                                             2.2f, 2.4f, 1.2f, 4.4f};
+                                             2.2f, 2.4f, 1.2f, 4.4f, 1.0f};
 static CpuBox cpuBoxes[3072];
 static int numCpuBoxes = 0;
 static int lastCpuBoxIdx = -1;
@@ -736,7 +737,7 @@ static bool pauseOpen = false;     // Pause-/Uebersichts-Panel (START)
 static bool thirdPerson = false;   // Kamera: 0 = 1st-Person, 1 = Schulter
 static float stamina = 1.0f;       // Sprint-Ausdauer 0..1
 static bool sprinting = false;
-static const char *kTagesCode[6] = {"ANM", "BET", "KUE", "DUS", "REI", "BER"};
+static const char *kTagesCode[6] __attribute__((unused)) = {"ANM", "BET", "KUE", "DUS", "REI", "BER"};
 static float tgtX = -8.0f, tgtY = -4.5f;    // aktuelles HUD-/Marker-Ziel
 static char tgtName[16] = "ANMELDUNG";
 static int tgtDist = 0, tgtDir = 0;         // Meter + Kompass 0=N 1=O 2=S 3=W
@@ -6291,6 +6292,33 @@ static void gifWaitDone(void) {
     for (long i = 0; i < 5000000L && (*gifchcr & (1u << 8)); i++) { }
 }
 
+// GIF-Paket in Teilstuecken senden: Das QWC-Register des DMAC ist
+// 16 Bit breit, dma_channel_send_normal maskiert den Zaehlwert auf
+// 0xffff. Ein Paket ueber 65535 Qwords wuerde sonst nach 65535
+// (bzw. dem Rest nach 65536) abgeschnitten: die GS bliebe mitten im
+// Paket haengen und der Rest des Bildes fehlte / verfaelschte den
+// naechsten Rahmen. Teilstuecke zu je hoechstens 32768 Qwords mit
+// Warten dazwischen aendern den GIF-Strom nicht (Reihenfolge bleibt).
+static void gifSendAll(qword_t *pkt, int qwc) {
+    if (qwc > 65535) {
+        static bool chunkLogged = false;
+        if (!chunkLogged) {
+            chunkLogged = true;
+            printf("pkt chunked qwc=%d\n", qwc);
+            fflush(stdout);
+        }
+    }
+    int off = 0;
+    while (off < qwc) {
+        int n = qwc - off;
+        if (n > 32768) n = 32768;
+        FlushCache(0);
+        dma_channel_send_normal(DMA_CHANNEL_GIF, pkt + off, n, 0, 0);
+        gifWaitDone();
+        off += n;
+    }
+}
+
 static void uploadTextures(unsigned int fbAddrWords) {
     for (int i = 0; i < TEX_COUNT; i++) {
         if (i == TEX_WAND) { // Wandbild: 1024x256 aus kWandbildPx (Host-PNG)
@@ -6304,6 +6332,13 @@ static void uploadTextures(unsigned int fbAddrWords) {
             texVramAddr[i] = graph_vram_allocate(256, 256, GS_PSM_32, GRAPH_ALIGN_BLOCK);
             tex0Value[i] = GIF_SET_TEX0(texVramAddr[i] >> 6, 4, GS_PSM_32,
                                          draw_log2(256), draw_log2(256), 1, 0,
+                                         0, 0, 0, 0, 0);
+            continue;
+        }
+        if (i == TEX_FONT) { // Schrift-Atlas 256x128 PSMCT32 (64 Pages)
+            texVramAddr[i] = graph_vram_allocate(256, 128, GS_PSM_32, GRAPH_ALIGN_BLOCK);
+            tex0Value[i] = GIF_SET_TEX0(texVramAddr[i] >> 6, 4, GS_PSM_32,
+                                         draw_log2(256), draw_log2(128), 1, 0,
                                          0, 0, 0, 0, 0);
             continue;
         }
@@ -6325,6 +6360,18 @@ static void uploadTextures(unsigned int fbAddrWords) {
                 texChain[p] = texPack(c[0], c[1], c[2]);
             }
             q = draw_texture_transfer(q, texChain, 256, 256, GS_PSM_32,
+                                      texVramAddr[i], 256);
+        } else if (i == TEX_FONT) {
+            // Atlas zu 32-Bit-Pixeln expandieren; GS-Alpha ist
+            // 0x00..0x80, also Alpha aus der Palette halbieren.
+            for (int p = 0; p < 256 * 128; p++) {
+                const unsigned char *c = kFontPal[kFontIdx[p]];
+                unsigned int aGs = ((unsigned int)c[3] + 1u) >> 1;
+                if (aGs > 0x80u) aGs = 0x80u;
+                texChain[p] = (aGs << 24) | ((unsigned int)c[2] << 16) |
+                              ((unsigned int)c[1] << 8) | (unsigned int)c[0];
+            }
+            q = draw_texture_transfer(q, texChain, 256, 128, GS_PSM_32,
                                       texVramAddr[i], 256);
         } else {
             // CC0-Palette + Indizes zu 32-Bit-Pixeln expandieren.
@@ -6366,6 +6413,7 @@ static void uploadTextures(unsigned int fbAddrWords) {
            graph_vram_size(640, 448, GS_PSM_32, GRAPH_ALIGN_PAGE),
            graph_vram_size(640, 448, GS_PSM_16, GRAPH_ALIGN_PAGE));
     printf("wandbild ready tex=%d size=1024x256\n", TEX_WAND);
+    printf("font ready tex=%d size=256x128 pages=64\n", TEX_FONT);
     printf("cc0 textures ready n=%d gras=%d\n", TEX_COUNT, TEX_GRASS);
     fflush(stdout);
 }
@@ -6387,8 +6435,9 @@ static void initCpuGif(void) {
     // 1.146.880 B = 560 Pages (einzel, kein Doppelpuffer), Z16 =
     // 573.440 B = 280 Pages, 10 CC0-Texturen 128x128x32 = je 32
     // Pages (320 gesamt), Schilder-Atlas 256x256 = 128 Pages,
-    // Wandbild 1024x256 = 512 Pages; Summe 1800 Pages =
-    // 3.686.400 B < 4 MiB. Reihenfolge: FB, Z, dann Texturen.
+    // Wandbild 1024x256 = 512 Pages, Schrift-Atlas 256x128 = 64
+    // Pages; Summe 1864 Pages = 3.817.472 B < 4 MiB (184 Pages
+    // Reserve). Reihenfolge: FB, Z, dann Texturen.
     zVramAddr = graph_vram_allocate(640, 448, GS_PSM_16, GRAPH_ALIGN_PAGE);
     if (zVramAddr == 0) printf("WARN zbuffer alloc fehlgeschlagen, Z aus\n");
     // Display config exactly like the working ps2sdk test:
@@ -6434,7 +6483,8 @@ static void initCpuGif(void) {
     fflush(stdout);
 }
 
-// ---- screen-space HUD text (3x5 font, runs merged per row) -----
+// 3x5-Glyphen nur noch fuer die Box-Schrift der Gebaeudeschilder
+// (addSignTextRun oben); das HUD nutzt die Texturschrift unten.
 static void glyphRows(char c, uint8 rows[5]) {
     uint8 t[5] = {0, 0, 0, 0, 0};
     if (c >= 'a' && c <= 'z') c = (char)(c - 32);
@@ -6485,7 +6535,7 @@ static void glyphRows(char c, uint8 rows[5]) {
         case ')': t[0]=4; t[1]=2; t[2]=2; t[3]=2; t[4]=4; break;
         case '[': t[0]=3; t[1]=2; t[2]=2; t[3]=2; t[4]=3; break;
         case ']': t[0]=6; t[1]=2; t[2]=2; t[3]=2; t[4]=6; break;
-        case '/': t[0]=1; t[1]=1; t[2]=2; t[3]=4; t[4]=4; break;
+        case '/': t[0]=1; t[1]=1; t[2]=1; t[3]=4; t[4]=4; break;
         case '+': t[1]=2; t[2]=7; t[3]=2; break;
         case '=': t[1]=7; t[3]=7; break;
         case '%': t[0]=5; t[1]=1; t[2]=2; t[3]=4; t[4]=5; break;
@@ -6496,16 +6546,69 @@ static void glyphRows(char c, uint8 rows[5]) {
     }
     for (int i = 0; i < 5; i++) rows[i] = t[i];
 }
-// Glyphen fuer UTF-8-Codepunkte der Telefonzeile (3x5, Grossbuchstaben-Font):
-// A/O/U mit Punkten in Zeile 0, ß wie B (Grossschreibung des ß).
-static void glyphRowsCp(int cp, uint8 rows[5]) {
-    if (cp < 128) { glyphRows((char)cp, rows); return; }
-    uint8 t[5] = {0, 0, 0, 0, 0};
-    if (cp == 0xC4 || cp == 0xE4) { t[0]=5; t[1]=2; t[2]=7; t[3]=5; t[4]=5; }
-    else if (cp == 0xD6 || cp == 0xF6) { t[0]=5; t[1]=2; t[2]=5; t[3]=5; t[4]=2; }
-    else if (cp == 0xDC || cp == 0xFC) { t[0]=5; t[1]=5; t[2]=5; t[3]=7; t[4]=0; }
-    else if (cp == 0xDF) { t[0]=6; t[1]=5; t[2]=6; t[3]=5; t[4]=6; }
-    for (int i = 0; i < 5; i++) rows[i] = t[i];
+
+// ---- 2D-UI: Anti-Aliased-Texturschrift + Glas-Panels ----------------
+// Atlas 256x128 in TEX_FONT (16x8 Zellen a 16 px, font_embedded.h).
+// Jedes Zeichen ist ein einziges texturiertes Quad (2 Dreiecke) mit
+// proportionaler Laufweite kFontAdv[g]; das ersetzt die fruehere
+// 3x5-Pixel-Schrift (viele Quads je Zeichen). Das HUD laeuft mit
+// GS-Alpha-Blending ((Cs-Cd)*As+Cd) und Alpha-Test (GREATER, AREF 4)
+// fuer scharfe Kanten; emitUiStateOff setzt beides zurueck, damit
+// die 3D-Welt unveraendert bleibt.
+static void emitUiStateOn(qword_t **pq) {
+    if (*pq + 5 > gifPkt + kGifPktCap - 16) { pktDropped++; return; }
+    qword_t *q = *pq;
+    PACK_GIFTAG(q, GIF_SET_TAG(1, 1, 0, 0, 0, 1), GIF_REG_AD); q++;
+    PACK_GIFTAG(q, GS_SET_ALPHA(0, 1, 0, 1, 0), GS_REG_ALPHA_1); q++;
+    PACK_GIFTAG(q, GIF_SET_TAG(1, 1, 0, 0, 0, 1), GIF_REG_AD); q++;
+    // ATE=1, ATST=GREATER(6), AREF=4, AFAIL=0 (verwerfen), ZMSK=1
+    PACK_GIFTAG(q, GS_SET_TEST(1, 6, 4, 0, 0, 0, 0, 0) | ((u64)1 << 19), GS_REG_TEST_1); q++;
+    *pq = q;
+    emitTex0Switch(pq, TEX_FONT); // TCC=1 + TFX=MODULATE (siehe uploadTextures)
+}
+
+static void emitUiStateOff(qword_t **pq) {
+    if (*pq + 5 > gifPkt + kGifPktCap - 16) { pktDropped++; return; }
+    qword_t *q = *pq;
+    PACK_GIFTAG(q, GIF_SET_TAG(1, 1, 0, 0, 0, 1), GIF_REG_AD); q++;
+    // ATE=0, ZTE=0, ZMSK=1: wie der HUD-Test vor drawHud.
+    PACK_GIFTAG(q, GS_SET_TEST(0, 0, 0, 0, 0, 0, 0, 0) | ((u64)1 << 19), GS_REG_TEST_1); q++;
+    PACK_GIFTAG(q, GIF_SET_TAG(1, 1, 0, 0, 0, 1), GIF_REG_AD); q++;
+    PACK_GIFTAG(q, GIF_SET_PRIM(6, 0, 0, 0, 0, 0, 0, 0, 0), GS_REG_PRIM); q++; // ABE=0
+    *pq = q;
+}
+
+// Alpha-Quad ohne Textur (Panel-Fuellung, Balken): Dreieck, ABE=1.
+static void emitScreenQuadA(qword_t **pq, float x, float y, float w, float h,
+                            int r, int g, int b, int a) {
+    if (*pq + 16 > gifPkt + kGifPktCap - 16) { pktDropped++; return; }
+    qword_t *q = *pq;
+    const float vx[6] = {x, x + w, x, x + w, x + w, x};
+    const float vy[6] = {y, y, y + h, y, y + h, y + h};
+    for (int t = 0; t < 2; t++) {
+        PACK_GIFTAG(q, GIF_SET_TAG(7, 1, 0, 0, 0, 1), GIF_REG_AD); q++;
+        PACK_GIFTAG(q, GIF_SET_PRIM(3, 1, 0, 0, 1, 0, 0, 0, 0), GS_REG_PRIM); q++;
+        for (int k = 0; k < 3; k++) {
+            PACK_GIFTAG(q, GIF_SET_RGBAQ(r, g, b, a, 0x3F800000), GS_REG_RGBAQ); q++;
+        }
+        for (int k = 0; k < 3; k++) {
+            int v = t * 3 + k;
+            PACK_GIFTAG(q, GIF_SET_XYZ((int)((vx[v] + 2048.0f) * 16.0f),
+                                       (int)((vy[v] + 2048.0f) * 16.0f), 0), GS_REG_XYZ2); q++;
+        }
+    }
+    *pq = q;
+}
+
+// Halbtransparente dunkle Glaskarte: Fuellung Alpha ~65 % (83/128),
+// 1-px-Rand in der Akzentfarbe. Reine 2D-Fläche, kein Z-Schreiben.
+static void emitGlassPanel(qword_t **pq, float x, float y, float w, float h,
+                           int borderR, int borderG, int borderB) {
+    emitScreenQuadA(pq, x, y, w, h, 13, 17, 26, 83);
+    emitScreenQuadA(pq, x, y, w, 1.0f, borderR, borderG, borderB, 200);
+    emitScreenQuadA(pq, x, y + h - 1.0f, w, 1.0f, borderR, borderG, borderB, 200);
+    emitScreenQuadA(pq, x, y, 1.0f, h, borderR, borderG, borderB, 200);
+    emitScreenQuadA(pq, x + w - 1.0f, y, 1.0f, h, borderR, borderG, borderB, 200);
 }
 
 static void emitScreenQuad(qword_t **pq, float x, float y, float w, float h,
@@ -6514,51 +6617,101 @@ static void emitScreenQuad(qword_t **pq, float x, float y, float w, float h,
     emitPacketTri(pq, x + w, y, x + w, y + h, x, y + h, r, g, b);
 }
 
-static void drawHudText(qword_t **pq, float x, float y, const char *s,
-                        int scale, int r, int g, int b) {
-    float advance = (float)(4 * scale);
-    float cx = x;
-    for (int ci = 0; s[ci]; ci++) {
-        uint8 rows[5];
-        int cp, adv = 1;
-        unsigned char c0 = (unsigned char)s[ci];
-        if ((c0 & 0xE0) == 0xC0 && s[ci + 1]) {
-            cp = ((c0 & 31) << 6) | ((unsigned char)s[ci + 1] & 63); adv = 2;
-        } else cp = c0;
-        glyphRowsCp(cp, rows);
-        for (int row = 0; row < 5; row++) {
-            int col = 0;
-            while (col < 3) {
-                int bit = (rows[row] >> (2 - col)) & 1;
-                if (!bit) { col++; continue; }
-                int start = col;
-                while (col < 3 && ((rows[row] >> (2 - col)) & 1)) col++;
-                emitScreenQuad(pq, cx + (float)(start * scale),
-                               y + (float)(row * scale),
-                               (float)((col - start) * scale),
-                               (float)scale, r, g, b);
-            }
-        }
-        cx += advance;
-        ci += adv - 1;
+// Texturquad fuer ein Schriftzeichen (STQ wie emitPacketTriTex,
+// q=1): Vertexfarbe (r/2,g/2,b/2,0x80) moduliert die weisse Tinte
+// der Atlas-Zelle eins zu eins (TFX=MODULATE).
+static void emitFontQuad(qword_t **pq, float x, float y, float w, float h,
+                         float u0, float v0, float u1, float v1,
+                         int r, int g, int b) {
+    int hr = r >> 1, hg = g >> 1, hb = b >> 1;
+    if (*pq + 32 > gifPkt + kGifPktCap - 16) { pktDropped++; return; }
+    prim_t prim;
+    prim.type = PRIM_TRIANGLE;
+    prim.shading = PRIM_SHADE_GOURAUD;
+    prim.mapping = DRAW_ENABLE;
+    prim.fogging = DRAW_DISABLE;
+    prim.blending = DRAW_ENABLE;
+    prim.antialiasing = DRAW_DISABLE;
+    prim.mapping_type = PRIM_MAP_ST;
+    prim.colorfix = PRIM_UNFIXED;
+    color_t color;
+    color.r = (u8)hr; color.g = (u8)hg; color.b = (u8)hb;
+    color.a = 0x80;
+    color.q = 1.0f;
+    u64 *dw = (u64 *)draw_prim_start(*pq, 0, &prim, &color);
+    const float vx[6] = {x, x + w, x, x + w, x + w, x};
+    const float vy[6] = {y, y, y + h, y, y + h, y + h};
+    const float uu[6] = {u0, u1, u0, u1, u1, u0};
+    const float vv[6] = {v0, v0, v1, v0, v1, v1};
+    for (int k = 0; k < 6; k++) {
+        *dw++ = GIF_SET_RGBAQ(hr, hg, hb, 0x80, floatBits(1.0f));
+        *dw++ = GIF_SET_ST(floatBits(uu[k]), floatBits(vv[k]));
+        *dw++ = GIF_SET_XYZ((int)((vx[k] + 2048.0f) * 16.0f),
+                             (int)((vy[k] + 2048.0f) * 16.0f), 0);
     }
+    if ((unsigned int)dw & 15u) *dw++ = 0;
+    *pq = draw_prim_end((qword_t *)dw, 3, DRAW_STQ_REGLIST);
 }
 
-static float hudTextWidth(const char *s, int scale) {
-    int len = 0; // Codepunkte zaehlen (UTF-8-Folgebytes auslassen)
-    for (int i = 0; s[i]; i++) if (((unsigned char)s[i] & 0xC0) != 0x80) len++;
-    if (len == 0) return 0.0f;
-    return (float)(len * 4 * scale - scale);
+// Text in der Atlas-Schrift: je UTF-8-Zeichen ein Quad (Zelle g mit
+// 0,5-Texel-Inset gegen Bluten), danach x += kFontAdv[g]*scale.
+// Rueckgabe: verbrauchte Breite in Bildschirmpixeln.
+static float drawUiText(qword_t **pq, float x, float y, const char *text,
+                        int r, int g, int b, float scale) {
+    float cx = x;
+    const unsigned char *p = (const unsigned char *)text;
+    while (*p) {
+        int consumed = 1;
+        int glyph = ps2FontGlyphUtf8(p, &consumed);
+        if (consumed <= 0) consumed = 1;
+        if (glyph >= 0) {
+            int adv = kFontAdv[glyph];
+            if (glyph != 0 && adv > 0) { // Leerzeichen: nur Laufweite
+                int col = glyph & 15, row = glyph >> 4;
+                float u0 = ((float)(col * 16) + 0.5f) / 256.0f;
+                float u1 = ((float)((col + 1) * 16) - 0.5f) / 256.0f;
+                float v0 = ((float)(row * 16) + 0.5f) / 128.0f;
+                float v1 = ((float)((row + 1) * 16) - 0.5f) / 128.0f;
+                emitFontQuad(pq, cx, y, 16.0f * scale, 16.0f * scale,
+                             u0, v0, u1, v1, r, g, b);
+            }
+            cx += (float)adv * scale;
+        }
+        p += consumed;
+    }
+    return cx - x;
 }
 
-// ---- 2D-Radar (unten rechts, 522..628 x 330..436) ----------------
-// Blick-orientiert wie im Vorbild: Spieler-Dreieck zeigt nach oben,
-// die Welt dreht sich darunter; "N" markiert Norden am Rand. Reich-
-// weite 42 m auf 48 px Radius. Nur Anzeige (Ziel/NPC-Stand).
-static const float kRadarCX = 575.0f, kRadarCY = 383.0f;
-static const float kRadarScale = 48.0f / 42.0f;
-static float radarClampX(float v) { return v < 525.0f ? 525.0f : (v > 625.0f ? 625.0f : v); }
-static float radarClampY(float v) { return v < 333.0f ? 333.0f : (v > 433.0f ? 433.0f : v); }
+static float uiTextWidth(const char *text, float scale) {
+    float w = 0.0f;
+    const unsigned char *p = (const unsigned char *)text;
+    while (*p) {
+        int consumed = 1;
+        int glyph = ps2FontGlyphUtf8(p, &consumed);
+        if (consumed <= 0) consumed = 1;
+        if (glyph >= 0) w += (float)kFontAdv[glyph] * scale;
+        p += consumed;
+    }
+    return w;
+}
+
+// Text bei gegebenem Skalieren, bei Ueberbreite gleichmaessig kleiner.
+static float drawUiTextFit(qword_t **pq, float x, float y, const char *text,
+                           int r, int g, int b, float maxW, float baseScale) {
+    float sc = baseScale;
+    float w = uiTextWidth(text, sc);
+    if (w > maxW && w > 0.0f) sc = baseScale * maxW / w;
+    return drawUiText(pq, x, y, text, r, g, b, sc);
+}
+
+// ---- 2D-Radar (unten rechts, 538..630 x 346..438) -------------------
+// Blick-orientiert: Spieler-Dreieck zeigt nach oben, die Welt dreht
+// sich darunter; "N" markiert Norden am Rand. Reichweite 42 m auf
+// 42 px Radius. Nur Anzeige (Ziel/NPC-Stand).
+static const float kRadarCX = 584.0f, kRadarCY = 392.0f;
+static const float kRadarScale = 42.0f / 42.0f; // 1 px je Meter
+static float radarClampX(float v) { return v < 542.0f ? 542.0f : (v > 626.0f ? 626.0f : v); }
+static float radarClampY(float v) { return v < 350.0f ? 350.0f : (v > 434.0f ? 434.0f : v); }
 static void radarProjRaw(float wx, float wy, float *sx, float *sy) {
     float dx = wx - playerX, dy = wy - playerY;
     float syaw = sinf(playerYaw), cyaw = cosf(playerYaw);
@@ -6599,14 +6752,14 @@ static void radarDot(qword_t **pq, float wx, float wy, float size,
     float sx, sy;
     radarProjRaw(wx, wy, &sx, &sy);
     float dx = sx - kRadarCX, dy = sy - kRadarCY;
-    if (dx * dx + dy * dy > 48.0f * 48.0f) return;
+    if (dx * dx + dy * dy > 42.0f * 42.0f) return;
     emitScreenQuad(pq, sx - size * 0.5f, sy - size * 0.5f, size, size, r, g, b);
 }
 static void drawRadar(qword_t **q) {
-    emitScreenQuad(q, 522.0f, 330.0f, 106.0f, 106.0f, 13, 17, 26);
+    emitGlassPanel(q, 538.0f, 346.0f, 92.0f, 92.0f, 150, 160, 175);
     // Mittelkreuz dezent (Lesbarkeit im Dunkelbereich)
-    emitScreenQuad(q, 525.0f, kRadarCY, 100.0f, 1.0f, 38, 46, 60);
-    emitScreenQuad(q, kRadarCX, 333.0f, 1.0f, 100.0f, 38, 46, 60);
+    emitScreenQuad(q, 541.0f, kRadarCY, 86.0f, 1.0f, 38, 46, 60);
+    emitScreenQuad(q, kRadarCX, 349.0f, 1.0f, 86.0f, 38, 46, 60);
     // Strassen: Hauptstrasse und Torweg zur Halle
     radarQuad(q, -40.0f, -34.5f, 40.0f, -29.5f, 66, 70, 78);
     radarQuad(q, -1.8f, -32.0f, 1.8f, -8.0f, 80, 80, 74);
@@ -6648,7 +6801,7 @@ static void drawRadar(qword_t **q) {
         float sx, sy;
         radarProjRaw(tgtX, tgtY, &sx, &sy);
         float ddx = sx - kRadarCX, ddy = sy - kRadarCY;
-        if (ddx * ddx + ddy * ddy <= 48.0f * 48.0f) {
+        if (ddx * ddx + ddy * ddy <= 42.0f * 42.0f) {
             float pulse = 0.5f + 0.5f * sinf(modalAnimT * 9.424778f);
             float s = 6.0f + pulse * 4.0f;
             emitPacketTri(q, sx, sy - s, sx + s * 0.7f, sy, sx, sy + s, 255, 200, 60);
@@ -6658,244 +6811,189 @@ static void drawRadar(qword_t **q) {
         }
     }
     // Spieler-Dreieck (zeigt nach oben = Blickrichtung), dunkler Saum.
-    emitPacketTri(q, kRadarCX, kRadarCY - 12.0f, kRadarCX + 9.0f, kRadarCY + 9.0f,
-                  kRadarCX - 9.0f, kRadarCY + 9.0f, 13, 17, 26);
-    emitPacketTri(q, kRadarCX, kRadarCY - 9.0f, kRadarCX + 7.0f, kRadarCY + 7.0f,
-                  kRadarCX - 7.0f, kRadarCY + 7.0f, 245, 245, 245);
+    emitPacketTri(q, kRadarCX, kRadarCY - 11.0f, kRadarCX + 8.0f, kRadarCY + 8.0f,
+                  kRadarCX - 8.0f, kRadarCY + 8.0f, 13, 17, 26);
+    emitPacketTri(q, kRadarCX, kRadarCY - 8.0f, kRadarCX + 6.0f, kRadarCY + 6.0f,
+                  kRadarCX - 6.0f, kRadarCY + 6.0f, 245, 245, 245);
     // Nordmarkierung am Rand: Norden in Radar-Koordinaten.
     {
         float syaw = sinf(playerYaw), cyaw = cosf(playerYaw);
-        float nx = kRadarCX + (-cyaw) * 40.0f;
-        float ny = kRadarCY - syaw * 40.0f;
-        drawHudText(q, nx - 3.0f, ny - 5.0f, "N", 2, 255, 215, 110);
+        float nx = kRadarCX + (-cyaw) * 34.0f;
+        float ny = kRadarCY - syaw * 34.0f;
+        drawUiText(q, nx - 4.0f, ny - 6.0f, "N", 255, 215, 110, 0.75f);
     }
-    // Rahmen zuletzt (deckt ueberstehende Ecken sauber ab).
-    emitScreenQuad(q, 522.0f, 330.0f, 106.0f, 2.0f, 190, 198, 208);
-    emitScreenQuad(q, 522.0f, 434.0f, 106.0f, 2.0f, 190, 198, 208);
-    emitScreenQuad(q, 522.0f, 330.0f, 2.0f, 106.0f, 190, 198, 208);
-    emitScreenQuad(q, 626.0f, 330.0f, 2.0f, 106.0f, 190, 198, 208);
 }
 
+// HUD: oben links Tageskarte (Tag, Status-Pips, Ziel, Stand), oben
+// rechts Geld-/Ruf-/Uhr-Kapsel, oben Mitte die Meldungskarte (echte
+// Modal-Steuerpruefung mittig), unten Mitte die Aktions-Pille und
+// unten rechts der Glas-Radar. Bildmitte bleibt frei.
 static void drawHud(qword_t **q) {
-    // Panelhoehe vorab: Meldungsbox sitzt dynamisch darunter (0 px Ueberlappung).
-    float panelH = 0.0f;
-    if (gameState == GS_PLAY) {
-        int pen0 = 0;
-        for (int i = 0; i < penaltyCount; i++) pen0 += penalties[i].amount;
-        int hl = 9 + residentCount();
-        if (complaintCount > 0) hl++;
-        if (pen0 > 0) hl++;
-        if (mustHireCaregiver) hl++;
-        if (hasBroom || hasGarlic) hl++;
-        if (synActive) hl++;
-        if (stockReinigung + stockEssen + stockWerkzeug + stockSprit > 0) hl++;
-        panelH = 10.0f + (float)hl * 14.0f;
-    }
-    float msgY = gameState == GS_PLAY ? 12.0f + panelH + 8.0f : 14.0f;
+    emitUiStateOn(q);
+    char tbuf[72];
+    // Meldungs-/Beschwerde-/Telefon-Karte bzw. Modal-Dialog.
     if (msgCount > 0 && (msgTtl > 0.0f || msgModal || msgSticky)
-        && (!pauseOpen || msgModal)) { // Pause-Panel ersetzt das Banner
-        // Echte Pflichtdialoge (Steuer) bleiben mittig. Nicht-blockierende
-        // Banner und Hinweise stehen oben rechts (x=254..630, y=12), damit
-        // die Bildmitte beim Laufen frei bleibt.
-        bool banner = !msgModal;
-        float bw = banner ? 376.0f : 528.0f;
-        float bx = banner ? 254.0f : 320.0f - bw * 0.5f;
-        float by = banner ? 12.0f : msgY;
-        // Modale Meldung oder Beschwerde-Banner: Zusatzzeile mit Taste.
-        float bh = 20.0f + (float)msgCount * 19.0f
-                 + ((msgModal || msgSticky) ? 19.0f : 0.0f);
-        if (!banner && by + bh > 396.0f) by = 396.0f - bh;
-        emitScreenQuad(q, bx, by, bw, bh, 16, 20, 32);
-        emitScreenQuad(q, bx, by, bw, 5.0f, msgR, msgG, msgB);
-        if (msgModal || msgPulse) {
-            // Pulsierende Wartemarkierung: Rahmen und Tastenzeile
-            // wechseln im Sekundentakt hell/dunkel (modalAnimT laeuft
-            // in updateGame auch waehrend des Dialogs weiter).
-            // Steuerwarnung: Rahmen pulsiert, Tastenzeile bleibt den Modal-Texten vorbehalten.
-            bool bright = sinf(modalAnimT * 6.2831853f) > 0.0f;
-            int fr = bright ? msgR : msgR * 35 / 100;
-            int fg = bright ? msgG : msgG * 35 / 100;
-            int fb = bright ? msgB : msgB * 35 / 100;
-            float fw = bright ? 5.0f : 2.0f;
-            float fx = bx - fw, fy = by - fw;
-            emitScreenQuad(q, fx, fy, bw + fw * 2.0f, fw, fr, fg, fb);
-            emitScreenQuad(q, fx, fy + bh + fw, bw + fw * 2.0f, fw, fr, fg, fb);
-            emitScreenQuad(q, fx, fy, fw, bh + fw * 2.0f, fr, fg, fb);
-            emitScreenQuad(q, fx + bw + fw, fy, fw, bh + fw * 2.0f, fr, fg, fb);
-        }
-        for (int i = 0; i < msgCount; i++) {
-            // Banner: gross, wenn die Zeile in 376 px passt, sonst kleiner.
-            int tsc = 3;
-            if (banner && hudTextWidth(msgLines[i], 3) > 360.0f) tsc = 2;
-            float tw = hudTextWidth(msgLines[i], tsc);
-            float tx = banner ? bx + (bw - tw) * 0.5f : 320.0f - tw * 0.5f;
-            drawHudText(q, tx, by + 14.0f + (float)i * 19.0f,
-                        msgLines[i], tsc, msgR, msgG, msgB);
-        }
-        if (msgModal || msgSticky) {
+        && (!pauseOpen || msgModal)) {
+        bool bright = sinf(modalAnimT * 6.2831853f) > 0.0f;
+        if (msgModal) {
+            float bw = 440.0f;
+            float bh = 30.0f + (float)msgCount * 20.0f + 22.0f;
+            float bx = 320.0f - bw * 0.5f;
+            float by = 224.0f - bh * 0.5f;
+            if (by < 56.0f) by = 56.0f;
+            if (by + bh > 392.0f) by = 392.0f - bh;
+            int br = bright ? msgR : msgR * 35 / 100;
+            int bgc = bright ? msgG : msgG * 35 / 100;
+            int bb = bright ? msgB : msgB * 35 / 100;
+            emitGlassPanel(q, bx, by, bw, bh, br, bgc, bb);
+            for (int i = 0; i < msgCount; i++) {
+                float w = uiTextWidth(msgLines[i], 1.0f);
+                float sc = w > bw - 24.0f ? (bw - 24.0f) / w : 1.0f;
+                drawUiText(q, 320.0f - w * sc * 0.5f, by + 10.0f + (float)i * 20.0f,
+                           msgLines[i], msgR, msgG, msgB, sc);
+            }
             const char *prompt = msgSticky
-                ? "KREUZ=ANTWORT VIERECK=ZAHLEN L1=BETREUER"
-                : "TASTE: KREUZ=WEITER L2=BETREUER";
-            bool bright = sinf(modalAnimT * 6.2831853f) > 0.0f;
-            float tw = hudTextWidth(prompt, 2);
-            float tx = banner ? bx + (bw - tw) * 0.5f : 320.0f - tw * 0.5f;
-            drawHudText(q, tx,
-                        by + 14.0f + (float)msgCount * 19.0f + 3.0f, prompt, 2,
-                        bright ? 255 : 170, bright ? 255 : 150,
-                        bright ? 255 : 140);
+                ? "Kreuz=Antwort . Viereck=Zahlen . L1=Betreuer"
+                : "Taste: Kreuz=Weiter . L2=Betreuer";
+            float pw2 = uiTextWidth(prompt, 1.0f);
+            float sc2 = pw2 > bw - 24.0f ? (bw - 24.0f) / pw2 : 1.0f;
+            drawUiText(q, 320.0f - pw2 * sc2 * 0.5f,
+                       by + 10.0f + (float)msgCount * 20.0f + 2.0f, prompt,
+                       bright ? 255 : 170, bright ? 255 : 150,
+                       bright ? 255 : 140, sc2);
+        } else {
+            float bw = 220.0f, bx = 224.0f, by = 10.0f;
+            float bh = 12.0f + (float)msgCount * 19.0f
+                     + (msgSticky ? 20.0f : 0.0f);
+            emitGlassPanel(q, bx, by, bw, bh,
+                           (msgPulse && !bright) ? msgR * 35 / 100 : msgR,
+                           (msgPulse && !bright) ? msgG * 35 / 100 : msgG,
+                           (msgPulse && !bright) ? msgB * 35 / 100 : msgB);
+            for (int i = 0; i < msgCount; i++) {
+                float w = uiTextWidth(msgLines[i], 1.0f);
+                float sc = w > bw - 16.0f ? (bw - 16.0f) / w : 1.0f;
+                if (sc < 0.55f) sc = 0.55f;
+                drawUiText(q, bx + (bw - w * sc) * 0.5f, by + 7.0f + (float)i * 19.0f,
+                           msgLines[i], msgR, msgG, msgB, sc);
+            }
+            if (msgSticky) {
+                const char *prompt = "Kreuz=Antwort . Viereck=Zahlen . L1=Betreuer";
+                float w = uiTextWidth(prompt, 1.0f);
+                float sc = w > bw - 16.0f ? (bw - 16.0f) / w : 1.0f;
+                drawUiText(q, bx + (bw - w * sc) * 0.5f,
+                           by + 7.0f + (float)msgCount * 19.0f, prompt,
+                           bright ? 255 : 170, bright ? 255 : 150,
+                           bright ? 255 : 140, sc);
+            }
         }
     }
-    // Weekly tax panel, top-left: next audit, money/reputation,
-    // per-resident paper status, caregivers, open errors + fines.
-    // In der Pause ersetzt das Uebersichts-Panel diese Anzeige
-    // komplett (spart GIF-Paketgroesse je Bildfolge).
     if (gameState == GS_PLAY && !pauseOpen) {
         int penSum = 0;
         for (int i = 0; i < penaltyCount; i++) penSum += penalties[i].amount;
-        int lines = 9 + residentCount();   // Basis + Rang/Codes/Ziel/Mission/Upgrade
-        if (complaintCount > 0) lines++;
-        if (penSum > 0) lines++;
-        if (mustHireCaregiver) lines++;
-        if (hasBroom || hasGarlic) lines++;
-        if (synActive) lines++;
-        if (stockReinigung + stockEssen + stockWerkzeug + stockSprit > 0) lines++;
-        float pw = 234.0f;
-        float ph = 10.0f + (float)lines * 14.0f;
-        float px = 8.0f, py = 12.0f;
-        emitScreenQuad(q, px, py, pw, ph, 16, 20, 32);
-        float ly = py + 7.0f;
-        char tbuf[44];
-        int secs = (int)(weekTimeLeft + 0.999f);
-        if (secs < 0) secs = 0;
-        {   // Erste Zeile: Steuerwoche + Spieluhr (HH:MM aus dayClock)
+        int papOffen = 0;
+        for (int i = 0; i < numNpcs; i++) {
+            const Npc *r = &npcs[i];
+            if (r->kind == NPC_RESIDENT && r->joined
+                && r->paperStatus != PAPER_DONE) papOffen++;
+        }
+        bool extra = synActive || complaintCount > 0 || penSum > 0
+                  || mustHireCaregiver;
+        float tlh = extra ? 93.0f : 76.0f;
+        emitGlassPanel(q, 10.0f, 10.0f, 206.0f, tlh, 110, 200, 190);
+        snprintf(tbuf, sizeof(tbuf), "Tag %d/6", tagesCount);
+        float tw = drawUiText(q, 18.0f, 16.0f, tbuf, 235, 240, 245, 1.0f);
+        float pipx = 18.0f + tw + 8.0f;
+        for (int si = 0; si < 6; si++) {
+            bool done = tagesDone[si];
+            emitScreenQuadA(q, pipx, 20.0f, 7.0f, 7.0f,
+                            done ? 40 : 105, done ? 210 : 110,
+                            done ? 110 : 120, done ? 230 : 170);
+            pipx += 9.0f;
+        }
+        snprintf(tbuf, sizeof(tbuf), "M %d/10", missionCount);
+        drawUiText(q, pipx + 2.0f, 16.0f, tbuf, 255, 210, 90, 1.0f);
+        {
+            const char *dirs = "NOSW";
+            snprintf(tbuf, sizeof(tbuf), "Ziel: %s (%dm %c)",
+                     tgtName, tgtDist, dirs[tgtDir]);
+        }
+        drawUiTextFit(q, 18.0f, 37.0f, tbuf, 255, 210, 90, 190.0f, 1.0f);
+        snprintf(tbuf, sizeof(tbuf), "Pap %d . Betr %d . B%d S%d A%d Q%d",
+                 papOffen, caregiverHiredCount(),
+                 upBettenLv, upTempoLv, upBotLv, upQualLv);
+        drawUiTextFit(q, 18.0f, 58.0f, tbuf, 170, 230, 255, 190.0f, 1.0f);
+        if (extra) {
+            if (synActive) {
+                snprintf(tbuf, sizeof(tbuf), "Synagoge %d . %d%%",
+                         synInsideCount(), (int)synMaxScare());
+            } else if (complaintCount > 0) {
+                snprintf(tbuf, sizeof(tbuf), "Fehler offen %d", complaintCount);
+            } else if (mustHireCaregiver) {
+                snprintf(tbuf, sizeof(tbuf), "Pflicht: Betreuer L2");
+            } else {
+                snprintf(tbuf, sizeof(tbuf), "Strafen %d EUR . Start=Zahl", penSum);
+            }
+            int er = 255, eg = 110, eb = 80;
+            if (mustHireCaregiver && !synActive && complaintCount == 0) {
+                bool blink = ((int)(weekTimeLeft * 2.0f) & 1) == 0;
+                er = blink ? 255 : 160; eg = blink ? 80 : 60; eb = 60;
+            }
+            drawUiTextFit(q, 18.0f, 79.0f, tbuf, er, eg, eb, 190.0f, 1.0f);
+        }
+        // Geld-/Ruf-/Uhr-Kapsel oben rechts.
+        emitGlassPanel(q, 452.0f, 10.0f, 178.0f, 56.0f, 120, 220, 150);
+        snprintf(tbuf, sizeof(tbuf), "%d EUR", geld);
+        float msc = 1.5f;
+        float mw = uiTextWidth(tbuf, msc);
+        if (mw > 150.0f) { msc = 1.5f * 150.0f / mw; mw = 150.0f; }
+        bool neg = geld < 0;
+        drawUiText(q, 460.0f, 15.0f, tbuf,
+                   neg ? 255 : 95, neg ? 90 : 235, neg ? 70 : 140, msc);
+        if (gainTtl > 0.0f) {
+            char gbuf[16];
+            snprintf(gbuf, sizeof(gbuf), "+%d", gainShown);
+            drawUiText(q, 460.0f + mw + 8.0f, 20.0f, gbuf, 170, 255, 150, 1.0f);
+        }
+        snprintf(tbuf, sizeof(tbuf), "Ruf %d", ruf);
+        float rw = drawUiText(q, 460.0f, 43.0f, tbuf, 235, 240, 245, 0.8f);
+        float barx = 460.0f + rw + 6.0f;
+        emitScreenQuadA(q, barx, 47.0f, 40.0f, 6.0f, 60, 66, 78, 180);
+        float rf = ruf < 0 ? 0.0f : (ruf > 100 ? 1.0f : (float)ruf / 100.0f);
+        if (rf > 0.0f)
+            emitScreenQuad(q, barx, 47.0f, 40.0f * rf, 6.0f,
+                           ruf >= 50 ? 80 : 240, ruf >= 50 ? 220 : 150, 130);
+        {
             int dhh = (int)dayClock;
             int dmm = (int)((dayClock - (float)dhh) * 60.0f + 0.5f);
             if (dmm >= 60) { dmm -= 60; dhh++; if (dhh >= 24) dhh -= 24; }
-            snprintf(tbuf, sizeof(tbuf), "STEUER W%d %d:%02d %02d:%02d",
-                     weekNumber, secs / 60, secs % 60, dhh, dmm);
+            int secs = (int)(weekTimeLeft + 0.999f);
+            if (secs < 0) secs = 0;
+            snprintf(tbuf, sizeof(tbuf), " %02d:%02d W%d %d:%02d",
+                     dhh, dmm, weekNumber, secs / 60, secs % 60);
         }
-        bool soon = weekTimeLeft <= 15.0f;
-        drawHudText(q, px + 8.0f, ly, tbuf, 2,
-                    soon ? 255 : 240, soon ? 80 : 220, soon ? 60 : 255);
-        ly += 14.0f;
-        if (gainTtl > 0.0f)
-            snprintf(tbuf, sizeof(tbuf), "GELD %d +%d RUF %d", geld, gainShown, ruf);
-        else
-            snprintf(tbuf, sizeof(tbuf), "GELD %d RUF %d", geld, ruf);
-        drawHudText(q, px + 8.0f, ly, tbuf, 2,
-                    geld < 0 ? 255 : 240, geld < 0 ? 90 : 240,
-                    geld < 0 ? 60 : 255);
-        ly += 14.0f;
-        snprintf(tbuf, sizeof(tbuf), "RANG %s %s", kRankName[rankIndex()],
-                 thirdPerson ? "3RD" : "1ST");
-        drawHudText(q, px + 8.0f, ly, tbuf, 2, 255, 210, 90);
-        ly += 14.0f;
-        snprintf(tbuf, sizeof(tbuf), "TAG %d/6 %s", tagesCount,
-                 nearStation >= 0 && !tagesDone[nearStation]
-                     ? kTagesName[nearStation] : "");
-        drawHudText(q, px + 8.0f, ly, tbuf, 2, 120, 255, 140);
-        ly += 14.0f;
-        {   // Tagesstationen: offen = Code, erledigt = +Code
-            char *cp = tbuf;
-            cp += sprintf(cp, "TAG");
-            for (int si = 0; si < 6; si++)
-                cp += sprintf(cp, tagesDone[si] ? "+%s" : " %s", kTagesCode[si]);
-            drawHudText(q, px + 8.0f, ly, tbuf, 2, 120, 255, 140);
-            ly += 14.0f;
-        }
-        {   // Kompass zum naechsten Ziel (Name, Meter, Himmelsrichtung)
-            const char *dirs = "NOSW";
-            snprintf(tbuf, sizeof(tbuf), "ZIEL %s %dM %c",
-                     tgtName, tgtDist, dirs[tgtDir]);
-            drawHudText(q, px + 8.0f, ly, tbuf, 2, 255, 210, 90);
-            ly += 14.0f;
-        }
-        snprintf(tbuf, sizeof(tbuf), "MISSION %d/10", missionCount);
-        drawHudText(q, px + 8.0f, ly, tbuf, 2, 255, 210, 90);
-        ly += 14.0f;
-        for (int i = 0; i < numNpcs; i++) {
-            Npc *r = &npcs[i];
-            if (r->kind != NPC_RESIDENT || !r->joined) continue;
-            const char *st = r->paperStatus == PAPER_DONE ? "ERLEDIGT"
-                : (r->paperStatus == PAPER_FAULTY ? "FEHLER" : "OFFEN");
-            snprintf(tbuf, sizeof(tbuf), "%s %s %d%%", r->name, st,
-                     (int)r->paperProg);
-            int cr = 240, cg = 220, cb = 120;
-            if (paperChannelNpc == i) { cr = 120; cg = 220; cb = 255; }
-            else if (r->paperStatus == PAPER_DONE) { cr = 120; cg = 255; cb = 140; }
-            else if (r->paperStatus == PAPER_FAULTY) { cr = 255; cg = 90; cb = 80; }
-            drawHudText(q, px + 8.0f, ly, tbuf, 2, cr, cg, cb);
-            ly += 14.0f;
-        }
-        int hiredN = caregiverHiredCount();
-        int freeN = 0;
-        for (int i = 0; i < numNpcs; i++)
-            if (npcs[i].kind == NPC_CAREGIVER && npcs[i].hired
-                && npcs[i].assignedTo < 0) freeN++;
-        snprintf(tbuf, sizeof(tbuf), "BETREUER %d FREI %d", hiredN, freeN);
-        drawHudText(q, px + 8.0f, ly, tbuf, 2, 120, 230, 220);
-        ly += 14.0f;
-        if (complaintCount > 0) {
-            snprintf(tbuf, sizeof(tbuf), "FEHLER OFFEN %d", complaintCount);
-            drawHudText(q, px + 8.0f, ly, tbuf, 2, 255, 110, 80);
-            ly += 14.0f;
-        }
-        if (penSum > 0) {
-            snprintf(tbuf, sizeof(tbuf), "STRAFEN %d EUR START=ZAHL", penSum);
-            drawHudText(q, px + 8.0f, ly, tbuf, 2, 255, 190, 80);
-            ly += 14.0f;
-        }
-        if (mustHireCaregiver) {
-            bool blink = ((int)(weekTimeLeft * 2.0f) & 1) == 0;
-            drawHudText(q, px + 8.0f, ly, "PFLICHT: BETREUER L2", 2,
-                        blink ? 255 : 160, blink ? 80 : 60, 60);
-            ly += 14.0f;
-        }
-        if (hasBroom || hasGarlic) {
-            snprintf(tbuf, sizeof(tbuf), "BESEN %s KNOBLAUCH %s",
-                     hasBroom ? "JA" : "NEIN", hasGarlic ? "JA" : "NEIN");
-            drawHudText(q, px + 8.0f, ly, tbuf, 2, 190, 230, 170);
-            ly += 14.0f;
-        }
-        if (synActive) {
-            snprintf(tbuf, sizeof(tbuf), "SYNAGOGE %d %d%% SELECT",
-                     synInsideCount(), (int)synMaxScare());
-            bool blink = ((int)(weekTimeLeft * 2.0f) & 1) == 0;
-            drawHudText(q, px + 8.0f, ly, tbuf, 2,
-                        blink ? 255 : 200, blink ? 90 : 140, 70);
-            ly += 14.0f;
-        }
-        if (stockReinigung + stockEssen + stockWerkzeug + stockSprit > 0) {
-            snprintf(tbuf, sizeof(tbuf), "VORRAT R%d E%d W%d S%d",
-                     stockReinigung, stockEssen, stockWerkzeug, stockSprit);
-            drawHudText(q, px + 8.0f, ly, tbuf, 2, 170, 230, 190);
-            ly += 14.0f;
-        }
-        snprintf(tbuf, sizeof(tbuf), "UPGR B%d S%d A%d Q%d",
-                 upBettenLv, upTempoLv, upBotLv, upQualLv);
-        drawHudText(q, px + 8.0f, ly, tbuf, 2, 170, 230, 255);
-        ly += 14.0f;
+        drawUiTextFit(q, barx + 46.0f, 43.0f, tbuf, 200, 220, 255, 70.0f, 0.8f);
     }
-    // Sprint-Ausdauer: Balken links unten bei y=392 (ueber der
-    // Hinweiszeile y=418, 0 px Beruehrung), sobald sie fehlt/laeuft.
+    // Sprint-Ausdauer: kleiner Balken links, sobald sie fehlt/laeuft.
     if (gameState == GS_PLAY && !pauseOpen && (sprinting || stamina < 0.99f)) {
         float st = stamina < 0.0f ? 0.0f : (stamina > 1.0f ? 1.0f : stamina);
-        emitScreenQuad(q, 8.0f, 392.0f, 120.0f, 9.0f, 16, 20, 32);
-        emitScreenQuad(q, 8.0f, 392.0f, 120.0f * st, 9.0f,
-                       st > 0.35f ? 120 : 255, st > 0.35f ? 255 : 90,
-                       st > 0.35f ? 140 : 60);
-        drawHudText(q, 134.0f, 392.0f, "SPRINT", 2, 170, 230, 255);
+        emitScreenQuadA(q, 12.0f, 398.0f, 90.0f, 7.0f, 13, 17, 26, 150);
+        if (st > 0.0f)
+            emitScreenQuad(q, 12.0f, 398.0f, 90.0f * st, 7.0f,
+                           st > 0.35f ? 120 : 255, st > 0.35f ? 255 : 90,
+                           st > 0.35f ? 140 : 60);
+        drawUiText(q, 108.0f, 395.0f, "Sprint", 170, 230, 255, 0.75f);
     }
-    // Kanal-Fortschrittsbalken (Station/Papiere), ueber der Hinweiszelle.
+    // Kanal-Fortschrittsbalken (Station/Papiere), ueber der Pille.
     if (gameState == GS_PLAY && !pauseOpen && (tagesChannel >= 0 || paperChannelNpc >= 0)) {
         float prog = tagesChannel >= 0 ? tagesProg
                      : npcs[paperChannelNpc].paperProg / 100.0f;
         if (prog < 0.0f) prog = 0.0f;
         if (prog > 1.0f) prog = 1.0f;
         float bw2 = 220.0f;
-        emitScreenQuad(q, 320.0f - bw2 * 0.5f, 398.0f, bw2, 10.0f, 16, 20, 32);
-        emitScreenQuad(q, 320.0f - bw2 * 0.5f, 398.0f, bw2 * prog, 10.0f,
-                       120, 255, 140);
+        emitScreenQuadA(q, 320.0f - bw2 * 0.5f, 398.0f, bw2, 10.0f, 13, 17, 26, 150);
+        if (prog > 0.0f)
+            emitScreenQuad(q, 320.0f - bw2 * 0.5f, 398.0f, bw2 * prog, 10.0f,
+                           120, 255, 140);
     }
     if (aiming && playerHasWeapon) {
         int cr = aimTargetIdx >= 0 ? 255 : 240;
@@ -6904,95 +7002,118 @@ static void drawHud(qword_t **q) {
         emitScreenQuad(q, 308.0f, 223.0f, 24.0f, 2.0f, cr, cg, cb);
         emitScreenQuad(q, 319.0f, 212.0f, 2.0f, 24.0f, cr, cg, cb);
     }
-    // Weapon magazine state: rechts ueber dem Radar (y=306..326,
-    // Radar beginnt bei y=330) - keine Beruehrung mit Radar/Hinweis.
+    // Waffen-Magazin: kleine Kapsel rechts ueber dem Radar (endet
+    // bei y=338, Radar beginnt bei y=346) - keine Beruehrung.
     if (playerHasWeapon && gameState == GS_PLAY && !pauseOpen) {
         char wbuf[24];
-        if (reloading) {
-            strcpy(wbuf, "LAEDT NACH");
-        } else {
-            snprintf(wbuf, sizeof(wbuf), "MUN %d/%d", playerAmmo, kMagSize);
-        }
-        float tw = hudTextWidth(wbuf, 2);
+        if (reloading) strcpy(wbuf, "Laedt nach");
+        else snprintf(wbuf, sizeof(wbuf), "Mun %d/%d", playerAmmo, kMagSize);
+        float tw = uiTextWidth(wbuf, 0.85f);
         float bw = tw + 16.0f;
+        float bxw = 630.0f - bw;
+        emitGlassPanel(q, bxw, 318.0f, bw, 20.0f, 150, 160, 175);
         int wr = reloading || playerAmmo == 0 ? 255 : 120;
         int wg = reloading ? 200 : (playerAmmo == 0 ? 60 : 255);
         int wb = reloading ? 80 : (playerAmmo == 0 ? 60 : 140);
-        emitScreenQuad(q, 632.0f - bw, 306.0f, bw, 20.0f, 16, 20, 32);
-        drawHudText(q, 632.0f - bw + 8.0f, 311.0f, wbuf, 2, wr, wg, wb);
+        drawUiText(q, bxw + 8.0f, 320.0f, wbuf, wr, wg, wb, 0.85f);
     }
     // Pause-/Uebersichts-Panel (START ohne offene Strafe): Rang,
     // Umsatz, alle Missionen und Upgrades, Steuerung, Spielzeit.
+    // Gleiche Glas-Karte und Schrift wie das HUD.
     if (pauseOpen && gameState == GS_PLAY && !msgModal) { // Modal gewinnt immer
-        float pw2 = 470.0f, ph2 = 330.0f;
-        float px2 = 320.0f - pw2 * 0.5f, py2 = 224.0f - ph2 * 0.5f;
-        emitScreenQuad(q, px2, py2, pw2, ph2, 16, 20, 32);
-        emitScreenQuad(q, px2, py2, pw2, 5.0f, 255, 210, 90);
+        float pw2 = 470.0f, ph2 = 384.0f;
+        float px2 = 320.0f - pw2 * 0.5f, py2 = 32.0f;
+        emitGlassPanel(q, px2, py2, pw2, ph2, 255, 210, 90);
         float oy = py2 + 12.0f;
-        char ob[64];
-        drawHudText(q, px2 + 14.0f, oy, "PAUSE - UEBERSICHT", 3, 255, 210, 90);
-        oy += 22.0f;
-        snprintf(ob, sizeof(ob), "RANG %s  PUNKTE %d",
+        drawUiText(q, px2 + 16.0f, oy, "PAUSE - UEBERSICHT", 255, 210, 90, 1.5f);
+        oy += 28.0f;
+        snprintf(tbuf, sizeof(tbuf), "Rang %s . Punkte %d",
                  kRankName[rankIndex()], rankScore());
-        drawHudText(q, px2 + 14.0f, oy, ob, 2, 255, 210, 90);
-        oy += 15.0f;
-        snprintf(ob, sizeof(ob), "UMSATZ %d EUR  GELD %d  RUF %d",
+        drawUiTextFit(q, px2 + 16.0f, oy, tbuf, 255, 210, 90, pw2 - 32.0f, 1.0f);
+        oy += 20.0f;
+        snprintf(tbuf, sizeof(tbuf), "Umsatz %d EUR . Geld %d . Ruf %d",
                  totalEarned, geld, ruf);
-        drawHudText(q, px2 + 14.0f, oy, ob, 2, 240, 240, 240);
-        oy += 15.0f;
-        snprintf(ob, sizeof(ob), "BEWOHNER %d  BETREUER %d  WOCHE %d",
+        drawUiTextFit(q, px2 + 16.0f, oy, tbuf, 240, 240, 240, pw2 - 32.0f, 1.0f);
+        oy += 20.0f;
+        snprintf(tbuf, sizeof(tbuf), "Bewohner %d . Betreuer %d . Woche %d",
                  residentCount(), caregiverHiredCount(), weekNumber);
-        drawHudText(q, px2 + 14.0f, oy, ob, 2, 120, 230, 220);
-        oy += 15.0f;
-        snprintf(ob, sizeof(ob), "MISSIONEN %d/10", missionCount);
-        drawHudText(q, px2 + 14.0f, oy, ob, 2, 255, 210, 90);
-        oy += 15.0f;
+        drawUiTextFit(q, px2 + 16.0f, oy, tbuf, 120, 230, 220, pw2 - 32.0f, 1.0f);
+        oy += 20.0f;
+        snprintf(tbuf, sizeof(tbuf), "Missionen %d/10", missionCount);
+        drawUiText(q, px2 + 16.0f, oy, tbuf, 255, 210, 90, 1.0f);
+        oy += 19.0f;
         for (int mi = 0; mi < 10; mi++) {
-            snprintf(ob, sizeof(ob), "%s %s", missionDone[mi] ? "[X]" : "[ ]",
+            snprintf(tbuf, sizeof(tbuf), "%s %s", missionDone[mi] ? "[X]" : "[ ]",
                      kMissionTitel[mi]);
-            drawHudText(q, px2 + 22.0f, oy, ob, 2,
-                        missionDone[mi] ? 120 : 200,
-                        missionDone[mi] ? 255 : 200,
-                        missionDone[mi] ? 140 : 200);
-            oy += 13.0f;
+            drawUiTextFit(q, px2 + 24.0f, oy, tbuf,
+                          missionDone[mi] ? 120 : 200,
+                          missionDone[mi] ? 255 : 200,
+                          missionDone[mi] ? 140 : 200, pw2 - 40.0f, 1.0f);
+            oy += 17.0f;
         }
-        snprintf(ob, sizeof(ob), "UPGRADES BETTEN %d TEMPO %d BOT %d QUAL %d",
+        snprintf(tbuf, sizeof(tbuf), "Upgrades: Betten %d . Tempo %d . Bot %d . Qual %d",
                  upBettenLv, upTempoLv, upBotLv, upQualLv);
-        drawHudText(q, px2 + 14.0f, oy, ob, 2, 170, 230, 255);
-        oy += 15.0f;
-        drawHudText(q, px2 + 14.0f, oy,
-                    "R3=KAMERA L3=HALTEN SPRINT L1/L2=HELFER", 2, 200, 220, 255);
-        oy += 15.0f;
-        drawHudText(q, px2 + 14.0f, oy,
-                    "KREUZ=AKTION VIERECK=LIEFERN START=ZAHLEN", 2, 200, 220, 255);
-        oy += 15.0f;
+        drawUiTextFit(q, px2 + 16.0f, oy, tbuf, 170, 230, 255, pw2 - 32.0f, 1.0f);
+        oy += 20.0f;
+        snprintf(tbuf, sizeof(tbuf), "Vorrat R%d E%d W%d S%d . Besen %s . Knoblauch %s",
+                 stockReinigung, stockEssen, stockWerkzeug, stockSprit,
+                 hasBroom ? "ja" : "nein", hasGarlic ? "ja" : "nein");
+        drawUiTextFit(q, px2 + 16.0f, oy, tbuf, 190, 230, 170, pw2 - 32.0f, 1.0f);
+        oy += 20.0f;
+        drawUiTextFit(q, px2 + 16.0f, oy,
+                      "Kreuz=Aktion . Viereck=Liefern . Start=Zahlen",
+                      200, 220, 255, pw2 - 32.0f, 1.0f);
+        oy += 18.0f;
+        drawUiTextFit(q, px2 + 16.0f, oy,
+                      "Kamera R3 . Halten L3 . Sprint . Helfer L1/L2",
+                      200, 220, 255, pw2 - 32.0f, 1.0f);
+        oy += 18.0f;
+        drawUiTextFit(q, px2 + 16.0f, oy,
+                      "Bulli: Dreieck ein/aus . R2/Kreuz Gas . L2 Bremse",
+                      180, 245, 250, pw2 - 32.0f, 1.0f);
+        oy += 18.0f;
         int gsec = (int)gameClock;
-        snprintf(ob, sizeof(ob), "SPIELZEIT %d:%02d  START/KREIS=SCHLIESSEN",
+        snprintf(tbuf, sizeof(tbuf), "Spielzeit %d:%02d . Start/Kreis=Schliessen",
                  gsec / 60, gsec % 60);
-        drawHudText(q, px2 + 14.0f, oy, ob, 2, 170, 230, 190);
+        drawUiTextFit(q, px2 + 16.0f, oy, tbuf, 170, 230, 190, pw2 - 32.0f, 1.0f);
     }
-    if (drivingBulli && gameState == GS_PLAY && !pauseOpen && !msgModal) {
-        char bbuf[64];
-        int kmh = (int)(fabsf(bulliSpeed) * 3.6f + 0.5f);
-        snprintf(bbuf, sizeof(bbuf), "BULLI %d KMH TANK %d%% LADUNG %d/%d DREIECK=AUSSTEIGEN",
-                 kmh, (int)(bulliTank + 0.5f), bulliCargo, bulliMaxLoad());
-        float tw2 = hudTextWidth(bbuf, 2);
-        float bw9 = tw2 + 16.0f;
-        emitScreenQuad(q, 320.0f - bw9 * 0.5f, 392.0f, bw9, 20.0f, 16, 20, 32);
-        emitScreenQuad(q, 320.0f - bw9 * 0.5f, 392.0f, bw9, 4.0f, 60, 220, 230);
-        drawHudText(q, 320.0f - bw9 * 0.5f + 8.0f, 397.0f, bbuf, 2, 180, 245, 250);
+    // Aktions-Pille unten Mitte (y=414, h=24): beim Fahren das
+    // kompakte Bulli-HUD (beruehrt den Radar ab x=538 nie), sonst
+    // der Hinweis-Text. Breite waechst mit dem Text (max. 424 px).
+    {
+        char pbuf[72];
+        const char *pill = nil;
+        bool bulliPill = false;
+        if (drivingBulli && gameState == GS_PLAY && !pauseOpen && !msgModal) {
+            int kmh = (int)(fabsf(bulliSpeed) * 3.6f + 0.5f);
+            snprintf(pbuf, sizeof(pbuf),
+                     "Bulli %d km/h . Tank %d%% . Ladung %d/%d . [Dreieck] Aus",
+                     kmh, (int)(bulliTank + 0.5f), bulliCargo, bulliMaxLoad());
+            pill = pbuf;
+            bulliPill = true;
+        } else if (hintText[0] && gameState == GS_PLAY && !msgModal && !pauseOpen) {
+            pill = hintText;
+        }
+        if (pill) {
+            float sc = 1.0f;
+            float tw = uiTextWidth(pill, sc);
+            if (tw > 404.0f) { sc = 404.0f / tw; tw = 404.0f; }
+            float bw = tw + 20.0f;
+            float bx = 320.0f - bw * 0.5f;
+            if (bx + bw > 532.0f) bx = 532.0f - bw;
+            if (bx < 8.0f) bx = 8.0f;
+            emitGlassPanel(q, bx, 414.0f, bw, 24.0f,
+                           bulliPill ? 60 : 150, bulliPill ? 220 : 160,
+                           bulliPill ? 230 : 175);
+            drawUiText(q, bx + 10.0f, 418.0f, pill,
+                       bulliPill ? 180 : 240, bulliPill ? 245 : 240,
+                       bulliPill ? 250 : 240, sc);
+        }
     }
-    if (hintText[0] && gameState == GS_PLAY && !msgModal && !pauseOpen) {
-        float tw = hudTextWidth(hintText, 2);
-        float bw = tw + 16.0f;
-        float hx = 320.0f - bw * 0.5f;
-        if (hx + bw > 518.0f) hx = 518.0f - bw; // 4 px Abstand zum Radar (ab x=522)
-        if (hx < 4.0f) hx = 4.0f;
-        emitScreenQuad(q, hx, 418.0f, bw, 20.0f, 16, 20, 32);
-        drawHudText(q, hx + 8.0f, 423.0f, hintText, 2, 240, 240, 240);
-    }
-    if (gameState == GS_PLAY && !pauseOpen) drawRadar(q); // Pause: Radar aus (scharfes Bild, kleines GIF-Paket)
+    if (gameState == GS_PLAY && !pauseOpen) drawRadar(q); // Pause: Radar aus
+    emitUiStateOff(q); // ABE/ATE zurueck: 3D-Welt bleibt unberuehrt
 }
+
 
 static void emitTest1(qword_t **pq, int zten, int ztst, int zmsk) {
     if (*pq + 2 > gifPkt + kGifPktCap - 16) { pktDropped++; return; }
@@ -7203,19 +7324,7 @@ static void renderFrame() {
     drawHud(&q);
     lastPktUsed = (int)(q - gifPkt);
     q = draw_finish(q);
-    FlushCache(0);
-    // 32k-Chunk-DMA: D2_QWC ist nur 16 Bit (max. 65535 Qwords) - ein
-    // voller Frame darf nie in einem Rutsch gesendet werden, sonst
-    // laeuft das Zaehlerfeld ueber und korrumpiert den GS-FIFO.
-    {
-        int totalQ = (int)(q - gifPkt);
-        for (int off = 0; off < totalQ; off += 32768) {
-            int chunk = totalQ - off;
-            if (chunk > 32768) chunk = 32768;
-            dma_channel_send_normal(DMA_CHANNEL_GIF, gifPkt + off, chunk, 0, 0);
-            gifWaitDone();
-        }
-    }
+    gifSendAll(gifPkt, (int)(q - gifPkt));
 }
 
 static bool attachPlugins() {
