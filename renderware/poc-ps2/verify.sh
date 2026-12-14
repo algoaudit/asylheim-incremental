@@ -97,6 +97,11 @@ if [ -x "$READELF" ] && [ -f "$ELF" ]; then
     strings "$ELF" | grep -q "synagogue timeout" || fail "synagogue timeout missing"
     strings "$ELF" | grep -q "complaint banner resident=" || fail "complaint banner missing"
     strings "$ELF" | grep -q "tageskreis channel start" || fail "tageskreis channel missing"
+    strings "$ELF" | grep -q "story chapter done idx=" || fail "storyline chapters missing"
+    strings "$ELF" | grep -q "story complete chapters=6" || fail "storyline finale missing"
+    strings "$ELF" | grep -q "dpad active=" || fail "dpad single-direction filter missing"
+    strings "$ELF" | grep -q "clock hour=" || fail "clock hour log missing"
+    strings "$ELF" | grep -q "STORY K%d" || fail "story HUD/hint missing"
 else
     fail "readelf/nm not found under $PS2DEV_DIR"
 fi

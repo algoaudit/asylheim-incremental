@@ -7,12 +7,12 @@
 -- Synagoge, Checkpoint, Waffen-Schutz ausgeloest).
 
 CFG = {
-  -- Ruhiges Tempo: Steuerwoche 4 Minuten, voller Tag 12 Minuten,
-  -- ein Ziel bleibt mindestens 3 Minuten (Kanal schuetzt das Ziel).
-  steuer_woche_sek = 240,
-  woche_sekunden = 240,
-  tag_dauer_sek = 720,
-  ziel_dauer_sek = 180,
+  -- Ruhiges Tempo: Steuerwoche 6 Minuten, voller Tag 24 Minuten
+  -- (60 Echtsekunden je Spielstunde), ein Ziel bleibt 5 Minuten.
+  steuer_woche_sek = 360,
+  woche_sekunden = 360,
+  tag_dauer_sek = 1440,
+  ziel_dauer_sek = 300,
   wochengeld_pro_bewohner = 2,
   betreuer_kosten = 30,
   zuweisungs_kosten = 5,
@@ -24,7 +24,7 @@ CFG = {
   synagoge_belohnung_geld = 30,
   synagoge_belohnung_ruf = 3,
   synagoge_ruf_kosten = 5,
-  synagoge_wiederholung = 75,
+  synagoge_wiederholung = 300,
   -- Dorfwelt Hesepe: Kaufpreise und Liefer-Belohnungen. Die Marge
   -- (Lieferung minus Kauf) ist immer positiv und wird im Spiel gezeigt:
   -- Reinigung 15->20 (+5), Werkzeug 22->28 (+6), Essen 12->16 (+4),
@@ -44,8 +44,8 @@ CFG = {
   upgrade_tempo = 55,
   upgrade_bot = 80,
   upgrade_qualitaet = 65,
-  telefon_erster_anruf = 14,
-  telefon_wiederholung = 75,
+  telefon_erster_anruf = 60,
+  telefon_wiederholung = 240,
 }
 
 -- Zehn spielbare Missionen (C++ trackt den Abschluss und zahlt die
@@ -71,6 +71,24 @@ MISSIONEN = {
   { id = "betten",     titel = "Betten-Ausbau: Bewohner zieht ein" },
   { id = "steuer2",    titel = "Zweite Steuerwoche sauber" },
   { id = "legende",    titel = "Rang HESEPE-LEGENDE erreichen" },
+}
+
+-- Storyline: 6 Kapitel in fester Reihenfolge (C++ storyCheck schaltet
+-- weiter, sobald die Bedingung erfuellt ist; Missionen oben bleiben
+-- frei spielbar). Danach freies Spiel mit Rangziel HESEPE-LEGENDE.
+--   1 ankommen:  erste Tageskreis-Station per KREUZ
+--   2 papiere:   erste Papierarbeit fertig + erster Betreuer da
+--   3 dorf:      erste Dorflieferung im Heim abgeben
+--   4 ausbau:    erstes Upgrade kaufen
+--   5 synagoge:  Synagoge ohne Gewalt sichern
+--   6 steuer:    erste Steuerwoche bestehen (Pruefung per KREUZ)
+STORY = {
+  { id = "ankommen",  titel = "ANKOMMEN" },
+  { id = "papiere",   titel = "PAPIERE UND BETREUER" },
+  { id = "dorf",      titel = "DORF VERSORGEN" },
+  { id = "ausbau",    titel = "HEIM AUSBAUEN" },
+  { id = "synagoge",  titel = "SYNAGOGE SICHERN" },
+  { id = "steuer",    titel = "STEUERWOCHE BESTEHEN" },
 }
 
 local wochen = 0
@@ -122,6 +140,8 @@ function on_event(name, a, b)
     spiel_log("Lua: Tageskreis geschafft, Geld " .. tostring(a) .. ", Ruf " .. tostring(b))
   elseif name == "upgrade_bought" then
     spiel_log("Lua: Upgrade Nr. " .. tostring(a) .. " jetzt Stufe " .. tostring(b))
+  elseif name == "story_chapter" then
+    spiel_log("Lua: Story-Kapitel Nr. " .. tostring(a) .. " fertig, weiter mit Nr. " .. tostring(b))
   elseif name == "mission_done" then
     missionen_geschafft = missionen_geschafft + 1
     spiel_log("Lua: Mission Nr. " .. tostring(a) .. " geschafft (" .. tostring(b) .. "/10)")

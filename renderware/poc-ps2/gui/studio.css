@@ -49,6 +49,7 @@
   border-color: #d9a441; font-weight: 600; }
 
 .luabaustein { border: 1px solid #333d30; border-radius: 10px; padding: 14px 16px; margin-top: 14px; }
+.luabaustein.tempo { background: #201d16; border-top: 4px solid #d9a441; }
 .luabaustein.steuer { background: #1a1f1a; border-top: 4px solid #d9a441; }
 .luabaustein.handel { background: #16201c; border-top: 4px solid #4da3b5; }
 .luabaustein.synagoge { background: #1d1a24; border-top: 4px solid #9a7fd4; }
@@ -81,6 +82,9 @@
 #btnAssetsReload { background: #232a23; color: #ece7d9; border: 1px solid #45503f;
   border-radius: 6px; padding: 8px 12px; font-size: 14px; cursor: pointer; }
 #btnAssetsReload:hover { border-color: #d9a441; }
+.engine-strip { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 12px; }
+.engine-strip .badge { font-size: 13px; }
+
 .assetkarte h3 { margin: 0 0 6px; font-size: 16px; }
 .assettex { width: 100%; height: 96px; object-fit: cover; display: block; background: #000;
   border: 1px solid #45503f; border-radius: 6px; margin-bottom: 8px; }

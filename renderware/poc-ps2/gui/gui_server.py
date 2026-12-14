@@ -18,6 +18,10 @@ GET  /api/shot?name=<datei.png> -> ein Screenshot (strikt geprueft)
 GET  /api/live/<datei> -> HLS-Playlist/Segmente vom lokalen Medien-Server
                      (echter Live-Strom, nur ueber diese GUI)
 GET  /api/download/<iso|chd|elf|zip> -> Artefakt streamen (Whitelist)
+HEAD /api/download/<iso|chd|elf|zip> -> wie GET, ohne Koerper (200 mit
+                     Content-Length, Content-Disposition und
+                     X-Artifact-SHA256; fuer Download-Manager und Pruefung)
+HEAD /api/dashboard -> wie GET /api/dashboard, ohne Koerper (200)
 POST /api/scene   -> validiert, schreibt scene.json und erzeugt daraus
                      scene_tweaks.h fuer den naechsten PS2-Build.
 Studio (Ansicht in fortschritt.html, Datei studio.js):
@@ -101,6 +105,12 @@ LUA_FILE = POC / "scripts.lua"
 MESHES_FILE = POC / "meshes_embedded.h"
 SIGNS_FILE = POC / "signs_embedded.h"
 TEXTURES_V2_FILE = POC / "textures_embedded_v2.h"
+# Engine-Quellen fuer die Telemetrie-Karte (nur gelesen, ehrlich erkannt).
+MAKEFILE_FILE = POC / "Makefile"
+AUDIO_V2_FILE = POC / "audio_sfx_v2.h"
+FONT_FILE = POC / "font_embedded.h"
+TELEFON_FILE = POC / "telefon_pcm.h"
+MAIN_FILE = POC / "main_ps2.cpp"
 STUDIO_BACKUP_DIR = Path("/tmp/gui-studio-backups")
 BUILD_SCRIPTS_ALL = ["build.sh", "make_iso.sh", "make_chd.sh"]
 BUILD_SCRIPTS_ISO = ["make_iso.sh", "make_chd.sh"]
@@ -812,6 +822,12 @@ def assets_catalog():
 # ---------------- Studio: Lua-Regeln (scripts.lua) ----------------
 # Bereichsgrenzen wie der Leser in main_ps2.cpp (luaCfgNum-Klemmen).
 LUA_SPEC = [
+    ("tag_dauer_sek", "int", 120, 3600, "tempo",
+     "Voller Tag (Sekunden)"),
+    ("steuer_woche_sek", "int", 60, 600, "tempo",
+     "Steuerwoche (Sekunden)"),
+    ("ziel_dauer_sek", "int", 60, 600, "tempo",
+     "Ziel-Verweildauer (Sekunden)"),
     ("woche_sekunden", "int", 10, 3600, "steuer", "Wochenlänge (Sekunden)"),
     ("wochengeld_pro_bewohner", "int", 0, 1000, "steuer",
      "Wochengeld je Bewohner (EUR)"),
@@ -863,9 +879,15 @@ LUA_SPEC = [
     ("telefon_wiederholung", "int", 5, 3600, "synagoge",
      "Telefon-Wiederholung (Sekunden)"),
 ]
-LUA_KATEGORIEN = [("steuer", "Steuer & Geld"), ("handel", "Dorf-Handel & Margen"),
+LUA_KATEGORIEN = [("tempo", "Spieltempo & Tagesuhr"),
+                  ("steuer", "Steuer & Geld"), ("handel", "Dorf-Handel & Margen"),
                   ("synagoge", "Synagoge & Events"),
                   ("upgrades", "Upgrades an Werkbank & Anmeldung")]
+# Tempo-Schluessel: fehlen sie in einem alten Sende-Paket, bleibt der
+# Wert aus scripts.lua (sonst der ruhige Standard) erhalten, statt zu
+# scheitern. Alle anderen Schluessel bleiben Pflicht wie bisher.
+LUA_TEMPO_OPTIONAL = {"tag_dauer_sek": 720, "steuer_woche_sek": 240,
+                      "ziel_dauer_sek": 180}
 LUA_SPEC_BY_KEY = {e[0]: e for e in LUA_SPEC}
 
 
@@ -993,15 +1015,23 @@ def build_lua_text(text, cfg_neu, missionen_neu):
     im Lua-Quelltext bleibt unveraendert (Funktionen, Kommentare)."""
     if not isinstance(cfg_neu, dict):
         raise ValueError("Lua-Config braucht ein Objekt 'cfg'.")
+    cfg_neu = dict(cfg_neu)
     unbekannt = sorted(set(cfg_neu) - set(LUA_SPEC_BY_KEY))
     if unbekannt:
         raise ValueError("Unbekannte CFG-Schluessel: " + ", ".join(unbekannt))
+    cfg_alt, missionen_alt, _f = parse_lua(text)
+    # Alte Pakete ohne die neuen Tempo-Schluessel bleiben gueltig:
+    # fehlende Tempo-Werte kommen aus der Datei (sonst Standard).
+    for key, standard in LUA_TEMPO_OPTIONAL.items():
+        if key not in cfg_neu:
+            wert_alt = cfg_alt.get(key)
+            cfg_neu[key] = (wert_alt if isinstance(wert_alt, (int, float))
+                            and not isinstance(wert_alt, bool) else standard)
     fehlt = [e[0] for e in LUA_SPEC if e[0] not in cfg_neu]
     if fehlt:
         raise ValueError("CFG-Schluessel fehlen: " + ", ".join(fehlt))
     if not isinstance(missionen_neu, list):
         raise ValueError("Lua-Config braucht eine Liste 'missionen'.")
-    _cfg_alt, missionen_alt, _f = parse_lua(text)
     alt_ids = [m["id"] for m in missionen_alt]
     neu_by_id = {}
     for m in missionen_neu:
@@ -1545,6 +1575,149 @@ def screenshots_info():
             "zeit_utc": _iso(time.time())}
 
 
+def _file_text(path, limit=None):
+    with path.open(encoding="utf-8", errors="replace") as fh:
+        return fh.read(limit) if limit else fh.read()
+
+
+def engine_telemetrie():
+    """Live aus den Engine-Dateien gelesen (Makefile, Header, scripts.lua):
+    Render-Turbo, vorberechneter Audio-Cache, HUD-Schrift, 3D-Modelle,
+    deutsche Telefon-Stimme und das eingestellte Spieltempo. Fehlt eine
+    Quelle, steht dort vorhanden=false mit Hinweis statt erfundener
+    Werte. Alles nur lesend, bei jedem Abruf frisch."""
+    out = {"zeit_utc": _iso(time.time())}
+    # 50-FPS-Render-Turbo: Flags direkt aus dem Makefile lesen.
+    try:
+        text = _file_text(MAKEFILE_FILE)
+        flags = [f for f in ("-O3", "-fsingle-precision-constant")
+                 if f in text]
+        out["render_turbo"] = {
+            "vorhanden": len(flags) == 2, "flags": flags,
+            "fps_ziel": 50,
+            "detail": ("Makefile-CXXFLAGS gelesen: " + ", ".join(flags)
+                       + " (Render-Turbo, 50 FPS-Ziel)")
+            if len(flags) == 2 else "Turbo-Flags im Makefile nicht gefunden.",
+            "quelle": _quellen_info(MAKEFILE_FILE),
+        }
+    except Exception as e:
+        out["render_turbo"] = {"vorhanden": False, "flags": [],
+                               "fps_ziel": 50, "detail": f"nicht lesbar: {e}",
+                               "quelle": _quellen_info(MAKEFILE_FILE)}
+    # Vorberechneter Audio-Cache: 1024-LUT im Header, Cache in main_ps2.cpp.
+    try:
+        text = _file_text(AUDIO_V2_FILE)
+        lut_treffer = re.search(r"g_sfxV2SinLut\[(\d+)\]", text)
+        lut = int(lut_treffer.group(1)) if lut_treffer else None
+        sfx_anzahl = len(re.findall(r"#define\s+SFX_\w+\s+\d+", text))
+        main_text = _file_text(MAIN_FILE)
+        bg_treffer = re.search(r"bgMusicCache\[(\d+)\]\[(\d+)\]", main_text)
+        sfx_treffer = re.search(r"\bsfxCache\[(\d+)\]\[(\d+)\]", main_text)
+        cache_ok = bool(bg_treffer and sfx_treffer
+                        and "buildAudioCache" in main_text)
+        detail = "Cache im Hauptprogramm nicht gefunden."
+        if cache_ok:
+            detail = (f"Vorberechneter RAM-Cache: {sfx_treffer.group(1)} "
+                      f"SFX-Klaenge und {bg_treffer.group(1)} "
+                      f"Hintergrund-Schritte zu je {bg_treffer.group(2)} "
+                      "Samples, einmalig vor dem Spiel aufgebaut.")
+        out["audio_cache"] = {
+            "vorhanden": lut == 1024 and cache_ok, "lut_eintraege": lut,
+            "sfx_anzahl": sfx_anzahl, "detail": detail,
+            "quelle": _quellen_info(AUDIO_V2_FILE),
+        }
+    except Exception as e:
+        out["audio_cache"] = {"vorhanden": False, "lut_eintraege": None,
+                              "sfx_anzahl": None,
+                              "detail": f"nicht lesbar: {e}",
+                              "quelle": _quellen_info(AUDIO_V2_FILE)}
+    # HUD-Schrift: Schrift-Atlas aus font_embedded.h.
+    try:
+        text = _file_text(FONT_FILE, 65536)
+        atlas = re.search(r"Atlas\s+(\d+)x(\d+)", text)
+        vorhanden = "kFontPal" in text and atlas is not None
+        out["schrift"] = {
+            "vorhanden": vorhanden,
+            "atlas": (f"{atlas.group(1)}x{atlas.group(2)}" if atlas else None),
+            "detail": ("Anti-aliased Glass-HUD-Schrift, Atlas "
+                       + (f"{atlas.group(1)}x{atlas.group(2)}" if atlas else "?")
+                       + ", proportional mit echtem Alpha.")
+            if vorhanden else "Schrift-Atlas nicht erkannt.",
+            "quelle": _quellen_info(FONT_FILE),
+        }
+    except Exception as e:
+        out["schrift"] = {"vorhanden": False, "atlas": None,
+                          "detail": f"nicht lesbar: {e}",
+                          "quelle": _quellen_info(FONT_FILE)}
+    # Echte 3D-Modelle: Anzahl und Dreiecke aus meshes_embedded.h.
+    try:
+        modelle = _parse_meshes_catalog()
+        out["modelle_3d"] = {
+            "vorhanden": bool(modelle), "anzahl": len(modelle),
+            "dreiecke_gesamt": sum(m["dreiecke"] for m in modelle),
+            "ecken_gesamt": sum(m["ecken"] for m in modelle),
+            "detail": (f"{len(modelle)} eingebettete 3D-Modelle mit "
+                       f"{sum(m['dreiecke'] for m in modelle)} Dreiecken "
+                       "gesamt (live aus den Modelldaten gezaehlt)."),
+            "quelle": _quellen_info(MESHES_FILE),
+        }
+    except Exception as e:
+        out["modelle_3d"] = {"vorhanden": False, "anzahl": 0,
+                             "dreiecke_gesamt": 0, "ecken_gesamt": 0,
+                             "detail": f"nicht lesbar: {e}",
+                             "quelle": _quellen_info(MESHES_FILE)}
+    # Deutsche Telefon-Stimme: Samples und Stimme aus telefon_pcm.h.
+    try:
+        text = _file_text(TELEFON_FILE, 8192)
+        samples_treffer = re.search(r"kTelefonSamples\s*=\s*(\d+)", text)
+        pcm_treffer = re.search(r"kTelefonPcm\[(\d+)\]", text)
+        stimme_treffer = re.search(r"Stimme:\s*([^\r\n]+)", text)
+        samples = int(samples_treffer.group(1)) if samples_treffer else None
+        vorhanden = samples is not None and "de-DE" in text
+        out["stimme_de"] = {
+            "vorhanden": vorhanden, "samples": samples,
+            "pcm_bytes": int(pcm_treffer.group(1)) if pcm_treffer else None,
+            "dauer_sek": round(samples / 22050.0, 2) if samples else None,
+            "stimme": stimme_treffer.group(1).strip() if stimme_treffer else None,
+            "detail": ("Deutsche Telefon-Stimme (de-DE), PCM "
+                       f"22050 Hz, {samples} Samples"
+                       f" = {round(samples / 22050.0, 2)} Sekunden.")
+            if vorhanden else "Deutsche Stimme nicht erkannt.",
+            "quelle": _quellen_info(TELEFON_FILE),
+        }
+    except Exception as e:
+        out["stimme_de"] = {"vorhanden": False, "samples": None,
+                            "pcm_bytes": None, "dauer_sek": None,
+                            "stimme": None, "detail": f"nicht lesbar: {e}",
+                            "quelle": _quellen_info(TELEFON_FILE)}
+    # Eingestelltes Spieltempo: live aus scripts.lua (CFG).
+    try:
+        cfg, _missionen, _fehler = parse_lua(
+            LUA_FILE.read_text(encoding="utf-8"))
+        tempo = {k: cfg.get(k) for k in
+                 ("tag_dauer_sek", "steuer_woche_sek", "ziel_dauer_sek",
+                  "woche_sekunden")}
+        out["spieltempo"] = {
+            "vorhanden": all(v is not None for v in tempo.values()),
+            **tempo,
+            "detail": ("Ruhiges Tempo aus scripts.lua: voller Tag "
+                       f"{tempo.get('tag_dauer_sek')} s, Steuerwoche "
+                       f"{tempo.get('steuer_woche_sek')} s, Ziel bleibt "
+                       f"mindestens {tempo.get('ziel_dauer_sek')} s."),
+        }
+    except Exception as e:
+        out["spieltempo"] = {"vorhanden": False, "tag_dauer_sek": None,
+                             "steuer_woche_sek": None, "ziel_dauer_sek": None,
+                             "woche_sekunden": None,
+                             "detail": f"nicht lesbar: {e}"}
+    out["hinweis"] = ("Live gelesen: Turbo-Flags aus dem Makefile, "
+                     "1024er-Sinus-Tabelle und RAM-Cache aus Audio-Header "
+                     "und Hauptprogramm, Schrift-Atlas, 3D-Modelldaten, "
+                     "de-DE-Stimme und Tempo-Werte aus scripts.lua. "
+                     "Nichts davon wird geschaetzt.")
+    return out
+
+
 def dashboard():
     """Frischer Ist-Stand aus Auftragsstand, Szene, Dorf, Audio und
     Artefakten. Jeder Teil ist einzeln abgesichert: Fehlt eine Quelle,
@@ -1670,6 +1843,21 @@ def dashboard():
                           "stand": _iso(path.stat().st_mtime) if path else None,
                           "bytes": path.stat().st_size if path else None},
     }
+    # Engine-Telemetrie (live aus Makefile, Headern, Hauptprogramm, Lua).
+    try:
+        erg["engine_telemetrie"] = engine_telemetrie()
+    except Exception as e:
+        erg["engine_telemetrie"] = {
+            "fehler": f"nicht lesbar: {e}", "zeit_utc": _iso(time.time()),
+            "render_turbo": {"vorhanden": False},
+            "audio_cache": {"vorhanden": False},
+            "schrift": {"vorhanden": False},
+            "modelle_3d": {"vorhanden": False, "anzahl": 0,
+                           "dreiecke_gesamt": 0},
+            "stimme_de": {"vorhanden": False, "samples": None},
+            "spieltempo": {"vorhanden": False, "tag_dauer_sek": None,
+                           "steuer_woche_sek": None, "ziel_dauer_sek": None},
+            "hinweis": ""}
     erg["system"] = system_info()
     return erg
 
@@ -1712,18 +1900,40 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(data)
 
-    def send_download(self, kind):
+    def send_head_only(self, code, body, ctype="application/json",
+                       extra=()):
+        """Nur Kopfzeilen senden (HEAD): Content-Length wie bei GET,
+        aber kein Koerper. So antworten Download-Manager, Browser und
+        Pruefungen mit 200 statt 501."""
+        data = body if isinstance(body, bytes) else body.encode("utf-8")
+        self.send_response(code)
+        self.send_header("Content-Type", ctype)
+        self.send_header("Content-Length", str(len(data)))
+        self.send_header("Cache-Control", "no-store")
+        for name, wert in extra:
+            self.send_header(name, wert)
+        self.end_headers()
+
+    def send_download(self, kind, head_only=False):
         """Artefakt aus der Whitelist als Anhang streamen (in Haeppen,
-        die Datei wird nie komplett in den Speicher geladen)."""
+        die Datei wird nie komplett in den Speicher geladen). Mit
+        head_only nur die Kopfzeilen (HEAD), ohne den Dateiinhalt."""
         entry = DOWNLOADS.get(kind)
         if entry is None:
-            self.send_body(404, json.dumps({"ok": False,
-                                             "error": "nicht gefunden"}))
+            body = json.dumps({"ok": False, "error": "nicht gefunden"})
+            if head_only:
+                self.send_head_only(404, body)
+            else:
+                self.send_body(404, body)
             return
         path, dl_name = entry
         if not path.is_file():
-            self.send_body(404, json.dumps(
-                {"ok": False, "error": f"{path.name} nicht vorhanden"}))
+            body = json.dumps(
+                {"ok": False, "error": f"{path.name} nicht vorhanden"})
+            if head_only:
+                self.send_head_only(404, body)
+            else:
+                self.send_body(404, body)
             return
         size = path.stat().st_size
         digest = _sha256(path)
@@ -1734,8 +1944,11 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Content-Length", str(size))
         self.send_header("Cache-Control", "no-store")
         if digest:
+            self.send_header("X-Artifact-SHA256", digest)
             self.send_header("X-Content-SHA256", digest)
         self.end_headers()
+        if head_only:
+            return
         with open(path, "rb") as fh:
             while True:
                 chunk = fh.read(262144)
@@ -1866,6 +2079,25 @@ class Handler(BaseHTTPRequestHandler):
             self.send_body(404, "nicht gefunden", "text/plain; charset=utf-8")
             return
         self.send_body(200, path.read_bytes(), TYPES.get(path.suffix, "application/octet-stream"))
+
+    def do_HEAD(self):
+        route = self.path.split("?")[0]
+        if route == "/api/dashboard":
+            # Wie GET /api/dashboard, aber ohne Koerper ausliefern:
+            # 200 mit Content-Length fuer Gesundheits-Pruefungen.
+            try:
+                body = json.dumps(dashboard(), indent=2).encode("utf-8")
+                self.send_head_only(200, body)
+            except Exception as e:
+                body = json.dumps({"ok": False, "error": str(e)})
+                self.send_head_only(500, body)
+            return
+        if route.startswith("/api/download/"):
+            self.send_download(route[len("/api/download/"):],
+                               head_only=True)
+            return
+        self.send_head_only(404, json.dumps(
+            {"ok": False, "error": "nicht gefunden"}))
 
     def do_POST(self):
         route = self.path.split("?")[0]

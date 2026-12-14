@@ -670,9 +670,9 @@ static const float kTagesY[6] = {-4.5f, 4.0f, 4.5f, 0.5f, 6.0f, -4.5f};
 // ---- weekly tax audit state (slow-start economy) -----------------
 // Werte sind Variablen: die Lua-Schicht (CFG in SCRIPTS.LUA) darf sie
 // beim Start ueberschreiben; die Regeln bleiben in C++ (siehe unten).
-static float kWeekSeconds = 240.0f;   // one game week (CFG: steuer_woche_sek)
-static float cfgDaySeconds = 720.0f;  // voller 24h-Tag in Echtsekunden (CFG: tag_dauer_sek)
-static float cfgGoalSeconds = 180.0f; // min. Verweildauer eines Ziels (CFG: ziel_dauer_sek)
+static float kWeekSeconds = 360.0f;   // one game week (CFG: steuer_woche_sek)
+static float cfgDaySeconds = 1440.0f; // voller 24h-Tag: 60 Echtsekunden je Spielstunde (CFG: tag_dauer_sek)
+static float cfgGoalSeconds = 300.0f; // min. Verweildauer eines Ziels (CFG: ziel_dauer_sek)
 static int kCaregiverHireCost = 30;
 static int kAssignCost = 5;           // papers wage per assignment
 static int cfgIncomePerResident = 2;  // slow-start income every 10 s
@@ -685,7 +685,7 @@ static int cfgComplaintAnzeigeCost = 30;
 static bool cfgBankCreditEnabled = true;
 static int cfgBankCreditLimit = 30;
 static const int kMaxCaregivers = 3;
-static float weekTimeLeft = 240.0f;
+static float weekTimeLeft = 360.0f;
 static int weekNumber = 1;
 static int geld = 60;                       // slow start, like the web game
 static int ruf = 70;                        // reputation 0..100
@@ -703,6 +703,7 @@ static int penaltyCount = 0;
 struct Complaint { int resIdx; bool anzeige; };
 static Complaint complaints[6];
 static int complaintCount = 0;
+static float lastComplaintAt = -1000.0f; // Ruheabstand: max. 1 neue Beschwerde je 30 s
 static int taxDlgFine = 0, taxDlgRuf = 0, taxDlgOffen = 0, taxDlgFehler = 0;
 // ---- Gameplay-Ausbau: Uhr, Upgrades, Missionen, Zielanzeige -----
 static float gameClock = 0.0f;              // Spielsekunden (fuer 60s-Regel)
@@ -724,6 +725,23 @@ static const char *kMissionTitel[10] = {"TAGESKREIS", "BETREUER", "DORF-LIEFERUN
                                       "STEUERWOCHE 2 SAUBER", "HESEPE-LEGENDE"};
 static const int kMissionGeld[10] = {20, 15, 15, 25, 20, 30, 25, 20, 30, 50};
 static const int kMissionRuf[10] = {2, 2, 1, 3, 2, 3, 2, 1, 2, 5};
+// ---- Storyline: 6 Kapitel in fester Reihenfolge -------------------
+// Anders als die 10 Missionen (frei, jederzeit) laufen die Kapitel
+// der Reihe nach: Ein Kapitel zaehlt erst, wenn das vorige fertig
+// ist. Danach bleibt nur das freie Spiel mit dem Rangziel
+// HESEPE-LEGENDE (Mission 9). Die Bedingungen stehen in
+// storyChapterDone() unten; Fortschritt wird im Checkpoint gesichert.
+static const char *kStoryTitel[6] = {"ANKOMMEN", "PAPIERE UND BETREUER",
+                                    "DORF VERSORGEN", "HEIM AUSBAUEN",
+                                    "SYNAGOGE SICHERN", "STEUERWOCHE BESTEHEN"};
+static const char *kStoryZiel[6] = {"ERSTE STATION PER KREUZ",
+                                   "PAPIERE FERTIG + BETREUER DA",
+                                   "ERSTE LIEFERUNG IM HEIM ABGEBEN",
+                                   "ERSTES UPGRADE AN WERKBANK KAUFEN",
+                                   "EINDRINGLINGE OHNE GEWALT VERTREIBEN",
+                                   "STEUERPRUEFUNG PER KREUZ BESTAETIGEN"};
+static int storyChapter = 0;          // 0..5 aktiv, 6 = Story fertig
+static bool storyStationDone = false; // erste Station (bleibt nach Tageskreis-Runde)
 // Rangsystem: Punkte aus Gesamtumsatz + Missionen + Ruf.
 static int totalEarned = 0;    // alle Gutschriften seit Spielstart
 static int shownRank = 0;      // gefeierter Rang (Banner nur beim Aufstieg)
@@ -787,6 +805,8 @@ struct CheckpointState {
     int goalKind;
     int goalIdx;
     float goalTimeLeft;
+    int storyChapter;
+    bool storyStationDone;
 };
 static CheckpointState checkpoint;
 
@@ -901,7 +921,7 @@ static float rufFactor() { return 0.6f + 0.008f * (float)ruf; }
 static float speedFactor() { return 1.0f + 0.35f * (float)upTempoLv; }
 
 // ---- synagogue side event: recurring intruders, repelled calmly --
-// Trigger: timer (first after ~18 s, then ~75 s after each resolve).
+// Trigger: timer (erster Alarm nach 150 s, danach je 300 s Ruhe).
 // Items: BESEN (broom/flock tool, workshop) + KNOBLAUCH (kitchen).
 // Repel: hold SQUARE near an intruder - light, noise and smell raise
 // scare; at 100 the intruder leaves the synagogue and disappears.
@@ -924,17 +944,17 @@ struct SynIntruder {
 };
 static SynIntruder synIntruders[3];
 static bool synActive = false;
-static float synNextIn = 18.0f;
+static float synNextIn = 150.0f; // erster Alarm ruhig spaet (CFG: synagoge_wiederholung)
 static float synCallCooldown = 0.0f;
 static int synCalls = 0;
 static int kSynRewardGeld = 30;
 static int kSynRewardRuf = 3;
 static int kSynCallCost = 5;
-static float cfgSynRepeatDelay = 75.0f;  // seconds until the next event
+static float cfgSynRepeatDelay = 300.0f; // Sekunden bis zum naechsten Alarm (ruhig)
 // Telefon-Side-Event: Bewohner an der Anmeldung ruft an (Zustand hier
 // frueh, damit die Lua-CFG-Anwendung die Zeiten setzen kann).
-static float phoneNextAt = 14.0f;   // erster Anruf (Spielsekunden elapsed)
-static float phoneRepeatS = 75.0f;  // Lua CFG telefon_wiederholung
+static float phoneNextAt = 60.0f;   // erster Anruf (Spielsekunden elapsed)
+static float phoneRepeatS = 240.0f; // Lua CFG telefon_wiederholung (ruhig)
 static int phoneCalls = 0;
 static float synScareRate(bool broom, bool garlic) {
     if (broom && garlic) return 34.0f;
@@ -957,7 +977,7 @@ static float synMaxScare() {
 static void synResetEvent() {
     synActive = false;
     synEventTimer = 0.0f;
-    synNextIn = 20.0f;
+    synNextIn = 150.0f; // nach Checkpoint-Neustart ruhig neu starten
     synCallCooldown = 0.0f;
     repellingNow = false;
     for (int i = 0; i < 3; i++) {
@@ -1040,7 +1060,10 @@ static void synTimeout() {
 static void updatePhoneEvent(float dt, float elapsed) {
     (void)dt;
     if (elapsed < phoneNextAt) return;
+    // Ruhige Verteilung: nie stapeln. Dialog, Synagogen-Alarm oder
+    // offene Beschwerde schieben den Anruf um 10 s nach hinten.
     if (msgModal) { phoneNextAt = elapsed + 2.0f; return; }
+    if (synActive || complaintCount > 0) { phoneNextAt = elapsed + 10.0f; return; }
     phoneCalls++;
     int resIdx = -1;
     for (int i = 0; i < numNpcs; i++)
@@ -1059,7 +1082,12 @@ static void updateSynagogueEvent(float dt, float elapsed) {
     if (synCallCooldown > 0.0f) synCallCooldown -= dt;
     if (!synActive) {
         synNextIn -= dt;
-        if (synNextIn <= 0.0f) synTrigger();
+        if (synNextIn <= 0.0f) {
+            // Ruhige Verteilung: kein Alarm ueber einem offenen
+            // Dialog oder einer ungelösten Beschwerde.
+            if (msgModal || complaintCount > 0) { synNextIn = 5.0f; return; }
+            synTrigger();
+        }
         return;
     }
     synEventTimer += dt;
@@ -1215,6 +1243,42 @@ static void addGeld(int amt) {
     sfxPlay(6); // Kassen-Cha-Ching
     checkRankUp();
 }
+// Story-Bedingung je Kapitel (strenge Reihenfolge, siehe oben).
+static bool storyChapterDone(int idx) {
+    switch (idx) {
+        case 0: return storyStationDone;
+        case 1: return firstPaperDone && missionDone[1];
+        case 2: return missionDone[2];
+        case 3: return missionDone[4];
+        case 4: return missionDone[5];
+        case 5: return missionDone[3];
+        default: return true;
+    }
+}
+// Laeuft nach jedem moeglichen Fortschritt (Mission, Papier, Station)
+// und schaltet alle erfuellten Kapitel der Reihe nach weiter. Ein
+// spaeter Fehler (z. B. Checkpoint laden) heilt sich selbst, weil die
+// Bedingungen aus den gespeicherten Missionen/Flaggen gelesen werden.
+static void storyCheck() {
+    while (storyChapter < 6 && storyChapterDone(storyChapter)) {
+        printf("story chapter done idx=%d name=%s next=%d\n",
+               storyChapter, kStoryTitel[storyChapter], storyChapter + 1);
+        fflush(stdout);
+        luaEvent("story_chapter", storyChapter, storyChapter + 1);
+        storyChapter++;
+    }
+    if (storyChapter >= 6) {
+        static bool storyFinaleShown = false;
+        if (!storyFinaleShown) {
+            storyFinaleShown = true;
+            printf("story complete chapters=6 freeplay=rank_legend\n");
+            fflush(stdout);
+            showMsg("STORY GESCHAFFT", "ALLE 6 KAPITEL FERTIG",
+                    "FREIES SPIEL - RANGZIEL: HESEPE-LEGENDE", "",
+                    120, 255, 140, 5.0f, false);
+        }
+    }
+}
 // Lua-Mission abgeschlossen: Toast, Belohnung und HUD-Zaehler (einmalig).
 static void missionComplete(int idx) {
     if (idx < 0 || idx > 9 || missionDone[idx]) return;
@@ -1230,6 +1294,7 @@ static void missionComplete(int idx) {
            idx, missionCount, kMissionGeld[idx], geld, ruf);
     luaEvent("mission_done", idx, missionCount);
     sfxPlay(7); // Erfolgs-Klang zur Mission
+    storyCheck();
     checkRankUp();
 }
 // Rang-Aufstieg feiern (Banner + Fanfare), einmal je Stufe im Lauf.
@@ -1469,7 +1534,8 @@ static void issueWeekPapers() {
         n->paperFaulty = (rand() % 100) < 30;
         n->paperStatus = n->paperFaulty ? PAPER_FAULTY : PAPER_OPEN;
         n->careWait = 0.0f;
-        n->errIn = 18.0f + (float)(rand() % 20);
+        // Ruhiger Start: gestaffelt nach Bewohner, nicht alle auf einmal.
+        n->errIn = 45.0f + (float)(rand() % 30) + (float)((i % 3) * 20);
         n->complaintsWeek = 0;
     }
     paperChannelNpc = -1;
@@ -1485,6 +1551,7 @@ static void completePaper(int resIdx, bool byPlayer) {
     r->paperStatus = PAPER_DONE;
     r->paperProg = 100.0f;
     firstPaperDone = true;
+    storyCheck(); // Kapitel 2 kann damit (mit Betreuer) fertig werden
     if (byPlayer) onboardPapers = true;
     freeCaregiverOf(resIdx);
     char l1[44];
@@ -1714,26 +1781,30 @@ static void updateTaxSystems(float dt) {
         }
         n->errIn -= dt * errorFactorFor(hasCare);
         if (n->errIn <= 0.0f) {
-            // Erste Beschwerde fruehestens nach 60 s oder nach der ersten
+            // Erste Beschwerde fruehestens nach 120 s oder nach der ersten
             // erledigten Papierarbeit - und nie waehrend eines Kanals.
+            // Ruhige Verteilung: hoechstens eine neue Beschwerde je 30 s,
+            // danach 75-120 s Ruhe je Bewohner (Qualitaet verlaengert).
             bool tooEarly = complaintCount == 0 && !firstPaperDone
-                         && gameClock < 60.0f;
+                         && gameClock < 120.0f;
+            bool tooClose = gameClock - lastComplaintAt < 30.0f;
             if (!hasCare && complaintCount < 6 && paperChannelNpc < 0
-                && tagesChannel < 0 && !tooEarly) {
+                && tagesChannel < 0 && !tooEarly && !tooClose) {
                 bool anz = n->complaintsWeek > 0;
                 complaints[complaintCount].resIdx = i;
                 complaints[complaintCount].anzeige = anz;
                 complaintCount++;
                 n->complaintsWeek++;
-                n->errIn = (24.0f + (float)(rand() % 18))
+                lastComplaintAt = gameClock;
+                n->errIn = (75.0f + (float)(rand() % 45))
                          * (1.0f + 0.5f * (float)upQualLv);
                 printf("complaint resident=%s anzeige=%d open=%d care_wait=%.0f\n",
                        n->name, anz ? 1 : 0, complaintCount, n->careWait);
                 if (!msgModal && !msgSticky) openComplaintBanner();
             } else if (!hasCare && tooEarly) {
-                n->errIn = 60.0f - gameClock;
+                n->errIn = 120.0f - gameClock;
             } else {
-                n->errIn = 5.0f;
+                n->errIn = 5.0f; // zu nah an der letzten Beschwerde: kurz warten
             }
         }
     }
@@ -1845,6 +1916,8 @@ static void saveCheckpoint() {
     checkpoint.goalKind = goalKind;
     checkpoint.goalIdx = goalIdx;
     checkpoint.goalTimeLeft = goalTimeLeft;
+    checkpoint.storyChapter = storyChapter;
+    checkpoint.storyStationDone = storyStationDone;
 }
 
 static void loadCheckpoint() {
@@ -1894,6 +1967,11 @@ static void loadCheckpoint() {
     goalIdx = checkpoint.goalIdx;
     goalTimeLeft = checkpoint.goalTimeLeft > 0.0f
         ? checkpoint.goalTimeLeft : cfgGoalSeconds;
+    storyChapter = checkpoint.storyChapter;
+    if (storyChapter < 0) storyChapter = 0;
+    if (storyChapter > 6) storyChapter = 6;
+    storyStationDone = checkpoint.storyStationDone;
+    storyCheck(); // gespeicherte Bedingungen heilen den Stand nach dem Laden
     drivingBulli = false;
     bulliSpeed = 0.0f; bulliSteer = 0.0f; bulliLook = 0.0f;
     if (bulliMeshIdx >= 0 && bulliMeshIdx < numCpuMeshes) {
@@ -1942,7 +2020,7 @@ static void makeNpc(int kind, float x, float y, float yaw,
     n->paperStatus = PAPER_OPEN;
     n->assignedTo = -1;
     n->careGiverOf = -1;
-    n->errIn = 20.0f;
+    n->errIn = 60.0f; // ruhiger Start (erste Beschwerde min. 120 s, siehe oben)
     if (npcName) { strncpy(n->name, npcName, 11); n->name[11] = 0; }
     // Spaete Bewohner (Betten-Ausbau) starten noch nicht eingezogen.
     n->joined = !(kind == NPC_RESIDENT && npcName
@@ -3171,15 +3249,20 @@ static void enginePollPad(void) {
     bool validMode = (b[1] == 0x73 || b[1] == 0x41 || b[1] == 0x4f);
     static int padFailFrames = 0;
     if (!(rc == 32 || validMode)) {
-        // Lesefehler: Sticks und Tasten sofort nullen (kein Weiterlaufen
-        // mit alten Werten); nach 30 Fehlframes gilt das Pad als weg.
+        // Lesefehler: kurze Aussetzer (einzelne Fehlframes) duerfen
+        // KEINE Phantom-Taste erzeugen. Wuerden Tasten hier genullt
+        // und im naechsten Frame wieder gesetzt, saehe updateGame
+        // ein gehaltenes KREUZ als frisch gedrueckt und loeste die
+        // Aktion ein zweites Mal aus. Darum: letzten gueltigen Stand
+        // bis 15 Fehlframes halten, erst danach alles nullen.
         padFailFrames++;
+        if (padFailFrames <= 15) return;
         sk::pad.buttons = 0;
         sk::pad.leftx = sk::pad.lefty = 0.0f;
         sk::pad.rightx = sk::pad.righty = 0.0f;
         sk::keys[sk::KEY_UP] = sk::keys[sk::KEY_DOWN] = 0;
         sk::keys[sk::KEY_LEFT] = sk::keys[sk::KEY_RIGHT] = 0;
-        if (padFailFrames >= 30) sk::pad.connected = 0;
+        sk::pad.connected = 0;
         return;
     }
     padFailFrames = 0;
@@ -3219,11 +3302,46 @@ static void enginePollPad(void) {
         sk::pad.rightx = sk::pad.righty = 0.0f;
         sk::pad.leftx = sk::pad.lefty = 0.0f;
     }
-    // Steuerkreuz auf die Tasten legen (Laufen/Drehen im Bestand).
-    sk::keys[sk::KEY_UP] = (bits & (unsigned int)sk::PADUP) ? 1 : 0;
-    sk::keys[sk::KEY_DOWN] = (bits & (unsigned int)sk::PADDOWN) ? 1 : 0;
-    sk::keys[sk::KEY_LEFT] = (bits & (unsigned int)sk::PADLEFT) ? 1 : 0;
-    sk::keys[sk::KEY_RIGHT] = (bits & (unsigned int)sk::PADRIGHT) ? 1 : 0;
+    // Steuerkreuz: ein echtes Kreuz, keine Diagonale. Werden mehrere
+    // Richtungen gemeldet (Wippe schaukelt, Gegenrichtung klemmt),
+    // gewinnt die zuletzt gedrueckte Richtung; alle anderen bleiben
+    // aus, bis sie losgelassen werden. So loest ein Druck am Kreuz
+    // genau eine Richtung aus (UP/DOWN laufen, LEFT/RIGHT drehen).
+    {
+        static unsigned int dpadStamp[4] = {0, 0, 0, 0}; // 0=UP 1=DOWN 2=LEFT 3=RIGHT
+        static unsigned int dpadPrevRaw = 0;
+        static unsigned int dpadFrame = 0;
+        static int dpadActiveLogged = -1;
+        const unsigned int dpadBit[4] = {(unsigned int)sk::PADUP,
+                                         (unsigned int)sk::PADDOWN,
+                                         (unsigned int)sk::PADLEFT,
+                                         (unsigned int)sk::PADRIGHT};
+        const int dpadKey[4] = {sk::KEY_UP, sk::KEY_DOWN,
+                                sk::KEY_LEFT, sk::KEY_RIGHT};
+        const char *dpadName[5] = {"UP", "DOWN", "LEFT", "RIGHT", "NONE"};
+        dpadFrame++;
+        unsigned int rawDirs = bits & (0x1000u | 0x2000u | 0x4000u | 0x8000u);
+        for (int d = 0; d < 4; d++) {
+            if ((rawDirs & dpadBit[d]) && !(dpadPrevRaw & dpadBit[d]))
+                dpadStamp[d] = dpadFrame; // Flanke: diese Richtung ist neu
+        }
+        dpadPrevRaw = rawDirs;
+        int active = 4;
+        unsigned int bestStamp = 0;
+        for (int d = 0; d < 4; d++) {
+            if ((rawDirs & dpadBit[d]) && dpadStamp[d] >= bestStamp) {
+                bestStamp = dpadStamp[d];
+                active = d;
+            }
+        }
+        for (int d = 0; d < 4; d++)
+            sk::keys[dpadKey[d]] = (d == active) ? 1 : 0;
+        if (active != dpadActiveLogged) {
+            dpadActiveLogged = active;
+            printf("dpad active=%s raw=0x%04x\n", dpadName[active], rawDirs);
+            fflush(stdout);
+        }
+    }
     if (!directPadLogged) {
         directPadLogged = true;
         int ptype;
@@ -3628,17 +3746,20 @@ static lua_State *luaState = nil;
 static bool luaBroken = false;
 static long luaBudget = 0;
 static const char *kLuaBuiltin =
-    "CFG={woche_sekunden=240,steuer_woche_sek=240,tag_dauer_sek=720,"
-    "ziel_dauer_sek=180,wochengeld_pro_bewohner=2,betreuer_kosten=30,"
+    "CFG={woche_sekunden=360,steuer_woche_sek=360,tag_dauer_sek=1440,"
+    "ziel_dauer_sek=300,wochengeld_pro_bewohner=2,betreuer_kosten=30,"
     "zuweisungs_kosten=5,beschwerde_antwort=10,beschwerde_zahlen=18,"
     "anzeige_zahlen=30,bankkredit_limit=30,bankkredit_an=true,"
     "synagoge_belohnung_geld=30,synagoge_belohnung_ruf=3,"
-    "synagoge_ruf_kosten=5,synagoge_wiederholung=75,"
+    "synagoge_ruf_kosten=5,synagoge_wiederholung=300,"
     "dorf_bank_kredit=50,dorf_bank_strafe=60,dorf_reinigung=15,dorf_werkzeug=22,"
     "dorf_essen=12,dorf_sprit=18,dorf_liefer_reinigung=20,dorf_liefer_werkzeug=28,"
     "dorf_liefer_kueche=16,dorf_liefer_fahrzeug=24,"
     "upgrade_betten=45,upgrade_tempo=55,upgrade_bot=80,upgrade_qualitaet=65,"
-    "telefon_erster_anruf=14,telefon_wiederholung=75}\n"
+    "telefon_erster_anruf=60,telefon_wiederholung=240}\n"
+    "STORY={{titel='ANKOMMEN'},{titel='PAPIERE UND BETREUER'},"
+    "{titel='DORF VERSORGEN'},{titel='HEIM AUSBAUEN'},"
+    "{titel='SYNAGOGE SICHERN'},{titel='STEUERWOCHE BESTEHEN'}}\n"
     "MISSIONEN={{id='tageskreis',titel='Tageskreis schaffen'},"
     "{id='betreuer',titel='Ersten Betreuer einstellen'},"
     "{id='dorf',titel='Erste Dorflieferung'},"
@@ -3870,6 +3991,8 @@ static void completeTagesStation(int si) {
     printf("tageskreis %s done=%d/6 extra=%d geld=%d\n",
            kTagesName[si], tagesCount, extra, geld);
     luaEvent("tageskreis", si, tagesCount);
+    storyStationDone = true;
+    storyCheck(); // Kapitel 1 (ANKOMMEN) nach der ersten Station
     sfxPlay(9); // Stempel: Station abgeschlossen
     audioTone(1);
     if (tagesCount >= 6) {
@@ -5033,13 +5156,13 @@ static void updateGame(float dt, float elapsed) {
             checkpointInside = false;
         }
     }
-    // --- KREUZ-Prioritaet: R1+KREUZ Upgrade, Beschwerde am Bewohner ---
+    // --- KREUZ: genau EINE Aktion je Druck --------------------------
+    // KREUZ ist KREUZ: kein versteckter Zweitweg (frueher kaufte
+    // R1+KREUZ ueberall ein Upgrade - entfernt). Gekauft wird nur
+    // freigeschaltet an der Werkbank/Anmeldung (DREIECK waehlt, dann
+    // KREUZ kauft, solange upgArmT laeuft). crossUsed sperrt den Rest.
     bool crossUsed = false;
-    if (!drivingBulli && (pressed & (uint32)sk::PADCROSS) && (buttons & (uint32)sk::PADR1)
-        && paperChannelNpc < 0 && tagesChannel < 0) {
-        buyUpgrade(upgSel);
-        crossUsed = true;
-    } else if ((pressed & (uint32)sk::PADCROSS) && complaintCount > 0
+    if ((pressed & (uint32)sk::PADCROSS) && complaintCount > 0
                && nearResident == complaints[0].resIdx
                && paperChannelNpc < 0 && tagesChannel < 0) {
         answerComplaint();
@@ -5064,6 +5187,7 @@ static void updateGame(float dt, float elapsed) {
         }
         if (!crossUsed && !drivingBulli && nearStation >= 0 && paperChannelNpc < 0
             && tagesChannel < 0 && (pressed & (uint32)sk::PADCROSS)) {
+            crossUsed = true; // dieser Druck gehoert der Station allein
             if (tagesDone[nearStation]) {
                 showMsg(kTagesName[nearStation], "HEUTE SCHON ERLEDIGT",
                         "", "", 200, 220, 160, 2.0f, false);
@@ -5099,10 +5223,14 @@ static void updateGame(float dt, float elapsed) {
     }
     if (!crossUsed && !drivingBulli && paperChannelNpc < 0 && tagesChannel < 0
         && (pressed & (uint32)sk::PADCROSS)) {
-        if (nearBuyTyp >= 0) villageBuy(nearBuyTyp, 0); // KREUZ = Reinigung
-        else if (nearVillageNpc >= 0)
+        if (nearBuyTyp >= 0) { villageBuy(nearBuyTyp, 0); crossUsed = true; } // KREUZ = Reinigung
+        else if (nearVillageNpc >= 0) {
             villageTalk(npcs[nearVillageNpc].kind - NPC_BANK);
-        else if (nearWalkerIdx >= 0) walkerTalk(nearWalkerIdx);
+            crossUsed = true;
+        } else if (nearWalkerIdx >= 0) {
+            walkerTalk(nearWalkerIdx);
+            crossUsed = true;
+        }
     }
     if (!squareUsed && paperChannelNpc < 0 && tagesChannel < 0
         && (pressed & (uint32)sk::PADSQUARE)) {
@@ -5351,6 +5479,13 @@ static void updateGame(float dt, float elapsed) {
                  tgtName, tgtDist, dirs[tgtDir]);
         strcpy(hintText, hb);
     }
+    else if (storyChapter < 6) {
+        char hb[56];
+        snprintf(hb, sizeof(hb), "STORY K%d %s: %s",
+                 storyChapter + 1, kStoryTitel[storyChapter],
+                 kStoryZiel[storyChapter]);
+        strcpy(hintText, hb);
+    }
     else if (!onboardMoved) strcpy(hintText, "1. L-STICK LAUFEN R-STICK UMSCHAUEN");
     else if (!onboardPapers) strcpy(hintText, "2. KREIS AN SARA/OMAR KREUZ AN STATION");
     else if (!onboardVillage) strcpy(hintText, "3. DORF SUEDEN UPGRADE AN WERKBANK");
@@ -5576,7 +5711,7 @@ static RGBA clearColor = {176, 205, 226, 255}; // Horizontfarbe (Nebel/Himmel)
 
 // ---- Dynamischer Tag-/Nacht-Zyklus (nur Licht/Himmel, keine Regeln) ----
 // dayClock = Spielstunde 0..24, Start 10:30 Uhr; ein voller Tag dauert
-// cfgDaySeconds Echtzeit (Standard 720 s = 12 Minuten, Fortschreibung
+// cfgDaySeconds Echtzeit (Standard 1440 s = 24 Minuten, 60 s je Spielstunde, Fortschreibung
 // im IDLE-Schritt unten). Vier
 // nahtlos interpolierte Phasen: Morgen, Mittag, Golden Hour und Nacht.
 struct DayKey {
@@ -7242,7 +7377,7 @@ static void drawHud(qword_t **q) {
         }
         bool extra = synActive || complaintCount > 0 || penSum > 0
                   || mustHireCaregiver;
-        float tlh = extra ? 93.0f : 76.0f;
+        float tlh = extra ? 114.0f : 97.0f;
         emitGlassPanel(q, 10.0f, 10.0f, 206.0f, tlh, 110, 200, 190);
         snprintf(tbuf, sizeof(tbuf), "Tag %d/6", tagesCount);
         float tw = drawUiText(q, 18.0f, 16.0f, tbuf, 235, 240, 245, 1.0f);
@@ -7268,6 +7403,13 @@ static void drawHud(qword_t **q) {
                  papOffen, caregiverHiredCount(),
                  upBettenLv, upTempoLv, upBotLv, upQualLv);
         drawUiTextFit(q, 18.0f, 58.0f, tbuf, 170, 230, 255, 190.0f, 1.0f);
+        if (storyChapter < 6) {
+            snprintf(tbuf, sizeof(tbuf), "Story K%d: %s",
+                     storyChapter + 1, kStoryTitel[storyChapter]);
+        } else {
+            snprintf(tbuf, sizeof(tbuf), "Story fertig - freies Spiel");
+        }
+        drawUiTextFit(q, 18.0f, 79.0f, tbuf, 140, 255, 170, 190.0f, 1.0f);
         if (extra) {
             if (synActive) {
                 snprintf(tbuf, sizeof(tbuf), "Synagoge %d . %d%%",
@@ -7284,7 +7426,7 @@ static void drawHud(qword_t **q) {
                 bool blink = ((int)(weekTimeLeft * 2.0f) & 1) == 0;
                 er = blink ? 255 : 160; eg = blink ? 80 : 60; eb = 60;
             }
-            drawUiTextFit(q, 18.0f, 79.0f, tbuf, er, eg, eb, 190.0f, 1.0f);
+            drawUiTextFit(q, 18.0f, 100.0f, tbuf, er, eg, eb, 190.0f, 1.0f);
         }
         // Geld-/Ruf-/Uhr-Kapsel oben rechts.
         emitGlassPanel(q, 452.0f, 10.0f, 178.0f, 56.0f, 120, 220, 150);
@@ -7821,8 +7963,23 @@ AppEventHandler(sk::Event e, void *param)
         if (dt < 0.0f) dt = 0.0f;
         if (dt > 0.05f) dt = 0.05f;
         elapsedTime += dt;
-        dayClock += dt * (24.0f / cfgDaySeconds); // voller Tag in tag_dauer_sek (Standard 720 s)
+        dayClock += dt * (24.0f / cfgDaySeconds); // voller Tag in tag_dauer_sek (Standard 1440 s = 60 s je Spielstunde)
         if (dayClock >= 24.0f) dayClock -= 24.0f;
+        {   // Stundennachweis fuer Pad-/Zeit-Tests: je Spielstunde eine
+            // Zeile mit gemessener Spielzeit; der Abstand zweier Zeilen
+            // ist die echte Dauer einer Spielstunde im Emulator-Log.
+            static int lastHourLogged = -1;
+            int hh = (int)dayClock;
+            if (hh != lastHourLogged) {
+                if (lastHourLogged >= 0) {
+                    printf("clock hour=%d elapsed=%.1f daysec=%.0f sec_per_hour=%.1f\n",
+                           hh, (double)elapsedTime, (double)cfgDaySeconds,
+                           (double)(cfgDaySeconds / 24.0f));
+                    fflush(stdout);
+                }
+                lastHourLogged = hh;
+            }
+        }
         {   // Zufall einmal aus der Frame-Uhr saeen (nicht je Boot gleich)
             static bool srandDone = false;
             static unsigned int frameSeed = 0;

@@ -301,6 +301,86 @@ $("aufgabenFilter").addEventListener("click", (ev) => {
   renderAufgaben();
 });
 
+// ---------------- Engine-Telemetrie (live aus den Engine-Dateien) ----------------
+function engineBadge(text, ok) {
+  return `<span class="badge ${ok ? "live" : "fehlt"}">${esc(text)}</span>`;
+}
+function engineQuelle(q) {
+  if (!q) return "";
+  return `<br><span class="klein">${esc(q.datei)} · ${bytesFmt(q.bytes)} · Stand ${standFmt(q.stand)}</span>`;
+}
+function renderEngine(et) {
+  const turbo = et.render_turbo || {};
+  const audio = et.audio_cache || {};
+  const schrift = et.schrift || {};
+  const modelle = et.modelle_3d || {};
+  const stimme = et.stimme_de || {};
+  const tempo = et.spieltempo || {};
+  const badges = [
+    engineBadge(turbo.vorhanden
+      ? `50 FPS Render-Turbo · ${(turbo.flags || []).join(" ")}`
+      : "Render-Turbo nicht erkannt", turbo.vorhanden),
+    engineBadge(audio.vorhanden
+      ? `Audio-Cache · ${zahl(audio.lut_eintraege)}er-LUT`
+      : "Audio-Cache nicht erkannt", audio.vorhanden),
+    engineBadge(schrift.vorhanden
+      ? `Glass-HUD-Schrift · Atlas ${esc(schrift.atlas || "?")}`
+      : "HUD-Schrift nicht erkannt", schrift.vorhanden),
+    engineBadge(modelle.vorhanden
+      ? `${esc(modelle.anzahl || 0)} Hero-3D-Modelle · ${zahl(modelle.dreiecke_gesamt)} Dreiecke`
+      : "3D-Modelle nicht erkannt", modelle.vorhanden),
+    engineBadge(stimme.vorhanden
+      ? `de-DE Stimme · ${zahl(stimme.samples)} Samples`
+      : "de-DE Stimme nicht erkannt", stimme.vorhanden),
+    engineBadge(tempo.vorhanden
+      ? `Tempo: Tag ${zahl(tempo.tag_dauer_sek)} s · Woche ${zahl(tempo.steuer_woche_sek)} s · Ziel ${zahl(tempo.ziel_dauer_sek)} s`
+      : "Spieltempo nicht gelesen", tempo.vorhanden),
+  ].join("");
+  setHtml("engineBadges", "eb", badges);
+  let html = karteHtml("Render-Turbo (50 FPS-Ziel)",
+    esc(turbo.detail || "Noch keine Telemetrie-Daten vom Server.") +
+    engineQuelle(turbo.quelle),
+    engineBadge(turbo.vorhanden ? "Aktiv" : "Fehlt", turbo.vorhanden));
+  html += karteHtml("Vorberechneter Audio-Cache",
+    esc(audio.detail || "Noch keine Telemetrie-Daten vom Server.") +
+    engineQuelle(audio.quelle),
+    engineBadge(audio.vorhanden ? "Aktiv" : "Fehlt", audio.vorhanden));
+  html += karteHtml("Glass-HUD-Schrift",
+    esc(schrift.detail || "Noch keine Telemetrie-Daten vom Server.") +
+    engineQuelle(schrift.quelle),
+    engineBadge(schrift.vorhanden ? "Aktiv" : "Fehlt", schrift.vorhanden));
+  html += karteHtml("Echte 3D-Modelle im Spiel",
+    (modelle.vorhanden
+      ? `<span class="wert">${esc(modelle.anzahl || 0)} Modelle</span><br>` +
+        `${zahl(modelle.dreiecke_gesamt)} Dreiecke · ${zahl(modelle.ecken_gesamt)} Ecken gesamt<br>`
+      : "") +
+    esc(modelle.detail || "Noch keine Telemetrie-Daten vom Server.") +
+    engineQuelle(modelle.quelle),
+    engineBadge(modelle.vorhanden ? "Aktiv" : "Fehlt", modelle.vorhanden));
+  html += karteHtml("Deutsche Telefon-Stimme (de-DE)",
+    (stimme.vorhanden
+      ? `<span class="wert">${zahl(stimme.dauer_sek)} Sekunden</span><br>` +
+        `${zahl(stimme.samples)} Samples · ${bytesFmt(stimme.pcm_bytes)} PCM` +
+        (stimme.stimme ? `<br><span class="klein">${esc(stimme.stimme)}</span>` : "") + "<br>"
+      : "") +
+    esc(stimme.detail || "Noch keine Telemetrie-Daten vom Server.") +
+    engineQuelle(stimme.quelle),
+    engineBadge(stimme.vorhanden ? "Aktiv" : "Fehlt", stimme.vorhanden));
+  html += karteHtml("Spieltempo & Tagesuhr (scripts.lua)",
+    (tempo.vorhanden
+      ? `Voller Tag: <strong>${zahl(tempo.tag_dauer_sek)} s</strong><br>` +
+        `Steuerwoche: <strong>${zahl(tempo.steuer_woche_sek)} s</strong> ` +
+        `(Wochenlänge ${zahl(tempo.woche_sekunden)} s)<br>` +
+        `Ziel-Verweildauer: <strong>${zahl(tempo.ziel_dauer_sek)} s</strong> mindestens<br>`
+      : "") +
+    esc(tempo.detail || "Noch keine Telemetrie-Daten vom Server."),
+    engineBadge(tempo.vorhanden ? "Aktiv" : "Fehlt", tempo.vorhanden));
+  setHtml("engineTelemetrie", "et", html);
+  setHtml("engineHinweis", "eh",
+    esc(et.hinweis || "") +
+    (et.zeit_utc ? ` Telemetrie-Stand ${standFmt(et.zeit_utc)}.` : ""));
+}
+
 // ---------------- Dashboard-Rendering (nur Ist-Werte) ----------------
 function renderDashboard(d) {
   dashCache = d;
@@ -326,6 +406,7 @@ function renderDashboard(d) {
   const artefakte = pz.artefakte || [];
   setHtml("artefaktKarten", "art", artefakte.map(artefaktKarte).join(""));
   renderDownloadHub(artefakte);
+  renderEngine(d.engine_telemetrie || {});
   if (d.system || pz.renderer) renderSystem(d.system || sysCache, pz.renderer);
   // Kernzahlen auf der Startansicht
   const verifyZahl = (a.verify_pass_zeilen || []).length;

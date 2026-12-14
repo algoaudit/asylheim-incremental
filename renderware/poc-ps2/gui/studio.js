@@ -684,12 +684,26 @@ async function stLadeWelt(neuZeichnen) {
 }
 
 // ---------------- Lua-Regel-Bausteine ----------------
-const ST_LUA_KATFARBE = { steuer: "Steuer & Geld", handel: "Dorf-Handel & Margen",
+const ST_LUA_KATFARBE = { tempo: "Spieltempo & Tagesuhr",
+                          steuer: "Steuer & Geld", handel: "Dorf-Handel & Margen",
                           synagoge: "Synagoge & Events",
                           upgrades: "Upgrades an Werkbank & Anmeldung" };
 const ST_PRESETS = {
+  entspannt: {
+    woche_sekunden: 360, steuer_woche_sek: 360, tag_dauer_sek: 1440,
+    ziel_dauer_sek: 300,
+  },
+  standard: {
+    woche_sekunden: 240, steuer_woche_sek: 240, tag_dauer_sek: 720,
+    ziel_dauer_sek: 180,
+  },
+  hektisch: {
+    woche_sekunden: 90, steuer_woche_sek: 90, tag_dauer_sek: 240,
+    ziel_dauer_sek: 60,
+  },
   schnelltest: {
-    woche_sekunden: 30, wochengeld_pro_bewohner: 5, betreuer_kosten: 10,
+    woche_sekunden: 60, steuer_woche_sek: 60, tag_dauer_sek: 240,
+    ziel_dauer_sek: 60, wochengeld_pro_bewohner: 5, betreuer_kosten: 10,
     zuweisungs_kosten: 2, beschwerde_antwort: 5, beschwerde_zahlen: 8,
     anzeige_zahlen: 10, bankkredit_limit: 50, bankkredit_an: true,
     dorf_bank_kredit: 50, dorf_bank_strafe: 20, dorf_reinigung: 4,
@@ -703,7 +717,8 @@ const ST_PRESETS = {
     telefon_erster_anruf: 20, telefon_wiederholung: 30,
   },
   hardcore: {
-    woche_sekunden: 240, wochengeld_pro_bewohner: 1, betreuer_kosten: 60,
+    woche_sekunden: 240, steuer_woche_sek: 240, tag_dauer_sek: 900,
+    ziel_dauer_sek: 120, wochengeld_pro_bewohner: 1, betreuer_kosten: 60,
     zuweisungs_kosten: 10, beschwerde_antwort: 20, beschwerde_zahlen: 35,
     anzeige_zahlen: 60, bankkredit_limit: 20, bankkredit_an: true,
     dorf_bank_kredit: 30, dorf_bank_strafe: 120, dorf_reinigung: 15,
