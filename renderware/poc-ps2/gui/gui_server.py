@@ -373,8 +373,16 @@ VILLAGE_HINWEIS = (
     "(Sued ist negativ), Meter im Spielmassstab (Weg Heim-Dorfzentrum "
     "verkuerzt, siehe QUELLEN_UND_LUECKEN_DORF_HESEPE.md).")
 # Kanonische Reihenfolge + Auslieferungswerte wie village.json (Stand).
-GEBAEUDE_IDS = ["bank", "baumarkt", "markt", "tankstelle", "haus1", "haus2",
-                "haus3", "haus4", "haus5", "haus6"]
+# Live Studio v4: alle 37 Gebaeude der aktuellen village.json
+# (inkl. haus7-haus30, Kirche, Schule, Bahnhof und Ringstrassen).
+GEBAEUDE_IDS = ["bank", "baumarkt", "markt", "tankstelle",
+                "haus1", "haus2", "haus3", "haus4", "haus5", "haus6",
+                "haus7", "haus8", "haus9", "haus10", "haus11", "kirche",
+                "haus12", "haus13", "haus14", "haus15", "haus16",
+                "schule", "bahnhof",
+                "haus17", "haus18", "haus19", "haus20", "haus21", "haus22",
+                "haus23", "haus24", "haus25", "haus26", "haus27", "haus28",
+                "haus29", "haus30"]
 VILLAGE_DEFAULT = {
     "hinweis": VILLAGE_HINWEIS,
     "strassen": [
@@ -415,7 +423,59 @@ VILLAGE_DEFAULT = {
             (4, 18.5, -39.5, 7, "nord", [200, 190, 172]),
             (5, -24, -24.5, 8, "sued", [208, 194, 176]),
             (6, 28, -39.5, 8, "nord", [202, 192, 170]),
+            (7, -28, -49, 8, "nord", [206, 194, 172]),
+            (8, -20, -49, 8, "nord", [198, 188, 168]),
+            (9, 12, -49, 8, "nord", [210, 198, 176]),
+            (10, 20, -49, 8, "nord", [202, 190, 170]),
+            (11, 30, -49, 8, "nord", [214, 200, 178]),
+            (12, 47, -39.5, 8, "nord", [204, 192, 172]),
+            (13, 52, -39.5, 8, "nord", [200, 190, 170]),
+            (14, 44, -24.5, 8, "sued", [208, 196, 174]),
+            (15, 52, -24.5, 8, "sued", [202, 192, 170]),
+            (16, -36, -24.5, 8, "sued", [212, 198, 176]),
+            (17, -39, -39.5, 8, "nord", [214, 200, 176]),
+            (18, -48, -39.5, 8, "nord", [198, 186, 166]),
+            (19, 35.5, -39.5, 6, "nord", [206, 194, 172]),
+            (20, -12, -24.5, 8, "sued", [200, 190, 170]),
+            (21, 8, -24.5, 8, "sued", [212, 198, 176]),
+            (22, 32, -24.5, 8, "sued", [198, 188, 168]),
+            (23, -36, -49, 8, "nord", [208, 196, 174]),
+            (24, -45, -49, 8, "nord", [214, 202, 180]),
+            (25, -4, -49, 8, "nord", [202, 192, 170]),
         ]
+    ] + [
+        {"id": "kirche", "typ": "haus", "name": "Kirche Hesepe", "x": 40,
+         "y": -49.5, "w": 9, "d": 11, "tuer": "nord",
+         "farbe": [222, 214, 196], "ansprechperson": "",
+         "kaufpunkt": [0, 0], "person": [0, 0]},
+        {"id": "schule", "typ": "haus", "name": "Grundschule Hesepe",
+         "x": -47, "y": -22.5, "w": 11, "d": 8, "tuer": "sued",
+         "farbe": [226, 216, 192], "ansprechperson": "",
+         "kaufpunkt": [0, 0], "person": [0, 0]},
+        {"id": "bahnhof", "typ": "haus", "name": "Bahnhof Hesepe",
+         "x": 50, "y": -58, "w": 10, "d": 6, "tuer": "nord",
+         "farbe": [214, 206, 188], "ansprechperson": "",
+         "kaufpunkt": [0, 0], "person": [0, 0]},
+        {"id": "haus26", "typ": "haus", "name": "Wohnhaus Ringstrasse West",
+         "x": -44, "y": -11.8, "w": 8, "d": 6, "tuer": "sued",
+         "farbe": [206, 194, 172], "ansprechperson": "",
+         "kaufpunkt": [0, 0], "person": [0, 0]},
+        {"id": "haus27", "typ": "haus", "name": "Wohnhaus Ringstrasse West",
+         "x": -36, "y": -11.8, "w": 8, "d": 6, "tuer": "sued",
+         "farbe": [198, 188, 168], "ansprechperson": "",
+         "kaufpunkt": [0, 0], "person": [0, 0]},
+        {"id": "haus28", "typ": "haus", "name": "Wohnhaus Ringstrasse Ost",
+         "x": 36, "y": -11.8, "w": 8, "d": 6, "tuer": "sued",
+         "farbe": [210, 198, 176], "ansprechperson": "",
+         "kaufpunkt": [0, 0], "person": [0, 0]},
+        {"id": "haus29", "typ": "haus", "name": "Wohnhaus Ringstrasse Ost",
+         "x": 44, "y": -11.8, "w": 8, "d": 6, "tuer": "sued",
+         "farbe": [202, 192, 172], "ansprechperson": "",
+         "kaufpunkt": [0, 0], "person": [0, 0]},
+        {"id": "haus30", "typ": "haus", "name": "Wohnhaus Ringstrasse Ost",
+         "x": 52, "y": -11.8, "w": 8, "d": 6, "tuer": "sued",
+         "farbe": [214, 200, 178], "ansprechperson": "",
+         "kaufpunkt": [0, 0], "person": [0, 0]},
     ],
 }
 
@@ -442,10 +502,34 @@ def validate_village(data):
             != sorted(STRASSEN_IDS):
         raise ValueError("Strassen: genau diese Kennungen noetig: "
                          + ", ".join(STRASSEN_IDS) + ".")
-    if sorted(str(g.get("id")) for g in gebaeude_in if isinstance(g, dict)) \
-            != sorted(GEBAEUDE_IDS):
-        raise ValueError("Gebaeude: genau diese Kennungen noetig: "
+    ids_in = [str(g.get("id")) for g in gebaeude_in if isinstance(g, dict)]
+    if len(ids_in) != len(gebaeude_in):
+        raise ValueError("Gebaeude: jeder Eintrag braucht eine Kennung.")
+    if len(set(ids_in)) != len(ids_in):
+        raise ValueError("Gebaeude: Kennungen doppelt.")
+    unbekannt = [i for i in ids_in if i not in GEBAEUDE_IDS]
+    if unbekannt:
+        raise ValueError("Gebaeude: unbekannte Kennungen: "
+                         + ", ".join(unbekannt) + ". Erlaubt: "
                          + ", ".join(GEBAEUDE_IDS) + ".")
+    # Fehlende Gebaeude aus der aktuellen Datei ergaenzen: ein altes
+    # Sende-Paket (nur die frueheren 10 Gebaeude) darf die 2026-12-14
+    # hinzugefuegten Haeuser nie loeschen. Unbekannte Kennungen bleiben
+    # oben strikt abgelehnt; Loeschen ist weiterhin nicht vorgesehen.
+    by_id_g = {g["id"]: g for g in gebaeude_in}
+    fehlt_g = [gid for gid in GEBAEUDE_IDS if gid not in by_id_g]
+    if fehlt_g and VILLAGE_FILE.is_file():
+        try:
+            alt_dorf = json.loads(VILLAGE_FILE.read_text(encoding="utf-8"))
+        except Exception:
+            alt_dorf = None
+        if isinstance(alt_dorf, dict):
+            for g in alt_dorf.get("gebaeude") or []:
+                if isinstance(g, dict) and g.get("id") in fehlt_g:
+                    by_id_g[g["id"]] = g
+            fehlt_g = [gid for gid in GEBAEUDE_IDS if gid not in by_id_g]
+    if fehlt_g:
+        raise ValueError("Gebaeude fehlen: " + ", ".join(fehlt_g) + ".")
     by_id_s = {s["id"]: s for s in strassen_in}
     strassen = []
     for sid in STRASSEN_IDS:
@@ -456,7 +540,6 @@ def validate_village(data):
             "x": _num2(s["x"], sid, -80, 80), "y": _num2(s["y"], sid, -90, 40),
             "w": _num2(s["w"], sid, 0.5, 120), "d": _num2(s["d"], sid, 0.5, 120),
         })
-    by_id_g = {g["id"]: g for g in gebaeude_in}
     gebaeude = []
     for gid in GEBAEUDE_IDS:
         g = by_id_g[gid]
@@ -878,16 +961,259 @@ LUA_SPEC = [
      "Telefon: erster Anruf nach (Sekunden)"),
     ("telefon_wiederholung", "int", 5, 3600, "synagoge",
      "Telefon-Wiederholung (Sekunden)"),
+    ("preis_messer", "int", 0, 100000, "waffen",
+     "Messer im Baumarkt (EUR)"),
+    ("preis_schlaeger", "int", 0, 100000, "waffen",
+     "Schläger im Baumarkt (EUR)"),
+    ("kartoffel_min", "int", 1, 200, "kartoffel",
+     "Kartoffel-Strafe: Anzahl min"),
+    ("kartoffel_max", "int", 1, 200, "kartoffel",
+     "Kartoffel-Strafe: Anzahl max"),
+    ("kartoffel_sek", "float", 0.5, 60, "kartoffel",
+     "Kartoffel-Strafe: Sekunden je Kartoffel"),
+    ("kartoffel_lohn_cent", "int", 0, 99, "kartoffel",
+     "Kartoffel-Lohn (Cent)"),
+    ("kartoffel_ruf_schwelle", "int", 0, 100, "kartoffel",
+     "Schalpflicht-Auslöser: Ruf unter Schwelle"),
+    ("kartoffel_lv1", "int", 0, 100000, "kartoffel",
+     "Schäler Stufe 1 (EUR)"),
+    ("kartoffel_lv2", "int", 0, 100000, "kartoffel",
+     "Schäler Stufe 2 (EUR)"),
+    ("kartoffel_lv3", "int", 0, 100000, "kartoffel",
+     "Schäler Stufe 3 (EUR)"),
+    ("kartoffel_lv4", "int", 0, 100000, "kartoffel",
+     "Schäler Stufe 4 (EUR)"),
+    ("kartoffel_lv5", "int", 0, 100000, "kartoffel",
+     "Schäler Stufe 5 (EUR)"),
+    ("eisencode_chance", "int", 0, 100, "kartoffel",
+     "Herr Eisencode: Besuchschance (%)"),
+    ("eisencode_sek", "int", 30, 1800, "kartoffel",
+     "Herr Eisencode: Frist (Sekunden)"),
+    ("eisencode_bonus_geld", "int", 0, 100000, "kartoffel",
+     "Herr Eisencode: Bonus Geld (EUR)"),
+    ("eisencode_bonus_ruf", "int", 0, 1000, "kartoffel",
+     "Herr Eisencode: Bonus Ruf"),
+    ("eisencode_strafe_geld", "int", 0, 100000, "kartoffel",
+     "Herr Eisencode: Strafe Geld (EUR)"),
+    ("eisencode_strafe_ruf", "int", 0, 1000, "kartoffel",
+     "Herr Eisencode: Strafe Ruf (Abzug)"),
+    ("roulette_intervall_sek", "int", 10, 3600, "roulette",
+     "Roulette: Tisch-Intervall (Sekunden)"),
+    ("roulette_erster_sek", "int", 10, 3600, "roulette",
+     "Roulette: erster Tisch nach (Sekunden)"),
+    ("roulette_zeit_sek", "int", 10, 3600, "roulette",
+     "Roulette: Tisch steht (Sekunden)"),
+    ("roulette_melde_strafe", "int", 0, 100000, "roulette",
+     "Roulette melden: Landkreis-Strafe (EUR)"),
+    ("roulette_melde_ruf", "int", -100, 0, "roulette",
+     "Roulette melden: Ruf (Abzug)"),
+    ("roulette_aggr_schwelle", "int", 1, 100, "roulette",
+     "Roulette: Aggressions-Schwelle"),
+    ("roulette_raub_prozent", "int", 0, 100, "roulette",
+     "Roulette Abwehr verloren: Raub (%)"),
+    ("roulette_beschmutzt_sek", "int", 1, 3600, "roulette",
+     "Roulette: beschmutzt-Dauer (Sekunden)"),
+    ("roulette_abwehr_taps", "int", 1, 100, "roulette",
+     "Roulette Abwehr: Taps in 5 s"),
+    ("roulette_beschwerde_chance", "int", 0, 100, "roulette",
+     "Roulette melden: Beschwerde (%)"),
+    ("roulette_einsatz1", "int", 1, 100000, "roulette",
+     "Roulette Einsatz 1 (EUR)"),
+    ("roulette_einsatz2", "int", 1, 100000, "roulette",
+     "Roulette Einsatz 2 (EUR)"),
+    ("roulette_einsatz3", "int", 1, 100000, "roulette",
+     "Roulette Einsatz 3 (EUR)"),
+    ("priv_haus_stufe1", "int", 0, 100000, "privat",
+     "Privathaus Stufe 1 (EUR)"),
+    ("priv_haus_stufe2", "int", 0, 100000, "privat",
+     "Privathaus Stufe 2 (EUR)"),
+    ("priv_haus_stufe3", "int", 0, 100000, "privat",
+     "Privathaus Stufe 3 (EUR)"),
+    ("priv_auto_stufe1", "int", 0, 100000, "privat",
+     "Privatauto Stufe 1 (EUR)"),
+    ("priv_auto_stufe2", "int", 0, 100000, "privat",
+     "Privatauto Stufe 2 (EUR)"),
+    ("priv_auto_stufe3", "int", 0, 100000, "privat",
+     "Privatauto Stufe 3 (EUR)"),
+    ("ueberfall_basis_pct", "int", 0, 100, "privat",
+     "Überfall: Basis-Risiko (%)"),
+    ("ueberfall_skala", "int", 10, 100000, "privat",
+     "Überfall: Wohlstands-Skala (EUR)"),
+    ("ueberfall_max_pct", "int", 0, 100, "privat",
+     "Überfall: Risiko-Maximum (%)"),
+    ("folge_chance_pct", "int", 0, 100, "privat",
+     "Folge-Störung nach Überfall (%)"),
+    ("raub_verhandeln_pct", "int", 0, 100, "privat",
+     "Raub: Verhandeln gelingt (%)"),
+    ("raub_abwehr_basis_pct", "int", 0, 100, "privat",
+     "Raub: Abwehr Basis (%)"),
+    ("raub_abwehr_stamina_pct", "int", 0, 100, "privat",
+     "Raub: Abwehr Ausdauer-Bonus (%)"),
+    ("raub_flucht_pct", "int", 0, 100, "privat",
+     "Raub: Flucht gelingt (%)"),
+    ("raub_teil_pct", "int", 0, 100, "privat",
+     "Raub: Teilverlust-Anteil (%)"),
+    ("raub_diebstahl_pct", "int", 0, 100, "privat",
+     "Raub: Diebstahl-Anteil (%)"),
+    ("raub_schaden_pct", "int", 0, 100, "privat",
+     "Raub: Schaden-Anteil (%)"),
+    ("seminar_kosten", "int", 0, 100000, "privat",
+     "Reha-Seminar Kosten (EUR)"),
+    ("seminar_tage", "int", 1, 30, "privat",
+     "Reha-Seminar Dauer (Tage)"),
+    ("gutachten_erfolg_pct", "int", 0, 100, "privat",
+     "Gutachten Erfolg (%)"),
+    ("entzug_dauer_sek", "int", 5, 3600, "privat",
+     "Entzug Dauer (Sekunden)"),
+    ("zig_kosten", "int", 0, 100000, "privat",
+     "Zigaretten Preis (EUR)"),
+    ("alkohol_kosten", "int", 0, 100000, "privat",
+     "Alkohol Preis (EUR)"),
+    ("haus_schlaf_ruf", "int", 0, 100, "privat",
+     "Zuhause schlafen: Ruf"),
+    ("haus_essen_ruf", "int", 0, 100, "privat",
+     "Zuhause essen: Ruf"),
+    ("haus_dusche_ruf", "int", 0, 100, "privat",
+     "Zuhause duschen: Ruf"),
+    ("personal_kueche", "int", 0, 100000, "kern",
+     "Personal Küche Einstieg (EUR)"),
+    ("personal_putz", "int", 0, 100000, "kern",
+     "Personal Putz Einstieg (EUR)"),
+    ("personal_sicherheit", "int", 0, 100000, "kern",
+     "Personal Sicherheit Einstieg (EUR)"),
+    ("personal_sach", "int", 0, 100000, "kern",
+     "Personal Sachbearbeitung Einstieg (EUR)"),
+    ("personal_kueche_eur1", "int", 0, 1000, "kern",
+     "Küche passiv Stufe 1 (EUR/min)"),
+    ("personal_kueche_eur2", "int", 0, 1000, "kern",
+     "Küche passiv Stufe 2 (EUR/min)"),
+    ("personal_kueche_eur3", "int", 0, 1000, "kern",
+     "Küche passiv Stufe 3 (EUR/min)"),
+    ("personal_putz_eur1", "int", 0, 1000, "kern",
+     "Putz passiv Stufe 1 (EUR/min)"),
+    ("personal_putz_eur2", "int", 0, 1000, "kern",
+     "Putz passiv Stufe 2 (EUR/min)"),
+    ("personal_putz_eur3", "int", 0, 1000, "kern",
+     "Putz passiv Stufe 3 (EUR/min)"),
+    ("personal_sach_eur1", "int", 0, 1000, "kern",
+     "Sachbearbeitung passiv Stufe 1 (EUR/min)"),
+    ("personal_sach_eur2", "int", 0, 1000, "kern",
+     "Sachbearbeitung passiv Stufe 2 (EUR/min)"),
+    ("personal_sach_eur3", "int", 0, 1000, "kern",
+     "Sachbearbeitung passiv Stufe 3 (EUR/min)"),
+    ("personal_kueche_sek1", "int", 1, 3600, "kern",
+     "Küche Arbeitsdauer Stufe 1 (Sekunden)"),
+    ("personal_kueche_sek2", "int", 1, 3600, "kern",
+     "Küche Arbeitsdauer Stufe 2 (Sekunden)"),
+    ("personal_kueche_sek3", "int", 1, 3600, "kern",
+     "Küche Arbeitsdauer Stufe 3 (Sekunden)"),
+    ("personal_putz_reinig_sek1", "int", 1, 3600, "kern",
+     "Putz Reinigungsdauer Stufe 1 (Sekunden)"),
+    ("personal_putz_reinig_sek2", "int", 1, 3600, "kern",
+     "Putz Reinigungsdauer Stufe 2 (Sekunden)"),
+    ("personal_putz_reinig_sek3", "int", 1, 3600, "kern",
+     "Putz Reinigungsdauer Stufe 3 (Sekunden)"),
+    ("personal_putz_ruf_sek", "int", 5, 3600, "kern",
+     "Putz Ruf-Arbeit Dauer (Sekunden)"),
+    ("personal_sach_sek1", "int", 1, 3600, "kern",
+     "Sachbearbeitung Dauer Stufe 1 (Sekunden)"),
+    ("personal_sach_sek2", "int", 1, 3600, "kern",
+     "Sachbearbeitung Dauer Stufe 2 (Sekunden)"),
+    ("personal_sach_sek3", "int", 1, 3600, "kern",
+     "Sachbearbeitung Dauer Stufe 3 (Sekunden)"),
+    ("personal_sicherheit_zeit_prozent", "int", 0, 200, "kern",
+     "Sicherheit Zeitgewinn (%)"),
+    ("meilenstein_geld1", "int", 0, 1000000, "kern",
+     "Meilenstein-Geldschwelle 1 (EUR)"),
+    ("meilenstein_geld4", "int", 0, 1000000, "kern",
+     "Meilenstein-Geldschwelle 4 (EUR)"),
+    ("meilenstein_geld7", "int", 0, 1000000, "kern",
+     "Meilenstein-Geldschwelle 7 (EUR)"),
+    ("meilenstein_geld9", "int", 0, 1000000, "kern",
+     "Meilenstein-Geldschwelle 9 (EUR)"),
+    ("meilenstein_ruf", "int", 0, 100, "kern",
+     "Meilenstein Ruf-Schwelle (gesamt)"),
+    ("meilenstein_bonus_prozent", "int", 0, 50, "kern",
+     "Meilenstein Bonus je Stufe (%)"),
+    ("tanz_event_intervall", "int", 20, 3600, "kern",
+     "Tanz-Event Intervall (Sekunden)"),
+    ("tanz_belohnung_geld", "int", 0, 100000, "kern",
+     "Tanz beruhigen: Geld (EUR)"),
+    ("tanz_belohnung_ruf", "int", 0, 1000, "kern",
+     "Tanz beruhigen: Ruf"),
+    ("essence_bonus_ab", "float", 1.0, 5.0, "kern",
+     "Essence-App: Wochenbonus ab (Sterne)"),
+    ("essence_strafe_unter", "float", 1.0, 5.0, "kern",
+     "Essence-App: Strafe unter (Sterne)"),
 ]
 LUA_KATEGORIEN = [("tempo", "Spieltempo & Tagesuhr"),
                   ("steuer", "Steuer & Geld"), ("handel", "Dorf-Handel & Margen"),
+                  ("waffen", "Waffen & Baumarkt"),
                   ("synagoge", "Synagoge & Events"),
-                  ("upgrades", "Upgrades an Werkbank & Anmeldung")]
+                  ("upgrades", "Upgrades an Werkbank & Anmeldung"),
+                  ("kartoffel", "Kartoffel-Strafe & Herr Eisencode"),
+                  ("roulette", "Illegales Roulette (Halle)"),
+                  ("privat", "Privathaus, Auto, Einbruch & Reha"),
+                  ("kern", "Personal, Meilensteine & Events")]
 # Tempo-Schluessel: fehlen sie in einem alten Sende-Paket, bleibt der
 # Wert aus scripts.lua (sonst der ruhige Standard) erhalten, statt zu
 # scheitern. Alle anderen Schluessel bleiben Pflicht wie bisher.
 LUA_TEMPO_OPTIONAL = {"tag_dauer_sek": 720, "steuer_woche_sek": 240,
                       "ziel_dauer_sek": 180}
+# Neue Live-Studio-v4-Schluessel: fehlen sie in einem alten Sende-Paket
+# (z. B. noch offene alte Studio-Ansicht im Browser), bleibt der Wert
+# aus scripts.lua erhalten (sonst der hier hinterlegte Live-Standard),
+# statt die ganze Speicherung zu verwerfen. So kann ein alter Client
+# die neuen Systeme nie versehentlich auf Null setzen.
+LUA_NEUE_OPTIONAL = {
+    "preis_messer": 25, "preis_schlaeger": 40,
+    "kartoffel_min": 22, "kartoffel_max": 38, "kartoffel_sek": 4.5,
+    "kartoffel_lohn_cent": 3, "kartoffel_ruf_schwelle": 55,
+    "kartoffel_lv1": 45, "kartoffel_lv2": 95, "kartoffel_lv3": 190,
+    "kartoffel_lv4": 360, "kartoffel_lv5": 650,
+    "eisencode_chance": 50, "eisencode_sek": 300,
+    "eisencode_bonus_geld": 35, "eisencode_bonus_ruf": 6,
+    "eisencode_strafe_geld": 30, "eisencode_strafe_ruf": 10,
+    "roulette_intervall_sek": 150, "roulette_erster_sek": 90,
+    "roulette_zeit_sek": 120, "roulette_melde_strafe": 25,
+    "roulette_melde_ruf": -8, "roulette_aggr_schwelle": 60,
+    "roulette_raub_prozent": 35, "roulette_beschmutzt_sek": 45,
+    "roulette_abwehr_taps": 12, "roulette_beschwerde_chance": 30,
+    "roulette_einsatz1": 5, "roulette_einsatz2": 10,
+    "roulette_einsatz3": 20,
+    "priv_haus_stufe1": 350, "priv_haus_stufe2": 900,
+    "priv_haus_stufe3": 2200, "priv_auto_stufe1": 250,
+    "priv_auto_stufe2": 750, "priv_auto_stufe3": 1800,
+    "ueberfall_basis_pct": 1, "ueberfall_skala": 1200,
+    "ueberfall_max_pct": 65, "folge_chance_pct": 70,
+    "raub_verhandeln_pct": 55, "raub_abwehr_basis_pct": 45,
+    "raub_abwehr_stamina_pct": 30, "raub_flucht_pct": 65,
+    "raub_teil_pct": 10, "raub_diebstahl_pct": 25,
+    "raub_schaden_pct": 20, "seminar_kosten": 1500,
+    "seminar_tage": 3, "gutachten_erfolg_pct": 60,
+    "entzug_dauer_sek": 180, "zig_kosten": 5, "alkohol_kosten": 8,
+    "haus_schlaf_ruf": 2, "haus_essen_ruf": 1, "haus_dusche_ruf": 1,
+    "personal_kueche": 120, "personal_putz": 140,
+    "personal_sicherheit": 180, "personal_sach": 220,
+    "personal_kueche_eur1": 6, "personal_kueche_eur2": 12,
+    "personal_kueche_eur3": 20, "personal_putz_eur1": 5,
+    "personal_putz_eur2": 10, "personal_putz_eur3": 18,
+    "personal_sach_eur1": 12, "personal_sach_eur2": 25,
+    "personal_sach_eur3": 45, "personal_kueche_sek1": 20,
+    "personal_kueche_sek2": 14, "personal_kueche_sek3": 10,
+    "personal_putz_reinig_sek1": 30, "personal_putz_reinig_sek2": 25,
+    "personal_putz_reinig_sek3": 20, "personal_putz_ruf_sek": 45,
+    "personal_sach_sek1": 45, "personal_sach_sek2": 30,
+    "personal_sach_sek3": 20, "personal_sicherheit_zeit_prozent": 40,
+    "meilenstein_geld1": 100, "meilenstein_geld4": 500,
+    "meilenstein_geld7": 1500, "meilenstein_geld9": 3000,
+    "meilenstein_ruf": 85, "meilenstein_bonus_prozent": 5,
+    "tanz_event_intervall": 210, "tanz_belohnung_geld": 12,
+    "tanz_belohnung_ruf": 3, "essence_bonus_ab": 4.2,
+    "essence_strafe_unter": 2.5,
+}
+LUA_OPTIONAL_DEFAULTS = dict(LUA_TEMPO_OPTIONAL)
+LUA_OPTIONAL_DEFAULTS.update(LUA_NEUE_OPTIONAL)
 LUA_SPEC_BY_KEY = {e[0]: e for e in LUA_SPEC}
 
 
@@ -992,6 +1318,7 @@ def lua_config_info():
         "quelltext": text,
         "quelle": {"datei": "scripts.lua", "bytes": st.st_size,
                    "stand": _iso(st.st_mtime)},
+        "studio_version": "v4",
         "zeit_utc": _iso(time.time()),
     }
 
@@ -1020,9 +1347,9 @@ def build_lua_text(text, cfg_neu, missionen_neu):
     if unbekannt:
         raise ValueError("Unbekannte CFG-Schluessel: " + ", ".join(unbekannt))
     cfg_alt, missionen_alt, _f = parse_lua(text)
-    # Alte Pakete ohne die neuen Tempo-Schluessel bleiben gueltig:
-    # fehlende Tempo-Werte kommen aus der Datei (sonst Standard).
-    for key, standard in LUA_TEMPO_OPTIONAL.items():
+    # Alte Pakete ohne die neuen Tempo- und v4-Schluessel bleiben
+    # gueltig: fehlende Werte kommen aus der Datei (sonst Standard).
+    for key, standard in LUA_OPTIONAL_DEFAULTS.items():
         if key not in cfg_neu:
             wert_alt = cfg_alt.get(key)
             cfg_neu[key] = (wert_alt if isinstance(wert_alt, (int, float))
@@ -1030,6 +1357,16 @@ def build_lua_text(text, cfg_neu, missionen_neu):
     fehlt = [e[0] for e in LUA_SPEC if e[0] not in cfg_neu]
     if fehlt:
         raise ValueError("CFG-Schluessel fehlen: " + ", ".join(fehlt))
+    # Querpruefung wie im Spiel-Leser: Schalpflicht-Untergrenze darf
+    # die Obergrenze nicht uebersteigen (sonst leere Zufallsmenge).
+    try:
+        kmin = float(cfg_neu.get("kartoffel_min"))
+        kmax = float(cfg_neu.get("kartoffel_max"))
+    except (TypeError, ValueError):
+        raise ValueError("kartoffel_min/max: muss eine Zahl sein.")
+    if kmin > kmax:
+        raise ValueError("kartoffel_min darf nicht groesser als "
+                         "kartoffel_max sein.")
     if not isinstance(missionen_neu, list):
         raise ValueError("Lua-Config braucht eine Liste 'missionen'.")
     alt_ids = [m["id"] for m in missionen_alt]
@@ -1710,11 +2047,87 @@ def engine_telemetrie():
                              "steuer_woche_sek": None, "ziel_dauer_sek": None,
                              "woche_sekunden": None,
                              "detail": f"nicht lesbar: {e}"}
+    # 8-Kanal-Mixer: Kopfzeile im Hauptprogramm ehrlich nachlesen.
+    try:
+        main_text = _file_text(MAIN_FILE)
+        mixer_ok = "8-Kanal" in main_text and "Software-Mixer" in main_text
+        out["mixer_8kanal"] = {
+            "vorhanden": mixer_ok,
+            "kanaele": 8 if mixer_ok else None,
+            "detail": ("8-Kanal Echtzeit-Software-Mixer: Hintergrundmusik "
+                       "(und Bulli-Motor) + deutsche Sprache mit "
+                       "Auto-Ducking + bis zu 6 gleichzeitige SFX-Kanaele "
+                       "in Ganzzahl-Arithmetik, live aus dem "
+                       "Hauptprogramm erkannt.")
+            if mixer_ok else "Mixer-Kopfzeile im Hauptprogramm nicht gefunden.",
+            "quelle": _quellen_info(MAIN_FILE),
+        }
+    except Exception as e:
+        out["mixer_8kanal"] = {"vorhanden": False, "kanaele": None,
+                               "detail": f"nicht lesbar: {e}",
+                               "quelle": _quellen_info(MAIN_FILE)}
+    # COP0-Budget: cpu_ticks-Taktung und Tick-Profiler aus dem
+    # Hauptprogramm; 50 FPS-Ziel ergibt 20 ms Frame-Budget.
+    try:
+        main_text = _file_text(MAIN_FILE)
+        tick_m = re.search(r"(\d+)\s*Ticks/ms", main_text)
+        ticks_ms = int(tick_m.group(1)) if tick_m else None
+        cop0_ok = ("cpu_ticks()" in main_text and ticks_ms is not None
+                   and "COP0" in main_text)
+        out["cop0_budget"] = {
+            "vorhanden": cop0_ok,
+            "ticks_pro_ms": ticks_ms,
+            "fps_ziel": 50,
+            "budget_ms": 20,
+            "detail": (f"COP0-Count-Taktung (cpu_ticks, {ticks_ms} "
+                       "Ticks/ms = halbe EE-Taktfrequenz) mit "
+                       "Tick-Profiler je Phase. Das 50-FPS-Ziel gibt "
+                       "20 ms Frame-Budget vor (Hyper-Turbo-Flags siehe "
+                       "Render-Turbo-Karte).")
+            if cop0_ok else "COP0-Taktung im Hauptprogramm nicht erkannt.",
+            "quelle": _quellen_info(MAIN_FILE),
+        }
+    except Exception as e:
+        out["cop0_budget"] = {"vorhanden": False, "ticks_pro_ms": None,
+                              "fps_ziel": 50, "budget_ms": 20,
+                              "detail": f"nicht lesbar: {e}",
+                              "quelle": _quellen_info(MAIN_FILE)}
+    # Welt-Zahlen: Hallenzonen, Hesepe-Gebaeude/-Strassen und Modelle
+    # live aus scene.json, village.json und den Modelldaten zaehlen.
+    try:
+        szene = json.loads(SCENE_FILE.read_text(encoding="utf-8"))
+        dorf = json.loads(VILLAGE_FILE.read_text(encoding="utf-8"))
+        zonen = szene.get("elements") or []
+        gebaeude = dorf.get("gebaeude") or []
+        strassen = dorf.get("strassen") or []
+        modelle = _parse_meshes_catalog()
+        out["welt_zahlen"] = {
+            "vorhanden": bool(zonen or gebaeude),
+            "hallenzonen": len(zonen),
+            "dorf_gebaeude": len(gebaeude),
+            "dorf_strassen": len(strassen),
+            "modelle_3d": len(modelle),
+            "detail": (f"{len(zonen)} Hallenzonen aus scene.json, "
+                       f"{len(gebaeude)} Hesepe-Gebaeude und "
+                       f"{len(strassen)} Strassenabschnitte aus "
+                       "village.json, dazu "
+                       f"{len(modelle)} eingebettete 3D-Modelle – "
+                       "live gezaehlt, nichts geschaetzt."),
+            "quelle": _quellen_info(VILLAGE_FILE),
+        }
+    except Exception as e:
+        out["welt_zahlen"] = {"vorhanden": False, "hallenzonen": 0,
+                              "dorf_gebaeude": 0, "dorf_strassen": 0,
+                              "modelle_3d": 0,
+                              "detail": f"nicht lesbar: {e}",
+                              "quelle": _quellen_info(VILLAGE_FILE)}
     out["hinweis"] = ("Live gelesen: Turbo-Flags aus dem Makefile, "
                      "1024er-Sinus-Tabelle und RAM-Cache aus Audio-Header "
                      "und Hauptprogramm, Schrift-Atlas, 3D-Modelldaten, "
-                     "de-DE-Stimme und Tempo-Werte aus scripts.lua. "
-                     "Nichts davon wird geschaetzt.")
+                     "de-DE-Stimme, Tempo-Werte aus scripts.lua, "
+                     "8-Kanal-Mixer und COP0-Taktung aus dem "
+                     "Hauptprogramm sowie Welt-Zahlen aus scene.json "
+                     "und village.json. Nichts davon wird geschaetzt.")
     return out
 
 
@@ -1722,7 +2135,7 @@ def dashboard():
     """Frischer Ist-Stand aus Auftragsstand, Szene, Dorf, Audio und
     Artefakten. Jeder Teil ist einzeln abgesichert: Fehlt eine Quelle,
     steht dort ein ehrlicher Fehler-Hinweis statt erfundener Werte."""
-    erg = {"zeit_utc": _iso(time.time())}
+    erg = {"zeit_utc": _iso(time.time()), "studio_version": "v4"}
     # Aufgaben + Gesamtfortschritt
     try:
         text = AUFTRAGSSTAND_FILE.read_text(encoding="utf-8")

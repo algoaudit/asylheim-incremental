@@ -1,8 +1,13 @@
 * { box-sizing: border-box; }
 html, body { margin: 0; padding: 0; }
 body { min-height: 100vh; display: flex; flex-direction: column;
-  font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+  font-family: "Red Hat Text", system-ui, -apple-system, "Segoe UI", sans-serif;
   background: #101312; color: #ece7d9; }
+button, input, select { font-family: inherit; }
+h1, .tafel h2, .tafel h3, h3.zwischen, .karte .wert,
+.fortschritt-box .gross {
+  font-family: "Red Hat Display", "Red Hat Text", system-ui, sans-serif;
+}
 header { padding: 16px 20px 4px; max-width: 1240px; width: 100%; margin: 0 auto; }
 .kopfzeile { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; flex-wrap: wrap; }
 h1 { font-size: 21px; margin: 0 0 4px; letter-spacing: .01em; }
@@ -68,8 +73,10 @@ figure.hauptbild:fullscreen #emu, figure.hauptbild:fullscreen #liveVideo { max-h
 .zeile { font-size: 15px; color: #b9c4ae; line-height: 1.55; max-width: 1000px; margin: 10px 0 0; }
 .zeile a { color: #d9a441; }
 .karten { display: flex; flex-wrap: wrap; gap: 12px; }
-.karte { background: #1a1f1a; border: 1px solid #333d30; border-radius: 8px;
-  padding: 14px 16px; min-width: 220px; max-width: 380px; flex: 1 1 240px; }
+.karte { background: rgba(26,31,26,.86); border: 1px solid #333d30;
+  border-radius: 10px; padding: 14px 16px; min-width: 220px; max-width: 380px;
+  flex: 1 1 240px; box-shadow: 0 4px 18px rgba(0,0,0,.35);
+  backdrop-filter: blur(6px); }
 .karte h3 { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
 .karte p { margin: 0; line-height: 1.55; font-size: 15px; }
 .karte .wert { font-size: 22px; font-weight: 600; }
@@ -84,8 +91,9 @@ figure.hauptbild:fullscreen #emu, figure.hauptbild:fullscreen #liveVideo { max-h
 footer { padding: 10px 20px 16px; text-align: center; color: #8fa08a; font-size: 13px; }
 #titel { color: #c9d2ba; font-weight: 600; }
 
-.fortschritt-box { background: #1a1f1a; border: 1px solid #333d30; border-radius: 10px;
-  padding: 16px 18px; margin-top: 16px; }
+.fortschritt-box { background: rgba(26,31,26,.86); border: 1px solid #333d30;
+  border-radius: 12px; padding: 16px 18px; margin-top: 16px;
+  box-shadow: 0 4px 18px rgba(0,0,0,.35); backdrop-filter: blur(6px); }
 .fortschritt-box h3 { margin: 0 0 6px; font-size: 19px; color: #d9c98a; }
 .fortschritt-box .gross { font-size: 44px; font-weight: 700; line-height: 1.1; margin: 4px 0 10px; }
 .balken { height: 16px; border-radius: 999px; background: #333d33; overflow: hidden; border: 1px solid #45503f; }

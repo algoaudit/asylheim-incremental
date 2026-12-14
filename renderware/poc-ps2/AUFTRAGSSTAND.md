@@ -667,3 +667,11 @@ frei ist. Erledigtes wird nie ein zweites Mal gestartet.
 - **Staatsbürger (Polizei/Security, Steuerprüfer, Betreuer, Eindringlinge):** Ein Schuss bucht 25 EUR Buße (`STAATSBUERG`) und lädt den letzten Checkpoint; die Buße wird nach dem Wiederherstellen erneut gebucht. Treffer auf eine Leiche meldet nur den Zustand.
 - **Web-Spiegel:** `F` schlägt zu bzw. schießt (Pistole mit Zielkreuz, 14 m Kegel), Pistole/Munition im Baumarkt, gleiches Blut-/Leichen-/Müllabfuhr-Verhalten mit `E` und 10 EUR; Staatsbürger kosten 25 EUR und setzen an den Eingang zurück. Fehlende Klammer in `rouletteBetLabel` aus dem Vorgängerstand ist mit repariert.
 - **Verifikation:** 0 Warnungen in `main_ps2.cpp`, `VERIFY_PASS` (`ms_tot = 14,38 ms`, `max_ms = 14,38 ms`, `dropped=0`, `pkdrop=0`), Boot-ELF hashgleich (`d5388fbd…`), ISO/CHD/ZIP frisch, Web `node --check` OK; neue Verify-Strings `corpse_checks`, `corpse dead resident=`, `MUELLABFUHR`, `STAATSBUERG`.
+
+### 14.12.2026 (22:17 UTC) — HTML-Live-Studio v4 (Red Hat UI, 124 Lua-Regeln, 37 Hesepe-Gebäude & 8-Kanal-/50-FPS-Telemetrie)
+- **Live-Studio (`renderware/poc-ps2/gui/`):**
+  - Red Hat Display/Text Typografie mit dunklen Glas-Karten (`fortschritt.html`, `fortschritt.css`, `studio.css`).
+  - Visueller Scratch-/Lua-Regel-Editor deckt jetzt alle **124 `scripts.lua`-Schlüssel** mit exakten C++-Grenzen ab (Spieltempo, Waffen, Kartoffel-Strafe, Herr Eisencode, Roulette, Privathaus/Auto/Einbruch/Reha, Personal, Meilensteine, Tanz-Event & Essence-App) — In-Place-Speicherung erhält alle Kommentare & `on_event`-Haken.
+  - Interaktive 2D-Weltkarte zeigt alle **37 Hesepe-Gebäude** mit Farbstreifen, `haus1`-Markierung, Fit-to-View, Live-Überlappungszähler & Koordinaten-Ausgabe.
+  - Neue Engine-Telemetrie-Karten für den 8-Kanal-Audio-Mixer, das COP0-50-FPS-Taktbudget (`147.456 Ticks/ms`) sowie Weltzahlen & SHA-256-Download-Hub (`HEAD`-Support).
+- **Verifikation:** `py_compile` & `node --check` Exit 0, alle API-Endpunkte HTTP 200 auf Testport 4193, Path-Traversal HTTP 404.

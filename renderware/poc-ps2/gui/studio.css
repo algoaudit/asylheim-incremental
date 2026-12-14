@@ -22,9 +22,13 @@
   border-radius: 6px; padding: 9px 12px; font-size: 14px; line-height: 1.5; }
 .warnung.ok { background: #1a1f1a; border-color: #333d30; color: #b9c4ae; }
 
-.inspektor { background: #1a1f1a; border: 1px solid #333d30; border-radius: 8px;
-  padding: 14px 16px; display: flex; flex-direction: column; gap: 10px; }
-.inspektor h3 { margin: 2px 0 0; font-size: 18px; color: #ece7d9; }
+.inspektor { background: rgba(26,31,26,.88); border: 1px solid #333d30;
+  border-radius: 12px; padding: 14px 16px; display: flex; flex-direction: column;
+  gap: 10px; box-shadow: 0 4px 18px rgba(0,0,0,.35); backdrop-filter: blur(6px); }
+.inspektor h3 { margin: 2px 0 0; font-size: 18px; color: #ece7d9;
+  font-family: "Red Hat Display", "Red Hat Text", system-ui, sans-serif; }
+#studioKoord { font-variant-numeric: tabular-nums; white-space: nowrap; }
+#studioOverlapBadge { white-space: nowrap; }
 .inspektor label { font-size: 14px; color: #b9c4ae; display: flex; flex-direction: column; gap: 4px; }
 .inspektor input[type="number"], .inspektor input[type="text"], .inspektor select {
   background: #101312; color: #ece7d9; border: 1px solid #45503f; border-radius: 6px;
@@ -48,12 +52,21 @@
 #btnSaveHalle, #btnSaveDorf, #btnLuaSave, #btnBuildAll { background: #d9a441; color: #191510;
   border-color: #d9a441; font-weight: 600; }
 
-.luabaustein { border: 1px solid #333d30; border-radius: 10px; padding: 14px 16px; margin-top: 14px; }
-.luabaustein.tempo { background: #201d16; border-top: 4px solid #d9a441; }
-.luabaustein.steuer { background: #1a1f1a; border-top: 4px solid #d9a441; }
-.luabaustein.handel { background: #16201c; border-top: 4px solid #4da3b5; }
-.luabaustein.synagoge { background: #1d1a24; border-top: 4px solid #9a7fd4; }
-.luabaustein h3 { margin: 0 0 4px; font-size: 18px; }
+.luabaustein { border: 1px solid #333d30; border-radius: 12px; padding: 14px 16px;
+  margin-top: 14px; box-shadow: 0 4px 18px rgba(0,0,0,.35);
+  backdrop-filter: blur(6px); }
+.luabaustein.tempo { background: rgba(32,29,22,.88); border-top: 4px solid #d9a441; }
+.luabaustein.steuer { background: rgba(26,31,26,.88); border-top: 4px solid #d9a441; }
+.luabaustein.handel { background: rgba(22,32,28,.88); border-top: 4px solid #4da3b5; }
+.luabaustein.waffen { background: rgba(34,24,20,.88); border-top: 4px solid #e07020; }
+.luabaustein.synagoge { background: rgba(29,26,36,.88); border-top: 4px solid #9a7fd4; }
+.luabaustein.upgrades { background: rgba(24,30,28,.88); border-top: 4px solid #5da85d; }
+.luabaustein.kartoffel { background: rgba(30,28,18,.88); border-top: 4px solid #c9a13b; }
+.luabaustein.roulette { background: rgba(28,18,24,.88); border-top: 4px solid #d44d6a; }
+.luabaustein.privat { background: rgba(24,22,34,.88); border-top: 4px solid #9a7fd4; }
+.luabaustein.kern { background: rgba(22,28,26,.88); border-top: 4px solid #7fb5a8; }
+.luabaustein h3 { margin: 0 0 4px; font-size: 18px;
+  font-family: "Red Hat Display", "Red Hat Text", system-ui, sans-serif; }
 .luazeile { display: grid; grid-template-columns: minmax(180px, 1.2fr) 1fr 110px; gap: 10px;
   align-items: center; padding: 8px 0; border-top: 1px solid rgba(255,255,255,.06); }
 .luazeile .luakey { font-size: 13px; color: #93a48a; font-family: ui-monospace, Consolas, monospace; }

@@ -4,6 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Exkremente im Asylheim – Live-Dashboard (Emulator)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@600;800&amp;family=Red+Hat+Text:wght@400;600;700&amp;display=swap" rel="stylesheet">
 <link rel="stylesheet" href="fortschritt.css">
 <link rel="stylesheet" href="studio.css">
 </head>
@@ -11,7 +14,7 @@
 <header>
   <div class="kopfzeile">
     <div>
-      <h1>Exkremente im Asylheim · Live-Dashboard</h1>
+      <h1>Exkremente im Asylheim · Live-Dashboard <span class="badge aktuell">Live Studio v4</span></h1>
       <p id="uhr"> … </p>
     </div>
     <a class="editorlink" href="./">Szenen-Editor öffnen</a>
@@ -207,9 +210,9 @@
         <tbody>
           <tr><td>L-Stick (linker Stick)</td><td>Laufen: vor/zurück und seitwärts bewegen</td></tr>
           <tr><td>R-Stick (rechter Stick)</td><td>Umschauen: X dreht die Sicht, Y neigt sie hoch und runter</td></tr>
-          <tr><td>Steuerkreuz ↑ ↓</td><td>Vor und zurück laufen</td></tr>
+          <tr><td>Steuerkreuz ↑ ↓</td><td>Vor und zurück laufen – immer nur eine Richtung zur Zeit (keine Diagonale)</td></tr>
           <tr><td>Steuerkreuz ← →</td><td>Sicht nach links und rechts drehen</td></tr>
-          <tr><td>✕ Kreuz</td><td>Meldung bestätigen; im Beschwerde-Dialog antworten, in der Steuerwoche bestätigen</td></tr>
+          <tr><td>✕ Kreuz</td><td>Genau eine Aktion je Druck: Meldung bestätigen, Beschwerde antworten, Steuerwoche bestätigen, Station starten, im Dorf reden/kaufen. Upgrade kaufen nur freigeschaltet an der Werkbank (△ wählen, dann ✕)</td></tr>
           <tr><td>◯ Kreis</td><td>Papiere am Bewohner bearbeiten oder abbrechen; im Beschwerde-Dialog Betreuer zuweisen</td></tr>
           <tr><td>□ Quadrat</td><td>Müll wegräumen; Waffe am Beamten abnehmen (halten); Besen und Knoblauch aufnehmen; Eindringlinge vertreiben (halten); im Beschwerde-Dialog Strafe zahlen</td></tr>
           <tr><td>△ Dreieck</td><td>An Werkbank oder Anmeldung: nächstes Upgrade wählen (Kauf dann mit ✕ Kreuz); sonst Waffe nachladen. Am Heim-Bulli: einsteigen und aussteigen (siehe Fahrsteuerung unten). <span class="badge modus">Runde 2</span></td></tr>
@@ -224,6 +227,14 @@
         </tbody>
       </table>
     </div>
+    <p class="zeile"><strong>Spielzeit und Storyline:</strong> Eine Spielstunde
+      dauert 60 Echtsekunden, ein ganzer Spieltag 24 Minuten. Die Story läuft
+      in sechs Kapiteln der Reihe nach: 1 Ankommen (erste Station),
+      2 Papiere und Betreuer, 3 Dorf versorgen (erste Lieferung),
+      4 Heim ausbauen (erstes Upgrade), 5 Synagoge sichern,
+      6 Steuerwoche bestehen. Danach freies Spiel mit dem Rangziel
+      Hesepe-Legende. Telefon, Synagogen-Alarm und Beschwerden kommen
+      ruhiger und nie geballt.</p>
     <h3 class="zwischen">Heim-Bulli fahren</h3>
     <p class="zeile">Der Heim-Bulli steht südlich der Halle an der Torstraße
       (Stellplatz x −6,5 m, y −15,5 m, türkises Fahrzeug im Weltplan des
@@ -267,6 +278,8 @@
       <label for="chkSnap"><input id="chkSnap" type="checkbox" checked> Raster-Snap 0,5 m</label>
       <button type="button" id="btnStudioReload">Neu laden</button>
       <span id="studioZoom" class="klein"></span>
+      <span id="studioOverlapBadge" class="badge live">Keine Überlappung</span>
+      <span id="studioKoord" class="klein">X – · Y –</span>
     </div>
     <div class="studio-grid">
       <div>
@@ -279,7 +292,22 @@
           Rot umrandet = Überlappung. An der Hesepe-Hauptstraße zeigen Pfeile
           die Fahrspuren (oben West, unten Ost); die Synagoge südlich der
           Halle ist mit gestricheltem Rand markiert. Speichern schreibt die
-          JSON-Datei und den passenden C-Header für den nächsten PS2-Build.</p>
+          JSON-Datei und den passenden C-Header für den nächsten PS2-Build.
+          Oben rechts zeigen Badge und Koordinaten live, ob alles frei ist
+          und wo die Maus gerade steht (mit Elementname unter dem Zeiger).</p>
+        <p class="zeile klein">
+          <span class="sw" style="background:#d9a441"></span>Bank ·
+          <span class="sw" style="background:#e07020"></span>Baumarkt ·
+          <span class="sw" style="background:#5da85d"></span>Nahversorger ·
+          <span class="sw" style="background:#e5483c"></span>Tankstelle ·
+          <span class="sw" style="background:#a68d5f"></span>Wohnhaus ·
+          <span class="sw" style="background:#9a7fd4"></span>Privathaus-Los haus1 (gestrichelt) ·
+          <span class="sw" style="background:#ffd76b"></span>Kirche ·
+          <span class="sw" style="background:#7fb5d9"></span>Schule ·
+          <span class="sw" style="background:#b08968"></span>Bahnhof.
+          Der Farbstreifen sitzt an der Oberkante jedes Gebäudes, das
+          Kurzzeichen unten links. „Ganz anzeigen“ passt den Plan auf alle
+          Gebäude an – Halle, Ringstraßen-Häuser und Bahnhof inklusive.</p>
         <div id="studioWarnungen" class="warnungen"></div>
       </div>
       <aside class="inspektor" aria-label="Element-Inspektor">
@@ -370,9 +398,13 @@
 
     <h3 class="zwischen">Spielregeln aus scripts.lua</h3>
     <p class="zeile">Jeder Regler schreibt einen Wert in die CFG-Tabelle von
-      <code>scripts.lua</code> (Wochenlänge, Geld, Preise, Belohnungen).
-      Die Missionstitel stehen darunter. Gespeichert wird erst mit dem
-      Knopf unten – die Presets füllen nur die Felder.</p>
+      <code>scripts.lua</code>: Spieltempo und Tagesuhr, Steuer und Geld,
+      Dorf-Handel mit Waffen im Baumarkt, Synagoge und Upgrades,
+      Kartoffel-Strafe mit Schäler-Stufen und Herr Eisencode, das
+      illegale Roulette in der Halle sowie Privathaus, Auto, Einbruch
+      und Reha (Seminar, Gutachten, Entzug). Die Missionstitel stehen
+      darunter. Gespeichert wird erst mit dem Knopf unten – die Presets
+      füllen nur die Felder.</p>
     <div class="filterknöpfe" role="group" aria-label="Regel-Presets">
       <button type="button" class="presetknopf" data-preset="ausgewogen">Ausgewogen</button>
       <button type="button" class="presetknopf" data-preset="entspannt">Entspannt</button>
@@ -380,6 +412,8 @@
       <button type="button" class="presetknopf" data-preset="hektisch">Hektisch</button>
       <button type="button" class="presetknopf" data-preset="schnelltest">Schnelltest</button>
       <button type="button" class="presetknopf" data-preset="hardcore">Hardcore</button>
+      <button type="button" class="presetknopf" data-preset="krimi">Krimi &amp; Raub</button>
+      <button type="button" class="presetknopf" data-preset="vermoegen">Vermögen aufbauen</button>
     </div>
     <div id="luaKategorien"></div>
     <div id="luaMargen" class="karten"></div>

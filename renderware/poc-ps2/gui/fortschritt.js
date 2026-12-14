@@ -316,6 +316,9 @@ function renderEngine(et) {
   const modelle = et.modelle_3d || {};
   const stimme = et.stimme_de || {};
   const tempo = et.spieltempo || {};
+  const mixer = et.mixer_8kanal || {};
+  const cop0 = et.cop0_budget || {};
+  const welt = et.welt_zahlen || {};
   const badges = [
     engineBadge(turbo.vorhanden
       ? `50 FPS Render-Turbo · ${(turbo.flags || []).join(" ")}`
@@ -335,6 +338,15 @@ function renderEngine(et) {
     engineBadge(tempo.vorhanden
       ? `Tempo: Tag ${zahl(tempo.tag_dauer_sek)} s · Woche ${zahl(tempo.steuer_woche_sek)} s · Ziel ${zahl(tempo.ziel_dauer_sek)} s`
       : "Spieltempo nicht gelesen", tempo.vorhanden),
+    engineBadge(mixer.vorhanden
+      ? "8-Kanal-Mixer · Musik + Sprache + 6 SFX"
+      : "8-Kanal-Mixer nicht erkannt", mixer.vorhanden),
+    engineBadge(cop0.vorhanden
+      ? `COP0 · 50 FPS · 20 ms Budget · ${zahl(cop0.ticks_pro_ms)} Ticks/ms`
+      : "COP0-Budget nicht erkannt", cop0.vorhanden),
+    engineBadge(welt.vorhanden
+      ? `${esc(welt.dorf_gebaeude || 0)} Hesepe-Gebäude · ${esc(welt.hallenzonen || 0)} Hallenzonen · ${esc(welt.modelle_3d || 0)} Modelle`
+      : "Welt-Zahlen nicht gelesen", welt.vorhanden),
   ].join("");
   setHtml("engineBadges", "eb", badges);
   let html = karteHtml("Render-Turbo (50 FPS-Ziel)",
@@ -375,6 +387,33 @@ function renderEngine(et) {
       : "") +
     esc(tempo.detail || "Noch keine Telemetrie-Daten vom Server."),
     engineBadge(tempo.vorhanden ? "Aktiv" : "Fehlt", tempo.vorhanden));
+  html += karteHtml("8-Kanal-Mixer (Musik, Sprache, SFX)",
+    (mixer.vorhanden
+      ? `<span class="wert">8 Kanäle</span><br>` +
+        `Musik/Bulli-Motor + de-DE-Sprache (Auto-Ducking) + bis zu 6 SFX.<br>`
+      : "") +
+    esc(mixer.detail || "Noch keine Telemetrie-Daten vom Server.") +
+    engineQuelle(mixer.quelle),
+    engineBadge(mixer.vorhanden ? "Aktiv" : "Fehlt", mixer.vorhanden));
+  html += karteHtml("COP0-Taktung & 50-FPS-Budget",
+    (cop0.vorhanden
+      ? `<span class="wert">20 ms je Frame</span><br>` +
+        `50 FPS-Ziel · ${zahl(cop0.ticks_pro_ms)} COP0-Ticks je ms · ` +
+        `Tick-Profiler je Phase.<br>`
+      : "") +
+    esc(cop0.detail || "Noch keine Telemetrie-Daten vom Server.") +
+    engineQuelle(cop0.quelle),
+    engineBadge(cop0.vorhanden ? "Aktiv" : "Fehlt", cop0.vorhanden));
+  html += karteHtml("Welt-Zahlen: Halle, Hesepe, Modelle",
+    (welt.vorhanden
+      ? `<span class="wert">${esc(welt.dorf_gebaeude || 0)} Gebäude</span><br>` +
+        `${esc(welt.hallenzonen || 0)} Hallenzonen · ` +
+        `${esc(welt.dorf_strassen || 0)} Straßenabschnitte · ` +
+        `${esc(welt.modelle_3d || 0)} 3D-Modelle<br>`
+      : "") +
+    esc(welt.detail || "Noch keine Telemetrie-Daten vom Server.") +
+    engineQuelle(welt.quelle),
+    engineBadge(welt.vorhanden ? "Aktiv" : "Fehlt", welt.vorhanden));
   setHtml("engineTelemetrie", "et", html);
   setHtml("engineHinweis", "eh",
     esc(et.hinweis || "") +

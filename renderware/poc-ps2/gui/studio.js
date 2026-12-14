@@ -34,9 +34,12 @@ function stOverlaps(a, b) {
 }
 function stFit() {
   const v = ST_S.view;
+  // Dorf: alle Gebaeude aus village.json (Ringhaeuser haus26-30 im
+  // Norden y=-11,8 bis Bahnhof y=-58 im Sueden, Schule x=-47 bis
+  // Osthaeuser x=56). Gesamt: Halle (y bis +8) plus Dorf zusammen.
   if (ST_S.modus === "halle") { v.cx = 0; v.cy = 0; v.scale = Math.min(ST_W / 36, ST_H / 26); }
-  else if (ST_S.modus === "dorf") { v.cx = 0; v.cy = -37; v.scale = Math.min(ST_W / 92, ST_H / 46); }
-  else { v.cx = 0; v.cy = -22; v.scale = Math.min(ST_W / 92, ST_H / 76); }
+  else if (ST_S.modus === "dorf") { v.cx = 2; v.cy = -35; v.scale = Math.min(ST_W / 116, ST_H / 58); }
+  else { v.cx = 2; v.cy = -26; v.scale = Math.min(ST_W / 116, ST_H / 80); }
   stZoomText();
 }
 function stZoomText() {
@@ -85,10 +88,23 @@ function stWarnungen() {
 }
 function stWarnListe(lines) {
   const el = $("studioWarnungen");
-  if (!el) return;
-  el.innerHTML = lines.length
-    ? lines.map((l) => `<div class="warnung">${esc(l)}</div>`).join("")
-    : `<div class="warnung ok">Keine Überlappungen gefunden (Halle, Dorfgebäude und Straßen/Gehwege geprüft).</div>`;
+  if (el) {
+    el.innerHTML = lines.length
+      ? lines.map((l) => `<div class="warnung">${esc(l)}</div>`).join("")
+      : `<div class="warnung ok">Keine Überlappungen gefunden (Halle, Dorfgebäude und Straßen/Gehwege geprüft).</div>`;
+  }
+  // Live-Zaehler in der Werkzeugleiste: sofort sichtbar, ohne im
+  // Warntext unter dem Plan suchen zu muessen.
+  const badge = $("studioOverlapBadge");
+  if (badge) {
+    if (lines.length) {
+      badge.className = "badge fehlt";
+      badge.textContent = "Überlappung: " + lines.length;
+    } else {
+      badge.className = "badge live";
+      badge.textContent = "Keine Überlappung";
+    }
+  }
 }
 function stZeichneZone(e, bad) {
   const x = stPx(e.x - e.w / 2), y = stPy(e.y + e.d / 2);
@@ -110,16 +126,46 @@ function stZeichneZone(e, bad) {
   if (bad) { stCtx.strokeStyle = "rgba(229,72,60,.55)"; stCtx.lineWidth = 1.5;
     stCtx.strokeRect(x + 3, y + 3, Math.max(0, w - 6), Math.max(0, h - 6)); }
   if (w > 34 && h > 16) {
-    stCtx.fillStyle = "rgba(255,255,255,.92)"; stCtx.font = "12px system-ui";
+    stCtx.fillStyle = "rgba(255,255,255,.92)";
+    stCtx.font = '12px "Red Hat Text", system-ui, sans-serif';
     stCtx.fillText(e.name, x + 5, y + 16);
   }
   return { x, y, w, h };
+}
+// Farbcode je Gebaeudetyp (oberer Farbstreifen + Kurzzeichen unten
+// links im Plan). Die Wandfarbe aus village.json bleibt die Flaeche;
+// der Streifen macht Bank/Baumarkt/Markt/Tankstelle/Haus auf einen
+// Blick unterscheidbar, auch wenn alle Waende aehnlich beige sind.
+const ST_TYP_FARBE = { bank: "#d9a441", baumarkt: "#e07020",
+                       markt: "#5da85d", tankstelle: "#e5483c",
+                       haus: "#a68d5f" };
+const ST_TYP_KURZ = { bank: "BANK", baumarkt: "BAUMARKT", markt: "MARKT",
+                      tankstelle: "TANK", haus: "HAUS" };
+// Sonderorte mit eigener Kennfarbe: Privathaus-Los haus1 (violett,
+// gestrichelt), Kirche, Schule und Bahnhof als Orientierungspunkte.
+const ST_SONDER = {
+  haus1: { farbe: "#9a7fd4", kurz: "PRIVAT", label: "Privathaus-Los (haus1)" },
+  kirche: { farbe: "#ffd76b", kurz: "KIRCHE", label: "Kirche Hesepe" },
+  schule: { farbe: "#7fb5d9", kurz: "SCHULE", label: "Grundschule Hesepe" },
+  bahnhof: { farbe: "#b08968", kurz: "BAHNHOF", label: "Bahnhof Hesepe" },
+};
+function stTypInfo(e) {
+  const sonder = ST_SONDER[e.id];
+  if (sonder) return sonder;
+  return { farbe: ST_TYP_FARBE[e.typ] || "#a68d5f",
+           kurz: ST_TYP_KURZ[e.typ] || "HAUS",
+           label: e.name || "" };
 }
 function stZeichneGebaeude(e, bad) {
   const x = stPx(e.x - e.w / 2), y = stPy(e.y + e.d / 2);
   const w = stPx(e.x + e.w / 2) - x, h = stPy(e.y - e.d / 2) - y;
   const f = e.farbe || [200, 190, 170];
+  const typ = stTypInfo(e);
   stCtx.fillStyle = stRgb(f[0], f[1], f[2]); stCtx.fillRect(x, y, w, h);
+  // Typ-Farbstreifen an der Oberkante (Nordseite im Plan oben).
+  const streifen = stClamp(ST_S.view.scale * 0.45, 3, 8);
+  stCtx.fillStyle = typ.farbe;
+  stCtx.fillRect(x, y, w, Math.min(streifen, h));
   stCtx.strokeStyle = "rgba(0,0,0,.35)"; stCtx.lineWidth = 1;
   stCtx.strokeRect(x + w * 0.18, y + h * 0.18, w * 0.64, h * 0.64);
   const sel = ST_S.selEl === e;
@@ -145,9 +191,27 @@ function stZeichneGebaeude(e, bad) {
       stCtx.strokeStyle = "#fff"; stCtx.lineWidth = 1.5; stCtx.stroke();
     }
   }
+  // Privathaus-Los haus1 zusaetzlich gestrichelt violet umrahmen,
+  // damit das kaufbare Los zwischen den Kulissen-Hausern auffindbar ist.
+  if (e.id === "haus1" && w > 6 && h > 6) {
+    stCtx.save();
+    stCtx.strokeStyle = "#9a7fd4"; stCtx.lineWidth = 2.5;
+    stCtx.setLineDash([8, 5]);
+    stCtx.strokeRect(x - 4, y - 4, w + 8, h + 8);
+    stCtx.setLineDash([]);
+    stCtx.restore();
+  }
   if (w > 34 && h > 16) {
-    stCtx.fillStyle = "rgba(20,18,12,.9)"; stCtx.font = "12px system-ui";
+    stCtx.fillStyle = "rgba(20,18,12,.9)";
+    stCtx.font = '12px "Red Hat Text", system-ui, sans-serif';
     stCtx.fillText(e.name, x + 5, y + 16);
+    // Typ-Kurzzeichen unten links auf hellem Grund (lesbar auf Beige).
+    stCtx.font = 'bold 10px "Red Hat Text", system-ui, sans-serif';
+    const kw = stCtx.measureText(typ.kurz).width;
+    stCtx.fillStyle = "rgba(16,14,10,.85)";
+    stCtx.fillRect(x + 3, y + h - 17, kw + 8, 14);
+    stCtx.fillStyle = typ.farbe;
+    stCtx.fillText(typ.kurz, x + 7, y + h - 6);
   }
   return { x, y, w, h };
 }
@@ -159,7 +223,7 @@ function stMarkiereSynagoge(e) {
   stCtx.strokeRect(x - 3, y - 3, w + 6, h + 6);
   stCtx.setLineDash([]);
   if (w > 40) {
-    stCtx.font = "11px system-ui";
+    stCtx.font = '11px "Red Hat Text", system-ui, sans-serif';
     const text = "Synagoge (SELECT = Security)";
     const tw = stCtx.measureText(text).width;
     stCtx.fillStyle = "rgba(25,21,16,.88)";
@@ -173,7 +237,7 @@ function stMarkiereSynagoge(e) {
 // die Zapfzone an der Tankstelle (Lage aus den Dorf-Daten).
 const ST_BULLI_X = -6.5, ST_BULLI_Y = -15.5;
 function stKennzeichen(text, px, py, farbe) {
-  stCtx.font = "bold 11px system-ui";
+  stCtx.font = 'bold 11px "Red Hat Display", system-ui, sans-serif';
   const tw = stCtx.measureText(text).width;
   stCtx.fillStyle = "rgba(10,22,20,.92)";
   stCtx.fillRect(px - tw / 2 - 6, py - 14, tw + 12, 18);
@@ -339,7 +403,8 @@ function stDraw() {
   }
   stMarkiereHeimBulli();
   if (ST_S.modus !== "halle") stMarkiereZapfzone();
-  stCtx.fillStyle = "#cfc8b0"; stCtx.font = "13px system-ui";
+  stCtx.fillStyle = "#cfc8b0";
+  stCtx.font = '13px "Red Hat Text", system-ui, sans-serif';
   stCtx.fillText("N ↑", 10, ST_H - 10);
   stWarnListe(warn.lines);
 }
@@ -431,7 +496,16 @@ stCanvas.addEventListener("pointerdown", (ev) => {
   }
   stCanvas.setPointerCapture(ev.pointerId);
 });
+function stKoordAktualisieren(p) {
+  const el = $("studioKoord");
+  if (!el) return;
+  const hit = stTreffer(p.x, p.y);
+  const was = hit ? " · " + hit.el.name + " (" + hit.el.id + ")" : "";
+  el.textContent = "X " + p.x.toFixed(1) + " m · Y " + p.y.toFixed(1) +
+    " m" + was;
+}
 stCanvas.addEventListener("pointermove", (ev) => {
+  stKoordAktualisieren(stCanvasWorld(ev));
   const d = ST_S.drag; if (!d) return;
   if (d.mode === "pan") {
     ST_S.view.cx = d.cx0 - (ev.clientX - d.startX) * d.faktorPx / ST_S.view.scale;
@@ -686,8 +760,13 @@ async function stLadeWelt(neuZeichnen) {
 // ---------------- Lua-Regel-Bausteine ----------------
 const ST_LUA_KATFARBE = { tempo: "Spieltempo & Tagesuhr",
                           steuer: "Steuer & Geld", handel: "Dorf-Handel & Margen",
+                          waffen: "Waffen & Baumarkt",
                           synagoge: "Synagoge & Events",
-                          upgrades: "Upgrades an Werkbank & Anmeldung" };
+                          upgrades: "Upgrades an Werkbank & Anmeldung",
+                          kartoffel: "Kartoffel-Strafe & Herr Eisencode",
+                          roulette: "Illegales Roulette (Halle)",
+                          privat: "Privathaus, Auto, Einbruch & Reha",
+                          kern: "Personal, Meilensteine & Events" };
 const ST_PRESETS = {
   entspannt: {
     woche_sekunden: 360, steuer_woche_sek: 360, tag_dauer_sek: 1440,
@@ -715,6 +794,13 @@ const ST_PRESETS = {
     synagoge_belohnung_geld: 30, synagoge_belohnung_ruf: 3,
     synagoge_ruf_kosten: 2, synagoge_wiederholung: 30,
     telefon_erster_anruf: 20, telefon_wiederholung: 30,
+    preis_messer: 5, preis_schlaeger: 8,
+    kartoffel_min: 5, kartoffel_max: 10, kartoffel_sek: 1,
+    kartoffel_lohn_cent: 5, eisencode_chance: 80, eisencode_sek: 120,
+    roulette_intervall_sek: 45, roulette_erster_sek: 30,
+    roulette_einsatz1: 2, roulette_einsatz2: 5, roulette_einsatz3: 10,
+    priv_haus_stufe1: 100, priv_auto_stufe1: 80,
+    seminar_kosten: 200, entzug_dauer_sek: 60,
   },
   hardcore: {
     woche_sekunden: 240, steuer_woche_sek: 240, tag_dauer_sek: 900,
@@ -730,6 +816,34 @@ const ST_PRESETS = {
     synagoge_belohnung_geld: 15, synagoge_belohnung_ruf: 1,
     synagoge_ruf_kosten: 10, synagoge_wiederholung: 150,
     telefon_erster_anruf: 10, telefon_wiederholung: 150,
+    preis_messer: 50, preis_schlaeger: 80,
+    kartoffel_min: 30, kartoffel_max: 55, kartoffel_sek: 6,
+    eisencode_chance: 80, eisencode_sek: 180, eisencode_strafe_geld: 60,
+    roulette_intervall_sek: 90, roulette_melde_strafe: 50,
+    roulette_raub_prozent: 60,
+    priv_haus_stufe1: 700, priv_auto_stufe1: 500,
+    ueberfall_basis_pct: 3, ueberfall_max_pct: 85,
+    seminar_kosten: 3000, gutachten_erfolg_pct: 40,
+  },
+  krimi: {
+    eisencode_chance: 90, eisencode_sek: 180,
+    eisencode_bonus_geld: 80, eisencode_strafe_geld: 75,
+    roulette_intervall_sek: 75, roulette_erster_sek: 45,
+    roulette_zeit_sek: 180, roulette_melde_strafe: 50,
+    roulette_melde_ruf: -15, roulette_aggr_schwelle: 40,
+    roulette_raub_prozent: 60, roulette_beschmutzt_sek: 90,
+    roulette_abwehr_taps: 18, roulette_beschwerde_chance: 50,
+    ueberfall_basis_pct: 4, ueberfall_skala: 800, ueberfall_max_pct: 90,
+    folge_chance_pct: 90, raub_diebstahl_pct: 40, raub_schaden_pct: 35,
+    entzug_dauer_sek: 300, gutachten_erfolg_pct: 40,
+  },
+  vermoegen: {
+    priv_haus_stufe1: 200, priv_haus_stufe2: 500, priv_haus_stufe3: 1200,
+    priv_auto_stufe1: 150, priv_auto_stufe2: 450, priv_auto_stufe3: 1000,
+    ueberfall_basis_pct: 1, ueberfall_skala: 2000, ueberfall_max_pct: 40,
+    seminar_kosten: 800, seminar_tage: 2, gutachten_erfolg_pct: 80,
+    entzug_dauer_sek: 90, zig_kosten: 3, alkohol_kosten: 5,
+    haus_schlaf_ruf: 5,
   },
 };
 let ST_LUA_MARGINEN = [];
@@ -738,8 +852,9 @@ function stLuaWert(key) {
   const inp = ST_LUA_INPUTS[key];
   if (!inp) return null;
   if (inp.chk) return inp.chk.checked;
-  const v = parseInt(inp.num.value, 10);
-  return Number.isFinite(v) ? v : 0;
+  const roh = parseFloat(inp.num.value);
+  if (!Number.isFinite(roh)) return 0;
+  return inp.art === "float" ? roh : Math.trunc(roh);
 }
 const ST_LUA_INPUTS = ST_S.luaInputs;
 function stLuaSetze(key, wert) {
@@ -821,20 +936,23 @@ function stBaueLua(config) {
         const zelle = document.createElement("div"); zelle.appendChild(chk);
         row.appendChild(zelle); row.appendChild(keySpan);
       } else {
+        const stufe = spec.art === "float" ? 0.1
+          : (spec.max > 3600 ? 10 : 1);
         const range = document.createElement("input");
         range.type = "range"; range.min = spec.min; range.max = spec.max;
-        range.step = spec.max > 3600 ? 10 : 1; range.value = spec.wert;
+        range.step = stufe; range.value = spec.wert;
         range.setAttribute("aria-label", spec.label + " (Schieberegler)");
         const num = document.createElement("input");
         num.type = "number"; num.id = "lua-" + key;
-        num.min = spec.min; num.max = spec.max; num.step = 1; num.value = spec.wert;
+        num.min = spec.min; num.max = spec.max; num.step = stufe;
+        num.value = spec.wert;
         range.addEventListener("input", () => { num.value = range.value; stLuaMargen(); stLuaVorschau(); });
         num.addEventListener("input", () => {
           const v = parseFloat(num.value);
           if (Number.isFinite(v)) range.value = stClamp(v, spec.min, spec.max);
           stLuaMargen(); stLuaVorschau();
         });
-        ST_LUA_INPUTS[key] = { range, num };
+        ST_LUA_INPUTS[key] = { range, num, art: spec.art };
         const regler = document.createElement("div"); regler.appendChild(range);
         row.appendChild(regler); row.appendChild(num);
       }
