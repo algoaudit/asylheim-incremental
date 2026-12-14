@@ -1,0 +1,1075 @@
+#!/usr/bin/env python3
+"""Build meshes_embedded.h: crisp PS2-era hero meshes generated
+procedurally (cars, humans, trees, houses, street props) plus the
+interior furniture meshes carried over 1:1 from the previous header.
+
+ABI contract (consumed by main_ps2.cpp, do not change):
+  enum Ps2MeshId order MESH_COUNT=36, Ps2MeshVert/Ps2MeshTri/Ps2MeshDef
+  layout, vertices are millimeter shorts, Z-up, X/Y centered, base z=0,
+  forward is +Y, triangles CCW outward with i8 face normal + RGB color.
+Hero meshes target <=480 triangles and <=500 vertices each; the hard
+loader limit is 512 vertices (fixed emitter buffer in main_ps2.cpp).
+
+Usage:
+  python build_meshes_v3.py --src-header ../meshes_embedded.h \
+      --out-header ../meshes_embedded.h
+"""
+import argparse
+import math
+import os
+import re
+import sys
+
+import numpy as np
+
+MESH_NAMES = [
+    "MESH_CAR_SEDAN", "MESH_CAR_VAN", "MESH_CAR_POLICE", "MESH_CAR_HATCH",
+    "MESH_TREE_OAK", "MESH_TREE_PINE", "MESH_BUSH", "MESH_ROCK",
+    "MESH_CHAR_FULL", "MESH_CHAR_TORSO_HEAD", "MESH_CHAR_ARM", "MESH_CHAR_LEG",
+    "MESH_BED", "MESH_DESK", "MESH_CHAIR", "MESH_COMPUTER", "MESH_STOVE",
+    "MESH_FRIDGE", "MESH_SINK", "MESH_SHOWER", "MESH_TOILET", "MESH_SHELF",
+    "MESH_BENCH", "MESH_TABLE", "MESH_CRATE", "MESH_POT", "MESH_TRASH_BIN",
+    "MESH_LAMP_FLOOR", "MESH_STREET_LAMP", "MESH_HYDRANT", "MESH_STREET_SIGN",
+    "MESH_CONE", "MESH_HOUSE_A", "MESH_HOUSE_B", "MESH_BARRIER",
+    "MESH_UTILITY_BOX",
+]
+# Meshes carried over 1:1 (geometry, normals, colors, dims) from the
+# previous header: interior furniture and small props that already read
+# well at PS2 distance. Everything else is regenerated below.
+KEPT = {
+    "MESH_BED", "MESH_DESK", "MESH_CHAIR", "MESH_COMPUTER", "MESH_STOVE",
+    "MESH_FRIDGE", "MESH_SINK", "MESH_SHOWER", "MESH_TOILET", "MESH_SHELF",
+    "MESH_TABLE", "MESH_CRATE", "MESH_POT", "MESH_LAMP_FLOOR",
+    "MESH_HYDRANT", "MESH_STREET_SIGN", "MESH_CONE", "MESH_BARRIER",
+    "MESH_UTILITY_BOX",
+}
+MAX_TRIS_HERO = 480
+MAX_VERTS = 500
+
+
+def _col(c, f=1.0):
+    return tuple(min(1.0, max(0.0, float(x) * f)) for x in c)
+
+
+class Builder:
+    """Triangle soup builder in meters (x right, y forward, z up).
+
+    Closed primitives get an automatic outward-winding fix via their
+    signed volume, so ring order conventions cannot invert a part.
+    Flat quads/discs are oriented against an explicit outward hint.
+    """
+
+    def __init__(self):
+        self.verts = []
+        self.tris = []
+        self.cols = []
+        self.groups = []
+
+    def _v(self, p):
+        self.verts.append((float(p[0]), float(p[1]), float(p[2])))
+        return len(self.verts) - 1
+
+    def tri(self, a, b, c, col, group=""):
+        self.tris.append((a, b, c))
+        self.cols.append(tuple(float(x) for x in col))
+        self.groups.append(group)
+
+    def quad(self, a, b, c, d, col, group=""):
+        # triangles (a,b,c) (a,c,d); a-b-c-d around the quad
+        self.tri(a, b, c, col, group)
+        self.tri(a, c, d, col, group)
+
+    def fix_component(self, start):
+        """Flip tris[start:] if their signed volume is negative."""
+        v = self.verts
+        vol = 0.0
+        for a, b, c in self.tris[start:]:
+            p0 = np.array(v[a]); p1 = np.array(v[b]); p2 = np.array(v[c])
+            vol += float(np.dot(p0, np.cross(p1, p2)))
+        if vol < 0.0:
+            for i in range(start, len(self.tris)):
+                a, b, c = self.tris[i]
+                self.tris[i] = (a, c, b)
+
+    def box(self, center, size, col, group="", rot=None):
+        """Box; rot is a 3x3 whose columns are the local axes in world."""
+        cx, cy, cz = center
+        sx, sy, sz = (size[0] / 2.0, size[1] / 2.0, size[2] / 2.0)
+        start = len(self.tris)
+        corners = []
+        for dx, dy, dz in ((-sx, -sy, -sz), (sx, -sy, -sz), (sx, sy, -sz),
+                           (-sx, sy, -sz), (-sx, -sy, sz), (sx, -sy, sz),
+                           (sx, sy, sz), (-sx, sy, sz)):
+            p = np.array([dx, dy, dz])
+            if rot is not None:
+                p = rot @ p
+            corners.append(self._v((p[0] + cx, p[1] + cy, p[2] + cz)))
+        faces = [(0, 3, 2, 1), (4, 5, 6, 7), (0, 1, 5, 4),
+                 (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7)]
+        for a, b, c, d in faces:
+            self.quad(corners[a], corners[b], corners[c], corners[d], col, group)
+        self.fix_component(start)
+        return corners
+
+    def flat_quad(self, p0, p1, p2, p3, col, group="", hint=(0, 1, 0)):
+        """Single quad p0-p1-p2-p3, wound so its normal matches hint."""
+        n = np.cross(np.array(p1) - np.array(p0), np.array(p2) - np.array(p0))
+        if float(np.dot(n, np.array(hint, dtype=float))) < 0.0:
+            p1, p3 = p3, p1
+        a = self._v(p0); b = self._v(p1); c = self._v(p2); d = self._v(p3)
+        self.quad(a, b, c, d, col, group)
+
+    def disc(self, center, radius, axis, col, group="", sides=10, upper_only=False):
+        """Flat fan disc perpendicular to axis (+x/-x/+y/-y), facing along
+        axis sign. For wheels/arches axis is x in the Y-Z plane."""
+        ax = np.array(axis, dtype=float)
+        ax = ax / (np.linalg.norm(ax) or 1.0)
+        # plane basis u x v = ax
+        ref = np.array([0.0, 0.0, 1.0])
+        if abs(float(ax @ ref)) > 0.9:
+            ref = np.array([0.0, 1.0, 0.0])
+        u = np.cross(ref, ax); u = u / (np.linalg.norm(u) or 1.0)
+        w = np.cross(ax, u)
+        c = np.array(center, dtype=float)
+        ci = self._v(c)
+        ring = []
+        n = sides
+        for i in range(n):
+            th = 2.0 * math.pi * i / n
+            p = c + u * (math.cos(th) * radius) + w * (math.sin(th) * radius)
+            ring.append(self._v(p))
+        for i in range(n):
+            j = (i + 1) % n
+            self.tri(ci, ring[i], ring[j], col, group)
+        # orient: fan normal must point along +ax
+        a, b, cc = self.tris[-1]
+        nrm = np.cross(np.array(self.verts[b]) - np.array(self.verts[a]),
+                       np.array(self.verts[cc]) - np.array(self.verts[a]))
+        if float(nrm @ ax) < 0.0:
+            for i in range(len(self.tris) - n, len(self.tris)):
+                x, y, z = self.tris[i]
+                self.tris[i] = (x, z, y)
+        return ci, ring
+
+    def loft(self, rings, color_fn, group="", cap_start=True, cap_end=True):
+        """Connect closed rings (equal point counts, ordered around the
+        profile). color_fn(seg, quad_j, center)->rgb. Caps are fans to
+        the ring centroid. Closed lofts are winding-fixed by volume."""
+        start = len(self.tris)
+        ring_idx = [[self._v(p) for p in ring] for ring in rings]
+        n = len(rings[0])
+        for s in range(len(rings) - 1):
+            lo, hi = ring_idx[s], ring_idx[s + 1]
+            for j in range(n):
+                k = (j + 1) % n
+                cen = tuple((np.array(rings[s][j]) + np.array(rings[s + 1][j]) +
+                             np.array(rings[s][k]) + np.array(rings[s + 1][k])) / 4.0)
+                col = color_fn(s, j, cen) if callable(color_fn) else color_fn
+                self.quad(lo[j], lo[k], hi[k], hi[j], col, group)
+        if cap_start:
+            cen = tuple(np.mean(np.array(rings[0]), axis=0))
+            ci = self._v(cen)
+            col = color_fn(-1, 0, cen) if callable(color_fn) else color_fn
+            for j in range(n):
+                k = (j + 1) % n
+                self.tri(ci, ring_idx[0][k], ring_idx[0][j], col, group)
+        if cap_end:
+            cen = tuple(np.mean(np.array(rings[-1]), axis=0))
+            ci = self._v(cen)
+            col = color_fn(len(rings) - 1, 0, cen) if callable(color_fn) else color_fn
+            for j in range(n):
+                k = (j + 1) % n
+                self.tri(ci, ring_idx[-1][j], ring_idx[-1][k], col, group)
+        if cap_start and cap_end:
+            self.fix_component(start)
+        return ring_idx
+
+    def tube(self, path, sides, color_fn, group="", cap_start=True, cap_end=True,
+             up_hint=(0.0, 1.0, 0.0), phase=0.0):
+        """Swept tube along path [(center, radius_a, radius_b), ...].
+        Closed (capped) tubes are winding-fixed by volume."""
+        start = len(self.tris)
+        centers = [np.array(p[0], dtype=float) for p in path]
+        up = np.array(up_hint, dtype=float)
+        ring_idx = []
+        for i, c3 in enumerate(centers):
+            if i == 0:
+                tang = centers[1] - centers[0]
+            elif i == len(centers) - 1:
+                tang = centers[-1] - centers[-2]
+            else:
+                tang = centers[i + 1] - centers[i - 1]
+            tang = tang / (np.linalg.norm(tang) or 1.0)
+            u = np.cross(up, tang)
+            if np.linalg.norm(u) < 1e-6:
+                u = np.cross(np.array([1.0, 0.0, 0.0]), tang)
+            u = u / (np.linalg.norm(u) or 1.0)
+            w = np.cross(tang, u)
+            ra, rb = path[i][1], path[i][2]
+            idx = []
+            for kk in range(sides):
+                th = phase + 2.0 * math.pi * kk / sides
+                p = c3 + u * (math.cos(th) * ra) + w * (math.sin(th) * rb)
+                idx.append(self._v(p))
+            ring_idx.append(idx)
+        for s in range(len(ring_idx) - 1):
+            lo, hi = ring_idx[s], ring_idx[s + 1]
+            for j in range(sides):
+                k = (j + 1) % sides
+                cen = tuple((centers[s] + centers[s + 1]) / 2.0)
+                col = color_fn(s, j, cen) if callable(color_fn) else color_fn
+                self.quad(lo[j], lo[k], hi[k], hi[j], col, group)
+        if cap_start:
+            ci = self._v(centers[0])
+            col = color_fn(-1, 0, tuple(centers[0])) if callable(color_fn) else color_fn
+            for j in range(sides):
+                k = (j + 1) % sides
+                self.tri(ci, ring_idx[0][k], ring_idx[0][j], col, group)
+        if cap_end:
+            ci = self._v(centers[-1])
+            col = color_fn(len(path) - 1, 0, tuple(centers[-1])) if callable(color_fn) else color_fn
+            for j in range(sides):
+                k = (j + 1) % sides
+                self.tri(ci, ring_idx[-1][j], ring_idx[-1][k], col, group)
+        if cap_start and cap_end:
+            self.fix_component(start)
+        return ring_idx
+
+    def blob(self, center, radii, col, group="", seed=1, jitter=0.10):
+        """Faceted icosahedron foliage/rock blob with per-face tint jitter."""
+        start = len(self.tris)
+        t = (1.0 + math.sqrt(5.0)) / 2.0
+        raw = [(-1, t, 0), (1, t, 0), (-1, -t, 0), (1, -t, 0),
+               (0, -1, t), (0, 1, t), (0, -1, -t), (0, 1, -t),
+               (t, 0, -1), (t, 0, 1), (-t, 0, -1), (-t, 0, 1)]
+        faces = [(0, 11, 5), (0, 5, 1), (0, 1, 7), (0, 7, 10), (0, 10, 11),
+                 (1, 5, 9), (5, 11, 4), (11, 10, 2), (10, 7, 6), (7, 1, 8),
+                 (3, 9, 4), (3, 4, 2), (3, 2, 6), (3, 6, 8), (3, 8, 9),
+                 (4, 9, 5), (2, 4, 11), (6, 2, 10), (8, 6, 7), (9, 8, 1)]
+        rng = np.random.default_rng(seed)
+        scale = np.array(radii, dtype=float)
+        jit = 1.0 + rng.uniform(-jitter, jitter, size=(len(raw), 3))
+        idx = []
+        for i, p in enumerate(raw):
+            q = np.array(p, dtype=float)
+            q = q / np.linalg.norm(q)
+            w = (q * jit[i] * scale) + np.array(center, dtype=float)
+            idx.append(self._v(w))
+        for fi, (a, b, c) in enumerate(faces):
+            f = 0.82 + 0.38 * ((fi * 37 + seed * 11) % 10) / 9.0
+            self.tri(idx[a], idx[b], idx[c], _col(col, f), group)
+        self.fix_component(start)
+        return idx
+
+
+def ring_z(cx, cy, z, rx, ry, sides, yoff=0.0):
+    pts = []
+    for i in range(sides):
+        th = 2.0 * math.pi * i / sides
+        pts.append((cx + rx * math.cos(th), cy + yoff + ry * math.sin(th), z))
+    return pts
+
+
+# ------------------------------------------------------------------- cars
+GLASS = (0.07, 0.11, 0.17)
+TIRE = (0.05, 0.05, 0.055)
+HUB = (0.72, 0.74, 0.78)
+TRIM = (0.09, 0.09, 0.11)
+BUMPER = (0.17, 0.17, 0.19)
+HEADLIGHT = (0.97, 0.90, 0.68)
+TAILLIGHT = (0.82, 0.07, 0.06)
+PLATE = (0.92, 0.92, 0.90)
+ARCH_COL = (0.06, 0.06, 0.07)
+
+
+def _body_ring(y, ws, zt, zb=0.20):
+    wb = ws - 0.13
+    wt = ws - 0.10
+    return [(-wb, y, zb), (-ws, y, 0.34), (-ws, y, 0.74), (-wt, y, zt),
+            (wt, y, zt), (ws, y, 0.74), (ws, y, 0.34), (wb, y, zb)]
+
+
+def _cabin_ring(y, ws, zt, zb, side_z):
+    wb = ws - 0.04
+    wt = ws - 0.07
+    return [(-wb, y, zb), (-ws, y, side_z), (-wt, y, zt),
+            (wt, y, zt), (ws, y, side_z), (wb, y, zb)]
+
+
+def _wheel(b, sign, x_out, cy, radius, width, hub=HUB):
+    """Closed 8-gon tire with hub disc, outer face at x_out (sign side).
+    A ring vertex sits exactly at the bottom so the tire rests at z=0."""
+    sides = 8
+    zc = radius
+    x_in = x_out - sign * width
+    start = len(b.tris)
+    rings = []
+    for x in (x_in, x_out):
+        ring = []
+        for k in range(sides):
+            a = math.pi + 2.0 * math.pi * k / sides  # a=pi -> bottom point
+            ring.append(b._v((x, cy + radius * math.sin(a), zc + radius * math.cos(a))))
+        rings.append(ring)
+    for k in range(sides):
+        j = (k + 1) % sides
+        b.quad(rings[0][k], rings[0][j], rings[1][j], rings[1][k], TIRE, "wheel")
+    for ring, flip in ((rings[1], False), (rings[0], True)):
+        ci = b._v((sign * abs(ring[0][0]) if False else b.verts[ring[0]][0], cy, zc))
+        for k in range(sides):
+            j = (k + 1) % sides
+            if flip:
+                b.tri(ci, ring[k], ring[j], TIRE, "wheel")
+            else:
+                b.tri(ci, ring[j], ring[k], TIRE, "wheel")
+    b.fix_component(start)
+    # hubcap disc just proud of the outer face
+    b.disc((x_out + sign * 0.005, cy, zc), radius * 0.54, (sign, 0, 0), hub, "wheel", sides=8)
+
+
+def _arch(b, sign, x, cy, radius=0.42):
+    """Dark half-disc wheel-well backdrop on the body side."""
+    start = len(b.tris)
+    zc = 0.20
+    ci = b._v((x, cy, zc))
+    pts = []
+    for k in range(9):
+        a = math.pi * k / 8.0
+        pts.append(b._v((x, cy + radius * math.cos(a), zc + radius * math.sin(a))))
+    for k in range(8):
+        b.tri(ci, pts[k], pts[k + 1], ARCH_COL, "arch")
+    a, bb, c = b.tris[start]
+    n = np.cross(np.array(b.verts[bb]) - np.array(b.verts[a]),
+                 np.array(b.verts[c]) - np.array(b.verts[a]))
+    if float(n[0]) * sign < 0.0:
+        for i in range(start, len(b.tris)):
+            x0, y0, z0 = b.tris[i]
+            b.tris[i] = (x0, z0, y0)
+
+
+def _car_lights(b, front_y, rear_y, ws, paint):
+    hinge = HEADLIGHT
+    for s in (-1, 1):
+        b.flat_quad((s * 0.44, front_y, 0.46), (s * 0.78, front_y, 0.46),
+                    (s * 0.78, front_y, 0.60), (s * 0.44, front_y, 0.60),
+                    hinge, "light", hint=(0, 1, 0))
+        b.flat_quad((s * 0.44, rear_y, 0.50), (s * 0.78, rear_y, 0.50),
+                    (s * 0.78, rear_y, 0.64), (s * 0.44, rear_y, 0.64),
+                    TAILLIGHT, "light", hint=(0, -1, 0))
+    b.flat_quad((-0.30, front_y, 0.36), (0.30, front_y, 0.36),
+                (0.30, front_y, 0.57), (-0.30, front_y, 0.57), TRIM, "grill", hint=(0, 1, 0))
+    b.flat_quad((-0.23, front_y + 0.012, 0.27), (0.23, front_y + 0.012, 0.27),
+                (0.23, front_y + 0.012, 0.41), (-0.23, front_y + 0.012, 0.41),
+                PLATE, "plate", hint=(0, 1, 0))
+    b.flat_quad((-0.23, rear_y - 0.012, 0.30), (0.23, rear_y - 0.012, 0.30),
+                (0.23, rear_y - 0.012, 0.44), (-0.23, rear_y - 0.012, 0.44),
+                PLATE, "plate", hint=(0, -1, 0))
+
+
+def _body_color(paint):
+    def fn(seg, j, cen):
+        if seg < 0:
+            return paint
+        if j == 7:      # bottom wrap (fake AO under the chassis)
+            return (0.07, 0.07, 0.08)
+        if j in (0, 6):  # lower bevel / sill shadow band
+            return _col(paint, 0.68)
+        if j in (1, 5):  # side face
+            return _col(paint, 0.96)
+        return paint     # shoulder chamfer + top
+    return fn
+
+
+def _cabin_color(paint, glass_top_segs, pillar_segs):
+    def fn(seg, j, cen):
+        if seg < 0:
+            return paint
+        if j == 5:
+            return TRIM
+        if j == 2:  # top: roof panel or windshield / rear glass
+            return GLASS if seg in glass_top_segs else paint
+        if seg in pillar_segs:
+            return paint
+        return GLASS
+    return fn
+
+
+def _finish_car(b, kind, paint, axle_f, axle_r, ws_wheel, radius, width,
+                front_y, rear_y, mirror_y, mirror_x, mirror_z):
+    b.box((0, front_y - 0.07, 0.34), (1.74, 0.16, 0.22), BUMPER, "bumper")
+    b.box((0, rear_y + 0.07, 0.34), (1.74, 0.16, 0.22), BUMPER, "bumper")
+    for s in (-1, 1):
+        b.box((s * (mirror_x + 0.055), mirror_y, mirror_z),
+              (0.09, 0.17, 0.12), paint, "mirror")
+    for wy in (axle_f, axle_r):
+        for s in (-1, 1):
+            _wheel(b, s, s * (ws_wheel + 0.01), wy, radius, width)
+            _arch(b, s, s * (ws_wheel - 0.02), wy)
+    _car_lights(b, front_y + 0.005, rear_y - 0.005, ws_wheel, paint)
+    if kind == "sedan":
+        b.tube([((0.55, -1.92, 0.24), 0.034, 0.034),
+                ((0.55, -2.12, 0.24), 0.031, 0.031)], 6,
+               (0.30, 0.30, 0.32), "exhaust", up_hint=(0.0, 0.0, 1.0))
+
+
+def build_sedan_like(kind):
+    """Sedan / police / hatch share the loft body; cabin and trim differ."""
+    b = Builder()
+    if kind == "hatch":
+        paint = (0.07, 0.45, 0.22)
+        stations = [(-1.82, 0.84, 0.80), (-1.65, 0.88, 0.88), (-0.9, 0.90, 0.90),
+                    (0.2, 0.90, 0.91), (1.15, 0.87, 0.89),
+                    (1.58, 0.84, 0.79), (1.82, 0.80, 0.66)]
+        cabin = [(-0.92, 0.79, 0.94), (-0.68, 0.77, 1.22), (-0.44, 0.75, 1.40),
+                 (0.34, 0.75, 1.42), (0.62, 0.77, 1.18), (0.90, 0.79, 0.95)]
+        glass_top = {0, 1, 3, 4}
+        pillar = {2}
+        axle_f, axle_r = 1.24, -1.24
+        ws_wheel, radius, width = 0.88, 0.32, 0.22
+    else:
+        paint = (0.52, 0.09, 0.11) if kind == "sedan" else (0.93, 0.94, 0.96)
+        stations = [(-2.00, 0.86, 0.80), (-1.85, 0.90, 0.88), (-1.0, 0.92, 0.90),
+                    (0.0, 0.92, 0.91), (1.05, 0.90, 0.91),
+                    (1.72, 0.86, 0.80), (2.00, 0.82, 0.66)]
+        cabin = [(-1.02, 0.80, 0.94), (-0.80, 0.77, 1.20), (-0.58, 0.75, 1.40),
+                 (-0.10, 0.75, 1.43), (0.16, 0.75, 1.43), (0.66, 0.77, 1.18),
+                 (0.95, 0.80, 0.94)]
+        glass_top = {0, 1, 4, 5}
+        pillar = {3}
+        axle_f, axle_r = 1.32, -1.32
+        ws_wheel, radius, width = 0.92, 0.33, 0.22
+    rings = [_body_ring(y, ws, zt) for (y, ws, zt) in stations]
+    b.loft(rings, _body_color(paint), "body")
+    crings = [_cabin_ring(y, ws, zt, 0.76, 1.02) for (y, ws, zt) in cabin]
+    b.loft(crings, _cabin_color(paint, glass_top, pillar), "cabin")
+    half = 2.10 if kind != "hatch" else 1.95
+    _finish_car(b, kind, paint, axle_f, axle_r, ws_wheel, radius, width,
+                half - 0.10, -(half - 0.10), 0.72, cabin[-2][1], 1.12)
+    if kind == "police":
+        blue = (0.08, 0.22, 0.80)
+        for s in (-1, 1):
+            x = s * (0.925 + 0.004)
+            b.flat_quad((x, -1.55, 0.78), (x, -1.55, 0.58), (x, 1.15, 0.58),
+                        (x, 1.15, 0.78), blue, "stripe", hint=(s, 0, 0))
+        b.box((-0.295, -0.02, 1.50), (0.55, 0.26, 0.14), (0.85, 0.08, 0.08), "lightbar")
+        b.box((0.295, -0.02, 1.50), (0.55, 0.26, 0.14), blue, "lightbar")
+    if kind == "hatch":
+        b.box((0, -0.86, 1.29), (1.34, 0.20, 0.045), paint, "spoiler")
+    return b
+
+
+def build_van():
+    """Heim-Bulli: high-roof municipal van, cargo box + sloped cab front."""
+    b = Builder()
+    paint = (0.13, 0.28, 0.68)
+    stations = [(-2.00, 0.90, 0.98), (-1.00, 0.94, 1.00), (0.6, 0.94, 1.00),
+                (1.55, 0.92, 0.94), (2.00, 0.84, 0.72)]
+    rings = [_body_ring(y, ws, zt, zb=0.22) for (y, ws, zt) in stations]
+    b.loft(rings, _body_color(paint), "body")
+    upper = [(-2.03, 0.90, 1.94), (-1.85, 0.91, 1.97), (0.55, 0.91, 1.98),
+             (0.95, 0.91, 1.98), (1.28, 0.90, 1.74), (1.52, 0.90, 1.16),
+             (1.78, 0.88, 1.03)]
+    urings = []
+    for (y, ws, zt) in upper:
+        urings.append(_cabin_ring(y, ws, zt, 0.88, 1.32))
+    # segs: 0 rear, 1 cargo roof, 2 cab roof, 3-4 windshield, 5 cowl
+    def van_color(seg, j, cen):
+        if seg < 0:
+            return paint
+        if j == 5:
+            return TRIM
+        if j == 2:
+            return GLASS if seg in (3, 4) else paint
+        return GLASS if seg in (2, 3, 4) else paint
+    b.loft(urings, van_color, "cabin")
+    _finish_car(b, "van", paint, 1.35, -1.35, 0.94, 0.34, 0.24,
+                2.00, -2.00, 1.30, 0.90, 1.35)
+    # cargo side window bands (follow the side slant), cab glass, rear glass
+    for s in (-1, 1):
+        x0 = s * 0.904
+        x1 = s * 0.868
+        b.flat_quad((x0, -1.75, 1.42), (x0, 0.70, 1.42), (x1, 0.70, 1.76),
+                    (x1, -1.75, 1.76), GLASS, "glassband", hint=(s, 0, 0))
+        # light side stripe along the lower body
+        b.flat_quad((s * 0.947, -1.85, 0.66), (s * 0.947, -1.85, 0.50),
+                    (s * 0.947, 1.55, 0.50), (s * 0.947, 1.55, 0.66),
+                    (0.82, 0.84, 0.86), "stripe", hint=(s, 0, 0))
+    b.flat_quad((-0.55, -2.036, 1.30), (0.55, -2.036, 1.30),
+                (0.55, -2.036, 1.78), (-0.55, -2.036, 1.78), GLASS, "rearglass",
+                hint=(0, -1, 0))
+    # roof rack: two rails + two cross bars on the cargo roof
+    for s in (-1, 1):
+        b.box((s * 0.55, -0.55, 2.005), (0.05, 2.1, 0.05), TRIM, "rack")
+    for yy in (-1.45, 0.35):
+        b.box((0, yy, 2.005), (1.15, 0.05, 0.05), TRIM, "rack")
+    return b
+
+
+# ------------------------------------------------------------------ human
+SKIN = (0.76, 0.55, 0.42)
+HAIR_C = (0.16, 0.11, 0.08)
+JACKET = (0.22, 0.27, 0.40)
+JACKET_D = (0.14, 0.17, 0.27)
+SHIRT_C = (0.80, 0.78, 0.72)
+BELT_C = (0.25, 0.17, 0.10)
+TROUSERS = (0.30, 0.31, 0.40)
+SHOES_C = (0.17, 0.12, 0.09)
+
+
+def _loft_z(b, rings, sides, color, group, cap_start=True, cap_end=True):
+    """Elliptical vertical loft. rings: (z, rx, ry, yoff) bottom to top."""
+    rr = [ring_z(0.0, 0.0, z, rx, ry, sides, yoff) for (z, rx, ry, yoff) in rings]
+    return b.loft(rr, color, group, cap_start=cap_start, cap_end=cap_end)
+
+
+def build_human():
+    """Stylized PS2 pedestrian, 1.76 m, facing +Y, feet at z=0.
+    Chunky flat-shaded proportions (GTA-era ped): shaped head with nose
+    and hair cap, jacket torso with shirt front, belt, tapered trouser
+    legs, arms hanging at the sides with mitten hands, shoes toed +Y."""
+    b = Builder()
+    # head: jaw -> cheek -> cranium -> crown (8-sided, flat shaded)
+    _loft_z(b, [(1.528, 0.072, 0.080, 0.006), (1.630, 0.093, 0.101, -0.002),
+                (1.735, 0.058, 0.066, -0.008)], 8, SKIN, "head")
+    # hair shell: lower at the back, raised hairline in front
+    def hair_col(seg, j, cen):
+        return HAIR_C
+    rr = []
+    for (z, rx, ry, yoff) in [(1.648, 0.099, 0.107, -0.004), (1.742, 0.068, 0.076, -0.008)]:
+        ring = ring_z(0.0, 0.0, z, rx, ry, 6, yoff)
+        rr.append(ring)
+    b.loft(rr, hair_col, "hair", cap_start=False, cap_end=True)
+    # nose: small tilted wedge on the face front (+Y)
+    ang = math.radians(-18.0)
+    rot = np.array([[1, 0, 0], [0, math.cos(ang), -math.sin(ang)],
+                    [0, math.sin(ang), math.cos(ang)]])
+    b.box((0.0, 0.098, 1.608), (0.030, 0.034, 0.052), SKIN, "head", rot=rot)
+    # neck + collar
+    b.tube([((0.0, 0.000, 1.452), 0.052, 0.058), ((0.0, 0.002, 1.552), 0.054, 0.060)],
+           6, SKIN, "neck")
+    _loft_z(b, [(1.452, 0.110, 0.098, 0.008), (1.505, 0.088, 0.082, 0.004)],
+            6, JACKET_D, "collar")
+    # torso: jacket hem -> chest -> shoulders (8-sided loft)
+    def torso_col(seg, j, cen):
+        return JACKET_D if seg == 0 else JACKET
+    _loft_z(b, [(0.930, 0.150, 0.107, 0.000), (1.200, 0.158, 0.110, 0.002),
+                (1.400, 0.187, 0.121, 0.000), (1.495, 0.145, 0.099, -0.002)],
+            8, torso_col, "torso")
+    # shirt front panel in the jacket opening
+    rows = [(1.360, 0.046, 0.123), (1.240, 0.040, 0.118), (1.185, 0.032, 0.115)]
+    prev = None
+    for (z, hw, sy) in rows:
+        cur = ((-hw, sy, z), (hw, sy, z))
+        if prev is not None:
+            b.flat_quad(prev[0], prev[1], cur[1], cur[0], SHIRT_C, "torso", hint=(0, 1, 0))
+        prev = cur
+    # belt + pelvis
+    _loft_z(b, [(0.925, 0.161, 0.117, 0.0), (0.995, 0.161, 0.117, 0.0)],
+            6, BELT_C, "belt")
+    _loft_z(b, [(0.855, 0.140, 0.102, 0.0), (0.950, 0.154, 0.111, 0.0)],
+            6, TROUSERS, "pelvis")
+    # arms hanging at the sides: upper arm, forearm, mitten hand
+    for s, sname in ((-1, "left"), (1, "right")):
+        b.tube([((s * 0.188, 0.000, 1.428), 0.055, 0.051),
+                ((s * 0.238, 0.012, 1.205), 0.046, 0.043)], 6, JACKET, f"arm-{sname}")
+        b.tube([((s * 0.236, 0.011, 1.250), 0.044, 0.040),
+                ((s * 0.256, 0.028, 0.875), 0.035, 0.031)], 6, JACKET, f"arm-{sname}")
+        b.box((s * 0.258, 0.032, 0.795), (0.054, 0.032, 0.150), SKIN, f"hand-{sname}")
+    # legs: tapered trouser tubes hip -> knee -> ankle, then shoes
+    for s, sname in ((-1, "left"), (1, "right")):
+        b.tube([((s * 0.094, 0.000, 0.985), 0.082, 0.086),
+                ((s * 0.104, 0.004, 0.520), 0.066, 0.070),
+                ((s * 0.112, 0.010, 0.095), 0.047, 0.051)], 6, TROUSERS, f"leg-{sname}")
+        rr = [ring_z(s * 0.112, 0.0, 0.018, 0.047, 0.096, 6, 0.038),
+              ring_z(s * 0.112, 0.0, 0.105, 0.045, 0.062, 6, 0.004)]
+        b.loft(rr, SHOES_C, f"shoe-{sname}", cap_start=True, cap_end=False)
+    return b
+
+
+# ------------------------------------------------------------------ trees
+BARK = (0.33, 0.21, 0.12)
+BARK_D = (0.26, 0.17, 0.10)
+OAK_LEAF = (0.16, 0.36, 0.16)
+PINE_LEAF = (0.10, 0.28, 0.14)
+BUSH_LEAF = (0.15, 0.38, 0.16)
+ROCK_C = (0.50, 0.50, 0.48)
+
+
+def build_oak():
+    """Oak: tapered trunk with root flare, three limbs, five faceted
+    foliage clusters in varied natural greens. Scaled to 5.5 m height."""
+    b = Builder()
+    _loft_z(b, [(0.0, 0.30, 0.30, 0.0), (0.10, 0.20, 0.20, 0.0),
+                (0.90, 0.155, 0.155, 0.0), (1.90, 0.115, 0.115, 0.0),
+                (2.85, 0.075, 0.075, 0.0)], 7, BARK, "trunk")
+    for (tx, ty, bx, by, bz) in [(0.0, 0.0, 1.05, 0.55, 3.25),
+                                 (0.0, 0.0, -0.95, -0.45, 3.15),
+                                 (0.0, 0.0, 0.15, -0.75, 3.35)]:
+        b.tube([((tx, ty, 2.55), 0.070, 0.065), ((bx, by, bz), 0.038, 0.034)],
+               5, BARK, "branch")
+    b.blob((0.0, 0.0, 3.78), (1.30, 1.40, 1.05), OAK_LEAF, "canopy", seed=3)
+    b.blob((0.98, 0.52, 3.18), (0.76, 0.73, 0.66), _col(OAK_LEAF, 1.12), "canopy", seed=5)
+    b.blob((-0.95, -0.47, 3.13), (0.74, 0.71, 0.64), _col(OAK_LEAF, 0.88), "canopy", seed=7)
+    b.blob((0.22, -0.90, 3.38), (0.73, 0.67, 0.63), _col(OAK_LEAF, 1.05), "canopy", seed=11)
+    b.blob((-0.12, 0.82, 3.42), (0.75, 0.69, 0.64), _col(OAK_LEAF, 0.95), "canopy", seed=13)
+    b.blob((0.05, 0.10, 4.62), (0.95, 0.95, 0.80), _col(OAK_LEAF, 1.08), "canopy", seed=17)
+    return b
+
+
+def build_pine():
+    """Pine: straight tapered trunk with three stacked cone tiers.
+    Scaled to 6.0 m height."""
+    b = Builder()
+    _loft_z(b, [(0.0, 0.22, 0.22, 0.0), (0.15, 0.15, 0.15, 0.0),
+                (1.60, 0.105, 0.105, 0.0), (3.20, 0.070, 0.070, 0.0)],
+            7, BARK_D, "trunk")
+    tiers = [(1.45, 1.08, 2.85), (2.62, 0.82, 4.02), (3.85, 0.54, 5.05)]
+    for ti, (z0, r0, z1) in enumerate(tiers):
+        col = _col(PINE_LEAF, 0.92 + 0.09 * ti)
+        rr = [ring_z(0.0, 0.0, z0, r0, r0, 8),
+              ring_z(0.0, 0.0, z0 + 0.55 * (z1 - z0), r0 * 0.55, r0 * 0.55, 8),
+              ring_z(0.0, 0.0, z1, 0.06, 0.06, 8)]
+        b.loft(rr, col, "canopy", cap_start=False, cap_end=True)
+    return b
+
+
+def build_bush():
+    """Three squashed foliage blobs on a stub trunk, 1.10 m tall."""
+    b = Builder()
+    _loft_z(b, [(0.0, 0.09, 0.09, 0.0), (0.22, 0.055, 0.055, 0.0)],
+            6, BARK, "trunk")
+    b.blob((0.0, 0.0, 0.62), (0.72, 0.72, 0.48), BUSH_LEAF, "canopy", seed=4)
+    b.blob((0.55, 0.30, 0.50), (0.48, 0.46, 0.36), _col(BUSH_LEAF, 1.12), "canopy", seed=6)
+    b.blob((-0.52, -0.28, 0.52), (0.50, 0.48, 0.38), _col(BUSH_LEAF, 0.88), "canopy", seed=8)
+    return b
+
+
+def build_rock():
+    """Faceted rock, flattened underside, 0.90 m tall after fitting."""
+    b = Builder()
+    b.blob((0.0, 0.0, 0.42), (0.85, 0.85, 0.48), ROCK_C, "rock", seed=9, jitter=0.22)
+    v = np.array(b.verts)
+    v[:, 2] = np.maximum(v[:, 2], 0.0)
+    b.verts = [tuple(p) for p in v]
+    return b
+
+
+# ----------------------------------------------------------------- houses
+WALL_A = (0.90, 0.86, 0.78)
+ROOF_A = (0.50, 0.19, 0.12)
+WALL_B = (0.84, 0.81, 0.75)
+ROOF_B = (0.38, 0.42, 0.52)
+WIN_GLASS = (0.10, 0.14, 0.20)
+FRAME_C = (0.92, 0.92, 0.90)
+DOOR_C = (0.32, 0.22, 0.16)
+FOUND_C = (0.46, 0.46, 0.44)
+
+
+def _window(b, x, y, z, axis):
+    """Frame box + glass quad on a wall. axis=+y/-y front/back, +-x sides."""
+    if axis in ("+y", "-y"):
+        s = 1 if axis == "+y" else -1
+        b.box((x, y + s * 0.015, z), (0.95, 0.07, 0.95), FRAME_C, "winframe")
+        b.flat_quad((x - 0.39, y + s * 0.055, z - 0.39), (x + 0.39, y + s * 0.055, z - 0.39),
+                    (x + 0.39, y + s * 0.055, z + 0.39), (x - 0.39, y + s * 0.055, z + 0.39),
+                    WIN_GLASS, "winglass", hint=(0, s, 0))
+        # cross muntin bars (dark frame color reads as window divisions)
+        b.flat_quad((x - 0.035, y + s * 0.057, z - 0.39), (x + 0.035, y + s * 0.057, z - 0.39),
+                    (x + 0.035, y + s * 0.057, z + 0.39), (x - 0.035, y + s * 0.057, z + 0.39),
+                    FRAME_C, "winframe", hint=(0, s, 0))
+    else:
+        s = 1 if axis == "+x" else -1
+        b.box((x + s * 0.015, y, z), (0.07, 0.95, 0.95), FRAME_C, "winframe")
+        b.flat_quad((x + s * 0.055, y - 0.39, z - 0.39), (x + s * 0.055, y + 0.39, z - 0.39),
+                    (x + s * 0.055, y + 0.39, z + 0.39), (x + s * 0.055, y - 0.39, z + 0.39),
+                    WIN_GLASS, "winglass", hint=(s, 0, 0))
+
+
+def _house(walls, roof_half_y, roof_x, eave_z, ridge_z, under_z, wall_c, roof_c,
+           front_wins, back_wins, side_wins, door_x, door_y, chimney_x,
+           height, dormer=False):
+    b = Builder()
+    wx, wy, wz = walls
+    b.box((0, 0, 0.11), (wx + 0.10, wy + 0.10, 0.22), FOUND_C, "foundation")
+    b.box((0, 0, wz / 2.0), (wx, wy, wz), wall_c, "walls")
+    # pitched roof prism lofted along X, hexagon section with underside
+    # order around: back eave -> ridge -> front eave -> underside -> back underside
+    sec = [(-roof_half_y, eave_z), (0.0, ridge_z), (roof_half_y, eave_z),
+           (roof_half_y - 0.32, under_z), (0.0, under_z),
+           (-(roof_half_y - 0.32), under_z)]
+    rings = [[(x, yy, zz) for (yy, zz) in sec] for x in (-roof_x, roof_x)]
+
+    def roof_col(seg, j, cen):
+        if seg < 0:
+            return wall_c  # gable ends read as wall
+        return roof_c if j in (0, 1) else FOUND_C
+    b.loft(rings, roof_col, "roof")
+    # chimney (top flush with overall height)
+    b.box((chimney_x, 0, height - 0.55), (0.55, 0.55, 1.05), (0.55, 0.30, 0.22), "chimney")
+    b.box((chimney_x, 0, height - 0.045), (0.66, 0.66, 0.09), FOUND_C, "chimney")
+    for (x, z) in front_wins:
+        _window(b, x, wy / 2.0, z, "+y")
+    for (x, z) in back_wins:
+        _window(b, x, -wy / 2.0, z, "-y")
+    for (s, y, z) in side_wins:
+        _window(b, s * wx / 2.0, y, z, "+x" if s > 0 else "-x")
+    # door + step + door window
+    b.box((door_x, door_y * 1.0 + 0.03, 0.98), (0.98, 0.09, 1.96), DOOR_C, "door")
+    b.flat_quad((door_x - 0.24, door_y + 0.082, 1.42), (door_x + 0.24, door_y + 0.082, 1.42),
+                (door_x + 0.24, door_y + 0.082, 1.82), (door_x - 0.24, door_y + 0.082, 1.82),
+                WIN_GLASS, "door", hint=(0, 1, 0))
+    b.box((door_x, door_y + 0.28, 0.09), (1.20, 0.55, 0.18), FOUND_C, "step")
+    if dormer:
+        dx = -1.6
+        b.box((dx, wy / 2.0 - 1.45, 3.30), (0.95, 1.30, 0.85), wall_c, "dormer")
+        b.flat_quad((dx - 0.30, wy / 2.0 - 0.79, 3.18), (dx + 0.30, wy / 2.0 - 0.79, 3.18),
+                    (dx + 0.30, wy / 2.0 - 0.79, 3.62), (dx - 0.30, wy / 2.0 - 0.79, 3.62),
+                    WIN_GLASS, "dormer", hint=(0, 1, 0))
+        dsec = [(-0.60, 3.68), (0.0, 4.02), (0.60, 3.68), (0.48, 3.60), (-0.48, 3.60)]
+        drings = [[(dx + xx, yy, zz) for (xx, zz) in dsec]
+                  for yy in (wy / 2.0 - 2.05, wy / 2.0 - 0.72)]
+        b.loft(drings, roof_c, "dormerroof")
+    return b
+
+
+def build_house_a():
+    return _house(walls=(6.9, 5.2, 2.60), roof_half_y=2.92, roof_x=3.75,
+                  eave_z=2.45, ridge_z=4.62, under_z=2.28, wall_c=WALL_A,
+                  roof_c=ROOF_A,
+                  front_wins=[(-2.4, 1.55), (-0.9, 1.55), (2.3, 1.55)],
+                  back_wins=[(-1.8, 1.55), (1.4, 1.55)],
+                  side_wins=[(1, 0.0, 1.55), (-1, 0.0, 1.55)],
+                  door_x=0.85, door_y=2.60, chimney_x=2.2, height=4.81,
+                  dormer=True)
+
+
+def build_house_b():
+    return _house(walls=(6.8, 4.1, 3.05), roof_half_y=2.285, roof_x=3.685,
+                  eave_z=2.95, ridge_z=4.30, under_z=2.78, wall_c=WALL_B,
+                  roof_c=ROOF_B,
+                  front_wins=[(-2.2, 1.05), (-2.2, 2.35), (0.4, 2.35), (2.2, 1.05)],
+                  back_wins=[(-1.4, 1.35), (1.2, 1.35)],
+                  side_wins=[(1, 0.0, 2.35), (-1, 0.0, 2.35)],
+                  door_x=2.2, door_y=2.05, chimney_x=-2.4, height=4.51,
+                  dormer=False)
+
+
+# -------------------------------------------------------------- street props
+LAMP_C = (0.16, 0.20, 0.18)
+LAMP_GLASS = (0.95, 0.88, 0.62)
+
+
+def build_street_lamp():
+    """Centered post lantern (yaw-independent like the previous lamp):
+    flared base, tapered pole, square glass lantern with cone cap."""
+    b = Builder()
+    _loft_z(b, [(0.0, 0.130, 0.130, 0.0), (0.18, 0.095, 0.095, 0.0),
+                (0.42, 0.062, 0.062, 0.0)], 8, LAMP_C, "base")
+
+    def pole_col(seg, j, cen):
+        return _col(LAMP_C, 0.85) if seg == 0 else LAMP_C
+    b.tube([((0.0, 0.0, 0.30), 0.050, 0.050), ((0.0, 0.0, 1.40), 0.042, 0.042),
+            ((0.0, 0.0, 2.60), 0.036, 0.036), ((0.0, 0.0, 3.72), 0.032, 0.032)],
+           8, pole_col, "pole")
+
+    def lamp_col(seg, j, cen):
+        if seg == 1:
+            return LAMP_GLASS
+        return LAMP_C
+    _loft_z(b, [(3.66, 0.150, 0.150, 0.0), (3.78, 0.175, 0.175, 0.0),
+                (4.02, 0.195, 0.195, 0.0), (4.10, 0.205, 0.205, 0.0),
+                (4.30, 0.055, 0.055, 0.0)], 4, lamp_col, "lantern")
+    b.box((0.0, 0.0, 4.325), (0.07, 0.07, 0.05), LAMP_C, "finial")
+    return b
+
+
+def build_bench():
+    """Slatted bench, spans X 0.44 / Y 0.21 / Z 0.50 (placement scale 1.9)."""
+    b = Builder()
+    wood = (0.55, 0.38, 0.24)
+    metal = (0.20, 0.21, 0.22)
+    for s in (-1, 1):
+        b.box((s * 0.17, 0.0, 0.15), (0.05, 0.19, 0.30), metal, "legs")
+    for dy in (-0.065, 0.0, 0.065):
+        b.box((0.0, dy, 0.315), (0.44, 0.055, 0.035), wood, "seat")
+    ang = math.radians(-10.0)
+    rot = np.array([[1, 0, 0], [0, math.cos(ang), -math.sin(ang)],
+                    [0, math.sin(ang), math.cos(ang)]])
+    for s in (-1, 1):
+        b.box((s * 0.17, -0.105, 0.40), (0.05, 0.04, 0.26), metal, "back", rot=rot)
+    for zz in (0.395, 0.475):
+        b.box((0.0, -0.112, zz), (0.44, 0.035, 0.075), wood, "back", rot=rot)
+    return b
+
+
+def build_trash_bin():
+    """Galvanized bin with rim band and lid handle, 0.65 m tall."""
+    b = Builder()
+    def bin_col(seg, j, cen):
+        return (0.30, 0.36, 0.32) if seg == 3 else (0.44, 0.50, 0.45)
+    _loft_z(b, [(0.0, 0.125, 0.125, 0.0), (0.04, 0.137, 0.137, 0.0),
+                (0.50, 0.162, 0.162, 0.0), (0.575, 0.178, 0.178, 0.0),
+                (0.615, 0.170, 0.170, 0.0)], 8, bin_col, "bin")
+    b.box((0.0, 0.0, 0.635), (0.17, 0.045, 0.04), (0.25, 0.28, 0.26), "handle")
+    return b
+
+
+# ------------------------------------------------------------ fit + emit
+def fit_builder(b, fit_axis=None, fit_target=None):
+    """Uniform-scale (optional), center X/Y on bbox, base z=0. In place."""
+    if not b.verts:
+        return b
+    v = np.array(b.verts, dtype=np.float64)
+    if fit_axis is not None:
+        ax = "xyz".index(fit_axis)
+        span = float(v[:, ax].max() - v[:, ax].min())
+        if span > 0:
+            v = v * (fit_target / span)
+    mn = v.min(axis=0)
+    mx = v.max(axis=0)
+    v[:, 0] -= (mn[0] + mx[0]) / 2.0
+    v[:, 1] -= (mn[1] + mx[1]) / 2.0
+    v[:, 2] -= mn[2]
+    b.verts = [tuple(p) for p in v]
+    return b
+
+
+def subset_builder(src, groups, target_h):
+    """Extract tris whose group is in groups, renormalized like the old
+    pipeline subsets: bbox-centered X/Y, base z=0, height = target_h."""
+    out = Builder()
+    keep = [i for i, g in enumerate(src.groups) if g in groups]
+    used = {}
+    for ti in keep:
+        local = []
+        for idx in src.tris[ti]:
+            if idx not in used:
+                used[idx] = len(out.verts)
+                out.verts.append(src.verts[idx])
+            local.append(used[idx])
+        out.tri(local[0], local[1], local[2], src.cols[ti], src.groups[ti])
+    return fit_builder(out, "z", target_h)
+
+
+def finalize(b, name):
+    """Meters -> millimeter shorts, i8 normals, drop mm-degenerate tris."""
+    v = np.array(b.verts, dtype=np.float64)
+    t = np.array(b.tris, dtype=np.int64)
+    c = np.array(b.cols, dtype=np.float64)
+    nrm_f = np.zeros((len(t), 3))
+    if len(t):
+        a = v[t[:, 0]]; bb = v[t[:, 1]]; cc = v[t[:, 2]]
+        n = np.cross(bb - a, cc - a)
+        ln = np.linalg.norm(n, axis=1)
+        ln[ln == 0] = 1.0
+        nrm_f = n / ln[:, None]
+    vmm = np.clip(np.rint(v * 1000.0), -32768, 32767).astype(np.int64)
+    if len(t):
+        p0 = vmm[t[:, 0]]; p1 = vmm[t[:, 1]]; p2 = vmm[t[:, 2]]
+        cr = np.cross(p1 - p0, p2 - p0)
+        keep = np.linalg.norm(cr, axis=1) > 0
+        dropped = int((~keep).sum())
+        if dropped:
+            print(f"  warn {name}: dropped {dropped} mm-degenerate tris")
+            t = t[keep]; c = c[keep]; nrm_f = nrm_f[keep]
+        used = np.unique(t.ravel())
+        remap = -np.ones(len(v), dtype=np.int64)
+        remap[used] = np.arange(len(used))
+        vmm = vmm[used]
+        t = remap[t]
+    nrm = np.clip(np.rint(nrm_f * 127.0), -127, 127).astype(np.int64)
+    col = np.clip(np.rint(np.clip(c, 0.0, 1.0) * 255.0), 0, 255).astype(np.int64)
+    return {"verts_mm": vmm, "tris": t, "normals": nrm, "colors": col}
+
+
+def parse_header(path):
+    """Parse an existing meshes_embedded.h into per-mesh slices."""
+    txt = open(path, encoding="utf-8").read()
+    out = {}
+    vm = re.search(r"g_ps2MeshVerts\[\] = \{(.*?)\};", txt, re.S)
+    verts = np.array([tuple(map(int, g)) for g in
+                      re.findall(r"\{(-?\d+),\s*(-?\d+),\s*(-?\d+)\}", vm.group(1))],
+                     dtype=np.int64)
+    tm = re.search(r"g_ps2MeshTris\[\] = \{(.*?)\};", txt, re.S)
+    tris = []
+    for g in re.findall(r"\{(\d+),\s*(\d+),\s*(\d+),\s*(-?\d+),\s*(-?\d+),\s*(-?\d+),\s*(\d+),\s*(\d+),\s*(\d+)\}",
+                        tm.group(1)):
+        tris.append(tuple(map(int, g)))
+    tris = np.array(tris, dtype=np.int64)
+    dm = re.search(r"g_ps2Meshes\[MESH_COUNT\] = \{(.*?)\};", txt, re.S)
+    defs = [(int(g[0]), int(g[1]), int(g[2]), int(g[3]), float(g[4]), float(g[5]))
+            for g in re.findall(r"\{(\d+),\s*(\d+),\s*(\d+),\s*(\d+),\s*([\d.]+)f,\s*([\d.]+)f\}",
+                                dm.group(1))]
+    for i, name in enumerate(MESH_NAMES):
+        vo, vc, to, tc, _r, _h = defs[i]
+        out[name] = {
+            "verts_mm": verts[vo:vo + vc].copy(),
+            "tris": (tris[to:to + tc, 0:3] - vo).copy(),
+            "normals": tris[to:to + tc, 3:6].copy(),
+            "colors": tris[to:to + tc, 6:9].copy(),
+        }
+    return out
+
+
+def clean_kept(m):
+    """Carry-over cleanup: drop zero-area triangles (invisible slivers
+    the old decimation left behind) and ground the base at z=0.
+    Geometry, normals and colors of all visible triangles are kept."""
+    v = m["verts_mm"].copy()
+    t = m["tris"]
+    if len(t):
+        p0 = v[t[:, 0]]; p1 = v[t[:, 1]]; p2 = v[t[:, 2]]
+        cr = np.cross(p1 - p0, p2 - p0)
+        keep = np.linalg.norm(cr, axis=1) > 0
+        if not bool(keep.all()):
+            t = t[keep]
+            m = dict(m)
+            m["normals"] = m["normals"][keep]
+            m["colors"] = m["colors"][keep]
+            used = np.unique(t.ravel())
+            remap = -np.ones(len(v), dtype=np.int64)
+            remap[used] = np.arange(len(used))
+            v = v[used]
+            t = remap[t]
+            m["verts_mm"] = v
+            m["tris"] = t
+    if len(m["verts_mm"]):
+        m = dict(m)
+        m["verts_mm"] = m["verts_mm"].copy()
+        m["verts_mm"][:, 2] -= int(m["verts_mm"][:, 2].min())
+    return m
+
+
+def write_header(meshes, out_path):
+    lines = []
+    lines.append("/* meshes_embedded.h - compact PS2 mesh data (EE GCC 3.2.3 compatible).")
+    lines.append("   Generated by tools/build_meshes_v3.py (hero meshes procedural,")
+    lines.append("   furniture meshes carried over from the previous header).")
+    lines.append("   Vertices: millimeter shorts, Z-up, X/Y centered, base at z=0.")
+    lines.append("   Triangles: CCW outward winding, i8 face normal, RGB color. */")
+    lines.append("#ifndef MESHES_EMBEDDED_H")
+    lines.append("#define MESHES_EMBEDDED_H")
+    lines.append("")
+    lines.append("enum Ps2MeshId {")
+    for i, n in enumerate(MESH_NAMES):
+        lines.append(f"    {n} = {i},")
+    lines.append(f"    MESH_COUNT = {len(MESH_NAMES)}")
+    lines.append("};")
+    lines.append("")
+    lines.append("typedef struct { short x, y, z; } Ps2MeshVert;")
+    lines.append("typedef struct { unsigned short a, b, c; signed char nx, ny, nz; unsigned char r, g, b_col; } Ps2MeshTri;")
+    lines.append("typedef struct { int vOff, vCount, tOff, tCount; float radius; float halfZ; } Ps2MeshDef;")
+    lines.append("")
+    all_v, all_t, defs = [], [], []
+    v_off = t_off = 0
+    for name in MESH_NAMES:
+        m = meshes[name]
+        v, t = m["verts_mm"], m["tris"]
+        nrm, col = m["normals"], m["colors"]
+        comps = v.astype(np.float64)
+        if len(v):
+            mn = comps.min(axis=0); mx = comps.max(axis=0)
+            center = (mn + mx) / 2.0
+            radius = float(np.max(np.linalg.norm(comps - center, axis=1))) / 1000.0
+            half_z = float(mx[2] - mn[2]) / 2000.0
+        else:
+            radius = half_z = 0.0
+        defs.append((v_off, len(v), t_off, len(t), radius, half_z))
+        all_v.extend(v.tolist())
+        for i in range(len(t)):
+            tri = t[i]
+            all_t.append((v_off + int(tri[0]), v_off + int(tri[1]), v_off + int(tri[2]),
+                          int(nrm[i, 0]), int(nrm[i, 1]), int(nrm[i, 2]),
+                          int(col[i, 0]), int(col[i, 1]), int(col[i, 2])))
+        v_off += len(v)
+        t_off += len(t)
+
+    def emit(arr_name, typ, rows, fmt):
+        lines.append(f"static const {typ} {arr_name}[] = {{")
+        for r in range(0, len(rows), 6):
+            chunk = rows[r:r + 6]
+            lines.append("    " + " ".join(fmt(row) + "," for row in chunk))
+        lines.append("};")
+        lines.append("")
+
+    emit("g_ps2MeshVerts", "Ps2MeshVert", all_v, lambda r: "{%d, %d, %d}" % (r[0], r[1], r[2]))
+    emit("g_ps2MeshTris", "Ps2MeshTri", all_t,
+         lambda r: "{%d, %d, %d, %d, %d, %d, %d, %d, %d}" % r)
+    lines.append("static const Ps2MeshDef g_ps2Meshes[MESH_COUNT] = {")
+    for d in defs:
+        lines.append("    {%d, %d, %d, %d, %.4ff, %.4ff}," % d)
+    lines.append("};")
+    lines.append("")
+    lines.append("#endif")
+    with open(out_path, "w", encoding="utf-8", newline="\n") as fh:
+        fh.write("\n".join(lines) + "\n")
+    return len(all_v), len(all_t)
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--src-header", required=True,
+                    help="existing meshes_embedded.h (kept meshes source)")
+    ap.add_argument("--out-header", required=True)
+    args = ap.parse_args(argv)
+
+    kept = parse_header(args.src_header)
+    meshes = {}
+    for name in MESH_NAMES:
+        if name in KEPT:
+            meshes[name] = clean_kept(kept[name])
+
+    def add(name, builder, fit_axis=None, fit_target=None, hero=True):
+        fit_builder(builder, fit_axis, fit_target)
+        m = finalize(builder, name)
+        nv, nt = len(m["verts_mm"]), len(m["tris"])
+        zmin = int(m["verts_mm"][:, 2].min()) if nv else 0
+        dims = ((m["verts_mm"].max(axis=0) - m["verts_mm"].min(axis=0)) / 1000.0).tolist() if nv else [0, 0, 0]
+        print(f"{name}: {nv} verts, {nt} tris, dims={[round(x, 2) for x in dims]} zmin_mm={zmin}")
+        assert nv <= MAX_VERTS, f"{name}: {nv} verts > {MAX_VERTS}"
+        if hero:
+            assert nt <= MAX_TRIS_HERO, f"{name}: {nt} tris > {MAX_TRIS_HERO}"
+            assert zmin == 0, f"{name}: zmin_mm={zmin} != 0"
+        meshes[name] = m
+        return m
+
+    add("MESH_CAR_SEDAN", build_sedan_like("sedan"), "y", 4.20)
+    add("MESH_CAR_VAN", build_van(), "y", 4.20)
+    add("MESH_CAR_POLICE", build_sedan_like("police"), "y", 4.20)
+    add("MESH_CAR_HATCH", build_sedan_like("hatch"), "y", 3.90)
+    add("MESH_TREE_OAK", build_oak(), "z", 5.5)
+    add("MESH_TREE_PINE", build_pine(), "z", 6.0)
+    add("MESH_BUSH", build_bush(), "z", 1.10)
+    add("MESH_ROCK", build_rock(), "z", 0.90)
+    human = build_human()
+    add("MESH_CHAR_FULL", human, "z", 1.76)
+    # subsets are renormalized from the unfitted human builder (same
+    # convention as the old catalog subset targets)
+    add("MESH_CHAR_TORSO_HEAD",
+        subset_builder(human, {"torso", "head", "hair", "neck", "collar", "belt", "pelvis"}, 0.90))
+    add("MESH_CHAR_ARM", subset_builder(human, {"arm-left", "hand-left"}, 0.80))
+    add("MESH_CHAR_LEG", subset_builder(human, {"leg-left", "shoe-left"}, 1.00))
+    add("MESH_BENCH", build_bench())
+    add("MESH_TRASH_BIN", build_trash_bin(), "z", 0.65)
+    add("MESH_STREET_LAMP", build_street_lamp(), "z", 4.35)
+    add("MESH_HOUSE_A", build_house_a())
+    add("MESH_HOUSE_B", build_house_b())
+
+    assert set(meshes) == set(MESH_NAMES), f"missing {set(MESH_NAMES) - set(meshes)}"
+    nv, nt = write_header(meshes, args.out_header)
+    total_bin = sum(len(m["verts_mm"]) * 6 + len(m["tris"]) * 12 for m in meshes.values())
+    print(f"header: {nv} verts, {nt} tris, binary payload {total_bin} bytes, "
+          f"file {os.path.getsize(args.out_header)} bytes")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
+
+
+
+
+
+
+
+
+
