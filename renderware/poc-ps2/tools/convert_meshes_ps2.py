@@ -107,6 +107,11 @@ CAR_PAINT = {
 }
 CAR_IDS = ("MESH_CAR_SEDAN", "MESH_CAR_VAN", "MESH_CAR_POLICE", "MESH_CAR_HATCH")
 
+# Single-material scanned props where edge collapse erodes flush panels
+# (door fronts coplanar with their frames carry no crease/boundary lock).
+# For these two, position-cell clustering keeps the gross shape better.
+CLUSTER_MESHES = ("MESH_HYDRANT", "MESH_UTILITY_BOX")
+
 
 def parse_mtl(path):
     mats = {}
@@ -266,6 +271,63 @@ def weld_vertices(v, t):
     return nv, inverse[t]
 
 
+def cluster_simplify(v, t, c, segs, budget):
+    """Vertex clustering to a triangle budget (fallback for the two
+    single-material scanned props listed in CLUSTER_MESHES). Binary-search
+    the cell size; duplicate triangles merge, first segment wins."""
+    if len(t) <= budget or len(v) == 0:
+        return v, t, c, segs
+    ext = v.max(axis=0) - v.min(axis=0)
+    diag = float(np.linalg.norm(ext)) or 1.0
+
+    def apply(cell):
+        keys = np.floor((v - v.min(axis=0)) / cell).astype(np.int64)
+        cell_id = {}
+        remap = np.empty(len(v), dtype=np.int64)
+        sums, counts = [], []
+        for i in range(len(v)):
+            k = (int(keys[i, 0]), int(keys[i, 1]), int(keys[i, 2]))
+            j = cell_id.get(k)
+            if j is None:
+                j = len(sums)
+                cell_id[k] = j
+                sums.append(v[i].copy())
+                counts.append(1)
+            else:
+                sums[j] += v[i]
+                counts[j] += 1
+            remap[i] = j
+        nv = np.array([sums[i] / counts[i] for i in range(len(sums))])
+        nt = remap[t]
+        keep = (nt[:, 0] != nt[:, 1]) & (nt[:, 1] != nt[:, 2]) & (nt[:, 0] != nt[:, 2])
+        agg = {}
+        for tri, col, seg in zip(nt[keep], c[keep], [s for s, k in zip(segs, keep) if k]):
+            key = tuple(sorted((int(tri[0]), int(tri[1]), int(tri[2]))))
+            if key in agg:
+                agg[key][0] += col
+                agg[key][1] += 1
+            else:
+                agg[key] = [col.copy(), 1, tuple(int(x) for x in tri), seg]
+        mt = np.array([val[2] for val in agg.values()], dtype=np.int64)
+        mc = np.array([val[0] / val[1] for val in agg.values()], dtype=np.float64)
+        ms = [val[3] for val in agg.values()]
+        return nv, mt, mc, ms
+
+    lo, hi = diag / 512.0, diag / 4.0
+    best = apply(hi)
+    for _ in range(28):
+        mid = (lo + hi) / 2.0
+        cand = apply(mid)
+        if len(cand[1]) <= budget:
+            best = cand
+            hi = mid
+        else:
+            lo = mid
+        if hi - lo < diag * 1e-5:
+            break
+    return best
+
+
 def _tri_unit_normal(p0, p1, p2):
     n = np.cross(p1 - p0, p2 - p0)
     ln = float(np.linalg.norm(n))
@@ -360,6 +422,28 @@ def decimate_edge_collapse(v, t, c, segs, tri_budget, vert_budget):
                     break
             if crease_lock[vi]:
                 break
+    # Boundary lock: vertices on open edges (edges belonging to a single
+    # triangle) and their direct neighbours stay fixed. Without this,
+    # collapsing a boundary edge peels open tube ends and open bands
+    # (belt, pelvis top, shoe tops, window rims) away triangle by
+    # triangle until the whole part vanishes.
+    boundary_lock = [False] * len(v)
+    boundary_verts = set()
+    for (a, b), tis in edge_tris.items():
+        if len(tis) == 1:
+            boundary_verts.add(a)
+            boundary_verts.add(b)
+    for a in boundary_verts:
+        boundary_lock[a] = True
+    # Neighbours of boundary verts via edges (one ring in from the rim).
+    for (a, b) in edge_tris.keys():
+        if a in boundary_verts:
+            boundary_lock[b] = True
+        if b in boundary_verts:
+            boundary_lock[a] = True
+    for i in range(len(v)):
+        if boundary_lock[i]:
+            seg_lock[i] = True
     locked = [seg_lock[i] or color_lock[i] or crease_lock[i] for i in range(len(v))]
     version = [0] * len(v)
     n_alive_v = sum(1 for a in vert_alive if a)
@@ -468,11 +552,14 @@ def decimate_edge_collapse(v, t, c, segs, tri_budget, vert_budget):
                 edge_tris.setdefault(edge_key(x, y), set()).add(ti)
 
     # Relaxation phases: (use seg locks, use color locks, use crease locks,
-    # pursue_triangle_budget). The triangle budget is soft: it is only
-    # pursued with segment+color locks intact (phases 1-2). Relaxing color
-    # or segment locks happens only to reach the hard vertex budget.
+    # pursue_triangle_budget). Phase 1 keeps every lock, phase 2 drops
+    # crease locks, phase 3 drops color locks as well; phase 4 drops
+    # segment/boundary locks too. Later phases only run while a budget is
+    # still exceeded, and quadric cost still picks the cheapest, least
+    # damaging collapses first — hero meshes reach their budgets in the
+    # early phases, so their boundaries stay protected.
     phases = [(True, True, True, True), (True, True, False, True),
-              (True, False, False, False), (False, False, False, False)]
+              (True, False, False, True), (False, False, False, True)]
     for phase in phases:
         use_seg, use_col, use_crease, pursue_tris = phase
         if n_alive_v <= vert_budget and (n_alive_t <= tri_budget or not pursue_tris):
@@ -617,6 +704,9 @@ def recolor_car(enum, v, t, c, groups):
         # Headlights: warm saturated yellow in the source palette.
         if r > 0.8 and g > 0.5 and b < 0.5 and (r - b) > 0.4:
             out[i] = (0.97, 0.90, 0.68)
+        elif grp == "grill":
+            # Remaining grille cells (indicator lenses, slats): dark trim.
+            out[i] = dark_trim
         # Taillights / police light bar red: strong red, green channel low
         # (paint reds of the kit have a much higher green share).
         elif r > 0.55 and (r - g) > 0.35 and (r - b) > 0.35 and g < 0.38:
@@ -790,7 +880,10 @@ def convert_one(obj_path, scale_mode, target, budget, group_filter, enum_name=""
             groups = [groups[i] for i in keep_rows]
             mats = [mats[i] for i in keep_rows]
     segs = [(groups[i] if i < len(groups) else "", mats[i] if i < len(mats) else "") for i in range(len(t))]
-    v, t, c, segs = decimate_edge_collapse(v, t, c, segs, budget, VERT_BUDGET)
+    if enum_name in CLUSTER_MESHES:
+        v, t, c, segs = cluster_simplify(v, t, c, segs, budget)
+    else:
+        v, t, c, segs = decimate_edge_collapse(v, t, c, segs, budget, VERT_BUDGET)
     if len(t):
         degen = (t[:, 0] == t[:, 1]) | (t[:, 1] == t[:, 2]) | (t[:, 0] == t[:, 2])
         if bool(degen.any()):
@@ -1027,10 +1120,11 @@ def _build_ps2_human():
                 add_tri(ci, hi[j], hi[i], group, mat)
         return ring_idx
 
-    def tube(path, sides, group, mat, cap_start=False, cap_end=True):
+    def tube(path, sides, group, mat, cap_start=False, cap_end=True,
+             up_hint=(0.0, 1.0, 0.0)):
         # path: list of (center xyz, radius_a, radius_b) along the limb.
         # Ring frame: u across (from up_hint), w = tangent x u.
-        up_hint = np.array([0.0, 1.0, 0.0])
+        up_hint = np.array(up_hint, dtype=np.float64)
         centers = [np.array(p[0], dtype=np.float64) for p in path]
         ring_idx = []
         for i, c3 in enumerate(centers):
@@ -1091,44 +1185,42 @@ def _build_ps2_human():
         return amt[0] * front * front - amt[1] * back * back
 
     loft_z([
-        (1.640, 0.100, 0.107, -0.003),
-        (1.672, 0.101, 0.109, -0.006),
-        (1.712, 0.088, 0.096, -0.008),
-        (1.752, 0.043, 0.047, -0.010),
-    ], 12, "hair", "hair", cap_top=(0.0, -0.010, 1.766),
-        zoffs=[lambda th: hair_zoff(th, (0.030, 0.020)),
-               lambda th: hair_zoff(th, (0.016, 0.009)),
-               lambda th: hair_zoff(th, (0.006, 0.003)),
+        (1.642, 0.101, 0.108, -0.004),
+        (1.688, 0.100, 0.108, -0.007),
+        (1.745, 0.061, 0.068, -0.009),
+    ], 10, "hair", "hair", cap_top=(0.0, -0.010, 1.766),
+        zoffs=[lambda th: hair_zoff(th, (0.034, 0.022)),
+               lambda th: hair_zoff(th, (0.014, 0.007)),
                None])
 
     # Nose: small tapered tube on the front of the face.
     tube([((0.0, 0.092, 1.618), 0.014, 0.011),
           ((0.0, 0.112, 1.606), 0.015, 0.012),
           ((0.0, 0.118, 1.594), 0.013, 0.010),
-          ((0.0, 0.104, 1.580), 0.009, 0.008)], 8, "head", "skin")
+          ((0.0, 0.104, 1.580), 0.009, 0.008)], 8, "head", "skin",
+         up_hint=(0.0, 0.0, 1.0))
 
     # Neck and collar.
     tube([((0.0, 0.000, 1.440), 0.053, 0.059),
           ((0.0, 0.002, 1.500), 0.050, 0.056),
-          ((0.0, 0.003, 1.556), 0.055, 0.061)], 10, "neck", "skin")
+          ((0.0, 0.003, 1.556), 0.055, 0.061)], 8, "neck", "skin")
     loft_z([(1.452, 0.108, 0.096, 0.008), (1.500, 0.086, 0.081, 0.004)],
-           10, "collar", "jacket_dark")
+           8, "collar", "jacket_dark")
 
     # Torso in a jacket: hips -> waist -> chest -> sloped shoulders.
     loft_z([
         (0.940, 0.150, 0.108, 0.000),
         (1.100, 0.145, 0.102, 0.002),
-        (1.220, 0.162, 0.112, 0.002),
-        (1.340, 0.180, 0.122, 0.002),
-        (1.430, 0.188, 0.120, 0.000),
+        (1.280, 0.172, 0.118, 0.002),
+        (1.410, 0.188, 0.121, 0.000),
         (1.485, 0.165, 0.108, -0.002),
         (1.525, 0.120, 0.088, -0.002),
-    ], 12, "torso", "jacket", cap_top=(0.0, -0.002, 1.532), cap_bottom=(0.0, 0.0, 0.928))
+    ], 10, "torso", "jacket", cap_top=(0.0, -0.002, 1.532), cap_bottom=(0.0, 0.0, 0.928))
 
     # Shirt front panel in the jacket opening (offset just proud of the
     # chest surface so it reads as a separate garment piece).
-    shirt_rows = [(1.500, 0.030, 0.104), (1.380, 0.022, 0.126),
-                  (1.240, 0.011, 0.118), (1.160, 0.003, 0.108)]
+    shirt_rows = [(1.500, 0.032, 0.104), (1.380, 0.027, 0.126),
+                  (1.240, 0.019, 0.118), (1.200, 0.014, 0.112)]
     shirt_idx = []
     for z, half_w, surf_y in shirt_rows:
         row = [add_vert((-half_w, surf_y + 0.005, z)), add_vert((half_w, surf_y + 0.005, z))]
@@ -1139,15 +1231,15 @@ def _build_ps2_human():
 
     # Belt and pelvis (trousers).
     loft_z([(0.925, 0.161, 0.117, 0.000), (0.985, 0.163, 0.119, 0.000),
-            (1.025, 0.159, 0.115, 0.000)], 12, "belt", "belt")
+            (1.025, 0.159, 0.115, 0.000)], 10, "belt", "belt")
     loft_z([(0.860, 0.145, 0.105, 0.000), (0.940, 0.156, 0.112, 0.000),
-            (1.000, 0.152, 0.109, 0.000)], 12, "pelvis", "trousers",
+            (1.000, 0.152, 0.109, 0.000)], 10, "pelvis", "trousers",
            cap_bottom=(0.0, 0.0, 0.850))
 
     # Arms hanging naturally at the sides (jacket sleeves + skin hands),
     # close to the torso with a small gap at the hips.
     for side, sname in ((-1.0, "left"), (1.0, "right")):
-        tube([((side * 0.165, 0.000, 1.470), 0.060, 0.056),
+        tube([((side * 0.185, 0.000, 1.425), 0.052, 0.049),
               ((side * 0.202, 0.004, 1.400), 0.056, 0.052),
               ((side * 0.230, 0.009, 1.260), 0.050, 0.047),
               ((side * 0.245, 0.013, 1.150), 0.045, 0.042)],
@@ -1177,7 +1269,7 @@ def _build_ps2_human():
                 (0.055, 0.049, 0.090, 0.016, side * 0.114),
                 (0.028, 0.048, 0.104, 0.036, side * 0.114),
                 (0.014, 0.045, 0.098, 0.040, side * 0.114)],
-               8, f"shoe-{sname}", "shoes", cap_bottom=(side * 0.114, 0.040, 0.002))
+               8, f"shoe-{sname}", "shoes", cap_bottom=(side * 0.114, 0.025, 0.002))
 
     return (np.array(verts, dtype=np.float64),
             np.array(tris, dtype=np.int64), tgroups, tmats)

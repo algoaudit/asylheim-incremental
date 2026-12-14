@@ -1,0 +1,24 @@
+newmtl skin
+Kd 0.7600 0.5500 0.4200
+
+newmtl hair
+Kd 0.1500 0.1000 0.0700
+
+newmtl jacket
+Kd 0.1600 0.2000 0.3200
+
+newmtl jacket_dark
+Kd 0.1000 0.1300 0.2100
+
+newmtl shirt
+Kd 0.7800 0.7600 0.7000
+
+newmtl belt
+Kd 0.2400 0.1600 0.0900
+
+newmtl trousers
+Kd 0.2200 0.2300 0.3000
+
+newmtl shoes
+Kd 0.1600 0.1100 0.0800
+
