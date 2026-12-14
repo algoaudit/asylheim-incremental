@@ -596,3 +596,13 @@ frei ist. Erledigtes wird nie ein zweites Mal gestartet.
 - **Web (`src/main.js`):**
   - 4-Slot-Inventar (`1`–`4` / `Q`), Kauf von Messer & Schläger, Nahkampf mit Rückstoß/Cooldown, 1st-Person-Hand/Waffe und HUD-Waffenleiste synchron ergänzt (`node --check` OK).
 - **Verifikation:** 0 Warnungen in `main_ps2.cpp`, `VERIFY_PASS` (`ms_tot = 16,39–16,99 ms`, `dropped=0`, `pkdrop=0`), ISO-Boot-ELF hashgleich (`72a1d486…`), CHD + ZIP aktuell.
+
+### 14.12.2026 (21:18 UTC) — Landkreis-Kartoffelschäl-Strafe & Herr-Eisencode-Synagogen-Besuch (PS2 + Web)
+- **Landkreis-Strafaufgabe (Kartoffelschälen, PS2 + Web):**
+  - Auslöser bei der Steuerprüfung, wenn Ruf < 55 oder Tageskreis < 3/6: Zuweisung von zufällig 22–38 Kartoffeln in der Küche (vor dem nächsten Quotenabschluss zu erledigen).
+  - Auf PS2 `VIERECK` in der Küche halten (sichtbarer Fortschritt, Zähler & Hinweis im Glas-HUD), Belohnung 3 Cent (`0,03 EUR` Aufwandsentschädigung).
+  - 5 konfigurierbare Schäler-Upgrades (`scripts.lua` & Web-Logik): kleine Zeitgewinne je Stufe, Stufe 4 schält halbautomatisch alle 6 s in der Halle, Stufe 5 schließt die Strafe sofort ab.
+- **Synagogen-Besuch Herr Eisencode (PS2 + Web):**
+  - Gelegentlicher VIP-Besuch (50 % Chance je Synagogen-Alarm, spätestens jedes 3. Mal garantiert) mit 300-s-Countdown im Glas-HUD.
+  - Erfolg (Synagoge rechtzeitig frei): +35 EUR und +6 Ruf. Zeitablauf: 4,5-s-Codebeutel-Comic in 3 Phasen + 30 EUR Strafe/Kredit und −10 Ruf.
+- **Verifikation:** 0 Warnungen in `main_ps2.cpp`, `VERIFY_PASS` (`ms_tot = 15,80–16,40 ms`, 50 FPS gelockt, `dropped=0`, `pkdrop=0`), Boot-ELF hashgleich (`62d0e4c6…`), CHD (24,7 %) & ZIP aktuell, Web `node --check` OK.

@@ -51,6 +51,26 @@ CFG = {
   upgrade_qualitaet = 65,
   telefon_erster_anruf = 60,
   telefon_wiederholung = 240,
+  -- Group #5: Landkreis-Schal-Pflicht (Ausloesung bei der Steuerpruefung
+  -- wenn Ruf < kartoffel_ruf_schwelle oder Tageskreis < 3/6; Lohn 3 Cent).
+  kartoffel_min = 22,
+  kartoffel_max = 38,
+  kartoffel_sek = 4.5,
+  kartoffel_lohn_cent = 3,
+  kartoffel_ruf_schwelle = 55,
+  kartoffel_lv1 = 45,
+  kartoffel_lv2 = 95,
+  kartoffel_lv3 = 190,
+  kartoffel_lv4 = 360,
+  kartoffel_lv5 = 650,
+  -- Group #6: Herr Eisencode Staatsbesuch (5-Minuten-Frist, sonst
+  -- Codebeutel-Strafe). Chance je Synagogen-Ausloesung in Prozent.
+  eisencode_chance = 50,
+  eisencode_sek = 300,
+  eisencode_bonus_geld = 35,
+  eisencode_bonus_ruf = 6,
+  eisencode_strafe_geld = 30,
+  eisencode_strafe_ruf = 10,
 }
 
 -- Zehn spielbare Missionen (C++ trackt den Abschluss und zahlt die
@@ -125,6 +145,18 @@ function on_event(name, a, b)
     spiel_log("Lua: Synagoge vertreiben gelungen: +" .. tostring(a) .. " EUR, +" .. tostring(b) .. " Ruf (Nr. " .. tostring(synagogen_geloest) .. ")")
   elseif name == "synagogue_timeout" then
     spiel_log("Lua: Synagoge-Zeitlimit erreicht, Eindringlinge abgezogen (kein Lohn)")
+  elseif name == "potato_assigned" then
+    spiel_log("Lua: Landkreis-Schalpflicht: " .. tostring(a) .. " Kartoffeln, Lohn 0,03 EUR (Woche " .. tostring(b) .. ")")
+  elseif name == "potato_done" then
+    spiel_log("Lua: Schalpflicht erledigt: " .. tostring(a) .. " Kartoffeln, Lohn " .. tostring(b) .. " Cent")
+  elseif name == "peeler_bought" then
+    spiel_log("Lua: Schaler gekauft: Stufe " .. tostring(a) .. " fuer " .. tostring(b) .. " EUR")
+  elseif name == "eisencode_announced" then
+    spiel_info("Herr Eisencode kuendigt einen Staatsbesuch an: Synagoge sichern")
+  elseif name == "eisencode_success" then
+    spiel_log("Lua: Eisencode-Besuch geschafft: +" .. tostring(a) .. " EUR, +" .. tostring(b) .. " Ruf")
+  elseif name == "eisencode_timeout" then
+    spiel_log("Lua: Eisencode-Frist abgelaufen: Codebeutel-Strafe " .. tostring(a) .. " EUR, Ruf " .. tostring(b))
   elseif name == "checkpoint_saved" then
     spiel_log("Lua: Checkpoint gespeichert bei " .. tostring(a) .. "/" .. tostring(b))
   elseif name == "weapon_blocked" then

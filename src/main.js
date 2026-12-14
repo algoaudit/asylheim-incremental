@@ -21,6 +21,27 @@ const SKIN = [0xf2c79b, 0xe0ac69, 0xc68850, 0x8d5524, 0xffdbac];
 const SHIRT = [0xb23a2e, 0x2a9d8f, 0xe0a100, 0x3d5a80, 0x6a994e, 0xbc4749, 0x577590];
 
 const WEEK_SECONDS = 240;
+// Group #5/#6 mirror (PS2 scripts.lua CFG defaults): Landkreis potato
+// penalty + Herr Eisencode synagogue VIP visit (5-min countdown).
+const POTATO_MIN = 22;
+const POTATO_MAX = 38;
+const POTATO_SEK = 4.5;
+const POTATO_CENT = 3;
+const POTATO_RUF_MIN = 55;
+const PEELER_COSTS = [45, 95, 190, 360, 650];
+const PEELER_FACTOR = [1, 0.88, 0.78, 0.65, 0.65, 0.65];
+const PEELER_NAMES = ['Schälmesser', 'Sparschäler', 'Kurbel-Schäler', 'Halbautomat', 'Vollautomat / Abgabe'];
+const EISENCODE_CHANCE = 50;
+const EISENCODE_SEK = 300;
+const EISENCODE_BONUS_GELD = 35;
+const EISENCODE_BONUS_RUF = 6;
+const EISENCODE_STRAFE_GELD = 30;
+const EISENCODE_STRAFE_RUF = 10;
+const SYN_REWARD_GELD = 30;
+const SYN_REWARD_RUF = 3;
+const SYN_TIMEOUT_SEK = 90;
+const SYN_REPEAT_SEK = 120;
+const SYN_SPOT = { x: 9.5, z: -6.4 };
 const GOAL_SECONDS = 180; // pinned objective window (mirrors PS2 ziel_dauer_sek)
 const ERR_FIRST_SECONDS = 36;
 const ERR_FIRST_SPREAD = 30;
@@ -83,6 +104,19 @@ function defaultState() {
     weekLeft: WEEK_SECONDS,
     weekNum: 1,
     mustHireCare: false,
+    weekTasksDone: 0,
+    peelerLv: 0,
+    potatoActive: false,
+    potatoPending: false,
+    potatoTotal: 0,
+    potatoPeeled: 0,
+    hasBroom: false,
+    hasGarlic: false,
+    synTriggerCount: 0,
+    synSinceVip: 0,
+    synResolvedOnce: false,
+    eisencodeActive: false,
+    eisencodeLeft: 0,
     penalties: [],
     taxPapers: [],
     activeComplaints: [],
@@ -127,6 +161,19 @@ function loadState() {
   if (!Array.isArray(S.taxPapers)) S.taxPapers = [];
   if (!S.skills || typeof S.skills !== 'object') S.skills = {};
   S.skillPoints = Math.max(0, Math.floor(S.skillPoints || 0));
+  S.weekTasksDone = Math.max(0, Math.floor(S.weekTasksDone || 0));
+  S.peelerLv = Math.max(0, Math.min(5, Math.floor(S.peelerLv || 0)));
+  S.potatoActive = !!S.potatoActive;
+  S.potatoPending = !!S.potatoPending;
+  S.potatoTotal = Math.max(0, Math.floor(S.potatoTotal || 0));
+  S.potatoPeeled = Math.max(0, Math.min(S.potatoTotal, Math.floor(S.potatoPeeled || 0)));
+  S.hasBroom = !!S.hasBroom;
+  S.hasGarlic = !!S.hasGarlic;
+  S.synTriggerCount = Math.max(0, Math.floor(S.synTriggerCount || 0));
+  S.synSinceVip = Math.max(0, Math.floor(S.synSinceVip || 0));
+  S.synResolvedOnce = !!S.synResolvedOnce;
+  S.eisencodeActive = false; // ein Besuch haelt keinen Neustart aus
+  S.eisencodeLeft = 0;
   S.messer = !!S.messer;
   S.schlaeger = !!S.schlaeger;
   S.pistole = !!S.pistole;
@@ -1145,8 +1192,12 @@ function updateHUD() {
   setText(elObjective, 'objective', stinkyObjective());
   const taxSummaryEl = $('taxSummary');
   if (taxSummaryEl) {
+    const extraBits = [];
+    if (S.potatoActive) extraBits.push(`Kartoffeln ${S.potatoPeeled}/${S.potatoTotal}`);
+    if (S.peelerLv > 0) extraBits.push(`Schäler Lv${S.peelerLv}`);
+    if (S.eisencodeActive) extraBits.push(`Eisencode ${fmtWeekSecs(S.eisencodeLeft)}`);
     setText(taxSummaryEl, 'taxSummary',
-      `Nächste Prüfung in ${fmtWeekSecs(S.weekLeft)} · Woche ${S.weekNum} · Betreuer ${S.careLvl} · Fehler ${complaints.length} · Strafen ${S.penalties.length}`);
+      `Nächste Prüfung in ${fmtWeekSecs(S.weekLeft)} · Woche ${S.weekNum} · Betreuer ${S.careLvl} · Fehler ${complaints.length} · Strafen ${S.penalties.length}${extraBits.length ? ' · ' + extraBits.join(' · ') : ''}`);
   }
   const sig = taxPanelSignature();
   if (sig !== taxPanelSig) {
@@ -1159,14 +1210,24 @@ function updateHUD() {
     renderSkills();
   }
 
-  elProgressWrap.hidden = !(channel || paperChannel);
-  if (channel) elProgressBar.style.width = `${Math.round((channel.progress / channel.duration) * 100)}%`;
+  elProgressWrap.hidden = !(channel || paperChannel || potatoPeeling);
+  if (potatoPeeling) elProgressBar.style.width = `${Math.round(potatoProg * 100)}%`;
+  else if (channel) elProgressBar.style.width = `${Math.round((channel.progress / channel.duration) * 100)}%`;
   else if (paperChannel) elProgressBar.style.width = `${Math.round(paperChannel.entry.prog)}%`;
+  updateEisencodeBadge();
 
   let label = 'Aktion';
   let hint = 'E / Tippen';
   let cls = '';
-  if (paperChannel) {
+  if (comicActive) {
+    label = 'Codebeutel …';
+    hint = 'kurz warten';
+    cls = 'waiting';
+  } else if (potatoPeeling) {
+    label = 'Kartoffeln schälen …';
+    hint = `${S.potatoPeeled}/${S.potatoTotal} · ${Math.round(potatoProg * 100)}%`;
+    cls = 'waiting';
+  } else if (paperChannel) {
     label = 'Papiere läuft …';
     hint = `${paperChannel.entry.name} ${Math.round(paperChannel.entry.prog)}%`;
     cls = 'waiting';
@@ -1174,6 +1235,10 @@ function updateHUD() {
     label = 'Läuft …';
     hint = `${Math.round((channel.progress / channel.duration) * 100)}%`;
     cls = 'waiting';
+  } else if (synActive && nearSynagogue()) {
+    label = 'Vertreiben';
+    hint = S.eisencodeActive ? `Eisencode ${fmtWeekSecs(S.eisencodeLeft)} · E halten` : 'E halten';
+    cls = 'ready';
   } else if (typeof anyStinky === 'function' && anyStinky() && distTo(player, STATIONS.shower.x, STATIONS.shower.z) <= 2.7) {
     label = 'Abspritzen';
     hint = 'Gartenschlauch';
@@ -1262,11 +1327,15 @@ function makePeopleStinky(n) {
 function stinkyObjective() {
   const base = currentObjective();
   const n = countStinky();
-  const taxPrefix = S.mustHireCare
-    ? 'Pflicht: Betreuer einstellen (Shop). '
-    : S.weekLeft <= 20
-      ? `Steuerprüfung in ${Math.ceil(S.weekLeft)}s – Papiere erledigen! `
-      : '';
+  const taxPrefix = (S.eisencodeActive && synActive)
+    ? `Herr Eisencode: ${fmtWeekSecs(S.eisencodeLeft)} – Eindringlinge ohne Gewalt vertreiben (Besen + Knoblauch, E halten). `
+    : S.potatoActive
+      ? `Schälpflicht: ${S.potatoPeeled}/${S.potatoTotal} Kartoffeln in der Küche (E halten, Lohn 0,03 €). `
+      : S.mustHireCare
+        ? 'Pflicht: Betreuer einstellen (Shop). '
+        : S.weekLeft <= 20
+          ? `Steuerprüfung in ${Math.ceil(S.weekLeft)}s – Papiere erledigen! `
+          : '';
   const body = n > 0
     ? `Es stinkt! ${n} Bewohner an der Dusche mit dem Gartenschlauch abspritzen (E). ${base}`
     : base;
@@ -1322,7 +1391,25 @@ function playerInteract() {
     updateHUD();
     return;
   }
+  if (potatoPeeling || comicActive) return;
   if (channel) return;
+  if (!S.hasGarlic && distTo(player, STATIONS.kitchen.spotX, STATIONS.kitchen.spotZ) <= 2.4) {
+    S.hasGarlic = true;
+    toast('Knoblauchzehe aufgenommen (Küche) – Geruch schreckt ab.', 'ok');
+    playTone('ok');
+    saveState();
+    updateHUD();
+    return;
+  }
+  if (!S.hasBroom && nearWorkshop()) {
+    S.hasBroom = true;
+    toast('Besen aufgenommen (Werkstatt) – gegen Eindringlinge.', 'ok');
+    playTone('ok');
+    saveState();
+    updateHUD();
+    return;
+  }
+  if (S.potatoActive && nearKitchen()) { potatoPeeling = true; return; }
   if (tryHoseClean()) return;
   if (canPlayerAct()) { tryStartChannel('player', player); return; }
   const entry = typeof nearestPaperEntry === 'function' ? nearestPaperEntry() : null;
@@ -1331,6 +1418,7 @@ function playerInteract() {
 
 function completeCurrentStage() {
   const stage = STAGES[channel.stageIdx];
+  S.weekTasksDone = (S.weekTasksDone || 0) + 1;
   if (stage.resource) S[stage.resource] -= 1;
   if (stage.id === 'food' || stage.id === 'shower' || stage.id === 'counsel') S.zufrieden += 1;
   channel = null;
@@ -1544,6 +1632,360 @@ function fmtWeekSecs(secs) {
   const s = Math.max(0, Math.ceil(secs || 0));
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 }
+// ---- Group #5/#6 (Web mirror of PS2): potato penalty + Eisencode ---
+// Intruders stay protected persons: expulsion only with broom/garlic
+// (hold E), never by force. Shooting does not exist in the web build.
+let potatoProg = 0;
+let potatoPeeling = false;
+let potatoAutoT = 0;
+let synActive = false;
+let synTimer = 0;
+let synNextIn = 18;
+let synIntruders = [];
+let comicActive = false;
+let comicTimer = 0;
+let comicPhase = 0;
+let comicPenaltyDone = false;
+let comicEl = null;
+let comicSnips = [];
+let eBadgeEl = null;
+
+function potatoSecondsForLv(lv) {
+  const i = Math.max(0, Math.min(5, Math.floor(lv || 0)));
+  return POTATO_SEK * PEELER_FACTOR[i];
+}
+function nearKitchen() {
+  return distTo(player, STATIONS.kitchen.spotX, STATIONS.kitchen.spotZ) <= 2.4
+    || distTo(player, STATIONS.kitchen.x, STATIONS.kitchen.z) <= 2.7;
+}
+function nearWorkshop() {
+  return distTo(player, STATIONS.workshop.spotX, STATIONS.workshop.spotZ) <= 2.4
+    || distTo(player, STATIONS.workshop.x, STATIONS.workshop.z) <= 2.7;
+}
+function nearSynagogue() {
+  return distTo(player, SYN_SPOT.x, SYN_SPOT.z) <= 2.4;
+}
+function synScareRateW(broom, garlic) {
+  if (broom && garlic) return 34;
+  if (broom || garlic) return 16;
+  return 6;
+}
+function synInsideCountW() {
+  return synIntruders.filter((x) => x.state === 'enter' || x.state === 'in').length;
+}
+// Money rule like PS2 spendMoney: shortfall becomes an open penalty.
+function spendCredit(amount, name) {
+  if (amount <= 0) return 0;
+  if (S.geld >= amount) { S.geld -= amount; return 0; }
+  const diff = amount - S.geld;
+  if (!Array.isArray(S.penalties)) S.penalties = [];
+  S.penalties.push({ name, amount: diff, kind: 'kredit' });
+  S.geld = 0;
+  console.log(`[credit] booked for=${name} diff=${diff}`);
+  return diff;
+}
+function assignPotatoPenalty() {
+  S.potatoPending = false;
+  if (S.potatoActive) return;
+  const span = POTATO_MAX - POTATO_MIN + 1;
+  S.potatoTotal = POTATO_MIN + Math.floor(Math.random() * span);
+  S.potatoPeeled = 0;
+  S.potatoActive = true;
+  potatoProg = 0;
+  potatoAutoT = 0;
+  potatoPeeling = false;
+  console.log(`[potato] assigned total=${S.potatoTotal} week=${S.weekNum} peelerLv=${S.peelerLv}`);
+  if (S.peelerLv >= 5) { completePotatoPenalty(true); return; }
+  toast(`Landkreis-Pflicht: ${S.potatoTotal} Kartoffeln in der Küche schälen (E halten) – Lohn 0,03 €.`, 'bad');
+  playTone('bad');
+}
+function completePotatoPenalty(automatic) {
+  const total = S.potatoTotal;
+  S.potatoActive = false;
+  potatoPeeling = false;
+  potatoProg = 0;
+  potatoAutoT = 0;
+  toast(automatic
+    ? `Vollautomat erledigt die Schälpflicht (${total} Kartoffeln). Lohn 0,03 €.`
+    : `Schälpflicht erledigt: alle ${total} Kartoffeln geschält. Lohn 0,03 € (3 Cent).`, 'gold');
+  spawnFloater('0,03 €', 'info');
+  playTone(automatic ? 'buy' : 'ok');
+  console.log(`[potato] done total=${total} auto=${automatic ? 1 : 0} wage_cent=${POTATO_CENT}`);
+  saveState();
+}
+function buyPeeler() {
+  if ((S.peelerLv || 0) >= 5) {
+    toast('Schäler ist schon auf MAX (Stufe 5).', 'bad');
+    return false;
+  }
+  const lv = S.peelerLv;
+  const cost = PEELER_COSTS[lv];
+  const booked = spendCredit(cost, 'Schäler-Kredit');
+  S.peelerLv = lv + 1;
+  toast(`Schäler gekauft: ${PEELER_NAMES[lv]} (Stufe ${S.peelerLv}).${booked > 0 ? ` Fehlende ${eur(booked)} stehen als offene Strafe im Steuer-Panel.` : ''}`, 'gold');
+  spawnFloater(`Stufe ${S.peelerLv}`, 'info');
+  playTone('buy');
+  console.log(`[peeler] bought lv=${S.peelerLv} cost=${cost} booked_credit=${booked}`);
+  if (S.peelerLv >= 5 && S.potatoActive) completePotatoPenalty(true);
+  saveState();
+  updateHUD();
+  return true;
+}
+function updatePotato(dt) {
+  if (taxDialogOpen || comicActive || !S.potatoActive) { potatoPeeling = false; return; }
+  if ((S.peelerLv || 0) >= 5) { completePotatoPenalty(true); return; }
+  if (S.peelerLv === 4) {
+    potatoAutoT += dt;
+    while (S.potatoActive && potatoAutoT >= 6) {
+      potatoAutoT -= 6;
+      S.potatoPeeled += 1;
+      console.log(`[potato] auto ${S.potatoPeeled}/${S.potatoTotal}`);
+      if (S.potatoPeeled >= S.potatoTotal) completePotatoPenalty(true);
+    }
+    if (!S.potatoActive) { potatoPeeling = false; return; }
+  }
+  potatoPeeling = keys.has('KeyE') && nearKitchen();
+  if (potatoPeeling) {
+    potatoProg += dt / potatoSecondsForLv(S.peelerLv);
+    if (potatoProg >= 1) {
+      potatoProg = 0;
+      S.potatoPeeled += 1;
+      playTone('click');
+      console.log(`[potato] peeled ${S.potatoPeeled}/${S.potatoTotal} lv=${S.peelerLv}`);
+      if (S.potatoPeeled >= S.potatoTotal) completePotatoPenalty(false);
+      else saveState();
+    }
+  }
+}
+function clearSynIntruders() {
+  for (const x of synIntruders) { try { scene.remove(x.obj); } catch { /* schon weg */ } }
+  synIntruders = [];
+}
+function synTriggerW() {
+  synActive = true;
+  synTimer = 0;
+  S.synTriggerCount = (S.synTriggerCount || 0) + 1;
+  const vip = Math.floor(Math.random() * 100) < EISENCODE_CHANCE || (S.synSinceVip || 0) >= 2;
+  if (vip) {
+    S.eisencodeActive = true;
+    S.eisencodeLeft = EISENCODE_SEK;
+    S.synSinceVip = 0;
+  } else {
+    S.eisencodeActive = false;
+    S.eisencodeLeft = 0;
+    S.synSinceVip = (S.synSinceVip || 0) + 1;
+  }
+  clearSynIntruders();
+  const spots = [{ x: 8.3, z: -6.1 }, { x: 9.5, z: -6.7 }, { x: 10.7, z: -6.1 }];
+  spots.forEach((sp, i) => {
+    const obj = makePerson(0x3a3a44, SKIN[i % SKIN.length], 0x22222c);
+    obj.position.set(0, FLOOR_Y, 6.1);
+    scene.add(obj);
+    synIntruders.push({ obj, spotX: sp.x, spotZ: sp.z, scare: 0, state: 'enter' });
+  });
+  if (S.eisencodeActive) {
+    toast('Herr Eisencode kommt: Staatsbesuch in der Synagoge! In 5 Minuten ohne Gewalt vertreiben (Besen + Knoblauch, E halten).', 'gold');
+    console.log(`[eisencode] announced trigger=${S.synTriggerCount} countdown=${EISENCODE_SEK}`);
+  } else {
+    toast('Eindringlinge in der Synagoge: Besen (Werkstatt) und Knoblauch (Küche) holen, E halten zum Vertreiben.', 'bad');
+    console.log(`[synagogue] intruders entered count=${synIntruders.length}`);
+  }
+  playTone('bad');
+  saveState();
+  updateHUD();
+}
+function synResolveW() {
+  synActive = false;
+  synNextIn = SYN_REPEAT_SEK;
+  if (S.eisencodeActive) {
+    S.eisencodeActive = false;
+    S.eisencodeLeft = 0;
+    S.synSinceVip = 0;
+    S.geld += EISENCODE_BONUS_GELD;
+    S.ruf = Math.max(0, Math.min(100, S.ruf + EISENCODE_BONUS_RUF));
+    if (!S.synResolvedOnce) { S.synResolvedOnce = true; S.skillPoints = (S.skillPoints || 0) + 1; }
+    toast(`Staatsbesuch geschafft: Herr Eisencode ist zufrieden (+${eur(EISENCODE_BONUS_GELD)}, Ruf +${EISENCODE_BONUS_RUF}).`, 'gold');
+    spawnFloater(`+${eur(EISENCODE_BONUS_GELD)}`, 'pos');
+    playTone('coin');
+    console.log(`[eisencode] success bonus_geld=${EISENCODE_BONUS_GELD} bonus_ruf=${EISENCODE_BONUS_RUF}`);
+  } else {
+    S.geld += SYN_REWARD_GELD;
+    S.ruf = Math.max(0, Math.min(100, S.ruf + SYN_REWARD_RUF));
+    if (!S.synResolvedOnce) { S.synResolvedOnce = true; S.skillPoints = (S.skillPoints || 0) + 1; }
+    toast(`Synagoge wieder sicher (+${eur(SYN_REWARD_GELD)}, Ruf +${SYN_REWARD_RUF}).`, 'ok');
+    spawnFloater(`+${eur(SYN_REWARD_GELD)}`, 'pos');
+    playTone('ok');
+    console.log(`[synagogue] resolved reward_geld=${SYN_REWARD_GELD}`);
+  }
+  clampState();
+  saveState();
+  updateHUD();
+}
+function synTimeoutW() {
+  clearSynIntruders();
+  synActive = false;
+  synTimer = 0;
+  synNextIn = SYN_REPEAT_SEK;
+  S.eisencodeActive = false;
+  S.eisencodeLeft = 0;
+  toast('Synagoge: Eindringlinge abgezogen – Zeitlimit, kein Lohn.', 'bad');
+  playTone('bad');
+  console.log('[synagogue] timeout intruders leave no_reward');
+  saveState();
+  updateHUD();
+}
+function startCodebeutelW() {
+  const inside = synInsideCountW();
+  clearSynIntruders();
+  synActive = false;
+  synTimer = 0;
+  synNextIn = SYN_REPEAT_SEK;
+  S.eisencodeActive = false;
+  S.eisencodeLeft = 0;
+  comicActive = true;
+  comicTimer = 0;
+  comicPhase = 1;
+  comicPenaltyDone = false;
+  potatoPeeling = false;
+  console.log(`[eisencode] timeout inside=${inside} codebeutel phase1 sack`);
+  playTone('bad');
+  showComicPhase(1);
+  saveState();
+  updateHUD();
+}
+function ensureComicEl() {
+  if (comicEl) return comicEl;
+  comicEl = document.createElement('div');
+  comicEl.id = 'codebeutelOverlay';
+  comicEl.style.cssText = 'position:fixed;inset:0;z-index:9999;pointer-events:none;display:none;overflow:hidden;';
+  document.body.appendChild(comicEl);
+  return comicEl;
+}
+function showComicPhase(phase) {
+  const el = ensureComicEl();
+  el.style.display = 'block';
+  comicSnips = [];
+  if (phase === 1) {
+    el.innerHTML = '<div style="position:absolute;left:50%;top:22%;transform:translateX(-50%);background:#26202a;border:2px solid #a855f7;border-radius:18px;padding:22px 30px;text-align:center;">'
+      + '<div style="color:#d8b4fe;font:600 13px system-ui,sans-serif;letter-spacing:2px;">HERR EISENCODE</div>'
+      + '<div style="color:#facc15;font:800 34px system-ui,sans-serif;">CODE-BEUTEL</div>'
+      + '<div style="color:#e5e7eb;font:500 14px system-ui,sans-serif;">über deinen Kopf …</div></div>';
+  } else if (phase === 2) {
+    const words = ['01', '10', '<>', '</>', '//', '==', '::', '++'];
+    let html = '<div style="position:absolute;left:50%;top:12px;transform:translateX(-50%);background:#26202a;border:2px solid #facc15;border-radius:12px;padding:8px 18px;color:#facc15;font:800 16px system-ui,sans-serif;">CODEBEUTEL</div>';
+    for (let i = 0; i < 28; i++) {
+      const gold = i % 2 === 1;
+      html += `<span class="cb-snip" style="position:absolute;left:${(i * 97 + 13) % 96}%;top:0;color:${gold ? '#facc15' : '#4ade80'};font:800 15px ui-monospace,monospace;">${words[i % words.length]}</span>`;
+    }
+    el.innerHTML = html;
+    comicSnips = [...el.querySelectorAll('.cb-snip')].map((node, i) => ({
+      node, off: (i * 61) % 430, spd: 55 + ((i * 37) % 75)
+    }));
+  } else {
+    el.innerHTML = '<div style="position:absolute;left:50%;top:32%;transform:translateX(-50%);background:rgba(24,18,40,.92);border:2px solid #f59e0b;border-radius:16px;padding:20px 28px;text-align:center;">'
+      + '<div style="color:#facc15;font:800 24px system-ui,sans-serif;">CODE IM GESICHT!</div>'
+      + `<div style="color:#fdba74;font:700 17px system-ui,sans-serif;margin-top:8px;">−${eur(EISENCODE_STRAFE_GELD)}/Kredit · Ruf −${EISENCODE_STRAFE_RUF}</div>`
+      + '<div style="color:#c4b5fd;font:500 14px system-ui,sans-serif;margin-top:6px;">Abgebucht – weiter geht es</div></div>';
+  }
+}
+function hideComic() {
+  if (comicEl) { comicEl.style.display = 'none'; comicEl.innerHTML = ''; }
+  comicSnips = [];
+}
+function updateCodebeutelW(dt) {
+  if (!comicActive) return;
+  comicTimer += dt;
+  const phase = comicTimer < 1.5 ? 1 : (comicTimer < 3.2 ? 2 : 3);
+  if (phase !== comicPhase) {
+    comicPhase = phase;
+    console.log(`[codebeutel] phase${phase}`);
+    if (phase === 2) playTone('bad');
+    if (phase === 3) playTone('bad');
+    showComicPhase(phase);
+  }
+  if (phase === 2) {
+    for (const sn of comicSnips) {
+      const y = ((sn.off + comicTimer * sn.spd) % 440) / 440 * 100;
+      sn.node.style.top = `${y}%`;
+    }
+  }
+  if (phase === 3 && !comicPenaltyDone) {
+    comicPenaltyDone = true;
+    const booked = spendCredit(EISENCODE_STRAFE_GELD, 'Codebeutel');
+    S.ruf = Math.max(0, S.ruf - EISENCODE_STRAFE_RUF);
+    clampState();
+    console.log(`[codebeutel] penalty geld=${S.geld} ruf=${S.ruf} credit=${booked}`);
+  }
+  if (comicTimer >= 4.5) {
+    comicActive = false;
+    comicTimer = 0;
+    comicPhase = 0;
+    hideComic();
+    toast(`Code-Regen vorbei: −${eur(EISENCODE_STRAFE_GELD)}/Kredit, Ruf −${EISENCODE_STRAFE_RUF}. Wieder frei laufen.`, 'bad');
+    playTone('click');
+    console.log(`[codebeutel] done geld=${S.geld} ruf=${S.ruf}`);
+    saveState();
+    updateHUD();
+  }
+}
+function updateEisencodeBadge() {
+  if (!eBadgeEl) {
+    eBadgeEl = document.createElement('div');
+    eBadgeEl.id = 'eisencodeBadge';
+    eBadgeEl.style.cssText = 'position:fixed;top:64px;left:50%;transform:translateX(-50%);z-index:9998;background:rgba(24,18,40,.88);color:#e9d5ff;border:1px solid #a855f7;border-radius:10px;padding:6px 14px;font:600 14px system-ui,sans-serif;pointer-events:none;';
+    document.body.appendChild(eBadgeEl);
+  }
+  if (S.eisencodeActive && synActive) {
+    const n = synInsideCountW();
+    eBadgeEl.textContent = `Herr Eisencode ${fmtWeekSecs(S.eisencodeLeft)} · Synagoge ${n} Eindringling${n === 1 ? '' : 'e'}`;
+    eBadgeEl.style.display = 'block';
+  } else {
+    eBadgeEl.style.display = 'none';
+  }
+}
+function updateSynagogueEventW(dt) {
+  if (taxDialogOpen || comicActive) return;
+  if (!synActive) {
+    synNextIn -= dt;
+    if (synNextIn <= 0) synTriggerW();
+    return;
+  }
+  synTimer += dt;
+  if (S.eisencodeActive) {
+    S.eisencodeLeft -= dt;
+    if (S.eisencodeLeft <= 0) {
+      S.eisencodeLeft = 0;
+      if (synInsideCountW() > 0) startCodebeutelW();
+      else synResolveW();
+      return;
+    }
+  } else if (synTimer >= SYN_TIMEOUT_SEK) { synTimeoutW(); return; }
+  const rate = synScareRateW(!!S.hasBroom, !!S.hasGarlic);
+  const holding = keys.has('KeyE') && nearSynagogue() && !potatoPeeling && !paperChannel && !channel;
+  for (const x of synIntruders) {
+    if (x.state === 'enter') {
+      if (moveTowards(x.obj, x.spotX, x.spotZ, dt, 2.2)) x.state = 'in';
+    } else if (x.state === 'in') {
+      animateActor(x.obj, dt, false);
+      if (holding && distTo(player, x.obj.position.x, x.obj.position.z) <= 2.4) {
+        x.scare = Math.min(100, x.scare + dt * rate);
+      } else {
+        x.scare = Math.max(0, x.scare - dt * 1.5);
+      }
+      if (x.scare >= 100) {
+        x.state = 'flee';
+        console.log('[synagogue] intruder flees');
+      }
+    } else if (x.state === 'flee') {
+      if (moveTowards(x.obj, 0, 6.1, dt, 3.2)) {
+        x.state = 'off';
+        try { scene.remove(x.obj); } catch { /* schon weg */ }
+      }
+    }
+  }
+  synIntruders = synIntruders.filter((x) => x.state !== 'off');
+  if (synActive && synInsideCountW() === 0 && !synIntruders.some((x) => x.state === 'enter')) synResolveW();
+}
 function allTaxEntries() {
   const list = taxResidents.map((entry, i) => ({ entry, obj: settledPeople[i] || null, current: false }));
   if (resident && resident.tax) list.push({ entry: resident.tax, obj: resident.obj, current: true });
@@ -1751,13 +2193,16 @@ function runTaxAudit() {
   if (done > 0 && offen === 0 && fehler === 0) rufDelta = 2;
   if (hasSkill('p5') && rufDelta < 0) rufDelta = Math.ceil(rufDelta * 0.5);
   S.ruf = Math.max(0, Math.min(100, S.ruf + rufDelta));
+  S.potatoPending = !S.potatoActive
+    && (S.ruf < POTATO_RUF_MIN || (S.weekTasksDone || 0) < 3);
+  if (S.potatoPending) console.log(`[potato] pending ruf=${S.ruf} weekTasks=${S.weekTasksDone || 0} week=${S.weekNum}`);
   S.mustHireCare = offen + fehler > 0 && S.careLvl === 0;
   taxDialogOpen = true;
   ensureTaxOfficer().visible = true;
   $('taxTitle').textContent = `Steuerprüfung Woche ${S.weekNum}`;
   $('taxText').textContent = `Der Steuerbeamte hat geprüft: ${done} erledigt, ${offen} offen, ${fehler} fehlerhaft. `
     + `Buße ${eur(fine)} (als offene Strafen im Panel), Ruf ${rufDelta > 0 ? '+' : ''}${rufDelta}. `
-    + (S.mustHireCare ? 'Pflicht: Stelle danach einen Betreuer ein.' : fine > 0 ? 'Zahle die Strafen im Steuer-Panel.' : 'Alles erledigt, gut gemacht.');
+    + (S.potatoPending ? 'Pflicht: Kartoffeln in der Küche schälen (Lohn 0,03 €).' : S.mustHireCare ? 'Pflicht: Stelle danach einen Betreuer ein.' : fine > 0 ? 'Zahle die Strafen im Steuer-Panel.' : 'Alles erledigt, gut gemacht.');
   $('taxCreditBtn').hidden = !S.mustHireCare;
   $('taxCard').hidden = false;
   console.log(`[tax] audit week=${S.weekNum} done=${done} offen=${offen} fehler=${fehler} busse=${fine} ruf_delta=${rufDelta} must_hire=${S.mustHireCare ? 1 : 0}`);
@@ -1771,7 +2216,9 @@ function confirmTaxAudit() {
   issueNewWeekPapers();
   S.weekLeft = WEEK_SECONDS;
   S.weekNum += 1;
+  S.weekTasksDone = 0;
   toast(`Neue Steuerwoche ${S.weekNum}: frische Papiere für alle Bewohner ausgegeben.`, 'gold');
+  if (S.potatoPending) assignPotatoPenalty();
   saveState();
   updateHUD();
 }
@@ -1838,7 +2285,7 @@ function taxPanelSignature() {
   const e = allTaxEntries().map(({ entry }) => `${entry.name}:${entry.paper}:${Math.round(entry.prog / 10)}:${entry.caregiver}`).join('|');
   const c = complaints.map((x) => `${x.name}:${x.anzeige ? 1 : 0}`).join('|');
   const p = S.penalties.map((x) => `${x.name}:${x.amount}`).join('|');
-  return `${e}#${c}#${p}#${S.mustHireCare ? 1 : 0}#${S.weekNum}`;
+  return `${e}#${c}#${p}#${S.mustHireCare ? 1 : 0}#${S.weekNum}#${S.potatoActive ? S.potatoPeeled + '/' + S.potatoTotal : '-'}#${S.peelerLv || 0}#${S.eisencodeActive ? Math.floor((S.eisencodeLeft || 0) / 5) : 0}`;
 }
 function taxButton(label, fn) {
   const b = document.createElement('button');
@@ -1893,6 +2340,25 @@ function renderTaxPanel() {
     row.appendChild(taxButton('Zahlen', () => payPenalty(idx)));
     prows.appendChild(row);
   });
+  if (S.potatoActive) {
+    const prow2 = document.createElement('div');
+    prow2.className = 'taxrow penalty';
+    const plabel = document.createElement('span');
+    plabel.textContent = `Schälpflicht: ${S.potatoPeeled}/${S.potatoTotal} Kartoffeln – Lohn 0,03 € (Küche, E halten)`;
+    prow2.appendChild(plabel);
+    prows.appendChild(prow2);
+  }
+  {
+    const srow = document.createElement('div');
+    srow.className = 'taxrow';
+    const slabel = document.createElement('span');
+    slabel.textContent = (S.peelerLv || 0) >= 5
+      ? 'Schäler: Vollautomat (Stufe 5) – Pflichten erledigen sich sofort'
+      : `Schäler Stufe ${S.peelerLv || 0}/5: nächste Stufe ${PEELER_NAMES[S.peelerLv || 0]} kostet ${eur(PEELER_COSTS[S.peelerLv || 0])}`;
+    srow.appendChild(slabel);
+    if ((S.peelerLv || 0) < 5) srow.appendChild(taxButton('Schäler kaufen', () => buyPeeler()));
+    rows.appendChild(srow);
+  }
   $('taxMustHire').hidden = !S.mustHireCare;
 }
 
@@ -2468,8 +2934,9 @@ function resolveObstacles() {
 }
 
 function updatePlayer(dt) {
-  // Paper work binds the player: no walking, only looking around.
-  if (paperChannel) {
+  // Paper work, peeling and the Codebeutel comic bind the player:
+  // no walking, only looking around.
+  if (paperChannel || potatoPeeling || comicActive) {
     player.rotation.y = viewYaw;
     animateActor(player, dt, false);
     return;
@@ -2589,6 +3056,9 @@ function animate() {
   updateChannel(dt);
   updateProduction(dt);
   updateTaxSystems(dt);
+  updatePotato(dt);
+  updateSynagogueEventW(dt);
+  updateCodebeutelW(dt);
   updateEvents(dt);
   updateGoalTimer(dt);
   if (anyStinky()) {
@@ -2666,7 +3136,11 @@ window.__asylTax = {
     skillCount: SKILLS.length,
     eventCount: allEventCount(),
     generatedEventCount: GENERATED_EVENT_COUNT,
-    penalties: S.penalties.map((p) => ({ ...p }))
+    penalties: S.penalties.map((p) => ({ ...p })),
+    potato: { active: !!S.potatoActive, total: S.potatoTotal || 0, peeled: S.potatoPeeled || 0, peelerLv: S.peelerLv || 0 },
+    eisencode: { active: !!S.eisencodeActive && synActive, left: Math.ceil(S.eisencodeLeft || 0), triggers: S.synTriggerCount || 0 },
+    broom: !!S.hasBroom,
+    garlic: !!S.hasGarlic
   }),
   accelerate: (secs = 2) => { S.weekLeft = secs; },
   auditNow: () => { if (!taxDialogOpen) runTaxAudit(); },

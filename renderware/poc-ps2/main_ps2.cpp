@@ -59,6 +59,7 @@ static void modalSignal(const char *kindName, int tone); // Meldung wartet: Ton 
 static void phoneSpeechPlay(); // Telefon-Event: echte Sprache (Audio-Kind 4)
 static void hideCpuBox(int idx); // Definition bei den NPC-Helfern (Vorab-Deklaration)
 static void addGeld(int amt);          // Definition bei den Geldregeln unten
+static bool spendMoney(int cost, const char *penName); // Definition bei den Geldregeln unten
 static void missionComplete(int idx);  // Definition bei den Geldregeln unten
 static const char kPhoneLine1[] = "Hallo Tennis, hier ist Hannel-Ohre.";
 static const char kPhoneLine2[] = "Du Ich ruf später nochmal an, chüüüs!";
@@ -832,6 +833,13 @@ struct CheckpointState {
     bool storyStationDone;
     int weaponSlot;
     bool hasMesser, hasSchlaeger;
+    int peelerLv;
+    bool potatoActive;
+    int potatoTotal, potatoPeeled;
+    float potatoProg, potatoAutoT;
+    int synTriggerCount, triggersSinceVip;
+    bool eisencodeActive;
+    float eisencodeTimer;
 };
 static CheckpointState checkpoint;
 
@@ -976,6 +984,53 @@ static int kSynRewardGeld = 30;
 static int kSynRewardRuf = 3;
 static int kSynCallCost = 5;
 static float cfgSynRepeatDelay = 300.0f; // Sekunden bis zum naechsten Alarm (ruhig)
+// ---- Group #6: Herr Eisencode Staatsbesuch (5-min-Countdown) ------
+// Chance 50 je Ausloesung, spaetestens nach zwei
+// Ausloesungen ohne Besuch). Innerhalb der Frist ohne Gewalt
+// vertreiben (Besen/Knoblauch), sonst Codebeutel-Strafe (siehe unten).
+static int cfgEisencodeChance = 50;
+static float cfgEisencodeSek = 300.0f;
+static int cfgEisencodeBonusGeld = 35;
+static int cfgEisencodeBonusRuf = 6;
+static int cfgEisencodeStrafeGeld = 30;
+static int cfgEisencodeStrafeRuf = 10;
+static int synTriggerCount = 0;
+static int triggersSinceVip = 0;
+static bool eisencodeActive = false;
+static float eisencodeTimer = 0.0f;
+// Codebeutel-Comic nach Fristablauf (4,5 s, drei Phasen, kein Lockup:
+// die Welt laeuft weiter, nur der Spieler wird kurz gebunden).
+static bool comicActive = false;
+static float comicTimer = 0.0f;
+static int comicPhase = 0;
+static bool comicPenaltyDone = false;
+// ---- Group #5: Landkreis-Schal-Pflicht (Side-Event) ----------------
+// Ausgeloest bei der Steuerpruefung, wenn Ruf unter der Schwelle liegt
+// oder der Tageskreis bei weniger als 3/6 steht. 22-38 Kartoffeln an
+// der Kueche schaelen, Lohn: 3 Cent. Das Spielgeld ist ganzzahlig in
+// EUR, daher wird der Cent-Betrag nur humorvoll angezeigt (0,03 EUR).
+static int cfgPotatoMin = 22;
+static int cfgPotatoMax = 38;
+static float cfgPotatoSek = 4.5f;
+static int cfgPotatoLohnCent = 3;
+static int cfgPotatoRufSchwelle = 55;
+static int cfgPeelerCost[5] = {45, 95, 190, 360, 650};
+static const char *kPeelerName[5] = {"SCHALMESSER", "SPARSCHALER",
+                                    "KURBEL-SCHALER", "HALBAUTOMAT",
+                                    "VOLLAUTOMAT / ABGABE"};
+static const char *kPeelerInfo[5] = {"-12% SCHALZEIT", "-22% SCHALZEIT",
+                                    "-35% SCHALZEIT",
+                                    "AUTO: 1 JE 6S IN HALLE",
+                                    "ERLEDIGT DIE PFLICHT SOFORT"};
+static int peelerLv = 0;              // 0=Haende .. 5=Vollautomat
+static float peelerArmT = 0.0f;       // KREUZ kauft, solange dies laeuft
+static bool potatoActive = false;
+static bool pendingPotato = false;
+static int potatoTotal = 0, potatoPeeled = 0;
+static float potatoProg = 0.0f;       // 0..1 an der aktuellen Kartoffel
+static float potatoAutoT = 0.0f;      // Halbautomat-Takt (Lv 4)
+static bool potatoChannel = false;
+static bool potatoHeld = false;
 // Telefon-Side-Event: Bewohner an der Anmeldung ruft an (Zustand hier
 // frueh, damit die Lua-CFG-Anwendung die Zeiten setzen kann).
 static float phoneNextAt = 60.0f;   // erster Anruf (Spielsekunden elapsed)
@@ -999,8 +1054,30 @@ static float synMaxScare() {
             m = synIntruders[i].scare;
     return m;
 }
+// ---- Schaler-/Eisencode-Helfer (reine Regeln + Ortspruefung) -------
+static float potatoSecondsForLv(int lv) {
+    static const float factor[6] = {1.0f, 0.88f, 0.78f, 0.65f, 0.65f, 0.65f};
+    if (lv < 0) lv = 0;
+    if (lv > 5) lv = 5;
+    return cfgPotatoSek * factor[lv];
+}
+static bool eisencodeRollOk(int roll) { return roll < cfgEisencodeChance; }
+static bool nearKitchenSpot() {
+    float dx = playerX - 8.5f, dy = playerY - 4.5f;
+    return dx * dx + dy * dy < 7.84f;   // 2,8 m um die Kuechentheke
+}
+static bool playerInHall() {
+    return fabsf(playerX) <= 14.5f && playerY >= -12.5f && playerY <= 9.5f;
+}
 static void synResetEvent() {
     synActive = false;
+    eisencodeActive = false;
+    eisencodeTimer = 0.0f;
+    comicActive = false;
+    comicTimer = 0.0f;
+    comicPhase = 0;
+    comicPenaltyDone = false;
+    potatoChannel = false;
     synEventTimer = 0.0f;
     synNextIn = 150.0f; // nach Checkpoint-Neustart ruhig neu starten
     synCallCooldown = 0.0f;
@@ -1020,6 +1097,17 @@ static void synTrigger() {
     static const float spotY[3] = {-9.6f, -10.2f, -9.6f};
     synActive = true;
     synEventTimer = 0.0f;
+    // Herr Eisencode: Chance je Ausloesung, spaetestens jeder dritte
+    // Alarm wird zum Staatsbesuch mit 5-Minuten-Frist.
+    synTriggerCount++;
+    if (eisencodeRollOk(rand() % 100) || triggersSinceVip >= 2) {
+        eisencodeActive = true;
+        eisencodeTimer = cfgEisencodeSek;
+        triggersSinceVip = 0;
+    } else {
+        eisencodeActive = false;
+        triggersSinceVip++;
+    }
     for (int i = 0; i < 3; i++) {
         SynIntruder *s = &synIntruders[i];
         s->state = SYN_ENTER;
@@ -1032,20 +1120,49 @@ static void synTrigger() {
             npcs[s->npcIdx].startled = false;
         }
     }
-    showMsg("EINDRINGLINGE IN DER SYNAGOGE",
-            "BESEN WERKSTATT - KNOBLAUCH KUECHE",
-            "QUADRAT HALTEN: LICHT LAERM GERUCH",
-            "SELECT=SECURITY RUFEN (5 EUR)", 255, 190, 80, 6.0f, false);
-    printf("synagogue intruders entered count=%d\n", synInsideCount());
+    if (eisencodeActive) {
+        showMsg("HERR EISENCODE KOMMT", "STAATSBESUCH IN DER SYNAGOGE",
+                "5 MINUTEN: OHNE GEWALT VERTREIBEN",
+                "BESEN + KNOBLAUCH BEREIT HALTEN", 190, 160, 255, 6.0f, false);
+        printf("eisencode visit announced trigger=%d countdown=%.0f inside=%d\n",
+               synTriggerCount, (double)eisencodeTimer, synInsideCount());
+        fflush(stdout);
+        luaEvent("eisencode_announced", synTriggerCount, cfgEisencodeChance);
+        modalSignal("eisencode", 2);
+    } else {
+        showMsg("EINDRINGLINGE IN DER SYNAGOGE",
+                "BESEN WERKSTATT - KNOBLAUCH KUECHE",
+                "QUADRAT HALTEN: LICHT LAERM GERUCH",
+                "SELECT=SECURITY RUFEN (5 EUR)", 255, 190, 80, 6.0f, false);
+        printf("synagogue intruders entered count=%d\n", synInsideCount());
+    }
     luaEvent("synagogue_triggered", synInsideCount(), geld);
     sfxPlay(10); // Sirene: Synagogen-Alarm
     audioTone(2);
 }
 static void synResolve() {
-    addGeld(kSynRewardGeld);
-    ruf = clampRufVal(ruf + kSynRewardRuf);
     synActive = false;
     synNextIn = cfgSynRepeatDelay;
+    if (eisencodeActive) {
+        eisencodeActive = false;
+        eisencodeTimer = 0.0f;
+        triggersSinceVip = 0;
+        addGeld(cfgEisencodeBonusGeld);
+        ruf = clampRufVal(ruf + cfgEisencodeBonusRuf);
+        char l2[44];
+        snprintf(l2, sizeof(l2), "+%d EUR RUF +%d", cfgEisencodeBonusGeld,
+                 cfgEisencodeBonusRuf);
+        showMsg("STAATSBESUCH GESCHAFFT", "HERR EISENCODE ZUFRIEDEN", l2,
+                "SYNAGOGE SICHER - DANKE", 190, 160, 255, 5.0f, false);
+        printf("eisencode success bonus_geld=%d bonus_ruf=%d geld=%d ruf=%d\n",
+               cfgEisencodeBonusGeld, cfgEisencodeBonusRuf, geld, ruf);
+        luaEvent("eisencode_success", cfgEisencodeBonusGeld, cfgEisencodeBonusRuf);
+        audioTone(1);
+        missionComplete(5);
+        return;
+    }
+    addGeld(kSynRewardGeld);
+    ruf = clampRufVal(ruf + kSynRewardRuf);
     char l2[44];
     snprintf(l2, sizeof(l2), "+%d EUR RUF +%d", kSynRewardGeld, kSynRewardRuf);
     showMsg("SYNAGOGE WIEDER SICHER", "EINDRINGLINGE SIND WEG", l2,
@@ -1070,6 +1187,7 @@ static void synTimeout() {
         }
     }
     synActive = false;
+    eisencodeActive = false;
     synEventTimer = 0.0f;
     synNextIn = cfgSynRepeatDelay;
     showMsg("SYNAGOGE: EINDRINGLINGE ABGEHAUEN", "ZEITLIMIT - KEIN LOHN",
@@ -1077,6 +1195,167 @@ static void synTimeout() {
     printf("synagogue timeout intruders leave no_reward\n");
     luaEvent("synagogue_timeout", 0, geld);
     audioTone(1);
+}
+// ---- Codebeutel-Comic (Fristablauf) + Schal-Pflicht (Group #5/#6) --
+// Fristablauf mit Eindringlingen im Haus: drei Phasen ueber 4,5 s als
+// reine HUD-Zeichnung (Sack, Code-Regen, Reaktion). Die Welt laeuft
+// weiter, nur der Spieler ist gebunden; die Strafe wird in Phase 3
+// einmal gebucht (EUR oder Kredit-Differenz, nie negativ).
+static void startCodebeutel() {
+    int inside = synInsideCount();
+    for (int i = 0; i < 3; i++) {
+        SynIntruder *si = &synIntruders[i];
+        si->state = SYN_OFF;
+        si->scare = 0.0f;
+        if (si->npcIdx >= 0 && si->npcIdx < numNpcs) {
+            npcs[si->npcIdx].curX = npcs[si->npcIdx].homeX;
+            npcs[si->npcIdx].curY = npcs[si->npcIdx].homeY;
+        }
+    }
+    synActive = false;
+    synEventTimer = 0.0f;
+    synNextIn = cfgSynRepeatDelay;
+    eisencodeActive = false;
+    eisencodeTimer = 0.0f;
+    comicActive = true;
+    comicTimer = 0.0f;
+    comicPhase = 1;
+    comicPenaltyDone = false;
+    potatoChannel = false;
+    printf("eisencode timeout inside=%d codebeutel phase1 sack\n", inside);
+    fflush(stdout);
+    luaEvent("eisencode_timeout", cfgEisencodeStrafeGeld, cfgEisencodeStrafeRuf);
+    modalSignal("codebeutel", 2);
+    audioTone(2);
+}
+static void updateCodebeutel(float dt) {
+    if (!comicActive) return;
+    comicTimer += dt;
+    int phase = comicTimer < 1.5f ? 1 : (comicTimer < 3.2f ? 2 : 3);
+    if (phase != comicPhase) {
+        comicPhase = phase;
+        if (phase == 2) {
+            printf("codebeutel phase2 snippet rain\n");
+            sfxPlay(10); // Sirene: Code-Regen
+            audioTone(2);
+        } else if (phase == 3) {
+            printf("codebeutel phase3 reaction penalty\n");
+            audioTone(2);
+        }
+        fflush(stdout);
+    }
+    if (phase == 3 && !comicPenaltyDone) {
+        comicPenaltyDone = true;
+        spendMoney(cfgEisencodeStrafeGeld, "CODEBEUTEL");
+        ruf = clampRufVal(ruf - cfgEisencodeStrafeRuf);
+        printf("codebeutel penalty geld=%d ruf=%d penalties=%d\n",
+               geld, ruf, penaltyCount);
+        fflush(stdout);
+    }
+    if (comicTimer >= 4.5f) {
+        comicActive = false;
+        comicTimer = 0.0f;
+        comicPhase = 0;
+        char l2[44];
+        snprintf(l2, sizeof(l2), "-%d EUR/CREDIT RUF -%d",
+                 cfgEisencodeStrafeGeld, cfgEisencodeStrafeRuf);
+        showMsg("CODE RAIN VORBEI", l2, "WIEDER FREI LAUFEN",
+                "NAECHSTER BESUCH KOMMT WIEDER", 255, 190, 80, 5.0f, false);
+        printf("codebeutel done geld=%d ruf=%d\n", geld, ruf);
+        fflush(stdout);
+        audioTone(1);
+    }
+}
+static void completePotatoPenalty(bool automatic) {
+    int total = potatoTotal;
+    potatoActive = false;
+    potatoChannel = false;
+    potatoHeld = false;
+    potatoProg = 0.0f;
+    potatoAutoT = 0.0f;
+    char l2[44], l3[44];
+    snprintf(l2, sizeof(l2), "ALLE %d KARTOFFELN GESCHAELT", total);
+    snprintf(l3, sizeof(l3), "LOHN: 0,%02d EUR (%d CENT)",
+             cfgPotatoLohnCent, cfgPotatoLohnCent);
+    showMsg(automatic ? "VOLLAUTOMAT: PFLICHT ERLEDIGT"
+                      : "SCHALPFLICHT ERLEDIGT",
+            l2, l3, "LANDKREIS IST ZUFRIEDEN", 120, 255, 140, 5.0f, false);
+    printf("potato penalty done total=%d auto=%d wage_cent=%d geld=%d\n",
+           total, automatic ? 1 : 0, cfgPotatoLohnCent, geld);
+    fflush(stdout);
+    luaEvent("potato_done", total, cfgPotatoLohnCent);
+    sfxPlay(9); // Stempel: Pflicht erledigt
+    audioTone(1);
+}
+static void assignPotatoPenalty() {
+    pendingPotato = false;
+    if (potatoActive) return;
+    int span = cfgPotatoMax - cfgPotatoMin + 1;
+    potatoTotal = cfgPotatoMin + (span > 0 ? rand() % span : 0);
+    potatoPeeled = 0;
+    potatoProg = 0.0f;
+    potatoAutoT = 0.0f;
+    potatoChannel = false;
+    potatoActive = true;
+    printf("potato penalty assigned total=%d week=%d peeler_lv=%d\n",
+           potatoTotal, weekNumber, peelerLv);
+    fflush(stdout);
+    luaEvent("potato_assigned", potatoTotal, weekNumber);
+    if (peelerLv >= 5) {
+        completePotatoPenalty(true);
+        return;
+    }
+    char l4[44];
+    snprintf(l4, sizeof(l4), "LOHN: 0,%02d EUR - VIEL SPASS", cfgPotatoLohnCent);
+    showMsg("PFLICHT: KARTOFFELN SCHAELEN", "LANDKREIS-QUOTE VERFEHLT",
+            "KUECHE: VIERECK HALTEN", l4, 255, 190, 80, 6.0f, false);
+    sfxPlay(10); // Sirene: Pflicht zugestellt
+    audioTone(2);
+}
+static void updatePotatoAuto(float dt) {
+    if (!potatoActive || comicActive) return;
+    if (peelerLv >= 5) { completePotatoPenalty(true); return; }
+    if (peelerLv != 4 || !playerInHall()) return;
+    potatoAutoT += dt;
+    while (potatoActive && potatoAutoT >= 6.0f) {
+        potatoAutoT -= 6.0f;
+        potatoPeeled++;
+        printf("potato auto-peeled %d/%d lv=%d\n",
+               potatoPeeled, potatoTotal, peelerLv);
+        fflush(stdout);
+        if (potatoPeeled >= potatoTotal) completePotatoPenalty(true);
+    }
+}
+static void showPeelerInfo() {
+    char l1[44], l3[44];
+    snprintf(l1, sizeof(l1), "SCHALER: %s LV %d/5",
+             kPeelerName[peelerLv], peelerLv + 1);
+    snprintf(l3, sizeof(l3), "KOSTET %d EUR", cfgPeelerCost[peelerLv]);
+    showMsg(l1, kPeelerInfo[peelerLv], l3, "KREUZ=KAUFEN AN KUECHE",
+            170, 230, 255, 3.0f, false);
+}
+static void buyPeeler() {
+    if (peelerLv >= 5) {
+        showMsg("SCHALER MAX LV5", "", "", "", 255, 200, 80, 2.5f, false);
+        audioTone(2);
+        return;
+    }
+    int cost = cfgPeelerCost[peelerLv];
+    spendMoney(cost, "SCHALER");
+    peelerLv++;
+    peelerArmT = 0.0f;
+    char l2[44];
+    snprintf(l2, sizeof(l2), "%s JETZT LV %d",
+             kPeelerName[peelerLv - 1], peelerLv);
+    showMsg("SCHALER GEKAUFT", l2, kPeelerInfo[peelerLv - 1], "",
+            120, 255, 140, 3.0f, false);
+    printf("peeler bought lv=%d cost=%d geld=%d\n", peelerLv, cost, geld);
+    fflush(stdout);
+    luaEvent("peeler_bought", peelerLv, cost);
+    sfxPlay(7); // Erfolgs-Klang zum Kauf
+    audioTone(1);
+    checkRankUp();
+    if (peelerLv >= 5 && potatoActive) completePotatoPenalty(true);
 }
 // Per-frame event step: enter/inside/flee walk targets and resolve.
 // Wiederkehrendes Telefon-Side-Event: ein Bewohner an der Anmeldung
@@ -1106,6 +1385,7 @@ static void updateSynagogueEvent(float dt, float elapsed) {
     repellingNow = false;
     if (synCallCooldown > 0.0f) synCallCooldown -= dt;
     if (!synActive) {
+        if (comicActive) return;  // Codebeutel laeuft: Alarm wartet
         synNextIn -= dt;
         if (synNextIn <= 0.0f) {
             // Ruhige Verteilung: kein Alarm ueber einem offenen
@@ -1116,7 +1396,15 @@ static void updateSynagogueEvent(float dt, float elapsed) {
         return;
     }
     synEventTimer += dt;
-    if (synEventTimer >= 90.0f) { synTimeout(); return; }
+    if (eisencodeActive) {
+        eisencodeTimer -= dt;
+        if (eisencodeTimer <= 0.0f) {
+            eisencodeTimer = 0.0f;
+            if (synInsideCount() > 0) startCodebeutel();
+            else { eisencodeActive = false; synResolve(); }
+            return;
+        }
+    } else if (synEventTimer >= 90.0f) { synTimeout(); return; }
     bool anyLeft = false;
     for (int i = 0; i < 3; i++) {
         SynIntruder *s = &synIntruders[i];
@@ -1170,6 +1458,11 @@ static void runSynagogueSelfTest() {
     printf("synagogue_event_test entered=3 repelled=%d reward_geld=%d ruf_delta=%d ruf_after=%d cpu_boxes=%d npcs=%d\n",
            fled ? 3 : 0, fled ? kSynRewardGeld : 0,
            fled ? kSynRewardRuf : 0, rufAfter, numCpuBoxes, numNpcs);
+    printf("eisencode_checks roll49=%d roll50=%d chance=%d sek=%.0f bonus=%d/%d strafe=%d/%d\n",
+           eisencodeRollOk(49) ? 1 : 0, eisencodeRollOk(50) ? 1 : 0,
+           cfgEisencodeChance, (double)cfgEisencodeSek,
+           cfgEisencodeBonusGeld, cfgEisencodeBonusRuf,
+           cfgEisencodeStrafeGeld, cfgEisencodeStrafeRuf);
     fflush(stdout);
 }
 static int residentCount() {
@@ -1862,6 +2155,13 @@ static void runTaxAudit() {
     }
     if (done > 0 && offen == 0 && fehler == 0) rufDelta = 2;
     ruf = clampRufVal(ruf + rufDelta);
+    // Landkreis-Schal-Pflicht: Ruf unter der Schwelle oder Tageskreis
+    // bei weniger als 3/6 erledigten Stationen am Wochenende.
+    pendingPotato = !potatoActive
+        && (ruf < cfgPotatoRufSchwelle || tagesCount < 3);
+    if (pendingPotato)
+        printf("potato penalty pending ruf=%d tages=%d week=%d\n",
+               ruf, tagesCount, weekNumber);
     mustHireCaregiver = (offen + fehler > 0) && caregiverHiredCount() == 0;
     taxDlgFine = fine; taxDlgRuf = rufDelta;
     taxDlgOffen = offen; taxDlgFehler = fehler;
@@ -1870,9 +2170,10 @@ static void runTaxAudit() {
     snprintf(l2, sizeof(l2), "OFFEN %d FEHLERHAFT %d OK %d", offen, fehler, done);
     snprintf(l3, sizeof(l3), "BUSSE %d EUR RUF %d", fine, rufDelta);
     showMsg(l1, l2, l3,
-            mustHireCaregiver ? "PFLICHT: BETREUER EINSTELLEN (L2)"
+            pendingPotato ? "PFLICHT: KARTOFFELN SCHAELEN (KUECHE)"
+            : (mustHireCaregiver ? "PFLICHT: BETREUER EINSTELLEN (L2)"
             : (fine > 0 ? "STRAFEN MIT START ZAHLEN"
-                        : "ALLES ERLEDIGT - GUT"),
+                        : "ALLES ERLEDIGT - GUT")),
             fine > 0 ? 255 : 120, fine > 0 ? 120 : 255, 80, 0.0f, true);
     modalKind = MODAL_TAX;
     printf("tax audit week=%d done=%d offen=%d fehler=%d busse=%d ruf_delta=%d must_hire=%d\n",
@@ -1901,6 +2202,7 @@ static void confirmTaxAudit() {
     // sonst die eingereihte Hinweiszeile (z. B. Synagogen-Alarm).
     if (complaintCount > 0) openComplaintBanner();
     else flushPending();
+    if (pendingPotato) assignPotatoPenalty();
 }
 // Per-frame tax systems: paper work, slow income, neglected-care errors.
 static void updateTaxSystems(float dt) {
@@ -2040,6 +2342,10 @@ static void runTaxSelfTest() {
            errOk ? 1 : 0, weekFine);
     printf("week_test accelerated done=%d offen=1 fehler=0 busse=%d cpu_boxes=%d npcs=%d\n",
            statusA == PAPER_DONE ? 1 : 0, weekFine, numCpuBoxes, numNpcs);
+    printf("potato_checks lv0=%.2f lv1=%.2f lv3=%.2f range=%d..%d cent=%d ruf_schwelle=%d\n",
+           (double)potatoSecondsForLv(0), (double)potatoSecondsForLv(1),
+           (double)potatoSecondsForLv(3), cfgPotatoMin, cfgPotatoMax,
+           cfgPotatoLohnCent, cfgPotatoRufSchwelle);
     fflush(stdout);
 }
 
@@ -2079,6 +2385,16 @@ static void saveCheckpoint() {
     checkpoint.weaponSlot = equippedSlot;
     checkpoint.hasMesser = hasMesser;
     checkpoint.hasSchlaeger = hasSchlaeger;
+    checkpoint.peelerLv = peelerLv;
+    checkpoint.potatoActive = potatoActive;
+    checkpoint.potatoTotal = potatoTotal;
+    checkpoint.potatoPeeled = potatoPeeled;
+    checkpoint.potatoProg = potatoProg;
+    checkpoint.potatoAutoT = potatoAutoT;
+    checkpoint.synTriggerCount = synTriggerCount;
+    checkpoint.triggersSinceVip = triggersSinceVip;
+    checkpoint.eisencodeActive = eisencodeActive;
+    checkpoint.eisencodeTimer = eisencodeTimer;
 }
 
 static void loadCheckpoint() {
@@ -2128,6 +2444,21 @@ static void loadCheckpoint() {
     goalIdx = checkpoint.goalIdx;
     goalTimeLeft = checkpoint.goalTimeLeft > 0.0f
         ? checkpoint.goalTimeLeft : cfgGoalSeconds;
+    peelerLv = checkpoint.peelerLv;
+    if (peelerLv < 0) peelerLv = 0;
+    if (peelerLv > 5) peelerLv = 5;
+    potatoActive = checkpoint.potatoActive;
+    potatoTotal = checkpoint.potatoTotal;
+    potatoPeeled = checkpoint.potatoPeeled;
+    potatoProg = checkpoint.potatoProg;
+    potatoAutoT = checkpoint.potatoAutoT;
+    potatoChannel = false;
+    potatoHeld = false;
+    if (potatoPeeled > potatoTotal) potatoPeeled = potatoTotal;
+    synTriggerCount = checkpoint.synTriggerCount;
+    triggersSinceVip = checkpoint.triggersSinceVip;
+    eisencodeActive = checkpoint.eisencodeActive;
+    eisencodeTimer = checkpoint.eisencodeTimer;
     storyChapter = checkpoint.storyChapter;
     if (storyChapter < 0) storyChapter = 0;
     if (storyChapter > 6) storyChapter = 6;
@@ -4113,7 +4444,12 @@ static const char *kLuaBuiltin =
     "dorf_essen=12,dorf_sprit=18,preis_messer=25,preis_schlaeger=40,dorf_liefer_reinigung=20,dorf_liefer_werkzeug=28,"
     "dorf_liefer_kueche=16,dorf_liefer_fahrzeug=24,"
     "upgrade_betten=45,upgrade_tempo=55,upgrade_bot=80,upgrade_qualitaet=65,"
-    "telefon_erster_anruf=60,telefon_wiederholung=240}\n"
+    "telefon_erster_anruf=60,telefon_wiederholung=240,"
+    "kartoffel_min=22,kartoffel_max=38,kartoffel_sek=4.5,kartoffel_lohn_cent=3,"
+    "kartoffel_ruf_schwelle=55,kartoffel_lv1=45,kartoffel_lv2=95,kartoffel_lv3=190,"
+    "kartoffel_lv4=360,kartoffel_lv5=650,eisencode_chance=50,eisencode_sek=300,"
+    "eisencode_bonus_geld=35,eisencode_bonus_ruf=6,eisencode_strafe_geld=30,"
+    "eisencode_strafe_ruf=10}\n"
     "STORY={{titel='ANKOMMEN'},{titel='PAPIERE UND BETREUER'},"
     "{titel='DORF VERSORGEN'},{titel='HEIM AUSBAUEN'},"
     "{titel='SYNAGOGE SICHERN'},{titel='STEUERWOCHE BESTEHEN'}}\n"
@@ -4218,6 +4554,23 @@ static void luaReadCfg(void) {
     upgCost[3] = (int)luaCfgNum("upgrade_qualitaet", 0, 100000, upgCost[3]);
     phoneNextAt = (float)luaCfgNum("telefon_erster_anruf", 1, 3600, phoneNextAt);
     phoneRepeatS = (float)luaCfgNum("telefon_wiederholung", 5, 3600, phoneRepeatS);
+    cfgPotatoMin = (int)luaCfgNum("kartoffel_min", 1, 200, cfgPotatoMin);
+    cfgPotatoMax = (int)luaCfgNum("kartoffel_max", cfgPotatoMin, 200, cfgPotatoMax);
+    if (cfgPotatoMax < cfgPotatoMin) cfgPotatoMax = cfgPotatoMin;
+    cfgPotatoSek = (float)luaCfgNum("kartoffel_sek", 0.5, 60, cfgPotatoSek);
+    cfgPotatoLohnCent = (int)luaCfgNum("kartoffel_lohn_cent", 0, 99, cfgPotatoLohnCent);
+    cfgPotatoRufSchwelle = (int)luaCfgNum("kartoffel_ruf_schwelle", 0, 100, cfgPotatoRufSchwelle);
+    cfgPeelerCost[0] = (int)luaCfgNum("kartoffel_lv1", 0, 100000, cfgPeelerCost[0]);
+    cfgPeelerCost[1] = (int)luaCfgNum("kartoffel_lv2", 0, 100000, cfgPeelerCost[1]);
+    cfgPeelerCost[2] = (int)luaCfgNum("kartoffel_lv3", 0, 100000, cfgPeelerCost[2]);
+    cfgPeelerCost[3] = (int)luaCfgNum("kartoffel_lv4", 0, 100000, cfgPeelerCost[3]);
+    cfgPeelerCost[4] = (int)luaCfgNum("kartoffel_lv5", 0, 100000, cfgPeelerCost[4]);
+    cfgEisencodeChance = (int)luaCfgNum("eisencode_chance", 0, 100, cfgEisencodeChance);
+    cfgEisencodeSek = (float)luaCfgNum("eisencode_sek", 30, 1800, cfgEisencodeSek);
+    cfgEisencodeBonusGeld = (int)luaCfgNum("eisencode_bonus_geld", 0, 100000, cfgEisencodeBonusGeld);
+    cfgEisencodeBonusRuf = (int)luaCfgNum("eisencode_bonus_ruf", 0, 1000, cfgEisencodeBonusRuf);
+    cfgEisencodeStrafeGeld = (int)luaCfgNum("eisencode_strafe_geld", 0, 100000, cfgEisencodeStrafeGeld);
+    cfgEisencodeStrafeRuf = (int)luaCfgNum("eisencode_strafe_ruf", 0, 1000, cfgEisencodeStrafeRuf);
     lua_getfield(luaState, -1, "bankkredit_an");
     if (lua_isboolean(luaState, -1)) cfgBankCreditEnabled = lua_toboolean(luaState, -1) != 0;
     lua_pop(luaState, 1);
@@ -4879,6 +5232,7 @@ static void updateGame(float dt, float elapsed) {
     gameClock += dt;
     if (gainTtl > 0.0f) gainTtl -= dt;
     if (upgArmT > 0.0f) upgArmT -= dt;
+    if (peelerArmT > 0.0f) peelerArmT -= dt;
     if (msgModal) {
         hideViewModels();
         if (modalKind == MODAL_TAX) {
@@ -4925,6 +5279,8 @@ static void updateGame(float dt, float elapsed) {
     updateTaxWeek(dt);
     if (!msgModal) updateTaxSystems(dt);
     updateSynagogueEvent(dt, elapsed);
+    updateCodebeutel(dt);
+    updatePotatoAuto(dt);
     updatePhoneEvent(dt, elapsed);
     // Reload runs down in the background while playing.
     if (reloading) {
@@ -4969,7 +5325,8 @@ static void updateGame(float dt, float elapsed) {
     float len = sqrtf(fwd * fwd + strafe * strafe);
     if (len > 1.0f) { fwd /= len; strafe /= len; len = 1.0f; }
     // Papers and station channels bind the player: no walking meanwhile.
-    if (paperChannelNpc >= 0 || tagesChannel >= 0) {
+    if (paperChannelNpc >= 0 || tagesChannel >= 0 || potatoChannel
+        || comicActive) {
         fwd = 0.0f; strafe = 0.0f; len = 0.0f;
     }
     {   // Onboarding-Stufe 1: erster Weg vom Startpunkt
@@ -4988,7 +5345,8 @@ static void updateGame(float dt, float elapsed) {
             if (l3HeldT > 0.0f && l3HeldT < 0.30f) camToggled = true;
             l3HeldT = 0.0f;
         }
-        if (camToggled && !drivingBulli && paperChannelNpc < 0 && tagesChannel < 0) {
+        if (camToggled && !drivingBulli && paperChannelNpc < 0 && tagesChannel < 0
+            && !potatoChannel && !comicActive) {
             thirdPerson = !thirdPerson;
             printf("camera thirdperson=%d yaw=%.2f\n",
                    thirdPerson ? 1 : 0, playerYaw);
@@ -5098,6 +5456,7 @@ static void updateGame(float dt, float elapsed) {
 
     // --- weapon rules: aim warning, shot result, disarm, litter ---
     aiming = equippedSlot == 3 && playerHasWeapon && paperChannelNpc < 0 && tagesChannel < 0
+          && !potatoChannel && !comicActive
           && (buttons & (uint32)sk::PADR1);
     {
         float aimTgt = aiming ? 1.0f : 0.0f;
@@ -5134,7 +5493,8 @@ static void updateGame(float dt, float elapsed) {
         atUpgSpot = (ux * ux + uy * uy < 7.8f) || (vx * vx + vy * vy < 7.8f);
     }
     if (!drivingBulli && bulliToggleGuard == 0 && (pressed & (uint32)sk::PADTRIANGLE)
-        && paperChannelNpc < 0 && tagesChannel < 0) {
+        && paperChannelNpc < 0 && tagesChannel < 0 && !potatoChannel
+        && !comicActive) {
         float bdx = playerX - bulliX, bdy = playerY - bulliY;
         if (bdx * bdx + bdy * bdy < 12.25f) {
             drivingBulli = true;
@@ -5154,6 +5514,13 @@ static void updateGame(float dt, float elapsed) {
             upgSel = (upgSel + 1) % 4;
             upgArmT = 5.0f;
             showUpgradeInfo();
+        } else if (nearKitchenSpot()) {
+            if (peelerLv >= 5) {
+                showMsg("SCHALER MAX LV5", "", "", "", 255, 200, 80, 2.5f, false);
+            } else {
+                peelerArmT = 5.0f;
+                showPeelerInfo();
+            }
         } else if (equippedSlot == 3 && playerHasWeapon && !reloading && playerAmmo < kMagSize) {
             startReload(playerAmmo == 0);
         } else if (playerHasWeapon && equippedSlot != 3) {
@@ -5164,7 +5531,8 @@ static void updateGame(float dt, float elapsed) {
     if (!drivingBulli && (pressed & (uint32)sk::PADR2)) {
         // Schuss nur mit gehaltenem R1 (Zielen) - nie aus Versehen, nie
         // waehrend eines Papier-/Stations-Kanals.
-        if (paperChannelNpc >= 0 || tagesChannel >= 0) {
+        if (paperChannelNpc >= 0 || tagesChannel >= 0 || potatoChannel
+            || comicActive) {
             showMsg("KANAL LAEUFT", "R2 GESPERRT", "", "",
                     255, 200, 80, 1.6f, false);
         } else if (equippedSlot < 3) {
@@ -5322,7 +5690,8 @@ static void updateGame(float dt, float elapsed) {
         }
     }
     if (!drivingBulli && synActive && (buttons & (uint32)sk::PADSQUARE)
-        && paperChannelNpc < 0 && tagesChannel < 0) {
+        && paperChannelNpc < 0 && tagesChannel < 0 && !potatoChannel
+        && !comicActive) {
         for (int si = 0; si < 3; si++) {
             SynIntruder *s = &synIntruders[si];
             if (s->state != SYN_IN && s->state != SYN_ENTER) continue;
@@ -5334,6 +5703,26 @@ static void updateGame(float dt, float elapsed) {
                 if (s->scare > 100.0f) s->scare = 100.0f;
                 repellingNow = true;
             }
+        }
+    }
+    // Kartoffel-Pflicht: VIERECK an der Kuechentheke halten. Der Kanal
+    // bindet wie eine Station; Loslassen pausiert die aktuelle
+    // Kartoffel (Fortschritt bleibt gespeichert).
+    potatoHeld = false;
+    potatoChannel = false;
+    if (potatoActive && !comicActive && !drivingBulli
+        && paperChannelNpc < 0 && tagesChannel < 0
+        && (buttons & (uint32)sk::PADSQUARE) && nearKitchenSpot()) {
+        potatoChannel = true;
+        potatoHeld = true;
+        potatoProg += dt / potatoSecondsForLv(peelerLv);
+        if (potatoProg >= 1.0f) {
+            potatoProg = 0.0f;
+            potatoPeeled++;
+            printf("potato peeled %d/%d lv=%d\n", potatoPeeled, potatoTotal, peelerLv);
+            fflush(stdout);
+            audioTone(0);
+            if (potatoPeeled >= potatoTotal) completePotatoPenalty(false);
         }
     }
     // Security-Ruf auf SELECT (L1 gehoert dem Betreuer). Kanal sperrt.
@@ -5580,6 +5969,12 @@ static void updateGame(float dt, float elapsed) {
             crossUsed = true;
         }
     }
+    if (!crossUsed && !drivingBulli && (pressed & (uint32)sk::PADCROSS)
+        && peelerArmT > 0.0f && nearKitchenSpot()
+        && paperChannelNpc < 0 && tagesChannel < 0 && !potatoChannel) {
+        buyPeeler();
+        crossUsed = true;
+    }
     // --- Tageskreis-Stationen: KREUZ startet den 1,2-s-Kanal ---
     nearStation = -1;
     {
@@ -5590,7 +5985,8 @@ static void updateGame(float dt, float elapsed) {
             if (d < bestD) { bestD = d; nearStation = si; }
         }
         if (!crossUsed && !drivingBulli && nearStation >= 0 && paperChannelNpc < 0
-            && tagesChannel < 0 && (pressed & (uint32)sk::PADCROSS)) {
+            && tagesChannel < 0 && !potatoChannel && !comicActive
+            && (pressed & (uint32)sk::PADCROSS)) {
             crossUsed = true; // dieser Druck gehoert der Station allein
             if (tagesDone[nearStation]) {
                 showMsg(kTagesName[nearStation], "HEUTE SCHON ERLEDIGT",
@@ -5645,7 +6041,7 @@ static void updateGame(float dt, float elapsed) {
         else {
             dx = playerX - 8.0f; dy = playerY - 4.6f; // Kuechentheke (Essen)
             d = sqrtf(dx * dx + dy * dy);
-            if (d < 3.0f && villageDeliverKueche()) squareUsed = true;
+            if (d < 3.0f && !potatoHeld && villageDeliverKueche()) squareUsed = true;
             else {
                 dx = playerX + 19.5f; dy = playerY + 9.0f; // Parkplatz-Auto West
                 d = sqrtf(dx * dx + dy * dy);
@@ -5804,14 +6200,42 @@ static void updateGame(float dt, float elapsed) {
         }
         if (nd < 2.4f) {
             char hb[56];
-            snprintf(hb, sizeof(hb), "QUADRAT HALTEN: VERTREIBEN %d%%",
-                     (int)synMaxScare());
+            if (eisencodeActive) {
+                int es = (int)(eisencodeTimer + 0.999f);
+                snprintf(hb, sizeof(hb), "EISENCODE %d:%02d QUADRAT %d%%",
+                         es / 60, es % 60, (int)synMaxScare());
+            } else {
+                snprintf(hb, sizeof(hb), "QUADRAT HALTEN: VERTREIBEN %d%%",
+                         (int)synMaxScare());
+            }
             strcpy(hintText, hb);
         } else if (!hasBroom || !hasGarlic) {
             strcpy(hintText, "BESEN+KNOBLAUCH HOLEN - SELECT=SECURITY");
+        } else if (eisencodeActive) {
+            char hb[56];
+            int es = (int)(eisencodeTimer + 0.999f);
+            snprintf(hb, sizeof(hb), "EISENCODE %d:%02d - ZUR SYNAGOGE",
+                     es / 60, es % 60);
+            strcpy(hintText, hb);
         } else {
             strcpy(hintText, "SYNAGOGE: QUADRAT HALTEN SELECT=RUF");
         }
+    }
+    else if (comicActive)
+        strcpy(hintText, "CODEBEUTEL - KURZ WARTEN");
+    else if (peelerArmT > 0.0f && nearKitchenSpot())
+        strcpy(hintText, "KREUZ: SCHALER KAUFEN");
+    else if (potatoActive && nearKitchenSpot()) {
+        char hb[56];
+        snprintf(hb, sizeof(hb), "KARTOFFELN %d/%d VIERECK HALTEN",
+                 potatoPeeled, potatoTotal);
+        strcpy(hintText, hb);
+    }
+    else if (potatoActive) {
+        char hb[56];
+        snprintf(hb, sizeof(hb), "PFLICHT: KARTOFFELN KUECHE %d/%d",
+                 potatoPeeled, potatoTotal);
+        strcpy(hintText, hb);
     }
     else if (paperChannelNpc >= 0)
         strcpy(hintText, "PAPIERE LAEUFT - KREIS=ABBRECHEN");
@@ -7812,9 +8236,11 @@ static void drawHud(qword_t **q) {
             if (r->kind == NPC_RESIDENT && r->joined
                 && r->paperStatus != PAPER_DONE) papOffen++;
         }
-        bool extra = synActive || complaintCount > 0 || penSum > 0
+        bool potatoLine = potatoActive;
+        bool extra = synActive || potatoLine || complaintCount > 0 || penSum > 0
                   || mustHireCaregiver;
         float tlh = extra ? 114.0f : 97.0f;
+        if (synActive && potatoLine) tlh = 131.0f;
         emitGlassPanel(q, 10.0f, 10.0f, 206.0f, tlh, 110, 200, 190);
         snprintf(tbuf, sizeof(tbuf), "Tag %d/6", tagesCount);
         float tw = drawUiText(q, 18.0f, 16.0f, tbuf, 235, 240, 245, 1.0f);
@@ -7848,9 +8274,16 @@ static void drawHud(qword_t **q) {
         }
         drawUiTextFit(q, 18.0f, 79.0f, tbuf, 140, 255, 170, 190.0f, 1.0f);
         if (extra) {
-            if (synActive) {
+            if (eisencodeActive) {
+                int es = (int)(eisencodeTimer + 0.999f);
+                snprintf(tbuf, sizeof(tbuf), "Eisencode %d:%02d . Synagoge %d",
+                         es / 60, es % 60, synInsideCount());
+            } else if (synActive) {
                 snprintf(tbuf, sizeof(tbuf), "Synagoge %d . %d%%",
                          synInsideCount(), (int)synMaxScare());
+            } else if (potatoLine) {
+                snprintf(tbuf, sizeof(tbuf), "Kartoffeln %d/%d . Lohn 0,%02d EUR",
+                         potatoPeeled, potatoTotal, cfgPotatoLohnCent);
             } else if (complaintCount > 0) {
                 snprintf(tbuf, sizeof(tbuf), "Fehler offen %d", complaintCount);
             } else if (mustHireCaregiver) {
@@ -7859,11 +8292,20 @@ static void drawHud(qword_t **q) {
                 snprintf(tbuf, sizeof(tbuf), "Strafen %d EUR . Start=Zahl", penSum);
             }
             int er = 255, eg = 110, eb = 80;
-            if (mustHireCaregiver && !synActive && complaintCount == 0) {
+            if (potatoLine && !synActive) { er = 255; eg = 200; eb = 90; }
+            if (eisencodeActive && eisencodeTimer < 30.0f
+                && ((int)(eisencodeTimer * 2.0f) & 1) == 0) {
+                er = 255; eg = 70; eb = 60;
+            } else if (mustHireCaregiver && !synActive && complaintCount == 0) {
                 bool blink = ((int)(weekTimeLeft * 2.0f) & 1) == 0;
                 er = blink ? 255 : 160; eg = blink ? 80 : 60; eb = 60;
             }
             drawUiTextFit(q, 18.0f, 100.0f, tbuf, er, eg, eb, 190.0f, 1.0f);
+            if (synActive && potatoLine) {
+                snprintf(tbuf, sizeof(tbuf), "Kartoffeln %d/%d . Lohn 0,%02d EUR",
+                         potatoPeeled, potatoTotal, cfgPotatoLohnCent);
+                drawUiTextFit(q, 18.0f, 121.0f, tbuf, 255, 200, 90, 190.0f, 1.0f);
+            }
         }
         // Geld-/Ruf-/Uhr-Kapsel oben rechts.
         emitGlassPanel(q, 452.0f, 10.0f, 178.0f, 56.0f, 120, 220, 150);
@@ -7909,9 +8351,10 @@ static void drawHud(qword_t **q) {
         drawUiText(q, 108.0f, 395.0f, "Sprint", 170, 230, 255, 0.75f);
     }
     // Kanal-Fortschrittsbalken (Station/Papiere), ueber der Pille.
-    if (gameState == GS_PLAY && !pauseOpen && (tagesChannel >= 0 || paperChannelNpc >= 0)) {
-        float prog = tagesChannel >= 0 ? tagesProg
-                     : npcs[paperChannelNpc].paperProg / 100.0f;
+    if (gameState == GS_PLAY && !pauseOpen && (tagesChannel >= 0 || paperChannelNpc >= 0 || potatoChannel)) {
+        float prog = potatoChannel ? potatoProg
+                     : (tagesChannel >= 0 ? tagesProg
+                        : npcs[paperChannelNpc].paperProg / 100.0f);
         if (prog < 0.0f) prog = 0.0f;
         if (prog > 1.0f) prog = 1.0f;
         float bw2 = 220.0f;
@@ -7919,6 +8362,47 @@ static void drawHud(qword_t **q) {
         if (prog > 0.0f)
             emitScreenQuad(q, 320.0f - bw2 * 0.5f, 398.0f, bw2 * prog, 10.0f,
                            120, 255, 140);
+        if (potatoChannel) {
+            char pb[40];
+            snprintf(pb, sizeof(pb), "Kartoffeln %d/%d", potatoPeeled, potatoTotal);
+            float pw3 = uiTextWidth(pb, 0.9f);
+            drawUiText(q, 320.0f - pw3 * 0.5f, 380.0f, pb, 255, 200, 90, 0.9f);
+        }
+    }
+    // Codebeutel-Comic: Phase 1 Sack, Phase 2 Code-Regen, Phase 3
+    // Reaktion. Reine HUD-Zeichnung; die Welt laeuft weiter.
+    if (comicActive && gameState == GS_PLAY && !pauseOpen) {
+        if (comicPhase == 1) {
+            emitScreenQuad(q, 255.0f, 110.0f, 130.0f, 95.0f, 38, 32, 40);
+            drawUiTextFit(q, 258.0f, 118.0f, "HERR EISENCODE", 190, 160, 255, 124.0f, 0.9f);
+            drawUiTextFit(q, 258.0f, 140.0f, "CODE-BEUTEL", 255, 210, 90, 124.0f, 1.4f);
+            drawUiTextFit(q, 258.0f, 172.0f, "UEBER DEINEN KOPF ...", 240, 240, 240, 124.0f, 0.8f);
+        } else if (comicPhase == 2) {
+            emitScreenQuad(q, 270.0f, 18.0f, 100.0f, 55.0f, 38, 32, 40);
+            drawUiTextFit(q, 274.0f, 26.0f, "CODEBEUTEL", 255, 210, 90, 92.0f, 0.9f);
+            static const char *snip[8] = {"01", "10", "<>", "</>", "//", "==", "::", "++"};
+            for (int i = 0; i < 28; i++) {
+                float sx = (float)((i * 97 + 13) % 620) + 10.0f;
+                float spd = 55.0f + (float)((i * 37) % 75);
+                float sy = (float)((i * 61) % 430) + comicTimer * spd;
+                while (sy > 440.0f) sy -= 440.0f;
+                bool gold = (i & 1) != 0;
+                drawUiText(q, sx, sy, snip[i & 7],
+                           gold ? 255 : 80, gold ? 210 : 255, gold ? 90 : 140, 0.85f);
+            }
+        } else {
+            float bw3 = 360.0f, bh3 = 92.0f;
+            float bx3 = 320.0f - bw3 * 0.5f, by3 = 150.0f;
+            emitGlassPanel(q, bx3, by3, bw3, bh3, 255, 190, 80);
+            drawUiTextFit(q, bx3 + 12.0f, by3 + 10.0f, "CODE IM GESICHT!",
+                          255, 210, 90, bw3 - 24.0f, 1.2f);
+            char cb[56];
+            snprintf(cb, sizeof(cb), "-%d EUR/CREDIT . RUF -%d",
+                     cfgEisencodeStrafeGeld, cfgEisencodeStrafeRuf);
+            drawUiTextFit(q, bx3 + 12.0f, by3 + 38.0f, cb, 255, 170, 90, bw3 - 24.0f, 1.0f);
+            drawUiTextFit(q, bx3 + 12.0f, by3 + 60.0f, "ABGEBUCHT - WEITER GEHTS",
+                          200, 220, 255, bw3 - 24.0f, 0.85f);
+        }
     }
     if (aiming && playerHasWeapon) {
         int cr = aimTargetIdx >= 0 ? 255 : 240;
@@ -8005,8 +8489,8 @@ static void drawHud(qword_t **q) {
                           missionDone[mi] ? 140 : 200, pw2 - 40.0f, 1.0f);
             oy += 17.0f;
         }
-        snprintf(tbuf, sizeof(tbuf), "Upgrades: Betten %d . Tempo %d . Bot %d . Qual %d",
-                 upBettenLv, upTempoLv, upBotLv, upQualLv);
+        snprintf(tbuf, sizeof(tbuf), "Upgrades: Betten %d . Tempo %d . Bot %d . Qual %d . Schaler %d/5",
+                 upBettenLv, upTempoLv, upBotLv, upQualLv, peelerLv);
         drawUiTextFit(q, px2 + 16.0f, oy, tbuf, 170, 230, 255, pw2 - 32.0f, 1.0f);
         oy += 20.0f;
         snprintf(tbuf, sizeof(tbuf), "Vorrat R%d E%d W%d S%d . Besen %s . Knoblauch %s",
