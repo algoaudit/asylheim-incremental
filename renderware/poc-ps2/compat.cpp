@@ -110,11 +110,15 @@ void
 sceGsResetGraph(int channel, int inter, int mode, int ff)
 {
     (void)channel;
-    // Full ps2sdk display init first (programs CRTC registers),
-    // then apply librw's requested mode. librw overwrites the
-    // framebuffer/display registers itself afterwards.
-    graph_initialize(0, 640, 448, 0, 0, 0);
+    // Order matters: graph_set_mode records the mode and resets the
+    // GS; graph_initialize then programs the CRTC registers for that
+    // mode. The reverse order would wipe the CRTC programming again.
+    // librw overwrites framebuffer/display registers itself afterwards.
     graph_set_mode(inter, mode, ff, ff);
+    graph_initialize(0, 640, 448, 0, 0, 0);
+    // Belt and braces: force SMODE2 interlace/field bits directly
+    // (MODE bits stay 0 = NTSC, matching librw's VIDEOMODE).
+    *GS_REG_SMODE2 = GS_SET_SMODE2(inter ? 1 : 0, ff ? 1 : 0, 0);
 }
 
 void
@@ -145,7 +149,8 @@ sceGsSyncV(int channel)
     static bool printed = false;
     volatile unsigned long *csr = GS_REG_CSR;
     if (!printed) {
-        printf("SyncV first CSR=%08x\n", (unsigned int)*csr);
+        printf("SyncV first CSR=%08x SMODE2=%08x\n",
+               (unsigned int)*csr, (unsigned int)*GS_REG_SMODE2);
         printed = true;
     }
     for (long i = 0; i < 5000000L; i++) {
