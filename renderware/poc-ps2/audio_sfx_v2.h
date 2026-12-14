@@ -1,0 +1,566 @@
+/*
+ * audio_sfx_v2.h
+ * Synthesen fuer 22050 Hz, 16 Bit, Mono (PS2-Audioformat).
+ * Alle Klaenge entstehen samplesgenau aus Phasenakkumulatoren,
+ * Huellkurven und gefiltertem Rauschen. Keine Wellenform-Tabellen,
+ * nur winzige Konstantentabellen fuer die Hintergrund-Akkorde.
+ *
+ * renderToneV2(kind, buf, maxSamples, bgPhase, bgStep)
+ *   kind: siehe SFX_-Konstanten (0..12). Unbekannte Werte -> Klick.
+ *   buf/maxSamples: Zielpuffer, hoechstens 8192 Samples je Aufruf.
+ *   Rueckgabe: Anzahl geschriebener Samples (0 bei NULL/Leer).
+ *
+ * Schleifenklang SFX_BG (Hintergrundmusik, 16 Schritte zu je
+ * 8192 Samples = 0,37 s, Akkordwechsel alle 4 Schritte):
+ *   *bgPhase haelt die Masterphase (Radiant, ein Umlauf je Schritt).
+ *   Alle Tonfrequenzen sind ganzzahlige Vielfache der Rasterfrequenz
+ *   22050/8192 Hz, daher ist der Phasenverlauf ueber Schrittgrenzen
+ *   hinweg stetig. Akkordwechsel werden ueber die ersten 512 Samples
+ *   des neuen Akkords weich ueberblendet (512-Sample-Kreuzblende).
+ *   *bgStep zaehlt die Schritte und wird vom Aufrufer gepflegt
+ *   (Start: *bgPhase = 0, *bgStep = 0); beide Zeiger duerfen NULL
+ *   sein, dann gilt der Startzustand. Kleinere maxSamples sind
+ *   zulaessig: Phase und Schritt werden exakt weitergeschrieben.
+ *
+ * Schleifenbaustein SFX_ENGINE (Motor, 8192 Samples je Aufruf):
+ *   nutzt dieselbe Masterphase *bgPhase (Frequenzraster k*22050/8192
+ *   mit k = 20, 40, 60, 80, 100), daher lueckenlos wiederholbar,
+ *   auch als einzelner Puffer ohne Phasenfortschreibung.
+ *
+ * Einmal-Klaenge (0,1,2,4,5,6,7,8,9,10,12) beginnen und enden mit
+ * Nullpegel (Anstiegsrampe + 1024-Sample-Ausklang), damit keine
+ * Spruenge entstehen. SFX_STEP nutzt einen vorhandenen *bgStep zur
+ * Abwechslung zweier Schrittvarianten und schreibt ihn um 1 fort.
+ *
+ * Pegel: Jede Stimme ist konstruktiv auf < 28000 begrenzt ausgelegt;
+ * zusaetzlich harte Begrenzung auf +-28000 in sfxV2Clamp().
+ * Nur sinf() aus math.h wird benoetigt (wie im Bestand).
+ */
+#ifndef AUDIO_SFX_V2_H
+#define AUDIO_SFX_V2_H
+
+#include <math.h>
+
+#define SFX_CLICK   0
+#define SFX_EVENT   1
+#define SFX_WARN    2
+#define SFX_BG      3
+#define SFX_PHONE   4
+#define SFX_STEP    5
+#define SFX_CASH    6
+#define SFX_UPGRADE 7
+#define SFX_HORN    8
+#define SFX_STAMP   9
+#define SFX_SIREN   10
+#define SFX_ENGINE  11
+#define SFX_DOOR    12
+
+/* Harte Pegelbegrenzung +-28000 (16-Bit-Sicherheit, kein Uebersteuern). */
+static short sfxV2Clamp(float v)
+{
+    if (v > 28000.0f) v = 28000.0f;
+    else if (v < -28000.0f) v = -28000.0f;
+    return (short)v;
+}
+
+/* Deterministischer Rauschgenerator (LCG), Rueckgabe in [-1, +1]. */
+static float sfxV2Noise(unsigned int *state)
+{
+    *state = (*state) * 1103515245u + 12345u;
+    return (float)((*state >> 16) & 0x7fffu) * (1.0f / 16383.5f) - 1.0f;
+}
+
+/* Glatte Rampe 0..1 (Smoothstep), Eingabe wird begrenzt. */
+static float sfxV2Smooth(float x)
+{
+    if (x < 0.0f) x = 0.0f;
+    else if (x > 1.0f) x = 1.0f;
+    return x * x * (3.0f - 2.0f * x);
+}
+
+/* Ausklang auf Nullpegel in den letzten 1024 Samples (oder Pufferlaenge). */
+static float sfxV2Tail(int i, int n)
+{
+    int rl = 1024;
+    if (rl > n) rl = n;
+    if (rl <= 0) return 0.0f;
+    if (i < n - rl) return 1.0f;
+    return sfxV2Smooth((float)(n - 1 - i) / (float)rl);
+}
+
+/* Glocke: Grundton + teiltonreiche Obertoene 2.76f und 5.40f. */
+static float sfxV2Bell(float p, float a, float ap)
+{
+    return a * sinf(p)
+         + ap * (0.30f * sinf(2.76f * p) + 0.10f * sinf(5.40f * p));
+}
+
+/* Hupe-Teilton: Grundton mit fallenden Obertoenen (saegezahnnah). */
+static float sfxV2HornTone(float p)
+{
+    return 0.55f * sinf(p) + 0.28f * sinf(2.0f * p)
+         + 0.18f * sinf(3.0f * p) + 0.11f * sinf(4.0f * p);
+}
+
+/*
+ * Hintergrund-Akkordstimme zum Rasterwinkel th (0..2pi je Schritt).
+ * Bassk (idx 0) und vier Akkordtoene als ganzzahlige Rasterk.
+ * Reihenfolge: Am7 - Fmaj7 - Cmaj7 - G7 (warm, ruhig, Lo-Fi).
+ */
+static float sfxV2BgChord(int chord, float th)
+{
+    static const int subK[4] = {41, 32, 24, 36};
+    static const int toneK[4][4] = {
+        {82, 97, 122, 146},
+        {65, 82, 97, 122},
+        {61, 73, 92, 97},
+        {73, 92, 109, 130}
+    };
+    static const float toneW[4][4] = {
+        {0.30f, 0.26f, 0.26f, 0.16f},
+        {0.30f, 0.26f, 0.26f, 0.16f},
+        {0.30f, 0.26f, 0.26f, 0.20f},
+        {0.30f, 0.26f, 0.26f, 0.16f}
+    };
+    float sk = (float)subK[chord];
+    float v = 0.34f * (sinf(sk * th) + 0.30f * sinf(2.0f * sk * th));
+    int j;
+    for (j = 0; j < 4; j++) {
+        float k = (float)toneK[chord][j];
+        v += toneW[chord][j] * (sinf(k * th) + 0.28f * sinf(2.0f * k * th));
+    }
+    return v;
+}
+
+/*
+ * Ein Klang je Aufruf. Siehe Kopf zur Phasen- und Pegelfuehrung.
+ * Alle Frequenzen in Hz bei 22050 Hz Abtastrate.
+ */
+static int renderToneV2(int kind, short *buf, int maxSamples,
+                        float *bgPhase, int *bgStep)
+{
+    const float twoPi = 6.2831853f;
+    int n = 0;
+    int i;
+    if (!buf || maxSamples <= 0) return 0;
+    if (kind < 0 || kind > 12) kind = SFX_CLICK;
+
+    /* ---- Hintergrundmusik: 4-Akkord-Lo-Fi-Groove (E-Piano + Sub) ---- */
+    if (kind == SFX_BG) {
+        float th = bgPhase ? *bgPhase : 0.0f;
+        int step = bgStep ? *bgStep : 0;
+        float dTh = twoPi / 8192.0f;
+        int pos;
+        n = maxSamples;
+        if (n > 8192) n = 8192;
+        if (!(th >= 0.0f && th < twoPi)) th = 0.0f;
+        pos = (int)(th / dTh + 0.5f);
+        if (pos < 0 || pos >= 8192) pos = 0;
+        for (i = 0; i < n; i++) {
+            int s16 = step % 16;
+            int chord, sic;
+            float thi = (float)pos * dTh;
+            float cp, env, v;
+            if (s16 < 0) s16 += 16;
+            chord = s16 >> 2;
+            sic = s16 & 3;
+            cp = ((float)sic + thi / twoPi) * 0.25f;
+            env = 0.74f + 0.34f * (1.0f - cp) * (1.0f - cp);
+            v = sfxV2BgChord(chord, thi) * env;
+            if (sic == 0) {
+                float xf = thi / 0.3926991f;
+                if (xf < 1.0f) {
+                    float w = sfxV2Smooth(xf);
+                    float pv = sfxV2BgChord((chord + 3) & 3, thi) * 0.74f;
+                    v = pv + (v - pv) * w;
+                }
+            }
+            buf[i] = sfxV2Clamp(v * 5400.0f);
+            pos++;
+            if (pos >= 8192) { pos = 0; step++; }
+        }
+        if (bgPhase) *bgPhase = (float)pos * dTh;
+        if (bgStep) *bgStep = step;
+        return n;
+    }
+
+    /* ---- Motor: warmer 4-Zylinder-Puls, nahtlos wiederholbar ---- */
+    if (kind == SFX_ENGINE) {
+        float th = bgPhase ? *bgPhase : 0.0f;
+        float dTh = twoPi / 8192.0f;
+        int pos;
+        n = maxSamples;
+        if (n > 8192) n = 8192;
+        if (!(th >= 0.0f && th < twoPi)) th = 0.0f;
+        pos = (int)(th / dTh + 0.5f);
+        if (pos < 0 || pos >= 8192) pos = 0;
+        for (i = 0; i < n; i++) {
+            float thi = (float)pos * dTh;
+            float am = 0.84f + 0.16f * sinf(4.0f * thi);
+            float v = (0.50f * sinf(20.0f * thi) + 0.30f * sinf(40.0f * thi)
+                     + 0.17f * sinf(60.0f * thi) + 0.09f * sinf(80.0f * thi)
+                     + 0.05f * sinf(100.0f * thi)) * am;
+            buf[i] = sfxV2Clamp(v * 9500.0f);
+            pos++;
+            if (pos >= 8192) pos = 0;
+        }
+        if (bgPhase) *bgPhase = (float)pos * dTh;
+        return n;
+    }
+
+    /* ---- Klick: weicher Bedienungsklick (Tick + Koerper) ---- */
+    if (kind == SFX_CLICK) {
+        unsigned int seed = 1357911u;
+        float p = 0.0f;
+        float inc = twoPi * 1318.5f / 22050.0f;
+        float aB = 1.0f, aN = 1.0f, lp = 0.0f;
+        n = 1985;
+        if (n > maxSamples) n = maxSamples;
+        if (n > 8192) n = 8192;
+        for (i = 0; i < n; i++) {
+            float nz = sfxV2Noise(&seed);
+            float hp = nz - lp;
+            float atk, v;
+            lp += 0.50f * (nz - lp);
+            aB *= 0.9976f;
+            aN *= 0.9935f;
+            atk = i < 22 ? (float)i / 22.0f : 1.0f;
+            p += inc;
+            v = atk * (0.60f * sinf(p) * aB + 0.52f * lp * aN
+                     + 0.20f * hp * aN) * sfxV2Tail(i, n);
+            buf[i] = sfxV2Clamp(v * 15000.0f);
+        }
+        return n;
+    }
+
+    /* ---- Ereignis: heller Zwei-Ton-Glockenhinweis ---- */
+    if (kind == SFX_EVENT) {
+        float p1 = 0.0f, p2 = 0.0f;
+        float i1 = twoPi * 880.0f / 22050.0f;
+        float i2 = twoPi * 1318.5f / 22050.0f;
+        float a1 = 1.0f, a1p = 1.0f, a2 = 0.0f, a2p = 0.0f;
+        n = 7938;
+        if (n > maxSamples) n = maxSamples;
+        if (n > 8192) n = 8192;
+        for (i = 0; i < n; i++) {
+            float atk = i < 22 ? (float)i / 22.0f : 1.0f;
+            float r2 = 0.0f;
+            float v;
+            p1 += i1;
+            p2 += i2;
+            a1 *= 0.99955f;
+            a1p *= 0.99915f;
+            if (i == 2646) { p2 = 0.0f; a2 = 1.0f; a2p = 1.0f; }
+            if (i >= 2646) {
+                a2 *= 0.99945f;
+                a2p *= 0.99915f;
+                r2 = sfxV2Smooth((float)(i - 2646) / 44.0f);
+            }
+            v = atk * (sfxV2Bell(p1, a1, a1p)
+                     + r2 * sfxV2Bell(p2, a2, a2p)) * sfxV2Tail(i, n);
+            buf[i] = sfxV2Clamp(v * 12000.0f);
+        }
+        return n;
+    }
+
+    /* ---- Warnung: praegnanter Doppel-Warnpuls (196 Hz) ---- */
+    if (kind == SFX_WARN) {
+        float p = 0.0f;
+        float inc = twoPi * 196.0f / 22050.0f;
+        n = 7938;
+        if (n > maxSamples) n = maxSamples;
+        if (n > 8192) n = 8192;
+        for (i = 0; i < n; i++) {
+            float g = 0.0f;
+            float v;
+            p += inc;
+            if (i < 2867) {
+                g = sfxV2Smooth((float)i / 132.0f)
+                  * sfxV2Smooth((float)(2867 - i) / 132.0f);
+            } else if (i >= 4195) {
+                g = sfxV2Smooth((float)(i - 4195) / 132.0f);
+            }
+            v = g * (0.62f * sinf(p) + 0.26f * sinf(2.0f * p)
+                   + 0.12f * sinf(3.0f * p)) * sfxV2Tail(i, n);
+            buf[i] = sfxV2Clamp(v * 16500.0f);
+        }
+        return n;
+    }
+
+    /* ---- Telefon: kurzer Doppel-Piep (Fallback-Kind 4) ---- */
+    if (kind == SFX_PHONE) {
+        float p = 0.0f;
+        float inc = twoPi * 1046.5f / 22050.0f;
+        n = 5292;
+        if (n > maxSamples) n = maxSamples;
+        if (n > 8192) n = 8192;
+        for (i = 0; i < n; i++) {
+            float g = 0.0f;
+            float v;
+            p += inc;
+            if (i < 1985) {
+                g = sfxV2Smooth((float)i / 110.0f)
+                  * sfxV2Smooth((float)(1985 - i) / 110.0f);
+            } else if (i >= 2646) {
+                g = sfxV2Smooth((float)(i - 2646) / 110.0f);
+            }
+            v = g * (0.77f * sinf(p) + 0.23f * sinf(2.0f * p))
+              * sfxV2Tail(i, n);
+            buf[i] = sfxV2Clamp(v * 13000.0f);
+        }
+        return n;
+    }
+
+    /* ---- Schritt: gefilterter Noise-Burst + tiefer Schuh-Thump ---- */
+    if (kind == SFX_STEP) {
+        int alt = 0;
+        float fTh, fBd;
+        unsigned int seed;
+        float pTh = 0.0f, pBd = 0.0f;
+        float aTh = 1.0f, aBd = 1.0f, aN = 1.0f, lp = 0.0f;
+        float iTh, iBd;
+        if (bgStep) {
+            alt = (*bgStep % 2 != 0) ? 1 : 0;
+            *bgStep = *bgStep + 1;
+        }
+        fTh = alt ? 98.0f : 90.0f;
+        fBd = alt ? 196.0f : 180.0f;
+        seed = alt ? 246813579u : 135792468u;
+        iTh = twoPi * fTh / 22050.0f;
+        iBd = twoPi * fBd / 22050.0f;
+        n = 3528;
+        if (n > maxSamples) n = maxSamples;
+        if (n > 8192) n = 8192;
+        for (i = 0; i < n; i++) {
+            float nz = sfxV2Noise(&seed);
+            float atk = i < 44 ? (float)i / 44.0f : 1.0f;
+            float v;
+            lp += 0.38f * (nz - lp);
+            aTh *= 0.9977f;
+            aBd *= 0.9962f;
+            aN *= 0.9948f;
+            pTh += iTh;
+            pBd += iBd;
+            v = atk * (0.72f * sinf(pTh) * aTh + 0.34f * sinf(pBd) * aBd
+                     + 0.58f * lp * aN) * sfxV2Tail(i, n);
+            buf[i] = sfxV2Clamp(v * 15500.0f);
+        }
+        return n;
+    }
+
+    /* ---- Kasse: Schubladen-Klick + metallischer Doppel-Bell ---- */
+    if (kind == SFX_CASH) {
+        unsigned int seed = 777001u;
+        float pB1 = 0.0f, pB2 = 0.0f, pTh = 0.0f;
+        float iB1 = twoPi * 1567.98f / 22050.0f;
+        float iB2 = twoPi * 2093.0f / 22050.0f;
+        float iTh = twoPi * 150.0f / 22050.0f;
+        float aB1 = 1.0f, aB1p = 1.0f, aB2 = 1.0f, aB2p = 1.0f;
+        float aTh = 1.0f, aCk = 1.0f, lp = 0.0f;
+        n = 7497;
+        if (n > maxSamples) n = maxSamples;
+        if (n > 8192) n = 8192;
+        for (i = 0; i < n; i++) {
+            float nz = sfxV2Noise(&seed);
+            float hp = nz - lp;
+            float atkC = i < 8 ? (float)i / 8.0f : 1.0f;
+            float atkT = i < 22 ? (float)i / 22.0f : 1.0f;
+            float b1 = 0.0f, b2 = 0.0f;
+            float v;
+            lp += 0.50f * (nz - lp);
+            aCk *= 0.990f;
+            aTh *= 0.9972f;
+            pTh += iTh;
+            if (i == 221) pB1 = 0.0f;
+            pB1 += iB1;
+            if (i >= 221) {
+                aB1 *= 0.99955f;
+                aB1p *= 0.99910f;
+                b1 = sfxV2Smooth((float)(i - 221) / 22.0f)
+                   * sfxV2Bell(pB1, aB1, aB1p);
+            }
+            if (i == 1985) pB2 = 0.0f;
+            pB2 += iB2;
+            if (i >= 1985) {
+                aB2 *= 0.99955f;
+                aB2p *= 0.99910f;
+                b2 = sfxV2Smooth((float)(i - 1985) / 22.0f)
+                   * sfxV2Bell(pB2, aB2, aB2p);
+            }
+            v = (atkC * 0.34f * hp * aCk + atkT * 0.40f * sinf(pTh) * aTh
+               + 0.62f * (b1 + b2)) * sfxV2Tail(i, n);
+            buf[i] = sfxV2Clamp(v * 13200.0f);
+        }
+        return n;
+    }
+
+    /* ---- Upgrade: 4-Ton-Arpeggio C5-E5-G5-C6 + Fanfaren-Akkord ---- */
+    if (kind == SFX_UPGRADE) {
+        float fr[4] = {523.25f, 659.25f, 783.99f, 1046.50f};
+        int st[4] = {0, 1764, 3528, 5292};
+        float ph[4] = {0.0f, 0.0f, 0.0f, 0.0f};
+        float ic[4];
+        float am[4] = {1.0f, 1.0f, 1.0f, 1.0f};
+        float aPad = 0.0f;
+        int j;
+        for (j = 0; j < 4; j++) ic[j] = twoPi * fr[j] / 22050.0f;
+        n = 7938;
+        if (n > maxSamples) n = maxSamples;
+        if (n > 8192) n = 8192;
+        for (i = 0; i < n; i++) {
+            float v = 0.0f;
+            for (j = 0; j < 4; j++) {
+                if (i == st[j]) { ph[j] = 0.0f; am[j] = 1.0f; }
+                ph[j] += ic[j];
+                if (i >= st[j]) {
+                    float ra, w;
+                    am[j] *= (j == 3) ? 0.99975f : 0.99925f;
+                    ra = sfxV2Smooth((float)(i - st[j]) / 66.0f);
+                    w = (j == 3) ? 0.62f : 0.55f;
+                    v += ra * w * am[j]
+                       * (sinf(ph[j]) + 0.35f * sinf(2.0f * ph[j])
+                        + 0.12f * sinf(3.0f * ph[j]));
+                }
+            }
+            if (i == 5292) aPad = 1.0f;
+            if (i >= 5292) {
+                float rp;
+                aPad *= 0.99985f;
+                rp = sfxV2Smooth((float)(i - 5292) / 220.0f);
+                v += rp * aPad * 0.13f
+                   * (sinf(ph[0]) + sinf(ph[1]) + sinf(ph[2])
+                    + 1.4f * sinf(ph[3]));
+            }
+            v *= sfxV2Tail(i, n);
+            buf[i] = sfxV2Clamp(v * 13500.0f);
+        }
+        return n;
+    }
+
+    /* ---- Hupe: Zweiton 410 Hz + 515 Hz, saegezahnnahe Obertoene ---- */
+    if (kind == SFX_HORN) {
+        float p1 = 0.0f, p2 = 0.0f, pA = 0.0f;
+        float i1 = twoPi * 410.0f / 22050.0f;
+        float i2 = twoPi * 515.0f / 22050.0f;
+        float iA = twoPi * 5.0f / 22050.0f;
+        n = 8192;
+        if (n > maxSamples) n = maxSamples;
+        if (n > 8192) n = 8192;
+        for (i = 0; i < n; i++) {
+            float e, am, v;
+            p1 += i1;
+            p2 += i2;
+            pA += iA;
+            if (i < 330) e = sfxV2Smooth((float)i / 330.0f);
+            else if (i >= n - 992) e = sfxV2Smooth((float)(n - 1 - i) / 992.0f);
+            else e = 1.0f;
+            am = 0.93f + 0.07f * sinf(pA);
+            v = e * am * (sfxV2HornTone(p1) + sfxV2HornTone(p2))
+              * sfxV2Tail(i, n);
+            buf[i] = sfxV2Clamp(v * 8200.0f);
+        }
+        return n;
+    }
+
+    /* ---- Stempel: tiefer Druckschlag + Papier-Rascheln ---- */
+    if (kind == SFX_STAMP) {
+        unsigned int seed = 424243u;
+        float pTh = 0.0f, glide = 1.0f;
+        float aTh = 1.0f, aPap = 1.0f, aClk = 1.0f;
+        float lp1 = 0.0f, lp2 = 0.0f;
+        n = 6174;
+        if (n > maxSamples) n = maxSamples;
+        if (n > 8192) n = 8192;
+        for (i = 0; i < n; i++) {
+            float nz = sfxV2Noise(&seed);
+            float hp = nz - lp2;
+            float atk = i < 30 ? (float)i / 30.0f : 1.0f;
+            float f, v;
+            lp2 += 0.85f * (nz - lp2);
+            lp1 += 0.45f * (nz - lp1);
+            f = 62.0f + 68.0f * glide;
+            glide *= 0.99925f;
+            pTh += twoPi * f / 22050.0f;
+            aTh *= 0.9989f;
+            aPap *= 0.9970f;
+            aClk *= 0.984f;
+            v = atk * (0.68f * sinf(pTh) * aTh + 0.48f * lp1 * aPap
+                     + 0.38f * hp * aClk) * sfxV2Tail(i, n);
+            buf[i] = sfxV2Clamp(v * 16500.0f);
+        }
+        return n;
+    }
+
+    /* ---- Sirene: Hi-Lo-Sweep 700/950 Hz mit weichen Uebergaengen ---- */
+    if (kind == SFX_SIREN) {
+        float p = 0.0f;
+        n = 7938;
+        if (n > maxSamples) n = maxSamples;
+        if (n > 8192) n = 8192;
+        for (i = 0; i < n; i++) {
+            int seg = i / 1985;
+            int rem = i - seg * 1985;
+            float f0 = (seg % 2 == 0) ? 700.0f : 950.0f;
+            float f1 = (seg % 2 == 0) ? 950.0f : 700.0f;
+            float f = f0;
+            float e, v;
+            if (seg < 3 && rem > 1324) {
+                f = f0 + (f1 - f0) * sfxV2Smooth((float)(rem - 1324) / 661.0f);
+            }
+            p += twoPi * f / 22050.0f;
+            if (i < 220) e = sfxV2Smooth((float)i / 220.0f);
+            else if (i >= n - 441) e = sfxV2Smooth((float)(n - 1 - i) / 441.0f);
+            else e = 1.0f;
+            v = e * (sinf(p) + 0.20f * sinf(3.0f * p)) * sfxV2Tail(i, n);
+            buf[i] = sfxV2Clamp(v * 13500.0f);
+        }
+        return n;
+    }
+
+    /* ---- Tuer: Verriegelungsklick + Karosserie-Thunk + Nachklick ---- */
+    if (kind == SFX_DOOR) {
+        unsigned int seed = 909090u;
+        float pTk = 0.0f, pTk2 = 0.0f, pTh = 0.0f;
+        float iTk = twoPi * 2100.0f / 22050.0f;
+        float iTk2 = twoPi * 1900.0f / 22050.0f;
+        float iTh = twoPi * 135.0f / 22050.0f;
+        float aC1 = 1.0f, aTk = 1.0f, aTh = 1.0f, aC2 = 0.0f;
+        float lp2 = 0.0f;
+        n = 4851;
+        if (n > maxSamples) n = maxSamples;
+        if (n > 8192) n = 8192;
+        for (i = 0; i < n; i++) {
+            float nz = sfxV2Noise(&seed);
+            float hp = nz - lp2;
+            float atk = i < 22 ? (float)i / 22.0f : 1.0f;
+            float r2 = 0.0f;
+            float v;
+            lp2 += 0.80f * (nz - lp2);
+            if (i == 1433) { pTk2 = 0.0f; aC2 = 1.0f; }
+            pTk += iTk;
+            pTk2 += iTk2;
+            pTh += iTh;
+            aC1 *= 0.981f;
+            aTk *= 0.990f;
+            aTh *= 0.9964f;
+            if (i >= 1433) {
+                aC2 *= 0.981f;
+                r2 = sfxV2Smooth((float)(i - 1433) / 22.0f);
+            }
+            v = atk * (0.50f * hp * aC1 + 0.34f * sinf(pTk) * aTk
+                     + 0.62f * sinf(pTh) * aTh)
+              + r2 * (0.50f * hp * aC2 + 0.28f * sinf(pTk2) * aC2);
+            v *= sfxV2Tail(i, n);
+            buf[i] = sfxV2Clamp(v * 16000.0f);
+        }
+        return n;
+    }
+
+    return 0;
+}
+
+#endif /* AUDIO_SFX_V2_H */
+
+
+
+

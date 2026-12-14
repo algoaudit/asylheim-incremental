@@ -30,7 +30,8 @@
 #include "scene_tweaks.h" // GUI-Werte (gui/gui_server.py): Boden + 10 Zonen
 #include "village_data.h" // Dorfwelt Hesepe: Gebaeudetabelle (village.json)
 #include "textures_embedded_v2.h" // CC0-Bilder Poly Haven, 128x128/64 Farben, 10 Texturen (tools/gen_textures_v2.py)
-#include "meshes_embedded.h" // 36 echte CC0-3D-Modelle, mm-Shorts Z-up (tools/convert_meshes_ps2.py)
+#include "meshes_embedded.h"
+#include "audio_sfx_v2.h" // 36 echte CC0-3D-Modelle, mm-Shorts Z-up (tools/convert_meshes_ps2.py)
 #include "signs_embedded.h" // 256x256-Atlas mit 16 lesbaren Schildern (tools/gen_signs_atlas.py)
 #include "telefon_pcm.h" // Telefon-Sprache PCM 22050/16/1 (audio_src/erzeuge_sprache.sh)
 #include "wandbild_embedded.h" // Wandbild armenisch 1024x256 (tools/gen_wandbild.py)
@@ -3261,109 +3262,9 @@ static bool audioFailLogged = false;  // nur Audio-Faden
 // 4=Sprache (eigener Weg), 5=Schritt, 6=Kasse, 7=Erfolg, 8=Hupe,
 // 9=Stempel, 10=Sirene. Puffer fasst 8192 Samples (~0,37 s).
 static int renderTone(int kind) {
-    static float bgPhase1 = 0.0f, bgPhase2 = 0.0f; // nur Audio-Faden
-    const int rate = 22050;
-    int n = 0;
-    if (kind == 0) {          // Bedienung: kurzer heller Blip
-        n = rate * 7 / 100;
-        for (int i = 0; i < n; i++) {
-            float t = (float)i / rate;
-            float env = 1.0f - (float)i / n;
-            audioBuf[i] = (short)(sinf(6.2831853f * 990.0f * t) * env * 14000.0f);
-        }
-    } else if (kind == 1) {   // Ereignis: zweistufiger Chime
-        n = rate * 32 / 100;
-        for (int i = 0; i < n; i++) {
-            float t = (float)i / rate;
-            float f = i < rate * 12 / 100 ? 880.0f : 1318.0f;
-            float env = 1.0f - 0.6f * (float)i / n;
-            audioBuf[i] = (short)(sinf(6.2831853f * f * t) * env * 15000.0f);
-        }
-    } else if (kind == 2) {   // Warnung: tiefer Dauerton
-        n = rate * 28 / 100;
-        for (int i = 0; i < n; i++) {
-            float t = (float)i / rate;
-            float env = 0.55f + 0.45f * sinf(6.2831853f * 6.0f * t);
-            float v = sinf(6.2831853f * 220.0f * t)
-                    + 0.35f * sinf(6.2831853f * 440.0f * t);
-            audioBuf[i] = (short)(v * env * 11000.0f);
-        }
-    } else if (kind == 5) {   // Schritt: kurzer weicher Tap
-        n = rate * 7 / 100;
-        for (int i = 0; i < n; i++) {
-            float t = (float)i / rate;
-            float env = 1.0f - (float)i / n;
-            float noise = (float)(rand() % 2000) / 1000.0f - 1.0f;
-            float v = sinf(6.2831853f * 150.0f * t) * 0.7f + noise * 0.5f;
-            audioBuf[i] = (short)(v * env * 6500.0f);
-        }
-    } else if (kind == 6) {   // Kasse: Doppel-Glocke (Cha-Ching)
-        n = rate * 30 / 100;
-        for (int i = 0; i < n; i++) {
-            float t = (float)i / rate;
-            float f = i < rate * 9 / 100 ? 1568.0f : 2093.0f;
-            float lt = i < rate * 9 / 100 ? t : t - 0.09f;
-            float env = 1.0f - 0.75f * (float)i / n;
-            float v = sinf(6.2831853f * f * t)
-                    + 0.4f * sinf(6.2831853f * f * 2.0f * t);
-            audioBuf[i] = (short)(v * env * 9500.0f * (lt >= 0.0f ? 1.0f : 0.3f));
-        }
-    } else if (kind == 7) {   // Erfolg: aufsteigende Tonfolge + Glanz
-        n = rate * 36 / 100;
-        for (int i = 0; i < n; i++) {
-            float t = (float)i / rate;
-            float f = 523.25f;
-            if (i >= rate * 8 / 100) f = 659.25f;
-            if (i >= rate * 16 / 100) f = 783.99f;
-            if (i >= rate * 24 / 100) f = 1046.5f;
-            float env = 1.0f - 0.55f * (float)i / n;
-            float v = sinf(6.2831853f * f * t)
-                    + 0.3f * sinf(6.2831853f * f * 2.0f * t);
-            audioBuf[i] = (short)(v * env * 10500.0f);
-        }
-    } else if (kind == 8) {   // Hupe: Zweiton (400 + 500 Hz)
-        n = rate * 34 / 100;
-        for (int i = 0; i < n; i++) {
-            float t = (float)i / rate;
-            float env = (float)i / n < 0.08f ? (float)i / (0.08f * n)
-                      : ((float)i / n > 0.85f ? (n - (float)i) / (0.15f * n) : 1.0f);
-            float v = sinf(6.2831853f * 400.0f * t)
-                    + sinf(6.2831853f * 500.0f * t);
-            audioBuf[i] = (short)(v * env * 7500.0f);
-        }
-    } else if (kind == 9) {   // Stempel: trockener Schlag + Klick
-        n = rate * 10 / 100;
-        for (int i = 0; i < n; i++) {
-            float t = (float)i / rate;
-            float env = 1.0f - (float)i / n;
-            float noise = i < rate * 12 / 1000
-                        ? ((float)(rand() % 2000) / 1000.0f - 1.0f) : 0.0f;
-            float v = sinf(6.2831853f * 110.0f * t) + noise * 0.8f;
-            audioBuf[i] = (short)(v * env * env * 13000.0f);
-        }
-    } else if (kind == 10) {  // Sirene: Wechsel 700/950 Hz
-        n = rate * 36 / 100;
-        for (int i = 0; i < n; i++) {
-            float t = (float)i / rate;
-            float f = ((i / (rate * 9 / 100)) % 2 == 0) ? 700.0f : 950.0f;
-            float env = (float)i / n < 0.1f ? (float)i / (0.1f * n) : 1.0f;
-            float v = sinf(6.2831853f * f * t)
-                    + 0.3f * sinf(6.2831853f * f * 3.0f * t);
-            audioBuf[i] = (short)(v * env * 8000.0f);
-        }
-    } else {                  // Hintergrund: leise Schleife
-        n = rate * 35 / 100;
-        for (int i = 0; i < n; i++) {
-            float env = (float)i / n < 0.15f ? (float)i / (0.15f * n)
-                      : ((float)i / n > 0.85f ? (n - (float)i) / (0.15f * n) : 1.0f);
-            bgPhase1 += 6.2831853f * 110.0f / rate;
-            bgPhase2 += 6.2831853f * 164.8f / rate;
-            float v = sinf(bgPhase1) + 0.6f * sinf(bgPhase2);
-            audioBuf[i] = (short)(v * env * 1800.0f);
-        }
-    }
-    if (n > 8192) n = 8192;
-    return n;
+    static float bgPhase = 0.0f; // nur Audio-Faden
+    static int bgStep = 0;       // nur Audio-Faden
+    return renderToneV2(kind, audioBuf, 8192, &bgPhase, &bgStep);
 }
 // Uhrgeber: alle ~5 ms (79 PAL-HSYNC-Ticks) ein Zeichen. Laeuft im
 // Alarm-IRQ, darum nur neu scharf stellen und signalisieren.
@@ -3495,6 +3396,8 @@ static void audioWorkerMain(void *arg) {
             else if (kind == 8) what = "horn";
             else if (kind == 9) what = "stamp";
             else if (kind == 10) what = "siren";
+            else if (kind == 11) what = "engine";
+            else if (kind == 12) what = "door";
             sent = audioSendAll(audioBuf, n * 2, what);
         }
         if (sent < 0) {
@@ -3508,7 +3411,7 @@ static void audioWorkerMain(void *arg) {
         // Nachweis fuer modale Meldungen), Bedienung nur die ersten,
         // Hintergrund nur am Anfang und dann als Summenzeile.
         if (kind == 1 || kind == 2 || kind == 4 || kind == 6 || kind == 7
-            || kind == 8 || kind == 9 || kind == 10) {
+            || kind == 8 || kind == 9 || kind == 10 || kind == 12) {
             printf("audio tone what=%s bytes=%d speech=%d\n", what, sent, audioSpeechSent);
         } else if (kind == 0 || kind == 5) {
             if (audioLogCount < 8) {
@@ -3582,9 +3485,9 @@ static void audioEnqueue(int kind) {
     if (audioDead || audioWorkSema < 0) return;
     if (audioQHead - audioQTail >= 64) {
         if (kind == 1 || kind == 2 || kind == 4 || kind == 6 || kind == 7
-            || kind == 8 || kind == 10) {
+            || kind == 8 || kind == 10 || kind == 12) {
             for (int i = audioQTail; i < audioQHead; i++) {
-                if (audioQ[i & 63] == 3 || audioQ[i & 63] == 5) {
+                if (audioQ[i & 63] == 3 || audioQ[i & 63] == 5 || audioQ[i & 63] == 11) {
                     audioQ[i & 63] = -1;
                     audioDropped++;
                     audioQ[audioQHead & 63] = kind;
@@ -3645,9 +3548,9 @@ static void enginePollAudio(float dt, float elapsed) {
     }
     if (!audioReady) return;
     audioBgTimer += dt;
-    if (audioBgTimer >= 0.40f) {
+    if (audioBgTimer >= 0.37f) {
         audioBgTimer = 0.0f;
-        audioEnqueue(3); // Hintergrundklang: erzeugt/sendet Audio-Faden
+        audioEnqueue(drivingBulli ? 11 : 3); // Motor im Bulli, sonst Lo-Fi-Groove
     }
 }
 
@@ -4227,6 +4130,7 @@ static void updateBulliDriving(float dt, uint32 buttons, uint32 pressed, float e
     // Aussteigen (DREIECK) - Sperre gegen sofortiges Wiedereinsteigen.
     if ((pressed & (uint32)sk::PADTRIANGLE) && paperChannelNpc < 0 && tagesChannel < 0) {
         drivingBulli = false;
+        sfxPlay(12);
         bulliSpeed = 0.0f;
         bulliToggleGuard = 2;
         float rx = -sinf(bulliYaw), ry = cosf(bulliYaw);
@@ -4673,6 +4577,7 @@ static void updateGame(float dt, float elapsed) {
         float bdx = playerX - bulliX, bdy = playerY - bulliY;
         if (bdx * bdx + bdy * bdy < 12.25f) {
             drivingBulli = true;
+            sfxPlay(12);
             bulliSpeed = 0.0f;
             bulliSteer = 0.0f;
             tagesChannel = -1;

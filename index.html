@@ -31,6 +31,7 @@
       <span class="chip" id="resTax">Steuer 4:00 (W1)</span>
       <span class="chip" id="resRuf">Ruf 70</span>
       <span class="chip" id="resSkill">Skill 0</span>
+      <button class="chip tool" id="soundBtn" type="button" aria-pressed="true">Ton an</button>
       <button class="chip reset" id="resetBtn" type="button">Neustart</button>
     </div>
   </header>
@@ -45,6 +46,7 @@
   <section id="taxPanel" aria-label="Steuer und Betreuung">
     <div class="taxhead">
       <b>Steuerwoche</b>
+      <button id="taxToggleBtn" class="panelToggle" type="button" aria-expanded="true" aria-label="Steuer-Panel ein- oder ausklappen">–</button>
       <span id="taxSummary">Prüfung …</span>
     </div>
     <div id="taxMustHire" hidden>Pflicht: Betreuer einstellen (Shop unten) und Papiere zuweisen!</div>
@@ -74,12 +76,24 @@
     <div id="eventChoices"></div>
   </section>
 
-  <section id="skillPanel" aria-label="Skill-Bäume">
-    <div class="skillhead"><b>Skill-Bäume</b></div>
+  <section id="skillPanel" class="collapsed" aria-label="Skill-Bäume">
+    <div class="skillhead"><b>Skill-Bäume</b><span id="skillHeadPoints"></span><button id="skillToggleBtn" class="panelToggle" type="button" aria-expanded="false" aria-label="Skill-Panel ein- oder ausklappen">+</button></div>
     <div id="skillRows"></div>
   </section>
 
+  <section id="helpPanel" class="collapsed" aria-label="Steuerung">
+    <div class="skillhead"><b>Steuerung</b><button id="helpToggleBtn" class="panelToggle" type="button" aria-expanded="false" aria-label="Steuerungs-Hilfe ein- oder ausklappen">+</button></div>
+    <div id="helpBody">
+      <p><b>Laufen:</b> W A S D oder Pfeile. <b>Schauen:</b> Maus oder Finger ziehen.</p>
+      <p><b>Aktion:</b> E oder großer Knopf rechts. An der Dusche spritzt der Schlauch Stinkende ab.</p>
+      <p><b>Papiere:</b> Im Steuer-Panel vorbereiten, selbst machen (nah dran stehen, E) oder Betreuer zuweisen.</p>
+      <p><b>Tab im Hintergrund?</b> Kurze Rückkehr bringt ehrlichen Ertrag (bis 5 Min.), die Steuerwoche pausiert.</p>
+    </div>
+  </section>
+
+  <button id="shopToggleBtn" type="button" aria-expanded="true">Shop –</button>
   <nav id="shop" aria-label="Upgrades"></nav>
+  <div id="floaterLayer" aria-hidden="true"></div>
 
   <div id="controls">
     <div id="joystick" aria-label="Laufen">
@@ -91,7 +105,6 @@
     </button>
   </div>
 
-  <div id="hint">PC: WASD + ziehen, Pfeile drehen, E &nbsp;•&nbsp; Handy: Joystick + Wischen</div>
   <div id="loading">3D-Welt wird geladen …</div>
   <noscript>Bitte JavaScript aktivieren.</noscript>
 
