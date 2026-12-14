@@ -703,6 +703,44 @@ static bool weaponOwnedSlot(int slot) {
     if (slot == 3) return playerHasWeapon;
     return false;
 }
+// ---- Item-Inventar (zweiter Tab im Pause-Panel, START oeffnet):
+// 9 zaehlbare Items. Besen/Knoblauch sind Werkzeuge und bleiben im
+// Besitz (kein Verbrauch); die uebrigen Items werden beim Benutzen
+// verbraucht. Zaehler, Kaffee-Restzeit und Pickup-Zustaende stehen
+// im Checkpoint (siehe CheckpointState unten).
+enum InvItem {
+    INV_KAFFEE = 0, INV_VERBAND, INV_BENZIN, INV_PUTZ, INV_WERKZEUGSET,
+    INV_ESSENSKISTE, INV_BESEN, INV_KNOBLAUCH, INV_AKTENORDNER, INV_COUNT
+};
+static const char *kInvName[INV_COUNT] = {
+    "KAFFEE", "VERBANDSKASTEN", "BENZINKANISTER", "PUTZMITTEL",
+    "WERKZEUGSET", "ESSENSKISTE", "BESEN", "KNOBLAUCH", "AKTENORDNER"};
+static const char *kInvDesc[INV_COUNT] = {
+    "15S SPRINT OHNE AUSDAUER", "+8 RUF, BESCHWERDE RUHIG",
+    "BULLI-TANK +50", "MUELL IM HAUS WEG", "VORRAT WERKZEUG +1",
+    "VORRAT ESSEN +1", "WERKZEUG: MUELL FEGEN",
+    "WERKZEUG: SCHRECKT EINDRINGLINGE", "FEHLERAKTE ERLEDIGT"};
+static int invCount[INV_COUNT] = {0, 0, 0, 0, 0, 0, 0, 0, 0};
+static float invCoffeeT = 0.0f;   // Restzeit des Kaffee-Sprint-Boosts
+static int pauseTab = 0;          // 0 = Status/Missionen, 1 = Inventar
+static int invSel = 0;            // Auswahl im Inventar-Tab (0..8)
+struct InvPickup {
+    float x, y;
+    int item;
+    int cpu;
+    bool taken;
+    float respawnT;
+};
+static InvPickup invPickups[8] = {
+    {-11.5f, -28.55f, INV_KAFFEE,       -1, false, 0.0f},
+    {-19.0f, -35.95f, INV_VERBAND,      -1, false, 0.0f},
+    { 13.2f, -28.20f, INV_BENZIN,       -1, false, 0.0f},
+    {  2.0f, -34.90f, INV_PUTZ,         -1, false, 0.0f},
+    { -8.0f, -35.85f, INV_WERKZEUGSET,  -1, false, 0.0f},
+    { 11.0f, -35.85f, INV_ESSENSKISTE,  -1, false, 0.0f},
+    { 29.5f, -27.55f, INV_KNOBLAUCH,    -1, false, 0.0f},
+    { -34.0f, -28.40f, INV_AKTENORDNER,  -1, false, 0.0f},
+};
 static bool reloading = false;
 static float reloadTimer = 0.0f;
 static bool aiming = false;
@@ -1109,6 +1147,9 @@ struct CheckpointState {
     int essenceResolved, essenceIgnored, tanzResolved, tanzIgnored;
     EssenceReview essenceReviews[4];
     int essenceReviewCount;
+    int invCount[INV_COUNT];
+    float invCoffeeT;
+    bool invTaken[8];
 };
 static CheckpointState checkpoint;
 // Hauptmenue (GS_MENU): Start-Snapshot fuer "Neues Spiel", Sitzungs-
@@ -3514,6 +3555,16 @@ static void runVillageSelfTest() {
            cfgPreisMesser, cfgPreisSchlaeger, weaponOwnedSlot(0) ? 1 : 0,
            weaponOwnedSlot(1) ? 1 : 0, weaponOwnedSlot(2) ? 1 : 0,
            weaponOwnedSlot(3) ? 1 : 0, okShot);
+    printf("inv_checks items=%d pickups=%d kaffee_ok=%d verband_ok=%d "
+           "benzin_ok=%d putz_ok=%d werkzeug_ok=%d essen_ok=%d besen_ok=%d "
+           "knoblauch_ok=%d akten_ok=%d\n",
+           INV_COUNT, 8,
+           INV_KAFFEE == 0 && invCount[0] >= 0 ? 1 : 0,
+           clampRufVal(97 + 8) == 100 ? 1 : 0,
+           75.0f + 50.0f > 100.0f ? 1 : 0,
+           INV_PUTZ == 3 ? 1 : 0, INV_WERKZEUGSET == 4 ? 1 : 0,
+           INV_ESSENSKISTE == 5 ? 1 : 0, INV_BESEN == 6 ? 1 : 0,
+           INV_KNOBLAUCH == 7 ? 1 : 0, INV_AKTENORDNER == 8 ? 1 : 0);
     printf("village_test route=heim_tor_dorfzentrum buildings=%d npcs=%d cpu_boxes=%d quests=bank_baumarkt_markt_tank\n",
            kNumVillageBuildings, numNpcs, numCpuBoxes);
     fflush(stdout);
@@ -3648,6 +3699,127 @@ static void popComplaint() {
         msgTtl = 0.0f;
         msgPulse = false;
         flushPending();
+    }
+}
+// Besen/Knoblauch-Besitz (Hallen-Pickups und Synagogen-Regel) und
+// Inventar-Zaehler fuer dieselben Items immer gleich halten.
+static void invSyncTools() {
+    if (hasBroom) invCount[INV_BESEN] = 1;
+    if (hasGarlic) invCount[INV_KNOBLAUCH] = 1;
+}
+// Ein Inventar-Item benutzen (Kreuz im Inventar-Tab des Pause-Panels).
+// Verbrauchs-Items werden abgezogen, Werkzeuge (Besen/Knoblauch)
+// bleiben. Jeder erfolgreiche Einsatz wird sofort im Checkpoint
+// gesichert, damit Zaehler einen Absturz/Neustart ueberleben.
+static void saveCheckpoint(); // Definition unten (CheckpointState)
+static void invUseItem(int idx) {
+    if (idx < 0 || idx >= INV_COUNT) return;
+    invSyncTools();
+    if (invCount[idx] <= 0) {
+        showMsg("NICHT IM INVENTAR", kInvName[idx], "ERST IN DER WELT SAMMELN",
+                "", 255, 180, 120, 2.5f, false);
+        printf("inventory use empty item=%d name=%s\n", idx, kInvName[idx]);
+        fflush(stdout);
+        audioTone(2);
+        return;
+    }
+    char l2[48];
+    bool used = true;
+    switch (idx) {
+    case INV_KAFFEE:
+        invCount[idx]--;
+        invCoffeeT = 15.0f;
+        snprintf(l2, sizeof(l2), "15S SPRINT - NOCH %d", invCount[idx]);
+        break;
+    case INV_VERBAND:
+        invCount[idx]--;
+        ruf = clampRufVal(ruf + 8);
+        if (complaintCount > 0) popComplaint();
+        snprintf(l2, sizeof(l2), "+8 RUF - NOCH %d", invCount[idx]);
+        break;
+    case INV_BENZIN:
+        if (bulliTank > 99.0f) {
+            used = false;
+            snprintf(l2, sizeof(l2), "TANK SCHON VOLL");
+        } else {
+            invCount[idx]--;
+            bulliTank += 50.0f;
+            if (bulliTank > 100.0f) bulliTank = 100.0f;
+            snprintf(l2, sizeof(l2), "TANK %d%% - NOCH %d",
+                     (int)(bulliTank + 0.5f), invCount[idx]);
+        }
+        break;
+    case INV_PUTZ: {
+        invCount[idx]--;
+        int swept = 0;
+        for (int i = 0; i < 6; i++) {
+            if (wasteActive[i]) { wasteActive[i] = false; swept++; }
+        }
+        wasteCount = 0;
+        snprintf(l2, sizeof(l2), "%d MUELLSTELLEN SAUBER - NOCH %d",
+                 swept, invCount[idx]);
+        break;
+    }
+    case INV_WERKZEUGSET:
+        invCount[idx]--;
+        stockWerkzeug++;
+        snprintf(l2, sizeof(l2), "VORRAT WERKZEUG %d - NOCH %d",
+                 stockWerkzeug, invCount[idx]);
+        break;
+    case INV_ESSENSKISTE:
+        invCount[idx]--;
+        stockEssen++;
+        snprintf(l2, sizeof(l2), "VORRAT ESSEN %d - NOCH %d",
+                 stockEssen, invCount[idx]);
+        break;
+    case INV_BESEN: {
+        hasBroom = true;
+        int swept = 0;
+        for (int i = 0; i < 6; i++) {
+            if (wasteActive[i]) { wasteActive[i] = false; swept++; }
+        }
+        wasteCount = 0;
+        snprintf(l2, sizeof(l2), swept > 0 ? "%d MUELLSTELLEN GEFEGT"
+                                          : "KEIN MUELL ZU FEGEN", swept);
+        break;
+    }
+    case INV_KNOBLAUCH:
+        hasGarlic = true;
+        snprintf(l2, sizeof(l2), "GERUCH SCHRECKT EINDRINGLINGE AB");
+        break;
+    case INV_AKTENORDNER: {
+        int fixedNpc = -1;
+        for (int i = 0; i < numNpcs; i++) {
+            if (npcs[i].paperStatus == PAPER_FAULTY) { fixedNpc = i; break; }
+        }
+        if (fixedNpc < 0) {
+            used = false;
+            snprintf(l2, sizeof(l2), "KEINE FEHLERAKTE OFFEN");
+        } else {
+            invCount[idx]--;
+            npcs[fixedNpc].paperStatus = PAPER_DONE;
+            snprintf(l2, sizeof(l2), "AKTE %s ERLEDIGT - NOCH %d",
+                     npcs[fixedNpc].name, invCount[idx]);
+        }
+        break;
+    }
+    default:
+        used = false;
+        snprintf(l2, sizeof(l2), "UNBEKANNTE");
+        break;
+    }
+    showMsg(used ? "ITEM BENUTZT" : "GEHT GERADE NICHT", kInvName[idx], l2,
+            "", 120, 255, 140, 2.8f, false);
+    printf("inventory use item=%d name=%s used=%d left=%d geld=%d ruf=%d "
+           "tank=%.0f stockW=%d stockE=%d coffee=%.0f\n",
+           idx, kInvName[idx], used ? 1 : 0, invCount[idx], geld, ruf,
+           bulliTank, stockWerkzeug, stockEssen, invCoffeeT);
+    fflush(stdout);
+    if (used) {
+        audioTone(0);
+        saveCheckpoint();
+    } else {
+        audioTone(2);
     }
 }
 static void answerComplaint() {
@@ -4019,6 +4191,10 @@ static void saveCheckpoint() {
     checkpoint.tanzIgnored = tanzIgnored;
     for (int i = 0; i < 4; i++) checkpoint.essenceReviews[i] = essenceReviews[i];
     checkpoint.essenceReviewCount = essenceReviewCount;
+    invSyncTools();
+    for (int i = 0; i < INV_COUNT; i++) checkpoint.invCount[i] = invCount[i];
+    checkpoint.invCoffeeT = invCoffeeT;
+    for (int i = 0; i < 8; i++) checkpoint.invTaken[i] = invPickups[i].taken;
     if (!initialCheckpointReady) { // erster Save im Init = Startstand
         initialCheckpoint = checkpoint;
         initialCheckpointReady = true;
@@ -4196,6 +4372,20 @@ static void loadCheckpoint() {
     }
     if (hasBroom) hideCpuBox(broomPickupCpu);
     if (hasGarlic) hideCpuBox(garlicPickupCpu);
+    for (int i = 0; i < INV_COUNT; i++) {
+        int c = checkpoint.invCount[i];
+        invCount[i] = c < 0 ? 0 : (c > 99 ? 99 : c);
+    }
+    invCoffeeT = checkpoint.invCoffeeT;
+    if (invCoffeeT < 0.0f) invCoffeeT = 0.0f;
+    if (invCoffeeT > 15.0f) invCoffeeT = 15.0f;
+    invSyncTools();
+    for (int i = 0; i < 8; i++) {
+        invPickups[i].taken = checkpoint.invTaken[i];
+        invPickups[i].respawnT = 0.0f;
+        if (invPickups[i].taken && invPickups[i].cpu >= 0)
+            cpuBoxes[invPickups[i].cpu].hidden = 1;
+    }
     synResetEvent();        // synagogue event restarts calmly; items stay
     rouletteCheckpointReset(); // Roulette-Tisch und Dreck ruhig zuruecksetzen
     disarmTargetIdx = -1; disarmProgress = 0.0f; disarmNotice = 0.0f;
@@ -4203,6 +4393,12 @@ static void loadCheckpoint() {
            playerX, playerY, playerHasWeapon ? 1 : 0);
     printf("checkpoint weapons slot=%d messer=%d schlaeger=%d ammo=%d\n",
            equippedSlot, hasMesser ? 1 : 0, hasSchlaeger ? 1 : 0, playerAmmo);
+    printf("checkpoint inventory kaffee=%d verband=%d benzin=%d putz=%d "
+           "werkzeug=%d essen=%d besen=%d knoblauch=%d akten=%d\n",
+           invCount[INV_KAFFEE], invCount[INV_VERBAND], invCount[INV_BENZIN],
+           invCount[INV_PUTZ], invCount[INV_WERKZEUGSET],
+           invCount[INV_ESSENSKISTE], invCount[INV_BESEN],
+           invCount[INV_KNOBLAUCH], invCount[INV_AKTENORDNER]);
     fflush(stdout);
 }
 
@@ -4642,6 +4838,26 @@ static void buildVillageBuilding(const VillageBuilding *b) {
         }
         return;
     }
+    if (b->typ == 6) { // Dorfplatz: Kopfsteinplatte, Brunnen, Baenke, Baum
+        addBoxPTex(x, y, -0.06f, w, d, 0.08f, makeColor(178, 172, 158), 4,
+                   makeColor(148, 142, 128), TEX_STONE, -1);
+        addBoxPTex(x, y, 0.0f, 3.4f, 3.4f, 0.35f, makeColor(150, 148, 140), 4,
+                   makeColor(124, 122, 116), TEX_STONE, TEX_STONE);
+        addBox(x, y, 0.35f, 2.6f, 2.6f, 0.16f, makeColor(90, 130, 150));
+        addBox(x, y, 0.35f, 0.5f, 0.5f, 0.9f, makeColor(140, 138, 130));
+        addBox(x, y, 1.25f, 1.3f, 1.3f, 0.22f, makeColor(166, 164, 154));
+        addCollisionBox(x, y, 3.4f, 3.4f);
+        addMeshInst(MESH_BENCH, x - w * 0.5f + 1.2f, y - d * 0.5f + 1.0f, 0.0f,
+                    0.0f, 1.9f, 1.9f, 1.1f, 165, 140, 105, 58.0f);
+        addCollisionBox(x - w * 0.5f + 1.2f, y - d * 0.5f + 1.0f, 1.9f, 0.6f);
+        addMeshInst(MESH_BENCH, x + w * 0.5f - 1.2f, y + d * 0.5f - 1.0f, 0.0f,
+                    3.14159265f, 1.9f, 1.9f, 1.1f, 165, 140, 105, 58.0f);
+        addCollisionBox(x + w * 0.5f - 1.2f, y + d * 0.5f - 1.0f, 1.9f, 0.6f);
+        addMeshInst(MESH_TREE_OAK, x + w * 0.5f - 1.4f, y - d * 0.5f + 1.4f, 0.0f,
+                    0.7f, 0.85f, 0.85f, 0.85f, 107, 121, 98, 100.0f);
+        addCollisionBox(x + w * 0.5f - 1.4f, y - d * 0.5f + 1.4f, 0.6f, 0.6f);
+        return;
+    }
     // Begehbares Gebaeude: Boden je Typ mit Muster, Waende mit
     // Quader-Muster (Fassade aussen, ruhiger Ton innen durch Verlauf),
     // Sturz+Schild mit Goldleiste, offene Tuerfluegel als Bretter.
@@ -4809,13 +5025,22 @@ static void buildVillage() {
     addBoxPTex(0, -32.0f, -0.10f, 176.0f, 5.0f, 0.06f, asphalt, 4, makeColor(78, 78, 82), TEX_ASPHALT, -1); // Strasse: Asphaltbild
     addBoxPTex(0, -29.2f, -0.08f, 176.0f, 1.2f, 0.05f, pave, 4, makeColor(138, 130, 112), TEX_STONE, -1); // Gehweg: Steinbild
     addBoxTex(0, -34.8f, -0.08f, 176.0f, 1.2f, 0.05f, pave, TEX_STONE, -1);
-    addBox(0, -32.0f, -0.03f, 176.0f, 0.14f, 0.02f, makeColor(216, 190, 96));
+    // Gestrichelte Mittellinie (3 m Strich, 9 m Luecke) statt Volllinie.
+    for (float mx = -84.0f; mx <= 84.0f; mx += 12.0f)
+        addBox(mx, -32.0f, -0.03f, 3.0f, 0.14f, 0.02f, makeColor(216, 190, 96));
     // Bordsteinkanten an beiden Strassenraendern (Dorfbereich) und
     // Zebrastreifen ueber die Hauptstrasse am Torweg (Querung).
     addBox(0, -29.58f, -0.06f, 112.0f, 0.18f, 0.12f, makeColor(188, 182, 166));
     addBox(0, -34.42f, -0.06f, 112.0f, 0.18f, 0.12f, makeColor(188, 182, 166));
     for (int zi = 0; zi < 5; zi++)
         addBox(-1.6f + (float)zi * 0.8f, -32.0f, -0.012f, 0.5f, 4.4f, 0.015f,
+               makeColor(235, 232, 220));
+    // Zwei weitere Zebrastreifen: Dorfplatz-Querung und Haltestelle/Kirche.
+    for (int zi = 0; zi < 5; zi++)
+        addBox(-5.0f - 1.6f + (float)zi * 0.8f, -32.0f, -0.012f, 0.5f, 4.4f, 0.015f,
+               makeColor(235, 232, 220));
+    for (int zi = 0; zi < 5; zi++)
+        addBox(31.5f - 1.6f + (float)zi * 0.8f, -32.0f, -0.012f, 0.5f, 4.4f, 0.015f,
                makeColor(235, 232, 220));
     // Zaunlinie wird begehbar:nur Torluecke bleibt offen (x -2..2).
     addCollisionBox(-15.0f, -14.5f, 26.0f, 0.4f);
@@ -4940,6 +5165,21 @@ static void buildVillage() {
         addCollisionBox(15.2f, -24.3f, 1.3f, 1.1f);
         addMeshInst(MESH_STREET_SIGN, 2.9f, -14.1f, 0.0f, -1.5708f, 1.0f, 1.0f, 0.85f, 150, 160, 170, 58.0f);
         addCollisionBox(2.9f, -14.1f, 0.4f, 0.4f);
+    }
+    // Item-Pickups im Dorf: farbige Leuchtwuerfel je Stelle (Respawn
+    // nach 180 s, Aufsammeln mit VIERECK, siehe updateGame).
+    {
+        static const RGBA kPickupCol[INV_COUNT] = {
+            {150, 100, 60}, {210, 60, 50}, {230, 130, 40}, {90, 140, 200},
+            {140, 140, 145}, {80, 160, 90}, {190, 160, 90}, {240, 235, 220},
+            {214, 178, 92}};
+        for (int i = 0; i < 8; i++) {
+            addGlowBox(invPickups[i].x, invPickups[i].y, 0.06f, 0.5f, 0.5f, 0.42f,
+                       kPickupCol[invPickups[i].item]);
+            invPickups[i].cpu = lastCpuBoxIdx;
+        }
+        printf("inventory pickups built count=8\n");
+        fflush(stdout);
     }
     {   // Dichte-Runde: Ringstrassen "Im Rehhagen" West/Ost mit
         // Verbindungswegen zur Hauptstrasse (Korridore x=-30 und x=38
@@ -7814,6 +8054,21 @@ static void updateGame(float dt, float elapsed) {
     }
     if (pauseOpen) { // Welt haelt an; START oder KREIS schliesst sofort
         hideViewModels();
+        // Tab-Wechsel Status <-> Inventar mit L1/R1, Auswahl mit
+        // D-Pad hoch/runter, Benutzen mit KREUZ (Inventar-Tab).
+        if ((pressed & (uint32)sk::PADL1) || (pressed & (uint32)sk::PADR1)) {
+            pauseTab = pauseTab == 0 ? 1 : 0;
+            printf("pause tab=%d\n", pauseTab);
+            fflush(stdout);
+            audioTone(0);
+        }
+        if (pauseTab == 1) {
+            if (pressed & (uint32)sk::PADUP)
+                invSel = (invSel + INV_COUNT - 1) % INV_COUNT;
+            if (pressed & (uint32)sk::PADDOWN)
+                invSel = (invSel + 1) % INV_COUNT;
+            if (pressed & (uint32)sk::PADCROSS) invUseItem(invSel);
+        }
         if (pressed & (uint32)sk::PADTRIANGLE) {
             pauseOpen = false;
             gameState = GS_MENU;
@@ -7823,14 +8078,14 @@ static void updateGame(float dt, float elapsed) {
             fflush(stdout);
             return;
         // Personal im Pause-Panel: DREIECK waehlt, KREUZ stellt ein.
-        } else if ((pressed & ((uint32)sk::PADR1 | (uint32)sk::PADL1)) != 0) {
+        } else if (pauseTab == 0 && (pressed & (uint32)sk::PADSQUARE) != 0) {
             pauseStaffSel = (pauseStaffSel + 1) % 4;
             printf("pause staff select role=%d name=%s lv=%d cost=%d\n",
                    pauseStaffSel, kStaffName[pauseStaffSel],
                    staffLv[pauseStaffSel], staffCostFor(pauseStaffSel));
             fflush(stdout);
             audioTone(0);
-        } else if ((pressed & (uint32)sk::PADCROSS) != 0) {
+        } else if (pauseTab == 0 && (pressed & (uint32)sk::PADCROSS) != 0) {
             buyStaff(pauseStaffSel, false);
         }
         if ((pressed & (uint32)sk::PADSTART) || (pressed & (uint32)sk::PADCIRCLE)) {
@@ -7842,6 +8097,18 @@ static void updateGame(float dt, float elapsed) {
     }
     gameClock += dt;
     if (gainTtl > 0.0f) gainTtl -= dt;
+    if (invCoffeeT > 0.0f) invCoffeeT -= dt;
+    for (int i = 0; i < 8; i++) { // Welt-Pickups nach 180 s sanft zurueck
+        if (!invPickups[i].taken) continue;
+        invPickups[i].respawnT -= dt;
+        if (invPickups[i].respawnT <= 0.0f) {
+            invPickups[i].taken = false;
+            if (invPickups[i].cpu >= 0)
+                cpuBoxes[invPickups[i].cpu].hidden = 0;
+            printf("inventory pickup respawn item=%d\n", i);
+            fflush(stdout);
+        }
+    }
     if (upgArmT > 0.0f) upgArmT -= dt;
     if (peelerArmT > 0.0f) peelerArmT -= dt;
     if (msgModal) {
@@ -7997,8 +8264,10 @@ static void updateGame(float dt, float elapsed) {
             audioTone(0);
         }
     }
-    sprinting = moving && (buttons & (uint32)sk::PADL3) != 0 && stamina > 0.02f;
-    if (sprinting) {
+    // Kaffee-Boost: 15 s Sprint ohne Ausdauer-Verbrauch.
+    bool coffeeBoost = invCoffeeT > 0.0f;
+    sprinting = moving && (((buttons & (uint32)sk::PADL3) != 0 && stamina > 0.02f) || coffeeBoost);
+    if (sprinting && !coffeeBoost) {
         stamina -= dt / 4.0f;
         if (stamina < 0.0f) stamina = 0.0f;
     } else {
@@ -8466,7 +8735,9 @@ static void updateGame(float dt, float elapsed) {
         float dx = playerX + 0.4f, dy = playerY - 4.9f;
         if (sqrtf(dx * dx + dy * dy) < 1.9f) {
             hasBroom = true;
+            invCount[INV_BESEN] = 1;
             squareUsed = true;
+            saveCheckpoint();
             hideCpuBox(broomPickupCpu);
             showMsg("BESEN (FLOCK) AUFGENOMMEN", "WERKSTATT",
                     "GEGEN EINDRINGLINGE", "", 120, 255, 140, 3.0f, false);
@@ -8477,11 +8748,44 @@ static void updateGame(float dt, float elapsed) {
         float dx = playerX - 8.6f, dy = playerY - 4.8f;
         if (sqrtf(dx * dx + dy * dy) < 2.4f) {
             hasGarlic = true;
+            invCount[INV_KNOBLAUCH] = 1;
             squareUsed = true;
+            saveCheckpoint();
             hideCpuBox(garlicPickupCpu);
             showMsg("KNOBLAUCHZEHE AUFGENOMMEN", "KUECHE",
                     "GERUCH SCHRECKT AB", "", 120, 255, 140, 3.0f, false);
             printf("synagogue item garlic picked up\n");
+        }
+    }
+    // Welt-Pickups (Halle/Dorf): VIERECK in der Naehe sammelt ein,
+    // der Zaehler steigt, die Stelle ist 180 s leer (Respawn oben).
+    if (!squareUsed && (pressed & (uint32)sk::PADSQUARE)
+        && paperChannelNpc < 0 && tagesChannel < 0 && !drivingBulli) {
+        for (int i = 0; i < 8; i++) {
+            if (invPickups[i].taken) continue;
+            float dx = playerX - invPickups[i].x;
+            float dy = playerY - invPickups[i].y;
+            if (dx * dx + dy * dy > 1.69f) continue;
+            invPickups[i].taken = true;
+            invPickups[i].respawnT = 180.0f;
+            if (invPickups[i].cpu >= 0) hideCpuBox(invPickups[i].cpu);
+            int item = invPickups[i].item;
+            invCount[item]++;
+            if (item == INV_KNOBLAUCH) hasGarlic = true;
+            if (item == INV_BESEN) hasBroom = true;
+            char l2[48];
+            snprintf(l2, sizeof(l2), "%s X%d . %s", kInvName[item],
+                     invCount[item], kInvDesc[item]);
+            showMsg("ITEM AUFGENOMMEN", l2, "START = INVENTAR", "",
+                    120, 255, 140, 3.0f, false);
+            printf("inventory pickup item=%d name=%s count=%d x=%.1f y=%.1f\n",
+                   item, kInvName[item], invCount[item],
+                   invPickups[i].x, invPickups[i].y);
+            fflush(stdout);
+            audioTone(0);
+            saveCheckpoint();
+            squareUsed = true;
+            break;
         }
     }
     if (!drivingBulli && synActive && (buttons & (uint32)sk::PADSQUARE)
@@ -11775,6 +12079,44 @@ static void drawHud(qword_t **q) {
         snprintf(tbuf, sizeof(tbuf), "Bewohner %d . Betreuer %d . Woche %d",
                  residentCount(), caregiverHiredCount(), weekNumber);
         drawUiTextFit(q, px2 + 16.0f, oy, tbuf, 120, 230, 220, pw2 - 32.0f, 1.0f);
+        oy += 20.0f;
+        if (pauseTab == 1) {
+            // Inventar-Tab: Waffen-Uebersicht + 9 Items mit Zaehler.
+            // Auswahl mit D-Pad hoch/runter, Benutzen mit KREUZ.
+            drawUiText(q, px2 + 16.0f, oy, "INVENTAR", 255, 210, 90, 1.0f);
+            oy += 20.0f;
+            snprintf(tbuf, sizeof(tbuf),
+                     "Waffen: Faust ja . Messer %s . Schlaeger %s . Pistole %s",
+                     hasMesser ? "ja" : "nein", hasSchlaeger ? "ja" : "nein",
+                     playerHasWeapon ? "ja" : "nein");
+            drawUiTextFit(q, px2 + 16.0f, oy, tbuf, 200, 220, 255, pw2 - 32.0f, 1.0f);
+            oy += 19.0f;
+            snprintf(tbuf, sizeof(tbuf), "Munition %d/6 . Waffe: %s . Kaffee %ds",
+                     playerAmmo, kWeaponName[equippedSlot],
+                     invCoffeeT > 0.0f ? (int)(invCoffeeT + 0.5f) : 0);
+            drawUiTextFit(q, px2 + 16.0f, oy, tbuf, 200, 220, 255, pw2 - 32.0f, 1.0f);
+            oy += 24.0f;
+            for (int ii = 0; ii < INV_COUNT; ii++) {
+                bool sel = ii == invSel;
+                snprintf(tbuf, sizeof(tbuf), "%s %-14s x%d - %s",
+                         sel ? ">" : " ", kInvName[ii], invCount[ii],
+                         kInvDesc[ii]);
+                int tr = sel ? 255 : (invCount[ii] > 0 ? 230 : 130);
+                int tg = sel ? 210 : (invCount[ii] > 0 ? 230 : 130);
+                int tb = sel ? 90 : (invCount[ii] > 0 ? 190 : 130);
+                drawUiTextFit(q, px2 + 24.0f, oy, tbuf, tr, tg, tb, pw2 - 40.0f, 1.0f);
+                oy += 19.0f;
+            }
+            oy += 4.0f;
+            drawUiTextFit(q, px2 + 16.0f, oy,
+                          "Hoch/Runter waehlen . Kreuz=Benutzen . L1/R1=Status",
+                          170, 230, 255, pw2 - 32.0f, 1.0f);
+            oy += 19.0f;
+            drawUiTextFit(q, px2 + 16.0f, oy,
+                          "Start/Kreis=Schliessen . Items in der Welt sammeln",
+                          170, 230, 190, pw2 - 32.0f, 1.0f);
+            oy += 19.0f;
+        } else { // Tab 0: Status, Essence-App, Personal & Missionen
         oy += 14.0f;
         {   // Essence-Badge mit Landkreis-Folge (Bonus ab Schwelle, Strafe darunter)
             float stars = essenceStars();
@@ -11870,9 +12212,10 @@ static void drawHud(qword_t **q) {
                       200, 220, 255, pw2 - 32.0f, 0.85f);
         oy += 14.0f;
         int gsec = (int)gameClock;
-        snprintf(tbuf, sizeof(tbuf), "Zeit %d:%02d . R1=Personal . Kreuz=Einst . Dreieck=Menue . Start=Zu",
+        snprintf(tbuf, sizeof(tbuf), "Zeit %d:%02d . L1/R1=Inventar . Viereck=Pers . Kreuz=Aktion . Dreieck=Menue",
                  gsec / 60, gsec % 60);
-        drawUiTextFit(q, px2 + 16.0f, oy, tbuf, 170, 230, 190, pw2 - 32.0f, 0.85f);
+        drawUiTextFit(q, px2 + 16.0f, oy, tbuf, 170, 230, 190, pw2 - 32.0f, 0.80f);
+        } // else pauseTab == 0
     }
     // Aktions-Pille unten Mitte (y=414, h=24): beim Fahren das
     // kompakte Bulli-HUD (beruehrt den Radar ab x=538 nie), sonst

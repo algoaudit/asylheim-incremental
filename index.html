@@ -31,6 +31,7 @@
       <span class="chip" id="resTax">Steuer 4:00 (W1)</span>
       <span class="chip" id="resRuf">Ruf 70</span>
       <span class="chip" id="resSkill">Skill 0</span>
+      <button class="chip tool" id="invToggleBtn" type="button" aria-expanded="false">Inventar (I)</button>
       <span class="chip" id="resPassive">Passiv +0 €/min</span>
       <button class="chip tool" id="soundBtn" type="button" aria-pressed="true">Ton an</button>
       <button class="chip reset" id="resetBtn" type="button">Neustart</button>
@@ -82,12 +83,18 @@
     <div id="skillRows"></div>
   </section>
 
+  <section id="invPanel" class="collapsed" aria-label="Inventar">
+    <div class="skillhead"><b>Inventar</b><span id="invHeadInfo"></span><button id="invHeadBtn" class="panelToggle" type="button" aria-expanded="false" aria-label="Inventar ein- oder ausklappen">+</button></div>
+    <div id="invRows"></div>
+  </section>
+
   <section id="helpPanel" class="collapsed" aria-label="Steuerung">
     <div class="skillhead"><b>Steuerung</b><button id="helpToggleBtn" class="panelToggle" type="button" aria-expanded="false" aria-label="Steuerungs-Hilfe ein- oder ausklappen">+</button></div>
     <div id="helpBody">
       <p><b>Laufen:</b> W A S D oder Pfeile. <b>Schauen:</b> Maus oder Finger ziehen.</p>
       <p><b>Aktion:</b> E oder großer Knopf rechts. An der Dusche spritzt der Schlauch Stinkende ab.</p>
       <p><b>Papiere:</b> Im Steuer-Panel vorbereiten, selbst machen (nah dran stehen, E) oder Betreuer zuweisen.</p>
+      <p><b>Inventar:</b> Taste I oder Knopf oben. Farbige Würfel in der Halle einsammeln, im Panel benutzen.</p>
       <p><b>Tab im Hintergrund?</b> Kurze Rückkehr bringt ehrlichen Ertrag (bis 5 Min.), die Steuerwoche pausiert.</p>
     </div>
   </section>

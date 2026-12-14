@@ -7,6 +7,7 @@ und 8-Bit-Alpha (4x Supersampling, premultipliziert verkleinert).
 Speicherformat: 64-Farben-RGBA-Palette + Index je Pixel (32 KB), im Spiel
 zu 256x128 PSMCT32 expandierbar (64 GS-Pages = 128 KB VRAM).
 """
+import os
 import sys
 from pathlib import Path
 
@@ -22,13 +23,21 @@ LEFT_PAD = 1                # Innenabstand links in der Zelle (1x)
 SHADOW_RGB = (16, 16, 22)
 SPACE_ADV = 5
 
+BASE = Path(__file__).resolve().parent.parent
+# Red Hat Display/Text Bold (OFL) bevorzugt: variable TTF aus dem
+# google/fonts-Repository beim Gewicht 700 instanziiert. FONT_TTF
+# ueberschreibt die Suche (beliebiger Ablageort der Bold-TTF).
 FONT_CANDIDATES = [
+    os.environ.get("FONT_TTF", ""),
+    str(BASE / "fonts" / "RedHatDisplay-Bold.ttf"),
+    str(BASE / "fonts" / "RedHatText-Bold.ttf"),
+    "/var/tmp/r10b-inv-world/fonts/RedHatDisplay-Bold.ttf",
     "/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf",
     "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
 ]
-BASE = Path(__file__).resolve().parent.parent
+FONT_CANDIDATES = [p for p in FONT_CANDIDATES if p]
 HEADER_OUT = BASE / "font_embedded.h"
-PREVIEW_OUT = Path("/var/tmp/r4-ui/font_and_hud_preview.png")
+PREVIEW_OUT = Path("/tmp/r4-ui/font_and_hud_preview.png")
 
 EXTRAS = ["Ä", "Ö", "Ü", "ä", "ö", "ü", "ß", "€"]
 
@@ -140,9 +149,11 @@ def quantize(atlas, pal):
     return bytes(idx), used
 
 
-def write_header(pal, idx, adv):
+def write_header(pal, idx, adv, font_label=""):
     lines = []
     lines.append("// Erzeugt von tools/gen_ps2_font.py - nicht von Hand aendern.")
+    if font_label:
+        lines.append("// Schrift: %s (OFL, Gewicht 700 instanziiert)." % font_label)
     lines.append("// Proportionale PS2-Textschrift: Atlas 256x128, 16 Spalten x 8 Reihen,")
     lines.append("// Zellen 16x16. Zeile 0 oben (v=0), Index zeilenweise links nach rechts.")
     lines.append("// Zellen 0..95: ASCII 32..127 (Zelle = ASCII-32).")
@@ -409,7 +420,7 @@ def main():
     pal = build_palette()
     atlas, adv, max_ink = build_atlas(font_path)
     idx, used = quantize(atlas, pal)
-    header_bytes = write_header(pal, idx, adv)
+    header_bytes = write_header(pal, idx, adv, Path(font_path).name)
     exp = expanded_atlas(pal, idx)
     preview_bytes = write_preview(font_path, exp, adv)
     print("Schrift: %s (Em %d px, 4x Supersampling)" % (font_path, FONT_PX))

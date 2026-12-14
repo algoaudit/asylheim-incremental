@@ -388,6 +388,11 @@ function defaultState() {
     pistole: false,
     ammo: 0,
     weaponSlot: 0,
+    inventory: {
+      kaffee: 0, verband: 0, benzin: 0, putz: 0, werkzeugset: 0,
+      essenskiste: 0, besen: 0, knoblauch: 0, aktenordner: 0
+    },
+    invBoostLeft: 0,
     playerDirtyTimer: 0,
     staff: { kueche: 0, putz: 0, sicherheit: 0, sach: 0 },
     milestoneMask: 0,
@@ -467,6 +472,13 @@ function loadState() {
   S.ammo = Math.max(0, Math.min(6, Math.floor(S.ammo || 0)));
   S.weaponSlot = Math.max(0, Math.min(3, Math.floor(S.weaponSlot || 0)));
   if (!weaponOwned(S.weaponSlot)) S.weaponSlot = 0;
+  if (!S.inventory || typeof S.inventory !== 'object') S.inventory = defaultState().inventory;
+  for (const key of Object.keys(defaultState().inventory)) {
+    S.inventory[key] = Math.max(0, Math.min(99, Math.floor(S.inventory[key] || 0)));
+  }
+  if (S.hasBroom) S.inventory.besen = Math.max(1, S.inventory.besen);
+  if (S.hasGarlic) S.inventory.knoblauch = Math.max(1, S.inventory.knoblauch);
+  S.invBoostLeft = 0; // ein Boost haelt keinen Neustart aus
   if (!Array.isArray(S.activeComplaints)) S.activeComplaints = [];
   S.activeComplaints = S.activeComplaints
     .filter((c) => c && typeof c.name === 'string')
@@ -569,7 +581,7 @@ function trackEarned() {
 const capacity = () => 2 + S.bedsUp;
 const foodInterval = () => Math.max(3, 12 / (1 + S.kitchenLvl * 0.7) / (hasSkill('b1') ? 1.2 : 1) / (hasSkill('b3') ? 1.2 : 1));
 const hygieneInterval = () => Math.max(3.5, 15 / (1 + S.showerLvl * 0.7) / (hasSkill('b2') ? 1.2 : 1));
-const playerSpeed = () => 5.4 * (1 + S.speedLvl * 0.12) * (hasSkill('b4') ? 1.15 : 1);
+const playerSpeed = () => 5.4 * (1 + S.speedLvl * 0.12) * (hasSkill('b4') ? 1.15 : 1) * ((S.invBoostLeft || 0) > 0 ? 1.35 : 1);
 const rufFactor = () => 0.6 + (Math.max(0, Math.min(100, S.ruf ?? 70)) / 100) * 0.8;
 const payoutForResident = () => Math.round((45 + S.settled * 6) * (0.8 + S.zufrieden / 200) * rufFactor() * (hasSkill('w3') ? 1.15 : 1) * (hasSkill('w4') ? 1.1 : 1) * (hasSkill('b5') ? 1.2 : 1) * milestoneMult());
 const eur = (n) => `${Math.round(n).toLocaleString('de-DE')} €`;
@@ -597,6 +609,176 @@ const PREIS_SCHLAEGER = 40;
 const MAG_SIZE = 6;
 const PREIS_PISTOLE = 120;
 const PREIS_MUNITION = 12;
+
+// Item-Inventar (Spiegel der PS2-Fassung): 9 zaehlbare Items.
+// Besen/Knoblauch sind Werkzeuge (kein Verbrauch); uebrige werden
+// beim Benutzen verbraucht. Zaehler stehen im Spielstand (S).
+const INV_ITEMS = [
+  { id: 'kaffee', name: 'Kaffee', desc: '15 s Sprint-Tempo (Boost läuft im Panel)', color: 0x96643c },
+  { id: 'verband', name: 'Verbandskasten', desc: '+8 Ruf, beruhigt die älteste Beschwerde', color: 0xd23c32 },
+  { id: 'benzin', name: 'Benzinkanister', desc: 'Zur Tankstelle gebracht: +10 €', color: 0xe68228 },
+  { id: 'putz', name: 'Putzmittel', desc: 'Hygiene +3', color: 0x5a8cc8 },
+  { id: 'werkzeugset', name: 'Werkzeugset', desc: '+1 Skillpunkt für die Reparatur', color: 0x8c8c91 },
+  { id: 'essenskiste', name: 'Essenskiste', desc: 'Essen +3', color: 0x50a05a },
+  { id: 'besen', name: 'Besen', desc: 'Werkzeug: fegt sauber (Hygiene +1)', tool: true, color: 0xbfa05a },
+  { id: 'knoblauch', name: 'Knoblauch', desc: 'Werkzeug: schreckt Eindringlinge ab', tool: true, color: 0xf0ebd8 },
+  { id: 'aktenordner', name: 'Aktenordner', desc: 'Erledigt eine fehlerhafte Akte', color: 0xd6b25c }
+];
+const invCountOf = (id) => Math.max(0, Math.floor((S.inventory && S.inventory[id]) || 0));
+const invTotal = () => INV_ITEMS.reduce((sum, it) => sum + invCountOf(it.id), 0);
+function invSyncTools() {
+  if (!S.inventory) S.inventory = defaultState().inventory;
+  if (S.hasBroom) S.inventory.besen = Math.max(1, S.inventory.besen);
+  if (S.hasGarlic) S.inventory.knoblauch = Math.max(1, S.inventory.knoblauch);
+}
+function useInvItem(id) {
+  const def = INV_ITEMS.find((it) => it.id === id);
+  if (!def) return;
+  invSyncTools();
+  if (invCountOf(id) <= 0) {
+    toast(`${def.name} ist nicht im Inventar. Sammle Würfel in der Halle.`, 'bad');
+    playTone('bad');
+    return;
+  }
+  let used = true;
+  let msg = '';
+  if (id === 'kaffee') {
+    S.inventory[id] -= 1;
+    S.invBoostLeft = 15;
+    msg = 'Kaffee getrunken: 15 s schneller. ';
+  } else if (id === 'verband') {
+    S.inventory[id] -= 1;
+    S.ruf = Math.max(0, Math.min(100, S.ruf + 8));
+    if (complaints.length > 0) complaints.splice(0, 1);
+    msg = 'Verband angelegt: +8 Ruf, Beschwerde beruhigt. ';
+  } else if (id === 'benzin') {
+    S.inventory[id] -= 1;
+    S.geld += 10;
+    msg = 'Benzinkanister abgegeben: +10 €. ';
+  } else if (id === 'putz') {
+    S.inventory[id] -= 1;
+    S.hygiene = Math.min(S.maxHygiene || 10, S.hygiene + 3);
+    msg = 'Sauber geputzt: Hygiene +3. ';
+  } else if (id === 'werkzeugset') {
+    S.inventory[id] -= 1;
+    S.skillPoints = Math.max(0, Math.floor(S.skillPoints || 0)) + 1;
+    msg = 'Reparatur fertig: +1 Skillpunkt. ';
+  } else if (id === 'essenskiste') {
+    S.inventory[id] -= 1;
+    S.essen = Math.min(S.maxEssen || 10, S.essen + 3);
+    msg = 'Essenskiste geöffnet: Essen +3. ';
+  } else if (id === 'besen') {
+    S.hasBroom = true;
+    S.hygiene = Math.min(S.maxHygiene || 10, S.hygiene + 1);
+    msg = 'Alles gefegt: Hygiene +1. ';
+  } else if (id === 'knoblauch') {
+    S.hasGarlic = true;
+    msg = 'Knoblauch bereit: Geruch schreckt ab. ';
+  } else if (id === 'aktenordner') {
+    const entry = (S.taxPapers || []).find((p) => p.paper === 'fehlerhaft');
+    if (!entry) {
+      used = false;
+      msg = 'Keine fehlerhafte Akte offen. ';
+    } else {
+      S.inventory[id] -= 1;
+      entry.paper = 'erledigt';
+      msg = `Akte ${entry.name} erledigt. `;
+    }
+  }
+  toast(msg + `Noch ${invCountOf(id)}× ${def.name}.`, used ? 'ok' : 'bad');
+  playTone(used ? 'ok' : 'bad');
+  console.log(`[inv] use item=${id} used=${used ? 1 : 0} left=${invCountOf(id)} geld=${S.geld} ruf=${S.ruf}`);
+  if (used) saveState();
+  updateHUD();
+}
+let invPanelSig = '';
+function invSignature() {
+  return INV_ITEMS.map((it) => `${it.id}:${invCountOf(it.id)}`).join('|')
+    + `|boost:${Math.ceil(S.invBoostLeft || 0)}|w:${S.messer ? 1 : 0}${S.schlaeger ? 1 : 0}${S.pistole ? 1 : 0}|a:${S.ammo || 0}|s:${S.weaponSlot || 0}`;
+}
+function renderInventory() {
+  const rows = $('invRows');
+  if (!rows) return;
+  invSyncTools();
+  rows.innerHTML = '';
+  const wLine = document.createElement('div');
+  wLine.className = 'invweapons';
+  wLine.textContent = `Waffen: Faust ja · Messer ${S.messer ? 'ja' : 'nein'} · Schläger ${S.schlaeger ? 'ja' : 'nein'} · Pistole ${S.pistole ? 'ja' : 'nein'} · Munition ${S.ammo || 0}/${MAG_SIZE} · Waffe: ${WEAPON_NAMES[S.weaponSlot || 0]}`
+    + ((S.invBoostLeft || 0) > 0 ? ` · Kaffee-Boost ${Math.ceil(S.invBoostLeft)} s` : '');
+  rows.appendChild(wLine);
+  for (const def of INV_ITEMS) {
+    const n = invCountOf(def.id);
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'invitem';
+    btn.disabled = n <= 0;
+    btn.title = def.desc;
+    const hex = `#${def.color.toString(16).padStart(6, '0')}`;
+    btn.style.borderLeftColor = hex;
+    btn.innerHTML = `<b>${def.name} <span class="count">×${n}</span></b><span>${def.desc}${def.tool ? ' · Werkzeug, bleibt' : ''}</span>`;
+    btn.setAttribute('aria-label', `${def.name} benutzen, ${n} vorhanden`);
+    btn.addEventListener('click', () => useInvItem(def.id));
+    rows.appendChild(btn);
+  }
+  const info = $('invHeadInfo');
+  if (info) info.textContent = `${invTotal()} Items`;
+  const chip = $('invToggleBtn');
+  if (chip) chip.textContent = `Inventar (${invTotal()})`;
+}
+// Sammelbare Farb-Würfel in der Halle (Respawn nach 120 s).
+const INV_PICKUP_SPOTS = [
+  { id: 'kaffee', x: 9.4, z: -3.0 },
+  { id: 'verband', x: 9.0, z: 2.0 },
+  { id: 'benzin', x: 1.9, z: -4.5 },
+  { id: 'putz', x: 8.4, z: -0.5 },
+  { id: 'werkzeugset', x: -1.3, z: -4.5 },
+  { id: 'essenskiste', x: 0.0, z: 5.2 },
+  { id: 'aktenordner', x: -8.0, z: 2.0 },
+  { id: 'knoblauch', x: 6.8, z: -3.0 }
+];
+const invPickups = [];
+function buildInvPickups() {
+  for (const spot of INV_PICKUP_SPOTS) {
+    const def = INV_ITEMS.find((it) => it.id === spot.id);
+    const mesh = new THREE.Mesh(
+      new THREE.BoxGeometry(0.5, 0.5, 0.5),
+      new THREE.MeshLambertMaterial({ color: def ? def.color : 0xffffff })
+    );
+    mesh.position.set(spot.x, FLOOR_Y + 0.42, spot.z);
+    mesh.rotation.y = 0.6;
+    scene.add(mesh);
+    invPickups.push({ id: spot.id, x: spot.x, z: spot.z, mesh, taken: false, respawnT: 0 });
+  }
+}
+function updateInvPickups(dt) {
+  for (const p of invPickups) {
+    if (p.taken) {
+      p.respawnT -= dt;
+      if (p.respawnT <= 0) {
+        p.taken = false;
+        p.mesh.visible = true;
+        console.log(`[inv] pickup respawn item=${p.id}`);
+      }
+      continue;
+    }
+    p.mesh.rotation.y += dt * 1.6;
+    p.mesh.position.y = FLOOR_Y + 0.42 + Math.sin(elapsedGlobal * 2.4 + p.x) * 0.07;
+    if (distTo(player, p.x, p.z) <= 1.45) {
+      p.taken = true;
+      p.respawnT = 120;
+      p.mesh.visible = false;
+      if (!S.inventory) S.inventory = defaultState().inventory;
+      S.inventory[p.id] = Math.min(99, invCountOf(p.id) + 1);
+      if (p.id === 'knoblauch') S.hasGarlic = true;
+      const def = INV_ITEMS.find((it) => it.id === p.id);
+      toast(`${def ? def.name : p.id} aufgenommen (×${invCountOf(p.id)}). Taste I = Inventar.`, 'ok');
+      playTone('ok');
+      console.log(`[inv] pickup item=${p.id} count=${invCountOf(p.id)}`);
+      saveState();
+      updateHUD();
+    }
+  }
+}
 let weaponKick = 0;
 // Schuss, Blut, Leichen (Spiegel der PS2-Fassung, Laufzeit-Zustand)
 const bloodMarks = [];
@@ -2039,6 +2221,11 @@ function updateHUD() {
     skillPanelSig = ssig;
     renderSkills();
   }
+  const isig = invSignature();
+  if (isig !== invPanelSig) {
+    invPanelSig = isig;
+    renderInventory();
+  }
 
   elProgressWrap.hidden = !(channel || paperChannel || potatoPeeling || seminarChannel || tanzActive);
   if (potatoPeeling) elProgressBar.style.width = `${Math.round(potatoProg * 100)}%`;
@@ -2273,6 +2460,7 @@ function playerInteract() {
   if (tryCorpseInteract()) return;
   if (!S.hasGarlic && distTo(player, STATIONS.kitchen.spotX, STATIONS.kitchen.spotZ) <= 2.4) {
     S.hasGarlic = true;
+    invSyncTools();
     toast('Knoblauchzehe aufgenommen (Küche) – Geruch schreckt ab.', 'ok');
     playTone('ok');
     saveState();
@@ -2281,6 +2469,7 @@ function playerInteract() {
   }
   if (!S.hasBroom && nearWorkshop()) {
     S.hasBroom = true;
+    invSyncTools();
     toast('Besen aufgenommen (Werkstatt) – gegen Eindringlinge.', 'ok');
     playTone('ok');
     saveState();
@@ -4851,6 +5040,7 @@ window.addEventListener('keydown', (e) => {
     selectWeaponSlot(Number(e.code.slice(-1)) - 1);
   }
   if (e.code === 'KeyF' && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) attackWeb();
+  if (!e.repeat && e.code === 'KeyI') toggleInventoryPanel();
 });
 window.addEventListener('keyup', (e) => keys.delete(e.code));
 window.addEventListener('blur', () => keys.clear());
@@ -4949,7 +5139,7 @@ window.addEventListener('keydown', () => ensureAudio());
 
 // Einklappbare Panels: Steuer, Skills, Hilfe und Shop.
 const PANEL_KEY = 'asylheim-panels-v1';
-let panelState = { tax: false, skill: true, help: true, shop: false };
+let panelState = { tax: false, skill: true, help: true, shop: false, inv: true };
 try {
   const savedPanels = JSON.parse(localStorage.getItem(PANEL_KEY) || 'null');
   if (savedPanels && typeof savedPanels === 'object') panelState = { ...panelState, ...savedPanels };
@@ -4966,7 +5156,8 @@ function applyPanelState() {
   const defs = [
     ['tax', 'taxPanel', 'taxToggleBtn'],
     ['skill', 'skillPanel', 'skillToggleBtn'],
-    ['help', 'helpPanel', 'helpToggleBtn']
+    ['help', 'helpPanel', 'helpToggleBtn'],
+    ['inv', 'invPanel', 'invHeadBtn']
   ];
   for (const [key, panelId, btnId] of defs) {
     const panel = $(panelId);
@@ -4985,6 +5176,8 @@ function applyPanelState() {
     shopBtn.textContent = panelState.shop ? 'Shop +' : 'Shop –';
     shopBtn.setAttribute('aria-expanded', panelState.shop ? 'false' : 'true');
   }
+  const invChip = $('invToggleBtn');
+  if (invChip) invChip.setAttribute('aria-expanded', panelState.inv ? 'false' : 'true');
 }
 function wirePanelToggle(key, btnId) {
   const btn = $(btnId);
@@ -4996,10 +5189,24 @@ function wirePanelToggle(key, btnId) {
     playTone('click');
   });
 }
+function toggleInventoryPanel() {
+  panelState.inv = !panelState.inv;
+  savePanelState();
+  applyPanelState();
+  renderInventory();
+}
 wirePanelToggle('tax', 'taxToggleBtn');
 wirePanelToggle('skill', 'skillToggleBtn');
 wirePanelToggle('help', 'helpToggleBtn');
 wirePanelToggle('shop', 'shopToggleBtn');
+wirePanelToggle('inv', 'invHeadBtn');
+const invChipBtn = $('invToggleBtn');
+if (invChipBtn) {
+  invChipBtn.addEventListener('click', () => {
+    toggleInventoryPanel();
+    playTone('click');
+  });
+}
 {
   const mBtn = $('milestoneToggleBtn');
   const mPanel = $('milestonePanel');
@@ -5178,6 +5385,8 @@ function animate() {
 
     updateWealth(dt);
     updateGoalTimer(dt);
+    if ((S.invBoostLeft || 0) > 0) S.invBoostLeft = Math.max(0, S.invBoostLeft - dt);
+    updateInvPickups(dt);
     if (anyStinky()) {
       stinkAcc += dt * 0.5;
       const whole = Math.floor(stinkAcc);
@@ -5237,6 +5446,8 @@ if (helpBodyEl) {
 }
 updateWeaponView();
 buildShop();
+buildInvPickups();
+renderInventory();
 buildWealthShopButtons();
 syncWealthMeshes();
 ensureEssencePanel();
