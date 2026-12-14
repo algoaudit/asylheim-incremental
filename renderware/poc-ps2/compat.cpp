@@ -34,20 +34,40 @@ sceDmaGetChan(int channel)
     return (sceDmaChan *)(unsigned int)dmacChcrAddr[channel & 0xF];
 }
 
-// Count quads of a DMAC chain in memory until (and including) its END tag.
-// Tag low word: QWC in bits 0-15, tag ID in bits 28-30 (END = 7).
-static int
+// Walk a DMAC chain the way the hardware DMAC does, counting quads.
+// Only used for the QWC register, which chain mode ignores while TTE
+// is set, so the count may be approximate; the walk just must end.
+// Tag word0: QWC bits 0-15, ID bits 28-30. Word1 low32: ADDR pointer
+// for REF/CNT/CALL tags (librw stores full KSEG pointers there).
+static unsigned int
 chainQwc(void *data)
 {
     u_long128 *tag = (u_long128*)data;
-    int total = 0;
-    for (;;) {
+    u_long128 *retStack[16];
+    int sp = 0;
+    unsigned int total = 0;
+    for (int guard = 0; guard < 100000; guard++) {
         unsigned int low = (unsigned int)*tag;
+        unsigned int addr = (unsigned int)*(tag + 1);
         int qwc = (int)(low & 0xFFFF);
         int id = (int)((low >> 28) & 7);
-        total += 1 + qwc;
-        if (id == 7) break; // DMAend
-        tag += 1 + qwc;
+        total += 1;
+        if (id == 2 || id == 4 || id == 7) { // END / ENDF variants
+            total += (unsigned int)qwc;
+            break;
+        } else if (id == 3) { // REF: data elsewhere, next tag follows inline
+            tag += 1;
+        } else if (id == 1) { // CNT: next tag at ADDR
+            tag = (u_long128 *)(addr | 0x80000000);
+        } else if (id == 5) { // CALL: push return, jump to ADDR
+            if (sp < 16) retStack[sp++] = tag + 1;
+            tag = (u_long128 *)(addr | 0x80000000);
+        } else if (id == 6) { // RET
+            if (sp > 0) tag = retStack[--sp];
+            else break;
+        } else { // 0 = REFE: external data, then chain ends
+            break;
+        }
     }
     return total;
 }
@@ -55,11 +75,26 @@ chainQwc(void *data)
 void
 sceDmaSend(sceDmaChan *chan, void *data)
 {
-    int channel = (int)((unsigned int)chan - dmacChcrAddr[0]) / 0x1000;
-    // Channel blocks are not evenly spaced above; find the index instead.
+    int channel = -1;
     for (int i = 0; i < 10; i++)
         if ((unsigned int)chan == dmacChcrAddr[i]) channel = i;
-    dma_channel_send_chain(channel, data, chainQwc(data), 0, 0);
+    if (channel < 0) return;
+
+    // Program the DMAC registers directly, like the SCE sceDmaSend:
+    // keep the channel configuration librw set up (ASP/TTE/TIE),
+    // select chain mode, set MADR/QWC and start with STR.
+    volatile unsigned int *chcr = (volatile unsigned int *)dmacChcrAddr[channel];
+    volatile unsigned int *madr = (volatile unsigned int *)(dmacChcrAddr[channel] + 0x10);
+    volatile unsigned int *qwcReg = (volatile unsigned int *)(dmacChcrAddr[channel] + 0x20);
+
+    *madr = (unsigned int)data & 0x0FFFFFFF;
+    *qwcReg = chainQwc(data);
+    unsigned int v = *chcr;
+    v &= ~(1u << 0);          // DIR = 0 (main memory -> channel)
+    v &= ~(3u << 2);          // MODE = 0, then set below
+    v |= (1u << 2);           // MODE = 1 (chain)
+    v |= (1u << 8);           // STR = 1 (start)
+    *chcr = v;
 }
 
 void
@@ -90,7 +125,7 @@ sceGsSyncPath(int channel, int immediate)
     (void)channel;
     (void)immediate;
     sceDmaChan *gif = sceDmaGetChan(SCE_DMA_GIF);
-    while (gif->chcr.STR == 0) { }
+    while (gif->chcr.STR == 1) { } // sync = wait until path is idle
 }
 
 void
