@@ -14,7 +14,8 @@ const STAGES = [
 
 const NAMES = [
   'Sara', 'Omar', 'Lena', 'Ibrahim', 'Maria', 'Yusuf', 'Anna', 'Fatima',
-  'Jonas', 'Amina', 'Pavel', 'Nour', 'Emre', 'Klara', 'Dawit', 'Marta'
+  'Jonas', 'Amina', 'Pavel', 'Nour', 'Emre', 'Klara', 'Dawit', 'Marta',
+  'Priya', 'Arjun'
 ];
 
 const SKIN = [0xf2c79b, 0xe0ac69, 0xc68850, 0x8d5524, 0xffdbac];
@@ -277,6 +278,50 @@ function makeTaxEntry(name) {
   };
 }
 
+/* essence-core-start */
+// Resident Need Pyramid + Essence-App + Tanz-Side-Event (Web-Spiegel
+// der PS2-Regeln). Sieben Beduerfnisse 0..100; die Essence-Bewertung
+// entsteht aus Pyramiden-Schnitt, geloesten Events und Sauberkeit.
+// Gewalt gegen Bewohner wird nie belohnt (keine Waffen im Web-Kern).
+const NEED_DEFS = [
+  { id: 'ruhe', label: 'Ruhe', decay: 0.045 },
+  { id: 'essen', label: 'Essen', decay: 0.050 },
+  { id: 'schlaf', label: 'Schlaf', decay: 0.040 },
+  { id: 'sauberkeit', label: 'Sauberkeit', decay: 0.055 },
+  { id: 'privat', label: 'Privatsphaere', decay: 0.030 },
+  { id: 'musik', label: 'Musik', decay: 0.035 },
+  { id: 'anerkennung', label: 'Anerkennung', decay: 0.025 }
+];
+const TANZ_INTERVAL = 210;
+const TANZ_WINDOW = 90;
+const TANZ_X = 0;
+const TANZ_Z = 0;
+const ESSENCE_BONUS_AB = 4.2;
+const ESSENCE_STRAFE_UNTER = 2.5;
+function defaultNeeds() {
+  return { ruhe: 72, essen: 76, schlaf: 72, sauberkeit: 70, privat: 68, musik: 58, anerkennung: 66 };
+}
+function needAvgFor(needs) {
+  const n = needs || {};
+  let sum = 0;
+  for (const d of NEED_DEFS) sum += Number(n[d.id]) || 0;
+  return sum / NEED_DEFS.length;
+}
+function essenceStarsFor(needs, bonus, rufVal) {
+  const avg = needAvgFor(needs);
+  const clean = Number((needs || {}).sauberkeit) || 0;
+  const stars = avg * 0.04 + (Number(bonus) || 0) + (clean - 60) * 0.005
+    + (((rufVal ?? 70) - 70) * 0.002);
+  return Math.max(1, Math.min(5, stars));
+}
+function danceRequiredAction(step) {
+  return step === 1 ? 'circle' : 'cross';
+}
+function danceStepOkAction(step, action) {
+  return danceRequiredAction(step) === action;
+}
+/* essence-core-end */
+
 function defaultState() {
   return {
     geld: 30,
@@ -326,6 +371,18 @@ function defaultState() {
     raubDoneDay: 0,
     skillPoints: 0,
     skills: {},
+    needs: defaultNeeds(),
+    essenceBonus: 0,
+    essenceResolved: 0,
+    essenceIgnored: 0,
+    tanzResolved: 0,
+    tanzIgnored: 0,
+    essenceReviews: [
+      { stars10: 35, timeSec: 0, text: 'Omar: Essen warm, Betten sauber' },
+      { stars10: 45, timeSec: 45, text: 'Priya: Musikstunden sind toll' },
+      { stars10: 30, timeSec: 90, text: 'Sara: Dusche morgens zu voll' },
+      { stars10: 40, timeSec: 150, text: 'Arjun: Beratung ruhig und klar' }
+    ],
     messer: false,
     schlaeger: false,
     pistole: false,
@@ -420,6 +477,31 @@ function loadState() {
       const n = Math.max(0, Math.floor(p.complaints || 0));
       for (let i = 0; i < n; i++) S.activeComplaints.push({ name: p.name, anzeige: i > 0 });
     }
+  }
+  { // Need-Pyramide + Essence leer-/altstand-sicher nachziehen
+    const dn = defaultNeeds();
+    const src = (S.needs && typeof S.needs === 'object') ? S.needs : {};
+    S.needs = {};
+    for (const d of NEED_DEFS) {
+      const v = Number(src[d.id]);
+      S.needs[d.id] = Number.isFinite(v) ? Math.max(0, Math.min(100, v)) : dn[d.id];
+    }
+    const b = Number(S.essenceBonus) || 0;
+    S.essenceBonus = Math.max(-0.9, Math.min(0.6, b));
+    S.essenceResolved = Math.max(0, Math.floor(S.essenceResolved || 0));
+    S.essenceIgnored = Math.max(0, Math.floor(S.essenceIgnored || 0));
+    S.tanzResolved = Math.max(0, Math.floor(S.tanzResolved || 0));
+    S.tanzIgnored = Math.max(0, Math.floor(S.tanzIgnored || 0));
+    if (!Array.isArray(S.essenceReviews)) S.essenceReviews = [];
+    S.essenceReviews = S.essenceReviews
+      .filter((r) => r && typeof r.text === 'string')
+      .map((r) => ({
+        stars10: Math.max(10, Math.min(50, Math.round(Number(r.stars10) || 30))),
+        timeSec: Math.max(0, Math.floor(Number(r.timeSec) || 0)),
+        text: String(r.text).slice(0, 44)
+      }))
+      .slice(-4);
+    if (!S.essenceReviews.length) S.essenceReviews = defaultState().essenceReviews;
   }
   if (!(S.weekLeft > 0)) S.weekLeft = WEEK_SECONDS;
   const taxParams = new URLSearchParams(window.location.search);
@@ -1263,6 +1345,15 @@ const caregiverActors = [];
 let taxOfficerActor = null;
 let taxPanelSig = '';
 let skillPanelSig = '';
+let essencePanelSig = '';
+let essencePanelOpen = true;
+let tanzActive = false;
+let tanzStep = 0;
+let tanzTimer = 0;
+let tanzNextAt = TANZ_INTERVAL;
+let tanzActors = [];
+let quietUntilT = -1;
+let musicUntilT = -1;
 
 function stationSpotFor(stage, res) {
   if (stage.station === 'beds' && res) {
@@ -1481,6 +1572,13 @@ function clampState() {
   S.seminarCheckins = Math.max(0, Math.floor(S.seminarCheckins || 0));
   S.dayNum = Math.max(1, Math.floor(S.dayNum || 1));
   S.ammo = Math.max(0, Math.min(MAG_SIZE, Math.floor(S.ammo || 0)));
+  if (!S.needs || typeof S.needs !== 'object') S.needs = defaultNeeds();
+  for (const d of NEED_DEFS) {
+    const v = Number(S.needs[d.id]);
+    S.needs[d.id] = Number.isFinite(v) ? Math.max(0, Math.min(100, v)) : defaultNeeds()[d.id];
+  }
+  const eb = Number(S.essenceBonus) || 0;
+  S.essenceBonus = Math.max(-0.9, Math.min(0.6, eb));
 }
 
 function applyEffects(origFx) {
@@ -1569,6 +1667,9 @@ function updateGoalTimer(dt) {
 }
 
 function currentObjective() {
+  if (tanzActive) {
+    return `Musik und Tanz in der Halle: Schritt ${tanzStep + 1}/3 (${tanzStepText(tanzStep)}) · zum Mittelpunkt · noch ${fmtWeekSecs(Math.max(0, TANZ_WINDOW - tanzTimer))}`;
+  }
   if (resident && resident.state === 'walking') {
     return `${resident.name} geht zur Station: ${STATIONS[STAGES[resident.stageIdx].station].label} · noch ${fmtWeekSecs(goalLeft)}`;
   }
@@ -1606,6 +1707,17 @@ function updateHUD() {
   if (elSkill) setText(elSkill, 'skill', `Skill ${S.skillPoints || 0}`);
   const elPassive = $('resPassive');
   if (elPassive) setText(elPassive, 'passive', `Passiv +${Math.round(staffPassivePerMin())} €/min · x${milestoneMult().toFixed(2)}`);
+  ensureEssenceChip();
+  const elEssenceChip = $('resEssence');
+  if (elEssenceChip) {
+    setText(elEssenceChip, 'essenceChip', `Essence ${essenceStars().toFixed(1)}*`);
+    elEssenceChip.title = 'Essence-App: Landkreis-Bewertung aus der Bedarfs-Pyramide. Ab 4.2* Wochenbonus, unter 2.5* Landkreis-Strafe.';
+  }
+  const esig = essencePanelSignature();
+  if (esig !== essencePanelSig) {
+    essencePanelSig = esig;
+    renderEssencePanel();
+  }
   setText(elObjective, 'objective', stinkyObjective());
   const taxSummaryEl = $('taxSummary');
   if (taxSummaryEl) {
@@ -1629,11 +1741,12 @@ function updateHUD() {
     renderSkills();
   }
 
-  elProgressWrap.hidden = !(channel || paperChannel || potatoPeeling || seminarChannel);
+  elProgressWrap.hidden = !(channel || paperChannel || potatoPeeling || seminarChannel || tanzActive);
   if (potatoPeeling) elProgressBar.style.width = `${Math.round(potatoProg * 100)}%`;
   else if (channel) elProgressBar.style.width = `${Math.round((channel.progress / channel.duration) * 100)}%`;
   else if (paperChannel) elProgressBar.style.width = `${Math.round(paperChannel.entry.prog)}%`;
   else if (seminarChannel) elProgressBar.style.width = `${Math.round((seminarChannel.progress / seminarChannel.duration) * 100)}%`;
+  else if (tanzActive) elProgressBar.style.width = `${Math.round((tanzStep / 3) * 100)}%`;
   updateEisencodeBadge();
 
   let label = 'Aktion';
@@ -1654,6 +1767,10 @@ function updateHUD() {
   } else if (rouletteNearTable() && !paperChannel && !channel) {
     label = 'Roulette';
     hint = `${rouletteBetLabel(roulette.bet)} ${eur(rouletteStake())} – E = drehen`;
+    cls = 'ready';
+  } else if (tanzActive && distTo(player, TANZ_X, TANZ_Z) <= 2.8 && !paperChannel && !channel) {
+    label = `Tanz ${tanzStep + 1}/3`;
+    hint = tanzStepText(tanzStep);
     cls = 'ready';
   } else if (paperChannel) {
     label = 'Papiere läuft …';
@@ -1802,6 +1919,7 @@ function tryHoseClean() {
   setStinky(pool[0], false);
   S.zufrieden += 2;
   S.hygiene += 1;
+  boostNeeds({ sauberkeit: 8 });
   toast('Mit dem Gartenschlauch abgespritzt. Er stinkt nicht mehr!', 'ok');
   spawnFloater('Sauber!', 'info');
   playTone('ok');
@@ -1841,6 +1959,10 @@ function tryStartChannel(by, actor, silent = false) {
 function playerInteract() {
   if (rouletteScuffleTapOnInteract()) return;
   if (rouletteNearTable() && !paperChannel && !channel && !potatoPeeling && !comicActive) { rouletteSpin(); return; }
+  if (tanzActive && !paperChannel && !channel && distTo(player, TANZ_X, TANZ_Z) <= 2.8) {
+    tanzAdvance('cross');
+    return;
+  }
   if (paperChannel) {
     paperChannel = null;
     toast('Papierarbeit abgebrochen.', 'bad');
@@ -1879,6 +2001,12 @@ function completeCurrentStage() {
   S.incrStations = (S.incrStations || 0) + 1;
   if (stage.resource) S[stage.resource] -= 1;
   if (stage.id === 'food' || stage.id === 'shower' || stage.id === 'counsel') S.zufrieden += 1;
+  // Bedarfs-Pyramide: passende Station fuellt ihre Beduerfnisse.
+  if (stage.id === 'food') boostNeeds({ essen: 30, anerkennung: 5 });
+  else if (stage.id === 'shower') boostNeeds({ sauberkeit: 30, anerkennung: 4 });
+  else if (stage.id === 'counsel') boostNeeds({ anerkennung: 18, privat: 6, ruhe: 4 });
+  else if (stage.id === 'bed') boostNeeds({ schlaf: 28, privat: 12, ruhe: 6 });
+  else if (stage.id === 'register') boostNeeds({ anerkennung: 8, privat: 4 });
   channel = null;
   clampState();
   resident.stageIdx += 1;
@@ -1907,6 +2035,7 @@ function settleResident() {
   S.incrDeliveries = (S.incrDeliveries || 0) + 1;
   S.skillPoints += 1 + (hasSkill('w5') ? 1 : 0);
   S.zufrieden += 3 + (hasSkill('w1') ? 3 : 0);
+  boostNeeds({ anerkennung: 6, privat: 4 });
   clampState();
   const done = resident;
   settledPeople.push(done.obj);
@@ -2083,7 +2212,10 @@ function updateProduction(dt) {
   passiveTimer += dt;
   while (passiveTimer >= 10) {
     passiveTimer -= 10;
-    if (settledPeople.length > 0) S.geld += Math.round(settledPeople.length * 2 * milestoneMult());
+    if (settledPeople.length > 0) {
+      const basePay = settledPeople.length * 2 + (essenceStars() >= ESSENCE_BONUS_AB ? 2 : 0);
+      S.geld += Math.round(basePay * milestoneMult());
+    }
   }
 }
 // Weekly tax audit, caregivers and resident-error complaints (web mirror of PS2).
@@ -2464,6 +2596,7 @@ function completePaperEntry(entry, byLabel) {
   if (entry.paper === 'erledigt') return;
   entry.paper = 'erledigt';
   entry.prog = 100;
+  boostNeeds({ anerkennung: 8 });
   freeEntryCaregiver(entry);
   if (paperChannel && paperChannel.entry === entry) paperChannel = null;
   toast(`Papiere fertig: ${entry.name} (${byLabel}).`, 'ok');
@@ -2650,6 +2783,14 @@ function runTaxAudit() {
     if (f > 0) S.penalties.push({ name: entry.name, amount: f, kind: entry.paper });
   }
   if (done > 0 && offen === 0 && fehler === 0) rufDelta = 2;
+  // Essence/Landkreis: unter 2.5* Ruf-Verlust und Landkreis-Strafe.
+  const auditStars = essenceStars();
+  let essenceFine = 0;
+  if (auditStars < ESSENCE_STRAFE_UNTER) {
+    essenceFine = 15;
+    rufDelta -= 4;
+    S.penalties.push({ name: 'Landkreis', amount: essenceFine, kind: 'essence' });
+  }
   if (hasSkill('p5') && rufDelta < 0) rufDelta = Math.ceil(rufDelta * 0.5);
   S.ruf = Math.max(0, Math.min(100, S.ruf + rufDelta));
   S.potatoPending = !S.potatoActive
@@ -2661,10 +2802,16 @@ function runTaxAudit() {
   $('taxTitle').textContent = `Steuerprüfung Woche ${S.weekNum}`;
   $('taxText').textContent = `Der Steuerbeamte hat geprüft: ${done} erledigt, ${offen} offen, ${fehler} fehlerhaft. `
     + `Buße ${eur(fine)} (als offene Strafen im Panel), Ruf ${rufDelta > 0 ? '+' : ''}${rufDelta}. `
-    + (S.potatoPending ? 'Pflicht: Kartoffeln in der Küche schälen (Lohn 0,03 €).' : S.mustHireCare ? 'Pflicht: Stelle danach einen Betreuer ein.' : fine > 0 ? 'Zahle die Strafen im Steuer-Panel.' : 'Alles erledigt, gut gemacht.');
+    + ` Essence ${auditStars.toFixed(1)}*.`
+    + (essenceFine > 0 ? ` Landkreis-Strafe ${eur(essenceFine)}.` : auditStars >= ESSENCE_BONUS_AB ? ' Landkreis-Bonus läuft.' : '')
+    + (S.potatoPending ? ' Pflicht: Kartoffeln in der Küche schälen (Lohn 0,03 €).' : S.mustHireCare ? ' Pflicht: Stelle danach einen Betreuer ein.' : fine > 0 ? ' Zahle die Strafen im Steuer-Panel.' : ' Alles erledigt, gut gemacht.');
   $('taxCreditBtn').hidden = !S.mustHireCare;
   $('taxCard').hidden = false;
-  console.log(`[tax] audit week=${S.weekNum} done=${done} offen=${offen} fehler=${fehler} busse=${fine} ruf_delta=${rufDelta} must_hire=${S.mustHireCare ? 1 : 0}`);
+  console.log(`[tax] audit week=${S.weekNum} done=${done} offen=${offen} fehler=${fehler} busse=${fine} ruf_delta=${rufDelta} must_hire=${S.mustHireCare ? 1 : 0} essence=${auditStars.toFixed(1)} essence_fine=${essenceFine}`);
+  pushEssenceReview(Math.round(auditStars * 10),
+    auditStars < ESSENCE_STRAFE_UNTER ? 'Landkreis: Bitte sofort nachbessern'
+      : auditStars >= ESSENCE_BONUS_AB ? 'Landkreis lobt ruhiges Heim'
+        : 'Omar: Papiere im Griff, weiter so');
   saveState();
   updateHUD();
 }
@@ -2677,7 +2824,9 @@ function confirmTaxAudit() {
   S.weekNum += 1;
   S.incrTaxWeeks = (S.incrTaxWeeks || 0) + 1;
   S.weekTasksDone = 0;
-  toast(`Neue Steuerwoche ${S.weekNum}: frische Papiere für alle Bewohner ausgegeben.`, 'gold');
+  const weekStars = essenceStars();
+  console.log(`[essence] week=${S.weekNum - 1} stars=${weekStars.toFixed(1)} bonus=${weekStars >= ESSENCE_BONUS_AB ? 1 : 0}`);
+  toast(`Neue Steuerwoche ${S.weekNum}: frische Papiere für alle Bewohner ausgegeben.${weekStars >= ESSENCE_BONUS_AB ? ` Essence ${weekStars.toFixed(1)}* - Landkreis-Bonus läuft.` : ''}`, 'gold');
   if (S.potatoPending) assignPotatoPenalty();
   saveState();
   updateHUD();
@@ -4092,6 +4241,297 @@ const EVENTS = [
     }
   }
 ];
+// ---- Need Pyramid, Essence-App und Tanz-Side-Event (Web) ----------
+// Essence-Sterne + Bedarfs-Fenster (Ruhe-/Musikzeiten nach dem Tanz).
+function essenceStars() {
+  return essenceStarsFor(S.needs, S.essenceBonus, S.ruf);
+}
+function boostNeeds(map) {
+  if (!S.needs) S.needs = defaultNeeds();
+  for (const [k, amt] of Object.entries(map || {})) {
+    if (!(k in S.needs)) continue;
+    S.needs[k] = Math.max(0, Math.min(100, (Number(S.needs[k]) || 0) + amt));
+  }
+}
+function updateNeeds(dt) {
+  if (dt <= 0) return;
+  if (!S.needs) S.needs = defaultNeeds();
+  const quiet = elapsedGlobal < quietUntilT;
+  const music = elapsedGlobal < musicUntilT;
+  for (const d of NEED_DEFS) S.needs[d.id] -= d.decay * dt;
+  if (tanzActive) boostNeeds({ ruhe: -0.20 * dt, musik: 0.12 * dt });
+  if (quiet) boostNeeds({ ruhe: 0.06 * dt, schlaf: 0.03 * dt, privat: 0.03 * dt });
+  if (music) boostNeeds({ musik: 0.08 * dt, anerkennung: 0.02 * dt, ruhe: -0.01 * dt });
+  clampState();
+}
+function pushEssenceReview(stars10, text) {
+  const s10 = Math.max(10, Math.min(50, Math.round(Number(stars10) || 30)));
+  if (!Array.isArray(S.essenceReviews)) S.essenceReviews = [];
+  S.essenceReviews.push({ stars10: s10, timeSec: Math.max(0, Math.floor(elapsedGlobal || 0)), text: String(text || '').slice(0, 44) });
+  while (S.essenceReviews.length > 4) S.essenceReviews.shift();
+  console.log(`[essence] review stars=${(s10 / 10).toFixed(1)} text=${text}`);
+}
+// Tanz: 3 Schritte am Hallenmittelpunkt. cross = E/Klick (PS2 KREUZ),
+// circle = Q (PS2 KREIS). Falsche Taste: nur Hinweis, keine Strafe.
+function tanzStepText(step) {
+  if (step === 0) return 'KREUZ (E): Regeln und Tagesablauf erklaeren';
+  if (step === 1) return 'KREIS (Q): Ruhe- und Musikzeiten festlegen';
+  return 'KREUZ (E): Holzstock-Zone abstecken';
+}
+function tanzClearActors() {
+  for (const a of tanzActors) scene.remove(a.obj);
+  tanzActors = [];
+}
+function tanzTrigger() {
+  const defs = [
+    { name: 'Priya', body: 0xc85278, skin: SKIN[2], cap: 0xe08c28 },
+    { name: 'Arjun', body: 0x289898, skin: SKIN[2], cap: 0x285a5a },
+    { name: 'Sara', body: 0xb23a2e, skin: SKIN[1], cap: 0x8a3b2e },
+    { name: 'Omar', body: 0xb27828, skin: SKIN[2], cap: 0x3d6b7a }
+  ];
+  tanzActors = defs.map((d, i) => {
+    const obj = makePerson(d.body, d.skin, d.cap);
+    const ang = (i / defs.length) * Math.PI * 2;
+    obj.position.set(TANZ_X + Math.cos(ang) * 1.7, FLOOR_Y, TANZ_Z + Math.sin(ang) * 1.7);
+    scene.add(obj);
+    return { obj, name: d.name, phase: i * 1.7 };
+  });
+  tanzActive = true;
+  tanzStep = 0;
+  tanzTimer = 0;
+  eventMarker.position.set(TANZ_X, FLOOR_Y + 3.0, TANZ_Z);
+  eventMarker.visible = true;
+  toast('Musik und Tanz in der Halle! Schlangenfloete und Bollywood-Retro-Sound. Gehe zum Mittelpunkt und beruhige den Tanz gewaltfrei in 3 Schritten.', 'gold');
+  console.log(`[essence] dance triggered dancers=${tanzActors.length} x=${TANZ_X} z=${TANZ_Z} steps=3`);
+  playTone('bad');
+  updateHUD();
+}
+function tanzResolve() {
+  tanzActive = false;
+  tanzTimer = 0;
+  tanzStep = 0;
+  tanzNextAt = elapsedGlobal + TANZ_INTERVAL;
+  tanzClearActors();
+  eventMarker.visible = false;
+  S.tanzResolved += 1;
+  S.essenceResolved += 1;
+  S.essenceBonus = Math.min(0.6, (Number(S.essenceBonus) || 0) + 0.15);
+  quietUntilT = elapsedGlobal + 180;
+  musicUntilT = elapsedGlobal + 180;
+  boostNeeds({ musik: 18, ruhe: 14, anerkennung: 12 });
+  S.geld += 12;
+  S.ruf = Math.max(0, Math.min(100, S.ruf + 3));
+  S.zufrieden += 3;
+  clampState();
+  pushEssenceReview(50, 'Priya: Tanz ja, jetzt mit Zeiten - top');
+  toast(`Tanz beruhigt: Musikzeiten stehen. +12 €, Ruf +3. Essence ${essenceStars().toFixed(1)}*.`, 'gold');
+  console.log(`[essence] dance resolved steps=3 geld_bonus=12 ruf=${S.ruf} stars=${essenceStars().toFixed(1)} avg=${needAvgFor(S.needs).toFixed(1)}`);
+  playTone('ok');
+  saveState();
+  updateHUD();
+}
+function tanzTimeout() {
+  tanzActive = false;
+  tanzTimer = 0;
+  tanzStep = 0;
+  tanzNextAt = elapsedGlobal + TANZ_INTERVAL;
+  tanzClearActors();
+  eventMarker.visible = false;
+  S.tanzIgnored += 1;
+  S.essenceIgnored += 1;
+  S.essenceBonus = Math.max(-0.9, (Number(S.essenceBonus) || 0) - 0.30);
+  boostNeeds({ ruhe: -12, anerkennung: -8 });
+  S.ruf = Math.max(0, Math.min(100, S.ruf - 3));
+  S.zufrieden -= 4;
+  clampState();
+  pushEssenceReview(20, 'Sara: Zu laut im Flur, keiner kam her');
+  console.log(`[essence] dance timeout ignored=${S.tanzIgnored} stars=${essenceStars().toFixed(1)} ruf=${S.ruf}`);
+  playTone('bad');
+  const entry = allTaxEntries().map((x) => x.entry).find((e) => e.name === 'Sara')
+    || (allTaxEntries()[0] && allTaxEntries()[0].entry);
+  if (entry) addComplaintFor(entry);
+  toast('Tanz ignoriert: Zu laut im Flur. Beschwerde und Essence-Abstieg.', 'bad');
+  saveState();
+  updateHUD();
+}
+function tanzAdvance(action) {
+  if (!tanzActive) return false;
+  if (!danceStepOkAction(tanzStep, action)) {
+    toast(`Tanz Schritt ${tanzStep + 1}/3: ${tanzStepText(tanzStep)}`, 'bad');
+    playTone('bad');
+    updateHUD();
+    return true;
+  }
+  const done = tanzStep;
+  tanzStep += 1;
+  console.log(`[essence] dance step done=${done} next=${tanzStep}`);
+  if (done === 1) {
+    quietUntilT = elapsedGlobal + 180;
+    musicUntilT = elapsedGlobal + 180;
+    boostNeeds({ ruhe: 4, musik: 4 });
+  }
+  if (tanzStep >= 3) { tanzResolve(); return true; }
+  toast(`Tanz Schritt ${done + 1} fertig. Weiter: ${tanzStepText(tanzStep)}`, 'ok');
+  playTone('ok');
+  saveState();
+  updateHUD();
+  return true;
+}
+function updateTanzEvent(dt) {
+  if (tanzActive) {
+    tanzTimer += dt;
+    for (const a of tanzActors) {
+      const ang = elapsedGlobal * 0.9 + a.phase;
+      a.obj.position.x = TANZ_X + Math.cos(ang) * 1.7;
+      a.obj.position.z = TANZ_Z + Math.sin(ang) * 1.7;
+      a.obj.position.y = FLOOR_Y + Math.abs(Math.sin(elapsedGlobal * 6 + a.phase)) * 0.22;
+      a.obj.rotation.y += dt * 3.2;
+      animateActor(a.obj, dt, true);
+    }
+    eventMarker.rotation.y += dt * 2.4;
+    eventMarker.position.y = FLOOR_Y + 3.0 + Math.sin(elapsedGlobal * 4) * 0.15;
+    if (tanzTimer >= TANZ_WINDOW) tanzTimeout();
+    return;
+  }
+  if (elapsedGlobal >= tanzNextAt) {
+    // Nie ueber Steuer-Dialog, Side-Event, Beschwerden oder Kanal.
+    if (taxDialogOpen || eventState.def || complaints.length || channel || paperChannel) {
+      tanzNextAt = elapsedGlobal + 10;
+      return;
+    }
+    tanzTrigger();
+  }
+}
+// Essence-HUD-Chip (dynamisch, ohne HTML-Aenderung) + Essence-App-Panel
+// im Steuer-Panel (einklappbar). Kein Eingriff in style.css noetig.
+function ensureEssenceChip() {
+  if ($('resEssence')) return;
+  const rufEl = $('resRuf');
+  if (!rufEl || !rufEl.parentNode) return;
+  const chip = document.createElement('span');
+  chip.className = 'chip';
+  chip.id = 'resEssence';
+  chip.style.borderLeft = '4px solid #c85278';
+  chip.textContent = 'Essence 3.0*';
+  rufEl.parentNode.insertBefore(chip, rufEl.nextSibling);
+}
+function ensureEssencePanel() {
+  let sec = $('essencePanel');
+  if (sec) return sec;
+  const tax = $('taxPanel');
+  if (!tax) return null;
+  sec = document.createElement('section');
+  sec.id = 'essencePanel';
+  sec.setAttribute('aria-label', 'Essence-App und Bedarfs-Pyramide');
+  sec.style.cssText = 'border-top:1px solid rgba(255,255,255,.18);margin-top:8px;padding-top:8px;';
+  const head = document.createElement('div');
+  head.style.cssText = 'display:flex;align-items:center;gap:6px;font-size:13px;margin-bottom:4px;';
+  const title = document.createElement('b');
+  title.textContent = 'Essence-App';
+  const btn = document.createElement('button');
+  btn.type = 'button';
+  btn.id = 'essenceToggleBtn';
+  btn.className = 'panelToggle';
+  btn.style.marginLeft = 'auto';
+  btn.textContent = '–';
+  btn.setAttribute('aria-expanded', 'true');
+  btn.setAttribute('aria-label', 'Essence-Panel ein- oder ausklappen');
+  btn.addEventListener('click', () => {
+    essencePanelOpen = !essencePanelOpen;
+    const body = $('essenceBody');
+    if (body) body.hidden = !essencePanelOpen;
+    btn.textContent = essencePanelOpen ? '–' : '+';
+    btn.setAttribute('aria-expanded', essencePanelOpen ? 'true' : 'false');
+    playTone('click');
+    essencePanelSig = '';
+    updateHUD();
+  });
+  head.appendChild(title);
+  head.appendChild(btn);
+  const body = document.createElement('div');
+  body.id = 'essenceBody';
+  const summary = document.createElement('div');
+  summary.id = 'essenceSummary';
+  summary.style.cssText = 'font-weight:800;margin-bottom:4px;';
+  const needsEl = document.createElement('div');
+  needsEl.id = 'essenceNeeds';
+  const danceEl = document.createElement('div');
+  danceEl.id = 'essenceDance';
+  danceEl.style.cssText = 'padding:4px 0;font-weight:650;';
+  const reviewsEl = document.createElement('div');
+  reviewsEl.id = 'essenceReviews';
+  body.appendChild(summary);
+  body.appendChild(needsEl);
+  body.appendChild(danceEl);
+  body.appendChild(reviewsEl);
+  sec.appendChild(head);
+  sec.appendChild(body);
+  tax.appendChild(sec);
+  return sec;
+}
+function essenceStarsText() {
+  const s = essenceStars();
+  return `${s.toFixed(1)}*`;
+}
+function essencePanelSignature() {
+  const n = NEED_DEFS.map((d) => `${d.id}:${Math.round((S.needs && S.needs[d.id]) || 0)}`).join('|');
+  const r = (S.essenceReviews || []).map((x) => `${x.stars10}:${x.text}`).join('|');
+  const countdown = tanzActive ? `tanz${tanzStep}` : `next${Math.ceil(Math.max(0, tanzNextAt - elapsedGlobal))}`;
+  return `${n}#${Math.round(essenceStars() * 10)}#${countdown}#${r}`;
+}
+function renderEssencePanel() {
+  const sec = ensureEssencePanel();
+  if (!sec) return;
+  const summary = $('essenceSummary');
+  const needsEl = $('essenceNeeds');
+  const danceEl = $('essenceDance');
+  const reviewsEl = $('essenceReviews');
+  if (!summary || !needsEl || !reviewsEl) return;
+  const stars = essenceStars();
+  const avg = needAvgFor(S.needs);
+  summary.textContent = `Essence ${stars.toFixed(1)}* · ${stars < ESSENCE_STRAFE_UNTER ? 'Landkreis: Strafe droht' : stars >= ESSENCE_BONUS_AB ? 'Landkreis-Bonus laeuft' : 'Landkreis-Bewertung'} · Bedarf ${Math.round(avg)}%`;
+  needsEl.innerHTML = '';
+  for (const d of NEED_DEFS) {
+    const v = Math.round((S.needs && S.needs[d.id]) || 0);
+    const row = document.createElement('div');
+    row.style.cssText = 'display:flex;align-items:center;gap:6px;padding:2px 0;';
+    const lab = document.createElement('span');
+    lab.style.cssText = 'flex:0 0 92px;';
+    lab.textContent = d.label;
+    const outer = document.createElement('div');
+    outer.style.cssText = 'flex:1;height:6px;background:rgba(255,255,255,.18);border-radius:3px;overflow:hidden;';
+    const fill = document.createElement('div');
+    fill.style.cssText = `height:100%;width:${v}%;background:${v < 35 ? '#ff5a46' : v < 55 ? '#ffb84d' : '#5adc8c'};`;
+    outer.appendChild(fill);
+    const val = document.createElement('span');
+    val.style.cssText = 'flex:0 0 30px;text-align:right;font-weight:700;';
+    val.textContent = `${v}`;
+    row.appendChild(lab);
+    row.appendChild(outer);
+    row.appendChild(val);
+    needsEl.appendChild(row);
+  }
+  if (danceEl) {
+    danceEl.textContent = tanzActive
+      ? `Tanz laeuft: Schritt ${tanzStep + 1}/3 - ${tanzStepText(tanzStep)}`
+      : `Naechster Tanz in ${Math.ceil(Math.max(0, tanzNextAt - elapsedGlobal))}s (gewaltfrei beruhigen)`;
+  }
+  reviewsEl.innerHTML = '';
+  const list = [...(S.essenceReviews || [])].reverse().slice(0, 4);
+  if (!list.length) {
+    const d = document.createElement('div');
+    d.textContent = 'Noch keine Bewertungen';
+    reviewsEl.appendChild(d);
+  }
+  for (const r of list) {
+    const d = document.createElement('div');
+    d.className = 'taxrow';
+    const mm = String(Math.floor((r.timeSec || 0) / 60)).padStart(2, '0');
+    const ss = String((r.timeSec || 0) % 60).padStart(2, '0');
+    d.textContent = `${(r.stars10 / 10).toFixed(1)}* · ${r.text} · T+${mm}:${ss}`;
+    reviewsEl.appendChild(d);
+  }
+}
 // Input: keyboard, touch joystick and interact button
 const keys = new Set();
 window.addEventListener('keydown', (e) => {
@@ -4102,6 +4542,8 @@ window.addEventListener('keydown', (e) => {
     if (e.code === 'KeyQ') rouletteCycleStake();
     else if (e.code === 'KeyR') rouletteCycleBet();
   }
+  if (e.code === 'KeyQ' && !e.repeat && tanzActive && !paperChannel && !channel
+    && distTo(player, TANZ_X, TANZ_Z) <= 2.8) tanzAdvance('circle');
   if (!e.repeat && ['Digit1', 'Digit2', 'Digit3', 'Digit4'].includes(e.code)) {
     selectWeaponSlot(Number(e.code.slice(-1)) - 1);
   }
@@ -4424,6 +4866,8 @@ function animate() {
     updateSynagogueEventW(dt);
     updateCodebeutelW(dt);
     updateEvents(dt);
+    updateNeeds(dt);
+    updateTanzEvent(dt);
     updateRoulette(dt);
 
     updateWealth(dt);
@@ -4483,6 +4927,7 @@ updateWeaponView();
 buildShop();
 buildWealthShopButtons();
 syncWealthMeshes();
+ensureEssencePanel();
 $('taxOkBtn').addEventListener('click', confirmTaxAudit);
 $('taxCreditBtn').addEventListener('click', () => {
   if (hireCaregiverCredit()) confirmTaxAudit();
@@ -4510,7 +4955,25 @@ window.__asylTax = {
     potato: { active: !!S.potatoActive, total: S.potatoTotal || 0, peeled: S.potatoPeeled || 0, peelerLv: S.peelerLv || 0 },
     eisencode: { active: !!S.eisencodeActive && synActive, left: Math.ceil(S.eisencodeLeft || 0), triggers: S.synTriggerCount || 0 },
     broom: !!S.hasBroom,
-    garlic: !!S.hasGarlic
+    garlic: !!S.hasGarlic,
+    essence: {
+      stars: Number(essenceStars().toFixed(1)),
+      starsText: essenceStarsText(),
+      needs: { ...(S.needs || {}) },
+      needAvg: Math.round(needAvgFor(S.needs)),
+      bonus: S.essenceBonus,
+      resolved: S.essenceResolved,
+      ignored: S.essenceIgnored,
+      reviews: (S.essenceReviews || []).map((r) => ({ ...r })),
+      tanz: {
+        active: tanzActive,
+        step: tanzStep,
+        resolved: S.tanzResolved,
+        ignored: S.tanzIgnored,
+        nextIn: Math.max(0, Math.round(tanzNextAt - elapsedGlobal)),
+        required: danceRequiredAction(tanzStep)
+      }
+    }
   }),
   accelerate: (secs = 2) => { S.weekLeft = secs; },
   auditNow: () => { if (!taxDialogOpen) runTaxAudit(); },

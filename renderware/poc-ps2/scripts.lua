@@ -155,6 +155,20 @@ CFG = {
   haus_schlaf_ruf = 2,
   haus_essen_ruf = 1,
   haus_dusche_ruf = 1,
+  -- Tanz-Side-Event (100% gewaltfrei): Schlangenfloete und 70s-Retro-
+  -- Bollywood-Tanz in der Halle, in 3 Schritten beruhigt (KREUZ/KREIS
+  -- am Hallenmittelpunkt): Regeln erklaeren, Ruhe-/Musikzeiten
+  -- festlegen, Holzstock-Zone abstecken. Nie ueber Modal/Synagoge/
+  -- Beschwerden. Gewalt gegen Bewohner bleibt C++-geschuetzt.
+  tanz_event_intervall = 210,
+  tanz_belohnung_geld = 12,
+  tanz_belohnung_ruf = 3,
+  -- Essence-App: Landkreis-Sterne aus der Bedarfs-Pyramide (Ruhe,
+  -- Essen, Schlaf, Sauberkeit, Privatsphaere, Musik, Anerkennung)
+  -- plus geloeste Events und Sauberkeit. Ab 4.2 Wochenbonus, unter
+  -- 2.5 Ruf-Verlust und Landkreis-Strafe bei der Steuerpruefung.
+  essence_bonus_ab = 4.2,
+  essence_strafe_unter = 2.5,
 }
 
 -- Zehn spielbare Missionen (C++ trackt den Abschluss und zahlt die
@@ -212,6 +226,9 @@ local fussgaenger_tips = 0
 local einzeiler = 0
 local roulette_meldungen = 0
 local roulette_raeube = 0
+local tanz_geloest = 0
+local tanz_ignoriert = 0
+local essence_strafen = 0
 
 function on_event(name, a, b)
   if name == "boot" then
@@ -310,6 +327,24 @@ function on_event(name, a, b)
     spiel_log("Lua: Personal Nr. " .. tostring(a) .. " jetzt Stufe " .. tostring(b))
   elseif name == "milestone" then
     spiel_log("Lua: Meilenstein Nr. " .. tostring(a) .. " freigeschaltet (" .. tostring(b) .. "/10, +5% dauerhaft)")
+  elseif name == "dance_triggered" then
+    spiel_info("Musik und Tanz in der Halle: gewaltfrei beruhigen")
+    spiel_log("Lua: Tanz gestartet, Taenzer " .. tostring(a) .. ", Schritt " .. tostring(b))
+  elseif name == "dance_step" then
+    spiel_log("Lua: Tanz-Schritt " .. tostring(a) .. " erledigt, weiter " .. tostring(b))
+  elseif name == "dance_resolved" then
+    tanz_geloest = tanz_geloest + 1
+    spiel_log("Lua: Tanz beruhigt Nr. " .. tostring(tanz_geloest) .. ", +" .. tostring(b) .. " EUR")
+  elseif name == "dance_timeout" then
+    tanz_ignoriert = tanz_ignoriert + 1
+    spiel_log("Lua: Tanz ignoriert Nr. " .. tostring(tanz_ignoriert) .. ", Beschwerde folgt")
+  elseif name == "need_boost" then
+    spiel_log("Lua: Bedarf nach Station " .. tostring(a) .. ", Schnitt " .. tostring(b))
+  elseif name == "essence_week" then
+    if b > 0 then essence_strafen = essence_strafen + 1 end
+    spiel_log("Lua: Essence-Woche Sterne " .. tostring(a) .. ", Landkreis-Strafe " .. tostring(b) .. " EUR (Nr. " .. tostring(essence_strafen) .. ")")
+  elseif name == "essence_bonus" then
+    spiel_log("Lua: Essence-Bonus Woche " .. tostring(b) .. " bei " .. tostring(a) .. " Zehntel-Sternen")
   elseif name == "pause_open" then
     spiel_log("Lua: Pause-Uebersicht offen, Rang " .. tostring(a) .. ", Umsatz " .. tostring(b))
   elseif name == "priv_house_buy" then

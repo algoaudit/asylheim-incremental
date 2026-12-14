@@ -721,6 +721,63 @@ static float weekTimeLeft = 360.0f;
 static int weekNumber = 1;
 static int geld = 60;                       // slow start, like the web game
 static int ruf = 70;                        // reputation 0..100
+// ---- Resident Need Pyramid + Essence-App + Tanz-Side-Event -------
+// Sieben Beduerfnisse je Bewohnergruppe (0..100): Ruhe, Essen, Schlaf,
+// Sauberkeit, Privatsphaere, Musik, Anerkennung. Sie sinken langsam und
+// steigen durch passende Tagesstationen (Kueche=Essen, Duschen/Reinigung
+// =Sauberkeit, Betten=Schlaf/Privat, Beratung/Papiere=Anerkennung) sowie
+// durch Ruhe-/Musikzeiten nach dem gewaltfreien Tanz-Event. Die
+// Essence-Bewertung (Landkreis-Feedback, siehe Essence-App unten) leitet
+// sich aus dieser Pyramide, geloesten Events und der Sauberkeit ab.
+// Harte Schutzregeln bleiben unveraendert: Gewalt gegen Bewohner wird
+// nie belohnt (evaluateShot), der Tanz wird nur beruhigt, nie vertrieben.
+enum NeedIdx { NEED_RUHE = 0, NEED_ESSEN = 1, NEED_SCHLAF = 2,
+               NEED_SAUBER = 3, NEED_PRIVAT = 4, NEED_MUSIK = 5,
+               NEED_ANERK = 6 };
+static const char *kNeedName[7] = {"RUHE", "ESSEN", "SCHLAF", "SAUBER",
+                                   "PRIVAT", "MUSIK", "ANERK"};
+static float needsNow[7] = {72.0f, 76.0f, 72.0f, 70.0f, 68.0f, 58.0f, 66.0f};
+static const float kNeedDecay[7] = {0.045f, 0.050f, 0.040f, 0.055f,
+                                    0.030f, 0.035f, 0.025f};
+static float essenceBonusPt = 0.0f;   // Event-Beitrag zur Bewertung (-0.9..+0.6)
+static bool tanzActive = false;       // Tanz-Side-Event laeuft
+static int essenceResolved = 0, essenceIgnored = 0;
+static int tanzResolved = 0, tanzIgnored = 0;
+static float quietUntilClock = -1.0f; // Ruhezeiten (Spielsekunden, gameClock)
+static float musicUntilClock = -1.0f; // Musikzeiten (Spielsekunden, gameClock)
+static float cfgTanzIntervall = 210.0f;  // Lua CFG: tanz_event_intervall
+static int cfgTanzGeld = 12;             // Lua CFG: tanz_belohnung_geld
+static int cfgTanzRuf = 3;               // Lua CFG: tanz_belohnung_ruf
+static float cfgEssenceBonusAb = 4.2f;   // Lua CFG: essence_bonus_ab
+static float cfgEssenceStrafeUnter = 2.5f; // Lua CFG: essence_strafe_unter
+struct EssenceReview { int stars10; int timeSec; char text[44]; };
+static EssenceReview essenceReviews[4];
+static int essenceReviewCount = 0;
+// Reine Bewertungsformel (auch fuer den Selbsttest): Schnitt der
+// Pyramide (0..4) + Event-Beitrag + Sauberkeits-Korrektur + kleiner
+// Ruf-Beitrag, geklemmt auf 1.0..5.0 Sterne.
+static float essenceStarsFor(const float nd[7], float bonus, int rufVal) {
+    float sum = 0.0f;
+    for (int i = 0; i < 7; i++) sum += nd[i];
+    float avg = sum / 7.0f;
+    float stars = avg * 0.04f + bonus + (nd[NEED_SAUBER] - 60.0f) * 0.005f
+                + ((float)rufVal - 70.0f) * 0.002f;
+    if (stars < 1.0f) stars = 1.0f;
+    if (stars > 5.0f) stars = 5.0f;
+    return stars;
+}
+static float essenceStars() { return essenceStarsFor(needsNow, essenceBonusPt, ruf); }
+static float needAvgNow() {
+    float sum = 0.0f;
+    for (int i = 0; i < 7; i++) sum += needsNow[i];
+    return sum / 7.0f;
+}
+static void needBoost(int idx, float amt) {
+    if (idx < 0 || idx > 6) return;
+    needsNow[idx] += amt;
+    if (needsNow[idx] < 0.0f) needsNow[idx] = 0.0f;
+    if (needsNow[idx] > 100.0f) needsNow[idx] = 100.0f;
+}
 static float incomeTimer = 0.0f;
 static bool mustHireCaregiver = false;      // audit obligation after fines
 static bool taxWarned = false;              // 15s warning shown this week
@@ -919,7 +976,7 @@ static const char *kTagesCode[6] __attribute__((unused)) = {"ANM", "BET", "KUE",
 static float tgtX = -8.0f, tgtY = -4.5f;    // aktuelles HUD-/Marker-Ziel
 static char tgtName[16] = "ANMELDUNG";
 static int tgtDist = 0, tgtDir = 0;         // Meter + Kompass 0=N 1=O 2=S 3=W
-static int goalKind = 0;                    // 0 aus, 1 Station, 2 Beschwerde, 3 Synagoge, 4 Papier
+static int goalKind = 0;                    // 0 aus, 1 Station, 2 Beschwerde, 3 Synagoge, 4 Papier, 5 Tanz
 static int goalIdx = -1;                    // Stations- bzw. NPC-Index des gepinnten Ziels
 static float goalTimeLeft = 180.0f;         // Restzeit des Ziels (pausiert waehrend eines Kanals)
 static int gainShown = 0;                   // "+X EUR"-Rueckmeldung im GELD-Feld
@@ -983,6 +1040,11 @@ struct CheckpointState {
     int staffLv[4];
     unsigned int milestoneMask;
     int incrEarned, incrStations, incrDeliveries, incrTaxWeeks;
+    float needs[7];
+    float essenceBonusPt;
+    int essenceResolved, essenceIgnored, tanzResolved, tanzIgnored;
+    EssenceReview essenceReviews[4];
+    int essenceReviewCount;
 };
 static CheckpointState checkpoint;
 // Hauptmenue (GS_MENU): Start-Snapshot fuer "Neues Spiel", Sitzungs-
@@ -1783,6 +1845,8 @@ static void setResidentJoined(const char *name, bool announce) {
     npcs[i].yaw = npcs[i].homeYaw;
     npcs[i].paperStatus = PAPER_OPEN;
     npcs[i].paperProg = 0.0f;
+    needBoost(NEED_ANERK, 6.0f);
+    needBoost(NEED_PRIVAT, 4.0f);
     printf("resident joined name=%s residents=%d geld=%d\n",
            name, residentCount(), geld);
     fflush(stdout);
@@ -1793,6 +1857,260 @@ static void setResidentJoined(const char *name, bool announce) {
         showMsg(l1, "EIGENES BETT IM SCHLAFZIMMER", "PAPIERE UEBERNEHMEN",
                 "", 120, 255, 140, 3.5f, false);
     }
+}
+// ---- Essence-App: Landkreis-Feedback an die Bewohner --------------
+// Die neuesten vier Bewertungen (Sterne x10 + Spielsekunden + Kurztext)
+// werden in der Pause als Essence-App gezeigt. Neue Eintraege kommen
+// aus dem Tanz-Event (geloest/ignoriert) und der Steuerwoche.
+static void essencePushReview(int stars10, const char *text) {
+    if (stars10 < 10) stars10 = 10;
+    if (stars10 > 50) stars10 = 50;
+    int idx;
+    if (essenceReviewCount < 4) {
+        idx = essenceReviewCount++;
+    } else {
+        for (int i = 0; i < 3; i++) essenceReviews[i] = essenceReviews[i + 1];
+        idx = 3;
+    }
+    essenceReviews[idx].stars10 = stars10;
+    essenceReviews[idx].timeSec = gameClock > 0.0f ? (int)gameClock : 0;
+    strncpy(essenceReviews[idx].text, text ? text : "", 43);
+    essenceReviews[idx].text[43] = 0;
+    printf("essence review stars=%.1f text=%s\n", stars10 / 10.0, essenceReviews[idx].text);
+    fflush(stdout);
+}
+static void essenceSeedReviews() {
+    if (essenceReviewCount > 0) return;
+    essencePushReview(35, "Omar: Essen warm, Betten sauber");
+    essencePushReview(45, "Priya: Musikstunden sind toll");
+    essencePushReview(30, "Sara: Dusche morgens zu voll");
+    essencePushReview(40, "Arjun: Beratung ruhig und klar");
+    essenceReviews[0].timeSec = 0;
+    essenceReviews[1].timeSec = 45;
+    essenceReviews[2].timeSec = 90;
+    essenceReviews[3].timeSec = 150;
+}
+// Bedarfs-Verfall je Bildfolge plus Ruhe-/Musikzeiten-Fenster. Sanfter
+// Verfall (rund 10-16 Punkte je Steuerwoche), kein harter Hunger-Timer.
+static void updateNeeds(float dt) {
+    if (dt <= 0.0f) return;
+    bool quiet = gameClock < quietUntilClock;
+    bool music = gameClock < musicUntilClock;
+    for (int i = 0; i < 7; i++) needsNow[i] -= kNeedDecay[i] * dt;
+    if (quiet) {
+        needBoost(NEED_RUHE, 0.06f * dt);
+        needBoost(NEED_SCHLAF, 0.03f * dt);
+        needBoost(NEED_PRIVAT, 0.03f * dt);
+    }
+    if (tanzActive) {
+        needBoost(NEED_RUHE, -0.20f * dt);
+        needBoost(NEED_MUSIK, 0.12f * dt);
+    }
+    if (music) {
+        needBoost(NEED_MUSIK, 0.08f * dt);
+        needBoost(NEED_ANERK, 0.02f * dt);
+        needBoost(NEED_RUHE, -0.01f * dt);
+    }
+    for (int i = 0; i < 7; i++) {
+        if (needsNow[i] < 0.0f) needsNow[i] = 0.0f;
+        if (needsNow[i] > 100.0f) needsNow[i] = 100.0f;
+    }
+}
+// ---- Tanz-Side-Event: Musik + Tanz in der Halle, gewaltfrei --------
+// Alle 210 s (Lua CFG tanz_event_intervall) tanzen Bewohner mit
+// Schlangenfloete und 70s-Retro-Bollywood-Sound im Hallenmittelpunkt.
+// Nie ueber einem Modal-Dialog, der Synagoge oder offenen Beschwerden.
+// Loesung in 3 Schritten am Mittelpunkt (2,8 m): 1) Regeln und
+// Tagesablauf erklaeren (KREUZ), 2) Ruhe- und Musikzeiten festlegen,
+// kanalisieren (KREIS), 3) Bereich mit dem Holzstock als Grenz- und
+// Zonenmarkierung sauber abstecken (KREUZ). Erfolg gibt Musik/Ruhe/
+// Anerkennung plus kleinen Geld-/Ruf-Bonus; Ignorieren (90 s) gibt eine
+// Beschwerde und eine schlechte Essence-Bewertung. Gewalt gegen die
+// Taenzer wird nie belohnt: sie sind Bewohner (evaluateShot = Waste).
+static const float kTanzX = 0.0f, kTanzY = 0.0f; // Hallenmittelpunkt
+static int tanzStep = 0;              // 0,1,2 offen; danach geloest
+static float tanzTimer = 0.0f;        // 90-s-Limit wie Synagoge
+static float tanzNextIn = 210.0f;     // erster Tanz nach Intervall
+static int tanzDancerIdx[4];
+static int tanzDancerCount = 0;
+enum TanzBtn { TANZ_BTN_CROSS = 1, TANZ_BTN_CIRCLE = 2 };
+static int danceRequiredButton(int step) {
+    return step == 1 ? TANZ_BTN_CIRCLE : TANZ_BTN_CROSS;
+}
+static bool danceStepOk(int step, bool crossPressed, bool circlePressed) {
+    if (danceRequiredButton(step) == TANZ_BTN_CIRCLE) return circlePressed;
+    return crossPressed;
+}
+static bool tanzIsDancer(int npcIdx) {
+    for (int i = 0; i < tanzDancerCount; i++)
+        if (tanzDancerIdx[i] == npcIdx) return true;
+    return false;
+}
+static const char *tanzStepText(int step) {
+    if (step == 0) return "KREUZ: REGELN UND TAGESABLAUF ERKLAEREN";
+    if (step == 1) return "KREIS: RUHE-/MUSIKZEITEN FESTLEGEN";
+    return "KREUZ: HOLZSTOCK-ZONE ABSTECKEN";
+}
+static void tanzShowStepHint() {
+    char l1[44];
+    snprintf(l1, sizeof(l1), "TANZ %d/3 - SCHRITT %d", tanzStep + 1, tanzStep + 1);
+    showMsg(l1, tanzStepText(tanzStep), "MITTELPUNKT DER HALLE",
+            "NUR REDEN UND MARKIEREN - KEINE GEWALT",
+            255, 170, 220, 3.0f, false);
+}
+static void tanzTrigger() {
+    static const char *names[4] = {"SARA", "OMAR", "PRIYA", "ARJUN"};
+    tanzDancerCount = 0;
+    for (int i = 0; i < 4; i++) {
+        int idx = residentIdxByName(names[i]);
+        if (idx >= 0 && tanzDancerCount < 4) tanzDancerIdx[tanzDancerCount++] = idx;
+    }
+    tanzActive = true;
+    tanzStep = 0;
+    tanzTimer = 0.0f;
+    showMsg("MUSIK + TANZ IN DER HALLE",
+            "SCHLANGENFLOETE + BOLLYWOOD-SOUND LAEUFT",
+            "ZUM MITTELPUNKT: KREUZ/KREIS",
+            "1/3 REGELN ERKLAEREN", 255, 160, 220, 6.0f, false);
+    printf("dance event triggered dancers=%d x=%.1f y=%.1f steps=3\n",
+           tanzDancerCount, (double)kTanzX, (double)kTanzY);
+    fflush(stdout);
+    luaEvent("dance_triggered", tanzDancerCount, tanzStep);
+    sfxPlay(10); // Sirene: Aufmerksamkeit auf den Tanz
+    audioTone(2);
+}
+static void tanzResolve() {
+    tanzActive = false;
+    tanzTimer = 0.0f;
+    tanzStep = 0;
+    tanzNextIn = cfgTanzIntervall;
+    tanzResolved++;
+    essenceResolved++;
+    essenceBonusPt += 0.15f;
+    if (essenceBonusPt > 0.6f) essenceBonusPt = 0.6f;
+    quietUntilClock = gameClock + 180.0f;
+    musicUntilClock = gameClock + 180.0f;
+    needBoost(NEED_MUSIK, 18.0f);
+    needBoost(NEED_RUHE, 14.0f);
+    needBoost(NEED_ANERK, 12.0f);
+    addGeld(cfgTanzGeld);
+    ruf = clampRufVal(ruf + cfgTanzRuf);
+    char l3[44], l4[44];
+    snprintf(l3, sizeof(l3), "+%d EUR RUF +%d", cfgTanzGeld, cfgTanzRuf);
+    snprintf(l4, sizeof(l4), "ESSENCE %.1f* - DANKE FUER RUHE", (double)essenceStars());
+    showMsg("TANZ BERUHIGT - MUSIKZEITEN STEHEN", l3,
+            "RUHE + MUSIK + ANERKENNUNG STEIGEN", l4,
+            120, 255, 160, 5.0f, false);
+    printf("dance resolved steps=3 geld_bonus=%d ruf=%d essence=%.1f needs_avg=%.1f\n",
+           cfgTanzGeld, ruf, (double)essenceStars(), (double)needAvgNow());
+    fflush(stdout);
+    essencePushReview(50, "Priya: Tanz ja, jetzt mit Zeiten - top");
+    luaEvent("dance_resolved", tanzResolved, cfgTanzGeld);
+    audioTone(1);
+}
+static void tanzTimeout() {
+    tanzActive = false;
+    tanzTimer = 0.0f;
+    tanzStep = 0;
+    tanzNextIn = cfgTanzIntervall;
+    tanzIgnored++;
+    essenceIgnored++;
+    essenceBonusPt -= 0.30f;
+    if (essenceBonusPt < -0.9f) essenceBonusPt = -0.9f;
+    needBoost(NEED_RUHE, -12.0f);
+    needBoost(NEED_ANERK, -8.0f);
+    ruf = clampRufVal(ruf - 3);
+    printf("dance timeout ignored=%d essence=%.1f ruf=%d needs_avg=%.1f\n",
+           tanzIgnored, (double)essenceStars(), ruf, (double)needAvgNow());
+    fflush(stdout);
+    essencePushReview(20, "Sara: Zu laut im Flur, keiner kam her");
+    luaEvent("dance_timeout", tanzIgnored, 0);
+    audioTone(2);
+    // Ignorieren erzeugt eine echte Beschwerde (bestehendes System).
+    if (complaintCount < 6) {
+        int resIdx = residentIdxByName("SARA");
+        if (resIdx < 0) resIdx = residentIdxByName("OMAR");
+        if (resIdx >= 0) {
+            complaints[complaintCount].resIdx = resIdx;
+            complaints[complaintCount].anzeige = false;
+            complaintCount++;
+            lastComplaintAt = gameClock;
+            if (!msgModal) openComplaintBanner("TANZ IGNORIERT - ZU LAUT IM FLUR");
+        }
+    }
+}
+// Ein Schritt per KREUZ/KREIS am Mittelpunkt. Falsche Taste: freundlich
+// abgewiesen, kein Fortschritt, keine Strafe - nur der Hinweis wiederholt.
+static bool tanzAdvance(bool crossPressed, bool circlePressed) {
+    if (!tanzActive) return false;
+    if (!danceStepOk(tanzStep, crossPressed, circlePressed)) {
+        printf("dance step wrong button step=%d required=%s\n", tanzStep,
+               danceRequiredButton(tanzStep) == TANZ_BTN_CIRCLE ? "KREIS" : "KREUZ");
+        fflush(stdout);
+        tanzShowStepHint();
+        audioTone(2);
+        return true;
+    }
+    int doneStep = tanzStep;
+    tanzStep++;
+    printf("dance step done step=%d next=%d\n", doneStep, tanzStep);
+    fflush(stdout);
+    luaEvent("dance_step", doneStep, tanzStep);
+    audioTone(1);
+    if (doneStep == 1) { // Zeiten festlegen: Ruhe-/Musikfenster ab jetzt
+        quietUntilClock = gameClock + 180.0f;
+        musicUntilClock = gameClock + 180.0f;
+        needBoost(NEED_RUHE, 4.0f);
+        needBoost(NEED_MUSIK, 4.0f);
+    }
+    if (tanzStep >= 3) { tanzResolve(); return true; }
+    tanzShowStepHint();
+    return true;
+}
+static void updateTanzEvent(float dt) {
+    (void)dt;
+    if (!tanzActive) {
+        tanzNextIn -= dt;
+        if (tanzNextIn <= 0.0f) {
+            // Nie ueber Modal, Synagoge, Beschwerden oder laufendem Kanal.
+            if (msgModal || synActive || complaintCount > 0
+                || paperChannelNpc >= 0 || tagesChannel >= 0) {
+                tanzNextIn = 5.0f;
+                return;
+            }
+            tanzTrigger();
+        }
+        return;
+    }
+    tanzTimer += dt;
+    if (tanzTimer >= 90.0f) tanzTimeout();
+}
+// Boot-Selbsttest auf Kratzwerten (wie Steuer/Synagoge): Bewertung aus
+// guten/schlechten Pyramiden, die 3 Tanz-Schritte und der Gewalt-Schutz
+// (Taenzer sind Bewohner: SHOT_WASTE, nie ein Lohn fuer Schuesse).
+static void runEssenceSelfTest() {
+    float good[7] = {90.0f, 90.0f, 90.0f, 90.0f, 90.0f, 90.0f, 90.0f};
+    float bad[7] = {30.0f, 30.0f, 30.0f, 30.0f, 30.0f, 30.0f, 30.0f};
+    float sg = essenceStarsFor(good, 0.6f, 90);
+    float sb = essenceStarsFor(bad, -0.6f, 40);
+    int stepsOk = danceRequiredButton(0) == TANZ_BTN_CROSS
+               && danceRequiredButton(1) == TANZ_BTN_CIRCLE
+               && danceRequiredButton(2) == TANZ_BTN_CROSS
+               && danceStepOk(0, true, false) && danceStepOk(1, false, true)
+               && danceStepOk(2, true, false)
+               && !danceStepOk(0, false, true) && !danceStepOk(1, true, false);
+    int nonviolentOk = evaluateShot(NPC_RESIDENT) == SHOT_WASTE;
+    int needsOk = 1;
+    for (int i = 0; i < 7; i++)
+        if (needsNow[i] < 0.0f || needsNow[i] > 100.0f) needsOk = 0;
+    int starsOk = sg >= cfgEssenceBonusAb && sb < cfgEssenceStrafeUnter;
+    printf("essence_checks stars_high=%.1f stars_low=%.1f steps_ok=%d nonviolent_ok=%d needs_ok=%d stars_ok=%d stars=%.1f\n",
+           (double)sg, (double)sb, stepsOk, nonviolentOk, needsOk, starsOk,
+           (double)essenceStars());
+    printf("essence_test needs=7 avg=%.1f reviews=%d first_tanz=%.0f bonus_ab=%.1f strafe_unter=%.1f\n",
+           (double)needAvgNow(), essenceReviewCount, (double)cfgTanzIntervall,
+           (double)cfgEssenceBonusAb, (double)cfgEssenceStrafeUnter);
+    fflush(stdout);
 }
 static int caregiverHiredCount() {
     int n = 0;
@@ -2493,6 +2811,7 @@ static bool villageDeliverWerkbank() {
     int reward = villageDeliverFor(1, sub);
     if (stockReinigung > 0) stockReinigung--; else stockWerkzeug--;
     incrDeliveries++;
+    if (sub == 0) needBoost(NEED_SAUBER, 8.0f); else needBoost(NEED_ANERK, 4.0f);
     addGeld(reward);
     showMsg("LIEFERUNG WERKBANK", "REINIGUNG/WERKZEUG ABGEGEBEN",
             "VERSORGUNG LAEUFT", "", 120, 255, 140, 3.0f, false);
@@ -2507,6 +2826,8 @@ static bool villageDeliverKueche() {
     if (stockEssen <= 0) return false;
     stockEssen--;
     incrDeliveries++;
+    needBoost(NEED_ESSEN, 12.0f);
+    needBoost(NEED_ANERK, 4.0f);
     addGeld(cfgDeliverKueche);
     showMsg("LIEFERUNG KUECHE", "ESSEN ABGEGEBEN", "BEWOHNER SATT", "",
             120, 255, 140, 3.0f, false);
@@ -3156,6 +3477,7 @@ static void completePaper(int resIdx, bool byPlayer) {
     Npc *r = &npcs[resIdx];
     r->paperStatus = PAPER_DONE;
     r->paperProg = 100.0f;
+    needBoost(NEED_ANERK, 8.0f);
     firstPaperDone = true;
     storyCheck(); // Kapitel 2 kann damit (mit Betreuer) fertig werden
     if (byPlayer) onboardPapers = true;
@@ -3309,6 +3631,15 @@ static void runTaxAudit() {
         if (f > 0) addPenalty(r->name, f);
     }
     if (done > 0 && offen == 0 && fehler == 0) rufDelta = 2;
+    // Essence/Landkreis: unter der Straf-Schwelle drohen Ruf-Verlust und
+    // eine Landkreis-Strafe; die Bewertung steht im Essence-Log/Review.
+    float auditStars = essenceStars();
+    int essenceFine = 0;
+    if (auditStars < cfgEssenceStrafeUnter) {
+        essenceFine = 15;
+        rufDelta -= 4;
+        addPenalty("LANDKREIS", essenceFine);
+    }
     ruf = clampRufVal(ruf + rufDelta);
     // Landkreis-Schal-Pflicht: Ruf unter der Schwelle oder Tageskreis
     // bei weniger als 3/6 erledigten Stationen am Wochenende.
@@ -3331,9 +3662,14 @@ static void runTaxAudit() {
                         : "ALLES ERLEDIGT - GUT")),
             fine > 0 ? 255 : 120, fine > 0 ? 120 : 255, 80, 0.0f, true);
     modalKind = MODAL_TAX;
-    printf("tax audit week=%d done=%d offen=%d fehler=%d busse=%d ruf_delta=%d must_hire=%d\n",
+    printf("tax audit week=%d done=%d offen=%d fehler=%d busse=%d ruf_delta=%d must_hire=%d essence=%.1f essence_fine=%d\n",
            weekNumber, done, offen, fehler, fine, rufDelta,
-           mustHireCaregiver ? 1 : 0);
+           mustHireCaregiver ? 1 : 0, (double)auditStars, essenceFine);
+    essencePushReview((int)(auditStars * 10.0f + 0.5f),
+        auditStars < cfgEssenceStrafeUnter ? "Landkreis: Bitte sofort nachbessern"
+        : auditStars >= cfgEssenceBonusAb ? "Landkreis lobt ruhiges Heim"
+                                          : "Omar: Papiere im Griff, weiter so");
+    luaEvent("essence_week", (int)(auditStars * 10.0f + 0.5f), essenceFine);
     luaEvent("tax_week", weekNumber, fine);
     sfxPlay(10); // Sirene: Steuerpruefung laeuft
     modalSignal("tax", fine > 0 ? 2 : 1);
@@ -3352,6 +3688,11 @@ static void confirmTaxAudit() {
     taxOfficerLeaveIn = 10.0f;
     printf("tax week issued week=%d geld=%d ruf=%d penalties=%d\n",
            weekNumber, geld, ruf, penaltyCount);
+    if (essenceStars() >= cfgEssenceBonusAb) {
+        printf("essence bonus week=%d stars=%.1f\n", finishedWeek, (double)essenceStars());
+        fflush(stdout);
+        luaEvent("essence_bonus", (int)(essenceStars() * 10.0f + 0.5f), finishedWeek);
+    }
     missionComplete(3);   // Steuerwoche bestanden
     if (cleanWeek && finishedWeek >= 2) missionComplete(8); // 2. Woche sauber
     // Wartende Beschwerde hinter der Steuerpruefung als Banner zeigen,
@@ -3451,6 +3792,7 @@ static void updateTaxWeek(float dt) {
         // Langsamer Start: je Bewohner plus Betten-Ausbau, mit Ruf-Skala.
         int base = cfgIncomePerResident * residentCount() + 2 * upBettenLv;
         int amt = (int)((float)base * rufFactor() + 0.5f);
+        if (essenceStars() >= cfgEssenceBonusAb) amt += 3; // Essence-Wochenbonus
         addGeld(amt);
     }
     if (taxOfficerIn && taxOfficerLeaveIn > 0.0f) {
@@ -3598,6 +3940,14 @@ static void saveCheckpoint() {
     checkpoint.incrStations = incrStations;
     checkpoint.incrDeliveries = incrDeliveries;
     checkpoint.incrTaxWeeks = incrTaxWeeks;
+    for (int i = 0; i < 7; i++) checkpoint.needs[i] = needsNow[i];
+    checkpoint.essenceBonusPt = essenceBonusPt;
+    checkpoint.essenceResolved = essenceResolved;
+    checkpoint.essenceIgnored = essenceIgnored;
+    checkpoint.tanzResolved = tanzResolved;
+    checkpoint.tanzIgnored = tanzIgnored;
+    for (int i = 0; i < 4; i++) checkpoint.essenceReviews[i] = essenceReviews[i];
+    checkpoint.essenceReviewCount = essenceReviewCount;
     if (!initialCheckpointReady) { // erster Save im Init = Startstand
         initialCheckpoint = checkpoint;
         initialCheckpointReady = true;
@@ -3724,6 +4074,26 @@ static void loadCheckpoint() {
     homeCd = 0.0f;
     entzugToastT = 0.0f;
     syncPrivAutoMesh();
+    for (int i = 0; i < 7; i++) {
+        float v = checkpoint.needs[i];
+        needsNow[i] = v < 0.0f ? 0.0f : (v > 100.0f ? 100.0f : v);
+    }
+    essenceBonusPt = checkpoint.essenceBonusPt;
+    if (essenceBonusPt < -0.9f) essenceBonusPt = -0.9f;
+    if (essenceBonusPt > 0.6f) essenceBonusPt = 0.6f;
+    essenceResolved = checkpoint.essenceResolved;
+    essenceIgnored = checkpoint.essenceIgnored;
+    tanzResolved = checkpoint.tanzResolved;
+    tanzIgnored = checkpoint.tanzIgnored;
+    for (int i = 0; i < 4; i++) essenceReviews[i] = checkpoint.essenceReviews[i];
+    essenceReviewCount = checkpoint.essenceReviewCount;
+    if (essenceReviewCount < 0) essenceReviewCount = 0;
+    if (essenceReviewCount > 4) essenceReviewCount = 4;
+    essenceSeedReviews();
+    if (upBettenLv >= 3) {
+        setResidentJoined("PRIYA", false);
+        setResidentJoined("ARJUN", false);
+    }
     storyCheck(); // gespeicherte Bedingungen heilen den Stand nach dem Laden
     hasMesser = checkpoint.hasMesser;
     hasSchlaeger = checkpoint.hasSchlaeger;
@@ -3787,7 +4157,9 @@ static void makeNpc(int kind, float x, float y, float yaw,
     // Spaete Bewohner (Betten-Ausbau) starten noch nicht eingezogen.
     n->joined = !(kind == NPC_RESIDENT && npcName
                   && (strcmp(npcName, "LEYLA") == 0
-                      || strcmp(npcName, "TARIK") == 0));
+                      || strcmp(npcName, "TARIK") == 0
+                      || strcmp(npcName, "PRIYA") == 0
+                      || strcmp(npcName, "ARJUN") == 0));
     n->walkAcc = 0.0f;
     // Tax officer, not-yet-hired caregivers and intruders wait
     // off-stage: parked (hidden) at their home spot instead of
@@ -5105,6 +5477,13 @@ static void buildRoom() {
     makeNpc(NPC_RESIDENT, -6.5f, 4.6f, -1.5708f,
             makeColor(60, 70, 60), makeColor(90, 120, 140),
             makeColor(150, 105, 70), makeColor(60, 90, 110), "TARIK");
+    // Bewohner 5+6 (Paar aus Suedasien) ziehen mit Betten-Ausbau Lv3 ein.
+    makeNpc(NPC_RESIDENT, -4.0f, 4.6f, -1.5708f,
+            makeColor(120, 50, 90), makeColor(200, 90, 120),
+            makeColor(160, 110, 70), makeColor(230, 140, 40), "PRIYA");
+    makeNpc(NPC_RESIDENT, -11.5f, 4.6f, -1.5708f,
+            makeColor(50, 60, 70), makeColor(40, 130, 130),
+            makeColor(150, 105, 70), makeColor(40, 90, 90), "ARJUN");
     makeNpc(NPC_POLICE, -9.9f, -6.1f, 1.5708f,
             makeColor(28, 36, 60), makeColor(48, 70, 118),
             makeColor(224, 172, 105), makeColor(24, 38, 70));
@@ -5189,6 +5568,7 @@ static void buildRoom() {
     for (int i = 0; i < numNpcs; i++)
         poseFigure(&npcs[i].fig, npcs[i].curX, npcs[i].curY,
                    npcs[i].homeYaw, 0.0f);
+    essenceSeedReviews();
     saveCheckpoint();
     issueWeekPapers();
     runTaxSelfTest();
@@ -5197,6 +5577,7 @@ static void buildRoom() {
     runRouletteSelfTest();
     runIncrementalSelfTest();
     runWealthSelfTest();
+    runEssenceSelfTest();
     showMsg("STEUERWOCHE 1 LAEUFT", "1. L-STICK LAUFEN R-STICK UMSCHAUEN",
             "2. KREIS AN SARA/OMAR KREUZ AN STATIONEN",
             "3. DORF IM SUEDEN - UPGRADE AN WERKBANK",
@@ -6033,7 +6414,9 @@ static const char *kLuaBuiltin =
     "raub_diebstahl_pct=25,raub_schaden_pct=20,seminar_kosten=1500,"
     "seminar_tage=3,gutachten_erfolg_pct=60,entzug_dauer_sek=180,"
     "zig_kosten=5,alkohol_kosten=8,haus_schlaf_ruf=2,"
-    "haus_essen_ruf=1,haus_dusche_ruf=1}\n"
+    "haus_essen_ruf=1,haus_dusche_ruf=1,tanz_event_intervall=210,"
+    "tanz_belohnung_geld=12,tanz_belohnung_ruf=3,essence_bonus_ab=4.2,"
+    "essence_strafe_unter=2.5}\n"
     "STORY={{titel='ANKOMMEN'},{titel='PAPIERE UND BETREUER'},"
     "{titel='DORF VERSORGEN'},{titel='HEIM AUSBAUEN'},"
     "{titel='SYNAGOGE SICHERN'},{titel='STEUERWOCHE BESTEHEN'}}\n"
@@ -6177,6 +6560,12 @@ static void luaReadCfg(void) {
     cfgHausSchlafRuf = (int)luaCfgNum("haus_schlaf_ruf", 0, 100, cfgHausSchlafRuf);
     cfgHausEssenRuf = (int)luaCfgNum("haus_essen_ruf", 0, 100, cfgHausEssenRuf);
     cfgHausDuscheRuf = (int)luaCfgNum("haus_dusche_ruf", 0, 100, cfgHausDuscheRuf);
+    cfgTanzIntervall = (float)luaCfgNum("tanz_event_intervall", 20, 3600, cfgTanzIntervall);
+    cfgTanzGeld = (int)luaCfgNum("tanz_belohnung_geld", 0, 100000, cfgTanzGeld);
+    cfgTanzRuf = (int)luaCfgNum("tanz_belohnung_ruf", 0, 1000, cfgTanzRuf);
+    cfgEssenceBonusAb = (float)luaCfgNum("essence_bonus_ab", 1.0, 5.0, cfgEssenceBonusAb);
+    cfgEssenceStrafeUnter = (float)luaCfgNum("essence_strafe_unter", 1.0, 5.0, cfgEssenceStrafeUnter);
+    tanzNextIn = cfgTanzIntervall;
     cfgPotatoMin = (int)luaCfgNum("kartoffel_min", 1, 200, cfgPotatoMin);
     cfgPotatoMax = (int)luaCfgNum("kartoffel_max", cfgPotatoMin, 200, cfgPotatoMax);
     if (cfgPotatoMax < cfgPotatoMin) cfgPotatoMax = cfgPotatoMin;
@@ -6358,6 +6747,16 @@ static void completeTagesStation(int si) {
     int extra = 0;
     if (si == 2 && stockEssen > 0) { stockEssen--; extra = 10; }
     else if (si == 3 && stockReinigung > 0) { stockReinigung--; extra = 10; }
+    // Bedarfs-Pyramide: jede Station fuellt ihre Beduerfnisse.
+    if (si == 0) { needBoost(NEED_ANERK, 8.0f); needBoost(NEED_PRIVAT, 4.0f); }
+    else if (si == 1) { needBoost(NEED_SCHLAF, 28.0f); needBoost(NEED_PRIVAT, 12.0f); needBoost(NEED_RUHE, 6.0f); }
+    else if (si == 2) { needBoost(NEED_ESSEN, 30.0f); needBoost(NEED_ANERK, extra > 0 ? 8.0f : 5.0f); }
+    else if (si == 3) { needBoost(NEED_SAUBER, 30.0f); needBoost(NEED_ANERK, extra > 0 ? 7.0f : 4.0f); }
+    else if (si == 4) { needBoost(NEED_SAUBER, 18.0f); needBoost(NEED_RUHE, 4.0f); needBoost(NEED_ANERK, 4.0f); }
+    else if (si == 5) { needBoost(NEED_ANERK, 18.0f); needBoost(NEED_PRIVAT, 6.0f); needBoost(NEED_RUHE, 4.0f); }
+    printf("needs station=%s avg=%.1f essence=%.1f\n", kTagesName[si],
+           (double)needAvgNow(), (double)essenceStars());
+    luaEvent("need_boost", si, (int)(needAvgNow() + 0.5f));
     if (extra > 0) { addGeld(extra); ruf = clampRufVal(ruf + 2); }
     printf("tageskreis %s done=%d/6 extra=%d geld=%d\n",
            kTagesName[si], tagesCount, extra, geld);
@@ -6372,6 +6771,7 @@ static void completeTagesStation(int si) {
         ruf = clampRufVal(ruf + 2);
         for (int i = 0; i < 6; i++) tagesDone[i] = false;
         tagesCount = 0;
+        for (int i = 0; i < 7; i++) needBoost(i, 3.0f); // voller Kreis: alle Beduerfnisse
         char l2[44];
         snprintf(l2, sizeof(l2), "+%d EUR LOHN + RUF", bonus);
         showMsg("TAGESKREIS GESCHAFFT", l2, "NEUE RUNDE LAEUFT", "",
@@ -6430,6 +6830,7 @@ static bool buyUpgrade(int idx) {
     if (idx == 0) { // Betten-Ausbau: Bewohner ziehen ein
         if (*lv >= 1) setResidentJoined("LEYLA", false);
         if (*lv >= 2) setResidentJoined("TARIK", false);
+        if (*lv >= 3) { setResidentJoined("PRIYA", false); setResidentJoined("ARJUN", false); }
     }
     missionComplete(4);
     if (idx == 0 && *lv >= 1) missionComplete(7);
@@ -7377,6 +7778,8 @@ static void updateGame(float dt, float elapsed) {
     updateCodebeutel(dt);
     updatePotatoAuto(dt);
     updatePhoneEvent(dt, elapsed);
+    updateNeeds(dt);
+    updateTanzEvent(dt);
     updateRouletteEvent(dt, elapsed, pressed);
     updateWealthDay(dt);
     // Reload runs down in the background while playing.
@@ -7749,6 +8152,17 @@ static void updateGame(float dt, float elapsed) {
         float d = sqrtf(dx * dx + dy * dy);
         if (d < nearWasteDist) { nearWasteDist = d; nearWaste = i; }
     }
+    // --- Tanz-Interaktion: 3 Schritte am Hallenmittelpunkt (KREUZ/KREIS) ---
+    bool danceButtonUsed = false;
+    if (tanzActive && !drivingBulli && paperChannelNpc < 0 && tagesChannel < 0) {
+        float tdx2 = playerX - kTanzX, tdy2 = playerY - kTanzY;
+        if (tdx2 * tdx2 + tdy2 * tdy2 < 7.84f
+            && ((pressed & (uint32)sk::PADCROSS) || (pressed & (uint32)sk::PADCIRCLE))) {
+            danceButtonUsed = true;
+            tanzAdvance((pressed & (uint32)sk::PADCROSS) != 0,
+                        (pressed & (uint32)sk::PADCIRCLE) != 0);
+        }
+    }
     // --- tax papers: player work (bound), caregiver assign/hire, fines ---
     int nearResident = -1;
     float nearResidentDist = 2.2f;
@@ -7765,8 +8179,8 @@ static void updateGame(float dt, float elapsed) {
                    npcs[paperChannelNpc].name, npcs[paperChannelNpc].paperProg);
             paperChannelNpc = -1;
         }
-    } else if (!drivingBulli && (pressed & (uint32)sk::PADCIRCLE) && nearResident >= 0 && !rouletteScuffleActive
-               && tagesChannel < 0
+    } else if (!danceButtonUsed && !drivingBulli && (pressed & (uint32)sk::PADCIRCLE) && nearResident >= 0
+               && !rouletteScuffleActive && tagesChannel < 0
                && npcs[nearResident].paperStatus != PAPER_DONE) {
         paperChannelNpc = nearResident;
         printf("paper work start resident=%s prog=%.0f\n",
@@ -8133,7 +8547,7 @@ static void updateGame(float dt, float elapsed) {
     // R1+KREUZ ueberall ein Upgrade - entfernt). Gekauft wird nur
     // freigeschaltet an der Werkbank/Anmeldung (DREIECK waehlt, dann
     // KREUZ kauft, solange upgArmT laeuft). crossUsed sperrt den Rest.
-    bool crossUsed = false;
+    bool crossUsed = danceButtonUsed;
     if ((pressed & (uint32)sk::PADCROSS) && complaintCount > 0
                && nearResident == complaints[0].resIdx
                && paperChannelNpc < 0 && tagesChannel < 0 && !rouletteScuffleActive) {
@@ -8287,6 +8701,11 @@ static void updateGame(float dt, float elapsed) {
                     candKind = 3; candIdx = s->npcIdx;
                 }
             }
+        } else if (tanzActive) {
+            bx = kTanzX; by = kTanzY;
+            strcpy(bn, "TANZ");
+            found = true;
+            candKind = 5; candIdx = -1;
         } else {
             float bd = 1e9f;
             for (int si = 0; si < 6; si++) {
@@ -8363,6 +8782,10 @@ static void updateGame(float dt, float elapsed) {
                     }
                 }
                 if (pinnedValid) strcpy(pn, "SYNAGOGE");
+            } else if (goalKind == 5 && tanzActive) {
+                pinnedValid = true;
+                px = kTanzX; py = kTanzY;
+                strcpy(pn, "TANZ");
             } else if (goalKind == 4 && goalIdx >= 0 && goalIdx < numNpcs) {
                 Npc *r = &npcs[goalIdx];
                 if (r->kind == NPC_RESIDENT && r->joined
@@ -8375,8 +8798,9 @@ static void updateGame(float dt, float elapsed) {
             // Synagoge ist ein 90-s-Ereignis: sie darf das Ziel sofort
             // uebernehmen, aber nie waehrend eines laufenden Kanals.
             bool urgentSyn = (candKind == 3 && goalKind != 3);
+            bool urgentTanz = (candKind == 5 && goalKind != 5 && goalKind != 3);
             bool rotate = (goalKind == 0)
-                || (!channeling && (!pinnedValid || urgentSyn
+                || (!channeling && (!pinnedValid || urgentSyn || urgentTanz
                                     || goalTimeLeft <= 0.0f));
             if (rotate) {
                 goalKind = candKind;
@@ -8459,6 +8883,16 @@ static void updateGame(float dt, float elapsed) {
         snprintf(hb, sizeof(hb), "PFLICHT: KARTOFFELN KUECHE %d/%d",
                  potatoPeeled, potatoTotal);
         strcpy(hintText, hb);
+    }
+    else if (tanzActive) {
+        float tdx3 = playerX - kTanzX, tdy3 = playerY - kTanzY;
+        if (tdx3 * tdx3 + tdy3 * tdy3 < 7.84f) {
+            char hb[56];
+            snprintf(hb, sizeof(hb), "TANZ %d/3: %s", tanzStep + 1, tanzStepText(tanzStep));
+            strcpy(hintText, hb);
+        } else {
+            strcpy(hintText, "MUSIK+TANZ IN DER HALLE - ZUM MITTELPUNKT");
+        }
     }
     else if (rouletteNear && rouletteActive) {
         snprintf(hintText, sizeof(hintText), "KREUZ=DREH %s %dEUR VIERECK=TYP SELECT=MELD",
@@ -8633,6 +9067,12 @@ static void updateGame(float dt, float elapsed) {
                 }
             }
         }
+        if (tanzActive && n->kind == NPC_RESIDENT && tanzIsDancer(i)) {
+            float ang = elapsed * 0.9f + n->phase * 1.7f;
+            tx = kTanzX + cosf(ang) * 1.7f;
+            ty = kTanzY + sinf(ang) * 1.7f;
+            n->offStage = false;
+        }
         if (n->offStage) { n->curX = tx; n->curY = ty; }
         float oldCurX = n->curX, oldCurY = n->curY;
         float mdx = tx - n->curX, mdy = ty - n->curY;
@@ -8654,7 +9094,10 @@ static void updateGame(float dt, float elapsed) {
             else
                 n->yaw = n->homeYaw + sinf(elapsed * 0.4f + n->phase) * 0.45f;
         } else if (n->kind == NPC_RESIDENT) {
-            n->yaw = n->homeYaw + sinf(elapsed * 0.5f + n->phase) * 0.15f;
+            if (tanzActive && tanzIsDancer(i))
+                n->yaw = elapsed * 2.2f + n->phase;
+            else
+                n->yaw = n->homeYaw + sinf(elapsed * 0.5f + n->phase) * 0.15f;
         } else if (n->kind == NPC_CAREGIVER && n->assignedTo >= 0
                    && n->assignedTo < numNpcs) {
             n->yaw = atan2f(npcs[n->assignedTo].curY - n->curY,
@@ -8671,6 +9114,8 @@ static void updateGame(float dt, float elapsed) {
         if (!n->offStage && movedStep > 0.0005f) {
             n->walkAcc += movedStep * 3.6f;
             nswing = sinf(n->walkAcc) * 0.42f;
+        } else if (tanzActive && n->kind == NPC_RESIDENT && tanzIsDancer(i)) {
+            nswing = sinf(elapsed * 7.0f + n->phase) * 0.85f;
         } else if (n->startled) {
             nswing = 0.25f;
         } else {
@@ -9898,6 +10343,40 @@ static bool emitTex0Switch(qword_t **pq, int tex) {
     return true;
 }
 
+// Direkte Prim-Emission (wortgleich zu draw_prim_start/end aus
+// libdraw, per Disassembly der Bibliothek verifiziert): Start =
+// AD-GIFtag mit PRIM- und RGBAQ-Paar, Ende = REGLIST-GIFtag mit
+// der NLOOP-Formel ((Bytes/16 - 1) * 2 / nreg) der Bibliothek.
+static u64 *emitPrimStartDirect(qword_t *q, const prim_t *prim,
+                                const color_t *color) {
+    unsigned int pb = (unsigned int)(prim->type & 7)
+        | ((unsigned int)(prim->shading & 1) << 3)
+        | ((unsigned int)(prim->mapping & 1) << 4)
+        | ((unsigned int)(prim->fogging & 1) << 5)
+        | ((unsigned int)(prim->blending & 1) << 6)
+        | ((unsigned int)(prim->antialiasing & 1) << 7)
+        | ((unsigned int)(prim->mapping_type & 1) << 8)
+        | ((unsigned int)(prim->colorfix & 1) << 10);
+    u64 col = (u64)color->r | ((u64)color->g << 8) | ((u64)color->b << 16)
+            | ((u64)color->a << 24) | ((u64)(unsigned int)floatBits(color->q) << 32);
+    q[0].dw[0] = 0x1000000000000002ULL; // GIF_SET_TAG(2,0,0,0,0,1)
+    q[0].dw[1] = 14;                    // GIF_REG_AD
+    q[1].dw[0] = pb;                    // PRIM
+    q[1].dw[1] = 0;                     // GS-Reg 0 (PRIM)
+    q[2].dw[0] = col;                   // RGBAQ
+    q[2].dw[1] = 1;                     // GS-Reg 1 (RGBAQ)
+    return (u64 *)(q + 4);
+}
+static qword_t *emitPrimEndDirect(qword_t *pkt, u64 *dw, int nreg) {
+    unsigned int qw = (unsigned int)(((const char *)dw
+                                      - (const char *)(pkt + 3)) >> 4);
+    unsigned int nloop = ((((qw - 1) << 1) / (unsigned int)nreg) & 0x7fffu);
+    pkt[3].dw[0] = (u64)nloop | 0x8000ULL | (1ULL << 58)
+                 | ((u64)(unsigned int)nreg << 60);
+    pkt[3].dw[1] = DRAW_STQ_REGLIST;
+    return (qword_t *)dw;
+}
+
 // Dreieck mit echter Bildtextur (STQ: perspektivenkorrektes UV),
 // im REGLIST-Format des PS2SDK-Texturbeispiels (draw_prim_start/
 // draw_prim_end mit DRAW_STQ_REGLIST, rohe 64-Bit-Eckenwerte).
@@ -9920,7 +10399,8 @@ static void emitPacketTriTex(qword_t **pq, const CpuTri *t) {
     color.b = t->cv[0][2];
     color.a = 0x80;
     color.q = 1.0f;
-    u64 *dw = (u64 *)draw_prim_start(*pq, 0, &prim, &color);
+    qword_t *pktStart = *pq;
+    u64 *dw = emitPrimStartDirect(*pq, &prim, &color);
     for (int k = 0; k < 3; k++) {
         *dw++ = GIF_SET_RGBAQ(t->cv[k][0], t->cv[k][1], t->cv[k][2], 0x80, floatBits(t->qv[k]));
         *dw++ = GIF_SET_ST(floatBits(t->stv[k][0]), floatBits(t->stv[k][1]));
@@ -9928,7 +10408,7 @@ static void emitPacketTriTex(qword_t **pq, const CpuTri *t) {
                              (int)((t->sy[k] + 2048.0f) * 16.0f), (int)t->gv[k]);
     }
     if ((unsigned int)dw & 15u) *dw++ = 0;
-    *pq = draw_prim_end((qword_t *)dw, 3, DRAW_STQ_REGLIST);
+    *pq = emitPrimEndDirect(pktStart, dw, 3);
 }
 
 // ---- echte Bildtexturen: verfahrensmaessig erzeugt, einmalig in
@@ -10349,7 +10829,8 @@ static void emitFontQuad(qword_t **pq, float x, float y, float w, float h,
     color.r = (u8)hr; color.g = (u8)hg; color.b = (u8)hb;
     color.a = 0x80;
     color.q = 1.0f;
-    u64 *dw = (u64 *)draw_prim_start(*pq, 0, &prim, &color);
+    qword_t *pktStart = *pq;
+    u64 *dw = emitPrimStartDirect(*pq, &prim, &color);
     const float vx[6] = {x, x + w, x, x + w, x + w, x};
     const float vy[6] = {y, y, y + h, y, y + h, y + h};
     const float uu[6] = {u0, u1, u0, u1, u1, u0};
@@ -10361,7 +10842,7 @@ static void emitFontQuad(qword_t **pq, float x, float y, float w, float h,
                              (int)((vy[k] + 2048.0f) * 16.0f), 0);
     }
     if ((unsigned int)dw & 15u) *dw++ = 0;
-    *pq = draw_prim_end((qword_t *)dw, 3, DRAW_STQ_REGLIST);
+    *pq = emitPrimEndDirect(pktStart, dw, 3);
 }
 
 // Text in der Atlas-Schrift: je UTF-8-Zeichen ein Quad (Zelle g mit
@@ -10493,6 +10974,7 @@ static void drawRadar(qword_t **q) {
         else radarDot(q, vb->x, vb->y, 5.0f, 120, 125, 135);
     }
     radarDot(q, 9.5f, -9.9f, 8.0f, 185, 110, 255);
+    if (tanzActive) radarDot(q, kTanzX, kTanzY, 9.0f, 255, 120, 200); // Tanz: pink
     // Personen: Bewohner weiss, Polizei blau, Sicherheit gelb,
     // Eindringlinge rot, Steueramt orange (nur sichtbare Figuren).
     for (int i = 0; i < numNpcs; i++) {
@@ -10764,11 +11246,10 @@ static void drawHud(qword_t **q) {
                 && r->paperStatus != PAPER_DONE) papOffen++;
         }
         bool potatoLine = potatoActive;
-        bool extra = synActive || potatoLine || complaintCount > 0 || penSum > 0
-                  || mustHireCaregiver
-                  || (rouletteActive && rouletteAggr > 0);
-        float tlh = extra ? 114.0f : 97.0f;
-        if (synActive && potatoLine) tlh = 131.0f;
+        bool extra = synActive || tanzActive || potatoLine || complaintCount > 0 || penSum > 0
+                  || mustHireCaregiver || (rouletteActive && rouletteAggr > 0);
+        float tlh = extra ? 131.0f : 114.0f;
+        if (synActive && potatoLine) tlh = 160.0f;
         emitGlassPanel(q, 10.0f, 10.0f, 206.0f, tlh, 110, 200, 190);
         snprintf(tbuf, sizeof(tbuf), "Tag %d/6", tagesCount);
         float tw = drawUiText(q, 18.0f, 16.0f, tbuf, 235, 240, 245, 1.0f);
@@ -10801,6 +11282,14 @@ static void drawHud(qword_t **q) {
             snprintf(tbuf, sizeof(tbuf), "Story fertig - freies Spiel");
         }
         drawUiTextFit(q, 18.0f, 79.0f, tbuf, 140, 255, 170, 190.0f, 1.0f);
+        {   // Essence-Badge: Landkreis-Bewertung aus der Bedarfs-Pyramide.
+            float stars = essenceStars();
+            snprintf(tbuf, sizeof(tbuf), "Essence %.1f*", (double)stars);
+            int er2 = stars < cfgEssenceStrafeUnter ? 255 : 255;
+            int eg2 = stars < cfgEssenceStrafeUnter ? 120 : (stars >= cfgEssenceBonusAb ? 230 : 210);
+            int eb2 = stars < cfgEssenceStrafeUnter ? 90 : 120;
+            drawUiTextFit(q, 18.0f, 100.0f, tbuf, er2, eg2, eb2, 190.0f, 1.0f);
+        }
         if (extra) {
             if (eisencodeActive) {
                 int es = (int)(eisencodeTimer + 0.999f);
@@ -10812,6 +11301,11 @@ static void drawHud(qword_t **q) {
             } else if (potatoLine) {
                 snprintf(tbuf, sizeof(tbuf), "Kartoffeln %d/%d . Lohn 0,%02d EUR",
                          potatoPeeled, potatoTotal, cfgPotatoLohnCent);
+            } else if (tanzActive) {
+                int trest = (int)(90.0f - tanzTimer);
+                if (trest < 0) trest = 0;
+                snprintf(tbuf, sizeof(tbuf), "Tanz %d/3 . %ds . Mitte",
+                         tanzStep + 1, trest);
             } else if (complaintCount > 0) {
                 snprintf(tbuf, sizeof(tbuf), "Fehler offen %d", complaintCount);
             } else if (rouletteActive && rouletteAggr > 0) {
@@ -10830,11 +11324,11 @@ static void drawHud(qword_t **q) {
                 bool blink = ((int)(weekTimeLeft * 2.0f) & 1) == 0;
                 er = blink ? 255 : 160; eg = blink ? 80 : 60; eb = 60;
             }
-            drawUiTextFit(q, 18.0f, 100.0f, tbuf, er, eg, eb, 190.0f, 1.0f);
+            drawUiTextFit(q, 18.0f, 121.0f, tbuf, er, eg, eb, 190.0f, 1.0f);
             if (synActive && potatoLine) {
                 snprintf(tbuf, sizeof(tbuf), "Kartoffeln %d/%d . Lohn 0,%02d EUR",
                          potatoPeeled, potatoTotal, cfgPotatoLohnCent);
-                drawUiTextFit(q, 18.0f, 121.0f, tbuf, 255, 200, 90, 190.0f, 1.0f);
+                drawUiTextFit(q, 18.0f, 142.0f, tbuf, 255, 200, 90, 190.0f, 1.0f);
             }
         }
         // Geld-/Ruf-/Uhr-Kapsel oben rechts.
@@ -11013,12 +11507,12 @@ static void drawHud(qword_t **q) {
     // Umsatz, alle Missionen und Upgrades, Steuerung, Spielzeit.
     // Gleiche Glas-Karte und Schrift wie das HUD.
     if (pauseOpen && gameState == GS_PLAY && !msgModal) { // Modal gewinnt immer
-        float pw2 = 470.0f, ph2 = 434.0f;
-        float px2 = 320.0f - pw2 * 0.5f, py2 = 10.0f;
+        float pw2 = 470.0f, ph2 = 436.0f;
+        float px2 = 320.0f - pw2 * 0.5f, py2 = 6.0f;
         emitGlassPanel(q, px2, py2, pw2, ph2, 255, 210, 90);
-        float oy = py2 + 12.0f;
-        drawUiText(q, px2 + 16.0f, oy, "PAUSE - UEBERSICHT", 255, 210, 90, 1.5f);
-        oy += 28.0f;
+        float oy = py2 + 8.0f;
+        drawUiText(q, px2 + 16.0f, oy, "PAUSE - UEBERSICHT", 255, 210, 90, 1.35f);
+        oy += 24.0f;
         snprintf(tbuf, sizeof(tbuf), "Rang %s . Punkte %d",
                  kRankName[rankIndex()], rankScore());
         drawUiTextFit(q, px2 + 16.0f, oy, tbuf, 255, 210, 90, pw2 - 32.0f, 1.0f);
@@ -11026,79 +11520,108 @@ static void drawHud(qword_t **q) {
         snprintf(tbuf, sizeof(tbuf), "Umsatz %d EUR . Geld %d . Ruf %d",
                  totalEarned, geld, ruf);
         drawUiTextFit(q, px2 + 16.0f, oy, tbuf, 240, 240, 240, pw2 - 32.0f, 1.0f);
-        oy += 20.0f;
+        oy += 16.0f;
         snprintf(tbuf, sizeof(tbuf), "Bewohner %d . Betreuer %d . Woche %d",
                  residentCount(), caregiverHiredCount(), weekNumber);
         drawUiTextFit(q, px2 + 16.0f, oy, tbuf, 120, 230, 220, pw2 - 32.0f, 1.0f);
-        oy += 20.0f;
-        snprintf(tbuf, sizeof(tbuf), "Missionen %d/10", missionCount);
-        drawUiText(q, px2 + 16.0f, oy, tbuf, 255, 210, 90, 1.0f);
-        oy += 19.0f;
-        for (int mi = 0; mi < 10; mi++) {
-            snprintf(tbuf, sizeof(tbuf), "%s %s", missionDone[mi] ? "[X]" : "[ ]",
-                     kMissionTitel[mi]);
-            drawUiTextFit(q, px2 + 24.0f, oy, tbuf,
-                          missionDone[mi] ? 120 : 200,
-                          missionDone[mi] ? 255 : 200,
-                          missionDone[mi] ? 140 : 200, pw2 - 40.0f, 1.0f);
+        oy += 14.0f;
+        {   // Essence-Badge mit Landkreis-Folge (Bonus ab Schwelle, Strafe darunter)
+            float stars = essenceStars();
+            if (stars < cfgEssenceStrafeUnter)
+                snprintf(tbuf, sizeof(tbuf), "Essence %.1f* . LANDKREIS: STRAFE DROHT", (double)stars);
+            else if (stars >= cfgEssenceBonusAb)
+                snprintf(tbuf, sizeof(tbuf), "Essence %.1f* . LANDKREIS-BONUS LAEUFT", (double)stars);
+            else
+                snprintf(tbuf, sizeof(tbuf), "Essence %.1f* . Landkreis-Bewertung", (double)stars);
+            int er3 = stars < cfgEssenceStrafeUnter ? 255 : 255;
+            int eg3 = stars < cfgEssenceStrafeUnter ? 120 : (stars >= cfgEssenceBonusAb ? 230 : 210);
+            drawUiTextFit(q, px2 + 16.0f, oy, tbuf, er3, eg3, 120, pw2 - 32.0f, 1.0f);
+        }
+        oy += 14.0f;
+        // Bedarfs-Pyramide: 7 kompakte Balken (Ruhe bis Anerkennung).
+        snprintf(tbuf, sizeof(tbuf), "BEDARF (PYRAMIDE) . Schnitt %.0f",
+                 (double)needAvgNow());
+        drawUiText(q, px2 + 16.0f, oy, tbuf, 255, 210, 90, 0.9f);
+        oy += 15.0f;
+        for (int ni = 0; ni < 7; ni++) {
+            int nv = (int)(needsNow[ni] + 0.5f);
+            snprintf(tbuf, sizeof(tbuf), "%s %d", kNeedName[ni], nv);
+            drawUiText(q, px2 + 16.0f, oy, tbuf, 200, 220, 255, 0.8f);
+            emitScreenQuadA(q, px2 + 112.0f, oy + 2.0f, 210.0f, 6.0f, 40, 50, 66, 180);
+            if (nv > 0) {
+                int br = nv < 35 ? 255 : (nv < 55 ? 255 : 90);
+                int bg2 = nv < 35 ? 90 : (nv < 55 ? 190 : 220);
+                int bb2 = nv < 35 ? 70 : 120;
+                emitScreenQuad(q, px2 + 112.0f, oy + 2.0f,
+                               210.0f * (float)nv / 100.0f, 6.0f, br, bg2, bb2);
+            }
+            oy += 12.0f;
+        }
+        // Essence-App: Landkreis-Feedback, neueste zuerst (max. 4 Zeilen).
+        drawUiText(q, px2 + 16.0f, oy, "ESSENCE-APP - LETZTE BEWERTUNGEN",
+                   255, 210, 90, 0.9f);
+        oy += 12.0f;
+        if (essenceReviewCount <= 0) {
+            drawUiText(q, px2 + 16.0f, oy, "Noch keine Bewertungen",
+                       200, 200, 200, 0.8f);
             oy += 13.0f;
-        }
-        snprintf(tbuf, sizeof(tbuf), "Upgrades: Betten %d . Tempo %d . Bot %d . Qual %d . Schaler %d/5",
-                 upBettenLv, upTempoLv, upBotLv, upQualLv, peelerLv);
-        drawUiTextFit(q, px2 + 16.0f, oy, tbuf, 170, 230, 255, pw2 - 32.0f, 1.0f);
-        oy += 20.0f;
-        snprintf(tbuf, sizeof(tbuf), "Personal K%d P%d S%d A%d [%s]",
-                 staffLv[0], staffLv[1], staffLv[2], staffLv[3],
-                 kStaffName[pauseStaffSel]);
-        drawUiTextFit(q, px2 + 16.0f, oy, tbuf, 255, 200, 120, pw2 - 32.0f, 1.0f);
-        oy += 18.0f;
-        snprintf(tbuf, sizeof(tbuf), "Passiv +%d EUR/m . Meilensteine %d/10 x%.2f",
-                 (int)(staffPassivePerMinEff() + 0.5f),
-                 milestoneCountForMask(milestoneMask),
-                 (double)milestoneMult());
-        drawUiTextFit(q, px2 + 16.0f, oy, tbuf, 120, 255, 170, pw2 - 32.0f, 1.0f);
-        oy += 18.0f;
-        snprintf(tbuf, sizeof(tbuf), "Inventar R%d E%d W%d S%d . Besen %s . Knoblauch %s",
-                 stockReinigung, stockEssen, stockWerkzeug, stockSprit,
-                 hasBroom ? "ja" : "nein", hasGarlic ? "ja" : "nein");
-        drawUiTextFit(q, px2 + 16.0f, oy, tbuf, 190, 230, 170, pw2 - 32.0f, 1.0f);
-        oy += 20.0f;
-        snprintf(tbuf, sizeof(tbuf), "Wohlstand %d EUR . Haus %s Lv%d . Auto %s Lv%d",
-                 privWohlstand(), kPrivHausName[privHausStufe], privHausStufe,
-                 kPrivAutoName[privAutoStufe], privAutoStufe);
-        drawUiTextFit(q, px2 + 16.0f, oy, tbuf, 255, 210, 90, pw2 - 32.0f, 1.0f);
-        oy += 17.0f;
-        if (seminarActive) {
-            snprintf(tbuf, sizeof(tbuf), "Schaden %d EUR . %s . Seminar %d/%d",
-                     privSchaden, stressNameFuer(stressStatus),
-                     seminarCheckins, cfgSeminarTage);
-        } else if (stressStatus > 0) {
-            snprintf(tbuf, sizeof(tbuf), "Schaden %d EUR . Stress: %s",
-                     privSchaden, stressNameFuer(stressStatus));
         } else {
-            snprintf(tbuf, sizeof(tbuf), "Schaden %d EUR . Gesund",
-                     privSchaden);
+            int shown = 0;
+            for (int ri = essenceReviewCount - 1; ri >= 0 && shown < 4; ri--, shown++) {
+                int st = essenceReviews[ri].stars10;
+                int ts = essenceReviews[ri].timeSec < 0 ? 0 : essenceReviews[ri].timeSec;
+                snprintf(tbuf, sizeof(tbuf), "%d.%d* %s (T+%02d:%02d)",
+                         st / 10, st % 10, essenceReviews[ri].text,
+                         ts / 60, ts % 60);
+                drawUiTextFit(q, px2 + 16.0f, oy, tbuf, 220, 235, 220, pw2 - 32.0f, 0.75f);
+                oy += 13.0f;
+            }
         }
-        drawUiTextFit(q, px2 + 16.0f, oy, tbuf, 255, 170, 130, pw2 - 32.0f, 1.0f);
-        oy += 17.0f;
-        drawUiTextFit(q, px2 + 16.0f, oy,
-                      "Kreuz=Aktion . R3=Kamera . Dreieck=Hauptmenue . Start=Zahlen",
-                      200, 220, 255, pw2 - 32.0f, 1.0f);
-        oy += 17.0f;
-        snprintf(tbuf, sizeof(tbuf), "Waffen Faust ja . Messer %s . Schlaeger %s . Pistole %s",
+        snprintf(tbuf, sizeof(tbuf), "Missionen %d/10", missionCount);
+        drawUiText(q, px2 + 16.0f, oy, tbuf, 255, 210, 90, 0.9f);
+        oy += 13.0f;
+        for (int mr = 0; mr < 5; mr++) {
+            for (int mc = 0; mc < 2; mc++) {
+                int mi = mr * 2 + mc;
+                snprintf(tbuf, sizeof(tbuf), "%s %s", missionDone[mi] ? "[X]" : "[ ]",
+                         kMissionTitel[mi]);
+                drawUiTextFit(q, px2 + 16.0f + (float)mc * 224.0f, oy, tbuf,
+                              missionDone[mi] ? 120 : 200,
+                              missionDone[mi] ? 255 : 200,
+                              missionDone[mi] ? 140 : 200, 214.0f, 0.8f);
+            }
+            oy += 12.5f;
+        }
+        snprintf(tbuf, sizeof(tbuf), "Upg B%d T%d Bot%d Q%d Schaler %d/5 . Inventar R%d E%d W%d S%d",
+                 upBettenLv, upTempoLv, upBotLv, upQualLv, peelerLv,
+                 stockReinigung, stockEssen, stockWerkzeug, stockSprit);
+        drawUiTextFit(q, px2 + 16.0f, oy, tbuf, 170, 230, 255, pw2 - 32.0f, 0.85f);
+        oy += 13.0f;
+        snprintf(tbuf, sizeof(tbuf), "Personal K%d P%d S%d A%d [%s] . +%d EUR/m . Meilenst %d/10 x%.2f",
+                 staffLv[0], staffLv[1], staffLv[2], staffLv[3],
+                 kStaffName[pauseStaffSel], (int)(staffPassivePerMinEff() + 0.5f),
+                 milestoneCountForMask(milestoneMask), (double)milestoneMult());
+        drawUiTextFit(q, px2 + 16.0f, oy, tbuf, 120, 255, 170, pw2 - 32.0f, 0.85f);
+        oy += 13.0f;
+        snprintf(tbuf, sizeof(tbuf), "Waffen Faust ja . Messer %s . Schlaeger %s . Pistole %s . Besen %s Knob %s",
                  hasMesser ? "ja" : "nein", hasSchlaeger ? "ja" : "nein",
-                 playerHasWeapon ? "ja" : "nein");
-        drawUiTextFit(q, px2 + 16.0f, oy, tbuf,
-                      200, 220, 255, pw2 - 32.0f, 1.0f);
-        oy += 17.0f;
+                 playerHasWeapon ? "ja" : "nein",
+                 hasBroom ? "ja" : "nein", hasGarlic ? "ja" : "nein");
+        drawUiTextFit(q, px2 + 16.0f, oy, tbuf, 200, 220, 255, pw2 - 32.0f, 0.85f);
+        oy += 14.0f;
+        snprintf(tbuf, sizeof(tbuf), "Wohlstand %d . Haus %s Lv%d . Auto %s Lv%d . Schaden %d",
+                 privWohlstand(), kPrivHausName[privHausStufe], privHausStufe,
+                 kPrivAutoName[privAutoStufe], privAutoStufe, privSchaden);
+        drawUiTextFit(q, px2 + 16.0f, oy, tbuf, 255, 210, 90, pw2 - 32.0f, 0.85f);
+        oy += 14.0f;
         drawUiTextFit(q, px2 + 16.0f, oy,
-                      "Bulli: Dreieck ein/aus . R2/Kreuz Gas . L2 Bremse",
-                      180, 245, 250, pw2 - 32.0f, 1.0f);
-        oy += 18.0f;
+                      "Kreuz=Aktion Kreis=Papiere Viereck=Liefern Start=Zahlen Dreieck=Upg/Bulli",
+                      200, 220, 255, pw2 - 32.0f, 0.85f);
+        oy += 14.0f;
         int gsec = (int)gameClock;
-        snprintf(tbuf, sizeof(tbuf), "Spielzeit %d:%02d . Personal: Dreieck/Kreuz . SELECT=Waffe",
+        snprintf(tbuf, sizeof(tbuf), "Zeit %d:%02d . R1=Personal . Kreuz=Einst . Dreieck=Menue . Start=Zu",
                  gsec / 60, gsec % 60);
-        drawUiTextFit(q, px2 + 16.0f, oy, tbuf, 170, 230, 190, pw2 - 32.0f, 1.0f);
+        drawUiTextFit(q, px2 + 16.0f, oy, tbuf, 170, 230, 190, pw2 - 32.0f, 0.85f);
     }
     // Aktions-Pille unten Mitte (y=414, h=24): beim Fahren das
     // kompakte Bulli-HUD (beruehrt den Radar ab x=538 nie), sonst
