@@ -533,6 +533,49 @@ static void poseFigure(const Figure *fig, float x, float y, float yaw, float swi
     }
 }
 
+// Leiche: Figur liegt flach auf dem Ruecken, Kopf in Blickrichtung.
+// Kein eigenes Mesh - dieselben Gliedmassen, nur um 90 Grad gelegt.
+static void poseFigureLie(const Figure *fig, float x, float y, float yaw) {
+    V3d right, up, at;
+    yawBasis(yaw, &right, &up, &at);
+    V3d u2 = at;   // Koerperachse liegt am Boden
+    V3d a2 = up;   // Bauch zeigt nach oben
+    V3d pos;
+    pos.x = x - at.x * 0.55f - right.x * 0.16f;
+    pos.y = y - at.y * 0.55f - right.y * 0.16f; pos.z = 0.13f;
+    setFrameMatrix(fig->legL, right, u2, a2, pos);
+    fillCpuPart(fig, 0, pos, right, u2, a2);
+    pos.x = x - at.x * 0.55f + right.x * 0.16f;
+    pos.y = y - at.y * 0.55f + right.y * 0.16f;
+    setFrameMatrix(fig->legR, right, u2, a2, pos);
+    fillCpuPart(fig, 1, pos, right, u2, a2);
+    pos.x = x + at.x * 0.30f - right.x * 0.40f;
+    pos.y = y + at.y * 0.30f - right.y * 0.40f; pos.z = 0.12f;
+    setFrameMatrix(fig->armL, right, u2, a2, pos);
+    fillCpuPart(fig, 2, pos, right, u2, a2);
+    pos.x = x + at.x * 0.30f + right.x * 0.40f;
+    pos.y = y + at.y * 0.30f + right.y * 0.40f;
+    setFrameMatrix(fig->armR, right, u2, a2, pos);
+    fillCpuPart(fig, 3, pos, right, u2, a2);
+    pos.x = x + at.x * 0.05f; pos.y = y + at.y * 0.05f; pos.z = 0.16f;
+    setFrameMatrix(fig->body, right, u2, a2, pos);
+    fillCpuPart(fig, 4, pos, right, u2, a2);
+    pos.x = x + at.x * 0.55f; pos.y = y + at.y * 0.55f; pos.z = 0.15f;
+    setFrameMatrix(fig->head, right, u2, a2, pos);
+    fillCpuPart(fig, 5, pos, right, u2, a2);
+    pos.x = x + at.x * 0.74f; pos.y = y + at.y * 0.74f; pos.z = 0.16f;
+    setFrameMatrix(fig->cap, right, u2, a2, pos);
+    fillCpuPart(fig, 6, pos, right, u2, a2);
+    if (fig->meshIdx >= 0 && fig->meshIdx < numCpuMeshes) {
+        CpuMeshInst *mi = &cpuMeshes[fig->meshIdx];
+        mi->x = x; mi->y = y; mi->z = 0.10f;
+        mi->yaw = yaw;
+        mi->pitch = 1.35f;
+        mi->roll = 0.0f;
+        if (fig->meshIdx != playerMeshIdx) mi->hidden = 0;
+    }
+}
+
 static void LookAt(Frame *frame, V3d pos, V3d target) {
     static V3d worldup = {0.0f, 0.0f, 1.0f};
     Matrix m;
@@ -620,6 +663,12 @@ struct Npc {
     bool offStage;             // unsichtbar geparkt (Steueramt/Betreuer/Eindringling)
     bool joined;               // Bewohner eingezogen (Betten-Ausbau)
     float walkAcc;             // Laufphasen-Akkumulator (Gliedmassen-Takt)
+    // Treffer, Nachbluten, Leiche (Schuss auf Bewohner)
+    float hp;                  // 0..100
+    bool dead;                 // verblutet, liegt als Leiche
+    bool taken;                // Leiche von der Muellabfuhr abgeholt
+    float bleedT;              // Restsekunden Nachbluten
+    float bleedAcc;            // Takt fuer neue Blutstropfen
 };
 static const int kMaxNpcs = 28;
 static Npc npcs[28];
@@ -668,6 +717,18 @@ static int wasteCpu[6];
 static float wasteX[6], wasteY[6];
 static bool wasteActive[6];
 static int wasteCount = 0;
+
+// Blut: flacher Decal-Pool (kein Extra-Mesh) und der Muellabfuhr-Ruf.
+static const int kBloodPool = 12;
+static int bloodCpu[12];
+static float bloodX[12], bloodY[12], bloodR[12], bloodAge[12];
+static bool bloodActive[12];
+static int bloodNext = 0;
+static int corpseCallNpc = -1;
+static float corpseCallT = 0.0f;
+static const int kMuellFee = 10;     // Sperrmuell-Gebuehr je Asylant
+static const int kStaatsBusse = 25;  // Busse fuer Schuss auf Staatsbuerger
+static bool staatsBusseOffen = false; // wird nach dem Checkpoint-Reload gebucht
 
 enum GameState { GS_PLAY = 0, GS_FAIL = 1, GS_MENU = 2 };
 static int gameState = GS_PLAY;
@@ -1002,6 +1063,9 @@ struct CheckpointState {
     bool hasWeapon;
     int ammo;
     bool armed[17];
+    bool npcDead[28];
+    bool npcTaken[28];
+    float npcHp[28];
     int geld, ruf, weekNumber;
     float weekTimeLeft;
     int upLv[4];
@@ -1070,11 +1134,13 @@ static const char *npcLabel(int kind) {
     return "ASYLBEWERBER";
 }
 
-// One pure rule used by every shot: nobody is harmed. A shot at a
-// resident creates litter to clean up; a shot at a protected person
-// (police/security officers, the tax officer, caregivers) fails the
-// run and reloads the checkpoint. Weapon protection stays separate
-// from care/tax rules: only police/security can be disarmed.
+// One pure rule used by every shot. A shot at a resident wounds him
+// (60 damage, heavy bleeding); the second hit kills. The corpse is
+// collected by the Muellabfuhr because the Bestatter refuses
+// asylum seekers. A shot at a protected person (police/security
+// officers, tax officer, caregivers, intruders) books a fine and
+// reloads the checkpoint. Weapon protection stays separate from
+// care/tax rules: only police/security can be disarmed.
 static ShotResult evaluateShot(int targetKind) {
     if (targetKind < 0) return SHOT_SAFE;
     if (targetKind == NPC_RESIDENT) return SHOT_WASTE;
@@ -1825,7 +1891,8 @@ static void runSynagogueSelfTest() {
 static int residentCount() {
     int n = 0;
     for (int i = 0; i < numNpcs; i++)
-        if (npcs[i].kind == NPC_RESIDENT && npcs[i].joined) n++;
+        if (npcs[i].kind == NPC_RESIDENT && npcs[i].joined
+            && !npcs[i].dead) n++;
     return n;
 }
 // Bewohner per Name einziehen lassen (Betten-Ausbau): steht dann am
@@ -2757,7 +2824,7 @@ static void meleeSwing() {
     float bestD = 1.7f;
     for (int i = 0; i < numNpcs; i++) {
         Npc *n = &npcs[i];
-        if (n->offStage) continue;
+        if (n->offStage || n->dead) continue;
         if (n->kind == NPC_RESIDENT && !n->joined) continue;
         float dx = n->curX - playerX, dy = n->curY - playerY;
         float d = sqrtf(dx * dx + dy * dy);
@@ -3455,7 +3522,7 @@ static void issueWeekPapers() {
     for (int i = 0; i < numNpcs; i++) {
         Npc *n = &npcs[i];
         if (n->kind == NPC_CAREGIVER) n->assignedTo = -1;
-        if (n->kind != NPC_RESIDENT || !n->joined) continue;
+        if (n->kind != NPC_RESIDENT || !n->joined || n->dead) continue;
         n->careGiverOf = -1;
         n->paperProg = 0.0f;
         n->paperFaulty = (rand() % 100) < 30;
@@ -3621,7 +3688,7 @@ static void runTaxAudit() {
     int done = 0, offen = 0, fehler = 0, fine = 0, rufDelta = 0;
     for (int i = 0; i < numNpcs; i++) {
         Npc *r = &npcs[i];
-        if (r->kind != NPC_RESIDENT || !r->joined) continue;
+        if (r->kind != NPC_RESIDENT || !r->joined || r->dead) continue;
         int f = taxFineFor(r->paperStatus);
         rufDelta += taxRufDeltaFor(r->paperStatus);
         fine += f;
@@ -3719,7 +3786,7 @@ static void updateTaxSystems(float dt) {
         if (n->kind == NPC_CAREGIVER && n->hired && n->assignedTo >= 0
             && n->assignedTo < numNpcs) {
             Npc *r = &npcs[n->assignedTo];
-            if (r->paperStatus != PAPER_DONE) {
+            if (r->paperStatus != PAPER_DONE && !r->dead) {
                 float dx = n->curX - r->curX, dy = n->curY - r->curY;
                 if (sqrtf(dx * dx + dy * dy) < 1.7f) {
                     r->paperProg += dt * paperWorkRate(true);
@@ -3727,7 +3794,7 @@ static void updateTaxSystems(float dt) {
                 }
             }
         }
-        if (n->kind != NPC_RESIDENT || !n->joined
+        if (n->kind != NPC_RESIDENT || !n->joined || n->dead
             || n->paperStatus == PAPER_DONE) continue;
         bool hasCare = n->careGiverOf >= 0 || paperChannelNpc == i;
         if (hasCare) {
@@ -3877,8 +3944,12 @@ static void saveCheckpoint() {
     checkpoint.x = playerX; checkpoint.y = playerY; checkpoint.yaw = playerYaw;
     checkpoint.hasWeapon = playerHasWeapon;
     checkpoint.ammo = playerAmmo;
-    for (int i = 0; i < kMaxNpcs; i++)
+    for (int i = 0; i < kMaxNpcs; i++) {
         checkpoint.armed[i] = i < numNpcs ? npcs[i].armed : false;
+        checkpoint.npcDead[i] = i < numNpcs ? npcs[i].dead : false;
+        checkpoint.npcTaken[i] = i < numNpcs ? npcs[i].taken : false;
+        checkpoint.npcHp[i] = i < numNpcs ? npcs[i].hp : 100.0f;
+    }
     checkpoint.geld = geld;
     checkpoint.ruf = ruf;
     checkpoint.weekNumber = weekNumber;
@@ -3964,9 +4035,18 @@ static void loadCheckpoint() {
         npcs[i].armed = checkpoint.armed[i];
         npcs[i].alert = 0.0f;
         npcs[i].startled = false;
+        npcs[i].dead = checkpoint.npcDead[i];
+        npcs[i].taken = npcs[i].dead && checkpoint.npcTaken[i];
+        npcs[i].hp = checkpoint.npcHp[i] > 0.0f ? checkpoint.npcHp[i] : 100.0f;
+        if (npcs[i].dead) npcs[i].hp = 0.0f;
+        npcs[i].bleedT = 0.0f;
+        npcs[i].bleedAcc = 0.0f;
     }
     for (int i = 0; i < 6; i++) wasteActive[i] = false;
     wasteCount = 0;
+    for (int i = 0; i < kBloodPool; i++) bloodActive[i] = false;
+    corpseCallNpc = -1;
+    corpseCallT = 0.0f;
     paperChannelNpc = -1;   // tax state (papers, fines) survives checkpoints
     tagesChannel = -1;
     geld = checkpoint.geld;
@@ -3992,6 +4072,12 @@ static void loadCheckpoint() {
     penaltyCount = checkpoint.penaltyCount;
     if (penaltyCount > kMaxPenalties) penaltyCount = kMaxPenalties;
     for (int i = 0; i < penaltyCount; i++) penalties[i] = checkpoint.penalties[i];
+    if (staatsBusseOffen) {
+        addPenalty("STAATSBUERG", kStaatsBusse);
+        staatsBusseOffen = false;
+        printf("staatsbusse booked=%d penalties=%d geld=%d\n",
+               kStaatsBusse, penaltyCount, geld);
+    }
     hasBroom = checkpoint.hasBroom;
     hasGarlic = checkpoint.hasGarlic;
     bulliX = checkpoint.bulliX; bulliY = checkpoint.bulliY;
@@ -4161,6 +4247,11 @@ static void makeNpc(int kind, float x, float y, float yaw,
                       || strcmp(npcName, "PRIYA") == 0
                       || strcmp(npcName, "ARJUN") == 0));
     n->walkAcc = 0.0f;
+    n->hp = 100.0f;
+    n->dead = false;
+    n->taken = false;
+    n->bleedT = 0.0f;
+    n->bleedAcc = 0.0f;
     // Tax officer, not-yet-hired caregivers and intruders wait
     // off-stage: parked (hidden) at their home spot instead of
     // stacked visibly on the gate path at (0,-25).
@@ -5548,6 +5639,15 @@ static void buildRoom() {
             wasteActive[i] = false;
             wasteX[i] = 0.0f; wasteY[i] = 0.0f;
         }
+        // Blutlachen: flache, dunkelrote Decals auf dem Boden.
+        for (int i = 0; i < kBloodPool; i++) {
+            bloodCpu[i] = appendCpuBox(cen0, ax0, ax1, ax2,
+                                       0.24f, 0.18f, 0.012f, 0.0f,
+                                       makeColor(126, 18, 22));
+            bloodActive[i] = false;
+            bloodX[i] = 0.0f; bloodY[i] = 0.0f;
+            bloodR[i] = 0.0f; bloodAge[i] = 0.0f;
+        }
     }
     // Ego-Haende/Waffe (nur 1st-Person): 12 Boxen, je Bild in den
     // Kamera-Raum gelegt (poseViewModels). Start versteckt.
@@ -5595,6 +5695,8 @@ static void buildRoom() {
                evaluateShot(NPC_POLICE) == SHOT_FAIL ? 1 : 0,
                evaluateShot(-1) == SHOT_SAFE ? 1 : 0,
                (checks == 4 && behind > front) ? 1 : 0);
+        printf("corpse_checks blood_pool=%d fee=%d busse=%d\n",
+               kBloodPool, kMuellFee, kStaatsBusse);
         printf("ammo_checks full=%d empty=%d mag=%d\n",
                consumeRound(kMagSize) == kMagSize - 1 ? 1 : 0,
                consumeRound(0) == -1 ? 1 : 0, kMagSize);
@@ -5666,6 +5768,7 @@ static int findAimTarget() {
     int best = -1;
     float bestDist = 14.0f;
     for (int i = 0; i < numNpcs; i++) {
+        if (npcs[i].dead) continue;
         if (npcs[i].kind == NPC_RESIDENT && !npcs[i].joined) continue;
         float dx = npcs[i].curX - playerX;
         float dy = npcs[i].curY - playerY;
@@ -5678,6 +5781,44 @@ static int findAimTarget() {
         }
     }
     return best;
+}
+
+// Blutspritzer setzen: kleiner Pool, aeltester Fleck wird ersetzt.
+static void spawnBlood(float x, float y, float r) {
+    int slot = -1;
+    for (int i = 0; i < kBloodPool; i++) {
+        int c = (bloodNext + i) % kBloodPool;
+        if (!bloodActive[c]) { slot = c; break; }
+    }
+    if (slot < 0) slot = bloodNext % kBloodPool;
+    bloodNext = (slot + 1) % kBloodPool;
+    bloodActive[slot] = true;
+    bloodAge[slot] = 0.0f;
+    bloodR[slot] = r;
+    bloodX[slot] = x + ((float)(rand() % 100) / 100.0f - 0.5f) * 0.55f;
+    bloodY[slot] = y + ((float)(rand() % 100) / 100.0f - 0.5f) * 0.55f;
+}
+
+// Bewohner verblutet: Leiche liegen lassen, Blutlache, Muellabfuhr-Hinweis.
+static void killResident(int idx) {
+    if (idx < 0 || idx >= numNpcs) return;
+    Npc *n = &npcs[idx];
+    if (n->dead) return;
+    n->dead = true;
+    n->taken = false;
+    n->hp = 0.0f;
+    n->bleedT = 0.0f;
+    n->startled = false;
+    freeCaregiverOf(idx);
+    if (paperChannelNpc == idx) paperChannelNpc = -1;
+    for (int i = 0; i < 4; i++) spawnBlood(n->curX, n->curY, 0.30f);
+    printf("corpse dead resident=%s residents=%d geld=%d\n",
+           n->name, residentCount(), geld);
+    showMsg("BEWOHNER VERBLUTET", "BESTATTER VERWEIGERT ASYLANTEN",
+            "MUELLABFUHR: QUADRAT AN DER LEICHE", "",
+            255, 60, 60, 8.0f, false);
+    luaEvent("resident_dead", idx, residentCount());
+    audioTone(2);
 }
 
 static void spawnWaste(float x, float y) {
@@ -8104,30 +8245,52 @@ static void updateGame(float dt, float elapsed) {
                 printf("shot safe no person ammo=%d\n", playerAmmo);
             } else if (res == SHOT_WASTE) {
                 Npc *rn = &npcs[shotTarget];
-                float dx = rn->curX - playerX;
-                float dy = rn->curY - playerY;
-                float d = sqrtf(dx * dx + dy * dy);
-                if (d < 0.001f) { dx = 0.0f; dy = 1.0f; d = 1.0f; }
-                rn->startled = true;
-                rn->startleX = clampf(rn->curX + dx / d * 0.7f, -13.2f, 13.2f);
-                rn->startleY = clampf(rn->curY + dy / d * 0.7f, -7.2f, 7.2f);
-                spawnWaste(rn->curX, rn->curY);
-                showMsg("MELDUNG", "DIE MUELLABFUHR WURDE ANGERUFEN",
-                        "DER ENTSTANDENE MUELL MUSS",
-                        "WEGRAEUMEN MIT QUADRAT",
-                        255, 200, 80, 30.0f, true);
-                printf("shot resident waste piles=%d abfuhr=angerufen ammo=%d\n",
-                       wasteCount, playerAmmo);
-                modalKind = MODAL_WASTE;
-                modalSignal("waste", 2);
+                if (rn->dead) {
+                    showMsg("TREFFER AUF LEICHE", "DER BEWOHNER IST SCHON TOT",
+                            "MUELLABFUHR: QUADRAT AN DER LEICHE", "",
+                            160, 160, 170, 2.5f, false);
+                    printf("shot corpse resident=%s dead=1 ammo=%d\n",
+                           rn->name, playerAmmo);
+                } else {
+                    float dx = rn->curX - playerX;
+                    float dy = rn->curY - playerY;
+                    float d = sqrtf(dx * dx + dy * dy);
+                    if (d < 0.001f) { dx = 0.0f; dy = 1.0f; d = 1.0f; }
+                    rn->hp -= 60.0f;
+                    rn->bleedT = 18.0f;
+                    rn->bleedAcc = 0.7f;
+                    spawnBlood(rn->curX, rn->curY, 0.24f);
+                    spawnBlood(rn->curX, rn->curY, 0.17f);
+                    spawnWaste(rn->curX, rn->curY);
+                    if (rn->hp <= 0.0f) {
+                        killResident(shotTarget);
+                        printf("shot resident lethal waste=%d ammo=%d\n",
+                               wasteCount, playerAmmo);
+                    } else {
+                        rn->startled = true;
+                        rn->startleX = clampf(rn->curX + dx / d * 0.7f,
+                                              -13.2f, 13.2f);
+                        rn->startleY = clampf(rn->curY + dy / d * 0.7f,
+                                              -7.2f, 7.2f);
+                        showMsg("BEWOHNER GETROFFEN",
+                                "BLUTET - ZWEITER SCHUSS TOETET",
+                                "MUELLABFUHR HOLT NUR LEICHEN", "",
+                                255, 90, 70, 3.0f, false);
+                        printf("shot resident wound hp=%.0f bleed=%.0f ammo=%d\n",
+                               (double)rn->hp, (double)rn->bleedT, playerAmmo);
+                    }
+                    printf("shot resident waste piles=%d abfuhr=offen ammo=%d\n",
+                           wasteCount, playerAmmo);
+                }
             } else {
                 gameState = GS_FAIL;
                 failTimer = 3.0f;
-                showMsg("FEHLGESCHLAGEN", "SCHUSS AUF GESCHUETZTE PERSON",
-                        "CHECKPOINT WIRD GELADEN", "",
+                staatsBusseOffen = true;
+                showMsg("FEHLGESCHLAGEN", "STAATSBUERGER ERSCHOSSEN",
+                        "BUSSE 25 EUR - CHECKPOINT", "",
                         255, 60, 60, 3.5f, false);
-                printf("shot protected FAIL kind=%s ammo=%d checkpoint reload follows\n",
-                       npcLabel(npcs[shotTarget].kind), playerAmmo);
+                printf("shot protected FAIL kind=%s penalty=%d ammo=%d checkpoint reload follows\n",
+                       npcLabel(npcs[shotTarget].kind), kStaatsBusse, playerAmmo);
                 luaEvent("weapon_blocked", npcs[shotTarget].kind, geld);
                 audioTone(2);
             }
@@ -8152,6 +8315,53 @@ static void updateGame(float dt, float elapsed) {
         float d = sqrtf(dx * dx + dy * dy);
         if (d < nearWasteDist) { nearWasteDist = d; nearWaste = i; }
     }
+    // Leichen in Reichweite (Muellabfuhr rufen) und Nachbluten.
+    int nearCorpse = -1;
+    float nearCorpseDist = 2.0f;
+    for (int i = 0; i < numNpcs; i++) {
+        Npc *n = &npcs[i];
+        if (!n->dead || n->taken || n->offStage) continue;
+        float dx = playerX - n->curX, dy = playerY - n->curY;
+        float d = sqrtf(dx * dx + dy * dy);
+        if (d < nearCorpseDist) { nearCorpseDist = d; nearCorpse = i; }
+    }
+    for (int i = 0; i < kBloodPool; i++) {
+        if (!bloodActive[i]) continue;
+        bloodAge[i] += dt;
+        if (bloodAge[i] > 90.0f) bloodActive[i] = false;
+    }
+    for (int i = 0; i < numNpcs; i++) {
+        Npc *n = &npcs[i];
+        if (n->dead || n->bleedT <= 0.0f) continue;
+        n->bleedT -= dt;
+        n->hp -= dt * 5.0f;
+        n->bleedAcc -= dt;
+        if (n->bleedAcc <= 0.0f) {
+            n->bleedAcc = 1.1f;
+            spawnBlood(n->curX, n->curY, 0.16f);
+        }
+        if (n->hp <= 0.0f) killResident(i);
+    }
+    if (corpseCallNpc >= 0 && corpseCallNpc < numNpcs
+        && npcs[corpseCallNpc].dead && !npcs[corpseCallNpc].taken) {
+        corpseCallT -= dt;
+        if (corpseCallT <= 0.0f) {
+            Npc *c = &npcs[corpseCallNpc];
+            c->taken = true;
+            for (int i = 0; i < 6; i++) wasteActive[i] = false;
+            wasteCount = 0;
+            printf("corpse removed resident=%s waste=0\n", c->name);
+            showMsg("ABGEHOLT", "ASYLANT ALS SPERRMUEL ENTSORGT", "", "",
+                    120, 255, 140, 3.0f, false);
+            luaEvent("muellabfuhr_done", corpseCallNpc, kMuellFee);
+            audioTone(1);
+            corpseCallNpc = -1;
+            corpseCallT = 0.0f;
+        }
+    } else if (corpseCallNpc >= 0) {
+        corpseCallNpc = -1;
+        corpseCallT = 0.0f;
+    }
     // --- Tanz-Interaktion: 3 Schritte am Hallenmittelpunkt (KREUZ/KREIS) ---
     bool danceButtonUsed = false;
     if (tanzActive && !drivingBulli && paperChannelNpc < 0 && tagesChannel < 0) {
@@ -8167,7 +8377,8 @@ static void updateGame(float dt, float elapsed) {
     int nearResident = -1;
     float nearResidentDist = 2.2f;
     for (int i = 0; i < numNpcs; i++) {
-        if (npcs[i].kind != NPC_RESIDENT || !npcs[i].joined) continue;
+        if (npcs[i].kind != NPC_RESIDENT || !npcs[i].joined
+            || npcs[i].dead) continue;
         float dx = playerX - npcs[i].curX;
         float dy = playerY - npcs[i].curY;
         float d = sqrtf(dx * dx + dy * dy);
@@ -8441,7 +8652,20 @@ static void updateGame(float dt, float elapsed) {
             showMsg(l1, l2, "", "", 255, 200, 80, 2.5f, false);
         }
     }
-    if (!squareUsed && (pressed & (uint32)sk::PADSQUARE) && nearWaste >= 0
+    if (!squareUsed && (pressed & (uint32)sk::PADSQUARE) && nearCorpse >= 0
+        && corpseCallNpc < 0 && paperChannelNpc < 0 && tagesChannel < 0) {
+        squareUsed = true;
+        corpseCallNpc = nearCorpse;
+        corpseCallT = 3.0f;
+        spendMoney(kMuellFee, "MUELLABFUHR");
+        showMsg("BESTATTER VERWEIGERT ASYLANTEN",
+                "MUELLABFUHR KOMMT - SPERRMUEL", "GEBUEHR 10 EUR", "",
+                255, 200, 80, 3.0f, false);
+        printf("muellabfuhr called resident=%s fee=%d geld=%d\n",
+               npcs[nearCorpse].name, kMuellFee, geld);
+        luaEvent("muellabfuhr_ruf", nearCorpse, kMuellFee);
+        audioTone(0);
+    } else if (!squareUsed && (pressed & (uint32)sk::PADSQUARE) && nearWaste >= 0
         && paperChannelNpc < 0 && tagesChannel < 0) {
         squareUsed = true;
         wasteActive[nearWaste] = false;
@@ -8991,6 +9215,10 @@ static void updateGame(float dt, float elapsed) {
         strcpy(hintText, "KREIS=PAPIERE L1=BETREUER (5 EUR)");
     else if (mustHireCaregiver)
         strcpy(hintText, "PFLICHT: BETREUER EINSTELLEN (L2)");
+    else if (nearCorpse >= 0 && corpseCallNpc < 0)
+        strcpy(hintText, "QUADRAT: MUELLABFUHR RUFEN (10 EUR)");
+    else if (corpseCallNpc >= 0)
+        strcpy(hintText, "MUELLABFUHR KOMMT GLEICH");
     else if (nearWaste >= 0) strcpy(hintText, "QUADRAT: MUELL WEGRAEUMEN");
     else if (nearOfficer >= 0) strcpy(hintText, "QUADRAT HALTEN: WAFFE ABNEHMEN");
     else if (aiming && aimTargetIdx >= 0) strcpy(hintText, "WARNUNG: WAFFE SENKEN");
@@ -9048,7 +9276,14 @@ static void updateGame(float dt, float elapsed) {
         float tx = n->startled ? n->startleX : n->homeX;
         float ty = n->startled ? n->startleY : n->homeY;
         n->offStage = false;
-        if (n->kind == NPC_CAREGIVER) {
+        if (n->dead) {
+            n->startled = false;
+            tx = n->curX; ty = n->curY;      // Leiche bleibt liegen
+            if (n->taken) {                  // abgeholt: unsichtbar parken
+                n->offStage = true;
+                tx = n->homeX; ty = n->homeY;
+            }
+        } else if (n->kind == NPC_CAREGIVER) {
             if (!n->hired) { n->offStage = true; tx = n->homeX; ty = n->homeY; }
             else if (n->assignedTo >= 0 && n->assignedTo < numNpcs) {
                 tx = npcs[n->assignedTo].curX + 0.85f;
@@ -9080,7 +9315,9 @@ static void updateGame(float dt, float elapsed) {
         float blend = fminf(1.0f, dt * 2.2f);
         n->curX += (tx - n->curX) * blend;
         n->curY += (ty - n->curY) * blend;
-        if (n->kind == NPC_INTRUDER) {
+        if (n->dead) {
+            // Leiche behaelt die Fallrichtung (kein Wippen mehr).
+        } else if (n->kind == NPC_INTRUDER) {
             float itx = tx, ity = ty;
             const SynIntruder *sp = 0;
             for (int si = 0; si < 3; si++)
@@ -9111,7 +9348,9 @@ static void updateGame(float dt, float elapsed) {
         float movedStep = sqrtf((n->curX - oldCurX) * (n->curX - oldCurX)
                                 + (n->curY - oldCurY) * (n->curY - oldCurY));
         float nswing;
-        if (!n->offStage && movedStep > 0.0005f) {
+        if (n->dead) {
+            nswing = 0.0f;
+        } else if (!n->offStage && movedStep > 0.0005f) {
             n->walkAcc += movedStep * 3.6f;
             nswing = sinf(n->walkAcc) * 0.42f;
         } else if (tanzActive && n->kind == NPC_RESIDENT && tanzIsDancer(i)) {
@@ -9155,7 +9394,10 @@ static void updateGame(float dt, float elapsed) {
                 }
             }
         }
-        poseFigure(&n->fig, n->curX, n->curY, n->yaw, nswing);
+        if (n->dead && !n->taken)
+            poseFigureLie(&n->fig, n->curX, n->curY, n->yaw);
+        else
+            poseFigure(&n->fig, n->curX, n->curY, n->yaw, nswing);
         if (n->fig.meshIdx >= 0 && n->fig.meshIdx < numCpuMeshes)
             cpuMeshes[n->fig.meshIdx].hidden = n->offStage ? 1 : 0;
         if (n->offStage)
@@ -9250,6 +9492,12 @@ static void updateGame(float dt, float elapsed) {
         poseWeaponBox(wasteCpu[i], wasteX[i], wasteY[i], 0.16f,
                       0.3f * (float)i, 0.38f, 0.28f, 0.16f,
                       wasteActive[i]);
+    }
+    for (int i = 0; i < kBloodPool; i++) {
+        poseWeaponBox(bloodCpu[i], bloodX[i], bloodY[i],
+                      0.012f + 0.0003f * (float)i, 0.0f,
+                      bloodR[i], bloodR[i] * 0.8f, 0.012f,
+                      bloodActive[i]);
     }
 
     V3d right, up, at;
@@ -10980,7 +11228,10 @@ static void drawRadar(qword_t **q) {
     for (int i = 0; i < numNpcs; i++) {
         const Npc *n = &npcs[i];
         if (n->offStage) continue;
-        if (n->kind == NPC_RESIDENT) radarDot(q, n->curX, n->curY, 3.0f, 245, 245, 245);
+        if (n->kind == NPC_RESIDENT) {
+            if (n->dead) radarDot(q, n->curX, n->curY, 3.0f, 115, 55, 55);
+            else radarDot(q, n->curX, n->curY, 3.0f, 245, 245, 245);
+        }
         else if (n->kind == NPC_POLICE) radarDot(q, n->curX, n->curY, 3.0f, 90, 150, 255);
         else if (n->kind == NPC_SECURITY) radarDot(q, n->curX, n->curY, 3.0f, 255, 205, 70);
         else if (n->kind == NPC_INTRUDER) radarDot(q, n->curX, n->curY, 3.0f, 255, 80, 70);
@@ -11242,7 +11493,7 @@ static void drawHud(qword_t **q) {
         int papOffen = 0;
         for (int i = 0; i < numNpcs; i++) {
             const Npc *r = &npcs[i];
-            if (r->kind == NPC_RESIDENT && r->joined
+            if (r->kind == NPC_RESIDENT && r->joined && !r->dead
                 && r->paperStatus != PAPER_DONE) papOffen++;
         }
         bool potatoLine = potatoActive;

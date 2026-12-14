@@ -595,7 +595,12 @@ const WEAPON_NAMES = ['Faust', 'Messer', 'Schläger', 'Pistole'];
 const PREIS_MESSER = 25;
 const PREIS_SCHLAEGER = 40;
 const MAG_SIZE = 6;
+const PREIS_PISTOLE = 120;
+const PREIS_MUNITION = 12;
 let weaponKick = 0;
+// Schuss, Blut, Leichen (Spiegel der PS2-Fassung, Laufzeit-Zustand)
+const bloodMarks = [];
+const corpses = [];
 function weaponOwned(slot) {
   return slot === 0 || (slot === 1 && !!S.messer) || (slot === 2 && !!S.schlaeger) || (slot === 3 && !!S.pistole);
 }
@@ -605,7 +610,7 @@ function selectWeaponSlot(slot) {
       ? `Slot leer: Messer im Baumarkt kaufen (${eur(PREIS_MESSER)}, Shop unten).`
       : slot === 2
         ? `Slot leer: Schläger im Baumarkt kaufen (${eur(PREIS_SCHLAEGER)}, Shop unten).`
-        : 'Slot leer: Pistole ist in dieser Fassung nicht erhältlich.', 'bad');
+        : `Slot leer: Pistole im Baumarkt kaufen (${eur(PREIS_PISTOLE)}, Shop unten).`, 'bad');
     playTone('bad');
     return;
   }
@@ -619,8 +624,28 @@ function selectWeaponSlot(slot) {
   updateHUD();
 }
 function buyBaumarktWeapon(slot) {
-  const price = slot === 1 ? PREIS_MESSER : PREIS_SCHLAEGER;
   const name = WEAPON_NAMES[slot];
+  // Pistole: einmal kaufen, danach Munition (6 Schuss) nachfüllen.
+  if (slot === 3 && S.pistole) {
+    if (S.ammo >= MAG_SIZE) {
+      toast(`Magazin voll (${MAG_SIZE}/${MAG_SIZE}).`, 'bad');
+      playTone('bad');
+      return;
+    }
+    if (S.geld < PREIS_MUNITION) {
+      toast(`Munition kostet ${eur(PREIS_MUNITION)}. Geld reicht nicht.`, 'bad');
+      playTone('bad');
+      return;
+    }
+    S.geld -= PREIS_MUNITION;
+    S.ammo = MAG_SIZE;
+    toast(`Pistole nachgeladen: ${MAG_SIZE} Schuss.`, 'gold');
+    playTone('buy');
+    saveState();
+    updateHUD();
+    return;
+  }
+  const price = slot === 1 ? PREIS_MESSER : slot === 2 ? PREIS_SCHLAEGER : PREIS_PISTOLE;
   if (weaponOwned(slot)) {
     toast(`${name} ist schon im Inventar.`, 'bad');
     playTone('bad');
@@ -632,7 +657,9 @@ function buyBaumarktWeapon(slot) {
     return;
   }
   S.geld -= price;
-  if (slot === 1) S.messer = true; else S.schlaeger = true;
+  if (slot === 1) S.messer = true;
+  else if (slot === 2) S.schlaeger = true;
+  else { S.pistole = true; S.ammo = MAG_SIZE; }
   S.weaponSlot = slot;
   toast(`${name} im Baumarkt gekauft – gleich in der Hand.`, 'gold');
   playTone('buy');
@@ -666,16 +693,24 @@ function renderWeaponBar() {
   cur.textContent = `· ${WEAPON_NAMES[S.weaponSlot]}${S.pistole ? ` ${S.ammo}/${MAG_SIZE}` : ''}`;
   cur.style.cssText = 'color:#ffd75e;font-weight:700;';
   weaponBarEl.appendChild(cur);
-  for (const slot of [1, 2]) {
+  for (const slot of [1, 2, 3]) {
     const btn = baumarktBtns[slot];
     if (!btn) continue;
     const owned = weaponOwned(slot);
-    const price = slot === 1 ? PREIS_MESSER : PREIS_SCHLAEGER;
-    btn.disabled = owned || S.geld < price;
+    const price = slot === 1 ? PREIS_MESSER
+      : slot === 2 ? PREIS_SCHLAEGER
+        : (owned ? PREIS_MUNITION : PREIS_PISTOLE);
+    btn.disabled = slot === 3
+      ? (owned && S.ammo >= MAG_SIZE) || S.geld < price
+      : owned || S.geld < price;
     const costEl = btn.querySelector('.cost');
-    if (costEl) costEl.textContent = owned ? 'im Inventar' : eur(price);
+    if (costEl) {
+      costEl.textContent = owned
+        ? (slot === 3 ? `${S.ammo}/${MAG_SIZE} · ${eur(PREIS_MUNITION)}` : 'im Inventar')
+        : eur(price);
+    }
     const lvlEl = btn.querySelector('.lvl');
-    if (lvlEl) lvlEl.textContent = owned ? 'Slot belegt' : '';
+    if (lvlEl) lvlEl.textContent = owned ? (slot === 3 ? 'Munition' : 'Slot belegt') : '';
   }
 }
 loadState();
@@ -1328,6 +1363,270 @@ function vmSleeve(parent, x, y, z, flip) {
 }
 function updateWeaponView() {
   for (let i = 0; i < vmSlots.length; i++) vmSlots[i].visible = i === S.weaponSlot;
+  const ch = document.getElementById('crosshair');
+  if (ch) ch.style.display = S.weaponSlot === 3 ? 'block' : 'none';
+}
+
+// ---- Schießen, Blut, Leichen und Müllabfuhr (Web-Spiegel) --------------
+function addBloodM(x, z, r) {
+  const m = new THREE.Mesh(
+    new THREE.CircleGeometry(r, 12),
+    new THREE.MeshBasicMaterial({ color: 0x7d1216 })
+  );
+  m.rotation.x = -Math.PI / 2;
+  m.position.set(
+    x + (Math.random() - 0.5) * 0.55,
+    FLOOR_Y + 0.012 + bloodMarks.length * 0.0002,
+    z + (Math.random() - 0.5) * 0.55
+  );
+  scene.add(m);
+  bloodMarks.push({ m, t: 90 });
+  if (bloodMarks.length > 24) {
+    const old = bloodMarks.shift();
+    try { scene.remove(old.m); } catch { /* schon weg */ }
+  }
+}
+
+function updateBlood(dt) {
+  for (let i = bloodMarks.length - 1; i >= 0; i--) {
+    const b = bloodMarks[i];
+    b.t -= dt;
+    if (b.t <= 0) {
+      scene.remove(b.m);
+      bloodMarks.splice(i, 1);
+    } else if (b.m.material) {
+      b.m.material.transparent = b.t < 10;
+      b.m.material.opacity = Math.max(0, Math.min(1, b.t / 10));
+    }
+  }
+}
+
+function killWebResident(obj) {
+  if (!obj || obj.userData.dead) return;
+  obj.userData.dead = true;
+  obj.userData.bleed = 0;
+  obj.rotation.x = -Math.PI / 2;
+  obj.position.y = FLOOR_Y + 0.16;
+  for (let i = 0; i < 4; i++) addBloodM(obj.position.x, obj.position.z, 0.22 + Math.random() * 0.14);
+  const rec = resident && resident.obj === obj ? resident : null;
+  const idx = settledPeople.indexOf(obj);
+  const entry = idx >= 0 ? taxResidents[idx] : null;
+  const nm = rec ? rec.name : entry ? entry.name : 'Asylant';
+  if (rec) {
+    if (channel) channel = null;
+    resident = null;
+    spawnTimer = 4.0;
+    opacityRingFor(null);
+    targetMarker.visible = false;
+  }
+  if (idx >= 0) {
+    for (let ci = complaints.length - 1; ci >= 0; ci--) {
+      if (complaints[ci].entry === entry) complaints.splice(ci, 1);
+    }
+    for (let mi = settledMovers.length - 1; mi >= 0; mi--) {
+      if (settledMovers[mi].obj === obj) settledMovers.splice(mi, 1);
+    }
+    settledPeople.splice(idx, 1);
+    taxResidents.splice(idx, 1);
+    S.settled = settledPeople.length;
+    S.taxPapers = taxResidents;
+    updateBeds();
+  }
+  corpses.push({ obj, name: nm, t: 0, calling: 0, taken: false });
+  toast(`Bewohner verblutet. Der Bestatter verweigert Asylanten – Müllabfuhr mit E rufen.`, 'bad');
+  console.log(`[corpse] dead resident=${nm} corpses=${corpses.length}`);
+  saveState();
+  updateHUD();
+}
+
+function hitResident(obj) {
+  const u = obj.userData;
+  if (u.dead) {
+    toast('Treffer auf Leiche. Die ist schon tot.', '');
+    return;
+  }
+  if (u.hp === undefined) u.hp = 100;
+  u.hp -= 60;
+  u.bleed = 18;
+  u.bloodAcc = 0.7;
+  addBloodM(obj.position.x, obj.position.z, 0.24);
+  addBloodM(obj.position.x, obj.position.z, 0.17);
+  if (u.hp <= 0) {
+    killWebResident(obj);
+  } else {
+    toast('Bewohner getroffen – blutet. Zweiter Schuss tötet.', 'bad');
+    console.log(`[shot] resident wound hp=${u.hp}`);
+  }
+}
+
+function hitProtected(obj) {
+  S.geld = Math.max(0, S.geld - 25);
+  S.ruf = Math.max(0, (S.ruf || 0) - 1);
+  player.position.set(0, FLOOR_Y, 5.4);
+  viewYaw = Math.PI;
+  viewPitch = 0;
+  if (channel) channel = null;
+  toast('Staatsbürger erschossen: 25 EUR Buße, zurück zum Checkpoint.', 'bad');
+  playTone('bad');
+  saveState();
+  updateHUD();
+  console.log(`[shot] protected fine=25 dist=checkpoint`);
+}
+
+function shootWeb() {
+  if (S.ammo <= 0) {
+    toast('Magazin leer – im Baumarkt Munition kaufen (12 EUR).', 'bad');
+    playTone('bad');
+    return;
+  }
+  S.ammo -= 1;
+  weaponKick = 1;
+  playTone('bad');
+  const hit = aimCandidate(14, 0.992);
+  if (!hit) {
+    toast('Schuss in sichere Richtung.', '');
+    updateHUD();
+    return;
+  }
+  console.log(`[shot] fired kind=${hit.kind} dist=${hit.d.toFixed(1)} ammo=${S.ammo}`);
+  if (hit.kind === 'resident') hitResident(hit.obj);
+  else hitProtected(hit.obj);
+  updateHUD();
+}
+
+function aimCandidate(maxDist, minDot) {
+  const dirx = Math.sin(viewYaw);
+  const dirz = Math.cos(viewYaw);
+  let best = null;
+  let bestD = maxDist;
+  const consider = (obj, kind) => {
+    if (!obj || !obj.visible || obj.userData.dead) return;
+    const dx = obj.position.x - player.position.x;
+    const dz = obj.position.z - player.position.z;
+    const d = Math.hypot(dx, dz);
+    if (d < 0.3 || d > maxDist) return;
+    if ((dx * dirx + dz * dirz) / d < minDot) return;
+    if (d >= bestD) return;
+    bestD = d;
+    best = { obj, kind, d };
+  };
+  consider(resident && resident.obj, 'resident');
+  for (const p of settledPeople) consider(p, 'resident');
+  if (taxOfficerActor && taxOfficerActor.visible && S.weekLeft <= 20) consider(taxOfficerActor, 'protected');
+  for (const c of caregiverActors) consider(c.obj, 'protected');
+  for (const x of synIntruders) {
+    if (x.state === 'enter' || x.state === 'in') consider(x.obj, 'protected');
+  }
+  return best;
+}
+
+function meleeWeb() {
+  weaponKick = 1;
+  const hit = aimCandidate(1.7, 0.35);
+  playTone('bad');
+  if (!hit) {
+    toast('Ins Leere geschlagen.', '');
+    console.log('[melee] swing hit_kind=-1');
+    return;
+  }
+  console.log(`[melee] swing slot=${S.weaponSlot} hit_kind=${hit.kind}`);
+  if (hit.kind === 'resident') {
+    const dirx = Math.sin(viewYaw);
+    const dirz = Math.cos(viewYaw);
+    hit.obj.position.x = Math.max(-13.2, Math.min(13.2, hit.obj.position.x + dirx * 0.6));
+    hit.obj.position.z = Math.max(-7.2, Math.min(7.2, hit.obj.position.z + dirz * 0.6));
+    if (hit.obj === (resident && resident.obj) && resident) {
+      const spot = stationSpotFor(STAGES[resident.stageIdx], resident);
+      resident.tx = spot.x;
+      resident.tz = spot.z;
+      resident.state = 'walking';
+    }
+    toast('Die Person weicht zurück.', '');
+  } else {
+    const intr = synIntruders.find((x) => x.obj === hit.obj);
+    if (intr && (intr.state === 'enter' || intr.state === 'in')) {
+      intr.scare = Math.min(100, intr.scare + 18);
+      toast('Eindringling zurückgedrängt.', '');
+    } else {
+      toast('Staatsbürger weicht aus.', '');
+    }
+  }
+}
+
+function attackWeb() {
+  if (menuOpen || taxDialogOpen || roulette.scuffle || channel || potatoPeeling || comicActive) return;
+  if (S.weaponSlot === 3) shootWeb();
+  else meleeWeb();
+}
+
+function updateCombat(dt) {
+  const bleed = (obj) => {
+    const u = obj.userData;
+    if (!u || !u.bleed || u.dead) return;
+    u.bleed -= dt;
+    u.hp -= dt * 5;
+    u.bloodAcc = (u.bloodAcc || 0) - dt;
+    if (u.bloodAcc <= 0) {
+      u.bloodAcc = 1.1;
+      addBloodM(obj.position.x, obj.position.z, 0.12);
+    }
+    if (u.hp <= 0) killWebResident(obj);
+  };
+  if (resident) bleed(resident.obj);
+  const people = [...settledPeople];
+  for (const p of people) bleed(p);
+  updateBlood(dt);
+}
+
+function corpseNear() {
+  let best = null;
+  let bd = 2.0;
+  for (const c of corpses) {
+    if (c.taken) continue;
+    const d = Math.hypot(player.position.x - c.obj.position.x, player.position.z - c.obj.position.z);
+    if (d < bd) { bd = d; best = c; }
+  }
+  return best;
+}
+
+function tryCorpseInteract() {
+  const c = corpseNear();
+  if (!c) return false;
+  if (c.calling > 0) {
+    toast('Müllabfuhr kommt gleich.', '');
+    return true;
+  }
+  if (S.geld < 10) {
+    toast('Müllabfuhr kostet 10 EUR. Geld reicht nicht.', 'bad');
+    playTone('bad');
+    return true;
+  }
+  S.geld -= 10;
+  c.calling = 3.0;
+  toast('Bestatter verweigert Asylanten. Müllabfuhr holt die Leiche – 10 EUR.', 'gold');
+  playTone('coin');
+  console.log(`[muellabfuhr] called fee=10 name=${c.name}`);
+  saveState();
+  updateHUD();
+  return true;
+}
+
+function updateCorpses(dt) {
+  for (let i = corpses.length - 1; i >= 0; i--) {
+    const c = corpses[i];
+    c.t += dt;
+    if (c.calling > 0) {
+      c.calling -= dt;
+      if (c.calling <= 0) {
+        c.taken = true;
+        scene.remove(c.obj);
+        corpses.splice(i, 1);
+        toast('Abgeholt: Asylant als Sperrmüll entsorgt.', 'ok');
+        console.log(`[muellabfuhr] removed name=${c.name}`);
+        playTone('ok');
+      }
+    }
+  }
 }
 
 let resident = null;
@@ -1971,6 +2270,7 @@ function playerInteract() {
   }
   if (potatoPeeling || comicActive) return;
   if (channel) return;
+  if (tryCorpseInteract()) return;
   if (!S.hasGarlic && distTo(player, STATIONS.kitchen.spotX, STATIONS.kitchen.spotZ) <= 2.4) {
     S.hasGarlic = true;
     toast('Knoblauchzehe aufgenommen (Küche) – Geruch schreckt ab.', 'ok');
@@ -3014,12 +3314,15 @@ function buildShop() {
   const head = document.createElement('button');
   head.type = 'button';
   head.disabled = true;
-  head.innerHTML = '<b>Baumarkt – Waffen</b><span>Für die Slots 2 und 3 · Tasten 1–4 wechseln</span><span class="lvl"></span><span class="cost"></span>';
+  head.innerHTML = '<b>Baumarkt – Waffen</b><span>Für die Slots 2 bis 4 · Tasten 1–4 wechseln, F schlägt zu/schießt</span><span class="lvl"></span><span class="cost"></span>';
   shop.appendChild(head);
-  for (const slot of [1, 2]) {
+  for (const slot of [1, 2, 3]) {
     const btn = document.createElement('button');
     btn.type = 'button';
-    btn.innerHTML = `<b>${WEAPON_NAMES[slot]} kaufen</b><span>${slot === 1 ? 'Slot 2 · Taste 2' : 'Slot 3 · Taste 3'}</span><span class="lvl"></span><span class="cost"></span>`;
+    const hint = slot === 1 ? 'Slot 2 · Taste 2'
+      : slot === 2 ? 'Slot 3 · Taste 3'
+        : 'Slot 4 · Taste 4 · Schuss mit F';
+    btn.innerHTML = `<b>${WEAPON_NAMES[slot]} kaufen</b><span>${hint}</span><span class="lvl"></span><span class="cost"></span>`;
     btn.addEventListener('click', () => buyBaumarktWeapon(slot));
     shop.appendChild(btn);
     baumarktBtns[slot] = btn;
@@ -4547,6 +4850,7 @@ window.addEventListener('keydown', (e) => {
   if (!e.repeat && ['Digit1', 'Digit2', 'Digit3', 'Digit4'].includes(e.code)) {
     selectWeaponSlot(Number(e.code.slice(-1)) - 1);
   }
+  if (e.code === 'KeyF' && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) attackWeb();
 });
 window.addEventListener('keyup', (e) => keys.delete(e.code));
 window.addEventListener('blur', () => keys.clear());
@@ -4857,6 +5161,8 @@ function animate() {
   if (!menuOpen) { // Hauptmenü offen: Welt steht, nur Bild bleibt
     updatePlayer(dt);
     updateResident(dt, elapsedGlobal);
+    updateCombat(dt);
+    updateCorpses(dt);
     updateAutomations(dt);
     updateChannel(dt);
     updateProduction(dt);
@@ -4917,10 +5223,16 @@ weaponBarEl.style.cssText = 'position:fixed;top:70px;right:12px;z-index:40;displ
   + 'background:rgba(18,22,18,0.72);border:1px solid rgba(255,255,255,0.28);border-radius:999px;'
   + 'padding:6px 12px;backdrop-filter:blur(6px);color:#f5f5f5;font:600 13px system-ui,sans-serif;';
 document.body.appendChild(weaponBarEl);
+const crosshairEl = document.createElement('div');
+crosshairEl.id = 'crosshair';
+crosshairEl.style.cssText = 'position:fixed;left:50%;top:50%;width:8px;height:8px;margin:-4px 0 0 -4px;'
+  + 'border-radius:50%;background:rgba(255,240,160,.92);box-shadow:0 0 6px rgba(0,0,0,.85);'
+  + 'z-index:35;display:none;pointer-events:none;';
+document.body.appendChild(crosshairEl);
 const helpBodyEl = $('helpBody');
 if (helpBodyEl) {
   const hp = document.createElement('p');
-  hp.innerHTML = '<b>Waffen:</b> Tasten 1–4 wechseln Faust/Messer/Schläger/Pistole. Messer und Schläger kauft man im Baumarkt (Shop unten).';
+  hp.innerHTML = '<b>Waffen:</b> Tasten 1–4 wechseln Faust/Messer/Schläger/Pistole, <b>F</b> schlägt zu oder schießt (Pistole mit Zielkreuz). Pistole (120 EUR, Munition 12 EUR), Messer und Schläger gibt es im Baumarkt. Bewohner bluten aus, die Müllabfuhr holt Leichen mit <b>E</b> (10 EUR). Ein Schuss auf Staatsbürger kostet 25 EUR und setzt euch an den Eingang zurück.';
   helpBodyEl.appendChild(hp);
 }
 updateWeaponView();
