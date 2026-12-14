@@ -3238,7 +3238,7 @@ static void enginePollPad(void) {
 // zu verwerfen) und protokolliert sparsam. Haengt die audsrv-
 // Uebergabe, haengt nur der Audio-Faden, nie das Spiel, und der
 // Emulator bleibt schliessbar.
-static short audioBuf[8192]; // nur vom Audio-Faden benutzt
+static short __attribute__((unused)) audioBuf[8192]; // nur vom Audio-Faden benutzt
 static char audioStack[65536] __attribute__((aligned(64)));
 static int audioSema = -1;      // Init-Ergebnis (Polleintrag Hauptfaden)
 static int audioWorkSema = -1;  // Arbeit eingetroffen (Audio-Faden wartet)
@@ -3263,29 +3263,67 @@ static volatile int audioPartial = 0; // Teil-Sendungen nachgesendet
 static int audioLogCount = 0;         // nur Audio-Faden
 static bool audioFailLogged = false;  // nur Audio-Faden
 
-// Klang erzeugen (nur Audio-Faden): 0=ui, 1=event, 2=warn, 3=bg,
-// 4=Sprache (eigener Weg), 5=Schritt, 6=Kasse, 7=Erfolg, 8=Hupe,
-// 9=Stempel, 10=Sirene. Puffer fasst 8192 Samples (~0,37 s).
-static int renderTone(int kind) {
-    static float bgPhase = 0.0f; // nur Audio-Faden
-    static int bgStep = 0;       // nur Audio-Faden
-    return renderToneV2(kind, audioBuf, 8192, &bgPhase, &bgStep);
+// Vorberechnete PCM-Bank im EE-RAM (~460 KB): einmalig beim Start
+// im Audio-Faden erzeugt, damit im Spiel 0,00 ms CPU fuer Musik/SFX
+// anfallen (kein sinf()-Stottern im Takt der Musik mehr).
+static short bgMusicCache[16][8192] __attribute__((aligned(64)));
+static short sfxCache[13][8192] __attribute__((aligned(64)));
+static int sfxCacheLen[13];
+static bool audioCacheReady = false;
+static int bgPlayStep = 0;
+
+static void buildAudioCache(void) {
+    if (audioCacheReady) return;
+    sfxV2InitLut();
+    float ph = 0.0f;
+    int st = 0;
+    for (int s = 0; s < 16; s++) {
+        renderToneV2(SFX_BG, bgMusicCache[s], 8192, &ph, &st);
+    }
+    float eph = 0.0f;
+    int est = 0;
+    sfxCacheLen[SFX_ENGINE] = renderToneV2(SFX_ENGINE, sfxCache[SFX_ENGINE], 8192, &eph, &est);
+    const int oneShots[10] = {0, 1, 2, 5, 6, 7, 8, 9, 10, 12};
+    for (int i = 0; i < 10; i++) {
+        int k = oneShots[i];
+        int dummyStep = i;
+        sfxCacheLen[k] = renderToneV2(k, sfxCache[k], 8192, NULL, &dummyStep);
+    }
+    audioCacheReady = true;
 }
-// Uhrgeber: alle ~5 ms (79 PAL-HSYNC-Ticks) ein Zeichen. Laeuft im
-// Alarm-IRQ, darum nur neu scharf stellen und signalisieren.
+
+static const short *getCachedTone(int kind, int *outSamples) {
+    if (kind == SFX_BG) {
+        int s = bgPlayStep & 15;
+        bgPlayStep++;
+        *outSamples = 8192;
+        return bgMusicCache[s];
+    }
+    if (kind >= 0 && kind < 13 && sfxCacheLen[kind] > 0) {
+        *outSamples = sfxCacheLen[kind];
+        return sfxCache[kind];
+    }
+    *outSamples = sfxCacheLen[0] > 0 ? sfxCacheLen[0] : 0;
+    return sfxCache[0];
+}
+
+// Uhrgeber: alle ~10 ms (156 PAL-HSYNC-Ticks) ein Zeichen (ruhige
+// 100 Hz statt 400 Hz IRQ-Last).
 static void audioPauseIrq(s32 alarmId, u16 time, void *common) {
     (void)alarmId; (void)time; (void)common;
-    iSetAlarm(39, audioPauseIrq, nil);
+    iSetAlarm(156, audioPauseIrq, nil);
     if (audioPauseSema >= 0) iSignalSema(audioPauseSema);
 }
-// Klang komplett senden (nur Audio-Faden): audsrv nimmt je Aufruf
-// oft nur einen Teil an; der Rest wird nachgesendet statt verworfen.
-// Rueckgabe: gesendete Byte oder -1 bei Fehler (Ton dann aus).
+// Klang stueckweise (max. 2048 B = 46 ms Ton) senden: kein langer
+// SIF-RPC-Block mehr, zwischen den Haeufen gibt der Faden die CPU
+// sofort wieder fuer den Hauptfaden frei.
 static int audioSendAll(const short *buf, int bytes, const char *what) {
     int off = 0, stalls = 0;
     while (off < bytes) {
+        int req = bytes - off;
+        if (req > 2048) req = 2048;
         if (sifLockSema >= 0) WaitSema(sifLockSema);
-        int sent = audsrv_play_audio((const char *)buf + off, bytes - off);
+        int sent = audsrv_play_audio((const char *)buf + off, req);
         if (sifLockSema >= 0) SignalSema(sifLockSema);
         if (sent < 0) {
             if (!audioFailLogged) {
@@ -3299,19 +3337,17 @@ static int audioSendAll(const short *buf, int bytes, const char *what) {
             return -1;
         }
         if (sent == 0) {
-            // Im Uhrgeber-Takt auf Platz im Ausgabepuffer warten
-            // (echte Blockade statt Drehschleife: Hauptfaden frei).
             if (audioPauseSema >= 0) WaitSema(audioPauseSema);
-            if (++stalls > 400) { audioPartial++; break; } // Rest ausfallen lassen
+            if (++stalls > 120) { audioPartial++; break; }
             continue;
         }
         stalls = 0;
         off += sent;
-        if (sent < bytes - (off - sent)) {
-            audioPartial++;
-            // Teilmenge angenommen: kurz ruhen statt den Hauptfaden
-            // mit sofortigen Nachsendungen zu bedrängen.
-            if (audioPauseSema >= 0 && off < bytes) WaitSema(audioPauseSema);
+        if (off < bytes) {
+            if (sent < req) audioPartial++;
+            // Nach jedem 2-KB-Paket kurz schlafen (~10 ms), damit
+            // Grafik und Pad absolut ungestoert durchlaufen.
+            if (audioPauseSema >= 0) WaitSema(audioPauseSema);
         }
     }
     return off;
@@ -3362,8 +3398,9 @@ static void audioWorkerMain(void *arg) {
         return;
     }
     if (sifLockSema >= 0) SignalSema(sifLockSema);
+    buildAudioCache();
     audioReady = true;
-    printf("audio ready freq=22050 bits=16 ch=1\n");
+    printf("audio ready freq=22050 bits=16 ch=1 cache=prebaked\n");
     fflush(stdout);
     if (audioSema >= 0) SignalSema(audioSema);
     int bgCount = 0;
@@ -3390,7 +3427,8 @@ static void audioWorkerMain(void *arg) {
             }
             audioSpeechSent++;
         } else {
-            int n = renderTone(kind);
+            int n = 0;
+            const short *pcm = getCachedTone(kind, &n);
             what = "bg";
             if (kind == 0) what = "ui";
             else if (kind == 1) what = "event";
@@ -3403,7 +3441,7 @@ static void audioWorkerMain(void *arg) {
             else if (kind == 10) what = "siren";
             else if (kind == 11) what = "engine";
             else if (kind == 12) what = "door";
-            sent = audioSendAll(audioBuf, n * 2, what);
+            sent = (n > 0) ? audioSendAll(pcm, n * 2, what) : 0;
         }
         if (sent < 0) {
             printf("audio stats sent=%d dropped=%d partial=%d\n",
@@ -3447,7 +3485,7 @@ static void engineAudioStart(void) {
     sema.init_count = 0;
     audioSema = CreateSema(&sema);
     memset(&sema, 0, sizeof(sema));
-    sema.max_count = 16;
+    sema.max_count = 64;
     sema.init_count = 0;
     audioWorkSema = CreateSema(&sema);
     memset(&sema, 0, sizeof(sema));
@@ -3458,7 +3496,7 @@ static void engineAudioStart(void) {
     sema.max_count = 1;
     sema.init_count = 1;
     sifLockSema = CreateSema(&sema);
-    if (audioPauseSema >= 0) SetAlarm(39, audioPauseIrq, nil); // ~2,5 ms
+    if (audioPauseSema >= 0) SetAlarm(156, audioPauseIrq, nil); // ~10 ms
     if (audioSema < 0 || audioWorkSema < 0 || audioPauseSema < 0) {
         audioDead = true;
         printf("audio skipped: sema failed\n");
@@ -3553,9 +3591,15 @@ static void enginePollAudio(float dt, float elapsed) {
     }
     if (!audioReady) return;
     audioBgTimer += dt;
-    if (audioBgTimer >= 0.37f) {
-        audioBgTimer = 0.0f;
-        audioEnqueue(drivingBulli ? 11 : 3); // Motor im Bulli, sonst Lo-Fi-Groove
+    if (audioBgTimer >= 0.3715f) {
+        audioBgTimer -= 0.3715f;
+        if (audioBgTimer > 0.3715f) audioBgTimer = 0.0f;
+        bool bgPending = false;
+        for (int qi = audioQTail; qi < audioQHead; qi++) {
+            int qk = audioQ[qi & 63];
+            if (qk == 3 || qk == 11) { bgPending = true; break; }
+        }
+        if (!bgPending) audioEnqueue(drivingBulli ? 11 : 3);
     }
 }
 
@@ -5585,7 +5629,7 @@ static int triNext[12288];    // Verkettete Dreiecklisten je Textur-Bucket (rend
 // EE-Tick-Profiler (cpu_ticks, 147456 Ticks/ms): Summen je Phase
 // ueber das Druckfenster; Ausgabe im frame-Protokoll (IDLE).
 static unsigned int profAccBox = 0, profAccMesh = 0, profAccPkt = 0;
-static unsigned int profAccDma = 0, profAccTot = 0;
+static unsigned int profAccDma = 0, profAccTot = 0, profMaxTot = 0;
 static int profCnt = 0;
 
 static void toView(const float w[3], float v[3]) {
@@ -5631,20 +5675,27 @@ static void emitViewTriFlat(const float a[3], const float b[3], const float c[3]
     CpuTri *t = &cpuTris[numCpuTris];
     const float *vs[3] = {a, b, c};
     float dep = 0;
+    uint8 ur = (uint8)(r < 0 ? 0 : (r > 255 ? 255 : r));
+    uint8 ug = (uint8)(g < 0 ? 0 : (g > 255 ? 255 : g));
+    uint8 ub = (uint8)(bl < 0 ? 0 : (bl > 255 ? 255 : bl));
     for (int k = 0; k < 3; k++) {
         float vx = vs[k][0], vy = vs[k][1], vz = vs[k][2];
         float invZ = 1.0f / vz;
         t->sx[k] = 320.0f + kFocal * vx * invZ;
         t->sy[k] = 224.0f - kFocal * vy * invZ;
         dep += vz;
-        float hz = fogFactor(vz);
-        float omh = 1.0f - hz;
-        int fr = (int)(r * omh + horR * hz);
-        int fg = (int)(g * omh + horG * hz);
-        int fb = (int)(bl * omh + horB * hz);
-        t->cv[k][0] = (uint8)(fr < 0 ? 0 : (fr > 255 ? 255 : fr));
-        t->cv[k][1] = (uint8)(fg < 0 ? 0 : (fg > 255 ? 255 : fg));
-        t->cv[k][2] = (uint8)(fb < 0 ? 0 : (fb > 255 ? 255 : fb));
+        if (vz <= kFogStart) {
+            t->cv[k][0] = ur; t->cv[k][1] = ug; t->cv[k][2] = ub;
+        } else {
+            float hz = fogFactor(vz);
+            float omh = 1.0f - hz;
+            int fr = (int)(r * omh + horR * hz);
+            int fg = (int)(g * omh + horG * hz);
+            int fb = (int)(bl * omh + horB * hz);
+            t->cv[k][0] = (uint8)(fr < 0 ? 0 : (fr > 255 ? 255 : fr));
+            t->cv[k][1] = (uint8)(fg < 0 ? 0 : (fg > 255 ? 255 : fg));
+            t->cv[k][2] = (uint8)(fb < 0 ? 0 : (fb > 255 ? 255 : fb));
+        }
         t->gv[k] = gsZFromDepth(vz);
     }
     t->depth = dep * (1.0f / 3.0f);
@@ -6209,22 +6260,41 @@ static void emitCpuMesh(const CpuMeshInst *m) {
             MV[r][c] = NV[r][c] * scl[c];
         }
     }
+    static float s_mSx[512], s_mSy[512], s_mFog[512];
+    static unsigned int s_mGz[512];
     float MT[3];
     { float mp[3] = {m->x, m->y, m->z}; toView(mp, MT); }
+    bool anyFog = false;
     for (int i = 0; i < vc; i++) {
         const Ps2MeshVert *v = &g_ps2MeshVerts[d->vOff + i];
         float lx = (float)v->x, ly = (float)v->y, lz = (float)v->z;
-        s_meshView[i][0] = MT[0] + MV[0][0] * lx + MV[0][1] * ly + MV[0][2] * lz;
-        s_meshView[i][1] = MT[1] + MV[1][0] * lx + MV[1][1] * ly + MV[1][2] * lz;
-        s_meshView[i][2] = MT[2] + MV[2][0] * lx + MV[2][1] * ly + MV[2][2] * lz;
-        s_meshClip[i] = (uint8)viewOutcode(s_meshView[i]);
+        float vx = MT[0] + MV[0][0] * lx + MV[0][1] * ly + MV[0][2] * lz;
+        float vy = MT[1] + MV[1][0] * lx + MV[1][1] * ly + MV[1][2] * lz;
+        float vz = MT[2] + MV[2][0] * lx + MV[2][1] * ly + MV[2][2] * lz;
+        s_meshView[i][0] = vx; s_meshView[i][1] = vy; s_meshView[i][2] = vz;
+        uint8 oc = (uint8)viewOutcode(s_meshView[i]);
+        s_meshClip[i] = oc;
+        if (oc == 0) {
+            // Einmalige Projektion je geteilter Ecke (spart ~67% 1/vz, Z & Nebel!)
+            float invZ = 1.0f / vz;
+            s_mSx[i] = 320.0f + kFocal * vx * invZ;
+            s_mSy[i] = 224.0f - kFocal * vy * invZ;
+            s_mGz[i] = gsZFromDepth(vz);
+            if (vz > kFogStart) { s_mFog[i] = fogFactor(vz); anyFog = true; }
+            else s_mFog[i] = 0.0f;
+        }
     }
-    // Sonne im Mesh-Lokalraum (R ist orthogonal): nd = n . sunLocal
-    // mit den Roh-Normalen (/127) statt Rotation je Dreieck.
+    // Auge im Mesh-Lokalraum (mm-Einheiten) fuer 3-Mul-Backface-Cull:
+    // n . (v - eyeLocal) >= 0 <=> Rueckseite (spart NV*n je Dreieck!).
+    float dwx = viewEye[0] - m->x, dwy = viewEye[1] - m->y, dwz = viewEye[2] - m->z;
+    float eyeLx = (R[0][0] * dwx + R[1][0] * dwy + R[2][0] * dwz) / scl[0];
+    float eyeLy = (R[0][1] * dwx + R[1][1] * dwy + R[2][1] * dwz) / scl[1];
+    float eyeLz = (R[0][2] * dwx + R[1][2] * dwy + R[2][2] * dwz) / scl[2];
+    // Sonne im Mesh-Lokalraum (bereits /127 skaliert).
     float sunLocal[3];
-    sunLocal[0] = R[0][0] * daySunDir[0] + R[1][0] * daySunDir[1] + R[2][0] * daySunDir[2];
-    sunLocal[1] = R[0][1] * daySunDir[0] + R[1][1] * daySunDir[1] + R[2][1] * daySunDir[2];
-    sunLocal[2] = R[0][2] * daySunDir[0] + R[1][2] * daySunDir[1] + R[2][2] * daySunDir[2];
+    sunLocal[0] = (R[0][0] * daySunDir[0] + R[1][0] * daySunDir[1] + R[2][0] * daySunDir[2]) * (1.0f / 127.0f);
+    sunLocal[1] = (R[0][1] * daySunDir[0] + R[1][1] * daySunDir[1] + R[2][1] * daySunDir[2]) * (1.0f / 127.0f);
+    sunLocal[2] = (R[0][2] * daySunDir[0] + R[1][2] * daySunDir[1] + R[2][2] * daySunDir[2]) * (1.0f / 127.0f);
     float tintR = m->tr ? (float)m->tr / 128.0f : 1.0f;
     float tintG = m->tg ? (float)m->tg / 128.0f : 1.0f;
     float tintB = m->tb ? (float)m->tb / 128.0f : 1.0f;
@@ -6234,34 +6304,61 @@ static void emitCpuMesh(const CpuMeshInst *m) {
     float scaleG = tintG * dayLightG * objVary;
     float scaleB = tintB * dayLightB * objVary;
     float sunK = daySunI * 0.42f;
+    const Ps2MeshVert *baseVerts = &g_ps2MeshVerts[d->vOff];
+    const Ps2MeshTri *baseTris = &g_ps2MeshTris[d->tOff];
+    int vOff = d->vOff;
     for (int ti = 0; ti < d->tCount; ti++) {
-        const Ps2MeshTri *t = &g_ps2MeshTris[d->tOff + ti];
-        // Dreiecks-Indizes sind GLOBAL (vOff-basiert): lokal machen.
-        int ia = (int)t->a - d->vOff, ib = (int)t->b - d->vOff, ic = (int)t->c - d->vOff;
-        if (ia < 0 || ib < 0 || ic < 0 || ia >= vc || ib >= vc || ic >= vc) continue;
-        // Trivial-Reject zuerst (Outcodes je Ecke schon bekannt).
-        if ((s_meshClip[ia] & s_meshClip[ib] & s_meshClip[ic]) != 0) continue;
+        const Ps2MeshTri *t = &baseTris[ti];
+        int ia = (int)t->a - vOff, ib = (int)t->b - vOff, ic = (int)t->c - vOff;
+        if ((unsigned int)ia >= (unsigned int)vc || (unsigned int)ib >= (unsigned int)vc || (unsigned int)ic >= (unsigned int)vc) continue;
+        uint8 ca = s_meshClip[ia], cb = s_meshClip[ib], cc = s_meshClip[ic];
+        if ((ca & cb & cc) != 0) continue;
         float nx = (float)t->nx, ny = (float)t->ny, nz = (float)t->nz;
-        float nvx = NV[0][0] * nx + NV[0][1] * ny + NV[0][2] * nz;
-        float nvy = NV[1][0] * nx + NV[1][1] * ny + NV[1][2] * nz;
-        float nvz = NV[2][0] * nx + NV[2][1] * ny + NV[2][2] * nz;
-        // Rueckseite vor jeder Licht-/Farbmathematik fallen lassen
-        // (Roh-Normalen = positives Vielfaches der Einheitsnormalen).
-        if (nvx * s_meshView[ia][0] + nvy * s_meshView[ia][1] + nvz * s_meshView[ia][2] >= 0)
+        // Schneller 3-Mul-Rueckseitentest im Lokalraum (mit Skalierung:
+        // fuer ungleiche Achsskalierung n_eff = n / scl^2).
+        const Ps2MeshVert *va = &baseVerts[ia];
+        if (nx * ((float)va->x - eyeLx) + ny * ((float)va->y - eyeLy) + nz * ((float)va->z - eyeLz) >= 0.0f)
             continue;
-        float nd = (nx * sunLocal[0] + ny * sunLocal[1] + nz * sunLocal[2]) * (1.0f / 127.0f);
+        float nd = nx * sunLocal[0] + ny * sunLocal[1] + nz * sunLocal[2];
         if (nd < 0.0f) nd = 0.0f;
-        float shade = (dayAmb + sunK * nd);
+        float shade = dayAmb + sunK * nd;
         int r = (int)((float)t->r * scaleR * shade);
         int g = (int)((float)t->g * scaleG * shade);
         int bl = (int)((float)t->b_col * scaleB * shade);
         if (r < 0) r = 0; else if (r > 255) r = 255;
         if (g < 0) g = 0; else if (g > 255) g = 255;
         if (bl < 0) bl = 0; else if (bl > 255) bl = 255;
-        if ((s_meshClip[ia] | s_meshClip[ib] | s_meshClip[ic]) == 0) {
-            emitViewTriFlat(s_meshView[ia], s_meshView[ib], s_meshView[ic], r, g, bl);
+        if ((ca | cb | cc) == 0) {
+            if (numCpuTris >= 12288) { droppedCpuTris++; continue; }
+            CpuTri *ct = &cpuTris[numCpuTris++];
+            ct->sx[0] = s_mSx[ia]; ct->sy[0] = s_mSy[ia]; ct->gv[0] = s_mGz[ia];
+            ct->sx[1] = s_mSx[ib]; ct->sy[1] = s_mSy[ib]; ct->gv[1] = s_mGz[ib];
+            ct->sx[2] = s_mSx[ic]; ct->sy[2] = s_mSy[ic]; ct->gv[2] = s_mGz[ic];
+            if (!anyFog) {
+                uint8 ur = (uint8)r, ug = (uint8)g, ub = (uint8)bl;
+                ct->cv[0][0] = ur; ct->cv[0][1] = ug; ct->cv[0][2] = ub;
+                ct->cv[1][0] = ur; ct->cv[1][1] = ug; ct->cv[1][2] = ub;
+                ct->cv[2][0] = ur; ct->cv[2][1] = ug; ct->cv[2][2] = ub;
+            } else {
+                const int idxs[3] = {ia, ib, ic};
+                for (int k = 0; k < 3; k++) {
+                    float hz = s_mFog[idxs[k]];
+                    if (hz <= 0.0f) {
+                        ct->cv[k][0] = (uint8)r; ct->cv[k][1] = (uint8)g; ct->cv[k][2] = (uint8)bl;
+                    } else {
+                        float omh = 1.0f - hz;
+                        ct->cv[k][0] = (uint8)(int)(r * omh + horR * hz);
+                        ct->cv[k][1] = (uint8)(int)(g * omh + horG * hz);
+                        ct->cv[k][2] = (uint8)(int)(bl * omh + horB * hz);
+                    }
+                }
+            }
+            ct->tex = -1;
         } else {
-            float nv[3] = {nvx, nvy, nvz};
+            float nv[3];
+            nv[0] = NV[0][0] * nx + NV[0][1] * ny + NV[0][2] * nz;
+            nv[1] = NV[1][0] * nx + NV[1][1] * ny + NV[1][2] * nz;
+            nv[2] = NV[2][0] * nx + NV[2][1] * ny + NV[2][2] * nz;
             pushTriView(s_meshView[ia], s_meshView[ib], s_meshView[ic], nv, r, g, bl);
         }
     }
@@ -7575,7 +7672,7 @@ static void renderFrame() {
     profAccMesh += profMesh1 - profBox1;
     profAccPkt += profPkt1 - profMesh1;
     profAccDma += profEnd - profPkt1;
-    profAccTot += profEnd - profT0;
+    { unsigned int dtTot = profEnd - profT0; profAccTot += dtTot; if (dtTot > profMaxTot) profMaxTot = dtTot; }
     profCnt++;
 }
 
@@ -7643,12 +7740,13 @@ AppEventHandler(sk::Event e, void *param)
         static int dbgFrames = 0;
         if (dbgFrames < 5 || dbgFrames % 120 == 0) {
             float inv = profCnt > 0 ? 1.0f / (147456.0f * (float)profCnt) : 0.0f;
-            printf("frame %d tris=%d dropped=%d boxes=%d meshes=%d pkt=%d pkdrop=%d ms_box=%.2f ms_mesh=%.2f ms_pkt=%.2f ms_dma=%.2f ms_tot=%.2f\n", dbgFrames,
+            printf("frame %d tris=%d dropped=%d boxes=%d meshes=%d pkt=%d pkdrop=%d ms_box=%.2f ms_mesh=%.2f ms_pkt=%.2f ms_dma=%.2f ms_tot=%.2f max_ms=%.2f\n", dbgFrames,
                    numCpuTris, droppedCpuTris, numCpuBoxes, numCpuMeshes, lastPktUsed, pktDropped,
                    profAccBox * inv, profAccMesh * inv, profAccPkt * inv,
-                   profAccDma * inv, profAccTot * inv);
+                   profAccDma * inv, profAccTot * inv,
+                   (float)profMaxTot * (1.0f / 147456.0f));
             fflush(stdout);
-            profAccBox = profAccMesh = profAccPkt = profAccDma = profAccTot = 0;
+            profAccBox = profAccMesh = profAccPkt = profAccDma = profAccTot = profMaxTot = 0;
             profCnt = 0;
         }
         dbgFrames++;

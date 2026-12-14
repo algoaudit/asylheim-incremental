@@ -34,12 +34,32 @@
  *
  * Pegel: Jede Stimme ist konstruktiv auf < 28000 begrenzt ausgelegt;
  * zusaetzlich harte Begrenzung auf +-28000 in sfxV2Clamp().
- * Nur sinf() aus math.h wird benoetigt (wie im Bestand).
+ * Nur sfxV2Sin() aus math.h wird benoetigt (wie im Bestand).
  */
 #ifndef AUDIO_SFX_V2_H
 #define AUDIO_SFX_V2_H
 
 #include <math.h>
+
+/* 1024-Eintraege-Sinus-Tabelle: einmalig gefuellt, ersetzt sinf() in Schleifen. */
+static float g_sfxV2SinLut[1024];
+static int g_sfxV2SinReady = 0;
+static void sfxV2InitLut(void)
+{
+    int i;
+    if (g_sfxV2SinReady) return;
+    for (i = 0; i < 1024; i++) {
+        g_sfxV2SinLut[i] = sinf((float)i * (6.283185307f / 1024.0f));
+    }
+    g_sfxV2SinReady = 1;
+}
+static inline float sfxV2Sin(float x)
+{
+    float fi = x * (1024.0f / 6.283185307f);
+    int idx = (int)fi;
+    if (fi < 0.0f) idx--;
+    return g_sfxV2SinLut[idx & 1023];
+}
 
 #define SFX_CLICK   0
 #define SFX_EVENT   1
@@ -91,15 +111,15 @@ static float sfxV2Tail(int i, int n)
 /* Glocke: Grundton + teiltonreiche Obertoene 2.76f und 5.40f. */
 static float sfxV2Bell(float p, float a, float ap)
 {
-    return a * sinf(p)
-         + ap * (0.30f * sinf(2.76f * p) + 0.10f * sinf(5.40f * p));
+    return a * sfxV2Sin(p)
+         + ap * (0.30f * sfxV2Sin(2.76f * p) + 0.10f * sfxV2Sin(5.40f * p));
 }
 
 /* Hupe-Teilton: Grundton mit fallenden Obertoenen (saegezahnnah). */
 static float sfxV2HornTone(float p)
 {
-    return 0.55f * sinf(p) + 0.28f * sinf(2.0f * p)
-         + 0.18f * sinf(3.0f * p) + 0.11f * sinf(4.0f * p);
+    return 0.55f * sfxV2Sin(p) + 0.28f * sfxV2Sin(2.0f * p)
+         + 0.18f * sfxV2Sin(3.0f * p) + 0.11f * sfxV2Sin(4.0f * p);
 }
 
 /*
@@ -123,11 +143,11 @@ static float sfxV2BgChord(int chord, float th)
         {0.30f, 0.26f, 0.26f, 0.16f}
     };
     float sk = (float)subK[chord];
-    float v = 0.34f * (sinf(sk * th) + 0.30f * sinf(2.0f * sk * th));
+    float v = 0.34f * (sfxV2Sin(sk * th) + 0.30f * sfxV2Sin(2.0f * sk * th));
     int j;
     for (j = 0; j < 4; j++) {
         float k = (float)toneK[chord][j];
-        v += toneW[chord][j] * (sinf(k * th) + 0.28f * sinf(2.0f * k * th));
+        v += toneW[chord][j] * (sfxV2Sin(k * th) + 0.28f * sfxV2Sin(2.0f * k * th));
     }
     return v;
 }
@@ -143,6 +163,7 @@ static int renderToneV2(int kind, short *buf, int maxSamples,
     int n = 0;
     int i;
     if (!buf || maxSamples <= 0) return 0;
+    if (!g_sfxV2SinReady) sfxV2InitLut();
     if (kind < 0 || kind > 12) kind = SFX_CLICK;
 
     /* ---- Hintergrundmusik: 4-Akkord-Lo-Fi-Groove (E-Piano + Sub) ---- */
@@ -196,10 +217,10 @@ static int renderToneV2(int kind, short *buf, int maxSamples,
         if (pos < 0 || pos >= 8192) pos = 0;
         for (i = 0; i < n; i++) {
             float thi = (float)pos * dTh;
-            float am = 0.84f + 0.16f * sinf(4.0f * thi);
-            float v = (0.50f * sinf(20.0f * thi) + 0.30f * sinf(40.0f * thi)
-                     + 0.17f * sinf(60.0f * thi) + 0.09f * sinf(80.0f * thi)
-                     + 0.05f * sinf(100.0f * thi)) * am;
+            float am = 0.84f + 0.16f * sfxV2Sin(4.0f * thi);
+            float v = (0.50f * sfxV2Sin(20.0f * thi) + 0.30f * sfxV2Sin(40.0f * thi)
+                     + 0.17f * sfxV2Sin(60.0f * thi) + 0.09f * sfxV2Sin(80.0f * thi)
+                     + 0.05f * sfxV2Sin(100.0f * thi)) * am;
             buf[i] = sfxV2Clamp(v * 9500.0f);
             pos++;
             if (pos >= 8192) pos = 0;
@@ -226,7 +247,7 @@ static int renderToneV2(int kind, short *buf, int maxSamples,
             aN *= 0.9935f;
             atk = i < 22 ? (float)i / 22.0f : 1.0f;
             p += inc;
-            v = atk * (0.60f * sinf(p) * aB + 0.52f * lp * aN
+            v = atk * (0.60f * sfxV2Sin(p) * aB + 0.52f * lp * aN
                      + 0.20f * hp * aN) * sfxV2Tail(i, n);
             buf[i] = sfxV2Clamp(v * 15000.0f);
         }
@@ -280,8 +301,8 @@ static int renderToneV2(int kind, short *buf, int maxSamples,
             } else if (i >= 4195) {
                 g = sfxV2Smooth((float)(i - 4195) / 132.0f);
             }
-            v = g * (0.62f * sinf(p) + 0.26f * sinf(2.0f * p)
-                   + 0.12f * sinf(3.0f * p)) * sfxV2Tail(i, n);
+            v = g * (0.62f * sfxV2Sin(p) + 0.26f * sfxV2Sin(2.0f * p)
+                   + 0.12f * sfxV2Sin(3.0f * p)) * sfxV2Tail(i, n);
             buf[i] = sfxV2Clamp(v * 16500.0f);
         }
         return n;
@@ -304,7 +325,7 @@ static int renderToneV2(int kind, short *buf, int maxSamples,
             } else if (i >= 2646) {
                 g = sfxV2Smooth((float)(i - 2646) / 110.0f);
             }
-            v = g * (0.77f * sinf(p) + 0.23f * sinf(2.0f * p))
+            v = g * (0.77f * sfxV2Sin(p) + 0.23f * sfxV2Sin(2.0f * p))
               * sfxV2Tail(i, n);
             buf[i] = sfxV2Clamp(v * 13000.0f);
         }
@@ -341,7 +362,7 @@ static int renderToneV2(int kind, short *buf, int maxSamples,
             aN *= 0.9948f;
             pTh += iTh;
             pBd += iBd;
-            v = atk * (0.72f * sinf(pTh) * aTh + 0.34f * sinf(pBd) * aBd
+            v = atk * (0.72f * sfxV2Sin(pTh) * aTh + 0.34f * sfxV2Sin(pBd) * aBd
                      + 0.58f * lp * aN) * sfxV2Tail(i, n);
             buf[i] = sfxV2Clamp(v * 15500.0f);
         }
@@ -387,7 +408,7 @@ static int renderToneV2(int kind, short *buf, int maxSamples,
                 b2 = sfxV2Smooth((float)(i - 1985) / 22.0f)
                    * sfxV2Bell(pB2, aB2, aB2p);
             }
-            v = (atkC * 0.34f * hp * aCk + atkT * 0.40f * sinf(pTh) * aTh
+            v = (atkC * 0.34f * hp * aCk + atkT * 0.40f * sfxV2Sin(pTh) * aTh
                + 0.62f * (b1 + b2)) * sfxV2Tail(i, n);
             buf[i] = sfxV2Clamp(v * 13200.0f);
         }
@@ -418,8 +439,8 @@ static int renderToneV2(int kind, short *buf, int maxSamples,
                     ra = sfxV2Smooth((float)(i - st[j]) / 66.0f);
                     w = (j == 3) ? 0.62f : 0.55f;
                     v += ra * w * am[j]
-                       * (sinf(ph[j]) + 0.35f * sinf(2.0f * ph[j])
-                        + 0.12f * sinf(3.0f * ph[j]));
+                       * (sfxV2Sin(ph[j]) + 0.35f * sfxV2Sin(2.0f * ph[j])
+                        + 0.12f * sfxV2Sin(3.0f * ph[j]));
                 }
             }
             if (i == 5292) aPad = 1.0f;
@@ -428,8 +449,8 @@ static int renderToneV2(int kind, short *buf, int maxSamples,
                 aPad *= 0.99985f;
                 rp = sfxV2Smooth((float)(i - 5292) / 220.0f);
                 v += rp * aPad * 0.13f
-                   * (sinf(ph[0]) + sinf(ph[1]) + sinf(ph[2])
-                    + 1.4f * sinf(ph[3]));
+                   * (sfxV2Sin(ph[0]) + sfxV2Sin(ph[1]) + sfxV2Sin(ph[2])
+                    + 1.4f * sfxV2Sin(ph[3]));
             }
             v *= sfxV2Tail(i, n);
             buf[i] = sfxV2Clamp(v * 13500.0f);
@@ -454,7 +475,7 @@ static int renderToneV2(int kind, short *buf, int maxSamples,
             if (i < 330) e = sfxV2Smooth((float)i / 330.0f);
             else if (i >= n - 992) e = sfxV2Smooth((float)(n - 1 - i) / 992.0f);
             else e = 1.0f;
-            am = 0.93f + 0.07f * sinf(pA);
+            am = 0.93f + 0.07f * sfxV2Sin(pA);
             v = e * am * (sfxV2HornTone(p1) + sfxV2HornTone(p2))
               * sfxV2Tail(i, n);
             buf[i] = sfxV2Clamp(v * 8200.0f);
@@ -484,7 +505,7 @@ static int renderToneV2(int kind, short *buf, int maxSamples,
             aTh *= 0.9989f;
             aPap *= 0.9970f;
             aClk *= 0.984f;
-            v = atk * (0.68f * sinf(pTh) * aTh + 0.48f * lp1 * aPap
+            v = atk * (0.68f * sfxV2Sin(pTh) * aTh + 0.48f * lp1 * aPap
                      + 0.38f * hp * aClk) * sfxV2Tail(i, n);
             buf[i] = sfxV2Clamp(v * 16500.0f);
         }
@@ -511,7 +532,7 @@ static int renderToneV2(int kind, short *buf, int maxSamples,
             if (i < 220) e = sfxV2Smooth((float)i / 220.0f);
             else if (i >= n - 441) e = sfxV2Smooth((float)(n - 1 - i) / 441.0f);
             else e = 1.0f;
-            v = e * (sinf(p) + 0.20f * sinf(3.0f * p)) * sfxV2Tail(i, n);
+            v = e * (sfxV2Sin(p) + 0.20f * sfxV2Sin(3.0f * p)) * sfxV2Tail(i, n);
             buf[i] = sfxV2Clamp(v * 13500.0f);
         }
         return n;
@@ -547,9 +568,9 @@ static int renderToneV2(int kind, short *buf, int maxSamples,
                 aC2 *= 0.981f;
                 r2 = sfxV2Smooth((float)(i - 1433) / 22.0f);
             }
-            v = atk * (0.50f * hp * aC1 + 0.34f * sinf(pTk) * aTk
-                     + 0.62f * sinf(pTh) * aTh)
-              + r2 * (0.50f * hp * aC2 + 0.28f * sinf(pTk2) * aC2);
+            v = atk * (0.50f * hp * aC1 + 0.34f * sfxV2Sin(pTk) * aTk
+                     + 0.62f * sfxV2Sin(pTh) * aTh)
+              + r2 * (0.50f * hp * aC2 + 0.28f * sfxV2Sin(pTk2) * aC2);
             v *= sfxV2Tail(i, n);
             buf[i] = sfxV2Clamp(v * 16000.0f);
         }
