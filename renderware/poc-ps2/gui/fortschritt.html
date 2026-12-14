@@ -14,10 +14,10 @@
 <header>
   <div class="kopfzeile">
     <div>
-      <h1>Exkremente im Asylheim · Live-Dashboard <span class="badge aktuell">Live Studio v4</span></h1>
+      <h1>Exkremente im Asylheim · Live-Dashboard <span class="badge aktuell">Live Studio v5</span></h1>
       <p id="uhr"> … </p>
     </div>
-    <a class="editorlink" href="./">Szenen-Editor öffnen</a>
+    <a class="editorlink" href="./index.html">Szenen-Editor öffnen</a>
   </div>
   <p class="gueltig">Dieser geschützte Link gilt nur, solange GUI, Tunnel und Emulator auf dem Host laufen
     (Gasttunnel endet nach etwa 60 Minuten; danach neu starten mit <code>start-live.sh</code>).
@@ -260,7 +260,7 @@
   </section>
   <section class="tafel" data-titel="Studio – Welt, Regeln &amp; Bauen">
     <h2>Studio – Welt-Editor, Spielregeln &amp; Bauen</h2>
-    <p class="zeile">Drei Werkzeuge an einem Ort: die Welt (Halle und Dorf Hesepe)
+    <p class="zeile">Vier Werkzeuge an einem Ort: die Welt (Halle und Dorf Hesepe)
       auf dem großen Plan ziehen und speichern, die Spielregeln aus
       <code>scripts.lua</code> am Regler stellen und die PS2-Pakete per Knopfdruck
       neu bauen. Die Auswahl bleibt stehen, bis du oben eine andere Ansicht wählst.</p>
@@ -275,7 +275,19 @@
       <button type="button" id="btnZoomOut">– Zoomen</button>
       <button type="button" id="btnZoomIn">+ Zoomen</button>
       <button type="button" id="btnFit">Ganz anzeigen</button>
-      <label for="chkSnap"><input id="chkSnap" type="checkbox" checked> Raster-Snap 0,5 m</label>
+      <label for="selSnap">Raster-Snap
+        <select id="selSnap">
+          <option value="0.5" selected>0,5 m</option>
+          <option value="1">1,0 m</option>
+          <option value="0">Aus</option>
+        </select>
+      </label>
+      <button type="button" id="btnUndo" disabled>Rückgängig (Ctrl+Z)</button>
+      <button type="button" id="btnRedo" disabled>Wiederholen (Ctrl+Y)</button>
+      <button type="button" id="btnExportSzene">Szene exportieren (JSON)</button>
+      <label for="fileImportSzene">Szene importieren (JSON)
+        <input id="fileImportSzene" type="file" accept=".json,application/json">
+      </label>
       <button type="button" id="btnStudioReload">Neu laden</button>
       <span id="studioZoom" class="klein"></span>
       <span id="studioOverlapBadge" class="badge live">Keine Überlappung</span>
@@ -426,6 +438,27 @@
     </div>
     <pre id="luaQuelle" class="luaquelle" style="display:none"></pre>
 
+    <h3 class="zwischen">Scratch-Regel-Baukasten</h3>
+    <p class="zeile">Bunte Bausteine wie in Scratch: <strong>WENN</strong> ein Ereignis
+      eintritt und <strong>FALLS</strong> eine Bedingung erfüllt ist, dann laufen
+      <strong>DANN</strong> die Aktionen. Der Server übersetzt die Bausteine live in Lua
+      (<code>on_event</code> in <code>scripts.lua</code>, zwischen den Markern
+      <code>STUDIO_BLOCKS_START</code> und <code>STUDIO_BLOCKS_END</code>) und speichert sie
+      mit Sicherung ab. Alles außerhalb der Marker bleibt unverändert.
+      Geld, Ruf und Tag stehen aus den belegten Ereignis-Werten bereit; Aktionen führen
+      Bonus-Zähler, zeigen HUD-Meldungen und setzen den Ton-Wert im Lua-Teil.
+      Unbekannter Ruf oder Geldstand lässt die Bedingung aus (Block wartet).</p>
+    <p class="zeile klein">Fünf Starter-Vorlagen zum Einfügen:</p>
+    <div id="blockVorlagen" class="vorlagenzeile"></div>
+    <div id="blockListe"></div>
+    <div class="livesteuerung">
+      <button type="button" id="btnBlockNeu">Neuen Block hinzufügen</button>
+      <button type="button" id="btnBlockSave">Blöcke in scripts.lua speichern</button>
+      <span id="blockStatus" class="klein"></span>
+    </div>
+    <h4 class="zwischen">Live-Vorschau (erzeugtes Lua)</h4>
+    <pre id="blockVorschau" class="luaquelle">Noch keine Vorschau geladen.</pre>
+
     <h3 class="zwischen">Bauen &amp; Paketieren</h3>
     <p class="zeile">Fester Ablauf ohne freie Eingabe: <strong>Alles bauen</strong> =
       <code>build.sh</code> → <code>make_iso.sh</code> → <code>make_chd.sh</code>,
@@ -474,6 +507,25 @@
     </div>
     <h4 class="zwischen">3D-Modelle</h4>
     <div id="assetModelle"></div>
+    <div id="meshInspector" class="meshbox" style="display:none">
+      <div class="livesteuerung">
+        <h3 id="meshTitel">3D-Inspektor</h3>
+        <label for="meshModus">Ansicht
+          <select id="meshModus">
+            <option value="schattiert" selected>Schattiert</option>
+            <option value="draht">Drahtgitter</option>
+          </select>
+        </label>
+        <button type="button" id="btnMeshReset">Ansicht zurücksetzen</button>
+        <button type="button" id="btnMeshClose">Schließen</button>
+      </div>
+      <canvas id="meshCanvas" width="720" height="440" tabindex="0"
+              aria-label="Interaktives 3D-Modell: ziehen zum Drehen, Mausrad zum Zoomen"></canvas>
+      <p class="zeile" id="meshInfo">Kein Modell gewählt.</p>
+      <p class="zeile klein">Ziehen dreht das Modell (360 Grad), das Mausrad ändert die
+        Größe. Ecken, Dreiecke und Farben kommen live aus
+        <code>meshes_embedded.h</code> über <code>/api/mesh-geometry</code>.</p>
+    </div>
     <h4 class="zwischen">Schilder</h4>
     <div id="assetSchilder" class="karten"></div>
     <h4 class="zwischen">v2-CC0-Texturen</h4>

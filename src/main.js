@@ -322,6 +322,225 @@ function danceStepOkAction(step, action) {
 }
 /* essence-core-end */
 
+/* gta-core-start:
+   Reine Logik für Texturen, Heim-Bulli, Wetter, Türen und NPC-Schwung.
+   Diese Funktionen nutzen nur Zahlen und ein 2D-Malobjekt, damit sie
+   auch ohne Spielfenster geprüft werden können. */
+const GTA_BULLI = {
+  fuelMax: 100,
+  refuelCost: 10,
+  cargoMax: 6,
+  cargoValue: 15,
+  maxSpeed: 13,
+  maxReverse: -4.5,
+  enterDist: 3.6,
+  wheelR: 0.34
+};
+const GTA_PARK = { x: 4.5, z: 13.5, r: 4.2 };
+const WEATHER_KINDS = ['Klar', 'Bewölkt', 'Regen'];
+function bulliNewState(x, z, yaw) {
+  return {
+    x: Number(x) || 4.5, z: Number(z) || 13.5, yaw: Number(yaw) || 0,
+    speed: 0, steer: 0, wheelSpin: 0,
+    fuel: 70, cargo: 0, driving: false, emptyWarned: false
+  };
+}
+function bulliCanEnter(st, px, pz) {
+  const dx = (Number(px) || 0) - st.x;
+  const dz = (Number(pz) || 0) - st.z;
+  return Math.hypot(dx, dz) <= GTA_BULLI.enterDist;
+}
+function bulliEnter(st, px, pz) {
+  if (st.driving) return false;
+  if (!bulliCanEnter(st, px, pz)) return false;
+  st.driving = true;
+  st.speed = 0;
+  st.emptyWarned = false;
+  return true;
+}
+function bulliExit(st) {
+  if (!st.driving) return false;
+  st.driving = false;
+  st.speed = 0;
+  st.steer = 0;
+  return true;
+}
+function bulliStep(st, input, dt) {
+  const step = Math.max(0, Math.min(0.05, Number(dt) || 0));
+  const throttle = Math.max(-1, Math.min(1, Number(input && input.throttle) || 0));
+  const steerIn = Math.max(-1, Math.min(1, Number(input && input.steer) || 0));
+  st.fuel = Math.max(0, Math.min(GTA_BULLI.fuelMax, Number(st.fuel) || 0));
+  st.cargo = Math.max(0, Math.min(GTA_BULLI.cargoMax, Math.floor(st.cargo || 0)));
+  if (st.fuel <= 0) {
+    st.speed *= Math.max(0, 1 - step * 2.4);
+    if (Math.abs(st.speed) < 0.05) st.speed = 0;
+  } else if (throttle > 0) {
+    st.speed += throttle * 7.5 * step;
+  } else if (throttle < 0) {
+    st.speed += throttle * (st.speed > 0.4 ? 12 : 4.5) * step;
+    if (st.speed < GTA_BULLI.maxReverse) st.speed = GTA_BULLI.maxReverse;
+  } else {
+    st.speed *= Math.max(0, 1 - step * 1.6);
+    if (Math.abs(st.speed) < 0.04) st.speed = 0;
+  }
+  if (st.speed > GTA_BULLI.maxSpeed) st.speed = GTA_BULLI.maxSpeed;
+  if (st.speed < GTA_BULLI.maxReverse) st.speed = GTA_BULLI.maxReverse;
+  const targetSteer = steerIn * 0.55;
+  st.steer += (targetSteer - st.steer) * Math.min(1, step * 10 + 0.001);
+  const grip = Math.min(1, Math.abs(st.speed) / 3);
+  st.yaw += st.steer * st.speed * 0.24 * grip * step * 3.2;
+  if (st.fuel > 0 && (throttle !== 0 || Math.abs(st.speed) > 0.1)) {
+    st.fuel = Math.max(0, st.fuel - (Math.abs(throttle) * 1.15 + Math.abs(st.speed) * 0.10) * step);
+  }
+  st.x += Math.sin(st.yaw) * st.speed * step;
+  st.z += Math.cos(st.yaw) * st.speed * step;
+  st.wheelSpin += (st.speed * step) / GTA_BULLI.wheelR;
+  return st;
+}
+function bulliRefuel(st, geld) {
+  const money = Math.max(0, Math.floor(Number(geld) || 0));
+  if (!st || st.fuel >= GTA_BULLI.fuelMax) return { ok: false, geld: money, fuel: st ? st.fuel : 0, reason: 'voll' };
+  if (money < GTA_BULLI.refuelCost) return { ok: false, geld: money, fuel: st.fuel, reason: 'geld' };
+  st.fuel = GTA_BULLI.fuelMax;
+  st.emptyWarned = false;
+  return { ok: true, geld: money - GTA_BULLI.refuelCost, fuel: st.fuel, reason: '' };
+}
+function bulliLoad(st, amount) {
+  const add = Math.max(0, Math.floor(Number(amount) || 0));
+  const room = GTA_BULLI.cargoMax - Math.floor(st.cargo || 0);
+  const taken = Math.min(room, add);
+  st.cargo = Math.floor(st.cargo || 0) + taken;
+  return taken;
+}
+function bulliUnload(st, geld) {
+  const units = Math.max(0, Math.floor(st.cargo || 0));
+  const bonus = units * GTA_BULLI.cargoValue;
+  st.cargo = 0;
+  return { ok: units > 0, units, bonus, geld: Math.max(0, Math.floor(Number(geld) || 0)) + bonus };
+}
+function bulliNearPark(st) {
+  return Math.hypot(st.x - GTA_PARK.x, st.z - GTA_PARK.z) <= GTA_PARK.r;
+}
+function weatherAdvance(current, roll) {
+  const r = Math.max(0, Math.min(0.999, Number(roll) || 0));
+  if (current === 'Regen') return r < 0.55 ? 'Bewölkt' : 'Regen';
+  if (current === 'Bewölkt') return r < 0.38 ? 'Klar' : r < 0.72 ? 'Bewölkt' : 'Regen';
+  return r < 0.58 ? 'Klar' : r < 0.85 ? 'Bewölkt' : 'Regen';
+}
+function weatherLook(kind) {
+  if (kind === 'Regen') return { fogNear: 26, fogFar: 78, sunScale: 0.52, rain: 650 };
+  if (kind === 'Bewölkt') return { fogNear: 42, fogFar: 105, sunScale: 0.78, rain: 0 };
+  return { fogNear: 55, fogFar: 135, sunScale: 1, rain: 0 };
+}
+function npcSwing(phase, moving) {
+  const p = Number(phase) || 0;
+  const swing = moving ? 0.55 : 0.05;
+  const s = Math.sin(p);
+  return {
+    legL: s * swing,
+    legR: -s * swing,
+    armL: -s * swing * 0.85,
+    armR: s * swing * 0.85,
+    bob: moving ? Math.abs(s) * 0.045 : 0,
+    sway: moving ? 0 : Math.sin(p * 0.55) * 0.035
+  };
+}
+function headingText(yaw) {
+  const wrapped = Math.atan2(Math.sin(yaw), Math.cos(yaw));
+  const deg = (((Math.PI - wrapped) * 180 / Math.PI) + 360) % 360;
+  const names = ['Nord', 'Nordost', 'Ost', 'Südost', 'Süd', 'Südwest', 'West', 'Nordwest'];
+  const idx = Math.floor(((deg + 22.5) % 360) / 45);
+  return names[idx];
+}
+const DOORWAY_DEFS = [
+  { id: 'bank', name: 'Sparkasse Hesepe', x: -19, z: 35.4, key: 'E', action: 'bank' },
+  { id: 'baumarkt', name: 'Baumarkt', x: -5.5, z: 35.2, key: 'E', action: 'shop' },
+  { id: 'nahversorger', name: 'Nahversorger', x: 8, z: 35.4, key: 'E', action: 'load' },
+  { id: 'tankstelle', name: 'Tankstelle', x: 20, z: 29.4, key: 'E', action: 'fuel' },
+  { id: 'privathaus', name: 'Privathaus', x: 11.8, z: 5.3, key: 'E', action: 'privat' }
+];
+function drawBrickPattern(g, w, h) {
+  g.fillStyle = '#b3a28a'; g.fillRect(0, 0, w, h);
+  const bh = Math.max(10, h / 14);
+  const bw = Math.max(28, w / 7);
+  for (let row = 0; row * bh < h; row++) {
+    const off = (row % 2) * bw * 0.5;
+    for (let col = -1; col * bw < w + bw; col++) {
+      const tone = 118 + ((row * 7 + col * 3) % 5) * 9;
+      g.fillStyle = `rgb(${tone + 34},${Math.max(52, tone - 38)},${Math.max(38, tone - 62)})`;
+      g.fillRect(col * bw + off + 2, row * bh + 2, bw - 4, bh - 4);
+    }
+  }
+}
+function drawAsphaltPattern(g, w, h, road) {
+  g.fillStyle = '#3d4043'; g.fillRect(0, 0, w, h);
+  for (let i = 0; i < w * 1.6; i++) {
+    const x = (i * 37) % w;
+    const y = (i * 91) % h;
+    g.fillStyle = i % 3 ? '#494d50' : '#313437';
+    g.fillRect(x, y, 2, 2);
+  }
+  if (road) {
+    g.fillStyle = '#e8e2cc';
+    const y = h * 0.48;
+    for (let x = 0; x < w; x += 64) g.fillRect(x, y, 34, 5);
+  }
+}
+function drawTilesPattern(g, w, h) {
+  g.fillStyle = '#a89f88'; g.fillRect(0, 0, w, h);
+  const t = Math.max(24, w / 8);
+  for (let y = 0; y < h; y += t) {
+    for (let x = 0; x < w; x += t) {
+      g.fillStyle = ((x + y) / t) % 2 ? '#cfc6ad' : '#c2b89d';
+      g.fillRect(x + 2, y + 2, t - 4, t - 4);
+    }
+  }
+}
+function drawPlasterPattern(g, w, h, base) {
+  g.fillStyle = base || '#d8cbb0'; g.fillRect(0, 0, w, h);
+  for (let i = 0; i < 260; i++) {
+    g.fillStyle = i % 4 ? 'rgba(120,104,78,0.10)' : 'rgba(255,248,228,0.10)';
+    g.fillRect((i * 53) % w, (i * 97) % h, 5, 3);
+  }
+}
+function drawGlassPattern(g, w, h) {
+  const grad = g.createLinearGradient ? g.createLinearGradient(0, 0, w, h) : null;
+  if (grad) { grad.addColorStop(0, '#7fa8b8'); grad.addColorStop(1, '#3d5a68'); }
+  g.fillStyle = grad || '#5f8898'; g.fillRect(0, 0, w, h);
+  g.strokeStyle = '#2c2f2c'; g.lineWidth = 7;
+  const cols = 4;
+  for (let i = 0; i <= cols; i++) { g.beginPath(); g.moveTo((w / cols) * i, 0); g.lineTo((w / cols) * i, h); g.stroke(); }
+  g.beginPath(); g.moveTo(0, h * 0.5); g.lineTo(w, h * 0.5); g.stroke();
+  g.fillStyle = 'rgba(255,226,160,0.35)'; g.fillRect(w * 0.08, h * 0.12, w * 0.2, h * 0.2);
+}
+function drawWoodPattern(g, w, h) {
+  g.fillStyle = '#8a6a3d'; g.fillRect(0, 0, w, h);
+  const ph = Math.max(16, h / 6);
+  for (let y = 0; y < h; y += ph) {
+    g.fillStyle = (y / ph) % 2 ? '#96754852' : '#7d5f36';
+    g.fillStyle = (Math.floor(y / ph) % 2) ? '#967548' : '#7d5f36';
+    g.fillRect(0, y + 2, w, ph - 4);
+  }
+}
+function drawGrassPattern(g, w, h) {
+  g.fillStyle = '#5d7a44'; g.fillRect(0, 0, w, h);
+  for (let i = 0; i < w * 2.2; i++) {
+    g.fillStyle = i % 3 ? '#6b8a4f' : '#4c6838';
+    g.fillRect((i * 41) % w, (i * 67) % h, 3, 5);
+  }
+}
+function drawSignPattern(g, w, h, text, bg, fg) {
+  g.fillStyle = bg || '#3a332a'; g.fillRect(0, 0, w, h);
+  g.strokeStyle = fg || '#f3e9cf'; g.lineWidth = Math.max(4, h * 0.06);
+  g.strokeRect(8, 8, w - 16, h - 16);
+  g.fillStyle = fg || '#f3e9cf';
+  g.font = `800 ${Math.max(18, h * 0.42)}px "Red Hat Display", Arial, sans-serif`;
+  g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.fillText(text, w / 2, h / 2 + 2, w - 28);
+}
+const GTA_TEXTURE_NAMES = ['brick', 'asphalt', 'road', 'tiles', 'plaster', 'plasterWarm', 'glass', 'wood', 'grass'];
+/* gta-core-end */
+
 function defaultState() {
   return {
     geld: 30,
@@ -399,7 +618,9 @@ function defaultState() {
     incrEarned: 0,
     incrStations: 0,
     incrDeliveries: 0,
-    incrTaxWeeks: 0
+    incrTaxWeeks: 0,
+    bulliFuel: 70,
+    bulliCargo: 0
   };
 }
 
@@ -1092,6 +1313,17 @@ function updateAtmosphere() {
     hemiLight.intensity = 0.78 + tLow * 0.17;
   }
   if (elev > 0.35) skyUniforms.sunColor.value.copy(sun.color);
+  sun.intensity *= weatherSunScale;
+  hemiLight.intensity *= (0.72 + weatherSunScale * 0.28);
+  scene.fog.near = weatherFogNear;
+  scene.fog.far = weatherFogFar;
+  if (weatherState.kind === 'Regen') {
+    skyUniforms.topColor.value.lerp(new THREE.Color(0x5a6a7a), 0.35);
+    skyUniforms.bottomColor.value.lerp(new THREE.Color(0x8fa3b0), 0.35);
+  } else if (weatherState.kind === 'Bewölkt') {
+    skyUniforms.topColor.value.lerp(new THREE.Color(0x6d7f92), 0.22);
+    skyUniforms.bottomColor.value.lerp(new THREE.Color(0xaebfcc), 0.22);
+  }
   scene.fog.color.copy(skyUniforms.bottomColor.value);
   scene.background.copy(skyUniforms.bottomColor.value);
 }
@@ -1133,7 +1365,7 @@ function makeSign(text, width = 3.2, height = 0.8, bg = '#262822', fg = '#f3f0e6
   g.lineWidth = 6;
   g.strokeRect(8, 8, 496, 112);
   g.fillStyle = fg;
-  g.font = 'bold 52px Arial, sans-serif';
+  g.font = '800 52px "Red Hat Display", Arial, sans-serif';
   g.textAlign = 'center';
   g.textBaseline = 'middle';
   g.fillText(text, 256, 68, 470);
@@ -1231,6 +1463,690 @@ tree(-21, -6, 1.1);
 tree(21, -5, 1.2);
 tree(16, 14, 0.9);
 tree(-16, 14, 0.9);
+
+/* GTA-Dorfwelt Hesepe: Texturen einmal erzeugen, Buden mit Fundament,
+   Satteldach, Leuchtfenstern und Schildern, dazu Straßen und Bäume. */
+function gtaCanvas(w, h, draw) {
+  const c = document.createElement('canvas');
+  c.width = w;
+  c.height = h;
+  draw(c.getContext('2d'), w, h);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.anisotropy = 4;
+  return tex;
+}
+const signTexCache = new Map();
+const GTA_TEX = {};
+const GTA_MAT = {};
+function buildGtaTextures() {
+  GTA_TEX.brick = gtaCanvas(256, 256, (g, w, h) => drawBrickPattern(g, w, h));
+  GTA_TEX.brick.repeat.set(3, 2);
+  GTA_TEX.asphalt = gtaCanvas(256, 256, (g, w, h) => drawAsphaltPattern(g, w, h, false));
+  GTA_TEX.road = gtaCanvas(256, 128, (g, w, h) => drawAsphaltPattern(g, w, h, true));
+  GTA_TEX.tiles = gtaCanvas(256, 256, (g, w, h) => drawTilesPattern(g, w, h));
+  GTA_TEX.tiles.repeat.set(10, 6);
+  GTA_TEX.plaster = gtaCanvas(256, 256, (g, w, h) => drawPlasterPattern(g, w, h, '#d6c9ac'));
+  GTA_TEX.plasterWarm = gtaCanvas(256, 256, (g, w, h) => drawPlasterPattern(g, w, h, '#cbb693'));
+  GTA_TEX.glass = gtaCanvas(256, 160, (g, w, h) => drawGlassPattern(g, w, h));
+  GTA_TEX.wood = gtaCanvas(256, 256, (g, w, h) => drawWoodPattern(g, w, h));
+  GTA_TEX.grass = gtaCanvas(256, 256, (g, w, h) => drawGrassPattern(g, w, h));
+  GTA_TEX.grass.repeat.set(30, 30);
+  const std = (map, rough = 0.88) => new THREE.MeshStandardMaterial({ map, roughness: rough, metalness: 0.02 });
+  GTA_MAT.brick = std(GTA_TEX.brick);
+  GTA_MAT.plaster = std(GTA_TEX.plaster);
+  GTA_MAT.plasterWarm = std(GTA_TEX.plasterWarm);
+  GTA_MAT.asphalt = std(GTA_TEX.asphalt, 0.95);
+  GTA_MAT.road = std(GTA_TEX.road, 0.95);
+  GTA_MAT.tiles = std(GTA_TEX.tiles, 0.7);
+  GTA_MAT.glass = new THREE.MeshStandardMaterial({ map: GTA_TEX.glass, roughness: 0.25, metalness: 0.15 });
+  GTA_MAT.wood = std(GTA_TEX.wood);
+  GTA_MAT.grass = std(GTA_TEX.grass, 1);
+  GTA_MAT.roof = mat(0x8a5a44);
+  GTA_MAT.roofDark = mat(0x5f4a3d);
+  GTA_MAT.foundation = mat(0x8f8a7d);
+  GTA_MAT.windowGlow = new THREE.MeshBasicMaterial({ color: 0xffdf9e });
+  GTA_MAT.lampGlow = new THREE.MeshBasicMaterial({ color: 0xffd98a });
+  GTA_MAT.pole = mat(0x3c4148);
+  GTA_MAT.leaf = mat(0x4d6b3c);
+  GTA_MAT.leafLight = mat(0x5f7f47);
+  GTA_MAT.trunk = mat(0x6b4f2a);
+}
+function gtaSignPlane(text, width, bg, fg) {
+  const key = `${text}|${bg || ''}|${fg || ''}`;
+  let tex = signTexCache.get(key);
+  if (!tex) {
+    tex = gtaCanvas(512, 128, (g, w, h) => drawSignPattern(g, w, h, text, bg || '#3a332a', fg || '#f3e9cf'));
+    signTexCache.set(key, tex);
+  }
+  return new THREE.Mesh(
+    new THREE.PlaneGeometry(width, width * 0.25),
+    new THREE.MeshBasicMaterial({ map: tex })
+  );
+}
+buildGtaTextures();
+ground.material = GTA_MAT.grass;
+ground.scale.set(1.7, 1.9, 1);
+ground.position.z = 16;
+{
+  const hallTiles = new THREE.Mesh(new THREE.PlaneGeometry(28.2, 16.2), GTA_MAT.tiles);
+  hallTiles.rotation.x = -Math.PI / 2;
+  hallTiles.position.set(0, 0.172, 0);
+  hallTiles.receiveShadow = true;
+  scene.add(hallTiles);
+}
+function flatPlane(w, d, material, x, z, y = 0.02) {
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(w, d), material);
+  m.rotation.x = -Math.PI / 2;
+  m.position.set(x, y, z);
+  m.receiveShadow = true;
+  scene.add(m);
+  return m;
+}
+flatPlane(76, 5, GTA_MAT.road, 0, 32, 0.03);
+flatPlane(76, 1.3, GTA_MAT.asphalt, 0, 29.1, 0.04);
+flatPlane(76, 1.3, GTA_MAT.asphalt, 0, 34.9, 0.04);
+flatPlane(3.8, 18, GTA_MAT.asphalt, 0, 22.5, 0.035);
+flatPlane(14, 7, GTA_MAT.asphalt, 4.5, 13.5, 0.035);
+flatPlane(120, 1.6, GTA_MAT.asphalt, 0, 18.5, 0.02);
+const roofPrismGeo = new THREE.CylinderGeometry(0.72, 0.72, 1, 3, 1);
+roofPrismGeo.rotateZ(Math.PI / 2);
+roofPrismGeo.rotateY(Math.PI / 2);
+function pitchedRoof(parent, w, d, h, material) {
+  const roof = new THREE.Mesh(roofPrismGeo, material);
+  roof.scale.set(w * 1.08, h, d * 1.12);
+  roof.position.y = h * 0.5;
+  roof.castShadow = true;
+  roof.receiveShadow = true;
+  parent.add(roof);
+  return roof;
+}
+function streetLamp(x, z) {
+  const g = new THREE.Group();
+  g.position.set(x, 0, z);
+  cyl(g, 0.07, 0.1, 3.4, GTA_MAT.pole, 0, 1.7, 0);
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.22, 12, 10), GTA_MAT.lampGlow);
+  head.position.y = 3.5;
+  g.add(head);
+  box(g, 0.5, 0.08, 0.5, GTA_MAT.pole, 0, 3.68, 0);
+  scene.add(g);
+}
+function treeCluster(x, z, s = 1) {
+  const g = new THREE.Group();
+  g.position.set(x, 0, z);
+  cyl(g, 0.15 * s, 0.23 * s, 1.9 * s, GTA_MAT.trunk, 0, 0.95 * s, 0);
+  const blobs = [[0, 2.9, 0, 1.35], [-0.8, 2.3, 0.3, 0.9], [0.75, 2.45, -0.25, 1.0]];
+  blobs.forEach(([bx, by, bz, br], i) => {
+    const b = new THREE.Mesh(new THREE.SphereGeometry(br * s, 12, 10), i ? GTA_MAT.leafLight : GTA_MAT.leaf);
+    b.position.set(bx * s, by * s, bz * s);
+    b.castShadow = true;
+    g.add(b);
+  });
+  scene.add(g);
+  return g;
+}
+function hedge(x, z, w, ry = 0) {
+  const m = box(scene, w, 0.65, 0.55, GTA_MAT.leaf, x, 0.33, z, ry);
+  m.castShadow = true;
+  return m;
+}
+function bench(x, z, ry = 0) {
+  const g = new THREE.Group();
+  g.position.set(x, 0, z);
+  g.rotation.y = ry;
+  box(g, 1.9, 0.09, 0.5, GTA_MAT.wood, 0, 0.48, 0);
+  box(g, 1.9, 0.09, 0.42, GTA_MAT.wood, 0, 0.82, -0.24);
+  box(g, 0.12, 0.48, 0.44, GTA_MAT.pole, -0.75, 0.24, 0);
+  box(g, 0.12, 0.48, 0.44, GTA_MAT.pole, 0.75, 0.24, 0);
+  scene.add(g);
+}
+const VILLAGE_BUILDINGS = [
+  ['bank', -19, 40, 12, 7, 'nord'], ['baumarkt', -5.5, 40.5, 13, 8, 'nord'],
+  ['markt', 8, 40, 12, 7, 'nord'], ['tankstelle', 20, 25.1, 10, 6, 'sued'],
+  ['haus1', -30, 39.5, 8, 6, 'nord'], ['haus2', -12, 49, 8, 6, 'nord'],
+  ['haus3', 4, 49, 8, 6, 'nord'], ['haus4', 18.5, 39.5, 7, 6, 'nord'],
+  ['haus5', -24, 24.5, 8, 6, 'sued'], ['haus6', 28, 39.5, 8, 6, 'nord'],
+  ['haus7', -28, 49, 8, 6, 'nord'], ['haus8', -20, 49, 8, 6, 'nord'],
+  ['haus9', 12, 49, 8, 6, 'nord'], ['haus10', 20, 49, 8, 6, 'nord'],
+  ['haus11', 30, 49, 8, 6, 'nord'], ['kirche', 40, 49.5, 9, 11, 'nord'],
+  ['haus12', 47, 39.5, 8, 6, 'nord'], ['haus13', 56, 39.5, 8, 6, 'nord'],
+  ['haus14', 44, 24.5, 8, 6, 'sued'], ['haus15', 52, 24.5, 8, 6, 'sued'],
+  ['haus16', -36, 24.5, 8, 6, 'sued'], ['schule', -47, 22.5, 11, 8, 'sued'],
+  ['bahnhof', 50, 58, 10, 6, 'nord'], ['haus17', -39, 39.5, 8, 6, 'nord'],
+  ['haus18', -48, 39.5, 8, 6, 'nord'], ['haus19', 35.5, 39.5, 6, 6, 'nord'],
+  ['haus20', -12, 24.5, 8, 6, 'sued'], ['platz', -5, 21.5, 6, 6.5, 'nord'],
+  ['haus21', 8, 24.5, 8, 6, 'sued'], ['haus22', 32, 24.5, 8, 6, 'sued'],
+  ['haus23', -36, 49, 8, 6, 'nord'], ['haus24', -45, 49, 8, 6, 'nord'],
+  ['haus25', -4, 49, 8, 6, 'nord'], ['haus26', -44, 11.8, 8, 6, 'sued'],
+  ['haus27', -36, 11.8, 8, 6, 'sued'], ['haus28', 36, 11.8, 8, 6, 'sued'],
+  ['haus29', 44, 11.8, 8, 6, 'sued'], ['haus30', 52, 11.8, 8, 6, 'sued']
+];
+const SHOP_SIGNS = {
+  bank: ['SPARKASSE HESEPE', '#33415e', '#f3e9cf'],
+  baumarkt: ['BAUMARKT', '#7a3b26', '#ffe9b0'],
+  markt: ['NAHVERSORGER', '#2e5a3a', '#f3e9cf'],
+  tankstelle: ['TANKSTELLE', '#8a3324', '#fff3cf'],
+  kirche: ['KIRCHE HESEPE', '#4a4238', '#f3e9cf'],
+  schule: ['GRUNDSCHULE HESEPE', '#33526b', '#f3e9cf'],
+  bahnhof: ['BAHNHOF HESEPE', '#3d3d3d', '#f3e9cf']
+};
+const bulliBlockers = [];
+function villageBuilding(id, x, z, w, d, door) {
+  const g = new THREE.Group();
+  g.position.set(x, 0, z);
+  const shop = ['bank', 'baumarkt', 'markt', 'tankstelle'].includes(id);
+  box(g, w + 0.5, 0.32, d + 0.5, GTA_MAT.foundation, 0, 0.16, 0);
+  const wallMat = shop || id === 'kirche' || id === 'schule' ? GTA_MAT.plaster : (id.charCodeAt(1) || 0) % 2 ? GTA_MAT.brick : GTA_MAT.plasterWarm;
+  box(g, w, 2.7, d, wallMat, 0, 1.65, 0);
+  pitchedRoof(g, w, d, id === 'kirche' ? 2.2 : 1.5, id === 'kirche' ? GTA_MAT.roofDark : GTA_MAT.roof).position.y = 3.0;
+  const frontZ = door === 'sued' ? d / 2 : -d / 2;
+  const face = door === 'sued' ? 0 : Math.PI;
+  if (shop) {
+    const glass = new THREE.Mesh(new THREE.PlaneGeometry(Math.min(w * 0.72, 7), 1.5), GTA_MAT.glass);
+    glass.position.set(-w * 0.08, 1.35, frontZ + (door === 'sued' ? 0.03 : -0.03));
+    glass.rotation.y = face;
+    g.add(glass);
+  }
+  box(g, 1.0, 1.9, 0.1, GTA_MAT.wood, door === 'sued' ? w * 0.28 : -w * 0.28, 1.27, frontZ + (door === 'sued' ? 0.06 : -0.06));
+  for (const wx of [-w * 0.32, w * 0.05, w * 0.34]) {
+    const win = new THREE.Mesh(new THREE.PlaneGeometry(0.95, 0.85), GTA_MAT.windowGlow);
+    win.position.set(wx, 2.15, frontZ + (door === 'sued' ? 0.03 : -0.03));
+    win.rotation.y = face;
+    g.add(win);
+  }
+  if (id === 'tankstelle') {
+    box(g, 3.4, 0.18, 2.2, GTA_MAT.pole, 0, 2.9, frontZ + (door === 'sued' ? 2.6 : -2.6));
+    cyl(g, 0.09, 0.09, 2.9, GTA_MAT.pole, -1.5, 1.45, frontZ + (door === 'sued' ? 2.6 : -2.6));
+    cyl(g, 0.09, 0.09, 2.9, GTA_MAT.pole, 1.5, 1.45, frontZ + (door === 'sued' ? 2.6 : -2.6));
+    box(g, 0.7, 1.05, 0.55, mat(0xc23b2a), 0.9, 0.53, frontZ + (door === 'sued' ? 2.6 : -2.6));
+  }
+  if (id === 'kirche') {
+    box(g, 1.1, 3.4, 1.1, GTA_MAT.plaster, 0, 4.6, frontZ + (door === 'sued' ? 0.4 : -0.4));
+    const spire = new THREE.Mesh(new THREE.ConeGeometry(0.95, 1.8, 4), GTA_MAT.roofDark);
+    spire.position.set(0, 7.1, frontZ + (door === 'sued' ? 0.4 : -0.4));
+    spire.rotation.y = Math.PI / 4;
+    spire.castShadow = true;
+    g.add(spire);
+  }
+  scene.add(g);
+  const signDef = SHOP_SIGNS[id];
+  if (signDef) {
+    const sign = gtaSignPlane(signDef[0], Math.min(w * 0.94, 8.5), signDef[1], signDef[2]);
+    sign.position.set(x, 3.15, z + frontZ + (door === 'sued' ? 0.12 : -0.12));
+    sign.rotation.y = face;
+    scene.add(sign);
+  }
+  bulliBlockers.push({ x, z, r: Math.max(w, d) * 0.62 });
+  addObstacle(x, z, Math.max(w, d) * 0.58);
+  return g;
+}
+for (const b of VILLAGE_BUILDINGS) villageBuilding(b[0], b[1], b[2], b[3], b[4], b[5]);
+{
+  const synSign = gtaSignPlane('SYNAGOGE', 5.5, '#4a3b5e', '#f3e9cf');
+  synSign.position.set(9.5, FLOOR_Y + 2.5, -7.85);
+  scene.add(synSign);
+  const labSign = gtaSignPlane('LAB BRAMSCHE-HESEPE', 6.5, '#26343d', '#bfe8ff');
+  labSign.position.set(-11, FLOOR_Y + 2.4, -7.85);
+  scene.add(labSign);
+}
+for (const lx of [-32, -16, 0, 16, 32, 48]) streetLamp(lx, 35.6);
+for (const lx of [-20, 12, 36]) streetLamp(lx, 20.8);
+treeCluster(-14, 36.8, 1.1);
+treeCluster(16, 36.8, 1.25);
+treeCluster(-34, 36.5, 1);
+treeCluster(38, 36.5, 1.15);
+treeCluster(-8, 18, 0.95);
+treeCluster(24, 18.5, 1.05);
+treeCluster(-44, 30, 1.1);
+treeCluster(44, 47, 1);
+treeCluster(-40, 47, 1.2);
+hedge(-24, 35.8, 5);
+hedge(14, 35.8, 5);
+hedge(-2, 35.8, 4);
+bench(-5, 20.5, Math.PI);
+bench(10, 35.9, Math.PI);
+bench(-16, 35.9, Math.PI);
+for (let wx = -13; wx <= -2; wx += 1.4) addObstacle(wx, 8.15, 0.85);
+for (let wx = 2; wx <= 13; wx += 1.4) addObstacle(wx, 8.15, 0.85);
+const doorwayMeshes = [];
+for (const def of DOORWAY_DEFS) {
+  const ring = new THREE.Mesh(
+    new THREE.RingGeometry(0.85, 1.2, 36),
+    new THREE.MeshBasicMaterial({ color: 0xffc93c, transparent: true, opacity: 0.9, side: THREE.DoubleSide })
+  );
+  ring.rotation.x = -Math.PI / 2;
+  const gy = def.id === 'privathaus' ? FLOOR_Y + 0.06 : 0.07;
+  ring.position.set(def.x, gy, def.z);
+  scene.add(ring);
+  const chev = new THREE.Mesh(
+    new THREE.ConeGeometry(0.34, 0.65, 4),
+    new THREE.MeshBasicMaterial({ color: 0xffc93c })
+  );
+  chev.rotation.x = Math.PI;
+  chev.position.set(def.x, gy + 2.3, def.z);
+  scene.add(chev);
+  doorwayMeshes.push({ def, ring, chev });
+}
+const parkRing = new THREE.Mesh(
+  new THREE.RingGeometry(3.4, 3.75, 40),
+  new THREE.MeshBasicMaterial({ color: 0x7fd8a8, transparent: true, opacity: 0.65, side: THREE.DoubleSide })
+);
+parkRing.rotation.x = -Math.PI / 2;
+parkRing.position.set(GTA_PARK.x, 0.07, GTA_PARK.z);
+scene.add(parkRing);
+
+/* Heim-Bulli: mehrteiliger Transporter am Halleneingang, fahrbar mit
+   F, WASD, Hupe (H), Sprit und Ladung wie in der reinen Logik oben. */
+const B = bulliNewState(GTA_PARK.x, GTA_PARK.z, 0);
+B.fuel = S.bulliFuel ?? 70;
+B.cargo = S.bulliCargo ?? 0;
+const bulliGroup = new THREE.Group();
+bulliGroup.position.set(B.x, 0, B.z);
+const bulliWheels = [];
+let bulliCargoCrates = null;
+let bulliBeam = null;
+{
+  const cream = mat(0xe8e0c8);
+  const twoTone = mat(0xa83c2a);
+  const tinted = new THREE.MeshStandardMaterial({ color: 0x22303c, roughness: 0.15, metalness: 0.35 });
+  const tyre = mat(0x1c1e22);
+  const hub = mat(0xc8ccd2);
+  box(bulliGroup, 1.9, 0.85, 4.25, twoTone, 0, 0.82, 0);
+  box(bulliGroup, 1.9, 0.6, 4.25, cream, 0, 1.5, 0);
+  box(bulliGroup, 1.84, 0.34, 3.2, cream, 0, 1.97, -0.3);
+  const shield = box(bulliGroup, 1.62, 0.72, 0.08, tinted, 0, 1.52, 2.14);
+  shield.rotation.x = -0.16;
+  for (const sx of [-1, 1]) {
+    box(bulliGroup, 0.06, 0.52, 0.9, tinted, sx * 0.96, 1.52, 1.35);
+    box(bulliGroup, 0.06, 0.52, 1.1, tinted, sx * 0.96, 1.52, 0.1);
+    box(bulliGroup, 0.06, 0.52, 0.9, tinted, sx * 0.96, 1.52, -1.25);
+    box(bulliGroup, 0.34, 0.22, 0.06, tyre, sx * 1.12, 1.45, 2.05);
+    const side = gtaSignPlane('HEIM-BULLI', 2.2, '#a83c2a', '#ffe9b0');
+    side.position.set(sx * 0.97, 1.05, -0.4);
+    side.rotation.y = sx > 0 ? Math.PI / 2 : -Math.PI / 2;
+    bulliGroup.add(side);
+  }
+  for (const sx of [-1, 1]) {
+    const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.17, 12, 10), new THREE.MeshBasicMaterial({ color: 0xfff2b8 }));
+    lamp.position.set(sx * 0.64, 1.0, 2.14);
+    bulliGroup.add(lamp);
+    box(bulliGroup, 0.3, 0.2, 0.07, new THREE.MeshBasicMaterial({ color: 0xe23b30 }), sx * 0.7, 1.05, -2.14);
+  }
+  box(bulliGroup, 1.7, 0.42, 0.09, 0x3c4148, 0, 0.62, 2.16);
+  box(bulliGroup, 0.85, 0.3, 0.06, 0x2c2f2c, 0, 1.12, 2.15);
+  box(bulliGroup, 1.95, 0.3, 0.14, 0x555b63, 0, 0.42, 2.22);
+  box(bulliGroup, 1.95, 0.3, 0.14, 0x555b63, 0, 0.42, -2.22);
+  for (const [wx, wz, front] of [[-0.98, 1.42, true], [0.98, 1.42, true], [-0.98, -1.42, false], [0.98, -1.42, false]]) {
+    const pivot = new THREE.Group();
+    pivot.position.set(wx, GTA_BULLI.wheelR, wz);
+    const spin = new THREE.Group();
+    const wheel = cyl(spin, GTA_BULLI.wheelR, GTA_BULLI.wheelR, 0.24, tyre, 0, 0, 0);
+    wheel.rotation.z = Math.PI / 2;
+    const cap = cyl(spin, 0.14, 0.14, 0.27, hub, 0, 0, 0);
+    cap.rotation.z = Math.PI / 2;
+    pivot.add(spin);
+    bulliGroup.add(pivot);
+    bulliWheels.push({ pivot, spin, front });
+  }
+  bulliCargoCrates = new THREE.Group();
+  for (let i = 0; i < 3; i++) {
+    const crate = box(bulliCargoCrates, 0.95, 0.5, 1.1, GTA_MAT.wood, -0.45 + (i % 2) * 0.9, 2.4, -1.2 + Math.floor(i / 2) * 1.2);
+    crate.castShadow = true;
+  }
+  bulliCargoCrates.visible = false;
+  bulliGroup.add(bulliCargoCrates);
+  bulliBeam = new THREE.SpotLight(0xffe6b0, 0, 20, 0.5, 0.45);
+  bulliBeam.position.set(0, 1.1, 2.1);
+  bulliBeam.target.position.set(0, 0.2, 10);
+  bulliGroup.add(bulliBeam);
+  bulliGroup.add(bulliBeam.target);
+  scene.add(bulliGroup);
+}
+function syncBulliMesh() {
+  bulliGroup.position.set(B.x, 0, B.z);
+  bulliGroup.rotation.y = B.yaw;
+  for (const w of bulliWheels) {
+    w.spin.rotation.x = B.wheelSpin;
+    if (w.front) w.pivot.rotation.y = B.steer;
+  }
+  if (bulliCargoCrates) bulliCargoCrates.visible = B.cargo > 0;
+  if (bulliBeam) bulliBeam.intensity = B.driving ? 60 : 0;
+  S.bulliFuel = B.fuel;
+  S.bulliCargo = B.cargo;
+}
+function tryBulliToggle() {
+  if (menuOpen || taxDialogOpen) return false;
+  if (B.driving) {
+    bulliExit(B);
+    syncBulliMesh();
+    const rx = Math.cos(B.yaw);
+    const rz = -Math.sin(B.yaw);
+    player.position.set(B.x + rx * 2.0, FLOOR_Y, B.z + rz * 2.0);
+    viewYaw = B.yaw;
+    toast(`Heim-Bulli: Sprit ${Math.round(B.fuel)}%, Ladung ${B.cargo}. F wieder einsteigen.`, 'ok');
+    playTone('click');
+    saveState();
+    return true;
+  }
+  if (!bulliCanEnter(B, player.position.x, player.position.z)) return false;
+  bulliEnter(B, player.position.x, player.position.z);
+  syncBulliMesh();
+  viewYaw = B.yaw;
+  toast('Heim-Bulli läuft. W/S Gas · A/D Lenkung · H Hupe · E an Tanke und Parkplatz · F aussteigen.', 'gold');
+  playTone('ok');
+  saveState();
+  return true;
+}
+function playHorn() {
+  if (!soundOn) return;
+  const ctx = ensureAudio();
+  if (!ctx) return;
+  try {
+    const t0 = ctx.currentTime;
+    for (const freq of [370, 440]) {
+      const osc = ctx.createOscillator();
+      osc.type = 'square';
+      osc.frequency.value = freq;
+      const gain = ctx.createGain();
+      const vol = 0.06 * (optSfxVol / 100);
+      gain.gain.setValueAtTime(vol, t0);
+      gain.gain.exponentialRampToValueAtTime(0.001, t0 + 0.38);
+      osc.connect(gain).connect(ctx.destination);
+      osc.start(t0);
+      osc.stop(t0 + 0.4);
+    }
+  } catch { /* Hupe ist optional */ }
+}
+function nearestDoorway(focusX, focusZ, maxDist = 2.6) {
+  let best = null;
+  let bd = maxDist;
+  for (const def of DOORWAY_DEFS) {
+    const d = Math.hypot(focusX - def.x, focusZ - def.z);
+    if (d < bd) { bd = d; best = def; }
+  }
+  return best;
+}
+let bankCoolUntil = -1;
+function doorwayInteract() {
+  const focusX = B.driving ? B.x : player.position.x;
+  const focusZ = B.driving ? B.z : player.position.z;
+  const def = nearestDoorway(focusX, focusZ, B.driving ? 3.4 : 2.6);
+  if (!def) return false;
+  if (def.action === 'privat') return privHausInteract();
+  if (def.action === 'bank') {
+    if (elapsedGlobal < bankCoolUntil) {
+      toast('Sparkasse Hesepe: Zinsen gab es gerade schon. Komm später wieder.', '');
+      return true;
+    }
+    const gain = Math.min(25, Math.floor(S.geld * 0.02));
+    bankCoolUntil = elapsedGlobal + 120;
+    if (gain > 0) {
+      S.geld += gain;
+      toast(`Sparkasse Hesepe: ${eur(gain)} Zinsen gutgeschrieben.`, 'gold');
+      spawnFloater(`+${eur(gain)}`, 'pos');
+      playTone('coin');
+    } else {
+      toast('Sparkasse Hesepe: Kontoauszug geprüft. Zinsen gibt es ab Kasse.', '');
+      playTone('click');
+    }
+    saveState();
+    updateHUD();
+    return true;
+  }
+  if (def.action === 'shop') {
+    panelState.shop = false;
+    savePanelState();
+    applyPanelState();
+    toast('Baumarkt Hesepe: Shop unten ist offen. Waffen und Upgrades hier.', 'ok');
+    playTone('ok');
+    return true;
+  }
+  if (def.action === 'load') {
+    const nearBulli = B.driving || Math.hypot(player.position.x - B.x, player.position.z - B.z) <= 5;
+    if (!nearBulli) {
+      toast('Nahversorger: Erst den Heim-Bulli ans Fenster holen (grüner Parkring hilft).', 'bad');
+      playTone('bad');
+      return true;
+    }
+    const taken = bulliLoad(B, 3);
+    syncBulliMesh();
+    if (taken > 0) {
+      toast(`Nahversorger: ${taken} Kisten eingeladen. Am Hallenparkplatz mit E abladen (${eur(GTA_BULLI.cargoValue)} je Kiste).`, 'gold');
+      playTone('buy');
+    } else {
+      toast(`Bulli voll: ${B.cargo}/${GTA_BULLI.cargoMax} Kisten. Erst am Hallenparkplatz abladen.`, 'bad');
+      playTone('bad');
+    }
+    saveState();
+    return true;
+  }
+  if (def.action === 'fuel') {
+    if (!B.driving) {
+      toast('Tankstelle Hesepe: Mit dem Bulli an die Säule fahren, dann E für 10 EUR volle Tankfüllung.', '');
+      return true;
+    }
+    const res = bulliRefuel(B, S.geld);
+    if (res.ok) {
+      S.geld = res.geld;
+      syncBulliMesh();
+      toast(`Vollgetankt für ${eur(GTA_BULLI.refuelCost)}. Sprit ${Math.round(B.fuel)}%.`, 'gold');
+      playTone('coin');
+      saveState();
+      updateHUD();
+    } else if (res.reason === 'voll') {
+      toast('Tank ist schon voll.', '');
+    } else {
+      toast(`Tanken kostet ${eur(GTA_BULLI.refuelCost)}. Geld reicht nicht.`, 'bad');
+      playTone('bad');
+    }
+    return true;
+  }
+  return false;
+}
+function parkInteract() {
+  if (!B.driving || !bulliNearPark(B) || B.cargo <= 0) return false;
+  const res = bulliUnload(B, S.geld);
+  S.geld = res.geld;
+  syncBulliMesh();
+  toast(`Hallenparkplatz: ${res.units} Kisten abgeladen, +${eur(res.bonus)}.`, 'gold');
+  spawnFloater(`+${eur(res.bonus)}`, 'pos');
+  playTone('coin');
+  saveState();
+  updateHUD();
+  return true;
+}
+function updateBulliDrive(dt) {
+  let throttle = 0;
+  let steer = 0;
+  if (keys.has('KeyW') || keys.has('ArrowUp')) throttle += 1;
+  if (keys.has('KeyS') || keys.has('ArrowDown')) throttle -= 1;
+  if (keys.has('KeyA')) steer += 1;
+  if (keys.has('KeyD')) steer -= 1;
+  if (Math.abs(joy.x) > 0.15 || Math.abs(joy.y) > 0.15) {
+    steer += -joy.x;
+    throttle += -joy.y;
+  }
+  bulliStep(B, { throttle, steer }, dt);
+  B.x = Math.max(-56, Math.min(60, B.x));
+  B.z = Math.max(10.2, Math.min(62, B.z));
+  for (const bl of bulliBlockers) {
+    const dx = B.x - bl.x;
+    const dz = B.z - bl.z;
+    const d = Math.hypot(dx, dz);
+    const min = bl.r + 1.7;
+    if (d > 0.001 && d < min) {
+      B.x = bl.x + (dx / d) * min;
+      B.z = bl.z + (dz / d) * min;
+    }
+  }
+  syncBulliMesh();
+  player.position.set(B.x, FLOOR_Y + 0.4, B.z);
+  player.rotation.y = B.yaw;
+  viewYaw = B.yaw;
+  if (B.fuel <= 0 && !B.emptyWarned) {
+    B.emptyWarned = true;
+    toast('Tank leer! Zur Tankstelle Hesepe rollen und mit E für 10 EUR nachtanken.', 'bad');
+    playTone('bad');
+  }
+}
+/* Wetter über Hesepe: Klar, Bewölkt oder Regen mit Strichregen. */
+const weatherState = { kind: 'Klar', t: 55 };
+let weatherFogNear = 55;
+let weatherFogFar = 135;
+let weatherSunScale = 1;
+const RAIN_COUNT = 650;
+let rainGeo = null;
+let rainLines = null;
+{
+  const pos = new Float32Array(RAIN_COUNT * 6);
+  for (let i = 0; i < RAIN_COUNT; i++) {
+    const x = (Math.random() - 0.5) * 44;
+    const y = Math.random() * 22;
+    const z = (Math.random() - 0.5) * 44;
+    pos.set([x, y, z, x + 0.06, y - 0.55, z], i * 6);
+  }
+  rainGeo = new THREE.BufferGeometry();
+  rainGeo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  rainLines = new THREE.LineSegments(rainGeo, new THREE.LineBasicMaterial({ color: 0xa9cfe8, transparent: true, opacity: 0.55 }));
+  rainLines.visible = false;
+  rainLines.frustumCulled = false;
+  scene.add(rainLines);
+}
+function updateWeather(dt) {
+  weatherState.t -= dt;
+  if (weatherState.t <= 0) {
+    weatherState.kind = weatherAdvance(weatherState.kind, Math.random());
+    weatherState.t = 45 + Math.random() * 45;
+    console.log(`[weather] kind=${weatherState.kind}`);
+  }
+  const look = weatherLook(weatherState.kind);
+  weatherFogNear += (look.fogNear - weatherFogNear) * Math.min(1, dt * 0.7);
+  weatherFogFar += (look.fogFar - weatherFogFar) * Math.min(1, dt * 0.7);
+  weatherSunScale += (look.sunScale - weatherSunScale) * Math.min(1, dt * 0.7);
+  const raining = look.rain > 0;
+  if (rainLines) {
+    rainLines.visible = raining;
+    if (raining) {
+      const focusX = B.driving ? B.x : player.position.x;
+      const focusZ = B.driving ? B.z : player.position.z;
+      rainLines.position.set(focusX, 0, focusZ);
+      const arr = rainGeo.attributes.position.array;
+      for (let i = 0; i < RAIN_COUNT; i++) {
+        const o = i * 6;
+        arr[o + 1] -= 17 * dt;
+        arr[o + 4] = arr[o + 1] - 0.55;
+        if (arr[o + 1] < 0) {
+          arr[o + 1] = 21;
+          arr[o + 4] = 20.45;
+        }
+      }
+      rainGeo.attributes.position.needsUpdate = true;
+    }
+  }
+  const pill = $('resWeather');
+  if (pill) {
+    const label = `Wetter: ${weatherState.kind}${weatherState.kind === 'Regen' ? ' · draußen nass' : ''}`;
+    if (pill.textContent !== label) pill.textContent = label;
+  }
+}
+function updateGtaHud(dt) {
+  const panel = $('drivePanel');
+  if (panel) {
+    panel.hidden = !B.driving;
+    if (B.driving) {
+      const speedEl = $('driveSpeed');
+      if (speedEl) speedEl.textContent = `${Math.round(Math.abs(B.speed) * 3.6)} km/h`;
+      const fuelEl = $('driveFuelText');
+      if (fuelEl) fuelEl.textContent = `${Math.round(B.fuel)}%`;
+      const bar = $('driveFuelBar');
+      if (bar) {
+        bar.style.width = `${Math.round(B.fuel)}%`;
+        bar.classList.toggle('low', B.fuel < 20);
+      }
+      const cargoEl = $('driveCargo');
+      if (cargoEl) cargoEl.textContent = `Ladung ${B.cargo}/${GTA_BULLI.cargoMax}`;
+    }
+  }
+  const yawNow = B.driving ? B.yaw : viewYaw;
+  const deg = Math.round((((Math.PI - Math.atan2(Math.sin(yawNow), Math.cos(yawNow))) * 180 / Math.PI) + 360) % 360);
+  const comp = $('compass');
+  if (comp) comp.textContent = `${headingText(yawNow)} · ${deg}°`;
+  const prompt = $('doorPrompt');
+  if (prompt) {
+    let html = '';
+    if (B.driving && bulliNearPark(B) && B.cargo > 0) {
+      html = `<span class="key">E</span>Abladen am Hallenparkplatz: ${B.cargo} Kisten für ${eur(B.cargo * GTA_BULLI.cargoValue)}`;
+    } else {
+      const focusX = B.driving ? B.x : player.position.x;
+      const focusZ = B.driving ? B.z : player.position.z;
+      const def = nearestDoorway(focusX, focusZ, B.driving ? 3.4 : 2.6);
+      if (def) {
+        if (def.action === 'fuel' && B.driving) html = `<span class="key">E</span>Tankstelle: volltanken für ${eur(GTA_BULLI.refuelCost)} (Sprit ${Math.round(B.fuel)}%)`;
+        else if (def.action === 'load') html = `<span class="key">E</span>${def.name}: Kisten in den Bulli laden`;
+        else if (def.action === 'privat') html = `<span class="key">E</span>Privathaus: zuhause nutzen oder kaufen`;
+        else html = `<span class="key">E</span>${def.name} betreten`;
+      } else if (!B.driving && bulliCanEnter(B, player.position.x, player.position.z)) {
+        html = `<span class="key">F</span>Heim-Bulli einsteigen · Sprit ${Math.round(B.fuel)}%, Ladung ${B.cargo}/${GTA_BULLI.cargoMax}`;
+      }
+    }
+    if (html) {
+      prompt.hidden = false;
+      if (prompt.dataset.html !== html) { prompt.innerHTML = html; prompt.dataset.html = html; }
+    } else {
+      prompt.hidden = true;
+      prompt.dataset.html = '';
+    }
+  }
+  updateMinimap(dt);
+}
+let minimapTimer = 0;
+function updateMinimap(dt) {
+  minimapTimer -= dt;
+  if (minimapTimer > 0) return;
+  minimapTimer = 0.18;
+  const cv = $('minimap');
+  if (!cv || !cv.getContext) return;
+  const g = cv.getContext('2d');
+  const W = cv.width;
+  const H = cv.height;
+  const mx = (x) => ((x + 56) / 118) * W;
+  const mz = (z) => ((z + 8) / 74) * H;
+  g.fillStyle = '#46523a';
+  g.fillRect(0, 0, W, H);
+  g.fillStyle = '#8a8578';
+  g.fillRect(mx(-20), mz(28), mx(20) - mx(-20), mz(36) - mz(28));
+  g.fillStyle = '#d8d0bd';
+  g.fillRect(mx(-14), mz(-8), mx(14) - mx(-14), mz(8) - mz(-8));
+  g.fillStyle = '#9a9484';
+  for (const b of VILLAGE_BUILDINGS) {
+    g.fillRect(mx(b[1] - b[3] / 2), mz(b[2] - b[4] / 2), Math.max(2, (b[3] / 118) * W), Math.max(2, (b[4] / 74) * H));
+  }
+  g.fillStyle = '#ffc93c';
+  for (const def of DOORWAY_DEFS) {
+    g.beginPath();
+    g.arc(mx(def.x), mz(def.z), 2.4, 0, Math.PI * 2);
+    g.fill();
+  }
+  g.fillStyle = '#ff8c42';
+  g.beginPath();
+  g.arc(mx(B.x), mz(B.z), 3.2, 0, Math.PI * 2);
+  g.fill();
+  const fx = B.driving ? B.x : player.position.x;
+  const fz = B.driving ? B.z : player.position.z;
+  const fyaw = B.driving ? B.yaw : viewYaw;
+  g.strokeStyle = '#ffffff';
+  g.lineWidth = 1.6;
+  g.beginPath();
+  g.moveTo(mx(fx), mz(fz));
+  g.lineTo(mx(fx + Math.sin(fyaw) * 4), mz(fz + Math.cos(fyaw) * 4));
+  g.stroke();
+  g.fillStyle = '#ffffff';
+  g.beginPath();
+  g.arc(mx(fx), mz(fz), 2.6, 0, Math.PI * 2);
+  g.fill();
+}
 
 // Registration desk and waiting area
 box(scene, 3.6, 0.95, 1.0, 0x6b4f2a, -8, FLOOR_Y + 0.48, 4.5);
@@ -1382,19 +2298,38 @@ function limb(parent, x, y, z, w, h, d, color) {
 
 function makePerson(bodyColor, skinColor, capColor = null, vest = false) {
   const g = new THREE.Group();
-  const legL = limb(g, -0.17, 0.72, 0, 0.19, 0.68, 0.21, 0x3a3f4a);
-  const legR = limb(g, 0.17, 0.72, 0, 0.19, 0.68, 0.21, 0x3a3f4a);
-  const armL = limb(g, -0.44, 1.3, 0, 0.16, 0.62, 0.18, bodyColor);
-  const armR = limb(g, 0.44, 1.3, 0, 0.16, 0.62, 0.18, bodyColor);
-  cyl(g, 0.3, 0.37, 0.78, bodyColor, 0, 1.08, 0);
-  if (vest) box(g, 0.66, 0.52, 0.66, 0xe07b24, 0, 1.12, 0);
-  const head = new THREE.Mesh(new THREE.SphereGeometry(0.28, 20, 16), mat(skinColor));
-  head.position.y = 1.72;
+  const legL = limb(g, -0.14, 0.78, 0, 0.17, 0.74, 0.2, 0x3a3f4a);
+  const legR = limb(g, 0.14, 0.78, 0, 0.17, 0.74, 0.2, 0x3a3f4a);
+  box(legL, 0.18, 0.09, 0.3, 0x2c2620, 0, -0.72, 0.05);
+  box(legR, 0.18, 0.09, 0.3, 0x2c2620, 0, -0.72, 0.05);
+  const armL = limb(g, -0.37, 1.42, 0, 0.14, 0.62, 0.17, bodyColor);
+  const armR = limb(g, 0.37, 1.42, 0, 0.14, 0.62, 0.17, bodyColor);
+  for (const arm of [armL, armR]) {
+    const hand = new THREE.Mesh(new THREE.SphereGeometry(0.085, 10, 8), mat(skinColor));
+    hand.position.set(0, -0.66, 0.01);
+    arm.add(hand);
+  }
+  box(g, 0.48, 0.24, 0.29, 0x333945, 0, 0.84, 0);
+  box(g, 0.54, 0.56, 0.31, bodyColor, 0, 1.2, 0);
+  box(g, 0.56, 0.16, 0.33, bodyColor, 0, 1.42, 0);
+  if (vest) box(g, 0.58, 0.5, 0.35, 0xe07b24, 0, 1.2, 0);
+  box(g, 0.2, 0.18, 0.06, skinColor, 0, 1.38, 0.17);
+  const neck = cyl(g, 0.09, 0.11, 0.14, skinColor, 0, 1.54, 0);
+  neck.castShadow = false;
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.25, 20, 16), mat(skinColor));
+  head.position.y = 1.78;
+  head.scale.set(0.92, 1.08, 0.98);
   head.castShadow = true;
   g.add(head);
   if (capColor !== null) {
-    cyl(g, 0.3, 0.31, 0.13, capColor, 0, 1.94, 0);
-    box(g, 0.42, 0.06, 0.3, capColor, 0, 1.9, 0.32);
+    cyl(g, 0.27, 0.28, 0.13, capColor, 0, 1.99, 0);
+    box(g, 0.4, 0.06, 0.3, capColor, 0, 1.95, 0.3);
+  } else {
+    const hair = new THREE.Mesh(new THREE.SphereGeometry(0.26, 16, 12), mat(0x3a2c22));
+    hair.position.set(0, 1.87, -0.03);
+    hair.scale.set(0.95, 0.72, 1);
+    hair.castShadow = true;
+    g.add(hair);
   }
   const stink = new THREE.Group();
   const stinkMat = mat(0x6b4f2a);
@@ -1434,13 +2369,21 @@ function animateActor(obj, dt, moving) {
   const ud = obj.userData;
   if (!ud) return;
   ud.phase += dt * (moving ? 9.5 : 1.6);
-  const swing = moving ? 0.55 : 0.05;
-  if (ud.legL) ud.legL.rotation.x = Math.sin(ud.phase) * swing;
-  if (ud.legR) ud.legR.rotation.x = -Math.sin(ud.phase) * swing;
-  if (ud.armL && !ud.robot) ud.armL.rotation.x = -Math.sin(ud.phase) * swing * 0.8;
-  if (ud.armR && !ud.robot) ud.armR.rotation.x = Math.sin(ud.phase) * swing * 0.8;
+  const sw = npcSwing(ud.phase, moving);
+  if (ud.legL) ud.legL.rotation.x = sw.legL;
+  if (ud.legR) ud.legR.rotation.x = sw.legR;
+  if (ud.armL && !ud.robot) ud.armL.rotation.x = sw.armL;
+  if (ud.armR && !ud.robot) ud.armR.rotation.x = sw.armR;
   if (ud.robot && ud.wheel) ud.wheel.rotation.x += dt * (moving ? 8 : 0);
-  obj.position.y = FLOOR_Y + (moving ? Math.abs(Math.sin(ud.phase)) * 0.045 : 0);
+  if (!ud.dead) obj.rotation.z = sw.sway;
+  obj.position.y = FLOOR_Y + sw.bob;
+}
+function facePlayerTurn(obj) {
+  if (!obj || obj.userData.dead || !obj.visible) return;
+  const dx = player.position.x - obj.position.x;
+  const dz = player.position.z - obj.position.z;
+  if (Math.hypot(dx, dz) > 3.2 || Math.hypot(dx, dz) < 0.05) return;
+  obj.rotation.y = lerpAngle(obj.rotation.y, Math.atan2(dx, dz), 0.12);
 }
 
 function lerpAngle(a, b, t) {
@@ -1539,10 +2482,58 @@ function vmSleeve(parent, x, y, z, flip) {
   vmFist(g3, -0.015, -0.035, -0.10, 0.9, skinD);
   box(g3, 0.045, 0.050, 0.24, 0x282c34, 0.05, 0.005, -0.17);
   box(g3, 0.030, 0.030, 0.05, 0x18181c, 0.05, 0.008, -0.30);
+  const flash = new THREE.Mesh(
+    new THREE.PlaneGeometry(0.22, 0.22),
+    new THREE.MeshBasicMaterial({ color: 0xffc93c, transparent: true, opacity: 0.95, depthWrite: false })
+  );
+  flash.position.set(0.05, 0.01, -0.36);
+  flash.visible = false;
+  flash.name = 'muzzleFlash';
+  g3.add(flash);
+  const flashCore = new THREE.Mesh(
+    new THREE.SphereGeometry(0.045, 10, 8),
+    new THREE.MeshBasicMaterial({ color: 0xfff3b0, transparent: true, opacity: 0.95, depthWrite: false })
+  );
+  flashCore.position.copy(flash.position);
+  flashCore.visible = false;
+  flashCore.name = 'muzzleFlashCore';
+  g3.add(flashCore);
   for (const g of vmSlots) {
     g.traverse((o) => { o.castShadow = false; o.receiveShadow = false; });
   }
 }
+let muzzleT = 0;
+function setMuzzleFlash(on) {
+  const g3 = vmSlots[3];
+  if (!g3) return;
+  const flash = g3.getObjectByName('muzzleFlash');
+  const core = g3.getObjectByName('muzzleFlashCore');
+  if (flash) flash.visible = on;
+  if (core) core.visible = on;
+}
+function noiseBurst(dur, vol, freq) {
+  if (!soundOn) return;
+  const ctx = ensureAudio();
+  if (!ctx) return;
+  try {
+    const len = Math.max(1, Math.floor(ctx.sampleRate * dur));
+    const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+    const data = buf.getChannelData(0);
+    for (let i = 0; i < len; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / len);
+    const src = ctx.createBufferSource();
+    src.buffer = buf;
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'bandpass';
+    filter.frequency.value = freq;
+    filter.Q.value = 0.7;
+    const gain = ctx.createGain();
+    gain.gain.value = vol * (optSfxVol / 100);
+    src.connect(filter).connect(gain).connect(ctx.destination);
+    src.start();
+  } catch { /* Geräusch ist optional */ }
+}
+function playShot() { noiseBurst(0.13, 0.5, 1400); playTone('bad'); }
+function playSwing() { noiseBurst(0.09, 0.16, 700); }
 function updateWeaponView() {
   for (let i = 0; i < vmSlots.length; i++) vmSlots[i].visible = i === S.weaponSlot;
   const ch = document.getElementById('crosshair');
@@ -1662,8 +2653,10 @@ function shootWeb() {
     return;
   }
   S.ammo -= 1;
-  weaponKick = 1;
-  playTone('bad');
+  weaponKick = 1.5;
+  muzzleT = 0.08;
+  setMuzzleFlash(true);
+  playShot();
   const hit = aimCandidate(14, 0.992);
   if (!hit) {
     toast('Schuss in sichere Richtung.', '');
@@ -1703,9 +2696,9 @@ function aimCandidate(maxDist, minDot) {
 }
 
 function meleeWeb() {
-  weaponKick = 1;
+  weaponKick = 1.2;
   const hit = aimCandidate(1.7, 0.35);
-  playTone('bad');
+  playSwing();
   if (!hit) {
     toast('Ins Leere geschlagen.', '');
     console.log('[melee] swing hit_kind=-1');
@@ -1736,7 +2729,7 @@ function meleeWeb() {
 }
 
 function attackWeb() {
-  if (menuOpen || taxDialogOpen || roulette.scuffle || channel || potatoPeeling || comicActive) return;
+  if (menuOpen || taxDialogOpen || roulette.scuffle || channel || potatoPeeling || comicActive || B.driving) return;
   if (S.weaponSlot === 3) shootWeb();
   else meleeWeb();
 }
@@ -2053,6 +3046,8 @@ function clampState() {
   S.seminarCheckins = Math.max(0, Math.floor(S.seminarCheckins || 0));
   S.dayNum = Math.max(1, Math.floor(S.dayNum || 1));
   S.ammo = Math.max(0, Math.min(MAG_SIZE, Math.floor(S.ammo || 0)));
+  S.bulliFuel = Math.max(0, Math.min(100, Number(S.bulliFuel ?? 70)));
+  S.bulliCargo = Math.max(0, Math.min(6, Math.floor(S.bulliCargo || 0)));
   if (!S.needs || typeof S.needs !== 'object') S.needs = defaultNeeds();
   for (const d of NEED_DEFS) {
     const v = Number(S.needs[d.id]);
@@ -2444,6 +3439,16 @@ function tryStartChannel(by, actor, silent = false) {
 
 function playerInteract() {
   if (rouletteScuffleTapOnInteract()) return;
+  if (B.driving) {
+    if (parkInteract() || doorwayInteract()) return;
+    toast('Bulli: E wirkt an Tankstelle und am Hallenparkplatz. F steigt aus, H hupt.', '');
+    return;
+  }
+  if (resident) facePlayerTurn(resident.obj);
+  {
+    const doorDef = nearestDoorway(player.position.x, player.position.z, 2.6);
+    if (doorDef && doorDef.action !== 'privat') { doorwayInteract(); return; }
+  }
   if (rouletteNearTable() && !paperChannel && !channel && !potatoPeeling && !comicActive) { rouletteSpin(); return; }
   if (tanzActive && !paperChannel && !channel && distTo(player, TANZ_X, TANZ_Z) <= 2.8) {
     tanzAdvance('cross');
@@ -5039,7 +6044,13 @@ window.addEventListener('keydown', (e) => {
   if (!e.repeat && ['Digit1', 'Digit2', 'Digit3', 'Digit4'].includes(e.code)) {
     selectWeaponSlot(Number(e.code.slice(-1)) - 1);
   }
-  if (e.code === 'KeyF' && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) attackWeb();
+  if (e.code === 'KeyF' && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) {
+    if (!tryBulliToggle()) attackWeb();
+  }
+  if (e.code === 'KeyH' && !e.repeat && B.driving) {
+    playHorn();
+    console.log('[bulli] horn');
+  }
   if (!e.repeat && e.code === 'KeyI') toggleInventoryPanel();
 });
 window.addEventListener('keyup', (e) => keys.delete(e.code));
@@ -5104,7 +6115,11 @@ container.addEventListener('pointermove', (e) => {
   const dy = e.clientY - look.y;
   look.x = e.clientX;
   look.y = e.clientY;
-  viewYaw -= dx * 0.0045;
+  if (B.driving) {
+    driveCamOffset = Math.max(-1.4, Math.min(1.4, driveCamOffset - dx * 0.0045));
+  } else {
+    viewYaw -= dx * 0.0045;
+  }
   viewPitch = Math.max(-1.1, Math.min(1.1, viewPitch - dy * 0.0035));
 });
 const lookEnd = (e) => { if (look.id === e.pointerId) look.id = null; };
@@ -5235,6 +6250,11 @@ function resolveObstacles() {
 }
 
 function updatePlayer(dt) {
+  if (B.driving) {
+    updateBulliDrive(dt);
+    bobAmp += (0 - bobAmp) * Math.min(1, dt * 8);
+    return;
+  }
   // Paper work, peeling and the Codebeutel comic bind the player:
   // no walking, only looking around.
   if (paperChannel || potatoPeeling || comicActive || seminarChannel) {
@@ -5270,13 +6290,35 @@ function updatePlayer(dt) {
   }
   bobAmp += ((moving ? 1 : 0) - bobAmp) * Math.min(1, dt * 8);
   player.rotation.y = viewYaw;
-  const maxZ = Math.abs(player.position.x) < 2.1 ? 9.6 : 7.5;
-  player.position.x = Math.max(-13.4, Math.min(13.4, player.position.x));
-  player.position.z = Math.max(-7.4, Math.min(maxZ, player.position.z));
+  if (player.position.z > 8.0) {
+    const minZ = Math.abs(player.position.x) < 2.1 ? 7.6 : 8.0;
+    player.position.x = Math.max(-55, Math.min(60, player.position.x));
+    player.position.z = Math.max(minZ, Math.min(62, player.position.z));
+  } else {
+    const maxZ = Math.abs(player.position.x) < 2.1 ? 12 : 7.5;
+    player.position.x = Math.max(-13.4, Math.min(13.4, player.position.x));
+    player.position.z = Math.max(-7.4, Math.min(maxZ, player.position.z));
+  }
   animateActor(player, dt, moving);
 }
 // Camera, main loop and init. First person: eye at the player head.
+let driveCamYaw = null;
+let driveCamOffset = 0;
 function updateCamera(dt) {
+  if (B.driving) {
+    driveCamYaw = lerpAngle(driveCamYaw === null ? B.yaw : driveCamYaw, B.yaw + driveCamOffset, Math.min(1, dt * 4.5));
+    const dist = 8.2;
+    const height = 3.4;
+    camera.position.set(
+      B.x - Math.sin(driveCamYaw) * dist,
+      height,
+      B.z - Math.cos(driveCamYaw) * dist
+    );
+    camera.lookAt(B.x + Math.sin(B.yaw) * 3, 1.4, B.z + Math.cos(B.yaw) * 3);
+    if (weaponView) weaponView.visible = false;
+    if (muzzleT > 0) { muzzleT -= dt; if (muzzleT <= 0) setMuzzleFlash(false); }
+    return;
+  }
   const ej = withdrawalActive() ? Math.sin(elapsedGlobal * 13.7) * 0.018 : 0;
   const ex = withdrawalActive() ? Math.cos(elapsedGlobal * 11.3) * 0.014 : 0;
   const eyeY = FLOOR_Y + 1.62 + Math.sin(bobPhase) * 0.045 * bobAmp + ej;
@@ -5300,6 +6342,7 @@ function updateCamera(dt) {
   if (weaponView) weaponView.visible = !optThirdPerson;
   // Ego-Waffe: Lauf-Wippen wie die Kamera, kurzer Kick beim Wechsel.
   weaponKick = Math.max(0, weaponKick - dt * 3.2);
+  if (muzzleT > 0) { muzzleT -= dt; if (muzzleT <= 0) setMuzzleFlash(false); }
   weaponView.position.set(
     0.30,
     -0.26 + Math.sin(bobPhase) * 0.014 * bobAmp,
@@ -5384,6 +6427,17 @@ function animate() {
     updateRoulette(dt);
 
     updateWealth(dt);
+    updateWeather(dt);
+    for (const p of settledPeople) facePlayerTurn(p);
+    if (resident && resident.state === 'waiting') facePlayerTurn(resident.obj);
+    for (const dm of doorwayMeshes) {
+      const pulse = 1 + Math.sin(elapsedGlobal * 3.2 + dm.def.x) * 0.12;
+      dm.ring.scale.set(pulse, pulse, 1);
+      dm.ring.material.opacity = 0.65 + Math.sin(elapsedGlobal * 3.2 + dm.def.z) * 0.25;
+      dm.chev.position.y = (dm.def.id === 'privathaus' ? FLOOR_Y + 0.06 : 0.07) + 2.3 + Math.sin(elapsedGlobal * 2.6 + dm.def.x) * 0.18;
+      dm.chev.rotation.y += dt * 1.8;
+    }
+    parkRing.material.opacity = B.driving && B.cargo > 0 ? 0.95 : 0.45;
     updateGoalTimer(dt);
     if ((S.invBoostLeft || 0) > 0) S.invBoostLeft = Math.max(0, S.invBoostLeft - dt);
     updateInvPickups(dt);
@@ -5400,7 +6454,7 @@ function animate() {
   }
   updateCamera(dt);
   updateAtmosphere();
-  if (!menuOpen) updateHUD();
+  if (!menuOpen) { updateHUD(); updateGtaHud(dt); }
 
   saveTimer += dt;
   if (saveTimer >= 6) {
@@ -5443,7 +6497,48 @@ if (helpBodyEl) {
   const hp = document.createElement('p');
   hp.innerHTML = '<b>Waffen:</b> Tasten 1–4 wechseln Faust/Messer/Schläger/Pistole, <b>F</b> schlägt zu oder schießt (Pistole mit Zielkreuz). Pistole (120 EUR, Munition 12 EUR), Messer und Schläger gibt es im Baumarkt. Bewohner bluten aus, die Müllabfuhr holt Leichen mit <b>E</b> (10 EUR). Ein Schuss auf Staatsbürger kostet 25 EUR und setzt euch an den Eingang zurück.';
   helpBodyEl.appendChild(hp);
+  const dp = document.createElement('p');
+  dp.innerHTML = '<b>Heim-Bulli und Dorf:</b> Durch den Eingang nach Süden ins Dorf Hesepe laufen. Am Bulli (Parkring) <b>F</b> einsteigen, <b>W/S</b> fahren, <b>A/D</b> lenken, <b>H</b> hupt, <b>E</b> tankt an der Tankstelle (10 EUR) und lädt am Hallenparkplatz ab. Goldene Türringe: Bank Zinsen, Baumarkt Shop öffnen, Nahversorger Kisten laden, Tankstelle, Privathaus.';
+  helpBodyEl.appendChild(dp);
 }
+const gtaApi = {
+  cfg: GTA_BULLI,
+  park: GTA_PARK,
+  textures: GTA_TEXTURE_NAMES.slice(),
+  doorways: DOORWAY_DEFS.map((d) => ({ ...d })),
+  buildings: VILLAGE_BUILDINGS.map((b) => b[0]),
+  snapshot: () => ({
+    driving: B.driving,
+    x: Math.round(B.x * 10) / 10, z: Math.round(B.z * 10) / 10,
+    yaw: Math.round(B.yaw * 100) / 100,
+    speedKmh: Math.round(Math.abs(B.speed) * 3.6),
+    fuel: Math.round(B.fuel), cargo: B.cargo,
+    geld: S.geld,
+    weather: weatherState.kind,
+    weatherIn: Math.ceil(weatherState.t),
+    texturesBuilt: GTA_TEXTURE_NAMES.filter((n) => !!GTA_TEX[n]).length,
+    doorwayCount: DOORWAY_DEFS.length,
+    buildingCount: VILLAGE_BUILDINGS.length,
+    nearDoorway: (nearestDoorway(B.driving ? B.x : player.position.x, B.driving ? B.z : player.position.z, B.driving ? 3.4 : 2.6) || {}).id || null,
+    nearPark: bulliNearPark(B)
+  }),
+  step: (input, dt) => { bulliStep(B, input, dt); syncBulliMesh(); return gtaApi.snapshot(); },
+  toggleBulli: () => tryBulliToggle(),
+  interact: () => { if (B.driving) parkInteract() || doorwayInteract(); else doorwayInteract(); return gtaApi.snapshot(); },
+  horn: () => { playHorn(); return true; },
+  setWeather: (kind) => {
+    if (WEATHER_KINDS.includes(kind)) { weatherState.kind = kind; weatherState.t = 60; return kind; }
+    return weatherState.kind;
+  },
+  teleportBulli: (x, z, yaw) => {
+    B.x = x; B.z = z; if (yaw !== undefined) B.yaw = yaw;
+    B.speed = 0; syncBulliMesh();
+    return gtaApi.snapshot();
+  },
+  setCargo: (n) => { B.cargo = Math.max(0, Math.min(GTA_BULLI.cargoMax, Math.floor(n || 0))); syncBulliMesh(); return gtaApi.snapshot(); },
+  swing: (phase, moving) => npcSwing(phase, moving)
+};
+window.__asylWebGTA = gtaApi;
 updateWeaponView();
 buildShop();
 buildInvPickups();

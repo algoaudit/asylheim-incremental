@@ -12,13 +12,19 @@ const ST_S = {
   scene: null, village: null, textures: [], assets: null,
   view: { cx: 0, cy: 0, scale: 14 },
   selArt: "zone", selEl: null,
-  snap: true, space: false, drag: null,
+  snapStep: 0.5, space: false, drag: null,
   dirtyHalle: false, dirtyDorf: false,
   luaQuelltext: "", luaBaseline: null, luaInputs: {}, luaMissionen: {},
   buildTimer: null, buildWasRunning: false,
+  hist: [], histRedo: [], histTimer: null, histBusy: false,
+  blocks: [], blockTimer: null, blockKatalog: null, blockVorlagen: [],
+  mesh: null, meshAz: 0.7, meshEl: 0.45, meshDist: 3.0,
+  meshModus: "schattiert", meshDrag: null,
 };
 const stClamp = (v, a, b) => Math.max(a, Math.min(b, v));
-const stSnap = (v) => ST_S.snap ? Math.round(v * 2) / 2 : Math.round(v * 10) / 10;
+const stSnap = (v) => ST_S.snapStep > 0
+  ? Math.round(v / ST_S.snapStep) * ST_S.snapStep
+  : Math.round(v * 10) / 10;
 const stRgb = (r, g, b) => `rgb(${r},${g},${b})`;
 const stHex = (a) => "#" + a.slice(0, 3).map((v) =>
   Math.max(0, Math.min(255, Math.round(+v))).toString(16).padStart(2, "0")).join("");
@@ -432,8 +438,59 @@ function stKlemme(el, art) {
   el.w = stClamp(el.w, 0.5, stElMax(art, "w"));
   el.d = stClamp(el.d, 0.5, stElMax(art, "d"));
 }
+function stHistStand() {
+  return JSON.stringify({ s: ST_S.scene, v: ST_S.village });
+}
+function stHistKnoepfe() {
+  const u = $("btnUndo"), r = $("btnRedo");
+  if (u) u.disabled = ST_S.hist.length < 2;
+  if (r) r.disabled = !ST_S.histRedo.length;
+}
+function stHistMerken() {
+  if (ST_S.histBusy) return;
+  clearTimeout(ST_S.histTimer);
+  ST_S.histTimer = setTimeout(() => {
+    const stand = stHistStand();
+    if (ST_S.hist[ST_S.hist.length - 1] !== stand) {
+      ST_S.hist.push(stand);
+      if (ST_S.hist.length > 50) ST_S.hist.shift();
+      ST_S.histRedo = [];
+      stHistKnoepfe();
+    }
+  }, 500);
+}
+function stHistAnwenden(stand) {
+  let d = null;
+  try { d = JSON.parse(stand); } catch (e) { return; }
+  ST_S.histBusy = true;
+  ST_S.scene = d.s; ST_S.village = d.v;
+  ST_S.histBusy = false;
+  ST_S.dirtyHalle = true; ST_S.dirtyDorf = true;
+  const liste = stListeFuerModus();
+  const it = liste.find((x) => ST_S.selEl && x.el.id === ST_S.selEl.id && x.art === ST_S.selArt);
+  if (it) ST_S.selEl = it.el;
+  stAuswahlFuellen(); stSyncInspektor(); stDraw();
+}
+function stUndo() {
+  clearTimeout(ST_S.histTimer);
+  if (ST_S.hist.length < 2) return;
+  ST_S.histRedo.push(ST_S.hist.pop());
+  stHistAnwenden(ST_S.hist[ST_S.hist.length - 1]);
+  stHistKnoepfe();
+  stStatus("Rückgängig: vorheriger Stand wiederhergestellt (noch nicht gespeichert).");
+}
+function stRedo() {
+  clearTimeout(ST_S.histTimer);
+  if (!ST_S.histRedo.length) return;
+  const stand = ST_S.histRedo.pop();
+  ST_S.hist.push(stand);
+  stHistAnwenden(stand);
+  stHistKnoepfe();
+  stStatus("Wiederholt: Stand erneut angewendet (noch nicht gespeichert).");
+}
 function stMarkDirty(art) {
   if (art === "zone") ST_S.dirtyHalle = true; else ST_S.dirtyDorf = true;
+  stHistMerken();
 }
 function stTreffer(wx, wy) {
   const inEl = (e) => Math.abs(wx - e.x) <= e.w / 2 && Math.abs(wy - e.y) <= e.d / 2;
@@ -716,6 +773,46 @@ async function stHoleJson(url) {
   if (!res.ok) throw new Error("HTTP " + res.status);
   return res.json();
 }
+function stExportSzene() {
+  const istDorf = ST_S.modus === "dorf";
+  const daten = istDorf ? ST_S.village : ST_S.scene;
+  const name = istDorf ? "village.json" : "scene.json";
+  if (!daten) { stStatus("Keine Szene zum Exportieren geladen."); return; }
+  const blob = new Blob([JSON.stringify(daten, null, 2)], { type: "application/json" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = name;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 2000);
+  stStatus(name + " exportiert. Zum Übernehmen bitte speichern.");
+}
+function stImportSzene(ev) {
+  const file = ev.target.files && ev.target.files[0];
+  ev.target.value = "";
+  if (!file) return;
+  file.text().then((text) => {
+    let daten = null;
+    try { daten = JSON.parse(text); } catch (e) {
+      stStatus("Import fehlgeschlagen: keine gültige JSON-Datei."); return;
+    }
+    if (daten && Array.isArray(daten.gebaeude) && Array.isArray(daten.strassen)) {
+      ST_S.village = daten;
+    } else if (daten && Array.isArray(daten.elements)) {
+      ST_S.scene = daten;
+    } else {
+      stStatus("Import fehlgeschlagen: Datei braucht 'elements' (Halle) oder 'gebaeude'/'strassen' (Dorf).");
+      return;
+    }
+    ST_S.dirtyHalle = true;
+    ST_S.dirtyDorf = true;
+    stHistMerken();
+    stAuswahlFuellen();
+    stSyncInspektor();
+    stDraw();
+    stStatus("Import geladen (noch nicht gespeichert). Inhalt prüfen und speichern.");
+  }).catch(() => stStatus("Import fehlgeschlagen: Datei nicht lesbar."));
+}
 async function stSpeichernHalle() {
   if (!ST_S.scene) return;
   stStatus("Halle wird gespeichert …");
@@ -755,6 +852,9 @@ async function stLadeWelt(neuZeichnen) {
   if (it) { ST_S.selArt = it.art; ST_S.selEl = it.el; }
   ST_S.dirtyHalle = false; ST_S.dirtyDorf = false;
   stAuswahlFuellen(); stSyncInspektor(); stDraw();
+  ST_S.hist = [stHistStand()];
+  ST_S.histRedo = [];
+  stHistKnoepfe();
 }
 
 // ---------------- Lua-Regel-Bausteine ----------------
@@ -1160,7 +1260,7 @@ function stRendereAssets() {
           `<br>Dreiecke: ${zahl(m.dreiecke)} · Ecken: ${zahl(m.ecken)}` +
           `<br>Maße X × Y × Z: ${zahl(masse.x)} × ${zahl(masse.y)} × ${zahl(masse.z)} m` +
           `<br>Radius: ${zahl(m.radius_m)} m · halbe Höhe: ${zahl(m.halbe_hoehe_m)} m` +
-          `<span class="klein">${esc(m.kennung)} · Nr. ${zahl(m.index)}</span></p></div>`;
+          `<span class="klein">${esc(m.kennung)} · Nr. ${zahl(m.index)}</span><br><button type="button" class="presetknopf" data-mesh-kennung="${esc(m.kennung)}">3D ansehen</button></p></div>`;
       }).join("") + `</div>`;
   }
   const elM = $("assetModelle");
@@ -1203,6 +1303,379 @@ async function stLadeAssets() {
   }
 }
 
+// ---------------- Scratch-Regel-Baukasten ----------------
+const ST_BLOCK_FALLBACK_AUSLOESER = [
+  ["woche_ende", "Woche endet"], ["beschwerde_neu", "Neue Beschwerde"],
+  ["synagoge_start", "Synagoge startet"], ["mission_erledigt", "Mission erledigt"],
+  ["bulli_fahrt", "Bulli-Fahrt fertig"], ["tageskreis_fertig", "Tageskreis fertig"],
+  ["kauf_dorf", "Kauf im Dorf"], ["roulette_start", "Roulette startet"],
+];
+const ST_BLOCK_FALLBACK_BEDINGUNGEN = [
+  ["ruf_lt", "Ruf kleiner als"], ["ruf_ge", "Ruf mindestens"],
+  ["geld_lt", "Geld kleiner als"], ["geld_ge", "Geld mindestens"],
+  ["tag_ge", "Tag mindestens"], ["immer", "immer"],
+];
+const ST_BLOCK_FALLBACK_AKTIONEN = [
+  ["geld", "Geld in EUR (plus/minus)"], ["ruf", "Ruf (plus/minus)"],
+  ["meldung", "HUD-Meldung"], ["ton", "Ton abspielen"],
+  ["bonus", "Bonus-Multiplikator"],
+];
+const ST_BLOCK_TOENE = ["Click", "Cash", "Warn", "Upgrade"];
+const ST_BLOCK_VORLAGE_LABEL = {
+  "vorlage-willkommens-bonus": "Willkommens-Bonus",
+  "vorlage-ruf-rettung": "Ruf-Rettung",
+  "vorlage-fleiss-praemie": "Fleiß-Prämie",
+  "vorlage-hesepe-nachtzuschlag": "Hesepe-Nachtzuschlag",
+  "vorlage-musterheim-belohnung": "Musterheim-Belohnung",
+};
+function stBlockListe(kind, fallback) {
+  const k = ST_S.blockKatalog;
+  if (k && Array.isArray(k[kind]) && k[kind].length) return k[kind];
+  return fallback;
+}
+function stBlockToene(stapel) {
+  const k = ST_S.blockKatalog;
+  if (k && Array.isArray(k.toene) && k.toene.length) return k.toene;
+  return stapel || ST_BLOCK_TOENE;
+}
+function stBlockNeuId(praefix) {
+  return (praefix || "block") + "-" + Date.now().toString(36)
+    + Math.floor(Math.random() * 999);
+}
+function stBlockStandard() {
+  return { id: stBlockNeuId("block"), name: "", aktiv: true,
+           ausloeser: "woche_ende", bedingung: { art: "immer", wert: 0 },
+           aktionen: [{ art: "geld", wert: 20 }] };
+}
+function stBlockStatus(text) {
+  const el = $("blockStatus");
+  if (el) el.textContent = text;
+}
+function stBlockOptionen(liste, aktuell) {
+  return liste.map(([id, label]) =>
+    `<option value="${esc(id)}"${id === aktuell ? " selected" : ""}>${esc(label)}</option>`).join("");
+}
+function stBlockWertFeld(blockIdx, aktIdx, akt) {
+  const basis = `data-block="${blockIdx}" data-aktion="${aktIdx}" data-afeld="wert"`;
+  if (akt.art === "meldung")
+    return `<input type="text" ${basis} maxlength="80" size="26" value="${esc(akt.wert)}" aria-label="Meldungstext">`;
+  if (akt.art === "ton")
+    return `<select ${basis} aria-label="Ton">`
+      + stBlockToene().map((t) =>
+        `<option value="${esc(t)}"${t === akt.wert ? " selected" : ""}>${esc(t)}</option>`).join("")
+      + `</select>`;
+  if (akt.art === "bonus")
+    return `<input type="number" ${basis} step="0.5" min="0.1" max="10" value="${esc(akt.wert)}" aria-label="Multiplikator">`;
+  const schritt = akt.art === "ruf" ? 1 : 5;
+  return `<input type="number" ${basis} step="${schritt}" value="${esc(akt.wert)}" aria-label="Betrag">`;
+}
+function stBlockZeichne() {
+  const box = $("blockListe");
+  if (!box) return;
+  const ausListe = stBlockListe("ausloeser", ST_BLOCK_FALLBACK_AUSLOESER);
+  const bedListe = stBlockListe("bedingungen", ST_BLOCK_FALLBACK_BEDINGUNGEN);
+  const aktListe = stBlockListe("aktionen", ST_BLOCK_FALLBACK_AKTIONEN);
+  if (!ST_S.blocks.length) {
+    box.innerHTML = `<p class="zeile">Noch keine Blöcke. Lege einen neuen Block an oder füge eine Starter-Vorlage ein.</p>`;
+    return;
+  }
+  box.innerHTML = ST_S.blocks.map((b, i) => {
+    const aktionen = (b.aktionen || []).map((a, j) =>
+      `<div class="aktionszeile"><span class="blockchip aktion">DANN</span>`
+      + `<select data-block="${i}" data-aktion="${j}" data-afeld="art" aria-label="Aktionsart">${stBlockOptionen(aktListe, a.art)}</select>`
+      + stBlockWertFeld(i, j, a)
+      + `<button type="button" data-block="${i}" data-aktion="${j}" data-baktion="aktion-weg" title="Aktion entfernen">×</button></div>`).join("");
+    const bedDisabled = b.bedingung.art === "immer" ? " disabled" : "";
+    return `<div class="blockkarte${b.aktiv ? "" : " inaktiv"}" data-idx="${i}">`
+      + `<div class="blockkopf"><span class="blockchip ausloeser">WENN</span>`
+      + `<select data-block="${i}" data-feld="ausloeser" aria-label="Auslöser">${stBlockOptionen(ausListe, b.ausloeser)}</select>`
+      + `<input type="text" data-block="${i}" data-feld="name" maxlength="40" size="18" placeholder="Name (optional)" value="${esc(b.name || "")}" aria-label="Blockname">`
+      + `<label class="klein"><input type="checkbox" data-block="${i}" data-feld="aktiv"${b.aktiv ? " checked" : ""}> aktiv</label>`
+      + `<button type="button" data-block="${i}" data-baktion="hoch">Hoch</button>`
+      + `<button type="button" data-block="${i}" data-baktion="runter">Runter</button>`
+      + `<button type="button" data-block="${i}" data-baktion="loeschen">Löschen</button></div>`
+      + `<div class="blockzeile"><span class="blockchip bedingung">FALLS</span>`
+      + `<select data-block="${i}" data-feld="bed_art" aria-label="Bedingung">${stBlockOptionen(bedListe, b.bedingung.art)}</select>`
+      + `<input type="number" data-block="${i}" data-feld="bed_wert" step="1" min="0" value="${esc(b.bedingung.wert)}"${bedDisabled} aria-label="Schwelle">`
+      + `<span class="klein">Ruf/Geld: erst aktiv, wenn der Wert aus einem Ereignis bekannt ist. Tag = Tageskreis-Zähler.</span></div>`
+      + aktionen
+      + `<div class="blockzeile"><button type="button" data-block="${i}" data-baktion="aktion-neu">+ Aktion</button></div></div>`;
+  }).join("");
+}
+function stBlockZahl(text, dezimal) {
+  const v = dezimal ? parseFloat(text) : parseInt(text, 10);
+  return Number.isFinite(v) ? v : 0;
+}
+function stBlockGeaendert(neuZeichnen) {
+  if (neuZeichnen) stBlockZeichne();
+  clearTimeout(ST_S.blockTimer);
+  ST_S.blockTimer = setTimeout(stBlockVorschauHole, 350);
+}
+async function stBlockVorschauHole() {
+  const pre = $("blockVorschau");
+  try {
+    const d = await stPostJson("/api/lua-blocks", { bloecke: ST_S.blocks, dry_run: true });
+    if (pre) pre.textContent = d.lua || "(kein Lua)";
+  } catch (e) {
+    if (pre) pre.textContent = "Vorschau nicht möglich: " + e.message;
+  }
+}
+function stBlockVorlagenZeigen() {
+  const box = $("blockVorlagen");
+  if (!box) return;
+  const liste = ST_S.blockVorlagen || [];
+  box.innerHTML = liste.map((v, i) =>
+    `<button type="button" class="presetknopf" data-vorlage="${i}">${esc(ST_BLOCK_VORLAGE_LABEL[v.id] || v.name || v.id)}</button>`).join("");
+}
+async function stLadeBlocks() {
+  try {
+    const d = await stHoleJson("/api/lua-blocks");
+    ST_S.blocks = Array.isArray(d.bloecke) ? d.bloecke : [];
+    if (d.katalog) {
+      ST_S.blockKatalog = {
+        ausloeser: (d.katalog.ausloeser || []).map((e) => [e.id, e.label]),
+        bedingungen: (d.katalog.bedingungen || []).map((e) => [e.id, e.label]),
+        aktionen: (d.katalog.aktionen || []).map((e) => [e.id, e.label]),
+        toene: d.katalog.toene || ST_BLOCK_TOENE,
+      };
+    }
+    if (Array.isArray(d.vorlagen)) ST_S.blockVorlagen = d.vorlagen;
+    stBlockVorlagenZeigen();
+    stBlockZeichne();
+    stBlockVorschauHole();
+    stBlockStatus(ST_S.blocks.length
+      ? `${ST_S.blocks.length} Block/Blöcke geladen.`
+      : "Noch keine Blöcke in scripts.lua. Lege einen an oder nutze eine Vorlage.");
+  } catch (e) {
+    stBlockStatus("Blöcke nicht ladbar: " + e.message);
+  }
+}
+async function stSpeichereBlocks() {
+  stBlockStatus("Blöcke werden gespeichert …");
+  try {
+    const d = await stPostJson("/api/lua-blocks", { bloecke: ST_S.blocks });
+    ST_S.blocks = d.bloecke || ST_S.blocks;
+    stBlockZeichne();
+    stBlockVorschauHole();
+    stBlockStatus(d.message || "Gespeichert.");
+  } catch (e) {
+    stBlockStatus("Speichern fehlgeschlagen: " + e.message);
+  }
+}
+function stBlockFeld(ev) {
+  const el = ev.target;
+  const i = +el.dataset.block;
+  const b = ST_S.blocks[i];
+  if (!b) return;
+  if (el.dataset.aktion !== undefined && b.aktionen && b.aktionen[+el.dataset.aktion]) {
+    const a = b.aktionen[+el.dataset.aktion];
+    if (el.dataset.afeld === "art") {
+      a.art = el.value;
+      a.wert = el.value === "meldung" ? "Hallo Hesepe!"
+        : el.value === "ton" ? "Click"
+        : el.value === "bonus" ? 1.5 : 10;
+      stBlockGeaendert(true);
+    } else if (el.dataset.afeld === "wert") {
+      a.wert = (a.art === "meldung" || a.art === "ton")
+        ? el.value : stBlockZahl(el.value, a.art === "bonus");
+      stBlockGeaendert(false);
+    }
+    return;
+  }
+  if (el.dataset.feld === "ausloeser") { b.ausloeser = el.value; stBlockGeaendert(false); }
+  else if (el.dataset.feld === "name") { b.name = el.value; stBlockGeaendert(false); }
+  else if (el.dataset.feld === "aktiv") { b.aktiv = el.checked; stBlockGeaendert(true); }
+  else if (el.dataset.feld === "bed_art") {
+    b.bedingung.art = el.value;
+    if (el.value === "immer") b.bedingung.wert = 0;
+    stBlockGeaendert(true);
+  } else if (el.dataset.feld === "bed_wert") {
+    b.bedingung.wert = stBlockZahl(el.value, false);
+    stBlockGeaendert(false);
+  }
+}
+function stBlockKnopf(ev) {
+  const btn = ev.target.closest("button");
+  if (!btn) return;
+  const i = +btn.dataset.block;
+  const b = ST_S.blocks[i];
+  if (!b) return;
+  const was = btn.dataset.baktion;
+  if (was === "hoch" && i > 0) {
+    ST_S.blocks.splice(i, 1); ST_S.blocks.splice(i - 1, 0, b);
+  } else if (was === "runter" && i < ST_S.blocks.length - 1) {
+    ST_S.blocks.splice(i, 1); ST_S.blocks.splice(i + 1, 0, b);
+  } else if (was === "loeschen") {
+    ST_S.blocks.splice(i, 1);
+  } else if (was === "aktion-neu") {
+    b.aktionen.push({ art: "meldung", wert: "Hallo Hesepe!" });
+  } else if (was === "aktion-weg") {
+    b.aktionen.splice(+btn.dataset.aktion, 1);
+  } else return;
+  stBlockGeaendert(true);
+}
+const blockListeEl = $("blockListe");
+if (blockListeEl) {
+  blockListeEl.addEventListener("change", stBlockFeld);
+  blockListeEl.addEventListener("input", stBlockFeld);
+  blockListeEl.addEventListener("click", stBlockKnopf);
+}
+const btnBlockNeuEl = $("btnBlockNeu");
+if (btnBlockNeuEl) btnBlockNeuEl.addEventListener("click", () => {
+  ST_S.blocks.push(stBlockStandard());
+  stBlockGeaendert(true);
+});
+const btnBlockSaveEl = $("btnBlockSave");
+if (btnBlockSaveEl) btnBlockSaveEl.addEventListener("click", stSpeichereBlocks);
+const blockVorlagenEl = $("blockVorlagen");
+if (blockVorlagenEl) blockVorlagenEl.addEventListener("click", (ev) => {
+  const btn = ev.target.closest("button[data-vorlage]");
+  if (!btn) return;
+  const v = ST_S.blockVorlagen[+btn.dataset.vorlage];
+  if (!v) return;
+  const kopie = JSON.parse(JSON.stringify(v));
+  kopie.id = stBlockNeuId("vorlage");
+  ST_S.blocks.push(kopie);
+  stBlockGeaendert(true);
+  stBlockStatus("Vorlage eingefügt: " + (ST_BLOCK_VORLAGE_LABEL[v.id] || v.name || "") + " – noch speichern.");
+});
+
+// ---------------- 3D-Inspektor (Mesh-Geometrie) ----------------
+function stMeshMitteUndGroesse(d) {
+  const ecken = d.ecken || [];
+  if (!ecken.length) return { mitte: [0, 0, 0], groesse: 1 };
+  const min = [Infinity, Infinity, Infinity];
+  const max = [-Infinity, -Infinity, -Infinity];
+  ecken.forEach((v) => {
+    for (let i = 0; i < 3; i++) {
+      min[i] = Math.min(min[i], v[i]);
+      max[i] = Math.max(max[i], v[i]);
+    }
+  });
+  const mitte = min.map((m, i) => (m + max[i]) / 2);
+  const groesse = Math.max(max[0] - min[0], max[1] - min[1], max[2] - min[2], 0.001);
+  return { mitte, groesse };
+}
+function stMeshZeichne() {
+  const cv = $("meshCanvas");
+  const d = ST_S.mesh;
+  if (!cv || !d) return;
+  const ctx = cv.getContext("2d");
+  const W = cv.width, H = cv.height;
+  ctx.fillStyle = "#191d18";
+  ctx.fillRect(0, 0, W, H);
+  const mg = stMeshMitteUndGroesse(d);
+  const ca = Math.cos(ST_S.meshAz), sa = Math.sin(ST_S.meshAz);
+  const ce = Math.cos(ST_S.meshEl), se = Math.sin(ST_S.meshEl);
+  const dreh = (x, y, z) => {
+    const xr = x * ca - y * sa;
+    const yr = x * sa + y * ca;
+    return [xr, yr * ce - z * se, yr * se + z * ce];
+  };
+  const skala = (Math.min(W, H) * 0.82) / (mg.groesse * ST_S.meshDist);
+  const proj = (d.ecken || []).map((v) => {
+    const r = dreh(v[0] - mg.mitte[0], v[1] - mg.mitte[1], v[2] - mg.mitte[2]);
+    return { x: W / 2 + r[0] * skala, y: H / 2 - r[2] * skala, tiefe: r[1] };
+  });
+  const licht = [-0.45, -0.65, 0.75];
+  const flaechen = (d.dreiecke || []).map((tri, i) => {
+    const p = tri.map((idx) => proj[idx]).filter(Boolean);
+    const tiefe = p.reduce((s, q) => s + q.tiefe, 0) / Math.max(1, p.length);
+    let hell = 0.85;
+    const n = (d.normalen || [])[i];
+    if (n) {
+      const nl = Math.hypot(n[0], n[1], n[2]) || 1;
+      const rn = dreh(n[0] / nl, n[1] / nl, n[2] / nl);
+      const punkt = (rn[0] * licht[0] + rn[1] * licht[1] + rn[2] * licht[2]) * 0.5 + 0.5;
+      hell = 0.45 + 0.65 * Math.max(0, Math.min(1, punkt));
+    }
+    return { p, tiefe, hell, farbe: (d.farben || [])[i] || [210, 205, 190] };
+  }).sort((a, b) => a.tiefe - b.tiefe);
+  const draht = ST_S.meshModus === "draht";
+  flaechen.forEach((f) => {
+    if (f.p.length < 3) return;
+    ctx.beginPath();
+    f.p.forEach((q, i) => { if (i === 0) ctx.moveTo(q.x, q.y); else ctx.lineTo(q.x, q.y); });
+    ctx.closePath();
+    if (draht) {
+      ctx.strokeStyle = "rgba(236,231,217,0.8)";
+      ctx.lineWidth = 1;
+      ctx.stroke();
+    } else {
+      const c = f.farbe;
+      const m = (v) => Math.max(0, Math.min(255, Math.round(v * f.hell)));
+      ctx.fillStyle = `rgb(${m(c[0])},${m(c[1])},${m(c[2])})`;
+      ctx.fill();
+      ctx.strokeStyle = "rgba(20,22,18,0.35)";
+      ctx.lineWidth = 0.5;
+      ctx.stroke();
+    }
+  });
+}
+async function stOeffneMesh(kennung) {
+  const box = $("meshInspector");
+  const info = $("meshInfo");
+  const titel = $("meshTitel");
+  if (box) box.style.display = "";
+  if (titel) titel.textContent = "3D-Inspektor";
+  if (info) info.textContent = "Modell wird geladen …";
+  try {
+    const d = await stHoleJson("/api/mesh-geometry?name=" + encodeURIComponent(kennung));
+    ST_S.mesh = d;
+    ST_S.meshAz = 0.7; ST_S.meshEl = 0.45; ST_S.meshDist = 3.0;
+    if (titel) titel.textContent = "3D-Inspektor: " + (d.name || d.kennung || kennung);
+    if (info) {
+      const masse = d.masse_m || {};
+      const anzahl = d.anzahl || {};
+      info.textContent = `${d.name || d.kennung} (${d.kennung}) · Gruppe ${d.gruppe || "–"} · `
+        + `Ecken: ${zahl(anzahl.ecken)} · Dreiecke: ${zahl(anzahl.dreiecke)} · `
+        + `Maße: ${zahl(masse.x)} × ${zahl(masse.y)} × ${zahl(masse.z)} m (Länge × Breite × Höhe)`;
+    }
+    stMeshZeichne();
+    if (box && box.scrollIntoView) box.scrollIntoView({ block: "nearest" });
+  } catch (e) {
+    if (info) info.textContent = "3D-Modell nicht ladbar: " + e.message;
+  }
+}
+const meshCanvasEl = $("meshCanvas");
+if (meshCanvasEl) {
+  meshCanvasEl.addEventListener("pointerdown", (ev) => {
+    ST_S.meshDrag = { x: ev.clientX, y: ev.clientY };
+    meshCanvasEl.setPointerCapture(ev.pointerId);
+  });
+  meshCanvasEl.addEventListener("pointermove", (ev) => {
+    if (!ST_S.meshDrag) return;
+    ST_S.meshAz += (ev.clientX - ST_S.meshDrag.x) * 0.01;
+    ST_S.meshEl = Math.max(-1.4, Math.min(1.4,
+      ST_S.meshEl + (ev.clientY - ST_S.meshDrag.y) * 0.01));
+    ST_S.meshDrag = { x: ev.clientX, y: ev.clientY };
+    stMeshZeichne();
+  });
+  meshCanvasEl.addEventListener("pointerup", () => { ST_S.meshDrag = null; });
+  meshCanvasEl.addEventListener("pointercancel", () => { ST_S.meshDrag = null; });
+  meshCanvasEl.addEventListener("wheel", (ev) => {
+    ev.preventDefault();
+    ST_S.meshDist = Math.max(1.2, Math.min(9,
+      ST_S.meshDist * (ev.deltaY > 0 ? 1.12 : 0.89)));
+    stMeshZeichne();
+  }, { passive: false });
+}
+const meshModusEl = $("meshModus");
+if (meshModusEl) meshModusEl.addEventListener("change", (ev) => {
+  ST_S.meshModus = ev.target.value;
+  stMeshZeichne();
+});
+const btnMeshResetEl = $("btnMeshReset");
+if (btnMeshResetEl) btnMeshResetEl.addEventListener("click", () => {
+  ST_S.meshAz = 0.7; ST_S.meshEl = 0.45; ST_S.meshDist = 3.0;
+  stMeshZeichne();
+});
+const btnMeshCloseEl = $("btnMeshClose");
+if (btnMeshCloseEl) btnMeshCloseEl.addEventListener("click", () => {
+  const box = $("meshInspector");
+  if (box) box.style.display = "none";
+});
+
 // ---------------- Start: erst beim Klick auf „Studio“ ----------------
 let stGestartet = false;
 async function stSichereStart() {
@@ -1211,6 +1684,7 @@ async function stSichereStart() {
   await stLadeWelt(true);
   await stLadeLua();
   await stLadeAssets();
+  await stLadeBlocks();
   stStudioDownloads();
   stBuildHole();
 }
@@ -1233,7 +1707,27 @@ $("studioModus").addEventListener("click", (ev) => {
 $("btnZoomIn").addEventListener("click", () => stZoomUm(1.25));
 $("btnZoomOut").addEventListener("click", () => stZoomUm(1 / 1.25));
 $("btnFit").addEventListener("click", () => { stFit(); stDraw(); });
-$("chkSnap").addEventListener("change", (ev) => { ST_S.snap = ev.target.checked; stDraw(); });
+const selSnapEl = $("selSnap");
+if (selSnapEl) selSnapEl.addEventListener("change", (ev) => {
+  ST_S.snapStep = parseFloat(ev.target.value) || 0;
+  stDraw();
+});
+const btnUndoEl = $("btnUndo");
+if (btnUndoEl) btnUndoEl.addEventListener("click", stUndo);
+const btnRedoEl = $("btnRedo");
+if (btnRedoEl) btnRedoEl.addEventListener("click", stRedo);
+const btnExportEl = $("btnExportSzene");
+if (btnExportEl) btnExportEl.addEventListener("click", stExportSzene);
+const fileImportEl = $("fileImportSzene");
+if (fileImportEl) fileImportEl.addEventListener("change", stImportSzene);
+document.addEventListener("keydown", (ev) => {
+  const t = ev.target;
+  if (t && (t.tagName === "INPUT" || t.tagName === "SELECT" || t.tagName === "TEXTAREA" || t.isContentEditable)) return;
+  if (!(ev.ctrlKey || ev.metaKey)) return;
+  const k = (ev.key || "").toLowerCase();
+  if (k === "z") { ev.preventDefault(); stUndo(); }
+  else if (k === "y") { ev.preventDefault(); stRedo(); }
+});
 $("btnStudioReload").addEventListener("click", () => {
   stStatus("Welt wird neu geladen (ungespeicherte Änderungen verworfen) …");
   stLadeWelt(true);
@@ -1249,6 +1743,10 @@ $("btnBuildAll").addEventListener("click", () => stBuildStart("all"));
 $("btnBuildIso").addEventListener("click", () => stBuildStart("iso"));
 $("btnWeltKonfigExport").addEventListener("click", stExportWeltKonfig);
 $("btnAssetsReload").addEventListener("click", () => { stLadeAssets(); });
+$("assetModelle").addEventListener("click", (ev) => {
+  const b = ev.target.closest("button[data-mesh-kennung]");
+  if (b) stOeffneMesh(b.dataset.meshKennung);
+});
 $("assetSuche").addEventListener("input", stRendereAssets);
 $("assetGruppe").addEventListener("change", stRendereAssets);
 stBindeInspektor();

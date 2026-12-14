@@ -2,7 +2,8 @@
 """Werkzeug-Fenster-Server fuer den PS2/RenderWare-Testraum.
 
 Nur stdlib, bindet ausschliesslich an 127.0.0.1 (kein Netz nach aussen).
-GET  /            -> gui/index.html (Plan + Auswahl + Muster-Vorschau)
+GET  /            -> gui/fortschritt.html (Live Studio v5)
+GET  /index.html  -> Szenen-Editor (Plan + Auswahl + Muster-Vorschau)
 GET  /fortschritt.html -> Dia-Show: Raumplan, Emulator, Texturen, Stand
 GET  /api/scene   -> aktuelle Szene (scene.json neben main_ps2.cpp)
 GET  /api/status  -> Build-/Emulator-Stand fuer die Fortschritts-Ansicht
@@ -34,6 +35,10 @@ POST /api/lua-config -> Werte chirurgisch in scripts.lua zurueck (Backup)
 GET  /api/assets-catalog -> 3D-Modelle, Schilder und v2-CC0-Texturen
                      live aus den eingebetteten Dateien und
                      textures-cc0/ gelesen (nur lesend)
+GET  /api/lua-blocks -> Regel-Bloecke aus scripts.lua (Baukasten-Katalog)
+POST /api/lua-blocks -> Bloecke validiert in scripts.lua schreiben (Backup)
+GET  /api/mesh-geometry?name=... -> Ecken/Dreiecke/Farben eines 3D-Meshes
+GET  /api/lua -> wie /api/lua-config (Kurzname)
 POST /api/studio/build -> fester Build (all|iso), Single-Flight, sonst 409
 GET  /api/studio/build-status -> Laufstand + Log der letzten Build-Runde
 Start:  python3 gui_server.py   (Port 4174, env GUI_PORT)
@@ -111,7 +116,10 @@ AUDIO_V2_FILE = POC / "audio_sfx_v2.h"
 FONT_FILE = POC / "font_embedded.h"
 TELEFON_FILE = POC / "telefon_pcm.h"
 MAIN_FILE = POC / "main_ps2.cpp"
-STUDIO_BACKUP_DIR = Path("/tmp/gui-studio-backups")
+if os.name == "nt":
+    STUDIO_BACKUP_DIR = HERE / ".studio-backups"
+else:
+    STUDIO_BACKUP_DIR = Path("/tmp/gui-studio-backups")
 BUILD_SCRIPTS_ALL = ["build.sh", "make_iso.sh", "make_chd.sh"]
 BUILD_SCRIPTS_ISO = ["make_iso.sh", "make_chd.sh"]
 
@@ -811,6 +819,98 @@ def _parse_meshes_catalog():
     return modelle
 
 
+_MESH_GEO_CACHE = {"stand": None, "daten": None}
+
+
+def _mesh_rohdaten():
+    """Ecken, Dreiecke und Defs aus meshes_embedded.h (Cache je Dateistand)."""
+    stand = MESHES_FILE.stat().st_mtime
+    if _MESH_GEO_CACHE["stand"] == stand and _MESH_GEO_CACHE["daten"]:
+        return _MESH_GEO_CACHE["daten"]
+    text = MESHES_FILE.read_text(encoding="utf-8", errors="replace")
+    kennungen = {}
+    for m in re.finditer(r"\b(MESH_\w+)\s*=\s*(\d+)", text):
+        if m.group(1) != "MESH_COUNT":
+            kennungen[m.group(1)] = int(m.group(2))
+    werte = [int(x) for x in re.findall(
+        r"-?\d+", _header_block(text, "g_ps2MeshVerts"))]
+    verts = [werte[i:i + 3] for i in range(0, len(werte) - 2, 3)]
+    tris = [[int(x) for x in m.groups()] for m in re.finditer(
+        r"\{\s*(-?\d+)\s*,\s*(-?\d+)\s*,\s*(-?\d+)\s*,\s*(-?\d+)\s*,"
+        r"\s*(-?\d+)\s*,\s*(-?\d+)\s*,\s*(-?\d+)\s*,\s*(-?\d+)\s*,"
+        r"\s*(-?\d+)\s*\}",
+        _header_block(text, "g_ps2MeshTris"))]
+    defs = [[int(m.group(1)), int(m.group(2)), int(m.group(3)),
+             int(m.group(4)), float(m.group(5)), float(m.group(6))]
+            for m in re.finditer(
+                r"\{\s*(-?\d+)\s*,\s*(-?\d+)\s*,\s*(-?\d+)\s*,"
+                r"\s*(-?\d+)\s*,\s*([\d.]+)f?\s*,\s*([\d.]+)f?\s*\}",
+                _header_block(text, "g_ps2Meshes"))]
+    daten = {"kennungen": kennungen, "verts": verts, "tris": tris,
+             "defs": defs}
+    _MESH_GEO_CACHE.update({"stand": stand, "daten": daten})
+    return daten
+
+
+def mesh_geometry(name):
+    """Ein Mesh als JSON (Ecken in Metern, Dreiecke, Farben, Normalen).
+
+    name: Kennung (MESH_...), Index oder Anzeige-Name aus dem Katalog.
+    None, wenn das Mesh unbekannt ist.
+    """
+    name = str(name or "").strip()
+    if not name:
+        return None
+    daten = _mesh_rohdaten()
+    kennung = None
+    if name.isdigit():
+        index_soll = int(name)
+        for k, v in daten["kennungen"].items():
+            if v == index_soll:
+                kennung = k
+                break
+    elif name in daten["kennungen"]:
+        kennung = name
+    else:
+        for k, anzeige in MESH_NAMEN.items():
+            if anzeige.lower() == name.lower():
+                kennung = k
+                break
+    if kennung is None or kennung not in daten["kennungen"]:
+        return None
+    index = daten["kennungen"][kennung]
+    if index >= len(daten["defs"]):
+        return None
+    v_off, v_count, t_off, t_count, radius, half_z = daten["defs"][index]
+    ecken_mm = daten["verts"][v_off:v_off + v_count]
+    dreiecke_roh = daten["tris"][t_off:t_off + t_count]
+    if ecken_mm:
+        masse = {achse: round((max(v[i] for v in ecken_mm)
+                               - min(v[i] for v in ecken_mm)) / 1000.0, 3)
+                for i, achse in enumerate(("x", "y", "z"))}
+    else:
+        masse = {"x": 0, "y": 0, "z": 0}
+    return {
+        "ok": True,
+        "kennung": kennung,
+        "index": index,
+        "name": MESH_NAMEN.get(kennung, kennung),
+        "gruppe": MESH_GRUPPE_VON.get(kennung, "Dorf"),
+        "einheit": "Meter (Header-Ecken in Millimeter / 1000)",
+        "ecken": [[round(v[0] / 1000.0, 4), round(v[1] / 1000.0, 4),
+                   round(v[2] / 1000.0, 4)] for v in ecken_mm],
+        "dreiecke": [[tri[0] - v_off, tri[1] - v_off, tri[2] - v_off]
+                     for tri in dreiecke_roh],
+        "farben": [[tri[6], tri[7], tri[8]] for tri in dreiecke_roh],
+        "normalen": [[tri[3], tri[4], tri[5]] for tri in dreiecke_roh],
+        "anzahl": {"ecken": v_count, "dreiecke": t_count},
+        "masse_m": masse,
+        "radius_m": radius,
+        "halbe_hoehe_m": half_z,
+        "zeit_utc": _iso(time.time()),
+    }
+
+
 def _parse_signs_catalog():
     text = SIGNS_FILE.read_text(encoding="utf-8", errors="replace")
     eintraege = {}
@@ -1318,7 +1418,7 @@ def lua_config_info():
         "quelltext": text,
         "quelle": {"datei": "scripts.lua", "bytes": st.st_size,
                    "stand": _iso(st.st_mtime)},
-        "studio_version": "v4",
+        "studio_version": "v5",
         "zeit_utc": _iso(time.time()),
     }
 
@@ -1458,6 +1558,363 @@ def save_lua(cfg_neu, missionen_neu):
         raise ValueError("scripts.lua nicht gefunden.")
     text = LUA_FILE.read_text(encoding="utf-8")
     neu = build_lua_text(text, cfg_neu, missionen_neu)
+    backup = _backup_files([LUA_FILE])
+    tmp = LUA_FILE.with_suffix(".lua.tmp")
+    tmp.write_text(neu, encoding="utf-8")
+    tmp.replace(LUA_FILE)
+    return backup, neu
+
+
+# ---------------- Studio: Regel-Bloecke (scripts.lua, on_event) ----------------
+# Baukasten-Schnittmenge: feste Ausloeser, Bedingungen und Aktionen. Die
+# erzeugten Bloecke stehen in on_event(name, a, b) zwischen den Markern
+# STUDIO_BLOCKS_START/END; Handcode ausserhalb bleibt immer unveraendert.
+# Spurwerte (Geld/Ruf/Tag) kommen nur aus den belegten Nutzlasten a/b der
+# Ereignisse; Aktionen fuehren Bonus-Zaehler und zeigen HUD-Meldungen.
+BLOCK_AUSLOESER = [
+    ("woche_ende", "tax_week", "Woche endet (Steuerpruefung)"),
+    ("beschwerde_neu", "roulette_complaint", "Neue Beschwerde (Roulette)"),
+    ("synagoge_start", "synagogue_triggered", "Synagoge startet"),
+    ("mission_erledigt", "mission_done", "Mission erledigt"),
+    ("bulli_fahrt", "bulli_unload", "Bulli-Fahrt abgeschlossen (Abladen)"),
+    ("tageskreis_fertig", "tageskreis_complete", "Tageskreis fertig"),
+    ("kauf_dorf", "village_buy", "Kauf im Dorf"),
+    ("roulette_start", "roulette_triggered", "Roulette startet"),
+]
+BLOCK_AUSLOESER_IDS = {e[0] for e in BLOCK_AUSLOESER}
+BLOCK_AUSLOESER_EREIGNIS = {e[0]: e[1] for e in BLOCK_AUSLOESER}
+BLOCK_AUSLOESER_LABEL = {e[0]: e[2] for e in BLOCK_AUSLOESER}
+BLOCK_BEDINGUNGEN = [
+    ("ruf_lt", "Ruf kleiner als"), ("ruf_ge", "Ruf mindestens"),
+    ("geld_lt", "Geld kleiner als"), ("geld_ge", "Geld mindestens"),
+    ("tag_ge", "Tag mindestens"), ("immer", "immer"),
+]
+BLOCK_BEDINGUNG_IDS = {e[0] for e in BLOCK_BEDINGUNGEN}
+BLOCK_BEDINGUNG_LABEL = dict(BLOCK_BEDINGUNGEN)
+BLOCK_AKTIONEN = [
+    ("geld", "Geld in EUR (plus/minus)"), ("ruf", "Ruf (plus/minus)"),
+    ("meldung", "HUD-Meldung"), ("ton", "Ton abspielen"),
+    ("bonus", "Bonus-Multiplikator"),
+]
+BLOCK_AKTION_IDS = {e[0] for e in BLOCK_AKTIONEN}
+BLOCK_AKTION_LABEL = dict(BLOCK_AKTIONEN)
+BLOCK_TOENE = ("Click", "Cash", "Warn", "Upgrade")
+BLOCK_MARKER_START = "-- STUDIO_BLOCKS_START"
+BLOCK_MARKER_END = "-- STUDIO_BLOCKS_END"
+BLOCK_MAX_ANZAHL = 50
+BLOCK_MAX_AKTIONEN = 8
+BLOCK_ID_RE = re.compile(r"^[a-z0-9][a-z0-9\-]{0,39}$")
+# Ereignisse, deren b-Wert der aktuelle Geldstand ist (belegt in C++):
+BLOCK_GELD_EVENTS = (
+    "boot", "caregiver_hired", "bank_credit", "village_talk", "village_bank",
+    "phone_call", "weapon_buy", "supply_buy", "seminar_start", "home_action",
+    "priv_house_buy", "priv_car_buy", "synagogue_timeout",
+    "assessment_pass", "assessment_fail", "roulette_complaint",
+    "roulette_timeout",
+)
+BLOCK_VORLAGEN = [
+    {"id": "vorlage-willkommens-bonus", "name": "Willkommens-Bonus",
+     "aktiv": True, "ausloeser": "woche_ende",
+     "bedingung": {"art": "immer", "wert": 0},
+     "aktionen": [{"art": "geld", "wert": 20}, {"art": "ruf", "wert": 2},
+                  {"art": "meldung", "wert": "Willkommen in Hesepe!"},
+                  {"art": "ton", "wert": "Click"}]},
+    {"id": "vorlage-ruf-rettung", "name": "Ruf-Rettung",
+     "aktiv": True, "ausloeser": "beschwerde_neu",
+     "bedingung": {"art": "ruf_lt", "wert": 40},
+     "aktionen": [{"art": "ruf", "wert": 5},
+                  {"art": "meldung", "wert": "Ruf gerettet - weiter so!"},
+                  {"art": "ton", "wert": "Upgrade"}]},
+    {"id": "vorlage-fleiss-praemie", "name": "Fleiss-Praemie",
+     "aktiv": True, "ausloeser": "tageskreis_fertig",
+     "bedingung": {"art": "immer", "wert": 0},
+     "aktionen": [{"art": "geld", "wert": 15},
+                  {"art": "ton", "wert": "Cash"}]},
+    {"id": "vorlage-hesepe-nachtzuschlag", "name": "Hesepe-Nachtzuschlag",
+     "aktiv": True, "ausloeser": "woche_ende",
+     "bedingung": {"art": "geld_lt", "wert": 100},
+     "aktionen": [{"art": "geld", "wert": 30},
+                  {"art": "bonus", "wert": 1.5}]},
+    {"id": "vorlage-musterheim-belohnung", "name": "Musterheim-Belohnung",
+     "aktiv": True, "ausloeser": "mission_erledigt",
+     "bedingung": {"art": "immer", "wert": 0},
+     "aktionen": [{"art": "geld", "wert": 50}, {"art": "ruf", "wert": 3},
+                  {"art": "meldung", "wert": "Musterheim-Belohnung!"},
+                  {"art": "ton", "wert": "Upgrade"}]},
+]
+
+
+def _block_text(wert, wo, max_laenge=80):
+    if (not isinstance(wert, str) or not wert.strip()
+            or len(wert) > max_laenge or '"' in wert or "\\" in wert
+            or "\n" in wert or "\r" in wert or "{" in wert or "}" in wert):
+        raise ValueError(
+            f"{wo}: Text ungueltig (1..{max_laenge} Zeichen, ohne "
+            "Anfuehrungszeichen und Sonderzeichen).")
+    return wert
+
+
+def _block_int(wert, wo, lo, hi):
+    if isinstance(wert, bool) or not isinstance(wert, (int, float)):
+        raise ValueError(f"{wo}: muss eine ganze Zahl sein.")
+    f = float(wert)
+    if not math.isfinite(f) or f != int(f) or not lo <= f <= hi:
+        raise ValueError(f"{wo}: Wert {wert} ausserhalb {lo}..{hi}.")
+    return int(f)
+
+
+def validate_blocks(data):
+    """Baukasten-Bloecke strikt pruefen und zu kanonischen Eintraegen formen."""
+    if not isinstance(data, list):
+        raise ValueError("Regel-Bloecke brauchen eine Liste 'bloecke'.")
+    if len(data) > BLOCK_MAX_ANZAHL:
+        raise ValueError(f"Hoestens {BLOCK_MAX_ANZAHL} Bloecke erlaubt.")
+    out = []
+    ids = set()
+    for pos, roh in enumerate(data):
+        wo = f"Block {pos + 1}"
+        if not isinstance(roh, dict):
+            raise ValueError(f"{wo}: muss ein Objekt sein.")
+        unbekannt = set(roh) - {"id", "aktiv", "name", "ausloeser",
+                                "bedingung", "aktionen"}
+        if unbekannt:
+            raise ValueError(f"{wo}: unbekannte Felder: "
+                             + ", ".join(sorted(unbekannt)))
+        bid = roh.get("id")
+        if bid is None or bid == "":
+            bid = f"block-{pos + 1}"
+        if not isinstance(bid, str) or not BLOCK_ID_RE.match(bid):
+            raise ValueError(f"{wo}: Kennung '{bid}' ungueltig (a-z, 0-9, "
+                             "Bindestrich, bis 40 Zeichen).")
+        if bid in ids:
+            raise ValueError(f"{wo}: Kennung '{bid}' doppelt.")
+        ids.add(bid)
+        aktiv = roh.get("aktiv", True)
+        if not isinstance(aktiv, bool):
+            raise ValueError(f"{wo}: 'aktiv' muss true/false sein.")
+        name = roh.get("name") or ""
+        if name:
+            name = _block_text(name, wo + " Name", 40)
+        ausloeser = roh.get("ausloeser")
+        if ausloeser not in BLOCK_AUSLOESER_IDS:
+            raise ValueError(f"{wo}: Ausloeser '{ausloeser}' ungueltig.")
+        bed_roh = roh.get("bedingung")
+        if not isinstance(bed_roh, dict) or set(bed_roh) - {"art", "wert"}:
+            raise ValueError(f"{wo}: Bedingung braucht 'art' und 'wert'.")
+        bart = bed_roh.get("art")
+        if bart not in BLOCK_BEDINGUNG_IDS:
+            raise ValueError(f"{wo}: Bedingung '{bart}' ungueltig.")
+        if bart == "immer":
+            bwert = 0
+        elif bart.startswith("ruf_"):
+            bwert = _block_int(bed_roh.get("wert"), wo + " Ruf-Schwelle",
+                               0, 10000)
+        elif bart.startswith("geld_"):
+            bwert = _block_int(bed_roh.get("wert"), wo + " Geld-Schwelle",
+                               0, 1000000)
+        else:
+            bwert = _block_int(bed_roh.get("wert"), wo + " Tag-Schwelle",
+                               0, 100000)
+        akt_roh = roh.get("aktionen")
+        if (not isinstance(akt_roh, list)
+                or not 1 <= len(akt_roh) <= BLOCK_MAX_AKTIONEN):
+            raise ValueError(f"{wo}: 1..{BLOCK_MAX_AKTIONEN} Aktionen "
+                             "noetig.")
+        aktionen = []
+        for apos, akt in enumerate(akt_roh):
+            awo = f"{wo} Aktion {apos + 1}"
+            if not isinstance(akt, dict) or set(akt) - {"art", "wert"}:
+                raise ValueError(f"{awo}: braucht 'art' und 'wert'.")
+            aart = akt.get("art")
+            awert = akt.get("wert")
+            if aart not in BLOCK_AKTION_IDS:
+                raise ValueError(f"{awo}: Aktion '{aart}' ungueltig.")
+            if aart == "geld":
+                awert = _block_int(awert, awo, -100000, 100000)
+            elif aart == "ruf":
+                awert = _block_int(awert, awo, -10000, 10000)
+            elif aart == "meldung":
+                awert = _block_text(awert, awo, 80)
+            elif aart == "ton":
+                if awert not in BLOCK_TOENE:
+                    raise ValueError(f"{awo}: Ton '{awert}' ungueltig.")
+            else:  # bonus
+                if (isinstance(awert, bool)
+                        or not isinstance(awert, (int, float))
+                        or not math.isfinite(float(awert))
+                        or not 0.1 <= float(awert) <= 10):
+                    raise ValueError(f"{awo}: Bonus-Multiplikator muss "
+                                     "zwischen 0.1 und 10 liegen.")
+                awert = round(float(awert), 2)
+            aktionen.append({"art": aart, "wert": awert})
+        out.append({
+            "id": bid, "name": name, "aktiv": aktiv,
+            "ausloeser": ausloeser,
+            "bedingung": {"art": bart, "wert": bwert},
+            "aktionen": aktionen,
+        })
+    return out
+
+
+def _block_bedingung_lua(bed):
+    art, wert = bed["art"], bed["wert"]
+    if art == "immer":
+        return None
+    if art == "ruf_lt":
+        return f"studio_ruf ~= nil and studio_ruf < {wert}"
+    if art == "ruf_ge":
+        return f"studio_ruf ~= nil and studio_ruf >= {wert}"
+    if art == "geld_lt":
+        return f"studio_geld ~= nil and studio_geld < {wert}"
+    if art == "geld_ge":
+        return f"studio_geld ~= nil and studio_geld >= {wert}"
+    return f"(studio_tag or 0) >= {wert}"
+
+
+def _block_aktion_lua(akt):
+    art, wert = akt["art"], akt["wert"]
+    if art == "geld":
+        zeichen = "+" if wert >= 0 else ""
+        return [f"studio_bonus_geld = (studio_bonus_geld or 0) + ({wert})",
+                f'spiel_info("Studio: {zeichen}{wert} EUR Bonus")']
+    if art == "ruf":
+        zeichen = "+" if wert >= 0 else ""
+        return [f"studio_bonus_ruf = (studio_bonus_ruf or 0) + ({wert})",
+                f'spiel_info("Studio: {zeichen}{wert} Ruf")']
+    if art == "meldung":
+        return [f'spiel_info("{wert}")']
+    if art == "ton":
+        return [f'studio_ton = "{wert}"',
+                f'spiel_log("Studio-Ton: {wert}")']
+    return [f"studio_bonus_multi = (studio_bonus_multi or 1) * {wert:g}",
+            'spiel_log("Studio-Bonus-Multiplikator: " '
+            '.. tostring(studio_bonus_multi))']
+
+
+def blocks_to_lua(bloecke):
+    """Kanonische Bloecke zu Lua-Zeilen (mit Markern) uebersetzen."""
+    zeilen = [
+        BLOCK_MARKER_START,
+        "-- Regel-Bloecke aus der Studio-Oberflaeche (WENN/FALLS/DANN).",
+        "-- Handcode ausserhalb der Marker bleibt unveraendert.",
+        "  -- Spurwerte aus den Ereignis-Nutzlasten (a/b), nur belegte Felder:",
+    ]
+    teile = [f'name == "{e}"' for e in BLOCK_GELD_EVENTS]
+    for i in range(0, len(teile), 4):
+        chunk = " or ".join(teile[i:i + 4])
+        praefix = "  if " if i == 0 else "     or "
+        suffix = " then" if i + 4 >= len(teile) else ""
+        zeilen.append(praefix + chunk + suffix)
+    zeilen += [
+        "    studio_geld = b",
+        "  end",
+        '  if name == "tageskreis_complete" then',
+        "    studio_geld = a",
+        "    studio_ruf = b",
+        "    studio_tag = (studio_tag or 0) + 1",
+        "  end",
+        '  if name == "seminar_checkin" then',
+        "    if b > (studio_tag or 0) then studio_tag = b end",
+        "  end",
+    ]
+    for block in bloecke:
+        zeilen.append("-- @@BLOCK " + json.dumps(
+            block, ensure_ascii=False, separators=(",", ":")))
+        label = block.get("name") or BLOCK_AUSLOESER_LABEL[block["ausloeser"]]
+        if not block["aktiv"]:
+            zeilen.append(f"  -- Block inaktiv: {block['id']} ({label})")
+            continue
+        if block["ausloeser"] == "beschwerde_neu":
+            kopf = 'if name == "roulette_complaint" or name == "complaint_new" then'
+        else:
+            ereignis = BLOCK_AUSLOESER_EREIGNIS[block["ausloeser"]]
+            kopf = f'if name == "{ereignis}" then'
+        zeilen.append("  " + kopf)
+        zeilen.append(f"    -- {label} [{block['id']}]")
+        bed_lua = _block_bedingung_lua(block["bedingung"])
+        innen = "    "
+        if bed_lua:
+            zeilen.append(f"{innen}if {bed_lua} then")
+            innen = "      "
+        for akt in block["aktionen"]:
+            for zl in _block_aktion_lua(akt):
+                zeilen.append(innen + zl)
+        if bed_lua:
+            zeilen.append("    end")
+        zeilen.append("  end")
+    zeilen.append(BLOCK_MARKER_END)
+    return "\n".join(zeilen) + "\n"
+
+
+def splice_blocks(text, bloecke):
+    """Erzeugten Abschnitt in scripts.lua einsetzen (vorhandene Marker
+    ersetzen, sonst vor dem on_event-Abschluss einfuegen)."""
+    neu_block = blocks_to_lua(bloecke).rstrip("\n")
+    start = text.find(BLOCK_MARKER_START)
+    ende = text.find(BLOCK_MARKER_END)
+    if start >= 0 and ende > start:
+        ende_mitte = ende + len(BLOCK_MARKER_END)
+        return text[:start] + neu_block + text[ende_mitte:]
+    if start >= 0 or ende >= 0:
+        raise ValueError("Studio-Marker in scripts.lua unvollstaendig "
+                         "(nur einer der beiden Marker gefunden).")
+    kern = text.rstrip("\n")
+    if not kern.endswith("end"):
+        raise ValueError("scripts.lua endet nicht mit der on_event-Funktion.")
+    pos = kern.rfind("\nend")
+    if pos < 0:
+        raise ValueError("on_event-Abschluss in scripts.lua nicht gefunden.")
+    return kern[:pos] + "\n" + neu_block + kern[pos:] + "\n"
+
+
+def parse_blocks(text):
+    """Bloecke aus den @@BLOCK-Zeilen zwischen den Markern lesen."""
+    start = text.find(BLOCK_MARKER_START)
+    ende = text.find(BLOCK_MARKER_END)
+    if start < 0 or ende < 0 or ende < start:
+        return [], False
+    bloecke = []
+    for zeile in text[start:ende].splitlines():
+        z = zeile.strip()
+        if z.startswith("-- @@BLOCK "):
+            bloecke.append(json.loads(z[len("-- @@BLOCK "):]))
+    return validate_blocks(bloecke), True
+
+
+def lua_blocks_info():
+    if not LUA_FILE.is_file():
+        raise ValueError("scripts.lua nicht gefunden.")
+    text = LUA_FILE.read_text(encoding="utf-8")
+    bloecke, vorhanden = parse_blocks(text)
+    st = LUA_FILE.stat()
+    return {
+        "ok": True,
+        "bloecke": bloecke,
+        "marker_vorhanden": vorhanden,
+        "katalog": {
+            "ausloeser": [{"id": e[0], "ereignis": e[1], "label": e[2]}
+                          for e in BLOCK_AUSLOESER],
+            "bedingungen": [{"id": e[0], "label": e[1]}
+                            for e in BLOCK_BEDINGUNGEN],
+            "aktionen": [{"id": e[0], "label": e[1]}
+                         for e in BLOCK_AKTIONEN],
+            "toene": list(BLOCK_TOENE),
+        },
+        "vorlagen": BLOCK_VORLAGEN,
+        "limits": {"bloecke_max": BLOCK_MAX_ANZAHL,
+                   "aktionen_max": BLOCK_MAX_AKTIONEN},
+        "studio_version": "v5",
+        "quelle": {"datei": "scripts.lua", "bytes": st.st_size,
+                   "stand": _iso(st.st_mtime)},
+        "zeit_utc": _iso(time.time()),
+    }
+
+
+def save_lua_blocks(bloecke):
+    if not LUA_FILE.is_file():
+        raise ValueError("scripts.lua nicht gefunden.")
+    text = LUA_FILE.read_text(encoding="utf-8")
+    neu = splice_blocks(text, bloecke)
     backup = _backup_files([LUA_FILE])
     tmp = LUA_FILE.with_suffix(".lua.tmp")
     tmp.write_text(neu, encoding="utf-8")
@@ -1888,8 +2345,30 @@ def system_info():
                 encoding="utf-8").split()[0]))
     except Exception:
         out["uptime_sekunden"] = None
+    out["plattform"] = os.name
+    if os.name == "nt":
+        try:
+            import ctypes
+            class _SpeicherStand(ctypes.Structure):
+                _fields_ = [("laenge", ctypes.c_ulong),
+                            ("auslastung", ctypes.c_ulong),
+                            ("gesamt_phys", ctypes.c_ulonglong),
+                            ("frei_phys", ctypes.c_ulonglong),
+                            ("gesamt_seite", ctypes.c_ulonglong),
+                            ("frei_seite", ctypes.c_ulonglong),
+                            ("gesamt_virtuell", ctypes.c_ulonglong),
+                            ("frei_virtuell", ctypes.c_ulonglong),
+                            ("frei_erweitert", ctypes.c_ulonglong)]
+            stand = _SpeicherStand()
+            stand.laenge = ctypes.sizeof(_SpeicherStand)
+            if ctypes.windll.kernel32.GlobalMemoryStatusEx(
+                    ctypes.byref(stand)):
+                out["ram_gesamt_bytes"] = int(stand.gesamt_phys)
+                out["ram_verfuegbar_bytes"] = int(stand.frei_phys)
+        except Exception:
+            pass
     out["platte_root"] = _disk("/")
-    out["platte_tmp"] = _disk("/tmp")
+    out["platte_tmp"] = _disk("/tmp" if os.name != "nt" else str(HERE))
     return out
 
 
@@ -2464,6 +2943,16 @@ class Handler(BaseHTTPRequestHandler):
                 return
             self.send_body(200, candidate.read_bytes(), "image/png")
             return
+        if route == "/api/lua":
+            try:
+                self.send_body(200, json.dumps(lua_config_info(), indent=2,
+                                               ensure_ascii=False))
+            except Exception as e:
+                self.send_body(500, json.dumps({"ok": False, "error": str(e)}))
+            return
+        if route == "/api/gallery":
+            self.send_body(200, json.dumps(screenshots_info(), indent=2))
+            return
         if route == "/api/lua-config":
             try:
                 self.send_body(200, json.dumps(lua_config_info(), indent=2,
@@ -2478,6 +2967,30 @@ class Handler(BaseHTTPRequestHandler):
             except Exception as e:
                 self.send_body(500, json.dumps({"ok": False, "error": str(e)}))
             return
+        if route == "/api/mesh-geometry":
+            name = (parse_qs(urlsplit(self.path).query)
+                    .get("name") or [""])[0]
+            try:
+                geo = mesh_geometry(name)
+            except (FileNotFoundError, KeyError, ValueError):
+                geo = None
+            except Exception as e:
+                self.send_body(500, json.dumps({"ok": False, "error": str(e)}))
+                return
+            if geo is None:
+                self.send_body(404, json.dumps(
+                    {"ok": False, "error": "Mesh nicht gefunden: "
+                     + name[:60]}))
+                return
+            self.send_body(200, json.dumps(geo, ensure_ascii=False))
+            return
+        if route == "/api/lua-blocks":
+            try:
+                self.send_body(200, json.dumps(lua_blocks_info(), indent=2,
+                                               ensure_ascii=False))
+            except Exception as e:
+                self.send_body(500, json.dumps({"ok": False, "error": str(e)}))
+            return
         if route == "/api/studio/build-status":
             snap = _build_snapshot()
             snap["ok"] = True
@@ -2486,7 +2999,8 @@ class Handler(BaseHTTPRequestHandler):
         if route.startswith("/api/download/"):
             self.send_download(route[len("/api/download/"):])
             return
-        rel = "index.html" if self.path in ("/", "") else self.path.lstrip("/").split("?")[0]
+        rel = ("fortschritt.html" if self.path.split("?")[0] in ("/", "")
+               else self.path.lstrip("/").split("?")[0])
         path = (HERE / rel).resolve()
         if HERE not in path.parents or not path.is_file():
             self.send_body(404, "nicht gefunden", "text/plain; charset=utf-8")
@@ -2524,7 +3038,8 @@ class Handler(BaseHTTPRequestHandler):
             code, payload = start_build(target)
             self.send_body(code, json.dumps(payload, indent=2))
             return
-        if route not in ("/api/scene", "/api/village", "/api/lua-config"):
+        if route not in ("/api/scene", "/api/village", "/api/lua-config",
+                         "/api/lua-blocks"):
             self.send_body(404, "nicht gefunden", "text/plain; charset=utf-8")
             return
         try:
@@ -2544,6 +3059,35 @@ class Handler(BaseHTTPRequestHandler):
                                f"(Sicherung: {', '.join(backup) or 'keine'}). "
                                "Jetzt neu bauen.",
                     "backup": backup}))
+            elif route == "/api/lua-blocks":
+                body = self.read_json_body()
+                if not isinstance(body, dict):
+                    raise ValueError("Regel-Bloecke brauchen ein Objekt.")
+                unbekannt = set(body) - {"bloecke", "blocks", "dry_run"}
+                if unbekannt:
+                    raise ValueError("Unbekannte Felder: "
+                                     + ", ".join(sorted(unbekannt)))
+                bloecke = validate_blocks(
+                    body.get("bloecke", body.get("blocks")))
+                if body.get("dry_run") is True:
+                    if not LUA_FILE.is_file():
+                        raise ValueError("scripts.lua nicht gefunden.")
+                    neu = splice_blocks(
+                        LUA_FILE.read_text(encoding="utf-8"), bloecke)
+                    self.send_body(200, json.dumps({
+                        "ok": True, "dry_run": True, "bloecke": bloecke,
+                        "lua": blocks_to_lua(bloecke),
+                        "quelltext": neu}, indent=2, ensure_ascii=False))
+                else:
+                    backup, neu = save_lua_blocks(bloecke)
+                    self.send_body(200, json.dumps({
+                        "ok": True,
+                        "message": "Regel-Bloecke in scripts.lua "
+                                   f"geschrieben (Sicherung: {', '.join(backup) or 'keine'}). "
+                                   "Wirkt ab dem naechsten Spielstart.",
+                        "backup": backup, "bloecke": bloecke,
+                        "lua": blocks_to_lua(bloecke)}, indent=2,
+                        ensure_ascii=False))
             else:  # /api/lua-config
                 body = self.read_json_body()
                 if not isinstance(body, dict):
@@ -2560,7 +3104,7 @@ class Handler(BaseHTTPRequestHandler):
 
 
 def main():
-    port = int(os.environ.get("GUI_PORT", "4174"))
+    port = int(os.environ.get("GUI_PORT") or os.environ.get("PORT") or "4174")
     server = ThreadingHTTPServer(("127.0.0.1", port), Handler)
     print(f"Asylheim-Werkzeug: http://127.0.0.1:{port}/  (nur lokal)", flush=True)
     server.serve_forever()

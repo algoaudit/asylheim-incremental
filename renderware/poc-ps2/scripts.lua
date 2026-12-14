@@ -7,12 +7,12 @@
 -- Synagoge, Checkpoint, Waffen-Schutz, Roulette ausgeloest).
 
 CFG = {
-  -- Ruhiges Tempo: Steuerwoche 6 Minuten, voller Tag 24 Minuten
-  -- (60 Echtsekunden je Spielstunde), ein Ziel bleibt 5 Minuten.
-  steuer_woche_sek = 360,
-  woche_sekunden = 360,
-  tag_dauer_sek = 1440,
-  ziel_dauer_sek = 300,
+  -- Ruhiges GTA-Tempo: Steuerwoche 8 Minuten, voller Tag 30 Minuten
+  -- (75 Echtsekunden je Spielstunde), ein Ziel bleibt 6 Minuten.
+  steuer_woche_sek = 480,
+  woche_sekunden = 480,
+  tag_dauer_sek = 1800,
+  ziel_dauer_sek = 360,
   wochengeld_pro_bewohner = 2,
   betreuer_kosten = 30,
   zuweisungs_kosten = 5,
@@ -24,7 +24,7 @@ CFG = {
   synagoge_belohnung_geld = 30,
   synagoge_belohnung_ruf = 3,
   synagoge_ruf_kosten = 5,
-  synagoge_wiederholung = 300,
+  synagoge_wiederholung = 360,
   -- Dorfwelt Hesepe: Kaufpreise und Liefer-Belohnungen. Die Marge
   -- (Lieferung minus Kauf) ist immer positiv und wird im Spiel gezeigt:
   -- Reinigung 15->20 (+5), Werkzeug 22->28 (+6), Essen 12->16 (+4),
@@ -50,7 +50,7 @@ CFG = {
   upgrade_bot = 80,
   upgrade_qualitaet = 65,
   telefon_erster_anruf = 60,
-  telefon_wiederholung = 240,
+  telefon_wiederholung = 300,
   -- Group #5: Landkreis-Schal-Pflicht (Ausloesung bei der Steuerpruefung
   -- wenn Ruf < kartoffel_ruf_schwelle oder Tageskreis < 3/6; Lohn 3 Cent).
   kartoffel_min = 22,
@@ -71,15 +71,15 @@ CFG = {
   eisencode_bonus_ruf = 6,
   eisencode_strafe_geld = 30,
   eisencode_strafe_ruf = 10,
-  -- Illegales Roulette (Halle): alle 150 s (erster Tisch nach 90 s) in
+  -- Illegales Roulette (Halle): alle 210 s (erster Tisch nach 120 s) in
   -- Kueche, Schlafraum oder WC/Duschen. Melden: Security raeumt (Sirene),
   -- aber Landkreis-Strafe 25 EUR, Ruf -8, Beschwerde moeglich (30 %).
   -- Spielen: europaeisches Rad 0..36 - Rot/Schwarz 1:1 (18/37), Null 35:1
   -- (1/37). Gewinne heizen die Aggression an (Schwelle 60) -> Abwehr in
   -- 5 s (12 Taps). Abwehr verloren: 35 % Raub + 45 s beschmutzt (Duschen
   -- loescht, Arbeit langsamer). Keine Waffen in der Abwehr (feste C++-Regel).
-  roulette_intervall_sek = 150,
-  roulette_erster_sek = 90,
+  roulette_intervall_sek = 210,
+  roulette_erster_sek = 120,
   roulette_zeit_sek = 120,
   roulette_melde_strafe = 25,
   roulette_melde_ruf = -8,
@@ -160,7 +160,7 @@ CFG = {
   -- am Hallenmittelpunkt): Regeln erklaeren, Ruhe-/Musikzeiten
   -- festlegen, Holzstock-Zone abstecken. Nie ueber Modal/Synagoge/
   -- Beschwerden. Gewalt gegen Bewohner bleibt C++-geschuetzt.
-  tanz_event_intervall = 210,
+  tanz_event_intervall = 270,
   tanz_belohnung_geld = 12,
   tanz_belohnung_ruf = 3,
   -- Essence-App: Landkreis-Sterne aus der Bedarfs-Pyramide (Ruhe,
@@ -169,6 +169,21 @@ CFG = {
   -- 2.5 Ruf-Verlust und Landkreis-Strafe bei der Steuerpruefung.
   essence_bonus_ab = 4.2,
   essence_strafe_unter = 2.5,
+  -- Heim-Bulli-Umbau (Tankstelle/Werkstatt, je Stufe 0..3): Kofferraum
+  -- 3/5/7/10 Kisten (+15% Fuhrenbonus ab Lv2), Tank 100/130/170/220
+  -- (Verbrauch -25/-45/-60%), Motor-Tempo +18/+35/+52%.
+  bulli_kofferraum1 = 90,
+  bulli_kofferraum2 = 180,
+  bulli_kofferraum3 = 320,
+  bulli_tank1 = 75,
+  bulli_tank2 = 150,
+  bulli_tank3 = 280,
+  bulli_motor1 = 110,
+  bulli_motor2 = 220,
+  bulli_motor3 = 380,
+  -- Wetterzyklus KLAR/BEWOELKT/REGEN: Wechsel alle 240 Echtsekunden
+  -- (weich geblendet; Regen-Streifen nur draussen in der 2D-Anzeige).
+  wetter_wechsel_sek = 240,
 }
 
 -- Zehn spielbare Missionen (C++ trackt den Abschluss und zahlt die
@@ -325,6 +340,10 @@ function on_event(name, a, b)
     spiel_log("Lua: Roulette-Tisch abgebaut (Raum " .. tostring(a) .. ")")
   elseif name == "staff_hired" then
     spiel_log("Lua: Personal Nr. " .. tostring(a) .. " jetzt Stufe " .. tostring(b))
+  elseif name == "bulli_upgrade" then
+    spiel_log("Lua: Bulli-Umbau Nr. " .. tostring(a) .. " jetzt Stufe " .. tostring(b))
+  elseif name == "weather_change" then
+    spiel_log("Lua: Wetter Zustand " .. tostring(a) .. " (0=Klar 1=Wolken 2=Regen)")
   elseif name == "milestone" then
     spiel_log("Lua: Meilenstein Nr. " .. tostring(a) .. " freigeschaltet (" .. tostring(b) .. "/10, +5% dauerhaft)")
   elseif name == "dance_triggered" then

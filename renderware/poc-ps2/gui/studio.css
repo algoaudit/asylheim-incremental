@@ -107,3 +107,40 @@
   .luazeile { grid-template-columns: 1fr; gap: 4px; }
   .missionzeile { grid-template-columns: 1fr; }
 }
+
+/* Studio v5: Scratch-Regel-Baukasten + 3D-Inspektor */
+.vorlagenzeile { display: flex; gap: 8px; flex-wrap: wrap; margin: 10px 0 4px; }
+.blockkarte { border: 1px solid #45503f; border-left: 10px solid #f2a007;
+  border-radius: 12px; padding: 12px 14px; margin-top: 12px;
+  background: rgba(26,31,26,.9); box-shadow: 0 4px 18px rgba(0,0,0,.3); }
+.blockkarte.inaktiv { opacity: .55; }
+.blockkopf, .blockzeile, .aktionszeile { display: flex; gap: 8px; flex-wrap: wrap;
+  align-items: center; margin-top: 8px; }
+.blockkopf { margin-top: 0; }
+.blockchip { border-radius: 999px; padding: 3px 11px; font-size: 12px; font-weight: 700;
+  letter-spacing: .04em; color: #191510; white-space: nowrap; }
+.blockchip.ausloeser { background: #f2a007; }
+.blockchip.bedingung { background: #4c97ff; color: #fff; }
+.blockchip.aktion { background: #9966ff; color: #fff; }
+.blockkarte select, .blockkarte input[type="text"], .blockkarte input[type="number"] {
+  background: #101312; color: #ece7d9; border: 1px solid #45503f; border-radius: 6px;
+  padding: 7px 8px; font-size: 14px; }
+.blockkarte button { background: #232a23; color: #ece7d9; border: 1px solid #45503f;
+  border-radius: 6px; padding: 6px 10px; font-size: 13px; cursor: pointer; }
+.blockkarte button:hover { border-color: #d9a441; }
+.meshbox { border: 1px solid #45503f; border-radius: 12px; padding: 14px 16px;
+  margin-top: 16px; background: rgba(26,31,26,.88); }
+.meshbox h3 { margin: 0; font-size: 18px; color: #ece7d9;
+  font-family: "Red Hat Display", "Red Hat Text", system-ui, sans-serif; }
+#meshCanvas { width: 100%; height: auto; display: block; background: #191d18;
+  border: 1px solid #3c4636; border-radius: 8px; cursor: grab; touch-action: none; }
+#meshCanvas:active { cursor: grabbing; }
+#meshCanvas:focus-visible { outline: 2px solid #d9a441; outline-offset: 2px; }
+#selSnap { background: #101312; color: #ece7d9; border: 1px solid #45503f;
+  border-radius: 6px; padding: 6px 8px; font-size: 14px; }
+#btnUndo, #btnRedo, #btnExportSzene, #btnBlockNeu { background: #232a23; color: #ece7d9;
+  border: 1px solid #45503f; border-radius: 6px; padding: 8px 14px; font-size: 14px;
+  cursor: pointer; }
+#btnUndo:hover, #btnRedo:hover, #btnExportSzene:hover, #btnBlockNeu:hover { border-color: #d9a441; }
+#btnUndo:disabled, #btnRedo:disabled { opacity: .45; cursor: default; }
+#btnBlockSave { background: #9966ff; color: #fff; border-color: #9966ff; font-weight: 600; }

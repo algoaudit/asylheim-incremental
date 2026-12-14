@@ -62,6 +62,7 @@ static void voicePlay(int clip);    // Sprachbank-Clip 0..42 (de-DE)
 static void hideCpuBox(int idx); // Definition bei den NPC-Helfern (Vorab-Deklaration)
 static void addGeld(int amt);
 static void runIncrementalSelfTest(); // Definition unten          // Definition bei den Geldregeln unten
+static void runBulliWeatherSelfTest();  // Definition unten (Bulli-Umbau + Wetter)
 static bool spendMoney(int cost, const char *penName); // Definition bei den Geldregeln unten
 static void missionComplete(int idx);  // Definition bei den Geldregeln unten
 static void syncPrivAutoMesh();          // Privatauto sichtbar machen (Definition unten)
@@ -299,12 +300,16 @@ static void setFrameMatrix(Frame *frame, V3d right, V3d up, V3d at, V3d pos) {
     frame->transform(&m, COMBINEREPLACE);
 }
 
+// Bau-Versatz fuer die Portal-Dimensionen: Einrichtung der Dorf-Laeden
+// wird mit den vorhandenen Absolut-Koordinaten gebaut, aber um diesen
+// Versatz in die eigene Dimension geschoben (nur waehrend des Baus).
+static float gBuildOffX = 0.0f, gBuildOffY = 0.0f;
 // Adds a static box to the world. z0 is the bottom height.
 // pattern/colB: Oberseiten-Muster aus der GUI (0 = einfach, siehe CpuBox).
 static Frame *addBoxP(float x, float y, float z0, float w, float d, float h,
                       RGBA col, int pattern, RGBA colB) {
     {
-        float cen[3] = {x, y, z0 + h * 0.5f};
+        float cen[3] = {x + gBuildOffX, y + gBuildOffY, z0 + h * 0.5f};
         float ax0[3] = {1, 0, 0}, ax1[3] = {0, 1, 0}, ax2[3] = {0, 0, 1};
         int ci = appendCpuBox(cen, ax0, ax1, ax2, w * 0.5f, d * 0.5f, h * 0.5f, 0.0f, col);
         if (ci >= 0) { cpuBoxes[ci].pattern = pattern; cpuBoxes[ci].colB = colB; }
@@ -313,7 +318,7 @@ static Frame *addBoxP(float x, float y, float z0, float w, float d, float h,
     Frame *frame = Frame::create();
     V3d right = {1, 0, 0}, up = {0, 1, 0}, at = {0, 0, 1};
     // note: for a plain box the basis only needs to be orthonormal
-    V3d pos = {x, y, z0 + h * 0.5f};
+    V3d pos = {x + gBuildOffX, y + gBuildOffY, z0 + h * 0.5f};
     setFrameMatrix(frame, right, up, at, pos);
     Atomic *atomic = Atomic::create();
     atomic->setGeometry(geo, 0);
@@ -332,17 +337,17 @@ static Frame *addBox(float x, float y, float z0, float w, float d, float h, RGBA
 // absent segments). Web walls are low room dividers; in PS2 they
 // block movement except at the door gaps.
 struct WallCol { float minX, maxX, minY, maxY; };
-static WallCol wallCols[256];
+static WallCol wallCols[384];
 static int numWallCols = 0;
 static void addWallCol(float x, float y, float w, float d) {
     static bool wallWarned = false;
-    if (numWallCols >= 256) {
-        if (!wallWarned) { wallWarned = true; printf("WARN wallCols voll (256)\n"); fflush(stdout); }
+    if (numWallCols >= 384) {
+        if (!wallWarned) { wallWarned = true; printf("WARN wallCols voll (384)\n"); fflush(stdout); }
         return;
     }
     WallCol *c = &wallCols[numWallCols++];
-    c->minX = x - w * 0.5f; c->maxX = x + w * 0.5f;
-    c->minY = y - d * 0.5f; c->maxY = y + d * 0.5f;
+    c->minX = x + gBuildOffX - w * 0.5f; c->maxX = x + gBuildOffX + w * 0.5f;
+    c->minY = y + gBuildOffY - d * 0.5f; c->maxY = y + gBuildOffY + d * 0.5f;
 }
 static void addWallBoxP(float x, float y, float w, float d, float h, RGBA col,
                         int pattern, RGBA colB) {
@@ -611,6 +616,7 @@ static Frame *markerFrame = nil;
 static float playerX = 0.0f;
 static float playerY = -4.8f;
 static float playerYaw = 1.5708f;
+static float viewPitch = -0.03f; // Blickhoehe (vor computeCameraPos deklariert)
 // Yaw in [-PI, +PI] halten: langes Drehen zaehlt nicht endlos hoch
 // (sinf/cosf und Checkpoint-Werte bleiben klein und stabil).
 static float wrapYaw(float yaw) {
@@ -618,6 +624,38 @@ static float wrapYaw(float yaw) {
     while (yaw > kPi) yaw -= kTwoPi;
     while (yaw < -kPi) yaw += kTwoPi;
     return yaw;
+}
+
+// ---- GTA-Portal-Interiors (eigene Dimensionen, wie GTA: San Andreas) ----
+// Die vier Dorf-Laeden (Gebaeudeindex 0..3) und das Privathaus haus1 (4)
+// sind aussen geschlossene Fassaden mit leuchtendem Eingangsmarker. Wer
+// in den Marker laeuft, wird mit kurzem Schwarz-Uebergang in den
+// Innenraum der Dimension portiert (x = 400 + 60*i, y = 0), wo nur dieses
+// Gebaeude existiert. Der Ausgangsmarker an der Innentuer fuehrt exakt
+// vor dieselbe Tuer draussen in Hesepe zurueck.
+static int portalInterior = -1;     // -1 = Aussenwelt, sonst Gebaeudeindex 0..4
+static float portalFadeT = 0.0f;    // laufender Uebergang (0,7 s), 0 = keiner
+static int portalTarget = -2;       // -1 = nach draussen, 0..4 = hinein
+static bool portalSwapped = false;  // Teleport in der Schwarz-Phase schon gemacht
+static float portalCooldown = 0.0f; // Sperre gegen Ping-Pong am selben Marker
+static int portalStaffNpc = -1;     // Ladenpersonal in der Dimension (Index)
+static int portalMarkerCpu[5] = {-1, -1, -1, -1, -1}; // pulsierende Aussensaulen
+static const float kPortalOffX[5] = {400.0f, 460.0f, 520.0f, 580.0f, 640.0f};
+static float actionAnimT = 0.0f;    // Hand-Animation nach Kauf/Aufheben/Aktion
+static float portalDoorX(int bi) { return kVillageBuildings[bi].x; }
+static float portalDoorY(int bi) {
+    return kVillageBuildings[bi].y
+         + (kVillageBuildings[bi].tuerNord ? kVillageBuildings[bi].d * 0.5f
+                                           : -kVillageBuildings[bi].d * 0.5f);
+}
+// Spieler-Koordinaten zurueck in den Aussenwelt-Massstab (fuer die fest
+// verdrahteten Kaufpunkte der Laeden, waehrend man in der Dimension steht).
+static float portalEffX() {
+    return portalInterior >= 0 ? playerX - kPortalOffX[portalInterior] : playerX;
+}
+static float portalEffY() {
+    return portalInterior >= 0 ? playerY + kVillageBuildings[portalInterior].y
+                               : playerY;
 }
 
 // ---- NPCs, weapon rules, checkpoint, messages (PS2 rules layer) --
@@ -801,9 +839,9 @@ static const float kTagesY[6] = {-4.5f, 4.0f, 4.5f, 0.5f, 6.0f, -4.5f};
 // ---- weekly tax audit state (slow-start economy) -----------------
 // Werte sind Variablen: die Lua-Schicht (CFG in SCRIPTS.LUA) darf sie
 // beim Start ueberschreiben; die Regeln bleiben in C++ (siehe unten).
-static float kWeekSeconds = 360.0f;   // one game week (CFG: steuer_woche_sek)
-static float cfgDaySeconds = 1440.0f; // voller 24h-Tag: 60 Echtsekunden je Spielstunde (CFG: tag_dauer_sek)
-static float cfgGoalSeconds = 300.0f; // min. Verweildauer eines Ziels (CFG: ziel_dauer_sek)
+static float kWeekSeconds = 480.0f;   // one game week (CFG: steuer_woche_sek)
+static float cfgDaySeconds = 1800.0f; // voller 24h-Tag: 60 Echtsekunden je Spielstunde (CFG: tag_dauer_sek)
+static float cfgGoalSeconds = 360.0f; // min. Verweildauer eines Ziels (CFG: ziel_dauer_sek)
 static int kCaregiverHireCost = 30;
 static int kAssignCost = 5;           // papers wage per assignment
 static int cfgIncomePerResident = 2;  // slow-start income every 10 s
@@ -816,7 +854,7 @@ static int cfgComplaintAnzeigeCost = 30;
 static bool cfgBankCreditEnabled = true;
 static int cfgBankCreditLimit = 30;
 static const int kMaxCaregivers = 3;
-static float weekTimeLeft = 360.0f;
+static float weekTimeLeft = 480.0f;
 static int weekNumber = 1;
 static int geld = 60;                       // slow start, like the web game
 static int ruf = 70;                        // reputation 0..100
@@ -844,7 +882,7 @@ static int essenceResolved = 0, essenceIgnored = 0;
 static int tanzResolved = 0, tanzIgnored = 0;
 static float quietUntilClock = -1.0f; // Ruhezeiten (Spielsekunden, gameClock)
 static float musicUntilClock = -1.0f; // Musikzeiten (Spielsekunden, gameClock)
-static float cfgTanzIntervall = 210.0f;  // Lua CFG: tanz_event_intervall
+static float cfgTanzIntervall = 270.0f;  // Lua CFG: tanz_event_intervall
 static int cfgTanzGeld = 12;             // Lua CFG: tanz_belohnung_geld
 static int cfgTanzRuf = 3;               // Lua CFG: tanz_belohnung_ruf
 static float cfgEssenceBonusAb = 4.2f;   // Lua CFG: essence_bonus_ab
@@ -1032,7 +1070,7 @@ static bool pauseOpen = false;     // Pause-/Uebersichts-Panel (START)
 static int menuPage = 0;           // Hauptmenue-Seite (GS_MENU)
 static int menuSel = 0;            // Hauptlisten-Auswahl
 static int menuOptSel = 0;         // Optionen-Auswahl
-static bool thirdPerson = false;   // Kamera: 0 = 1st-Person, 1 = Schulter
+static bool thirdPerson = true;    // Kamera: 0 = 1st-Person, 1 = Schulter (GTA-Standard)
 static float stamina = 1.0f;       // Sprint-Ausdauer 0..1
 // ---- Privates Vermoegen (Haus/Auto Hesepe, Raub, Entzug, Seminar) --
 // privHausStufe 0=kein Haus 1=Bungalow 2=Einfamilienhaus 3=Villa.
@@ -1084,6 +1122,20 @@ static int tagesChannel = -1;               // laufender Stations-Kanal (-1 aus)
 static float tagesProg = 0.0f;              // 0..1
 static bool onboardMoved = false, onboardPapers = false, onboardVillage = false;
 static float synEventTimer = 0.0f;          // 90-s-Limit des Synagogen-Events
+// ---- Wetterzyklus (KLAR/BEWOELKT/REGEN, nur Licht + HUD-Regen) ----
+// Wechsel alle cfgWetterWechselSek (CFG wetter_wechsel_sek, Standard
+// 240 s); die Lichtfaktoren laufen weich auf das Ziel zu (updateWeather
+// weiter unten). Regen: 32 leichte 2D-Striche im HUD, nur draussen.
+static float cfgWetterWechselSek = 240.0f;
+static int weatherState = 0;              // 0 KLAR 1 BEWOELKT 2 REGEN
+static float weatherTimer = 0.0f;
+static float weatherDim = 1.0f;           // Tageslicht-Faktor (geglattet)
+static float weatherCool = 0.0f;          // Kaelte/Entsaettigung 0..1
+static float weatherGlowZusatz = 0.0f;    // Extra-Leuchten (Laternen/Fenster)
+static const char *kWeatherName[3] = {"KLAR", "BEWOELKT", "REGEN"};
+static const char *kWeatherBadge[3] = {"Klar", "Wolken", "Regen"};
+static int weatherNextFor(int s) { return (s + 1) % 3; }
+static int clampBulliLv(int v) { return v < 0 ? 0 : (v > 3 ? 3 : v); }
 // ---- Fahrbarer Heim-Bulli (MESH_CAR_VAN, Incremental-Lieferwagen) ----
 static float bulliX = -6.5f, bulliY = -15.5f, bulliYaw = 0.0f, bulliSpeed = 0.0f;
 static float bulliTank = 75.0f;
@@ -1092,9 +1144,35 @@ static bool drivingBulli = false;
 static float bulliSteer = 0.0f, bulliLook = 0.0f, bulliHornCd = 0.0f;
 static int bulliToggleGuard = 0;
 static int bulliLightCpu[4] = {-1, -1, -1, -1};
-static int bulliMaxLoad() {
-    int m = 3 + upBettenLv * 2 + upTempoLv + upBotLv + upQualLv;
-    return m > 9 ? 9 : m;
+// ---- Heim-Bulli-Umbau (Tankstelle/Werkstatt, je Stufe 0..3) -------
+// Kofferraum: Basis 3/5/7/10 Kisten plus Heim-Upgrades, Deckel 10.
+// Grosser Tank: Fuelle 100/130/170/220 und Verbrauch x1/0.75/0.55/0.40.
+// Motor-Turbo: Tempo x1/1.18/1.35/1.52, Gas x1/1.15/1.30/1.45 (dt-basiert).
+static int bulliCargoLv = 0, bulliTankLv = 0, bulliMotorLv = 0;
+static int bulliSel = 0;                  // Tankstellen-Wahl (DREIECK)
+static float bulliArmT = 0.0f;            // KREUZ kauft Umbau, solange dies laeuft
+static int cfgBulliCargoCost[3] = {90, 180, 320};
+static int cfgBulliTankCost[3] = {75, 150, 280};
+static int cfgBulliMotorCost[3] = {110, 220, 380};
+static const int kBulliCargoBase[4] = {3, 5, 7, 10};
+static const float kBulliTankMax[4] = {100.0f, 130.0f, 170.0f, 220.0f};
+static const float kBulliFuelMult[4] = {1.0f, 0.75f, 0.55f, 0.40f};
+static const float kBulliMotorTop[4] = {1.0f, 1.18f, 1.35f, 1.52f};
+static const float kBulliMotorAccel[4] = {1.0f, 1.15f, 1.30f, 1.45f};
+static int bulliCargoMaxForLv(int lv) {
+    int old = upBettenLv * 2 + upTempoLv + upBotLv + upQualLv;
+    int m = kBulliCargoBase[clampBulliLv(lv)] + old;
+    return m > 10 ? 10 : m;
+}
+static int bulliMaxLoad() { return bulliCargoMaxForLv(bulliCargoLv); }
+static float bulliTankMaxForLv(int lv) { return kBulliTankMax[clampBulliLv(lv)]; }
+static float bulliTankMax() { return bulliTankMaxForLv(bulliTankLv); }
+static float bulliFuelMultForLv(int lv) { return kBulliFuelMult[clampBulliLv(lv)]; }
+static float bulliMotorTopMultForLv(int lv) { return kBulliMotorTop[clampBulliLv(lv)]; }
+static float bulliTopSpeed() { return 11.0f * bulliMotorTopMultForLv(bulliMotorLv); }
+static float bulliFuelPercent() {
+    float mx = bulliTankMax();
+    return mx > 0.0f ? bulliTank * 100.0f / mx : 0.0f;
 }
 struct CheckpointState {
     float x, y, yaw;
@@ -1116,6 +1194,7 @@ struct CheckpointState {
     bool hasBroom, hasGarlic;
     float bulliX, bulliY, bulliYaw, bulliTank;
     int bulliCargo;
+    int bulliCargoLv, bulliTankLv, bulliMotorLv;
     int goalKind;
     int goalIdx;
     float goalTimeLeft;
@@ -1363,7 +1442,7 @@ static int synCalls = 0;
 static int kSynRewardGeld = 30;
 static int kSynRewardRuf = 3;
 static int kSynCallCost = 5;
-static float cfgSynRepeatDelay = 300.0f; // Sekunden bis zum naechsten Alarm (ruhig)
+static float cfgSynRepeatDelay = 360.0f; // Sekunden bis zum naechsten Alarm (ruhig)
 // ---- Group #6: Herr Eisencode Staatsbesuch (5-min-Countdown) ------
 // Chance 50 je Ausloesung, spaetestens nach zwei
 // Ausloesungen ohne Besuch). Innerhalb der Frist ohne Gewalt
@@ -1414,7 +1493,7 @@ static bool potatoHeld = false;
 // Telefon-Side-Event: Bewohner an der Anmeldung ruft an (Zustand hier
 // frueh, damit die Lua-CFG-Anwendung die Zeiten setzen kann).
 static float phoneNextAt = 60.0f;   // erster Anruf (Spielsekunden elapsed)
-static float phoneRepeatS = 240.0f; // Lua CFG telefon_wiederholung (ruhig)
+static float phoneRepeatS = 300.0f; // Lua CFG telefon_wiederholung (ruhig)
 static int phoneCalls = 0;
 
 // ---- illegales Roulette-Side-Event (Halle) --------------------------------
@@ -1427,8 +1506,8 @@ static int phoneCalls = 0;
 // Schwelle kommt es zur unbewaffneten Abwehr (5 s schnell tippen, keine
 // Waffe). Verliert man die Abwehr, wird man beraubt und beschmutzt
 // (langsamer arbeiten bis Duschen). Alle Werte aus der Lua-CFG.
-static float cfgRouletteInterval = 150.0f;   // Lua: roulette_intervall_sek
-static float cfgRouletteFirstAt = 90.0f;     // Lua: roulette_erster_sek
+static float cfgRouletteInterval = 210.0f;   // Lua: roulette_intervall_sek
+static float cfgRouletteFirstAt = 120.0f;     // Lua: roulette_erster_sek
 static float cfgRouletteZeitSek = 120.0f;    // Lua: roulette_zeit_sek (Tisch steht)
 static int cfgRouletteMeldeStrafe = 25;      // Lua: roulette_melde_strafe (EUR)
 static int cfgRouletteMeldeRuf = -8;         // Lua: roulette_melde_ruf
@@ -2695,6 +2774,103 @@ static bool villageKreditOffen() {
         if (strcmp(penalties[i].name, "KREDIT") == 0) return true;
     return false;
 }
+// ---- GTA-Portal: Marker draussen -> Dimension, Ausgangsmarker -> Tuer ----
+static int portalHintBi = -1; // -1 keins, 0..4 aussen am Marker, 100+bi innen am Ausgang
+static void portalShiftStaff(int bi, bool intoDim) {
+    const VillageBuilding *b = &kVillageBuildings[bi];
+    portalStaffNpc = -1;
+    if (b->npcKind < 0) return;
+    float dx = kPortalOffX[bi] - b->x, dy = 0.0f - b->y; // Ziel: Dimension (y=0)
+    if (!intoDim) { dx = -dx; dy = -dy; }
+    for (int i = 0; i < numNpcs; i++) {
+        if (npcs[i].kind != b->npcKind) continue;
+        npcs[i].curX += dx; npcs[i].curY += dy;
+        npcs[i].homeX += dx; npcs[i].homeY += dy;
+        portalStaffNpc = i;
+    }
+}
+static void portalSwap() { // Teleport in der Schwarz-Phase des Uebergangs
+    if (portalTarget >= 0) {
+        int bi = portalTarget;
+        const VillageBuilding *b = &kVillageBuildings[bi];
+        portalShiftStaff(bi, true);
+        portalInterior = bi;
+        playerX = kPortalOffX[bi];
+        playerY = (b->tuerNord ? b->d * 0.5f - 1.7f : -(b->d * 0.5f - 1.7f));
+        playerYaw = b->tuerNord ? -1.5708f : 1.5708f; // Blick in den Raum
+        viewPitch = 0.0f;
+        printf("portal enter building=%s interior=%d x=%.2f y=%.2f staff=%d\n",
+               b->id, bi, playerX, playerY, portalStaffNpc);
+    } else {
+        int bi = portalInterior;
+        if (bi < 0) return;
+        const VillageBuilding *b = &kVillageBuildings[bi];
+        portalShiftStaff(bi, false);
+        portalInterior = -1;
+        playerX = b->x; // exakt vor dieselbe Tuer draussen
+        playerY = portalDoorY(bi) + (b->tuerNord ? 2.3f : -2.3f);
+        playerYaw = b->tuerNord ? 1.5708f : -1.5708f; // Blick weg vom Gebaeude
+        viewPitch = 0.0f;
+        printf("portal exit building=%s door x=%.2f y=%.2f staff=%d\n",
+               b->id, playerX, playerY, portalStaffNpc);
+    }
+    fflush(stdout);
+    portalCooldown = 1.2f;
+    sfxPlay(5); // Schritt auf neuem Untergrund
+}
+static void portalEnterNow(int bi) {
+    const VillageBuilding *b = &kVillageBuildings[bi];
+    if (bi == 4 && privHausStufe < 1) { // Privathaus erst ab Stufe 1 betretbar
+        showMsg("PRIVATHAUS", "NOCH NICHT GEKAUFT", "KREUZ AN DER TUER = KAUFEN",
+                "DANACH IST DAS PORTAL OFFEN", 255, 190, 80, 2.5f, false);
+        printf("portal denied building=haus1 stufe=0 x=%.2f y=%.2f\n", playerX, playerY);
+        fflush(stdout);
+        audioTone(2);
+        portalCooldown = 2.5f;
+        return;
+    }
+    portalTarget = bi; portalFadeT = 0.7f; portalSwapped = false;
+    sfxPlay(12); audioTone(1); // Tuer + Portal-Schwung
+    printf("portal enter start building=%s\n", b->id); fflush(stdout);
+}
+static void updatePortal(float dt) {
+    if (portalCooldown > 0.0f) portalCooldown -= dt;
+    if (portalFadeT <= 0.0f) return;
+    portalFadeT -= dt;
+    if (!portalSwapped && portalFadeT <= 0.35f) { portalSwapped = true; portalSwap(); }
+    if (portalFadeT < 0.0f) portalFadeT = 0.0f;
+}
+static void portalTriggers() { // nach Bewegung+Kollision, vor den Interaktionen
+    portalHintBi = -1;
+    if (portalFadeT > 0.0f || drivingBulli) return;
+    bool free = portalCooldown <= 0.0f && paperChannelNpc < 0 && tagesChannel < 0
+             && seminarChannel < 0 && !potatoChannel && !comicActive
+             && !rouletteScuffleActive && !msgModal;
+    if (portalInterior < 0) {
+        for (int bi = 0; bi < 5; bi++) {
+            const VillageBuilding *b = &kVillageBuildings[bi];
+            float mx = b->x;
+            float my = portalDoorY(bi) + (b->tuerNord ? 1.05f : -1.05f);
+            float dx = playerX - mx, dy = playerY - my;
+            float d2 = dx * dx + dy * dy;
+            if (d2 < 4.84f) portalHintBi = bi;
+            if (free && d2 < 1.32f) { portalEnterNow(bi); return; }
+        }
+    } else {
+        int bi = portalInterior;
+        const VillageBuilding *b = &kVillageBuildings[bi];
+        float mx = kPortalOffX[bi];
+        float my = (b->tuerNord ? b->d * 0.5f - 0.55f : -(b->d * 0.5f - 0.55f));
+        float dx = playerX - mx, dy = playerY - my;
+        float d2 = dx * dx + dy * dy;
+        if (d2 < 4.84f) portalHintBi = 100 + bi;
+        if (free && d2 < 1.10f) {
+            portalTarget = -1; portalFadeT = 0.7f; portalSwapped = false;
+            sfxPlay(12); audioTone(1);
+            printf("portal exit start building=%s\n", b->id); fflush(stdout);
+        }
+    }
+}
 static void villageTalk(int typ) {
     if (typ < 0 || typ > 3) return;
     int talkLine = villageTalkIdx[typ] % 3;
@@ -2739,6 +2915,7 @@ static void villageBuy(int typ, int sub) {
                cfgBankKredit, cfgBankKreditStrafe, geld, first ? 1 : 0);
         luaEvent("village_bank", cfgBankKredit, geld);
         audioTone(1);
+        actionAnimT = 0.35f; // Hand zum Kassieren heben
         return;
     }
     if (typ != 1) sub = 0;
@@ -2780,6 +2957,7 @@ static void villageBuy(int typ, int sub) {
            stockWerkzeug, stockSprit, first ? 1 : 0);
     luaEvent("village_buy", typ, price);
     audioTone(1);
+    actionAnimT = 0.35f; // Hand zum Bezahlen heben
 }
 // ---- Waffen-Slots: Wechsel, Baumarkt-Kauf und Nahkampf-Schwung ----
 // Nur Slot 3 (Pistole) schiesst und bleibt voll an die Schutzregeln
@@ -2811,6 +2989,7 @@ static void equipWeaponSlot(int slot) {
     fflush(stdout);
     luaEvent("weapon_slot", slot, playerAmmo);
     audioTone(1);
+    actionAnimT = 0.35f; // Waffe in die Hand nehmen
 }
 static void cycleWeaponSlot() {
     for (int step = 1; step <= 4; step++) {
@@ -3104,6 +3283,7 @@ static void homeAction(int sel) {
                    cost, geld, privWohlstand());
             luaEvent("home_action", 3, geld);
             audioTone(1);
+            actionAnimT = 0.35f; // Werkzeug in die Hand
             return;
         }
         buyPrivHausTier();
@@ -3146,6 +3326,7 @@ static void homeAction(int sel) {
     }
     luaEvent("home_action", sel, geld);
     audioTone(1);
+    actionAnimT = 0.35f; // Schlafen/Essen/Duschen mit Hand
 }
 static void refreshHomeMenuLines() {
     if (msgCount < 4) msgCount = 4;
@@ -3296,6 +3477,7 @@ static void buySupply(int kind) {
            kind, cost, (double)entzugTimer, geld);
     luaEvent("supply_buy", kind, geld);
     audioTone(1);
+    actionAnimT = 0.35f; // Packung entgegennehmen
 }
 static void seminarEnroll() {
     if (stressStatus <= 0) {
@@ -3411,7 +3593,10 @@ static void updateSeminarChannel(float dt, int circlePressed) {
         seminarProg = 0.0f;
         return;
     }
-    seminarProg += dt * speedFactor() * withdrawalFactor() / 1.2f;
+    seminarProg += dt * speedFactor() * withdrawalFactor() / 1.6f;
+    static float seminarTickT = 0.0f;
+    seminarTickT -= dt;
+    if (seminarTickT <= 0.0f) { seminarTickT = 0.3f; audioTone(0); }
     if (seminarProg >= 1.0f) {
         seminarChannel = -1;
         seminarProg = 0.0f;
@@ -3738,15 +3923,15 @@ static void invUseItem(int idx) {
         snprintf(l2, sizeof(l2), "+8 RUF - NOCH %d", invCount[idx]);
         break;
     case INV_BENZIN:
-        if (bulliTank > 99.0f) {
+        if (bulliTank >= bulliTankMax() - 1.0f) {
             used = false;
             snprintf(l2, sizeof(l2), "TANK SCHON VOLL");
         } else {
             invCount[idx]--;
             bulliTank += 50.0f;
-            if (bulliTank > 100.0f) bulliTank = 100.0f;
+            if (bulliTank > bulliTankMax()) bulliTank = bulliTankMax();
             snprintf(l2, sizeof(l2), "TANK %d%% - NOCH %d",
-                     (int)(bulliTank + 0.5f), invCount[idx]);
+                     (int)(bulliFuelPercent() + 0.5f), invCount[idx]);
         }
         break;
     case INV_PUTZ: {
@@ -3947,6 +4132,9 @@ static void updateTaxSystems(float dt) {
         if (r->paperStatus == PAPER_DONE) paperChannelNpc = -1;
         else {
             r->paperProg += dt * paperWorkRate(false) * withdrawalFactor();
+            static float paperTickT = 0.0f; // Papier-Tick, nur fuer den Spieler-Kanal
+            paperTickT -= dt;
+            if (paperTickT <= 0.0f) { paperTickT = 0.28f; audioTone(0); }
             if (r->paperProg >= 100.0f) {
                 completePaper(paperChannelNpc, true);
                 paperChannelNpc = -1;
@@ -3979,11 +4167,11 @@ static void updateTaxSystems(float dt) {
         if (n->errIn <= 0.0f) {
             // Erste Beschwerde fruehestens nach 120 s oder nach der ersten
             // erledigten Papierarbeit - und nie waehrend eines Kanals.
-            // Ruhige Verteilung: hoechstens eine neue Beschwerde je 30 s,
+            // Ruhige Verteilung: hoechstens eine neue Beschwerde je 45 s,
             // danach 75-120 s Ruhe je Bewohner (Qualitaet verlaengert).
             bool tooEarly = complaintCount == 0 && !firstPaperDone
                          && gameClock < 120.0f;
-            bool tooClose = gameClock - lastComplaintAt < 30.0f;
+            bool tooClose = gameClock - lastComplaintAt < 45.0f;
             if (!hasCare && complaintCount < 6 && paperChannelNpc < 0
                 && tagesChannel < 0 && !tooEarly && !tooClose) {
                 bool anz = n->complaintsWeek > 0;
@@ -4113,7 +4301,14 @@ static void syncPrivAutoMesh() {
     }
 }
 static void saveCheckpoint() {
-    checkpoint.x = playerX; checkpoint.y = playerY; checkpoint.yaw = playerYaw;
+    if (portalInterior >= 0) { // Stand in der Dimension: draussen vor der Tuer sichern
+        checkpoint.x = kVillageBuildings[portalInterior].x;
+        checkpoint.y = portalDoorY(portalInterior)
+                     + (kVillageBuildings[portalInterior].tuerNord ? 2.3f : -2.3f);
+        checkpoint.yaw = kVillageBuildings[portalInterior].tuerNord ? 1.5708f : -1.5708f;
+    } else {
+        checkpoint.x = playerX; checkpoint.y = playerY; checkpoint.yaw = playerYaw;
+    }
     checkpoint.hasWeapon = playerHasWeapon;
     checkpoint.ammo = playerAmmo;
     for (int i = 0; i < kMaxNpcs; i++) {
@@ -4144,6 +4339,9 @@ static void saveCheckpoint() {
     checkpoint.bulliX = bulliX; checkpoint.bulliY = bulliY;
     checkpoint.bulliYaw = bulliYaw; checkpoint.bulliTank = bulliTank;
     checkpoint.bulliCargo = bulliCargo;
+    checkpoint.bulliCargoLv = bulliCargoLv;
+    checkpoint.bulliTankLv = bulliTankLv;
+    checkpoint.bulliMotorLv = bulliMotorLv;
     checkpoint.goalKind = goalKind;
     checkpoint.goalIdx = goalIdx;
     checkpoint.goalTimeLeft = goalTimeLeft;
@@ -4202,6 +4400,9 @@ static void saveCheckpoint() {
 }
 
 static void loadCheckpoint() {
+    if (portalInterior >= 0) portalShiftStaff(portalInterior, false);
+    portalInterior = -1; portalFadeT = 0.0f; portalTarget = -2;
+    portalSwapped = false; portalCooldown = 0.0f; portalStaffNpc = -1; portalHintBi = -1;
     playerX = checkpoint.x; playerY = checkpoint.y; playerYaw = wrapYaw(checkpoint.yaw);
     playerHasWeapon = checkpoint.hasWeapon;
     playerAmmo = checkpoint.ammo;
@@ -4259,6 +4460,13 @@ static void loadCheckpoint() {
     bulliX = checkpoint.bulliX; bulliY = checkpoint.bulliY;
     bulliYaw = wrapYaw(checkpoint.bulliYaw); bulliTank = checkpoint.bulliTank;
     bulliCargo = checkpoint.bulliCargo;
+    bulliCargoLv = clampBulliLv(checkpoint.bulliCargoLv);
+    bulliTankLv = clampBulliLv(checkpoint.bulliTankLv);
+    bulliMotorLv = clampBulliLv(checkpoint.bulliMotorLv);
+    if (bulliTank > bulliTankMax()) bulliTank = bulliTankMax();
+    if (bulliTank < 0.0f) bulliTank = 0.0f;
+    if (bulliCargo > bulliMaxLoad()) bulliCargo = bulliMaxLoad();
+    if (bulliCargo < 0) bulliCargo = 0;
     goalKind = checkpoint.goalKind;
     goalIdx = checkpoint.goalIdx;
     goalTimeLeft = checkpoint.goalTimeLeft > 0.0f
@@ -4287,7 +4495,7 @@ static void loadCheckpoint() {
         optVolMusic = 100;
         optVolSfx = 100;
         optVoiceOn = 1;
-        thirdPerson = false;
+        thirdPerson = true; // GTA-Schulterkamera als Standard
     }
     for (int i = 0; i < 4; i++) {
         staffLv[i] = checkpoint.staffLv[i];
@@ -4481,8 +4689,9 @@ static float walkPhase = 0.0f;
 static float swingAmp = 0.0f;
 // First person view pitch (playerYaw doubles as view yaw). The
 // right stick Y axis tilts the view (up = look up); the clamp stops
-// the view from flipping over. Positive pitch looks up.
-static float viewPitch = -0.03f;
+// the view from flipping up. Positive pitch looks up.
+// (viewPitch itself is declared near playerX above so the portal
+// transition can reset it.)
 static const float kPitchMax = 1.25f; // ~72 degrees each way
 
 // Kamera je nach Modus: 1st-Person am Auge (mit Lauf-Wippen) oder
@@ -4604,6 +4813,10 @@ static void poseViewModels(const float eye[3], const float tgt[3], float elapsed
 
     float bobU = sinf(walkPhase * 2.0f) * 0.008f * swingAmp;
     float bobR = cosf(walkPhase) * 0.007f * swingAmp;
+    if (paperChannelNpc >= 0 || tagesChannel >= 0 || potatoChannel || seminarChannel >= 0) {
+        bobU += sinf(elapsed * 7.0f) * 0.012f; // Arbeits-Hueftschwung am Kanal
+        bobR += cosf(elapsed * 9.0f) * 0.008f;
+    }
     float swayU = sinf(elapsed * 1.4f) * 0.0028f;
     float swayR = sinf(elapsed * 0.95f) * 0.0022f;
     float swingP = 0.0f;
@@ -4612,6 +4825,13 @@ static void poseViewModels(const float eye[3], const float tgt[3], float elapsed
         if (swingP < 0.0f) swingP = 0.0f;
         if (swingP > 1.0f) swingP = 1.0f;
         swingP = sinf(swingP * 3.14159265f);
+    }
+    if (actionAnimT > 0.0f) { // kurze Aktions-Animation (Kauf/Aufheben/Ausrüsten)
+        float actP = 1.0f - actionAnimT / 0.35f;
+        if (actP < 0.0f) actP = 0.0f;
+        if (actP > 1.0f) actP = 1.0f;
+        actP = sinf(actP * 3.14159265f);
+        if (actP * 0.85f > swingP) swingP = actP * 0.85f;
     }
     float rec = 0.0f;
     if (vmRecoilT > 0.0f) {
@@ -4630,7 +4850,14 @@ static void poseViewModels(const float eye[3], const float tgt[3], float elapsed
     // Sichtfeld in der Mitte komplett frei bleiben.
     float rF = 0.64f + aim * 0.04f + swingP * 0.16f - rec * 0.055f;
     float rR = 0.255f - aim * 0.145f + bobR + swayR - swingP * 0.075f;
-    float rU = -0.255f + aim * 0.095f + bobU + swayU + swingP * 0.065f + rec * 0.025f;
+    float relDip = 0.0f; // Nachlade-Senken der Waffe waehrend reloadTimer laeuft
+    if (reloading) {
+        float rp2 = 1.0f - reloadTimer / 1.4f;
+        if (rp2 < 0.0f) rp2 = 0.0f;
+        if (rp2 > 1.0f) rp2 = 1.0f;
+        relDip = -sinf(rp2 * 3.14159265f) * 0.07f;
+    }
+    float rU = -0.255f + aim * 0.095f + bobU + swayU + swingP * 0.065f + rec * 0.025f + relDip;
 
     float lF = 0.63f + aim * 0.03f - swingP * 0.02f;
     float lR = -0.265f + aim * 0.325f - bobR * 0.7f - swayR;
@@ -4802,6 +5029,15 @@ static void buildVillageBuilding(const VillageBuilding *b) {
     RGBA sign = makeColor(b->sr, b->sg, b->sb);
     RGBA wood = makeColor(118, 90, 58);
     float x = b->x, y = b->y, w = b->w, d = b->d;
+    // GTA-Portal: begehbare Laeden (Typ 0..3) sind aussen geschlossene
+    // Fassaden; ihr Innenraum lebt in der eigenen Dimension (Karte unten).
+    float intX = x, intY = y, offDX = 0.0f, offDY = 0.0f;
+    int portalBi = -1;
+    if (b->typ < 4) {
+        portalBi = (int)(b - kVillageBuildings);
+        intX = kPortalOffX[portalBi]; intY = 0.0f;
+        offDX = intX - x; offDY = intY - y;
+    }
     if (b->typ == 4) { // Wohnhaus-Kulisse: echtes 3D-Haus (A/B im Wechsel)
         static int houseIdx = 0;
         int hm = (houseIdx++ % 2 == 0) ? MESH_HOUSE_A : MESH_HOUSE_B;
@@ -4836,6 +5072,49 @@ static void buildVillageBuilding(const VillageBuilding *b) {
             addBox(x - 1.7f, y + d * 0.5f + 0.07f, 0, 0.12f, 0.12f, 1.9f, makeColor(92, 96, 100));
             addBox(x + 1.7f, y + d * 0.5f + 0.07f, 0, 0.12f, 0.12f, 1.9f, makeColor(92, 96, 100));
         }
+        if (strcmp(b->id, "kirche") && strcmp(b->id, "schule")
+            && strcmp(b->id, "bahnhof")) { // warme Fenster zur Strasse (GTA-Abendlook)
+            float fy3 = y + (b->tuerNord ? d * 0.5f + 0.07f : -d * 0.5f - 0.07f);
+            addGlowBox(x - w * 0.28f, fy3, 0.75f, 0.95f, 0.08f, 1.05f, makeColor(255, 196, 105));
+            addGlowBox(x + w * 0.28f, fy3, 0.75f, 0.95f, 0.08f, 1.05f, makeColor(255, 196, 105));
+        }
+        if (!strcmp(b->id, "haus1")) { // Privathaus: GTA-Portal in die eigene Dimension
+            float mx3 = x, my3 = y + d * 0.5f + 1.05f; // Haustuer zeigt nach Norden
+            addGlowBox(mx3, my3, 0.01f, 1.7f, 1.7f, 0.06f, makeColor(255, 105, 180));
+            addGlowBox(mx3, my3, 0.07f, 0.55f, 0.55f, 1.05f, makeColor(255, 105, 180));
+            addGlowBox(mx3, my3, 0.0f, 0.4f, 0.4f, 2.3f, makeColor(255, 160, 210));
+            portalMarkerCpu[4] = lastCpuBoxIdx;
+            float ix = kPortalOffX[4], iy = 0.0f, iw = 10.0f, id2 = 8.0f, ih2 = 2.6f;
+            RGBA iwall = makeColor(222, 210, 192), iwallB = makeColor(196, 182, 160);
+            addBoxPTex(ix, iy, -0.06f, iw, id2, 0.08f, makeColor(168, 150, 118), 3,
+                       makeColor(134, 122, 102), TEX_WOOD, -1); // Holzboden
+            addBox(ix, iy, -0.30f, 46.0f, 46.0f, 0.10f, makeColor(38, 40, 44)); // Dimensions-Boden
+            addWallBoxPTex(ix - 2.95f, iy + 4.0f, 4.1f, 0.35f, ih2, iwall, 7, iwallB, TEX_PLASTER);
+            addWallBoxPTex(ix + 2.95f, iy + 4.0f, 4.1f, 0.35f, ih2, iwall, 7, iwallB, TEX_PLASTER);
+            addWallBoxPTex(ix, iy - 4.0f, iw, 0.35f, ih2, iwall, 7, iwallB, TEX_PLASTER);
+            addWallBoxPTex(ix - 5.0f, iy, 0.35f, id2, ih2, iwall, 7, iwallB, TEX_PLASTER);
+            addWallBoxPTex(ix + 5.0f, iy, 0.35f, id2, ih2, iwall, 7, iwallB, TEX_PLASTER);
+            addBox(ix, iy, ih2, iw + 0.2f, id2 + 0.2f, 0.15f, makeColor(200, 192, 172)); // Decke
+            addGlowBox(ix, iy, ih2 - 0.22f, 1.8f, 0.6f, 0.10f, makeColor(255, 214, 140)); // Deckenlicht
+            addGlowBox(ix, iy + 3.15f, 0.01f, 1.6f, 1.2f, 0.06f, makeColor(255, 105, 180)); // Ausgang
+            addGlowBox(ix, iy + 3.15f, 0.0f, 0.45f, 0.45f, 2.2f, makeColor(255, 160, 210));
+            // Einrichtung: Bett, Tisch, Sofa, Kuechenzeile, Duschecke, Teppich
+            addMeshInst(MESH_BED, ix - 3.4f, iy - 2.6f, 0.0f, 0.0f, 1.35f, 1.08f, 0.85f, 140, 130, 150, 30.0f);
+            addCollisionBox(ix - 3.4f, iy - 2.6f, 2.2f, 1.6f);
+            addMeshInst(MESH_TABLE, ix + 0.4f, iy - 1.2f, 0.0f, 0.0f, 1.3f, 1.3f, 1.2f, 175, 160, 135, 30.0f);
+            addCollisionBox(ix + 0.4f, iy - 1.2f, 1.8f, 1.4f);
+            addBox(ix + 2.8f, iy - 2.8f, 0.0f, 2.4f, 0.9f, 0.55f, makeColor(96, 110, 140)); // Sofa
+            addBox(ix + 2.8f, iy - 3.3f, 0.0f, 2.4f, 0.3f, 0.9f, makeColor(84, 98, 126));
+            addCollisionBox(ix + 2.8f, iy - 2.9f, 2.5f, 1.3f);
+            addBoxTex(ix + 3.6f, iy + 0.8f, 0.0f, 0.8f, 3.2f, 1.0f, makeColor(178, 58, 46), -1, TEX_WOOD); // Kuechenzeile
+            addCollisionBox(ix + 3.6f, iy + 0.8f, 1.0f, 3.3f);
+            addBox(ix - 3.8f, iy + 0.6f, 0.0f, 1.6f, 1.6f, 0.06f, makeColor(150, 185, 190)); // Dusche
+            addGlowBox(ix - 3.8f, iy + 0.6f, 1.5f, 1.6f, 0.1f, 0.5f, makeColor(255, 214, 140));
+            addCollisionBox(ix - 3.8f, iy + 1.3f, 1.7f, 0.3f);
+            addBox(ix, iy - 0.6f, 0.02f, 3.4f, 2.2f, 0.05f, makeColor(150, 92, 70)); // Teppich
+            addMeshInst(MESH_POT, ix - 1.4f, iy + 2.2f, 0.0f, 0.0f, 2.0f, 2.0f, 1.6f, 150, 170, 130, 30.0f);
+            addMeshInst(MESH_LAMP_FLOOR, ix + 1.8f, iy - 2.2f, 0.0f, 0.0f, 1.1f, 1.1f, 1.05f, 200, 190, 160, 30.0f);
+        }
         return;
     }
     if (b->typ == 6) { // Dorfplatz: Kopfsteinplatte, Brunnen, Baenke, Baum
@@ -4867,23 +5146,33 @@ static void buildVillageBuilding(const VillageBuilding *b) {
     static const RGBA kFloorColsB[4] = {{120, 124, 118}, {134, 122, 102},
                                         {150, 148, 130}, {136, 132, 120}};
     static const int kFloorTex[4] = {TEX_FLOOR_TILE, TEX_WOOD, TEX_STONE, TEX_STONE};
-    addBoxPTex(x, y, -0.06f, w, d, 0.08f, kFloorCols[b->typ], kFloorPat[b->typ], kFloorColsB[b->typ], kFloorTex[b->typ], -1); // Boden: CC0-Bild
+    addBoxPTex(intX, intY, -0.06f, w, d, 0.08f, kFloorCols[b->typ], kFloorPat[b->typ], kFloorColsB[b->typ], kFloorTex[b->typ], -1); // Boden: CC0-Bild (in der Dimension)
     const float wh = 1.5f, wt = 0.35f, gap = 1.8f;
     float doorY = b->tuerNord ? y + d * 0.5f : y - d * 0.5f;
     float otherY = b->tuerNord ? y - d * 0.5f : y + d * 0.5f;
-    float seg = (w - gap) * 0.5f;
     RGBA wallB = makeColor(b->wr * 82 / 100, b->wg * 82 / 100, b->wb * 82 / 100);
-    addWallBoxPTex(x - gap * 0.5f - seg * 0.5f, doorY, seg, wt, wh, wall, 7, wallB, TEX_BRICK);
-    addWallBoxPTex(x + gap * 0.5f + seg * 0.5f, doorY, seg, wt, wh, wall, 7, wallB, TEX_BRICK);
+    addWallBoxPTex(x, doorY, w, wt, wh, wall, 7, wallB, TEX_BRICK); // geschlossene GTA-Fassade (Einlass nur per Portalmarker)
     addWallBoxPTex(x, otherY, w, wt, wh, wall, 7, wallB, TEX_BRICK);
     addWallBoxPTex(x - w * 0.5f, y, wt, d, wh, wall, 7, wallB, TEX_BRICK);
     addWallBoxPTex(x + w * 0.5f, y, wt, d, wh, wall, 7, wallB, TEX_BRICK);
     addBox(x, doorY, wh, gap + 0.2f, wt, 0.35f, sign); // Sturz in Funktionsfarbe
     float outOff = b->tuerNord ? 0.16f : -0.16f;
-    float inOff = b->tuerNord ? -0.32f : 0.32f;
     addBoxPTex(x, doorY + outOff, wh + 0.35f, w * 0.55f, 0.1f, 0.4f, sign, 6,
             makeColor(b->sr * 80 / 100, b->sg * 80 / 100, b->sb * 80 / 100), -1, -1); // Schildband: Farbe (Atlas-Quad folgt)
     addBox(x, doorY + outOff, wh + 0.28f, w * 0.55f + 0.2f, 0.14f, 0.07f, makeColor(216, 178, 92)); // Goldleiste
+    {   // Tuerblatt mit Glas + Griff, Sockelbaender, Portal-Saeule davor.
+        float foB2 = b->tuerNord ? 1.0f : -1.0f;
+        addBox(x, doorY + foB2 * 0.20f, 0.0f, 1.7f, 0.09f, 1.85f, makeColor(58, 48, 38));
+        addGlowBox(x, doorY + foB2 * 0.26f, 1.12f, 0.9f, 0.07f, 0.55f, makeColor(255, 196, 105));
+        addBox(x + 0.62f, doorY + foB2 * 0.28f, 0.95f, 0.10f, 0.10f, 0.10f, makeColor(216, 178, 92));
+        addBox(x - w * 0.27f, doorY + foB2 * 0.20f, 0.0f, w * 0.44f, 0.08f, 0.30f, makeColor(88, 82, 74));
+        addBox(x + w * 0.27f, doorY + foB2 * 0.20f, 0.0f, w * 0.44f, 0.08f, 0.30f, makeColor(88, 82, 74));
+        float pmx = x, pmy = doorY + foB2 * 1.05f;
+        addGlowBox(pmx, pmy, 0.01f, 1.7f, 1.7f, 0.06f, makeColor(255, 105, 180)); // Portalring
+        addGlowBox(pmx, pmy, 0.07f, 0.55f, 0.55f, 1.05f, makeColor(255, 105, 180));
+        addGlowBox(pmx, pmy, 0.0f, 0.4f, 0.4f, 2.3f, makeColor(255, 160, 210)); // Saeule (pulsiert)
+        if (portalBi >= 0) portalMarkerCpu[portalBi] = lastCpuBoxIdx;
+    }
     // Gestuftes Satteldach auf den Waenden (drei Platten + First) mit
     // Giebelstufen vorn und Wandabschluss hinten; Dachbild wie Haeuser.
     {
@@ -4948,8 +5237,30 @@ static void buildVillageBuilding(const VillageBuilding *b) {
         addBoxTex(plaqX, plaqY, 0.12f, 4.4f, 0.07f, 1.26f,
                   makeColor(255, 255, 255), -1, TEX_WAND);
     }
-    addBoxPTex(x - gap * 0.5f - 0.32f, doorY + inOff, 0, 0.55f, 0.08f, 1.45f, wood, 3, makeColor(92, 70, 44), -1, TEX_WOOD);
-    addBoxPTex(x + gap * 0.5f + 0.32f, doorY + inOff, 0, 0.55f, 0.08f, 1.45f, wood, 3, makeColor(92, 70, 44), -1, TEX_WOOD);
+    {   // Innenraum in der eigenen Dimension: nur dieses Gebaeude existiert
+        // dort (Putzwaende mit Tuergapfen am Ausgangsmarker, Decke, Licht).
+        const float ih = 3.0f, ith = 0.35f, igap = 1.8f;
+        float idoorY = intY + (b->tuerNord ? d * 0.5f : -d * 0.5f);
+        float iotherY = intY + (b->tuerNord ? -d * 0.5f : d * 0.5f);
+        float iseg = (w - igap) * 0.5f;
+        RGBA iwallB2 = makeColor(b->wr * 88 / 100, b->wg * 88 / 100, b->wb * 88 / 100);
+        addWallBoxPTex(intX - igap * 0.5f - iseg * 0.5f, idoorY, iseg, ith, ih, wall, 7, iwallB2, TEX_PLASTER);
+        addWallBoxPTex(intX + igap * 0.5f + iseg * 0.5f, idoorY, iseg, ith, ih, wall, 7, iwallB2, TEX_PLASTER);
+        addWallBoxPTex(intX, iotherY, w, ith, ih, wall, 7, iwallB2, TEX_PLASTER);
+        addWallBoxPTex(intX - w * 0.5f, intY, ith, d, ih, wall, 7, iwallB2, TEX_PLASTER);
+        addWallBoxPTex(intX + w * 0.5f, intY, ith, d, ih, wall, 7, iwallB2, TEX_PLASTER);
+        addBox(intX, intY, -0.30f, 46.0f, 46.0f, 0.10f, makeColor(38, 40, 44)); // Dimensions-Boden
+        addBox(intX, intY, ih, w + 0.2f, d + 0.2f, 0.15f, makeColor(198, 190, 172)); // Decke
+        addGlowBox(intX - w * 0.25f, intY, ih - 0.20f, 1.7f, 0.55f, 0.10f, makeColor(255, 214, 140));
+        addGlowBox(intX + w * 0.25f, intY, ih - 0.20f, 1.7f, 0.55f, 0.10f, makeColor(255, 214, 140));
+        float emy = idoorY + (b->tuerNord ? -0.85f : 0.85f); // Ausgangsmarker innen
+        addGlowBox(intX, emy, 0.01f, 1.6f, 1.1f, 0.06f, makeColor(255, 105, 180));
+        addGlowBox(intX, emy, 0.0f, 0.45f, 0.45f, 2.2f, makeColor(255, 160, 210));
+        float picOff = b->tuerNord ? 0.22f : -0.22f; // Bilder an der Rueckwand
+        addBox(intX - w * 0.30f, iotherY + picOff, 1.2f, 1.8f, 0.08f, 1.1f, makeColor(150, 92, 70));
+        addBox(intX + w * 0.30f, iotherY + picOff, 1.2f, 1.8f, 0.08f, 1.1f, makeColor(61, 107, 122));
+    }
+    gBuildOffX = offDX; gBuildOffY = offDY; // Einrichtung unten steht in der Dimension
     if (b->typ == 0) { // Bank: kurze Theke mit Durchgang in der Mitte
         addBoxTex(-22.0f, -41.6f, 0, 4.6f, 1.0f, 1.0f, makeColor(58, 64, 78), -1, TEX_WOOD);
         addBoxTex(-16.0f, -41.6f, 0, 4.6f, 1.0f, 1.0f, makeColor(58, 64, 78), -1, TEX_WOOD);
@@ -4990,6 +5301,7 @@ static void buildVillageBuilding(const VillageBuilding *b) {
         addBox(16.6f, -23.8f, 0.9f, 0.7f, 0.45f, 0.45f, goodsC[1]);
         addBox(18.0f, -23.8f, 0.9f, 0.7f, 0.45f, 0.45f, goodsC[2]);
         addCollisionBox(17.2f, -23.8f, 2.8f, 0.8f);
+        gBuildOffX = 0.0f; gBuildOffY = 0.0f; // Tankstellen-Vorplatz bleibt aussen
         // Vorplatz, Saeulen, Dach, zwei Zapfsaeulen, Preisschild, Auto.
         addBoxPTex(20, -28.6f, -0.04f, 13.0f, 3.2f, 0.06f, makeColor(150, 148, 142), 4, makeColor(124, 122, 116), TEX_STONE, -1); // Vorplatz: Kopfstein-CC0, +0,4 m zum korrigierten Gebaeude
         static const float pil[4][2] = {{16.5f, -27.8f}, {23.5f, -27.8f}, {16.5f, -30.2f}, {23.5f, -30.2f}};
@@ -5015,6 +5327,7 @@ static void buildVillageBuilding(const VillageBuilding *b) {
         makeCar(20.0f, -29.0f, makeColor(105, 115, 135)); // zwischen den Zapfsaeulen
         addCollisionBox(20.0f, -29.0f, 2.1f, 1.2f);
     }
+    gBuildOffX = 0.0f; gBuildOffY = 0.0f;
 }
 static void buildVillage() {
     RGBA asphalt = makeColor(95, 95, 98);
@@ -5412,6 +5725,10 @@ static void buildRoom() {
     addBox(0, -8.42f, 1.55f, 4.4f, 0.12f, 1.15f, makeColor(238, 232, 214));
     addBox(-1.55f, -8.52f, 1.78f, 0.66f, 0.06f, 0.78f, makeColor(178, 34, 34));
     addSignQuad(SIGN_ASYLHEIM_HESEPE, 0.0f, -8.55f, 2.12f, 4.4f, 0.9f, -1.5708f);
+    // GTA-Eingangsmarker an der Hallentuer (die Halle selbst ist der
+    // physische Hauptraum: Stationen und Bewohner sind dort verankert).
+    addGlowBox(0.0f, -9.55f, 0.01f, 1.7f, 1.3f, 0.06f, makeColor(255, 105, 180));
+    addGlowBox(0.0f, -9.55f, 0.0f, 0.45f, 0.45f, 2.2f, makeColor(255, 160, 210));
 
     // Eingang: offene Tuerfluegel flach an der Wand innen (keine Kollision).
     addBoxPTex(-1.95f, -7.95f, 0, 0.5f, 0.08f, 2.0f, woodCol, 3, woodColB, -1, TEX_WOOD);
@@ -5783,6 +6100,9 @@ static void buildRoom() {
     // Dorfwelt Hesepe: Strassen, vier begehbare Versorgungsgebaeude
     // und Wohnhaus-Kulissen aus der Gebaeudetabelle (suedlich des Tors).
     buildVillage();
+    { int pOk = 0; for (int pi3 = 0; pi3 < 5; pi3++) if (portalMarkerCpu[pi3] >= 0) pOk++;
+      printf("portal_checks interiors=5 markers=%d wallcols=%d cpu_boxes=%d\n",
+             pOk, numWallCols, numCpuBoxes); fflush(stdout); }
 
     buildingPlayer = true;
     playerCpuStart = numCpuBoxes;
@@ -5916,6 +6236,7 @@ static void buildRoom() {
     runVillageSelfTest();
     runRouletteSelfTest();
     runIncrementalSelfTest();
+    runBulliWeatherSelfTest();
     runWealthSelfTest();
     runEssenceSelfTest();
     showMsg("STEUERWOCHE 1 LAEUFT", "1. L-STICK LAUFEN R-STICK UMSCHAUEN",
@@ -6756,23 +7077,23 @@ static lua_State *luaState = nil;
 static bool luaBroken = false;
 static long luaBudget = 0;
 static const char *kLuaBuiltin =
-    "CFG={woche_sekunden=360,steuer_woche_sek=360,tag_dauer_sek=1440,"
-    "ziel_dauer_sek=300,wochengeld_pro_bewohner=2,betreuer_kosten=30,"
+    "CFG={woche_sekunden=480,steuer_woche_sek=480,tag_dauer_sek=1800,"
+    "ziel_dauer_sek=360,wochengeld_pro_bewohner=2,betreuer_kosten=30,"
     "zuweisungs_kosten=5,beschwerde_antwort=10,beschwerde_zahlen=18,"
     "anzeige_zahlen=30,bankkredit_limit=30,bankkredit_an=true,"
     "synagoge_belohnung_geld=30,synagoge_belohnung_ruf=3,"
-    "synagoge_ruf_kosten=5,synagoge_wiederholung=300,"
+    "synagoge_ruf_kosten=5,synagoge_wiederholung=360,"
     "dorf_bank_kredit=50,dorf_bank_strafe=60,dorf_reinigung=15,dorf_werkzeug=22,"
     "dorf_essen=12,dorf_sprit=18,preis_messer=25,preis_schlaeger=40,dorf_liefer_reinigung=20,dorf_liefer_werkzeug=28,"
     "dorf_liefer_kueche=16,dorf_liefer_fahrzeug=24,"
     "upgrade_betten=45,upgrade_tempo=55,upgrade_bot=80,upgrade_qualitaet=65,"
-    "telefon_erster_anruf=60,telefon_wiederholung=240,"
+    "telefon_erster_anruf=60,telefon_wiederholung=300,"
     "kartoffel_min=22,kartoffel_max=38,kartoffel_sek=4.5,kartoffel_lohn_cent=3,"
     "kartoffel_ruf_schwelle=55,kartoffel_lv1=45,kartoffel_lv2=95,kartoffel_lv3=190,"
     "kartoffel_lv4=360,kartoffel_lv5=650,eisencode_chance=50,eisencode_sek=300,"
     "eisencode_bonus_geld=35,eisencode_bonus_ruf=6,eisencode_strafe_geld=30,"
     "eisencode_strafe_ruf=10,"
-    "roulette_intervall_sek=150,roulette_erster_sek=90,roulette_melde_strafe=25,"
+    "roulette_intervall_sek=210,roulette_erster_sek=120,roulette_melde_strafe=25,"
     "roulette_melde_ruf=-8,roulette_aggr_schwelle=60,roulette_raub_prozent=35,"
     "roulette_beschmutzt_sek=45,roulette_zeit_sek=120,roulette_abwehr_taps=12,"
     "roulette_beschwerde_chance=30,roulette_einsatz1=5,roulette_einsatz2=10,"
@@ -6795,9 +7116,13 @@ static const char *kLuaBuiltin =
     "raub_diebstahl_pct=25,raub_schaden_pct=20,seminar_kosten=1500,"
     "seminar_tage=3,gutachten_erfolg_pct=60,entzug_dauer_sek=180,"
     "zig_kosten=5,alkohol_kosten=8,haus_schlaf_ruf=2,"
-    "haus_essen_ruf=1,haus_dusche_ruf=1,tanz_event_intervall=210,"
+    "haus_essen_ruf=1,haus_dusche_ruf=1,tanz_event_intervall=270,"
     "tanz_belohnung_geld=12,tanz_belohnung_ruf=3,essence_bonus_ab=4.2,"
-    "essence_strafe_unter=2.5}\n"
+    "essence_strafe_unter=2.5,"
+    "bulli_kofferraum1=90,bulli_kofferraum2=180,bulli_kofferraum3=320,"
+    "bulli_tank1=75,bulli_tank2=150,bulli_tank3=280,"
+    "bulli_motor1=110,bulli_motor2=220,bulli_motor3=380,"
+    "wetter_wechsel_sek=240}\n"
     "STORY={{titel='ANKOMMEN'},{titel='PAPIERE UND BETREUER'},"
     "{titel='DORF VERSORGEN'},{titel='HEIM AUSBAUEN'},"
     "{titel='SYNAGOGE SICHERN'},{titel='STEUERWOCHE BESTEHEN'}}\n"
@@ -6994,6 +7319,16 @@ static void luaReadCfg(void) {
     cfgMsGeld9 = (int)luaCfgNum("meilenstein_geld9", 0, 1000000, cfgMsGeld9);
     cfgMsRuf = (int)luaCfgNum("meilenstein_ruf", 0, 100, cfgMsRuf);
     cfgMsBonusProzent = (int)luaCfgNum("meilenstein_bonus_prozent", 0, 50, cfgMsBonusProzent);
+    cfgBulliCargoCost[0] = (int)luaCfgNum("bulli_kofferraum1", 0, 100000, cfgBulliCargoCost[0]);
+    cfgBulliCargoCost[1] = (int)luaCfgNum("bulli_kofferraum2", 0, 100000, cfgBulliCargoCost[1]);
+    cfgBulliCargoCost[2] = (int)luaCfgNum("bulli_kofferraum3", 0, 100000, cfgBulliCargoCost[2]);
+    cfgBulliTankCost[0] = (int)luaCfgNum("bulli_tank1", 0, 100000, cfgBulliTankCost[0]);
+    cfgBulliTankCost[1] = (int)luaCfgNum("bulli_tank2", 0, 100000, cfgBulliTankCost[1]);
+    cfgBulliTankCost[2] = (int)luaCfgNum("bulli_tank3", 0, 100000, cfgBulliTankCost[2]);
+    cfgBulliMotorCost[0] = (int)luaCfgNum("bulli_motor1", 0, 100000, cfgBulliMotorCost[0]);
+    cfgBulliMotorCost[1] = (int)luaCfgNum("bulli_motor2", 0, 100000, cfgBulliMotorCost[1]);
+    cfgBulliMotorCost[2] = (int)luaCfgNum("bulli_motor3", 0, 100000, cfgBulliMotorCost[2]);
+    cfgWetterWechselSek = (float)luaCfgNum("wetter_wechsel_sek", 30, 3600, cfgWetterWechselSek);
     lua_getfield(luaState, -1, "bankkredit_an");
     if (lua_isboolean(luaState, -1)) cfgBankCreditEnabled = lua_toboolean(luaState, -1) != 0;
     lua_pop(luaState, 1);
@@ -7289,9 +7624,91 @@ static void showStaffInfoFor(int idx) {
     showMsg(l1, kStaffInfo[idx], l3, "KREUZ=EINSTELLEN DREIECK=WEITER",
             170, 230, 255, 3.0f, false);
 }
+// ---- Heim-Bulli-Umbau: Tankstelle (zu Fuss) + Werkbank-Kreis ------
+// Art 0 Kofferraum, 1 Grosser Tank, 2 Motor-Turbo (je Lv 0..3). Kauf
+// wie Personal: spendMoney-Regel, Meldung, Log und Lua-Ereignis.
+static const char *kBulliUpgName[3] = {"KOFFERRAUM", "GROSSER TANK",
+                                      "MOTOR-TURBO"};
+static int *bulliLvPtrFor(int kind) {
+    static int *ptrs[3] = {&bulliCargoLv, &bulliTankLv, &bulliMotorLv};
+    return ptrs[kind];
+}
+static int bulliCostFor(int kind) {
+    int lv = *bulliLvPtrFor(kind);
+    if (lv >= 3) return 0;
+    if (kind == 0) return cfgBulliCargoCost[lv];
+    if (kind == 1) return cfgBulliTankCost[lv];
+    return cfgBulliMotorCost[lv];
+}
+static bool nearTankstelleShop() {
+    float dx = portalEffX() - 20.0f, dy = portalEffY() + 25.2f; // Zapfsaeule / Portal-Innenraum
+    if (dx * dx + dy * dy < 10.24f) return true;
+    if (portalInterior < 0) {
+        float px = playerX - 20.0f, py = playerY + 29.0f;
+        if (px * px + py * py < 12.25f) return true;
+    }
+    return false;
+}
+static void showBulliInfoFor(int kind) {
+    if (kind < 0 || kind > 2) kind = 0;
+    int lv = *bulliLvPtrFor(kind);
+    char l1[44], l2[44], l3[44];
+    snprintf(l1, sizeof(l1), "BULLI: %s LV %d/3", kBulliUpgName[kind], lv);
+    if (kind == 0)
+        snprintf(l2, sizeof(l2), "MAX %d KISTEN PRO FAHRT",
+                 bulliCargoMaxForLv(lv));
+    else if (kind == 1)
+        snprintf(l2, sizeof(l2), "TANK %d - VERBRAUCH -%d%%",
+                 (int)bulliTankMaxForLv(lv),
+                 (int)((1.0f - bulliFuelMultForLv(lv)) * 100.0f + 0.5f));
+    else
+        snprintf(l2, sizeof(l2), "TEMPO +%d%% GAS +%d%%",
+                 (int)((bulliMotorTopMultForLv(lv) - 1.0f) * 100.0f + 0.5f),
+                 (int)((kBulliMotorAccel[clampBulliLv(lv)] - 1.0f) * 100.0f + 0.5f));
+    if (lv >= 3) snprintf(l3, sizeof(l3), "MAX LV3");
+    else snprintf(l3, sizeof(l3), "KOSTET %d EUR", bulliCostFor(kind));
+    showMsg(l1, l2, l3, "KREUZ=KAUFEN DREIECK=WEITER",
+            170, 230, 255, 3.0f, false);
+}
+static bool buyBulliUpgrade(int kind) {
+    if (kind < 0 || kind > 2) return false;
+    int *lvp = bulliLvPtrFor(kind);
+    if (*lvp >= 3) {
+        char l1[44];
+        snprintf(l1, sizeof(l1), "%s MAX LV3", kBulliUpgName[kind]);
+        showMsg(l1, "", "", "", 255, 200, 80, 2.5f, false);
+        audioTone(2);
+        return false;
+    }
+    int cost = bulliCostFor(kind);
+    spendMoney(cost, "BULLI-UMBAU");
+    (*lvp)++;
+    char l2[44];
+    if (kind == 0)
+        snprintf(l2, sizeof(l2), "KOFFERRAUM LV %d - MAX %d", *lvp,
+                 bulliMaxLoad());
+    else if (kind == 1)
+        snprintf(l2, sizeof(l2), "GROSSER TANK LV %d - FUELL %d", *lvp,
+                 (int)bulliTankMax());
+    else
+        snprintf(l2, sizeof(l2), "MOTOR-TURBO LV %d", *lvp);
+    showMsg("BULLI-UMBAU GEKAUFT", l2, kBulliUpgName[kind], "",
+            120, 255, 140, 3.0f, false);
+    printf("bulli upgrade kind=%d lv=%d cost=%d geld=%d cargo_max=%d tank_max=%.0f fuel_mult=%.2f top_mult=%.2f\n",
+           kind, *lvp, cost, geld, bulliMaxLoad(), (double)bulliTankMax(),
+           (double)bulliFuelMultForLv(bulliTankLv),
+           (double)bulliMotorTopMultForLv(bulliMotorLv));
+    fflush(stdout);
+    luaEvent("bulli_upgrade", kind, *lvp);
+    sfxPlay(7); // Erfolgs-Klang zum Umbau
+    missionComplete(4);
+    checkMilestones();
+    return true;
+}
 static void showSelectionInfo() {
     if (upgSel < 4) showUpgradeInfo();
-    else showStaffInfoFor(upgSel - 4);
+    else if (upgSel < 8) showStaffInfoFor(upgSel - 4);
+    else showBulliInfoFor(upgSel - 8);
 }
 static bool buyStaff(int idx, bool announce) {
     if (idx < 0 || idx > 3) return false;
@@ -7454,6 +7871,41 @@ static void runIncrementalSelfTest() {
            staffCostBase[2], staffCostBase[3]);
     fflush(stdout);
 }
+// Boot-Selbsttest Bulli-Umbau + Wetter (Rechenwerte + Checkpoint-
+// Rundlauf der drei neuen Stufen, kein Spielstand wird veraendert).
+static void runBulliWeatherSelfTest() {
+    int oCargoLv = bulliCargoLv, oTankLv = bulliTankLv, oMotorLv = bulliMotorLv;
+    int oBett = upBettenLv, oTempo = upTempoLv, oBot = upBotLv, oQual = upQualLv;
+    upBettenLv = upTempoLv = upBotLv = upQualLv = 0;
+    int c3 = bulliCargoMaxForLv(3);
+    int c0 = bulliCargoMaxForLv(0);
+    int fuelOk = (bulliFuelMultForLv(0) == 1.0f && bulliFuelMultForLv(3) > 0.39f
+               && bulliFuelMultForLv(3) < 0.41f
+               && bulliTankMaxForLv(3) > bulliTankMaxForLv(0)
+               && bulliMotorTopMultForLv(3) > 1.50f
+               && bulliMotorTopMultForLv(0) == 1.0f) ? 1 : 0;
+    int seen[3] = {0, 0, 0};
+    for (int s = 0; s < 3; s++) seen[weatherNextFor(s)] = 1;
+    int stateCount = seen[0] + seen[1] + seen[2];
+    bulliCargoLv = 3; bulliTankLv = 2; bulliMotorLv = 1;
+    saveCheckpoint();
+    bulliCargoLv = bulliTankLv = bulliMotorLv = 0;
+    loadCheckpoint();
+    int roundtrip = (bulliCargoLv == 3 && bulliTankLv == 2
+                  && bulliMotorLv == 1) ? 1 : 0;
+    printf("bulli_weather_checks cargo_lv3=%d fuel_mult_ok=%d weather_states=%d roundtrip=%d\n",
+           c3, fuelOk, stateCount, roundtrip);
+    printf("bulli detail cargo0=%d tank_max3=%.0f top3=%.2f wechsel=%.0f costs_cargo=%d/%d/%d costs_tank=%d/%d/%d costs_motor=%d/%d/%d\n",
+           c0, (double)bulliTankMaxForLv(3),
+           (double)bulliMotorTopMultForLv(3), (double)cfgWetterWechselSek,
+           cfgBulliCargoCost[0], cfgBulliCargoCost[1], cfgBulliCargoCost[2],
+           cfgBulliTankCost[0], cfgBulliTankCost[1], cfgBulliTankCost[2],
+           cfgBulliMotorCost[0], cfgBulliMotorCost[1], cfgBulliMotorCost[2]);
+    fflush(stdout);
+    bulliCargoLv = oCargoLv; bulliTankLv = oTankLv; bulliMotorLv = oMotorLv;
+    upBettenLv = oBett; upTempoLv = oTempo; upBotLv = oBot; upQualLv = oQual;
+    saveCheckpoint();
+}
 // ---- Lebendige Welt: Verkehr auf der Hauptstrasse + Dorf-Fussgaenger --
 // 4 Autos (Nordspur westwaerts, Suedspur ostwaerts) mit Brems- und
 // Hup-Verhalten vor dem Spieler, 5 Fussgaenger auf den Gehwegen mit
@@ -7508,10 +7960,10 @@ static void poseTrafficCar(int ci) {
 
 static void initTrafficWalkers() {
     static const struct { float x, y, maxSpeed; int dir, r, g, b; } carDef[4] = {
-        {-20.0f, -31.15f, 8.5f, -1, 185, 62, 52},   // Nordspur westwaerts
-        {18.0f, -31.15f, 7.5f, -1, 62, 95, 185},
-        {-14.0f, -32.85f, 8.0f, 1, 224, 198, 64},   // Suedspur ostwaerts
-        {24.0f, -32.85f, 9.0f, 1, 82, 165, 92},
+        {-20.0f, -31.15f, 7.2f, -1, 185, 62, 52},   // Nordspur westwaerts
+        {18.0f, -31.15f, 6.4f, -1, 62, 95, 185},
+        {-14.0f, -32.85f, 6.8f, 1, 224, 198, 64},   // Suedspur ostwaerts
+        {24.0f, -32.85f, 7.6f, 1, 82, 165, 92},
     };
     float cen0[3] = {0, -10, -5};
     float ax0[3] = {1, 0, 0}, ax1[3] = {0, 1, 0}, ax2[3] = {0, 0, 1};
@@ -7542,11 +7994,11 @@ static void initTrafficWalkers() {
     }
     static const struct { const char *name; float x, laneY, speed; int dir;
                           int lr, lg, lb, br, bg, bb, sr, sg, sb, cr, cg, cb; } pedDef[5] = {
-        {"ANNA",  -24.0f, -29.15f, 1.3f, 1, 84, 70, 96, 176, 92, 138, 224, 172, 105, 240, 210, 110},
-        {"BERTA",   2.0f, -29.15f, 1.5f, -1, 70, 84, 70, 108, 150, 84, 180, 130, 84, 214, 196, 168},
-        {"CARL",   22.0f, -29.15f, 1.2f, 1, 58, 64, 78, 70, 110, 150, 224, 172, 105, 52, 58, 66},
-        {"DORA",   -8.0f, -34.95f, 1.4f, -1, 96, 84, 70, 196, 150, 70, 198, 140, 90, 220, 120, 60},
-        {"EMIL",   14.0f, -34.95f, 1.6f, 1, 76, 76, 80, 120, 130, 170, 120, 84, 52, 44, 46, 54},
+        {"ANNA",  -24.0f, -29.15f, 1.1f, 1, 84, 70, 96, 176, 92, 138, 224, 172, 105, 240, 210, 110},
+        {"BERTA",   2.0f, -29.15f, 1.3f, -1, 70, 84, 70, 108, 150, 84, 180, 130, 84, 214, 196, 168},
+        {"CARL",   22.0f, -29.15f, 1.0f, 1, 58, 64, 78, 70, 110, 150, 224, 172, 105, 52, 58, 66},
+        {"DORA",   -8.0f, -34.95f, 1.2f, -1, 96, 84, 70, 196, 150, 70, 198, 140, 90, 220, 120, 60},
+        {"EMIL",   14.0f, -34.95f, 1.35f, 1, 76, 76, 80, 120, 130, 170, 120, 84, 52, 44, 46, 54},
     };
     for (int i = 0; i < 5; i++) {
         Walker *w = &walkers[numWalkers];
@@ -7687,6 +8139,7 @@ static void bulliUnloadAll() {
     while (unloaded < n && stockWerkzeug > 0) { stockWerkzeug--; reward += cfgDeliverWerkzeug; unloaded++; }
     while (unloaded < n && stockEssen > 0) { stockEssen--; reward += cfgDeliverKueche; unloaded++; }
     if (unloaded == 0) { reward = n * 18; unloaded = n; } // Kisten ohne Restbestand
+    if (bulliCargoLv >= 2) reward += reward * 15 / 100; // Groesser Kofferraum: +15% je Fuhre
     int bonus = unloaded * 2;
     bulliCargo -= unloaded;
     if (bulliCargo < 0) bulliCargo = 0;
@@ -7735,14 +8188,14 @@ static void updateBulliDriving(float dt, uint32 buttons, uint32 pressed, float e
         float pdx = bulliX - 20.0f, pdy = bulliY + 25.2f;
         float pd2 = sqrtf(pdx * pdx + pdy * pdy);
         if (pd2 < pd) pd = pd2;
-        if ((pressed & (uint32)sk::PADCROSS) && pd < 3.8f && bulliTank < 99.5f) {
+        if ((pressed & (uint32)sk::PADCROSS) && pd < 3.8f && bulliTank < bulliTankMax() - 0.5f) {
             if (geld >= 10) {
                 geld -= 10;
-                bulliTank = 100.0f;
+                bulliTank = bulliTankMax();
                 sfxPlay(6);
                 showMsg("VOLLTANKT", "SPRIT VOLL - 10 EUR", "", "",
                         120, 255, 140, 2.5f, false);
-                printf("bulli refuel tank=100 geld=%d\n", geld);
+                printf("bulli refuel tank=%.0f geld=%d\n", (double)bulliTank, geld);
                 fflush(stdout);
             } else {
                 showMsg("GELD FEHLT", "TANKEN KOSTET 10 EUR", "", "",
@@ -7803,9 +8256,9 @@ static void updateBulliDriving(float dt, uint32 buttons, uint32 pressed, float e
     // Fahren: Gas/Bremse, Lenken (sanft), Tankverbrauch.
     bool gas = ((buttons & (uint32)sk::PADR2) != 0) || ((buttons & (uint32)sk::PADCROSS) != 0);
     bool brake = ((buttons & (uint32)sk::PADL2) != 0) || ((buttons & (uint32)sk::PADSQUARE) != 0);
-    if (gas && bulliTank > 0.0f) bulliSpeed += 9.0f * dt;
+    if (gas && bulliTank > 0.0f) bulliSpeed += 7.0f * kBulliMotorAccel[clampBulliLv(bulliMotorLv)] * dt;
     else if (brake) {
-        if (bulliSpeed > 0.2f) bulliSpeed -= 16.0f * dt;
+        if (bulliSpeed > 0.2f) bulliSpeed -= 13.0f * dt;
         else bulliSpeed -= 6.0f * dt;
     } else if (bulliSpeed > 0.0f) {
         bulliSpeed -= 2.5f * dt;
@@ -7814,7 +8267,7 @@ static void updateBulliDriving(float dt, uint32 buttons, uint32 pressed, float e
         bulliSpeed += 2.5f * dt;
         if (bulliSpeed > 0.0f) bulliSpeed = 0.0f;
     }
-    bulliSpeed = clampf(bulliSpeed, -6.0f, 14.0f);
+    bulliSpeed = clampf(bulliSpeed, -5.0f, bulliTopSpeed()); // ruhigeres Fahrtempo + Motor-Umbau
     float steerIn = clampf(sk::pad.leftx, -1.0f, 1.0f);
     bulliSteer += (steerIn - bulliSteer) * fminf(1.0f, dt * 7.0f);
     float sf = fabsf(bulliSpeed);
@@ -7823,7 +8276,7 @@ static void updateBulliDriving(float dt, uint32 buttons, uint32 pressed, float e
     bulliX += cosf(bulliYaw) * bulliSpeed * dt;
     bulliY += sinf(bulliYaw) * bulliSpeed * dt;
     if (sf > 0.3f && bulliTank > 0.0f) {
-        bulliTank -= dt * (0.30f + sf * 0.055f);
+        bulliTank -= dt * (0.30f + sf * 0.055f) * bulliFuelMultForLv(bulliTankLv);
         if (bulliTank < 0.0f) bulliTank = 0.0f;
     }
     bulliX = clampf(bulliX, -56.0f, 56.0f);
@@ -8095,6 +8548,7 @@ static void updateGame(float dt, float elapsed) {
         }
         return;
     }
+    updatePortal(dt);
     gameClock += dt;
     if (gainTtl > 0.0f) gainTtl -= dt;
     if (invCoffeeT > 0.0f) invCoffeeT -= dt;
@@ -8110,6 +8564,7 @@ static void updateGame(float dt, float elapsed) {
         }
     }
     if (upgArmT > 0.0f) upgArmT -= dt;
+    if (bulliArmT > 0.0f) bulliArmT -= dt;
     if (peelerArmT > 0.0f) peelerArmT -= dt;
     if (msgModal) {
         hideViewModels();
@@ -8164,7 +8619,10 @@ static void updateGame(float dt, float elapsed) {
     }
     // Stations-Kanal (1,2 s, Tempo-Upgrade wirkt) laeuft vor der Bewegung.
     if (tagesChannel >= 0) {
-        tagesProg += dt * speedFactor() * withdrawalFactor() / 1.2f;
+        tagesProg += dt * speedFactor() * withdrawalFactor() / 1.6f;
+        static float tagesTickT = 0.0f; // Arbeits-Tick beim Kanal (Hand-Sound)
+        tagesTickT -= dt;
+        if (tagesTickT <= 0.0f) { tagesTickT = 0.3f; audioTone(0); }
         if (pressed & (uint32)sk::PADCIRCLE) {
             printf("tageskreis channel cancelled station=%s prog=%.2f\n",
                    kTagesName[tagesChannel], tagesProg);
@@ -8202,6 +8660,7 @@ static void updateGame(float dt, float elapsed) {
             printf("reload done ammo=%d\n", playerAmmo);
         }
     }
+    if (actionAnimT > 0.0f) actionAnimT -= dt;
     if (weaponSwingCd > 0.0f) weaponSwingCd -= dt;
     if (weaponSwingT > 0.0f) weaponSwingT -= dt;
     if (vmRecoilT > 0.0f) vmRecoilT -= dt;
@@ -8216,11 +8675,11 @@ static void updateGame(float dt, float elapsed) {
     // down. Centered stick (righty == 0 after the deadzone) holds
     // the pitch calmly; the clamp prevents flipping over.
     if (!drivingBulli) {
-        if (sk::keys[sk::KEY_LEFT]) playerYaw += 2.3f * dt;
-        if (sk::keys[sk::KEY_RIGHT]) playerYaw -= 2.3f * dt;
-        playerYaw -= sk::pad.rightx * 2.4f * dt;
+        if (sk::keys[sk::KEY_LEFT]) playerYaw += 1.9f * dt;
+        if (sk::keys[sk::KEY_RIGHT]) playerYaw -= 1.9f * dt;
+        playerYaw -= sk::pad.rightx * 2.0f * dt;
         playerYaw = wrapYaw(playerYaw); // [-PI, +PI]: kein endloses Hochzaehlen
-        viewPitch -= sk::pad.righty * 2.0f * dt;
+        viewPitch -= sk::pad.righty * 1.7f * dt;
         viewPitch = clampf(viewPitch, -kPitchMax, kPitchMax);
     } else {
         viewPitch = -0.06f; // Verfolgerkamera faellt auf computeCameraPos (Bulli-Zweig)
@@ -8235,7 +8694,7 @@ static void updateGame(float dt, float elapsed) {
     if (len > 1.0f) { fwd /= len; strafe /= len; len = 1.0f; }
     // Papers and station channels bind the player: no walking meanwhile.
     if (paperChannelNpc >= 0 || tagesChannel >= 0 || seminarChannel >= 0 || potatoChannel
-        || comicActive || rouletteScuffleActive) {
+        || comicActive || rouletteScuffleActive || portalFadeT > 0.0f) {
         fwd = 0.0f; strafe = 0.0f; len = 0.0f;
     }
     {   // Onboarding-Stufe 1: erster Weg vom Startpunkt
@@ -8276,12 +8735,12 @@ static void updateGame(float dt, float elapsed) {
     }
     if (moving && !drivingBulli) {
         float c = cosf(playerYaw), s = sinf(playerYaw);
-        float spd = sprinting ? 5.0f * 1.55f : 5.0f;
+        float spd = sprinting ? 3.6f * 1.35f : 3.6f; // ruhiges GTA-Tempo zu Fuss
         // forward (c, s), right (s, -c) wie der Renderer (viewRight):
         // Stick rechts (strafe > 0) muss bildschirmrechts laufen.
         playerX += (c * fwd + s * strafe) * spd * dt;
         playerY += (s * fwd - c * strafe) * spd * dt;
-        walkPhase += dt * (sprinting ? 13.5f : 9.5f);
+        walkPhase += dt * (sprinting ? 10.5f : 8.0f);
         swingAmp += (0.55f - swingAmp) * fminf(1.0f, dt * 8.0f);
         // Schritt-Tap im Lauftakt (begrenzt, nur bei echtem Lauf).
         static float stepPrevSin = 0.0f;
@@ -8291,8 +8750,9 @@ static void updateGame(float dt, float elapsed) {
             && elapsed - stepSfxAt >= 0.24f) {
             stepSfxAt = elapsed;
             int stepKind = 5;
-            bool stepIndoor = playerX > -14.2f && playerX < 14.2f
-                           && playerY > -6.2f && playerY < 6.8f;
+            bool stepIndoor = portalInterior >= 0
+                           || (playerX > -14.2f && playerX < 14.2f
+                           && playerY > -6.2f && playerY < 6.8f);
             if (!stepIndoor) {
                 for (int bi = 0; bi < kNumVillageBuildings; bi++) {
                     const VillageBuilding *vb = &kVillageBuildings[bi];
@@ -8338,8 +8798,17 @@ static void updateGame(float dt, float elapsed) {
     // Village bounds: hall + grounds + village street south of the
     // gate. Building/fence walls (collision below) keep the player
     // out of interiors except through door gaps.
-    playerX = clampf(playerX, -56.0f, 56.0f);
-    playerY = clampf(playerY, -70.0f, 12.0f);
+    if (portalInterior >= 0) { // in der Dimension: nur der Innenraum
+        const VillageBuilding *pb = &kVillageBuildings[portalInterior];
+        float pw3 = portalInterior == 4 ? 10.0f : pb->w;
+        float pd3 = portalInterior == 4 ? 8.0f : pb->d;
+        playerX = clampf(playerX, kPortalOffX[portalInterior] - pw3 * 0.5f + 0.2f,
+                         kPortalOffX[portalInterior] + pw3 * 0.5f - 0.2f);
+        playerY = clampf(playerY, -pd3 * 0.5f + 0.2f, pd3 * 0.5f - 0.2f);
+    } else {
+        playerX = clampf(playerX, -56.0f, 56.0f);
+        playerY = clampf(playerY, -70.0f, 12.0f);
+    }
     // Walls block except at door gaps (circle vs AABB push-out).
     for (int i = 0; i < numWallCols; i++) {
         const WallCol *wc = &wallCols[i];
@@ -8380,6 +8849,7 @@ static void updateGame(float dt, float elapsed) {
         }
     }
 
+    portalTriggers(); // GTA-Portal-Marker: draussen rein, innen raus
     // Roulette-Tisch: Naehe fuer Drehen/Melden/Wechseln (nur zu Fuss).
     float rouletteDist = 1e9f;
     bool rouletteNear = false;
@@ -8459,8 +8929,12 @@ static void updateGame(float dt, float elapsed) {
             audioTone(1);
         } else if (berNah && (stressStatus > 0 || seminarActive)) {
             seminarInteract();
+        } else if (nearTankstelleShop()) {
+            bulliSel = (bulliSel + 1) % 3;
+            bulliArmT = 5.0f;
+            showBulliInfoFor(bulliSel);
         } else if (atUpgSpot) {
-            upgSel = (upgSel + 1) % 8;
+            upgSel = (upgSel + 1) % 11;
             upgArmT = 5.0f;
             showSelectionInfo();
         } else if (nearKitchenSpot()) {
@@ -8671,7 +9145,7 @@ static void updateGame(float dt, float elapsed) {
     // (oben) gilt nur fuer Bewohner in der Halle und bleibt unberuehrt.
     if (!drivingBulli && paperChannelNpc < 0 && tagesChannel < 0
         && (pressed & (uint32)sk::PADCIRCLE)) {
-        float bx = playerX + 2.5f, by = playerY + 39.8f; // Baumarkt-Theke
+        float bx = portalEffX() + 2.5f, by = portalEffY() + 39.8f; // Baumarkt-Theke
         if (sqrtf(bx * bx + by * by) < 1.9f)
             buyBaumarktWeapon(baumarktWaffSel ? 2 : 1);
     }
@@ -8708,7 +9182,7 @@ static void updateGame(float dt, float elapsed) {
     }
     if (!squareUsed && (pressed & (uint32)sk::PADSQUARE)
         && paperChannelNpc < 0 && tagesChannel < 0) {
-        float bx = playerX + 2.5f, by = playerY + 39.8f; // Baumarkt-Theke
+        float bx = portalEffX() + 2.5f, by = portalEffY() + 39.8f; // Baumarkt-Theke
         if (sqrtf(bx * bx + by * by) < 1.9f) {
             villageBuy(1, 1);   // VIERECK = Werkzeug (freie Wahl)
             squareUsed = true;
@@ -8718,13 +9192,13 @@ static void updateGame(float dt, float elapsed) {
         && paperChannelNpc < 0 && tagesChannel < 0 && seminarChannel < 0) {
         float sdx, sdy;
         if (stressStatus == 1) {
-            sdx = playerX - 11.0f; sdy = playerY + 41.4f; // Markt-Kasse
+            sdx = portalEffX() - 11.0f; sdy = portalEffY() + 41.4f; // Markt-Kasse
             if (sqrtf(sdx * sdx + sdy * sdy) < 1.9f) {
                 buySupply(1);
                 squareUsed = true;
             }
         } else if (stressStatus == 2) {
-            sdx = playerX - 20.0f; sdy = playerY + 25.2f; // Tank-Zapfsaeule
+            sdx = portalEffX() - 20.0f; sdy = portalEffY() + 25.2f; // Tank-Zapfsaeule inside the portal shop
             if (sqrtf(sdx * sdx + sdy * sdy) < 1.9f) {
                 buySupply(2);
                 squareUsed = true;
@@ -8783,6 +9257,7 @@ static void updateGame(float dt, float elapsed) {
                    invPickups[i].x, invPickups[i].y);
             fflush(stdout);
             audioTone(0);
+            actionAnimT = 0.35f; // Item aufheben: Hand geht hoch
             saveCheckpoint();
             squareUsed = true;
             break;
@@ -8815,6 +9290,9 @@ static void updateGame(float dt, float elapsed) {
         potatoChannel = true;
         potatoHeld = true;
         potatoProg += dt / potatoSecondsForLv(peelerLv);
+        static float potatoTickT = 0.0f; // Schael-Rhythmus beim Halten
+        potatoTickT -= dt;
+        if (potatoTickT <= 0.0f) { potatoTickT = 0.22f; audioTone(0); }
         if (potatoProg >= 1.0f) {
             potatoProg = 0.0f;
             potatoPeeled++;
@@ -8857,7 +9335,7 @@ static void updateGame(float dt, float elapsed) {
     if (!drivingBulli && !synActive && paperChannelNpc < 0 && tagesChannel < 0
         && !rouletteScuffleActive && !(rouletteNear && rouletteActive)
         && (pressed & (uint32)sk::PADSELECT)) {
-        float bx = playerX + 2.5f, by = playerY + 39.8f; // Baumarkt-Theke
+        float bx = portalEffX() + 2.5f, by = portalEffY() + 39.8f; // Baumarkt-Theke
         if (sqrtf(bx * bx + by * by) < 1.9f) {
             baumarktWaffSel = baumarktWaffSel ? 0 : 1;
             int slot = baumarktWaffSel ? 2 : 1;
@@ -9092,9 +9570,16 @@ static void updateGame(float dt, float elapsed) {
         float vx = playerX + 8.0f, vy = playerY + 4.5f;
         if (ux * ux + uy * uy < 7.8f || vx * vx + vy * vy < 7.8f) {
             if (upgSel < 4) buyUpgrade(upgSel);
-            else buyStaff(upgSel - 4, true);
+            else if (upgSel < 8) buyStaff(upgSel - 4, true);
+            else buyBulliUpgrade(upgSel - 8);
             crossUsed = true;
         }
+    }
+    if (!crossUsed && !drivingBulli && (pressed & (uint32)sk::PADCROSS)
+        && bulliArmT > 0.0f && nearTankstelleShop()
+        && paperChannelNpc < 0 && tagesChannel < 0 && !potatoChannel) {
+        buyBulliUpgrade(bulliSel); // Tankstelle zu Fuss (Vorrang vor Sprit-Kauf)
+        crossUsed = true;
     }
     if (!crossUsed && !drivingBulli && (pressed & (uint32)sk::PADCROSS)
         && peelerArmT > 0.0f && nearKitchenSpot()
@@ -9131,6 +9616,10 @@ static void updateGame(float dt, float elapsed) {
     // --- Privathaus/Auto Hesepe: Tuer KREUZ, Auto VIERECK ---
     float privHausDx = playerX - kPrivHausDoorX, privHausDy = playerY - kPrivHausDoorY;
     bool nearPrivHaus = privHausDx * privHausDx + privHausDy * privHausDy < 4.84f;
+    if (portalInterior == 4) { // Zuhause-Matte im Privathaus-Innenraum (Dimension)
+        float hdx = playerX - kPortalOffX[4], hdy = playerY - 2.2f;
+        if (hdx * hdx + hdy * hdy < 4.84f) nearPrivHaus = true;
+    }
     float privAutoDx = playerX - kPrivAutoX, privAutoDy = playerY - kPrivAutoY;
     bool nearPrivAuto = privAutoDx * privAutoDx + privAutoDy * privAutoDy < 6.76f;
     if (!crossUsed && !drivingBulli && paperChannelNpc < 0 && tagesChannel < 0
@@ -9166,8 +9655,11 @@ static void updateGame(float dt, float elapsed) {
     for (int vi = 0; vi < kNumVillageBuildings; vi++) {
         const VillageBuilding *vb = &kVillageBuildings[vi];
         if (vb->typ > 3) continue;
-        float dx = playerX - vb->buyX;
-        float dy = playerY - vb->buyY;
+        if (portalInterior >= 0 && vi != portalInterior) continue; // nur dieser Laden (Dimension)
+        float cbx = vb->buyX + (portalInterior >= 0 ? kPortalOffX[portalInterior] - vb->x : 0.0f);
+        float cby = vb->buyY + (portalInterior >= 0 ? 0.0f - vb->y : 0.0f);
+        float dx = playerX - cbx;
+        float dy = playerY - cby;
         float d = sqrtf(dx * dx + dy * dy);
         if (d < nearBuyDist) { nearBuyDist = d; nearBuyTyp = vb->typ; }
     }
@@ -9345,10 +9837,33 @@ static void updateGame(float dt, float elapsed) {
         tgtDist = (int)(sqrtf(tdx * tdx + tdy * tdy) + 0.5f);
         float adx = fabsf(tdx), ady = fabsf(tdy);
         tgtDir = (ady >= adx) ? (tdy >= 0.0f ? 0 : 2) : (tdx >= 0.0f ? 1 : 3);
+        if (portalInterior >= 0) { // Zielanzeige in der Dimension: Personal/Ausgang
+            const VillageBuilding *pb4 = &kVillageBuildings[portalInterior];
+            if (pb4->npcKind >= 0 && portalStaffNpc >= 0 && portalStaffNpc < numNpcs) {
+                tgtX = npcs[portalStaffNpc].curX; tgtY = npcs[portalStaffNpc].curY;
+                snprintf(bn, sizeof(bn), "%s", npcLabel(pb4->npcKind));
+            } else {
+                tgtX = kPortalOffX[portalInterior]; tgtY = 2.2f;
+                strcpy(bn, "ZUHAUSE");
+            }
+            float tdx3 = tgtX - playerX, tdy3 = tgtY - playerY;
+            tgtDist = (int)(sqrtf(tdx3 * tdx3 + tdy3 * tdy3) + 0.5f);
+            float adx3 = fabsf(tdx3), ady3 = fabsf(tdy3);
+            tgtDir = (ady3 >= adx3) ? (tdy3 >= 0.0f ? 0 : 2) : (tdx3 >= 0.0f ? 1 : 3);
+            strcpy(tgtName, bn);
+        }
         if (playerY < -16.0f) onboardVillage = true;
     }
     // Context hint (bottom line of the HUD text).
-    if (rouletteScuffleActive) {
+    if (portalHintBi >= 100 && portalHintBi < 105) {
+        strcpy(hintText, "PORTAL-MARKER: RAUSLAUFEN = VOR DER TUER");
+    } else if (portalHintBi >= 0 && portalHintBi < 5) {
+        const char *pn2 = portalHintBi == 4 ? "PRIVATHAUS"
+            : ((const char *[]){"BANK", "BAUMARKT", "MARKT", "TANKSTELLE"})[portalHintBi];
+        char hb2[56];
+        snprintf(hb2, sizeof(hb2), "PORTAL %s: REINLAUFEN = INNENRAUM", pn2);
+        strcpy(hintText, hb2);
+    } else if (rouletteScuffleActive) {
         snprintf(hintText, sizeof(hintText), "ABWEHR %d/%d %.1fs KREUZ/KREIS TAPPEN",
                  rouletteScuffleTaps, cfgRouletteAbwehrTaps,
                  rouletteScuffleT > 0.0f ? rouletteScuffleT : 0.0f);
@@ -9393,9 +9908,25 @@ static void updateGame(float dt, float elapsed) {
         if (upgSel < 4)
             snprintf(hb, sizeof(hb), "KREUZ: %s %dEUR KAUFEN",
                      kUpgName[upgSel], upgCost[upgSel]);
-        else
+        else if (upgSel < 8)
             snprintf(hb, sizeof(hb), "KREUZ: %s %dEUR EINSTELLEN",
                      kStaffName[upgSel - 4], staffCostFor(upgSel - 4));
+        else if (*bulliLvPtrFor(upgSel - 8) >= 3)
+            snprintf(hb, sizeof(hb), "BULLI: %s MAX LV3",
+                     kBulliUpgName[upgSel - 8]);
+        else
+            snprintf(hb, sizeof(hb), "KREUZ: %s %dEUR KAUFEN",
+                     kBulliUpgName[upgSel - 8], bulliCostFor(upgSel - 8));
+        strcpy(hintText, hb);
+    }
+    else if (bulliArmT > 0.0f && nearTankstelleShop()) {
+        char hb[56];
+        if (*bulliLvPtrFor(bulliSel) >= 3)
+            snprintf(hb, sizeof(hb), "BULLI: %s MAX LV3 - DREIECK=WEITER",
+                     kBulliUpgName[bulliSel]);
+        else
+            snprintf(hb, sizeof(hb), "KREUZ: %s %dEUR - DREIECK=WEITER",
+                     kBulliUpgName[bulliSel], bulliCostFor(bulliSel));
         strcpy(hintText, hb);
     }
     else if (peelerArmT > 0.0f && nearKitchenSpot())
@@ -9479,6 +10010,8 @@ static void updateGame(float dt, float elapsed) {
         }
         strcpy(hintText, hb);
     }
+    else if (nearTankstelleShop() && nearBuyTyp == 3)
+        strcpy(hintText, "DREIECK: BULLI-UMBAU WAHLEN - KREUZ: SPRIT");
     else if (nearBuyTyp >= 0) {
         const char *buyHint = nearBuyTyp == 0 ? "KREUZ: KREDIT NEHMEN (BANK)"
             : nearBuyTyp == 2 ? (stressStatus == 1 ? "KREUZ: ESSEN - VIERECK: ZIGARETTEN" : "KREUZ: ESSEN KAUFEN (MARKT)")
@@ -9569,6 +10102,8 @@ static void updateGame(float dt, float elapsed) {
     if (drivingBulli) strcpy(hintText, "R2 GAS - L2 BREMSE - DREIECK AUS BLICK R-STICK");
 
     float swing = sinf(walkPhase) * swingAmp;
+    if (paperChannelNpc >= 0 || tagesChannel >= 0 || potatoChannel || seminarChannel >= 0)
+        swing = sinf(elapsed * 5.5f) * 0.5f; // Arme arbeiten am Kanal (3rd-Person)
     poseFigure(&playerFig, playerX, playerY, playerYaw, swing);
     if (drivingBulli) {
         hideFigureBoxes(&playerFig, -1, -1);
@@ -9816,6 +10351,11 @@ static void updateGame(float dt, float elapsed) {
         mb->ax1[0] = up.x; mb->ax1[1] = up.y; mb->ax1[2] = up.z;
         mb->ax2[0] = at.x; mb->ax2[1] = at.y; mb->ax2[2] = at.z;
     }
+    for (int pi4 = 0; pi4 < 5; pi4++) { // Portal-Saeulen pulsieren (GTA-Marker)
+        int mi4 = portalMarkerCpu[pi4];
+        if (mi4 >= 0 && mi4 < numCpuBoxes)
+            cpuBoxes[mi4].cen[2] = 1.15f + sinf(elapsed * 2.6f + (float)pi4 * 1.3f) * 0.18f;
+    }
 
     // Verkehr und Dorfbewohner je Bildfolge bewegen und zeichnen.
     updateTrafficWalkers(dt, elapsed);
@@ -9868,6 +10408,25 @@ static int skyZenR = 76, skyZenG = 132, skyZenB = 194;
 static int sunColR = 255, sunColG = 245, sunColB = 210;
 static float dayLerpF(float a, float b, float t) { return a + (b - a) * t; }
 static int dayLerpI(int a, int b, float t) { return (int)(a + (float)(b - a) * t + 0.5f); }
+// Wetter-Takt (IDLE, dt-basiert): Zielzustand je cfgWetterWechselSek,
+// Faktoren laufen weich zu (Dim/Kuehle/Leuchten je Zustand).
+static void updateWeather(float dt) {
+    static const float kDim[3] = {1.0f, 0.88f, 0.70f};
+    static const float kCool[3] = {0.0f, 0.5f, 1.0f};
+    static const float kGlow[3] = {0.0f, 0.15f, 0.40f};
+    weatherTimer += dt;
+    if (weatherTimer >= cfgWetterWechselSek) {
+        weatherTimer = 0.0f;
+        weatherState = weatherNextFor(weatherState);
+        printf("weather state=%s\n", kWeatherName[weatherState]);
+        fflush(stdout);
+        luaEvent("weather_change", weatherState, 0);
+    }
+    float k = fminf(1.0f, dt * 0.08f);
+    weatherDim += (kDim[weatherState] - weatherDim) * k;
+    weatherCool += (kCool[weatherState] - weatherCool) * k;
+    weatherGlowZusatz += (kGlow[weatherState] - weatherGlowZusatz) * k;
+}
 static void updateDayLighting() {
     const int nk = (int)(sizeof(kDayKeys) / sizeof(kDayKeys[0]));
     int i = 0;
@@ -9913,6 +10472,32 @@ static void updateDayLighting() {
     dayLightR = clampf(dayLightR, 0.30f, 1.30f);
     dayLightG = clampf(dayLightG, 0.30f, 1.30f);
     dayLightB = clampf(dayLightB, 0.30f, 1.30f);
+    // Wetter ueber der Tagesphase: BEWOELKT/REGEN kuehler und dunkler,
+    // Laternen und Fenster leuchten im Regen staerker (glowAmt).
+    if (weatherCool > 0.001f) {
+        int hm = (horR + horG + horB) / 3;
+        float cw = weatherCool * 0.55f;
+        horR = (int)(horR + (hm * 0.92f - (float)horR) * cw + 0.5f);
+        horG = (int)(horG + (hm * 0.97f - (float)horG) * cw + 0.5f);
+        horB = (int)(horB + (hm * 1.04f - (float)horB) * cw + 0.5f);
+        float zw = weatherCool * 0.45f;
+        skyZenR = (int)(skyZenR + (hm * 0.55f - (float)skyZenR) * zw + 0.5f);
+        skyZenG = (int)(skyZenG + (hm * 0.62f - (float)skyZenG) * zw + 0.5f);
+        skyZenB = (int)(skyZenB + (hm * 0.72f - (float)skyZenB) * zw + 0.5f);
+        if (horR < 0) horR = 0; else if (horR > 255) horR = 255;
+        if (horG < 0) horG = 0; else if (horG > 255) horG = 255;
+        if (horB < 0) horB = 0; else if (horB > 255) horB = 255;
+        if (skyZenR < 0) skyZenR = 0; else if (skyZenR > 255) skyZenR = 255;
+        if (skyZenG < 0) skyZenG = 0; else if (skyZenG > 255) skyZenG = 255;
+        if (skyZenB < 0) skyZenB = 0; else if (skyZenB > 255) skyZenB = 255;
+    }
+    dayLightR = clampf(dayLightR * weatherDim, 0.22f, 1.30f);
+    dayLightG = clampf(dayLightG * weatherDim, 0.22f, 1.30f);
+    dayLightB = clampf(dayLightB * weatherDim, 0.22f, 1.30f);
+    glowAmt = clampf(glowAmt + weatherGlowZusatz, 0.0f, 1.0f);
+    clearColor.red = (uint8)horR;
+    clearColor.green = (uint8)horG;
+    clearColor.blue = (uint8)horB;
 }
 
 // ---- CPU renderer over direct GIF DMA (PATH1) -------------------
@@ -11504,6 +12089,19 @@ static void drawRadar(qword_t **q) {
     // Mittelkreuz dezent (Lesbarkeit im Dunkelbereich)
     emitScreenQuad(q, 541.0f, kRadarCY, 86.0f, 1.0f, 38, 46, 60);
     emitScreenQuad(q, kRadarCX, 349.0f, 1.0f, 86.0f, 38, 46, 60);
+    if (portalInterior >= 0) { // Radar in der Dimension: nur dieser Raum + Personal
+        const VillageBuilding *pb2 = &kVillageBuildings[portalInterior];
+        float pcx = kPortalOffX[portalInterior];
+        float pw2 = portalInterior == 4 ? 10.0f : pb2->w;
+        float pd2 = portalInterior == 4 ? 8.0f : pb2->d;
+        radarLine(q, pcx - pw2 * 0.5f, -pd2 * 0.5f, pcx + pw2 * 0.5f, -pd2 * 0.5f, 200, 210, 220, 2.0f);
+        radarLine(q, pcx - pw2 * 0.5f, pd2 * 0.5f, pcx + pw2 * 0.5f, pd2 * 0.5f, 200, 210, 220, 2.0f);
+        radarLine(q, pcx - pw2 * 0.5f, -pd2 * 0.5f, pcx - pw2 * 0.5f, pd2 * 0.5f, 200, 210, 220, 2.0f);
+        radarLine(q, pcx + pw2 * 0.5f, -pd2 * 0.5f, pcx + pw2 * 0.5f, pd2 * 0.5f, 200, 210, 220, 2.0f);
+        if (portalStaffNpc >= 0 && portalStaffNpc < numNpcs)
+            radarDot(q, npcs[portalStaffNpc].curX, npcs[portalStaffNpc].curY, 6.0f, 255, 215, 110);
+        radarDot(q, pcx, pb2->tuerNord ? pd2 * 0.5f - 0.55f : -(pd2 * 0.5f - 0.55f), 8.0f, 255, 105, 180);
+    } else {
     // Strassen: Hauptstrasse und Torweg zur Halle
     radarQuad(q, -40.0f, -34.5f, 40.0f, -29.5f, 66, 70, 78);
     radarQuad(q, -1.8f, -32.0f, 1.8f, -8.0f, 80, 80, 74);
@@ -11550,6 +12148,7 @@ static void drawRadar(qword_t **q) {
         radarDot(q, kRouletteX[rouletteSpot], kRouletteY[rouletteSpot],
                  7.0f + pulse * 5.0f, 90, 255, 130);
     }
+    } // Ende Radar-Aussenwelt (Dimension oben)
     {   // Pulsierender Gold-Blip am aktuellen Ziel (tgtX/tgtY)
         float sx, sy;
         radarProjRaw(tgtX, tgtY, &sx, &sy);
@@ -11718,6 +12317,17 @@ static void drawHud(qword_t **q) {
         drawMainMenu(q);
         emitUiStateOff(q);
         return;
+    }
+    // Regen: 32 duenne schraeg fallende 2D-Striche nur draussen
+    // (viewEye[1] < -9.5), keine 3D-Geometrie, nur 64 Dreiecke.
+    if (gameState == GS_PLAY && !pauseOpen && !msgModal
+        && portalInterior < 0 && weatherState == 2 && viewEye[1] < -9.5f) {
+        for (int ri = 0; ri < 32; ri++) {
+            float yy = fmodf((float)(ri * 37) + gameClock * 340.0f, 470.0f) - 12.0f;
+            float xx = fmodf(8.0f + (float)((ri * 197) % 624) + yy * 0.18f, 632.0f);
+            emitPacketTri(q, xx + 5.0f, yy, xx + 6.0f, yy, xx + 1.0f, yy + 16.0f, 165, 195, 230);
+            emitPacketTri(q, xx + 5.0f, yy, xx + 1.0f, yy + 16.0f, xx, yy + 16.0f, 165, 195, 230);
+        }
     }
     char tbuf[72];
     // Meldungs-/Beschwerde-/Telefon-Karte bzw. Modal-Dialog.
@@ -12228,7 +12838,7 @@ static void drawHud(qword_t **q) {
             int kmh = (int)(fabsf(bulliSpeed) * 3.6f + 0.5f);
             snprintf(pbuf, sizeof(pbuf),
                      "Bulli %d km/h . Tank %d%% . Ladung %d/%d . [Dreieck] Aus",
-                     kmh, (int)(bulliTank + 0.5f), bulliCargo, bulliMaxLoad());
+                     kmh, (int)(bulliFuelPercent() + 0.5f), bulliCargo, bulliMaxLoad());
             pill = pbuf;
             bulliPill = true;
         } else if (hintText[0] && gameState == GS_PLAY && !msgModal && !pauseOpen) {
@@ -12250,7 +12860,21 @@ static void drawHud(qword_t **q) {
                        bulliPill ? 250 : 240, sc);
         }
     }
+    // Wetter-Insigne oben rechts (Klar/Wolken/Regen), klein und ruhig.
+    if (gameState == GS_PLAY && !pauseOpen && !msgModal) {
+        const char *wb = kWeatherBadge[weatherState];
+        float tw2 = uiTextWidth(wb, 1.0f);
+        float bw2 = tw2 + 16.0f;
+        emitGlassPanel(q, 632.0f - bw2, 10.0f, bw2, 18.0f, 90, 120, 160);
+        drawUiText(q, 632.0f - bw2 + 8.0f, 13.0f, wb, 200, 225, 245, 1.0f);
+    }
     if (gameState == GS_PLAY && !pauseOpen) drawRadar(q); // Pause: Radar aus
+    if (portalFadeT > 0.0f) { // Portal-Uebergang: kurz Schwarz wie der GTA-Tuerwechsel
+        float fa = 1.0f - fabsf(portalFadeT - 0.35f) / 0.35f;
+        if (fa < 0.0f) fa = 0.0f;
+        if (fa > 1.0f) fa = 1.0f;
+        emitScreenQuadA(q, 0.0f, 0.0f, 640.0f, 448.0f, 4, 4, 8, (int)(fa * 128.0f));
+    }
     emitUiStateOff(q); // ABE/ATE zurueck: 3D-Welt bleibt unberuehrt
 }
 
@@ -12641,6 +13265,7 @@ AppEventHandler(sk::Event e, void *param)
         elapsedTime += dt;
         dayClock += dt * (24.0f / cfgDaySeconds); // voller Tag in tag_dauer_sek (Standard 1440 s = 60 s je Spielstunde)
         if (dayClock >= 24.0f) dayClock -= 24.0f;
+        updateWeather(dt); // Wetterzyklus KLAR/BEWOELKT/REGEN (CFG wetter_wechsel_sek)
         {   // Stundennachweis fuer Pad-/Zeit-Tests: je Spielstunde eine
             // Zeile mit gemessener Spielzeit; der Abstand zweier Zeilen
             // ist die echte Dauer einer Spielstunde im Emulator-Log.
