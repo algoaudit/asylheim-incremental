@@ -192,7 +192,10 @@
   <section class="tafel" data-titel="Steuerung">
     <h2>PS2-Steuerung</h2>
     <p class="zeile">So wird die PS2-Fassung auf dem Emulator gesteuert
-      (Belegung aus <code>main_ps2.cpp</code>). Der Szenen-Editor ändert nur die Flächenlage.</p>
+      (Belegung aus <code>main_ps2.cpp</code>). Runde 2 bringt Kamera-Klick,
+      Sprint, Pause-Übersicht und Security auf SELECT neu (mit „Runde 2“
+      markiert). Der Szenen-Editor ändert nur die Flächenlage.
+      Missionen in <code>scripts.lua</code>: <span id="missionenAnzahl">…</span></p>
     <div class="padwrap">
       <table class="padtabelle">
         <thead><tr><th scope="col">Taste</th><th scope="col">Wirkung</th></tr></thead>
@@ -204,12 +207,34 @@
           <tr><td>✕ Kreuz</td><td>Meldung bestätigen; im Beschwerde-Dialog antworten, in der Steuerwoche bestätigen</td></tr>
           <tr><td>◯ Kreis</td><td>Papiere am Bewohner bearbeiten oder abbrechen; im Beschwerde-Dialog Betreuer zuweisen</td></tr>
           <tr><td>□ Quadrat</td><td>Müll wegräumen; Waffe am Beamten abnehmen (halten); Besen und Knoblauch aufnehmen; Eindringlinge vertreiben (halten); im Beschwerde-Dialog Strafe zahlen</td></tr>
-          <tr><td>△ Dreieck</td><td>Waffe nachladen</td></tr>
-          <tr><td>L1</td><td>Betreuer am Bewohner zuweisen oder abziehen; bei der Synagoge Security rufen</td></tr>
+          <tr><td>△ Dreieck</td><td>An Werkbank oder Anmeldung: nächstes Upgrade wählen (Kauf dann mit ✕ Kreuz); sonst Waffe nachladen. Am Heim-Bulli: einsteigen und aussteigen (siehe Fahrsteuerung unten). <span class="badge modus">Runde 2</span></td></tr>
+          <tr><td>L1</td><td>Betreuer am Bewohner zuweisen oder abziehen <span class="badge modus">Runde 2</span></td></tr>
           <tr><td>L2</td><td>Neuen Betreuer einstellen; im Beschwerde-Dialog neuen Betreuer holen</td></tr>
           <tr><td>R1 (halten)</td><td>Zielen, wenn eine Waffe in der Hand ist</td></tr>
           <tr><td>R2</td><td>Schussversuch mit Waffe; bei leerem Magazin nachladen</td></tr>
-          <tr><td>START</td><td>Offene Strafe zahlen</td></tr>
+          <tr><td>R3 oder L3 kurz tippen</td><td>Kamera wechseln: 1st-Person und 3rd-Person (Schulter) <span class="badge modus">Runde 2</span></td></tr>
+          <tr><td>L3 halten</td><td>Sprinten beim Laufen, solange der Ausdauerbalken reicht (im Stand lädt er sich auf) <span class="badge modus">Runde 2</span></td></tr>
+          <tr><td>SELECT</td><td>Synagogen-Security rufen (5 EUR, nur während eines Synagogen-Ereignisses) <span class="badge modus">Runde 2</span></td></tr>
+          <tr><td>START</td><td>Offene Strafe zahlen (älteste zuerst); ohne offene Strafe Pause- und Fortschritts-Übersicht öffnen oder schließen (◯ Kreis schließt auch) <span class="badge modus">Runde 2</span></td></tr>
+        </tbody>
+      </table>
+    </div>
+    <h3 class="zwischen">Heim-Bulli fahren</h3>
+    <p class="zeile">Der Heim-Bulli steht südlich der Halle an der Torstraße
+      (Stellplatz x −6,5 m, y −15,5 m, türkises Fahrzeug im Weltplan des
+      Studios). Einsteigen, fahren, auftanken und am Heim-Parkplatz
+      abladen:</p>
+    <div class="padwrap">
+      <table class="padtabelle">
+        <thead><tr><th scope="col">Taste</th><th scope="col">Wirkung</th></tr></thead>
+        <tbody>
+          <tr><td>△ Dreieck</td><td>Am Heim-Bulli einsteigen und wieder aussteigen</td></tr>
+          <tr><td>R2 oder ✕ Kreuz</td><td>Gas geben und fahren</td></tr>
+          <tr><td>L2 oder □ Quadrat</td><td>Bremsen und rückwärts fahren</td></tr>
+          <tr><td>L-Stick (linker Stick)</td><td>Lenken (links und rechts)</td></tr>
+          <tr><td>L3 oder R3 kurz tippen</td><td>Hupe</td></tr>
+          <tr><td>✕ Kreuz an der Tankstelle</td><td>Volltanken für 10 EUR (Zapfzone an der Tankstelle im Weltplan)</td></tr>
+          <tr><td>□ Quadrat am Heim-Parkplatz</td><td>Kofferraum abladen</td></tr>
         </tbody>
       </table>
     </div>
@@ -246,8 +271,10 @@
           leere Fläche oder Leertaste + Ziehen: Plan blättern · Mausrad oder
           <code>+</code>/<code>−</code>: zoomen · Pfeiltasten oder WASD: gewähltes
           Element bewegen (Schritt 0,5 m, mit Umschalttaste 0,1 m).
-          Rot umrandet = Überlappung. Speichern schreibt die JSON-Datei und den
-          passenden C-Header für den nächsten PS2-Build.</p>
+          Rot umrandet = Überlappung. An der Hesepe-Hauptstraße zeigen Pfeile
+          die Fahrspuren (oben West, unten Ost); die Synagoge südlich der
+          Halle ist mit gestricheltem Rand markiert. Speichern schreibt die
+          JSON-Datei und den passenden C-Header für den nächsten PS2-Build.</p>
         <div id="studioWarnungen" class="warnungen"></div>
       </div>
       <aside class="inspektor" aria-label="Element-Inspektor">
@@ -348,7 +375,7 @@
     </div>
     <div id="luaKategorien"></div>
     <div id="luaMargen" class="karten"></div>
-    <h3 class="zwischen">Missionen</h3>
+    <h3 class="zwischen">Missionen <span id="luaMissionenAnzahl" class="klein"></span></h3>
     <div id="luaMissionen"></div>
     <div class="livesteuerung">
       <button type="button" id="btnLuaSave">Regeln speichern</button>
@@ -370,6 +397,45 @@
     </div>
     <pre id="buildLog" class="buildlog">Noch kein Build gelaufen.</pre>
     <div id="studioDownloads" class="karten"></div>
+
+    <h3 class="zwischen">Welt-Konfig als JSON exportieren</h3>
+    <p class="zeile">Sichert die eingestellte Welt als eine JSON-Datei auf
+      diesem Gerät: Halle aus <code>/api/scene</code>, Dorf Hesepe aus
+      <code>/api/village</code> und die Spielregeln aus
+      <code>/api/lua-config</code>. Nur lesend, es wird nichts am Spiel
+      verändert. So lässt sich jede gute Balance und Welt-Konfiguration
+      lokal aufbewahren.</p>
+    <div class="livesteuerung">
+      <button type="button" id="btnWeltKonfigExport">Welt-Konfig als JSON exportieren</button>
+      <span id="konfigExportStatus" class="klein"></span>
+    </div>
+
+    <h3 class="zwischen">3D-Assets &amp; Texturen</h3>
+    <p class="zeile" id="assetStand">Katalog wird geladen …</p>
+    <div class="filterbar">
+      <label for="assetSuche">Suchen
+        <input id="assetSuche" type="search" autocomplete="off"
+               placeholder="Name, Kennung oder Text …">
+      </label>
+      <label for="assetGruppe">Gruppe
+        <select id="assetGruppe">
+          <option value="">Alle Gruppen</option>
+          <option value="Fahrzeuge">Fahrzeuge</option>
+          <option value="Natur">Natur</option>
+          <option value="Figuren">Figuren</option>
+          <option value="Heim">Heim</option>
+          <option value="Dorf">Dorf</option>
+        </select>
+      </label>
+      <span id="assetZahl" class="klein"></span>
+      <button type="button" id="btnAssetsReload">Katalog neu laden</button>
+    </div>
+    <h4 class="zwischen">3D-Modelle</h4>
+    <div id="assetModelle"></div>
+    <h4 class="zwischen">Schilder</h4>
+    <div id="assetSchilder" class="karten"></div>
+    <h4 class="zwischen">v2-CC0-Texturen</h4>
+    <div id="assetTexturen" class="karten"></div>
   </section>
 </main>
 

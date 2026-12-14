@@ -17,3 +17,34 @@ Assets (ID, Quellseite https://polyhaven.com/a/<ID>, Datei, MD5, 1K diffuse JPG)
 Download ueber die Poly-Haven-API (https://api.polyhaven.com/files/<ID>),
 Dateien von dl.polyhaven.org, geladen am 2026-12-14. Die abgeleiteten
 Fassungen werden unter denselben Bedingungen weitergegeben (CC0).
+
+v2-Texturen (2026-12-14, textures_embedded_v2.h, 10 Slots zu je
+128x128/64 Farben mit Floyd-Steinberg; Masterbanden *_256.png in
+diesem Ordner, erzeugt mit tools/gen_textures_v2.py):
+Download ueber die Poly-Haven-API (https://api.polyhaven.com/files/
+<ID>), 1K-diffuse JPG von dl.polyhaven.org, MD5 gegen die API-
+Antwort und erneut mit md5sum geprueft (alle 10 gleich). Die
+1K-Zwischen-JPGs wurden nach der Erstellung der 256er-PNGs
+geloescht; die Ableitungen stehen unter denselben Bedingungen
+weiter (CC0 1.0 Universal).
+
+Slots (TEX_*-Name, Asset, Quellseite https://polyhaven.com/a/<ID>,
+Datei, Byte, MD5):
+- 0 TEX_STONE, square_cobblestone, square_cobblestone_diff_1k.jpg, 998595 Byte, md5 6a20e9bb9389605984b85fa399ad3785
+- 1 TEX_PLASTER, painted_plaster_wall, painted_plaster_wall_diff_1k.jpg, 686726 Byte, md5 15ba8c1f63a5ab412b1eabe31728540a
+- 2 TEX_ASPHALT, asphalt_01, asphalt_01_diff_1k.jpg, 739513 Byte, md5 43c88946c38109d77a24456686a376f9
+- 3 TEX_WOOD, oak_wood_planks, oak_wood_planks_diff_1k.jpg, 696814 Byte, md5 e9e25ac7abcc482f73214fda23e2de25
+- 4 TEX_ROOF, clay_roof_tiles_02, clay_roof_tiles_02_diff_1k.jpg, 903929 Byte, md5 43c45fa3ac4c68ffb28aa813cec32608
+- 5 TEX_BRICK, red_brick, red_brick_diff_1k.jpg, 766044 Byte, md5 269e69449755abd1ede473e634b670e7
+- 6 TEX_GRASS, sparse_grass, sparse_grass_diff_1k.jpg, 955945 Byte, md5 5d0aba796e1b5882555161c16b10ee9d
+- 7 TEX_FLOOR_TILE, interior_tiles, interior_tiles_diff_1k.jpg, 694562 Byte, md5 94ba3714450bb6bbe6a57c9a26e8dac5
+- 8 TEX_HEDGE, forest_leaves_03, forest_leaves_03_diff_1k.jpg, 1000751 Byte, md5 d407c7adebb2d943107eb91a30a9f909
+- 9 TEX_METAL, corrugated_iron, corrugated_iron_diff_1k.jpg, 719557 Byte, md5 fabb629c5ad6f427e6862bb4043564bd
+
+Farbgebung der 256er-Master (nur Helligkeit/Saettigung/Kanal-
+faktoren, Struktur unveraendert): sparse_grass und
+forest_leaves_03 gruenlich aufgefrischt (R x0,80, G x1,40,
+B x0,85, Saettigung x1,20), damit das Gras sattes natuerliches
+Gruen zeigt; corrugated_iron abgedunkelt (Helligkeit x0,70,
+Kontrast x1,18, Saettigung x1,05). Alle uebrigen Master sind
+unveraendert verkleinerte 1K-Diffuse-Bilder.

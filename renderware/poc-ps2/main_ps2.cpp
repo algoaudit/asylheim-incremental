@@ -29,7 +29,9 @@
 #include "skeleton.h"
 #include "scene_tweaks.h" // GUI-Werte (gui/gui_server.py): Boden + 10 Zonen
 #include "village_data.h" // Dorfwelt Hesepe: Gebaeudetabelle (village.json)
-#include "textures_embedded.h" // CC0-Bilder Poly Haven, 128x128/64 Farben (tools/gen_eingebettete_texturen.py)
+#include "textures_embedded_v2.h" // CC0-Bilder Poly Haven, 128x128/64 Farben, 10 Texturen (tools/gen_textures_v2.py)
+#include "meshes_embedded.h" // 36 echte CC0-3D-Modelle, mm-Shorts Z-up (tools/convert_meshes_ps2.py)
+#include "signs_embedded.h" // 256x256-Atlas mit 16 lesbaren Schildern (tools/gen_signs_atlas.py)
 #include "telefon_pcm.h" // Telefon-Sprache PCM 22050/16/1 (audio_src/erzeuge_sprache.sh)
 #include "wandbild_embedded.h" // Wandbild armenisch 1024x256 (tools/gen_wandbild.py)
 
@@ -47,6 +49,10 @@ int sceSifLoadModule(const char *path, int arg_len, const char *args);
 // Engine-Schicht (Definition vor updateGame): Skript-Ereignis und Ton.
 static void luaEvent(const char *name, int a, int b);
 static void audioTone(int kind); // 0=Bedienung 1=Ereignis 2=Warnung
+static void sfxPlay(int kind);   // 5=Schritt 6=Kasse 7=Erfolg 8=Hupe 9=Stempel 10=Sirene
+static void checkRankUp();       // Rang-Aufstieg aus Umsatz/Missionen/Ruf
+static void initTrafficWalkers();    // Verkehr + Dorf-Fussgaenger (Aufbau)
+static void updateTrafficWalkers(float dt, float elapsed); // je Bildfolge
 static void modalSignal(const char *kindName, int tone); // Meldung wartet: Ton + Log
 static void phoneSpeechPlay(); // Telefon-Event: echte Sprache (Audio-Kind 4)
 static void hideCpuBox(int idx); // Definition bei den NPC-Helfern (Vorab-Deklaration)
@@ -78,12 +84,12 @@ static Camera *camera = nil;
 
 // librw does not draw loose atomics automatically. We render each
 // atomic explicitly, like the demoreel knot example does.
-static Atomic *allAtomics[2048];
+static Atomic *allAtomics[3072];
 static int numAtomics = 0;
 static void registerAtomic(Atomic *atomic) {
-    if (numAtomics < 2048) { allAtomics[numAtomics++] = atomic; return; }
+    if (numAtomics < 3072) { allAtomics[numAtomics++] = atomic; return; }
     static bool atomicsWarned = false;
-    if (!atomicsWarned) { atomicsWarned = true; printf("WARN allAtomics voll (2048), Atomic verworfen\n"); fflush(stdout); }
+    if (!atomicsWarned) { atomicsWarned = true; printf("WARN allAtomics voll (3072), Atomic verworfen\n"); fflush(stdout); }
 }
 
 static RWDEVICE::Im3DVertex diagVerts[3];
@@ -105,6 +111,7 @@ struct CpuBox {
     int texTop;    // echte Bildtextur der Deckflaeche (-1 = keine, siehe initCpuGif)
     int texSide;   // echte Bildtextur der Seitenflaechen (-1 = keine)
     int hidden;    // 1 = nicht zeichnen (Off-Stage-Figuren, Waffen)
+    int glow;      // 1 = Leuchtflaeche (Fenster/Lampen): bleibt nachts hell
 };
 
 // Echte Bildtexturen, einmalig in den GS-VRAM geladen (128x128
@@ -115,23 +122,76 @@ struct CpuBox {
 // (aerial_grass_rock); 7 Schildtafel verfahrensmaessig, 8 Wandbild
 // 1024x256. Kachel = Weltmeter je Wiederholung.
 enum { TEX_STONE = 0, TEX_PLASTER = 1, TEX_ASPHALT = 2, TEX_WOOD = 3,
-       TEX_ROOF = 4, TEX_BRICK = 5, TEX_GRASS = 6, TEX_SIGN = 7,
-       TEX_WAND = 8, TEX_COUNT = 9 };
+       TEX_ROOF = 4, TEX_BRICK = 5, TEX_GRASS = 6, TEX_FLOOR_TILE = 7,
+       TEX_HEDGE = 8, TEX_METAL = 9, TEX_SIGN = 10, TEX_WAND = 11,
+       TEX_COUNT = 12 };
 static const float texTileWorld[TEX_COUNT] = {2.0f, 2.6f, 4.0f, 1.6f,
-                                              2.0f, 2.4f, 3.0f, 1.2f, 4.4f};
-static CpuBox cpuBoxes[2048];
+                                             2.0f, 2.4f, 3.0f, 1.8f,
+                                             2.2f, 2.4f, 1.2f, 4.4f};
+static CpuBox cpuBoxes[3072];
 static int numCpuBoxes = 0;
 static int lastCpuBoxIdx = -1;
 static int playerCpuStart = -1;
 static int playerCpuCount = 0;
 static int markerCpuIdx = -1;
 
+// ---- echte 3D-Meshes (meshes_embedded.h) + lesbare Schilder ----
+// Instanzen statt Klotz-Boxen: Transform/Verdeckung je Bild in
+// emitCpuMesh/emitSignQuads (Renderer unten). Tint (tr,tg,tb) wirkt
+// als Faktor /128 auf die gemalten Dreiecksfarben (128 = neutral).
+struct CpuMeshInst {
+    short meshId;
+    float x, y, z, yaw, sx, sy, sz;
+    uint8 tr, tg, tb;
+    uint8 hidden;
+    float maxDist;
+    float pitch, roll;
+};
+static CpuMeshInst cpuMeshes[320];
+static int numCpuMeshes = 0;
+static int playerMeshIdx = -1;
+static int bulliMeshIdx = -1;
+static int addMeshInst(int meshId, float x, float y, float z, float yaw,
+                       float sx, float sy, float sz, int tr, int tg, int tb,
+                       float maxDist) {
+    if (numCpuMeshes >= 320) {
+        static bool meshWarned = false;
+        if (!meshWarned) { meshWarned = true; printf("WARN cpuMeshes voll (320)\n"); fflush(stdout); }
+        return -1;
+    }
+    CpuMeshInst *m = &cpuMeshes[numCpuMeshes];
+    memset(m, 0, sizeof(*m));
+    m->meshId = (short)meshId;
+    m->x = x; m->y = y; m->z = z; m->yaw = yaw;
+    m->sx = sx; m->sy = sy; m->sz = sz;
+    m->tr = (uint8)(tr < 0 ? 0 : (tr > 255 ? 255 : tr));
+    m->tg = (uint8)(tg < 0 ? 0 : (tg > 255 ? 255 : tg));
+    m->tb = (uint8)(tb < 0 ? 0 : (tb > 255 ? 255 : tb));
+    m->maxDist = maxDist;
+    return numCpuMeshes++;
+}
+// Lesbares Schild aus dem Atlas (signs_embedded.h): yaw = Richtung
+// der Schildflaeche (1,5708=Nord, -1,5708=Sued, 0=Ost, 3,1416=West).
+struct SignQuad {
+    short slot;
+    float x, y, z, w, h, yaw;
+};
+static SignQuad signQuads[64];
+static int numSignQuads = 0;
+static void addSignQuad(int slot, float x, float y, float z,
+                        float w, float h, float yaw) {
+    if (numSignQuads >= 64 || slot < 0 || slot >= SIGN_COUNT) return;
+    SignQuad *sq = &signQuads[numSignQuads++];
+    sq->slot = (short)slot;
+    sq->x = x; sq->y = y; sq->z = z; sq->w = w; sq->h = h; sq->yaw = yaw;
+}
+
 static int appendCpuBox(const float *cen, const float *ax0, const float *ax1,
                         const float *ax2, float hx, float hy, float hz,
                         float czoff, RGBA col) {
-    if (numCpuBoxes >= 2048) {
+    if (numCpuBoxes >= 3072) {
         static bool boxesWarned = false;
-        if (!boxesWarned) { boxesWarned = true; printf("WARN cpuBoxes voll (2048)\n"); fflush(stdout); }
+        if (!boxesWarned) { boxesWarned = true; printf("WARN cpuBoxes voll (3072)\n"); fflush(stdout); }
         return -1;
     }
     CpuBox *b = &cpuBoxes[numCpuBoxes];
@@ -147,6 +207,7 @@ static int appendCpuBox(const float *cen, const float *ax0, const float *ax1,
     b->texTop = -1;
     b->texSide = -1;
     b->hidden = 0;
+    b->glow = 0;
     lastCpuBoxIdx = numCpuBoxes;
     return numCpuBoxes++;
 }
@@ -258,12 +319,12 @@ static Frame *addBox(float x, float y, float z0, float w, float d, float h, RGBA
 // absent segments). Web walls are low room dividers; in PS2 they
 // block movement except at the door gaps.
 struct WallCol { float minX, maxX, minY, maxY; };
-static WallCol wallCols[160];
+static WallCol wallCols[256];
 static int numWallCols = 0;
 static void addWallCol(float x, float y, float w, float d) {
     static bool wallWarned = false;
-    if (numWallCols >= 160) {
-        if (!wallWarned) { wallWarned = true; printf("WARN wallCols voll (160)\n"); fflush(stdout); }
+    if (numWallCols >= 256) {
+        if (!wallWarned) { wallWarned = true; printf("WARN wallCols voll (256)\n"); fflush(stdout); }
         return;
     }
     WallCol *c = &wallCols[numWallCols++];
@@ -289,6 +350,13 @@ static Frame *addBoxPTex(float x, float y, float z0, float w, float d, float h,
 static Frame *addBoxTex(float x, float y, float z0, float w, float d, float h,
                         RGBA col, int texTop, int texSide) {
     return addBoxPTex(x, y, z0, w, d, h, col, 0, col, texTop, texSide);
+}
+// Wie addBox, aber die Flaeche leuchtet abends/nachts (siehe emitCpuBox).
+static Frame *addGlowBox(float x, float y, float z0, float w, float d, float h, RGBA col) {
+    Frame *f = addBox(x, y, z0, w, d, h, col);
+    if (lastCpuBoxIdx >= 0 && lastCpuBoxIdx < numCpuBoxes)
+        cpuBoxes[lastCpuBoxIdx].glow = 1;
+    return f;
 }
 static void addWallBoxPTex(float x, float y, float w, float d, float h, RGBA col,
                            int pattern, RGBA colB, int texSide) {
@@ -317,6 +385,8 @@ struct Figure {
     Frame *cap;
     int cpu[7];
     int cpuCount;
+    int meshIdx;     // CpuMeshInst der Figur (-1 = nur Boxen)
+    int meshOnly;    // 1 = Boxen versteckt, Mesh zeichnet die Figur
 };
 
 static void addPart(Figure *fig, Frame **slot, Geometry *geo) {
@@ -357,6 +427,8 @@ static Figure makeFigure(RGBA legCol, RGBA bodyCol, RGBA skinCol, RGBA capCol) {
     // schlankere Glieder, kleinerer Kopf, flache Kappe.
     Figure fig;
     fig.cpuCount = 0;
+    fig.meshIdx = -1;
+    fig.meshOnly = 0;
     addPart(&fig, &fig.legL, makeBoxGeometry(0.24f, 0.26f, 0.82f, legCol, -0.41f));
     addPart(&fig, &fig.legR, makeBoxGeometry(0.24f, 0.26f, 0.82f, legCol, -0.41f));
     addPart(&fig, &fig.armL, makeBoxGeometry(0.20f, 0.22f, 0.72f, bodyCol, -0.36f));
@@ -391,7 +463,7 @@ static void fillCpuPart(const Figure *fig, int partIdx, V3d pos, V3d a0, V3d a1,
     int idx = fig->cpu[partIdx];
     if (idx < 0 || idx >= numCpuBoxes) return;
     CpuBox *b = &cpuBoxes[idx];
-    b->hidden = 0;
+    b->hidden = fig->meshOnly ? 1 : 0; // Mesh-Figuren: Boxen bleiben aus
     b->cen[0] = pos.x + a2.x * b->czoff;
     b->cen[1] = pos.y + a2.y * b->czoff;
     b->cen[2] = pos.z + a2.z * b->czoff;
@@ -435,6 +507,17 @@ static void poseFigure(const Figure *fig, float x, float y, float yaw, float swi
     pos.z = 1.80f;
     setFrameMatrix(fig->cap, right, up, at, pos);
     fillCpuPart(fig, 6, pos, right, up, at);
+    // Echtes 3D-Modell an dieselbe Pose haengen (Lauf-Wippen/Neigen
+    // aus dem Gliedmassen-Swing: z-Huepfer + Nick entlang der_phase).
+    if (fig->meshIdx >= 0 && fig->meshIdx < numCpuMeshes) {
+        CpuMeshInst *mi = &cpuMeshes[fig->meshIdx];
+        mi->x = x; mi->y = y;
+        mi->z = fabsf(swing) * 0.07f;
+        mi->yaw = yaw;
+        mi->pitch = swing * 0.12f;
+        mi->roll = swing * 0.05f;
+        if (fig->meshIdx != playerMeshIdx) mi->hidden = 0;
+    }
 }
 
 static void LookAt(Frame *frame, V3d pos, V3d target) {
@@ -472,6 +555,14 @@ static Frame *markerFrame = nil;
 static float playerX = 0.0f;
 static float playerY = -4.8f;
 static float playerYaw = 1.5708f;
+// Yaw in [-PI, +PI] halten: langes Drehen zaehlt nicht endlos hoch
+// (sinf/cosf und Checkpoint-Werte bleiben klein und stabil).
+static float wrapYaw(float yaw) {
+    const float kPi = 3.14159265f, kTwoPi = 6.28318531f;
+    while (yaw > kPi) yaw -= kTwoPi;
+    while (yaw < -kPi) yaw += kTwoPi;
+    return yaw;
+}
 
 // ---- NPCs, weapon rules, checkpoint, messages (PS2 rules layer) --
 // Weekly tax audit layer (PS2 main focus): a game-week timer runs a
@@ -514,9 +605,11 @@ struct Npc {
     int complaintsWeek;
     bool hired;                // caregiver is on the payroll
     bool offStage;             // unsichtbar geparkt (Steueramt/Betreuer/Eindringling)
+    bool joined;               // Bewohner eingezogen (Betten-Ausbau)
+    float walkAcc;             // Laufphasen-Akkumulator (Gliedmassen-Takt)
 };
-static const int kMaxNpcs = 17;
-static Npc npcs[17];
+static const int kMaxNpcs = 28;
+static Npc npcs[28];
 static int numNpcs = 0;
 
 static int playerWeaponCpu = -1;
@@ -616,12 +709,32 @@ static int upgSel = 0;                      // gewaehltes Upgrade (Werkbank/DREI
 static float upgArmT = 0.0f;                // KREUZ kauft, solange dies laeuft
 static int upgCost[4] = {45, 55, 80, 65};   // Betten, Tempo, Bot, Qualitaet
 static float botTimer = 0.0f;               // Auto-Helfer-Takt
-static int missionDone[6] = {0, 0, 0, 0, 0, 0};
+static int missionDone[10] = {0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
 static int missionCount = 0;
-static const char *kMissionTitel[6] = {"TAGESKREIS", "BETREUER", "DORF-LIEFERUNG",
-                                      "STEUERWOCHE", "UPGRADE", "SYNAGOGE SICHER"};
-static const int kMissionGeld[6] = {20, 15, 15, 25, 20, 30};
-static const int kMissionRuf[6] = {2, 2, 1, 3, 2, 3};
+static const char *kMissionTitel[10] = {"TAGESKREIS", "BETREUER", "DORF-LIEFERUNG",
+                                      "STEUERWOCHE", "UPGRADE", "SYNAGOGE SICHER",
+                                      "KREDIT TILGEN", "BETTEN-AUSBAU",
+                                      "STEUERWOCHE 2 SAUBER", "HESEPE-LEGENDE"};
+static const int kMissionGeld[10] = {20, 15, 15, 25, 20, 30, 25, 20, 30, 50};
+static const int kMissionRuf[10] = {2, 2, 1, 3, 2, 3, 2, 1, 2, 5};
+// Rangsystem: Punkte aus Gesamtumsatz + Missionen + Ruf.
+static int totalEarned = 0;    // alle Gutschriften seit Spielstart
+static int shownRank = 0;      // gefeierter Rang (Banner nur beim Aufstieg)
+static const char *kRankName[5] = {"PRAKTIKANT", "VERWALTER", "HEIMLEITER",
+                                  "DORF-PATRON", "HESEPE-LEGENDE"};
+static int rankScore() { return totalEarned + missionCount * 60 + ruf * 3; }
+static int rankIndex() {
+    int s = rankScore();
+    if (s >= 1700) return 4;
+    if (s >= 1100) return 3;
+    if (s >= 600) return 2;
+    if (s >= 250) return 1;
+    return 0;
+}
+static bool pauseOpen = false;     // Pause-/Uebersichts-Panel (START)
+static bool thirdPerson = false;   // Kamera: 0 = 1st-Person, 1 = Schulter
+static float stamina = 1.0f;       // Sprint-Ausdauer 0..1
+static bool sprinting = false;
 static const char *kTagesCode[6] = {"ANM", "BET", "KUE", "DUS", "REI", "BER"};
 static float tgtX = -8.0f, tgtY = -4.5f;    // aktuelles HUD-/Marker-Ziel
 static char tgtName[16] = "ANMELDUNG";
@@ -632,6 +745,18 @@ static int tagesChannel = -1;               // laufender Stations-Kanal (-1 aus)
 static float tagesProg = 0.0f;              // 0..1
 static bool onboardMoved = false, onboardPapers = false, onboardVillage = false;
 static float synEventTimer = 0.0f;          // 90-s-Limit des Synagogen-Events
+// ---- Fahrbarer Heim-Bulli (MESH_CAR_VAN, Incremental-Lieferwagen) ----
+static float bulliX = -6.5f, bulliY = -15.5f, bulliYaw = 0.0f, bulliSpeed = 0.0f;
+static float bulliTank = 75.0f;
+static int bulliCargo = 3;
+static bool drivingBulli = false;
+static float bulliSteer = 0.0f, bulliLook = 0.0f, bulliHornCd = 0.0f;
+static int bulliToggleGuard = 0;
+static int bulliLightCpu[4] = {-1, -1, -1, -1};
+static int bulliMaxLoad() {
+    int m = 3 + upBettenLv * 2 + upTempoLv + upBotLv + upQualLv;
+    return m > 9 ? 9 : m;
+}
 struct CheckpointState {
     float x, y, yaw;
     bool hasWeapon;
@@ -642,11 +767,13 @@ struct CheckpointState {
     int upLv[4];
     bool tagesDone[6];
     int tagesCount;
-    int missionDone[6], missionCount;
+    int missionDone[10], missionCount;
     int stockR, stockE, stockW, stockS;
     Penalty penalties[24];
     int penaltyCount;
     bool hasBroom, hasGarlic;
+    float bulliX, bulliY, bulliYaw, bulliTank;
+    int bulliCargo;
 };
 static CheckpointState checkpoint;
 
@@ -853,6 +980,7 @@ static void synTrigger() {
             "SELECT=SECURITY RUFEN (5 EUR)", 255, 190, 80, 6.0f, false);
     printf("synagogue intruders entered count=%d\n", synInsideCount());
     luaEvent("synagogue_triggered", synInsideCount(), geld);
+    sfxPlay(10); // Sirene: Synagogen-Alarm
     audioTone(2);
 }
 static void synResolve() {
@@ -980,8 +1108,37 @@ static void runSynagogueSelfTest() {
 }
 static int residentCount() {
     int n = 0;
-    for (int i = 0; i < numNpcs; i++) if (npcs[i].kind == NPC_RESIDENT) n++;
+    for (int i = 0; i < numNpcs; i++)
+        if (npcs[i].kind == NPC_RESIDENT && npcs[i].joined) n++;
     return n;
+}
+// Bewohner per Name einziehen lassen (Betten-Ausbau): steht dann am
+// eigenen Bett im Schlafzimmer, zahlt Wochengeld und bekommt Papiere.
+static int residentIdxByName(const char *name) {
+    for (int i = 0; i < numNpcs; i++)
+        if (npcs[i].kind == NPC_RESIDENT && strcmp(npcs[i].name, name) == 0)
+            return i;
+    return -1;
+}
+static void setResidentJoined(const char *name, bool announce) {
+    int i = residentIdxByName(name);
+    if (i < 0 || npcs[i].joined) return;
+    npcs[i].joined = true;
+    npcs[i].curX = npcs[i].homeX;
+    npcs[i].curY = npcs[i].homeY;
+    npcs[i].yaw = npcs[i].homeYaw;
+    npcs[i].paperStatus = PAPER_OPEN;
+    npcs[i].paperProg = 0.0f;
+    printf("resident joined name=%s residents=%d geld=%d\n",
+           name, residentCount(), geld);
+    fflush(stdout);
+    luaEvent("resident_join", i, residentCount());
+    if (announce) {
+        char l1[44];
+        snprintf(l1, sizeof(l1), "EINZUG: %s IST DA", name);
+        showMsg(l1, "EIGENES BETT IM SCHLAFZIMMER", "PAPIERE UEBERNEHMEN",
+                "", 120, 255, 140, 3.5f, false);
+    }
 }
 static int caregiverHiredCount() {
     int n = 0;
@@ -1034,28 +1191,49 @@ static bool spendMoney(int cost, const char *penName) {
     luaEvent("bank_credit", diff, geld);
     return true;
 }
-// Geld gutschreiben mit kurzer "+X EUR"-Rueckmeldung im HUD.
+// Geld gutschreiben mit kurzer "+X EUR"-Rueckmeldung im HUD. Jede
+// Gutschrift zaehlt fuer den Gesamtumsatz (Rang) und klingelt kurz.
 static void addGeld(int amt) {
     if (amt <= 0) return;
     geld += amt;
+    totalEarned += amt;
     gainShown = amt;
     gainTtl = 1.6f;
+    sfxPlay(6); // Kassen-Cha-Ching
+    checkRankUp();
 }
 // Lua-Mission abgeschlossen: Toast, Belohnung und HUD-Zaehler (einmalig).
 static void missionComplete(int idx) {
-    if (idx < 0 || idx > 5 || missionDone[idx]) return;
+    if (idx < 0 || idx > 9 || missionDone[idx]) return;
     missionDone[idx] = 1;
     missionCount++;
     addGeld(kMissionGeld[idx]);
     ruf = clampRufVal(ruf + kMissionRuf[idx]);
     char l1[44], l2[44];
-    snprintf(l1, sizeof(l1), "MISSION %d/6: %s", missionCount, kMissionTitel[idx]);
+    snprintf(l1, sizeof(l1), "MISSION %d/10: %s", missionCount, kMissionTitel[idx]);
     snprintf(l2, sizeof(l2), "+%d EUR  RUF +%d", kMissionGeld[idx], kMissionRuf[idx]);
     showMsg(l1, l2, "WEITER SO", "", 255, 210, 90, 3.5f, false);
     printf("mission done idx=%d count=%d geld_reward=%d geld=%d ruf=%d\n",
            idx, missionCount, kMissionGeld[idx], geld, ruf);
     luaEvent("mission_done", idx, missionCount);
-    audioTone(1);
+    sfxPlay(7); // Erfolgs-Klang zur Mission
+    checkRankUp();
+}
+// Rang-Aufstieg feiern (Banner + Fanfare), einmal je Stufe im Lauf.
+static void checkRankUp() {
+    int idx = rankIndex();
+    if (idx <= shownRank) return;
+    shownRank = idx;
+    char l1[44], l2[44];
+    snprintf(l1, sizeof(l1), "RANG-AUFSTIEG: %s", kRankName[idx]);
+    snprintf(l2, sizeof(l2), "PUNKTE %d - WEITER SO", rankScore());
+    showMsg(l1, l2, "", "", 255, 210, 90, 4.0f, false);
+    printf("rank up idx=%d name=%s score=%d earned=%d missions=%d ruf=%d\n",
+           idx, kRankName[idx], rankScore(), totalEarned, missionCount, ruf);
+    fflush(stdout);
+    luaEvent("rank_up", idx, rankScore());
+    sfxPlay(7);
+    if (idx >= 4) missionComplete(9); // HESEPE-LEGENDE als Zielmission
 }
 
 // ---- village world Hesepe: stock, prices, talk, buy, deliver ----
@@ -1272,7 +1450,7 @@ static void issueWeekPapers() {
     for (int i = 0; i < numNpcs; i++) {
         Npc *n = &npcs[i];
         if (n->kind == NPC_CAREGIVER) n->assignedTo = -1;
-        if (n->kind != NPC_RESIDENT) continue;
+        if (n->kind != NPC_RESIDENT || !n->joined) continue;
         n->careGiverOf = -1;
         n->paperProg = 0.0f;
         n->paperFaulty = (rand() % 100) < 30;
@@ -1302,6 +1480,7 @@ static void completePaper(int resIdx, bool byPlayer) {
             "", "", 120, 255, 140, 3.0f, false);
     printf("paper done resident=%s by=%s geld=%d\n", r->name,
            byPlayer ? "player" : "caregiver", geld);
+    sfxPlay(9); // Stempel: Papierarbeit fertig
 }
 static bool assignCaregiverTo(int cgIdx, int resIdx) {
     if (cgIdx < 0 || resIdx < 0) return false;
@@ -1434,7 +1613,7 @@ static void runTaxAudit() {
     int done = 0, offen = 0, fehler = 0, fine = 0, rufDelta = 0;
     for (int i = 0; i < numNpcs; i++) {
         Npc *r = &npcs[i];
-        if (r->kind != NPC_RESIDENT) continue;
+        if (r->kind != NPC_RESIDENT || !r->joined) continue;
         int f = taxFineFor(r->paperStatus);
         rufDelta += taxRufDeltaFor(r->paperStatus);
         fine += f;
@@ -1462,12 +1641,15 @@ static void runTaxAudit() {
            weekNumber, done, offen, fehler, fine, rufDelta,
            mustHireCaregiver ? 1 : 0);
     luaEvent("tax_week", weekNumber, fine);
+    sfxPlay(10); // Sirene: Steuerpruefung laeuft
     modalSignal("tax", fine > 0 ? 2 : 1);
 }
 static void confirmTaxAudit() {
     modalKind = MODAL_NONE;
     msgModal = false;
     msgTtl = 0.0f;
+    bool cleanWeek = taxDlgFine == 0 && taxDlgOffen == 0 && taxDlgFehler == 0;
+    int finishedWeek = weekNumber;
     issueWeekPapers();
     weekTimeLeft = kWeekSeconds;
     weekNumber++;
@@ -1476,6 +1658,7 @@ static void confirmTaxAudit() {
     printf("tax week issued week=%d geld=%d ruf=%d penalties=%d\n",
            weekNumber, geld, ruf, penaltyCount);
     missionComplete(3);   // Steuerwoche bestanden
+    if (cleanWeek && finishedWeek >= 2) missionComplete(8); // 2. Woche sauber
     // Wartende Beschwerde hinter der Steuerpruefung als Banner zeigen,
     // sonst die eingereihte Hinweiszeile (z. B. Synagogen-Alarm).
     if (complaintCount > 0) openComplaintBanner();
@@ -1507,7 +1690,8 @@ static void updateTaxSystems(float dt) {
                 }
             }
         }
-        if (n->kind != NPC_RESIDENT || n->paperStatus == PAPER_DONE) continue;
+        if (n->kind != NPC_RESIDENT || !n->joined
+            || n->paperStatus == PAPER_DONE) continue;
         bool hasCare = n->careGiverOf >= 0 || paperChannelNpc == i;
         if (hasCare) {
             n->careWait -= dt * 2.0f;
@@ -1581,6 +1765,7 @@ static void updateTaxWeek(float dt) {
                 "PAPIERE: KREIS ODER L1 BETREUER", "",
                 255, 190, 80, 4.0f, false);
         msgPulse = true;            // pulsierende Anzeige, Spiel laeuft weiter
+        sfxPlay(10); // Sirene: Steuerpruefer kommt
         modalSignal("taxwarn", 2);  // Warnton ueber den Audio-Weg + Logzeile
         printf("tax officer arrives week=%d\n", weekNumber);
     }
@@ -1628,10 +1813,10 @@ static void saveCheckpoint() {
     checkpoint.weekTimeLeft = weekTimeLeft;
     checkpoint.upLv[0] = upBettenLv; checkpoint.upLv[1] = upTempoLv;
     checkpoint.upLv[2] = upBotLv; checkpoint.upLv[3] = upQualLv;
-    for (int i = 0; i < 6; i++) {
+    for (int i = 0; i < 6; i++)
         checkpoint.tagesDone[i] = tagesDone[i];
+    for (int i = 0; i < 10; i++)
         checkpoint.missionDone[i] = missionDone[i];
-    }
     checkpoint.tagesCount = tagesCount;
     checkpoint.missionCount = missionCount;
     checkpoint.stockR = stockReinigung; checkpoint.stockE = stockEssen;
@@ -1641,10 +1826,13 @@ static void saveCheckpoint() {
         checkpoint.penalties[i] = penalties[i];
     checkpoint.hasBroom = hasBroom;
     checkpoint.hasGarlic = hasGarlic;
+    checkpoint.bulliX = bulliX; checkpoint.bulliY = bulliY;
+    checkpoint.bulliYaw = bulliYaw; checkpoint.bulliTank = bulliTank;
+    checkpoint.bulliCargo = bulliCargo;
 }
 
 static void loadCheckpoint() {
-    playerX = checkpoint.x; playerY = checkpoint.y; playerYaw = checkpoint.yaw;
+    playerX = checkpoint.x; playerY = checkpoint.y; playerYaw = wrapYaw(checkpoint.yaw);
     playerHasWeapon = checkpoint.hasWeapon;
     playerAmmo = checkpoint.ammo;
     reloading = false;
@@ -1665,10 +1853,15 @@ static void loadCheckpoint() {
     taxWarned = weekTimeLeft <= 15.0f;
     upBettenLv = checkpoint.upLv[0]; upTempoLv = checkpoint.upLv[1];
     upBotLv = checkpoint.upLv[2]; upQualLv = checkpoint.upLv[3];
-    for (int i = 0; i < 6; i++) {
+    for (int i = 0; i < 6; i++)
         tagesDone[i] = checkpoint.tagesDone[i];
+    for (int i = 0; i < 10; i++)
         missionDone[i] = checkpoint.missionDone[i];
-    }
+    // Betten-Ausbau entscheidet, wer schon eingezogen ist.
+    totalEarned = 0;
+    shownRank = rankIndex();
+    if (upBettenLv >= 1) setResidentJoined("LEYLA", false);
+    if (upBettenLv >= 2) setResidentJoined("TARIK", false);
     tagesCount = checkpoint.tagesCount;
     missionCount = checkpoint.missionCount;
     stockReinigung = checkpoint.stockR; stockEssen = checkpoint.stockE;
@@ -1678,6 +1871,16 @@ static void loadCheckpoint() {
     for (int i = 0; i < penaltyCount; i++) penalties[i] = checkpoint.penalties[i];
     hasBroom = checkpoint.hasBroom;
     hasGarlic = checkpoint.hasGarlic;
+    bulliX = checkpoint.bulliX; bulliY = checkpoint.bulliY;
+    bulliYaw = wrapYaw(checkpoint.bulliYaw); bulliTank = checkpoint.bulliTank;
+    bulliCargo = checkpoint.bulliCargo;
+    drivingBulli = false;
+    bulliSpeed = 0.0f; bulliSteer = 0.0f; bulliLook = 0.0f;
+    if (bulliMeshIdx >= 0 && bulliMeshIdx < numCpuMeshes) {
+        cpuMeshes[bulliMeshIdx].x = bulliX;
+        cpuMeshes[bulliMeshIdx].y = bulliY;
+        cpuMeshes[bulliMeshIdx].yaw = bulliYaw;
+    }
     if (hasBroom) hideCpuBox(broomPickupCpu);
     if (hasGarlic) hideCpuBox(garlicPickupCpu);
     synResetEvent();        // synagogue event restarts calmly; items stay
@@ -1687,6 +1890,17 @@ static void loadCheckpoint() {
     fflush(stdout);
 }
 
+static int addCharMesh(Figure *fig, float x, float y, float yaw, RGBA bodyCol) {
+    int tr = 64 + (bodyCol.red >> 1);
+    int tg = 64 + (bodyCol.green >> 1);
+    int tb = 64 + (bodyCol.blue >> 1);
+    int idx = addMeshInst(MESH_CHAR_FULL, x, y, 0.0f, yaw,
+                          0.62f, 1.0f, 0.97f, tr, tg, tb, 75.0f);
+    fig->meshIdx = idx;
+    fig->meshOnly = idx >= 0 ? 1 : 0;
+    return idx;
+}
+
 static void makeNpc(int kind, float x, float y, float yaw,
                     RGBA legCol, RGBA bodyCol, RGBA skinCol, RGBA capCol,
                     const char *npcName = 0) {
@@ -1694,6 +1908,7 @@ static void makeNpc(int kind, float x, float y, float yaw,
     Npc *n = &npcs[numNpcs];
     memset(n, 0, sizeof(*n));
     n->fig = makeFigure(legCol, bodyCol, skinCol, capCol);
+    addCharMesh(&n->fig, x, y, yaw, bodyCol);
     n->kind = kind;
     n->homeX = x; n->homeY = y; n->homeYaw = yaw; n->yaw = yaw;
     n->curX = x; n->curY = y;
@@ -1709,6 +1924,11 @@ static void makeNpc(int kind, float x, float y, float yaw,
     n->careGiverOf = -1;
     n->errIn = 20.0f;
     if (npcName) { strncpy(n->name, npcName, 11); n->name[11] = 0; }
+    // Spaete Bewohner (Betten-Ausbau) starten noch nicht eingezogen.
+    n->joined = !(kind == NPC_RESIDENT && npcName
+                  && (strcmp(npcName, "LEYLA") == 0
+                      || strcmp(npcName, "TARIK") == 0));
+    n->walkAcc = 0.0f;
     // Tax officer, not-yet-hired caregivers and intruders wait
     // off-stage: parked (hidden) at their home spot instead of
     // stacked visibly on the gate path at (0,-25).
@@ -1746,6 +1966,71 @@ static float swingAmp = 0.0f;
 static float viewPitch = -0.03f;
 static const float kPitchMax = 1.25f; // ~72 degrees each way
 
+// Kamera je nach Modus: 1st-Person am Auge (mit Lauf-Wippen) oder
+// 3rd-Person-Schulter bis 3,05 m hinter dem Spieler (+0,7 m Hoehe). Der
+// Schulter-Abstand kuerzt sich an Waenden, damit die Kamera nie
+// hinter einer Wand steckt. Genutzt von Update und CPU-Renderer.
+// Wandabstand um 0,35 m gestrafft: Boom max. 3,05 m statt 3,4 m und
+// Wand-Aufweitung 0,63 m statt 0,28 m, damit hintere Hallenwaende
+// nie am unteren Bildrand hereinschauen.
+static void computeCameraPos(float eye[3], float tgt[3]) {
+    float bob = sinf(walkPhase) * 0.025f * swingAmp;
+    float cp = cosf(viewPitch);
+    if (drivingBulli) {
+        float cyaw = bulliYaw + bulliLook;
+        float fx2 = cosf(cyaw), fy2 = sinf(cyaw);
+        float dist = 7.2f;
+        for (float d = 7.2f; d >= 2.2f; d -= 0.4f) {
+            float cx = bulliX - fx2 * d, cy = bulliY - fy2 * d;
+            bool blocked = false;
+            for (int wi = 0; wi < numWallCols; wi++) {
+                const WallCol *wc = &wallCols[wi];
+                if (cx > wc->minX - 0.9f && cx < wc->maxX + 0.9f
+                    && cy > wc->minY - 0.9f && cy < wc->maxY + 0.9f) { blocked = true; break; }
+            }
+            dist = d;
+            if (!blocked) break;
+        }
+        eye[0] = bulliX - fx2 * dist;
+        eye[1] = bulliY - fy2 * dist;
+        eye[2] = 3.1f;
+        tgt[0] = bulliX + cosf(bulliYaw) * 3.0f;
+        tgt[1] = bulliY + sinf(bulliYaw) * 3.0f;
+        tgt[2] = 1.1f;
+        return;
+    }
+    if (!thirdPerson) {
+        eye[0] = playerX; eye[1] = playerY; eye[2] = 1.62f + bob;
+        tgt[0] = playerX + cosf(playerYaw) * cp;
+        tgt[1] = playerY + sinf(playerYaw) * cp;
+        tgt[2] = eye[2] + sinf(viewPitch);
+        return;
+    }
+    float fx = cosf(playerYaw), fy = sinf(playerYaw);
+    float dist = 3.05f;
+    for (float d = 3.05f; d >= 0.9f; d -= 0.25f) {
+        float cx = playerX - fx * d, cy = playerY - fy * d;
+        bool blocked = false;
+        for (int wi = 0; wi < numWallCols; wi++) {
+            const WallCol *wc = &wallCols[wi];
+            if (cx > wc->minX - 0.63f && cx < wc->maxX + 0.63f
+                && cy > wc->minY - 0.63f && cy < wc->maxY + 0.63f) {
+                blocked = true;
+                break;
+            }
+        }
+        dist = d;
+        if (!blocked) break;
+    }
+    eye[0] = playerX - fx * dist;
+    eye[1] = playerY - fy * dist;
+    eye[2] = 2.32f - sinf(viewPitch) * 1.1f + bob * 0.4f;
+    if (eye[2] < 0.5f) eye[2] = 0.5f;
+    tgt[0] = playerX + fx * 3.0f;
+    tgt[1] = playerY + fy * 3.0f;
+    tgt[2] = 1.55f + sinf(viewPitch) * 3.0f;
+}
+
 // ---- Dorfwelt-Bau aus der Gebaeudetabelle (village_data.h) -----
 // Begehbar (Typ 0..3): Bodenmatte, Waende mit Tuerluecke (1,8 m) und
 // Sturz mit Schildband in Funktionsfarbe, offene Tuerfluegel innen,
@@ -1758,7 +2043,7 @@ static void glyphRows(char c, uint8 rows[5]); // 3x5-Font unten (HUD)
 // Lesbares Schriftzeichen auf einem Gebaeudeschild: Glyphen als
 // duenne Boxen vor der Schildflaeche, Zeilenlaufe zusammengefasst.
 // northFace=1: Schild an Nordwand, von Norden gelesen (x rueckwaerts).
-static void addSignTextRun(float cx, float cy, float cz, float pix,
+static void __attribute__((unused)) addSignTextRun(float cx, float cy, float cz, float pix,
                            const char *text, RGBA col, int northFace) {
     int len = 0;
     while (text[len]) len++;
@@ -1785,14 +2070,16 @@ static void addSignTextRun(float cx, float cy, float cz, float pix,
     }
 }
 
+static int parkedCarCount = 0;
 static void makeCar(float cx, float cy, RGBA bodyCol) {
-    addBox(cx, cy, -0.04f, 1.9f, 0.95f, 0.55f, bodyCol);
-    addBox(cx - 0.08f, cy, 0.51f, 1.0f, 0.8f, 0.45f, makeColor(62, 78, 96));
-    addBox(cx - 0.08f, cy, 0.96f, 1.06f, 0.84f, 0.08f, bodyCol);
-    static const float wx[2] = {-0.62f, 0.62f}, wy[2] = {-0.48f, 0.48f};
-    for (int i = 0; i < 2; i++)
-        for (int j = 0; j < 2; j++)
-            addBox(cx + wx[i], cy + wy[j], -0.04f, 0.34f, 0.16f, 0.34f, makeColor(28, 28, 32));
+    static const int carMesh[4] = {MESH_CAR_SEDAN, MESH_CAR_HATCH,
+                                   MESH_CAR_VAN, MESH_CAR_POLICE};
+    int mm = carMesh[(parkedCarCount++) % 4];
+    int tr = 64 + (bodyCol.red >> 1), tg = 64 + (bodyCol.green >> 1),
+        tb = 64 + (bodyCol.blue >> 1);
+    // Mesh-Laenge (Y) auf die Strassenrichtung (X) gedreht: yaw 0.
+    addMeshInst(mm, cx, cy, 0.0f, 0.0f, 0.88f, 0.88f, 0.88f, tr, tg, tb, 125.0f);
+    addCollisionBox(cx, cy, 3.7f, 1.9f);
 }
 static void villageShelf(float cx, float cy, RGBA frameCol, const RGBA *goods, int nGoods) {
     addBoxPTex(cx, cy, 0, 7.0f, 0.7f, 0.9f, frameCol, 3, makeColor(94, 72, 46), -1, TEX_WOOD);
@@ -1808,22 +2095,14 @@ static void buildVillageBuilding(const VillageBuilding *b) {
     RGBA sign = makeColor(b->sr, b->sg, b->sb);
     RGBA wood = makeColor(118, 90, 58);
     float x = b->x, y = b->y, w = b->w, d = b->d;
-    if (b->typ == 4) { // Wohnhaus-Kulisse, nicht begehbar
-        float frontY = b->tuerNord ? y + d * 0.5f : y - d * 0.5f;
-        float out = b->tuerNord ? -0.03f : 0.03f; // Tuer/Fenster 3 cm vor der Fassade
-        RGBA wallB = makeColor(b->wr * 82 / 100, b->wg * 82 / 100, b->wb * 82 / 100);
-        // Fassade mit Quader-Muster, gestaffeltes Ziegeldach (Muster 7 als
-        // Schindeln), warmer Fenster-Glasfarbe, Schornstein und Vordach.
-        addBoxPTex(x, y, 0, w, d, 2.4f, wall, 7, wallB, -1, TEX_BRICK); // Hausfassade: Ziegelbild
-        addBoxPTex(x, y, 2.4f, w - 0.6f, d - 0.6f, 0.45f, makeColor(170, 98, 76), 7, makeColor(146, 82, 64), TEX_ROOF, TEX_ROOF); // Dach: Ziegelbild
-        addBoxPTex(x, y, 2.85f, w - 2.2f, d - 2.0f, 0.4f, makeColor(150, 86, 68), 7, makeColor(128, 72, 56), TEX_ROOF, TEX_ROOF);
-        addBox(x + w * 0.22f, y + d * 0.18f, 3.1f, 0.55f, 0.55f, 0.7f, makeColor(150, 130, 116)); // Schornstein
-        addBox(x, frontY + out, 0, 0.9f, 0.12f, 1.7f, wood);
-        addBox(x, frontY + (b->tuerNord ? 0.33f : -0.33f), 1.85f, 1.7f, 0.7f, 0.1f, makeColor(146, 82, 64)); // Vordach an der Wand
-        addBox(x - w * 0.28f, frontY + out, 0.9f, 1.1f, 0.12f, 0.9f, makeColor(242, 224, 172));
-        addBox(x + w * 0.28f, frontY + out, 0.9f, 1.1f, 0.12f, 0.9f, makeColor(242, 224, 172));
-        addBox(x - w * 0.28f, frontY + out, 0.82f, 1.3f, 0.16f, 0.1f, makeColor(120, 96, 70)); // Fensterbank
-        addBox(x + w * 0.28f, frontY + out, 0.82f, 1.3f, 0.16f, 0.1f, makeColor(120, 96, 70));
+    if (b->typ == 4) { // Wohnhaus-Kulisse: echtes 3D-Haus (A/B im Wechsel)
+        static int houseIdx = 0;
+        int hm = (houseIdx++ % 2 == 0) ? MESH_HOUSE_A : MESH_HOUSE_B;
+        float mw = hm == MESH_HOUSE_A ? 7.5f : 7.19f;
+        float md = hm == MESH_HOUSE_A ? 5.66f : 4.18f;
+        float hyaw = b->tuerNord ? 0.0f : 3.14159265f;
+        int tr = 64 + (b->wr >> 1), tg = 64 + (b->wg >> 1), tb = 64 + (b->wb >> 1);
+        addMeshInst(hm, x, y, 0.0f, hyaw, w / mw, d / md, 0.82f, tr, tg, tb, 125.0f);
         addCollisionBox(x, y, w, d);
         return;
     }
@@ -1835,7 +2114,7 @@ static void buildVillageBuilding(const VillageBuilding *b) {
     static const int kFloorPat[4] = {1, 3, 4, 4}; // Bank-Karo, Markt-Bretter, Rest Stein
     static const RGBA kFloorColsB[4] = {{120, 124, 118}, {134, 122, 102},
                                         {150, 148, 130}, {136, 132, 120}};
-    static const int kFloorTex[4] = {TEX_STONE, TEX_WOOD, TEX_STONE, TEX_STONE};
+    static const int kFloorTex[4] = {TEX_FLOOR_TILE, TEX_WOOD, TEX_STONE, TEX_STONE};
     addBoxPTex(x, y, -0.06f, w, d, 0.08f, kFloorCols[b->typ], kFloorPat[b->typ], kFloorColsB[b->typ], kFloorTex[b->typ], -1); // Boden: CC0-Bild
     const float wh = 1.5f, wt = 0.35f, gap = 1.8f;
     float doorY = b->tuerNord ? y + d * 0.5f : y - d * 0.5f;
@@ -1851,19 +2130,62 @@ static void buildVillageBuilding(const VillageBuilding *b) {
     float outOff = b->tuerNord ? 0.16f : -0.16f;
     float inOff = b->tuerNord ? -0.32f : 0.32f;
     addBoxPTex(x, doorY + outOff, wh + 0.35f, w * 0.55f, 0.1f, 0.4f, sign, 6,
-            makeColor(b->sr * 80 / 100, b->sg * 80 / 100, b->sb * 80 / 100), -1, TEX_SIGN); // Schildband: Tafelbild
+            makeColor(b->sr * 80 / 100, b->sg * 80 / 100, b->sb * 80 / 100), -1, -1); // Schildband: Farbe (Atlas-Quad folgt)
     addBox(x, doorY + outOff, wh + 0.28f, w * 0.55f + 0.2f, 0.14f, 0.07f, makeColor(216, 178, 92)); // Goldleiste
-    // Beschriftung je Gebaeude (vereinfachte Schilder, keine Logo-Datei):
-    // Bank mit grossem hellem Schild und rotem Sparkasse-Schriftzug,
-    // uebrige begehbare Gebaeude mit Namen auf dem Schildband.
-    if (b->typ == 0) {
-        addBoxP(x, doorY + outOff, 1.42f, 4.8f, 0.12f, 0.98f, makeColor(238, 232, 214), 6, makeColor(210, 204, 186));
-        addSignTextRun(x, doorY + outOff + (b->tuerNord ? 0.09f : -0.09f), 2.02f, 0.115f,
-                       "SPARKASSE", makeColor(178, 34, 34), b->tuerNord ? 1 : 0);
-    } else {
-        const char *label = b->typ == 1 ? "BAUMARKT" : (b->typ == 2 ? "MARKT" : "TANKSTELLE");
-        addSignTextRun(x, doorY + outOff + (b->tuerNord ? 0.09f : -0.09f), wh + 0.55f, 0.06f,
-                       label, makeColor(238, 232, 214), b->tuerNord ? 1 : 0);
+    // Gestuftes Satteldach auf den Waenden (drei Platten + First) mit
+    // Giebelstufen vorn und Wandabschluss hinten; Dachbild wie Haeuser.
+    {
+        float foB = b->tuerNord ? 1.0f : -1.0f;
+        RGBA roofA = makeColor(170, 98, 76), roofB2 = makeColor(146, 82, 64);
+        RGBA roofC = makeColor(150, 86, 68), roofD = makeColor(128, 72, 56);
+        addBoxPTex(x, y, wh, w + 0.5f, d * 0.8f, 0.32f, roofA, 7, roofB2, TEX_ROOF, TEX_ROOF);
+        addBoxPTex(x, y, wh + 0.32f, w + 0.3f, d * 0.55f, 0.3f, roofC, 7, roofD, TEX_ROOF, TEX_ROOF);
+        addBoxPTex(x, y, wh + 0.62f, w + 0.1f, d * 0.3f, 0.28f, roofA, 7, roofB2, TEX_ROOF, TEX_ROOF);
+        addBox(x, y, wh + 0.9f, w + 0.1f, 0.28f, 0.1f, makeColor(110, 64, 52)); // Firstkappe
+        addBox(x, doorY + foB * 0.12f, wh, w - 0.6f, 0.2f, 0.32f, wallB);       // Giebel Front
+        addBox(x, doorY + foB * 0.12f, wh + 0.32f, w - 2.2f, 0.2f, 0.3f, wallB);
+        addBox(x, doorY + foB * 0.12f, wh + 0.62f, w - 3.8f, 0.2f, 0.28f, wallB);
+        addBox(x, otherY - foB * 0.12f, wh, w - 0.8f, 0.3f, 0.5f, wallB);       // Rueckwand-Abschluss
+        addBox(x, otherY - foB * 0.12f, wh + 0.5f, w - 2.6f, 0.3f, 0.34f, wallB);
+        // Fenster in den Front-Segmenten und je Seitenwand: Zarge,
+        // warmes Glas (nachts leuchtend), Mittelsteg.
+        RGBA winTrim = makeColor(92, 76, 58);
+        RGBA winGlass = makeColor(255, 196, 105);
+        for (int wi = 0; wi < 2; wi++) {
+            float wx2 = x + (wi == 0 ? -w * 0.3f : w * 0.3f);
+            addBox(wx2, doorY + foB * 0.19f, 0.62f, 1.14f, 0.1f, 0.89f, winTrim);
+            addGlowBox(wx2, doorY + foB * 0.25f, 0.7f, 0.98f, 0.08f, 0.73f, winGlass);
+            addBox(wx2, doorY + foB * 0.3f, 0.7f, 0.07f, 0.05f, 0.73f, winTrim);
+        }
+        for (int si = 0; si < 2; si++) {
+            float so = si == 0 ? -1.0f : 1.0f;
+            addBox(x + so * (w * 0.5f + 0.19f), y, 0.62f, 0.1f, 1.04f, 0.89f, winTrim);
+            addGlowBox(x + so * (w * 0.5f + 0.25f), y, 0.7f, 0.08f, 0.88f, 0.73f, winGlass);
+        }
+        // Eingang: Zargen, Vordach in Funktionsfarbe (Lippe leuchtet
+        // nachts in der Ladenfarbe) und zwei Stufen vor der Tuer.
+        addBox(x - 0.97f, doorY + foB * 0.2f, 0, 0.12f, 0.1f, 1.8f, winTrim);
+        addBox(x + 0.97f, doorY + foB * 0.2f, 0, 0.12f, 0.1f, 1.8f, winTrim);
+        addBox(x, doorY + foB * 0.2f, 1.78f, 2.06f, 0.1f, 0.12f, winTrim);
+        addBox(x, doorY + foB * 0.55f, 1.66f, 2.6f, 0.85f, 0.08f,
+               makeColor(sign.red * 70 / 100, sign.green * 70 / 100, sign.blue * 70 / 100));
+        addGlowBox(x, doorY + foB * 0.94f, 1.52f, 2.6f, 0.08f, 0.2f, sign);
+        addBox(x - 1.15f, doorY + foB * 0.45f, 1.56f, 0.08f, 0.6f, 0.08f, winTrim);
+        addBox(x + 1.15f, doorY + foB * 0.45f, 1.56f, 0.08f, 0.6f, 0.08f, winTrim);
+        addBox(x, doorY + foB * 0.55f, -0.03f, 2.0f, 0.75f, 0.1f, makeColor(150, 146, 136));
+        addBox(x, doorY + foB * 0.32f, 0.07f, 1.8f, 0.4f, 0.1f, makeColor(168, 164, 152));
+    }
+    // Lesbares Atlas-Schild buendig vor dem Schildband (Quad unten).
+    {
+        float sy = doorY + outOff + (b->tuerNord ? 0.12f : -0.12f);
+        float sz = b->typ == 0 ? 1.91f : 2.05f;
+        float sw = b->typ == 0 ? 4.8f : 4.2f;
+        float sh = b->typ == 0 ? 1.0f : 0.85f;
+        int slot = b->typ == 0 ? SIGN_SPARKASSE
+                 : b->typ == 1 ? SIGN_BAUMARKT
+                 : b->typ == 2 ? SIGN_MARKT : SIGN_TANKSTELLE;
+        float syaw = b->tuerNord ? 1.5708f : -1.5708f;
+        addSignQuad(slot, x, sy, sz, sw, sh, syaw);
     }
     if (b->typ == 1) { // Wandbild: armenischer Spruch an der Baumarkt-Frontwand
         // (Westsegment der Nordwand, buendig ausserhalb; Wand-Kollision
@@ -1923,7 +2245,7 @@ static void buildVillageBuilding(const VillageBuilding *b) {
             addBox(pil[pi][0], pil[pi][1], 0, 0.18f, 0.18f, 2.6f, makeColor(60, 62, 58));
             addCollisionBox(pil[pi][0], pil[pi][1], 0.4f, 0.4f);
         }
-        addBoxP(20, -29.0f, 2.55f, 8.4f, 3.4f, 0.14f, makeColor(232, 230, 224), 7, makeColor(206, 204, 198));
+        addBoxPTex(20, -29.0f, 2.55f, 8.4f, 3.4f, 0.14f, makeColor(232, 230, 224), 0, makeColor(232, 230, 224), TEX_METAL, -1); // Tankstellen-Dach: Metall-CC0
         addBox(20, -30.65f, 2.4f, 8.4f, 0.12f, 0.3f, sign);
         static const float pumpX[2] = {18.0f, 22.0f};
         for (int pi = 0; pi < 2; pi++) {
@@ -1935,9 +2257,11 @@ static void buildVillageBuilding(const VillageBuilding *b) {
             addCollisionBox(pumpX[pi], -29.0f, 0.9f, 0.8f);
         }
         addBox(14.8f, -29.2f, 0, 0.14f, 0.14f, 3.2f, makeColor(60, 62, 58));
-        addBoxTex(14.8f, -29.2f, 2.6f, 1.6f, 0.14f, 0.9f, sign, -1, TEX_SIGN); // Preisschild: Tafelbild
-        makeCar(24.8f, -29.0f, makeColor(105, 115, 135));
-        addCollisionBox(24.8f, -29.0f, 2.1f, 1.2f);
+        addBox(14.8f, -29.2f, 2.6f, 1.6f, 0.14f, 0.9f, sign); // Preisschild-Tafel (Atlas-Quads beidseitig)
+        addSignQuad(SIGN_TANKSTELLE, 14.8f, -29.30f, 3.05f, 1.6f, 0.85f, -1.5708f);
+        addSignQuad(SIGN_TANKSTELLE, 14.8f, -29.10f, 3.05f, 1.6f, 0.85f, 1.5708f);
+        makeCar(20.0f, -29.0f, makeColor(105, 115, 135)); // zwischen den Zapfsaeulen
+        addCollisionBox(20.0f, -29.0f, 2.1f, 1.2f);
     }
 }
 static void buildVillage() {
@@ -1950,9 +2274,22 @@ static void buildVillage() {
     addBoxPTex(0, -29.2f, -0.08f, 176.0f, 1.2f, 0.05f, pave, 4, makeColor(138, 130, 112), TEX_STONE, -1); // Gehweg: Steinbild
     addBoxTex(0, -34.8f, -0.08f, 176.0f, 1.2f, 0.05f, pave, TEX_STONE, -1);
     addBox(0, -32.0f, -0.03f, 176.0f, 0.14f, 0.02f, makeColor(216, 190, 96));
+    // Bordsteinkanten an beiden Strassenraendern (Dorfbereich) und
+    // Zebrastreifen ueber die Hauptstrasse am Torweg (Querung).
+    addBox(0, -29.58f, -0.06f, 76.0f, 0.18f, 0.12f, makeColor(188, 182, 166));
+    addBox(0, -34.42f, -0.06f, 76.0f, 0.18f, 0.12f, makeColor(188, 182, 166));
+    for (int zi = 0; zi < 5; zi++)
+        addBox(-1.6f + (float)zi * 0.8f, -32.0f, -0.012f, 0.5f, 4.4f, 0.015f,
+               makeColor(235, 232, 220));
     // Zaunlinie wird begehbar:nur Torluecke bleibt offen (x -2..2).
     addCollisionBox(-15.0f, -14.5f, 26.0f, 0.4f);
     addCollisionBox(15.0f, -14.5f, 26.0f, 0.4f);
+    // Hecken entlang der Zaunlinie (Torluecke x -2..2 bleibt frei)
+    for (int hi = 0; hi < 8; hi++) {
+        float hx3 = hi < 4 ? -19.0f + (float)hi * 4.5f : 5.5f + (float)(hi - 4) * 4.5f;
+        RGBA hedgeC = makeColor(62 + (hi % 3) * 8, 96 + (hi % 2) * 10, 58);
+        addBoxPTex(hx3, -13.95f, -0.08f, 3.6f, 0.55f, 0.62f, hedgeC, 0, hedgeC, TEX_HEDGE, TEX_HEDGE); // Hecke: CC0-Heckenbild
+    }
     // Hintergrundbauten und Suedost-Haeuser bekommen Grundrisse.
     addCollisionBox(0, 17.0f, 22.0f, 6.0f);
     addCollisionBox(-26.0f, 4.0f, 7.0f, 20.0f);
@@ -1962,27 +2299,66 @@ static void buildVillage() {
     addCollisionBox(17.0f, 13.3f, 9.0f, 3.0f);
     for (int i = 0; i < kNumVillageBuildings; i++)
         buildVillageBuilding(&kVillageBuildings[i]);
-    // Baeume und Laternen an der Dorfstrasse (wenige, PS2-freundlich).
+    // Baeume mit Holzstamm-Bild und versetzten Laub-Clustern, Laternen
+    // mit Ausleger und Leuchtkopf an beiden Gehwegseiten, Parkbaenke,
+    // Muelleimer, Hydrant und Briefkasten (alles auf Gehweg/Gruenstreifen).
     {
-        static const float treeXY[4][2] = {{-33, -30.5f}, {33, -30.5f}, {-3.2f, -28.4f}, {27.5f, -29.0f}};
-        static const RGBA leafPal[4] = {{86, 114, 68}, {76, 106, 60}, {96, 122, 72}, {70, 100, 58}};
-        for (int i = 0; i < 4; i++) {
-            float tx = treeXY[i][0], ty = treeXY[i][1];
-            RGBA leaf = leafPal[i % 4];
-            addBox(tx, ty, 0, 0.38f, 0.38f, 1.7f, makeColor(118, 90, 58));
-            addBox(tx, ty, 1.5f, 2.0f, 2.0f, 1.7f, leaf);
-            addBox(tx + 0.3f, ty - 0.2f, 2.9f, 1.3f, 1.3f, 1.2f,
-                   makeColor(leaf.red + 12, leaf.green + 12, leaf.blue + 10));
-            addBox(tx - 0.15f, ty + 0.15f, 3.9f, 0.85f, 0.85f, 0.85f,
-                   makeColor(leaf.red + 22, leaf.green + 22, leaf.blue + 18));
-            addCollisionBox(tx, ty, 0.6f, 0.6f);
+        // Baeume als echte 3D-Modelle (Eiche/Tanne im Wechsel).
+        {
+            static const float treeXY[4][2] = {{-33, -30.5f}, {33, -30.5f}, {-3.2f, -28.4f}, {27.5f, -29.0f}};
+            static const RGBA leafPal[4] = {{86, 114, 68}, {76, 106, 60}, {96, 122, 72}, {70, 100, 58}};
+            for (int i = 0; i < 4; i++) {
+                float tx = treeXY[i][0], ty = treeXY[i][1];
+                RGBA leaf = leafPal[i % 4];
+                int tm = (i % 2 == 0) ? MESH_TREE_OAK : MESH_TREE_PINE;
+                float ts = tm == MESH_TREE_OAK ? 0.85f : 0.80f;
+                int ttr = 64 + (leaf.red >> 1), ttg = 64 + (leaf.green >> 1), ttb = 64 + (leaf.blue >> 1);
+                addMeshInst(tm, tx, ty, 0.0f, (float)i * 0.9f, ts, ts, ts, ttr, ttg, ttb, 125.0f);
+                addCollisionBox(tx, ty, 0.6f, 0.6f);
+            }
         }
-        static const float lampXY[2][2] = {{-14, -29.3f}, {13.5f, -29.3f}};
-        for (int i = 0; i < 2; i++) {
-            addBox(lampXY[i][0], lampXY[i][1], 0, 0.12f, 0.12f, 2.6f, makeColor(60, 62, 58));
-            addBox(lampXY[i][0], lampXY[i][1], 2.45f, 0.36f, 0.36f, 0.18f, makeColor(235, 230, 205));
-            addCollisionBox(lampXY[i][0], lampXY[i][1], 0.35f, 0.35f);
+        // Strassenlaternen: echte 3D-Laterne, Arm zur Fahrbahn, Leuchtkopf.
+        {
+            static const float lampXY[6][3] = {
+                {-30, -29.05f, -1}, {-15, -29.05f, -1}, {15, -29.05f, -1}, {30, -29.05f, -1},
+                {-22, -34.75f, 1}, {22, -34.75f, 1}};
+            for (int i = 0; i < 6; i++) {
+                float lx = lampXY[i][0], ly = lampXY[i][1], ld = lampXY[i][2];
+                float lyaw = ld < 0.0f ? 3.14159265f : 0.0f;
+                addMeshInst(MESH_STREET_LAMP, lx, ly, 0.0f, lyaw, 0.85f, 0.85f, 0.75f, 128, 128, 128, 75.0f);
+                addGlowBox(lx, ly + ld * 0.30f, 3.05f, 0.34f, 0.24f, 0.16f, makeColor(255, 214, 130));
+                addCollisionBox(lx, ly, 0.35f, 0.35f);
+            }
         }
+        // Parkbaenke (3er-Reihe) + Mülleimer als 3D-Modelle.
+        {
+            static const float benchX[2] = {-9.0f, 11.0f};
+            for (int i = 0; i < 2; i++) {
+                float bx2 = benchX[i];
+                for (int bi = 0; bi < 3; bi++)
+                    addMeshInst(MESH_BENCH, bx2 - 0.75f + (float)bi * 0.75f, -28.75f, 0.0f, 0.0f,
+                                1.9f, 1.9f, 1.1f, 165, 140, 105, 75.0f);
+                addCollisionBox(bx2, -28.7f, 1.9f, 0.6f);
+                addMeshInst(MESH_TRASH_BIN, bx2 + 1.5f, -28.8f, 0.0f, 0.0f, 1.4f, 1.4f, 1.3f, 110, 135, 115, 75.0f);
+                addCollisionBox(bx2 + 1.5f, -28.8f, 0.55f, 0.55f);
+            }
+        }
+        // Hydrant + Stromkasten auf dem Nord-Gruenstreifen.
+        addMeshInst(MESH_HYDRANT, 6.5f, -28.85f, 0.0f, 0.4f, 1.6f, 1.6f, 1.15f, 200, 150, 145, 75.0f);
+        addCollisionBox(6.5f, -28.85f, 0.5f, 0.5f);
+        addMeshInst(MESH_UTILITY_BOX, -24.0f, -28.85f, 0.0f, 0.0f, 1.2f, 1.2f, 1.0f, 185, 165, 110, 75.0f);
+        addCollisionBox(-24.0f, -28.85f, 0.55f, 0.45f);
+        // Verkehrshelfer: Leitkegel am Torweg/Parkplatz, Schranke an der
+        // Parkplatzeinfahrt, Stromkasten an der Tankstelle, Schild am Tor.
+        addMeshInst(MESH_CONE, -4.2f, -13.6f, 0.0f, 0.0f, 1.3f, 1.3f, 1.3f, 215, 140, 105, 75.0f);
+        addMeshInst(MESH_CONE, 3.9f, -13.9f, 0.0f, 0.7f, 1.3f, 1.3f, 1.3f, 215, 140, 105, 75.0f);
+        addMeshInst(MESH_CONE, -14.2f, -8.6f, 0.0f, 1.4f, 1.3f, 1.3f, 1.3f, 215, 140, 105, 75.0f);
+        addMeshInst(MESH_BARRIER, -14.6f, -10.5f, 0.0f, 0.0f, 1.1f, 1.1f, 1.1f, 195, 160, 130, 75.0f);
+        addCollisionBox(-14.6f, -10.5f, 0.5f, 2.2f);
+        addMeshInst(MESH_UTILITY_BOX, 15.2f, -24.3f, 0.0f, 0.3f, 1.4f, 1.4f, 1.0f, 155, 160, 155, 75.0f);
+        addCollisionBox(15.2f, -24.3f, 1.3f, 1.1f);
+        addMeshInst(MESH_STREET_SIGN, 2.9f, -14.1f, 0.0f, -1.5708f, 1.0f, 1.0f, 0.85f, 150, 160, 170, 75.0f);
+        addCollisionBox(2.9f, -14.1f, 0.4f, 0.4f);
     }
     printf("village built buildings=%d enterable=4 houses=6\n", kNumVillageBuildings);
     fflush(stdout);
@@ -2059,7 +2435,7 @@ static void buildRoom() {
             makeColor(kFloorTweak.r, kFloorTweak.g, kFloorTweak.b),
             kFloorTweak.pattern,
             makeColor(kFloorTweak.r2, kFloorTweak.g2, kFloorTweak.b2),
-            TEX_STONE, -1); // Hallenboden: echte Steintextur
+            TEX_FLOOR_TILE, -1); // Hallenboden: helle Innenraum-Fliesen (CC0 v2)
     addBox(0, -9.9f, -0.08f, 3.4f, 3.6f, 0.08f, makeColor(199, 186, 150));
     // Colored zone mats (web zoneMat), heights staggered 0.02 apart.
     for (int zi = 0; zi < kNumZoneTweaks; zi++) {
@@ -2098,19 +2474,8 @@ static void buildRoom() {
     // kleinen Boxen) und Schriftzug LAB. Kein behördliches Siegel.
     addBox(0, -8.42f, 1.55f, 4.4f, 0.12f, 1.15f, makeColor(238, 232, 214));
     addBox(-1.55f, -8.52f, 1.78f, 0.66f, 0.06f, 0.78f, makeColor(178, 34, 34));
-    {
-        static const char *horse[8] = {
-            ".XX.....", "XXX.....", "XXXX....", ".XXXXX..",
-            "..XXXXXX", "..XXXXXX", "..X..X..", "..X..X.."};
-        for (int r = 0; r < 8; r++)
-            for (int c2 = 0; c2 < 8; c2++) {
-                if (horse[r][c2] != 'X') continue;
-                addBox(-1.55f + ((float)c2 - 3.5f) * 0.06f, -8.57f,
-                       2.44f - (float)r * 0.065f, 0.055f, 0.04f, 0.06f,
-                       makeColor(245, 242, 235));
-            }
-    }
-    addSignTextRun(0.55f, -8.55f, 2.12f, 0.10f, "LAB", makeColor(30, 50, 110), 0);
+    addSignQuad(SIGN_ASYLHEIM_HESEPE, 0.0f, -8.55f, 2.12f, 4.4f, 0.9f, -1.5708f);
+
     // Eingang: offene Tuerfluegel flach an der Wand innen (keine Kollision).
     addBoxPTex(-1.95f, -7.95f, 0, 0.5f, 0.08f, 2.0f, woodCol, 3, woodColB, -1, TEX_WOOD);
     addBoxPTex(1.95f, -7.95f, 0, 0.5f, 0.08f, 2.0f, woodCol, 3, woodColB, -1, TEX_WOOD);
@@ -2129,25 +2494,39 @@ static void buildRoom() {
     addBox(5.2f, 2.1f, 0.0f, 0.5f, 1.4f, 0.05f, woodLight);
     addBox(6.2f, -1.2f, 0.0f, 1.4f, 0.5f, 0.05f, woodLight);
     addBox(-8.5f, 0.8f, 1.25f, 3.2f, 0.12f, 0.5f, makeColor(61, 107, 122));
+    // Hallendecke: Querbalken (Binder) mit Laengspfetten und warme
+    // Pendelleuchten hoch oben (Sicht unter 2,6 m bleibt frei).
+    for (int bi = 0; bi < 5; bi++)
+        addBox(0, -6.0f + (float)bi * 3.0f, 3.35f, 28.4f, 0.24f, 0.24f, makeColor(96, 74, 48));
+    addBox(-7.0f, 0, 3.68f, 0.16f, 16.4f, 0.14f, makeColor(84, 64, 42));
+    addBox(0, 0, 3.68f, 0.16f, 16.4f, 0.14f, makeColor(84, 64, 42));
+    addBox(7.0f, 0, 3.68f, 0.16f, 16.4f, 0.14f, makeColor(84, 64, 42));
+    for (int li = 0; li < 6; li++) {
+        float lx2 = li % 3 == 0 ? -8.0f : (li % 3 == 1 ? 0.0f : 8.0f);
+        float ly2 = li < 3 ? -3.0f : 3.0f;
+        addBox(lx2, ly2, 2.9f, 0.05f, 0.05f, 0.45f, makeColor(52, 54, 50));
+        addBox(lx2, ly2, 2.84f, 0.42f, 0.42f, 0.08f, makeColor(52, 54, 50));
+        addGlowBox(lx2, ly2, 2.7f, 0.55f, 0.55f, 0.13f, makeColor(255, 208, 128));
+    }
 
-    // Anmeldung (web desk) with gold marker above it, plus waiting benches
-    addBoxP(-8, -4.5f, 0, 3.6f, 1.0f, 0.95f, woodCol, 3, woodColB);
-    addBoxP(-8, -4.5f, 0.95f, 3.8f, 1.2f, 0.12f, woodLight, 3, makeColor(124, 100, 66));
-    addBox(-6.6f, -4.5f, 1.07f, 0.08f, 0.08f, 0.4f, makeColor(70, 70, 74)); // Schreibtischlampe: Stiel
-    addBox(-6.6f, -4.35f, 1.42f, 0.3f, 0.3f, 0.12f, makeColor(232, 200, 120)); // -Kopf warm
-    addBox(-8.7f, -4.25f, 1.07f, 0.8f, 0.08f, 0.55f, makeColor(23, 26, 23));
-    // Papierstapel auf der Anmeldung (Formular-Alltag, nur Ansicht).
-    addBox(-8.6f, -4.45f, 1.07f, 0.5f, 0.35f, 0.05f, makeColor(238, 234, 222));
-    addBox(-7.4f, -4.6f, 1.07f, 0.45f, 0.3f, 0.04f, makeColor(230, 226, 212));
-    addBox(-8, -3.55f, 1.6f, 3.2f, 0.12f, 0.5f, makeColor(44, 90, 80));
+    // Anmeldung: echte 3D-Schreibtische (2x), Stuhl, Computer, Stehlampe
+    addMeshInst(MESH_DESK, -8.9f, -4.5f, 0.0f, 0.0f, 1.35f, 1.35f, 1.15f, 165, 140, 110, 30.0f);
+    addMeshInst(MESH_DESK, -7.1f, -4.5f, 0.0f, 0.0f, 1.35f, 1.35f, 1.15f, 165, 140, 110, 30.0f);
+    addMeshInst(MESH_CHAIR, -8.0f, -3.85f, 0.0f, -1.5708f, 1.7f, 1.7f, 1.15f, 150, 150, 150, 30.0f);
+    addMeshInst(MESH_COMPUTER, -8.7f, -4.35f, 0.88f, 0.0f, 1.5f, 1.5f, 1.3f, 200, 200, 200, 30.0f);
+    addMeshInst(MESH_LAMP_FLOOR, -6.1f, -3.9f, 0.0f, 0.0f, 1.1f, 1.1f, 1.05f, 200, 190, 160, 30.0f);
     addObstacle(-8, -4.5f, 1.7f);
     markerFrame = addBox(-8, -4.5f, 3.0f, 0.45f, 0.45f, 0.45f, goldCol);
     markerCpuIdx = lastCpuBoxIdx;
-    addBoxP(-3.2f, -6.3f, 0, 2.4f, 0.55f, 0.45f, woodLight, 3, makeColor(124, 100, 66));
-    addBox(-3.2f, -6.62f, 0.45f, 2.4f, 0.1f, 0.4f, woodCol); // Rueckenlehne Bank 1
+    addSignQuad(SIGN_ANMELDUNG, -8.0f, -5.3f, 2.0f, 2.6f, 0.65f, -1.5708f);
+    // Wartebereich: Bankreihen (3er) als 3D-Modelle + Pflanze + Muelleimer
+    for (int bi = 0; bi < 3; bi++) {
+        addMeshInst(MESH_BENCH, -3.95f + (float)bi * 0.75f, -6.3f, 0.0f, 0.0f, 1.9f, 1.9f, 1.1f, 165, 140, 105, 30.0f);
+        addMeshInst(MESH_BENCH, 0.05f + (float)bi * 0.75f, -6.3f, 0.0f, 0.0f, 1.9f, 1.9f, 1.1f, 165, 140, 105, 30.0f);
+    }
+    addMeshInst(MESH_POT, -4.6f, -6.35f, 0.0f, 0.0f, 2.4f, 2.4f, 1.9f, 150, 170, 130, 30.0f);
+    addMeshInst(MESH_TRASH_BIN, 1.85f, -6.35f, 0.0f, 0.0f, 1.5f, 1.5f, 1.4f, 130, 150, 130, 30.0f);
     addObstacle(-3.2f, -6.3f, 1.2f);
-    addBoxP(0.8f, -6.3f, 0, 2.4f, 0.55f, 0.45f, woodLight, 3, makeColor(124, 100, 66));
-    addBox(0.8f, -6.62f, 0.45f, 2.4f, 0.1f, 0.4f, woodCol); // Rueckenlehne Bank 2
     addObstacle(0.8f, -6.3f, 1.2f);
 
     // Schlafzimmer: 8 beds (web BED_SLOTS, PS2 y = 5.8 and 2.6)
@@ -2160,85 +2539,66 @@ static void buildRoom() {
             for (int c = 0; c < 4; c++) {
                 float bx = bedX[c], by = bedY[r];
                 RGBA blanket = blanketPal[(r * 4 + c) % 4];
-                addBox(bx, by, 0, 1.5f, 2.25f, 0.35f, woodCol);
-                addBoxP(bx, by, 0.35f, 1.35f, 2.1f, 0.22f, makeColor(240, 234, 216), 2,
-                        makeColor(222, 214, 196));
-                addBox(bx, by - 0.38f, 0.57f, 1.35f, 1.25f, 0.14f, blanket);
-                addBox(bx, by + 0.32f, 0.71f, 1.35f, 0.22f, 0.06f,
-                       makeColor(blanket.red + 18, blanket.green + 18, blanket.blue + 16));
-                addBox(bx, by + 0.75f, 0.57f, 0.95f, 0.5f, 0.18f, makeColor(245, 245, 240));
-                addBox(bx, by + 1.1f, 0, 1.5f, 0.14f, 0.75f, woodCol);
+                {
+                    int btr = 64 + (blanket.red >> 1), btg = 64 + (blanket.green >> 1), btb = 64 + (blanket.blue >> 1);
+                    addMeshInst(MESH_BED, bx, by, 0.0f, 0.0f, 1.35f, 1.08f, 0.85f, btr, btg, btb, 30.0f);
+                }
                 addObstacle(bx, by, 1.05f);
             }
         }
     }
 
-    // Küche (north-east): counter, pots, crates
-    addBoxP(8, 5.3f, 0, 4.8f, 1.1f, 0.95f, woodLight, 3, makeColor(124, 100, 66));
-    addBoxP(8, 5.3f, 0.95f, 5.0f, 1.3f, 0.12f, makeColor(216, 208, 189), 4, makeColor(188, 180, 158));
+    addSignQuad(SIGN_BETTEN, -8.5f, 0.60f, 1.75f, 2.8f, 0.7f, -1.5708f);
+    // Küche: echte 3D-Geraete (Herd, Spuele, Tisch, Toepfe, Kuehlschrank, Kisten)
+    addMeshInst(MESH_STOVE, 6.6f, 5.3f, 0.0f, -1.5708f, 1.5f, 1.3f, 1.05f, 170, 170, 170, 30.0f);
+    addMeshInst(MESH_SINK, 8.2f, 5.3f, 0.0f, -1.5708f, 1.7f, 1.3f, 1.15f, 180, 185, 185, 30.0f);
+    addMeshInst(MESH_TABLE, 9.9f, 5.3f, 0.0f, 0.0f, 1.1f, 1.15f, 1.2f, 175, 160, 135, 30.0f);
+    addMeshInst(MESH_POT, 6.6f, 5.3f, 0.95f, 0.0f, 2.2f, 2.2f, 1.4f, 190, 150, 110, 30.0f);
+    addMeshInst(MESH_POT, 8.2f, 5.35f, 1.03f, 0.0f, 1.9f, 1.9f, 1.2f, 180, 180, 180, 30.0f);
     addObstacle(8, 5.3f, 2.1f);
-    addBox(6.8f, 5.3f, 1.07f, 0.6f, 0.6f, 0.32f, makeColor(150, 96, 62)); // Kupfertopp
-    addBox(8.0f, 5.3f, 1.07f, 0.5f, 0.5f, 0.26f, makeColor(168, 172, 166)); // Stahltopp
-    addBox(9.2f, 5.3f, 1.07f, 0.6f, 0.6f, 0.32f, makeColor(84, 86, 80));
-    // Schrankfronten als dunkle Linien und ein Wasserhahn.
-    addBox(6.8f, 4.72f, 0.25f, 0.9f, 0.06f, 0.5f, makeColor(104, 82, 52));
-    addBox(8.0f, 4.72f, 0.25f, 0.9f, 0.06f, 0.5f, makeColor(104, 82, 52));
-    addBox(9.2f, 4.72f, 0.25f, 0.9f, 0.06f, 0.5f, makeColor(104, 82, 52));
-    addBox(8.0f, 5.78f, 1.07f, 0.12f, 0.12f, 0.35f, makeColor(150, 152, 148));
-    addBox(8.0f, 5.62f, 1.38f, 0.12f, 0.36f, 0.1f, makeColor(150, 152, 148));
-    addBox(11.2f, 5.8f, 0, 0.9f, 0.9f, 0.7f, makeColor(188, 120, 66));
-    addBox(11.2f, 5.8f, 0.7f, 0.9f, 0.9f, 0.7f, makeColor(188, 120, 66));
+    addMeshInst(MESH_FRIDGE, 12.6f, 6.6f, 0.0f, -1.5708f, 1.25f, 1.25f, 1.05f, 185, 190, 195, 30.0f);
+    addMeshInst(MESH_CRATE, 11.1f, 5.7f, 0.0f, 0.3f, 1.7f, 1.7f, 1.5f, 190, 140, 95, 30.0f);
+    addMeshInst(MESH_CRATE, 11.1f, 5.7f, 0.82f, 0.7f, 1.5f, 1.5f, 1.3f, 190, 150, 105, 30.0f);
     addObstacle(11.2f, 5.8f, 0.8f);
-    addBox(8, 6.9f, 1.6f, 3.2f, 0.12f, 0.5f, makeColor(180, 120, 30));
+    addSignQuad(SIGN_KUECHE, 8.0f, 6.35f, 2.25f, 2.8f, 0.7f, -1.5708f);
 
-    // Duschen (east): two solid cabins (web uses transparent glass)
-    // Kabinen mit dunklem Sockel und heller Glasfront zur Halle hin.
-    addBox(12.3f, 2.6f, 0, 1.8f, 1.8f, 0.14f, makeColor(64, 78, 82));
-    addBox(12.3f, 2.6f, 0.14f, 1.7f, 1.7f, 1.86f, makeColor(92, 143, 148));
-    addBox(11.42f, 2.6f, 0.5f, 0.08f, 1.25f, 1.1f, makeColor(150, 196, 202));
+    // Duschen: echte 3D-Duschkabinen + WC + Waschbecken
+    addMeshInst(MESH_SHOWER, 12.3f, 2.6f, 0.0f, -1.5708f, 1.6f, 1.6f, 1.0f, 150, 185, 190, 30.0f);
     addObstacle(12.3f, 2.6f, 1.15f);
-    addBox(12.3f, -1.4f, 0, 1.8f, 1.8f, 0.14f, makeColor(64, 78, 82));
-    addBox(12.3f, -1.4f, 0.14f, 1.7f, 1.7f, 1.86f, makeColor(92, 143, 148));
-    addBox(11.42f, -1.4f, 0.5f, 0.08f, 1.25f, 1.1f, makeColor(150, 196, 202));
+    addMeshInst(MESH_SHOWER, 12.3f, -1.4f, 0.0f, -1.5708f, 1.6f, 1.6f, 1.0f, 150, 185, 190, 30.0f);
     addObstacle(12.3f, -1.4f, 1.15f);
-    // Brausekoepfe am Kabinenrand und dunkle Ablaeufe davor (nur Ansicht).
-    addBox(12.3f, 1.7f, 1.72f, 0.3f, 0.1f, 0.12f, makeColor(150, 152, 148));
-    addBox(12.3f, -2.3f, 1.72f, 0.3f, 0.1f, 0.12f, makeColor(150, 152, 148));
-    addBox(12.3f, 1.25f, 0.09f, 0.45f, 0.45f, 0.02f, makeColor(70, 84, 88));
-    addBox(12.3f, -2.75f, 0.09f, 0.45f, 0.45f, 0.02f, makeColor(70, 84, 88));
-    addBox(11, 3.6f, 1.9f, 3.0f, 0.12f, 0.5f, makeColor(70, 140, 150));
+    addMeshInst(MESH_TOILET, 13.3f, 4.3f, 0.0f, 3.14159265f, 1.4f, 1.4f, 1.2f, 200, 205, 205, 30.0f);
+    addMeshInst(MESH_SINK, 13.5f, 0.6f, 0.0f, 1.5708f, 1.2f, 1.2f, 1.1f, 190, 195, 195, 30.0f);
+    addSignQuad(SIGN_DUSCHEN, 11.0f, 3.62f, 2.2f, 2.6f, 0.65f, -1.5708f);
 
-    // Beratung (south-east) desk + monitor
-    addBoxP(9, -4.8f, 0, 3.4f, 1.0f, 0.9f, makeColor(92, 74, 51), 3, makeColor(74, 58, 40));
-    addBox(8.4f, -4.8f, 0.9f, 0.6f, 0.45f, 0.05f, makeColor(238, 234, 222)); // Papierstapel
-    addBox(9.6f, -4.55f, 0.9f, 0.75f, 0.08f, 0.5f, makeColor(23, 26, 23));
-    addBox(9.6f, -4.49f, 0.95f, 0.62f, 0.04f, 0.38f, makeColor(96, 178, 168)); // Bildschirm hell
+    // Beratung: Schreibtische, Stuhl, Computer, Stehlampe als 3D-Modelle
+    addMeshInst(MESH_DESK, 8.2f, -4.8f, 0.0f, 0.0f, 1.3f, 1.3f, 1.15f, 140, 120, 95, 30.0f);
+    addMeshInst(MESH_DESK, 9.9f, -4.8f, 0.0f, 0.0f, 1.3f, 1.3f, 1.15f, 140, 120, 95, 30.0f);
+    addMeshInst(MESH_CHAIR, 9.0f, -4.0f, 0.0f, -1.5708f, 1.7f, 1.7f, 1.15f, 150, 150, 150, 30.0f);
+    addMeshInst(MESH_COMPUTER, 9.6f, -4.7f, 0.9f, 0.0f, 1.5f, 1.5f, 1.3f, 200, 205, 200, 30.0f);
+    addMeshInst(MESH_LAMP_FLOOR, 10.6f, -5.7f, 0.0f, 0.0f, 1.1f, 1.1f, 1.05f, 195, 185, 160, 30.0f);
     addObstacle(9, -4.8f, 1.6f);
-    addBox(9, -3.6f, 1.6f, 3.2f, 0.12f, 0.5f, makeColor(80, 100, 70));
-    // Polizeibüro (south-west) desk
-    addBoxP(-11, -5.3f, 0, 2.8f, 0.9f, 0.9f, makeColor(59, 74, 90), 3, makeColor(46, 58, 72));
-    addBox(-11, -5.3f, 0.9f, 2.8f, 0.95f, 0.18f, makeColor(62, 88, 124));
-    addBox(-11.9f, -5.3f, 1.08f, 0.5f, 0.35f, 0.22f, makeColor(30, 32, 38)); // Funkgeraet
-    addBox(-11.9f, -5.09f, 1.14f, 0.34f, 0.04f, 0.1f, makeColor(120, 220, 140)); // Anzeige
+    addSignQuad(SIGN_BERATUNG, 9.0f, -5.45f, 2.0f, 2.6f, 0.65f, 1.5708f);
+    // Polizeibüro: Schreibtische, Stuhl, Computer, Stehlampe als 3D-Modelle
+    addMeshInst(MESH_DESK, -11.7f, -5.3f, 0.0f, 0.0f, 1.2f, 1.25f, 1.15f, 95, 115, 140, 30.0f);
+    addMeshInst(MESH_DESK, -10.3f, -5.3f, 0.0f, 0.0f, 1.2f, 1.25f, 1.15f, 95, 115, 140, 30.0f);
+    addMeshInst(MESH_CHAIR, -11.0f, -4.5f, 0.0f, -1.5708f, 1.7f, 1.7f, 1.15f, 130, 140, 155, 30.0f);
+    addMeshInst(MESH_COMPUTER, -11.4f, -5.35f, 0.9f, 0.0f, 1.4f, 1.4f, 1.25f, 180, 200, 210, 30.0f);
+    addMeshInst(MESH_LAMP_FLOOR, -12.6f, -4.5f, 0.0f, 0.0f, 1.1f, 1.1f, 1.05f, 180, 185, 190, 30.0f);
     addObstacle(-11, -5.3f, 1.5f);
-    addBox(-11, -4.0f, 1.55f, 2.9f, 0.12f, 0.5f, makeColor(35, 53, 77));
-    // Werkstatt (north-middle corridor): shelf with colored boxes
-    addBox(-1.6f, 6.5f, 0, 0.16f, 0.7f, 2.0f, woodCol);
-    addBox(1.6f, 6.5f, 0, 0.16f, 0.7f, 2.0f, woodCol);
-    addBox(0, 6.5f, 0.45f, 3.4f, 0.75f, 0.12f, woodLight);
-    addBox(0, 6.5f, 1.1f, 3.4f, 0.75f, 0.12f, woodLight);
-    addBox(0, 6.5f, 1.75f, 3.4f, 0.75f, 0.12f, woodLight);
-    addBox(-0.9f, 6.5f, 0.57f, 0.75f, 0.6f, 0.55f, makeColor(178, 58, 46));
-    addBox(0.15f, 6.5f, 1.22f, 0.75f, 0.6f, 0.55f, goldCol);
-    addBox(1.0f, 6.5f, 0.57f, 0.75f, 0.6f, 0.55f, makeColor(61, 107, 122));
+    addSignQuad(SIGN_POLIZEI, -11.0f, -5.95f, 2.0f, 2.6f, 0.65f, 1.5708f);
+    // Werkstatt: Regal (3er), Kisten, Werkbank-Tisch, Computer, Mülleimer
+    for (int shi = 0; shi < 3; shi++)
+        addMeshInst(MESH_SHELF, -1.15f + (float)shi * 1.15f, 6.55f, 0.0f, -1.5708f, 1.25f, 1.25f, 1.05f, 165, 140, 105, 30.0f);
+    addMeshInst(MESH_CRATE, -0.9f, 6.5f, 0.55f, 0.2f, 1.4f, 1.4f, 1.2f, 195, 120, 100, 30.0f);
+    addMeshInst(MESH_CRATE, 0.9f, 6.5f, 0.55f, 0.6f, 1.4f, 1.4f, 1.2f, 170, 180, 165, 30.0f);
     addObstacle(0, 6.3f, 1.7f);
-    addBox(0, 7.0f, 2.1f, 3.2f, 0.12f, 0.5f, makeColor(110, 70, 40));
-    // Werkbank vor dem Regal (Werkstatt-Zone aus der GUI).
-    addBoxP(0.8f, 5.3f, 0, 2.4f, 0.9f, 0.9f, woodLight, 3, makeColor(124, 100, 66));
-    addBoxP(0.8f, 5.3f, 0.9f, 2.6f, 1.05f, 0.1f, woodCol, 3, woodColB);
-    addBox(0.4f, 5.25f, 1.0f, 0.6f, 0.4f, 0.3f, makeColor(165, 60, 50));
-    addBoxP(0.8f, 6.02f, 1.0f, 2.6f, 0.08f, 0.9f, makeColor(136, 120, 98), 3, makeColor(112, 98, 80)); // Werkzeugwand
+    addMeshInst(MESH_TABLE, 0.8f, 5.3f, 0.0f, 0.0f, 1.25f, 1.1f, 1.2f, 175, 155, 120, 30.0f);
+    addMeshInst(MESH_COMPUTER, 1.5f, 5.15f, 0.92f, 0.0f, 1.4f, 1.4f, 1.25f, 185, 210, 190, 30.0f);
+    addMeshInst(MESH_TRASH_BIN, 2.4f, 6.1f, 0.0f, 0.0f, 1.5f, 1.5f, 1.4f, 150, 150, 140, 30.0f);
+    addMeshInst(MESH_CRATE, -1.9f, 5.4f, 0.0f, 0.4f, 1.7f, 1.7f, 1.5f, 185, 150, 110, 30.0f);
     addObstacle(0.8f, 5.3f, 1.3f);
+    addSignQuad(SIGN_WERKSTATT, 0.0f, 6.05f, 2.35f, 2.8f, 0.7f, -1.5708f);
 
     // Synagoge (suedlich der Halle, eigener Anbau): Waende mit
     // Sued-Tuerluecke, Toraschrein, Bima, Baenke, Lampe ueber der Tuer.
@@ -2252,21 +2612,27 @@ static void buildRoom() {
         addWallBoxPTex(7.95f, -11.65f, 1.7f, 0.35f, 1.5f, synWall, 7, synWallB, TEX_PLASTER);
         addWallBoxPTex(11.05f, -11.65f, 1.7f, 0.35f, 1.5f, synWall, 7, synWallB, TEX_PLASTER);
         addBox(9.5f, -11.65f, 1.5f, 5.2f, 0.45f, 0.1f, goldCol); // Gesims ueber der Suedwand
-        addBox(6.88f, -9.9f, 0.7f, 0.12f, 1.1f, 0.7f, makeColor(244, 222, 160)); // Fenster West
-        addBox(12.12f, -9.9f, 0.7f, 0.12f, 1.1f, 0.7f, makeColor(244, 222, 160)); // Fenster Ost
+        addGlowBox(6.88f, -9.9f, 0.7f, 0.12f, 1.1f, 0.7f, makeColor(255, 214, 140)); // Fenster West
+        addGlowBox(12.12f, -9.9f, 0.7f, 0.12f, 1.1f, 0.7f, makeColor(255, 214, 140)); // Fenster Ost
         addBox(9.5f, -8.35f, 0, 1.6f, 1.1f, 1.35f, woodCol);
         addBoxP(9.5f, -8.22f, 0.35f, 1.2f, 0.08f, 0.75f, goldCol, 5, makeColor(170, 128, 48));
         addObstacle(9.5f, -8.45f, 0.85f);
         addBox(9.5f, -10.0f, 0, 1.5f, 1.0f, 0.85f, woodLight);
-        addBox(8.4f, -10.9f, 0, 1.7f, 0.45f, 0.42f, synBlue);
-        addBox(10.6f, -10.9f, 0, 1.7f, 0.45f, 0.42f, synBlue);
-        addBox(8.4f, -9.5f, 0, 1.7f, 0.45f, 0.42f, synBlue);
-        addBox(10.6f, -9.5f, 0, 1.7f, 0.45f, 0.42f, synBlue);
+        for (int srow = 0; srow < 2; srow++) {
+            float sby = srow == 0 ? -10.9f : -9.5f;
+            addMeshInst(MESH_BENCH, 8.05f, sby, 0.0f, 0.0f, 1.9f, 1.9f, 1.1f, 110, 130, 165, 30.0f);
+            addMeshInst(MESH_BENCH, 8.95f, sby, 0.0f, 0.0f, 1.9f, 1.9f, 1.1f, 95, 115, 150, 30.0f);
+            addMeshInst(MESH_BENCH, 10.25f, sby, 0.0f, 0.0f, 1.9f, 1.9f, 1.1f, 110, 130, 165, 30.0f);
+            addMeshInst(MESH_BENCH, 11.15f, sby, 0.0f, 0.0f, 1.9f, 1.9f, 1.1f, 95, 115, 150, 30.0f);
+        }
+        addMeshInst(MESH_POT, 7.6f, -8.6f, 0.0f, 0.0f, 2.2f, 2.2f, 1.8f, 160, 150, 110, 30.0f);
+        addMeshInst(MESH_POT, 11.4f, -8.6f, 0.0f, 0.0f, 2.2f, 2.2f, 1.8f, 160, 150, 110, 30.0f);
         addBox(9.5f, -11.65f, 1.5f, 1.2f, 0.12f, 0.35f, goldCol);
         float cenL[3] = {9.5f, -11.45f, 1.95f};
         float axI[3] = {1, 0, 0}, axJ[3] = {0, 1, 0}, axK[3] = {0, 0, 1};
         synLampCpu = appendCpuBox(cenL, axI, axJ, axK, 0.22f, 0.22f, 0.22f,
                                   0.0f, makeColor(255, 210, 90));
+        addSignQuad(SIGN_SYNAGOGE, 9.5f, -8.95f, 2.0f, 2.6f, 0.65f, -1.5708f);
     }
     // Event-Gegenstaende: Besen/Flock an der Werkbank, Knoblauch in
     // der Kueche (Aufnahme mit QUADRAT, siehe updateGame).
@@ -2289,8 +2655,7 @@ static void buildRoom() {
                                      makeColor(240, 235, 220));
     }
 
-    // Baeume mit zweistufiger Krone statt eines einzigen Wuerfels:
-    // Stamm, breitere Unterkrone, kleinere versetzte Oberkrone.
+    // Baeume am Heim: echte 3D-Eichen und -Tannen im Wechsel.
     {
         static const float nearXY[8][2] = {{-3.5f,-8.2f},{3.5f,-8.2f},{-19,-11},{19,-12},
                                            {-21,6},{21,5},{-13.5f,9.5f},{13.8f,9.8f}};
@@ -2298,12 +2663,10 @@ static void buildRoom() {
         for (int i = 0; i < 8; i++) {
             float tx = nearXY[i][0], ty = nearXY[i][1];
             RGBA leaf = leafPal[i % 4];
-            addBox(tx, ty, 0, 0.38f, 0.38f, 1.7f, woodCol);
-            addBox(tx, ty, 1.5f, 2.0f, 2.0f, 1.7f, leaf);
-            addBox(tx + 0.3f, ty - 0.2f, 2.9f, 1.3f, 1.3f, 1.2f,
-                   makeColor(leaf.red + 12, leaf.green + 12, leaf.blue + 10));
-            addBox(tx - 0.15f, ty + 0.15f, 3.9f, 0.85f, 0.85f, 0.85f,
-                   makeColor(leaf.red + 22, leaf.green + 22, leaf.blue + 18));
+            int tm = (i % 2 == 0) ? MESH_TREE_PINE : MESH_TREE_OAK;
+            float ts = tm == MESH_TREE_OAK ? 0.85f : 0.80f;
+            int ttr = 64 + (leaf.red >> 1), ttg = 64 + (leaf.green >> 1), ttb = 64 + (leaf.blue >> 1);
+            addMeshInst(tm, tx, ty, 0.0f, (float)i * 0.8f, ts, ts, ts, ttr, ttg, ttb, 125.0f);
         }
     }
 
@@ -2343,32 +2706,62 @@ static void buildRoom() {
         }
         addBox(-2.1f, -14.5f, -0.15f, 0.3f, 0.3f, 1.35f, makeColor(120, 90, 60));
         addBox(2.1f, -14.5f, -0.15f, 0.3f, 0.3f, 1.35f, makeColor(120, 90, 60));
-        // Aussenleuchten am Vorplatz und am Hauptweg.
+        // Torbogen: Querbalken mit lesbarem TOR-HESEPE-Schild (beidseitig).
+        addBox(0, -14.5f, 1.15f, 5.0f, 0.34f, 0.85f, makeColor(96, 74, 48));
+        addSignQuad(SIGN_TOR_HESEPE, 0.0f, -14.70f, 1.58f, 3.0f, 0.75f, -1.5708f);
+        addSignQuad(SIGN_TOR_HESEPE, 0.0f, -14.30f, 1.58f, 3.0f, 0.75f, 1.5708f);
+        addBox(0, -14.5f, 1.0f, 0.06f, 0.06f, 0.14f, makeColor(60, 62, 58));
+        addGlowBox(0, -14.5f, 0.88f, 0.24f, 0.24f, 0.15f, makeColor(255, 214, 130));
+        // Aussenleuchten am Vorplatz und am Hauptweg: 3D-Laternen, Arm zum Weg.
         {
             static const float lampXY[4][2] = {{-3.4f, -11.2f}, {3.4f, -11.2f},
                                                {-2.7f, -18.0f}, {2.7f, -18.0f}};
             for (int i = 0; i < 4; i++) {
-                addBox(lampXY[i][0], lampXY[i][1], -0.15f, 0.12f, 0.12f, 2.6f, darkMetal);
-                addBox(lampXY[i][0], lampXY[i][1], 2.45f, 0.36f, 0.36f, 0.18f, makeColor(235, 230, 205));
+                float lx3 = lampXY[i][0];
+                float lyaw = lx3 < 0.0f ? -1.5708f : 1.5708f;
+                addMeshInst(MESH_STREET_LAMP, lx3, lampXY[i][1], 0.0f, lyaw, 0.85f, 0.85f, 0.70f, 128, 128, 128, 75.0f);
+                float ax3 = lx3 < 0.0f ? lx3 + 0.30f : lx3 - 0.30f;
+                addGlowBox(ax3, lampXY[i][1], 2.95f, 0.34f, 0.34f, 0.16f, makeColor(255, 214, 130));
             }
         }
-        // Parkplatz (West) mit drei Fahrzeugen und Markierungslinien.
+        // Parkplatz (West) mit drei Fahrzeugen (echte 3D-Autos) und Linien.
         addBoxPTex(-20, -10.5f, -0.12f, 11, 6, 0.08f, makeColor(138, 138, 136), 4, makeColor(116, 116, 114), TEX_ASPHALT, -1);
         addBox(-21.5f, -10.5f, -0.03f, 0.12f, 5.4f, 0.02f, makeColor(228, 226, 216));
         addBox(-17.5f, -10.5f, -0.03f, 0.12f, 5.4f, 0.02f, makeColor(228, 226, 216));
         makeCar(-23.5f, -11.8f, makeColor(150, 152, 158));
         makeCar(-19.5f, -9.0f, makeColor(105, 115, 135));
         makeCar(-16.5f, -12.0f, makeColor(142, 104, 84));
-        addCollisionBox(-23.5f, -11.8f, 2.1f, 1.2f);
-        addCollisionBox(-19.5f, -9.0f, 2.1f, 1.2f);
-        addCollisionBox(-16.5f, -12.0f, 2.1f, 1.2f);
+        // Fahrbarer Heim-Bulli startklar suedlich des Zauns + Schild daneben.
+        bulliMeshIdx = addMeshInst(MESH_CAR_VAN, bulliX, bulliY, 0.0f, bulliYaw,
+                                   0.88f, 0.88f, 0.88f, 150, 175, 195, 125.0f);
+        {
+            float cenB0[3] = {0, -10, -5};
+            float axB0[3] = {1, 0, 0}, axB1[3] = {0, 1, 0}, axB2[3] = {0, 0, 1};
+            for (int li = 0; li < 4; li++) {
+                bulliLightCpu[li] = appendCpuBox(cenB0, axB0, axB1, axB2,
+                                                 0.09f, 0.28f, 0.13f, 0.0f,
+                                                 li < 2 ? makeColor(255, 240, 190)
+                                                        : makeColor(210, 40, 40));
+                if (li < 2 && bulliLightCpu[li] >= 0)
+                    cpuBoxes[bulliLightCpu[li]].glow = 1;
+            }
+        }
+        addBox(-7.4f, -17.5f, 0, 0.1f, 0.1f, 1.3f, darkMetal);
+        addBox(-5.6f, -17.5f, 0, 0.1f, 0.1f, 1.3f, darkMetal);
+        addSignQuad(SIGN_HEIM_BULLI, -6.5f, -17.58f, 1.3f, 2.1f, 0.52f, -1.5708f);
+        addSignQuad(SIGN_HEIM_BULLI, -6.5f, -17.42f, 1.3f, 2.1f, 0.52f, 1.5708f);
+        // PARKEN-Schild an der Parkplatz-Einfahrt (Pfosten + Atlas-Quad).
+        addBox(-15.6f, -13.9f, 0, 0.1f, 0.1f, 1.5f, darkMetal);
+        addBox(-14.2f, -13.9f, 0, 0.1f, 0.1f, 1.5f, darkMetal);
+        addSignQuad(SIGN_PARKEN, -14.9f, -13.98f, 1.5f, 1.7f, 0.42f, -1.5708f);
+        addSignQuad(SIGN_PARKEN, -14.9f, -13.82f, 1.5f, 1.7f, 0.42f, 1.5708f);
         // Buesche an der Eingangsfassade und zwei Tonnen am Vorplatz.
-        addBox(-7.5f, -8.9f, -0.15f, 1.6f, 0.7f, 0.7f, bushCol);
-        addBox(-4.2f, -8.9f, -0.15f, 1.6f, 0.7f, 0.7f, bushCol);
-        addBox(4.2f, -8.9f, -0.15f, 1.6f, 0.7f, 0.7f, bushCol);
-        addBox(7.5f, -8.9f, -0.15f, 1.6f, 0.7f, 0.7f, bushCol);
-        addBox(-2.9f, -9.3f, -0.04f, 0.5f, 0.5f, 0.8f, makeColor(78, 84, 78));
-        addBox(2.9f, -9.3f, -0.04f, 0.5f, 0.5f, 0.8f, makeColor(78, 84, 78));
+        addMeshInst(MESH_BUSH, -7.5f, -8.9f, 0.0f, 0.3f, 1.7f, 1.0f, 0.9f, 110, 140, 105, 75.0f);
+        addMeshInst(MESH_BUSH, -4.2f, -8.9f, 0.0f, 1.1f, 1.7f, 1.0f, 0.9f, 110, 140, 105, 75.0f);
+        addMeshInst(MESH_BUSH, 4.2f, -8.9f, 0.0f, 2.0f, 1.7f, 1.0f, 0.9f, 110, 140, 105, 75.0f);
+        addMeshInst(MESH_BUSH, 7.5f, -8.9f, 0.0f, 2.8f, 1.7f, 1.0f, 0.9f, 110, 140, 105, 75.0f);
+        addMeshInst(MESH_TRASH_BIN, -2.9f, -9.3f, 0.0f, 0.0f, 1.5f, 1.5f, 1.4f, 120, 135, 120, 75.0f);
+        addMeshInst(MESH_TRASH_BIN, 2.9f, -9.3f, 0.0f, 0.5f, 1.5f, 1.5f, 1.4f, 120, 135, 120, 75.0f);
         // Spielplatz (Ost): Sandflaeche, Plattform mit Dach, Schaukel,
         // Karussell als flache Scheibe (Formen sind Annaahmen).
         addBoxP(20, -3, -0.12f, 9, 7, 0.08f, makeColor(208, 188, 142), 1, makeColor(190, 170, 124));
@@ -2398,9 +2791,9 @@ static void buildRoom() {
         addBoxPTex(-26, 4, 3.55f, 4.2f, 17, 0.4f, makeColor(120, 98, 88), 7, makeColor(102, 82, 74), TEX_ROOF, TEX_ROOF);
         addBox(-22.44f, 4, 1.3f, 0.12f, 18, 0.9f, bandCol);
         // Helle Systemcontainer (Nordost, wie im Satellitenbild): Bretter/Riefen.
-        addBoxPTex(17, 9.5f, -0.15f, 9, 3, 2.6f, makeColor(222, 222, 216), 3, makeColor(196, 196, 190), -1, TEX_PLASTER);
+        addBoxPTex(17, 9.5f, -0.15f, 9, 3, 2.6f, makeColor(222, 222, 216), 3, makeColor(196, 196, 190), -1, TEX_METAL); // Container: Metall-CC0
         addBox(17, 9.5f, 2.45f, 9.2f, 3.2f, 0.18f, makeColor(168, 168, 164));
-        addBoxPTex(17, 13.3f, -0.15f, 9, 3, 2.6f, makeColor(222, 222, 216), 3, makeColor(196, 196, 190), -1, TEX_PLASTER);
+        addBoxPTex(17, 13.3f, -0.15f, 9, 3, 2.6f, makeColor(222, 222, 216), 3, makeColor(196, 196, 190), -1, TEX_METAL); // Container: Metall-CC0
         addBox(17, 13.3f, 2.45f, 9.2f, 3.2f, 0.18f, makeColor(168, 168, 164));
         // Weiterer Block Nordost und zwei Haeuser jenseits des Zauns
         // (Suedost = Wohngebiet am Gelaende, nur Kulisse).
@@ -2411,16 +2804,19 @@ static void buildRoom() {
         addBoxPTex(19, -19.5f, 2.25f, 5.4f, 4.4f, 0.35f, makeColor(164, 102, 82), 7, makeColor(140, 86, 68), TEX_ROOF, TEX_ROOF);
         addBoxPTex(26, -20, -0.15f, 5, 4, 2.4f, makeColor(205, 195, 180), 7, makeColor(172, 164, 150), -1, TEX_BRICK);
         addBoxPTex(26, -20, 2.25f, 5.4f, 4.4f, 0.35f, makeColor(164, 102, 82), 7, makeColor(140, 86, 68), TEX_ROOF, TEX_ROOF);
-        // Zusaetzliche Baumreihen (Waldkulisse und Sued flankierende).
+        // Zusaetzliche Baumreihen (Waldkulisse) + Felsen als 3D-Modelle.
         {
             static const float treeXY[6][2] = {{-32, 6}, {-30, 16}, {33, 18},
                                                {32, 2}, {-16, -18}, {12, -19}};
             for (int i = 0; i < 6; i++) {
-                addBox(treeXY[i][0], treeXY[i][1], -0.15f, 0.4f, 0.4f, 1.9f, woodCol);
-                addBox(treeXY[i][0], treeXY[i][1], 1.6f, 2.4f, 2.4f, 2.0f, makeColor(86, 114, 68));
-                addBox(treeXY[i][0] + 0.3f, treeXY[i][1] - 0.2f, 3.3f, 1.5f, 1.5f, 1.4f, makeColor(98, 126, 78));
-                addBox(treeXY[i][0] - 0.2f, treeXY[i][1] + 0.15f, 4.4f, 1.0f, 1.0f, 1.0f, makeColor(112, 140, 90));
+                int tm = (i % 2 == 0) ? MESH_TREE_OAK : MESH_TREE_PINE;
+                float ts = tm == MESH_TREE_OAK ? 0.9f : 0.85f;
+                addMeshInst(tm, treeXY[i][0], treeXY[i][1], 0.0f, (float)i * 1.1f, ts, ts, ts, 105, 135, 100, 125.0f);
             }
+            addMeshInst(MESH_ROCK, -18.0f, -12.5f, 0.0f, 0.5f, 1.3f, 1.3f, 1.1f, 160, 160, 155, 75.0f);
+            addMeshInst(MESH_ROCK, 17.0f, -13.0f, 0.0f, 1.6f, 1.1f, 1.1f, 0.9f, 155, 155, 150, 75.0f);
+            addMeshInst(MESH_ROCK, 24.0f, 2.0f, 0.0f, 2.4f, 1.5f, 1.5f, 1.2f, 165, 165, 160, 75.0f);
+            addMeshInst(MESH_ROCK, -28.0f, -6.0f, 0.0f, 0.9f, 1.2f, 1.2f, 1.0f, 158, 158, 152, 75.0f);
         }
     }
 
@@ -2432,6 +2828,7 @@ static void buildRoom() {
     playerCpuStart = numCpuBoxes;
     playerFig = makeFigure(makeColor(58, 63, 74), makeColor(51, 82, 107),
                            makeColor(224, 172, 105), makeColor(224, 123, 36));
+    playerMeshIdx = addCharMesh(&playerFig, playerX, playerY, playerYaw, makeColor(51, 82, 107));
     buildingPlayer = false;
     playerCpuCount = numCpuBoxes - playerCpuStart;
     // Residents (asylum seekers), police and security officers.
@@ -2443,6 +2840,14 @@ static void buildRoom() {
     makeNpc(NPC_RESIDENT, -2.6f, -2.6f, 3.1415f,
             makeColor(100, 84, 70), makeColor(178, 120, 40),
             makeColor(160, 110, 70), makeColor(61, 107, 122), "OMAR");
+    // Bewohner 3+4 ziehen erst mit Betten-Ausbau Lv1/Lv2 ein (eigene
+    // Betten im Schlafzimmer, siehe Bett-Positionen unten im Bau).
+    makeNpc(NPC_RESIDENT, -9.0f, 4.6f, -1.5708f,
+            makeColor(70, 60, 80), makeColor(150, 80, 120),
+            makeColor(198, 140, 90), makeColor(120, 60, 140), "LEYLA");
+    makeNpc(NPC_RESIDENT, -6.5f, 4.6f, -1.5708f,
+            makeColor(60, 70, 60), makeColor(90, 120, 140),
+            makeColor(150, 105, 70), makeColor(60, 90, 110), "TARIK");
     makeNpc(NPC_POLICE, -9.9f, -6.1f, 1.5708f,
             makeColor(28, 36, 60), makeColor(48, 70, 118),
             makeColor(224, 172, 105), makeColor(24, 38, 70));
@@ -2508,6 +2913,8 @@ static void buildRoom() {
             wasteX[i] = 0.0f; wasteY[i] = 0.0f;
         }
     }
+    // Fahrender Verkehr + spazierende Dorfbewohner auf der Hauptstrasse.
+    initTrafficWalkers();
     initDiagTriangle();
     poseFigure(&playerFig, playerX, playerY, playerYaw, 0.0f);
     for (int i = 0; i < numNpcs; i++)
@@ -2529,7 +2936,7 @@ static void buildRoom() {
                    + (evaluateShot(-1) == SHOT_SAFE ? 1 : 0);
         float behind = noticeDelayFor(1.5708f, 0.0f, -1.0f);
         float front = noticeDelayFor(1.5708f, 0.0f, 1.0f);
-        printf("npcs=%d police=1 security=2 residents=2\n", numNpcs);
+        printf("npcs=%d police=1 security=2 residents=%d\n", numNpcs, residentCount());
         printf("rule_checks waste=%d fail=%d safe=%d delay_ok=%d\n",
                evaluateShot(NPC_RESIDENT) == SHOT_WASTE ? 1 : 0,
                evaluateShot(NPC_POLICE) == SHOT_FAIL ? 1 : 0,
@@ -2597,6 +3004,7 @@ static int findAimTarget() {
     int best = -1;
     float bestDist = 14.0f;
     for (int i = 0; i < numNpcs; i++) {
+        if (npcs[i].kind == NPC_RESIDENT && !npcs[i].joined) continue;
         float dx = npcs[i].curX - playerX;
         float dy = npcs[i].curY - playerY;
         float dist = sqrtf(dx * dx + dy * dy);
@@ -2648,6 +3056,7 @@ static unsigned char directPadBuf[256] __attribute__((aligned(64)));
 static bool directPadBufActive = false; // true wenn DMA in directPadBuf laeuft
 static char directPadStack[65536] __attribute__((aligned(64)));
 static int directPadSema = -1;
+static int sifLockSema = -1; // serialisiert SIF-RPC: Pad-Modus + audsrv
 static volatile int directPadInitRc = -99;
 static bool directPadStarted = false;
 static bool directPadReady = false;
@@ -2661,8 +3070,10 @@ static void *getGpFast(void) {
 }
 static void directPadThread(void *arg) {
     (void)arg;
+    if (sifLockSema >= 0) WaitSema(sifLockSema);
     int rc1 = padInit(0);
     int rc2 = padPortOpen(0, 0, directPadBuf);
+    if (sifLockSema >= 0) SignalSema(sifLockSema);
     directPadInitRc = (rc1 << 8) | (rc2 & 0xff);
     if (directPadSema >= 0) SignalSema(directPadSema);
     ExitDeleteThread();
@@ -2691,7 +3102,9 @@ static void enginePadStart(void) {
     directPadBufActive = (rc2 == 1);
     // Analog-Modus einschalten (sonst bleibt das Pad digital und
     // die Sticks liefern keine Werte; PS2SDK-Beispiel macht es so).
+    if (sifLockSema >= 0) WaitSema(sifLockSema);
     int rc3 = padSetMainMode(0, 0, PAD_MMODE_DUALSHOCK, PAD_MMODE_UNLOCK);
+    if (sifLockSema >= 0) SignalSema(sifLockSema);
     directPadInitRc = (rc1 << 8) | (rc2 & 0xff);
     directPadReady = true;
     printf("pad_direct init done rc1=%d rc2=%d analog=%d state=%d\n",
@@ -2754,7 +3167,10 @@ static void enginePollPad(void) {
         static bool analogOn = false;
         static int validSeen = 0;
         if (!analogOn && b[1] == 0x41 && ++validSeen >= 3) {
-            int rcA = padSetMainMode(0, 0, PAD_MMODE_DUALSHOCK, PAD_MMODE_UNLOCK);
+            int rcA;
+            if (sifLockSema >= 0) WaitSema(sifLockSema);
+            rcA = padSetMainMode(0, 0, PAD_MMODE_DUALSHOCK, PAD_MMODE_UNLOCK);
+            if (sifLockSema >= 0) SignalSema(sifLockSema);
             printf("pad_direct analog retry rc=%d\n", rcA);
             fflush(stdout);
             if (rcA == 1) analogOn = true;
@@ -2789,8 +3205,12 @@ static void enginePollPad(void) {
     sk::keys[sk::KEY_RIGHT] = (bits & (unsigned int)sk::PADRIGHT) ? 1 : 0;
     if (!directPadLogged) {
         directPadLogged = true;
+        int ptype;
+        if (sifLockSema >= 0) WaitSema(sifLockSema);
+        ptype = padInfoMode(0, 0, 1, 0);
+        if (sifLockSema >= 0) SignalSema(sifLockSema);
         printf("pad_direct ready mode=0x%02x btns=0x%04x state=%d type=%d\n",
-               b[1], bits, padGetState(0, 0), padInfoMode(0, 0, 1, 0));
+               b[1], bits, padGetState(0, 0), ptype);
         fflush(stdout);
     }
     if (bits != directPadPrevBits) {
@@ -2827,7 +3247,7 @@ static float audioLastToneAt = -10.0f;
 static float audioBgTimer = 0.0f;
 // Warteschlange: Hauptfaden schreibt (audioQHead), Audio-Faden liest
 // (audioQTail). Eintrag = Klangnummer 0..3, -1 = verdrängt (uebersprungen).
-static volatile int audioQ[8];
+static volatile int audioQ[64];
 static volatile int audioQHead = 0;
 static volatile int audioQTail = 0;
 static volatile int audioDropped = 0; // volle Schlange: Klang ausgelassen
@@ -2837,7 +3257,9 @@ static volatile int audioPartial = 0; // Teil-Sendungen nachgesendet
 static int audioLogCount = 0;         // nur Audio-Faden
 static bool audioFailLogged = false;  // nur Audio-Faden
 
-// Klang erzeugen (nur Audio-Faden): 0=ui, 1=event, 2=warn, 3=bg.
+// Klang erzeugen (nur Audio-Faden): 0=ui, 1=event, 2=warn, 3=bg,
+// 4=Sprache (eigener Weg), 5=Schritt, 6=Kasse, 7=Erfolg, 8=Hupe,
+// 9=Stempel, 10=Sirene. Puffer fasst 8192 Samples (~0,37 s).
 static int renderTone(int kind) {
     static float bgPhase1 = 0.0f, bgPhase2 = 0.0f; // nur Audio-Faden
     const int rate = 22050;
@@ -2866,6 +3288,69 @@ static int renderTone(int kind) {
                     + 0.35f * sinf(6.2831853f * 440.0f * t);
             audioBuf[i] = (short)(v * env * 11000.0f);
         }
+    } else if (kind == 5) {   // Schritt: kurzer weicher Tap
+        n = rate * 7 / 100;
+        for (int i = 0; i < n; i++) {
+            float t = (float)i / rate;
+            float env = 1.0f - (float)i / n;
+            float noise = (float)(rand() % 2000) / 1000.0f - 1.0f;
+            float v = sinf(6.2831853f * 150.0f * t) * 0.7f + noise * 0.5f;
+            audioBuf[i] = (short)(v * env * 6500.0f);
+        }
+    } else if (kind == 6) {   // Kasse: Doppel-Glocke (Cha-Ching)
+        n = rate * 30 / 100;
+        for (int i = 0; i < n; i++) {
+            float t = (float)i / rate;
+            float f = i < rate * 9 / 100 ? 1568.0f : 2093.0f;
+            float lt = i < rate * 9 / 100 ? t : t - 0.09f;
+            float env = 1.0f - 0.75f * (float)i / n;
+            float v = sinf(6.2831853f * f * t)
+                    + 0.4f * sinf(6.2831853f * f * 2.0f * t);
+            audioBuf[i] = (short)(v * env * 9500.0f * (lt >= 0.0f ? 1.0f : 0.3f));
+        }
+    } else if (kind == 7) {   // Erfolg: aufsteigende Tonfolge + Glanz
+        n = rate * 36 / 100;
+        for (int i = 0; i < n; i++) {
+            float t = (float)i / rate;
+            float f = 523.25f;
+            if (i >= rate * 8 / 100) f = 659.25f;
+            if (i >= rate * 16 / 100) f = 783.99f;
+            if (i >= rate * 24 / 100) f = 1046.5f;
+            float env = 1.0f - 0.55f * (float)i / n;
+            float v = sinf(6.2831853f * f * t)
+                    + 0.3f * sinf(6.2831853f * f * 2.0f * t);
+            audioBuf[i] = (short)(v * env * 10500.0f);
+        }
+    } else if (kind == 8) {   // Hupe: Zweiton (400 + 500 Hz)
+        n = rate * 34 / 100;
+        for (int i = 0; i < n; i++) {
+            float t = (float)i / rate;
+            float env = (float)i / n < 0.08f ? (float)i / (0.08f * n)
+                      : ((float)i / n > 0.85f ? (n - (float)i) / (0.15f * n) : 1.0f);
+            float v = sinf(6.2831853f * 400.0f * t)
+                    + sinf(6.2831853f * 500.0f * t);
+            audioBuf[i] = (short)(v * env * 7500.0f);
+        }
+    } else if (kind == 9) {   // Stempel: trockener Schlag + Klick
+        n = rate * 10 / 100;
+        for (int i = 0; i < n; i++) {
+            float t = (float)i / rate;
+            float env = 1.0f - (float)i / n;
+            float noise = i < rate * 12 / 1000
+                        ? ((float)(rand() % 2000) / 1000.0f - 1.0f) : 0.0f;
+            float v = sinf(6.2831853f * 110.0f * t) + noise * 0.8f;
+            audioBuf[i] = (short)(v * env * env * 13000.0f);
+        }
+    } else if (kind == 10) {  // Sirene: Wechsel 700/950 Hz
+        n = rate * 36 / 100;
+        for (int i = 0; i < n; i++) {
+            float t = (float)i / rate;
+            float f = ((i / (rate * 9 / 100)) % 2 == 0) ? 700.0f : 950.0f;
+            float env = (float)i / n < 0.1f ? (float)i / (0.1f * n) : 1.0f;
+            float v = sinf(6.2831853f * f * t)
+                    + 0.3f * sinf(6.2831853f * f * 3.0f * t);
+            audioBuf[i] = (short)(v * env * 8000.0f);
+        }
     } else {                  // Hintergrund: leise Schleife
         n = rate * 35 / 100;
         for (int i = 0; i < n; i++) {
@@ -2884,7 +3369,7 @@ static int renderTone(int kind) {
 // Alarm-IRQ, darum nur neu scharf stellen und signalisieren.
 static void audioPauseIrq(s32 alarmId, u16 time, void *common) {
     (void)alarmId; (void)time; (void)common;
-    iSetAlarm(79, audioPauseIrq, nil);
+    iSetAlarm(39, audioPauseIrq, nil);
     if (audioPauseSema >= 0) iSignalSema(audioPauseSema);
 }
 // Klang komplett senden (nur Audio-Faden): audsrv nimmt je Aufruf
@@ -2893,7 +3378,9 @@ static void audioPauseIrq(s32 alarmId, u16 time, void *common) {
 static int audioSendAll(const short *buf, int bytes, const char *what) {
     int off = 0, stalls = 0;
     while (off < bytes) {
+        if (sifLockSema >= 0) WaitSema(sifLockSema);
         int sent = audsrv_play_audio((const char *)buf + off, bytes - off);
+        if (sifLockSema >= 0) SignalSema(sifLockSema);
         if (sent < 0) {
             if (!audioFailLogged) {
                 audioFailLogged = true;
@@ -2934,6 +3421,7 @@ static void audioWorkerMain(void *arg) {
     (void)arg;
     printf("audio init worker...\n");
     fflush(stdout);
+    if (sifLockSema >= 0) WaitSema(sifLockSema);
     int rcSd = sceSifLoadModule("libsd.irx", 0, NULL);
     int rcAu = sceSifLoadModule("audsrv.irx", 0, NULL);
     int rcInit = -1;
@@ -2949,22 +3437,25 @@ static void audioWorkerMain(void *arg) {
     if (rcInit != 0) {
         audioDead = true;
         if (audioSema >= 0) SignalSema(audioSema);
+        if (sifLockSema >= 0) SignalSema(sifLockSema);
         ExitDeleteThread();
         return;
     }
     struct audsrv_fmt_t fmt;
     fmt.freq = 22050; fmt.bits = 16; fmt.channels = 1;
     int frc = audsrv_set_format(&fmt);
-    audsrv_set_volume(85);
+    audsrv_set_volume(MAX_VOLUME);
     if (frc != 0) {
         printf("audio format failed rc=%d err=%s\n", frc,
                audsrv_get_error_string());
         fflush(stdout);
         audioDead = true;
         if (audioSema >= 0) SignalSema(audioSema);
+        if (sifLockSema >= 0) SignalSema(sifLockSema);
         ExitDeleteThread();
         return;
     }
+    if (sifLockSema >= 0) SignalSema(sifLockSema);
     audioReady = true;
     printf("audio ready freq=22050 bits=16 ch=1\n");
     fflush(stdout);
@@ -2973,7 +3464,7 @@ static void audioWorkerMain(void *arg) {
     for (;;) {
         WaitSema(audioWorkSema);
         if (audioQTail >= audioQHead) continue;
-        int kind = audioQ[audioQTail & 7];
+        int kind = audioQ[audioQTail & 63];
         audioQTail++;
         if (kind < 0) continue; // verdrängt: uebersprungen
         const char *what;
@@ -2994,8 +3485,16 @@ static void audioWorkerMain(void *arg) {
             audioSpeechSent++;
         } else {
             int n = renderTone(kind);
-            what = kind == 0 ? "ui" : (kind == 1 ? "event"
-                               : (kind == 2 ? "warn" : "bg"));
+            what = "bg";
+            if (kind == 0) what = "ui";
+            else if (kind == 1) what = "event";
+            else if (kind == 2) what = "warn";
+            else if (kind == 5) what = "step";
+            else if (kind == 6) what = "cash";
+            else if (kind == 7) what = "upgrade";
+            else if (kind == 8) what = "horn";
+            else if (kind == 9) what = "stamp";
+            else if (kind == 10) what = "siren";
             sent = audioSendAll(audioBuf, n * 2, what);
         }
         if (sent < 0) {
@@ -3008,9 +3507,10 @@ static void audioWorkerMain(void *arg) {
         // Sparsame Meldung: Warn-/Ereignisklaenge immer (selten,
         // Nachweis fuer modale Meldungen), Bedienung nur die ersten,
         // Hintergrund nur am Anfang und dann als Summenzeile.
-        if (kind == 1 || kind == 2 || kind == 4) {
+        if (kind == 1 || kind == 2 || kind == 4 || kind == 6 || kind == 7
+            || kind == 8 || kind == 9 || kind == 10) {
             printf("audio tone what=%s bytes=%d speech=%d\n", what, sent, audioSpeechSent);
-        } else if (kind == 0) {
+        } else if (kind == 0 || kind == 5) {
             if (audioLogCount < 8) {
                 audioLogCount++;
                 printf("audio tone what=%s bytes=%d\n", what, sent);
@@ -3046,7 +3546,11 @@ static void engineAudioStart(void) {
     sema.max_count = 1;
     sema.init_count = 0;
     audioPauseSema = CreateSema(&sema);
-    if (audioPauseSema >= 0) SetAlarm(79, audioPauseIrq, nil); // ~5 ms
+    memset(&sema, 0, sizeof(sema));
+    sema.max_count = 1;
+    sema.init_count = 1;
+    sifLockSema = CreateSema(&sema);
+    if (audioPauseSema >= 0) SetAlarm(39, audioPauseIrq, nil); // ~2,5 ms
     if (audioSema < 0 || audioWorkSema < 0 || audioPauseSema < 0) {
         audioDead = true;
         printf("audio skipped: sema failed\n");
@@ -3059,8 +3563,8 @@ static void engineAudioStart(void) {
     th.stack = audioStack;
     th.stack_size = sizeof(audioStack);
     th.gp_reg = getGpFast();
-    th.initial_priority = 0x20; // Hauptfaden hat Vorrang; Senden wartet (Uhrgeber)
-    th.current_priority = 0x20;
+    th.initial_priority = 0x0C;
+    th.current_priority = 0x0C;
     int tid = CreateThread(&th);
     if (tid < 0) {
         audioDead = true;
@@ -3076,13 +3580,14 @@ static void engineAudioStart(void) {
 // verdrängt (als -1 markiert, der Audio-Faden ueberspringt ihn).
 static void audioEnqueue(int kind) {
     if (audioDead || audioWorkSema < 0) return;
-    if (audioQHead - audioQTail >= 8) {
-        if (kind == 1 || kind == 2 || kind == 4) {
+    if (audioQHead - audioQTail >= 64) {
+        if (kind == 1 || kind == 2 || kind == 4 || kind == 6 || kind == 7
+            || kind == 8 || kind == 10) {
             for (int i = audioQTail; i < audioQHead; i++) {
-                if (audioQ[i & 7] == 3) {
-                    audioQ[i & 7] = -1;
+                if (audioQ[i & 63] == 3 || audioQ[i & 63] == 5) {
+                    audioQ[i & 63] = -1;
                     audioDropped++;
-                    audioQ[audioQHead & 7] = kind;
+                    audioQ[audioQHead & 63] = kind;
                     __asm__ volatile("sync"); // Speicherzaun vor der Kopfzeiger-Freigabe
                     audioQHead++;
                     SignalSema(audioWorkSema);
@@ -3093,7 +3598,7 @@ static void audioEnqueue(int kind) {
         audioDropped++;
         return;
     }
-    audioQ[audioQHead & 7] = kind;
+    audioQ[audioQHead & 63] = kind;
     __asm__ volatile("sync"); // Speicherzaun vor der Kopfzeiger-Freigabe
     audioQHead++;
     SignalSema(audioWorkSema);
@@ -3121,6 +3626,12 @@ static void audioTone(int kind) {
     if (audioNow - audioLastToneAt < 0.12f) return;
     audioLastToneAt = audioNow;
     audioEnqueue(kind); // nur eintragen, nie senden/warten
+}
+// Neue Spielklaenge (5..10) direkt eintragen (eigene, seltene
+// Ausloeser; der Schritt-Takt wird vom Aufrufer begrenzt).
+static void sfxPlay(int kind) {
+    if (!audioReady) return;
+    audioEnqueue(kind);
 }
 static void enginePollAudio(float dt, float elapsed) {
     audioNow = elapsed;
@@ -3165,7 +3676,11 @@ static const char *kLuaBuiltin =
     "{id='dorf',titel='Erste Dorflieferung'},"
     "{id='steuer',titel='Steuerwoche bestehen'},"
     "{id='upgrade',titel='Erstes Upgrade kaufen'},"
-    "{id='synagoge',titel='Synagoge ohne Gewalt sichern'}}\n"
+    "{id='synagoge',titel='Synagoge ohne Gewalt sichern'},"
+    "{id='kredit',titel='Bankkredit tilgen'},"
+    "{id='betten',titel='Betten-Ausbau: Bewohner zieht ein'},"
+    "{id='steuer2',titel='Zweite Steuerwoche sauber'},"
+    "{id='legende',titel='Rang HESEPE-LEGENDE erreichen'}}\n"
     "function on_event(name,a,b) spiel_log('Ereignis '..name) end\n";
 
 static void luaHook(lua_State *l, lua_Debug *ar) {
@@ -3382,6 +3897,7 @@ static void completeTagesStation(int si) {
     printf("tageskreis %s done=%d/6 extra=%d geld=%d\n",
            kTagesName[si], tagesCount, extra, geld);
     luaEvent("tageskreis", si, tagesCount);
+    sfxPlay(9); // Stempel: Station abgeschlossen
     audioTone(1);
     if (tagesCount >= 6) {
         int bonus = (int)(15.0f * rufFactor() + 0.5f);
@@ -3406,7 +3922,7 @@ static void completeTagesStation(int si) {
 // ---- Incremental-Upgrades (DREIECK waehlt, KREUZ kauft) ----------
 static const char *kUpgName[4] = {"BETTEN-AUSBAU", "SCHNELLE PROZESSE",
                                   "AUTO-HELFER-BOT", "HEIM-QUALITAET"};
-static const char *kUpgInfo[4] = {"+2 EUR JE TICK UND STUFE",
+static const char *kUpgInfo[4] = {"NEUER BEWOHNER ZIEHT EIN",
                                   "35% SCHNELLERE KANAELE",
                                   "FIXT FEHLER +6 EUR BONUS",
                                   "+10 RUF WENIGER BESCHWERDEN"};
@@ -3443,11 +3959,433 @@ static bool buyUpgrade(int idx) {
     printf("upgrade bought idx=%d lv=%d cost=%d geld=%d ruf=%d\n",
            idx, *lv, cost, geld, ruf);
     luaEvent("upgrade_bought", idx, *lv);
-    audioTone(1);
+    sfxPlay(7); // Erfolgs-Klang zum Upgrade
+    if (idx == 0) { // Betten-Ausbau: Bewohner ziehen ein
+        if (*lv >= 1) setResidentJoined("LEYLA", false);
+        if (*lv >= 2) setResidentJoined("TARIK", false);
+    }
     missionComplete(4);
+    if (idx == 0 && *lv >= 1) missionComplete(7);
+    checkRankUp();
     onboardVillage = true;
     return true;
 }
+// ---- Lebendige Welt: Verkehr auf der Hauptstrasse + Dorf-Fussgaenger --
+// 4 Autos (Nordspur westwaerts, Suedspur ostwaerts) mit Brems- und
+// Hup-Verhalten vor dem Spieler, 5 Fussgaenger auf den Gehwegen mit
+// schwingenden Gliedmassen. Eigene Boxen, keine Aenderung an den
+// Gebaeude-/Himmel-Wegen.
+struct TrafficCar {
+    float x, y;
+    int dir;                 // -1 west, +1 ost
+    float speed, maxSpeed;
+    int cpu[8];              // Karosserie, Glas, Dach, 4 Raeder, Licht (versteckt)
+    int meshIdx;             // gezeichnetes 3D-Auto
+    float honkCd;
+};
+static TrafficCar trafficCars[4];
+static int numTrafficCars = 0;
+struct Walker {
+    Figure fig;
+    float x, y, yaw, phase, speed;
+    int dir;
+    const char *name;
+    int talkIdx;
+};
+static Walker walkers[5];
+static int numWalkers = 0;
+static int nearWalkerIdx = -1;   // von updateTrafficWalkers gesetzt
+
+static void poseTrafficCar(int ci) {
+    TrafficCar *c = &trafficCars[ci];
+    float yaw = c->dir > 0 ? 0.0f : 3.14159265f;
+    float fx = cosf(yaw), fy = sinf(yaw);
+    float rx = -fy, ry = fx;
+    poseWeaponBox(c->cpu[0], c->x, c->y, 0.62f, yaw, 1.9f, 0.85f, 0.30f, true);
+    poseWeaponBox(c->cpu[1], c->x - fx * 0.15f, c->y - fy * 0.15f, 1.06f,
+                  yaw, 0.95f, 0.75f, 0.26f, true);
+    poseWeaponBox(c->cpu[2], c->x - fx * 0.15f, c->y - fy * 0.15f, 1.36f,
+                  yaw, 1.0f, 0.8f, 0.07f, true);
+    static const float wOff[4][2] = {{-1.25f, -0.78f}, {-1.25f, 0.78f},
+                                     {1.25f, -0.78f}, {1.25f, 0.78f}};
+    for (int w = 0; w < 4; w++)
+        poseWeaponBox(c->cpu[3 + w],
+                      c->x + fx * wOff[w][0] + rx * wOff[w][1],
+                      c->y + fy * wOff[w][0] + ry * wOff[w][1],
+                      0.32f, yaw, 0.32f, 0.14f, 0.32f, true);
+    poseWeaponBox(c->cpu[7], c->x + fx * 1.92f, c->y + fy * 1.92f, 0.72f,
+                  yaw, 0.08f, 0.7f, 0.12f, true);
+    if (c->meshIdx >= 0 && c->meshIdx < numCpuMeshes) {
+        CpuMeshInst *mi = &cpuMeshes[c->meshIdx];
+        mi->x = c->x; mi->y = c->y; mi->z = 0.0f; mi->yaw = yaw; mi->hidden = 0;
+    }
+    for (int bi = 0; bi < 8; bi++) hideCpuBox(c->cpu[bi]); // Mesh zeichnet, Boxen aus
+}
+
+static void initTrafficWalkers() {
+    static const struct { float x, y, maxSpeed; int dir, r, g, b; } carDef[4] = {
+        {-20.0f, -31.15f, 8.5f, -1, 185, 62, 52},   // Nordspur westwaerts
+        {18.0f, -31.15f, 7.5f, -1, 62, 95, 185},
+        {-14.0f, -32.85f, 8.0f, 1, 224, 198, 64},   // Suedspur ostwaerts
+        {24.0f, -32.85f, 9.0f, 1, 82, 165, 92},
+    };
+    float cen0[3] = {0, -10, -5};
+    float ax0[3] = {1, 0, 0}, ax1[3] = {0, 1, 0}, ax2[3] = {0, 0, 1};
+    for (int i = 0; i < 4; i++) {
+        TrafficCar *c = &trafficCars[numTrafficCars];
+        c->x = carDef[i].x; c->y = carDef[i].y;
+        c->dir = carDef[i].dir; c->speed = carDef[i].maxSpeed * 0.7f;
+        c->maxSpeed = carDef[i].maxSpeed; c->honkCd = 0.0f;
+        RGBA body = makeColor(carDef[i].r, carDef[i].g, carDef[i].b);
+        RGBA dark = makeColor(28, 30, 36);
+        c->cpu[0] = appendCpuBox(cen0, ax0, ax1, ax2, 1.9f, 0.85f, 0.30f, 0.0f, body);
+        c->cpu[1] = appendCpuBox(cen0, ax0, ax1, ax2, 0.95f, 0.75f, 0.26f, 0.0f,
+                                 makeColor(62, 78, 96));
+        c->cpu[2] = appendCpuBox(cen0, ax0, ax1, ax2, 1.0f, 0.8f, 0.07f, 0.0f, body);
+        for (int w = 0; w < 4; w++)
+            c->cpu[3 + w] = appendCpuBox(cen0, ax0, ax1, ax2, 0.32f, 0.14f, 0.32f, 0.0f, dark);
+        c->cpu[7] = appendCpuBox(cen0, ax0, ax1, ax2, 0.08f, 0.7f, 0.12f, 0.0f,
+                                 makeColor(242, 232, 172));
+        {
+            static const int carMeshId[4] = {MESH_CAR_SEDAN, MESH_CAR_HATCH,
+                                             MESH_CAR_VAN, MESH_CAR_POLICE};
+            int ttr = 64 + (carDef[i].r >> 1), ttg = 64 + (carDef[i].g >> 1), ttb = 64 + (carDef[i].b >> 1);
+            c->meshIdx = addMeshInst(carMeshId[i % 4], c->x, c->y, 0.0f,
+                                     carDef[i].dir > 0 ? 0.0f : 3.14159265f,
+                                     0.88f, 0.88f, 0.88f, ttr, ttg, ttb, 125.0f);
+        }
+        numTrafficCars++;
+    }
+    static const struct { const char *name; float x, laneY, speed; int dir;
+                          int lr, lg, lb, br, bg, bb, sr, sg, sb, cr, cg, cb; } pedDef[5] = {
+        {"ANNA",  -24.0f, -29.15f, 1.3f, 1, 84, 70, 96, 176, 92, 138, 224, 172, 105, 240, 210, 110},
+        {"BERTA",   2.0f, -29.15f, 1.5f, -1, 70, 84, 70, 108, 150, 84, 180, 130, 84, 214, 196, 168},
+        {"CARL",   22.0f, -29.15f, 1.2f, 1, 58, 64, 78, 70, 110, 150, 224, 172, 105, 52, 58, 66},
+        {"DORA",   -8.0f, -34.95f, 1.4f, -1, 96, 84, 70, 196, 150, 70, 198, 140, 90, 220, 120, 60},
+        {"EMIL",   14.0f, -34.95f, 1.6f, 1, 76, 76, 80, 120, 130, 170, 120, 84, 52, 44, 46, 54},
+    };
+    for (int i = 0; i < 5; i++) {
+        Walker *w = &walkers[numWalkers];
+        w->fig = makeFigure(makeColor(pedDef[i].lr, pedDef[i].lg, pedDef[i].lb),
+                            makeColor(pedDef[i].br, pedDef[i].bg, pedDef[i].bb),
+                            makeColor(pedDef[i].sr, pedDef[i].sg, pedDef[i].sb),
+                            makeColor(pedDef[i].cr, pedDef[i].cg, pedDef[i].cb));
+        w->x = pedDef[i].x; w->y = pedDef[i].laneY;
+        w->dir = pedDef[i].dir; w->speed = pedDef[i].speed;
+        w->yaw = w->dir > 0 ? 0.0f : 3.14159265f;
+        addCharMesh(&w->fig, w->x, w->y, w->yaw,
+                    makeColor(pedDef[i].br, pedDef[i].bg, pedDef[i].bb));
+        w->phase = (float)i * 1.71f;
+        w->name = pedDef[i].name; w->talkIdx = 0;
+        numWalkers++;
+    }
+    for (int i = 0; i < numTrafficCars; i++) poseTrafficCar(i);
+    for (int i = 0; i < numWalkers; i++)
+        poseFigure(&walkers[i].fig, walkers[i].x, walkers[i].y, walkers[i].yaw, 0.0f);
+    printf("traffic ready cars=%d walkers=%d cpu_boxes=%d\n",
+           numTrafficCars, numWalkers, numCpuBoxes);
+    fflush(stdout);
+}
+
+static const char *kWalkerTip[5][3] = {
+    {"MARKT-ESSEN IST GUENSTIG", "BAUMARKT: WERKZEUG LOHNT SICH",
+     "LIEFER-MARGE IM HEIM PRUEFEN"},
+    {"STEUERPRUEFER KOMMT 15S VORHER", "PAPIERE RECHTZEITIG FERTIG",
+     "BETREUER GEGEN FEHLER HELFEN"},
+    {"SYNAGOGE: BESEN UND KNOBLAUCH", "SELECT RUFT SECURITY FUER 5 EUR",
+     "OHNE GEWALT VERTREIBEN ZAHLT"},
+    {"RUF STEIGERT JEDE LIEFERUNG", "START ZAHLT OFFENE STRAFEN",
+     "KREDIT TILGEN GIBT AUCH RUF"},
+    {"L3 HALTEN LAEUFT SCHNELLER", "R3 WECHSELT DIE KAMERA",
+     "START OEFFNET DIE UEBERSICHT"},
+};
+static void walkerTalk(int wi) {
+    if (wi < 0 || wi >= numWalkers) return;
+    Walker *w = &walkers[wi];
+    const char *line = kWalkerTip[wi % 5][w->talkIdx % 3];
+    w->talkIdx++;
+    showMsg(w->name, line, "DORFBEWOHNER - TIPP", "", 190, 220, 255, 3.5f, false);
+    printf("walker talk name=%s line=%d\n", w->name, w->talkIdx);
+    fflush(stdout);
+    luaEvent("walker_talk", wi, w->talkIdx);
+    audioTone(0);
+}
+
+static void updateTrafficWalkers(float dt, float elapsed) {
+    (void)elapsed;
+    for (int i = 0; i < numTrafficCars; i++) {
+        TrafficCar *c = &trafficCars[i];
+        if (c->honkCd > 0.0f) c->honkCd -= dt;
+        float ahead = (playerX - c->x) * (float)c->dir;
+        float lat = fabsf(playerY - c->y);
+        bool blocked = ahead > 0.0f && ahead < 7.5f && lat < 1.4f;
+        float target = blocked ? 0.0f : c->maxSpeed;
+        for (int j = 0; j < numTrafficCars; j++) {
+            if (j == i) continue;
+            TrafficCar *o = &trafficCars[j];
+            if (o->dir != c->dir || fabsf(o->y - c->y) > 1.0f) continue;
+            float gap = (o->x - c->x) * (float)c->dir;
+            if (gap > 0.0f && gap < 5.0f)
+                target = fminf(target, o->speed);
+        }
+        if (target > c->speed) c->speed += 7.0f * dt;
+        else c->speed -= 16.0f * dt;
+        if (c->speed < 0.0f) c->speed = 0.0f;
+        if (c->speed > c->maxSpeed) c->speed = c->maxSpeed;
+        if (blocked && c->speed < 0.8f && c->honkCd <= 0.0f) {
+            c->honkCd = 5.0f;
+            sfxPlay(8); // Zweiton-Hupe
+            printf("traffic honk car=%d x=%.1f blocked=player\n", i, c->x);
+            fflush(stdout);
+            luaEvent("traffic_honk", i, (int)c->x);
+        }
+        c->x += (float)c->dir * c->speed * dt;
+        if (c->x > 40.0f) c->x = -40.0f;
+        if (c->x < -40.0f) c->x = 40.0f;
+        poseTrafficCar(i);
+        // Sanfte Kollision: Spieler bleibt aus der Karosserie heraus.
+        float dx = playerX - c->x, dy = playerY - c->y;
+        float ox = 2.05f + 0.38f - fabsf(dx);
+        float oy = 1.0f + 0.38f - fabsf(dy);
+        if (ox > 0.0f && oy > 0.0f) {
+            if (ox < oy) playerX = c->x + (dx >= 0.0f ? 1.0f : -1.0f) * (2.05f + 0.38f);
+            else playerY = c->y + (dy >= 0.0f ? 1.0f : -1.0f) * (1.0f + 0.38f);
+        }
+    }
+    nearWalkerIdx = -1;
+    float nearD = 2.3f;
+    for (int i = 0; i < numWalkers; i++) {
+        Walker *w = &walkers[i];
+        w->x += (float)w->dir * w->speed * dt;
+        if (w->x > 32.0f) { w->x = 32.0f; w->dir = -1; }
+        if (w->x < -32.0f) { w->x = -32.0f; w->dir = 1; }
+        w->yaw = w->dir > 0 ? 0.0f : 3.14159265f;
+        w->phase += dt * w->speed * 3.4f;
+        poseFigure(&w->fig, w->x, w->y, w->yaw, sinf(w->phase) * 0.38f);
+        float dx = playerX - w->x, dy = playerY - w->y;
+        float d = sqrtf(dx * dx + dy * dy);
+        if (d < nearD) { nearD = d; nearWalkerIdx = i; }
+        if (d > 0.001f && d < 0.55f) {
+            playerX = w->x + dx / d * 0.55f;
+            playerY = w->y + dy / d * 0.55f;
+        }
+    }
+}
+
+static void bulliSyncMesh() {
+    if (bulliMeshIdx >= 0 && bulliMeshIdx < numCpuMeshes) {
+        CpuMeshInst *mi = &cpuMeshes[bulliMeshIdx];
+        mi->x = bulliX; mi->y = bulliY; mi->z = 0.0f;
+        mi->yaw = bulliYaw; mi->hidden = 0;
+    }
+    float fx = cosf(bulliYaw), fy = sinf(bulliYaw);
+    float rx = -fy, ry = fx;
+    poseWeaponBox(bulliLightCpu[0], bulliX + fx * 1.85f + rx * 0.62f,
+                  bulliY + fy * 1.85f + ry * 0.62f, 0.72f, bulliYaw, 0.09f, 0.28f, 0.13f, true);
+    poseWeaponBox(bulliLightCpu[1], bulliX + fx * 1.85f - rx * 0.62f,
+                  bulliY + fy * 1.85f - ry * 0.62f, 0.72f, bulliYaw, 0.09f, 0.28f, 0.13f, true);
+    poseWeaponBox(bulliLightCpu[2], bulliX - fx * 1.85f + rx * 0.62f,
+                  bulliY - fy * 1.85f + ry * 0.62f, 0.78f, bulliYaw, 0.09f, 0.28f, 0.13f, true);
+    poseWeaponBox(bulliLightCpu[3], bulliX - fx * 1.85f - rx * 0.62f,
+                  bulliY - fy * 1.85f - ry * 0.62f, 0.78f, bulliYaw, 0.09f, 0.28f, 0.13f, true);
+}
+// Kofferraum am Heim-Parkplatz auf einmal abladen (Sammelbonus je Kiste).
+static void bulliUnloadAll() {
+    int n = bulliCargo;
+    if (n <= 0) {
+        showMsg("KOFFERRAUM LEER", "ERST AM BAUMARKT/MARKT EINLADEN",
+                "", "", 255, 200, 80, 2.5f, false);
+        return;
+    }
+    int reward = 0, unloaded = 0;
+    while (unloaded < n && stockReinigung > 0) { stockReinigung--; reward += cfgDeliverReinigung; unloaded++; }
+    while (unloaded < n && stockWerkzeug > 0) { stockWerkzeug--; reward += cfgDeliverWerkzeug; unloaded++; }
+    while (unloaded < n && stockEssen > 0) { stockEssen--; reward += cfgDeliverKueche; unloaded++; }
+    if (unloaded == 0) { reward = n * 18; unloaded = n; } // Kisten ohne Restbestand
+    int bonus = unloaded * 2;
+    bulliCargo -= unloaded;
+    if (bulliCargo < 0) bulliCargo = 0;
+    addGeld(reward + bonus);
+    sfxPlay(6); // Kasse: Sammelbonus
+    showMsg("BULLI ABGELADEN", "ALLE KISTEN IM HEIM", "SAMMELBONUS SICHER",
+            "", 120, 255, 140, 3.0f, false);
+    printf("bulli unload crates=%d reward=%d bonus=%d geld=%d left=%d\n",
+           unloaded, reward, bonus, geld, bulliCargo);
+    fflush(stdout);
+    luaEvent("bulli_unload", unloaded, reward + bonus);
+    missionComplete(2);
+}
+static void updateBulliDriving(float dt, uint32 buttons, uint32 pressed, float elapsed) {
+    (void)elapsed;
+    if (bulliHornCd > 0.0f) bulliHornCd -= dt;
+    if (((pressed & (uint32)sk::PADL3) || (pressed & (uint32)sk::PADR3)) && bulliHornCd <= 0.0f) {
+        bulliHornCd = 0.4f;
+        sfxPlay(8); // Hupe
+        printf("bulli horn\n");
+        fflush(stdout);
+    }
+    // Aussteigen (DREIECK) - Sperre gegen sofortiges Wiedereinsteigen.
+    if ((pressed & (uint32)sk::PADTRIANGLE) && paperChannelNpc < 0 && tagesChannel < 0) {
+        drivingBulli = false;
+        bulliSpeed = 0.0f;
+        bulliToggleGuard = 2;
+        float rx = -sinf(bulliYaw), ry = cosf(bulliYaw);
+        playerX = bulliX - rx * 1.6f;
+        playerY = bulliY - ry * 1.6f;
+        playerYaw = bulliYaw;
+        if (playerMeshIdx >= 0 && playerMeshIdx < numCpuMeshes)
+            cpuMeshes[playerMeshIdx].hidden = 0;
+        showMsg("AUSGESTIEGEN", "BULLI PARKT HIER", "DREIECK=WIEDER EINSTEIGEN",
+                "", 120, 220, 255, 2.5f, false);
+        printf("bulli exit x=%.1f y=%.1f tank=%.0f cargo=%d\n", bulliX, bulliY, bulliTank, bulliCargo);
+        fflush(stdout);
+        audioTone(0);
+        return;
+    }
+    // Tanken an der Tankstelle: KREUZ, 10 EUR voll (Vorrang vor Laden).
+    {
+        float tdx = bulliX - 20.0f, tdy = bulliY + 27.0f;
+        float pd = sqrtf(tdx * tdx + tdy * tdy);
+        float pdx = bulliX - 20.0f, pdy = bulliY + 25.2f;
+        float pd2 = sqrtf(pdx * pdx + pdy * pdy);
+        if (pd2 < pd) pd = pd2;
+        if ((pressed & (uint32)sk::PADCROSS) && pd < 3.8f && bulliTank < 99.5f) {
+            if (geld >= 10) {
+                geld -= 10;
+                bulliTank = 100.0f;
+                sfxPlay(6);
+                showMsg("VOLLTANKT", "SPRIT VOLL - 10 EUR", "", "",
+                        120, 255, 140, 2.5f, false);
+                printf("bulli refuel tank=100 geld=%d\n", geld);
+                fflush(stdout);
+            } else {
+                showMsg("GELD FEHLT", "TANKEN KOSTET 10 EUR", "", "",
+                        255, 200, 80, 2.5f, false);
+            }
+        } else if (pressed & (uint32)sk::PADCROSS) {
+            // Einladen: Baumarkt (Reinigung) oder Markt (Essen), je Kiste.
+            float mdx = bulliX + 2.0f, mdy = bulliY + 41.8f;
+            float bd = sqrtf(mdx * mdx + mdy * mdy);
+            float ndx = bulliX - 11.0f, ndy = bulliY + 41.4f;
+            float nd = sqrtf(ndx * ndx + ndy * ndy);
+            int loaded = 0;
+            if (bd < 3.2f && bd <= nd) {
+                if (bulliCargo >= bulliMaxLoad()) {
+                    showMsg("KOFFERRAUM VOLL", "AM HEIM-PARKPLATZ ABLADEN", "", "",
+                            255, 200, 80, 2.5f, false);
+                } else if (geld < cfgBaumarktReinigung) {
+                    showMsg("GELD FEHLT", "REINIGUNG KOSTET 15 EUR", "", "",
+                            255, 200, 80, 2.5f, false);
+                } else {
+                    geld -= cfgBaumarktReinigung;
+                    stockReinigung++;
+                    bulliCargo++;
+                    loaded = 1;
+                }
+            } else if (nd < 3.2f) {
+                if (bulliCargo >= bulliMaxLoad()) {
+                    showMsg("KOFFERRAUM VOLL", "AM HEIM-PARKPLATZ ABLADEN", "", "",
+                            255, 200, 80, 2.5f, false);
+                } else if (geld < cfgMarktEssen) {
+                    showMsg("GELD FEHLT", "ESSEN KOSTET 12 EUR", "", "",
+                            255, 200, 80, 2.5f, false);
+                } else {
+                    geld -= cfgMarktEssen;
+                    stockEssen++;
+                    bulliCargo++;
+                    loaded = 1;
+                }
+            }
+            if (loaded) {
+                char lb[44];
+                snprintf(lb, sizeof(lb), "KISTE IM BULLI - LADUNG %d/%d", bulliCargo, bulliMaxLoad());
+                showMsg("EINGELADEN", lb, "HEIM-PARKPLATZ: VIERECK", "",
+                        120, 255, 140, 2.5f, false);
+                printf("bulli buy cargo=%d geld=%d tank=%.0f\n", bulliCargo, geld, bulliTank);
+                fflush(stdout);
+                audioTone(1);
+            }
+        }
+    }
+    // Abladen am Heim-Parkplatz (Stillstand, VIERECK-Tipp).
+    if ((pressed & (uint32)sk::PADSQUARE) && fabsf(bulliSpeed) < 0.6f) {
+        float d1x = bulliX + 6.5f, d1y = bulliY + 15.5f;
+        float d2x = bulliX + 20.0f, d2y = bulliY + 10.5f;
+        if (d1x * d1x + d1y * d1y < 36.0f || d2x * d2x + d2y * d2y < 36.0f)
+            bulliUnloadAll();
+    }
+    // Fahren: Gas/Bremse, Lenken (sanft), Tankverbrauch.
+    bool gas = ((buttons & (uint32)sk::PADR2) != 0) || ((buttons & (uint32)sk::PADCROSS) != 0);
+    bool brake = ((buttons & (uint32)sk::PADL2) != 0) || ((buttons & (uint32)sk::PADSQUARE) != 0);
+    if (gas && bulliTank > 0.0f) bulliSpeed += 9.0f * dt;
+    else if (brake) {
+        if (bulliSpeed > 0.2f) bulliSpeed -= 16.0f * dt;
+        else bulliSpeed -= 6.0f * dt;
+    } else if (bulliSpeed > 0.0f) {
+        bulliSpeed -= 2.5f * dt;
+        if (bulliSpeed < 0.0f) bulliSpeed = 0.0f;
+    } else if (bulliSpeed < 0.0f) {
+        bulliSpeed += 2.5f * dt;
+        if (bulliSpeed > 0.0f) bulliSpeed = 0.0f;
+    }
+    bulliSpeed = clampf(bulliSpeed, -6.0f, 14.0f);
+    float steerIn = clampf(sk::pad.leftx, -1.0f, 1.0f);
+    bulliSteer += (steerIn - bulliSteer) * fminf(1.0f, dt * 7.0f);
+    float sf = fabsf(bulliSpeed);
+    float turn = 1.5f * clampf(sf / 5.0f, 0.0f, 1.0f) * (bulliSpeed >= 0.0f ? 1.0f : -1.0f);
+    bulliYaw = wrapYaw(bulliYaw - bulliSteer * turn * dt);
+    bulliX += cosf(bulliYaw) * bulliSpeed * dt;
+    bulliY += sinf(bulliYaw) * bulliSpeed * dt;
+    if (sf > 0.3f && bulliTank > 0.0f) {
+        bulliTank -= dt * (0.30f + sf * 0.055f);
+        if (bulliTank < 0.0f) bulliTank = 0.0f;
+    }
+    bulliX = clampf(bulliX, -38.0f, 38.0f);
+    bulliY = clampf(bulliY, -47.0f, 12.0f);
+    for (int i = 0; i < numWallCols; i++) {
+        const WallCol *wc = &wallCols[i];
+        float cx = clampf(bulliX, wc->minX, wc->maxX);
+        float cy = clampf(bulliY, wc->minY, wc->maxY);
+        float dx = bulliX - cx, dy = bulliY - cy;
+        float d2 = dx * dx + dy * dy;
+        float rad = 1.15f;
+        if (d2 > 0.000001f) {
+            if (d2 < rad * rad) {
+                float d = sqrtf(d2);
+                bulliX = cx + dx / d * rad;
+                bulliY = cy + dy / d * rad;
+            }
+        } else {
+            float left = bulliX - (wc->minX - rad);
+            float right = (wc->maxX + rad) - bulliX;
+            float down = bulliY - (wc->minY - rad);
+            float up = (wc->maxY + rad) - bulliY;
+            float m = left;
+            if (right < m) m = right;
+            if (down < m) m = down;
+            if (up < m) m = up;
+            if (m == left) bulliX = wc->minX - rad;
+            else if (m == right) bulliX = wc->maxX + rad;
+            else if (m == down) bulliY = wc->minY - rad;
+            else bulliY = wc->maxY + rad;
+        }
+    }
+    playerX = bulliX; playerY = bulliY; playerYaw = bulliYaw;
+    float lookIn = clampf(sk::pad.rightx, -1.0f, 1.0f);
+    if (fabsf(lookIn) > 0.15f)
+        bulliLook = clampf(bulliLook - lookIn * 1.8f * dt, -1.2f, 1.2f);
+    else
+        bulliLook += (0.0f - bulliLook) * fminf(1.0f, dt * 1.5f);
+    bulliSyncMesh();
+    static float bulliLogAt = -1.0f;
+    if (elapsed - bulliLogAt >= 2.0f && sf > 0.5f) {
+        bulliLogAt = elapsed;
+        printf("bulli drive kmh=%.0f tank=%.0f cargo=%d x=%.1f y=%.1f\n",
+               sf * 3.6f, bulliTank, bulliCargo, bulliX, bulliY);
+        fflush(stdout);
+    }
+}
+
 static void updateGame(float dt, float elapsed) {
     static float disarmCooldown = 0.0f;
     enginePollPad();              // Direkt-Pad fuellt sk::pad/sk::keys
@@ -3471,6 +4409,14 @@ static void updateGame(float dt, float elapsed) {
                     "", "", 120, 220, 255, 3.0f, false);
         }
         return; // frozen fail screen, checkpoint reload follows
+    }
+    if (pauseOpen) { // Welt haelt an; START oder KREIS schliesst sofort
+        if ((pressed & (uint32)sk::PADSTART) || (pressed & (uint32)sk::PADCIRCLE)) {
+            pauseOpen = false;
+            printf("pause closed\n");
+            fflush(stdout);
+        }
+        return;
     }
     gameClock += dt;
     if (gainTtl > 0.0f) gainTtl -= dt;
@@ -3533,6 +4479,8 @@ static void updateGame(float dt, float elapsed) {
             printf("reload done ammo=%d\n", playerAmmo);
         }
     }
+    if (bulliToggleGuard > 0) bulliToggleGuard--;
+    if (drivingBulli) updateBulliDriving(dt, buttons, pressed, elapsed);
     // First person: right stick X and D-pad left/right turn the view,
     // right stick Y tilts the view up/down, left stick Y and D-pad
     // up/down walk, left stick X strafes. Stick up gives righty < 0
@@ -3540,11 +4488,16 @@ static void updateGame(float dt, float elapsed) {
     // righty raises the pitch: stick up looks up, stick down looks
     // down. Centered stick (righty == 0 after the deadzone) holds
     // the pitch calmly; the clamp prevents flipping over.
-    if (sk::keys[sk::KEY_LEFT]) playerYaw += 2.3f * dt;
-    if (sk::keys[sk::KEY_RIGHT]) playerYaw -= 2.3f * dt;
-    playerYaw -= sk::pad.rightx * 2.4f * dt;
-    viewPitch -= sk::pad.righty * 2.0f * dt;
-    viewPitch = clampf(viewPitch, -kPitchMax, kPitchMax);
+    if (!drivingBulli) {
+        if (sk::keys[sk::KEY_LEFT]) playerYaw += 2.3f * dt;
+        if (sk::keys[sk::KEY_RIGHT]) playerYaw -= 2.3f * dt;
+        playerYaw -= sk::pad.rightx * 2.4f * dt;
+        playerYaw = wrapYaw(playerYaw); // [-PI, +PI]: kein endloses Hochzaehlen
+        viewPitch -= sk::pad.righty * 2.0f * dt;
+        viewPitch = clampf(viewPitch, -kPitchMax, kPitchMax);
+    } else {
+        viewPitch = -0.06f; // Verfolgerkamera faellt auf computeCameraPos (Bulli-Zweig)
+    }
 
     float fwd = -sk::pad.lefty;
     float strafe = sk::pad.leftx;
@@ -3562,14 +4515,53 @@ static void updateGame(float dt, float elapsed) {
         if (odx * odx + ody * ody > 9.0f) onboardMoved = true;
     }
     bool moving = len > 0.15f;
-    if (moving) {
+    // Kamera: R3-Klick wechselt sofort, L3-Tipp (kurz) beim Loslassen.
+    // Sprint: L3 halten (1,55x) mit Ausdauer (4 s Sprint, Ruhe laedt).
+    static float l3HeldT = 0.0f;
+    {
+        bool camToggled = false;
+        if (pressed & (uint32)sk::PADR3) camToggled = true;
+        if (buttons & (uint32)sk::PADL3) l3HeldT += dt;
+        else {
+            if (l3HeldT > 0.0f && l3HeldT < 0.30f) camToggled = true;
+            l3HeldT = 0.0f;
+        }
+        if (camToggled && !drivingBulli && paperChannelNpc < 0 && tagesChannel < 0) {
+            thirdPerson = !thirdPerson;
+            printf("camera thirdperson=%d yaw=%.2f\n",
+                   thirdPerson ? 1 : 0, playerYaw);
+            fflush(stdout);
+            luaEvent("camera_toggle", thirdPerson ? 1 : 0, 3);
+            audioTone(0);
+        }
+    }
+    sprinting = moving && (buttons & (uint32)sk::PADL3) != 0 && stamina > 0.02f;
+    if (sprinting) {
+        stamina -= dt / 4.0f;
+        if (stamina < 0.0f) stamina = 0.0f;
+    } else {
+        stamina += dt * (moving ? 0.25f : 0.5f);
+        if (stamina > 1.0f) stamina = 1.0f;
+    }
+    if (moving && !drivingBulli) {
         float c = cosf(playerYaw), s = sinf(playerYaw);
+        float spd = sprinting ? 5.0f * 1.55f : 5.0f;
         // forward (c, s), right (s, -c) wie der Renderer (viewRight):
         // Stick rechts (strafe > 0) muss bildschirmrechts laufen.
-        playerX += (c * fwd + s * strafe) * 5.0f * dt;
-        playerY += (s * fwd - c * strafe) * 5.0f * dt;
-        walkPhase += dt * 9.5f;
+        playerX += (c * fwd + s * strafe) * spd * dt;
+        playerY += (s * fwd - c * strafe) * spd * dt;
+        walkPhase += dt * (sprinting ? 13.5f : 9.5f);
         swingAmp += (0.55f - swingAmp) * fminf(1.0f, dt * 8.0f);
+        // Schritt-Tap im Lauftakt (begrenzt, nur bei echtem Lauf).
+        static float stepPrevSin = 0.0f;
+        static float stepSfxAt = -1.0f;
+        float ss = sinf(walkPhase);
+        if (swingAmp > 0.2f && stepPrevSin <= 0.0f && ss > 0.0f
+            && elapsed - stepSfxAt >= 0.24f) {
+            stepSfxAt = elapsed;
+            sfxPlay(5);
+        }
+        stepPrevSin = ss;
     } else {
         swingAmp += (0.0f - swingAmp) * fminf(1.0f, dt * 8.0f);
     }
@@ -3668,27 +4660,42 @@ static void updateGame(float dt, float elapsed) {
                 "QUADRAT HALTEN AN BEAMTEN: WAFFE ABNEHMEN",
                 "", "", 255, 200, 80, 2.5f, false);
     }
-    // DREIECK an Werkbank/Anmeldung waehlt das naechste Upgrade vor;
-    // KREUZ kauft es (oder R1+KREUZ von ueberall). Sonst: Nachladen.
+    // DREIECK: am Bulli einsteigen (Vorrang), sonst Upgrade an Werkbank/
+    // Anmeldung, sonst Nachladen. Aussteigen passiert in updateBulliDriving.
     bool atUpgSpot = false;
     {
         float ux = playerX - 0.8f, uy = playerY - 5.0f;
         float vx = playerX + 8.0f, vy = playerY + 4.5f;
         atUpgSpot = (ux * ux + uy * uy < 7.8f) || (vx * vx + vy * vy < 7.8f);
     }
-    if ((pressed & (uint32)sk::PADTRIANGLE) && atUpgSpot
+    if (!drivingBulli && bulliToggleGuard == 0 && (pressed & (uint32)sk::PADTRIANGLE)
         && paperChannelNpc < 0 && tagesChannel < 0) {
-        upgSel = (upgSel + 1) % 4;
-        upgArmT = 5.0f;
-        showUpgradeInfo();
-    } else if (playerHasWeapon && !reloading && playerAmmo < kMagSize
-        && (pressed & (uint32)sk::PADTRIANGLE)) {
-        startReload(playerAmmo == 0);
-    } else if (!playerHasWeapon && (pressed & (uint32)sk::PADTRIANGLE)) {
-        showMsg("KEINE WAFFE IN DER HAND", "", "", "",
-                255, 200, 80, 2.5f, false);
+        float bdx = playerX - bulliX, bdy = playerY - bulliY;
+        if (bdx * bdx + bdy * bdy < 12.25f) {
+            drivingBulli = true;
+            bulliSpeed = 0.0f;
+            bulliSteer = 0.0f;
+            tagesChannel = -1;
+            paperChannelNpc = -1;
+            tagesProg = 0.0f;
+            playerX = bulliX; playerY = bulliY; playerYaw = bulliYaw;
+            showMsg("BULLI GESTARTET", "R2/KREUZ GAS - L2/VIERECK BREMSE",
+                    "DREIECK=AUSSTEIGEN", "", 120, 255, 140, 3.0f, false);
+            printf("bulli enter tank=%.0f cargo=%d/%d\n", bulliTank, bulliCargo, bulliMaxLoad());
+            fflush(stdout);
+            audioTone(1);
+        } else if (atUpgSpot) {
+            upgSel = (upgSel + 1) % 4;
+            upgArmT = 5.0f;
+            showUpgradeInfo();
+        } else if (playerHasWeapon && !reloading && playerAmmo < kMagSize) {
+            startReload(playerAmmo == 0);
+        } else if (!playerHasWeapon) {
+            showMsg("KEINE WAFFE IN DER HAND", "", "", "",
+                    255, 200, 80, 2.5f, false);
+        }
     }
-    if (pressed & (uint32)sk::PADR2) {
+    if (!drivingBulli && (pressed & (uint32)sk::PADR2)) {
         // Schuss nur mit gehaltenem R1 (Zielen) - nie aus Versehen, nie
         // waehrend eines Papier-/Stations-Kanals.
         if (paperChannelNpc >= 0 || tagesChannel >= 0) {
@@ -3769,7 +4776,7 @@ static void updateGame(float dt, float elapsed) {
     int nearResident = -1;
     float nearResidentDist = 2.2f;
     for (int i = 0; i < numNpcs; i++) {
-        if (npcs[i].kind != NPC_RESIDENT) continue;
+        if (npcs[i].kind != NPC_RESIDENT || !npcs[i].joined) continue;
         float dx = playerX - npcs[i].curX;
         float dy = playerY - npcs[i].curY;
         float d = sqrtf(dx * dx + dy * dy);
@@ -3781,7 +4788,7 @@ static void updateGame(float dt, float elapsed) {
                    npcs[paperChannelNpc].name, npcs[paperChannelNpc].paperProg);
             paperChannelNpc = -1;
         }
-    } else if ((pressed & (uint32)sk::PADCIRCLE) && nearResident >= 0
+    } else if (!drivingBulli && (pressed & (uint32)sk::PADCIRCLE) && nearResident >= 0
                && tagesChannel < 0
                && npcs[nearResident].paperStatus != PAPER_DONE) {
         paperChannelNpc = nearResident;
@@ -3791,7 +4798,15 @@ static void updateGame(float dt, float elapsed) {
     // --- SQUARE-Prioritaetskette: genau EINE Aktion je Druck ---------
     // 1 Beschwerde zahlen, 2 Baumarkt-Werkzeug, 3 Besen, 4 Knoblauch,
     // 5 Muell, 6 Liefern, 7 Entwaffnen (halten). squareUsed sperrt den Rest.
-    bool squareUsed = false;
+    bool squareUsed = drivingBulli; // Fahren: VIERECK ist Bremse, keine Fuss-Aktionen
+    if (!squareUsed && (pressed & (uint32)sk::PADSQUARE) && paperChannelNpc < 0
+        && tagesChannel < 0) {
+        float bdx = playerX - bulliX, bdy = playerY - bulliY;
+        if (bdx * bdx + bdy * bdy < 12.25f && bulliCargo > 0) {
+            bulliUnloadAll(); // zu Fuss am Bulli: Kofferraum abladen
+            squareUsed = true;
+        }
+    }
     if ((pressed & (uint32)sk::PADSQUARE) && paperChannelNpc < 0
         && tagesChannel < 0 && complaintCount > 0
         && nearResident == complaints[0].resIdx) {
@@ -3828,7 +4843,7 @@ static void updateGame(float dt, float elapsed) {
             printf("synagogue item garlic picked up\n");
         }
     }
-    if (synActive && (buttons & (uint32)sk::PADSQUARE)
+    if (!drivingBulli && synActive && (buttons & (uint32)sk::PADSQUARE)
         && paperChannelNpc < 0 && tagesChannel < 0) {
         for (int si = 0; si < 3; si++) {
             SynIntruder *s = &synIntruders[si];
@@ -3844,7 +4859,7 @@ static void updateGame(float dt, float elapsed) {
         }
     }
     // Security-Ruf auf SELECT (L1 gehoert dem Betreuer). Kanal sperrt.
-    if (synActive && (pressed & (uint32)sk::PADSELECT)
+    if (!drivingBulli && synActive && (pressed & (uint32)sk::PADSELECT)
         && paperChannelNpc < 0 && tagesChannel < 0) {
         if (synCallCooldown > 0.0f) {
             showMsg("SECURITY BRAUCHT PAUSE", "BITTE WARTEN", "", "",
@@ -3870,7 +4885,7 @@ static void updateGame(float dt, float elapsed) {
         }
     }
     // L1: Beschwerde-Betreuer hat Vorrang, sonst Bewohner vor Ort.
-    if (paperChannelNpc < 0 && tagesChannel < 0
+    if (!drivingBulli && paperChannelNpc < 0 && tagesChannel < 0
         && (pressed & (uint32)sk::PADL1)) {
         if (complaintCount > 0) {
             assignFromComplaint();
@@ -3899,7 +4914,7 @@ static void updateGame(float dt, float elapsed) {
                     "", "", 120, 220, 255, 2.5f, false);
         }
     }
-    if (paperChannelNpc < 0 && tagesChannel < 0
+    if (!drivingBulli && paperChannelNpc < 0 && tagesChannel < 0
         && (pressed & (uint32)sk::PADL2)) {
         hireCaregiver(true);
         if (complaintCount > 0) {
@@ -3907,12 +4922,16 @@ static void updateGame(float dt, float elapsed) {
             openComplaintBanner();
         }
     }
-    // START zahlt den aeltesten (ersten) offenen Posten mit klarer Meldung.
-    if (paperChannelNpc < 0 && tagesChannel < 0
+    // START: ohne offene Strafe oeffnet das Pause-Panel, sonst zahlt
+    // es den aeltesten (ersten) offenen Posten mit klarer Meldung.
+    if (!drivingBulli && paperChannelNpc < 0 && tagesChannel < 0
         && (pressed & (uint32)sk::PADSTART)) {
         if (penaltyCount <= 0) {
-            showMsg("KEINE OFFENEN STRAFEN", "", "", "",
-                    120, 220, 255, 2.5f, false);
+            pauseOpen = true;
+            printf("pause open geld=%d ruf=%d rank=%d\n", geld, ruf, rankIndex());
+            fflush(stdout);
+            luaEvent("pause_open", rankIndex(), totalEarned);
+            sfxPlay(9); // Stempel: Panel oeffnet
         } else if (geld >= penalties[0].amount) {
             int amt = penalties[0].amount;
             char nm[12];
@@ -3928,6 +4947,8 @@ static void updateGame(float dt, float elapsed) {
             showMsg("STRAFE GEZAHLT", l2, "", "", 120, 255, 140, 2.5f, false);
             printf("penalty paid name=%s amount=%d geld=%d left=%d\n",
                    nm, amt, geld, penaltyCount);
+            if (strcmp(nm, "KREDIT") == 0 && !villageKreditOffen())
+                missionComplete(6); // Bankkredit getilgt
         } else {
             char l1[44], l2[44];
             snprintf(l1, sizeof(l1), "START: %s %d EUR FAELLIG",
@@ -4024,7 +5045,7 @@ static void updateGame(float dt, float elapsed) {
         float dx = playerX + 8.0f;
         float dy = playerY + 4.5f;
         float d = sqrtf(dx * dx + dy * dy);
-        if (d < 2.6f && !checkpointInside && wasteCount == 0
+        if (!drivingBulli && d < 2.6f && !checkpointInside && wasteCount == 0
             && gameState == GS_PLAY) {
             saveCheckpoint();
             checkpointInside = true;
@@ -4039,7 +5060,7 @@ static void updateGame(float dt, float elapsed) {
     }
     // --- KREUZ-Prioritaet: R1+KREUZ Upgrade, Beschwerde am Bewohner ---
     bool crossUsed = false;
-    if ((pressed & (uint32)sk::PADCROSS) && (buttons & (uint32)sk::PADR1)
+    if (!drivingBulli && (pressed & (uint32)sk::PADCROSS) && (buttons & (uint32)sk::PADR1)
         && paperChannelNpc < 0 && tagesChannel < 0) {
         buyUpgrade(upgSel);
         crossUsed = true;
@@ -4066,7 +5087,7 @@ static void updateGame(float dt, float elapsed) {
             float d = sqrtf(dx * dx + dy * dy);
             if (d < bestD) { bestD = d; nearStation = si; }
         }
-        if (!crossUsed && nearStation >= 0 && paperChannelNpc < 0
+        if (!crossUsed && !drivingBulli && nearStation >= 0 && paperChannelNpc < 0
             && tagesChannel < 0 && (pressed & (uint32)sk::PADCROSS)) {
             if (tagesDone[nearStation]) {
                 showMsg(kTagesName[nearStation], "HEUTE SCHON ERLEDIGT",
@@ -4101,11 +5122,12 @@ static void updateGame(float dt, float elapsed) {
         float d = sqrtf(dx * dx + dy * dy);
         if (d < nearBuyDist) { nearBuyDist = d; nearBuyTyp = vb->typ; }
     }
-    if (!crossUsed && paperChannelNpc < 0 && tagesChannel < 0
+    if (!crossUsed && !drivingBulli && paperChannelNpc < 0 && tagesChannel < 0
         && (pressed & (uint32)sk::PADCROSS)) {
         if (nearBuyTyp >= 0) villageBuy(nearBuyTyp, 0); // KREUZ = Reinigung
         else if (nearVillageNpc >= 0)
             villageTalk(npcs[nearVillageNpc].kind - NPC_BANK);
+        else if (nearWalkerIdx >= 0) walkerTalk(nearWalkerIdx);
     }
     if (!squareUsed && paperChannelNpc < 0 && tagesChannel < 0
         && (pressed & (uint32)sk::PADSQUARE)) {
@@ -4167,7 +5189,7 @@ static void updateGame(float dt, float elapsed) {
             if (!found) {
                 for (int i = 0; i < numNpcs; i++) {
                     Npc *r = &npcs[i];
-                    if (r->kind != NPC_RESIDENT
+                    if (r->kind != NPC_RESIDENT || !r->joined
                         || r->paperStatus == PAPER_DONE) continue;
                     float dx = r->curX - playerX, dy = r->curY - playerY;
                     float dd = dx * dx + dy * dy;
@@ -4235,6 +5257,12 @@ static void updateGame(float dt, float elapsed) {
                  npcLabel(npcs[nearVillageNpc].kind));
         strcpy(hintText, hb);
     }
+    else if (nearWalkerIdx >= 0) {
+        char hb[56];
+        snprintf(hb, sizeof(hb), "KREUZ: REDEN MIT %s",
+                 walkers[nearWalkerIdx].name);
+        strcpy(hintText, hb);
+    }
     else if ((stockReinigung > 0 || stockWerkzeug > 0)
              && sqrtf((playerX - 0.8f) * (playerX - 0.8f)
                       + (playerY - 5.0f) * (playerY - 5.0f)) < 2.4f)
@@ -4285,9 +5313,15 @@ static void updateGame(float dt, float elapsed) {
         strcpy(hintText, hb);
     }
     else strcpy(hintText, "ALLE STATIONEN OFFEN - WEITER SO");
+    if (drivingBulli) strcpy(hintText, "R2 GAS - L2 BREMSE - DREIECK AUS BLICK R-STICK");
 
     float swing = sinf(walkPhase) * swingAmp;
     poseFigure(&playerFig, playerX, playerY, playerYaw, swing);
+    if (drivingBulli) {
+        hideFigureBoxes(&playerFig, -1, -1);
+        if (playerMeshIdx >= 0 && playerMeshIdx < numCpuMeshes)
+            cpuMeshes[playerMeshIdx].hidden = 1;
+    }
     for (int i = 0; i < numNpcs; i++) {
         Npc *n = &npcs[i];
         float tx = n->startled ? n->startleX : n->homeX;
@@ -4301,6 +5335,8 @@ static void updateGame(float dt, float elapsed) {
             } else { tx = n->homeX; ty = n->homeY; }
         } else if (n->kind == NPC_TAXOFFICER) {
             if (!taxOfficerIn) { n->offStage = true; tx = n->homeX; ty = n->homeY; }
+        } else if (n->kind == NPC_RESIDENT && !n->joined) {
+            n->offStage = true; tx = n->homeX; ty = n->homeY;
         } else if (n->kind == NPC_INTRUDER) {
             for (int si = 0; si < 3; si++) {
                 if (synIntruders[si].npcIdx == i) {
@@ -4311,6 +5347,7 @@ static void updateGame(float dt, float elapsed) {
             }
         }
         if (n->offStage) { n->curX = tx; n->curY = ty; }
+        float oldCurX = n->curX, oldCurY = n->curY;
         float mdx = tx - n->curX, mdy = ty - n->curY;
         float mDist = sqrtf(mdx * mdx + mdy * mdy);
         float blend = fminf(1.0f, dt * 2.2f);
@@ -4338,12 +5375,20 @@ static void updateGame(float dt, float elapsed) {
         } else {
             n->yaw = n->homeYaw + sinf(elapsed * 0.4f + n->phase) * 0.45f;
         }
-        float nswing = sinf(elapsed * 1.6f + n->phase) * 0.04f;
-        if (n->startled) nswing = 0.25f;
-        if ((n->kind == NPC_CAREGIVER || n->kind == NPC_TAXOFFICER
-             || n->kind == NPC_INTRUDER)
-            && mDist > 0.4f)
-            nswing = sinf(elapsed * 7.0f + n->phase) * 0.35f;
+        // Gliedmassen schwingen nach echter Bewegung dieses Bildes:
+        // jede laufende Figur (Betreuer, Steueramt, Eindringlinge,
+        // zurueckweichende Bewohner) bewegt Beine und Arme im Takt.
+        float movedStep = sqrtf((n->curX - oldCurX) * (n->curX - oldCurX)
+                                + (n->curY - oldCurY) * (n->curY - oldCurY));
+        float nswing;
+        if (!n->offStage && movedStep > 0.0005f) {
+            n->walkAcc += movedStep * 3.6f;
+            nswing = sinf(n->walkAcc) * 0.42f;
+        } else if (n->startled) {
+            nswing = 0.25f;
+        } else {
+            nswing = sinf(elapsed * 1.6f + n->phase) * 0.04f;
+        }
         // Walking figures (caregiver/tax officer/intruders) stay out
         // of counters and walls; parked figures keep authored spots.
         if (!n->offStage && mDist > 0.35f
@@ -4379,6 +5424,8 @@ static void updateGame(float dt, float elapsed) {
             }
         }
         poseFigure(&n->fig, n->curX, n->curY, n->yaw, nswing);
+        if (n->fig.meshIdx >= 0 && n->fig.meshIdx < numCpuMeshes)
+            cpuMeshes[n->fig.meshIdx].hidden = n->offStage ? 1 : 0;
         if (n->offStage)
             hideFigureBoxes(&n->fig, n->weaponCpu, n->indicatorCpu);
         if (n->kind == NPC_POLICE || n->kind == NPC_SECURITY) {
@@ -4402,7 +5449,7 @@ static void updateGame(float dt, float elapsed) {
             }
         }
     }
-    if (playerHasWeapon) {
+    if (playerHasWeapon && !drivingBulli) {
         float fx = cosf(playerYaw), fy = sinf(playerYaw);
         float rx = -fy, ry = fx;
         if (aiming) {
@@ -4429,11 +5476,11 @@ static void updateGame(float dt, float elapsed) {
                       playerX + fx * 0.55f + rx * 0.35f,
                       playerY + fy * 0.55f + ry * 0.35f,
                       repellingNow ? 0.95f : 0.75f,
-                      byaw, 0.05f, 0.05f, 0.62f, hasBroom);
+                      byaw, 0.05f, 0.05f, 0.62f, hasBroom && !drivingBulli);
         poseWeaponBox(garlicHeldCpu,
                       playerX + fx * 0.45f - rx * 0.30f,
                       playerY + fy * 0.45f - ry * 0.30f,
-                      1.15f, playerYaw, 0.11f, 0.11f, 0.11f, hasGarlic);
+                      1.15f, playerYaw, 0.11f, 0.11f, 0.11f, hasGarlic && !drivingBulli);
         if (synLampCpu >= 0 && synLampCpu < numCpuBoxes) {
             CpuBox *lb = &cpuBoxes[synLampCpu];
             if (synActive) {
@@ -4464,17 +5511,101 @@ static void updateGame(float dt, float elapsed) {
         mb->ax2[0] = at.x; mb->ax2[1] = at.y; mb->ax2[2] = at.z;
     }
 
-    // First person camera at eye height, looking along view yaw.
-    float cp = cosf(viewPitch);
-    float eyeZ = 1.62f + sinf(walkPhase) * 0.025f * swingAmp;
-    V3d camPos = {playerX, playerY, eyeZ};
-    V3d camTarget = {playerX + cosf(playerYaw) * cp,
-                     playerY + sinf(playerYaw) * cp,
-                     eyeZ + sinf(viewPitch)};
+    // Verkehr und Dorfbewohner je Bildfolge bewegen und zeichnen.
+    updateTrafficWalkers(dt, elapsed);
+    if (drivingBulli) { bulliX = playerX; bulliY = playerY; bulliSyncMesh(); }
+    // Kamera nach Modus (1st-Person oder Schulter), siehe Helfer.
+    float camEye[3], camTgt[3];
+    computeCameraPos(camEye, camTgt);
+    V3d camPos = {camEye[0], camEye[1], camEye[2]};
+    V3d camTarget = {camTgt[0], camTgt[1], camTgt[2]};
     LookAt(camera->getFrame(), camPos, camTarget);
 }
 
 static RGBA clearColor = {176, 205, 226, 255}; // Horizontfarbe (Nebel/Himmel)
+
+// ---- Dynamischer Tag-/Nacht-Zyklus (nur Licht/Himmel, keine Regeln) ----
+// dayClock = Spielstunde 0..24, Start 10:30 Uhr; ein voller Tag dauert
+// ca. 270 s Echtzeit (Fortschreibung im IDLE-Schritt unten). Vier
+// nahtlos interpolierte Phasen: Morgen, Mittag, Golden Hour und Nacht.
+struct DayKey {
+    float h;
+    int zenR, zenG, zenB;      // Zenit des Himmels
+    int horR, horG, horB;      // Horizont (gleichzeitig Nebelfarbe)
+    int sunR, sunG, sunB;      // Sonnenfarbe
+    float amb, sunI, glow, warm;
+};
+static const DayKey kDayKeys[] = {
+    { 0.0f,   8,  12,  28,   18,  24,  44,  120, 140, 180, 0.34f, 0.04f, 1.00f, 0.0f},
+    { 5.0f,   8,  12,  28,   18,  24,  44,  120, 140, 180, 0.34f, 0.04f, 1.00f, 0.0f},
+    { 6.0f,  40,  60, 105,  215, 150, 110,  255, 170, 100, 0.42f, 0.35f, 0.80f, 0.3f},
+    { 7.5f,  70, 120, 190,  200, 205, 200,  255, 220, 170, 0.55f, 0.80f, 0.15f, 0.1f},
+    { 9.0f,  60, 115, 205,  176, 205, 226,  255, 245, 210, 0.62f, 1.00f, 0.00f, 0.0f},
+    {16.0f,  60, 115, 205,  176, 205, 226,  255, 245, 210, 0.62f, 1.00f, 0.00f, 0.0f},
+    {17.5f,  55,  80, 160,  240, 165,  90,  255, 180,  90, 0.52f, 0.95f, 0.35f, 0.7f},
+    {19.0f,  38,  45,  95,  250, 120,  55,  255, 140,  60, 0.40f, 0.55f, 0.80f, 1.0f},
+    {20.0f,  16,  20,  45,   90,  55,  70,  200, 110,  70, 0.34f, 0.12f, 1.00f, 0.2f},
+    {21.0f,   8,  12,  28,   18,  24,  44,  120, 140, 180, 0.34f, 0.04f, 1.00f, 0.0f},
+    {24.0f,   8,  12,  28,   18,  24,  44,  120, 140, 180, 0.34f, 0.04f, 1.00f, 0.0f},
+};
+static float dayClock = 10.5f;            // Spielstunde (HUD: HH:MM)
+static float dayAmb = 0.62f;              // Umgebungslicht der Phase
+static float daySunI = 1.0f;              // Sonnenanteil der Phase
+static float glowAmt = 0.0f;              // 1 = Fenster/Laternen leuchten
+static float nightAmt = 0.0f;             // 1 = tiefe Nacht (Mond/Sterne)
+static float dayLightR = 1.0f, dayLightG = 1.0f, dayLightB = 1.0f;
+static float daySunDir[3] = {0.42f, -0.32f, 0.85f};
+static int horR = 176, horG = 205, horB = 226;       // Nebel-/Horizontfarbe
+static int skyZenR = 76, skyZenG = 132, skyZenB = 194;
+static int sunColR = 255, sunColG = 245, sunColB = 210;
+static float dayLerpF(float a, float b, float t) { return a + (b - a) * t; }
+static int dayLerpI(int a, int b, float t) { return (int)(a + (float)(b - a) * t + 0.5f); }
+static void updateDayLighting() {
+    const int nk = (int)(sizeof(kDayKeys) / sizeof(kDayKeys[0]));
+    int i = 0;
+    while (i + 1 < nk && dayClock >= kDayKeys[i + 1].h) i++;
+    if (i + 1 >= nk) i = nk - 2;
+    const DayKey *a = &kDayKeys[i];
+    const DayKey *b = &kDayKeys[i + 1];
+    float span = b->h - a->h;
+    float t = span > 0.001f ? (dayClock - a->h) / span : 0.0f;
+    if (t < 0.0f) t = 0.0f;
+    if (t > 1.0f) t = 1.0f;
+    skyZenR = dayLerpI(a->zenR, b->zenR, t);
+    skyZenG = dayLerpI(a->zenG, b->zenG, t);
+    skyZenB = dayLerpI(a->zenB, b->zenB, t);
+    horR = dayLerpI(a->horR, b->horR, t);
+    horG = dayLerpI(a->horG, b->horG, t);
+    horB = dayLerpI(a->horB, b->horB, t);
+    sunColR = dayLerpI(a->sunR, b->sunR, t);
+    sunColG = dayLerpI(a->sunG, b->sunG, t);
+    sunColB = dayLerpI(a->sunB, b->sunB, t);
+    dayAmb = dayLerpF(a->amb, b->amb, t);
+    daySunI = dayLerpF(a->sunI, b->sunI, t);
+    glowAmt = dayLerpF(a->glow, b->glow, t);
+    float warm = dayLerpF(a->warm, b->warm, t);
+    clearColor.red = (uint8)horR;
+    clearColor.green = (uint8)horG;
+    clearColor.blue = (uint8)horB;
+    // Sonnenstand: Ost (morgens) ueber Sued nach West (abends);
+    // Bogen 06:30..19:30 Uhr, danach unter dem Horizont.
+    float st = (dayClock - 6.5f) / 13.0f;
+    float az = st * 3.14159265f;
+    float sx = cosf(az);
+    float sy = -sinf(az) * 0.85f - 0.22f;
+    float sz = sinf(az) * 0.95f - 0.05f;
+    float sl = sqrtf(sx * sx + sy * sy + sz * sz);
+    if (sl < 1e-6f) { sx = 0.42f; sy = -0.32f; sz = 0.85f; sl = 1.0f; }
+    daySunDir[0] = sx / sl; daySunDir[1] = sy / sl; daySunDir[2] = sz / sl;
+    nightAmt = clampf((0.08f - daySunDir[2]) * 2.2f, 0.0f, 1.0f);
+    // Lichtton je Kanal: Sonnenfarbe, Golden-Hour-Waerme, Nachtblau.
+    dayLightR = 0.86f + 0.26f * ((float)sunColR / 255.0f) + warm * 0.28f - nightAmt * 0.10f;
+    dayLightG = 0.86f + 0.20f * ((float)sunColG / 255.0f) - warm * 0.04f + nightAmt * 0.04f;
+    dayLightB = 0.84f + 0.22f * ((float)sunColB / 255.0f) - warm * 0.30f + nightAmt * 0.18f;
+    dayLightR = clampf(dayLightR, 0.30f, 1.30f);
+    dayLightG = clampf(dayLightG, 0.30f, 1.30f);
+    dayLightB = clampf(dayLightB, 0.30f, 1.30f);
+}
 
 // ---- CPU renderer over direct GIF DMA (PATH1) -------------------
 // The librw PS2 pipeline (VIF1/VU1) never reaches the GS (proven in
@@ -4497,7 +5628,7 @@ struct CpuTri {
 static unsigned int texVramAddr[TEX_COUNT]; // VRAM-Wortadresse (graph_vram-Einheit)
 static unsigned int zVramAddr = 0; // GS-Z-Puffer (16 Bit)
 static unsigned long long tex0Value[TEX_COUNT];
-static CpuTri cpuTris[6144];
+static CpuTri cpuTris[12288];
 static int numCpuTris = 0;
 static int droppedCpuTris = 0; // Dreiecke, die der Puffer je Bild fallen liess
 static float viewEye[3], viewFwd[3], viewRight[3], viewUp[3];
@@ -4510,7 +5641,7 @@ static const float kFocal = 415.0f;
 static const float kFogStart = 28.0f;
 static const float kFogSpan = 87.0f; // 28 m -> 115 m
 static const float kFogMax = 0.78f;
-static const int kHorR = 176, kHorG = 205, kHorB = 226;
+// Horizontfarbe: horR/horG/horB oben (Tag-/Nacht-Zyklus je Bild).
 // GS-Z (XYZ2, 32 Bit): PSMZ16 liest die untersten 16 Bit Z[15:0]
 // des Z-Felds (GIF_SET_XYZ legt Z in Bits 32..47 des Paketworts).
 // z16 = 65535 * kNearZ / Tiefe (nah = gross, fern = klein); der
@@ -4529,13 +5660,13 @@ static float fogFactor(float depth) {
     return f * kFogMax;
 }
 // HUD-Text (Steuerpanel + Meldung) erzeugt je Zeichen mehrere
-// Quads; Szene (max. 6144 Dreiecke) plus volles Panel bleiben
+// Quads; Szene (max. 8192 Dreiecke) plus volles Panel bleiben
 // unter etwa 36.000 Paketwoertern je Bild. Der Puffer haelt
 // mit Reserve dafuer; die harte Grenze in emitPacketTri schuetzt
 // den Speicher dahinter (syspad/Pad- und RPC-Bereiche) und
 // zaehlt verworfene Pakete fuer das Frame-Protokoll.
-static const int kGifPktCap = 131072;
-static qword_t gifPkt[131072] __attribute__((aligned(16)));
+static const int kGifPktCap = 196608;
+static qword_t gifPkt[196608] __attribute__((aligned(16)));
 static int pktDropped = 0;    // Pakete, die der Puffer je Bild fallen liess (Schutz)
 static int lastPktUsed = 0;   // Paketwoerter des letzten Bildes vor draw_finish
 
@@ -4592,9 +5723,9 @@ static void pushTriView(const float a[3], const float b[3], const float c[3],
     float (*nxt)[3] = polyA;
     int nn = na;
     if (nn < 3) return;
-    if (numCpuTris >= 6144) { droppedCpuTris += nn - 2; return; }
+    if (numCpuTris >= 12288) { droppedCpuTris += nn - 2; return; }
     for (int i = 1; i + 1 < nn; i++) {
-        if (numCpuTris >= 6144) { droppedCpuTris++; return; }
+        if (numCpuTris >= 12288) { droppedCpuTris++; return; }
         CpuTri *t = &cpuTris[numCpuTris];
         const float *vs[3] = {nxt[0], nxt[i], nxt[i + 1]};
         float dep = 0;
@@ -4606,9 +5737,9 @@ static void pushTriView(const float a[3], const float b[3], const float c[3],
             // Nebel je Ecke: der GS interpoliert die Eckenfarben,
             // grosse Flaechen bekommen einen weichen Verlauf.
             float hz = fogFactor(vz);
-            int fr = (int)(r  * (1.0f - hz) + kHorR * hz);
-            int fg = (int)(g  * (1.0f - hz) + kHorG * hz);
-            int fb = (int)(bl * (1.0f - hz) + kHorB * hz);
+            int fr = (int)(r  * (1.0f - hz) + horR * hz);
+            int fg = (int)(g  * (1.0f - hz) + horG * hz);
+            int fb = (int)(bl * (1.0f - hz) + horB * hz);
             t->cv[k][0] = (uint8)(fr < 0 ? 0 : (fr > 255 ? 255 : fr));
             t->cv[k][1] = (uint8)(fg < 0 ? 0 : (fg > 255 ? 255 : fg));
             t->cv[k][2] = (uint8)(fb < 0 ? 0 : (fb > 255 ? 255 : fb));
@@ -4659,9 +5790,9 @@ static void pushTriViewTex(const float a[3], const float b[3], const float c[3],
         memcpy(polyA, polyB, sizeof(polyA));
     }
     if (na < 3) return;
-    if (numCpuTris >= 6144) { droppedCpuTris += na - 2; return; }
+    if (numCpuTris >= 12288) { droppedCpuTris += na - 2; return; }
     for (int i = 1; i + 1 < na; i++) {
-        if (numCpuTris >= 6144) { droppedCpuTris++; return; }
+        if (numCpuTris >= 12288) { droppedCpuTris++; return; }
         CpuTri *t = &cpuTris[numCpuTris];
         const float *vs[3] = {polyA[0], polyA[i], polyA[i + 1]};
         float dep = 0;
@@ -4675,16 +5806,28 @@ static void pushTriViewTex(const float a[3], const float b[3], const float c[3],
             t->qv[k] = q;
             dep += vz;
             // MODULATE je Ecke: GS multipliziert Textur mit RGBAQ/128.
+            // Golden Hour (~18:30): CC0-Texturen bleiben klar lesbar -
+            // Nebel fuer Texturen abgeschwaecht und Modulation Richtung
+            // neutral (128) angehoben, solange es noch hell ist. Nachts
+            // (nightAmt -> 1) bleibt alles unveraendert dunkel.
             float hz = fogFactor(vz);
-            int hr = (int)(r  * (1.0f - hz) + kHorR * hz);
-            int hg = (int)(g  * (1.0f - hz) + kHorG * hz);
-            int hb = (int)(bl * (1.0f - hz) + kHorB * hz);
+            float gold = glowAmt * (1.0f - nightAmt);
+            if (gold > 0.02f) hz *= (1.0f - 0.45f * gold);
+            int hr = (int)(r  * (1.0f - hz) + horR * hz);
+            int hg = (int)(g  * (1.0f - hz) + horG * hz);
+            int hb = (int)(bl * (1.0f - hz) + horB * hz);
             int mr = baseR > 0 ? hr * 128 / baseR : 128;
             int mg = baseG > 0 ? hg * 128 / baseG : 128;
             int mb = baseB > 0 ? hb * 128 / baseB : 128;
-            t->cv[k][0] = (uint8)(mr < 48 ? 48 : (mr > 160 ? 160 : mr));
-            t->cv[k][1] = (uint8)(mg < 48 ? 48 : (mg > 160 ? 160 : mg));
-            t->cv[k][2] = (uint8)(mb < 48 ? 48 : (mb > 160 ? 160 : mb));
+            if (gold > 0.02f) {
+                float lift = 0.35f * gold; // max. +35 % Richtung neutral
+                mr = (int)(mr + (128.0f - (float)mr) * lift + 0.5f);
+                mg = (int)(mg + (128.0f - (float)mg) * lift + 0.5f);
+                mb = (int)(mb + (128.0f - (float)mb) * lift + 0.5f);
+            }
+            t->cv[k][0] = (uint8)(mr < 20 ? 20 : (mr > 160 ? 160 : mr));
+            t->cv[k][1] = (uint8)(mg < 20 ? 20 : (mg > 160 ? 160 : mg));
+            t->cv[k][2] = (uint8)(mb < 20 ? 20 : (mb > 160 ? 160 : mb));
             t->gv[k] = gsZFromDepth(vz);
         }
         t->depth = dep * (1.0f / 3.0f);
@@ -4751,7 +5894,7 @@ static void emitCpuBox(const CpuBox *b) {
     float depthMean = 0.0f;
     for (int i = 0; i < 8; i++) depthMean += vc[i][2];
     depthMean *= 0.125f;
-    static const float sun[3] = {0.42f, -0.32f, 0.85f};
+    const float *sun = daySunDir; // Sonnenstand aus dem Tag-/Nacht-Zyklus
     // faces: corner cycle (+ normal source, sign)
     static const int faces[6][4] = {
         {4, 5, 7, 6}, {0, 1, 3, 2}, {1, 3, 7, 5},
@@ -4768,14 +5911,24 @@ static void emitCpuBox(const CpuBox *b) {
         float s = faceSign[f];
         float nd = (ax[0] * s) * sun[0] + (ax[1] * s) * sun[1] + (ax[2] * s) * sun[2];
         if (nd < 0) nd = 0;
-        float shade = (0.60f + 0.40f * nd) * objVary;
+        float shade = (dayAmb + daySunI * 0.40f * nd) * objVary;
         float nw[3] = {ax[0] * s, ax[1] * s, ax[2] * s};
         if (nw[2] < -0.7f) shade *= 0.72f;        // Unterseite: Bodennaehe dunkler
         else if (nw[2] > 0.7f) shade *= 1.06f;    // Decke: hellste Stufe
-        float warm = nd > 0.3f ? 1.04f : 0.97f;   // Sonne waermt, Schatten kuehlt
-        float cool = nd > 0.3f ? 0.96f : 1.03f;
+        // Lichtton der Tagesphase; Leuchtflaechen (glow) ziehen abends/
+        // nachts auf warmes Eigenlicht und bleiben hell lesbar.
+        float lr = dayLightR, lg = dayLightG, lb = dayLightB;
+        if (b->glow && glowAmt > 0.02f) {
+            float gm = glowAmt;
+            lr += (1.22f - lr) * gm;
+            lg += (1.05f - lg) * gm;
+            lb += (0.78f - lb) * gm;
+            shade += (0.95f - shade) * gm;
+        }
+        float warm = lr;
+        float cool = lb;
         int r = (int)(b->col.red * shade * warm);
-        int g = (int)(b->col.green * shade);
+        int g = (int)(b->col.green * shade * lg);
         int bl = (int)(b->col.blue * shade * cool);
         const int *fq = faces[f];
         float nv[3] = {
@@ -4827,7 +5980,7 @@ static void emitCpuBox(const CpuBox *b) {
         if (f == 0 && b->pattern > 0 && depthMean <= 16.0f) {
             // GUI-Oberseiten-Muster: Decke in ein Raster teilen, Zelle fuer
             // Zelle in Farbe A oder B (Regeln wie gui/app.js). Kostet
-            // Dreiecke; der 6144er-Puffer faengt Ueberlauf ab.
+            // Dreiecke; der 8192er-Puffer faengt Ueberlauf ab.
             int nx = (int)(2.0f * b->hx / 1.2f + 0.5f);
             int ny = (int)(2.0f * b->hy / 1.2f + 0.5f);
             if (nx < 2) nx = 2; if (nx > 8) nx = 8;
@@ -4975,6 +6128,113 @@ static void emitCpuBox(const CpuBox *b) {
     }
 }
 
+// ---- echte 3D-Meshes + Atlas-Schilder in den CPU-Puffer ----
+// Vertices einmal je Instanz in View-Space (s_meshView), dann je
+// Dreieck Normale/Licht wie bei den Boxen und pushTriView in den
+// 16-Bit-GS-Z-Puffer. Kugel-Culling gegen die 6 Frustum-Ebenen.
+static float s_meshView[512][3];
+static bool cpuMeshVisible(const CpuMeshInst *m) {
+    if (m->hidden || m->meshId < 0 || m->meshId >= MESH_COUNT) return false;
+    const Ps2MeshDef *d = &g_ps2Meshes[m->meshId];
+    float sc = m->sx > m->sy ? m->sx : m->sy;
+    if (m->sz > sc) sc = m->sz;
+    float r = d->radius * sc;
+    float c[3];
+    c[0] = m->x; c[1] = m->y; c[2] = m->z + d->halfZ * m->sz;
+    float vc[3];
+    toView(c, vc);
+    if (vc[2] + r < kNearZ) return false;
+    if (vc[2] - r > kFarZ) return false;
+    if (vc[2] - r > m->maxDist) return false;
+    for (int p = 1; p < 5; p++) {
+        float nf = p < 3 ? 1.27f : 1.14f;
+        if (planeDist(p, vc) < -r * nf) return false;
+    }
+    return true;
+}
+static void emitCpuMesh(const CpuMeshInst *m) {
+    if (!cpuMeshVisible(m)) return;
+    const Ps2MeshDef *d = &g_ps2Meshes[m->meshId];
+    int vc = d->vCount;
+    if (vc > 512) vc = 512;
+    float cy = cosf(m->yaw), sy = sinf(m->yaw);
+    float cp = cosf(m->pitch), sp = sinf(m->pitch);
+    float cr = cosf(m->roll), sr = sinf(m->roll);
+    for (int i = 0; i < vc; i++) {
+        const Ps2MeshVert *v = &g_ps2MeshVerts[d->vOff + i];
+        float lx = (float)v->x * 0.001f * m->sx;
+        float ly = (float)v->y * 0.001f * m->sy;
+        float lz = (float)v->z * 0.001f * m->sz;
+        float y1 = ly * cp - lz * sp;
+        float z1 = ly * sp + lz * cp;
+        float x1 = lx * cr + z1 * sr;
+        float z2 = -lx * sr + z1 * cr;
+        float w[3];
+        w[0] = m->x + (-sy) * x1 + cy * y1;
+        w[1] = m->y + cy * x1 + sy * y1;
+        w[2] = m->z + z2;
+        toView(w, s_meshView[i]);
+    }
+    const float *sun = daySunDir;
+    float tintR = m->tr ? (float)m->tr / 128.0f : 1.0f;
+    float tintG = m->tg ? (float)m->tg / 128.0f : 1.0f;
+    float tintB = m->tb ? (float)m->tb / 128.0f : 1.0f;
+    int mhash = (int)(m->x * 12.9898f + m->y * 78.233f + m->z * 37.719f) * 2654435761u;
+    float objVary = 0.94f + 0.12f * (float)((mhash >> 8) & 0xff) / 255.0f;
+    for (int ti = 0; ti < d->tCount; ti++) {
+        const Ps2MeshTri *t = &g_ps2MeshTris[d->tOff + ti];
+        // Dreiecks-Indizes sind GLOBAL (vOff-basiert): lokal machen.
+        int ia = (int)t->a - d->vOff, ib = (int)t->b - d->vOff, ic = (int)t->c - d->vOff;
+        if (ia < 0 || ib < 0 || ic < 0 || ia >= vc || ib >= vc || ic >= vc) continue;
+        float nx = (float)t->nx / 127.0f, ny = (float)t->ny / 127.0f, nz = (float)t->nz / 127.0f;
+        float y1 = ny * cp - nz * sp;
+        float z1 = ny * sp + nz * cp;
+        float x1 = nx * cr + z1 * sr;
+        float z2 = -nx * sr + z1 * cr;
+        float wnx = (-sy) * x1 + cy * y1;
+        float wny = cy * x1 + sy * y1;
+        float wnz = z2;
+        float nd = wnx * sun[0] + wny * sun[1] + wnz * sun[2];
+        if (nd < 0.0f) nd = 0.0f;
+        float shade = (dayAmb + daySunI * 0.42f * nd) * objVary;
+        int r = (int)((float)t->r * tintR * shade * dayLightR);
+        int g = (int)((float)t->g * tintG * shade * dayLightG);
+        int bl = (int)((float)t->b_col * tintB * shade * dayLightB);
+        if (r < 0) r = 0; else if (r > 255) r = 255;
+        if (g < 0) g = 0; else if (g > 255) g = 255;
+        if (bl < 0) bl = 0; else if (bl > 255) bl = 255;
+        float nv[3];
+        nv[0] = wnx * viewRight[0] + wny * viewRight[1] + wnz * viewRight[2];
+        nv[1] = wnx * viewUp[0] + wny * viewUp[1] + wnz * viewUp[2];
+        nv[2] = wnx * viewFwd[0] + wny * viewFwd[1] + wnz * viewFwd[2];
+        pushTriView(s_meshView[ia], s_meshView[ib], s_meshView[ic], nv, r, g, bl);
+    }
+}
+static void emitSignQuads() {
+    for (int i = 0; i < numSignQuads; i++) {
+        const SignQuad *sq = &signQuads[i];
+        float ca = cosf(sq->yaw), sa = sinf(sq->yaw);
+        float rx = -sa, ry = ca;
+        float hw = sq->w * 0.5f, hh = sq->h * 0.5f;
+        float wv[4][3];
+        wv[0][0] = sq->x - rx * hw; wv[0][1] = sq->y - ry * hw; wv[0][2] = sq->z - hh;
+        wv[1][0] = sq->x + rx * hw; wv[1][1] = sq->y + ry * hw; wv[1][2] = sq->z - hh;
+        wv[2][0] = sq->x + rx * hw; wv[2][1] = sq->y + ry * hw; wv[2][2] = sq->z + hh;
+        wv[3][0] = sq->x - rx * hw; wv[3][1] = sq->y - ry * hw; wv[3][2] = sq->z + hh;
+        float vv[4][3];
+        for (int k = 0; k < 4; k++) toView(wv[k], vv[k]);
+        float nv[3];
+        nv[0] = ca * viewRight[0] + sa * viewRight[1];
+        nv[1] = ca * viewUp[0] + sa * viewUp[1];
+        nv[2] = ca * viewFwd[0] + sa * viewFwd[1];
+        const float *uv = kSignUv[sq->slot];
+        float uvBL[2] = {uv[0], uv[3]}, uvBR[2] = {uv[2], uv[3]};
+        float uvTR[2] = {uv[2], uv[1]}, uvTL[2] = {uv[0], uv[1]};
+        pushTriViewTex(vv[0], vv[1], vv[2], uvBL, uvBR, uvTR, nv, 255, 255, 255, TEX_SIGN, 255, 255, 255);
+        pushTriViewTex(vv[0], vv[2], vv[3], uvBL, uvTR, uvTL, nv, 255, 255, 255, TEX_SIGN, 255, 255, 255);
+    }
+}
+
 // Dreieck mit Farbe und GS-Z je Ecke (IIP=1: GS interpoliert die
 // drei RGBAQ-Werte ueber das Dreieck; XYZ2-Z steuert den HW-Test).
 static void emitPacketTriC(qword_t **pq, float x0, float y0, float x1, float y1,
@@ -5069,7 +6329,7 @@ static unsigned int texPack(int r, int g, int b) {
     return 0xFF000000u | ((unsigned int)texClamp255(b) << 16) |
            ((unsigned int)texClamp255(g) << 8) | (unsigned int)texClamp255(r);
 }
-static void genTexture(int id, unsigned int *px) {
+static void __attribute__((unused)) genTexture(int id, unsigned int *px) {
     // CC0-Texturen (IDs 0..6) expandiert uploadTextures direkt aus
     // kCc0Pal/kCc0Idx; hier nur die verfahrensmaessige Schildtafel.
     for (int y = 0; y < 256; y++) {
@@ -5154,7 +6414,11 @@ static void uploadTextures(unsigned int fbAddrWords) {
             q = draw_texture_transfer(q, (void *)kWandbildPx, 1024, 256, GS_PSM_32,
                                       texVramAddr[i], 1024);
         } else if (i == TEX_SIGN) {
-            genTexture(i, texChain);
+            // Schilder-Atlas (256x256) wie die CC0-Bilder expandieren.
+            for (int p = 0; p < 256 * 256; p++) {
+                const unsigned char *c = kSignAtlasPal[kSignAtlasIdx[p]];
+                texChain[p] = texPack(c[0], c[1], c[2]);
+            }
             q = draw_texture_transfer(q, texChain, 256, 256, GS_PSM_32,
                                       texVramAddr[i], 256);
         } else {
@@ -5193,7 +6457,7 @@ static void uploadTextures(unsigned int fbAddrWords) {
     dma_channel_send_normal(DMA_CHANNEL_GIF, gifPkt, (int)(q - gifPkt), 0, 0);
     gifWaitDone();
     printf("textures ready n=%d fb=%u tex0=%u wand=%u z=%u\n", TEX_COUNT, fbAddrWords, texVramAddr[0], texVramAddr[TEX_WAND], zVramAddr);
-    printf("vram sizes fb=%d z=%d cc0=7x128 sign=256 wand=1024x256 (graph_vram_size)\n",
+    printf("vram sizes fb=%d z=%d cc0=10x128 sign=256(atlas16) wand=1024x256 (graph_vram_size)\n",
            graph_vram_size(640, 448, GS_PSM_32, GRAPH_ALIGN_PAGE),
            graph_vram_size(640, 448, GS_PSM_16, GRAPH_ALIGN_PAGE));
     printf("wandbild ready tex=%d size=1024x256\n", TEX_WAND);
@@ -5216,10 +6480,10 @@ static void initCpuGif(void) {
     // Echter 16-Bit-GS-Z-Puffer direkt hinter dem Farbpuffer.
     // VRAM-Plan (4 MiB = 2048 Pages a 2048 B): FB 640x448x32 =
     // 1.146.880 B = 560 Pages (einzel, kein Doppelpuffer), Z16 =
-    // 573.440 B = 280 Pages, 7 CC0-Texturen 128x128x32 = je 32
-    // Pages (224 gesamt), Schildtafel 256x256 = 128 Pages,
-    // Wandbild 1024x256 = 512 Pages; Summe 1704 Pages =
-    // 3.489.792 B < 4 MiB. Reihenfolge: FB, Z, dann Texturen.
+    // 573.440 B = 280 Pages, 10 CC0-Texturen 128x128x32 = je 32
+    // Pages (320 gesamt), Schilder-Atlas 256x256 = 128 Pages,
+    // Wandbild 1024x256 = 512 Pages; Summe 1800 Pages =
+    // 3.686.400 B < 4 MiB. Reihenfolge: FB, Z, dann Texturen.
     zVramAddr = graph_vram_allocate(640, 448, GS_PSM_16, GRAPH_ALIGN_PAGE);
     if (zVramAddr == 0) printf("WARN zbuffer alloc fehlgeschlagen, Z aus\n");
     // Display config exactly like the working ps2sdk test:
@@ -5314,6 +6578,8 @@ static void glyphRows(char c, uint8 rows[5]) {
         case '-': t[2]=7; break;
         case '(': t[0]=1; t[1]=2; t[2]=2; t[3]=2; t[4]=1; break;
         case ')': t[0]=4; t[1]=2; t[2]=2; t[3]=2; t[4]=4; break;
+        case '[': t[0]=3; t[1]=2; t[2]=2; t[3]=2; t[4]=3; break;
+        case ']': t[0]=6; t[1]=2; t[2]=2; t[3]=2; t[4]=6; break;
         case '/': t[0]=1; t[1]=1; t[2]=2; t[3]=4; t[4]=4; break;
         case '+': t[1]=2; t[2]=7; t[3]=2; break;
         case '=': t[1]=7; t[3]=7; break;
@@ -5380,13 +6646,138 @@ static float hudTextWidth(const char *s, int scale) {
     return (float)(len * 4 * scale - scale);
 }
 
+// ---- 2D-Radar (unten rechts, 522..628 x 330..436) ----------------
+// Blick-orientiert wie im Vorbild: Spieler-Dreieck zeigt nach oben,
+// die Welt dreht sich darunter; "N" markiert Norden am Rand. Reich-
+// weite 42 m auf 48 px Radius. Nur Anzeige (Ziel/NPC-Stand).
+static const float kRadarCX = 575.0f, kRadarCY = 383.0f;
+static const float kRadarScale = 48.0f / 42.0f;
+static float radarClampX(float v) { return v < 525.0f ? 525.0f : (v > 625.0f ? 625.0f : v); }
+static float radarClampY(float v) { return v < 333.0f ? 333.0f : (v > 433.0f ? 433.0f : v); }
+static void radarProjRaw(float wx, float wy, float *sx, float *sy) {
+    float dx = wx - playerX, dy = wy - playerY;
+    float syaw = sinf(playerYaw), cyaw = cosf(playerYaw);
+    float right = dx * syaw - dy * cyaw;
+    float up = dx * cyaw + dy * syaw;
+    *sx = kRadarCX + right * kRadarScale;
+    *sy = kRadarCY - up * kRadarScale;
+}
+static void radarProj(float wx, float wy, float *sx, float *sy) {
+    radarProjRaw(wx, wy, sx, sy);
+    *sx = radarClampX(*sx);
+    *sy = radarClampY(*sy);
+}
+static void radarQuad(qword_t **pq, float x0, float y0, float x1, float y1,
+                      int r, int g, int b) {
+    float ax, ay, bx, by, cx, cy, dx, dy;
+    radarProj(x0, y0, &ax, &ay);
+    radarProj(x1, y0, &bx, &by);
+    radarProj(x1, y1, &cx, &cy);
+    radarProj(x0, y1, &dx, &dy);
+    emitPacketTri(pq, ax, ay, bx, by, cx, cy, r, g, b);
+    emitPacketTri(pq, ax, ay, cx, cy, dx, dy, r, g, b);
+}
+static void radarLine(qword_t **pq, float x0, float y0, float x1, float y1,
+                      int r, int g, int b, float w) {
+    float ax, ay, bx, by;
+    radarProj(x0, y0, &ax, &ay);
+    radarProj(x1, y1, &bx, &by);
+    float dx = bx - ax, dy = by - ay;
+    float len = sqrtf(dx * dx + dy * dy);
+    if (len < 0.5f) return;
+    float px = -dy / len * w * 0.5f, py = dx / len * w * 0.5f;
+    emitPacketTri(pq, ax + px, ay + py, bx + px, by + py, ax - px, ay - py, r, g, b);
+    emitPacketTri(pq, bx + px, by + py, bx - px, by - py, ax - px, ay - py, r, g, b);
+}
+static void radarDot(qword_t **pq, float wx, float wy, float size,
+                     int r, int g, int b) {
+    float sx, sy;
+    radarProjRaw(wx, wy, &sx, &sy);
+    float dx = sx - kRadarCX, dy = sy - kRadarCY;
+    if (dx * dx + dy * dy > 48.0f * 48.0f) return;
+    emitScreenQuad(pq, sx - size * 0.5f, sy - size * 0.5f, size, size, r, g, b);
+}
+static void drawRadar(qword_t **q) {
+    emitScreenQuad(q, 522.0f, 330.0f, 106.0f, 106.0f, 13, 17, 26);
+    // Mittelkreuz dezent (Lesbarkeit im Dunkelbereich)
+    emitScreenQuad(q, 525.0f, kRadarCY, 100.0f, 1.0f, 38, 46, 60);
+    emitScreenQuad(q, kRadarCX, 333.0f, 1.0f, 100.0f, 38, 46, 60);
+    // Strassen: Hauptstrasse und Torweg zur Halle
+    radarQuad(q, -40.0f, -34.5f, 40.0f, -29.5f, 66, 70, 78);
+    radarQuad(q, -1.8f, -32.0f, 1.8f, -8.0f, 80, 80, 74);
+    // Hallen-Umriss mit Synagogen-Anbau
+    radarLine(q, -14.2f, -8.2f, 14.2f, -8.2f, 168, 176, 188, 2.0f);
+    radarLine(q, -14.2f, 8.2f, 14.2f, 8.2f, 168, 176, 188, 2.0f);
+    radarLine(q, -14.2f, -8.2f, -14.2f, 8.2f, 168, 176, 188, 2.0f);
+    radarLine(q, 14.2f, -8.2f, 14.2f, 8.2f, 168, 176, 188, 2.0f);
+    radarLine(q, 7.1f, -11.7f, 11.9f, -11.7f, 168, 176, 188, 2.0f);
+    radarLine(q, 7.1f, -11.7f, 7.1f, -8.2f, 168, 176, 188, 2.0f);
+    radarLine(q, 11.9f, -11.7f, 11.9f, -8.2f, 168, 176, 188, 2.0f);
+    // Gebaeude-Blips aus der Tabelle (Bank blau, Baumarkt orange,
+    // Markt gruen, Tankstelle gelb, Haeuser grau) + Synagoge violett.
+    for (int i = 0; i < kNumVillageBuildings; i++) {
+        const VillageBuilding *vb = &kVillageBuildings[i];
+        if (vb->typ == 0) radarDot(q, vb->x, vb->y, 8.0f, 70, 120, 255);
+        else if (vb->typ == 1) radarDot(q, vb->x, vb->y, 8.0f, 255, 150, 40);
+        else if (vb->typ == 2) radarDot(q, vb->x, vb->y, 8.0f, 70, 210, 100);
+        else if (vb->typ == 3) radarDot(q, vb->x, vb->y, 8.0f, 255, 215, 60);
+        else radarDot(q, vb->x, vb->y, 5.0f, 120, 125, 135);
+    }
+    radarDot(q, 9.5f, -9.9f, 8.0f, 185, 110, 255);
+    // Personen: Bewohner weiss, Polizei blau, Sicherheit gelb,
+    // Eindringlinge rot, Steueramt orange (nur sichtbare Figuren).
+    for (int i = 0; i < numNpcs; i++) {
+        const Npc *n = &npcs[i];
+        if (n->offStage) continue;
+        if (n->kind == NPC_RESIDENT) radarDot(q, n->curX, n->curY, 3.0f, 245, 245, 245);
+        else if (n->kind == NPC_POLICE) radarDot(q, n->curX, n->curY, 3.0f, 90, 150, 255);
+        else if (n->kind == NPC_SECURITY) radarDot(q, n->curX, n->curY, 3.0f, 255, 205, 70);
+        else if (n->kind == NPC_INTRUDER) radarDot(q, n->curX, n->curY, 3.0f, 255, 80, 70);
+        else if (n->kind == NPC_TAXOFFICER) radarDot(q, n->curX, n->curY, 3.0f, 255, 170, 60);
+    }
+    // Fahrender Verkehr: helle Wagen-Punkte (5 px) auf der Hauptstrasse.
+    for (int i = 0; i < numTrafficCars; i++)
+        radarDot(q, trafficCars[i].x, trafficCars[i].y, 5.0f, 255, 240, 170);
+    radarDot(q, bulliX, bulliY, 7.0f, 40, 230, 230); // Heim-Bulli: tuerkis
+    {   // Pulsierender Gold-Blip am aktuellen Ziel (tgtX/tgtY)
+        float sx, sy;
+        radarProjRaw(tgtX, tgtY, &sx, &sy);
+        float ddx = sx - kRadarCX, ddy = sy - kRadarCY;
+        if (ddx * ddx + ddy * ddy <= 48.0f * 48.0f) {
+            float pulse = 0.5f + 0.5f * sinf(modalAnimT * 9.424778f);
+            float s = 6.0f + pulse * 4.0f;
+            emitPacketTri(q, sx, sy - s, sx + s * 0.7f, sy, sx, sy + s, 255, 200, 60);
+            emitPacketTri(q, sx, sy - s, sx, sy + s, sx - s * 0.7f, sy, 255, 200, 60);
+            float c2 = s * 0.4f;
+            emitScreenQuad(q, sx - c2 * 0.5f, sy - c2 * 0.5f, c2, c2, 255, 240, 170);
+        }
+    }
+    // Spieler-Dreieck (zeigt nach oben = Blickrichtung), dunkler Saum.
+    emitPacketTri(q, kRadarCX, kRadarCY - 12.0f, kRadarCX + 9.0f, kRadarCY + 9.0f,
+                  kRadarCX - 9.0f, kRadarCY + 9.0f, 13, 17, 26);
+    emitPacketTri(q, kRadarCX, kRadarCY - 9.0f, kRadarCX + 7.0f, kRadarCY + 7.0f,
+                  kRadarCX - 7.0f, kRadarCY + 7.0f, 245, 245, 245);
+    // Nordmarkierung am Rand: Norden in Radar-Koordinaten.
+    {
+        float syaw = sinf(playerYaw), cyaw = cosf(playerYaw);
+        float nx = kRadarCX + (-cyaw) * 40.0f;
+        float ny = kRadarCY - syaw * 40.0f;
+        drawHudText(q, nx - 3.0f, ny - 5.0f, "N", 2, 255, 215, 110);
+    }
+    // Rahmen zuletzt (deckt ueberstehende Ecken sauber ab).
+    emitScreenQuad(q, 522.0f, 330.0f, 106.0f, 2.0f, 190, 198, 208);
+    emitScreenQuad(q, 522.0f, 434.0f, 106.0f, 2.0f, 190, 198, 208);
+    emitScreenQuad(q, 522.0f, 330.0f, 2.0f, 106.0f, 190, 198, 208);
+    emitScreenQuad(q, 626.0f, 330.0f, 2.0f, 106.0f, 190, 198, 208);
+}
+
 static void drawHud(qword_t **q) {
     // Panelhoehe vorab: Meldungsbox sitzt dynamisch darunter (0 px Ueberlappung).
     float panelH = 0.0f;
     if (gameState == GS_PLAY) {
         int pen0 = 0;
         for (int i = 0; i < penaltyCount; i++) pen0 += penalties[i].amount;
-        int hl = 8 + residentCount();
+        int hl = 9 + residentCount();
         if (complaintCount > 0) hl++;
         if (pen0 > 0) hl++;
         if (mustHireCaregiver) hl++;
@@ -5396,7 +6787,8 @@ static void drawHud(qword_t **q) {
         panelH = 10.0f + (float)hl * 14.0f;
     }
     float msgY = gameState == GS_PLAY ? 12.0f + panelH + 8.0f : 14.0f;
-    if (msgCount > 0 && (msgTtl > 0.0f || msgModal || msgSticky)) {
+    if (msgCount > 0 && (msgTtl > 0.0f || msgModal || msgSticky)
+        && (!pauseOpen || msgModal)) { // Pause-Panel ersetzt das Banner
         // Echte Pflichtdialoge (Steuer) bleiben mittig. Nicht-blockierende
         // Banner und Hinweise stehen oben rechts (x=254..630, y=12), damit
         // die Bildmitte beim Laufen frei bleibt.
@@ -5450,10 +6842,12 @@ static void drawHud(qword_t **q) {
     }
     // Weekly tax panel, top-left: next audit, money/reputation,
     // per-resident paper status, caregivers, open errors + fines.
-    if (gameState == GS_PLAY) {
+    // In der Pause ersetzt das Uebersichts-Panel diese Anzeige
+    // komplett (spart GIF-Paketgroesse je Bildfolge).
+    if (gameState == GS_PLAY && !pauseOpen) {
         int penSum = 0;
         for (int i = 0; i < penaltyCount; i++) penSum += penalties[i].amount;
-        int lines = 8 + residentCount();   // Basis + Codes/Ziel/Mission/Upgrade
+        int lines = 9 + residentCount();   // Basis + Rang/Codes/Ziel/Mission/Upgrade
         if (complaintCount > 0) lines++;
         if (penSum > 0) lines++;
         if (mustHireCaregiver) lines++;
@@ -5468,8 +6862,13 @@ static void drawHud(qword_t **q) {
         char tbuf[44];
         int secs = (int)(weekTimeLeft + 0.999f);
         if (secs < 0) secs = 0;
-        snprintf(tbuf, sizeof(tbuf), "STEUER W%d  %d:%02d",
-                 weekNumber, secs / 60, secs % 60);
+        {   // Erste Zeile: Steuerwoche + Spieluhr (HH:MM aus dayClock)
+            int dhh = (int)dayClock;
+            int dmm = (int)((dayClock - (float)dhh) * 60.0f + 0.5f);
+            if (dmm >= 60) { dmm -= 60; dhh++; if (dhh >= 24) dhh -= 24; }
+            snprintf(tbuf, sizeof(tbuf), "STEUER W%d %d:%02d %02d:%02d",
+                     weekNumber, secs / 60, secs % 60, dhh, dmm);
+        }
         bool soon = weekTimeLeft <= 15.0f;
         drawHudText(q, px + 8.0f, ly, tbuf, 2,
                     soon ? 255 : 240, soon ? 80 : 220, soon ? 60 : 255);
@@ -5481,6 +6880,10 @@ static void drawHud(qword_t **q) {
         drawHudText(q, px + 8.0f, ly, tbuf, 2,
                     geld < 0 ? 255 : 240, geld < 0 ? 90 : 240,
                     geld < 0 ? 60 : 255);
+        ly += 14.0f;
+        snprintf(tbuf, sizeof(tbuf), "RANG %s %s", kRankName[rankIndex()],
+                 thirdPerson ? "3RD" : "1ST");
+        drawHudText(q, px + 8.0f, ly, tbuf, 2, 255, 210, 90);
         ly += 14.0f;
         snprintf(tbuf, sizeof(tbuf), "TAG %d/6 %s", tagesCount,
                  nearStation >= 0 && !tagesDone[nearStation]
@@ -5502,12 +6905,12 @@ static void drawHud(qword_t **q) {
             drawHudText(q, px + 8.0f, ly, tbuf, 2, 255, 210, 90);
             ly += 14.0f;
         }
-        snprintf(tbuf, sizeof(tbuf), "MISSION %d/6", missionCount);
+        snprintf(tbuf, sizeof(tbuf), "MISSION %d/10", missionCount);
         drawHudText(q, px + 8.0f, ly, tbuf, 2, 255, 210, 90);
         ly += 14.0f;
         for (int i = 0; i < numNpcs; i++) {
             Npc *r = &npcs[i];
-            if (r->kind != NPC_RESIDENT) continue;
+            if (r->kind != NPC_RESIDENT || !r->joined) continue;
             const char *st = r->paperStatus == PAPER_DONE ? "ERLEDIGT"
                 : (r->paperStatus == PAPER_FAULTY ? "FEHLER" : "OFFEN");
             snprintf(tbuf, sizeof(tbuf), "%s %s %d%%", r->name, st,
@@ -5568,8 +6971,18 @@ static void drawHud(qword_t **q) {
         drawHudText(q, px + 8.0f, ly, tbuf, 2, 170, 230, 255);
         ly += 14.0f;
     }
+    // Sprint-Ausdauer: Balken links unten bei y=392 (ueber der
+    // Hinweiszeile y=418, 0 px Beruehrung), sobald sie fehlt/laeuft.
+    if (gameState == GS_PLAY && !pauseOpen && (sprinting || stamina < 0.99f)) {
+        float st = stamina < 0.0f ? 0.0f : (stamina > 1.0f ? 1.0f : stamina);
+        emitScreenQuad(q, 8.0f, 392.0f, 120.0f, 9.0f, 16, 20, 32);
+        emitScreenQuad(q, 8.0f, 392.0f, 120.0f * st, 9.0f,
+                       st > 0.35f ? 120 : 255, st > 0.35f ? 255 : 90,
+                       st > 0.35f ? 140 : 60);
+        drawHudText(q, 134.0f, 392.0f, "SPRINT", 2, 170, 230, 255);
+    }
     // Kanal-Fortschrittsbalken (Station/Papiere), ueber der Hinweiszelle.
-    if (gameState == GS_PLAY && (tagesChannel >= 0 || paperChannelNpc >= 0)) {
+    if (gameState == GS_PLAY && !pauseOpen && (tagesChannel >= 0 || paperChannelNpc >= 0)) {
         float prog = tagesChannel >= 0 ? tagesProg
                      : npcs[paperChannelNpc].paperProg / 100.0f;
         if (prog < 0.0f) prog = 0.0f;
@@ -5586,9 +6999,9 @@ static void drawHud(qword_t **q) {
         emitScreenQuad(q, 308.0f, 223.0f, 24.0f, 2.0f, cr, cg, cb);
         emitScreenQuad(q, 319.0f, 212.0f, 2.0f, 24.0f, cr, cg, cb);
     }
-    // Weapon magazine state, bottom-right above the hint line. The
-    // emulator screenshot in the Dia-Show shows this state as well.
-    if (playerHasWeapon && gameState == GS_PLAY) {
+    // Weapon magazine state: rechts ueber dem Radar (y=306..326,
+    // Radar beginnt bei y=330) - keine Beruehrung mit Radar/Hinweis.
+    if (playerHasWeapon && gameState == GS_PLAY && !pauseOpen) {
         char wbuf[24];
         if (reloading) {
             strcpy(wbuf, "LAEDT NACH");
@@ -5600,17 +7013,80 @@ static void drawHud(qword_t **q) {
         int wr = reloading || playerAmmo == 0 ? 255 : 120;
         int wg = reloading ? 200 : (playerAmmo == 0 ? 60 : 255);
         int wb = reloading ? 80 : (playerAmmo == 0 ? 60 : 140);
-        emitScreenQuad(q, 632.0f - bw, 392.0f, bw, 20.0f, 16, 20, 32);
-        drawHudText(q, 632.0f - bw + 8.0f, 397.0f, wbuf, 2, wr, wg, wb);
+        emitScreenQuad(q, 632.0f - bw, 306.0f, bw, 20.0f, 16, 20, 32);
+        drawHudText(q, 632.0f - bw + 8.0f, 311.0f, wbuf, 2, wr, wg, wb);
     }
-    if (hintText[0] && gameState == GS_PLAY && !msgModal) {
+    // Pause-/Uebersichts-Panel (START ohne offene Strafe): Rang,
+    // Umsatz, alle Missionen und Upgrades, Steuerung, Spielzeit.
+    if (pauseOpen && gameState == GS_PLAY && !msgModal) { // Modal gewinnt immer
+        float pw2 = 470.0f, ph2 = 330.0f;
+        float px2 = 320.0f - pw2 * 0.5f, py2 = 224.0f - ph2 * 0.5f;
+        emitScreenQuad(q, px2, py2, pw2, ph2, 16, 20, 32);
+        emitScreenQuad(q, px2, py2, pw2, 5.0f, 255, 210, 90);
+        float oy = py2 + 12.0f;
+        char ob[64];
+        drawHudText(q, px2 + 14.0f, oy, "PAUSE - UEBERSICHT", 3, 255, 210, 90);
+        oy += 22.0f;
+        snprintf(ob, sizeof(ob), "RANG %s  PUNKTE %d",
+                 kRankName[rankIndex()], rankScore());
+        drawHudText(q, px2 + 14.0f, oy, ob, 2, 255, 210, 90);
+        oy += 15.0f;
+        snprintf(ob, sizeof(ob), "UMSATZ %d EUR  GELD %d  RUF %d",
+                 totalEarned, geld, ruf);
+        drawHudText(q, px2 + 14.0f, oy, ob, 2, 240, 240, 240);
+        oy += 15.0f;
+        snprintf(ob, sizeof(ob), "BEWOHNER %d  BETREUER %d  WOCHE %d",
+                 residentCount(), caregiverHiredCount(), weekNumber);
+        drawHudText(q, px2 + 14.0f, oy, ob, 2, 120, 230, 220);
+        oy += 15.0f;
+        snprintf(ob, sizeof(ob), "MISSIONEN %d/10", missionCount);
+        drawHudText(q, px2 + 14.0f, oy, ob, 2, 255, 210, 90);
+        oy += 15.0f;
+        for (int mi = 0; mi < 10; mi++) {
+            snprintf(ob, sizeof(ob), "%s %s", missionDone[mi] ? "[X]" : "[ ]",
+                     kMissionTitel[mi]);
+            drawHudText(q, px2 + 22.0f, oy, ob, 2,
+                        missionDone[mi] ? 120 : 200,
+                        missionDone[mi] ? 255 : 200,
+                        missionDone[mi] ? 140 : 200);
+            oy += 13.0f;
+        }
+        snprintf(ob, sizeof(ob), "UPGRADES BETTEN %d TEMPO %d BOT %d QUAL %d",
+                 upBettenLv, upTempoLv, upBotLv, upQualLv);
+        drawHudText(q, px2 + 14.0f, oy, ob, 2, 170, 230, 255);
+        oy += 15.0f;
+        drawHudText(q, px2 + 14.0f, oy,
+                    "R3=KAMERA L3=HALTEN SPRINT L1/L2=HELFER", 2, 200, 220, 255);
+        oy += 15.0f;
+        drawHudText(q, px2 + 14.0f, oy,
+                    "KREUZ=AKTION VIERECK=LIEFERN START=ZAHLEN", 2, 200, 220, 255);
+        oy += 15.0f;
+        int gsec = (int)gameClock;
+        snprintf(ob, sizeof(ob), "SPIELZEIT %d:%02d  START/KREIS=SCHLIESSEN",
+                 gsec / 60, gsec % 60);
+        drawHudText(q, px2 + 14.0f, oy, ob, 2, 170, 230, 190);
+    }
+    if (drivingBulli && gameState == GS_PLAY && !pauseOpen && !msgModal) {
+        char bbuf[64];
+        int kmh = (int)(fabsf(bulliSpeed) * 3.6f + 0.5f);
+        snprintf(bbuf, sizeof(bbuf), "BULLI %d KMH TANK %d%% LADUNG %d/%d DREIECK=AUSSTEIGEN",
+                 kmh, (int)(bulliTank + 0.5f), bulliCargo, bulliMaxLoad());
+        float tw2 = hudTextWidth(bbuf, 2);
+        float bw9 = tw2 + 16.0f;
+        emitScreenQuad(q, 320.0f - bw9 * 0.5f, 392.0f, bw9, 20.0f, 16, 20, 32);
+        emitScreenQuad(q, 320.0f - bw9 * 0.5f, 392.0f, bw9, 4.0f, 60, 220, 230);
+        drawHudText(q, 320.0f - bw9 * 0.5f + 8.0f, 397.0f, bbuf, 2, 180, 245, 250);
+    }
+    if (hintText[0] && gameState == GS_PLAY && !msgModal && !pauseOpen) {
         float tw = hudTextWidth(hintText, 2);
         float bw = tw + 16.0f;
-        emitScreenQuad(q, 320.0f - bw * 0.5f, 418.0f, bw, 20.0f,
-                       16, 20, 32);
-        drawHudText(q, 320.0f - tw * 0.5f, 423.0f, hintText, 2,
-                    240, 240, 240);
+        float hx = 320.0f - bw * 0.5f;
+        if (hx + bw > 518.0f) hx = 518.0f - bw; // 4 px Abstand zum Radar (ab x=522)
+        if (hx < 4.0f) hx = 4.0f;
+        emitScreenQuad(q, hx, 418.0f, bw, 20.0f, 16, 20, 32);
+        drawHudText(q, hx + 8.0f, 423.0f, hintText, 2, 240, 240, 240);
     }
+    if (gameState == GS_PLAY && !pauseOpen) drawRadar(q); // Pause: Radar aus (scharfes Bild, kleines GIF-Paket)
 }
 
 static void emitTest1(qword_t **pq, int zten, int ztst, int zmsk) {
@@ -5635,10 +7111,21 @@ static void emitClearSprite(qword_t **pq) {
     *pq = q;
 }
 
-// Tageslicht-Himmel: Farbverlauf Zenit -> Horizont in 32 Baendern,
-// Horizontlinie wandert mit der Blickneigung (viewPitch); Sonne
-// als Scheibe im Suedwesten. Laeuft bei abgeschaltetem Z-Test vor
-// der Szene; der Z-Puffer bleibt fuer die Geometrie unberuehrt.
+// Himmel je Tagesphase: Farbverlauf Zenit -> Horizont in 32 Baendern,
+// Horizontlinie wandert mit der Blickneigung (viewPitch); Sonne als
+// Scheibe am Tagesbogen, nachts Mond und Sterne. Laeuft bei
+// abgeschaltetem Z-Test vor der Szene; der Z-Puffer bleibt fuer die
+// Geometrie unberuehrt.
+static void emitSkyDisc(qword_t **pq, float sx, float sy, float rad, int r, int g, int b) {
+    for (int k = 0; k < 8; k++) {
+        float a0 = (float)k * 0.7853981f;
+        float a1 = (float)(k + 1) * 0.7853981f;
+        emitPacketTri(pq, sx, sy,
+                      sx + cosf(a0) * rad, sy + sinf(a0) * rad,
+                      sx + cosf(a1) * rad, sy + sinf(a1) * rad,
+                      r, g, b);
+    }
+}
 static void emitSky(qword_t **pq) {
     float hy = 224.0f + kFocal * tanf(viewPitch);
     const int bands = 32;
@@ -5648,43 +7135,95 @@ static void emitSky(qword_t **pq) {
         float t = hy > 1.0f ? yb / hy : 1.0f;
         if (t < 0.0f) t = 0.0f;
         if (t > 1.0f) t = 1.0f;
-        int r = (int)(76 + (kHorR - 76) * t);
-        int g = (int)(132 + (kHorG - 132) * t);
-        int b = (int)(194 + (kHorB - 194) * t);
+        int r = (int)(skyZenR + (horR - skyZenR) * t);
+        int g = (int)(skyZenG + (horG - skyZenG) * t);
+        int b = (int)(skyZenB + (horB - skyZenB) * t);
         emitScreenQuad(pq, 0.0f, (float)i * bh, 640.0f, bh + 0.5f, r, g, b);
     }
-    // Sonne: Richtung Suedwest, 0,42 Hoehenanteil.
-    float sd[3] = {viewEye[0] - 0.45f * 180.0f, viewEye[1] - 0.80f * 180.0f,
-                   viewEye[2] + 0.42f * 180.0f};
-    float sv[3];
-    toView(sd, sv);
-    if (sv[2] > 5.0f) {
-        float sx = 320.0f + kFocal * sv[0] / sv[2];
-        float sy = 224.0f - kFocal * sv[1] / sv[2];
-        if (sx > -48.0f && sx < 688.0f && sy > -48.0f && sy < 496.0f) {
-            for (int pass = 0; pass < 2; pass++) {
-                float rad = pass == 0 ? 30.0f : 15.0f;
-                int cr = pass == 0 ? 238 : 255;
-                int cg = pass == 0 ? 233 : 244;
-                int cb = pass == 0 ? 196 : 198;
-                for (int k = 0; k < 8; k++) {
-                    float a0 = (float)k * 0.7853981f;
-                    float a1 = (float)(k + 1) * 0.7853981f;
-                    emitPacketTri(pq, sx, sy,
-                                  sx + cosf(a0) * rad, sy + sinf(a0) * rad,
-                                  sx + cosf(a1) * rad, sy + sinf(a1) * rad,
-                                  cr, cg, cb);
-                }
+    // Sterne: feste Kuppelrichtungen (deterministisch gestreut),
+    // nur in der Nacht sichtbar, Helligkeit mit nightAmt.
+    if (nightAmt > 0.25f) {
+        static float starDir[90][3];
+        static bool starInit = false;
+        if (!starInit) {
+            starInit = true;
+            unsigned int seed = 22222u;
+            for (int i = 0; i < 90; i++) {
+                seed = seed * 1664525u + 1013904223u;
+                float f1 = (float)((seed >> 8) & 0xffffffu) / 16777216.0f;
+                seed = seed * 1664525u + 1013904223u;
+                float f2 = (float)((seed >> 8) & 0xffffffu) / 16777216.0f;
+                float az = f1 * 6.2831853f;
+                float el = 0.18f + f2 * 0.78f; // Hoehenanteil ueber Horizont
+                float ch = sqrtf(1.0f - el * el);
+                starDir[i][0] = cosf(az) * ch;
+                starDir[i][1] = sinf(az) * ch;
+                starDir[i][2] = el;
+            }
+        }
+        int sb = (int)(205.0f * nightAmt);
+        for (int i = 0; i < 90; i++) {
+            float sp[3] = {viewEye[0] + starDir[i][0] * 110.0f,
+                           viewEye[1] + starDir[i][1] * 110.0f,
+                           viewEye[2] + starDir[i][2] * 110.0f};
+            float svv[3];
+            toView(sp, svv);
+            if (svv[2] < 5.0f) continue;
+            float sx = 320.0f + kFocal * svv[0] / svv[2];
+            float sy = 224.0f - kFocal * svv[1] / svv[2];
+            if (sx < -4.0f || sx > 644.0f || sy < -4.0f || sy > 452.0f) continue;
+            float sz2 = (i % 5 == 0) ? 3.0f : 2.0f;
+            int tw = (i % 7 == 0) ? sb * 3 / 4 : sb;
+            emitScreenQuad(pq, sx, sy, sz2, sz2, tw * 85 / 100, tw * 90 / 100, tw);
+        }
+    }
+    // Sonne am Tagesbogen (untergehend: nur ueber Horizont gezeichnet).
+    if (daySunDir[2] > -0.06f) {
+        float sd[3] = {viewEye[0] + daySunDir[0] * 180.0f,
+                       viewEye[1] + daySunDir[1] * 180.0f,
+                       viewEye[2] + daySunDir[2] * 180.0f};
+        float sv[3];
+        toView(sd, sv);
+        if (sv[2] > 5.0f) {
+            float sx = 320.0f + kFocal * sv[0] / sv[2];
+            float sy = 224.0f - kFocal * sv[1] / sv[2];
+            if (sx > -64.0f && sx < 704.0f && sy > -64.0f && sy < 512.0f) {
+                int hr2 = (sunColR * 55 + horR * 45) / 100;
+                int hg2 = (sunColG * 55 + horG * 45) / 100;
+                int hb2 = (sunColB * 55 + horB * 45) / 100;
+                emitSkyDisc(pq, sx, sy, 44.0f, hr2, hg2, hb2);
+                emitSkyDisc(pq, sx, sy, 26.0f, sunColR, sunColG, sunColB);
+                int cr = sunColR + 30 > 255 ? 255 : sunColR + 30;
+                int cg = sunColG + 24 > 255 ? 255 : sunColG + 24;
+                int cb = sunColB + 18 > 255 ? 255 : sunColB + 18;
+                emitSkyDisc(pq, sx, sy, 13.0f, cr, cg, cb);
+            }
+        }
+    }
+    // Mond: feste Richtung Suedost hoch, nur nachts sichtbar.
+    if (nightAmt > 0.30f) {
+        float md[3] = {viewEye[0] + 0.45f * 180.0f, viewEye[1] - 0.55f * 180.0f,
+                       viewEye[2] + 0.32f * 180.0f};
+        float mv[3];
+        toView(md, mv);
+        if (mv[2] > 5.0f) {
+            float sx = 320.0f + kFocal * mv[0] / mv[2];
+            float sy = 224.0f - kFocal * mv[1] / mv[2];
+            if (sx > -40.0f && sx < 680.0f && sy > -40.0f && sy < 488.0f) {
+                emitSkyDisc(pq, sx, sy, 18.0f, 172, 188, 214);
+                emitSkyDisc(pq, sx, sy, 13.0f, 224, 234, 248);
             }
         }
     }
 }
 
 static void renderFrame() {
-    float cp = cosf(viewPitch);
-    float eyeZ = 1.62f + sinf(walkPhase) * 0.025f * swingAmp;
-    viewEye[0] = playerX; viewEye[1] = playerY; viewEye[2] = eyeZ;
-    float fx = cosf(playerYaw) * cp, fy = sinf(playerYaw) * cp, fz = sinf(viewPitch);
+    updateDayLighting(); // Tagesphase fuer Himmel, Nebel und Lichtton
+    float camEye[3], camTgt[3];
+    computeCameraPos(camEye, camTgt);
+    viewEye[0] = camEye[0]; viewEye[1] = camEye[1]; viewEye[2] = camEye[2];
+    float fx = camTgt[0] - camEye[0], fy = camTgt[1] - camEye[1],
+          fz = camTgt[2] - camEye[2];
     float fl = sqrtf(fx * fx + fy * fy + fz * fz);
     if (fl < 1e-6f) { fx = 1; fy = 0; fz = 0; fl = 1; }
     viewFwd[0] = fx / fl; viewFwd[1] = fy / fl; viewFwd[2] = fz / fl;
@@ -5701,10 +7240,15 @@ static void renderFrame() {
     numCpuTris = 0;
     droppedCpuTris = 0;
     pktDropped = 0;
-    // Figuren zuerst in den 6144er-Puffer: bei Ueberlauf fallen
+    // Figuren zuerst in den 8192er-Puffer: bei Ueberlauf fallen
     // zuerst spaete Szenenflaechen weg, nicht die NPCs. Der
-    // Spieler-Block bleibt wie bisher unsichtbar (FP-Sicht).
+    // Spieler-Block bleibt in 1st-Person unsichtbar, in der
+    // Schulterkamera ist die eigene Figur samt Gliedern zu sehen.
     if (playerCpuStart >= 0) {
+        if (thirdPerson && !drivingBulli) {
+            for (int i = playerCpuStart; i < playerCpuStart + playerCpuCount; i++)
+                if (cpuBoxVisible(&cpuBoxes[i])) emitCpuBox(&cpuBoxes[i]);
+        }
         for (int i = playerCpuStart + playerCpuCount; i < numCpuBoxes; i++)
             if (cpuBoxVisible(&cpuBoxes[i])) emitCpuBox(&cpuBoxes[i]);
         for (int i = 0; i < playerCpuStart; i++)
@@ -5713,6 +7257,18 @@ static void renderFrame() {
         for (int i = 0; i < numCpuBoxes; i++)
             if (cpuBoxVisible(&cpuBoxes[i])) emitCpuBox(&cpuBoxes[i]);
     }
+    // Echte 3D-Meshes + Atlas-Schilder in denselben Puffer (Figuren
+    // zuerst: bei Ueberlauf fallen spaete Flaechen, nicht NPCs).
+    for (int pass = 0; pass < 2; pass++) {
+        for (int i = 0; i < numCpuMeshes; i++) {
+            const CpuMeshInst *mi = &cpuMeshes[i];
+            bool isChar = mi->meshId == MESH_CHAR_FULL;
+            if ((pass == 0) != isChar) continue;
+            if (i == playerMeshIdx && !thirdPerson) continue;
+            emitCpuMesh(mi);
+        }
+    }
+    emitSignQuads();
     // HW-Z-Buffer: kein Painter-Sortieren mehr (der GS-Test
     // sortiert je Bildpunkt); die Pufferreihenfolge ist egal.
     qword_t *q = gifPkt;
@@ -5743,9 +7299,18 @@ static void renderFrame() {
     lastPktUsed = (int)(q - gifPkt);
     q = draw_finish(q);
     FlushCache(0);
-    dma_channel_send_normal(DMA_CHANNEL_GIF, gifPkt, (int)(q - gifPkt), 0, 0);
-    volatile unsigned int *gifchcr = (volatile unsigned int *)0x1000a000;
-    for (long i = 0; i < 5000000L && (*gifchcr & (1u << 8)); i++) { }
+    // 32k-Chunk-DMA: D2_QWC ist nur 16 Bit (max. 65535 Qwords) - ein
+    // voller Frame darf nie in einem Rutsch gesendet werden, sonst
+    // laeuft das Zaehlerfeld ueber und korrumpiert den GS-FIFO.
+    {
+        int totalQ = (int)(q - gifPkt);
+        for (int off = 0; off < totalQ; off += 32768) {
+            int chunk = totalQ - off;
+            if (chunk > 32768) chunk = 32768;
+            dma_channel_send_normal(DMA_CHANNEL_GIF, gifPkt + off, chunk, 0, 0);
+            gifWaitDone();
+        }
+    }
 }
 
 static bool attachPlugins() {
@@ -5795,6 +7360,8 @@ AppEventHandler(sk::Event e, void *param)
         if (dt < 0.0f) dt = 0.0f;
         if (dt > 0.05f) dt = 0.05f;
         elapsedTime += dt;
+        dayClock += dt * (24.0f / 270.0f); // voller Tag in ca. 4,5 Minuten
+        if (dayClock >= 24.0f) dayClock -= 24.0f;
         {   // Zufall einmal aus der Frame-Uhr saeen (nicht je Boot gleich)
             static bool srandDone = false;
             static unsigned int frameSeed = 0;
@@ -5809,8 +7376,8 @@ AppEventHandler(sk::Event e, void *param)
         renderFrame();
         static int dbgFrames = 0;
         if (dbgFrames < 5 || dbgFrames % 120 == 0)
-            printf("frame %d tris=%d dropped=%d boxes=%d pkt=%d pkdrop=%d\n", dbgFrames,
-                   numCpuTris, droppedCpuTris, numCpuBoxes, lastPktUsed, pktDropped);
+            printf("frame %d tris=%d dropped=%d boxes=%d meshes=%d pkt=%d pkdrop=%d\n", dbgFrames,
+                   numCpuTris, droppedCpuTris, numCpuBoxes, numCpuMeshes, lastPktUsed, pktDropped);
         dbgFrames++;
         return EVENTPROCESSED;
     }

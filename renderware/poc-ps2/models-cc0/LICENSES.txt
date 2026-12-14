@@ -1,0 +1,128 @@
+CC0 model sources for meshes_embedded.h (Asylheim-Incremental PS2 poc)
+Downloaded 2026-12-14. All sources CC0 1.0 Universal (public domain).
+Converted sources below are stored compactly; original download zips were deleted after extraction.
+
+== Kenney.nl packages (https://kenney.nl/assets/<slug>, CC0 1.0) ==
+car-kit: https://kenney.nl/assets/car-kit
+  zip sha256=fac7dacac5c7874348cf19729af3ef205f3d366493edaf0a827d93f4fdf3d0c4 size=4814237
+nature-kit: https://kenney.nl/assets/nature-kit
+  zip sha256=fa7974a0d342bfe63c38664ba9f8ec1a4aab8ea25f099bdc56870e33588c4d9d size=10537521
+furniture-kit: https://kenney.nl/assets/furniture-kit
+  zip sha256=e67652d0932cee41683f74711c03d3e192a2af9979ef8e6b237711f5482d46b0 size=5130729
+city-kit-suburban: https://kenney.nl/assets/city-kit-suburban
+  zip sha256=5869c35cf30b1c87bdb2d197b6d325eebadd2ef08ea27f04797e8e08d77a9a39 size=3038740
+city-kit-roads: https://kenney.nl/assets/city-kit-roads
+  zip sha256=374a4552115cbd11b4ec5c930ee31a533562dc78a09af249a655d03f7ea3b959 size=2852289
+blocky-characters: https://kenney.nl/assets/blocky-characters
+  zip sha256=5e123859aa0c1598342b600c6db197024a1d63eb9ec531398b310725f589887e size=2148510
+mini-characters-1: https://kenney.nl/assets/mini-characters-1
+  zip sha256=add348e98ab9e23d9973c4740ef2c5cceb229c742106aca2d56b30a8f1241bb7 size=4024187
+
+== Poly Haven models (CC0 1.0, https://polyhaven.com/a/<id>) ==
+street_lamp_01: https://polyhaven.com/a/street_lamp_01
+  diff_1k.jpg sha256=3e9d3471b33eb1f8075ed741c2b1932103598626d057ca12ef38005ea5fcb165 size=307889
+  street_lamp_01.bin sha256=c283db9b6d95835d9e8fc1692829acadcb21a0623b2daaa7231cec1440488401 size=748908
+  street_lamp_01.gltf sha256=5d0358ede168b5e04547780b99d8e6d651cbe644e468e67cb505019047cbd5c8 size=6419
+  note: glTF 1k converted to OBJ (texture-average material colors),
+        stored OBJ is a vertex-cluster decimation (~2500 tris) of that conversion.
+fire_hydrant: https://polyhaven.com/a/fire_hydrant
+  diff_1k.jpg sha256=a3d0b8b6fcd8a39c8d5067f8ef95e3290053131887398f89baf57c1f8d24ab45 size=570746
+  fire_hydrant.bin sha256=a3c7ed023bc4aff190902764326e7f83ae1a108f6bac2a1b637c38a8e03eb516 size=1928772
+  fire_hydrant.gltf sha256=aaca81b2904e6e5f1fb10a854c7b9a921232624387d1f8757b5c6bdaedcd9eb0 size=20926
+  note: glTF 1k converted to OBJ (texture-average material colors),
+        stored OBJ is a vertex-cluster decimation (~2500 tris) of that conversion.
+power_box_01: https://polyhaven.com/a/power_box_01
+  diff_1k.jpg sha256=845c425ebc0ded263a7d49909e2c26710dd6160da11c0ca44aebd723f4f6f168 size=490782
+  power_box_01.bin sha256=b46efdf668ec2d4e04ff51604b5f1486caf20df632f442aab62601718058db05 size=782096
+  power_box_01.gltf sha256=edb54e68fb1229e9f59906459d782c2ddc576f6bd1141cf09ad864f48d7cb93b size=4417
+  note: glTF 1k converted to OBJ (texture-average material colors),
+        stored OBJ is a vertex-cluster decimation (~2500 tris) of that conversion.
+
+== Honest substitution / processing notes ==
+- No CC0 mailbox or gas-pump model was found in the checked Kenney kits,
+  Poly Haven catalogue or accessible Quaternius mirrors. Village props therefore
+  use real CC0 substitutes: MESH_STREET_SIGN (city-kit-roads road-sign-street),
+  MESH_BARRIER (city-kit-roads construction-barrier), MESH_CONE (car-kit cone),
+  MESH_UTILITY_BOX (Poly Haven power_box_01).
+- Poly Haven street_lamp_02 turned out to be a wall bracket lamp; replaced by
+  street_lamp_01 (free-standing street lamp).
+- Poly Haven fire_hydrant source mesh contains TWO hydrants side by side;
+  the converter keeps the x<0 instance (keep-neg-x).
+- MESH_CHAR_TORSO_HEAD / MESH_CHAR_ARM / MESH_CHAR_LEG are group splits
+  (torso+head, arm-left, leg-left) of Kenney blocky-characters character-a.
+- MESH_CHAR_FULL is Kenney mini-characters-1 character-male-a.
+
+== Stored source files (models-cc0/) with sha256 ==
+car-kit/cone.mtl  sha256=45a6736aa344a0c7e286b9c43c6a48f25b6a2f78d8c5949e430c3b4a93b4e060 size=98
+car-kit/cone.obj  sha256=45ad8ba7a3abe4268f3a5b8bd92e1a86427d52cdb9fef15caeeb67c319f8d620 size=15074
+car-kit/hatchback-sports.mtl  sha256=45a6736aa344a0c7e286b9c43c6a48f25b6a2f78d8c5949e430c3b4a93b4e060 size=98
+car-kit/hatchback-sports.obj  sha256=5fc6d0adc2193fe3eef12a6cce4a665deae322edc74f4ffef76cbc0a617cdfd9 size=124224
+car-kit/police.mtl  sha256=45a6736aa344a0c7e286b9c43c6a48f25b6a2f78d8c5949e430c3b4a93b4e060 size=98
+car-kit/police.obj  sha256=02fbebfdb7e6f8892bc9f137972482ae6eb5d44d4f84bba7fd34fae2f51479e3 size=136650
+car-kit/sedan.mtl  sha256=45a6736aa344a0c7e286b9c43c6a48f25b6a2f78d8c5949e430c3b4a93b4e060 size=98
+car-kit/sedan.obj  sha256=6c2f029d7110ffa3a572bd11a87275ae6732f701a58b8e5801fa11c75826381b size=118672
+car-kit/van.mtl  sha256=45a6736aa344a0c7e286b9c43c6a48f25b6a2f78d8c5949e430c3b4a93b4e060 size=98
+car-kit/van.obj  sha256=a61eecb17df24a1ae0dfc74f9a2890489af70a76b637ddc6b71906aee7ef6f0d size=122916
+car-kit/Textures/colormap.png  sha256=f3622a03a20c6696065cae9cbe391351be873508af190c2ebd1d420c055787a5 size=12371
+blocky-characters/character-a.mtl  sha256=526de61ac2166b20a72fdf2070ec6a53925d77978ae4c88df93e373ecb3cab06 size=100
+blocky-characters/character-a.obj  sha256=ed5d8652981c0004fd00582b35517a0bd02804eb7290e036aec2f4b7acf503d0 size=7328
+blocky-characters/Textures/texture-a.png  sha256=257e944c582ce7cda206fbd8ceb717be648f9721756baf377a36478c11c0059a size=20171
+city-kit-roads/construction-barrier.mtl  sha256=45a6736aa344a0c7e286b9c43c6a48f25b6a2f78d8c5949e430c3b4a93b4e060 size=98
+city-kit-roads/construction-barrier.obj  sha256=2abfd844589255c891710c08f51dc8e95882e63e336b0e78749e85f1f0bda2dd size=5567
+city-kit-roads/road-sign-street.mtl  sha256=45a6736aa344a0c7e286b9c43c6a48f25b6a2f78d8c5949e430c3b4a93b4e060 size=98
+city-kit-roads/road-sign-street.obj  sha256=fca8708c21c39f357b0f7424c8b2417b2b2e17d6c69f5599095e75fa5541690a size=13268
+city-kit-roads/Textures/colormap.png  sha256=a48e2962661ae44368ffddf3054f80ed8491d082b757dcc3011184cd9a98b185 size=11428
+nature-kit/plant_bushDetailed.mtl  sha256=b186368ad09ddb6673f90f63c45ecac3f793b36fe14f96bd62e6d44922e7e874 size=88
+nature-kit/plant_bushDetailed.obj  sha256=f657029e99a52f6933389c8d445699d352102990af574cfe190f4ec746de0b7d size=9383
+nature-kit/rock_smallA.mtl  sha256=86d10214ce28199e4134d718b5df04356f295c63705435369565dcbd003c8971 size=137
+nature-kit/rock_smallA.obj  sha256=d2f74c6f2b8f4c49c875644e3e7ee95d2dced6c75feef14ee6547e4ca0c8fbd9 size=1646
+nature-kit/tree_oak.mtl  sha256=0d90ca9c9ac521fcc0a0889ac1aca36f6e4b4ab6cd6975c337ecaf764f08e2e7 size=147
+nature-kit/tree_oak.obj  sha256=1a1dba69f49a454492db2413110e0867dc6dc3d5fe412d2499047625c93a3c06 size=18279
+nature-kit/tree_pineTallA.mtl  sha256=933a40d74e752aa7baf489cd76a1ca36c7fffe95f2c16410772c715c4e102ec6 size=144
+nature-kit/tree_pineTallA.obj  sha256=ed5ea05290032e9afa355203b4ebe44bf81a85fa5aedbb42c2d26a970a7af001 size=7471
+polyhaven/fire_hydrant.mtl  sha256=155a7d8f852faa3bfdb626439fe42e0cb3ade0003bf7c25ca824e6205fa01e1c size=35
+polyhaven/fire_hydrant.obj  sha256=347d0aaf3e29a2e6397d4231e40e8c8b7a99cadc48a19d77006a1205cd499710 size=61085
+polyhaven/power_box_01.mtl  sha256=2b74154aafe86657e1b39110c1aa023f3289ead73b1d8c7f006cabc1310fe394 size=35
+polyhaven/power_box_01.obj  sha256=e6e3d488db37c9c278a2aa395725d63d54620bd4ec903a2bdd9afacae3a672da size=66123
+polyhaven/street_lamp_01.mtl  sha256=91a1ab6f5424d318084846253fa0c410cbf5553ed2e3eca51e3ab8014a9b92c1 size=35
+polyhaven/street_lamp_01.obj  sha256=5f8bd49feb1f0a50be1b9b6b24dde513d770ca46e247f28d63df9b1289ca484c size=73590
+mini-characters/character-male-a.mtl  sha256=45a6736aa344a0c7e286b9c43c6a48f25b6a2f78d8c5949e430c3b4a93b4e060 size=98
+mini-characters/character-male-a.obj  sha256=de1d327c92fad3920a0e47cc3fc9516dd7bbcddf39d3006921a8ee8e216df1c8 size=58136
+mini-characters/Textures/colormap.png  sha256=3aba07b39c13e9fa9a02cba6246fdd9d711bb15702e00e10ad84595b25452f95 size=10852
+furniture-kit/bedSingle.mtl  sha256=c68f3b5128ae18ed9a1723a1363b1c56cbbb17ae12de246de26af761ec822fc0 size=466
+furniture-kit/bedSingle.obj  sha256=e93bf273166e0cbe5699cff5f95dd90da4c2c25d48931d92b1f9e077d60a9814 size=19691
+furniture-kit/bench.mtl  sha256=eb2bffff6262d9b032d9ae1de51467559b6a03da66cd68ac5ecd34ecd004c0c5 size=147
+furniture-kit/bench.obj  sha256=49b730f0a276ee02ed5478d653f54cf9a5ec4755f1e94986939ba047780ba255 size=14107
+furniture-kit/bookcaseOpen.mtl  sha256=eb2bffff6262d9b032d9ae1de51467559b6a03da66cd68ac5ecd34ecd004c0c5 size=147
+furniture-kit/bookcaseOpen.obj  sha256=c582b0306529553018eb5a9f58eef35c7383e566a0613d32dea41612cfaded8c size=25668
+furniture-kit/cardboardBoxClosed.mtl  sha256=aeb33dfccdf381881fd065ef5724709610fe7748f818090a755b4eb46002a952 size=256
+furniture-kit/cardboardBoxClosed.obj  sha256=f1d344f2433406fe9d3f54a927978dbfcf20b13ceb533155dc06965de28ef793 size=4676
+furniture-kit/chair.mtl  sha256=eb2bffff6262d9b032d9ae1de51467559b6a03da66cd68ac5ecd34ecd004c0c5 size=147
+furniture-kit/chair.obj  sha256=73b0cc678606b37302bfb66192a007855ce9a7826f8824e04e75f8a413a82f02 size=13851
+furniture-kit/computerScreen.mtl  sha256=8ef639de4b20b15181d963ec50d47c100d29b056bf5e56e06d394dd92b93d939 size=262
+furniture-kit/computerScreen.obj  sha256=848ae85155d913cb84b6289d7d169b6c172f3954e48a9d77eb783dcca279baf2 size=8220
+furniture-kit/desk.mtl  sha256=5e5596841db7ef51c29d073c80e432ccca5240d0fc966255a0cb1fbcec3f6dc0 size=257
+furniture-kit/desk.obj  sha256=5591258c26d1311a99ddb7b73e1e9ca48492afa102757d51fd9b3686e3fbff7e size=17411
+furniture-kit/kitchenFridge.mtl  sha256=884fa6eb76dcec0503a248a1f02d91f1d658c52ec944d90de4842e397c2ea1fa size=486
+furniture-kit/kitchenFridge.obj  sha256=248f16c8dc188925a8c92029bb2f88a10d2e2e35af5fdfdbb91c59e3bb9dea0f size=16920
+furniture-kit/kitchenSink.mtl  sha256=4d94f3ded3a98a7a607e8280a34af0ce2f3d31431d2475ea5e10c5e5dd7c9fd0 size=687
+furniture-kit/kitchenSink.obj  sha256=26721edf3f58ace82a6301150f8719818ff6b29b5a026dcfe8e8b56598eaf860 size=31279
+furniture-kit/kitchenStove.mtl  sha256=356614b9a12b5024d661136358ace56ace70f1cefa9d27cdf2077716d3ad2dc4 size=579
+furniture-kit/kitchenStove.obj  sha256=4aa86c3d38159c8a62b31de12ef6ba867b03b7aafae4f3984b1f078ac6cc8323 size=83952
+furniture-kit/lampRoundFloor.mtl  sha256=21b423cdc4acadf5e6b60e31105c2da6e2bded3c02f0ae94a62c389c91a9fb88 size=249
+furniture-kit/lampRoundFloor.obj  sha256=65b7be5588a17293cbb4f59773e71cf860106022e0fc2c63be73bdfe38c63a86 size=8594
+furniture-kit/pottedPlant.mtl  sha256=a0b3de40d67b0a085f9fd94d45ae357ba6196f84e48fe08a67fdc43b64319211 size=366
+furniture-kit/pottedPlant.obj  sha256=839e75290814756dee97e479fa462a7477cecda06db0707a520dc0f29130fc02 size=6062
+furniture-kit/shower.mtl  sha256=dc57ab63d0e89e52d78581f2a96703240ee7af209c83e77538f8bd15f070c1de size=470
+furniture-kit/shower.obj  sha256=236f9fc2d037bd2d011130d3ef637fde2f9ea6466da794c00e5156715355dddb size=72396
+furniture-kit/table.mtl  sha256=eb2bffff6262d9b032d9ae1de51467559b6a03da66cd68ac5ecd34ecd004c0c5 size=147
+furniture-kit/table.obj  sha256=e4983d4bcfcecbb462116e1cee9762803be64293b6c9b41147d1234a11d11487 size=11756
+furniture-kit/toilet.mtl  sha256=fad9c63320e5f1646b355542414f6a105e68c216755a26f7962b2c5f1384fd14 size=458
+furniture-kit/toilet.obj  sha256=c4f8a6549289cef202a011d4b2a46ddae87013e609822f432d52a2030416efd6 size=27915
+furniture-kit/trashcan.mtl  sha256=70cfdfd3c651f8ebcabbe86910f00c5775c8e3505094995953c653528f77b8de size=262
+furniture-kit/trashcan.obj  sha256=b00a05f4d60d77cf133bedfd1ffdc6e22ae30272ed9b907825317ad5fc4960a4 size=7316
+city-kit-suburban/building-type-a.mtl  sha256=45a6736aa344a0c7e286b9c43c6a48f25b6a2f78d8c5949e430c3b4a93b4e060 size=98
+city-kit-suburban/building-type-a.obj  sha256=7027f546fbe1568c014c97d52d8ce49f41e34b5120fde12ddc4843a6be531c0d size=101841
+city-kit-suburban/building-type-b.mtl  sha256=45a6736aa344a0c7e286b9c43c6a48f25b6a2f78d8c5949e430c3b4a93b4e060 size=98
+city-kit-suburban/building-type-b.obj  sha256=67a76857e80c1121d0d5af1d4a186bb86c99b53b56cf644df287d6510486fd47 size=158639
+city-kit-suburban/Textures/colormap.png  sha256=9b5de86078c25ef02351a80d35ff3c978693a1044565b73eedd9ae9b5b80665d size=11784

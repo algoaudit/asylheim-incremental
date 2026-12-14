@@ -27,6 +27,9 @@ GET  /api/textures -> CC0-Texturen in textures-cc0/ (nur *.png oben)
 GET  /api/texture?name=... -> eine CC0-Textur (strikt geprueft)
 GET  /api/lua-config -> CFG + MISSIONEN aus scripts.lua geparst
 POST /api/lua-config -> Werte chirurgisch in scripts.lua zurueck (Backup)
+GET  /api/assets-catalog -> 3D-Modelle, Schilder und v2-CC0-Texturen
+                     live aus den eingebetteten Dateien und
+                     textures-cc0/ gelesen (nur lesend)
 POST /api/studio/build -> fester Build (all|iso), Single-Flight, sonst 409
 GET  /api/studio/build-status -> Laufstand + Log der letzten Build-Runde
 Start:  python3 gui_server.py   (Port 4174, env GUI_PORT)
@@ -94,6 +97,10 @@ DOWNLOAD_KIND_BY_FILE = {v[0].name: k for k, v in DOWNLOADS.items()}
 VILLAGE_HEADER_FILE = POC / "village_data.h"
 TEX_DIR = POC / "textures-cc0"
 LUA_FILE = POC / "scripts.lua"
+# Eingebettete Spielinhalte fuer den Asset-Katalog (nur gelesen).
+MESHES_FILE = POC / "meshes_embedded.h"
+SIGNS_FILE = POC / "signs_embedded.h"
+TEXTURES_V2_FILE = POC / "textures_embedded_v2.h"
 STUDIO_BACKUP_DIR = Path("/tmp/gui-studio-backups")
 BUILD_SCRIPTS_ALL = ["build.sh", "make_iso.sh", "make_chd.sh"]
 BUILD_SCRIPTS_ISO = ["make_iso.sh", "make_chd.sh"]
@@ -604,6 +611,204 @@ def textures_info():
             "zeit_utc": _iso(time.time())}
 
 
+# ---------------- Studio: Asset-Katalog (nur lesend) ----------------
+# Anzeige-Namen und Gruppen zu den Kennungen aus den Dateien. Anzahl,
+# Dreiecke, Ecken, UVs und Vorschau-Dateien kommen bei jedem Abruf
+# frisch aus den eingebetteten Dateien und aus textures-cc0/.
+MESH_NAMEN = {
+    "MESH_CAR_SEDAN": "Limousine", "MESH_CAR_VAN": "Kleinbus (Heim-Bulli)",
+    "MESH_CAR_POLICE": "Polizeiwagen", "MESH_CAR_HATCH": "Kleinwagen",
+    "MESH_TREE_OAK": "Eiche", "MESH_TREE_PINE": "Kiefer",
+    "MESH_BUSH": "Busch", "MESH_ROCK": "Felsblock",
+    "MESH_CHAR_FULL": "Figur komplett",
+    "MESH_CHAR_TORSO_HEAD": "Figur Oberkoerper und Kopf",
+    "MESH_CHAR_ARM": "Figur Arm", "MESH_CHAR_LEG": "Figur Bein",
+    "MESH_BED": "Bett", "MESH_DESK": "Schreibtisch", "MESH_CHAIR": "Stuhl",
+    "MESH_COMPUTER": "Computer", "MESH_STOVE": "Herd",
+    "MESH_FRIDGE": "Kuehlschrank", "MESH_SINK": "Waschbecken",
+    "MESH_SHOWER": "Dusche", "MESH_TOILET": "WC", "MESH_SHELF": "Regal",
+    "MESH_BENCH": "Bank", "MESH_TABLE": "Tisch", "MESH_CRATE": "Kiste",
+    "MESH_POT": "Topf", "MESH_TRASH_BIN": "Muelltonne",
+    "MESH_LAMP_FLOOR": "Stehlampe", "MESH_STREET_LAMP": "Strassenlaterne",
+    "MESH_HYDRANT": "Hydrant", "MESH_STREET_SIGN": "Strassenschild",
+    "MESH_CONE": "Leitkegel", "MESH_HOUSE_A": "Haus A",
+    "MESH_HOUSE_B": "Haus B", "MESH_BARRIER": "Absperrung",
+    "MESH_UTILITY_BOX": "Verteilerkasten",
+}
+MESH_GRUPPEN = (
+    ("Fahrzeuge", ("MESH_CAR_SEDAN", "MESH_CAR_VAN", "MESH_CAR_POLICE",
+                   "MESH_CAR_HATCH")),
+    ("Natur", ("MESH_TREE_OAK", "MESH_TREE_PINE", "MESH_BUSH", "MESH_ROCK")),
+    ("Figuren", ("MESH_CHAR_FULL", "MESH_CHAR_TORSO_HEAD", "MESH_CHAR_ARM",
+                 "MESH_CHAR_LEG")),
+    ("Heim", ("MESH_BED", "MESH_DESK", "MESH_CHAIR", "MESH_COMPUTER",
+              "MESH_STOVE", "MESH_FRIDGE", "MESH_SINK", "MESH_SHOWER",
+              "MESH_TOILET", "MESH_SHELF", "MESH_BENCH", "MESH_TABLE",
+              "MESH_CRATE", "MESH_POT", "MESH_TRASH_BIN", "MESH_LAMP_FLOOR")),
+    ("Dorf", ("MESH_STREET_LAMP", "MESH_HYDRANT", "MESH_STREET_SIGN",
+              "MESH_CONE", "MESH_HOUSE_A", "MESH_HOUSE_B", "MESH_BARRIER",
+              "MESH_UTILITY_BOX")),
+)
+MESH_GRUPPE_VON = {k: g for g, ks in MESH_GRUPPEN for k in ks}
+# Slot (TEX_*) -> CC0-Bildname ohne Endung in textures-cc0/ (Reihenfolge
+# wie im Kopfkommentar von textures_embedded_v2.h).
+TEXTUR_V2_ASSET = {
+    "TEX_STONE": "square_cobblestone", "TEX_PLASTER": "painted_plaster_wall",
+    "TEX_ASPHALT": "asphalt_01", "TEX_WOOD": "oak_wood_planks",
+    "TEX_ROOF": "clay_roof_tiles_02", "TEX_BRICK": "red_brick",
+    "TEX_GRASS": "sparse_grass", "TEX_FLOOR_TILE": "interior_tiles",
+    "TEX_HEDGE": "forest_leaves_03", "TEX_METAL": "corrugated_iron",
+}
+TEXTUR_V2_NAMEN = {
+    "TEX_STONE": "Kopfsteinpflaster", "TEX_PLASTER": "Putz",
+    "TEX_ASPHALT": "Asphalt", "TEX_WOOD": "Bretter",
+    "TEX_ROOF": "Dachziegel", "TEX_BRICK": "Ziegel", "TEX_GRASS": "Gras",
+    "TEX_FLOOR_TILE": "Innenraum-Fliesen", "TEX_HEDGE": "Hecke und Laub",
+    "TEX_METAL": "Wellblech",
+}
+
+
+def _header_block(text, marker):
+    """Text zwischen dem ersten '{' nach marker und dem naechsten '};'."""
+    start = text.index(marker)
+    start = text.index("{", start)
+    ende = text.index("};", start)
+    return text[start:ende]
+
+
+def _parse_meshes_catalog():
+    text = MESHES_FILE.read_text(encoding="utf-8", errors="replace")
+    kennungen = {}
+    for m in re.finditer(r"\b(MESH_\w+)\s*=\s*(\d+)", text):
+        if m.group(1) != "MESH_COUNT":
+            kennungen[int(m.group(2))] = m.group(1)
+    werte = [int(x) for x in re.findall(
+        r"-?\d+", _header_block(text, "g_ps2MeshVerts"))]
+    verts = [werte[i:i + 3] for i in range(0, len(werte) - 2, 3)]
+    defs = {}
+    for m in re.finditer(
+            r"\{\s*(-?\d+)\s*,\s*(-?\d+)\s*,\s*(-?\d+)\s*,\s*(-?\d+)\s*,"
+            r"\s*([\d.]+)f?\s*,\s*([\d.]+)f?\s*\}",
+            _header_block(text, "g_ps2Meshes")):
+        defs[len(defs)] = m
+    modelle = []
+    for index in sorted(kennungen):
+        m = defs.get(index)
+        if m is None:
+            continue
+        v_off, v_count = int(m.group(1)), int(m.group(2))
+        t_count = int(m.group(4))
+        teil = verts[v_off:v_off + v_count]
+        if teil:
+            masse = {achse: round((max(v[i] for v in teil)
+                                   - min(v[i] for v in teil)) / 1000.0, 3)
+                     for i, achse in enumerate(("x", "y", "z"))}
+        else:
+            masse = {"x": 0, "y": 0, "z": 0}
+        kennung = kennungen[index]
+        modelle.append({
+            "index": index, "kennung": kennung,
+            "name": MESH_NAMEN.get(kennung, kennung),
+            "gruppe": MESH_GRUPPE_VON.get(kennung, "Dorf"),
+            "dreiecke": t_count, "ecken": v_count,
+            "masse_m": masse,
+            "radius_m": float(m.group(5)),
+            "halbe_hoehe_m": float(m.group(6)),
+        })
+    return modelle
+
+
+def _parse_signs_catalog():
+    text = SIGNS_FILE.read_text(encoding="utf-8", errors="replace")
+    eintraege = {}
+    for m in re.finditer(r"\b(SIGN_\w+)\s*=\s*(\d+)\s*,"
+                         r"\s*//\s*([^\r\n]+)", text):
+        if m.group(1) != "SIGN_COUNT":
+            eintraege[int(m.group(2))] = (m.group(1), m.group(3).strip())
+    uvs = [[float(x) for x in m.groups()] for m in re.finditer(
+        r"\{\s*([\d.]+)f?\s*,\s*([\d.]+)f?\s*,\s*([\d.]+)f?\s*,"
+        r"\s*([\d.]+)f?\s*\}", _header_block(text, "kSignUv["))]
+    schilder = []
+    for index in sorted(eintraege):
+        kennung, schrift = eintraege[index]
+        schilder.append({
+            "index": index, "kennung": kennung, "text": schrift,
+            "uv": uvs[index] if index < len(uvs) else None,
+        })
+    return schilder
+
+
+def _parse_textures_v2_catalog():
+    text = TEXTURES_V2_FILE.read_text(encoding="utf-8", errors="replace")
+    kopf = text.split("kCc0Pal", 1)[0]
+    slots = {}
+    for m in re.finditer(r"\b(\d+)\s+(TEX_\w+)\b", kopf):
+        slots.setdefault(int(m.group(1)), m.group(2))
+    namen = _texture_name_set()
+    out = []
+    for index in sorted(slots):
+        slot = slots[index]
+        asset = TEXTUR_V2_ASSET.get(slot, "")
+        datei = f"{asset}_256.png" if asset and f"{asset}_256.png" in namen else None
+        bytes_ = None
+        if datei:
+            try:
+                bytes_ = (TEX_DIR / datei).stat().st_size
+            except Exception:
+                bytes_ = None
+        out.append({
+            "index": index, "slot": slot,
+            "name": TEXTUR_V2_NAMEN.get(slot, slot),
+            "asset": asset, "datei": datei,
+            "url": "/api/texture?name=" + datei if datei else None,
+            "bytes": bytes_,
+        })
+    return out
+
+
+def _quellen_info(path):
+    try:
+        st = path.stat()
+        return {"datei": path.name, "bytes": st.st_size,
+                "stand": _iso(st.st_mtime)}
+    except Exception:
+        return {"datei": path.name, "bytes": None, "stand": None}
+
+
+def assets_catalog():
+    """Modelle, Schilder und v2-Texturen frisch aus den Dateien lesen."""
+    modelle = _parse_meshes_catalog()
+    schilder = _parse_signs_catalog()
+    texturen_v2 = _parse_textures_v2_catalog()
+    gruppen = {}
+    for modell in modelle:
+        gruppen[modell["gruppe"]] = gruppen.get(modell["gruppe"], 0) + 1
+    cc0 = textures_info()
+    return {
+        "ok": True,
+        "zeit_utc": _iso(time.time()),
+        "quellen": {
+            "modelle": _quellen_info(MESHES_FILE),
+            "schilder": _quellen_info(SIGNS_FILE),
+            "texturen_v2": _quellen_info(TEXTURES_V2_FILE),
+        },
+        "modelle_anzahl": len(modelle),
+        "modelle": modelle,
+        "gruppen": gruppen,
+        "schilder_anzahl": len(schilder),
+        "schilder": schilder,
+        "texturen_v2_anzahl": len(texturen_v2),
+        "texturen_v2": texturen_v2,
+        "texturen_cc0_anzahl": cc0["anzahl"],
+        "texturen_cc0": cc0["texturen"],
+        "hinweis": ("Live gelesen: Modelle aus meshes_embedded.h "
+                    "(Ecken, Dreiecke, Masse in Metern aus den Ecken), "
+                    "Schilder aus signs_embedded.h, v2-Texturen aus "
+                    "textures_embedded_v2.h mit Vorschau aus "
+                    "textures-cc0/."),
+    }
+
+
 # ---------------- Studio: Lua-Regeln (scripts.lua) ----------------
 # Bereichsgrenzen wie der Leser in main_ps2.cpp (luaCfgNum-Klemmen).
 LUA_SPEC = [
@@ -629,12 +834,22 @@ LUA_SPEC = [
      "Kaufpreis Essen Nahversorger (EUR)"),
     ("dorf_sprit", "int", 0, 100000, "handel",
      "Kaufpreis Sprit Tankstelle (EUR)"),
-    ("dorf_liefer_werk", "int", 0, 100000, "handel",
-     "Lieferbelohnung Werkstatt (EUR)"),
+    ("dorf_liefer_reinigung", "int", 0, 100000, "handel",
+     "Lieferbelohnung Reinigung (EUR)"),
+    ("dorf_liefer_werkzeug", "int", 0, 100000, "handel",
+     "Lieferbelohnung Werkzeug (EUR)"),
     ("dorf_liefer_kueche", "int", 0, 100000, "handel",
      "Lieferbelohnung Küche (EUR)"),
     ("dorf_liefer_fahrzeug", "int", 0, 100000, "handel",
      "Lieferbelohnung Fahrzeug (EUR)"),
+    ("upgrade_betten", "int", 0, 100000, "upgrades",
+     "Upgrade Betten-Ausbau (EUR)"),
+    ("upgrade_tempo", "int", 0, 100000, "upgrades",
+     "Upgrade Arbeitstempo (EUR)"),
+    ("upgrade_bot", "int", 0, 100000, "upgrades",
+     "Upgrade Betreuer-Bot (EUR)"),
+    ("upgrade_qualitaet", "int", 0, 100000, "upgrades",
+     "Upgrade Qualität (EUR)"),
     ("synagoge_belohnung_geld", "int", 0, 100000, "synagoge",
      "Synagoge vertreiben: Geld (EUR)"),
     ("synagoge_belohnung_ruf", "int", 0, 1000, "synagoge",
@@ -649,11 +864,13 @@ LUA_SPEC = [
      "Telefon-Wiederholung (Sekunden)"),
 ]
 LUA_KATEGORIEN = [("steuer", "Steuer & Geld"), ("handel", "Dorf-Handel & Margen"),
-                  ("synagoge", "Synagoge & Events")]
+                  ("synagoge", "Synagoge & Events"),
+                  ("upgrades", "Upgrades an Werkbank & Anmeldung")]
 LUA_SPEC_BY_KEY = {e[0]: e for e in LUA_SPEC}
 
 
-def _lua_block(text, name):
+def _lua_block_span(text, name):
+    """Start- und Endindex der Tabelle `name = { ... }` (Klammerzaehlung)."""
     m = re.search(r"\b" + re.escape(name) + r"\s*=\s*\{", text)
     if not m:
         return None
@@ -664,8 +881,44 @@ def _lua_block(text, name):
         elif text[i] == "}":
             depth -= 1
             if depth == 0:
-                return text[m.start():i + 1]
+                return m.start(), i + 1
     return None
+
+
+def _lua_block(text, name):
+    span = _lua_block_span(text, name)
+    if span is None:
+        return None
+    return text[span[0]:span[1]]
+
+
+def _parse_missionen(text, fehler):
+    """Alle Missionen der MISSIONEN-Tabelle in Reihenfolge der Datei.
+
+    Pro Eintrag werden id und titel getrennt gelesen, damit Anzahl
+    (6, 10 oder mehr) und genaue Feldlage im Eintrag keine Rolle
+    spielen. Unvollstaendige Eintraege landen als Fehlerhinweis in
+    `fehler`, statt still zu verschwinden."""
+    span = _lua_block_span(text, "MISSIONEN")
+    if span is None:
+        fehler.append("MISSIONEN-Tabelle fehlt")
+        return []
+    block = text[span[0]:span[1]]
+    missionen = []
+    for eintrag in re.finditer(r"\{[^{}]*\}", block):
+        roh = eintrag.group(0)
+        idm = re.search(r'\bid\s*=\s*"([^"]+)"', roh)
+        titelm = re.search(r'\btitel\s*=\s*"([^"]*)"', roh)
+        if not idm or not titelm:
+            fehler.append("Missionen: Eintrag ohne id/titel "
+                          "uebersprungen")
+            continue
+        missionen.append({"id": idm.group(1), "titel": titelm.group(1)})
+    id_anzahl = len(re.findall(r'\bid\s*=\s*"[^"]+"', block))
+    if id_anzahl != len(missionen):
+        fehler.append("Missionen: Eintraege konnten nicht "
+                      "vollstaendig gelesen werden")
+    return missionen
 
 
 def parse_lua(text):
@@ -686,10 +939,7 @@ def parse_lua(text):
             cfg[key] = roh == "true"
         else:
             cfg[key] = int(float(roh)) if "." not in roh else float(roh)
-    miss_block = _lua_block(text, "MISSIONEN") or ""
-    missionen = [{"id": mid, "titel": titel} for mid, titel
-                 in re.findall(r'\{\s*id\s*=\s*"([^"]+)"\s*,\s*titel\s*=\s*'
-                               r'"([^"]*)"\s*\}', miss_block)]
+    missionen = _parse_missionen(text, fehler)
     return cfg, missionen, fehler
 
 
@@ -704,14 +954,17 @@ def lua_config_info():
                        "max": e[3], "kategorie": e[4], "label": e[5]}
                 for e in LUA_SPEC},
         "marginen_hinweise": [
-            {"kauf": "dorf_reinigung", "lieferung": "dorf_liefer_werk",
-             "label": "Reinigung (Baumarkt) → Lieferung Werkstatt"},
+            {"kauf": "dorf_reinigung", "lieferung": "dorf_liefer_reinigung",
+             "label": "Reinigung (Baumarkt) → Lieferung Reinigung"},
+            {"kauf": "dorf_werkzeug", "lieferung": "dorf_liefer_werkzeug",
+             "label": "Werkzeug (Baumarkt) → Lieferung Werkzeug"},
             {"kauf": "dorf_essen", "lieferung": "dorf_liefer_kueche",
              "label": "Essen (Nahversorger) → Lieferung Küche"},
             {"kauf": "dorf_sprit", "lieferung": "dorf_liefer_fahrzeug",
              "label": "Sprit (Tankstelle) → Lieferung Fahrzeug"},
         ],
         "missionen": missionen,
+        "missionen_anzahl": len(missionen),
         "kategorien": [{"id": k, "label": v} for k, v in LUA_KATEGORIEN],
         "fehler": fehler,
         "quelltext": text,
@@ -757,27 +1010,60 @@ def build_lua_text(text, cfg_neu, missionen_neu):
         titel = m.get("titel")
         if (not isinstance(titel, str) or not titel.strip()
                 or len(titel) > 80 or '"' in titel or "\\" in titel
-                or "\n" in titel or "\r" in titel):
+                or "\n" in titel or "\r" in titel
+                or "{" in titel or "}" in titel):
             raise ValueError(f"Mission {m['id']}: Titel ungueltig "
-                             "(1..80 Zeichen, kein Anführungszeichen).")
+                             "(1..80 Zeichen, kein Anführungszeichen, "
+                             "keine Klammern).")
+        if m["id"] in neu_by_id:
+            raise ValueError(f"Mission {m['id']}: Kennung doppelt "
+                             "gesendet.")
         neu_by_id[m["id"]] = titel.strip()
     if sorted(neu_by_id) != sorted(alt_ids):
         raise ValueError("Missionen: Kennungen muessen genau bleiben: "
                          + ", ".join(alt_ids) + ".")
     neu = text
+    # CFG-Werte nur innerhalb der CFG-Tabelle ersetzen, damit
+    # Kommentare und Funktionskoerper unveraendert bleiben.
+    cfg_span = _lua_block_span(neu, "CFG")
+    if cfg_span is None:
+        raise ValueError("CFG-Tabelle in scripts.lua nicht gefunden.")
+    cfg_block = neu[cfg_span[0]:cfg_span[1]]
     for key in LUA_SPEC_BY_KEY:
         token = _lua_wert_token(key, cfg_neu[key])
         pat = re.compile(r"(\b" + re.escape(key) + r"\s*=\s*)[^,\n}]+")
-        neu, n = pat.subn(lambda m: m.group(1) + token, neu, count=1)
+        cfg_block, n = pat.subn(lambda m: m.group(1) + token,
+                                cfg_block, count=1)
         if n != 1:
-            raise ValueError(f"{key}: Zuordnung in scripts.lua nicht gefunden.")
-    for mid in alt_ids:
-        pat = re.compile(r'(\{\s*id\s*=\s*"' + re.escape(mid) +
-                         r'"\s*,\s*titel\s*=\s*")[^"]*(")')
-        neu, n = pat.subn(lambda m: m.group(1) + neu_by_id[mid] + m.group(2),
-                          neu, count=1)
+            raise ValueError(f"{key}: Zuordnung in scripts.lua "
+                             "nicht gefunden.")
+    neu = neu[:cfg_span[0]] + cfg_block + neu[cfg_span[1]:]
+    # Missionstitel nur innerhalb ihres Eintrags ersetzen. So bleibt
+    # die Eintragsform (Leerzeichen, Feldlage, Reihenfolge) erhalten,
+    # egal wie viele Missionen die Tabelle enthaelt.
+    miss_span = _lua_block_span(neu, "MISSIONEN")
+    if miss_span is None:
+        raise ValueError("MISSIONEN-Tabelle in scripts.lua nicht "
+                         "gefunden.")
+
+    def _titel_ersetzen(eintrag):
+        roh = eintrag.group(0)
+        idm = re.search(r'\bid\s*=\s*"([^"]+)"', roh)
+        if not idm or idm.group(1) not in neu_by_id:
+            return roh
+        mid = idm.group(1)
+        neu_roh, n = re.subn(
+            r'(\btitel\s*=\s*")[^"]*(")',
+            lambda m: m.group(1) + neu_by_id[mid] + m.group(2),
+            roh, count=1)
         if n != 1:
-            raise ValueError(f"Mission {mid}: Eintrag in scripts.lua nicht gefunden.")
+            raise ValueError(f"Mission {mid}: Titel in scripts.lua "
+                             "nicht gefunden.")
+        return neu_roh
+
+    miss_block_neu = re.sub(r"\{[^{}]*\}", _titel_ersetzen,
+                            neu[miss_span[0]:miss_span[1]])
+    neu = neu[:miss_span[0]] + miss_block_neu + neu[miss_span[1]:]
     # Selbstprobe: Der neue Text muss exakt die gewollten Werte ergeben.
     cfg_probe, missionen_probe, fehler = parse_lua(neu)
     if fehler:
@@ -791,6 +1077,9 @@ def build_lua_text(text, cfg_neu, missionen_neu):
             ok = ist is not None and float(ist) == float(soll)
         if not ok:
             raise ValueError(f"Selbstprobe fehlgeschlagen bei {key}.")
+    if len(missionen_probe) != len(alt_ids):
+        raise ValueError("Selbstprobe fehlgeschlagen bei der "
+                         "Missionen-Anzahl.")
     for m in missionen_probe:
         if neu_by_id.get(m["id"]) != m["titel"]:
             raise ValueError(f"Selbstprobe fehlgeschlagen bei Mission {m['id']}.")
@@ -1552,6 +1841,13 @@ class Handler(BaseHTTPRequestHandler):
         if route == "/api/lua-config":
             try:
                 self.send_body(200, json.dumps(lua_config_info(), indent=2,
+                                               ensure_ascii=False))
+            except Exception as e:
+                self.send_body(500, json.dumps({"ok": False, "error": str(e)}))
+            return
+        if route == "/api/assets-catalog":
+            try:
+                self.send_body(200, json.dumps(assets_catalog(), indent=2,
                                                ensure_ascii=False))
             except Exception as e:
                 self.send_body(500, json.dumps({"ok": False, "error": str(e)}))

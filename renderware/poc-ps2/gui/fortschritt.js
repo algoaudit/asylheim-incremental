@@ -428,6 +428,17 @@ function ladeSystem() {
     renderSystem(d, rendererText);
   }).catch(() => { /* System-Karten behalten den letzten Stand */ });
 }
+function ladeMissionen() {
+  const el = $("missionenAnzahl");
+  if (!el) return;
+  fetch("/api/lua-config").then((r) => {
+    if (!r.ok) throw new Error("HTTP " + r.status);
+    return r.json();
+  }).then((d) => {
+    const n = Array.isArray(d.missionen) ? d.missionen.length : 0;
+    el.textContent = zahl(n);
+  }).catch(() => { el.textContent = "–"; });
+}
 
 // ---------------- Live-Bühne: HLS-Video oder Einzelbild ----------------
 // Echter Live-Strom als Video, sobald der Server Modus "hls" meldet.
@@ -707,6 +718,7 @@ ladeSzene();
 ladeDashboard();
 ladeSystem();
 ladeStatus();
+ladeMissionen();
 zeige(0);
 tickUhr();
 tickPill();

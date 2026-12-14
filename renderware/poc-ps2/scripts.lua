@@ -43,7 +43,7 @@ CFG = {
   telefon_wiederholung = 75,
 }
 
--- Sechs spielbare Missionen (C++ trackt den Abschluss und zahlt die
+-- Zehn spielbare Missionen (C++ trackt den Abschluss und zahlt die
 -- Belohnung; diese Liste ist die Anzeige- und Doku-Quelle):
 --   tageskreis: einen vollen Tageskreis (6 Stationen) schaffen
 --   betreuer:   ersten Betreuer einstellen
@@ -51,6 +51,10 @@ CFG = {
 --   steuer:     erste Steuerwoche bestehen (Pruefung bestaetigen)
 --   upgrade:    erstes Upgrade kaufen
 --   synagoge:   Synagoge ohne Gewalt sichern (Eindringlinge vertreiben)
+--   kredit:     Bankkredit vollstaendig tilgen (START bezahlt)
+--   betten:     Betten-Ausbau kaufen, LEYLA zieht ein
+--   steuer2:    zweite Steuerwoche fehlerfrei abschliessen
+--   legende:    Rang HESEPE-LEGENDE erreichen (Umsatz/Missionen/Ruf)
 MISSIONEN = {
   { id = "tageskreis", titel = "Tageskreis schaffen" },
   { id = "betreuer",   titel = "Ersten Betreuer einstellen" },
@@ -58,6 +62,10 @@ MISSIONEN = {
   { id = "steuer",     titel = "Steuerwoche bestehen" },
   { id = "upgrade",    titel = "Erstes Upgrade kaufen" },
   { id = "synagoge",   titel = "Synagoge ohne Gewalt sichern" },
+  { id = "kredit",     titel = "Bankkredit tilgen" },
+  { id = "betten",     titel = "Betten-Ausbau: Bewohner zieht ein" },
+  { id = "steuer2",    titel = "Zweite Steuerwoche sauber" },
+  { id = "legende",    titel = "Rang HESEPE-LEGENDE erreichen" },
 }
 
 local wochen = 0
@@ -66,6 +74,10 @@ local kredite = 0
 local dorf_kaeufe = 0
 local dorf_lieferungen = 0
 local missionen_geschafft = 0
+local rang = 0
+local hup_e = 0
+local fussgaenger_tips = 0
+local einzeiler = 0
 
 function on_event(name, a, b)
   if name == "boot" then
@@ -107,6 +119,22 @@ function on_event(name, a, b)
     spiel_log("Lua: Upgrade Nr. " .. tostring(a) .. " jetzt Stufe " .. tostring(b))
   elseif name == "mission_done" then
     missionen_geschafft = missionen_geschafft + 1
-    spiel_log("Lua: Mission Nr. " .. tostring(a) .. " geschafft (" .. tostring(b) .. "/6)")
+    spiel_log("Lua: Mission Nr. " .. tostring(a) .. " geschafft (" .. tostring(b) .. "/10)")
+  elseif name == "rank_up" then
+    rang = a
+    spiel_log("Lua: Rang-Aufstieg auf Stufe " .. tostring(a) .. ", Punkte " .. tostring(b))
+  elseif name == "resident_join" then
+    einzeiler = einzeiler + 1
+    spiel_log("Lua: Neuer Bewohner eingezogen (Nr. " .. tostring(einzeiler) .. "), Bewohner gesamt " .. tostring(b))
+  elseif name == "walker_talk" then
+    fussgaenger_tips = fussgaenger_tips + 1
+    spiel_log("Lua: Dorf-Tipp von Fussgaenger " .. tostring(a) .. " (Tipp Nr. " .. tostring(fussgaenger_tips) .. ")")
+  elseif name == "traffic_honk" then
+    hup_e = hup_e + 1
+    spiel_log("Lua: Auto " .. tostring(a) .. " hupt bei x=" .. tostring(b) .. " (Hup Nr. " .. tostring(hup_e) .. ")")
+  elseif name == "camera_toggle" then
+    spiel_log("Lua: Kamera gewechselt, 3rd-Person " .. tostring(a))
+  elseif name == "pause_open" then
+    spiel_log("Lua: Pause-Uebersicht offen, Rang " .. tostring(a) .. ", Umsatz " .. tostring(b))
   end
 end

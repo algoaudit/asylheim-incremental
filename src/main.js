@@ -211,6 +211,8 @@ function buySkill(id) {
   updateHUD();
 }
 function renderSkills() {
+  const headPoints = $('skillHeadPoints');
+  if (headPoints) headPoints.textContent = S.skillPoints > 0 ? `${S.skillPoints} Punkte` : '';
   const box = $('skillRows');
   if (!box) return;
   box.textContent = '';
@@ -252,6 +254,8 @@ try {
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.outputColorSpace = THREE.SRGBColorSpace;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.08;
   container.appendChild(renderer.domElement);
   webglAvailable = true;
 } catch {
@@ -261,21 +265,96 @@ try {
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x9fb4a4);
-scene.fog = new THREE.Fog(0x9fb4a4, 45, 95);
+scene.fog = new THREE.Fog(0x9fb4a4, 55, 130);
 
-const camera = new THREE.PerspectiveCamera(68, window.innerWidth / window.innerHeight, 0.1, 200);
+const camera = new THREE.PerspectiveCamera(68, window.innerWidth / window.innerHeight, 0.1, 260);
 camera.position.set(0, 15, 12);
 
-scene.add(new THREE.HemisphereLight(0xfff6dd, 0x5a6650, 1.05));
-const sun = new THREE.DirectionalLight(0xffffff, 1.5);
+// Himmelskuppel mit weichem Verlauf und Sonnenglanz (gunstig, ein Draw-Call).
+const skyUniforms = {
+  topColor: { value: new THREE.Color(0x4a7fc9) },
+  bottomColor: { value: new THREE.Color(0xbcd9e8) },
+  sunDirection: { value: new THREE.Vector3(0.4, 0.7, 0.3) },
+  sunColor: { value: new THREE.Color(0xfff3dd) }
+};
+const skyDome = new THREE.Mesh(
+  new THREE.SphereGeometry(140, 24, 12),
+  new THREE.ShaderMaterial({
+    uniforms: skyUniforms,
+    side: THREE.BackSide,
+    depthWrite: false,
+    vertexShader: 'varying vec3 vPos; void main(){ vPos = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    fragmentShader: [
+      'uniform vec3 topColor; uniform vec3 bottomColor; uniform vec3 sunDirection; uniform vec3 sunColor;',
+      'varying vec3 vPos;',
+      'void main(){',
+      '  vec3 d = normalize(vPos);',
+      '  float h = pow(max(d.y, 0.0), 0.62);',
+      '  vec3 col = mix(bottomColor, topColor, h);',
+      '  float s = max(dot(d, normalize(sunDirection)), 0.0);',
+      '  col += sunColor * (pow(s, 220.0) * 0.9 + pow(s, 10.0) * 0.16);',
+      '  gl_FragColor = vec4(col, 1.0);',
+      '}'
+    ].join('\n')
+  })
+);
+skyDome.renderOrder = -1;
+scene.add(skyDome);
+
+const hemiLight = new THREE.HemisphereLight(0xfff6dd, 0x5a6650, 1.1);
+scene.add(hemiLight);
+const sun = new THREE.DirectionalLight(0xffffff, 1.55);
 sun.position.set(14, 22, 10);
 sun.castShadow = true;
-sun.shadow.mapSize.set(1024, 1024);
+sun.shadow.mapSize.set(2048, 2048);
 sun.shadow.camera.left = -22;
 sun.shadow.camera.right = 22;
 sun.shadow.camera.top = 22;
 sun.shadow.camera.bottom = -22;
+sun.shadow.bias = -0.0004;
+sun.shadow.normalBias = 0.02;
 scene.add(sun);
+scene.add(sun.target);
+
+// Sanfter Tagesverlauf: Helligkeit bleibt spielbar (Daemmerung statt Nacht).
+const DAY_PERIOD = 480;
+const DAY_PHASE = 0.16;
+const ATMO = {
+  dayTop: new THREE.Color(0x4a7fc9), dayHor: new THREE.Color(0xbcd9e8),
+  lowTop: new THREE.Color(0x6f7fb8), lowHor: new THREE.Color(0xf2c99b),
+  duskTop: new THREE.Color(0x49557c), duskHor: new THREE.Color(0xdd9d7c),
+  daySun: new THREE.Color(0xfff3dd), lowSun: new THREE.Color(0xffd9a3), duskSun: new THREE.Color(0xffb27a),
+  tmpA: new THREE.Color(), tmpB: new THREE.Color()
+};
+function updateAtmosphere() {
+  const phase = (DAY_PHASE + elapsedGlobal / DAY_PERIOD) % 1;
+  const ang = phase * Math.PI * 2;
+  const elev = Math.sin(ang);
+  const tDay = Math.max(0, Math.min(1, (elev - 0.08) / 0.45));
+  const sx = Math.cos(ang) * 26;
+  const sy = 7 + Math.max(0, elev) * 21;
+  const sz = 15 + Math.sin(ang * 0.9) * 7;
+  sun.position.set(sx, sy, sz);
+  skyUniforms.sunDirection.value.set(sx, sy, sz).normalize();
+  if (elev > 0.35) {
+    skyUniforms.topColor.value.lerpColors(ATMO.lowTop, ATMO.dayTop, tDay);
+    skyUniforms.bottomColor.value.lerpColors(ATMO.lowHor, ATMO.dayHor, tDay);
+    sun.color.lerpColors(ATMO.lowSun, ATMO.daySun, tDay);
+    sun.intensity = 1.25 + tDay * 0.4;
+    hemiLight.intensity = 0.95 + tDay * 0.22;
+  } else {
+    const tLow = Math.max(0, Math.min(1, (elev + 0.12) / 0.47));
+    skyUniforms.topColor.value.lerpColors(ATMO.duskTop, ATMO.lowTop, tLow);
+    skyUniforms.bottomColor.value.lerpColors(ATMO.duskHor, ATMO.lowHor, tLow);
+    sun.color.lerpColors(ATMO.duskSun, ATMO.lowSun, tLow);
+    skyUniforms.sunColor.value.copy(sun.color);
+    sun.intensity = 0.82 + tLow * 0.43;
+    hemiLight.intensity = 0.78 + tLow * 0.17;
+  }
+  if (elev > 0.35) skyUniforms.sunColor.value.copy(sun.color);
+  scene.fog.color.copy(skyUniforms.bottomColor.value);
+  scene.background.copy(skyUniforms.bottomColor.value);
+}
 
 const obstacles = [];
 function addObstacle(x, z, r) { obstacles.push({ x, z, r }); }
@@ -669,6 +748,88 @@ function toast(msg, kind = '') {
   window.setTimeout(() => { if (div.parentNode) div.remove(); }, 6000);
 }
 
+// Schwebendes Feedback am Spieler (z. B. "+45 €" nach der Beratung).
+const floaterVec = new THREE.Vector3();
+function spawnFloater(text, kind = 'info') {
+  let layer = $('floaterLayer');
+  if (!layer) {
+    layer = document.createElement('div');
+    layer.id = 'floaterLayer';
+    document.body.appendChild(layer);
+  }
+  while (layer.children.length >= 6) layer.removeChild(layer.firstChild);
+  const div = document.createElement('div');
+  div.className = `floater ${kind}`.trim();
+  div.textContent = text;
+  let xPct = 50;
+  let yPct = 42;
+  try {
+    floaterVec.set(player.position.x, FLOOR_Y + 2.3, player.position.z).project(camera);
+    if (floaterVec.z < 1) {
+      xPct = Math.max(8, Math.min(92, (floaterVec.x * 0.5 + 0.5) * 100));
+      yPct = Math.max(12, Math.min(80, (-floaterVec.y * 0.5 + 0.5) * 100));
+    }
+  } catch { /* Mitte als Fallback */ }
+  div.style.left = `${xPct}%`;
+  div.style.top = `${yPct}%`;
+  layer.appendChild(div);
+  window.setTimeout(() => { if (div.parentNode) div.remove(); }, 1900);
+}
+
+// Leise WebAudio-Klange mit Stummschalter (spaetestens nach erster Beruhrung).
+const SOUND_KEY = 'asylheim-sound-v1';
+let soundOn = true;
+try { soundOn = localStorage.getItem(SOUND_KEY) !== 'aus'; } catch { soundOn = true; }
+let audioCtx = null;
+function ensureAudio() {
+  if (audioCtx) {
+    if (audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
+    return audioCtx;
+  }
+  try {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return null;
+    audioCtx = new AC();
+    return audioCtx;
+  } catch {
+    return null;
+  }
+}
+function playTone(kind) {
+  if (!soundOn) return;
+  const ctx = ensureAudio();
+  if (!ctx) return;
+  const patterns = {
+    coin: [[880, 0], [1318, 0.07]],
+    ok: [[740, 0]],
+    buy: [[523, 0], [784, 0.08]],
+    click: [[660, 0]],
+    bad: [[185, 0]]
+  };
+  const notes = patterns[kind] || patterns.click;
+  const t0 = ctx.currentTime;
+  for (const [freq, off] of notes) {
+    try {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = kind === 'bad' ? 'sawtooth' : 'sine';
+      osc.frequency.value = freq;
+      const vol = kind === 'bad' ? 0.035 : 0.055;
+      gain.gain.setValueAtTime(vol, t0 + off);
+      gain.gain.exponentialRampToValueAtTime(0.001, t0 + off + 0.16);
+      osc.connect(gain).connect(ctx.destination);
+      osc.start(t0 + off);
+      osc.stop(t0 + off + 0.18);
+    } catch { /* Ton ist optional */ }
+  }
+}
+function refreshSoundBtn() {
+  const btn = $('soundBtn');
+  if (!btn) return;
+  btn.textContent = soundOn ? 'Ton an' : 'Ton aus';
+  btn.setAttribute('aria-pressed', soundOn ? 'true' : 'false');
+}
+
 function clampState() {
   S.geld = Math.max(0, Math.floor(S.geld));
   S.essen = Math.max(0, Math.min(S.maxEssen || 10, Math.floor(S.essen)));
@@ -913,6 +1074,8 @@ function tryHoseClean() {
   S.zufrieden += 2;
   S.hygiene += 1;
   toast('Mit dem Gartenschlauch abgespritzt. Er stinkt nicht mehr!', 'ok');
+  spawnFloater('Sauber!', 'info');
+  playTone('ok');
   saveState();
   return true;
 }
@@ -998,6 +1161,8 @@ function settleResident() {
   resident = null;
   spawnTimer = 3.0;
   toast(`Beratung fertig: +${eur(pay)} für ${done.name}.`, 'gold');
+  spawnFloater(`+${eur(pay)}`, 'pos');
+  playTone('coin');
   saveState();
   updateHUD();
 }
@@ -1232,6 +1397,8 @@ function assignCaregiverToEntry(entry, actor = null) {
   a.entry = entry;
   entry.caregiver = caregiverActors.indexOf(a);
   toast(`Betreuer arbeitet für ${entry.name} (−5 €).`, 'ok');
+  spawnFloater('−5 €', 'neg');
+  playTone('click');
   saveState();
   updateHUD();
   return true;
@@ -1252,6 +1419,8 @@ function hireCaregiverCredit() {
   }
   S.careLvl += 1;
   S.mustHireCare = false;
+  spawnFloater('Betreuer da', 'info');
+  playTone('buy');
   syncCaregivers();
   saveState();
   updateHUD();
@@ -1284,6 +1453,7 @@ function addComplaintFor(entry) {
   complaints.push({ entry, name: entry.name, anzeige });
   entry.complaints += 1;
   toast(`Beschwerde für ${entry.name}: Sonderschutz, keine Betreuung. Antworte im Steuer-Panel.`, 'bad');
+  playTone('bad');
   console.log(`[tax] complaint resident=${entry.name} anzeige=${anzeige ? 1 : 0}`);
   saveState();
 }
@@ -1295,6 +1465,8 @@ function answerComplaint(idx) {
   S.ruf = Math.max(0, S.ruf - 2);
   complaints.splice(idx, 1);
   toast(`Antwort an ${c.name} gesendet (−10 €, Ruf −2).`, 'ok');
+  spawnFloater('−10 €', 'neg');
+  playTone('click');
   saveState();
   updateHUD();
 }
@@ -1307,6 +1479,8 @@ function payComplaint(idx) {
   S.ruf = Math.max(0, S.ruf - 1);
   complaints.splice(idx, 1);
   toast(`${c.anzeige ? 'Anzeige' : 'Beschwerde'} für ${c.name} gezahlt (−${eur(amount)}).`, 'ok');
+  spawnFloater(`−${eur(amount)}`, 'neg');
+  playTone('click');
   saveState();
   updateHUD();
 }
@@ -1331,6 +1505,8 @@ function payPenalty(idx) {
   S.ruf = Math.min(100, S.ruf + 1);
   S.penalties.splice(idx, 1);
   toast(`Strafe für ${p.name} gezahlt (−${eur(p.amount)}).`, 'ok');
+  spawnFloater(`−${eur(p.amount)}`, 'neg');
+  playTone('click');
   saveState();
   updateHUD();
 }
@@ -1529,6 +1705,8 @@ function buyUpgrade(u) {
   clampState();
   if (u.apply) u.apply();
   toast(`${u.name} gekauft.`, 'gold');
+  spawnFloater(`−${eur(cost)}`, 'neg');
+  playTone('buy');
   saveState();
   updateHUD();
 }
@@ -1684,6 +1862,7 @@ function triggerEvent() {
 function resolveEvent(choiceIdx) {
   const def = eventState.def;
   if (!def) return;
+  const geldBefore = S.geld;
   let fx;
   let result;
   let kind = '';
@@ -1715,6 +1894,9 @@ function resolveEvent(choiceIdx) {
   $('eventCard').hidden = true;
   eventMarker.visible = false;
   toast(bookedCredit > 0 ? `${result} Fehlende ${eur(bookedCredit)} stehen als offene Strafe im Steuer-Panel.` : result, kind);
+  const geldDelta = S.geld - geldBefore;
+  if (geldDelta > 0) spawnFloater(`+${eur(geldDelta)}`, 'pos');
+  else if (geldDelta < 0) spawnFloater(`−${eur(-geldDelta)}`, 'neg');
   saveState();
   updateHUD();
 }
@@ -1974,6 +2156,75 @@ $('resetBtn').addEventListener('click', () => {
   window.location.reload();
 });
 
+// Ton-Schalter (Zustand bleibt im Browser gespeichert).
+refreshSoundBtn();
+const soundBtnEl = $('soundBtn');
+if (soundBtnEl) {
+  soundBtnEl.addEventListener('click', () => {
+    soundOn = !soundOn;
+    try { localStorage.setItem(SOUND_KEY, soundOn ? 'an' : 'aus'); } catch { /* optional */ }
+    refreshSoundBtn();
+    if (soundOn) playTone('ok');
+  });
+}
+window.addEventListener('pointerdown', () => ensureAudio(), { passive: true });
+window.addEventListener('keydown', () => ensureAudio());
+
+// Einklappbare Panels: Steuer, Skills, Hilfe und Shop.
+const PANEL_KEY = 'asylheim-panels-v1';
+let panelState = { tax: false, skill: true, help: true, shop: false };
+try {
+  const savedPanels = JSON.parse(localStorage.getItem(PANEL_KEY) || 'null');
+  if (savedPanels && typeof savedPanels === 'object') panelState = { ...panelState, ...savedPanels };
+} catch { /* Standardwerte */ }
+if (window.matchMedia && window.matchMedia('(pointer: coarse)').matches && panelState.tax === false) {
+  try {
+    if (!JSON.parse(localStorage.getItem(PANEL_KEY) || 'null')) panelState.tax = true;
+  } catch { panelState.tax = true; }
+}
+function savePanelState() {
+  try { localStorage.setItem(PANEL_KEY, JSON.stringify(panelState)); } catch { /* optional */ }
+}
+function applyPanelState() {
+  const defs = [
+    ['tax', 'taxPanel', 'taxToggleBtn'],
+    ['skill', 'skillPanel', 'skillToggleBtn'],
+    ['help', 'helpPanel', 'helpToggleBtn']
+  ];
+  for (const [key, panelId, btnId] of defs) {
+    const panel = $(panelId);
+    const btn = $(btnId);
+    const collapsed = !!panelState[key];
+    if (panel) panel.classList.toggle('collapsed', collapsed);
+    if (btn) {
+      btn.textContent = collapsed ? '+' : '–';
+      btn.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
+    }
+  }
+  const shop = $('shop');
+  const shopBtn = $('shopToggleBtn');
+  if (shop) shop.classList.toggle('shopHidden', !!panelState.shop);
+  if (shopBtn) {
+    shopBtn.textContent = panelState.shop ? 'Shop +' : 'Shop –';
+    shopBtn.setAttribute('aria-expanded', panelState.shop ? 'false' : 'true');
+  }
+}
+function wirePanelToggle(key, btnId) {
+  const btn = $(btnId);
+  if (!btn) return;
+  btn.addEventListener('click', () => {
+    panelState[key] = !panelState[key];
+    savePanelState();
+    applyPanelState();
+    playTone('click');
+  });
+}
+wirePanelToggle('tax', 'taxToggleBtn');
+wirePanelToggle('skill', 'skillToggleBtn');
+wirePanelToggle('help', 'helpToggleBtn');
+wirePanelToggle('shop', 'shopToggleBtn');
+applyPanelState();
+
 function resolveObstacles() {
   for (const ob of obstacles) {
     const dx = player.position.x - ob.x;
@@ -2049,8 +2300,50 @@ const clock = new THREE.Clock();
 let saveTimer = 0;
 let firstFrame = true;
 
+// Hintergrund-Rueckkehr: dt bleibt gekappt, dazu ein ehrlicher Ertrag fuer
+// die Abwesenheit (Produktion und laufender Betrieb, hoechstens 5 Minuten).
+// Die Steuerwoche und laufende Aufgaben laufen im Hintergrund nicht weiter.
+let hiddenAtMs = null;
+function grantReturnYield(awaySeconds) {
+  const capped = Math.min(300, Math.max(0, awaySeconds));
+  if (capped < 20) return;
+  if (channel) channel = null;
+  if (paperChannel) paperChannel = null;
+  const before = { geld: S.geld, essen: S.essen, hygiene: S.hygiene };
+  updateProduction(capped);
+  clampState();
+  const mins = Math.max(1, Math.round(capped / 60));
+  const geldGain = S.geld - before.geld;
+  const essenGain = S.essen - before.essen;
+  const hygieneGain = S.hygiene - before.hygiene;
+  const bits = [];
+  if (geldGain > 0) bits.push(`+${eur(geldGain)} aus laufendem Betrieb`);
+  if (essenGain > 0) bits.push(`+${essenGain} Essen`);
+  if (hygieneGain > 0) bits.push(`+${hygieneGain} Hygiene`);
+  toast(`Willkommen zurück! ${mins} Min. im Hintergrund: ${bits.length ? bits.join(', ') : 'die Produktion lief weiter'} (gedeckelt). Die Steuerwoche hat pausiert.`, 'gold');
+  if (geldGain > 0) spawnFloater(`+${eur(geldGain)}`, 'pos');
+  playTone('coin');
+  saveState();
+  updateHUD();
+}
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) {
+    hiddenAtMs = performance.now();
+    keys.clear();
+    joyReset();
+    saveState();
+  } else if (hiddenAtMs !== null) {
+    const away = (performance.now() - hiddenAtMs) / 1000;
+    hiddenAtMs = null;
+    clock.getDelta();
+    grantReturnYield(away);
+  }
+});
+
 function animate() {
   requestAnimationFrame(animate);
+  // Frames sind auf 50 ms gekappt, damit ein Ruckler oder ein Hintergrund-
+  // Tab keinen Zeitsprung ausloest.
   const dt = Math.min(0.05, clock.getDelta());
   elapsedGlobal += dt;
   updatePlayer(dt);
@@ -2071,6 +2364,7 @@ function animate() {
     stinkAcc = 0;
   }
   updateCamera(dt);
+  updateAtmosphere();
   updateHUD();
 
   saveTimer += dt;
@@ -2129,7 +2423,9 @@ window.__asylTax = {
     settleResident();
     return true;
   },
-  giveMoney: (n) => { S.geld += n; updateHUD(); }
+  giveMoney: (n) => { S.geld += n; updateHUD(); },
+  panels: () => ({ ...panelState }),
+  simulateReturn: (secs) => { grantReturnYield(secs); return { geld: S.geld, essen: S.essen, hygiene: S.hygiene }; }
 };
 updateHUD();
 saveState();

@@ -1,0 +1,575 @@
+# Auftragsstand und Warteschlange (Spielprojekt Asylheim-Incremental)
+
+Stand: 2026-12-14. Diese Datei ist die dauerhafte Auftragsliste.
+Sie ersetzt kein Ergebnis in einer Sitzung: Geht eine Runde zu Ende,
+ohne dass ihre Aufgabe starten konnte, bleibt die Aufgabe hier mit
+vollem Kontext stehen und wird wieder angeboten, sobald ihr Bereich
+frei ist. Erledigtes wird nie ein zweites Mal gestartet.
+
+## Regeln der Warteschlange
+
+1. **Annahme sofort, auch ohne Start.** Jede vom Nutzer gegebene
+   Aufgabe wird beim Bekanntwerden mit Kennung, Datum, Wortlaut im
+   Kern, Datei- und Build-Bereich und dem Beleg für ihren Stand hier
+   eingetragen. Abgelehnte, unterbrochene oder nicht gestartete
+   Aufgaben werden sofort mit vollem Kontext nachgetragen, nie nur
+   im Chat vermerkt.
+2. **Genau ein schreibender Bearbeiter je Bereich.** Bereiche sind:
+   `WEB` (`src/`, `index.html`), `PS2` (`poc-ps2/main_ps2.cpp`,
+   `compat*`, `Makefile`, Build), `GUI` (`poc-ps2/gui/` ohne
+   `fortschritt.*`), `LIVE` (`live-beobachtung/` plus
+   `gui/fortschritt.*` und der Live-Teil von `gui/gui_server.py`),
+   `ISO` (`make_iso.sh`, `poc_ps2.iso`). Solange eine Runde in einem
+   Bereich schreibt oder baut, startet dort keine zweite. Keine
+   parallelen Builds im selben Verzeichnis.
+3. **Reihenfolge.** Erst einen belegten laufenden Teilschritt in
+   seinem Bereich zu Ende bringen, dann die vertieften Themen in
+   dieser Reihenfolge: (1) Incremental-Spielkern mit Steuerprüfung,
+   großen Skill-Bäumen und tausenden Side-Events, (2) Optik und
+   dauerhafte HTML-Ansicht ohne Auto-Durchklicken mit GPU-Antwort,
+   (3) echter Live-Strom und „Alles-beheben" mit den CHD- und
+   Schlüssel-Blockern. Ein Bereich wird erst angefasst, wenn er frei
+   ist (keine laufenden Prozesse der Sichtung/des Builds, Datei-
+   stands über eine Minute unverändert, keine fremde Schreib-Runde).
+4. **Teilstand zuerst.** Nach jedem Schritt (Ziel unter etwa
+   3 Minuten) wird das Ergebnis sofort in diese Datei geschrieben,
+   bevor weitergearbeitet wird. Bricht eine Runde ab, ist diese
+   Datei das greifbare Ergebnis (siehe auch `SUBAGENTEN_WEG.md`).
+5. **Nie doppelt starten.** Erledigte und laufende Aufgaben werden
+   nicht neu begonnen. Wieder aufgenommen wird nur, was hier als
+   „nicht gestartet" oder als offener Teilschritt belegt ist.
+6. **Nach jeder Code-Änderung bauen und prüfen:** PS2 mit
+   `build.sh`, danach `verify.sh` (statisch und, wo möglich, PCSX2);
+   Web mit Syntaxprüfung und kurzem Server-Test. Die Web-Version
+   bleibt funktionsfähig.
+7. **Ehrliche Grenzen.** Keine externen Datei-Hoster, Uploads oder
+   Downloadlinks. Keine erfundenen Accounts, Schlüssel oder BIOS-
+   Dateien. Was fehlt, steht als Blockierer mit genauem Grund hier.
+8. **Ergebniszeile je Aufgabe.** Jede Aufgabe endet hier mit einer
+   kurzen deutschen Zeile: was gebaut/geprüft wurde und das
+   Testergebnis. Details stehen in den Fachdateien (z. B.
+   `LIVE-STROM-ERGEBNIS.md`, `TESTLAUF_2026-12-14.md`).
+
+## Erledigt (belegt)
+
+- **Web-Spielkern mit Räumen, Stationen, Aufgaben, Einkommen,
+  Helfern und Robotern** (`src/main.js`, `index.html`, `README.md`).
+  Ergebniszeile: Spielbar im Browser, Steuerwoche inklusive.
+- **Steuerprüfung (Web und PS2).** Web: Steuer-Panel, Papiere je
+  Bewohner, Betreuer, Beschwerden und Strafen in `src/main.js`,
+  Abschnitt „Steuerwoche" in der `README.md`. PS2: Wochenprüfung und
+  beschleunigte Testrunde, von `verify.sh` statisch geprüft
+  (`tax_checks`, „STEUERPRUEFUNG WOCHE").
+  Ergebniszeile: In beiden Fassungen vorhanden; PS2-Laufzeitprüfung
+  siehe Build-Abschnitt unten.
+- **PS2-Bewegung und Räume.** Spielfigur mit Laufen und Umschauen,
+  Halle mit Anmeldung, Betten, Küche, Duschen, Beratung, Polizeibüro
+  und Werkstatt, Außenbereich bis zum Vorplatz
+  (`main_ps2.cpp`, `scene.json` mit Boden + 9 Zonen,
+  `QUELLEN_UND_LUECKEN_LAB_BRAMSCHE.md`). Emulator-Lauf im
+  August-Bild belegt: etwa 50 FPS, HUD sichtbar
+  (`live-beobachtung/BEOBACHTUNG_ERGEBNIS.md`).
+  Ergebniszeile: Gebaut und im Emulator gesehen; Restpunkt nur die
+  Startkamera-Prüfung (siehe „Nicht gestartet").
+- **Umbenennung auf „Exkremente im Asylheim".** Titel und Überschrift
+  der Web-Version (`index.html`), Fenstertext der PS2-Fassung
+  (`main_ps2.cpp`) und Disc-Name in `make_iso.sh`.
+  Ergebniszeile: Überall umbenannt, alter Name nur noch im
+  Projektordner selbst.
+- **LAB-Modell Bramsche/Hesepe.** Öffentliche Quellen, belegbare
+  Angaben und Lücken in `QUELLEN_UND_LUECKEN_LAB_BRAMSCHE.md`;
+  Raumfolge und stilisierter Außenbereich danach modelliert. Kein
+  maßstäblicher Nachbau, keine echten Personen oder Adressen.
+  Ergebniszeile: Als ehrliche Annäherung mit Quellennotiz erledigt.
+- **GUI-Werkzeug und Fortschritts-Dia-Show (erste Fassung).**
+  Werkzeug zum Verschieben der Zonen und Bearbeiten der Muster
+  (`gui/index.html`, `gui/app.js`, `gui/gui_server.py`), Übergang
+  zur dauerhaften Ansicht unter „Laufend".
+  Ergebniszeile: Werkzeug läuft lokal auf Port 4174 (Testlauf
+  2026-12-14 belegt).
+- **HTTPS-Tunnel ohne Konto (Code und Test).** Gasttunnel auf den
+  Sperr-Vorschaltserver (Port 4175, zufälliger Schlüssel), ohne
+  Schlüssel HTTP 403, mit Schlüssel HTTP 302
+  (`gui/TESTLAUF_2026-12-14.md`, Wiederaufnahme-Abschnitt).
+  Ergebniszeile: Funktioniert, muss nach Ablauf/Neustart mit
+  `start-live.sh` neu gestartet werden; Gastadresse gilt etwa
+  60 Minuten.
+- **ISO als Disc-Datei (erste Fassung).** `make_iso.sh` baut eine
+  bootfähige Disc-Datei mit klassischem Layout; `poc_ps2.iso`
+  (13:05) war vorhanden. Weil die ELF danach neu gebaut wurde
+  (13:24), ist die ISO veraltet und wird unten wieder aufgenommen.
+  Ergebniszeile: Disc-Weg belegt, Datei muss neu gebaut werden.
+
+## Laufend (belegte Teilschritte, jetzt in genau einem Bearbeiter gebündelt)
+
+- **LIVE-1 Echter Live-Strom, Teil C und D.** Backend ist gebaut
+  (lokaler Medien-Server, `--platform local` in `stream.sh`, HLS-
+  Weiche `/api/live/` in `gui_server.py`, Rauchtest mit Testbild
+  belegt). Offen laut `LIVE-STROM-ERGEBNIS.md`: „Teilschritt C:
+  Echter Lauf mit Emulatorbild (folgt)" und „Teilschritt D:
+  Externer HTTPS-Abruf (folgt)". Zusätzlich hat die spätere
+  Fortschritts-Ansicht (13:23) die Video-Folie durch ein Standbild
+  ersetzt, ohne dass `fortschritt.*` den HLS-Strom nutzt. Beides
+  wird jetzt zusammengeführt (Bereich `LIVE`, von dieser Runde
+  allein bearbeitet). **Inzwischen erledigt, siehe Protokoll.**
+- **GUI-2 Dauerhafte HTML-Ansicht ohne Auto-Durchklicken mit
+  GPU-Antwort.** `fortschritt.js` (13:23) klickt nicht mehr
+  automatisch durch, hält die Wahl des Besuchers und aktualisiert
+  nur das Emulator-Bild im Platz; die GPU-Frage beantwortet
+  `gui_server.py` (`renderer_info()`: Software-Darstellung
+  OpenGL/llvmpipe, kein Vulkan-Treiber). Fehlend ist nur die
+  Verbindung zum echten Live-Video aus LIVE-1.
+  Ergebniszeile: folgt nach dem Zusammenführen unten.
+- **ISO-2 Disc-Datei zur aktuellen ELF.** `main_ps2.cpp` (13:22)
+  und `poc_ps2.elf` (13:24) sind neuer als `poc_ps2.iso` (13:05)
+  und `poc_ps2.zip` (13:06). Die ISO wird mit der aktuellen ELF
+  neu gebaut und die Boot-Datei auf der Disc gegen die ELF
+  geprüft (Bereich `ISO`, nach dem PS2-Build dieser Runde).
+  **Inzwischen erledigt, siehe Protokoll.**
+
+## Blockiert (genauer Grund, kein Erfinden)
+
+- **Plattform-Stream (YouTube/Twitch):** Kein eigener Schlüssel auf
+  dieser Maschine (keine Datei `~/.config/asylheim/stream-key`,
+  keine Umgebungsvariable; geprüft 2026-12-14). Sobald der eigene
+  Schlüssel dort liegt (nie in den Chat schreiben), geht
+  `stream.sh --platform youtube|twitch` ohne Codeänderung. Der
+  lokale Live-Strom (LIVE-1) braucht keinen Schlüssel.
+- **CHD-Datei:** Das Erzeugungs-Werkzeug `chdman` (aus MAME) ist auf
+  dieser Maschine nicht vorhanden (`command -v chdman` leer;
+  `make_iso.sh` sagt dasselbe). Die ISO ist die Disc-Datei; eine
+  CHD wird erst mit installiertem `chdman` gebaut, nichts wird
+  heruntergeladen oder hochgeladen.
+- **Dauerbetrieb in dieser Sandbox:** Der Sichtungsstapel endet mit
+  seinem Startaufruf (Socket-Sperren; Belege in
+  `BEOBACHTUNG_ERGEBNIS.md` und `TESTLAUF_2026-12-14.md`). Auf dem
+  Host startet `start-live.sh` denselben Stapel dauerhaft. Lokal
+  werden nur kurze, begrenzte Läufe geprüft und sofort gestoppt.
+
+## Nicht gestartet (belegbar offen, in dieser Reihenfolge)
+
+- **WEB-1 Große Skill-Bäume.** Beleg: Es gibt nur 7 lineare
+  Shop-Upgrades, kein Punktesystem und keine Verzweigungen
+  (`UPGRADES` in `src/main.js`). Wird in dieser Runde begonnen
+  (Bereich `WEB`, alleiniger Bearbeiter).
+- **WEB-2 Tausende Side-Events.** Beleg: Nur 5 handgeschriebene
+  Events (`EVENTS` in `src/main.js`). Vertiefung als erzeugte
+  Varianten mit festem Zählstand im Spiel; die 5 handgeschriebenen
+  bleiben erhalten. Wird nach WEB-1 begonnen (gleiches `WEB`-
+  Gebiet, nacheinander, nicht parallel).
+- **Waffen-Diebstahl.** Im gesamten Projektordner kein Beleg
+  gefunden (kein Text- oder Code-Treffer am 2026-12-14). Die
+  Aufgabe ist damit nicht verloren, aber ohne ihren ursprünglichen
+  Wortlaut nicht startbar: Sie bleibt hier stehen, bis der Kontext
+  nachgetragen wird. Nichts wird erfunden.
+- **Konzept K73CC7A.** Ebenfalls kein Treffer im Projektordner.
+  Wie oben: hier geführt, Start erst mit nachgetragenem Kontext.
+- **Startkamera-Prüfung (PS2).** Beobachtung aus dem Fensterbild:
+  Die Startkamera schaute auf eine große braune Wand
+  (`BEOBACHTUNG_ERGEBNIS.md`, offener Punkt 2). Klein, im Bereich
+  `PS2`; wird erst nach dem Build dieser Runde beurteilt, nicht
+  blind geändert.
+- **Handy-Nachweis des RenderWare-Browser-Testraums.** Offen laut
+  `renderware/README.md`: Auf einem echten Handy mit WebGL2 muss
+  der Raum sichtbar sein. Braucht das Gerät des Nutzers, kein
+  Codeauftrag auf dieser Maschine.
+
+## Arbeitsprotokoll dieser Runde (alleiniger Bearbeiter, nacheinander)
+
+- Aufnahme: Kein Sichtungs- oder Build-Prozess lief; die Bereiche
+  `WEB`, `LIVE`, `PS2`, `ISO` waren frei. Keine fremden Änderungen
+  wurden überschrieben.
+- WEB-1: **Erledigt in dieser Runde.** 20 Skills in 4 Bäumen
+  (Betrieb, Bewohner, Papiere und Steuer, Alltag und Events) mit
+  Ketten- und Quer-Voraussetzungen, Punkten für aufgenommene
+  Bewohner und gelöste Side-Events, Panel unter `skillPanel` und
+  Punktestand in der Kopfzeile. Jede Wirkung hängt an einer echten
+  Stelle (Tempo, Zahlung, Papier-Fehler, Bußen, Ruf, Event-
+  Abstände und Nachteile). Steuerprüfung unverändert vorhanden.
+- WEB-2: **Erledigt in dieser Runde.** 2400 erzeugte Side-Events
+  (24 Vorlagen × 10 Varianten × 10 Fälle, feste Nummer je Event,
+  jede Wahl mit Nachteil) werden mit den 5 handgeschriebenen
+  gemischt; Gesamtzahl 2405 im Spielstand sichtbar.
+  Test: Syntax OK; Logik-Test über die echten Code-Abschnitte:
+  2400 verschiedene Kennungen und Titel/Texte, alle Stationen
+  gültig, alle Wahlen mit Nachteil, 20 Skills mit gültigen
+  Voraussetzungen. Server-Test: Startseite, `main.js` und
+  `style.css` je HTTP 200, danach gestoppt.
+- PS2-Prüfung: **VERIFY_PASS.** Erst war ein `verify.sh`-Lauf
+  durch eine parallele Änderung der Datei mitten im Lauf
+  gestört worden (Emulator erreichte Frames, kein sauberes
+  Endwort). Danach, bei freiem Bereich (keine Prozesse,
+  Hash-Ruhe über 70 Sekunden), lief `verify.sh` vollständig
+  und sauber zu Ende: Build, statische ELF-Prüfung und
+  Emulator-Lauf bis zu den Spiel-Frames, Endwort `VERIFY_PASS`,
+  Abgang 0. Die ELF blieb dabei unverändert und die ISO bleibt
+  hashgleich zu ihr. Ergebniszeile: PS2-Prüfung bestanden.
+- LIVE-1/GUI-2: **Zusammengeführt und erledigt in dieser Runde.**
+  Die dauerhafte Ansicht (`fortschritt.*`) wechselt weiter nie
+  von allein um (Auswahl von Hand, bestätigt), zeigt jetzt aber
+  bei Modus `hls` ein echtes Video (nativ oder lokale
+  `hls.min.js`) statt nur des Standbilds, mit Rückfall auf das
+  Bild bei Fehler. Die GPU-Karte bleibt („Software-Rendering:
+  OpenGL, llvmpipe, kein Vulkan-Treiber").
+  Test der ganzen Kette (Testbild → lokaler Server → Ansicht):
+  Playlist über die Ansicht HTTP 200 mit `EXTM3U`, Status meldet
+  `hls`, Ansicht und Player-Bibliothek HTTP 200, Syntax OK,
+  alle Testprozesse danach gestoppt.
+  Offen bleibt nur der Dauerbetrieb mit Emulator-Fensterbild auf
+  dem Host über `start-live.sh` (siehe Blockierer unten) und der
+  Gasttunnel-Ablauf nach etwa 60 Minuten.
+- ISO-2: **Erledigt.** Die Disc-Datei wurde um 13:32 von der
+  parallelen Runde neu gebaut; in dieser Runde geprüft: Die
+  Boot-Datei auf der Disc ist hashgleich zur aktuellen ELF.
+  Ergebniszeile: ISO passt wieder zur ELF.
+- CHD: **Blockiert, unverändert.** `chdman` fehlt auf dieser
+  Maschine (erneut geprüft). ISO bleibt die Disc-Datei.
+- Waffen-Diebstahl und Konzept K73CC7A: **Weiter nicht gestartet,
+  kein Beleg im Projekt** (erneute Suche ohne Treffer). Sie stehen
+  in dieser Liste mit vollem Kontext, bis der ursprüngliche
+  Wortlaut nachgetragen wird. Nichts wurde erfunden oder gebaut.
+- Parallelität in dieser Runde (ehrlicher Vermerk): Während
+  dieser Runde schrieben andere Runden zeitweise in `PS2`, `ISO`
+  und `GUI`. Geändert wurde von hier nur in freien Fenstern
+  (Hash-Ruhe über 70 bis 90 Sekunden, keine laufenden Prozesse)
+  und nie auf eine gerade geschriebene Datei. Fremde Änderungen
+  wurden nicht überschrieben; die eigenen Änderungen sind in
+  `src/main.js`, `index.html`, `src/style.css`, `gui/fortschritt.*`
+  und dieser Datei nachprüfbar vorhanden.
+- Synagogen-Side-Event (PS2, diese Runde): **Teilstand gesichert.**
+  Engine-Befund: librw-Szenenobjekte sind vorhanden, das Bild entsteht
+  weiterhin ueber den bewährten Direkt-GIF-Weg (VU1-Pipeline von librw
+  erreicht die GS nicht); kein Umbau noetig. Eingebaut: Synagoge als
+  Anbau suedlich der Halle mit Tuerluecke, 3 wiederkehrende
+  Eindringlinge (NPC-Kind EINDRINGLING, geschuetzt), Besen/Flock aus
+  der Werkstatt und Knoblauchzehe aus der Kueche, Vertreiben per
+  Quadrat halten (Licht/Laerm/Geruch, Schreckensstand), Security-Ruf
+  per L1 (5 EUR), Belohnung 30 EUR und Ruf +3, HUD-Zeilen und
+  Dia-Show-Karten. Build und Emulator-Pruefung folgen als naechste
+  Teilschritte; Ergebniszeile wird hier nachgetragen.
+- Zwischen-ISO (PS2/ISO, diese Runde, einzige schreibende Runde im
+  Build-Bereich): **Aufnahme gesichert.** Geprueft und erhalten:
+  Synagogen-Event in `main_ps2.cpp`, Engine-Einbau (Direkt-Pad per
+  `libpad` mit Poll im Spielfenster statt Drehschleife im Geruest,
+  Audio per `audsrv` mit `libsd`/`audsrv`/`cdfs` eingebettet, Lua
+  5.4.7 mit `-DLUA_USE_C89=1` im `Makefile`, Lader in `compat.cpp`,
+  `SCRIPTS.LUA`-Weiche in `make_iso.sh`). Kein fremder Code wird
+  ueberschrieben. Naechste Teilschritte: Tageskreis-Stationen
+  minimal ergaenzen, Bau mit `build.sh`, Pruefung mit `verify.sh`,
+  Pad-Testrunde, ISO neu, ZIP abgleichen. Offen bleiben danach
+  Engine-Punkte Pad-Rest, Audio, Lua, Stream-Schluessel und CHD;
+  kein Auftrag aus dieser Liste faellt weg.
+- Zwischen-ISO (PS2/ISO, diese Runde): **Fertig gebaut und geprueft.**
+  Tageskreis ergaenzt (Aufnahme, Schlafen, Essen, Duschen, Reinigung,
+  Beratung per Kreuz an den Zonen, 15 EUR Bonus bei 6/6, HUD-Zeile
+  `TAG x/6`); Spielkreis sonst wie vorhanden (Papierarbeit, Betreuer,
+  Steuerwoche, Waffen-Diebstahl mit Schutzregeln, Synagogen-Event,
+  Checkpoint an der Anmeldung). Pad- und Audio-Init laufen wieder
+  im Helfer-Faden mit Abfrage im Spielfenster: der Hauptfaden-Aufruf
+  haengt im Emulator (Bau-Laeufe und Log belegt, Start danach frei
+  bis Frame 0). `build.sh` OK, `verify.sh` **VERIFY_PASS** (statisch
+  und Emulator bis Frame 0), Disc-Start der ISO in PCSX2 OK (Boot von
+  `cdrom0:`, Lua von der Disc, Frame 0). ISO:
+  `poc_ps2.iso` 2.545.664 Bytes, SHA-256
+  `232bcf320cf289a0d946c687d2be507341daa28f01d27109f7f69923f862966c`;
+  ELF und ZIP hashgleich dazu. Web-Version unberuehrt, Syntax OK.
+  **Pad-Rest offen (ehrlich):** In dieser Sandbox haengt schon der
+  erste `padInit`-Aufruf im Emulator (Minimal-Versuch ohne Spiel,
+  mit und ohne geladene Module, per Disc und per ELF, auch mit
+  Fensterfokus und gesendeten Tasten; SDL-Joystick-Start meldet
+  Fehler, `/dev/input` fehlt hier). Pad-Testrunde: Boot OK, Tasten
+  gesendet, Position vorher/nachher gleich (0,00 / -4,80 / 1,57),
+  keine Bewegung. Auf echter Hardware und im vollen PCSX2 kann der
+  Faden-Weg abschliessen; hier nicht belegt. Audio bleibt analog
+  offen (`audsrv_init` ohne Antwort im Emulator), Lua laeuft von
+  der Disc mit Ruestwerten-Fallback. CHD: alte Datei passt nicht
+  mehr zur neuen ELF, `chdman` fehlt hier weiterhin. Stream-
+  Schluessel: weiter keiner vorhanden. Kein Auftrag gestrichen.
+- Pad-Nachweis nachgeholt (PS2/ISO, diese Runde): **BESTANDEN.**
+  Mit den echt geladenen Modulen aus dem ROM antwortet die
+  Pad-Initialisierung sofort (Analogmodus 0x73, Sticks mittig).
+  Zweite Haelfte des Blockers war die Emulator-Eingabequelle in
+  dieser Sandbox (SDL-Haptik braucht UDEV; per kleiner
+  Ersatz-Bibliothek nur im Testprofil behoben, nicht im Spiel).
+  Pad-Testrunde mit gesendeten Tasten (Fahrt zur Anmeldung,
+  Kreuz an der Station): Position vorher x=0,00 y=-4,80 Blick
+  1,57; nachher x=-6,14 y=-5,14 Blick -8,61; Aufgabe erledigt
+  (`tageskreis AUFNAHME done=1/6`). Danach `verify.sh`
+  **VERIFY_PASS**, ISO neu gebaut und Disc-Start geprueft
+  (Boot von `cdrom0:`, Pad bereit, Frame 0). Endstand:
+  `poc_ps2.elf` 2.186.397 Bytes SHA-256
+  `37ce971f4a87cdd854bab3901fa17b5629117741cbfc442b0cc4e6e3b3e7f4fc`,
+  `poc_ps2.iso` 2.572.288 Bytes SHA-256
+  `e451223ed0b663b4d4102249a2ec218f0ccf98cf63bc9e790ee32f0f3614d285`,
+  ZIP gleicher ELF-Stand. Offen bleiben: Audio-Nachweis im
+  Emulator (wird sicher uebersprungen statt zu haengen; auf
+  Geraeten mit echter Modul-Ladung greift der Weg), Lua-Ausbau,
+  Stream-Schluessel, CHD mit `chdman`. Kein Auftrag gestrichen.
+- Synagogen-Side-Event (PS2): **Erledigt.** Ergebniszeile: Synagoge mit
+  wiederkehrenden Eindringlingen, Besen/Flock + Knoblauch, gewaltlosem
+  Vertreiben, Security-Ruf, Belohnung 30 EUR/Ruf +3 und Schutzregeln
+  gebaut; build.sh OK, verify.sh VERIFY_PASS (Event-Ausloeser live im
+  Emulator gesehen), ISO-Disc-Start PASS, Web-Version HTTP 200.
+  Details: SYNAGOGEN_EVENT_2026-12-14.md. Offen bleibt nur der
+  Pad-Durchlauf am echten Geraet (Emulator-Pad antwortet nicht,
+  bekannter Blocker) und damit das Vertreiben von Hand im Emulator.
+- Dorfwelt Hesepe (PS2, diese Runde, einzige schreibende Runde fuer
+  die Weltdateien): **Erledigt mit offenem Pad-Punkt.** Ergebniszeile:
+  Weg vom Heim uebers Tor zur Ost-West-Dorfstrasse gebaut; Bank
+  (Berater, Kredit 50 EUR als offene Schuld 60 EUR), Baumarkt
+  (Reinigung 8 / Werkzeug 12 EUR), Nahversorger (Essen 6 EUR) und
+  Tankstelle (Sprit 10 EUR, Zapfsaeulen) begehbar mit Tuerluecke,
+  Theke/Regalen, Ansprechperson, Kauf (Kreuz), Gespraech (Kreuz) und
+  Lieferung im Heim (Viereck an Werkbank/Kueche/Parkauto); sechs
+  Wohnhaeuser als Kulisse, alles aus village.json/village_data.h.
+  Quellen und Luecken: QUELLEN_UND_LUECKEN_DORF_HESEPE.md (OSM-Achsen
+  Im Rehhagen und Haupt-/Ostlandstrasse, LAB-Lage; Gebaeude-Innenleben
+  ehrlich als Annahme). Tests: build.sh OK; verify.sh VERIFY_PASS
+  (village_checks alle 1, 553 Boxen, 16 Personen); ISO neu gebaut,
+  Disc-Start im Emulator bis zu den Frames mit Disc-Lua PASS (Boot-
+  ELF hashgleich); Web HTTP 200 (unveraendert). Pad-Testrunde per
+  gesendeten Tasten im Emulator versucht: kein pad_direct init done
+  (padInit-RPC antwortet im Emulator nicht, bekannter Blocker wie
+  oben) - die Interaktion ist per Boot-Selbsttest belegt, der
+  Laufweg von Hand bleibt dem Geraete-Test vorbehalten. Nebenbefunde
+  dieser Runde: verify.sh startete PCSX2 bisher mit -elf (von
+  pcsx2-qt ignoriert, lud eine alte Disc) - auf Positionsargument
+  korrigiert; Pad-/Audio-Faden-Prioritaet 0x12 auf 0x06 gehoben
+  (Verhungern unter der Render-Schleife vermeiden).
+- Wartesignal modale Meldungen (PS2, diese Runde, einzige
+  schreibende Runde fuer die Meldungs-Anzeige): **Erledigt.**
+  Vorher geprueft: Sara-Beschwerde-Stand in main_ps2.cpp (Dialog-
+  labels und Betreuer-Zuweisung unveraendert erhalten, keine
+  Doppelkorrektur), keine parallelen Schreibzugriffe/Builds.
+  Eingebaut: `modalSignal` spielt beim Oeffnen von Beschwerde,
+  Steuerpruefung und Waste-Meldung den Warn-/Ereigniston ueber
+  `audioTone` (fehlertolerant ohne `audioReady`, Logzeile
+  `modal signal kind=... tone=... ready=...`; Warn-/Ereignistoene
+  werden im Audio-Log immer gezählt). `drawHud` zeigt bei modaler
+  Meldung eine pulsierende Rahmenmarkierung plus Tastenzeile im
+  Klartext (Beschwerde: KREUZ=ANTWORT VIERECK=ZAHLEN
+  KREIS=BETREUER L2=NEU; Steuer/Waste: KREUZ=WEITER) aus der
+  weiterlaufenden `modalAnimT`; Bewegung bleibt bis zur Antwort
+  gesperrt, Bild und Hintergrundton laufen weiter (im ELF- und
+  Disc-Lauf an weiterzählenden Frames belegt). Tests: build.sh
+  OK, verify.sh VERIFY_PASS, ISO neu (Disc-ELF hashgleich),
+  Disc-Testrunde: Beschwerde SARA ausgeloest, `audio tone
+  what=warn` im Log, Puls in zwei Bildern belegt
+  (modal-wartend-a.png hell / modal-wartend-b.png dunkel,
+  Crop-Differenz 16953 Pixel), Dialog per Kreuz (Taste K)
+  beantwortet (Geld 58, Ruf 68), keine Bewegung im Dialog,
+  freie Bewegung danach per Hoch belegt. Web-Version
+  unveraendert (Syntax OK). ZIP auf neuen ELF-Stand abgeglichen.
+  Keine Uploads, keine externen Hoster.
+- Pad-Diagnose ausgedünnt + CHD-Neubau (PS2/ISO, diese Runde,
+  alleiniger Bearbeiter): Aufnahme gesichert. Die Bereiche PS2
+  (`main_ps2.cpp`) und ISO (`poc_ps2.iso`/`poc_ps2.chd`) waren
+  frei: keine Bau- oder Emulator-Testprozesse (nur der
+  Dauer-Stapel der Live-Beobachtung), Hash-Ruhe über 20 Sekunden,
+  Quellstand unverändert seit 15:29 UTC. Ziel: (1) die
+  wiederkehrende Roh-Diagnose `pad_direct raw` in `enginePollPad`
+  entfernen (erste Lesungen bleiben als Anlauf-Diagnose,
+  Tastenwechsel meldet weiter `pad_direct btns`), danach bauen
+  und mit `verify.sh` prüfen; (2) die veraltete CHD von 13:34 Uhr
+  mit dem lokal vorhandenen `chdman` unter `/tmp/asylheim-chd`
+  aus der aktuellen ISO neu bauen und verifizieren. Der
+  Kommentar in `make_iso.sh` zur CHD wird an den neuen Stand
+  angepasst. Ergebniszeilen folgen als nächste Teilstände.
+- R5900-Absturz Steuerwarnung (PS2, diese Runde, einzige
+  schreibende Runde fuer die Steuerwarnungs-Stellen): **Aufnahme
+  gesichert.** Befund so weit: Warnungszweig (`updateTaxWeek`,
+  15-Sekunden-Meldung), Pruefung (`runTaxAudit` mit Lua- und
+  `modalSignal`-Weg) und Beamten-Figur einzeln geprueft; im
+  Emulator mit Kurzwoche (10 s per Disc-Lua, nur `/tmp`-Disc)
+  lief Warnung, Pruefung, Bestaetigung und Bewegung ohne
+  Absturz. Rechnerisch belegt: der GIF-Paketpuffer `gifPkt`
+  haelt 16384 Paketwoerter, die HUD-Listen (Steuerpanel,
+  Meldungstext, Tastenzeile) plus Szene brauchen im vollen
+  Zustand je Bild deutlich mehr (Groessenordnung 25.000 bis
+  36.000); `emitPacketTri` schreibt ohne Grenze in den
+  Speicher hinter dem Puffer. Das passt zum Sprung auf eine
+  ungemappte Seite kurz nach der Warnmeldung und wird jetzt
+  behoben (groesserer Puffer mit harter Grenze und
+  Zaehler im Frame-Protokoll; Warnung zusaetzlich mit Warnton
+  und pulsierendem Rahmen, ohne Modal-Sperre). Hinweis an
+  parallele Runden: bitte vor jedem Schreiben den aktuellen
+  `main_ps2.cpp`-Stand neu lesen - ein paralleler Ganzdatei-
+  Schreibzugriff um 15:40:45 Uhr hat einen ersten Satz dieser
+  Korrektur bereits ueberschrieben. Naechste Teilschritte:
+  Korrektur einbauen, `build.sh`, `verify.sh`, ISO-Disc-Start,
+  Testrunde mit Warnung, Pruefung, Bestaetigung, Bewegung und
+  zweiter Steuerwoche. Sara-Beschwerde, linker X-Achse,
+  Meldungs-Signale und Zwischen-ISO bleiben erhalten.
+- R5900-Absturz Steuerwarnung (PS2): **Korrektur eingebaut,
+  Bau OK.** `gifPkt` von 16384 auf 49152 Paketwoerter
+  vergroessert, `emitPacketTri` mit harter Grenze (Reserve
+  fuer `draw_finish`) und Zaehler; Frame-Protokoll zeigt jetzt
+  `pkt=` (Belegung) und `pkdrop=` (verworfene Pakete).
+  Steuerwarnung setzt `msgPulse` (pulsierender Rahmen ohne
+  Modal-Sperre, Tastenzeile bleibt Modal-Texten vorbehalten)
+  und spielt den Warnton ueber `modalSignal("taxwarn", 2)`;
+  Pruefung, Dialog-Bestaetigung und alle Schutzregeln
+  unveraendert. `build.sh` OK (nur `main_ps2.cpp` neu, bekannte
+  Architektur-Warnungen an den eingebetteten Modulen wie
+  bisher), neue ELF SHA-256 `ce4e3be1…`. Naechste Teilschritte:
+  `verify.sh`, ISO neu + Disc-Start, Testrunde (Warnung,
+  Pruefung, Bestaetigung, Bewegung, zweite Woche) und
+  Dichte-Probe mit Beschwerde-Dialog bei voller Anzeige.
+- Audio-/Render-Optimierung PS2 (diese Runde, einzige schreibende
+  Runde fuer Audio, Pad-Protokollierung, Renderweg und Build):
+  **Aufnahme gesichert.** Parallel laufende Auftraege beachtet
+  (Steuer-Crash/R5900 mit GIF-Puffer-Korrektur, rechte Y-Achse,
+  Makeover, Sara-Beschwerde); vor jedem Schreiben wird der
+  aktuelle `main_ps2.cpp`-Stand frisch gelesen, keine parallelen
+  Builds. Ausgangslage: Ton-Aufrufe laufen synchron im Hauptfaden
+  (`audioSend` -> `audsrv_play_audio`), Hintergrundklang alle
+  0,4 s mit Teil-Sendungen im Emulator (gemessen 470 bis 2.348
+  Byte statt voller 15.434 Byte), eine Warnung mit 0 Byte;
+  Bildfolge mit Ton langsamer als ohne Ton (Altlogs: etwa
+  21 Bilder/s mit Ton gegen 27 ohne). Dazu Dauerprotokolle bei
+  Pad-Tasten, Blickhoehe und Bewegung mit `fflush` je Zeile und
+  alle 631 CPU-Boxen ohne Sichtpruefung je Bild. Ziel: Audio-
+  Faden mit Warteschlange (Hauptfaden uebergibt nur, bei voller
+  Schlange faellt hoechstens ein Klang aus), ruhigere Protokolle,
+  Sicht- und Entfernungspruefung im Renderweg. Naechste
+  Teilschritte: Basis-Messung (Bildzahl, Framezeit, Audio-
+  Aufrufe, Schliessverhalten), Umbau, `build.sh`, `verify.sh`,
+  ISO-Disc-Start, 5-Minuten-Dauerlauf.
+- Audio-/Render-Optimierung PS2: **Basis gemessen, Umbau eingebaut.**
+  Basis (ISO d83211, 75 s, Ton an): 19,0 Bilder/s, 52,5 ms je
+  Bild; Hintergrundton nur 940 bis 2.348 Byte je Sendung statt
+  voller 15.434 Byte (Rest verworfen), eine Warnung mit 0 Byte;
+  Schliessen per SIGTERM in 0,68 s. Umbau: Audio-Faden mit
+  Warteschlange (Hauptfaden traegt nur Nummern ein, bei voller
+  Schlange faellt hoechstens ein Klang aus, Hintergrund wird fuer
+  Warnung/Ereignis verdrängt), Init und Senden nur im Audio-Faden,
+  Teil-Sendungen werden nachgesendet, Meldungen sparsam (Summen-
+  zeile statt Dauerzeilen). Render: Sichtpruefung je Box
+  (Kugeltest, nur Anzeige) und Muster-Dichte nach Entfernung
+  (nah fein, fern grob, sehr fern einfarbig; Kappen der parallelen
+  Runde unveraendert). Blickhoehen-Meldung auf 4 je Sekunde
+  gedrosselt, Pad-Lesung selbst unveraendert. Naechste Schritte:
+  `build.sh`, `make_iso.sh`, `verify.sh`, ISO-Lauf vorher/nachher,
+  5-Minuten-Dauerlauf mit Schliessprobe.
+- CC0-Texturwelt PS2 (diese Runde, einzige schreibende Runde fuer Grafik/Texturen/Modelle): **Aufnahme gesichert.** Befund: Poly-Haven-CC0-Originale liegen seit 16:00 unter `textures-cc0/src` (MD5 gegen `LICENSES.txt` geprueft, alle gleich), abgeleitete 256er-Fassungen und `tools/gen_textures.py` vorhanden, aber im Spielcode noch nicht eingebunden (`main_ps2.cpp` Stand 15:58, Muster 8-12 fehlen); parallele Auftraege (Steuer-Crash, Optimierung, Makeover, Bildtextur-Nachweis) beachtet, `main_ps2.cpp`-Hash ueber Pruefungen unveraendert, keine Bau-/Emulatorprozesse. Sicherung unter `backup-vor-cc0textur-2026-12-14/`. Naechste Teilschritte: Texturen einbetten + Manifest, Abtastung im CPU-GIF-Weg mit Sparkasse- und LAB-Zeichen, `build.sh`, `verify.sh`, ISO-Start, Screenshots vorher/nachher.
+- Audio-/Render-Optimierung PS2: **Fertig (eigener Stand).** Audio-
+  Faden mit Warteschlange; Hauptfaden traegt nur noch Nummern ein,
+  bei voller Ausgabe faellt hoechstens ein Hintergrundklang aus,
+  Warn-/Ereignisklaenge werden vollstaendig nachgesendet; ruhige
+  Meldungen (Summenzeile), Sichtpruefung je Box und Muster-Dichte
+  nach Entfernung. Gemessen (Disc, Ton an, 75 s): 32,0 Bilder/s
+  gegen 19,0 vorher, Framezeit 31,3 ms gegen 52,5 ms, alle Klaenge
+  voll (Hintergrund 15.434 Byte, Warnung 12.348 Byte), keine
+  Fehler. 5-Minuten-Dauerlauf: 8.520 Bilder, kein Freeze, keine
+  Ausnahme, Emulator in 0,68 s schliessbar; Zaehlerstand 484
+  Klaenge voll gesendet, 297 Hintergrundklaenge bei voller Ausgabe
+  ausgelassen, 4/4 Warnungen voll. Dreiecke 709 -> 541 je Bild.
+  `build.sh` und `make_iso.sh` OK, `verify.sh` PASS auf der
+  gebauten ELF; Web-Version unveraendert (Syntax OK). Offen: End-
+  pruefung mit Neubau, sobald die parallele Textur-Runde ihren
+  Zwischenstand fertig hat; komplette Steuerwoche im Dauerlauf
+  braucht Pad-Eingaben (Pflichtdialog haelt ohne Eingabe an).
+- Telefon-Side-Event + armenisches Wandbild PS2 (diese Runde, einzige
+  schreibende Runde fuer Dialog, Audio und Wandbild): **Aufnahme
+  gesichert.** Geprueft und erhalten: Steuer-Crash-Korrektur,
+  Audio-/Render-Optimierung und der GS-Bildtextur-Weg der Parallelrunde
+  (`uploadTextures` mit `draw_texture_transfer`, TEX 0-5, `curTex` in
+  `renderFrame`, Stand `main_ps2.cpp` 16:15, ELF 16:15). Sicherung
+  unter `backup-telefon-wand-2026-12-14/`. Naechste Teilschritte:
+  Vorher-Bild an der Baumarkt-Frontwand, Einbau Telefon-Event (Satz
+  als Dialogzeile + echte Sprachaufnahme aus audio_src, Kind 4 ueber
+  den Audio-Faden) und Wandbild als TEX_WAND ueber denselben
+  Texturweg, `build.sh`, `verify.sh`, ISO-Disc-Start, Nachher-Bilder.
+  Kollisions-, Interaktions- und Schutzregeln bleiben unveraendert.
+- R5900-Absturz Steuerwarnung (PS2): **Erledigt.** Ursache
+  belegt: `gifPkt` hielt 16384 Paketwoerter, `emitPacketTri`
+  schrieb ohne Grenze; gemessen im Frame-Protokoll der
+  korrigierten Fassung (gleiche Paketfolge): Startbild
+  `pkt=20801`, Beschwerde-Dialog `pkt=23363`, Normalwoche
+  hoechster Wert `pkt=22355` - alles ueber der alten Grenze,
+  dahinter liegen im ELF-Speicher `syspad`, Pad-Puffer und
+  RPC-Bereiche. Steuerbeamter-Aktivierung, Figur-/CPU-Box-
+  Zeichnung, Lua-Ereignis und Audio-Aufruf einzeln ohne
+  Absturz geprueft (Kurzwoche: 52 Warnungen/Pruefungen).
+  Korrektur: Puffer 49152 mit harter Grenze und Zaehler
+  (`pkt=`/`pkdrop=` im Frame-Protokoll), Warnung mit Warnton
+  (`modalSignal("taxwarn", 2)`) und pulsierendem Rahmen ohne
+  Modal-Sperre. Tests: `build.sh` OK, `verify.sh`
+  VERIFY_PASS, Projekt-ISO neu gebaut (Boot-ELF hashgleich),
+  Disc-Start und volle Testrunde auf der Projekt-Disc
+  (SHA-256 `4faf38b4…`): 2 Steuerwarnungen mit Ton und
+  Pulsbildern, 2 Pruefungsdialoge bestaetigt, freie Bewegung
+  danach, 13 Beschwerden beantwortet, Beschwerde-Dialog bei
+  gedrehtem Blick 25 s offen gehalten, `pkdrop=0`, keine
+  Exception, Frames bis 7080. Web-Version unveraendert
+  (Syntax OK). Offen/ehrlich: die urspruengliche
+  R5900-Exception-Adresse wurde im Nachbau nicht ausgeloest
+  (kein EPC-Wert erfasst); ZIP-Abgleich folgt dem naechsten
+  ISO-Stand der ISO-Runde. Keine Uploads, keine Hoster.
+- Telefon-Side-Event + armenisches Wandbild PS2: **Einbau und Bau
+  fertig.** Telefon-Event (Dialogzeilen mit exaktem Satz, echte
+  Flite-Sprache slt 22050/16/1 als Kind 4 ueber den Audio-Faden,
+  Lua-Ereignis `phone_call`, Zeiten aus CFG), Wandbild als TEX_WAND
+  1024x256 ueber `uploadTextures`/`draw_texture_transfer` an der
+  Baumarkt-Frontwand (Westsegment, keine neue Kollision). `build.sh`
+  OK (ELF 3,4 MB). Naechste Schritte: `verify.sh`, ISO-Disc-Start,
+  Telefon-Nachweis (Log + Audio-Zaehlung + Bild) und
+  Wandbild-Vorher/Nachher bei gleicher Kamera.
+- Bildtexturen auf dem PS2-Direktweg (Textur-Runde): **fertig.**
+  Direkte GS-Texturuebergabe im eigenen GIF-Zeichenweg
+  (PS2SDK-Upload als DMA-Kette, STQ mit Q=1/Tiefe, TEX0-Wechsel
+  im Paketstrom). Sechs erzeugte 256x256-Bilder (Stein, Ziegel,
+  Asphalt, Holz, Dach, Tafel) plus Wandbild der
+  Nachschaerfungs-Runde (`n=7`). Ausgerollt auf Hallenboden/
+  -waende, Strasse/Gehwege, Fassaden/Daecker, Synagoge und
+  Schilder; Musterzellen sonst behalten. Belege:
+  `textur-vorher.png`/`textur-nachher.png` (gleiche Kamera),
+  `textur-aussen.png`, `textur-disc.png`, Bericht
+  `TEXTUR_2026-12-14.md`. `build.sh` OK, `verify.sh`
+  VERIFY_PASS (~42 Bilder/s Dauerlauf), ISO neu gebaut und
+  Disc-Start belegt. Offen: keine Mipmaps (Fernflimmern),
+  Holzbild noch ohne Flaeche.
+- CC0-Texturwelt PS2 (diese Runde): **Parallele Bildtextur-Probe geprueft und uebernommen.** Der GS-Direktweg der Textur-Runde (`uploadTextures`/`pushTriViewTex`, TEX 0-6 inkl. TEX_WAND der Telefon-Runde) ist in `main_ps2.cpp` (Hash `b5b76a3b...`, seit Minuten ruhig, Beweisbilder `textur-nachher.png`/`textur-aussen.png`) vorhanden und bleibt erhalten. Diese Runde setzt jetzt allein die CC0-Bilder auf denselben Weg (Kopfstein/Putz/Asphalt/Bretter/Dachziegel/Ziegel/Gras), ergaenzt Grasflaeche, Dorfboeden/-waende, Aussenwege und Kulissen sowie Sparkasse-Schriftzeichen und LAB-Schild mit vereinfachtem Wappen. Sicherung des Uebernahmestands unter `backup-cc0-uebernahme-2026-12-14/`.
+- Audio-/Render-Optimierung PS2: **Endlauf mit Pad-Eingaben
+  erfolgreich.** Auf der gemeinsamen Fassung (Stand b5b76a,
+  `build.sh` + `verify.sh` PASS, Disc neu gebaut): Fahrt
+  Anmeldung -> Tor -> Dorfstrasse -> Bank (Wegpunkte erreicht),
+  6 Beschwerden per Kreuz beantwortet, Steuerpruefung Woche 1
+  abgeschlossen und Woche 2 ausgestellt, Synagogen-Ereignis
+  eingetreten, alle Klaenge voll gesendet (Hintergrund, Bedienung,
+  Ereignis, Warnung sowie Sprach-Kind der Telefon-Runde), keine
+  Ausnahme, Emulator in 0,82 s schliessbar. Zuvor (eigene Fassung
+  ohne Texturen): 19,0 -> 32,0 Bilder/s bei gleichem Disc-Lauf,
+  5-Minuten-Dauerlauf ohne Freeze. Hinweis: Die neueste
+  Textur-Fassung der Parallelrunde (905 Boxen) liegt bei etwa
+  19 Bildern/s im Leerlauf und reizt an der Bankfront die
+  Dreiecksgrenze aus; der Ton bleibt dort vollstaendig und
+  fehlerfrei. Endpruefung auf dem allerneuesten Stand steht noch
+  aus, weil die Parallelrunde fortlaufend schreibt.
+- Gameplay-Paket auf dem neuen Grafikstand PS2: **live gebaut
+  und belegt.** Tageskreis mit Stations-Kanaelen, vier
+  Incremental-Upgrades (Betten/Tempo/Bot/Qualitaet), sechs
+  Missionen mit HUD-Zeile, Zielanzeige mit Kompass, Dorfpreise
+  mit positiver Marge (`scripts.lua`), Synagogen-Zeitlimit mit
+  SELECT-Ruf und Beschwerde als nicht-blockierendes Banner.
+  Banner und Hinweise stehen oben rechts (x=254..630, y=12),
+  das Status-HUD oben links (x=8..242, y=12); nur die
+  Steuerpruefung bleibt mittig. Dreiecks- und Paketpuffer auf
+  6144 Dreiecke / 131072 Qwords angehoben (ELF text 2321920,
+  data 172776, bss 3450572, RAM-Stand unauffaellig). Banktheke
+  mit Mittel-Durchgang auf dem Live-Stand (-19,-41.6);
+  Dorf-Innenraeume, CC0-Texturen, Z-Buffer-Weg, Telefon- und
+  Wandbild-Stand unveraendert erhalten. `build.sh` OK ohne
+  Warnungen in `main_ps2.cpp`, `verify.sh` VERIFY_PASS mit
+  ISO-Boot-ELF-Abgleich, `make_iso.sh` MAKE_ISO_OK (neue
+  `SCRIPTS.LUA` auf der Disc), `make_chd.sh` MAKE_CHD_OK mit
+  `chdman verify`; Dauerlauf `dropped=0 pkdrop=0` (Start:
+  `tris=1367 pkt=40293`, Beschwerde-Banner bei Frame 1200).
+  Hashes: ELF `6610158e8807...`, ISO `aa593395e44d...`, CHD
+  `c1a99537daaa...`, ZIP `5ec063eb759d...`. Belege:
+  `/var/tmp/live-verify-final/final_start.png` und
+  `final_banner.png`, Startbild zusaetzlich als
+  `aktuell-start.png` in der Galerie. Web-Version per
+  `node --check` bestaetigt. GitHub-Commit `c751025e3dcc`
+  nach `origin main` gepusht.
+- 3D-Mesh-Engine, Fahrbarer Heim-Bulli, Audio/Freeze-Fix & Studio-Update (PS2/ISO/GUI, diese Runde): **Fertig gebaut, geprueft und gepusht.** Echter 3D-Dreiecks-Mesh-Renderer (`CpuMeshInst`, 155 Instanzen aus 36 CC0-Modellen in `meshes_embedded.h`) in den 16-Bit-GS-Z-Buffer, 10 neue v2-CC0-Texturen (`textures_embedded_v2.h`, Hallenfliesen `TEX_FLOOR_TILE`, sattes Gras `TEX_GRASS`, Hecke, Metall; 1800/2048 VRAM-Pages), alle 16 lesbaren 3D-Schilder (`signs_embedded.h`), Tag-/Nacht-Zyklus mit Golden Hour & Nachtlichtern, 2D-Radar, 4 fahrende Verkehrsautos, 5 Fussgaenger, 3rd-Person-Kamera (`R3`/`L3`), Sprint, 10 Missionen, Pause-Menue (`START`) und fahrbarer 3D-Heim-Bulli (`DREIECK` ein-/aussteigen, Tanken an Tankstelle, Kofferraum-Lieferung). Freeze-/Glitch-/Sound-Fix v2 eingebaut: 32-KB-Chunked-GIF-DMA gegen 16-Bit-`D2_QWC`-Ueberlauf, Audio-Faden Prioritaet `0x0C` (statt `0x20`), 64er-Warteschlange, 2,5-ms-Alarm, `MAX_VOLUME` und `sifLockSema` fuer SIF-RPCs. Live-Studio (`gui/`) um 3D-Asset-Katalog, Bulli-Steuerung und JSON-Konfig-Export erweitert. Tests: `build.sh` OK (0 Warnungen in `main_ps2.cpp`), `make_iso.sh` MAKE_ISO_OK (neue `SCRIPTS.LUA` + `AUDSRV.IRX`), `make_chd.sh` MAKE_CHD_OK (`chdman verify`), `verify.sh` **VERIFY_PASS** (`dropped=0 pkdrop=0`, `boxes=703 meshes=155`, Boot-ELF hashgleich). Hashes: ELF `f781ebc699c5...`, ISO `816d73bc1cb6...`, CHD `1bd4e31d12c4...`, ZIP `0baac3c78098...`.

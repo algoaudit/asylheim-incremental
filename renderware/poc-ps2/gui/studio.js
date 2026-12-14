@@ -9,7 +9,7 @@ const stCtx = stCanvas.getContext("2d");
 const ST_W = stCanvas.width, ST_H = stCanvas.height;
 const ST_S = {
   modus: "halle",
-  scene: null, village: null, textures: [],
+  scene: null, village: null, textures: [], assets: null,
   view: { cx: 0, cy: 0, scale: 14 },
   selArt: "zone", selEl: null,
   snap: true, space: false, drag: null,
@@ -151,6 +151,93 @@ function stZeichneGebaeude(e, bad) {
   }
   return { x, y, w, h };
 }
+function stMarkiereSynagoge(e) {
+  const x = stPx(e.x - e.w / 2), y = stPy(e.y + e.d / 2);
+  const w = stPx(e.x + e.w / 2) - x, h = stPy(e.y - e.d / 2) - y;
+  stCtx.save();
+  stCtx.strokeStyle = "#ffcf6b"; stCtx.lineWidth = 2.5; stCtx.setLineDash([7, 4]);
+  stCtx.strokeRect(x - 3, y - 3, w + 6, h + 6);
+  stCtx.setLineDash([]);
+  if (w > 40) {
+    stCtx.font = "11px system-ui";
+    const text = "Synagoge (SELECT = Security)";
+    const tw = stCtx.measureText(text).width;
+    stCtx.fillStyle = "rgba(25,21,16,.88)";
+    stCtx.fillRect(x + 4, y + h + 4, tw + 10, 18);
+    stCtx.fillStyle = "#ffcf6b";
+    stCtx.fillText(text, x + 9, y + h + 17);
+  }
+  stCtx.restore();
+}
+// Feste Orte im Weltplan: Heim-Bulli-Stellplatz suedlich der Halle und
+// die Zapfzone an der Tankstelle (Lage aus den Dorf-Daten).
+const ST_BULLI_X = -6.5, ST_BULLI_Y = -15.5;
+function stKennzeichen(text, px, py, farbe) {
+  stCtx.font = "bold 11px system-ui";
+  const tw = stCtx.measureText(text).width;
+  stCtx.fillStyle = "rgba(10,22,20,.92)";
+  stCtx.fillRect(px - tw / 2 - 6, py - 14, tw + 12, 18);
+  stCtx.fillStyle = farbe;
+  stCtx.fillText(text, px - tw / 2, py);
+}
+function stMarkiereHeimBulli() {
+  const cx = stPx(ST_BULLI_X), cy = stPy(ST_BULLI_Y);
+  const s = ST_S.view.scale;
+  const w = Math.max(16, 1.9 * s), h = Math.max(28, 4.4 * s);
+  if (cx < -w || cx > ST_W + w || cy < -h - 30 || cy > ST_H + h) return;
+  stCtx.save();
+  // Parkrahmen um den Stellplatz.
+  const rw = Math.max(24, 2.8 * s), rh = Math.max(38, 5.4 * s);
+  stCtx.strokeStyle = "rgba(46,196,182,.85)"; stCtx.lineWidth = 2;
+  stCtx.setLineDash([6, 4]);
+  stCtx.strokeRect(cx - rw / 2, cy - rh / 2, rw, rh);
+  stCtx.setLineDash([]);
+  // Fahrzeug von oben: tuerkiser Kleinbus, Front nach Norden (oben).
+  stCtx.fillStyle = "rgba(0,0,0,.35)";
+  stCtx.fillRect(cx - w / 2 + 3, cy - h / 2 + 4, w, h);
+  stCtx.fillStyle = "#17b3a2";
+  stCtx.beginPath();
+  stCtx.roundRect(cx - w / 2, cy - h / 2, w, h, Math.min(7, w / 3));
+  stCtx.fill();
+  stCtx.strokeStyle = "#083b35"; stCtx.lineWidth = 2; stCtx.stroke();
+  stCtx.fillStyle = "#0b3b36";
+  const radW = Math.max(4, 0.35 * s), radH = Math.max(7, 0.9 * s);
+  for (const [rx, ry] of [[-w / 2 - radW / 2, -h * 0.3], [w / 2 - radW / 2, -h * 0.3],
+                         [-w / 2 - radW / 2, h * 0.22], [w / 2 - radW / 2, h * 0.22]]) {
+    stCtx.fillRect(cx + rx, cy + ry, radW, radH);
+  }
+  stCtx.fillStyle = "#bdf3ec";
+  stCtx.fillRect(cx - w * 0.38, cy - h / 2 + Math.max(4, 0.5 * s), w * 0.76, Math.max(4, 0.7 * s));
+  stCtx.fillRect(cx - w * 0.38, cy + h / 2 - Math.max(9, 1.2 * s), w * 0.76, Math.max(4, 0.7 * s));
+  stKennzeichen("Heim-Bulli", cx, cy - rh / 2 - 6, "#7ef0dd");
+  stCtx.restore();
+}
+function stMarkiereZapfzone() {
+  const geb = ST_S.village ? ST_S.village.gebaeude : [];
+  const tank = geb.find((e) => e.id === "tankstelle");
+  if (!tank) return;
+  const punkt = Array.isArray(tank.kaufpunkt) ? tank.kaufpunkt : [tank.x, tank.y];
+  const cx = stPx(punkt[0]), cy = stPy(punkt[1]);
+  const s = ST_S.view.scale;
+  const w = Math.max(36, 5 * s), h = Math.max(26, 3.5 * s);
+  if (cx < -w || cx > ST_W + w || cy < -h - 34 || cy > ST_H + h + 30) return;
+  stCtx.save();
+  stCtx.fillStyle = "rgba(242,140,40,.20)";
+  stCtx.fillRect(cx - w / 2, cy - h / 2, w, h);
+  stCtx.strokeStyle = "#f28c28"; stCtx.lineWidth = 2.5; stCtx.setLineDash([8, 5]);
+  stCtx.strokeRect(cx - w / 2, cy - h / 2, w, h);
+  stCtx.setLineDash([]);
+  // Zapfsäule als kleines Piktogramm in der Mitte.
+  const pw = 12, ph = 18;
+  stCtx.fillStyle = "#f28c28";
+  stCtx.fillRect(cx - pw / 2, cy - ph / 2, pw, ph);
+  stCtx.strokeStyle = "#fff3e2"; stCtx.lineWidth = 1.5;
+  stCtx.strokeRect(cx - pw / 2, cy - ph / 2, pw, ph);
+  stCtx.fillStyle = "#fff3e2";
+  stCtx.fillRect(cx - 3, cy - ph / 2 + 3, 6, 5);
+  stKennzeichen("Zapfzone · Volltanken 10 EUR · KREUZ", cx, cy + h / 2 + 20, "#ffb066");
+  stCtx.restore();
+}
 function stZeichneStrasse(e, bad) {
   const x = stPx(e.x - e.w / 2), y = stPy(e.y + e.d / 2);
   const w = stPx(e.x + e.w / 2) - x, h = stPy(e.y - e.d / 2) - y;
@@ -161,6 +248,34 @@ function stZeichneStrasse(e, bad) {
     stCtx.strokeStyle = "#d9c98a"; stCtx.lineWidth = 2; stCtx.setLineDash([10, 8]);
     stCtx.beginPath(); stCtx.moveTo(x + 4, y + h / 2); stCtx.lineTo(x + w - 4, y + h / 2); stCtx.stroke();
     stCtx.setLineDash([]);
+    // Fahrspuren: Nordseite (oben) nach Westen, Suedseite nach Osten.
+    stCtx.strokeStyle = "rgba(232,217,138,.55)"; stCtx.lineWidth = 1.5;
+    for (const fy of [h * 0.25, h * 0.75]) {
+      stCtx.beginPath(); stCtx.moveTo(x + 4, y + fy); stCtx.lineTo(x + w - 4, y + fy); stCtx.stroke();
+    }
+    const pfeil = (mitteX, mitteY, richtung) => {
+      const laenge = Math.min(26, Math.max(10, w * 0.06));
+      const spitzeX = mitteX + richtung * laenge / 2;
+      stCtx.beginPath();
+      stCtx.moveTo(spitzeX - richtung * laenge, mitteY);
+      stCtx.lineTo(spitzeX, mitteY);
+      stCtx.moveTo(spitzeX - richtung * 7, mitteY - 5);
+      stCtx.lineTo(spitzeX, mitteY);
+      stCtx.lineTo(spitzeX - richtung * 7, mitteY + 5);
+      stCtx.stroke();
+    };
+    stCtx.strokeStyle = "#e8d98a"; stCtx.lineWidth = 2.5;
+    const anzPfeile = w > 260 ? 3 : 1;
+    for (let i = 0; i < anzPfeile; i++) {
+      const fx = anzPfeile === 1 ? 0.5 : 0.22 + i * 0.28;
+      pfeil(x + w * fx, y + h * 0.25, -1);
+      pfeil(x + w * fx, y + h * 0.75, 1);
+    }
+    if (w > 180 && h > 26) {
+      stCtx.fillStyle = "rgba(232,217,138,.95)"; stCtx.font = "11px system-ui";
+      stCtx.fillText("WEST", x + 8, y + 14);
+      stCtx.fillText("OST", x + w - 34, y + h - 6);
+    }
   }
   const sel = ST_S.selEl === e;
   stCtx.lineWidth = bad ? 4 : sel ? 3 : 1.5;
@@ -200,6 +315,7 @@ function stDraw() {
     for (const e of ST_S.scene.elements) {
       if (e.id === "boden") continue;
       stZeichneZone(e, warn.offender.has("zone:" + e.id));
+      if (e.id === "synagoge") stMarkiereSynagoge(e);
       if (ST_S.selEl === e) selBox = stBoxOf(e);
     }
     // Hallenwandlinie wie im Raumbild.
@@ -221,6 +337,8 @@ function stDraw() {
     stCtx.fillStyle = "#f2b705"; stCtx.strokeStyle = "#191510"; stCtx.lineWidth = 1.5;
     stCtx.fillRect(hx - 6, hy - 6, 12, 12); stCtx.strokeRect(hx - 6, hy - 6, 12, 12);
   }
+  stMarkiereHeimBulli();
+  if (ST_S.modus !== "halle") stMarkiereZapfzone();
   stCtx.fillStyle = "#cfc8b0"; stCtx.font = "13px system-ui";
   stCtx.fillText("N ↑", 10, ST_H - 10);
   stWarnListe(warn.lines);
@@ -567,15 +685,19 @@ async function stLadeWelt(neuZeichnen) {
 
 // ---------------- Lua-Regel-Bausteine ----------------
 const ST_LUA_KATFARBE = { steuer: "Steuer & Geld", handel: "Dorf-Handel & Margen",
-                          synagoge: "Synagoge & Events" };
+                          synagoge: "Synagoge & Events",
+                          upgrades: "Upgrades an Werkbank & Anmeldung" };
 const ST_PRESETS = {
   schnelltest: {
     woche_sekunden: 30, wochengeld_pro_bewohner: 5, betreuer_kosten: 10,
     zuweisungs_kosten: 2, beschwerde_antwort: 5, beschwerde_zahlen: 8,
     anzeige_zahlen: 10, bankkredit_limit: 50, bankkredit_an: true,
     dorf_bank_kredit: 50, dorf_bank_strafe: 20, dorf_reinigung: 4,
-    dorf_werkzeug: 6, dorf_essen: 3, dorf_sprit: 5, dorf_liefer_werk: 8,
+    dorf_werkzeug: 6, dorf_essen: 3, dorf_sprit: 5,
+    dorf_liefer_reinigung: 6, dorf_liefer_werkzeug: 8,
     dorf_liefer_kueche: 8, dorf_liefer_fahrzeug: 6,
+    upgrade_betten: 20, upgrade_tempo: 25, upgrade_bot: 40,
+    upgrade_qualitaet: 30,
     synagoge_belohnung_geld: 30, synagoge_belohnung_ruf: 3,
     synagoge_ruf_kosten: 2, synagoge_wiederholung: 30,
     telefon_erster_anruf: 20, telefon_wiederholung: 30,
@@ -585,8 +707,11 @@ const ST_PRESETS = {
     zuweisungs_kosten: 10, beschwerde_antwort: 20, beschwerde_zahlen: 35,
     anzeige_zahlen: 60, bankkredit_limit: 20, bankkredit_an: true,
     dorf_bank_kredit: 30, dorf_bank_strafe: 120, dorf_reinigung: 15,
-    dorf_werkzeug: 20, dorf_essen: 10, dorf_sprit: 16, dorf_liefer_werk: 10,
-    dorf_liefer_kueche: 8, dorf_liefer_fahrzeug: 6,
+    dorf_werkzeug: 20, dorf_essen: 10, dorf_sprit: 16,
+    dorf_liefer_reinigung: 18, dorf_liefer_werkzeug: 24,
+    dorf_liefer_kueche: 14, dorf_liefer_fahrzeug: 20,
+    upgrade_betten: 90, upgrade_tempo: 110, upgrade_bot: 160,
+    upgrade_qualitaet: 130,
     synagoge_belohnung_geld: 15, synagoge_belohnung_ruf: 1,
     synagoge_ruf_kosten: 10, synagoge_wiederholung: 150,
     telefon_erster_anruf: 10, telefon_wiederholung: 150,
@@ -632,7 +757,8 @@ function stLuaVorschauText() {
     text = text.replace(new RegExp("(\\b" + key + "\\s*=\\s*)[^,\\n}]+"), "$1" + token);
   }
   for (const m of stLuaSammleMissionen()) {
-    const pat = new RegExp('(\\{\\s*id\\s*=\\s*"' + m.id + '"\\s*,\\s*titel\\s*=\\s*")[^"]*(")');
+    const idSicher = m.id.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const pat = new RegExp('(\\{\\s*id\\s*=\\s*"' + idSicher + '"\\s*,\\s*titel\\s*=\\s*")[^"]*(")');
     const titel = m.titel.replace(/"/g, "");
     text = text.replace(pat, (_m, g1, g2) => g1 + titel + g2);
   }
@@ -717,6 +843,9 @@ function stBaueLua(config) {
     row.appendChild(badge); row.appendChild(inp);
     $("luaMissionen").appendChild(row);
   }
+  const missAnz = $("luaMissionenAnzahl");
+  if (missAnz) missAnz.textContent = "(" + zahl(config.missionen.length) +
+    " Titel, Reihenfolge aus scripts.lua)";
   ST_S.luaBaseline = stLuaSammle();
   ST_S.luaQuelltext = config.quelltext || "";
   stLuaMargen(); stLuaVorschau();
@@ -726,7 +855,8 @@ async function stLadeLua() {
     const config = await stHoleJson("/api/lua-config");
     stBaueLua(config);
     stLuaStatus("Quelle: " + config.quelle.datei + ", Stand " +
-      standFmt(config.quelle.stand) + " · " + zahl(config.fehler.length) + " Fehlerhinweise.");
+      standFmt(config.quelle.stand) + " · " + zahl(config.missionen.length) +
+      " Missionen · " + zahl(config.fehler.length) + " Fehlerhinweise.");
     return config;
   } catch (e) {
     stLuaStatus("Regeln nicht ladbar: " + e.message);
@@ -840,6 +970,106 @@ async function stStudioDownloads() {
   }
 }
 
+// ---------------- Welt-Konfig exportieren (nur lesend) ----------------
+function stKonfigStatus(txt) {
+  const el = $("konfigExportStatus");
+  if (el) el.textContent = txt;
+}
+async function stExportWeltKonfig() {
+  stKonfigStatus("Welt-Konfig wird geladen …");
+  try {
+    const [szene, dorf, lua] = await Promise.all([
+      stHoleJson("/api/scene"), stHoleJson("/api/village"),
+      stHoleJson("/api/lua-config")]);
+    const jetzt = new Date();
+    const pad = (n) => String(n).padStart(2, "0");
+    const stempel = `${jetzt.getFullYear()}${pad(jetzt.getMonth() + 1)}${pad(jetzt.getDate())}` +
+      `-${pad(jetzt.getHours())}${pad(jetzt.getMinutes())}${pad(jetzt.getSeconds())}`;
+    const paket = {
+      exportiert_am: jetzt.toISOString(),
+      quelle: "Live-Studio: /api/scene + /api/village + /api/lua-config",
+      szene, dorf, lua_config: lua,
+    };
+    const blob = new Blob([JSON.stringify(paket, null, 2) + "\n"],
+      { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const datei = `asylheim-welt-konfig-${stempel}.json`;
+    const a = document.createElement("a");
+    a.href = url; a.download = datei;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    stKonfigStatus(`Gespeichert: ${datei} (Halle, Dorf Hesepe und Spielregeln).`);
+  } catch (e) {
+    stKonfigStatus("Export fehlgeschlagen: " + e.message);
+  }
+}
+
+// ---------------- Asset-Katalog: Modelle, Schilder, Texturen ----------------
+const ST_ASSET_GRUPPEN = ["Fahrzeuge", "Natur", "Figuren", "Heim", "Dorf"];
+function stRendereAssets() {
+  const d = ST_S.assets;
+  if (!d) return;
+  const elSuche = $("assetSuche"), elGruppe = $("assetGruppe");
+  const suche = elSuche ? elSuche.value.trim().toLowerCase() : "";
+  const gruppe = elGruppe ? elGruppe.value : "";
+  const treffer = (s) => !suche || String(s).toLowerCase().includes(suche);
+  let mHtml = "", mZahl = 0;
+  for (const g of ST_ASSET_GRUPPEN) {
+    if (gruppe && gruppe !== g) continue;
+    const liste = (d.modelle || []).filter((m) =>
+      m.gruppe === g && treffer(m.name + " " + m.kennung + " " + g));
+    if (!liste.length) continue;
+    mZahl += liste.length;
+    mHtml += `<h5 class="zwischen">${esc(g)} (${zahl(liste.length)})</h5><div class="karten">` +
+      liste.map((m) => {
+        const masse = m.masse_m || {};
+        return `<div class="karte assetkarte"><h3>${esc(m.name)}</h3><p>Gruppe: ${esc(m.gruppe)}` +
+          `<br>Dreiecke: ${zahl(m.dreiecke)} · Ecken: ${zahl(m.ecken)}` +
+          `<br>Maße X × Y × Z: ${zahl(masse.x)} × ${zahl(masse.y)} × ${zahl(masse.z)} m` +
+          `<br>Radius: ${zahl(m.radius_m)} m · halbe Höhe: ${zahl(m.halbe_hoehe_m)} m` +
+          `<span class="klein">${esc(m.kennung)} · Nr. ${zahl(m.index)}</span></p></div>`;
+      }).join("") + `</div>`;
+  }
+  const elM = $("assetModelle");
+  if (elM) elM.innerHTML = mHtml || `<p class="zeile">Keine Modelle für diese Suche.</p>`;
+  const sch = (d.schilder || []).filter((s) => treffer(s.text + " " + s.kennung));
+  const elS = $("assetSchilder");
+  if (elS) elS.innerHTML = sch.length ? sch.map((s) =>
+    `<div class="karte assetkarte"><h3>${esc(s.text)}</h3><p>Schild Nr. ${zahl(s.index + 1)}` +
+    ` von ${zahl(d.schilder_anzahl)}<br>UV: ${s.uv ? s.uv.map((v) => zahl(v)).join(" · ") : "–"}` +
+    `<span class="klein">${esc(s.kennung)}</span></p></div>`).join("")
+    : `<p class="zeile">Keine Schilder für diese Suche.</p>`;
+  const tex = (d.texturen_v2 || []).filter((t) =>
+    treffer(t.name + " " + t.slot + " " + t.asset));
+  const elT = $("assetTexturen");
+  if (elT) elT.innerHTML = tex.length ? tex.map((t) =>
+    `<div class="karte assetkarte">` +
+    (t.url ? `<img class="assettex" src="${esc(t.url)}" alt="${esc(t.name)}" loading="lazy">` : "") +
+    `<h3>${esc(t.name)}</h3><p>Slot ${zahl(t.index)} · ${esc(t.slot)}` +
+    `<br>CC0-Bild: ${esc(t.datei || "keine Vorschau-Datei gefunden")}` +
+    (t.bytes != null ? `<br>Größe: ${bytesFmt(t.bytes)}` : "") +
+    `<span class="klein">${esc(t.asset)}</span></p></div>`).join("")
+    : `<p class="zeile">Keine Texturen für diese Suche.</p>`;
+  const elZ = $("assetZahl");
+  if (elZ) elZ.textContent = `${zahl(mZahl)} Modelle · ${zahl(sch.length)} Schilder · ` +
+    `${zahl(tex.length)} Texturen`;
+}
+async function stLadeAssets() {
+  const stand = $("assetStand");
+  try {
+    const d = await stHoleJson("/api/assets-catalog");
+    ST_S.assets = d;
+    if (stand) stand.textContent =
+      `Live-Katalog: ${zahl(d.modelle_anzahl)} 3D-Modelle, ${zahl(d.schilder_anzahl)} Schilder, ` +
+      `${zahl(d.texturen_v2_anzahl)} v2-CC0-Texturen (plus ${zahl(d.texturen_cc0_anzahl)} ` +
+      `CC0-PNGs in textures-cc0/). Quellen: meshes_embedded.h, signs_embedded.h, ` +
+      `textures_embedded_v2.h – abgerufen ${standFmt(d.zeit_utc)}.`;
+    stRendereAssets();
+  } catch (e) {
+    if (stand) stand.textContent = "Katalog nicht ladbar: " + e.message;
+  }
+}
+
 // ---------------- Start: erst beim Klick auf „Studio“ ----------------
 let stGestartet = false;
 async function stSichereStart() {
@@ -847,6 +1077,7 @@ async function stSichereStart() {
   stGestartet = true;
   await stLadeWelt(true);
   await stLadeLua();
+  await stLadeAssets();
   stStudioDownloads();
   stBuildHole();
 }
@@ -883,6 +1114,10 @@ document.querySelectorAll(".presetknopf").forEach((b) => {
 });
 $("btnBuildAll").addEventListener("click", () => stBuildStart("all"));
 $("btnBuildIso").addEventListener("click", () => stBuildStart("iso"));
+$("btnWeltKonfigExport").addEventListener("click", stExportWeltKonfig);
+$("btnAssetsReload").addEventListener("click", () => { stLadeAssets(); });
+$("assetSuche").addEventListener("input", stRendereAssets);
+$("assetGruppe").addEventListener("change", stRendereAssets);
 stBindeInspektor();
 stFit();
 
