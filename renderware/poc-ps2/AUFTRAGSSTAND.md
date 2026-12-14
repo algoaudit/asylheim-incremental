@@ -738,3 +738,8 @@ frei ist. Erledigtes wird nie ein zweites Mal gestartet.
 - **KI-Straßenverkehr (`gta_city_life.h`):** 3 echte Streifen-/Dorfautos (`SEDAN`, `HATCH`, `POLIZEI`) auf Ost-/West-Spuren der Hesepe-Hauptstraße mit glatten Wendekreisen (0 Gebäude-Überlappung), automatischem Bremsen ab 5,5 m vor Spieler/Bulli, Hupe nach > 3 s Blockade, OBB-Kollision und 38-m-Culling (ersetzt die alten Teleport-Autos).
 - **Lebendige Gehweg-Passanten & Abend-Atmosphäre:** 5 Hesepe-Passanten mit Haltepunkten an Sparkasse/Markt/Tankstelle (Ausweichen bei Sprint/Hupe, ruhiger Nachtbetrieb mit 2 Passanten) sowie 21 warme Laternen- und Schaufenster-Lichtpools ab 17:00 Uhr (sauber ausgeblendet in Halle und Portal-Innenräumen).
 - Bau: `build.sh` Exit 0 (0 Warnungen, neuer Boot-ELF), `make_iso.sh` (`MAKE_ISO_OK`), `make_chd.sh` (`MAKE_CHD_OK`), `poc_ps2.zip` gepackt.
+
+### Update 15.12.2026 00:50 – PS2 15-Kapitel-Story-Kampagne, Dynamische Bewohner-Mikro-Aufgaben & Heim-Meister-Prestige
+- **Erweiterte 15-Kapitel-Story (`gta_story_missions.h` + `scripts.lua`):** Kapitel 11–15 (*Dorf-Integration in Hesepe*, *Großes Landkreis-Audit*, *Hesepe-Nachbarschaftsfest*, *Musterheim-Auszeichnung*, *Bramsche-Empfang & Heim-Meister*) mit dauerhaftem **+15-%-Heim-Meister-Prestige** nach Kapitel 15.
+- **Dynamische Bewohner-Mikro-Aufgaben & Hilfs-Serie:** Alle ~150 s (nie über Modals/Synagoge/Roulette/Kartoffelpflicht) melden sich Bewohner mit 8 abwechslungsreichen Bitten (+18–38 EUR, +3–5 Ruf) und bauen eine **Hilfs-Serie (0..6 → bis ×1,30 Multiplikator)** auf; komplett im Checkpoint & auf Memory Card gespeichert.
+- Bau: `build.sh` Exit 0 (0 Warnungen, neuer Boot-ELF), `make_iso.sh` (`MAKE_ISO_OK`), `make_chd.sh` (`MAKE_CHD_OK`), `poc_ps2.zip` gepackt.

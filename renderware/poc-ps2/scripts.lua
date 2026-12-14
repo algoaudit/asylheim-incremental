@@ -130,6 +130,28 @@ CFG = {
   meilenstein_geld9 = 3000,
   meilenstein_ruf = 85,
   meilenstein_bonus_prozent = 5,
+  -- Story-Ausbau (Kapitel 11..15) und Bewohner-Mikro-Aufgaben: alle
+  -- 150 s (erste Bitte nach 45 s) meldet sich ein Bewohner mit einer
+  -- kurzen Bitte; nie ueber Modal, Synagoge, Roulette oder die
+  -- Kartoffelpflicht. Zeitlimit 90 s, Ablauf setzt nur die Hilfs-Serie
+  -- (0..6, je Schritt +5 %, hoechstens x1.30) sanft zurueck. Erledigung:
+  -- 18..38 EUR und 3..5 Ruf als Basis (Faktoren in C++).
+  -- Kap. 11 Hesepe-Integration: 3 Dorfeinkaeufe und Ruf >= 72.
+  -- Kap. 12 Landkreis-Audit: voller Tageskreis und keine Beschwerde.
+  -- Kap. 13 Nachbarschaftsfest: Bedarfs-Schnitt >= 70 und Kueche voll.
+  -- Kap. 14 Musterheim: Personal da, Ruf >= 85, 500 EUR, 3 Ausbau-Stufen.
+  -- Kap. 15 Heim-Meister: 1500 EUR und 8 Mikro-Aufgaben; +15 % fuer immer.
+  mikro_intervall_sek = 150,
+  mikro_dauer_sek = 90,
+  mikro_erster_sek = 45,
+  kapitel11_kaeufe = 3,
+  kapitel11_ruf = 72,
+  kapitel13_need = 70,
+  kapitel14_ruf = 85,
+  kapitel14_geld = 500,
+  kapitel14_upgrades = 3,
+  kapitel15_geld = 1500,
+  kapitel15_mikro = 8,
 
   -- Privates Vermoegen: Haus/Auto in Hesepe, Ueberfall, Folgestoerung
   -- mit Entzug und Rehab-Seminare. Alle Preise, Chancen und Dauern
@@ -216,15 +238,29 @@ MISSIONEN = {
   { id = "legende",    titel = "Rang HESEPE-LEGENDE erreichen" },
 }
 
--- Storyline: 6 Kapitel in fester Reihenfolge (C++ storyCheck schaltet
--- weiter, sobald die Bedingung erfuellt ist; Missionen oben bleiben
--- frei spielbar). Danach freies Spiel mit Rangziel HESEPE-LEGENDE.
+-- Storyline: 15 Kapitel in fester Reihenfolge (Anzeige- und Doku-
+-- Quelle). Die Kernstory 1..6 schaltet C++ storyCheck weiter, sobald
+-- die Bedingung erfuellt ist; Missionen oben bleiben frei spielbar.
+-- Der Ausbau (Kapitel 7..15) laeuft ueber denselben Bogen: Kapitel
+-- 7..10 sind die restlichen Missionen als Kapitel, Kapitel 11..15
+-- sind die neuen Midgame-/Endgame-Ziele (Regeln in gta_story_missions.h,
+-- Schwellen oben in der CFG). Danach freies Spiel; Kapitel 15 schaltet
+-- das dauerhafte HEIM-MEISTER-Prestige (+15 %) frei.
 --   1 ankommen:  erste Tageskreis-Station per KREUZ
 --   2 papiere:   erste Papierarbeit fertig + erster Betreuer da
 --   3 dorf:      erste Dorflieferung im Heim abgeben
 --   4 ausbau:    erstes Upgrade kaufen
 --   5 synagoge:  Synagoge ohne Gewalt sichern
 --   6 steuer:    erste Steuerwoche bestehen (Pruefung per KREUZ)
+--   7 kredit:    Bankkredit vollstaendig tilgen (START bezahlt)
+--   8 betten:    Betten-Ausbau kaufen, LEYLA zieht ein
+--   9 steuer2:   zweite Steuerwoche fehlerfrei abschliessen
+--  10 legende:   Rang HESEPE-LEGENDE erreichen (Umsatz/Missionen/Ruf)
+--  11 hesepe:    Dorfeinkaeufe in Hesepe + Ruf >= 72
+--  12 audit:     voller Tageskreis + keine offene Beschwerde
+--  13 fest:      Bedarfs-Schnitt hoch + Kueche versorgt
+--  14 musterheim: Personal + Ruf >= 85 + Kasse/Ausbau solide
+--  15 meister:   grosses Finale, HEIM-MEISTER-Prestige +15 % dauerhaft
 STORY = {
   { id = "ankommen",  titel = "ANKOMMEN" },
   { id = "papiere",   titel = "PAPIERE UND BETREUER" },
@@ -232,6 +268,15 @@ STORY = {
   { id = "ausbau",    titel = "HEIM AUSBAUEN" },
   { id = "synagoge",  titel = "SYNAGOGE SICHERN" },
   { id = "steuer",    titel = "STEUERWOCHE BESTEHEN" },
+  { id = "kredit",     titel = "KREDIT TILGEN" },
+  { id = "betten",     titel = "BETTEN-AUSBAU" },
+  { id = "steuer2",    titel = "ZWEITE STEUERWOCHE" },
+  { id = "legende",    titel = "HESEPE-LEGENDE" },
+  { id = "hesepe",     titel = "HESEPE-INTEGRATION" },
+  { id = "audit",      titel = "GROSSES LANDKREIS-AUDIT" },
+  { id = "fest",       titel = "NACHBARSCHAFTSFEST" },
+  { id = "musterheim", titel = "MUSTERHEIM-AUSZEICHNUNG" },
+  { id = "meister",    titel = "HEIM-MEISTER-FINALE" },
 }
 
 local wochen = 0
@@ -249,6 +294,9 @@ local roulette_raeube = 0
 local tanz_geloest = 0
 local tanz_ignoriert = 0
 local essence_strafen = 0
+local mikro_geschafft = 0
+local mikro_ablauf = 0
+local story_ausbau = 0
 
 function on_event(name, a, b)
   if name == "boot" then
@@ -395,5 +443,17 @@ function on_event(name, a, b)
     spiel_info("Gutachten nicht bestanden - Seminar muss neu gebucht werden")
   elseif name == "home_action" then
     spiel_log("Lua: Zuhause-Aktion " .. tostring(a) .. ", Geld " .. tostring(b))
+  elseif name == "story_ext_chapter" then
+    story_ausbau = story_ausbau + 1
+    spiel_log("Lua: Story-Kapitel Nr. " .. tostring(a) .. "/15 fertig, Belohnung " .. tostring(b) .. " EUR (Ausbau-Schritt " .. tostring(story_ausbau) .. ")")
+  elseif name == "micro_spawned" then
+    spiel_info("Bewohner bittet um Hilfe (Art " .. tostring(a) .. "): einfach erledigen, kein Stress")
+    spiel_log("Lua: Mikro-Aufgabe Art " .. tostring(a) .. " von Bewohner Nr. " .. tostring(b) .. " gestartet")
+  elseif name == "micro_done" then
+    mikro_geschafft = mikro_geschafft + 1
+    spiel_log("Lua: Mikro-Aufgabe geschafft Nr. " .. tostring(mikro_geschafft) .. ": +" .. tostring(a) .. " EUR Basis, Hilfs-Serie " .. tostring(b) .. "/6")
+  elseif name == "micro_timeout" then
+    mikro_ablauf = mikro_ablauf + 1
+    spiel_log("Lua: Mikro-Aufgabe Art " .. tostring(a) .. " abgelaufen (Nr. " .. tostring(mikro_ablauf) .. "), Serie zurueck auf 0 - kein Verlust")
   end
 end

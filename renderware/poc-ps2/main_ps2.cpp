@@ -37,6 +37,7 @@
 #include "signs_embedded.h" // 256x256-Atlas mit 16 lesbaren Schildern (tools/gen_signs_atlas.py)
 #include "telefon_pcm.h"
 #include "voice_pcm.h" // Deutsche Sprachbank: 43 Clips (Missionen, Story, NPCs), 8-Bit-Packung // Telefon-Sprache PCM 22050/16/1 (audio_src/erzeuge_sprache.sh)
+#include "gta_story_missions.h" // GTA-STORY-QUESTS HOOK: Kapitel 1..15, Mikro-Aufgaben, Hilfs-Serie
 #include "wandbild_embedded.h" // Wandbild armenisch 1024x256 (tools/gen_wandbild.py)
 #include "font_embedded.h" // Anti-Aliased-Schrift 256x128, proportional (tools/gen_ps2_font.py)
 #include "gta_memcard_save.h" // GTA-MEMCARD-SAVE HOOK: MC0-Spielstand (ASYL v2) + RAM-Rueckfall
@@ -70,6 +71,8 @@ static void runIncrementalSelfTest(); // Definition unten          // Definition
 static void runBulliWeatherSelfTest();  // Definition unten (Bulli-Umbau + Wetter)
 static bool spendMoney(int cost, const char *penName); // Definition bei den Geldregeln unten
 static void missionComplete(int idx);  // Definition bei den Geldregeln unten
+static void storyQuestTick(float dt);  // GTA-STORY-QUESTS HOOK (Definition unten, Story-Ausbau)
+static void storyQuestAction(int aktion, int param); // GTA-STORY-QUESTS HOOK (Mikro-Aufgaben)
 static void syncPrivAutoMesh();          // Privatauto sichtbar machen (Definition unten)
 static void openComplaintBanner(const char *sub = 0); // Definition unten
 static const char kPhoneLine1[] = "Hallo Tennis, hier ist Hannel-Ohre.";
@@ -1013,7 +1016,8 @@ static float milestoneMult() {
     return milestoneMultForCount(milestoneCountForMask(milestoneMask));
 }
 static float staffPassiveRawLive() { return staffPassiveRawFor(staffLv, ruf); }
-static float staffPassivePerMinEff() { return staffPassiveRawLive() * milestoneMult(); }
+// GTA-STORY-QUESTS HOOK: Passiv-Einkommen traegt auch Serie/Prestige.
+static float staffPassivePerMinEff() { return staffPassiveRawLive() * milestoneMult() * storyCombinedMult(&gtaStoryState); }
 // Sicherheitskraft: Timer laufen um diesen Faktor langsamer (Lv 3 = 1.40x
 // Zeit), Beschwerden eskalieren langsamer, Raub wird kleiner.
 static float synTimeFactorForLv(int lv) {
@@ -1205,6 +1209,14 @@ struct CheckpointState {
     float goalTimeLeft;
     int storyChapter;
     bool storyStationDone;
+    // GTA-STORY-QUESTS HOOK: Story-Ausbau (Kapitel 1..15), Hilfs-Serie,
+    // HEIM-MEISTER-Prestige und die drei weiteren Dauerwerte.
+    int storyChapterExt;
+    int microQuestStreak;
+    bool meisterPrestige;
+    int storyHesepeBuys;
+    int storyMicroDone;
+    bool storyDailyFullSeen;
     int privHausStufe, privAutoStufe, privSchaden, stressStatus;
     float entzugTimer;
     bool seminarActive;
@@ -2389,9 +2401,12 @@ static void creditGeldNow(int amt) {
     checkRankUp();
 }
 // Jede Einnahme bekommt den dauerhaften Meilenstein-Multiplikator.
+// GTA-STORY-QUESTS HOOK: dazu Hilfs-Serien- und HEIM-MEISTER-Faktor
+// (gta_story_missions.h: Serie 0..6 bis x1.30, Prestige x1.15).
 static void addGeld(int amt) {
     if (amt <= 0) return;
-    int credited = (int)((float)amt * milestoneMult() + 0.5f);
+    int credited = (int)((float)amt * milestoneMult()
+                         * storyCombinedMult(&gtaStoryState) + 0.5f);
     if (credited < 1) credited = 1;
     creditGeldNow(credited);
     mgLedgerAddIncome(credited);
@@ -2984,8 +2999,118 @@ static void villageBuy(int typ, int sub) {
            kVillageName[typ], item, price, deliver - price, geld, stockReinigung, stockEssen,
            stockWerkzeug, stockSprit, first ? 1 : 0);
     luaEvent("village_buy", typ, price);
+    storyQuestAction(GTA_MICRO_ACT_VILLAGE, typ); // GTA-STORY-QUESTS HOOK
     audioTone(1);
     actionAnimT = 0.35f; // Hand zum Bezahlen heben
+}
+// ---- GTA-STORY-QUESTS HOOK: Story-Ausbau + Mikro-Aufgaben ----------
+static void saveCheckpoint(); // GTA-STORY-QUESTS HOOK Vorab-Deklaration
+static void storyQuestFillSnap(GtaStorySnap *sn) {
+    unsigned int mask = 0;
+    int staffSum = 0;
+    for (int i = 0; i < 10; i++) if (missionDone[i]) mask |= (1u << i);
+    for (int i = 0; i < 4; i++) staffSum += staffLv[i];
+    sn->missionMask = mask;
+    sn->ruf = ruf;
+    sn->geld = geld;
+    sn->tagesCount = tagesCount;
+    sn->activeComplaints = complaintCount;
+    sn->needAvg = needAvgNow();
+    sn->kitchenStock = stockEssen;
+    sn->staffSum = staffSum;
+    sn->upgradeSum = upBettenLv + upTempoLv + upBotLv + upQualLv;
+}
+static void storyQuestCheckChapters() {
+    GtaStorySnap sn;
+    int doneIdx[4];
+    int n = 0;
+    storyQuestFillSnap(&sn);
+    while ((n = storyExtAdvance(&gtaStoryState, &sn, doneIdx, 4)) > 0) {
+        for (int i = 0; i < n; i++) {
+            int idx = doneIdx[i];
+            int gg = storyExtRewardGeld(idx);
+            int rr = storyExtRewardRuf(idx);
+            if (gg > 0) addGeld(gg);
+            if (rr > 0) ruf = clampRufVal(ruf + rr);
+            printf("story ext chapter done=%d titel=%s geld=%d ruf=%d geld_now=%d ruf_now=%d\n",
+                   idx + 1, kGtaChapterTitel[idx], gg, rr, geld, ruf);
+            fflush(stdout);
+            luaEvent("story_ext_chapter", idx + 1, gg);
+            if (idx >= GTA_STORY_CHAPTERS - 1) {
+                showMsg("HEIM-MEISTER!", "KAPITEL 15/15 GESCHAFFT",
+                        "+15% DAUERBONUS AKTIV - GLUECKWUNSCH", "",
+                        255, 210, 90, 5.0f, false);
+                sfxPlay(SFX_UPGRADE);
+            } else if (idx >= GTA_STORY_EXT_START) {
+                char l1[44], l2[44];
+                snprintf(l1, sizeof(l1), "KAPITEL %d/15: %s",
+                         idx + 1, kGtaChapterTitel[idx]);
+                snprintf(l2, sizeof(l2), "+%d EUR  RUF +%d", gg, rr);
+                showMsg(l1, l2, "WEITER SO", "", 120, 255, 140, 3.5f, false);
+                sfxPlay(SFX_UPGRADE);
+            }
+            saveCheckpoint();
+        }
+        storyQuestFillSnap(&sn);
+    }
+}
+static void storyQuestTick(float dt) {
+    static bool booted = false;
+    if (!booted) { storyStateSanitize(&gtaStoryState); booted = true; }
+    if (pauseOpen || gameState != GS_PLAY) return;
+    int blocked = (msgModal || synActive || rouletteActive || potatoActive
+                   || comicActive || tanzActive) ? 1 : 0;
+    int ev = storyMicroTick(&gtaStoryState, dt, blocked);
+    if (ev == 1) {
+        char l1[44], l2[44];
+        snprintf(l1, sizeof(l1), "%s: %s", storyMicroName(&gtaStoryState),
+                 storyMicroKurz(&gtaStoryState));
+        snprintf(l2, sizeof(l2), "HILFS-AUFGABE - %ds ZEIT",
+                 (int)(gtaStoryState.microTimeLeft + 0.999f));
+        showMsg("BEWOHNER BITTET DICH", l1, l2, "EINFACH ERLEDIGEN - KEIN STRESS",
+                170, 230, 255, 3.0f, false);
+        audioTone(1);
+        luaEvent("micro_spawned", gtaStoryState.microKind,
+                 gtaStoryState.microNameIdx);
+        printf("micro quest spawned kind=%d name=%s dauer=%.0f streak=%d\n",
+               gtaStoryState.microKind, storyMicroName(&gtaStoryState),
+               (double)gtaStoryState.microTimeLeft, gtaStoryState.streak);
+        fflush(stdout);
+    } else if (ev == 2) {
+        showMsg("AUFGABE VORBEI", "HILFS-SERIE WIEDER BEI NULL",
+                "NAECHSTE BITTE KOMMT BALD - KEIN VERLUST", "",
+                255, 200, 120, 2.5f, false);
+        luaEvent("micro_timeout", gtaStoryState.microKind, 0);
+        printf("micro quest timeout kind=%d name=%s done=%d\n",
+               gtaStoryState.microKind, storyMicroName(&gtaStoryState),
+               gtaStoryState.microDone);
+        fflush(stdout);
+        saveCheckpoint();
+    }
+    storyQuestCheckChapters();
+}
+static void storyQuestAction(int aktion, int param) {
+    int gg = 0, rr = 0;
+    if (aktion == GTA_MICRO_ACT_VILLAGE) gtaStoryState.hesepeBuys++;
+    if (storyMicroTryAction(&gtaStoryState, aktion, param, &gg, &rr)) {
+        char l1[44], l2[44], l3[44];
+        if (gg > 0) addGeld(gg);
+        if (rr > 0) ruf = clampRufVal(ruf + rr);
+        snprintf(l1, sizeof(l1), "HILFS-SERIE x%.2f",
+                 (double)storyStreakMult(&gtaStoryState));
+        snprintf(l2, sizeof(l2), "+%d EUR  RUF +%d", gg, rr);
+        snprintf(l3, sizeof(l3), "DANKE, %s!", storyMicroName(&gtaStoryState));
+        showMsg(l1, l2, l3, "", 120, 255, 140, 3.0f, false);
+        sfxPlay(SFX_UPGRADE);
+        luaEvent("micro_done", gg, gtaStoryState.streak);
+        printf("micro quest done kind=%d name=%s base_geld=%d ruf=%d streak=%d mult=%.2f geld=%d ruf_now=%d\n",
+               gtaStoryState.microKind, storyMicroName(&gtaStoryState), gg, rr,
+               gtaStoryState.streak, (double)storyStreakMult(&gtaStoryState),
+               geld, ruf);
+        fflush(stdout);
+        saveCheckpoint();
+    }
+    storyQuestCheckChapters();
 }
 // ---- Waffen-Slots: Wechsel, Baumarkt-Kauf und Nahkampf-Schwung ----
 // Nur Slot 3 (Pistole) schiesst und bleibt voll an die Schutzregeln
@@ -3821,6 +3946,7 @@ static void completePaper(int resIdx, bool byPlayer) {
     printf("paper done resident=%s by=%s geld=%d\n", r->name,
            byPlayer ? "player" : "caregiver", geld);
     sfxPlay(9); // Stempel: Papierarbeit fertig
+    storyQuestAction(GTA_MICRO_ACT_PAPER, 0); // GTA-STORY-QUESTS HOOK: Formular fuer Mikro-Aufgabe
 }
 static bool assignCaregiverTo(int cgIdx, int resIdx) {
     if (cgIdx < 0 || resIdx < 0) return false;
@@ -4040,6 +4166,7 @@ static void invUseItem(int idx) {
         }
         audioTone(0);
         saveCheckpoint();
+        storyQuestAction(GTA_MICRO_ACT_INV, idx); // GTA-STORY-QUESTS HOOK: Kaffee/Verband aus dem Inventar
     } else {
         audioTone(2);
     }
@@ -4388,6 +4515,13 @@ static void saveCheckpoint() {
     checkpoint.goalTimeLeft = goalTimeLeft;
     checkpoint.storyChapter = storyChapter;
     checkpoint.storyStationDone = storyStationDone;
+    // GTA-STORY-QUESTS HOOK: Story-Ausbau-Stand in den Checkpoint.
+    checkpoint.storyChapterExt = gtaStoryState.chapterExt;
+    checkpoint.microQuestStreak = gtaStoryState.streak;
+    checkpoint.meisterPrestige = gtaStoryState.meisterPrestige != 0;
+    checkpoint.storyHesepeBuys = gtaStoryState.hesepeBuys;
+    checkpoint.storyMicroDone = gtaStoryState.microDone;
+    checkpoint.storyDailyFullSeen = gtaStoryState.dailyFullSeen != 0;
     checkpoint.privHausStufe = privHausStufe;
     checkpoint.privAutoStufe = privAutoStufe;
     checkpoint.privSchaden = privSchaden;
@@ -4557,6 +4691,18 @@ static void loadCheckpoint() {
     if (storyChapter < 0) storyChapter = 0;
     if (storyChapter > 6) storyChapter = 6;
     storyStationDone = checkpoint.storyStationDone;
+    {   // GTA-STORY-QUESTS HOOK: Story-Ausbau aus dem Checkpoint laden.
+        int questPack[6];
+        questPack[0] = checkpoint.storyChapterExt;
+        questPack[1] = checkpoint.microQuestStreak;
+        questPack[2] = checkpoint.meisterPrestige ? 1 : 0;
+        questPack[3] = checkpoint.storyHesepeBuys;
+        questPack[4] = checkpoint.storyMicroDone;
+        questPack[5] = checkpoint.storyDailyFullSeen ? 1 : 0;
+        storyStateUnpack(&gtaStoryState, questPack);
+        gtaStoryState.microActive = 0; // laufende Bitte startet ruhig neu
+        gtaStoryState.microNextIn = gtaCfgMicroErster;
+    }
     privHausStufe = checkpoint.privHausStufe;
     if (privHausStufe < 0) privHausStufe = 0;
     if (privHausStufe > 3) privHausStufe = 3;
@@ -7522,6 +7668,19 @@ static void luaReadCfg(void) {
     cfgBulliMotorCost[1] = (int)luaCfgNum("bulli_motor2", 0, 100000, cfgBulliMotorCost[1]);
     cfgBulliMotorCost[2] = (int)luaCfgNum("bulli_motor3", 0, 100000, cfgBulliMotorCost[2]);
     cfgWetterWechselSek = (float)luaCfgNum("wetter_wechsel_sek", 30, 3600, cfgWetterWechselSek);
+    // GTA-STORY-QUESTS HOOK: Story-Ausbau/Mikro-Aufgaben aus der Lua-CFG
+    // (scripts.lua: mikro_*, kapitel11/13/14/15; Werte in der Kopfdatei).
+    gtaCfgMicroIntervall = (float)luaCfgNum("mikro_intervall_sek", 10, 3600, gtaCfgMicroIntervall);
+    gtaCfgMicroDauer = (float)luaCfgNum("mikro_dauer_sek", 10, 3600, gtaCfgMicroDauer);
+    gtaCfgMicroErster = (float)luaCfgNum("mikro_erster_sek", 1, 3600, gtaCfgMicroErster);
+    gtaCfgCh11Kaeufe = (int)luaCfgNum("kapitel11_kaeufe", 0, 1000, gtaCfgCh11Kaeufe);
+    gtaCfgCh11Ruf = (int)luaCfgNum("kapitel11_ruf", 0, 100, gtaCfgCh11Ruf);
+    gtaCfgCh13Need = (int)luaCfgNum("kapitel13_need", 0, 100, gtaCfgCh13Need);
+    gtaCfgCh14Ruf = (int)luaCfgNum("kapitel14_ruf", 0, 100, gtaCfgCh14Ruf);
+    gtaCfgCh14Geld = (int)luaCfgNum("kapitel14_geld", 0, 1000000, gtaCfgCh14Geld);
+    gtaCfgCh14Upgrades = (int)luaCfgNum("kapitel14_upgrades", 0, 100, gtaCfgCh14Upgrades);
+    gtaCfgCh15Geld = (int)luaCfgNum("kapitel15_geld", 0, 1000000, gtaCfgCh15Geld);
+    gtaCfgCh15Mikro = (int)luaCfgNum("kapitel15_mikro", 0, 1000, gtaCfgCh15Mikro);
     lua_getfield(luaState, -1, "bankkredit_an");
     if (lua_isboolean(luaState, -1)) cfgBankCreditEnabled = lua_toboolean(luaState, -1) != 0;
     lua_pop(luaState, 1);
@@ -7689,12 +7848,14 @@ static void completeTagesStation(int si) {
         printf("tageskreis complete bonus=%d geld=%d ruf=%d\n", bonus, geld, ruf);
         luaEvent("tageskreis_complete", geld, ruf);
         missionComplete(0);
+        storyQuestAction(GTA_MICRO_ACT_STATION, si); // GTA-STORY-QUESTS HOOK: Station fuer Mikro-Aufgabe
         return;
     }
     char done2[44];
     snprintf(done2, sizeof(done2), "ERLEDIGT %d/6%s", tagesCount,
              extra > 0 ? " +10EUR VORRAT" : "");
     showMsg(kTagesName[si], done2, "", "", 120, 255, 140, 2.5f, false);
+    storyQuestAction(GTA_MICRO_ACT_STATION, si); // GTA-STORY-QUESTS HOOK: Station fuer Mikro-Aufgabe
 }
 // ---- Incremental-Upgrades (DREIECK waehlt, KREUZ kauft) ----------
 static const char *kUpgName[4] = {"BETTEN-AUSBAU", "SCHNELLE PROZESSE",
@@ -7940,7 +8101,7 @@ static bool buyStaff(int idx, bool announce) {
 static void updateIncrementalSystems(float dt) {
     float raw = staffPassiveRawLive();
     if (raw > 0.0f) {
-        staffPassiveAcc += raw * milestoneMult() * dt / 60.0f;
+        staffPassiveAcc += staffPassivePerMinEff() * dt / 60.0f; // GTA-STORY-QUESTS HOOK
         int credited = 0;
         while (staffPassiveAcc >= 1.0f) {
             int a = (int)staffPassiveAcc;
@@ -8489,6 +8650,7 @@ static void bulliUnloadAll() {
     fflush(stdout);
     luaEvent("bulli_unload", unloaded, reward + bonus);
     missionComplete(2);
+    storyQuestAction(GTA_MICRO_ACT_BULLI, unloaded); // GTA-STORY-QUESTS HOOK: Bulli-Abladung fuer Mikro-Aufgabe
 }
 static void updateBulliDriving(float dt, uint32 buttons, uint32 pressed, float elapsed) {
     (void)elapsed;
@@ -9019,6 +9181,7 @@ static void updateGame(float dt, float elapsed) {
     updateTaxWeek(dt);
     if (!msgModal) updateTaxSystems(dt);
     if (!msgModal) updateIncrementalSystems(dt);
+    storyQuestTick(dt); // GTA-STORY-QUESTS HOOK: Mikro-Aufgaben + Kapitel 1..15 je Bildfolge
     updateSynagogueEvent(dt, elapsed);
     updateCodebeutel(dt);
     updatePotatoAuto(dt);
@@ -12940,6 +13103,15 @@ static void drawHud(qword_t **q) {
                          potatoPeeled, potatoTotal, cfgPotatoLohnCent);
                 drawUiTextFit(q, 18.0f, 142.0f, tbuf, 255, 200, 90, 190.0f, 1.0f);
             }
+        }
+        {   // GTA-STORY-QUESTS HOOK: Kapitel-/Mikro-Zeilen unter dem Panel.
+            char qb1[48], qb2[48];
+            float qy = 14.0f + tlh + 4.0f;
+            storyChapterLine(&gtaStoryState, qb1, sizeof(qb1));
+            storyMicroLine(&gtaStoryState, qb2, sizeof(qb2));
+            emitGlassPanel(q, 10.0f, qy, 206.0f, 42.0f, 90, 180, 160);
+            drawUiTextFit(q, 18.0f, qy + 5.0f, qb1, 140, 255, 190, 190.0f, 1.0f);
+            drawUiTextFit(q, 18.0f, qy + 24.0f, qb2, 170, 230, 255, 190.0f, 1.0f);
         }
         // Geld-/Ruf-/Uhr-Kapsel oben rechts.
         emitGlassPanel(q, 452.0f, 10.0f, 178.0f, 56.0f, 120, 220, 150);
