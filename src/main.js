@@ -380,7 +380,16 @@ function makePerson(bodyColor, skinColor, capColor = null, vest = false) {
     cyl(g, 0.3, 0.31, 0.13, capColor, 0, 1.94, 0);
     box(g, 0.42, 0.06, 0.3, capColor, 0, 1.9, 0.32);
   }
-  g.userData = { legL, legR, armL, armR, phase: Math.random() * 6, robot: false };
+  const stink = new THREE.Group();
+  const stinkMat = mat(0x6b4f2a);
+  for (const [sx, sy, sz, sr] of [[0, 2.18, 0, 0.17], [0.14, 2.34, 0.05, 0.13], [-0.12, 2.3, -0.06, 0.11]]) {
+    const puff = new THREE.Mesh(new THREE.SphereGeometry(sr, 10, 8), stinkMat);
+    puff.position.set(sx, sy, sz);
+    stink.add(puff);
+  }
+  stink.visible = false;
+  g.add(stink);
+  g.userData = { legL, legR, armL, armR, phase: Math.random() * 6, robot: false, stinkMarker: stink, stinky: false };
   g.position.y = FLOOR_Y;
   return g;
 }
@@ -552,7 +561,7 @@ function updateHUD() {
   setText(elHygiene, 'hygiene', `Hygiene ${S.hygiene}/${S.maxHygiene || 10}`);
   setText(elResidents, 'residents', `Bewohner ${settledPeople.length}/${capacity()}`);
   setText(elHappy, 'happy', `Zufrieden ${S.zufrieden}%`);
-  setText(elObjective, 'objective', currentObjective());
+  setText(elObjective, 'objective', stinkyObjective());
 
   elProgressWrap.hidden = !channel;
   if (channel) elProgressBar.style.width = `${Math.round((channel.progress / channel.duration) * 100)}%`;
@@ -564,6 +573,10 @@ function updateHUD() {
     label = 'Läuft …';
     hint = `${Math.round((channel.progress / channel.duration) * 100)}%`;
     cls = 'waiting';
+  } else if (typeof anyStinky === 'function' && anyStinky() && distTo(player, STATIONS.shower.x, STATIONS.shower.z) <= 2.7) {
+    label = 'Abspritzen';
+    hint = 'Gartenschlauch';
+    cls = 'ready';
   } else if (typeof canPlayerAct === 'function' && canPlayerAct()) {
     label = 'Machen';
     hint = STAGES[resident.stageIdx].label;
@@ -609,6 +622,60 @@ function canPlayerAct() {
   return distTo(player, spot.x, spot.z) <= 2.0 || distTo(player, st.x, st.z) <= 2.7;
 }
 
+function setStinky(obj, on) {
+  if (!obj || !obj.userData || !obj.userData.stinkMarker) return;
+  obj.userData.stinkMarker.visible = on;
+  obj.userData.stinky = on;
+}
+
+function stinkyPeople() {
+  const pool = [...settledPeople];
+  if (resident) pool.push(resident.obj);
+  return pool.filter((p) => p.userData.stinky);
+}
+
+function countStinky() {
+  return stinkyPeople().length;
+}
+
+function anyStinky() {
+  return countStinky() > 0;
+}
+
+function makePeopleStinky(n) {
+  const pool = [...settledPeople];
+  if (resident) pool.push(resident.obj);
+  if (!pool.length) return;
+  for (let i = pool.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [pool[i], pool[j]] = [pool[j], pool[i]];
+  }
+  for (const p of pool.slice(0, Math.min(n, pool.length))) setStinky(p, true);
+}
+
+function stinkyObjective() {
+  const base = currentObjective();
+  const n = countStinky();
+  return n > 0
+    ? `Es stinkt! ${n} Bewohner an der Dusche mit dem Gartenschlauch abspritzen (E). ${base}`
+    : base;
+}
+
+function tryHoseClean() {
+  const st = STATIONS.shower;
+  if (distTo(player, st.x, st.z) > 2.7) return false;
+  const pool = stinkyPeople();
+  if (!pool.length) return false;
+  pool.sort((a, b) =>
+    distTo(player, a.position.x, a.position.z) - distTo(player, b.position.x, b.position.z));
+  setStinky(pool[0], false);
+  S.zufrieden += 2;
+  S.hygiene += 1;
+  toast('Mit dem Gartenschlauch abgespritzt. Er stinkt nicht mehr!', 'ok');
+  saveGame();
+  return true;
+}
+
 function channelSpeedFactor(by) {
   if (by === 'helper') return 1 + S.helperLvl * 0.6;
   if (by === 'robot') return 1.6 + S.robotLvl * 0.8;
@@ -636,6 +703,7 @@ function tryStartChannel(by, actor, silent = false) {
 
 function playerInteract() {
   if (channel) return;
+  if (tryHoseClean()) return;
   if (canPlayerAct()) tryStartChannel('player', player);
 }
 
@@ -883,6 +951,7 @@ function buildShop() {
 // Side events: both choices always have a downside.
 let elapsedGlobal = 0;
 const eventState = { nextAt: 24, def: null, timeLeft: 0, lastId: '' };
+let stinkAcc = 0;
 
 function tiltShelf(on) {
   workshopShelf.rotation.z = on ? 0.16 : 0;
@@ -1082,6 +1151,33 @@ const EVENTS = [
       result: 'Der Schaden bleibt. Das nächste Regal droht zu kippen.',
       side: () => tiltShelf(true)
     }
+  },
+  {
+    id: 'kackschlacht',
+    title: 'Kackschlacht im Hof',
+    text: 'Zwei Bewohner bewerfen sich gegenseitig mit Kacke. Es stinkt zum Himmel. Alle halten sich die Nase zu.',
+    station: 'shower',
+    choices: [
+      {
+        label: 'Mit dem Gartenschlauch abspritzen',
+        hint: 'Wasser kostet 5 €',
+        fx: { geld: -5, zufrieden: -3 },
+        result: 'Du spritzt sie nass. Sie stinken aber noch. Erst an der Dusche sauber machen.',
+        side: () => makePeopleStinky(2)
+      },
+      {
+        label: 'Laufen lassen',
+        hint: 'Gestank bleibt',
+        fx: { hygiene: -2, zufrieden: -6 },
+        result: 'Du lässt sie. Der Gestank bleibt im ganzen Hof.',
+        side: () => makePeopleStinky(2)
+      }
+    ],
+    ignore: {
+      fx: { hygiene: -3, zufrieden: -10 },
+      result: 'Niemand macht sauber. Es stinkt weiter im Haus.',
+      side: () => makePeopleStinky(2)
+    }
   }
 ];
 // Input: keyboard, touch joystick and interact button
@@ -1250,6 +1346,16 @@ function animate() {
   updateChannel(dt);
   updateProduction(dt);
   updateEvents(dt);
+  if (anyStinky()) {
+    stinkAcc += dt * 0.5;
+    const whole = Math.floor(stinkAcc);
+    if (whole > 0) {
+      S.zufrieden -= whole;
+      stinkAcc -= whole;
+    }
+  } else {
+    stinkAcc = 0;
+  }
   updateCamera(dt);
   updateHUD();
 

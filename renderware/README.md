@@ -94,3 +94,8 @@ Die IOP-Startmodule (`sio2man.irx`, `padman.irx`) sind eingebettet
 und werden aus dem Speicher geladen, Ordnerlayout ist nicht nötig.
 Der Emulator-Test in PCSX2 steht noch aus (hier gibt es keinen
 Emulator). Zum Testen einfach `poc_ps2.elf` in PCSX2 als ELF laden.
+Prüfung auf dem eigenen System: `poc-ps2/verify.sh` baut die ELF,
+prüft sie statisch und startet sie in PCSX2. Es sucht im Log nach
+EntryPoint, `ready` und den ersten `frame`-Zeilen und endet mit
+`VERIFY_PASS`, `VERIFY_FAIL` oder `VERIFY_BLOCKED` (z. B. wenn
+keine BIOS-Datei vorhanden ist).
