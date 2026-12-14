@@ -621,3 +621,12 @@ frei ist. Erledigtes wird nie ein zweites Mal gestartet.
   - **Pfad 1 — Melden (`SELECT`/`L1` am Tisch):** Sirene, Tisch wird geräumt, 25 EUR Landkreis-Strafe, −8 Ruf, 30 % Beschwerde-Risiko.
   - **Pfad 2 — Mitspielen (`KREUZ` drehen, `VIERECK` Rot/Schwarz/Null, `DREIECK` Einsatz 5/10/20 EUR):** Echtes europäisches Rad 0–36 (18 Rot / 18 Schwarz / 1 Grün, 1:1 bzw. 35:1 bei Null). Gewinne steigern die Aggression; ab 60 startet eine 5-s-Rangelei (`KREUZ`/`KREIS` hämmern). Niederlage: 35 % Bargeld geraubt, −6 Ruf und 45 s Status `BESCHMUTZT – DUSCHEN!` (0,6× Arbeitstempo bis Dusche oder Ablauf).
 - **Verifikation:** 0 Warnungen in `main_ps2.cpp`, `VERIFY_PASS` (`ms_tot = 16,85–17,46 ms`, 50 FPS gelockt, `dropped=0`, `pkdrop=0`, 1198 Boxen / 215 Meshes), Boot-ELF hashgleich (`aa10822c…`), CHD (27,3 %) & ZIP aktuell, Web `node --check` OK.
+
+### 14.12.2026 (21:38 UTC) — Privathaus & Privatauto in Hesepe, exponentielles Einbruchsrisiko & Entzugs-/Reha-System (PS2 + Web)
+- **Privates Vermögen (PS2 + Web):**
+  - Privathaus `haus1` in Hesepe in 3 Ausbaustufen (`350 / 900 / 2.200 EUR`) mit Zuhause-Menü an der Haustür (Schlafen, Essen, Duschen, Raubschaden reparieren & Einrichten) sowie Privatauto in 3 Stufen (`250 / 750 / 1.800 EUR`, sichtbar geparkt auf dem Nachbargrundstück). Wohlstand (Haus + Auto − Schaden) im Pause-Menü bzw. Web-HUD.
+- **Exponentielles Einbruchsrisiko & Folgestörungen:**
+  - Tägliche Prüfung `1 % × exp(Wohlstand / 1200)` (Deckel 65 %). Im Überfall-Modal: Verhandeln (`KREUZ`, 55 %, 10 % Geld), Abwehren (`VIERECK`, 45 % + Stamina), Hilfe/Flucht (`KREIS`, 65 %). Niederlage: 25 % Bargeld-Diebstahl, 20 % Wertschaden und 70 % Risiko auf Folgestörung (Raucher / Alkoholiker / psychische Belastung).
+- **Entzug & Reha-Seminare:**
+  - Bei Raucher/Alkoholiker alle 180 s Nachschub (Zigaretten im Markt / Alkohol an der Tankstelle), sonst 30 % langsamere Arbeitskanäle, Kamera-Jitter & Warnhinweise. Heilung per 3-tägigem Reha-Seminar (`1.500 EUR`, täglicher Check-in an der Beratung) mit abschließendem psychologischem Gutachten (60 % Erfolgschance). Alle Werte in `scripts.lua`, Checkpoint-Persistenz inklusive.
+- **Verifikation:** 0 Warnungen in `main_ps2.cpp`, `VERIFY_PASS` (`ms_tot = 16,46–17,46 ms`, 50 FPS gelockt, `dropped=0`, `pkdrop=0`), Boot-ELF hashgleich (`f29342f1…`), CHD (27,7 %) & ZIP aktuell, Web `node --check` OK.

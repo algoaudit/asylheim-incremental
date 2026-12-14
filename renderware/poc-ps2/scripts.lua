@@ -91,6 +91,36 @@ CFG = {
   roulette_einsatz1 = 5,
   roulette_einsatz2 = 10,
   roulette_einsatz3 = 20,
+
+  -- Privates Vermoegen: Haus/Auto in Hesepe, Ueberfall, Folgestoerung
+  -- mit Entzug und Rehab-Seminare. Alle Preise, Chancen und Dauern
+  -- stehen hier; C++ haelt nur die harten Regeln fest.
+  priv_haus_stufe1 = 350,
+  priv_haus_stufe2 = 900,
+  priv_haus_stufe3 = 2200,
+  priv_auto_stufe1 = 250,
+  priv_auto_stufe2 = 750,
+  priv_auto_stufe3 = 1800,
+  ueberfall_basis_pct = 1,
+  ueberfall_skala = 1200,
+  ueberfall_max_pct = 65,
+  folge_chance_pct = 70,
+  raub_verhandeln_pct = 55,
+  raub_abwehr_basis_pct = 45,
+  raub_abwehr_stamina_pct = 30,
+  raub_flucht_pct = 65,
+  raub_teil_pct = 10,
+  raub_diebstahl_pct = 25,
+  raub_schaden_pct = 20,
+  seminar_kosten = 1500,
+  seminar_tage = 3,
+  gutachten_erfolg_pct = 60,
+  entzug_dauer_sek = 180,
+  zig_kosten = 5,
+  alkohol_kosten = 8,
+  haus_schlaf_ruf = 2,
+  haus_essen_ruf = 1,
+  haus_dusche_ruf = 1,
 }
 
 -- Zehn spielbare Missionen (C++ trackt den Abschluss und zahlt die
@@ -244,5 +274,29 @@ function on_event(name, a, b)
     spiel_log("Lua: Roulette-Tisch abgebaut (Raum " .. tostring(a) .. ")")
   elseif name == "pause_open" then
     spiel_log("Lua: Pause-Uebersicht offen, Rang " .. tostring(a) .. ", Umsatz " .. tostring(b))
+  elseif name == "priv_house_buy" then
+    spiel_log("Lua: Privathaus Stufe " .. tostring(a) .. " gekauft, Geld " .. tostring(b))
+  elseif name == "priv_car_buy" then
+    spiel_log("Lua: Privatauto Stufe " .. tostring(a) .. " gekauft, Geld " .. tostring(b))
+  elseif name == "robbery_triggered" then
+    spiel_info("Ueberfall! Wohlstand " .. tostring(a) .. " EUR, Risiko " .. tostring(b) .. "% - entscheide dich!")
+  elseif name == "robbery_resolved" then
+    spiel_log("Lua: Ueberfall Wahl " .. tostring(a) .. ", gewonnen " .. tostring(b))
+  elseif name == "stress_start" then
+    spiel_info("Folge-Stoerung nach Ueberfall: Seminar an Beratung")
+  elseif name == "withdrawal_start" then
+    spiel_log("Lua: Entzug aktiv (Status " .. tostring(a) .. "), Geld " .. tostring(b))
+  elseif name == "supply_buy" then
+    spiel_log("Lua: Nachschub gekauft (Art " .. tostring(a) .. "), Geld " .. tostring(b))
+  elseif name == "seminar_start" then
+    spiel_log("Lua: Rehab-Seminar gebucht fuer " .. tostring(a) .. " EUR, Geld " .. tostring(b))
+  elseif name == "seminar_checkin" then
+    spiel_log("Lua: Seminar Check-in " .. tostring(a) .. " an Tag " .. tostring(b))
+  elseif name == "assessment_pass" then
+    spiel_log("Lua: Gutachten bestanden, geheilt, Geld " .. tostring(b))
+  elseif name == "assessment_fail" then
+    spiel_info("Gutachten nicht bestanden - Seminar muss neu gebucht werden")
+  elseif name == "home_action" then
+    spiel_log("Lua: Zuhause-Aktion " .. tostring(a) .. ", Geld " .. tostring(b))
   end
 end

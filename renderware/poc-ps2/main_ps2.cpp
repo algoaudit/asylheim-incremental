@@ -63,6 +63,8 @@ static void hideCpuBox(int idx); // Definition bei den NPC-Helfern (Vorab-Deklar
 static void addGeld(int amt);          // Definition bei den Geldregeln unten
 static bool spendMoney(int cost, const char *penName); // Definition bei den Geldregeln unten
 static void missionComplete(int idx);  // Definition bei den Geldregeln unten
+static void syncPrivAutoMesh();          // Privatauto sichtbar machen (Definition unten)
+static void openComplaintBanner(const char *sub = 0); // Definition unten
 static const char kPhoneLine1[] = "Hallo Tennis, hier ist Hannel-Ohre.";
 static const char kPhoneLine2[] = "Du Ich ruf später nochmal an, chüüüs!";
 
@@ -158,6 +160,8 @@ static CpuMeshInst cpuMeshes[320];
 static int numCpuMeshes = 0;
 static int playerMeshIdx = -1;
 static int bulliMeshIdx = -1;
+static int privAutoMeshIdx = -1;
+static bool privCarCollisionAdded = false;
 static int addMeshInst(int meshId, float x, float y, float z, float yaw,
                        float sx, float sy, float sz, int tr, int tg, int tb,
                        float maxDist) {
@@ -587,7 +591,7 @@ enum NpcKind { NPC_RESIDENT = 0, NPC_POLICE = 1, NPC_SECURITY = 2,
 enum ShotResult { SHOT_SAFE = 0, SHOT_WASTE = 1, SHOT_FAIL = 2 };
 enum PaperStatus { PAPER_OPEN = 0, PAPER_FAULTY = 1, PAPER_DONE = 2 };
 enum ModalKind { MODAL_NONE = 0, MODAL_WASTE = 1, MODAL_COMPLAINT = 2,
-                 MODAL_TAX = 3 };
+                 MODAL_TAX = 3, MODAL_ROBBERY = 4, MODAL_HOME = 5 };
 
 struct Npc {
     Figure fig;
@@ -786,6 +790,42 @@ static int rankIndex() {
 static bool pauseOpen = false;     // Pause-/Uebersichts-Panel (START)
 static bool thirdPerson = false;   // Kamera: 0 = 1st-Person, 1 = Schulter
 static float stamina = 1.0f;       // Sprint-Ausdauer 0..1
+// ---- Privates Vermoegen (Haus/Auto Hesepe, Raub, Entzug, Seminar) --
+// privHausStufe 0=kein Haus 1=Bungalow 2=Einfamilienhaus 3=Villa.
+// privAutoStufe 0=keins 1=Gebrauchtwagen 2=Limousine 3=Luxus-Wagen.
+// Wohlstand = Hauswert + Autowert - Raubschaden (privSchaden).
+// stressStatus 0=gesund 1=Raucher 2=Alkoholiker 3=psych. Belastung.
+static float dayClock = 10.5f;            // Spielstunde 0..24 (Definition frueh, Sky nutzt sie spaet)
+static int privHausStufe = 0;
+static int privAutoStufe = 0;
+static int privSchaden = 0;
+static int stressStatus = 0;
+static float entzugTimer = 0.0f;          // s bis zum Entzug (nur Status 1/2)
+static float entzugToastT = 0.0f;
+static bool seminarActive = false;
+static int seminarCheckins = 0;
+static int seminarLastDay = 0;
+static int dayNumber = 1;
+static int raubDoneDay = 0;
+static bool raubPending = false;
+static int seminarChannel = -1;           // laufender Seminar-Kanal (-1 aus)
+static float seminarProg = 0.0f;
+static float homeCd = 0.0f;               // Ruhepause zwischen Zuhause-Aktionen
+static int homeSel = 0;                   // gewaehlte Zuhause-Option im Menue
+static float prevDayClock = 10.5f;
+static const float kPrivHausX = -30.0f, kPrivHausY = -39.5f;   // haus1 (village_data.h)
+static const float kPrivHausDoorX = -30.0f, kPrivHausDoorY = -36.2f;
+static const float kPrivAutoX = -36.2f, kPrivAutoY = -39.5f;  // freies Lot westlich haus1
+static int cfgHausPreis[4] = {0, 350, 900, 2200};
+static int cfgAutoPreis[4] = {0, 250, 750, 1800};
+static float cfgRaubBasis = 1.0f, cfgRaubSkala = 1200.0f, cfgRaubMax = 65.0f;
+static int cfgFolgePct = 70;
+static int cfgRaubVerhandeln = 55, cfgRaubAbwehrBasis = 45, cfgRaubAbwehrStamina = 30;
+static int cfgRaubFlucht = 65, cfgRaubTeilPct = 10, cfgRaubDiebstahlPct = 25, cfgRaubSchadenPct = 20;
+static int cfgSeminarKosten = 1500, cfgSeminarTage = 3, cfgGutachtenPct = 60;
+static float cfgEntzugSek = 180.0f;
+static int cfgZigKosten = 5, cfgAlkKosten = 8;
+static int cfgHausSchlafRuf = 2, cfgHausEssenRuf = 1, cfgHausDuscheRuf = 1;
 static bool sprinting = false;
 static const char *kTagesCode[6] __attribute__((unused)) = {"ANM", "BET", "KUE", "DUS", "REI", "BER"};
 static float tgtX = -8.0f, tgtY = -4.5f;    // aktuelles HUD-/Marker-Ziel
@@ -834,6 +874,10 @@ struct CheckpointState {
     float goalTimeLeft;
     int storyChapter;
     bool storyStationDone;
+    int privHausStufe, privAutoStufe, privSchaden, stressStatus;
+    float entzugTimer;
+    bool seminarActive;
+    int seminarCheckins, seminarLastDay, dayNumber, raubDoneDay;
     int weaponSlot;
     bool hasMesser, hasSchlaeger;
     int peelerLv;
@@ -958,6 +1002,62 @@ static int clampRufVal(int v) { return v < 0 ? 0 : (v > 100 ? 100 : v); }
 static float rufFactor() { return 0.6f + 0.008f * (float)ruf; }
 // Tempo-Upgrade: je Stufe 35 % schnellere Kanaele und Papiere.
 static float speedFactor() { return (1.0f + 0.35f * (float)upTempoLv) * (playerDirtyTimer > 0.0f ? 0.6f : 1.0f); }
+// Privates Vermoegen: reine Regeln (auch vom Boots-Selbsttest genutzt).
+static int privHausWertFuer(int stufe) {
+    if (stufe < 0) stufe = 0;
+    if (stufe > 3) stufe = 3;
+    return cfgHausPreis[stufe];
+}
+static int privAutoWertFuer(int stufe) {
+    if (stufe < 0) stufe = 0;
+    if (stufe > 3) stufe = 3;
+    return cfgAutoPreis[stufe];
+}
+static int privWohlstandBruttoFuer(int haus, int autoStufe) {
+    return privHausWertFuer(haus) + privAutoWertFuer(autoStufe);
+}
+static int privWohlstandBrutto() {
+    return privWohlstandBruttoFuer(privHausStufe, privAutoStufe);
+}
+static int privWohlstandEff(int brutto, int schaden) {
+    int w = brutto - schaden;
+    return w < 0 ? 0 : w;
+}
+static int privWohlstand() {
+    return privWohlstandEff(privWohlstandBrutto(), privSchaden);
+}
+// Exponentiales Tages-Risiko: 1% bei 0 EUR, mal exp(Wohlstand/Skala),
+// gedeckelt (CFG: ueberfall_basis_pct / _skala / _max_pct).
+static float raubPctFuer(int wohlstand) {
+    float skala = cfgRaubSkala > 1.0f ? cfgRaubSkala : 1200.0f;
+    float p = cfgRaubBasis * expf((float)wohlstand / skala);
+    return p > cfgRaubMax ? cfgRaubMax : p;
+}
+static int raubAbwehrChanceFuer(float stam) {
+    int c = cfgRaubAbwehrBasis
+          + (int)((float)cfgRaubAbwehrStamina * stam + 0.5f);
+    if (c < 0) c = 0;
+    if (c > 95) c = 95;
+    return c;
+}
+static bool entzugAktivFuer(int status, float timer) {
+    return (status == 1 || status == 2) && timer <= 0.0f;
+}
+static bool withdrawalActive() {
+    return entzugAktivFuer(stressStatus, entzugTimer);
+}
+static float withdrawalFactor() {
+    return withdrawalActive() ? 0.7f : 1.0f; // Entzug: 30% langsamere Kanaele
+}
+static bool gutachtenBestandenFuer(int rollPct) {
+    return rollPct < cfgGutachtenPct;
+}
+static const char *stressNameFuer(int status) {
+    if (status == 1) return "RAUCHER";
+    if (status == 2) return "ALKOHOLIKER";
+    if (status == 3) return "PSYCH. BELASTUNG";
+    return "GESUND";
+}
 
 // ---- synagogue side event: recurring intruders, repelled calmly --
 // Trigger: timer (erster Alarm nach 150 s, danach je 300 s Ruhe).
@@ -2316,6 +2416,564 @@ static bool villageDeliverFahrzeug() {
 }
 // Boot self-test on scratch values (like the tax/synagogue tests):
 // buy math, credit book, delivery rewards, village protection.
+// ---- Privates Vermoegen: Kauf, Zuhause, Ueberfall, Entzug, Seminar --
+// Haus haus1 an der Tuer (KREUZ kauft/oeffnet), Auto auf dem freien Lot
+// westlich daneben (VIERECK kauft). Kauf nur bei genug Geld.
+static const char *kPrivHausName[4] = {"KEIN HAUS", "BUNGALOW",
+                                      "EINFAMILIENHAUS", "VILLA HESEPE"};
+static const char *kPrivAutoName[4] = {"KEIN AUTO", "GEBRAUCHTWAGEN",
+                                      "LIMOUSINE", "LUXUS-WAGEN"};
+static const char *kHomeOpt[5] = {"SCHLAFEN", "ESSEN", "DUSCHEN",
+                                  "EINRICHTEN", "VERLASSEN"};
+static void closeWealthModal() {
+    msgModal = false;
+    modalKind = MODAL_NONE;
+    msgCount = 0;
+    msgTtl = 0.0f;
+}
+static void afterWealthModal() {
+    if (complaintCount > 0) openComplaintBanner();
+    else flushPending();
+}
+static bool buyPrivHausTier() {
+    if (privHausStufe >= 3) {
+        showMsg("VILLA IST MAX", "SCHON ALLES DA", "", "",
+                255, 200, 80, 2.5f, false);
+        audioTone(2);
+        return false;
+    }
+    int price = cfgHausPreis[privHausStufe + 1];
+    if (geld < price) {
+        char l1[44], l2[44];
+        snprintf(l1, sizeof(l1), "%s KOSTET %d EUR",
+                 kPrivHausName[privHausStufe + 1], price);
+        snprintf(l2, sizeof(l2), "GELD FEHLT %d EUR", price - geld);
+        showMsg("PRIVATHAUS", l1, l2, "KREUZ AN DER TUER = KAUFEN",
+                255, 200, 80, 3.0f, false);
+        printf("priv house denied stufe=%d preis=%d geld=%d\n",
+               privHausStufe + 1, price, geld);
+        audioTone(2);
+        return false;
+    }
+    geld -= price;
+    privHausStufe++;
+    char l2[44];
+    snprintf(l2, sizeof(l2), "%s LV%d - %d EUR",
+             kPrivHausName[privHausStufe], privHausStufe, price);
+    showMsg("PRIVATHAUS GEKAUFT", l2, "KREUZ AN DER TUER: ZUHAUSE",
+            "WOHLSTAND STEIGT", 120, 255, 140, 3.5f, false);
+    printf("priv house bought stufe=%d preis=%d geld=%d wohlstand=%d\n",
+           privHausStufe, price, geld, privWohlstand());
+    fflush(stdout);
+    luaEvent("priv_house_buy", privHausStufe, geld);
+    audioTone(1);
+    sfxPlay(7);
+    return true;
+}
+static bool buyPrivAutoTier() {
+    if (privAutoStufe >= 3) {
+        showMsg("LUXUS IST MAX", "SCHON ALLES DA", "", "",
+                255, 200, 80, 2.5f, false);
+        audioTone(2);
+        return false;
+    }
+    int price = cfgAutoPreis[privAutoStufe + 1];
+    if (geld < price) {
+        char l1[44], l2[44];
+        snprintf(l1, sizeof(l1), "%s KOSTET %d EUR",
+                 kPrivAutoName[privAutoStufe + 1], price);
+        snprintf(l2, sizeof(l2), "GELD FEHLT %d EUR", price - geld);
+        showMsg("PRIVATAUTO", l1, l2, "VIERECK AM AUTO = KAUFEN",
+                255, 200, 80, 3.0f, false);
+        printf("priv car denied stufe=%d preis=%d geld=%d\n",
+               privAutoStufe + 1, price, geld);
+        audioTone(2);
+        return false;
+    }
+    geld -= price;
+    privAutoStufe++;
+    syncPrivAutoMesh();
+    char l2[44];
+    snprintf(l2, sizeof(l2), "%s LV%d - %d EUR",
+             kPrivAutoName[privAutoStufe], privAutoStufe, price);
+    showMsg("PRIVATAUTO GEKAUFT", l2, "PARKT NEBEN DEM HAUS",
+            "WOHLSTAND STEIGT", 120, 255, 140, 3.5f, false);
+    printf("priv car bought stufe=%d preis=%d geld=%d wohlstand=%d\n",
+           privAutoStufe, price, geld, privWohlstand());
+    fflush(stdout);
+    luaEvent("priv_car_buy", privAutoStufe, geld);
+    audioTone(1);
+    sfxPlay(6);
+    return true;
+}
+static void showPrivAutoInfo() {
+    char l1[44], l2[44];
+    if (privAutoStufe <= 0) {
+        snprintf(l1, sizeof(l1), "KEIN AUTO");
+        snprintf(l2, sizeof(l2), "VIERECK: %s %d EUR",
+                 kPrivAutoName[1], cfgAutoPreis[1]);
+        showMsg("PRIVATAUTO", l1, l2, "GEPARKT NEBEN DEM HAUS",
+                255, 200, 80, 3.0f, false);
+    } else if (privAutoStufe >= 3) {
+        snprintf(l1, sizeof(l1), "%s LV3", kPrivAutoName[privAutoStufe]);
+        snprintf(l2, sizeof(l2), "WERT %d EUR - MAX",
+                 privAutoWertFuer(privAutoStufe));
+        showMsg("PRIVATAUTO", l1, l2, "LUXUS STEHT BEREIT",
+                120, 255, 140, 3.0f, false);
+    } else {
+        snprintf(l1, sizeof(l1), "%s LV%d",
+                 kPrivAutoName[privAutoStufe], privAutoStufe);
+        snprintf(l2, sizeof(l2), "WERT %d - NAECHSTES %d EUR",
+                 privAutoWertFuer(privAutoStufe),
+                 cfgAutoPreis[privAutoStufe + 1]);
+        showMsg("PRIVATAUTO", l1, l2, "VIERECK = UPGRADE KAUFEN",
+                120, 255, 140, 3.0f, false);
+    }
+    printf("priv car info stufe=%d wert=%d wohlstand=%d\n",
+           privAutoStufe, privAutoWertFuer(privAutoStufe), privWohlstand());
+    audioTone(0);
+}
+static void homeAction(int sel) {
+    if (sel < 0 || sel > 3) return;
+    if (sel == 3) { // Einrichten: erst Schaden reparieren, dann Upgrade
+        if (privSchaden > 0) {
+            int cost = privSchaden;
+            if (geld < cost) {
+                char l1[44], l2[44];
+                snprintf(l1, sizeof(l1), "REPARATUR KOSTET %d EUR", cost);
+                snprintf(l2, sizeof(l2), "GELD FEHLT %d EUR", cost - geld);
+                showMsg("EINRICHTEN", l1, l2, "", 255, 200, 80, 3.0f, false);
+                printf("priv repair denied kosten=%d geld=%d\n", cost, geld);
+                audioTone(2);
+                return;
+            }
+            geld -= cost;
+            privSchaden = 0;
+            char l2[44];
+            snprintf(l2, sizeof(l2), "SCHADEN WEG - %d EUR", cost);
+            showMsg("EINRICHTUNG REPARIERT", l2, "ALLES WIE NEU", "",
+                    120, 255, 140, 3.0f, false);
+            printf("priv repair kosten=%d geld=%d wohlstand=%d\n",
+                   cost, geld, privWohlstand());
+            luaEvent("home_action", 3, geld);
+            audioTone(1);
+            return;
+        }
+        buyPrivHausTier();
+        return;
+    }
+    if (homeCd > 0.0f) {
+        showMsg("KURZ AUSRUHEN", "GLEICH WIEDER", "", "",
+                200, 220, 255, 2.0f, false);
+        audioTone(2);
+        return;
+    }
+    homeCd = 8.0f;
+    if (sel == 0) {
+        stamina = 1.0f;
+        ruf = clampRufVal(ruf + cfgHausSchlafRuf);
+        showMsg("AUSGESCHLAFEN", "ENERGIE VOLL", "ZUHAUSE IST AM BESTEN",
+                "", 120, 255, 140, 3.0f, false);
+        printf("home sleep stamina=1 ruf=%d geld=%d\n", ruf, geld);
+    } else if (sel == 1) {
+        int mitVorrat = stockEssen > 0 ? 1 : 0;
+        if (mitVorrat) stockEssen--;
+        stamina += 0.4f;
+        if (stamina > 1.0f) stamina = 1.0f;
+        ruf = clampRufVal(ruf + cfgHausEssenRuf);
+        showMsg("ESSEN ZUHAUSE", mitVorrat ? "VORRAT VERBRAUCHT" : "SNACK GEHABT",
+                "ENERGIE STEIGT", "", 120, 255, 140, 3.0f, false);
+        printf("home eat stock=%d stamina=%.2f ruf=%d\n",
+               mitVorrat, (double)stamina, ruf);
+    } else {
+        int mitVorrat = stockReinigung > 0 ? 1 : 0;
+        if (mitVorrat) stockReinigung--;
+        stamina += 0.2f;
+        if (stamina > 1.0f) stamina = 1.0f;
+        ruf = clampRufVal(ruf + cfgHausDuscheRuf);
+        showMsg("GEDUSCHT", "FRISCH UND MUNTER",
+                mitVorrat ? "SEIFE VERBRAUCHT" : "WASSER LAEUFT",
+                "", 120, 255, 140, 3.0f, false);
+        printf("home shower stock=%d stamina=%.2f ruf=%d\n",
+               mitVorrat, (double)stamina, ruf);
+    }
+    luaEvent("home_action", sel, geld);
+    audioTone(1);
+}
+static void refreshHomeMenuLines() {
+    if (msgCount < 4) msgCount = 4;
+    snprintf(msgLines[0], 44, "PRIVATHAUS %s LV%d",
+             kPrivHausName[privHausStufe], privHausStufe);
+    snprintf(msgLines[1], 44, "> %s", kHomeOpt[homeSel]);
+    strncpy(msgLines[2], "VIERECK=WEITER KREIS=ZURUECK", 43);
+    msgLines[2][43] = 0;
+    strncpy(msgLines[3], "KREUZ=AUSWAHLEN", 43);
+    msgLines[3][43] = 0;
+}
+static void openHomeMenu() {
+    homeSel = 0;
+    showMsg("PRIVATHAUS", "", "VIERECK=WEITER KREIS=ZURUECK",
+            "KREUZ=AUSWAHLEN", 170, 230, 255, 0.0f, true);
+    modalKind = MODAL_HOME;
+    refreshHomeMenuLines();
+    printf("home menu open stufe=%d wohlstand=%d\n",
+           privHausStufe, privWohlstand());
+    fflush(stdout);
+    audioTone(0);
+}
+static void triggerRobbery() {
+    float pct = raubPctFuer(privWohlstand());
+    char l2[44];
+    snprintf(l2, sizeof(l2), "WOHLSTAND %d EUR - RISIKO %.0f%%",
+             privWohlstand(), (double)pct);
+    showMsg("UEBERFALL! EINBRECHER DA", l2, "KREUZ=VERHANDELN VIERECK=ABWEHR",
+            "KREIS=HILFE RUFEN / FLUCHT", 255, 90, 80, 0.0f, true);
+    modalKind = MODAL_ROBBERY;
+    raubPending = false;
+    printf("robbery triggered day=%d wohlstand=%d pct=%.1f\n",
+           dayNumber, privWohlstand(), (double)pct);
+    fflush(stdout);
+    luaEvent("robbery_triggered", privWohlstand(), (int)(pct + 0.5f));
+    audioTone(2);
+    sfxPlay(10);
+}
+static void startStress(int status) {
+    if (status < 1 || status > 3) return;
+    stressStatus = status;
+    entzugTimer = (status == 3) ? 0.0f : cfgEntzugSek;
+    entzugToastT = 0.0f;
+    printf("stress started status=%d name=%s timer=%.0f\n",
+           stressStatus, stressNameFuer(status), (double)entzugTimer);
+    fflush(stdout);
+    luaEvent("stress_start", stressStatus, geld);
+}
+static void resolveRobbery(int choice) {
+    if (choice < 0 || choice > 2) choice = 2;
+    int chance = choice == 0 ? cfgRaubVerhandeln
+               : choice == 1 ? raubAbwehrChanceFuer(stamina) : cfgRaubFlucht;
+    int roll = rand() % 100;
+    int win = roll < chance ? 1 : 0;
+    if (choice == 1) {
+        stamina -= 0.3f;
+        if (stamina < 0.0f) stamina = 0.0f;
+    }
+    char l1[44], l2[44], l3[44], l4[44];
+    int dieb = 0, schadenZuw = 0, folge = 0;
+    if (win) {
+        if (choice == 0) {
+            dieb = geld * cfgRaubTeilPct / 100;
+            geld -= dieb;
+            ruf = clampRufVal(ruf + 1);
+            snprintf(l1, sizeof(l1), "VERHANDELT - TEIL ABGEGEBEN");
+            snprintf(l2, sizeof(l2), "-%d EUR, REST BLEIBT", dieb);
+            snprintf(l3, sizeof(l3), "EINBRECHER IST WEG");
+            snprintf(l4, sizeof(l4), "WAHL KREUZ %d%%", chance);
+        } else if (choice == 1) {
+            ruf = clampRufVal(ruf + 3);
+            snprintf(l1, sizeof(l1), "ABWEHR GESCHAFFT");
+            snprintf(l2, sizeof(l2), "ALLES BLEIBT - RUF +3");
+            snprintf(l3, sizeof(l3), "STAERKE GEZEIGT");
+            snprintf(l4, sizeof(l4), "WAHL VIERECK %d%%", chance);
+        } else {
+            ruf = clampRufVal(ruf + 1);
+            snprintf(l1, sizeof(l1), "HILFE KAM SCHNELL");
+            snprintf(l2, sizeof(l2), "EINBRECHER GESCHNAPPT");
+            snprintf(l3, sizeof(l3), "ALLES BLEIBT");
+            snprintf(l4, sizeof(l4), "WAHL KREIS %d%%", chance);
+        }
+    } else {
+        dieb = geld * cfgRaubDiebstahlPct / 100;
+        if (dieb > geld) dieb = geld;
+        geld -= dieb;
+        int brutto = privWohlstandBrutto();
+        schadenZuw = brutto * cfgRaubSchadenPct / 100;
+        if (schadenZuw > privWohlstand()) schadenZuw = privWohlstand();
+        privSchaden += schadenZuw;
+        if (privSchaden > brutto) privSchaden = brutto;
+        if (stressStatus == 0 && (rand() % 100) < cfgFolgePct) {
+            folge = 1;
+            startStress(1 + rand() % 3);
+        }
+        snprintf(l1, sizeof(l1), "EINBRECHER ENTKOMMT");
+        snprintf(l2, sizeof(l2), "DIEB -%d EUR SCHADEN %d", dieb, schadenZuw);
+        if (folge)
+            snprintf(l3, sizeof(l3), "FOLGESTOERUNG: %s",
+                     stressNameFuer(stressStatus));
+        else
+            snprintf(l3, sizeof(l3), "KEINE FOLGESTOERUNG");
+        snprintf(l4, sizeof(l4), "SEMINAR: DREIECK AN BERATUNG");
+    }
+    printf("robbery resolved choice=%d chance=%d roll=%d win=%d dieb=%d schaden=%d stress=%d geld=%d wohlstand=%d\n",
+           choice, chance, roll, win, dieb, schadenZuw, stressStatus, geld,
+           privWohlstand());
+    fflush(stdout);
+    luaEvent("robbery_resolved", choice, win);
+    closeWealthModal();
+    showMsg(l1, l2, l3, l4, win ? 120 : 255, win ? 255 : 170,
+            win ? 140 : 80, 5.0f, false);
+    if (complaintCount > 0) {
+        pendCount = 0;
+        openComplaintBanner();
+    }
+    audioTone(win ? 1 : 2);
+    if (win && choice == 1) sfxPlay(7);
+}
+static void buySupply(int kind) {
+    int cost = kind == 1 ? cfgZigKosten : cfgAlkKosten;
+    const char *was = kind == 1 ? "ZIGARETTEN" : "ALKOHOL";
+    if (stressStatus != kind) {
+        char l1[44];
+        snprintf(l1, sizeof(l1), "%s NICHT NOETIG", was);
+        showMsg(l1, "SEMINAR AN BERATUNG MOEGLICH", "", "",
+                255, 200, 80, 2.5f, false);
+        audioTone(2);
+        return;
+    }
+    if (geld < cost) {
+        char l1[44], l2[44];
+        snprintf(l1, sizeof(l1), "%s %d EUR", was, cost);
+        snprintf(l2, sizeof(l2), "GELD FEHLT %d EUR", cost - geld);
+        showMsg("NACHSCHUB", l1, l2, "", 255, 200, 80, 2.5f, false);
+        printf("supply denied kind=%d kosten=%d geld=%d\n", kind, cost, geld);
+        audioTone(2);
+        return;
+    }
+    geld -= cost;
+    entzugTimer = cfgEntzugSek;
+    entzugToastT = 0.0f;
+    char l2[44];
+    snprintf(l2, sizeof(l2), "%s -%d EUR", was, cost);
+    showMsg("ENTZUG GESTOPPT", l2, "ZEIT NEU GESTARTET", "",
+            120, 255, 140, 3.0f, false);
+    printf("supply bought kind=%d kosten=%d timer=%.0f geld=%d\n",
+           kind, cost, (double)entzugTimer, geld);
+    luaEvent("supply_buy", kind, geld);
+    audioTone(1);
+}
+static void seminarEnroll() {
+    if (stressStatus <= 0) {
+        showMsg("KEIN SEMINAR NOETIG", "GESUND UND MUNTER", "", "",
+                120, 255, 140, 2.5f, false);
+        audioTone(0);
+        return;
+    }
+    if (seminarActive) {
+        char l2[44];
+        snprintf(l2, sizeof(l2), "CHECK-IN %d/%d - DREIECK BERATUNG",
+                 seminarCheckins, cfgSeminarTage);
+        showMsg("SEMINAR LAEUFT", l2, "MORGEN WIEDERKOMMEN", "",
+                170, 230, 255, 3.0f, false);
+        return;
+    }
+    if (geld < cfgSeminarKosten) {
+        char l1[44], l2[44];
+        snprintf(l1, sizeof(l1), "SEMINAR KOSTET %d EUR", cfgSeminarKosten);
+        snprintf(l2, sizeof(l2), "GELD FEHLT %d EUR",
+                 cfgSeminarKosten - geld);
+        showMsg("REHA-SEMINAR", l1, l2, "DREIECK AN BERATUNG = BUCHEN",
+                255, 200, 80, 3.0f, false);
+        printf("seminar denied kosten=%d geld=%d stress=%d\n",
+               cfgSeminarKosten, geld, stressStatus);
+        audioTone(2);
+        return;
+    }
+    geld -= cfgSeminarKosten;
+    seminarActive = true;
+    seminarCheckins = 0;
+    seminarLastDay = 0;
+    char l2[44];
+    snprintf(l2, sizeof(l2), "%d TAGE - JE TAG 1 CHECK-IN", cfgSeminarTage);
+    showMsg("SEMINAR GEBUCHT", l2, "DREIECK AN BERATUNG: CHECK-IN",
+            "AM ENDE: GUTACHTEN 60%", 170, 230, 255, 4.0f, false);
+    printf("seminar enrolled kosten=%d tage=%d stress=%d geld=%d\n",
+           cfgSeminarKosten, cfgSeminarTage, stressStatus, geld);
+    fflush(stdout);
+    luaEvent("seminar_start", cfgSeminarKosten, geld);
+    audioTone(1);
+    sfxPlay(9);
+}
+static void completeSeminarCheckin() {
+    seminarCheckins++;
+    seminarLastDay = dayNumber;
+    printf("seminar checkin done day=%d count=%d tage=%d\n",
+           dayNumber, seminarCheckins, cfgSeminarTage);
+    fflush(stdout);
+    luaEvent("seminar_checkin", seminarCheckins, dayNumber);
+    if (seminarCheckins < cfgSeminarTage) {
+        char l1[44];
+        snprintf(l1, sizeof(l1), "CHECK-IN %d/%d GESCHAFFT",
+                 seminarCheckins, cfgSeminarTage);
+        showMsg("SEMINAR", l1, "MORGEN WIEDERKOMMEN",
+                "DREIECK AN BERATUNG", 170, 230, 255, 3.0f, false);
+        audioTone(1);
+        return;
+    }
+    int roll = rand() % 100;
+    int pass = gutachtenBestandenFuer(roll) ? 1 : 0;
+    seminarActive = false;
+    seminarCheckins = 0;
+    seminarLastDay = 0;
+    if (pass) {
+        stressStatus = 0;
+        entzugTimer = 0.0f;
+        entzugToastT = 0.0f;
+        ruf = clampRufVal(ruf + 10);
+        showMsg("GUTACHTEN BESTANDEN", "HEILUNG GESCHAFFT - RUF +10",
+                "SEMINAR FERTIG", "", 120, 255, 140, 5.0f, false);
+        printf("assessment pass roll=%d stress=0 ruf=%d geld=%d\n",
+               roll, ruf, geld);
+        fflush(stdout);
+        luaEvent("assessment_pass", roll, geld);
+        audioTone(1);
+        sfxPlay(7);
+    } else {
+        char l3[44];
+        snprintf(l3, sizeof(l3), "SEMINAR NEU: %d EUR", cfgSeminarKosten);
+        showMsg("GUTACHTEN NICHT BESTANDEN", "SEMINAR WAR UMSONST", l3,
+                "DREIECK AN BERATUNG = NEU BUCHEN",
+                255, 170, 80, 5.0f, false);
+        printf("assessment fail roll=%d pct=%d stress=%d geld=%d restart=1\n",
+               roll, cfgGutachtenPct, stressStatus, geld);
+        fflush(stdout);
+        luaEvent("assessment_fail", roll, geld);
+        audioTone(2);
+    }
+}
+static void seminarInteract() {
+    if (!seminarActive) { seminarEnroll(); return; }
+    if (seminarLastDay == dayNumber) {
+        showMsg("HEUTE SCHON DA", "MORGEN WIEDERKOMMEN", "", "",
+                200, 220, 255, 2.5f, false);
+        audioTone(2);
+        return;
+    }
+    seminarChannel = 0;
+    seminarProg = 0.0f;
+    showMsg("SEMINAR CHECK-IN", "LAEUFT - WARTEN", "KREIS=ABBRECHEN", "",
+            170, 230, 255, 1.4f, false);
+    printf("seminar checkin start day=%d nr=%d\n",
+           dayNumber, seminarCheckins + 1);
+    fflush(stdout);
+}
+static void updateSeminarChannel(float dt, int circlePressed) {
+    if (seminarChannel < 0) return;
+    if (circlePressed) {
+        printf("seminar checkin cancelled day=%d prog=%.2f\n",
+               dayNumber, (double)seminarProg);
+        seminarChannel = -1;
+        seminarProg = 0.0f;
+        return;
+    }
+    seminarProg += dt * speedFactor() * withdrawalFactor() / 1.2f;
+    if (seminarProg >= 1.0f) {
+        seminarChannel = -1;
+        seminarProg = 0.0f;
+        completeSeminarCheckin();
+    }
+}
+static void updateWealthDay(float dt) {
+    if (dayClock < prevDayClock - 0.001f) {
+        dayNumber++;
+        printf("wealth day=%d wohlstand=%d stress=%d\n",
+               dayNumber, privWohlstand(), stressStatus);
+        fflush(stdout);
+    }
+    prevDayClock = dayClock;
+    if (homeCd > 0.0f) {
+        homeCd -= dt;
+        if (homeCd < 0.0f) homeCd = 0.0f;
+    }
+    if (stressStatus == 1 || stressStatus == 2) {
+        float before = entzugTimer;
+        entzugTimer -= dt;
+        if (before > 0.0f && entzugTimer <= 0.0f) {
+            entzugTimer = 0.0f;
+            showMsg("ENTZUG!",
+                    stressStatus == 1 ? "ZIGARETTEN AM MARKT KAUFEN"
+                                      : "ALKOHOL AN TANK KAUFEN",
+                    "VIERECK AM LADEN = KAUFEN",
+                    "SEMINAR: DREIECK BERATUNG",
+                    255, 160, 80, 4.0f, false);
+            printf("withdrawal active status=%d name=%s\n",
+                   stressStatus, stressNameFuer(stressStatus));
+            fflush(stdout);
+            luaEvent("withdrawal_start", stressStatus, geld);
+        } else if (entzugTimer <= 0.0f) {
+            entzugTimer = 0.0f;
+            entzugToastT -= dt;
+            if (entzugToastT <= 0.0f) {
+                entzugToastT = 20.0f;
+                showMsg("ENTZUG", "HAND ZITTERT - LANGSAMER",
+                        "NACHSCHUB AM LADEN KAUFEN", "",
+                        255, 160, 80, 2.5f, false);
+                printf("withdrawal toast status=%d\n", stressStatus);
+                fflush(stdout);
+            }
+        }
+    }
+    if (raubDoneDay < dayNumber && !raubPending) {
+        float pct = raubPctFuer(privWohlstand());
+        int hit = (rand() % 10000) < (int)(pct * 100.0f + 0.5f) ? 1 : 0;
+        raubDoneDay = dayNumber;
+        printf("robbery roll day=%d wohlstand=%d pct=%.1f hit=%d\n",
+               dayNumber, privWohlstand(), (double)pct, hit);
+        fflush(stdout);
+        if (hit) raubPending = true;
+    }
+    if (raubPending && !msgModal && !pauseOpen && tagesChannel < 0
+        && paperChannelNpc < 0 && seminarChannel < 0 && !drivingBulli)
+        triggerRobbery();
+}
+// Boots-Selbsttest auf Kratzwerten (wie Tax/Village): Formel, Preise,
+// Entzug, Seminar und Gutachten ohne Wartezeit und ohne Seiteneffekte.
+static void runWealthSelfTest() {
+    int hausOk = cfgHausPreis[1] == 350 && cfgHausPreis[2] == 900
+              && cfgHausPreis[3] == 2200;
+    int autoOk = cfgAutoPreis[1] == 250 && cfgAutoPreis[2] == 750
+              && cfgAutoPreis[3] == 1800;
+    int bruttoMax = privWohlstandBruttoFuer(3, 3);
+    float p0 = raubPctFuer(0), p1200 = raubPctFuer(1200);
+    float p4000 = raubPctFuer(4000), pCap = raubPctFuer(100000);
+    int raubOk = p0 > 0.99f && p0 < 1.01f && p1200 > 2.6f && p1200 < 2.9f
+              && p4000 > 26.0f && p4000 < 29.5f
+              && pCap <= cfgRaubMax + 0.01f && pCap > 64.0f
+              && p0 < p1200 && p1200 < p4000;
+    int ab0 = raubAbwehrChanceFuer(0.0f), ab1 = raubAbwehrChanceFuer(1.0f);
+    int abwehrOk = ab0 == cfgRaubAbwehrBasis && ab1 > ab0 && ab1 <= 95;
+    int folgeOk = cfgFolgePct == 70 && (50 < cfgFolgePct)
+               && !(80 < cfgFolgePct);
+    int gutOk = gutachtenBestandenFuer(59) && !gutachtenBestandenFuer(60)
+             && cfgGutachtenPct == 60;
+    int entzugOk = entzugAktivFuer(1, 0.0f) && entzugAktivFuer(2, -1.0f)
+                && !entzugAktivFuer(1, 5.0f) && !entzugAktivFuer(3, 0.0f)
+                && !entzugAktivFuer(0, 0.0f);
+    int saveStress = stressStatus;
+    float saveTimer = entzugTimer;
+    stressStatus = 1;
+    entzugTimer = 0.0f;
+    int wfOk = withdrawalActive() && withdrawalFactor() > 0.69f
+            && withdrawalFactor() < 0.71f;
+    entzugTimer = 10.0f;
+    wfOk = wfOk && !withdrawalActive() && withdrawalFactor() > 0.99f;
+    stressStatus = saveStress;
+    entzugTimer = saveTimer;
+    int semOk = cfgSeminarKosten == 1500 && cfgSeminarTage >= 3
+             && cfgSeminarTage <= 5;
+    int scratch = 5000, sA = 0, sH = 0;
+    scratch -= cfgAutoPreis[1]; sA = 1;
+    scratch -= cfgAutoPreis[2]; sA = 2;
+    scratch -= cfgHausPreis[1]; sH = 1;
+    int woScratch = privWohlstandEff(privWohlstandBruttoFuer(sH, sA), 100);
+    int seqOk = scratch == 3650 && woScratch == 1000
+             && privWohlstandBruttoFuer(sH, sA) == 1100;
+    printf("wealth_checks haus_ok=%d auto_ok=%d raub_ok=%d abwehr_ok=%d folge_ok=%d entzug_ok=%d wf_ok=%d seminar_ok=%d gutachten_ok=%d seq_ok=%d p0=%.2f p1200=%.2f p4000=%.2f pcap=%.1f brutto_max=%d\n",
+           hausOk, autoOk, raubOk, abwehrOk, folgeOk, entzugOk,
+           wfOk ? 1 : 0, semOk, gutOk ? 1 : 0, seqOk,
+           (double)p0, (double)p1200, (double)p4000, (double)pCap, bruttoMax);
+    printf("wealth_test buy_seq=auto250_auto750_haus350 schaden=100 seminar_kosten=%d tage=%d mesh=%d\n",
+           cfgSeminarKosten, cfgSeminarTage, privAutoMeshIdx);
+    fflush(stdout);
+}
 static void runVillageSelfTest() {
     int scratch = 120;
     int okBuy = 1;
@@ -2452,7 +3110,7 @@ static bool hireCaregiver(bool loud) {
 // Beschwerde als nicht-blockierendes Banner: Bewegung und Welt laufen
 // weiter. "Nah" (am Bewohner) gilt KREUZ=Antwort und VIERECK=Zahlen,
 // L1 weist den Betreuer von ueberall zu. Puls wie der Steuerdialog.
-static void openComplaintBanner(const char *sub = 0) {
+static void openComplaintBanner(const char *sub) {
     if (complaintCount <= 0) { msgSticky = false; return; }
     Complaint *c = &complaints[0];
     char l1[44], l3[44], l4[44];
@@ -2589,7 +3247,7 @@ static void updateTaxSystems(float dt) {
         Npc *r = &npcs[paperChannelNpc];
         if (r->paperStatus == PAPER_DONE) paperChannelNpc = -1;
         else {
-            r->paperProg += dt * paperWorkRate(false);
+            r->paperProg += dt * paperWorkRate(false) * withdrawalFactor();
             if (r->paperProg >= 100.0f) {
                 completePaper(paperChannelNpc, true);
                 paperChannelNpc = -1;
@@ -2728,6 +3386,32 @@ static void runTaxSelfTest() {
     fflush(stdout);
 }
 
+// Privatauto am Haus-Lot sichtbar machen (Stufe 0 = versteckt) und
+// je nach Stufe Farbe/Groesse wechseln. Kollision kommt erst mit dem
+// ersten Kauf dazu (keine unsichtbare Wand ohne Auto).
+static void syncPrivAutoMesh() {
+    if (privAutoMeshIdx < 0 || privAutoMeshIdx >= numCpuMeshes) return;
+    CpuMeshInst *mi = &cpuMeshes[privAutoMeshIdx];
+    if (privAutoStufe <= 0) { mi->hidden = 1; return; }
+    mi->hidden = 0;
+    if (privAutoStufe == 1) {
+        mi->meshId = MESH_CAR_HATCH;
+        mi->sx = mi->sy = mi->sz = 0.82f;
+        mi->tr = 150; mi->tg = 155; mi->tb = 165;
+    } else if (privAutoStufe == 2) {
+        mi->meshId = MESH_CAR_SEDAN;
+        mi->sx = mi->sy = mi->sz = 0.88f;
+        mi->tr = 120; mi->tg = 150; mi->tb = 205;
+    } else {
+        mi->meshId = MESH_CAR_SEDAN;
+        mi->sx = mi->sy = mi->sz = 0.95f;
+        mi->tr = 215; mi->tg = 180; mi->tb = 95;
+    }
+    if (!privCarCollisionAdded) {
+        addCollisionBox(kPrivAutoX, kPrivAutoY, 1.9f, 3.7f);
+        privCarCollisionAdded = true;
+    }
+}
 static void saveCheckpoint() {
     checkpoint.x = playerX; checkpoint.y = playerY; checkpoint.yaw = playerYaw;
     checkpoint.hasWeapon = playerHasWeapon;
@@ -2761,6 +3445,16 @@ static void saveCheckpoint() {
     checkpoint.goalTimeLeft = goalTimeLeft;
     checkpoint.storyChapter = storyChapter;
     checkpoint.storyStationDone = storyStationDone;
+    checkpoint.privHausStufe = privHausStufe;
+    checkpoint.privAutoStufe = privAutoStufe;
+    checkpoint.privSchaden = privSchaden;
+    checkpoint.stressStatus = stressStatus;
+    checkpoint.entzugTimer = entzugTimer;
+    checkpoint.seminarActive = seminarActive;
+    checkpoint.seminarCheckins = seminarCheckins;
+    checkpoint.seminarLastDay = seminarLastDay;
+    checkpoint.dayNumber = dayNumber;
+    checkpoint.raubDoneDay = raubDoneDay;
     checkpoint.weaponSlot = equippedSlot;
     checkpoint.hasMesser = hasMesser;
     checkpoint.hasSchlaeger = hasSchlaeger;
@@ -2842,6 +3536,36 @@ static void loadCheckpoint() {
     if (storyChapter < 0) storyChapter = 0;
     if (storyChapter > 6) storyChapter = 6;
     storyStationDone = checkpoint.storyStationDone;
+    privHausStufe = checkpoint.privHausStufe;
+    if (privHausStufe < 0) privHausStufe = 0;
+    if (privHausStufe > 3) privHausStufe = 3;
+    privAutoStufe = checkpoint.privAutoStufe;
+    if (privAutoStufe < 0) privAutoStufe = 0;
+    if (privAutoStufe > 3) privAutoStufe = 3;
+    privSchaden = checkpoint.privSchaden;
+    if (privSchaden < 0) privSchaden = 0;
+    if (privSchaden > privWohlstandBrutto()) privSchaden = privWohlstandBrutto();
+    stressStatus = checkpoint.stressStatus;
+    if (stressStatus < 0) stressStatus = 0;
+    if (stressStatus > 3) stressStatus = 3;
+    entzugTimer = checkpoint.entzugTimer;
+    if (entzugTimer < 0.0f) entzugTimer = 0.0f;
+    seminarActive = checkpoint.seminarActive;
+    seminarCheckins = checkpoint.seminarCheckins;
+    if (seminarCheckins < 0) seminarCheckins = 0;
+    seminarLastDay = checkpoint.seminarLastDay;
+    if (seminarLastDay < 0) seminarLastDay = 0;
+    dayNumber = checkpoint.dayNumber;
+    if (dayNumber < 1) dayNumber = 1;
+    raubDoneDay = checkpoint.raubDoneDay;
+    if (raubDoneDay < 0) raubDoneDay = 0;
+    if (!raubDoneDay) raubDoneDay = dayNumber;
+    raubPending = false;      // kein Ueberfall direkt nach dem Laden
+    seminarChannel = -1;
+    seminarProg = 0.0f;
+    homeCd = 0.0f;
+    entzugToastT = 0.0f;
+    syncPrivAutoMesh();
     storyCheck(); // gespeicherte Bedingungen heilen den Stand nach dem Laden
     hasMesser = checkpoint.hasMesser;
     hasSchlaeger = checkpoint.hasSchlaeger;
@@ -2978,10 +3702,10 @@ static void computeCameraPos(float eye[3], float tgt[3]) {
         return;
     }
     if (!thirdPerson) {
-        eye[0] = playerX; eye[1] = playerY; eye[2] = 1.62f + bob;
+        eye[0] = playerX; eye[1] = playerY; eye[2] = 1.62f + bob + (withdrawalActive() ? sinf(gameClock * 15.0f) * 0.012f : 0.0f);
         tgt[0] = playerX + cosf(playerYaw) * cp;
         tgt[1] = playerY + sinf(playerYaw) * cp;
-        tgt[2] = eye[2] + sinf(viewPitch);
+        tgt[2] = eye[2] + sinf(viewPitch) + (withdrawalActive() ? sinf(gameClock * 15.0f) * 0.012f : 0.0f);
         return;
     }
     float fx = cosf(playerYaw), fy = sinf(playerYaw);
@@ -4119,6 +4843,12 @@ static void buildRoom() {
         addBox(-5.6f, -17.5f, 0, 0.1f, 0.1f, 1.3f, darkMetal);
         addSignQuad(SIGN_HEIM_BULLI, -6.5f, -17.58f, 1.3f, 2.1f, 0.52f, -1.5708f);
         addSignQuad(SIGN_HEIM_BULLI, -6.5f, -17.42f, 1.3f, 2.1f, 0.52f, 1.5708f);
+    // Privatauto auf dem Lot westlich von haus1 (sichtbar erst ab Stufe 1).
+    privAutoMeshIdx = addMeshInst(MESH_CAR_HATCH, kPrivAutoX, kPrivAutoY, 0.0f, 1.5708f,
+                                  0.82f, 0.82f, 0.82f, 150, 155, 165, 100.0f);
+    if (privAutoMeshIdx >= 0) cpuMeshes[privAutoMeshIdx].hidden = 1;
+    printf("priv car ready mesh=%d x=%.1f y=%.1f\n", privAutoMeshIdx, (double)kPrivAutoX, (double)kPrivAutoY);
+    fflush(stdout);
         // PARKEN-Schild an der Parkplatz-Einfahrt (Pfosten + Atlas-Quad).
         addBox(-15.6f, -13.9f, 0, 0.1f, 0.1f, 1.5f, darkMetal);
         addBox(-14.2f, -13.9f, 0, 0.1f, 0.1f, 1.5f, darkMetal);
@@ -4307,6 +5037,7 @@ static void buildRoom() {
     runSynagogueSelfTest();
     runVillageSelfTest();
     runRouletteSelfTest();
+    runWealthSelfTest();
     showMsg("STEUERWOCHE 1 LAEUFT", "1. L-STICK LAUFEN R-STICK UMSCHAUEN",
             "2. KREIS AN SARA/OMAR KREUZ AN STATIONEN",
             "3. DORF IM SUEDEN - UPGRADE AN WERKBANK",
@@ -5096,7 +5827,16 @@ static const char *kLuaBuiltin =
     "roulette_melde_ruf=-8,roulette_aggr_schwelle=60,roulette_raub_prozent=35,"
     "roulette_beschmutzt_sek=45,roulette_zeit_sek=120,roulette_abwehr_taps=12,"
     "roulette_beschwerde_chance=30,roulette_einsatz1=5,roulette_einsatz2=10,"
-    "roulette_einsatz3=20}\n"
+    "roulette_einsatz3=20,"
+    "priv_haus_stufe1=350,priv_haus_stufe2=900,priv_haus_stufe3=2200,"
+    "priv_auto_stufe1=250,priv_auto_stufe2=750,priv_auto_stufe3=1800,"
+    "ueberfall_basis_pct=1,ueberfall_skala=1200,ueberfall_max_pct=65,"
+    "folge_chance_pct=70,raub_verhandeln_pct=55,raub_abwehr_basis_pct=45,"
+    "raub_abwehr_stamina_pct=30,raub_flucht_pct=65,raub_teil_pct=10,"
+    "raub_diebstahl_pct=25,raub_schaden_pct=20,seminar_kosten=1500,"
+    "seminar_tage=3,gutachten_erfolg_pct=60,entzug_dauer_sek=180,"
+    "zig_kosten=5,alkohol_kosten=8,haus_schlaf_ruf=2,"
+    "haus_essen_ruf=1,haus_dusche_ruf=1}\n"
     "STORY={{titel='ANKOMMEN'},{titel='PAPIERE UND BETREUER'},"
     "{titel='DORF VERSORGEN'},{titel='HEIM AUSBAUEN'},"
     "{titel='SYNAGOGE SICHERN'},{titel='STEUERWOCHE BESTEHEN'}}\n"
@@ -5214,6 +5954,32 @@ static void luaReadCfg(void) {
     rouletteStakes[0] = (int)luaCfgNum("roulette_einsatz1", 1, 100000, rouletteStakes[0]);
     rouletteStakes[1] = (int)luaCfgNum("roulette_einsatz2", 1, 100000, rouletteStakes[1]);
     rouletteStakes[2] = (int)luaCfgNum("roulette_einsatz3", 1, 100000, rouletteStakes[2]);
+    cfgHausPreis[1] = (int)luaCfgNum("priv_haus_stufe1", 0, 100000, cfgHausPreis[1]);
+    cfgHausPreis[2] = (int)luaCfgNum("priv_haus_stufe2", 0, 100000, cfgHausPreis[2]);
+    cfgHausPreis[3] = (int)luaCfgNum("priv_haus_stufe3", 0, 100000, cfgHausPreis[3]);
+    cfgAutoPreis[1] = (int)luaCfgNum("priv_auto_stufe1", 0, 100000, cfgAutoPreis[1]);
+    cfgAutoPreis[2] = (int)luaCfgNum("priv_auto_stufe2", 0, 100000, cfgAutoPreis[2]);
+    cfgAutoPreis[3] = (int)luaCfgNum("priv_auto_stufe3", 0, 100000, cfgAutoPreis[3]);
+    cfgRaubBasis = (float)luaCfgNum("ueberfall_basis_pct", 0, 100, cfgRaubBasis);
+    cfgRaubSkala = (float)luaCfgNum("ueberfall_skala", 10, 100000, cfgRaubSkala);
+    cfgRaubMax = (float)luaCfgNum("ueberfall_max_pct", 0, 100, cfgRaubMax);
+    cfgFolgePct = (int)luaCfgNum("folge_chance_pct", 0, 100, cfgFolgePct);
+    cfgRaubVerhandeln = (int)luaCfgNum("raub_verhandeln_pct", 0, 100, cfgRaubVerhandeln);
+    cfgRaubAbwehrBasis = (int)luaCfgNum("raub_abwehr_basis_pct", 0, 100, cfgRaubAbwehrBasis);
+    cfgRaubAbwehrStamina = (int)luaCfgNum("raub_abwehr_stamina_pct", 0, 100, cfgRaubAbwehrStamina);
+    cfgRaubFlucht = (int)luaCfgNum("raub_flucht_pct", 0, 100, cfgRaubFlucht);
+    cfgRaubTeilPct = (int)luaCfgNum("raub_teil_pct", 0, 100, cfgRaubTeilPct);
+    cfgRaubDiebstahlPct = (int)luaCfgNum("raub_diebstahl_pct", 0, 100, cfgRaubDiebstahlPct);
+    cfgRaubSchadenPct = (int)luaCfgNum("raub_schaden_pct", 0, 100, cfgRaubSchadenPct);
+    cfgSeminarKosten = (int)luaCfgNum("seminar_kosten", 0, 100000, cfgSeminarKosten);
+    cfgSeminarTage = (int)luaCfgNum("seminar_tage", 1, 30, cfgSeminarTage);
+    cfgGutachtenPct = (int)luaCfgNum("gutachten_erfolg_pct", 0, 100, cfgGutachtenPct);
+    cfgEntzugSek = (float)luaCfgNum("entzug_dauer_sek", 5, 3600, cfgEntzugSek);
+    cfgZigKosten = (int)luaCfgNum("zig_kosten", 0, 100000, cfgZigKosten);
+    cfgAlkKosten = (int)luaCfgNum("alkohol_kosten", 0, 100000, cfgAlkKosten);
+    cfgHausSchlafRuf = (int)luaCfgNum("haus_schlaf_ruf", 0, 100, cfgHausSchlafRuf);
+    cfgHausEssenRuf = (int)luaCfgNum("haus_essen_ruf", 0, 100, cfgHausEssenRuf);
+    cfgHausDuscheRuf = (int)luaCfgNum("haus_dusche_ruf", 0, 100, cfgHausDuscheRuf);
     cfgPotatoMin = (int)luaCfgNum("kartoffel_min", 1, 200, cfgPotatoMin);
     cfgPotatoMax = (int)luaCfgNum("kartoffel_max", cfgPotatoMin, 200, cfgPotatoMax);
     if (cfgPotatoMax < cfgPotatoMin) cfgPotatoMax = cfgPotatoMin;
@@ -5901,7 +6667,31 @@ static void updateGame(float dt, float elapsed) {
     if (peelerArmT > 0.0f) peelerArmT -= dt;
     if (msgModal) {
         hideViewModels();
-        if (modalKind == MODAL_TAX) {
+        if (modalKind == MODAL_ROBBERY) {
+            if (pressed & (uint32)sk::PADCIRCLE) resolveRobbery(2);
+            else if (pressed & (uint32)sk::PADSQUARE) resolveRobbery(1);
+            else if (pressed & (uint32)sk::PADCROSS) resolveRobbery(0);
+        } else if (modalKind == MODAL_HOME) {
+            if ((pressed & (uint32)sk::PADSQUARE)) {
+                homeSel = (homeSel + 1) % 5;
+                refreshHomeMenuLines();
+                audioTone(0);
+            } else if (pressed & (uint32)sk::PADCIRCLE) {
+                homeSel = (homeSel + 4) % 5;
+                refreshHomeMenuLines();
+                audioTone(0);
+            } else if (pressed & (uint32)sk::PADCROSS) {
+                int sel = homeSel;
+                closeWealthModal();
+                if (sel == 4) {
+                    printf("home menu close\n");
+                    fflush(stdout);
+                    afterWealthModal();
+                } else {
+                    homeAction(sel);
+                }
+            }
+        } else if (modalKind == MODAL_TAX) {
             // Steuerdialog: L2 stellt den geforderten Betreuer direkt hier
             // ein (Kredit-Differenz wird gebucht, nie negatives Geld).
             if (pressed & (uint32)sk::PADL2) {
@@ -5928,7 +6718,7 @@ static void updateGame(float dt, float elapsed) {
     }
     // Stations-Kanal (1,2 s, Tempo-Upgrade wirkt) laeuft vor der Bewegung.
     if (tagesChannel >= 0) {
-        tagesProg += dt * speedFactor() / 1.2f;
+        tagesProg += dt * speedFactor() * withdrawalFactor() / 1.2f;
         if (pressed & (uint32)sk::PADCIRCLE) {
             printf("tageskreis channel cancelled station=%s prog=%.2f\n",
                    kTagesName[tagesChannel], tagesProg);
@@ -5941,6 +6731,7 @@ static void updateGame(float dt, float elapsed) {
             completeTagesStation(si);
         }
     }
+    updateSeminarChannel(dt, (pressed & (uint32)sk::PADCIRCLE) ? 1 : 0);
     // Weekly tax clock, paper work, care errors and slow income.
     updateTaxWeek(dt);
     if (!msgModal) updateTaxSystems(dt);
@@ -5949,6 +6740,7 @@ static void updateGame(float dt, float elapsed) {
     updatePotatoAuto(dt);
     updatePhoneEvent(dt, elapsed);
     updateRouletteEvent(dt, elapsed, pressed);
+    updateWealthDay(dt);
     // Reload runs down in the background while playing.
     if (reloading) {
         reloadTimer -= dt;
@@ -5993,7 +6785,7 @@ static void updateGame(float dt, float elapsed) {
     float len = sqrtf(fwd * fwd + strafe * strafe);
     if (len > 1.0f) { fwd /= len; strafe /= len; len = 1.0f; }
     // Papers and station channels bind the player: no walking meanwhile.
-    if (paperChannelNpc >= 0 || tagesChannel >= 0 || potatoChannel
+    if (paperChannelNpc >= 0 || tagesChannel >= 0 || seminarChannel >= 0 || potatoChannel
         || comicActive || rouletteScuffleActive) {
         fwd = 0.0f; strafe = 0.0f; len = 0.0f;
     }
@@ -6013,7 +6805,7 @@ static void updateGame(float dt, float elapsed) {
             if (l3HeldT > 0.0f && l3HeldT < 0.30f) camToggled = true;
             l3HeldT = 0.0f;
         }
-        if (camToggled && !drivingBulli && paperChannelNpc < 0 && tagesChannel < 0
+        if (camToggled && !drivingBulli && paperChannelNpc < 0 && tagesChannel < 0 && seminarChannel < 0
             && !potatoChannel && !comicActive) {
             thirdPerson = !thirdPerson;
             printf("camera thirdperson=%d yaw=%.2f\n",
@@ -6185,9 +6977,11 @@ static void updateGame(float dt, float elapsed) {
         atUpgSpot = (ux * ux + uy * uy < 7.8f) || (vx * vx + vy * vy < 7.8f);
     }
     if (!drivingBulli && bulliToggleGuard == 0 && (pressed & (uint32)sk::PADTRIANGLE)
-        && paperChannelNpc < 0 && tagesChannel < 0 && !potatoChannel
+        && paperChannelNpc < 0 && tagesChannel < 0 && seminarChannel < 0 && !potatoChannel
         && !comicActive && !rouletteScuffleActive) {
         float bdx = playerX - bulliX, bdy = playerY - bulliY;
+        float berDx = playerX - 9.0f, berDy = playerY + 4.5f;
+        bool berNah = berDx * berDx + berDy * berDy < 6.76f;
         if (rouletteNear && rouletteActive) {
             rouletteStakeIdx = (rouletteStakeIdx + 1) % 3;
             int stake = rouletteStakes[rouletteStakeIdx];
@@ -6212,6 +7006,8 @@ static void updateGame(float dt, float elapsed) {
             printf("bulli enter tank=%.0f cargo=%d/%d\n", bulliTank, bulliCargo, bulliMaxLoad());
             fflush(stdout);
             audioTone(1);
+        } else if (berNah && (stressStatus > 0 || seminarActive)) {
+            seminarInteract();
         } else if (atUpgSpot) {
             upgSel = (upgSel + 1) % 4;
             upgArmT = 5.0f;
@@ -6384,6 +7180,23 @@ static void updateGame(float dt, float elapsed) {
         if (sqrtf(bx * bx + by * by) < 1.9f) {
             villageBuy(1, 1);   // VIERECK = Werkzeug (freie Wahl)
             squareUsed = true;
+        }
+    }
+    if (!squareUsed && (pressed & (uint32)sk::PADSQUARE)
+        && paperChannelNpc < 0 && tagesChannel < 0 && seminarChannel < 0) {
+        float sdx, sdy;
+        if (stressStatus == 1) {
+            sdx = playerX - 11.0f; sdy = playerY + 41.4f; // Markt-Kasse
+            if (sqrtf(sdx * sdx + sdy * sdy) < 1.9f) {
+                buySupply(1);
+                squareUsed = true;
+            }
+        } else if (stressStatus == 2) {
+            sdx = playerX - 20.0f; sdy = playerY + 25.2f; // Tank-Zapfsaeule
+            if (sqrtf(sdx * sdx + sdy * sdy) < 1.9f) {
+                buySupply(2);
+                squareUsed = true;
+            }
         }
     }
     if (!squareUsed && !hasBroom && (pressed & (uint32)sk::PADSQUARE)) {
@@ -6718,7 +7531,7 @@ static void updateGame(float dt, float elapsed) {
             if (d < bestD) { bestD = d; nearStation = si; }
         }
         if (!crossUsed && !drivingBulli && nearStation >= 0 && paperChannelNpc < 0
-            && tagesChannel < 0 && !potatoChannel && !comicActive && !rouletteScuffleActive
+            && tagesChannel < 0 && seminarChannel < 0 && !potatoChannel && !comicActive && !rouletteScuffleActive
             && (pressed & (uint32)sk::PADCROSS)) {
             crossUsed = true; // dieser Druck gehoert der Station allein
             if (tagesDone[nearStation]) {
@@ -6732,6 +7545,29 @@ static void updateGame(float dt, float elapsed) {
                 showMsg(kTagesName[nearStation], "LAEUFT - WARTEN",
                         "KREIS=ABBRECHEN", "", 170, 230, 255, 1.4f, false);
             }
+        }
+    }
+    // --- Privathaus/Auto Hesepe: Tuer KREUZ, Auto VIERECK ---
+    float privHausDx = playerX - kPrivHausDoorX, privHausDy = playerY - kPrivHausDoorY;
+    bool nearPrivHaus = privHausDx * privHausDx + privHausDy * privHausDy < 4.84f;
+    float privAutoDx = playerX - kPrivAutoX, privAutoDy = playerY - kPrivAutoY;
+    bool nearPrivAuto = privAutoDx * privAutoDx + privAutoDy * privAutoDy < 6.76f;
+    if (!crossUsed && !drivingBulli && paperChannelNpc < 0 && tagesChannel < 0
+        && seminarChannel < 0 && (pressed & (uint32)sk::PADCROSS)) {
+        if (nearPrivHaus) {
+            crossUsed = true;
+            if (privHausStufe >= 1) openHomeMenu();
+            else buyPrivHausTier();
+        } else if (nearPrivAuto) {
+            crossUsed = true;
+            showPrivAutoInfo();
+        }
+    }
+    if (!squareUsed && !drivingBulli && paperChannelNpc < 0 && tagesChannel < 0
+        && seminarChannel < 0 && (pressed & (uint32)sk::PADSQUARE)) {
+        if (nearPrivAuto) {
+            squareUsed = true;
+            buyPrivAutoTier();
         }
     }
     // --- Village Hesepe: talk (CROSS), buy (CROSS), deliver (SQUARE) ---
@@ -6754,7 +7590,7 @@ static void updateGame(float dt, float elapsed) {
         float d = sqrtf(dx * dx + dy * dy);
         if (d < nearBuyDist) { nearBuyDist = d; nearBuyTyp = vb->typ; }
     }
-    if (!crossUsed && !drivingBulli && paperChannelNpc < 0 && tagesChannel < 0
+    if (!crossUsed && !drivingBulli && paperChannelNpc < 0 && tagesChannel < 0 && seminarChannel < 0
         && !rouletteScuffleActive && (pressed & (uint32)sk::PADCROSS)) {
         if (nearBuyTyp >= 0) { villageBuy(nearBuyTyp, 0); crossUsed = true; } // KREUZ = Reinigung
         else if (nearVillageNpc >= 0) {
@@ -6765,7 +7601,7 @@ static void updateGame(float dt, float elapsed) {
             crossUsed = true;
         }
     }
-    if (!squareUsed && paperChannelNpc < 0 && tagesChannel < 0
+    if (!squareUsed && paperChannelNpc < 0 && tagesChannel < 0 && seminarChannel < 0
         && (pressed & (uint32)sk::PADSQUARE)) {
         float dx, dy, d;
         dx = playerX - 0.8f; dy = playerY - 5.0f; // Werkbank (Reinigung/Werkzeug)
@@ -6992,6 +7828,31 @@ static void updateGame(float dt, float elapsed) {
         strcpy(hintText, "PAPIERE LAEUFT - KREIS=ABBRECHEN");
     else if (tagesChannel >= 0)
         strcpy(hintText, "STATION LAEUFT - KREIS=ABBRECHEN");
+    else if (seminarChannel >= 0)
+        strcpy(hintText, "SEMINAR LAEUFT - KREIS=ABBRECHEN");
+    else if (nearPrivHaus) {
+        char hb[56];
+        if (privHausStufe >= 1)
+            snprintf(hb, sizeof(hb), "KREUZ: ZUHAUSE - WOHLSTAND %d EUR", privWohlstand());
+        else
+            snprintf(hb, sizeof(hb), "KREUZ: PRIVATHAUS %s %d EUR", kPrivHausName[1], cfgHausPreis[1]);
+        strcpy(hintText, hb);
+    }
+    else if (nearPrivAuto) {
+        char hb[56];
+        if (privAutoStufe >= 3)
+            snprintf(hb, sizeof(hb), "AUTO MAX - WERT %d EUR", privAutoWertFuer(privAutoStufe));
+        else
+            snprintf(hb, sizeof(hb), "VIERECK: %s %d EUR", kPrivAutoName[privAutoStufe + 1], cfgAutoPreis[privAutoStufe + 1]);
+        strcpy(hintText, hb);
+    }
+    else if ((stressStatus > 0 || seminarActive)
+             && (playerX - 9.0f) * (playerX - 9.0f) + (playerY + 4.5f) * (playerY + 4.5f) < 6.76f) {
+        char hb[56];
+        snprintf(hb, sizeof(hb), "DREIECK: SEMINAR %s (%d EUR)",
+                 seminarActive ? "CHECK-IN" : "BUCHEN", cfgSeminarKosten);
+        strcpy(hintText, hb);
+    }
     else if (nearBuyTyp >= 0 && nearBuyTyp == 1) {
         char hb[56];
         if ((!hasMesser || !hasSchlaeger) && ((int)(elapsed / 4.0f) % 2) == 1) {
@@ -7009,8 +7870,8 @@ static void updateGame(float dt, float elapsed) {
     }
     else if (nearBuyTyp >= 0) {
         const char *buyHint = nearBuyTyp == 0 ? "KREUZ: KREDIT NEHMEN (BANK)"
-            : nearBuyTyp == 2 ? "KREUZ: ESSEN KAUFEN (MARKT)"
-                              : "KREUZ: SPRIT KAUFEN (ZAPFSAEULE)";
+            : nearBuyTyp == 2 ? (stressStatus == 1 ? "KREUZ: ESSEN - VIERECK: ZIGARETTEN" : "KREUZ: ESSEN KAUFEN (MARKT)")
+                              : (stressStatus == 2 ? "KREUZ: SPRIT - VIERECK: ALKOHOL" : "KREUZ: SPRIT KAUFEN (ZAPFSAEULE)");
         strcpy(hintText, buyHint);
     }
     else if (nearVillageNpc >= 0) {
@@ -7347,7 +8208,7 @@ static const DayKey kDayKeys[] = {
     {21.0f,   8,  12,  28,   18,  24,  44,  120, 140, 180, 0.34f, 0.04f, 1.00f, 0.0f},
     {24.0f,   8,  12,  28,   18,  24,  44,  120, 140, 180, 0.34f, 0.04f, 1.00f, 0.0f},
 };
-static float dayClock = 10.5f;            // Spielstunde (HUD: HH:MM)
+// dayClock: Definition oben bei den Vermoegens-Werten (frueh noetig).            // Spielstunde (HUD: HH:MM)
 static float dayAmb = 0.62f;              // Umgebungslicht der Phase
 static float daySunI = 1.0f;              // Sonnenanteil der Phase
 static float glowAmt = 0.0f;              // 1 = Fenster/Laternen leuchten
@@ -8949,7 +9810,11 @@ static void drawHud(qword_t **q) {
                 drawUiText(q, 320.0f - w * sc * 0.5f, by + 10.0f + (float)i * 20.0f,
                            msgLines[i], msgR, msgG, msgB, sc);
             }
-            const char *prompt = msgSticky
+            const char *prompt = modalKind == MODAL_ROBBERY
+                ? "Kreuz=Verhandeln . Viereck=Abwehr . Kreis=Flucht"
+                : modalKind == MODAL_HOME
+                ? "Kreuz=OK . Viereck=Weiter . Kreis=Zurueck"
+                : msgSticky
                 ? "Kreuz=Antwort . Viereck=Zahlen . L1=Betreuer"
                 : "Taste: Kreuz=Weiter . L2=Betreuer";
             float pw2 = uiTextWidth(prompt, 1.0f);
@@ -9254,8 +10119,8 @@ static void drawHud(qword_t **q) {
     // Umsatz, alle Missionen und Upgrades, Steuerung, Spielzeit.
     // Gleiche Glas-Karte und Schrift wie das HUD.
     if (pauseOpen && gameState == GS_PLAY && !msgModal) { // Modal gewinnt immer
-        float pw2 = 470.0f, ph2 = 384.0f;
-        float px2 = 320.0f - pw2 * 0.5f, py2 = 32.0f;
+        float pw2 = 470.0f, ph2 = 412.0f;
+        float px2 = 320.0f - pw2 * 0.5f, py2 = 18.0f;
         emitGlassPanel(q, px2, py2, pw2, ph2, 255, 210, 90);
         float oy = py2 + 12.0f;
         drawUiText(q, px2 + 16.0f, oy, "PAUSE - UEBERSICHT", 255, 210, 90, 1.5f);
@@ -9282,7 +10147,7 @@ static void drawHud(qword_t **q) {
                           missionDone[mi] ? 120 : 200,
                           missionDone[mi] ? 255 : 200,
                           missionDone[mi] ? 140 : 200, pw2 - 40.0f, 1.0f);
-            oy += 17.0f;
+            oy += 15.0f;
         }
         snprintf(tbuf, sizeof(tbuf), "Upgrades: Betten %d . Tempo %d . Bot %d . Qual %d . Schaler %d/5",
                  upBettenLv, upTempoLv, upBotLv, upQualLv, peelerLv);
@@ -9293,16 +10158,34 @@ static void drawHud(qword_t **q) {
                  hasBroom ? "ja" : "nein", hasGarlic ? "ja" : "nein");
         drawUiTextFit(q, px2 + 16.0f, oy, tbuf, 190, 230, 170, pw2 - 32.0f, 1.0f);
         oy += 20.0f;
+        snprintf(tbuf, sizeof(tbuf), "Wohlstand %d EUR . Haus %s Lv%d . Auto %s Lv%d",
+                 privWohlstand(), kPrivHausName[privHausStufe], privHausStufe,
+                 kPrivAutoName[privAutoStufe], privAutoStufe);
+        drawUiTextFit(q, px2 + 16.0f, oy, tbuf, 255, 210, 90, pw2 - 32.0f, 1.0f);
+        oy += 17.0f;
+        if (seminarActive) {
+            snprintf(tbuf, sizeof(tbuf), "Schaden %d EUR . %s . Seminar %d/%d",
+                     privSchaden, stressNameFuer(stressStatus),
+                     seminarCheckins, cfgSeminarTage);
+        } else if (stressStatus > 0) {
+            snprintf(tbuf, sizeof(tbuf), "Schaden %d EUR . Stress: %s",
+                     privSchaden, stressNameFuer(stressStatus));
+        } else {
+            snprintf(tbuf, sizeof(tbuf), "Schaden %d EUR . Gesund",
+                     privSchaden);
+        }
+        drawUiTextFit(q, px2 + 16.0f, oy, tbuf, 255, 170, 130, pw2 - 32.0f, 1.0f);
+        oy += 17.0f;
         drawUiTextFit(q, px2 + 16.0f, oy,
                       "Kreuz=Aktion . Viereck=Liefern . R3=Kamera . Start=Zahlen",
                       200, 220, 255, pw2 - 32.0f, 1.0f);
-        oy += 18.0f;
+        oy += 17.0f;
         snprintf(tbuf, sizeof(tbuf), "Waffen Faust ja . Messer %s . Schlaeger %s . Pistole %s",
                  hasMesser ? "ja" : "nein", hasSchlaeger ? "ja" : "nein",
                  playerHasWeapon ? "ja" : "nein");
         drawUiTextFit(q, px2 + 16.0f, oy, tbuf,
                       200, 220, 255, pw2 - 32.0f, 1.0f);
-        oy += 18.0f;
+        oy += 17.0f;
         drawUiTextFit(q, px2 + 16.0f, oy,
                       "Bulli: Dreieck ein/aus . R2/Kreuz Gas . L2 Bremse",
                       180, 245, 250, pw2 - 32.0f, 1.0f);
@@ -9758,5 +10641,3 @@ AppEventHandler(sk::Event e, void *param)
         return EVENTNOTPROCESSED;
     }
 }
-
-

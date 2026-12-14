@@ -110,6 +110,57 @@ function rouletteDirtyAfterShower(timer, distToShower) {
 }
 function rouletteBetLabel(bet) {
   return bet === 'schwarz' ? 'Schwarz' : bet === 'null' ? 'Null' : 'Rot';
+
+// Privates Vermoegen (Gruppe 11, Web-Spiegel der PS2-Regeln):
+// Haus/Auto in Hesepe (hier als Modell-Ecke im Suedosten der Halle),
+// exponentielles Ueberfall-Risiko, Folgestoerung/Entzug, Rehab-Seminar
+// mit schwerem Gutachten. Alle Werte stehen hier wie in scripts.lua.
+const PRIV_HAUS_PREIS = [0, 350, 900, 2200];
+const PRIV_AUTO_PREIS = [0, 250, 750, 1800];
+const PRIV_HAUS_NAME = ['Kein Haus', 'Bungalow', 'Einfamilienhaus', 'Villa Hesepe'];
+const PRIV_AUTO_NAME = ['Kein Auto', 'Gebrauchtwagen', 'Limousine', 'Luxus-Wagen'];
+const RAUB_BASIS_PCT = 1, RAUB_SKALA = 1200, RAUB_MAX_PCT = 65;
+const FOLGE_CHANCE_PCT = 70;
+const RAUB_VERHANDELN_PCT = 55, RAUB_ABWEHR_BASIS = 45, RAUB_ABWEHR_SKILL = 5;
+const RAUB_FLUCHT_PCT = 65, RAUB_TEIL_PCT = 10;
+const RAUB_DIEBSTAHL_PCT = 25, RAUB_SCHADEN_PCT = 20;
+const SEMINAR_KOSTEN = 1500, SEMINAR_TAGE = 3, GUTACHTEN_PCT = 60;
+const ENTZUG_SEK = 180, ZIG_KOSTEN = 5, ALK_KOSTEN = 8;
+const WEB_TAG_SEK = 240; // ein Spieltag im Web-Takt (4 Echtminuten)
+const STRESS_NAME = { 1: 'Raucher', 2: 'Alkoholiker', 3: 'Psychische Belastung' };
+function privHausWertFuer(stufe) {
+  return PRIV_HAUS_PREIS[Math.max(0, Math.min(3, Math.floor(stufe || 0)))];
+}
+function privAutoWertFuer(stufe) {
+  return PRIV_AUTO_PREIS[Math.max(0, Math.min(3, Math.floor(stufe || 0)))];
+}
+function privWohlstandBruttoFuer(haus, autoStufe) {
+  return privHausWertFuer(haus) + privAutoWertFuer(autoStufe);
+}
+function privWohlstandBrutto() {
+  return privWohlstandBruttoFuer(S.privHausStufe || 0, S.privAutoStufe || 0);
+}
+function privWohlstandEff(brutto, schaden) {
+  return Math.max(0, Math.round(brutto - (schaden || 0)));
+}
+function privWohlstand() {
+  return privWohlstandEff(privWohlstandBrutto(), S.privSchaden || 0);
+}
+function raubPctFuer(wohlstand) {
+  return Math.min(RAUB_MAX_PCT, RAUB_BASIS_PCT * Math.exp(Math.max(0, wohlstand || 0) / RAUB_SKALA));
+}
+function raubAbwehrChance(skillLvl) {
+  const lv = skillLvl === undefined ? (S.speedLvl || 0) : skillLvl;
+  return Math.max(0, Math.min(95, RAUB_ABWEHR_BASIS + lv * RAUB_ABWEHR_SKILL));
+}
+function entzugAktivFuer(status, timer) {
+  return (status === 1 || status === 2) && (timer || 0) <= 0;
+}
+function withdrawalActive() {
+  return entzugAktivFuer(S.stressStatus || 0, S.entzugTimer || 0);
+}
+function gutachtenBestandenFuer(rollPct) {
+  return rollPct < GUTACHTEN_PCT;
 }
 function complaintErrIn(first) {
   return first
@@ -180,6 +231,17 @@ function defaultState() {
     penalties: [],
     taxPapers: [],
     activeComplaints: [],
+    privHausStufe: 0,
+    privAutoStufe: 0,
+    privSchaden: 0,
+    stressStatus: 0,
+    entzugTimer: 0,
+    seminarActive: false,
+    seminarCheckins: 0,
+    seminarLastDay: 0,
+    dayNum: 1,
+    dayT: 0,
+    raubDoneDay: 0,
     skillPoints: 0,
     skills: {},
     messer: false,
@@ -223,6 +285,17 @@ function loadState() {
   if (!Array.isArray(S.taxPapers)) S.taxPapers = [];
   if (!S.skills || typeof S.skills !== 'object') S.skills = {};
   S.skillPoints = Math.max(0, Math.floor(S.skillPoints || 0));
+  S.privHausStufe = Math.max(0, Math.min(3, Math.floor(S.privHausStufe || 0)));
+  S.privAutoStufe = Math.max(0, Math.min(3, Math.floor(S.privAutoStufe || 0)));
+  S.privSchaden = Math.max(0, Math.floor(S.privSchaden || 0));
+  S.stressStatus = Math.max(0, Math.min(3, Math.floor(S.stressStatus || 0)));
+  S.entzugTimer = Math.max(0, Number(S.entzugTimer) || 0);
+  S.seminarActive = !!S.seminarActive;
+  S.seminarCheckins = Math.max(0, Math.floor(S.seminarCheckins || 0));
+  S.seminarLastDay = Math.max(0, Math.floor(S.seminarLastDay || 0));
+  S.dayNum = Math.max(1, Math.floor(S.dayNum || 1));
+  S.dayT = Math.max(0, Math.min(WEB_TAG_SEK, Number(S.dayT) || 0));
+  S.raubDoneDay = Math.max(0, Math.floor(S.raubDoneDay || 0));
   S.weekTasksDone = Math.max(0, Math.floor(S.weekTasksDone || 0));
   S.peelerLv = Math.max(0, Math.min(5, Math.floor(S.peelerLv || 0)));
   S.potatoActive = !!S.potatoActive;
@@ -795,6 +868,52 @@ box(workshopShelf, 0.75, 0.55, 0.6, 0x3d6b7a, 1.0, 0.8, 0);
 scene.add(workshopShelf);
 addSign('WERKSTATT', 0, FLOOR_Y + 2.45, -7.0, 3.2);
 addObstacle(0, -6.3, 1.7);
+// Privathaus-Ecke (Suedost): Haus-Modell + parkendes Privatauto.
+// Sichtbar und skaliert nach Stufe; Kauf per E (oder Shop-Knoepfe).
+const PRIV_HAUS_POS = { x: 11.8, z: 6.9 };
+const PRIV_AUTO_POS = { x: 9.4, z: 6.9 };
+const privHausWallMat = mat(0xd8c9a8);
+const privHausRoofMat = mat(0x8a5a44);
+const privHausGroup = new THREE.Group();
+privHausGroup.position.set(PRIV_HAUS_POS.x, FLOOR_Y, PRIV_HAUS_POS.z);
+box(privHausGroup, 2.6, 1.15, 1.9, privHausWallMat, 0, 0.58, 0);
+{
+  const roof = new THREE.Mesh(new THREE.ConeGeometry(2.05, 0.85, 4), privHausRoofMat);
+  roof.position.y = 1.58;
+  roof.rotation.y = Math.PI / 4;
+  roof.castShadow = true;
+  privHausGroup.add(roof);
+}
+box(privHausGroup, 0.55, 0.85, 0.08, 0x6b4f2a, 0.1, 0.43, 0.99);
+box(privHausGroup, 0.45, 0.4, 0.08, 0xffe9a8, -0.8, 0.72, 0.99);
+box(privHausGroup, 0.45, 0.4, 0.08, 0xffe9a8, 0.9, 0.72, 0.99);
+scene.add(privHausGroup);
+addSign('PRIVATHAUS', PRIV_HAUS_POS.x, FLOOR_Y + 2.35, PRIV_HAUS_POS.z - 1.15, 2.2);
+addObstacle(PRIV_HAUS_POS.x, PRIV_HAUS_POS.z, 1.45);
+const privAutoBodyMat = mat(0x9aa0a8);
+const privAutoGroup = new THREE.Group();
+privAutoGroup.position.set(PRIV_AUTO_POS.x, FLOOR_Y, PRIV_AUTO_POS.z);
+box(privAutoGroup, 1.5, 0.5, 2.9, privAutoBodyMat, 0, 0.45, 0);
+box(privAutoGroup, 1.3, 0.45, 1.5, 0x2e3d4d, 0, 0.92, -0.1);
+for (const [wx, wz] of [[-0.72, 0.95], [0.72, 0.95], [-0.72, -0.95], [0.72, -0.95]]) {
+  const wheel = cyl(privAutoGroup, 0.3, 0.3, 0.18, 0x1c1e22, wx, 0.3, wz);
+  wheel.rotation.z = Math.PI / 2;
+}
+scene.add(privAutoGroup);
+addObstacle(PRIV_AUTO_POS.x, PRIV_AUTO_POS.z, 1.35);
+function syncWealthMeshes() {
+  const h = S.privHausStufe || 0;
+  const a = S.privAutoStufe || 0;
+  privHausGroup.visible = h >= 1;
+  const hs = [0.8, 0.85, 1.0, 1.15][h];
+  privHausGroup.scale.set(hs, hs, hs);
+  privHausWallMat.color.setHex(h >= 3 ? 0xf3ead2 : 0xd8c9a8);
+  privHausRoofMat.color.setHex([0x8a5a44, 0x8a7a68, 0x8a5a44, 0xc9a24a][h]);
+  privAutoGroup.visible = a >= 1;
+  const as = [0.85, 0.9, 1.0, 1.08][a];
+  privAutoGroup.scale.set(as, as, as);
+  privAutoBodyMat.color.setHex([0x9aa0a8, 0x9aa0a8, 0x3d6b9a, 0x23232a][a]);
+}
 
 const targetMarker = new THREE.Mesh(
   new THREE.ConeGeometry(0.42, 0.9, 4),
@@ -1020,6 +1139,10 @@ const elResidents = $('resResidents');
 const elHappy = $('resHappy');
 const elTax = $('resTax');
 const elRuf = $('resRuf');
+const elWealth = document.createElement('span');
+elWealth.className = 'chip';
+elWealth.id = 'resWealth';
+if (elRuf && elRuf.parentNode) elRuf.parentNode.insertBefore(elWealth, elRuf.nextSibling);
 const elObjective = $('objectiveText');
 const elProgressWrap = $('progressWrap');
 const elProgressBar = $('progressBar');
@@ -1133,6 +1256,14 @@ function clampState() {
   S.hygiene = Math.max(0, Math.min(S.maxHygiene || 10, Math.floor(S.hygiene)));
   S.zufrieden = Math.max(0, Math.min(100, Math.round(S.zufrieden)));
   S.ruf = Math.max(0, Math.min(100, Math.round(S.ruf ?? 70)));
+  S.privHausStufe = Math.max(0, Math.min(3, Math.floor(S.privHausStufe || 0)));
+  S.privAutoStufe = Math.max(0, Math.min(3, Math.floor(S.privAutoStufe || 0)));
+  S.privSchaden = Math.max(0, Math.floor(S.privSchaden || 0));
+  S.stressStatus = Math.max(0, Math.min(3, Math.floor(S.stressStatus || 0)));
+  S.entzugTimer = Math.max(0, Number(S.entzugTimer) || 0);
+  S.seminarActive = !!S.seminarActive;
+  S.seminarCheckins = Math.max(0, Math.floor(S.seminarCheckins || 0));
+  S.dayNum = Math.max(1, Math.floor(S.dayNum || 1));
   S.ammo = Math.max(0, Math.min(MAG_SIZE, Math.floor(S.ammo || 0)));
 }
 
@@ -1249,6 +1380,11 @@ function updateHUD() {
   const rufPct = Math.round((rufFactor() - 1) * 100);
   setText(elRuf, 'ruf', `Ruf ${S.ruf} (${rufPct >= 0 ? '+' : ''}${rufPct}% Auszahlung)`);
   elRuf.title = 'Ruf beeinflusst die Aufnahme-Auszahlung: Ruf 0 = −40 %, Ruf 50 = ±0 %, Ruf 100 = +40 %.';
+  if (elWealth) {
+    const wTxt = `Wohlstand ${eur(privWohlstand())}${S.seminarActive ? ` · Seminar ${S.seminarCheckins}/${SEMINAR_TAGE}` : ''}`;
+    setText(elWealth, 'wealth', wTxt);
+    elWealth.title = `Privathaus ${PRIV_HAUS_NAME[S.privHausStufe || 0]} · Auto ${PRIV_AUTO_NAME[S.privAutoStufe || 0]} · Schaden ${eur(S.privSchaden || 0)}${S.stressStatus ? ` · ${STRESS_NAME[S.stressStatus]}` : ''} · Überfall heute ${Math.round(raubPctFuer(privWohlstand()))}%`;
+  }
   const elSkill = $('resSkill');
   if (elSkill) setText(elSkill, 'skill', `Skill ${S.skillPoints || 0}`);
   setText(elObjective, 'objective', stinkyObjective());
@@ -1272,10 +1408,11 @@ function updateHUD() {
     renderSkills();
   }
 
-  elProgressWrap.hidden = !(channel || paperChannel || potatoPeeling);
+  elProgressWrap.hidden = !(channel || paperChannel || potatoPeeling || seminarChannel);
   if (potatoPeeling) elProgressBar.style.width = `${Math.round(potatoProg * 100)}%`;
   else if (channel) elProgressBar.style.width = `${Math.round((channel.progress / channel.duration) * 100)}%`;
   else if (paperChannel) elProgressBar.style.width = `${Math.round(paperChannel.entry.prog)}%`;
+  else if (seminarChannel) elProgressBar.style.width = `${Math.round((seminarChannel.progress / seminarChannel.duration) * 100)}%`;
   updateEisencodeBadge();
 
   let label = 'Aktion';
@@ -1313,6 +1450,15 @@ function updateHUD() {
     label = 'Abspritzen';
     hint = 'Gartenschlauch';
     cls = 'ready';
+  } else if (seminarChannel) {
+    label = 'Seminar läuft …';
+    hint = `${Math.round((seminarChannel.progress / seminarChannel.duration) * 100)}%`;
+    cls = 'waiting';
+  } else if (nearPrivSpot()) {
+    const spot = nearPrivSpot();
+    label = spot.kind === 'haus' ? 'Zuhause' : 'Privatauto';
+    hint = spot.hint;
+    cls = 'ready';
   } else if (typeof canPlayerAct === 'function' && canPlayerAct()) {
     label = 'Machen';
     hint = STAGES[resident.stageIdx].label;
@@ -1345,6 +1491,8 @@ function updateHUD() {
   renderWeaponBar();
   renderRoulettePanel();
   renderRouletteBadge();
+
+  refreshWealthButtons();
 }
 // Resident flow and task channel
 function distTo(obj, x, z) {
@@ -1442,8 +1590,9 @@ function channelSpeedFactor(by) {
   let factor = 1;
   if (by === 'helper') factor = 1 + S.helperLvl * 0.6;
   else if (by === 'robot') factor = 1.6 + S.robotLvl * 0.8;
-  // Beschmutzt arbeitet der Spieler deutlich langsamer (bis Duschen).
+  // Beschmutzt und Entzug verlangsamen den Spieler.
   if (by === 'player' && S.playerDirtyTimer > 0) factor *= 0.6;
+  if (by === 'player' && withdrawalActive()) factor *= 0.7;
   return factor;
 }
 
@@ -1495,6 +1644,7 @@ function playerInteract() {
   }
   if (S.potatoActive && nearKitchen()) { potatoPeeling = true; return; }
   if (tryHoseClean()) return;
+  if (privHausInteract()) return;
   if (canPlayerAct()) { tryStartChannel('player', player); return; }
   const entry = typeof nearestPaperEntry === 'function' ? nearestPaperEntry() : null;
   if (entry) startPlayerPaperWork(entry);
@@ -2321,7 +2471,7 @@ function updateTaxSystems(dt) {
     const e = paperChannel.entry;
     if (e.paper === 'erledigt') paperChannel = null;
     else {
-      e.prog += dt * 25 * (hasSkill('p2') ? 1.25 : 1);
+      e.prog += dt * 25 * (hasSkill('p2') ? 1.25 : 1) * (withdrawalActive() ? 0.7 : 1);
       if (e.prog >= 100) completePaperEntry(e, 'du selbst');
     }
   }
@@ -2891,6 +3041,331 @@ function renderRouletteBadge() {
   }
 }
 
+
+// Privates Vermoegen: Kauf, Zuhause-Aktionen, Ueberfall, Entzug, Seminar.
+// Haus/Auto per Shop-Knoepfe oder E an der Modell-Ecke (PRIV_HAUS_POS).
+let wealthHomeIdx = 0;
+let robberyOpen = false;
+let seminarChannel = null;
+let entzugToastT = 0;
+function nearPrivSpot() {
+  const dH = distTo(player, PRIV_HAUS_POS.x, PRIV_HAUS_POS.z);
+  const dA = distTo(player, PRIV_AUTO_POS.x, PRIV_AUTO_POS.z);
+  if (dA <= 2.4 && dA < dH) {
+    const a = S.privAutoStufe || 0;
+    return { kind: 'auto', hint: a >= 3 ? 'Luxus-Wagen (MAX)' : `Auto: ${PRIV_AUTO_NAME[a + 1]} ${eur(PRIV_AUTO_PREIS[a + 1])}` };
+  }
+  if (dH <= 2.4) {
+    const h = S.privHausStufe || 0;
+    if (h < 1) return { kind: 'haus', hint: `Privathaus ${eur(PRIV_HAUS_PREIS[1])}` };
+    return { kind: 'haus', hint: `Zuhause: ${['Schlafen', 'Essen', 'Duschen'][wealthHomeIdx % 3]}` };
+  }
+  return null;
+}
+function buyPrivHaus() {
+  const h = S.privHausStufe || 0;
+  if (h >= 3) { toast('Villa ist schon MAX.', 'bad'); return; }
+  const price = PRIV_HAUS_PREIS[h + 1];
+  if (S.geld < price) { toast(`Privathaus kostet ${eur(price)}. Geld fehlt.`, 'bad'); return; }
+  S.geld -= price;
+  S.privHausStufe = h + 1;
+  syncWealthMeshes();
+  toast(`Privathaus gekauft: ${PRIV_HAUS_NAME[h + 1]} (Wohlstand ${eur(privWohlstand())}).`, 'gold');
+  console.log(`[wealth] priv house bought stufe=${h + 1} preis=${price} geld=${S.geld} wohlstand=${privWohlstand()}`);
+  playTone('buy');
+  saveState();
+  updateHUD();
+}
+function buyPrivAuto() {
+  const a = S.privAutoStufe || 0;
+  if (a >= 3) { toast('Luxus-Wagen ist schon MAX.', 'bad'); return; }
+  const price = PRIV_AUTO_PREIS[a + 1];
+  if (S.geld < price) { toast(`Privatauto kostet ${eur(price)}. Geld fehlt.`, 'bad'); return; }
+  S.geld -= price;
+  S.privAutoStufe = a + 1;
+  syncWealthMeshes();
+  toast(`Privatauto gekauft: ${PRIV_AUTO_NAME[a + 1]} (Wohlstand ${eur(privWohlstand())}).`, 'gold');
+  console.log(`[wealth] priv car bought stufe=${a + 1} preis=${price} geld=${S.geld} wohlstand=${privWohlstand()}`);
+  playTone('buy');
+  saveState();
+  updateHUD();
+}
+function requirePrivHaus() {
+  if ((S.privHausStufe || 0) < 1) { toast('Erst ein Privathaus kaufen.', 'bad'); return false; }
+  return true;
+}
+function homeSleep() {
+  if (!requirePrivHaus()) return;
+  S.zufrieden = Math.min(100, (S.zufrieden || 0) + 4);
+  S.ruf = Math.min(100, (S.ruf || 0) + 2);
+  toast('Ausgeschlafen im Privathaus. Energie und Ruf steigen.', 'ok');
+  console.log(`[wealth] home sleep ruf=${S.ruf} zufrieden=${S.zufrieden}`);
+  playTone('ok');
+  saveState();
+  updateHUD();
+}
+function homeEat() {
+  if (!requirePrivHaus()) return;
+  if (S.essen < (S.maxEssen || 10)) S.essen += 1;
+  S.zufrieden = Math.min(100, (S.zufrieden || 0) + 1);
+  S.ruf = Math.min(100, (S.ruf || 0) + 1);
+  toast('Zuhause gegessen.', 'ok');
+  console.log(`[wealth] home eat essen=${S.essen} ruf=${S.ruf}`);
+  playTone('ok');
+  saveState();
+  updateHUD();
+}
+function homeShower() {
+  if (!requirePrivHaus()) return;
+  if (S.hygiene < (S.maxHygiene || 10)) S.hygiene += 1;
+  S.zufrieden = Math.min(100, (S.zufrieden || 0) + 1);
+  S.ruf = Math.min(100, (S.ruf || 0) + 1);
+  toast('Zuhause geduscht. Frisch!', 'ok');
+  console.log(`[wealth] home shower hygiene=${S.hygiene} ruf=${S.ruf}`);
+  playTone('ok');
+  saveState();
+  updateHUD();
+}
+function privHausInteract() {
+  const spot = nearPrivSpot();
+  if (!spot) return false;
+  if (spot.kind === 'auto') { buyPrivAuto(); return true; }
+  if ((S.privHausStufe || 0) < 1) { buyPrivHaus(); return true; }
+  const acts = [homeSleep, homeEat, homeShower];
+  const fn = acts[wealthHomeIdx % 3];
+  wealthHomeIdx += 1;
+  fn();
+  return true;
+}
+function buyWealthSupply(kind) {
+  const cost = kind === 1 ? ZIG_KOSTEN : ALK_KOSTEN;
+  const was = kind === 1 ? 'Zigaretten' : 'Alkohol';
+  if ((S.stressStatus || 0) !== kind) { toast(`${was} gerade nicht nötig.`, 'bad'); return; }
+  if (S.geld < cost) { toast(`Geld fehlt für ${was} (${eur(cost)}).`, 'bad'); return; }
+  S.geld -= cost;
+  S.entzugTimer = ENTZUG_SEK;
+  toast(`Entzug gestoppt: ${was} gekauft (-${eur(cost)}).`, 'ok');
+  console.log(`[wealth] supply bought kind=${kind} kosten=${cost} timer=${S.entzugTimer} geld=${S.geld}`);
+  playTone('buy');
+  saveState();
+  updateHUD();
+}
+function enrollSeminar() {
+  if (!S.stressStatus) { toast('Kein Seminar nötig. Du bist gesund.', 'bad'); return; }
+  if (S.seminarActive) { toast(`Seminar läuft: Check-in ${S.seminarCheckins}/${SEMINAR_TAGE} an der Beratung.`, 'bad'); return; }
+  if (S.geld < SEMINAR_KOSTEN) { toast(`Seminar kostet ${eur(SEMINAR_KOSTEN)}. Geld fehlt.`, 'bad'); return; }
+  S.geld -= SEMINAR_KOSTEN;
+  S.seminarActive = true;
+  S.seminarCheckins = 0;
+  S.seminarLastDay = 0;
+  toast(`Reha-Seminar gebucht: ${SEMINAR_TAGE} Tage, je Tag ein Check-in an der Beratung. Am Ende: Gutachten (${GUTACHTEN_PCT}%).`, 'gold');
+  console.log(`[wealth] seminar enrolled kosten=${SEMINAR_KOSTEN} tage=${SEMINAR_TAGE} stress=${S.stressStatus} geld=${S.geld}`);
+  playTone('buy');
+  saveState();
+  updateHUD();
+}
+function startSeminarCheckin() {
+  if (!S.seminarActive) { enrollSeminar(); return; }
+  if (S.seminarLastDay === (S.dayNum || 1)) { toast('Heute schon da. Morgen wiederkommen.', 'bad'); return; }
+  if (distTo(player, STATIONS.office.x, STATIONS.office.z) > 2.7) { toast('Check-in an der Beratung machen (nah an die Station).', 'bad'); return; }
+  seminarChannel = { progress: 0, duration: 1.6 };
+  console.log(`[wealth] seminar checkin start day=${S.dayNum} nr=${(S.seminarCheckins || 0) + 1}`);
+  updateHUD();
+}
+function completeSeminarCheckin() {
+  S.seminarCheckins = (S.seminarCheckins || 0) + 1;
+  S.seminarLastDay = S.dayNum || 1;
+  console.log(`[wealth] seminar checkin done day=${S.dayNum} count=${S.seminarCheckins}/${SEMINAR_TAGE}`);
+  if (S.seminarCheckins < SEMINAR_TAGE) {
+    toast(`Check-in ${S.seminarCheckins}/${SEMINAR_TAGE} geschafft. Morgen wiederkommen.`, 'ok');
+    playTone('ok');
+    saveState();
+    updateHUD();
+    return;
+  }
+  const roll = Math.random() * 100;
+  const pass = gutachtenBestandenFuer(roll);
+  S.seminarActive = false;
+  S.seminarCheckins = 0;
+  S.seminarLastDay = 0;
+  if (pass) {
+    S.stressStatus = 0;
+    S.entzugTimer = 0;
+    S.ruf = Math.min(100, (S.ruf || 0) + 10);
+    toast('Gutachten bestanden! Heilung geschafft. Ruf +10.', 'gold');
+    console.log(`[wealth] assessment pass roll=${Math.round(roll)} stress=0 ruf=${S.ruf}`);
+    playTone('coin');
+  } else {
+    toast(`Gutachten nicht bestanden (${GUTACHTEN_PCT}%). Seminar war umsonst – neu buchen (${eur(SEMINAR_KOSTEN)}).`, 'bad');
+    console.log(`[wealth] assessment fail roll=${Math.round(roll)} stress=${S.stressStatus} restart=1`);
+    playTone('bad');
+  }
+  saveState();
+  updateHUD();
+}
+function triggerRobbery() {
+  const w = privWohlstand();
+  const p = raubPctFuer(w);
+  robberyOpen = true;
+  $('eventTitle').textContent = 'Überfall! Einbrecher im Haus';
+  $('eventText').textContent = `Wohlstand ${eur(w)} · Tagesrisiko ${p.toFixed(1).replace('.', ',')}% · Was tust du?`;
+  const wrap = $('eventChoices');
+  wrap.innerHTML = '';
+  const opts = [
+    { label: 'Verhandeln / Teil abgeben', hint: `${RAUB_VERHANDELN_PCT}% Erfolg · 10% Geld abgeben`, fn: () => resolveRobbery(0) },
+    { label: 'Aktiv abwehren', hint: `${raubAbwehrChance()}% Erfolg · Geschick`, fn: () => resolveRobbery(1) },
+    { label: 'Hilfe rufen / fliehen', hint: `${RAUB_FLUCHT_PCT}% Erfolg`, fn: () => resolveRobbery(2) }
+  ];
+  for (const o of opts) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.innerHTML = '<b></b><span></span>';
+    btn.querySelector('b').textContent = o.label;
+    btn.querySelector('span').textContent = o.hint;
+    btn.addEventListener('click', o.fn);
+    wrap.appendChild(btn);
+  }
+  $('eventCard').hidden = false;
+  $('eventTimerText').textContent = 'Wahl!';
+  $('eventTimerBar').style.width = '100%';
+  eventMarker.position.set(player.position.x, FLOOR_Y + 3.0, player.position.z);
+  eventMarker.visible = true;
+  console.log(`[wealth] robbery triggered day=${S.dayNum} wohlstand=${w} pct=${p.toFixed(1)}`);
+  toast('Überfall! Entscheide dich oben.', 'bad');
+  playTone('bad');
+}
+function resolveRobbery(choice) {
+  if (!robberyOpen) return;
+  robberyOpen = false;
+  const chances = [RAUB_VERHANDELN_PCT, raubAbwehrChance(), RAUB_FLUCHT_PCT];
+  const roll = Math.floor(Math.random() * 100);
+  const win = roll < chances[choice];
+  let result = '';
+  let kind = 'ok';
+  if (win) {
+    if (choice === 0) {
+      const teil = Math.floor(S.geld * RAUB_TEIL_PCT / 100);
+      S.geld -= teil;
+      S.ruf = Math.min(100, (S.ruf || 0) + 1);
+      result = `Verhandelt: ${eur(teil)} abgegeben, Einbrecher weg.`;
+    } else if (choice === 1) {
+      S.ruf = Math.min(100, (S.ruf || 0) + 3);
+      result = 'Abwehr geschafft! Einbrecher flieht, alles bleibt.';
+    } else {
+      S.ruf = Math.min(100, (S.ruf || 0) + 1);
+      result = 'Hilfe kam schnell: Einbrecher geschnappt.';
+    }
+  } else {
+    const dieb = Math.min(S.geld, Math.floor(S.geld * RAUB_DIEBSTAHL_PCT / 100));
+    S.geld -= dieb;
+    const brutto = privWohlstandBrutto();
+    const schadenZuw = Math.min(privWohlstand(), Math.floor(brutto * RAUB_SCHADEN_PCT / 100));
+    S.privSchaden = Math.min(brutto, (S.privSchaden || 0) + schadenZuw);
+    let folge = '';
+    if (!S.stressStatus && Math.random() * 100 < FOLGE_CHANCE_PCT) {
+      S.stressStatus = 1 + Math.floor(Math.random() * 3);
+      S.entzugTimer = S.stressStatus === 3 ? 0 : ENTZUG_SEK;
+      folge = ` Folgestörung: ${STRESS_NAME[S.stressStatus]}.`;
+      console.log(`[wealth] stress started status=${S.stressStatus} name=${STRESS_NAME[S.stressStatus]}`);
+    }
+    result = `Einbrecher entkommt: -${eur(dieb)} Geld, ${eur(schadenZuw)} Schaden.${folge}`;
+    kind = 'bad';
+  }
+  $('eventCard').hidden = true;
+  eventMarker.visible = false;
+  console.log(`[wealth] robbery resolved choice=${choice} chance=${chances[choice]} roll=${roll} win=${win ? 1 : 0} geld=${S.geld} schaden=${S.privSchaden} stress=${S.stressStatus || 0}`);
+  toast(result, kind);
+  playTone(win ? 'ok' : 'bad');
+  saveState();
+  updateHUD();
+}
+function updateWealth(dt) {
+  S.dayT = (S.dayT || 0) + dt;
+  if (S.dayT >= WEB_TAG_SEK) {
+    S.dayT -= WEB_TAG_SEK;
+    S.dayNum = (S.dayNum || 1) + 1;
+    console.log(`[wealth] day=${S.dayNum} wohlstand=${privWohlstand()} stress=${S.stressStatus || 0}`);
+  }
+  if (S.stressStatus === 1 || S.stressStatus === 2) {
+    const before = S.entzugTimer || 0;
+    S.entzugTimer = Math.max(0, before - dt);
+    if (before > 0 && S.entzugTimer <= 0) {
+      toast(S.stressStatus === 1 ? 'Entzug! Zigaretten im Shop kaufen.' : 'Entzug! Alkohol im Shop kaufen.', 'bad');
+      console.log(`[wealth] withdrawal active status=${S.stressStatus}`);
+    }
+  }
+  if (withdrawalActive()) {
+    entzugToastT -= dt;
+    if (entzugToastT <= 0) {
+      entzugToastT = 20;
+      toast('Entzug: Du arbeitest langsamer und bist unruhig.', 'bad');
+      console.log(`[wealth] withdrawal toast status=${S.stressStatus}`);
+    }
+  }
+  if ((S.raubDoneDay || 0) < (S.dayNum || 1) && !robberyOpen && !eventState.def && !taxDialogOpen && !seminarChannel) {
+    S.raubDoneDay = S.dayNum || 1;
+    const p = raubPctFuer(privWohlstand());
+    const hit = Math.random() * 100 < p;
+    console.log(`[wealth] robbery roll day=${S.dayNum} pct=${p.toFixed(1)} hit=${hit ? 1 : 0}`);
+    if (hit) triggerRobbery();
+  }
+  if (seminarChannel) {
+    seminarChannel.progress += dt * (withdrawalActive() ? 0.7 : 1);
+    if (seminarChannel.progress >= seminarChannel.duration) {
+      seminarChannel = null;
+      completeSeminarCheckin();
+    }
+  }
+}
+const wealthButtons = new Map();
+function wealthBtn(key, title, click) {
+  const btn = document.createElement('button');
+  btn.type = 'button';
+  btn.innerHTML = '<b></b><span></span><span class="lvl"></span><span class="cost"></span>';
+  btn.querySelector('b').textContent = title;
+  btn.addEventListener('click', click);
+  $('shop').appendChild(btn);
+  wealthButtons.set(key, btn);
+  return btn;
+}
+function buildWealthShopButtons() {
+  wealthBtn('haus', 'Privathaus', () => buyPrivHaus());
+  wealthBtn('auto', 'Privatauto', () => buyPrivAuto());
+  wealthBtn('schlafen', 'Zuhause schlafen', () => homeSleep());
+  wealthBtn('essen', 'Zuhause essen', () => homeEat());
+  wealthBtn('duschen', 'Zuhause duschen', () => homeShower());
+  wealthBtn('zig', 'Zigaretten kaufen', () => buyWealthSupply(1));
+  wealthBtn('alk', 'Alkohol kaufen', () => buyWealthSupply(2));
+  wealthBtn('seminar', 'Reha-Seminar buchen', () => enrollSeminar());
+  wealthBtn('checkin', 'Seminar Check-in', () => startSeminarCheckin());
+}
+function refreshWealthButtons() {
+  const h = S.privHausStufe || 0;
+  const a = S.privAutoStufe || 0;
+  const set = (key, title, sub, lvl, cost, disabled) => {
+    const btn = wealthButtons.get(key);
+    if (!btn) return;
+    btn.disabled = !!disabled;
+    const bEl = btn.querySelector('b');
+    const sEl = btn.querySelector('span');
+    const lEl = btn.querySelector('.lvl');
+    const cEl = btn.querySelector('.cost');
+    if (bEl && bEl.textContent !== title) bEl.textContent = title;
+    if (sEl && sEl.textContent !== sub) sEl.textContent = sub;
+    if (lEl) setText(lEl, `wlvl-${key}`, lvl);
+    if (cEl) setText(cEl, `wcost-${key}`, cost);
+  };
+  set('haus', `Privathaus: ${PRIV_HAUS_NAME[h]}`, h ? 'Upgrade einrichten' : 'In Hesepe kaufen', `Stufe ${h}/3`, h >= 3 ? 'MAX' : eur(PRIV_HAUS_PREIS[h + 1]), h >= 3 || S.geld < PRIV_HAUS_PREIS[h + 1]);
+  set('auto', `Privatauto: ${PRIV_AUTO_NAME[a]}`, a ? 'Upgrade kaufen' : 'Neben dem Haus parken', `Stufe ${a}/3`, a >= 3 ? 'MAX' : eur(PRIV_AUTO_PREIS[a + 1]), a >= 3 || S.geld < PRIV_AUTO_PREIS[a + 1]);
+  set('schlafen', 'Zuhause schlafen', 'Energie + Ruf', 'Zuhause', h >= 1 ? 'inkl.' : '-', h < 1);
+  set('essen', 'Zuhause essen', 'Energie + Ruf', 'Zuhause', h >= 1 ? 'inkl.' : '-', h < 1);
+  set('duschen', 'Zuhause duschen', 'Frisch + Ruf', 'Zuhause', h >= 1 ? 'inkl.' : '-', h < 1);
+  set('zig', 'Zigaretten kaufen', 'Markt: Entzug stoppen', 'Markt', eur(ZIG_KOSTEN), !(S.stressStatus === 1) || S.geld < ZIG_KOSTEN);
+  set('alk', 'Alkohol kaufen', 'Tankstelle: Entzug stoppen', 'Tankstelle', eur(ALK_KOSTEN), !(S.stressStatus === 2) || S.geld < ALK_KOSTEN);
+  if (S.seminarActive) set('seminar', 'Reha-Seminar läuft', `${SEMINAR_TAGE} Tage · Gutachten ${GUTACHTEN_PCT}%`, `${S.seminarCheckins || 0}/${SEMINAR_TAGE}`, eur(SEMINAR_KOSTEN), true);
+  else set('seminar', 'Reha-Seminar buchen', `${SEMINAR_TAGE} Tage · Gutachten ${GUTACHTEN_PCT}%`, 'Beratung', S.stressStatus ? eur(SEMINAR_KOSTEN) : 'gesund', !S.stressStatus || S.geld < SEMINAR_KOSTEN);
+  set('checkin', 'Seminar Check-in', 'An Beratung machen', 'Beratung', `${S.seminarCheckins || 0}/${SEMINAR_TAGE}`, !(S.seminarActive && (S.seminarLastDay || 0) < (S.dayNum || 1)));
+}
 // Side events: both choices always have a downside.
 let elapsedGlobal = 0;
 const eventState = { nextAt: EVENT_FIRST_AT, def: null, timeLeft: 0, lastId: '' };
@@ -3026,6 +3501,7 @@ function triggerEvent() {
 }
 
 function resolveEvent(choiceIdx) {
+  if (robberyOpen) return;
   const def = eventState.def;
   if (!def) return;
   const geldBefore = S.geld;
@@ -3068,6 +3544,7 @@ function resolveEvent(choiceIdx) {
 }
 
 function updateEvents(dt) {
+  if (robberyOpen) return;
   if (!eventState.def) {
     if (elapsedGlobal >= eventState.nextAt) triggerEvent();
     return;
@@ -3414,7 +3891,7 @@ function resolveObstacles() {
 function updatePlayer(dt) {
   // Paper work, peeling and the Codebeutel comic bind the player:
   // no walking, only looking around.
-  if (paperChannel || potatoPeeling || comicActive) {
+  if (paperChannel || potatoPeeling || comicActive || seminarChannel) {
     player.rotation.y = viewYaw;
     animateActor(player, dt, false);
     return;
@@ -3454,8 +3931,10 @@ function updatePlayer(dt) {
 }
 // Camera, main loop and init. First person: eye at the player head.
 function updateCamera(dt) {
-  const eyeY = FLOOR_Y + 1.62 + Math.sin(bobPhase) * 0.045 * bobAmp;
-  camera.position.set(player.position.x, eyeY, player.position.z);
+  const ej = withdrawalActive() ? Math.sin(elapsedGlobal * 13.7) * 0.018 : 0;
+  const ex = withdrawalActive() ? Math.cos(elapsedGlobal * 11.3) * 0.014 : 0;
+  const eyeY = FLOOR_Y + 1.62 + Math.sin(bobPhase) * 0.045 * bobAmp + ej;
+  camera.position.set(player.position.x + ex, eyeY, player.position.z);
   const cp = Math.cos(viewPitch);
   camera.lookAt(
     player.position.x + Math.sin(viewYaw) * cp,
@@ -3539,6 +4018,8 @@ function animate() {
   updateCodebeutelW(dt);
   updateEvents(dt);
   updateRoulette(dt);
+
+  updateWealth(dt);
   updateGoalTimer(dt);
   if (anyStinky()) {
     stinkAcc += dt * 0.5;
@@ -3592,6 +4073,8 @@ if (helpBodyEl) {
 }
 updateWeaponView();
 buildShop();
+buildWealthShopButtons();
+syncWealthMeshes();
 $('taxOkBtn').addEventListener('click', confirmTaxAudit);
 $('taxCreditBtn').addEventListener('click', () => {
   if (hireCaregiverCredit()) confirmTaxAudit();
@@ -3659,6 +4142,38 @@ window.__asylRoulette = {
   cycleBet: () => { rouletteCycleBet(); return roulette.bet; },
   cycleStake: () => { rouletteCycleStake(); return rouletteStake(); }
 };
+
+window.__asylWealth = {
+  snapshot: () => ({
+    haus: S.privHausStufe || 0,
+    auto: S.privAutoStufe || 0,
+    schaden: S.privSchaden || 0,
+    wohlstand: privWohlstand(),
+    brutto: privWohlstandBrutto(),
+    stress: S.stressStatus || 0,
+    entzug: Math.round(S.entzugTimer || 0),
+    withdrawal: withdrawalActive(),
+    seminar: S.seminarActive ? `${S.seminarCheckins || 0}/${SEMINAR_TAGE}` : null,
+    day: S.dayNum || 1,
+    geld: S.geld,
+    ruf: S.ruf,
+    robberyOpen,
+    raubPct: +raubPctFuer(privWohlstand()).toFixed(2),
+    abwehr: raubAbwehrChance()
+  }),
+  buyHaus: () => buyPrivHaus(),
+  buyAuto: () => buyPrivAuto(),
+  forceRobbery: () => triggerRobbery(),
+  resolve: (c) => resolveRobbery(c),
+  forceStress: (n) => { S.stressStatus = n; S.entzugTimer = (n === 1 || n === 2) ? ENTZUG_SEK : 0; saveState(); updateHUD(); },
+  expireEntzug: () => { S.entzugTimer = 0.05; updateWealth(0.1); },
+  nextDay: () => { S.dayT = WEB_TAG_SEK - 0.01; updateWealth(0.02); saveState(); },
+  enroll: () => enrollSeminar(),
+  checkin: () => startSeminarCheckin(),
+  finishChannel: () => { if (seminarChannel) seminarChannel.progress = seminarChannel.duration; },
+  assessment: (roll) => gutachtenBestandenFuer(roll),
+  giveMoney: (n) => { S.geld += n; updateHUD(); }
+};
 updateHUD();
 saveState();
 toast('Willkommen im Asylheim. Gleich kommt ein Bewohner am Eingang an.', 'gold');
@@ -3666,4 +4181,3 @@ if (!webglAvailable) {
   toast('Hinweis: 3D-Grafik fehlt in diesem Browser (WebGL). Steuerung und Spiel laufen trotzdem.', 'bad');
 }
 animate();
-
