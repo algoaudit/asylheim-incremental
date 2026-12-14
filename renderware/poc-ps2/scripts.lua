@@ -4,7 +4,7 @@
 -- Waffen-Schutz bleiben in C++ und sind hier nicht veraenderbar.
 -- C++ liest CFG nach dem Laden; on_event(name, a, b) wird von C++
 -- bei den Kernschleifen aufgerufen (Steuerwoche, Bankkredit,
--- Synagoge, Checkpoint, Waffen-Schutz ausgeloest).
+-- Synagoge, Checkpoint, Waffen-Schutz, Roulette ausgeloest).
 
 CFG = {
   -- Ruhiges Tempo: Steuerwoche 6 Minuten, voller Tag 24 Minuten
@@ -71,6 +71,26 @@ CFG = {
   eisencode_bonus_ruf = 6,
   eisencode_strafe_geld = 30,
   eisencode_strafe_ruf = 10,
+  -- Illegales Roulette (Halle): alle 150 s (erster Tisch nach 90 s) in
+  -- Kueche, Schlafraum oder WC/Duschen. Melden: Security raeumt (Sirene),
+  -- aber Landkreis-Strafe 25 EUR, Ruf -8, Beschwerde moeglich (30 %).
+  -- Spielen: europaeisches Rad 0..36 - Rot/Schwarz 1:1 (18/37), Null 35:1
+  -- (1/37). Gewinne heizen die Aggression an (Schwelle 60) -> Abwehr in
+  -- 5 s (12 Taps). Abwehr verloren: 35 % Raub + 45 s beschmutzt (Duschen
+  -- loescht, Arbeit langsamer). Keine Waffen in der Abwehr (feste C++-Regel).
+  roulette_intervall_sek = 150,
+  roulette_erster_sek = 90,
+  roulette_zeit_sek = 120,
+  roulette_melde_strafe = 25,
+  roulette_melde_ruf = -8,
+  roulette_aggr_schwelle = 60,
+  roulette_raub_prozent = 35,
+  roulette_beschmutzt_sek = 45,
+  roulette_abwehr_taps = 12,
+  roulette_beschwerde_chance = 30,
+  roulette_einsatz1 = 5,
+  roulette_einsatz2 = 10,
+  roulette_einsatz3 = 20,
 }
 
 -- Zehn spielbare Missionen (C++ trackt den Abschluss und zahlt die
@@ -126,6 +146,8 @@ local rang = 0
 local hup_e = 0
 local fussgaenger_tips = 0
 local einzeiler = 0
+local roulette_meldungen = 0
+local roulette_raeube = 0
 
 function on_event(name, a, b)
   if name == "boot" then
@@ -200,6 +222,26 @@ function on_event(name, a, b)
     spiel_log("Lua: Auto " .. tostring(a) .. " hupt bei x=" .. tostring(b) .. " (Hup Nr. " .. tostring(hup_e) .. ")")
   elseif name == "camera_toggle" then
     spiel_log("Lua: Kamera gewechselt, 3rd-Person " .. tostring(a))
+  elseif name == "roulette_triggered" then
+    spiel_info("Illegales Roulette in Raum " .. tostring(a) .. ": " .. tostring(b) .. "m - hingehen, melden oder spielen")
+  elseif name == "roulette_spin" then
+    spiel_log("Lua: Roulette-Drehung Zahl " .. tostring(a) .. ", Netto " .. tostring(b) .. " EUR")
+  elseif name == "roulette_reported" then
+    roulette_meldungen = roulette_meldungen + 1
+    spiel_log("Lua: Roulette gemeldet: Strafe " .. tostring(a) .. " EUR, Ruf " .. tostring(b) .. " (Meldung Nr. " .. tostring(roulette_meldungen) .. ")")
+  elseif name == "roulette_complaint" then
+    spiel_log("Lua: Nach der Meldung droht eine Beschwerde (Raum " .. tostring(a) .. ", Geld " .. tostring(b) .. ")")
+  elseif name == "roulette_scuffle" then
+    spiel_info("Bewohner wuetend (Aggression " .. tostring(a) .. "): Abwehr! Schnell tippen")
+  elseif name == "roulette_scuffle_won" then
+    spiel_log("Lua: Abwehr gewonnen mit " .. tostring(a) .. " Taps, Geld " .. tostring(b))
+  elseif name == "roulette_scuffle_lost" then
+    roulette_raeube = roulette_raeube + 1
+    spiel_log("Lua: Abwehr verloren: " .. tostring(a) .. " EUR geraubt, " .. tostring(b) .. "s beschmutzt (Raub Nr. " .. tostring(roulette_raeube) .. ")")
+  elseif name == "roulette_dirty_cleared" then
+    spiel_log("Lua: Beschmutzung an der Dusche weg, Geld " .. tostring(b))
+  elseif name == "roulette_timeout" then
+    spiel_log("Lua: Roulette-Tisch abgebaut (Raum " .. tostring(a) .. ")")
   elseif name == "pause_open" then
     spiel_log("Lua: Pause-Uebersicht offen, Rang " .. tostring(a) .. ", Umsatz " .. tostring(b))
   end

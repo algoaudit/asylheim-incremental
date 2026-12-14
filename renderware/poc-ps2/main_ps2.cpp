@@ -33,7 +33,8 @@
 #include "meshes_embedded.h"
 #include "audio_sfx_v2.h" // 36 echte CC0-3D-Modelle, mm-Shorts Z-up (tools/convert_meshes_ps2.py)
 #include "signs_embedded.h" // 256x256-Atlas mit 16 lesbaren Schildern (tools/gen_signs_atlas.py)
-#include "telefon_pcm.h" // Telefon-Sprache PCM 22050/16/1 (audio_src/erzeuge_sprache.sh)
+#include "telefon_pcm.h"
+#include "voice_pcm.h" // Deutsche Sprachbank: 43 Clips (Missionen, Story, NPCs), 8-Bit-Packung // Telefon-Sprache PCM 22050/16/1 (audio_src/erzeuge_sprache.sh)
 #include "wandbild_embedded.h" // Wandbild armenisch 1024x256 (tools/gen_wandbild.py)
 #include "font_embedded.h" // Anti-Aliased-Schrift 256x128, proportional (tools/gen_ps2_font.py)
 
@@ -57,6 +58,7 @@ static void initTrafficWalkers();    // Verkehr + Dorf-Fussgaenger (Aufbau)
 static void updateTrafficWalkers(float dt, float elapsed); // je Bildfolge
 static void modalSignal(const char *kindName, int tone); // Meldung wartet: Ton + Log
 static void phoneSpeechPlay(); // Telefon-Event: echte Sprache (Audio-Kind 4)
+static void voicePlay(int clip);    // Sprachbank-Clip 0..42 (de-DE)
 static void hideCpuBox(int idx); // Definition bei den NPC-Helfern (Vorab-Deklaration)
 static void addGeld(int amt);          // Definition bei den Geldregeln unten
 static bool spendMoney(int cost, const char *penName); // Definition bei den Geldregeln unten
@@ -638,6 +640,7 @@ static float weaponSwingT = 0.0f;
 static float weaponSwingCd = 0.0f;
 static float vmAimBlend = 0.0f;
 static float vmRecoilT = 0.0f;
+static float vmMuzzleT = 0.0f;   // Muendungsblitz-Zeit nach dem Schuss
 static int vmCpu[12] = {-1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1};
 static bool weaponOwnedSlot(int slot) {
     if (slot == 0) return true;
@@ -941,9 +944,12 @@ static int taxRufDeltaFor(int paperStatus) {
     if (paperStatus == PAPER_FAULTY) return -3;
     return -6;
 }
+static float playerDirtyTimer = 0.0f; // Roulette-Beschmutzung (Restsekunden, 0 = sauber)
 static float paperWorkRate(bool byCaregiver) {
     float base = byCaregiver ? 18.0f : 25.0f;
-    return base * (1.0f + 0.35f * (float)upTempoLv); // Tempo-Upgrade wirkt mit
+    // Tempo-Upgrade wirkt mit; beschmutzt arbeitet der Spieler langsamer.
+    float dirtyF = (!byCaregiver && playerDirtyTimer > 0.0f) ? 0.6f : 1.0f;
+    return base * (1.0f + 0.35f * (float)upTempoLv) * dirtyF;
 }
 // Good care lowers the error rate: neglected residents tick 6x faster.
 static float errorFactorFor(bool hasCare) { return hasCare ? 0.15f : 1.0f; }
@@ -951,7 +957,7 @@ static int clampRufVal(int v) { return v < 0 ? 0 : (v > 100 ? 100 : v); }
 // Ruf wirkt auf Einkommen und Tagesbonus: 0.6x (Ruf 0) bis 1.4x (Ruf 100).
 static float rufFactor() { return 0.6f + 0.008f * (float)ruf; }
 // Tempo-Upgrade: je Stufe 35 % schnellere Kanaele und Papiere.
-static float speedFactor() { return 1.0f + 0.35f * (float)upTempoLv; }
+static float speedFactor() { return (1.0f + 0.35f * (float)upTempoLv) * (playerDirtyTimer > 0.0f ? 0.6f : 1.0f); }
 
 // ---- synagogue side event: recurring intruders, repelled calmly --
 // Trigger: timer (erster Alarm nach 150 s, danach je 300 s Ruhe).
@@ -1036,6 +1042,90 @@ static bool potatoHeld = false;
 static float phoneNextAt = 60.0f;   // erster Anruf (Spielsekunden elapsed)
 static float phoneRepeatS = 240.0f; // Lua CFG telefon_wiederholung (ruhig)
 static int phoneCalls = 0;
+
+// ---- illegales Roulette-Side-Event (Halle) --------------------------------
+// Alle 150 s (erster Tisch fruehestens nach 90 s, nie ueber Modal oder
+// Synagogen-Alarm) steht ein gruener Roulette-Tisch in Kueche, Schlafraum
+// oder WC/Duschen. Zwei Wege am Tisch: SELECT/L1 meldet (Security raeumt,
+// aber Landkreis straft den Spieler fuer gestoerten sozialen Frieden) oder
+// KREUZ spielt echtes europaeisches Roulette (0..36, Rot/Schwarz 1:1,
+// Null 35:1). Gewinne lassen die Bewohner aggressiver werden; ab der
+// Schwelle kommt es zur unbewaffneten Abwehr (5 s schnell tippen, keine
+// Waffe). Verliert man die Abwehr, wird man beraubt und beschmutzt
+// (langsamer arbeiten bis Duschen). Alle Werte aus der Lua-CFG.
+static float cfgRouletteInterval = 150.0f;   // Lua: roulette_intervall_sek
+static float cfgRouletteFirstAt = 90.0f;     // Lua: roulette_erster_sek
+static float cfgRouletteZeitSek = 120.0f;    // Lua: roulette_zeit_sek (Tisch steht)
+static int cfgRouletteMeldeStrafe = 25;      // Lua: roulette_melde_strafe (EUR)
+static int cfgRouletteMeldeRuf = -8;         // Lua: roulette_melde_ruf
+static int cfgRouletteAggrSchwelle = 60;     // Lua: roulette_aggr_schwelle
+static int cfgRouletteRaubProzent = 35;      // Lua: roulette_raub_prozent
+static float cfgRouletteDirtySek = 45.0f;    // Lua: roulette_beschmutzt_sek
+static int cfgRouletteAbwehrTaps = 12;       // Lua: roulette_abwehr_taps (in 5 s)
+static int cfgRouletteBeschwerdeChance = 30; // Lua: roulette_beschwerde_chance (%)
+static int rouletteStakes[3] = {5, 10, 20};  // Lua: roulette_einsatz1/2/3
+static const float kRouletteX[3] = {8.5f, -8.5f, 10.0f};
+static const float kRouletteY[3] = {5.2f, 4.5f, 0.5f};
+static const char *kRouletteName[3] = {"KUECHE", "SCHLAFRAUM", "WC/DUSCHEN"};
+// Sichtbare Tisch-Stellung: in der Kueche steht der Tisch vor der Theke.
+static const float kRoulettePropX[3] = {8.5f, -8.5f, 10.0f};
+static const float kRoulettePropY[3] = {4.3f, 4.5f, 0.5f};
+enum RouletteBet { ROUL_RED = 0, ROUL_BLACK = 1, ROUL_ZERO = 2 };
+static const char *kRouletteBetName[3] = {"ROT", "SCHWARZ", "NULL"};
+static bool rouletteActive = false;
+static int rouletteSpot = -1;
+static float rouletteNextIn = 90.0f;
+static float rouletteActiveT = 0.0f;
+static int rouletteAggr = 0;                 // Bewohner-Aggression 0..100
+static int rouletteBet = ROUL_RED;
+static int rouletteStakeIdx = 1;
+static bool rouletteScuffleActive = false;   // Abwehr-Verteidigung laeuft
+static float rouletteScuffleT = 0.0f;        // Restsekunden der Abwehr (5 s)
+static int rouletteScuffleTaps = 0;
+static const float kRouletteScuffleSek = 5.0f;
+static int roulettePropCpu[6] = {-1, -1, -1, -1, -1, -1}; // je Spot Tisch+Rad
+// Europaeische Farben: 0 gruen, 1 rot (18), 2 schwarz (18).
+static int rouletteColorOf(int num) {
+    if (num <= 0) return 0;
+    switch (num) {
+        case 1: case 3: case 5: case 7: case 9: case 12: case 14:
+        case 16: case 18: case 19: case 21: case 23: case 25: case 27:
+        case 30: case 32: case 34: case 36:
+            return 1;
+        default:
+            return 2;
+    }
+}
+// Gesamtrueckzahlung fuer einen Einsatz (Einsatz wird vorher abgezogen):
+// Rot/Schwarz 1:1 = 2x Einsatz, Null 35:1 = 36x Einsatz, sonst 0.
+static int rouletteReturnTotal(int bet, int stake, int winNum) {
+    if (stake <= 0) return 0;
+    int col = rouletteColorOf(winNum);
+    if (bet == ROUL_ZERO) return col == 0 ? stake * 36 : 0;
+    if (bet == ROUL_RED) return col == 1 ? stake * 2 : 0;
+    return col == 2 ? stake * 2 : 0;
+}
+// Aggression je Gewinn: haengt am Nettogewinn, gedeckelt (Null-Gewinn toppt).
+static int rouletteAggrGain(int stake, int netWin) {
+    if (stake <= 0 || netWin <= 0) return 0;
+    int gain = 10 + netWin / 2;
+    if (gain > 45) gain = 45;
+    if (gain < 5) gain = 5;
+    return gain;
+}
+static int rouletteClampAggr(int v) { return v < 0 ? 0 : (v > 100 ? 100 : v); }
+// Raub nach verlorener Abwehr: Prozent des getragenen Geldes, nie negativ.
+static int rouletteRobberyAmount(int geldNow, int percent) {
+    if (geldNow <= 0 || percent <= 0) return 0;
+    if (percent > 100) percent = 100;
+    int amt = geldNow * percent / 100;
+    return amt > geldNow ? geldNow : amt;
+}
+// Duschen loescht die Beschmutzung sofort (Naehe zur Dusch-Station).
+static float rouletteDirtyAfterShower(float timer, float distToShower) {
+    if (timer <= 0.0f) return 0.0f;
+    return distToShower < 2.6f ? 0.0f : timer;
+}
 static float synScareRate(bool broom, bool garlic) {
     if (broom && garlic) return 34.0f;
     if (broom || garlic) return 16.0f;
@@ -1583,6 +1673,7 @@ static void storyCheck() {
                storyChapter, kStoryTitel[storyChapter], storyChapter + 1);
         fflush(stdout);
         luaEvent("story_chapter", storyChapter, storyChapter + 1);
+        voicePlay(10 + storyChapter); // deutsche Story-VoiceLine (Clip 10..15)
         storyChapter++;
     }
     if (storyChapter >= 6) {
@@ -1596,6 +1687,292 @@ static void storyCheck() {
                     120, 255, 140, 5.0f, false);
         }
     }
+}
+// ---- illegales Roulette: Tisch anzeigen, melden, spielen, Abwehr ---------
+static void roulettePropShow(int spot) {
+    for (int i = 0; i < 6; i++) hideCpuBox(roulettePropCpu[i]);
+    if (spot < 0 || spot > 2) return;
+    int tableCpu = roulettePropCpu[spot * 2];
+    int wheelCpu = roulettePropCpu[spot * 2 + 1];
+    if (tableCpu >= 0 && tableCpu < numCpuBoxes) {
+        cpuBoxes[tableCpu].cen[0] = kRoulettePropX[spot];
+        cpuBoxes[tableCpu].cen[1] = kRoulettePropY[spot];
+        cpuBoxes[tableCpu].cen[2] = 0.5f;
+        cpuBoxes[tableCpu].hidden = 0;
+    }
+    if (wheelCpu >= 0 && wheelCpu < numCpuBoxes) {
+        cpuBoxes[wheelCpu].cen[0] = kRoulettePropX[spot];
+        cpuBoxes[wheelCpu].cen[1] = kRoulettePropY[spot];
+        cpuBoxes[wheelCpu].cen[2] = 1.06f;
+        cpuBoxes[wheelCpu].hidden = 0;
+    }
+}
+static void rouletteClearTable() {
+    rouletteActive = false;
+    rouletteScuffleActive = false;
+    rouletteScuffleTaps = 0;
+    rouletteScuffleT = 0.0f;
+    rouletteAggr = 0;
+    rouletteActiveT = 0.0f;
+    rouletteSpot = -1;
+    roulettePropShow(-1);
+}
+// Checkpoint-Laden startet das Roulette ruhig neu (wie die Synagoge).
+static void rouletteCheckpointReset() {
+    rouletteClearTable();
+    rouletteNextIn = cfgRouletteInterval;
+    playerDirtyTimer = 0.0f;
+}
+static void rouletteTriggerTable() {
+    rouletteSpot = rand() % 3;
+    rouletteActive = true;
+    rouletteAggr = 0;
+    rouletteActiveT = cfgRouletteZeitSek;
+    rouletteScuffleActive = false;
+    rouletteScuffleTaps = 0;
+    roulettePropShow(rouletteSpot);
+    float dx = kRouletteX[rouletteSpot] - playerX;
+    float dy = kRouletteY[rouletteSpot] - playerY;
+    int dist = (int)(sqrtf(dx * dx + dy * dy) + 0.5f);
+    char l1[44], l2[44];
+    snprintf(l1, sizeof(l1), "ILLEGALES ROULETTE: %s", kRouletteName[rouletteSpot]);
+    snprintf(l2, sizeof(l2), "TISCH IN %s - %dM", kRouletteName[rouletteSpot], dist);
+    showMsg(l1, l2, "KREUZ=SPIELEN SELECT/L1=MELDEN",
+            "ROT/SCHWARZ 1:1 NULL 35:1", 255, 190, 80, 6.0f, false);
+    printf("roulette triggered spot=%d name=%s x=%.2f y=%.2f dist=%d\n",
+           rouletteSpot, kRouletteName[rouletteSpot],
+           (double)kRouletteX[rouletteSpot], (double)kRouletteY[rouletteSpot], dist);
+    fflush(stdout);
+    luaEvent("roulette_triggered", rouletteSpot, dist);
+    audioTone(2);
+}
+// Weg 1 - Melden: Security raeumt den Tisch (Sirene), aber der Landkreis
+// straft den Spieler fuer gestoerten sozialen Frieden (Geld + Ruf) und
+// ein Bewohner kann sich zusaetzlich beschweren.
+static void rouletteReportTable() {
+    if (!rouletteActive || rouletteScuffleActive || rouletteSpot < 0) return;
+    int spot = rouletteSpot;
+    int fine = cfgRouletteMeldeStrafe;
+    spendMoney(fine, "MELDUNG");
+    ruf = clampRufVal(ruf + cfgRouletteMeldeRuf);
+    int complaintMade = 0;
+    if ((rand() % 100) < cfgRouletteBeschwerdeChance && complaintCount < 6) {
+        for (int i = 0; i < numNpcs; i++) {
+            if (npcs[i].kind == NPC_RESIDENT && npcs[i].joined) {
+                complaints[complaintCount].resIdx = i;
+                complaints[complaintCount].anzeige = false;
+                complaintCount++;
+                npcs[i].complaintsWeek++;
+                lastComplaintAt = gameClock;
+                complaintMade = 1;
+                break;
+            }
+        }
+    }
+    rouletteClearTable();
+    rouletteNextIn = cfgRouletteInterval;
+    sfxPlay(10); // Sirene: Behoerde raeumt den Tisch
+    char l2[44];
+    snprintf(l2, sizeof(l2), "STRAFE -%d EUR RUF %d", fine, cfgRouletteMeldeRuf);
+    showMsg("TISCH VON BEHOERDE GERAUMT", l2,
+            complaintMade ? "BEWOHNER: BESCHWERDE DROHT" : "KEINE BESCHWERDE",
+            "LANDKREIS: SOZIALER FRIEDEN GESTOERT", 255, 170, 80, 6.0f, false);
+    printf("roulette reported spot=%d fine=%d ruf_delta=%d complaint=%d geld=%d ruf=%d\n",
+           spot, fine, cfgRouletteMeldeRuf, complaintMade, geld, ruf);
+    fflush(stdout);
+    luaEvent("roulette_reported", fine, cfgRouletteMeldeRuf);
+    if (complaintMade) luaEvent("roulette_complaint", spot, geld);
+    audioTone(2);
+}
+// Weg 2 - Mitspielen: europaeisches Rad 0..36. Gewinne heizen die
+// Bewohner-Aggression an; ab der Schwelle startet die Abwehr-Verteidigung.
+static void rouletteSpinTable() {
+    if (!rouletteActive || rouletteScuffleActive) return;
+    int stake = rouletteStakes[rouletteStakeIdx];
+    int bet = rouletteBet;
+    if (geld < stake) {
+        showMsg("GELD FEHLT FUER EINSATZ", "ERST GELD VERDIENEN", "", "",
+                255, 200, 80, 2.5f, false);
+        audioTone(2);
+        return;
+    }
+    geld -= stake;
+    int winNum = rand() % 37;
+    int col = rouletteColorOf(winNum);
+    int ret = rouletteReturnTotal(bet, stake, winNum);
+    int net = ret - stake;
+    if (ret > 0) addGeld(ret);
+    if (net > 0)
+        rouletteAggr = rouletteClampAggr(rouletteAggr + rouletteAggrGain(stake, net));
+    const char *colName = col == 0 ? "GRUEN" : (col == 1 ? "ROT" : "SCHWARZ");
+    bool scuffleNow = net > 0 && rouletteAggr >= cfgRouletteAggrSchwelle;
+    char l1[44], l2[44], l3[44];
+    snprintf(l1, sizeof(l1), "ROULETTE: %d %s", winNum, colName);
+    if (net > 0) snprintf(l2, sizeof(l2), "AUF %s %dEUR: +%d EUR",
+                          kRouletteBetName[bet], stake, net);
+    else snprintf(l2, sizeof(l2), "AUF %s %dEUR: -%d EUR",
+                  kRouletteBetName[bet], stake, -net);
+    if (scuffleNow) {
+        snprintf(l3, sizeof(l3), "BEWOHNER WUETEND! AGGR %d/100", rouletteAggr);
+        showMsg(l1, l2, l3, "KREUZ/KREIS TAPPEN - KEINE WAFFE",
+                255, 110, 80, 5.0f, false);
+    } else {
+        snprintf(l3, sizeof(l3), "AGGR %d/100 ROT/SCHWARZ 1:1 NULL 35:1", rouletteAggr);
+        showMsg(l1, l2, l3, "", 170, 230, 255, 4.5f, false);
+    }
+    printf("roulette spin bet=%d stake=%d win_num=%d color=%d return=%d net=%d aggr=%d geld=%d\n",
+           bet, stake, winNum, col, ret, net, rouletteAggr, geld);
+    fflush(stdout);
+    luaEvent("roulette_spin", winNum, net);
+    if (net <= 0) audioTone(2);
+    if (scuffleNow) {
+        rouletteScuffleActive = true;
+        rouletteScuffleT = kRouletteScuffleSek;
+        rouletteScuffleTaps = 0;
+        printf("roulette scuffle start aggr=%d need=%d\n",
+               rouletteAggr, cfgRouletteAbwehrTaps);
+        fflush(stdout);
+        luaEvent("roulette_scuffle", rouletteAggr, net);
+        audioTone(2);
+    }
+}
+// Pro Bildfolge: Beschmutzung, Abwehr-Timer, Tisch-Ablauf und Ausloesung.
+// pressedButtons zaehlt nur frische KREUZ/KREIS-Drucke in der Abwehr.
+static void updateRouletteEvent(float dt, float elapsed, uint32 pressedButtons) {
+    if (playerDirtyTimer > 0.0f) {
+        float dx = playerX - kTagesX[3]; // Duschen-Station loescht den Dreck
+        float dy = playerY - kTagesY[3];
+        float before = playerDirtyTimer;
+        playerDirtyTimer = rouletteDirtyAfterShower(playerDirtyTimer,
+                                                     sqrtf(dx * dx + dy * dy));
+        if (playerDirtyTimer <= 0.0f && before > 0.0f) {
+            showMsg("SAUBER GEDUSCHT", "BESCHMUTZUNG WEG", "", "",
+                    120, 255, 140, 3.0f, false);
+            printf("roulette dirty shower cleared before=%.0f geld=%d\n",
+                   (double)before, geld);
+            fflush(stdout);
+            luaEvent("roulette_dirty_cleared", 0, geld);
+        } else if (playerDirtyTimer > 0.0f) {
+            playerDirtyTimer -= dt;
+            if (playerDirtyTimer < 0.0f) playerDirtyTimer = 0.0f;
+            if (playerDirtyTimer == 0.0f) {
+                printf("roulette dirty expired by time geld=%d\n", geld);
+                fflush(stdout);
+            }
+        }
+    }
+    if (rouletteScuffleActive) {
+        rouletteScuffleT -= dt;
+        if (pressedButtons & (uint32)sk::PADCROSS) rouletteScuffleTaps++;
+        if (pressedButtons & (uint32)sk::PADCIRCLE) rouletteScuffleTaps++;
+        if (rouletteScuffleT <= 0.0f) {
+            int taps = rouletteScuffleTaps;
+            rouletteScuffleActive = false;
+            if (taps >= cfgRouletteAbwehrTaps) {
+                rouletteAggr = 0;
+                rouletteScuffleTaps = 0;
+                showMsg("ABWEHR GESCHAFFT", "GEWINN BLEIBT - KEINE WAFFE BENUTZT",
+                        "WEITER SPIELEN ODER GEHEN", "",
+                        120, 255, 140, 5.0f, false);
+                printf("roulette scuffle won taps=%d need=%d geld=%d\n",
+                       taps, cfgRouletteAbwehrTaps, geld);
+                fflush(stdout);
+                luaEvent("roulette_scuffle_won", taps, geld);
+                audioTone(1);
+            } else {
+                int robbed = rouletteRobberyAmount(geld, cfgRouletteRaubProzent);
+                geld -= robbed;
+                playerDirtyTimer = cfgRouletteDirtySek;
+                ruf = clampRufVal(ruf - 6);
+                int spot = rouletteSpot;
+                rouletteClearTable();
+                rouletteNextIn = cfgRouletteInterval;
+                char l2[44];
+                snprintf(l2, sizeof(l2), "GERAUBT -%d EUR RUF -6", robbed);
+                showMsg("BESCHMUTZT UND BERAUBT", l2, "DUSCHEN: SAUBER MACHEN",
+                        "LANGSAMER ARBEITEN BIS SAUBER", 255, 110, 80, 6.0f, false);
+                printf("roulette scuffle lost spot=%d taps=%d need=%d robbed=%d dirty=%.0f geld=%d ruf=%d\n",
+                       spot, taps, cfgRouletteAbwehrTaps, robbed,
+                       (double)playerDirtyTimer, geld, ruf);
+                fflush(stdout);
+                luaEvent("roulette_scuffle_lost", robbed, (int)cfgRouletteDirtySek);
+                audioTone(2);
+            }
+        }
+        return;
+    }
+    if (rouletteActive) {
+        rouletteActiveT -= dt;
+        if (rouletteActiveT <= 0.0f) {
+            int spot = rouletteSpot;
+            rouletteClearTable();
+            rouletteNextIn = cfgRouletteInterval;
+            showMsg("ROULETTE-TISCH ABGEBAUT", "BEWOHNER HABEN AUFGEHOERT",
+                    "", "", 200, 220, 160, 4.0f, false);
+            printf("roulette timeout spot=%d table cleared geld=%d\n", spot, geld);
+            fflush(stdout);
+            luaEvent("roulette_timeout", spot, geld);
+        }
+        return;
+    }
+    rouletteNextIn -= dt;
+    if (rouletteNextIn > 0.0f) return;
+    // Nie ueber Modal, Synagogen-Alarm oder einen laufenden Kanal.
+    if (elapsed < cfgRouletteFirstAt || msgModal || synActive
+        || tagesChannel >= 0 || paperChannelNpc >= 0 || potatoChannel
+        || comicActive) {
+        rouletteNextIn = 5.0f;
+        return;
+    }
+    rouletteTriggerTable();
+}
+// Beschleunigter Logik-Check beim Start (Rechenwerte, kein Spielstand).
+static void runRouletteSelfTest() {
+    int red = 0, black = 0, green = 0;
+    for (int n = 0; n <= 36; n++) {
+        int c = rouletteColorOf(n);
+        if (c == 1) red++;
+        else if (c == 2) black++;
+        else green++;
+    }
+    int colorsOk = red == 18 && black == 18 && green == 1
+        && rouletteColorOf(0) == 0 && rouletteColorOf(1) == 1
+        && rouletteColorOf(2) == 2 && rouletteColorOf(36) == 1
+        && rouletteColorOf(35) == 2;
+    int payOk = rouletteReturnTotal(ROUL_RED, 10, 1) == 20
+        && rouletteReturnTotal(ROUL_RED, 10, 2) == 0
+        && rouletteReturnTotal(ROUL_BLACK, 20, 35) == 40
+        && rouletteReturnTotal(ROUL_ZERO, 5, 0) == 180
+        && rouletteReturnTotal(ROUL_ZERO, 5, 7) == 0
+        && rouletteReturnTotal(ROUL_BLACK, 10, 0) == 0;
+    int aggrScratch = 0, wins = 0;
+    while (aggrScratch < cfgRouletteAggrSchwelle && wins < 20) {
+        aggrScratch = rouletteClampAggr(aggrScratch + rouletteAggrGain(10, 10));
+        wins++;
+    }
+    int aggrOk = rouletteAggrGain(5, 5) == 12 && rouletteAggrGain(5, 175) == 45
+        && rouletteAggrGain(10, -10) == 0 && aggrScratch >= cfgRouletteAggrSchwelle
+        && wins >= 1 && wins <= 8;
+    int reportOk = cfgRouletteMeldeStrafe == 25 && cfgRouletteMeldeRuf == -8
+        && 100 - cfgRouletteMeldeStrafe == 75
+        && clampRufVal(70 + cfgRouletteMeldeRuf) == 62;
+    int robbedFrom100 = rouletteRobberyAmount(100, cfgRouletteRaubProzent);
+    int tapsWin = 15; // 3 Taps je Sekunde in 5 s
+    int scuffleWinOk = tapsWin >= cfgRouletteAbwehrTaps && cfgRouletteAbwehrTaps == 12;
+    int scuffleLossOk = robbedFrom100 == 35 && cfgRouletteRaubProzent == 35
+        && rouletteDirtyAfterShower(cfgRouletteDirtySek, 1.0f) == 0.0f
+        && rouletteDirtyAfterShower(cfgRouletteDirtySek, 9.0f) > 0.0f
+        && cfgRouletteDirtySek == 45.0f;
+    printf("roulette_checks colors_ok=%d red=%d black=%d green=%d payouts_ok=%d aggr_ok=%d wins_to_threshold=%d report_ok=%d scuffle_win_ok=%d scuffle_loss_ok=%d\n",
+           colorsOk ? 1 : 0, red, black, green, payOk ? 1 : 0, aggrOk ? 1 : 0,
+           wins, reportOk ? 1 : 0, scuffleWinOk ? 1 : 0, scuffleLossOk ? 1 : 0);
+    printf("roulette_event_test fine=%d ruf_delta=%d scratch_after_fine=%d scratch_ruf=%d robbed_from100=%d dirty_sek=%.0f shower_clears=%d cpu_boxes=%d\n",
+           cfgRouletteMeldeStrafe, cfgRouletteMeldeRuf,
+           100 - cfgRouletteMeldeStrafe, clampRufVal(70 + cfgRouletteMeldeRuf),
+           robbedFrom100, (double)cfgRouletteDirtySek,
+           rouletteDirtyAfterShower(cfgRouletteDirtySek, 1.0f) == 0.0f ? 1 : 0,
+           numCpuBoxes);
+    fflush(stdout);
 }
 // Lua-Mission abgeschlossen: Toast, Belohnung und HUD-Zaehler (einmalig).
 static void missionComplete(int idx) {
@@ -1612,6 +1989,7 @@ static void missionComplete(int idx) {
            idx, missionCount, kMissionGeld[idx], geld, ruf);
     luaEvent("mission_done", idx, missionCount);
     sfxPlay(7); // Erfolgs-Klang zur Mission
+    voicePlay(idx); // deutsche Missions-VoiceLine (Clip 0..9)
     storyCheck();
     checkRankUp();
 }
@@ -1678,7 +2056,8 @@ static bool villageKreditOffen() {
 }
 static void villageTalk(int typ) {
     if (typ < 0 || typ > 3) return;
-    const char *line = kVillageLines[typ][villageTalkIdx[typ] % 3];
+    int talkLine = villageTalkIdx[typ] % 3;
+    const char *line = kVillageLines[typ][talkLine];
     villageTalkIdx[typ]++;
     const char *hint = typ == 0 ? "KREUZ AN THEKE: KREDIT NEHMEN"
                        : typ == 1 ? "KREUZ AN THEKE: KAUFEN"
@@ -1689,7 +2068,7 @@ static void villageTalk(int typ) {
     printf("village talk building=%s line=%d geld=%d\n",
            kVillageName[typ], villageTalkIdx[typ], geld);
     luaEvent("village_talk", typ, geld);
-    audioTone(0);
+    voicePlay(31 + typ * 3 + talkLine); // deutsche Ladenpersonal-Stimme (Clip 31..42)
 }
 // Kauf mit freier Wahl: Baumarkt sub 0 = Reinigung (KREUZ), sub 1 =
 // Werkzeug (VIERECK). Kein Zwangswechsel mehr zwischen den Waren.
@@ -2480,6 +2859,7 @@ static void loadCheckpoint() {
     if (hasBroom) hideCpuBox(broomPickupCpu);
     if (hasGarlic) hideCpuBox(garlicPickupCpu);
     synResetEvent();        // synagogue event restarts calmly; items stay
+    rouletteCheckpointReset(); // Roulette-Tisch und Dreck ruhig zuruecksetzen
     disarmTargetIdx = -1; disarmProgress = 0.0f; disarmNotice = 0.0f;
     printf("checkpoint loaded x=%.2f y=%.2f weapon=%d\n",
            playerX, playerY, playerHasWeapon ? 1 : 0);
@@ -2802,6 +3182,18 @@ static void poseViewModels(const float eye[3], const float tgt[3], float elapsed
                  0.016f, 0.009f, 0.010f, makeColor(24, 26, 30), pt, yw, true);
         vmBoxSet(vmCpu[9], eye, F, R, U, rF + 0.126f - rec * 0.024f, rR - 0.002f, rU + 0.062f,
                  0.006f, 0.004f, 0.006f, makeColor(224, 228, 234), pt, yw, true);
+        if (vmMuzzleT > 0.0f) { // Muendungsblitz: Kern + waagrechter Sternzacken (vmCpu 10/11)
+            float mf = vmMuzzleT / 0.07f;
+            if (mf > 1.0f) mf = 1.0f;
+            vmBoxSet(vmCpu[10], eye, F, R, U, rF + 0.178f, rR - 0.002f, rU + 0.044f,
+                     0.026f + 0.045f * mf, 0.018f + 0.032f * mf, 0.018f + 0.032f * mf,
+                     makeColor(255, 214, 110), pt, yw, true);
+            vmBoxSet(vmCpu[11], eye, F, R, U, rF + 0.195f, rR - 0.002f, rU + 0.044f,
+                     0.050f + 0.055f * mf, 0.005f, 0.026f + 0.036f * mf,
+                     makeColor(255, 242, 196), pt, yw, true);
+            if (vmCpu[10] >= 0 && vmCpu[10] < numCpuBoxes) cpuBoxes[vmCpu[10]].glow = 1;
+            if (vmCpu[11] >= 0 && vmCpu[11] < numCpuBoxes) cpuBoxes[vmCpu[11]].glow = 1;
+        }
     }
 }
 
@@ -2878,6 +3270,31 @@ static void buildVillageBuilding(const VillageBuilding *b) {
         int tr = 64 + (b->wr >> 1), tg = 64 + (b->wg >> 1), tb = 64 + (b->wb >> 1);
         addMeshInst(hm, x, y, 0.0f, hyaw, w / mw, d / md, 0.82f, tr, tg, tb, 100.0f);
         addCollisionBox(x, y, w, d);
+        if (!strcmp(b->id, "kirche")) { // Kirchturm mit Spitzhelm + Kreuz (Ostecke)
+            float tx2 = x + w * 0.34f, ty2 = y + d * 0.18f;
+            addBox(tx2, ty2, 0, 1.7f, 1.7f, 6.0f, makeColor(196, 188, 168));
+            addBox(tx2, ty2, 6.0f, 1.95f, 1.95f, 0.22f, makeColor(92, 88, 80));
+            addBox(tx2, ty2, 6.22f, 1.35f, 1.35f, 1.15f, makeColor(74, 82, 92));
+            addBox(tx2, ty2, 7.37f, 0.85f, 0.85f, 1.0f, makeColor(64, 70, 80));
+            addBox(tx2, ty2, 8.37f, 0.4f, 0.4f, 0.8f, makeColor(54, 58, 66));
+            addBox(tx2, ty2, 9.17f, 0.09f, 0.09f, 0.95f, makeColor(216, 178, 92));
+            addBox(tx2, ty2, 9.55f, 0.55f, 0.09f, 0.09f, makeColor(216, 178, 92));
+            addGlowBox(tx2, ty2 - 0.88f, 4.6f, 0.6f, 0.06f, 1.1f, makeColor(255, 196, 105));
+            addCollisionBox(tx2, ty2, 1.9f, 1.9f);
+        } else if (!strcmp(b->id, "schule")) { // Schulhof: Fahnenmast mit Bundesflagge
+            float fx2 = x - w * 0.62f, fy2 = y + d * 0.72f;
+            addBox(fx2, fy2, 0, 0.10f, 0.10f, 4.6f, makeColor(150, 154, 158));
+            addBox(fx2 + 0.06f, fy2, 4.32f, 1.25f, 0.04f, 0.19f, makeColor(30, 30, 32));
+            addBox(fx2 + 0.06f, fy2, 4.13f, 1.25f, 0.04f, 0.19f, makeColor(200, 40, 36));
+            addBox(fx2 + 0.06f, fy2, 3.94f, 1.25f, 0.04f, 0.19f, makeColor(230, 190, 60));
+            addCollisionBox(fx2, fy2, 0.3f, 0.3f);
+        } else if (!strcmp(b->id, "bahnhof")) { // Stationsschild an der Nordfront
+            addBox(x, y + d * 0.5f + 0.07f, 1.85f, 3.8f, 0.12f, 0.75f, makeColor(238, 240, 236));
+            addSignTextRun(x, y + d * 0.5f + 0.16f, 2.2f, 0.05f, "BAHNHOF HESEPE",
+                           makeColor(23, 58, 107), 1);
+            addBox(x - 1.7f, y + d * 0.5f + 0.07f, 0, 0.12f, 0.12f, 1.9f, makeColor(92, 96, 100));
+            addBox(x + 1.7f, y + d * 0.5f + 0.07f, 0, 0.12f, 0.12f, 1.9f, makeColor(92, 96, 100));
+        }
         return;
     }
     // Begehbares Gebaeude: Boden je Typ mit Muster, Waende mit
@@ -3050,8 +3467,8 @@ static void buildVillage() {
     addBox(0, -32.0f, -0.03f, 176.0f, 0.14f, 0.02f, makeColor(216, 190, 96));
     // Bordsteinkanten an beiden Strassenraendern (Dorfbereich) und
     // Zebrastreifen ueber die Hauptstrasse am Torweg (Querung).
-    addBox(0, -29.58f, -0.06f, 76.0f, 0.18f, 0.12f, makeColor(188, 182, 166));
-    addBox(0, -34.42f, -0.06f, 76.0f, 0.18f, 0.12f, makeColor(188, 182, 166));
+    addBox(0, -29.58f, -0.06f, 112.0f, 0.18f, 0.12f, makeColor(188, 182, 166));
+    addBox(0, -34.42f, -0.06f, 112.0f, 0.18f, 0.12f, makeColor(188, 182, 166));
     for (int zi = 0; zi < 5; zi++)
         addBox(-1.6f + (float)zi * 0.8f, -32.0f, -0.012f, 0.5f, 4.4f, 0.015f,
                makeColor(235, 232, 220));
@@ -3073,15 +3490,59 @@ static void buildVillage() {
     addCollisionBox(17.0f, 13.3f, 9.0f, 3.0f);
     for (int i = 0; i < kNumVillageBuildings; i++)
         buildVillageBuilding(&kVillageBuildings[i]);
+    // Hesepe-Erweiterung: Wege zu Kirche/Schule/Bahnhof, Bahnsteig +
+    // Gleise im Suedosten, zwei Bushaltestellen und Strassennamen-
+    // schilder an den Ortsenden (Ostlandstrasse Ost, Ueffelner West).
+    addBoxTex(40.0f, -39.9f, -0.09f, 2.0f, 9.0f, 0.07f, makeColor(168, 160, 140), TEX_STONE, -1); // Kirchenweg
+    addBoxTex(-47.0f, -27.55f, -0.09f, 2.0f, 2.1f, 0.07f, makeColor(168, 160, 140), TEX_STONE, -1); // Schulweg
+    addBoxTex(50.0f, -45.15f, -0.09f, 2.0f, 19.5f, 0.07f, makeColor(168, 160, 140), TEX_STONE, -1); // Bahnhofsweg
+    addBoxPTex(50.0f, -55.6f, -0.02f, 13.0f, 1.4f, 0.30f, makeColor(150, 146, 138), 4, makeColor(122, 118, 110), TEX_STONE, -1); // Bahnsteig
+    addBox(50.0f, -60.5f, -0.06f, 24.0f, 1.5f, 0.05f, makeColor(104, 98, 90)); // Gleisbett
+    addBox(50.0f, -60.05f, 0.0f, 24.0f, 0.09f, 0.06f, makeColor(120, 124, 130)); // Schiene Nord
+    addBox(50.0f, -60.95f, 0.0f, 24.0f, 0.09f, 0.06f, makeColor(120, 124, 130)); // Schiene Sued
+    for (int si2 = 0; si2 < 17; si2++)
+        addBox(38.5f + (float)si2 * 1.45f, -60.5f, -0.02f, 0.32f, 1.7f, 0.05f, makeColor(92, 74, 54)); // Schwellen
+    addBox(46.5f, -54.6f, 0, 0.14f, 0.14f, 2.3f, makeColor(70, 74, 78)); // Wartehaeuschen-Pfosten
+    addBox(49.5f, -54.6f, 0, 0.14f, 0.14f, 2.3f, makeColor(70, 74, 78));
+    addBox(48.0f, -54.6f, 2.25f, 3.6f, 1.5f, 0.12f, makeColor(96, 104, 116)); // Dach
+    addBox(48.0f, -54.7f, 0.45f, 2.8f, 0.4f, 0.08f, makeColor(140, 120, 92)); // Bank
+    addCollisionBox(46.5f, -54.6f, 0.35f, 0.35f);
+    addCollisionBox(49.5f, -54.6f, 0.35f, 0.35f);
+    {   // Bushaltestellen (Nordseite West, Suedseite Ost): Pfosten, Dach, Bank
+        static const float busXY[2][2] = {{-34.0f, -28.75f}, {34.0f, -35.15f}};
+        for (int bi2 = 0; bi2 < 2; bi2++) {
+            float bx3 = busXY[bi2][0], by3 = busXY[bi2][1];
+            addBox(bx3 - 1.3f, by3, 0, 0.12f, 0.12f, 2.2f, makeColor(70, 74, 78));
+            addBox(bx3 + 1.3f, by3, 0, 0.12f, 0.12f, 2.2f, makeColor(70, 74, 78));
+            addBox(bx3, by3, 2.15f, 3.2f, 1.2f, 0.10f, makeColor(70, 120, 80));
+            addBox(bx3, by3, 0.45f, 2.4f, 0.35f, 0.08f, makeColor(140, 120, 92));
+            addCollisionBox(bx3 - 1.3f, by3, 0.3f, 0.3f);
+            addCollisionBox(bx3 + 1.3f, by3, 0.3f, 0.3f);
+        }
+    }
+    {   // Strassennamen-Schilder an den Ortsenden + Im-Rehhagen-Wegweiser
+        static const float nameSignX[3] = {41.5f, -41.5f, 2.7f};
+        static const float nameSignY[3] = {-28.65f, -28.65f, -28.9f};
+        static const char *nameSignText[3] = {"OSTLANDSTRASSE", "UEFFELNER STRASSE", "IM REHHAGEN"};
+        for (int ni = 0; ni < 3; ni++) {
+            float nx = nameSignX[ni], ny = nameSignY[ni];
+            addBox(nx, ny, 0, 0.12f, 0.12f, 2.0f, makeColor(92, 96, 100));
+            addBox(nx, ny, 1.55f, 3.4f, 0.08f, 0.6f, makeColor(238, 240, 236));
+            addSignTextRun(nx, ny - 0.07f, 1.82f, 0.045f, nameSignText[ni],
+                           makeColor(24, 84, 44), 0);
+            addCollisionBox(nx, ny, 0.3f, 0.3f);
+        }
+    }
     // Baeume mit Holzstamm-Bild und versetzten Laub-Clustern, Laternen
     // mit Ausleger und Leuchtkopf an beiden Gehwegseiten, Parkbaenke,
     // Muelleimer, Hydrant und Briefkasten (alles auf Gehweg/Gruenstreifen).
     {
         // Baeume als echte 3D-Modelle (Eiche/Tanne im Wechsel).
         {
-            static const float treeXY[4][2] = {{-33, -30.5f}, {33, -30.5f}, {-3.2f, -28.4f}, {27.5f, -29.0f}};
+            static const float treeXY[8][2] = {{-33, -30.5f}, {33, -30.5f}, {-3.2f, -28.4f}, {27.5f, -29.0f},
+                                               {-44, -30.5f}, {44, -30.5f}, {-52, -34.9f}, {52, -34.9f}};
             static const RGBA leafPal[4] = {{86, 114, 68}, {76, 106, 60}, {96, 122, 72}, {70, 100, 58}};
-            for (int i = 0; i < 4; i++) {
+            for (int i = 0; i < 8; i++) {
                 float tx = treeXY[i][0], ty = treeXY[i][1];
                 RGBA leaf = leafPal[i % 4];
                 int tm = (i % 2 == 0) ? MESH_TREE_OAK : MESH_TREE_PINE;
@@ -3093,10 +3554,11 @@ static void buildVillage() {
         }
         // Strassenlaternen: echte 3D-Laterne, Arm zur Fahrbahn, Leuchtkopf.
         {
-            static const float lampXY[6][3] = {
+            static const float lampXY[10][3] = {
                 {-30, -29.05f, -1}, {-15, -29.05f, -1}, {15, -29.05f, -1}, {30, -29.05f, -1},
-                {-22, -34.75f, 1}, {22, -34.75f, 1}};
-            for (int i = 0; i < 6; i++) {
+                {-22, -34.75f, 1}, {22, -34.75f, 1},
+                {45, -29.05f, -1}, {-45, -29.05f, -1}, {37, -34.75f, 1}, {-37, -34.75f, 1}};
+            for (int i = 0; i < 10; i++) {
                 float lx = lampXY[i][0], ly = lampXY[i][1], ld = lampXY[i][2];
                 float lyaw = ld < 0.0f ? 3.14159265f : 0.0f;
                 addMeshInst(MESH_STREET_LAMP, lx, ly, 0.0f, lyaw, 0.85f, 0.85f, 0.75f, 128, 128, 128, 58.0f);
@@ -3134,7 +3596,123 @@ static void buildVillage() {
         addMeshInst(MESH_STREET_SIGN, 2.9f, -14.1f, 0.0f, -1.5708f, 1.0f, 1.0f, 0.85f, 150, 160, 170, 58.0f);
         addCollisionBox(2.9f, -14.1f, 0.4f, 0.4f);
     }
-    printf("village built buildings=%d enterable=4 houses=6\n", kNumVillageBuildings);
+    {   // Dichte-Runde: Ringstrassen "Im Rehhagen" West/Ost mit
+        // Verbindungswegen zur Hauptstrasse (Korridore x=-30 und x=38
+        // zwischen den Nordhaeusern), Gehwege an der Ringstrasse und
+        // Rueckgasse hinter der zweiten Hausreihe (y=-49).
+        addBoxPTex(-42.0f, -16.5f, -0.10f, 28.0f, 3.6f, 0.06f, asphalt, 4, makeColor(78, 78, 82), TEX_ASPHALT, -1);
+        addBoxPTex(42.0f, -16.5f, -0.10f, 28.0f, 3.6f, 0.06f, asphalt, 4, makeColor(78, 78, 82), TEX_ASPHALT, -1);
+        addBoxPTex(-30.0f, -24.4f, -0.09f, 3.6f, 15.2f, 0.06f, asphalt, 4, makeColor(78, 78, 82), TEX_ASPHALT, -1);
+        addBoxPTex(38.0f, -24.4f, -0.09f, 3.6f, 15.2f, 0.06f, asphalt, 4, makeColor(78, 78, 82), TEX_ASPHALT, -1);
+        addBoxTex(-42.0f, -18.85f, -0.08f, 28.0f, 1.1f, 0.05f, pave, TEX_STONE, -1);
+        addBoxTex(42.0f, -18.85f, -0.08f, 28.0f, 1.1f, 0.05f, pave, TEX_STONE, -1);
+        addBoxTex(-10.5f, -53.8f, -0.09f, 91.0f, 2.2f, 0.07f, pave, TEX_STONE, -1);
+    }
+    {   // Feste Plaetze statt Gras: Kirchplatz-Vorhof am Ende des
+        // Kirchenwegs, Schulhof suedlich der Schule mit Hecke und
+        // Torluecke am Schulweg, Bahnhofsvorplatz mit Bank + Auto.
+        addBoxPTex(40.75f, -43.3f, -0.11f, 4.4f, 1.8f, 0.07f, pave, 4, makeColor(138, 130, 112), TEX_STONE, -1);
+        addMeshInst(MESH_BENCH, 39.3f, -43.3f, 0.0f, 3.14159265f, 1.9f, 1.9f, 1.1f, 165, 140, 105, 58.0f);
+        addMeshInst(MESH_BENCH, 42.2f, -43.3f, 0.0f, 3.14159265f, 1.9f, 1.9f, 1.1f, 165, 140, 105, 58.0f);
+        addCollisionBox(39.3f, -43.3f, 1.7f, 0.5f);
+        addCollisionBox(42.2f, -43.3f, 1.7f, 0.5f);
+        addBoxPTex(-47.0f, -28.1f, -0.11f, 12.0f, 1.6f, 0.07f, pave, 4, makeColor(138, 130, 112), TEX_STONE, -1);
+        addMeshInst(MESH_BENCH, -50.0f, -27.9f, 0.0f, 0.0f, 1.9f, 1.9f, 1.1f, 165, 140, 105, 58.0f);
+        addMeshInst(MESH_BENCH, -44.0f, -27.9f, 0.0f, 0.0f, 1.9f, 1.9f, 1.1f, 165, 140, 105, 58.0f);
+        addCollisionBox(-50.0f, -27.9f, 1.7f, 0.5f);
+        addCollisionBox(-44.0f, -27.9f, 1.7f, 0.5f);
+        addBoxPTex(-50.5f, -28.75f, 0.0f, 5.0f, 0.3f, 0.55f, makeColor(62, 96, 58), 0, makeColor(62, 96, 58), TEX_HEDGE, TEX_HEDGE);
+        addBoxPTex(-43.5f, -28.75f, 0.0f, 5.0f, 0.3f, 0.55f, makeColor(62, 96, 58), 0, makeColor(62, 96, 58), TEX_HEDGE, TEX_HEDGE);
+        addCollisionBox(-50.5f, -28.75f, 5.0f, 0.45f);
+        addCollisionBox(-43.5f, -28.75f, 5.0f, 0.45f);
+        addBoxPTex(50.0f, -53.9f, -0.12f, 12.0f, 3.2f, 0.07f, pave, 4, makeColor(138, 130, 112), TEX_STONE, -1);
+        addMeshInst(MESH_BENCH, 46.0f, -53.9f, 0.0f, 0.0f, 1.9f, 1.9f, 1.1f, 165, 140, 105, 58.0f);
+        addCollisionBox(46.0f, -53.9f, 1.7f, 0.5f);
+        makeCar(53.2f, -53.9f, makeColor(150, 90, 70));
+    }
+    {   // Vorgaerten: Hecken mit Tuerluecke vor allen Wohnhaus-
+        // Kulissen (ausser Kirche/Schule/Bahnhof und der
+        // Ringstrassen-Reihe y=-11,8, die buendig an der Strasse
+        // steht). Wege-Korridore bleiben frei: Torweg, Kirchenweg,
+        // Bahnhofsweg, Schulweg und die beiden Ring-Verbindungen.
+        static const float gardenGap[6][2] = {{-2.1f, 2.1f}, {38.8f, 41.2f},
+                                              {48.8f, 51.2f}, {-48.1f, -45.9f},
+                                              {-31.9f, -28.1f}, {36.1f, 39.9f}};
+        for (int gi = 0; gi < kNumVillageBuildings; gi++) {
+            const VillageBuilding *gb = &kVillageBuildings[gi];
+            if (gb->typ != 4) continue;
+            if (!strcmp(gb->id, "kirche") || !strcmp(gb->id, "schule") ||
+                !strcmp(gb->id, "bahnhof")) continue;
+            if (gb->y > -20.0f) continue;
+            float frontDir = gb->tuerNord ? 1.0f : -1.0f;
+            float hedgeY = gb->y + frontDir * (gb->d * 0.5f + 0.75f);
+            float segs2[2][2] = {{gb->x - gb->w * 0.5f - 0.4f, gb->x - 0.95f},
+                                 {gb->x + 0.95f, gb->x + gb->w * 0.5f + 0.4f}};
+            for (int si = 0; si < 2; si++) {
+                float cuts[14];
+                int nCut = 0;
+                cuts[nCut++] = segs2[si][0];
+                for (int ci = 0; ci < 6; ci++) {
+                    if (gardenGap[ci][0] > segs2[si][0] && gardenGap[ci][0] < segs2[si][1]) cuts[nCut++] = gardenGap[ci][0];
+                    if (gardenGap[ci][1] > segs2[si][0] && gardenGap[ci][1] < segs2[si][1]) cuts[nCut++] = gardenGap[ci][1];
+                }
+                cuts[nCut++] = segs2[si][1];
+                for (int a = 1; a < nCut; a++) {
+                    float v = cuts[a];
+                    int b2 = a - 1;
+                    while (b2 >= 0 && cuts[b2] > v) { cuts[b2 + 1] = cuts[b2]; b2--; }
+                    cuts[b2 + 1] = v;
+                }
+                for (int a = 0; a + 1 < nCut; a++) {
+                    float mid = (cuts[a] + cuts[a + 1]) * 0.5f;
+                    bool inGap = false;
+                    for (int ci = 0; ci < 6; ci++)
+                        if (mid > gardenGap[ci][0] && mid < gardenGap[ci][1]) inGap = true;
+                    float len = cuts[a + 1] - cuts[a];
+                    if (inGap || len < 0.25f) continue;
+                    float cx2 = (cuts[a] + cuts[a + 1]) * 0.5f;
+                    RGBA hedgeC = makeColor(58 + (gi % 3) * 8, 92 + (gi % 2) * 10, 54);
+                    addBoxPTex(cx2, hedgeY, 0.0f, len, 0.35f, 0.55f, hedgeC, 0, hedgeC, TEX_HEDGE, TEX_HEDGE);
+                    addCollisionBox(cx2, hedgeY, len, 0.5f);
+                }
+            }
+        }
+        // Seitenhecken am Torweg (Gartenkorridor Heim -> Dorfstrasse).
+        addBoxPTex(-3.2f, -21.0f, 0.0f, 0.35f, 12.0f, 0.55f, makeColor(62, 96, 58), 0, makeColor(62, 96, 58), TEX_HEDGE, TEX_HEDGE);
+        addBoxPTex(3.2f, -21.0f, 0.0f, 0.35f, 12.0f, 0.55f, makeColor(66, 100, 60), 0, makeColor(66, 100, 60), TEX_HEDGE, TEX_HEDGE);
+        addCollisionBox(-3.2f, -21.0f, 0.5f, 12.0f);
+        addCollisionBox(3.2f, -21.0f, 0.5f, 12.0f);
+    }
+    {   // Weitere Baeume in den Frontluecken, Laternen dichter an
+        // beiden Gehwegseiten und geparkte Autos an den Ringstrassen.
+        static const float treeXY2[8][2] = {{-54, -28.3f}, {-18, -28.3f}, {13.5f, -28.3f}, {37.5f, -28.3f},
+                                            {-54, -36.0f}, {54, -45.0f}, {-54, -45.0f}, {48, -20.3f}};
+        static const RGBA leafPal2[4] = {{86, 114, 68}, {76, 106, 60}, {96, 122, 72}, {70, 100, 58}};
+        for (int i = 0; i < 8; i++) {
+            float tx = treeXY2[i][0], ty = treeXY2[i][1];
+            RGBA leaf = leafPal2[i % 4];
+            int tm = (i % 2 == 0) ? MESH_TREE_OAK : MESH_TREE_PINE;
+            float ts = tm == MESH_TREE_OAK ? 0.85f : 0.80f;
+            int ttr = 64 + (leaf.red >> 1), ttg = 64 + (leaf.green >> 1), ttb = 64 + (leaf.blue >> 1);
+            addMeshInst(tm, tx, ty, 0.0f, (float)i * 0.9f + 0.4f, ts, ts, ts, ttr, ttg, ttb, 100.0f);
+            addCollisionBox(tx, ty, 0.6f, 0.6f);
+        }
+        static const float lampXY2[8][3] = {
+            {-52, -29.05f, -1}, {-8, -29.05f, -1}, {8, -29.05f, -1}, {52, -29.05f, -1},
+            {-52, -34.75f, 1}, {-38, -34.75f, 1}, {8, -34.75f, 1}, {52, -34.75f, 1}};
+        for (int i = 0; i < 8; i++) {
+            float lx = lampXY2[i][0], ly = lampXY2[i][1], ld = lampXY2[i][2];
+            float lyaw = ld < 0.0f ? 3.14159265f : 0.0f;
+            addMeshInst(MESH_STREET_LAMP, lx, ly, 0.0f, lyaw, 0.85f, 0.85f, 0.75f, 128, 128, 128, 58.0f);
+            addGlowBox(lx, ly + ld * 0.30f, 3.05f, 0.34f, 0.24f, 0.16f, makeColor(255, 214, 130));
+            addCollisionBox(lx, ly, 0.35f, 0.35f);
+        }
+        makeCar(-40.0f, -17.3f, makeColor(170, 80, 70));
+        makeCar(40.0f, -15.7f, makeColor(90, 120, 170));
+        makeCar(48.0f, -17.3f, makeColor(120, 160, 110));
+    }
+    printf("village built buildings=%d enterable=4 houses=%d\n",
+           kNumVillageBuildings, kNumVillageBuildings - 4);
     fflush(stdout);
 }
 
@@ -3429,6 +4007,23 @@ static void buildRoom() {
                                      makeColor(240, 235, 220));
     }
 
+    // Roulette-Tisch (illegales Side-Event): gruener Tisch + goldenes Rad
+    // je Spot, erst beim Ausloesen sichtbar (siehe roulettePropShow).
+    {
+        float axR0[3] = {1, 0, 0}, axR1[3] = {0, 1, 0}, axR2[3] = {0, 0, 1};
+        float cenR0[3] = {0, -20, -20};
+        for (int ri = 0; ri < 3; ri++) {
+            roulettePropCpu[ri * 2] = appendCpuBox(cenR0, axR0, axR1, axR2,
+                                                   0.85f, 0.55f, 0.5f, 0.0f,
+                                                   makeColor(18, 110, 52));
+            roulettePropCpu[ri * 2 + 1] = appendCpuBox(cenR0, axR0, axR1, axR2,
+                                                       0.36f, 0.36f, 0.09f, 0.0f,
+                                                       makeColor(190, 150, 60));
+            hideCpuBox(roulettePropCpu[ri * 2]);
+            hideCpuBox(roulettePropCpu[ri * 2 + 1]);
+        }
+    }
+
     // Baeume am Heim: echte 3D-Eichen und -Tannen im Wechsel.
     {
         static const float nearXY[8][2] = {{-3.5f,-8.2f},{3.5f,-8.2f},{-19,-11},{19,-12},
@@ -3711,6 +4306,7 @@ static void buildRoom() {
     runTaxSelfTest();
     runSynagogueSelfTest();
     runVillageSelfTest();
+    runRouletteSelfTest();
     showMsg("STEUERWOCHE 1 LAEUFT", "1. L-STICK LAUFEN R-STICK UMSCHAUEN",
             "2. KREIS AN SARA/OMAR KREUZ AN STATIONEN",
             "3. DORF IM SUEDEN - UPGRADE AN WERKBANK",
@@ -4079,7 +4675,9 @@ static volatile int audioQHead = 0;
 static volatile int audioQTail = 0;
 static volatile int audioDropped = 0; // volle Schlange: Klang ausgelassen
 static volatile int audioSent = 0;    // vom Audio-Faden gesendete Klaenge
-static volatile int audioSpeechSent = 0; // abgespielte Telefon-Sprachen (Nachweis)
+static volatile int audioSpeechSent = 0;
+static volatile int audioVoiceSent = 0; // gesendete Sprachbank-Clips (Nachweis)
+static short voiceScratch[72000] __attribute__((aligned(64))); // Dekodier-Kratzpuffer (nur Audio-Faden) // abgespielte Telefon-Sprachen (Nachweis)
 static volatile int audioPartial = 0; // Teil-Sendungen nachgesendet
 static int audioLogCount = 0;         // nur Audio-Faden
 static bool audioFailLogged = false;  // nur Audio-Faden
@@ -4088,8 +4686,8 @@ static bool audioFailLogged = false;  // nur Audio-Faden
 // im Audio-Faden erzeugt, damit im Spiel 0,00 ms CPU fuer Musik/SFX
 // anfallen (kein sinf()-Stottern im Takt der Musik mehr).
 static short bgMusicCache[16][8192] __attribute__((aligned(64)));
-static short sfxCache[13][8192] __attribute__((aligned(64)));
-static int sfxCacheLen[13];
+static short sfxCache[16][8192] __attribute__((aligned(64)));
+static int sfxCacheLen[16];
 static bool audioCacheReady = false;
 static int bgPlayStep = 0;
 
@@ -4104,12 +4702,16 @@ static void buildAudioCache(void) {
     float eph = 0.0f;
     int est = 0;
     sfxCacheLen[SFX_ENGINE] = renderToneV2(SFX_ENGINE, sfxCache[SFX_ENGINE], 8192, &eph, &est);
-    const int oneShots[10] = {0, 1, 2, 5, 6, 7, 8, 9, 10, 12};
-    for (int i = 0; i < 10; i++) {
+    const int oneShots[11] = {0, 1, 2, 5, 6, 7, 8, 9, 10, 12, 13};
+    for (int i = 0; i < 11; i++) {
         int k = oneShots[i];
         int dummyStep = i;
         sfxCacheLen[k] = renderToneV2(k, sfxCache[k], 8192, NULL, &dummyStep);
     }
+    int stepAlt = 1; // Schritt-Variante Gras (Slot 15): zweiter Schritt-Render
+    sfxCacheLen[15] = renderToneV2(SFX_STEP, sfxCache[15], 8192, NULL, &stepAlt);
+    int stepIn = 0;  // Schritt-Variante Innenraum (Slot SFX_STEP_IN)
+    sfxCacheLen[SFX_STEP_IN] = renderToneV2(SFX_STEP_IN, sfxCache[SFX_STEP_IN], 8192, NULL, &stepIn);
     audioCacheReady = true;
 }
 
@@ -4120,7 +4722,7 @@ static const short *getCachedTone(int kind, int *outSamples) {
         *outSamples = 8192;
         return bgMusicCache[s];
     }
-    if (kind >= 0 && kind < 13 && sfxCacheLen[kind] > 0) {
+    if (kind >= 0 && kind < 16 && sfxCacheLen[kind] > 0) {
         *outSamples = sfxCacheLen[kind];
         return sfxCache[kind];
     }
@@ -4247,6 +4849,29 @@ static void audioWorkerMain(void *arg) {
                 if (s2 < chunk) break; // Teilrest dieses Klangs auslassen, nie haengen
             }
             audioSpeechSent++;
+        } else if (kind >= 100) { // Sprachbank: 8-Bit-Packung zu 16 Bit dekodieren + senden
+            what = "voice";
+            int clip = kind - 100;
+            sent = 0;
+            if (clip >= 0 && (unsigned)clip < kVoiceClipCount) {
+                int cn = (int)kVoiceClipLen[clip];
+                int maxScratch = (int)(sizeof(voiceScratch) / sizeof(voiceScratch[0]));
+                if (cn > maxScratch) cn = maxScratch;
+                const unsigned char *vp = kVoicePcm + kVoiceClipOff[clip];
+                for (int vi = 0; vi < cn; vi++)
+                    voiceScratch[vi] = (short)(((int)vp[vi] - 128) << 8);
+                int off = 0;
+                while (off < cn) {
+                    int chunk = cn - off;
+                    if (chunk > 16384) chunk = 16384;
+                    int s2 = audioSendAll(voiceScratch + off, chunk * 2, what);
+                    if (s2 < 0) { sent = -1; break; }
+                    sent = (off + chunk) * 2;
+                    off += chunk;
+                    if (s2 < chunk * 2) break;
+                }
+                audioVoiceSent++;
+            }
         } else {
             int n = 0;
             const short *pcm = getCachedTone(kind, &n);
@@ -4262,6 +4887,9 @@ static void audioWorkerMain(void *arg) {
             else if (kind == 10) what = "siren";
             else if (kind == 11) what = "engine";
             else if (kind == 12) what = "door";
+            else if (kind == 13) what = "shot";
+            else if (kind == SFX_STEP_IN) what = "stepin";
+            else if (kind == 15) what = "stepgrass";
             sent = (n > 0) ? audioSendAll(pcm, n * 2, what) : 0;
         }
         if (sent < 0) {
@@ -4275,8 +4903,9 @@ static void audioWorkerMain(void *arg) {
         // Nachweis fuer modale Meldungen), Bedienung nur die ersten,
         // Hintergrund nur am Anfang und dann als Summenzeile.
         if (kind == 1 || kind == 2 || kind == 4 || kind == 6 || kind == 7
-            || kind == 8 || kind == 9 || kind == 10 || kind == 12) {
-            printf("audio tone what=%s bytes=%d speech=%d\n", what, sent, audioSpeechSent);
+            || kind == 8 || kind == 9 || kind == 10 || kind == 12 || kind == 13
+            || kind >= 100) {
+            printf("audio tone what=%s bytes=%d speech=%d voice=%d\n", what, sent, audioSpeechSent, audioVoiceSent);
         } else if (kind == 0 || kind == 5) {
             if (audioLogCount < 8) {
                 audioLogCount++;
@@ -4388,6 +5017,19 @@ static void phoneSpeechPlay() {
            audioReady ? 1 : 0, audioDead ? 1 : 0, (int)sizeof(kTelefonPcm));
     audioEnqueue(4);
 }
+// Deutsche Sprachbank (voice_pcm.h): Clip nur eintragen (Audio-Faden
+// dekodiert + sendet). Eigene Sperrzeit gegen Doppelstart; ohne
+// Audio-Bereitschaft bleibt es beim Text (fehlersicher wie Telefon).
+static void voicePlay(int clip) {
+    if (clip < 0 || (unsigned)clip >= kVoiceClipCount) return;
+    static float voiceLastAt = -10.0f;
+    if (!audioReady) return;
+    if (audioNow - voiceLastAt < 1.0f) return;
+    voiceLastAt = audioNow;
+    printf("voice clip enqueue clip=%d samples=%d\n", clip, (int)kVoiceClipLen[clip]);
+    fflush(stdout);
+    audioEnqueue(100 + clip);
+}
 static void audioTone(int kind) {
     if (!audioReady) return;
     if (audioNow - audioLastToneAt < 0.12f) return;
@@ -4449,7 +5091,12 @@ static const char *kLuaBuiltin =
     "kartoffel_ruf_schwelle=55,kartoffel_lv1=45,kartoffel_lv2=95,kartoffel_lv3=190,"
     "kartoffel_lv4=360,kartoffel_lv5=650,eisencode_chance=50,eisencode_sek=300,"
     "eisencode_bonus_geld=35,eisencode_bonus_ruf=6,eisencode_strafe_geld=30,"
-    "eisencode_strafe_ruf=10}\n"
+    "eisencode_strafe_ruf=10,"
+    "roulette_intervall_sek=150,roulette_erster_sek=90,roulette_melde_strafe=25,"
+    "roulette_melde_ruf=-8,roulette_aggr_schwelle=60,roulette_raub_prozent=35,"
+    "roulette_beschmutzt_sek=45,roulette_zeit_sek=120,roulette_abwehr_taps=12,"
+    "roulette_beschwerde_chance=30,roulette_einsatz1=5,roulette_einsatz2=10,"
+    "roulette_einsatz3=20}\n"
     "STORY={{titel='ANKOMMEN'},{titel='PAPIERE UND BETREUER'},"
     "{titel='DORF VERSORGEN'},{titel='HEIM AUSBAUEN'},"
     "{titel='SYNAGOGE SICHERN'},{titel='STEUERWOCHE BESTEHEN'}}\n"
@@ -4554,6 +5201,19 @@ static void luaReadCfg(void) {
     upgCost[3] = (int)luaCfgNum("upgrade_qualitaet", 0, 100000, upgCost[3]);
     phoneNextAt = (float)luaCfgNum("telefon_erster_anruf", 1, 3600, phoneNextAt);
     phoneRepeatS = (float)luaCfgNum("telefon_wiederholung", 5, 3600, phoneRepeatS);
+    cfgRouletteInterval = (float)luaCfgNum("roulette_intervall_sek", 10, 3600, cfgRouletteInterval);
+    cfgRouletteFirstAt = (float)luaCfgNum("roulette_erster_sek", 10, 3600, cfgRouletteFirstAt);
+    cfgRouletteZeitSek = (float)luaCfgNum("roulette_zeit_sek", 10, 3600, cfgRouletteZeitSek);
+    cfgRouletteMeldeStrafe = (int)luaCfgNum("roulette_melde_strafe", 0, 100000, cfgRouletteMeldeStrafe);
+    cfgRouletteMeldeRuf = (int)luaCfgNum("roulette_melde_ruf", -100, 0, cfgRouletteMeldeRuf);
+    cfgRouletteAggrSchwelle = (int)luaCfgNum("roulette_aggr_schwelle", 1, 100, cfgRouletteAggrSchwelle);
+    cfgRouletteRaubProzent = (int)luaCfgNum("roulette_raub_prozent", 0, 100, cfgRouletteRaubProzent);
+    cfgRouletteDirtySek = (float)luaCfgNum("roulette_beschmutzt_sek", 1, 3600, cfgRouletteDirtySek);
+    cfgRouletteAbwehrTaps = (int)luaCfgNum("roulette_abwehr_taps", 1, 100, cfgRouletteAbwehrTaps);
+    cfgRouletteBeschwerdeChance = (int)luaCfgNum("roulette_beschwerde_chance", 0, 100, cfgRouletteBeschwerdeChance);
+    rouletteStakes[0] = (int)luaCfgNum("roulette_einsatz1", 1, 100000, rouletteStakes[0]);
+    rouletteStakes[1] = (int)luaCfgNum("roulette_einsatz2", 1, 100000, rouletteStakes[1]);
+    rouletteStakes[2] = (int)luaCfgNum("roulette_einsatz3", 1, 100000, rouletteStakes[2]);
     cfgPotatoMin = (int)luaCfgNum("kartoffel_min", 1, 200, cfgPotatoMin);
     cfgPotatoMax = (int)luaCfgNum("kartoffel_max", cfgPotatoMin, 200, cfgPotatoMax);
     if (cfgPotatoMax < cfgPotatoMin) cfgPotatoMax = cfgPotatoMin;
@@ -4675,11 +5335,16 @@ static void luaOpenScript(void) {
     luaReadCfg();
     weekTimeLeft = kWeekSeconds;
     goalTimeLeft = cfgGoalSeconds;
+    rouletteNextIn = cfgRouletteFirstAt;
     printf("lua script ready source=%s week=%.0f day=%.0f goal=%.0f hire=%d credit_limit=%d credit=%d syn_reward=%d\n",
            chunkName, (double)kWeekSeconds, (double)cfgDaySeconds,
            (double)cfgGoalSeconds, kCaregiverHireCost,
            cfgBankCreditLimit, cfgBankCreditEnabled ? 1 : 0, kSynRewardGeld);
     fflush(stdout);
+    printf("lua roulette interval=%.0f first=%.0f fine=%d ruf=%d aggr=%d raub=%d\n",
+           (double)cfgRouletteInterval, (double)cfgRouletteFirstAt,
+           cfgRouletteMeldeStrafe, cfgRouletteMeldeRuf,
+           cfgRouletteAggrSchwelle, cfgRouletteRaubProzent);
     luaEvent("boot", (int)kWeekSeconds, geld);
 }
 static void engineInit(void) {
@@ -4910,13 +5575,14 @@ static const char *kWalkerTip[5][3] = {
 static void walkerTalk(int wi) {
     if (wi < 0 || wi >= numWalkers) return;
     Walker *w = &walkers[wi];
-    const char *line = kWalkerTip[wi % 5][w->talkIdx % 3];
+    int talkLine = w->talkIdx % 3;
+    const char *line = kWalkerTip[wi % 5][talkLine];
     w->talkIdx++;
     showMsg(w->name, line, "DORFBEWOHNER - TIPP", "", 190, 220, 255, 3.5f, false);
     printf("walker talk name=%s line=%d\n", w->name, w->talkIdx);
     fflush(stdout);
     luaEvent("walker_talk", wi, w->talkIdx);
-    audioTone(0);
+    voicePlay(16 + wi * 3 + talkLine); // deutsche NPC-Stimme zu dieser Zeile (Clip 16..30)
 }
 
 static void updateTrafficWalkers(float dt, float elapsed) {
@@ -4948,8 +5614,8 @@ static void updateTrafficWalkers(float dt, float elapsed) {
             luaEvent("traffic_honk", i, (int)c->x);
         }
         c->x += (float)c->dir * c->speed * dt;
-        if (c->x > 40.0f) c->x = -40.0f;
-        if (c->x < -40.0f) c->x = 40.0f;
+        if (c->x > 54.0f) c->x = -54.0f;
+        if (c->x < -54.0f) c->x = 54.0f;
         poseTrafficCar(i);
         // Sanfte Kollision: Spieler bleibt aus der Karosserie heraus.
         float dx = playerX - c->x, dy = playerY - c->y;
@@ -4965,8 +5631,8 @@ static void updateTrafficWalkers(float dt, float elapsed) {
     for (int i = 0; i < numWalkers; i++) {
         Walker *w = &walkers[i];
         w->x += (float)w->dir * w->speed * dt;
-        if (w->x > 32.0f) { w->x = 32.0f; w->dir = -1; }
-        if (w->x < -32.0f) { w->x = -32.0f; w->dir = 1; }
+        if (w->x > 50.0f) { w->x = 50.0f; w->dir = -1; }
+        if (w->x < -50.0f) { w->x = -50.0f; w->dir = 1; }
         w->yaw = w->dir > 0 ? 0.0f : 3.14159265f;
         w->phase += dt * w->speed * 3.4f;
         poseFigure(&w->fig, w->x, w->y, w->yaw, sinf(w->phase) * 0.38f);
@@ -5149,8 +5815,8 @@ static void updateBulliDriving(float dt, uint32 buttons, uint32 pressed, float e
         bulliTank -= dt * (0.30f + sf * 0.055f);
         if (bulliTank < 0.0f) bulliTank = 0.0f;
     }
-    bulliX = clampf(bulliX, -38.0f, 38.0f);
-    bulliY = clampf(bulliY, -47.0f, 12.0f);
+    bulliX = clampf(bulliX, -56.0f, 56.0f);
+    bulliY = clampf(bulliY, -70.0f, 12.0f);
     for (int i = 0; i < numWallCols; i++) {
         const WallCol *wc = &wallCols[i];
         float cx = clampf(bulliX, wc->minX, wc->maxX);
@@ -5282,6 +5948,7 @@ static void updateGame(float dt, float elapsed) {
     updateCodebeutel(dt);
     updatePotatoAuto(dt);
     updatePhoneEvent(dt, elapsed);
+    updateRouletteEvent(dt, elapsed, pressed);
     // Reload runs down in the background while playing.
     if (reloading) {
         reloadTimer -= dt;
@@ -5297,6 +5964,7 @@ static void updateGame(float dt, float elapsed) {
     if (weaponSwingCd > 0.0f) weaponSwingCd -= dt;
     if (weaponSwingT > 0.0f) weaponSwingT -= dt;
     if (vmRecoilT > 0.0f) vmRecoilT -= dt;
+    if (vmMuzzleT > 0.0f) vmMuzzleT -= dt;
     if (bulliToggleGuard > 0) bulliToggleGuard--;
     if (drivingBulli) updateBulliDriving(dt, buttons, pressed, elapsed);
     // First person: right stick X and D-pad left/right turn the view,
@@ -5326,7 +5994,7 @@ static void updateGame(float dt, float elapsed) {
     if (len > 1.0f) { fwd /= len; strafe /= len; len = 1.0f; }
     // Papers and station channels bind the player: no walking meanwhile.
     if (paperChannelNpc >= 0 || tagesChannel >= 0 || potatoChannel
-        || comicActive) {
+        || comicActive || rouletteScuffleActive) {
         fwd = 0.0f; strafe = 0.0f; len = 0.0f;
     }
     {   // Onboarding-Stufe 1: erster Weg vom Startpunkt
@@ -5379,7 +6047,22 @@ static void updateGame(float dt, float elapsed) {
         if (swingAmp > 0.2f && stepPrevSin <= 0.0f && ss > 0.0f
             && elapsed - stepSfxAt >= 0.24f) {
             stepSfxAt = elapsed;
-            sfxPlay(5);
+            int stepKind = 5;
+            bool stepIndoor = playerX > -14.2f && playerX < 14.2f
+                           && playerY > -6.2f && playerY < 6.8f;
+            if (!stepIndoor) {
+                for (int bi = 0; bi < kNumVillageBuildings; bi++) {
+                    const VillageBuilding *vb = &kVillageBuildings[bi];
+                    if (vb->typ < 4 && fabsf(playerX - vb->x) < vb->w * 0.5f
+                        && fabsf(playerY - vb->y) < vb->d * 0.5f) { stepIndoor = true; break; }
+                }
+            }
+            if (stepIndoor) stepKind = SFX_STEP_IN;
+            else if (!((playerY > -35.4f && playerY < -28.6f)
+                       || (fabsf(playerX) < 2.2f && playerY > -32.0f && playerY < -13.0f)
+                       || (playerX > -26.0f && playerX < -14.0f && playerY > -14.0f && playerY < -7.0f)))
+                stepKind = 15; // Gras abseits von Strasse/Wegen: weichere Variante
+            sfxPlay(stepKind);
         }
         stepPrevSin = ss;
     } else {
@@ -5412,8 +6095,8 @@ static void updateGame(float dt, float elapsed) {
     // Village bounds: hall + grounds + village street south of the
     // gate. Building/fence walls (collision below) keep the player
     // out of interiors except through door gaps.
-    playerX = clampf(playerX, -38.0f, 38.0f);
-    playerY = clampf(playerY, -47.0f, 12.0f);
+    playerX = clampf(playerX, -56.0f, 56.0f);
+    playerY = clampf(playerY, -70.0f, 12.0f);
     // Walls block except at door gaps (circle vs AABB push-out).
     for (int i = 0; i < numWallCols; i++) {
         const WallCol *wc = &wallCols[i];
@@ -5454,9 +6137,18 @@ static void updateGame(float dt, float elapsed) {
         }
     }
 
+    // Roulette-Tisch: Naehe fuer Drehen/Melden/Wechseln (nur zu Fuss).
+    float rouletteDist = 1e9f;
+    bool rouletteNear = false;
+    if (rouletteActive && rouletteSpot >= 0 && !drivingBulli) {
+        float rdx = playerX - kRouletteX[rouletteSpot];
+        float rdy = playerY - kRouletteY[rouletteSpot];
+        rouletteDist = sqrtf(rdx * rdx + rdy * rdy);
+        rouletteNear = rouletteDist < 2.6f;
+    }
     // --- weapon rules: aim warning, shot result, disarm, litter ---
     aiming = equippedSlot == 3 && playerHasWeapon && paperChannelNpc < 0 && tagesChannel < 0
-          && !potatoChannel && !comicActive
+          && !potatoChannel && !comicActive && !rouletteScuffleActive
           && (buttons & (uint32)sk::PADR1);
     {
         float aimTgt = aiming ? 1.0f : 0.0f;
@@ -5481,7 +6173,7 @@ static void updateGame(float dt, float elapsed) {
         }
     }
     if (equippedSlot < 3 && !drivingBulli && paperChannelNpc < 0 && tagesChannel < 0
-        && (pressed & (uint32)sk::PADR1)) {
+        && !rouletteScuffleActive && (pressed & (uint32)sk::PADR1)) {
         meleeSwing();   // Faust/Messer/Schlaeger: R1-Tap = Schlag wie R2
     }
     // DREIECK: am Bulli einsteigen (Vorrang), sonst Upgrade an Werkbank/
@@ -5494,9 +6186,19 @@ static void updateGame(float dt, float elapsed) {
     }
     if (!drivingBulli && bulliToggleGuard == 0 && (pressed & (uint32)sk::PADTRIANGLE)
         && paperChannelNpc < 0 && tagesChannel < 0 && !potatoChannel
-        && !comicActive) {
+        && !comicActive && !rouletteScuffleActive) {
         float bdx = playerX - bulliX, bdy = playerY - bulliY;
-        if (bdx * bdx + bdy * bdy < 12.25f) {
+        if (rouletteNear && rouletteActive) {
+            rouletteStakeIdx = (rouletteStakeIdx + 1) % 3;
+            int stake = rouletteStakes[rouletteStakeIdx];
+            char l1[44];
+            snprintf(l1, sizeof(l1), "ROULETTE EINSATZ %d EUR", stake);
+            showMsg(l1, "AUF ROT/SCHWARZ/NULL - VIERECK=TYP",
+                    "KREUZ=DREHEN SELECT/L1=MELDEN", "",
+                    170, 230, 255, 3.0f, false);
+            printf("roulette stake cycled idx=%d stake=%d auf=%s\n",
+                   rouletteStakeIdx, stake, kRouletteBetName[rouletteBet]);
+        } else if (bdx * bdx + bdy * bdy < 12.25f) {
             drivingBulli = true;
             sfxPlay(12);
             bulliSpeed = 0.0f;
@@ -5532,7 +6234,7 @@ static void updateGame(float dt, float elapsed) {
         // Schuss nur mit gehaltenem R1 (Zielen) - nie aus Versehen, nie
         // waehrend eines Papier-/Stations-Kanals.
         if (paperChannelNpc >= 0 || tagesChannel >= 0 || potatoChannel
-            || comicActive) {
+            || comicActive || rouletteScuffleActive) {
             showMsg("KANAL LAEUFT", "R2 GESPERRT", "", "",
                     255, 200, 80, 1.6f, false);
         } else if (equippedSlot < 3) {
@@ -5551,6 +6253,10 @@ static void updateGame(float dt, float elapsed) {
         } else {
             playerAmmo = consumeRound(playerAmmo);
             vmRecoilT = 0.18f;   // Ego-Pistole tritt beim Schuss zurueck
+            vmMuzzleT = 0.07f;   // Muendungsblitz im Viewmodel
+            sfxPlay(SFX_SHOT);   // Schussknall aus der synthetisierten Bank
+            printf("shot fired ammo=%d sound=shot muzzle=1\n", playerAmmo);
+            fflush(stdout);
             int shotTarget = aiming ? aimTargetIdx : findAimTarget();
             ShotResult res = evaluateShot(shotTarget >= 0
                 ? npcs[shotTarget].kind : -1);
@@ -5625,7 +6331,7 @@ static void updateGame(float dt, float elapsed) {
                    npcs[paperChannelNpc].name, npcs[paperChannelNpc].paperProg);
             paperChannelNpc = -1;
         }
-    } else if (!drivingBulli && (pressed & (uint32)sk::PADCIRCLE) && nearResident >= 0
+    } else if (!drivingBulli && (pressed & (uint32)sk::PADCIRCLE) && nearResident >= 0 && !rouletteScuffleActive
                && tagesChannel < 0
                && npcs[nearResident].paperStatus != PAPER_DONE) {
         paperChannelNpc = nearResident;
@@ -5645,6 +6351,19 @@ static void updateGame(float dt, float elapsed) {
     // 1 Beschwerde zahlen, 2 Baumarkt-Werkzeug, 3 Besen, 4 Knoblauch,
     // 5 Muell, 6 Liefern, 7 Entwaffnen (halten). squareUsed sperrt den Rest.
     bool squareUsed = drivingBulli; // Fahren: VIERECK ist Bremse, keine Fuss-Aktionen
+    if (!squareUsed && rouletteNear && rouletteActive && !rouletteScuffleActive
+        && (pressed & (uint32)sk::PADSQUARE) && paperChannelNpc < 0
+        && tagesChannel < 0 && !potatoChannel && !comicActive) {
+        rouletteBet = (rouletteBet + 1) % 3;
+        squareUsed = true;
+        char l1[44];
+        snprintf(l1, sizeof(l1), "ROULETTE AUF %s", kRouletteBetName[rouletteBet]);
+        showMsg(l1, "EINSATZ MIT DREIECK WECHSELN",
+                "ROT/SCHWARZ 1:1 NULL 35:1", "KREUZ=DREHEN SELECT/L1=MELDEN",
+                170, 230, 255, 3.0f, false);
+        printf("roulette bet cycled bet=%s stake=%d\n",
+               kRouletteBetName[rouletteBet], rouletteStakes[rouletteStakeIdx]);
+    }
     if (!squareUsed && (pressed & (uint32)sk::PADSQUARE) && paperChannelNpc < 0
         && tagesChannel < 0) {
         float bdx = playerX - bulliX, bdy = playerY - bulliY;
@@ -5653,7 +6372,7 @@ static void updateGame(float dt, float elapsed) {
             squareUsed = true;
         }
     }
-    if ((pressed & (uint32)sk::PADSQUARE) && paperChannelNpc < 0
+    if (!squareUsed && (pressed & (uint32)sk::PADSQUARE) && paperChannelNpc < 0
         && tagesChannel < 0 && complaintCount > 0
         && nearResident == complaints[0].resIdx) {
         payComplaint();
@@ -5756,6 +6475,7 @@ static void updateGame(float dt, float elapsed) {
     // Theke waehlt SELECT stattdessen die Kaufwaffe (KREIS kauft).
     // Im Synagogen-Einsatz bleibt SELECT der Security-Ruf oben.
     if (!drivingBulli && !synActive && paperChannelNpc < 0 && tagesChannel < 0
+        && !rouletteScuffleActive && !(rouletteNear && rouletteActive)
         && (pressed & (uint32)sk::PADSELECT)) {
         float bx = playerX + 2.5f, by = playerY + 39.8f; // Baumarkt-Theke
         if (sqrtf(bx * bx + by * by) < 1.9f) {
@@ -5774,10 +6494,18 @@ static void updateGame(float dt, float elapsed) {
             cycleWeaponSlot();
         }
     }
+    // Roulette melden (SELECT am Tisch): Behoerde raeumt, Landkreis straft.
+    if (!drivingBulli && rouletteNear && rouletteActive && !rouletteScuffleActive
+        && !synActive && (pressed & (uint32)sk::PADSELECT) && paperChannelNpc < 0
+        && tagesChannel < 0 && !potatoChannel && !comicActive) {
+        rouletteReportTable();
+    }
     // L1: Beschwerde-Betreuer hat Vorrang, sonst Bewohner vor Ort.
     if (!drivingBulli && paperChannelNpc < 0 && tagesChannel < 0
-        && (pressed & (uint32)sk::PADL1)) {
-        if (complaintCount > 0) {
+        && !rouletteScuffleActive && (pressed & (uint32)sk::PADL1)) {
+        if (rouletteNear && rouletteActive && !potatoChannel && !comicActive) {
+            rouletteReportTable();
+        } else if (complaintCount > 0) {
             assignFromComplaint();
         } else if (nearResident >= 0 && npcs[nearResident].careGiverOf >= 0) {
             freeCaregiverOf(nearResident);
@@ -5805,7 +6533,7 @@ static void updateGame(float dt, float elapsed) {
         }
     }
     if (!drivingBulli && paperChannelNpc < 0 && tagesChannel < 0
-        && (pressed & (uint32)sk::PADL2)) {
+        && !rouletteScuffleActive && (pressed & (uint32)sk::PADL2)) {
         hireCaregiver(true);
         if (complaintCount > 0) {
             pendCount = 0;   // Einstellungs-Zeile nicht spaeter doppelt zeigen
@@ -5957,8 +6685,13 @@ static void updateGame(float dt, float elapsed) {
     bool crossUsed = false;
     if ((pressed & (uint32)sk::PADCROSS) && complaintCount > 0
                && nearResident == complaints[0].resIdx
-               && paperChannelNpc < 0 && tagesChannel < 0) {
+               && paperChannelNpc < 0 && tagesChannel < 0 && !rouletteScuffleActive) {
         answerComplaint();
+        crossUsed = true;
+    } else if (!drivingBulli && rouletteNear && rouletteActive && !rouletteScuffleActive
+               && (pressed & (uint32)sk::PADCROSS)
+               && paperChannelNpc < 0 && tagesChannel < 0 && !potatoChannel && !comicActive) {
+        rouletteSpinTable();
         crossUsed = true;
     } else if ((pressed & (uint32)sk::PADCROSS) && upgArmT > 0.0f
                && paperChannelNpc < 0 && tagesChannel < 0) {
@@ -5985,7 +6718,7 @@ static void updateGame(float dt, float elapsed) {
             if (d < bestD) { bestD = d; nearStation = si; }
         }
         if (!crossUsed && !drivingBulli && nearStation >= 0 && paperChannelNpc < 0
-            && tagesChannel < 0 && !potatoChannel && !comicActive
+            && tagesChannel < 0 && !potatoChannel && !comicActive && !rouletteScuffleActive
             && (pressed & (uint32)sk::PADCROSS)) {
             crossUsed = true; // dieser Druck gehoert der Station allein
             if (tagesDone[nearStation]) {
@@ -6022,7 +6755,7 @@ static void updateGame(float dt, float elapsed) {
         if (d < nearBuyDist) { nearBuyDist = d; nearBuyTyp = vb->typ; }
     }
     if (!crossUsed && !drivingBulli && paperChannelNpc < 0 && tagesChannel < 0
-        && (pressed & (uint32)sk::PADCROSS)) {
+        && !rouletteScuffleActive && (pressed & (uint32)sk::PADCROSS)) {
         if (nearBuyTyp >= 0) { villageBuy(nearBuyTyp, 0); crossUsed = true; } // KREUZ = Reinigung
         else if (nearVillageNpc >= 0) {
             villageTalk(npcs[nearVillageNpc].kind - NPC_BANK);
@@ -6188,7 +6921,12 @@ static void updateGame(float dt, float elapsed) {
         if (playerY < -16.0f) onboardVillage = true;
     }
     // Context hint (bottom line of the HUD text).
-    if (synActive) {
+    if (rouletteScuffleActive) {
+        snprintf(hintText, sizeof(hintText), "ABWEHR %d/%d %.1fs KREUZ/KREIS TAPPEN",
+                 rouletteScuffleTaps, cfgRouletteAbwehrTaps,
+                 rouletteScuffleT > 0.0f ? rouletteScuffleT : 0.0f);
+    }
+    else if (synActive) {
         float nd = 99.0f;
         for (int si = 0; si < 3; si++) {
             SynIntruder *s = &synIntruders[si];
@@ -6235,6 +6973,19 @@ static void updateGame(float dt, float elapsed) {
         char hb[56];
         snprintf(hb, sizeof(hb), "PFLICHT: KARTOFFELN KUECHE %d/%d",
                  potatoPeeled, potatoTotal);
+        strcpy(hintText, hb);
+    }
+    else if (rouletteNear && rouletteActive) {
+        snprintf(hintText, sizeof(hintText), "KREUZ=DREH %s %dEUR VIERECK=TYP SELECT=MELD",
+                 kRouletteBetName[rouletteBet], rouletteStakes[rouletteStakeIdx]);
+    }
+    else if (rouletteActive && rouletteSpot >= 0) {
+        float rdx = kRouletteX[rouletteSpot] - playerX;
+        float rdy = kRouletteY[rouletteSpot] - playerY;
+        char hb[56];
+        snprintf(hb, sizeof(hb), "ROULETTE %s %dM - HINLAUFEN",
+                 kRouletteName[rouletteSpot],
+                 (int)(sqrtf(rdx * rdx + rdy * rdy) + 0.5f));
         strcpy(hintText, hb);
     }
     else if (paperChannelNpc >= 0)
@@ -6478,7 +7229,8 @@ static void updateGame(float dt, float elapsed) {
         float fx = cosf(playerYaw), fy = sinf(playerYaw);
         float rx = -fy, ry = fx;
         if (playerWeaponCpu >= 0 && playerWeaponCpu < numCpuBoxes)
-            cpuBoxes[playerWeaponCpu].col = makeColor(55, 58, 66);
+            cpuBoxes[playerWeaponCpu].col = vmMuzzleT > 0.0f
+                ? makeColor(255, 214, 110) : makeColor(55, 58, 66);
         if (aiming) {
             poseWeaponBox(playerWeaponCpu,
                           playerX + fx * 0.75f + rx * 0.14f,
@@ -8137,6 +8889,11 @@ static void drawRadar(qword_t **q) {
     for (int i = 0; i < numTrafficCars; i++)
         radarDot(q, trafficCars[i].x, trafficCars[i].y, 5.0f, 255, 240, 170);
     radarDot(q, bulliX, bulliY, 7.0f, 40, 230, 230); // Heim-Bulli: tuerkis
+    if (rouletteActive && rouletteSpot >= 0) { // pulsierender Roulette-Punkt
+        float pulse = 0.5f + 0.5f * sinf(modalAnimT * 9.424778f);
+        radarDot(q, kRouletteX[rouletteSpot], kRouletteY[rouletteSpot],
+                 7.0f + pulse * 5.0f, 90, 255, 130);
+    }
     {   // Pulsierender Gold-Blip am aktuellen Ziel (tgtX/tgtY)
         float sx, sy;
         radarProjRaw(tgtX, tgtY, &sx, &sy);
@@ -8227,6 +8984,17 @@ static void drawHud(qword_t **q) {
             }
         }
     }
+    if (gameState == GS_PLAY && !pauseOpen && rouletteActive && !rouletteScuffleActive
+        && rouletteSpot >= 0
+        && !(msgCount > 0 && (msgTtl > 0.0f || msgModal || msgSticky))) {
+        float rdx = kRouletteX[rouletteSpot] - playerX;
+        float rdy = kRouletteY[rouletteSpot] - playerY;
+        snprintf(tbuf, sizeof(tbuf), "ROULETTE: %s %dM",
+                 kRouletteName[rouletteSpot],
+                 (int)(sqrtf(rdx * rdx + rdy * rdy) + 0.5f));
+        emitGlassPanel(q, 210.0f, 10.0f, 220.0f, 22.0f, 90, 255, 130);
+        drawUiTextFit(q, 218.0f, 13.0f, tbuf, 170, 255, 190, 204.0f, 1.0f);
+    }
     if (gameState == GS_PLAY && !pauseOpen) {
         int penSum = 0;
         for (int i = 0; i < penaltyCount; i++) penSum += penalties[i].amount;
@@ -8238,7 +9006,8 @@ static void drawHud(qword_t **q) {
         }
         bool potatoLine = potatoActive;
         bool extra = synActive || potatoLine || complaintCount > 0 || penSum > 0
-                  || mustHireCaregiver;
+                  || mustHireCaregiver
+                  || (rouletteActive && rouletteAggr > 0);
         float tlh = extra ? 114.0f : 97.0f;
         if (synActive && potatoLine) tlh = 131.0f;
         emitGlassPanel(q, 10.0f, 10.0f, 206.0f, tlh, 110, 200, 190);
@@ -8286,6 +9055,8 @@ static void drawHud(qword_t **q) {
                          potatoPeeled, potatoTotal, cfgPotatoLohnCent);
             } else if (complaintCount > 0) {
                 snprintf(tbuf, sizeof(tbuf), "Fehler offen %d", complaintCount);
+            } else if (rouletteActive && rouletteAggr > 0) {
+                snprintf(tbuf, sizeof(tbuf), "Roulette Aggr %d/100", rouletteAggr);
             } else if (mustHireCaregiver) {
                 snprintf(tbuf, sizeof(tbuf), "Pflicht: Betreuer L2");
             } else {
@@ -8340,6 +9111,12 @@ static void drawHud(qword_t **q) {
         }
         drawUiTextFit(q, barx + 46.0f, 43.0f, tbuf, 200, 220, 255, 70.0f, 0.8f);
     }
+    if (gameState == GS_PLAY && !pauseOpen && playerDirtyTimer > 0.0f) {
+        snprintf(tbuf, sizeof(tbuf), "BESCHMUTZT - DUSCHEN! %ds",
+                 (int)(playerDirtyTimer + 0.5f));
+        emitGlassPanel(q, 452.0f, 68.0f, 178.0f, 20.0f, 255, 110, 80);
+        drawUiTextFit(q, 460.0f, 71.0f, tbuf, 255, 170, 130, 162.0f, 0.85f);
+    }
     // Sprint-Ausdauer: kleiner Balken links, sobald sie fehlt/laeuft.
     if (gameState == GS_PLAY && !pauseOpen && (sprinting || stamina < 0.99f)) {
         float st = stamina < 0.0f ? 0.0f : (stamina > 1.0f ? 1.0f : stamina);
@@ -8349,6 +9126,24 @@ static void drawHud(qword_t **q) {
                            st > 0.35f ? 120 : 255, st > 0.35f ? 255 : 90,
                            st > 0.35f ? 140 : 60);
         drawUiText(q, 108.0f, 395.0f, "Sprint", 170, 230, 255, 0.75f);
+    }
+    if (gameState == GS_PLAY && !pauseOpen && rouletteScuffleActive) {
+        emitGlassPanel(q, 170.0f, 350.0f, 300.0f, 48.0f, 255, 110, 80);
+        float sw = uiTextWidth("ABWEHR! SCHNELL TAPPEN", 1.0f);
+        drawUiText(q, 320.0f - sw * 0.5f, 356.0f, "ABWEHR! SCHNELL TAPPEN",
+                   255, 170, 130, 1.0f);
+        char sbuf[44];
+        snprintf(sbuf, sizeof(sbuf), "KREUZ/KREIS %d/%d  %.1fs",
+                 rouletteScuffleTaps, cfgRouletteAbwehrTaps,
+                 rouletteScuffleT > 0.0f ? rouletteScuffleT : 0.0f);
+        float sw2 = uiTextWidth(sbuf, 0.9f);
+        drawUiText(q, 320.0f - sw2 * 0.5f, 372.0f, sbuf, 255, 240, 200, 0.9f);
+        emitScreenQuadA(q, 180.0f, 388.0f, 280.0f, 6.0f, 60, 66, 78, 180);
+        float tf = cfgRouletteAbwehrTaps > 0
+            ? (float)rouletteScuffleTaps / (float)cfgRouletteAbwehrTaps : 0.0f;
+        if (tf > 1.0f) tf = 1.0f;
+        if (tf > 0.0f)
+            emitScreenQuad(q, 180.0f, 388.0f, 280.0f * tf, 6.0f, 255, 140, 90);
     }
     // Kanal-Fortschrittsbalken (Station/Papiere), ueber der Pille.
     if (gameState == GS_PLAY && !pauseOpen && (tagesChannel >= 0 || paperChannelNpc >= 0 || potatoChannel)) {
@@ -8493,7 +9288,7 @@ static void drawHud(qword_t **q) {
                  upBettenLv, upTempoLv, upBotLv, upQualLv, peelerLv);
         drawUiTextFit(q, px2 + 16.0f, oy, tbuf, 170, 230, 255, pw2 - 32.0f, 1.0f);
         oy += 20.0f;
-        snprintf(tbuf, sizeof(tbuf), "Vorrat R%d E%d W%d S%d . Besen %s . Knoblauch %s",
+        snprintf(tbuf, sizeof(tbuf), "Inventar R%d E%d W%d S%d . Besen %s . Knoblauch %s",
                  stockReinigung, stockEssen, stockWerkzeug, stockSprit,
                  hasBroom ? "ja" : "nein", hasGarlic ? "ja" : "nein");
         drawUiTextFit(q, px2 + 16.0f, oy, tbuf, 190, 230, 170, pw2 - 32.0f, 1.0f);

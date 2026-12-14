@@ -51,6 +51,66 @@ const EVENT_FIRST_AT = 60;
 const EVENT_WINDOW_SECONDS = 40;
 const EVENT_GAP_SECONDS = 90;
 const EVENT_GAP_SPREAD = 60;
+// Illegales Roulette-Side-Event (Spiegel der PS2-Lua-CFG roulette_*):
+// alle 150 s (erster Tisch nach 90 s, nie ueber Steuer-Dialog oder offenem
+// Side-Event) in Kueche, Schlafraum oder WC/Duschen. Melden: Security
+// raeumt, aber Landkreis-Strafe 25 EUR + Ruf -8 + Beschwerde-Risiko.
+// Spielen: echtes europaeisches Roulette 0..36 (Rot/Schwarz 1:1, Null 35:1).
+// Gewinne heizen die Bewohner-Aggression an; ab 60 kommt die unbewaffnete
+// Abwehr (5 s schnell E tippen). Verloren: 35 % Raub + 45 s beschmutzt
+// (Duschen loescht sofort, Arbeit langsamer).
+const ROULETTE_CFG = {
+  intervallSek: 150,
+  ersterSek: 90,
+  zeitSek: 120,
+  meldeStrafe: 25,
+  meldeRuf: -8,
+  aggrSchwelle: 60,
+  raubProzent: 35,
+  beschmutztSek: 45,
+  abwehrTaps: 12,
+  abwehrSek: 5,
+  beschwerdeChance: 30
+};
+const ROULETTE_STAKES = [5, 10, 20];
+const ROULETTE_SPOTS = [
+  { id: 'kueche', label: 'Küche', x: 8.5, z: -5.2, propX: 8.5, propZ: -4.25 },
+  { id: 'schlafraum', label: 'Schlafraum', x: -8.5, z: -4.5, propX: -8.5, propZ: -4.5 },
+  { id: 'wc', label: 'WC/Duschen', x: 10, z: -0.5, propX: 10, propZ: -0.5 }
+];
+function rouletteColorOf(num) {
+  const n = Math.floor(Number(num) || 0);
+  if (n <= 0) return 'gruen';
+  const red = [1, 3, 5, 7, 9, 12, 14, 16, 18, 19, 21, 23, 25, 27, 30, 32, 34, 36];
+  return red.includes(n) ? 'rot' : 'schwarz';
+}
+function rouletteReturnTotal(bet, stake, winNum) {
+  const s = Math.max(0, Math.floor(Number(stake) || 0));
+  if (s <= 0) return 0;
+  const col = rouletteColorOf(winNum);
+  if (bet === 'null') return col === 'gruen' ? s * 36 : 0;
+  if (bet === 'rot') return col === 'rot' ? s * 2 : 0;
+  return col === 'schwarz' ? s * 2 : 0;
+}
+function rouletteAggrGain(stake, netWin) {
+  const s = Number(stake) || 0;
+  const net = Number(netWin) || 0;
+  if (s <= 0 || net <= 0) return 0;
+  return Math.min(45, Math.max(5, 10 + Math.floor(net / 2)));
+}
+function rouletteRobberyAmount(geldNow, percent) {
+  const g = Math.max(0, Math.floor(Number(geldNow) || 0));
+  const p = Math.max(0, Math.min(100, Number(percent) || 0));
+  return Math.min(g, Math.floor((g * p) / 100));
+}
+function rouletteDirtyAfterShower(timer, distToShower) {
+  const tt = Math.max(0, Number(timer) || 0);
+  if (tt <= 0) return 0;
+  return distToShower < 2.7 ? 0 : tt;
+}
+function rouletteBetLabel(bet) {
+  return bet === 'schwarz' ? 'Schwarz' : bet === 'null' ? 'Null' : 'Rot';
+}
 function complaintErrIn(first) {
   return first
     ? ERR_FIRST_SECONDS + Math.random() * ERR_FIRST_SPREAD
@@ -126,7 +186,8 @@ function defaultState() {
     schlaeger: false,
     pistole: false,
     ammo: 0,
-    weaponSlot: 0
+    weaponSlot: 0,
+    playerDirtyTimer: 0
   };
 }
 
@@ -157,6 +218,7 @@ function loadState() {
   S.hygiene = Math.min(S.hygiene, S.maxHygiene);
   S.zufrieden = Math.max(0, Math.min(100, S.zufrieden));
   S.ruf = Math.max(0, Math.min(100, Math.round(S.ruf ?? 70)));
+  S.playerDirtyTimer = Math.max(0, Math.min(3600, Number(S.playerDirtyTimer) || 0));
   if (!Array.isArray(S.penalties)) S.penalties = [];
   if (!Array.isArray(S.taxPapers)) S.taxPapers = [];
   if (!S.skills || typeof S.skills !== 'object') S.skills = {};
@@ -1219,7 +1281,11 @@ function updateHUD() {
   let label = 'Aktion';
   let hint = 'E / Tippen';
   let cls = '';
-  if (comicActive) {
+  if (roulette.scuffle) {
+    label = 'Abwehr!';
+    hint = `${roulette.scuffle.taps}/${roulette.scuffle.need} – E tippen!`;
+    cls = 'ready';
+  } else if (comicActive) {
     label = 'Codebeutel …';
     hint = 'kurz warten';
     cls = 'waiting';
@@ -1227,6 +1293,10 @@ function updateHUD() {
     label = 'Kartoffeln schälen …';
     hint = `${S.potatoPeeled}/${S.potatoTotal} · ${Math.round(potatoProg * 100)}%`;
     cls = 'waiting';
+  } else if (rouletteNearTable() && !paperChannel && !channel) {
+    label = 'Roulette';
+    hint = `${rouletteBetLabel(roulette.bet)} ${eur(rouletteStake())} – E = drehen`;
+    cls = 'ready';
   } else if (paperChannel) {
     label = 'Papiere läuft …';
     hint = `${paperChannel.entry.name} ${Math.round(paperChannel.entry.prog)}%`;
@@ -1273,6 +1343,8 @@ function updateHUD() {
     if (lvlEl) setText(lvlEl, `lvl-${u.id}`, maxed ? '' : `Stufe ${lvl + 1}`);
   }
   renderWeaponBar();
+  renderRoulettePanel();
+  renderRouletteBadge();
 }
 // Resident flow and task channel
 function distTo(obj, x, z) {
@@ -1327,6 +1399,13 @@ function makePeopleStinky(n) {
 function stinkyObjective() {
   const base = currentObjective();
   const n = countStinky();
+  const dirtyPrefix = S.playerDirtyTimer > 0
+    ? `Beschmutzt! Duschen (${Math.ceil(S.playerDirtyTimer)}s) – Arbeit langsamer. `
+    : '';
+  const rSpot = rouletteSpot();
+  const roulettePrefix = roulette.active && rSpot
+    ? `Illegales Roulette ${rSpot.label} (${Math.round(rouletteSpotDist())} m) – melden oder spielen. `
+    : '';
   const taxPrefix = (S.eisencodeActive && synActive)
     ? `Herr Eisencode: ${fmtWeekSecs(S.eisencodeLeft)} – Eindringlinge ohne Gewalt vertreiben (Besen + Knoblauch, E halten). `
     : S.potatoActive
@@ -1339,7 +1418,7 @@ function stinkyObjective() {
   const body = n > 0
     ? `Es stinkt! ${n} Bewohner an der Dusche mit dem Gartenschlauch abspritzen (E). ${base}`
     : base;
-  return taxPrefix + body;
+  return dirtyPrefix + roulettePrefix + taxPrefix + body;
 }
 
 function tryHoseClean() {
@@ -1360,9 +1439,12 @@ function tryHoseClean() {
 }
 
 function channelSpeedFactor(by) {
-  if (by === 'helper') return 1 + S.helperLvl * 0.6;
-  if (by === 'robot') return 1.6 + S.robotLvl * 0.8;
-  return 1;
+  let factor = 1;
+  if (by === 'helper') factor = 1 + S.helperLvl * 0.6;
+  else if (by === 'robot') factor = 1.6 + S.robotLvl * 0.8;
+  // Beschmutzt arbeitet der Spieler deutlich langsamer (bis Duschen).
+  if (by === 'player' && S.playerDirtyTimer > 0) factor *= 0.6;
+  return factor;
 }
 
 function tryStartChannel(by, actor, silent = false) {
@@ -1385,6 +1467,8 @@ function tryStartChannel(by, actor, silent = false) {
 }
 
 function playerInteract() {
+  if (rouletteScuffleTapOnInteract()) return;
+  if (rouletteNearTable() && !paperChannel && !channel && !potatoPeeling && !comicActive) { rouletteSpin(); return; }
   if (paperChannel) {
     paperChannel = null;
     toast('Papierarbeit abgebrochen.', 'bad');
@@ -2417,6 +2501,396 @@ function buildShop() {
   }
 }
 
+// Illegales Roulette: 3D-Tisch, Panel, Melden/Spielen, Abwehr, Dreck.
+// Das Panel wird erst bei Bedarf erzeugt (keine HTML-Aenderung noetig).
+const roulette = {
+  active: false,
+  spotIdx: -1,
+  nextAt: ROULETTE_CFG.ersterSek,
+  activeUntil: 0,
+  aggr: 0,
+  bet: 'rot',
+  stakeIdx: 1,
+  scuffle: null,
+  lastResult: ''
+};
+const rouletteProp = new THREE.Group();
+box(rouletteProp, 1.7, 1.0, 1.1, 0x136b36, 0, 0.5, 0);
+cyl(rouletteProp, 0.38, 0.44, 0.16, 0xc9a227, 0, 1.08, 0);
+const rouletteMarker = new THREE.Mesh(
+  new THREE.RingGeometry(0.55, 0.74, 32),
+  new THREE.MeshBasicMaterial({ color: 0x7dff9a, transparent: true, opacity: 0.9, side: THREE.DoubleSide })
+);
+rouletteMarker.rotation.x = -Math.PI / 2;
+rouletteMarker.position.y = 1.55;
+rouletteProp.add(rouletteMarker);
+rouletteProp.visible = false;
+scene.add(rouletteProp);
+if (new URLSearchParams(window.location.search).has('rouletteNow')) {
+  roulette.nextAt = 1.5;
+}
+function rouletteSpot() {
+  return roulette.spotIdx >= 0 ? ROULETTE_SPOTS[roulette.spotIdx] : null;
+}
+function rouletteSpotDist() {
+  const s = rouletteSpot();
+  return s ? distTo(player, s.x, s.z) : 0;
+}
+function rouletteNearTable() {
+  return roulette.active && !roulette.scuffle && rouletteSpotDist() <= 2.8;
+}
+function rouletteStake() {
+  return ROULETTE_STAKES[roulette.stakeIdx] || ROULETTE_STAKES[1];
+}
+function rouletteCycleBet() {
+  if (!roulette.active || roulette.scuffle) return;
+  const bets = ['rot', 'schwarz', 'null'];
+  roulette.bet = bets[(bets.indexOf(roulette.bet) + 1) % bets.length];
+  playTone('click');
+  roulettePanelSig = '';
+  renderRoulettePanel();
+}
+function rouletteCycleStake() {
+  if (!roulette.active || roulette.scuffle) return;
+  roulette.stakeIdx = (roulette.stakeIdx + 1) % ROULETTE_STAKES.length;
+  playTone('click');
+  roulettePanelSig = '';
+  renderRoulettePanel();
+}
+function rouletteEndTable() {
+  roulette.active = false;
+  roulette.spotIdx = -1;
+  roulette.scuffle = null;
+  roulette.aggr = 0;
+  roulette.activeUntil = 0;
+  rouletteProp.visible = false;
+  roulette.nextAt = elapsedGlobal + ROULETTE_CFG.intervallSek;
+  roulettePanelSig = '';
+  renderRoulettePanel();
+}
+function rouletteTrigger() {
+  const idx = Math.floor(Math.random() * ROULETTE_SPOTS.length);
+  const spot = ROULETTE_SPOTS[idx];
+  roulette.active = true;
+  roulette.spotIdx = idx;
+  roulette.aggr = 0;
+  roulette.scuffle = null;
+  roulette.activeUntil = elapsedGlobal + ROULETTE_CFG.zeitSek;
+  roulette.lastResult = '';
+  rouletteProp.position.set(spot.propX, FLOOR_Y, spot.propZ);
+  rouletteProp.visible = true;
+  const dist = Math.round(distTo(player, spot.x, spot.z));
+  toast(`Illegales Roulette: ${spot.label} (${dist} m). Hingehen – melden oder spielen!`, 'bad');
+  playTone('bad');
+  console.log(`[roulette] triggered spot=${idx} name=${spot.id} dist=${dist}`);
+  roulettePanelSig = '';
+  renderRoulettePanel();
+  updateHUD();
+}
+function rouletteReport() {
+  if (!roulette.active || roulette.scuffle) return;
+  if (!rouletteNearTable()) {
+    toast('Geh zum Roulette-Tisch, um zu melden oder zu spielen.', 'bad');
+    playTone('bad');
+    return;
+  }
+  const spot = rouletteSpot();
+  const fine = ROULETTE_CFG.meldeStrafe;
+  let booked = 0;
+  if (S.geld >= fine) {
+    S.geld -= fine;
+  } else {
+    booked = fine - S.geld;
+    if (!Array.isArray(S.penalties)) S.penalties = [];
+    S.penalties.push({ name: 'Landkreis-Strafe', amount: booked, kind: 'roulette' });
+    S.geld = 0;
+  }
+  S.ruf = Math.max(0, Math.min(100, S.ruf + ROULETTE_CFG.meldeRuf));
+  let complaintMade = false;
+  if (Math.random() * 100 < ROULETTE_CFG.beschwerdeChance && taxResidents.length) {
+    const entry = taxResidents.find((e) => e && typeof e.name === 'string');
+    if (entry && !complaints.some((c) => c.entry === entry)) {
+      complaints.push({ entry, name: entry.name, anzeige: false });
+      entry.complaints = (entry.complaints || 0) + 1;
+      complaintMade = true;
+    }
+  }
+  playTone('bad');
+  toast(
+    `Security hat den Tisch geräumt. Der Landkreis straft dich: −${eur(fine)}, Ruf ${ROULETTE_CFG.meldeRuf}.`
+    + (complaintMade ? ' Ein Bewohner beschwert sich zusätzlich!' : '')
+    + (booked > 0 ? ` Fehlende ${eur(booked)} stehen als Strafe im Steuer-Panel.` : ''),
+    'gold'
+  );
+  console.log(`[roulette] reported spot=${spot ? spot.id : '?'} fine=${fine} ruf_delta=${ROULETTE_CFG.meldeRuf} complaint=${complaintMade ? 1 : 0} geld=${S.geld} ruf=${S.ruf}`);
+  rouletteEndTable();
+  saveState();
+  updateHUD();
+}
+function rouletteSpin(forcedNum) {
+  if (!roulette.active || roulette.scuffle) return false;
+  if (!rouletteNearTable()) {
+    toast('Geh zum Roulette-Tisch, um zu spielen.', 'bad');
+    playTone('bad');
+    return false;
+  }
+  if (channel || paperChannel || potatoPeeling || comicActive) {
+    toast('Gerade gebunden – erst die Aufgabe fertig machen.', 'bad');
+    return false;
+  }
+  const stake = rouletteStake();
+  const bet = roulette.bet;
+  if (S.geld < stake) {
+    toast(`Geld fehlt für den Einsatz (${eur(stake)}).`, 'bad');
+    playTone('bad');
+    return false;
+  }
+  S.geld -= stake;
+  const num = typeof forcedNum === 'number'
+    ? ((Math.floor(forcedNum) % 37) + 37) % 37
+    : Math.floor(Math.random() * 37);
+  const col = rouletteColorOf(num);
+  const ret = rouletteReturnTotal(bet, stake, num);
+  const net = ret - stake;
+  if (ret > 0) S.geld += ret;
+  if (net > 0) {
+    roulette.aggr = Math.max(0, Math.min(100, roulette.aggr + rouletteAggrGain(stake, net)));
+  }
+  const colName = col === 'gruen' ? 'Grün' : col === 'rot' ? 'Rot' : 'Schwarz';
+  const betName = rouletteBetLabel(bet);
+  roulette.lastResult = `${num} ${colName} – Einsatz ${eur(stake)} auf ${betName}: ${net > 0 ? '+' : ''}${eur(net)} · Aggression ${roulette.aggr}/${ROULETTE_CFG.aggrSchwelle}`;
+  toast(roulette.lastResult, net > 0 ? 'gold' : 'bad');
+  if (net > 0) {
+    spawnFloater(`+${eur(net)}`, 'pos');
+    playTone('coin');
+  } else {
+    spawnFloater(`−${eur(stake)}`, 'neg');
+    playTone('bad');
+  }
+  console.log(`[roulette] spin bet=${bet} stake=${stake} num=${num} color=${col} return=${ret} net=${net} aggr=${roulette.aggr} geld=${S.geld}`);
+  if (net > 0 && roulette.aggr >= ROULETTE_CFG.aggrSchwelle) {
+    roulette.scuffle = { taps: 0, need: ROULETTE_CFG.abwehrTaps, endsAt: elapsedGlobal + ROULETTE_CFG.abwehrSek };
+    roulette.lastResult += ` · Bewohner wütend! Abwehr: schnell E tippen (${ROULETTE_CFG.abwehrTaps}× in ${ROULETTE_CFG.abwehrSek}s, keine Waffe).`;
+    toast('Abwehr! Schnell E tippen – ohne Waffe!', 'bad');
+    playTone('bad');
+    console.log(`[roulette] scuffle start aggr=${roulette.aggr} need=${ROULETTE_CFG.abwehrTaps}`);
+  }
+  roulettePanelSig = '';
+  renderRoulettePanel();
+  saveState();
+  updateHUD();
+  return true;
+}
+function rouletteScuffleTap() {
+  if (!roulette.scuffle) return false;
+  roulette.scuffle.taps += 1;
+  playTone('click');
+  roulettePanelSig = '';
+  renderRoulettePanel();
+  return true;
+}
+function rouletteScuffleTapOnInteract() {
+  return rouletteScuffleTap();
+}
+function rouletteResolveScuffle() {
+  const sc = roulette.scuffle;
+  if (!sc) return;
+  const taps = sc.taps;
+  const need = sc.need;
+  roulette.scuffle = null;
+  if (taps >= need) {
+    roulette.aggr = 0;
+    roulette.lastResult = 'Abwehr geschafft – Gewinn bleibt! Weiter spielen oder gehen.';
+    toast(roulette.lastResult, 'ok');
+    playTone('ok');
+    console.log(`[roulette] scuffle won taps=${taps} need=${need} geld=${S.geld}`);
+    roulettePanelSig = '';
+    renderRoulettePanel();
+    saveState();
+    updateHUD();
+    return;
+  }
+  const robbed = rouletteRobberyAmount(S.geld, ROULETTE_CFG.raubProzent);
+  S.geld -= robbed;
+  S.playerDirtyTimer = ROULETTE_CFG.beschmutztSek;
+  S.ruf = Math.max(0, Math.min(100, S.ruf - 6));
+  const spot = rouletteSpot();
+  toast(`Beraubt und beschmutzt! −${eur(robbed)}, Ruf −6. Duschen machen sauber (Arbeit langsamer).`, 'bad');
+  playTone('bad');
+  console.log(`[roulette] scuffle lost spot=${spot ? spot.id : '?'} taps=${taps} need=${need} robbed=${robbed} dirty=${ROULETTE_CFG.beschmutztSek} geld=${S.geld} ruf=${S.ruf}`);
+  rouletteEndTable();
+  saveState();
+  updateHUD();
+}
+function updateRoulette(dt) {
+  if (S.playerDirtyTimer > 0) {
+    const before = S.playerDirtyTimer;
+    const d = distTo(player, STATIONS.shower.x, STATIONS.shower.z);
+    S.playerDirtyTimer = rouletteDirtyAfterShower(S.playerDirtyTimer, d);
+    if (S.playerDirtyTimer <= 0 && before > 0) {
+      toast('Sauber geduscht – Beschmutzung weg.', 'ok');
+      spawnFloater('Sauber!', 'pos');
+      playTone('ok');
+      console.log(`[roulette] dirty shower_cleared before=${before}`);
+      saveState();
+    } else {
+      S.playerDirtyTimer = Math.max(0, S.playerDirtyTimer - dt);
+      if (S.playerDirtyTimer === 0) console.log('[roulette] dirty expired by time');
+    }
+  }
+  if (roulette.active) {
+    rouletteMarker.rotation.z += dt * 2.4;
+    rouletteMarker.position.y = 1.55 + Math.sin(elapsedGlobal * 4) * 0.12;
+    if (roulette.scuffle) {
+      if (elapsedGlobal >= roulette.scuffle.endsAt) rouletteResolveScuffle();
+    } else if (elapsedGlobal >= roulette.activeUntil) {
+      const spot = rouletteSpot();
+      console.log(`[roulette] timeout spot=${spot ? spot.id : '?'} table cleared`);
+      rouletteEndTable();
+      toast('Die Roulette-Runde hat den Tisch abgebaut.');
+    }
+    return;
+  }
+  if (elapsedGlobal >= roulette.nextAt) {
+    if (elapsedGlobal < ROULETTE_CFG.ersterSek || taxDialogOpen || eventState.def || channel || paperChannel || potatoPeeling || comicActive) {
+      roulette.nextAt = elapsedGlobal + 5;
+      return;
+    }
+    rouletteTrigger();
+  }
+}
+let roulettePanelEl = null;
+let roulettePanelSig = '';
+function rouletteButton(text, onTap, active = false) {
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.textContent = text;
+  b.style.cssText = 'font:inherit;font-weight:700;padding:8px 10px;border-radius:8px;border:2px solid #10231a;background:'
+    + (active ? '#ffd166' : '#f3f0e6') + ';color:#1d2b20;cursor:pointer;';
+  b.addEventListener('pointerdown', (e) => { e.preventDefault(); onTap(); });
+  return b;
+}
+function ensureRoulettePanel() {
+  if (roulettePanelEl) return roulettePanelEl;
+  const el = document.createElement('section');
+  el.id = 'roulettePanel';
+  el.setAttribute('aria-live', 'assertive');
+  el.style.cssText = 'position:fixed;z-index:40;left:50%;transform:translateX(-50%);bottom:calc(150px + env(safe-area-inset-bottom));width:min(540px,calc(100vw - 20px));background:rgba(20,42,30,0.92);border:1px solid rgba(125,255,154,0.45);border-top:5px solid #2fae5f;color:#f3f0e6;padding:10px 12px 12px;box-shadow:0 8px 28px rgba(0,0,0,0.45);';
+  el.style.display = 'none';
+  document.body.appendChild(el);
+  roulettePanelEl = el;
+  return el;
+}
+function renderRoulettePanel() {
+  const panel = ensureRoulettePanel();
+  const timeLeft = roulette.scuffle ? Math.max(0, roulette.scuffle.endsAt - elapsedGlobal) : 0;
+  const sig = [
+    roulette.active ? 1 : 0, roulette.spotIdx, Math.round(rouletteSpotDist()),
+    roulette.bet, roulette.stakeIdx, roulette.aggr,
+    roulette.scuffle ? roulette.scuffle.taps : -1, Math.ceil(timeLeft * 5),
+    Math.ceil(S.playerDirtyTimer || 0), roulette.lastResult
+  ].join('|');
+  if (sig === roulettePanelSig) return;
+  roulettePanelSig = sig;
+  if (!roulette.active) {
+    panel.style.display = 'none';
+    panel.innerHTML = '';
+    return;
+  }
+  panel.style.display = '';
+  panel.innerHTML = '';
+  const spot = rouletteSpot();
+  const title = document.createElement('h2');
+  title.style.cssText = 'margin:2px 0 6px;font-size:18px;line-height:1.15;';
+  title.textContent = `Illegales Roulette – ${spot ? spot.label : '?'} (${Math.round(rouletteSpotDist())} m)`;
+  panel.appendChild(title);
+  const result = document.createElement('p');
+  result.style.cssText = 'margin:0 0 6px;font-size:13px;color:#cfe8d4;';
+  result.textContent = roulette.lastResult
+    || 'Security kann den Tisch räumen (Melden) – oder spiel mit. Gewinne machen die Bewohner wütend!';
+  panel.appendChild(result);
+  const rules = document.createElement('p');
+  rules.style.cssText = 'margin:0 0 6px;font-size:12px;color:#9db8a6;';
+  rules.textContent = 'Rot/Schwarz 1:1 (18/37 ≈ 48,65 %) · Null 35:1 (1/37 ≈ 2,70 %). Einsatz wird abgezogen, Auszahlung ×2 bzw. ×36.';
+  panel.appendChild(rules);
+  const aggrText = document.createElement('div');
+  aggrText.style.cssText = 'font-size:12px;font-weight:700;color:' + (roulette.aggr >= ROULETTE_CFG.aggrSchwelle ? '#ff9d8a' : '#ffd166') + ';';
+  aggrText.textContent = `Aggression ${roulette.aggr}/${ROULETTE_CFG.aggrSchwelle}`;
+  panel.appendChild(aggrText);
+  const aggrWrap = document.createElement('div');
+  aggrWrap.style.cssText = 'height:8px;background:rgba(0,0,0,0.45);border-radius:99px;overflow:hidden;margin:3px 0 8px;';
+  const aggrBar = document.createElement('div');
+  aggrBar.style.cssText = 'height:100%;background:#e4572e;width:' + Math.max(0, Math.min(100, roulette.aggr)) + '%;';
+  aggrWrap.appendChild(aggrBar);
+  panel.appendChild(aggrWrap);
+  if (roulette.scuffle) {
+    const scText = document.createElement('p');
+    scText.style.cssText = 'margin:0 0 8px;font-size:14px;font-weight:800;color:#ffb59d;';
+    scText.textContent = `ABWEHR! Schnell E oder Button tippen: ${roulette.scuffle.taps}/${roulette.scuffle.need} in ${timeLeft.toFixed(1)}s – keine Waffe!`;
+    panel.appendChild(scText);
+    const tapBtn = rouletteButton('Abwehr-Tap', () => rouletteScuffleTap(), true);
+    tapBtn.style.width = '100%';
+    panel.appendChild(tapBtn);
+    return;
+  }
+  const betRow = document.createElement('div');
+  betRow.style.cssText = 'display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:6px;';
+  const betLabel = document.createElement('span');
+  betLabel.textContent = 'Farbe (R):';
+  betRow.appendChild(betLabel);
+  for (const b of ['rot', 'schwarz', 'null']) {
+    betRow.appendChild(rouletteButton(
+      b === 'null' ? 'Null 35:1' : rouletteBetLabel(b),
+      () => { roulette.bet = b; playTone('click'); roulettePanelSig = ''; renderRoulettePanel(); },
+      roulette.bet === b
+    ));
+  }
+  panel.appendChild(betRow);
+  const stakeRow = document.createElement('div');
+  stakeRow.style.cssText = 'display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:8px;';
+  const stakeLabel = document.createElement('span');
+  stakeLabel.textContent = 'Einsatz (Q):';
+  stakeRow.appendChild(stakeLabel);
+  ROULETTE_STAKES.forEach((s, i) => {
+    stakeRow.appendChild(rouletteButton(eur(s), () => {
+      roulette.stakeIdx = i; playTone('click'); roulettePanelSig = ''; renderRoulettePanel();
+    }, roulette.stakeIdx === i));
+  });
+  panel.appendChild(stakeRow);
+  const actRow = document.createElement('div');
+  actRow.style.cssText = 'display:flex;gap:6px;flex-wrap:wrap;';
+  const spinBtn = rouletteButton('Drehen (E am Tisch)', () => rouletteSpin(), true);
+  const reportBtn = rouletteButton('Melden (Security)', () => rouletteReport());
+  actRow.appendChild(spinBtn);
+  actRow.appendChild(reportBtn);
+  panel.appendChild(actRow);
+  const hint = document.createElement('p');
+  hint.style.cssText = 'margin:8px 0 0;font-size:12px;color:#9db8a6;';
+  hint.textContent = `Melden kostet ${eur(ROULETTE_CFG.meldeStrafe)} Strafe und Ruf ${ROULETTE_CFG.meldeRuf} (Landkreis) – Beschwerde möglich.`;
+  panel.appendChild(hint);
+}
+let rouletteBadgeEl = null;
+let rouletteBadgeSig = '';
+function renderRouletteBadge() {
+  if (!rouletteBadgeEl) {
+    const el = document.createElement('div');
+    el.id = 'rouletteBadge';
+    el.style.cssText = 'position:fixed;z-index:40;left:50%;transform:translateX(-50%);top:86px;background:rgba(92,32,18,0.92);border:1px solid rgba(255,157,120,0.6);color:#ffd9c9;padding:5px 12px;border-radius:99px;font-size:13px;font-weight:800;display:none;';
+    document.body.appendChild(el);
+    rouletteBadgeEl = el;
+  }
+  const secs = Math.ceil(S.playerDirtyTimer || 0);
+  const sig = String(secs);
+  if (sig === rouletteBadgeSig) return;
+  rouletteBadgeSig = sig;
+  if (secs > 0) {
+    rouletteBadgeEl.style.display = '';
+    rouletteBadgeEl.textContent = `Beschmutzt! Duschen (${secs}s) – Arbeit langsamer.`;
+  } else {
+    rouletteBadgeEl.style.display = 'none';
+  }
+}
+
 // Side events: both choices always have a downside.
 let elapsedGlobal = 0;
 const eventState = { nextAt: EVENT_FIRST_AT, def: null, timeLeft: 0, lastId: '' };
@@ -2767,6 +3241,10 @@ window.addEventListener('keydown', (e) => {
   if (e.code.startsWith('Arrow')) e.preventDefault();
   keys.add(e.code);
   if (e.code === 'KeyE' && !e.repeat) playerInteract();
+  if (!e.repeat && roulette.active && !roulette.scuffle && rouletteNearTable()) {
+    if (e.code === 'KeyQ') rouletteCycleStake();
+    else if (e.code === 'KeyR') rouletteCycleBet();
+  }
   if (!e.repeat && ['Digit1', 'Digit2', 'Digit3', 'Digit4'].includes(e.code)) {
     selectWeaponSlot(Number(e.code.slice(-1)) - 1);
   }
@@ -3060,6 +3538,7 @@ function animate() {
   updateSynagogueEventW(dt);
   updateCodebeutelW(dt);
   updateEvents(dt);
+  updateRoulette(dt);
   updateGoalTimer(dt);
   if (anyStinky()) {
     stinkAcc += dt * 0.5;
@@ -3153,6 +3632,32 @@ window.__asylTax = {
   giveMoney: (n) => { S.geld += n; updateHUD(); },
   panels: () => ({ ...panelState }),
   simulateReturn: (secs) => { grantReturnYield(secs); return { geld: S.geld, essen: S.essen, hygiene: S.hygiene }; }
+};
+window.__asylRoulette = {
+  cfg: ROULETTE_CFG,
+  stakes: ROULETTE_STAKES,
+  spots: ROULETTE_SPOTS,
+  snapshot: () => ({
+    active: roulette.active,
+    spot: roulette.spotIdx,
+    spotName: rouletteSpot() ? rouletteSpot().label : '',
+    aggr: roulette.aggr,
+    bet: roulette.bet,
+    stake: rouletteStake(),
+    scuffle: !!roulette.scuffle,
+    taps: roulette.scuffle ? roulette.scuffle.taps : 0,
+    need: roulette.scuffle ? roulette.scuffle.need : ROULETTE_CFG.abwehrTaps,
+    dirty: Math.ceil(S.playerDirtyTimer || 0),
+    geld: S.geld,
+    ruf: S.ruf,
+    complaints: complaints.length
+  }),
+  triggerNow: () => { if (!roulette.active) rouletteTrigger(); return roulette.active; },
+  spin: (forcedNum) => rouletteSpin(forcedNum),
+  report: () => { rouletteReport(); return true; },
+  tap: () => rouletteScuffleTapOnInteract(),
+  cycleBet: () => { rouletteCycleBet(); return roulette.bet; },
+  cycleStake: () => { rouletteCycleStake(); return rouletteStake(); }
 };
 updateHUD();
 saveState();
