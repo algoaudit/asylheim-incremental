@@ -38,6 +38,7 @@
 #include "voice_pcm.h" // Deutsche Sprachbank: 43 Clips (Missionen, Story, NPCs), 8-Bit-Packung // Telefon-Sprache PCM 22050/16/1 (audio_src/erzeuge_sprache.sh)
 #include "wandbild_embedded.h" // Wandbild armenisch 1024x256 (tools/gen_wandbild.py)
 #include "font_embedded.h" // Anti-Aliased-Schrift 256x128, proportional (tools/gen_ps2_font.py)
+#include "gta_memcard_save.h" // GTA-MEMCARD-SAVE HOOK: MC0-Spielstand (ASYL v2) + RAM-Rueckfall
 
 // Engine-Schicht (diese Runde): direkter PS2SDK-Pad-Weg, Audio ueber
 // audsrv und Lua-Skripte von der Disc. harte Spiellogik bleibt C++.
@@ -4649,6 +4650,191 @@ static void loadCheckpoint() {
     fflush(stdout);
 }
 
+// GTA-MEMCARD-SAVE HOOK: CheckpointState <-> AsylSaveV2 (gta_memcard_save.h).
+// Die Felder kommen aus denselben Quellen wie saveCheckpoint() oben;
+// loadCheckpoint() bleibt die einzige Anwendung mit allen Grenzen.
+static void mcHookFillSave(AsylSaveV2 *s) {
+    int i;
+    memset(s, 0, sizeof(*s));
+    s->x = playerX; s->y = playerY; s->yaw = playerYaw;
+    s->hasWeapon = playerHasWeapon;
+    s->ammo = playerAmmo;
+    for (i = 0; i < kMaxNpcs; i++) {
+        s->armed[i] = i < numNpcs ? npcs[i].armed : false;
+        s->npcDead[i] = i < numNpcs ? npcs[i].dead : false;
+        s->npcTaken[i] = i < numNpcs ? npcs[i].taken : false;
+        s->npcHp[i] = i < numNpcs ? npcs[i].hp : 100.0f;
+    }
+    s->geld = geld; s->ruf = ruf;
+    s->weekNumber = weekNumber; s->weekTimeLeft = weekTimeLeft;
+    s->upLv[0] = upBettenLv; s->upLv[1] = upTempoLv;
+    s->upLv[2] = upBotLv; s->upLv[3] = upQualLv;
+    for (i = 0; i < 6; i++) s->tagesDone[i] = tagesDone[i];
+    for (i = 0; i < 10; i++) s->missionDone[i] = missionDone[i];
+    s->tagesCount = tagesCount; s->missionCount = missionCount;
+    s->stockR = stockReinigung; s->stockE = stockEssen;
+    s->stockW = stockWerkzeug; s->stockS = stockSprit;
+    s->penaltyCount = penaltyCount;
+    for (i = 0; i < penaltyCount && i < kMaxPenalties; i++) {
+        strncpy(s->penalties[i].name, penalties[i].name, 11);
+        s->penalties[i].amount = penalties[i].amount;
+    }
+    s->hasBroom = hasBroom; s->hasGarlic = hasGarlic;
+    s->bulliX = bulliX; s->bulliY = bulliY;
+    s->bulliYaw = bulliYaw; s->bulliTank = bulliTank;
+    s->bulliCargo = bulliCargo;
+    s->goalKind = goalKind; s->goalIdx = goalIdx;
+    s->goalTimeLeft = goalTimeLeft;
+    s->storyChapter = storyChapter;
+    s->storyStationDone = storyStationDone;
+    s->privHausStufe = privHausStufe;
+    s->privAutoStufe = privAutoStufe;
+    s->privSchaden = privSchaden;
+    s->stressStatus = stressStatus;
+    s->entzugTimer = entzugTimer;
+    s->seminarActive = seminarActive;
+    s->seminarCheckins = seminarCheckins;
+    s->seminarLastDay = seminarLastDay;
+    s->dayNumber = dayNumber;
+    s->raubDoneDay = raubDoneDay;
+    s->weaponSlot = equippedSlot;
+    s->hasMesser = hasMesser; s->hasSchlaeger = hasSchlaeger;
+    s->peelerLv = peelerLv;
+    s->potatoActive = potatoActive;
+    s->potatoTotal = potatoTotal; s->potatoPeeled = potatoPeeled;
+    s->potatoProg = potatoProg; s->potatoAutoT = potatoAutoT;
+    s->synTriggerCount = synTriggerCount;
+    s->triggersSinceVip = triggersSinceVip;
+    s->eisencodeActive = eisencodeActive;
+    s->eisencodeTimer = eisencodeTimer;
+    s->optMusic = optVolMusic; s->optSfx = optVolSfx;
+    s->optVoice = optVoiceOn != 0; s->optThird = thirdPerson;
+    s->optMagic = OPT_MAGIC;
+    for (i = 0; i < 4; i++) s->staffLv[i] = staffLv[i];
+    s->milestoneMask = milestoneMask;
+    s->incrEarned = incrEarned; s->incrStations = incrStations;
+    s->incrDeliveries = incrDeliveries; s->incrTaxWeeks = incrTaxWeeks;
+    for (i = 0; i < 7; i++) s->needs[i] = needsNow[i];
+    s->essenceBonusPt = essenceBonusPt;
+    s->essenceResolved = essenceResolved;
+    s->essenceIgnored = essenceIgnored;
+    s->tanzResolved = tanzResolved; s->tanzIgnored = tanzIgnored;
+    for (i = 0; i < 4; i++) {
+        s->essenceReviews[i].stars10 = essenceReviews[i].stars10;
+        s->essenceReviews[i].timeSec = essenceReviews[i].timeSec;
+        strncpy(s->essenceReviews[i].text, essenceReviews[i].text, 43);
+    }
+    s->essenceReviewCount = essenceReviewCount;
+    invSyncTools();
+    for (i = 0; i < INV_COUNT; i++) s->invCount[i] = invCount[i];
+    s->invCoffeeT = invCoffeeT;
+    for (i = 0; i < 8; i++) s->invTaken[i] = invPickups[i].taken;
+}
+static void mcHookApplySave(const AsylSaveV2 *s) {
+    int i;
+    checkpoint.x = s->x; checkpoint.y = s->y; checkpoint.yaw = s->yaw;
+    checkpoint.hasWeapon = s->hasWeapon;
+    checkpoint.ammo = s->ammo;
+    for (i = 0; i < kMaxNpcs; i++) {
+        checkpoint.armed[i] = s->armed[i];
+        checkpoint.npcDead[i] = s->npcDead[i];
+        checkpoint.npcTaken[i] = s->npcTaken[i];
+        checkpoint.npcHp[i] = s->npcHp[i];
+    }
+    checkpoint.geld = s->geld; checkpoint.ruf = s->ruf;
+    checkpoint.weekNumber = s->weekNumber;
+    checkpoint.weekTimeLeft = s->weekTimeLeft;
+    for (i = 0; i < 4; i++) checkpoint.upLv[i] = s->upLv[i];
+    for (i = 0; i < 6; i++) checkpoint.tagesDone[i] = s->tagesDone[i];
+    for (i = 0; i < 10; i++) checkpoint.missionDone[i] = s->missionDone[i];
+    checkpoint.tagesCount = s->tagesCount;
+    checkpoint.missionCount = s->missionCount;
+    checkpoint.stockR = s->stockR; checkpoint.stockE = s->stockE;
+    checkpoint.stockW = s->stockW; checkpoint.stockS = s->stockS;
+    checkpoint.penaltyCount = s->penaltyCount;
+    for (i = 0; i < s->penaltyCount && i < kMaxPenalties; i++) {
+        memset(checkpoint.penalties[i].name, 0, 12);
+        strncpy(checkpoint.penalties[i].name, s->penalties[i].name, 11);
+        checkpoint.penalties[i].amount = s->penalties[i].amount;
+    }
+    checkpoint.hasBroom = s->hasBroom; checkpoint.hasGarlic = s->hasGarlic;
+    checkpoint.bulliX = s->bulliX; checkpoint.bulliY = s->bulliY;
+    checkpoint.bulliYaw = s->bulliYaw; checkpoint.bulliTank = s->bulliTank;
+    checkpoint.bulliCargo = s->bulliCargo;
+    checkpoint.goalKind = s->goalKind; checkpoint.goalIdx = s->goalIdx;
+    checkpoint.goalTimeLeft = s->goalTimeLeft;
+    checkpoint.storyChapter = s->storyChapter;
+    checkpoint.storyStationDone = s->storyStationDone;
+    checkpoint.privHausStufe = s->privHausStufe;
+    checkpoint.privAutoStufe = s->privAutoStufe;
+    checkpoint.privSchaden = s->privSchaden;
+    checkpoint.stressStatus = s->stressStatus;
+    checkpoint.entzugTimer = s->entzugTimer;
+    checkpoint.seminarActive = s->seminarActive;
+    checkpoint.seminarCheckins = s->seminarCheckins;
+    checkpoint.seminarLastDay = s->seminarLastDay;
+    checkpoint.dayNumber = s->dayNumber;
+    checkpoint.raubDoneDay = s->raubDoneDay;
+    checkpoint.weaponSlot = s->weaponSlot;
+    checkpoint.hasMesser = s->hasMesser;
+    checkpoint.hasSchlaeger = s->hasSchlaeger;
+    checkpoint.peelerLv = s->peelerLv;
+    checkpoint.potatoActive = s->potatoActive;
+    checkpoint.potatoTotal = s->potatoTotal;
+    checkpoint.potatoPeeled = s->potatoPeeled;
+    checkpoint.potatoProg = s->potatoProg;
+    checkpoint.potatoAutoT = s->potatoAutoT;
+    checkpoint.synTriggerCount = s->synTriggerCount;
+    checkpoint.triggersSinceVip = s->triggersSinceVip;
+    checkpoint.eisencodeActive = s->eisencodeActive;
+    checkpoint.eisencodeTimer = s->eisencodeTimer;
+    checkpoint.optMusic = s->optMusic; checkpoint.optSfx = s->optSfx;
+    checkpoint.optVoice = s->optVoice; checkpoint.optThird = s->optThird;
+    checkpoint.optMagic = s->optMagic;
+    for (i = 0; i < 4; i++) checkpoint.staffLv[i] = s->staffLv[i];
+    checkpoint.milestoneMask = s->milestoneMask;
+    checkpoint.incrEarned = s->incrEarned;
+    checkpoint.incrStations = s->incrStations;
+    checkpoint.incrDeliveries = s->incrDeliveries;
+    checkpoint.incrTaxWeeks = s->incrTaxWeeks;
+    for (i = 0; i < 7; i++) checkpoint.needs[i] = s->needs[i];
+    checkpoint.essenceBonusPt = s->essenceBonusPt;
+    checkpoint.essenceResolved = s->essenceResolved;
+    checkpoint.essenceIgnored = s->essenceIgnored;
+    checkpoint.tanzResolved = s->tanzResolved;
+    checkpoint.tanzIgnored = s->tanzIgnored;
+    for (i = 0; i < 4; i++) {
+        memset(checkpoint.essenceReviews[i].text, 0, 44);
+        checkpoint.essenceReviews[i].stars10 = s->essenceReviews[i].stars10;
+        checkpoint.essenceReviews[i].timeSec = s->essenceReviews[i].timeSec;
+        strncpy(checkpoint.essenceReviews[i].text, s->essenceReviews[i].text, 43);
+    }
+    checkpoint.essenceReviewCount = s->essenceReviewCount;
+    for (i = 0; i < INV_COUNT; i++) checkpoint.invCount[i] = s->invCount[i];
+    checkpoint.invCoffeeT = s->invCoffeeT;
+    for (i = 0; i < 8; i++) checkpoint.invTaken[i] = s->invTaken[i];
+    loadCheckpoint();
+}
+// GTA-MEMCARD-SAVE HOOK: ein Versuch je Ausloesung; ohne Karte RAM-Stand.
+static int mcHookSaveNow(void) {
+    AsylSaveV2 s;
+    int rc;
+    saveCheckpoint();
+    mcHookFillSave(&s);
+    rc = gtaMcSave(&s);
+    if (rc == GTA_MC_OK_CARD) {
+        showMsg("GESPEICHERT AUF MC0", "", "", "",
+                120, 255, 140, 2.5f, false);
+    } else {
+        showMsg("KEINE MEMORY CARD", "CHECKPOINT IM RAM GESPEICHERT",
+                "", "", 255, 200, 80, 2.5f, false);
+    }
+    printf("memcard save rc=%d state=%d seq=%u\n", rc, gtaMcGetState(),
+           gtaMcGetSequence());
+    fflush(stdout);
+    return rc;
+}
+
 static int addCharMesh(Figure *fig, float x, float y, float yaw, RGBA bodyCol) {
     int tr = 64 + (bodyCol.red >> 1);
     int tg = 64 + (bodyCol.green >> 1);
@@ -8348,7 +8534,19 @@ static void menuStartGame(int modeNew) { // 1 = Neues Spiel, 0 = Weiter
     int keepM = optVolMusic, keepS = optVolSfx, keepV = optVoiceOn;
     bool keepT = thirdPerson;
     if (modeNew && initialCheckpointReady) checkpoint = initialCheckpoint;
-    loadCheckpoint();
+    // GTA-MEMCARD-SAVE HOOK: Weiter zuerst aus MC0/RAM-Stand des Moduls.
+    bool mcLoaded = false;
+    if (!modeNew) {
+        AsylSaveV2 mcSave;
+        int mcRc = gtaMcLoad(&mcSave);
+        if (mcRc == GTA_MC_OK_CARD || mcRc == GTA_MC_OK_RAM) {
+            mcHookApplySave(&mcSave);
+            mcLoaded = true;
+            printf("memcard menu-load rc=%d state=%d\n", mcRc, gtaMcGetState());
+            fflush(stdout);
+        }
+    }
+    if (!mcLoaded) loadCheckpoint();
     optVolMusic = keepM;
     optVolSfx = keepS;
     optVoiceOn = keepV;
@@ -8402,9 +8600,17 @@ static void updateMainMenu(uint32 pressed) {
                 case 1:
                     if (menuSessionStarted) menuStartGame(0);
                     else {
-                        audioTone(2);
-                        printf("mainmenu continue denied nosave\n");
-                        fflush(stdout);
+                        // GTA-MEMCARD-SAVE HOOK: MC0-Stand erlaubt Weiter.
+                        AsylSaveV2 mcPeek;
+                        int mcRc = gtaMcLoad(&mcPeek);
+                        if (mcRc == GTA_MC_OK_CARD || mcRc == GTA_MC_OK_RAM) {
+                            menuStartGame(0);
+                        } else {
+                            audioTone(2);
+                            printf("mainmenu continue denied nosave rc=%d state=%d\n",
+                                   mcRc, gtaMcGetState());
+                            fflush(stdout);
+                        }
                     }
                     break;
                 case 2:
@@ -9564,10 +9770,8 @@ static void updateGame(float dt, float elapsed) {
         float d = sqrtf(dx * dx + dy * dy);
         if (!drivingBulli && d < 2.6f && !checkpointInside && wasteCount == 0
             && gameState == GS_PLAY) {
-            saveCheckpoint();
+            mcHookSaveNow(); // GTA-MEMCARD-SAVE HOOK: MC0 oder RAM-Checkpoint
             checkpointInside = true;
-            showMsg("CHECKPOINT GESPEICHERT", "", "", "",
-                    120, 220, 255, 2.5f, false);
             printf("checkpoint saved x=%.2f y=%.2f\n", playerX, playerY);
             luaEvent("checkpoint_saved", (int)(playerX * 10), (int)(playerY * 10));
             audioTone(1);

@@ -39,7 +39,7 @@ LUASRC  := lapi lauxlib lbaselib lcode lctype ldebug ldo ldump lfunc lgc llex \
            ltable ltablib ltm lundump lvm lzio
 LUAOBJS := $(patsubst %,$(OBJDIR)/lua/%.o,$(LUASRC))
 
-LIBS := -L$(PS2SDK)/ee/lib -lkernel -lpad -ldma -lgraph -ldraw -lpacket -lcdvd -ldebug -laudsrv -lm
+LIBS := -L$(PS2SDK)/ee/lib -lkernel -lpad -ldma -lgraph -ldraw -lpacket -lcdvd -ldebug -laudsrv -lmc -lm
 
 all: poc_ps2.elf
 

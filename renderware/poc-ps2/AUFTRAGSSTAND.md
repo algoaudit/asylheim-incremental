@@ -722,3 +722,9 @@ frei ist. Erledigtes wird nie ein zweites Mal gestartet.
 - **AAA-Hauptmenü & Optionen (`gta_menu_grants.h`):** Orbit-Kamera über Halle/Dorf, Titelkopf `LAB BRAMSCHE-HESEPE . PS2 EDITION`, echte 0–256 Festkomma-Mixer-Lautstärken für Musik, SFX & Motor im 8-Kanal-Mixer, Sprachanzeige & umschaltbare Y-Achse.
 - **Landkreis-Förderung & Tagesbilanz (`gta_menu_grants.h`):** 3 Förderstufen nach Ruf (+15 % Wochengeld, −20 % Steuerbuße, ×1,25 Prestige), Tagesbilanz am Tageswechsel & Checkpoint-Sicherung.
 - Bau: `build.sh` Exit 0 (0 Warnungen, neuer Boot-ELF), `make_iso.sh` (`MAKE_ISO_OK`), `make_chd.sh` (`MAKE_CHD_OK`), `poc_ps2.zip` gepackt.
+
+### Update 15.12.2026 00:43 – Echter PS2-Memory-Card-Spielstand (`mc0:/ASYLHEIM/SAVE.DAT`, CRC32 + RAM-Rückfall)
+- **PS2-Memory-Card-Modul (`gta_memcard_save.h` + `-lmc` im `Makefile`):** Passend zu `rom0:SIO2MAN`/`rom0:PADMAN` lädt das Spiel einmalig `rom0:MCMAN` + `rom0:MCSERV` (`mcInit(MC_TYPE_MC)`), prüft einmalig ohne Hänger (`mcGetInfo`) und sichert den kompletten Spielstand im Binärformat `ASYL` v2 mit CRC32-Prüfsumme (Geld, Ruf, Tag, Steuerwoche, Ausbauten, Personal, Inventar, Privathaus/-auto, Bulli, Waffen-Slots, Missionen) auf `mc0:/ASYLHEIM/SAVE.DAT` (Fallback `mc0:/SAVE.DAT` und sauberer RAM-Rückfall ohne Memory Card).
+- **Hauptmenü „Weiter“:** Lädt vorhandene Memory-Card-Stände jetzt auch direkt nach Neustart der Konsole/des Emulators, mit klarer HUD-Meldung (`GESPEICHERT AUF MC0` / `KEINE MEMORY CARD` / `CHECKPOINT GELADEN`).
+- **Statisches Prüfwerkzeug:** `tools/audit_ps2_code.py` hinzugefügt.
+- Bau: `build.sh` Exit 0 (0 Warnungen, neuer Boot-ELF), `make_iso.sh` (`MAKE_ISO_OK`), `make_chd.sh` (`MAKE_CHD_OK`), `poc_ps2.zip` gepackt.
