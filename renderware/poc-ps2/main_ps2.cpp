@@ -734,7 +734,7 @@ static float weaponSwingCd = 0.0f;
 static float vmAimBlend = 0.0f;
 static float vmRecoilT = 0.0f;
 static float vmMuzzleT = 0.0f;   // Muendungsblitz-Zeit nach dem Schuss
-static int vmCpu[12] = {-1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1};
+static int vmCpu[16] = {-1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1};
 static bool weaponOwnedSlot(int slot) {
     if (slot == 0) return true;
     if (slot == 1) return hasMesser;
@@ -1219,6 +1219,9 @@ struct CheckpointState {
     int optMusic, optSfx;
     bool optVoice, optThird;
     int optMagic;
+    int optInvertY, grantStufe;
+    int ledgerIncome, ledgerExpense, ledgerRufDelta, ledgerDay;
+    int ledgerStartGeld, ledgerStartRuf;
     int staffLv[4];
     unsigned int milestoneMask;
     int incrEarned, incrStations, incrDeliveries, incrTaxWeeks;
@@ -1240,6 +1243,24 @@ static bool menuSessionStarted = false;
 static volatile int optVolMusic = 100;
 static volatile int optVolSfx = 100;
 static volatile int optVoiceOn = 1;
+// ---- gta_menu_grants.h (unten eingebunden): Vorwaerts-
+// Deklarationen fuer Audio-Faden, Eingabe, Tageswechsel und
+// Checkpoint; Definitionen stehen im Header. ----------------
+static int mgMusicGain256(void);
+static int mgSfxGain256(void);
+static int mgInvertSign(void);
+static void mgToggleInvertY(void);
+static int mgGrantWeeklyBase(int base);
+static int mgGrantPrestigeMul(int amt);
+static int mgGrantFineAfter(int fine);
+static void mgLedgerAddIncome(int credited);
+static void mgLedgerUpdate(unsigned int pressed, float dt);
+static void mgDayClose(void);
+static void mgPersistSave(void);
+static void mgPersistLoad(void);
+static int mgMenuOrbitEye(float eye[3], float tgt[3]);
+static int mgRunChecks(void);
+static int wvmRunChecks(void);
 enum { OPT_MAGIC = 0x4D454E55 }; // "MENU"
 
 static const char *npcLabel(int kind) {
@@ -2369,6 +2390,7 @@ static void addGeld(int amt) {
     int credited = (int)((float)amt * milestoneMult() + 0.5f);
     if (credited < 1) credited = 1;
     creditGeldNow(credited);
+    mgLedgerAddIncome(credited);
 }
 // Story-Bedingung je Kapitel (strenge Reihenfolge, siehe oben).
 static bool storyChapterDone(int idx) {
@@ -3608,6 +3630,7 @@ static void updateSeminarChannel(float dt, int circlePressed) {
 static void updateWealthDay(float dt) {
     if (dayClock < prevDayClock - 0.001f) {
         dayNumber++;
+        mgDayClose(); // Tagesbilanz + Foerderstufe
         printf("wealth day=%d wohlstand=%d stress=%d\n",
                dayNumber, privWohlstand(), stressStatus);
         fflush(stdout);
@@ -4057,6 +4080,7 @@ static void runTaxAudit() {
         Npc *r = &npcs[i];
         if (r->kind != NPC_RESIDENT || !r->joined || r->dead) continue;
         int f = taxFineFor(r->paperStatus);
+        f = mgGrantFineAfter(f); // Integrations-Siegel (Stufe 2)
         rufDelta += taxRufDeltaFor(r->paperStatus);
         fine += f;
         if (r->paperStatus == PAPER_DONE) done++;
@@ -4229,8 +4253,10 @@ static void updateTaxWeek(float dt) {
         incomeTimer -= 10.0f;
         // Langsamer Start: je Bewohner plus Betten-Ausbau, mit Ruf-Skala.
         int base = cfgIncomePerResident * residentCount() + 2 * upBettenLv;
+        base = mgGrantWeeklyBase(base); // Grundfoerderung (Stufe 1)
         int amt = (int)((float)base * rufFactor() + 0.5f);
         if (essenceStars() >= cfgEssenceBonusAb) amt += 3; // Essence-Wochenbonus
+        amt = mgGrantPrestigeMul(amt); // Musterheim (Stufe 3)
         addGeld(amt);
     }
     if (taxOfficerIn && taxOfficerLeaveIn > 0.0f) {
@@ -4386,6 +4412,7 @@ static void saveCheckpoint() {
     checkpoint.optVoice = optVoiceOn != 0;
     checkpoint.optThird = thirdPerson;
     checkpoint.optMagic = OPT_MAGIC;
+    mgPersistSave();
     for (int i = 0; i < 4; i++) checkpoint.staffLv[i] = staffLv[i];
     checkpoint.milestoneMask = milestoneMask;
     checkpoint.incrEarned = incrEarned;
@@ -4508,6 +4535,7 @@ static void loadCheckpoint() {
         optVoiceOn = 1;
         thirdPerson = true; // GTA-Schulterkamera als Standard
     }
+    mgPersistLoad();
     for (int i = 0; i < 4; i++) {
         staffLv[i] = checkpoint.staffLv[i];
         if (staffLv[i] < 0) staffLv[i] = 0;
@@ -4713,6 +4741,7 @@ static const float kPitchMax = 1.25f; // ~72 degrees each way
 // Wand-Aufweitung 0,63 m statt 0,28 m, damit hintere Hallenwaende
 // nie am unteren Bildrand hereinschauen.
 static void computeCameraPos(float eye[3], float tgt[3]) {
+    if (gameState == GS_MENU && mgMenuOrbitEye(eye, tgt)) return; // Menue-Orbit
     float bob = sinf(walkPhase) * 0.025f * swingAmp;
     float cp = cosf(viewPitch);
     if (drivingBulli) {
@@ -4772,12 +4801,12 @@ static void computeCameraPos(float eye[3], float tgt[3]) {
 }
 
 // ---- Ego-Haende und Waffe (nur 1st-Person) ------------------------
-// 12 CpuBoxes in Kamera-Koordinaten: je Bild aus Auge/Ziel neu gelegt,
+// 16 CpuBoxes in Kamera-Koordinaten: je Bild aus Auge/Ziel neu gelegt,
 // deshalb immer an der Hand, nie hinter Waenden verklippt. Je Slot
 // wenige Flaechen (Faust 5 Boxen, Messer/Schlaeger/Pistole 6-7), die
 // Gesamtkosten bleiben weit unter der Frame-Zeit des Turbo-Pfads.
 static void hideViewModels() {
-    for (int i = 0; i < 12; i++) hideCpuBox(vmCpu[i]);
+    for (int i = 0; i < 16; i++) hideCpuBox(vmCpu[i]);
 }
 // Eine Viewmodel-Box: Mittelpunkt = Auge + F*of + R*or + U*ou, Achsen
 // um pitchA (F Richtung U) und yawA (F Richtung R) gedreht.
@@ -4805,6 +4834,7 @@ static void vmBoxSet(int idx, const float eye[3], const float F[3],
     b->pattern = 0; b->glow = 0;
     b->rad = sqrtf(hf * hf + hr * hr + hu * hu);
 }
+#include "gta_weapons_vfx.h" // Messer/Schlaeger/Pistole, Kick, Blitzstern
 static void poseViewModels(const float eye[3], const float tgt[3], float elapsed) {
     if (thirdPerson || drivingBulli || gameState != GS_PLAY || pauseOpen || msgModal) {
         hideViewModels();
@@ -4907,79 +4937,14 @@ static void poseViewModels(const float eye[3], const float tgt[3], float elapsed
         vmBoxSet(vmCpu[8], eye, F, R, U, lF + 0.030f, lR + 0.006f, lU + 0.008f,
                  0.017f, 0.026f, 0.020f, skinD, -0.12f, 0.30f, true);
     } else if (equippedSlot == 1) {
-        // Messer: Aermel + Manschette + Griffhand + dunkler Griff + Parierstange + Stahlklinge
-        float pt = 0.24f + swingP * 0.75f;
-        float yw = -0.18f - swingP * 0.35f;
-        vmBoxSet(vmCpu[0], eye, F, R, U, sF, sR, sU, 0.115f, 0.032f, 0.030f,
-                 sleeve, 0.42f, -0.45f, true);
-        vmBoxSet(vmCpu[1], eye, F, R, U, rF - 0.052f, rR + 0.030f, rU - 0.038f,
-                 0.022f, 0.027f, 0.025f, cuff, 0.42f, -0.45f, true);
-        vmBoxSet(vmCpu[2], eye, F, R, U, rF, rR, rU, 0.034f, 0.026f, 0.024f,
-                 skin, -0.10f + swingP * 0.65f, -0.25f, true);
-        vmBoxSet(vmCpu[5], eye, F, R, U, rF + 0.025f, rR - 0.008f, rU + 0.016f,
-                 0.052f, 0.012f, 0.014f, makeColor(54, 42, 34), pt, yw, true);
-        vmBoxSet(vmCpu[6], eye, F, R, U, rF + 0.075f, rR - 0.016f, rU + 0.030f,
-                 0.008f, 0.016f, 0.026f, makeColor(168, 174, 184), pt, yw, true);
-        vmBoxSet(vmCpu[7], eye, F, R, U, rF + 0.155f, rR - 0.030f, rU + 0.052f,
-                 0.078f, 0.004f, 0.014f, makeColor(218, 224, 232), pt, yw, true);
-        vmBoxSet(vmCpu[8], eye, F, R, U, rF + 0.238f, rR - 0.044f, rU + 0.074f,
-                 0.024f, 0.003f, 0.008f, makeColor(238, 242, 248), pt + 0.08f, yw, true);
+        // Messer (gta_weapons_vfx.h): Griff mit Rille, Klingensteg, Klinge, Spitze, Ruecken
+        wvmPoseKnife(eye, F, R, U, rF, rR, rU, sF, sR, sU, swingP);
     } else if (equippedSlot == 2) {
-        // Schlaeger: Aermel + Manschette + Griffhand + Tape-Griff + schlanker Holz-Baseballschlaeger
-        float pt = 0.92f + swingP * 0.65f;
-        float yw = -0.28f - swingP * 0.45f;
-        vmBoxSet(vmCpu[0], eye, F, R, U, sF, sR, sU, 0.115f, 0.032f, 0.030f,
-                 sleeve, 0.42f, -0.45f, true);
-        vmBoxSet(vmCpu[1], eye, F, R, U, rF - 0.052f, rR + 0.030f, rU - 0.038f,
-                 0.022f, 0.027f, 0.025f, cuff, 0.42f, -0.45f, true);
-        vmBoxSet(vmCpu[2], eye, F, R, U, rF, rR, rU, 0.036f, 0.028f, 0.026f,
-                 skin, -0.10f + swingP * 0.55f, -0.25f, true);
-        vmBoxSet(vmCpu[5], eye, F, R, U, rF + 0.018f, rR - 0.004f, rU + 0.026f,
-                 0.052f, 0.012f, 0.012f, makeColor(42, 42, 46), pt, yw, true);
-        vmBoxSet(vmCpu[6], eye, F, R, U, rF + 0.056f, rR - 0.018f, rU + 0.095f,
-                 0.068f, 0.016f, 0.016f, makeColor(156, 108, 56), pt, yw, true);
-        vmBoxSet(vmCpu[7], eye, F, R, U, rF + 0.105f, rR - 0.036f, rU + 0.175f,
-                 0.075f, 0.023f, 0.023f, makeColor(194, 142, 82), pt, yw, true);
-        vmBoxSet(vmCpu[8], eye, F, R, U, rF + 0.145f, rR - 0.050f, rU + 0.240f,
-                 0.012f, 0.022f, 0.022f, makeColor(130, 88, 44), pt, yw, true);
+        // Schlaeger (gta_weapons_vfx.h): Knauf, Tape-Griff/-Ring, Eschen-Hals/Lauf, Ringband
+        wvmPoseBat(eye, F, R, U, rF, rR, rU, sF, sR, sU, swingP);
     } else {
-        // Dienstpistole 9mm: Zweihand-Griff + Griffstueck + Schlitten + Lauf + Korn
-        float pt = 0.05f + rec * 0.34f;
-        float yw = -0.04f + aim * 0.04f;
-        vmBoxSet(vmCpu[0], eye, F, R, U, sF, sR, sU, 0.115f, 0.032f, 0.030f,
-                 sleeve, 0.42f, -0.45f, true);
-        vmBoxSet(vmCpu[1], eye, F, R, U, rF - 0.050f, rR + 0.026f, rU - 0.036f,
-                 0.020f, 0.025f, 0.024f, cuff, 0.42f, -0.45f, true);
-        vmBoxSet(vmCpu[2], eye, F, R, U, rF, rR, rU - 0.012f, 0.030f, 0.024f, 0.032f,
-                 skin, 0.12f + rec * 0.25f, -0.15f, true);
-        vmBoxSet(vmCpu[3], eye, F, R, U, lF, lR, lU - 0.010f, 0.028f, 0.024f, 0.024f,
-                 skinD, 0.18f, 0.28f, true);
-        // Griffstueck (schwarz)
-        vmBoxSet(vmCpu[5], eye, F, R, U, rF + 0.008f, rR, rU - 0.022f,
-                 0.022f, 0.015f, 0.044f, makeColor(28, 30, 36), -0.34f + rec * 0.22f, yw, true);
-        // Unteres Griffgehaeuse (anthrazit)
-        vmBoxSet(vmCpu[6], eye, F, R, U, rF + 0.055f, rR - 0.002f, rU + 0.024f,
-                 0.068f, 0.015f, 0.014f, makeColor(42, 46, 54), pt, yw, true);
-        // Oberer Schlitten (Gunmetal)
-        vmBoxSet(vmCpu[7], eye, F, R, U, rF + 0.064f - rec * 0.024f, rR - 0.002f, rU + 0.044f,
-                 0.072f, 0.016f, 0.015f, makeColor(74, 80, 92), pt, yw, true);
-        // Muendung / Lauf + Korn
-        vmBoxSet(vmCpu[8], eye, F, R, U, rF + 0.140f, rR - 0.002f, rU + 0.044f,
-                 0.016f, 0.009f, 0.010f, makeColor(24, 26, 30), pt, yw, true);
-        vmBoxSet(vmCpu[9], eye, F, R, U, rF + 0.126f - rec * 0.024f, rR - 0.002f, rU + 0.062f,
-                 0.006f, 0.004f, 0.006f, makeColor(224, 228, 234), pt, yw, true);
-        if (vmMuzzleT > 0.0f) { // Muendungsblitz: Kern + waagrechter Sternzacken (vmCpu 10/11)
-            float mf = vmMuzzleT / 0.07f;
-            if (mf > 1.0f) mf = 1.0f;
-            vmBoxSet(vmCpu[10], eye, F, R, U, rF + 0.178f, rR - 0.002f, rU + 0.044f,
-                     0.026f + 0.045f * mf, 0.018f + 0.032f * mf, 0.018f + 0.032f * mf,
-                     makeColor(255, 214, 110), pt, yw, true);
-            vmBoxSet(vmCpu[11], eye, F, R, U, rF + 0.195f, rR - 0.002f, rU + 0.044f,
-                     0.050f + 0.055f * mf, 0.005f, 0.026f + 0.036f * mf,
-                     makeColor(255, 242, 196), pt, yw, true);
-            if (vmCpu[10] >= 0 && vmCpu[10] < numCpuBoxes) cpuBoxes[vmCpu[10]].glow = 1;
-            if (vmCpu[11] >= 0 && vmCpu[11] < numCpuBoxes) cpuBoxes[vmCpu[11]].glow = 1;
-        }
+        // Dienstpistole 9mm (gta_weapons_vfx.h): Zweihandgriff, Buegel, Schlitten/Kimme/Korn, Kick + Blitzstern
+        wvmPosePistol(eye, F, R, U, rF, rR, rU, lF, lR, lU, sF, sR, sU, aim, rec);
     }
 }
 
@@ -6227,12 +6192,12 @@ static void buildRoom() {
             bloodR[i] = 0.0f; bloodAge[i] = 0.0f;
         }
     }
-    // Ego-Haende/Waffe (nur 1st-Person): 12 Boxen, je Bild in den
+    // Ego-Haende/Waffe (nur 1st-Person): 16 Boxen, je Bild in den
     // Kamera-Raum gelegt (poseViewModels). Start versteckt.
     {
         float cen0[3] = {0, -20, -10};
         float ax0[3] = {1, 0, 0}, ax1[3] = {0, 1, 0}, ax2[3] = {0, 0, 1};
-        for (int i = 0; i < 12; i++) {
+        for (int i = 0; i < 16; i++) {
             vmCpu[i] = appendCpuBox(cen0, ax0, ax1, ax2,
                                     0.05f, 0.05f, 0.05f, 0.0f,
                                     makeColor(216, 170, 128));
@@ -6256,6 +6221,8 @@ static void buildRoom() {
     runIncrementalSelfTest();
     runBulliWeatherSelfTest();
     runWealthSelfTest();
+    wvmRunChecks();
+    mgRunChecks();
     runEssenceSelfTest();
     runAnimRadioSelfTest(); // GTA-ANIM-RADIO HOOK
     showMsg("STEUERWOCHE 1 LAEUFT", "1. L-STICK LAUFEN R-STICK UMSCHAUEN",
@@ -6894,7 +6861,7 @@ static void audioWorkerMain(void *arg) {
 
         // 2. 512 Samples (23,2 ms) in Ganzzahl-Arithmetik mischen (~0,03 ms EE-CPU!)
         // Bei aktiver Sprache wird die Hintergrundmusik sanft auf 38% heruntergeregelt.
-        const int bgGain = ((voiceMode != 0) ? 72 : 165) * optVolMusic / 100;
+        const int bgGain = ((voiceMode != 0) ? 72 : 165) * mgMusicGain256() / 256;
         const bool engOn = drivingBulli && sfxCacheLen[SFX_ENGINE] > 0;
         const int radioStation = (drivingBulli && gaRadioReady) ? gaRadioModeVol : 0; // GTA-ANIM-RADIO HOOK
         const int engLen = sfxCacheLen[SFX_ENGINE];
@@ -6918,7 +6885,7 @@ static void audioWorkerMain(void *arg) {
                 }
             }
             if (engOn) {
-                acc += ((int)engPtr[engPos] * (140 * optVolSfx / 100)) >> 8;
+                acc += ((int)engPtr[engPos] * (140 * mgSfxGain256() / 256)) >> 8;
                 if (++engPos >= engLen) engPos = 0;
             }
             if (voiceMode == 1) {
@@ -6930,7 +6897,7 @@ static void audioWorkerMain(void *arg) {
             }
             for (int c = 0; c < 6; c++) {
                 if (sfxCh[c].pcm && sfxCh[c].pos < sfxCh[c].len) {
-                    acc += ((int)sfxCh[c].pcm[sfxCh[c].pos++] * optVolSfx) / 100;
+                    acc += ((int)sfxCh[c].pcm[sfxCh[c].pos++] * mgSfxGain256()) >> 8;
                 }
             }
             if (acc > 32000) acc = 32000;
@@ -8455,8 +8422,8 @@ static void updateMainMenu(uint32 pressed) {
             }
         }
     } else if (menuPage == 1) {
-        if (pressed & UP) { menuOptSel = (menuOptSel + 5) % 6; }
-        if (pressed & DN) { menuOptSel = (menuOptSel + 1) % 6; }
+        if (pressed & UP) { menuOptSel = (menuOptSel + 7) % 8; }
+        if (pressed & DN) { menuOptSel = (menuOptSel + 1) % 8; }
         bool left = (pressed & LF) != 0, right = (pressed & RT) != 0;
         bool ok = (pressed & OKB) != 0;
         if (menuOptSel == 0 || menuOptSel == 1) {
@@ -8486,18 +8453,24 @@ static void updateMainMenu(uint32 pressed) {
                        thirdPerson ? "third" : "first");
                 fflush(stdout);
             }
-        } else if (menuOptSel == 4) {
+        } else if (menuOptSel == 4) { // SPRACHE: nur DE (LAB-Fassung)
+            if (ok || left || right) {
+                printf("mainmenu option lang=DE\n"); fflush(stdout);
+            }
+        } else if (menuOptSel == 5) { // Y-ACHSE umdrehen
+            if (ok || left || right) mgToggleInvertY();
+        } else if (menuOptSel == 6) {
             if (ok) {
                 menuPage = 2;
                 printf("mainmenu help open via=options\n"); fflush(stdout);
             }
-        } else if (menuOptSel == 5) {
+        } else if (menuOptSel == 7) {
             if (ok || (pressed & BACK)) {
                 menuPage = 0;
                 printf("mainmenu options close\n"); fflush(stdout);
             }
         }
-        if ((pressed & BACK) && menuPage == 1 && menuOptSel != 5) {
+        if ((pressed & BACK) && menuPage == 1 && menuOptSel != 7) {
             menuPage = 0;
             printf("mainmenu options close\n"); fflush(stdout);
         }
@@ -8531,6 +8504,7 @@ static void updateGame(float dt, float elapsed) {
     uint32 buttons = sk::pad.buttons;
     uint32 pressed = buttons & ~prevButtons;
     prevButtons = buttons;
+    mgLedgerUpdate(pressed, dt); // Tagesbilanz-Overlay schliessen
     if (pressed) audioTone(0);    // Bedienungston bei jeder Taste
     if (disarmCooldown > 0.0f) disarmCooldown -= dt;
     if (msgTtl > 0.0f && !msgModal) {
@@ -8728,7 +8702,7 @@ static void updateGame(float dt, float elapsed) {
         if (sk::keys[sk::KEY_RIGHT]) playerYaw -= 1.9f * dt;
         playerYaw -= sk::pad.rightx * 2.0f * dt;
         playerYaw = wrapYaw(playerYaw); // [-PI, +PI]: kein endloses Hochzaehlen
-        viewPitch -= sk::pad.righty * 1.7f * dt;
+        viewPitch -= mgInvertSign() * sk::pad.righty * 1.7f * dt;
         viewPitch = clampf(viewPitch, -kPitchMax, kPitchMax);
     } else {
         viewPitch = -0.06f; // Verfolgerkamera faellt auf computeCameraPos (Bulli-Zweig)
@@ -9025,9 +8999,8 @@ static void updateGame(float dt, float elapsed) {
             startReload(true);
         } else {
             playerAmmo = consumeRound(playerAmmo);
-            vmRecoilT = 0.18f;   // Ego-Pistole tritt beim Schuss zurueck
-            vmMuzzleT = 0.07f;   // Muendungsblitz im Viewmodel
-            sfxPlay(SFX_SHOT);   // Schussknall aus der synthetisierten Bank
+            wvmOnShot();         // Rueckstoss + Blitzfenster (gta_weapons_vfx.h)
+            sfxPlay(SFX_SHOT);   // Schussknall, synchron zum Blitzstern
             printf("shot fired ammo=%d sound=shot muzzle=1\n", playerAmmo);
             fflush(stdout);
             int shotTarget = aiming ? aimTargetIdx : findAimTarget();
@@ -12295,6 +12268,7 @@ static void drawUiTextCentered(qword_t **pq, float cx, float y, const char *text
     drawUiText(pq, cx - w * 0.5f, y, text, r, g, b, scale);
 }
 
+#include "gta_menu_grants.h" // Y-Achse, Mixer-Gains, Foerderprogramme, Tagesbilanz
 // Hauptmenue-Zeichnung (GS_MENU): dunkle Abdeckung ueber der Welt,
 // Glaskarte mit Goldrand, Titel in Red-Hat-Display-Atlasglyphen.
 static void drawMainMenu(qword_t **q) {
@@ -12308,7 +12282,7 @@ static void drawMainMenu(qword_t **q) {
     tw = uiTextWidth(title, tsc);
     drawUiText(q, 320.0f - tw * 0.5f, py + 18.0f, title, 255, 210, 90, tsc);
     drawUiTextCentered(q, 320.0f, py + 18.0f + 16.0f * tsc + 8.0f,
-                       "Bramsche-Hesepe . Steuerwoche . Dorfleben",
+                       "LAB BRAMSCHE-HESEPE . PS2 EDITION",
                        170, 230, 255, 1.0f);
     float dy = py + 18.0f + 16.0f * tsc + 30.0f;
     emitScreenQuadA(q, px + 24.0f, dy, pw - 48.0f, 1.0f, 255, 210, 90, 160);
@@ -12343,19 +12317,20 @@ static void drawMainMenu(qword_t **q) {
             "DREIECK Bulli ein/aus . R2 Gas . L2 Bremse",
             "R1 Zielen . SELECT Waffe wechseln",
             "START Pause/Uebersicht . SELECT Security-Ruf",
-            "Im Pause-Menue: DREIECK = Hauptmenue",
+            "R-STICK Y IN OPTIONEN = Y-ACHSE",
         };
         for (int i = 0; i < 8; i++)
             drawUiText(q, px + 40.0f, oy + 30.0f + (float)i * 19.0f,
                        helpLines[i], 215, 222, 232, 0.95f);
     } else if (menuPage == 1) { // Optionen
         drawUiText(q, px + 40.0f, oy, "OPTIONEN", 255, 210, 90, 1.4f);
-        static const char *optLabels[6] = {
+        static const char *optLabels[8] = {
             "MUSIKLAUTSTAERKE", "EFFEKTLAUTSTAERKE", "STIMMEN",
-            "KAMERA", "STEUERUNG ANZEIGEN", "ZURUECK",
+            "KAMERA", "SPRACHE", "Y-ACHSE",
+            "STEUERUNG ANZEIGEN", "ZURUECK",
         };
-        for (int i = 0; i < 6; i++) {
-            float ry = oy + 36.0f + (float)i * 30.0f;
+        for (int i = 0; i < 8; i++) {
+            float ry = oy + 28.0f + (float)i * 24.0f;
             bool sel = (i == menuOptSel);
             if (sel) {
                 emitScreenQuadA(q, px + 28.0f, ry - 3.0f, pw - 56.0f, 24.0f,
@@ -12384,6 +12359,12 @@ static void drawMainMenu(qword_t **q) {
                            thirdPerson ? "3. PERSON" : "1. PERSON",
                            255, 230, 160, 1.15f);
             } else if (i == 4) {
+                drawUiText(q, px + pw - 90.0f, ry, "DE", 255, 230, 160, 1.15f);
+            } else if (i == 5) {
+                drawUiText(q, px + pw - 150.0f, ry,
+                           mgInvertY ? "INVERTIERT" : "NORMAL",
+                           255, 230, 160, 1.15f);
+            } else if (i == 6) {
                 drawUiText(q, px + pw - 90.0f, ry, ">", 255, 230, 160, 1.15f);
             }
         }
@@ -12437,6 +12418,7 @@ static void drawHud(qword_t **q) {
             emitPacketTri(q, xx + 5.0f, yy, xx + 1.0f, yy + 16.0f, xx, yy + 16.0f, 165, 195, 230);
         }
     }
+    mgDrawLedger(q); // Tagesbilanz-Overlay (gta_menu_grants.h)
     char tbuf[72];
     // Meldungs-/Beschwerde-/Telefon-Karte bzw. Modal-Dialog.
     if (msgCount > 0 && (msgTtl > 0.0f || msgModal || msgSticky)

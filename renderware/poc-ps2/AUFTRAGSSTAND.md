@@ -716,3 +716,9 @@ frei ist. Erledigtes wird nie ein zweites Mal gestartet.
   - Fix aus Code-Audit: `CheckpointState.armed` von `[17]` auf `[28]` (passend zu `numNpcs <= 28`) erweitert.
 - **Web (`index.html`, `src/style.css`, `src/main.js`):** 3-Sender-Bulli-Radio (`R` / HUD-Knopf), Geh-Wippen, Schritt- & Aktions-SFX, 3 Landkreis-Förderprogramme (+15 % / −20 % Steuer / ×1,25 Prestige), 7-Tage-Tageskonto-Karte & Bulli-Ausbau im Shop (`node --check` 0, `WEB_R9_PARITY_PASS` 147/147).
 - Bau: `build.sh` Exit 0 (0 Warnungen, neuer Boot-ELF), `make_iso.sh` (`MAKE_ISO_OK`), `make_chd.sh` (`MAKE_CHD_OK`), `poc_ps2.zip` gepackt.
+
+### Update 15.12.2026 00:41 – PS2 Realistische 3D-Waffen + Mündungsfeuer-VFX, AAA-Hauptmenü (Mixer-Gains/Y-Achse) & 3 Landkreis-Förderprogramme + Tagesbilanz
+- **3D-Waffen & Schuss-VFX (`gta_weapons_vfx.h`):** Detailreiche Ego-/3D-Waffen (Messer mit Griff/Klingensteg/Rücken, Schläger mit Knauf/Tape/Ringband, 9-mm-Pistole mit Abzugsbügel/Kimme/Korn), weicher Schlittenrückstoß + Mündungskippung und synchroner 3-Frame-Mündungsfeuer-Blitzstern zum Schussknall (72–108 Tris, Waffenschutz `evaluateShot` unverändert).
+- **AAA-Hauptmenü & Optionen (`gta_menu_grants.h`):** Orbit-Kamera über Halle/Dorf, Titelkopf `LAB BRAMSCHE-HESEPE . PS2 EDITION`, echte 0–256 Festkomma-Mixer-Lautstärken für Musik, SFX & Motor im 8-Kanal-Mixer, Sprachanzeige & umschaltbare Y-Achse.
+- **Landkreis-Förderung & Tagesbilanz (`gta_menu_grants.h`):** 3 Förderstufen nach Ruf (+15 % Wochengeld, −20 % Steuerbuße, ×1,25 Prestige), Tagesbilanz am Tageswechsel & Checkpoint-Sicherung.
+- Bau: `build.sh` Exit 0 (0 Warnungen, neuer Boot-ELF), `make_iso.sh` (`MAKE_ISO_OK`), `make_chd.sh` (`MAKE_CHD_OK`), `poc_ps2.zip` gepackt.
