@@ -117,6 +117,11 @@ static Frame *addBox(float x, float y, float z0, float w, float d, float h, RGBA
     return frame;
 }
 
+// Player figure atomics, skipped when rendering (invisible in FP).
+static Atomic *playerAtomics[16];
+static int numPlayerAtomics = 0;
+static bool buildingPlayer = false;
+
 struct Figure {
     Frame *legL;
     Frame *legR;
@@ -135,6 +140,8 @@ static void addPart(Figure *fig, Frame **slot, Geometry *geo) {
     atomic->setFrame(frame);
     world->addAtomic(atomic);
     registerAtomic(atomic);
+    if (buildingPlayer && numPlayerAtomics < 16)
+        playerAtomics[numPlayerAtomics++] = atomic;
     *slot = frame;
     (void)fig;
 }
@@ -237,6 +244,8 @@ static float playerY = -2.5f;
 static float playerYaw = 1.5708f;
 static float walkPhase = 0.0f;
 static float swingAmp = 0.0f;
+// First person view pitch (playerYaw doubles as view yaw).
+static float viewPitch = -0.06f;
 
 static void buildRoom() {
     BBox bb;
@@ -317,8 +326,10 @@ static void buildRoom() {
         addBox(tx, -8.2f, 1.4f, 2.2f, 2.2f, 2.2f, makeColor(77, 107, 60));
     }
 
+    buildingPlayer = true;
     playerFig = makeFigure(makeColor(58, 63, 74), makeColor(51, 82, 107),
                            makeColor(224, 172, 105), makeColor(224, 123, 36));
+    buildingPlayer = false;
     residentFig = makeFigure(makeColor(90, 90, 96), makeColor(42, 157, 143),
                              makeColor(198, 136, 80), makeColor(178, 58, 46));
     initDiagTriangle();
@@ -339,23 +350,25 @@ static float angleLerp(float a, float b, float t) {
 }
 
 static void updateGame(float dt, float elapsed) {
-    float inputX = 0.0f, inputY = 0.0f; // world: +x east, +y north
-    // left stick: right/down positive in pad space
-    inputX += sk::pad.leftx;
-    inputY += -sk::pad.lefty;
-    if (sk::keys[sk::KEY_LEFT]) inputX -= 1.0f;
-    if (sk::keys[sk::KEY_RIGHT]) inputX += 1.0f;
-    if (sk::keys[sk::KEY_UP]) inputY += 1.0f;
-    if (sk::keys[sk::KEY_DOWN]) inputY -= 1.0f;
+    // First person: right stick and D-pad left/right turn the view,
+    // left stick Y and D-pad up/down walk, left stick X strafes.
+    if (sk::keys[sk::KEY_LEFT]) playerYaw += 2.3f * dt;
+    if (sk::keys[sk::KEY_RIGHT]) playerYaw -= 2.3f * dt;
+    playerYaw -= sk::pad.rightx * 2.4f * dt;
 
-    float len = sqrtf(inputX * inputX + inputY * inputY);
-    if (len > 1.0f) { inputX /= len; inputY /= len; len = 1.0f; }
+    float fwd = -sk::pad.lefty;
+    float strafe = sk::pad.leftx;
+    if (sk::keys[sk::KEY_UP]) fwd += 1.0f;
+    if (sk::keys[sk::KEY_DOWN]) fwd -= 1.0f;
+
+    float len = sqrtf(fwd * fwd + strafe * strafe);
+    if (len > 1.0f) { fwd /= len; strafe /= len; len = 1.0f; }
     bool moving = len > 0.15f;
     if (moving) {
-        float targetYaw = atan2f(inputY, inputX);
-        playerYaw = angleLerp(playerYaw, targetYaw, fminf(1.0f, dt * 10.0f));
-        playerX += inputX * 4.3f * dt;
-        playerY += inputY * 4.3f * dt;
+        float c = cosf(playerYaw), s = sinf(playerYaw);
+        // forward (c, s), right (-s, c)
+        playerX += (c * fwd - s * strafe) * 4.3f * dt;
+        playerY += (s * fwd + c * strafe) * 4.3f * dt;
         walkPhase += dt * 9.5f;
         swingAmp += (0.55f - swingAmp) * fminf(1.0f, dt * 8.0f);
     } else {
@@ -384,8 +397,13 @@ static void updateGame(float dt, float elapsed) {
     V3d markerPos = {-4, 3.2f, 3.25f + sinf(elapsed * 2.2f) * 0.15f};
     setFrameMatrix(markerFrame, right, up, at, markerPos);
 
-    V3d camPos = {playerX - 4.2f, playerY - 8.2f, 7.6f};
-    V3d camTarget = {playerX, playerY, 1.1f};
+    // First person camera at eye height, looking along view yaw.
+    float cp = cosf(viewPitch);
+    float eyeZ = 1.62f + sinf(walkPhase) * 0.05f * swingAmp;
+    V3d camPos = {playerX, playerY, eyeZ};
+    V3d camTarget = {playerX + cosf(playerYaw) * cp,
+                     playerY + sinf(playerYaw) * cp,
+                     eyeZ + sinf(viewPitch)};
     LookAt(camera->getFrame(), camPos, camTarget);
 }
 
@@ -395,7 +413,12 @@ static void renderFrame() {
     SetRenderState(CULLMODE, CULLNONE);
     camera->clear(&clearColor, Camera::CLEARIMAGE | Camera::CLEARZ);
     camera->beginUpdate();
-    for (int i = 0; i < numAtomics; i++) allAtomics[i]->render();
+    for (int i = 0; i < numAtomics; i++) {
+        bool isPlayer = false;
+        for (int j = 0; j < numPlayerAtomics; j++)
+            if (allAtomics[i] == playerAtomics[j]) { isPlayer = true; break; }
+        if (!isPlayer) allAtomics[i]->render();
+    }
     SetRenderState(SRCBLEND, BLENDONE);
     SetRenderState(DESTBLEND, BLENDZERO);
     SetRenderState(ZTESTENABLE, 1);

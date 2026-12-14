@@ -24,8 +24,9 @@ http://localhost:4173/
 
 ## Steuerung
 
-- PC: `WASD` oder Pfeiltasten laufen, `E` oder Aktionen-Button ausführen.
-- Handy: linker Joystick laufen, großer Aktionen-Button ausführen.
+- First-Person-Ansicht: Man läuft durchs Heim und schaut sich um.
+- PC: `WASD` laufen, Maus ziehen oder Pfeiltasten drehen, `E` oder Aktionen-Button ausführen.
+- Handy: linker Joystick laufen, mit dem Finger auf dem Bild wischen zum Umschauen, großer Aktionen-Button ausführen.
 - Gekaufte Upgrades erscheinen unten als Karten.
 
 Der Spielstand wird lokal im Browser gespeichert.

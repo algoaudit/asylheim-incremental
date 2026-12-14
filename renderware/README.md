@@ -86,8 +86,10 @@ auf ps2sdk-Funktionen ab. Für fremde Backends (GL3/D3D/Xbox), die
 librws Allrounder-Dateien zur Laufzeit dispatchen, enthält
 `compat.cpp` unerreichbare No-op-Stubs, damit der Link hält.
 
-Steuerung auf der PS2: linker Analogstick oder Steuerkreuz laufen,
-Dreieck beendet. Die ELF ist eine einzelne, eigenständige Datei:
+Steuerung auf der PS2 (First-Person): linker Analogstick oder
+Steuerkreuz hoch/runter laufen, rechter Analogstick oder
+Steuerkreuz links/rechts umschauen, Dreieck beendet. Die ELF ist
+eine einzelne, eigenständige Datei:
 Die IOP-Startmodule (`sio2man.irx`, `padman.irx`) sind eingebettet
 und werden aus dem Speicher geladen, Ordnerlayout ist nicht nötig.
 Der Emulator-Test in PCSX2 steht noch aus (hier gibt es keinen

@@ -112,7 +112,7 @@ const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x9fb4a4);
 scene.fog = new THREE.Fog(0x9fb4a4, 45, 95);
 
-const camera = new THREE.PerspectiveCamera(52, window.innerWidth / window.innerHeight, 0.1, 200);
+const camera = new THREE.PerspectiveCamera(68, window.innerWidth / window.innerHeight, 0.1, 200);
 camera.position.set(0, 15, 12);
 
 scene.add(new THREE.HemisphereLight(0xfff6dd, 0x5a6650, 1.05));
@@ -444,6 +444,12 @@ function moveTowards(obj, tx, tz, dt, speed) {
 const player = makePerson(0x33526b, SKIN[1], 0xe07b24, true);
 player.position.set(0, FLOOR_Y, 5.4);
 player.rotation.y = Math.PI;
+// First person view: yaw PI faces north (-z) into the rooms.
+let viewYaw = Math.PI;
+let viewPitch = -0.06;
+let bobPhase = 0;
+let bobAmp = 0;
+player.visible = false;
 scene.add(player);
 
 let resident = null;
@@ -1130,6 +1136,30 @@ joyBase.addEventListener('pointerup', (e) => {
 });
 joyBase.addEventListener('pointercancel', joyReset);
 
+// Look around: drag on the scene (mouse or touch, separate from joystick).
+const look = { id: null, x: 0, y: 0 };
+container.style.touchAction = 'none';
+if (renderer && renderer.domElement) renderer.domElement.style.touchAction = 'none';
+container.addEventListener('pointerdown', (e) => {
+  if (look.id !== null) return;
+  look.id = e.pointerId;
+  look.x = e.clientX;
+  look.y = e.clientY;
+  try { container.setPointerCapture(e.pointerId); } catch { /* noop */ }
+});
+container.addEventListener('pointermove', (e) => {
+  if (look.id !== e.pointerId) return;
+  const dx = e.clientX - look.x;
+  const dy = e.clientY - look.y;
+  look.x = e.clientX;
+  look.y = e.clientY;
+  viewYaw -= dx * 0.0045;
+  viewPitch = Math.max(-1.1, Math.min(1.1, viewPitch - dy * 0.0035));
+});
+const lookEnd = (e) => { if (look.id === e.pointerId) look.id = null; };
+container.addEventListener('pointerup', lookEnd);
+container.addEventListener('pointercancel', lookEnd);
+
 elInteractBtn.addEventListener('pointerdown', (e) => {
   e.preventDefault();
   playerInteract();
@@ -1155,38 +1185,49 @@ function resolveObstacles() {
 }
 
 function updatePlayer(dt) {
-  let vx = 0;
-  let vz = 0;
-  if (keys.has('KeyA') || keys.has('ArrowLeft')) vx -= 1;
-  if (keys.has('KeyD') || keys.has('ArrowRight')) vx += 1;
-  if (keys.has('KeyW') || keys.has('ArrowUp')) vz -= 1;
-  if (keys.has('KeyS') || keys.has('ArrowDown')) vz += 1;
+  if (keys.has('ArrowLeft')) viewYaw += 2.3 * dt;
+  if (keys.has('ArrowRight')) viewYaw -= 2.3 * dt;
+  let fwd = 0;
+  let strafe = 0;
+  if (keys.has('KeyW') || keys.has('ArrowUp')) fwd += 1;
+  if (keys.has('KeyS') || keys.has('ArrowDown')) fwd -= 1;
+  if (keys.has('KeyD')) strafe += 1;
+  if (keys.has('KeyA')) strafe -= 1;
   if (Math.abs(joy.x) > 0.12 || Math.abs(joy.y) > 0.12) {
-    vx += joy.x;
-    vz += joy.y;
+    strafe += joy.x;
+    fwd += -joy.y;
   }
-  const len = Math.hypot(vx, vz);
+  const len = Math.hypot(fwd, strafe);
   const moving = len > 0.05;
   if (moving) {
-    const nx = vx / (len > 1 ? len : 1);
-    const nz = vz / (len > 1 ? len : 1);
-    player.position.x += nx * playerSpeed() * dt;
-    player.position.z += nz * playerSpeed() * dt;
-    player.rotation.y = lerpAngle(player.rotation.y, Math.atan2(nx, nz), Math.min(1, dt * 12));
+    const f = len > 1 ? fwd / len : fwd;
+    const s = len > 1 ? strafe / len : strafe;
+    const fx = Math.sin(viewYaw);
+    const fz = Math.cos(viewYaw);
+    const rx = -Math.cos(viewYaw);
+    const rz = Math.sin(viewYaw);
+    player.position.x += (fx * f + rx * s) * playerSpeed() * dt;
+    player.position.z += (fz * f + rz * s) * playerSpeed() * dt;
+    bobPhase += dt * 9.5;
     resolveObstacles();
   }
+  bobAmp += ((moving ? 1 : 0) - bobAmp) * Math.min(1, dt * 8);
+  player.rotation.y = viewYaw;
   const maxZ = Math.abs(player.position.x) < 2.1 ? 9.6 : 7.5;
   player.position.x = Math.max(-13.4, Math.min(13.4, player.position.x));
   player.position.z = Math.max(-7.4, Math.min(maxZ, player.position.z));
   animateActor(player, dt, moving);
 }
-// Camera, main loop and init
-const camDesired = new THREE.Vector3();
-
+// Camera, main loop and init. First person: eye at the player head.
 function updateCamera(dt) {
-  camDesired.set(player.position.x, FLOOR_Y + 15, player.position.z + 11.5);
-  camera.position.lerp(camDesired, Math.min(1, dt * 4));
-  camera.lookAt(player.position.x, FLOOR_Y + 0.3, player.position.z - 1.2);
+  const eyeY = FLOOR_Y + 1.62 + Math.sin(bobPhase) * 0.045 * bobAmp;
+  camera.position.set(player.position.x, eyeY, player.position.z);
+  const cp = Math.cos(viewPitch);
+  camera.lookAt(
+    player.position.x + Math.sin(viewYaw) * cp,
+    eyeY + Math.sin(viewPitch),
+    player.position.z + Math.cos(viewYaw) * cp
+  );
 }
 
 window.addEventListener('resize', () => {
