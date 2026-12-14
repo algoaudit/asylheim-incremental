@@ -2,7 +2,7 @@
 """Werkzeug-Fenster-Server fuer den PS2/RenderWare-Testraum.
 
 Nur stdlib, bindet ausschliesslich an 127.0.0.1 (kein Netz nach aussen).
-GET  /            -> gui/fortschritt.html (Live Studio v5)
+GET  /            -> gui/fortschritt.html (Live Studio v6)
 GET  /index.html  -> Szenen-Editor (Plan + Auswahl + Muster-Vorschau)
 GET  /fortschritt.html -> Dia-Show: Raumplan, Emulator, Texturen, Stand
 GET  /api/scene   -> aktuelle Szene (scene.json neben main_ps2.cpp)
@@ -37,6 +37,8 @@ GET  /api/assets-catalog -> 3D-Modelle, Schilder und v2-CC0-Texturen
                      textures-cc0/ gelesen (nur lesend)
 GET  /api/lua-blocks -> Regel-Bloecke aus scripts.lua (Baukasten-Katalog)
 POST /api/lua-blocks -> Bloecke validiert in scripts.lua schreiben (Backup)
+POST /api/lua-blocks/simulate -> Testlauf der Bloecke ohne Spielstart
+                     (nur lesend, keine Datei wird veraendert)
 GET  /api/mesh-geometry?name=... -> Ecken/Dreiecke/Farben eines 3D-Meshes
 GET  /api/lua -> wie /api/lua-config (Kurzname)
 POST /api/studio/build -> fester Build (all|iso), Single-Flight, sonst 409
@@ -1361,7 +1363,18 @@ def _parse_missionen(text, fehler):
             fehler.append("Missionen: Eintrag ohne id/titel "
                           "uebersprungen")
             continue
-        missionen.append({"id": idm.group(1), "titel": titelm.group(1)})
+        eintrag = {"id": idm.group(1), "titel": titelm.group(1)}
+        # Optionale Belohnung im Eintrag (falls je vorhanden) mitlesen,
+        # damit die Story-Karten EUR/Ruf aus den Daten zeigen koennen.
+        gm = re.search(r"\b(?:geld|belohnung_geld)\s*=\s*(-?\d+(?:\.\d+)?)",
+                       roh)
+        if gm:
+            eintrag["geld"] = int(float(gm.group(1)))
+        rm = re.search(r"\b(?:ruf|belohnung_ruf)\s*=\s*(-?\d+(?:\.\d+)?)",
+                       roh)
+        if rm:
+            eintrag["ruf"] = int(float(rm.group(1)))
+        missionen.append(eintrag)
     id_anzahl = len(re.findall(r'\bid\s*=\s*"[^"]+"', block))
     if id_anzahl != len(missionen):
         fehler.append("Missionen: Eintraege konnten nicht "
@@ -1418,7 +1431,7 @@ def lua_config_info():
         "quelltext": text,
         "quelle": {"datei": "scripts.lua", "bytes": st.st_size,
                    "stand": _iso(st.st_mtime)},
-        "studio_version": "v5",
+        "studio_version": "v6",
         "zeit_utc": _iso(time.time()),
     }
 
@@ -1569,8 +1582,11 @@ def save_lua(cfg_neu, missionen_neu):
 # Baukasten-Schnittmenge: feste Ausloeser, Bedingungen und Aktionen. Die
 # erzeugten Bloecke stehen in on_event(name, a, b) zwischen den Markern
 # STUDIO_BLOCKS_START/END; Handcode ausserhalb bleibt immer unveraendert.
-# Spurwerte (Geld/Ruf/Tag) kommen nur aus den belegten Nutzlasten a/b der
-# Ereignisse; Aktionen fuehren Bonus-Zaehler und zeigen HUD-Meldungen.
+# Spurwerte (Geld/Ruf/Tag) liest der erzeugte Lua-Code live aus dem
+# Spielstand (spiel_stand); die belegten Nutzlasten a/b bleiben als
+# Rueckfall. Aktionen wirken echt im Spiel ueber die Bruecke
+# (spiel_geld/spiel_ruf/spiel_ton, je mit type-Guard) und zeigen
+# HUD-Meldungen; nur der Bonus-Multiplikator bleibt ein Lua-Zaehler.
 BLOCK_AUSLOESER = [
     ("woche_ende", "tax_week", "Woche endet (Steuerpruefung)"),
     ("beschwerde_neu", "roulette_complaint", "Neue Beschwerde (Roulette)"),
@@ -1598,7 +1614,10 @@ BLOCK_AKTIONEN = [
 ]
 BLOCK_AKTION_IDS = {e[0] for e in BLOCK_AKTIONEN}
 BLOCK_AKTION_LABEL = dict(BLOCK_AKTIONEN)
-BLOCK_TOENE = ("Click", "Cash", "Warn", "Upgrade")
+BLOCK_TOENE = ("Click", "Event", "Cash", "Warn", "Upgrade")
+# Ton-Kennung -> echte Mixer-ID der C++-Bruecke (spiel_ton):
+# audioTone 0/1/2 und sfxPlay 6/7 (C++ klemmt ungueltige IDs weg).
+BLOCK_TON_IDS = {"Click": 0, "Event": 1, "Warn": 2, "Cash": 6, "Upgrade": 7}
 BLOCK_MARKER_START = "-- STUDIO_BLOCKS_START"
 BLOCK_MARKER_END = "-- STUDIO_BLOCKS_END"
 BLOCK_MAX_ANZAHL = 50
@@ -1775,16 +1794,17 @@ def _block_aktion_lua(akt):
     art, wert = akt["art"], akt["wert"]
     if art == "geld":
         zeichen = "+" if wert >= 0 else ""
-        return [f"studio_bonus_geld = (studio_bonus_geld or 0) + ({wert})",
+        return [f'if type(spiel_geld) == "function" then spiel_geld({wert}) end',
                 f'spiel_info("Studio: {zeichen}{wert} EUR Bonus")']
     if art == "ruf":
         zeichen = "+" if wert >= 0 else ""
-        return [f"studio_bonus_ruf = (studio_bonus_ruf or 0) + ({wert})",
+        return [f'if type(spiel_ruf) == "function" then spiel_ruf({wert}) end',
                 f'spiel_info("Studio: {zeichen}{wert} Ruf")']
     if art == "meldung":
         return [f'spiel_info("{wert}")']
     if art == "ton":
-        return [f'studio_ton = "{wert}"',
+        return [f'if type(spiel_ton) == "function" then '
+                f'spiel_ton({BLOCK_TON_IDS[wert]}) end',
                 f'spiel_log("Studio-Ton: {wert}")']
     return [f"studio_bonus_multi = (studio_bonus_multi or 1) * {wert:g}",
             'spiel_log("Studio-Bonus-Multiplikator: " '
@@ -1797,7 +1817,7 @@ def blocks_to_lua(bloecke):
         BLOCK_MARKER_START,
         "-- Regel-Bloecke aus der Studio-Oberflaeche (WENN/FALLS/DANN).",
         "-- Handcode ausserhalb der Marker bleibt unveraendert.",
-        "  -- Spurwerte aus den Ereignis-Nutzlasten (a/b), nur belegte Felder:",
+        "  -- Live-Spielstand (spiel_stand) hat Vorrang, sonst Nutzlasten (a/b):",
     ]
     teile = [f'name == "{e}"' for e in BLOCK_GELD_EVENTS]
     for i in range(0, len(teile), 4):
@@ -1816,6 +1836,12 @@ def blocks_to_lua(bloecke):
         '  if name == "seminar_checkin" then',
         "    if b > (studio_tag or 0) then studio_tag = b end",
         "  end",
+    ]
+    zeilen += [
+        '  local st = (type(spiel_stand) == "function") and spiel_stand() or {}',
+        "  if st.geld ~= nil then studio_geld = st.geld end",
+        "  if st.ruf ~= nil then studio_ruf = st.ruf end",
+        "  if st.tag ~= nil then studio_tag = st.tag end",
     ]
     for block in bloecke:
         zeilen.append("-- @@BLOCK " + json.dumps(
@@ -1903,7 +1929,7 @@ def lua_blocks_info():
         "vorlagen": BLOCK_VORLAGEN,
         "limits": {"bloecke_max": BLOCK_MAX_ANZAHL,
                    "aktionen_max": BLOCK_MAX_AKTIONEN},
-        "studio_version": "v5",
+        "studio_version": "v6",
         "quelle": {"datei": "scripts.lua", "bytes": st.st_size,
                    "stand": _iso(st.st_mtime)},
         "zeit_utc": _iso(time.time()),
@@ -1920,6 +1946,104 @@ def save_lua_blocks(bloecke):
     tmp.write_text(neu, encoding="utf-8")
     tmp.replace(LUA_FILE)
     return backup, neu
+
+
+# ---------------- Studio v6: Regel-Simulator (nur lesend) ----------------
+# Gleiche Auswertung wie das erzeugte Lua: Bedingungen lesen den Stand
+# vor dem Ereignis, Aktionen sammeln Geld/Ruf-Deltas, HUD-Meldungen
+# (Geld/Ruf-Aktionen melden wie im Spiel zusaetzlich kurz), Toene und
+# den Bonus-Multiplikator. Die Oberflaeche rechnet dieselbe Logik
+# zusaetzlich direkt im Browser (studio.js, v6-LOGIK-Abschnitt).
+
+def _sim_bedingung(bed, geld, ruf, tag):
+    """(erfuellt, Grund) einer Bedingung gegen den simulierten Stand."""
+    art, wert = bed["art"], bed["wert"]
+    if art == "immer":
+        return True, "Bedingung immer erfuellt"
+    if art == "ruf_lt":
+        if ruf < wert:
+            return True, f"Bedingung erfuellt: ruf {ruf} < {wert}"
+        return False, f"ruf {ruf} >= {wert} nicht erfuellt"
+    if art == "ruf_ge":
+        if ruf >= wert:
+            return True, f"Bedingung erfuellt: ruf {ruf} >= {wert}"
+        return False, f"ruf {ruf} < {wert} nicht erfuellt"
+    if art == "geld_lt":
+        if geld < wert:
+            return True, f"Bedingung erfuellt: geld {geld} < {wert}"
+        return False, f"geld {geld} >= {wert} nicht erfuellt"
+    if art == "geld_ge":
+        if geld >= wert:
+            return True, f"Bedingung erfuellt: geld {geld} >= {wert}"
+        return False, f"geld {geld} < {wert} nicht erfuellt"
+    if tag >= wert:
+        return True, f"Bedingung erfuellt: tag {tag} >= {wert}"
+    return False, f"tag {tag} < {wert} nicht erfuellt"
+
+
+def simulate_blocks(bloecke, ereignis, geld, ruf, tag):
+    """Testlauf ueber kanonische Bloecke (validate_blocks-Ausgabe)."""
+    if ereignis not in BLOCK_AUSLOESER_IDS:
+        raise ValueError(f"Ereignis '{ereignis}' ungueltig.")
+    ergebnisse = []
+    sum_geld = sum_ruf = 0
+    bonus_faktor = 1.0
+    sum_meldungen = []
+    sum_toene = []
+    for block in bloecke:
+        erg = {"id": block["id"], "name": block.get("name") or "",
+               "aktiv": bool(block["aktiv"]),
+               "ausloeser": block["ausloeser"],
+               "status": "uebersprungen", "grund": "",
+               "geld_delta": 0, "ruf_delta": 0,
+               "meldungen": [], "toene": [], "bonus_faktoren": []}
+        if not block["aktiv"]:
+            erg["status"] = "inaktiv"
+            erg["grund"] = "Block ist deaktiviert"
+        elif block["ausloeser"] != ereignis:
+            label = BLOCK_AUSLOESER_LABEL[block["ausloeser"]]
+            erg["status"] = "anderes_ereignis"
+            erg["grund"] = (f"wartet auf Ereignis '{label}' "
+                            f"({block['ausloeser']})")
+        else:
+            ok, grund = _sim_bedingung(block["bedingung"], geld, ruf, tag)
+            erg["grund"] = grund
+            if ok:
+                erg["status"] = "treffer"
+                for akt in block["aktionen"]:
+                    aart, awert = akt["art"], akt["wert"]
+                    if aart == "geld":
+                        erg["geld_delta"] += awert
+                        zeichen = "+" if awert >= 0 else ""
+                        erg["meldungen"].append(
+                            f"Studio: {zeichen}{awert} EUR Bonus")
+                    elif aart == "ruf":
+                        erg["ruf_delta"] += awert
+                        zeichen = "+" if awert >= 0 else ""
+                        erg["meldungen"].append(
+                            f"Studio: {zeichen}{awert} Ruf")
+                    elif aart == "meldung":
+                        erg["meldungen"].append(awert)
+                    elif aart == "ton":
+                        erg["toene"].append(awert)
+                    else:  # bonus
+                        erg["bonus_faktoren"].append(awert)
+                        bonus_faktor *= float(awert)
+                sum_geld += erg["geld_delta"]
+                sum_ruf += erg["ruf_delta"]
+                sum_meldungen.extend(erg["meldungen"])
+                sum_toene.extend(erg["toene"])
+        ergebnisse.append(erg)
+    return {
+        "ok": True,
+        "ereignis": ereignis,
+        "stand": {"geld": geld, "ruf": ruf, "tag": tag},
+        "ergebnisse": ergebnisse,
+        "summen": {"geld_delta": sum_geld, "ruf_delta": sum_ruf,
+                   "bonus_faktor": round(bonus_faktor, 4),
+                   "meldungen": sum_meldungen, "toene": sum_toene},
+        "studio_version": "v6",
+    }
 
 
 # ---------------- Studio: Bauen & Paketieren ----------------
@@ -2614,7 +2738,7 @@ def dashboard():
     """Frischer Ist-Stand aus Auftragsstand, Szene, Dorf, Audio und
     Artefakten. Jeder Teil ist einzeln abgesichert: Fehlt eine Quelle,
     steht dort ein ehrlicher Fehler-Hinweis statt erfundener Werte."""
-    erg = {"zeit_utc": _iso(time.time()), "studio_version": "v4"}
+    erg = {"zeit_utc": _iso(time.time()), "studio_version": "v6"}
     # Aufgaben + Gesamtfortschritt
     try:
         text = AUFTRAGSSTAND_FILE.read_text(encoding="utf-8")
@@ -3028,6 +3152,34 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         route = self.path.split("?")[0]
+        if route == "/api/lua-blocks/simulate":
+            # Nur lesend: Bloecke aus dem Koerper pruefen und einen
+            # Testlauf rechnen. Es wird nichts in scripts.lua geschrieben.
+            try:
+                body = self.read_json_body()
+                if not isinstance(body, dict):
+                    raise ValueError("Simulations-Koerper muss ein Objekt sein.")
+                unbekannt = set(body) - {"bloecke", "ereignis", "geld",
+                                         "ruf", "tag"}
+                if unbekannt:
+                    raise ValueError("Unbekannte Felder: "
+                                     + ", ".join(sorted(unbekannt)))
+                bloecke = validate_blocks(body.get("bloecke"))
+                payload = simulate_blocks(
+                    bloecke,
+                    body.get("ereignis"),
+                    _block_int(body.get("geld", 0), "Simuliertes Geld",
+                               -100000, 1000000),
+                    _block_int(body.get("ruf", 0), "Simulierter Ruf",
+                               0, 10000),
+                    _block_int(body.get("tag", 0), "Simulierter Tag",
+                               0, 100000))
+            except Exception as e:
+                self.send_body(400, json.dumps({"ok": False, "error": str(e)}))
+                return
+            self.send_body(200, json.dumps(payload, indent=2,
+                                           ensure_ascii=False))
+            return
         if route == "/api/studio/build":
             try:
                 body = self.read_json_body()

@@ -728,3 +728,8 @@ frei ist. Erledigtes wird nie ein zweites Mal gestartet.
 - **Hauptmenü „Weiter“:** Lädt vorhandene Memory-Card-Stände jetzt auch direkt nach Neustart der Konsole/des Emulators, mit klarer HUD-Meldung (`GESPEICHERT AUF MC0` / `KEINE MEMORY CARD` / `CHECKPOINT GELADEN`).
 - **Statisches Prüfwerkzeug:** `tools/audit_ps2_code.py` hinzugefügt.
 - Bau: `build.sh` Exit 0 (0 Warnungen, neuer Boot-ELF), `make_iso.sh` (`MAKE_ISO_OK`), `make_chd.sh` (`MAKE_CHD_OK`), `poc_ps2.zip` gepackt.
+
+### Update 15.12.2026 00:46 – Echte PS2-Scratch-Lua-Engine-Brücke (`spiel_stand/geld/ruf/ton`) + HTML Live-Studio v6 (Scratch-Simulator, Story-Karten & Mod-Paket)
+- **PS2 Lua-Engine-Brücke (`gta_lua_bridge.h`):** Registriert `spiel_stand()`, `spiel_geld(delta)` (±500 EUR geklemmt, nie `< 0`), `spiel_ruf(delta)` (±25) und `spiel_ton(id)` direkt auf dem 8-Kanal-Mixer für echte Live-Ausführung von Studio-Scratch-Blöcken auf der PS2.
+- **HTML Live-Studio v6 (`renderware/poc-ps2/gui/`):** Live-Simulator im Browser (`POST /api/lua-blocks/simulate` mit Geld/Ruf/Tag-Reglern, Treffer-Markierung & WebAudio-Vorschau), visuelle Story-Karten mit Sofortprüfung und 1-Klick-Mod-Paket-Export/-Import (`.json`) mit Schema-Prüfung (56/56 HTTP-Tests bestanden).
+- Bau: `build.sh` Exit 0 (0 Warnungen, neuer Boot-ELF), `make_iso.sh` (`MAKE_ISO_OK`), `make_chd.sh` (`MAKE_CHD_OK`), `poc_ps2.zip` gepackt.

@@ -18,6 +18,8 @@ const ST_S = {
   buildTimer: null, buildWasRunning: false,
   hist: [], histRedo: [], histTimer: null, histBusy: false,
   blocks: [], blockTimer: null, blockKatalog: null, blockVorlagen: [],
+  luaSpecs: {}, luaMissionenListe: [],
+  simMap: null, simStand: null, modPaket: null,
   mesh: null, meshAz: 0.7, meshEl: 0.45, meshDist: 3.0,
   meshModus: "schattiert", meshDrag: null,
 };
@@ -978,6 +980,7 @@ function stLuaMargen() {
       `Kauf <strong>${zahl(kauf)} EUR</strong> → Lieferung <strong>${zahl(lief)} EUR</strong><br>` +
       `<span class="${cls}">${esc(text)}</span>`);
   }).join("");
+  stStoryBelohnungen();
 }
 function stLuaVorschauText() {
   let text = ST_S.luaQuelltext;
@@ -1061,21 +1064,39 @@ function stBaueLua(config) {
     wrap.appendChild(block);
   }
   ST_LUA_MARGINEN = config.marginen_hinweise || [];
+  ST_S.luaSpecs = config.cfg || {};
   $("luaMissionen").innerHTML = "";
   ST_S.luaMissionen = {};
-  for (const m of config.missionen) {
-    const row = document.createElement("div");
-    row.className = "missionzeile";
+  ST_S.luaMissionenListe = config.missionen || [];
+  config.missionen.forEach((m, idx) => {
+    const karte = document.createElement("div");
+    karte.className = "storykarte";
+    karte.dataset.mission = m.id;
+    const kopf = document.createElement("div");
+    kopf.className = "storykopf";
+    const nr = document.createElement("span");
+    nr.className = "storynr"; nr.textContent = String(idx + 1);
     const badge = document.createElement("span");
     badge.className = "badge modus"; badge.textContent = m.id;
+    const bel = document.createElement("span");
+    bel.className = "storybelohnung";
+    bel.dataset.missionBelohnung = m.id;
+    kopf.appendChild(nr); kopf.appendChild(badge); kopf.appendChild(bel);
     const inp = document.createElement("input");
     inp.type = "text"; inp.maxLength = 80; inp.value = m.titel;
     inp.setAttribute("aria-label", "Titel der Mission " + m.id);
-    inp.addEventListener("input", () => stLuaVorschau());
+    inp.addEventListener("input", () => {
+      stMissionKartePruefe(m.id); stLuaVorschau();
+    });
+    const fehlerEl = document.createElement("p");
+    fehlerEl.className = "storyfehler klein"; fehlerEl.hidden = true;
+    karte.appendChild(kopf); karte.appendChild(inp);
+    karte.appendChild(fehlerEl);
     ST_S.luaMissionen[m.id] = inp;
-    row.appendChild(badge); row.appendChild(inp);
-    $("luaMissionen").appendChild(row);
-  }
+    $("luaMissionen").appendChild(karte);
+    stMissionKartePruefe(m.id);
+  });
+  stStoryBelohnungen();
   const missAnz = $("luaMissionenAnzahl");
   if (missAnz) missAnz.textContent = "(" + zahl(config.missionen.length) +
     " Titel, Reihenfolge aus scripts.lua)";
@@ -1097,6 +1118,10 @@ async function stLadeLua() {
   }
 }
 async function stSpeichernLua() {
+  if (!stAlleMissionenGueltig()) {
+    stLuaStatus("Speichern abgebrochen: Ein Missionstitel ist ungültig (Karte rot markiert).");
+    return;
+  }
   stLuaStatus("Regeln werden gespeichert …");
   try {
     const d = await stPostJson("/api/lua-config", {
@@ -1114,6 +1139,40 @@ function stPreset(name) {
   for (const [key, wert] of Object.entries(werte)) stLuaSetze(key, wert);
   stLuaMargen(); stLuaVorschau();
   stLuaStatus("Preset „" + name + "“ geladen (noch nicht gespeichert).");
+}
+
+// ---------------- Story-Karten: Prüfung + Belohnungszeile ----------------
+function stMissionKartePruefe(id) {
+  const inp = ST_S.luaMissionen[id];
+  if (!inp) return true;
+  const fehler = stMissionTitelFehler(inp.value);
+  const karte = inp.closest ? inp.closest(".storykarte") : null;
+  if (karte) karte.classList.toggle("ungueltig", !!fehler);
+  const el = karte ? karte.querySelector(".storyfehler") : null;
+  if (el) { el.hidden = !fehler; el.textContent = fehler || ""; }
+  return !fehler;
+}
+function stAlleMissionenGueltig() {
+  return Object.keys(ST_S.luaMissionen).every(stMissionKartePruefe);
+}
+function stStoryBelohnungen() {
+  document.querySelectorAll("[data-mission-belohnung]").forEach((el) => {
+    const liste = ST_S.luaMissionenListe || [];
+    const m = liste.find((x) => x.id === el.dataset.missionBelohnung);
+    if (!m) return;
+    if (m.geld !== undefined || m.ruf !== undefined) {
+      const teile = [];
+      if (m.geld !== undefined) teile.push(zahl(m.geld) + " EUR");
+      if (m.ruf !== undefined) teile.push(zahl(m.ruf) + " Ruf");
+      el.textContent = "Belohnung: " + teile.join(" · ");
+    } else if (m.id === "synagoge") {
+      el.textContent = "Belohnung: "
+        + zahl(stLuaWert("synagoge_belohnung_geld")) + " EUR · "
+        + zahl(stLuaWert("synagoge_belohnung_ruf")) + " Ruf";
+    } else {
+      el.textContent = "Belohnung wird im Spiel ausgezahlt";
+    }
+  });
 }
 
 // ---------------- Bauen & Paketieren + Studio-Downloads ----------------
@@ -1303,6 +1362,244 @@ async function stLadeAssets() {
   }
 }
 
+// === v6-LOGIK-START (ohne DOM; Simulator + Paket-Pruefung, testbar) ===
+// Gleiche Regeln wie der Server: Bedingungen lesen den Stand vor dem
+// Ereignis, Treffer sammeln Geld/Ruf-Deltas, HUD-Meldungen, Toene und
+// Bonus-Faktoren. Geld/Ruf-Aktionen melden wie im Spiel zusaetzlich
+// kurz ("Studio: +X EUR Bonus" / "Studio: +X Ruf").
+const ST_SIM_AUSLOESER = ["woche_ende", "beschwerde_neu", "synagoge_start",
+  "mission_erledigt", "bulli_fahrt", "tageskreis_fertig", "kauf_dorf",
+  "roulette_start"];
+const ST_SIM_BEDINGUNGEN = ["ruf_lt", "ruf_ge", "geld_lt", "geld_ge",
+  "tag_ge", "immer"];
+const ST_SIM_AKTIONEN = ["geld", "ruf", "meldung", "ton", "bonus"];
+const ST_SIM_TOENE = ["Click", "Event", "Cash", "Warn", "Upgrade"];
+function stSimBedingung(bed, stand) {
+  const art = bed.art, wert = bed.wert;
+  if (art === "immer") return { ok: true, grund: "Bedingung immer erfüllt" };
+  if (art === "ruf_lt") return stand.ruf < wert
+    ? { ok: true, grund: "Bedingung erfüllt: ruf " + stand.ruf + " < " + wert }
+    : { ok: false, grund: "ruf " + stand.ruf + " >= " + wert + " nicht erfüllt" };
+  if (art === "ruf_ge") return stand.ruf >= wert
+    ? { ok: true, grund: "Bedingung erfüllt: ruf " + stand.ruf + " >= " + wert }
+    : { ok: false, grund: "ruf " + stand.ruf + " < " + wert + " nicht erfüllt" };
+  if (art === "geld_lt") return stand.geld < wert
+    ? { ok: true, grund: "Bedingung erfüllt: geld " + stand.geld + " < " + wert }
+    : { ok: false, grund: "geld " + stand.geld + " >= " + wert + " nicht erfüllt" };
+  if (art === "geld_ge") return stand.geld >= wert
+    ? { ok: true, grund: "Bedingung erfüllt: geld " + stand.geld + " >= " + wert }
+    : { ok: false, grund: "geld " + stand.geld + " < " + wert + " nicht erfüllt" };
+  return stand.tag >= wert
+    ? { ok: true, grund: "Bedingung erfüllt: tag " + stand.tag + " >= " + wert }
+    : { ok: false, grund: "tag " + stand.tag + " < " + wert + " nicht erfüllt" };
+}
+function stSimuliere(bloecke, ereignis, stand) {
+  const ergListe = [];
+  const summen = { geld_delta: 0, ruf_delta: 0, bonus_faktor: 1,
+                   meldungen: [], toene: [] };
+  for (const block of bloecke || []) {
+    const erg = { id: block.id, name: block.name || "",
+      aktiv: !!block.aktiv, ausloeser: block.ausloeser,
+      status: "uebersprungen", grund: "", geld_delta: 0, ruf_delta: 0,
+      meldungen: [], toene: [], bonus_faktoren: [] };
+    if (!block.aktiv) {
+      erg.status = "inaktiv";
+      erg.grund = "Block ist deaktiviert";
+    } else if (block.ausloeser !== ereignis) {
+      erg.status = "anderes_ereignis";
+      erg.grund = "wartet auf Ereignis (" + block.ausloeser + ")";
+    } else {
+      const bed = stSimBedingung(block.bedingung, stand);
+      erg.grund = bed.grund;
+      if (bed.ok) {
+        erg.status = "treffer";
+        for (const akt of block.aktionen || []) {
+          if (akt.art === "geld") {
+            erg.geld_delta += akt.wert;
+            erg.meldungen.push("Studio: " + (akt.wert >= 0 ? "+" : "")
+              + akt.wert + " EUR Bonus");
+          } else if (akt.art === "ruf") {
+            erg.ruf_delta += akt.wert;
+            erg.meldungen.push("Studio: " + (akt.wert >= 0 ? "+" : "")
+              + akt.wert + " Ruf");
+          } else if (akt.art === "meldung") {
+            erg.meldungen.push(akt.wert);
+          } else if (akt.art === "ton") {
+            erg.toene.push(akt.wert);
+          } else if (akt.art === "bonus") {
+            erg.bonus_faktoren.push(akt.wert);
+            summen.bonus_faktor *= akt.wert;
+          }
+        }
+        summen.geld_delta += erg.geld_delta;
+        summen.ruf_delta += erg.ruf_delta;
+        summen.meldungen.push(...erg.meldungen);
+        summen.toene.push(...erg.toene);
+      }
+    }
+    ergListe.push(erg);
+  }
+  summen.bonus_faktor = Math.round(summen.bonus_faktor * 10000) / 10000;
+  return { ereignis, stand: { geld: stand.geld, ruf: stand.ruf,
+    tag: stand.tag }, ergebnisse: ergListe, summen };
+}
+function stMissionTitelFehler(titel) {
+  if (typeof titel !== "string" || !titel.trim())
+    return "Titel fehlt (mindestens 1 Zeichen).";
+  if (titel.length > 80) return "Titel zu lang (höchstens 80 Zeichen).";
+  if (/["\\{}\n\r]/.test(titel))
+    return "Titel ohne Anführungszeichen, Klammern und Zeilenumbruch.";
+  return null;
+}
+function stModTextOk(wert, maxLaenge) {
+  return typeof wert === "string" && !!wert.trim()
+    && wert.length <= maxLaenge && !/["\\{}\n\r]/.test(wert);
+}
+function stModGanzOk(wert, lo, hi) {
+  return typeof wert === "number" && Number.isFinite(wert)
+    && wert === Math.trunc(wert) && wert >= lo && wert <= hi;
+}
+function stModPaketPruefe(paket, kontext) {
+  const fehler = [];
+  const vorschau = { bloecke: 0, cfg: 0, missionen: 0,
+                     szene: false, dorf: false };
+  const specs = (kontext && kontext.cfgSpecs) || {};
+  const hatSpecs = Object.keys(specs).length > 0;
+  const missionIds = (kontext && kontext.missionIds) || null;
+  if (!paket || typeof paket !== "object" || Array.isArray(paket))
+    return { fehler: ["Mod-Paket muss ein JSON-Objekt sein."], vorschau };
+  if (paket.format !== "asylheim-mod-paket")
+    fehler.push("Kennung 'format' muss 'asylheim-mod-paket' sein.");
+  if (paket.format_version !== 1)
+    fehler.push("'format_version' muss 1 sein.");
+  const erlaubt = ["format", "format_version", "studio_version",
+    "exportiert_am", "name", "bloecke", "cfg", "missionen", "szene", "dorf"];
+  for (const key of Object.keys(paket))
+    if (!erlaubt.includes(key)) fehler.push("Unbekanntes Feld: " + key);
+  if (paket.bloecke !== undefined) {
+    if (!Array.isArray(paket.bloecke)) {
+      fehler.push("'bloecke' muss eine Liste sein.");
+    } else {
+      vorschau.bloecke = paket.bloecke.length;
+      if (paket.bloecke.length > 50)
+        fehler.push("Höchstens 50 Blöcke erlaubt.");
+      const ids = new Set();
+      paket.bloecke.forEach((b, i) => {
+        const wo = "Block " + (i + 1);
+        if (!b || typeof b !== "object" || Array.isArray(b)) {
+          fehler.push(wo + ": muss ein Objekt sein."); return;
+        }
+        for (const k of Object.keys(b))
+          if (!["id", "aktiv", "name", "ausloeser", "bedingung",
+                "aktionen"].includes(k))
+            fehler.push(wo + ": unbekanntes Feld '" + k + "'.");
+        const bid = b.id === undefined || b.id === "" ? "" : b.id;
+        if (bid && !/^[a-z0-9][a-z0-9\-]{0,39}$/.test(bid))
+          fehler.push(wo + ": Kennung ungültig.");
+        if (bid && ids.has(bid)) fehler.push(wo + ": Kennung doppelt.");
+        if (bid) ids.add(bid);
+        if (b.aktiv !== undefined && typeof b.aktiv !== "boolean")
+          fehler.push(wo + ": 'aktiv' muss true/false sein.");
+        if (b.name && !stModTextOk(b.name, 40))
+          fehler.push(wo + ": Name ungültig (bis 40 Zeichen).");
+        if (!ST_SIM_AUSLOESER.includes(b.ausloeser))
+          fehler.push(wo + ": Auslöser ungültig.");
+        const bed = b.bedingung || {};
+        if (!ST_SIM_BEDINGUNGEN.includes(bed.art)) {
+          fehler.push(wo + ": Bedingung ungültig.");
+        } else if (bed.art !== "immer") {
+          const hi = bed.art.startsWith("ruf_") ? 10000
+            : bed.art.startsWith("geld_") ? 1000000 : 100000;
+          if (!stModGanzOk(bed.wert, 0, hi))
+            fehler.push(wo + ": Bedingungs-Schwelle ungültig.");
+        }
+        if (!Array.isArray(b.aktionen)
+            || b.aktionen.length < 1 || b.aktionen.length > 8) {
+          fehler.push(wo + ": 1..8 Aktionen nötig.");
+        } else {
+          b.aktionen.forEach((a, j) => {
+            const awo = wo + " Aktion " + (j + 1);
+            if (!a || !ST_SIM_AKTIONEN.includes(a.art)) {
+              fehler.push(awo + ": Aktionsart ungültig."); return;
+            }
+            if (a.art === "geld" && !stModGanzOk(a.wert, -100000, 100000))
+              fehler.push(awo + ": Geld-Betrag ungültig.");
+            else if (a.art === "ruf" && !stModGanzOk(a.wert, -10000, 10000))
+              fehler.push(awo + ": Ruf-Betrag ungültig.");
+            else if (a.art === "meldung" && !stModTextOk(a.wert, 80))
+              fehler.push(awo + ": Meldungstext ungültig.");
+            else if (a.art === "ton" && !ST_SIM_TOENE.includes(a.wert))
+              fehler.push(awo + ": Ton ungültig.");
+            else if (a.art === "bonus"
+              && !(typeof a.wert === "number" && a.wert >= 0.1 && a.wert <= 10))
+              fehler.push(awo + ": Bonus muss zwischen 0.1 und 10 liegen.");
+          });
+        }
+      });
+    }
+  }
+  if (paket.cfg !== undefined) {
+    if (!paket.cfg || typeof paket.cfg !== "object"
+        || Array.isArray(paket.cfg)) {
+      fehler.push("'cfg' muss ein Objekt sein.");
+    } else {
+      vorschau.cfg = Object.keys(paket.cfg).length;
+      for (const [key, wert] of Object.entries(paket.cfg)) {
+        const spec = specs[key];
+        if (!spec) {
+          if (hatSpecs) fehler.push("CFG-Schlüssel unbekannt: " + key);
+          continue;
+        }
+        if (spec.art === "bool") {
+          if (typeof wert !== "boolean")
+            fehler.push(key + ": muss true/false sein.");
+        } else if (typeof wert !== "number" || !Number.isFinite(wert)
+                   || wert < spec.min || wert > spec.max) {
+          fehler.push(key + ": Wert außerhalb "
+            + spec.min + " bis " + spec.max + ".");
+        }
+      }
+    }
+  }
+  if (paket.missionen !== undefined) {
+    if (!Array.isArray(paket.missionen)) {
+      fehler.push("'missionen' muss eine Liste sein.");
+    } else {
+      vorschau.missionen = paket.missionen.length;
+      const gesehen = new Set();
+      paket.missionen.forEach((m, i) => {
+        if (!m || typeof m.id !== "string" || !m.id) {
+          fehler.push("Mission " + (i + 1) + ": Kennung fehlt."); return;
+        }
+        if (gesehen.has(m.id))
+          fehler.push("Mission " + m.id + ": Kennung doppelt.");
+        gesehen.add(m.id);
+        const tf = stMissionTitelFehler(m.titel);
+        if (tf) fehler.push("Mission " + m.id + ": " + tf);
+      });
+      if (missionIds && missionIds.length) {
+        const soll = [...missionIds].sort().join(",");
+        const ist = [...gesehen].sort().join(",");
+        if (soll !== ist)
+          fehler.push("Missionen: Kennungen müssen genau die aktuellen sein.");
+      }
+    }
+  }
+  if (paket.szene !== undefined) {
+    if (paket.szene && Array.isArray(paket.szene.elements))
+      vorschau.szene = true;
+    else fehler.push("'szene' braucht eine 'elements'-Liste (Halle).");
+  }
+  if (paket.dorf !== undefined) {
+    if (paket.dorf && Array.isArray(paket.dorf.gebaeude)
+        && Array.isArray(paket.dorf.strassen))
+      vorschau.dorf = true;
+    else fehler.push("'dorf' braucht 'gebaeude'- und 'strassen'-Listen.");
+  }
+  return { fehler, vorschau };
+}
+// === v6-LOGIK-ENDE ===
+
 // ---------------- Scratch-Regel-Baukasten ----------------
 const ST_BLOCK_FALLBACK_AUSLOESER = [
   ["woche_ende", "Woche endet"], ["beschwerde_neu", "Neue Beschwerde"],
@@ -1320,7 +1617,7 @@ const ST_BLOCK_FALLBACK_AKTIONEN = [
   ["meldung", "HUD-Meldung"], ["ton", "Ton abspielen"],
   ["bonus", "Bonus-Multiplikator"],
 ];
-const ST_BLOCK_TOENE = ["Click", "Cash", "Warn", "Upgrade"];
+const ST_BLOCK_TOENE = ["Click", "Event", "Cash", "Warn", "Upgrade"];
 const ST_BLOCK_VORLAGE_LABEL = {
   "vorlage-willkommens-bonus": "Willkommens-Bonus",
   "vorlage-ruf-rettung": "Ruf-Rettung",
@@ -1386,7 +1683,10 @@ function stBlockZeichne() {
       + stBlockWertFeld(i, j, a)
       + `<button type="button" data-block="${i}" data-aktion="${j}" data-baktion="aktion-weg" title="Aktion entfernen">×</button></div>`).join("");
     const bedDisabled = b.bedingung.art === "immer" ? " disabled" : "";
-    return `<div class="blockkarte${b.aktiv ? "" : " inaktiv"}" data-idx="${i}">`
+    const sim = ST_S.simMap ? ST_S.simMap[b.id] : null;
+    const simCls = sim ? (sim.status === "treffer"
+      ? " sim-treff" : " sim-uebersprungen") : "";
+    return `<div class="blockkarte${b.aktiv ? "" : " inaktiv"}${simCls}" data-idx="${i}">`
       + `<div class="blockkopf"><span class="blockchip ausloeser">WENN</span>`
       + `<select data-block="${i}" data-feld="ausloeser" aria-label="Auslöser">${stBlockOptionen(ausListe, b.ausloeser)}</select>`
       + `<input type="text" data-block="${i}" data-feld="name" maxlength="40" size="18" placeholder="Name (optional)" value="${esc(b.name || "")}" aria-label="Blockname">`
@@ -1399,6 +1699,7 @@ function stBlockZeichne() {
       + `<input type="number" data-block="${i}" data-feld="bed_wert" step="1" min="0" value="${esc(b.bedingung.wert)}"${bedDisabled} aria-label="Schwelle">`
       + `<span class="klein">Ruf/Geld: erst aktiv, wenn der Wert aus einem Ereignis bekannt ist. Tag = Tageskreis-Zähler.</span></div>`
       + aktionen
+      + (sim ? `<div class="simgrund ${sim.status === "treffer" ? "treffer" : "grund"}">${esc(sim.grund)}${sim.status === "treffer" ? esc(stSimEffektText(sim)) : ""}</div>` : "")
       + `<div class="blockzeile"><button type="button" data-block="${i}" data-baktion="aktion-neu">+ Aktion</button></div></div>`;
   }).join("");
 }
@@ -1407,6 +1708,11 @@ function stBlockZahl(text, dezimal) {
   return Number.isFinite(v) ? v : 0;
 }
 function stBlockGeaendert(neuZeichnen) {
+  if (ST_S.simMap) {
+    ST_S.simMap = null;
+    const simEl = $("simErgebnis");
+    if (simEl) simEl.textContent = "Bausteine geändert – zum Prüfen erneut „Regeln testen“ drücken.";
+  }
   if (neuZeichnen) stBlockZeichne();
   clearTimeout(ST_S.blockTimer);
   ST_S.blockTimer = setTimeout(stBlockVorschauHole, 350);
@@ -1441,6 +1747,12 @@ async function stLadeBlocks() {
     }
     if (Array.isArray(d.vorlagen)) ST_S.blockVorlagen = d.vorlagen;
     stBlockVorlagenZeigen();
+    const simSel = $("simEreignis");
+    if (simSel) {
+      const alt = simSel.value;
+      simSel.innerHTML = stBlockOptionen(
+        stBlockListe("ausloeser", ST_BLOCK_FALLBACK_AUSLOESER), alt);
+    }
     stBlockZeichne();
     stBlockVorschauHole();
     stBlockStatus(ST_S.blocks.length
@@ -1538,6 +1850,286 @@ if (blockVorlagenEl) blockVorlagenEl.addEventListener("click", (ev) => {
   ST_S.blocks.push(kopie);
   stBlockGeaendert(true);
   stBlockStatus("Vorlage eingefügt: " + (ST_BLOCK_VORLAGE_LABEL[v.id] || v.name || "") + " – noch speichern.");
+});
+
+// ---------------- Live-Simulator (Testlauf im Browser) ----------------
+function stSimEffektText(sim) {
+  const teile = [];
+  if (sim.geld_delta) teile.push("Geld " + (sim.geld_delta > 0 ? "+" : "") + zahl(sim.geld_delta) + " EUR");
+  if (sim.ruf_delta) teile.push("Ruf " + (sim.ruf_delta > 0 ? "+" : "") + zahl(sim.ruf_delta));
+  if (sim.toene && sim.toene.length) teile.push("Ton: " + sim.toene.join(", "));
+  if (sim.bonus_faktoren && sim.bonus_faktoren.length)
+    teile.push("Bonus ×" + sim.bonus_faktoren.join(" × "));
+  return teile.length ? " · " + teile.join(" · ") : "";
+}
+function stSimStandLesen() {
+  const ganz = (id, lo, hi, standard) => {
+    const el = $(id);
+    const v = el ? parseInt(el.value, 10) : NaN;
+    return Number.isFinite(v) ? stClamp(v, lo, hi) : standard;
+  };
+  return {
+    geld: ganz("simGeld", -100000, 1000000, 0),
+    ruf: ganz("simRuf", 0, 10000, 0),
+    tag: ganz("simTag", 0, 100000, 0),
+  };
+}
+function stSimReglerBinden(rangeId, zahlId) {
+  const range = $(rangeId), num = $(zahlId);
+  if (!range || !num) return;
+  range.addEventListener("input", () => { num.value = range.value; });
+  num.addEventListener("input", () => {
+    const v = parseFloat(num.value);
+    if (Number.isFinite(v)) range.value = stClamp(v, +range.min, +range.max);
+  });
+}
+let stSimAudioCtx = null;
+function stSimTon(name) {
+  try {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return;
+    if (!stSimAudioCtx) stSimAudioCtx = new AC();
+    const ctx = stSimAudioCtx;
+    if (ctx.state === "suspended") ctx.resume();
+    const map = { Click: [880, "sine"], Event: [660, "sine"],
+                  Cash: [1320, "triangle"], Warn: [220, "square"],
+                  Upgrade: [990, "sine"] };
+    const spec = map[name] || map.Click;
+    const ton = (freq, start, dauer, typ) => {
+      const osc = ctx.createOscillator(), gain = ctx.createGain();
+      osc.type = typ; osc.frequency.value = freq;
+      gain.gain.setValueAtTime(0.05, start);
+      gain.gain.exponentialRampToValueAtTime(0.001, start + dauer);
+      osc.connect(gain); gain.connect(ctx.destination);
+      osc.start(start); osc.stop(start + dauer);
+    };
+    const t0 = ctx.currentTime;
+    ton(spec[0], t0, 0.1, spec[1]);
+    if (name === "Upgrade") ton(1320, t0 + 0.09, 0.12, "sine");
+    if (name === "Cash") ton(1760, t0 + 0.07, 0.09, "triangle");
+  } catch (e) { /* Ton ist nur eine Vorschau – Fehler sind egal. */ }
+}
+function stSimErgebnisZeigen(erg) {
+  const box = $("simErgebnis");
+  if (!box) return;
+  const sel = $("simEreignis");
+  const label = sel && sel.options[sel.selectedIndex]
+    ? sel.options[sel.selectedIndex].textContent : erg.ereignis;
+  const treffer = erg.ergebnisse.filter((e) => e.status === "treffer").length;
+  const s = erg.summen;
+  const delta = (v) => (v > 0 ? "+" : "") + zahl(v);
+  const cls = (v) => v > 0 ? "simplus" : v < 0 ? "simminus" : "";
+  box.innerHTML =
+    `<span class="simsumme">Testlauf: ${esc(label)} · Stand Geld ${zahl(erg.stand.geld)} EUR, Ruf ${zahl(erg.stand.ruf)}, Tag ${zahl(erg.stand.tag)}</span><br>`
+    + `Treffer: ${zahl(treffer)} von ${zahl(erg.ergebnisse.length)} Bausteinen · `
+    + `<span class="${cls(s.geld_delta)}">Geld Δ ${delta(s.geld_delta)} EUR</span> · `
+    + `<span class="${cls(s.ruf_delta)}">Ruf Δ ${delta(s.ruf_delta)}</span>`
+    + (s.bonus_faktor !== 1 ? ` · Bonus ×${zahl(s.bonus_faktor)}` : "")
+    + `<br>HUD-Meldung: ${s.meldungen.length ? esc(s.meldungen.join(" · ")) : "keine"}`
+    + `<br>SFX-Ton: ${s.toene.length ? esc(s.toene.join(", ")) : "keine"}`
+    + `<br><span class="klein">Nur Testlauf – im Spiel wird nichts verändert.</span>`;
+}
+function stSimTeste() {
+  const sel = $("simEreignis");
+  const ereignis = sel ? sel.value : "woche_ende";
+  const stand = stSimStandLesen();
+  ST_S.simStand = stand;
+  const erg = stSimuliere(ST_S.blocks, ereignis, stand);
+  ST_S.simMap = {};
+  for (const e of erg.ergebnisse) ST_S.simMap[e.id] = e;
+  stSimErgebnisZeigen(erg);
+  stBlockZeichne();
+  if (!ST_S.blocks.length) stBlockStatus("Noch keine Bausteine zum Testen.");
+  const stumm = $("simStumm");
+  if (!stumm || !stumm.checked) {
+    const gesehen = [];
+    for (const t of erg.summen.toene)
+      if (!gesehen.includes(t)) gesehen.push(t);
+    gesehen.forEach((t, i) => setTimeout(() => stSimTon(t), i * 160));
+  }
+}
+const btnSimTestEl = $("btnSimTest");
+if (btnSimTestEl) btnSimTestEl.addEventListener("click", stSimTeste);
+stSimReglerBinden("simGeldRange", "simGeld");
+stSimReglerBinden("simRufRange", "simRuf");
+stSimReglerBinden("simTagRange", "simTag");
+
+// ---------------- Mod-Paket: Export / Laden mit Vorschau ----------------
+function stModStatus(text) {
+  const el = $("modStatus");
+  if (el) el.textContent = text;
+}
+function stModKontext() {
+  const ids = Object.keys(ST_S.luaMissionen);
+  return {
+    cfgSpecs: ST_S.luaSpecs || {},
+    missionIds: ids.length ? ids
+      : (ST_S.luaMissionenListe || []).map((m) => m.id),
+  };
+}
+async function stModSammlePaket() {
+  let cfg = null, missionen = null;
+  if (Object.keys(ST_LUA_INPUTS).length) {
+    cfg = stLuaSammle();
+    missionen = stLuaSammleMissionen();
+  }
+  let szene = ST_S.scene, dorf = ST_S.village;
+  const jobs = [];
+  if (!cfg) jobs.push(stHoleJson("/api/lua-config").then((lua) => {
+    cfg = {};
+    for (const [key, spec] of Object.entries(lua.cfg || {}))
+      cfg[key] = spec.wert;
+    missionen = (lua.missionen || []).map((m) => ({ id: m.id, titel: m.titel }));
+    if (!Object.keys(ST_S.luaSpecs || {}).length) ST_S.luaSpecs = lua.cfg || {};
+  }).catch(() => {}));
+  if (!szene) jobs.push(stHoleJson("/api/scene").then((d) => { szene = d; }).catch(() => {}));
+  if (!dorf) jobs.push(stHoleJson("/api/village").then((d) => { dorf = d; }).catch(() => {}));
+  await Promise.all(jobs);
+  const jetzt = new Date();
+  const pad = (n) => String(n).padStart(2, "0");
+  const stempel = `${jetzt.getFullYear()}${pad(jetzt.getMonth() + 1)}${pad(jetzt.getDate())}`
+    + `-${pad(jetzt.getHours())}${pad(jetzt.getMinutes())}${pad(jetzt.getSeconds())}`;
+  const paket = {
+    format: "asylheim-mod-paket", format_version: 1, studio_version: "v6",
+    exportiert_am: jetzt.toISOString(), name: "asylheim-mod-paket-" + stempel,
+    bloecke: JSON.parse(JSON.stringify(ST_S.blocks || [])),
+  };
+  if (cfg) paket.cfg = cfg;
+  if (missionen) paket.missionen = missionen;
+  if (szene) paket.szene = szene;
+  if (dorf) paket.dorf = dorf;
+  return { paket, stempel };
+}
+async function stModExportiere() {
+  stModStatus("Mod-Paket wird zusammengestellt …");
+  try {
+    const { paket, stempel } = await stModSammlePaket();
+    const pruef = stModPaketPruefe(paket, stModKontext());
+    if (pruef.fehler.length) {
+      stModStatus("Export abgebrochen: " + pruef.fehler[0]
+        + " (Details im Browser-Protokoll der Vorschau).");
+      return;
+    }
+    const blob = new Blob([JSON.stringify(paket, null, 2) + "\n"],
+      { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const datei = `asylheim-mod-paket-${stempel}.json`;
+    const a = document.createElement("a");
+    a.href = url; a.download = datei;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    stModStatus(`Gespeichert: ${datei} (${zahl(paket.bloecke.length)} Bausteine, `
+      + `${zahl(paket.cfg ? Object.keys(paket.cfg).length : 0)} Regelwerte, `
+      + `${zahl(paket.missionen ? paket.missionen.length : 0)} Missionen).`);
+  } catch (e) {
+    stModStatus("Export fehlgeschlagen: " + e.message);
+  }
+}
+function stModLeeren() {
+  ST_S.modPaket = null;
+  const box = $("modVorschauBox");
+  if (box) box.style.display = "none";
+  const btnA = $("btnModAnwenden"), btnB = $("btnModAbbrechen");
+  if (btnA) btnA.disabled = true;
+  if (btnB) btnB.disabled = true;
+}
+function stModVorschauZeigen(paket, pruef) {
+  const box = $("modVorschauBox"), el = $("modVorschau");
+  if (!box || !el) return;
+  const v = pruef.vorschau;
+  const zeilen = [];
+  zeilen.push(`<strong>${esc(paket.name || "Mod-Paket")}</strong> · Format v${zahl(paket.format_version)}`
+    + (paket.exportiert_am ? ` · exportiert ${esc(paket.exportiert_am)}` : ""));
+  zeilen.push(`${zahl(v.bloecke)} Scratch-Bausteine · ${zahl(v.cfg)} Regelwerte (CFG) · ${zahl(v.missionen)} Missionstitel`);
+  zeilen.push(`Halle (Szene): ${v.szene ? "enthalten" : "nicht enthalten"} · Dorf Hesepe: ${v.dorf ? "enthalten" : "nicht enthalten"}`);
+  if (pruef.fehler.length) {
+    zeilen.push(`<span class="modfehler">Prüfung fehlgeschlagen (${zahl(pruef.fehler.length)}):<br>`
+      + pruef.fehler.map((f) => esc(f)).join("<br>") + "</span>");
+  } else {
+    zeilen.push("Prüfung bestanden. Mit „Mod-Paket anwenden“ werden die Werte in die Felder übernommen (noch nicht gespeichert).");
+  }
+  el.innerHTML = zeilen.join("<br>");
+  box.style.display = "";
+  $("btnModAnwenden").disabled = pruef.fehler.length > 0;
+  $("btnModAbbrechen").disabled = false;
+}
+function stModWaehle(ev) {
+  const file = ev.target.files && ev.target.files[0];
+  ev.target.value = "";
+  if (!file) return;
+  file.text().then((text) => {
+    let paket = null;
+    try { paket = JSON.parse(text); }
+    catch (e) {
+      stModLeeren();
+      stModStatus("Laden fehlgeschlagen: keine gültige JSON-Datei.");
+      return;
+    }
+    ST_S.modPaket = paket;
+    const pruef = stModPaketPruefe(paket, stModKontext());
+    stModVorschauZeigen(paket, pruef);
+    stModStatus(pruef.fehler.length
+      ? "Mod-Paket ungültig – Fehler in der Vorschau."
+      : "Mod-Paket geprüft – Vorschau unten, noch nichts übernommen.");
+  }).catch(() => stModStatus("Laden fehlgeschlagen: Datei nicht lesbar."));
+}
+function stModAnwenden() {
+  const paket = ST_S.modPaket;
+  if (!paket) return;
+  const pruef = stModPaketPruefe(paket, stModKontext());
+  if (pruef.fehler.length) {
+    stModStatus("Anwenden abgebrochen: " + pruef.fehler[0]);
+    return;
+  }
+  const teile = [];
+  if (Array.isArray(paket.bloecke)) {
+    ST_S.blocks = JSON.parse(JSON.stringify(paket.bloecke));
+    ST_S.simMap = null;
+    stBlockZeichne();
+    stBlockVorschauHole();
+    teile.push(zahl(paket.bloecke.length) + " Bausteine");
+  }
+  if (paket.cfg && typeof paket.cfg === "object") {
+    for (const [key, wert] of Object.entries(paket.cfg)) stLuaSetze(key, wert);
+    stLuaMargen();
+    stLuaVorschau();
+    teile.push(zahl(Object.keys(paket.cfg).length) + " Regelwerte");
+  }
+  if (Array.isArray(paket.missionen)) {
+    for (const m of paket.missionen) {
+      const inp = ST_S.luaMissionen[m.id];
+      if (inp) inp.value = m.titel;
+      stMissionKartePruefe(m.id);
+    }
+    stLuaVorschau();
+    teile.push(zahl(paket.missionen.length) + " Missionstitel");
+  }
+  let welt = false;
+  if (paket.szene) { ST_S.scene = JSON.parse(JSON.stringify(paket.szene)); welt = true; teile.push("Halle"); }
+  if (paket.dorf) { ST_S.village = JSON.parse(JSON.stringify(paket.dorf)); welt = true; teile.push("Dorf Hesepe"); }
+  if (welt) {
+    ST_S.dirtyHalle = true;
+    ST_S.dirtyDorf = true;
+    stHistMerken();
+    stAuswahlFuellen();
+    stSyncInspektor();
+    stDraw();
+  }
+  stModLeeren();
+  stModStatus("Mod-Paket übernommen: " + teile.join(", ")
+    + " – noch nicht gespeichert. Bitte die Speicherknöpfe nutzen "
+    + "(Halle/Dorf, Regeln speichern, Bausteine speichern).");
+}
+const btnModExportEl = $("btnModExport");
+if (btnModExportEl) btnModExportEl.addEventListener("click", stModExportiere);
+const fileModImportEl = $("fileModImport");
+if (fileModImportEl) fileModImportEl.addEventListener("change", stModWaehle);
+const btnModAnwendenEl = $("btnModAnwenden");
+if (btnModAnwendenEl) btnModAnwendenEl.addEventListener("click", stModAnwenden);
+const btnModAbbrechenEl = $("btnModAbbrechen");
+if (btnModAbbrechenEl) btnModAbbrechenEl.addEventListener("click", () => {
+  stModLeeren();
+  stModStatus("Mod-Paket verworfen – nichts wurde übernommen.");
 });
 
 // ---------------- 3D-Inspektor (Mesh-Geometrie) ----------------

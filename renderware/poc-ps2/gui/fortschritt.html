@@ -14,7 +14,7 @@
 <header>
   <div class="kopfzeile">
     <div>
-      <h1>Exkremente im Asylheim · Live-Dashboard <span class="badge aktuell">Live Studio v5</span></h1>
+      <h1>Exkremente im Asylheim · Live-Dashboard <span class="badge aktuell">Live Studio v6</span></h1>
       <p id="uhr"> … </p>
     </div>
     <a class="editorlink" href="./index.html">Szenen-Editor öffnen</a>
@@ -430,7 +430,10 @@
     <div id="luaKategorien"></div>
     <div id="luaMargen" class="karten"></div>
     <h3 class="zwischen">Missionen <span id="luaMissionenAnzahl" class="klein"></span></h3>
-    <div id="luaMissionen"></div>
+    <p class="zeile klein">Story-Karten: Nummer, Kennung und Titel je Mission.
+      Titel direkt auf der Karte ändern – ungültige Titel werden sofort markiert.
+      Gespeichert wird mit „Regeln speichern“ (Kommentare und Bausteine bleiben erhalten).</p>
+    <div id="luaMissionen" class="storygrid"></div>
     <div class="livesteuerung">
       <button type="button" id="btnLuaSave">Regeln speichern</button>
       <label for="chkLuaQuelle"><input id="chkLuaQuelle" type="checkbox"> Lua-Quelltext-Vorschau</label>
@@ -445,11 +448,50 @@
       (<code>on_event</code> in <code>scripts.lua</code>, zwischen den Markern
       <code>STUDIO_BLOCKS_START</code> und <code>STUDIO_BLOCKS_END</code>) und speichert sie
       mit Sicherung ab. Alles außerhalb der Marker bleibt unverändert.
-      Geld, Ruf und Tag stehen aus den belegten Ereignis-Werten bereit; Aktionen führen
-      Bonus-Zähler, zeigen HUD-Meldungen und setzen den Ton-Wert im Lua-Teil.
-      Unbekannter Ruf oder Geldstand lässt die Bedingung aus (Block wartet).</p>
+      Geld, Ruf und Tag liest jeder Block live aus dem Spielstand
+      (<code>spiel_stand()</code>); die Aktionen wirken echt im Spiel:
+      Geld und Ruf ändern sich über <code>spiel_geld()</code> und
+      <code>spiel_ruf()</code> (sicher geklemmt), Töne laufen über
+      <code>spiel_ton()</code>. Nur der Bonus-Multiplikator bleibt ein
+      Lua-Zähler. Fehlt die Brücke beim Testlauf, bleiben die
+      Bedingungen ohne Wert und der Block wartet.</p>
     <p class="zeile klein">Fünf Starter-Vorlagen zum Einfügen:</p>
     <div id="blockVorlagen" class="vorlagenzeile"></div>
+    <div class="simleiste" id="simLeiste">
+      <h4>Live-Simulator (Testlauf ohne PS2-Start)</h4>
+      <p class="zeile klein">Ereignis wählen, Geld, Ruf und Tag einstellen und
+        „Regeln testen“ drücken. Treffer leuchten grün, übersprungene Bausteine
+        zeigen den Grund. Es wird nichts im Spiel verändert und kein Build gestartet.</p>
+      <div class="simzeile">
+        <label for="simEreignis">Ereignis
+          <select id="simEreignis">
+            <option value="woche_ende">Woche endet</option>
+            <option value="beschwerde_neu">Neue Beschwerde</option>
+            <option value="synagoge_start">Synagoge startet</option>
+            <option value="mission_erledigt">Mission erledigt</option>
+            <option value="bulli_fahrt">Bulli-Fahrt fertig</option>
+            <option value="tageskreis_fertig">Tageskreis fertig</option>
+            <option value="kauf_dorf">Kauf im Dorf</option>
+            <option value="roulette_start">Roulette startet</option>
+          </select>
+        </label>
+        <label class="simregler">Geld (EUR)
+          <input id="simGeldRange" type="range" min="0" max="5000" step="10" value="500">
+          <input id="simGeld" type="number" min="0" max="1000000" step="10" value="500">
+        </label>
+        <label class="simregler">Ruf
+          <input id="simRufRange" type="range" min="0" max="100" step="1" value="50">
+          <input id="simRuf" type="number" min="0" max="10000" step="1" value="50">
+        </label>
+        <label class="simregler">Tag
+          <input id="simTagRange" type="range" min="0" max="365" step="1" value="1">
+          <input id="simTag" type="number" min="0" max="100000" step="1" value="1">
+        </label>
+        <label class="klein"><input id="simStumm" type="checkbox"> Ton stumm</label>
+        <button type="button" id="btnSimTest">Regeln testen</button>
+      </div>
+      <div id="simErgebnis" class="simergebnis" aria-live="polite">Noch kein Testlauf.</div>
+    </div>
     <div id="blockListe"></div>
     <div class="livesteuerung">
       <button type="button" id="btnBlockNeu">Neuen Block hinzufügen</button>
@@ -458,6 +500,29 @@
     </div>
     <h4 class="zwischen">Live-Vorschau (erzeugtes Lua)</h4>
     <pre id="blockVorschau" class="luaquelle">Noch keine Vorschau geladen.</pre>
+
+    <h3 class="zwischen">Mod-Paket (Bausteine, Regeln, Welt)</h3>
+    <p class="zeile">Ein Klick exportiert die aktuellen Scratch-Bausteine, die
+      eingestellten Spielregeln (CFG-Werte und Missionstitel) sowie Halle und
+      Dorf Hesepe als eine JSON-Datei. Beim Laden wird die Datei zuerst streng
+      geprüft und als Vorschau gezeigt – übernommen wird erst mit
+      „Mod-Paket anwenden“. Gespeichert wird weiterhin nur über die
+      vorhandenen Speicherknöpfe.</p>
+    <div class="livesteuerung">
+      <button type="button" id="btnModExport">Mod-Paket exportieren (.json)</button>
+      <label for="fileModImport">Mod-Paket laden
+        <input id="fileModImport" type="file" accept=".json,application/json">
+      </label>
+      <span id="modStatus" class="klein"></span>
+    </div>
+    <div id="modVorschauBox" class="modvorschau" style="display:none">
+      <h4>Vorschau: Mod-Paket</h4>
+      <div id="modVorschau"></div>
+      <div class="livesteuerung">
+        <button type="button" id="btnModAnwenden" disabled>Mod-Paket anwenden</button>
+        <button type="button" id="btnModAbbrechen" disabled>Abbrechen</button>
+      </div>
+    </div>
 
     <h3 class="zwischen">Bauen &amp; Paketieren</h3>
     <p class="zeile">Fester Ablauf ohne freie Eingabe: <strong>Alles bauen</strong> =

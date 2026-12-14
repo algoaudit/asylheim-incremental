@@ -7337,6 +7337,8 @@ static int luaSpielInfo(lua_State *l) {
     if (s[0]) showMsg("SKRIPT", s, "", "", 180, 220, 255, 3.0f, false);
     return 0;
 }
+
+#include "gta_lua_bridge.h"
 static void luaShowError(const char *where, const char *err) {
     printf("lua_load_error where=%s err=%s\n", where, err ? err : "?");
     fflush(stdout);
@@ -7567,6 +7569,7 @@ static void luaOpenScript(void) {
     lua_setglobal(luaState, "spiel_log");
     lua_pushcfunction(luaState, luaSpielInfo);
     lua_setglobal(luaState, "spiel_info");
+    luaBridgeRegister(luaState);
     lua_sethook(luaState, luaHook, LUA_MASKCOUNT, 1000);
     // Disc-Dateisystem bereit machen (eingebettetes cdfs-Modul; ist es
     // schon aus der Boot-ROM geladen, liefert der Lader einen Fehler

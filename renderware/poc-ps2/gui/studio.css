@@ -144,3 +144,51 @@
 #btnUndo:hover, #btnRedo:hover, #btnExportSzene:hover, #btnBlockNeu:hover { border-color: #d9a441; }
 #btnUndo:disabled, #btnRedo:disabled { opacity: .45; cursor: default; }
 #btnBlockSave { background: #9966ff; color: #fff; border-color: #9966ff; font-weight: 600; }
+
+/* Studio v6: Live-Simulator, Story-Karten, Mod-Paket */
+.simleiste { border: 1px solid #45503f; border-radius: 12px; padding: 12px 14px;
+  margin-top: 14px; background: rgba(20,26,20,.92); }
+.simleiste h4 { margin: 0 0 4px; font-size: 16px; color: #ece7d9;
+  font-family: "Red Hat Display", "Red Hat Text", system-ui, sans-serif; }
+.simzeile { display: flex; gap: 10px; flex-wrap: wrap; align-items: end; margin-top: 8px; }
+.simzeile label { font-size: 14px; color: #b9c4ae; display: flex; flex-direction: column; gap: 4px; }
+.simzeile select, .simregler input[type="number"] { background: #101312; color: #ece7d9;
+  border: 1px solid #45503f; border-radius: 6px; padding: 7px 8px; font-size: 14px; }
+.simregler input[type="range"] { width: 150px; accent-color: #5da85d; }
+.simregler input[type="number"] { width: 110px; }
+.simzeile button, .modvorschau button { background: #2e5d33; color: #fff;
+  border: 1px solid #5da85d; border-radius: 6px; padding: 9px 14px; font-size: 14px;
+  font-weight: 600; cursor: pointer; }
+.simzeile button:hover, .modvorschau button:hover { border-color: #9fd48a; }
+.simzeile button:disabled, .modvorschau button:disabled { opacity: .45; cursor: default; }
+.simergebnis { margin-top: 10px; border: 1px solid #333d30; border-radius: 8px;
+  padding: 10px 12px; background: #101312; color: #cfd8c2; font-size: 14px; line-height: 1.55; }
+.simergebnis .simsumme { font-weight: 700; color: #ece7d9; }
+.simergebnis .simplus { color: #9fd48a; font-weight: 600; }
+.simergebnis .simminus { color: #e08a7a; font-weight: 600; }
+.blockkarte.sim-treff { border-color: #5da85d; border-left-color: #5da85d;
+  box-shadow: 0 0 0 2px rgba(93,168,93,.55), 0 4px 18px rgba(0,0,0,.3); opacity: 1; }
+.blockkarte.sim-uebersprungen { opacity: .48; }
+.simgrund { margin-top: 8px; font-size: 13px; border-radius: 6px; padding: 6px 10px; }
+.simgrund.treffer { background: #1d2b1d; border: 1px solid #5da85d; color: #cfe8c9; }
+.simgrund.grund { background: #232720; border: 1px solid #45503f; color: #b9c4ae; }
+.storygrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 12px; margin-top: 10px; }
+.storykarte { border: 1px solid #45503f; border-top: 4px solid #d9a441; border-radius: 12px;
+  padding: 10px 12px; background: rgba(26,31,26,.9); }
+.storykarte.ungueltig { border-color: #e5483c; border-top-color: #e5483c; }
+.storykopf { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.storynr { font-family: "Red Hat Display", "Red Hat Text", system-ui, sans-serif;
+  font-size: 22px; font-weight: 800; color: #d9a441; line-height: 1; }
+.storybelohnung { font-size: 13px; color: #9fd48a; font-weight: 600; }
+.storykarte input[type="text"] { background: #101312; color: #ece7d9; border: 1px solid #45503f;
+  border-radius: 6px; padding: 8px 10px; font-size: 15px; width: 100%; margin-top: 8px; }
+.storyfehler { color: #f0a49c; margin: 6px 0 0; }
+.modvorschau { border: 1px solid #45503f; border-radius: 12px; padding: 12px 14px;
+  margin-top: 12px; background: rgba(26,31,26,.92); }
+.modvorschau h4 { margin: 0 0 6px; font-size: 16px; color: #ece7d9; }
+.modfehler { color: #f0a49c; font-size: 14px; line-height: 1.5; }
+#btnModExport { background: #d9a441; color: #191510; border: 1px solid #d9a441;
+  border-radius: 6px; padding: 9px 14px; font-size: 14px; font-weight: 600; cursor: pointer; }
+#btnModExport:hover { border-color: #ece7d9; }
+#btnModAbbrechen { background: #232a23; color: #ece7d9; border: 1px solid #45503f; }
