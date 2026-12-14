@@ -67,6 +67,11 @@ umgefallenes Regal mit Wand-Schaden.
 
 ## GitHub
 
-Der lokale Projektordner ist `asylheim-incremental`. Gepusht wird erst
-nach deinem ausdrücklichen Go. Ziel wäre ein neues Repo
-`algoaudit/asylheim-incremental`.
+Erledigt am 2026-12-14 mit deinem Go: Repo
+`algoaudit/asylheim-incremental` (öffentlich), GitHub Pages auf
+`main` aktiv. Daueradresse:
+https://algoaudit.github.io/asylheim-incremental/
+(Spiel an der Wurzel, Bilder unter `/shots/`, PS2-ELF unter
+`/renderware/poc-ps2/poc_ps2.elf`, RenderWare-PoC unter
+`/renderware/poc/`). Veröffentlicht wird aus der schlanken Kopie
+`asylheim-incremental-pages/` (ohne Toolchains/Downloads).
