@@ -707,3 +707,12 @@ frei ist. Erledigtes wird nie ein zweites Mal gestartet.
 ### Update 15.12.2026 00:34 – PS2 GTA-3D-Hero-Meshes v3 + GTA-Texturen v3 & Red-Hat-Schilder sauber kompiliert
 - Neue 3D-Hero-Meshes v3 (`meshes_embedded.h`, 109,5 KB Payload statt 161,1 KB, alle `zmin=0`): Heim-Bulli (476 Tris), Limousine (474 Tris), Polizeiwagen mit Blaulicht (478 Tris), Kompaktwagen (450 Tris), proportionierte PS2-Figur (470 Tris), Häuser A/B mit Terrakotta-/Schieferdach (222–240 Tris), Eiche/Kiefer (176–250 Tris), Laternen, Bänke & Mülleimer.
 - Zusammen mit allen 10 nahtlosen GTA-Texturen v3 (`textures_embedded_v2.h`) & scharfen Red-Hat-Bold-Schildern (`signs_embedded.h`) mit `set -o pipefail` fehlerfrei (0 Warnungen in `main_ps2.cpp`) neu gebaut (`NEW_ELF != OLD_ELF` verifiziert), ISO (Boot-ELF identisch), CHD (SHA-1 geprüft) & ZIP gepackt.
+
+### Update 15.12.2026 00:38 – PS2 + Web: GTA-Aktionsanimationen, Schritt-Footsteps, NPC-Gesten & 3-Sender-Bulli-Autoradio (+ Web-Bulli-Upgrades & Landkreis-Förderung)
+- **PS2 (`gta_anim_radio.h`, `audio_sfx_v2.h`, `main_ps2.cpp`, `scripts.lua`):**
+  - 8-teiliges Aktions-Animationssystem (1st- & 3rd-Person) + neue synchronisierte 8-Kanal-SFX (Kochen, Schrubben, Papierarbeit, Schälen, Einkauf, Reparatur, Portal-Türwechsel, Heilen).
+  - Schritt-synchrone Untergrund-Footsteps (Halle vs. Straße/Gras), Geh-/Sprint-View-Bob und lebendige NPC-Gesten (Zuwenden, Atmen, Winken).
+  - Heim-Bulli 3-Sender-Autoradio (`R1`: `RADIO AUS`, `HESEPE LO-FI FM`, `BRAMSCHE DORF-FUNK`, `NACHTSCHICHT SYNTH`; 0 Clipping, 0 Nahtsprung, 38-%-Ducking bei Sprache, 2,5-s-Senderbanner).
+  - Fix aus Code-Audit: `CheckpointState.armed` von `[17]` auf `[28]` (passend zu `numNpcs <= 28`) erweitert.
+- **Web (`index.html`, `src/style.css`, `src/main.js`):** 3-Sender-Bulli-Radio (`R` / HUD-Knopf), Geh-Wippen, Schritt- & Aktions-SFX, 3 Landkreis-Förderprogramme (+15 % / −20 % Steuer / ×1,25 Prestige), 7-Tage-Tageskonto-Karte & Bulli-Ausbau im Shop (`node --check` 0, `WEB_R9_PARITY_PASS` 147/147).
+- Bau: `build.sh` Exit 0 (0 Warnungen, neuer Boot-ELF), `make_iso.sh` (`MAKE_ISO_OK`), `make_chd.sh` (`MAKE_CHD_OK`), `poc_ps2.zip` gepackt.

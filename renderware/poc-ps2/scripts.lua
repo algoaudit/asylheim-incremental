@@ -40,6 +40,11 @@ CFG = {
   -- KREIS kaufen); der Kauf bleibt im Checkpoint gespeichert.
   preis_messer = 25,
   preis_schlaeger = 40,
+  -- GTA-Anim/Radio: Wippen-Staerke in Prozent (0 = aus) und
+  -- Start-Sender des Bulli-Radios (0 aus, 1 Hesepe, 2 Bramsche,
+  -- 3 Nachtschicht; waehrend der Fahrt mit R1 wechseln).
+  anim_bob_prozent = 100,
+  radio_start_mode = 0,
   dorf_liefer_reinigung = 20,
   dorf_liefer_werkzeug = 28,
   dorf_liefer_kueche = 16,

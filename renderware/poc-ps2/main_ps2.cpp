@@ -31,7 +31,8 @@
 #include "village_data.h" // Dorfwelt Hesepe: Gebaeudetabelle (village.json)
 #include "textures_embedded_v2.h" // CC0-Bilder Poly Haven, 128x128/64 Farben, 10 Texturen (tools/gen_textures_v2.py)
 #include "meshes_embedded.h"
-#include "audio_sfx_v2.h" // 36 echte CC0-3D-Modelle, mm-Shorts Z-up (tools/convert_meshes_ps2.py)
+#include "audio_sfx_v2.h"
+#include "gta_anim_radio.h" // GTA-Aktionsanims, Schritt-Takt, NPC-Gesten, Bulli-Radio // 36 echte CC0-3D-Modelle, mm-Shorts Z-up (tools/convert_meshes_ps2.py)
 #include "signs_embedded.h" // 256x256-Atlas mit 16 lesbaren Schildern (tools/gen_signs_atlas.py)
 #include "telefon_pcm.h"
 #include "voice_pcm.h" // Deutsche Sprachbank: 43 Clips (Missionen, Story, NPCs), 8-Bit-Packung // Telefon-Sprache PCM 22050/16/1 (audio_src/erzeuge_sprache.sh)
@@ -1178,7 +1179,7 @@ struct CheckpointState {
     float x, y, yaw;
     bool hasWeapon;
     int ammo;
-    bool armed[17];
+    bool armed[28];
     bool npcDead[28];
     bool npcTaken[28];
     float npcHp[28];
@@ -2941,6 +2942,7 @@ static void villageBuy(int typ, int sub) {
     else if (typ == 2) stockEssen++;
     else stockSprit++;
     onboardVillage = true;
+    sfxPlay(gaTriggerAction(ACT_SHOP_PICKUP)); // GTA-ANIM-RADIO HOOK
     bool first = false;
     if (typ == 1 && !questBaumarktDone) { questBaumarktDone = true; first = true; }
     if (typ == 2 && !questMarktDone) { questMarktDone = true; first = true; }
@@ -4001,6 +4003,14 @@ static void invUseItem(int idx) {
            bulliTank, stockWerkzeug, stockEssen, invCoffeeT);
     fflush(stdout);
     if (used) {
+        {   // GTA-ANIM-RADIO HOOK: passende Hand-Aktion zum Item
+            int gaAct = ACT_HEAL_USE;
+            if (idx == INV_BENZIN || idx == INV_WERKZEUGSET) gaAct = ACT_REPAIR_REFUEL;
+            else if (idx == INV_PUTZ || idx == INV_BESEN) gaAct = ACT_CLEAN;
+            else if (idx == INV_AKTENORDNER) gaAct = ACT_PAPER;
+            else if (idx == INV_ESSENSKISTE) gaAct = ACT_SHOP_PICKUP;
+            sfxPlay(gaTriggerAction(gaAct));
+        }
         audioTone(0);
         saveCheckpoint();
     } else {
@@ -4131,6 +4141,7 @@ static void updateTaxSystems(float dt) {
         Npc *r = &npcs[paperChannelNpc];
         if (r->paperStatus == PAPER_DONE) paperChannelNpc = -1;
         else {
+            if (!gaActionActive()) gaRestartAction(ACT_PAPER); // GTA-ANIM-RADIO HOOK
             r->paperProg += dt * paperWorkRate(false) * withdrawalFactor();
             static float paperTickT = 0.0f; // Papier-Tick, nur fuer den Spieler-Kanal
             paperTickT -= dt;
@@ -4728,7 +4739,8 @@ static void computeCameraPos(float eye[3], float tgt[3]) {
         return;
     }
     if (!thirdPerson) {
-        eye[0] = playerX; eye[1] = playerY; eye[2] = 1.62f + bob + (withdrawalActive() ? sinf(gameClock * 15.0f) * 0.012f : 0.0f);
+        // GTA-ANIM-RADIO HOOK: Schritt-Wippen gaCamBobY() auf das Auge
+        eye[0] = playerX; eye[1] = playerY; eye[2] = 1.62f + bob + gaCamBobY() + (withdrawalActive() ? sinf(gameClock * 15.0f) * 0.012f : 0.0f);
         tgt[0] = playerX + cosf(playerYaw) * cp;
         tgt[1] = playerY + sinf(playerYaw) * cp;
         tgt[2] = eye[2] + sinf(viewPitch) + (withdrawalActive() ? sinf(gameClock * 15.0f) * 0.012f : 0.0f);
@@ -4839,6 +4851,12 @@ static void poseViewModels(const float eye[3], const float tgt[3], float elapsed
         if (rec > 1.0f) rec = 1.0f;
     }
     float aim = vmAimBlend;
+    // GTA-ANIM-RADIO HOOK: Aktionspose + Schritt-Wippen auf die Haende
+    AnimPose gaPose;
+    gaActionPose(&gaPose);
+    bobU += gaPose.bobY * 0.55f + gaHandSwayPitch() * 0.4f;
+    bobR += gaPose.bobX * 0.7f;
+    swingP += gaPose.pitch * 0.35f;
 
     RGBA skin   = makeColor(214, 168, 130);
     RGBA skinD  = makeColor(184, 138, 102);
@@ -4848,8 +4866,8 @@ static void poseViewModels(const float eye[3], const float tgt[3], float elapsed
     // Schlanke, sauber proportionierte Ego-Haende weit vor der Near-Plane
     // (z >= 0.56 m), tief in den unteren Ecken, sodass HUD-Leiste und
     // Sichtfeld in der Mitte komplett frei bleiben.
-    float rF = 0.64f + aim * 0.04f + swingP * 0.16f - rec * 0.055f;
-    float rR = 0.255f - aim * 0.145f + bobR + swayR - swingP * 0.075f;
+    float rF = 0.64f + aim * 0.04f + swingP * 0.16f - rec * 0.055f + gaPose.vmF;
+    float rR = 0.255f - aim * 0.145f + bobR + swayR - swingP * 0.075f + gaPose.vmR;
     float relDip = 0.0f; // Nachlade-Senken der Waffe waehrend reloadTimer laeuft
     if (reloading) {
         float rp2 = 1.0f - reloadTimer / 1.4f;
@@ -4857,15 +4875,15 @@ static void poseViewModels(const float eye[3], const float tgt[3], float elapsed
         if (rp2 > 1.0f) rp2 = 1.0f;
         relDip = -sinf(rp2 * 3.14159265f) * 0.07f;
     }
-    float rU = -0.255f + aim * 0.095f + bobU + swayU + swingP * 0.065f + rec * 0.025f + relDip;
+    float rU = -0.255f + aim * 0.095f + bobU + swayU + swingP * 0.065f + rec * 0.025f + relDip + gaPose.vmU;
 
-    float lF = 0.63f + aim * 0.03f - swingP * 0.02f;
-    float lR = -0.265f + aim * 0.325f - bobR * 0.7f - swayR;
-    float lU = -0.265f + aim * 0.070f + bobU * 0.8f + swayU;
+    float lF = 0.63f + aim * 0.03f - swingP * 0.02f + gaPose.vmF * 0.4f;
+    float lR = -0.265f + aim * 0.325f - bobR * 0.7f - swayR + gaPose.vmR * 0.4f;
+    float lU = -0.265f + aim * 0.070f + bobU * 0.8f + swayU + gaPose.vmU * 0.4f;
 
-    float sF = 0.51f + swingP * 0.06f - rec * 0.03f;
-    float sR = 0.335f - aim * 0.12f + bobR * 0.8f;
-    float sU = -0.345f + aim * 0.06f + bobU * 0.8f;
+    float sF = 0.51f + swingP * 0.06f - rec * 0.03f + gaPose.vmF * 0.7f;
+    float sR = 0.335f - aim * 0.12f + bobR * 0.8f + gaPose.vmR * 0.7f;
+    float sU = -0.345f + aim * 0.06f + bobU * 0.8f + gaPose.vmU * 0.7f;
 
     if (equippedSlot == 0) {
         // Rechte Hand: Jackenaermel + weisse Manschette + schlanke Faust + Finger + Daumen
@@ -6239,6 +6257,7 @@ static void buildRoom() {
     runBulliWeatherSelfTest();
     runWealthSelfTest();
     runEssenceSelfTest();
+    runAnimRadioSelfTest(); // GTA-ANIM-RADIO HOOK
     showMsg("STEUERWOCHE 1 LAEUFT", "1. L-STICK LAUFEN R-STICK UMSCHAUEN",
             "2. KREIS AN SARA/OMAR KREUZ AN STATIONEN",
             "3. DORF IM SUEDEN - UPGRADE AN WERKBANK",
@@ -6664,8 +6683,8 @@ static bool audioFailLogged = false;  // nur Audio-Faden
 // im Audio-Faden erzeugt, damit im Spiel 0,00 ms CPU fuer Musik/SFX
 // anfallen (kein sinf()-Stottern im Takt der Musik mehr).
 static short bgMusicCache[16][8192] __attribute__((aligned(64)));
-static short sfxCache[16][8192] __attribute__((aligned(64)));
-static int sfxCacheLen[16];
+static short sfxCache[24][8192] __attribute__((aligned(64))); // GTA-ANIM-RADIO HOOK: Slots 16..22 fuer Radio/Aktion
+static int sfxCacheLen[24]; // GTA-ANIM-RADIO HOOK
 static bool audioCacheReady = false;
 static int bgPlayStep = 0;
 
@@ -6680,8 +6699,8 @@ static void buildAudioCache(void) {
     float eph = 0.0f;
     int est = 0;
     sfxCacheLen[SFX_ENGINE] = renderToneV2(SFX_ENGINE, sfxCache[SFX_ENGINE], 8192, &eph, &est);
-    const int oneShots[11] = {0, 1, 2, 5, 6, 7, 8, 9, 10, 12, 13};
-    for (int i = 0; i < 11; i++) {
+    const int oneShots[15] = {0, 1, 2, 5, 6, 7, 8, 9, 10, 12, 13, 19, 20, 21, 22}; // GTA-ANIM-RADIO HOOK: +Whoosh/Scrub/Wrench/Peel
+    for (int i = 0; i < 15; i++) {
         int k = oneShots[i];
         int dummyStep = i;
         sfxCacheLen[k] = renderToneV2(k, sfxCache[k], 8192, NULL, &dummyStep);
@@ -6690,6 +6709,7 @@ static void buildAudioCache(void) {
     sfxCacheLen[15] = renderToneV2(SFX_STEP, sfxCache[15], 8192, NULL, &stepAlt);
     int stepIn = 0;  // Schritt-Variante Innenraum (Slot SFX_STEP_IN)
     sfxCacheLen[SFX_STEP_IN] = renderToneV2(SFX_STEP_IN, sfxCache[SFX_STEP_IN], 8192, NULL, &stepIn);
+    gaBuildRadioCaches(); // GTA-ANIM-RADIO HOOK: 3 Bulli-Radio-Schleifen
     audioCacheReady = true;
 }
 
@@ -6700,7 +6720,7 @@ static const short *getCachedTone(int kind, int *outSamples) {
         *outSamples = 8192;
         return bgMusicCache[s];
     }
-    if (kind >= 0 && kind < 16 && sfxCacheLen[kind] > 0) {
+    if (kind >= 0 && kind < 24 && sfxCacheLen[kind] > 0) { // GTA-ANIM-RADIO HOOK: <24
         *outSamples = sfxCacheLen[kind];
         return sfxCache[kind];
     }
@@ -6809,6 +6829,7 @@ static void audioWorkerMain(void *arg) {
     if (audioSema >= 0) SignalSema(audioSema);
 
     int bgStep = 0, bgPos = 0;
+    int radioPos = 0; // GTA-ANIM-RADIO HOOK: Position in der Sender-Schleife
     int engPos = 0;
     int voiceMode = 0; // 0=aus, 1=kTelefonPcm (16-Bit), 2=kVoicePcm (8-Bit)
     int voicePos = 0, voiceLen = 0;
@@ -6844,7 +6865,7 @@ static void audioWorkerMain(void *arg) {
                     printf("audio tone what=voice bytes=%d speech=%d voice=%d\n",
                            voiceLen * 2, audioSpeechSent, audioVoiceSent);
                 }
-            } else if (kind >= 0 && kind < 16 && kind != SFX_ENGINE) {
+            } else if (kind >= 0 && kind < 24 && kind != SFX_ENGINE) { // GTA-ANIM-RADIO HOOK: <24
                 int slen = 0;
                 const short *spcm = getCachedTone(kind, &slen);
                 if (spcm && slen > 0) {
@@ -6875,17 +6896,26 @@ static void audioWorkerMain(void *arg) {
         // Bei aktiver Sprache wird die Hintergrundmusik sanft auf 38% heruntergeregelt.
         const int bgGain = ((voiceMode != 0) ? 72 : 165) * optVolMusic / 100;
         const bool engOn = drivingBulli && sfxCacheLen[SFX_ENGINE] > 0;
+        const int radioStation = (drivingBulli && gaRadioReady) ? gaRadioModeVol : 0; // GTA-ANIM-RADIO HOOK
         const int engLen = sfxCacheLen[SFX_ENGINE];
         const short *bgPtr = bgMusicCache[bgStep & 15];
         const short *engPtr = sfxCache[SFX_ENGINE];
         const unsigned char *vp = (voiceMode == 2) ? (kVoicePcm + voiceOff) : NULL;
 
         for (int i = 0; i < 1024; i++) {
-            int acc = ((int)bgPtr[bgPos] * bgGain) >> 8;
-            if (++bgPos >= 8192) {
-                bgPos = 0;
-                bgStep = (bgStep + 1) & 15;
-                bgPtr = bgMusicCache[bgStep];
+            int acc;
+            // GTA-ANIM-RADIO HOOK: Bulli-Radio auf dem Musik-Kanal
+            // (gleiches Auto-Ducking bgGain wie die Hintergrundmusik)
+            if (radioStation > 0) {
+                acc = ((int)gaRadioCache[radioStation - 1][radioPos] * bgGain) >> 8;
+                if (++radioPos >= 65536) radioPos = 0;
+            } else {
+                acc = ((int)bgPtr[bgPos] * bgGain) >> 8;
+                if (++bgPos >= 8192) {
+                    bgPos = 0;
+                    bgStep = (bgStep + 1) & 15;
+                    bgPtr = bgMusicCache[bgStep];
+                }
             }
             if (engOn) {
                 acc += ((int)engPtr[engPos] * (140 * optVolSfx / 100)) >> 8;
@@ -6983,7 +7013,8 @@ static void audioEnqueue(int kind) {
     if (audioDead || audioWorkSema < 0) return;
     if (audioQHead - audioQTail >= 64) {
         if (kind == 1 || kind == 2 || kind == 4 || kind == 6 || kind == 7
-            || kind == 8 || kind == 10 || kind == 12) {
+            || kind == 8 || kind == 10 || kind == 12
+            || kind == 19 || kind == 20 || kind == 21 || kind == 22) { // GTA-ANIM-RADIO HOOK: Aktions-Klaenge bevorzugen
             for (int i = audioQTail; i < audioQHead; i++) {
                 if (audioQ[i & 63] == 3 || audioQ[i & 63] == 5 || audioQ[i & 63] == 11) {
                     audioQ[i & 63] = -1;
@@ -7122,7 +7153,7 @@ static const char *kLuaBuiltin =
     "bulli_kofferraum1=90,bulli_kofferraum2=180,bulli_kofferraum3=320,"
     "bulli_tank1=75,bulli_tank2=150,bulli_tank3=280,"
     "bulli_motor1=110,bulli_motor2=220,bulli_motor3=380,"
-    "wetter_wechsel_sek=240}\n"
+    "wetter_wechsel_sek=240,anim_bob_prozent=100,radio_start_mode=0}\n"
     "STORY={{titel='ANKOMMEN'},{titel='PAPIERE UND BETREUER'},"
     "{titel='DORF VERSORGEN'},{titel='HEIM AUSBAUEN'},"
     "{titel='SYNAGOGE SICHERN'},{titel='STEUERWOCHE BESTEHEN'}}\n"
@@ -7196,6 +7227,8 @@ static void luaReadCfg(void) {
     }
     kWeekSeconds = (float)luaCfgNum("woche_sekunden", 10, 3600, kWeekSeconds);
     kWeekSeconds = (float)luaCfgNum("steuer_woche_sek", 10, 3600, kWeekSeconds);
+    gaCfgBobScale = (float)luaCfgNum("anim_bob_prozent", 0, 200, 100) * 0.01f; // GTA-ANIM-RADIO HOOK
+    gaRadioSetMode((int)luaCfgNum("radio_start_mode", 0, 3, 0));
     cfgDaySeconds = (float)luaCfgNum("tag_dauer_sek", 60, 14400, cfgDaySeconds);
     cfgGoalSeconds = (float)luaCfgNum("ziel_dauer_sek", 5, 3600, cfgGoalSeconds);
     kCaregiverHireCost = (int)luaCfgNum("betreuer_kosten", 0, 100000, kCaregiverHireCost);
@@ -7543,6 +7576,7 @@ static bool buyUpgrade(int idx) {
            idx, *lv, cost, geld, ruf);
     luaEvent("upgrade_bought", idx, *lv);
     sfxPlay(7); // Erfolgs-Klang zum Upgrade
+    sfxPlay(gaTriggerAction(ACT_REPAIR_REFUEL)); // GTA-ANIM-RADIO HOOK
     if (idx == 0) { // Betten-Ausbau: Bewohner ziehen ein
         if (*lv >= 1) setResidentJoined("LEYLA", false);
         if (*lv >= 2) setResidentJoined("TARIK", false);
@@ -8156,6 +8190,17 @@ static void bulliUnloadAll() {
 static void updateBulliDriving(float dt, uint32 buttons, uint32 pressed, float elapsed) {
     (void)elapsed;
     if (bulliHornCd > 0.0f) bulliHornCd -= dt;
+    {   // GTA-ANIM-RADIO HOOK: R1 wechselt den Bulli-Sender + Banner
+        gaStrideUpdate(dt, 0.0f, 1);
+        if (pressed & (uint32)sk::PADR1) {
+            int gaMode = gaRadioCycle();
+            showMsg("BULLI-RADIO", gaRadioName(gaMode), "R1 = NAECHSTER SENDER",
+                    "", 255, 190, 90, 2.5f, false);
+            audioTone(0);
+            printf("bulli radio mode=%d name=%s\n", gaMode, gaRadioName(gaMode));
+            fflush(stdout);
+        }
+    }
     if (((pressed & (uint32)sk::PADL3) || (pressed & (uint32)sk::PADR3)) && bulliHornCd <= 0.0f) {
         bulliHornCd = 0.4f;
         sfxPlay(8); // Hupe
@@ -8193,6 +8238,7 @@ static void updateBulliDriving(float dt, uint32 buttons, uint32 pressed, float e
                 geld -= 10;
                 bulliTank = bulliTankMax();
                 sfxPlay(6);
+                sfxPlay(gaTriggerAction(ACT_REPAIR_REFUEL)); // GTA-ANIM-RADIO HOOK
                 showMsg("VOLLTANKT", "SPRIT VOLL - 10 EUR", "", "",
                         120, 255, 140, 2.5f, false);
                 printf("bulli refuel tank=%.0f geld=%d\n", (double)bulliTank, geld);
@@ -8243,6 +8289,7 @@ static void updateBulliDriving(float dt, uint32 buttons, uint32 pressed, float e
                 printf("bulli buy cargo=%d geld=%d tank=%.0f\n", bulliCargo, geld, bulliTank);
                 fflush(stdout);
                 audioTone(1);
+                sfxPlay(gaTriggerAction(ACT_SHOP_PICKUP)); // GTA-ANIM-RADIO HOOK
             }
         }
     }
@@ -8479,6 +8526,7 @@ static void updateGame(float dt, float elapsed) {
     static float disarmCooldown = 0.0f;
     enginePollPad();              // Direkt-Pad fuellt sk::pad/sk::keys
     enginePollAudio(dt, elapsed); // Audio-Hintergrundschleife
+    gaUpdateAnim(dt); // GTA-ANIM-RADIO HOOK: Aktions-/Banner-Zeit
     modalAnimT += dt;             // Puls der Wartemarkierung laeuft auch im Dialog weiter
     uint32 buttons = sk::pad.buttons;
     uint32 pressed = buttons & ~prevButtons;
@@ -8548,7 +8596,7 @@ static void updateGame(float dt, float elapsed) {
         }
         return;
     }
-    updatePortal(dt);
+    int prevPortalInt = portalInterior; updatePortal(dt); if (portalInterior != prevPortalInt) gaRestartAction(ACT_PORTAL_DOOR);
     gameClock += dt;
     if (gainTtl > 0.0f) gainTtl -= dt;
     if (invCoffeeT > 0.0f) invCoffeeT -= dt;
@@ -8618,6 +8666,7 @@ static void updateGame(float dt, float elapsed) {
         return; // mandatory message first, then play on
     }
     // Stations-Kanal (1,2 s, Tempo-Upgrade wirkt) laeuft vor der Bewegung.
+        if (!gaActionActive()) gaRestartAction(gaStationAction(tagesChannel)); // GTA-ANIM-RADIO HOOK
     if (tagesChannel >= 0) {
         tagesProg += dt * speedFactor() * withdrawalFactor() / 1.6f;
         static float tagesTickT = 0.0f; // Arbeits-Tick beim Kanal (Hand-Sound)
@@ -8743,11 +8792,14 @@ static void updateGame(float dt, float elapsed) {
         walkPhase += dt * (sprinting ? 10.5f : 8.0f);
         swingAmp += (0.55f - swingAmp) * fminf(1.0f, dt * 8.0f);
         // Schritt-Tap im Lauftakt (begrenzt, nur bei echtem Lauf).
-        static float stepPrevSin = 0.0f;
+        // GTA-ANIM-RADIO HOOK: Takt aus der Stride-Phase (Tempo aus
+        // der Laufgeschwindigkeit, schneller beim Sprinten/Kaffee);
+        // beim Zielen oder in Modal/Menue steht der Takt (frozen).
         static float stepSfxAt = -1.0f;
-        float ss = sinf(walkPhase);
-        if (swingAmp > 0.2f && stepPrevSin <= 0.0f && ss > 0.0f
-            && elapsed - stepSfxAt >= 0.24f) {
+        int gaFrozen = (vmAimBlend > 0.35f || pauseOpen || msgModal) ? 1 : 0;
+        float gaSpeed = sprinting ? 7.75f : 5.0f;
+        if (swingAmp > 0.2f && gaStrideUpdate(dt, gaSpeed, gaFrozen)
+            && elapsed - stepSfxAt >= 0.18f) {
             stepSfxAt = elapsed;
             int stepKind = 5;
             bool stepIndoor = portalInterior >= 0
@@ -8767,9 +8819,9 @@ static void updateGame(float dt, float elapsed) {
                 stepKind = 15; // Gras abseits von Strasse/Wegen: weichere Variante
             sfxPlay(stepKind);
         }
-        stepPrevSin = ss;
     } else {
         swingAmp += (0.0f - swingAmp) * fminf(1.0f, dt * 8.0f);
+        gaStrideUpdate(dt, 0.0f, 1); // GTA-ANIM-RADIO HOOK: Wippen auslaufen lassen
     }
     {   // Bewegungsnachweis fuer Pad-Tests (Emulator-Log/Screenshots)
         static float movedLogX = 0.0f, movedLogY = 0.0f;
@@ -9137,6 +9189,7 @@ static void updateGame(float dt, float elapsed) {
                && !rouletteScuffleActive && tagesChannel < 0
                && npcs[nearResident].paperStatus != PAPER_DONE) {
         paperChannelNpc = nearResident;
+        sfxPlay(gaTriggerAction(ACT_PAPER)); // GTA-ANIM-RADIO HOOK
         printf("paper work start resident=%s prog=%.0f\n",
                npcs[nearResident].name, npcs[nearResident].paperProg);
     }
@@ -9289,6 +9342,7 @@ static void updateGame(float dt, float elapsed) {
         && (buttons & (uint32)sk::PADSQUARE) && nearKitchenSpot()) {
         potatoChannel = true;
         potatoHeld = true;
+        if (!gaActionActive()) sfxPlay(gaTriggerAction(ACT_PEEL)); // GTA-ANIM-RADIO HOOK
         potatoProg += dt / potatoSecondsForLv(peelerLv);
         static float potatoTickT = 0.0f; // Schael-Rhythmus beim Halten
         potatoTickT -= dt;
@@ -9544,6 +9598,7 @@ static void updateGame(float dt, float elapsed) {
             printf("checkpoint saved x=%.2f y=%.2f\n", playerX, playerY);
             luaEvent("checkpoint_saved", (int)(playerX * 10), (int)(playerY * 10));
             audioTone(1);
+            sfxPlay(gaTriggerAction(ACT_PORTAL_DOOR)); // GTA-ANIM-RADIO HOOK
         } else if (d > 3.6f) {
             checkpointInside = false;
         }
@@ -9606,6 +9661,7 @@ static void updateGame(float dt, float elapsed) {
             } else {
                 tagesChannel = nearStation;
                 tagesProg = 0.0f;
+                sfxPlay(gaTriggerAction(gaStationAction(nearStation))); // GTA-ANIM-RADIO HOOK
                 printf("tageskreis channel start station=%s\n",
                        kTagesName[nearStation]);
                 showMsg(kTagesName[nearStation], "LAEUFT - WARTEN",
@@ -9626,6 +9682,7 @@ static void updateGame(float dt, float elapsed) {
         && seminarChannel < 0 && (pressed & (uint32)sk::PADCROSS)) {
         if (nearPrivHaus) {
             crossUsed = true;
+            sfxPlay(gaTriggerAction(ACT_PORTAL_DOOR)); // GTA-ANIM-RADIO HOOK
             if (privHausStufe >= 1) openHomeMenu();
             else buyPrivHausTier();
         } else if (nearPrivAuto) {
@@ -9679,15 +9736,15 @@ static void updateGame(float dt, float elapsed) {
         float dx, dy, d;
         dx = playerX - 0.8f; dy = playerY - 5.0f; // Werkbank (Reinigung/Werkzeug)
         d = sqrtf(dx * dx + dy * dy);
-        if (d < 2.4f && villageDeliverWerkbank()) squareUsed = true;
+        if (d < 2.4f && villageDeliverWerkbank()) { squareUsed = true; sfxPlay(gaTriggerAction(ACT_SHOP_PICKUP)); } // GTA-ANIM-RADIO HOOK
         else {
             dx = playerX - 8.0f; dy = playerY - 4.6f; // Kuechentheke (Essen)
             d = sqrtf(dx * dx + dy * dy);
-            if (d < 3.0f && !potatoHeld && villageDeliverKueche()) squareUsed = true;
+            if (d < 3.0f && !potatoHeld && villageDeliverKueche()) { squareUsed = true; sfxPlay(gaTriggerAction(ACT_SHOP_PICKUP)); } // GTA-ANIM-RADIO HOOK
             else {
                 dx = playerX + 19.5f; dy = playerY + 9.0f; // Parkplatz-Auto West
                 d = sqrtf(dx * dx + dy * dy);
-                if (d < 2.4f && villageDeliverFahrzeug()) squareUsed = true;
+                if (d < 2.4f && villageDeliverFahrzeug()) { squareUsed = true; sfxPlay(gaTriggerAction(ACT_SHOP_PICKUP)); } // GTA-ANIM-RADIO HOOK
             }
         }
     }
@@ -10099,12 +10156,34 @@ static void updateGame(float dt, float elapsed) {
         strcpy(hintText, hb);
     }
     else strcpy(hintText, "ALLE STATIONEN OFFEN - WEITER SO");
-    if (drivingBulli) strcpy(hintText, "R2 GAS - L2 BREMSE - DREIECK AUS BLICK R-STICK");
+    if (drivingBulli) {
+        // GTA-ANIM-RADIO HOOK: Bulli-HUD-Leiste mit Senderanzeige
+        char gaHud[56];
+        snprintf(gaHud, sizeof(gaHud), "R2 GAS L2 BREMS AUS=DREIECK R1:%s",
+                 gaRadioBannerActive() ? gaRadioName(gaRadioMode)
+                                        : gaRadioShort(gaRadioMode));
+        strcpy(hintText, gaHud);
+    }
 
     float swing = sinf(walkPhase) * swingAmp;
     if (paperChannelNpc >= 0 || tagesChannel >= 0 || potatoChannel || seminarChannel >= 0)
         swing = sinf(elapsed * 5.5f) * 0.5f; // Arme arbeiten am Kanal (3rd-Person)
     poseFigure(&playerFig, playerX, playerY, playerYaw, swing);
+    // GTA-ANIM-RADIO HOOK: 3rd-Person-Armgeste zur laufenden Aktion
+    if (!drivingBulli && gaActionActive()) {
+        AnimPose gaPP;
+        V3d gaR, gaU, gaA, gaR2, gaU2, gaA2, gaPos;
+        gaActionPose(&gaPP);
+        yawBasis(playerYaw, &gaR, &gaU, &gaA);
+        swingBasis(gaR, gaU, gaA, gaPP.armL, &gaR2, &gaU2, &gaA2);
+        gaPos.x = playerX - gaR.x * 0.39f; gaPos.y = playerY - gaR.y * 0.39f; gaPos.z = 1.36f;
+        setFrameMatrix(playerFig.armL, gaR2, gaU2, gaA2, gaPos);
+        fillCpuPart(&playerFig, 2, gaPos, gaR2, gaU2, gaA2);
+        swingBasis(gaR, gaU, gaA, gaPP.armR, &gaR2, &gaU2, &gaA2);
+        gaPos.x = playerX + gaR.x * 0.39f; gaPos.y = playerY + gaR.y * 0.39f; gaPos.z = 1.36f;
+        setFrameMatrix(playerFig.armR, gaR2, gaU2, gaA2, gaPos);
+        fillCpuPart(&playerFig, 3, gaPos, gaR2, gaU2, gaA2);
+    }
     if (drivingBulli) {
         hideFigureBoxes(&playerFig, -1, -1);
         if (playerMeshIdx >= 0 && playerMeshIdx < numCpuMeshes)
@@ -10233,10 +10312,39 @@ static void updateGame(float dt, float elapsed) {
                 }
             }
         }
+        // GTA-ANIM-RADIO HOOK: NPC-Leben (Zuwenden, Atmen, Winken)
+        NpcGesture gaGest;
+        gaGest.yaw = n->yaw; gaGest.armL = 0.0f; gaGest.armR = 0.0f;
+        gaGest.swingAdd = 0.0f; gaGest.wave = 0; gaGest.face = 0;
+        if (!n->dead && !n->offStage) {
+            int gaStaff = (n->kind >= NPC_BANK) ? 1 : 0;
+            int gaInter = (paperChannelNpc == i) ? 1 : 0;
+            gaNpcGesture(i, dt, elapsed, n->curX, n->curY, playerX, playerY,
+                         n->yaw, mDist, gaStaff, gaInter, &gaGest);
+            n->yaw = gaGest.yaw;
+            nswing += gaGest.swingAdd;
+        }
         if (n->dead && !n->taken)
             poseFigureLie(&n->fig, n->curX, n->curY, n->yaw);
         else
             poseFigure(&n->fig, n->curX, n->curY, n->yaw, nswing);
+        if (!n->dead && !n->offStage && (gaGest.armL > 0.6f || gaGest.armR > 0.6f
+            || gaGest.wave)) {
+            V3d gaR, gaU, gaA, gaR2, gaU2, gaA2, gaPos;
+            yawBasis(n->yaw, &gaR, &gaU, &gaA);
+            if (gaGest.armL > 0.6f) {
+                swingBasis(gaR, gaU, gaA, gaGest.armL, &gaR2, &gaU2, &gaA2);
+                gaPos.x = n->curX - gaR.x * 0.39f; gaPos.y = n->curY - gaR.y * 0.39f; gaPos.z = 1.36f;
+                setFrameMatrix(n->fig.armL, gaR2, gaU2, gaA2, gaPos);
+                fillCpuPart(&n->fig, 2, gaPos, gaR2, gaU2, gaA2);
+            }
+            if (gaGest.armR > 0.6f || gaGest.wave) {
+                swingBasis(gaR, gaU, gaA, gaGest.armR, &gaR2, &gaU2, &gaA2);
+                gaPos.x = n->curX + gaR.x * 0.39f; gaPos.y = n->curY + gaR.y * 0.39f; gaPos.z = 1.36f;
+                setFrameMatrix(n->fig.armR, gaR2, gaU2, gaA2, gaPos);
+                fillCpuPart(&n->fig, 3, gaPos, gaR2, gaU2, gaA2);
+            }
+        }
         if (n->fig.meshIdx >= 0 && n->fig.meshIdx < numCpuMeshes)
             cpuMeshes[n->fig.meshIdx].hidden = n->offStage ? 1 : 0;
         if (n->offStage)

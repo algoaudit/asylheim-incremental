@@ -34,6 +34,7 @@
       <span class="chip" id="resWeather" title="Wetter über Hesepe">Wetter: Klar</span>
       <button class="chip tool" id="invToggleBtn" type="button" aria-expanded="false">Inventar (I)</button>
       <span class="chip" id="resPassive">Passiv +0 €/min</span>
+      <button class="chip tool" id="radioBtn" type="button" aria-pressed="false" title="Heim-Bulli-Radio wechseln (R)">Radio aus (R)</button>
       <button class="chip tool" id="soundBtn" type="button" aria-pressed="true">Ton an</button>
       <button class="chip reset" id="resetBtn" type="button">Neustart</button>
     </div>
@@ -45,6 +46,19 @@
   </section>
 
   <div id="toastLog" aria-live="polite"></div>
+
+  <div id="radioToast" hidden role="status"><span class="rt-kicker">Heim-Bulli-Radio</span><span id="radioToastName">Radio Aus</span></div>
+
+  <section id="ledgerCard" hidden aria-label="Tageskonto">
+    <div class="lg-head"><b>Tageskonto</b><span id="lgDay">Tag 1</span><button id="ledgerCloseBtn" type="button" aria-label="Tageskonto schließen">×</button></div>
+    <div class="lg-rows">
+      <span>Einnahmen</span><b id="lgEarned">0 EUR</b>
+      <span>Ausgaben</span><b id="lgSpent">0 EUR</b>
+      <span>Netto</span><b id="lgNetto">+0 EUR</b>
+      <span>Ruf-Trend</span><b id="lgRufTrend">0</b>
+      <span>Förderung</span><b id="lgGrants">keine</b>
+    </div>
+  </section>
 
   <section id="taxPanel" aria-label="Steuer und Betreuung">
     <div class="taxhead">
@@ -93,7 +107,7 @@
     <div class="skillhead"><b>Steuerung</b><button id="helpToggleBtn" class="panelToggle" type="button" aria-expanded="false" aria-label="Steuerungs-Hilfe ein- oder ausklappen">+</button></div>
     <div id="helpBody">
       <p><b>Laufen:</b> W A S D oder Pfeile. <b>Schauen:</b> Maus oder Finger ziehen. Durch den Eingang geht es ins Dorf Hesepe.</p>
-      <p><b>Heim-Bulli:</b> Am Bulli vor der Halle <b>F</b> einsteigen. <b>W/S</b> Gas und Bremse/Rückwärts, <b>A/D</b> lenken, <b>H</b> Hupe, <b>F</b> aussteigen. Sprit an der Tankstelle (10 EUR, Marker mit <b>E</b>), Ladung an Bank/Baumarkt/Nahversorger einladen, am Hallenparkplatz mit <b>E</b> abladen.</p>
+      <p><b>Heim-Bulli:</b> Am Bulli vor der Halle <b>F</b> einsteigen. <b>W/S</b> Gas und Bremse/Rückwärts, <b>A/D</b> lenken, <b>H</b> Hupe, <b>F</b> aussteigen. Sprit an der Tankstelle (10 EUR, Marker mit <b>E</b>), Ladung an Bank/Baumarkt/Nahversorger einladen, am Hallenparkplatz mit <b>E</b> abladen. <b>R</b> wechselt das Bulli-Radio (3 Sender). Ausbau für Kofferraum, Tank und Turbo steht im Shop.</p>
       <p><b>Aktion:</b> E oder großer Knopf rechts. An der Dusche spritzt der Schlauch Stinkende ab. Leuchtende Türringe öffnen Bank, Baumarkt, Nahversorger, Tankstelle und Privathaus.</p>
       <p><b>Papiere:</b> Im Steuer-Panel vorbereiten, selbst machen (nah dran stehen, E) oder Betreuer zuweisen.</p>
       <p><b>Inventar:</b> Taste I oder Knopf oben. Farbige Würfel in der Halle einsammeln, im Panel benutzen.</p>
@@ -119,9 +133,10 @@
     <div class="driveRows">
       <span>Sprit <span id="driveFuelText">70%</span></span>
       <div class="driveBar"><div id="driveFuelBar"></div></div>
-      <span id="driveCargo">Ladung 0/6</span>
+      <span id="driveCargo">Ladung 0/3</span>
     </div>
-    <div id="driveHint">W/S Gas · A/D Lenkung · H Hupe · F aussteigen · E Tanke/Abladen an Markern</div>
+    <div class="driveRadio"><span id="driveRadioText">Radio Aus</span><button id="driveRadioBtn" type="button">Radio aus (R)</button></div>
+    <div id="driveHint">W/S Gas · A/D Lenkung · H Hupe · R Radio · F aussteigen · E Tanke/Abladen an Markern</div>
   </div>
 
   <div id="doorPrompt" hidden aria-live="polite"></div>
@@ -164,7 +179,7 @@
         <p><b>Laufen:</b> WASD oder Pfeile · <b>Schauen:</b> Maus oder Finger ziehen</p>
         <p><b>Aktion:</b> E oder großer Knopf rechts · An Stationen halten</p>
         <p><b>Kamera:</b> in den Optionen zwischen 1. und 3. Person wechseln</p>
-        <p><b>Heim-Bulli:</b> F einsteigen · W/S fahren · A/D lenken · H Hupe · E an Tanke und Parkplatz</p>
+        <p><b>Heim-Bulli:</b> F einsteigen · W/S fahren · A/D lenken · H Hupe · E an Tanke und Parkplatz · R Radio</p>
         <p><b>Hauptmenü:</b> Das Spiel hält im Menü an. Weiter setzt den Fortschritt fort.</p>
         <button type="button" id="menuHelpBack">Zurück</button>
       </div>

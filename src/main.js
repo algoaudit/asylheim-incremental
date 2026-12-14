@@ -369,52 +369,61 @@ function bulliStep(st, input, dt) {
   const step = Math.max(0, Math.min(0.05, Number(dt) || 0));
   const throttle = Math.max(-1, Math.min(1, Number(input && input.throttle) || 0));
   const steerIn = Math.max(-1, Math.min(1, Number(input && input.steer) || 0));
-  st.fuel = Math.max(0, Math.min(GTA_BULLI.fuelMax, Number(st.fuel) || 0));
-  st.cargo = Math.max(0, Math.min(GTA_BULLI.cargoMax, Math.floor(st.cargo || 0)));
+  const fuelMax = input && Number.isFinite(Number(input.fuelMax)) ? Number(input.fuelMax) : GTA_BULLI.fuelMax;
+  const cargoMax = input && Number.isFinite(Number(input.cargoMax)) ? Number(input.cargoMax) : GTA_BULLI.cargoMax;
+  const speedFactor = input && Number(input.speedFactor) > 0 ? Number(input.speedFactor) : 1;
+  const fuelFactor = input && Number.isFinite(Number(input.fuelFactor)) ? Math.max(0, Number(input.fuelFactor)) : 1;
+  const maxSpeed = GTA_BULLI.maxSpeed * speedFactor;
+  const maxReverse = GTA_BULLI.maxReverse * speedFactor;
+  st.fuel = Math.max(0, Math.min(fuelMax, Number(st.fuel) || 0));
+  st.cargo = Math.max(0, Math.min(cargoMax, Math.floor(st.cargo || 0)));
   if (st.fuel <= 0) {
     st.speed *= Math.max(0, 1 - step * 2.4);
     if (Math.abs(st.speed) < 0.05) st.speed = 0;
   } else if (throttle > 0) {
-    st.speed += throttle * 7.5 * step;
+    st.speed += throttle * 7.5 * speedFactor * step;
   } else if (throttle < 0) {
     st.speed += throttle * (st.speed > 0.4 ? 12 : 4.5) * step;
-    if (st.speed < GTA_BULLI.maxReverse) st.speed = GTA_BULLI.maxReverse;
+    if (st.speed < maxReverse) st.speed = maxReverse;
   } else {
     st.speed *= Math.max(0, 1 - step * 1.6);
     if (Math.abs(st.speed) < 0.04) st.speed = 0;
   }
-  if (st.speed > GTA_BULLI.maxSpeed) st.speed = GTA_BULLI.maxSpeed;
-  if (st.speed < GTA_BULLI.maxReverse) st.speed = GTA_BULLI.maxReverse;
+  if (st.speed > maxSpeed) st.speed = maxSpeed;
+  if (st.speed < maxReverse) st.speed = maxReverse;
   const targetSteer = steerIn * 0.55;
   st.steer += (targetSteer - st.steer) * Math.min(1, step * 10 + 0.001);
   const grip = Math.min(1, Math.abs(st.speed) / 3);
   st.yaw += st.steer * st.speed * 0.24 * grip * step * 3.2;
   if (st.fuel > 0 && (throttle !== 0 || Math.abs(st.speed) > 0.1)) {
-    st.fuel = Math.max(0, st.fuel - (Math.abs(throttle) * 1.15 + Math.abs(st.speed) * 0.10) * step);
+    st.fuel = Math.max(0, st.fuel - (Math.abs(throttle) * 1.15 + Math.abs(st.speed) * 0.10) * step * fuelFactor);
   }
   st.x += Math.sin(st.yaw) * st.speed * step;
   st.z += Math.cos(st.yaw) * st.speed * step;
   st.wheelSpin += (st.speed * step) / GTA_BULLI.wheelR;
   return st;
 }
-function bulliRefuel(st, geld) {
+function bulliRefuel(st, geld, fuelMaxCap) {
+  const fuelMax = Number.isFinite(Number(fuelMaxCap)) && Number(fuelMaxCap) > 0 ? Number(fuelMaxCap) : GTA_BULLI.fuelMax;
   const money = Math.max(0, Math.floor(Number(geld) || 0));
-  if (!st || st.fuel >= GTA_BULLI.fuelMax) return { ok: false, geld: money, fuel: st ? st.fuel : 0, reason: 'voll' };
+  if (!st || st.fuel >= fuelMax) return { ok: false, geld: money, fuel: st ? st.fuel : 0, reason: 'voll' };
   if (money < GTA_BULLI.refuelCost) return { ok: false, geld: money, fuel: st.fuel, reason: 'geld' };
-  st.fuel = GTA_BULLI.fuelMax;
+  st.fuel = fuelMax;
   st.emptyWarned = false;
   return { ok: true, geld: money - GTA_BULLI.refuelCost, fuel: st.fuel, reason: '' };
 }
-function bulliLoad(st, amount) {
+function bulliLoad(st, amount, cargoMaxCap) {
   const add = Math.max(0, Math.floor(Number(amount) || 0));
-  const room = GTA_BULLI.cargoMax - Math.floor(st.cargo || 0);
+  const cargoMax = Number.isFinite(Number(cargoMaxCap)) && Number(cargoMaxCap) > 0 ? Number(cargoMaxCap) : GTA_BULLI.cargoMax;
+  const room = cargoMax - Math.floor(st.cargo || 0);
   const taken = Math.min(room, add);
   st.cargo = Math.floor(st.cargo || 0) + taken;
   return taken;
 }
-function bulliUnload(st, geld) {
+function bulliUnload(st, geld, perCrateArg) {
   const units = Math.max(0, Math.floor(st.cargo || 0));
-  const bonus = units * GTA_BULLI.cargoValue;
+  const perCrate = Number(perCrateArg) > 0 ? Number(perCrateArg) : GTA_BULLI.cargoValue;
+  const bonus = units * perCrate;
   st.cargo = 0;
   return { ok: units > 0, units, bonus, geld: Math.max(0, Math.floor(Number(geld) || 0)) + bonus };
 }
@@ -541,6 +550,129 @@ function drawSignPattern(g, w, h, text, bg, fg) {
 const GTA_TEXTURE_NAMES = ['brick', 'asphalt', 'road', 'tiles', 'plaster', 'plasterWarm', 'glass', 'wood', 'grass'];
 /* gta-core-end */
 
+/* r9-core-start:
+   Radio-Modi, Aktionsklänge, Bulli-Ausbau, Landkreis-Förderung und
+   Tageskonto als reine Regeln. Nur Zahlen und Listen, damit sie auch
+   ohne Spielfenster geprüft werden können. */
+const RADIO_STATIONS = [
+  { id: 'aus', name: 'Radio Aus', short: 'Aus', bpm: 0, wave: 'sine', root: 0, filterHz: 0, scale: [], pattern: [], bass: [] },
+  { id: 'lofi', name: 'Hesepe Lo-Fi FM', short: 'Lo-Fi', bpm: 74, wave: 'triangle', root: 130.81, filterHz: 1800, scale: [0, 2, 4, 7, 9], pattern: [0, -1, 2, -1, 4, -1, 2, 1, 0, -1, 2, -1, 3, -1, 2, -1], bass: [0, 3, 4, 3] },
+  { id: 'funk', name: 'Bramsche Dorf-Funk', short: 'Dorf-Funk', bpm: 108, wave: 'square', root: 110, filterHz: 2400, scale: [0, 3, 5, 7, 10], pattern: [0, 0, -1, 2, -1, 3, 2, -1, 0, 0, -1, 4, 3, -1, 2, 1], bass: [0, 0, 3, 4] },
+  { id: 'synth', name: 'Nachtschicht Synth', short: 'Synth', bpm: 90, wave: 'sawtooth', root: 98, filterHz: 900, scale: [0, 2, 3, 5, 7, 8, 10], pattern: [0, 0, 0, 0, 2, 2, 2, 2, 3, 3, 3, 3, 1, 1, 1, 1], bass: [0, 0, 3, 3] }
+];
+function radioStationName(mode) {
+  const i = Math.max(0, Math.min(3, Math.floor(Number(mode) || 0)));
+  return RADIO_STATIONS[i].name;
+}
+function radioNextMode(mode) {
+  const i = Math.max(0, Math.min(3, Math.floor(Number(mode) || 0)));
+  return (i + 1) % 4;
+}
+function radioModeGainFor(mode, soundOnFlag, musicVol) {
+  const m = Math.floor(Number(mode) || 0);
+  if (m <= 0 || !soundOnFlag) return 0;
+  const v = Math.max(0, Math.min(100, Number(musicVol) || 0)) / 100;
+  return Math.min(0.14, 0.14 * v);
+}
+const ACTION_SFX_KINDS = ['cooking', 'cleaning', 'paperwork', 'peeling', 'shop', 'pickup', 'refuel', 'portal'];
+function actionSfxForStage(stageId) {
+  if (stageId === 'food') return 'cooking';
+  if (stageId === 'shower') return 'cleaning';
+  if (stageId === 'register' || stageId === 'counsel') return 'paperwork';
+  if (stageId === 'bed') return 'pickup';
+  return null;
+}
+function strideLengthForSpeed(speed) {
+  const s = Math.max(0, Number(speed) || 0);
+  return Math.min(2.3, Math.max(1.2, 1.25 + s * 0.09));
+}
+function footSurfaceAt(z) {
+  return Number(z) < 8.0 ? 'tile' : 'gravel';
+}
+const BULLI_UPGRADE_DEFS = {
+  cargo: { name: 'Kofferraum', field: 'bulliCargoLv', costs: [90, 180, 320], caps: [3, 5, 7, 10] },
+  tank: { name: 'Großer Tank', field: 'bulliTankLv', costs: [75, 150, 280], caps: [100, 130, 170, 220], savePct: [0, 25, 45, 60] },
+  turbo: { name: 'Motor-Turbo', field: 'bulliTurboLv', costs: [110, 220, 380], speedPct: [0, 18, 35, 52] }
+};
+function bulliLvOf(kind, stateLike) {
+  const def = BULLI_UPGRADE_DEFS[kind];
+  if (!def || !stateLike) return 0;
+  return Math.max(0, Math.min(3, Math.floor(Number(stateLike[def.field]) || 0)));
+}
+function bulliUpgradeCostFor(kind, lv) {
+  const def = BULLI_UPGRADE_DEFS[kind];
+  if (!def) return null;
+  const l = Math.max(0, Math.min(3, Math.floor(Number(lv) || 0)));
+  return l >= 3 ? null : def.costs[l];
+}
+function bulliCargoCapForLv(lv) {
+  const l = Math.max(0, Math.min(3, Math.floor(Number(lv) || 0)));
+  return BULLI_UPGRADE_DEFS.cargo.caps[l];
+}
+function bulliFuelCapForLv(lv) {
+  const l = Math.max(0, Math.min(3, Math.floor(Number(lv) || 0)));
+  return BULLI_UPGRADE_DEFS.tank.caps[l];
+}
+function bulliFuelUseFactorForLv(lv) {
+  const l = Math.max(0, Math.min(3, Math.floor(Number(lv) || 0)));
+  return 1 - BULLI_UPGRADE_DEFS.tank.savePct[l] / 100;
+}
+function bulliSpeedFactorForLv(lv) {
+  const l = Math.max(0, Math.min(3, Math.floor(Number(lv) || 0)));
+  return 1 + BULLI_UPGRADE_DEFS.turbo.speedPct[l] / 100;
+}
+function bulliCargoValueForLv(lv) {
+  const l = Math.max(0, Math.min(3, Math.floor(Number(lv) || 0)));
+  return Math.round(GTA_BULLI.cargoValue * (l >= 2 ? 1.15 : 1));
+}
+const GRANT_DEFS = [
+  { id: 'g1', name: 'Grundförderung', short: 'Grundförderung', reqRuf: 65, effectText: '+15 % Einkommen' },
+  { id: 'g2', name: 'Integrations-Siegel', short: 'Integrations-Siegel', reqRuf: 78, effectText: '-20 % Steuerlast' },
+  { id: 'g3', name: 'Musterheim-Prestige', short: 'Musterheim-Prestige', reqRuf: 88, effectText: 'x1,25 Einkommen' }
+];
+function grantDefFor(id) {
+  return GRANT_DEFS.find((d) => d.id === id) || null;
+}
+function grantEligibleFor(id, ctx) {
+  const c = ctx || {};
+  const ruf = Number(c.ruf) || 0;
+  const tasks = Math.max(Number(c.tasks) || 0, Number(c.weekTasks) || 0);
+  if (id === 'g1') return ruf >= 65 && tasks >= 3;
+  if (id === 'g2') return ruf >= 78 && (Number(c.staffTotal) || 0) >= 2;
+  if (id === 'g3') return ruf >= 88 && (Number(c.milestones) || 0) >= 5;
+  return false;
+}
+function grantMultFor(grants) {
+  const g = grants || {};
+  let m = 1;
+  if (g.g1) m *= 1.15;
+  if (g.g3) m *= 1.25;
+  return m;
+}
+function grantTaxFactorFor(grants) {
+  return grants && grants.g2 ? 0.8 : 1;
+}
+function grantActiveNamesFor(grants) {
+  const g = grants || {};
+  const names = GRANT_DEFS.filter((d) => g[d.id]).map((d) => d.short);
+  return names.length ? names.join(' · ') : 'keine';
+}
+function ledgerMakeEntry(input) {
+  const i = input || {};
+  const earned = Math.max(0, Math.floor(Number(i.earned) || 0));
+  const spent = Math.max(0, Math.floor(Number(i.spent) || 0));
+  const rufTrend = Math.round((Number(i.rufNow) || 0) - (Number(i.rufStart) || 0));
+  return {
+    day: Math.max(1, Math.floor(Number(i.day) || 1)),
+    earned: earned,
+    spent: spent,
+    netto: earned - spent,
+    rufTrend: rufTrend,
+    foerderung: grantActiveNamesFor(i.grants)
+  };
+}
+/* r9-core-end */
+
 function defaultState() {
   return {
     geld: 30,
@@ -620,7 +752,11 @@ function defaultState() {
     incrDeliveries: 0,
     incrTaxWeeks: 0,
     bulliFuel: 70,
-    bulliCargo: 0
+    bulliCargo: 0,
+    bulliCargoLv: 0,
+    bulliTankLv: 0,
+    bulliTurboLv: 0,
+    grants: { g1: false, g2: false, g3: false }
   };
 }
 
@@ -659,6 +795,11 @@ function loadState() {
   S.incrStations = Math.max(0, Math.floor(S.incrStations || 0));
   S.incrDeliveries = Math.max(0, Math.floor(S.incrDeliveries || 0));
   S.incrTaxWeeks = Math.max(0, Math.floor(S.incrTaxWeeks || 0));
+  S.bulliCargoLv = Math.max(0, Math.min(3, Math.floor(S.bulliCargoLv || 0)));
+  S.bulliTankLv = Math.max(0, Math.min(3, Math.floor(S.bulliTankLv || 0)));
+  S.bulliTurboLv = Math.max(0, Math.min(3, Math.floor(S.bulliTurboLv || 0)));
+  if (!S.grants || typeof S.grants !== 'object') S.grants = { g1: false, g2: false, g3: false };
+  S.grants = { g1: !!S.grants.g1, g2: !!S.grants.g2, g3: !!S.grants.g3 };
   if (!Array.isArray(S.penalties)) S.penalties = [];
   if (!Array.isArray(S.taxPapers)) S.taxPapers = [];
   if (!S.skills || typeof S.skills !== 'object') S.skills = {};
@@ -746,6 +887,7 @@ function saveState() {
   try {
     try { S.activeComplaints = complaints.map((c) => ({ name: c.name, anzeige: !!c.anzeige })); } catch { /* Runtime noch nicht initialisiert */ }
     localStorage.setItem(SAVE_KEY, JSON.stringify(S));
+    try { saveLedger(); } catch { /* Tageskonto ist optional */ }
     const el = $('saveStatus');
     if (el && !el.classList.contains('warn')) el.textContent = 'Gespeichert';
   } catch {
@@ -765,7 +907,7 @@ function staffPassiveRawLive() {
   return staffPassiveRawFor(S.staff, S.ruf);
 }
 function staffPassivePerMin() {
-  return staffPassiveRawLive() * milestoneMult();
+  return staffPassiveRawLive() * milestoneMult() * grantMult();
 }
 function incrCtx() {
   return {
@@ -796,6 +938,7 @@ function trackEarned() {
   if (lastGeldSeen === null) { lastGeldSeen = S.geld; return; }
   const delta = S.geld - lastGeldSeen;
   if (delta > 0) S.incrEarned = (S.incrEarned || 0) + delta;
+  ledgerTrackDelta(delta);
   lastGeldSeen = S.geld;
 }
 
@@ -804,7 +947,7 @@ const foodInterval = () => Math.max(3, 12 / (1 + S.kitchenLvl * 0.7) / (hasSkill
 const hygieneInterval = () => Math.max(3.5, 15 / (1 + S.showerLvl * 0.7) / (hasSkill('b2') ? 1.2 : 1));
 const playerSpeed = () => 5.4 * (1 + S.speedLvl * 0.12) * (hasSkill('b4') ? 1.15 : 1) * ((S.invBoostLeft || 0) > 0 ? 1.35 : 1);
 const rufFactor = () => 0.6 + (Math.max(0, Math.min(100, S.ruf ?? 70)) / 100) * 0.8;
-const payoutForResident = () => Math.round((45 + S.settled * 6) * (0.8 + S.zufrieden / 200) * rufFactor() * (hasSkill('w3') ? 1.15 : 1) * (hasSkill('w4') ? 1.1 : 1) * (hasSkill('b5') ? 1.2 : 1) * milestoneMult());
+const payoutForResident = () => Math.round((45 + S.settled * 6) * (0.8 + S.zufrieden / 200) * rufFactor() * (hasSkill('w3') ? 1.15 : 1) * (hasSkill('w4') ? 1.1 : 1) * (hasSkill('b5') ? 1.2 : 1) * milestoneMult() * grantMult());
 const eur = (n) => `${Math.round(n).toLocaleString('de-DE')} €`;
 
 const UPGRADES = [
@@ -1740,8 +1883,8 @@ scene.add(parkRing);
 /* Heim-Bulli: mehrteiliger Transporter am Halleneingang, fahrbar mit
    F, WASD, Hupe (H), Sprit und Ladung wie in der reinen Logik oben. */
 const B = bulliNewState(GTA_PARK.x, GTA_PARK.z, 0);
-B.fuel = S.bulliFuel ?? 70;
-B.cargo = S.bulliCargo ?? 0;
+B.fuel = Math.max(0, Math.min(bulliFuelCapForLv(S.bulliTankLv), Number(S.bulliFuel ?? 70)));
+B.cargo = Math.max(0, Math.min(bulliCargoCapForLv(S.bulliCargoLv), Math.floor(S.bulliCargo || 0)));
 const bulliGroup = new THREE.Group();
 bulliGroup.position.set(B.x, 0, B.z);
 const bulliWheels = [];
@@ -1811,7 +1954,10 @@ function syncBulliMesh() {
     w.spin.rotation.x = B.wheelSpin;
     if (w.front) w.pivot.rotation.y = B.steer;
   }
-  if (bulliCargoCrates) bulliCargoCrates.visible = B.cargo > 0;
+  if (bulliCargoCrates) {
+    bulliCargoCrates.visible = B.cargo > 0;
+    bulliCargoCrates.children.forEach((c, ci) => { c.visible = B.cargo > ci; });
+  }
   if (bulliBeam) bulliBeam.intensity = B.driving ? 60 : 0;
   S.bulliFuel = B.fuel;
   S.bulliCargo = B.cargo;
@@ -1825,7 +1971,7 @@ function tryBulliToggle() {
     const rz = -Math.sin(B.yaw);
     player.position.set(B.x + rx * 2.0, FLOOR_Y, B.z + rz * 2.0);
     viewYaw = B.yaw;
-    toast(`Heim-Bulli: Sprit ${Math.round(B.fuel)}%, Ladung ${B.cargo}. F wieder einsteigen.`, 'ok');
+    toast(`Heim-Bulli: Sprit ${Math.round(B.fuel)}/${bulliFuelCapForLv(S.bulliTankLv)}, Ladung ${B.cargo}/${bulliCargoCapForLv(S.bulliCargoLv)}. F wieder einsteigen.`, 'ok');
     playTone('click');
     saveState();
     return true;
@@ -1874,7 +2020,7 @@ function doorwayInteract() {
   const focusZ = B.driving ? B.z : player.position.z;
   const def = nearestDoorway(focusX, focusZ, B.driving ? 3.4 : 2.6);
   if (!def) return false;
-  if (def.action === 'privat') return privHausInteract();
+  if (def.action === 'privat') { playActionSfx('portal'); return privHausInteract(); }
   if (def.action === 'bank') {
     if (elapsedGlobal < bankCoolUntil) {
       toast('Sparkasse Hesepe: Zinsen gab es gerade schon. Komm später wieder.', '');
@@ -1886,6 +2032,7 @@ function doorwayInteract() {
       S.geld += gain;
       toast(`Sparkasse Hesepe: ${eur(gain)} Zinsen gutgeschrieben.`, 'gold');
       spawnFloater(`+${eur(gain)}`, 'pos');
+      playActionSfx('portal');
       playTone('coin');
     } else {
       toast('Sparkasse Hesepe: Kontoauszug geprüft. Zinsen gibt es ab Kasse.', '');
@@ -1900,6 +2047,7 @@ function doorwayInteract() {
     savePanelState();
     applyPanelState();
     toast('Baumarkt Hesepe: Shop unten ist offen. Waffen und Upgrades hier.', 'ok');
+    playActionSfx('portal');
     playTone('ok');
     return true;
   }
@@ -1910,13 +2058,13 @@ function doorwayInteract() {
       playTone('bad');
       return true;
     }
-    const taken = bulliLoad(B, 3);
+    const taken = bulliLoad(B, 3, bulliCargoCapForLv(S.bulliCargoLv));
     syncBulliMesh();
     if (taken > 0) {
-      toast(`Nahversorger: ${taken} Kisten eingeladen. Am Hallenparkplatz mit E abladen (${eur(GTA_BULLI.cargoValue)} je Kiste).`, 'gold');
-      playTone('buy');
+      toast(`Nahversorger: ${taken} Kisten eingeladen. Am Hallenparkplatz mit E abladen (${eur(bulliCargoValueForLv(S.bulliCargoLv))} je Kiste).`, 'gold');
+      playActionSfx('pickup');
     } else {
-      toast(`Bulli voll: ${B.cargo}/${GTA_BULLI.cargoMax} Kisten. Erst am Hallenparkplatz abladen.`, 'bad');
+      toast(`Bulli voll: ${B.cargo}/${bulliCargoCapForLv(S.bulliCargoLv)} Kisten. Erst am Hallenparkplatz abladen.`, 'bad');
       playTone('bad');
     }
     saveState();
@@ -1927,12 +2075,12 @@ function doorwayInteract() {
       toast('Tankstelle Hesepe: Mit dem Bulli an die Säule fahren, dann E für 10 EUR volle Tankfüllung.', '');
       return true;
     }
-    const res = bulliRefuel(B, S.geld);
+    const res = bulliRefuel(B, S.geld, bulliFuelCapForLv(S.bulliTankLv));
     if (res.ok) {
       S.geld = res.geld;
       syncBulliMesh();
-      toast(`Vollgetankt für ${eur(GTA_BULLI.refuelCost)}. Sprit ${Math.round(B.fuel)}%.`, 'gold');
-      playTone('coin');
+      toast(`Vollgetankt für ${eur(GTA_BULLI.refuelCost)}. Sprit ${Math.round(B.fuel)}/${bulliFuelCapForLv(S.bulliTankLv)}.`, 'gold');
+      playActionSfx('refuel');
       saveState();
       updateHUD();
     } else if (res.reason === 'voll') {
@@ -1947,7 +2095,7 @@ function doorwayInteract() {
 }
 function parkInteract() {
   if (!B.driving || !bulliNearPark(B) || B.cargo <= 0) return false;
-  const res = bulliUnload(B, S.geld);
+  const res = bulliUnload(B, S.geld, bulliCargoValueForLv(S.bulliCargoLv));
   S.geld = res.geld;
   syncBulliMesh();
   toast(`Hallenparkplatz: ${res.units} Kisten abgeladen, +${eur(res.bonus)}.`, 'gold');
@@ -1968,7 +2116,7 @@ function updateBulliDrive(dt) {
     steer += -joy.x;
     throttle += -joy.y;
   }
-  bulliStep(B, { throttle, steer }, dt);
+  bulliStep(B, { throttle, steer, fuelMax: bulliFuelCapForLv(S.bulliTankLv), cargoMax: bulliCargoCapForLv(S.bulliCargoLv), speedFactor: bulliSpeedFactorForLv(S.bulliTurboLv), fuelFactor: bulliFuelUseFactorForLv(S.bulliTankLv) }, dt);
   B.x = Math.max(-56, Math.min(60, B.x));
   B.z = Math.max(10.2, Math.min(62, B.z));
   for (const bl of bulliBlockers) {
@@ -2059,14 +2207,16 @@ function updateGtaHud(dt) {
       const speedEl = $('driveSpeed');
       if (speedEl) speedEl.textContent = `${Math.round(Math.abs(B.speed) * 3.6)} km/h`;
       const fuelEl = $('driveFuelText');
-      if (fuelEl) fuelEl.textContent = `${Math.round(B.fuel)}%`;
+      if (fuelEl) fuelEl.textContent = `${Math.round(B.fuel)}/${bulliFuelCapForLv(S.bulliTankLv)}`;
       const bar = $('driveFuelBar');
       if (bar) {
-        bar.style.width = `${Math.round(B.fuel)}%`;
+        bar.style.width = `${Math.min(100, Math.round((B.fuel / Math.max(1, bulliFuelCapForLv(S.bulliTankLv))) * 100))}%`;
         bar.classList.toggle('low', B.fuel < 20);
       }
       const cargoEl = $('driveCargo');
-      if (cargoEl) cargoEl.textContent = `Ladung ${B.cargo}/${GTA_BULLI.cargoMax}`;
+      if (cargoEl) cargoEl.textContent = `Ladung ${B.cargo}/${bulliCargoCapForLv(S.bulliCargoLv)}`;
+      const radioEl = $('driveRadioText');
+      if (radioEl) { const rt = radioStationName(radioMode); if (radioEl.textContent !== rt) radioEl.textContent = rt; }
     }
   }
   const yawNow = B.driving ? B.yaw : viewYaw;
@@ -2077,18 +2227,18 @@ function updateGtaHud(dt) {
   if (prompt) {
     let html = '';
     if (B.driving && bulliNearPark(B) && B.cargo > 0) {
-      html = `<span class="key">E</span>Abladen am Hallenparkplatz: ${B.cargo} Kisten für ${eur(B.cargo * GTA_BULLI.cargoValue)}`;
+      html = `<span class="key">E</span>Abladen am Hallenparkplatz: ${B.cargo} Kisten für ${eur(B.cargo * bulliCargoValueForLv(S.bulliCargoLv))}`;
     } else {
       const focusX = B.driving ? B.x : player.position.x;
       const focusZ = B.driving ? B.z : player.position.z;
       const def = nearestDoorway(focusX, focusZ, B.driving ? 3.4 : 2.6);
       if (def) {
-        if (def.action === 'fuel' && B.driving) html = `<span class="key">E</span>Tankstelle: volltanken für ${eur(GTA_BULLI.refuelCost)} (Sprit ${Math.round(B.fuel)}%)`;
+        if (def.action === 'fuel' && B.driving) html = `<span class="key">E</span>Tankstelle: volltanken für ${eur(GTA_BULLI.refuelCost)} (Sprit ${Math.round(B.fuel)}/${bulliFuelCapForLv(S.bulliTankLv)})`;
         else if (def.action === 'load') html = `<span class="key">E</span>${def.name}: Kisten in den Bulli laden`;
         else if (def.action === 'privat') html = `<span class="key">E</span>Privathaus: zuhause nutzen oder kaufen`;
         else html = `<span class="key">E</span>${def.name} betreten`;
       } else if (!B.driving && bulliCanEnter(B, player.position.x, player.position.z)) {
-        html = `<span class="key">F</span>Heim-Bulli einsteigen · Sprit ${Math.round(B.fuel)}%, Ladung ${B.cargo}/${GTA_BULLI.cargoMax}`;
+        html = `<span class="key">F</span>Heim-Bulli einsteigen · Sprit ${Math.round(B.fuel)}/${bulliFuelCapForLv(S.bulliTankLv)}, Ladung ${B.cargo}/${bulliCargoCapForLv(S.bulliCargoLv)}`;
       }
     }
     if (html) {
@@ -3031,6 +3181,490 @@ function refreshSoundBtn() {
   btn.setAttribute('aria-pressed', soundOn ? 'true' : 'false');
 }
 
+// Heim-Bulli-Radio (drei Sender, reine Klangerzeugung ohne Dateien),
+// Aktionsklänge und Schrittklänge. Alles folgt dem Ton-Schalter und
+// den Menü-Lautstärken; die Radio-Stufe bleibt im Browser gespeichert.
+const RADIO_KEY = 'asylheim-radio-v1';
+let radioMode = 0;
+try { radioMode = Math.max(0, Math.min(3, Math.floor(Number(localStorage.getItem(RADIO_KEY)) || 0))); } catch { radioMode = 0; }
+let radioNodes = null;
+let radioToastTimer = null;
+let strideAcc = 0;
+function refreshRadioUi() {
+  const st = RADIO_STATIONS[radioMode];
+  const top = $('radioBtn');
+  if (top) top.textContent = radioMode === 0 ? 'Radio aus (R)' : `Radio: ${st.short} (R)`;
+  const dBtn = $('driveRadioBtn');
+  if (dBtn) dBtn.textContent = radioMode === 0 ? 'Radio aus (R)' : `${st.short} (R)`;
+  const dTxt = $('driveRadioText');
+  if (dTxt) dTxt.textContent = st.name;
+}
+function showRadioToast() {
+  const el = $('radioToast');
+  if (!el) return;
+  const nm = $('radioToastName');
+  if (nm) nm.textContent = radioStationName(radioMode);
+  el.dataset.mode = String(radioMode);
+  el.hidden = false;
+  if (radioToastTimer) clearTimeout(radioToastTimer);
+  radioToastTimer = setTimeout(() => { el.hidden = true; }, 2500);
+}
+function radioEnsureEngine() {
+  if (radioNodes) return radioNodes;
+  const ctx = ensureAudio();
+  if (!ctx) return null;
+  try {
+    const comp = ctx.createDynamicsCompressor();
+    comp.threshold.value = -18;
+    comp.knee.value = 18;
+    comp.ratio.value = 8;
+    comp.attack.value = 0.004;
+    comp.release.value = 0.18;
+    const gain = ctx.createGain();
+    gain.gain.value = 0;
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'lowpass';
+    filter.frequency.value = 1800;
+    filter.connect(gain);
+    gain.connect(comp);
+    comp.connect(ctx.destination);
+    radioNodes = { ctx, gain, filter, step: 0, nextTime: ctx.currentTime + 0.08, timer: null };
+    return radioNodes;
+  } catch { radioNodes = null; return null; }
+}
+function radioNote(rn, freq, t, dur, peak, type) {
+  try {
+    const osc = rn.ctx.createOscillator();
+    const g = rn.ctx.createGain();
+    osc.type = type;
+    osc.frequency.value = freq;
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(Math.max(0.0002, peak), t + 0.015);
+    g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+    osc.connect(g);
+    g.connect(rn.filter);
+    osc.start(t);
+    osc.stop(t + dur + 0.03);
+  } catch { /* Radio ist optional */ }
+}
+function radioScheduleStep(rn, st, step, t) {
+  const stepDur = 60 / st.bpm / 2;
+  if (step % 4 === 0) {
+    const bi = (step / 4) % st.bass.length;
+    const bf = (st.root / 2) * Math.pow(2, st.scale[st.bass[bi] % st.scale.length] / 12);
+    radioNote(rn, bf, t, stepDur * 1.8, 0.5, 'sine');
+  }
+  const deg = st.pattern[step % st.pattern.length];
+  if (deg >= 0) {
+    const semi = st.scale[deg % st.scale.length] + 12 * Math.floor(deg / st.scale.length);
+    radioNote(rn, st.root * Math.pow(2, semi / 12), t, stepDur * 0.95, 0.32, st.wave);
+  }
+}
+function radioSchedulerTick() {
+  const rn = radioNodes;
+  if (!rn) return;
+  const st = RADIO_STATIONS[radioMode];
+  if (!st || radioMode === 0 || st.bpm <= 0) return;
+  if (rn.nextTime < rn.ctx.currentTime) rn.nextTime = rn.ctx.currentTime + 0.05;
+  rn.filter.frequency.setTargetAtTime(st.filterHz, rn.ctx.currentTime, 0.1);
+  const stepDur = 60 / st.bpm / 2;
+  while (rn.nextTime < rn.ctx.currentTime + 0.28) {
+    radioScheduleStep(rn, st, rn.step, rn.nextTime);
+    rn.nextTime += stepDur;
+    rn.step = (rn.step + 1) % 16;
+  }
+}
+function refreshRadioGain() {
+  refreshRadioUi();
+  const rn = radioNodes;
+  if (!rn) return;
+  const target = radioModeGainFor(radioMode, soundOn, optMusicVol);
+  try { rn.gain.gain.setTargetAtTime(target, rn.ctx.currentTime, 0.09); } catch { /* optional */ }
+}
+function setRadioMode(mode) {
+  radioMode = Math.max(0, Math.min(3, Math.floor(Number(mode) || 0)));
+  try { localStorage.setItem(RADIO_KEY, String(radioMode)); } catch { /* optional */ }
+  if (radioMode > 0) {
+    const rn = radioEnsureEngine();
+    if (rn && !rn.timer) { rn.timer = setInterval(radioSchedulerTick, 90); radioSchedulerTick(); }
+  }
+  refreshRadioGain();
+  if (ambientNodes) {
+    try { ambientNodes.gain.gain.value = soundOn ? (radioMode > 0 ? 0.012 : 0.045) * (optMusicVol / 100) : 0; } catch { /* optional */ }
+  }
+  console.log(`[radio] mode=${radioMode} station=${radioStationName(radioMode)}`);
+  return radioMode;
+}
+function cycleRadio() {
+  setRadioMode(radioNextMode(radioMode));
+  showRadioToast();
+  playTone(radioMode === 0 ? 'click' : 'ok');
+  return radioMode;
+}
+function initRadio() {
+  refreshRadioUi();
+  const kick = () => {
+    if (radioMode > 0) {
+      const rn = radioEnsureEngine();
+      if (rn && !rn.timer) rn.timer = setInterval(radioSchedulerTick, 90);
+      radioSchedulerTick();
+      refreshRadioGain();
+    }
+  };
+  window.addEventListener('pointerdown', kick, { passive: true });
+  window.addEventListener('keydown', kick);
+  const top = $('radioBtn');
+  if (top) top.addEventListener('click', () => cycleRadio());
+  const drv = $('driveRadioBtn');
+  if (drv) drv.addEventListener('click', (e) => { e.preventDefault(); cycleRadio(); });
+}
+let noiseCache = null;
+function noiseBufferFor(ctx) {
+  if (noiseCache && noiseCache.ctx === ctx) return noiseCache.buf;
+  const len = Math.floor(ctx.sampleRate);
+  const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+  const data = buf.getChannelData(0);
+  for (let i = 0; i < len; i++) data[i] = Math.random() * 2 - 1;
+  noiseCache = { ctx, buf };
+  return buf;
+}
+function sfxTone(ctx, freq, t0, dur, type, peak, freqEnd) {
+  try {
+    const osc = ctx.createOscillator();
+    const g = ctx.createGain();
+    osc.type = type || 'sine';
+    osc.frequency.setValueAtTime(freq, t0);
+    if (freqEnd) osc.frequency.exponentialRampToValueAtTime(Math.max(20, freqEnd), t0 + dur);
+    g.gain.setValueAtTime(Math.max(0.0002, peak), t0);
+    g.gain.exponentialRampToValueAtTime(0.001, t0 + dur);
+    osc.connect(g);
+    g.connect(ctx.destination);
+    osc.start(t0);
+    osc.stop(t0 + dur + 0.03);
+  } catch { /* Ton ist optional */ }
+}
+function sfxNoise(ctx, t0, dur, filterType, f0, f1, peak, q) {
+  try {
+    const src = ctx.createBufferSource();
+    src.buffer = noiseBufferFor(ctx);
+    src.loop = true;
+    const flt = ctx.createBiquadFilter();
+    flt.type = filterType;
+    flt.Q.value = q || 0.9;
+    flt.frequency.setValueAtTime(f0, t0);
+    if (f1) flt.frequency.exponentialRampToValueAtTime(Math.max(40, f1), t0 + dur);
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(Math.max(0.0002, peak), t0);
+    g.gain.exponentialRampToValueAtTime(0.001, t0 + dur);
+    src.connect(flt);
+    flt.connect(g);
+    g.connect(ctx.destination);
+    src.start(t0);
+    src.stop(t0 + dur + 0.03);
+  } catch { /* Ton ist optional */ }
+}
+function playActionSfx(kind) {
+  if (!soundOn) return;
+  const ctx = ensureAudio();
+  if (!ctx) return;
+  const v = Math.max(0, Math.min(1, optSfxVol / 100));
+  if (v <= 0) return;
+  const t = ctx.currentTime + 0.01;
+  if (kind === 'cooking') {
+    sfxNoise(ctx, t, 0.22, 'highpass', 3200, 0, 0.05 * v);
+    sfxTone(ctx, 720, t, 0.09, 'sine', 0.05 * v, 520);
+    sfxTone(ctx, 640, t + 0.08, 0.09, 'sine', 0.045 * v, 460);
+  } else if (kind === 'cleaning') {
+    sfxNoise(ctx, t, 0.3, 'bandpass', 900, 2400, 0.055 * v, 1.2);
+    sfxTone(ctx, 1180, t + 0.05, 0.16, 'sine', 0.03 * v, 840);
+  } else if (kind === 'paperwork') {
+    sfxNoise(ctx, t, 0.13, 'lowpass', 1400, 0, 0.07 * v);
+    sfxTone(ctx, 210, t + 0.1, 0.07, 'square', 0.04 * v, 150);
+  } else if (kind === 'peeling') {
+    sfxNoise(ctx, t, 0.09, 'bandpass', 2600, 0, 0.08 * v, 2);
+    sfxTone(ctx, 880, t, 0.07, 'triangle', 0.04 * v, 560);
+  } else if (kind === 'shop') {
+    sfxTone(ctx, 990, t, 0.09, 'sine', 0.06 * v);
+    sfxTone(ctx, 1320, t + 0.07, 0.12, 'sine', 0.055 * v);
+  } else if (kind === 'pickup') {
+    sfxTone(ctx, 620, t, 0.11, 'sine', 0.055 * v, 940);
+  } else if (kind === 'refuel') {
+    sfxNoise(ctx, t, 0.45, 'lowpass', 320, 950, 0.06 * v);
+    sfxTone(ctx, 170, t + 0.05, 0.3, 'sine', 0.045 * v, 310);
+  } else if (kind === 'portal') {
+    sfxNoise(ctx, t, 0.34, 'bandpass', 420, 2500, 0.05 * v, 1.4);
+    sfxTone(ctx, 440, t, 0.28, 'sine', 0.04 * v, 880);
+  } else {
+    playTone('click');
+  }
+}
+function playFootstepFromSurface(surface, sprint) {
+  if (!soundOn) return;
+  const ctx = ensureAudio();
+  if (!ctx) return;
+  const v = Math.max(0, Math.min(1, optSfxVol / 100));
+  if (v <= 0) return;
+  const t = ctx.currentTime + 0.005;
+  const boost = sprint ? 1.25 : 1;
+  if (surface === 'tile') {
+    sfxNoise(ctx, t, 0.07, 'lowpass', 520, 0, 0.04 * v * boost);
+    sfxTone(ctx, 135, t, 0.06, 'sine', 0.025 * v * boost, 90);
+  } else {
+    sfxNoise(ctx, t, 0.055, 'bandpass', 1700, 0, 0.065 * v * boost, 1.1);
+    sfxNoise(ctx, t, 0.03, 'highpass', 3800, 0, 0.03 * v * boost);
+  }
+}
+
+// Landkreis-Förderung: drei Stufen mit Antrag im Shop. Sobald eine
+// Stufe läuft, wirkt sie sofort auf Einkommen und Steuerlast.
+function grantMult() { return grantMultFor(S.grants); }
+function grantTaxFactor() { return grantTaxFactorFor(S.grants); }
+function staffTotalCount() {
+  let n = 0;
+  for (const id of STAFF_IDS) n += Math.max(0, Math.min(3, Math.floor((S.staff && S.staff[id]) || 0)));
+  return n;
+}
+function grantCtx() {
+  return {
+    ruf: S.ruf || 0,
+    tasks: S.incrStations || 0,
+    weekTasks: S.weekTasksDone || 0,
+    staffTotal: staffTotalCount(),
+    milestones: milestoneCountForMask(S.milestoneMask)
+  };
+}
+function tryClaimGrant(id) {
+  const def = grantDefFor(id);
+  if (!def) return false;
+  if (!S.grants) S.grants = { g1: false, g2: false, g3: false };
+  if (S.grants[id]) { toast(`${def.name} ist schon aktiv.`, ''); return false; }
+  if (!grantEligibleFor(id, grantCtx())) {
+    toast(`${def.name} noch gesperrt: Ruf mindestens ${def.reqRuf} nötig.`, 'bad');
+    playTone('bad');
+    return false;
+  }
+  S.grants[id] = true;
+  toast(`Landkreis: ${def.name} bewilligt (${def.effectText}).`, 'gold');
+  spawnFloater(def.short, 'pos');
+  playActionSfx('shop');
+  console.log(`[grant] claimed id=${id} mult=${grantMult().toFixed(3)} tax=${grantTaxFactor().toFixed(2)} ruf=${S.ruf}`);
+  saveState();
+  updateHUD();
+  return true;
+}
+const grantButtons = new Map();
+function buildGrantButtons(shop) {
+  const head = document.createElement('button');
+  head.type = 'button';
+  head.disabled = true;
+  head.innerHTML = '<b>Landkreis-Förderung</b><span>Drei Stufen über Ruf, Aufgaben, Personal und Meilensteine</span><span class="lvl"></span><span class="cost"></span>';
+  shop.appendChild(head);
+  for (const def of GRANT_DEFS) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.innerHTML = `<b>${def.name}</b><span>${def.effectText}</span><span class="lvl"></span><span class="cost"></span>`;
+    btn.addEventListener('click', () => tryClaimGrant(def.id));
+    shop.appendChild(btn);
+    grantButtons.set(def.id, btn);
+  }
+}
+function renderGrantButtons() {
+  const ctx = grantCtx();
+  for (const def of GRANT_DEFS) {
+    const btn = grantButtons.get(def.id);
+    if (!btn) continue;
+    const claimed = !!(S.grants && S.grants[def.id]);
+    const ok = grantEligibleFor(def.id, ctx);
+    btn.disabled = claimed || !ok;
+    const lvlEl = btn.querySelector('.lvl');
+    if (lvlEl) setText(lvlEl, `glvl-${def.id}`, claimed ? 'aktiv' : `Ruf ${ctx.ruf}/${def.reqRuf}`);
+    const costEl = btn.querySelector('.cost');
+    const need = def.id === 'g1' ? '3 Aufgaben' : def.id === 'g2' ? '2 Personal' : '5 Meilensteine';
+    if (costEl) setText(costEl, `gcost-${def.id}`, claimed ? 'läuft' : ok ? 'gratis beantragen' : `braucht ${need}`);
+  }
+}
+// Heim-Bulli-Ausbau im Shop, direkt am fahrbaren Bulli verdrahtet.
+const bulliShopButtons = new Map();
+function buyBulliUpgrade(kind) {
+  const def = BULLI_UPGRADE_DEFS[kind];
+  if (!def) return false;
+  const lv = bulliLvOf(kind, S);
+  const cost = bulliUpgradeCostFor(kind, lv);
+  if (cost === null) { toast(`${def.name} ist schon auf MAX.`, 'bad'); return false; }
+  if (S.geld < cost) { toast(`Nicht genug Geld für ${def.name} (${eur(cost)}).`, 'bad'); playTone('bad'); return false; }
+  S.geld -= cost;
+  S[def.field] = lv + 1;
+  clampState();
+  syncBulliMesh();
+  let detail = '';
+  if (kind === 'cargo') detail = `Jetzt ${bulliCargoCapForLv(lv + 1)} Kisten${lv + 1 >= 2 ? ', Lieferwert +15 %' : ''}.`;
+  else if (kind === 'tank') detail = `Jetzt ${bulliFuelCapForLv(lv + 1)} Tank, Verbrauch -${def.savePct[lv + 1]} %.`;
+  else detail = `Jetzt +${def.speedPct[lv + 1]} % Tempo.`;
+  toast(`${def.name} Stufe ${lv + 1}/3 gekauft. ${detail}`, 'gold');
+  spawnFloater(`-${eur(cost)}`, 'neg');
+  playActionSfx('shop');
+  console.log(`[bulli-upgrade] kind=${kind} lv=${lv + 1} cost=${cost} geld=${S.geld}`);
+  saveState();
+  updateHUD();
+  return true;
+}
+function buildBulliShopButtons(shop) {
+  const head = document.createElement('button');
+  head.type = 'button';
+  head.disabled = true;
+  head.innerHTML = '<b>Heim-Bulli — Ausbau</b><span>Kofferraum, Tank und Turbo am Bulli vor der Halle</span><span class="lvl"></span><span class="cost"></span>';
+  shop.appendChild(head);
+  for (const kind of ['cargo', 'tank', 'turbo']) {
+    const def = BULLI_UPGRADE_DEFS[kind];
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.innerHTML = `<b>${def.name}</b><span></span><span class="lvl"></span><span class="cost"></span>`;
+    btn.addEventListener('click', () => buyBulliUpgrade(kind));
+    shop.appendChild(btn);
+    bulliShopButtons.set(kind, btn);
+  }
+}
+function renderBulliShopButtons() {
+  for (const kind of ['cargo', 'tank', 'turbo']) {
+    const def = BULLI_UPGRADE_DEFS[kind];
+    const btn = bulliShopButtons.get(kind);
+    if (!btn) continue;
+    const lv = bulliLvOf(kind, S);
+    const cost = bulliUpgradeCostFor(kind, lv);
+    btn.disabled = cost === null || S.geld < cost;
+    const spans = btn.querySelectorAll('span');
+    if (spans[0]) {
+      const d = kind === 'cargo'
+        ? `${bulliCargoCapForLv(lv)} Kisten${lv >= 2 ? ' · Lieferwert +15 %' : ''}`
+        : kind === 'tank'
+          ? `${bulliFuelCapForLv(lv)} Tank · Verbrauch -${def.savePct[lv]} %`
+          : `+${def.speedPct[lv]} % Tempo`;
+      if (spans[0].textContent !== d) spans[0].textContent = d;
+    }
+    const lvlEl = btn.querySelector('.lvl');
+    if (lvlEl) setText(lvlEl, `blvl-${kind}`, `Stufe ${lv}/3`);
+    const costEl = btn.querySelector('.cost');
+    if (costEl) setText(costEl, `bcost-${kind}`, cost === null ? 'MAX' : eur(cost));
+  }
+}
+// Tageskonto: Einnahmen und Ausgaben je Spieltag, Abschlusskarte am
+// Tagesende. Verlauf (letzte 7 Tage) bleibt im Browser gespeichert.
+const LEDGER_KEY = 'asylheim-ledger-v1';
+let ledger = null;
+let ledgerHideTimer = null;
+function ensureLedger(syncDay) {
+  if (!ledger) {
+    ledger = { day: 1, earned: 0, spent: 0, rufStart: 70, history: [] };
+    try {
+      const raw = JSON.parse(localStorage.getItem(LEDGER_KEY) || 'null');
+      if (raw && typeof raw === 'object') {
+        ledger.day = Math.max(1, Math.floor(Number(raw.day) || 1));
+        ledger.earned = Math.max(0, Math.floor(Number(raw.earned) || 0));
+        ledger.spent = Math.max(0, Math.floor(Number(raw.spent) || 0));
+        ledger.rufStart = Math.round(Number(raw.rufStart) || 70);
+        ledger.history = Array.isArray(raw.history) ? raw.history.filter((h) => h && typeof h.netto === 'number').slice(-7) : [];
+      }
+    } catch { /* neues Tageskonto */ }
+  }
+  const dayNow = Math.max(1, Math.floor(S.dayNum || 1));
+  if (syncDay !== false && ledger.day !== dayNow) {
+    ledger.day = dayNow;
+    ledger.earned = 0;
+    ledger.spent = 0;
+    ledger.rufStart = S.ruf || 70;
+  }
+  return ledger;
+}
+function saveLedger() {
+  if (!ledger) return;
+  try { localStorage.setItem(LEDGER_KEY, JSON.stringify(ledger)); } catch { /* optional */ }
+}
+function ledgerTrackDelta(delta) {
+  const d = Math.floor(Number(delta) || 0);
+  if (d === 0) return;
+  const lg = ensureLedger(true);
+  if (d > 0) lg.earned += d;
+  else lg.spent += -d;
+}
+function showLedgerCard(entry) {
+  const card = $('ledgerCard');
+  if (!card) return;
+  const set = (id, txt) => { const el = $(id); if (el) el.textContent = txt; };
+  set('lgDay', `Tag ${entry.day}`);
+  set('lgEarned', eur(entry.earned));
+  set('lgSpent', eur(entry.spent));
+  set('lgNetto', `${entry.netto >= 0 ? '+' : '-'}${eur(Math.abs(entry.netto))}`);
+  set('lgRufTrend', entry.rufTrend > 0 ? `+${entry.rufTrend}` : String(entry.rufTrend));
+  set('lgGrants', entry.foerderung);
+  card.hidden = false;
+  if (ledgerHideTimer) clearTimeout(ledgerHideTimer);
+  ledgerHideTimer = setTimeout(() => { card.hidden = true; }, 10000);
+}
+function finalizeLedgerDay() {
+  const lg = ensureLedger(false);
+  const entry = ledgerMakeEntry({
+    day: lg.day, earned: lg.earned, spent: lg.spent,
+    rufStart: lg.rufStart, rufNow: S.ruf || 0, grants: S.grants
+  });
+  lg.history.push(entry);
+  lg.history = lg.history.slice(-7);
+  lg.day = Math.max(1, Math.floor(S.dayNum || 1));
+  lg.earned = 0;
+  lg.spent = 0;
+  lg.rufStart = S.ruf || 0;
+  saveLedger();
+  showLedgerCard(entry);
+  console.log(`[ledger] day=${entry.day} earned=${entry.earned} spent=${entry.spent} netto=${entry.netto} ruf_trend=${entry.rufTrend} foerderung=${entry.foerderung}`);
+  toast(`Tageskonto Tag ${entry.day}: Netto ${entry.netto >= 0 ? '+' : '-'}${eur(Math.abs(entry.netto))}, Ruf ${entry.rufTrend > 0 ? '+' : ''}${entry.rufTrend}.`, entry.netto >= 0 ? 'gold' : 'bad');
+  return entry;
+}
+{
+  const lgClose = $('ledgerCloseBtn');
+  if (lgClose) lgClose.addEventListener('click', () => {
+    const c = $('ledgerCard');
+    if (c) c.hidden = true;
+    playTone('click');
+  });
+}
+window.__asylRadio = {
+  snapshot: () => ({
+    mode: radioMode,
+    station: radioStationName(radioMode),
+    gain: radioModeGainFor(radioMode, soundOn, optMusicVol),
+    stations: RADIO_STATIONS.map((s) => s.name)
+  }),
+  cycle: () => cycleRadio(),
+  setMode: (m) => { const r = setRadioMode(m); showRadioToast(); return r; }
+};
+window.__asylGrants = {
+  snapshot: () => {
+    const lg = ensureLedger(false);
+    return {
+      grants: { ...(S.grants || {}) },
+      eligible: { g1: grantEligibleFor('g1', grantCtx()), g2: grantEligibleFor('g2', grantCtx()), g3: grantEligibleFor('g3', grantCtx()) },
+      mult: grantMult(),
+      taxFactor: grantTaxFactor(),
+      ledger: { day: lg.day, earned: lg.earned, spent: lg.spent, history: lg.history.map((h) => ({ ...h })) }
+    };
+  },
+  claim: (id) => tryClaimGrant(id),
+  finalizeDay: () => finalizeLedgerDay()
+};
+window.__asylBulliUpgrades = {
+  snapshot: () => ({
+    cargoLv: bulliLvOf('cargo', S),
+    tankLv: bulliLvOf('tank', S),
+    turboLv: bulliLvOf('turbo', S),
+    cargoCap: bulliCargoCapForLv(bulliLvOf('cargo', S)),
+    fuelCap: bulliFuelCapForLv(bulliLvOf('tank', S)),
+    cargoValue: bulliCargoValueForLv(bulliLvOf('cargo', S)),
+    speedFactor: bulliSpeedFactorForLv(bulliLvOf('turbo', S)),
+    fuelFactor: bulliFuelUseFactorForLv(bulliLvOf('tank', S))
+  }),
+  buy: (kind) => buyBulliUpgrade(kind)
+};
+
+
 function clampState() {
   S.geld = Math.max(0, Math.floor(S.geld));
   S.essen = Math.max(0, Math.min(S.maxEssen || 10, Math.floor(S.essen)));
@@ -3046,8 +3680,12 @@ function clampState() {
   S.seminarCheckins = Math.max(0, Math.floor(S.seminarCheckins || 0));
   S.dayNum = Math.max(1, Math.floor(S.dayNum || 1));
   S.ammo = Math.max(0, Math.min(MAG_SIZE, Math.floor(S.ammo || 0)));
-  S.bulliFuel = Math.max(0, Math.min(100, Number(S.bulliFuel ?? 70)));
-  S.bulliCargo = Math.max(0, Math.min(6, Math.floor(S.bulliCargo || 0)));
+  S.bulliCargoLv = Math.max(0, Math.min(3, Math.floor(S.bulliCargoLv || 0)));
+  S.bulliTankLv = Math.max(0, Math.min(3, Math.floor(S.bulliTankLv || 0)));
+  S.bulliTurboLv = Math.max(0, Math.min(3, Math.floor(S.bulliTurboLv || 0)));
+  if (!S.grants || typeof S.grants !== 'object') S.grants = { g1: false, g2: false, g3: false };
+  S.bulliFuel = Math.max(0, Math.min(bulliFuelCapForLv(S.bulliTankLv), Number(S.bulliFuel ?? 70)));
+  S.bulliCargo = Math.max(0, Math.min(bulliCargoCapForLv(S.bulliCargoLv), Math.floor(S.bulliCargo || 0)));
   if (!S.needs || typeof S.needs !== 'object') S.needs = defaultNeeds();
   for (const d of NEED_DEFS) {
     const v = Number(S.needs[d.id]);
@@ -3070,7 +3708,7 @@ function applyEffects(origFx) {
       S.penalties.push({ name: 'Event-Kredit', amount: bookedCredit, kind: 'kredit' });
       S.geld = 0;
     } else {
-      S.geld += fx.geld > 0 ? Math.round(fx.geld * milestoneMult()) : fx.geld;
+      S.geld += fx.geld > 0 ? Math.round(fx.geld * milestoneMult() * grantMult()) : fx.geld;
     }
   }
   if (typeof fx.essen === 'number') S.essen += fx.essen;
@@ -3309,6 +3947,8 @@ function updateHUD() {
   }
   checkMilestones();
   renderStaffPanel();
+  renderBulliShopButtons();
+  renderGrantButtons();
   renderWeaponBar();
   renderRoulettePanel();
   renderRouletteBadge();
@@ -3403,7 +4043,7 @@ function tryHoseClean() {
   boostNeeds({ sauberkeit: 8 });
   toast('Mit dem Gartenschlauch abgespritzt. Er stinkt nicht mehr!', 'ok');
   spawnFloater('Sauber!', 'info');
-  playTone('ok');
+  playActionSfx('cleaning');
   saveState();
   return true;
 }
@@ -3503,6 +4143,7 @@ function completeCurrentStage() {
   else if (stage.id === 'register') boostNeeds({ anerkennung: 8, privat: 4 });
   channel = null;
   clampState();
+  { const sk = actionSfxForStage(stage.id); if (sk) playActionSfx(sk); }
   resident.stageIdx += 1;
   resident.waitToasted = false;
 
@@ -3708,7 +4349,7 @@ function updateProduction(dt) {
     passiveTimer -= 10;
     if (settledPeople.length > 0) {
       const basePay = settledPeople.length * 2 + (essenceStars() >= ESSENCE_BONUS_AB ? 2 : 0);
-      S.geld += Math.round(basePay * milestoneMult());
+      S.geld += Math.round(basePay * milestoneMult() * grantMult());
     }
   }
 }
@@ -3835,7 +4476,7 @@ function updatePotato(dt) {
     if (potatoProg >= 1) {
       potatoProg = 0;
       S.potatoPeeled += 1;
-      playTone('click');
+      playActionSfx('peeling');
       console.log(`[potato] peeled ${S.potatoPeeled}/${S.potatoTotal} lv=${S.peelerLv}`);
       if (S.potatoPeeled >= S.potatoTotal) completePotatoPenalty(false);
       else saveState();
@@ -4094,6 +4735,7 @@ function completePaperEntry(entry, byLabel) {
   freeEntryCaregiver(entry);
   if (paperChannel && paperChannel.entry === entry) paperChannel = null;
   toast(`Papiere fertig: ${entry.name} (${byLabel}).`, 'ok');
+  playActionSfx('paperwork');
   saveState();
 }
 function syncCaregivers() {
@@ -4268,7 +4910,8 @@ function runTaxAudit() {
   let rufDelta = 0;
   for (const { entry } of entries) {
     const fRaw = taxFineForPaper(entry.paper);
-    const f = hasSkill('p4') && fRaw > 0 ? Math.ceil(fRaw * 0.8) : fRaw;
+    const fBase = hasSkill('p4') && fRaw > 0 ? Math.ceil(fRaw * 0.8) : fRaw;
+    const f = Math.ceil(fBase * grantTaxFactor());
     fine += f;
     rufDelta += taxRufForPaper(entry.paper);
     if (entry.paper === 'erledigt') done += 1;
@@ -4484,6 +5127,7 @@ function buyUpgrade(u) {
   clampState();
   if (u.apply) u.apply();
   toast(`${u.name} gekauft.`, 'gold');
+  playActionSfx('shop');
   spawnFloater(`−${eur(cost)}`, 'neg');
   playTone('buy');
   saveState();
@@ -4535,6 +5179,8 @@ function buildShop() {
     shop.appendChild(btn);
     staffButtons.set(id, btn);
   }
+  buildBulliShopButtons(shop);
+  buildGrantButtons(shop);
 }
 
 
@@ -4572,6 +5218,7 @@ function buyStaff(id) {
   S.staff[id] = lv + 1;
   clampState();
   toast(`${STAFF_NAMES[id]} eingestellt (Stufe ${lv + 1}/3).`, 'gold');
+  playActionSfx('shop');
   spawnFloater(`−${eur(cost)}`, 'neg');
   playTone('buy');
   console.log(`[staff] hired role=${id} lv=${lv + 1} cost=${cost} geld=${S.geld} passive=${Math.round(staffPassivePerMin())}/min`);
@@ -4583,7 +5230,7 @@ function buyStaff(id) {
 function updateStaffSystems(dt) {
   const raw = staffPassiveRawLive();
   if (raw > 0) {
-    staffTimers.passiveAcc += (raw * milestoneMult() * dt) / 60;
+    staffTimers.passiveAcc += (raw * milestoneMult() * grantMult() * dt) / 60;
     let credited = 0;
     while (staffTimers.passiveAcc >= 1) {
       const amt = Math.floor(staffTimers.passiveAcc);
@@ -5310,6 +5957,7 @@ function updateWealth(dt) {
   if (S.dayT >= WEB_TAG_SEK) {
     S.dayT -= WEB_TAG_SEK;
     S.dayNum = (S.dayNum || 1) + 1;
+    finalizeLedgerDay();
     console.log(`[wealth] day=${S.dayNum} wohlstand=${privWohlstand()} stress=${S.stressStatus || 0}`);
   }
   if (S.stressStatus === 1 || S.stressStatus === 2) {
@@ -6038,6 +6686,8 @@ window.addEventListener('keydown', (e) => {
   if (!e.repeat && roulette.active && !roulette.scuffle && rouletteNearTable()) {
     if (e.code === 'KeyQ') rouletteCycleStake();
     else if (e.code === 'KeyR') rouletteCycleBet();
+  } else if (!e.repeat && e.code === 'KeyR') {
+    cycleRadio();
   }
   if (e.code === 'KeyQ' && !e.repeat && tanzActive && !paperChannel && !channel
     && distTo(player, TANZ_X, TANZ_Z) <= 2.8) tanzAdvance('circle');
@@ -6146,6 +6796,7 @@ if (soundBtnEl) {
     try { localStorage.setItem(SOUND_KEY, soundOn ? 'an' : 'aus'); } catch { /* optional */ }
     refreshSoundBtn();
     refreshAmbientGain();
+    refreshRadioGain();
     if (soundOn) playTone('ok');
   });
 }
@@ -6259,6 +6910,8 @@ function updatePlayer(dt) {
   // no walking, only looking around.
   if (paperChannel || potatoPeeling || comicActive || seminarChannel) {
     player.rotation.y = viewYaw;
+    bobAmp += (0 - bobAmp) * Math.min(1, dt * 8);
+    strideAcc = 0;
     animateActor(player, dt, false);
     return;
   }
@@ -6285,7 +6938,12 @@ function updatePlayer(dt) {
     const rz = Math.sin(viewYaw);
     player.position.x += (fx * f + rx * s) * playerSpeed() * dt;
     player.position.z += (fz * f + rz * s) * playerSpeed() * dt;
-    bobPhase += dt * 9.5;
+    bobPhase += dt * 9.5 * (playerSpeed() / 5.4);
+    strideAcc += playerSpeed() * dt;
+    if (strideAcc >= strideLengthForSpeed(playerSpeed())) {
+      strideAcc = 0;
+      playFootstepFromSurface(footSurfaceAt(player.position.z), playerSpeed() > 6.2);
+    }
     resolveObstacles();
   }
   bobAmp += ((moving ? 1 : 0) - bobAmp) * Math.min(1, dt * 8);
@@ -6321,7 +6979,9 @@ function updateCamera(dt) {
   }
   const ej = withdrawalActive() ? Math.sin(elapsedGlobal * 13.7) * 0.018 : 0;
   const ex = withdrawalActive() ? Math.cos(elapsedGlobal * 11.3) * 0.014 : 0;
-  const eyeY = FLOOR_Y + 1.62 + Math.sin(bobPhase) * 0.045 * bobAmp + ej;
+  const bobBlocked = menuOpen || taxDialogOpen || B.driving || channel || paperChannel || potatoPeeling || comicActive || seminarChannel;
+  const bobScale = bobBlocked ? 0 : (S.weaponSlot === 3 ? 0.3 : 1);
+  const eyeY = FLOOR_Y + 1.62 + Math.sin(bobPhase) * 0.045 * bobAmp * bobScale + ej;
   const cp = Math.cos(viewPitch);
   if (optThirdPerson) {
     const dist = 4.5;
@@ -6345,7 +7005,7 @@ function updateCamera(dt) {
   if (muzzleT > 0) { muzzleT -= dt; if (muzzleT <= 0) setMuzzleFlash(false); }
   weaponView.position.set(
     0.30,
-    -0.26 + Math.sin(bobPhase) * 0.014 * bobAmp,
+    -0.26 + Math.sin(bobPhase) * 0.014 * bobAmp * bobScale,
     -0.55 + weaponKick * 0.07
   );
   weaponView.rotation.x = weaponKick * 0.35;
@@ -6512,7 +7172,7 @@ const gtaApi = {
     x: Math.round(B.x * 10) / 10, z: Math.round(B.z * 10) / 10,
     yaw: Math.round(B.yaw * 100) / 100,
     speedKmh: Math.round(Math.abs(B.speed) * 3.6),
-    fuel: Math.round(B.fuel), cargo: B.cargo,
+    fuel: Math.round(B.fuel), cargo: B.cargo, fuelMax: bulliFuelCapForLv(S.bulliTankLv), cargoMax: bulliCargoCapForLv(S.bulliCargoLv), bulliUpgrades: { cargo: S.bulliCargoLv || 0, tank: S.bulliTankLv || 0, turbo: S.bulliTurboLv || 0 }, cargoValue: bulliCargoValueForLv(S.bulliCargoLv), speedFactor: bulliSpeedFactorForLv(S.bulliTurboLv), radio: radioStationName(radioMode), radioMode: radioMode,
     geld: S.geld,
     weather: weatherState.kind,
     weatherIn: Math.ceil(weatherState.t),
@@ -6526,6 +7186,8 @@ const gtaApi = {
   toggleBulli: () => tryBulliToggle(),
   interact: () => { if (B.driving) parkInteract() || doorwayInteract(); else doorwayInteract(); return gtaApi.snapshot(); },
   horn: () => { playHorn(); return true; },
+  radio: () => cycleRadio(),
+  setRadio: (m) => { const r = setRadioMode(m); showRadioToast(); return r; },
   setWeather: (kind) => {
     if (WEATHER_KINDS.includes(kind)) { weatherState.kind = kind; weatherState.t = 60; return kind; }
     return weatherState.kind;
@@ -6535,12 +7197,13 @@ const gtaApi = {
     B.speed = 0; syncBulliMesh();
     return gtaApi.snapshot();
   },
-  setCargo: (n) => { B.cargo = Math.max(0, Math.min(GTA_BULLI.cargoMax, Math.floor(n || 0))); syncBulliMesh(); return gtaApi.snapshot(); },
+  setCargo: (n) => { B.cargo = Math.max(0, Math.min(bulliCargoCapForLv(S.bulliCargoLv), Math.floor(n || 0))); syncBulliMesh(); return gtaApi.snapshot(); },
   swing: (phase, moving) => npcSwing(phase, moving)
 };
 window.__asylWebGTA = gtaApi;
 updateWeaponView();
 buildShop();
+initRadio();
 buildInvPickups();
 renderInventory();
 buildWealthShopButtons();
@@ -6769,6 +7432,7 @@ if (!webglAvailable) {
       saveMenuOpts();
       syncMenuUi();
       refreshAmbientGain();
+      refreshRadioGain();
     });
     const os = $('optSfx');
     if (os) os.addEventListener('input', () => {
