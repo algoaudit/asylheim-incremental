@@ -1,6 +1,7 @@
 // Compat implementations: old SCE SDK calls used by librw's PS2 backend,
 // mapped to the open modern ps2sdk (v1.2.0 tarball layout).
 #include <rw.h>
+#include <cstdio>
 #include <string.h>
 #include <dma.h>
 #include <eetypes.h>
@@ -109,6 +110,10 @@ void
 sceGsResetGraph(int channel, int inter, int mode, int ff)
 {
     (void)channel;
+    // Full ps2sdk display init first (programs CRTC registers),
+    // then apply librw's requested mode. librw overwrites the
+    // framebuffer/display registers itself afterwards.
+    graph_initialize(0, 640, 448, 0, 0, 0);
     graph_set_mode(inter, mode, ff, ff);
 }
 
@@ -125,14 +130,31 @@ sceGsSyncPath(int channel, int immediate)
     (void)channel;
     (void)immediate;
     sceDmaChan *gif = sceDmaGetChan(SCE_DMA_GIF);
-    while (gif->chcr.STR == 1) { } // sync = wait until path is idle
+    // Sync = wait until the GIF path is idle, with a safety cap so a
+    // broken transfer can never hang the EE forever.
+    for (long i = 0; i < 2000000L && gif->chcr.STR == 1; i++) { }
 }
 
 void
 sceGsSyncV(int channel)
 {
     (void)channel;
-    graph_wait_vsync();
+    // Poll the GS CSR VSINT bit directly (same as ps2sdk's
+    // graph_wait_vsync), but bounded: if the CRTC never signals,
+    // return anyway instead of hanging the whole program.
+    static bool printed = false;
+    volatile unsigned long *csr = GS_REG_CSR;
+    if (!printed) {
+        printf("SyncV first CSR=%08x\n", (unsigned int)*csr);
+        printed = true;
+    }
+    for (long i = 0; i < 5000000L; i++) {
+        unsigned long v = *csr;
+        if (v & 0x8UL) { // VSINT set: acknowledge by writing the bit back
+            *csr = v | 0x8UL;
+            break;
+        }
+    }
 }
 
 // ------------------------------------------------------------------ PC timer

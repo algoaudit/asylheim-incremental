@@ -255,11 +255,12 @@ static void buildRoom() {
 
     camera = Camera::create();
     camera->setFrame(Frame::create());
-    camera->frameBuffer = Raster::create(640, 512, 0, Raster::CAMERA);
-    camera->zBuffer = Raster::create(640, 512, 0, Raster::ZBUFFER);
+    // GS context height in librw is 448 (NTSC); raster must match.
+    camera->frameBuffer = Raster::create(640, 448, 0, Raster::CAMERA);
+    camera->zBuffer = Raster::create(640, 448, 0, Raster::ZBUFFER);
     camera->setNearPlane(0.1f);
     camera->setFarPlane(300.0f);
-    camera->setFOV(62.0f, 1.25f);
+    camera->setFOV(62.0f, 640.0f / 448.0f);
     world->addCamera(camera);
 
     Light *ambient = Light::create(Light::AMBIENT);
@@ -474,6 +475,10 @@ AppEventHandler(sk::Event e, void *param)
         elapsedTime += dt;
         updateGame(dt, elapsedTime);
         renderFrame();
+        static int dbgFrames = 0;
+        if (dbgFrames < 5 || dbgFrames % 120 == 0)
+            printf("frame %d\n", dbgFrames);
+        dbgFrames++;
         return EVENTPROCESSED;
     }
     }
