@@ -32,11 +32,13 @@
 #include "textures_embedded_v2.h" // CC0-Bilder Poly Haven, 128x128/64 Farben, 10 Texturen (tools/gen_textures_v2.py)
 #include "meshes_embedded.h"
 #include "gta_city_life.h" // GTA-CITY-LIFE HOOK: Stadtleben-Logik Hauptstrasse (Adapter unten)
+#include "gta_ambient_sfx.h" // GTA-AMBIENT-SFX HOOK: Regen/Glocke/Vogel/Martinshorn/Kassenklingel, synthetisiert
 #include "audio_sfx_v2.h"
 #include "gta_anim_radio.h" // GTA-Aktionsanims, Schritt-Takt, NPC-Gesten, Bulli-Radio // 36 echte CC0-3D-Modelle, mm-Shorts Z-up (tools/convert_meshes_ps2.py)
 #include "signs_embedded.h" // 256x256-Atlas mit 16 lesbaren Schildern (tools/gen_signs_atlas.py)
 #include "telefon_pcm.h"
 #include "voice_pcm.h" // Deutsche Sprachbank: 43 Clips (Missionen, Story, NPCs), 8-Bit-Packung // Telefon-Sprache PCM 22050/16/1 (audio_src/erzeuge_sprache.sh)
+#include "gta_police_wanted.h" // GTA-POLICE-WANTED HOOK: 1-3-Sterne-System Polizei/Ordnungsamt
 #include "gta_minigames_polish.h" // GTA-MINIGAMES-POLISH HOOK: Express/Flow/Fanfare-Regeln
 static GmpState g_polish; // GTA-MINIGAMES-POLISH HOOK: Politur-Stand
 #include "gta_story_missions.h" // GTA-STORY-QUESTS HOOK: Kapitel 1..15, Mikro-Aufgaben, Hilfs-Serie
@@ -1258,6 +1260,9 @@ static CheckpointState checkpoint;
 // flag fuer "Weiter" und die Tonauswahl (Audio-Faden liest sie).
 static CheckpointState initialCheckpoint;
 static bool initialCheckpointReady = false;
+// GTA-POLICE-WANTED HOOK: Wanted-Zustand; Nullstand = 0 Sterne.
+static PwWanted pwWanted;
+static void pwApplyOffence(int offence); // Definition vor updateBulliDriving
 static bool menuSessionStarted = false;
 static volatile int optVolMusic = 100;
 static volatile int optVolSfx = 100;
@@ -1899,7 +1904,7 @@ static void assignPotatoPenalty() {
 static void updatePotatoAuto(float dt) {
     if (!potatoActive || comicActive) return;
     if (peelerLv >= 5) { completePotatoPenalty(true); return; }
-    if (peelerLv != 4 || !playerInHall()) return;
+    if (peelerLv != 4 || !(playerInHall() || portalInterior >= 0)) return;
     potatoAutoT += dt;
     while (potatoActive && potatoAutoT >= 6.0f) {
         potatoAutoT -= 6.0f;
@@ -2596,6 +2601,7 @@ static void rouletteSpinTable() {
                rouletteAggr, cfgRouletteAbwehrTaps);
         fflush(stdout);
         luaEvent("roulette_scuffle", rouletteAggr, net);
+        pwApplyOffence(PW_OFF_SCUFFLE); // GTA-POLICE-WANTED HOOK: Rauferei eskaliert
         audioTone(2);
     }
 }
@@ -4275,6 +4281,8 @@ static void confirmTaxAudit() {
     modalKind = MODAL_NONE;
     msgModal = false;
     msgTtl = 0.0f;
+    // GTA-POLICE-WANTED HOOK: offene Steuerbusse schliessen = ignoriert.
+    if (taxDlgFine > 0) pwApplyOffence(PW_OFF_FINE_IGNORE);
     bool cleanWeek = taxDlgFine == 0 && taxDlgOffen == 0 && taxDlgFehler == 0;
     int finishedWeek = weekNumber;
     issueWeekPapers();
@@ -4560,6 +4568,7 @@ static void saveCheckpoint() {
     checkpoint.optMagic = OPT_MAGIC;
     mgPersistSave();
     for (int i = 0; i < 4; i++) checkpoint.staffLv[i] = staffLv[i];
+    pwReset(&pwWanted); // GTA-POLICE-WANTED HOOK: Neuladen loescht die Fahndung
     checkpoint.milestoneMask = milestoneMask;
     checkpoint.incrEarned = incrEarned;
     checkpoint.incrStations = incrStations;
@@ -7008,6 +7017,7 @@ static int bgPlayStep = 0;
 
 static void buildAudioCache(void) {
     if (audioCacheReady) return;
+    gtaAmbInit(); // GTA-AMBIENT-SFX HOOK: Umgebungs-Puffer einmalig fuellen
     sfxV2InitLut();
     float ph = 0.0f;
     int st = 0;
@@ -7156,6 +7166,7 @@ static void audioWorkerMain(void *arg) {
     memset(sfxCh, 0, sizeof(sfxCh));
     unsigned int sfxStamp = 1;
     int blockCount = 0;
+    int rainPos = 0; // GTA-AMBIENT-SFX HOOK: Regen-Schleifenposition im Mischer
 
     for (;;) {
         // 1. Alle wartenden Ausloeser sofort (non-blocking) auf freie Kanaele verteilen
@@ -7182,6 +7193,27 @@ static void audioWorkerMain(void *arg) {
                     audioVoiceSent++;
                     printf("audio tone what=voice bytes=%d speech=%d voice=%d\n",
                            voiceLen * 2, audioSpeechSent, audioVoiceSent);
+                }
+            } else if (kind >= AMB_KIND_BELL && kind <= AMB_KIND_SHOP) { // GTA-AMBIENT-SFX HOOK: Umgebung auf freie SFX-Kanaele
+                int slen = 0;
+                const short *spcm = gtaAmbPcm(kind, &slen);
+                if (spcm && slen > 0) {
+                    int slot = -1;
+                    for (int c = 0; c < 6; c++) {
+                        if (!sfxCh[c].pcm || sfxCh[c].pos >= sfxCh[c].len) { slot = c; break; }
+                    }
+                    if (slot < 0) {
+                        slot = 0;
+                        for (int c = 1; c < 6; c++) {
+                            if (sfxCh[c].stamp < sfxCh[slot].stamp) slot = c;
+                        }
+                    }
+                    sfxCh[slot].pcm = spcm;
+                    sfxCh[slot].pos = 0;
+                    sfxCh[slot].len = slen;
+                    sfxCh[slot].kind = kind;
+                    sfxCh[slot].stamp = ++sfxStamp;
+                    printf("audio tone what=amb%d bytes=%d poly=1\n", kind, slen * 2);
                 }
             } else if (kind >= 0 && kind < 24 && kind != SFX_ENGINE) { // GTA-ANIM-RADIO HOOK: <24
                 int slen = 0;
@@ -7238,6 +7270,13 @@ static void audioWorkerMain(void *arg) {
             if (engOn) {
                 acc += ((int)engPtr[engPos] * (140 * mgSfxGain256() / 256)) >> 8;
                 if (++engPos >= engLen) engPos = 0;
+            }
+            {   // GTA-AMBIENT-SFX HOOK: Regen-Schleife (Pegel 0..256 aus dem Hauptfaden)
+                int rg = gtaAmbRainGain256;
+                if (rg > 0) {
+                    acc += ((int)gtaAmbRain[rainPos] * rg * optVolSfx) / 25600;
+                    if (++rainPos >= AMB_RAIN_LEN) rainPos = 0;
+                }
             }
             if (voiceMode == 1) {
                 if (voicePos < voiceLen) acc += (int)kTelefonPcm[voicePos++];
@@ -7400,6 +7439,7 @@ static void audioTone(int kind) {
 static void sfxPlay(int kind) {
     if (!audioReady) return;
     audioEnqueue(kind);
+    if (kind == 6) audioEnqueue(AMB_KIND_SHOP); // GTA-AMBIENT-SFX HOOK: Kassenklingel zu Kauf/Lieferung
 }
 static void enginePollAudio(float dt, float elapsed) {
     audioNow = elapsed;
@@ -8446,7 +8486,7 @@ static void cityLifeFrameHook(float dt) {
     in.bulliY = bulliY;
     in.bulliYaw = bulliYaw;
     in.bulliHorn = bulliHornCd > 0.25f ? 1 : 0;
-    in.indoors = playerInHall() ? 1 : 0;
+    in.indoors = (playerInHall() || portalInterior >= 0) ? 1 : 0;
     in.dayHour = dayClock;
     cityLifeUpdate(&g_cityLife, &in);
     for (i = 0; i < 3; i++) {
@@ -8702,6 +8742,115 @@ static void bulliUnloadAll() {
     missionComplete(2);
     storyQuestAction(GTA_MICRO_ACT_BULLI, unloaded); // GTA-STORY-QUESTS HOOK: Bulli-Abladung fuer Mikro-Aufgabe
 }
+// GTA-POLICE-WANTED HOOK: Eskalation mit Banner und Ton (Sirene ab 3).
+static float pwBrandishCd = 0.0f;
+static float pwHitCd = 0.0f;
+static void pwApplyOffence(int offence) {
+    int prev = pwWanted.stars;
+    int now = pwEscalate(&pwWanted, offence);
+    if (now == prev) return;
+    if (now == 1) {
+        showMsg("ORDNUNGSAMT", "BUSSE 15 EUR AN DER ANMELDUNG ZAHLEN",
+                "ODER 35S RUHIG BLEIBEN", "",
+                255, 210, 90, 3.0f, false);
+        audioTone(2);
+    } else if (now == 2) {
+        showMsg("STREIFENWAGEN", "POLIZEI KOMMT AUF DICH ZU",
+                "25 EUR - NICHT ERWISCHEN LASSEN", "",
+                120, 170, 255, 3.0f, false);
+        audioTone(2);
+    } else {
+        showMsg("PLATZVERWEIS", "SOFORT ABHAUEN ODER ZAHLEN",
+                "ERWISCHT: 40 EUR UND RUF -6", "",
+                255, 80, 70, 3.0f, false);
+        sfxPlay(10); // Sirene: Platzverweis
+        audioTone(2);
+    }
+    printf("police wanted offence=%d stars=%d->%d\n", offence, prev, now);
+    fflush(stdout);
+    luaEvent("police_wanted", offence, now);
+}
+// GTA-POLICE-WANTED HOOK: je Bildfolge Ruhe-Abbau, Festnahme und
+// Busse zahlen am Schalter (SELECT an Anmeldung/Polizei-Schalter).
+static void pwDriveStep(float dt, uint32 pressed) {
+    if (pwBrandishCd > 0.0f) pwBrandishCd -= dt;
+    if (pwHitCd > 0.0f) pwHitCd -= dt;
+    int officerIdx = -1;
+    float officerDist = -1.0f;
+    for (int i = 0; i < numNpcs; i++) {
+        Npc *n = &npcs[i];
+        if (n->kind != NPC_POLICE || n->dead || n->offStage) continue;
+        float dx = playerX - n->curX, dy = playerY - n->curY;
+        float d = sqrtf(dx * dx + dy * dy);
+        if (officerIdx < 0 || d < officerDist) {
+            officerIdx = i; officerDist = d;
+        }
+    }
+    float ox = officerIdx >= 0 ? npcs[officerIdx].curX : playerX;
+    float oy = officerIdx >= 0 ? npcs[officerIdx].curY : playerY;
+    int calm = pwIsCalm(playerX, playerY, ox, oy, officerIdx >= 0,
+                        (playerInHall() || portalInterior >= 0) ? 1 : 0);
+    int decayed = pwStep(&pwWanted, dt, calm);
+    if (decayed) {
+        printf("police wanted calm decay stars=%d calm=%.0f\n",
+               pwWanted.stars, (double)pwWanted.calmT);
+        fflush(stdout);
+        if (pwWanted.stars == 0) audioTone(1);
+    }
+    if (pwCheckCatch(pwWanted.stars, officerDist)) {
+        int prevStars = pwWanted.stars;
+        int newGeld = geld, newRuf = ruf;
+        int fine = pwApplyArrest(&pwWanted, geld, ruf, &newGeld, &newRuf);
+        geld = newGeld; ruf = newRuf;
+        drivingBulli = false;
+        bulliSpeed = 0.0f;
+        tagesChannel = -1;
+        paperChannelNpc = -1;
+        playerX = PW_RESET_X; playerY = PW_RESET_Y;
+        char lb[44];
+        if (prevStars >= 3)
+            snprintf(lb, sizeof(lb), "40 EUR BUSSE - RUF -6");
+        else
+            snprintf(lb, sizeof(lb), "%d EUR BUSSE GEZAHLT", fine);
+        showMsg(prevStars >= 3 ? "PLATZVERWEIS" : "FESTGENOMMEN", lb,
+                "HEIM ANMELDUNG - NEUSTART", "",
+                255, 80, 70, 3.0f, false);
+        printf("police wanted caught stars=%d fine=%d geld=%d ruf=%d\n",
+               prevStars, fine, geld, ruf);
+        fflush(stdout);
+        if (prevStars >= 3) sfxPlay(10);
+        audioTone(2);
+        return;
+    }
+    if (pwWanted.stars > 0 && (pressed & (uint32)sk::PADSELECT)) {
+        float adx = playerX - PW_RESET_X, ady = playerY - PW_RESET_Y;
+        float pdx = playerX + 11.0f, pdy = playerY + 5.0f;
+        bool atDesk = (adx * adx + ady * ady < 6.76f)
+                   || (pdx * pdx + pdy * pdy < 6.76f);
+        if (atDesk && !drivingBulli) {
+            int paid = 0;
+            if (pwTryPay(&pwWanted, geld, &paid)) {
+                geld -= paid;
+                char pb[44];
+                snprintf(pb, sizeof(pb), "%d EUR GEZAHLT - FREI", paid);
+                showMsg("BUSSE GEZAHLT", pb, "", "",
+                        120, 255, 140, 2.5f, false);
+                printf("police wanted fine paid amount=%d geld=%d\n",
+                       paid, geld);
+                fflush(stdout);
+                sfxPlay(9);
+                audioTone(1);
+            } else {
+                char nb[44];
+                snprintf(nb, sizeof(nb), "BUSSE %d EUR - GELD FEHLT",
+                         pwFineForStars(pwWanted.stars));
+                showMsg("NICHT GENUG GELD", nb, "", "",
+                        255, 200, 80, 2.5f, false);
+                audioTone(2);
+            }
+        }
+    }
+}
 static void updateBulliDriving(float dt, uint32 buttons, uint32 pressed, float elapsed) {
     (void)elapsed;
     if (bulliHornCd > 0.0f) bulliHornCd -= dt;
@@ -8875,6 +9024,19 @@ static void updateBulliDriving(float dt, uint32 buttons, uint32 pressed, float e
             else if (m == right) bulliX = wc->maxX + rad;
             else if (m == down) bulliY = wc->minY - rad;
             else bulliY = wc->maxY + rad;
+        }
+    }
+    // GTA-POLICE-WANTED HOOK: Kollision mit NPC bei Fahrt = Vergehen.
+    if (pwHitCd <= 0.0f && sf > 2.0f) {
+        for (int hi = 0; hi < numNpcs; hi++) {
+            Npc *hn = &npcs[hi];
+            if (hn->dead || hn->offStage) continue;
+            float hdx = bulliX - hn->curX, hdy = bulliY - hn->curY;
+            if (hdx * hdx + hdy * hdy < 2.89f) {
+                pwHitCd = 4.0f;
+                pwApplyOffence(PW_OFF_RECKLESS);
+                break;
+            }
         }
     }
     playerX = bulliX; playerY = bulliY; playerYaw = bulliYaw;
@@ -9069,10 +9231,34 @@ static void updateMainMenu(uint32 pressed) {
     }
 }
 
+// GTA-AMBIENT-SFX HOOK: Umgebungs-Ausloesung je Bild (nur eintragen,
+// nie senden/warten; Regenpegel laeuft weich ueber gtaAmbRainGain256).
+static int ambPlayerIndoors(void) {
+    if (playerX > -14.2f && playerX < 14.2f
+        && playerY > -6.2f && playerY < 6.8f) return 1; // Halle innen
+    for (int bi = 0; bi < kNumVillageBuildings; bi++) {
+        const VillageBuilding *vb = &kVillageBuildings[bi];
+        if (vb->typ < 4 && fabsf(playerX - vb->x) < vb->w * 0.5f
+            && fabsf(playerY - vb->y) < vb->d * 0.5f) return 1; // Dorfhaus/Portal innen
+    }
+    return 0;
+}
+static void ambFrameTick(float dt, float elapsed) {
+    static int ambWeatherState = 0; // 0 klar, 1 bewoelkt, 2 Regen (langsamer Wechsel)
+    int cyc = (int)(elapsed / 75.0f) % 6;
+    int indoors, trig, alert;
+    ambWeatherState = (cyc == 4) ? 2 : (cyc == 5 ? 1 : 0);
+    indoors = ambPlayerIndoors();
+    alert = (synActive || raubPending) ? 1 : 0;
+    trig = gtaAmbTick(dt, elapsed, dayClock, ambWeatherState, indoors,
+                      alert ? 2 : 0, alert);
+    if (trig != 0 && audioReady) audioEnqueue(trig);
+}
 static void updateGame(float dt, float elapsed) {
     static float disarmCooldown = 0.0f;
     enginePollPad();              // Direkt-Pad fuellt sk::pad/sk::keys
     enginePollAudio(dt, elapsed); // Audio-Hintergrundschleife
+    ambFrameTick(dt, elapsed); // GTA-AMBIENT-SFX HOOK: Umgebung (Regen/Glocke/Vogel/Sirene)
     gaUpdateAnim(dt); // GTA-ANIM-RADIO HOOK: Aktions-/Banner-Zeit
     modalAnimT += dt;             // Puls der Wartemarkierung laeuft auch im Dialog weiter
     uint32 buttons = sk::pad.buttons;
@@ -9253,6 +9439,7 @@ static void updateGame(float dt, float elapsed) {
     updateTanzEvent(dt);
     updateRouletteEvent(dt, elapsed, pressed);
     updateWealthDay(dt);
+    pwDriveStep(dt, pressed); // GTA-POLICE-WANTED HOOK: Ruhe-Abbau/Festnahme/Busse
     // Reload runs down in the background while playing.
     if (reloading) {
         reloadTimer -= dt;
@@ -9470,6 +9657,7 @@ static void updateGame(float dt, float elapsed) {
     // --- weapon rules: aim warning, shot result, disarm, litter ---
     aiming = equippedSlot == 3 && playerHasWeapon && paperChannelNpc < 0 && tagesChannel < 0
           && !potatoChannel && !comicActive && !rouletteScuffleActive
+          && !drivingBulli // GTA-POLICE-WANTED HOOK: kein Zielen beim Fahren
           && (buttons & (uint32)sk::PADR1);
     {
         float aimTgt = aiming ? 1.0f : 0.0f;
@@ -9491,6 +9679,11 @@ static void updateGame(float dt, float elapsed) {
         if (aimTargetIdx != prevAimTarget) {
             printf("aim warning target=%s\n", label);
             audioTone(2);
+        }
+        // GTA-POLICE-WANTED HOOK: Ziel auf Person ausserhalb der Halle.
+        if (!(playerInHall() || portalInterior >= 0) && pwBrandishCd <= 0.0f) {
+            pwBrandishCd = 6.0f;
+            pwApplyOffence(PW_OFF_BRANDISH);
         }
     }
     if (equippedSlot < 3 && !drivingBulli && paperChannelNpc < 0 && tagesChannel < 0
@@ -9593,6 +9786,8 @@ static void updateGame(float dt, float elapsed) {
                         "KEINE PERSON GETROFFEN", "", "",
                         120, 220, 255, 2.5f, false);
                 printf("shot safe no person ammo=%d\n", playerAmmo);
+                // GTA-POLICE-WANTED HOOK: Fehlschuss draussen (Hesepe).
+                if (!(playerInHall() || portalInterior >= 0)) pwApplyOffence(PW_OFF_FIRE);
             } else if (res == SHOT_WASTE) {
                 Npc *rn = &npcs[shotTarget];
                 if (rn->dead) {
@@ -9943,6 +10138,11 @@ static void updateGame(float dt, float elapsed) {
     // Im Synagogen-Einsatz bleibt SELECT der Security-Ruf oben.
     if (!drivingBulli && !synActive && paperChannelNpc < 0 && tagesChannel < 0
         && !rouletteScuffleActive && !(rouletteNear && rouletteActive)
+        && !(pwWanted.stars > 0 // GTA-POLICE-WANTED HOOK: SELECT zahlt am Schalter
+             && (((playerX - PW_RESET_X) * (playerX - PW_RESET_X)
+                  + (playerY - PW_RESET_Y) * (playerY - PW_RESET_Y) < 6.76f)
+                 || ((playerX + 11.0f) * (playerX + 11.0f)
+                     + (playerY + 5.0f) * (playerY + 5.0f) < 6.76f)))
         && (pressed & (uint32)sk::PADSELECT)) {
         float bx = portalEffX() + 2.5f, by = portalEffY() + 39.8f; // Baumarkt-Theke
         if (sqrtf(bx * bx + by * by) < 1.9f) {
@@ -10810,6 +11010,14 @@ static void updateGame(float dt, float elapsed) {
                    && n->assignedTo < numNpcs) {
             n->yaw = atan2f(npcs[n->assignedTo].curY - n->curY,
                             npcs[n->assignedTo].curX - n->curX);
+        } else if (n->kind == NPC_POLICE && pwWanted.stars >= 2
+                   && !n->dead && !n->offStage) {
+            // GTA-POLICE-WANTED HOOK: Beamter verfolgt den Spieler.
+            float ptx = n->curX, pty = n->curY;
+            pwOfficerStep(n->curX, n->curY, playerX, playerY,
+                          pwOfficerSpeedFor(pwWanted.stars), dt, &ptx, &pty);
+            tx = ptx; ty = pty;
+            n->yaw = atan2f(playerY - n->curY, playerX - n->curX);
         } else {
             n->yaw = n->homeYaw + sinf(elapsed * 0.4f + n->phase) * 0.45f;
         }
@@ -13240,6 +13448,31 @@ static void drawHud(qword_t **q) {
         if (gmpFormatExpressText(&g_polish, gmpBuf, (int)sizeof(gmpBuf))) {
             emitGlassPanel(q, 452.0f, gmpPillY, 178.0f, 20.0f, 90, 220, 220);
             drawUiTextFit(q, 460.0f, gmpPillY + 3.0f, gmpBuf, 170, 240, 240, 162.0f, 0.85f);
+        }
+    }
+    // GTA-POLICE-WANTED HOOK: Sterne unter der Geld-Karte (frei von
+    // Radar/Banner) plus Blaulicht-Leiste oben ab 2 Sternen.
+    if (gameState == GS_PLAY && !pauseOpen && pwWanted.stars > 0) {
+        int ar = 0, ag = 0, ab = 0;
+        if (pwAlertColor(pwWanted.stars, pwWanted.pulseT, &ar, &ag, &ab))
+            emitScreenQuad(q, 0.0f, 0.0f, 640.0f, 3.0f, ar, ag, ab);
+        emitGlassPanel(q, PW_HUD_X, PW_HUD_Y, PW_HUD_W, PW_HUD_H,
+                       255, 190, 80);
+        drawUiText(q, PW_HUD_X + 8.0f, PW_HUD_Y + 3.0f,
+                   pwLabelFor(pwWanted.stars), 255, 210, 90, 0.85f);
+        for (int si2 = 0; si2 < PW_MAX_STARS; si2++) {
+            int sr2 = 0, sg2 = 0, sb2 = 0;
+            pwStarColor(pwWanted.stars, si2, pwWanted.pulseT,
+                        &sr2, &sg2, &sb2);
+            float scx = pwStarCenterX(si2), scy = pwStarCenterY();
+            float vx2[10], vy2[10];
+            for (int vk = 0; vk < 10; vk++)
+                pwStarPoint(scx, scy, PW_STAR_R, vk, &vx2[vk], &vy2[vk]);
+            for (int vk = 0; vk < 10; vk++) {
+                int nk = (vk + 1) % 10;
+                emitPacketTri(q, scx, scy, vx2[vk], vy2[vk],
+                              vx2[nk], vy2[nk], sr2, sg2, sb2);
+            }
         }
     }
     // Sprint-Ausdauer: kleiner Balken links, sobald sie fehlt/laeuft.
