@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#23251f">
+  <title>Asylheim-Incremental — 3D</title>
+  <link rel="stylesheet" href="./src/style.css">
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "./vendor/three.module.min.js"
+      }
+    }
+  </script>
+</head>
+<body>
+  <div id="scene" aria-label="3D-Spielwelt"></div>
+
+  <header id="topbar">
+    <div class="titleblock">
+      <h1>Asylheim-Incremental</h1>
+      <span id="saveStatus" role="status">Bereit</span>
+    </div>
+    <div class="resources" aria-label="Ressourcen">
+      <span class="chip money" id="resMoney">0 €</span>
+      <span class="chip" id="resFood">Essen 0</span>
+      <span class="chip" id="resHygiene">Hygiene 0</span>
+      <span class="chip" id="resResidents">Bewohner 0/2</span>
+      <span class="chip" id="resHappy">Zufrieden 70%</span>
+      <button class="chip reset" id="resetBtn" type="button">Neustart</button>
+    </div>
+  </header>
+
+  <section id="objective" aria-live="polite">
+    <div id="objectiveText">Spiel lädt …</div>
+    <div id="progressWrap" hidden><div id="progressBar"></div></div>
+  </section>
+
+  <div id="toastLog" aria-live="polite"></div>
+
+  <section id="eventCard" hidden aria-live="assertive">
+    <div class="eventhead">
+      <span class="eventtag">Side-Event</span>
+      <span id="eventTimerText"></span>
+    </div>
+    <h2 id="eventTitle"></h2>
+    <p id="eventText"></p>
+    <div id="eventTimerWrap"><div id="eventTimerBar"></div></div>
+    <div id="eventChoices"></div>
+  </section>
+
+  <nav id="shop" aria-label="Upgrades"></nav>
+
+  <div id="controls">
+    <div id="joystick" aria-label="Laufen">
+      <div id="joyBase"><div id="joyKnob"></div></div>
+    </div>
+    <button id="interactBtn" type="button">
+      <span id="interactLabel">Aktion</span>
+      <small id="interactHint">E / Tippen</small>
+    </button>
+  </div>
+
+  <div id="hint">PC: WASD oder Pfeile + E &nbsp;•&nbsp; Handy: Joystick + Aktion</div>
+  <div id="loading">3D-Welt wird geladen …</div>
+  <noscript>Bitte JavaScript aktivieren.</noscript>
+
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

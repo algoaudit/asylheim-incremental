@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#23251f">
+  <title>RenderWare/librw Testraum</title>
+  <style>
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0; height: 100%; overflow: hidden; background: #20211f; color: #f3f0e6;
+      font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+      touch-action: none; -webkit-user-select: none; user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+    #wrap { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; }
+    #canvas {
+      width: min(100vw, 150vh); height: auto; aspect-ratio: 3 / 2; display: block;
+      background: #606f5c; outline: none;
+    }
+    #bar {
+      position: fixed; top: 0; left: 0; right: 0; z-index: 10;
+      display: flex; justify-content: space-between; align-items: flex-start; gap: 10px;
+      padding: calc(8px + env(safe-area-inset-top)) 10px 8px; pointer-events: none;
+    }
+    #bar .box {
+      background: #262822; border: 1px solid #585b4d; padding: 7px 11px 6px;
+      pointer-events: auto; max-width: 70vw;
+    }
+    #bar h1 { margin: 0; font-size: 16px; line-height: 1.1; }
+    #status { display: block; color: #c9c6b8; font-size: 12px; margin-top: 2px; }
+    #status.bad { color: #ffd2cc; font-weight: 800; }
+    #debug {
+      display: block; color: #9db8a4; font-size: 10px; margin-top: 2px;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 90vw;
+    }
+    #joyBase {
+      position: fixed; z-index: 20; left: 16px; bottom: calc(18px + env(safe-area-inset-bottom));
+      width: 122px; height: 122px; border-radius: 50%;
+      background: rgba(38,40,34,.72); border: 2px solid rgba(255,255,255,.45);
+      touch-action: none;
+    }
+    #joyKnob {
+      width: 54px; height: 54px; border-radius: 50%; background: #f2b705;
+      border: 2px solid #171310; position: absolute; left: 34px; top: 34px;
+    }
+    #hint {
+      position: fixed; z-index: 10; right: 10px; bottom: calc(18px + env(safe-area-inset-bottom));
+      background: rgba(38,40,34,.86); border: 1px solid #585b4d; color: #c9c6b8;
+      font-size: 12px; font-weight: 650; padding: 6px 9px; max-width: 44vw;
+    }
+    @media (max-width: 620px) { #hint { display: none; } }
+  </style>
+</head>
+<body>
+  <div id="wrap"><canvas id="canvas" tabindex="0"></canvas></div>
+  <div id="bar">
+    <div class="box">
+      <h1>RenderWare/librw Testraum</h1>
+      <span id="status">librw wird geladen …</span>
+      <span id="debug"></span>
+    </div>
+  </div>
+  <div id="joyBase" aria-label="Laufen"><div id="joyKnob"></div></div>
+  <div id="hint">PC: WASD/Pfeile &nbsp;•&nbsp; Handy: Joystick oder auf dem Bild wischen</div>
+
+  <script>
+    let RW = null;
+    const statusEl = document.getElementById('status');
+    function setStatus(text, bad) {
+      statusEl.textContent = text;
+      statusEl.classList.toggle('bad', !!bad);
+    }
+    function sendTouch(x, y) {
+      if (RW && RW.ccall) {
+        try { RW.ccall('setTouchVec', 'number', ['number', 'number'], [x, y]); } catch (e) { /* not ready yet */ }
+      }
+    }
+    const joyBase = document.getElementById('joyBase');
+    const joyKnob = document.getElementById('joyKnob');
+    let joyId = null;
+    function joyUpdate(e) {
+      const r = joyBase.getBoundingClientRect();
+      let dx = e.clientX - (r.left + r.width / 2);
+      let dy = e.clientY - (r.top + r.height / 2);
+      const max = 40;
+      const len = Math.hypot(dx, dy);
+      if (len > max) { dx = dx / len * max; dy = dy / len * max; }
+      joyKnob.style.transform = 'translate(' + dx + 'px, ' + dy + 'px)';
+      sendTouch(dx / max, dy / max);
+    }
+    function joyReset() {
+      joyId = null;
+      joyKnob.style.transform = 'translate(0px, 0px)';
+      sendTouch(0, 0);
+    }
+    joyBase.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      joyId = e.pointerId;
+      try { joyBase.setPointerCapture(e.pointerId); } catch (err) {}
+      joyUpdate(e);
+    });
+    joyBase.addEventListener('pointermove', (e) => { if (joyId === e.pointerId) joyUpdate(e); });
+    joyBase.addEventListener('pointerup', (e) => { if (joyId === e.pointerId) joyReset(); });
+    joyBase.addEventListener('pointercancel', joyReset);
+  </script>
+  <script src="./poc.js"></script>
+  <script>
+    const canvas = document.getElementById('canvas');
+    canvas.addEventListener('click', () => canvas.focus());
+    let sawReady = false;
+    createModule({
+      canvas: canvas,
+      print: (msg) => {
+        console.log('[librw]', msg);
+        if (msg.includes('librw test room ready')) {
+          sawReady = true;
+          setStatus('librw läuft. Ziehe den Joystick oder nutze WASD.');
+        }
+        if (msg.includes('librw init failed')) {
+          setStatus('librw-Init fehlgeschlagen, zum Beispiel kein WebGL in diesem Browser.', true);
+        }
+      },
+      printErr: (msg) => {
+        console.warn('[librw]', msg);
+        const d = document.getElementById('debug');
+        if (d && msg) d.textContent = String(msg).slice(0, 180);
+      }
+    }).then((m) => {
+      RW = m;
+      if (sawReady) setStatus('librw läuft. Ziehe den Joystick oder nutze WASD.');
+      window.setInterval(() => {
+        if (!RW || !RW.ccall || !sawReady) return;
+        try {
+          const f = RW.ccall('getFrameCount', 'number', [], []);
+          const a = RW.ccall('getNumAtomics', 'number', [], []);
+          setStatus('librw läuft · Frames ' + f + ' · Objekte ' + a + ' · Joystick/WASD bewegen die Figur.');
+        } catch (e) { /* module busy */ }
+      }, 500);
+      canvas.focus();
+    }).catch((err) => {
+      console.error(err);
+      const name = (err && err.name) ? err.name : 'Fehler';
+      const msg = (err && err.message) ? err.message : String(err);
+      setStatus('librw fehlgeschlagen: ' + name + ': ' + msg, true);
+    });
+  </script>
+</body>
+</html>
