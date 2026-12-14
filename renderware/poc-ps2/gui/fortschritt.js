@@ -1,0 +1,721 @@
+"use strict";
+// Live-Dashboard: Die Startansicht steht dauerhaft als Standardbild und
+// aktualisiert sich nur im Platz (frisches Bild erst vorladen, dann
+// einsetzen – kein Flackern, kein Neuaufbau). Es gibt KEIN automatisches
+// Durchklicken und KEIN Seitenneuladen: Die Ansicht waehlt der Besucher
+// von Hand (Knöpfe oben, Pfeiltasten nur bei Fokus ausserhalb von
+// Eingabefeldern), die Daten kommen frisch vom Server und werden nur
+// im Platz ersetzt (unveraenderte Abschnitte werden nicht neu gebaut).
+// Daten: /api/dashboard (Aufgaben, Fortschritt, Texturen roh, Dorf,
+//        Audio, Artefakte, System), /api/system, /api/screenshots,
+//        /api/shot, /api/scene (Raumplan), /api/status (Live-Weiche),
+//        /api/emulator.png (Fensterbild), HLS ueber /api/live/.
+const $ = (id) => document.getElementById(id);
+const PATTERNS = ["Einfach", "Karo", "Streifen", "Bretter", "Stein", "Rauten"];
+const STATIONS = [
+  ["Anmeldung",-8,-4.5],["Schlafzimmer",-8,4],["Küche",8,4.5],["Duschen",11,0.5],
+  ["Beratung",9,-4.5],["Polizei",-11,-5],["Werkstatt",0,6],["Eingang",0,-7.5],["Synagoge",9.5,-9.9],
+];
+const tafeln = [...document.querySelectorAll(".tafel")];
+const knöpfe = [...document.querySelectorAll("nav.auswahl button")];
+let aktuell = 0; // Standard: Start mit Live-Bild (erste Tafel)
+function zeige(i) {
+  aktuell = (i + tafeln.length) % tafeln.length;
+  tafeln.forEach((s, n) => s.classList.toggle("aktiv", n === aktuell));
+  knöpfe.forEach((b, n) => b.classList.toggle("an", n === aktuell));
+  $("titel").textContent = tafeln[aktuell].dataset.titel;
+  if (aktuell === 0) ladeEmulatorBild(true);
+  if (aktuell === 7 && !shotCache.length) ladeScreenshots();
+}
+knöpfe.forEach((b) => b.addEventListener("click", () => zeige(+b.dataset.tab)));
+document.addEventListener("keydown", (ev) => {
+  const t = ev.target;
+  // In Eingabefeldern, Auswahl, Galerie und Dialog nie die Ansicht wechseln.
+  if (t && (t.tagName === "INPUT" || t.tagName === "SELECT" ||
+      t.tagName === "TEXTAREA" || t.isContentEditable)) return;
+  if (t && t.closest && t.closest("#galerieGrid, dialog")) return;
+  if (ev.key === " " && t && t.tagName === "BUTTON") return;
+  if (ev.key === "ArrowRight" || ev.key === " ") { zeige(aktuell + 1); ev.preventDefault(); }
+  if (ev.key === "ArrowLeft") zeige(aktuell - 1);
+});
+
+const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) =>
+  ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+function zahl(n) {
+  if (n == null) return "–";
+  return String(n).replace(".", ",");
+}
+function bytesFmt(b) {
+  if (b == null) return "nicht vorhanden";
+  if (b >= 1073741824) return zahl((b / 1073741824).toFixed(2)) + " GB";
+  if (b >= 1048576) return zahl((b / 1048576).toFixed(2)) + " MB";
+  if (b >= 1024) return zahl((b / 1024).toFixed(1)) + " KB";
+  return b + " Bytes";
+}
+function standFmt(s) {
+  if (!s) return "–";
+  return esc(String(s).replace("T", " ").replace("Z", " UTC"));
+}
+function alterFmt(s) {
+  if (s == null) return "–";
+  if (s < 90) return abschaltText(s) + " s";
+  return abschaltText(Math.floor(s / 60)) + " Min";
+}
+function abschaltText(n) { return zahl(n); }
+function karteHtml(titel, html, badgeHtml) {
+  return `<div class="karte"><h3>${esc(titel)}${badgeHtml || ""}</h3><p>${html}</p></div>`;
+}
+
+// Nur ersetzen, wenn sich der Inhalt wirklich geaendert hat (kein Flackern).
+const sigs = {};
+function setHtml(id, key, html) {
+  const el = $(id);
+  if (!el) return;
+  if (sigs[key] === html) return;
+  sigs[key] = html;
+  el.innerHTML = html;
+}
+function chip(status, n) {
+  const cls = status === "nicht gestartet" ? "nicht-gestartet" : status;
+  const label = status === "nicht gestartet" ? "Nicht gestartet" : status;
+  const cap = label.charAt(0).toUpperCase() + label.slice(1);
+  return `<span class="chip ${esc(cls)}">${esc(cap)}: ${esc(n)}</span>`;
+}
+function chipsHtml(zaehlung) {
+  return ["erledigt", "laufend", "blockiert", "nicht gestartet"]
+    .map((s) => chip(s, zaehlung[s] || 0)).join("");
+}
+
+// ---------------- Raumplan (wie bisher) ----------------
+const plan = $("plan"), ctx = plan.getContext("2d");
+const WORLD = {x0: -17, x1: 17, y0: -11, y1: 11};
+const px = (x) => (x - WORLD.x0) / (WORLD.x1 - WORLD.x0) * plan.width;
+const py = (y) => (WORLD.y1 - y) / (WORLD.y1 - WORLD.y0) * plan.height;
+const col = (e, k) => `rgb(${e[k==="A"?"r":"r2"]},${e[k==="A"?"g":"g2"]},${e[k==="A"?"b":"b2"]})`;
+function patternAlt(p, i, j) {
+  switch (p) {
+    case 1: return (i + j) % 2 === 1;
+    case 2: return j % 2 === 1;
+    case 3: return j % 3 === 0;
+    case 4: return ((i * 7 + j * 13) % 11) < 3;
+    case 5: return (i + j) % 2 === 0 && i % 3 === 0;
+    default: return false;
+  }
+}
+function drawPlan(elements) {
+  ctx.clearRect(0, 0, plan.width, plan.height);
+  ctx.strokeStyle = "#cfc8b0"; ctx.lineWidth = 4;
+  ctx.strokeRect(px(-14.2), py(8.2), px(14.2) - px(-14.2), py(-8.2) - py(8.2));
+  elements.forEach((e) => {
+    const x = px(e.x - e.w / 2), y = py(e.y + e.d / 2);
+    const w = px(e.x + e.w / 2) - x, h = py(e.y - e.d / 2) - y;
+    ctx.fillStyle = col(e, "A"); ctx.fillRect(x, y, w, h);
+    if (e.pattern > 0) {
+      ctx.save(); ctx.beginPath(); ctx.rect(x, y, w, h); ctx.clip();
+      const cell = 22;
+      for (let j = 0; j * cell < h; j++) for (let i = 0; i * cell < w; i++) {
+        ctx.fillStyle = patternAlt(e.pattern, i, j) ? col(e, "B") : col(e, "A");
+        ctx.fillRect(x + i * cell, y + j * cell, cell, cell);
+      }
+      ctx.restore();
+    }
+    ctx.strokeStyle = "rgba(0,0,0,.5)"; ctx.lineWidth = 1.5;
+    ctx.strokeRect(x, y, w, h);
+    ctx.fillStyle = "rgba(255,255,255,.92)"; ctx.font = "15px system-ui";
+    ctx.fillText(e.name, x + 6, y + 20);
+  });
+  ctx.strokeStyle = "#f2b705"; ctx.fillStyle = "#f2b705"; ctx.lineWidth = 2.5;
+  for (const [name, x, y] of STATIONS) {
+    ctx.beginPath(); ctx.moveTo(px(x) - 7, py(y)); ctx.lineTo(px(x) + 7, py(y));
+    ctx.moveTo(px(x), py(y) - 7); ctx.lineTo(px(x), py(y) + 7); ctx.stroke();
+    ctx.font = "13px system-ui"; ctx.fillText(name, px(x) + 10, py(y) + 4);
+  }
+  ctx.fillStyle = "#cfc8b0"; ctx.font = "15px system-ui";
+  ctx.fillText("N ↑", px(-16.6), py(10.4));
+}
+function ladeSzene() {
+  fetch("/api/scene").then((r) => r.json()).then((d) => {
+    drawPlan(d.elements || []);
+  }).catch(() => { /* Plan bleibt stehen; Dashboard meldet Fehler unten */ });
+}
+
+// ---------------- Artefakte, System, Aufgaben-Filter ----------------
+let dashCache = null;
+let sysCache = null;
+let rendererText = "";
+let aufgabenStatus = "alle";
+let aufgabenSucheText = "";
+function artefaktBadge(x) {
+  if (!x.vorhanden) return ` <span class="badge fehlt">Fehlt</span>`;
+  if (x.aelter_als_elf === true) return ` <span class="badge warn">Älter als ELF</span>`;
+  if (x.aelter_als_elf === false) return ` <span class="badge live">Aktuell zur ELF</span>`;
+  return ` <span class="badge">Vorhanden</span>`;
+}
+const DLKIND = {"poc_ps2.iso": "iso", "poc_ps2.chd": "chd",
+                "poc_ps2.elf": "elf", "poc_ps2.zip": "zip"};
+function dlKind(x) { return x.kind || DLKIND[x.datei] || ""; }
+function dlUrl(x) { return x.download_url || (dlKind(x) ? "/api/download/" + dlKind(x) : ""); }
+function shaHtml(x) {
+  if (!x.sha256) return "";
+  const s = String(x.sha256);
+  return `<br><span class="klein sha">SHA-256: <code title="${esc(s)}">${esc(s.slice(0, 16))}…${esc(s.slice(-8))}</code></span>`;
+}
+function dlButton(x, gross) {
+  const url = dlUrl(x);
+  if (!x.vorhanden || !url) return "";
+  const ext = (x.datei.split(".").pop() || "").toUpperCase();
+  return `<br><a class="dlbtn${gross ? " gross" : ""}" href="${esc(url)}" download>` +
+    `Herunterladen (${esc(ext)})</a>`;
+}
+function artefaktKarte(x) {
+  if (!x.vorhanden) {
+    return karteHtml(x.name, `${esc(x.datei)}: noch nicht vorhanden.`, artefaktBadge(x));
+  }
+  let extra = "";
+  if (x.aelter_als_elf === true) {
+    extra = `<br><strong>Warnung:</strong> Diese Datei ist älter als die aktuelle ELF – neu bauen.`;
+  }
+  return karteHtml(x.name,
+    `<span class="wert">${bytesFmt(x.bytes)}</span><br>${esc(x.datei)} · Stand ${standFmt(x.stand)}${extra}${shaHtml(x)}${dlButton(x, false)}`,
+    artefaktBadge(x));
+}
+function renderDownloadHub(artefakte) {
+  const byKind = {};
+  (artefakte || []).forEach((x) => { byKind[dlKind(x)] = x; });
+  const iso = byKind.iso;
+  const neben = ["chd", "elf", "zip"].map((k) => byKind[k]).filter(Boolean);
+  let html = "";
+  if (iso) {
+    const frisch = iso.aelter_als_elf === false
+      ? `<span class="badge live">Aktuell zur ELF</span>`
+      : iso.aelter_als_elf === true
+        ? `<span class="badge warn">Älter als ELF – neu bauen</span>`
+        : iso.vorhanden ? `<span class="badge">Vorhanden</span>`
+                        : `<span class="badge fehlt">Fehlt</span>`;
+    html += `<div class="karte dlhub-karte"><h3>Neueste PS2-ISO herunterladen ${frisch}</h3><p>` +
+      (iso.vorhanden
+        ? `<span class="wert">${bytesFmt(iso.bytes)}</span><br>${esc(iso.datei)} · Stand ${standFmt(iso.stand)}${shaHtml(iso)}${dlButton(iso, true)}`
+        : `${esc(iso.datei)}: noch nicht vorhanden. Erst im Studio bauen.`) +
+      `</p></div>`;
+  }
+  html += `<div class="karten dlneben">` + neben.map((x) =>
+    karteHtml(x.name,
+      (x.vorhanden
+        ? `${bytesFmt(x.bytes)}<br><span class="klein">${esc(x.datei)} · Stand ${standFmt(x.stand)}</span>${shaHtml(x)}${dlButton(x, false)}`
+        : `${esc(x.datei)}: noch nicht vorhanden.`),
+      artefaktBadge(x))).join("") + `</div>`;
+  setHtml("downloadHub", "dlhub", html);
+}
+function prozentVon(teil, gesamt) {
+  if (teil == null || gesamt == null || !gesamt) return null;
+  return Math.round(teil * 1000 / gesamt) / 10;
+}
+function platteKarte(titel, p) {
+  if (!p || p.gesamt_bytes == null) {
+    return karteHtml(titel, "Nicht lesbar.");
+  }
+  const pct = prozentVon(p.belegt_bytes, p.gesamt_bytes);
+  const cls = pct != null && pct >= 90 ? "voll" : "";
+  return karteHtml(titel,
+    `<span class="wert">${bytesFmt(p.frei_bytes)} frei</span><br>` +
+    `${bytesFmt(p.gesamt_bytes)} gesamt · ${zahl(pct)} % belegt` +
+    `<div class="sysbalken"><div class="${cls}" style="width:${zahl(pct)}%"></div></div>`);
+}
+function renderSystem(s, renderer) {
+  if (s) sysCache = s;
+  if (renderer) rendererText = renderer;
+  const d = sysCache;
+  if (!d && !rendererText) return;
+  let html = karteHtml("Grafik-Host (GPU-Frage)",
+    rendererText ? esc(rendererText) : "Wird geladen …");
+  if (d) {
+    if (d.cpu_last && d.cpu_last.length) {
+      html += karteHtml("CPU-Last (VPS)",
+        `<span class="wert">${zahl(d.cpu_last[0])}</span><br>` +
+        `1 Min · 5 Min: ${zahl(d.cpu_last[1])} · 15 Min: ${zahl(d.cpu_last[2])}` +
+        (d.cpu_anzahl ? `<br><span class="klein">${esc(d.cpu_anzahl)} Kerne</span>` : ""));
+    } else {
+      html += karteHtml("CPU-Last (VPS)", "Nicht lesbar.");
+    }
+    if (d.ram_gesamt_bytes != null) {
+      const belegt = d.ram_gesamt_bytes - (d.ram_verfuegbar_bytes || 0);
+      html += karteHtml("Arbeitsspeicher (VPS)",
+        `<span class="wert">${bytesFmt(d.ram_verfuegbar_bytes)} verfügbar</span><br>` +
+        `${bytesFmt(d.ram_gesamt_bytes)} gesamt · ${zahl(prozentVon(belegt, d.ram_gesamt_bytes))} % belegt`);
+    } else {
+      html += karteHtml("Arbeitsspeicher (VPS)", "Nicht lesbar.");
+    }
+    html += platteKarte("Platte / (VPS)", d.platte_root);
+    html += platteKarte("Platte /tmp (VPS)", d.platte_tmp);
+    if (d.uptime_sekunden != null) {
+      const tage = Math.floor(d.uptime_sekunden / 86400);
+      const std = Math.floor((d.uptime_sekunden % 86400) / 3600);
+      html += karteHtml("Serverlaufzeit (VPS)",
+        `<span class="wert">${tage} Tage, ${std} Std.</span><br>` +
+        `<span class="klein">Systemstand ${standFmt(d.zeit_utc)}</span>`);
+    }
+  }
+  setHtml("systemKarten", "sys", html);
+}
+function renderAufgaben() {
+  const a = (dashCache && dashCache.auftragsstand) || {};
+  const aufgaben = a.aufgaben || [];
+  const q = aufgabenSucheText.trim().toLowerCase();
+  const gefiltert = aufgaben.filter((x) => {
+    if (aufgabenStatus !== "alle" && x.status !== aufgabenStatus) return false;
+    if (!q) return true;
+    return (x.titel + " " + (x.text || "") + " " + x.abschnitt).toLowerCase().includes(q);
+  });
+  const statusLabel = { erledigt: "Erledigt", laufend: "Laufend",
+                        blockiert: "Blockiert", "nicht gestartet": "Offen" };
+  const html = gefiltert.length ? gefiltert.map((x) => {
+    const cls = x.status === "nicht gestartet" ? "nicht-gestartet" : x.status;
+    const badge = x.aktuell
+      ? `<span class="badge aktuell">Gerade laufend</span>`
+      : `<span class="badge">${esc(statusLabel[x.status] || x.status)}</span>`;
+    return `<article class="aufgabe ${esc(cls)}${x.aktuell ? " aktuell" : ""}">` +
+      `<h3><span>${esc(x.titel)}</span>${badge}</h3>` +
+      (x.text ? `<p>${esc(x.text)}</p>` : "") +
+      `<p class="meta">Status: ${esc(statusLabel[x.status] || x.status)} · Abschnitt: ${esc(x.abschnitt)}` +
+      (x.vermerk ? ` · ${esc(x.vermerk)}` : "") + `</p></article>`;
+  }).join("") : "<p class='zeile'>Keine Aufgabe passt gerade zu Suche und Filter.</p>";
+  if (sigs.al !== html) {
+    sigs.al = html;
+    const liste = $("aufgabenListe");
+    if (liste) liste.innerHTML = html;
+  }
+  const zahlEl = $("aufgabenZahl");
+  if (zahlEl) zahlEl.textContent =
+    gefiltert.length + " von " + aufgaben.length + " Aufgaben sichtbar";
+}
+$("aufgabenSuche").addEventListener("input", (ev) => {
+  aufgabenSucheText = ev.target.value;
+  renderAufgaben();
+});
+$("aufgabenFilter").addEventListener("click", (ev) => {
+  const b = ev.target.closest("button[data-filter]");
+  if (!b) return;
+  aufgabenStatus = b.dataset.filter;
+  document.querySelectorAll("#aufgabenFilter button").forEach((x) =>
+    x.classList.toggle("an", x === b));
+  renderAufgaben();
+});
+
+// ---------------- Dashboard-Rendering (nur Ist-Werte) ----------------
+function renderDashboard(d) {
+  dashCache = d;
+  const a = d.auftragsstand || {};
+  const z = a.status_zaehlung || {};
+  const aufgaben = a.aufgaben || [];
+  const aktuellAufgaben = aufgaben.filter((x) => x.aktuell);
+  setHtml("fortschrittProzent", "fp", `${zahl((+a.prozent || 0).toFixed(1))} %`);
+  const balken = $("fortschrittBalken");
+  if (balken) balken.style.width = `${Math.min(100, Math.max(0, +a.prozent || 0))}%`;
+  setHtml("fortschrittBasis", "fb", esc(a.basis || "—"));
+  setHtml("fortschrittZaehler", "fz",
+    `${esc(a.erledigt || 0)} von ${esc(a.gesamt || 0)} Aufgaben erledigt` +
+    (a.stand ? ` · Auftragsstand ${standFmt(a.stand)}` : ""));
+  setHtml("fortschrittChips", "fc", chipsHtml(z));
+  setHtml("aktuellVorschau", "av", aktuellAufgaben.length
+    ? "<strong>Gerade wird gearbeitet an:</strong> " +
+      aktuellAufgaben.map((x) => esc(x.titel)).join("; ") +
+      " – markiert in der Aufgabenliste."
+    : "Keine Aufgabe ist derzeit als laufend markiert.");
+  // Artefakte prominent mit Veraltet-Warnung (ISO/CHD aelter als ELF).
+  const pz = d.projektzahlen || {};
+  const artefakte = pz.artefakte || [];
+  setHtml("artefaktKarten", "art", artefakte.map(artefaktKarte).join(""));
+  renderDownloadHub(artefakte);
+  if (d.system || pz.renderer) renderSystem(d.system || sysCache, pz.renderer);
+  // Kernzahlen auf der Startansicht
+  const verifyZahl = (a.verify_pass_zeilen || []).length;
+  let kern = karteHtml("Testergebnisse (Auftragsstand)",
+    `<span class="wert">${verifyZahl}× VERIFY_PASS</span><br>Meldungen im Auftragsstand, Details unter „Build, ISO &amp; Tests“.`);
+  kern += karteHtml("Emulator-Bild",
+    pz.emulator_bild && pz.emulator_bild.quelle === "live"
+      ? `Live aus dem Emulator-Fenster, ${esc(pz.emulator_bild.alter_sekunden)} Sekunden alt.`
+      : pz.emulator_bild && pz.emulator_bild.quelle === "standbild"
+        ? "Standbild vom letzten Emulator-Lauf (kein Live-Bild aktiv)."
+        : "Noch kein Emulator-Bild vorhanden.");
+  kern += karteHtml("Werkzeuge auf dem Host",
+    `${pz.pcsx2_vorhanden ? "PCSX2 vorhanden" : "Kein PCSX2 gefunden"} · ` +
+    `${pz.chdman_vorhanden ? "chdman vorhanden" : "chdman fehlt (CHD-Neubau blockiert)"}`);
+  setHtml("kernzahlen", "kern", kern);
+  // Aufgabenliste mit laufender Filterung (Suche + Status)
+  setHtml("aufgabenStand", "as",
+    `Quelle: Auftragsstand, Stand ${standFmt(a.stand)}. Abschnitte – ` +
+    Object.entries(a.abschnitt_zaehlung || {}).map(([k, v]) => `${esc(k)}: ${esc(v)}`).join(" · ") +
+    `. Gesamtfortschritt: ${esc(a.erledigt || 0)} von ${esc(a.gesamt || 0)} = ${zahl((+a.prozent || 0).toFixed(1))} % (Grundlage unten auf der Startansicht).`);
+  setHtml("aufgabenChips", "ac", chipsHtml(z));
+  renderAufgaben();
+  setHtml("protokollListe", "pl", (a.protokoll_neueste || []).map((p, i) =>
+    karteHtml("Protokoll-Eintrag " + (i + 1), esc(p))).join(""));
+  // Texturen und Muster (eigener Bereich, nur belegte Werte)
+  const tx = d.texturen || {};
+  setHtml("musterUebersicht", "mu", (tx.muster || []).map((m) => karteHtml(m.muster,
+    `<span class="wert">${esc(m.anzahl)} Flächen</span><br>` +
+    (m.zonen && m.zonen.length ? "Zonen: " + m.zonen.map(esc).join(", ") : "derzeit keine Fläche"))).join(""));
+  setHtml("szeneHinweis", "sh", esc(d.szene_hinweis || ""));
+  setHtml("texturen", "tx", (tx.flaechen || []).map((f) => karteHtml(f.name,
+    `<span class="sw-zwei"><span class="sw" style="background:${esc(f.farbeA)}"></span>` +
+    `<span class="sw" style="background:${esc(f.farbeB)}"></span></span>${esc(f.muster)}` +
+    `<br>Zone: ${esc(f.zone)}<br>Verwendung: ${esc(f.verwendung)}` +
+    `<br>${zahl(f.breite_m)} × ${zahl(f.tiefe_m)} m`)).join(""));
+  // Modelle, Figuren, Dorfzone
+  const dz = d.dorfzone || {};
+  const figuren = d.figuren || [];
+  let mf = karteHtml("Szenenflächen als Modelle",
+    `<span class="wert">${esc(tx.anzahl_flaechen || 0)} Flächen</span><br>Boden und Zonen der Halle aus scene.json, siehe „Texturen &amp; Muster“.`);
+  mf += karteHtml("Figuren mit Ansprechperson (Dorf)",
+    figuren.length
+      ? figuren.map((f) => `${esc(f.name)} – ${esc(f.ort)}`).join("<br>")
+      : "Keine Ansprechperson in village.json eingetragen.");
+  mf += karteHtml("Dorfzone Hesepe",
+    `<span class="wert">${esc(dz.anzahl_gebaeude || 0)} Gebäude</span><br>` +
+    `${esc(dz.anzahl_strassen || 0)} Straßen-Abschnitte · Stand ${standFmt(dz.stand)}`);
+  setHtml("modelleFiguren", "mf", mf);
+  setHtml("dorfStrassen", "ds", (dz.strassen || []).map((s) => karteHtml(s.name,
+    `${zahl(s.breite_m)} m breit × ${zahl(s.laenge_m)} m lang<br><span class="klein">Kennung: ${esc(s.id)}</span>`)).join(""));
+  setHtml("dorfGebaeude", "dg", (dz.gebaeude || []).map((g) => karteHtml(g.name,
+    `Typ: ${esc(g.typ)} · ${zahl(g.breite_m)} × ${zahl(g.tiefe_m)} m<br>` +
+    `Lage: X ${zahl(g.x)}, Y ${zahl(g.y)}<br>${esc(g.art)}` +
+    (g.ansprechperson ? `<br>Ansprechperson: ${esc(g.ansprechperson)}` : ""))).join(""));
+  // Audio
+  const au = d.audio || {};
+  setHtml("audioListe", "au", (au.manifest || []).map((m) => karteHtml(m.datei,
+    `${esc(m.zweck)}<br>Dauer: ${esc(m.dauer)} · Ziel-Spitze: ${esc(m.peak)}` +
+    (m.vorhanden_wav
+      ? `<br>WAV vorhanden: ${bytesFmt(m.bytes_wav)} · Stand ${standFmt(m.stand_wav)}`
+      : "<br>WAV fehlt im Ordner audio_src/wav.") +
+    `<br><span class="klein">Manifest-Größe: ${esc(m.groesse_manifest)}</span>`)).join(""));
+  const dateien = []
+    .concat((au.wav || []).map((w) => ["WAV", w]))
+    .concat((au.umgewandelt || []).map((w) => ["Umgewandelt (PS2)", w]));
+  setHtml("audioDateien", "ad",
+    karteHtml("Zählstand Audio",
+      `<span class="wert">${esc(au.anzahl_wav || 0)} WAV</span><br>${esc(au.anzahl_umgewandelt || 0)} umgewandelte Dateien in audio_src/out`) +
+    dateien.map(([art, w]) => karteHtml(w.name,
+      `${esc(art)} · ${bytesFmt(w.bytes)}<br><span class="klein">Stand ${standFmt(w.stand)}</span>`)).join(""));
+  // Build, ISO, CHD, Tests (Detailansicht, gleiche Artefakt-Karten)
+  let bs = artefakte.map(artefaktKarte).join("");
+  bs += karteHtml("Emulator",
+    pz.pcsx2_vorhanden
+      ? "PCSX2 auf dieser Maschine vorhanden. Geprüft wird mit verify.sh."
+      : "Kein PCSX2 gefunden. Standbild und statische Prüfung bleiben sichtbar.");
+  if (pz.renderer) bs += karteHtml("Grafik-Host (GPU-Frage)", esc(pz.renderer));
+  bs += karteHtml("Live-Übertragung",
+    pz.stream_modus === "hls" ? "Echter Live-Strom aktiv (HLS über die GUI)."
+      : "Einzelbilder statt Live-Strom (Standbild/Fensterbild-Lauf).");
+  setHtml("stand", "bs", bs);
+  setHtml("buildHinweise", "bh", (pz.hinweise || []).map((h) => karteHtml("Hinweis", esc(h))).join(""));
+  const vlines = a.verify_pass_zeilen || [];
+  setHtml("tests", "te",
+    karteHtml("VERIFY_PASS im Auftragsstand",
+      `<span class="wert">${verifyZahl} Meldungen</span><br>Zeilen mit dem Prüfergebnis, wie im Auftragsstand geschrieben:`) +
+    vlines.map((l) => karteHtml("Prüfergebnis", esc(l.length > 260 ? l.slice(0, 260) + " …" : l))).join(""));
+}
+function ladeDashboard() {
+  fetch("/api/dashboard").then((r) => {
+    if (!r.ok) throw new Error("HTTP " + r.status);
+    return r.json();
+  }).then(renderDashboard).catch(() => {
+    if (!sigs.fp) setHtml("fortschrittBasis", "fb",
+      "Dashboard-Daten nicht ladbar (Server prüfen). Das Live-Bild bleibt sichtbar.");
+  });
+}
+function ladeSystem() {
+  fetch("/api/system").then((r) => r.json()).then((d) => {
+    renderSystem(d, rendererText);
+  }).catch(() => { /* System-Karten behalten den letzten Stand */ });
+}
+
+// ---------------- Live-Bühne: HLS-Video oder Einzelbild ----------------
+// Echter Live-Strom als Video, sobald der Server Modus "hls" meldet.
+// Laeuft der Strom nicht, bleibt das Einzelbild darunter sichtbar.
+// Die Ansicht selbst schaltet nie von allein um.
+let liveAktiv = false, liveUrl = "", liveHls = null;
+let statusCache = null, statusPollAt = 0, statusBaseAge = null, statusQuelle = "keins";
+function setPill(text, cls) {
+  const pill = $("livePill");
+  if (!pill) return;
+  pill.textContent = text;
+  pill.className = "pill" + (cls ? " " + cls : "");
+}
+function tickPill() {
+  if (liveAktiv) { setPill("Live · HLS-Stream", "live"); return; }
+  if (statusBaseAge == null) {
+    setPill(statusQuelle === "keins" ? "Kein Bild" : "Bild wird geladen …", "still");
+    return;
+  }
+  const age = statusBaseAge + Math.floor((Date.now() - statusPollAt) / 1000);
+  if (statusQuelle === "live") {
+    if (age <= 15) setPill("Live · vor " + alterFmt(age), "live");
+    else setPill("Veraltet · vor " + alterFmt(age), "stale");
+  } else if (statusQuelle === "standbild") {
+    setPill("Standbild · vor " + alterFmt(age), "still");
+  } else {
+    setPill("Kein Bild", "still");
+  }
+}
+function renderLiveStatus(d) {
+  if (!d) return;
+  statusCache = d;
+  statusPollAt = Date.now();
+  const eb = d.emulator_bild || {};
+  statusQuelle = eb.quelle || "keins";
+  statusBaseAge = eb.alter_sekunden == null ? null : +eb.alter_sekunden;
+  if (d.renderer) rendererText = d.renderer;
+  const modus = d.stream_modus;
+  const modusEl = $("streamModus");
+  if (modusEl) {
+    modusEl.textContent = liveAktiv || modus === "hls" ? "HLS-Live"
+      : statusQuelle === "live" ? "Einzelbild live"
+      : statusQuelle === "standbild" ? "Standbild" : "Kein Bild";
+  }
+  const badge = $("liveBadge");
+  if (liveAktiv || statusQuelle === "live") {
+    badge.textContent = "LIVE"; badge.className = "badge live";
+    $("emuStand").textContent = liveAktiv
+      ? "Echter Live-Strom als Video aus dem Emulator-Fenster (nur dieses Fenster)."
+      : "Live-Bild aus dem Emulator-Fenster (nur dieses Fenster, wird laufend im Platz aktualisiert).";
+  } else if (statusQuelle === "standbild") {
+    badge.textContent = "Standbild"; badge.className = "badge still";
+    $("emuStand").textContent =
+      "Standbild vom letzten Emulator-Lauf. Live-Bild startet mit start-live.sh.";
+  } else {
+    badge.textContent = "Kein Bild"; badge.className = "badge still";
+    $("emuStand").textContent = "Kein Emulator-Bild vorhanden.";
+  }
+  tickPill();
+}
+function ladeStatus() {
+  fetch("/api/status").then((r) => r.json()).then((d) => {
+    renderLiveStatus(d);
+    if (d.stream_modus === "hls" && d.live_hls_url) starteLiveVideo(d.live_hls_url);
+    else stoppeLiveVideo(true);
+    renderLiveStatus(d);
+  }).catch(() => {
+    if (!statusCache) $("emuStand").textContent = "Live-Status nicht ladbar (Server prüfen).";
+  });
+}
+function starteLiveVideo(url) {
+  const video = $("liveVideo");
+  if (!video) return;
+  if (liveAktiv && liveUrl === url) return;
+  stoppeLiveVideo(true);
+  const zeigeVideo = () => {
+    liveAktiv = true; liveUrl = url;
+    video.style.display = "block";
+    $("emu").style.display = "none";
+    $("liveBadge").textContent = "LIVE";
+    $("liveBadge").className = "badge live";
+    $("streamModus").textContent = "HLS-Live";
+    setPill("Live · HLS-Stream", "live");
+    $("emuStand").textContent =
+      "Echter Live-Strom als Video aus dem Emulator-Fenster (nur dieses Fenster).";
+  };
+  video.onerror = () => stoppeLiveVideo();
+  if (video.canPlayType("application/vnd.apple.mpegurl")) {
+    video.src = url;
+    zeigeVideo();
+    video.play().catch(() => {});
+  } else if (window.Hls && window.Hls.isSupported()) {
+    liveHls = new window.Hls({ lowLatencyMode: true });
+    liveHls.loadSource(url);
+    liveHls.attachMedia(video);
+    liveHls.on(window.Hls.Events.MANIFEST_PARSED, () => { zeigeVideo(); video.play().catch(() => {}); });
+    liveHls.on(window.Hls.Events.ERROR, (_e, data) => { if (data && data.fatal) stoppeLiveVideo(); });
+  } else {
+    stoppeLiveVideo();
+  }
+}
+function stoppeLiveVideo(nurIntern) {
+  const video = $("liveVideo");
+  if (liveHls) { try { liveHls.destroy(); } catch (e) { /* egal */ } liveHls = null; }
+  if (video) {
+    video.onerror = null;
+    video.pause();
+    video.removeAttribute("src");
+    video.load();
+    video.style.display = "none";
+  }
+  const img = $("emu");
+  if (img) img.style.display = "block";
+  liveAktiv = false; liveUrl = "";
+  if (!nurIntern && statusCache) renderLiveStatus(statusCache);
+  else if (!nurIntern) tickPill();
+}
+
+// Nur das Hauptbild wird laufend im Platz aktualisiert: frisches Bild
+// vorladen, erst nach dem Laden einsetzen (kein Aufbau/Flackern).
+let emuLäuft = false;
+let emuTimer = null;
+function ladeEmulatorBild(sofort) {
+  if (liveAktiv) { if (sofort && statusCache) renderLiveStatus(statusCache); return; }
+  if (emuLäuft) return;
+  emuLäuft = true;
+  const ziel = "/api/emulator.png?t=" + Date.now();
+  const vor = new Image();
+  vor.onload = () => {
+    $("emu").src = ziel;
+    emuLäuft = false;
+    if (sofort) ladeStatus();
+  };
+  vor.onerror = () => { emuLäuft = false; if (sofort) ladeStatus(); };
+  vor.src = ziel;
+}
+function starteEmuTimer() {
+  if (emuTimer) { clearInterval(emuTimer); emuTimer = null; }
+  const ms = +$("emuIntervall").value;
+  const hinweis = $("liveHinweis");
+  if (ms > 0) {
+    emuTimer = setInterval(() => {
+      if (aktuell === 0 && !liveAktiv) ladeEmulatorBild(false);
+    }, ms);
+    if (hinweis) hinweis.textContent = liveAktiv
+      ? "HLS läuft – das Intervall gilt nur fürs Einzelbild." : "";
+  } else if (hinweis) {
+    hinweis.textContent = "Einzelbild-Pause: Das Bild bleibt stehen.";
+  }
+}
+$("emuIntervall").addEventListener("change", () => {
+  starteEmuTimer();
+  if (+$("emuIntervall").value > 0 && aktuell === 0 && !liveAktiv) {
+    ladeEmulatorBild(true);
+  }
+});
+$("btnVollbild").addEventListener("click", () => {
+  const stage = $("liveStage");
+  if (document.fullscreenElement) {
+    document.exitFullscreen().catch(() => {});
+  } else if (stage.requestFullscreen) {
+    stage.requestFullscreen().catch(() => {
+      $("liveHinweis").textContent = "Vollbild hier nicht verfügbar.";
+    });
+  }
+});
+function saveBlob(blob, name) {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = name;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+}
+$("btnSnapshot").addEventListener("click", async () => {
+  const hinweis = $("liveHinweis");
+  try {
+    const video = $("liveVideo");
+    if (liveAktiv && video.videoWidth) {
+      const c = document.createElement("canvas");
+      c.width = video.videoWidth; c.height = video.videoHeight;
+      c.getContext("2d").drawImage(video, 0, 0);
+      await new Promise((res) => c.toBlob((b) => { saveBlob(b, "emulator-live.png"); res(); }, "image/png"));
+    } else {
+      const r = await fetch("/api/emulator.png?t=" + Date.now());
+      if (!r.ok) throw new Error("HTTP " + r.status);
+      saveBlob(await r.blob(), "emulator.png");
+    }
+    hinweis.textContent = "Snapshot heruntergeladen.";
+  } catch (e) {
+    hinweis.textContent = "Snapshot nicht möglich (" + e.message + ").";
+  }
+});
+
+// ---------------- Galerie, Vergleich, Lichtbox ----------------
+let shotCache = [];
+let vergleich = { a: "", b: "" };
+function shotUrl(name) {
+  return "/api/shot?name=" + encodeURIComponent(name);
+}
+function renderVergleich() {
+  $("vglAImg").src = vergleich.a ? shotUrl(vergleich.a) : "";
+  $("vglBImg").src = vergleich.b ? shotUrl(vergleich.b) : "";
+  $("vglAName").textContent = vergleich.a || "kein Bild gewählt";
+  $("vglBName").textContent = vergleich.b || "kein Bild gewählt";
+}
+function renderGalerie() {
+  const html = shotCache.length ? shotCache.map((s) => {
+    const aCls = vergleich.a === s.name ? "an" : "";
+    const bCls = vergleich.b === s.name ? "an" : "";
+    return `<figure><img src="${esc(shotUrl(s.name))}" data-name="${esc(s.name)}" ` +
+      `alt="${esc(s.name)}" loading="lazy" tabindex="0">` +
+      `<figcaption><span class="name">${esc(s.name)}</span><br>` +
+      `${bytesFmt(s.bytes)} · ${standFmt(s.stand)}</figcaption>` +
+      `<div class="aktionen"><button type="button" data-seite="a" data-name="${esc(s.name)}" class="${aCls}">A</button>` +
+      `<button type="button" data-seite="b" data-name="${esc(s.name)}" class="${bCls}">B</button></div></figure>`;
+  }).join("") : "<p class='zeile'>Keine Screenshots gefunden (keine .png-Datei in poc-ps2/).</p>";
+  const grid = $("galerieGrid");
+  if (grid && sigs.galerie !== html) { sigs.galerie = html; grid.innerHTML = html; }
+  renderVergleich();
+}
+function ladeScreenshots() {
+  fetch("/api/screenshots").then((r) => r.json()).then((d) => {
+    shotCache = d.screenshots || [];
+    const namen = shotCache.map((s) => s.name);
+    if (!namen.includes(vergleich.a)) vergleich.a = namen[0] || "";
+    if (!namen.includes(vergleich.b)) vergleich.b = namen[1] || vergleich.a;
+    setHtml("galerieStand", "gs",
+      `Quelle: Screenshots in poc-ps2/ (nur .png, direkt im Ordner) · ` +
+      `${esc(d.anzahl || shotCache.length)} Bilder · Stand ${standFmt(d.zeit_utc)}`);
+    renderGalerie();
+  }).catch(() => {
+    setHtml("galerieStand", "gs", "Galerie nicht ladbar (Server prüfen).");
+  });
+}
+function oeffneLichtbox(name) {
+  const s = shotCache.find((x) => x.name === name);
+  $("lbImg").src = shotUrl(name);
+  $("lbImg").alt = name;
+  $("lbTitel").textContent = name;
+  $("lbMeta").textContent = s
+    ? `${bytesFmt(s.bytes)} · Stand ${String(s.stand || "").replace("T", " ").replace("Z", " UTC")}`
+    : "";
+  const dl = $("lbDownload");
+  dl.href = shotUrl(name);
+  dl.setAttribute("download", name);
+  const box = $("lichtbox");
+  if (box && !box.open) box.showModal();
+}
+$("galerieGrid").addEventListener("click", (ev) => {
+  const btn = ev.target.closest("button[data-seite]");
+  if (btn) {
+    vergleich[btn.dataset.seite] = btn.dataset.name;
+    renderGalerie();
+    return;
+  }
+  const img = ev.target.closest("img[data-name]");
+  if (img) oeffneLichtbox(img.dataset.name);
+});
+$("galerieGrid").addEventListener("keydown", (ev) => {
+  if (ev.key !== "Enter") return;
+  const img = ev.target.closest("img[data-name]");
+  if (img) oeffneLichtbox(img.dataset.name);
+});
+$("btnLbClose").addEventListener("click", () => $("lichtbox").close());
+$("lichtbox").addEventListener("click", (ev) => {
+  if (ev.target === $("lichtbox")) $("lichtbox").close();
+});
+
+function tickUhr() {
+  $("uhr").textContent = "Stand " + new Date().toLocaleTimeString("de-DE") +
+    " · Ansicht bleibt stehen (Auswahl oben), nur das Emulator-Bild aktualisiert sich in der Startansicht. Dashboard-Daten: alle 15 Sekunden frisch im Platz.";
+}
+
+ladeSzene();
+ladeDashboard();
+ladeSystem();
+ladeStatus();
+zeige(0);
+tickUhr();
+tickPill();
+starteEmuTimer();
+setInterval(() => { tickUhr(); tickPill(); }, 1000);
+setInterval(ladeDashboard, 15000);
+setInterval(ladeSystem, 15000);
+setInterval(ladeStatus, 5000);
+setInterval(ladeSzene, 30000);
+// Kein Wechsel der Ansicht, kein Neuladen der Seite: nur Bild und Daten
+// aktualisieren sich im Platz. Die Auswahl bleibt immer stehen.
+

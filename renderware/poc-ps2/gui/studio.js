@@ -1,0 +1,889 @@
+"use strict";
+// Studio-Ansicht im Live-Dashboard: Welt-Editor (Halle + Dorf Hesepe auf
+// einem Canvas mit Pan/Zoom/Raster), Lua-Regel-Bausteine aus scripts.lua
+// und fester Ein-Klick-Build. Die Ansicht wird NIE automatisch geoeffnet:
+// Laden und Zeichnen beginnt erst beim Klick auf den Studio-Knopf oben.
+// Genutzt werden die Helfer aus fortschritt.js ($, esc, zahl, patternAlt).
+const stCanvas = $("studioCanvas");
+const stCtx = stCanvas.getContext("2d");
+const ST_W = stCanvas.width, ST_H = stCanvas.height;
+const ST_S = {
+  modus: "halle",
+  scene: null, village: null, textures: [],
+  view: { cx: 0, cy: 0, scale: 14 },
+  selArt: "zone", selEl: null,
+  snap: true, space: false, drag: null,
+  dirtyHalle: false, dirtyDorf: false,
+  luaQuelltext: "", luaBaseline: null, luaInputs: {}, luaMissionen: {},
+  buildTimer: null, buildWasRunning: false,
+};
+const stClamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const stSnap = (v) => ST_S.snap ? Math.round(v * 2) / 2 : Math.round(v * 10) / 10;
+const stRgb = (r, g, b) => `rgb(${r},${g},${b})`;
+const stHex = (a) => "#" + a.slice(0, 3).map((v) =>
+  Math.max(0, Math.min(255, Math.round(+v))).toString(16).padStart(2, "0")).join("");
+const stUnhex = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+function stPx(x) { return (x - ST_S.view.cx) * ST_S.view.scale + ST_W / 2; }
+function stPy(y) { return (ST_S.view.cy - y) * ST_S.view.scale + ST_H / 2; }
+function stRectOf(el) {
+  return { x0: el.x - el.w / 2, x1: el.x + el.w / 2, y0: el.y - el.d / 2, y1: el.y + el.d / 2 };
+}
+function stOverlaps(a, b) {
+  return a.x0 < b.x1 - 0.02 && b.x0 < a.x1 - 0.02 &&
+         a.y0 < b.y1 - 0.02 && b.y0 < a.y1 - 0.02;
+}
+function stFit() {
+  const v = ST_S.view;
+  if (ST_S.modus === "halle") { v.cx = 0; v.cy = 0; v.scale = Math.min(ST_W / 36, ST_H / 26); }
+  else if (ST_S.modus === "dorf") { v.cx = 0; v.cy = -37; v.scale = Math.min(ST_W / 92, ST_H / 46); }
+  else { v.cx = 0; v.cy = -22; v.scale = Math.min(ST_W / 92, ST_H / 76); }
+  stZoomText();
+}
+function stZoomText() {
+  const el = $("studioZoom");
+  if (el) el.textContent = "Zoom " + zahl(Math.round(ST_S.view.scale * 10) / 10) + " px/m";
+}
+function stZoomUm(faktor, mitx, mity) {
+  const v = ST_S.view;
+  const wx = v.cx + ((mitx ?? ST_W / 2) - ST_W / 2) / v.scale;
+  const wy = v.cy - ((mity ?? ST_H / 2) - ST_H / 2) / v.scale;
+  v.scale = stClamp(v.scale * faktor, 1.5, 90);
+  v.cx = wx - (((mitx ?? ST_W / 2) - ST_W / 2) / v.scale);
+  v.cy = wy + (((mity ?? ST_H / 2) - ST_H / 2) / v.scale);
+  stZoomText(); stDraw();
+}
+// Ueberlappungen: Hallenzonen untereinander, Dorfgebäude untereinander,
+// Gebaeude gegen Strassen/Gehwege. Gibt die betroffenen Schluessel und
+// die Warntexte zurueck (Canvas-Rot und Warnliste nutzen dieselbe Probe).
+function stWarnungen() {
+  const offender = new Set();
+  const lines = [];
+  const zonen = (ST_S.modus !== "dorf" && ST_S.scene) ? ST_S.scene.elements.filter((e) => e.id !== "boden") : [];
+  const geb = (ST_S.modus !== "halle" && ST_S.village) ? ST_S.village.gebaeude : [];
+  const str = (ST_S.modus !== "halle" && ST_S.village) ? ST_S.village.strassen : [];
+  for (let i = 0; i < zonen.length; i++) for (let j = i + 1; j < zonen.length; j++) {
+    if (stOverlaps(stRectOf(zonen[i]), stRectOf(zonen[j]))) {
+      offender.add("zone:" + zonen[i].id); offender.add("zone:" + zonen[j].id);
+      lines.push(`Halle: Zone „${zonen[i].name}“ überlappt Zone „${zonen[j].name}“.`);
+    }
+  }
+  for (let i = 0; i < geb.length; i++) {
+    for (let j = i + 1; j < geb.length; j++) {
+      if (stOverlaps(stRectOf(geb[i]), stRectOf(geb[j]))) {
+        offender.add("gebaeude:" + geb[i].id); offender.add("gebaeude:" + geb[j].id);
+        lines.push(`Dorf: Gebäude „${geb[i].name}“ (${geb[i].id}) überlappt „${geb[j].name}“ (${geb[j].id}).`);
+      }
+    }
+    for (const s of str) {
+      if (stOverlaps(stRectOf(geb[i]), stRectOf(s))) {
+        offender.add("gebaeude:" + geb[i].id); offender.add("strasse:" + s.id);
+        lines.push(`Dorf: Gebäude „${geb[i].name}“ (${geb[i].id}) liegt auf Straße/Gehweg „${s.name}“.`);
+      }
+    }
+  }
+  return { offender, lines };
+}
+function stWarnListe(lines) {
+  const el = $("studioWarnungen");
+  if (!el) return;
+  el.innerHTML = lines.length
+    ? lines.map((l) => `<div class="warnung">${esc(l)}</div>`).join("")
+    : `<div class="warnung ok">Keine Überlappungen gefunden (Halle, Dorfgebäude und Straßen/Gehwege geprüft).</div>`;
+}
+function stZeichneZone(e, bad) {
+  const x = stPx(e.x - e.w / 2), y = stPy(e.y + e.d / 2);
+  const w = stPx(e.x + e.w / 2) - x, h = stPy(e.y - e.d / 2) - y;
+  stCtx.fillStyle = stRgb(e.r, e.g, e.b); stCtx.fillRect(x, y, w, h);
+  if (e.pattern > 0 && w > 4 && h > 4) {
+    stCtx.save(); stCtx.beginPath(); stCtx.rect(x, y, w, h); stCtx.clip();
+    const cell = Math.max(7, Math.min(20, ST_S.view.scale * 0.45));
+    for (let j = 0; j * cell < h; j++) for (let i = 0; i * cell < w; i++) {
+      stCtx.fillStyle = patternAlt(e.pattern, i, j) ? stRgb(e.r2, e.g2, e.b2) : stRgb(e.r, e.g, e.b);
+      stCtx.fillRect(x + i * cell, y + j * cell, Math.min(cell, w - i * cell), Math.min(cell, h - j * cell));
+    }
+    stCtx.restore();
+  }
+  const sel = ST_S.selEl === e;
+  stCtx.lineWidth = bad ? 4 : sel ? 3 : 1.5;
+  stCtx.strokeStyle = bad ? "#e5483c" : sel ? "#f2b705" : "rgba(0,0,0,.55)";
+  stCtx.strokeRect(x, y, w, h);
+  if (bad) { stCtx.strokeStyle = "rgba(229,72,60,.55)"; stCtx.lineWidth = 1.5;
+    stCtx.strokeRect(x + 3, y + 3, Math.max(0, w - 6), Math.max(0, h - 6)); }
+  if (w > 34 && h > 16) {
+    stCtx.fillStyle = "rgba(255,255,255,.92)"; stCtx.font = "12px system-ui";
+    stCtx.fillText(e.name, x + 5, y + 16);
+  }
+  return { x, y, w, h };
+}
+function stZeichneGebaeude(e, bad) {
+  const x = stPx(e.x - e.w / 2), y = stPy(e.y + e.d / 2);
+  const w = stPx(e.x + e.w / 2) - x, h = stPy(e.y - e.d / 2) - y;
+  const f = e.farbe || [200, 190, 170];
+  stCtx.fillStyle = stRgb(f[0], f[1], f[2]); stCtx.fillRect(x, y, w, h);
+  stCtx.strokeStyle = "rgba(0,0,0,.35)"; stCtx.lineWidth = 1;
+  stCtx.strokeRect(x + w * 0.18, y + h * 0.18, w * 0.64, h * 0.64);
+  const sel = ST_S.selEl === e;
+  stCtx.lineWidth = bad ? 4 : sel ? 3 : 1.5;
+  stCtx.strokeStyle = bad ? "#e5483c" : sel ? "#f2b705" : "rgba(0,0,0,.6)";
+  stCtx.strokeRect(x, y, w, h);
+  // Tuerstrich an der Tuerwand (Gold, mittig).
+  stCtx.fillStyle = "#f2b705";
+  const tw = Math.max(8, 1.8 * ST_S.view.scale);
+  if (e.tuer === "sued") stCtx.fillRect(x + w / 2 - tw / 2, y + h - 3, tw, 3);
+  else stCtx.fillRect(x + w / 2 - tw / 2, y, tw, 3);
+  // Kaufpunkt (Raute) und Person (Kreis), nur mit Ansprechperson echt.
+  if (e.ansprechperson) {
+    if (Array.isArray(e.kaufpunkt)) {
+      const kx = stPx(e.kaufpunkt[0]), ky = stPy(e.kaufpunkt[1]);
+      stCtx.fillStyle = "#3fc1d4"; stCtx.beginPath();
+      stCtx.moveTo(kx, ky - 6); stCtx.lineTo(kx + 6, ky); stCtx.lineTo(kx, ky + 6); stCtx.lineTo(kx - 6, ky);
+      stCtx.closePath(); stCtx.fill();
+    }
+    if (Array.isArray(e.person)) {
+      const px2 = stPx(e.person[0]), py2 = stPy(e.person[1]);
+      stCtx.fillStyle = "#d46ad4"; stCtx.beginPath(); stCtx.arc(px2, py2, 5, 0, 7); stCtx.fill();
+      stCtx.strokeStyle = "#fff"; stCtx.lineWidth = 1.5; stCtx.stroke();
+    }
+  }
+  if (w > 34 && h > 16) {
+    stCtx.fillStyle = "rgba(20,18,12,.9)"; stCtx.font = "12px system-ui";
+    stCtx.fillText(e.name, x + 5, y + 16);
+  }
+  return { x, y, w, h };
+}
+function stZeichneStrasse(e, bad) {
+  const x = stPx(e.x - e.w / 2), y = stPy(e.y + e.d / 2);
+  const w = stPx(e.x + e.w / 2) - x, h = stPy(e.y - e.d / 2) - y;
+  const gehweg = e.id.startsWith("gehweg");
+  stCtx.fillStyle = gehweg ? "#8a8578" : e.id === "torweg" ? "#6b6558" : "#3a3d40";
+  stCtx.fillRect(x, y, w, h);
+  if (e.id === "hauptstrasse" && w > 30) {
+    stCtx.strokeStyle = "#d9c98a"; stCtx.lineWidth = 2; stCtx.setLineDash([10, 8]);
+    stCtx.beginPath(); stCtx.moveTo(x + 4, y + h / 2); stCtx.lineTo(x + w - 4, y + h / 2); stCtx.stroke();
+    stCtx.setLineDash([]);
+  }
+  const sel = ST_S.selEl === e;
+  stCtx.lineWidth = bad ? 4 : sel ? 3 : 1.5;
+  stCtx.strokeStyle = bad ? "#e5483c" : sel ? "#f2b705" : "rgba(255,255,255,.35)";
+  stCtx.strokeRect(x, y, w, h);
+  return { x, y, w, h };
+}
+function stDraw() {
+  const v = ST_S.view;
+  stCtx.fillStyle = "#20291f"; stCtx.fillRect(0, 0, ST_W, ST_H);
+  const wx0 = v.cx - ST_W / 2 / v.scale, wx1 = v.cx + ST_W / 2 / v.scale;
+  const wy0 = v.cy - ST_H / 2 / v.scale, wy1 = v.cy + ST_H / 2 / v.scale;
+  const schritt = v.scale >= 7 ? 1 : 5;
+  stCtx.lineWidth = 1;
+  for (let gx = Math.ceil(wx0 / schritt) * schritt; gx <= wx1; gx += schritt) {
+    const haupt = Math.round(gx) % 5 === 0;
+    stCtx.strokeStyle = haupt ? "rgba(220,210,170,.20)" : "rgba(220,210,170,.07)";
+    stCtx.beginPath(); stCtx.moveTo(stPx(gx), 0); stCtx.lineTo(stPx(gx), ST_H); stCtx.stroke();
+    if (haupt) { stCtx.fillStyle = "rgba(220,210,170,.55)"; stCtx.font = "11px system-ui";
+      stCtx.fillText(zahl(gx) + "", stPx(gx) + 3, 14); }
+  }
+  for (let gy = Math.ceil(wy0 / schritt) * schritt; gy <= wy1; gy += schritt) {
+    const haupt = Math.round(gy) % 5 === 0;
+    stCtx.strokeStyle = haupt ? "rgba(220,210,170,.20)" : "rgba(220,210,170,.07)";
+    stCtx.beginPath(); stCtx.moveTo(0, stPy(gy)); stCtx.lineTo(ST_W, stPy(gy)); stCtx.stroke();
+    if (haupt) { stCtx.fillStyle = "rgba(220,210,170,.55)"; stCtx.font = "11px system-ui";
+      stCtx.fillText(zahl(gy) + "", 5, stPy(gy) - 3); }
+  }
+  if (ST_S.modus !== "halle" && ST_S.village) {
+    for (const s of ST_S.village.strassen) stZeichneStrasse(s, false);
+  }
+  let selBox = null;
+  const warn = stWarnungen();
+  if (ST_S.modus !== "dorf" && ST_S.scene) {
+    const boden = ST_S.scene.elements.find((e) => e.id === "boden");
+    if (boden) { const b = stZeichneZone(boden, false); if (ST_S.selEl === boden) selBox = stBoxOf(boden); }
+    for (const e of ST_S.scene.elements) {
+      if (e.id === "boden") continue;
+      stZeichneZone(e, warn.offender.has("zone:" + e.id));
+      if (ST_S.selEl === e) selBox = stBoxOf(e);
+    }
+    // Hallenwandlinie wie im Raumbild.
+    stCtx.strokeStyle = "#cfc8b0"; stCtx.lineWidth = 3;
+    stCtx.strokeRect(stPx(-14.2), stPy(8.2), stPx(14.2) - stPx(-14.2), stPy(-8.2) - stPy(8.2));
+  }
+  if (ST_S.modus !== "halle" && ST_S.village) {
+    for (const e of ST_S.village.gebaeude) {
+      stZeichneGebaeude(e, warn.offender.has("gebaeude:" + e.id));
+      if (ST_S.selEl === e) selBox = stBoxOf(e);
+    }
+    for (const s of ST_S.village.strassen) {
+      if (warn.offender.has("strasse:" + s.id)) stZeichneStrasse(s, true);
+      if (ST_S.selEl === s) selBox = stBoxOf(s);
+    }
+  }
+  if (selBox) {
+    const hx = stPx(selBox.x1), hy = stPy(selBox.y0);
+    stCtx.fillStyle = "#f2b705"; stCtx.strokeStyle = "#191510"; stCtx.lineWidth = 1.5;
+    stCtx.fillRect(hx - 6, hy - 6, 12, 12); stCtx.strokeRect(hx - 6, hy - 6, 12, 12);
+  }
+  stCtx.fillStyle = "#cfc8b0"; stCtx.font = "13px system-ui";
+  stCtx.fillText("N ↑", 10, ST_H - 10);
+  stWarnListe(warn.lines);
+}
+function stBoxOf(e) { return stRectOf(e); }
+function stCanvasWorld(ev) {
+  const r = stCanvas.getBoundingClientRect();
+  const cxp = (ev.clientX - r.left) * ST_W / r.width;
+  const cyp = (ev.clientY - r.top) * ST_H / r.height;
+  return {
+    x: ST_S.view.cx + (cxp - ST_W / 2) / ST_S.view.scale,
+    y: ST_S.view.cy - (cyp - ST_H / 2) / ST_S.view.scale,
+    px: cxp, py: cyp,
+  };
+}
+function stElMax(art, feld) {
+  if (art === "strasse" && (feld === "w" || feld === "d")) return 120;
+  return feld === "w" || feld === "d" ? 40 : 0;
+}
+function stKlemme(el, art) {
+  if (art === "zone") {
+    el.x = stClamp(el.x, -30, 30); el.y = stClamp(el.y, -25, 25);
+  } else {
+    el.x = stClamp(el.x, -80, 80); el.y = stClamp(el.y, -90, 40);
+  }
+  el.w = stClamp(el.w, 0.5, stElMax(art, "w"));
+  el.d = stClamp(el.d, 0.5, stElMax(art, "d"));
+}
+function stMarkDirty(art) {
+  if (art === "zone") ST_S.dirtyHalle = true; else ST_S.dirtyDorf = true;
+}
+function stTreffer(wx, wy) {
+  const inEl = (e) => Math.abs(wx - e.x) <= e.w / 2 && Math.abs(wy - e.y) <= e.d / 2;
+  if (ST_S.modus !== "dorf" && ST_S.scene) {
+    const els = ST_S.scene.elements;
+    for (let i = els.length - 1; i >= 0; i--) {
+      if (els[i].id === "boden") continue;
+      if (inEl(els[i])) return { art: "zone", el: els[i] };
+    }
+  }
+  if (ST_S.modus !== "halle" && ST_S.village) {
+    const geb = ST_S.village.gebaeude;
+    for (let i = geb.length - 1; i >= 0; i--) if (inEl(geb[i])) return { art: "gebaeude", el: geb[i] };
+    const str = ST_S.village.strassen;
+    for (let i = str.length - 1; i >= 0; i--) if (STRASSEN_IDS_ST.includes(str[i].id) && inEl(str[i])) return { art: "strasse", el: str[i] };
+  }
+  if (ST_S.modus !== "dorf" && ST_S.scene) {
+    const boden = ST_S.scene.elements.find((e) => e.id === "boden");
+    if (boden && inEl(boden)) return { art: "zone", el: boden };
+  }
+  return null;
+}
+const STRASSEN_IDS_ST = ["torweg", "hauptstrasse", "gehweg_nord", "gehweg_sued"];
+
+// ---------------- Zeigen, Ziehen, Zoomen, Tasten ----------------
+function stNudge(dx, dy) {
+  const e = ST_S.selEl; if (!e) return;
+  e.x = stSnap(e.x + dx); e.y = stSnap(e.y + dy);
+  stKlemme(e, ST_S.selArt); stMarkDirty(ST_S.selArt);
+  stSyncInspektor(); stDraw();
+}
+stCanvas.addEventListener("pointerdown", (ev) => {
+  stCanvas.focus();
+  const p = stCanvasWorld(ev);
+  const r = stCanvas.getBoundingClientRect();
+  const faktorPx = ST_W / r.width;
+  if (ev.button === 1 || ST_S.space) {
+    ST_S.drag = { mode: "pan", startX: ev.clientX, startY: ev.clientY,
+                  cx0: ST_S.view.cx, cy0: ST_S.view.cy, faktorPx };
+    stCanvas.setPointerCapture(ev.pointerId); ev.preventDefault(); return;
+  }
+  if (ST_S.selEl) {
+    const hx = stPx(ST_S.selEl.x + ST_S.selEl.w / 2);
+    const hy = stPy(ST_S.selEl.y - ST_S.selEl.d / 2);
+    if (Math.abs(p.px - hx) <= 12 && Math.abs(p.py - hy) <= 12) {
+      const e = ST_S.selEl;
+      ST_S.drag = { mode: "resize", el: e, art: ST_S.selArt,
+                    x0: e.x - e.w / 2, y1: e.y + e.d / 2 };
+      stCanvas.setPointerCapture(ev.pointerId); ev.preventDefault(); return;
+    }
+  }
+  const hit = stTreffer(p.x, p.y);
+  if (hit) {
+    stSelect(hit.art, hit.el);
+    ST_S.drag = { mode: "move", el: hit.el, art: hit.art,
+                  dx: p.x - hit.el.x, dy: p.y - hit.el.y };
+  } else {
+    ST_S.drag = { mode: "pan", startX: ev.clientX, startY: ev.clientY,
+                  cx0: ST_S.view.cx, cy0: ST_S.view.cy, faktorPx };
+  }
+  stCanvas.setPointerCapture(ev.pointerId);
+});
+stCanvas.addEventListener("pointermove", (ev) => {
+  const d = ST_S.drag; if (!d) return;
+  if (d.mode === "pan") {
+    ST_S.view.cx = d.cx0 - (ev.clientX - d.startX) * d.faktorPx / ST_S.view.scale;
+    ST_S.view.cy = d.cy0 + (ev.clientY - d.startY) * d.faktorPx / ST_S.view.scale;
+    stDraw(); return;
+  }
+  const p = stCanvasWorld(ev);
+  const e = d.el;
+  if (d.mode === "move") {
+    e.x = stSnap(p.x - d.dx); e.y = stSnap(p.y - d.dy);
+  } else if (d.mode === "resize") {
+    const nw = stClamp(stSnap(p.x - d.x0), 0.5, stElMax(d.art, "w"));
+    const nd = stClamp(stSnap(d.y1 - p.y), 0.5, stElMax(d.art, "d"));
+    e.w = nw; e.d = nd; e.x = d.x0 + nw / 2; e.y = d.y1 - nd / 2;
+  }
+  stKlemme(e, d.art); stMarkDirty(d.art);
+  stSyncInspektor(); stDraw();
+});
+const stDragEnde = () => { ST_S.drag = null; };
+stCanvas.addEventListener("pointerup", stDragEnde);
+stCanvas.addEventListener("pointercancel", stDragEnde);
+stCanvas.addEventListener("wheel", (ev) => {
+  ev.preventDefault();
+  const p = stCanvasWorld(ev);
+  stZoomUm(ev.deltaY < 0 ? 1.12 : 1 / 1.12, p.px, p.py);
+}, { passive: false });
+stCanvas.addEventListener("dblclick", () => { stFit(); stDraw(); });
+// Capture-Phase: Leertaste/Pfeile gehoeren dem Plan, wenn er den Fokus hat
+// (sonst wuerde die Dashboard-Auswahl die Ansicht wechseln).
+stCanvas.addEventListener("keydown", (ev) => {
+  const k = ev.key;
+  if (k === " ") { ST_S.space = true; ev.preventDefault(); ev.stopPropagation(); return; }
+  const s = ev.shiftKey ? 0.1 : 0.5;
+  let handled = true;
+  if (k === "+" || k === "=") stZoomUm(1.2);
+  else if (k === "-" || k === "_") stZoomUm(1 / 1.2);
+  else if (k === "ArrowUp" || k === "w" || k === "W") stNudge(0, s);
+  else if (k === "ArrowDown" || k === "s" || k === "S") stNudge(0, -s);
+  else if (k === "ArrowLeft" || k === "a" || k === "A") stNudge(-s, 0);
+  else if (k === "ArrowRight" || k === "d" || k === "D") stNudge(s, 0);
+  else handled = false;
+  if (handled) { ev.preventDefault(); ev.stopPropagation(); }
+}, true);
+stCanvas.addEventListener("keyup", (ev) => {
+  if (ev.key === " ") { ST_S.space = false; ev.preventDefault(); ev.stopPropagation(); }
+}, true);
+window.addEventListener("blur", () => { ST_S.space = false; });
+
+// ---------------- Inspektor ----------------
+function stListeFuerModus() {
+  const out = [];
+  if (ST_S.modus !== "dorf" && ST_S.scene)
+    ST_S.scene.elements.forEach((el, i) => out.push({ art: "zone", el, idx: i, label: "Halle: " + el.name }));
+  if (ST_S.modus !== "halle" && ST_S.village) {
+    ST_S.village.gebaeude.forEach((el, i) => out.push({ art: "gebaeude", el, idx: i, label: "Dorf: " + el.name + " (" + el.id + ")" }));
+    ST_S.village.strassen.forEach((el, i) => out.push({ art: "strasse", el, idx: i, label: "Straße: " + el.name }));
+  }
+  return out;
+}
+function stAuswahlFuellen() {
+  const sel = $("inspAuswahl");
+  const liste = stListeFuerModus();
+  sel.innerHTML = liste.map((it) =>
+    `<option value="${esc(it.art)}:${it.idx}">${esc(it.label)}</option>`).join("");
+  if (ST_S.selEl) {
+    const i = liste.findIndex((it) => it.el === ST_S.selEl);
+    if (i >= 0) sel.selectedIndex = i;
+  }
+}
+function stSelect(art, el) {
+  ST_S.selArt = art; ST_S.selEl = el;
+  stAuswahlFuellen(); stSyncInspektor(); stDraw();
+}
+function stSyncInspektor(skipId) {
+  const e = ST_S.selEl, art = ST_S.selArt;
+  const set = (id, val) => { const el = $(id); if (el && document.activeElement !== el) el.value = val; };
+  $("inspTitel").textContent = e ? e.name : "–";
+  $("feldZone").style.display = art === "zone" ? "flex" : "none";
+  $("feldGeb").style.display = art === "gebaeude" ? "flex" : "none";
+  const nameEl = $("inspName");
+  nameEl.readOnly = art === "zone";
+  nameEl.title = art === "zone" ? "Zonennamen stehen fest (scene.json)." : "";
+  if (skipId !== "inspName") nameEl.value = e ? (e.name || "") : "";
+  if (!e) return;
+  set("inspX", e.x); set("inspY", e.y); set("inspW", e.w); set("inspD", e.d);
+  if (art === "zone") {
+    set("inspH", e.h); set("inspZ0", e.z0); set("inspPattern", String(e.pattern));
+    set("inspFarbeA", stHex([e.r, e.g, e.b])); set("inspFarbeB", stHex([e.r2, e.g2, e.b2]));
+    $("inspArt").textContent = "Hallenzone aus scene.json · Muster " +
+      ["Einfach", "Karo", "Streifen", "Bretter", "Stein", "Rauten"][e.pattern] +
+      " · Fläche in der Halle (Bodenmatte).";
+  } else if (art === "gebaeude") {
+    set("inspFarbe", stHex(e.farbe || [200, 190, 170]));
+    set("inspTyp", e.typ); set("inspTuer", e.tuer); set("inspPerson", e.ansprechperson || "");
+    set("inspKx", (e.kaufpunkt || [0, 0])[0]); set("inspKy", (e.kaufpunkt || [0, 0])[1]);
+    set("inspPx", (e.person || [0, 0])[0]); set("inspPy", (e.person || [0, 0])[1]);
+    $("inspArt").textContent = e.ansprechperson
+      ? `Dorfgebäude mit Ansprechperson ${e.ansprechperson}: Kaufpunkt (${zahl(e.kaufpunkt[0])}, ${zahl(e.kaufpunkt[1])}), Person (${zahl(e.person[0])}, ${zahl(e.person[1])}) – als Raute und Kreis auf dem Plan.`
+      : "Wohnhaus ohne Ansprechperson in village.json (Kulisse, kein Kaufpunkt).";
+  } else {
+    $("inspArt").textContent = "Straßen- oder Gehwegabschnitt aus village.json.";
+  }
+  set("inspTextur", e.textur || "");
+  stTexturVorschau(e.textur || "");
+  stKachelMarkieren(e.textur || "");
+}
+function stTexturVorschau(name) {
+  const img = $("inspTexturBild");
+  if (!name) { img.style.display = "none"; img.removeAttribute("src"); return; }
+  img.src = "/api/texture?name=" + encodeURIComponent(name);
+  img.alt = "CC0-Textur " + name;
+  img.style.display = "block";
+}
+function stKachelMarkieren(name) {
+  document.querySelectorAll("#texKacheln .texkachel").forEach((k) => {
+    k.classList.toggle("an", k.dataset.name === name);
+  });
+}
+function stSetTextur(name) {
+  const e = ST_S.selEl; if (!e) return;
+  if (name) e.textur = name; else delete e.textur;
+  stMarkDirty(ST_S.selArt);
+  $("inspTextur").value = name;
+  stTexturVorschau(name); stKachelMarkieren(name); stDraw();
+}
+function stBaueTexturListe() {
+  const sel = $("inspTextur");
+  const rest = [...sel.querySelectorAll("option")].slice(1);
+  rest.forEach((o) => o.remove());
+  for (const t of ST_S.textures) {
+    const o = document.createElement("option");
+    o.value = t.name; o.textContent = t.motiv + (t.fassung === "ps2" ? " (PS2)" : "");
+    sel.appendChild(o);
+  }
+  $("texKacheln").innerHTML = ST_S.textures.map((t) =>
+    `<button type="button" class="texkachel" data-name="${esc(t.name)}" title="${esc(t.name)}">` +
+    `<img src="${esc(t.url)}" alt="${esc(t.motiv)}" loading="lazy">` +
+    `<figcaption>${esc(t.motiv)}<br>${t.fassung === "ps2" ? "PS2-Fassung" : "Original"} · ${bytesFmt(t.bytes)}</figcaption></button>`).join("");
+}
+function stNumFeld(id, lesen, schreiben, art) {
+  $(id).addEventListener("input", (ev) => {
+    const v = parseFloat(ev.target.value);
+    if (!Number.isFinite(v)) return;
+    schreiben(v);
+    if (ST_S.selEl) { stKlemme(ST_S.selEl, art || ST_S.selArt); stMarkDirty(art || ST_S.selArt); }
+    stDraw();
+  });
+}
+function stBindeInspektor() {
+  $("inspAuswahl").addEventListener("change", (ev) => {
+    const [art, idx] = ev.target.value.split(":");
+    const liste = stListeFuerModus();
+    const it = liste.find((x) => x.art === art && String(x.idx) === idx);
+    if (it) stSelect(it.art, it.el);
+  });
+  $("inspName").addEventListener("input", (ev) => {
+    if (!ST_S.selEl || ST_S.selArt === "zone") return;
+    ST_S.selEl.name = ev.target.value;
+    $("inspTitel").textContent = ev.target.value;
+    stMarkDirty(ST_S.selArt); stDraw();
+  });
+  stNumFeld("inspX", null, (v) => { ST_S.selEl.x = stSnap(v); });
+  stNumFeld("inspY", null, (v) => { ST_S.selEl.y = stSnap(v); });
+  stNumFeld("inspW", null, (v) => { ST_S.selEl.w = stSnap(v); });
+  stNumFeld("inspD", null, (v) => { ST_S.selEl.d = stSnap(v); });
+  stNumFeld("inspH", null, (v) => { ST_S.selEl.h = Math.round(v * 100) / 100; }, "zone");
+  stNumFeld("inspZ0", null, (v) => { ST_S.selEl.z0 = Math.round(v * 100) / 100; }, "zone");
+  stNumFeld("inspKx", null, (v) => { ST_S.selEl.kaufpunkt[0] = stSnap(v); }, "gebaeude");
+  stNumFeld("inspKy", null, (v) => { ST_S.selEl.kaufpunkt[1] = stSnap(v); }, "gebaeude");
+  stNumFeld("inspPx", null, (v) => { ST_S.selEl.person[0] = stSnap(v); }, "gebaeude");
+  stNumFeld("inspPy", null, (v) => { ST_S.selEl.person[1] = stSnap(v); }, "gebaeude");
+  const fest = (id, fn, art) => $(id).addEventListener("change", (ev) => {
+    if (!ST_S.selEl) return;
+    fn(ev.target.value);
+    stMarkDirty(art || ST_S.selArt);
+    stSyncInspektor(); stDraw();
+  });
+  fest("inspPattern", (v) => { ST_S.selEl.pattern = +v; }, "zone");
+  fest("inspTyp", (v) => { ST_S.selEl.typ = v; }, "gebaeude");
+  fest("inspTuer", (v) => { ST_S.selEl.tuer = v; }, "gebaeude");
+  fest("inspPerson", (v) => { ST_S.selEl.ansprechperson = v; }, "gebaeude");
+  const farbe = (id, fn, art) => $(id).addEventListener("input", (ev) => {
+    if (!ST_S.selEl) return;
+    fn(stUnhex(ev.target.value));
+    stMarkDirty(art || ST_S.selArt); stDraw();
+  });
+  farbe("inspFarbeA", (a) => { [ST_S.selEl.r, ST_S.selEl.g, ST_S.selEl.b] = a; }, "zone");
+  farbe("inspFarbeB", (a) => { [ST_S.selEl.r2, ST_S.selEl.g2, ST_S.selEl.b2] = a; }, "zone");
+  farbe("inspFarbe", (a) => { ST_S.selEl.farbe = a; }, "gebaeude");
+  $("inspTextur").addEventListener("change", (ev) => stSetTextur(ev.target.value));
+  $("texKacheln").addEventListener("click", (ev) => {
+    const k = ev.target.closest(".texkachel");
+    if (k) stSetTextur(k.dataset.name);
+  });
+}
+function stStatus(text) { const el = $("studioStatus"); if (el) el.textContent = text; }
+async function stPostJson(url, body) {
+  const res = await fetch(url, { method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body) });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok || data.ok === false)
+    throw new Error(data.error || ("HTTP " + res.status));
+  return data;
+}
+async function stHoleJson(url) {
+  const res = await fetch(url);
+  if (!res.ok) throw new Error("HTTP " + res.status);
+  return res.json();
+}
+async function stSpeichernHalle() {
+  if (!ST_S.scene) return;
+  stStatus("Halle wird gespeichert …");
+  try {
+    const d = await stPostJson("/api/scene", ST_S.scene);
+    ST_S.dirtyHalle = false;
+    stStatus(d.message || "Halle gespeichert.");
+    if (typeof ladeSzene === "function") ladeSzene();
+    if (typeof ladeDashboard === "function") ladeDashboard();
+  } catch (e) { stStatus("Speichern fehlgeschlagen: " + e.message); }
+}
+async function stSpeichernDorf() {
+  if (!ST_S.village) return;
+  stStatus("Dorf wird gespeichert …");
+  try {
+    const d = await stPostJson("/api/village", ST_S.village);
+    ST_S.dirtyDorf = false;
+    stStatus(d.message || "Dorf gespeichert.");
+    if (typeof ladeDashboard === "function") ladeDashboard();
+  } catch (e) { stStatus("Speichern fehlgeschlagen: " + e.message); }
+}
+async function stLadeWelt(neuZeichnen) {
+  const [sz, vf, tx] = await Promise.allSettled([
+    stHoleJson("/api/scene"), stHoleJson("/api/village"), stHoleJson("/api/textures"),
+  ]);
+  if (sz.status === "fulfilled") ST_S.scene = sz.value;
+  if (vf.status === "fulfilled") ST_S.village = vf.value;
+  if (tx.status === "fulfilled") { ST_S.textures = tx.value.texturen || []; stBaueTexturListe(); }
+  if (sz.status === "rejected" || vf.status === "rejected")
+    stStatus("Welt-Daten nicht vollständig ladbar (Server prüfen).");
+  const liste = stListeFuerModus();
+  let hedef = null;
+  if (ST_S.selEl) hedef = liste.find((it) => it.el.id === ST_S.selEl.id && it.art === ST_S.selArt);
+  const it = hedef || liste.find((x) => x.art === "zone" && x.el.id === "schlaf") ||
+             liste.find((x) => x.art === "gebaeude") || liste[0];
+  if (neuZeichnen !== false) stFit();
+  if (it) { ST_S.selArt = it.art; ST_S.selEl = it.el; }
+  ST_S.dirtyHalle = false; ST_S.dirtyDorf = false;
+  stAuswahlFuellen(); stSyncInspektor(); stDraw();
+}
+
+// ---------------- Lua-Regel-Bausteine ----------------
+const ST_LUA_KATFARBE = { steuer: "Steuer & Geld", handel: "Dorf-Handel & Margen",
+                          synagoge: "Synagoge & Events" };
+const ST_PRESETS = {
+  schnelltest: {
+    woche_sekunden: 30, wochengeld_pro_bewohner: 5, betreuer_kosten: 10,
+    zuweisungs_kosten: 2, beschwerde_antwort: 5, beschwerde_zahlen: 8,
+    anzeige_zahlen: 10, bankkredit_limit: 50, bankkredit_an: true,
+    dorf_bank_kredit: 50, dorf_bank_strafe: 20, dorf_reinigung: 4,
+    dorf_werkzeug: 6, dorf_essen: 3, dorf_sprit: 5, dorf_liefer_werk: 8,
+    dorf_liefer_kueche: 8, dorf_liefer_fahrzeug: 6,
+    synagoge_belohnung_geld: 30, synagoge_belohnung_ruf: 3,
+    synagoge_ruf_kosten: 2, synagoge_wiederholung: 30,
+    telefon_erster_anruf: 20, telefon_wiederholung: 30,
+  },
+  hardcore: {
+    woche_sekunden: 240, wochengeld_pro_bewohner: 1, betreuer_kosten: 60,
+    zuweisungs_kosten: 10, beschwerde_antwort: 20, beschwerde_zahlen: 35,
+    anzeige_zahlen: 60, bankkredit_limit: 20, bankkredit_an: true,
+    dorf_bank_kredit: 30, dorf_bank_strafe: 120, dorf_reinigung: 15,
+    dorf_werkzeug: 20, dorf_essen: 10, dorf_sprit: 16, dorf_liefer_werk: 10,
+    dorf_liefer_kueche: 8, dorf_liefer_fahrzeug: 6,
+    synagoge_belohnung_geld: 15, synagoge_belohnung_ruf: 1,
+    synagoge_ruf_kosten: 10, synagoge_wiederholung: 150,
+    telefon_erster_anruf: 10, telefon_wiederholung: 150,
+  },
+};
+let ST_LUA_MARGINEN = [];
+function stLuaStatus(text) { const el = $("luaStatus"); if (el) el.textContent = text; }
+function stLuaWert(key) {
+  const inp = ST_LUA_INPUTS[key];
+  if (!inp) return null;
+  if (inp.chk) return inp.chk.checked;
+  const v = parseInt(inp.num.value, 10);
+  return Number.isFinite(v) ? v : 0;
+}
+const ST_LUA_INPUTS = ST_S.luaInputs;
+function stLuaSetze(key, wert) {
+  const inp = ST_LUA_INPUTS[key];
+  if (!inp) return;
+  if (inp.chk) { inp.chk.checked = !!wert; return; }
+  inp.num.value = wert;
+  if (inp.range) inp.range.value = wert;
+}
+function stLuaMargen() {
+  const box = $("luaMargen");
+  if (!box) return;
+  box.innerHTML = ST_LUA_MARGINEN.map((m) => {
+    const kauf = stLuaWert(m.kauf), lief = stLuaWert(m.lieferung);
+    const diff = (lief ?? 0) - (kauf ?? 0);
+    const cls = diff > 0 ? "marge-gewinn" : diff < 0 ? "marge-verlust" : "";
+    const text = diff > 0 ? `Gewinn +${zahl(diff)} EUR je Lieferung`
+      : diff < 0 ? `Verlust ${zahl(diff)} EUR je Lieferung`
+      : "ausgeglichen (0 EUR)";
+    return karteHtml("Marge: " + m.label,
+      `Kauf <strong>${zahl(kauf)} EUR</strong> → Lieferung <strong>${zahl(lief)} EUR</strong><br>` +
+      `<span class="${cls}">${esc(text)}</span>`);
+  }).join("");
+}
+function stLuaVorschauText() {
+  let text = ST_S.luaQuelltext;
+  const cfg = stLuaSammle();
+  for (const key of Object.keys(cfg)) {
+    const token = typeof cfg[key] === "boolean" ? String(cfg[key]) : String(cfg[key]);
+    text = text.replace(new RegExp("(\\b" + key + "\\s*=\\s*)[^,\\n}]+"), "$1" + token);
+  }
+  for (const m of stLuaSammleMissionen()) {
+    const pat = new RegExp('(\\{\\s*id\\s*=\\s*"' + m.id + '"\\s*,\\s*titel\\s*=\\s*")[^"]*(")');
+    const titel = m.titel.replace(/"/g, "");
+    text = text.replace(pat, (_m, g1, g2) => g1 + titel + g2);
+  }
+  return text;
+}
+function stLuaVorschau() {
+  const pre = $("luaQuelle");
+  if (!pre) return;
+  if ($("chkLuaQuelle").checked) {
+    pre.style.display = "block";
+    pre.textContent = stLuaVorschauText();
+  } else pre.style.display = "none";
+}
+function stLuaSammle() {
+  const cfg = {};
+  for (const key of Object.keys(ST_LUA_INPUTS)) cfg[key] = stLuaWert(key);
+  return cfg;
+}
+function stLuaSammleMissionen() {
+  return Object.entries(ST_S.luaMissionen).map(([id, inp]) => ({ id, titel: inp.value }));
+}
+function stBaueLua(config) {
+  for (const k of Object.keys(ST_LUA_INPUTS)) delete ST_LUA_INPUTS[k];
+  const wrap = $("luaKategorien");
+  wrap.innerHTML = "";
+  for (const kat of config.kategorien) {
+    const block = document.createElement("div");
+    block.className = "luabaustein " + kat.id;
+    block.innerHTML = `<h3>${esc(kat.label)}</h3>`;
+    for (const [key, spec] of Object.entries(config.cfg)) {
+      if (spec.kategorie !== kat.id) continue;
+      const row = document.createElement("div");
+      row.className = "luazeile";
+      const lab = document.createElement("label");
+      lab.htmlFor = "lua-" + key;
+      lab.textContent = spec.label;
+      const keySpan = document.createElement("div");
+      keySpan.innerHTML = `<span class="luakey">${esc(key)}</span><br><span class="klein">${esc(spec.art === "bool" ? "Schalter" : "Bereich " + zahl(spec.min) + " bis " + zahl(spec.max))}</span>`;
+      row.appendChild(lab);
+      if (spec.art === "bool") {
+        const chk = document.createElement("input");
+        chk.type = "checkbox"; chk.id = "lua-" + key; chk.checked = !!spec.wert;
+        chk.addEventListener("change", () => { stLuaMargen(); stLuaVorschau(); });
+        ST_LUA_INPUTS[key] = { chk };
+        const zelle = document.createElement("div"); zelle.appendChild(chk);
+        row.appendChild(zelle); row.appendChild(keySpan);
+      } else {
+        const range = document.createElement("input");
+        range.type = "range"; range.min = spec.min; range.max = spec.max;
+        range.step = spec.max > 3600 ? 10 : 1; range.value = spec.wert;
+        range.setAttribute("aria-label", spec.label + " (Schieberegler)");
+        const num = document.createElement("input");
+        num.type = "number"; num.id = "lua-" + key;
+        num.min = spec.min; num.max = spec.max; num.step = 1; num.value = spec.wert;
+        range.addEventListener("input", () => { num.value = range.value; stLuaMargen(); stLuaVorschau(); });
+        num.addEventListener("input", () => {
+          const v = parseFloat(num.value);
+          if (Number.isFinite(v)) range.value = stClamp(v, spec.min, spec.max);
+          stLuaMargen(); stLuaVorschau();
+        });
+        ST_LUA_INPUTS[key] = { range, num };
+        const regler = document.createElement("div"); regler.appendChild(range);
+        row.appendChild(regler); row.appendChild(num);
+      }
+      block.appendChild(row);
+    }
+    wrap.appendChild(block);
+  }
+  ST_LUA_MARGINEN = config.marginen_hinweise || [];
+  $("luaMissionen").innerHTML = "";
+  ST_S.luaMissionen = {};
+  for (const m of config.missionen) {
+    const row = document.createElement("div");
+    row.className = "missionzeile";
+    const badge = document.createElement("span");
+    badge.className = "badge modus"; badge.textContent = m.id;
+    const inp = document.createElement("input");
+    inp.type = "text"; inp.maxLength = 80; inp.value = m.titel;
+    inp.setAttribute("aria-label", "Titel der Mission " + m.id);
+    inp.addEventListener("input", () => stLuaVorschau());
+    ST_S.luaMissionen[m.id] = inp;
+    row.appendChild(badge); row.appendChild(inp);
+    $("luaMissionen").appendChild(row);
+  }
+  ST_S.luaBaseline = stLuaSammle();
+  ST_S.luaQuelltext = config.quelltext || "";
+  stLuaMargen(); stLuaVorschau();
+}
+async function stLadeLua() {
+  try {
+    const config = await stHoleJson("/api/lua-config");
+    stBaueLua(config);
+    stLuaStatus("Quelle: " + config.quelle.datei + ", Stand " +
+      standFmt(config.quelle.stand) + " · " + zahl(config.fehler.length) + " Fehlerhinweise.");
+    return config;
+  } catch (e) {
+    stLuaStatus("Regeln nicht ladbar: " + e.message);
+    return null;
+  }
+}
+async function stSpeichernLua() {
+  stLuaStatus("Regeln werden gespeichert …");
+  try {
+    const d = await stPostJson("/api/lua-config", {
+      cfg: stLuaSammle(), missionen: stLuaSammleMissionen(),
+    });
+    ST_S.luaQuelltext = d.quelltext || ST_S.luaQuelltext;
+    ST_S.luaBaseline = stLuaSammle();
+    stLuaVorschau();
+    stLuaStatus(d.message || "Regeln gespeichert.");
+  } catch (e) { stLuaStatus("Speichern fehlgeschlagen: " + e.message); }
+}
+function stPreset(name) {
+  const werte = name === "ausgewogen" ? ST_S.luaBaseline : ST_PRESETS[name];
+  if (!werte) { stLuaStatus("Preset „" + name + "“ nicht verfügbar."); return; }
+  for (const [key, wert] of Object.entries(werte)) stLuaSetze(key, wert);
+  stLuaMargen(); stLuaVorschau();
+  stLuaStatus("Preset „" + name + "“ geladen (noch nicht gespeichert).");
+}
+
+// ---------------- Bauen & Paketieren + Studio-Downloads ----------------
+function stBuildRender(snap) {
+  const txt = $("buildStatusText");
+  const log = $("buildLog");
+  const laeuft = !!snap.laeuft;
+  $("btnBuildAll").disabled = laeuft;
+  $("btnBuildIso").disabled = laeuft;
+  if (laeuft) {
+    txt.textContent = `Build läuft: Ziel ${snap.target || "?"}, Schritt ${snap.phase || "…"} seit ${standFmt(snap.gestartet)}.`;
+  } else if (snap.target) {
+    txt.textContent = snap.exit_code === 0
+      ? `Fertig: Ziel ${snap.target} erfolgreich (Exit-Code 0), beendet ${standFmt(snap.beendet)}. Die Download-Karten sind aktualisiert.`
+      : `Letzter Build gestoppt: Ziel ${snap.target}, Exit-Code ${snap.exit_code}, beendet ${standFmt(snap.beendet)}. Log unten prüfen.`;
+  } else if (snap.externer_build && snap.externer_build.length) {
+    txt.textContent = "Externer Build läuft bereits (PID " + snap.externer_build.join(", ") + ").";
+  } else {
+    txt.textContent = "Noch kein Build in dieser Sitzung.";
+  }
+  const zeilen = snap.log || [];
+  log.textContent = zeilen.length ? zeilen.join("\n") : "Noch kein Build gelaufen.";
+  log.scrollTop = log.scrollHeight;
+  return laeuft;
+}
+function stBuildPollStop() {
+  if (ST_S.buildTimer) { clearInterval(ST_S.buildTimer); ST_S.buildTimer = null; }
+}
+async function stBuildHole() {
+  let snap;
+  try { snap = await stHoleJson("/api/studio/build-status"); }
+  catch (e) {
+    $("buildStatusText").textContent = "Build-Status nicht ladbar: " + e.message;
+    return;
+  }
+  const laeuft = stBuildRender(snap);
+  if (laeuft) {
+    if (!ST_S.buildTimer) ST_S.buildTimer = setInterval(stBuildHole, 2500);
+  } else if (ST_S.buildWasRunning) {
+    ST_S.buildWasRunning = false;
+    stBuildPollStop();
+    if (snap.exit_code === 0) {
+      if (typeof ladeDashboard === "function") ladeDashboard();
+      stStudioDownloads();
+      $("buildStatusText").textContent =
+        "Fertige Pakete sind unten und in der Startansicht zum Herunterladen bereit.";
+    }
+  }
+}
+async function stBuildStart(target) {
+  $("buildStatusText").textContent = "Build wird gestartet (Ziel " + target + ") …";
+  let res, data;
+  try {
+    res = await fetch("/api/studio/build", { method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ target }) });
+    data = await res.json().catch(() => ({}));
+  } catch (e) {
+    $("buildStatusText").textContent = "Build-Aufruf fehlgeschlagen: " + e.message;
+    return;
+  }
+  if (res.status === 409) {
+    $("buildStatusText").textContent = data.error || "Ein Build läuft bereits (409).";
+    if (data.build) stBuildRender(data.build);
+    ST_S.buildWasRunning = true;
+    if (!ST_S.buildTimer) ST_S.buildTimer = setInterval(stBuildHole, 2500);
+    return;
+  }
+  if (!res.ok || data.ok === false) {
+    $("buildStatusText").textContent = "Build nicht gestartet: " + (data.error || ("HTTP " + res.status));
+    return;
+  }
+  ST_S.buildWasRunning = true;
+  $("buildLog").textContent = "Build läuft …";
+  if (!ST_S.buildTimer) ST_S.buildTimer = setInterval(stBuildHole, 2500);
+  stBuildHole();
+}
+async function stStudioDownloads() {
+  const box = $("studioDownloads");
+  if (!box) return;
+  try {
+    const d = await stHoleJson("/api/dashboard");
+    const artefakte = (d.projektzahlen || {}).artefakte || [];
+    box.innerHTML = artefakte.map((x) => artefaktKarte(x)).join("");
+  } catch (e) {
+    box.innerHTML = karteHtml("Downloads", "Artefakt-Stand nicht ladbar: " + esc(e.message));
+  }
+}
+
+// ---------------- Start: erst beim Klick auf „Studio“ ----------------
+let stGestartet = false;
+async function stSichereStart() {
+  if (stGestartet) return;
+  stGestartet = true;
+  await stLadeWelt(true);
+  await stLadeLua();
+  stStudioDownloads();
+  stBuildHole();
+}
+document.querySelectorAll("nav.auswahl button").forEach((b) => {
+  if (b.dataset.tab === "9") b.addEventListener("click", () => { stSichereStart(); });
+});
+$("studioModus").addEventListener("click", (ev) => {
+  const b = ev.target.closest("button[data-modus]");
+  if (!b) return;
+  ST_S.modus = b.dataset.modus;
+  document.querySelectorAll("#studioModus button").forEach((x) =>
+    x.classList.toggle("an", x === b));
+  const liste = stListeFuerModus();
+  const keep = liste.find((it) => it.el === ST_S.selEl);
+  const it = keep || liste.find((x) => x.art === "zone" && x.el.id === "schlaf") ||
+             liste.find((x) => x.art === "gebaeude") || liste[0];
+  if (it) { ST_S.selArt = it.art; ST_S.selEl = it.el; }
+  stFit(); stAuswahlFuellen(); stSyncInspektor(); stDraw();
+});
+$("btnZoomIn").addEventListener("click", () => stZoomUm(1.25));
+$("btnZoomOut").addEventListener("click", () => stZoomUm(1 / 1.25));
+$("btnFit").addEventListener("click", () => { stFit(); stDraw(); });
+$("chkSnap").addEventListener("change", (ev) => { ST_S.snap = ev.target.checked; stDraw(); });
+$("btnStudioReload").addEventListener("click", () => {
+  stStatus("Welt wird neu geladen (ungespeicherte Änderungen verworfen) …");
+  stLadeWelt(true);
+});
+$("btnSaveHalle").addEventListener("click", stSpeichernHalle);
+$("btnSaveDorf").addEventListener("click", stSpeichernDorf);
+$("btnLuaSave").addEventListener("click", stSpeichernLua);
+$("chkLuaQuelle").addEventListener("change", stLuaVorschau);
+document.querySelectorAll(".presetknopf").forEach((b) => {
+  b.addEventListener("click", () => stPreset(b.dataset.preset));
+});
+$("btnBuildAll").addEventListener("click", () => stBuildStart("all"));
+$("btnBuildIso").addEventListener("click", () => stBuildStart("iso"));
+stBindeInspektor();
+stFit();
+
+

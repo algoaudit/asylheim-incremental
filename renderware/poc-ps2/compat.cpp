@@ -14,6 +14,13 @@
 #include "compat/libgraph.h"
 #include "compat/libpc.h"
 
+// errno in die kleine Daten (.sdata) legen: Die C-Bibliothek greift
+// per GP-Relativadresse zu; mit Lua (fopen/fread) wuerde die Kopie
+// aus libkernel im grossen .data-Bereich ausserhalb des 16-Bit-
+// GP-Fensters landen (Linkfehler "relocation truncated ... errno").
+#undef errno
+extern "C" { int errno __attribute__((section(".sdata"))) = 0; }
+
 // ------------------------------------------------------------------ DMA
 // Hardware DMAC CHCR addresses per channel (EE register map).
 static const unsigned int dmacChcrAddr[10] = {
@@ -114,8 +121,13 @@ sceGsResetGraph(int channel, int inter, int mode, int ff)
     // GS; graph_initialize then programs the CRTC registers for that
     // mode. The reverse order would wipe the CRTC programming again.
     // librw overwrites framebuffer/display registers itself afterwards.
-    graph_set_mode(inter, mode, ff, ff);
+    // SCE mode enum (NTSC=0, PAL=1) differs from ps2sdk graph enum
+    // (GRAPH_MODE_NTSC=1, GRAPH_MODE_PAL=2): map before calling.
+    graph_set_mode(inter, mode == 1 ? 2 : 1, ff, ff);
     graph_initialize(0, 640, 448, 0, 0, 0);
+    // graph_initialize alone leaves the display output disabled
+    // (PMODE.EN1 = 0); PCSX2 then reports "No Image" forever.
+    graph_enable_output();
     // Belt and braces: force SMODE2 interlace/field bits directly
     // (MODE bits stay 0 = NTSC, matching librw's VIDEOMODE).
     *GS_REG_SMODE2 = GS_SET_SMODE2(inter ? 1 : 0, ff ? 1 : 0, 0);
@@ -151,6 +163,7 @@ sceGsSyncV(int channel)
     if (!printed) {
         printf("SyncV first CSR=%08x SMODE2=%08x\n",
                (unsigned int)*csr, (unsigned int)*GS_REG_SMODE2);
+        fflush(stdout);
         printed = true;
     }
     for (long i = 0; i < 5000000L; i++) {
@@ -195,6 +208,12 @@ extern const unsigned char _binary_sio2man_irx_start[];
 extern const unsigned char _binary_sio2man_irx_end[];
 extern const unsigned char _binary_padman_irx_start[];
 extern const unsigned char _binary_padman_irx_end[];
+extern const unsigned char _binary_audsrv_irx_start[];
+extern const unsigned char _binary_audsrv_irx_end[];
+extern const unsigned char _binary_libsd_irx_start[];
+extern const unsigned char _binary_libsd_irx_end[];
+extern const unsigned char _binary_cdfs_irx_start[];
+extern const unsigned char _binary_cdfs_irx_end[];
 }
 
 static int
@@ -215,18 +234,61 @@ loadEmbedded(const unsigned char *start, const unsigned char *end,
 int
 sceSifLoadModule(const char *path, int arg_len, const char *args)
 {
+    // Wichtig (Emulator-Befund): Module aus dem Speicher laden
+    // (SifExecModuleBuffer) startet sie in PCSX2 nicht wirklich -
+    // padInit/audsrv_init blieben dann ohne Antwort haengen.
+    // Echte Ladungen ueber rom0: bzw. cdrom0: laufen dagegen und
+    // antworten (PS2SDK-Beispiele laden genau so). Eingebettete
+    // Kopien bleiben als Rueckfall fuer Geraete ohne diese Wege.
     if (strstr(path, "sio2man")) {
-        printf("loadmod sio2man...\n");
-        int rc = loadEmbedded(_binary_sio2man_irx_start,
-                              _binary_sio2man_irx_end, arg_len, args);
-        printf("loadmod sio2man rc=%d\n", rc);
+        int rc = SifLoadModule("rom0:SIO2MAN", 0, NULL);
+        printf("loadmod sio2man rom0 rc=%d\n", rc);
+        fflush(stdout);
+        if (rc >= 0) return rc;
+        rc = loadEmbedded(_binary_sio2man_irx_start,
+                          _binary_sio2man_irx_end, arg_len, args);
+        printf("loadmod sio2man embedded rc=%d\n", rc);
+        fflush(stdout);
         return rc;
     }
     if (strstr(path, "padman")) {
-        printf("loadmod padman...\n");
-        int rc = loadEmbedded(_binary_padman_irx_start,
-                              _binary_padman_irx_end, arg_len, args);
-        printf("loadmod padman rc=%d\n", rc);
+        int rc = SifLoadModule("rom0:PADMAN", 0, NULL);
+        printf("loadmod padman rom0 rc=%d\n", rc);
+        fflush(stdout);
+        if (rc >= 0) return rc;
+        rc = loadEmbedded(_binary_padman_irx_start,
+                          _binary_padman_irx_end, arg_len, args);
+        printf("loadmod padman embedded rc=%d\n", rc);
+        fflush(stdout);
+        return rc;
+    }
+    if (strstr(path, "libsd")) {
+        int rc = SifLoadModule("rom0:LIBSD", 0, NULL);
+        printf("loadmod libsd rom0 rc=%d\n", rc);
+        fflush(stdout);
+        if (rc >= 0) return rc;
+        rc = loadEmbedded(_binary_libsd_irx_start,
+                          _binary_libsd_irx_end, arg_len, args);
+        printf("loadmod libsd embedded rc=%d\n", rc);
+        fflush(stdout);
+        return rc;
+    }
+    if (strstr(path, "audsrv")) {
+        int rc = SifLoadModule("cdrom0:\\AUDSRV.IRX;1", 0, NULL);
+        printf("loadmod audsrv cdrom rc=%d\n", rc);
+        fflush(stdout);
+        if (rc >= 0) return rc;
+        rc = loadEmbedded(_binary_audsrv_irx_start,
+                          _binary_audsrv_irx_end, arg_len, args);
+        printf("loadmod audsrv embedded rc=%d\n", rc);
+        fflush(stdout);
+        return rc;
+    }
+    if (strstr(path, "cdfs")) {
+        printf("loadmod cdfs...\n");
+        int rc = loadEmbedded(_binary_cdfs_irx_start,
+                              _binary_cdfs_irx_end, arg_len, args);
+        printf("loadmod cdfs rc=%d\n", rc);
         return rc;
     }
     return SifLoadModule(path, arg_len, args);

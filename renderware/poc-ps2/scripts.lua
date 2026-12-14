@@ -1,0 +1,112 @@
+-- Asylheim PS2: Skriptschicht (Missionen, Story, Side-Events, Werte).
+-- Wird von der Disc als SCRIPTS.LUA geladen (Fallback host:scripts.lua,
+-- sonst die eingebauten Standardwerte in C++). Harte Regeln wie der
+-- Waffen-Schutz bleiben in C++ und sind hier nicht veraenderbar.
+-- C++ liest CFG nach dem Laden; on_event(name, a, b) wird von C++
+-- bei den Kernschleifen aufgerufen (Steuerwoche, Bankkredit,
+-- Synagoge, Checkpoint, Waffen-Schutz ausgeloest).
+
+CFG = {
+  woche_sekunden = 120,
+  wochengeld_pro_bewohner = 2,
+  betreuer_kosten = 30,
+  zuweisungs_kosten = 5,
+  beschwerde_antwort = 10,
+  beschwerde_zahlen = 18,
+  anzeige_zahlen = 30,
+  bankkredit_limit = 30,
+  bankkredit_an = true,
+  synagoge_belohnung_geld = 30,
+  synagoge_belohnung_ruf = 3,
+  synagoge_ruf_kosten = 5,
+  synagoge_wiederholung = 75,
+  -- Dorfwelt Hesepe: Kaufpreise und Liefer-Belohnungen. Die Marge
+  -- (Lieferung minus Kauf) ist immer positiv und wird im Spiel gezeigt:
+  -- Reinigung 15->20 (+5), Werkzeug 22->28 (+6), Essen 12->16 (+4),
+  -- Sprit 18->24 (+6).
+  dorf_bank_kredit = 50,
+  dorf_bank_strafe = 60,
+  dorf_reinigung = 15,
+  dorf_werkzeug = 22,
+  dorf_essen = 12,
+  dorf_sprit = 18,
+  dorf_liefer_reinigung = 20,
+  dorf_liefer_werkzeug = 28,
+  dorf_liefer_kueche = 16,
+  dorf_liefer_fahrzeug = 24,
+  -- Incremental-Upgrades an Werkbank/Anmeldung (DREIECK waehlen, KREUZ kaufen).
+  upgrade_betten = 45,
+  upgrade_tempo = 55,
+  upgrade_bot = 80,
+  upgrade_qualitaet = 65,
+  telefon_erster_anruf = 14,
+  telefon_wiederholung = 75,
+}
+
+-- Sechs spielbare Missionen (C++ trackt den Abschluss und zahlt die
+-- Belohnung; diese Liste ist die Anzeige- und Doku-Quelle):
+--   tageskreis: einen vollen Tageskreis (6 Stationen) schaffen
+--   betreuer:   ersten Betreuer einstellen
+--   dorf:       erste Dorflieferung im Heim abgeben
+--   steuer:     erste Steuerwoche bestehen (Pruefung bestaetigen)
+--   upgrade:    erstes Upgrade kaufen
+--   synagoge:   Synagoge ohne Gewalt sichern (Eindringlinge vertreiben)
+MISSIONEN = {
+  { id = "tageskreis", titel = "Tageskreis schaffen" },
+  { id = "betreuer",   titel = "Ersten Betreuer einstellen" },
+  { id = "dorf",       titel = "Erste Dorflieferung abgeben" },
+  { id = "steuer",     titel = "Steuerwoche bestehen" },
+  { id = "upgrade",    titel = "Erstes Upgrade kaufen" },
+  { id = "synagoge",   titel = "Synagoge ohne Gewalt sichern" },
+}
+
+local wochen = 0
+local synagogen_geloest = 0
+local kredite = 0
+local dorf_kaeufe = 0
+local dorf_lieferungen = 0
+local missionen_geschafft = 0
+
+function on_event(name, a, b)
+  if name == "boot" then
+    spiel_log("Lua bereit: Woche " .. tostring(a) .. "s, Startgeld " .. tostring(b))
+  elseif name == "tax_week" then
+    wochen = wochen + 1
+    spiel_log("Lua: Steuerwoche " .. tostring(a) .. " geprueft, Busse " .. tostring(b) .. " (Woche " .. tostring(wochen) .. ")")
+  elseif name == "bank_credit" then
+    kredite = kredite + 1
+    spiel_log("Lua: Bankkredit " .. tostring(a) .. " EUR verbucht, offen als Strafe (Kredit Nr. " .. tostring(kredite) .. ")")
+  elseif name == "caregiver_hired" then
+    spiel_log("Lua: Betreuer fuer " .. tostring(a) .. " EUR eingestellt, Geld " .. tostring(b))
+  elseif name == "synagogue_triggered" then
+    spiel_info("Eindringlinge in der Synagoge: Besen und Knoblauch holen")
+  elseif name == "synagogue_resolved" then
+    synagogen_geloest = synagogen_geloest + 1
+    spiel_log("Lua: Synagoge vertreiben gelungen: +" .. tostring(a) .. " EUR, +" .. tostring(b) .. " Ruf (Nr. " .. tostring(synagogen_geloest) .. ")")
+  elseif name == "synagogue_timeout" then
+    spiel_log("Lua: Synagoge-Zeitlimit erreicht, Eindringlinge abgezogen (kein Lohn)")
+  elseif name == "checkpoint_saved" then
+    spiel_log("Lua: Checkpoint gespeichert bei " .. tostring(a) .. "/" .. tostring(b))
+  elseif name == "weapon_blocked" then
+    spiel_log("Lua: Waffen-Schutz ausgeloest (C++-Regel), Art " .. tostring(a))
+  elseif name == "village_talk" then
+    spiel_log("Lua: Dorf-Gespraech Haus " .. tostring(a) .. ", Geld " .. tostring(b))
+  elseif name == "village_buy" then
+    dorf_kaeufe = dorf_kaeufe + 1
+    spiel_log("Lua: Dorfkauf Haus " .. tostring(a) .. " fuer " .. tostring(b) .. " EUR (Kauf Nr. " .. tostring(dorf_kaeufe) .. ")")
+  elseif name == "village_bank" then
+    spiel_log("Lua: Dorf-Bankkredit " .. tostring(a) .. " EUR gutgeschrieben, Geld " .. tostring(b))
+  elseif name == "phone_call" then
+    spiel_log("Lua: Telefon-Anruf Nr. " .. tostring(a) .. ", Geld " .. tostring(b))
+  elseif name == "village_deliver" then
+    dorf_lieferungen = dorf_lieferungen + 1
+    spiel_log("Lua: Lieferung " .. tostring(a) .. " im Heim, +" .. tostring(b) .. " EUR (Nr. " .. tostring(dorf_lieferungen) .. ")")
+  elseif name == "tageskreis_complete" then
+    spiel_log("Lua: Tageskreis geschafft, Geld " .. tostring(a) .. ", Ruf " .. tostring(b))
+  elseif name == "upgrade_bought" then
+    spiel_log("Lua: Upgrade Nr. " .. tostring(a) .. " jetzt Stufe " .. tostring(b))
+  elseif name == "mission_done" then
+    missionen_geschafft = missionen_geschafft + 1
+    spiel_log("Lua: Mission Nr. " .. tostring(a) .. " geschafft (" .. tostring(b) .. "/6)")
+  end
+end

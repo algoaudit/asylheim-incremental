@@ -1,12 +1,72 @@
-// RenderWare/librw proof of concept for PlayStation 2.
-// Same test room as the browser PoC (../poc/main.cpp), built with the
-// librw PS2 backend and the skeleton pad interface.
+// RenderWare/librw port for PlayStation 2.
+// Hall layout ported from the web game (../../src/main.js): entrance,
+// registration, waiting area, bedrooms, kitchen, showers, counseling,
+// police office and workshop. PS2 y is -web z. Built with the librw
+// PS2 backend and the skeleton pad interface.
 // Build: see build.sh in this folder. Coordinates: x east, y north, z up.
+// Rules layer (PS2 only, web version untouched): police and security
+// officers are NPCs whose weapon can be taken away (hold SQUARE near
+// them; they notice late from behind, fast from the front). Holding R1
+// aims the taken weapon; aiming at a person shows a warning. The
+// magazine holds 6 rounds (TRIANGLE reloads; the HUD shows MUN x/6
+// or LAEDT). R2 tries a shot: on a resident it shows the mandatory
+// waste-collection
+// message and the created litter must be cleaned up (SQUARE); on a
+// police/security officer (protected person) the game fails at once
+// and reloads the last checkpoint. No person is harmed or removed.
+// Synagogue side event (recurring): unnamed intruders keep entering
+// the synagogue south of the hall. The player repels them without
+// violence with broom/flock tool and a kitchen garlic clove (light,
+// noise, smell scare them off); security/police can be called (L1).
+// Intruders are protected persons: aiming warns, a shot fails at once.
+// Village world Hesepe (south of the home): walkable bank (credit
+// trade with the advisor), hardware store (cleaning/tools),
+// neighbourhood market (food) and filling station (fuel for the
+// home car), on data-driven building definitions (village_data.h /
+// village.json). Bought stock is delivered back in the home
+// (workshop/kitchen/parking car) - see QUELLEN_UND_LUECKEN_DORF_HESEPE.md.
 #include <rw.h>
 #include "skeleton.h"
+#include "scene_tweaks.h" // GUI-Werte (gui/gui_server.py): Boden + 10 Zonen
+#include "village_data.h" // Dorfwelt Hesepe: Gebaeudetabelle (village.json)
+#include "textures_embedded.h" // CC0-Bilder Poly Haven, 128x128/64 Farben (tools/gen_eingebettete_texturen.py)
+#include "telefon_pcm.h" // Telefon-Sprache PCM 22050/16/1 (audio_src/erzeuge_sprache.sh)
+#include "wandbild_embedded.h" // Wandbild armenisch 1024x256 (tools/gen_wandbild.py)
+
+// Engine-Schicht (diese Runde): direkter PS2SDK-Pad-Weg, Audio ueber
+// audsrv und Lua-Skripte von der Disc. harte Spiellogik bleibt C++.
+#include <libpad.h>
+#include <audsrv.h>
+extern "C" {
+#include "lualib/lua-5.4.7/src/lua.h"
+#include "lualib/lua-5.4.7/src/lauxlib.h"
+#include "lualib/lua-5.4.7/src/lualib.h"
+}
+// Compat-Lader (compat.cpp): eingebettete IOP-Module aus der ELF.
+int sceSifLoadModule(const char *path, int arg_len, const char *args);
+// Engine-Schicht (Definition vor updateGame): Skript-Ereignis und Ton.
+static void luaEvent(const char *name, int a, int b);
+static void audioTone(int kind); // 0=Bedienung 1=Ereignis 2=Warnung
+static void modalSignal(const char *kindName, int tone); // Meldung wartet: Ton + Log
+static void phoneSpeechPlay(); // Telefon-Event: echte Sprache (Audio-Kind 4)
+static void hideCpuBox(int idx); // Definition bei den NPC-Helfern (Vorab-Deklaration)
+static void addGeld(int amt);          // Definition bei den Geldregeln unten
+static void missionComplete(int idx);  // Definition bei den Geldregeln unten
+static const char kPhoneLine1[] = "Hallo Tennis, hier ist Hannel-Ohre.";
+static const char kPhoneLine2[] = "Du Ich ruf später nochmal an, chüüüs!";
 
 #include <cmath>
 #include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <gif_tags.h>
+#include <gs_gp.h>
+#include <gs_psm.h>
+#include <dma.h>
+#include <draw.h>
+#include <packet.h>
+#include <kernel.h>
+#include <graph.h>
 
 using namespace rw;
 // Note: no "using namespace sk" here. sk::Camera would clash with rw::Camera.
@@ -18,13 +78,78 @@ static Camera *camera = nil;
 
 // librw does not draw loose atomics automatically. We render each
 // atomic explicitly, like the demoreel knot example does.
-static Atomic *allAtomics[256];
+static Atomic *allAtomics[2048];
 static int numAtomics = 0;
 static void registerAtomic(Atomic *atomic) {
-    if (numAtomics < 256) allAtomics[numAtomics++] = atomic;
+    if (numAtomics < 2048) { allAtomics[numAtomics++] = atomic; return; }
+    static bool atomicsWarned = false;
+    if (!atomicsWarned) { atomicsWarned = true; printf("WARN allAtomics voll (2048), Atomic verworfen\n"); fflush(stdout); }
 }
 
 static RWDEVICE::Im3DVertex diagVerts[3];
+
+// CPU-side oriented boxes mirroring the librw geometry. The PS2
+// backend's VU1/VIF pipeline never delivers triangles to the GS
+// (no FINISH interrupts, "No Image" in PCSX2), so the test room is
+// drawn with direct GIF DMA packets built on the EE CPU instead.
+// Scene building still uses librw objects; only drawing bypasses
+// the broken pipeline.
+struct CpuBox {
+    float cen[3];
+    float ax0[3], ax1[3], ax2[3];
+    float hx, hy, hz;
+    float czoff;
+    RGBA col;
+    int pattern;   // 0 einfach, 1 Karo, 2 Streifen, 3 Bretter, 4 Stein, 5 Rauten, 6 Ziegel, 7 Quader
+    RGBA colB;     // Musterfarbe B (Ober- und Seitenflaechen, siehe patternCell)
+    int texTop;    // echte Bildtextur der Deckflaeche (-1 = keine, siehe initCpuGif)
+    int texSide;   // echte Bildtextur der Seitenflaechen (-1 = keine)
+    int hidden;    // 1 = nicht zeichnen (Off-Stage-Figuren, Waffen)
+};
+
+// Echte Bildtexturen, einmalig in den GS-VRAM geladen (128x128
+// PSMCT32, aus textures_embedded.h expandiert): 0 Kopfstein
+// (cobblestone_floor_01), 1 Putz (plastered_wall_04), 2 Asphalt
+// (asphalt_02), 3 Bretter (brown_planks_04), 4 Dachziegel
+// (ceramic_roof_01), 5 Ziegel (brown_brick_02), 6 Gras/Fels
+// (aerial_grass_rock); 7 Schildtafel verfahrensmaessig, 8 Wandbild
+// 1024x256. Kachel = Weltmeter je Wiederholung.
+enum { TEX_STONE = 0, TEX_PLASTER = 1, TEX_ASPHALT = 2, TEX_WOOD = 3,
+       TEX_ROOF = 4, TEX_BRICK = 5, TEX_GRASS = 6, TEX_SIGN = 7,
+       TEX_WAND = 8, TEX_COUNT = 9 };
+static const float texTileWorld[TEX_COUNT] = {2.0f, 2.6f, 4.0f, 1.6f,
+                                              2.0f, 2.4f, 3.0f, 1.2f, 4.4f};
+static CpuBox cpuBoxes[2048];
+static int numCpuBoxes = 0;
+static int lastCpuBoxIdx = -1;
+static int playerCpuStart = -1;
+static int playerCpuCount = 0;
+static int markerCpuIdx = -1;
+
+static int appendCpuBox(const float *cen, const float *ax0, const float *ax1,
+                        const float *ax2, float hx, float hy, float hz,
+                        float czoff, RGBA col) {
+    if (numCpuBoxes >= 2048) {
+        static bool boxesWarned = false;
+        if (!boxesWarned) { boxesWarned = true; printf("WARN cpuBoxes voll (2048)\n"); fflush(stdout); }
+        return -1;
+    }
+    CpuBox *b = &cpuBoxes[numCpuBoxes];
+    memcpy(b->cen, cen, sizeof(b->cen));
+    memcpy(b->ax0, ax0, sizeof(b->ax0));
+    memcpy(b->ax1, ax1, sizeof(b->ax1));
+    memcpy(b->ax2, ax2, sizeof(b->ax2));
+    b->hx = hx; b->hy = hy; b->hz = hz;
+    b->czoff = czoff;
+    b->col = col;
+    b->pattern = 0;
+    b->colB = col;
+    b->texTop = -1;
+    b->texSide = -1;
+    b->hidden = 0;
+    lastCpuBoxIdx = numCpuBoxes;
+    return numCpuBoxes++;
+}
 
 static void initDiagTriangle() {
     diagVerts[0].setX(-3.0f); diagVerts[0].setY(1.5f); diagVerts[0].setZ(0.6f);
@@ -101,7 +226,15 @@ static void setFrameMatrix(Frame *frame, V3d right, V3d up, V3d at, V3d pos) {
 }
 
 // Adds a static box to the world. z0 is the bottom height.
-static Frame *addBox(float x, float y, float z0, float w, float d, float h, RGBA col) {
+// pattern/colB: Oberseiten-Muster aus der GUI (0 = einfach, siehe CpuBox).
+static Frame *addBoxP(float x, float y, float z0, float w, float d, float h,
+                      RGBA col, int pattern, RGBA colB) {
+    {
+        float cen[3] = {x, y, z0 + h * 0.5f};
+        float ax0[3] = {1, 0, 0}, ax1[3] = {0, 1, 0}, ax2[3] = {0, 0, 1};
+        int ci = appendCpuBox(cen, ax0, ax1, ax2, w * 0.5f, d * 0.5f, h * 0.5f, 0.0f, col);
+        if (ci >= 0) { cpuBoxes[ci].pattern = pattern; cpuBoxes[ci].colB = colB; }
+    }
     Geometry *geo = makeBoxGeometry(w, d, h, col);
     Frame *frame = Frame::create();
     V3d right = {1, 0, 0}, up = {0, 1, 0}, at = {0, 0, 1};
@@ -117,6 +250,58 @@ static Frame *addBox(float x, float y, float z0, float w, float d, float h, RGBA
     return frame;
 }
 
+static Frame *addBox(float x, float y, float z0, float w, float d, float h, RGBA col) {
+    return addBoxP(x, y, z0, w, d, h, col, 0, col);
+}
+
+// Axis-aligned wall footprints for collision (door gaps are simply
+// absent segments). Web walls are low room dividers; in PS2 they
+// block movement except at the door gaps.
+struct WallCol { float minX, maxX, minY, maxY; };
+static WallCol wallCols[160];
+static int numWallCols = 0;
+static void addWallCol(float x, float y, float w, float d) {
+    static bool wallWarned = false;
+    if (numWallCols >= 160) {
+        if (!wallWarned) { wallWarned = true; printf("WARN wallCols voll (160)\n"); fflush(stdout); }
+        return;
+    }
+    WallCol *c = &wallCols[numWallCols++];
+    c->minX = x - w * 0.5f; c->maxX = x + w * 0.5f;
+    c->minY = y - d * 0.5f; c->maxY = y + d * 0.5f;
+}
+static void addWallBoxP(float x, float y, float w, float d, float h, RGBA col,
+                        int pattern, RGBA colB) {
+    addBoxP(x, y, 0.0f, w, d, h, col, pattern, colB);
+    addWallCol(x, y, w, d);
+}
+// Wie addBoxP/addWallBoxP, zusaetzlich echte Bildtextur auf Deck-
+// und/oder Seitenflaeche (texTop/texSide, -1 = Musterzellen/Farbe).
+static Frame *addBoxPTex(float x, float y, float z0, float w, float d, float h,
+                         RGBA col, int pattern, RGBA colB, int texTop, int texSide) {
+    Frame *f = addBoxP(x, y, z0, w, d, h, col, pattern, colB);
+    if (lastCpuBoxIdx >= 0) {
+        cpuBoxes[lastCpuBoxIdx].texTop = texTop;
+        cpuBoxes[lastCpuBoxIdx].texSide = texSide;
+    }
+    return f;
+}
+static Frame *addBoxTex(float x, float y, float z0, float w, float d, float h,
+                        RGBA col, int texTop, int texSide) {
+    return addBoxPTex(x, y, z0, w, d, h, col, 0, col, texTop, texSide);
+}
+static void addWallBoxPTex(float x, float y, float w, float d, float h, RGBA col,
+                           int pattern, RGBA colB, int texSide) {
+    addWallBoxP(x, y, w, d, h, col, pattern, colB);
+    if (lastCpuBoxIdx >= 0) cpuBoxes[lastCpuBoxIdx].texSide = texSide;
+}
+
+// Collision-only footprint (already drawn elsewhere: fence line,
+// background blocks, village houses).
+static void addCollisionBox(float x, float y, float w, float d) {
+    addWallCol(x, y, w, d);
+}
+
 // Player figure atomics, skipped when rendering (invisible in FP).
 static Atomic *playerAtomics[16];
 static int numPlayerAtomics = 0;
@@ -130,11 +315,33 @@ struct Figure {
     Frame *body;
     Frame *head;
     Frame *cap;
+    int cpu[7];
+    int cpuCount;
 };
 
 static void addPart(Figure *fig, Frame **slot, Geometry *geo) {
     Frame *frame = Frame::create();
     Atomic *atomic = Atomic::create();
+    // Derive the CPU box from the geometry bounds before releasing.
+    {
+        MorphTarget *mt = &geo->morphTargets[0];
+        float minx = 1e9f, maxx = -1e9f, miny = 1e9f, maxy = -1e9f, minz = 1e9f, maxz = -1e9f;
+        for (int i = 0; i < geo->numVertices; i++) {
+            float vx = mt->vertices[i].x, vy = mt->vertices[i].y, vz = mt->vertices[i].z;
+            if (vx < minx) minx = vx; if (vx > maxx) maxx = vx;
+            if (vy < miny) miny = vy; if (vy > maxy) maxy = vy;
+            if (vz < minz) minz = vz; if (vz > maxz) maxz = vz;
+        }
+        RGBA col = makeColor(255, 255, 255);
+        if (geo->matList.numMaterials > 0 && geo->matList.materials[0])
+            col = geo->matList.materials[0]->color;
+        float cen[3] = {0, 0, 0};
+        float ax0[3] = {1, 0, 0}, ax1[3] = {0, 1, 0}, ax2[3] = {0, 0, 1};
+        int idx = appendCpuBox(cen, ax0, ax1, ax2,
+                               (maxx - minx) * 0.5f, (maxy - miny) * 0.5f,
+                               (maxz - minz) * 0.5f, (maxz + minz) * 0.5f, col);
+        if (fig->cpuCount < 7) fig->cpu[fig->cpuCount++] = idx;
+    }
     atomic->setGeometry(geo, 0);
     geo->destroy();
     atomic->setFrame(frame);
@@ -143,18 +350,20 @@ static void addPart(Figure *fig, Frame **slot, Geometry *geo) {
     if (buildingPlayer && numPlayerAtomics < 16)
         playerAtomics[numPlayerAtomics++] = atomic;
     *slot = frame;
-    (void)fig;
 }
 
 static Figure makeFigure(RGBA legCol, RGBA bodyCol, RGBA skinCol, RGBA capCol) {
+    // Menschliche Proportionen (Gesamt ~1,85 m mit Kappe statt 2,7 m):
+    // schlankere Glieder, kleinerer Kopf, flache Kappe.
     Figure fig;
-    addPart(&fig, &fig.legL, makeBoxGeometry(0.34f, 0.34f, 0.98f, legCol, -0.49f));
-    addPart(&fig, &fig.legR, makeBoxGeometry(0.34f, 0.34f, 0.98f, legCol, -0.49f));
-    addPart(&fig, &fig.armL, makeBoxGeometry(0.28f, 0.28f, 0.92f, bodyCol, -0.46f));
-    addPart(&fig, &fig.armR, makeBoxGeometry(0.28f, 0.28f, 0.92f, bodyCol, -0.46f));
-    addPart(&fig, &fig.body, makeBoxGeometry(0.92f, 0.52f, 1.05f, bodyCol));
-    addPart(&fig, &fig.head, makeBoxGeometry(0.58f, 0.58f, 0.62f, skinCol));
-    addPart(&fig, &fig.cap, makeBoxGeometry(0.68f, 0.68f, 0.2f, capCol));
+    fig.cpuCount = 0;
+    addPart(&fig, &fig.legL, makeBoxGeometry(0.24f, 0.26f, 0.82f, legCol, -0.41f));
+    addPart(&fig, &fig.legR, makeBoxGeometry(0.24f, 0.26f, 0.82f, legCol, -0.41f));
+    addPart(&fig, &fig.armL, makeBoxGeometry(0.20f, 0.22f, 0.72f, bodyCol, -0.36f));
+    addPart(&fig, &fig.armR, makeBoxGeometry(0.20f, 0.22f, 0.72f, bodyCol, -0.36f));
+    addPart(&fig, &fig.body, makeBoxGeometry(0.72f, 0.42f, 0.62f, bodyCol));
+    addPart(&fig, &fig.head, makeBoxGeometry(0.42f, 0.42f, 0.32f, skinCol));
+    addPart(&fig, &fig.cap, makeBoxGeometry(0.48f, 0.48f, 0.09f, capCol));
     return fig;
 }
 
@@ -177,6 +386,20 @@ static void swingBasis(V3d right, V3d up, V3d at, float angle,
     u2->z = up.z * c + at.z * s;
 }
 
+static void fillCpuPart(const Figure *fig, int partIdx, V3d pos, V3d a0, V3d a1, V3d a2) {
+    if (partIdx < 0 || partIdx >= fig->cpuCount) return;
+    int idx = fig->cpu[partIdx];
+    if (idx < 0 || idx >= numCpuBoxes) return;
+    CpuBox *b = &cpuBoxes[idx];
+    b->hidden = 0;
+    b->cen[0] = pos.x + a2.x * b->czoff;
+    b->cen[1] = pos.y + a2.y * b->czoff;
+    b->cen[2] = pos.z + a2.z * b->czoff;
+    b->ax0[0] = a0.x; b->ax0[1] = a0.y; b->ax0[2] = a0.z;
+    b->ax1[0] = a1.x; b->ax1[1] = a1.y; b->ax1[2] = a1.z;
+    b->ax2[0] = a2.x; b->ax2[1] = a2.y; b->ax2[2] = a2.z;
+}
+
 static void poseFigure(const Figure *fig, float x, float y, float yaw, float swing) {
     V3d right, up, at;
     yawBasis(yaw, &right, &up, &at);
@@ -184,27 +407,34 @@ static void poseFigure(const Figure *fig, float x, float y, float yaw, float swi
     V3d pos;
 
     swingBasis(right, up, at, swing, &r2, &u2, &a2);
-    pos.x = x - right.x * 0.27f; pos.y = y - right.y * 0.27f; pos.z = 0.98f;
+    pos.x = x - right.x * 0.17f; pos.y = y - right.y * 0.17f; pos.z = 0.82f;
     setFrameMatrix(fig->legL, r2, u2, a2, pos);
+    fillCpuPart(fig, 0, pos, r2, u2, a2);
 
     swingBasis(right, up, at, -swing, &r2, &u2, &a2);
-    pos.x = x + right.x * 0.27f; pos.y = y + right.y * 0.27f; pos.z = 0.98f;
+    pos.x = x + right.x * 0.17f; pos.y = y + right.y * 0.17f; pos.z = 0.82f;
     setFrameMatrix(fig->legR, r2, u2, a2, pos);
+    fillCpuPart(fig, 1, pos, r2, u2, a2);
 
     swingBasis(right, up, at, -swing * 0.8f, &r2, &u2, &a2);
-    pos.x = x - right.x * 0.6f; pos.y = y - right.y * 0.6f; pos.z = 1.74f;
+    pos.x = x - right.x * 0.39f; pos.y = y - right.y * 0.39f; pos.z = 1.36f;
     setFrameMatrix(fig->armL, r2, u2, a2, pos);
+    fillCpuPart(fig, 2, pos, r2, u2, a2);
 
     swingBasis(right, up, at, swing * 0.8f, &r2, &u2, &a2);
-    pos.x = x + right.x * 0.6f; pos.y = y + right.y * 0.6f; pos.z = 1.74f;
+    pos.x = x + right.x * 0.39f; pos.y = y + right.y * 0.39f; pos.z = 1.36f;
     setFrameMatrix(fig->armR, r2, u2, a2, pos);
+    fillCpuPart(fig, 3, pos, r2, u2, a2);
 
-    pos.x = x; pos.y = y; pos.z = 1.52f;
+    pos.x = x; pos.y = y; pos.z = 1.13f;
     setFrameMatrix(fig->body, right, up, at, pos);
-    pos.z = 2.24f;
+    fillCpuPart(fig, 4, pos, right, up, at);
+    pos.z = 1.60f;
     setFrameMatrix(fig->head, right, up, at, pos);
-    pos.z = 2.64f;
+    fillCpuPart(fig, 5, pos, right, up, at);
+    pos.z = 1.80f;
     setFrameMatrix(fig->cap, right, up, at, pos);
+    fillCpuPart(fig, 6, pos, right, up, at);
 }
 
 static void LookAt(Frame *frame, V3d pos, V3d target) {
@@ -225,10 +455,10 @@ static void LookAt(Frame *frame, V3d pos, V3d target) {
 }
 
 struct Obstacle { float x, y, r; };
-static Obstacle obstacles[32];
+static Obstacle obstacles[80];
 static int numObstacles = 0;
 static void addObstacle(float x, float y, float r) {
-    if (numObstacles < 32) {
+    if (numObstacles < 80) {
         obstacles[numObstacles].x = x;
         obstacles[numObstacles].y = y;
         obstacles[numObstacles].r = r;
@@ -237,15 +467,1526 @@ static void addObstacle(float x, float y, float r) {
 }
 
 static Figure playerFig;
-static Figure residentFig;
 static Frame *markerFrame = nil;
+
 static float playerX = 0.0f;
-static float playerY = -2.5f;
+static float playerY = -4.8f;
 static float playerYaw = 1.5708f;
+
+// ---- NPCs, weapon rules, checkpoint, messages (PS2 rules layer) --
+// Weekly tax audit layer (PS2 main focus): a game-week timer runs a
+// tax officer NPC through the home. Every resident has paper status
+// (offen/fehlerhaft/erledigt + progress). CIRCLE at a resident does
+// the papers by the player (bound: no walking/shooting/other tasks),
+// L1 assigns a hired caregiver (L2 hires, money costs), START pays
+// the oldest open fine. Residents have special-protection status:
+// neglected care creates complaints that land on the manager (answer
+// CROSS / pay SQUARE / assign caregiver CIRCLE in the dialog).
+enum NpcKind { NPC_RESIDENT = 0, NPC_POLICE = 1, NPC_SECURITY = 2,
+               NPC_CAREGIVER = 3, NPC_TAXOFFICER = 4, NPC_INTRUDER = 5,
+               NPC_BANK = 6, NPC_BAUMARKT = 7, NPC_MARKT = 8, NPC_TANKWART = 9 };
+enum ShotResult { SHOT_SAFE = 0, SHOT_WASTE = 1, SHOT_FAIL = 2 };
+enum PaperStatus { PAPER_OPEN = 0, PAPER_FAULTY = 1, PAPER_DONE = 2 };
+enum ModalKind { MODAL_NONE = 0, MODAL_WASTE = 1, MODAL_COMPLAINT = 2,
+                 MODAL_TAX = 3 };
+
+struct Npc {
+    Figure fig;
+    int kind;
+    float homeX, homeY, homeYaw;
+    float curX, curY;
+    float yaw, phase;
+    bool armed;                // officers carry a weapon until disarmed
+    float alert;               // 0..1, builds up when noticed late/fast
+    bool startled;             // resident stepped back after an incident
+    float startleX, startleY;
+    int weaponCpu;
+    int indicatorCpu;          // alert light above officers' heads
+    // Tax papers (residents) and caregiver/tax-officer work targets.
+    char name[12];
+    int paperStatus;
+    float paperProg;           // 0..100
+    bool paperFaulty;          // issued faulty this week
+    int assignedTo;            // caregiver -> resident npc idx, else -1
+    int careGiverOf;           // resident -> caregiver npc idx, else -1
+    float careWait;            // seconds without care (error system)
+    float errIn;               // seconds until a neglected-care error
+    int complaintsWeek;
+    bool hired;                // caregiver is on the payroll
+    bool offStage;             // unsichtbar geparkt (Steueramt/Betreuer/Eindringling)
+};
+static const int kMaxNpcs = 17;
+static Npc npcs[17];
+static int numNpcs = 0;
+
+static int playerWeaponCpu = -1;
+static bool playerHasWeapon = false;
+// Magazine state: 6 rounds, TRIANGLE or an empty R2 press reloads.
+static const int kMagSize = 6;
+static int playerAmmo = 0;
+static bool reloading = false;
+static float reloadTimer = 0.0f;
+static bool aiming = false;
+static int aimTargetIdx = -1;
+static int disarmTargetIdx = -1;
+static float disarmProgress = 0.0f;   // 0..1 while SQUARE is held
+static float disarmNotice = 0.0f;     // seconds the officer needs to notice
+static float disarmDelay = 2.8f;
+static uint32 prevButtons = 0;
+
+static int wasteCpu[6];
+static float wasteX[6], wasteY[6];
+static bool wasteActive[6];
+static int wasteCount = 0;
+
+enum GameState { GS_PLAY = 0, GS_FAIL = 1 };
+static int gameState = GS_PLAY;
+static float failTimer = 0.0f;
+
+// CheckpointState folgt unten nach der Penalty-Definition (voller Stand).
+static bool checkpointInside = false;
+
+static char msgLines[5][44];
+static int msgCount = 0;
+static int msgR = 255, msgG = 255, msgB = 255;
+static float msgTtl = 0.0f;
+static bool msgModal = false;         // must be confirmed with CROSS
+static bool msgPulse = false;         // pulsierende Anzeige ohne Modal-Sperre (Steuerwarnung)
+static int modalKind = MODAL_NONE;
+static float modalAnimT = 0.0f;         // Pulsphase der Wartemarkierung (laeuft auch im Dialog)
+static char hintText[56];
+
+// ---- Tageskreis (Zwischenfassung): 6 Stationen per Kreuz-Knopf ----
+// Aufnahme (Anmeldung), Schlafen, Essen (Kueche), Duschen,
+// Reinigung (Werkstatt) und Beratung. Jede Station einmal pro
+// Runde erledigen; alle sechs geben 15 EUR Bonus und eine neue
+// Runde startet. Stationen stehen bei den Zonen aus scene.json.
+static bool tagesDone[6];
+static int tagesCount = 0;
+static int nearStation = -1;   // von updateGame je Bildfolge gesetzt
+static const char *kTagesName[6] = {"AUFNAHME", "SCHLAFEN", "ESSEN",
+                                  "DUSCHEN", "REINIGUNG", "BERATUNG"};
+static const float kTagesX[6] = {-8.0f, -8.0f, 8.5f, 11.0f, 0.8f, 9.0f};
+static const float kTagesY[6] = {-4.5f, 4.0f, 4.5f, 0.5f, 6.0f, -4.5f};
+
+// ---- weekly tax audit state (slow-start economy) -----------------
+// Werte sind Variablen: die Lua-Schicht (CFG in SCRIPTS.LUA) darf sie
+// beim Start ueberschreiben; die Regeln bleiben in C++ (siehe unten).
+static float kWeekSeconds = 120.0f;   // one game week
+static int kCaregiverHireCost = 30;
+static int kAssignCost = 5;           // papers wage per assignment
+static int cfgIncomePerResident = 2;  // slow-start income every 10 s
+static int cfgComplaintAnswerCost = 10;
+static int cfgComplaintPayCost = 18;
+static int cfgComplaintAnzeigeCost = 30;
+// Bankkredit wie in der Web-Version: Betreuer wird eingestellt, die
+// fehlende Differenz steht als Strafe (KREDIT) offen - nur bis zum
+// Limit; darueber gilt weiter die alte Ablehnung.
+static bool cfgBankCreditEnabled = true;
+static int cfgBankCreditLimit = 30;
+static const int kMaxCaregivers = 3;
+static float weekTimeLeft = 120.0f;
+static int weekNumber = 1;
+static int geld = 60;                       // slow start, like the web game
+static int ruf = 70;                        // reputation 0..100
+static float incomeTimer = 0.0f;
+static bool mustHireCaregiver = false;      // audit obligation after fines
+static bool taxWarned = false;              // 15s warning shown this week
+static int taxOfficerIdx = -1;
+static bool taxOfficerIn = false;           // officer walks in / stays
+static float taxOfficerLeaveIn = 0.0f;
+static int paperChannelNpc = -1;            // player does papers (bound)
+struct Penalty { char name[12]; int amount; };
+static const int kMaxPenalties = 24;
+static Penalty penalties[24];
+static int penaltyCount = 0;
+struct Complaint { int resIdx; bool anzeige; };
+static Complaint complaints[6];
+static int complaintCount = 0;
+static int taxDlgFine = 0, taxDlgRuf = 0, taxDlgOffen = 0, taxDlgFehler = 0;
+// ---- Gameplay-Ausbau: Uhr, Upgrades, Missionen, Zielanzeige -----
+static float gameClock = 0.0f;              // Spielsekunden (fuer 60s-Regel)
+static bool firstPaperDone = false;         // erste erledigte Papierarbeit
+static bool msgSticky = false;              // Beschwerde-Banner (nicht-modal, bleibt)
+static char pendLines[4][44];               // eine wartende Meldung hinter Modal/Banner
+static int pendCount = 0, pendR = 255, pendG = 255, pendB = 255;
+static float pendTtl = 3.0f;
+static int upBettenLv = 0, upTempoLv = 0, upBotLv = 0, upQualLv = 0; // je 0..3
+static int upgSel = 0;                      // gewaehltes Upgrade (Werkbank/DREIECK)
+static float upgArmT = 0.0f;                // KREUZ kauft, solange dies laeuft
+static int upgCost[4] = {45, 55, 80, 65};   // Betten, Tempo, Bot, Qualitaet
+static float botTimer = 0.0f;               // Auto-Helfer-Takt
+static int missionDone[6] = {0, 0, 0, 0, 0, 0};
+static int missionCount = 0;
+static const char *kMissionTitel[6] = {"TAGESKREIS", "BETREUER", "DORF-LIEFERUNG",
+                                      "STEUERWOCHE", "UPGRADE", "SYNAGOGE SICHER"};
+static const int kMissionGeld[6] = {20, 15, 15, 25, 20, 30};
+static const int kMissionRuf[6] = {2, 2, 1, 3, 2, 3};
+static const char *kTagesCode[6] = {"ANM", "BET", "KUE", "DUS", "REI", "BER"};
+static float tgtX = -8.0f, tgtY = -4.5f;    // aktuelles HUD-/Marker-Ziel
+static char tgtName[16] = "ANMELDUNG";
+static int tgtDist = 0, tgtDir = 0;         // Meter + Kompass 0=N 1=O 2=S 3=W
+static int gainShown = 0;                   // "+X EUR"-Rueckmeldung im GELD-Feld
+static float gainTtl = 0.0f;
+static int tagesChannel = -1;               // laufender Stations-Kanal (-1 aus)
+static float tagesProg = 0.0f;              // 0..1
+static bool onboardMoved = false, onboardPapers = false, onboardVillage = false;
+static float synEventTimer = 0.0f;          // 90-s-Limit des Synagogen-Events
+struct CheckpointState {
+    float x, y, yaw;
+    bool hasWeapon;
+    int ammo;
+    bool armed[17];
+    int geld, ruf, weekNumber;
+    float weekTimeLeft;
+    int upLv[4];
+    bool tagesDone[6];
+    int tagesCount;
+    int missionDone[6], missionCount;
+    int stockR, stockE, stockW, stockS;
+    Penalty penalties[24];
+    int penaltyCount;
+    bool hasBroom, hasGarlic;
+};
+static CheckpointState checkpoint;
+
+static const char *npcLabel(int kind) {
+    if (kind == NPC_POLICE) return "POLIZEI";
+    if (kind == NPC_SECURITY) return "SECURITY";
+    if (kind == NPC_TAXOFFICER) return "STEUERAMT";
+    if (kind == NPC_INTRUDER) return "EINDRINGLING";
+    if (kind == NPC_CAREGIVER) return "BETREUER";
+    if (kind == NPC_BANK) return "BERATER";
+    if (kind == NPC_BAUMARKT) return "VERKAEUFER";
+    if (kind == NPC_MARKT) return "KASSIERER";
+    if (kind == NPC_TANKWART) return "TANKWART";
+    return "ASYLBEWERBER";
+}
+
+// One pure rule used by every shot: nobody is harmed. A shot at a
+// resident creates litter to clean up; a shot at a protected person
+// (police/security officers, the tax officer, caregivers) fails the
+// run and reloads the checkpoint. Weapon protection stays separate
+// from care/tax rules: only police/security can be disarmed.
+static ShotResult evaluateShot(int targetKind) {
+    if (targetKind < 0) return SHOT_SAFE;
+    if (targetKind == NPC_RESIDENT) return SHOT_WASTE;
+    return SHOT_FAIL;
+}
+
+// One round spent, or -1 when the magazine is already empty.
+static int consumeRound(int ammo) {
+    return ammo > 0 ? ammo - 1 : -1;
+}
+
+// Delayed noticing: an officer facing the player notices a disarm
+// attempt fast, from the side later, from behind latest.
+static float noticeDelayFor(float officerYaw, float dx, float dy) {
+    float dist = sqrtf(dx * dx + dy * dy);
+    if (dist < 0.001f) return 0.7f;
+    float toPlayer = atan2f(dy / dist, dx / dist);
+    float diff = fmodf(toPlayer - officerYaw, 6.2831853f);
+    if (diff > 3.14159265f) diff -= 6.2831853f;
+    if (diff < -3.14159265f) diff += 6.2831853f;
+    diff = fabsf(diff);
+    if (diff < 1.2f) return 0.7f;
+    if (diff < 2.2f) return 1.7f;
+    return 2.8f;
+}
+
+static void showMsg(const char *l1, const char *l2, const char *l3,
+                    const char *l4, int r, int g, int b, float ttl, bool modal) {
+    // Offener Pflichtdialog (Steuer) oder Beschwerde-Banner darf von
+    // einer Hinweiszeile nicht ueberschrieben werden, sonst laeuft der
+    // Dialog unsichtbar weiter. Die Zeile geht in eine Einfach-Warteschlange
+    // und erscheint nach dem Schliessen (z. B. Synagogen-Alarm hinter Steuer).
+    if ((msgModal || msgSticky) && !modal) {
+        pendCount = 0;
+        const char *pl[4] = {l1, l2, l3, l4};
+        for (int i = 0; i < 4; i++) {
+            if (!pl[i] || !pl[i][0]) continue;
+            strncpy(pendLines[pendCount], pl[i], 43);
+            pendLines[pendCount][43] = 0;
+            pendCount++;
+        }
+        pendR = r; pendG = g; pendB = b; pendTtl = ttl > 0.0f ? ttl : 3.0f;
+        return;
+    }
+    const char *lines[5] = {l1, l2, l3, l4, ""};
+    msgCount = 0;
+    for (int i = 0; i < 5; i++) {
+        if (!lines[i] || !lines[i][0]) continue;
+        strncpy(msgLines[msgCount], lines[i], 43);
+        msgLines[msgCount][43] = 0;
+        msgCount++;
+    }
+    msgR = r; msgG = g; msgB = b;
+    msgTtl = ttl;
+    msgModal = modal;
+    msgPulse = false;   // Puls setzt nur die Steuerwarnung gezielt danach
+}
+// Wartende Hinweiszeile zeigen, sobald kein Dialog/Banner mehr offen ist.
+static void flushPending() {
+    if (pendCount <= 0 || msgModal || msgSticky) return;
+    const char *l[4] = {pendLines[0], pendCount > 1 ? pendLines[1] : "",
+                        pendCount > 2 ? pendLines[2] : "",
+                        pendCount > 3 ? pendLines[3] : ""};
+    int r = pendR, g = pendG, b = pendB;
+    float ttl = pendTtl;
+    pendCount = 0;
+    showMsg(l[0], l[1], l[2], l[3], r, g, b, ttl, false);
+}
+
+// ---- tax audit / caregiver / complaint rules (pure + game) -----
+static int taxFineFor(int paperStatus) {
+    if (paperStatus == PAPER_DONE) return 0;
+    if (paperStatus == PAPER_FAULTY) return 10;
+    return 20;
+}
+static int taxRufDeltaFor(int paperStatus) {
+    if (paperStatus == PAPER_DONE) return 0;
+    if (paperStatus == PAPER_FAULTY) return -3;
+    return -6;
+}
+static float paperWorkRate(bool byCaregiver) {
+    float base = byCaregiver ? 18.0f : 25.0f;
+    return base * (1.0f + 0.35f * (float)upTempoLv); // Tempo-Upgrade wirkt mit
+}
+// Good care lowers the error rate: neglected residents tick 6x faster.
+static float errorFactorFor(bool hasCare) { return hasCare ? 0.15f : 1.0f; }
+static int clampRufVal(int v) { return v < 0 ? 0 : (v > 100 ? 100 : v); }
+// Ruf wirkt auf Einkommen und Tagesbonus: 0.6x (Ruf 0) bis 1.4x (Ruf 100).
+static float rufFactor() { return 0.6f + 0.008f * (float)ruf; }
+// Tempo-Upgrade: je Stufe 35 % schnellere Kanaele und Papiere.
+static float speedFactor() { return 1.0f + 0.35f * (float)upTempoLv; }
+
+// ---- synagogue side event: recurring intruders, repelled calmly --
+// Trigger: timer (first after ~18 s, then ~75 s after each resolve).
+// Items: BESEN (broom/flock tool, workshop) + KNOBLAUCH (kitchen).
+// Repel: hold SQUARE near an intruder - light, noise and smell raise
+// scare; at 100 the intruder leaves the synagogue and disappears.
+// L1 calls security while an event runs (5 EUR, cooldown). Reward
+// when all are gone: +30 EUR, +3 RUF. Shooting an intruder fails at
+// once via evaluateShot (protected person), checkpoint reload resets
+// the event; items stay with the player.
+static bool hasBroom = false;
+static bool hasGarlic = false;
+static int broomPickupCpu = -1, garlicPickupCpu = -1;
+static int broomHeldCpu = -1, garlicHeldCpu = -1, synLampCpu = -1;
+static bool repellingNow = false;
+enum SynState { SYN_OFF = 0, SYN_ENTER = 1, SYN_IN = 2, SYN_FLEE = 3 };
+struct SynIntruder {
+    int npcIdx;
+    int state;
+    float scare;        // 0..100
+    float spotX, spotY; // place inside the synagogue
+    float tx, ty;       // current walk target
+};
+static SynIntruder synIntruders[3];
+static bool synActive = false;
+static float synNextIn = 18.0f;
+static float synCallCooldown = 0.0f;
+static int synCalls = 0;
+static int kSynRewardGeld = 30;
+static int kSynRewardRuf = 3;
+static int kSynCallCost = 5;
+static float cfgSynRepeatDelay = 75.0f;  // seconds until the next event
+// Telefon-Side-Event: Bewohner an der Anmeldung ruft an (Zustand hier
+// frueh, damit die Lua-CFG-Anwendung die Zeiten setzen kann).
+static float phoneNextAt = 14.0f;   // erster Anruf (Spielsekunden elapsed)
+static float phoneRepeatS = 75.0f;  // Lua CFG telefon_wiederholung
+static int phoneCalls = 0;
+static float synScareRate(bool broom, bool garlic) {
+    if (broom && garlic) return 34.0f;
+    if (broom || garlic) return 16.0f;
+    return 6.0f;
+}
+static int synInsideCount() {
+    int n = 0;
+    for (int i = 0; i < 3; i++)
+        if (synIntruders[i].state == SYN_ENTER || synIntruders[i].state == SYN_IN) n++;
+    return n;
+}
+static float synMaxScare() {
+    float m = 0.0f;
+    for (int i = 0; i < 3; i++)
+        if (synIntruders[i].state == SYN_IN && synIntruders[i].scare > m)
+            m = synIntruders[i].scare;
+    return m;
+}
+static void synResetEvent() {
+    synActive = false;
+    synEventTimer = 0.0f;
+    synNextIn = 20.0f;
+    synCallCooldown = 0.0f;
+    repellingNow = false;
+    for (int i = 0; i < 3; i++) {
+        synIntruders[i].state = SYN_OFF;
+        synIntruders[i].scare = 0.0f;
+        if (synIntruders[i].npcIdx >= 0 && synIntruders[i].npcIdx < numNpcs) {
+            npcs[synIntruders[i].npcIdx].curX = npcs[synIntruders[i].npcIdx].homeX;
+            npcs[synIntruders[i].npcIdx].curY = npcs[synIntruders[i].npcIdx].homeY;
+        }
+    }
+}
+static void synTrigger() {
+    static const float spawnX[3] = {8.6f, 9.5f, 10.4f};
+    static const float spotX[3] = {8.3f, 9.5f, 10.7f};
+    static const float spotY[3] = {-9.6f, -10.2f, -9.6f};
+    synActive = true;
+    synEventTimer = 0.0f;
+    for (int i = 0; i < 3; i++) {
+        SynIntruder *s = &synIntruders[i];
+        s->state = SYN_ENTER;
+        s->scare = 0.0f;
+        s->spotX = spotX[i]; s->spotY = spotY[i];
+        s->tx = 9.5f; s->ty = -10.9f;
+        if (s->npcIdx >= 0 && s->npcIdx < numNpcs) {
+            npcs[s->npcIdx].curX = spawnX[i];
+            npcs[s->npcIdx].curY = -13.4f;
+            npcs[s->npcIdx].startled = false;
+        }
+    }
+    showMsg("EINDRINGLINGE IN DER SYNAGOGE",
+            "BESEN WERKSTATT - KNOBLAUCH KUECHE",
+            "QUADRAT HALTEN: LICHT LAERM GERUCH",
+            "SELECT=SECURITY RUFEN (5 EUR)", 255, 190, 80, 6.0f, false);
+    printf("synagogue intruders entered count=%d\n", synInsideCount());
+    luaEvent("synagogue_triggered", synInsideCount(), geld);
+    audioTone(2);
+}
+static void synResolve() {
+    addGeld(kSynRewardGeld);
+    ruf = clampRufVal(ruf + kSynRewardRuf);
+    synActive = false;
+    synNextIn = cfgSynRepeatDelay;
+    char l2[44];
+    snprintf(l2, sizeof(l2), "+%d EUR RUF +%d", kSynRewardGeld, kSynRewardRuf);
+    showMsg("SYNAGOGE WIEDER SICHER", "EINDRINGLINGE SIND WEG", l2,
+            "KEINE GEWALT - ALLES GUT", 120, 255, 140, 5.0f, false);
+    printf("synagogue resolved reward_geld=%d ruf=%d geld=%d calls=%d\n",
+           kSynRewardGeld, kSynRewardRuf, geld, synCalls);
+    luaEvent("synagogue_resolved", kSynRewardGeld, kSynRewardRuf);
+    audioTone(1);
+    missionComplete(5);
+}
+// 90-s-Limit: das Event haengt nie endlos. Die Eindringlinge ziehen ab,
+// es gibt keinen Lohn - der naechste Alarm folgt dem Wiederhol-Takt.
+static void synTimeout() {
+    for (int i = 0; i < 3; i++) {
+        SynIntruder *s = &synIntruders[i];
+        if (s->state == SYN_IN || s->state == SYN_ENTER) {
+            s->state = SYN_OFF;
+            if (s->npcIdx >= 0 && s->npcIdx < numNpcs) {
+                npcs[s->npcIdx].curX = 0.0f;
+                npcs[s->npcIdx].curY = -25.0f;
+            }
+        }
+    }
+    synActive = false;
+    synEventTimer = 0.0f;
+    synNextIn = cfgSynRepeatDelay;
+    showMsg("SYNAGOGE: EINDRINGLINGE ABGEHAUEN", "ZEITLIMIT - KEIN LOHN",
+            "NAECHSTER ALARM KOMMT WIEDER", "", 255, 190, 80, 4.0f, false);
+    printf("synagogue timeout intruders leave no_reward\n");
+    luaEvent("synagogue_timeout", 0, geld);
+    audioTone(1);
+}
+// Per-frame event step: enter/inside/flee walk targets and resolve.
+// Wiederkehrendes Telefon-Side-Event: ein Bewohner an der Anmeldung
+// (erster Bewohner) sagt den Satz oben als Dialogzeile und als echte
+// Sprachaufnahme (Kind 4). Kein Modal-Zwang: Bewegung bleibt frei.
+static void updatePhoneEvent(float dt, float elapsed) {
+    (void)dt;
+    if (elapsed < phoneNextAt) return;
+    if (msgModal) { phoneNextAt = elapsed + 2.0f; return; }
+    phoneCalls++;
+    int resIdx = -1;
+    for (int i = 0; i < numNpcs; i++)
+        if (npcs[i].kind == NPC_RESIDENT) { resIdx = i; break; }
+    printf("phone event call=%d resident=%d name=%s x=%.2f y=%.2f geld=%d\n",
+           phoneCalls, resIdx, resIdx >= 0 ? npcs[resIdx].name : "-",
+           resIdx >= 0 ? npcs[resIdx].curX : 0.0f,
+           resIdx >= 0 ? npcs[resIdx].curY : 0.0f, geld);
+    showMsg(kPhoneLine1, kPhoneLine2, "", "", 255, 230, 150, 9.0f, false);
+    phoneSpeechPlay();
+    luaEvent("phone_call", phoneCalls, geld);
+    phoneNextAt = elapsed + phoneRepeatS;
+}
+static void updateSynagogueEvent(float dt, float elapsed) {
+    repellingNow = false;
+    if (synCallCooldown > 0.0f) synCallCooldown -= dt;
+    if (!synActive) {
+        synNextIn -= dt;
+        if (synNextIn <= 0.0f) synTrigger();
+        return;
+    }
+    synEventTimer += dt;
+    if (synEventTimer >= 90.0f) { synTimeout(); return; }
+    bool anyLeft = false;
+    for (int i = 0; i < 3; i++) {
+        SynIntruder *s = &synIntruders[i];
+        if (s->npcIdx < 0 || s->npcIdx >= numNpcs) continue;
+        Npc *n = &npcs[s->npcIdx];
+        float dx = n->curX - s->tx, dy = n->curY - s->ty;
+        float dist = sqrtf(dx * dx + dy * dy);
+        if (s->state == SYN_ENTER) {
+            if (dist < 0.6f) {
+                if (s->ty < -10.8f) { s->tx = s->spotX; s->ty = s->spotY; }
+                else { s->state = SYN_IN; }
+            }
+        } else if (s->state == SYN_IN) {
+            anyLeft = true;
+            if (!repellingNow) s->scare -= dt * 1.5f;
+            if (s->scare < 0.0f) s->scare = 0.0f;
+            s->tx = s->spotX + sinf(elapsed * 0.3f + n->phase) * 0.5f;
+            s->ty = s->spotY + cosf(elapsed * 0.23f + n->phase) * 0.3f;
+            if (s->scare >= 100.0f) {
+                s->state = SYN_FLEE;
+                s->tx = 9.5f; s->ty = -12.6f;
+                printf("synagogue intruder flees idx=%d\n", i);
+            }
+        } else if (s->state == SYN_FLEE) {
+            if (dist < 0.7f) {
+                if (s->ty > -13.0f) { s->tx = n->curX; s->ty = -15.5f; }
+                else {
+                    s->state = SYN_OFF;
+                    n->curX = n->homeX;
+                    n->curY = n->homeY;
+                    printf("synagogue intruder gone idx=%d\n", i);
+                }
+            }
+        }
+    }
+    if (synActive && !anyLeft && synInsideCount() == 0) synResolve();
+}
+// Accelerated event test at boot (scratch values, like the tax test):
+// trigger, repel with both items, flee, reward - all logged.
+static void runSynagogueSelfTest() {
+    float scare = 0.0f;
+    for (int s = 0; s < 30 && scare < 100.0f; s++) scare += synScareRate(true, true) * 0.1f;
+    bool fled = scare >= 100.0f;
+    int rufAfter = clampRufVal(ruf + kSynRewardRuf);
+    printf("synagogue_checks shot_fail=%d label_ok=%d rate_ok=%d scare_full=%d\n",
+           evaluateShot(NPC_INTRUDER) == SHOT_FAIL ? 1 : 0,
+           strcmp(npcLabel(NPC_INTRUDER), "EINDRINGLING") == 0 ? 1 : 0,
+           synScareRate(true, true) > synScareRate(true, false)
+               && synScareRate(true, false) > synScareRate(false, false) ? 1 : 0,
+           fled ? 1 : 0);
+    printf("synagogue_event_test entered=3 repelled=%d reward_geld=%d ruf_delta=%d ruf_after=%d cpu_boxes=%d npcs=%d\n",
+           fled ? 3 : 0, fled ? kSynRewardGeld : 0,
+           fled ? kSynRewardRuf : 0, rufAfter, numCpuBoxes, numNpcs);
+    fflush(stdout);
+}
+static int residentCount() {
+    int n = 0;
+    for (int i = 0; i < numNpcs; i++) if (npcs[i].kind == NPC_RESIDENT) n++;
+    return n;
+}
+static int caregiverHiredCount() {
+    int n = 0;
+    for (int i = 0; i < numNpcs; i++)
+        if (npcs[i].kind == NPC_CAREGIVER && npcs[i].hired) n++;
+    return n;
+}
+static int freeCaregiver() {
+    for (int i = 0; i < numNpcs; i++)
+        if (npcs[i].kind == NPC_CAREGIVER && npcs[i].hired && npcs[i].assignedTo < 0)
+            return i;
+    return -1;
+}
+static void addPenalty(const char *name, int amount) {
+    if (amount <= 0) return;
+    // Gleichnamiger Posten wird erhoeht statt einen Slot zu belegen.
+    for (int i = 0; i < penaltyCount; i++) {
+        if (strcmp(penalties[i].name, name) == 0) {
+            penalties[i].amount += amount;
+            return;
+        }
+    }
+    if (penaltyCount >= kMaxPenalties) {
+        // Voll: die zwei kleinsten Posten zu einem zusammenfassen, dann
+        // anhaengen - eine Busse verschwindet nie still.
+        int s1 = 0, s2 = 1;
+        if (penalties[s2].amount < penalties[s1].amount) { int t = s1; s1 = s2; s2 = t; }
+        for (int i = 2; i < penaltyCount; i++) {
+            if (penalties[i].amount < penalties[s1].amount) { s2 = s1; s1 = i; }
+            else if (penalties[i].amount < penalties[s2].amount) { s2 = i; }
+        }
+        penalties[s1].amount += penalties[s2].amount;
+        for (int i = s2 + 1; i < penaltyCount; i++) penalties[i - 1] = penalties[i];
+        penaltyCount--;
+    }
+    Penalty *p = &penalties[penaltyCount++];
+    strncpy(p->name, name, 11); p->name[11] = 0;
+    p->amount = amount;
+}
+// Einheitliche Geldregel: reicht das Geld nicht, wird die Differenz als
+// Kredit-Strafe gebucht - das Geld geht nie still ins Negative.
+static bool spendMoney(int cost, const char *penName) {
+    if (cost <= 0) return true;
+    if (geld >= cost) { geld -= cost; return true; }
+    int diff = cost - geld;
+    addPenalty(penName, diff);
+    printf("credit booked for=%s diff=%d geld=0 penalties=%d\n",
+           penName, diff, penaltyCount);
+    geld = 0;
+    luaEvent("bank_credit", diff, geld);
+    return true;
+}
+// Geld gutschreiben mit kurzer "+X EUR"-Rueckmeldung im HUD.
+static void addGeld(int amt) {
+    if (amt <= 0) return;
+    geld += amt;
+    gainShown = amt;
+    gainTtl = 1.6f;
+}
+// Lua-Mission abgeschlossen: Toast, Belohnung und HUD-Zaehler (einmalig).
+static void missionComplete(int idx) {
+    if (idx < 0 || idx > 5 || missionDone[idx]) return;
+    missionDone[idx] = 1;
+    missionCount++;
+    addGeld(kMissionGeld[idx]);
+    ruf = clampRufVal(ruf + kMissionRuf[idx]);
+    char l1[44], l2[44];
+    snprintf(l1, sizeof(l1), "MISSION %d/6: %s", missionCount, kMissionTitel[idx]);
+    snprintf(l2, sizeof(l2), "+%d EUR  RUF +%d", kMissionGeld[idx], kMissionRuf[idx]);
+    showMsg(l1, l2, "WEITER SO", "", 255, 210, 90, 3.5f, false);
+    printf("mission done idx=%d count=%d geld_reward=%d geld=%d ruf=%d\n",
+           idx, missionCount, kMissionGeld[idx], geld, ruf);
+    luaEvent("mission_done", idx, missionCount);
+    audioTone(1);
+}
+
+// ---- village world Hesepe: stock, prices, talk, buy, deliver ----
+// Typen wie in village_data.h: 0 Bank, 1 Baumarkt, 2 Markt, 3 Tank.
+// Kaufen an der Theke/Zapfsäule (KREUZ), reden mit der Person
+// (KREUZ), liefern im Heim (VIERECK an Werkbank/Kueche/Parkauto).
+// Preise und Belohnungen kommen aus der Lua-CFG (scripts.lua).
+static int stockReinigung = 0, stockEssen = 0, stockWerkzeug = 0, stockSprit = 0;
+static bool questBankDone = false, questBaumarktDone = false;
+static bool questMarktDone = false, questTankDone = false;
+static int villageTalkIdx[4] = {0, 0, 0, 0};
+static int cfgBankKredit = 50, cfgBankKreditStrafe = 60;
+static int cfgBaumarktReinigung = 15, cfgBaumarktWerkzeug = 22;
+static int cfgMarktEssen = 12, cfgTankSprit = 18;
+static int cfgDeliverReinigung = 20, cfgDeliverWerkzeug = 28;
+static int cfgDeliverKueche = 16, cfgDeliverFahrzeug = 24;
+static const char *kVillageName[4] = {"BANKFILIALE", "BAUMARKT",
+                                     "NAHVERSORGER", "TANKSTELLE"};
+static const char *kVillageLines[4][3] = {
+    {"KREDIT FUER DAS HEIM MOEGLICH", "KREDIT FUER BETREUER MOEGLICH",
+     "SCHULD SPAETER MIT START ZAHLEN"},
+    {"REINIGUNG UND WERKZEUG DA", "ERST REINIGUNG DANN WERKZEUG",
+     "WERKBANK IM HEIM LIEFERT"},
+    {"FRISCHES ESSEN IM REGAL", "ESSEN AN DER KASSE KAUFEN",
+     "KUECHE IM HEIM LIEFERT"},
+    {"SPRIT FUER DAS HEIM-AUTO", "AN DER ZAPFSAEULE TANKEN",
+     "PARKPLATZ WEST: BETANKEN"},
+};
+static int villagePriceFor(int typ, int sub) {
+    if (typ == 1) return sub == 0 ? cfgBaumarktReinigung : cfgBaumarktWerkzeug;
+    if (typ == 2) return cfgMarktEssen;
+    if (typ == 3) return cfgTankSprit;
+    return 0; // Bank: Kredit statt Kaufpreis
+}
+// Liefer-Belohnung je Ware (Marge = Belohnung - Kaufpreis, immer positiv).
+static int villageDeliverFor(int typ, int sub) {
+    if (typ == 1) return sub == 0 ? cfgDeliverReinigung : cfgDeliverWerkzeug;
+    if (typ == 2) return cfgDeliverKueche;
+    if (typ == 3) return cfgDeliverFahrzeug;
+    return 0;
+}
+static bool villageKreditOffen() {
+    for (int i = 0; i < penaltyCount; i++)
+        if (strcmp(penalties[i].name, "KREDIT") == 0) return true;
+    return false;
+}
+static void villageTalk(int typ) {
+    if (typ < 0 || typ > 3) return;
+    const char *line = kVillageLines[typ][villageTalkIdx[typ] % 3];
+    villageTalkIdx[typ]++;
+    const char *hint = typ == 0 ? "KREUZ AN THEKE: KREDIT NEHMEN"
+                       : typ == 1 ? "KREUZ AN THEKE: KAUFEN"
+                       : typ == 2 ? "KREUZ AN KASSE: ESSEN KAUFEN"
+                                  : "KREUZ AN ZAPFSAEULE: SPRIT KAUFEN";
+    showMsg(((const char *[]){"BERATER", "VERKAEUFER", "KASSIERER",
+             "TANKWART"})[typ], line, hint, "", 180, 220, 255, 3.5f, false);
+    printf("village talk building=%s line=%d geld=%d\n",
+           kVillageName[typ], villageTalkIdx[typ], geld);
+    luaEvent("village_talk", typ, geld);
+    audioTone(0);
+}
+// Kauf mit freier Wahl: Baumarkt sub 0 = Reinigung (KREUZ), sub 1 =
+// Werkzeug (VIERECK). Kein Zwangswechsel mehr zwischen den Waren.
+static void villageBuy(int typ, int sub) {
+    if (typ < 0 || typ > 3) return;
+    if (typ == 0) { // Bank: Kredit wie der bestehende Spielkern-Kredit
+        if (villageKreditOffen()) {
+            showMsg("KREDIT IST OFFEN", "ERST MIT START ZAHLEN",
+                    "DANN NEUER KREDIT MOEGLICH", "", 255, 190, 80, 3.0f, false);
+            audioTone(2);
+            return;
+        }
+        if (penaltyCount >= kMaxPenalties) {
+            showMsg("ZU VIELE OFFENE POSTEN", "ERST STRAFEN ZAHLEN", "", "",
+                    255, 190, 80, 3.0f, false);
+            audioTone(2);
+            return;
+        }
+        addGeld(cfgBankKredit);
+        addPenalty("KREDIT", cfgBankKreditStrafe);
+        bool first = !questBankDone;
+        questBankDone = true;
+        if (first) ruf = clampRufVal(ruf + 1);
+        showMsg("BANKKREDIT GUTGESCHRIEBEN", "BERATER: GESCHAEFT GEMACHT",
+                "SCHULD IM START-PANEL", "", 120, 255, 140, 3.5f, false);
+        printf("village buy building=bank item=kredit amount=%d strafe=%d geld=%d first=%d\n",
+               cfgBankKredit, cfgBankKreditStrafe, geld, first ? 1 : 0);
+        luaEvent("village_bank", cfgBankKredit, geld);
+        audioTone(1);
+        return;
+    }
+    if (typ != 1) sub = 0;
+    int price = villagePriceFor(typ, sub);
+    int deliver = villageDeliverFor(typ, sub);
+    const char *item = typ == 1 ? (sub == 0 ? "reinigung" : "werkzeug")
+                         : typ == 2 ? "essen" : "sprit";
+    const char *itemName = typ == 1 ? (sub == 0 ? "REINIGUNG" : "WERKZEUG")
+                       : typ == 2 ? "ESSEN" : "SPRIT";
+    if (geld < price) {
+        char l1[44];
+        snprintf(l1, sizeof(l1), "%s KOSTET %d EUR", itemName, price);
+        showMsg(l1, "GELD REICHT NICHT", "BANK GIBT KREDIT", "",
+                255, 200, 80, 2.5f, false);
+        printf("village buy denied building=%s item=%s price=%d geld=%d\n",
+               kVillageName[typ], item, price, geld);
+        audioTone(2);
+        return;
+    }
+    geld -= price;
+    if (typ == 1 && sub == 0) stockReinigung++;
+    else if (typ == 1) stockWerkzeug++;
+    else if (typ == 2) stockEssen++;
+    else stockSprit++;
+    onboardVillage = true;
+    bool first = false;
+    if (typ == 1 && !questBaumarktDone) { questBaumarktDone = true; first = true; }
+    if (typ == 2 && !questMarktDone) { questMarktDone = true; first = true; }
+    if (typ == 3 && !questTankDone) { questTankDone = true; first = true; }
+    if (first) ruf = clampRufVal(ruf + 1);
+    char l2[44];
+    snprintf(l2, sizeof(l2), "%s -%dEUR MARGE +%dEUR", itemName, price,
+             deliver - price);
+    showMsg("KAUF ERLEDIGT", l2,
+            first ? "QUEST ERLEDIGT - LIEFERN IM HEIM" : "VORRAT IM PANEL",
+            "", 120, 255, 140, 3.0f, false);
+    printf("village buy building=%s item=%s price=%d margin=%d geld=%d stock_r=%d stock_e=%d stock_w=%d stock_s=%d first=%d\n",
+           kVillageName[typ], item, price, deliver - price, geld, stockReinigung, stockEssen,
+           stockWerkzeug, stockSprit, first ? 1 : 0);
+    luaEvent("village_buy", typ, price);
+    audioTone(1);
+}
+// Delivery points in the home (SQUARE): workshop bench, kitchen
+// counter, parking car west. Returns true when something delivered.
+static bool villageDeliverWerkbank() {
+    if (stockReinigung <= 0 && stockWerkzeug <= 0) return false;
+    const char *item = stockReinigung > 0 ? "reinigung" : "werkzeug";
+    int sub = stockReinigung > 0 ? 0 : 1;
+    int reward = villageDeliverFor(1, sub);
+    if (stockReinigung > 0) stockReinigung--; else stockWerkzeug--;
+    addGeld(reward);
+    showMsg("LIEFERUNG WERKBANK", "REINIGUNG/WERKZEUG ABGEGEBEN",
+            "VERSORGUNG LAEUFT", "", 120, 255, 140, 3.0f, false);
+    printf("village deliver place=werkbank item=%s reward=%d geld=%d stock_r=%d stock_w=%d\n",
+           item, reward, geld, stockReinigung, stockWerkzeug);
+    luaEvent("village_deliver", 1, reward);
+    audioTone(1);
+    missionComplete(2);
+    return true;
+}
+static bool villageDeliverKueche() {
+    if (stockEssen <= 0) return false;
+    stockEssen--;
+    addGeld(cfgDeliverKueche);
+    showMsg("LIEFERUNG KUECHE", "ESSEN ABGEGEBEN", "BEWOHNER SATT", "",
+            120, 255, 140, 3.0f, false);
+    printf("village deliver place=kueche item=essen reward=%d geld=%d stock_e=%d\n",
+           cfgDeliverKueche, geld, stockEssen);
+    luaEvent("village_deliver", 2, cfgDeliverKueche);
+    audioTone(1);
+    missionComplete(2);
+    return true;
+}
+static bool villageDeliverFahrzeug() {
+    if (stockSprit <= 0) return false;
+    stockSprit--;
+    addGeld(cfgDeliverFahrzeug);
+    ruf = clampRufVal(ruf + 1);
+    showMsg("FAHRZEUG BETANKT", "HEIM-AUTO IST BEREIT", "VERSORGUNG KOMPLETT",
+            "", 120, 255, 140, 3.0f, false);
+    printf("village deliver place=parkplatz item=sprit reward=%d geld=%d stock_s=%d\n",
+           cfgDeliverFahrzeug, geld, stockSprit);
+    luaEvent("village_deliver", 3, cfgDeliverFahrzeug);
+    audioTone(1);
+    missionComplete(2);
+    return true;
+}
+// Boot self-test on scratch values (like the tax/synagogue tests):
+// buy math, credit book, delivery rewards, village protection.
+static void runVillageSelfTest() {
+    int scratch = 120;
+    int okBuy = 1;
+    scratch -= villagePriceFor(1, 0); if (scratch < 0) okBuy = 0; // 105
+    scratch -= villagePriceFor(1, 1); if (scratch < 0) okBuy = 0; // 83
+    scratch -= villagePriceFor(2, 0); if (scratch < 0) okBuy = 0; // 71
+    scratch -= villagePriceFor(3, 0); if (scratch < 0) okBuy = 0; // 53
+    int afterCredit = scratch + cfgBankKredit;                     // 103
+    int okCredit = afterCredit == 103 && cfgBankKreditStrafe > cfgBankKredit; // 120-15-22-12-18+50
+    int delivered = cfgDeliverReinigung + cfgDeliverWerkzeug
+                  + cfgDeliverKueche + cfgDeliverFahrzeug;
+    int okDeliver = delivered == 88
+                 && villageDeliverFor(1, 0) > villagePriceFor(1, 0)
+                 && villageDeliverFor(1, 1) > villagePriceFor(1, 1)
+                 && villageDeliverFor(2, 0) > villagePriceFor(2, 0)
+                 && villageDeliverFor(3, 0) > villagePriceFor(3, 0);
+    int okLabel = strcmp(npcLabel(NPC_BANK), "BERATER") == 0
+               && strcmp(npcLabel(NPC_BAUMARKT), "VERKAEUFER") == 0
+               && strcmp(npcLabel(NPC_MARKT), "KASSIERER") == 0
+               && strcmp(npcLabel(NPC_TANKWART), "TANKWART") == 0;
+    int okShot = evaluateShot(NPC_BANK) == SHOT_FAIL
+              && evaluateShot(NPC_BAUMARKT) == SHOT_FAIL
+              && evaluateShot(NPC_MARKT) == SHOT_FAIL
+              && evaluateShot(NPC_TANKWART) == SHOT_FAIL;
+    printf("phone_checks line1=%d line2=%d speech_bytes=%d repeat=%.0f\n",
+           (int)(sizeof(kPhoneLine1) - 1), (int)(sizeof(kPhoneLine2) - 1),
+           (int)sizeof(kTelefonPcm), (double)phoneRepeatS);
+    fflush(stdout);
+    printf("village_checks buy_ok=%d credit_ok=%d deliver_ok=%d label_ok=%d shot_ok=%d geld_after=%d\n",
+           okBuy, okCredit, okDeliver, okLabel, okShot, afterCredit);
+    printf("village_test route=heim_tor_dorfzentrum buildings=%d npcs=%d cpu_boxes=%d quests=bank_baumarkt_markt_tank\n",
+           kNumVillageBuildings, numNpcs, numCpuBoxes);
+    fflush(stdout);
+}
+static void issueWeekPapers() {
+    for (int i = 0; i < numNpcs; i++) {
+        Npc *n = &npcs[i];
+        if (n->kind == NPC_CAREGIVER) n->assignedTo = -1;
+        if (n->kind != NPC_RESIDENT) continue;
+        n->careGiverOf = -1;
+        n->paperProg = 0.0f;
+        n->paperFaulty = (rand() % 100) < 30;
+        n->paperStatus = n->paperFaulty ? PAPER_FAULTY : PAPER_OPEN;
+        n->careWait = 0.0f;
+        n->errIn = 18.0f + (float)(rand() % 20);
+        n->complaintsWeek = 0;
+    }
+    paperChannelNpc = -1;
+}
+static void freeCaregiverOf(int resIdx) {
+    Npc *r = &npcs[resIdx];
+    if (r->careGiverOf >= 0 && r->careGiverOf < numNpcs)
+        npcs[r->careGiverOf].assignedTo = -1;
+    r->careGiverOf = -1;
+}
+static void completePaper(int resIdx, bool byPlayer) {
+    Npc *r = &npcs[resIdx];
+    r->paperStatus = PAPER_DONE;
+    r->paperProg = 100.0f;
+    firstPaperDone = true;
+    if (byPlayer) onboardPapers = true;
+    freeCaregiverOf(resIdx);
+    char l1[44];
+    snprintf(l1, sizeof(l1), "PAPIERE FERTIG: %s", r->name);
+    showMsg(l1, byPlayer ? "SELBST ERLEDIGT" : "DURCH BETREUER ERLEDIGT",
+            "", "", 120, 255, 140, 3.0f, false);
+    printf("paper done resident=%s by=%s geld=%d\n", r->name,
+           byPlayer ? "player" : "caregiver", geld);
+}
+static bool assignCaregiverTo(int cgIdx, int resIdx) {
+    if (cgIdx < 0 || resIdx < 0) return false;
+    if (geld < kAssignCost) return false;
+    geld -= kAssignCost;
+    freeCaregiverOf(resIdx);
+    npcs[cgIdx].assignedTo = resIdx;
+    npcs[resIdx].careGiverOf = cgIdx;
+    printf("caregiver assigned cg=%d resident=%s cost=%d geld=%d\n",
+           cgIdx, npcs[resIdx].name, kAssignCost, geld);
+    return true;
+}
+static bool hireCaregiver(bool loud) {
+    int idx = -1;
+    for (int i = 0; i < numNpcs; i++)
+        if (npcs[i].kind == NPC_CAREGIVER && !npcs[i].hired) { idx = i; break; }
+    if (idx < 0) {
+        if (loud) showMsg("MAX BETREUER ERREICHT", "", "", "",
+                          255, 200, 80, 2.5f, false);
+        return false;
+    }
+    // Einheitliche Geldregel: Reicht das Geld nicht (auch bei der
+    // Steuer-Pflicht), wird die Differenz als Kredit-Strafe gebucht und
+    // der Betreuer trotzdem eingestellt - nie negatives Geld.
+    if (geld < kCaregiverHireCost && !cfgBankCreditEnabled) {
+        if (loud) {
+            char l1[44];
+            snprintf(l1, sizeof(l1), "BETREUER KOSTET %d EUR", kCaregiverHireCost);
+            showMsg(l1, "GELD REICHT NICHT", "", "",
+                    255, 200, 80, 2.5f, false);
+        }
+        return false;
+    }
+    int creditAmount = geld < kCaregiverHireCost
+                     ? kCaregiverHireCost - geld : 0;
+    if (creditAmount > 0) {
+        addPenalty("KREDIT", creditAmount);
+        geld = 0;
+        printf("bank credit hired credit=%d limit=%d penalties=%d\n",
+               creditAmount, cfgBankCreditLimit, penaltyCount);
+        luaEvent("bank_credit", creditAmount, geld);
+        audioTone(1);
+    } else {
+        geld -= kCaregiverHireCost;
+    }
+    npcs[idx].hired = true;
+    npcs[idx].assignedTo = -1;
+    npcs[idx].curX = npcs[idx].homeX;
+    npcs[idx].curY = npcs[idx].homeY;
+    mustHireCaregiver = false;
+    if (loud) showMsg("BETREUER EINGESTELLT", "L1 AM BEWOHNER ZUWEISEN",
+                      "", "", 120, 255, 140, 3.0f, false);
+    printf("caregiver hired idx=%d geld=%d\n", idx, geld);
+    luaEvent("caregiver_hired", kCaregiverHireCost, geld);
+    if (!creditAmount) audioTone(1);
+    missionComplete(1);
+    return true;
+}
+// Beschwerde als nicht-blockierendes Banner: Bewegung und Welt laufen
+// weiter. "Nah" (am Bewohner) gilt KREUZ=Antwort und VIERECK=Zahlen,
+// L1 weist den Betreuer von ueberall zu. Puls wie der Steuerdialog.
+static void openComplaintBanner(const char *sub = 0) {
+    if (complaintCount <= 0) { msgSticky = false; return; }
+    Complaint *c = &complaints[0];
+    char l1[44], l3[44], l4[44];
+    int payCost = c->anzeige ? cfgComplaintAnzeigeCost : cfgComplaintPayCost;
+    snprintf(l1, sizeof(l1), "%s FUER %s", c->anzeige ? "ANZEIGE" : "BESCHWERDE",
+             npcs[c->resIdx].name);
+    snprintf(l3, sizeof(l3), "KREUZ=ANTWORT %dEUR RUF-2 (AM BEWOHNER)",
+             cfgComplaintAnswerCost);
+    snprintf(l4, sizeof(l4), "VIERECK=ZAHLEN %dEUR L1=BETREUER", payCost);
+    if (msgModal) return;  // Steuerdialog zuerst; Banner folgt beim Schliessen
+    msgSticky = false;     // sonst wuerde showMsg die Zeilen nur einreihen
+    showMsg(l1, sub ? sub : "SONDERSCHUTZ: KEINE BETREUUNG",
+            l3, l4, 255, 120, 80, 0.0f, false);
+    msgSticky = true;      // Banner bleibt, Puls an (showMsg setzt ihn zurueck)
+    msgPulse = true;
+    msgTtl = 0.0f;
+    modalSignal("complaint", 2);
+    printf("complaint banner resident=%s anzeige=%d open=%d\n",
+           npcs[c->resIdx].name, c->anzeige ? 1 : 0, complaintCount);
+}
+static void popComplaint() {
+    for (int i = 1; i < complaintCount; i++) complaints[i - 1] = complaints[i];
+    if (complaintCount > 0) complaintCount--;
+    if (complaintCount > 0) openComplaintBanner();
+    else {
+        msgSticky = false;
+        msgCount = 0;
+        msgTtl = 0.0f;
+        msgPulse = false;
+        flushPending();
+    }
+}
+static void answerComplaint() {
+    spendMoney(cfgComplaintAnswerCost, "BESCHWERDE");
+    ruf = clampRufVal(ruf - 2);
+    printf("complaint answered resident=%s geld=%d ruf=%d\n",
+           npcs[complaints[0].resIdx].name, geld, ruf);
+    popComplaint();
+}
+static void payComplaint() {
+    int cost = complaints[0].anzeige ? cfgComplaintAnzeigeCost : cfgComplaintPayCost;
+    spendMoney(cost, "BESCHWERDE");
+    ruf = clampRufVal(ruf - 1);
+    printf("complaint paid resident=%s cost=%d geld=%d ruf=%d\n",
+           npcs[complaints[0].resIdx].name, cost, geld, ruf);
+    popComplaint();
+}
+static void assignFromComplaint() {
+    int cg = freeCaregiver();
+    if (cg < 0 || !assignCaregiverTo(cg, complaints[0].resIdx)) {
+        printf("complaint assign failed no_free_caregiver=1\n");
+        // Sichtbare Rueckmeldung am Banner statt stummem Warten.
+        if (cg < 0) {
+            openComplaintBanner("KEIN BETREUER FREI: L2=NEU");
+        } else {
+            char sub[44];
+            snprintf(sub, sizeof(sub), "GELD FEHLT: ZUWEISUNG %dEUR", kAssignCost);
+            openComplaintBanner(sub);
+        }
+        return;
+    }
+    ruf = clampRufVal(ruf - 1);
+    printf("complaint assign resident=%s cg=%d geld=%d\n",
+           npcs[complaints[0].resIdx].name, cg, geld);
+    popComplaint();
+}
+static void runTaxAudit() {
+    int done = 0, offen = 0, fehler = 0, fine = 0, rufDelta = 0;
+    for (int i = 0; i < numNpcs; i++) {
+        Npc *r = &npcs[i];
+        if (r->kind != NPC_RESIDENT) continue;
+        int f = taxFineFor(r->paperStatus);
+        rufDelta += taxRufDeltaFor(r->paperStatus);
+        fine += f;
+        if (r->paperStatus == PAPER_DONE) done++;
+        else if (r->paperStatus == PAPER_FAULTY) fehler++;
+        else offen++;
+        if (f > 0) addPenalty(r->name, f);
+    }
+    if (done > 0 && offen == 0 && fehler == 0) rufDelta = 2;
+    ruf = clampRufVal(ruf + rufDelta);
+    mustHireCaregiver = (offen + fehler > 0) && caregiverHiredCount() == 0;
+    taxDlgFine = fine; taxDlgRuf = rufDelta;
+    taxDlgOffen = offen; taxDlgFehler = fehler;
+    char l1[44], l2[44], l3[44];
+    snprintf(l1, sizeof(l1), "STEUERPRUEFUNG WOCHE %d", weekNumber);
+    snprintf(l2, sizeof(l2), "OFFEN %d FEHLERHAFT %d OK %d", offen, fehler, done);
+    snprintf(l3, sizeof(l3), "BUSSE %d EUR RUF %d", fine, rufDelta);
+    showMsg(l1, l2, l3,
+            mustHireCaregiver ? "PFLICHT: BETREUER EINSTELLEN (L2)"
+            : (fine > 0 ? "STRAFEN MIT START ZAHLEN"
+                        : "ALLES ERLEDIGT - GUT"),
+            fine > 0 ? 255 : 120, fine > 0 ? 120 : 255, 80, 0.0f, true);
+    modalKind = MODAL_TAX;
+    printf("tax audit week=%d done=%d offen=%d fehler=%d busse=%d ruf_delta=%d must_hire=%d\n",
+           weekNumber, done, offen, fehler, fine, rufDelta,
+           mustHireCaregiver ? 1 : 0);
+    luaEvent("tax_week", weekNumber, fine);
+    modalSignal("tax", fine > 0 ? 2 : 1);
+}
+static void confirmTaxAudit() {
+    modalKind = MODAL_NONE;
+    msgModal = false;
+    msgTtl = 0.0f;
+    issueWeekPapers();
+    weekTimeLeft = kWeekSeconds;
+    weekNumber++;
+    taxWarned = false;
+    taxOfficerLeaveIn = 10.0f;
+    printf("tax week issued week=%d geld=%d ruf=%d penalties=%d\n",
+           weekNumber, geld, ruf, penaltyCount);
+    missionComplete(3);   // Steuerwoche bestanden
+    // Wartende Beschwerde hinter der Steuerpruefung als Banner zeigen,
+    // sonst die eingereihte Hinweiszeile (z. B. Synagogen-Alarm).
+    if (complaintCount > 0) openComplaintBanner();
+    else flushPending();
+}
+// Per-frame tax systems: paper work, slow income, neglected-care errors.
+static void updateTaxSystems(float dt) {
+    if (paperChannelNpc >= 0 && paperChannelNpc < numNpcs) {
+        Npc *r = &npcs[paperChannelNpc];
+        if (r->paperStatus == PAPER_DONE) paperChannelNpc = -1;
+        else {
+            r->paperProg += dt * paperWorkRate(false);
+            if (r->paperProg >= 100.0f) {
+                completePaper(paperChannelNpc, true);
+                paperChannelNpc = -1;
+            }
+        }
+    }
+    for (int i = 0; i < numNpcs; i++) {
+        Npc *n = &npcs[i];
+        if (n->kind == NPC_CAREGIVER && n->hired && n->assignedTo >= 0
+            && n->assignedTo < numNpcs) {
+            Npc *r = &npcs[n->assignedTo];
+            if (r->paperStatus != PAPER_DONE) {
+                float dx = n->curX - r->curX, dy = n->curY - r->curY;
+                if (sqrtf(dx * dx + dy * dy) < 1.7f) {
+                    r->paperProg += dt * paperWorkRate(true);
+                    if (r->paperProg >= 100.0f) completePaper(n->assignedTo, false);
+                }
+            }
+        }
+        if (n->kind != NPC_RESIDENT || n->paperStatus == PAPER_DONE) continue;
+        bool hasCare = n->careGiverOf >= 0 || paperChannelNpc == i;
+        if (hasCare) {
+            n->careWait -= dt * 2.0f;
+            if (n->careWait < 0.0f) n->careWait = 0.0f;
+        } else {
+            n->careWait += dt;
+        }
+        n->errIn -= dt * errorFactorFor(hasCare);
+        if (n->errIn <= 0.0f) {
+            // Erste Beschwerde fruehestens nach 60 s oder nach der ersten
+            // erledigten Papierarbeit - und nie waehrend eines Kanals.
+            bool tooEarly = complaintCount == 0 && !firstPaperDone
+                         && gameClock < 60.0f;
+            if (!hasCare && complaintCount < 6 && paperChannelNpc < 0
+                && tagesChannel < 0 && !tooEarly) {
+                bool anz = n->complaintsWeek > 0;
+                complaints[complaintCount].resIdx = i;
+                complaints[complaintCount].anzeige = anz;
+                complaintCount++;
+                n->complaintsWeek++;
+                n->errIn = (24.0f + (float)(rand() % 18))
+                         * (1.0f + 0.5f * (float)upQualLv);
+                printf("complaint resident=%s anzeige=%d open=%d care_wait=%.0f\n",
+                       n->name, anz ? 1 : 0, complaintCount, n->careWait);
+                if (!msgModal && !msgSticky) openComplaintBanner();
+            } else if (!hasCare && tooEarly) {
+                n->errIn = 60.0f - gameClock;
+            } else {
+                n->errIn = 5.0f;
+            }
+        }
+    }
+    // Auto-Helfer-Bot: alle 30 s einen Papierfehler beheben, sonst Bonus.
+    if (upBotLv > 0) {
+        botTimer += dt;
+        if (botTimer >= 30.0f) {
+            botTimer = 0.0f;
+            int fixedIdx = -1;
+            for (int i = 0; i < numNpcs; i++)
+                if (npcs[i].kind == NPC_RESIDENT
+                    && npcs[i].paperStatus == PAPER_FAULTY) { fixedIdx = i; break; }
+            if (fixedIdx >= 0) {
+                completePaper(fixedIdx, false);
+                printf("bot fixed resident=%s lv=%d\n", npcs[fixedIdx].name, upBotLv);
+            } else {
+                addGeld(6 * upBotLv);
+                printf("bot bonus amount=%d geld=%d lv=%d\n",
+                       6 * upBotLv, geld, upBotLv);
+            }
+        }
+    }
+}
+static void updateTaxWeek(float dt) {
+    incomeTimer += dt;
+    while (incomeTimer >= 10.0f) {
+        incomeTimer -= 10.0f;
+        // Langsamer Start: je Bewohner plus Betten-Ausbau, mit Ruf-Skala.
+        int base = cfgIncomePerResident * residentCount() + 2 * upBettenLv;
+        int amt = (int)((float)base * rufFactor() + 0.5f);
+        addGeld(amt);
+    }
+    if (taxOfficerIn && taxOfficerLeaveIn > 0.0f) {
+        taxOfficerLeaveIn -= dt;
+        if (taxOfficerLeaveIn <= 0.0f) taxOfficerIn = false;
+    }
+    weekTimeLeft -= dt;
+    if (weekTimeLeft <= 15.0f && !taxWarned && weekTimeLeft > 0.0f) {
+        taxWarned = true;
+        taxOfficerIn = true;
+        showMsg("STEUERPRUEFER KOMMT", "PRUEFUNG IN 15 SEKUNDEN",
+                "PAPIERE: KREIS ODER L1 BETREUER", "",
+                255, 190, 80, 4.0f, false);
+        msgPulse = true;            // pulsierende Anzeige, Spiel laeuft weiter
+        modalSignal("taxwarn", 2);  // Warnton ueber den Audio-Weg + Logzeile
+        printf("tax officer arrives week=%d\n", weekNumber);
+    }
+    if (weekTimeLeft <= 0.0f) {
+        weekTimeLeft = 0.0f;
+        taxOfficerIn = true;
+        taxOfficerLeaveIn = 0.0f;
+        runTaxAudit();
+    }
+}
+// Accelerated simulated week (scratch values, booted once): proves the
+// audit math without waiting a real game week.
+static void runTaxSelfTest() {
+    int fineOk = taxFineFor(PAPER_DONE) == 0 && taxFineFor(PAPER_FAULTY) == 10
+              && taxFineFor(PAPER_OPEN) == 20;
+    int rufOk = taxRufDeltaFor(PAPER_OPEN) == -6 && taxRufDeltaFor(PAPER_FAULTY) == -3
+             && taxRufDeltaFor(PAPER_DONE) == 0;
+    float progA = 0.0f;
+    for (int s = 0; s < 30 && progA < 100.0f; s++) progA += paperWorkRate(true);
+    int statusA = progA >= 100.0f ? PAPER_DONE : PAPER_OPEN;
+    float errCareless = 20.0f, errCared = 20.0f;
+    for (int s = 0; s < 20; s++) {
+        errCareless -= errorFactorFor(false);
+        errCared -= errorFactorFor(true);
+    }
+    int errOk = errCareless <= 0.0f && errCared > 0.0f;
+    int weekFine = taxFineFor(statusA) + taxFineFor(PAPER_OPEN);
+    printf("tax_checks fine=%d ruf=%d care_done=%d error_ok=%d week_fine=%d\n",
+           fineOk ? 1 : 0, rufOk ? 1 : 0, statusA == PAPER_DONE ? 1 : 0,
+           errOk ? 1 : 0, weekFine);
+    printf("week_test accelerated done=%d offen=1 fehler=0 busse=%d cpu_boxes=%d npcs=%d\n",
+           statusA == PAPER_DONE ? 1 : 0, weekFine, numCpuBoxes, numNpcs);
+    fflush(stdout);
+}
+
+static void saveCheckpoint() {
+    checkpoint.x = playerX; checkpoint.y = playerY; checkpoint.yaw = playerYaw;
+    checkpoint.hasWeapon = playerHasWeapon;
+    checkpoint.ammo = playerAmmo;
+    for (int i = 0; i < kMaxNpcs; i++)
+        checkpoint.armed[i] = i < numNpcs ? npcs[i].armed : false;
+    checkpoint.geld = geld;
+    checkpoint.ruf = ruf;
+    checkpoint.weekNumber = weekNumber;
+    checkpoint.weekTimeLeft = weekTimeLeft;
+    checkpoint.upLv[0] = upBettenLv; checkpoint.upLv[1] = upTempoLv;
+    checkpoint.upLv[2] = upBotLv; checkpoint.upLv[3] = upQualLv;
+    for (int i = 0; i < 6; i++) {
+        checkpoint.tagesDone[i] = tagesDone[i];
+        checkpoint.missionDone[i] = missionDone[i];
+    }
+    checkpoint.tagesCount = tagesCount;
+    checkpoint.missionCount = missionCount;
+    checkpoint.stockR = stockReinigung; checkpoint.stockE = stockEssen;
+    checkpoint.stockW = stockWerkzeug; checkpoint.stockS = stockSprit;
+    checkpoint.penaltyCount = penaltyCount;
+    for (int i = 0; i < penaltyCount && i < kMaxPenalties; i++)
+        checkpoint.penalties[i] = penalties[i];
+    checkpoint.hasBroom = hasBroom;
+    checkpoint.hasGarlic = hasGarlic;
+}
+
+static void loadCheckpoint() {
+    playerX = checkpoint.x; playerY = checkpoint.y; playerYaw = checkpoint.yaw;
+    playerHasWeapon = checkpoint.hasWeapon;
+    playerAmmo = checkpoint.ammo;
+    reloading = false;
+    reloadTimer = 0.0f;
+    for (int i = 0; i < numNpcs; i++) {
+        npcs[i].armed = checkpoint.armed[i];
+        npcs[i].alert = 0.0f;
+        npcs[i].startled = false;
+    }
+    for (int i = 0; i < 6; i++) wasteActive[i] = false;
+    wasteCount = 0;
+    paperChannelNpc = -1;   // tax state (papers, fines) survives checkpoints
+    tagesChannel = -1;
+    geld = checkpoint.geld;
+    ruf = checkpoint.ruf;
+    weekNumber = checkpoint.weekNumber;
+    weekTimeLeft = checkpoint.weekTimeLeft;
+    taxWarned = weekTimeLeft <= 15.0f;
+    upBettenLv = checkpoint.upLv[0]; upTempoLv = checkpoint.upLv[1];
+    upBotLv = checkpoint.upLv[2]; upQualLv = checkpoint.upLv[3];
+    for (int i = 0; i < 6; i++) {
+        tagesDone[i] = checkpoint.tagesDone[i];
+        missionDone[i] = checkpoint.missionDone[i];
+    }
+    tagesCount = checkpoint.tagesCount;
+    missionCount = checkpoint.missionCount;
+    stockReinigung = checkpoint.stockR; stockEssen = checkpoint.stockE;
+    stockWerkzeug = checkpoint.stockW; stockSprit = checkpoint.stockS;
+    penaltyCount = checkpoint.penaltyCount;
+    if (penaltyCount > kMaxPenalties) penaltyCount = kMaxPenalties;
+    for (int i = 0; i < penaltyCount; i++) penalties[i] = checkpoint.penalties[i];
+    hasBroom = checkpoint.hasBroom;
+    hasGarlic = checkpoint.hasGarlic;
+    if (hasBroom) hideCpuBox(broomPickupCpu);
+    if (hasGarlic) hideCpuBox(garlicPickupCpu);
+    synResetEvent();        // synagogue event restarts calmly; items stay
+    disarmTargetIdx = -1; disarmProgress = 0.0f; disarmNotice = 0.0f;
+    printf("checkpoint loaded x=%.2f y=%.2f weapon=%d\n",
+           playerX, playerY, playerHasWeapon ? 1 : 0);
+    fflush(stdout);
+}
+
+static void makeNpc(int kind, float x, float y, float yaw,
+                    RGBA legCol, RGBA bodyCol, RGBA skinCol, RGBA capCol,
+                    const char *npcName = 0) {
+    if (numNpcs >= kMaxNpcs) return;
+    Npc *n = &npcs[numNpcs];
+    memset(n, 0, sizeof(*n));
+    n->fig = makeFigure(legCol, bodyCol, skinCol, capCol);
+    n->kind = kind;
+    n->homeX = x; n->homeY = y; n->homeYaw = yaw; n->yaw = yaw;
+    n->curX = x; n->curY = y;
+    n->phase = (float)numNpcs * 1.37f;
+    // Only police/security carry a weapon (separate protection rules).
+    n->armed = kind == NPC_POLICE || kind == NPC_SECURITY;
+    n->alert = 0.0f;
+    n->startled = false;
+    n->startleX = x; n->startleY = y;
+    n->weaponCpu = -1; n->indicatorCpu = -1;
+    n->paperStatus = PAPER_OPEN;
+    n->assignedTo = -1;
+    n->careGiverOf = -1;
+    n->errIn = 20.0f;
+    if (npcName) { strncpy(n->name, npcName, 11); n->name[11] = 0; }
+    // Tax officer, not-yet-hired caregivers and intruders wait
+    // off-stage: parked (hidden) at their home spot instead of
+    // stacked visibly on the gate path at (0,-25).
+    n->offStage = (kind == NPC_TAXOFFICER || kind == NPC_CAREGIVER
+                   || kind == NPC_INTRUDER);
+    if (kind == NPC_POLICE || kind == NPC_SECURITY) {
+        float cen0[3] = {0, -10, -5};
+        float ax0[3] = {1, 0, 0}, ax1[3] = {0, 1, 0}, ax2[3] = {0, 0, 1};
+        n->weaponCpu = appendCpuBox(cen0, ax0, ax1, ax2,
+                                    0.30f, 0.07f, 0.09f, 0.0f,
+                                    makeColor(55, 58, 66));
+        n->indicatorCpu = appendCpuBox(cen0, ax0, ax1, ax2,
+                                       0.16f, 0.16f, 0.16f, 0.0f,
+                                       makeColor(40, 200, 80));
+    }
+    numNpcs++;
+}
+
+static void hideCpuBox(int idx) {
+    if (idx < 0 || idx >= numCpuBoxes) return;
+    CpuBox *b = &cpuBoxes[idx];
+    b->hidden = 1;
+    b->cen[0] = 0.0f; b->cen[1] = -20.0f; b->cen[2] = -20.0f;
+}
+static void hideFigureBoxes(const Figure *fig, int weaponCpu, int indicatorCpu) {
+    for (int i = 0; i < fig->cpuCount; i++) hideCpuBox(fig->cpu[i]);
+    hideCpuBox(weaponCpu);
+    hideCpuBox(indicatorCpu);
+}
 static float walkPhase = 0.0f;
 static float swingAmp = 0.0f;
-// First person view pitch (playerYaw doubles as view yaw).
-static float viewPitch = -0.06f;
+// First person view pitch (playerYaw doubles as view yaw). The
+// right stick Y axis tilts the view (up = look up); the clamp stops
+// the view from flipping over. Positive pitch looks up.
+static float viewPitch = -0.03f;
+static const float kPitchMax = 1.25f; // ~72 degrees each way
+
+// ---- Dorfwelt-Bau aus der Gebaeudetabelle (village_data.h) -----
+// Begehbar (Typ 0..3): Bodenmatte, Waende mit Tuerluecke (1,8 m) und
+// Sturz mit Schildband in Funktionsfarbe, offene Tuerfluegel innen,
+// Einrichtung je Typ (Theke/Regale/Zapfsaeulen). Wohnhaus (Typ 4):
+// geschlossene Kulisse mit Dach, Tuer und Fenstern zur Strasse.
+// Fahrzeug mit Karosserie, dunkler Glaskanzel, Dach in Wagenfarbe und
+// vier Raedern (statt zweier gleichfarbiger Kloetze).
+static void glyphRows(char c, uint8 rows[5]); // 3x5-Font unten (HUD)
+
+// Lesbares Schriftzeichen auf einem Gebaeudeschild: Glyphen als
+// duenne Boxen vor der Schildflaeche, Zeilenlaufe zusammengefasst.
+// northFace=1: Schild an Nordwand, von Norden gelesen (x rueckwaerts).
+static void addSignTextRun(float cx, float cy, float cz, float pix,
+                           const char *text, RGBA col, int northFace) {
+    int len = 0;
+    while (text[len]) len++;
+    if (len == 0) return;
+    float totalW = (float)(len * 4 - 1) * pix;
+    float dir = northFace ? -1.0f : 1.0f;
+    for (int ci = 0; ci < len; ci++) {
+        uint8 rows[5];
+        glyphRows(text[ci], rows);
+        for (int row = 0; row < 5; row++) {
+            int gc = 0;
+            while (gc < 3) {
+                int bit = (rows[row] >> (2 - gc)) & 1;
+                if (!bit) { gc++; continue; }
+                int start = gc;
+                while (gc < 3 && ((rows[row] >> (2 - gc)) & 1)) gc++;
+                float off = (float)(ci * 4 + start + (gc - start) * 0.5f) * pix;
+                float px = cx + dir * (off - totalW * 0.5f);
+                float pz = cz + (2.0f - (float)row) * pix;
+                addBox(px, cy, pz - pix * 0.46f,
+                       (float)(gc - start) * pix * 0.92f, 0.05f, pix * 0.92f, col);
+            }
+        }
+    }
+}
+
+static void makeCar(float cx, float cy, RGBA bodyCol) {
+    addBox(cx, cy, -0.04f, 1.9f, 0.95f, 0.55f, bodyCol);
+    addBox(cx - 0.08f, cy, 0.51f, 1.0f, 0.8f, 0.45f, makeColor(62, 78, 96));
+    addBox(cx - 0.08f, cy, 0.96f, 1.06f, 0.84f, 0.08f, bodyCol);
+    static const float wx[2] = {-0.62f, 0.62f}, wy[2] = {-0.48f, 0.48f};
+    for (int i = 0; i < 2; i++)
+        for (int j = 0; j < 2; j++)
+            addBox(cx + wx[i], cy + wy[j], -0.04f, 0.34f, 0.16f, 0.34f, makeColor(28, 28, 32));
+}
+static void villageShelf(float cx, float cy, RGBA frameCol, const RGBA *goods, int nGoods) {
+    addBoxPTex(cx, cy, 0, 7.0f, 0.7f, 0.9f, frameCol, 3, makeColor(94, 72, 46), -1, TEX_WOOD);
+    addBoxPTex(cx, cy, 0.9f, 7.2f, 0.85f, 0.08f, makeColor(200, 194, 178), 3, makeColor(172, 164, 144), -1, TEX_WOOD);
+    addCollisionBox(cx, cy, 7.2f, 0.9f);
+    for (int i = 0; i < nGoods; i++) {
+        float gx = cx - 2.4f + (float)i * 2.4f;
+        addBox(gx, cy, 0.98f, 1.1f, 0.55f, 0.5f, goods[i % 4]);
+    }
+}
+static void buildVillageBuilding(const VillageBuilding *b) {
+    RGBA wall = makeColor(b->wr, b->wg, b->wb);
+    RGBA sign = makeColor(b->sr, b->sg, b->sb);
+    RGBA wood = makeColor(118, 90, 58);
+    float x = b->x, y = b->y, w = b->w, d = b->d;
+    if (b->typ == 4) { // Wohnhaus-Kulisse, nicht begehbar
+        float frontY = b->tuerNord ? y + d * 0.5f : y - d * 0.5f;
+        float out = b->tuerNord ? -0.03f : 0.03f; // Tuer/Fenster 3 cm vor der Fassade
+        RGBA wallB = makeColor(b->wr * 82 / 100, b->wg * 82 / 100, b->wb * 82 / 100);
+        // Fassade mit Quader-Muster, gestaffeltes Ziegeldach (Muster 7 als
+        // Schindeln), warmer Fenster-Glasfarbe, Schornstein und Vordach.
+        addBoxPTex(x, y, 0, w, d, 2.4f, wall, 7, wallB, -1, TEX_BRICK); // Hausfassade: Ziegelbild
+        addBoxPTex(x, y, 2.4f, w - 0.6f, d - 0.6f, 0.45f, makeColor(170, 98, 76), 7, makeColor(146, 82, 64), TEX_ROOF, TEX_ROOF); // Dach: Ziegelbild
+        addBoxPTex(x, y, 2.85f, w - 2.2f, d - 2.0f, 0.4f, makeColor(150, 86, 68), 7, makeColor(128, 72, 56), TEX_ROOF, TEX_ROOF);
+        addBox(x + w * 0.22f, y + d * 0.18f, 3.1f, 0.55f, 0.55f, 0.7f, makeColor(150, 130, 116)); // Schornstein
+        addBox(x, frontY + out, 0, 0.9f, 0.12f, 1.7f, wood);
+        addBox(x, frontY + (b->tuerNord ? 0.33f : -0.33f), 1.85f, 1.7f, 0.7f, 0.1f, makeColor(146, 82, 64)); // Vordach an der Wand
+        addBox(x - w * 0.28f, frontY + out, 0.9f, 1.1f, 0.12f, 0.9f, makeColor(242, 224, 172));
+        addBox(x + w * 0.28f, frontY + out, 0.9f, 1.1f, 0.12f, 0.9f, makeColor(242, 224, 172));
+        addBox(x - w * 0.28f, frontY + out, 0.82f, 1.3f, 0.16f, 0.1f, makeColor(120, 96, 70)); // Fensterbank
+        addBox(x + w * 0.28f, frontY + out, 0.82f, 1.3f, 0.16f, 0.1f, makeColor(120, 96, 70));
+        addCollisionBox(x, y, w, d);
+        return;
+    }
+    // Begehbares Gebaeude: Boden je Typ mit Muster, Waende mit
+    // Quader-Muster (Fassade aussen, ruhiger Ton innen durch Verlauf),
+    // Sturz+Schild mit Goldleiste, offene Tuerfluegel als Bretter.
+    static const RGBA kFloorCols[4] = {{176, 168, 150}, {168, 158, 138},
+                                       {186, 182, 166}, {170, 166, 156}};
+    static const int kFloorPat[4] = {1, 3, 4, 4}; // Bank-Karo, Markt-Bretter, Rest Stein
+    static const RGBA kFloorColsB[4] = {{120, 124, 118}, {134, 122, 102},
+                                        {150, 148, 130}, {136, 132, 120}};
+    static const int kFloorTex[4] = {TEX_STONE, TEX_WOOD, TEX_STONE, TEX_STONE};
+    addBoxPTex(x, y, -0.06f, w, d, 0.08f, kFloorCols[b->typ], kFloorPat[b->typ], kFloorColsB[b->typ], kFloorTex[b->typ], -1); // Boden: CC0-Bild
+    const float wh = 1.5f, wt = 0.35f, gap = 1.8f;
+    float doorY = b->tuerNord ? y + d * 0.5f : y - d * 0.5f;
+    float otherY = b->tuerNord ? y - d * 0.5f : y + d * 0.5f;
+    float seg = (w - gap) * 0.5f;
+    RGBA wallB = makeColor(b->wr * 82 / 100, b->wg * 82 / 100, b->wb * 82 / 100);
+    addWallBoxPTex(x - gap * 0.5f - seg * 0.5f, doorY, seg, wt, wh, wall, 7, wallB, TEX_BRICK);
+    addWallBoxPTex(x + gap * 0.5f + seg * 0.5f, doorY, seg, wt, wh, wall, 7, wallB, TEX_BRICK);
+    addWallBoxPTex(x, otherY, w, wt, wh, wall, 7, wallB, TEX_BRICK);
+    addWallBoxPTex(x - w * 0.5f, y, wt, d, wh, wall, 7, wallB, TEX_BRICK);
+    addWallBoxPTex(x + w * 0.5f, y, wt, d, wh, wall, 7, wallB, TEX_BRICK);
+    addBox(x, doorY, wh, gap + 0.2f, wt, 0.35f, sign); // Sturz in Funktionsfarbe
+    float outOff = b->tuerNord ? 0.16f : -0.16f;
+    float inOff = b->tuerNord ? -0.32f : 0.32f;
+    addBoxPTex(x, doorY + outOff, wh + 0.35f, w * 0.55f, 0.1f, 0.4f, sign, 6,
+            makeColor(b->sr * 80 / 100, b->sg * 80 / 100, b->sb * 80 / 100), -1, TEX_SIGN); // Schildband: Tafelbild
+    addBox(x, doorY + outOff, wh + 0.28f, w * 0.55f + 0.2f, 0.14f, 0.07f, makeColor(216, 178, 92)); // Goldleiste
+    // Beschriftung je Gebaeude (vereinfachte Schilder, keine Logo-Datei):
+    // Bank mit grossem hellem Schild und rotem Sparkasse-Schriftzug,
+    // uebrige begehbare Gebaeude mit Namen auf dem Schildband.
+    if (b->typ == 0) {
+        addBoxP(x, doorY + outOff, 1.42f, 4.8f, 0.12f, 0.98f, makeColor(238, 232, 214), 6, makeColor(210, 204, 186));
+        addSignTextRun(x, doorY + outOff + (b->tuerNord ? 0.09f : -0.09f), 2.02f, 0.115f,
+                       "SPARKASSE", makeColor(178, 34, 34), b->tuerNord ? 1 : 0);
+    } else {
+        const char *label = b->typ == 1 ? "BAUMARKT" : (b->typ == 2 ? "MARKT" : "TANKSTELLE");
+        addSignTextRun(x, doorY + outOff + (b->tuerNord ? 0.09f : -0.09f), wh + 0.55f, 0.06f,
+                       label, makeColor(238, 232, 214), b->tuerNord ? 1 : 0);
+    }
+    if (b->typ == 1) { // Wandbild: armenischer Spruch an der Baumarkt-Frontwand
+        // (Westsegment der Nordwand, buendig ausserhalb; Wand-Kollision
+        // und Schildband bleiben unveraendert, keine neue Kollision).
+        float segW = (w - gap) * 0.5f;
+        float plaqX = x - gap * 0.5f - segW * 0.5f;
+        float plaqY = doorY + (b->tuerNord ? 0.21f : -0.21f);
+        addBoxTex(plaqX, plaqY, 0.12f, 4.4f, 0.07f, 1.26f,
+                  makeColor(255, 255, 255), -1, TEX_WAND);
+    }
+    addBoxPTex(x - gap * 0.5f - 0.32f, doorY + inOff, 0, 0.55f, 0.08f, 1.45f, wood, 3, makeColor(92, 70, 44), -1, TEX_WOOD);
+    addBoxPTex(x + gap * 0.5f + 0.32f, doorY + inOff, 0, 0.55f, 0.08f, 1.45f, wood, 3, makeColor(92, 70, 44), -1, TEX_WOOD);
+    if (b->typ == 0) { // Bank: kurze Theke mit Durchgang in der Mitte
+        addBoxTex(-22.0f, -41.6f, 0, 4.6f, 1.0f, 1.0f, makeColor(58, 64, 78), -1, TEX_WOOD);
+        addBoxTex(-16.0f, -41.6f, 0, 4.6f, 1.0f, 1.0f, makeColor(58, 64, 78), -1, TEX_WOOD);
+        addBox(-22.0f, -41.6f, 1.0f, 4.8f, 1.2f, 0.1f, makeColor(198, 152, 64));
+        addBox(-16.0f, -41.6f, 1.0f, 4.8f, 1.2f, 0.1f, makeColor(198, 152, 64));
+        addCollisionBox(-22.0f, -41.6f, 4.8f, 1.2f);
+        addCollisionBox(-16.0f, -41.6f, 4.8f, 1.2f);
+        addBox(-21.2f, -39.6f, 0, 0.55f, 0.55f, 0.5f, wood);
+        addBox(-16.8f, -39.6f, 0, 0.55f, 0.55f, 0.5f, wood);
+        addBox(-23.4f, -42.9f, 0, 1.1f, 0.7f, 1.6f, makeColor(70, 74, 82));
+        addBox(-14.6f, -37.4f, 0, 0.6f, 0.6f, 0.8f, makeColor(85, 115, 70));
+        // Bild an der Rueckwand (Streifen wie ein Kurschart, nur Deko).
+        addBoxP(-19.0f, -43.3f, 0.55f, 3.4f, 0.1f, 0.8f, makeColor(214, 208, 186), 2, makeColor(120, 130, 120));
+    } else if (b->typ == 1) { // Baumarkt: zwei Regalreihen + Theke
+        static const RGBA goodsA[4] = {{178, 58, 46}, {198, 152, 64}, {61, 107, 122}, {120, 120, 125}};
+        villageShelf(-7.0f, -39.6f, wood, goodsA, 3);
+        villageShelf(-7.0f, -42.0f, wood, goodsA + 1, 3);
+        addBoxTex(-2.0f, -42.8f, 0, 3.4f, 1.0f, 1.0f, makeColor(178, 58, 46), -1, TEX_WOOD);
+        addBox(-2.0f, -42.8f, 1.0f, 3.6f, 1.15f, 0.1f, makeColor(216, 208, 189));
+        addCollisionBox(-2.0f, -42.8f, 3.6f, 1.15f);
+        addBox(-10.0f, -43.8f, 0, 1.4f, 0.8f, 0.8f, makeColor(165, 160, 140));
+    } else if (b->typ == 2) { // Nahversorger: Regale + Kasse
+        static const RGBA goodsB[4] = {{70, 150, 80}, {220, 160, 70}, {200, 90, 70}, {120, 170, 200}};
+        villageShelf(5.8f, -38.8f, wood, goodsB, 3);
+        villageShelf(5.8f, -40.6f, wood, goodsB + 2, 3);
+        addBoxTex(11.0f, -42.3f, 0, 3.0f, 1.1f, 1.0f, makeColor(70, 150, 80), -1, TEX_WOOD);
+        addBox(11.0f, -42.3f, 1.0f, 3.2f, 1.25f, 0.1f, makeColor(216, 208, 189));
+        addCollisionBox(11.0f, -42.3f, 3.2f, 1.25f);
+        addBox(11.8f, -42.3f, 1.1f, 0.5f, 0.35f, 0.35f, makeColor(23, 26, 23));
+        addBox(10.4f, -42.3f, 1.1f, 0.45f, 0.4f, 0.3f, makeColor(232, 140, 40)); // Orangenkiste
+        addBox(11.1f, -42.3f, 1.1f, 0.45f, 0.4f, 0.3f, makeColor(92, 168, 84));  // Gemuesebox
+    } else { // Tankstelle: Shop-Theke innen, Vorplatz/Zapfsaeulen draussen
+        addBoxTex(20.0f, -24.2f, 0, 4.0f, 0.9f, 1.0f, makeColor(220, 120, 40), -1, TEX_WOOD);
+        addBox(20.0f, -24.2f, 1.0f, 4.2f, 1.05f, 0.1f, makeColor(216, 208, 189));
+        addCollisionBox(20.0f, -24.2f, 4.2f, 1.05f);
+        static const RGBA goodsC[4] = {{200, 200, 205}, {220, 120, 40}, {90, 140, 190}, {150, 150, 155}};
+        addBoxTex(17.2f, -23.8f, 0, 2.6f, 0.6f, 0.9f, wood, -1, TEX_WOOD);
+        addBox(16.6f, -23.8f, 0.9f, 0.7f, 0.45f, 0.45f, goodsC[1]);
+        addBox(18.0f, -23.8f, 0.9f, 0.7f, 0.45f, 0.45f, goodsC[2]);
+        addCollisionBox(17.2f, -23.8f, 2.8f, 0.8f);
+        // Vorplatz, Saeulen, Dach, zwei Zapfsaeulen, Preisschild, Auto.
+        addBoxPTex(20, -28.6f, -0.04f, 13.0f, 3.2f, 0.06f, makeColor(150, 148, 142), 4, makeColor(124, 122, 116), TEX_STONE, -1); // Vorplatz: Kopfstein-CC0, +0,4 m zum korrigierten Gebaeude
+        static const float pil[4][2] = {{16.5f, -27.8f}, {23.5f, -27.8f}, {16.5f, -30.2f}, {23.5f, -30.2f}};
+        for (int pi = 0; pi < 4; pi++) {
+            addBox(pil[pi][0], pil[pi][1], 0, 0.18f, 0.18f, 2.6f, makeColor(60, 62, 58));
+            addCollisionBox(pil[pi][0], pil[pi][1], 0.4f, 0.4f);
+        }
+        addBoxP(20, -29.0f, 2.55f, 8.4f, 3.4f, 0.14f, makeColor(232, 230, 224), 7, makeColor(206, 204, 198));
+        addBox(20, -30.65f, 2.4f, 8.4f, 0.12f, 0.3f, sign);
+        static const float pumpX[2] = {18.0f, 22.0f};
+        for (int pi = 0; pi < 2; pi++) {
+            addBox(pumpX[pi], -29.0f, 0.06f, 0.72f, 0.55f, 0.06f, makeColor(66, 68, 64)); // Sockel
+            addBox(pumpX[pi], -29.0f, 0.12f, 0.6f, 0.45f, 0.98f, sign);
+            addBox(pumpX[pi], -29.0f, 1.1f, 0.65f, 0.5f, 0.18f, makeColor(232, 230, 224));
+            addBox(pumpX[pi], -29.22f, 0.72f, 0.4f, 0.06f, 0.34f, makeColor(238, 238, 232)); // Anzeige
+            addBox(pumpX[pi] + 0.42f, -29.0f, 0.4f, 0.12f, 0.3f, 0.7f, makeColor(40, 42, 46));
+            addCollisionBox(pumpX[pi], -29.0f, 0.9f, 0.8f);
+        }
+        addBox(14.8f, -29.2f, 0, 0.14f, 0.14f, 3.2f, makeColor(60, 62, 58));
+        addBoxTex(14.8f, -29.2f, 2.6f, 1.6f, 0.14f, 0.9f, sign, -1, TEX_SIGN); // Preisschild: Tafelbild
+        makeCar(24.8f, -29.0f, makeColor(105, 115, 135));
+        addCollisionBox(24.8f, -29.0f, 2.1f, 1.2f);
+    }
+}
+static void buildVillage() {
+    RGBA asphalt = makeColor(95, 95, 98);
+    RGBA pave = makeColor(168, 160, 140);
+    // Torweg (Verlaengerung des Heim-Hauptwegs) und Ost-West-Strasse.
+    // Asphalt/Platten mit Stein-Muster, Mittellinie in hellem Gelb.
+    addBoxTex(0, -27.0f, -0.10f, 3.6f, 10.0f, 0.08f, makeColor(160, 152, 130), TEX_STONE, -1); // Torweg: Oberkante 0,02 ueber der Strasse
+    addBoxPTex(0, -32.0f, -0.10f, 176.0f, 5.0f, 0.06f, asphalt, 4, makeColor(78, 78, 82), TEX_ASPHALT, -1); // Strasse: Asphaltbild
+    addBoxPTex(0, -29.2f, -0.08f, 176.0f, 1.2f, 0.05f, pave, 4, makeColor(138, 130, 112), TEX_STONE, -1); // Gehweg: Steinbild
+    addBoxTex(0, -34.8f, -0.08f, 176.0f, 1.2f, 0.05f, pave, TEX_STONE, -1);
+    addBox(0, -32.0f, -0.03f, 176.0f, 0.14f, 0.02f, makeColor(216, 190, 96));
+    // Zaunlinie wird begehbar:nur Torluecke bleibt offen (x -2..2).
+    addCollisionBox(-15.0f, -14.5f, 26.0f, 0.4f);
+    addCollisionBox(15.0f, -14.5f, 26.0f, 0.4f);
+    // Hintergrundbauten und Suedost-Haeuser bekommen Grundrisse.
+    addCollisionBox(0, 17.0f, 22.0f, 6.0f);
+    addCollisionBox(-26.0f, 4.0f, 7.0f, 20.0f);
+    addCollisionBox(19.0f, -19.5f, 5.0f, 4.0f);
+    addCollisionBox(26.0f, -20.0f, 5.0f, 4.0f);
+    addCollisionBox(17.0f, 9.5f, 9.0f, 3.0f);
+    addCollisionBox(17.0f, 13.3f, 9.0f, 3.0f);
+    for (int i = 0; i < kNumVillageBuildings; i++)
+        buildVillageBuilding(&kVillageBuildings[i]);
+    // Baeume und Laternen an der Dorfstrasse (wenige, PS2-freundlich).
+    {
+        static const float treeXY[4][2] = {{-33, -30.5f}, {33, -30.5f}, {-3.2f, -28.4f}, {27.5f, -29.0f}};
+        static const RGBA leafPal[4] = {{86, 114, 68}, {76, 106, 60}, {96, 122, 72}, {70, 100, 58}};
+        for (int i = 0; i < 4; i++) {
+            float tx = treeXY[i][0], ty = treeXY[i][1];
+            RGBA leaf = leafPal[i % 4];
+            addBox(tx, ty, 0, 0.38f, 0.38f, 1.7f, makeColor(118, 90, 58));
+            addBox(tx, ty, 1.5f, 2.0f, 2.0f, 1.7f, leaf);
+            addBox(tx + 0.3f, ty - 0.2f, 2.9f, 1.3f, 1.3f, 1.2f,
+                   makeColor(leaf.red + 12, leaf.green + 12, leaf.blue + 10));
+            addBox(tx - 0.15f, ty + 0.15f, 3.9f, 0.85f, 0.85f, 0.85f,
+                   makeColor(leaf.red + 22, leaf.green + 22, leaf.blue + 18));
+            addCollisionBox(tx, ty, 0.6f, 0.6f);
+        }
+        static const float lampXY[2][2] = {{-14, -29.3f}, {13.5f, -29.3f}};
+        for (int i = 0; i < 2; i++) {
+            addBox(lampXY[i][0], lampXY[i][1], 0, 0.12f, 0.12f, 2.6f, makeColor(60, 62, 58));
+            addBox(lampXY[i][0], lampXY[i][1], 2.45f, 0.36f, 0.36f, 0.18f, makeColor(235, 230, 205));
+            addCollisionBox(lampXY[i][0], lampXY[i][1], 0.35f, 0.35f);
+        }
+    }
+    printf("village built buildings=%d enterable=4 houses=6\n", kNumVillageBuildings);
+    fflush(stdout);
+}
 
 static void buildRoom() {
     BBox bb;
@@ -274,68 +2015,531 @@ static void buildRoom() {
     sunFrame->rotate(&zaxis, 30.0f, COMBINEPOSTCONCAT);
     sun->setFrame(sunFrame);
     world->addLight(sun);
-    RGBA floorCol = makeColor(168, 160, 140);
-    RGBA wallCol = makeColor(216, 208, 189);
-    RGBA woodCol = makeColor(122, 90, 53);
-    RGBA goldCol = makeColor(224, 161, 0);
+    RGBA floorCol = makeColor(185, 176, 155);
+    // Warme Putz-Palette mit abgestuften Toenen: Wand hell-warm, Kappe
+    // fast weiss, Sockel dunkel, Holz in zwei Tonen, Gold gedeckt.
+    RGBA wallCol = makeColor(212, 202, 180);
+    RGBA wallColB = makeColor(186, 174, 150); // Muster B der Waende (Quader)
+    RGBA wallCapCol = makeColor(232, 222, 200);
+    RGBA wallBaseCol = makeColor(142, 132, 110);
+    RGBA woodCol = makeColor(118, 90, 58);
+    RGBA woodColB = makeColor(94, 70, 44);
+    RGBA woodLight = makeColor(150, 120, 80);
+    RGBA goldCol = makeColor(204, 160, 70);
 
-    addBox(0, 0, -0.2f, 16, 10, 0.2f, floorCol);
-    addBox(0, -6.8f, -0.08f, 3.2f, 3.4f, 0.16f, makeColor(199, 186, 150));
-    addBox(0, 5, 0, 16, 0.35f, 2.6f, wallCol);
-    addBox(8, 0, 0, 0.35f, 10, 2.6f, wallCol);
-    addBox(-8, 0, 0, 0.35f, 10, 1.1f, wallCol);
-    addBox(0, -5, 0, 16, 0.35f, 0.55f, wallCol);
+    // Hall shell after the web layout (src/main.js): 28.4 x 16.4 m,
+    // entrance gap in the south wall (PS2 y is -web z).
+    // Gelaende 180x180 m (x -90..90, y -115..65), Grastextur auf der
+    // Deckflaeche; ferne Baum-/Huegel-Silhouette am Rand, damit kein
+    // abgeschnittenes Weltende sichtbar wird.
+    // Gelaende in 6x6 Bloecken zu 30 m: feine Deckzellen (topCap
+    // fuer Gras) statt einer 180-m-Box mit 22-m-Zellen. Blockseite
+    // 30 m ist ein Vielfaches der Gras-Kachel (3 m), daher kein
+    // UV-Phasensprung an den Blockkanten.
+    for (int gy = 0; gy < 6; gy++)
+        for (int gx = 0; gx < 6; gx++)
+            addBoxTex(-75.0f + gx * 30.0f, -100.0f + gy * 30.0f, -0.35f,
+                      30.0f, 30.0f, 0.2f, makeColor(118, 134, 100), TEX_GRASS, -1);
+    {
+        RGBA ringCol = makeColor(96, 124, 118);
+        for (int ri = 0; ri < 12; ri++) {
+            float rx = -82.5f + (float)ri * 15.0f;
+            float rh = 3.2f + (float)((ri * 37 + 11) % 10) * 0.32f;
+            float rh2 = 3.2f + (float)((ri * 53 + 7) % 10) * 0.32f;
+            addBox(rx, 62.5f, -0.15f, 15.0f, 2.5f, rh, ringCol);
+            addBox(rx, -112.5f, -0.15f, 15.0f, 2.5f, rh2, ringCol);
+            addBox(-87.5f, -105.0f + (float)ri * 15.0f, -0.15f, 2.5f, 15.0f, rh, ringCol);
+            addBox(87.5f, -105.0f + (float)ri * 15.0f, -0.15f, 2.5f, 15.0f, rh2, ringCol);
+        }
+    }
+    // Boden + Zonen aus der GUI (scene_tweaks.h, erzeugt aus scene.json).
+    // Standardwerte = fruehere Festwerte (Web-zoneMat), Muster 0 = einfach.
+    addBoxPTex(kFloorTweak.x, kFloorTweak.y, kFloorTweak.z0, kFloorTweak.w,
+            kFloorTweak.d, kFloorTweak.h,
+            makeColor(kFloorTweak.r, kFloorTweak.g, kFloorTweak.b),
+            kFloorTweak.pattern,
+            makeColor(kFloorTweak.r2, kFloorTweak.g2, kFloorTweak.b2),
+            TEX_STONE, -1); // Hallenboden: echte Steintextur
+    addBox(0, -9.9f, -0.08f, 3.4f, 3.6f, 0.08f, makeColor(199, 186, 150));
+    // Colored zone mats (web zoneMat), heights staggered 0.02 apart.
+    for (int zi = 0; zi < kNumZoneTweaks; zi++) {
+        const ZoneTweak &zt = kZoneTweaks[zi];
+        addBoxP(zt.x, zt.y, zt.z0, zt.w, zt.d, zt.h,
+                makeColor(zt.r, zt.g, zt.b), zt.pattern,
+                makeColor(zt.r2, zt.g2, zt.b2));
+    }
+    addWallBoxPTex(0, 8.15f, 28.4f, 0.35f, 1.15f, wallCol, 7, wallColB, TEX_PLASTER);
+    addWallBoxPTex(-14.15f, 0, 0.35f, 16.4f, 1.15f, wallCol, 7, wallColB, TEX_PLASTER);
+    addWallBoxPTex(14.15f, 0, 0.35f, 16.4f, 1.15f, wallCol, 7, wallColB, TEX_PLASTER);
+    addWallBoxPTex(-7.9f, -8.15f, 12.4f, 0.35f, 1.15f, wallCol, 7, wallColB, TEX_PLASTER);
+    // Ost-Teil mit Luecke (8,7..10,3) zur Synagoge suedlich der Halle.
+    addWallBoxPTex(5.2f, -8.15f, 7.0f, 0.35f, 1.15f, wallCol, 7, wallColB, TEX_PLASTER);
+    addWallBoxPTex(12.2f, -8.15f, 3.8f, 0.35f, 1.15f, wallCol, 7, wallColB, TEX_PLASTER);
+    // Wandabschluss oben (helle Kante) und Sockelleiste unten: gibt den
+    // Waenden Profil statt eines einzigen Klobes.
+    addBox(0, 8.15f, 1.15f, 28.5f, 0.45f, 0.07f, wallCapCol);
+    addBox(-14.15f, 0, 1.15f, 0.45f, 16.5f, 0.07f, wallCapCol);
+    addBox(14.15f, 0, 1.15f, 0.45f, 16.5f, 0.07f, wallCapCol);
+    addBox(-7.9f, -8.15f, 1.15f, 12.5f, 0.45f, 0.07f, wallCapCol);
+    addBox(5.2f, -8.15f, 1.15f, 7.0f, 0.45f, 0.07f, wallCapCol);
+    addBox(12.2f, -8.15f, 1.15f, 3.8f, 0.45f, 0.07f, wallCapCol);
+    addBox(0, 8.15f, 0.0f, 28.5f, 0.42f, 0.14f, wallBaseCol);
+    addBox(-14.15f, 0, 0.0f, 0.42f, 16.5f, 0.14f, wallBaseCol);
+    addBox(14.15f, 0, 0.0f, 0.42f, 16.5f, 0.14f, wallBaseCol);
+    addBox(-7.9f, -8.15f, 0.0f, 12.5f, 0.42f, 0.14f, wallBaseCol);
+    addBox(5.2f, -8.15f, 0.0f, 7.0f, 0.42f, 0.14f, wallBaseCol);
+    addBox(12.2f, -8.15f, 0.0f, 3.8f, 0.42f, 0.14f, wallBaseCol);
+    addBox(-1.8f, -7.9f, 0, 0.18f, 0.18f, 2.2f, woodCol);
+    addBox(1.8f, -7.9f, 0, 0.18f, 0.18f, 2.2f, woodCol);
+    addBoxP(0, -8.01f, 1.75f, 3.6f, 0.12f, 0.45f, makeColor(138, 59, 46), 6, makeColor(112, 48, 38));
+    addBox(0, -7.9f, 1.68f, 3.8f, 0.16f, 0.07f, goldCol); // Goldleiste unter dem Eingangsschild
+    // LAB-Aussenschild an der Suedwand: helle Tafel, vereinfachtes
+    // niedersaechsisches Wappenzeichen (weisses Pferd auf Rot, aus
+    // kleinen Boxen) und Schriftzug LAB. Kein behördliches Siegel.
+    addBox(0, -8.42f, 1.55f, 4.4f, 0.12f, 1.15f, makeColor(238, 232, 214));
+    addBox(-1.55f, -8.52f, 1.78f, 0.66f, 0.06f, 0.78f, makeColor(178, 34, 34));
+    {
+        static const char *horse[8] = {
+            ".XX.....", "XXX.....", "XXXX....", ".XXXXX..",
+            "..XXXXXX", "..XXXXXX", "..X..X..", "..X..X.."};
+        for (int r = 0; r < 8; r++)
+            for (int c2 = 0; c2 < 8; c2++) {
+                if (horse[r][c2] != 'X') continue;
+                addBox(-1.55f + ((float)c2 - 3.5f) * 0.06f, -8.57f,
+                       2.44f - (float)r * 0.065f, 0.055f, 0.04f, 0.06f,
+                       makeColor(245, 242, 235));
+            }
+    }
+    addSignTextRun(0.55f, -8.55f, 2.12f, 0.10f, "LAB", makeColor(30, 50, 110), 0);
+    // Eingang: offene Tuerfluegel flach an der Wand innen (keine Kollision).
+    addBoxPTex(-1.95f, -7.95f, 0, 0.5f, 0.08f, 2.0f, woodCol, 3, woodColB, -1, TEX_WOOD);
+    addBoxPTex(1.95f, -7.95f, 0, 0.5f, 0.08f, 2.0f, woodCol, 3, woodColB, -1, TEX_WOOD);
+    // Room dividers (web walls, shortened for 1.5 m door gaps).
+    addWallBoxPTex(-9.35f, 0.8f, 9.5f, 0.25f, 0.95f, wallCol, 7, wallColB, TEX_PLASTER);
+    addWallBoxPTex(-3.1f, 4.4f, 0.25f, 7.0f, 0.95f, wallCol, 7, wallColB, TEX_PLASTER);
+    addWallBoxPTex(5.2f, 5.15f, 0.25f, 5.5f, 0.95f, wallCol, 7, wallColB, TEX_PLASTER);
+    addWallBoxPTex(10.3f, -1.2f, 7.4f, 0.25f, 0.95f, wallCol, 7, wallColB, TEX_PLASTER);
+    // Trenwende mit gleicher Kantensprache wie die Aussenwaende.
+    addBox(-9.35f, 0.8f, 0.95f, 9.6f, 0.34f, 0.06f, wallCapCol);
+    addBox(-3.1f, 4.4f, 0.95f, 0.34f, 7.1f, 0.06f, wallCapCol);
+    addBox(5.2f, 5.15f, 0.95f, 0.34f, 5.6f, 0.06f, wallCapCol);
+    addBox(10.3f, -1.2f, 0.95f, 7.5f, 0.34f, 0.06f, wallCapCol);
+    // Schwellen an den Durchgaengen (flache Holzleisten, nur Ansicht).
+    addBox(-3.85f, 0.8f, 0.0f, 1.5f, 0.5f, 0.05f, woodLight);
+    addBox(5.2f, 2.1f, 0.0f, 0.5f, 1.4f, 0.05f, woodLight);
+    addBox(6.2f, -1.2f, 0.0f, 1.4f, 0.5f, 0.05f, woodLight);
+    addBox(-8.5f, 0.8f, 1.25f, 3.2f, 0.12f, 0.5f, makeColor(61, 107, 122));
 
-    // Registration desk (west-north) with gold marker above it
-    addBox(-4, 3.2f, 0, 3.4f, 1.1f, 1.05f, woodCol);
-    addObstacle(-4, 3.2f, 1.9f);
-    addBox(-4, 4.75f, 2.0f, 2.6f, 0.16f, 0.5f, goldCol);
-    markerFrame = addBox(-4, 3.2f, 3.0f, 0.45f, 0.45f, 0.45f, goldCol);
+    // Anmeldung (web desk) with gold marker above it, plus waiting benches
+    addBoxP(-8, -4.5f, 0, 3.6f, 1.0f, 0.95f, woodCol, 3, woodColB);
+    addBoxP(-8, -4.5f, 0.95f, 3.8f, 1.2f, 0.12f, woodLight, 3, makeColor(124, 100, 66));
+    addBox(-6.6f, -4.5f, 1.07f, 0.08f, 0.08f, 0.4f, makeColor(70, 70, 74)); // Schreibtischlampe: Stiel
+    addBox(-6.6f, -4.35f, 1.42f, 0.3f, 0.3f, 0.12f, makeColor(232, 200, 120)); // -Kopf warm
+    addBox(-8.7f, -4.25f, 1.07f, 0.8f, 0.08f, 0.55f, makeColor(23, 26, 23));
+    // Papierstapel auf der Anmeldung (Formular-Alltag, nur Ansicht).
+    addBox(-8.6f, -4.45f, 1.07f, 0.5f, 0.35f, 0.05f, makeColor(238, 234, 222));
+    addBox(-7.4f, -4.6f, 1.07f, 0.45f, 0.3f, 0.04f, makeColor(230, 226, 212));
+    addBox(-8, -3.55f, 1.6f, 3.2f, 0.12f, 0.5f, makeColor(44, 90, 80));
+    addObstacle(-8, -4.5f, 1.7f);
+    markerFrame = addBox(-8, -4.5f, 3.0f, 0.45f, 0.45f, 0.45f, goldCol);
+    markerCpuIdx = lastCpuBoxIdx;
+    addBoxP(-3.2f, -6.3f, 0, 2.4f, 0.55f, 0.45f, woodLight, 3, makeColor(124, 100, 66));
+    addBox(-3.2f, -6.62f, 0.45f, 2.4f, 0.1f, 0.4f, woodCol); // Rueckenlehne Bank 1
+    addObstacle(-3.2f, -6.3f, 1.2f);
+    addBoxP(0.8f, -6.3f, 0, 2.4f, 0.55f, 0.45f, woodLight, 3, makeColor(124, 100, 66));
+    addBox(0.8f, -6.62f, 0.45f, 2.4f, 0.1f, 0.4f, woodCol); // Rueckenlehne Bank 2
+    addObstacle(0.8f, -6.3f, 1.2f);
 
-    // Beds (north-west)
-    for (int i = 0; i < 2; i++) {
-        float bx = -6.5f + i * 2.2f;
-        addBox(bx, 4.05f, 0, 1.5f, 1.9f, 0.55f, makeColor(61, 107, 122));
-        addBox(bx, 4.65f, 0.55f, 1.1f, 0.7f, 0.18f, makeColor(245, 245, 240));
-        addObstacle(bx, 4.05f, 1.35f);
+    // Schlafzimmer: 8 beds (web BED_SLOTS, PS2 y = 5.8 and 2.6)
+    {
+        static const float bedX[4] = {-11.5f, -9.0f, -6.5f, -4.0f};
+        static const float bedY[2] = {5.8f, 2.6f};
+        // Decken in vier ruhigen Farben im Wechsel statt einer Farbe fuer alle.
+        static const RGBA blanketPal[4] = {{74, 116, 128}, {150, 92, 70}, {104, 126, 92}, {96, 104, 140}};
+        for (int r = 0; r < 2; r++) {
+            for (int c = 0; c < 4; c++) {
+                float bx = bedX[c], by = bedY[r];
+                RGBA blanket = blanketPal[(r * 4 + c) % 4];
+                addBox(bx, by, 0, 1.5f, 2.25f, 0.35f, woodCol);
+                addBoxP(bx, by, 0.35f, 1.35f, 2.1f, 0.22f, makeColor(240, 234, 216), 2,
+                        makeColor(222, 214, 196));
+                addBox(bx, by - 0.38f, 0.57f, 1.35f, 1.25f, 0.14f, blanket);
+                addBox(bx, by + 0.32f, 0.71f, 1.35f, 0.22f, 0.06f,
+                       makeColor(blanket.red + 18, blanket.green + 18, blanket.blue + 16));
+                addBox(bx, by + 0.75f, 0.57f, 0.95f, 0.5f, 0.18f, makeColor(245, 245, 240));
+                addBox(bx, by + 1.1f, 0, 1.5f, 0.14f, 0.75f, woodCol);
+                addObstacle(bx, by, 1.05f);
+            }
+        }
     }
 
-    // Kitchen counter + crates (north-east)
-    addBox(5.5f, 4.2f, 0, 4.2f, 1.1f, 1.05f, woodCol);
-    addObstacle(5.5f, 4.2f, 2.2f);
-    addBox(7.3f, 3.0f, 0, 0.9f, 0.9f, 0.9f, makeColor(217, 123, 41));
-    addObstacle(7.3f, 3.0f, 0.8f);
+    // Küche (north-east): counter, pots, crates
+    addBoxP(8, 5.3f, 0, 4.8f, 1.1f, 0.95f, woodLight, 3, makeColor(124, 100, 66));
+    addBoxP(8, 5.3f, 0.95f, 5.0f, 1.3f, 0.12f, makeColor(216, 208, 189), 4, makeColor(188, 180, 158));
+    addObstacle(8, 5.3f, 2.1f);
+    addBox(6.8f, 5.3f, 1.07f, 0.6f, 0.6f, 0.32f, makeColor(150, 96, 62)); // Kupfertopp
+    addBox(8.0f, 5.3f, 1.07f, 0.5f, 0.5f, 0.26f, makeColor(168, 172, 166)); // Stahltopp
+    addBox(9.2f, 5.3f, 1.07f, 0.6f, 0.6f, 0.32f, makeColor(84, 86, 80));
+    // Schrankfronten als dunkle Linien und ein Wasserhahn.
+    addBox(6.8f, 4.72f, 0.25f, 0.9f, 0.06f, 0.5f, makeColor(104, 82, 52));
+    addBox(8.0f, 4.72f, 0.25f, 0.9f, 0.06f, 0.5f, makeColor(104, 82, 52));
+    addBox(9.2f, 4.72f, 0.25f, 0.9f, 0.06f, 0.5f, makeColor(104, 82, 52));
+    addBox(8.0f, 5.78f, 1.07f, 0.12f, 0.12f, 0.35f, makeColor(150, 152, 148));
+    addBox(8.0f, 5.62f, 1.38f, 0.12f, 0.36f, 0.1f, makeColor(150, 152, 148));
+    addBox(11.2f, 5.8f, 0, 0.9f, 0.9f, 0.7f, makeColor(188, 120, 66));
+    addBox(11.2f, 5.8f, 0.7f, 0.9f, 0.9f, 0.7f, makeColor(188, 120, 66));
+    addObstacle(11.2f, 5.8f, 0.8f);
+    addBox(8, 6.9f, 1.6f, 3.2f, 0.12f, 0.5f, makeColor(180, 120, 30));
 
-    // Shower cabins (east)
-    addBox(7.2f, 0.6f, 0, 1.6f, 1.6f, 2.2f, makeColor(92, 143, 148));
-    addObstacle(7.2f, 0.6f, 1.25f);
-    addBox(7.2f, -1.7f, 0, 1.6f, 1.6f, 2.2f, makeColor(92, 143, 148));
-    addObstacle(7.2f, -1.7f, 1.25f);
+    // Duschen (east): two solid cabins (web uses transparent glass)
+    // Kabinen mit dunklem Sockel und heller Glasfront zur Halle hin.
+    addBox(12.3f, 2.6f, 0, 1.8f, 1.8f, 0.14f, makeColor(64, 78, 82));
+    addBox(12.3f, 2.6f, 0.14f, 1.7f, 1.7f, 1.86f, makeColor(92, 143, 148));
+    addBox(11.42f, 2.6f, 0.5f, 0.08f, 1.25f, 1.1f, makeColor(150, 196, 202));
+    addObstacle(12.3f, 2.6f, 1.15f);
+    addBox(12.3f, -1.4f, 0, 1.8f, 1.8f, 0.14f, makeColor(64, 78, 82));
+    addBox(12.3f, -1.4f, 0.14f, 1.7f, 1.7f, 1.86f, makeColor(92, 143, 148));
+    addBox(11.42f, -1.4f, 0.5f, 0.08f, 1.25f, 1.1f, makeColor(150, 196, 202));
+    addObstacle(12.3f, -1.4f, 1.15f);
+    // Brausekoepfe am Kabinenrand und dunkle Ablaeufe davor (nur Ansicht).
+    addBox(12.3f, 1.7f, 1.72f, 0.3f, 0.1f, 0.12f, makeColor(150, 152, 148));
+    addBox(12.3f, -2.3f, 1.72f, 0.3f, 0.1f, 0.12f, makeColor(150, 152, 148));
+    addBox(12.3f, 1.25f, 0.09f, 0.45f, 0.45f, 0.02f, makeColor(70, 84, 88));
+    addBox(12.3f, -2.75f, 0.09f, 0.45f, 0.45f, 0.02f, makeColor(70, 84, 88));
+    addBox(11, 3.6f, 1.9f, 3.0f, 0.12f, 0.5f, makeColor(70, 140, 150));
 
-    // Office desk (south-east), workshop shelf (south-west), bench
-    addBox(5.5f, -3.4f, 0, 3.0f, 1.0f, 1.0f, makeColor(92, 74, 51));
-    addObstacle(5.5f, -3.4f, 1.6f);
-    addBox(-6, -3.8f, 0, 3.2f, 0.8f, 1.9f, woodCol);
-    addObstacle(-6, -3.8f, 1.7f);
-    addBox(-1.5f, -3.9f, 0, 2.6f, 0.6f, 0.5f, makeColor(122, 90, 53));
-    addObstacle(-1.5f, -3.9f, 1.2f);
+    // Beratung (south-east) desk + monitor
+    addBoxP(9, -4.8f, 0, 3.4f, 1.0f, 0.9f, makeColor(92, 74, 51), 3, makeColor(74, 58, 40));
+    addBox(8.4f, -4.8f, 0.9f, 0.6f, 0.45f, 0.05f, makeColor(238, 234, 222)); // Papierstapel
+    addBox(9.6f, -4.55f, 0.9f, 0.75f, 0.08f, 0.5f, makeColor(23, 26, 23));
+    addBox(9.6f, -4.49f, 0.95f, 0.62f, 0.04f, 0.38f, makeColor(96, 178, 168)); // Bildschirm hell
+    addObstacle(9, -4.8f, 1.6f);
+    addBox(9, -3.6f, 1.6f, 3.2f, 0.12f, 0.5f, makeColor(80, 100, 70));
+    // Polizeibüro (south-west) desk
+    addBoxP(-11, -5.3f, 0, 2.8f, 0.9f, 0.9f, makeColor(59, 74, 90), 3, makeColor(46, 58, 72));
+    addBox(-11, -5.3f, 0.9f, 2.8f, 0.95f, 0.18f, makeColor(62, 88, 124));
+    addBox(-11.9f, -5.3f, 1.08f, 0.5f, 0.35f, 0.22f, makeColor(30, 32, 38)); // Funkgeraet
+    addBox(-11.9f, -5.09f, 1.14f, 0.34f, 0.04f, 0.1f, makeColor(120, 220, 140)); // Anzeige
+    addObstacle(-11, -5.3f, 1.5f);
+    addBox(-11, -4.0f, 1.55f, 2.9f, 0.12f, 0.5f, makeColor(35, 53, 77));
+    // Werkstatt (north-middle corridor): shelf with colored boxes
+    addBox(-1.6f, 6.5f, 0, 0.16f, 0.7f, 2.0f, woodCol);
+    addBox(1.6f, 6.5f, 0, 0.16f, 0.7f, 2.0f, woodCol);
+    addBox(0, 6.5f, 0.45f, 3.4f, 0.75f, 0.12f, woodLight);
+    addBox(0, 6.5f, 1.1f, 3.4f, 0.75f, 0.12f, woodLight);
+    addBox(0, 6.5f, 1.75f, 3.4f, 0.75f, 0.12f, woodLight);
+    addBox(-0.9f, 6.5f, 0.57f, 0.75f, 0.6f, 0.55f, makeColor(178, 58, 46));
+    addBox(0.15f, 6.5f, 1.22f, 0.75f, 0.6f, 0.55f, goldCol);
+    addBox(1.0f, 6.5f, 0.57f, 0.75f, 0.6f, 0.55f, makeColor(61, 107, 122));
+    addObstacle(0, 6.3f, 1.7f);
+    addBox(0, 7.0f, 2.1f, 3.2f, 0.12f, 0.5f, makeColor(110, 70, 40));
+    // Werkbank vor dem Regal (Werkstatt-Zone aus der GUI).
+    addBoxP(0.8f, 5.3f, 0, 2.4f, 0.9f, 0.9f, woodLight, 3, makeColor(124, 100, 66));
+    addBoxP(0.8f, 5.3f, 0.9f, 2.6f, 1.05f, 0.1f, woodCol, 3, woodColB);
+    addBox(0.4f, 5.25f, 1.0f, 0.6f, 0.4f, 0.3f, makeColor(165, 60, 50));
+    addBoxP(0.8f, 6.02f, 1.0f, 2.6f, 0.08f, 0.9f, makeColor(136, 120, 98), 3, makeColor(112, 98, 80)); // Werkzeugwand
+    addObstacle(0.8f, 5.3f, 1.3f);
 
-    // Stylized trees outside the entrance
-    for (int i = 0; i < 2; i++) {
-        float tx = i == 0 ? -3.5f : 3.5f;
-        addBox(tx, -8.2f, 0, 0.4f, 0.4f, 1.6f, woodCol);
-        addBox(tx, -8.2f, 1.4f, 2.2f, 2.2f, 2.2f, makeColor(77, 107, 60));
+    // Synagoge (suedlich der Halle, eigener Anbau): Waende mit
+    // Sued-Tuerluecke, Toraschrein, Bima, Baenke, Lampe ueber der Tuer.
+    // Boden kommt aus der GUI-Zone "synagoge" (scene_tweaks.h).
+    {
+        RGBA synWall = makeColor(204, 194, 172);
+        RGBA synWallB = makeColor(168, 166, 150);
+        RGBA synBlue = makeColor(52, 72, 110);
+        addWallBoxPTex(7.1f, -9.9f, 0.35f, 3.6f, 1.5f, synWall, 7, synWallB, TEX_PLASTER);
+        addWallBoxPTex(11.9f, -9.9f, 0.35f, 3.6f, 1.5f, synWall, 7, synWallB, TEX_PLASTER);
+        addWallBoxPTex(7.95f, -11.65f, 1.7f, 0.35f, 1.5f, synWall, 7, synWallB, TEX_PLASTER);
+        addWallBoxPTex(11.05f, -11.65f, 1.7f, 0.35f, 1.5f, synWall, 7, synWallB, TEX_PLASTER);
+        addBox(9.5f, -11.65f, 1.5f, 5.2f, 0.45f, 0.1f, goldCol); // Gesims ueber der Suedwand
+        addBox(6.88f, -9.9f, 0.7f, 0.12f, 1.1f, 0.7f, makeColor(244, 222, 160)); // Fenster West
+        addBox(12.12f, -9.9f, 0.7f, 0.12f, 1.1f, 0.7f, makeColor(244, 222, 160)); // Fenster Ost
+        addBox(9.5f, -8.35f, 0, 1.6f, 1.1f, 1.35f, woodCol);
+        addBoxP(9.5f, -8.22f, 0.35f, 1.2f, 0.08f, 0.75f, goldCol, 5, makeColor(170, 128, 48));
+        addObstacle(9.5f, -8.45f, 0.85f);
+        addBox(9.5f, -10.0f, 0, 1.5f, 1.0f, 0.85f, woodLight);
+        addBox(8.4f, -10.9f, 0, 1.7f, 0.45f, 0.42f, synBlue);
+        addBox(10.6f, -10.9f, 0, 1.7f, 0.45f, 0.42f, synBlue);
+        addBox(8.4f, -9.5f, 0, 1.7f, 0.45f, 0.42f, synBlue);
+        addBox(10.6f, -9.5f, 0, 1.7f, 0.45f, 0.42f, synBlue);
+        addBox(9.5f, -11.65f, 1.5f, 1.2f, 0.12f, 0.35f, goldCol);
+        float cenL[3] = {9.5f, -11.45f, 1.95f};
+        float axI[3] = {1, 0, 0}, axJ[3] = {0, 1, 0}, axK[3] = {0, 0, 1};
+        synLampCpu = appendCpuBox(cenL, axI, axJ, axK, 0.22f, 0.22f, 0.22f,
+                                  0.0f, makeColor(255, 210, 90));
     }
+    // Event-Gegenstaende: Besen/Flock an der Werkbank, Knoblauch in
+    // der Kueche (Aufnahme mit QUADRAT, siehe updateGame).
+    {
+        float cenB[3] = {-0.4f, 4.95f, 0.75f};
+        float ax0[3] = {1, 0, 0}, ax1[3] = {0, 1, 0}, ax2[3] = {0, 0, 1};
+        broomPickupCpu = appendCpuBox(cenB, ax0, ax1, ax2,
+                                      0.05f, 0.05f, 0.62f, 0.0f,
+                                      makeColor(190, 160, 90));
+        float cenG[3] = {8.6f, 4.85f, 1.18f};
+        garlicPickupCpu = appendCpuBox(cenG, ax0, ax1, ax2,
+                                       0.11f, 0.11f, 0.11f, 0.0f,
+                                       makeColor(240, 235, 220));
+        float cen0[3] = {0, -10, -5};
+        broomHeldCpu = appendCpuBox(cen0, ax0, ax1, ax2,
+                                    0.05f, 0.05f, 0.62f, 0.0f,
+                                    makeColor(190, 160, 90));
+        garlicHeldCpu = appendCpuBox(cen0, ax0, ax1, ax2,
+                                     0.11f, 0.11f, 0.11f, 0.0f,
+                                     makeColor(240, 235, 220));
+    }
+
+    // Baeume mit zweistufiger Krone statt eines einzigen Wuerfels:
+    // Stamm, breitere Unterkrone, kleinere versetzte Oberkrone.
+    {
+        static const float nearXY[8][2] = {{-3.5f,-8.2f},{3.5f,-8.2f},{-19,-11},{19,-12},
+                                           {-21,6},{21,5},{-13.5f,9.5f},{13.8f,9.8f}};
+        static const RGBA leafPal[4] = {{86, 114, 68}, {76, 106, 60}, {96, 122, 72}, {70, 100, 58}};
+        for (int i = 0; i < 8; i++) {
+            float tx = nearXY[i][0], ty = nearXY[i][1];
+            RGBA leaf = leafPal[i % 4];
+            addBox(tx, ty, 0, 0.38f, 0.38f, 1.7f, woodCol);
+            addBox(tx, ty, 1.5f, 2.0f, 2.0f, 1.7f, leaf);
+            addBox(tx + 0.3f, ty - 0.2f, 2.9f, 1.3f, 1.3f, 1.2f,
+                   makeColor(leaf.red + 12, leaf.green + 12, leaf.blue + 10));
+            addBox(tx - 0.15f, ty + 0.15f, 3.9f, 0.85f, 0.85f, 0.85f,
+                   makeColor(leaf.red + 22, leaf.green + 22, leaf.blue + 18));
+        }
+    }
+
+    // Aussenbereich, stilisiert nach oeffentlichen Quellen (siehe
+    // QUELLEN_UND_LUECKEN_LAB_BRAMSCHE.md in diesem Ordner): Vorplatz,
+    // Wege, Zaun mit Tor, Leuchten, Parkplatz, Spielplatz,
+    // Freiflaeche, Hintergrundbauten und Baumreihen. Masse und Formen
+    // sind Annaahmen (kein Grundriss oeffentlich), der Spieler erreicht
+    // nur den Vorplatz (Bewegungsgrenzen unten); der Rest ist Umgebung.
+    {
+        RGBA paveCol = makeColor(168, 160, 140);
+        RGBA pathCol = makeColor(160, 152, 130);
+        RGBA fenceCol = makeColor(95, 105, 95);
+        RGBA darkMetal = makeColor(60, 62, 58);
+        RGBA blockCol = makeColor(196, 188, 170);
+        RGBA roofCol = makeColor(148, 148, 146);
+        RGBA roof2Col = makeColor(138, 138, 138);
+        RGBA bandCol = makeColor(68, 78, 88);
+        RGBA bushCol = makeColor(85, 115, 70);
+        // Vorplatz, Hauptweg zum Tor und Weg zum Parkplatz (West).
+        addBoxPTex(0, -10.8f, -0.12f, 10, 5.2f, 0.08f, paveCol, 4, makeColor(140, 132, 114), TEX_STONE, -1);
+        addBoxPTex(0, -17.8f, -0.12f, 3.6f, 8.5f, 0.08f, pathCol, 4, makeColor(134, 126, 106), TEX_STONE, -1);
+        addBoxPTex(-10, -10.8f, -0.12f, 10, 2.2f, 0.08f, pathCol, 4, makeColor(134, 126, 106), TEX_STONE, -1);
+        // Eingangsueberdachung ueber der Tuer (Suedseite).
+        addBox(-2.0f, -8.9f, -0.04f, 0.14f, 0.14f, 2.1f, woodCol);
+        addBox(2.0f, -8.9f, -0.04f, 0.14f, 0.14f, 2.1f, woodCol);
+        addBox(0, -8.7f, 2.05f, 4.6f, 1.3f, 0.14f, makeColor(150, 95, 70));
+        // Zaunlinie mit Torluecke am Hauptweg (nur Ansicht, s. o.).
+        addBoxPTex(-15, -14.5f, -0.15f, 26, 0.08f, 1.05f, fenceCol, 3, makeColor(76, 86, 76), -1, TEX_WOOD); // Zaun: Bretter-CC0
+        addBoxPTex(15, -14.5f, -0.15f, 26, 0.08f, 1.05f, fenceCol, 3, makeColor(76, 86, 76), -1, TEX_WOOD);
+        addBox(-15, -14.5f, 0.9f, 26, 0.12f, 0.12f, makeColor(70, 80, 72));
+        addBox(15, -14.5f, 0.9f, 26, 0.12f, 0.12f, makeColor(70, 80, 72));
+        {
+            static const float postX[6] = {-27, -15, -3, 3, 15, 27};
+            for (int i = 0; i < 6; i++)
+                addBox(postX[i], -14.5f, -0.15f, 0.16f, 0.16f, 1.25f, makeColor(80, 88, 80));
+        }
+        addBox(-2.1f, -14.5f, -0.15f, 0.3f, 0.3f, 1.35f, makeColor(120, 90, 60));
+        addBox(2.1f, -14.5f, -0.15f, 0.3f, 0.3f, 1.35f, makeColor(120, 90, 60));
+        // Aussenleuchten am Vorplatz und am Hauptweg.
+        {
+            static const float lampXY[4][2] = {{-3.4f, -11.2f}, {3.4f, -11.2f},
+                                               {-2.7f, -18.0f}, {2.7f, -18.0f}};
+            for (int i = 0; i < 4; i++) {
+                addBox(lampXY[i][0], lampXY[i][1], -0.15f, 0.12f, 0.12f, 2.6f, darkMetal);
+                addBox(lampXY[i][0], lampXY[i][1], 2.45f, 0.36f, 0.36f, 0.18f, makeColor(235, 230, 205));
+            }
+        }
+        // Parkplatz (West) mit drei Fahrzeugen und Markierungslinien.
+        addBoxPTex(-20, -10.5f, -0.12f, 11, 6, 0.08f, makeColor(138, 138, 136), 4, makeColor(116, 116, 114), TEX_ASPHALT, -1);
+        addBox(-21.5f, -10.5f, -0.03f, 0.12f, 5.4f, 0.02f, makeColor(228, 226, 216));
+        addBox(-17.5f, -10.5f, -0.03f, 0.12f, 5.4f, 0.02f, makeColor(228, 226, 216));
+        makeCar(-23.5f, -11.8f, makeColor(150, 152, 158));
+        makeCar(-19.5f, -9.0f, makeColor(105, 115, 135));
+        makeCar(-16.5f, -12.0f, makeColor(142, 104, 84));
+        addCollisionBox(-23.5f, -11.8f, 2.1f, 1.2f);
+        addCollisionBox(-19.5f, -9.0f, 2.1f, 1.2f);
+        addCollisionBox(-16.5f, -12.0f, 2.1f, 1.2f);
+        // Buesche an der Eingangsfassade und zwei Tonnen am Vorplatz.
+        addBox(-7.5f, -8.9f, -0.15f, 1.6f, 0.7f, 0.7f, bushCol);
+        addBox(-4.2f, -8.9f, -0.15f, 1.6f, 0.7f, 0.7f, bushCol);
+        addBox(4.2f, -8.9f, -0.15f, 1.6f, 0.7f, 0.7f, bushCol);
+        addBox(7.5f, -8.9f, -0.15f, 1.6f, 0.7f, 0.7f, bushCol);
+        addBox(-2.9f, -9.3f, -0.04f, 0.5f, 0.5f, 0.8f, makeColor(78, 84, 78));
+        addBox(2.9f, -9.3f, -0.04f, 0.5f, 0.5f, 0.8f, makeColor(78, 84, 78));
+        // Spielplatz (Ost): Sandflaeche, Plattform mit Dach, Schaukel,
+        // Karussell als flache Scheibe (Formen sind Annaahmen).
+        addBoxP(20, -3, -0.12f, 9, 7, 0.08f, makeColor(208, 188, 142), 1, makeColor(190, 170, 124));
+        addBoxP(19, -4, -0.04f, 2.2f, 2.2f, 0.6f, woodLight, 3, makeColor(124, 100, 66));
+        addBox(18.2f, -4.8f, -0.04f, 0.14f, 0.14f, 1.6f, woodCol);
+        addBox(19.8f, -4.8f, -0.04f, 0.14f, 0.14f, 1.6f, woodCol);
+        addBoxP(19, -4.6f, 1.56f, 2.6f, 2.2f, 0.12f, makeColor(165, 95, 70), 6, makeColor(140, 78, 58));
+        // Rutsche an der Plattform: drei Stufen abfallend nach Sueden.
+        addBox(19, -2.75f, 0.36f, 0.7f, 0.55f, 0.24f, makeColor(196, 84, 70));
+        addBox(19, -3.35f, 0.0f, 0.7f, 0.55f, 0.32f, makeColor(196, 84, 70));
+        addBox(19, -3.95f, -0.04f, 0.7f, 0.55f, 0.2f, makeColor(168, 72, 60));
+        addBox(22.2f, -2, -0.04f, 0.12f, 0.12f, 1.8f, darkMetal);
+        addBox(23.8f, -2, -0.04f, 0.12f, 0.12f, 1.8f, darkMetal);
+        addBox(23, -2, 1.74f, 1.9f, 0.12f, 0.12f, darkMetal);
+        addBox(23, -2, 0.55f, 0.9f, 0.35f, 0.08f, woodCol);
+        addBox(17.2f, -0.8f, -0.04f, 1.7f, 1.7f, 0.28f, makeColor(175, 80, 70));
+        // Freiflaeche (Suedost, rote Flaeche wie im Luftbild von 2008).
+        addBoxP(25, -12, -0.12f, 9, 4.5f, 0.08f, makeColor(162, 96, 80), 4, makeColor(140, 82, 68));
+        // Hintergrundbebauung: langer Block Nord, Langer Block West.
+        // Fassaden mit Quader-Muster, Schindeldach mit Muster 7.
+        addBoxPTex(0, 17, -0.15f, 22, 6, 3.2f, blockCol, 7, makeColor(162, 156, 140), -1, TEX_BRICK);
+        addBoxPTex(0, 17, 3.05f, 21, 5, 0.5f, makeColor(132, 108, 96), 7, makeColor(112, 90, 80), TEX_ROOF, TEX_ROOF);
+        addBoxPTex(0, 17, 3.55f, 19, 3.2f, 0.4f, makeColor(120, 98, 88), 7, makeColor(102, 82, 74), TEX_ROOF, TEX_ROOF);
+        addBox(0, 13.94f, 1.3f, 20, 0.12f, 0.9f, bandCol);
+        addBoxPTex(-26, 4, -0.15f, 7, 20, 3.2f, blockCol, 7, makeColor(162, 156, 140), -1, TEX_BRICK);
+        addBoxPTex(-26, 4, 3.05f, 6, 19, 0.5f, makeColor(132, 108, 96), 7, makeColor(112, 90, 80), TEX_ROOF, TEX_ROOF);
+        addBoxPTex(-26, 4, 3.55f, 4.2f, 17, 0.4f, makeColor(120, 98, 88), 7, makeColor(102, 82, 74), TEX_ROOF, TEX_ROOF);
+        addBox(-22.44f, 4, 1.3f, 0.12f, 18, 0.9f, bandCol);
+        // Helle Systemcontainer (Nordost, wie im Satellitenbild): Bretter/Riefen.
+        addBoxPTex(17, 9.5f, -0.15f, 9, 3, 2.6f, makeColor(222, 222, 216), 3, makeColor(196, 196, 190), -1, TEX_PLASTER);
+        addBox(17, 9.5f, 2.45f, 9.2f, 3.2f, 0.18f, makeColor(168, 168, 164));
+        addBoxPTex(17, 13.3f, -0.15f, 9, 3, 2.6f, makeColor(222, 222, 216), 3, makeColor(196, 196, 190), -1, TEX_PLASTER);
+        addBox(17, 13.3f, 2.45f, 9.2f, 3.2f, 0.18f, makeColor(168, 168, 164));
+        // Weiterer Block Nordost und zwei Haeuser jenseits des Zauns
+        // (Suedost = Wohngebiet am Gelaende, nur Kulisse).
+        addBoxPTex(27, 14, -0.15f, 11, 5, 3.0f, blockCol, 7, makeColor(162, 156, 140), -1, TEX_BRICK);
+        addBoxPTex(27, 14, 2.85f, 10, 4, 0.5f, makeColor(132, 108, 96), 7, makeColor(112, 90, 80), TEX_ROOF, TEX_ROOF);
+        addBox(27, 11.44f, 1.2f, 9.5f, 0.12f, 0.9f, bandCol);
+        addBoxPTex(19, -19.5f, -0.15f, 5, 4, 2.4f, makeColor(205, 195, 180), 7, makeColor(172, 164, 150), -1, TEX_BRICK);
+        addBoxPTex(19, -19.5f, 2.25f, 5.4f, 4.4f, 0.35f, makeColor(164, 102, 82), 7, makeColor(140, 86, 68), TEX_ROOF, TEX_ROOF);
+        addBoxPTex(26, -20, -0.15f, 5, 4, 2.4f, makeColor(205, 195, 180), 7, makeColor(172, 164, 150), -1, TEX_BRICK);
+        addBoxPTex(26, -20, 2.25f, 5.4f, 4.4f, 0.35f, makeColor(164, 102, 82), 7, makeColor(140, 86, 68), TEX_ROOF, TEX_ROOF);
+        // Zusaetzliche Baumreihen (Waldkulisse und Sued flankierende).
+        {
+            static const float treeXY[6][2] = {{-32, 6}, {-30, 16}, {33, 18},
+                                               {32, 2}, {-16, -18}, {12, -19}};
+            for (int i = 0; i < 6; i++) {
+                addBox(treeXY[i][0], treeXY[i][1], -0.15f, 0.4f, 0.4f, 1.9f, woodCol);
+                addBox(treeXY[i][0], treeXY[i][1], 1.6f, 2.4f, 2.4f, 2.0f, makeColor(86, 114, 68));
+                addBox(treeXY[i][0] + 0.3f, treeXY[i][1] - 0.2f, 3.3f, 1.5f, 1.5f, 1.4f, makeColor(98, 126, 78));
+                addBox(treeXY[i][0] - 0.2f, treeXY[i][1] + 0.15f, 4.4f, 1.0f, 1.0f, 1.0f, makeColor(112, 140, 90));
+            }
+        }
+    }
+
+    // Dorfwelt Hesepe: Strassen, vier begehbare Versorgungsgebaeude
+    // und Wohnhaus-Kulissen aus der Gebaeudetabelle (suedlich des Tors).
+    buildVillage();
 
     buildingPlayer = true;
+    playerCpuStart = numCpuBoxes;
     playerFig = makeFigure(makeColor(58, 63, 74), makeColor(51, 82, 107),
                            makeColor(224, 172, 105), makeColor(224, 123, 36));
     buildingPlayer = false;
-    residentFig = makeFigure(makeColor(90, 90, 96), makeColor(42, 157, 143),
-                             makeColor(198, 136, 80), makeColor(178, 58, 46));
+    playerCpuCount = numCpuBoxes - playerCpuStart;
+    // Residents (asylum seekers), police and security officers.
+    makeNpc(NPC_RESIDENT, -8, -3.1f, -1.5708f,
+            makeColor(92, 84, 78), makeColor(178, 84, 62),
+            makeColor(198, 136, 80), makeColor(178, 58, 46), "SARA");
+    // Bewohner 2 stand frueher im Spawn-Punkt (0,-4.8): die FP-Kamera
+    // startete in seiner Figur. Etwas nach Norden in den Flur gerueckt.
+    makeNpc(NPC_RESIDENT, -2.6f, -2.6f, 3.1415f,
+            makeColor(100, 84, 70), makeColor(178, 120, 40),
+            makeColor(160, 110, 70), makeColor(61, 107, 122), "OMAR");
+    makeNpc(NPC_POLICE, -9.9f, -6.1f, 1.5708f,
+            makeColor(28, 36, 60), makeColor(48, 70, 118),
+            makeColor(224, 172, 105), makeColor(24, 38, 70));
+    makeNpc(NPC_SECURITY, 3.0f, -6.6f, 1.5708f,
+            makeColor(52, 58, 52), makeColor(74, 92, 74),
+            makeColor(180, 130, 84), makeColor(30, 30, 30));
+    makeNpc(NPC_SECURITY, 9.0f, -3.9f, -1.5708f,
+            makeColor(52, 58, 52), makeColor(74, 92, 74),
+            makeColor(120, 84, 52), makeColor(30, 30, 30));
+    // Tax officer (arrives at the desk for the weekly audit) and the
+    // three caregiver slots (off-stage until hired with L2).
+    taxOfficerIdx = numNpcs;
+    makeNpc(NPC_TAXOFFICER, -6.5f, -3.2f, 1.5708f,
+            makeColor(52, 44, 38), makeColor(102, 80, 56),
+            makeColor(224, 172, 105), makeColor(44, 36, 30), "STEUERAMT");
+    for (int ci = 0; ci < kMaxCaregivers; ci++) {
+        char cname[12];
+        snprintf(cname, sizeof(cname), "HELFER%d", ci + 1);
+        makeNpc(NPC_CAREGIVER, 11.0f - 1.4f * (float)ci, 6.2f, -1.5708f,
+                makeColor(60, 66, 70), makeColor(42, 157, 143),
+                makeColor(198, 136, 80), makeColor(224, 123, 36), cname);
+    }
+    // Synagogue intruders (unnamed, off-stage until the event fires).
+    for (int ii = 0; ii < 3; ii++) {
+        synIntruders[ii].npcIdx = numNpcs;
+        synIntruders[ii].state = SYN_OFF;
+        synIntruders[ii].scare = 0.0f;
+        synIntruders[ii].spotX = 9.5f; synIntruders[ii].spotY = -10.0f;
+        synIntruders[ii].tx = 9.5f; synIntruders[ii].ty = -10.9f;
+        static const RGBA intruderSkin[3] = {{198, 158, 116}, {150, 108, 72}, {104, 72, 48}};
+        makeNpc(NPC_INTRUDER, 9.5f, -13.4f, 1.5708f,
+                makeColor(48, 44, 40), makeColor(70, 60, 52),
+                intruderSkin[ii % 3], makeColor(30, 28, 26));
+    }
+    // Village contact persons from the building table (bank advisor,
+    // hardware-store keeper, market cashier, filling-station attendant).
+    // They stand behind their counters/pumps and never move from home.
+    for (int vi = 0; vi < kNumVillageBuildings; vi++) {
+        const VillageBuilding *vb = &kVillageBuildings[vi];
+        if (vb->npcKind < 0) continue;
+        float vyaw = vb->typ == 3 ? -1.5708f : 1.5708f; // Tankwart schaut zur Zapfsaeule
+        RGBA vleg = makeColor(44, 46, 54), vbody = makeColor(58, 64, 78);
+        RGBA vskin = makeColor(224, 172, 105), vcap = makeColor(40, 44, 52);
+        if (vb->npcKind == NPC_BAUMARKT) { vbody = makeColor(178, 58, 46); vleg = makeColor(84, 70, 56); vcap = makeColor(60, 55, 50); }
+        else if (vb->npcKind == NPC_MARKT) { vbody = makeColor(70, 150, 80); vskin = makeColor(180, 130, 84); vcap = makeColor(240, 240, 235); }
+        else if (vb->npcKind == NPC_TANKWART) { vbody = makeColor(220, 120, 40); vcap = makeColor(40, 40, 44); }
+        makeNpc(vb->npcKind, vb->npcX, vb->npcY, vyaw, vleg, vbody, vskin, vcap,
+                npcLabel(vb->npcKind));
+    }
+    // Player weapon (only visible once an officer was disarmed) and
+    // the litter pool used after a shot at a resident.
+    {
+        float cen0[3] = {0, -10, -5};
+        float ax0[3] = {1, 0, 0}, ax1[3] = {0, 1, 0}, ax2[3] = {0, 0, 1};
+        playerWeaponCpu = appendCpuBox(cen0, ax0, ax1, ax2,
+                                       0.34f, 0.08f, 0.10f, 0.0f,
+                                       makeColor(55, 58, 66));
+        for (int i = 0; i < 6; i++) {
+            wasteCpu[i] = appendCpuBox(cen0, ax0, ax1, ax2,
+                                       0.38f, 0.28f, 0.16f, 0.0f,
+                                       makeColor(138, 118, 72));
+            wasteActive[i] = false;
+            wasteX[i] = 0.0f; wasteY[i] = 0.0f;
+        }
+    }
     initDiagTriangle();
     poseFigure(&playerFig, playerX, playerY, playerYaw, 0.0f);
-    poseFigure(&residentFig, -4, 1.55f, -1.5708f, 0.0f);
+    for (int i = 0; i < numNpcs; i++)
+        poseFigure(&npcs[i].fig, npcs[i].curX, npcs[i].curY,
+                   npcs[i].homeYaw, 0.0f);
+    saveCheckpoint();
+    issueWeekPapers();
+    runTaxSelfTest();
+    runSynagogueSelfTest();
+    runVillageSelfTest();
+    showMsg("STEUERWOCHE 1 LAEUFT", "1. L-STICK LAUFEN R-STICK UMSCHAUEN",
+            "2. KREIS AN SARA/OMAR KREUZ AN STATIONEN",
+            "3. DORF IM SUEDEN - UPGRADE AN WERKBANK",
+            120, 220, 255, 7.0f, false);
+    {
+        int checks = (evaluateShot(NPC_RESIDENT) == SHOT_WASTE ? 1 : 0)
+                   + (evaluateShot(NPC_POLICE) == SHOT_FAIL ? 1 : 0)
+                   + (evaluateShot(NPC_SECURITY) == SHOT_FAIL ? 1 : 0)
+                   + (evaluateShot(-1) == SHOT_SAFE ? 1 : 0);
+        float behind = noticeDelayFor(1.5708f, 0.0f, -1.0f);
+        float front = noticeDelayFor(1.5708f, 0.0f, 1.0f);
+        printf("npcs=%d police=1 security=2 residents=2\n", numNpcs);
+        printf("rule_checks waste=%d fail=%d safe=%d delay_ok=%d\n",
+               evaluateShot(NPC_RESIDENT) == SHOT_WASTE ? 1 : 0,
+               evaluateShot(NPC_POLICE) == SHOT_FAIL ? 1 : 0,
+               evaluateShot(-1) == SHOT_SAFE ? 1 : 0,
+               (checks == 4 && behind > front) ? 1 : 0);
+        printf("ammo_checks full=%d empty=%d mag=%d\n",
+               consumeRound(kMagSize) == kMagSize - 1 ? 1 : 0,
+               consumeRound(0) == -1 ? 1 : 0, kMagSize);
+        fflush(stdout);
+    }
 }
 
 // Input: left stick (analog) plus D-pad keys, tracked by the skeleton.
@@ -343,19 +2547,1004 @@ static float clampf(float v, float lo, float hi) {
     return v < lo ? lo : (v > hi ? hi : v);
 }
 
-static float angleLerp(float a, float b, float t) {
-    float d = fmodf(b - a, 6.2831853f);
-    if (d > 3.14159265f) d -= 6.2831853f;
-    if (d < -3.14159265f) d += 6.2831853f;
-    return a + d * t;
+static void poseWeaponBox(int idx, float x, float y, float z, float yaw,
+                          float hx, float hy, float hz, bool visible) {
+    if (idx < 0 || idx >= numCpuBoxes) return;
+    if (!visible) { hideCpuBox(idx); return; }
+    CpuBox *b = &cpuBoxes[idx];
+    b->hidden = 0;
+    float c = cosf(yaw), s = sinf(yaw);
+    b->cen[0] = x; b->cen[1] = y; b->cen[2] = z;
+    b->ax0[0] = c;  b->ax0[1] = s;  b->ax0[2] = 0.0f;
+    b->ax1[0] = -s; b->ax1[1] = c;  b->ax1[2] = 0.0f;
+    b->ax2[0] = 0.0f; b->ax2[1] = 0.0f; b->ax2[2] = 1.0f;
+    b->hx = hx; b->hy = hy; b->hz = hz;
 }
 
+// Sichtlinie frei? Segment gegen jede Wand-Kollision (Slab-Test). Ein
+// Schuss durch eine Wand loest nie einen Fehlschlag aus.
+static bool segHitsBox(float x0, float y0, float x1, float y1,
+                       const WallCol *wc) {
+    float dx = x1 - x0, dy = y1 - y0;
+    float tmin = 0.02f, tmax = 0.98f;
+    if (fabsf(dx) < 1e-6f) {
+        if (x0 < wc->minX || x0 > wc->maxX) return false;
+    } else {
+        float t1 = (wc->minX - x0) / dx, t2 = (wc->maxX - x0) / dx;
+        if (t1 > t2) { float t = t1; t1 = t2; t2 = t; }
+        if (t1 > tmin) tmin = t1;
+        if (t2 < tmax) tmax = t2;
+        if (tmin > tmax) return false;
+    }
+    if (fabsf(dy) < 1e-6f) {
+        if (y0 < wc->minY || y0 > wc->maxY) return false;
+    } else {
+        float t1 = (wc->minY - y0) / dy, t2 = (wc->maxY - y0) / dy;
+        if (t1 > t2) { float t = t1; t1 = t2; t2 = t; }
+        if (t1 > tmin) tmin = t1;
+        if (t2 < tmax) tmax = t2;
+        if (tmin > tmax) return false;
+    }
+    return true;
+}
+static bool losClear(float x0, float y0, float x1, float y1) {
+    for (int i = 0; i < numWallCols; i++)
+        if (segHitsBox(x0, y0, x1, y1, &wallCols[i])) return false;
+    return true;
+}
+static int findAimTarget() {
+    float fx = cosf(playerYaw), fy = sinf(playerYaw);
+    int best = -1;
+    float bestDist = 14.0f;
+    for (int i = 0; i < numNpcs; i++) {
+        float dx = npcs[i].curX - playerX;
+        float dy = npcs[i].curY - playerY;
+        float dist = sqrtf(dx * dx + dy * dy);
+        if (dist < 0.4f || dist > 14.0f) continue;
+        float cosAng = (dx * fx + dy * fy) / dist;
+        if (cosAng > 0.990f && dist < bestDist
+            && losClear(playerX, playerY, npcs[i].curX, npcs[i].curY)) {
+            best = i; bestDist = dist;
+        }
+    }
+    return best;
+}
+
+static void spawnWaste(float x, float y) {
+    static const float offs[3][2] = {{0.0f, 0.7f}, {-0.8f, -0.3f}, {0.8f, -0.3f}};
+    int spawned = 0;
+    for (int i = 0; i < 6 && spawned < 3; i++) {
+        if (wasteActive[i]) continue;
+        wasteActive[i] = true;
+        wasteX[i] = x + offs[spawned][0];
+        wasteY[i] = y + offs[spawned][1];
+        spawned++;
+    }
+    wasteCount = 0;
+    for (int i = 0; i < 6; i++) if (wasteActive[i]) wasteCount++;
+}
+
+// Start filling the magazine; updateGame counts reloadTimer down
+// and refills to kMagSize. No shot is possible while reloading.
+static void startReload(bool wasEmpty) {
+    if (reloading) return;
+    reloading = true;
+    reloadTimer = 1.4f;
+    showMsg(wasEmpty ? "MAGAZIN LEER" : "WIRD GELADEN",
+            "NACHLADEN LAEUFT - BITTE WARTEN", "", "",
+            255, 200, 80, 1.6f, false);
+    printf("reload start empty=%d ammo=%d\n", wasEmpty ? 1 : 0, playerAmmo);
+}
+
+// ==================================================================
+// Engine-Schicht: Direkt-Pad (PS2SDK), Audio (audsrv), Lua-Skripte.
+// Das Geruest (skeleton/ps2.cpp) schaltet das Pad nach seiner kurzen
+// Wartezeit dauerhaft ab, wenn der Helfer-Faden nicht sofort antwortet.
+// Darum liest diese Schicht das Pad selbst ueber libpad und fuellt
+// sk::pad/sk::keys jede Bildfolge frisch (nach PadEvents, vor dem
+// eigentlichen Update). Die Geruest-Anbindung bleibt als Fallback.
+// ==================================================================
+static unsigned char directPadBuf[256] __attribute__((aligned(64)));
+static bool directPadBufActive = false; // true wenn DMA in directPadBuf laeuft
+static char directPadStack[65536] __attribute__((aligned(64)));
+static int directPadSema = -1;
+static volatile int directPadInitRc = -99;
+static bool directPadStarted = false;
+static bool directPadReady = false;
+static bool directPadLogged = false;
+static unsigned int directPadPrevBits = 0xffffffffu;
+
+static void *getGpFast(void) {
+    void *gp;
+    __asm__ volatile ("move %0, $28" : "=r" (gp));
+    return gp;
+}
+static void directPadThread(void *arg) {
+    (void)arg;
+    int rc1 = padInit(0);
+    int rc2 = padPortOpen(0, 0, directPadBuf);
+    directPadInitRc = (rc1 << 8) | (rc2 & 0xff);
+    if (directPadSema >= 0) SignalSema(directPadSema);
+    ExitDeleteThread();
+}
+static void enginePadStart(void) {
+    // Init im Hauptfaden: Mit den echt geladenen Modulen (rom0:
+    // SIO2MAN/PADMAN via compat.cpp) antwortet padInit sofort
+    // (Minimal-Versuch belegt). Ein zweiter padInit-Aufruf aus
+    // dem Geruest-Faden danach kehrt ueber die libpad-Sperre
+    // sofort zurueck; zwei gleichzeitige Aufrufe aus zwei Faeden
+    // wuerden sich dagegen gegenseitig blockieren.
+    if (directPadStarted) return;
+    directPadStarted = true;
+    // Einziger Leser werden: Geruest-PadEvents aus (zwei Leser pro
+    // Bildfolge leeren sich gegenseitig die padman-Bereitschaft).
+    sk::SetPadExternalRead(true);
+    printf("pad_direct init main...\n");
+    fflush(stdout);
+    int rc1 = padInit(0);
+    // Eigenen 256-Byte-Puffer registrieren wie im stabilen
+    // Minimal-Versuch: Geruest-Port schliessen, dann unseren
+    // Puffer oeffnen (der Geruest-Puffer ist 4 KiB gross und
+    // passt nicht zum libpad-Layout - Lesungen wurden leer).
+    padPortClose(0, 0);
+    int rc2 = padPortOpen(0, 0, directPadBuf);
+    directPadBufActive = (rc2 == 1);
+    // Analog-Modus einschalten (sonst bleibt das Pad digital und
+    // die Sticks liefern keine Werte; PS2SDK-Beispiel macht es so).
+    int rc3 = padSetMainMode(0, 0, PAD_MMODE_DUALSHOCK, PAD_MMODE_UNLOCK);
+    directPadInitRc = (rc1 << 8) | (rc2 & 0xff);
+    directPadReady = true;
+    printf("pad_direct init done rc1=%d rc2=%d analog=%d state=%d\n",
+           rc1, rc2, rc3, padGetState(0, 0));
+    fflush(stdout);
+    (void)directPadThread;
+    (void)directPadStack;   // Reserve-Puffer (Fadenweg derzeit ungenutzt)
+}
+static float directPadAnalog(int x) {
+    float f = (x / 255.0f - 0.5f) * 2.0f;
+    if (f > 0.2f) return (f - 0.2f) / 0.8f;
+    if (f < -0.2f) return (f + 0.2f) / 0.8f;
+    return 0.0f;
+}
+static void enginePollPad(void) {
+    if (!directPadReady) {
+        if (!directPadStarted || directPadSema < 0) return;
+        if (PollSema(directPadSema) != 0) return; // noch nicht fertig
+        directPadReady = true;
+        printf("pad_direct init done rc=0x%x state=%d\n",
+               directPadInitRc, padGetState(0, 0));
+        fflush(stdout);
+    }
+    struct padButtonStatus st;
+    memset(&st, 0xAA, sizeof(st));
+    unsigned char rc = padRead(0, 0, &st);
+    const unsigned char *b = (const unsigned char *)&st;
+    {   // Anlauf-Diagnose: nur die ersten Lesungen zeigen (rc/Modus).
+        // Im Dauerlauf bleibt das Log ruhig; Tastenwechsel meldet
+        // unten pad_direct btns.
+        static int padDbg0 = 0;
+        padDbg0++;
+        if (padDbg0 < 10) {
+            printf("pad_direct raw rc=%d state=%d mode=0x%02x b=%02x %02x %02x %02x %02x %02x\n",
+                   rc, padGetState(0, 0), b[1], b[0], b[1], b[2], b[3], b[4], b[5]);
+            fflush(stdout);
+        }
+    }
+    // Gueltig ist eine Lesung bei voller Kopie (rc==32, per
+    // Minimal-Versuch belegt; das ok-Byte ist dann 0) oder in
+    // einem bekannten Pad-Modus (0x73 analog, 0x41 digital,
+    // 0x4f analog gesperrt). Davor enthaelt der Puffer Fuellwerte.
+    bool validMode = (b[1] == 0x73 || b[1] == 0x41 || b[1] == 0x4f);
+    static int padFailFrames = 0;
+    if (!(rc == 32 || validMode)) {
+        // Lesefehler: Sticks und Tasten sofort nullen (kein Weiterlaufen
+        // mit alten Werten); nach 30 Fehlframes gilt das Pad als weg.
+        padFailFrames++;
+        sk::pad.buttons = 0;
+        sk::pad.leftx = sk::pad.lefty = 0.0f;
+        sk::pad.rightx = sk::pad.righty = 0.0f;
+        sk::keys[sk::KEY_UP] = sk::keys[sk::KEY_DOWN] = 0;
+        sk::keys[sk::KEY_LEFT] = sk::keys[sk::KEY_RIGHT] = 0;
+        if (padFailFrames >= 30) sk::pad.connected = 0;
+        return;
+    }
+    padFailFrames = 0;
+    {   // Analog-Modus nachholen, sobald gueltige Digitaldaten da sind
+        // (beim fruehen Init-Aufruf war das Pad noch im EXECCMD-Zustand).
+        static bool analogOn = false;
+        static int validSeen = 0;
+        if (!analogOn && b[1] == 0x41 && ++validSeen >= 3) {
+            int rcA = padSetMainMode(0, 0, PAD_MMODE_DUALSHOCK, PAD_MMODE_UNLOCK);
+            printf("pad_direct analog retry rc=%d\n", rcA);
+            fflush(stdout);
+            if (rcA == 1) analogOn = true;
+        }
+    }
+    {   // Anlauf-Diagnose: erste gueltige Lesungen mit Bytes zeigen
+        static int padDbg = 0;
+        if (padDbg < 6) {
+            padDbg++;
+            printf("pad_direct poll mode=0x%02x state=%d rc=%d bytes=%02x %02x %02x %02x %02x %02x %02x %02x %02x %02x\n",
+                   b[1], padGetState(0, 0), rc,
+                   b[0], b[1], b[2], b[3], b[4], b[5], b[6], b[7], b[8], b[9]);
+            fflush(stdout);
+        }
+    }
+    unsigned int bits = 0xFFFFu ^ (((unsigned int)b[2] << 8) | b[3]);
+    sk::pad.connected = 1;
+    sk::pad.buttons = bits;
+    if (b[1] == 0x73) { // DUALSHOCK2 analog (wie im Geruest)
+        sk::pad.rightx = directPadAnalog(b[4]);
+        sk::pad.righty = directPadAnalog(b[5]);
+        sk::pad.leftx = directPadAnalog(b[6]);
+        sk::pad.lefty = directPadAnalog(b[7]);
+    } else {
+        sk::pad.rightx = sk::pad.righty = 0.0f;
+        sk::pad.leftx = sk::pad.lefty = 0.0f;
+    }
+    // Steuerkreuz auf die Tasten legen (Laufen/Drehen im Bestand).
+    sk::keys[sk::KEY_UP] = (bits & (unsigned int)sk::PADUP) ? 1 : 0;
+    sk::keys[sk::KEY_DOWN] = (bits & (unsigned int)sk::PADDOWN) ? 1 : 0;
+    sk::keys[sk::KEY_LEFT] = (bits & (unsigned int)sk::PADLEFT) ? 1 : 0;
+    sk::keys[sk::KEY_RIGHT] = (bits & (unsigned int)sk::PADRIGHT) ? 1 : 0;
+    if (!directPadLogged) {
+        directPadLogged = true;
+        printf("pad_direct ready mode=0x%02x btns=0x%04x state=%d type=%d\n",
+               b[1], bits, padGetState(0, 0), padInfoMode(0, 0, 1, 0));
+        fflush(stdout);
+    }
+    if (bits != directPadPrevBits) {
+        directPadPrevBits = bits;
+        printf("pad_direct btns=0x%04x lx=%.2f ly=%.2f rx=%.2f ry=%.2f\n",
+               bits, sk::pad.leftx, sk::pad.lefty, sk::pad.rightx, sk::pad.righty);
+    }
+}
+
+// ---- Audio ueber audsrv (PS2SDK): Bedienungs-, Ereignis- und
+// Warntoene plus leise Hintergrundschleife. Alles fehlertolerant:
+// geht audsrv nicht, laeuft das Spiel ohne Ton weiter (kein Dialog).
+// Entkopplung: Der Hauptfaden erzeugt und sendet NICHTS mehr. Er
+// legt nur eine Klangnummer in eine kleine Warteschlange (ohne
+// Wartezeit; ist die Schlange voll, faellt hoechstens ein Klang
+// aus - ein Hintergrundklang wird fuer Warn-/Ereignisklaenge
+// verdrängt). Ein eigener Audio-Faden erzeugt den Klang, sendet
+// ihn komplett (Teil-Sendungen werden nachgesendet statt den Rest
+// zu verwerfen) und protokolliert sparsam. Haengt die audsrv-
+// Uebergabe, haengt nur der Audio-Faden, nie das Spiel, und der
+// Emulator bleibt schliessbar.
+static short audioBuf[8192]; // nur vom Audio-Faden benutzt
+static char audioStack[65536] __attribute__((aligned(64)));
+static int audioSema = -1;      // Init-Ergebnis (Polleintrag Hauptfaden)
+static int audioWorkSema = -1;  // Arbeit eingetroffen (Audio-Faden wartet)
+static int audioPauseSema = -1; // Uhrgeber-Takt ~5 ms (Alarm-IRQ)
+static volatile int audioInitRc = -99;
+static bool audioStarted = false;
+static volatile bool audioReady = false;
+static volatile bool audioDead = false; // Init fehlgeschlagen: kein Ton
+static bool audioInitPolled = false;
+static float audioNow = 0.0f;
+static float audioLastToneAt = -10.0f;
+static float audioBgTimer = 0.0f;
+// Warteschlange: Hauptfaden schreibt (audioQHead), Audio-Faden liest
+// (audioQTail). Eintrag = Klangnummer 0..3, -1 = verdrängt (uebersprungen).
+static volatile int audioQ[8];
+static volatile int audioQHead = 0;
+static volatile int audioQTail = 0;
+static volatile int audioDropped = 0; // volle Schlange: Klang ausgelassen
+static volatile int audioSent = 0;    // vom Audio-Faden gesendete Klaenge
+static volatile int audioSpeechSent = 0; // abgespielte Telefon-Sprachen (Nachweis)
+static volatile int audioPartial = 0; // Teil-Sendungen nachgesendet
+static int audioLogCount = 0;         // nur Audio-Faden
+static bool audioFailLogged = false;  // nur Audio-Faden
+
+// Klang erzeugen (nur Audio-Faden): 0=ui, 1=event, 2=warn, 3=bg.
+static int renderTone(int kind) {
+    static float bgPhase1 = 0.0f, bgPhase2 = 0.0f; // nur Audio-Faden
+    const int rate = 22050;
+    int n = 0;
+    if (kind == 0) {          // Bedienung: kurzer heller Blip
+        n = rate * 7 / 100;
+        for (int i = 0; i < n; i++) {
+            float t = (float)i / rate;
+            float env = 1.0f - (float)i / n;
+            audioBuf[i] = (short)(sinf(6.2831853f * 990.0f * t) * env * 14000.0f);
+        }
+    } else if (kind == 1) {   // Ereignis: zweistufiger Chime
+        n = rate * 32 / 100;
+        for (int i = 0; i < n; i++) {
+            float t = (float)i / rate;
+            float f = i < rate * 12 / 100 ? 880.0f : 1318.0f;
+            float env = 1.0f - 0.6f * (float)i / n;
+            audioBuf[i] = (short)(sinf(6.2831853f * f * t) * env * 15000.0f);
+        }
+    } else if (kind == 2) {   // Warnung: tiefer Dauerton
+        n = rate * 28 / 100;
+        for (int i = 0; i < n; i++) {
+            float t = (float)i / rate;
+            float env = 0.55f + 0.45f * sinf(6.2831853f * 6.0f * t);
+            float v = sinf(6.2831853f * 220.0f * t)
+                    + 0.35f * sinf(6.2831853f * 440.0f * t);
+            audioBuf[i] = (short)(v * env * 11000.0f);
+        }
+    } else {                  // Hintergrund: leise Schleife
+        n = rate * 35 / 100;
+        for (int i = 0; i < n; i++) {
+            float env = (float)i / n < 0.15f ? (float)i / (0.15f * n)
+                      : ((float)i / n > 0.85f ? (n - (float)i) / (0.15f * n) : 1.0f);
+            bgPhase1 += 6.2831853f * 110.0f / rate;
+            bgPhase2 += 6.2831853f * 164.8f / rate;
+            float v = sinf(bgPhase1) + 0.6f * sinf(bgPhase2);
+            audioBuf[i] = (short)(v * env * 1800.0f);
+        }
+    }
+    if (n > 8192) n = 8192;
+    return n;
+}
+// Uhrgeber: alle ~5 ms (79 PAL-HSYNC-Ticks) ein Zeichen. Laeuft im
+// Alarm-IRQ, darum nur neu scharf stellen und signalisieren.
+static void audioPauseIrq(s32 alarmId, u16 time, void *common) {
+    (void)alarmId; (void)time; (void)common;
+    iSetAlarm(79, audioPauseIrq, nil);
+    if (audioPauseSema >= 0) iSignalSema(audioPauseSema);
+}
+// Klang komplett senden (nur Audio-Faden): audsrv nimmt je Aufruf
+// oft nur einen Teil an; der Rest wird nachgesendet statt verworfen.
+// Rueckgabe: gesendete Byte oder -1 bei Fehler (Ton dann aus).
+static int audioSendAll(const short *buf, int bytes, const char *what) {
+    int off = 0, stalls = 0;
+    while (off < bytes) {
+        int sent = audsrv_play_audio((const char *)buf + off, bytes - off);
+        if (sent < 0) {
+            if (!audioFailLogged) {
+                audioFailLogged = true;
+                printf("audio failed what=%s rc=%d err=%s\n", what, sent,
+                       audsrv_get_error_string());
+                fflush(stdout);
+            }
+            audioReady = false;
+            audioDead = true;
+            return -1;
+        }
+        if (sent == 0) {
+            // Im Uhrgeber-Takt auf Platz im Ausgabepuffer warten
+            // (echte Blockade statt Drehschleife: Hauptfaden frei).
+            if (audioPauseSema >= 0) WaitSema(audioPauseSema);
+            if (++stalls > 400) { audioPartial++; break; } // Rest ausfallen lassen
+            continue;
+        }
+        stalls = 0;
+        off += sent;
+        if (sent < bytes - (off - sent)) {
+            audioPartial++;
+            // Teilmenge angenommen: kurz ruhen statt den Hauptfaden
+            // mit sofortigen Nachsendungen zu bedrängen.
+            if (audioPauseSema >= 0 && off < bytes) WaitSema(audioPauseSema);
+        }
+    }
+    return off;
+}
+// Audio-Faden: Init (Module laden, Format) und danach die
+// Warteschlange abarbeiten. Laeuft die Ladung nur ueber die
+// eingebettete Kopie (im Emulator eine Schein-Ladung mit grosser
+// Rueckgabe statt kleiner Modulnummer), wird das Init uebersprungen
+// statt zu haengen; auf Geraeten mit echter Speicherladung greift
+// der Rueckfall in compat.cpp und liefert kleine Nummern. Weil das
+// alles hier laeuft, kann kein audsrv-Aufruf den Hauptfaden halten.
+static void audioWorkerMain(void *arg) {
+    (void)arg;
+    printf("audio init worker...\n");
+    fflush(stdout);
+    int rcSd = sceSifLoadModule("libsd.irx", 0, NULL);
+    int rcAu = sceSifLoadModule("audsrv.irx", 0, NULL);
+    int rcInit = -1;
+    if (rcAu >= 0 && rcAu <= 1000) {
+        rcInit = audsrv_init();
+    } else {
+        printf("audio skipped: no real audsrv module (sd=%d au=%d)\n", rcSd, rcAu);
+        fflush(stdout);
+    }
+    audioInitRc = (rcSd << 16) | ((rcAu & 0xffff) << 8) | (rcInit & 0xff);
+    printf("audio init worker done sd=%d au=%d init=%d\n", rcSd, rcAu, rcInit);
+    fflush(stdout);
+    if (rcInit != 0) {
+        audioDead = true;
+        if (audioSema >= 0) SignalSema(audioSema);
+        ExitDeleteThread();
+        return;
+    }
+    struct audsrv_fmt_t fmt;
+    fmt.freq = 22050; fmt.bits = 16; fmt.channels = 1;
+    int frc = audsrv_set_format(&fmt);
+    audsrv_set_volume(85);
+    if (frc != 0) {
+        printf("audio format failed rc=%d err=%s\n", frc,
+               audsrv_get_error_string());
+        fflush(stdout);
+        audioDead = true;
+        if (audioSema >= 0) SignalSema(audioSema);
+        ExitDeleteThread();
+        return;
+    }
+    audioReady = true;
+    printf("audio ready freq=22050 bits=16 ch=1\n");
+    fflush(stdout);
+    if (audioSema >= 0) SignalSema(audioSema);
+    int bgCount = 0;
+    for (;;) {
+        WaitSema(audioWorkSema);
+        if (audioQTail >= audioQHead) continue;
+        int kind = audioQ[audioQTail & 7];
+        audioQTail++;
+        if (kind < 0) continue; // verdrängt: uebersprungen
+        const char *what;
+        int sent;
+        if (kind == 4) { // Telefon-Sprache: echte Aufnahme (PCM) stueckweise senden
+            what = "speech";
+            sent = 0;
+            int off = 0;
+            while (off < (int)sizeof(kTelefonPcm)) {
+                int chunk = (int)sizeof(kTelefonPcm) - off;
+                if (chunk > 16384) chunk = 16384;
+                int s2 = audioSendAll((const short *)(kTelefonPcm + off), chunk, what);
+                if (s2 < 0) { sent = -1; break; }
+                sent = off + s2;
+                off += chunk;
+                if (s2 < chunk) break; // Teilrest dieses Klangs auslassen, nie haengen
+            }
+            audioSpeechSent++;
+        } else {
+            int n = renderTone(kind);
+            what = kind == 0 ? "ui" : (kind == 1 ? "event"
+                               : (kind == 2 ? "warn" : "bg"));
+            sent = audioSendAll(audioBuf, n * 2, what);
+        }
+        if (sent < 0) {
+            printf("audio stats sent=%d dropped=%d partial=%d\n",
+                   audioSent, audioDropped, audioPartial);
+            ExitDeleteThread();
+            return;
+        }
+        audioSent++;
+        // Sparsame Meldung: Warn-/Ereignisklaenge immer (selten,
+        // Nachweis fuer modale Meldungen), Bedienung nur die ersten,
+        // Hintergrund nur am Anfang und dann als Summenzeile.
+        if (kind == 1 || kind == 2 || kind == 4) {
+            printf("audio tone what=%s bytes=%d speech=%d\n", what, sent, audioSpeechSent);
+        } else if (kind == 0) {
+            if (audioLogCount < 8) {
+                audioLogCount++;
+                printf("audio tone what=%s bytes=%d\n", what, sent);
+            }
+        } else {
+            bgCount++;
+            if (bgCount <= 4) {
+                printf("audio tone what=%s bytes=%d\n", what, sent);
+            } else if ((bgCount % 240) == 0) {
+                printf("audio stats sent=%d dropped=%d partial=%d\n",
+                       audioSent, audioDropped, audioPartial);
+            }
+        }
+    }
+}
+static void engineAudioStart(void) {
+    // Nur Faden und Sperren anlegen; Laden/Init/Senden macht der
+    // Audio-Faden. Der Hauptfaden wartet hier auf nichts.
+    if (audioStarted) return;
+    audioStarted = true;
+    printf("audio init main...\n");
+    fflush(stdout);
+    ee_sema_t sema;
+    memset(&sema, 0, sizeof(sema));
+    sema.max_count = 1;
+    sema.init_count = 0;
+    audioSema = CreateSema(&sema);
+    memset(&sema, 0, sizeof(sema));
+    sema.max_count = 16;
+    sema.init_count = 0;
+    audioWorkSema = CreateSema(&sema);
+    memset(&sema, 0, sizeof(sema));
+    sema.max_count = 1;
+    sema.init_count = 0;
+    audioPauseSema = CreateSema(&sema);
+    if (audioPauseSema >= 0) SetAlarm(79, audioPauseIrq, nil); // ~5 ms
+    if (audioSema < 0 || audioWorkSema < 0 || audioPauseSema < 0) {
+        audioDead = true;
+        printf("audio skipped: sema failed\n");
+        fflush(stdout);
+        return;
+    }
+    ee_thread_t th;
+    memset(&th, 0, sizeof(th));
+    th.func = (void *)audioWorkerMain;
+    th.stack = audioStack;
+    th.stack_size = sizeof(audioStack);
+    th.gp_reg = getGpFast();
+    th.initial_priority = 0x20; // Hauptfaden hat Vorrang; Senden wartet (Uhrgeber)
+    th.current_priority = 0x20;
+    int tid = CreateThread(&th);
+    if (tid < 0) {
+        audioDead = true;
+        printf("audio skipped: thread spawn failed\n");
+        fflush(stdout);
+        return;
+    }
+    StartThread(tid, nil);
+}
+// Klangnummer in die Warteschlange legen (nur Hauptfaden, ohne
+// Wartezeit): voll = hoechstens dieser Klang faellt aus; fuer
+// Ereignis/Warnung wird stattdessen ein wartender Hintergrundklang
+// verdrängt (als -1 markiert, der Audio-Faden ueberspringt ihn).
+static void audioEnqueue(int kind) {
+    if (audioDead || audioWorkSema < 0) return;
+    if (audioQHead - audioQTail >= 8) {
+        if (kind == 1 || kind == 2 || kind == 4) {
+            for (int i = audioQTail; i < audioQHead; i++) {
+                if (audioQ[i & 7] == 3) {
+                    audioQ[i & 7] = -1;
+                    audioDropped++;
+                    audioQ[audioQHead & 7] = kind;
+                    __asm__ volatile("sync"); // Speicherzaun vor der Kopfzeiger-Freigabe
+                    audioQHead++;
+                    SignalSema(audioWorkSema);
+                    return;
+                }
+            }
+        }
+        audioDropped++;
+        return;
+    }
+    audioQ[audioQHead & 7] = kind;
+    __asm__ volatile("sync"); // Speicherzaun vor der Kopfzeiger-Freigabe
+    audioQHead++;
+    SignalSema(audioWorkSema);
+}
+// Signal beim Oeffnen einer modalen Meldung: Warn-/Ereigniston ueber
+// den vorhandenen Audio-Weg plus Logzeile. Fehlt die Audio-Bereitschaft
+// (z. B. ELF-Modus im Emulator), bleibt es bei der Logzeile - kein
+// Dialog, kein Blockieren; Bild und Hintergrundschleife laufen weiter.
+static void modalSignal(const char *kindName, int tone) {
+    printf("modal signal kind=%s tone=%d ready=%d\n", kindName, tone,
+           audioReady ? 1 : 0);
+    fflush(stdout);
+    audioTone(tone);
+}
+// Telefon-Event: echte Sprachaufnahme ueber den Audio-Faden (Kind 4).
+// Nur eintragen, nie im Hauptfaden senden/warten; ohne Audio-Bereitschaft
+// bleibt es bei Logzeile + Dialogzeile (fehlersicher, kein Blockieren).
+static void phoneSpeechPlay() {
+    printf("phone speech enqueue ready=%d dead=%d bytes=%d\n",
+           audioReady ? 1 : 0, audioDead ? 1 : 0, (int)sizeof(kTelefonPcm));
+    audioEnqueue(4);
+}
+static void audioTone(int kind) {
+    if (!audioReady) return;
+    if (audioNow - audioLastToneAt < 0.12f) return;
+    audioLastToneAt = audioNow;
+    audioEnqueue(kind); // nur eintragen, nie senden/warten
+}
+static void enginePollAudio(float dt, float elapsed) {
+    audioNow = elapsed;
+    if (!audioInitPolled && audioSema >= 0) {
+        if (PollSema(audioSema) == 0) {
+            audioInitPolled = true;
+            printf("audio init main done rc=0x%x ready=%d dead=%d\n",
+                   audioInitRc, audioReady ? 1 : 0, audioDead ? 1 : 0);
+            fflush(stdout);
+        }
+    }
+    if (!audioReady) return;
+    audioBgTimer += dt;
+    if (audioBgTimer >= 0.40f) {
+        audioBgTimer = 0.0f;
+        audioEnqueue(3); // Hintergrundklang: erzeugt/sendet Audio-Faden
+    }
+}
+
+// ---- Lua-Skriptschicht: Missionen, Story, Side-Events und Werte.
+// Das Skript (SCRIPTS.LUA auf der Disc oder host:) liefert CFG-Werte
+// und die on_event-Haken. Harte Regeln (Waffen-Schutz in
+// evaluateShot, Checkpoint, Waffen-Diebstahl-Regeln) bleiben fest
+// in C++ und sind aus Lua nicht veraenderbar. Fehler werden angezeigt
+// und geloggt, das Spiel laeuft mit den C++-Standardwerten weiter.
+static lua_State *luaState = nil;
+static bool luaBroken = false;
+static long luaBudget = 0;
+static const char *kLuaBuiltin =
+    "CFG={woche_sekunden=120,wochengeld_pro_bewohner=2,betreuer_kosten=30,"
+    "zuweisungs_kosten=5,beschwerde_antwort=10,beschwerde_zahlen=18,"
+    "anzeige_zahlen=30,bankkredit_limit=30,bankkredit_an=true,"
+    "synagoge_belohnung_geld=30,synagoge_belohnung_ruf=3,"
+    "synagoge_ruf_kosten=5,synagoge_wiederholung=75,"
+    "dorf_bank_kredit=50,dorf_bank_strafe=60,dorf_reinigung=15,dorf_werkzeug=22,"
+    "dorf_essen=12,dorf_sprit=18,dorf_liefer_reinigung=20,dorf_liefer_werkzeug=28,"
+    "dorf_liefer_kueche=16,dorf_liefer_fahrzeug=24,"
+    "upgrade_betten=45,upgrade_tempo=55,upgrade_bot=80,upgrade_qualitaet=65,"
+    "telefon_erster_anruf=14,telefon_wiederholung=75}\n"
+    "MISSIONEN={{id='tageskreis',titel='Tageskreis schaffen'},"
+    "{id='betreuer',titel='Ersten Betreuer einstellen'},"
+    "{id='dorf',titel='Erste Dorflieferung'},"
+    "{id='steuer',titel='Steuerwoche bestehen'},"
+    "{id='upgrade',titel='Erstes Upgrade kaufen'},"
+    "{id='synagoge',titel='Synagoge ohne Gewalt sichern'}}\n"
+    "function on_event(name,a,b) spiel_log('Ereignis '..name) end\n";
+
+static void luaHook(lua_State *l, lua_Debug *ar) {
+    (void)ar;
+    if (++luaBudget > 20000) luaL_error(l, "lua budget exceeded");
+}
+static int luaSpielLog(lua_State *l) {
+    const char *s = luaL_optstring(l, 1, "");
+    printf("lua: %s\n", s);
+    return 0;
+}
+static int luaSpielInfo(lua_State *l) {
+    const char *s = luaL_optstring(l, 1, "");
+    printf("lua: %s\n", s);
+    if (s[0]) showMsg("SKRIPT", s, "", "", 180, 220, 255, 3.0f, false);
+    return 0;
+}
+static void luaShowError(const char *where, const char *err) {
+    printf("lua_load_error where=%s err=%s\n", where, err ? err : "?");
+    fflush(stdout);
+    char line[44];
+    strncpy(line, err ? err : "?", 43);
+    line[43] = 0;
+    showMsg("LUA FEHLER", line, "SPIEL LAEUFT WEITER", "", 255, 90, 90, 4.0f, false);
+}
+static void luaEvent(const char *name, int a, int b) {
+    if (!luaState || luaBroken) return;
+    lua_getglobal(luaState, "on_event");
+    if (!lua_isfunction(luaState, -1)) { lua_pop(luaState, 1); return; }
+    lua_pushstring(luaState, name);
+    lua_pushinteger(luaState, a);
+    lua_pushinteger(luaState, b);
+    luaBudget = 0;
+    if (lua_pcall(luaState, 3, 0, 0) != 0) {
+        const char *err = lua_tostring(luaState, -1);
+        char buf[96];
+        snprintf(buf, sizeof(buf), "%s: %s", name, err ? err : "?");
+        lua_pop(luaState, 1);
+        luaBroken = true;
+        luaShowError("event", buf);
+    }
+}
+static double luaCfgNum(const char *field, double lo, double hi, double dflt) {
+    lua_getfield(luaState, -1, field);
+    double v = dflt;
+    if (lua_isnumber(luaState, -1)) {
+        v = lua_tonumber(luaState, -1);
+        if (v < lo) v = lo;
+        if (v > hi) v = hi;
+    }
+    lua_pop(luaState, 1);
+    return v;
+}
+static void luaReadCfg(void) {
+    if (lua_getglobal(luaState, "CFG") != LUA_TTABLE) {
+        lua_pop(luaState, 1);
+        return;
+    }
+    kWeekSeconds = (float)luaCfgNum("woche_sekunden", 10, 3600, kWeekSeconds);
+    kCaregiverHireCost = (int)luaCfgNum("betreuer_kosten", 0, 100000, kCaregiverHireCost);
+    kAssignCost = (int)luaCfgNum("zuweisungs_kosten", 0, 100000, kAssignCost);
+    cfgIncomePerResident = (int)luaCfgNum("wochengeld_pro_bewohner", 0, 1000, cfgIncomePerResident);
+    cfgComplaintAnswerCost = (int)luaCfgNum("beschwerde_antwort", 0, 100000, cfgComplaintAnswerCost);
+    cfgComplaintPayCost = (int)luaCfgNum("beschwerde_zahlen", 0, 100000, cfgComplaintPayCost);
+    cfgComplaintAnzeigeCost = (int)luaCfgNum("anzeige_zahlen", 0, 100000, cfgComplaintAnzeigeCost);
+    cfgBankCreditLimit = (int)luaCfgNum("bankkredit_limit", 0, 100000, cfgBankCreditLimit);
+    kSynRewardGeld = (int)luaCfgNum("synagoge_belohnung_geld", 0, 100000, kSynRewardGeld);
+    kSynRewardRuf = (int)luaCfgNum("synagoge_belohnung_ruf", 0, 1000, kSynRewardRuf);
+    kSynCallCost = (int)luaCfgNum("synagoge_ruf_kosten", 0, 100000, kSynCallCost);
+    cfgSynRepeatDelay = (float)luaCfgNum("synagoge_wiederholung", 5, 3600, cfgSynRepeatDelay);
+    cfgBankKredit = (int)luaCfgNum("dorf_bank_kredit", 0, 100000, cfgBankKredit);
+    cfgBankKreditStrafe = (int)luaCfgNum("dorf_bank_strafe", 0, 100000, cfgBankKreditStrafe);
+    cfgBaumarktReinigung = (int)luaCfgNum("dorf_reinigung", 0, 100000, cfgBaumarktReinigung);
+    cfgBaumarktWerkzeug = (int)luaCfgNum("dorf_werkzeug", 0, 100000, cfgBaumarktWerkzeug);
+    cfgMarktEssen = (int)luaCfgNum("dorf_essen", 0, 100000, cfgMarktEssen);
+    cfgTankSprit = (int)luaCfgNum("dorf_sprit", 0, 100000, cfgTankSprit);
+    cfgDeliverReinigung = (int)luaCfgNum("dorf_liefer_reinigung", 0, 100000, cfgDeliverReinigung);
+    cfgDeliverWerkzeug = (int)luaCfgNum("dorf_liefer_werkzeug", 0, 100000, cfgDeliverWerkzeug);
+    cfgDeliverKueche = (int)luaCfgNum("dorf_liefer_kueche", 0, 100000, cfgDeliverKueche);
+    cfgDeliverFahrzeug = (int)luaCfgNum("dorf_liefer_fahrzeug", 0, 100000, cfgDeliverFahrzeug);
+    upgCost[0] = (int)luaCfgNum("upgrade_betten", 0, 100000, upgCost[0]);
+    upgCost[1] = (int)luaCfgNum("upgrade_tempo", 0, 100000, upgCost[1]);
+    upgCost[2] = (int)luaCfgNum("upgrade_bot", 0, 100000, upgCost[2]);
+    upgCost[3] = (int)luaCfgNum("upgrade_qualitaet", 0, 100000, upgCost[3]);
+    phoneNextAt = (float)luaCfgNum("telefon_erster_anruf", 1, 3600, phoneNextAt);
+    phoneRepeatS = (float)luaCfgNum("telefon_wiederholung", 5, 3600, phoneRepeatS);
+    lua_getfield(luaState, -1, "bankkredit_an");
+    if (lua_isboolean(luaState, -1)) cfgBankCreditEnabled = lua_toboolean(luaState, -1) != 0;
+    lua_pop(luaState, 1);
+    lua_pop(luaState, 1); // CFG
+    if (lua_getglobal(luaState, "MISSIONEN") == LUA_TTABLE) {
+        lua_Integer n = luaL_len(luaState, -1);
+        printf("lua missions=%d", (int)n);
+        if (n > 0) {
+            lua_geti(luaState, -1, 1);
+            if (lua_istable(luaState, -1)) {
+                lua_getfield(luaState, -1, "titel");
+                if (lua_isstring(luaState, -1))
+                    printf(" first=%s", lua_tostring(luaState, -1));
+                lua_pop(luaState, 1);
+            }
+            lua_pop(luaState, 1);
+        }
+        printf("\n");
+    }
+    lua_pop(luaState, 1); // MISSIONEN oder nil
+}
+static bool luaReadFile(const char *path, char **out, size_t *outLen) {
+    FILE *f = fopen(path, "rb");
+    if (!f) return false;
+    if (fseek(f, 0, SEEK_END) != 0) { fclose(f); return false; }
+    long len = ftell(f);
+    if (len <= 0 || len > 65536) { fclose(f); return false; }
+    if (fseek(f, 0, SEEK_SET) != 0) { fclose(f); return false; }
+    char *buf = (char *)malloc(len + 1);
+    if (!buf) { fclose(f); return false; }
+    size_t got = fread(buf, 1, len, f);
+    fclose(f);
+    if (got != (size_t)len) { free(buf); return false; }
+    buf[len] = 0;
+    *out = buf;
+    *outLen = (size_t)len;
+    return true;
+}
+static void luaOpenScript(void) {
+    luaState = luaL_newstate();
+    if (!luaState) {
+        luaShowError("init", "no lua state");
+        return;
+    }
+    luaopen_base(luaState);
+    luaopen_string(luaState);
+    luaopen_table(luaState);
+    luaopen_math(luaState);
+    lua_pushcfunction(luaState, luaSpielLog);
+    lua_setglobal(luaState, "spiel_log");
+    lua_pushcfunction(luaState, luaSpielInfo);
+    lua_setglobal(luaState, "spiel_info");
+    lua_sethook(luaState, luaHook, LUA_MASKCOUNT, 1000);
+    // Disc-Dateisystem bereit machen (eingebettetes cdfs-Modul; ist es
+    // schon aus der Boot-ROM geladen, liefert der Lader einen Fehler
+    // und der fopen-Weg unten entscheidet).
+    int rcCdfs = sceSifLoadModule("cdfs.irx", 0, NULL);
+    printf("lua cdfs rc=%d\n", rcCdfs);
+    fflush(stdout);
+    static const char *paths[] = {
+        "cdrom0:\\SCRIPTS.LUA;1",
+        "host:scripts.lua",
+        "host:./scripts.lua",
+        "scripts.lua",
+    };
+    char *buf = nil;
+    size_t bufLen = 0;
+    const char *usedPath = nil;
+    for (int i = 0; i < 4; i++) {
+        if (luaReadFile(paths[i], &buf, &bufLen)) { usedPath = paths[i]; break; }
+    }
+    const char *chunkName = usedPath ? usedPath : "builtin";
+    const char *code = buf ? buf : kLuaBuiltin;
+    size_t codeLen = buf ? bufLen : strlen(kLuaBuiltin);
+    luaBudget = 0;
+    int rc = luaL_loadbuffer(luaState, code, codeLen, chunkName);
+    if (rc != 0) {
+        const char *err = lua_tostring(luaState, -1);
+        char errBuf[128];
+        strncpy(errBuf, err ? err : "?", sizeof(errBuf) - 1);
+        errBuf[sizeof(errBuf) - 1] = 0;
+        lua_pop(luaState, 1);
+        luaBroken = true;
+        luaShowError("load", errBuf);
+        if (buf) free(buf);
+        return;
+    }
+    luaBudget = 0;
+    rc = lua_pcall(luaState, 0, 0, 0);
+    if (rc != 0) {
+        const char *err = lua_tostring(luaState, -1);
+        char errBuf[128];
+        strncpy(errBuf, err ? err : "?", sizeof(errBuf) - 1);
+        errBuf[sizeof(errBuf) - 1] = 0;
+        lua_pop(luaState, 1);
+        luaBroken = true;
+        luaShowError("run", errBuf);
+        if (buf) free(buf);
+        return;
+    }
+    if (buf) free(buf);
+    luaReadCfg();
+    weekTimeLeft = kWeekSeconds;
+    printf("lua script ready source=%s week=%.0f hire=%d credit_limit=%d credit=%d syn_reward=%d\n",
+           chunkName, (double)kWeekSeconds, kCaregiverHireCost,
+           cfgBankCreditLimit, cfgBankCreditEnabled ? 1 : 0, kSynRewardGeld);
+    fflush(stdout);
+    luaEvent("boot", (int)kWeekSeconds, geld);
+}
+static void engineInit(void) {
+    engineAudioStart();
+    enginePadStart();
+    luaOpenScript();
+    printf("engine ready pad=direct audio=audsrv lua=5.4.7\n");
+    fflush(stdout);
+}
+
+// Tagesstations-Abschluss nach dem 1,2-s-Kanal: Essen/Duschen nutzen
+// Vorrat fuer Extra-Bonus, voller Kreis zahlt den Ruf-skalierten Lohn.
+static void completeTagesStation(int si) {
+    if (si < 0 || si > 5 || tagesDone[si]) return;
+    tagesDone[si] = true;
+    tagesCount++;
+    int extra = 0;
+    if (si == 2 && stockEssen > 0) { stockEssen--; extra = 10; }
+    else if (si == 3 && stockReinigung > 0) { stockReinigung--; extra = 10; }
+    if (extra > 0) { addGeld(extra); ruf = clampRufVal(ruf + 2); }
+    printf("tageskreis %s done=%d/6 extra=%d geld=%d\n",
+           kTagesName[si], tagesCount, extra, geld);
+    luaEvent("tageskreis", si, tagesCount);
+    audioTone(1);
+    if (tagesCount >= 6) {
+        int bonus = (int)(15.0f * rufFactor() + 0.5f);
+        addGeld(bonus);
+        ruf = clampRufVal(ruf + 2);
+        for (int i = 0; i < 6; i++) tagesDone[i] = false;
+        tagesCount = 0;
+        char l2[44];
+        snprintf(l2, sizeof(l2), "+%d EUR LOHN + RUF", bonus);
+        showMsg("TAGESKREIS GESCHAFFT", l2, "NEUE RUNDE LAEUFT", "",
+                120, 255, 140, 3.5f, false);
+        printf("tageskreis complete bonus=%d geld=%d ruf=%d\n", bonus, geld, ruf);
+        luaEvent("tageskreis_complete", geld, ruf);
+        missionComplete(0);
+        return;
+    }
+    char done2[44];
+    snprintf(done2, sizeof(done2), "ERLEDIGT %d/6%s", tagesCount,
+             extra > 0 ? " +10EUR VORRAT" : "");
+    showMsg(kTagesName[si], done2, "", "", 120, 255, 140, 2.5f, false);
+}
+// ---- Incremental-Upgrades (DREIECK waehlt, KREUZ kauft) ----------
+static const char *kUpgName[4] = {"BETTEN-AUSBAU", "SCHNELLE PROZESSE",
+                                  "AUTO-HELFER-BOT", "HEIM-QUALITAET"};
+static const char *kUpgInfo[4] = {"+2 EUR JE TICK UND STUFE",
+                                  "35% SCHNELLERE KANAELE",
+                                  "FIXT FEHLER +6 EUR BONUS",
+                                  "+10 RUF WENIGER BESCHWERDEN"};
+static int *upgLvPtr(int idx) {
+    static int *ptrs[4] = {&upBettenLv, &upTempoLv, &upBotLv, &upQualLv};
+    return ptrs[idx];
+}
+static void showUpgradeInfo() {
+    char l1[44], l3[44];
+    snprintf(l1, sizeof(l1), "UPGRADE: %s LV %d/3", kUpgName[upgSel],
+             *upgLvPtr(upgSel));
+    snprintf(l3, sizeof(l3), "KOSTET %d EUR", upgCost[upgSel]);
+    showMsg(l1, kUpgInfo[upgSel], l3, "KREUZ=KAUFEN DREIECK=WEITER",
+            170, 230, 255, 3.0f, false);
+}
+static bool buyUpgrade(int idx) {
+    if (idx < 0 || idx > 3) return false;
+    int *lv = upgLvPtr(idx);
+    if (*lv >= 3) {
+        char l1[44];
+        snprintf(l1, sizeof(l1), "%s MAX LV3", kUpgName[idx]);
+        showMsg(l1, "", "", "", 255, 200, 80, 2.5f, false);
+        audioTone(2);
+        return false;
+    }
+    int cost = upgCost[idx];
+    spendMoney(cost, "UPGRADE");
+    (*lv)++;
+    if (idx == 3) ruf = clampRufVal(ruf + 10);
+    char l2[44];
+    snprintf(l2, sizeof(l2), "%s JETZT LV %d", kUpgName[idx], *lv);
+    showMsg("UPGRADE GEKAUFT", l2, kUpgInfo[idx], "",
+            120, 255, 140, 3.0f, false);
+    printf("upgrade bought idx=%d lv=%d cost=%d geld=%d ruf=%d\n",
+           idx, *lv, cost, geld, ruf);
+    luaEvent("upgrade_bought", idx, *lv);
+    audioTone(1);
+    missionComplete(4);
+    onboardVillage = true;
+    return true;
+}
 static void updateGame(float dt, float elapsed) {
-    // First person: right stick and D-pad left/right turn the view,
-    // left stick Y and D-pad up/down walk, left stick X strafes.
+    static float disarmCooldown = 0.0f;
+    enginePollPad();              // Direkt-Pad fuellt sk::pad/sk::keys
+    enginePollAudio(dt, elapsed); // Audio-Hintergrundschleife
+    modalAnimT += dt;             // Puls der Wartemarkierung laeuft auch im Dialog weiter
+    uint32 buttons = sk::pad.buttons;
+    uint32 pressed = buttons & ~prevButtons;
+    prevButtons = buttons;
+    if (pressed) audioTone(0);    // Bedienungston bei jeder Taste
+    if (disarmCooldown > 0.0f) disarmCooldown -= dt;
+    if (msgTtl > 0.0f && !msgModal) {
+        msgTtl -= dt;
+        if (msgTtl < 0.0f) msgTtl = 0.0f;
+    }
+    if (gameState == GS_FAIL) {
+        failTimer -= dt;
+        if (failTimer <= 0.0f) {
+            gameState = GS_PLAY;
+            loadCheckpoint();
+            showMsg("CHECKPOINT GELADEN", "WEITER AM ANMELDESCHALTER",
+                    "", "", 120, 220, 255, 3.0f, false);
+        }
+        return; // frozen fail screen, checkpoint reload follows
+    }
+    gameClock += dt;
+    if (gainTtl > 0.0f) gainTtl -= dt;
+    if (upgArmT > 0.0f) upgArmT -= dt;
+    if (msgModal) {
+        if (modalKind == MODAL_TAX) {
+            // Steuerdialog: L2 stellt den geforderten Betreuer direkt hier
+            // ein (Kredit-Differenz wird gebucht, nie negatives Geld).
+            if (pressed & (uint32)sk::PADL2) {
+                if (hireCaregiver(false)) {
+                    if (msgCount > 3)
+                        strncpy(msgLines[3], "BETREUER DA - KREUZ=WEITER", 43);
+                    printf("tax dialog caregiver hired via L2 geld=%d\n", geld);
+                } else {
+                    if (msgCount > 3)
+                        strncpy(msgLines[3], "BETREUER FEHLT: MAX ERREICHT", 43);
+                    audioTone(2);
+                }
+            } else if (pressed & (uint32)sk::PADCROSS) confirmTaxAudit();
+        } else if (pressed & (uint32)sk::PADCROSS) {
+            msgModal = false;
+            msgTtl = 0.0f;
+            modalKind = MODAL_NONE;
+            printf("message confirmed\n");
+            // Wartende Beschwerde hinter dieser Meldung anzeigen.
+            if (complaintCount > 0) openComplaintBanner();
+            else flushPending();
+        }
+        return; // mandatory message first, then play on
+    }
+    // Stations-Kanal (1,2 s, Tempo-Upgrade wirkt) laeuft vor der Bewegung.
+    if (tagesChannel >= 0) {
+        tagesProg += dt * speedFactor() / 1.2f;
+        if (pressed & (uint32)sk::PADCIRCLE) {
+            printf("tageskreis channel cancelled station=%s prog=%.2f\n",
+                   kTagesName[tagesChannel], tagesProg);
+            tagesChannel = -1;
+            tagesProg = 0.0f;
+        } else if (tagesProg >= 1.0f) {
+            int si = tagesChannel;
+            tagesChannel = -1;
+            tagesProg = 0.0f;
+            completeTagesStation(si);
+        }
+    }
+    // Weekly tax clock, paper work, care errors and slow income.
+    updateTaxWeek(dt);
+    if (!msgModal) updateTaxSystems(dt);
+    updateSynagogueEvent(dt, elapsed);
+    updatePhoneEvent(dt, elapsed);
+    // Reload runs down in the background while playing.
+    if (reloading) {
+        reloadTimer -= dt;
+        if (reloadTimer <= 0.0f) {
+            reloading = false;
+            reloadTimer = 0.0f;
+            playerAmmo = kMagSize;
+            showMsg("WAFFE GELADEN", "MUNITION VOLL", "", "",
+                    120, 255, 140, 2.0f, false);
+            printf("reload done ammo=%d\n", playerAmmo);
+        }
+    }
+    // First person: right stick X and D-pad left/right turn the view,
+    // right stick Y tilts the view up/down, left stick Y and D-pad
+    // up/down walk, left stick X strafes. Stick up gives righty < 0
+    // (down/right is positive, see directPadAnalog), so subtracting
+    // righty raises the pitch: stick up looks up, stick down looks
+    // down. Centered stick (righty == 0 after the deadzone) holds
+    // the pitch calmly; the clamp prevents flipping over.
     if (sk::keys[sk::KEY_LEFT]) playerYaw += 2.3f * dt;
     if (sk::keys[sk::KEY_RIGHT]) playerYaw -= 2.3f * dt;
     playerYaw -= sk::pad.rightx * 2.4f * dt;
+    viewPitch -= sk::pad.righty * 2.0f * dt;
+    viewPitch = clampf(viewPitch, -kPitchMax, kPitchMax);
 
     float fwd = -sk::pad.lefty;
     float strafe = sk::pad.leftx;
@@ -364,20 +3553,84 @@ static void updateGame(float dt, float elapsed) {
 
     float len = sqrtf(fwd * fwd + strafe * strafe);
     if (len > 1.0f) { fwd /= len; strafe /= len; len = 1.0f; }
+    // Papers and station channels bind the player: no walking meanwhile.
+    if (paperChannelNpc >= 0 || tagesChannel >= 0) {
+        fwd = 0.0f; strafe = 0.0f; len = 0.0f;
+    }
+    {   // Onboarding-Stufe 1: erster Weg vom Startpunkt
+        float odx = playerX - 0.0f, ody = playerY + 4.8f;
+        if (odx * odx + ody * ody > 9.0f) onboardMoved = true;
+    }
     bool moving = len > 0.15f;
     if (moving) {
         float c = cosf(playerYaw), s = sinf(playerYaw);
-        // forward (c, s), right (-s, c)
-        playerX += (c * fwd - s * strafe) * 4.3f * dt;
-        playerY += (s * fwd + c * strafe) * 4.3f * dt;
+        // forward (c, s), right (s, -c) wie der Renderer (viewRight):
+        // Stick rechts (strafe > 0) muss bildschirmrechts laufen.
+        playerX += (c * fwd + s * strafe) * 5.0f * dt;
+        playerY += (s * fwd - c * strafe) * 5.0f * dt;
         walkPhase += dt * 9.5f;
         swingAmp += (0.55f - swingAmp) * fminf(1.0f, dt * 8.0f);
     } else {
         swingAmp += (0.0f - swingAmp) * fminf(1.0f, dt * 8.0f);
     }
+    {   // Bewegungsnachweis fuer Pad-Tests (Emulator-Log/Screenshots)
+        static float movedLogX = 0.0f, movedLogY = 0.0f;
+        if (fabsf(playerX - movedLogX) + fabsf(playerY - movedLogY) > 2.0f) {
+            movedLogX = playerX; movedLogY = playerY;
+            printf("player moved x=%.2f y=%.2f yaw=%.2f pitch=%.2f\n",
+                   playerX, playerY, playerYaw, viewPitch);
+            fflush(stdout);
+        }
+    }
+    {   // Blickhoehen-Nachweis fuer Pad-Tests: jede merkliche
+        // Aenderung der Blickhoehe mit Position (auch ohne Laufen),
+        // hoechstens 4 Zeilen je Sekunde (kein Dauer-fflush je Bild).
+        static float pitchLogLast = -0.03f;
+        static float pitchLogAt = -1.0f;
+        if (fabsf(viewPitch - pitchLogLast) > 0.03f
+            && elapsed - pitchLogAt >= 0.25f) {
+            pitchLogLast = viewPitch;
+            pitchLogAt = elapsed;
+            printf("player pitch=%.2f x=%.2f y=%.2f yaw=%.2f\n",
+                   viewPitch, playerX, playerY, playerYaw);
+            fflush(stdout);
+        }
+    }
 
-    playerX = clampf(playerX, -7.3f, 7.3f);
-    playerY = clampf(playerY, -4.3f, 4.7f);
+    // Village bounds: hall + grounds + village street south of the
+    // gate. Building/fence walls (collision below) keep the player
+    // out of interiors except through door gaps.
+    playerX = clampf(playerX, -38.0f, 38.0f);
+    playerY = clampf(playerY, -47.0f, 12.0f);
+    // Walls block except at door gaps (circle vs AABB push-out).
+    for (int i = 0; i < numWallCols; i++) {
+        const WallCol *wc = &wallCols[i];
+        float cx = clampf(playerX, wc->minX, wc->maxX);
+        float cy = clampf(playerY, wc->minY, wc->maxY);
+        float dx = playerX - cx, dy = playerY - cy;
+        float d2 = dx * dx + dy * dy;
+        float rad = 0.38f;
+        if (d2 > 0.000001f) {
+            if (d2 < rad * rad) {
+                float d = sqrtf(d2);
+                playerX = cx + dx / d * rad;
+                playerY = cy + dy / d * rad;
+            }
+        } else {
+            float left = playerX - (wc->minX - rad);
+            float right = (wc->maxX + rad) - playerX;
+            float down = playerY - (wc->minY - rad);
+            float up = (wc->maxY + rad) - playerY;
+            float m = left;
+            if (right < m) m = right;
+            if (down < m) m = down;
+            if (up < m) m = up;
+            if (m == left) playerX = wc->minX - rad;
+            else if (m == right) playerX = wc->maxX + rad;
+            else if (m == down) playerY = wc->minY - rad;
+            else playerY = wc->maxY + rad;
+        }
+    }
     for (int i = 0; i < numObstacles; i++) {
         float dx = playerX - obstacles[i].x;
         float dy = playerY - obstacles[i].y;
@@ -389,18 +3642,831 @@ static void updateGame(float dt, float elapsed) {
         }
     }
 
+    // --- weapon rules: aim warning, shot result, disarm, litter ---
+    aiming = playerHasWeapon && paperChannelNpc < 0 && tagesChannel < 0
+          && (buttons & (uint32)sk::PADR1);
+    int prevAimTarget = aimTargetIdx;
+    aimTargetIdx = aiming ? findAimTarget() : -1;
+    if (aiming && aimTargetIdx >= 0) {
+        const char *label = npcLabel(npcs[aimTargetIdx].kind);
+        char line2[44];
+        const char *pre = "ZIEL: ";
+        int p = 0;
+        while (pre[p]) { line2[p] = pre[p]; p++; }
+        int q = 0;
+        while (label[q] && p < 43) { line2[p] = label[q]; p++; q++; }
+        line2[p] = 0;
+        showMsg("WARNUNG: NICHT AUF MENSCHEN ZIELEN", line2,
+                "WAFFE SENKEN", "", 255, 80, 80, 0.6f, false);
+        if (aimTargetIdx != prevAimTarget) {
+            printf("aim warning target=%s\n", label);
+            audioTone(2);
+        }
+    }
+    if (!playerHasWeapon && (pressed & (uint32)sk::PADR1)) {
+        showMsg("KEINE WAFFE IN DER HAND",
+                "QUADRAT HALTEN AN BEAMTEN: WAFFE ABNEHMEN",
+                "", "", 255, 200, 80, 2.5f, false);
+    }
+    // DREIECK an Werkbank/Anmeldung waehlt das naechste Upgrade vor;
+    // KREUZ kauft es (oder R1+KREUZ von ueberall). Sonst: Nachladen.
+    bool atUpgSpot = false;
+    {
+        float ux = playerX - 0.8f, uy = playerY - 5.0f;
+        float vx = playerX + 8.0f, vy = playerY + 4.5f;
+        atUpgSpot = (ux * ux + uy * uy < 7.8f) || (vx * vx + vy * vy < 7.8f);
+    }
+    if ((pressed & (uint32)sk::PADTRIANGLE) && atUpgSpot
+        && paperChannelNpc < 0 && tagesChannel < 0) {
+        upgSel = (upgSel + 1) % 4;
+        upgArmT = 5.0f;
+        showUpgradeInfo();
+    } else if (playerHasWeapon && !reloading && playerAmmo < kMagSize
+        && (pressed & (uint32)sk::PADTRIANGLE)) {
+        startReload(playerAmmo == 0);
+    } else if (!playerHasWeapon && (pressed & (uint32)sk::PADTRIANGLE)) {
+        showMsg("KEINE WAFFE IN DER HAND", "", "", "",
+                255, 200, 80, 2.5f, false);
+    }
+    if (pressed & (uint32)sk::PADR2) {
+        // Schuss nur mit gehaltenem R1 (Zielen) - nie aus Versehen, nie
+        // waehrend eines Papier-/Stations-Kanals.
+        if (paperChannelNpc >= 0 || tagesChannel >= 0) {
+            showMsg("KANAL LAEUFT", "R2 GESPERRT", "", "",
+                    255, 200, 80, 1.6f, false);
+        } else if (!(buttons & (uint32)sk::PADR1)) {
+            showMsg("R2 NUR MIT R1 ZIELEN", "R1 HALTEN UND DANN R2", "", "",
+                    255, 200, 80, 2.0f, false);
+        } else if (!playerHasWeapon) {
+            showMsg("KEINE WAFFE IN DER HAND", "", "", "",
+                    255, 200, 80, 2.5f, false);
+        } else if (reloading) {
+            showMsg("WAFFE WIRD GELADEN", "BITTE WARTEN", "", "",
+                    255, 200, 80, 1.6f, false);
+        } else if (playerAmmo <= 0) {
+            startReload(true);
+        } else {
+            playerAmmo = consumeRound(playerAmmo);
+            int shotTarget = aiming ? aimTargetIdx : findAimTarget();
+            ShotResult res = evaluateShot(shotTarget >= 0
+                ? npcs[shotTarget].kind : -1);
+            if (res == SHOT_SAFE) {
+                showMsg("SCHUSS IN SICHERE RICHTUNG",
+                        "KEINE PERSON GETROFFEN", "", "",
+                        120, 220, 255, 2.5f, false);
+                printf("shot safe no person ammo=%d\n", playerAmmo);
+            } else if (res == SHOT_WASTE) {
+                Npc *rn = &npcs[shotTarget];
+                float dx = rn->curX - playerX;
+                float dy = rn->curY - playerY;
+                float d = sqrtf(dx * dx + dy * dy);
+                if (d < 0.001f) { dx = 0.0f; dy = 1.0f; d = 1.0f; }
+                rn->startled = true;
+                rn->startleX = clampf(rn->curX + dx / d * 0.7f, -13.2f, 13.2f);
+                rn->startleY = clampf(rn->curY + dy / d * 0.7f, -7.2f, 7.2f);
+                spawnWaste(rn->curX, rn->curY);
+                showMsg("MELDUNG", "DIE MUELLABFUHR WURDE ANGERUFEN",
+                        "DER ENTSTANDENE MUELL MUSS",
+                        "WEGRAEUMEN MIT QUADRAT",
+                        255, 200, 80, 30.0f, true);
+                printf("shot resident waste piles=%d abfuhr=angerufen ammo=%d\n",
+                       wasteCount, playerAmmo);
+                modalKind = MODAL_WASTE;
+                modalSignal("waste", 2);
+            } else {
+                gameState = GS_FAIL;
+                failTimer = 3.0f;
+                showMsg("FEHLGESCHLAGEN", "SCHUSS AUF GESCHUETZTE PERSON",
+                        "CHECKPOINT WIRD GELADEN", "",
+                        255, 60, 60, 3.5f, false);
+                printf("shot protected FAIL kind=%s ammo=%d checkpoint reload follows\n",
+                       npcLabel(npcs[shotTarget].kind), playerAmmo);
+                luaEvent("weapon_blocked", npcs[shotTarget].kind, geld);
+                audioTone(2);
+            }
+        }
+    }
+    // Nearest armed officer (for disarm) and nearest litter pile.
+    int nearOfficer = -1;
+    float nearOfficerDist = 2.1f;
+    int nearWaste = -1;
+    float nearWasteDist = 1.7f;
+    for (int i = 0; i < numNpcs; i++) {
+        if (npcs[i].kind == NPC_RESIDENT || !npcs[i].armed) continue;
+        float dx = playerX - npcs[i].curX;
+        float dy = playerY - npcs[i].curY;
+        float d = sqrtf(dx * dx + dy * dy);
+        if (d < nearOfficerDist) { nearOfficerDist = d; nearOfficer = i; }
+    }
+    for (int i = 0; i < 6; i++) {
+        if (!wasteActive[i]) continue;
+        float dx = playerX - wasteX[i];
+        float dy = playerY - wasteY[i];
+        float d = sqrtf(dx * dx + dy * dy);
+        if (d < nearWasteDist) { nearWasteDist = d; nearWaste = i; }
+    }
+    // --- tax papers: player work (bound), caregiver assign/hire, fines ---
+    int nearResident = -1;
+    float nearResidentDist = 2.2f;
+    for (int i = 0; i < numNpcs; i++) {
+        if (npcs[i].kind != NPC_RESIDENT) continue;
+        float dx = playerX - npcs[i].curX;
+        float dy = playerY - npcs[i].curY;
+        float d = sqrtf(dx * dx + dy * dy);
+        if (d < nearResidentDist) { nearResidentDist = d; nearResident = i; }
+    }
+    if (paperChannelNpc >= 0) {
+        if (pressed & (uint32)sk::PADCIRCLE) {
+            printf("paper work cancelled resident=%s prog=%.0f\n",
+                   npcs[paperChannelNpc].name, npcs[paperChannelNpc].paperProg);
+            paperChannelNpc = -1;
+        }
+    } else if ((pressed & (uint32)sk::PADCIRCLE) && nearResident >= 0
+               && tagesChannel < 0
+               && npcs[nearResident].paperStatus != PAPER_DONE) {
+        paperChannelNpc = nearResident;
+        printf("paper work start resident=%s prog=%.0f\n",
+               npcs[nearResident].name, npcs[nearResident].paperProg);
+    }
+    // --- SQUARE-Prioritaetskette: genau EINE Aktion je Druck ---------
+    // 1 Beschwerde zahlen, 2 Baumarkt-Werkzeug, 3 Besen, 4 Knoblauch,
+    // 5 Muell, 6 Liefern, 7 Entwaffnen (halten). squareUsed sperrt den Rest.
+    bool squareUsed = false;
+    if ((pressed & (uint32)sk::PADSQUARE) && paperChannelNpc < 0
+        && tagesChannel < 0 && complaintCount > 0
+        && nearResident == complaints[0].resIdx) {
+        payComplaint();
+        squareUsed = true;
+    }
+    if (!squareUsed && (pressed & (uint32)sk::PADSQUARE)
+        && paperChannelNpc < 0 && tagesChannel < 0) {
+        float bx = playerX + 2.5f, by = playerY + 39.8f; // Baumarkt-Theke
+        if (sqrtf(bx * bx + by * by) < 1.9f) {
+            villageBuy(1, 1);   // VIERECK = Werkzeug (freie Wahl)
+            squareUsed = true;
+        }
+    }
+    if (!squareUsed && !hasBroom && (pressed & (uint32)sk::PADSQUARE)) {
+        float dx = playerX + 0.4f, dy = playerY - 4.9f;
+        if (sqrtf(dx * dx + dy * dy) < 1.9f) {
+            hasBroom = true;
+            squareUsed = true;
+            hideCpuBox(broomPickupCpu);
+            showMsg("BESEN (FLOCK) AUFGENOMMEN", "WERKSTATT",
+                    "GEGEN EINDRINGLINGE", "", 120, 255, 140, 3.0f, false);
+            printf("synagogue item broom picked up\n");
+        }
+    }
+    if (!squareUsed && !hasGarlic && (pressed & (uint32)sk::PADSQUARE)) {
+        float dx = playerX - 8.6f, dy = playerY - 4.8f;
+        if (sqrtf(dx * dx + dy * dy) < 2.4f) {
+            hasGarlic = true;
+            squareUsed = true;
+            hideCpuBox(garlicPickupCpu);
+            showMsg("KNOBLAUCHZEHE AUFGENOMMEN", "KUECHE",
+                    "GERUCH SCHRECKT AB", "", 120, 255, 140, 3.0f, false);
+            printf("synagogue item garlic picked up\n");
+        }
+    }
+    if (synActive && (buttons & (uint32)sk::PADSQUARE)
+        && paperChannelNpc < 0 && tagesChannel < 0) {
+        for (int si = 0; si < 3; si++) {
+            SynIntruder *s = &synIntruders[si];
+            if (s->state != SYN_IN && s->state != SYN_ENTER) continue;
+            if (s->npcIdx < 0 || s->npcIdx >= numNpcs) continue;
+            Npc *in = &npcs[s->npcIdx];
+            float dx = in->curX - playerX, dy = in->curY - playerY;
+            if (sqrtf(dx * dx + dy * dy) < 2.4f) {
+                s->scare += dt * synScareRate(hasBroom, hasGarlic);
+                if (s->scare > 100.0f) s->scare = 100.0f;
+                repellingNow = true;
+            }
+        }
+    }
+    // Security-Ruf auf SELECT (L1 gehoert dem Betreuer). Kanal sperrt.
+    if (synActive && (pressed & (uint32)sk::PADSELECT)
+        && paperChannelNpc < 0 && tagesChannel < 0) {
+        if (synCallCooldown > 0.0f) {
+            showMsg("SECURITY BRAUCHT PAUSE", "BITTE WARTEN", "", "",
+                    255, 200, 80, 2.0f, false);
+        } else if (geld < kSynCallCost) {
+            showMsg("SECURITY RUF KOSTET 5 EUR", "GELD REICHT NICHT", "", "",
+                    255, 200, 80, 2.5f, false);
+        } else {
+            geld -= kSynCallCost;
+            synCallCooldown = 10.0f;
+            synCalls++;
+            for (int si = 0; si < 3; si++) {
+                SynIntruder *s = &synIntruders[si];
+                if (s->state == SYN_IN || s->state == SYN_ENTER) {
+                    s->scare += 30.0f;
+                    if (s->scare > 100.0f) s->scare = 100.0f;
+                }
+            }
+            showMsg("SECURITY GERUFEN", "KOMMT ZUR SYNAGOGE",
+                    "LICHT LAERM GERUCH WIRKEN", "", 120, 220, 255, 3.0f, false);
+            printf("synagogue security called cost=%d geld=%d\n",
+                   kSynCallCost, geld);
+        }
+    }
+    // L1: Beschwerde-Betreuer hat Vorrang, sonst Bewohner vor Ort.
+    if (paperChannelNpc < 0 && tagesChannel < 0
+        && (pressed & (uint32)sk::PADL1)) {
+        if (complaintCount > 0) {
+            assignFromComplaint();
+        } else if (nearResident >= 0 && npcs[nearResident].careGiverOf >= 0) {
+            freeCaregiverOf(nearResident);
+            showMsg("BETREUER ABGEZOGEN", npcs[nearResident].name, "", "",
+                    255, 200, 80, 2.5f, false);
+            printf("caregiver recalled resident=%s\n", npcs[nearResident].name);
+        } else if (nearResident >= 0
+                   && npcs[nearResident].paperStatus != PAPER_DONE) {
+            int cg = freeCaregiver();
+            if (cg < 0) {
+                showMsg("KEIN BETREUER FREI", "L2 STELLT NEUEN EIN (30 EUR)",
+                        "", "", 255, 200, 80, 2.5f, false);
+            } else if (!assignCaregiverTo(cg, nearResident)) {
+                showMsg("GELD FEHLT: 5 EUR FUER PAPIERE", "", "", "",
+                        255, 200, 80, 2.5f, false);
+            } else {
+                char l2[44];
+                snprintf(l2, sizeof(l2), "ARBEITET FUER %s", npcs[nearResident].name);
+                showMsg("BETREUER ZUGEWIESEN", l2, "", "",
+                        120, 255, 140, 3.0f, false);
+            }
+        } else {
+            showMsg("L1 AM BEWOHNER", "BETREUER ZUWEISEN ODER ABZIEHEN",
+                    "", "", 120, 220, 255, 2.5f, false);
+        }
+    }
+    if (paperChannelNpc < 0 && tagesChannel < 0
+        && (pressed & (uint32)sk::PADL2)) {
+        hireCaregiver(true);
+        if (complaintCount > 0) {
+            pendCount = 0;   // Einstellungs-Zeile nicht spaeter doppelt zeigen
+            openComplaintBanner();
+        }
+    }
+    // START zahlt den aeltesten (ersten) offenen Posten mit klarer Meldung.
+    if (paperChannelNpc < 0 && tagesChannel < 0
+        && (pressed & (uint32)sk::PADSTART)) {
+        if (penaltyCount <= 0) {
+            showMsg("KEINE OFFENEN STRAFEN", "", "", "",
+                    120, 220, 255, 2.5f, false);
+        } else if (geld >= penalties[0].amount) {
+            int amt = penalties[0].amount;
+            char nm[12];
+            strncpy(nm, penalties[0].name, 11); nm[11] = 0;
+            geld -= amt;
+            for (int i = 1; i < penaltyCount; i++) penalties[i - 1] = penalties[i];
+            penaltyCount--;
+            ruf = clampRufVal(ruf + 1);
+            int rest = 0;
+            for (int i = 0; i < penaltyCount; i++) rest += penalties[i].amount;
+            char l2[44];
+            snprintf(l2, sizeof(l2), "%s %d EUR - REST %d EUR", nm, amt, rest);
+            showMsg("STRAFE GEZAHLT", l2, "", "", 120, 255, 140, 2.5f, false);
+            printf("penalty paid name=%s amount=%d geld=%d left=%d\n",
+                   nm, amt, geld, penaltyCount);
+        } else {
+            char l1[44], l2[44];
+            snprintf(l1, sizeof(l1), "START: %s %d EUR FAELLIG",
+                     penalties[0].name, penalties[0].amount);
+            snprintf(l2, sizeof(l2), "GELD FEHLT %d EUR",
+                     penalties[0].amount - geld);
+            showMsg(l1, l2, "", "", 255, 200, 80, 2.5f, false);
+        }
+    }
+    if (!squareUsed && (pressed & (uint32)sk::PADSQUARE) && nearWaste >= 0
+        && paperChannelNpc < 0 && tagesChannel < 0) {
+        squareUsed = true;
+        wasteActive[nearWaste] = false;
+        wasteCount = 0;
+        for (int i = 0; i < 6; i++) if (wasteActive[i]) wasteCount++;
+        printf("waste cleaned remaining=%d\n", wasteCount);
+        if (wasteCount == 0) {
+            for (int i = 0; i < numNpcs; i++) npcs[i].startled = false;
+            showMsg("MUELL WEGGERAEUMT", "ALLES SAUBER", "", "",
+                    120, 255, 140, 3.0f, false);
+        } else {
+            char line2[44];
+            strcpy(line2, "REST: ");
+            line2[6] = (char)('0' + wasteCount);
+            line2[7] = 0;
+            showMsg("MUELL TEILWEISE WEGGERAEUMT", line2, "", "",
+                    255, 200, 80, 2.5f, false);
+        }
+    } else if (!squareUsed && (buttons & (uint32)sk::PADSQUARE)
+               && nearOfficer >= 0 && paperChannelNpc < 0 && tagesChannel < 0
+               && gameState == GS_PLAY && disarmCooldown <= 0.0f) {
+        Npc *o = &npcs[nearOfficer];
+        if (disarmTargetIdx != nearOfficer) {
+            disarmTargetIdx = nearOfficer;
+            disarmProgress = 0.0f;
+            disarmNotice = 0.0f;
+            disarmDelay = noticeDelayFor(o->yaw, playerX - o->curX,
+                                         playerY - o->curY);
+            printf("disarm attempt officer=%s delay=%.1f\n",
+                   npcLabel(o->kind), disarmDelay);
+        }
+        disarmNotice += dt;
+        disarmProgress += dt / 1.2f;
+        o->alert = clampf(disarmNotice / disarmDelay, 0.0f, 1.0f);
+        if (disarmNotice >= disarmDelay) {
+            o->alert = 1.0f;
+            o->homeYaw = atan2f(playerY - o->curY, playerX - o->curX);
+            disarmCooldown = 1.5f;
+            showMsg("BEAMTER HAT SIE BEMERKT", "BITTE ABSTAND HALTEN",
+                    "", "", 255, 160, 60, 2.5f, false);
+            printf("disarm noticed officer=%s attempt aborted\n",
+                   npcLabel(o->kind));
+            disarmTargetIdx = -1; disarmProgress = 0.0f; disarmNotice = 0.0f;
+        } else if (disarmProgress >= 1.0f) {
+            bool gotWeapon = !playerHasWeapon;
+            o->armed = false;
+            o->alert = 0.0f;
+            if (gotWeapon) {
+                playerHasWeapon = true;
+                playerAmmo = kMagSize;
+                reloading = false;
+                reloadTimer = 0.0f;
+            }
+            // Zweites Entwaffnen schenkt keine Gratis-Munition.
+            showMsg(gotWeapon ? "WAFFE SICHER ABGENOMMEN" : "WAFFE GESICHERT",
+                    gotWeapon ? "R1 ZIELEN - R2 SCHUSS" : "BEAMTER IST UNBEWAFFNET",
+                    gotWeapon ? "MUNITION VOLL - SICHER HALTEN" : "MUNITION BLEIBT WIE SIE IST",
+                    "", 120, 255, 140, 3.0f, false);
+            printf("disarm success officer=%s player_weapon=%d ammo=%d\n",
+                   npcLabel(o->kind), playerHasWeapon ? 1 : 0, playerAmmo);
+            disarmTargetIdx = -1; disarmProgress = 0.0f; disarmNotice = 0.0f;
+        }
+    } else if (!(buttons & (uint32)sk::PADSQUARE)) {
+        disarmTargetIdx = -1; disarmProgress = 0.0f; disarmNotice = 0.0f;
+    }
+    // Passive delayed noticing for armed officers near the player.
+    for (int i = 0; i < numNpcs; i++) {
+        Npc *n = &npcs[i];
+        if (n->kind != NPC_POLICE && n->kind != NPC_SECURITY) continue;
+        if (i == disarmTargetIdx) continue;
+        float dx = playerX - n->curX;
+        float dy = playerY - n->curY;
+        float d = sqrtf(dx * dx + dy * dy);
+        if (d < 6.0f && n->armed) {
+            float delay = noticeDelayFor(n->yaw, dx, dy);
+            float rate = delay < 1.0f ? 0.45f : (delay < 2.0f ? 0.16f : 0.06f);
+            n->alert = clampf(n->alert + dt * rate, 0.0f, 1.0f);
+        } else {
+            n->alert = clampf(n->alert - dt * 0.25f, 0.0f, 1.0f);
+        }
+    }
+    // Checkpoint at the registration desk (not with litter pending).
+    {
+        float dx = playerX + 8.0f;
+        float dy = playerY + 4.5f;
+        float d = sqrtf(dx * dx + dy * dy);
+        if (d < 2.6f && !checkpointInside && wasteCount == 0
+            && gameState == GS_PLAY) {
+            saveCheckpoint();
+            checkpointInside = true;
+            showMsg("CHECKPOINT GESPEICHERT", "", "", "",
+                    120, 220, 255, 2.5f, false);
+            printf("checkpoint saved x=%.2f y=%.2f\n", playerX, playerY);
+            luaEvent("checkpoint_saved", (int)(playerX * 10), (int)(playerY * 10));
+            audioTone(1);
+        } else if (d > 3.6f) {
+            checkpointInside = false;
+        }
+    }
+    // --- KREUZ-Prioritaet: R1+KREUZ Upgrade, Beschwerde am Bewohner ---
+    bool crossUsed = false;
+    if ((pressed & (uint32)sk::PADCROSS) && (buttons & (uint32)sk::PADR1)
+        && paperChannelNpc < 0 && tagesChannel < 0) {
+        buyUpgrade(upgSel);
+        crossUsed = true;
+    } else if ((pressed & (uint32)sk::PADCROSS) && complaintCount > 0
+               && nearResident == complaints[0].resIdx
+               && paperChannelNpc < 0 && tagesChannel < 0) {
+        answerComplaint();
+        crossUsed = true;
+    } else if ((pressed & (uint32)sk::PADCROSS) && upgArmT > 0.0f
+               && paperChannelNpc < 0 && tagesChannel < 0) {
+        float ux = playerX - 0.8f, uy = playerY - 5.0f;
+        float vx = playerX + 8.0f, vy = playerY + 4.5f;
+        if (ux * ux + uy * uy < 7.8f || vx * vx + vy * vy < 7.8f) {
+            buyUpgrade(upgSel);
+            crossUsed = true;
+        }
+    }
+    // --- Tageskreis-Stationen: KREUZ startet den 1,2-s-Kanal ---
+    nearStation = -1;
+    {
+        float bestD = 2.6f;
+        for (int si = 0; si < 6; si++) {
+            float dx = playerX - kTagesX[si], dy = playerY - kTagesY[si];
+            float d = sqrtf(dx * dx + dy * dy);
+            if (d < bestD) { bestD = d; nearStation = si; }
+        }
+        if (!crossUsed && nearStation >= 0 && paperChannelNpc < 0
+            && tagesChannel < 0 && (pressed & (uint32)sk::PADCROSS)) {
+            if (tagesDone[nearStation]) {
+                showMsg(kTagesName[nearStation], "HEUTE SCHON ERLEDIGT",
+                        "", "", 200, 220, 160, 2.0f, false);
+            } else {
+                tagesChannel = nearStation;
+                tagesProg = 0.0f;
+                printf("tageskreis channel start station=%s\n",
+                       kTagesName[nearStation]);
+                showMsg(kTagesName[nearStation], "LAEUFT - WARTEN",
+                        "KREIS=ABBRECHEN", "", 170, 230, 255, 1.4f, false);
+            }
+        }
+    }
+    // --- Village Hesepe: talk (CROSS), buy (CROSS), deliver (SQUARE) ---
+    int nearVillageNpc = -1;   // npc index with kind BANK..TANKWART
+    float nearVillageDist = 2.4f;
+    for (int i = 0; i < numNpcs; i++) {
+        if (npcs[i].kind < NPC_BANK) continue;
+        float dx = playerX - npcs[i].curX;
+        float dy = playerY - npcs[i].curY;
+        float d = sqrtf(dx * dx + dy * dy);
+        if (d < nearVillageDist) { nearVillageDist = d; nearVillageNpc = i; }
+    }
+    int nearBuyTyp = -1;       // building type at its buy point
+    float nearBuyDist = 1.9f;
+    for (int vi = 0; vi < kNumVillageBuildings; vi++) {
+        const VillageBuilding *vb = &kVillageBuildings[vi];
+        if (vb->typ > 3) continue;
+        float dx = playerX - vb->buyX;
+        float dy = playerY - vb->buyY;
+        float d = sqrtf(dx * dx + dy * dy);
+        if (d < nearBuyDist) { nearBuyDist = d; nearBuyTyp = vb->typ; }
+    }
+    if (!crossUsed && paperChannelNpc < 0 && tagesChannel < 0
+        && (pressed & (uint32)sk::PADCROSS)) {
+        if (nearBuyTyp >= 0) villageBuy(nearBuyTyp, 0); // KREUZ = Reinigung
+        else if (nearVillageNpc >= 0)
+            villageTalk(npcs[nearVillageNpc].kind - NPC_BANK);
+    }
+    if (!squareUsed && paperChannelNpc < 0 && tagesChannel < 0
+        && (pressed & (uint32)sk::PADSQUARE)) {
+        float dx, dy, d;
+        dx = playerX - 0.8f; dy = playerY - 5.0f; // Werkbank (Reinigung/Werkzeug)
+        d = sqrtf(dx * dx + dy * dy);
+        if (d < 2.4f && villageDeliverWerkbank()) squareUsed = true;
+        else {
+            dx = playerX - 8.0f; dy = playerY - 4.6f; // Kuechentheke (Essen)
+            d = sqrtf(dx * dx + dy * dy);
+            if (d < 3.0f && villageDeliverKueche()) squareUsed = true;
+            else {
+                dx = playerX + 19.5f; dy = playerY + 9.0f; // Parkplatz-Auto West
+                d = sqrtf(dx * dx + dy * dy);
+                if (d < 2.4f && villageDeliverFahrzeug()) squareUsed = true;
+            }
+        }
+    }
+    // Ziel fuer Kompass, Hinweisziel und Goldmarker: Beschwerde, sonst
+    // Synagoge, sonst naechste offene Station, sonst offener Bewohner.
+    {
+        float bx = -8.0f, by = -4.5f;
+        char bn[16];
+        strcpy(bn, "ANMELDUNG");
+        bool found = false;
+        if (complaintCount > 0) {
+            Npc *r = &npcs[complaints[0].resIdx];
+            bx = r->curX; by = r->curY;
+            snprintf(bn, sizeof(bn), "%s", r->name);
+            found = true;
+        } else if (synActive) {
+            float bd = 1e9f;
+            for (int si = 0; si < 3; si++) {
+                SynIntruder *s = &synIntruders[si];
+                if (s->npcIdx < 0 || s->npcIdx >= numNpcs) continue;
+                float dx = npcs[s->npcIdx].curX - playerX;
+                float dy = npcs[s->npcIdx].curY - playerY;
+                float dd = dx * dx + dy * dy;
+                if (dd < bd) {
+                    bd = dd;
+                    bx = npcs[s->npcIdx].curX; by = npcs[s->npcIdx].curY;
+                    strcpy(bn, "SYNAGOGE");
+                    found = true;
+                }
+            }
+        } else {
+            float bd = 1e9f;
+            for (int si = 0; si < 6; si++) {
+                if (tagesDone[si]) continue;
+                float dx = kTagesX[si] - playerX, dy = kTagesY[si] - playerY;
+                float dd = dx * dx + dy * dy;
+                if (dd < bd) {
+                    bd = dd;
+                    bx = kTagesX[si]; by = kTagesY[si];
+                    snprintf(bn, sizeof(bn), "%s", kTagesName[si]);
+                    found = true;
+                }
+            }
+            if (!found) {
+                for (int i = 0; i < numNpcs; i++) {
+                    Npc *r = &npcs[i];
+                    if (r->kind != NPC_RESIDENT
+                        || r->paperStatus == PAPER_DONE) continue;
+                    float dx = r->curX - playerX, dy = r->curY - playerY;
+                    float dd = dx * dx + dy * dy;
+                    if (dd < bd) {
+                        bd = dd;
+                        bx = r->curX; by = r->curY;
+                        snprintf(bn, sizeof(bn), "%s", r->name);
+                        found = true;
+                    }
+                }
+            }
+        }
+        tgtX = bx; tgtY = by;
+        strcpy(tgtName, bn);
+        float tdx = bx - playerX, tdy = by - playerY;
+        tgtDist = (int)(sqrtf(tdx * tdx + tdy * tdy) + 0.5f);
+        float adx = fabsf(tdx), ady = fabsf(tdy);
+        tgtDir = (ady >= adx) ? (tdy >= 0.0f ? 0 : 2) : (tdx >= 0.0f ? 1 : 3);
+        if (playerY < -16.0f) onboardVillage = true;
+    }
+    // Context hint (bottom line of the HUD text).
+    if (synActive) {
+        float nd = 99.0f;
+        for (int si = 0; si < 3; si++) {
+            SynIntruder *s = &synIntruders[si];
+            if (s->npcIdx < 0 || s->npcIdx >= numNpcs) continue;
+            float dx = npcs[s->npcIdx].curX - playerX;
+            float dy = npcs[s->npcIdx].curY - playerY;
+            float dd = sqrtf(dx * dx + dy * dy);
+            if (dd < nd) nd = dd;
+        }
+        if (nd < 2.4f) {
+            char hb[56];
+            snprintf(hb, sizeof(hb), "QUADRAT HALTEN: VERTREIBEN %d%%",
+                     (int)synMaxScare());
+            strcpy(hintText, hb);
+        } else if (!hasBroom || !hasGarlic) {
+            strcpy(hintText, "BESEN+KNOBLAUCH HOLEN - SELECT=SECURITY");
+        } else {
+            strcpy(hintText, "SYNAGOGE: QUADRAT HALTEN SELECT=RUF");
+        }
+    }
+    else if (paperChannelNpc >= 0)
+        strcpy(hintText, "PAPIERE LAEUFT - KREIS=ABBRECHEN");
+    else if (tagesChannel >= 0)
+        strcpy(hintText, "STATION LAEUFT - KREIS=ABBRECHEN");
+    else if (nearBuyTyp >= 0 && nearBuyTyp == 1) {
+        char hb[56];
+        snprintf(hb, sizeof(hb), "KREUZ REINIGUNG %dEUR(+%d) VIERECK WZK %dEUR(+%d)",
+                 cfgBaumarktReinigung,
+                 cfgDeliverReinigung - cfgBaumarktReinigung,
+                 cfgBaumarktWerkzeug,
+                 cfgDeliverWerkzeug - cfgBaumarktWerkzeug);
+        strcpy(hintText, hb);
+    }
+    else if (nearBuyTyp >= 0) {
+        const char *buyHint = nearBuyTyp == 0 ? "KREUZ: KREDIT NEHMEN (BANK)"
+            : nearBuyTyp == 2 ? "KREUZ: ESSEN KAUFEN (MARKT)"
+                              : "KREUZ: SPRIT KAUFEN (ZAPFSAEULE)";
+        strcpy(hintText, buyHint);
+    }
+    else if (nearVillageNpc >= 0) {
+        char hb[56];
+        snprintf(hb, sizeof(hb), "KREUZ: REDEN MIT %s",
+                 npcLabel(npcs[nearVillageNpc].kind));
+        strcpy(hintText, hb);
+    }
+    else if ((stockReinigung > 0 || stockWerkzeug > 0)
+             && sqrtf((playerX - 0.8f) * (playerX - 0.8f)
+                      + (playerY - 5.0f) * (playerY - 5.0f)) < 2.4f)
+        strcpy(hintText, "QUADRAT: REINIGUNG/WERKZEUG LIEFERN");
+    else if (stockEssen > 0
+             && sqrtf((playerX - 8.0f) * (playerX - 8.0f)
+                      + (playerY - 4.6f) * (playerY - 4.6f)) < 3.0f)
+        strcpy(hintText, "QUADRAT: ESSEN IN KUECHE LIEFERN");
+    else if (stockSprit > 0
+             && sqrtf((playerX + 19.5f) * (playerX + 19.5f)
+                      + (playerY + 9.0f) * (playerY + 9.0f)) < 2.4f)
+        strcpy(hintText, "QUADRAT: AUTO BETANKEN (PARKPLATZ)");
+    else if (nearStation >= 0 && !tagesDone[nearStation]) {
+        char hb[56];
+        snprintf(hb, sizeof(hb), "KREUZ: %s ERLEDIGEN",
+                 kTagesName[nearStation]);
+        strcpy(hintText, hb);
+    }
+    else if (nearResident >= 0 && npcs[nearResident].paperStatus != PAPER_DONE)
+        strcpy(hintText, "KREIS=PAPIERE L1=BETREUER (5 EUR)");
+    else if (mustHireCaregiver)
+        strcpy(hintText, "PFLICHT: BETREUER EINSTELLEN (L2)");
+    else if (nearWaste >= 0) strcpy(hintText, "QUADRAT: MUELL WEGRAEUMEN");
+    else if (nearOfficer >= 0) strcpy(hintText, "QUADRAT HALTEN: WAFFE ABNEHMEN");
+    else if (aiming && aimTargetIdx >= 0) strcpy(hintText, "WARNUNG: WAFFE SENKEN");
+    else if (reloading) strcpy(hintText, "WAFFE WIRD GELADEN - WARTEN");
+    else if (playerHasWeapon && aiming)
+        strcpy(hintText, "R2=SCHUSS - NIE AUF MENSCHEN");
+    else if (playerHasWeapon && playerAmmo < kMagSize)
+        strcpy(hintText, "DREIECK=NACHLADEN R1=ZIELEN");
+    else if (playerHasWeapon)
+        strcpy(hintText, "R1 HALTEN=ZIELEN R2=SCHUSS");
+    else if (complaintCount > 0) {
+        char hb[56];
+        const char *dirs = "NOSW";
+        snprintf(hb, sizeof(hb), "BESCHWERDE %s %dM %c - HINLAUFEN",
+                 tgtName, tgtDist, dirs[tgtDir]);
+        strcpy(hintText, hb);
+    }
+    else if (!onboardMoved) strcpy(hintText, "1. L-STICK LAUFEN R-STICK UMSCHAUEN");
+    else if (!onboardPapers) strcpy(hintText, "2. KREIS AN SARA/OMAR KREUZ AN STATION");
+    else if (!onboardVillage) strcpy(hintText, "3. DORF SUEDEN UPGRADE AN WERKBANK");
+    else if (tgtDist > 0) {
+        char hb[56];
+        const char *dirs = "NOSW";
+        snprintf(hb, sizeof(hb), "NAECHSTES ZIEL %s %dM %c",
+                 tgtName, tgtDist, dirs[tgtDir]);
+        strcpy(hintText, hb);
+    }
+    else strcpy(hintText, "ALLE STATIONEN OFFEN - WEITER SO");
+
     float swing = sinf(walkPhase) * swingAmp;
     poseFigure(&playerFig, playerX, playerY, playerYaw, swing);
-    poseFigure(&residentFig, -4, 1.55f, -1.5708f, sinf(elapsed * 1.6f) * 0.04f);
+    for (int i = 0; i < numNpcs; i++) {
+        Npc *n = &npcs[i];
+        float tx = n->startled ? n->startleX : n->homeX;
+        float ty = n->startled ? n->startleY : n->homeY;
+        n->offStage = false;
+        if (n->kind == NPC_CAREGIVER) {
+            if (!n->hired) { n->offStage = true; tx = n->homeX; ty = n->homeY; }
+            else if (n->assignedTo >= 0 && n->assignedTo < numNpcs) {
+                tx = npcs[n->assignedTo].curX + 0.85f;
+                ty = npcs[n->assignedTo].curY;
+            } else { tx = n->homeX; ty = n->homeY; }
+        } else if (n->kind == NPC_TAXOFFICER) {
+            if (!taxOfficerIn) { n->offStage = true; tx = n->homeX; ty = n->homeY; }
+        } else if (n->kind == NPC_INTRUDER) {
+            for (int si = 0; si < 3; si++) {
+                if (synIntruders[si].npcIdx == i) {
+                    SynIntruder *s = &synIntruders[si];
+                    if (s->state == SYN_OFF) { n->offStage = true; tx = n->homeX; ty = n->homeY; }
+                    else { tx = s->tx; ty = s->ty; }
+                }
+            }
+        }
+        if (n->offStage) { n->curX = tx; n->curY = ty; }
+        float mdx = tx - n->curX, mdy = ty - n->curY;
+        float mDist = sqrtf(mdx * mdx + mdy * mdy);
+        float blend = fminf(1.0f, dt * 2.2f);
+        n->curX += (tx - n->curX) * blend;
+        n->curY += (ty - n->curY) * blend;
+        if (n->kind == NPC_INTRUDER) {
+            float itx = tx, ity = ty;
+            const SynIntruder *sp = 0;
+            for (int si = 0; si < 3; si++)
+                if (synIntruders[si].npcIdx == i) sp = &synIntruders[si];
+            if (sp && sp->state == SYN_FLEE)
+                n->yaw = atan2f(ity - n->curY, itx - n->curX);
+            else if (sp && sp->scare > 50.0f)
+                n->yaw = atan2f(playerY - n->curY, playerX - n->curX);
+            else if (mDist > 0.4f)
+                n->yaw = atan2f(ity - n->curY, itx - n->curX);
+            else
+                n->yaw = n->homeYaw + sinf(elapsed * 0.4f + n->phase) * 0.45f;
+        } else if (n->kind == NPC_RESIDENT) {
+            n->yaw = n->homeYaw + sinf(elapsed * 0.5f + n->phase) * 0.15f;
+        } else if (n->kind == NPC_CAREGIVER && n->assignedTo >= 0
+                   && n->assignedTo < numNpcs) {
+            n->yaw = atan2f(npcs[n->assignedTo].curY - n->curY,
+                            npcs[n->assignedTo].curX - n->curX);
+        } else {
+            n->yaw = n->homeYaw + sinf(elapsed * 0.4f + n->phase) * 0.45f;
+        }
+        float nswing = sinf(elapsed * 1.6f + n->phase) * 0.04f;
+        if (n->startled) nswing = 0.25f;
+        if ((n->kind == NPC_CAREGIVER || n->kind == NPC_TAXOFFICER
+             || n->kind == NPC_INTRUDER)
+            && mDist > 0.4f)
+            nswing = sinf(elapsed * 7.0f + n->phase) * 0.35f;
+        // Walking figures (caregiver/tax officer/intruders) stay out
+        // of counters and walls; parked figures keep authored spots.
+        if (!n->offStage && mDist > 0.35f
+            && (n->kind == NPC_CAREGIVER || n->kind == NPC_TAXOFFICER
+                || n->kind == NPC_INTRUDER)) {
+            for (int wi = 0; wi < numWallCols; wi++) {
+                const WallCol *wc = &wallCols[wi];
+                float qx = clampf(n->curX, wc->minX, wc->maxX);
+                float qy = clampf(n->curY, wc->minY, wc->maxY);
+                float dx = n->curX - qx, dy = n->curY - qy;
+                float d2 = dx * dx + dy * dy;
+                float rad = 0.35f;
+                if (d2 > 0.000001f) {
+                    if (d2 < rad * rad) {
+                        float d = sqrtf(d2);
+                        n->curX = qx + dx / d * rad;
+                        n->curY = qy + dy / d * rad;
+                    }
+                } else {
+                    float left = n->curX - (wc->minX - rad);
+                    float right = (wc->maxX + rad) - n->curX;
+                    float down = n->curY - (wc->minY - rad);
+                    float up = (wc->maxY + rad) - n->curY;
+                    float m = left;
+                    if (right < m) m = right;
+                    if (down < m) m = down;
+                    if (up < m) m = up;
+                    if (m == left) n->curX = wc->minX - rad;
+                    else if (m == right) n->curX = wc->maxX + rad;
+                    else if (m == down) n->curY = wc->minY - rad;
+                    else n->curY = wc->maxY + rad;
+                }
+            }
+        }
+        poseFigure(&n->fig, n->curX, n->curY, n->yaw, nswing);
+        if (n->offStage)
+            hideFigureBoxes(&n->fig, n->weaponCpu, n->indicatorCpu);
+        if (n->kind == NPC_POLICE || n->kind == NPC_SECURITY) {
+            float fx = cosf(n->yaw), fy = sinf(n->yaw);
+            float rx = -fy, ry = fx;
+            poseWeaponBox(n->weaponCpu,
+                          n->curX + fx * 0.50f + rx * 0.42f,
+                          n->curY + fy * 0.50f + ry * 0.42f,
+                          1.12f, n->yaw, 0.30f, 0.07f, 0.09f, n->armed);
+            if (n->indicatorCpu >= 0 && n->indicatorCpu < numCpuBoxes) {
+                CpuBox *b = &cpuBoxes[n->indicatorCpu];
+                b->cen[0] = n->curX; b->cen[1] = n->curY; b->cen[2] = 2.18f;
+                b->ax0[0] = fx; b->ax0[1] = fy; b->ax0[2] = 0.0f;
+                b->ax1[0] = rx; b->ax1[1] = ry; b->ax1[2] = 0.0f;
+                b->ax2[0] = 0.0f; b->ax2[1] = 0.0f; b->ax2[2] = 1.0f;
+                b->hx = 0.16f; b->hy = 0.16f; b->hz = 0.16f;
+                if (!n->armed) b->col = makeColor(90, 90, 90);
+                else if (n->alert > 0.75f) b->col = makeColor(240, 50, 40);
+                else if (n->alert > 0.35f) b->col = makeColor(245, 190, 40);
+                else b->col = makeColor(40, 200, 80);
+            }
+        }
+    }
+    if (playerHasWeapon) {
+        float fx = cosf(playerYaw), fy = sinf(playerYaw);
+        float rx = -fy, ry = fx;
+        if (aiming) {
+            poseWeaponBox(playerWeaponCpu,
+                          playerX + fx * 0.75f + rx * 0.14f,
+                          playerY + fy * 0.75f + ry * 0.14f,
+                          1.52f, playerYaw, 0.34f, 0.08f, 0.10f, true);
+        } else {
+            poseWeaponBox(playerWeaponCpu,
+                          playerX + fx * 0.40f + rx * 0.32f,
+                          playerY + fy * 0.40f + ry * 0.32f,
+                          1.05f, playerYaw, 0.34f, 0.08f, 0.10f, true);
+        }
+    } else {
+        hideCpuBox(playerWeaponCpu);
+    }
+    // Held synagogue items: broom sweeps while repelling, garlic in hand.
+    {
+        float fx = cosf(playerYaw), fy = sinf(playerYaw);
+        float rx = -fy, ry = fx;
+        float sweep = repellingNow ? sinf(elapsed * 9.0f) * 0.5f : 0.0f;
+        float byaw = playerYaw + sweep;
+        poseWeaponBox(broomHeldCpu,
+                      playerX + fx * 0.55f + rx * 0.35f,
+                      playerY + fy * 0.55f + ry * 0.35f,
+                      repellingNow ? 0.95f : 0.75f,
+                      byaw, 0.05f, 0.05f, 0.62f, hasBroom);
+        poseWeaponBox(garlicHeldCpu,
+                      playerX + fx * 0.45f - rx * 0.30f,
+                      playerY + fy * 0.45f - ry * 0.30f,
+                      1.15f, playerYaw, 0.11f, 0.11f, 0.11f, hasGarlic);
+        if (synLampCpu >= 0 && synLampCpu < numCpuBoxes) {
+            CpuBox *lb = &cpuBoxes[synLampCpu];
+            if (synActive) {
+                bool on = ((int)(elapsed * 3.0f) & 1) == 0;
+                lb->col = on ? makeColor(255, 80, 60)
+                             : makeColor(255, 210, 90);
+            } else {
+                lb->col = makeColor(190, 160, 90);
+            }
+        }
+    }
+    for (int i = 0; i < 6; i++) {
+        poseWeaponBox(wasteCpu[i], wasteX[i], wasteY[i], 0.16f,
+                      0.3f * (float)i, 0.38f, 0.28f, 0.16f,
+                      wasteActive[i]);
+    }
 
     V3d right, up, at;
     yawBasis(elapsed * 1.6f, &right, &up, &at);
-    V3d markerPos = {-4, 3.2f, 3.25f + sinf(elapsed * 2.2f) * 0.15f};
+    // Goldmarker schwebt ueber dem aktuellen Ziel (Station/Bewohner).
+    V3d markerPos = {tgtX, tgtY, 3.25f + sinf(elapsed * 2.2f) * 0.15f};
     setFrameMatrix(markerFrame, right, up, at, markerPos);
+    if (markerCpuIdx >= 0 && markerCpuIdx < numCpuBoxes) {
+        CpuBox *mb = &cpuBoxes[markerCpuIdx];
+        mb->cen[0] = markerPos.x; mb->cen[1] = markerPos.y; mb->cen[2] = markerPos.z;
+        mb->ax0[0] = right.x; mb->ax0[1] = right.y; mb->ax0[2] = right.z;
+        mb->ax1[0] = up.x; mb->ax1[1] = up.y; mb->ax1[2] = up.z;
+        mb->ax2[0] = at.x; mb->ax2[1] = at.y; mb->ax2[2] = at.z;
+    }
 
     // First person camera at eye height, looking along view yaw.
     float cp = cosf(viewPitch);
-    float eyeZ = 1.62f + sinf(walkPhase) * 0.05f * swingAmp;
+    float eyeZ = 1.62f + sinf(walkPhase) * 0.025f * swingAmp;
     V3d camPos = {playerX, playerY, eyeZ};
     V3d camTarget = {playerX + cosf(playerYaw) * cp,
                      playerY + sinf(playerYaw) * cp,
@@ -408,28 +4474,1278 @@ static void updateGame(float dt, float elapsed) {
     LookAt(camera->getFrame(), camPos, camTarget);
 }
 
-static RGBA clearColor = {96, 112, 92, 255};
+static RGBA clearColor = {176, 205, 226, 255}; // Horizontfarbe (Nebel/Himmel)
+
+// ---- CPU renderer over direct GIF DMA (PATH1) -------------------
+// The librw PS2 pipeline (VIF1/VU1) never reaches the GS (proven in
+// PCSX2: DMAC VIF1 interrupts fire, GS FINISH never does). Direct
+// GIF packets from the EE CPU do reach it (proven with a minimal
+// ps2sdk test). Boxes are projected here, sorted far to near
+// (painter), and sent as one GIF DMA packet per frame.
+struct CpuTri {
+    float sx[3], sy[3];
+    float depth;
+    uint8 r, g, b;
+    uint8 cv[3][3];   // Farbe je Ecke (Nebelverlauf, GS-Gouraud)
+    unsigned int gv[3]; // GS-Z je Ecke (16-Bit-Reverse-Z in XYZ2)
+    int tex;          // -1 = Farbe, sonst Texturindex (siehe TEX_*)
+    float qv[3];      // 1/View-Tiefe je Ecke (nur Textur)
+    float stv[3][2];  // S,T = UV * qv je Ecke (nur Textur, GS-STQ)
+};
+
+// VRAM-Adressen und TEX0-Werte der Bildtexturen (siehe CpuBox).
+static unsigned int texVramAddr[TEX_COUNT]; // VRAM-Wortadresse (graph_vram-Einheit)
+static unsigned int zVramAddr = 0; // GS-Z-Puffer (16 Bit)
+static unsigned long long tex0Value[TEX_COUNT];
+static CpuTri cpuTris[6144];
+static int numCpuTris = 0;
+static int droppedCpuTris = 0; // Dreiecke, die der Puffer je Bild fallen liess
+static float viewEye[3], viewFwd[3], viewRight[3], viewUp[3];
+static const float kNearZ = 0.12f;
+static const float kFarZ = 125.0f;
+static const float kFocal = 415.0f;
+// Atmosphaerischer Nebel: Start 28 m, Horizontfarbe bei 115 m,
+// hoechstens 78 % Blend; je Ecke gerechnet, damit grosse
+// Flaechen einen weichen Verlauf bekommen (GS interpoliert).
+static const float kFogStart = 28.0f;
+static const float kFogSpan = 87.0f; // 28 m -> 115 m
+static const float kFogMax = 0.78f;
+static const int kHorR = 176, kHorG = 205, kHorB = 226;
+// GS-Z (XYZ2, 32 Bit): PSMZ16 liest die untersten 16 Bit Z[15:0]
+// des Z-Felds (GIF_SET_XYZ legt Z in Bits 32..47 des Paketworts).
+// z16 = 65535 * kNearZ / Tiefe (nah = gross, fern = klein); der
+// Z-Clear bleibt 0 (ZTST=GEQUAL: naher/dichteres Z gewinnt).
+static unsigned int gsZFromDepth(float depth) {
+    if (depth < kNearZ) depth = kNearZ;
+    int z16 = (int)(65535.0f * kNearZ / depth);
+    if (z16 < 1) z16 = 1;
+    if (z16 > 65535) z16 = 65535;
+    return (unsigned int)z16;
+}
+static float fogFactor(float depth) {
+    float f = (depth - kFogStart) / kFogSpan;
+    if (f < 0.0f) f = 0.0f;
+    if (f > 1.0f) f = 1.0f;
+    return f * kFogMax;
+}
+// HUD-Text (Steuerpanel + Meldung) erzeugt je Zeichen mehrere
+// Quads; Szene (max. 6144 Dreiecke) plus volles Panel bleiben
+// unter etwa 36.000 Paketwoertern je Bild. Der Puffer haelt
+// mit Reserve dafuer; die harte Grenze in emitPacketTri schuetzt
+// den Speicher dahinter (syspad/Pad- und RPC-Bereiche) und
+// zaehlt verworfene Pakete fuer das Frame-Protokoll.
+static const int kGifPktCap = 131072;
+static qword_t gifPkt[131072] __attribute__((aligned(16)));
+static int pktDropped = 0;    // Pakete, die der Puffer je Bild fallen liess (Schutz)
+static int lastPktUsed = 0;   // Paketwoerter des letzten Bildes vor draw_finish
+
+static void toView(const float w[3], float v[3]) {
+    float dx = w[0] - viewEye[0], dy = w[1] - viewEye[1], dz = w[2] - viewEye[2];
+    v[0] = dx * viewRight[0] + dy * viewRight[1] + dz * viewRight[2];
+    v[1] = dx * viewUp[0] + dy * viewUp[1] + dz * viewUp[2];
+    v[2] = dx * viewFwd[0] + dy * viewFwd[1] + dz * viewFwd[2];
+}
+
+static float planeDist(int plane, const float p[3]) {
+    switch (plane) {
+        case 0: return p[2] - kNearZ;
+        case 1: return p[2] * 0.7711f - p[0];
+        case 2: return p[2] * 0.7711f + p[0];
+        case 3: return p[2] * 0.5398f - p[1];
+        case 4: return p[2] * 0.5398f + p[1];
+        case 5: return kFarZ - p[2];
+        default: return p[2] * 0.5398f + p[1];
+    }
+}
+
+static void pushTriView(const float a[3], const float b[3], const float c[3],
+                        const float outN[3], int r, int g, int bl) {
+    // Backface cull with the true outward normal (view space):
+    // visible when it points toward the eye, dot(outN, a) < 0.
+    if (outN[0] * a[0] + outN[1] * a[1] + outN[2] * a[2] >= 0) return;
+    // Clip against near + 4 frustum side planes (Sutherland-Hodgman).
+    float polyA[10][3], polyB[10][3];
+    memcpy(polyA[0], a, sizeof(polyA[0]));
+    memcpy(polyA[1], b, sizeof(polyA[0]));
+    memcpy(polyA[2], c, sizeof(polyA[0]));
+    int na = 3;
+    for (int plane = 0; plane < 6; plane++) {
+        int nb = 0;
+        for (int i = 0; i < na; i++) {
+            const float *p = polyA[i];
+            const float *q = polyA[(i + 1) % na];
+            float dp = planeDist(plane, p), dq = planeDist(plane, q);
+            bool pin = dp >= 0, qin = dq >= 0;
+            if (pin) { memcpy(polyB[nb], p, sizeof(polyB[0])); nb++; }
+            if (pin != qin) {
+                float t = dp / (dp - dq);
+                polyB[nb][0] = p[0] + (q[0] - p[0]) * t;
+                polyB[nb][1] = p[1] + (q[1] - p[1]) * t;
+                polyB[nb][2] = p[2] + (q[2] - p[2]) * t;
+                nb++;
+            }
+        }
+        na = nb;
+        if (na < 3) return;
+        memcpy(polyA, polyB, sizeof(polyA));
+    }
+    float (*nxt)[3] = polyA;
+    int nn = na;
+    if (nn < 3) return;
+    if (numCpuTris >= 6144) { droppedCpuTris += nn - 2; return; }
+    for (int i = 1; i + 1 < nn; i++) {
+        if (numCpuTris >= 6144) { droppedCpuTris++; return; }
+        CpuTri *t = &cpuTris[numCpuTris];
+        const float *vs[3] = {nxt[0], nxt[i], nxt[i + 1]};
+        float dep = 0;
+        for (int k = 0; k < 3; k++) {
+            float vx = vs[k][0], vy = vs[k][1], vz = vs[k][2];
+            t->sx[k] = 320.0f + kFocal * vx / vz;
+            t->sy[k] = 224.0f - kFocal * vy / vz;
+            dep += vz;
+            // Nebel je Ecke: der GS interpoliert die Eckenfarben,
+            // grosse Flaechen bekommen einen weichen Verlauf.
+            float hz = fogFactor(vz);
+            int fr = (int)(r  * (1.0f - hz) + kHorR * hz);
+            int fg = (int)(g  * (1.0f - hz) + kHorG * hz);
+            int fb = (int)(bl * (1.0f - hz) + kHorB * hz);
+            t->cv[k][0] = (uint8)(fr < 0 ? 0 : (fr > 255 ? 255 : fr));
+            t->cv[k][1] = (uint8)(fg < 0 ? 0 : (fg > 255 ? 255 : fg));
+            t->cv[k][2] = (uint8)(fb < 0 ? 0 : (fb > 255 ? 255 : fb));
+            t->gv[k] = gsZFromDepth(vz);
+        }
+        t->depth = dep * (1.0f / 3.0f);
+        t->r = t->cv[0][0]; t->g = t->cv[0][1]; t->b = t->cv[0][2];
+        t->tex = -1;
+        numCpuTris++;
+    }
+}
+
+// Wie pushTriView, zusaetzlich UV je Ecke. Clipping laeuft auf den
+// rohen Werten (x, y, z, u, v); erst nach dem Clipping (alle
+// Ecken haben dann garantiert vz >= kNearZ) wird q = 1/vz gebildet
+// und (u*q, v*q) gespeichert. Der GS interpoliert S/T/Q und
+// dividiert je Bildpunkt (STQ, FST=0). Ecken hinter der Kamera
+// (vz < 0) duerfen die UVs nie mit q vergiften.
+static void pushTriViewTex(const float a[3], const float b[3], const float c[3],
+                           const float ua[2], const float ub[2], const float uc[2],
+                           const float outN[3], int r, int g, int bl, int tex,
+                           int baseR, int baseG, int baseB) {
+    if (outN[0] * a[0] + outN[1] * a[1] + outN[2] * a[2] >= 0) return;
+    float polyA[10][5], polyB[10][5]; // x,y,z,u,v (roh)
+    const float *src[3] = {a, b, c};
+    const float *suv[3] = {ua, ub, uc};
+    for (int i = 0; i < 3; i++) {
+        polyA[i][0] = src[i][0]; polyA[i][1] = src[i][1]; polyA[i][2] = src[i][2];
+        polyA[i][3] = suv[i][0]; polyA[i][4] = suv[i][1];
+    }
+    int na = 3;
+    for (int plane = 0; plane < 6; plane++) {
+        int nb = 0;
+        for (int i = 0; i < na; i++) {
+            const float *p = polyA[i];
+            const float *q = polyA[(i + 1) % na];
+            float dp = planeDist(plane, p), dq = planeDist(plane, q);
+            bool pin = dp >= 0, qin = dq >= 0;
+            if (pin) { memcpy(polyB[nb], p, sizeof(polyB[0])); nb++; }
+            if (pin != qin) {
+                float tt = dp / (dp - dq);
+                for (int k = 0; k < 5; k++) polyB[nb][k] = p[k] + (q[k] - p[k]) * tt;
+                nb++;
+            }
+        }
+        na = nb;
+        if (na < 3) return;
+        memcpy(polyA, polyB, sizeof(polyA));
+    }
+    if (na < 3) return;
+    if (numCpuTris >= 6144) { droppedCpuTris += na - 2; return; }
+    for (int i = 1; i + 1 < na; i++) {
+        if (numCpuTris >= 6144) { droppedCpuTris++; return; }
+        CpuTri *t = &cpuTris[numCpuTris];
+        const float *vs[3] = {polyA[0], polyA[i], polyA[i + 1]};
+        float dep = 0;
+        for (int k = 0; k < 3; k++) {
+            float vx = vs[k][0], vy = vs[k][1], vz = vs[k][2];
+            t->sx[k] = 320.0f + kFocal * vx / vz;
+            t->sy[k] = 224.0f - kFocal * vy / vz;
+            float q = 1.0f / vz; // vz >= kNearZ nach dem Clipping
+            t->stv[k][0] = vs[k][3] * q;
+            t->stv[k][1] = vs[k][4] * q;
+            t->qv[k] = q;
+            dep += vz;
+            // MODULATE je Ecke: GS multipliziert Textur mit RGBAQ/128.
+            float hz = fogFactor(vz);
+            int hr = (int)(r  * (1.0f - hz) + kHorR * hz);
+            int hg = (int)(g  * (1.0f - hz) + kHorG * hz);
+            int hb = (int)(bl * (1.0f - hz) + kHorB * hz);
+            int mr = baseR > 0 ? hr * 128 / baseR : 128;
+            int mg = baseG > 0 ? hg * 128 / baseG : 128;
+            int mb = baseB > 0 ? hb * 128 / baseB : 128;
+            t->cv[k][0] = (uint8)(mr < 48 ? 48 : (mr > 160 ? 160 : mr));
+            t->cv[k][1] = (uint8)(mg < 48 ? 48 : (mg > 160 ? 160 : mg));
+            t->cv[k][2] = (uint8)(mb < 48 ? 48 : (mb > 160 ? 160 : mb));
+            t->gv[k] = gsZFromDepth(vz);
+        }
+        t->depth = dep * (1.0f / 3.0f);
+        t->r = t->cv[0][0]; t->g = t->cv[0][1]; t->b = t->cv[0][2];
+        t->tex = tex;
+        numCpuTris++;
+    }
+}
+
+// Musterzelle: Farbe A/B plus Helligkeit je nach Muster und Zelle.
+// 1 Karo, 2 Streifen, 3 Bretter, 4 Stein, 5 Rauten, 6 Ziegel, 7 Quader.
+static void patternCell(int pattern, int i, int j, bool *alt, float *vary) {
+    *alt = false;
+    *vary = 1.0f;
+    switch (pattern) {
+        case 1: *alt = ((i + j) & 1) != 0; *vary = *alt ? 0.90f : 1.03f; break;
+        case 2: *alt = (j & 1) != 0; *vary = 0.94f + 0.05f * (i % 2); break;
+        case 3: *alt = (i % 3) == 0; *vary = 0.88f + 0.06f * (i % 3); break;
+        case 4: *alt = (((i * 7 + j * 13) % 11) < 3);
+                *vary = 0.86f + 0.06f * ((i * 5 + j * 3) % 3); break;
+        case 5: *alt = (((i + j) & 1) == 0) && ((i % 3) == 0); *vary = 0.92f; break;
+        case 6: *alt = (j & 1) != 0; *vary = *alt ? 0.92f : 1.02f;
+                if (((i + (j & 1)) % 3) == 0) *vary *= 0.82f; break; // Fuge
+        case 7: *alt = (((i * 3 + j * 5) % 4) == 0);
+                *vary = 0.88f + 0.05f * ((i + j * 2) % 3); break;
+        default: break;
+    }
+}
+
+// Sichtpruefung je Box (nur Anzeige, keine Spielregel): Kugel um
+// die Boxmitte (Radius aus den Halbmassen, drehfest). Liegt die
+// Kugel sicher hinter der Nahflaeche oder sicher ausserhalb einer
+// Seitenflaeche, wird die Box gar nicht erst transformiert und
+// gezeichnet. Die Faktoren sind die Laengen der (unnormierten)
+// Ebenennormalen aus planeDist, damit kein sichtbares Teil fehlt.
+static bool cpuBoxVisible(const CpuBox *b) {
+    if (b->hidden) return false;
+    float c[3];
+    toView(b->cen, c);
+    float r = sqrtf(b->hx * b->hx + b->hy * b->hy + b->hz * b->hz);
+    if (c[2] + r < kNearZ) return false;
+    if (c[2] - r > kFarZ) return false;
+    for (int p = 1; p < 5; p++) {
+        float nf = p < 3 ? 1.27f : 1.14f;
+        if (planeDist(p, c) < -r * nf) return false;
+    }
+    return true;
+}
+
+static void emitCpuBox(const CpuBox *b) {
+    float wc[8][3];
+    float vc[8][3];
+    for (int i = 0; i < 8; i++) {
+        float sx = (i & 1) ? b->hx : -b->hx;
+        float sy = (i & 2) ? b->hy : -b->hy;
+        float sz = (i & 4) ? b->hz : -b->hz;
+        wc[i][0] = b->cen[0] + b->ax0[0] * sx + b->ax1[0] * sy + b->ax2[0] * sz;
+        wc[i][1] = b->cen[1] + b->ax0[1] * sx + b->ax1[1] * sy + b->ax2[1] * sz;
+        wc[i][2] = b->cen[2] + b->ax0[2] * sx + b->ax1[2] * sy + b->ax2[2] * sz;
+        toView(wc[i], vc[i]);
+    }
+    // Mittlere Tiefe der Ecken: steuert die Muster-Dichte (nah fein,
+    // fern grob, sehr fern einfarbig). Nur Anzeige, Farben bleiben.
+    float depthMean = 0.0f;
+    for (int i = 0; i < 8; i++) depthMean += vc[i][2];
+    depthMean *= 0.125f;
+    static const float sun[3] = {0.42f, -0.32f, 0.85f};
+    // faces: corner cycle (+ normal source, sign)
+    static const int faces[6][4] = {
+        {4, 5, 7, 6}, {0, 1, 3, 2}, {1, 3, 7, 5},
+        {0, 2, 6, 4}, {2, 3, 7, 6}, {0, 4, 5, 1},
+    };
+    static const int faceAx[6] = {2, 2, 0, 0, 1, 1};
+    static const float faceSign[6] = {1, -1, 1, -1, 1, -1};
+    // Ruhige Farbvariation je Objekt (aus der Lage gehasht): gleiche
+    // Grundfarbe wirkt an Betten, Baeumen, Pfosten nicht wie Kopien.
+    int hash = (int)(b->cen[0] * 12.9898f + b->cen[1] * 78.233f + b->cen[2] * 37.719f) * 2654435761u;
+    float objVary = 0.94f + 0.12f * ((hash >> 8) & 0xff) / 255.0f;
+    for (int f = 0; f < 6; f++) {
+        const float *ax = faceAx[f] == 0 ? b->ax0 : (faceAx[f] == 1 ? b->ax1 : b->ax2);
+        float s = faceSign[f];
+        float nd = (ax[0] * s) * sun[0] + (ax[1] * s) * sun[1] + (ax[2] * s) * sun[2];
+        if (nd < 0) nd = 0;
+        float shade = (0.60f + 0.40f * nd) * objVary;
+        float nw[3] = {ax[0] * s, ax[1] * s, ax[2] * s};
+        if (nw[2] < -0.7f) shade *= 0.72f;        // Unterseite: Bodennaehe dunkler
+        else if (nw[2] > 0.7f) shade *= 1.06f;    // Decke: hellste Stufe
+        float warm = nd > 0.3f ? 1.04f : 0.97f;   // Sonne waermt, Schatten kuehlt
+        float cool = nd > 0.3f ? 0.96f : 1.03f;
+        int r = (int)(b->col.red * shade * warm);
+        int g = (int)(b->col.green * shade);
+        int bl = (int)(b->col.blue * shade * cool);
+        const int *fq = faces[f];
+        float nv[3] = {
+            nw[0] * viewRight[0] + nw[1] * viewRight[1] + nw[2] * viewRight[2],
+            nw[0] * viewUp[0] + nw[1] * viewUp[1] + nw[2] * viewUp[2],
+            nw[0] * viewFwd[0] + nw[1] * viewFwd[1] + nw[2] * viewFwd[2]};
+        if (f == 0 && b->texTop >= 0) {
+            // Echte Bildtextur auf der Deckflaeche, in Zellen geteilt
+            // (kleine Dreiecke halten die STQ-Interpolation auch an
+            // der Nahkante sicher); UV aus Weltmetern durch
+            // Kachelwiederholung.
+            float tile = texTileWorld[b->texTop];
+            float ru = 2.0f * b->hx / tile, rv = 2.0f * b->hy / tile;
+            const float U[4] = {0, ru, ru, 0}, V[4] = {0, 0, rv, rv};
+            int nx = (int)(ru * 2.0f + 0.5f), ny = (int)(rv * 2.0f + 0.5f);
+            if (nx < 1) nx = 1; if (nx > 16) nx = 16;
+            if (ny < 1) ny = 1; if (ny > 10) ny = 10;
+            int topCap = b->texTop == TEX_GRASS ? 56 : 80; // Gras: feine Zellen fuer Nahbereich, sonst Dreieckshaushalt
+            while (nx * ny > topCap) { if (nx > ny) nx--; else ny--; }
+            const float *c0 = vc[fq[0]], *c1 = vc[fq[1]];
+            const float *c2 = vc[fq[2]], *c3 = vc[fq[3]];
+            for (int j = 0; j < ny; j++) {
+                for (int i = 0; i < nx; i++) {
+                    float p00[3], p10[3], p11[3], p01[3];
+                    float *quad[4] = {p00, p10, p11, p01};
+                    float quv[4][2];
+                    const float fu[4] = {(float)i / nx, (float)(i + 1) / nx,
+                                         (float)(i + 1) / nx, (float)i / nx};
+                    const float fv[4] = {(float)j / ny, (float)j / ny,
+                                         (float)(j + 1) / ny, (float)(j + 1) / ny};
+                    for (int k = 0; k < 4; k++) {
+                        float u = fu[k], v = fv[k];
+                        for (int a = 0; a < 3; a++)
+                            quad[k][a] = c0[a] * (1-u) * (1-v) + c1[a] * u * (1-v)
+                                       + c2[a] * u * v + c3[a] * (1-u) * v;
+                        quv[k][0] = U[0] * (1-u) * (1-v) + U[1] * u * (1-v)
+                                  + U[2] * u * v + U[3] * (1-u) * v;
+                        quv[k][1] = V[0] * (1-u) * (1-v) + V[1] * u * (1-v)
+                                  + V[2] * u * v + V[3] * (1-u) * v;
+                    }
+                    pushTriViewTex(p00, p10, p11, quv[0], quv[1], quv[2],
+                                   nv, r, g, bl, b->texTop, b->col.red, b->col.green, b->col.blue);
+                    pushTriViewTex(p00, p11, p01, quv[0], quv[2], quv[3],
+                                   nv, r, g, bl, b->texTop, b->col.red, b->col.green, b->col.blue);
+                }
+            }
+            continue;
+        }
+        if (f == 0 && b->pattern > 0 && depthMean <= 16.0f) {
+            // GUI-Oberseiten-Muster: Decke in ein Raster teilen, Zelle fuer
+            // Zelle in Farbe A oder B (Regeln wie gui/app.js). Kostet
+            // Dreiecke; der 6144er-Puffer faengt Ueberlauf ab.
+            int nx = (int)(2.0f * b->hx / 1.2f + 0.5f);
+            int ny = (int)(2.0f * b->hy / 1.2f + 0.5f);
+            if (nx < 2) nx = 2; if (nx > 8) nx = 8;
+            if (ny < 2) ny = 2; if (ny > 6) ny = 6;
+            while (nx * ny > 32) { if (nx > ny) nx--; else ny--; }
+            if (depthMean > 9.0f) { // Ferne: halbe Zelldichte
+                if (nx > 1) nx = (nx + 1) >> 1;
+                if (ny > 1) ny = (ny + 1) >> 1;
+            }
+            const float *c0 = vc[fq[0]], *c1 = vc[fq[1]], *c2 = vc[fq[2]], *c3 = vc[fq[3]];
+            for (int j = 0; j < ny; j++) {
+                for (int i = 0; i < nx; i++) {
+                    bool alt = false;
+                    float vary = 1.0f;
+                    patternCell(b->pattern, i, j, &alt, &vary);
+                    const RGBA &base = alt ? b->colB : b->col;
+                    int cr = (int)(base.red * shade * vary * warm);
+                    int cg = (int)(base.green * shade * vary);
+                    int cb = (int)(base.blue * shade * vary * cool);
+                    float u0 = (float)i / nx, u1 = (float)(i + 1) / nx;
+                    float v0 = (float)j / ny, v1 = (float)(j + 1) / ny;
+                    float p00[3], p10[3], p11[3], p01[3];
+                    float *quad[4] = {p00, p10, p11, p01};
+                    const float us[4] = {u0, u1, u1, u0}, vs[4] = {v0, v0, v1, v1};
+                    for (int k = 0; k < 4; k++) {
+                        float u = us[k], v = vs[k];
+                        for (int a = 0; a < 3; a++)
+                            quad[k][a] = c0[a] * (1-u) * (1-v) + c1[a] * u * (1-v)
+                                       + c2[a] * u * v + c3[a] * (1-u) * v;
+                    }
+                    pushTriView(p00, p10, p11, nv, cr, cg, cb);
+                    pushTriView(p00, p11, p01, nv, cr, cg, cb);
+                }
+            }
+            continue;
+        }
+        if (f >= 2 && b->texSide == TEX_WAND && f == 4) {
+            // Wandbild: ganze Textur einmal auf der Flaeche, nicht gespiegelt
+            // (Bildoberkante oben: v=0 an den oberen Ecken c6/c7).
+            const float w00[2] = {0, 1}, w10[2] = {1, 1};
+            const float w11[2] = {1, 0}, w01[2] = {0, 0};
+            pushTriViewTex(vc[fq[0]], vc[fq[1]], vc[fq[2]], w00, w10, w11,
+                           nv, r, g, bl, b->texSide, b->col.red, b->col.green, b->col.blue);
+            pushTriViewTex(vc[fq[0]], vc[fq[2]], vc[fq[3]], w00, w11, w01,
+                           nv, r, g, bl, b->texSide, b->col.red, b->col.green, b->col.blue);
+            continue;
+        }
+        if (f >= 2 && b->texSide >= 0) {
+            // Echte Bildtextur auf der Seitenflaeche (Fassade/Schild),
+            // in Zellen geteilt wie oben; UV wie oben, V = Hoehe ab
+            // Boden (f==5 dreht die Eckenfolge).
+            float tile = texTileWorld[b->texSide];
+            float faceLen = faceAx[f] == 0 ? 2.0f * b->hy : 2.0f * b->hx;
+            float ru = faceLen / tile, rv = 2.0f * b->hz / tile;
+            const float *tc0 = vc[fq[0]], *tc1 = vc[fq[1]];
+            const float *tc2 = vc[fq[2]], *tc3 = vc[fq[3]];
+            float U[4], V[4];
+            if (f == 5) {
+                U[0] = 0; U[1] = 0; U[2] = ru; U[3] = ru;
+                V[0] = 0; V[1] = rv; V[2] = rv; V[3] = 0;
+            } else {
+                U[0] = 0; U[1] = ru; U[2] = ru; U[3] = 0;
+                V[0] = 0; V[1] = 0; V[2] = rv; V[3] = rv;
+            }
+            int nx = (int)(ru * 2.0f + 0.5f), nz = (int)(rv * 2.0f + 0.5f);
+            if (nx < 1) nx = 1; if (nx > 16) nx = 16;
+            if (nz < 1) nz = 1; if (nz > 4) nz = 4;
+            while (nx * nz > 36) { if (nx > nz) nx--; else nz--; }
+            for (int j = 0; j < nz; j++) {
+                for (int i = 0; i < nx; i++) {
+                    float p00[3], p10[3], p11[3], p01[3];
+                    float *quad[4] = {p00, p10, p11, p01};
+                    float quv[4][2];
+                    const float fu[4] = {(float)i / nx, (float)(i + 1) / nx,
+                                         (float)(i + 1) / nx, (float)i / nx};
+                    const float fv[4] = {(float)j / nz, (float)j / nz,
+                                         (float)(j + 1) / nz, (float)(j + 1) / nz};
+                    for (int k = 0; k < 4; k++) {
+                        float u = fu[k], v = fv[k];
+                        for (int a = 0; a < 3; a++)
+                            quad[k][a] = tc0[a] * (1-u) * (1-v) + tc1[a] * u * (1-v)
+                                       + tc2[a] * u * v + tc3[a] * (1-u) * v;
+                        quv[k][0] = U[0] * (1-u) * (1-v) + U[1] * u * (1-v)
+                                  + U[2] * u * v + U[3] * (1-u) * v;
+                        quv[k][1] = V[0] * (1-u) * (1-v) + V[1] * u * (1-v)
+                                  + V[2] * u * v + V[3] * (1-u) * v;
+                    }
+                    pushTriViewTex(p00, p10, p11, quv[0], quv[1], quv[2],
+                                   nv, r, g, bl, b->texSide, b->col.red, b->col.green, b->col.blue);
+                    pushTriViewTex(p00, p11, p01, quv[0], quv[2], quv[3],
+                                   nv, r, g, bl, b->texSide, b->col.red, b->col.green, b->col.blue);
+                }
+            }
+            continue;
+        }
+        if (f >= 2 && b->pattern > 0 && depthMean <= 16.0f) {
+            // Seiten-Muster (Fassaden/Bretter/Ziegel): gleiche Zellen wie
+            // oben, aber groeber und mit Verlauf zum Boden (unten dunkler).
+            // Nur an langen, hohen Flaechen; Zellen je Flaeche begrenzt.
+            float faceLen = faceAx[f] == 0 ? 2.0f * b->hy : 2.0f * b->hx;
+            float faceHgt = 2.0f * b->hz;
+            if (faceLen >= 1.4f && faceHgt >= 0.55f) {
+                bool quader = b->pattern == 7;
+                int nx = (int)(faceLen / (quader ? 2.2f : 1.3f) + 0.5f);
+                int nz = (int)(faceHgt / (quader ? 1.0f : 0.7f) + 0.5f);
+                if (nx < 2) nx = 2; if (nx > (quader ? 5 : 7)) nx = quader ? 5 : 7;
+                if (nz < 1) nz = 1; if (nz > 2) nz = 2;
+                while (nx * nz > 10) nx--;
+                if (depthMean > 9.0f) { // Ferne: halbe Zelldichte
+                    if (nx > 1) nx = (nx + 1) >> 1;
+                    if (nz > 1) nz = (nz + 1) >> 1;
+                }
+                const float *c0 = vc[fq[0]], *c1 = vc[fq[1]], *c2 = vc[fq[2]], *c3 = vc[fq[3]];
+                for (int j = 0; j < nz; j++) {
+                    for (int i = 0; i < nx; i++) {
+                        bool alt = false;
+                        float vary = 1.0f;
+                        patternCell(b->pattern, i, j, &alt, &vary);
+                        vary *= 0.82f + 0.18f * ((j + 0.5f) / nz); // Bodennaehe
+                        const RGBA &base = alt ? b->colB : b->col;
+                        int cr = (int)(base.red * shade * vary * warm);
+                        int cg = (int)(base.green * shade * vary);
+                        int cb = (int)(base.blue * shade * vary * cool);
+                        float u0 = (float)i / nx, u1 = (float)(i + 1) / nx;
+                        float v0 = (float)j / nz, v1 = (float)(j + 1) / nz;
+                        if (f == 5) { float t; t = u0; u0 = v0; v0 = t; t = u1; u1 = v1; v1 = t; }
+                        float p00[3], p10[3], p11[3], p01[3];
+                        float *quad[4] = {p00, p10, p11, p01};
+                        const float us[4] = {u0, u1, u1, u0}, vs[4] = {v0, v0, v1, v1};
+                        for (int k = 0; k < 4; k++) {
+                            float u = us[k], v = vs[k];
+                            for (int a = 0; a < 3; a++)
+                                quad[k][a] = c0[a] * (1-u) * (1-v) + c1[a] * u * (1-v)
+                                           + c2[a] * u * v + c3[a] * (1-u) * v;
+                        }
+                        pushTriView(p00, p10, p11, nv, cr, cg, cb);
+                        pushTriView(p00, p11, p01, nv, cr, cg, cb);
+                    }
+                }
+                continue;
+            }
+        }
+        pushTriView(vc[fq[0]], vc[fq[1]], vc[fq[2]], nv, r, g, bl);
+        pushTriView(vc[fq[0]], vc[fq[2]], vc[fq[3]], nv, r, g, bl);
+    }
+}
+
+// Dreieck mit Farbe und GS-Z je Ecke (IIP=1: GS interpoliert die
+// drei RGBAQ-Werte ueber das Dreieck; XYZ2-Z steuert den HW-Test).
+static void emitPacketTriC(qword_t **pq, float x0, float y0, float x1, float y1,
+                           float x2, float y2, unsigned int z0, unsigned int z1,
+                           unsigned int z2, int r0, int g0, int b0,
+                           int r1, int g1, int b1, int r2, int g2, int b2) {
+    // Harte Grenze: 8 Woerter je Dreieck plus Reserve fuer
+    // draw_finish. Lieber ein Dreieck fallen lassen als in den
+    // Speicher hinter gifPkt zu schreiben (R5900-Sprung).
+    if (*pq + 8 > gifPkt + kGifPktCap - 16) { pktDropped++; return; }
+    qword_t *q = *pq;
+    PACK_GIFTAG(q, GIF_SET_TAG(7, 1, 0, 0, 0, 1), GIF_REG_AD); q++;
+    PACK_GIFTAG(q, GIF_SET_PRIM(3, 1, 0, 0, 0, 0, 0, 0, 0), GS_REG_PRIM); q++; // 3 = triangle, IIP = Gouraud
+    PACK_GIFTAG(q, GIF_SET_RGBAQ(r0, g0, b0, 0x80, 0x3F800000), GS_REG_RGBAQ); q++;
+    PACK_GIFTAG(q, GIF_SET_RGBAQ(r1, g1, b1, 0x80, 0x3F800000), GS_REG_RGBAQ); q++;
+    PACK_GIFTAG(q, GIF_SET_RGBAQ(r2, g2, b2, 0x80, 0x3F800000), GS_REG_RGBAQ); q++;
+    PACK_GIFTAG(q, GIF_SET_XYZ((int)((x0 + 2048.0f) * 16.0f), (int)((y0 + 2048.0f) * 16.0f), (int)z0), GS_REG_XYZ2); q++;
+    PACK_GIFTAG(q, GIF_SET_XYZ((int)((x1 + 2048.0f) * 16.0f), (int)((y1 + 2048.0f) * 16.0f), (int)z1), GS_REG_XYZ2); q++;
+    PACK_GIFTAG(q, GIF_SET_XYZ((int)((x2 + 2048.0f) * 16.0f), (int)((y2 + 2048.0f) * 16.0f), (int)z2), GS_REG_XYZ2); q++;
+    *pq = q;
+}
+
+// Flaches Dreieck ohne GS-Z (HUD/Himmel; TEST_1 regelt den Test).
+static void emitPacketTri(qword_t **pq, float x0, float y0, float x1, float y1,
+                          float x2, float y2, int r, int g, int b) {
+    emitPacketTriC(pq, x0, y0, x1, y1, x2, y2, 0, 0, 0, r, g, b, r, g, b, r, g, b);
+}
+
+static unsigned int floatBits(float f) {
+    union { float f; unsigned int u; } cv;
+    cv.f = f;
+    return cv.u;
+}
+
+// Texturwechsel im Paketstrom: TEX0 des Kontexts 0 per A+D setzen.
+static bool emitTex0Switch(qword_t **pq, int tex) {
+    if (*pq + 3 > gifPkt + kGifPktCap - 16) { pktDropped++; return false; }
+    qword_t *q = *pq;
+    // TEX0 setzen und danach Texturfluß auslösen (neue Bindung).
+    PACK_GIFTAG(q, GIF_SET_TAG(2, 1, 0, 0, 0, 1), GIF_REG_AD); q++;
+    PACK_GIFTAG(q, tex0Value[tex], GIF_REG_TEX0_1); q++;
+    PACK_GIFTAG(q, GS_SET_TEXFLUSH(0), GS_REG_TEXFLUSH); q++;
+    *pq = q;
+    return true;
+}
+
+// Dreieck mit echter Bildtextur (STQ: perspektivenkorrektes UV),
+// im REGLIST-Format des PS2SDK-Texturbeispiels (draw_prim_start/
+// draw_prim_end mit DRAW_STQ_REGLIST, rohe 64-Bit-Eckenwerte).
+static void emitPacketTriTex(qword_t **pq, const CpuTri *t) {
+    // Reserve: Start (3 Slots) + 9 Eckenwerte + Ende (2 Slots), mit
+    // 128-Bit-Ausrichtung grosszuegig auf 16 Slots gepolstert.
+    if (*pq + 16 > gifPkt + kGifPktCap - 16) { pktDropped++; return; }
+    prim_t prim;
+    prim.type = PRIM_TRIANGLE;
+    prim.shading = PRIM_SHADE_GOURAUD;
+    prim.mapping = DRAW_ENABLE;
+    prim.fogging = DRAW_DISABLE;
+    prim.blending = DRAW_DISABLE;
+    prim.antialiasing = DRAW_DISABLE;
+    prim.mapping_type = PRIM_MAP_ST;
+    prim.colorfix = PRIM_UNFIXED;
+    color_t color;
+    color.r = t->cv[0][0];
+    color.g = t->cv[0][1];
+    color.b = t->cv[0][2];
+    color.a = 0x80;
+    color.q = 1.0f;
+    u64 *dw = (u64 *)draw_prim_start(*pq, 0, &prim, &color);
+    for (int k = 0; k < 3; k++) {
+        *dw++ = GIF_SET_RGBAQ(t->cv[k][0], t->cv[k][1], t->cv[k][2], 0x80, floatBits(t->qv[k]));
+        *dw++ = GIF_SET_ST(floatBits(t->stv[k][0]), floatBits(t->stv[k][1]));
+        *dw++ = GIF_SET_XYZ((int)((t->sx[k] + 2048.0f) * 16.0f),
+                             (int)((t->sy[k] + 2048.0f) * 16.0f), (int)t->gv[k]);
+    }
+    if ((unsigned int)dw & 15u) *dw++ = 0;
+    *pq = draw_prim_end((qword_t *)dw, 3, DRAW_STQ_REGLIST);
+}
+
+// ---- echte Bildtexturen: verfahrensmaessig erzeugt, einmalig in
+// den GS-VRAM geladen (PS2SDK draw_texture_transfer, wie im
+// ps2sdk-Texturbeispiel). Kein Datei-Laden noetig; die Pixel liegen
+// als Daten im Programm und sind damit auf Disc/ELF identisch.
+static unsigned int texChain[256 * 256];
+static unsigned int texHash2(int x, int y, int seed) {
+    unsigned int h = (unsigned int)(x * 374761393 + y * 668265263 + seed * 2246822519);
+    h = (h ^ (h >> 13)) * 1274126177u;
+    return h ^ (h >> 16);
+}
+static int texClamp255(int v) { return v < 0 ? 0 : (v > 255 ? 255 : v); }
+static unsigned int texPack(int r, int g, int b) {
+    return 0xFF000000u | ((unsigned int)texClamp255(b) << 16) |
+           ((unsigned int)texClamp255(g) << 8) | (unsigned int)texClamp255(r);
+}
+static void genTexture(int id, unsigned int *px) {
+    // CC0-Texturen (IDs 0..6) expandiert uploadTextures direkt aus
+    // kCc0Pal/kCc0Idx; hier nur die verfahrensmaessige Schildtafel.
+    for (int y = 0; y < 256; y++) {
+        for (int x = 0; x < 256; x++) {
+            int r = 128, g = 128, b = 128;
+            unsigned int h = texHash2(x, y, id * 7 + 1);
+            int n = (int)(h % 21u) - 10;
+            if (id == TEX_STONE) {
+                int sx = x >> 6, sy = y >> 6;
+                int vary = (int)(texHash2(sx, sy, 91) % 29u) - 14;
+                if ((x & 63) < 3 || (y & 63) < 3) { r = 114; g = 108; b = 94; }
+                else { r = 178 + vary + n; g = 166 + vary + n; b = 140 + vary + n; }
+            } else if (id == TEX_PLASTER) {
+                int row = y >> 5;
+                int off = (row & 1) ? 32 : 0;
+                int bx = (x + off) & 63;
+                int col = (x + off) >> 6;
+                int v1 = (int)(texHash2(col, row, 57) % 25u) - 12;
+                if ((y & 31) < 3 || bx < 3) { r = 208; g = 198; b = 180; }
+                else { r = 174 + v1 + n; g = 106 + v1 / 2 + n; b = 86 + v1 / 2 + n; }
+            } else if (id == TEX_ASPHALT) {
+                int base = 64 + n * 2;
+                if ((h % 29u) == 0u) base += 55;
+                if ((h % 37u) == 0u) base -= 30;
+                r = base; g = base; b = base + 4;
+            } else if (id == TEX_WOOD) {
+                int row = y >> 5;
+                int v1 = (int)(texHash2(row, 3, 31) % 37u) - 18;
+                if ((y & 31) < 2) { r = 94; g = 68; b = 42; }
+                else {
+                    r = 152 + v1 + n; g = 110 + v1 + n; b = 72 + v1 / 2 + n;
+                    if ((((x + row * 17) & 63)) < 2) { r -= 16; g -= 12; b -= 8; }
+                }
+            } else if (id == TEX_ROOF) {
+                int row = y >> 5;
+                int off = (row & 1) ? 16 : 0;
+                int bx = (x + off) & 31;
+                int v1 = (int)(texHash2((x + off) >> 5, row, 77) % 31u) - 15;
+                if ((y & 31) >= 29 || bx < 2) { r = 104; g = 58; b = 48; }
+                else { r = 170 + v1 + n; g = 94 + v1 / 2 + n; b = 76 + v1 / 2 + n; }
+            } else if (id == TEX_SIGN) { // TEX_SIGN: helle Tafel, Bretterfugen
+                int row = y / 42;
+                int v1 = (int)(texHash2(row, 9, 43) % 17u) - 8;
+                if ((y % 42) < 2) { r = 150; g = 144; b = 130; }
+                else { r = 202 + v1 + n; g = 196 + v1 + n; b = 180 + v1 + n; }
+            }
+            px[y * 256 + x] = texPack(r, g, b);
+        }
+    }
+}
+
+static void gifWaitDone(void) {
+    volatile unsigned int *gifchcr = (volatile unsigned int *)0x1000a000;
+    for (long i = 0; i < 5000000L && (*gifchcr & (1u << 8)); i++) { }
+}
+
+static void uploadTextures(unsigned int fbAddrWords) {
+    for (int i = 0; i < TEX_COUNT; i++) {
+        if (i == TEX_WAND) { // Wandbild: 1024x256 aus kWandbildPx (Host-PNG)
+            texVramAddr[i] = graph_vram_allocate(1024, 256, GS_PSM_32, GRAPH_ALIGN_BLOCK);
+            tex0Value[i] = GIF_SET_TEX0(texVramAddr[i] >> 6, 16, GS_PSM_32,
+                                         draw_log2(1024), draw_log2(256), 1, 0,
+                                         0, 0, 0, 0, 0);
+            continue;
+        }
+        if (i == TEX_SIGN) { // verfahrensmaessige Tafel: 256x256
+            texVramAddr[i] = graph_vram_allocate(256, 256, GS_PSM_32, GRAPH_ALIGN_BLOCK);
+            tex0Value[i] = GIF_SET_TEX0(texVramAddr[i] >> 6, 4, GS_PSM_32,
+                                         draw_log2(256), draw_log2(256), 1, 0,
+                                         0, 0, 0, 0, 0);
+            continue;
+        }
+        // CC0-Bilder: 128x128 PSMCT32 (32 Pages = 64 KB je Textur).
+        texVramAddr[i] = graph_vram_allocate(128, 128, GS_PSM_32, GRAPH_ALIGN_BLOCK);
+        tex0Value[i] = GIF_SET_TEX0(texVramAddr[i] >> 6, 2, GS_PSM_32,
+                                     draw_log2(128), draw_log2(128), 1, 0,
+                                     0, 0, 0, 0, 0);
+    }
+    for (int i = 0; i < TEX_COUNT; i++) {
+        qword_t *q = gifPkt;
+        if (i == TEX_WAND) {
+            q = draw_texture_transfer(q, (void *)kWandbildPx, 1024, 256, GS_PSM_32,
+                                      texVramAddr[i], 1024);
+        } else if (i == TEX_SIGN) {
+            genTexture(i, texChain);
+            q = draw_texture_transfer(q, texChain, 256, 256, GS_PSM_32,
+                                      texVramAddr[i], 256);
+        } else {
+            // CC0-Palette + Indizes zu 32-Bit-Pixeln expandieren.
+            for (int p = 0; p < 128 * 128; p++) {
+                const unsigned char *c = kCc0Pal[i][kCc0Idx[i][p]];
+                texChain[p] = texPack(c[0], c[1], c[2]);
+            }
+            q = draw_texture_transfer(q, texChain, 128, 128, GS_PSM_32,
+                                      texVramAddr[i], 128);
+        }
+        q = draw_texture_flush(q);
+        FlushCache(0);
+        // Wie in den PS2SDK-Beispielen: Uebertragung als DMA-Kette.
+        dma_channel_send_chain(DMA_CHANNEL_GIF, gifPkt, (int)(q - gifPkt), 0, 0);
+        gifWaitDone();
+    }
+    // Abtastung + Wiederholung einmalig einstellen (Kontext 0).
+    lod_t lod;
+    lod.calculation = LOD_USE_K;
+    lod.max_level = 0;
+    lod.mag_filter = LOD_MAG_LINEAR;
+    lod.min_filter = LOD_MIN_LINEAR; // weiche Fernabtastung statt Naechster-Nachbar
+    lod.mipmap_select = 0;
+    lod.l = 0;
+    lod.k = 0;
+    texwrap_t wrap;
+    wrap.horizontal = WRAP_REPEAT;
+    wrap.vertical = WRAP_REPEAT;
+    wrap.minu = 0; wrap.maxu = 0; wrap.minv = 0; wrap.maxv = 0;
+    qword_t *q = gifPkt;
+    q = draw_texture_sampling(q, 0, &lod);
+    q = draw_texture_wrapping(q, 0, &wrap);
+    q = draw_finish(q);
+    FlushCache(0);
+    dma_channel_send_normal(DMA_CHANNEL_GIF, gifPkt, (int)(q - gifPkt), 0, 0);
+    gifWaitDone();
+    printf("textures ready n=%d fb=%u tex0=%u wand=%u z=%u\n", TEX_COUNT, fbAddrWords, texVramAddr[0], texVramAddr[TEX_WAND], zVramAddr);
+    printf("vram sizes fb=%d z=%d cc0=7x128 sign=256 wand=1024x256 (graph_vram_size)\n",
+           graph_vram_size(640, 448, GS_PSM_32, GRAPH_ALIGN_PAGE),
+           graph_vram_size(640, 448, GS_PSM_16, GRAPH_ALIGN_PAGE));
+    printf("wandbild ready tex=%d size=1024x256\n", TEX_WAND);
+    printf("cc0 textures ready n=%d gras=%d\n", TEX_COUNT, TEX_GRASS);
+    fflush(stdout);
+}
+
+static void initCpuGif(void) {
+    dma_channel_initialize(DMA_CHANNEL_GIF, NULL, 0);
+    dma_channel_fast_waits(DMA_CHANNEL_GIF);
+    *(volatile unsigned int *)0x10003010 = 0; // GIF_MODE: IMT off
+    // Mask all GS interrupts so the librw FINISH handler cannot
+    // ack the FINISH bit before our poll sees it.
+    *(volatile unsigned long long *)0x12001010 = ~0ULL; // GS_IMR: all masked
+    // Framebuffer zuerst ueber den VRAM-Allokator reservieren
+    // (wie im ps2sdk-Texturbeispiel), damit die Texturen dahinter
+    // liegen und nicht in den Framebuffer schreiben. Erster
+    // Allokator-Block ist die bisherige Adresse 0.
+    unsigned int fbAddr = graph_vram_allocate(640, 448, GS_PSM_32, GRAPH_ALIGN_PAGE);
+    // Echter 16-Bit-GS-Z-Puffer direkt hinter dem Farbpuffer.
+    // VRAM-Plan (4 MiB = 2048 Pages a 2048 B): FB 640x448x32 =
+    // 1.146.880 B = 560 Pages (einzel, kein Doppelpuffer), Z16 =
+    // 573.440 B = 280 Pages, 7 CC0-Texturen 128x128x32 = je 32
+    // Pages (224 gesamt), Schildtafel 256x256 = 128 Pages,
+    // Wandbild 1024x256 = 512 Pages; Summe 1704 Pages =
+    // 3.489.792 B < 4 MiB. Reihenfolge: FB, Z, dann Texturen.
+    zVramAddr = graph_vram_allocate(640, 448, GS_PSM_16, GRAPH_ALIGN_PAGE);
+    if (zVramAddr == 0) printf("WARN zbuffer alloc fehlgeschlagen, Z aus\n");
+    // Display config exactly like the working ps2sdk test:
+    // librw/compat programming leaves PCSX2 with "No Image".
+    graph_set_mode(GRAPH_MODE_INTERLACED, GRAPH_MODE_NTSC, GRAPH_MODE_FIELD, GRAPH_DISABLE);
+    graph_initialize(fbAddr, 640, 448, GS_PSM_32, 0, 0);
+    graph_enable_output();
+    // Drawing environment exactly like the ps2sdk graph sample:
+    // context 0, framebuffer + 16-Bit-Z-Puffer (TEST_1 je Frame).
+    framebuffer_t frame;
+    zbuffer_t z;
+    memset(&frame, 0, sizeof(frame));
+    memset(&z, 0, sizeof(z));
+    frame.width = 640;
+    frame.height = 448;
+    frame.psm = GS_PSM_32;
+    frame.address = fbAddr;
+    z.enable = zVramAddr != 0 ? 1 : 0;
+    z.method = ZTEST_METHOD_GREATER_EQUAL;
+    z.address = zVramAddr;
+    z.mask = 0;
+    z.zsm = GS_ZBUF_16;
+    qword_t *q = gifPkt;
+    q = draw_setup_environment(q, 0, &frame, &z);
+    q = draw_finish(q);
+    FlushCache(0);
+    dma_channel_send_normal(DMA_CHANNEL_GIF, gifPkt, (int)(q - gifPkt), 0, 0);
+    volatile unsigned int *gifchcr = (volatile unsigned int *)0x1000a000;
+    for (long i = 0; i < 5000000L && (*gifchcr & (1u << 8)); i++) { }
+    {
+        unsigned long long csr = 0;
+        long i;
+        for (i = 0; i < 3000000L; i++) {
+            csr = *(volatile unsigned long long *)0x12001000;
+            if (csr & 2ULL) break;
+        }
+        printf("setup FINISH poll i=%ld csr=%llx\n", i, csr);
+        fflush(stdout);
+        if (csr & 2ULL) *(volatile unsigned long long *)0x12001000 = 2ULL;
+    }
+    uploadTextures(fbAddr);
+    printf("cpu gif init done\n");
+    fflush(stdout);
+}
+
+// ---- screen-space HUD text (3x5 font, runs merged per row) -----
+static void glyphRows(char c, uint8 rows[5]) {
+    uint8 t[5] = {0, 0, 0, 0, 0};
+    if (c >= 'a' && c <= 'z') c = (char)(c - 32);
+    switch (c) {
+        case 'A': t[0]=2; t[1]=5; t[2]=7; t[3]=5; t[4]=5; break;
+        case 'B': t[0]=6; t[1]=5; t[2]=6; t[3]=5; t[4]=6; break;
+        case 'C': t[0]=3; t[1]=4; t[2]=4; t[3]=4; t[4]=3; break;
+        case 'D': t[0]=6; t[1]=5; t[2]=5; t[3]=5; t[4]=6; break;
+        case 'E': t[0]=7; t[1]=4; t[2]=6; t[3]=4; t[4]=7; break;
+        case 'F': t[0]=7; t[1]=4; t[2]=6; t[3]=4; t[4]=4; break;
+        case 'G': t[0]=3; t[1]=4; t[2]=5; t[3]=5; t[4]=3; break;
+        case 'H': t[0]=5; t[1]=5; t[2]=7; t[3]=5; t[4]=5; break;
+        case 'I': t[0]=7; t[1]=2; t[2]=2; t[3]=2; t[4]=7; break;
+        case 'J': t[0]=1; t[1]=1; t[2]=1; t[3]=5; t[4]=2; break;
+        case 'K': t[0]=5; t[1]=6; t[2]=4; t[3]=6; t[4]=5; break;
+        case 'L': t[0]=4; t[1]=4; t[2]=4; t[3]=4; t[4]=7; break;
+        case 'M': t[0]=7; t[1]=7; t[2]=5; t[3]=5; t[4]=5; break;
+        case 'N': t[0]=5; t[1]=7; t[2]=7; t[3]=5; t[4]=5; break;
+        case 'O': t[0]=2; t[1]=5; t[2]=5; t[3]=5; t[4]=2; break;
+        case 'P': t[0]=6; t[1]=5; t[2]=6; t[3]=4; t[4]=4; break;
+        case 'Q': t[0]=2; t[1]=5; t[2]=5; t[3]=6; t[4]=3; break;
+        case 'R': t[0]=6; t[1]=5; t[2]=6; t[3]=5; t[4]=5; break;
+        case 'S': t[0]=3; t[1]=4; t[2]=2; t[3]=1; t[4]=6; break;
+        case 'T': t[0]=7; t[1]=2; t[2]=2; t[3]=2; t[4]=2; break;
+        case 'U': t[0]=5; t[1]=5; t[2]=5; t[3]=5; t[4]=7; break;
+        case 'V': t[0]=5; t[1]=5; t[2]=5; t[3]=5; t[4]=2; break;
+        case 'W': t[0]=5; t[1]=5; t[2]=5; t[3]=7; t[4]=7; break;
+        case 'X': t[0]=5; t[1]=5; t[2]=2; t[3]=5; t[4]=5; break;
+        case 'Y': t[0]=5; t[1]=5; t[2]=2; t[3]=2; t[4]=2; break;
+        case 'Z': t[0]=7; t[1]=1; t[2]=2; t[3]=4; t[4]=7; break;
+        case '0': t[0]=7; t[1]=5; t[2]=5; t[3]=5; t[4]=7; break;
+        case '1': t[0]=2; t[1]=6; t[2]=2; t[3]=2; t[4]=7; break;
+        case '2': t[0]=6; t[1]=1; t[2]=2; t[3]=4; t[4]=7; break;
+        case '3': t[0]=6; t[1]=1; t[2]=2; t[3]=1; t[4]=6; break;
+        case '4': t[0]=5; t[1]=5; t[2]=7; t[3]=1; t[4]=1; break;
+        case '5': t[0]=7; t[1]=4; t[2]=6; t[3]=1; t[4]=6; break;
+        case '6': t[0]=3; t[1]=4; t[2]=6; t[3]=5; t[4]=2; break;
+        case '7': t[0]=7; t[1]=1; t[2]=2; t[3]=2; t[4]=2; break;
+        case '8': t[0]=2; t[1]=5; t[2]=2; t[3]=5; t[4]=2; break;
+        case '9': t[0]=2; t[1]=5; t[2]=3; t[3]=1; t[4]=6; break;
+        case '.': t[4]=2; break;
+        case ',': t[3]=2; t[4]=4; break;
+        case ':': t[1]=2; t[3]=2; break;
+        case '!': t[0]=2; t[1]=2; t[2]=2; t[4]=2; break;
+        case '?': t[0]=6; t[1]=1; t[2]=2; t[4]=2; break;
+        case '-': t[2]=7; break;
+        case '(': t[0]=1; t[1]=2; t[2]=2; t[3]=2; t[4]=1; break;
+        case ')': t[0]=4; t[1]=2; t[2]=2; t[3]=2; t[4]=4; break;
+        case '/': t[0]=1; t[1]=1; t[2]=2; t[3]=4; t[4]=4; break;
+        case '+': t[1]=2; t[2]=7; t[3]=2; break;
+        case '=': t[1]=7; t[3]=7; break;
+        case '%': t[0]=5; t[1]=1; t[2]=2; t[3]=4; t[4]=5; break;
+        case '>': t[0]=4; t[1]=2; t[2]=1; t[3]=2; t[4]=4; break;
+        case '<': t[0]=1; t[1]=2; t[2]=4; t[3]=2; t[4]=1; break;
+        case '\'': t[0]=2; t[1]=2; break;
+        default: break;
+    }
+    for (int i = 0; i < 5; i++) rows[i] = t[i];
+}
+// Glyphen fuer UTF-8-Codepunkte der Telefonzeile (3x5, Grossbuchstaben-Font):
+// A/O/U mit Punkten in Zeile 0, ß wie B (Grossschreibung des ß).
+static void glyphRowsCp(int cp, uint8 rows[5]) {
+    if (cp < 128) { glyphRows((char)cp, rows); return; }
+    uint8 t[5] = {0, 0, 0, 0, 0};
+    if (cp == 0xC4 || cp == 0xE4) { t[0]=5; t[1]=2; t[2]=7; t[3]=5; t[4]=5; }
+    else if (cp == 0xD6 || cp == 0xF6) { t[0]=5; t[1]=2; t[2]=5; t[3]=5; t[4]=2; }
+    else if (cp == 0xDC || cp == 0xFC) { t[0]=5; t[1]=5; t[2]=5; t[3]=7; t[4]=0; }
+    else if (cp == 0xDF) { t[0]=6; t[1]=5; t[2]=6; t[3]=5; t[4]=6; }
+    for (int i = 0; i < 5; i++) rows[i] = t[i];
+}
+
+static void emitScreenQuad(qword_t **pq, float x, float y, float w, float h,
+                           int r, int g, int b) {
+    emitPacketTri(pq, x, y, x + w, y, x, y + h, r, g, b);
+    emitPacketTri(pq, x + w, y, x + w, y + h, x, y + h, r, g, b);
+}
+
+static void drawHudText(qword_t **pq, float x, float y, const char *s,
+                        int scale, int r, int g, int b) {
+    float advance = (float)(4 * scale);
+    float cx = x;
+    for (int ci = 0; s[ci]; ci++) {
+        uint8 rows[5];
+        int cp, adv = 1;
+        unsigned char c0 = (unsigned char)s[ci];
+        if ((c0 & 0xE0) == 0xC0 && s[ci + 1]) {
+            cp = ((c0 & 31) << 6) | ((unsigned char)s[ci + 1] & 63); adv = 2;
+        } else cp = c0;
+        glyphRowsCp(cp, rows);
+        for (int row = 0; row < 5; row++) {
+            int col = 0;
+            while (col < 3) {
+                int bit = (rows[row] >> (2 - col)) & 1;
+                if (!bit) { col++; continue; }
+                int start = col;
+                while (col < 3 && ((rows[row] >> (2 - col)) & 1)) col++;
+                emitScreenQuad(pq, cx + (float)(start * scale),
+                               y + (float)(row * scale),
+                               (float)((col - start) * scale),
+                               (float)scale, r, g, b);
+            }
+        }
+        cx += advance;
+        ci += adv - 1;
+    }
+}
+
+static float hudTextWidth(const char *s, int scale) {
+    int len = 0; // Codepunkte zaehlen (UTF-8-Folgebytes auslassen)
+    for (int i = 0; s[i]; i++) if (((unsigned char)s[i] & 0xC0) != 0x80) len++;
+    if (len == 0) return 0.0f;
+    return (float)(len * 4 * scale - scale);
+}
+
+static void drawHud(qword_t **q) {
+    // Panelhoehe vorab: Meldungsbox sitzt dynamisch darunter (0 px Ueberlappung).
+    float panelH = 0.0f;
+    if (gameState == GS_PLAY) {
+        int pen0 = 0;
+        for (int i = 0; i < penaltyCount; i++) pen0 += penalties[i].amount;
+        int hl = 8 + residentCount();
+        if (complaintCount > 0) hl++;
+        if (pen0 > 0) hl++;
+        if (mustHireCaregiver) hl++;
+        if (hasBroom || hasGarlic) hl++;
+        if (synActive) hl++;
+        if (stockReinigung + stockEssen + stockWerkzeug + stockSprit > 0) hl++;
+        panelH = 10.0f + (float)hl * 14.0f;
+    }
+    float msgY = gameState == GS_PLAY ? 12.0f + panelH + 8.0f : 14.0f;
+    if (msgCount > 0 && (msgTtl > 0.0f || msgModal || msgSticky)) {
+        // Echte Pflichtdialoge (Steuer) bleiben mittig. Nicht-blockierende
+        // Banner und Hinweise stehen oben rechts (x=254..630, y=12), damit
+        // die Bildmitte beim Laufen frei bleibt.
+        bool banner = !msgModal;
+        float bw = banner ? 376.0f : 528.0f;
+        float bx = banner ? 254.0f : 320.0f - bw * 0.5f;
+        float by = banner ? 12.0f : msgY;
+        // Modale Meldung oder Beschwerde-Banner: Zusatzzeile mit Taste.
+        float bh = 20.0f + (float)msgCount * 19.0f
+                 + ((msgModal || msgSticky) ? 19.0f : 0.0f);
+        if (!banner && by + bh > 396.0f) by = 396.0f - bh;
+        emitScreenQuad(q, bx, by, bw, bh, 16, 20, 32);
+        emitScreenQuad(q, bx, by, bw, 5.0f, msgR, msgG, msgB);
+        if (msgModal || msgPulse) {
+            // Pulsierende Wartemarkierung: Rahmen und Tastenzeile
+            // wechseln im Sekundentakt hell/dunkel (modalAnimT laeuft
+            // in updateGame auch waehrend des Dialogs weiter).
+            // Steuerwarnung: Rahmen pulsiert, Tastenzeile bleibt den Modal-Texten vorbehalten.
+            bool bright = sinf(modalAnimT * 6.2831853f) > 0.0f;
+            int fr = bright ? msgR : msgR * 35 / 100;
+            int fg = bright ? msgG : msgG * 35 / 100;
+            int fb = bright ? msgB : msgB * 35 / 100;
+            float fw = bright ? 5.0f : 2.0f;
+            float fx = bx - fw, fy = by - fw;
+            emitScreenQuad(q, fx, fy, bw + fw * 2.0f, fw, fr, fg, fb);
+            emitScreenQuad(q, fx, fy + bh + fw, bw + fw * 2.0f, fw, fr, fg, fb);
+            emitScreenQuad(q, fx, fy, fw, bh + fw * 2.0f, fr, fg, fb);
+            emitScreenQuad(q, fx + bw + fw, fy, fw, bh + fw * 2.0f, fr, fg, fb);
+        }
+        for (int i = 0; i < msgCount; i++) {
+            // Banner: gross, wenn die Zeile in 376 px passt, sonst kleiner.
+            int tsc = 3;
+            if (banner && hudTextWidth(msgLines[i], 3) > 360.0f) tsc = 2;
+            float tw = hudTextWidth(msgLines[i], tsc);
+            float tx = banner ? bx + (bw - tw) * 0.5f : 320.0f - tw * 0.5f;
+            drawHudText(q, tx, by + 14.0f + (float)i * 19.0f,
+                        msgLines[i], tsc, msgR, msgG, msgB);
+        }
+        if (msgModal || msgSticky) {
+            const char *prompt = msgSticky
+                ? "KREUZ=ANTWORT VIERECK=ZAHLEN L1=BETREUER"
+                : "TASTE: KREUZ=WEITER L2=BETREUER";
+            bool bright = sinf(modalAnimT * 6.2831853f) > 0.0f;
+            float tw = hudTextWidth(prompt, 2);
+            float tx = banner ? bx + (bw - tw) * 0.5f : 320.0f - tw * 0.5f;
+            drawHudText(q, tx,
+                        by + 14.0f + (float)msgCount * 19.0f + 3.0f, prompt, 2,
+                        bright ? 255 : 170, bright ? 255 : 150,
+                        bright ? 255 : 140);
+        }
+    }
+    // Weekly tax panel, top-left: next audit, money/reputation,
+    // per-resident paper status, caregivers, open errors + fines.
+    if (gameState == GS_PLAY) {
+        int penSum = 0;
+        for (int i = 0; i < penaltyCount; i++) penSum += penalties[i].amount;
+        int lines = 8 + residentCount();   // Basis + Codes/Ziel/Mission/Upgrade
+        if (complaintCount > 0) lines++;
+        if (penSum > 0) lines++;
+        if (mustHireCaregiver) lines++;
+        if (hasBroom || hasGarlic) lines++;
+        if (synActive) lines++;
+        if (stockReinigung + stockEssen + stockWerkzeug + stockSprit > 0) lines++;
+        float pw = 234.0f;
+        float ph = 10.0f + (float)lines * 14.0f;
+        float px = 8.0f, py = 12.0f;
+        emitScreenQuad(q, px, py, pw, ph, 16, 20, 32);
+        float ly = py + 7.0f;
+        char tbuf[44];
+        int secs = (int)(weekTimeLeft + 0.999f);
+        if (secs < 0) secs = 0;
+        snprintf(tbuf, sizeof(tbuf), "STEUER W%d  %d:%02d",
+                 weekNumber, secs / 60, secs % 60);
+        bool soon = weekTimeLeft <= 15.0f;
+        drawHudText(q, px + 8.0f, ly, tbuf, 2,
+                    soon ? 255 : 240, soon ? 80 : 220, soon ? 60 : 255);
+        ly += 14.0f;
+        if (gainTtl > 0.0f)
+            snprintf(tbuf, sizeof(tbuf), "GELD %d +%d RUF %d", geld, gainShown, ruf);
+        else
+            snprintf(tbuf, sizeof(tbuf), "GELD %d RUF %d", geld, ruf);
+        drawHudText(q, px + 8.0f, ly, tbuf, 2,
+                    geld < 0 ? 255 : 240, geld < 0 ? 90 : 240,
+                    geld < 0 ? 60 : 255);
+        ly += 14.0f;
+        snprintf(tbuf, sizeof(tbuf), "TAG %d/6 %s", tagesCount,
+                 nearStation >= 0 && !tagesDone[nearStation]
+                     ? kTagesName[nearStation] : "");
+        drawHudText(q, px + 8.0f, ly, tbuf, 2, 120, 255, 140);
+        ly += 14.0f;
+        {   // Tagesstationen: offen = Code, erledigt = +Code
+            char *cp = tbuf;
+            cp += sprintf(cp, "TAG");
+            for (int si = 0; si < 6; si++)
+                cp += sprintf(cp, tagesDone[si] ? "+%s" : " %s", kTagesCode[si]);
+            drawHudText(q, px + 8.0f, ly, tbuf, 2, 120, 255, 140);
+            ly += 14.0f;
+        }
+        {   // Kompass zum naechsten Ziel (Name, Meter, Himmelsrichtung)
+            const char *dirs = "NOSW";
+            snprintf(tbuf, sizeof(tbuf), "ZIEL %s %dM %c",
+                     tgtName, tgtDist, dirs[tgtDir]);
+            drawHudText(q, px + 8.0f, ly, tbuf, 2, 255, 210, 90);
+            ly += 14.0f;
+        }
+        snprintf(tbuf, sizeof(tbuf), "MISSION %d/6", missionCount);
+        drawHudText(q, px + 8.0f, ly, tbuf, 2, 255, 210, 90);
+        ly += 14.0f;
+        for (int i = 0; i < numNpcs; i++) {
+            Npc *r = &npcs[i];
+            if (r->kind != NPC_RESIDENT) continue;
+            const char *st = r->paperStatus == PAPER_DONE ? "ERLEDIGT"
+                : (r->paperStatus == PAPER_FAULTY ? "FEHLER" : "OFFEN");
+            snprintf(tbuf, sizeof(tbuf), "%s %s %d%%", r->name, st,
+                     (int)r->paperProg);
+            int cr = 240, cg = 220, cb = 120;
+            if (paperChannelNpc == i) { cr = 120; cg = 220; cb = 255; }
+            else if (r->paperStatus == PAPER_DONE) { cr = 120; cg = 255; cb = 140; }
+            else if (r->paperStatus == PAPER_FAULTY) { cr = 255; cg = 90; cb = 80; }
+            drawHudText(q, px + 8.0f, ly, tbuf, 2, cr, cg, cb);
+            ly += 14.0f;
+        }
+        int hiredN = caregiverHiredCount();
+        int freeN = 0;
+        for (int i = 0; i < numNpcs; i++)
+            if (npcs[i].kind == NPC_CAREGIVER && npcs[i].hired
+                && npcs[i].assignedTo < 0) freeN++;
+        snprintf(tbuf, sizeof(tbuf), "BETREUER %d FREI %d", hiredN, freeN);
+        drawHudText(q, px + 8.0f, ly, tbuf, 2, 120, 230, 220);
+        ly += 14.0f;
+        if (complaintCount > 0) {
+            snprintf(tbuf, sizeof(tbuf), "FEHLER OFFEN %d", complaintCount);
+            drawHudText(q, px + 8.0f, ly, tbuf, 2, 255, 110, 80);
+            ly += 14.0f;
+        }
+        if (penSum > 0) {
+            snprintf(tbuf, sizeof(tbuf), "STRAFEN %d EUR START=ZAHL", penSum);
+            drawHudText(q, px + 8.0f, ly, tbuf, 2, 255, 190, 80);
+            ly += 14.0f;
+        }
+        if (mustHireCaregiver) {
+            bool blink = ((int)(weekTimeLeft * 2.0f) & 1) == 0;
+            drawHudText(q, px + 8.0f, ly, "PFLICHT: BETREUER L2", 2,
+                        blink ? 255 : 160, blink ? 80 : 60, 60);
+            ly += 14.0f;
+        }
+        if (hasBroom || hasGarlic) {
+            snprintf(tbuf, sizeof(tbuf), "BESEN %s KNOBLAUCH %s",
+                     hasBroom ? "JA" : "NEIN", hasGarlic ? "JA" : "NEIN");
+            drawHudText(q, px + 8.0f, ly, tbuf, 2, 190, 230, 170);
+            ly += 14.0f;
+        }
+        if (synActive) {
+            snprintf(tbuf, sizeof(tbuf), "SYNAGOGE %d %d%% SELECT",
+                     synInsideCount(), (int)synMaxScare());
+            bool blink = ((int)(weekTimeLeft * 2.0f) & 1) == 0;
+            drawHudText(q, px + 8.0f, ly, tbuf, 2,
+                        blink ? 255 : 200, blink ? 90 : 140, 70);
+            ly += 14.0f;
+        }
+        if (stockReinigung + stockEssen + stockWerkzeug + stockSprit > 0) {
+            snprintf(tbuf, sizeof(tbuf), "VORRAT R%d E%d W%d S%d",
+                     stockReinigung, stockEssen, stockWerkzeug, stockSprit);
+            drawHudText(q, px + 8.0f, ly, tbuf, 2, 170, 230, 190);
+            ly += 14.0f;
+        }
+        snprintf(tbuf, sizeof(tbuf), "UPGR B%d S%d A%d Q%d",
+                 upBettenLv, upTempoLv, upBotLv, upQualLv);
+        drawHudText(q, px + 8.0f, ly, tbuf, 2, 170, 230, 255);
+        ly += 14.0f;
+    }
+    // Kanal-Fortschrittsbalken (Station/Papiere), ueber der Hinweiszelle.
+    if (gameState == GS_PLAY && (tagesChannel >= 0 || paperChannelNpc >= 0)) {
+        float prog = tagesChannel >= 0 ? tagesProg
+                     : npcs[paperChannelNpc].paperProg / 100.0f;
+        if (prog < 0.0f) prog = 0.0f;
+        if (prog > 1.0f) prog = 1.0f;
+        float bw2 = 220.0f;
+        emitScreenQuad(q, 320.0f - bw2 * 0.5f, 398.0f, bw2, 10.0f, 16, 20, 32);
+        emitScreenQuad(q, 320.0f - bw2 * 0.5f, 398.0f, bw2 * prog, 10.0f,
+                       120, 255, 140);
+    }
+    if (aiming && playerHasWeapon) {
+        int cr = aimTargetIdx >= 0 ? 255 : 240;
+        int cg = aimTargetIdx >= 0 ? 60 : 240;
+        int cb = aimTargetIdx >= 0 ? 60 : 240;
+        emitScreenQuad(q, 308.0f, 223.0f, 24.0f, 2.0f, cr, cg, cb);
+        emitScreenQuad(q, 319.0f, 212.0f, 2.0f, 24.0f, cr, cg, cb);
+    }
+    // Weapon magazine state, bottom-right above the hint line. The
+    // emulator screenshot in the Dia-Show shows this state as well.
+    if (playerHasWeapon && gameState == GS_PLAY) {
+        char wbuf[24];
+        if (reloading) {
+            strcpy(wbuf, "LAEDT NACH");
+        } else {
+            snprintf(wbuf, sizeof(wbuf), "MUN %d/%d", playerAmmo, kMagSize);
+        }
+        float tw = hudTextWidth(wbuf, 2);
+        float bw = tw + 16.0f;
+        int wr = reloading || playerAmmo == 0 ? 255 : 120;
+        int wg = reloading ? 200 : (playerAmmo == 0 ? 60 : 255);
+        int wb = reloading ? 80 : (playerAmmo == 0 ? 60 : 140);
+        emitScreenQuad(q, 632.0f - bw, 392.0f, bw, 20.0f, 16, 20, 32);
+        drawHudText(q, 632.0f - bw + 8.0f, 397.0f, wbuf, 2, wr, wg, wb);
+    }
+    if (hintText[0] && gameState == GS_PLAY && !msgModal) {
+        float tw = hudTextWidth(hintText, 2);
+        float bw = tw + 16.0f;
+        emitScreenQuad(q, 320.0f - bw * 0.5f, 418.0f, bw, 20.0f,
+                       16, 20, 32);
+        drawHudText(q, 320.0f - tw * 0.5f, 423.0f, hintText, 2,
+                    240, 240, 240);
+    }
+}
+
+static void emitTest1(qword_t **pq, int zten, int ztst, int zmsk) {
+    if (*pq + 2 > gifPkt + kGifPktCap - 16) { pktDropped++; return; }
+    qword_t *q = *pq;
+    PACK_GIFTAG(q, GIF_SET_TAG(1, 1, 0, 0, 0, 1), GIF_REG_AD); q++;
+    // GS_SET_TEST kennt kein ZMSK (Bit 19); von Hand ergaenzt.
+    PACK_GIFTAG(q, GS_SET_TEST(0, 0, 0, 0, 0, 0, zten, ztst) | ((u64)(zmsk & 1) << 19), GS_REG_TEST_1); q++;
+    *pq = q;
+}
+
+// Bildschirmfuellendes Sprite: loescht Farbpuffer (Horizontfarbe)
+// und Z-Puffer (Z=0) in einem Schritt (TEST_1 = ALWAYS/ZMSK=0).
+static void emitClearSprite(qword_t **pq) {
+    if (*pq + 4 > gifPkt + kGifPktCap - 16) { pktDropped++; return; }
+    qword_t *q = *pq;
+    PACK_GIFTAG(q, GIF_SET_TAG(4, 1, 0, 0, 0, 1), GIF_REG_AD); q++;
+    PACK_GIFTAG(q, GIF_SET_PRIM(6, 0, 0, 0, 0, 0, 0, 0, 0), GS_REG_PRIM); q++; // 6 = sprite
+    PACK_GIFTAG(q, GIF_SET_RGBAQ(clearColor.red, clearColor.green, clearColor.blue, 0x80, 0x3F800000), GS_REG_RGBAQ); q++;
+    PACK_GIFTAG(q, GIF_SET_XYZ((int)((0.0f + 2048.0f) * 16.0f), (int)((0.0f + 2048.0f) * 16.0f), 0), GS_REG_XYZ2); q++;
+    PACK_GIFTAG(q, GIF_SET_XYZ((int)((640.0f + 2048.0f) * 16.0f), (int)((448.0f + 2048.0f) * 16.0f), 0), GS_REG_XYZ2); q++;
+    *pq = q;
+}
+
+// Tageslicht-Himmel: Farbverlauf Zenit -> Horizont in 32 Baendern,
+// Horizontlinie wandert mit der Blickneigung (viewPitch); Sonne
+// als Scheibe im Suedwesten. Laeuft bei abgeschaltetem Z-Test vor
+// der Szene; der Z-Puffer bleibt fuer die Geometrie unberuehrt.
+static void emitSky(qword_t **pq) {
+    float hy = 224.0f + kFocal * tanf(viewPitch);
+    const int bands = 32;
+    float bh = 448.0f / (float)bands;
+    for (int i = 0; i < bands; i++) {
+        float yb = ((float)i + 0.5f) * bh;
+        float t = hy > 1.0f ? yb / hy : 1.0f;
+        if (t < 0.0f) t = 0.0f;
+        if (t > 1.0f) t = 1.0f;
+        int r = (int)(76 + (kHorR - 76) * t);
+        int g = (int)(132 + (kHorG - 132) * t);
+        int b = (int)(194 + (kHorB - 194) * t);
+        emitScreenQuad(pq, 0.0f, (float)i * bh, 640.0f, bh + 0.5f, r, g, b);
+    }
+    // Sonne: Richtung Suedwest, 0,42 Hoehenanteil.
+    float sd[3] = {viewEye[0] - 0.45f * 180.0f, viewEye[1] - 0.80f * 180.0f,
+                   viewEye[2] + 0.42f * 180.0f};
+    float sv[3];
+    toView(sd, sv);
+    if (sv[2] > 5.0f) {
+        float sx = 320.0f + kFocal * sv[0] / sv[2];
+        float sy = 224.0f - kFocal * sv[1] / sv[2];
+        if (sx > -48.0f && sx < 688.0f && sy > -48.0f && sy < 496.0f) {
+            for (int pass = 0; pass < 2; pass++) {
+                float rad = pass == 0 ? 30.0f : 15.0f;
+                int cr = pass == 0 ? 238 : 255;
+                int cg = pass == 0 ? 233 : 244;
+                int cb = pass == 0 ? 196 : 198;
+                for (int k = 0; k < 8; k++) {
+                    float a0 = (float)k * 0.7853981f;
+                    float a1 = (float)(k + 1) * 0.7853981f;
+                    emitPacketTri(pq, sx, sy,
+                                  sx + cosf(a0) * rad, sy + sinf(a0) * rad,
+                                  sx + cosf(a1) * rad, sy + sinf(a1) * rad,
+                                  cr, cg, cb);
+                }
+            }
+        }
+    }
+}
 
 static void renderFrame() {
-    SetRenderState(CULLMODE, CULLNONE);
-    camera->clear(&clearColor, Camera::CLEARIMAGE | Camera::CLEARZ);
-    camera->beginUpdate();
-    for (int i = 0; i < numAtomics; i++) {
-        bool isPlayer = false;
-        for (int j = 0; j < numPlayerAtomics; j++)
-            if (allAtomics[i] == playerAtomics[j]) { isPlayer = true; break; }
-        if (!isPlayer) allAtomics[i]->render();
+    float cp = cosf(viewPitch);
+    float eyeZ = 1.62f + sinf(walkPhase) * 0.025f * swingAmp;
+    viewEye[0] = playerX; viewEye[1] = playerY; viewEye[2] = eyeZ;
+    float fx = cosf(playerYaw) * cp, fy = sinf(playerYaw) * cp, fz = sinf(viewPitch);
+    float fl = sqrtf(fx * fx + fy * fy + fz * fz);
+    if (fl < 1e-6f) { fx = 1; fy = 0; fz = 0; fl = 1; }
+    viewFwd[0] = fx / fl; viewFwd[1] = fy / fl; viewFwd[2] = fz / fl;
+    // right = fwd x worldUp(0,0,1) = (fy, -fx, 0), normalized
+    float rx = viewFwd[1], ry = -viewFwd[0], rz = 0.0f;
+    float rl = sqrtf(rx * rx + ry * ry);
+    if (rl < 1e-6f) { rx = 1; ry = 0; rl = 1; }
+    viewRight[0] = rx / rl; viewRight[1] = ry / rl; viewRight[2] = rz;
+    // up = right x fwd
+    viewUp[0] = viewRight[1] * viewFwd[2] - viewRight[2] * viewFwd[1];
+    viewUp[1] = viewRight[2] * viewFwd[0] - viewRight[0] * viewFwd[2];
+    viewUp[2] = viewRight[0] * viewFwd[1] - viewRight[1] * viewFwd[0];
+
+    numCpuTris = 0;
+    droppedCpuTris = 0;
+    pktDropped = 0;
+    // Figuren zuerst in den 6144er-Puffer: bei Ueberlauf fallen
+    // zuerst spaete Szenenflaechen weg, nicht die NPCs. Der
+    // Spieler-Block bleibt wie bisher unsichtbar (FP-Sicht).
+    if (playerCpuStart >= 0) {
+        for (int i = playerCpuStart + playerCpuCount; i < numCpuBoxes; i++)
+            if (cpuBoxVisible(&cpuBoxes[i])) emitCpuBox(&cpuBoxes[i]);
+        for (int i = 0; i < playerCpuStart; i++)
+            if (cpuBoxVisible(&cpuBoxes[i])) emitCpuBox(&cpuBoxes[i]);
+    } else {
+        for (int i = 0; i < numCpuBoxes; i++)
+            if (cpuBoxVisible(&cpuBoxes[i])) emitCpuBox(&cpuBoxes[i]);
     }
-    SetRenderState(SRCBLEND, BLENDONE);
-    SetRenderState(DESTBLEND, BLENDZERO);
-    SetRenderState(ZTESTENABLE, 1);
-    SetRenderState(ZWRITEENABLE, 1);
-    im3d::Transform(diagVerts, 3, nil,
-        im3d::VERTEXXYZ | im3d::VERTEXRGBA | im3d::ALLOPAQUE | im3d::NOCLIP);
-    im3d::RenderPrimitive(PRIMTYPETRILIST);
-    im3d::End();
-    camera->endUpdate();
-    camera->showRaster(0);
+    // HW-Z-Buffer: kein Painter-Sortieren mehr (der GS-Test
+    // sortiert je Bildpunkt); die Pufferreihenfolge ist egal.
+    qword_t *q = gifPkt;
+    emitTest1(&q, 1, 1, 0); // ZTE=1, ZTST=ALWAYS, ZMSK=0: Z loeschen
+    emitClearSprite(&q);
+    emitTest1(&q, 0, 0, 1); // Himmel ohne Z-Test/-Schreiben
+    emitSky(&q);
+    emitTest1(&q, 1, 2, 0); // Szene: ZTE=1, ZTST=GEQUAL, ZMSK=0
+    int curTex = -1;
+    for (int i = 0; i < numCpuTris; i++) {
+        const CpuTri *t = &cpuTris[i];
+        if (t->tex >= 0) {
+            if (t->tex != curTex) {
+                if (!emitTex0Switch(&q, t->tex)) continue;
+                curTex = t->tex;
+            }
+            emitPacketTriTex(&q, t);
+        } else {
+            emitPacketTriC(&q, t->sx[0], t->sy[0], t->sx[1], t->sy[1],
+                           t->sx[2], t->sy[2], t->gv[0], t->gv[1], t->gv[2],
+                           t->cv[0][0], t->cv[0][1], t->cv[0][2],
+                           t->cv[1][0], t->cv[1][1], t->cv[1][2],
+                           t->cv[2][0], t->cv[2][1], t->cv[2][2]);
+        }
+    }
+    emitTest1(&q, 0, 0, 1); // HUD ohne Z-Test/-Schreiben
+    drawHud(&q);
+    lastPktUsed = (int)(q - gifPkt);
+    q = draw_finish(q);
+    FlushCache(0);
+    dma_channel_send_normal(DMA_CHANNEL_GIF, gifPkt, (int)(q - gifPkt), 0, 0);
+    volatile unsigned int *gifchcr = (volatile unsigned int *)0x1000a000;
+    for (long i = 0; i < 5000000L && (*gifchcr & (1u << 8)); i++) { }
 }
 
 static bool attachPlugins() {
@@ -456,8 +5772,9 @@ AppEventHandler(sk::Event e, void *param)
         // PS2 EngineOpenParams is empty; resolution lives in the camera.
         globals.width = 640;
         globals.height = 512;
-        globals.windowtitle = "Asylheim RenderWare PS2 PoC";
+        globals.windowtitle = "Exkremente im Asylheim";
         printf("evt INITIALIZE\n");
+        engineInit();
         return EVENTPROCESSED;
     case PLUGINATTACH:
         printf("evt PLUGINATTACH\n");
@@ -468,6 +5785,7 @@ AppEventHandler(sk::Event e, void *param)
         printf("engine open ok\n");
         buildRoom();
         printf("librw PS2 test room ready, atomics=%d\n", numAtomics);
+        initCpuGif();
         return EVENTPROCESSED;
     case KEYDOWN:
         if (*(int*)param == KEY_ESC) globals.quit = true;
@@ -477,16 +5795,28 @@ AppEventHandler(sk::Event e, void *param)
         if (dt < 0.0f) dt = 0.0f;
         if (dt > 0.05f) dt = 0.05f;
         elapsedTime += dt;
+        {   // Zufall einmal aus der Frame-Uhr saeen (nicht je Boot gleich)
+            static bool srandDone = false;
+            static unsigned int frameSeed = 0;
+            frameSeed++;
+            if (!srandDone && elapsedTime > 0.25f) {
+                srandDone = true;
+                srand((unsigned int)(elapsedTime * 1000000.0f)
+                      ^ (frameSeed * 2654435761u) ^ 0x9e3779b9u);
+            }
+        }
         updateGame(dt, elapsedTime);
         renderFrame();
         static int dbgFrames = 0;
         if (dbgFrames < 5 || dbgFrames % 120 == 0)
-            printf("frame %d\n", dbgFrames);
+            printf("frame %d tris=%d dropped=%d boxes=%d pkt=%d pkdrop=%d\n", dbgFrames,
+                   numCpuTris, droppedCpuTris, numCpuBoxes, lastPktUsed, pktDropped);
         dbgFrames++;
         return EVENTPROCESSED;
     }
+    default:
+        return EVENTNOTPROCESSED;
     }
-    return EVENTNOTPROCESSED;
 }
 
 

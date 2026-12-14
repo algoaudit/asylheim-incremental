@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
   <meta name="theme-color" content="#23251f">
-  <title>Asylheim-Incremental — 3D</title>
+  <title>Exkremente im Asylheim — 3D</title>
   <link rel="stylesheet" href="./src/style.css">
   <script type="importmap">
     {
@@ -19,7 +19,7 @@
 
   <header id="topbar">
     <div class="titleblock">
-      <h1>Asylheim-Incremental</h1>
+      <h1>Exkremente im Asylheim</h1>
       <span id="saveStatus" role="status">Bereit</span>
     </div>
     <div class="resources" aria-label="Ressourcen">
@@ -28,6 +28,9 @@
       <span class="chip" id="resHygiene">Hygiene 0</span>
       <span class="chip" id="resResidents">Bewohner 0/2</span>
       <span class="chip" id="resHappy">Zufrieden 70%</span>
+      <span class="chip" id="resTax">Steuer 4:00 (W1)</span>
+      <span class="chip" id="resRuf">Ruf 70</span>
+      <span class="chip" id="resSkill">Skill 0</span>
       <button class="chip reset" id="resetBtn" type="button">Neustart</button>
     </div>
   </header>
@@ -39,6 +42,27 @@
 
   <div id="toastLog" aria-live="polite"></div>
 
+  <section id="taxPanel" aria-label="Steuer und Betreuung">
+    <div class="taxhead">
+      <b>Steuerwoche</b>
+      <span id="taxSummary">Prüfung …</span>
+    </div>
+    <div id="taxMustHire" hidden>Pflicht: Betreuer einstellen (Shop unten) und Papiere zuweisen!</div>
+    <div id="taxRows"></div>
+    <div id="complaintRows"></div>
+    <div id="penaltyRows"></div>
+  </section>
+
+  <section id="taxCard" hidden aria-live="assertive">
+    <span class="eventtag">Steuerprüfung</span>
+    <h2 id="taxTitle"></h2>
+    <p id="taxText"></p>
+    <div class="taxcardbtns">
+      <button id="taxCreditBtn" type="button" hidden>Betreuer auf Kredit einstellen</button>
+      <button id="taxOkBtn" type="button">Verstanden – neue Woche starten</button>
+    </div>
+  </section>
+
   <section id="eventCard" hidden aria-live="assertive">
     <div class="eventhead">
       <span class="eventtag">Side-Event</span>
@@ -48,6 +72,11 @@
     <p id="eventText"></p>
     <div id="eventTimerWrap"><div id="eventTimerBar"></div></div>
     <div id="eventChoices"></div>
+  </section>
+
+  <section id="skillPanel" aria-label="Skill-Bäume">
+    <div class="skillhead"><b>Skill-Bäume</b></div>
+    <div id="skillRows"></div>
   </section>
 
   <nav id="shop" aria-label="Upgrades"></nav>

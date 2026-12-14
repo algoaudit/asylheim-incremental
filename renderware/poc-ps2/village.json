@@ -1,0 +1,279 @@
+{
+  "hinweis": "Datenquelle der Dorfwelt Hesepe. Die PS2-ELF liest dieselben Werte als Tabelle aus village_data.h (von Hand synchron zu dieser Datei gehalten, kein Laufzeit-JSON auf der PS2). Neues Gebaeude = neue Zeile in beiden Dateien plus Einrichtungsfall in main_ps2.cpp. Koordinaten: x Ost, y Nord (Sued ist negativ), Meter im Spielmassstab (Weg Heim-Dorfzentrum verkuerzt, siehe QUELLEN_UND_LUECKEN_DORF_HESEPE.md).",
+  "strassen": [
+    {
+      "id": "torweg",
+      "name": "Weg Tor zum Dorfzentrum (Im-Rehhagen-Anteil)",
+      "x": 0,
+      "y": -27,
+      "w": 3.6,
+      "d": 10
+    },
+    {
+      "id": "hauptstrasse",
+      "name": "Ost-West-Strasse Dorfzentrum (Haupt-/Ostland-Anteil)",
+      "x": 0,
+      "y": -32,
+      "w": 76,
+      "d": 5
+    },
+    {
+      "id": "gehweg_nord",
+      "name": "Gehweg Nordseite",
+      "x": 0,
+      "y": -29.2,
+      "w": 76,
+      "d": 1.2
+    },
+    {
+      "id": "gehweg_sued",
+      "name": "Gehweg Suedseite",
+      "x": 0,
+      "y": -34.8,
+      "w": 76,
+      "d": 1.2
+    }
+  ],
+  "gebaeude": [
+    {
+      "id": "bank",
+      "typ": "bank",
+      "name": "Bankfiliale",
+      "x": -19,
+      "y": -40,
+      "w": 12,
+      "d": 7,
+      "tuer": "nord",
+      "farbe": [
+        205,
+        198,
+        178
+      ],
+      "ansprechperson": "BERATER",
+      "kaufpunkt": [
+        -19,
+        -40.7
+      ],
+      "person": [
+        -19,
+        -42.9
+      ]
+    },
+    {
+      "id": "baumarkt",
+      "typ": "baumarkt",
+      "name": "Baumarkt",
+      "x": -5.5,
+      "y": -40.5,
+      "w": 13,
+      "d": 8,
+      "tuer": "nord",
+      "farbe": [
+        196,
+        188,
+        168
+      ],
+      "ansprechperson": "VERKAEUFER",
+      "kaufpunkt": [
+        -2,
+        -41.8
+      ],
+      "person": [
+        -2,
+        -44.1
+      ]
+    },
+    {
+      "id": "markt",
+      "typ": "markt",
+      "name": "Nahversorger",
+      "x": 8,
+      "y": -40,
+      "w": 12,
+      "d": 7,
+      "tuer": "nord",
+      "farbe": [
+        210,
+        204,
+        186
+      ],
+      "ansprechperson": "KASSIERER",
+      "kaufpunkt": [
+        11,
+        -41.4
+      ],
+      "person": [
+        11,
+        -43.3
+      ]
+    },
+    {
+      "id": "tankstelle",
+      "typ": "tankstelle",
+      "name": "Tankstelle",
+      "x": 20,
+      "y": -25.1,
+      "w": 10,
+      "d": 6,
+      "tuer": "sued",
+      "farbe": [
+        215,
+        210,
+        196
+      ],
+      "ansprechperson": "TANKWART",
+      "kaufpunkt": [
+        20,
+        -25.2
+      ],
+      "person": [
+        20,
+        -23
+      ]
+    },
+    {
+      "id": "haus1",
+      "typ": "haus",
+      "name": "Wohnhaus",
+      "x": -30,
+      "y": -39.5,
+      "w": 8,
+      "d": 6,
+      "tuer": "nord",
+      "farbe": [
+        214,
+        196,
+        168
+      ],
+      "ansprechperson": "",
+      "kaufpunkt": [
+        0,
+        0
+      ],
+      "person": [
+        0,
+        0
+      ]
+    },
+    {
+      "id": "haus2",
+      "typ": "haus",
+      "name": "Wohnhaus",
+      "x": -12,
+      "y": -49,
+      "w": 8,
+      "d": 6,
+      "tuer": "nord",
+      "farbe": [
+        196,
+        186,
+        166
+      ],
+      "ansprechperson": "",
+      "kaufpunkt": [
+        0,
+        0
+      ],
+      "person": [
+        0,
+        0
+      ]
+    },
+    {
+      "id": "haus3",
+      "typ": "haus",
+      "name": "Wohnhaus",
+      "x": 4,
+      "y": -49,
+      "w": 8,
+      "d": 6,
+      "tuer": "nord",
+      "farbe": [
+        212,
+        198,
+        178
+      ],
+      "ansprechperson": "",
+      "kaufpunkt": [
+        0,
+        0
+      ],
+      "person": [
+        0,
+        0
+      ]
+    },
+    {
+      "id": "haus4",
+      "typ": "haus",
+      "name": "Wohnhaus",
+      "x": 18.5,
+      "y": -39.5,
+      "w": 7,
+      "d": 6,
+      "tuer": "nord",
+      "farbe": [
+        200,
+        190,
+        172
+      ],
+      "ansprechperson": "",
+      "kaufpunkt": [
+        0,
+        0
+      ],
+      "person": [
+        0,
+        0
+      ]
+    },
+    {
+      "id": "haus5",
+      "typ": "haus",
+      "name": "Wohnhaus",
+      "x": -24,
+      "y": -24.5,
+      "w": 8,
+      "d": 6,
+      "tuer": "sued",
+      "farbe": [
+        208,
+        194,
+        176
+      ],
+      "ansprechperson": "",
+      "kaufpunkt": [
+        0,
+        0
+      ],
+      "person": [
+        0,
+        0
+      ]
+    },
+    {
+      "id": "haus6",
+      "typ": "haus",
+      "name": "Wohnhaus",
+      "x": 28,
+      "y": -39.5,
+      "w": 8,
+      "d": 6,
+      "tuer": "nord",
+      "farbe": [
+        202,
+        192,
+        170
+      ],
+      "ansprechperson": "",
+      "kaufpunkt": [
+        0,
+        0
+      ],
+      "person": [
+        0,
+        0
+      ]
+    }
+  ]
+}

@@ -20,6 +20,35 @@ const NAMES = [
 const SKIN = [0xf2c79b, 0xe0ac69, 0xc68850, 0x8d5524, 0xffdbac];
 const SHIRT = [0xb23a2e, 0x2a9d8f, 0xe0a100, 0x3d5a80, 0x6a994e, 0xbc4749, 0x577590];
 
+const WEEK_SECONDS = 240;
+function taxFineForPaper(paper) {
+  if (paper === 'erledigt') return 0;
+  if (paper === 'fehlerhaft') return 10;
+  return 20;
+}
+function taxRufForPaper(paper) {
+  if (paper === 'erledigt') return 0;
+  if (paper === 'fehlerhaft') return -3;
+  return -6;
+}
+function hasSkill(id) {
+  return !!(S && S.skills && S.skills[id]);
+}
+function taxErrorChance() {
+  return hasSkill('p1') ? 0.2 : 0.3;
+}
+function makeTaxEntry(name) {
+  return {
+    name,
+    paper: Math.random() < taxErrorChance() ? 'fehlerhaft' : 'offen',
+    prog: 0,
+    caregiver: -1,
+    careWait: 0,
+    errIn: 18 + Math.random() * 20,
+    complaints: 0
+  };
+}
+
 function defaultState() {
   return {
     geld: 30,
@@ -34,7 +63,17 @@ function defaultState() {
     helperLvl: 0,
     robotLvl: 0,
     speedLvl: 0,
-    eventsDone: 0
+    eventsDone: 0,
+    ruf: 70,
+    careLvl: 0,
+    weekLeft: WEEK_SECONDS,
+    weekNum: 1,
+    mustHireCare: false,
+    penalties: [],
+    taxPapers: [],
+    activeComplaints: [],
+    skillPoints: 0,
+    skills: {}
   };
 }
 
@@ -49,9 +88,13 @@ function showSaveWarning() {
 }
 
 function loadState() {
+  let parsed = null;
   try {
     const raw = localStorage.getItem(SAVE_KEY);
-    if (raw) S = { ...defaultState(), ...JSON.parse(raw) };
+    if (raw) {
+      parsed = JSON.parse(raw);
+      S = { ...defaultState(), ...parsed };
+    }
   } catch {
     showSaveWarning();
   }
@@ -60,10 +103,31 @@ function loadState() {
   S.essen = Math.min(S.essen, S.maxEssen);
   S.hygiene = Math.min(S.hygiene, S.maxHygiene);
   S.zufrieden = Math.max(0, Math.min(100, S.zufrieden));
+  S.ruf = Math.max(0, Math.min(100, Math.round(S.ruf ?? 70)));
+  if (!Array.isArray(S.penalties)) S.penalties = [];
+  if (!Array.isArray(S.taxPapers)) S.taxPapers = [];
+  if (!S.skills || typeof S.skills !== 'object') S.skills = {};
+  S.skillPoints = Math.max(0, Math.floor(S.skillPoints || 0));
+  if (!Array.isArray(S.activeComplaints)) S.activeComplaints = [];
+  S.activeComplaints = S.activeComplaints
+    .filter((c) => c && typeof c.name === 'string')
+    .map((c) => ({ name: c.name, anzeige: !!c.anzeige }));
+  const hadComplaintsKey = !!parsed && Object.prototype.hasOwnProperty.call(parsed, 'activeComplaints');
+  if (!hadComplaintsKey && parsed) {
+    for (const p of S.taxPapers) {
+      const n = Math.max(0, Math.floor(p.complaints || 0));
+      for (let i = 0; i < n; i++) S.activeComplaints.push({ name: p.name, anzeige: i > 0 });
+    }
+  }
+  if (!(S.weekLeft > 0)) S.weekLeft = WEEK_SECONDS;
+  const taxParams = new URLSearchParams(window.location.search);
+  if (taxParams.has('taxAuditNow')) S.weekLeft = 3;
+  else if (taxParams.has('taxTest')) S.weekLeft = 6;
 }
 
 function saveState() {
   try {
+    try { S.activeComplaints = complaints.map((c) => ({ name: c.name, anzeige: !!c.anzeige })); } catch { /* Runtime noch nicht initialisiert */ }
     localStorage.setItem(SAVE_KEY, JSON.stringify(S));
     const el = $('saveStatus');
     if (el && !el.classList.contains('warn')) el.textContent = 'Gespeichert';
@@ -73,10 +137,11 @@ function saveState() {
 }
 
 const capacity = () => 2 + S.bedsUp;
-const foodInterval = () => Math.max(3, 12 / (1 + S.kitchenLvl * 0.7));
-const hygieneInterval = () => Math.max(3.5, 15 / (1 + S.showerLvl * 0.7));
-const playerSpeed = () => 5.4 * (1 + S.speedLvl * 0.12);
-const payoutForResident = () => Math.round((45 + S.settled * 6) * (0.8 + S.zufrieden / 200));
+const foodInterval = () => Math.max(3, 12 / (1 + S.kitchenLvl * 0.7) / (hasSkill('b1') ? 1.2 : 1) / (hasSkill('b3') ? 1.2 : 1));
+const hygieneInterval = () => Math.max(3.5, 15 / (1 + S.showerLvl * 0.7) / (hasSkill('b2') ? 1.2 : 1));
+const playerSpeed = () => 5.4 * (1 + S.speedLvl * 0.12) * (hasSkill('b4') ? 1.15 : 1);
+const rufFactor = () => 0.6 + (Math.max(0, Math.min(100, S.ruf ?? 70)) / 100) * 0.8;
+const payoutForResident = () => Math.round((45 + S.settled * 6) * (0.8 + S.zufrieden / 200) * rufFactor() * (hasSkill('w3') ? 1.15 : 1) * (hasSkill('w4') ? 1.1 : 1) * (hasSkill('b5') ? 1.2 : 1));
 const eur = (n) => `${Math.round(n).toLocaleString('de-DE')} €`;
 
 const UPGRADES = [
@@ -84,12 +149,98 @@ const UPGRADES = [
   { id: 'kitchenLvl', name: 'Küche verbessern', desc: 'Essen kommt schneller', base: 60, growth: 1.8, max: 6, apply: () => { S.maxEssen = 10 + S.kitchenLvl * 5; } },
   { id: 'showerLvl', name: 'Duschen verbessern', desc: 'Hygiene kommt schneller', base: 60, growth: 1.8, max: 6, apply: () => { S.maxHygiene = 10 + S.showerLvl * 5; } },
   { id: 'helperLvl', name: 'Helfer einstellen', desc: 'Erledigt Aufgaben automatisch', base: 150, growth: 2.0, max: 3, apply: () => syncAutomations() },
+  { id: 'careLvl', name: 'Betreuer einstellen', desc: 'Erledigt Steuerpapiere (Zuweisung im Steuer-Panel)', base: 90, growth: 1.8, max: 3, apply: () => syncCaregivers() },
   { id: 'robotLvl', name: 'Roboter kaufen', desc: 'Automatisiert Produktion stark', base: 450, growth: 2.2, max: 3, apply: () => syncAutomations() },
   { id: 'speedLvl', name: 'Schnelle Schuhe', desc: 'Du läufst schneller', base: 50, growth: 1.6, max: 5 }
 ];
 
 const upgradeCost = (u) => Math.ceil(u.base * Math.pow(u.growth, S[u.id]));
 loadState();
+
+// Skill-Baeume: 4 Zweige zu je 5 Stufen, Ketten plus Quer-Voraussetzungen.
+// Punkte gibt es fuer jeden aufgenommenen Bewohner und jedes geloeste Side-Event.
+const SKILL_BRANCHES = {
+  betrieb: 'Betrieb',
+  wohnen: 'Bewohner',
+  papiere: 'Papiere und Steuer',
+  alltag: 'Alltag und Events'
+};
+const SKILLS = [
+  { id: 'b1', branch: 'betrieb', name: 'Küchenroutine', desc: 'Essen entsteht 20 Prozent schneller.', cost: 1, need: [] },
+  { id: 'b2', branch: 'betrieb', name: 'Duschroutine', desc: 'Hygiene entsteht 20 Prozent schneller.', cost: 1, need: ['b1'] },
+  { id: 'b3', branch: 'betrieb', name: 'Doppelte Portionen', desc: 'Essen entsteht weitere 20 Prozent schneller.', cost: 2, need: ['b2', 'w1'] },
+  { id: 'b4', branch: 'betrieb', name: 'Leichte Schuhe', desc: 'Du läufst 15 Prozent schneller.', cost: 2, need: ['b3'] },
+  { id: 'b5', branch: 'betrieb', name: 'Roboter-Kern', desc: 'Aufnahme-Zahlung steigt um 20 Prozent.', cost: 3, need: ['b4', 'e3'] },
+  { id: 'w1', branch: 'wohnen', name: 'Warme Betten', desc: 'Aufgenommene Bewohner geben mehr Zufriedenheit.', cost: 1, need: [] },
+  { id: 'w2', branch: 'wohnen', name: 'Ruhige Nächte', desc: 'Schlechte Stimmung aus Events tut 25 Prozent weniger weh.', cost: 1, need: ['w1'] },
+  { id: 'w3', branch: 'wohnen', name: 'Mundpropaganda', desc: 'Aufnahme-Zahlung steigt um 15 Prozent.', cost: 2, need: ['w2'] },
+  { id: 'w4', branch: 'wohnen', name: 'Treue Bewohner', desc: 'Aufnahme-Zahlung steigt um weitere 10 Prozent.', cost: 2, need: ['w3', 'p2'] },
+  { id: 'w5', branch: 'wohnen', name: 'Service-Team', desc: 'Jeder aufgenommene Bewohner gibt einen weiteren Skill-Punkt.', cost: 3, need: ['w4'] },
+  { id: 'p1', branch: 'papiere', name: 'Sorgfalt', desc: 'Neue Papiere sind seltener fehlerhaft (20 statt 30 Prozent).', cost: 1, need: [] },
+  { id: 'p2', branch: 'papiere', name: 'Formular-Übung', desc: 'Papiere werden 25 Prozent schneller fertig.', cost: 1, need: ['p1'] },
+  { id: 'p3', branch: 'papiere', name: 'Prüfer-Runde', desc: 'Papier-Fehler und Beschwerden kommen 30 Prozent später.', cost: 2, need: ['p2', 'b2'] },
+  { id: 'p4', branch: 'papiere', name: 'Akten-Ordner', desc: 'Steuer-Bußen sind 20 Prozent niedriger.', cost: 2, need: ['p3'] },
+  { id: 'p5', branch: 'papiere', name: 'Steuer-Profi', desc: 'Ruf-Verlust bei der Steuerprüfung ist halbiert.', cost: 3, need: ['p4'] },
+  { id: 'e1', branch: 'alltag', name: 'Adlerauge', desc: 'Side-Events kommen seltener (15 Sekunden mehr Abstand).', cost: 1, need: [] },
+  { id: 'e2', branch: 'alltag', name: 'Ruhige Hand', desc: 'Jedes gelöste Side-Event gibt einen weiteren Skill-Punkt.', cost: 1, need: ['e1'] },
+  { id: 'e3', branch: 'alltag', name: 'Verhandlung', desc: 'Geld-Nachteile aus Events tun 25 Prozent weniger weh.', cost: 2, need: ['e2'] },
+  { id: 'e4', branch: 'alltag', name: 'Dienstplan', desc: 'Helfer und Roboter arbeiten 20 Prozent schneller.', cost: 2, need: ['e3', 'w3'] },
+  { id: 'e5', branch: 'alltag', name: 'Krisenstab', desc: 'Ignorierte Side-Events kosten nichts mehr.', cost: 3, need: ['e4'] }
+];
+const skillById = (id) => SKILLS.find((s) => s.id === id);
+function skillSignature() {
+  return `${S.skillPoints}#${Object.keys(S.skills || {}).sort().join(',')}`;
+}
+function buySkill(id) {
+  const sk = skillById(id);
+  if (!sk || hasSkill(id)) return;
+  const missing = sk.need.filter((n) => !hasSkill(n));
+  if (missing.length) {
+    toast(`Braucht zuerst: ${missing.map((n) => skillById(n).name).join(', ')}.`, 'bad');
+    return;
+  }
+  if ((S.skillPoints || 0) < sk.cost) {
+    toast(`Nicht genug Skill-Punkte für ${sk.name} (braucht ${sk.cost}).`, 'bad');
+    return;
+  }
+  S.skillPoints -= sk.cost;
+  S.skills[id] = true;
+  if (id === 'e4') syncAutomations();
+  toast(`${sk.name} gekauft.`, 'gold');
+  saveState();
+  updateHUD();
+}
+function renderSkills() {
+  const box = $('skillRows');
+  if (!box) return;
+  box.textContent = '';
+  const head = document.createElement('div');
+  head.className = 'skillhead';
+  head.textContent = `Skill-Punkte: ${S.skillPoints || 0} (Bewohner aufnehmen oder Events lösen)`;
+  box.appendChild(head);
+  for (const [branchId, branchName] of Object.entries(SKILL_BRANCHES)) {
+    const h = document.createElement('h3');
+    h.textContent = branchName;
+    box.appendChild(h);
+    for (const sk of SKILLS.filter((s) => s.branch === branchId)) {
+      const owned = hasSkill(sk.id);
+      const missing = sk.need.filter((n) => !hasSkill(n));
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = owned ? 'skill owned' : 'skill';
+      btn.disabled = owned || missing.length > 0 || (S.skillPoints || 0) < sk.cost;
+      const status = owned ? 'Gekauft'
+        : missing.length ? `Braucht: ${missing.map((n) => skillById(n).name).join(', ')}`
+        : `${sk.cost} Punkt${sk.cost > 1 ? 'e' : ''}`;
+      btn.innerHTML = '<b></b><span></span><span class="cost"></span>';
+      btn.querySelector('b').textContent = sk.name;
+      btn.querySelector('span').textContent = sk.desc;
+      btn.querySelector('.cost').textContent = status;
+      btn.addEventListener('click', () => buySkill(sk.id));
+      box.appendChild(btn);
+    }
+  }
+}
 
 const container = $('scene');
 let renderer = null;
@@ -467,6 +618,15 @@ let spawnTimer = 1.0;
 let helperActor = null;
 let robotActor = null;
 let channel = null;
+// Weekly tax audit runtime (mirrors the PS2 rules layer).
+let taxResidents = [];
+let paperChannel = null;
+let taxDialogOpen = false;
+const complaints = [];
+const caregiverActors = [];
+let taxOfficerActor = null;
+let taxPanelSig = '';
+let skillPanelSig = '';
 
 function stationSpotFor(stage, res) {
   if (stage.station === 'beds' && res) {
@@ -482,6 +642,8 @@ const elFood = $('resFood');
 const elHygiene = $('resHygiene');
 const elResidents = $('resResidents');
 const elHappy = $('resHappy');
+const elTax = $('resTax');
+const elRuf = $('resRuf');
 const elObjective = $('objectiveText');
 const elProgressWrap = $('progressWrap');
 const elProgressBar = $('progressBar');
@@ -512,19 +674,35 @@ function clampState() {
   S.essen = Math.max(0, Math.min(S.maxEssen || 10, Math.floor(S.essen)));
   S.hygiene = Math.max(0, Math.min(S.maxHygiene || 10, Math.floor(S.hygiene)));
   S.zufrieden = Math.max(0, Math.min(100, Math.round(S.zufrieden)));
+  S.ruf = Math.max(0, Math.min(100, Math.round(S.ruf ?? 70)));
 }
 
-function applyEffects(fx) {
-  if (!fx) return;
-  if (typeof fx.geld === 'number') S.geld += fx.geld;
+function applyEffects(origFx) {
+  if (!origFx) return 0;
+  const fx = { ...origFx };
+  let bookedCredit = 0;
+  if (hasSkill('w2') && typeof fx.zufrieden === 'number' && fx.zufrieden < 0) fx.zufrieden = Math.ceil(fx.zufrieden * 0.75);
+  if (hasSkill('e3') && typeof fx.geld === 'number' && fx.geld < 0) fx.geld = Math.ceil(fx.geld * 0.75);
+  if (typeof fx.geld === 'number') {
+    if (fx.geld < 0 && S.geld + fx.geld < 0) {
+      bookedCredit = -(S.geld + fx.geld);
+      if (!Array.isArray(S.penalties)) S.penalties = [];
+      S.penalties.push({ name: 'Event-Kredit', amount: bookedCredit, kind: 'kredit' });
+      S.geld = 0;
+    } else {
+      S.geld += fx.geld;
+    }
+  }
   if (typeof fx.essen === 'number') S.essen += fx.essen;
   if (typeof fx.hygiene === 'number') S.hygiene += fx.hygiene;
   if (typeof fx.zufrieden === 'number') S.zufrieden += fx.zufrieden;
   clampState();
+  return bookedCredit;
 }
 
 function restoreSettledPeople() {
   settledPeople.length = 0;
+  taxResidents = [];
   const count = Math.min(S.settled || 0, capacity());
   for (let i = 0; i < count; i++) {
     const p = makePerson(SHIRT[i % SHIRT.length], SKIN[i % SKIN.length]);
@@ -533,8 +711,35 @@ function restoreSettledPeople() {
     p.rotation.y = Math.PI;
     scene.add(p);
     settledPeople.push(p);
+    const saved = (S.taxPapers || [])[i];
+    const entry = saved && saved.name ? { ...makeTaxEntry(saved.name), ...saved } : makeTaxEntry(NAMES[i % NAMES.length]);
+    if (!['offen', 'fehlerhaft', 'erledigt'].includes(entry.paper)) entry.paper = 'offen';
+    entry.prog = Math.max(0, Math.min(100, entry.prog || 0));
+    entry.caregiver = -1;
+    entry.careWait = entry.careWait || 0;
+    entry.errIn = entry.errIn > 0 ? entry.errIn : 18 + Math.random() * 20;
+    entry.complaints = entry.complaints || 0;
+    taxResidents.push(entry);
   }
   S.settled = settledPeople.length;
+  S.taxPapers = taxResidents;
+}
+
+function restoreComplaints() {
+  complaints.length = 0;
+  const restoredPerEntry = new Map();
+  for (const saved of (S.activeComplaints || [])) {
+    if (!saved || typeof saved.name !== 'string') continue;
+    let entry = null;
+    for (const e of taxResidents) {
+      if (e.name !== saved.name) continue;
+      if ((e.complaints || 0) > (restoredPerEntry.get(e) || 0)) { entry = e; break; }
+    }
+    if (!entry) entry = taxResidents.find((e) => e.name === saved.name) || null;
+    if (!entry) continue;
+    complaints.push({ entry, name: entry.name, anzeige: !!saved.anzeige });
+    restoredPerEntry.set(entry, (restoredPerEntry.get(entry) || 0) + 1);
+  }
 }
 
 function currentObjective() {
@@ -561,15 +766,41 @@ function updateHUD() {
   setText(elHygiene, 'hygiene', `Hygiene ${S.hygiene}/${S.maxHygiene || 10}`);
   setText(elResidents, 'residents', `Bewohner ${settledPeople.length}/${capacity()}`);
   setText(elHappy, 'happy', `Zufrieden ${S.zufrieden}%`);
+  setText(elTax, 'tax', `Steuer ${fmtWeekSecs(S.weekLeft)} (W${S.weekNum})`);
+  const rufPct = Math.round((rufFactor() - 1) * 100);
+  setText(elRuf, 'ruf', `Ruf ${S.ruf} (${rufPct >= 0 ? '+' : ''}${rufPct}% Auszahlung)`);
+  elRuf.title = 'Ruf beeinflusst die Aufnahme-Auszahlung: Ruf 0 = −40 %, Ruf 50 = ±0 %, Ruf 100 = +40 %.';
+  const elSkill = $('resSkill');
+  if (elSkill) setText(elSkill, 'skill', `Skill ${S.skillPoints || 0}`);
   setText(elObjective, 'objective', stinkyObjective());
+  const taxSummaryEl = $('taxSummary');
+  if (taxSummaryEl) {
+    setText(taxSummaryEl, 'taxSummary',
+      `Nächste Prüfung in ${fmtWeekSecs(S.weekLeft)} · Woche ${S.weekNum} · Betreuer ${S.careLvl} · Fehler ${complaints.length} · Strafen ${S.penalties.length}`);
+  }
+  const sig = taxPanelSignature();
+  if (sig !== taxPanelSig) {
+    taxPanelSig = sig;
+    renderTaxPanel();
+  }
+  const ssig = skillSignature();
+  if (ssig !== skillPanelSig) {
+    skillPanelSig = ssig;
+    renderSkills();
+  }
 
-  elProgressWrap.hidden = !channel;
+  elProgressWrap.hidden = !(channel || paperChannel);
   if (channel) elProgressBar.style.width = `${Math.round((channel.progress / channel.duration) * 100)}%`;
+  else if (paperChannel) elProgressBar.style.width = `${Math.round(paperChannel.entry.prog)}%`;
 
   let label = 'Aktion';
   let hint = 'E / Tippen';
   let cls = '';
-  if (channel && channel.by === 'player') {
+  if (paperChannel) {
+    label = 'Papiere läuft …';
+    hint = `${paperChannel.entry.name} ${Math.round(paperChannel.entry.prog)}%`;
+    cls = 'waiting';
+  } else if (channel && channel.by === 'player') {
     label = 'Läuft …';
     hint = `${Math.round((channel.progress / channel.duration) * 100)}%`;
     cls = 'waiting';
@@ -580,6 +811,10 @@ function updateHUD() {
   } else if (typeof canPlayerAct === 'function' && canPlayerAct()) {
     label = 'Machen';
     hint = STAGES[resident.stageIdx].label;
+    cls = 'ready';
+  } else if (typeof nearestPaperEntry === 'function' && nearestPaperEntry()) {
+    label = 'Papiere machen';
+    hint = nearestPaperEntry().name;
     cls = 'ready';
   } else if (resident && resident.state === 'waiting') {
     label = 'Station';
@@ -656,9 +891,15 @@ function makePeopleStinky(n) {
 function stinkyObjective() {
   const base = currentObjective();
   const n = countStinky();
-  return n > 0
+  const taxPrefix = S.mustHireCare
+    ? 'Pflicht: Betreuer einstellen (Shop). '
+    : S.weekLeft <= 20
+      ? `Steuerprüfung in ${Math.ceil(S.weekLeft)}s – Papiere erledigen! `
+      : '';
+  const body = n > 0
     ? `Es stinkt! ${n} Bewohner an der Dusche mit dem Gartenschlauch abspritzen (E). ${base}`
     : base;
+  return taxPrefix + body;
 }
 
 function tryHoseClean() {
@@ -672,7 +913,7 @@ function tryHoseClean() {
   S.zufrieden += 2;
   S.hygiene += 1;
   toast('Mit dem Gartenschlauch abgespritzt. Er stinkt nicht mehr!', 'ok');
-  saveGame();
+  saveState();
   return true;
 }
 
@@ -702,9 +943,17 @@ function tryStartChannel(by, actor, silent = false) {
 }
 
 function playerInteract() {
+  if (paperChannel) {
+    paperChannel = null;
+    toast('Papierarbeit abgebrochen.', 'bad');
+    updateHUD();
+    return;
+  }
   if (channel) return;
   if (tryHoseClean()) return;
-  if (canPlayerAct()) tryStartChannel('player', player);
+  if (canPlayerAct()) { tryStartChannel('player', player); return; }
+  const entry = typeof nearestPaperEntry === 'function' ? nearestPaperEntry() : null;
+  if (entry) startPlayerPaperWork(entry);
 }
 
 function completeCurrentStage() {
@@ -736,10 +985,13 @@ function settleResident() {
   const pay = payoutForResident();
   S.geld += pay;
   S.residentsDone += 1;
-  S.zufrieden += 3;
+  S.skillPoints += 1 + (hasSkill('w5') ? 1 : 0);
+  S.zufrieden += 3 + (hasSkill('w1') ? 3 : 0);
   clampState();
   const done = resident;
   settledPeople.push(done.obj);
+  taxResidents.push(done.tax || makeTaxEntry(done.name));
+  S.taxPapers = taxResidents;
   S.settled = settledPeople.length;
   const slot = BED_SLOTS[Math.min(done.bedIndex, BED_SLOTS.length - 1)];
   settledMovers.push({ obj: done.obj, tx: slot[0], tz: slot[1] + 1.55 });
@@ -793,7 +1045,8 @@ function spawnResident() {
     tx: spot.x,
     tz: spot.z,
     bedIndex: settledPeople.length,
-    waitToasted: false
+    waitToasted: false,
+    tax: makeTaxEntry(name)
   };
   toast(`Ankunft: ${name} ist da. Bitte zur Anmeldung.`);
   updateHUD();
@@ -843,7 +1096,7 @@ function syncAutomations() {
       helperActor.position.set(9, FLOOR_Y, 3.1);
       scene.add(helperActor);
     }
-    automations.push({ kind: 'helper', obj: helperActor, hx: 9, hz: 3.1, speed: 3.2 + S.helperLvl * 0.35 });
+    automations.push({ kind: 'helper', obj: helperActor, hx: 9, hz: 3.1, speed: (3.2 + S.helperLvl * 0.35) * (hasSkill('e4') ? 1.2 : 1) });
   }
   if (S.robotLvl > 0) {
     if (!robotActor) {
@@ -851,7 +1104,7 @@ function syncAutomations() {
       robotActor.position.set(0, FLOOR_Y, -4.5);
       scene.add(robotActor);
     }
-    automations.push({ kind: 'robot', obj: robotActor, hx: 0, hz: -4.5, speed: 3.8 + S.robotLvl * 0.4 });
+    automations.push({ kind: 'robot', obj: robotActor, hx: 0, hz: -4.5, speed: (3.8 + S.robotLvl * 0.4) * (hasSkill('e4') ? 1.2 : 1) });
   }
 }
 
@@ -911,6 +1164,352 @@ function updateProduction(dt) {
     if (settledPeople.length > 0) S.geld += settledPeople.length * 2;
   }
 }
+// Weekly tax audit, caregivers and resident-error complaints (web mirror of PS2).
+function fmtWeekSecs(secs) {
+  const s = Math.max(0, Math.ceil(secs || 0));
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+}
+function allTaxEntries() {
+  const list = taxResidents.map((entry, i) => ({ entry, obj: settledPeople[i] || null, current: false }));
+  if (resident && resident.tax) list.push({ entry: resident.tax, obj: resident.obj, current: true });
+  return list;
+}
+function taxEntryMesh(entry) {
+  const i = taxResidents.indexOf(entry);
+  if (i >= 0) return settledPeople[i] || null;
+  if (resident && resident.tax === entry) return resident.obj;
+  return null;
+}
+function freeEntryCaregiver(entry) {
+  for (const a of caregiverActors) if (a.entry === entry) a.entry = null;
+  entry.caregiver = -1;
+}
+function completePaperEntry(entry, byLabel) {
+  if (entry.paper === 'erledigt') return;
+  entry.paper = 'erledigt';
+  entry.prog = 100;
+  freeEntryCaregiver(entry);
+  if (paperChannel && paperChannel.entry === entry) paperChannel = null;
+  toast(`Papiere fertig: ${entry.name} (${byLabel}).`, 'ok');
+  saveState();
+}
+function syncCaregivers() {
+  while (caregiverActors.length > S.careLvl) {
+    const a = caregiverActors.pop();
+    if (a.entry) freeEntryCaregiver(a.entry);
+    scene.remove(a.obj);
+  }
+  while (caregiverActors.length < S.careLvl) {
+    const i = caregiverActors.length;
+    const obj = makePerson(0x2a9d8f, SKIN[i % SKIN.length], 0xe07b24);
+    const hx = 6.8 + i * 1.1;
+    const hz = 5.6;
+    obj.position.set(hx, FLOOR_Y, hz);
+    scene.add(obj);
+    caregiverActors.push({ obj, entry: null, hx, hz });
+  }
+}
+function ensureTaxOfficer() {
+  if (taxOfficerActor) return taxOfficerActor;
+  taxOfficerActor = makePerson(0x343a52, SKIN[0], 0x14141c);
+  taxOfficerActor.position.set(STATIONS.desk.spotX, FLOOR_Y, STATIONS.desk.spotZ);
+  taxOfficerActor.visible = false;
+  scene.add(taxOfficerActor);
+  return taxOfficerActor;
+}
+function freeCaregiverActor() {
+  return caregiverActors.find((a) => !a.entry) || null;
+}
+function assignCaregiverToEntry(entry, actor = null) {
+  const a = actor || freeCaregiverActor();
+  if (!a || entry.paper === 'erledigt') return false;
+  if (S.geld < 5) {
+    toast('Geld fehlt für die Papierarbeit (5 €).', 'bad');
+    return false;
+  }
+  S.geld -= 5;
+  freeEntryCaregiver(entry);
+  a.entry = entry;
+  entry.caregiver = caregiverActors.indexOf(a);
+  toast(`Betreuer arbeitet für ${entry.name} (−5 €).`, 'ok');
+  saveState();
+  updateHUD();
+  return true;
+}
+function hireCaregiverCredit() {
+  const u = UPGRADES.find((x) => x.id === 'careLvl');
+  if (!u || S.careLvl >= u.max) {
+    toast('Maximum an Betreuern erreicht.', 'bad');
+    return false;
+  }
+  const cost = upgradeCost(u);
+  if (S.geld >= cost) {
+    S.geld -= cost;
+  } else {
+    S.penalties.push({ name: 'Betreuer-Kredit', amount: cost - S.geld, kind: 'kredit' });
+    S.geld = 0;
+    toast('Betreuer auf Kredit eingestellt. Die Differenz steht als Strafe offen.', 'bad');
+  }
+  S.careLvl += 1;
+  S.mustHireCare = false;
+  syncCaregivers();
+  saveState();
+  updateHUD();
+  return true;
+}
+function nearestPaperEntry() {
+  let best = null;
+  let bestDist = 2.6;
+  for (const { entry, obj } of allTaxEntries()) {
+    if (!obj || entry.paper === 'erledigt') continue;
+    const d = distTo(player, obj.position.x, obj.position.z);
+    if (d < bestDist) { bestDist = d; best = entry; }
+  }
+  return best;
+}
+function startPlayerPaperWork(entry) {
+  if (paperChannel || !entry || entry.paper === 'erledigt') return false;
+  const mesh = taxEntryMesh(entry);
+  if (!mesh || distTo(player, mesh.position.x, mesh.position.z) > 2.6) {
+    toast(`Geh näher zu ${entry.name}, um die Papiere selbst zu machen.`, 'bad');
+    return false;
+  }
+  paperChannel = { entry };
+  toast(`Du machst die Papiere für ${entry.name}. Du bist gebunden (E bricht ab).`);
+  updateHUD();
+  return true;
+}
+function addComplaintFor(entry) {
+  const anzeige = entry.complaints > 0;
+  complaints.push({ entry, name: entry.name, anzeige });
+  entry.complaints += 1;
+  toast(`Beschwerde für ${entry.name}: Sonderschutz, keine Betreuung. Antworte im Steuer-Panel.`, 'bad');
+  console.log(`[tax] complaint resident=${entry.name} anzeige=${anzeige ? 1 : 0}`);
+  saveState();
+}
+function answerComplaint(idx) {
+  const c = complaints[idx];
+  if (!c) return;
+  if (S.geld < 10) { toast('Geld fehlt für die Antwort (10 €). Zahle oder weise einen Betreuer zu.', 'bad'); return; }
+  S.geld -= 10;
+  S.ruf = Math.max(0, S.ruf - 2);
+  complaints.splice(idx, 1);
+  toast(`Antwort an ${c.name} gesendet (−10 €, Ruf −2).`, 'ok');
+  saveState();
+  updateHUD();
+}
+function payComplaint(idx) {
+  const c = complaints[idx];
+  if (!c) return;
+  const amount = c.anzeige ? 30 : 18;
+  if (S.geld < amount) { toast(`Geld fehlt für die Zahlung (${eur(amount)}).`, 'bad'); return; }
+  S.geld -= amount;
+  S.ruf = Math.max(0, S.ruf - 1);
+  complaints.splice(idx, 1);
+  toast(`${c.anzeige ? 'Anzeige' : 'Beschwerde'} für ${c.name} gezahlt (−${eur(amount)}).`, 'ok');
+  saveState();
+  updateHUD();
+}
+function assignComplaint(idx) {
+  const c = complaints[idx];
+  if (!c) return;
+  if (assignCaregiverToEntry(c.entry)) {
+    S.ruf = Math.max(0, S.ruf - 1);
+    complaints.splice(idx, 1);
+    toast(`Betreuer für ${c.name} zugewiesen. Beschwerde damit beantwortet.`, 'ok');
+    saveState();
+    updateHUD();
+  } else {
+    toast('Kein freier Betreuer. Stelle einen Betreuer ein (Shop unten).', 'bad');
+  }
+}
+function payPenalty(idx) {
+  const p = S.penalties[idx];
+  if (!p) return;
+  if (S.geld < p.amount) { toast(`Geld fehlt für die Strafe (${eur(p.amount)}).`, 'bad'); return; }
+  S.geld -= p.amount;
+  S.ruf = Math.min(100, S.ruf + 1);
+  S.penalties.splice(idx, 1);
+  toast(`Strafe für ${p.name} gezahlt (−${eur(p.amount)}).`, 'ok');
+  saveState();
+  updateHUD();
+}
+function issueNewWeekPapers() {
+  for (const { entry } of allTaxEntries()) {
+    freeEntryCaregiver(entry);
+    entry.prog = 0;
+    entry.paper = Math.random() < taxErrorChance() ? 'fehlerhaft' : 'offen';
+    entry.careWait = 0;
+    entry.errIn = 18 + Math.random() * 20;
+    entry.complaints = 0;
+  }
+  paperChannel = null;
+}
+function runTaxAudit() {
+  const entries = allTaxEntries();
+  let done = 0;
+  let offen = 0;
+  let fehler = 0;
+  let fine = 0;
+  let rufDelta = 0;
+  for (const { entry } of entries) {
+    const fRaw = taxFineForPaper(entry.paper);
+    const f = hasSkill('p4') && fRaw > 0 ? Math.ceil(fRaw * 0.8) : fRaw;
+    fine += f;
+    rufDelta += taxRufForPaper(entry.paper);
+    if (entry.paper === 'erledigt') done += 1;
+    else if (entry.paper === 'fehlerhaft') fehler += 1;
+    else offen += 1;
+    if (f > 0) S.penalties.push({ name: entry.name, amount: f, kind: entry.paper });
+  }
+  if (done > 0 && offen === 0 && fehler === 0) rufDelta = 2;
+  if (hasSkill('p5') && rufDelta < 0) rufDelta = Math.ceil(rufDelta * 0.5);
+  S.ruf = Math.max(0, Math.min(100, S.ruf + rufDelta));
+  S.mustHireCare = offen + fehler > 0 && S.careLvl === 0;
+  taxDialogOpen = true;
+  ensureTaxOfficer().visible = true;
+  $('taxTitle').textContent = `Steuerprüfung Woche ${S.weekNum}`;
+  $('taxText').textContent = `Der Steuerbeamte hat geprüft: ${done} erledigt, ${offen} offen, ${fehler} fehlerhaft. `
+    + `Buße ${eur(fine)} (als offene Strafen im Panel), Ruf ${rufDelta > 0 ? '+' : ''}${rufDelta}. `
+    + (S.mustHireCare ? 'Pflicht: Stelle danach einen Betreuer ein.' : fine > 0 ? 'Zahle die Strafen im Steuer-Panel.' : 'Alles erledigt, gut gemacht.');
+  $('taxCreditBtn').hidden = !S.mustHireCare;
+  $('taxCard').hidden = false;
+  console.log(`[tax] audit week=${S.weekNum} done=${done} offen=${offen} fehler=${fehler} busse=${fine} ruf_delta=${rufDelta} must_hire=${S.mustHireCare ? 1 : 0}`);
+  saveState();
+  updateHUD();
+}
+function confirmTaxAudit() {
+  $('taxCard').hidden = true;
+  taxDialogOpen = false;
+  if (taxOfficerActor) taxOfficerActor.visible = false;
+  issueNewWeekPapers();
+  S.weekLeft = WEEK_SECONDS;
+  S.weekNum += 1;
+  toast(`Neue Steuerwoche ${S.weekNum}: frische Papiere für alle Bewohner ausgegeben.`, 'gold');
+  saveState();
+  updateHUD();
+}
+function updateTaxSystems(dt) {
+  if (!taxDialogOpen) {
+    S.weekLeft -= dt;
+    if (S.weekLeft <= 0) {
+      S.weekLeft = 0;
+      runTaxAudit();
+    }
+  }
+  const officer = ensureTaxOfficer();
+  officer.visible = taxDialogOpen || S.weekLeft <= 20;
+  if (officer.visible) officer.rotation.y = Math.sin(elapsedGlobal * 0.4) * 0.3;
+  if (paperChannel) {
+    const e = paperChannel.entry;
+    if (e.paper === 'erledigt') paperChannel = null;
+    else {
+      e.prog += dt * 25 * (hasSkill('p2') ? 1.25 : 1);
+      if (e.prog >= 100) completePaperEntry(e, 'du selbst');
+    }
+  }
+  for (const { entry } of allTaxEntries()) {
+    if (entry.paper === 'erledigt') {
+      entry.careWait = Math.max(0, entry.careWait - dt * 2);
+      continue;
+    }
+    const hasCare = entry.caregiver >= 0 || (paperChannel && paperChannel.entry === entry);
+    entry.careWait = hasCare ? Math.max(0, entry.careWait - dt * 2) : entry.careWait + dt;
+    entry.errIn -= dt * (hasCare ? 0.15 : 1) * (hasSkill('p3') ? 0.7 : 1);
+    if (entry.errIn <= 0) {
+      if (!hasCare) {
+        addComplaintFor(entry);
+        entry.errIn = 24 + Math.random() * 18;
+      } else {
+        entry.errIn = 5;
+      }
+    }
+  }
+  for (const a of caregiverActors) {
+    let tx = a.hx;
+    let tz = a.hz;
+    if (a.entry) {
+      if (a.entry.paper === 'erledigt') {
+        freeEntryCaregiver(a.entry);
+      } else {
+        const mesh = taxEntryMesh(a.entry);
+        if (mesh) {
+          tx = mesh.position.x + 0.9;
+          tz = mesh.position.z;
+          const arrived = moveTowards(a.obj, tx, tz, dt, 3.4);
+          if (arrived) {
+            a.entry.prog += dt * 16 * (hasSkill('p2') ? 1.25 : 1);
+            if (a.entry.prog >= 100) completePaperEntry(a.entry, 'Betreuer');
+          }
+          continue;
+        }
+      }
+    }
+    moveTowards(a.obj, tx, tz, dt, 1.8);
+  }
+}
+function taxPanelSignature() {
+  const e = allTaxEntries().map(({ entry }) => `${entry.name}:${entry.paper}:${Math.round(entry.prog / 10)}:${entry.caregiver}`).join('|');
+  const c = complaints.map((x) => `${x.name}:${x.anzeige ? 1 : 0}`).join('|');
+  const p = S.penalties.map((x) => `${x.name}:${x.amount}`).join('|');
+  return `${e}#${c}#${p}#${S.mustHireCare ? 1 : 0}#${S.weekNum}`;
+}
+function taxButton(label, fn) {
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.textContent = label;
+  b.addEventListener('click', fn);
+  return b;
+}
+function renderTaxPanel() {
+  const rows = $('taxRows');
+  const crows = $('complaintRows');
+  const prows = $('penaltyRows');
+  if (!rows || !crows || !prows) return;
+  rows.innerHTML = '';
+  crows.innerHTML = '';
+  prows.innerHTML = '';
+  for (const { entry, current } of allTaxEntries()) {
+    const row = document.createElement('div');
+    row.className = 'taxrow';
+    row.dataset.paper = entry.paper;
+    const label = document.createElement('span');
+    const status = entry.paper === 'erledigt' ? 'erledigt' : entry.paper === 'fehlerhaft' ? 'fehlerhaft' : 'offen';
+    label.textContent = `${entry.name}${current ? ' (kommt)' : ''}: ${status} ${Math.round(entry.prog)}%${entry.caregiver >= 0 ? ' · Betreuer#' + (entry.caregiver + 1) : ''}`;
+    row.appendChild(label);
+    if (entry.paper !== 'erledigt') {
+      row.appendChild(taxButton('Papiere machen', () => startPlayerPaperWork(entry)));
+      if (entry.caregiver >= 0) {
+        row.appendChild(taxButton('Abziehen', () => { freeEntryCaregiver(entry); toast(`Betreuer von ${entry.name} abgezogen.`); saveState(); updateHUD(); }));
+      } else {
+        row.appendChild(taxButton('Betreuer zuweisen (5 €)', () => assignCaregiverToEntry(entry)));
+      }
+    }
+    rows.appendChild(row);
+  }
+  complaints.forEach((c, idx) => {
+    const row = document.createElement('div');
+    row.className = 'taxrow complaint';
+    const label = document.createElement('span');
+    label.textContent = `${c.anzeige ? 'Anzeige' : 'Beschwerde'}: ${c.name} (Sonderschutz)`;
+    row.appendChild(label);
+    row.appendChild(taxButton('Antworten 10 €', () => answerComplaint(idx)));
+    row.appendChild(taxButton(`Zahlen ${eur(c.anzeige ? 30 : 18)}`, () => payComplaint(idx)));
+    row.appendChild(taxButton('Betreuer zuweisen', () => assignComplaint(idx)));
+    crows.appendChild(row);
+  });
+  S.penalties.forEach((p, idx) => {
+    const row = document.createElement('div');
+    row.className = 'taxrow penalty';
+    const label = document.createElement('span');
+    label.textContent = `Strafe ${p.name}: ${eur(p.amount)}`;
+    row.appendChild(label);
+    row.appendChild(taxButton('Zahlen', () => payPenalty(idx)));
+    prows.appendChild(row);
+  });
+  $('taxMustHire').hidden = !S.mustHireCare;
+}
+
 // Shop
 const shopButtons = new Map();
 
@@ -957,9 +1556,107 @@ function tiltShelf(on) {
   workshopShelf.rotation.z = on ? 0.16 : 0;
 }
 
+// Erzeugte Side-Events: 24 Vorlagen x 10 Varianten x 10 Faelle = 2400
+// unterscheidbare Events mit fester Nummer. Die 5 handgeschriebenen
+// Events unten bleiben unveraendert und werden weiter gemischt.
+const GENERATED_EVENT_COUNT = 2400;
+const GEN_TEMPLATES = [
+  ['entrance', 'Paket blockiert den Eingang', 'Ein großes Paket steht mitten im Eingang und alle starren es an.'],
+  ['shower', 'Dusche tropft ohne Pause', 'Aus einer Dusche tropft es laut und dauerhaft auf den Boden.'],
+  ['kitchen', 'Topf kocht über', 'In der Küche läuft ein Topf über und der Herd piept.'],
+  ['beds', 'Bett wackelt gefährlich', 'Ein Bett steht schief und knarrt bei jeder Bewegung.'],
+  ['desk', 'Formularstapel wächst', 'Am Schalter stapeln sich Formulare schneller, als jemand schauen kann.'],
+  ['office', 'Beratung dauert zu lange', 'Die Beratung zieht sich und die Schlange wird länger.'],
+  ['police', 'Akte fehlt im Ordner', 'Im Polizeibüro fehlt eine Akte zwischen zwei Ordnern.'],
+  ['workshop', 'Werkzeug liegt herum', 'In der Werkstatt liegen Schrauben und Zangen auf dem Boden.'],
+  ['entrance', 'Laterne flackert', 'Die Lampe am Eingang flackert und geht immer wieder aus.'],
+  ['shower', 'Handtuch im Abfluss', 'Ein Handtuch steckt im Abfluss der Dusche.'],
+  ['kitchen', 'Salz fehlt im Lager', 'Das Salz fürs Kochen ist alle und niemand weiß, wo Ersatz ist.'],
+  ['beds', 'Kissen fehlt', 'Bei einem Bett fehlt das Kissen und der Bewohner steht ratlos da.'],
+  ['desk', 'Stempel ist leer', 'Der Stempel am Schalter druckt nur noch blass.'],
+  ['office', 'Stuhl im Weg', 'Ein Stuhl blockiert den Weg zum Beratungsdesk.'],
+  ['police', 'Telefon klingelt ohne Ende', 'Im Polizeibüro klingelt das Telefon und keiner geht ran.'],
+  ['workshop', 'Regalbrett rutscht', 'Ein Brett im Regal in der Werkstatt rutscht langsam nach unten.'],
+  ['entrance', 'Regenschirm-Tropfen', 'Nach dem Regen tropft es im Eingangsbereich auf den Boden.'],
+  ['shower', 'Spiegel ist beschlagen', 'Der Spiegel bei den Duschen ist komplett beschlagen.'],
+  ['kitchen', 'Löffel verschwunden', 'Die großen Löffel in der Küche sind nicht mehr auffindbar.'],
+  ['beds', 'Decke zu kurz', 'Eine Decke ist zu kurz und der Bewohner friert.'],
+  ['desk', 'Warteschlange kreuzt sich', 'Am Schalter stehen zwei Schlangen übereinander und niemand kennt sich aus.'],
+  ['office', 'Kugelschreiber alle', 'In der Beratung schreiben alle Stifte nicht mehr.'],
+  ['police', 'Kopierer klemmt', 'Der Kopierer im Polizeibüro zieht das Papier schief ein.'],
+  ['workshop', 'Fahrrad wackelt', 'Ein Fahrrad in der Werkstatt steht wackelig an der Wand.']
+];
+const GEN_DETAILS = [
+  'Die Sache ist klein, nervt aber jeden, der vorbeikommt.',
+  'Es ist schon das dritte Mal diese Woche.',
+  'Mehrere Leute haben sich schon beschwert.',
+  'Es riecht langsam streng und alle machen einen Bogen.',
+  'Der Stapel ist heute doppelt so hoch wie sonst.',
+  'Jemand hat schon versucht, es selbst zu richten. Geholfen hat es nicht.',
+  'Es wird schlimmer, wenn alle gleichzeitig da sind.',
+  'Ein Kind hat es entdeckt und gleich weitererzählt.',
+  'Die vorige Schicht hat es einfach liegen lassen.',
+  'Wenn jetzt keiner was tut, ist es morgen ein größeres Problem.'
+];
+function mulberry32(seed) {
+  let a = seed >>> 0;
+  return function next() {
+    a = (a + 0x6D2B79F5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+function generatedEvent(n) {
+  const idx = ((Math.floor(n) % GENERATED_EVENT_COUNT) + GENERATED_EVENT_COUNT) % GENERATED_EVENT_COUNT;
+  const [station, title, text] = GEN_TEMPLATES[idx % GEN_TEMPLATES.length];
+  const detail = GEN_DETAILS[Math.floor(idx / GEN_TEMPLATES.length) % GEN_DETAILS.length];
+  const fall = Math.floor(idx / (GEN_TEMPLATES.length * GEN_DETAILS.length)) + 1;
+  const rnd = mulberry32(idx * 2654435761 + 97);
+  const costA = 10 + Math.floor(rnd() * 36);
+  const sadB = 2 + Math.floor(rnd() * 7);
+  const costIgnore = 5 + Math.floor(rnd() * 26);
+  const sadIgnore = 3 + Math.floor(rnd() * 6);
+  return {
+    id: `gen-${idx}`,
+    title: `${title} (Fall ${fall})`,
+    text: `${text} ${detail}`,
+    station,
+    choices: [
+      {
+        label: 'Team schicken und Sache klären',
+        hint: `−${costA} €, dafür Ruhe`,
+        fx: { geld: -costA, zufrieden: 1 },
+        result: 'Team hat es geklärt. Kostet Geld, aber Ruhe ist wieder da.'
+      },
+      {
+        label: 'Selbst regeln',
+        hint: `0 €, Zufriedenheit −${sadB}`,
+        fx: { zufrieden: -sadB },
+        result: 'Du hast es selbst gerichtet. Alle anderen mussten warten.'
+      }
+    ],
+    ignore: {
+      fx: { geld: -costIgnore, zufrieden: -sadIgnore },
+      result: 'Liegen gelassen. Es wird teurer und alle meckern.'
+    }
+  };
+}
+function allEventCount() {
+  return EVENTS.length + GENERATED_EVENT_COUNT;
+}
+
 function triggerEvent() {
-  const candidates = EVENTS.filter((e) => e.id !== eventState.lastId);
-  const def = candidates[Math.floor(Math.random() * candidates.length)];
+  let def = null;
+  if (Math.random() < 0.45) {
+    let n = Math.floor(Math.random() * GENERATED_EVENT_COUNT);
+    def = generatedEvent(n);
+    if (def.id === eventState.lastId) def = generatedEvent(n + 1);
+  } else {
+    const candidates = EVENTS.filter((e) => e.id !== eventState.lastId);
+    def = candidates[Math.floor(Math.random() * candidates.length)];
+  }
   eventState.def = def;
   eventState.lastId = def.id;
   eventState.timeLeft = 25;
@@ -1001,13 +1698,23 @@ function resolveEvent(choiceIdx) {
     result = choice.result;
     if (choice.side) choice.side();
   }
-  applyEffects(fx);
-  S.eventsDone += 1;
+  const resolved = !(choiceIdx === null || choiceIdx === undefined);
+  if (!resolved && hasSkill('e5')) {
+    fx = { ...fx };
+    for (const k of ['geld', 'essen', 'hygiene', 'zufrieden']) {
+      if (typeof fx[k] === 'number' && fx[k] < 0) fx[k] = 0;
+    }
+  }
+  const bookedCredit = applyEffects(fx) || 0;
+  if (resolved) {
+    S.eventsDone += 1;
+    S.skillPoints = (S.skillPoints || 0) + 1 + (hasSkill('e2') ? 1 : 0);
+  }
   eventState.def = null;
-  eventState.nextAt = elapsedGlobal + 45 + Math.random() * 35;
+  eventState.nextAt = elapsedGlobal + 45 + Math.random() * 35 + (hasSkill('e1') ? 15 : 0);
   $('eventCard').hidden = true;
   eventMarker.visible = false;
-  toast(result, kind);
+  toast(bookedCredit > 0 ? `${result} Fehlende ${eur(bookedCredit)} stehen als offene Strafe im Steuer-Panel.` : result, kind);
   saveState();
   updateHUD();
 }
@@ -1281,6 +1988,12 @@ function resolveObstacles() {
 }
 
 function updatePlayer(dt) {
+  // Paper work binds the player: no walking, only looking around.
+  if (paperChannel) {
+    player.rotation.y = viewYaw;
+    animateActor(player, dt, false);
+    return;
+  }
   if (keys.has('ArrowLeft')) viewYaw += 2.3 * dt;
   if (keys.has('ArrowRight')) viewYaw -= 2.3 * dt;
   let fwd = 0;
@@ -1345,6 +2058,7 @@ function animate() {
   updateAutomations(dt);
   updateChannel(dt);
   updateProduction(dt);
+  updateTaxSystems(dt);
   updateEvents(dt);
   if (anyStinky()) {
     stinkAcc += dt * 0.5;
@@ -1372,9 +2086,51 @@ function animate() {
 }
 
 restoreSettledPeople();
+restoreComplaints();
 updateBeds();
 syncAutomations();
+syncCaregivers();
+ensureTaxOfficer();
+if (new URLSearchParams(window.location.search).has('taxAuditNow')) {
+  spawnResident();
+  S.weekLeft = 0;
+}
 buildShop();
+$('taxOkBtn').addEventListener('click', confirmTaxAudit);
+$('taxCreditBtn').addEventListener('click', () => {
+  if (hireCaregiverCredit()) confirmTaxAudit();
+});
+window.__asylTax = {
+  snapshot: () => ({
+    week: S.weekNum,
+    weekLeft: Math.round(S.weekLeft),
+    geld: S.geld,
+    ruf: S.ruf,
+    careLvl: S.careLvl,
+    mustHire: !!S.mustHireCare,
+    taxDialogOpen,
+    papers: allTaxEntries().map(({ entry, current }) => ({
+      name: entry.name, current, paper: entry.paper,
+      prog: Math.round(entry.prog), caregiver: entry.caregiver
+    })),
+    complaints: complaints.map((c) => ({ name: c.name, anzeige: c.anzeige })),
+    skillPoints: S.skillPoints || 0,
+    skills: SKILLS.filter((s) => hasSkill(s.id)).map((s) => s.id),
+    skillCount: SKILLS.length,
+    eventCount: allEventCount(),
+    generatedEventCount: GENERATED_EVENT_COUNT,
+    penalties: S.penalties.map((p) => ({ ...p }))
+  }),
+  accelerate: (secs = 2) => { S.weekLeft = secs; },
+  auditNow: () => { if (!taxDialogOpen) runTaxAudit(); },
+  fastSettle: () => {
+    if (!resident) return false;
+    if (!resident.tax) resident.tax = makeTaxEntry(resident.name);
+    settleResident();
+    return true;
+  },
+  giveMoney: (n) => { S.geld += n; updateHUD(); }
+};
 updateHUD();
 saveState();
 toast('Willkommen im Asylheim. Gleich kommt ein Bewohner am Eingang an.', 'gold');

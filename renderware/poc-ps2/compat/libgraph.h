@@ -107,7 +107,7 @@
 #define GS_CSR_FINISH_M (1UL << 1)
 #define GS_IMR_FINISHMSK_M (1UL << 8)
 #define GS_IMR_SIGMSK_M (1UL << 9)
-#define GIF_MODE R_EE_GIF_CTRL
+#define GIF_MODE R_EE_GIF_MODE
 #define VIF1_MARK R_EE_VIF1_MARK
 #define VIF1_FBRST R_EE_VIF1_FBRST
 

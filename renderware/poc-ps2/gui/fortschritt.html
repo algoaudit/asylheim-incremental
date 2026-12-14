@@ -1,0 +1,394 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Exkremente im Asylheim – Live-Dashboard (Emulator)</title>
+<link rel="stylesheet" href="fortschritt.css">
+<link rel="stylesheet" href="studio.css">
+</head>
+<body>
+<header>
+  <div class="kopfzeile">
+    <div>
+      <h1>Exkremente im Asylheim · Live-Dashboard</h1>
+      <p id="uhr"> … </p>
+    </div>
+    <a class="editorlink" href="./">Szenen-Editor öffnen</a>
+  </div>
+  <p class="gueltig">Dieser geschützte Link gilt nur, solange GUI, Tunnel und Emulator auf dem Host laufen
+    (Gasttunnel endet nach etwa 60 Minuten; danach neu starten mit <code>start-live.sh</code>).
+    Kein Desktop, keine Zugangsdaten im Bild. Nur Spielinhalte.
+    Die Ansicht bleibt stehen, bis du oben eine andere wählst – es gibt keinen automatischen Folienwechsel.
+    Nur das Live-Bild und die Daten aktualisieren sich im Platz.</p>
+</header>
+
+<nav class="auswahl" aria-label="Ansicht wählen">
+  <button type="button" data-tab="0" class="an">Start · Live &amp; Fortschritt</button>
+  <button type="button" data-tab="1">Aufgaben</button>
+  <button type="button" data-tab="2">Raumplan</button>
+  <button type="button" data-tab="3">Texturen &amp; Muster</button>
+  <button type="button" data-tab="4">Modelle, Figuren &amp; Dorf</button>
+  <button type="button" data-tab="5">Audio</button>
+  <button type="button" data-tab="6">Build, ISO &amp; Tests</button>
+  <button type="button" data-tab="7">Galerie &amp; Vergleich</button>
+  <button type="button" data-tab="8">Steuerung</button>
+  <button type="button" data-tab="9">Studio</button>
+</nav>
+
+<main id="stage">
+  <!-- Standardbild: Live-Emulator oben, darunter Fortschritt, Artefakte und System -->
+  <section class="tafel aktiv" data-titel="Start · Live &amp; Fortschritt">
+    <div class="titelzeile">
+      <h2>Emulator-Fenster (PS2-Version)</h2>
+      <span id="liveBadge" class="badge">…</span>
+      <span id="streamModus" class="badge modus">Einzelbild</span>
+    </div>
+    <figure class="hauptbild" id="liveStage">
+      <video id="liveVideo" controls playsinline muted style="display:none"></video>
+      <img id="emu" alt="Laufendes Emulator-Fenster mit der PS2-Version">
+      <span id="livePill" class="pill still">Bild wird geladen …</span>
+    </figure>
+    <div class="livesteuerung" aria-label="Live-Bild Steuerung">
+      <label for="emuIntervall">Einzelbild-Aktualisierung
+        <select id="emuIntervall">
+          <option value="500">Alle 0,5 s</option>
+          <option value="1000">Alle 1 s</option>
+          <option value="2000" selected>Alle 2 s</option>
+          <option value="0">Pause</option>
+        </select>
+      </label>
+      <button type="button" id="btnVollbild">Vollbild</button>
+      <button type="button" id="btnSnapshot">Snapshot herunterladen</button>
+      <span id="liveHinweis" class="klein"></span>
+    </div>
+    <p class="zeile" id="emuStand">Bild wird geladen …</p>
+
+    <div class="fortschritt-box" id="fortschrittBox">
+      <h3>Gesamtfortschritt des Spielprojekts</h3>
+      <p class="gross" id="fortschrittProzent">… %</p>
+      <div class="balken" role="img" aria-label="Fortschrittsbalken">
+        <div id="fortschrittBalken"></div>
+      </div>
+      <p id="fortschrittBasis" class="zeile">Berechnungsgrundlage wird geladen …</p>
+      <p id="fortschrittZaehler" class="zeile"></p>
+      <div id="fortschrittChips" class="chips"></div>
+      <p id="aktuellVorschau" class="zeile"></p>
+    </div>
+
+    <h3 class="zwischen">Download – neueste PS2-Fassung</h3>
+    <div id="downloadHub"></div>
+    <p class="zeile">Die ISO ist die bootfähige Disc-Datei für PCSX2
+      (Disc-Version). CHD, ELF und ZIP stehen als eigene Downloads bereit.
+      Prüfsumme (SHA-256) und Frische stehen auf jeder Karte.</p>
+
+    <h3 class="zwischen">Artefakte: ELF, ISO, CHD und ZIP</h3>
+    <p class="zeile">Ältere Disc-Dateien werden sichtbar gewarnt: ISO oder CHD müssen
+      nach einem neueren ELF-Build neu gebaut werden.</p>
+    <div id="artefaktKarten" class="karten"></div>
+
+    <h3 class="zwischen">Grafik-Host und VPS-System</h3>
+    <div id="systemKarten" class="karten"></div>
+
+    <h3 class="zwischen">Wichtigste Projektzahlen</h3>
+    <div id="kernzahlen" class="karten"></div>
+  </section>
+
+  <section class="tafel" data-titel="Aufgaben">
+    <h2>Aufgaben aus dem Auftragsstand</h2>
+    <p class="zeile" id="aufgabenStand">Aufgabenliste wird geladen …</p>
+    <div id="aufgabenChips" class="chips"></div>
+    <div class="filterbar">
+      <label for="aufgabenSuche">Suchen
+        <input id="aufgabenSuche" type="search" autocomplete="off"
+               placeholder="Titel oder Text …">
+      </label>
+      <div class="filterknöpfe" id="aufgabenFilter" role="group" aria-label="Nach Status filtern">
+        <button type="button" data-filter="alle" class="an">Alle</button>
+        <button type="button" data-filter="erledigt">Erledigt</button>
+        <button type="button" data-filter="laufend">Laufend</button>
+        <button type="button" data-filter="blockiert">Blockiert</button>
+        <button type="button" data-filter="nicht gestartet">Offen</button>
+      </div>
+      <span id="aufgabenZahl" class="klein"></span>
+    </div>
+    <div id="aufgabenListe" class="aufgaben"></div>
+    <h3 class="zwischen">Neueste Einträge im Arbeitsprotokoll</h3>
+    <div id="protokollListe" class="karten"></div>
+  </section>
+
+  <section class="tafel" data-titel="Raumplan">
+    <h2>Raumplan</h2>
+    <canvas id="plan" width="1000" height="580"></canvas>
+    <p class="zeile">Halle 28,4 × 16,4 m wie im Web-Spiel, mit Eingang, Anmeldung
+      und Warten als eigenen Zonen. Oben ist Norden. Kreuze = Stationen.
+      Plan bearbeiten: <a href="./">Szenen-Editor öffnen</a></p>
+  </section>
+
+  <section class="tafel" data-titel="Texturen &amp; Muster">
+    <h2>Texturen und Muster – alle vorhandenen Flächen</h2>
+    <p class="zeile">Jede Fläche aus der gespeicherten Szene (<code>scene.json</code>) mit Zone,
+      Muster, Farben und Verwendungsort. Nur belegte Ist-Werte, keine erfundenen Prozentwerte.</p>
+    <div id="musterUebersicht" class="karten"></div>
+    <h3 class="zwischen">Flächen im Einzelnen</h3>
+    <p class="zeile" id="szeneHinweis"></p>
+    <div id="texturen" class="karten"></div>
+  </section>
+
+  <section class="tafel" data-titel="Modelle, Figuren &amp; Dorf">
+    <h2>Modelle, Figuren und Dorfzone</h2>
+    <div id="modelleFiguren" class="karten"></div>
+    <h3 class="zwischen">Dorfzone Hesepe – Straßen</h3>
+    <div id="dorfStrassen" class="karten"></div>
+    <h3 class="zwischen">Dorfzone Hesepe – Gebäude</h3>
+    <p class="zeile">Werte aus <code>village.json</code>: Lage in Metern im Spielmaßstab,
+      Ost ist plus X, Nord ist plus Y.</p>
+    <div id="dorfGebaeude" class="karten"></div>
+    <p class="zeile">Die Web-Version bleibt unverändert funktionsfähig. Figuren und
+      Einrichtungen im Spiel selbst stehen im PS2-Bau; hier stehen nur die belegten
+      Daten aus Szene- und Projektdaten.</p>
+  </section>
+
+  <section class="tafel" data-titel="Audio">
+    <h2>Audio-Dateien aus audio_src</h2>
+    <p class="zeile">Alle Klänge aus dem Klang-Manifest mit Zweck, Dauer und vorhandener
+      WAV-Datei, dazu die umgewandelten Fassungen für die PS2.</p>
+    <div id="audioListe" class="karten"></div>
+    <h3 class="zwischen">Dateien im Ordner</h3>
+    <div id="audioDateien" class="karten"></div>
+  </section>
+
+  <section class="tafel" data-titel="Build, ISO &amp; Tests">
+    <h2>Build, ISO, CHD und Testergebnisse</h2>
+    <div id="stand" class="karten"></div>
+    <div id="buildHinweise" class="karten"></div>
+    <h3 class="zwischen">Testergebnisse aus dem Auftragsstand</h3>
+    <div id="tests" class="karten"></div>
+    <p class="zeile">Die Web-Version bleibt unverändert funktionsfähig.
+      Pakete werden hier nicht hochgeladen; der direkte Download der
+      gebauten Dateien (ISO, CHD, ELF, ZIP) steht in der Startansicht,
+      auf den Artefakt-Karten und im Studio bereit.
+      Screenshots der Galerie lassen sich einzeln ansehen und herunterladen.</p>
+  </section>
+
+  <section class="tafel" data-titel="Galerie &amp; Vergleich">
+    <h2>Screenshot-Galerie und Vorher/Nachher-Vergleich</h2>
+    <p class="zeile" id="galerieStand">Galerie wird geladen …</p>
+    <div class="vergleich" aria-label="Vorher Nachher Vergleich">
+      <figure>
+        <img id="vglAImg" alt="Vergleichsbild A">
+        <figcaption><strong>A</strong> <span id="vglAName">–</span></figcaption>
+      </figure>
+      <figure>
+        <img id="vglBImg" alt="Vergleichsbild B">
+        <figcaption><strong>B</strong> <span id="vglBName">–</span></figcaption>
+      </figure>
+    </div>
+    <p class="zeile">Unten mit <em>A</em> oder <em>B</em> ein Bild für den Vergleich wählen.
+      Ein Klick auf das Vorschaubild öffnet die große Ansicht.</p>
+    <div id="galerieGrid" class="galerie"></div>
+  </section>
+
+  <section class="tafel" data-titel="Steuerung">
+    <h2>PS2-Steuerung</h2>
+    <p class="zeile">So wird die PS2-Fassung auf dem Emulator gesteuert
+      (Belegung aus <code>main_ps2.cpp</code>). Der Szenen-Editor ändert nur die Flächenlage.</p>
+    <div class="padwrap">
+      <table class="padtabelle">
+        <thead><tr><th scope="col">Taste</th><th scope="col">Wirkung</th></tr></thead>
+        <tbody>
+          <tr><td>L-Stick (linker Stick)</td><td>Laufen: vor/zurück und seitwärts bewegen</td></tr>
+          <tr><td>R-Stick (rechter Stick)</td><td>Umschauen: X dreht die Sicht, Y neigt sie hoch und runter</td></tr>
+          <tr><td>Steuerkreuz ↑ ↓</td><td>Vor und zurück laufen</td></tr>
+          <tr><td>Steuerkreuz ← →</td><td>Sicht nach links und rechts drehen</td></tr>
+          <tr><td>✕ Kreuz</td><td>Meldung bestätigen; im Beschwerde-Dialog antworten, in der Steuerwoche bestätigen</td></tr>
+          <tr><td>◯ Kreis</td><td>Papiere am Bewohner bearbeiten oder abbrechen; im Beschwerde-Dialog Betreuer zuweisen</td></tr>
+          <tr><td>□ Quadrat</td><td>Müll wegräumen; Waffe am Beamten abnehmen (halten); Besen und Knoblauch aufnehmen; Eindringlinge vertreiben (halten); im Beschwerde-Dialog Strafe zahlen</td></tr>
+          <tr><td>△ Dreieck</td><td>Waffe nachladen</td></tr>
+          <tr><td>L1</td><td>Betreuer am Bewohner zuweisen oder abziehen; bei der Synagoge Security rufen</td></tr>
+          <tr><td>L2</td><td>Neuen Betreuer einstellen; im Beschwerde-Dialog neuen Betreuer holen</td></tr>
+          <tr><td>R1 (halten)</td><td>Zielen, wenn eine Waffe in der Hand ist</td></tr>
+          <tr><td>R2</td><td>Schussversuch mit Waffe; bei leerem Magazin nachladen</td></tr>
+          <tr><td>START</td><td>Offene Strafe zahlen</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="zeile">Szene und Muster bearbeiten:
+      <a href="./">Szenen-Editor öffnen</a> (Speichern schreibt
+      <code>scene.json</code> und <code>scene_tweaks.h</code>; danach neu bauen).</p>
+  </section>
+  <section class="tafel" data-titel="Studio – Welt, Regeln &amp; Bauen">
+    <h2>Studio – Welt-Editor, Spielregeln &amp; Bauen</h2>
+    <p class="zeile">Drei Werkzeuge an einem Ort: die Welt (Halle und Dorf Hesepe)
+      auf dem großen Plan ziehen und speichern, die Spielregeln aus
+      <code>scripts.lua</code> am Regler stellen und die PS2-Pakete per Knopfdruck
+      neu bauen. Die Auswahl bleibt stehen, bis du oben eine andere Ansicht wählst.</p>
+
+    <h3 class="zwischen">Welt- &amp; Szenen-Editor</h3>
+    <div class="filterknöpfe" id="studioModus" role="group" aria-label="Weltbereich wählen">
+      <button type="button" data-modus="halle" class="an">Halle (scene.json)</button>
+      <button type="button" data-modus="dorf">Dorf Hesepe (village.json)</button>
+      <button type="button" data-modus="gesamt">Gesamt-Welt</button>
+    </div>
+    <div class="livesteuerung" aria-label="Plan-Werkzeuge">
+      <button type="button" id="btnZoomOut">– Zoomen</button>
+      <button type="button" id="btnZoomIn">+ Zoomen</button>
+      <button type="button" id="btnFit">Ganz anzeigen</button>
+      <label for="chkSnap"><input id="chkSnap" type="checkbox" checked> Raster-Snap 0,5 m</label>
+      <button type="button" id="btnStudioReload">Neu laden</button>
+      <span id="studioZoom" class="klein"></span>
+    </div>
+    <div class="studio-grid">
+      <div>
+        <canvas id="studioCanvas" width="1200" height="640" tabindex="0"
+                aria-label="Weltplan: Bereich ziehen zum Verschieben, Ecke ziehen zum Ändern der Größe, freie Fläche ziehen zum Blättern"></canvas>
+        <p class="zeile">Ziehen: Element verschieben · Ecke unten rechts: Größe ·
+          leere Fläche oder Leertaste + Ziehen: Plan blättern · Mausrad oder
+          <code>+</code>/<code>−</code>: zoomen · Pfeiltasten oder WASD: gewähltes
+          Element bewegen (Schritt 0,5 m, mit Umschalttaste 0,1 m).
+          Rot umrandet = Überlappung. Speichern schreibt die JSON-Datei und den
+          passenden C-Header für den nächsten PS2-Build.</p>
+        <div id="studioWarnungen" class="warnungen"></div>
+      </div>
+      <aside class="inspektor" aria-label="Element-Inspektor">
+        <label for="inspAuswahl">Element
+          <select id="inspAuswahl"></select>
+        </label>
+        <h3 id="inspTitel">–</h3>
+        <label>Name <input id="inspName" type="text" maxlength="80"></label>
+        <div class="feldgrid">
+          <label>X (m) <input id="inspX" type="number" step="0.5"></label>
+          <label>Y (m) <input id="inspY" type="number" step="0.5"></label>
+          <label>Breite (m) <input id="inspW" type="number" step="0.5" min="0.5"></label>
+          <label>Tiefe (m) <input id="inspD" type="number" step="0.5" min="0.5"></label>
+        </div>
+        <div id="feldZone">
+          <div class="feldgrid">
+            <label>Dicke (m) <input id="inspH" type="number" step="0.01" min="0.02" max="1"></label>
+            <label>Höhe Z0 (m) <input id="inspZ0" type="number" step="0.05"></label>
+          </div>
+          <label for="inspPattern">Muster
+            <select id="inspPattern">
+              <option value="0">Einfach</option>
+              <option value="1">Karo</option>
+              <option value="2">Streifen</option>
+              <option value="3">Bretter</option>
+              <option value="4">Stein</option>
+              <option value="5">Rauten</option>
+            </select>
+          </label>
+          <div class="feldgrid farben">
+            <label>Farbe A <input id="inspFarbeA" type="color"></label>
+            <label>Farbe B <input id="inspFarbeB" type="color"></label>
+          </div>
+        </div>
+        <div id="feldGeb" style="display:none">
+          <div class="feldgrid farben">
+            <label>Wandfarbe <input id="inspFarbe" type="color"></label>
+          </div>
+          <label for="inspTyp">Typ
+            <select id="inspTyp">
+              <option value="bank">Bank</option>
+              <option value="baumarkt">Baumarkt</option>
+              <option value="markt">Nahversorger</option>
+              <option value="tankstelle">Tankstelle</option>
+              <option value="haus">Wohnhaus (Kulisse)</option>
+            </select>
+          </label>
+          <label for="inspTuer">Türwand
+            <select id="inspTuer">
+              <option value="nord">Nord</option>
+              <option value="sued">Süd</option>
+            </select>
+          </label>
+          <label for="inspPerson">Ansprechperson
+            <select id="inspPerson">
+              <option value="">keine (Kulisse)</option>
+              <option value="BERATER">Berater (Bank)</option>
+              <option value="VERKAEUFER">Verkäufer (Baumarkt)</option>
+              <option value="KASSIERER">Kassierer (Nahversorger)</option>
+              <option value="TANKWART">Tankwart (Tankstelle)</option>
+            </select>
+          </label>
+          <div class="feldgrid">
+            <label>Kaufpunkt X <input id="inspKx" type="number" step="0.5"></label>
+            <label>Kaufpunkt Y <input id="inspKy" type="number" step="0.5"></label>
+            <label>Person X <input id="inspPx" type="number" step="0.5"></label>
+            <label>Person Y <input id="inspPy" type="number" step="0.5"></label>
+          </div>
+        </div>
+        <label for="inspTextur">CC0-Textur (Vorschau aus textures-cc0/)
+          <select id="inspTextur">
+            <option value="">Keine – Flächenmuster und Farbe wie bisher</option>
+          </select>
+        </label>
+        <img id="inspTexturBild" alt="Textur-Vorschau" style="display:none">
+        <div id="texKacheln" class="texkacheln" aria-label="CC0-Texturen"></div>
+        <p class="klein" id="inspArt"></p>
+        <div class="speichernzeile">
+          <button type="button" id="btnSaveHalle">Halle speichern</button>
+          <button type="button" id="btnSaveDorf">Dorf speichern</button>
+        </div>
+        <p class="klein">„Neu laden“ verwirft ungespeicherte Änderungen.
+          Speichern sichert die alten Dateien automatisch nach
+          <code>/tmp/gui-studio-backups/</code> (Dorf und Regeln).</p>
+        <p class="zeile" id="studioStatus"></p>
+      </aside>
+    </div>
+
+    <h3 class="zwischen">Spielregeln aus scripts.lua</h3>
+    <p class="zeile">Jeder Regler schreibt einen Wert in die CFG-Tabelle von
+      <code>scripts.lua</code> (Wochenlänge, Geld, Preise, Belohnungen).
+      Die Missionstitel stehen darunter. Gespeichert wird erst mit dem
+      Knopf unten – die Presets füllen nur die Felder.</p>
+    <div class="filterknöpfe" role="group" aria-label="Regel-Presets">
+      <button type="button" class="presetknopf" data-preset="ausgewogen">Ausgewogen</button>
+      <button type="button" class="presetknopf" data-preset="schnelltest">Schnelltest</button>
+      <button type="button" class="presetknopf" data-preset="hardcore">Hardcore</button>
+    </div>
+    <div id="luaKategorien"></div>
+    <div id="luaMargen" class="karten"></div>
+    <h3 class="zwischen">Missionen</h3>
+    <div id="luaMissionen"></div>
+    <div class="livesteuerung">
+      <button type="button" id="btnLuaSave">Regeln speichern</button>
+      <label for="chkLuaQuelle"><input id="chkLuaQuelle" type="checkbox"> Lua-Quelltext-Vorschau</label>
+      <span id="luaStatus" class="klein"></span>
+    </div>
+    <pre id="luaQuelle" class="luaquelle" style="display:none"></pre>
+
+    <h3 class="zwischen">Bauen &amp; Paketieren</h3>
+    <p class="zeile">Fester Ablauf ohne freie Eingabe: <strong>Alles bauen</strong> =
+      <code>build.sh</code> → <code>make_iso.sh</code> → <code>make_chd.sh</code>,
+      <strong>Nur ISO + CHD</strong> = <code>make_iso.sh</code> → <code>make_chd.sh</code>.
+      Läuft bereits ein Build, meldet der Server „409“ und startet keinen zweiten.
+      Danach aktualisieren sich die Download-Karten in der Startansicht von selbst.</p>
+    <div class="livesteuerung">
+      <button type="button" id="btnBuildAll">Alles bauen (ELF + ISO + CHD)</button>
+      <button type="button" id="btnBuildIso">Nur ISO + CHD bauen</button>
+      <span id="buildStatusText" class="klein">Noch kein Build in dieser Sitzung.</span>
+    </div>
+    <pre id="buildLog" class="buildlog">Noch kein Build gelaufen.</pre>
+    <div id="studioDownloads" class="karten"></div>
+  </section>
+</main>
+
+<footer>
+  <span id="titel">Start · Live &amp; Fortschritt</span> · Auswahl bleibt stehen, bis du oben eine andere Ansicht wählst.
+  Dashboard-Daten werden alle 15 Sekunden frisch gelesen, nur im Platz aktualisiert.
+</footer>
+
+<dialog id="lichtbox" aria-label="Screenshot groß ansehen">
+  <button type="button" id="btnLbClose">Schließen</button>
+  <img id="lbImg" alt="Screenshot in Großansicht">
+  <p id="lbTitel" class="lb-titel"></p>
+  <p id="lbMeta" class="zeile"></p>
+  <p class="zeile"><a id="lbDownload" href="#" download>Dieses Bild herunterladen</a></p>
+</dialog>
+
+<script src="hls.min.js"></script>
+<script src="fortschritt.js"></script>
+<script src="studio.js"></script>
+</body>
+</html>
+

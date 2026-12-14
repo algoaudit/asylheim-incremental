@@ -1,0 +1,80 @@
+/* Studio-Ansicht: Download-Hub, Welt-Editor, Regel-Bausteine, Build-Panel.
+   Gleiche Farbwelt wie fortschritt.css. */
+.dlbtn { display: inline-block; margin-top: 10px; background: #232a23; color: #ece7d9;
+  border: 1px solid #45503f; border-radius: 6px; padding: 8px 14px; font-size: 14px;
+  font-weight: 600; text-decoration: none; }
+.dlbtn:hover { border-color: #d9a441; }
+.dlbtn.gross { background: #d9a441; color: #191510; border-color: #d9a441;
+  font-size: 16px; padding: 11px 20px; }
+.dlhub-karte { max-width: none; border-color: #d9a441; background: #211e14; }
+.dlhub-karte .wert { font-size: 26px; }
+.dlneben { margin-top: 12px; }
+.sha code { color: #d9c98a; font-family: ui-monospace, Consolas, monospace; font-size: 12px; }
+
+.studio-grid { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 16px;
+  align-items: start; margin-top: 12px; }
+#studioCanvas { width: 100%; height: auto; display: block; background: #20291f;
+  border: 1px solid #3c4636; border-radius: 8px; cursor: grab; touch-action: none; }
+#studioCanvas:active { cursor: grabbing; }
+#studioCanvas:focus-visible { outline: 2px solid #d9a441; outline-offset: 2px; }
+.warnungen { margin-top: 10px; display: flex; flex-direction: column; gap: 6px; }
+.warnung { background: #3a1d1d; border: 1px solid #8c3535; color: #f6d9d9;
+  border-radius: 6px; padding: 9px 12px; font-size: 14px; line-height: 1.5; }
+.warnung.ok { background: #1a1f1a; border-color: #333d30; color: #b9c4ae; }
+
+.inspektor { background: #1a1f1a; border: 1px solid #333d30; border-radius: 8px;
+  padding: 14px 16px; display: flex; flex-direction: column; gap: 10px; }
+.inspektor h3 { margin: 2px 0 0; font-size: 18px; color: #ece7d9; }
+.inspektor label { font-size: 14px; color: #b9c4ae; display: flex; flex-direction: column; gap: 4px; }
+.inspektor input[type="number"], .inspektor input[type="text"], .inspektor select {
+  background: #101312; color: #ece7d9; border: 1px solid #45503f; border-radius: 6px;
+  padding: 7px 8px; font-size: 14px; width: 100%; }
+.inspektor input[type="color"] { width: 100%; height: 34px; background: #101312;
+  border: 1px solid #45503f; border-radius: 6px; padding: 2px; }
+.feldgrid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+#feldZone, #feldGeb { display: flex; flex-direction: column; gap: 10px; }
+#inspTexturBild { width: 100%; height: auto; border: 1px solid #45503f; border-radius: 6px; }
+.texkacheln { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.texkachel { margin: 0; background: #101312; border: 1px solid #333d30; border-radius: 6px;
+  overflow: hidden; cursor: pointer; padding: 0; text-align: left; color: #b9c4ae; }
+.texkachel img { display: block; width: 100%; height: 58px; object-fit: cover; background: #000; }
+.texkachel figcaption { padding: 5px 6px; font-size: 11px; line-height: 1.35; overflow-wrap: anywhere; }
+.texkachel.an { border-color: #d9a441; outline: 1px solid #d9a441; }
+.speichernzeile { display: flex; gap: 8px; flex-wrap: wrap; }
+.speichernzeile button, .presetknopf {
+  background: #232a23; color: #ece7d9; border: 1px solid #45503f; border-radius: 6px;
+  padding: 9px 14px; font-size: 14px; cursor: pointer; }
+.speichernzeile button:hover, .presetknopf:hover { border-color: #d9a441; }
+#btnSaveHalle, #btnSaveDorf, #btnLuaSave, #btnBuildAll { background: #d9a441; color: #191510;
+  border-color: #d9a441; font-weight: 600; }
+
+.luabaustein { border: 1px solid #333d30; border-radius: 10px; padding: 14px 16px; margin-top: 14px; }
+.luabaustein.steuer { background: #1a1f1a; border-top: 4px solid #d9a441; }
+.luabaustein.handel { background: #16201c; border-top: 4px solid #4da3b5; }
+.luabaustein.synagoge { background: #1d1a24; border-top: 4px solid #9a7fd4; }
+.luabaustein h3 { margin: 0 0 4px; font-size: 18px; }
+.luazeile { display: grid; grid-template-columns: minmax(180px, 1.2fr) 1fr 110px; gap: 10px;
+  align-items: center; padding: 8px 0; border-top: 1px solid rgba(255,255,255,.06); }
+.luazeile .luakey { font-size: 13px; color: #93a48a; font-family: ui-monospace, Consolas, monospace; }
+.luazeile label { font-size: 15px; color: #ece7d9; }
+.luazeile input[type="range"] { width: 100%; accent-color: #d9a441; }
+.luazeile input[type="number"] { background: #101312; color: #ece7d9; border: 1px solid #45503f;
+  border-radius: 6px; padding: 7px 8px; font-size: 14px; width: 100%; }
+.luazeile input[type="checkbox"] { width: 22px; height: 22px; accent-color: #d9a441; }
+#luaMargen { margin-top: 14px; }
+#luaMargen .marge-gewinn { color: #9fd48a; font-weight: 600; }
+#luaMargen .marge-verlust { color: #e08a7a; font-weight: 600; }
+.missionzeile { display: grid; grid-template-columns: 170px 1fr; gap: 10px; align-items: center;
+  padding: 7px 0; border-top: 1px solid rgba(255,255,255,.06); }
+.missionzeile input[type="text"] { background: #101312; color: #ece7d9; border: 1px solid #45503f;
+  border-radius: 6px; padding: 8px 10px; font-size: 14px; width: 100%; }
+.luaquelle, .buildlog { background: #0c0f0c; border: 1px solid #333d30; border-radius: 8px;
+  padding: 12px 14px; font-family: ui-monospace, Consolas, monospace; font-size: 12.5px;
+  line-height: 1.5; overflow: auto; max-height: 420px; white-space: pre; color: #cfd8c2; }
+.buildlog { max-height: 380px; min-height: 90px; }
+
+@media (max-width: 900px) {
+  .studio-grid { grid-template-columns: 1fr; }
+  .luazeile { grid-template-columns: 1fr; gap: 4px; }
+  .missionzeile { grid-template-columns: 1fr; }
+}

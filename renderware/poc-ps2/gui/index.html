@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Exkremente im Asylheim – RenderWare-Werkzeug</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <h1>Exkremente im Asylheim · RenderWare-Werkzeug</h1>
+  <p id="status">Lade Szene …</p>
+  <p><a href="fortschritt.html">Beobachtungsansicht (Emulator-Hauptbild, Auswahl von Hand)</a></p>
+</header>
+<main>
+  <section class="plan-wrap">
+    <canvas id="plan" width="760" height="500"></canvas>
+    <p class="hint">Plan: oben = Norden (PS2). Klick = Element wählen. Ziehen oder
+      <b>WASD</b> / Pfeiltasten = bewegen (Shift = großer Schritt).
+      Kreuze = Stationen aus dem Web-Spiel (<code>src/main.js</code>), nur Anzeige.</p>
+  </section>
+  <aside>
+    <div id="elements" class="elements"></div>
+    <h2 id="selName">–</h2>
+    <div class="grid">
+      <label>Position X <input id="inX" type="number" step="0.1"></label>
+      <label>Position Y <input id="inY" type="number" step="0.1"></label>
+      <label>Breite <input id="inW" type="range" min="0.5" max="40" step="0.1"><span id="vW"></span></label>
+      <label>Tiefe <input id="inD" type="range" min="0.5" max="40" step="0.1"><span id="vD"></span></label>
+      <label>Dicke <input id="inH" type="range" min="0.02" max="1" step="0.01"><span id="vH"></span></label>
+    </div>
+    <h3>Textur / Material</h3>
+    <div class="tex">
+      <canvas id="preview" width="120" height="120"></canvas>
+      <div>
+        <label>Muster
+          <select id="inPattern">
+            <option value="0">Einfach</option>
+            <option value="1">Karo</option>
+            <option value="2">Streifen</option>
+            <option value="3">Bretter</option>
+            <option value="4">Stein</option>
+            <option value="5">Rauten</option>
+          </select>
+        </label>
+        <label>Farbe A <input id="inA" type="color"></label>
+        <label>Farbe B <input id="inB" type="color"></label>
+      </div>
+    </div>
+    <div class="buttons">
+      <button id="btnSave" class="primary">Speichern (PS2)</button>
+      <button id="btnReset">Zurücksetzen</button>
+      <button id="btnJson">JSON laden</button>
+    </div>
+    <p class="hint">Speichern schreibt <code>scene.json</code> und
+      <code>scene_tweaks.h</code> neben <code>main_ps2.cpp</code>.
+      Danach im Projektordner <code>renderware/poc-ps2/build.sh</code>
+      ausführen und mit <code>verify.sh</code> / PCSX2 prüfen.
+      Muster kosten Dreiecke – nicht alle Flächen gleichzeitig mustern.</p>
+  </aside>
+</main>
+<script src="app.js"></script>
+</body>
+</html>

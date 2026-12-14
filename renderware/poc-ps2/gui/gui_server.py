@@ -1,0 +1,1629 @@
+#!/usr/bin/env python3
+"""Werkzeug-Fenster-Server fuer den PS2/RenderWare-Testraum.
+
+Nur stdlib, bindet ausschliesslich an 127.0.0.1 (kein Netz nach aussen).
+GET  /            -> gui/index.html (Plan + Auswahl + Muster-Vorschau)
+GET  /fortschritt.html -> Dia-Show: Raumplan, Emulator, Texturen, Stand
+GET  /api/scene   -> aktuelle Szene (scene.json neben main_ps2.cpp)
+GET  /api/status  -> Build-/Emulator-Stand fuer die Fortschritts-Ansicht
+GET  /api/dashboard -> Management-Dashboard: liest bei jedem Abruf
+                     Auftragsstand, Szene (roh), Dorf, Audio und
+                     Artefakt-Zeitstaende frisch von der Platte.
+                     Nur lesend, keine erfundenen Prozentwerte ausser
+                     dem benannten Gesamtfortschritt aus den Aufgaben.
+GET  /api/emulator.png -> frisches Emulator-Fensterbild, sonst Standbild
+GET  /api/system    -> echte VPS-Systemdaten (Last, RAM, Platte; nur lesend)
+GET  /api/screenshots -> Spiel-Screenshots (*.png direkt in poc-ps2/)
+GET  /api/shot?name=<datei.png> -> ein Screenshot (strikt geprueft)
+GET  /api/live/<datei> -> HLS-Playlist/Segmente vom lokalen Medien-Server
+                     (echter Live-Strom, nur ueber diese GUI)
+GET  /api/download/<iso|chd|elf|zip> -> Artefakt streamen (Whitelist)
+POST /api/scene   -> validiert, schreibt scene.json und erzeugt daraus
+                     scene_tweaks.h fuer den naechsten PS2-Build.
+Studio (Ansicht in fortschritt.html, Datei studio.js):
+GET  /api/village -> Dorfwelt Hesepe (village.json, validiert)
+POST /api/village -> schreibt village.json + village_data.h (Backup)
+GET  /api/textures -> CC0-Texturen in textures-cc0/ (nur *.png oben)
+GET  /api/texture?name=... -> eine CC0-Textur (strikt geprueft)
+GET  /api/lua-config -> CFG + MISSIONEN aus scripts.lua geparst
+POST /api/lua-config -> Werte chirurgisch in scripts.lua zurueck (Backup)
+POST /api/studio/build -> fester Build (all|iso), Single-Flight, sonst 409
+GET  /api/studio/build-status -> Laufstand + Log der letzten Build-Runde
+Start:  python3 gui_server.py   (Port 4174, env GUI_PORT)
+Dann:   http://127.0.0.1:4174/  und nach dem Speichern ../build.sh
+"""
+import hashlib
+import http.client
+import json
+import math
+import os
+import re
+import shutil
+import subprocess
+import threading
+import time
+from datetime import datetime, timezone
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from urllib.parse import parse_qs, urlsplit
+
+HERE = Path(__file__).resolve().parent
+POC = HERE.parent
+SCENE_FILE = POC / "scene.json"
+HEADER_FILE = POC / "scene_tweaks.h"
+ELF_FILE = POC / "poc_ps2.elf"
+LIVE_FRAME = HERE / ".live-frame.png"
+STILL_FRAME = POC / "screenshot-start.png"
+LIVE_MAX_AGE = 120  # Sekunden; aeltere Bilder gelten als Standbild
+RENDERER_STATE = HERE / ".renderer.state"
+# PCSX2-Log des Emulator-Hosts (wird beim Verify-Lauf geschrieben).
+EMULOG_CANDIDATES = [
+    "/tmp/poc-ps2-verify-home/.config/PCSX2/logs/emulog.txt",
+    "/tmp/asylheim-live/pcsx2.log",
+]
+# Echter Live-Strom: HLS vom lokalen Medien-Server (127.0.0.1:8888),
+# nur ueber diese GUI ausgeliefert (Route /api/live/...). Der
+# Medien-Server selbst ist nie direkt nach aussen erreichbar.
+LIVE_UPSTREAM = ("127.0.0.1", 8888)
+LIVE_PATH = "/live/asylheim"
+_live_cookie = []  # Cookie des Medien-Servers (einmalige Pruefung)
+
+# Dashboard-Quellen (alle nur gelesen, bei jedem Abruf frisch).
+AUFTRAGSSTAND_FILE = POC / "AUFTRAGSSTAND.md"
+VILLAGE_FILE = POC / "village.json"
+ARTIFACTS = [
+    ("PS2-Build (ELF)", ELF_FILE),
+    ("Disc-Datei (ISO)", POC / "poc_ps2.iso"),
+    ("CHD-Datei", POC / "poc_ps2.chd"),
+    ("ZIP-Paket", POC / "poc_ps2.zip"),
+]
+PATTERN_NAMES = ["Einfach", "Karo", "Streifen", "Bretter", "Stein", "Rauten"]
+AUDIO_MANIFEST = POC / "audio_src" / "MANIFEST.md"
+AUDIO_WAV_DIR = POC / "audio_src" / "wav"
+AUDIO_OUT_DIR = POC / "audio_src" / "out"
+
+# Studio: Download-Hub (strikte Whitelist Kind -> Datei + Downloadname).
+DOWNLOADS = {
+    "iso": (POC / "poc_ps2.iso", "exkremente-im-asylheim-ps2.iso"),
+    "chd": (POC / "poc_ps2.chd", "exkremente-im-asylheim-ps2.chd"),
+    "elf": (POC / "poc_ps2.elf", "exkremente-im-asylheim-ps2.elf"),
+    "zip": (POC / "poc_ps2.zip", "exkremente-im-asylheim-ps2.zip"),
+}
+DOWNLOAD_KIND_BY_FILE = {v[0].name: k for k, v in DOWNLOADS.items()}
+# Studio: Dorfwelt, CC0-Texturen, Lua-Regeln, Sicherungen.
+VILLAGE_HEADER_FILE = POC / "village_data.h"
+TEX_DIR = POC / "textures-cc0"
+LUA_FILE = POC / "scripts.lua"
+STUDIO_BACKUP_DIR = Path("/tmp/gui-studio-backups")
+BUILD_SCRIPTS_ALL = ["build.sh", "make_iso.sh", "make_chd.sh"]
+BUILD_SCRIPTS_ISO = ["make_iso.sh", "make_chd.sh"]
+
+# Reihenfolge wie in main_ps2.cpp (Boden zuerst, dann die 9 Zonen).
+DEFAULTS = [
+    {"id": "boden", "name": "Boden", "x": 0.0, "y": 0.0, "z0": -0.16,
+     "w": 28.4, "d": 16.4, "h": 0.16, "r": 185, "g": 176, "b": 155,
+     "r2": 150, "g2": 140, "b2": 120, "pattern": 0},
+    {"id": "schlaf", "name": "Schlafzimmer", "x": -8.5, "y": 4.0, "z0": 0.0,
+     "w": 11.0, "d": 7.0, "h": 0.05, "r": 147, "g": 164, "b": 135,
+     "r2": 110, "g2": 130, "b2": 100, "pattern": 0},
+    {"id": "kueche", "name": "Kueche", "x": 8.5, "y": 4.5, "z0": 0.0,
+     "w": 9.0, "d": 6.0, "h": 0.07, "r": 217, "g": 164, "b": 65,
+     "r2": 180, "g2": 130, "b2": 45, "pattern": 0},
+    {"id": "duschen", "name": "Duschen", "x": 11.0, "y": 0.5, "z0": 0.0,
+     "w": 6.0, "d": 8.0, "h": 0.09, "r": 159, "g": 198, "b": 201,
+     "r2": 120, "g2": 165, "b2": 170, "pattern": 0},
+    {"id": "beratung", "name": "Beratung", "x": 9.0, "y": -4.5, "z0": 0.0,
+     "w": 8.0, "d": 6.0, "h": 0.11, "r": 168, "g": 184, "b": 160,
+     "r2": 130, "g2": 150, "b2": 125, "pattern": 0},
+    {"id": "polizei", "name": "Polizeibuero", "x": -11.0, "y": -5.0, "z0": 0.0,
+     "w": 6.0, "d": 6.0, "h": 0.13, "r": 176, "g": 141, "b": 122,
+     "r2": 140, "g2": 110, "b2": 95, "pattern": 0},
+    {"id": "eingang", "name": "Eingang", "x": 0.0, "y": -7.5, "z0": 0.0,
+     "w": 4.4, "d": 1.2, "h": 0.04, "r": 199, "g": 186, "b": 150,
+     "r2": 160, "g2": 150, "b2": 125, "pattern": 4},
+    {"id": "anmeldung", "name": "Anmeldung", "x": -8.0, "y": -4.5, "z0": 0.0,
+     "w": 6.0, "d": 4.0, "h": 0.15, "r": 150, "g": 170, "b": 160,
+     "r2": 110, "g2": 135, "b2": 125, "pattern": 0},
+    {"id": "warten", "name": "Warten", "x": -1.5, "y": -5.9, "z0": 0.0,
+     "w": 8.0, "d": 2.0, "h": 0.17, "r": 165, "g": 175, "b": 190,
+     "r2": 125, "g2": 135, "b2": 155, "pattern": 2},
+    {"id": "werkstatt", "name": "Werkstatt", "x": 0.8, "y": 6.0, "z0": 0.0,
+     "w": 5.0, "d": 3.4, "h": 0.19, "r": 178, "g": 140, "b": 95,
+     "r2": 140, "g2": 105, "b2": 70, "pattern": 3},
+]
+RANGES = {"x": (-30, 30), "y": (-25, 25), "z0": (-1, 1), "w": (0.5, 40),
+          "d": (0.5, 40), "h": (0.02, 1.0)}
+COLORS = ("r", "g", "b", "r2", "g2", "b2")
+# Live-Szene (scene.json) hat 11 Elemente: die Synagoge kam als eigene
+# Zone dazu (Reihenfolge wie in scene.json). Die alte Fassung mit 10
+# Elementen bleibt gueltig, damit der bisherige Editor weiter laeuft.
+SYNAGOGE_DEFAULT = {"id": "synagoge", "name": "Synagoge", "x": 9.5,
+                    "y": -9.9, "z0": 0.0, "w": 5.0, "d": 3.6, "h": 0.21,
+                    "r": 66, "g": 84, "b": 124, "r2": 198, "g2": 152,
+                    "b": 64, "pattern": 5}
+DEFAULTS11 = DEFAULTS[:9] + [SYNAGOGE_DEFAULT] + DEFAULTS[9:]
+
+
+def _texture_files():
+    """Echte CC0-PNGs direkt in textures-cc0/ (nicht rekursiv)."""
+    out = []
+    try:
+        if TEX_DIR.is_dir():
+            out = sorted(p for p in TEX_DIR.glob("*.png") if p.is_file())
+    except Exception:
+        out = []
+    return out
+
+
+def _texture_name_set():
+    return {p.name for p in _texture_files()}
+
+
+def _clean_textur(value, wo):
+    """Optionales Texturfeld: leer oder genau eine gelistete CC0-PNG."""
+    if value is None:
+        return ""
+    if not isinstance(value, str):
+        raise ValueError(f"{wo}: Textur muss ein Dateiname sein.")
+    t = value.strip()
+    if not t:
+        return ""
+    if (t != Path(t).name or "/" in t or "\\" in t or ".." in t
+            or t.startswith(".") or Path(t).suffix != ".png"
+            or t not in _texture_name_set()):
+        raise ValueError(f"{wo}: Textur '{t}' ist nicht in textures-cc0/ gelistet.")
+    return t
+
+
+def validate(data):
+    els = data.get("elements") if isinstance(data, dict) else None
+    if not isinstance(els, list) or len(els) not in (len(DEFAULTS), len(DEFAULTS11)):
+        raise ValueError("Szene muss 10 Elemente (alt, ohne Synagoge) oder "
+                         "11 Elemente (mit Synagoge) haben.")
+    wants = DEFAULTS if len(els) == len(DEFAULTS) else DEFAULTS11
+    out = []
+    for want, got in zip(wants, els):
+        if not isinstance(got, dict) or got.get("id") != want["id"]:
+            raise ValueError(f"Reihenfolge/ID falsch, erwartet: {want['id']}")
+        el = {"id": want["id"], "name": want["name"]}
+        for k, (lo, hi) in RANGES.items():
+            v = float(got[k])
+            if not math.isfinite(v) or not lo <= v <= hi:
+                raise ValueError(f"{want['name']}: {k}={v} ausserhalb {lo}..{hi}")
+            el[k] = round(v, 2)
+        for k in COLORS:
+            v = int(got[k])
+            if not 0 <= v <= 255:
+                raise ValueError(f"{want['name']}: {k}={v} ausserhalb 0..255")
+            el[k] = v
+        p = int(got["pattern"])
+        if not 0 <= p <= 5:
+            raise ValueError(f"{want['name']}: Muster {p} ungueltig (0..5)")
+        el["pattern"] = p
+        textur = _clean_textur(got.get("textur", ""), want["name"])
+        if textur:
+            el["textur"] = textur
+        out.append(el)
+    return {"elements": out}
+
+
+def f2(v):
+    return f"{v:.2f}f"
+
+
+def render_header(scene):
+    els = scene["elements"]
+    def row(e):
+        return ('    {%s, %s, %s, %s, %s, %s, %s, %d, %d, %d, %d, %d, %d, %d},'
+                % (json.dumps(e["id"]), f2(e["x"]), f2(e["y"]), f2(e["z0"]),
+                   f2(e["w"]), f2(e["d"]), f2(e["h"]), e["r"], e["g"], e["b"],
+                   e["r2"], e["g2"], e["b2"], e["pattern"]))
+    floor = els[0]
+    lines = [
+        "// Erzeugt von gui/gui_server.py aus scene.json. Nicht von Hand aendern:",
+        "// GUI oeffnen, aendern, speichern, dann neu bauen (../build.sh).",
+        "// Muster: 0 einfach, 1 Karo, 2 Streifen, 3 Bretter, 4 Stein, 5 Rauten.",
+        "#ifndef ASYLHEIM_SCENE_TWEAKS_H", "#define ASYLHEIM_SCENE_TWEAKS_H", "",
+        "struct ZoneTweak {",
+        "    const char *id;",
+        "    float x, y, z0, w, d, h;",
+        "    int r, g, b, r2, g2, b2, pattern;",
+        "};", "",
+        'static const ZoneTweak kFloorTweak = {"boden", %s, %s, %s, %s, %s, %s, %d, %d, %d, %d, %d, %d, %d};'
+        % (f2(floor["x"]), f2(floor["y"]), f2(floor["z0"]), f2(floor["w"]),
+           f2(floor["d"]), f2(floor["h"]), floor["r"], floor["g"], floor["b"],
+           floor["r2"], floor["g2"], floor["b2"], floor["pattern"]),
+        "static const ZoneTweak kZoneTweaks[] = {",
+        *[row(e) for e in els[1:]],
+        "};",
+        "static const int kNumZoneTweaks = %d;" % (len(els) - 1),
+        "", "#endif // ASYLHEIM_SCENE_TWEAKS_H",
+        "",
+    ]
+    return "\n".join(lines)
+
+
+def save(scene):
+    tmp = SCENE_FILE.with_suffix(".json.tmp")
+    tmp.write_text(json.dumps(scene, indent=2) + "\n", encoding="utf-8")
+    tmp.replace(SCENE_FILE)
+    tmp_h = HEADER_FILE.with_suffix(".h.tmp")
+    tmp_h.write_text(render_header(scene), encoding="utf-8")
+    tmp_h.replace(HEADER_FILE)
+
+
+def load():
+    if SCENE_FILE.exists():
+        try:
+            return validate(json.loads(SCENE_FILE.read_text(encoding="utf-8")))
+        except Exception:
+            pass
+    return validate({"elements": DEFAULTS11})
+
+
+# ---------------- Studio: Hash, Sicherungen, Dorfwelt ----------------
+_SHA_CACHE = {}
+
+
+def _sha256(path):
+    """SHA-256 einer Datei, gecacht nach (Pfad, mtime_ns, Groesse)."""
+    try:
+        st = path.stat()
+    except Exception:
+        return None
+    key = (str(path), st.st_mtime_ns, st.st_size)
+    if key in _SHA_CACHE:
+        return _SHA_CACHE[key]
+    h = hashlib.sha256()
+    try:
+        with open(path, "rb") as fh:
+            while True:
+                chunk = fh.read(262144)
+                if not chunk:
+                    break
+                h.update(chunk)
+    except Exception:
+        return None
+    digest = h.hexdigest()
+    if len(_SHA_CACHE) > 32:
+        _SHA_CACHE.clear()
+    _SHA_CACHE[key] = digest
+    return digest
+
+
+def _backup_files(paths):
+    """Kopien der genannten Dateien nach /tmp/gui-studio-backups/."""
+    names = []
+    try:
+        STUDIO_BACKUP_DIR.mkdir(parents=True, exist_ok=True)
+        ts = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+        for p in paths:
+            if p.is_file():
+                dest = STUDIO_BACKUP_DIR / f"{p.stem}.{ts}{p.suffix}"
+                shutil.copyfile(p, dest)
+                names.append(dest.name)
+    except Exception:
+        pass
+    return names
+
+
+def _num2(v, wo, lo, hi):
+    f = float(v)
+    if not math.isfinite(f) or not lo <= f <= hi:
+        raise ValueError(f"{wo}: Wert {v} ausserhalb {lo}..{hi}")
+    f = round(f, 2)
+    return int(f) if f == int(f) else f
+
+
+def _color3(v, wo):
+    if not isinstance(v, (list, tuple)) or len(v) != 3:
+        raise ValueError(f"{wo}: Farbe muss [r, g, b] sein.")
+    out = []
+    for x in v:
+        n = int(x)
+        if not 0 <= n <= 255:
+            raise ValueError(f"{wo}: Farbwert {x} ausserhalb 0..255")
+        out.append(n)
+    return out
+
+
+def _point2(v, wo):
+    if not isinstance(v, (list, tuple)) or len(v) != 2:
+        raise ValueError(f"{wo}: Punkt muss [x, y] sein.")
+    return [_num2(v[0], wo, -100, 100), _num2(v[1], wo, -100, 100)]
+
+
+STRASSEN_IDS = ["torweg", "hauptstrasse", "gehweg_nord", "gehweg_sued"]
+STRASSEN_NAMEN = {
+    "torweg": "Weg Tor zum Dorfzentrum (Im-Rehhagen-Anteil)",
+    "hauptstrasse": "Ost-West-Strasse Dorfzentrum (Haupt-/Ostland-Anteil)",
+    "gehweg_nord": "Gehweg Nordseite",
+    "gehweg_sued": "Gehweg Suedseite",
+}
+TYP_NACH_NAME = {"bank": 0, "baumarkt": 1, "markt": 2, "tankstelle": 3,
+                "haus": 4}
+TYP_NAME = {v: k for k, v in TYP_NACH_NAME.items()}
+NPC_NACH_NAME = {"": -1, "BERATER": 6, "VERKAEUFER": 7, "KASSIERER": 8,
+                 "TANKWART": 9}
+# Schildfarben je Typ (nur Ersatz, wenn der alte Header keine hat).
+AKZENT_NACH_TYP = {0: (198, 152, 64), 1: (178, 58, 46), 2: (70, 150, 80),
+                   3: (220, 120, 40), 4: (150, 95, 78)}
+VILLAGE_HINWEIS = (
+    "Datenquelle der Dorfwelt Hesepe. Die PS2-ELF liest dieselben Werte "
+    "als Tabelle aus village_data.h (wird beim Speichern aus dieser Datei "
+    "erzeugt). Neues Gebaeude = neue Zeile in beiden Dateien plus "
+    "Einrichtungsfall in main_ps2.cpp. Koordinaten: x Ost, y Nord "
+    "(Sued ist negativ), Meter im Spielmassstab (Weg Heim-Dorfzentrum "
+    "verkuerzt, siehe QUELLEN_UND_LUECKEN_DORF_HESEPE.md).")
+# Kanonische Reihenfolge + Auslieferungswerte wie village.json (Stand).
+GEBAEUDE_IDS = ["bank", "baumarkt", "markt", "tankstelle", "haus1", "haus2",
+                "haus3", "haus4", "haus5", "haus6"]
+VILLAGE_DEFAULT = {
+    "hinweis": VILLAGE_HINWEIS,
+    "strassen": [
+        {"id": "torweg", "name": STRASSEN_NAMEN["torweg"], "x": 0, "y": -27,
+         "w": 3.6, "d": 10},
+        {"id": "hauptstrasse", "name": STRASSEN_NAMEN["hauptstrasse"],
+         "x": 0, "y": -32, "w": 76, "d": 5},
+        {"id": "gehweg_nord", "name": STRASSEN_NAMEN["gehweg_nord"],
+         "x": 0, "y": -29.2, "w": 76, "d": 1.2},
+        {"id": "gehweg_sued", "name": STRASSEN_NAMEN["gehweg_sued"],
+         "x": 0, "y": -34.8, "w": 76, "d": 1.2},
+    ],
+    "gebaeude": [
+        {"id": "bank", "typ": "bank", "name": "Bankfiliale", "x": -19,
+         "y": -40, "w": 12, "d": 7, "tuer": "nord", "farbe": [205, 198, 178],
+         "ansprechperson": "BERATER", "kaufpunkt": [-19, -40.7],
+         "person": [-19, -42.9]},
+        {"id": "baumarkt", "typ": "baumarkt", "name": "Baumarkt", "x": -5.5,
+         "y": -40.5, "w": 13, "d": 8, "tuer": "nord",
+         "farbe": [196, 188, 168], "ansprechperson": "VERKAEUFER",
+         "kaufpunkt": [-2, -41.8], "person": [-2, -44.1]},
+        {"id": "markt", "typ": "markt", "name": "Nahversorger", "x": 8,
+         "y": -40, "w": 12, "d": 7, "tuer": "nord", "farbe": [210, 204, 186],
+         "ansprechperson": "KASSIERER", "kaufpunkt": [11, -41.4],
+         "person": [11, -43.3]},
+        {"id": "tankstelle", "typ": "tankstelle", "name": "Tankstelle",
+         "x": 20, "y": -25.1, "w": 10, "d": 6, "tuer": "sued",
+         "farbe": [215, 210, 196], "ansprechperson": "TANKWART",
+         "kaufpunkt": [20, -25.2], "person": [20, -23]},
+    ] + [
+        {"id": f"haus{i}", "typ": "haus", "name": "Wohnhaus", "x": x,
+         "y": y, "w": w, "d": 6, "tuer": tuer, "farbe": farbe,
+         "ansprechperson": "", "kaufpunkt": [0, 0], "person": [0, 0]}
+        for i, x, y, w, tuer, farbe in [
+            (1, -30, -39.5, 8, "nord", [214, 196, 168]),
+            (2, -12, -49, 8, "nord", [196, 186, 166]),
+            (3, 4, -49, 8, "nord", [212, 198, 178]),
+            (4, 18.5, -39.5, 7, "nord", [200, 190, 172]),
+            (5, -24, -24.5, 8, "sued", [208, 194, 176]),
+            (6, 28, -39.5, 8, "nord", [202, 192, 170]),
+        ]
+    ],
+}
+
+
+def _name_text(v, wo, maxlen=60, pflicht=True):
+    if not isinstance(v, str):
+        raise ValueError(f"{wo}: Name muss Text sein.")
+    t = v.strip()
+    if pflicht and not t:
+        raise ValueError(f"{wo}: Name fehlt.")
+    if len(t) > maxlen:
+        raise ValueError(f"{wo}: Name zu lang (max. {maxlen} Zeichen).")
+    return t
+
+
+def validate_village(data):
+    if not isinstance(data, dict):
+        raise ValueError("Dorfwelt muss ein Objekt sein.")
+    strassen_in = data.get("strassen")
+    gebaeude_in = data.get("gebaeude")
+    if not isinstance(strassen_in, list) or not isinstance(gebaeude_in, list):
+        raise ValueError("Dorfwelt braucht Listen 'strassen' und 'gebaeude'.")
+    if sorted(str(s.get("id")) for s in strassen_in if isinstance(s, dict)) \
+            != sorted(STRASSEN_IDS):
+        raise ValueError("Strassen: genau diese Kennungen noetig: "
+                         + ", ".join(STRASSEN_IDS) + ".")
+    if sorted(str(g.get("id")) for g in gebaeude_in if isinstance(g, dict)) \
+            != sorted(GEBAEUDE_IDS):
+        raise ValueError("Gebaeude: genau diese Kennungen noetig: "
+                         + ", ".join(GEBAEUDE_IDS) + ".")
+    by_id_s = {s["id"]: s for s in strassen_in}
+    strassen = []
+    for sid in STRASSEN_IDS:
+        s = by_id_s[sid]
+        strassen.append({
+            "id": sid,
+            "name": _name_text(s.get("name") or STRASSEN_NAMEN[sid], sid, 80),
+            "x": _num2(s["x"], sid, -80, 80), "y": _num2(s["y"], sid, -90, 40),
+            "w": _num2(s["w"], sid, 0.5, 120), "d": _num2(s["d"], sid, 0.5, 120),
+        })
+    by_id_g = {g["id"]: g for g in gebaeude_in}
+    gebaeude = []
+    for gid in GEBAEUDE_IDS:
+        g = by_id_g[gid]
+        typ = str(g.get("typ", "")).strip().lower()
+        if typ not in TYP_NACH_NAME:
+            raise ValueError(f"{gid}: Typ '{typ}' ungueltig "
+                             "(bank, baumarkt, markt, tankstelle, haus).")
+        tuer = str(g.get("tuer", "")).strip().lower()
+        if tuer not in ("nord", "sued"):
+            raise ValueError(f"{gid}: Tuer muss 'nord' oder 'sued' sein.")
+        person = str(g.get("ansprechperson", "") or "").strip().upper()
+        if person not in NPC_NACH_NAME:
+            raise ValueError(f"{gid}: Ansprechperson '{person}' ungueltig "
+                             "(leer, BERATER, VERKAEUFER, KASSIERER, TANKWART).")
+        el = {
+            "id": gid, "typ": typ,
+            "name": _name_text(g.get("name"), gid, 40),
+            "x": _num2(g["x"], gid, -80, 80), "y": _num2(g["y"], gid, -90, 40),
+            "w": _num2(g["w"], gid, 0.5, 40), "d": _num2(g["d"], gid, 0.5, 40),
+            "tuer": tuer, "farbe": _color3(g.get("farbe"), gid),
+            "ansprechperson": person,
+            "kaufpunkt": _point2(g.get("kaufpunkt"), gid + " Kaufpunkt"),
+            "person": _point2(g.get("person"), gid + " Person"),
+        }
+        textur = _clean_textur(g.get("textur", ""), gid)
+        if textur:
+            el["textur"] = textur
+        gebaeude.append(el)
+    hinweis = VILLAGE_HINWEIS
+    try:
+        if VILLAGE_FILE.is_file():
+            alt = json.loads(VILLAGE_FILE.read_text(encoding="utf-8"))
+            if isinstance(alt, dict) and isinstance(alt.get("hinweis"), str) \
+                    and alt["hinweis"].strip():
+                hinweis = alt["hinweis"]
+            elif isinstance(data.get("hinweis"), str) and data["hinweis"].strip():
+                hinweis = data["hinweis"].strip()[:600]
+    except Exception:
+        pass
+    return {"hinweis": hinweis, "strassen": strassen, "gebaeude": gebaeude}
+
+
+def _f1(v):
+    return f"{float(v):5.1f}f"
+
+
+def _f1w(v):
+    # Breite im bestehenden Header enger ausgerichtet als x/y.
+    return f"{float(v):4.1f}f"
+
+
+def _f1d(v):
+    # Tiefe im bestehenden Header ohne Fuellung.
+    return f"{float(v):.1f}f"
+
+
+def _akzente_aus_header():
+    """Schildfarben (sr, sg, sb) je Gebaeude-Kennung aus dem alten
+    Header lesen: village.json fuehrt sie nicht, also bleiben sie beim
+    Neugenerieren erhalten statt verloren zu gehen."""
+    out = {}
+    try:
+        text = VILLAGE_HEADER_FILE.read_text(encoding="utf-8")
+    except Exception:
+        return out
+    for m in re.finditer(
+            r'\{\s*"([^"]+)"\s*,\s*(-?\d+)\s*,[^,]+,[^,]+,[^,]+,[^,]+,'
+            r'\s*(-?\d+)\s*,\s*(-?\d+)\s*,\s*(-?\d+)\s*,\s*(-?\d+)\s*,'
+            r'\s*(-?\d+)\s*,\s*(-?\d+)\s*,\s*(-?\d+)\s*,', text):
+        out[m.group(1)] = (int(m.group(7)), int(m.group(8)), int(m.group(9)))
+    return out
+
+
+def render_village_header(village):
+    akzente = _akzente_aus_header()
+    rows = []
+    for g in village["gebaeude"]:
+        typ = TYP_NACH_NAME[g["typ"]]
+        tuer_nord = 1 if g["tuer"] == "nord" else 0
+        wr, wg, wb = g["farbe"]
+        sr, sg, sb = akzente.get(g["id"], AKZENT_NACH_TYP.get(typ, (150, 95, 78)))
+        npc = NPC_NACH_NAME[g["ansprechperson"]]
+        id_feld = (json.dumps(g["id"]) + ",").ljust(14)
+        rows.append(
+            "    {%s%d, %s, %s, %s, %s, %d, %d, %d, %d, %3d, %3d, %3d, %2d, "
+            "%s, %s, %s, %s},"
+            % (id_feld, typ, _f1(g["x"]), _f1(g["y"]), _f1w(g["w"]),
+               _f1d(g["d"]), tuer_nord, wr, wg, wb, sr, sg, sb, npc,
+               _f1(g["person"][0]), _f1(g["person"][1]),
+               _f1(g["kaufpunkt"][0]), _f1(g["kaufpunkt"][1])))
+    lines = [
+        "// Dorfwelt Hesepe: Gebaeudetabelle (datengetrieben).",
+        "// Quelle: village.json in diesem Ordner (wird von gui/gui_server.py",
+        "// daraus erzeugt; Schildfarben bleiben aus dem alten Header erhalten).",
+        "// main_ps2.cpp baut daraus Strassen, Waende mit Tuerluecken, Innen-",
+        "// raeume (Theke/Regale/Zapfsäulen) und die Ansprechpersonen. Typen:",
+        "// 0 Bank, 1 Baumarkt, 2 Nahversorger, 3 Tankstelle, 4 Wohnhaus",
+        "// (Kulisse). tuerNord=1: Tuer in der Nordwand, sonst in der Suedwand.",
+        "// npcKind: 6 Berater, 7 Verkaeufer, 8 Kassierer, 9 Tankwart, -1 keiner.",
+        "#ifndef ASYLHEIM_VILLAGE_DATA_H",
+        "#define ASYLHEIM_VILLAGE_DATA_H",
+        "",
+        "struct VillageBuilding {",
+        "    const char *id;",
+        "    int typ;",
+        "    float x, y, w, d;",
+        "    int tuerNord;",
+        "    int wr, wg, wb;      // Wandfarbe",
+        "    int sr, sg, sb;      // Schild-/Akzentfarbe (Funktion erkennbar)",
+        "    int npcKind;",
+        "    float npcX, npcY;",
+        "    float buyX, buyY;",
+        "};",
+        "",
+        "static const VillageBuilding kVillageBuildings[] = {",
+        *rows,
+        "};",
+        f"static const int kNumVillageBuildings = {len(rows)};",
+        "",
+        "#endif // ASYLHEIM_VILLAGE_DATA_H",
+        "",
+    ]
+    return "\n".join(lines)
+
+
+def save_village(village):
+    backup = _backup_files([VILLAGE_FILE, VILLAGE_HEADER_FILE])
+    tmp = VILLAGE_FILE.with_suffix(".json.tmp")
+    tmp.write_text(json.dumps(village, indent=2, ensure_ascii=False) + "\n",
+                   encoding="utf-8")
+    tmp.replace(VILLAGE_FILE)
+    tmp_h = VILLAGE_HEADER_FILE.with_suffix(".h.tmp")
+    tmp_h.write_text(render_village_header(village), encoding="utf-8")
+    tmp_h.replace(VILLAGE_HEADER_FILE)
+    return backup
+
+
+def load_village():
+    if VILLAGE_FILE.is_file():
+        try:
+            return validate_village(
+                json.loads(VILLAGE_FILE.read_text(encoding="utf-8")))
+        except Exception:
+            pass
+    return validate_village(VILLAGE_DEFAULT)
+
+
+def textures_info():
+    out = []
+    for p in _texture_files():
+        st = p.stat()
+        motiv = p.name.replace("_ps2_256.png", "").replace("_256.png", "")
+        out.append({
+            "name": p.name, "bytes": st.st_size, "stand": _iso(st.st_mtime),
+            "motiv": motiv,
+            "fassung": "ps2" if "_ps2_" in p.name else "original",
+            "url": "/api/texture?name=" + p.name,
+        })
+    return {"anzahl": len(out), "texturen": out,
+            "hinweis": ("CC0-Bilder aus textures-cc0/ (Poly Haven, CC0 1.0): "
+                        "7 Motive, je Original- und PS2-Fassung (256 px)."),
+            "zeit_utc": _iso(time.time())}
+
+
+# ---------------- Studio: Lua-Regeln (scripts.lua) ----------------
+# Bereichsgrenzen wie der Leser in main_ps2.cpp (luaCfgNum-Klemmen).
+LUA_SPEC = [
+    ("woche_sekunden", "int", 10, 3600, "steuer", "Wochenlänge (Sekunden)"),
+    ("wochengeld_pro_bewohner", "int", 0, 1000, "steuer",
+     "Wochengeld je Bewohner (EUR)"),
+    ("betreuer_kosten", "int", 0, 100000, "steuer", "Betreuer einstellen (EUR)"),
+    ("zuweisungs_kosten", "int", 0, 100000, "steuer", "Betreuer zuweisen (EUR)"),
+    ("beschwerde_antwort", "int", 0, 100000, "steuer",
+     "Beschwerde beantworten (EUR)"),
+    ("beschwerde_zahlen", "int", 0, 100000, "steuer", "Beschwerde zahlen (EUR)"),
+    ("anzeige_zahlen", "int", 0, 100000, "steuer", "Anzeige zahlen (EUR)"),
+    ("bankkredit_limit", "int", 0, 100000, "steuer", "Bankkredit-Limit Halle (EUR)"),
+    ("bankkredit_an", "bool", 0, 1, "steuer", "Bankkredit in der Halle erlaubt"),
+    ("dorf_bank_kredit", "int", 0, 100000, "handel", "Dorf-Bankkredit (EUR)"),
+    ("dorf_bank_strafe", "int", 0, 100000, "handel",
+     "Dorf-Kreditstrafe bei Rückzahlung (EUR)"),
+    ("dorf_reinigung", "int", 0, 100000, "handel",
+     "Kaufpreis Reinigung Baumarkt (EUR)"),
+    ("dorf_werkzeug", "int", 0, 100000, "handel",
+     "Kaufpreis Werkzeug Baumarkt (EUR)"),
+    ("dorf_essen", "int", 0, 100000, "handel",
+     "Kaufpreis Essen Nahversorger (EUR)"),
+    ("dorf_sprit", "int", 0, 100000, "handel",
+     "Kaufpreis Sprit Tankstelle (EUR)"),
+    ("dorf_liefer_werk", "int", 0, 100000, "handel",
+     "Lieferbelohnung Werkstatt (EUR)"),
+    ("dorf_liefer_kueche", "int", 0, 100000, "handel",
+     "Lieferbelohnung Küche (EUR)"),
+    ("dorf_liefer_fahrzeug", "int", 0, 100000, "handel",
+     "Lieferbelohnung Fahrzeug (EUR)"),
+    ("synagoge_belohnung_geld", "int", 0, 100000, "synagoge",
+     "Synagoge vertreiben: Geld (EUR)"),
+    ("synagoge_belohnung_ruf", "int", 0, 1000, "synagoge",
+     "Synagoge vertreiben: Rufpunkte"),
+    ("synagoge_ruf_kosten", "int", 0, 100000, "synagoge",
+     "Synagoge: Security rufen (EUR)"),
+    ("synagoge_wiederholung", "int", 5, 3600, "synagoge",
+     "Synagoge-Wiederholung (Sekunden)"),
+    ("telefon_erster_anruf", "int", 1, 3600, "synagoge",
+     "Telefon: erster Anruf nach (Sekunden)"),
+    ("telefon_wiederholung", "int", 5, 3600, "synagoge",
+     "Telefon-Wiederholung (Sekunden)"),
+]
+LUA_KATEGORIEN = [("steuer", "Steuer & Geld"), ("handel", "Dorf-Handel & Margen"),
+                  ("synagoge", "Synagoge & Events")]
+LUA_SPEC_BY_KEY = {e[0]: e for e in LUA_SPEC}
+
+
+def _lua_block(text, name):
+    m = re.search(r"\b" + re.escape(name) + r"\s*=\s*\{", text)
+    if not m:
+        return None
+    depth = 0
+    for i in range(m.end() - 1, len(text)):
+        if text[i] == "{":
+            depth += 1
+        elif text[i] == "}":
+            depth -= 1
+            if depth == 0:
+                return text[m.start():i + 1]
+    return None
+
+
+def parse_lua(text):
+    cfg_block = _lua_block(text, "CFG")
+    if cfg_block is None:
+        raise ValueError("scripts.lua: CFG-Tabelle nicht gefunden.")
+    cfg = {}
+    fehler = []
+    for key, art, lo, hi, kat, label in LUA_SPEC:
+        m = re.search(r"\b" + re.escape(key) + r"\s*=\s*(-?\d+(?:\.\d+)?|true|false)",
+                      cfg_block)
+        if not m:
+            cfg[key] = None
+            fehler.append(f"{key} fehlt in CFG")
+            continue
+        roh = m.group(1)
+        if art == "bool":
+            cfg[key] = roh == "true"
+        else:
+            cfg[key] = int(float(roh)) if "." not in roh else float(roh)
+    miss_block = _lua_block(text, "MISSIONEN") or ""
+    missionen = [{"id": mid, "titel": titel} for mid, titel
+                 in re.findall(r'\{\s*id\s*=\s*"([^"]+)"\s*,\s*titel\s*=\s*'
+                               r'"([^"]*)"\s*\}', miss_block)]
+    return cfg, missionen, fehler
+
+
+def lua_config_info():
+    if not LUA_FILE.is_file():
+        raise ValueError("scripts.lua nicht gefunden.")
+    text = LUA_FILE.read_text(encoding="utf-8")
+    cfg, missionen, fehler = parse_lua(text)
+    st = LUA_FILE.stat()
+    return {
+        "cfg": {e[0]: {"wert": cfg.get(e[0]), "art": e[1], "min": e[2],
+                       "max": e[3], "kategorie": e[4], "label": e[5]}
+                for e in LUA_SPEC},
+        "marginen_hinweise": [
+            {"kauf": "dorf_reinigung", "lieferung": "dorf_liefer_werk",
+             "label": "Reinigung (Baumarkt) → Lieferung Werkstatt"},
+            {"kauf": "dorf_essen", "lieferung": "dorf_liefer_kueche",
+             "label": "Essen (Nahversorger) → Lieferung Küche"},
+            {"kauf": "dorf_sprit", "lieferung": "dorf_liefer_fahrzeug",
+             "label": "Sprit (Tankstelle) → Lieferung Fahrzeug"},
+        ],
+        "missionen": missionen,
+        "kategorien": [{"id": k, "label": v} for k, v in LUA_KATEGORIEN],
+        "fehler": fehler,
+        "quelltext": text,
+        "quelle": {"datei": "scripts.lua", "bytes": st.st_size,
+                   "stand": _iso(st.st_mtime)},
+        "zeit_utc": _iso(time.time()),
+    }
+
+
+def _lua_wert_token(key, wert):
+    _k, art, lo, hi, _kat, _label = LUA_SPEC_BY_KEY[key]
+    if art == "bool":
+        if not isinstance(wert, bool):
+            raise ValueError(f"{key}: muss true/false sein.")
+        return "true" if wert else "false"
+    if isinstance(wert, bool) or not isinstance(wert, (int, float)):
+        raise ValueError(f"{key}: muss eine Zahl sein.")
+    f = float(wert)
+    if not math.isfinite(f) or not lo <= f <= hi:
+        raise ValueError(f"{key}: Wert {wert} ausserhalb {lo}..{hi}")
+    return str(int(f)) if f == int(f) else str(f)
+
+
+def build_lua_text(text, cfg_neu, missionen_neu):
+    """Nur die CFG-Zahlen und die Missionstitel ersetzen; alles andere
+    im Lua-Quelltext bleibt unveraendert (Funktionen, Kommentare)."""
+    if not isinstance(cfg_neu, dict):
+        raise ValueError("Lua-Config braucht ein Objekt 'cfg'.")
+    unbekannt = sorted(set(cfg_neu) - set(LUA_SPEC_BY_KEY))
+    if unbekannt:
+        raise ValueError("Unbekannte CFG-Schluessel: " + ", ".join(unbekannt))
+    fehlt = [e[0] for e in LUA_SPEC if e[0] not in cfg_neu]
+    if fehlt:
+        raise ValueError("CFG-Schluessel fehlen: " + ", ".join(fehlt))
+    if not isinstance(missionen_neu, list):
+        raise ValueError("Lua-Config braucht eine Liste 'missionen'.")
+    _cfg_alt, missionen_alt, _f = parse_lua(text)
+    alt_ids = [m["id"] for m in missionen_alt]
+    neu_by_id = {}
+    for m in missionen_neu:
+        if not isinstance(m, dict) or not isinstance(m.get("id"), str):
+            raise ValueError("Mission ohne gueltige Kennung.")
+        titel = m.get("titel")
+        if (not isinstance(titel, str) or not titel.strip()
+                or len(titel) > 80 or '"' in titel or "\\" in titel
+                or "\n" in titel or "\r" in titel):
+            raise ValueError(f"Mission {m['id']}: Titel ungueltig "
+                             "(1..80 Zeichen, kein Anführungszeichen).")
+        neu_by_id[m["id"]] = titel.strip()
+    if sorted(neu_by_id) != sorted(alt_ids):
+        raise ValueError("Missionen: Kennungen muessen genau bleiben: "
+                         + ", ".join(alt_ids) + ".")
+    neu = text
+    for key in LUA_SPEC_BY_KEY:
+        token = _lua_wert_token(key, cfg_neu[key])
+        pat = re.compile(r"(\b" + re.escape(key) + r"\s*=\s*)[^,\n}]+")
+        neu, n = pat.subn(lambda m: m.group(1) + token, neu, count=1)
+        if n != 1:
+            raise ValueError(f"{key}: Zuordnung in scripts.lua nicht gefunden.")
+    for mid in alt_ids:
+        pat = re.compile(r'(\{\s*id\s*=\s*"' + re.escape(mid) +
+                         r'"\s*,\s*titel\s*=\s*")[^"]*(")')
+        neu, n = pat.subn(lambda m: m.group(1) + neu_by_id[mid] + m.group(2),
+                          neu, count=1)
+        if n != 1:
+            raise ValueError(f"Mission {mid}: Eintrag in scripts.lua nicht gefunden.")
+    # Selbstprobe: Der neue Text muss exakt die gewollten Werte ergeben.
+    cfg_probe, missionen_probe, fehler = parse_lua(neu)
+    if fehler:
+        raise ValueError("Neue scripts.lua ungueltig: " + "; ".join(fehler))
+    for key in LUA_SPEC_BY_KEY:
+        soll = cfg_neu[key]
+        ist = cfg_probe.get(key)
+        if isinstance(soll, bool):
+            ok = ist is soll
+        else:
+            ok = ist is not None and float(ist) == float(soll)
+        if not ok:
+            raise ValueError(f"Selbstprobe fehlgeschlagen bei {key}.")
+    for m in missionen_probe:
+        if neu_by_id.get(m["id"]) != m["titel"]:
+            raise ValueError(f"Selbstprobe fehlgeschlagen bei Mission {m['id']}.")
+    return neu
+
+
+def save_lua(cfg_neu, missionen_neu):
+    if not LUA_FILE.is_file():
+        raise ValueError("scripts.lua nicht gefunden.")
+    text = LUA_FILE.read_text(encoding="utf-8")
+    neu = build_lua_text(text, cfg_neu, missionen_neu)
+    backup = _backup_files([LUA_FILE])
+    tmp = LUA_FILE.with_suffix(".lua.tmp")
+    tmp.write_text(neu, encoding="utf-8")
+    tmp.replace(LUA_FILE)
+    return backup, neu
+
+
+# ---------------- Studio: Bauen & Paketieren ----------------
+_BUILD_LOCK = threading.Lock()
+_BUILD_STATE_LOCK = threading.Lock()
+_BUILD_STATE = {"laeuft": False, "target": None, "phase": None,
+                "gestartet": None, "beendet": None, "exit_code": None,
+                "log": []}
+
+
+def _build_snapshot():
+    with _BUILD_STATE_LOCK:
+        snap = dict(_BUILD_STATE)
+        snap["log"] = list(_BUILD_STATE["log"])
+    # Eigener laufender Build steht schon im Zustand; ein zusaetzlicher
+    # fremder Lauf wird nur gemeldet, wenn hier keiner laeuft.
+    snap["externer_build"] = [] if snap["laeuft"] else _proc_build_pids()
+    return snap
+
+
+def _build_append(line):
+    with _BUILD_STATE_LOCK:
+        _BUILD_STATE["log"].append(line)
+        del _BUILD_STATE["log"][:-600]
+
+
+def _proc_build_pids():
+    """PIDs laufender fester Build-Skripte (fremde Laeufe erkennen)."""
+    out = []
+    try:
+        for p in Path("/proc").iterdir():
+            if not p.name.isdigit():
+                continue
+            try:
+                cmd = (p / "cmdline").read_bytes().replace(b"\0", b" ") \
+                    .decode("utf-8", "ignore")
+            except Exception:
+                continue
+            if "gui_server" in cmd:
+                continue
+            if any(mk in cmd for mk in ("build.sh", "make_iso.sh",
+                                        "make_chd.sh", "ee-g++")):
+                out.append(int(p.name))
+    except Exception:
+        pass
+    return sorted(out)
+
+
+def _run_build(target):
+    skripte = BUILD_SCRIPTS_ALL if target == "all" else BUILD_SCRIPTS_ISO
+    rc = 0
+    try:
+        for name in skripte:
+            with _BUILD_STATE_LOCK:
+                _BUILD_STATE["phase"] = name
+            _build_append(f"$ bash {name}  (Ziel: {target})")
+            proc = subprocess.Popen(
+                ["bash", str(POC / name)], cwd=str(POC),
+                stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                text=True, errors="replace", bufsize=1)
+            assert proc.stdout is not None
+            for line in proc.stdout:
+                _build_append(line.rstrip("\n"))
+            rc = proc.wait()
+            _build_append(f"[{name}] Exit-Code {rc}")
+            if rc != 0:
+                break
+    except Exception as e:
+        _build_append(f"Build-Abbruch: {e}")
+        rc = 1
+    finally:
+        with _BUILD_STATE_LOCK:
+            _BUILD_STATE["laeuft"] = False
+            _BUILD_STATE["beendet"] = _iso(time.time())
+            _BUILD_STATE["exit_code"] = rc
+            _BUILD_STATE["phase"] = None
+        _BUILD_LOCK.release()
+
+
+def start_build(target):
+    """(HTTP-Code, Antwort). Nur feste Skripte, nie freie Eingabe."""
+    if target not in ("all", "iso"):
+        return 400, {"ok": False,
+                     "error": "Ziel muss 'all' oder 'iso' sein."}
+    if _BUILD_LOCK.locked():
+        return 409, {"ok": False,
+                     "error": "Ein Build laeuft bereits. Bitte warten, "
+                              "bis er fertig ist.",
+                     "build": _build_snapshot()}
+    fremd = _proc_build_pids()
+    if fremd:
+        return 409, {"ok": False,
+                     "error": "Auf dem Host laeuft bereits ein Build "
+                              f"(PID {', '.join(str(p) for p in fremd)}).",
+                     "build": _build_snapshot()}
+    if not _BUILD_LOCK.acquire(blocking=False):
+        return 409, {"ok": False,
+                     "error": "Ein Build laeuft bereits. Bitte warten.",
+                     "build": _build_snapshot()}
+    with _BUILD_STATE_LOCK:
+        _BUILD_STATE.update({
+            "laeuft": True, "target": target,
+            "phase": (BUILD_SCRIPTS_ALL if target == "all"
+                      else BUILD_SCRIPTS_ISO)[0],
+            "gestartet": _iso(time.time()), "beendet": None,
+            "exit_code": None, "log": [],
+        })
+    _build_append(f"Build gestartet (Ziel: {target}).")
+    threading.Thread(target=_run_build, args=(target,), daemon=True).start()
+    return 202, {"ok": True, "target": target,
+                 "message": f"Build '{target}' laeuft. Fortschritt unter "
+                            "/api/studio/build-status oder im Studio."}
+
+
+TYPES = {".html": "text/html; charset=utf-8", ".js": "text/javascript",
+         ".css": "text/css; charset=utf-8", ".md": "text/plain; charset=utf-8",
+         ".png": "image/png"}
+
+
+def _iso(ts):
+    return datetime.fromtimestamp(ts, timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def frame_info():
+    """(Pfad, Quelle, Alter in Sekunden) fuer /api/emulator.png und Status."""
+    now = time.time()
+    if LIVE_FRAME.is_file():
+        age = now - LIVE_FRAME.stat().st_mtime
+        if age < LIVE_MAX_AGE:
+            return LIVE_FRAME, "live", round(age)
+    if STILL_FRAME.is_file():
+        return STILL_FRAME, "standbild", round(now - STILL_FRAME.stat().st_mtime)
+    return None, "keins", None
+
+
+def stream_mode():
+    """Von start-live.sh geschrieben: 'hls' (echter Strom) oder 'png'."""
+    try:
+        m = (HERE / ".live-state" / "stream-mode.txt").read_text(
+            encoding="utf-8").strip()
+    except Exception:
+        return "standbild"
+    return m if m in ("hls", "png") else "standbild"
+
+
+def live_fetch(name, query=""):
+    """(Status, Content-Type, Bytes) fuer Playlist/Segment vom
+    lokalen Medien-Server. Folgt der Cookie-Weiterleitung des Servers;
+    laeuft eine Sitzung ab (Neustart des Stroms), wird sie verworfen
+    und frisch begonnen, statt einen Fehler durchzureichen."""
+    path = f"{LIVE_PATH}/{name}" + (("?" + query) if query else "")
+    cookie = _live_cookie[0] if _live_cookie else None
+    for _ in range(5):
+        headers = {"Cookie": cookie} if cookie else {}
+        conn = http.client.HTTPConnection(LIVE_UPSTREAM[0],
+                                          LIVE_UPSTREAM[1], timeout=15)
+        conn.request("GET", path, headers=headers)
+        resp = conn.getresponse()
+        neues_cookie = (resp.getheader("Set-Cookie") or "").split(";")[0]
+        if neues_cookie:
+            cookie = neues_cookie
+            _live_cookie[:] = [cookie]
+        if resp.status in (301, 302, 303, 307, 308):
+            loc = resp.getheader("Location") or ""
+            resp.read()
+            conn.close()
+            if loc.startswith("/"):
+                path = loc
+                continue
+            break
+        if resp.status in (401, 403) and cookie:
+            # Sitzung des Servers abgelaufen (z. B. Strom neu gestartet):
+            # Cookie verwerfen und ohne Cookie neu beginnen.
+            resp.read()
+            conn.close()
+            cookie = None
+            _live_cookie[:] = []
+            continue
+        data = resp.read()
+        ctype = resp.getheader("Content-Type") or "application/octet-stream"
+        status_code = resp.status
+        conn.close()
+        return status_code, ctype, data
+    return 502, "application/json", b'{"ok": false, "error": "Live-Strom leer"}'
+
+
+def renderer_info():
+    """Welcher Grafik-Renderer den Emulator auf diesem Host treibt.
+
+    Bevorzugt die Zustandsdatei von start-live.sh, sonst das PCSX2-Log.
+    Ehrliche Aussage: Im Emulator-Fenster laeuft die Software-
+    Darstellung (Mesa llvmpipe ueber OpenGL), weil hier kein
+    Vulkan-Treiber und keine durchgereichte Hardware-GPU vorhanden
+    sind; das PCSX2-Log meldet den Vulkan-Fehlstart und das
+    OpenGL-Softwaregeraet.
+    """
+    try:
+        if RENDERER_STATE.is_file():
+            txt = RENDERER_STATE.read_text(encoding="utf-8").strip()
+            if txt:
+                return txt
+    except Exception:
+        pass
+    vulkan_fehlstart = False
+    for cand in EMULOG_CANDIDATES:
+        try:
+            with open(cand, encoding="utf-8", errors="ignore") as fh:
+                for line in fh:
+                    if "GL_RENDERER:" in line:
+                        dev = line.split("GL_RENDERER:", 1)[1].strip()
+                        extra = " (Vulkan-Start fehlgeschlagen)." if vulkan_fehlstart else "."
+                        return ("Software-Rendering auf diesem Host: OpenGL "
+                                f"({dev}), kein Vulkan-Treiber aktiv{extra}")
+                    if "vkCreateInstance failed" in line:
+                        vulkan_fehlstart = True
+        except Exception:
+            continue
+    if vulkan_fehlstart:
+        return ("Vulkan auf diesem Host nicht verfuegbar (kein kompatibler "
+                "Treiber); PCSX2 faellt auf OpenGL-Software (llvmpipe) zurueck.")
+    return ("Software-Rendering auf diesem Host (OpenGL/llvmpipe); "
+            "keine Hardware-GPU fuer den Emulator aktiv.")
+
+
+def _artifact_info(label, path):
+    kind = DOWNLOAD_KIND_BY_FILE.get(path.name)
+    if path.is_file():
+        st = path.stat()
+        return {"name": label, "datei": path.name, "vorhanden": True,
+                "bytes": st.st_size, "stand": _iso(st.st_mtime),
+                "mtime": st.st_mtime, "kind": kind,
+                "download_url": f"/api/download/{kind}" if kind else None,
+                "download_name": DOWNLOADS[kind][1] if kind else None,
+                "sha256": _sha256(path), "aelter_als_elf": None}
+    return {"name": label, "datei": path.name, "vorhanden": False,
+            "bytes": None, "stand": None, "mtime": None, "kind": kind,
+            "download_url": None, "download_name": None, "sha256": None,
+            "aelter_als_elf": None}
+
+
+def _blocks(text):
+    """Abschnitte ## ... mit jeweils zusammengefassten Bullet-Texten."""
+    out = {}
+    for part in re.split(r"^## ", text, flags=re.M)[1:]:
+        lines = part.splitlines()
+        titel = lines[0].strip() if lines else ""
+        bullets, cur = [], None
+        for line in lines[1:]:
+            if line.startswith("- "):
+                if cur is not None:
+                    bullets.append(cur)
+                cur = line[2:].strip()
+            elif cur is not None and line.strip():
+                cur += " " + line.strip()
+        if cur is not None:
+            bullets.append(cur)
+        out[titel] = bullets
+    return out
+
+
+def _parse_auftragsstand(text):
+    sections = _blocks(text)
+    aufgaben = []
+    abschnitt_zaehlung = {}
+    for abschnitt, bullets in sections.items():
+        low = abschnitt.lower()
+        if low.startswith("erledigt"):
+            basis, abschnitt_key = "erledigt", "Erledigt"
+        elif low.startswith("laufend"):
+            basis, abschnitt_key = "laufend", "Laufend"
+        elif low.startswith("blockiert"):
+            basis, abschnitt_key = "blockiert", "Blockiert"
+        elif low.startswith("nicht gestartet"):
+            basis, abschnitt_key = "nicht gestartet", "Nicht gestartet"
+        else:
+            continue
+        abschnitt_zaehlung[abschnitt_key] = len(bullets)
+        for b in bullets:
+            m = re.match(r"\*\*(.+?)\*\*\s*(.*)", b, flags=re.S)
+            titel = m.group(1).strip() if m else b[:90]
+            rest = m.group(2).strip() if m else ""
+            status = basis
+            vermerk = ""
+            if basis == "laufend" and "inzwischen erledigt" in b.lower():
+                status = "erledigt"
+                vermerk = "Abschnitt Laufend, Vermerk: inzwischen erledigt (siehe Arbeitsprotokoll)."
+            aufgaben.append({
+                "titel": titel, "text": rest, "abschnitt": abschnitt_key,
+                "status": status, "vermerk": vermerk,
+                "aktuell": status == "laufend",
+            })
+    status_zaehlung = {}
+    for a in aufgaben:
+        status_zaehlung[a["status"]] = status_zaehlung.get(a["status"], 0) + 1
+    gesamt = len(aufgaben)
+    erledigt = status_zaehlung.get("erledigt", 0)
+    prozent = round(erledigt * 100.0 / gesamt, 1) if gesamt else 0.0
+    protokoll = []
+    for abschnitt, bullets in sections.items():
+        if abschnitt.lower().startswith("arbeitsprotokoll"):
+            protokoll = bullets[-6:]
+    verify_lines = [ln.strip() for ln in text.splitlines()
+                    if "VERIFY_PASS" in ln]
+    return {
+        "aufgaben": aufgaben,
+        "abschnitt_zaehlung": abschnitt_zaehlung,
+        "status_zaehlung": status_zaehlung,
+        "gesamt": gesamt, "erledigt": erledigt, "prozent": prozent,
+        "basis": ("Gesamtfortschritt = erledigte Aufgaben x 100 / alle "
+                  "Aufgaben in den Abschnitten Erledigt, Laufend, "
+                  "Blockiert und Nicht gestartet. Eintraege im Abschnitt "
+                  "Laufend mit Vermerk 'inzwischen erledigt' zaehlen als "
+                  "erledigt. Laufend, blockiert und nicht gestartet "
+                  "zaehlen nicht als erledigt."),
+        "protokoll_neueste": protokoll,
+        "verify_pass_zeilen": verify_lines,
+        "stand": _iso(AUFTRAGSSTAND_FILE.stat().st_mtime)
+        if AUFTRAGSSTAND_FILE.is_file() else None,
+    }
+
+
+def _hex(e, prefix):
+    try:
+        return "#%02x%02x%02x" % (int(e[prefix + "r"]), int(e[prefix + "g"]),
+                                  int(e[prefix + "b"]))
+    except Exception:
+        return "#000000"
+
+
+def _raw_scene():
+    """Szenenflaechen roh aus scene.json (keine Validierung, kein Zurueck-
+    fallen auf Auslieferungswerte): zeigt den belegten Ist-Stand, auch
+    wenn die Werkzeug-Validierung noch die alte Elementzahl erwartet."""
+    data = json.loads(SCENE_FILE.read_text(encoding="utf-8"))
+    els = data.get("elements") if isinstance(data, dict) else data
+    flaechen = []
+    muster = {}
+    for e in els or []:
+        p = int(e.get("pattern", 0))
+        pname = PATTERN_NAMES[p] if 0 <= p < len(PATTERN_NAMES) else "?"
+        ort = ("Hallenboden (28,4 x 16,4 m Grundflaeche, Szene in scene.json)"
+               if e.get("id") == "boden"
+               else "Zonenflaeche in der Halle (scene.json)")
+        flaechen.append({
+            "id": e.get("id"), "name": e.get("name"), "zone": e.get("name"),
+            "muster": pname, "pattern": p,
+            "farbeA": _hex(e, ""), "farbeB": _hex(e, "2"),
+            "breite_m": e.get("w"), "tiefe_m": e.get("d"),
+            "verwendung": ort,
+        })
+        muster.setdefault(pname, []).append(e.get("name"))
+    uebersicht = [{"muster": PATTERN_NAMES[i] if i < len(PATTERN_NAMES) else str(i),
+                   "anzahl": len(muster.get(
+                       PATTERN_NAMES[i] if i < len(PATTERN_NAMES) else str(i), [])),
+                   "zonen": muster.get(
+                       PATTERN_NAMES[i] if i < len(PATTERN_NAMES) else str(i), [])}
+                  for i in range(6)]
+    return flaechen, uebersicht
+
+
+def _audio_manifest():
+    rows = []
+    if AUDIO_MANIFEST.is_file():
+        for line in AUDIO_MANIFEST.read_text(
+                encoding="utf-8", errors="ignore").splitlines():
+            cells = [c.strip() for c in line.strip().strip("|").split("|")]
+            if len(cells) >= 3 and cells[0].endswith(".wav"):
+                rows.append({"datei": cells[0], "zweck": cells[1],
+                             "dauer": cells[2],
+                             "peak": cells[3] if len(cells) > 3 else "",
+                             "groesse_manifest": cells[4] if len(cells) > 4 else ""})
+    return rows
+
+
+def _dir_listing(folder):
+    out = []
+    if folder.is_dir():
+        for p in sorted(folder.iterdir()):
+            if p.is_file():
+                st = p.stat()
+                out.append({"name": p.name, "bytes": st.st_size,
+                            "stand": _iso(st.st_mtime)})
+    return out
+
+
+def _disk(path):
+    try:
+        u = shutil.disk_usage(path)
+        return {"gesamt_bytes": u.total, "frei_bytes": u.free,
+                "belegt_bytes": u.used}
+    except Exception:
+        return {"gesamt_bytes": None, "frei_bytes": None,
+                "belegt_bytes": None}
+
+
+def system_info():
+    """Echte VPS-Systemdaten, nur lesend (keine Secrets, keine Fake-Werte)."""
+    out = {"zeit_utc": _iso(time.time())}
+    try:
+        out["cpu_last"] = [round(float(v), 2) for v in os.getloadavg()]
+    except Exception:
+        out["cpu_last"] = None
+    try:
+        out["cpu_anzahl"] = os.cpu_count()
+    except Exception:
+        out["cpu_anzahl"] = None
+    out["ram_gesamt_bytes"] = None
+    out["ram_verfuegbar_bytes"] = None
+    try:
+        vals = {}
+        for line in Path("/proc/meminfo").read_text(
+                encoding="utf-8", errors="ignore").splitlines():
+            parts = line.split()
+            if len(parts) >= 2 and parts[0] in ("MemTotal:", "MemAvailable:"):
+                vals[parts[0]] = int(parts[1]) * 1024
+        out["ram_gesamt_bytes"] = vals.get("MemTotal:")
+        out["ram_verfuegbar_bytes"] = vals.get("MemAvailable:")
+    except Exception:
+        pass
+    try:
+        out["uptime_sekunden"] = int(
+            float(Path("/proc/uptime").read_text(
+                encoding="utf-8").split()[0]))
+    except Exception:
+        out["uptime_sekunden"] = None
+    out["platte_root"] = _disk("/")
+    out["platte_tmp"] = _disk("/tmp")
+    return out
+
+
+def screenshots_info():
+    """Spiel-Screenshots: *.png direkt in poc-ps2/ (nicht rekursiv)."""
+    out = []
+    try:
+        for p in POC.glob("*.png"):
+            if p.is_file():
+                st = p.stat()
+                out.append({"name": p.name, "bytes": st.st_size,
+                            "stand": _iso(st.st_mtime),
+                            "mtime": st.st_mtime})
+    except Exception:
+        pass
+    out.sort(key=lambda x: x["mtime"], reverse=True)
+    for s in out:
+        s.pop("mtime", None)
+    return {"anzahl": len(out), "screenshots": out,
+            "zeit_utc": _iso(time.time())}
+
+
+def dashboard():
+    """Frischer Ist-Stand aus Auftragsstand, Szene, Dorf, Audio und
+    Artefakten. Jeder Teil ist einzeln abgesichert: Fehlt eine Quelle,
+    steht dort ein ehrlicher Fehler-Hinweis statt erfundener Werte."""
+    erg = {"zeit_utc": _iso(time.time())}
+    # Aufgaben + Gesamtfortschritt
+    try:
+        text = AUFTRAGSSTAND_FILE.read_text(encoding="utf-8")
+        erg["auftragsstand"] = _parse_auftragsstand(text)
+    except Exception as e:
+        erg["auftragsstand"] = {"fehler": f"nicht lesbar: {e}", "aufgaben": [],
+                                "gesamt": 0, "erledigt": 0, "prozent": 0.0,
+                                "status_zaehlung": {}, "abschnitt_zaehlung": {},
+                                "basis": "", "protokoll_neueste": [],
+                                "verify_pass_zeilen": [], "stand": None}
+    # Szene / Texturen (roh)
+    try:
+        flaechen, uebersicht = _raw_scene()
+        erg["texturen"] = {"flaechen": flaechen, "muster": uebersicht,
+                           "anzahl_flaechen": len(flaechen)}
+        erg["szene_roh_anzahl"] = len(flaechen)
+        erg["szene_hinweis"] = (
+            f"{len(flaechen)} Elemente roh aus scene.json gelesen. "
+            "Die Werkzeug-Validierung (/api/scene) akzeptiert die alte "
+            f"Fassung mit {len(DEFAULTS)} Elementen (ohne Synagoge) und die "
+            f"aktuelle mit {len(DEFAULTS11)} Elementen (mit Synagoge); "
+            "bei Abweichung liefert /api/scene Auslieferungswerte. "
+            "Dieses Dashboard zeigt bewusst die Rohdaten der Szene.")
+    except Exception as e:
+        erg["texturen"] = {"fehler": f"nicht lesbar: {e}", "flaechen": [],
+                           "muster": [], "anzahl_flaechen": 0}
+        erg["szene_roh_anzahl"] = 0
+        erg["szene_hinweis"] = ""
+    # Dorfzone + Figuren (village.json)
+    try:
+        v = json.loads(VILLAGE_FILE.read_text(encoding="utf-8"))
+        geb = v.get("gebaeude", [])
+        strassen = v.get("strassen", [])
+        figuren = []
+        for g in geb:
+            if g.get("ansprechperson"):
+                figuren.append({"name": g["ansprechperson"],
+                                "ort": g.get("name", ""),
+                                "gebaeude_id": g.get("id")})
+        erg["dorfzone"] = {
+            "strassen": [{"name": s.get("name"), "id": s.get("id"),
+                          "breite_m": s.get("w"), "laenge_m": s.get("d")}
+                         for s in strassen],
+            "gebaeude": [{"id": g.get("id"), "name": g.get("name"),
+                          "typ": g.get("typ"), "x": g.get("x"),
+                          "y": g.get("y"), "breite_m": g.get("w"),
+                          "tiefe_m": g.get("d"),
+                          "ansprechperson": g.get("ansprechperson") or "",
+                          "art": ("mit Ansprechperson und Kaufpunkt in "
+                                  "village.json" if g.get("ansprechperson")
+                                  else "Wohnhaus ohne Ansprechperson in "
+                                       "village.json (Kulisse)")}
+                         for g in geb],
+            "anzahl_gebaeude": len(geb), "anzahl_strassen": len(strassen),
+            "stand": _iso(VILLAGE_FILE.stat().st_mtime),
+        }
+        erg["figuren"] = figuren
+    except Exception as e:
+        erg["dorfzone"] = {"fehler": f"nicht lesbar: {e}", "strassen": [],
+                           "gebaeude": [], "anzahl_gebaeude": 0,
+                           "anzahl_strassen": 0, "stand": None}
+        erg["figuren"] = []
+    # Audio (audio_src)
+    wav = _dir_listing(AUDIO_WAV_DIR)
+    out = _dir_listing(AUDIO_OUT_DIR)
+    wav_namen = {w["name"]: w for w in wav}
+    manifest = []
+    for r in _audio_manifest():
+        w = wav_namen.get(r["datei"])
+        manifest.append({**r, "vorhanden_wav": w is not None,
+                         "bytes_wav": w["bytes"] if w else None,
+                         "stand_wav": w["stand"] if w else None})
+    erg["audio"] = {"manifest": manifest, "wav": wav, "umgewandelt": out,
+                    "anzahl_wav": len(wav), "anzahl_umgewandelt": len(out)}
+    # Artefakte + Zahlen
+    artefakte = [_artifact_info(n, p) for n, p in ARTIFACTS]
+    by_datei = {a["datei"]: a for a in artefakte}
+    elf = by_datei.get("poc_ps2.elf", {})
+    hinweise = []
+    iso = by_datei.get("poc_ps2.iso", {})
+    chd = by_datei.get("poc_ps2.chd", {})
+    if elf.get("mtime") and iso.get("mtime"):
+        hinweise.append("ISO-Zeitstand ist neuer oder gleich der ELF."
+                        if iso["mtime"] >= elf["mtime"]
+                        else "ISO ist aelter als die ELF (Neuabbau noetig).")
+    if elf.get("mtime") and chd.get("mtime") and chd["mtime"] < elf["mtime"]:
+        hinweise.append("CHD ist aelter als die aktuelle ELF.")
+    if not shutil.which("chdman"):
+        hinweise.append("chdman auf dieser Maschine nicht vorhanden (CHD-Neubau blockiert).")
+    # Rueckwaertskompatible Zusatzfelder: je Artefakt, ob es aelter ist
+    # als die aktuelle ELF (ISO/CHD muessen sonst neu gebaut werden).
+    elf_mtime = elf.get("mtime")
+    for a in artefakte:
+        if a["datei"] == "poc_ps2.elf" or elf_mtime is None \
+                or a.get("mtime") is None:
+            a["aelter_als_elf"] = None
+        else:
+            a["aelter_als_elf"] = bool(a["mtime"] < elf_mtime)
+    for a in artefakte:
+        a.pop("mtime", None)
+    path, quelle, alter = frame_info()
+    erg["projektzahlen"] = {
+        "artefakte": artefakte, "hinweise": hinweise,
+        "elf_stand": elf.get("stand"),
+        "iso_aelter_als_elf": iso.get("stand") is not None
+        and elf.get("stand") is not None
+        and any(a["datei"] == "poc_ps2.iso" and a["aelter_als_elf"]
+                for a in artefakte),
+        "chd_aelter_als_elf": chd.get("stand") is not None
+        and elf.get("stand") is not None
+        and any(a["datei"] == "poc_ps2.chd" and a["aelter_als_elf"]
+                for a in artefakte),
+        "chdman_vorhanden": shutil.which("chdman") is not None,
+        "pcsx2_vorhanden": os.path.exists("/tmp/squashfs-root/usr/bin/pcsx2-qt"),
+        "renderer": renderer_info(),
+        "stream_modus": stream_mode(),
+        "emulator_bild": {"quelle": quelle, "alter_sekunden": alter,
+                          "stand": _iso(path.stat().st_mtime) if path else None,
+                          "bytes": path.stat().st_size if path else None},
+    }
+    erg["system"] = system_info()
+    return erg
+
+
+def status():
+    path, quelle, alter = frame_info()
+    elf = None
+    if ELF_FILE.is_file():
+        st = ELF_FILE.stat()
+        elf = {"name": "poc_ps2.elf", "bytes": st.st_size, "stand": _iso(st.st_mtime)}
+    szene = None
+    if SCENE_FILE.is_file():
+        szene = {"stand": _iso(SCENE_FILE.stat().st_mtime),
+                 "elemente": len(load()["elements"])}
+    modus = stream_mode()
+    return {
+        "elf": elf,
+        "szene": szene,
+        "stream_modus": modus,
+        "live_hls_url": "/api/live/index.m3u8" if modus == "hls" else None,
+        "emulator_bild": {"quelle": quelle, "alter_sekunden": alter,
+                          "stand": _iso(path.stat().st_mtime) if path else None,
+                          "bytes": path.stat().st_size if path else None},
+        "pcsx2_vorhanden": os.path.exists("/tmp/squashfs-root/usr/bin/pcsx2-qt"),
+        "renderer": renderer_info(),
+        "zeit_utc": _iso(time.time()),
+    }
+
+
+class Handler(BaseHTTPRequestHandler):
+    def log_message(self, *a):
+        pass
+
+    def send_body(self, code, body, ctype="application/json"):
+        data = body if isinstance(body, bytes) else body.encode("utf-8")
+        self.send_response(code)
+        self.send_header("Content-Type", ctype)
+        self.send_header("Content-Length", str(len(data)))
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+        self.wfile.write(data)
+
+    def send_download(self, kind):
+        """Artefakt aus der Whitelist als Anhang streamen (in Haeppen,
+        die Datei wird nie komplett in den Speicher geladen)."""
+        entry = DOWNLOADS.get(kind)
+        if entry is None:
+            self.send_body(404, json.dumps({"ok": False,
+                                             "error": "nicht gefunden"}))
+            return
+        path, dl_name = entry
+        if not path.is_file():
+            self.send_body(404, json.dumps(
+                {"ok": False, "error": f"{path.name} nicht vorhanden"}))
+            return
+        size = path.stat().st_size
+        digest = _sha256(path)
+        self.send_response(200)
+        self.send_header("Content-Type", "application/octet-stream")
+        self.send_header("Content-Disposition",
+                         f'attachment; filename="{dl_name}"')
+        self.send_header("Content-Length", str(size))
+        self.send_header("Cache-Control", "no-store")
+        if digest:
+            self.send_header("X-Content-SHA256", digest)
+        self.end_headers()
+        with open(path, "rb") as fh:
+            while True:
+                chunk = fh.read(262144)
+                if not chunk:
+                    break
+                self.wfile.write(chunk)
+        self.wfile.flush()
+
+    def read_json_body(self, limit=1048576):
+        n = int(self.headers.get("Content-Length", "0") or 0)
+        if n < 0 or n > limit:
+            raise ValueError("Anfrage zu gross.")
+        raw = self.rfile.read(n) if n else b""
+        return json.loads(raw.decode("utf-8"))
+
+    def do_GET(self):
+        route = self.path.split("?")[0]
+        if route == "/api/scene":
+            self.send_body(200, json.dumps(load(), indent=2))
+            return
+        if route == "/api/status":
+            self.send_body(200, json.dumps(status(), indent=2))
+            return
+        if route == "/api/dashboard":
+            self.send_body(200, json.dumps(dashboard(), indent=2))
+            return
+        if route == "/api/system":
+            self.send_body(200, json.dumps(system_info(), indent=2))
+            return
+        if route == "/api/screenshots":
+            self.send_body(200, json.dumps(screenshots_info(), indent=2))
+            return
+        if route == "/api/shot":
+            name = (parse_qs(urlsplit(self.path).query)
+                    .get("name") or [""])[0]
+            # Strikt: nur eine .png-Datei direkt in poc-ps2/, kein Pfad.
+            if (not name or name != Path(name).name or "/" in name
+                    or "\\" in name or ".." in name
+                    or name.startswith(".")
+                    or Path(name).suffix != ".png"):
+                self.send_body(404, json.dumps(
+                    {"ok": False, "error": "nicht gefunden"}))
+                return
+            candidate = (POC / name).resolve()
+            if candidate.parent != POC.resolve() or not candidate.is_file():
+                self.send_body(404, json.dumps(
+                    {"ok": False, "error": "nicht gefunden"}))
+                return
+            self.send_body(200, candidate.read_bytes(), "image/png")
+            return
+        if route.startswith("/api/live/"):
+            name = route[len("/api/live/"):]
+            if not name or "/" in name or "\\" in name or ".." in name:
+                self.send_body(404, json.dumps({"ok": False,
+                                                "error": "nicht gefunden"}))
+                return
+            query = self.path.split("?", 1)[1] if "?" in self.path else ""
+            try:
+                code, ctype, data = live_fetch(name, query)
+            except Exception:
+                self.send_body(502, json.dumps(
+                    {"ok": False, "error": "Live-Strom nicht erreichbar"}))
+                return
+            self.send_body(code, data, ctype)
+            return
+        if route == "/api/emulator.png":
+            path, _quelle, _alter = frame_info()
+            if path is None:
+                self.send_body(404, json.dumps({"ok": False,
+                                                "error": "kein Emulator-Bild vorhanden"}))
+                return
+            self.send_body(200, path.read_bytes(), "image/png")
+            return
+        if route == "/api/village":
+            try:
+                self.send_body(200, json.dumps(load_village(), indent=2,
+                                               ensure_ascii=False))
+            except Exception as e:
+                self.send_body(500, json.dumps({"ok": False, "error": str(e)}))
+            return
+        if route == "/api/textures":
+            self.send_body(200, json.dumps(textures_info(), indent=2))
+            return
+        if route == "/api/texture":
+            name = (parse_qs(urlsplit(self.path).query)
+                    .get("name") or [""])[0]
+            # Strikt: nur eine gelistete *.png direkt in textures-cc0/.
+            if (not name or name != Path(name).name or "/" in name
+                    or "\\" in name or ".." in name
+                    or name.startswith(".")
+                    or Path(name).suffix != ".png"
+                    or name not in _texture_name_set()):
+                self.send_body(404, json.dumps(
+                    {"ok": False, "error": "nicht gefunden"}))
+                return
+            candidate = (TEX_DIR / name).resolve()
+            if candidate.parent != TEX_DIR.resolve() or not candidate.is_file():
+                self.send_body(404, json.dumps(
+                    {"ok": False, "error": "nicht gefunden"}))
+                return
+            self.send_body(200, candidate.read_bytes(), "image/png")
+            return
+        if route == "/api/lua-config":
+            try:
+                self.send_body(200, json.dumps(lua_config_info(), indent=2,
+                                               ensure_ascii=False))
+            except Exception as e:
+                self.send_body(500, json.dumps({"ok": False, "error": str(e)}))
+            return
+        if route == "/api/studio/build-status":
+            snap = _build_snapshot()
+            snap["ok"] = True
+            self.send_body(200, json.dumps(snap, indent=2))
+            return
+        if route.startswith("/api/download/"):
+            self.send_download(route[len("/api/download/"):])
+            return
+        rel = "index.html" if self.path in ("/", "") else self.path.lstrip("/").split("?")[0]
+        path = (HERE / rel).resolve()
+        if HERE not in path.parents or not path.is_file():
+            self.send_body(404, "nicht gefunden", "text/plain; charset=utf-8")
+            return
+        self.send_body(200, path.read_bytes(), TYPES.get(path.suffix, "application/octet-stream"))
+
+    def do_POST(self):
+        route = self.path.split("?")[0]
+        if route == "/api/studio/build":
+            try:
+                body = self.read_json_body()
+                target = body.get("target") if isinstance(body, dict) else None
+            except Exception as e:
+                self.send_body(400, json.dumps({"ok": False, "error": str(e)}))
+                return
+            code, payload = start_build(target)
+            self.send_body(code, json.dumps(payload, indent=2))
+            return
+        if route not in ("/api/scene", "/api/village", "/api/lua-config"):
+            self.send_body(404, "nicht gefunden", "text/plain; charset=utf-8")
+            return
+        try:
+            if route == "/api/scene":
+                # Wie bisher: Content-Length lesen, validieren, schreiben.
+                n = int(self.headers.get("Content-Length", "0"))
+                scene = validate(json.loads(self.rfile.read(n).decode("utf-8")))
+                save(scene)
+                self.send_body(200, json.dumps({"ok": True,
+                                                 "message": "scene.json + scene_tweaks.h geschrieben. Jetzt ../build.sh ausfuehren."}))
+            elif route == "/api/village":
+                village = validate_village(self.read_json_body())
+                backup = save_village(village)
+                self.send_body(200, json.dumps({
+                    "ok": True,
+                    "message": "village.json + village_data.h geschrieben "
+                               f"(Sicherung: {', '.join(backup) or 'keine'}). "
+                               "Jetzt neu bauen.",
+                    "backup": backup}))
+            else:  # /api/lua-config
+                body = self.read_json_body()
+                if not isinstance(body, dict):
+                    raise ValueError("Lua-Config muss ein Objekt sein.")
+                backup, neu = save_lua(body.get("cfg"), body.get("missionen"))
+                self.send_body(200, json.dumps({
+                    "ok": True,
+                    "message": "scripts.lua aktualisiert "
+                               f"(Sicherung: {', '.join(backup) or 'keine'}). "
+                               "Wirkt ab dem naechsten Spielstart bzw. Disc-Bau.",
+                    "backup": backup, "quelltext": neu}))
+        except Exception as e:
+            self.send_body(400, json.dumps({"ok": False, "error": str(e)}))
+
+
+def main():
+    port = int(os.environ.get("GUI_PORT", "4174"))
+    server = ThreadingHTTPServer(("127.0.0.1", port), Handler)
+    print(f"Asylheim-Werkzeug: http://127.0.0.1:{port}/  (nur lokal)", flush=True)
+    server.serve_forever()
+
+
+if __name__ == "__main__":
+    main()

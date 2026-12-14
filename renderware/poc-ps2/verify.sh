@@ -51,10 +51,44 @@ if [ -x "$READELF" ] && [ -f "$ELF" ]; then
     [ -n "$entry" ] && [ "$entry" != "0x0" ] || fail "no entry point"
     note "entry point: $entry"
     syms="$($NM "$ELF" 2>/dev/null)"
-    for s in _binary_sio2man_irx_start _binary_padman_irx_start vu1_im3d_desc; do
+    for s in _binary_sio2man_irx_start _binary_padman_irx_start vu1_im3d_desc \
+             _binary_audsrv_irx_start _binary_libsd_irx_start _binary_cdfs_irx_start; do
         echo "$syms" | grep -q "$s" || fail "missing symbol $s"
     done
+    for s in audsrv_init audsrv_play_audio padRead padInit luaL_newstate luaL_loadbuffer; do
+        echo "$syms" | grep -q "$s" || fail "missing engine symbol $s"
+    done
     strings "$ELF" | grep -q "SyncV first CSR" || fail "debug prints missing"
+    strings "$ELF" | grep -q "tax audit week" || fail "weekly tax audit missing"
+    strings "$ELF" | grep -q "tax_checks" || fail "accelerated week test missing"
+    strings "$ELF" | grep -q "STEUERPRUEFUNG WOCHE" || fail "tax audit dialog missing"
+    strings "$ELF" | grep -q "synagogue_checks" || fail "synagogue event checks missing"
+    strings "$ELF" | grep -q "KNOBLAUCHZEHE" || fail "synagogue garlic item missing"
+    strings "$ELF" | grep -q "SYNAGOGE WIEDER SICHER" || fail "synagogue resolve dialog missing"
+    strings "$ELF" | grep -q "village_checks" || fail "village world checks missing"
+    strings "$ELF" | grep -q "village buy building=" || fail "village shops missing"
+    strings "$ELF" | grep -q "village deliver place=" || fail "village delivery missing"
+    strings "$ELF" | grep -q "BERATER" || fail "village contact persons missing"
+    strings "$ELF" | grep -q "phone event" || fail "phone side event missing"
+    strings "$ELF" | grep -q "Hannel-Ohre" || fail "phone sentence missing"
+    strings "$ELF" | grep -q "phone speech enqueue" || fail "phone speech path missing"
+    strings "$ELF" | grep -q "wandbild ready" || fail "wall picture texture missing"
+    strings "$ELF" | grep -q "audio ready" || fail "audio layer missing"
+    strings "$ELF" | grep -q "textures ready" || fail "texture upload missing"
+    strings "$ELF" | grep -q "pad_direct ready" || fail "direct pad layer missing"
+    strings "$ELF" | grep -q "lua script ready" || fail "lua layer missing"
+    strings "$ELF" | grep -q "bank credit hired" || fail "bank credit missing"
+    strings "$ELF" | grep -q "player moved" || fail "movement log missing"
+    strings "$ELF" | grep -q "player pitch" || fail "view pitch log missing"
+    strings "$ELF" | grep -q "rom0:PADMAN" || fail "rom0 padman load missing"
+    strings "$ELF" | grep -q "AUDSRV.IRX" || fail "disc audsrv load missing"
+    strings "$ELF" | grep -q "mission done idx=" || fail "lua missions missing"
+    strings "$ELF" | grep -q "MISSION %d/6" || fail "mission HUD line missing"
+    strings "$ELF" | grep -q "upgrade bought idx=" || fail "incremental upgrades missing"
+    strings "$ELF" | grep -q "SELECT=SECURITY" || fail "synagogue SELECT call missing"
+    strings "$ELF" | grep -q "synagogue timeout" || fail "synagogue timeout missing"
+    strings "$ELF" | grep -q "complaint banner resident=" || fail "complaint banner missing"
+    strings "$ELF" | grep -q "tageskreis channel start" || fail "tageskreis channel missing"
 else
     fail "readelf/nm not found under $PS2DEV_DIR"
 fi
@@ -86,8 +120,14 @@ note "emulator mode: $MODE ($PCSX2_BIN_FOUND)"
 
 if [ "$MODE" = flatpak ]; then
     LOG_FILE="$HOME/.var/app/net.pcsx2.PCSX2/config/PCSX2/logs/emulog.txt"
+    FINI="$HOME/.var/app/net.pcsx2.PCSX2/config/PCSX2/inis/PCSX2.ini"
+    if [ -f "$FINI" ]; then
+        # EE printf reaches emulog only with IOP console + file logging
+        sed -i 's/^EnableIOPConsole = false/EnableIOPConsole = true/; s/^EnableFileLogging = false/EnableFileLogging = true/' "$FINI" 2>/dev/null
+        grep -q "^\[Logging\]" "$FINI" || printf '\n[Logging]\nEnableIOPConsole = true\nEnableFileLogging = true\n' >> "$FINI"
+    fi
     note "running flatpak PCSX2 for up to ${RUN_SECONDS}s (uses your config/BIOS)..."
-    timeout "$RUN_SECONDS" flatpak run net.pcsx2.PCSX2 -elf "$ELF" \
+    timeout "$RUN_SECONDS" flatpak run net.pcsx2.PCSX2 "$ELF" \
         > /tmp/poc-ps2-verify-pcsx2.log 2>&1
     if [ -f "$LOG_FILE" ] && grep -q "frame 0" "$LOG_FILE" 2>/dev/null; then
         echo "VERIFY_PASS"; exit 0
@@ -130,7 +170,13 @@ env = {
     'LD_LIBRARY_PATH': '/tmp/squashfs-root/usr/lib',
     'QT_PLUGIN_PATH': '/tmp/squashfs-root/usr/lib/qt6/plugins',
     'DBUS_SESSION_BUS_ADDRESS': 'unix:path=/tmp/dbus-none',
+    'SDL_AUDIODRIVER': 'dummy',
 }
+for stale in ('/tmp/.X99-lock', '/tmp/.X11-unix/X99'):
+    try:
+        os.unlink(stale)
+    except Exception:
+        pass
 xvfb = subprocess.Popen(
     ['Xvfb', ':99', '-screen', '0', '1280x800x24', '-listen', 'tcp', '-ac'],
     stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
@@ -146,7 +192,7 @@ def log_text():
 
 def launch(wait_seconds, poll):
     proc = subprocess.Popen(
-        [BIN, '-elf', ELF],
+        [BIN, ELF],
         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
         env=env, cwd='/tmp/squashfs-root')
     result = None
@@ -188,6 +234,22 @@ try:
                       'SetupWizardIncomplete = false')
         t = t.replace('SetupWizardIncomplete=true',
                       'SetupWizardIncomplete=false')
+        # EE printf reaches emulog only with IOP console + file logging
+        if '[Logging]' in t:
+            t = t.replace('EnableIOPConsole = false', 'EnableIOPConsole = true')
+            t = t.replace('EnableIOPConsole=false', 'EnableIOPConsole=true')
+            t = t.replace('EnableFileLogging = false', 'EnableFileLogging = true')
+            t = t.replace('EnableFileLogging=false', 'EnableFileLogging=true')
+            if 'EnableIOPConsole' not in t:
+                t = t.replace('[Logging]', '[Logging]\nEnableIOPConsole = true\nEnableFileLogging = true', 1)
+        else:
+            t += '\n[Logging]\nEnableIOPConsole = true\nEnableFileLogging = true\n'
+        # Null audio backend: hosts without a sound device otherwise get
+        # a modal Cubeb error dialog that blocks the emulator window.
+        t = t.replace('Backend = Cubeb', 'Backend = Null')
+        t = t.replace('Backend=Cubeb', 'Backend=Null')
+        if '[SPU2/Output]' in t and 'Backend' not in t.split('[SPU2/Output]', 1)[1].split('[', 1)[0]:
+            t = t.replace('[SPU2/Output]', '[SPU2/Output]\nBackend = Null', 1)
         open(INI, 'w').write(t)
     # phase B: real run with log polling
     result, executed = launch(RUN_SECONDS, poll=True)
@@ -205,6 +267,23 @@ finally:
     xvfb.terminate()
 PYEOF
 PYRC=$?
+
+# ---------------------------------------------------------- ISO-Gleichheit
+# Die Boot-ELF auf der Disc (SLES_999.99) muss hashgleich zur gebauten
+# poc_ps2.elf sein. Nur geprueft, wenn ISO und isoinfo vorhanden sind;
+# sonst Hinweis ohne Fehler (Disc wird mit make_iso.sh gebaut).
+ISO="$HERE/poc_ps2.iso"
+if [ -s "$ISO" ] && command -v isoinfo >/dev/null 2>&1; then
+    DISC_SHA=$(isoinfo -i "$ISO" -x "/SLES_999.99;1" 2>/dev/null | sha256sum | cut -d' ' -f1)
+    ELF_SHA=$(sha256sum "$ELF" | cut -d' ' -f1)
+    if [ "$DISC_SHA" = "$ELF_SHA" ]; then
+        note "ISO boot ELF identical to poc_ps2.elf ($ELF_SHA)"
+    else
+        fail "ISO boot ELF differs from poc_ps2.elf"
+    fi
+else
+    note "ISO check skipped (no ISO or no isoinfo)"
+fi
 
 LOGF=/tmp/poc-ps2-verify-home/.config/PCSX2/logs/emulog.txt
 if grep -q "frame 0" "$LOGF" 2>/dev/null; then

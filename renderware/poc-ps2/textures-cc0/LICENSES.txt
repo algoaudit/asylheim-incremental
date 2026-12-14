@@ -1,0 +1,19 @@
+Texturen in textures-cc0/src (Originale, 1K diffuse JPG) und die
+abgeleiteten 256-px-Fassungen (textures-cc0/*_256.png und
+*_ps2_256.png, verkleinert, PS2-Fassung auf 64 Farben quantisiert)
+stammen von Poly Haven (https://polyhaven.com) und stehen unter
+CC0 1.0 Universal (Public Domain, kommerzielle Nutzung ohne
+Namensnennung erlaubt): https://creativecommons.org/publicdomain/zero/1.0/
+
+Assets (ID, Quellseite https://polyhaven.com/a/<ID>, Datei, MD5, 1K diffuse JPG):
+- asphalt_02, asphalt_02_diff_1k.jpg, 731707 Byte, md5 fa19772d4817754c3efab708c651f5a8
+- brown_brick_02, brown_brick_02_diff_1k.jpg, 425513 Byte, md5 c613a284d3ac4a25256bb93cf4d77328
+- aerial_grass_rock, aerial_grass_rock_diff_1k.jpg, 666655 Byte, md5 e920ce36afd0abff000b8366d3d768d3
+- brown_planks_04, brown_planks_04_diff_1k.jpg, 190645 Byte, md5 e24c398b26c8adbe9f11cdc7adc0f8a5
+- plastered_wall_04, plastered_wall_04_diff_1k.jpg, 299230 Byte, md5 3a45e9e3ff0c6aa179371dff02bded1f
+- cobblestone_floor_01, cobblestone_floor_01_diff_1k.jpg, 459525 Byte, md5 ef7a4b9314ccd7f11ea07a06b81e515a
+- ceramic_roof_01, ceramic_roof_01_diff_1k.jpg, 547031 Byte, md5 5c8b9deb160ae011b496f7d0b8470cbb
+
+Download ueber die Poly-Haven-API (https://api.polyhaven.com/files/<ID>),
+Dateien von dl.polyhaven.org, geladen am 2026-12-14. Die abgeleiteten
+Fassungen werden unter denselben Bedingungen weitergegeben (CC0).

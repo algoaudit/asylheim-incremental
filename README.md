@@ -43,6 +43,28 @@ Der Spielstand wird lokal im Browser gespeichert.
 Side-Events sind Paket-Alarm, verstopftes WC, Aktenberg im Polizeibüro,
 ein Bewohner findet sein Zimmer nicht und ein umgefallenes Regal.
 
+## Steuerwoche (Web und PS2)
+
+Jede Spielwoche läuft ein Timer. Läuft er ab, kommt der Steuerbeamte
+ins Heim und prüft die Papiere aller Bewohner. Im Steuer-Panel (Web)
+und im HUD (PS2) steht je Bewohner der Stand: erledigt, offen oder
+fehlerhaft, dazu der nächste Prüftermin, offene Fehler und Strafen.
+
+- Papiere selbst machen: zum Bewohner gehen und die Aktion ausführen.
+  Du bist gebunden und kannst nicht laufen oder anderes tun (E bricht ab; PS2: Kreis).
+- Betreuer einstellen (Shop, PS2: L2) und Bewohnern zuweisen (Panel; PS2: L1 am Bewohner).
+  Die Zuweisung kostet 5 €, der Betreuer arbeitet die Papiere über Zeit ab.
+- Bleibt ein Bewohner bis zur Prüfung offen (20 €) oder fehlerhaft (10 €),
+  zahlst du als Heimleiter die Buße, verlierst Ruf und musst danach einen
+  Betreuer nachstellen. Offene Strafen zahlst du einzeln im Panel (PS2: Start).
+- Bewohner haben Sonderschutz: fehlende Betreuung erzeugt Beschwerden und
+  Anzeigen bei dir. Antworte (10 €), zahle (18 €, Anzeige 30 €) oder weise
+  einen Betreuer zu. Gute Betreuung senkt die Fehlerquote stark.
+
+Testabkürzung Web: Seite mit `?taxTest=1` öffnen, dann läuft die erste
+Woche in 6 Sekunden ab. Die PS2-Version startet mit einer beschleunigten
+Wochen-Testrunde im Log (`tax_checks`, `week_test`).
+
 ## RenderWare/librw-Testraum
 
 Unter `renderware/poc/` liegt ein echter librw-Testraum als

@@ -14,10 +14,15 @@ AR      := ee-ar
 CPP     := cpp
 DVPAS   := ee-dvp-as
 
-CXXFLAGS := -O2 -DRW_PS2 -DLODEPNG_NO_COMPILE_CPP -DNDEBUG \
+CXXFLAGS := -O2 -DRW_PS2 -DLODEPNG_NO_COMPILE_CPP -DNDEBUG -DLUA_USE_C89=1 \
+            -Wall -Wno-unused-parameter \
             -fno-exceptions -fno-common \
-            -Icompat \
+            -Icompat -Ilualib/lua-5.4.7/src \
             -I$(LIBRW) -I$(LIBRW)/skeleton \
+            -I$(PS2SDK)/ee/include -I$(PS2SDK)/common/include
+CC       := ee-gcc
+CFLAGS   := -O2 -DLUA_USE_C89=1 -DLUA_USE_APICHECK=0 -fno-common -Wall -Wno-unused-parameter \
+            -Ilualib/lua-5.4.7/src \
             -I$(PS2SDK)/ee/include -I$(PS2SDK)/common/include
 
 OBJDIR  := build/obj
@@ -27,7 +32,14 @@ LIBOBJS := $(patsubst $(LIBRW)/%.cpp,$(OBJDIR)/%.o,$(wildcard $(LIBRW)/src/*.cpp
 VUOBJS  := $(patsubst $(LIBRW)/src/ps2/vu1/%.dsm,$(OBJDIR)/vu1/%.o,$(wildcard $(LIBRW)/src/ps2/vu1/*.dsm))
 APPOBJS := $(OBJDIR)/main_ps2.o $(OBJDIR)/skeleton.o $(OBJDIR)/camera.o $(OBJDIR)/ps2skel.o $(OBJDIR)/compat.o
 
-LIBS := -L$(PS2SDK)/ee/lib -lkernel -lpad -ldma -lgraph -lcdvd -ldebug -lm
+# Lua 5.4.7 (echte Quelle unter lualib/, MIT-Lizenz dort): nur Kern +
+# Basis-/String-/Table-/Math-Bibliothek; kein IO/OS/Package (EE-Stand).
+LUASRC  := lapi lauxlib lbaselib lcode lctype ldebug ldo ldump lfunc lgc llex \
+           lmathlib lmem lobject lopcodes lparser lstate lstring lstrlib \
+           ltable ltablib ltm lundump lvm lzio
+LUAOBJS := $(patsubst %,$(OBJDIR)/lua/%.o,$(LUASRC))
+
+LIBS := -L$(PS2SDK)/ee/lib -lkernel -lpad -ldma -lgraph -ldraw -lpacket -lcdvd -ldebug -laudsrv -lm
 
 all: poc_ps2.elf
 
@@ -39,7 +51,7 @@ $(OBJDIR)/vu1/%.o: $(LIBRW)/src/ps2/vu1/%.dsm
 	mkdir -p $(dir $@)
 	$(CPP) -x assembler-with-cpp "$<" | $(DVPAS) -I "$(dir $<)" -o "$@"
 
-$(OBJDIR)/main_ps2.o: main_ps2.cpp
+$(OBJDIR)/main_ps2.o: main_ps2.cpp scene_tweaks.h village_data.h textures_embedded.h wandbild_embedded.h
 	mkdir -p $(OBJDIR)
 	$(CXX) $(CXXFLAGS) -c $< -o $@
 
@@ -59,12 +71,18 @@ $(OBJDIR)/compat.o: compat.cpp
 	mkdir -p $(OBJDIR)
 	$(CXX) $(CXXFLAGS) -c $< -o $@
 
+$(OBJDIR)/lua/%.o: lualib/lua-5.4.7/src/%.c
+	mkdir -p $(dir $@)
+	$(CC) $(CFLAGS) -c $< -o $@
+
 build/librw.a: $(LIBOBJS) $(VUOBJS)
 	mkdir -p build
 	$(AR) rcs $@ $(LIBOBJS) $(VUOBJS)
 
 # Embedded IOP modules: makes poc_ps2.elf a single self-contained file.
-EMBEDOBJS := $(OBJDIR)/embedded/sio2man_embed.o $(OBJDIR)/embedded/padman_embed.o
+EMBEDOBJS := $(OBJDIR)/embedded/sio2man_embed.o $(OBJDIR)/embedded/padman_embed.o \
+             $(OBJDIR)/embedded/libsd_embed.o $(OBJDIR)/embedded/audsrv_embed.o \
+             $(OBJDIR)/embedded/cdfs_embed.o
 
 $(OBJDIR)/embedded/sio2man_embed.o: $(PS2SDK)/iop/irx/sio2man.irx
 	mkdir -p $(OBJDIR)/embedded
@@ -74,8 +92,20 @@ $(OBJDIR)/embedded/padman_embed.o: $(PS2SDK)/iop/irx/padman.irx
 	mkdir -p $(OBJDIR)/embedded
 	cd $(dir $<) && ee-objcopy -I binary -O elf32-littlemips padman.irx $(abspath $@)
 
-poc_ps2.elf: $(APPOBJS) $(EMBEDOBJS) build/librw.a
-	$(CXX) -o $@ $(APPOBJS) $(EMBEDOBJS) build/librw.a $(LIBS)
+$(OBJDIR)/embedded/libsd_embed.o: $(PS2SDK)/iop/irx/libsd.irx
+	mkdir -p $(OBJDIR)/embedded
+	cd $(dir $<) && ee-objcopy -I binary -O elf32-littlemips libsd.irx $(abspath $@)
+
+$(OBJDIR)/embedded/audsrv_embed.o: $(PS2SDK)/iop/irx/audsrv.irx
+	mkdir -p $(OBJDIR)/embedded
+	cd $(dir $<) && ee-objcopy -I binary -O elf32-littlemips audsrv.irx $(abspath $@)
+
+$(OBJDIR)/embedded/cdfs_embed.o: $(PS2SDK)/iop/irx/cdfs.irx
+	mkdir -p $(OBJDIR)/embedded
+	cd $(dir $<) && ee-objcopy -I binary -O elf32-littlemips cdfs.irx $(abspath $@)
+
+poc_ps2.elf: $(APPOBJS) $(EMBEDOBJS) $(LUAOBJS) build/librw.a
+	$(CXX) -o $@ $(APPOBJS) $(EMBEDOBJS) $(LUAOBJS) build/librw.a $(LIBS)
 
 clean:
 	rm -rf build poc_ps2.elf
