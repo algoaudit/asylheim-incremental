@@ -968,6 +968,34 @@ button:focus-visible, .chip:focus-visible {
   pointer-events: none;
 }
 #doorPrompt[hidden] { display: none; }
+
+/* GTA-Übergang in Innenräume: kurze Ausblendung zu Schwarz (0,45 s gesamt). */
+#fadeVeil {
+  position: fixed;
+  inset: 0;
+  z-index: 55;
+  background: #000;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.225s ease-in;
+}
+#fadeVeil.on { opacity: 1; transition: opacity 0.225s ease-out; }
+
+/* Innenraum-Anzeige auf der HUD-Karte (aktuelle Bankfiliale usw.). */
+#interiorBadge {
+  margin-top: 5px;
+  padding: 4px 8px;
+  border-radius: 99px;
+  border: 1px solid rgba(242, 183, 5, 0.65);
+  background: rgba(58, 46, 14, 0.82);
+  color: #ffe9a8;
+  font-family: "Red Hat Display", "Red Hat Text", sans-serif;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+  text-align: center;
+}
+#interiorBadge[hidden] { display: none; }
 #doorPrompt .key {
   background: var(--amber2);
   color: #211a05;
@@ -1032,3 +1060,20 @@ button:focus-visible, .chip:focus-visible {
   * { transition: none !important; animation: none !important; }
 }
 
+
+
+/* Arbeits-Fluss-Pille und Bewohner-Wunsch-Karte */
+.chip.flow { background: #f2b705; color: #241a00; border-color: #ffe08a; font-weight: 900; letter-spacing: 0.04em; }
+.chip.flow[hidden] { display: none; }
+#microCard {
+  position: fixed; z-index: 29; left: 50%; transform: translateX(-50%);
+  bottom: calc(196px + env(safe-area-inset-bottom)); width: min(340px, calc(100vw - 20px));
+  background: var(--glass-bg); -webkit-backdrop-filter: blur(8px) saturate(1.25); backdrop-filter: blur(8px) saturate(1.25);
+  border: 1px solid var(--glass-line); border-top: 4px solid #f2b705;
+  border-radius: var(--radius); box-shadow: var(--glass-shadow); padding: 9px 12px 10px; font-size: 12px;
+}
+#microCard[hidden] { display: none; }
+#microCard p { margin: 0; color: var(--muted); font-weight: 650; }
+#microTimer { color: var(--amber2); font-weight: 800; }
+#microCloseBtn { margin-left: auto; font: inherit; font-size: 13px; font-weight: 800; width: 24px; height: 24px; border-radius: 50%; border: 1px solid var(--glass-line); background: rgba(255,255,255,0.10); color: var(--ink); cursor: pointer; padding: 0; line-height: 1; }
+@media (max-width: 620px) { #microCard { bottom: calc(252px + env(safe-area-inset-bottom)); } }

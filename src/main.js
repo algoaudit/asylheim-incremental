@@ -673,6 +673,109 @@ function ledgerMakeEntry(input) {
 }
 /* r9-core-end */
 
+/* ultimate-core-start:
+   Arbeits-Fluss, Bulli-Express, Bewohner-Wünsche und die 15-teilige
+   Heim-Story als reine Regeln. Nur Zahlen und Listen, damit sie auch
+   ohne Spielfenster geprüft werden können. */
+const FLOW_CFG = { windowSec: 45, maxLevel: 5, bonusPerLevel: 0.10 };
+function flowLevelForStreak(streak) {
+  const s = Math.floor(Number(streak) || 0);
+  return Math.max(1, Math.min(FLOW_CFG.maxLevel, s));
+}
+function flowBonusForLevel(level) {
+  const l = Math.max(1, Math.min(FLOW_CFG.maxLevel, Math.floor(Number(level) || 1)));
+  return (l - 1) * FLOW_CFG.bonusPerLevel;
+}
+function flowMultForLevel(level) {
+  return 1 + flowBonusForLevel(level);
+}
+function flowNextStreak(prevStreak, prevAtSec, nowSec, windowSec) {
+  const win = Number(windowSec) > 0 ? Number(windowSec) : FLOW_CFG.windowSec;
+  const now = Number(nowSec) || 0;
+  const prev = Number(prevAtSec);
+  if (Number.isFinite(prev) && prev >= 0 && now - prev >= 0 && now - prev <= win) {
+    return Math.max(1, Math.floor(Number(prevStreak) || 0)) + 1;
+  }
+  return 1;
+}
+const EXPRESS_CFG = { windowSec: 90, bonusPct: 25, ruf: 1 };
+function expressBonusFor(baseBonusEUR, elapsedSec, windowSec) {
+  const win = Number(windowSec) > 0 ? Number(windowSec) : EXPRESS_CFG.windowSec;
+  const elapsed = Number(elapsedSec);
+  if (!Number.isFinite(elapsed) || elapsed < 0 || elapsed > win) return 0;
+  const base = Math.max(0, Math.floor(Number(baseBonusEUR) || 0));
+  return Math.round(base * (EXPRESS_CFG.bonusPct / 100));
+}
+const MICRO_CFG = { intervalSec: 150, windowSec: 120, maxStreakBonus: 0.30, perStreak: 0.05 };
+const MICRO_DEFS = [
+  { id: 'kaffee', label: 'Kaffee bringen', station: 'food', stationLabel: 'Küche', eur: 18, ruf: 3 },
+  { id: 'verband', label: 'Verband wechseln', station: 'shower', stationLabel: 'Duschen', eur: 24, ruf: 3 },
+  { id: 'mahlzeit', label: 'Warme Mahlzeit', station: 'food', stationLabel: 'Küche', eur: 28, ruf: 4 },
+  { id: 'beratung', label: 'Kurzes Gespräch', station: 'counsel', stationLabel: 'Beratung', eur: 32, ruf: 4 },
+  { id: 'putzdienst', label: 'Sauber machen', station: 'shower', stationLabel: 'Duschen', eur: 38, ruf: 5 }
+];
+function microDefFor(id) {
+  return MICRO_DEFS.find((d) => d.id === id) || null;
+}
+function microPickFor(index) {
+  const i = Math.floor(Number(index) || 0);
+  return MICRO_DEFS[((i % MICRO_DEFS.length) + MICRO_DEFS.length) % MICRO_DEFS.length];
+}
+function microMultForStreak(streak) {
+  const s = Math.max(0, Math.floor(Number(streak) || 0));
+  return 1 + Math.min(MICRO_CFG.maxStreakBonus, s * MICRO_CFG.perStreak);
+}
+function microRewardFor(def, streak) {
+  if (!def) return { eur: 0, ruf: 0, mult: 1 };
+  const mult = microMultForStreak(streak);
+  return { eur: Math.round(def.eur * mult), ruf: def.ruf, mult };
+}
+const STORY_PRESTIGE_MULT = 1.15;
+const STORY_CHAPTERS = [
+  { id: 1, name: 'Ankommen in Hesepe' },
+  { id: 2, name: 'Betten, Essen, Dusche' },
+  { id: 3, name: 'Erste Steuerwoche' },
+  { id: 4, name: 'Ruf im Dorf' },
+  { id: 5, name: 'Team im Heim' },
+  { id: 6, name: 'Bulli für Hesepe' },
+  { id: 7, name: 'Landkreis-Förderung' },
+  { id: 8, name: 'Musterheim' },
+  { id: 9, name: 'Kasse klingelt' },
+  { id: 10, name: 'Zwei Steuerwochen' },
+  { id: 11, name: 'Radio auf der Landstraße' },
+  { id: 12, name: 'Express schafft alles' },
+  { id: 13, name: 'Im Arbeits-Fluss' },
+  { id: 14, name: 'Helfer für die Bewohner' },
+  { id: 15, name: 'Heim-Meister von Hesepe' }
+];
+function storyConditionFor(idx, ctx) {
+  const c = ctx || {};
+  switch (idx) {
+    case 0: return (c.settled || 0) >= 1;
+    case 1: return (c.stations || 0) >= 5;
+    case 2: return (c.taxWeeks || 0) >= 1 || (c.weekNum || 1) >= 2;
+    case 3: return (c.ruf || 0) >= 75;
+    case 4: return (c.staffTotal || 0) >= 1 || (c.careLvl || 0) >= 1;
+    case 5: return (c.bulliDeliveries || 0) >= 1;
+    case 6: return !!(c.grants && (c.grants.g1 || c.grants.g2 || c.grants.g3));
+    case 7: return (c.ruf || 0) >= 85;
+    case 8: return (c.incrEarned || 0) >= 1500;
+    case 9: return (c.taxWeeks || 0) >= 2;
+    case 10: return !!c.radioHeard && (c.bulliDeliveries || 0) >= 2;
+    case 11: return (c.expressDone || 0) >= 1;
+    case 12: return (c.flowBest || 0) >= 3;
+    case 13: return (c.microDone || 0) >= 3;
+    case 14: return (c.microDone || 0) >= 8 && (c.expressDone || 0) >= 2 && (c.flowBest || 0) >= 5;
+    default: return false;
+  }
+}
+function storyMultForChapter(chapter) {
+  const ch = Math.max(0, Math.min(15, Math.floor(Number(chapter) || 0)));
+  return ch >= 15 ? STORY_PRESTIGE_MULT : 1;
+}
+/* ultimate-core-end */
+
+
 function defaultState() {
   return {
     geld: 30,
@@ -756,7 +859,13 @@ function defaultState() {
     bulliCargoLv: 0,
     bulliTankLv: 0,
     bulliTurboLv: 0,
-    grants: { g1: false, g2: false, g3: false }
+    grants: { g1: false, g2: false, g3: false },
+    flowBest: 0,
+    expressDone: 0,
+    bulliDeliveries: 0,
+    microDone: 0,
+    radioHeard: false,
+    storyChapter: 0,
   };
 }
 
@@ -800,6 +909,12 @@ function loadState() {
   S.bulliTurboLv = Math.max(0, Math.min(3, Math.floor(S.bulliTurboLv || 0)));
   if (!S.grants || typeof S.grants !== 'object') S.grants = { g1: false, g2: false, g3: false };
   S.grants = { g1: !!S.grants.g1, g2: !!S.grants.g2, g3: !!S.grants.g3 };
+  S.flowBest = Math.max(0, Math.min(5, Math.floor(S.flowBest || 0)));
+  S.expressDone = Math.max(0, Math.floor(S.expressDone || 0));
+  S.bulliDeliveries = Math.max(0, Math.floor(S.bulliDeliveries || 0));
+  S.microDone = Math.max(0, Math.floor(S.microDone || 0));
+  S.radioHeard = !!S.radioHeard;
+  S.storyChapter = Math.max(0, Math.min(15, Math.floor(S.storyChapter || 0)));
   if (!Array.isArray(S.penalties)) S.penalties = [];
   if (!Array.isArray(S.taxPapers)) S.taxPapers = [];
   if (!S.skills || typeof S.skills !== 'object') S.skills = {};
@@ -807,6 +922,7 @@ function loadState() {
   S.privHausStufe = Math.max(0, Math.min(3, Math.floor(S.privHausStufe || 0)));
   S.privAutoStufe = Math.max(0, Math.min(3, Math.floor(S.privAutoStufe || 0)));
   S.privSchaden = Math.max(0, Math.floor(S.privSchaden || 0));
+  S.bankLoan = Math.max(0, Math.floor(Number(S.bankLoan) || 0));
   S.stressStatus = Math.max(0, Math.min(3, Math.floor(S.stressStatus || 0)));
   S.entzugTimer = Math.max(0, Number(S.entzugTimer) || 0);
   S.seminarActive = !!S.seminarActive;
@@ -907,7 +1023,7 @@ function staffPassiveRawLive() {
   return staffPassiveRawFor(S.staff, S.ruf);
 }
 function staffPassivePerMin() {
-  return staffPassiveRawLive() * milestoneMult() * grantMult();
+  return staffPassiveRawLive() * milestoneMult() * grantMult() * storyMult();
 }
 function incrCtx() {
   return {
@@ -947,7 +1063,7 @@ const foodInterval = () => Math.max(3, 12 / (1 + S.kitchenLvl * 0.7) / (hasSkill
 const hygieneInterval = () => Math.max(3.5, 15 / (1 + S.showerLvl * 0.7) / (hasSkill('b2') ? 1.2 : 1));
 const playerSpeed = () => 5.4 * (1 + S.speedLvl * 0.12) * (hasSkill('b4') ? 1.15 : 1) * ((S.invBoostLeft || 0) > 0 ? 1.35 : 1);
 const rufFactor = () => 0.6 + (Math.max(0, Math.min(100, S.ruf ?? 70)) / 100) * 0.8;
-const payoutForResident = () => Math.round((45 + S.settled * 6) * (0.8 + S.zufrieden / 200) * rufFactor() * (hasSkill('w3') ? 1.15 : 1) * (hasSkill('w4') ? 1.1 : 1) * (hasSkill('b5') ? 1.2 : 1) * milestoneMult() * grantMult());
+const payoutForResident = () => Math.round((45 + S.settled * 6) * (0.8 + S.zufrieden / 200) * rufFactor() * (hasSkill('w3') ? 1.15 : 1) * (hasSkill('w4') ? 1.1 : 1) * (hasSkill('b5') ? 1.2 : 1) * milestoneMult() * grantMult() * storyMult() * flowMultNow());
 const eur = (n) => `${Math.round(n).toLocaleString('de-DE')} €`;
 
 const UPGRADES = [
@@ -1430,10 +1546,12 @@ const ATMO = {
   daySun: new THREE.Color(0xfff3dd), lowSun: new THREE.Color(0xffd9a3), duskSun: new THREE.Color(0xffb27a),
   tmpA: new THREE.Color(), tmpB: new THREE.Color()
 };
+let dayElev = 1;
 function updateAtmosphere() {
   const phase = (DAY_PHASE + elapsedGlobal / DAY_PERIOD) % 1;
   const ang = phase * Math.PI * 2;
   const elev = Math.sin(ang);
+  dayElev = elev;
   const tDay = Math.max(0, Math.min(1, (elev - 0.08) / 0.45));
   const sx = Math.cos(ang) * 26;
   const sy = 7 + Math.max(0, elev) * 21;
@@ -2059,6 +2177,7 @@ function doorwayInteract() {
       return true;
     }
     const taken = bulliLoad(B, 3, bulliCargoCapForLv(S.bulliCargoLv));
+    if (taken > 0) expressLoadAt = elapsedGlobal;
     syncBulliMesh();
     if (taken > 0) {
       toast(`Nahversorger: ${taken} Kisten eingeladen. Am Hallenparkplatz mit E abladen (${eur(bulliCargoValueForLv(S.bulliCargoLv))} je Kiste).`, 'gold');
@@ -2097,9 +2216,20 @@ function parkInteract() {
   if (!B.driving || !bulliNearPark(B) || B.cargo <= 0) return false;
   const res = bulliUnload(B, S.geld, bulliCargoValueForLv(S.bulliCargoLv));
   S.geld = res.geld;
+  S.bulliDeliveries = (S.bulliDeliveries || 0) + 1;
+  const expressBonus = expressBonusFor(res.bonus, expressLoadAt >= 0 ? elapsedGlobal - expressLoadAt : -1, EXPRESS_CFG.windowSec);
+  let expressText = '';
+  if (expressBonus > 0) {
+    S.geld += expressBonus;
+    S.ruf = Math.max(0, Math.min(100, Math.round((S.ruf || 0) + EXPRESS_CFG.ruf)));
+    S.expressDone = (S.expressDone || 0) + 1;
+    expressText = ` Express: +${eur(expressBonus)} und +${EXPRESS_CFG.ruf} Ruf.`;
+    console.log(`[express] bonus=${expressBonus} ruf=+${EXPRESS_CFG.ruf} elapsed=${Math.round(elapsedGlobal - expressLoadAt)}s`);
+  }
+  expressLoadAt = -1;
   syncBulliMesh();
-  toast(`Hallenparkplatz: ${res.units} Kisten abgeladen, +${eur(res.bonus)}.`, 'gold');
-  spawnFloater(`+${eur(res.bonus)}`, 'pos');
+  toast(`Hallenparkplatz: ${res.units} Kisten abgeladen, +${eur(res.bonus + expressBonus)}.${expressText}`, 'gold');
+  spawnFloater(`+${eur(res.bonus + expressBonus)}`, 'pos');
   playTone('coin');
   saveState();
   updateHUD();
@@ -2173,7 +2303,7 @@ function updateWeather(dt) {
   weatherFogNear += (look.fogNear - weatherFogNear) * Math.min(1, dt * 0.7);
   weatherFogFar += (look.fogFar - weatherFogFar) * Math.min(1, dt * 0.7);
   weatherSunScale += (look.sunScale - weatherSunScale) * Math.min(1, dt * 0.7);
-  const raining = look.rain > 0;
+  const raining = rainingNow(weatherState.kind, !!currentInteriorId) && look.rain > 0;
   if (rainLines) {
     rainLines.visible = raining;
     if (raining) {
@@ -2195,7 +2325,9 @@ function updateWeather(dt) {
   }
   const pill = $('resWeather');
   if (pill) {
-    const label = `Wetter: ${weatherState.kind}${weatherState.kind === 'Regen' ? ' · draußen nass' : ''}`;
+    const label = currentInteriorId
+      ? `Wetter: Innenraum · ${interiorDefFor(currentInteriorId).label} trocken`
+      : `Wetter: ${weatherState.kind}${weatherState.kind === 'Regen' ? ' · draußen nass' : ''}`;
     if (pill.textContent !== label) pill.textContent = label;
   }
 }
@@ -2226,7 +2358,14 @@ function updateGtaHud(dt) {
   const prompt = $('doorPrompt');
   if (prompt) {
     let html = '';
-    if (B.driving && bulliNearPark(B) && B.cargo > 0) {
+    if (currentInteriorId && !B.driving) {
+      const idef = interiorDefFor(currentInteriorId);
+      const svc = worldService(idef);
+      const svcD = Math.hypot(player.position.x - svc.x, player.position.z - svc.z);
+      if (nearInteriorExit()) html = `<span class="key">E</span>${idef.name} verlassen · zurück auf den Gehweg`;
+      else if (svcD < 2.8) html = `<span class="key">E</span>${idef.service.label}`;
+      else html = `<span class="key">E</span>${idef.label}: Schalter vorn · Ausgang am Ring an der Tür`;
+    } else if (B.driving && bulliNearPark(B) && B.cargo > 0) {
       html = `<span class="key">E</span>Abladen am Hallenparkplatz: ${B.cargo} Kisten für ${eur(B.cargo * bulliCargoValueForLv(S.bulliCargoLv))}`;
     } else {
       const focusX = B.driving ? B.x : player.position.x;
@@ -2234,9 +2373,11 @@ function updateGtaHud(dt) {
       const def = nearestDoorway(focusX, focusZ, B.driving ? 3.4 : 2.6);
       if (def) {
         if (def.action === 'fuel' && B.driving) html = `<span class="key">E</span>Tankstelle: volltanken für ${eur(GTA_BULLI.refuelCost)} (Sprit ${Math.round(B.fuel)}/${bulliFuelCapForLv(S.bulliTankLv)})`;
-        else if (def.action === 'load') html = `<span class="key">E</span>${def.name}: Kisten in den Bulli laden`;
-        else if (def.action === 'privat') html = `<span class="key">E</span>Privathaus: zuhause nutzen oder kaufen`;
-        else html = `<span class="key">E</span>${def.name} betreten`;
+        else if (def.action === 'load' && B.driving) html = `<span class="key">E</span>${def.name}: Kisten in den Bulli laden`;
+        else if (def.action === 'load' && !B.driving) html = `<span class="key">E</span>${def.name} betreten · Innenraum`;
+        else if (def.action === 'privat') html = `<span class="key">E</span>Privathaus betreten · zuhause nutzen oder kaufen`;
+        else if (def.action === 'fuel' && !B.driving) html = `<span class="key">E</span>${def.name} betreten · Innenraum`;
+        else html = `<span class="key">E</span>${def.name} betreten · Innenraum`;
       } else if (!B.driving && bulliCanEnter(B, player.position.x, player.position.z)) {
         html = `<span class="key">F</span>Heim-Bulli einsteigen · Sprit ${Math.round(B.fuel)}/${bulliFuelCapForLv(S.bulliTankLv)}, Ladung ${B.cargo}/${bulliCargoCapForLv(S.bulliCargoLv)}`;
       }
@@ -2265,6 +2406,43 @@ function updateMinimap(dt) {
   const mz = (z) => ((z + 8) / 74) * H;
   g.fillStyle = '#46523a';
   g.fillRect(0, 0, W, H);
+  const badge = $('interiorBadge');
+  if (currentInteriorId) {
+    const idef = interiorDefFor(currentInteriorId);
+    const ix = (x) => ((x - (idef.ox - ROOM_CFG.w / 2)) / ROOM_CFG.w) * W;
+    const iz = (z) => ((z - (idef.oz - ROOM_CFG.d / 2)) / ROOM_CFG.d) * H;
+    g.fillStyle = '#8a7a5c';
+    g.fillRect(ix(idef.ox - ROOM_CFG.w / 2), iz(idef.oz - ROOM_CFG.d / 2), W, H);
+    g.strokeStyle = '#f3e9cf';
+    g.lineWidth = 2;
+    g.strokeRect(2, 2, W - 4, H - 4);
+    const svc = worldService(idef);
+    g.fillStyle = '#f2b705';
+    g.beginPath();
+    g.arc(ix(svc.x), iz(svc.z), 3.2, 0, Math.PI * 2);
+    g.fill();
+    g.fillStyle = '#a8e063';
+    g.beginPath();
+    g.arc(ix(idef.ox), iz(idef.oz + ROOM_CFG.exitZ), 3.6, 0, Math.PI * 2);
+    g.fill();
+    g.strokeStyle = '#ffffff';
+    g.lineWidth = 1.6;
+    g.beginPath();
+    g.moveTo(ix(player.position.x), iz(player.position.z));
+    g.lineTo(ix(player.position.x + Math.sin(viewYaw) * 1.5), iz(player.position.z + Math.cos(viewYaw) * 1.5));
+    g.stroke();
+    g.fillStyle = '#ffffff';
+    g.beginPath();
+    g.arc(ix(player.position.x), iz(player.position.z), 2.6, 0, Math.PI * 2);
+    g.fill();
+    if (badge) {
+      badge.hidden = false;
+      const bt = `${idef.label} · ${idef.name}`;
+      if (badge.textContent !== bt) badge.textContent = bt;
+    }
+    return;
+  }
+  if (badge) badge.hidden = true;
   g.fillStyle = '#8a8578';
   g.fillRect(mx(-20), mz(28), mx(20) - mx(-20), mz(36) - mz(28));
   g.fillStyle = '#d8d0bd';
@@ -2275,8 +2453,33 @@ function updateMinimap(dt) {
   }
   g.fillStyle = '#ffc93c';
   for (const def of DOORWAY_DEFS) {
+    const pr = 2.4 + Math.sin(elapsedGlobal * 3.2 + def.x) * 1.0;
     g.beginPath();
-    g.arc(mx(def.x), mz(def.z), 2.4, 0, Math.PI * 2);
+    g.arc(mx(def.x), mz(def.z), Math.max(1.4, pr), 0, Math.PI * 2);
+    g.fill();
+    g.strokeStyle = 'rgba(255,201,60,0.55)';
+    g.lineWidth = 1;
+    g.beginPath();
+    g.arc(mx(def.x), mz(def.z), Math.max(2.2, pr + 1.8), 0, Math.PI * 2);
+    g.stroke();
+  }
+  for (const c of trafficCars) {
+    g.fillStyle = c.state.kind === 'police' ? '#6ea8ff' : (c.state.kind === 'hatchback' ? '#9fd67a' : '#e8e4d8');
+    g.beginPath();
+    g.arc(mx(c.state.x), mz(c.state.z), 2.6, 0, Math.PI * 2);
+    g.fill();
+    if (c.state.braking) {
+      g.strokeStyle = '#ff8c42';
+      g.lineWidth = 1.2;
+      g.beginPath();
+      g.arc(mx(c.state.x), mz(c.state.z), 4.2, 0, Math.PI * 2);
+      g.stroke();
+    }
+  }
+  g.fillStyle = '#ffffff';
+  for (const p of streetPeds) {
+    g.beginPath();
+    g.arc(mx(p.state.x), mz(p.state.z), 1.7, 0, Math.PI * 2);
     g.fill();
   }
   g.fillStyle = '#ff8c42';
@@ -2569,6 +2772,618 @@ let bobPhase = 0;
 let bobAmp = 0;
 player.visible = false;
 scene.add(player);
+
+/* CITY_LIFE_LOGIC_BEGIN */
+/* Reine Logik für Portal-Innenräume, Straßenverkehr und Fußgänger.
+   Keine DOM- oder 3D-Abhängigkeiten: der lokale Test liest diesen
+   Block direkt und prüft Übergänge, Bremsung und Laufen. */
+const TRAFFIC_CFG = { minX: -36, maxX: 36, brakeDist: 6, eastLane: 33.2, westLane: 30.8 };
+const PED_CFG = { minX: -34, maxX: 34, southZ: 29.1, northZ: 34.9, pauseXs: [-19, -5.5, 8, 20] };
+const ROOM_CFG = { w: 14, d: 10, h: 3.2, wallT: 0.35, boundX: 6.4, boundMinZ: -4.4, boundMaxZ: 4.6, spawnZ: 3.8, exitZ: 4.3, doorHalf: 0.9 };
+const INTERIOR_LIST = [
+  { id: 'bank', name: 'Sparkasse Hesepe', label: 'Bankfiliale', ox: 320, oz: -320, service: { x: 0, z: -2.4, label: 'Schalter: Zinsen · Kredit · Rückzahlung' }, npcShirt: 0x2a6b7a },
+  { id: 'baumarkt', name: 'Baumarkt', label: 'Baumarkt', ox: 376, oz: -320, service: { x: 3.2, z: -2.2, label: 'Werkzeug · Reinigung · Waffen' }, npcShirt: 0xd96a1e },
+  { id: 'nahversorger', name: 'Nahversorger', label: 'Nahversorger', ox: 432, oz: -320, service: { x: -3.2, z: -2.2, label: 'Kasse: Essen · Kaffee · Zigaretten' }, npcShirt: 0x3f7a4a },
+  { id: 'tankstelle', name: 'Tankstelle', label: 'Tankstelle', ox: 488, oz: -320, service: { x: 0, z: -2.4, label: 'Säule · Öl · Bulli-Service' }, npcShirt: 0xb23a2e },
+  { id: 'privathaus', name: 'Privathaus', label: 'Privathaus', ox: 544, oz: -320, service: { x: 3.6, z: -3.2, label: 'Zuhause: Schlafen · Essen · Duschen · Reparieren' }, npcShirt: 0x6a5a8a }
+];
+function interiorDefFor(id) {
+  for (const d of INTERIOR_LIST) if (d.id === id) return d;
+  return null;
+}
+function interiorSpawnFor(id) {
+  const d = interiorDefFor(id);
+  if (!d) return null;
+  return { x: d.ox, z: d.oz + ROOM_CFG.spawnZ, yaw: Math.PI };
+}
+function exitYawFor(id) { return id === 'tankstelle' ? Math.PI : 0; }
+function interiorReturnFor(doorDef) {
+  return { x: doorDef.x, z: doorDef.z, y: doorDef.id === 'privathaus' ? 0.12 : 0, yaw: exitYawFor(doorDef.id) };
+}
+function isDuskElev(elev) { return elev < 0.18; }
+function rainingNow(kind, indoors) { return kind === 'Regen' && !indoors; }
+function trafficStep(car, dt, blockers) {
+  const cfg = TRAFFIC_CFG;
+  dt = Math.max(0, dt || 0);
+  let ahead = null;
+  for (const b of blockers || []) {
+    if (Math.abs(b.z - car.laneZ) > 2.4) continue;
+    const a = (b.x - car.x) * car.dir;
+    if (a > 0 && a < cfg.brakeDist && (ahead === null || a < ahead)) ahead = a;
+  }
+  let target = car.cruise;
+  if (ahead !== null) {
+    const f = Math.max(0, Math.min(1, (ahead - 2.2) / 3.8));
+    target = car.cruise * f;
+  }
+  const rate = target < car.speed ? 4.5 : 1.8;
+  car.speed += (target - car.speed) * Math.min(1, dt * rate);
+  if (target === 0 && car.speed < 0.02) car.speed = 0;
+  car.braking = ahead !== null && target < car.cruise * 0.98;
+  car.ahead = ahead;
+  car.x += car.dir * car.speed * dt;
+  car.z = car.laneZ;
+  car.wheelSpin = (car.wheelSpin || 0) + car.speed * dt / 0.34;
+  if (car.dir > 0 && car.x >= cfg.maxX) { car.dir = -1; car.laneZ = cfg.westLane; car.x = cfg.maxX; }
+  else if (car.dir < 0 && car.x <= cfg.minX) { car.dir = 1; car.laneZ = cfg.eastLane; car.x = cfg.minX; }
+  return car;
+}
+function pedNextPauseX(ped) {
+  let best = null;
+  let bestA = Infinity;
+  for (const px of PED_CFG.pauseXs) {
+    const a = (px - ped.x) * ped.dir;
+    if (a > 0.5 && a < bestA) { bestA = a; best = px; }
+  }
+  return best;
+}
+function pedStep(ped, dt) {
+  dt = Math.max(0, dt || 0);
+  if (ped.pauseT > 0) {
+    ped.pauseT -= dt;
+    ped.moving = false;
+    if (ped.pauseT <= 0) { ped.pauseT = 0; ped.pauseX = pedNextPauseX(ped); }
+    return ped;
+  }
+  const prevX = ped.x;
+  ped.x += ped.dir * ped.speed * dt;
+  ped.moving = true;
+  ped.phase = (ped.phase || 0) + dt * 9.5;
+  if (ped.pauseX !== null && ped.pauseX !== undefined) {
+    const px = ped.pauseX;
+    const crossed = ped.dir > 0 ? (prevX < px && ped.x >= px) : (prevX > px && ped.x <= px);
+    if (crossed) {
+      ped.x = px;
+      ped.pauseT = ped.pauseDur || 3;
+      ped.pauseX = null;
+      ped.moving = false;
+      return ped;
+    }
+  }
+  if (ped.dir > 0 && ped.x >= PED_CFG.maxX) { ped.x = PED_CFG.maxX; ped.dir = -1; ped.pauseX = pedNextPauseX(ped); }
+  else if (ped.dir < 0 && ped.x <= PED_CFG.minX) { ped.x = PED_CFG.minX; ped.dir = 1; ped.pauseX = pedNextPauseX(ped); }
+  return ped;
+}
+/* CITY_LIFE_LOGIC_END */
+
+/* Innenräume: fünf möblierte Räume an ferner Szenenposition. Die
+   Außenwelt liegt hunderte Meter entfernt und wird nicht gezeichnet,
+   Regen bleibt draußen. Zu Fuß am goldenen Ring E öffnet die Tür,
+   der grün-goldene Ring im Raum führt exakt zurück auf den Gehweg. */
+let currentInteriorId = null;
+let interiorReturn = null;
+let portalFadeBusy = false;
+let interiorHomeIdx = 0;
+const interiorRooms = {};
+function intObstacle(def, lx, lz, r) { addObstacle(def.ox + lx, def.oz + lz, r); }
+function worldService(def) { return { x: def.ox + def.service.x, z: def.oz + def.service.z }; }
+function nearInteriorExit() {
+  const def = interiorDefFor(currentInteriorId);
+  if (!def) return false;
+  return Math.hypot(player.position.x - def.ox, player.position.z - (def.oz + ROOM_CFG.exitZ)) < 2.4;
+}
+function setInteriorLights(activeId) {
+  for (const [rid, room] of Object.entries(interiorRooms)) if (room.light) room.light.visible = rid === activeId;
+}
+function enterInteriorNow(id) {
+  const def = interiorDefFor(id);
+  const door = DOORWAY_DEFS.find((d) => d.id === id);
+  if (!def || !door || B.driving || portalFadeBusy || currentInteriorId) return false;
+  interiorReturn = interiorReturnFor(door);
+  currentInteriorId = id;
+  const sp = interiorSpawnFor(id);
+  player.position.set(sp.x, 0, sp.z);
+  viewYaw = sp.yaw;
+  viewPitch = -0.04;
+  setInteriorLights(id);
+  skyDome.position.set(sp.x, 0, sp.z);
+  const cap = $('mapCaption');
+  if (cap) cap.textContent = def.label;
+  toast(`${def.label}: ${def.name}. E am Schalter, Ausgang am Ring an der Tür.`, 'gold');
+  playActionSfx('portal');
+  updateHUD();
+  return true;
+}
+function exitInteriorNow() {
+  if (!currentInteriorId || !interiorReturn) return false;
+  const r = interiorReturn;
+  currentInteriorId = null;
+  interiorReturn = null;
+  setInteriorLights(null);
+  skyDome.position.set(0, 0, 0);
+  player.position.set(r.x, r.y, r.z);
+  viewYaw = r.yaw;
+  viewPitch = -0.04;
+  const cap = $('mapCaption');
+  if (cap) cap.textContent = 'Hesepe';
+  toast('Zurück auf der Hesepe-Straße.', 'ok');
+  playActionSfx('portal');
+  saveState();
+  updateHUD();
+  return true;
+}
+function fadePortal(mid) {
+  if (portalFadeBusy) return false;
+  portalFadeBusy = true;
+  const veil = $('fadeVeil');
+  if (veil) veil.classList.add('on');
+  setTimeout(() => {
+    mid();
+    if (veil) veil.classList.remove('on');
+    setTimeout(() => { portalFadeBusy = false; }, 240);
+  }, 230);
+  return true;
+}
+function citySnapshot() {
+  return {
+    interior: currentInteriorId,
+    player: { x: player.position.x, y: player.position.y, z: player.position.z },
+    returnPos: interiorReturn ? { ...interiorReturn } : null,
+    traffic: trafficCars.map((c) => ({ kind: c.state.kind, x: Math.round(c.state.x * 10) / 10, z: c.state.z, dir: c.state.dir, speed: Math.round(c.state.speed * 10) / 10, braking: !!c.state.braking, headlights: isDuskElev(dayElev) })),
+    pedestrians: streetPeds.map((p) => ({ x: Math.round(p.state.x * 10) / 10, z: p.state.z, dir: p.state.dir, paused: p.state.pauseT > 0, moving: !!p.state.moving, pauseX: p.state.pauseX }))
+  };
+}
+function bankService() {
+  const loan = Math.max(0, Math.floor(S.bankLoan || 0));
+  if (loan > 0) {
+    const due = Math.round(loan * 1.1);
+    if (S.geld >= due) {
+      S.geld -= due;
+      S.bankLoan = 0;
+      toast(`Sparkasse: Kredit zurückgezahlt (${eur(due)}). Konto sauber.`, 'gold');
+      playTone('coin');
+    } else {
+      toast(`Sparkasse: Rückzahlung ${eur(due)} fällig. Geld fehlt.`, 'bad');
+      playTone('bad');
+    }
+  } else if (elapsedGlobal >= bankCoolUntil) {
+    const gain = Math.min(25, Math.floor(S.geld * 0.02));
+    bankCoolUntil = elapsedGlobal + 120;
+    if (gain > 0) {
+      S.geld += gain;
+      toast(`Sparkasse Hesepe: ${eur(gain)} Zinsen gutgeschrieben. Weiter E: Kredit 150 EUR.`, 'gold');
+      spawnFloater(`+${eur(gain)}`, 'pos');
+      playTone('coin');
+    } else {
+      S.bankLoan = 150;
+      S.geld += 150;
+      toast('Sparkasse: Kredit 150 EUR ausgezahlt. E am Schalter zahlt 165 EUR zurück.', 'gold');
+      playTone('buy');
+    }
+  } else {
+    toast('Sparkasse Hesepe: Zinsen gab es gerade schon. Komm später wieder.', '');
+    playTone('click');
+  }
+  saveState();
+  updateHUD();
+}
+function groceryService() {
+  if ((S.stressStatus || 0) === 1) { buyWealthSupply(1); return; }
+  if (S.geld < 5) { toast('Nahversorger: Essen und Kaffee kosten 5 EUR. Geld fehlt.', 'bad'); playTone('bad'); return; }
+  S.geld -= 5;
+  if (S.essen < (S.maxEssen || 10)) S.essen += 1;
+  S.zufrieden = Math.min(100, (S.zufrieden || 0) + 1);
+  toast('Nahversorger: Essen und Kaffee für 5 EUR. Zigaretten nur bei Entzug an der Kasse.', 'ok');
+  playTone('buy');
+  saveState();
+  updateHUD();
+}
+function tankService() {
+  if ((S.stressStatus || 0) === 2) { buyWealthSupply(2); return; }
+  if (B.fuel >= bulliFuelCapForLv(S.bulliTankLv)) {
+    toast('Tankstelle: Bulli-Service. Tank ist voll. Alkohol nur bei Entzug (Stress).', '');
+    playTone('click');
+    return;
+  }
+  if (S.geld < GTA_BULLI.refuelCost) {
+    toast(`Tankstelle: Volltanken kostet ${eur(GTA_BULLI.refuelCost)}. Geld fehlt.`, 'bad');
+    playTone('bad');
+    return;
+  }
+  S.geld -= GTA_BULLI.refuelCost;
+  B.fuel = bulliFuelCapForLv(S.bulliTankLv);
+  syncBulliMesh();
+  toast(`Tankstelle: Bulli vollgetankt für ${eur(GTA_BULLI.refuelCost)} (Sprit ${bulliFuelCapForLv(S.bulliTankLv)}).`, 'gold');
+  playTone('coin');
+  saveState();
+  updateHUD();
+}
+function homeRepair() {
+  if ((S.privSchaden || 0) <= 0) { toast('Zuhause: alles heil, nichts zu reparieren.', 'ok'); return; }
+  if (S.geld < 25) { toast('Reparatur kostet 25 EUR. Geld fehlt.', 'bad'); playTone('bad'); return; }
+  S.geld -= 25;
+  S.privSchaden = 0;
+  toast('Zuhause repariert für 25 EUR.', 'ok');
+  playTone('ok');
+  saveState();
+  updateHUD();
+}
+function homeService() {
+  if ((S.privHausStufe || 0) < 1) { buyPrivHaus(); return; }
+  const acts = [homeSleep, homeEat, homeShower, homeRepair];
+  const fn = acts[interiorHomeIdx % 4];
+  interiorHomeIdx += 1;
+  fn();
+}
+function interiorServiceInteract() {
+  if (!currentInteriorId) return false;
+  const def = interiorDefFor(currentInteriorId);
+  const svc = worldService(def);
+  if (Math.hypot(player.position.x - svc.x, player.position.z - svc.z) > 2.8) return false;
+  if (def.id === 'bank') bankService();
+  else if (def.id === 'baumarkt') {
+    panelState.shop = false;
+    savePanelState();
+    applyPanelState();
+    toast('Baumarkt Hesepe: Reinigung, Werkzeug und Waffen im Shop unten.', 'ok');
+    playTone('ok');
+  } else if (def.id === 'nahversorger') groceryService();
+  else if (def.id === 'tankstelle') tankService();
+  else if (def.id === 'privathaus') homeService();
+  return true;
+}
+function buildRoomShell(def, floorMat, wallColor, accentColor, lightIntensity) {
+  const g = new THREE.Group();
+  g.position.set(def.ox, 0, def.oz);
+  scene.add(g);
+  const floor = box(g, ROOM_CFG.w + 0.4, 0.2, ROOM_CFG.d + 0.4, floorMat, 0, -0.1, 0);
+  floor.castShadow = false;
+  box(g, ROOM_CFG.w, ROOM_CFG.h, ROOM_CFG.wallT, wallColor, 0, ROOM_CFG.h / 2, -ROOM_CFG.d / 2);
+  box(g, ROOM_CFG.w, 1.15, 0.08, accentColor, 0, 2.05, -ROOM_CFG.d / 2 + 0.22);
+  box(g, ROOM_CFG.wallT, ROOM_CFG.h, ROOM_CFG.d, wallColor, -ROOM_CFG.w / 2, ROOM_CFG.h / 2, 0);
+  box(g, ROOM_CFG.wallT, ROOM_CFG.h, ROOM_CFG.d, wallColor, ROOM_CFG.w / 2, ROOM_CFG.h / 2, 0);
+  const segW = ROOM_CFG.w / 2 - ROOM_CFG.doorHalf;
+  box(g, segW, ROOM_CFG.h, ROOM_CFG.wallT, wallColor, -(ROOM_CFG.doorHalf + segW / 2), ROOM_CFG.h / 2, ROOM_CFG.d / 2);
+  box(g, segW, ROOM_CFG.h, ROOM_CFG.wallT, wallColor, ROOM_CFG.doorHalf + segW / 2, ROOM_CFG.h / 2, ROOM_CFG.d / 2);
+  box(g, ROOM_CFG.doorHalf * 2, 0.9, ROOM_CFG.wallT, wallColor, 0, ROOM_CFG.h - 0.45, ROOM_CFG.d / 2);
+  const ceil = box(g, ROOM_CFG.w + 0.3, 0.18, ROOM_CFG.d + 0.3, 0xe8e2d2, 0, ROOM_CFG.h + 0.09, 0);
+  ceil.castShadow = false;
+  box(g, 2.6, 0.12, 2.8, 0x2e2a24, 0, -0.06, ROOM_CFG.d / 2 + 1.4);
+  box(g, 0.18, ROOM_CFG.h, 2.8, 0x3a352c, -1.3, ROOM_CFG.h / 2, ROOM_CFG.d / 2 + 1.4);
+  box(g, 0.18, ROOM_CFG.h, 2.8, 0x3a352c, 1.3, ROOM_CFG.h / 2, ROOM_CFG.d / 2 + 1.4);
+  box(g, 2.8, ROOM_CFG.h, 0.18, 0x2e2a24, 0, ROOM_CFG.h / 2, ROOM_CFG.d / 2 + 2.8);
+  box(g, 3.2, 0.12, 0.5, new THREE.MeshBasicMaterial({ color: 0xfff1c2 }), 0, ROOM_CFG.h - 0.12, -1);
+  const light = new THREE.PointLight(0xffe2b3, lightIntensity || 36, 20, 1.7);
+  light.position.set(0, ROOM_CFG.h - 0.5, 0);
+  light.visible = false;
+  g.add(light);
+  const ring = new THREE.Mesh(
+    new THREE.RingGeometry(0.78, 1.12, 36),
+    new THREE.MeshBasicMaterial({ color: 0xa8e063, transparent: true, opacity: 0.92, side: THREE.DoubleSide })
+  );
+  ring.rotation.x = -Math.PI / 2;
+  ring.position.set(0, 0.06, ROOM_CFG.exitZ);
+  g.add(ring);
+  const chev = new THREE.Mesh(new THREE.ConeGeometry(0.3, 0.6, 4), new THREE.MeshBasicMaterial({ color: 0xa8e063 }));
+  chev.rotation.x = Math.PI;
+  chev.position.set(0, 2.5, ROOM_CFG.d / 2 - 0.45);
+  g.add(chev);
+  return { group: g, light, exitRing: ring, chev, npc: null };
+}
+function addShelf(g, def, lx, lz, w, palette) {
+  const s = new THREE.Group();
+  s.position.set(lx, 0, lz);
+  g.add(s);
+  box(s, 0.14, 2.0, 0.7, 0x5a4a38, -w / 2, 1.0, 0);
+  box(s, 0.14, 2.0, 0.7, 0x5a4a38, w / 2, 1.0, 0);
+  for (const sy of [0.4, 1.05, 1.7]) {
+    box(s, w, 0.1, 0.72, 0x8a6a3d, 0, sy, 0);
+    const n = Math.max(2, Math.floor(w / 0.55));
+    for (let i = 0; i < n; i++) {
+      const c = palette[(i + Math.round(sy * 3)) % palette.length];
+      box(s, 0.42, 0.5, 0.4, c, -w / 2 + 0.45 + i * 0.55, sy + 0.3, 0);
+    }
+  }
+  intObstacle(def, lx, lz, Math.max(0.9, w * 0.42));
+  return s;
+}
+function addClerk(g, def, lx, lz, capColor) {
+  const npc = makePerson(def.npcShirt, SKIN[Math.abs(def.ox) % SKIN.length], capColor);
+  npc.position.set(lx, 0.02, lz);
+  npc.rotation.y = 0;
+  g.add(npc);
+  return npc;
+}
+function buildBank(def) {
+  const r = buildRoomShell(def, GTA_MAT.tiles, 0xe6ddc8, 0xb23a2e, 40);
+  const g = r.group;
+  box(g, 5.4, 1.05, 0.9, 0xd8d0bd, 0, 0.53, -3.3);
+  box(g, 5.4, 0.72, 0.08, GTA_MAT.glass, 0, 0.62, -2.82);
+  box(g, 5.7, 0.1, 1.15, 0x8a8f96, 0, 1.1, -3.3);
+  intObstacle(def, 0, -3.3, 2.6);
+  box(g, 1.1, 1.9, 0.7, 0x33415e, 4.6, 0.95, -3.8);
+  box(g, 0.7, 0.55, 0.08, new THREE.MeshBasicMaterial({ color: 0x9fd8ff }), 4.6, 1.45, -3.42);
+  box(g, 0.5, 0.18, 0.06, new THREE.MeshBasicMaterial({ color: 0xa8e063 }), 4.6, 0.95, -3.42);
+  intObstacle(def, 4.6, -3.8, 0.9);
+  box(g, 2.2, 0.08, 0.55, 0x7a5a35, -4.8, 0.45, 1.8);
+  box(g, 2.2, 0.5, 0.12, 0x7a5a35, -4.8, 0.85, 2.05);
+  box(g, 0.12, 0.45, 0.4, 0x5a4a38, -5.6, 0.22, 1.8);
+  box(g, 0.12, 0.45, 0.4, 0x5a4a38, -4.0, 0.22, 1.8);
+  cyl(g, 0.32, 0.4, 0.6, 0x8a4a3a, 5.6, 0.3, 2.2);
+  const plant = new THREE.Mesh(new THREE.SphereGeometry(0.55, 12, 10), GTA_MAT.leaf);
+  plant.position.set(5.6, 1.0, 2.2);
+  plant.castShadow = true;
+  g.add(plant);
+  const s1 = gtaSignPlane('SPARKASSE HESEPE', 5.2, '#33415e', '#f3e9cf');
+  s1.position.set(0, 2.72, -4.72);
+  g.add(s1);
+  const s2 = gtaSignPlane('KREDIT · RÜCKZAHLUNG', 3.6, '#b23a2e', '#fff3cf');
+  s2.position.set(0, 1.92, -4.72);
+  g.add(s2);
+  r.npc = addClerk(g, def, 0, -4.08, 0x22354d);
+  return r;
+}
+function buildBaumarkt(def) {
+  const r = buildRoomShell(def, GTA_MAT.tiles, 0xe8dcc4, 0xd96a1e, 38);
+  const g = r.group;
+  addShelf(g, def, -3.4, -0.6, 4.2, [0xb23a2e, 0xe0a100, 0x3d6b7a, 0x8c8c91, 0x6a994e]);
+  addShelf(g, def, 1.6, 1.6, 3.6, [0xd96a1e, 0xf2b705, 0x2a9d8f, 0xe8e0c8]);
+  box(g, 3.0, 0.95, 1.4, 0x8a6a3d, -4.9, 0.48, 2.8);
+  for (let i = 0; i < 4; i++) cyl(g, 0.22, 0.22, 0.45, [0xb23a2e, 0x3d6b7a, 0xe0a100, 0xe8e8e8][i], -5.9 + i * 0.7, 1.18, 2.8);
+  intObstacle(def, -4.9, 2.8, 1.4);
+  for (let i = 0; i < 3; i++) box(g, 0.8, 0.5, 0.6, 0x8c8c91, -5.6 + i * 0.1, 0.25 + i * 0.52, -3.9);
+  box(g, 3.4, 1.0, 0.9, 0x7a3b26, 3.2, 0.5, -3.4);
+  box(g, 3.6, 0.1, 1.1, 0xd8d0bd, 3.2, 1.05, -3.4);
+  intObstacle(def, 3.2, -3.4, 1.7);
+  const s1 = gtaSignPlane('BAUMARKT HESEPE', 5.2, '#7a3b26', '#ffe9b0');
+  s1.position.set(0, 2.72, -4.72);
+  g.add(s1);
+  const s2 = gtaSignPlane('WERKZEUG · REINIGUNG · WAFFEN', 4.6, '#d96a1e', '#211a05');
+  s2.position.set(0, 1.92, -4.72);
+  g.add(s2);
+  r.npc = addClerk(g, def, 3.2, -4.15, 0xd96a1e);
+  return r;
+}
+function buildNahversorger(def) {
+  const r = buildRoomShell(def, GTA_MAT.tiles, 0xe4e8d8, 0x2e5a3a, 38);
+  const g = r.group;
+  addShelf(g, def, 2.6, -0.6, 4.2, [0xe0a100, 0xb23a2e, 0x6a994e, 0xf2e9cf, 0x3d6b7a]);
+  addShelf(g, def, -1.2, 1.8, 3.6, [0x2a9d8f, 0xf2b705, 0xbc4749, 0xe8e0c8]);
+  box(g, 2.2, 2.1, 0.9, 0xd8dee2, -5.3, 1.05, -3.6);
+  box(g, 1.8, 1.6, 0.08, GTA_MAT.glass, -5.3, 1.15, -3.12);
+  box(g, 1.8, 0.12, 0.08, new THREE.MeshBasicMaterial({ color: 0xbfe8ff }), -5.3, 1.85, -3.12);
+  for (let i = 0; i < 5; i++) cyl(g, 0.09, 0.09, 0.32, [0x2a9d8f, 0xe0a100, 0xb23a2e, 0x3d6b7a, 0x6a994e][i], -6.0 + i * 0.35, 0.85, -3.05);
+  intObstacle(def, -5.3, -3.6, 1.2);
+  box(g, 3.2, 1.0, 0.95, 0x8a9a8a, -3.2, 0.5, -3.3);
+  box(g, 3.4, 0.1, 1.15, 0x3c4148, -3.2, 1.05, -3.3);
+  box(g, 0.5, 0.35, 0.5, 0x2c2f2c, -2.2, 1.28, -3.3);
+  intObstacle(def, -3.2, -3.3, 1.6);
+  const s1 = gtaSignPlane('NAHVERSORGER HESEPE', 5.2, '#2e5a3a', '#f3e9cf');
+  s1.position.set(0, 2.72, -4.72);
+  g.add(s1);
+  const s2 = gtaSignPlane('ESSEN · KAFFEE · KASSE', 4.0, '#2e5a3a', '#ffe9a8');
+  s2.position.set(0, 1.92, -4.72);
+  g.add(s2);
+  r.npc = addClerk(g, def, -3.2, -4.12, 0x2e5a3a);
+  return r;
+}
+function buildTankstelle(def) {
+  const r = buildRoomShell(def, GTA_MAT.asphalt, 0xe2dcc8, 0x8a3324, 38);
+  const g = r.group;
+  box(g, 4.2, 1.0, 0.95, 0xb8a888, 0, 0.5, -3.3);
+  box(g, 4.4, 0.1, 1.15, 0x555850, 0, 1.05, -3.3);
+  intObstacle(def, 0, -3.3, 2.1);
+  box(g, 1.2, 0.9, 0.7, 0x3c4148, -4.6, 0.45, -3.6);
+  box(g, 0.7, 0.3, 0.5, 0x191b1e, -4.6, 1.05, -3.6);
+  for (let i = 0; i < 3; i++) cyl(g, 0.07, 0.06, 0.14, 0xffffff, -4.9 + i * 0.3, 0.97, -3.15);
+  intObstacle(def, -4.6, -3.6, 0.9);
+  addShelf(g, def, -4.8, 0.6, 3.0, [0xe0a100, 0xb23a2e, 0xf2e9cf, 0x6a994e]);
+  box(g, 0.9, 1.05, 0.55, 0xc23b2a, 4.9, 0.53, -3.7);
+  box(g, 0.9, 0.22, 0.57, 0xffffff, 4.9, 0.95, -3.7);
+  for (let i = 0; i < 4; i++) box(g, 0.45, 0.6, 0.3, i % 2 ? 0x2a5aa6 : 0xf2b705, 4.2 + (i % 2) * 1.3, 0.3 + Math.floor(i / 2) * 0.75, -1.2);
+  intObstacle(def, 4.9, -3.7, 0.9);
+  intObstacle(def, 4.9, -1.2, 1.1);
+  const s1 = gtaSignPlane('TANKSTELLE HESEPE', 5.2, '#8a3324', '#fff3cf');
+  s1.position.set(0, 2.72, -4.72);
+  g.add(s1);
+  const s2 = gtaSignPlane('SPRIT · ÖL · KAFFEE · SNACKS', 4.6, '#8a3324', '#ffe9a8');
+  s2.position.set(0, 1.92, -4.72);
+  g.add(s2);
+  r.npc = addClerk(g, def, 0, -4.1, null);
+  return r;
+}
+function buildPrivathaus(def) {
+  const r = buildRoomShell(def, GTA_MAT.wood, 0xe8d9bd, 0x9a5a44, 48);
+  const g = r.group;
+  box(g, 4.4, 0.05, 3.1, 0xa83c2a, -1.6, 0.03, 0.7);
+  box(g, 2.7, 0.55, 1.05, 0x7a5a6b, -1.6, 0.42, -0.7);
+  box(g, 2.7, 0.85, 0.3, 0x7a5a6b, -1.6, 0.95, -1.22);
+  box(g, 0.35, 0.7, 1.05, 0x6b4d5f, -3.12, 0.6, -0.7);
+  box(g, 0.35, 0.7, 1.05, 0x6b4d5f, -0.08, 0.6, -0.7);
+  box(g, 0.5, 0.4, 0.18, 0xe0a100, -2.2, 0.85, -1.02);
+  intObstacle(def, -1.6, -0.7, 1.5);
+  box(g, 2.4, 0.5, 0.55, 0x5a4a38, -1.6, 0.25, -3.6);
+  box(g, 2.2, 1.25, 0.1, 0x191b1e, -1.6, 1.25, -3.65);
+  box(g, 2.0, 1.05, 0.06, new THREE.MeshBasicMaterial({ color: 0x7fb6c9 }), -1.6, 1.25, -3.58);
+  intObstacle(def, -1.6, -3.6, 1.2);
+  box(g, 1.1, 0.95, 4.4, 0x8a6a3d, 5.7, 0.48, -2.0);
+  box(g, 1.3, 0.1, 4.6, 0xd8d0bd, 5.7, 1.0, -2.0);
+  box(g, 1.1, 2.0, 1.1, 0xd8dee2, 5.9, 1.0, -4.1);
+  cyl(g, 0.24, 0.24, 0.26, 0x555850, 5.5, 1.18, -1.2);
+  intObstacle(def, 5.7, -2.0, 1.6);
+  cyl(g, 0.05, 0.07, 1.5, 0x3c2f22, -4.8, 0.75, 1.6);
+  const shade = new THREE.Mesh(new THREE.ConeGeometry(0.42, 0.5, 14), new THREE.MeshBasicMaterial({ color: 0xffd98a }));
+  shade.position.set(-4.8, 1.62, 1.6);
+  g.add(shade);
+  intObstacle(def, -4.8, 1.6, 0.5);
+  box(g, 2.2, 0.1, 1.2, 0x8a6a3d, -4.6, 0.74, -2.6);
+  box(g, 0.12, 0.72, 0.12, 0x5a4a38, -5.5, 0.36, -3.05);
+  box(g, 0.12, 0.72, 0.12, 0x5a4a38, -3.7, 0.36, -3.05);
+  box(g, 0.12, 0.72, 0.12, 0x5a4a38, -5.5, 0.36, -2.15);
+  box(g, 0.12, 0.72, 0.12, 0x5a4a38, -3.7, 0.36, -2.15);
+  box(g, 0.55, 0.08, 0.55, 0x7a5a35, -4.6, 0.45, -1.55);
+  box(g, 0.55, 0.5, 0.08, 0x7a5a35, -4.6, 0.72, -1.32);
+  intObstacle(def, -4.6, -2.6, 1.2);
+  const s1 = gtaSignPlane('ZUHAUSE IN HESEPE', 4.6, '#9a5a44', '#fff3cf');
+  s1.position.set(0, 2.72, -4.72);
+  g.add(s1);
+  return r;
+}
+{
+  const builders = { bank: buildBank, baumarkt: buildBaumarkt, nahversorger: buildNahversorger, tankstelle: buildTankstelle, privathaus: buildPrivathaus };
+  for (const def of INTERIOR_LIST) interiorRooms[def.id] = builders[def.id](def);
+}
+function updateInteriorIdle(dt) {
+  const room = interiorRooms[currentInteriorId];
+  if (!room) return;
+  skyDome.position.set(player.position.x, 0, player.position.z);
+  if (room.npc) {
+    animateActor(room.npc, dt, false);
+    room.npc.position.y = 0.02;
+    const def = interiorDefFor(currentInteriorId);
+    const wx = def.ox + room.npc.position.x;
+    const wz = def.oz + room.npc.position.z;
+    room.npc.rotation.y = lerpAngle(room.npc.rotation.y, Math.atan2(player.position.x - wx, player.position.z - wz), Math.min(1, dt * 4));
+  }
+  if (room.exitRing) {
+    const p = 1 + Math.sin(elapsedGlobal * 3.2) * 0.1;
+    room.exitRing.scale.set(p, p, 1);
+    room.exitRing.material.opacity = 0.7 + Math.sin(elapsedGlobal * 3.2) * 0.22;
+  }
+  if (room.chev) room.chev.rotation.y += dt * 1.8;
+}
+
+/* Verkehr auf der Hesepe-Hauptstraße: drei Autos in beiden Spuren,
+   sanfte Bremsung vor Spieler oder Heim-Bulli unter 6 m, Scheinwerfer
+   in der Dämmerung und Nacht. Fünf Fußgänger schlendern auf den
+   Gehwegen und halten an den Läden kurz an. */
+const trafficCars = [];
+const streetPeds = [];
+function buildTrafficCar(kind) {
+  const specs = {
+    sedan: { len: 4.3, body: 0x5a6b7a, cabin: 0x2e3d4d, cabinX: -0.15 },
+    hatchback: { len: 3.7, body: 0x7a8a5a, cabin: 0x33404d, cabinX: -0.25 },
+    police: { len: 4.4, body: 0xe8e8e8, cabin: 0x22354d, cabinX: -0.1 }
+  };
+  const sp = specs[kind];
+  const g = new THREE.Group();
+  const wheels = [];
+  const headMats = [];
+  let barL = null;
+  let barR = null;
+  box(g, sp.len, 0.55, 1.78, sp.body, 0, 0.62, 0);
+  box(g, sp.len * 0.52, 0.52, 1.6, sp.cabin, sp.cabinX, 1.12, 0);
+  box(g, 0.25, 0.3, 1.85, 0x3c4148, sp.len / 2 + 0.05, 0.5, 0);
+  box(g, 0.2, 0.28, 1.85, 0x3c4148, -sp.len / 2 - 0.03, 0.5, 0);
+  if (kind === 'police') {
+    box(g, sp.len * 0.96, 0.16, 1.82, 0x2a5aa6, 0, 0.72, 0);
+    barL = box(g, 0.55, 0.18, 0.55, new THREE.MeshBasicMaterial({ color: 0x2a4a7a }), -0.1, 1.5, 0.36);
+    barR = box(g, 0.55, 0.18, 0.55, new THREE.MeshBasicMaterial({ color: 0x5a2a2a }), -0.1, 1.5, -0.36);
+    for (const sz of [-1, 1]) {
+      const sign = gtaSignPlane('POLIZEI', 1.9, '#22354d', '#ffffff');
+      sign.position.set(0, 0.85, sz * 0.93);
+      sign.rotation.y = sz > 0 ? 0 : Math.PI;
+      g.add(sign);
+    }
+  }
+  for (const sz of [-0.58, 0.58]) {
+    const hm = new THREE.MeshBasicMaterial({ color: 0xd8d4c2 });
+    const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.14, 10, 8), hm);
+    lamp.position.set(sp.len / 2 + 0.08, 0.72, sz);
+    g.add(lamp);
+    headMats.push(hm);
+    box(g, 0.08, 0.16, 0.4, new THREE.MeshBasicMaterial({ color: 0xb23a2e }), -sp.len / 2 - 0.1, 0.72, sz);
+  }
+  for (const [wx, wz] of [[sp.len * 0.32, 0.92], [sp.len * 0.32, -0.92], [-sp.len * 0.32, 0.92], [-sp.len * 0.32, -0.92]]) {
+    const pivot = new THREE.Group();
+    pivot.position.set(wx, 0.36, wz);
+    const spin = new THREE.Group();
+    const tyre = cyl(spin, 0.36, 0.36, 0.22, 0x1c1e22, 0, 0, 0);
+    tyre.rotation.x = Math.PI / 2;
+    box(spin, 0.1, 0.52, 0.24, 0xc8ccd2, 0, 0, 0);
+    pivot.add(spin);
+    g.add(pivot);
+    wheels.push(spin);
+  }
+  const beam = new THREE.SpotLight(0xffe6b0, 0, 22, 0.5, 0.5);
+  beam.position.set(sp.len / 2, 0.8, 0);
+  beam.target.position.set(sp.len / 2 + 11, 0, 0);
+  g.add(beam);
+  g.add(beam.target);
+  scene.add(g);
+  return { group: g, wheels, headMats, beam, barL, barR };
+}
+function initTraffic() {
+  const specs = [
+    { kind: 'sedan', x: -28, dir: 1, laneZ: TRAFFIC_CFG.eastLane, cruise: 7.0 },
+    { kind: 'hatchback', x: 10, dir: 1, laneZ: TRAFFIC_CFG.eastLane, cruise: 6.3 },
+    { kind: 'police', x: 30, dir: -1, laneZ: TRAFFIC_CFG.westLane, cruise: 7.4 }
+  ];
+  for (const s of specs) {
+    const built = buildTrafficCar(s.kind);
+    const state = { kind: s.kind, x: s.x, z: s.laneZ, laneZ: s.laneZ, dir: s.dir, speed: s.cruise * 0.7, cruise: s.cruise, braking: false, ahead: null, wheelSpin: 0 };
+    built.group.position.set(state.x, 0, state.z);
+    built.group.rotation.y = state.dir > 0 ? 0 : Math.PI;
+    trafficCars.push({ state, ...built });
+  }
+}
+function updateTraffic(dt) {
+  const blockers = [{ x: B.x, z: B.z }];
+  if (!B.driving) blockers.push({ x: player.position.x, z: player.position.z });
+  const dusk = isDuskElev(dayElev);
+  for (const c of trafficCars) {
+    trafficStep(c.state, dt, blockers);
+    c.group.position.set(c.state.x, 0, c.state.z);
+    c.group.rotation.y = c.state.dir > 0 ? 0 : Math.PI;
+    for (const w of c.wheels) w.rotation.z = -c.state.wheelSpin;
+    c.beam.intensity = dusk ? 55 : 0;
+    for (const m of c.headMats) m.color.setHex(dusk ? 0xfff3b8 : 0xd8d4c2);
+    if (c.barL && c.barR) {
+      const blink = Math.sin(elapsedGlobal * 9 + c.state.x) > 0;
+      c.barL.material.color.setHex(blink ? 0x3d7bff : 0x1d3358);
+      c.barR.material.color.setHex(blink ? 0x5a2323 : 0xd94a4a);
+    }
+  }
+}
+function initPedestrians() {
+  const specs = [
+    { x: -26, z: PED_CFG.northZ, dir: 1, shirt: 0xb23a2e, cap: 0x22354d },
+    { x: 14, z: PED_CFG.northZ, dir: -1, shirt: 0x2a9d8f, cap: null },
+    { x: -8, z: PED_CFG.southZ, dir: 1, shirt: 0xe0a100, cap: 0x6b4f2a },
+    { x: 28, z: PED_CFG.southZ, dir: -1, shirt: 0x3d5a80, cap: null },
+    { x: 2, z: PED_CFG.northZ, dir: 1, shirt: 0x6a994e, cap: 0x8a3324 }
+  ];
+  specs.forEach((s, i) => {
+    const obj = makePerson(s.shirt, SKIN[i % SKIN.length], s.cap);
+    obj.position.set(s.x, 0.03, s.z);
+    scene.add(obj);
+    const state = { x: s.x, z: s.z, dir: s.dir, speed: 1.15 + i * 0.09, pauseT: 0, pauseDur: 2.4 + (i % 3) * 0.8, pauseX: null, phase: Math.random() * 6, moving: true };
+    state.pauseX = pedNextPauseX(state);
+    streetPeds.push({ state, obj });
+  });
+}
+function updatePedestrians(dt) {
+  for (const p of streetPeds) {
+    pedStep(p.state, dt);
+    p.obj.position.x = p.state.x;
+    p.obj.position.z = p.state.z;
+    p.obj.rotation.y = p.state.dir > 0 ? Math.PI / 2 : -Math.PI / 2;
+    animateActor(p.obj, dt, p.state.moving);
+    p.obj.position.y = 0.03 + (p.state.moving ? Math.abs(Math.sin(p.state.phase)) * 0.04 : 0);
+  }
+}
+initTraffic();
+initPedestrians();
 
 // Ego-Haende/Waffe an der Kamera (Web ist immer 1st-Person): vier
 // kleine Gruppen, je Slot eine sichtbar. Dezent unten rechts, mit
@@ -3284,6 +4099,7 @@ function refreshRadioGain() {
 function setRadioMode(mode) {
   radioMode = Math.max(0, Math.min(3, Math.floor(Number(mode) || 0)));
   try { localStorage.setItem(RADIO_KEY, String(radioMode)); } catch { /* optional */ }
+  if (radioMode > 0 && !S.radioHeard) { S.radioHeard = true; try { saveState(); } catch { /* optional */ } }
   if (radioMode > 0) {
     const rn = radioEnsureEngine();
     if (rn && !rn.timer) { rn.timer = setInterval(radioSchedulerTick, 90); radioSchedulerTick(); }
@@ -3414,6 +4230,177 @@ function playFootstepFromSurface(surface, sprint) {
     sfxNoise(ctx, t, 0.03, 'highpass', 3800, 0, 0.03 * v * boost);
   }
 }
+
+
+// Arbeits-Fluss, Bulli-Express, Bewohner-Wünsche und Heim-Story live
+// am Spiel verdrahtet. Der Fluss zählt Stations-Abschlüsse in Folge,
+// der Express zahlt für schnelles Abladen, Wünsche laufen nebenher.
+let flowStreak = 0;
+let flowLastAt = -1;
+let expressLoadAt = -1;
+let microActive = null;
+let microStreak = 0;
+let microNextAt = MICRO_CFG.intervalSec;
+let microSeq = 0;
+let microCardHidden = false;
+function storyMult() {
+  return storyMultForChapter(S.storyChapter || 0);
+}
+function flowLevelNow() {
+  return flowLevelForStreak(flowStreak);
+}
+function flowBonusNow() {
+  return flowBonusForLevel(flowLevelNow());
+}
+function flowMultNow() {
+  return flowMultForLevel(flowLevelNow());
+}
+function updateFlowHud() {
+  const pill = $('flowPill');
+  if (!pill) return;
+  const level = flowLevelNow();
+  if (flowStreak <= 0 || level <= 1) {
+    pill.hidden = true;
+    return;
+  }
+  pill.hidden = false;
+  const txt = `FLOW x${level} +${Math.round(flowBonusNow() * 100)}%`;
+  if (pill.textContent !== txt) pill.textContent = txt;
+}
+function showMicroCard() {
+  const card = $('microCard');
+  if (!card || !microActive || !microActive.def || microCardHidden) return;
+  const set = (id, txt) => { const el = $(id); if (el) el.textContent = txt; };
+  set('microTitle', `${microActive.name}: ${microActive.def.label}`);
+  set('microText', `Station: ${microActive.def.stationLabel}. Erledige sie, dann gibt es ${eur(microActive.def.eur)} und +${microActive.def.ruf} Ruf.`);
+  set('microTimer', `${Math.max(0, Math.ceil(microActive.expiresAt - elapsedGlobal))} s`);
+  card.hidden = false;
+}
+function hideMicroCard() {
+  const card = $('microCard');
+  if (card) card.hidden = true;
+}
+function spawnMicro(nowSec) {
+  const def = microPickFor(microSeq);
+  microSeq += 1;
+  const name = NAMES[Math.floor(Math.random() * NAMES.length)] || 'Bewohner';
+  microActive = { def, name, expiresAt: nowSec + MICRO_CFG.windowSec };
+  microCardHidden = false;
+  showMicroCard();
+  toast(`Bewohner-Wunsch: ${name} braucht ${def.label.toLowerCase()} (${def.stationLabel}).`, 'gold');
+  console.log(`[micro] spawned id=${def.id} name=${name} streak=${microStreak}`);
+  return microActive;
+}
+function completeMicroNow() {
+  if (!microActive || !microActive.def) return null;
+  const def = microActive.def;
+  const reward = microRewardFor(def, microStreak);
+  S.geld += reward.eur;
+  S.ruf = Math.max(0, Math.min(100, Math.round((S.ruf || 0) + reward.ruf)));
+  S.zufrieden = Math.min(100, (S.zufrieden || 0) + 2);
+  S.microDone = (S.microDone || 0) + 1;
+  microStreak += 1;
+  const doneName = microActive.name;
+  microActive = null;
+  microCardHidden = false;
+  microNextAt = elapsedGlobal + MICRO_CFG.intervalSec;
+  hideMicroCard();
+  toast(`Wunsch erfüllt: ${doneName} — ${def.label}. +${eur(reward.eur)} und +${reward.ruf} Ruf${reward.mult > 1 ? ` (Kette x${reward.mult.toFixed(2)})` : ''}.`, 'gold');
+  spawnFloater(`+${eur(reward.eur)}`, 'pos');
+  playActionSfx('pickup');
+  console.log(`[micro] done id=${def.id} eur=${reward.eur} ruf=+${reward.ruf} streak=${microStreak}`);
+  return reward;
+}
+function registerStationDone(stageId, nowSec) {
+  const now = Number(nowSec) || 0;
+  flowStreak = flowNextStreak(flowStreak, flowLastAt, now, FLOW_CFG.windowSec);
+  flowLastAt = now;
+  const level = flowLevelNow();
+  if (level > (S.flowBest || 0)) S.flowBest = level;
+  updateFlowHud();
+  if (microActive && microActive.def && stageId === microActive.def.station) {
+    completeMicroNow();
+  }
+  console.log(`[flow] stage=${stageId} streak=${flowStreak} level=${level} bonus=${flowBonusNow()}`);
+  return { streak: flowStreak, level, bonus: flowBonusNow() };
+}
+function storyCtx() {
+  return {
+    settled: S.settled || 0,
+    stations: S.incrStations || 0,
+    taxWeeks: S.incrTaxWeeks || 0,
+    weekNum: S.weekNum || 1,
+    ruf: S.ruf || 0,
+    staffTotal: staffTotalCount(),
+    careLvl: S.careLvl || 0,
+    bulliDeliveries: S.bulliDeliveries || 0,
+    grants: S.grants || {},
+    incrEarned: S.incrEarned || 0,
+    radioHeard: !!S.radioHeard,
+    expressDone: S.expressDone || 0,
+    flowBest: S.flowBest || 0,
+    microDone: S.microDone || 0
+  };
+}
+function checkStory() {
+  let ch = Math.max(0, Math.min(15, Math.floor(S.storyChapter || 0)));
+  let newly = 0;
+  while (ch < 15 && storyConditionFor(ch, storyCtx())) {
+    ch += 1;
+    newly += 1;
+    S.storyChapter = ch;
+    const chap = STORY_CHAPTERS[ch - 1];
+    if (ch >= 15) {
+      toast(`Story Kapitel 15/15: ${chap.name}. Heim-Meister-Prestige aktiv: dauerhaft +15 % Einkommen.`, 'gold');
+    } else {
+      toast(`Story Kapitel ${ch}/15: ${chap.name}.`, 'gold');
+    }
+    spawnFloater(`Kapitel ${ch}/15`, 'pos');
+    playTone('buy');
+    console.log(`[story] chapter=${ch} name=${chap.name} mult=${storyMult().toFixed(2)}`);
+  }
+  if (newly > 0) saveState();
+  return newly;
+}
+function updateUltimateSystems(dt) {
+  const now = elapsedGlobal;
+  if (flowStreak > 0 && flowLastAt >= 0 && now - flowLastAt > FLOW_CFG.windowSec) {
+    flowStreak = 0;
+    flowLastAt = -1;
+  }
+  updateFlowHud();
+  if (!microActive && now >= microNextAt) {
+    spawnMicro(now);
+  }
+  if (microActive) {
+    if (now >= microActive.expiresAt) {
+      microActive = null;
+      microStreak = 0;
+      microNextAt = now + MICRO_CFG.intervalSec;
+      hideMicroCard();
+      toast('Ein Bewohner-Wunsch ist verfallen. Die Kette beginnt neu.', '');
+      console.log('[micro] expired streak=0');
+    } else {
+      showMicroCard();
+    }
+  }
+}
+{ // Wunsch-Karte schließen: Wunsch läuft weiter, Karte bleibt zu.
+  const mc = $('microCloseBtn');
+  if (mc) mc.addEventListener('click', () => { microCardHidden = true; hideMicroCard(); playTone('click'); });
+}
+window.__asylUltimate = {
+  snapshot: () => ({
+    flow: { streak: flowStreak, level: flowLevelNow(), bonus: flowBonusNow(), mult: flowMultNow(), best: S.flowBest || 0, windowLeft: flowLastAt >= 0 ? Math.max(0, Math.round(FLOW_CFG.windowSec - (elapsedGlobal - flowLastAt))) : 0 },
+    express: { loadedAt: expressLoadAt, done: S.expressDone || 0, deliveries: S.bulliDeliveries || 0, windowSec: EXPRESS_CFG.windowSec, bonusPct: EXPRESS_CFG.bonusPct },
+    micro: { active: microActive ? { id: microActive.def.id, label: microActive.def.label, station: microActive.def.station, name: microActive.name, leftSec: Math.max(0, Math.ceil(microActive.expiresAt - elapsedGlobal)) } : null, streak: microStreak, mult: microMultForStreak(microStreak), done: S.microDone || 0, nextInSec: microActive ? 0 : Math.max(0, Math.ceil(microNextAt - elapsedGlobal)) },
+    story: { chapter: S.storyChapter || 0, mult: storyMult(), prestige: (S.storyChapter || 0) >= 15, chapters: STORY_CHAPTERS.map((c) => c.name) }
+  }),
+  stationDone: (stageId) => registerStationDone(stageId || 'register', elapsedGlobal),
+  spawnMicro: () => { const m = spawnMicro(elapsedGlobal); return m ? m.def.id : null; },
+  completeMicro: () => completeMicroNow(),
+  checkStory: () => checkStory()
+};
 
 // Landkreis-Förderung: drei Stufen mit Antrag im Shop. Sobald eine
 // Stufe läuft, wirkt sie sofort auf Einkommen und Steuerlast.
@@ -3946,6 +4933,7 @@ function updateHUD() {
     if (lvlEl) setText(lvlEl, `lvl-${u.id}`, maxed ? '' : `Stufe ${lvl + 1}`);
   }
   checkMilestones();
+  checkStory();
   renderStaffPanel();
   renderBulliShopButtons();
   renderGrantButtons();
@@ -4079,6 +5067,12 @@ function tryStartChannel(by, actor, silent = false) {
 
 function playerInteract() {
   if (rouletteScuffleTapOnInteract()) return;
+  if (currentInteriorId && !B.driving) {
+    if (portalFadeBusy) return;
+    if (nearInteriorExit()) { fadePortal(() => exitInteriorNow()); return; }
+    if (interiorServiceInteract()) return;
+    return;
+  }
   if (B.driving) {
     if (parkInteract() || doorwayInteract()) return;
     toast('Bulli: E wirkt an Tankstelle und am Hallenparkplatz. F steigt aus, H hupt.', '');
@@ -4087,7 +5081,7 @@ function playerInteract() {
   if (resident) facePlayerTurn(resident.obj);
   {
     const doorDef = nearestDoorway(player.position.x, player.position.z, 2.6);
-    if (doorDef && doorDef.action !== 'privat') { doorwayInteract(); return; }
+    if (doorDef) { fadePortal(() => enterInteriorNow(doorDef.id)); return; }
   }
   if (rouletteNearTable() && !paperChannel && !channel && !potatoPeeling && !comicActive) { rouletteSpin(); return; }
   if (tanzActive && !paperChannel && !channel && distTo(player, TANZ_X, TANZ_Z) <= 2.8) {
@@ -4141,6 +5135,7 @@ function completeCurrentStage() {
   else if (stage.id === 'counsel') boostNeeds({ anerkennung: 18, privat: 6, ruhe: 4 });
   else if (stage.id === 'bed') boostNeeds({ schlaf: 28, privat: 12, ruhe: 6 });
   else if (stage.id === 'register') boostNeeds({ anerkennung: 8, privat: 4 });
+  registerStationDone(stage.id, elapsedGlobal);
   channel = null;
   clampState();
   { const sk = actionSfxForStage(stage.id); if (sk) playActionSfx(sk); }
@@ -5291,7 +6286,23 @@ function renderMilestones() {
   const head = $('milestoneHead');
   if (!box) return;
   if (head) {
-    head.textContent = `${milestoneCountForMask(S.milestoneMask)}/10 · x${milestoneMult().toFixed(2)} · +${Math.round(staffPassivePerMin())} €/min`;
+    head.textContent = `${milestoneCountForMask(S.milestoneMask)}/10 · x${milestoneMult().toFixed(2)} · Story ${S.storyChapter || 0}/15${(S.storyChapter || 0) >= 15 ? ' · Heim-Meister x1.15' : ''} · +${Math.round(staffPassivePerMin())} €/min`;
+  const storyHead = document.createElement('div');
+  storyHead.className = 'taxrow';
+  const shLabel = document.createElement('span');
+  shLabel.textContent = `Heim-Story ${S.storyChapter || 0}/15${(S.storyChapter || 0) >= 15 ? ' · Heim-Meister-Prestige +15 % aktiv' : ' · Kapitel 15 schaltet +15 % frei'}`;
+  storyHead.appendChild(shLabel);
+  box.appendChild(storyHead);
+  STORY_CHAPTERS.slice(10).forEach((chap, j) => {
+    const idx = j + 10;
+    const isDone = (S.storyChapter || 0) > idx;
+    const row = document.createElement('div');
+    row.className = 'taxrow' + (isDone ? ' milestoneDone' : '');
+    const label = document.createElement('span');
+    label.textContent = `${isDone ? '✓' : '○'} ${chap.id}. ${chap.name}${chap.id === 15 ? ' (+15 % Prestige)' : ''}`;
+    row.appendChild(label);
+    box.appendChild(row);
+  });
   }
   box.innerHTML = '';
   MILESTONE_NAMES.forEach((name, i) => {
@@ -5317,7 +6328,7 @@ function renderStaffPanel() {
     const lvlEl = btn.querySelector('.lvl');
     if (lvlEl) setText(lvlEl, `stafflvl-${id}`, `Stufe ${lv}/3`);
   }
-  const sig = `${S.milestoneMask}|${Math.round(staffPassivePerMin())}`;
+  const sig = `${S.milestoneMask}|${S.storyChapter || 0}|${Math.round(staffPassivePerMin())}`;
   if (sig !== milestonePanelSig) {
     milestonePanelSig = sig;
     renderMilestones();
@@ -6906,6 +7917,10 @@ function updatePlayer(dt) {
     bobAmp += (0 - bobAmp) * Math.min(1, dt * 8);
     return;
   }
+  if (portalFadeBusy) {
+    player.rotation.y = viewYaw;
+    return;
+  }
   // Paper work, peeling and the Codebeutel comic bind the player:
   // no walking, only looking around.
   if (paperChannel || potatoPeeling || comicActive || seminarChannel) {
@@ -6942,13 +7957,17 @@ function updatePlayer(dt) {
     strideAcc += playerSpeed() * dt;
     if (strideAcc >= strideLengthForSpeed(playerSpeed())) {
       strideAcc = 0;
-      playFootstepFromSurface(footSurfaceAt(player.position.z), playerSpeed() > 6.2);
+      playFootstepFromSurface(currentInteriorId ? 'tile' : footSurfaceAt(player.position.z), playerSpeed() > 6.2);
     }
     resolveObstacles();
   }
   bobAmp += ((moving ? 1 : 0) - bobAmp) * Math.min(1, dt * 8);
   player.rotation.y = viewYaw;
-  if (player.position.z > 8.0) {
+  if (currentInteriorId) {
+    const iDef = interiorDefFor(currentInteriorId);
+    player.position.x = Math.max(iDef.ox - ROOM_CFG.boundX, Math.min(iDef.ox + ROOM_CFG.boundX, player.position.x));
+    player.position.z = Math.max(iDef.oz + ROOM_CFG.boundMinZ, Math.min(iDef.oz + ROOM_CFG.boundMaxZ, player.position.z));
+  } else if (player.position.z > 8.0) {
     const minZ = Math.abs(player.position.x) < 2.1 ? 7.6 : 8.0;
     player.position.x = Math.max(-55, Math.min(60, player.position.x));
     player.position.z = Math.max(minZ, Math.min(62, player.position.z));
@@ -6958,6 +7977,7 @@ function updatePlayer(dt) {
     player.position.z = Math.max(-7.4, Math.min(maxZ, player.position.z));
   }
   animateActor(player, dt, moving);
+  if (currentInteriorId) player.position.y = 0.02 + Math.abs(Math.sin(bobPhase)) * 0.045 * bobAmp;
 }
 // Camera, main loop and init. First person: eye at the player head.
 let driveCamYaw = null;
@@ -7085,9 +8105,12 @@ function animate() {
     updateNeeds(dt);
     updateTanzEvent(dt);
     updateRoulette(dt);
+    updateUltimateSystems(dt);
 
     updateWealth(dt);
     updateWeather(dt);
+    if (!currentInteriorId) { updateTraffic(dt); updatePedestrians(dt); }
+    else updateInteriorIdle(dt);
     for (const p of settledPeople) facePlayerTurn(p);
     if (resident && resident.state === 'waiting') facePlayerTurn(resident.obj);
     for (const dm of doorwayMeshes) {
@@ -7158,7 +8181,7 @@ if (helpBodyEl) {
   hp.innerHTML = '<b>Waffen:</b> Tasten 1–4 wechseln Faust/Messer/Schläger/Pistole, <b>F</b> schlägt zu oder schießt (Pistole mit Zielkreuz). Pistole (120 EUR, Munition 12 EUR), Messer und Schläger gibt es im Baumarkt. Bewohner bluten aus, die Müllabfuhr holt Leichen mit <b>E</b> (10 EUR). Ein Schuss auf Staatsbürger kostet 25 EUR und setzt euch an den Eingang zurück.';
   helpBodyEl.appendChild(hp);
   const dp = document.createElement('p');
-  dp.innerHTML = '<b>Heim-Bulli und Dorf:</b> Durch den Eingang nach Süden ins Dorf Hesepe laufen. Am Bulli (Parkring) <b>F</b> einsteigen, <b>W/S</b> fahren, <b>A/D</b> lenken, <b>H</b> hupt, <b>E</b> tankt an der Tankstelle (10 EUR) und lädt am Hallenparkplatz ab. Goldene Türringe: Bank Zinsen, Baumarkt Shop öffnen, Nahversorger Kisten laden, Tankstelle, Privathaus.';
+  dp.innerHTML = '<b>Heim-Bulli und Dorf:</b> Durch den Eingang nach Süden ins Dorf Hesepe laufen. Am Bulli (Parkring) <b>F</b> einsteigen, <b>W/S</b> fahren, <b>A/D</b> lenken, <b>H</b> hupt, <b>E</b> tankt an der Tankstelle (10 EUR) und lädt am Hallenparkplatz ab. Goldene Türringe zu Fuß mit <b>E</b> betreten: Bank, Baumarkt, Nahversorger, Tankstelle und Privathaus als echte Innenräume mit Schalter, Ausgang am grün-goldenen Ring an der Tür.';
   helpBodyEl.appendChild(dp);
 }
 const gtaApi = {
@@ -7201,6 +8224,44 @@ const gtaApi = {
   swing: (phase, moving) => npcSwing(phase, moving)
 };
 window.__asylWebGTA = gtaApi;
+window.__asylCityLife = {
+  interiors: INTERIOR_LIST.map((d) => ({ id: d.id, name: d.name, label: d.label, ox: d.ox, oz: d.oz, service: { ...d.service } })),
+  doorways: DOORWAY_DEFS.map((d) => ({ ...d })),
+  cfg: { traffic: TRAFFIC_CFG, ped: PED_CFG, room: ROOM_CFG },
+  current: () => currentInteriorId,
+  enter: (id) => {
+    const target = id || (nearestDoorway(player.position.x, player.position.z, 2.6) || {}).id;
+    return enterInteriorNow(target);
+  },
+  exit: () => exitInteriorNow(),
+  service: () => interiorServiceInteract(),
+  tick: (dt) => {
+    const s = Math.max(0, Number(dt) || 0);
+    const blockers = [{ x: B.x, z: B.z }, { x: player.position.x, z: player.position.z }];
+    for (const c of trafficCars) trafficStep(c.state, s, blockers);
+    for (const p of streetPeds) pedStep(p.state, s);
+    return citySnapshot();
+  },
+  snapshot: () => citySnapshot(),
+  traffic: () => trafficCars.map((c) => ({ ...c.state })),
+  pedestrians: () => streetPeds.map((p) => ({ ...p.state })),
+  setTraffic: (i, props) => {
+    const c = trafficCars[i];
+    if (!c) return null;
+    Object.assign(c.state, props || {});
+    return { ...c.state };
+  },
+  setPedestrian: (i, props) => {
+    const p = streetPeds[i];
+    if (!p) return null;
+    Object.assign(p.state, props || {});
+    return { ...p.state };
+  },
+  teleportPlayer: (x, z) => {
+    player.position.set(x, player.position.y, z);
+    return citySnapshot();
+  }
+};
 updateWeaponView();
 buildShop();
 initRadio();

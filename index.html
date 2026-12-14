@@ -34,6 +34,7 @@
       <span class="chip" id="resWeather" title="Wetter über Hesepe">Wetter: Klar</span>
       <button class="chip tool" id="invToggleBtn" type="button" aria-expanded="false">Inventar (I)</button>
       <span class="chip" id="resPassive">Passiv +0 €/min</span>
+      <span class="chip flow" id="flowPill" hidden>FLOW x1</span>
       <button class="chip tool" id="radioBtn" type="button" aria-pressed="false" title="Heim-Bulli-Radio wechseln (R)">Radio aus (R)</button>
       <button class="chip tool" id="soundBtn" type="button" aria-pressed="true">Ton an</button>
       <button class="chip reset" id="resetBtn" type="button">Neustart</button>
@@ -58,6 +59,10 @@
       <span>Ruf-Trend</span><b id="lgRufTrend">0</b>
       <span>Förderung</span><b id="lgGrants">keine</b>
     </div>
+  </section>
+  <section id="microCard" hidden aria-label="Bewohner-Wunsch">
+    <div class="lg-head"><b id="microTitle">Bewohner-Wunsch</b><span id="microTimer"></span><button id="microCloseBtn" type="button" aria-label="Bewohner-Wunsch schließen">×</button></div>
+    <p id="microText"></p>
   </section>
 
   <section id="taxPanel" aria-label="Steuer und Betreuung">
@@ -108,10 +113,11 @@
     <div id="helpBody">
       <p><b>Laufen:</b> W A S D oder Pfeile. <b>Schauen:</b> Maus oder Finger ziehen. Durch den Eingang geht es ins Dorf Hesepe.</p>
       <p><b>Heim-Bulli:</b> Am Bulli vor der Halle <b>F</b> einsteigen. <b>W/S</b> Gas und Bremse/Rückwärts, <b>A/D</b> lenken, <b>H</b> Hupe, <b>F</b> aussteigen. Sprit an der Tankstelle (10 EUR, Marker mit <b>E</b>), Ladung an Bank/Baumarkt/Nahversorger einladen, am Hallenparkplatz mit <b>E</b> abladen. <b>R</b> wechselt das Bulli-Radio (3 Sender). Ausbau für Kofferraum, Tank und Turbo steht im Shop.</p>
-      <p><b>Aktion:</b> E oder großer Knopf rechts. An der Dusche spritzt der Schlauch Stinkende ab. Leuchtende Türringe öffnen Bank, Baumarkt, Nahversorger, Tankstelle und Privathaus.</p>
+      <p><b>Aktion:</b> E oder großer Knopf rechts. An der Dusche spritzt der Schlauch Stinkende ab. Leuchtende Türringe öffnen Bank, Baumarkt, Nahversorger, Tankstelle und Privathaus. Zu Fuß am goldenen Ring <b>E</b> betreten: echte Innenräume mit Schalter, Ausgang am grün-goldenen Ring an der Tür.</p>
       <p><b>Papiere:</b> Im Steuer-Panel vorbereiten, selbst machen (nah dran stehen, E) oder Betreuer zuweisen.</p>
       <p><b>Inventar:</b> Taste I oder Knopf oben. Farbige Würfel in der Halle einsammeln, im Panel benutzen.</p>
       <p><b>Tab im Hintergrund?</b> Kurze Rückkehr bringt ehrlichen Ertrag (bis 5 Min.), die Steuerwoche pausiert.</p>
+      <p><b>Fluss, Express und Wünsche:</b> Stationen am Stück geben FLOW-Bonus bis +40 %. Bulli in 90 Sekunden abladen gibt +25 % und +1 Ruf. Bewohner-Wünsche kommen etwa alle 150 Sekunden — passende Station erledigen.</p>
     </div>
   </section>
 
@@ -125,8 +131,11 @@
   <div id="mapBox" aria-label="Karte und Kompass">
     <div id="compass">N · 0°</div>
     <canvas id="minimap" width="150" height="150"></canvas>
+    <div id="interiorBadge" hidden></div>
     <div id="mapCaption">Hesepe</div>
   </div>
+
+  <div id="fadeVeil" aria-hidden="true"></div>
 
   <div id="drivePanel" hidden aria-label="Heim-Bulli">
     <div class="driveHead"><b>Heim-Bulli</b><span id="driveSpeed">0 km/h</span></div>

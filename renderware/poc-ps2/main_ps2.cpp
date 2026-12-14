@@ -37,6 +37,8 @@
 #include "signs_embedded.h" // 256x256-Atlas mit 16 lesbaren Schildern (tools/gen_signs_atlas.py)
 #include "telefon_pcm.h"
 #include "voice_pcm.h" // Deutsche Sprachbank: 43 Clips (Missionen, Story, NPCs), 8-Bit-Packung // Telefon-Sprache PCM 22050/16/1 (audio_src/erzeuge_sprache.sh)
+#include "gta_minigames_polish.h" // GTA-MINIGAMES-POLISH HOOK: Express/Flow/Fanfare-Regeln
+static GmpState g_polish; // GTA-MINIGAMES-POLISH HOOK: Politur-Stand
 #include "gta_story_missions.h" // GTA-STORY-QUESTS HOOK: Kapitel 1..15, Mikro-Aufgaben, Hilfs-Serie
 #include "wandbild_embedded.h" // Wandbild armenisch 1024x256 (tools/gen_wandbild.py)
 #include "font_embedded.h" // Anti-Aliased-Schrift 256x128, proportional (tools/gen_ps2_font.py)
@@ -1249,6 +1251,7 @@ struct CheckpointState {
     int invCount[INV_COUNT];
     float invCoffeeT;
     bool invTaken[8];
+    GmpSave gmp; // GTA-MINIGAMES-POLISH HOOK: Express/Flow-Stand
 };
 static CheckpointState checkpoint;
 // Hauptmenue (GS_MENU): Start-Snapshot fuer "Neues Spiel", Sitzungs-
@@ -2769,6 +2772,11 @@ static void checkRankUp() {
     fflush(stdout);
     luaEvent("rank_up", idx, rankScore());
     sfxPlay(7);
+    // GTA-MINIGAMES-POLISH HOOK: Rang-Fanfare (Ton oben ist GMP_SFX_UPGRADE)
+    if (gmpDetectRankUp(&g_polish, gmpRankIndexForScore(rankScore()))) {
+        printf("gmp fanfare rank idx=%d name=%s\n", idx, gmpRankNameFor(idx));
+        fflush(stdout);
+    }
     if (idx >= 4) missionComplete(9); // HESEPE-LEGENDE als Zielmission
 }
 
@@ -4569,6 +4577,8 @@ static void saveCheckpoint() {
     for (int i = 0; i < INV_COUNT; i++) checkpoint.invCount[i] = invCount[i];
     checkpoint.invCoffeeT = invCoffeeT;
     for (int i = 0; i < 8; i++) checkpoint.invTaken[i] = invPickups[i].taken;
+    // GTA-MINIGAMES-POLISH HOOK: Express/Flow-Stand mitsichern
+    gmpSavePack(&g_polish, &checkpoint.gmp);
     if (!initialCheckpointReady) { // erster Save im Init = Startstand
         initialCheckpoint = checkpoint;
         initialCheckpointReady = true;
@@ -4684,6 +4694,10 @@ static void loadCheckpoint() {
     incrStations = checkpoint.incrStations < 0 ? 0 : checkpoint.incrStations;
     incrDeliveries = checkpoint.incrDeliveries < 0 ? 0 : checkpoint.incrDeliveries;
     incrTaxWeeks = checkpoint.incrTaxWeeks < 0 ? 0 : checkpoint.incrTaxWeeks;
+    // GTA-MINIGAMES-POLISH HOOK: Express/Flow laden, Rang still setzen
+    gmpInit(&g_polish);
+    gmpSaveUnpack(&g_polish, &checkpoint.gmp);
+    gmpSyncRank(&g_polish, rankIndex());
     staffPassiveAcc = 0.0f;
     staffKuecheT = 0.0f; staffPutzCleanT = 0.0f;
     staffPutzRufT = 0.0f; staffSachT = 0.0f;
@@ -7810,6 +7824,12 @@ static void engineInit(void) {
 // Vorrat fuer Extra-Bonus, voller Kreis zahlt den Ruf-skalierten Lohn.
 static void completeTagesStation(int si) {
     if (si < 0 || si > 5 || tagesDone[si]) return;
+    // GTA-MINIGAMES-POLISH HOOK: Flow-Kette fuer diese Station
+    gmpFlowOnStation(&g_polish, si);
+    int gmpChain = gmpFlowChainOf(&g_polish);
+    printf("gmp flow station=%d chain=%d mult=%.2f\n", si, gmpChain,
+           (double)gmpFlowMultOf(&g_polish));
+    fflush(stdout);
     tagesDone[si] = true;
     tagesCount++;
     incrStations++;
@@ -7826,7 +7846,12 @@ static void completeTagesStation(int si) {
     printf("needs station=%s avg=%.1f essence=%.1f\n", kTagesName[si],
            (double)needAvgNow(), (double)essenceStars());
     luaEvent("need_boost", si, (int)(needAvgNow() + 0.5f));
-    if (extra > 0) { addGeld(extra); ruf = clampRufVal(ruf + 2); }
+    if (extra > 0) {
+        addGeld(extra); ruf = clampRufVal(ruf + 2);
+        // GTA-MINIGAMES-POLISH HOOK: Flow-Bonus auf den Vorrats-EUR
+        int gmpFlowExtra = gmpFlowBonusEur(extra, gmpChain);
+        if (gmpFlowExtra > 0) addGeld(gmpFlowExtra);
+    }
     printf("tageskreis %s done=%d/6 extra=%d geld=%d\n",
            kTagesName[si], tagesCount, extra, geld);
     luaEvent("tageskreis", si, tagesCount);
@@ -7837,6 +7862,9 @@ static void completeTagesStation(int si) {
     if (tagesCount >= 6) {
         int bonus = (int)(15.0f * rufFactor() + 0.5f);
         addGeld(bonus);
+        // GTA-MINIGAMES-POLISH HOOK: Flow-Bonus auf den Kreis-Lohn
+        int gmpFlowKreis = gmpFlowBonusEur(bonus, gmpChain);
+        if (gmpFlowKreis > 0) addGeld(gmpFlowKreis);
         ruf = clampRufVal(ruf + 2);
         for (int i = 0; i < 6; i++) tagesDone[i] = false;
         tagesCount = 0;
@@ -7948,11 +7976,15 @@ static int checkMilestones() {
     IncrCtx c;
     incrCtxLive(&c);
     int newly = 0;
+    // GTA-MINIGAMES-POLISH HOOK: Fanfare-Stand vor der Schleife sichern
+    unsigned int gmpBeforeMask = milestoneMask;
+    int gmpLastMsIdx = -1;
     for (int i = 0; i < 10; i++) {
         if (milestoneMask & (1u << i)) continue;
         if (!milestoneCondition(i, &c)) continue;
         milestoneMask |= (1u << i);
         newly++;
+        gmpLastMsIdx = i; // GTA-MINIGAMES-POLISH HOOK: letzte Freischaltung
         int cnt = milestoneCountForMask(milestoneMask);
         char l1[44], l2[44];
         snprintf(l1, sizeof(l1), "MEILENSTEIN %d/10: %s", cnt, kMsName[i]);
@@ -7964,6 +7996,14 @@ static int checkMilestones() {
         fflush(stdout);
         luaEvent("milestone", i, cnt);
         sfxPlay(7); // Erfolgs-Klang zum Meilenstein
+    }
+    // GTA-MINIGAMES-POLISH HOOK: Meilenstein-Fanfare (Ton oben = GMP_SFX_UPGRADE)
+    if (gmpLastMsIdx >= 0
+        && gmpNewMilestoneBits(gmpBeforeMask, milestoneMask) > 0) {
+        gmpFanfareShow(&g_polish, GMP_FANFARE_MILESTONE, kMsName[gmpLastMsIdx]);
+        printf("gmp fanfare milestone idx=%d name=%s\n",
+               gmpLastMsIdx, kMsName[gmpLastMsIdx]);
+        fflush(stdout);
     }
     return newly;
 }
@@ -8643,6 +8683,16 @@ static void bulliUnloadAll() {
     if (bulliCargo < 0) bulliCargo = 0;
     addGeld(reward + bonus);
     sfxPlay(6); // Kasse: Sammelbonus
+    // GTA-MINIGAMES-POLISH HOOK: Express-Bonus in der Frist obendrauf
+    int gmpExpressBonus = gmpExpressTryDeliver(&g_polish, reward + bonus);
+    if (gmpExpressBonus > 0) {
+        addGeld(gmpExpressBonus);
+        ruf = clampRufVal(ruf + GMP_EXPRESS_RUF);
+        sfxPlay(GMP_SFX_CASH);
+        printf("gmp express bonus=%d geld=%d ruf=%d\n",
+               gmpExpressBonus, geld, ruf);
+        fflush(stdout);
+    }
     showMsg("BULLI ABGELADEN", "ALLE KISTEN IM HEIM", "SAMMELBONUS SICHER",
             "", 120, 255, 140, 3.0f, false);
     printf("bulli unload crates=%d reward=%d bonus=%d geld=%d left=%d\n",
@@ -8741,6 +8791,12 @@ static void updateBulliDriving(float dt, uint32 buttons, uint32 pressed, float e
                             255, 200, 80, 2.5f, false);
                 } else {
                     geld -= cfgMarktEssen;
+                // GTA-MINIGAMES-POLISH HOOK: Express-Uhr ab erster Kiste
+                if (gmpExpressStart(&g_polish)) {
+                    printf("gmp express start left=%.0f cargo=%d\n",
+                           (double)GMP_EXPRESS_SECONDS, bulliCargo);
+                    fflush(stdout);
+                }
                     stockEssen++;
                     bulliCargo++;
                     loaded = 1;
@@ -9133,6 +9189,13 @@ static void updateGame(float dt, float elapsed) {
                 }
             }
         } else if (modalKind == MODAL_TAX) {
+    // GTA-MINIGAMES-POLISH HOOK: Express/Flow/Fanfare ticken mit
+    if (gmpExpressTick(&g_polish, dt)) {
+        printf("gmp express expired no penalty geld=%d\n", geld);
+        fflush(stdout);
+    }
+    gmpFlowTick(&g_polish, dt);
+    gmpFanfareTick(&g_polish, dt);
             // Steuerdialog: L2 stellt den geforderten Betreuer direkt hier
             // ein (Kredit-Differenz wird gebucht, nie negatives Geld).
             if (pressed & (uint32)sk::PADL2) {
@@ -12998,6 +13061,19 @@ static void drawHud(qword_t **q) {
             }
         }
     }
+    // GTA-MINIGAMES-POLISH HOOK: Fanfare-Banner oben mittig, 3,2 s
+    if (gameState == GS_PLAY && !pauseOpen && gmpFanfareActive(&g_polish)) {
+        emitGlassPanel(q, 150.0f, 64.0f, 340.0f, 48.0f, 255, 210, 90);
+        emitScreenQuadA(q, 154.0f, 68.0f, 332.0f, 40.0f, 24, 20, 10, 215);
+        float gmpTitleW = uiTextWidth(g_polish.fanfareTitle, 1.25f);
+        float gmpTitleSc = gmpTitleW > 320.0f ? 1.25f * 320.0f / gmpTitleW : 1.25f;
+        drawUiText(q, 320.0f - gmpTitleW * gmpTitleSc * 0.5f, 72.0f,
+                   g_polish.fanfareTitle, 255, 210, 90, gmpTitleSc);
+        float gmpSubW = uiTextWidth(g_polish.fanfareSub, 0.95f);
+        float gmpSubSc = gmpSubW > 320.0f ? 0.95f * 320.0f / gmpSubW : 0.95f;
+        drawUiText(q, 320.0f - gmpSubW * gmpSubSc * 0.5f, 92.0f,
+                   g_polish.fanfareSub, 245, 240, 220, gmpSubSc);
+    }
     if (gameState == GS_PLAY && !pauseOpen && rouletteActive && !rouletteScuffleActive
         && rouletteSpot >= 0
         && !(msgCount > 0 && (msgTtl > 0.0f || msgModal || msgSticky))) {
@@ -13151,6 +13227,20 @@ static void drawHud(qword_t **q) {
                  (int)(playerDirtyTimer + 0.5f));
         emitGlassPanel(q, 452.0f, 68.0f, 178.0f, 20.0f, 255, 110, 80);
         drawUiTextFit(q, 460.0f, 71.0f, tbuf, 255, 170, 130, 162.0f, 0.85f);
+    }
+    // GTA-MINIGAMES-POLISH HOOK: Flow-Pille und Express-Uhr klein
+    if (gameState == GS_PLAY && !pauseOpen) {
+        char gmpBuf[28];
+        float gmpPillY = 92.0f;
+        if (gmpFormatFlowText(&g_polish, gmpBuf, (int)sizeof(gmpBuf))) {
+            emitGlassPanel(q, 452.0f, gmpPillY, 178.0f, 20.0f, 255, 210, 90);
+            drawUiTextFit(q, 460.0f, gmpPillY + 3.0f, gmpBuf, 255, 210, 90, 162.0f, 0.85f);
+            gmpPillY += 22.0f;
+        }
+        if (gmpFormatExpressText(&g_polish, gmpBuf, (int)sizeof(gmpBuf))) {
+            emitGlassPanel(q, 452.0f, gmpPillY, 178.0f, 20.0f, 90, 220, 220);
+            drawUiTextFit(q, 460.0f, gmpPillY + 3.0f, gmpBuf, 170, 240, 240, 162.0f, 0.85f);
+        }
     }
     // Sprint-Ausdauer: kleiner Balken links, sobald sie fehlt/laeuft.
     if (gameState == GS_PLAY && !pauseOpen && (sprinting || stamina < 0.99f)) {
