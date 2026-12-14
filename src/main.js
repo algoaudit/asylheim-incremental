@@ -87,7 +87,12 @@ function defaultState() {
     taxPapers: [],
     activeComplaints: [],
     skillPoints: 0,
-    skills: {}
+    skills: {},
+    messer: false,
+    schlaeger: false,
+    pistole: false,
+    ammo: 0,
+    weaponSlot: 0
   };
 }
 
@@ -122,6 +127,12 @@ function loadState() {
   if (!Array.isArray(S.taxPapers)) S.taxPapers = [];
   if (!S.skills || typeof S.skills !== 'object') S.skills = {};
   S.skillPoints = Math.max(0, Math.floor(S.skillPoints || 0));
+  S.messer = !!S.messer;
+  S.schlaeger = !!S.schlaeger;
+  S.pistole = !!S.pistole;
+  S.ammo = Math.max(0, Math.min(6, Math.floor(S.ammo || 0)));
+  S.weaponSlot = Math.max(0, Math.min(3, Math.floor(S.weaponSlot || 0)));
+  if (!weaponOwned(S.weaponSlot)) S.weaponSlot = 0;
   if (!Array.isArray(S.activeComplaints)) S.activeComplaints = [];
   S.activeComplaints = S.activeComplaints
     .filter((c) => c && typeof c.name === 'string')
@@ -169,6 +180,99 @@ const UPGRADES = [
 ];
 
 const upgradeCost = (u) => Math.ceil(u.base * Math.pow(u.growth, S[u.id]));
+
+// 4-Slot-Waffeninventar (Spiegel der PS2-Regeln): 0 Faust immer,
+// 1 Messer und 2 Schläger kauft man im Baumarkt (Shop), 3 Pistole.
+// Die Web-Fassung hat keinen Beamten zum Sichern - der Slot bleibt
+// leer, bis es eine Quelle gibt; Schüsse gibt es in der Web-Fassung
+// keine, Anzeige und Kauf bleiben identisch zur PS2-Fassung.
+const WEAPON_NAMES = ['Faust', 'Messer', 'Schläger', 'Pistole'];
+const PREIS_MESSER = 25;
+const PREIS_SCHLAEGER = 40;
+const MAG_SIZE = 6;
+let weaponKick = 0;
+function weaponOwned(slot) {
+  return slot === 0 || (slot === 1 && !!S.messer) || (slot === 2 && !!S.schlaeger) || (slot === 3 && !!S.pistole);
+}
+function selectWeaponSlot(slot) {
+  if (!weaponOwned(slot)) {
+    toast(slot === 1
+      ? `Slot leer: Messer im Baumarkt kaufen (${eur(PREIS_MESSER)}, Shop unten).`
+      : slot === 2
+        ? `Slot leer: Schläger im Baumarkt kaufen (${eur(PREIS_SCHLAEGER)}, Shop unten).`
+        : 'Slot leer: Pistole ist in dieser Fassung nicht erhältlich.', 'bad');
+    playTone('bad');
+    return;
+  }
+  weaponKick = 1;
+  if (S.weaponSlot !== slot) {
+    S.weaponSlot = slot;
+    toast(`Waffe: ${WEAPON_NAMES[slot]} (Taste ${slot + 1})`, 'ok');
+    saveState();
+  }
+  updateWeaponView();
+  updateHUD();
+}
+function buyBaumarktWeapon(slot) {
+  const price = slot === 1 ? PREIS_MESSER : PREIS_SCHLAEGER;
+  const name = WEAPON_NAMES[slot];
+  if (weaponOwned(slot)) {
+    toast(`${name} ist schon im Inventar.`, 'bad');
+    playTone('bad');
+    return;
+  }
+  if (S.geld < price) {
+    toast(`${name} kostet ${eur(price)}. Geld reicht nicht.`, 'bad');
+    playTone('bad');
+    return;
+  }
+  S.geld -= price;
+  if (slot === 1) S.messer = true; else S.schlaeger = true;
+  S.weaponSlot = slot;
+  toast(`${name} im Baumarkt gekauft – gleich in der Hand.`, 'gold');
+  playTone('buy');
+  saveState();
+  updateWeaponView();
+  updateHUD();
+}
+// Glas-Slotleiste oben rechts: aktiv in Gold, eigene Slots hell,
+// leere Slots gedimmt, dazu die aktive Waffe (Pistole mit Munition).
+let weaponBarEl = null;
+let weaponBarSig = '';
+function renderWeaponBar() {
+  if (!weaponBarEl) return;
+  const sig = [S.weaponSlot, S.messer ? 1 : 0, S.schlaeger ? 1 : 0, S.pistole ? 1 : 0, S.ammo, S.geld].join('|');
+  if (sig === weaponBarSig) return;
+  weaponBarSig = sig;
+  weaponBarEl.innerHTML = '';
+  WEAPON_NAMES.forEach((name, i) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.textContent = `${i + 1} ${name}`;
+    const active = i === S.weaponSlot;
+    const owned = weaponOwned(i);
+    b.style.cssText = 'background:none;border:none;cursor:pointer;padding:2px 3px;font:inherit;'
+      + `color:${active ? '#ffd75e' : owned ? '#f5f5f5' : '#8a8f98'};`
+      + `font-weight:${active ? '800' : '600'};${active ? 'text-decoration:underline;' : ''}`;
+    b.addEventListener('click', () => selectWeaponSlot(i));
+    weaponBarEl.appendChild(b);
+  });
+  const cur = document.createElement('span');
+  cur.textContent = `· ${WEAPON_NAMES[S.weaponSlot]}${S.pistole ? ` ${S.ammo}/${MAG_SIZE}` : ''}`;
+  cur.style.cssText = 'color:#ffd75e;font-weight:700;';
+  weaponBarEl.appendChild(cur);
+  for (const slot of [1, 2]) {
+    const btn = baumarktBtns[slot];
+    if (!btn) continue;
+    const owned = weaponOwned(slot);
+    const price = slot === 1 ? PREIS_MESSER : PREIS_SCHLAEGER;
+    btn.disabled = owned || S.geld < price;
+    const costEl = btn.querySelector('.cost');
+    if (costEl) costEl.textContent = owned ? 'im Inventar' : eur(price);
+    const lvlEl = btn.querySelector('.lvl');
+    if (lvlEl) lvlEl.textContent = owned ? 'Slot belegt' : '';
+  }
+}
 loadState();
 
 // Skill-Baeume: 4 Zweige zu je 5 Stufen, Ketten plus Quer-Voraussetzungen.
@@ -705,6 +809,76 @@ let bobAmp = 0;
 player.visible = false;
 scene.add(player);
 
+// Ego-Haende/Waffe an der Kamera (Web ist immer 1st-Person): vier
+// kleine Gruppen, je Slot eine sichtbar. Dezent unten rechts, mit
+// Lauf-Wippen und kurzem Kick beim Waffenwechsel (updateCamera).
+const weaponView = new THREE.Group();
+scene.add(camera);
+camera.add(weaponView);
+weaponView.position.set(0.30, -0.26, -0.55);
+const vmSlots = [];
+function vmGroup() {
+  const g = new THREE.Group();
+  weaponView.add(g);
+  vmSlots.push(g);
+  return g;
+}
+function vmFist(parent, x, y, z, s, material) {
+  const m = new THREE.Mesh(new THREE.SphereGeometry(0.055, 14, 12), material);
+  m.position.set(x, y, z);
+  m.scale.set(s, s * 0.85, s * 1.15);
+  parent.add(m);
+  return m;
+}
+function vmSleeve(parent, x, y, z, flip) {
+  const m = cyl(parent, 0.042, 0.052, 0.22, 0x323844, x, y, z);
+  m.rotation.x = Math.PI / 2.3;
+  m.rotation.z = flip ? 0.55 : -0.55;
+  return m;
+}
+{
+  const skin = mat(0xd8aa80);
+  const skinD = mat(0xc49466);
+  // Slot 0: Faust - beide Haende mit Aermeln
+  const g0 = vmGroup();
+  vmSleeve(g0, 0.10, -0.13, 0.10, false);
+  vmFist(g0, 0.05, -0.03, -0.02, 1.1, skin);
+  vmSleeve(g0, -0.34, -0.15, 0.10, true);
+  vmFist(g0, -0.28, -0.05, -0.01, 1.0, skinD);
+  // Slot 1: Messer - Griffhand, dunkler Griff, silberne Klinge
+  const g1 = vmGroup();
+  vmSleeve(g1, 0.10, -0.13, 0.10, false);
+  vmFist(g1, 0.05, -0.03, -0.02, 1.05, skin);
+  box(g1, 0.035, 0.045, 0.13, 0x2c2622, 0.05, -0.005, -0.11);
+  const blade = box(g1, 0.010, 0.038, 0.20,
+    new THREE.MeshStandardMaterial({ color: 0xd6dce4, roughness: 0.32, metalness: 0.65 }),
+    0.05, 0.012, -0.27);
+  blade.rotation.x = -0.07;
+  // Slot 2: Schlaeger - Griffhand und Holzschlaeger schraeg nach oben
+  const g2 = vmGroup();
+  vmSleeve(g2, 0.10, -0.13, 0.10, false);
+  vmFist(g2, 0.05, -0.03, -0.02, 1.05, skin);
+  const batHandle = cyl(g2, 0.014, 0.017, 0.17, 0x7a542c, 0.045, 0.02, -0.10);
+  batHandle.rotation.x = Math.PI / 2 + 0.55;
+  const batBarrel = cyl(g2, 0.034, 0.024, 0.26, 0xba864a, 0.03, 0.10, -0.22);
+  batBarrel.rotation.x = Math.PI / 2 + 0.55;
+  // Slot 3: Pistole - Griffhand, Stuetzhand, dunkler Schlitten
+  const g3 = vmGroup();
+  vmSleeve(g3, 0.10, -0.13, 0.10, false);
+  const grip = box(g3, 0.045, 0.11, 0.055, 0x1a1a1e, 0.05, -0.07, -0.03);
+  grip.rotation.x = 0.35;
+  vmFist(g3, 0.05, -0.045, -0.03, 1.0, skin);
+  vmFist(g3, -0.015, -0.035, -0.10, 0.9, skinD);
+  box(g3, 0.045, 0.050, 0.24, 0x282c34, 0.05, 0.005, -0.17);
+  box(g3, 0.030, 0.030, 0.05, 0x18181c, 0.05, 0.008, -0.30);
+  for (const g of vmSlots) {
+    g.traverse((o) => { o.castShadow = false; o.receiveShadow = false; });
+  }
+}
+function updateWeaponView() {
+  for (let i = 0; i < vmSlots.length; i++) vmSlots[i].visible = i === S.weaponSlot;
+}
+
 let resident = null;
 const settledPeople = [];
 let spawnTimer = 1.0;
@@ -850,6 +1024,7 @@ function clampState() {
   S.hygiene = Math.max(0, Math.min(S.maxHygiene || 10, Math.floor(S.hygiene)));
   S.zufrieden = Math.max(0, Math.min(100, Math.round(S.zufrieden)));
   S.ruf = Math.max(0, Math.min(100, Math.round(S.ruf ?? 70)));
+  S.ammo = Math.max(0, Math.min(MAG_SIZE, Math.floor(S.ammo || 0)));
 }
 
 function applyEffects(origFx) {
@@ -1032,6 +1207,7 @@ function updateHUD() {
     const lvlEl = btn.querySelector('.lvl');
     if (lvlEl) setText(lvlEl, `lvl-${u.id}`, maxed ? '' : `Stufe ${lvl + 1}`);
   }
+  renderWeaponBar();
 }
 // Resident flow and task channel
 function distTo(obj, x, z) {
@@ -1745,6 +1921,7 @@ function buyUpgrade(u) {
   updateHUD();
 }
 
+const baumarktBtns = {};
 function buildShop() {
   const shop = $('shop');
   shop.innerHTML = '';
@@ -1756,6 +1933,21 @@ function buildShop() {
     btn.addEventListener('click', () => buyUpgrade(u));
     shop.appendChild(btn);
     shopButtons.set(u.id, btn);
+  }
+  // Baumarkt-Waffen: Messer und Schlaeger wie die PS2-Fassung kaufen
+  // (Slot 1/2, Pistole bleibt gesperrt). Zustand pflegt renderWeaponBar.
+  const head = document.createElement('button');
+  head.type = 'button';
+  head.disabled = true;
+  head.innerHTML = '<b>Baumarkt – Waffen</b><span>Für die Slots 2 und 3 · Tasten 1–4 wechseln</span><span class="lvl"></span><span class="cost"></span>';
+  shop.appendChild(head);
+  for (const slot of [1, 2]) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.innerHTML = `<b>${WEAPON_NAMES[slot]} kaufen</b><span>${slot === 1 ? 'Slot 2 · Taste 2' : 'Slot 3 · Taste 3'}</span><span class="lvl"></span><span class="cost"></span>`;
+    btn.addEventListener('click', () => buyBaumarktWeapon(slot));
+    shop.appendChild(btn);
+    baumarktBtns[slot] = btn;
   }
 }
 
@@ -2109,6 +2301,9 @@ window.addEventListener('keydown', (e) => {
   if (e.code.startsWith('Arrow')) e.preventDefault();
   keys.add(e.code);
   if (e.code === 'KeyE' && !e.repeat) playerInteract();
+  if (!e.repeat && ['Digit1', 'Digit2', 'Digit3', 'Digit4'].includes(e.code)) {
+    selectWeaponSlot(Number(e.code.slice(-1)) - 1);
+  }
 });
 window.addEventListener('keyup', (e) => keys.delete(e.code));
 window.addEventListener('blur', () => keys.clear());
@@ -2322,6 +2517,14 @@ function updateCamera(dt) {
     eyeY + Math.sin(viewPitch),
     player.position.z + Math.cos(viewYaw) * cp
   );
+  // Ego-Waffe: Lauf-Wippen wie die Kamera, kurzer Kick beim Wechsel.
+  weaponKick = Math.max(0, weaponKick - dt * 3.2);
+  weaponView.position.set(
+    0.30,
+    -0.26 + Math.sin(bobPhase) * 0.014 * bobAmp,
+    -0.55 + weaponKick * 0.07
+  );
+  weaponView.rotation.x = weaponKick * 0.35;
 }
 
 window.addEventListener('resize', () => {
@@ -2424,6 +2627,21 @@ if (new URLSearchParams(window.location.search).has('taxAuditNow')) {
   spawnResident();
   S.weekLeft = 0;
 }
+// Waffen-Slotleiste und Hilfe-Zeile erzeugen (nur hier, kein HTML-Eingriff noetig).
+weaponBarEl = document.createElement('div');
+weaponBarEl.id = 'weaponBar';
+weaponBarEl.setAttribute('aria-label', 'Waffenslots');
+weaponBarEl.style.cssText = 'position:fixed;top:70px;right:12px;z-index:40;display:flex;gap:6px;align-items:center;'
+  + 'background:rgba(18,22,18,0.72);border:1px solid rgba(255,255,255,0.28);border-radius:999px;'
+  + 'padding:6px 12px;backdrop-filter:blur(6px);color:#f5f5f5;font:600 13px system-ui,sans-serif;';
+document.body.appendChild(weaponBarEl);
+const helpBodyEl = $('helpBody');
+if (helpBodyEl) {
+  const hp = document.createElement('p');
+  hp.innerHTML = '<b>Waffen:</b> Tasten 1–4 wechseln Faust/Messer/Schläger/Pistole. Messer und Schläger kauft man im Baumarkt (Shop unten).';
+  helpBodyEl.appendChild(hp);
+}
+updateWeaponView();
 buildShop();
 $('taxOkBtn').addEventListener('click', confirmTaxAudit);
 $('taxCreditBtn').addEventListener('click', () => {

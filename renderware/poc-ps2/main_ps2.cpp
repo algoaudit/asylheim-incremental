@@ -622,6 +622,29 @@ static bool playerHasWeapon = false;
 // Magazine state: 6 rounds, TRIANGLE or an empty R2 press reloads.
 static const int kMagSize = 6;
 static int playerAmmo = 0;
+// 4-Slot-Waffeninventar: 0 Faust (immer), 1 Messer und 2 Schlaeger
+// (Baumarkt-Kauf), 3 Pistole (wie bisher beim Beamten gesichert).
+// playerHasWeapon bleibt der Pistolen-Besitz; die Schutzregeln in
+// evaluateShot und im Schuss-Zweig gelten unveraendert nur fuer Slot 3.
+static const char *kWeaponName[4] = {"FAUST", "MESSER", "SCHLAEGER", "PISTOLE"};
+static bool hasMesser = false;
+static bool hasSchlaeger = false;
+static int equippedSlot = 0;
+static int cfgPreisMesser = 25;
+static int cfgPreisSchlaeger = 40;
+static int baumarktWaffSel = 0;   // 0 = Messer, 1 = Schlaeger (SELECT am Baumarkt)
+static float weaponSwingT = 0.0f;
+static float weaponSwingCd = 0.0f;
+static float vmAimBlend = 0.0f;
+static float vmRecoilT = 0.0f;
+static int vmCpu[12] = {-1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1};
+static bool weaponOwnedSlot(int slot) {
+    if (slot == 0) return true;
+    if (slot == 1) return hasMesser;
+    if (slot == 2) return hasSchlaeger;
+    if (slot == 3) return playerHasWeapon;
+    return false;
+}
 static bool reloading = false;
 static float reloadTimer = 0.0f;
 static bool aiming = false;
@@ -807,6 +830,8 @@ struct CheckpointState {
     float goalTimeLeft;
     int storyChapter;
     bool storyStationDone;
+    int weaponSlot;
+    bool hasMesser, hasSchlaeger;
 };
 static CheckpointState checkpoint;
 
@@ -1443,6 +1468,135 @@ static void villageBuy(int typ, int sub) {
     luaEvent("village_buy", typ, price);
     audioTone(1);
 }
+// ---- Waffen-Slots: Wechsel, Baumarkt-Kauf und Nahkampf-Schwung ----
+// Nur Slot 3 (Pistole) schiesst und bleibt voll an die Schutzregeln
+// in evaluateShot gebunden. Die Slots 0-2 schwingen nur: Bewohner
+// weichen zurueck, Eindringlinge werden vertreibbar heftiger
+// erschreckt, geschuetzte Personen bleiben unverletzt (kein Schaden,
+// kein Fehlschlag, kein Entfernen) - die Regeln bleiben unberuehrt.
+static void equipWeaponSlot(int slot) {
+    if (slot < 0 || slot > 3 || !weaponOwnedSlot(slot)) return;
+    equippedSlot = slot;
+    vmAimBlend = 0.0f;   // frisch aus der Huefte (Ziel-Blend laeuft danach)
+    char l1[44], l2[44], l3[44];
+    snprintf(l1, sizeof(l1), "WAFFE: %s", kWeaponName[slot]);
+    if (slot == 3) {
+        snprintf(l2, sizeof(l2), "MUN %d/%d - R1 ZIELEN R2 SCHUSS",
+                 playerAmmo, kMagSize);
+    } else if (slot == 2) {
+        strcpy(l2, "R2 = SCHWUNG");
+    } else if (slot == 1) {
+        strcpy(l2, "R2 = STICH");
+    } else {
+        strcpy(l2, "R2 = SCHLAG");
+    }
+    strcpy(l3, "SELECT = WAFFE WECHSELN");
+    showMsg(l1, l2, l3, "", 255, 210, 90, 2.2f, false);
+    printf("weapon slot=%d name=%s ammo=%d messer=%d schlaeger=%d\n",
+           slot, kWeaponName[slot], playerAmmo,
+           hasMesser ? 1 : 0, hasSchlaeger ? 1 : 0);
+    fflush(stdout);
+    luaEvent("weapon_slot", slot, playerAmmo);
+    audioTone(1);
+}
+static void cycleWeaponSlot() {
+    for (int step = 1; step <= 4; step++) {
+        int s = (equippedSlot + step) % 4;
+        if (weaponOwnedSlot(s)) {
+            if (s != equippedSlot) equipWeaponSlot(s);
+            return;
+        }
+    }
+    showMsg("Slot leer: Messer im Baumarkt kaufen", "", "", "",
+            255, 200, 80, 2.5f, false);
+    audioTone(2);
+}
+static void buyBaumarktWeapon(int slot) {
+    if (slot != 1 && slot != 2) return;
+    int price = slot == 1 ? cfgPreisMesser : cfgPreisSchlaeger;
+    if (weaponOwnedSlot(slot)) {
+        showMsg("SCHON IM INVENTAR", kWeaponName[slot],
+                "SELECT = WAFFE WECHSELN", "", 255, 200, 80, 2.5f, false);
+        audioTone(2);
+        return;
+    }
+    if (geld < price) {
+        char l1[44];
+        snprintf(l1, sizeof(l1), "%s KOSTET %d EUR", kWeaponName[slot], price);
+        showMsg(l1, "GELD REICHT NICHT", "BANK GIBT KREDIT", "",
+                255, 200, 80, 2.5f, false);
+        printf("weapon buy denied slot=%d price=%d geld=%d\n",
+               slot, price, geld);
+        fflush(stdout);
+        audioTone(2);
+        return;
+    }
+    geld -= price;
+    if (slot == 1) hasMesser = true; else hasSchlaeger = true;
+    if (!questBaumarktDone) {
+        questBaumarktDone = true;
+        ruf = clampRufVal(ruf + 1);
+    }
+    printf("weapon buy slot=%d price=%d geld=%d\n", slot, price, geld);
+    fflush(stdout);
+    luaEvent("weapon_buy", slot, geld);
+    sfxPlay(6);   // Kasse wie beim Dorfkauf
+    equipWeaponSlot(slot);   // Kaufwaffe gleich in die Hand (Meldung inklusive)
+}
+static void meleeSwing() {
+    if (weaponSwingCd > 0.0f) return;
+    weaponSwingCd = 0.38f;
+    weaponSwingT = 0.32f;
+    float fx = cosf(playerYaw), fy = sinf(playerYaw);
+    int best = -1;
+    float bestD = 1.7f;
+    for (int i = 0; i < numNpcs; i++) {
+        Npc *n = &npcs[i];
+        if (n->offStage) continue;
+        if (n->kind == NPC_RESIDENT && !n->joined) continue;
+        float dx = n->curX - playerX, dy = n->curY - playerY;
+        float d = sqrtf(dx * dx + dy * dy);
+        if (d < 0.3f || d > 1.7f || d >= bestD) continue;
+        if ((dx * fx + dy * fy) / d < 0.35f) continue;   // nur vor dem Spieler
+        bestD = d;
+        best = i;
+    }
+    int hitKind = -1;
+    if (best >= 0) {
+        Npc *rn = &npcs[best];
+        hitKind = rn->kind;
+        if (rn->kind == NPC_RESIDENT && rn->joined) {
+            float dx = rn->curX - playerX, dy = rn->curY - playerY;
+            float d = sqrtf(dx * dx + dy * dy);
+            if (d < 0.001f) { dx = 0.0f; dy = 1.0f; d = 1.0f; }
+            rn->startled = true;
+            rn->startleX = rn->curX + dx / d * 0.7f;
+            if (rn->startleX < -13.2f) rn->startleX = -13.2f;
+            if (rn->startleX > 13.2f) rn->startleX = 13.2f;
+            rn->startleY = rn->curY + dy / d * 0.7f;
+            if (rn->startleY < -7.2f) rn->startleY = -7.2f;
+            if (rn->startleY > 7.2f) rn->startleY = 7.2f;
+            showMsg("DIE PERSON WEICHT ZURUECK", "", "", "",
+                    255, 200, 80, 1.4f, false);
+        } else if (rn->kind == NPC_INTRUDER) {
+            for (int si = 0; si < 3; si++) {
+                SynIntruder *s = &synIntruders[si];
+                if (s->npcIdx != best) continue;
+                if (s->state != SYN_IN && s->state != SYN_ENTER) continue;
+                s->scare += equippedSlot == 2 ? 25.0f
+                          : equippedSlot == 1 ? 18.0f : 10.0f;
+                if (s->scare > 100.0f) s->scare = 100.0f;
+            }
+            showMsg("EINDRINGLING ZURUECKGEDRAENGT", "", "", "",
+                    255, 200, 80, 1.4f, false);
+        }
+        // Alle anderen (Polizei, Security, Steueramt, Betreuer, Dorf):
+        // Schwung ins Leere, niemand wird verletzt oder entfernt.
+    }
+    printf("melee swing slot=%d hit_kind=%d\n", equippedSlot, hitKind);
+    fflush(stdout);
+    audioTone(0);
+}
 // Delivery points in the home (SQUARE): workshop bench, kitchen
 // counter, parking car west. Returns true when something delivered.
 static bool villageDeliverWerkbank() {
@@ -1520,6 +1674,10 @@ static void runVillageSelfTest() {
     fflush(stdout);
     printf("village_checks buy_ok=%d credit_ok=%d deliver_ok=%d label_ok=%d shot_ok=%d geld_after=%d\n",
            okBuy, okCredit, okDeliver, okLabel, okShot, afterCredit);
+    printf("weapon_checks messer_preis=%d schlaeger_preis=%d faust_ok=%d messer_offen=%d schlaeger_offen=%d pistole_offen=%d schutz_ok=%d slots=faust_messer_schlaeger_pistole\n",
+           cfgPreisMesser, cfgPreisSchlaeger, weaponOwnedSlot(0) ? 1 : 0,
+           weaponOwnedSlot(1) ? 1 : 0, weaponOwnedSlot(2) ? 1 : 0,
+           weaponOwnedSlot(3) ? 1 : 0, okShot);
     printf("village_test route=heim_tor_dorfzentrum buildings=%d npcs=%d cpu_boxes=%d quests=bank_baumarkt_markt_tank\n",
            kNumVillageBuildings, numNpcs, numCpuBoxes);
     fflush(stdout);
@@ -1918,6 +2076,9 @@ static void saveCheckpoint() {
     checkpoint.goalTimeLeft = goalTimeLeft;
     checkpoint.storyChapter = storyChapter;
     checkpoint.storyStationDone = storyStationDone;
+    checkpoint.weaponSlot = equippedSlot;
+    checkpoint.hasMesser = hasMesser;
+    checkpoint.hasSchlaeger = hasSchlaeger;
 }
 
 static void loadCheckpoint() {
@@ -1972,6 +2133,12 @@ static void loadCheckpoint() {
     if (storyChapter > 6) storyChapter = 6;
     storyStationDone = checkpoint.storyStationDone;
     storyCheck(); // gespeicherte Bedingungen heilen den Stand nach dem Laden
+    hasMesser = checkpoint.hasMesser;
+    hasSchlaeger = checkpoint.hasSchlaeger;
+    equippedSlot = checkpoint.weaponSlot;
+    if (!weaponOwnedSlot(equippedSlot)) equippedSlot = 0;
+    weaponSwingT = 0.0f; weaponSwingCd = 0.0f;
+    vmAimBlend = 0.0f; vmRecoilT = 0.0f;
     drivingBulli = false;
     bulliSpeed = 0.0f; bulliSteer = 0.0f; bulliLook = 0.0f;
     if (bulliMeshIdx >= 0 && bulliMeshIdx < numCpuMeshes) {
@@ -1985,6 +2152,8 @@ static void loadCheckpoint() {
     disarmTargetIdx = -1; disarmProgress = 0.0f; disarmNotice = 0.0f;
     printf("checkpoint loaded x=%.2f y=%.2f weapon=%d\n",
            playerX, playerY, playerHasWeapon ? 1 : 0);
+    printf("checkpoint weapons slot=%d messer=%d schlaeger=%d ammo=%d\n",
+           equippedSlot, hasMesser ? 1 : 0, hasSchlaeger ? 1 : 0, playerAmmo);
     fflush(stdout);
 }
 
@@ -2127,6 +2296,182 @@ static void computeCameraPos(float eye[3], float tgt[3]) {
     tgt[0] = playerX + fx * 3.0f;
     tgt[1] = playerY + fy * 3.0f;
     tgt[2] = 1.55f + sinf(viewPitch) * 3.0f;
+}
+
+// ---- Ego-Haende und Waffe (nur 1st-Person) ------------------------
+// 12 CpuBoxes in Kamera-Koordinaten: je Bild aus Auge/Ziel neu gelegt,
+// deshalb immer an der Hand, nie hinter Waenden verklippt. Je Slot
+// wenige Flaechen (Faust 5 Boxen, Messer/Schlaeger/Pistole 6-7), die
+// Gesamtkosten bleiben weit unter der Frame-Zeit des Turbo-Pfads.
+static void hideViewModels() {
+    for (int i = 0; i < 12; i++) hideCpuBox(vmCpu[i]);
+}
+// Eine Viewmodel-Box: Mittelpunkt = Auge + F*of + R*or + U*ou, Achsen
+// um pitchA (F Richtung U) und yawA (F Richtung R) gedreht.
+static void vmBoxSet(int idx, const float eye[3], const float F[3],
+                     const float R[3], const float U[3],
+                     float of_, float or_, float ou,
+                     float hf, float hr, float hu,
+                     RGBA col, float pitchA, float yawA, bool vis) {
+    if (idx < 0 || idx >= numCpuBoxes) return;
+    CpuBox *b = &cpuBoxes[idx];
+    if (!vis) { b->hidden = 1; return; }
+    float cP = cosf(pitchA), sP = sinf(pitchA);
+    float cY = cosf(yawA), sY = sinf(yawA);
+    float p[3];
+    for (int k = 0; k < 3; k++) p[k] = F[k] * cP + U[k] * sP;
+    for (int k = 0; k < 3; k++) {
+        b->ax0[k] = p[k] * cY + R[k] * sY;
+        b->ax1[k] = R[k] * cY - p[k] * sY;
+        b->ax2[k] = U[k] * cP - F[k] * sP;
+        b->cen[k] = eye[k] + F[k] * of_ + R[k] * or_ + U[k] * ou;
+    }
+    b->hidden = 0;
+    b->hx = hf; b->hy = hr; b->hz = hu;
+    b->col = col; b->colB = col;
+    b->pattern = 0; b->glow = 0;
+    b->rad = sqrtf(hf * hf + hr * hr + hu * hu);
+}
+static void poseViewModels(const float eye[3], const float tgt[3], float elapsed) {
+    if (thirdPerson || drivingBulli || gameState != GS_PLAY || pauseOpen || msgModal) {
+        hideViewModels();
+        return;
+    }
+    float F[3], R[3], U[3];
+    for (int k = 0; k < 3; k++) F[k] = tgt[k] - eye[k];
+    float fl = sqrtf(F[0] * F[0] + F[1] * F[1] + F[2] * F[2]);
+    if (fl < 1e-6f) { F[0] = 1.0f; F[1] = 0.0f; F[2] = 0.0f; fl = 1.0f; }
+    for (int k = 0; k < 3; k++) F[k] /= fl;
+    float rl = sqrtf(F[0] * F[0] + F[1] * F[1]);
+    if (rl < 1e-6f) { R[0] = 0.0f; R[1] = -1.0f; R[2] = 0.0f; }
+    else { R[0] = F[1] / rl; R[1] = -F[0] / rl; R[2] = 0.0f; } // = viewRight
+    U[0] = R[1] * F[2] - R[2] * F[1];
+    U[1] = R[2] * F[0] - R[0] * F[2];
+    U[2] = R[0] * F[1] - R[1] * F[0];
+    hideViewModels();
+
+    float bobU = sinf(walkPhase * 2.0f) * 0.008f * swingAmp;
+    float bobR = cosf(walkPhase) * 0.007f * swingAmp;
+    float swayU = sinf(elapsed * 1.4f) * 0.0028f;
+    float swayR = sinf(elapsed * 0.95f) * 0.0022f;
+    float swingP = 0.0f;
+    if (weaponSwingT > 0.0f) {
+        swingP = 1.0f - weaponSwingT / 0.32f;
+        if (swingP < 0.0f) swingP = 0.0f;
+        if (swingP > 1.0f) swingP = 1.0f;
+        swingP = sinf(swingP * 3.14159265f);
+    }
+    float rec = 0.0f;
+    if (vmRecoilT > 0.0f) {
+        rec = vmRecoilT / 0.18f;
+        if (rec > 1.0f) rec = 1.0f;
+    }
+    float aim = vmAimBlend;
+
+    RGBA skin   = makeColor(214, 168, 130);
+    RGBA skinD  = makeColor(184, 138, 102);
+    RGBA sleeve = makeColor(44, 52, 68);
+    RGBA cuff   = makeColor(218, 222, 228);
+
+    // Schlanke, sauber proportionierte Ego-Haende weit vor der Near-Plane
+    // (z >= 0.56 m), tief in den unteren Ecken, sodass HUD-Leiste und
+    // Sichtfeld in der Mitte komplett frei bleiben.
+    float rF = 0.64f + aim * 0.04f + swingP * 0.16f - rec * 0.055f;
+    float rR = 0.255f - aim * 0.145f + bobR + swayR - swingP * 0.075f;
+    float rU = -0.255f + aim * 0.095f + bobU + swayU + swingP * 0.065f + rec * 0.025f;
+
+    float lF = 0.63f + aim * 0.03f - swingP * 0.02f;
+    float lR = -0.265f + aim * 0.325f - bobR * 0.7f - swayR;
+    float lU = -0.265f + aim * 0.070f + bobU * 0.8f + swayU;
+
+    float sF = 0.51f + swingP * 0.06f - rec * 0.03f;
+    float sR = 0.335f - aim * 0.12f + bobR * 0.8f;
+    float sU = -0.345f + aim * 0.06f + bobU * 0.8f;
+
+    if (equippedSlot == 0) {
+        // Rechte Hand: Jackenaermel + weisse Manschette + schlanke Faust + Finger + Daumen
+        vmBoxSet(vmCpu[0], eye, F, R, U, sF, sR, sU, 0.115f, 0.032f, 0.030f,
+                 sleeve, 0.42f, -0.45f, true);
+        vmBoxSet(vmCpu[1], eye, F, R, U, rF - 0.055f, rR + 0.032f, rU - 0.040f,
+                 0.024f, 0.028f, 0.026f, cuff, 0.42f, -0.45f, true);
+        vmBoxSet(vmCpu[2], eye, F, R, U, rF, rR, rU, 0.038f, 0.030f, 0.026f,
+                 skin, -0.15f + swingP * 0.65f, -0.30f, true);
+        vmBoxSet(vmCpu[3], eye, F, R, U, rF + 0.032f, rR - 0.006f, rU + 0.008f,
+                 0.018f, 0.028f, 0.021f, skinD, -0.15f + swingP * 0.65f, -0.30f, true);
+        vmBoxSet(vmCpu[4], eye, F, R, U, rF + 0.012f, rR - 0.028f, rU + 0.015f,
+                 0.022f, 0.011f, 0.012f, skin, 0.10f + swingP * 0.45f, -0.60f, true);
+        // Linke Hand: Jackenaermel + Manschette + schlanke Deckungsfaust
+        vmBoxSet(vmCpu[5], eye, F, R, U, 0.50f, -0.345f - bobR * 0.5f, -0.355f + bobU * 0.7f,
+                 0.110f, 0.031f, 0.029f, sleeve, 0.42f, 0.45f, true);
+        vmBoxSet(vmCpu[6], eye, F, R, U, lF - 0.052f, lR - 0.032f, lU - 0.040f,
+                 0.022f, 0.027f, 0.025f, cuff, 0.42f, 0.45f, true);
+        vmBoxSet(vmCpu[7], eye, F, R, U, lF, lR, lU, 0.036f, 0.029f, 0.025f,
+                 skin, -0.12f, 0.30f, true);
+        vmBoxSet(vmCpu[8], eye, F, R, U, lF + 0.030f, lR + 0.006f, lU + 0.008f,
+                 0.017f, 0.026f, 0.020f, skinD, -0.12f, 0.30f, true);
+    } else if (equippedSlot == 1) {
+        // Messer: Aermel + Manschette + Griffhand + dunkler Griff + Parierstange + Stahlklinge
+        float pt = 0.24f + swingP * 0.75f;
+        float yw = -0.18f - swingP * 0.35f;
+        vmBoxSet(vmCpu[0], eye, F, R, U, sF, sR, sU, 0.115f, 0.032f, 0.030f,
+                 sleeve, 0.42f, -0.45f, true);
+        vmBoxSet(vmCpu[1], eye, F, R, U, rF - 0.052f, rR + 0.030f, rU - 0.038f,
+                 0.022f, 0.027f, 0.025f, cuff, 0.42f, -0.45f, true);
+        vmBoxSet(vmCpu[2], eye, F, R, U, rF, rR, rU, 0.034f, 0.026f, 0.024f,
+                 skin, -0.10f + swingP * 0.65f, -0.25f, true);
+        vmBoxSet(vmCpu[5], eye, F, R, U, rF + 0.025f, rR - 0.008f, rU + 0.016f,
+                 0.052f, 0.012f, 0.014f, makeColor(54, 42, 34), pt, yw, true);
+        vmBoxSet(vmCpu[6], eye, F, R, U, rF + 0.075f, rR - 0.016f, rU + 0.030f,
+                 0.008f, 0.016f, 0.026f, makeColor(168, 174, 184), pt, yw, true);
+        vmBoxSet(vmCpu[7], eye, F, R, U, rF + 0.155f, rR - 0.030f, rU + 0.052f,
+                 0.078f, 0.004f, 0.014f, makeColor(218, 224, 232), pt, yw, true);
+        vmBoxSet(vmCpu[8], eye, F, R, U, rF + 0.238f, rR - 0.044f, rU + 0.074f,
+                 0.024f, 0.003f, 0.008f, makeColor(238, 242, 248), pt + 0.08f, yw, true);
+    } else if (equippedSlot == 2) {
+        // Schlaeger: Aermel + Manschette + Griffhand + Tape-Griff + schlanker Holz-Baseballschlaeger
+        float pt = 0.92f + swingP * 0.65f;
+        float yw = -0.28f - swingP * 0.45f;
+        vmBoxSet(vmCpu[0], eye, F, R, U, sF, sR, sU, 0.115f, 0.032f, 0.030f,
+                 sleeve, 0.42f, -0.45f, true);
+        vmBoxSet(vmCpu[1], eye, F, R, U, rF - 0.052f, rR + 0.030f, rU - 0.038f,
+                 0.022f, 0.027f, 0.025f, cuff, 0.42f, -0.45f, true);
+        vmBoxSet(vmCpu[2], eye, F, R, U, rF, rR, rU, 0.036f, 0.028f, 0.026f,
+                 skin, -0.10f + swingP * 0.55f, -0.25f, true);
+        vmBoxSet(vmCpu[5], eye, F, R, U, rF + 0.018f, rR - 0.004f, rU + 0.026f,
+                 0.052f, 0.012f, 0.012f, makeColor(42, 42, 46), pt, yw, true);
+        vmBoxSet(vmCpu[6], eye, F, R, U, rF + 0.056f, rR - 0.018f, rU + 0.095f,
+                 0.068f, 0.016f, 0.016f, makeColor(156, 108, 56), pt, yw, true);
+        vmBoxSet(vmCpu[7], eye, F, R, U, rF + 0.105f, rR - 0.036f, rU + 0.175f,
+                 0.075f, 0.023f, 0.023f, makeColor(194, 142, 82), pt, yw, true);
+        vmBoxSet(vmCpu[8], eye, F, R, U, rF + 0.145f, rR - 0.050f, rU + 0.240f,
+                 0.012f, 0.022f, 0.022f, makeColor(130, 88, 44), pt, yw, true);
+    } else {
+        // Dienstpistole 9mm: Zweihand-Griff + Griffstueck + Schlitten + Lauf + Korn
+        float pt = 0.05f + rec * 0.34f;
+        float yw = -0.04f + aim * 0.04f;
+        vmBoxSet(vmCpu[0], eye, F, R, U, sF, sR, sU, 0.115f, 0.032f, 0.030f,
+                 sleeve, 0.42f, -0.45f, true);
+        vmBoxSet(vmCpu[1], eye, F, R, U, rF - 0.050f, rR + 0.026f, rU - 0.036f,
+                 0.020f, 0.025f, 0.024f, cuff, 0.42f, -0.45f, true);
+        vmBoxSet(vmCpu[2], eye, F, R, U, rF, rR, rU - 0.012f, 0.030f, 0.024f, 0.032f,
+                 skin, 0.12f + rec * 0.25f, -0.15f, true);
+        vmBoxSet(vmCpu[3], eye, F, R, U, lF, lR, lU - 0.010f, 0.028f, 0.024f, 0.024f,
+                 skinD, 0.18f, 0.28f, true);
+        // Griffstueck (schwarz)
+        vmBoxSet(vmCpu[5], eye, F, R, U, rF + 0.008f, rR, rU - 0.022f,
+                 0.022f, 0.015f, 0.044f, makeColor(28, 30, 36), -0.34f + rec * 0.22f, yw, true);
+        // Unteres Griffgehaeuse (anthrazit)
+        vmBoxSet(vmCpu[6], eye, F, R, U, rF + 0.055f, rR - 0.002f, rU + 0.024f,
+                 0.068f, 0.015f, 0.014f, makeColor(42, 46, 54), pt, yw, true);
+        // Oberer Schlitten (Gunmetal)
+        vmBoxSet(vmCpu[7], eye, F, R, U, rF + 0.064f - rec * 0.024f, rR - 0.002f, rU + 0.044f,
+                 0.072f, 0.016f, 0.015f, makeColor(74, 80, 92), pt, yw, true);
+        // Muendung / Lauf + Korn
+        vmBoxSet(vmCpu[8], eye, F, R, U, rF + 0.140f, rR - 0.002f, rU + 0.044f,
+                 0.016f, 0.009f, 0.010f, makeColor(24, 26, 30), pt, yw, true);
+        vmBoxSet(vmCpu[9], eye, F, R, U, rF + 0.126f - rec * 0.024f, rR - 0.002f, rU + 0.062f,
+                 0.006f, 0.004f, 0.006f, makeColor(224, 228, 234), pt, yw, true);
+    }
 }
 
 // ---- Dorfwelt-Bau aus der Gebaeudetabelle (village_data.h) -----
@@ -3011,6 +3356,18 @@ static void buildRoom() {
             wasteX[i] = 0.0f; wasteY[i] = 0.0f;
         }
     }
+    // Ego-Haende/Waffe (nur 1st-Person): 12 Boxen, je Bild in den
+    // Kamera-Raum gelegt (poseViewModels). Start versteckt.
+    {
+        float cen0[3] = {0, -20, -10};
+        float ax0[3] = {1, 0, 0}, ax1[3] = {0, 1, 0}, ax2[3] = {0, 0, 1};
+        for (int i = 0; i < 12; i++) {
+            vmCpu[i] = appendCpuBox(cen0, ax0, ax1, ax2,
+                                    0.05f, 0.05f, 0.05f, 0.0f,
+                                    makeColor(216, 170, 128));
+            hideCpuBox(vmCpu[i]);
+        }
+    }
     // Fahrender Verkehr + spazierende Dorfbewohner auf der Hauptstrasse.
     initTrafficWalkers();
     initDiagTriangle();
@@ -3753,7 +4110,7 @@ static const char *kLuaBuiltin =
     "synagoge_belohnung_geld=30,synagoge_belohnung_ruf=3,"
     "synagoge_ruf_kosten=5,synagoge_wiederholung=300,"
     "dorf_bank_kredit=50,dorf_bank_strafe=60,dorf_reinigung=15,dorf_werkzeug=22,"
-    "dorf_essen=12,dorf_sprit=18,dorf_liefer_reinigung=20,dorf_liefer_werkzeug=28,"
+    "dorf_essen=12,dorf_sprit=18,preis_messer=25,preis_schlaeger=40,dorf_liefer_reinigung=20,dorf_liefer_werkzeug=28,"
     "dorf_liefer_kueche=16,dorf_liefer_fahrzeug=24,"
     "upgrade_betten=45,upgrade_tempo=55,upgrade_bot=80,upgrade_qualitaet=65,"
     "telefon_erster_anruf=60,telefon_wiederholung=240}\n"
@@ -3849,6 +4206,8 @@ static void luaReadCfg(void) {
     cfgBaumarktWerkzeug = (int)luaCfgNum("dorf_werkzeug", 0, 100000, cfgBaumarktWerkzeug);
     cfgMarktEssen = (int)luaCfgNum("dorf_essen", 0, 100000, cfgMarktEssen);
     cfgTankSprit = (int)luaCfgNum("dorf_sprit", 0, 100000, cfgTankSprit);
+    cfgPreisMesser = (int)luaCfgNum("preis_messer", 0, 100000, cfgPreisMesser);
+    cfgPreisSchlaeger = (int)luaCfgNum("preis_schlaeger", 0, 100000, cfgPreisSchlaeger);
     cfgDeliverReinigung = (int)luaCfgNum("dorf_liefer_reinigung", 0, 100000, cfgDeliverReinigung);
     cfgDeliverWerkzeug = (int)luaCfgNum("dorf_liefer_werkzeug", 0, 100000, cfgDeliverWerkzeug);
     cfgDeliverKueche = (int)luaCfgNum("dorf_liefer_kueche", 0, 100000, cfgDeliverKueche);
@@ -4498,6 +4857,7 @@ static void updateGame(float dt, float elapsed) {
         if (msgTtl < 0.0f) msgTtl = 0.0f;
     }
     if (gameState == GS_FAIL) {
+        hideViewModels();
         failTimer -= dt;
         if (failTimer <= 0.0f) {
             gameState = GS_PLAY;
@@ -4508,6 +4868,7 @@ static void updateGame(float dt, float elapsed) {
         return; // frozen fail screen, checkpoint reload follows
     }
     if (pauseOpen) { // Welt haelt an; START oder KREIS schliesst sofort
+        hideViewModels();
         if ((pressed & (uint32)sk::PADSTART) || (pressed & (uint32)sk::PADCIRCLE)) {
             pauseOpen = false;
             printf("pause closed\n");
@@ -4519,6 +4880,7 @@ static void updateGame(float dt, float elapsed) {
     if (gainTtl > 0.0f) gainTtl -= dt;
     if (upgArmT > 0.0f) upgArmT -= dt;
     if (msgModal) {
+        hideViewModels();
         if (modalKind == MODAL_TAX) {
             // Steuerdialog: L2 stellt den geforderten Betreuer direkt hier
             // ein (Kredit-Differenz wird gebucht, nie negatives Geld).
@@ -4576,6 +4938,9 @@ static void updateGame(float dt, float elapsed) {
             printf("reload done ammo=%d\n", playerAmmo);
         }
     }
+    if (weaponSwingCd > 0.0f) weaponSwingCd -= dt;
+    if (weaponSwingT > 0.0f) weaponSwingT -= dt;
+    if (vmRecoilT > 0.0f) vmRecoilT -= dt;
     if (bulliToggleGuard > 0) bulliToggleGuard--;
     if (drivingBulli) updateBulliDriving(dt, buttons, pressed, elapsed);
     // First person: right stick X and D-pad left/right turn the view,
@@ -4732,8 +5097,12 @@ static void updateGame(float dt, float elapsed) {
     }
 
     // --- weapon rules: aim warning, shot result, disarm, litter ---
-    aiming = playerHasWeapon && paperChannelNpc < 0 && tagesChannel < 0
+    aiming = equippedSlot == 3 && playerHasWeapon && paperChannelNpc < 0 && tagesChannel < 0
           && (buttons & (uint32)sk::PADR1);
+    {
+        float aimTgt = aiming ? 1.0f : 0.0f;
+        vmAimBlend += (aimTgt - vmAimBlend) * fminf(1.0f, dt * 10.0f);
+    }
     int prevAimTarget = aimTargetIdx;
     aimTargetIdx = aiming ? findAimTarget() : -1;
     if (aiming && aimTargetIdx >= 0) {
@@ -4752,10 +5121,9 @@ static void updateGame(float dt, float elapsed) {
             audioTone(2);
         }
     }
-    if (!playerHasWeapon && (pressed & (uint32)sk::PADR1)) {
-        showMsg("KEINE WAFFE IN DER HAND",
-                "QUADRAT HALTEN AN BEAMTEN: WAFFE ABNEHMEN",
-                "", "", 255, 200, 80, 2.5f, false);
+    if (equippedSlot < 3 && !drivingBulli && paperChannelNpc < 0 && tagesChannel < 0
+        && (pressed & (uint32)sk::PADR1)) {
+        meleeSwing();   // Faust/Messer/Schlaeger: R1-Tap = Schlag wie R2
     }
     // DREIECK: am Bulli einsteigen (Vorrang), sonst Upgrade an Werkbank/
     // Anmeldung, sonst Nachladen. Aussteigen passiert in updateBulliDriving.
@@ -4786,11 +5154,11 @@ static void updateGame(float dt, float elapsed) {
             upgSel = (upgSel + 1) % 4;
             upgArmT = 5.0f;
             showUpgradeInfo();
-        } else if (playerHasWeapon && !reloading && playerAmmo < kMagSize) {
+        } else if (equippedSlot == 3 && playerHasWeapon && !reloading && playerAmmo < kMagSize) {
             startReload(playerAmmo == 0);
-        } else if (!playerHasWeapon) {
-            showMsg("KEINE WAFFE IN DER HAND", "", "", "",
-                    255, 200, 80, 2.5f, false);
+        } else if (playerHasWeapon && equippedSlot != 3) {
+            showMsg("PISTOLE NICHT IN DER HAND", "SELECT = WAFFE WECHSELN",
+                    "", "", 255, 200, 80, 2.5f, false);
         }
     }
     if (!drivingBulli && (pressed & (uint32)sk::PADR2)) {
@@ -4799,6 +5167,8 @@ static void updateGame(float dt, float elapsed) {
         if (paperChannelNpc >= 0 || tagesChannel >= 0) {
             showMsg("KANAL LAEUFT", "R2 GESPERRT", "", "",
                     255, 200, 80, 1.6f, false);
+        } else if (equippedSlot < 3) {
+            meleeSwing();   // Faust/Messer/Schlaeger brauchen kein Zielen
         } else if (!(buttons & (uint32)sk::PADR1)) {
             showMsg("R2 NUR MIT R1 ZIELEN", "R1 HALTEN UND DANN R2", "", "",
                     255, 200, 80, 2.0f, false);
@@ -4812,6 +5182,7 @@ static void updateGame(float dt, float elapsed) {
             startReload(true);
         } else {
             playerAmmo = consumeRound(playerAmmo);
+            vmRecoilT = 0.18f;   // Ego-Pistole tritt beim Schuss zurueck
             int shotTarget = aiming ? aimTargetIdx : findAimTarget();
             ShotResult res = evaluateShot(shotTarget >= 0
                 ? npcs[shotTarget].kind : -1);
@@ -4892,6 +5263,15 @@ static void updateGame(float dt, float elapsed) {
         paperChannelNpc = nearResident;
         printf("paper work start resident=%s prog=%.0f\n",
                npcs[nearResident].name, npcs[nearResident].paperProg);
+    }
+    // Baumarkt-Waffenkauf: KREIS an der Theke kauft die mit SELECT
+    // gewaehlte Waffe (Messer/Schlaeger). Die Papierarbeit per KREIS
+    // (oben) gilt nur fuer Bewohner in der Halle und bleibt unberuehrt.
+    if (!drivingBulli && paperChannelNpc < 0 && tagesChannel < 0
+        && (pressed & (uint32)sk::PADCIRCLE)) {
+        float bx = playerX + 2.5f, by = playerY + 39.8f; // Baumarkt-Theke
+        if (sqrtf(bx * bx + by * by) < 1.9f)
+            buyBaumarktWeapon(baumarktWaffSel ? 2 : 1);
     }
     // --- SQUARE-Prioritaetskette: genau EINE Aktion je Druck ---------
     // 1 Beschwerde zahlen, 2 Baumarkt-Werkzeug, 3 Besen, 4 Knoblauch,
@@ -4980,6 +5360,29 @@ static void updateGame(float dt, float elapsed) {
                     "LICHT LAERM GERUCH WIRKEN", "", 120, 220, 255, 3.0f, false);
             printf("synagogue security called cost=%d geld=%d\n",
                    kSynCallCost, geld);
+        }
+    }
+    // SELECT: Waffenslot wechseln (nur eigene Slots, D-Pad und L2
+    // bleiben Bewegung bzw. Betreuer-Einstellung). An der Baumarkt-
+    // Theke waehlt SELECT stattdessen die Kaufwaffe (KREIS kauft).
+    // Im Synagogen-Einsatz bleibt SELECT der Security-Ruf oben.
+    if (!drivingBulli && !synActive && paperChannelNpc < 0 && tagesChannel < 0
+        && (pressed & (uint32)sk::PADSELECT)) {
+        float bx = playerX + 2.5f, by = playerY + 39.8f; // Baumarkt-Theke
+        if (sqrtf(bx * bx + by * by) < 1.9f) {
+            baumarktWaffSel = baumarktWaffSel ? 0 : 1;
+            int slot = baumarktWaffSel ? 2 : 1;
+            int price = slot == 1 ? cfgPreisMesser : cfgPreisSchlaeger;
+            char l1[44], l2[44];
+            snprintf(l1, sizeof(l1), "BAUMARKT WAFFE: %s", kWeaponName[slot]);
+            if (weaponOwnedSlot(slot)) strcpy(l2, "SCHON IM INVENTAR");
+            else snprintf(l2, sizeof(l2), "PREIS %d EUR - KREIS = KAUFEN", price);
+            showMsg(l1, l2, "SELECT = WECHSELN", "", 255, 210, 90, 2.2f, false);
+            printf("baumarkt weapon select slot=%d price=%d\n", slot, price);
+            fflush(stdout);
+            audioTone(0);
+        } else {
+            cycleWeaponSlot();
         }
     }
     // L1: Beschwerde-Betreuer hat Vorrang, sonst Bewohner vor Ort.
@@ -5107,6 +5510,7 @@ static void updateGame(float dt, float elapsed) {
             if (gotWeapon) {
                 playerHasWeapon = true;
                 playerAmmo = kMagSize;
+                equippedSlot = 3;   // gesicherte Pistole gleich in die Hand
                 reloading = false;
                 reloadTimer = 0.0f;
             }
@@ -5415,11 +5819,17 @@ static void updateGame(float dt, float elapsed) {
         strcpy(hintText, "STATION LAEUFT - KREIS=ABBRECHEN");
     else if (nearBuyTyp >= 0 && nearBuyTyp == 1) {
         char hb[56];
-        snprintf(hb, sizeof(hb), "KREUZ REINIGUNG %dEUR(+%d) VIERECK WZK %dEUR(+%d)",
-                 cfgBaumarktReinigung,
-                 cfgDeliverReinigung - cfgBaumarktReinigung,
-                 cfgBaumarktWerkzeug,
-                 cfgDeliverWerkzeug - cfgBaumarktWerkzeug);
+        if ((!hasMesser || !hasSchlaeger) && ((int)(elapsed / 4.0f) % 2) == 1) {
+            snprintf(hb, sizeof(hb), "WAFFE SEL=%s %dEUR KREIS=KAUFEN",
+                     baumarktWaffSel ? "SCHLAEGER" : "MESSER",
+                     baumarktWaffSel ? cfgPreisSchlaeger : cfgPreisMesser);
+        } else {
+            snprintf(hb, sizeof(hb), "KREUZ REINIGUNG %dEUR(+%d) VIERECK WZK %dEUR(+%d)",
+                     cfgBaumarktReinigung,
+                     cfgDeliverReinigung - cfgBaumarktReinigung,
+                     cfgBaumarktWerkzeug,
+                     cfgDeliverWerkzeug - cfgBaumarktWerkzeug);
+        }
         strcpy(hintText, hb);
     }
     else if (nearBuyTyp >= 0) {
@@ -5466,12 +5876,18 @@ static void updateGame(float dt, float elapsed) {
     else if (nearOfficer >= 0) strcpy(hintText, "QUADRAT HALTEN: WAFFE ABNEHMEN");
     else if (aiming && aimTargetIdx >= 0) strcpy(hintText, "WARNUNG: WAFFE SENKEN");
     else if (reloading) strcpy(hintText, "WAFFE WIRD GELADEN - WARTEN");
-    else if (playerHasWeapon && aiming)
+    else if (equippedSlot == 3 && aiming)
         strcpy(hintText, "R2=SCHUSS - NIE AUF MENSCHEN");
-    else if (playerHasWeapon && playerAmmo < kMagSize)
+    else if (equippedSlot == 3 && playerAmmo < kMagSize)
         strcpy(hintText, "DREIECK=NACHLADEN R1=ZIELEN");
-    else if (playerHasWeapon)
+    else if (equippedSlot == 3)
         strcpy(hintText, "R1 HALTEN=ZIELEN R2=SCHUSS");
+    else if (equippedSlot == 2)
+        strcpy(hintText, "SCHLAEGER: R2=SCHWUNG SELECT=WECHSEL");
+    else if (equippedSlot == 1)
+        strcpy(hintText, "MESSER: R2=STICH SELECT=WECHSEL");
+    else if (hasMesser || hasSchlaeger || playerHasWeapon)
+        strcpy(hintText, "FAUST: R2=SCHLAG SELECT=WECHSEL");
     else if (complaintCount > 0) {
         char hb[56];
         const char *dirs = "NOSW";
@@ -5634,9 +6050,11 @@ static void updateGame(float dt, float elapsed) {
             }
         }
     }
-    if (playerHasWeapon && !drivingBulli) {
+    if (thirdPerson && !drivingBulli && equippedSlot == 3 && playerHasWeapon) {
         float fx = cosf(playerYaw), fy = sinf(playerYaw);
         float rx = -fy, ry = fx;
+        if (playerWeaponCpu >= 0 && playerWeaponCpu < numCpuBoxes)
+            cpuBoxes[playerWeaponCpu].col = makeColor(55, 58, 66);
         if (aiming) {
             poseWeaponBox(playerWeaponCpu,
                           playerX + fx * 0.75f + rx * 0.14f,
@@ -5648,8 +6066,26 @@ static void updateGame(float dt, float elapsed) {
                           playerY + fy * 0.40f + ry * 0.32f,
                           1.05f, playerYaw, 0.34f, 0.08f, 0.10f, true);
         }
+    } else if (thirdPerson && !drivingBulli && equippedSlot == 1) {
+        float fx = cosf(playerYaw), fy = sinf(playerYaw);
+        float rx = -fy, ry = fx;
+        if (playerWeaponCpu >= 0 && playerWeaponCpu < numCpuBoxes)
+            cpuBoxes[playerWeaponCpu].col = makeColor(150, 156, 166);
+        poseWeaponBox(playerWeaponCpu,
+                      playerX + fx * 0.48f + rx * 0.32f,
+                      playerY + fy * 0.48f + ry * 0.32f,
+                      1.14f, playerYaw, 0.26f, 0.035f, 0.07f, true);
+    } else if (thirdPerson && !drivingBulli && equippedSlot == 2) {
+        float fx = cosf(playerYaw), fy = sinf(playerYaw);
+        float rx = -fy, ry = fx;
+        if (playerWeaponCpu >= 0 && playerWeaponCpu < numCpuBoxes)
+            cpuBoxes[playerWeaponCpu].col = makeColor(170, 118, 60);
+        poseWeaponBox(playerWeaponCpu,
+                      playerX + fx * 0.55f + rx * 0.30f,
+                      playerY + fy * 0.55f + ry * 0.30f,
+                      1.22f, playerYaw, 0.32f, 0.06f, 0.06f, true);
     } else {
-        hideCpuBox(playerWeaponCpu);
+        hideCpuBox(playerWeaponCpu); // 1st-Person: Ego-Viewmodel statt Weltbox
     }
     // Held synagogue items: broom sweeps while repelling, garlic in hand.
     {
@@ -5705,6 +6141,7 @@ static void updateGame(float dt, float elapsed) {
     V3d camPos = {camEye[0], camEye[1], camEye[2]};
     V3d camTarget = {camTgt[0], camTgt[1], camTgt[2]};
     LookAt(camera->getFrame(), camPos, camTarget);
+    poseViewModels(camEye, camTgt, elapsed);   // Ego-Haende/Waffe in die Kamera legen
 }
 
 static RGBA clearColor = {176, 205, 226, 255}; // Horizontfarbe (Nebel/Himmel)
@@ -7490,20 +7927,49 @@ static void drawHud(qword_t **q) {
         emitScreenQuad(q, 308.0f, 223.0f, 24.0f, 2.0f, cr, cg, cb);
         emitScreenQuad(q, 319.0f, 212.0f, 2.0f, 24.0f, cr, cg, cb);
     }
-    // Waffen-Magazin: kleine Kapsel rechts ueber dem Radar (endet
-    // bei y=338, Radar beginnt bei y=346) - keine Beruehrung.
-    if (playerHasWeapon && gameState == GS_PLAY && !pauseOpen) {
-        char wbuf[24];
-        if (reloading) strcpy(wbuf, "Laedt nach");
-        else snprintf(wbuf, sizeof(wbuf), "Mun %d/%d", playerAmmo, kMagSize);
-        float tw = uiTextWidth(wbuf, 0.85f);
-        float bw = tw + 16.0f;
-        float bxw = 630.0f - bw;
-        emitGlassPanel(q, bxw, 318.0f, bw, 20.0f, 150, 160, 175);
-        int wr = reloading || playerAmmo == 0 ? 255 : 120;
-        int wg = reloading ? 200 : (playerAmmo == 0 ? 60 : 255);
-        int wb = reloading ? 80 : (playerAmmo == 0 ? 60 : 140);
-        drawUiText(q, bxw + 8.0f, 320.0f, wbuf, wr, wg, wb, 0.85f);
+    // Waffen-Slots: Glas-Kapsel rechts ueber dem Radar (y=318, endet
+    // bei y=338 wie die alte Munitions-Kapsel, Radar ab y=346 - keine
+    // Beruehrung). Aktiv in Gold (unterstrichen), eigene Slots weiss,
+    // leere Slots gedimmt. Die Munition steht an gleicher Stelle,
+    // sobald die Pistole im Inventar ist.
+    if (gameState == GS_PLAY && !pauseOpen) {
+        static const char *kSlotTag[4] = {"1F", "2M", "3S", "4P"};
+        float segW[4];
+        float total = 16.0f;
+        for (int i = 0; i < 4; i++) {
+            segW[i] = uiTextWidth(kSlotTag[i], 0.85f);
+            total += segW[i] + 7.0f;
+        }
+        char nameBuf[28], ammoBuf[20];
+        snprintf(nameBuf, sizeof(nameBuf), " %s", kWeaponName[equippedSlot]);
+        total += uiTextWidth(nameBuf, 0.85f);
+        ammoBuf[0] = 0;
+        if (playerHasWeapon) {
+            if (reloading) strcpy(ammoBuf, " laedt");
+            else snprintf(ammoBuf, sizeof(ammoBuf), " %d/%d", playerAmmo, kMagSize);
+            total += uiTextWidth(ammoBuf, 0.85f);
+        }
+        float bxw = 630.0f - total;
+        emitGlassPanel(q, bxw, 318.0f, total, 20.0f, 150, 160, 175);
+        float tx = bxw + 8.0f;
+        for (int i = 0; i < 4; i++) {
+            int sr, sg, sb;
+            if (i == equippedSlot) { sr = 255; sg = 210; sb = 90; }
+            else if (weaponOwnedSlot(i)) { sr = 245; sg = 245; sb = 245; }
+            else { sr = 105; sg = 110; sb = 120; }
+            drawUiText(q, tx, 320.5f, kSlotTag[i], sr, sg, sb, 0.85f);
+            if (i == equippedSlot)
+                emitScreenQuad(q, tx, 333.0f, segW[i], 2.0f, 255, 210, 90);
+            tx += segW[i] + 7.0f;
+        }
+        drawUiText(q, tx, 320.5f, nameBuf, 255, 210, 90, 0.85f);
+        tx += uiTextWidth(nameBuf, 0.85f);
+        if (playerHasWeapon) {
+            int wr = reloading || playerAmmo == 0 ? 255 : 120;
+            int wg = reloading ? 200 : (playerAmmo == 0 ? 60 : 255);
+            int wb = reloading ? 80 : (playerAmmo == 0 ? 60 : 140);
+            drawUiText(q, tx, 320.5f, ammoBuf, wr, wg, wb, 0.85f);
+        }
     }
     // Pause-/Uebersichts-Panel (START ohne offene Strafe): Rang,
     // Umsatz, alle Missionen und Upgrades, Steuerung, Spielzeit.
@@ -7549,11 +8015,13 @@ static void drawHud(qword_t **q) {
         drawUiTextFit(q, px2 + 16.0f, oy, tbuf, 190, 230, 170, pw2 - 32.0f, 1.0f);
         oy += 20.0f;
         drawUiTextFit(q, px2 + 16.0f, oy,
-                      "Kreuz=Aktion . Viereck=Liefern . Start=Zahlen",
+                      "Kreuz=Aktion . Viereck=Liefern . R3=Kamera . Start=Zahlen",
                       200, 220, 255, pw2 - 32.0f, 1.0f);
         oy += 18.0f;
-        drawUiTextFit(q, px2 + 16.0f, oy,
-                      "Kamera R3 . Halten L3 . Sprint . Helfer L1/L2",
+        snprintf(tbuf, sizeof(tbuf), "Waffen Faust ja . Messer %s . Schlaeger %s . Pistole %s",
+                 hasMesser ? "ja" : "nein", hasSchlaeger ? "ja" : "nein",
+                 playerHasWeapon ? "ja" : "nein");
+        drawUiTextFit(q, px2 + 16.0f, oy, tbuf,
                       200, 220, 255, pw2 - 32.0f, 1.0f);
         oy += 18.0f;
         drawUiTextFit(q, px2 + 16.0f, oy,
@@ -7561,7 +8029,7 @@ static void drawHud(qword_t **q) {
                       180, 245, 250, pw2 - 32.0f, 1.0f);
         oy += 18.0f;
         int gsec = (int)gameClock;
-        snprintf(tbuf, sizeof(tbuf), "Spielzeit %d:%02d . Start/Kreis=Schliessen",
+        snprintf(tbuf, sizeof(tbuf), "Spielzeit %d:%02d . SELECT=Waffe . Start/Kreis=Schliessen",
                  gsec / 60, gsec % 60);
         drawUiTextFit(q, px2 + 16.0f, oy, tbuf, 170, 230, 190, pw2 - 32.0f, 1.0f);
     }

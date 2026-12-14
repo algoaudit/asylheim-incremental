@@ -35,6 +35,11 @@ CFG = {
   dorf_werkzeug = 22,
   dorf_essen = 12,
   dorf_sprit = 18,
+  -- Waffen fuer die 4 Slots (0 Faust immer, 3 Pistole vom Beamten):
+  -- Messer und Schlaeger kauft man im Baumarkt (SELECT waehlen,
+  -- KREIS kaufen); der Kauf bleibt im Checkpoint gespeichert.
+  preis_messer = 25,
+  preis_schlaeger = 40,
   dorf_liefer_reinigung = 20,
   dorf_liefer_werkzeug = 28,
   dorf_liefer_kueche = 16,
@@ -124,6 +129,10 @@ function on_event(name, a, b)
     spiel_log("Lua: Checkpoint gespeichert bei " .. tostring(a) .. "/" .. tostring(b))
   elseif name == "weapon_blocked" then
     spiel_log("Lua: Waffen-Schutz ausgeloest (C++-Regel), Art " .. tostring(a))
+  elseif name == "weapon_buy" then
+    spiel_log("Lua: Waffe Slot " .. tostring(a) .. " im Baumarkt gekauft, Geld " .. tostring(b))
+  elseif name == "weapon_slot" then
+    spiel_log("Lua: Waffenslot " .. tostring(a) .. " gewaehlt, Munition " .. tostring(b))
   elseif name == "village_talk" then
     spiel_log("Lua: Dorf-Gespraech Haus " .. tostring(a) .. ", Geld " .. tostring(b))
   elseif name == "village_buy" then
