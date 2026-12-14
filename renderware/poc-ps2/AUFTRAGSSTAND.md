@@ -733,3 +733,8 @@ frei ist. Erledigtes wird nie ein zweites Mal gestartet.
 - **PS2 Lua-Engine-Brücke (`gta_lua_bridge.h`):** Registriert `spiel_stand()`, `spiel_geld(delta)` (±500 EUR geklemmt, nie `< 0`), `spiel_ruf(delta)` (±25) und `spiel_ton(id)` direkt auf dem 8-Kanal-Mixer für echte Live-Ausführung von Studio-Scratch-Blöcken auf der PS2.
 - **HTML Live-Studio v6 (`renderware/poc-ps2/gui/`):** Live-Simulator im Browser (`POST /api/lua-blocks/simulate` mit Geld/Ruf/Tag-Reglern, Treffer-Markierung & WebAudio-Vorschau), visuelle Story-Karten mit Sofortprüfung und 1-Klick-Mod-Paket-Export/-Import (`.json`) mit Schema-Prüfung (56/56 HTTP-Tests bestanden).
 - Bau: `build.sh` Exit 0 (0 Warnungen, neuer Boot-ELF), `make_iso.sh` (`MAKE_ISO_OK`), `make_chd.sh` (`MAKE_CHD_OK`), `poc_ps2.zip` gepackt.
+
+### Update 15.12.2026 00:48 – PS2 GTA-Stadtleben Hesepe (3 KI-Verkehrsautos mit Bremslogik/Hupe/Wende, 5 Gehweg-Passanten & 21 Abendlicht-Glows)
+- **KI-Straßenverkehr (`gta_city_life.h`):** 3 echte Streifen-/Dorfautos (`SEDAN`, `HATCH`, `POLIZEI`) auf Ost-/West-Spuren der Hesepe-Hauptstraße mit glatten Wendekreisen (0 Gebäude-Überlappung), automatischem Bremsen ab 5,5 m vor Spieler/Bulli, Hupe nach > 3 s Blockade, OBB-Kollision und 38-m-Culling (ersetzt die alten Teleport-Autos).
+- **Lebendige Gehweg-Passanten & Abend-Atmosphäre:** 5 Hesepe-Passanten mit Haltepunkten an Sparkasse/Markt/Tankstelle (Ausweichen bei Sprint/Hupe, ruhiger Nachtbetrieb mit 2 Passanten) sowie 21 warme Laternen- und Schaufenster-Lichtpools ab 17:00 Uhr (sauber ausgeblendet in Halle und Portal-Innenräumen).
+- Bau: `build.sh` Exit 0 (0 Warnungen, neuer Boot-ELF), `make_iso.sh` (`MAKE_ISO_OK`), `make_chd.sh` (`MAKE_CHD_OK`), `poc_ps2.zip` gepackt.

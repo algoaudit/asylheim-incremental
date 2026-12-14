@@ -31,6 +31,7 @@
 #include "village_data.h" // Dorfwelt Hesepe: Gebaeudetabelle (village.json)
 #include "textures_embedded_v2.h" // CC0-Bilder Poly Haven, 128x128/64 Farben, 10 Texturen (tools/gen_textures_v2.py)
 #include "meshes_embedded.h"
+#include "gta_city_life.h" // GTA-CITY-LIFE HOOK: Stadtleben-Logik Hauptstrasse (Adapter unten)
 #include "audio_sfx_v2.h"
 #include "gta_anim_radio.h" // GTA-Aktionsanims, Schritt-Takt, NPC-Gesten, Bulli-Radio // 36 echte CC0-3D-Modelle, mm-Shorts Z-up (tools/convert_meshes_ps2.py)
 #include "signs_embedded.h" // 256x256-Atlas mit 16 lesbaren Schildern (tools/gen_signs_atlas.py)
@@ -58,6 +59,8 @@ static void sfxPlay(int kind);   // 5=Schritt 6=Kasse 7=Erfolg 8=Hupe 9=Stempel 
 static void checkRankUp();       // Rang-Aufstieg aus Umsatz/Missionen/Ruf
 static void initTrafficWalkers();    // Verkehr + Dorf-Fussgaenger (Aufbau)
 static void updateTrafficWalkers(float dt, float elapsed); // je Bildfolge
+static void cityLifeBootHook();          // GTA-CITY-LIFE HOOK
+static void cityLifeFrameHook(float dt); // GTA-CITY-LIFE HOOK
 static void modalSignal(const char *kindName, int tone); // Meldung wartet: Ton + Log
 static void phoneSpeechPlay(); // Telefon-Event: echte Sprache (Audio-Kind 4)
 static void voicePlay(int clip);    // Sprachbank-Clip 0..42 (de-DE)
@@ -6392,6 +6395,7 @@ static void buildRoom() {
     }
     // Fahrender Verkehr + spazierende Dorfbewohner auf der Hauptstrasse.
     initTrafficWalkers();
+    cityLifeBootHook(); // GTA-CITY-LIFE HOOK
     initDiagTriangle();
     poseFigure(&playerFig, playerX, playerY, playerYaw, 0.0f);
     for (int i = 0; i < numNpcs; i++)
@@ -6407,6 +6411,7 @@ static void buildRoom() {
     runIncrementalSelfTest();
     runBulliWeatherSelfTest();
     runWealthSelfTest();
+    runCityLifeSelfTest(); // GTA-CITY-LIFE HOOK
     wvmRunChecks();
     mgRunChecks();
     runEssenceSelfTest();
@@ -8148,6 +8153,146 @@ static void poseTrafficCar(int ci) {
     for (int bi = 0; bi < 8; bi++) hideCpuBox(c->cpu[bi]); // Mesh zeichnet, Boxen aus
 }
 
+// GTA-CITY-LIFE HOOK: Adapter zwischen gta_city_life.h (Logik) und
+// den CPU-Meshes/Gluhkisten hier. Keine Fahr- oder Laufregeln in
+// diesem Block; die stehen im Kopfstueck.
+static int clGlowBoxIdx[24];
+static int clGlowBoxR[24], clGlowBoxG[24], clGlowBoxB[24];
+static int clGlowKind[24];   /* 0 = Laterne, 1 = Schaufenster */
+static int clNumGlowBoxes = 0;
+static void clAddGlowQuad(float x, float y, float z0, float w, float d,
+                          float h, int r, int g, int b, int kind) {
+    int before;
+    if (clNumGlowBoxes >= 24) return;
+    before = numCpuBoxes;
+    addGlowBox(x, y, z0, w, d, h, makeColor(r, g, b));
+    if (numCpuBoxes != before + 1 || lastCpuBoxIdx != before) return;
+    clGlowBoxIdx[clNumGlowBoxes] = lastCpuBoxIdx;
+    clGlowBoxR[clNumGlowBoxes] = r;
+    clGlowBoxG[clNumGlowBoxes] = g;
+    clGlowBoxB[clNumGlowBoxes] = b;
+    clGlowKind[clNumGlowBoxes] = kind;
+    clNumGlowBoxes++;
+}
+static void cityLifeBootHook() {
+    static const int carTint[3][3] = {{196, 84, 72}, {84, 120, 196},
+                                      {215, 220, 230}};
+    static const int pedTint[5][3] = {{176, 92, 138}, {108, 150, 84},
+                                      {70, 110, 150}, {196, 150, 70},
+                                      {120, 130, 170}};
+    static const float lampX[6] = {-30.0f, -15.0f, 15.0f, 30.0f,
+                                   -22.0f, 22.0f};
+    static const float lampY[6] = {-29.05f, -29.05f, -29.05f, -29.05f,
+                                   -34.75f, -34.75f};
+    static const float lampD[6] = {-1.0f, -1.0f, -1.0f, -1.0f, 1.0f, 1.0f};
+    int i;
+    cityLifeInit(&g_cityLife, MESH_CAR_SEDAN, MESH_CAR_HATCH,
+                 MESH_CAR_POLICE, MESH_CHAR_FULL);
+    for (i = 0; i < 3; i++) {
+        CityLifeCar *c = &g_cityLife.cars[i];
+        c->meshIdx = addMeshInst(c->meshId, c->x, c->y, 0.0f, c->yaw,
+                                 0.88f, 0.88f, 0.88f,
+                                 64 + (carTint[i][0] >> 1),
+                                 64 + (carTint[i][1] >> 1),
+                                 64 + (carTint[i][2] >> 1), 38.0f);
+    }
+    for (i = 0; i < 5; i++) {
+        CityLifePed *p = &g_cityLife.peds[i];
+        p->meshIdx = addMeshInst(p->meshId, p->x, p->y, 0.0f, p->yaw,
+                                 0.62f, 1.0f, 0.97f,
+                                 64 + (pedTint[i][0] >> 1),
+                                 64 + (pedTint[i][1] >> 1),
+                                 64 + (pedTint[i][2] >> 1), 38.0f);
+    }
+    /* Warme Laternenkegel + Lichtpool (6 Laternen der Hauptstrasse,
+     * gleiche Plaetze wie die Mesh-Laternen daneben). */
+    for (i = 0; i < 6; i++) {
+        float lx = lampX[i], ly = lampY[i], ld = lampD[i];
+        clAddGlowQuad(lx, ly + ld * 0.55f, 2.15f, 0.55f, 0.55f, 0.8f,
+                      255, 196, 110, 0);
+        clAddGlowQuad(lx, ly + ld * 0.9f, 1.0f, 1.05f, 1.05f, 1.15f,
+                      255, 205, 125, 0);
+        clAddGlowQuad(lx, ly + ld * 1.2f, 0.02f, 2.1f, 2.1f, 0.06f,
+                      255, 214, 140, 0);
+    }
+    /* Abendwaerme an den Schaufenstern: Sparkasse, Markt, Tankstelle */
+    clAddGlowQuad(-19.0f, -36.42f, 0.8f, 6.0f, 0.08f, 1.1f,
+                  255, 200, 120, 1);
+    clAddGlowQuad(8.0f, -36.42f, 0.8f, 6.0f, 0.08f, 1.1f,
+                  255, 200, 120, 1);
+    clAddGlowQuad(20.0f, -28.18f, 0.8f, 5.0f, 0.08f, 1.1f,
+                  255, 202, 122, 1);
+    /* Alte Wrap-Autos dauerhaft ausblenden (Autoschleife aus). */
+    for (i = 0; i < numTrafficCars; i++) {
+        int mi = trafficCars[i].meshIdx;
+        if (mi >= 0 && mi < numCpuMeshes) cpuMeshes[mi].hidden = 1;
+    }
+    cityLifeEnabled = 1;
+    printf("city life ready cars=3 peds=5 glow_boxes=%d\n",
+           clNumGlowBoxes);
+    fflush(stdout);
+}
+static void cityLifeFrameHook(float dt) {
+    CityLifeInput in;
+    int i;
+    if (!cityLifeEnabled) return;
+    memset(&in, 0, sizeof(in));
+    in.dt = dt;
+    in.playerX = playerX;
+    in.playerY = playerY;
+    in.playerSprint = (sprinting && !drivingBulli) ? 1 : 0;
+    in.bulliX = bulliX;
+    in.bulliY = bulliY;
+    in.bulliYaw = bulliYaw;
+    in.bulliHorn = bulliHornCd > 0.25f ? 1 : 0;
+    in.indoors = playerInHall() ? 1 : 0;
+    in.dayHour = dayClock;
+    cityLifeUpdate(&g_cityLife, &in);
+    for (i = 0; i < 3; i++) {
+        CityLifeCar *c = &g_cityLife.cars[i];
+        if (c->meshIdx >= 0 && c->meshIdx < numCpuMeshes) {
+            CpuMeshInst *mi = &cpuMeshes[c->meshIdx];
+            mi->x = c->x;
+            mi->y = c->y;
+            mi->z = 0.0f;
+            mi->yaw = c->yaw;
+            mi->hidden = (uint8)(c->hidden ? 1 : 0);
+        }
+        if (c->hornNow) {
+            sfxPlay(8); /* Hupe */
+            printf("city life honk car=%d x=%.1f\n", i, c->x);
+            fflush(stdout);
+        }
+    }
+    for (i = 0; i < 5; i++) {
+        CityLifePed *p = &g_cityLife.peds[i];
+        if (p->meshIdx >= 0 && p->meshIdx < numCpuMeshes) {
+            CpuMeshInst *mi = &cpuMeshes[p->meshIdx];
+            mi->x = p->x;
+            mi->y = p->y;
+            mi->z = p->speed > 0.05f ? fabsf(sinf(p->phase)) * 0.05f : 0.0f;
+            mi->yaw = p->yaw;
+            mi->hidden = (uint8)(p->hidden ? 1 : 0);
+        }
+    }
+    for (i = 0; i < clNumGlowBoxes; i++) {
+        int bi = clGlowBoxIdx[i];
+        float lv = clGlowKind[i] == 0 ? g_cityLife.lampGlow
+                                      : g_cityLife.windowGlow;
+        CpuBox *b;
+        if (bi < 0 || bi >= numCpuBoxes) continue;
+        b = &cpuBoxes[bi];
+        b->hidden = lv < 0.03f ? 1 : 0;
+        b->col.red = (uint8)(clGlowBoxR[i] * lv + 0.5f);
+        b->col.green = (uint8)(clGlowBoxG[i] * lv + 0.5f);
+        b->col.blue = (uint8)(clGlowBoxB[i] * lv + 0.5f);
+        b->colB = b->col;
+    }
+    /* Spieler (am Steuer: Bulli-Mitte) bleibt aus der Karosserie */
+    cityLifeCollidePoint(&g_cityLife, &playerX, &playerY,
+                         drivingBulli ? 1.15f : 0.38f);
+}
+
 static void initTrafficWalkers() {
     static const struct { float x, y, maxSpeed; int dir, r, g, b; } carDef[4] = {
         {-20.0f, -31.15f, 7.2f, -1, 185, 62, 52},   // Nordspur westwaerts
@@ -8240,7 +8385,9 @@ static void walkerTalk(int wi) {
 
 static void updateTrafficWalkers(float dt, float elapsed) {
     (void)elapsed;
-    for (int i = 0; i < numTrafficCars; i++) {
+    // GTA-CITY-LIFE HOOK: Wrap-Autos aus, sobald das Stadtleben-Modul
+    // (3 Autos mit Wende- und Bremslogik) die Hauptstrasse uebernimmt.
+    for (int i = 0; cityLifeEnabled == 0 && i < numTrafficCars; i++) {
         TrafficCar *c = &trafficCars[i];
         if (c->honkCd > 0.0f) c->honkCd -= dt;
         float ahead = (playerX - c->x) * (float)c->dir;
@@ -10647,6 +10794,7 @@ static void updateGame(float dt, float elapsed) {
 
     // Verkehr und Dorfbewohner je Bildfolge bewegen und zeichnen.
     updateTrafficWalkers(dt, elapsed);
+    cityLifeFrameHook(dt); // GTA-CITY-LIFE HOOK
     if (drivingBulli) { bulliX = playerX; bulliY = playerY; bulliSyncMesh(); }
     // Kamera nach Modus (1st-Person oder Schulter), siehe Helfer.
     float camEye[3], camTgt[3];
