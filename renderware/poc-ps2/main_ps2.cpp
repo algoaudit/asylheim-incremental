@@ -670,7 +670,9 @@ static const float kTagesY[6] = {-4.5f, 4.0f, 4.5f, 0.5f, 6.0f, -4.5f};
 // ---- weekly tax audit state (slow-start economy) -----------------
 // Werte sind Variablen: die Lua-Schicht (CFG in SCRIPTS.LUA) darf sie
 // beim Start ueberschreiben; die Regeln bleiben in C++ (siehe unten).
-static float kWeekSeconds = 120.0f;   // one game week
+static float kWeekSeconds = 240.0f;   // one game week (CFG: steuer_woche_sek)
+static float cfgDaySeconds = 720.0f;  // voller 24h-Tag in Echtsekunden (CFG: tag_dauer_sek)
+static float cfgGoalSeconds = 180.0f; // min. Verweildauer eines Ziels (CFG: ziel_dauer_sek)
 static int kCaregiverHireCost = 30;
 static int kAssignCost = 5;           // papers wage per assignment
 static int cfgIncomePerResident = 2;  // slow-start income every 10 s
@@ -683,7 +685,7 @@ static int cfgComplaintAnzeigeCost = 30;
 static bool cfgBankCreditEnabled = true;
 static int cfgBankCreditLimit = 30;
 static const int kMaxCaregivers = 3;
-static float weekTimeLeft = 120.0f;
+static float weekTimeLeft = 240.0f;
 static int weekNumber = 1;
 static int geld = 60;                       // slow start, like the web game
 static int ruf = 70;                        // reputation 0..100
@@ -744,6 +746,9 @@ static const char *kTagesCode[6] __attribute__((unused)) = {"ANM", "BET", "KUE",
 static float tgtX = -8.0f, tgtY = -4.5f;    // aktuelles HUD-/Marker-Ziel
 static char tgtName[16] = "ANMELDUNG";
 static int tgtDist = 0, tgtDir = 0;         // Meter + Kompass 0=N 1=O 2=S 3=W
+static int goalKind = 0;                    // 0 aus, 1 Station, 2 Beschwerde, 3 Synagoge, 4 Papier
+static int goalIdx = -1;                    // Stations- bzw. NPC-Index des gepinnten Ziels
+static float goalTimeLeft = 180.0f;         // Restzeit des Ziels (pausiert waehrend eines Kanals)
 static int gainShown = 0;                   // "+X EUR"-Rueckmeldung im GELD-Feld
 static float gainTtl = 0.0f;
 static int tagesChannel = -1;               // laufender Stations-Kanal (-1 aus)
@@ -779,6 +784,9 @@ struct CheckpointState {
     bool hasBroom, hasGarlic;
     float bulliX, bulliY, bulliYaw, bulliTank;
     int bulliCargo;
+    int goalKind;
+    int goalIdx;
+    float goalTimeLeft;
 };
 static CheckpointState checkpoint;
 
@@ -1834,6 +1842,9 @@ static void saveCheckpoint() {
     checkpoint.bulliX = bulliX; checkpoint.bulliY = bulliY;
     checkpoint.bulliYaw = bulliYaw; checkpoint.bulliTank = bulliTank;
     checkpoint.bulliCargo = bulliCargo;
+    checkpoint.goalKind = goalKind;
+    checkpoint.goalIdx = goalIdx;
+    checkpoint.goalTimeLeft = goalTimeLeft;
 }
 
 static void loadCheckpoint() {
@@ -1879,6 +1890,10 @@ static void loadCheckpoint() {
     bulliX = checkpoint.bulliX; bulliY = checkpoint.bulliY;
     bulliYaw = wrapYaw(checkpoint.bulliYaw); bulliTank = checkpoint.bulliTank;
     bulliCargo = checkpoint.bulliCargo;
+    goalKind = checkpoint.goalKind;
+    goalIdx = checkpoint.goalIdx;
+    goalTimeLeft = checkpoint.goalTimeLeft > 0.0f
+        ? checkpoint.goalTimeLeft : cfgGoalSeconds;
     drivingBulli = false;
     bulliSpeed = 0.0f; bulliSteer = 0.0f; bulliLook = 0.0f;
     if (bulliMeshIdx >= 0 && bulliMeshIdx < numCpuMeshes) {
@@ -3613,7 +3628,8 @@ static lua_State *luaState = nil;
 static bool luaBroken = false;
 static long luaBudget = 0;
 static const char *kLuaBuiltin =
-    "CFG={woche_sekunden=120,wochengeld_pro_bewohner=2,betreuer_kosten=30,"
+    "CFG={woche_sekunden=240,steuer_woche_sek=240,tag_dauer_sek=720,"
+    "ziel_dauer_sek=180,wochengeld_pro_bewohner=2,betreuer_kosten=30,"
     "zuweisungs_kosten=5,beschwerde_antwort=10,beschwerde_zahlen=18,"
     "anzeige_zahlen=30,bankkredit_limit=30,bankkredit_an=true,"
     "synagoge_belohnung_geld=30,synagoge_belohnung_ruf=3,"
@@ -3692,6 +3708,9 @@ static void luaReadCfg(void) {
         return;
     }
     kWeekSeconds = (float)luaCfgNum("woche_sekunden", 10, 3600, kWeekSeconds);
+    kWeekSeconds = (float)luaCfgNum("steuer_woche_sek", 10, 3600, kWeekSeconds);
+    cfgDaySeconds = (float)luaCfgNum("tag_dauer_sek", 60, 14400, cfgDaySeconds);
+    cfgGoalSeconds = (float)luaCfgNum("ziel_dauer_sek", 5, 3600, cfgGoalSeconds);
     kCaregiverHireCost = (int)luaCfgNum("betreuer_kosten", 0, 100000, kCaregiverHireCost);
     kAssignCost = (int)luaCfgNum("zuweisungs_kosten", 0, 100000, kAssignCost);
     cfgIncomePerResident = (int)luaCfgNum("wochengeld_pro_bewohner", 0, 1000, cfgIncomePerResident);
@@ -3822,8 +3841,10 @@ static void luaOpenScript(void) {
     if (buf) free(buf);
     luaReadCfg();
     weekTimeLeft = kWeekSeconds;
-    printf("lua script ready source=%s week=%.0f hire=%d credit_limit=%d credit=%d syn_reward=%d\n",
-           chunkName, (double)kWeekSeconds, kCaregiverHireCost,
+    goalTimeLeft = cfgGoalSeconds;
+    printf("lua script ready source=%s week=%.0f day=%.0f goal=%.0f hire=%d credit_limit=%d credit=%d syn_reward=%d\n",
+           chunkName, (double)kWeekSeconds, (double)cfgDaySeconds,
+           (double)cfgGoalSeconds, kCaregiverHireCost,
            cfgBankCreditLimit, cfgBankCreditEnabled ? 1 : 0, kSynRewardGeld);
     fflush(stdout);
     luaEvent("boot", (int)kWeekSeconds, geld);
@@ -5107,11 +5128,13 @@ static void updateGame(float dt, float elapsed) {
         char bn[16];
         strcpy(bn, "ANMELDUNG");
         bool found = false;
+        int candKind = 0, candIdx = -1;   // Kandidat: 1 Station, 2 Beschwerde, 3 Synagoge, 4 Papier
         if (complaintCount > 0) {
             Npc *r = &npcs[complaints[0].resIdx];
             bx = r->curX; by = r->curY;
             snprintf(bn, sizeof(bn), "%s", r->name);
             found = true;
+            candKind = 2; candIdx = complaints[0].resIdx;
         } else if (synActive) {
             float bd = 1e9f;
             for (int si = 0; si < 3; si++) {
@@ -5125,6 +5148,7 @@ static void updateGame(float dt, float elapsed) {
                     bx = npcs[s->npcIdx].curX; by = npcs[s->npcIdx].curY;
                     strcpy(bn, "SYNAGOGE");
                     found = true;
+                    candKind = 3; candIdx = s->npcIdx;
                 }
             }
         } else {
@@ -5138,6 +5162,7 @@ static void updateGame(float dt, float elapsed) {
                     bx = kTagesX[si]; by = kTagesY[si];
                     snprintf(bn, sizeof(bn), "%s", kTagesName[si]);
                     found = true;
+                    candKind = 1; candIdx = si;
                 }
             }
             if (!found) {
@@ -5152,8 +5177,78 @@ static void updateGame(float dt, float elapsed) {
                         bx = r->curX; by = r->curY;
                         snprintf(bn, sizeof(bn), "%s", r->name);
                         found = true;
+                        candKind = 4; candIdx = i;
                     }
                 }
+            }
+        }
+        // Ziel-Pinning (ruhiges Tempo): ein Ziel bleibt mindestens
+        // cfgGoalSeconds (Standard 180 s). Die Restzeit pausiert
+        // waehrend eines Kanals; ein Ziel rotiert nie unter einem
+        // laufenden Kanal (tagesChannel/paperChannelNpc) weg.
+        {
+            bool channeling = (tagesChannel >= 0 || paperChannelNpc >= 0);
+            if (!channeling) {
+                goalTimeLeft -= dt;
+                if (goalTimeLeft < 0.0f) goalTimeLeft = 0.0f;
+            }
+            bool pinnedValid = false;
+            float px = bx, py = by;
+            char pn[16];
+            strcpy(pn, bn);
+            if (goalKind == 1 && goalIdx >= 0 && goalIdx < 6
+                && !tagesDone[goalIdx]) {
+                pinnedValid = true;
+                px = kTagesX[goalIdx]; py = kTagesY[goalIdx];
+                snprintf(pn, sizeof(pn), "%s", kTagesName[goalIdx]);
+            } else if (goalKind == 2 && goalIdx >= 0) {
+                for (int ci = 0; ci < complaintCount; ci++) {
+                    if (complaints[ci].resIdx == goalIdx) {
+                        pinnedValid = true;
+                        break;
+                    }
+                }
+                if (pinnedValid && goalIdx < numNpcs) {
+                    px = npcs[goalIdx].curX; py = npcs[goalIdx].curY;
+                    snprintf(pn, sizeof(pn), "%s", npcs[goalIdx].name);
+                }
+            } else if (goalKind == 3 && synActive) {
+                float bd2 = 1e9f;
+                for (int si = 0; si < 3; si++) {
+                    SynIntruder *s = &synIntruders[si];
+                    if (s->npcIdx < 0 || s->npcIdx >= numNpcs) continue;
+                    float dx = npcs[s->npcIdx].curX - playerX;
+                    float dy = npcs[s->npcIdx].curY - playerY;
+                    float dd = dx * dx + dy * dy;
+                    if (dd < bd2) {
+                        bd2 = dd;
+                        px = npcs[s->npcIdx].curX; py = npcs[s->npcIdx].curY;
+                        pinnedValid = true;
+                    }
+                }
+                if (pinnedValid) strcpy(pn, "SYNAGOGE");
+            } else if (goalKind == 4 && goalIdx >= 0 && goalIdx < numNpcs) {
+                Npc *r = &npcs[goalIdx];
+                if (r->kind == NPC_RESIDENT && r->joined
+                    && r->paperStatus != PAPER_DONE) {
+                    pinnedValid = true;
+                    px = r->curX; py = r->curY;
+                    snprintf(pn, sizeof(pn), "%s", r->name);
+                }
+            }
+            // Synagoge ist ein 90-s-Ereignis: sie darf das Ziel sofort
+            // uebernehmen, aber nie waehrend eines laufenden Kanals.
+            bool urgentSyn = (candKind == 3 && goalKind != 3);
+            bool rotate = (goalKind == 0)
+                || (!channeling && (!pinnedValid || urgentSyn
+                                    || goalTimeLeft <= 0.0f));
+            if (rotate) {
+                goalKind = candKind;
+                goalIdx = candIdx;
+                goalTimeLeft = cfgGoalSeconds;
+            } else {
+                bx = px; by = py;
+                strcpy(bn, pn);
             }
         }
         tgtX = bx; tgtY = by;
@@ -5481,7 +5576,8 @@ static RGBA clearColor = {176, 205, 226, 255}; // Horizontfarbe (Nebel/Himmel)
 
 // ---- Dynamischer Tag-/Nacht-Zyklus (nur Licht/Himmel, keine Regeln) ----
 // dayClock = Spielstunde 0..24, Start 10:30 Uhr; ein voller Tag dauert
-// ca. 270 s Echtzeit (Fortschreibung im IDLE-Schritt unten). Vier
+// cfgDaySeconds Echtzeit (Standard 720 s = 12 Minuten, Fortschreibung
+// im IDLE-Schritt unten). Vier
 // nahtlos interpolierte Phasen: Morgen, Mittag, Golden Hour und Nacht.
 struct DayKey {
     float h;
@@ -7162,8 +7258,10 @@ static void drawHud(qword_t **q) {
         drawUiText(q, pipx + 2.0f, 16.0f, tbuf, 255, 210, 90, 1.0f);
         {
             const char *dirs = "NOSW";
-            snprintf(tbuf, sizeof(tbuf), "Ziel: %s (%dm %c)",
-                     tgtName, tgtDist, dirs[tgtDir]);
+            int gsecs = (int)(goalTimeLeft + 0.999f);
+            if (gsecs < 0) gsecs = 0;
+            snprintf(tbuf, sizeof(tbuf), "Ziel: %s (%dm %c . %d:%02d)",
+                     tgtName, tgtDist, dirs[tgtDir], gsecs / 60, gsecs % 60);
         }
         drawUiTextFit(q, 18.0f, 37.0f, tbuf, 255, 210, 90, 190.0f, 1.0f);
         snprintf(tbuf, sizeof(tbuf), "Pap %d . Betr %d . B%d S%d A%d Q%d",
@@ -7723,7 +7821,7 @@ AppEventHandler(sk::Event e, void *param)
         if (dt < 0.0f) dt = 0.0f;
         if (dt > 0.05f) dt = 0.05f;
         elapsedTime += dt;
-        dayClock += dt * (24.0f / 270.0f); // voller Tag in ca. 4,5 Minuten
+        dayClock += dt * (24.0f / cfgDaySeconds); // voller Tag in tag_dauer_sek (Standard 720 s)
         if (dayClock >= 24.0f) dayClock -= 24.0f;
         {   // Zufall einmal aus der Frame-Uhr saeen (nicht je Boot gleich)
             static bool srandDone = false;

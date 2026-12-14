@@ -21,6 +21,20 @@ const SKIN = [0xf2c79b, 0xe0ac69, 0xc68850, 0x8d5524, 0xffdbac];
 const SHIRT = [0xb23a2e, 0x2a9d8f, 0xe0a100, 0x3d5a80, 0x6a994e, 0xbc4749, 0x577590];
 
 const WEEK_SECONDS = 240;
+const GOAL_SECONDS = 180; // pinned objective window (mirrors PS2 ziel_dauer_sek)
+const ERR_FIRST_SECONDS = 36;
+const ERR_FIRST_SPREAD = 30;
+const ERR_REPEAT_SECONDS = 48;
+const ERR_REPEAT_SPREAD = 30;
+const EVENT_FIRST_AT = 60;
+const EVENT_WINDOW_SECONDS = 40;
+const EVENT_GAP_SECONDS = 90;
+const EVENT_GAP_SPREAD = 60;
+function complaintErrIn(first) {
+  return first
+    ? ERR_FIRST_SECONDS + Math.random() * ERR_FIRST_SPREAD
+    : ERR_REPEAT_SECONDS + Math.random() * ERR_REPEAT_SPREAD;
+}
 function taxFineForPaper(paper) {
   if (paper === 'erledigt') return 0;
   if (paper === 'fehlerhaft') return 10;
@@ -44,7 +58,7 @@ function makeTaxEntry(name) {
     prog: 0,
     caregiver: -1,
     careWait: 0,
-    errIn: 18 + Math.random() * 20,
+    errIn: complaintErrIn(true),
     complaints: 0
   };
 }
@@ -317,7 +331,7 @@ scene.add(sun);
 scene.add(sun.target);
 
 // Sanfter Tagesverlauf: Helligkeit bleibt spielbar (Daemmerung statt Nacht).
-const DAY_PERIOD = 480;
+const DAY_PERIOD = 720; // 12 minutes per day (mirrors PS2 tag_dauer_sek)
 const DAY_PHASE = 0.16;
 const ATMO = {
   dayTop: new THREE.Color(0x4a7fc9), dayHor: new THREE.Color(0xbcd9e8),
@@ -878,7 +892,7 @@ function restoreSettledPeople() {
     entry.prog = Math.max(0, Math.min(100, entry.prog || 0));
     entry.caregiver = -1;
     entry.careWait = entry.careWait || 0;
-    entry.errIn = entry.errIn > 0 ? entry.errIn : 18 + Math.random() * 20;
+    entry.errIn = entry.errIn > 0 ? entry.errIn : complaintErrIn(true);
     entry.complaints = entry.complaints || 0;
     taxResidents.push(entry);
   }
@@ -903,9 +917,29 @@ function restoreComplaints() {
   }
 }
 
+let goalLeft = GOAL_SECONDS;
+let goalKey = '';
+function goalIdentity() {
+  if (resident && resident.state === 'waiting') return `stage:${resident.name}:${resident.stageIdx}`;
+  if (resident && resident.state === 'walking') return `walk:${resident.name}:${resident.stageIdx}`;
+  if (settledPeople.length >= capacity()) return 'full';
+  return 'next';
+}
+function updateGoalTimer(dt) {
+  const key = goalIdentity();
+  if (key !== goalKey) {
+    goalKey = key;
+    goalLeft = GOAL_SECONDS;
+    return;
+  }
+  if (channel || paperChannel) return; // channel lock: the timer pauses while working
+  goalLeft -= dt;
+  if (goalLeft <= 0) goalLeft = GOAL_SECONDS;
+}
+
 function currentObjective() {
   if (resident && resident.state === 'walking') {
-    return `${resident.name} geht zur Station: ${STATIONS[STAGES[resident.stageIdx].station].label}`;
+    return `${resident.name} geht zur Station: ${STATIONS[STAGES[resident.stageIdx].station].label} · noch ${fmtWeekSecs(goalLeft)}`;
   }
   if (resident && resident.state === 'waiting') {
     const stage = STAGES[resident.stageIdx];
@@ -914,10 +948,10 @@ function currentObjective() {
       extra = stage.resource === 'essen' ? ' — Küche produziert gerade Essen.' : ' — Dusche produziert gerade Hygiene.';
     }
     if (channel) extra = ' — läuft …';
-    return `Jetzt: ${stage.label} für ${resident.name} (${STATIONS[stage.station].label})${extra}`;
+    return `Jetzt: ${stage.label} für ${resident.name} (${STATIONS[stage.station].label})${extra} · noch ${fmtWeekSecs(goalLeft)}`;
   }
-  if (settledPeople.length >= capacity()) return 'Heim voll. Kaufe unten ein weiteres Bett.';
-  return 'Gleich kommt der nächste Bewohner am Eingang an.';
+  if (settledPeople.length >= capacity()) return `Heim voll. Kaufe unten ein weiteres Bett. · noch ${fmtWeekSecs(goalLeft)}`;
+  return `Gleich kommt der nächste Bewohner am Eingang an. · noch ${fmtWeekSecs(goalLeft)}`;
 }
 
 function updateHUD() {
@@ -1516,7 +1550,7 @@ function issueNewWeekPapers() {
     entry.prog = 0;
     entry.paper = Math.random() < taxErrorChance() ? 'fehlerhaft' : 'offen';
     entry.careWait = 0;
-    entry.errIn = 18 + Math.random() * 20;
+    entry.errIn = complaintErrIn(true);
     entry.complaints = 0;
   }
   paperChannel = null;
@@ -1595,7 +1629,7 @@ function updateTaxSystems(dt) {
     if (entry.errIn <= 0) {
       if (!hasCare) {
         addComplaintFor(entry);
-        entry.errIn = 24 + Math.random() * 18;
+        entry.errIn = complaintErrIn(false);
       } else {
         entry.errIn = 5;
       }
@@ -1727,7 +1761,7 @@ function buildShop() {
 
 // Side events: both choices always have a downside.
 let elapsedGlobal = 0;
-const eventState = { nextAt: 24, def: null, timeLeft: 0, lastId: '' };
+const eventState = { nextAt: EVENT_FIRST_AT, def: null, timeLeft: 0, lastId: '' };
 let stinkAcc = 0;
 
 function tiltShelf(on) {
@@ -1837,7 +1871,7 @@ function triggerEvent() {
   }
   eventState.def = def;
   eventState.lastId = def.id;
-  eventState.timeLeft = 25;
+  eventState.timeLeft = EVENT_WINDOW_SECONDS;
   $('eventTitle').textContent = def.title;
   $('eventText').textContent = def.text;
   const wrap = $('eventChoices');
@@ -1890,7 +1924,7 @@ function resolveEvent(choiceIdx) {
     S.skillPoints = (S.skillPoints || 0) + 1 + (hasSkill('e2') ? 1 : 0);
   }
   eventState.def = null;
-  eventState.nextAt = elapsedGlobal + 45 + Math.random() * 35 + (hasSkill('e1') ? 15 : 0);
+  eventState.nextAt = elapsedGlobal + EVENT_GAP_SECONDS + Math.random() * EVENT_GAP_SPREAD + (hasSkill('e1') ? 15 : 0);
   $('eventCard').hidden = true;
   eventMarker.visible = false;
   toast(bookedCredit > 0 ? `${result} Fehlende ${eur(bookedCredit)} stehen als offene Strafe im Steuer-Panel.` : result, kind);
@@ -1907,7 +1941,7 @@ function updateEvents(dt) {
     return;
   }
   eventState.timeLeft -= dt;
-  const pct = Math.max(0, (eventState.timeLeft / 25) * 100);
+  const pct = Math.max(0, (eventState.timeLeft / EVENT_WINDOW_SECONDS) * 100);
   $('eventTimerBar').style.width = `${pct}%`;
   $('eventTimerText').textContent = `${Math.ceil(Math.max(0, eventState.timeLeft))}s`;
   eventMarker.rotation.y += dt * 2.4;
@@ -2353,6 +2387,7 @@ function animate() {
   updateProduction(dt);
   updateTaxSystems(dt);
   updateEvents(dt);
+  updateGoalTimer(dt);
   if (anyStinky()) {
     stinkAcc += dt * 0.5;
     const whole = Math.floor(stinkAcc);

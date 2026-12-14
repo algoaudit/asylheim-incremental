@@ -7,7 +7,12 @@
 -- Synagoge, Checkpoint, Waffen-Schutz ausgeloest).
 
 CFG = {
-  woche_sekunden = 120,
+  -- Ruhiges Tempo: Steuerwoche 4 Minuten, voller Tag 12 Minuten,
+  -- ein Ziel bleibt mindestens 3 Minuten (Kanal schuetzt das Ziel).
+  steuer_woche_sek = 240,
+  woche_sekunden = 240,
+  tag_dauer_sek = 720,
+  ziel_dauer_sek = 180,
   wochengeld_pro_bewohner = 2,
   betreuer_kosten = 30,
   zuweisungs_kosten = 5,
