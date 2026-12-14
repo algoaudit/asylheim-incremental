@@ -78,6 +78,87 @@ const ROULETTE_SPOTS = [
   { id: 'schlafraum', label: 'Schlafraum', x: -8.5, z: -4.5, propX: -8.5, propZ: -4.5 },
   { id: 'wc', label: 'WC/Duschen', x: 10, z: -0.5, propX: 10, propZ: -0.5 }
 ];
+
+// Incremental-Kern (Spiegel der PS2-Fassung): 4 Personalrollen (je
+// Stufe Lv 0..3) und 10 Heim-Meilensteine (je +5 % dauerhaftes
+// Einkommen, hoechstens x1.50). Passive Raten in EUR/min je Stufe;
+// der Sachbearbeiter skaliert zusaetzlich mit dem Ruf-Faktor, die
+// Sicherheitskraft gibt Zeit und Risiko statt EUR.
+const INCR_CFG = {
+  kuecheCost: 120, putzCost: 140, sicherheitCost: 180, sachCost: 220,
+  kuecheRates: [6, 12, 20], putzRates: [5, 10, 18], sicherheitRates: [0, 0, 0], sachRates: [12, 25, 45],
+  kuecheSek: [20, 14, 10], putzCleanSek: [30, 25, 20], putzRufSek: 45, sachSek: [45, 30, 20],
+  sicherheitProzent: 40,
+  msGeld1: 100, msGeld4: 500, msGeld7: 1500, msGeld9: 3000, msRuf: 85,
+  msBonusProzent: 5, msStations: 5, msTaxWeeks: 2
+};
+const STAFF_IDS = ['kueche', 'putz', 'sicherheit', 'sach'];
+const STAFF_NAMES = {
+  kueche: 'Küchenhilfe', putz: 'Putzkraft',
+  sicherheit: 'Sicherheitskraft', sach: 'Sachbearbeiter'
+};
+const MILESTONE_NAMES = [
+  'Erste 100 €', 'Erstes Personal', 'Musterheim Ruf 85', '500 € Kasse',
+  '5 Lieferungen/Stationen', 'Steuerwoche 2', '1.500 € Kasse',
+  'Alle 4 Rollen aktiv', '3.000 € Kasse', 'Vollautomatisches Heim'
+];
+function rufFactorForValue(rufVal) {
+  const c = Math.max(0, Math.min(100, Number(rufVal) || 0));
+  return 0.6 + (c / 100) * 0.8;
+}
+function staffPassiveRawFor(staff, rufVal) {
+  let sum = 0;
+  const rf = rufFactorForValue(rufVal);
+  for (const id of STAFF_IDS) {
+    const lv = Math.max(0, Math.min(3, Math.floor((staff && staff[id]) || 0)));
+    if (lv <= 0) continue;
+    let rate = INCR_CFG[id + 'Rates'][lv - 1];
+    if (id === 'sach') rate *= rf;
+    sum += rate;
+  }
+  return sum;
+}
+function milestoneCountForMask(mask) {
+  let count = 0;
+  const m = Math.floor(Number(mask) || 0) & 1023;
+  for (let i = 0; i < 10; i++) if (m & (1 << i)) count++;
+  return count;
+}
+function milestoneMultiplierForCount(count) {
+  const c = Math.max(0, Math.min(10, Math.floor(Number(count) || 0)));
+  return 1 + (INCR_CFG.msBonusProzent / 100) * c;
+}
+function milestoneConditionFor(idx, ctx) {
+  const s = (ctx && ctx.staff) || {};
+  switch (idx) {
+    case 0: return (ctx.incrEarned || 0) >= INCR_CFG.msGeld1;
+    case 1: return STAFF_IDS.some((id) => (s[id] || 0) > 0) || (ctx.careLvl || 0) > 0;
+    case 2: return (ctx.ruf || 0) >= INCR_CFG.msRuf;
+    case 3: return (ctx.geld || 0) >= INCR_CFG.msGeld4;
+    case 4: return ((ctx.incrStations || 0) + (ctx.incrDeliveries || 0)) >= INCR_CFG.msStations;
+    case 5: return (ctx.incrTaxWeeks || 0) >= INCR_CFG.msTaxWeeks;
+    case 6: return (ctx.geld || 0) >= INCR_CFG.msGeld7;
+    case 7: return STAFF_IDS.every((id) => (s[id] || 0) > 0);
+    case 8: return (ctx.geld || 0) >= INCR_CFG.msGeld9;
+    case 9: return STAFF_IDS.every((id) => (s[id] || 0) >= 3);
+    default: return false;
+  }
+}
+function synTimeFactorForLv(lv) {
+  const l = Math.max(0, Math.min(3, Math.floor(Number(lv) || 0)));
+  return 1 + (INCR_CFG.sicherheitProzent / 100) * (l / 3);
+}
+function complaintDelayFactorForLv(lv) {
+  const l = Math.max(0, Math.min(3, Math.floor(Number(lv) || 0)));
+  return 1 - 0.10 * l;
+}
+function robberyFactorForLv(lv) {
+  const l = Math.max(0, Math.min(3, Math.floor(Number(lv) || 0)));
+  return 1 - 0.12 * l;
+}
+function staffCostForRole(id) {
+  return INCR_CFG[id + 'Cost'] || 0;
+}
 function rouletteColorOf(num) {
   const n = Math.floor(Number(num) || 0);
   if (n <= 0) return 'gruen';
@@ -110,6 +191,7 @@ function rouletteDirtyAfterShower(timer, distToShower) {
 }
 function rouletteBetLabel(bet) {
   return bet === 'schwarz' ? 'Schwarz' : bet === 'null' ? 'Null' : 'Rot';
+}
 
 // Privates Vermoegen (Gruppe 11, Web-Spiegel der PS2-Regeln):
 // Haus/Auto in Hesepe (hier als Modell-Ecke im Suedosten der Halle),
@@ -249,7 +331,13 @@ function defaultState() {
     pistole: false,
     ammo: 0,
     weaponSlot: 0,
-    playerDirtyTimer: 0
+    playerDirtyTimer: 0,
+    staff: { kueche: 0, putz: 0, sicherheit: 0, sach: 0 },
+    milestoneMask: 0,
+    incrEarned: 0,
+    incrStations: 0,
+    incrDeliveries: 0,
+    incrTaxWeeks: 0
   };
 }
 
@@ -281,6 +369,13 @@ function loadState() {
   S.zufrieden = Math.max(0, Math.min(100, S.zufrieden));
   S.ruf = Math.max(0, Math.min(100, Math.round(S.ruf ?? 70)));
   S.playerDirtyTimer = Math.max(0, Math.min(3600, Number(S.playerDirtyTimer) || 0));
+  if (!S.staff || typeof S.staff !== 'object') S.staff = { kueche: 0, putz: 0, sicherheit: 0, sach: 0 };
+  for (const id of STAFF_IDS) S.staff[id] = Math.max(0, Math.min(3, Math.floor(S.staff[id] || 0)));
+  S.milestoneMask = Math.floor(Number(S.milestoneMask) || 0) & 1023;
+  S.incrEarned = Math.max(0, Math.floor(S.incrEarned || 0));
+  S.incrStations = Math.max(0, Math.floor(S.incrStations || 0));
+  S.incrDeliveries = Math.max(0, Math.floor(S.incrDeliveries || 0));
+  S.incrTaxWeeks = Math.max(0, Math.floor(S.incrTaxWeeks || 0));
   if (!Array.isArray(S.penalties)) S.penalties = [];
   if (!Array.isArray(S.taxPapers)) S.taxPapers = [];
   if (!S.skills || typeof S.skills !== 'object') S.skills = {};
@@ -343,12 +438,58 @@ function saveState() {
   }
 }
 
+
+// Live-Zugriff auf den Incremental-Kern: Multiplikator, passive Rate,
+// Meilenstein-Pruefung und Zaehler fuer verdientes Geld (Deltas der
+// Kasse, damit jede Gutschrift zaehlt - auch die alten Wege).
+let lastGeldSeen = null;
+function milestoneMult() {
+  return milestoneMultiplierForCount(milestoneCountForMask(S.milestoneMask));
+}
+function staffPassiveRawLive() {
+  return staffPassiveRawFor(S.staff, S.ruf);
+}
+function staffPassivePerMin() {
+  return staffPassiveRawLive() * milestoneMult();
+}
+function incrCtx() {
+  return {
+    geld: S.geld, ruf: S.ruf,
+    incrEarned: S.incrEarned || 0, incrStations: S.incrStations || 0,
+    incrDeliveries: S.incrDeliveries || 0, incrTaxWeeks: S.incrTaxWeeks || 0,
+    careLvl: S.careLvl || 0, staff: S.staff
+  };
+}
+function checkMilestones() {
+  const ctx = incrCtx();
+  let newly = 0;
+  for (let i = 0; i < 10; i++) {
+    if (S.milestoneMask & (1 << i)) continue;
+    if (!milestoneConditionFor(i, ctx)) continue;
+    S.milestoneMask |= (1 << i);
+    newly++;
+    const cnt = milestoneCountForMask(S.milestoneMask);
+    toast(`Meilenstein ${cnt}/10: ${MILESTONE_NAMES[i]} – dauerhaft +5 % Einkommen (jetzt x${milestoneMult().toFixed(2)}).`, 'gold');
+    spawnFloater(`Meilenstein ${cnt}/10`, 'pos');
+    playTone('buy');
+    console.log(`[milestone] unlocked idx=${i} count=${cnt} mult=${milestoneMult().toFixed(2)} geld=${S.geld} ruf=${S.ruf}`);
+  }
+  if (newly > 0) { saveState(); updateHUD(); }
+  return newly;
+}
+function trackEarned() {
+  if (lastGeldSeen === null) { lastGeldSeen = S.geld; return; }
+  const delta = S.geld - lastGeldSeen;
+  if (delta > 0) S.incrEarned = (S.incrEarned || 0) + delta;
+  lastGeldSeen = S.geld;
+}
+
 const capacity = () => 2 + S.bedsUp;
 const foodInterval = () => Math.max(3, 12 / (1 + S.kitchenLvl * 0.7) / (hasSkill('b1') ? 1.2 : 1) / (hasSkill('b3') ? 1.2 : 1));
 const hygieneInterval = () => Math.max(3.5, 15 / (1 + S.showerLvl * 0.7) / (hasSkill('b2') ? 1.2 : 1));
 const playerSpeed = () => 5.4 * (1 + S.speedLvl * 0.12) * (hasSkill('b4') ? 1.15 : 1);
 const rufFactor = () => 0.6 + (Math.max(0, Math.min(100, S.ruf ?? 70)) / 100) * 0.8;
-const payoutForResident = () => Math.round((45 + S.settled * 6) * (0.8 + S.zufrieden / 200) * rufFactor() * (hasSkill('w3') ? 1.15 : 1) * (hasSkill('w4') ? 1.1 : 1) * (hasSkill('b5') ? 1.2 : 1));
+const payoutForResident = () => Math.round((45 + S.settled * 6) * (0.8 + S.zufrieden / 200) * rufFactor() * (hasSkill('w3') ? 1.15 : 1) * (hasSkill('w4') ? 1.1 : 1) * (hasSkill('b5') ? 1.2 : 1) * milestoneMult());
 const eur = (n) => `${Math.round(n).toLocaleString('de-DE')} €`;
 
 const UPGRADES = [
@@ -1159,6 +1300,7 @@ function setText(el, key, value) {
 }
 
 function toast(msg, kind = '') {
+  speakText(String(msg || ''));
   const log = $('toastLog');
   const div = document.createElement('div');
   div.className = `toast ${kind}`.trim();
@@ -1200,6 +1342,80 @@ function spawnFloater(text, kind = 'info') {
 const SOUND_KEY = 'asylheim-sound-v1';
 let soundOn = true;
 try { soundOn = localStorage.getItem(SOUND_KEY) !== 'aus'; } catch { soundOn = true; }
+
+// Hauptmenü-Optionen (Red Hat Menü): Lautstärken, Stimmen und Kamera,
+// persistent im Browser. Stimmen = Vorlesen per Browser-Sprache (de-DE),
+// Standard aus; PS2 hat die echten Sprachclips.
+const MENU_OPT_KEY = 'asylheim-menu-opt-v1';
+let menuOpen = true;
+let optMusicVol = 100;
+let optSfxVol = 100;
+let optVoiceOn = false;
+let optThirdPerson = false;
+try {
+  const mo = JSON.parse(localStorage.getItem(MENU_OPT_KEY) || 'null');
+  if (mo && typeof mo === 'object') {
+    optMusicVol = Math.max(0, Math.min(100, Number(mo.music) || 0));
+    optSfxVol = Math.max(0, Math.min(100, Number(mo.sfx) || 0));
+    optVoiceOn = !!mo.voice;
+    optThirdPerson = !!mo.third;
+  }
+} catch { /* Standardwerte */ }
+function saveMenuOpts() {
+  try {
+    localStorage.setItem(MENU_OPT_KEY, JSON.stringify({
+      music: optMusicVol, sfx: optSfxVol, voice: optVoiceOn, third: optThirdPerson
+    }));
+  } catch { /* optional */ }
+}
+function speakText(text) {
+  if (!optVoiceOn || !text) return;
+  try {
+    const synth = window.speechSynthesis;
+    if (!synth) return;
+    const u = new SpeechSynthesisUtterance(text);
+    u.lang = 'de-DE';
+    u.rate = 1.05;
+    synth.cancel();
+    synth.speak(u);
+  } catch { /* Sprache ist optional */ }
+}
+// Sanfter Ambiente-Pad (Musik) ab der ersten Nutzerberührung; die
+// Lautstärke folgt der Musik-Option und dem Ton-Schalter oben.
+let ambientNodes = null;
+function startAmbientMusic() {
+  if (ambientNodes) { refreshAmbientGain(); return; }
+  const ctx = ensureAudio();
+  if (!ctx) return;
+  try {
+    const gain = ctx.createGain();
+    gain.gain.value = soundOn ? 0.045 * (optMusicVol / 100) : 0;
+    const o1 = ctx.createOscillator();
+    const o2 = ctx.createOscillator();
+    o1.type = 'sine';
+    o2.type = 'sine';
+    o1.frequency.value = 220;
+    o2.frequency.value = 329.63;
+    o1.connect(gain);
+    o2.connect(gain);
+    gain.connect(ctx.destination);
+    o1.start();
+    o2.start();
+    ambientNodes = { ctx, gain, o1, o2 };
+    const chords = [[220, 329.63], [174.61, 261.63], [196, 293.66], [246.94, 369.99]];
+    let ci = 0;
+    window.setInterval(() => {
+      if (!ambientNodes) return;
+      ci = (ci + 1) % chords.length;
+      const t = ambientNodes.ctx.currentTime;
+      ambientNodes.o1.frequency.linearRampToValueAtTime(chords[ci][0], t + 1.2);
+      ambientNodes.o2.frequency.linearRampToValueAtTime(chords[ci][1], t + 1.2);
+    }, 4000);
+  } catch { ambientNodes = null; }
+}
+function refreshAmbientGain() {
+  if (ambientNodes) ambientNodes.gain.gain.value = soundOn ? 0.045 * (optMusicVol / 100) : 0;
+}
 let audioCtx = null;
 function ensureAudio() {
   if (audioCtx) {
@@ -1234,7 +1450,7 @@ function playTone(kind) {
       const gain = ctx.createGain();
       osc.type = kind === 'bad' ? 'sawtooth' : 'sine';
       osc.frequency.value = freq;
-      const vol = kind === 'bad' ? 0.035 : 0.055;
+      const vol = (kind === 'bad' ? 0.035 : 0.055) * (optSfxVol / 100);
       gain.gain.setValueAtTime(vol, t0 + off);
       gain.gain.exponentialRampToValueAtTime(0.001, t0 + off + 0.16);
       osc.connect(gain).connect(ctx.destination);
@@ -1280,7 +1496,7 @@ function applyEffects(origFx) {
       S.penalties.push({ name: 'Event-Kredit', amount: bookedCredit, kind: 'kredit' });
       S.geld = 0;
     } else {
-      S.geld += fx.geld;
+      S.geld += fx.geld > 0 ? Math.round(fx.geld * milestoneMult()) : fx.geld;
     }
   }
   if (typeof fx.essen === 'number') S.essen += fx.essen;
@@ -1370,6 +1586,7 @@ function currentObjective() {
 }
 
 function updateHUD() {
+  trackEarned();
   clampState();
   setText(elMoney, 'money', eur(S.geld));
   setText(elFood, 'food', `Essen ${S.essen}/${S.maxEssen || 10}`);
@@ -1387,6 +1604,8 @@ function updateHUD() {
   }
   const elSkill = $('resSkill');
   if (elSkill) setText(elSkill, 'skill', `Skill ${S.skillPoints || 0}`);
+  const elPassive = $('resPassive');
+  if (elPassive) setText(elPassive, 'passive', `Passiv +${Math.round(staffPassivePerMin())} €/min · x${milestoneMult().toFixed(2)}`);
   setText(elObjective, 'objective', stinkyObjective());
   const taxSummaryEl = $('taxSummary');
   if (taxSummaryEl) {
@@ -1394,6 +1613,8 @@ function updateHUD() {
     if (S.potatoActive) extraBits.push(`Kartoffeln ${S.potatoPeeled}/${S.potatoTotal}`);
     if (S.peelerLv > 0) extraBits.push(`Schäler Lv${S.peelerLv}`);
     if (S.eisencodeActive) extraBits.push(`Eisencode ${fmtWeekSecs(S.eisencodeLeft)}`);
+    extraBits.push(`Passiv +${Math.round(staffPassivePerMin())} €/min`);
+    extraBits.push(`Meilensteine ${milestoneCountForMask(S.milestoneMask)}/10 (x${milestoneMult().toFixed(2)})`);
     setText(taxSummaryEl, 'taxSummary',
       `Nächste Prüfung in ${fmtWeekSecs(S.weekLeft)} · Woche ${S.weekNum} · Betreuer ${S.careLvl} · Fehler ${complaints.length} · Strafen ${S.penalties.length}${extraBits.length ? ' · ' + extraBits.join(' · ') : ''}`);
   }
@@ -1488,6 +1709,8 @@ function updateHUD() {
     const lvlEl = btn.querySelector('.lvl');
     if (lvlEl) setText(lvlEl, `lvl-${u.id}`, maxed ? '' : `Stufe ${lvl + 1}`);
   }
+  checkMilestones();
+  renderStaffPanel();
   renderWeaponBar();
   renderRoulettePanel();
   renderRouletteBadge();
@@ -1653,6 +1876,7 @@ function playerInteract() {
 function completeCurrentStage() {
   const stage = STAGES[channel.stageIdx];
   S.weekTasksDone = (S.weekTasksDone || 0) + 1;
+  S.incrStations = (S.incrStations || 0) + 1;
   if (stage.resource) S[stage.resource] -= 1;
   if (stage.id === 'food' || stage.id === 'shower' || stage.id === 'counsel') S.zufrieden += 1;
   channel = null;
@@ -1680,6 +1904,7 @@ function settleResident() {
   const pay = payoutForResident();
   S.geld += pay;
   S.residentsDone += 1;
+  S.incrDeliveries = (S.incrDeliveries || 0) + 1;
   S.skillPoints += 1 + (hasSkill('w5') ? 1 : 0);
   S.zufrieden += 3 + (hasSkill('w1') ? 3 : 0);
   clampState();
@@ -1858,7 +2083,7 @@ function updateProduction(dt) {
   passiveTimer += dt;
   while (passiveTimer >= 10) {
     passiveTimer -= 10;
-    if (settledPeople.length > 0) S.geld += settledPeople.length * 2;
+    if (settledPeople.length > 0) S.geld += Math.round(settledPeople.length * 2 * milestoneMult());
   }
 }
 // Weekly tax audit, caregivers and resident-error complaints (web mirror of PS2).
@@ -2035,7 +2260,7 @@ function synResolveW() {
     S.eisencodeActive = false;
     S.eisencodeLeft = 0;
     S.synSinceVip = 0;
-    S.geld += EISENCODE_BONUS_GELD;
+    S.geld += Math.round(EISENCODE_BONUS_GELD * milestoneMult());
     S.ruf = Math.max(0, Math.min(100, S.ruf + EISENCODE_BONUS_RUF));
     if (!S.synResolvedOnce) { S.synResolvedOnce = true; S.skillPoints = (S.skillPoints || 0) + 1; }
     toast(`Staatsbesuch geschafft: Herr Eisencode ist zufrieden (+${eur(EISENCODE_BONUS_GELD)}, Ruf +${EISENCODE_BONUS_RUF}).`, 'gold');
@@ -2043,7 +2268,7 @@ function synResolveW() {
     playTone('coin');
     console.log(`[eisencode] success bonus_geld=${EISENCODE_BONUS_GELD} bonus_ruf=${EISENCODE_BONUS_RUF}`);
   } else {
-    S.geld += SYN_REWARD_GELD;
+    S.geld += Math.round(SYN_REWARD_GELD * milestoneMult());
     S.ruf = Math.max(0, Math.min(100, S.ruf + SYN_REWARD_RUF));
     if (!S.synResolvedOnce) { S.synResolvedOnce = true; S.skillPoints = (S.skillPoints || 0) + 1; }
     toast(`Synagoge wieder sicher (+${eur(SYN_REWARD_GELD)}, Ruf +${SYN_REWARD_RUF}).`, 'ok');
@@ -2180,13 +2405,13 @@ function updateEisencodeBadge() {
 function updateSynagogueEventW(dt) {
   if (taxDialogOpen || comicActive) return;
   if (!synActive) {
-    synNextIn -= dt;
+    synNextIn -= dt / synTimeFactorForLv(S.staff.sicherheit);
     if (synNextIn <= 0) synTriggerW();
     return;
   }
-  synTimer += dt;
+  synTimer += dt / synTimeFactorForLv(S.staff.sicherheit);
   if (S.eisencodeActive) {
-    S.eisencodeLeft -= dt;
+    S.eisencodeLeft -= dt / synTimeFactorForLv(S.staff.sicherheit);
     if (S.eisencodeLeft <= 0) {
       S.eisencodeLeft = 0;
       if (synInsideCountW() > 0) startCodebeutelW();
@@ -2450,6 +2675,7 @@ function confirmTaxAudit() {
   issueNewWeekPapers();
   S.weekLeft = WEEK_SECONDS;
   S.weekNum += 1;
+  S.incrTaxWeeks = (S.incrTaxWeeks || 0) + 1;
   S.weekTasksDone = 0;
   toast(`Neue Steuerwoche ${S.weekNum}: frische Papiere für alle Bewohner ausgegeben.`, 'gold');
   if (S.potatoPending) assignPotatoPenalty();
@@ -2482,7 +2708,7 @@ function updateTaxSystems(dt) {
     }
     const hasCare = entry.caregiver >= 0 || (paperChannel && paperChannel.entry === entry);
     entry.careWait = hasCare ? Math.max(0, entry.careWait - dt * 2) : entry.careWait + dt;
-    entry.errIn -= dt * (hasCare ? 0.15 : 1) * (hasSkill('p3') ? 0.7 : 1);
+    entry.errIn -= dt * (hasCare ? 0.15 : 1) * (hasSkill('p3') ? 0.7 : 1) * complaintDelayFactorForLv(S.staff.sicherheit);
     if (entry.errIn <= 0) {
       if (!hasCare) {
         addComplaintFor(entry);
@@ -2649,6 +2875,160 @@ function buildShop() {
     shop.appendChild(btn);
     baumarktBtns[slot] = btn;
   }
+  const staffHead = document.createElement('button');
+  staffHead.type = 'button';
+  staffHead.disabled = true;
+  staffHead.innerHTML = '<b>Personal – einstellen</b><span>Passive Automatik · Meilensteine unten links</span><span class="lvl"></span><span class="cost"></span>';
+  shop.appendChild(staffHead);
+  staffButtons.clear();
+  for (const id of STAFF_IDS) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.innerHTML = `<b>${STAFF_NAMES[id]}</b><span>${staffDescFor(id)}</span><span class="lvl"></span><span class="cost"></span>`;
+    btn.addEventListener('click', () => buyStaff(id));
+    shop.appendChild(btn);
+    staffButtons.set(id, btn);
+  }
+}
+
+
+// Personal-Shop und Meilenstein-Panel (Spiegel der PS2-Fassung):
+// Einstellung wie die Upgrades (Geld reicht oder Ablehnung), laufende
+// Automatik je Staffel, passive Rate im HUD und im Steuer-Panel.
+const staffButtons = new Map();
+const staffTimers = { kueche: 0, putzClean: 0, putzRuf: 0, sach: 0, passiveAcc: 0 };
+const MILESTONE_HINTS = [
+  ' (100 € verdienen)', ' (Personal einstellen)', ' (Ruf 85 erreichen)',
+  ' (500 € in der Kasse)', ' (5 Stationen/Lieferungen)', ' (2. Steuerwoche)',
+  ' (1.500 € in der Kasse)', ' (alle 4 Rollen aktiv)', ' (3.000 € in der Kasse)',
+  ' (alle Rollen auf Stufe 3)'
+];
+let milestonePanelSig = '';
+function staffDescFor(id) {
+  if (id === 'kueche') return 'Essen-Automatik · +6/12/20 €/min';
+  if (id === 'putz') return 'Müll-Automatik · +5/10/18 €/min · Ruf-Takt';
+  if (id === 'sicherheit') return 'Synagogen-Zeit x1,40 · weniger Risiko';
+  return 'Papiere-Automatik · +12/25/45 €/min (Ruf-Skala)';
+}
+function buyStaff(id) {
+  const lv = Math.max(0, Math.min(3, Math.floor(S.staff[id] || 0)));
+  if (lv >= 3) {
+    toast(`${STAFF_NAMES[id]} ist schon auf MAX.`, 'bad');
+    return false;
+  }
+  const cost = staffCostForRole(id);
+  if (S.geld < cost) {
+    toast(`Nicht genug Geld für ${STAFF_NAMES[id]} (${eur(cost)}).`, 'bad');
+    playTone('bad');
+    return false;
+  }
+  S.geld -= cost;
+  S.staff[id] = lv + 1;
+  clampState();
+  toast(`${STAFF_NAMES[id]} eingestellt (Stufe ${lv + 1}/3).`, 'gold');
+  spawnFloater(`−${eur(cost)}`, 'neg');
+  playTone('buy');
+  console.log(`[staff] hired role=${id} lv=${lv + 1} cost=${cost} geld=${S.geld} passive=${Math.round(staffPassivePerMin())}/min`);
+  saveState();
+  updateHUD();
+  checkMilestones();
+  return true;
+}
+function updateStaffSystems(dt) {
+  const raw = staffPassiveRawLive();
+  if (raw > 0) {
+    staffTimers.passiveAcc += (raw * milestoneMult() * dt) / 60;
+    let credited = 0;
+    while (staffTimers.passiveAcc >= 1) {
+      const amt = Math.floor(staffTimers.passiveAcc);
+      staffTimers.passiveAcc -= amt;
+      S.geld += amt;
+      credited += amt;
+    }
+    if (credited > 0) {
+      console.log(`[staff] passive tick amount=${credited} rate=${Math.round(staffPassivePerMin())}/min geld=${S.geld}`);
+    }
+  }
+  if (S.staff.kueche > 0) {
+    staffTimers.kueche += dt;
+    const iv = INCR_CFG.kuecheSek[S.staff.kueche - 1];
+    while (staffTimers.kueche >= iv) {
+      staffTimers.kueche -= iv;
+      if (S.essen < (S.maxEssen || 10)) {
+        S.essen += 1;
+        console.log(`[staff] kueche topup lv=${S.staff.kueche} essen=${S.essen}`);
+      }
+    }
+  }
+  if (S.staff.putz > 0) {
+    staffTimers.putzClean += dt;
+    const ivc = INCR_CFG.putzCleanSek[S.staff.putz - 1];
+    while (staffTimers.putzClean >= ivc) {
+      staffTimers.putzClean -= ivc;
+      const pool = stinkyPeople();
+      if (pool.length) {
+        setStinky(pool[0], false);
+        console.log(`[staff] putz cleaned lv=${S.staff.putz}`);
+      }
+    }
+    staffTimers.putzRuf += dt;
+    while (staffTimers.putzRuf >= INCR_CFG.putzRufSek) {
+      staffTimers.putzRuf -= INCR_CFG.putzRufSek;
+      if (S.ruf < 95) {
+        S.ruf += 1;
+        console.log(`[staff] putz ruf tick ruf=${S.ruf}`);
+      }
+    }
+  }
+  if (S.staff.sach > 0) {
+    staffTimers.sach += dt;
+    const ivs = INCR_CFG.sachSek[S.staff.sach - 1];
+    while (staffTimers.sach >= ivs) {
+      staffTimers.sach -= ivs;
+      const hit = allTaxEntries().find(({ entry }) => entry.paper !== 'erledigt');
+      if (hit) {
+        completePaperEntry(hit.entry, 'Sachbearbeiter');
+        console.log(`[staff] sach paper name=${hit.entry.name} lv=${S.staff.sach}`);
+      }
+    }
+  }
+}
+function renderMilestones() {
+  const box = $('milestoneRows');
+  const head = $('milestoneHead');
+  if (!box) return;
+  if (head) {
+    head.textContent = `${milestoneCountForMask(S.milestoneMask)}/10 · x${milestoneMult().toFixed(2)} · +${Math.round(staffPassivePerMin())} €/min`;
+  }
+  box.innerHTML = '';
+  MILESTONE_NAMES.forEach((name, i) => {
+    const isDone = !!(S.milestoneMask & (1 << i));
+    const row = document.createElement('div');
+    row.className = 'taxrow' + (isDone ? ' milestoneDone' : '');
+    const label = document.createElement('span');
+    label.textContent = `${isDone ? '✓' : '○'} ${i + 1}. ${name} (+5 %)${isDone ? '' : MILESTONE_HINTS[i]}`;
+    row.appendChild(label);
+    box.appendChild(row);
+  });
+}
+function renderStaffPanel() {
+  for (const id of STAFF_IDS) {
+    const btn = staffButtons.get(id);
+    if (!btn) continue;
+    const lv = Math.max(0, Math.min(3, Math.floor(S.staff[id] || 0)));
+    const maxed = lv >= 3;
+    const cost = staffCostForRole(id);
+    btn.disabled = maxed || S.geld < cost;
+    const costEl = btn.querySelector('.cost');
+    if (costEl) setText(costEl, `staffcost-${id}`, maxed ? 'MAX' : eur(cost));
+    const lvlEl = btn.querySelector('.lvl');
+    if (lvlEl) setText(lvlEl, `stafflvl-${id}`, `Stufe ${lv}/3`);
+  }
+  const sig = `${S.milestoneMask}|${Math.round(staffPassivePerMin())}`;
+  if (sig !== milestonePanelSig) {
+    milestonePanelSig = sig;
+    renderMilestones();
+  }
 }
 
 // Illegales Roulette: 3D-Tisch, Panel, Melden/Spielen, Abwehr, Dreck.
@@ -2802,7 +3182,7 @@ function rouletteSpin(forcedNum) {
   const col = rouletteColorOf(num);
   const ret = rouletteReturnTotal(bet, stake, num);
   const net = ret - stake;
-  if (ret > 0) S.geld += ret;
+  if (ret > 0) S.geld += Math.round(ret * milestoneMult());
   if (net > 0) {
     roulette.aggr = Math.max(0, Math.min(100, roulette.aggr + rouletteAggrGain(stake, net)));
   }
@@ -2860,7 +3240,7 @@ function rouletteResolveScuffle() {
     updateHUD();
     return;
   }
-  const robbed = rouletteRobberyAmount(S.geld, ROULETTE_CFG.raubProzent);
+  const robbed = Math.min(S.geld, Math.round(rouletteRobberyAmount(S.geld, ROULETTE_CFG.raubProzent) * robberyFactorForLv(S.staff.sicherheit)));
   S.geld -= robbed;
   S.playerDirtyTimer = ROULETTE_CFG.beschmutztSek;
   S.ruf = Math.max(0, Math.min(100, S.ruf - 6));
@@ -3814,6 +4194,7 @@ if (soundBtnEl) {
     soundOn = !soundOn;
     try { localStorage.setItem(SOUND_KEY, soundOn ? 'an' : 'aus'); } catch { /* optional */ }
     refreshSoundBtn();
+    refreshAmbientGain();
     if (soundOn) playTone('ok');
   });
 }
@@ -3873,6 +4254,18 @@ wirePanelToggle('tax', 'taxToggleBtn');
 wirePanelToggle('skill', 'skillToggleBtn');
 wirePanelToggle('help', 'helpToggleBtn');
 wirePanelToggle('shop', 'shopToggleBtn');
+{
+  const mBtn = $('milestoneToggleBtn');
+  const mPanel = $('milestonePanel');
+  if (mBtn && mPanel) {
+    mBtn.addEventListener('click', () => {
+      const collapsed = mPanel.classList.toggle('collapsed');
+      mBtn.textContent = collapsed ? '+' : '–';
+      mBtn.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
+      playTone('click');
+    });
+  }
+}
 applyPanelState();
 
 function resolveObstacles() {
@@ -3934,13 +4327,24 @@ function updateCamera(dt) {
   const ej = withdrawalActive() ? Math.sin(elapsedGlobal * 13.7) * 0.018 : 0;
   const ex = withdrawalActive() ? Math.cos(elapsedGlobal * 11.3) * 0.014 : 0;
   const eyeY = FLOOR_Y + 1.62 + Math.sin(bobPhase) * 0.045 * bobAmp + ej;
-  camera.position.set(player.position.x + ex, eyeY, player.position.z);
   const cp = Math.cos(viewPitch);
-  camera.lookAt(
-    player.position.x + Math.sin(viewYaw) * cp,
-    eyeY + Math.sin(viewPitch),
-    player.position.z + Math.cos(viewYaw) * cp
-  );
+  if (optThirdPerson) {
+    const dist = 4.5;
+    camera.position.set(
+      player.position.x - Math.sin(viewYaw) * cp * dist + ex,
+      eyeY + 0.7,
+      player.position.z - Math.cos(viewYaw) * cp * dist
+    );
+    camera.lookAt(player.position.x, eyeY - 0.1, player.position.z);
+  } else {
+    camera.position.set(player.position.x + ex, eyeY, player.position.z);
+    camera.lookAt(
+      player.position.x + Math.sin(viewYaw) * cp,
+      eyeY + Math.sin(viewPitch),
+      player.position.z + Math.cos(viewYaw) * cp
+    );
+  }
+  if (weaponView) weaponView.visible = !optThirdPerson;
   // Ego-Waffe: Lauf-Wippen wie die Kamera, kurzer Kick beim Wechsel.
   weaponKick = Math.max(0, weaponKick - dt * 3.2);
   weaponView.position.set(
@@ -3972,6 +4376,7 @@ function grantReturnYield(awaySeconds) {
   if (paperChannel) paperChannel = null;
   const before = { geld: S.geld, essen: S.essen, hygiene: S.hygiene };
   updateProduction(capped);
+  updateStaffSystems(capped);
   clampState();
   const mins = Math.max(1, Math.round(capped / 60));
   const geldGain = S.geld - before.geld;
@@ -4007,33 +4412,36 @@ function animate() {
   // Tab keinen Zeitsprung ausloest.
   const dt = Math.min(0.05, clock.getDelta());
   elapsedGlobal += dt;
-  updatePlayer(dt);
-  updateResident(dt, elapsedGlobal);
-  updateAutomations(dt);
-  updateChannel(dt);
-  updateProduction(dt);
-  updateTaxSystems(dt);
-  updatePotato(dt);
-  updateSynagogueEventW(dt);
-  updateCodebeutelW(dt);
-  updateEvents(dt);
-  updateRoulette(dt);
+  if (!menuOpen) { // Hauptmenü offen: Welt steht, nur Bild bleibt
+    updatePlayer(dt);
+    updateResident(dt, elapsedGlobal);
+    updateAutomations(dt);
+    updateChannel(dt);
+    updateProduction(dt);
+    updateStaffSystems(dt);
+    updateTaxSystems(dt);
+    updatePotato(dt);
+    updateSynagogueEventW(dt);
+    updateCodebeutelW(dt);
+    updateEvents(dt);
+    updateRoulette(dt);
 
-  updateWealth(dt);
-  updateGoalTimer(dt);
-  if (anyStinky()) {
-    stinkAcc += dt * 0.5;
-    const whole = Math.floor(stinkAcc);
-    if (whole > 0) {
-      S.zufrieden -= whole;
-      stinkAcc -= whole;
+    updateWealth(dt);
+    updateGoalTimer(dt);
+    if (anyStinky()) {
+      stinkAcc += dt * 0.5;
+      const whole = Math.floor(stinkAcc);
+      if (whole > 0) {
+        S.zufrieden -= whole;
+        stinkAcc -= whole;
+      }
+    } else {
+      stinkAcc = 0;
     }
-  } else {
-    stinkAcc = 0;
   }
   updateCamera(dt);
   updateAtmosphere();
-  updateHUD();
+  if (!menuOpen) updateHUD();
 
   saveTimer += dt;
   if (saveTimer >= 6) {
@@ -4142,6 +4550,35 @@ window.__asylRoulette = {
   cycleBet: () => { rouletteCycleBet(); return roulette.bet; },
   cycleStake: () => { rouletteCycleStake(); return rouletteStake(); }
 };
+window.__asylIncremental = {
+  cfg: INCR_CFG,
+  staffIds: STAFF_IDS,
+  milestoneNames: MILESTONE_NAMES,
+  snapshot: () => ({
+    staff: { ...S.staff },
+    passivePerMin: Math.round(staffPassivePerMin()),
+    passiveRaw: Math.round(staffPassiveRawLive() * 10) / 10,
+    multiplier: milestoneMult(),
+    milestoneMask: S.milestoneMask,
+    milestoneCount: milestoneCountForMask(S.milestoneMask),
+    milestones: MILESTONE_NAMES.map((name, i) => ({ idx: i, name, done: !!(S.milestoneMask & (1 << i)) })),
+    geld: S.geld,
+    ruf: S.ruf,
+    incrEarned: S.incrEarned || 0,
+    incrStations: S.incrStations || 0,
+    incrDeliveries: S.incrDeliveries || 0,
+    incrTaxWeeks: S.incrTaxWeeks || 0
+  }),
+  buyStaff: (id) => buyStaff(id),
+  checkMilestones: () => checkMilestones(),
+  simulatePassive: (secs) => {
+    const before = S.geld;
+    updateStaffSystems(Math.max(0, Number(secs) || 0));
+    updateHUD();
+    return { credited: S.geld - before, geld: S.geld, passivePerMin: Math.round(staffPassivePerMin()) };
+  }
+};
+
 
 window.__asylWealth = {
   snapshot: () => ({
@@ -4179,5 +4616,113 @@ saveState();
 toast('Willkommen im Asylheim. Gleich kommt ein Bewohner am Eingang an.', 'gold');
 if (!webglAvailable) {
   toast('Hinweis: 3D-Grafik fehlt in diesem Browser (WebGL). Steuerung und Spiel laufen trotzdem.', 'bad');
+}
+{ // Hauptmenü (Red Hat Display/Text): Startbildschirm vor dem Spiel.
+  const overlay = $('mainMenu');
+  const STARTED_KEY = 'asylheim-started-v1';
+  const pageIds = ['menuMain', 'menuOptions', 'menuHelp', 'menuEnd'];
+  const showPage = (id) => {
+    for (const p of pageIds) { const el = $(p); if (el) el.hidden = (p !== id); }
+  };
+  const hasSave = () => { try { return !!localStorage.getItem(STARTED_KEY); } catch { return false; } };
+  const markStarted = () => { try { localStorage.setItem(STARTED_KEY, '1'); } catch {} };
+  const syncMenuUi = () => {
+    const cont = $('menuContinue');
+    if (cont) {
+      cont.disabled = !hasSave();
+      cont.textContent = hasSave() ? 'Weiter' : 'Weiter (kein Spielstand)';
+    }
+    const m = $('optMusic');
+    const mv = $('optMusicVal');
+    if (m) { m.value = String(optMusicVol); if (mv) mv.textContent = optMusicVol + '%'; }
+    const s = $('optSfx');
+    const sv = $('optSfxVal');
+    if (s) { s.value = String(optSfxVol); if (sv) sv.textContent = optSfxVol + '%'; }
+    const v = $('optVoice');
+    const vv = $('optVoiceVal');
+    if (v) { v.checked = optVoiceOn; if (vv) vv.textContent = optVoiceOn ? 'An' : 'Aus'; }
+    const c = $('optCamera');
+    const cv = $('optCameraVal');
+    if (c) { c.checked = optThirdPerson; if (cv) cv.textContent = optThirdPerson ? '3. Person' : '1. Person'; }
+  };
+  const closeMenu = () => {
+    menuOpen = false;
+    markStarted();
+    if (overlay) overlay.hidden = true;
+    ensureAudio();
+    startAmbientMusic();
+    refreshAmbientGain();
+    playTone('ok');
+  };
+  const newGame = () => {
+    try { localStorage.removeItem(SAVE_KEY); } catch {}
+    try { localStorage.removeItem(STARTED_KEY); } catch {}
+    try { sessionStorage.setItem('asylheim-autostart', '1'); } catch {}
+    window.location.reload();
+  };
+  if (overlay) {
+    document.querySelectorAll('[data-menu]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        ensureAudio();
+        startAmbientMusic();
+        refreshAmbientGain();
+        const a = btn.getAttribute('data-menu');
+        if (a === 'new') newGame();
+        else if (a === 'continue') closeMenu();
+        else if (a === 'options') { showPage('menuOptions'); syncMenuUi(); }
+        else if (a === 'delete') { if (window.confirm('Spielstand wirklich löschen?')) newGame(); }
+        else if (a === 'help') showPage('menuHelp');
+        else if (a === 'end') showPage('menuEnd');
+      });
+    });
+    const bindBack = (id) => {
+      const b = $(id);
+      if (b) b.addEventListener('click', () => { showPage('menuMain'); syncMenuUi(); });
+    };
+    bindBack('menuOptBack');
+    bindBack('menuHelpBack');
+    bindBack('menuEndBack');
+    const om = $('optMusic');
+    if (om) om.addEventListener('input', () => {
+      optMusicVol = Number(om.value);
+      saveMenuOpts();
+      syncMenuUi();
+      refreshAmbientGain();
+    });
+    const os = $('optSfx');
+    if (os) os.addEventListener('input', () => {
+      optSfxVol = Number(os.value);
+      saveMenuOpts();
+      syncMenuUi();
+    });
+    const ov = $('optVoice');
+    if (ov) ov.addEventListener('change', () => {
+      optVoiceOn = !!ov.checked;
+      saveMenuOpts();
+      syncMenuUi();
+      if (optVoiceOn) speakText('Stimmen an. Willkommen im Asylheim.');
+    });
+    const oc = $('optCamera');
+    if (oc) oc.addEventListener('change', () => {
+      optThirdPerson = !!oc.checked;
+      saveMenuOpts();
+      syncMenuUi();
+    });
+    let autostart = false;
+    try {
+      autostart = sessionStorage.getItem('asylheim-autostart') === '1';
+      sessionStorage.removeItem('asylheim-autostart');
+    } catch { /* optional */ }
+    if (autostart) {
+      menuOpen = false;
+      markStarted();
+      overlay.hidden = true;
+    } else {
+      menuOpen = true;
+      overlay.hidden = false;
+      showPage('menuMain');
+      syncMenuUi();
+    }
+  }
 }
 animate();

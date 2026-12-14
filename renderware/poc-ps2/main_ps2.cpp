@@ -60,7 +60,8 @@ static void modalSignal(const char *kindName, int tone); // Meldung wartet: Ton 
 static void phoneSpeechPlay(); // Telefon-Event: echte Sprache (Audio-Kind 4)
 static void voicePlay(int clip);    // Sprachbank-Clip 0..42 (de-DE)
 static void hideCpuBox(int idx); // Definition bei den NPC-Helfern (Vorab-Deklaration)
-static void addGeld(int amt);          // Definition bei den Geldregeln unten
+static void addGeld(int amt);
+static void runIncrementalSelfTest(); // Definition unten          // Definition bei den Geldregeln unten
 static bool spendMoney(int cost, const char *penName); // Definition bei den Geldregeln unten
 static void missionComplete(int idx);  // Definition bei den Geldregeln unten
 static void syncPrivAutoMesh();          // Privatauto sichtbar machen (Definition unten)
@@ -747,6 +748,90 @@ static int upBettenLv = 0, upTempoLv = 0, upBotLv = 0, upQualLv = 0; // je 0..3
 static int upgSel = 0;                      // gewaehltes Upgrade (Werkbank/DREIECK)
 static float upgArmT = 0.0f;                // KREUZ kauft, solange dies laeuft
 static int upgCost[4] = {45, 55, 80, 65};   // Betten, Tempo, Bot, Qualitaet
+
+// ---- Personal + Heim-Meilensteine (Incremental-Kern) --------------
+// 4 einstellbare Rollen (Lv 0..3): Einstellung an Anmeldung/Werkbank
+// (DREIECK waehlt zusammen mit den Upgrades, KREUZ stellt ein) oder im
+// Pause-Panel (DREIECK waehlt das Personal, KREUZ stellt ein). Passive
+// Rate: Kueche/Putz pauschal, Sachbearbeiter zusaetzlich mit dem
+// Ruf-Faktor; jede Gutschrift bekommt den dauerhaften Meilenstein-
+// Multiplikator (je Meilenstein +5 %, hoechstens 1.50x).
+static int staffLv[4] = {0, 0, 0, 0}; // 0 Kueche 1 Putz 2 Sicherheit 3 Sach
+static int staffCostBase[4] = {120, 140, 180, 220}; // EUR je Stufe (CFG)
+static int cfgStaffRate[4][3] = {{6, 12, 20}, {5, 10, 18}, {0, 0, 0}, {12, 25, 45}};
+static float cfgKuecheSek[3] = {20.0f, 14.0f, 10.0f};      // Essen-Automatik
+static float cfgPutzCleanSek[3] = {30.0f, 25.0f, 20.0f};   // Muell-Automatik
+static float cfgPutzRufSek = 45.0f;                        // +1 Ruf je Takt
+static float cfgSachSek[3] = {45.0f, 30.0f, 20.0f};        // Papiere-Automatik
+static int cfgSicherheitProzent = 40;                      // Zeitbonus bei Lv 3
+static int cfgMsGeld1 = 100, cfgMsGeld4 = 500;
+static int cfgMsGeld7 = 1500, cfgMsGeld9 = 3000;
+static int cfgMsRuf = 85;
+static int cfgMsBonusProzent = 5;                          // je Meilenstein
+static unsigned int milestoneMask = 0;                     // 10 Bits, dauerhaft
+static int incrEarned = 0, incrStations = 0, incrDeliveries = 0, incrTaxWeeks = 0;
+static float staffPassiveAcc = 0.0f;
+static float staffKuecheT = 0.0f, staffPutzCleanT = 0.0f;
+static float staffPutzRufT = 0.0f, staffSachT = 0.0f;
+static int pauseStaffSel = 0;                              // Pause: DREIECK-Wahl
+static const char *kStaffName[4] = {"KUECHENHILFE", "PUTZKRAFT",
+                                    "SICHERHEITSKRAFT", "SACHBEARBEITER"};
+static const char *kStaffInfo[4] = {"TOPPT ESSEN AUF + EUR/MIN",
+                                    "RAEUMT MUELL + RUF/MIN",
+                                    "LANGSAMERE TIMER - WENIGER RISIKO",
+                                    "PAPIERE AUTO + EUR RUF-SKALA"};
+static const char *kMsName[10] = {"ERSTE 100 EUR", "ERSTES PERSONAL",
+                                  "MUSTERHEIM RUF 85", "500 EUR KASSE",
+                                  "5 LIEFERUNGEN/STATIONEN", "STEUERWOCHE 2",
+                                  "1500 EUR KASSE", "ALLE 4 ROLLEN AKTIV",
+                                  "3000 EUR KASSE", "VOLLAUTOMATISCHES HEIM"};
+static float rufFactorForVal(int r) {
+    int c = r < 0 ? 0 : (r > 100 ? 100 : r);
+    return 0.6f + 0.008f * (float)c;
+}
+static float staffPassiveRawFor(const int lv[4], int rufVal) {
+    float s = 0.0f;
+    for (int i = 0; i < 4; i++) {
+        if (lv[i] <= 0) continue;
+        int l = lv[i] > 3 ? 3 : lv[i];
+        float r = (float)cfgStaffRate[i][l - 1];
+        if (i == 3) r *= rufFactorForVal(rufVal); // Sach: Ruf-Skala wie Lohn
+        s += r;
+    }
+    return s;
+}
+static int milestoneCountForMask(unsigned int m) {
+    int c = 0;
+    for (int i = 0; i < 10; i++) if (m & (1u << i)) c++;
+    return c;
+}
+static float milestoneMultForCount(int c) {
+    if (c < 0) c = 0;
+    if (c > 10) c = 10;
+    return 1.0f + ((float)cfgMsBonusProzent / 100.0f) * (float)c;
+}
+static float milestoneMult() {
+    return milestoneMultForCount(milestoneCountForMask(milestoneMask));
+}
+static float staffPassiveRawLive() { return staffPassiveRawFor(staffLv, ruf); }
+static float staffPassivePerMinEff() { return staffPassiveRawLive() * milestoneMult(); }
+// Sicherheitskraft: Timer laufen um diesen Faktor langsamer (Lv 3 = 1.40x
+// Zeit), Beschwerden eskalieren langsamer, Raub wird kleiner.
+static float synTimeFactorForLv(int lv) {
+    if (lv < 0) lv = 0;
+    if (lv > 3) lv = 3;
+    return 1.0f + ((float)cfgSicherheitProzent / 100.0f) * ((float)lv / 3.0f);
+}
+static float complaintDelayFactorForLv(int lv) {
+    if (lv < 0) lv = 0;
+    if (lv > 3) lv = 3;
+    return 1.0f - 0.10f * (float)lv;
+}
+static float robberyFactorForLv(int lv) {
+    if (lv < 0) lv = 0;
+    if (lv > 3) lv = 3;
+    return 1.0f - 0.12f * (float)lv;
+}
 static float botTimer = 0.0f;               // Auto-Helfer-Takt
 static int missionDone[10] = {0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
 static int missionCount = 0;
@@ -895,6 +980,9 @@ struct CheckpointState {
     int optMusic, optSfx;
     bool optVoice, optThird;
     int optMagic;
+    int staffLv[4];
+    unsigned int milestoneMask;
+    int incrEarned, incrStations, incrDeliveries, incrTaxWeeks;
 };
 static CheckpointState checkpoint;
 // Hauptmenue (GS_MENU): Start-Snapshot fuer "Neues Spiel", Sitzungs-
@@ -1593,7 +1681,7 @@ static void updateSynagogueEvent(float dt, float elapsed) {
     if (synCallCooldown > 0.0f) synCallCooldown -= dt;
     if (!synActive) {
         if (comicActive) return;  // Codebeutel laeuft: Alarm wartet
-        synNextIn -= dt;
+        synNextIn -= dt / synTimeFactorForLv(staffLv[2]);
         if (synNextIn <= 0.0f) {
             // Ruhige Verteilung: kein Alarm ueber einem offenen
             // Dialog oder einer ungelösten Beschwerde.
@@ -1602,9 +1690,9 @@ static void updateSynagogueEvent(float dt, float elapsed) {
         }
         return;
     }
-    synEventTimer += dt;
+    synEventTimer += dt / synTimeFactorForLv(staffLv[2]);
     if (eisencodeActive) {
-        eisencodeTimer -= dt;
+        eisencodeTimer -= dt / synTimeFactorForLv(staffLv[2]);
         if (eisencodeTimer <= 0.0f) {
             eisencodeTimer = 0.0f;
             if (synInsideCount() > 0) startCodebeutel();
@@ -1759,14 +1847,22 @@ static bool spendMoney(int cost, const char *penName) {
 }
 // Geld gutschreiben mit kurzer "+X EUR"-Rueckmeldung im HUD. Jede
 // Gutschrift zaehlt fuer den Gesamtumsatz (Rang) und klingelt kurz.
-static void addGeld(int amt) {
+static void creditGeldNow(int amt) {
     if (amt <= 0) return;
     geld += amt;
     totalEarned += amt;
+    incrEarned += amt;
     gainShown = amt;
     gainTtl = 1.6f;
     sfxPlay(6); // Kassen-Cha-Ching
     checkRankUp();
+}
+// Jede Einnahme bekommt den dauerhaften Meilenstein-Multiplikator.
+static void addGeld(int amt) {
+    if (amt <= 0) return;
+    int credited = (int)((float)amt * milestoneMult() + 0.5f);
+    if (credited < 1) credited = 1;
+    creditGeldNow(credited);
 }
 // Story-Bedingung je Kapitel (strenge Reihenfolge, siehe oben).
 static bool storyChapterDone(int idx) {
@@ -1998,6 +2094,8 @@ static void updateRouletteEvent(float dt, float elapsed, uint32 pressedButtons) 
                 audioTone(1);
             } else {
                 int robbed = rouletteRobberyAmount(geld, cfgRouletteRaubProzent);
+                robbed = (int)((float)robbed * robberyFactorForLv(staffLv[2]) + 0.5f);
+                if (robbed > geld) robbed = geld;
                 geld -= robbed;
                 playerDirtyTimer = cfgRouletteDirtySek;
                 ruf = clampRufVal(ruf - 6);
@@ -2394,6 +2492,7 @@ static bool villageDeliverWerkbank() {
     int sub = stockReinigung > 0 ? 0 : 1;
     int reward = villageDeliverFor(1, sub);
     if (stockReinigung > 0) stockReinigung--; else stockWerkzeug--;
+    incrDeliveries++;
     addGeld(reward);
     showMsg("LIEFERUNG WERKBANK", "REINIGUNG/WERKZEUG ABGEGEBEN",
             "VERSORGUNG LAEUFT", "", 120, 255, 140, 3.0f, false);
@@ -2407,6 +2506,7 @@ static bool villageDeliverWerkbank() {
 static bool villageDeliverKueche() {
     if (stockEssen <= 0) return false;
     stockEssen--;
+    incrDeliveries++;
     addGeld(cfgDeliverKueche);
     showMsg("LIEFERUNG KUECHE", "ESSEN ABGEGEBEN", "BEWOHNER SATT", "",
             120, 255, 140, 3.0f, false);
@@ -2420,6 +2520,7 @@ static bool villageDeliverKueche() {
 static bool villageDeliverFahrzeug() {
     if (stockSprit <= 0) return false;
     stockSprit--;
+    incrDeliveries++;
     addGeld(cfgDeliverFahrzeug);
     ruf = clampRufVal(ruf + 1);
     showMsg("FAHRZEUG BETANKT", "HEIM-AUTO IST BEREIT", "VERSORGUNG KOMPLETT",
@@ -3246,6 +3347,7 @@ static void confirmTaxAudit() {
     issueWeekPapers();
     weekTimeLeft = kWeekSeconds;
     weekNumber++;
+    incrTaxWeeks++;
     taxWarned = false;
     taxOfficerLeaveIn = 10.0f;
     printf("tax week issued week=%d geld=%d ruf=%d penalties=%d\n",
@@ -3293,7 +3395,7 @@ static void updateTaxSystems(float dt) {
         } else {
             n->careWait += dt;
         }
-        n->errIn -= dt * errorFactorFor(hasCare);
+        n->errIn -= dt * errorFactorFor(hasCare) * complaintDelayFactorForLv(staffLv[2]);
         if (n->errIn <= 0.0f) {
             // Erste Beschwerde fruehestens nach 120 s oder nach der ersten
             // erledigten Papierarbeit - und nie waehrend eines Kanals.
@@ -3490,6 +3592,12 @@ static void saveCheckpoint() {
     checkpoint.optVoice = optVoiceOn != 0;
     checkpoint.optThird = thirdPerson;
     checkpoint.optMagic = OPT_MAGIC;
+    for (int i = 0; i < 4; i++) checkpoint.staffLv[i] = staffLv[i];
+    checkpoint.milestoneMask = milestoneMask;
+    checkpoint.incrEarned = incrEarned;
+    checkpoint.incrStations = incrStations;
+    checkpoint.incrDeliveries = incrDeliveries;
+    checkpoint.incrTaxWeeks = incrTaxWeeks;
     if (!initialCheckpointReady) { // erster Save im Init = Startstand
         initialCheckpoint = checkpoint;
         initialCheckpointReady = true;
@@ -3569,6 +3677,19 @@ static void loadCheckpoint() {
         optVoiceOn = 1;
         thirdPerson = false;
     }
+    for (int i = 0; i < 4; i++) {
+        staffLv[i] = checkpoint.staffLv[i];
+        if (staffLv[i] < 0) staffLv[i] = 0;
+        if (staffLv[i] > 3) staffLv[i] = 3;
+    }
+    milestoneMask = checkpoint.milestoneMask & 0x3FFu;
+    incrEarned = checkpoint.incrEarned < 0 ? 0 : checkpoint.incrEarned;
+    incrStations = checkpoint.incrStations < 0 ? 0 : checkpoint.incrStations;
+    incrDeliveries = checkpoint.incrDeliveries < 0 ? 0 : checkpoint.incrDeliveries;
+    incrTaxWeeks = checkpoint.incrTaxWeeks < 0 ? 0 : checkpoint.incrTaxWeeks;
+    staffPassiveAcc = 0.0f;
+    staffKuecheT = 0.0f; staffPutzCleanT = 0.0f;
+    staffPutzRufT = 0.0f; staffSachT = 0.0f;
     storyChapter = checkpoint.storyChapter;
     if (storyChapter < 0) storyChapter = 0;
     if (storyChapter > 6) storyChapter = 6;
@@ -5074,6 +5195,7 @@ static void buildRoom() {
     runSynagogueSelfTest();
     runVillageSelfTest();
     runRouletteSelfTest();
+    runIncrementalSelfTest();
     runWealthSelfTest();
     showMsg("STEUERWOCHE 1 LAEUFT", "1. L-STICK LAUFEN R-STICK UMSCHAUEN",
             "2. KREIS AN SARA/OMAR KREUZ AN STATIONEN",
@@ -5893,6 +6015,16 @@ static const char *kLuaBuiltin =
     "roulette_beschmutzt_sek=45,roulette_zeit_sek=120,roulette_abwehr_taps=12,"
     "roulette_beschwerde_chance=30,roulette_einsatz1=5,roulette_einsatz2=10,"
     "roulette_einsatz3=20,"
+    "personal_kueche=120,personal_putz=140,personal_sicherheit=180,personal_sach=220,"
+    "personal_kueche_eur1=6,personal_kueche_eur2=12,personal_kueche_eur3=20,"
+    "personal_putz_eur1=5,personal_putz_eur2=10,personal_putz_eur3=18,"
+    "personal_sach_eur1=12,personal_sach_eur2=25,personal_sach_eur3=45,"
+    "personal_kueche_sek1=20,personal_kueche_sek2=14,personal_kueche_sek3=10,"
+    "personal_putz_reinig_sek1=30,personal_putz_reinig_sek2=25,personal_putz_reinig_sek3=20,"
+    "personal_putz_ruf_sek=45,personal_sach_sek1=45,personal_sach_sek2=30,personal_sach_sek3=20,"
+    "personal_sicherheit_zeit_prozent=40,"
+    "meilenstein_geld1=100,meilenstein_geld4=500,meilenstein_geld7=1500,meilenstein_geld9=3000,"
+    "meilenstein_ruf=85,meilenstein_bonus_prozent=5,"
     "priv_haus_stufe1=350,priv_haus_stufe2=900,priv_haus_stufe3=2200,"
     "priv_auto_stufe1=250,priv_auto_stufe2=750,priv_auto_stufe3=1800,"
     "ueberfall_basis_pct=1,ueberfall_skala=1200,ueberfall_max_pct=65,"
@@ -6062,6 +6194,36 @@ static void luaReadCfg(void) {
     cfgEisencodeBonusRuf = (int)luaCfgNum("eisencode_bonus_ruf", 0, 1000, cfgEisencodeBonusRuf);
     cfgEisencodeStrafeGeld = (int)luaCfgNum("eisencode_strafe_geld", 0, 100000, cfgEisencodeStrafeGeld);
     cfgEisencodeStrafeRuf = (int)luaCfgNum("eisencode_strafe_ruf", 0, 1000, cfgEisencodeStrafeRuf);
+    staffCostBase[0] = (int)luaCfgNum("personal_kueche", 0, 100000, staffCostBase[0]);
+    staffCostBase[1] = (int)luaCfgNum("personal_putz", 0, 100000, staffCostBase[1]);
+    staffCostBase[2] = (int)luaCfgNum("personal_sicherheit", 0, 100000, staffCostBase[2]);
+    staffCostBase[3] = (int)luaCfgNum("personal_sach", 0, 100000, staffCostBase[3]);
+    cfgStaffRate[0][0] = (int)luaCfgNum("personal_kueche_eur1", 0, 1000, cfgStaffRate[0][0]);
+    cfgStaffRate[0][1] = (int)luaCfgNum("personal_kueche_eur2", 0, 1000, cfgStaffRate[0][1]);
+    cfgStaffRate[0][2] = (int)luaCfgNum("personal_kueche_eur3", 0, 1000, cfgStaffRate[0][2]);
+    cfgStaffRate[1][0] = (int)luaCfgNum("personal_putz_eur1", 0, 1000, cfgStaffRate[1][0]);
+    cfgStaffRate[1][1] = (int)luaCfgNum("personal_putz_eur2", 0, 1000, cfgStaffRate[1][1]);
+    cfgStaffRate[1][2] = (int)luaCfgNum("personal_putz_eur3", 0, 1000, cfgStaffRate[1][2]);
+    cfgStaffRate[3][0] = (int)luaCfgNum("personal_sach_eur1", 0, 1000, cfgStaffRate[3][0]);
+    cfgStaffRate[3][1] = (int)luaCfgNum("personal_sach_eur2", 0, 1000, cfgStaffRate[3][1]);
+    cfgStaffRate[3][2] = (int)luaCfgNum("personal_sach_eur3", 0, 1000, cfgStaffRate[3][2]);
+    cfgKuecheSek[0] = (float)luaCfgNum("personal_kueche_sek1", 1, 3600, cfgKuecheSek[0]);
+    cfgKuecheSek[1] = (float)luaCfgNum("personal_kueche_sek2", 1, 3600, cfgKuecheSek[1]);
+    cfgKuecheSek[2] = (float)luaCfgNum("personal_kueche_sek3", 1, 3600, cfgKuecheSek[2]);
+    cfgPutzCleanSek[0] = (float)luaCfgNum("personal_putz_reinig_sek1", 1, 3600, cfgPutzCleanSek[0]);
+    cfgPutzCleanSek[1] = (float)luaCfgNum("personal_putz_reinig_sek2", 1, 3600, cfgPutzCleanSek[1]);
+    cfgPutzCleanSek[2] = (float)luaCfgNum("personal_putz_reinig_sek3", 1, 3600, cfgPutzCleanSek[2]);
+    cfgPutzRufSek = (float)luaCfgNum("personal_putz_ruf_sek", 5, 3600, cfgPutzRufSek);
+    cfgSachSek[0] = (float)luaCfgNum("personal_sach_sek1", 1, 3600, cfgSachSek[0]);
+    cfgSachSek[1] = (float)luaCfgNum("personal_sach_sek2", 1, 3600, cfgSachSek[1]);
+    cfgSachSek[2] = (float)luaCfgNum("personal_sach_sek3", 1, 3600, cfgSachSek[2]);
+    cfgSicherheitProzent = (int)luaCfgNum("personal_sicherheit_zeit_prozent", 0, 200, cfgSicherheitProzent);
+    cfgMsGeld1 = (int)luaCfgNum("meilenstein_geld1", 0, 1000000, cfgMsGeld1);
+    cfgMsGeld4 = (int)luaCfgNum("meilenstein_geld4", 0, 1000000, cfgMsGeld4);
+    cfgMsGeld7 = (int)luaCfgNum("meilenstein_geld7", 0, 1000000, cfgMsGeld7);
+    cfgMsGeld9 = (int)luaCfgNum("meilenstein_geld9", 0, 1000000, cfgMsGeld9);
+    cfgMsRuf = (int)luaCfgNum("meilenstein_ruf", 0, 100, cfgMsRuf);
+    cfgMsBonusProzent = (int)luaCfgNum("meilenstein_bonus_prozent", 0, 50, cfgMsBonusProzent);
     lua_getfield(luaState, -1, "bankkredit_an");
     if (lua_isboolean(luaState, -1)) cfgBankCreditEnabled = lua_toboolean(luaState, -1) != 0;
     lua_pop(luaState, 1);
@@ -6192,6 +6354,7 @@ static void completeTagesStation(int si) {
     if (si < 0 || si > 5 || tagesDone[si]) return;
     tagesDone[si] = true;
     tagesCount++;
+    incrStations++;
     int extra = 0;
     if (si == 2 && stockEssen > 0) { stockEssen--; extra = 10; }
     else if (si == 3 && stockReinigung > 0) { stockReinigung--; extra = 10; }
@@ -6273,6 +6436,241 @@ static bool buyUpgrade(int idx) {
     checkRankUp();
     onboardVillage = true;
     return true;
+}
+
+// ---- Personal einstellen + Meilensteine (Incremental-Kern) --------
+// Einstellung wie die Upgrades: DREIECK waehlt (Werkbank/Anmeldung oder
+// Pause), KREUZ stellt ein; die Geldregel bleibt spendMoney (Kredit statt
+// Verweigerung). Meilensteine werden je Bildfolge geprueft, die Maske ist
+// dauerhaft - ein gesenkter Ruf oder leere Kasse nimmt nichts zurueck.
+struct IncrCtx {
+    int geldV, rufV, earned, stations, deliveries, taxWeeks, careHired;
+    int staff[4];
+};
+static int milestoneCondition(int idx, const IncrCtx *c) {
+    switch (idx) {
+        case 0: return c->earned >= cfgMsGeld1;
+        case 1: return c->staff[0] > 0 || c->staff[1] > 0 || c->staff[2] > 0
+                      || c->staff[3] > 0 || c->careHired > 0;
+        case 2: return c->rufV >= cfgMsRuf;
+        case 3: return c->geldV >= cfgMsGeld4;
+        case 4: return c->stations + c->deliveries >= 5;
+        case 5: return c->taxWeeks >= 2;
+        case 6: return c->geldV >= cfgMsGeld7;
+        case 7: return c->staff[0] > 0 && c->staff[1] > 0
+                      && c->staff[2] > 0 && c->staff[3] > 0;
+        case 8: return c->geldV >= cfgMsGeld9;
+        case 9: return c->staff[0] >= 3 && c->staff[1] >= 3
+                      && c->staff[2] >= 3 && c->staff[3] >= 3;
+        default: return 0;
+    }
+}
+static void incrCtxLive(IncrCtx *c) {
+    c->geldV = geld; c->rufV = ruf; c->earned = incrEarned;
+    c->stations = incrStations; c->deliveries = incrDeliveries;
+    c->taxWeeks = incrTaxWeeks; c->careHired = caregiverHiredCount();
+    for (int i = 0; i < 4; i++) c->staff[i] = staffLv[i];
+}
+static int checkMilestones() {
+    IncrCtx c;
+    incrCtxLive(&c);
+    int newly = 0;
+    for (int i = 0; i < 10; i++) {
+        if (milestoneMask & (1u << i)) continue;
+        if (!milestoneCondition(i, &c)) continue;
+        milestoneMask |= (1u << i);
+        newly++;
+        int cnt = milestoneCountForMask(milestoneMask);
+        char l1[44], l2[44];
+        snprintf(l1, sizeof(l1), "MEILENSTEIN %d/10: %s", cnt, kMsName[i]);
+        snprintf(l2, sizeof(l2), "DAUERHAFT +5%% EINKOMMEN x%.2f",
+                 (double)milestoneMult());
+        showMsg(l1, l2, "", "", 255, 210, 90, 4.0f, false);
+        printf("milestone unlocked idx=%d name=%s count=%d mult=%.2f geld=%d ruf=%d\n",
+               i, kMsName[i], cnt, (double)milestoneMult(), geld, ruf);
+        fflush(stdout);
+        luaEvent("milestone", i, cnt);
+        sfxPlay(7); // Erfolgs-Klang zum Meilenstein
+    }
+    return newly;
+}
+static int staffCostFor(int idx) {
+    if (idx < 0 || idx > 3) return 0;
+    return staffCostBase[idx];
+}
+static void showStaffInfoFor(int idx) {
+    if (idx < 0 || idx > 3) idx = 0;
+    char l1[44], l3[44];
+    snprintf(l1, sizeof(l1), "PERSONAL: %s LV %d/3", kStaffName[idx], staffLv[idx]);
+    if (staffLv[idx] >= 3) snprintf(l3, sizeof(l3), "MAX LV3");
+    else snprintf(l3, sizeof(l3), "KOSTET %d EUR", staffCostFor(idx));
+    showMsg(l1, kStaffInfo[idx], l3, "KREUZ=EINSTELLEN DREIECK=WEITER",
+            170, 230, 255, 3.0f, false);
+}
+static void showSelectionInfo() {
+    if (upgSel < 4) showUpgradeInfo();
+    else showStaffInfoFor(upgSel - 4);
+}
+static bool buyStaff(int idx, bool announce) {
+    if (idx < 0 || idx > 3) return false;
+    if (staffLv[idx] >= 3) {
+        if (announce) {
+            char l1[44];
+            snprintf(l1, sizeof(l1), "%s MAX LV3", kStaffName[idx]);
+            showMsg(l1, "", "", "", 255, 200, 80, 2.5f, false);
+        }
+        audioTone(2);
+        return false;
+    }
+    int cost = staffCostFor(idx);
+    spendMoney(cost, "PERSONAL");
+    staffLv[idx]++;
+    if (announce) {
+        char l2[44];
+        snprintf(l2, sizeof(l2), "%s JETZT LV %d", kStaffName[idx], staffLv[idx]);
+        showMsg("PERSONAL EINGESTELLT", l2, kStaffInfo[idx], "",
+                120, 255, 140, 3.0f, false);
+    }
+    printf("staff hired role=%d name=%s lv=%d cost=%d geld=%d passive_raw=%.1f\n",
+           idx, kStaffName[idx], staffLv[idx], cost, geld,
+           (double)staffPassiveRawLive());
+    fflush(stdout);
+    luaEvent("staff_hired", idx, staffLv[idx]);
+    sfxPlay(7); // Erfolgs-Klang zur Einstellung
+    checkMilestones();
+    return true;
+}
+// Laufende Personal-Automatik je Bildfolge (pausiert mit Modal/Pause):
+// Passiv-Geld je Minute (Meilenstein-skaliert), Essen-Nachschub, Muell-
+// und Ruf-Takte der Putzkraft, Papier-Automatik des Sachbearbeiters.
+static void updateIncrementalSystems(float dt) {
+    float raw = staffPassiveRawLive();
+    if (raw > 0.0f) {
+        staffPassiveAcc += raw * milestoneMult() * dt / 60.0f;
+        int credited = 0;
+        while (staffPassiveAcc >= 1.0f) {
+            int a = (int)staffPassiveAcc;
+            staffPassiveAcc -= (float)a;
+            creditGeldNow(a);
+            credited += a;
+        }
+        if (credited > 0) {
+            printf("staff passive tick amount=%d rate=%.1f geld=%d\n",
+                   credited, (double)staffPassivePerMinEff(), geld);
+            fflush(stdout);
+        }
+    }
+    if (staffLv[0] > 0) {
+        staffKuecheT += dt;
+        float iv = cfgKuecheSek[staffLv[0] - 1];
+        while (staffKuecheT >= iv) {
+            staffKuecheT -= iv;
+            if (stockEssen < 6) {
+                stockEssen++;
+                printf("staff kueche topup lv=%d stock_e=%d\n",
+                       staffLv[0], stockEssen);
+            }
+        }
+    }
+    if (staffLv[1] > 0) {
+        staffPutzCleanT += dt;
+        float ivc = cfgPutzCleanSek[staffLv[1] - 1];
+        while (staffPutzCleanT >= ivc) {
+            staffPutzCleanT -= ivc;
+            bool cleaned = false;
+            for (int i = 0; i < 6; i++) {
+                if (!wasteActive[i]) continue;
+                wasteActive[i] = false;
+                cleaned = true;
+                break;
+            }
+            if (cleaned) {
+                wasteCount = 0;
+                for (int i = 0; i < 6; i++) if (wasteActive[i]) wasteCount++;
+                printf("staff putz cleaned remaining=%d lv=%d\n",
+                       wasteCount, staffLv[1]);
+                fflush(stdout);
+            }
+        }
+        staffPutzRufT += dt;
+        while (staffPutzRufT >= cfgPutzRufSek) {
+            staffPutzRufT -= cfgPutzRufSek;
+            if (ruf < 95) {
+                ruf = clampRufVal(ruf + 1);
+                printf("staff putz ruf tick ruf=%d lv=%d\n", ruf, staffLv[1]);
+                fflush(stdout);
+            }
+        }
+    }
+    if (staffLv[3] > 0) {
+        staffSachT += dt;
+        float ivs = cfgSachSek[staffLv[3] - 1];
+        while (staffSachT >= ivs) {
+            staffSachT -= ivs;
+            int doneIdx = -1;
+            for (int i = 0; i < numNpcs; i++) {
+                if (npcs[i].kind != NPC_RESIDENT || !npcs[i].joined) continue;
+                if (npcs[i].paperStatus == PAPER_DONE) continue;
+                doneIdx = i;
+                break;
+            }
+            if (doneIdx >= 0) {
+                completePaper(doneIdx, false);
+                printf("staff sach paper resident=%s lv=%d geld=%d\n",
+                       npcs[doneIdx].name, staffLv[3], geld);
+                fflush(stdout);
+            }
+        }
+    }
+    checkMilestones();
+}
+// Boot-Selbsttest (Rechenwerte + Checkpoint-Rundlauf, kein Spielstand):
+// passive Raten, Multiplikator-Mathematik, Meilenstein-Bedingungen und
+// ein hartes Speichern/Laden der neuen Felder.
+static void runIncrementalSelfTest() {
+    int scratch[4] = {3, 2, 3, 3};
+    float raw = staffPassiveRawFor(scratch, 70);
+    float eff = raw * milestoneMultForCount(3);
+    IncrCtx ctx;
+    ctx.geldV = 3000; ctx.rufV = 85; ctx.earned = 100;
+    ctx.stations = 3; ctx.deliveries = 2; ctx.taxWeeks = 2; ctx.careHired = 0;
+    ctx.staff[0] = 1; ctx.staff[1] = 1; ctx.staff[2] = 1; ctx.staff[3] = 1;
+    int condOk = 1;
+    for (int i = 0; i < 9; i++) if (!milestoneCondition(i, &ctx)) condOk = 0;
+    if (milestoneCondition(9, &ctx)) condOk = 0;
+    int origStaff[4];
+    for (int i = 0; i < 4; i++) origStaff[i] = staffLv[i];
+    unsigned int origMask = milestoneMask;
+    int origEarned = incrEarned, origStations = incrStations;
+    int origDeliveries = incrDeliveries, origWeeks = incrTaxWeeks;
+    staffLv[0] = 3; staffLv[1] = 2; staffLv[2] = 1; staffLv[3] = 3;
+    milestoneMask = 0x155u;
+    incrEarned = 1234; incrStations = 7; incrDeliveries = 5; incrTaxWeeks = 2;
+    saveCheckpoint();
+    staffLv[0] = staffLv[1] = staffLv[2] = staffLv[3] = 0;
+    milestoneMask = 0;
+    incrEarned = incrStations = incrDeliveries = incrTaxWeeks = 0;
+    loadCheckpoint();
+    int roundtrip = staffLv[0] == 3 && staffLv[1] == 2 && staffLv[2] == 1
+                 && staffLv[3] == 3 && milestoneMask == 0x155u
+                 && incrEarned == 1234 && incrStations == 7
+                 && incrDeliveries == 5 && incrTaxWeeks == 2 ? 1 : 0;
+    for (int i = 0; i < 4; i++) staffLv[i] = origStaff[i];
+    milestoneMask = origMask; incrEarned = origEarned;
+    incrStations = origStations; incrDeliveries = origDeliveries;
+    incrTaxWeeks = origWeeks;
+    saveCheckpoint();
+    printf("incremental_checks passive_raw=%.1f passive_eff=%.1f mult0=%.2f mult3=%.2f mult10=%.2f cond_ok=%d roundtrip=%d syn_lv3=%.2f mask_count=%d\n",
+           (double)raw, (double)eff,
+           (double)milestoneMultForCount(0), (double)milestoneMultForCount(3),
+           (double)milestoneMultForCount(10), condOk, roundtrip,
+           (double)synTimeFactorForLv(3),
+           milestoneCountForMask(0x155u));
+    printf("staff passive rates kueche3=%d putz2=%d sach3=%d sicherheit_prozent=%d costs=%d/%d/%d/%d\n",
+           cfgStaffRate[0][2], cfgStaffRate[1][1], cfgStaffRate[3][2],
+           cfgSicherheitProzent, staffCostBase[0], staffCostBase[1],
+           staffCostBase[2], staffCostBase[3]);
+    fflush(stdout);
 }
 // ---- Lebendige Welt: Verkehr auf der Hauptstrasse + Dorf-Fussgaenger --
 // 4 Autos (Nordspur westwaerts, Suedspur ostwaerts) mit Brems- und
@@ -6882,6 +7280,16 @@ static void updateGame(float dt, float elapsed) {
             printf("mainmenu open via=pause\n");
             fflush(stdout);
             return;
+        // Personal im Pause-Panel: DREIECK waehlt, KREUZ stellt ein.
+        } else if ((pressed & ((uint32)sk::PADR1 | (uint32)sk::PADL1)) != 0) {
+            pauseStaffSel = (pauseStaffSel + 1) % 4;
+            printf("pause staff select role=%d name=%s lv=%d cost=%d\n",
+                   pauseStaffSel, kStaffName[pauseStaffSel],
+                   staffLv[pauseStaffSel], staffCostFor(pauseStaffSel));
+            fflush(stdout);
+            audioTone(0);
+        } else if ((pressed & (uint32)sk::PADCROSS) != 0) {
+            buyStaff(pauseStaffSel, false);
         }
         if ((pressed & (uint32)sk::PADSTART) || (pressed & (uint32)sk::PADCIRCLE)) {
             pauseOpen = false;
@@ -6964,6 +7372,7 @@ static void updateGame(float dt, float elapsed) {
     // Weekly tax clock, paper work, care errors and slow income.
     updateTaxWeek(dt);
     if (!msgModal) updateTaxSystems(dt);
+    if (!msgModal) updateIncrementalSystems(dt);
     updateSynagogueEvent(dt, elapsed);
     updateCodebeutel(dt);
     updatePotatoAuto(dt);
@@ -7238,9 +7647,9 @@ static void updateGame(float dt, float elapsed) {
         } else if (berNah && (stressStatus > 0 || seminarActive)) {
             seminarInteract();
         } else if (atUpgSpot) {
-            upgSel = (upgSel + 1) % 4;
+            upgSel = (upgSel + 1) % 8;
             upgArmT = 5.0f;
-            showUpgradeInfo();
+            showSelectionInfo();
         } else if (nearKitchenSpot()) {
             if (peelerLv >= 5) {
                 showMsg("SCHALER MAX LV5", "", "", "", 255, 200, 80, 2.5f, false);
@@ -7740,7 +8149,8 @@ static void updateGame(float dt, float elapsed) {
         float ux = playerX - 0.8f, uy = playerY - 5.0f;
         float vx = playerX + 8.0f, vy = playerY + 4.5f;
         if (ux * ux + uy * uy < 7.8f || vx * vx + vy * vy < 7.8f) {
-            buyUpgrade(upgSel);
+            if (upgSel < 4) buyUpgrade(upgSel);
+            else buyStaff(upgSel - 4, true);
             crossUsed = true;
         }
     }
@@ -8026,6 +8436,16 @@ static void updateGame(float dt, float elapsed) {
     }
     else if (comicActive)
         strcpy(hintText, "CODEBEUTEL - KURZ WARTEN");
+    else if (upgArmT > 0.0f && atUpgSpot) {
+        char hb[56];
+        if (upgSel < 4)
+            snprintf(hb, sizeof(hb), "KREUZ: %s %dEUR KAUFEN",
+                     kUpgName[upgSel], upgCost[upgSel]);
+        else
+            snprintf(hb, sizeof(hb), "KREUZ: %s %dEUR EINSTELLEN",
+                     kStaffName[upgSel - 4], staffCostFor(upgSel - 4));
+        strcpy(hintText, hb);
+    }
     else if (peelerArmT > 0.0f && nearKitchenSpot())
         strcpy(hintText, "KREUZ: SCHALER KAUFEN");
     else if (potatoActive && nearKitchenSpot()) {
@@ -8160,6 +8580,8 @@ static void updateGame(float dt, float elapsed) {
                  tgtName, tgtDist, dirs[tgtDir]);
         strcpy(hintText, hb);
     }
+    else if (atUpgSpot)
+        strcpy(hintText, "DREIECK: PERSONAL+UPGRADE WAHLEN");
     else if (storyChapter < 6) {
         char hb[56];
         snprintf(hb, sizeof(hb), "STORY K%d %s: %s",
@@ -10591,8 +11013,8 @@ static void drawHud(qword_t **q) {
     // Umsatz, alle Missionen und Upgrades, Steuerung, Spielzeit.
     // Gleiche Glas-Karte und Schrift wie das HUD.
     if (pauseOpen && gameState == GS_PLAY && !msgModal) { // Modal gewinnt immer
-        float pw2 = 470.0f, ph2 = 412.0f;
-        float px2 = 320.0f - pw2 * 0.5f, py2 = 18.0f;
+        float pw2 = 470.0f, ph2 = 434.0f;
+        float px2 = 320.0f - pw2 * 0.5f, py2 = 10.0f;
         emitGlassPanel(q, px2, py2, pw2, ph2, 255, 210, 90);
         float oy = py2 + 12.0f;
         drawUiText(q, px2 + 16.0f, oy, "PAUSE - UEBERSICHT", 255, 210, 90, 1.5f);
@@ -10619,12 +11041,23 @@ static void drawHud(qword_t **q) {
                           missionDone[mi] ? 120 : 200,
                           missionDone[mi] ? 255 : 200,
                           missionDone[mi] ? 140 : 200, pw2 - 40.0f, 1.0f);
-            oy += 15.0f;
+            oy += 13.0f;
         }
         snprintf(tbuf, sizeof(tbuf), "Upgrades: Betten %d . Tempo %d . Bot %d . Qual %d . Schaler %d/5",
                  upBettenLv, upTempoLv, upBotLv, upQualLv, peelerLv);
         drawUiTextFit(q, px2 + 16.0f, oy, tbuf, 170, 230, 255, pw2 - 32.0f, 1.0f);
         oy += 20.0f;
+        snprintf(tbuf, sizeof(tbuf), "Personal K%d P%d S%d A%d [%s]",
+                 staffLv[0], staffLv[1], staffLv[2], staffLv[3],
+                 kStaffName[pauseStaffSel]);
+        drawUiTextFit(q, px2 + 16.0f, oy, tbuf, 255, 200, 120, pw2 - 32.0f, 1.0f);
+        oy += 18.0f;
+        snprintf(tbuf, sizeof(tbuf), "Passiv +%d EUR/m . Meilensteine %d/10 x%.2f",
+                 (int)(staffPassivePerMinEff() + 0.5f),
+                 milestoneCountForMask(milestoneMask),
+                 (double)milestoneMult());
+        drawUiTextFit(q, px2 + 16.0f, oy, tbuf, 120, 255, 170, pw2 - 32.0f, 1.0f);
+        oy += 18.0f;
         snprintf(tbuf, sizeof(tbuf), "Inventar R%d E%d W%d S%d . Besen %s . Knoblauch %s",
                  stockReinigung, stockEssen, stockWerkzeug, stockSprit,
                  hasBroom ? "ja" : "nein", hasGarlic ? "ja" : "nein");
@@ -10663,7 +11096,7 @@ static void drawHud(qword_t **q) {
                       180, 245, 250, pw2 - 32.0f, 1.0f);
         oy += 18.0f;
         int gsec = (int)gameClock;
-        snprintf(tbuf, sizeof(tbuf), "Spielzeit %d:%02d . SELECT=Waffe . Start/Kreis=Schliessen",
+        snprintf(tbuf, sizeof(tbuf), "Spielzeit %d:%02d . Personal: Dreieck/Kreuz . SELECT=Waffe",
                  gsec / 60, gsec % 60);
         drawUiTextFit(q, px2 + 16.0f, oy, tbuf, 170, 230, 190, pw2 - 32.0f, 1.0f);
     }

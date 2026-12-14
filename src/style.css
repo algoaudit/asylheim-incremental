@@ -1,3 +1,46 @@
+@font-face {
+  font-family: "Red Hat Display";
+  src: url("./fonts/RedHatDisplay-Regular.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Red Hat Display";
+  src: url("./fonts/RedHatDisplay-SemiBold.woff2") format("woff2");
+  font-weight: 600;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Red Hat Display";
+  src: url("./fonts/RedHatDisplay-Bold.woff2") format("woff2");
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Red Hat Display";
+  src: url("./fonts/RedHatDisplay-Black.woff2") format("woff2");
+  font-weight: 900;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Red Hat Text";
+  src: url("./fonts/RedHatText-Regular.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Red Hat Text";
+  src: url("./fonts/RedHatText-Bold.woff2") format("woff2");
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+
 :root {
   --ink: #f3f0e6;
   --muted: #c9c6b8;
@@ -24,7 +67,7 @@ html, body {
   overflow: hidden;
   background: #20211f;
   color: var(--ink);
-  font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+  font-family: "Red Hat Text", system-ui, -apple-system, "Segoe UI", sans-serif;
   touch-action: none;
   -webkit-user-select: none;
   user-select: none;
@@ -32,7 +75,7 @@ html, body {
 }
 
 .glass, .titleblock, .chip, #objective, .toast, #taxPanel, #skillPanel,
-#helpPanel, #shop button, #eventCard, #taxCard {
+#helpPanel, #milestonePanel, #shop button, #eventCard, #taxCard {
   background: var(--glass-bg);
   -webkit-backdrop-filter: blur(8px) saturate(1.25);
   backdrop-filter: blur(8px) saturate(1.25);
@@ -55,6 +98,94 @@ button:focus-visible, .chip:focus-visible {
   display: block;
   width: 100%;
   height: 100%;
+}
+
+/* Hauptmenü (Red Hat Display/Text, lokale Schriften in ./fonts) */
+#mainMenu {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(6, 8, 14, 0.74);
+  padding: 16px;
+}
+#mainMenu[hidden] { display: none; }
+.menuPanel {
+  width: min(520px, 94vw);
+  max-height: 92vh;
+  overflow: auto;
+  background: rgba(13, 17, 26, 0.9);
+  border: 1px solid rgba(255, 210, 90, 0.65);
+  border-radius: 18px;
+  box-shadow: 0 18px 50px rgba(0, 0, 0, 0.55);
+  padding: 26px 28px 18px;
+  text-align: center;
+  backdrop-filter: blur(10px) saturate(1.2);
+  -webkit-backdrop-filter: blur(10px) saturate(1.2);
+}
+.menuBar {
+  height: 5px;
+  border-radius: 3px;
+  background: #cd2d32;
+  margin: -8px -8px 16px;
+}
+.menuTitle {
+  font-family: "Red Hat Display", "Red Hat Text", sans-serif;
+  font-weight: 900;
+  font-size: clamp(26px, 6vw, 40px);
+  line-height: 1.05;
+  color: #ffd25a;
+  margin: 0 0 6px;
+  letter-spacing: 0.02em;
+}
+.menuSub { color: #9fd8e8; margin: 0 0 20px; font-size: 14px; }
+.menuList { display: grid; gap: 8px; }
+.menuList button,
+.menuPage > button {
+  font-family: "Red Hat Display", "Red Hat Text", sans-serif;
+  font-weight: 700;
+  font-size: 16px;
+  letter-spacing: 0.04em;
+  padding: 11px 14px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 210, 90, 0.35);
+  background: rgba(255, 210, 90, 0.08);
+  color: #f3ead2;
+  cursor: pointer;
+}
+.menuList button:hover:not(:disabled),
+.menuList button:focus-visible,
+.menuPage > button:hover,
+.menuPage > button:focus-visible {
+  background: rgba(255, 210, 90, 0.22);
+  color: #ffe9a8;
+}
+.menuList button:disabled { opacity: 0.45; cursor: default; }
+.menuPage h2 {
+  font-family: "Red Hat Display", "Red Hat Text", sans-serif;
+  color: #ffd25a;
+  margin: 4px 0 14px;
+}
+.menuPage p { color: #dfe4ea; font-size: 14px; line-height: 1.45; }
+.menuRow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  justify-content: space-between;
+  padding: 8px 2px;
+  color: #eef1f4;
+  font-size: 14px;
+  text-align: left;
+}
+.menuRow input[type="range"] { flex: 1; accent-color: #ffd25a; }
+.menuRow output { min-width: 74px; text-align: right; color: #ffd25a; font-weight: 700; }
+.menuRow input[type="checkbox"] { width: 20px; height: 20px; accent-color: #ffd25a; }
+.menuFoot { margin: 16px 0 0; font-size: 11px; color: #8b94a3; }
+#topbar h1 {
+  font-family: "Red Hat Display", "Red Hat Text", sans-serif;
+  font-weight: 900;
 }
 
 #topbar {
@@ -562,6 +693,21 @@ button:focus-visible, .chip:focus-visible {
   cursor: pointer;
 }
 
+#milestonePanel {
+  position: fixed;
+  z-index: 20;
+  left: 10px;
+  top: calc(134px + 44vh + env(safe-area-inset-top));
+  width: min(322px, calc(100vw - 20px));
+  max-height: 34vh;
+  overflow-y: auto;
+  border-top: 4px solid var(--amber);
+  padding: 8px 10px 9px;
+  font-size: 12px;
+  scrollbar-width: thin;
+}
+#milestoneHead { color: var(--amber2); font-weight: 800; font-size: 12px; }
+#milestoneRows .taxrow.milestoneDone span:first-child { color: var(--green); }
 #skillPanel {
   position: fixed;
   z-index: 20;
@@ -575,16 +721,17 @@ button:focus-visible, .chip:focus-visible {
   font-size: 12px;
   scrollbar-width: thin;
 }
-#skillPanel .skillhead, #helpPanel .skillhead {
+#skillPanel .skillhead, #helpPanel .skillhead, #milestonePanel .skillhead {
   display: flex;
   align-items: center;
   gap: 6px;
   font-size: 13px;
   margin-bottom: 4px;
 }
-#skillPanel .skillhead .panelToggle, #helpPanel .skillhead .panelToggle { margin-left: auto; }
+#skillPanel .skillhead .panelToggle, #helpPanel .skillhead .panelToggle, #milestonePanel .skillhead .panelToggle { margin-left: auto; }
 #skillHeadPoints { color: var(--amber2); font-weight: 800; font-size: 12px; }
 #skillPanel.collapsed #skillRows { display: none; }
+#milestonePanel.collapsed #milestoneRows { display: none; }
 #skillRows .skillhead { color: var(--muted); font-weight: 700; margin-bottom: 2px; }
 #skillRows h3 { font-size: 12px; margin: 8px 0 4px; color: var(--amber2); }
 #skillRows button.skill {
@@ -671,6 +818,7 @@ button:focus-visible, .chip:focus-visible {
   #taxPanel { width: min(252px, 52vw); font-size: 11px; top: calc(106px + env(safe-area-inset-top)); }
   #taxCard { bottom: calc(182px + env(safe-area-inset-bottom)); }
   #skillPanel { width: min(230px, 48vw); font-size: 11px; top: calc(106px + env(safe-area-inset-top)); }
+  #milestonePanel { width: min(230px, 48vw); font-size: 11px; top: calc(114px + 44vh + env(safe-area-inset-top)); }
   #helpPanel { width: min(230px, 48vw); bottom: calc(208px + env(safe-area-inset-bottom)); }
   #shopToggleBtn { bottom: calc(80px + env(safe-area-inset-bottom)); }
 }

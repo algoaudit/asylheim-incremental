@@ -91,6 +91,40 @@ CFG = {
   roulette_einsatz1 = 5,
   roulette_einsatz2 = 10,
   roulette_einsatz3 = 20,
+  -- Incremental-Kern: 4 Personalrollen (je Stufe, Lv 0..3) und 10
+  -- Heim-Meilensteine (je +5 % dauerhaftes Einkommen, max. x1.50).
+  -- Passive EUR/min je Stufe: Kueche 6/12/20, Putz 5/10/18,
+  -- Sach 12/25/45 (mit Ruf-Skala); Sicherheit gibt Zeit/Risiko statt EUR.
+  personal_kueche = 120,
+  personal_putz = 140,
+  personal_sicherheit = 180,
+  personal_sach = 220,
+  personal_kueche_eur1 = 6,
+  personal_kueche_eur2 = 12,
+  personal_kueche_eur3 = 20,
+  personal_putz_eur1 = 5,
+  personal_putz_eur2 = 10,
+  personal_putz_eur3 = 18,
+  personal_sach_eur1 = 12,
+  personal_sach_eur2 = 25,
+  personal_sach_eur3 = 45,
+  personal_kueche_sek1 = 20,
+  personal_kueche_sek2 = 14,
+  personal_kueche_sek3 = 10,
+  personal_putz_reinig_sek1 = 30,
+  personal_putz_reinig_sek2 = 25,
+  personal_putz_reinig_sek3 = 20,
+  personal_putz_ruf_sek = 45,
+  personal_sach_sek1 = 45,
+  personal_sach_sek2 = 30,
+  personal_sach_sek3 = 20,
+  personal_sicherheit_zeit_prozent = 40,
+  meilenstein_geld1 = 100,
+  meilenstein_geld4 = 500,
+  meilenstein_geld7 = 1500,
+  meilenstein_geld9 = 3000,
+  meilenstein_ruf = 85,
+  meilenstein_bonus_prozent = 5,
 
   -- Privates Vermoegen: Haus/Auto in Hesepe, Ueberfall, Folgestoerung
   -- mit Entzug und Rehab-Seminare. Alle Preise, Chancen und Dauern
@@ -272,6 +306,10 @@ function on_event(name, a, b)
     spiel_log("Lua: Beschmutzung an der Dusche weg, Geld " .. tostring(b))
   elseif name == "roulette_timeout" then
     spiel_log("Lua: Roulette-Tisch abgebaut (Raum " .. tostring(a) .. ")")
+  elseif name == "staff_hired" then
+    spiel_log("Lua: Personal Nr. " .. tostring(a) .. " jetzt Stufe " .. tostring(b))
+  elseif name == "milestone" then
+    spiel_log("Lua: Meilenstein Nr. " .. tostring(a) .. " freigeschaltet (" .. tostring(b) .. "/10, +5% dauerhaft)")
   elseif name == "pause_open" then
     spiel_log("Lua: Pause-Uebersicht offen, Rang " .. tostring(a) .. ", Umsatz " .. tostring(b))
   elseif name == "priv_house_buy" then

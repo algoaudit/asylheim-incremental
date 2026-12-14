@@ -643,3 +643,14 @@ frei ist. Erledigtes wird nie ein zweites Mal gestartet.
 - **50-FPS-Hyper-Turbo für Halle & dichtes Hesepe (1198 Boxen / 216 Meshes):**
   - Echter COP0-Echtzeit-Taktbudget-Wächter (`147.456 Ticks/ms`) für Boxen und 3D-Meshes (weiche LOD-Umschaltung ab 4,2 / 8,2 / 10,2 / 11,8 ms), enger Hallentür-Portalkegel gegen okkludierte Dorf-Häuser, automatische 12–24-Tri-Architektur-/Baum-/Auto-/Figur-Proxies in der Ferne, Project-Once-Fast-Path in `emitCpuBox`, divisionsfreies `gsZFromInvZ` & `fogFactor`, keine Integer-Divisionen mehr in `pushTriViewTex` sowie direkte REGLIST-GIF-Pakete für Texturen.
 - **Verifikation:** 0 Warnungen in `main_ps2.cpp`, `VERIFY_PASS` (`ms_tot = 13,25–13,35 ms`, `max_ms = 13,28–14,02 ms` auf echter ISO mit aktivem `mixer=8ch` & Hauptmenü, `dropped=0`, `pkdrop=0`), Boot-ELF hashgleich (`aca465d9…`), CHD (27,5 %) & ZIP frisch.
+
+### 14.12.2026 (22:07 UTC) — Incremental-Personal-Automatisierung, Passiv-EUR/min & 10 Meilenstein-Multiplikatoren (PS2 + Web)
+- **4 spezialisierte Personal-Rollen (PS2 + Web, je Stufe 0–3, in `scripts.lua` konfigurierbar):**
+  - **Küchenhilfe** (120 EUR/Stufe): füllt Essen automatisch nach + `+6/+12/+20 EUR/min`.
+  - **Putzkraft** (140 EUR/Stufe): räumt Müll/WC-Duschen automatisch, stabilisiert Ruf + `+5/+10/+18 EUR/min`.
+  - **Sicherheitskraft** (180 EUR/Stufe): +40 % Zeitpuffer bei Synagogen-Alarmen & geringeres Risiko.
+  - **Sachbearbeiter** (220 EUR/Stufe): bearbeitet Papierarbeit automatisch + `+12/+25/+45 EUR/min` (mit Ruf-Faktor).
+  - Einstellung auf PS2 an Anmeldung/Werkbank (`DREIECK`/`KREUZ`) sowie im Pause-Menü (`R1`/`L1` wählt Rolle, `KREUZ` stellt ein; `DREIECK` im Pause-Menü bleibt sauber für Hauptmenü).
+- **10 dauerhafte Heim-Meilensteine (je +5 %, max. ×1,50 Einkommens-Multiplikator):**
+  - Automatische Freischaltung mit Toast & Upgrade-Ton (`sfxPlay(7)`), vollständige Persistenz im PS2-Checkpoint & Web-`localStorage` (inkl. Passiv-Chip, Shop-Buttons & Meilenstein-Panel).
+- **Verifikation:** 0 Warnungen in `main_ps2.cpp`, `VERIFY_PASS` (**13,26–16,46 ms** inkl. Außenfahrt Hesepe & aktivem Audio `ready=1`, `max_ms <= 19,34 ms`, **50 FPS gelockt**, `dropped=0`, `pkdrop=0`), Boot-ELF hashgleich (`460f03b8…`), CHD (26,8 %) & ZIP frisch, Web `node --check` OK.

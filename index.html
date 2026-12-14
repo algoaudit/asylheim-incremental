@@ -31,6 +31,7 @@
       <span class="chip" id="resTax">Steuer 4:00 (W1)</span>
       <span class="chip" id="resRuf">Ruf 70</span>
       <span class="chip" id="resSkill">Skill 0</span>
+      <span class="chip" id="resPassive">Passiv +0 €/min</span>
       <button class="chip tool" id="soundBtn" type="button" aria-pressed="true">Ton an</button>
       <button class="chip reset" id="resetBtn" type="button">Neustart</button>
     </div>
@@ -91,6 +92,11 @@
     </div>
   </section>
 
+  <section id="milestonePanel" class="collapsed" aria-label="Heim-Meilensteine">
+    <div class="skillhead"><b>Heim-Meilensteine</b><span id="milestoneHead"></span><button id="milestoneToggleBtn" class="panelToggle" type="button" aria-expanded="false" aria-label="Meilenstein-Panel ein- oder ausklappen">+</button></div>
+    <div id="milestoneRows"></div>
+  </section>
+
   <button id="shopToggleBtn" type="button" aria-expanded="true">Shop –</button>
   <nav id="shop" aria-label="Upgrades"></nav>
   <div id="floaterLayer" aria-hidden="true"></div>
@@ -104,6 +110,45 @@
       <small id="interactHint">E / Tippen</small>
     </button>
   </div>
+
+  <section id="mainMenu" aria-label="Hauptmenü">
+    <div class="menuPanel">
+      <div class="menuBar"></div>
+      <h1 class="menuTitle">Exkremente im Asylheim</h1>
+      <p class="menuSub">Bramsche-Hesepe · Steuerwoche · Dorfleben</p>
+      <nav id="menuMain" class="menuList" aria-label="Hauptmenü">
+        <button type="button" data-menu="new">Neues Spiel</button>
+        <button type="button" data-menu="continue" id="menuContinue">Weiter</button>
+        <button type="button" data-menu="options">Optionen</button>
+        <button type="button" data-menu="delete">Spielstand löschen</button>
+        <button type="button" data-menu="help">Steuerung</button>
+        <button type="button" data-menu="end">Beenden</button>
+      </nav>
+      <div id="menuOptions" class="menuPage" hidden>
+        <h2>Optionen</h2>
+        <label class="menuRow"><span>Musiklautstärke</span><input id="optMusic" type="range" min="0" max="100" step="10" value="100"><output id="optMusicVal">100%</output></label>
+        <label class="menuRow"><span>Effektlautstärke</span><input id="optSfx" type="range" min="0" max="100" step="10" value="100"><output id="optSfxVal">100%</output></label>
+        <label class="menuRow"><span>Stimmen (Vorlesen)</span><input id="optVoice" type="checkbox"><output id="optVoiceVal">Aus</output></label>
+        <label class="menuRow"><span>Kamera</span><input id="optCamera" type="checkbox"><output id="optCameraVal">1. Person</output></label>
+        <button type="button" id="menuOptBack">Zurück</button>
+      </div>
+      <div id="menuHelp" class="menuPage" hidden>
+        <h2>Steuerung</h2>
+        <p><b>Laufen:</b> WASD oder Pfeile · <b>Schauen:</b> Maus oder Finger ziehen</p>
+        <p><b>Aktion:</b> E oder großer Knopf rechts · An Stationen halten</p>
+        <p><b>Kamera:</b> in den Optionen zwischen 1. und 3. Person wechseln</p>
+        <p><b>Hauptmenü:</b> Das Spiel hält im Menü an. Weiter setzt den Fortschritt fort.</p>
+        <button type="button" id="menuHelpBack">Zurück</button>
+      </div>
+      <div id="menuEnd" class="menuPage" hidden>
+        <h2>Danke fürs Spielen</h2>
+        <p><b>Exkremente im Asylheim</b></p>
+        <p>Zum Weiterspielen die Seite neu laden.</p>
+        <button type="button" id="menuEndBack">Hauptmenü</button>
+      </div>
+      <p class="menuFoot">Schrift: Red Hat Display/Text · Fortschritt bleibt im Browser gespeichert</p>
+    </div>
+  </section>
 
   <div id="loading">3D-Welt wird geladen …</div>
   <noscript>Bitte JavaScript aktivieren.</noscript>
