@@ -75,6 +75,7 @@ static const char kPhoneLine2[] = "Du Ich ruf später nochmal an, chüüüs!";
 #include <packet.h>
 #include <kernel.h>
 #include <graph.h>
+#include <timer.h> // cpu_ticks() (COP0 Count, halbe EE-Taktfrequenz)
 
 using namespace rw;
 // Note: no "using namespace sk" here. sk::Camera would clash with rw::Camera.
@@ -114,6 +115,7 @@ struct CpuBox {
     int texSide;   // echte Bildtextur der Seitenflaechen (-1 = keine)
     int hidden;    // 1 = nicht zeichnen (Off-Stage-Figuren, Waffen)
     int glow;      // 1 = Leuchtflaeche (Fenster/Lampen): bleibt nachts hell
+    float rad;     // Kugelradius aus den Halbmassen (einmalig gesetzt)
 };
 
 // Echte Bildtexturen, einmalig in den GS-VRAM geladen (128x128
@@ -210,6 +212,7 @@ static int appendCpuBox(const float *cen, const float *ax0, const float *ax1,
     b->texSide = -1;
     b->hidden = 0;
     b->glow = 0;
+    b->rad = sqrtf(hx * hx + hy * hy + hz * hz);
     lastCpuBoxIdx = numCpuBoxes;
     return numCpuBoxes++;
 }
@@ -2080,7 +2083,7 @@ static void makeCar(float cx, float cy, RGBA bodyCol) {
     int tr = 64 + (bodyCol.red >> 1), tg = 64 + (bodyCol.green >> 1),
         tb = 64 + (bodyCol.blue >> 1);
     // Mesh-Laenge (Y) auf die Strassenrichtung (X) gedreht: yaw 0.
-    addMeshInst(mm, cx, cy, 0.0f, 0.0f, 0.88f, 0.88f, 0.88f, tr, tg, tb, 125.0f);
+    addMeshInst(mm, cx, cy, 0.0f, 0.0f, 0.88f, 0.88f, 0.88f, tr, tg, tb, 100.0f);
     addCollisionBox(cx, cy, 3.7f, 1.9f);
 }
 static void villageShelf(float cx, float cy, RGBA frameCol, const RGBA *goods, int nGoods) {
@@ -2104,7 +2107,7 @@ static void buildVillageBuilding(const VillageBuilding *b) {
         float md = hm == MESH_HOUSE_A ? 5.66f : 4.18f;
         float hyaw = b->tuerNord ? 0.0f : 3.14159265f;
         int tr = 64 + (b->wr >> 1), tg = 64 + (b->wg >> 1), tb = 64 + (b->wb >> 1);
-        addMeshInst(hm, x, y, 0.0f, hyaw, w / mw, d / md, 0.82f, tr, tg, tb, 125.0f);
+        addMeshInst(hm, x, y, 0.0f, hyaw, w / mw, d / md, 0.82f, tr, tg, tb, 100.0f);
         addCollisionBox(x, y, w, d);
         return;
     }
@@ -2315,7 +2318,7 @@ static void buildVillage() {
                 int tm = (i % 2 == 0) ? MESH_TREE_OAK : MESH_TREE_PINE;
                 float ts = tm == MESH_TREE_OAK ? 0.85f : 0.80f;
                 int ttr = 64 + (leaf.red >> 1), ttg = 64 + (leaf.green >> 1), ttb = 64 + (leaf.blue >> 1);
-                addMeshInst(tm, tx, ty, 0.0f, (float)i * 0.9f, ts, ts, ts, ttr, ttg, ttb, 125.0f);
+                addMeshInst(tm, tx, ty, 0.0f, (float)i * 0.9f, ts, ts, ts, ttr, ttg, ttb, 100.0f);
                 addCollisionBox(tx, ty, 0.6f, 0.6f);
             }
         }
@@ -2327,7 +2330,7 @@ static void buildVillage() {
             for (int i = 0; i < 6; i++) {
                 float lx = lampXY[i][0], ly = lampXY[i][1], ld = lampXY[i][2];
                 float lyaw = ld < 0.0f ? 3.14159265f : 0.0f;
-                addMeshInst(MESH_STREET_LAMP, lx, ly, 0.0f, lyaw, 0.85f, 0.85f, 0.75f, 128, 128, 128, 75.0f);
+                addMeshInst(MESH_STREET_LAMP, lx, ly, 0.0f, lyaw, 0.85f, 0.85f, 0.75f, 128, 128, 128, 58.0f);
                 addGlowBox(lx, ly + ld * 0.30f, 3.05f, 0.34f, 0.24f, 0.16f, makeColor(255, 214, 130));
                 addCollisionBox(lx, ly, 0.35f, 0.35f);
             }
@@ -2339,27 +2342,27 @@ static void buildVillage() {
                 float bx2 = benchX[i];
                 for (int bi = 0; bi < 3; bi++)
                     addMeshInst(MESH_BENCH, bx2 - 0.75f + (float)bi * 0.75f, -28.75f, 0.0f, 0.0f,
-                                1.9f, 1.9f, 1.1f, 165, 140, 105, 75.0f);
+                                1.9f, 1.9f, 1.1f, 165, 140, 105, 58.0f);
                 addCollisionBox(bx2, -28.7f, 1.9f, 0.6f);
-                addMeshInst(MESH_TRASH_BIN, bx2 + 1.5f, -28.8f, 0.0f, 0.0f, 1.4f, 1.4f, 1.3f, 110, 135, 115, 75.0f);
+                addMeshInst(MESH_TRASH_BIN, bx2 + 1.5f, -28.8f, 0.0f, 0.0f, 1.4f, 1.4f, 1.3f, 110, 135, 115, 58.0f);
                 addCollisionBox(bx2 + 1.5f, -28.8f, 0.55f, 0.55f);
             }
         }
         // Hydrant + Stromkasten auf dem Nord-Gruenstreifen.
-        addMeshInst(MESH_HYDRANT, 6.5f, -28.85f, 0.0f, 0.4f, 1.6f, 1.6f, 1.15f, 200, 150, 145, 75.0f);
+        addMeshInst(MESH_HYDRANT, 6.5f, -28.85f, 0.0f, 0.4f, 1.6f, 1.6f, 1.15f, 200, 150, 145, 58.0f);
         addCollisionBox(6.5f, -28.85f, 0.5f, 0.5f);
-        addMeshInst(MESH_UTILITY_BOX, -24.0f, -28.85f, 0.0f, 0.0f, 1.2f, 1.2f, 1.0f, 185, 165, 110, 75.0f);
+        addMeshInst(MESH_UTILITY_BOX, -24.0f, -28.85f, 0.0f, 0.0f, 1.2f, 1.2f, 1.0f, 185, 165, 110, 58.0f);
         addCollisionBox(-24.0f, -28.85f, 0.55f, 0.45f);
         // Verkehrshelfer: Leitkegel am Torweg/Parkplatz, Schranke an der
         // Parkplatzeinfahrt, Stromkasten an der Tankstelle, Schild am Tor.
-        addMeshInst(MESH_CONE, -4.2f, -13.6f, 0.0f, 0.0f, 1.3f, 1.3f, 1.3f, 215, 140, 105, 75.0f);
-        addMeshInst(MESH_CONE, 3.9f, -13.9f, 0.0f, 0.7f, 1.3f, 1.3f, 1.3f, 215, 140, 105, 75.0f);
-        addMeshInst(MESH_CONE, -14.2f, -8.6f, 0.0f, 1.4f, 1.3f, 1.3f, 1.3f, 215, 140, 105, 75.0f);
-        addMeshInst(MESH_BARRIER, -14.6f, -10.5f, 0.0f, 0.0f, 1.1f, 1.1f, 1.1f, 195, 160, 130, 75.0f);
+        addMeshInst(MESH_CONE, -4.2f, -13.6f, 0.0f, 0.0f, 1.3f, 1.3f, 1.3f, 215, 140, 105, 58.0f);
+        addMeshInst(MESH_CONE, 3.9f, -13.9f, 0.0f, 0.7f, 1.3f, 1.3f, 1.3f, 215, 140, 105, 58.0f);
+        addMeshInst(MESH_CONE, -14.2f, -8.6f, 0.0f, 1.4f, 1.3f, 1.3f, 1.3f, 215, 140, 105, 58.0f);
+        addMeshInst(MESH_BARRIER, -14.6f, -10.5f, 0.0f, 0.0f, 1.1f, 1.1f, 1.1f, 195, 160, 130, 58.0f);
         addCollisionBox(-14.6f, -10.5f, 0.5f, 2.2f);
-        addMeshInst(MESH_UTILITY_BOX, 15.2f, -24.3f, 0.0f, 0.3f, 1.4f, 1.4f, 1.0f, 155, 160, 155, 75.0f);
+        addMeshInst(MESH_UTILITY_BOX, 15.2f, -24.3f, 0.0f, 0.3f, 1.4f, 1.4f, 1.0f, 155, 160, 155, 58.0f);
         addCollisionBox(15.2f, -24.3f, 1.3f, 1.1f);
-        addMeshInst(MESH_STREET_SIGN, 2.9f, -14.1f, 0.0f, -1.5708f, 1.0f, 1.0f, 0.85f, 150, 160, 170, 75.0f);
+        addMeshInst(MESH_STREET_SIGN, 2.9f, -14.1f, 0.0f, -1.5708f, 1.0f, 1.0f, 0.85f, 150, 160, 170, 58.0f);
         addCollisionBox(2.9f, -14.1f, 0.4f, 0.4f);
     }
     printf("village built buildings=%d enterable=4 houses=6\n", kNumVillageBuildings);
@@ -2668,7 +2671,7 @@ static void buildRoom() {
             int tm = (i % 2 == 0) ? MESH_TREE_PINE : MESH_TREE_OAK;
             float ts = tm == MESH_TREE_OAK ? 0.85f : 0.80f;
             int ttr = 64 + (leaf.red >> 1), ttg = 64 + (leaf.green >> 1), ttb = 64 + (leaf.blue >> 1);
-            addMeshInst(tm, tx, ty, 0.0f, (float)i * 0.8f, ts, ts, ts, ttr, ttg, ttb, 125.0f);
+            addMeshInst(tm, tx, ty, 0.0f, (float)i * 0.8f, ts, ts, ts, ttr, ttg, ttb, 100.0f);
         }
     }
 
@@ -2721,7 +2724,7 @@ static void buildRoom() {
             for (int i = 0; i < 4; i++) {
                 float lx3 = lampXY[i][0];
                 float lyaw = lx3 < 0.0f ? -1.5708f : 1.5708f;
-                addMeshInst(MESH_STREET_LAMP, lx3, lampXY[i][1], 0.0f, lyaw, 0.85f, 0.85f, 0.70f, 128, 128, 128, 75.0f);
+                addMeshInst(MESH_STREET_LAMP, lx3, lampXY[i][1], 0.0f, lyaw, 0.85f, 0.85f, 0.70f, 128, 128, 128, 58.0f);
                 float ax3 = lx3 < 0.0f ? lx3 + 0.30f : lx3 - 0.30f;
                 addGlowBox(ax3, lampXY[i][1], 2.95f, 0.34f, 0.34f, 0.16f, makeColor(255, 214, 130));
             }
@@ -2735,7 +2738,7 @@ static void buildRoom() {
         makeCar(-16.5f, -12.0f, makeColor(142, 104, 84));
         // Fahrbarer Heim-Bulli startklar suedlich des Zauns + Schild daneben.
         bulliMeshIdx = addMeshInst(MESH_CAR_VAN, bulliX, bulliY, 0.0f, bulliYaw,
-                                   0.88f, 0.88f, 0.88f, 150, 175, 195, 125.0f);
+                                   0.88f, 0.88f, 0.88f, 150, 175, 195, 100.0f);
         {
             float cenB0[3] = {0, -10, -5};
             float axB0[3] = {1, 0, 0}, axB1[3] = {0, 1, 0}, axB2[3] = {0, 0, 1};
@@ -2758,12 +2761,12 @@ static void buildRoom() {
         addSignQuad(SIGN_PARKEN, -14.9f, -13.98f, 1.5f, 1.7f, 0.42f, -1.5708f);
         addSignQuad(SIGN_PARKEN, -14.9f, -13.82f, 1.5f, 1.7f, 0.42f, 1.5708f);
         // Buesche an der Eingangsfassade und zwei Tonnen am Vorplatz.
-        addMeshInst(MESH_BUSH, -7.5f, -8.9f, 0.0f, 0.3f, 1.7f, 1.0f, 0.9f, 110, 140, 105, 75.0f);
-        addMeshInst(MESH_BUSH, -4.2f, -8.9f, 0.0f, 1.1f, 1.7f, 1.0f, 0.9f, 110, 140, 105, 75.0f);
-        addMeshInst(MESH_BUSH, 4.2f, -8.9f, 0.0f, 2.0f, 1.7f, 1.0f, 0.9f, 110, 140, 105, 75.0f);
-        addMeshInst(MESH_BUSH, 7.5f, -8.9f, 0.0f, 2.8f, 1.7f, 1.0f, 0.9f, 110, 140, 105, 75.0f);
-        addMeshInst(MESH_TRASH_BIN, -2.9f, -9.3f, 0.0f, 0.0f, 1.5f, 1.5f, 1.4f, 120, 135, 120, 75.0f);
-        addMeshInst(MESH_TRASH_BIN, 2.9f, -9.3f, 0.0f, 0.5f, 1.5f, 1.5f, 1.4f, 120, 135, 120, 75.0f);
+        addMeshInst(MESH_BUSH, -7.5f, -8.9f, 0.0f, 0.3f, 1.7f, 1.0f, 0.9f, 110, 140, 105, 58.0f);
+        addMeshInst(MESH_BUSH, -4.2f, -8.9f, 0.0f, 1.1f, 1.7f, 1.0f, 0.9f, 110, 140, 105, 58.0f);
+        addMeshInst(MESH_BUSH, 4.2f, -8.9f, 0.0f, 2.0f, 1.7f, 1.0f, 0.9f, 110, 140, 105, 58.0f);
+        addMeshInst(MESH_BUSH, 7.5f, -8.9f, 0.0f, 2.8f, 1.7f, 1.0f, 0.9f, 110, 140, 105, 58.0f);
+        addMeshInst(MESH_TRASH_BIN, -2.9f, -9.3f, 0.0f, 0.0f, 1.5f, 1.5f, 1.4f, 120, 135, 120, 58.0f);
+        addMeshInst(MESH_TRASH_BIN, 2.9f, -9.3f, 0.0f, 0.5f, 1.5f, 1.5f, 1.4f, 120, 135, 120, 58.0f);
         // Spielplatz (Ost): Sandflaeche, Plattform mit Dach, Schaukel,
         // Karussell als flache Scheibe (Formen sind Annaahmen).
         addBoxP(20, -3, -0.12f, 9, 7, 0.08f, makeColor(208, 188, 142), 1, makeColor(190, 170, 124));
@@ -2813,12 +2816,12 @@ static void buildRoom() {
             for (int i = 0; i < 6; i++) {
                 int tm = (i % 2 == 0) ? MESH_TREE_OAK : MESH_TREE_PINE;
                 float ts = tm == MESH_TREE_OAK ? 0.9f : 0.85f;
-                addMeshInst(tm, treeXY[i][0], treeXY[i][1], 0.0f, (float)i * 1.1f, ts, ts, ts, 105, 135, 100, 125.0f);
+                addMeshInst(tm, treeXY[i][0], treeXY[i][1], 0.0f, (float)i * 1.1f, ts, ts, ts, 105, 135, 100, 100.0f);
             }
-            addMeshInst(MESH_ROCK, -18.0f, -12.5f, 0.0f, 0.5f, 1.3f, 1.3f, 1.1f, 160, 160, 155, 75.0f);
-            addMeshInst(MESH_ROCK, 17.0f, -13.0f, 0.0f, 1.6f, 1.1f, 1.1f, 0.9f, 155, 155, 150, 75.0f);
-            addMeshInst(MESH_ROCK, 24.0f, 2.0f, 0.0f, 2.4f, 1.5f, 1.5f, 1.2f, 165, 165, 160, 75.0f);
-            addMeshInst(MESH_ROCK, -28.0f, -6.0f, 0.0f, 0.9f, 1.2f, 1.2f, 1.0f, 158, 158, 152, 75.0f);
+            addMeshInst(MESH_ROCK, -18.0f, -12.5f, 0.0f, 0.5f, 1.3f, 1.3f, 1.1f, 160, 160, 155, 58.0f);
+            addMeshInst(MESH_ROCK, 17.0f, -13.0f, 0.0f, 1.6f, 1.1f, 1.1f, 0.9f, 155, 155, 150, 58.0f);
+            addMeshInst(MESH_ROCK, 24.0f, 2.0f, 0.0f, 2.4f, 1.5f, 1.5f, 1.2f, 165, 165, 160, 58.0f);
+            addMeshInst(MESH_ROCK, -28.0f, -6.0f, 0.0f, 0.9f, 1.2f, 1.2f, 1.0f, 158, 158, 152, 58.0f);
         }
     }
 
@@ -2968,6 +2971,7 @@ static void poseWeaponBox(int idx, float x, float y, float z, float yaw,
     b->ax1[0] = -s; b->ax1[1] = c;  b->ax1[2] = 0.0f;
     b->ax2[0] = 0.0f; b->ax2[1] = 0.0f; b->ax2[2] = 1.0f;
     b->hx = hx; b->hy = hy; b->hz = hz;
+    b->rad = sqrtf(hx * hx + hy * hy + hz * hz);
 }
 
 // Sichtlinie frei? Segment gegen jede Wand-Kollision (Slab-Test). Ein
@@ -3956,7 +3960,7 @@ static void initTrafficWalkers() {
             int ttr = 64 + (carDef[i].r >> 1), ttg = 64 + (carDef[i].g >> 1), ttb = 64 + (carDef[i].b >> 1);
             c->meshIdx = addMeshInst(carMeshId[i % 4], c->x, c->y, 0.0f,
                                      carDef[i].dir > 0 ? 0.0f : 3.14159265f,
-                                     0.88f, 0.88f, 0.88f, ttr, ttg, ttb, 125.0f);
+                                     0.88f, 0.88f, 0.88f, ttr, ttg, ttb, 100.0f);
         }
         numTrafficCars++;
     }
@@ -5348,6 +5352,7 @@ static void updateGame(float dt, float elapsed) {
                 b->ax1[0] = rx; b->ax1[1] = ry; b->ax1[2] = 0.0f;
                 b->ax2[0] = 0.0f; b->ax2[1] = 0.0f; b->ax2[2] = 1.0f;
                 b->hx = 0.16f; b->hy = 0.16f; b->hz = 0.16f;
+                b->rad = 0.27712813f; // 0.16*sqrt(3), steht je Bild hier
                 if (!n->armed) b->col = makeColor(90, 90, 90);
                 else if (n->alert > 0.75f) b->col = makeColor(240, 50, 40);
                 else if (n->alert > 0.35f) b->col = makeColor(245, 190, 40);
@@ -5575,6 +5580,13 @@ static const int kGifPktCap = 196608;
 static qword_t gifPkt[196608] __attribute__((aligned(16)));
 static int pktDropped = 0;    // Pakete, die der Puffer je Bild fallen liess (Schutz)
 static int lastPktUsed = 0;   // Paketwoerter des letzten Bildes vor draw_finish
+static int triNext[12288];    // Verkettete Dreiecklisten je Textur-Bucket (renderFrame)
+
+// EE-Tick-Profiler (cpu_ticks, 147456 Ticks/ms): Summen je Phase
+// ueber das Druckfenster; Ausgabe im frame-Protokoll (IDLE).
+static unsigned int profAccBox = 0, profAccMesh = 0, profAccPkt = 0;
+static unsigned int profAccDma = 0, profAccTot = 0;
+static int profCnt = 0;
 
 static void toView(const float w[3], float v[3]) {
     float dx = w[0] - viewEye[0], dy = w[1] - viewEye[1], dz = w[2] - viewEye[2];
@@ -5595,57 +5607,108 @@ static float planeDist(int plane, const float p[3]) {
     }
 }
 
+// 6-Bit-Outcode je Ecke gegen die 6 Frustumebenen (Bit je Ebene in
+// Reihenfolge von planeDist): AND aller drei != 0 heisst sicher
+// draussen (Trivial-Reject), OR == 0 heisst sicher drin (Fast-Path
+// ohne Sutherland-Hodgman und ohne Kopien).
+static inline unsigned int viewOutcode(const float p[3]) {
+    unsigned int c = 0;
+    if (p[2] < kNearZ) c |= 1u;
+    if (p[0] > p[2] * 0.7711f) c |= 2u;
+    if (p[0] < -p[2] * 0.7711f) c |= 4u;
+    if (p[1] > p[2] * 0.5398f) c |= 8u;
+    if (p[1] < -p[2] * 0.5398f) c |= 16u;
+    if (p[2] > kFarZ) c |= 32u;
+    return c;
+}
+
+// Flaches Dreieck ohne Clipping und ohne Cull-Test (Aufrufer hat
+// Outcode 0 und die Rueckseite schon geprueft): Projektion mit einem
+// 1/vz je Ecke plus Nebel je Ecke in den CpuTri-Puffer.
+static void emitViewTriFlat(const float a[3], const float b[3], const float c[3],
+                            int r, int g, int bl) {
+    if (numCpuTris >= 12288) { droppedCpuTris++; return; }
+    CpuTri *t = &cpuTris[numCpuTris];
+    const float *vs[3] = {a, b, c};
+    float dep = 0;
+    for (int k = 0; k < 3; k++) {
+        float vx = vs[k][0], vy = vs[k][1], vz = vs[k][2];
+        float invZ = 1.0f / vz;
+        t->sx[k] = 320.0f + kFocal * vx * invZ;
+        t->sy[k] = 224.0f - kFocal * vy * invZ;
+        dep += vz;
+        float hz = fogFactor(vz);
+        float omh = 1.0f - hz;
+        int fr = (int)(r * omh + horR * hz);
+        int fg = (int)(g * omh + horG * hz);
+        int fb = (int)(bl * omh + horB * hz);
+        t->cv[k][0] = (uint8)(fr < 0 ? 0 : (fr > 255 ? 255 : fr));
+        t->cv[k][1] = (uint8)(fg < 0 ? 0 : (fg > 255 ? 255 : fg));
+        t->cv[k][2] = (uint8)(fb < 0 ? 0 : (fb > 255 ? 255 : fb));
+        t->gv[k] = gsZFromDepth(vz);
+    }
+    t->depth = dep * (1.0f / 3.0f);
+    t->r = t->cv[0][0]; t->g = t->cv[0][1]; t->b = t->cv[0][2];
+    t->tex = -1;
+    numCpuTris++;
+}
+
 static void pushTriView(const float a[3], const float b[3], const float c[3],
                         const float outN[3], int r, int g, int bl) {
     // Backface cull with the true outward normal (view space):
     // visible when it points toward the eye, dot(outN, a) < 0.
     if (outN[0] * a[0] + outN[1] * a[1] + outN[2] * a[2] >= 0) return;
-    // Clip against near + 4 frustum side planes (Sutherland-Hodgman).
+    unsigned int ca = viewOutcode(a), cb = viewOutcode(b), cc = viewOutcode(c);
+    if ((ca & cb & cc) != 0) return;
+    unsigned int allOut = ca | cb | cc;
+    if (allOut == 0) { emitViewTriFlat(a, b, c, r, g, bl); return; }
+    // Langsamer Pfad (selten): nur Ebenen clippen, an denen eine
+    // Ecke draussen liegt; src/dst ping-pongen statt Vollkopien.
     float polyA[10][3], polyB[10][3];
+    float (*src)[3] = polyA, (*dst)[3] = polyB;
     memcpy(polyA[0], a, sizeof(polyA[0]));
     memcpy(polyA[1], b, sizeof(polyA[0]));
     memcpy(polyA[2], c, sizeof(polyA[0]));
     int na = 3;
     for (int plane = 0; plane < 6; plane++) {
+        if (((allOut >> plane) & 1u) == 0) continue;
         int nb = 0;
         for (int i = 0; i < na; i++) {
-            const float *p = polyA[i];
-            const float *q = polyA[(i + 1) % na];
+            const float *p = src[i];
+            const float *q = src[(i + 1) % na];
             float dp = planeDist(plane, p), dq = planeDist(plane, q);
             bool pin = dp >= 0, qin = dq >= 0;
-            if (pin) { memcpy(polyB[nb], p, sizeof(polyB[0])); nb++; }
+            if (pin) { dst[nb][0] = p[0]; dst[nb][1] = p[1]; dst[nb][2] = p[2]; nb++; }
             if (pin != qin) {
                 float t = dp / (dp - dq);
-                polyB[nb][0] = p[0] + (q[0] - p[0]) * t;
-                polyB[nb][1] = p[1] + (q[1] - p[1]) * t;
-                polyB[nb][2] = p[2] + (q[2] - p[2]) * t;
+                dst[nb][0] = p[0] + (q[0] - p[0]) * t;
+                dst[nb][1] = p[1] + (q[1] - p[1]) * t;
+                dst[nb][2] = p[2] + (q[2] - p[2]) * t;
                 nb++;
             }
         }
         na = nb;
         if (na < 3) return;
-        memcpy(polyA, polyB, sizeof(polyA));
+        float (*tmp)[3] = src; src = dst; dst = tmp;
     }
-    float (*nxt)[3] = polyA;
-    int nn = na;
-    if (nn < 3) return;
-    if (numCpuTris >= 12288) { droppedCpuTris += nn - 2; return; }
-    for (int i = 1; i + 1 < nn; i++) {
+    if (na < 3) return;
+    if (numCpuTris >= 12288) { droppedCpuTris += na - 2; return; }
+    for (int i = 1; i + 1 < na; i++) {
         if (numCpuTris >= 12288) { droppedCpuTris++; return; }
         CpuTri *t = &cpuTris[numCpuTris];
-        const float *vs[3] = {nxt[0], nxt[i], nxt[i + 1]};
+        const float *vs[3] = {src[0], src[i], src[i + 1]};
         float dep = 0;
         for (int k = 0; k < 3; k++) {
             float vx = vs[k][0], vy = vs[k][1], vz = vs[k][2];
-            t->sx[k] = 320.0f + kFocal * vx / vz;
-            t->sy[k] = 224.0f - kFocal * vy / vz;
+            float invZ = 1.0f / vz;
+            t->sx[k] = 320.0f + kFocal * vx * invZ;
+            t->sy[k] = 224.0f - kFocal * vy * invZ;
             dep += vz;
-            // Nebel je Ecke: der GS interpoliert die Eckenfarben,
-            // grosse Flaechen bekommen einen weichen Verlauf.
             float hz = fogFactor(vz);
-            int fr = (int)(r  * (1.0f - hz) + horR * hz);
-            int fg = (int)(g  * (1.0f - hz) + horG * hz);
-            int fb = (int)(bl * (1.0f - hz) + horB * hz);
+            float omh = 1.0f - hz;
+            int fr = (int)(r * omh + horR * hz);
+            int fg = (int)(g * omh + horG * hz);
+            int fb = (int)(bl * omh + horB * hz);
             t->cv[k][0] = (uint8)(fr < 0 ? 0 : (fr > 255 ? 255 : fr));
             t->cv[k][1] = (uint8)(fg < 0 ? 0 : (fg > 255 ? 255 : fg));
             t->cv[k][2] = (uint8)(fb < 0 ? 0 : (fb > 255 ? 255 : fb));
@@ -5669,64 +5732,70 @@ static void pushTriViewTex(const float a[3], const float b[3], const float c[3],
                            const float outN[3], int r, int g, int bl, int tex,
                            int baseR, int baseG, int baseB) {
     if (outN[0] * a[0] + outN[1] * a[1] + outN[2] * a[2] >= 0) return;
+    unsigned int ca = viewOutcode(a), cb = viewOutcode(b), cc = viewOutcode(c);
+    if ((ca & cb & cc) != 0) return;
+    unsigned int allOut = ca | cb | cc;
     float polyA[10][5], polyB[10][5]; // x,y,z,u,v (roh)
-    const float *src[3] = {a, b, c};
+    float (*src)[5] = polyA, (*dst)[5] = polyB;
+    const float *sp[3] = {a, b, c};
     const float *suv[3] = {ua, ub, uc};
     for (int i = 0; i < 3; i++) {
-        polyA[i][0] = src[i][0]; polyA[i][1] = src[i][1]; polyA[i][2] = src[i][2];
+        polyA[i][0] = sp[i][0]; polyA[i][1] = sp[i][1]; polyA[i][2] = sp[i][2];
         polyA[i][3] = suv[i][0]; polyA[i][4] = suv[i][1];
     }
     int na = 3;
-    for (int plane = 0; plane < 6; plane++) {
-        int nb = 0;
-        for (int i = 0; i < na; i++) {
-            const float *p = polyA[i];
-            const float *q = polyA[(i + 1) % na];
-            float dp = planeDist(plane, p), dq = planeDist(plane, q);
-            bool pin = dp >= 0, qin = dq >= 0;
-            if (pin) { memcpy(polyB[nb], p, sizeof(polyB[0])); nb++; }
-            if (pin != qin) {
-                float tt = dp / (dp - dq);
-                for (int k = 0; k < 5; k++) polyB[nb][k] = p[k] + (q[k] - p[k]) * tt;
-                nb++;
+    if (allOut != 0) {
+        for (int plane = 0; plane < 6; plane++) {
+            if (((allOut >> plane) & 1u) == 0) continue;
+            int nb = 0;
+            for (int i = 0; i < na; i++) {
+                const float *p = src[i];
+                const float *q = src[(i + 1) % na];
+                float dp = planeDist(plane, p), dq = planeDist(plane, q);
+                bool pin = dp >= 0, qin = dq >= 0;
+                if (pin) { for (int k = 0; k < 5; k++) dst[nb][k] = p[k]; nb++; }
+                if (pin != qin) {
+                    float tt = dp / (dp - dq);
+                    for (int k = 0; k < 5; k++) dst[nb][k] = p[k] + (q[k] - p[k]) * tt;
+                    nb++;
+                }
             }
+            na = nb;
+            if (na < 3) return;
+            float (*tmp)[5] = src; src = dst; dst = tmp;
         }
-        na = nb;
-        if (na < 3) return;
-        memcpy(polyA, polyB, sizeof(polyA));
     }
     if (na < 3) return;
+    // Golden-Hour-Werte einmal je Dreieck (statt je Ecke).
+    float gold = glowAmt * (1.0f - nightAmt);
+    float fogMul = gold > 0.02f ? (1.0f - 0.45f * gold) : 1.0f;
+    float lift = 0.35f * gold;
     if (numCpuTris >= 12288) { droppedCpuTris += na - 2; return; }
     for (int i = 1; i + 1 < na; i++) {
         if (numCpuTris >= 12288) { droppedCpuTris++; return; }
         CpuTri *t = &cpuTris[numCpuTris];
-        const float *vs[3] = {polyA[0], polyA[i], polyA[i + 1]};
+        const float *vs[3] = {src[0], src[i], src[i + 1]};
         float dep = 0;
         for (int k = 0; k < 3; k++) {
             float vx = vs[k][0], vy = vs[k][1], vz = vs[k][2];
-            t->sx[k] = 320.0f + kFocal * vx / vz;
-            t->sy[k] = 224.0f - kFocal * vy / vz;
-            float q = 1.0f / vz; // vz >= kNearZ nach dem Clipping
+            float q = 1.0f / vz; // vz >= kNearZ: Fast-Path per Outcode, sonst geclippt
+            t->sx[k] = 320.0f + kFocal * vx * q;
+            t->sy[k] = 224.0f - kFocal * vy * q;
             t->stv[k][0] = vs[k][3] * q;
             t->stv[k][1] = vs[k][4] * q;
             t->qv[k] = q;
             dep += vz;
-            // MODULATE je Ecke: GS multipliziert Textur mit RGBAQ/128.
-            // Golden Hour (~18:30): CC0-Texturen bleiben klar lesbar -
-            // Nebel fuer Texturen abgeschwaecht und Modulation Richtung
-            // neutral (128) angehoben, solange es noch hell ist. Nachts
-            // (nightAmt -> 1) bleibt alles unveraendert dunkel.
-            float hz = fogFactor(vz);
-            float gold = glowAmt * (1.0f - nightAmt);
-            if (gold > 0.02f) hz *= (1.0f - 0.45f * gold);
-            int hr = (int)(r  * (1.0f - hz) + horR * hz);
-            int hg = (int)(g  * (1.0f - hz) + horG * hz);
-            int hb = (int)(bl * (1.0f - hz) + horB * hz);
+            // MODULATE je Ecke wie bisher; Nebel fuer Texturen bei
+            // Goldener Stunde abgeschwaecht, Lift Richtung neutral.
+            float hz = fogFactor(vz) * fogMul;
+            float omh = 1.0f - hz;
+            int hr = (int)(r * omh + horR * hz);
+            int hg = (int)(g * omh + horG * hz);
+            int hb = (int)(bl * omh + horB * hz);
             int mr = baseR > 0 ? hr * 128 / baseR : 128;
             int mg = baseG > 0 ? hg * 128 / baseG : 128;
             int mb = baseB > 0 ? hb * 128 / baseB : 128;
             if (gold > 0.02f) {
-                float lift = 0.35f * gold; // max. +35 % Richtung neutral
                 mr = (int)(mr + (128.0f - (float)mr) * lift + 0.5f);
                 mg = (int)(mg + (128.0f - (float)mg) * lift + 0.5f);
                 mb = (int)(mb + (128.0f - (float)mb) * lift + 0.5f);
@@ -5763,6 +5832,30 @@ static void patternCell(int pattern, int i, int j, bool *alt, float *vary) {
     }
 }
 
+// Portal-Okklusion Halle <-> Aussen: Die Halle ist dicht (Tuer
+// y=-10, x -2.5..2.5). Wer drinnen steht, sieht draussen nur durch
+// die Tuer (grosszuegiger Sichtkegel, kein Poppen); wer draussen
+// steht, die reine Innen-Einrichtung nicht (Hauptwaende und grosse
+// Flaechen mit halfMax > 3 m bleiben immer gezeichnet).
+static bool portalCulled(float ox, float oy, float oz, float halfMax) {
+    if (viewEye[1] > -9.2f && fabsf(viewEye[0]) < 14.5f && viewEye[2] < 5.0f) {
+        if (oy < -12.5f) {
+            if (viewFwd[1] < -0.10f && fabsf(ox) < 9.0f + (-10.0f - oy) * 0.65f)
+                return false;
+            return true;
+        }
+        return false;
+    }
+    if (viewEye[1] < -11.5f || fabsf(viewEye[0]) > 16.0f) {
+        if (oz < 4.0f && halfMax <= 3.0f && fabsf(ox) < 13.8f && oy > -8.2f && oy < 9.2f) {
+            if (viewEye[1] > -18.5f && fabsf(viewEye[0]) < 6.5f && viewFwd[1] > 0.15f)
+                return false;
+            return true;
+        }
+    }
+    return false;
+}
+
 // Sichtpruefung je Box (nur Anzeige, keine Spielregel): Kugel um
 // die Boxmitte (Radius aus den Halbmassen, drehfest). Liegt die
 // Kugel sicher hinter der Nahflaeche oder sicher ausserhalb einer
@@ -5771,9 +5864,12 @@ static void patternCell(int pattern, int i, int j, bool *alt, float *vary) {
 // Ebenennormalen aus planeDist, damit kein sichtbares Teil fehlt.
 static bool cpuBoxVisible(const CpuBox *b) {
     if (b->hidden) return false;
+    float halfMax = b->hx > b->hy ? (b->hx > b->hz ? b->hx : b->hz)
+                                  : (b->hy > b->hz ? b->hy : b->hz);
+    if (portalCulled(b->cen[0], b->cen[1], b->cen[2], halfMax)) return false;
     float c[3];
     toView(b->cen, c);
-    float r = sqrtf(b->hx * b->hx + b->hy * b->hy + b->hz * b->hz);
+    float r = b->rad;
     if (c[2] + r < kNearZ) return false;
     if (c[2] - r > kFarZ) return false;
     for (int p = 1; p < 5; p++) {
@@ -5815,10 +5911,18 @@ static void emitCpuBox(const CpuBox *b) {
     for (int f = 0; f < 6; f++) {
         const float *ax = faceAx[f] == 0 ? b->ax0 : (faceAx[f] == 1 ? b->ax1 : b->ax2);
         float s = faceSign[f];
+        float nw[3] = {ax[0] * s, ax[1] * s, ax[2] * s};
+        float nv[3] = {
+            nw[0] * viewRight[0] + nw[1] * viewRight[1] + nw[2] * viewRight[2],
+            nw[0] * viewUp[0] + nw[1] * viewUp[1] + nw[2] * viewUp[2],
+            nw[0] * viewFwd[0] + nw[1] * viewFwd[1] + nw[2] * viewFwd[2]};
+        const int *fq0 = faces[f];
+        // Rueckseite vor Licht und vor jeder Unterteilung fallen lassen.
+        if (nv[0] * vc[fq0[0]][0] + nv[1] * vc[fq0[0]][1] + nv[2] * vc[fq0[0]][2] >= 0)
+            continue;
         float nd = (ax[0] * s) * sun[0] + (ax[1] * s) * sun[1] + (ax[2] * s) * sun[2];
         if (nd < 0) nd = 0;
         float shade = (dayAmb + daySunI * 0.40f * nd) * objVary;
-        float nw[3] = {ax[0] * s, ax[1] * s, ax[2] * s};
         if (nw[2] < -0.7f) shade *= 0.72f;        // Unterseite: Bodennaehe dunkler
         else if (nw[2] > 0.7f) shade *= 1.06f;    // Decke: hellste Stufe
         // Lichtton der Tagesphase; Leuchtflaechen (glow) ziehen abends/
@@ -5837,10 +5941,6 @@ static void emitCpuBox(const CpuBox *b) {
         int g = (int)(b->col.green * shade * lg);
         int bl = (int)(b->col.blue * shade * cool);
         const int *fq = faces[f];
-        float nv[3] = {
-            nw[0] * viewRight[0] + nw[1] * viewRight[1] + nw[2] * viewRight[2],
-            nw[0] * viewUp[0] + nw[1] * viewUp[1] + nw[2] * viewUp[2],
-            nw[0] * viewFwd[0] + nw[1] * viewFwd[1] + nw[2] * viewFwd[2]};
         if (f == 0 && b->texTop >= 0) {
             // Echte Bildtextur auf der Deckflaeche, in Zellen geteilt
             // (kleine Dreiecke halten die STQ-Interpolation auch an
@@ -5849,11 +5949,17 @@ static void emitCpuBox(const CpuBox *b) {
             float tile = texTileWorld[b->texTop];
             float ru = 2.0f * b->hx / tile, rv = 2.0f * b->hy / tile;
             const float U[4] = {0, ru, ru, 0}, V[4] = {0, 0, rv, rv};
-            int nx = (int)(ru * 2.0f + 0.5f), ny = (int)(rv * 2.0f + 0.5f);
-            if (nx < 1) nx = 1; if (nx > 16) nx = 16;
-            if (ny < 1) ny = 1; if (ny > 10) ny = 10;
-            int topCap = b->texTop == TEX_GRASS ? 56 : 80; // Gras: feine Zellen fuer Nahbereich, sonst Dreieckshaushalt
-            while (nx * ny > topCap) { if (nx > ny) nx--; else ny--; }
+            // STQ interpoliert perspektivisch korrekt (auch an der
+            // Nahkante geclippt): ferne/kleine Decken als 1x1, sonst
+            // hoechstens 4x4 Zellen (max. 12) statt frueher 80.
+            float faceMax = 2.0f * (b->hx > b->hy ? b->hx : b->hy);
+            int nx = 1, ny = 1;
+            if (depthMean <= 18.0f && faceMax > 5.0f) {
+                nx = (int)(ru * 2.0f + 0.5f); ny = (int)(rv * 2.0f + 0.5f);
+                if (nx < 1) nx = 1; if (nx > 4) nx = 4;
+                if (ny < 1) ny = 1; if (ny > 4) ny = 4;
+                while (nx * ny > 12) { if (nx > ny) nx--; else ny--; }
+            }
             const float *c0 = vc[fq[0]], *c1 = vc[fq[1]];
             const float *c2 = vc[fq[2]], *c3 = vc[fq[3]];
             for (int j = 0; j < ny; j++) {
@@ -5883,7 +5989,7 @@ static void emitCpuBox(const CpuBox *b) {
             }
             continue;
         }
-        if (f == 0 && b->pattern > 0 && depthMean <= 16.0f) {
+        if (f == 0 && b->pattern > 0 && depthMean <= 12.0f) {
             // GUI-Oberseiten-Muster: Decke in ein Raster teilen, Zelle fuer
             // Zelle in Farbe A oder B (Regeln wie gui/app.js). Kostet
             // Dreiecke; der 8192er-Puffer faengt Ueberlauf ab.
@@ -5891,7 +5997,7 @@ static void emitCpuBox(const CpuBox *b) {
             int ny = (int)(2.0f * b->hy / 1.2f + 0.5f);
             if (nx < 2) nx = 2; if (nx > 8) nx = 8;
             if (ny < 2) ny = 2; if (ny > 6) ny = 6;
-            while (nx * ny > 32) { if (nx > ny) nx--; else ny--; }
+            while (nx * ny > 12) { if (nx > ny) nx--; else ny--; }
             if (depthMean > 9.0f) { // Ferne: halbe Zelldichte
                 if (nx > 1) nx = (nx + 1) >> 1;
                 if (ny > 1) ny = (ny + 1) >> 1;
@@ -5951,10 +6057,14 @@ static void emitCpuBox(const CpuBox *b) {
                 U[0] = 0; U[1] = ru; U[2] = ru; U[3] = 0;
                 V[0] = 0; V[1] = 0; V[2] = rv; V[3] = rv;
             }
-            int nx = (int)(ru * 2.0f + 0.5f), nz = (int)(rv * 2.0f + 0.5f);
-            if (nx < 1) nx = 1; if (nx > 16) nx = 16;
-            if (nz < 1) nz = 1; if (nz > 4) nz = 4;
-            while (nx * nz > 36) { if (nx > nz) nx--; else nz--; }
+            float faceMaxS = faceLen > 2.0f * b->hz ? faceLen : 2.0f * b->hz;
+            int nx = 1, nz = 1;
+            if (depthMean <= 18.0f && faceMaxS > 5.0f) {
+                nx = (int)(ru * 2.0f + 0.5f); nz = (int)(rv * 2.0f + 0.5f);
+                if (nx < 1) nx = 1; if (nx > 6) nx = 6;
+                if (nz < 1) nz = 1; if (nz > 6) nz = 6;
+                while (nx * nz > 6) { if (nx > nz) nx--; else nz--; }
+            }
             for (int j = 0; j < nz; j++) {
                 for (int i = 0; i < nx; i++) {
                     float p00[3], p10[3], p11[3], p01[3];
@@ -5982,7 +6092,7 @@ static void emitCpuBox(const CpuBox *b) {
             }
             continue;
         }
-        if (f >= 2 && b->pattern > 0 && depthMean <= 16.0f) {
+        if (f >= 2 && b->pattern > 0 && depthMean <= 12.0f) {
             // Seiten-Muster (Fassaden/Bretter/Ziegel): gleiche Zellen wie
             // oben, aber groeber und mit Verlauf zum Boden (unten dunkler).
             // Nur an langen, hohen Flaechen; Zellen je Flaeche begrenzt.
@@ -6045,6 +6155,7 @@ static bool cpuMeshVisible(const CpuMeshInst *m) {
     float sc = m->sx > m->sy ? m->sx : m->sy;
     if (m->sz > sc) sc = m->sz;
     float r = d->radius * sc;
+    if (portalCulled(m->x, m->y, m->z, r)) return false;
     float c[3];
     c[0] = m->x; c[1] = m->y; c[2] = m->z + d->halfZ * m->sz;
     float vc[3];
@@ -6058,67 +6169,107 @@ static bool cpuMeshVisible(const CpuMeshInst *m) {
     }
     return true;
 }
+static uint8 s_meshClip[512];
 static void emitCpuMesh(const CpuMeshInst *m) {
     if (!cpuMeshVisible(m)) return;
     const Ps2MeshDef *d = &g_ps2Meshes[m->meshId];
     int vc = d->vCount;
     if (vc > 512) vc = 512;
     float cy = cosf(m->yaw), sy = sinf(m->yaw);
-    float cp = cosf(m->pitch), sp = sinf(m->pitch);
-    float cr = cosf(m->roll), sr = sinf(m->roll);
+    // Kombinierte Modellrotation R = Yaw * Roll * Pitch (bisher je
+    // Ecke und je Normalenecke einzeln gerechnet). Ohne Pitch/Roll
+    // (fast alle Instanzen) ist R direkt die Yaw-Matrix.
+    float R[3][3];
+    if (m->pitch == 0.0f && m->roll == 0.0f) {
+        R[0][0] = -sy; R[0][1] = cy;  R[0][2] = 0.0f;
+        R[1][0] = cy;  R[1][1] = sy;  R[1][2] = 0.0f;
+        R[2][0] = 0.0f; R[2][1] = 0.0f; R[2][2] = 1.0f;
+    } else {
+        float cp = cosf(m->pitch), sp = sinf(m->pitch);
+        float cr = cosf(m->roll), sr = sinf(m->roll);
+        float Pm[3][3] = {{1.0f, 0.0f, 0.0f}, {0.0f, cp, -sp}, {0.0f, sp, cp}};
+        float Qm[3][3] = {{cr, 0.0f, sr}, {0.0f, 1.0f, 0.0f}, {-sr, 0.0f, cr}};
+        float T[3][3];
+        for (int r = 0; r < 3; r++)
+            for (int c = 0; c < 3; c++)
+                T[r][c] = Qm[r][0] * Pm[0][c] + Qm[r][1] * Pm[1][c] + Qm[r][2] * Pm[2][c];
+        float Ym[3][3] = {{-sy, cy, 0.0f}, {cy, sy, 0.0f}, {0.0f, 0.0f, 1.0f}};
+        for (int r = 0; r < 3; r++)
+            for (int c = 0; c < 3; c++)
+                R[r][c] = Ym[r][0] * T[0][c] + Ym[r][1] * T[1][c] + Ym[r][2] * T[2][c];
+    }
+    // NV = View-Rotation * R (Normalen), MV = NV mit Skalierung je
+    // Spalte (Modell-Skala zuerst, wie bisher), MT = View-Translation.
+    float NV[3][3], MV[3][3];
+    const float *vrows[3] = {viewRight, viewUp, viewFwd};
+    float scl[3] = {0.001f * m->sx, 0.001f * m->sy, 0.001f * m->sz};
+    for (int r = 0; r < 3; r++) {
+        for (int c = 0; c < 3; c++) {
+            NV[r][c] = vrows[r][0] * R[0][c] + vrows[r][1] * R[1][c] + vrows[r][2] * R[2][c];
+            MV[r][c] = NV[r][c] * scl[c];
+        }
+    }
+    float MT[3];
+    { float mp[3] = {m->x, m->y, m->z}; toView(mp, MT); }
     for (int i = 0; i < vc; i++) {
         const Ps2MeshVert *v = &g_ps2MeshVerts[d->vOff + i];
-        float lx = (float)v->x * 0.001f * m->sx;
-        float ly = (float)v->y * 0.001f * m->sy;
-        float lz = (float)v->z * 0.001f * m->sz;
-        float y1 = ly * cp - lz * sp;
-        float z1 = ly * sp + lz * cp;
-        float x1 = lx * cr + z1 * sr;
-        float z2 = -lx * sr + z1 * cr;
-        float w[3];
-        w[0] = m->x + (-sy) * x1 + cy * y1;
-        w[1] = m->y + cy * x1 + sy * y1;
-        w[2] = m->z + z2;
-        toView(w, s_meshView[i]);
+        float lx = (float)v->x, ly = (float)v->y, lz = (float)v->z;
+        s_meshView[i][0] = MT[0] + MV[0][0] * lx + MV[0][1] * ly + MV[0][2] * lz;
+        s_meshView[i][1] = MT[1] + MV[1][0] * lx + MV[1][1] * ly + MV[1][2] * lz;
+        s_meshView[i][2] = MT[2] + MV[2][0] * lx + MV[2][1] * ly + MV[2][2] * lz;
+        s_meshClip[i] = (uint8)viewOutcode(s_meshView[i]);
     }
-    const float *sun = daySunDir;
+    // Sonne im Mesh-Lokalraum (R ist orthogonal): nd = n . sunLocal
+    // mit den Roh-Normalen (/127) statt Rotation je Dreieck.
+    float sunLocal[3];
+    sunLocal[0] = R[0][0] * daySunDir[0] + R[1][0] * daySunDir[1] + R[2][0] * daySunDir[2];
+    sunLocal[1] = R[0][1] * daySunDir[0] + R[1][1] * daySunDir[1] + R[2][1] * daySunDir[2];
+    sunLocal[2] = R[0][2] * daySunDir[0] + R[1][2] * daySunDir[1] + R[2][2] * daySunDir[2];
     float tintR = m->tr ? (float)m->tr / 128.0f : 1.0f;
     float tintG = m->tg ? (float)m->tg / 128.0f : 1.0f;
     float tintB = m->tb ? (float)m->tb / 128.0f : 1.0f;
     int mhash = (int)(m->x * 12.9898f + m->y * 78.233f + m->z * 37.719f) * 2654435761u;
     float objVary = 0.94f + 0.12f * (float)((mhash >> 8) & 0xff) / 255.0f;
+    float scaleR = tintR * dayLightR * objVary;
+    float scaleG = tintG * dayLightG * objVary;
+    float scaleB = tintB * dayLightB * objVary;
+    float sunK = daySunI * 0.42f;
     for (int ti = 0; ti < d->tCount; ti++) {
         const Ps2MeshTri *t = &g_ps2MeshTris[d->tOff + ti];
         // Dreiecks-Indizes sind GLOBAL (vOff-basiert): lokal machen.
         int ia = (int)t->a - d->vOff, ib = (int)t->b - d->vOff, ic = (int)t->c - d->vOff;
         if (ia < 0 || ib < 0 || ic < 0 || ia >= vc || ib >= vc || ic >= vc) continue;
-        float nx = (float)t->nx / 127.0f, ny = (float)t->ny / 127.0f, nz = (float)t->nz / 127.0f;
-        float y1 = ny * cp - nz * sp;
-        float z1 = ny * sp + nz * cp;
-        float x1 = nx * cr + z1 * sr;
-        float z2 = -nx * sr + z1 * cr;
-        float wnx = (-sy) * x1 + cy * y1;
-        float wny = cy * x1 + sy * y1;
-        float wnz = z2;
-        float nd = wnx * sun[0] + wny * sun[1] + wnz * sun[2];
+        // Trivial-Reject zuerst (Outcodes je Ecke schon bekannt).
+        if ((s_meshClip[ia] & s_meshClip[ib] & s_meshClip[ic]) != 0) continue;
+        float nx = (float)t->nx, ny = (float)t->ny, nz = (float)t->nz;
+        float nvx = NV[0][0] * nx + NV[0][1] * ny + NV[0][2] * nz;
+        float nvy = NV[1][0] * nx + NV[1][1] * ny + NV[1][2] * nz;
+        float nvz = NV[2][0] * nx + NV[2][1] * ny + NV[2][2] * nz;
+        // Rueckseite vor jeder Licht-/Farbmathematik fallen lassen
+        // (Roh-Normalen = positives Vielfaches der Einheitsnormalen).
+        if (nvx * s_meshView[ia][0] + nvy * s_meshView[ia][1] + nvz * s_meshView[ia][2] >= 0)
+            continue;
+        float nd = (nx * sunLocal[0] + ny * sunLocal[1] + nz * sunLocal[2]) * (1.0f / 127.0f);
         if (nd < 0.0f) nd = 0.0f;
-        float shade = (dayAmb + daySunI * 0.42f * nd) * objVary;
-        int r = (int)((float)t->r * tintR * shade * dayLightR);
-        int g = (int)((float)t->g * tintG * shade * dayLightG);
-        int bl = (int)((float)t->b_col * tintB * shade * dayLightB);
+        float shade = (dayAmb + sunK * nd);
+        int r = (int)((float)t->r * scaleR * shade);
+        int g = (int)((float)t->g * scaleG * shade);
+        int bl = (int)((float)t->b_col * scaleB * shade);
         if (r < 0) r = 0; else if (r > 255) r = 255;
         if (g < 0) g = 0; else if (g > 255) g = 255;
         if (bl < 0) bl = 0; else if (bl > 255) bl = 255;
-        float nv[3];
-        nv[0] = wnx * viewRight[0] + wny * viewRight[1] + wnz * viewRight[2];
-        nv[1] = wnx * viewUp[0] + wny * viewUp[1] + wnz * viewUp[2];
-        nv[2] = wnx * viewFwd[0] + wny * viewFwd[1] + wnz * viewFwd[2];
-        pushTriView(s_meshView[ia], s_meshView[ib], s_meshView[ic], nv, r, g, bl);
+        if ((s_meshClip[ia] | s_meshClip[ib] | s_meshClip[ic]) == 0) {
+            emitViewTriFlat(s_meshView[ia], s_meshView[ib], s_meshView[ic], r, g, bl);
+        } else {
+            float nv[3] = {nvx, nvy, nvz};
+            pushTriView(s_meshView[ia], s_meshView[ib], s_meshView[ic], nv, r, g, bl);
+        }
     }
 }
 static void emitSignQuads() {
     for (int i = 0; i < numSignQuads; i++) {
         const SignQuad *sq = &signQuads[i];
+        if (portalCulled(sq->x, sq->y, sq->z, 0.5f)) continue;
         float ca = cosf(sq->yaw), sa = sinf(sq->yaw);
         float rx = -sa, ry = ca;
         float hw = sq->w * 0.5f, hh = sq->h * 0.5f;
@@ -7244,6 +7395,7 @@ static void emitSky(qword_t **pq) {
 }
 
 static void renderFrame() {
+    unsigned int profT0 = cpu_ticks();
     updateDayLighting(); // Tagesphase fuer Himmel, Nebel und Lichtton
     float camEye[3], camTgt[3];
     computeCameraPos(camEye, camTgt);
@@ -7266,6 +7418,7 @@ static void renderFrame() {
     numCpuTris = 0;
     droppedCpuTris = 0;
     pktDropped = 0;
+    unsigned int profBox0 = cpu_ticks();
     // Figuren zuerst in den 8192er-Puffer: bei Ueberlauf fallen
     // zuerst spaete Szenenflaechen weg, nicht die NPCs. Der
     // Spieler-Block bleibt in 1st-Person unsichtbar, in der
@@ -7283,6 +7436,7 @@ static void renderFrame() {
         for (int i = 0; i < numCpuBoxes; i++)
             if (cpuBoxVisible(&cpuBoxes[i])) emitCpuBox(&cpuBoxes[i]);
     }
+    unsigned int profBox1 = cpu_ticks();
     // Echte 3D-Meshes + Atlas-Schilder in denselben Puffer (Figuren
     // zuerst: bei Ueberlauf fallen spaete Flaechen, nicht NPCs).
     for (int pass = 0; pass < 2; pass++) {
@@ -7295,6 +7449,7 @@ static void renderFrame() {
         }
     }
     emitSignQuads();
+    unsigned int profMesh1 = cpu_ticks();
     // HW-Z-Buffer: kein Painter-Sortieren mehr (der GS-Test
     // sortiert je Bildpunkt); die Pufferreihenfolge ist egal.
     qword_t *q = gifPkt;
@@ -7303,28 +7458,125 @@ static void renderFrame() {
     emitTest1(&q, 0, 0, 1); // Himmel ohne Z-Test/-Schreiben
     emitSky(&q);
     emitTest1(&q, 1, 2, 0); // Szene: ZTE=1, ZTST=GEQUAL, ZMSK=0
-    int curTex = -1;
-    for (int i = 0; i < numCpuTris; i++) {
-        const CpuTri *t = &cpuTris[i];
-        if (t->tex >= 0) {
-            if (t->tex != curTex) {
-                if (!emitTex0Switch(&q, t->tex)) continue;
-                curTex = t->tex;
+    // Textur-Buckets (0 = untexturiert, 1..12 = TEX 0..11) als
+    // verkettete Listen, einmal je Bild O(N) aufgebaut: keine
+    // Heap-Allokation, kein Sortieren (HW-Z-Test ordnet je Pixel).
+    {
+        static int texHead[TEX_COUNT + 1];
+        for (int i = 0; i <= TEX_COUNT; i++) texHead[i] = -1;
+        for (int i = numCpuTris - 1; i >= 0; i--) {
+            int bk = cpuTris[i].tex + 1;
+            if (bk < 0) bk = 0; else if (bk > 12) bk = 12;
+            triNext[i] = texHead[bk];
+            texHead[bk] = i;
+        }
+        // Untexturiert: EIN PRIM, dann REGLIST-Chunks mit je einem
+        // Tag (RGBAQ+XYZ2 je Ecke = 2 Qwords je Ecke, exakt 16-Byte-
+        // ausgerichtet): 3 Qwords/Dreieck statt 8 wie bei emitPacketTriC.
+        {
+            bool primSent = false;
+            int idx = texHead[0];
+            while (idx >= 0) {
+                int n = 0;
+                for (int j = idx; j >= 0 && n < 1000; j = triNext[j]) n++;
+                int need = n * 3 + 2 + (primSent ? 0 : 2);
+                if (q + need > gifPkt + kGifPktCap - 16) { pktDropped++; break; }
+                if (!primSent) {
+                    PACK_GIFTAG(q, GIF_SET_TAG(1, 1, 0, 0, 0, 1), GIF_REG_AD); q++;
+                    PACK_GIFTAG(q, GIF_SET_PRIM(3, 1, 0, 0, 0, 0, 0, 0, 0), GS_REG_PRIM); q++;
+                    primSent = true;
+                }
+                q->dw[0] = GIF_SET_TAG(n * 3, 1, 0, 0, 1, 2);
+                q->dw[1] = (u64)GIF_REG_RGBAQ | ((u64)GIF_REG_XYZ2 << 4);
+                q++;
+                int j = idx;
+                for (int t = 0; t < n; t++, j = triNext[j]) {
+                    const CpuTri *tr = &cpuTris[j];
+                    for (int k = 0; k < 3; k++) {
+                        q->dw[0] = GIF_SET_RGBAQ(tr->cv[k][0], tr->cv[k][1], tr->cv[k][2],
+                                                  0x80, 0x3F800000);
+                        q->dw[1] = GIF_SET_XYZ((int)((tr->sx[k] + 2048.0f) * 16.0f),
+                                               (int)((tr->sy[k] + 2048.0f) * 16.0f),
+                                               (int)tr->gv[k]);
+                        q++;
+                    }
+                }
+                idx = j;
             }
-            emitPacketTriTex(&q, t);
-        } else {
-            emitPacketTriC(&q, t->sx[0], t->sy[0], t->sx[1], t->sy[1],
-                           t->sx[2], t->sy[2], t->gv[0], t->gv[1], t->gv[2],
-                           t->cv[0][0], t->cv[0][1], t->cv[0][2],
-                           t->cv[1][0], t->cv[1][1], t->cv[1][2],
-                           t->cv[2][0], t->cv[2][1], t->cv[2][2]);
+        }
+        // Texturiert: je Textur EIN TEX0-Wechsel (statt je Wechsel
+        // im Strom), dann draw_prim-Chunks mit bis zu 800 Dreiecken
+        // in einem REGLIST-Tag: 4.5 Qwords/Dreieck statt 12.
+        // draw_prim_end bekommt 3 = Register je Ecke (nicht die
+        // Eckenzahl); NLOOP = Ecken wird daraus berechnet.
+        for (int tex = 0; tex < TEX_COUNT; tex++) {
+            int idx = texHead[tex + 1];
+            if (idx < 0) continue;
+            if (!emitTex0Switch(&q, tex)) continue;
+            while (idx >= 0) {
+                int n = 0;
+                for (int j = idx; j >= 0 && n < 800; j = triNext[j]) n++;
+                if (q + n * 5 + 8 > gifPkt + kGifPktCap - 16) { pktDropped++; break; }
+                const CpuTri *first = &cpuTris[idx];
+                prim_t prim;
+                prim.type = PRIM_TRIANGLE;
+                prim.shading = PRIM_SHADE_GOURAUD;
+                prim.mapping = DRAW_ENABLE;
+                prim.fogging = DRAW_DISABLE;
+                prim.blending = DRAW_DISABLE;
+                prim.antialiasing = DRAW_DISABLE;
+                prim.mapping_type = PRIM_MAP_ST;
+                prim.colorfix = PRIM_UNFIXED;
+                color_t color;
+                color.r = first->cv[0][0];
+                color.g = first->cv[0][1];
+                color.b = first->cv[0][2];
+                color.a = 0x80;
+                color.q = 1.0f;
+                u64 *dw = (u64 *)draw_prim_start(q, 0, &prim, &color);
+                int j = idx;
+                for (int t = 0; t < n; t++, j = triNext[j]) {
+                    const CpuTri *tr = &cpuTris[j];
+                    for (int k = 0; k < 3; k++) {
+                        *dw++ = GIF_SET_RGBAQ(tr->cv[k][0], tr->cv[k][1], tr->cv[k][2],
+                                               0x80, floatBits(tr->qv[k]));
+                        *dw++ = GIF_SET_ST(floatBits(tr->stv[k][0]), floatBits(tr->stv[k][1]));
+                        *dw++ = GIF_SET_XYZ((int)((tr->sx[k] + 2048.0f) * 16.0f),
+                                             (int)((tr->sy[k] + 2048.0f) * 16.0f),
+                                             (int)tr->gv[k]);
+                    }
+                }
+                if ((unsigned int)dw & 15u) *dw++ = 0;
+                q = draw_prim_end((qword_t *)dw, 3, DRAW_STQ_REGLIST);
+                idx = j;
+            }
         }
     }
     emitTest1(&q, 0, 0, 1); // HUD ohne Z-Test/-Schreiben
     drawHud(&q);
     lastPktUsed = (int)(q - gifPkt);
     q = draw_finish(q);
-    gifSendAll(gifPkt, (int)(q - gifPkt));
+    unsigned int profPkt1 = cpu_ticks();
+    FlushCache(0);
+    // 32k-Chunk-DMA: D2_QWC ist nur 16 Bit (max. 65535 Qwords) - ein
+    // voller Frame darf nie in einem Rutsch gesendet werden, sonst
+    // laeuft das Zaehlerfeld ueber und korrumpiert den GS-FIFO.
+    {
+        int totalQ = (int)(q - gifPkt);
+        for (int off = 0; off < totalQ; off += 32768) {
+            int chunk = totalQ - off;
+            if (chunk > 32768) chunk = 32768;
+            dma_channel_send_normal(DMA_CHANNEL_GIF, gifPkt + off, chunk, 0, 0);
+            gifWaitDone();
+        }
+    }
+    unsigned int profEnd = cpu_ticks();
+    profAccBox += profBox1 - profBox0;
+    profAccMesh += profMesh1 - profBox1;
+    profAccPkt += profPkt1 - profMesh1;
+    profAccDma += profEnd - profPkt1;
+    profAccTot += profEnd - profT0;
+    profCnt++;
 }
 
 static bool attachPlugins() {
@@ -7389,9 +7641,16 @@ AppEventHandler(sk::Event e, void *param)
         updateGame(dt, elapsedTime);
         renderFrame();
         static int dbgFrames = 0;
-        if (dbgFrames < 5 || dbgFrames % 120 == 0)
-            printf("frame %d tris=%d dropped=%d boxes=%d meshes=%d pkt=%d pkdrop=%d\n", dbgFrames,
-                   numCpuTris, droppedCpuTris, numCpuBoxes, numCpuMeshes, lastPktUsed, pktDropped);
+        if (dbgFrames < 5 || dbgFrames % 120 == 0) {
+            float inv = profCnt > 0 ? 1.0f / (147456.0f * (float)profCnt) : 0.0f;
+            printf("frame %d tris=%d dropped=%d boxes=%d meshes=%d pkt=%d pkdrop=%d ms_box=%.2f ms_mesh=%.2f ms_pkt=%.2f ms_dma=%.2f ms_tot=%.2f\n", dbgFrames,
+                   numCpuTris, droppedCpuTris, numCpuBoxes, numCpuMeshes, lastPktUsed, pktDropped,
+                   profAccBox * inv, profAccMesh * inv, profAccPkt * inv,
+                   profAccDma * inv, profAccTot * inv);
+            fflush(stdout);
+            profAccBox = profAccMesh = profAccPkt = profAccDma = profAccTot = 0;
+            profCnt = 0;
+        }
         dbgFrames++;
         return EVENTPROCESSED;
     }

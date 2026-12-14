@@ -14,7 +14,7 @@ AR      := ee-ar
 CPP     := cpp
 DVPAS   := ee-dvp-as
 
-CXXFLAGS := -O2 -DRW_PS2 -DLODEPNG_NO_COMPILE_CPP -DNDEBUG -DLUA_USE_C89=1 \
+CXXFLAGS := -O3 -fsingle-precision-constant -DRW_PS2 -DLODEPNG_NO_COMPILE_CPP -DNDEBUG -DLUA_USE_C89=1 \
             -Wall -Wno-unused-parameter \
             -fno-exceptions -fno-common \
             -Icompat -Ilualib/lua-5.4.7/src \
