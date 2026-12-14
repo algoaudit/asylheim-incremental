@@ -457,11 +457,15 @@ AppEventHandler(sk::Event e, void *param)
         globals.width = 640;
         globals.height = 512;
         globals.windowtitle = "Asylheim RenderWare PS2 PoC";
+        printf("evt INITIALIZE\n");
         return EVENTPROCESSED;
     case PLUGINATTACH:
+        printf("evt PLUGINATTACH\n");
         return attachPlugins() ? EVENTPROCESSED : EVENTERROR;
     case RWINITIALIZE:
+        printf("evt RWINITIALIZE start\n");
         if (!InitRW()) return EVENTERROR;
+        printf("engine open ok\n");
         buildRoom();
         printf("librw PS2 test room ready, atomics=%d\n", numAtomics);
         return EVENTPROCESSED;

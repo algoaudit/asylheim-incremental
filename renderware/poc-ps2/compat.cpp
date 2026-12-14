@@ -215,12 +215,20 @@ loadEmbedded(const unsigned char *start, const unsigned char *end,
 int
 sceSifLoadModule(const char *path, int arg_len, const char *args)
 {
-    if (strstr(path, "sio2man"))
-        return loadEmbedded(_binary_sio2man_irx_start,
-                            _binary_sio2man_irx_end, arg_len, args);
-    if (strstr(path, "padman"))
-        return loadEmbedded(_binary_padman_irx_start,
-                            _binary_padman_irx_end, arg_len, args);
+    if (strstr(path, "sio2man")) {
+        printf("loadmod sio2man...\n");
+        int rc = loadEmbedded(_binary_sio2man_irx_start,
+                              _binary_sio2man_irx_end, arg_len, args);
+        printf("loadmod sio2man rc=%d\n", rc);
+        return rc;
+    }
+    if (strstr(path, "padman")) {
+        printf("loadmod padman...\n");
+        int rc = loadEmbedded(_binary_padman_irx_start,
+                              _binary_padman_irx_end, arg_len, args);
+        printf("loadmod padman rc=%d\n", rc);
+        return rc;
+    }
     return SifLoadModule(path, arg_len, args);
 }
 
