@@ -37,6 +37,7 @@
 #include "gta_anim_radio.h" // GTA-Aktionsanims, Schritt-Takt, NPC-Gesten, Bulli-Radio // 36 echte CC0-3D-Modelle, mm-Shorts Z-up (tools/convert_meshes_ps2.py)
 #include "signs_embedded.h" // 256x256-Atlas mit 16 lesbaren Schildern (tools/gen_signs_atlas.py)
 #include "telefon_pcm.h"
+#include "gta_sky_fx.h" // GTA-SKY-FX HOOK: Sky-Bogen + Reward-Partikel (nur Anzeige)
 #include "voice_pcm.h" // Deutsche Sprachbank: 43 Clips (Missionen, Story, NPCs), 8-Bit-Packung // Telefon-Sprache PCM 22050/16/1 (audio_src/erzeuge_sprache.sh)
 #include "gta_police_wanted.h" // GTA-POLICE-WANTED HOOK: 1-3-Sterne-System Polizei/Ordnungsamt
 #include "gta_minigames_polish.h" // GTA-MINIGAMES-POLISH HOOK: Express/Flow/Fanfare-Regeln
@@ -71,6 +72,9 @@ static void phoneSpeechPlay(); // Telefon-Event: echte Sprache (Audio-Kind 4)
 static void voicePlay(int clip);    // Sprachbank-Clip 0..42 (de-DE)
 static void hideCpuBox(int idx); // Definition bei den NPC-Helfern (Vorab-Deklaration)
 static void addGeld(int amt);
+static void gtaHudUpdate(float dt, int geldNow, int rufNow); // GTA-RADAR-HUD HOOK fwd
+static void gtaHudSnap(int geldNow, int rufNow); // GTA-RADAR-HUD HOOK fwd
+static void gtaHudSpawnLabeled(const char *prefix, int delta, int isRuf, int geldNow, int rufNow); // GTA-RADAR-HUD HOOK fwd
 static void runIncrementalSelfTest(); // Definition unten          // Definition bei den Geldregeln unten
 static void runBulliWeatherSelfTest();  // Definition unten (Bulli-Umbau + Wetter)
 static bool spendMoney(int cost, const char *penName); // Definition bei den Geldregeln unten
@@ -1938,6 +1942,7 @@ static void buyPeeler() {
              kPeelerName[peelerLv - 1], peelerLv);
     showMsg("SCHALER GEKAUFT", l2, kPeelerInfo[peelerLv - 1], "",
             120, 255, 140, 3.0f, false);
+    gtaBurstGold(320.0f, 260.0f); // GTA-SKY-FX HOOK: Upgrade-Funken
     printf("peeler bought lv=%d cost=%d geld=%d\n", peelerLv, cost, geld);
     fflush(stdout);
     luaEvent("peeler_bought", peelerLv, cost);
@@ -2405,6 +2410,7 @@ static void creditGeldNow(int amt) {
     incrEarned += amt;
     gainShown = amt;
     gainTtl = 1.6f;
+    gtaBurstGold(320.0f, 300.0f); // GTA-SKY-FX HOOK: Goldfunken je Gutschrift
     sfxPlay(6); // Kassen-Cha-Ching
     checkRankUp();
 }
@@ -2617,6 +2623,7 @@ static void updateRouletteEvent(float dt, float elapsed, uint32 pressedButtons) 
         if (playerDirtyTimer <= 0.0f && before > 0.0f) {
             showMsg("SAUBER GEDUSCHT", "BESCHMUTZUNG WEG", "", "",
                     120, 255, 140, 3.0f, false);
+            gtaBurstWater(320.0f, 320.0f); // GTA-SKY-FX HOOK: Wassertropfen
             printf("roulette dirty shower cleared before=%.0f geld=%d\n",
                    (double)before, geld);
             fflush(stdout);
@@ -2756,6 +2763,7 @@ static void missionComplete(int idx) {
     snprintf(l1, sizeof(l1), "MISSION %d/10: %s", missionCount, kMissionTitel[idx]);
     snprintf(l2, sizeof(l2), "+%d EUR  RUF +%d", kMissionGeld[idx], kMissionRuf[idx]);
     showMsg(l1, l2, "WEITER SO", "", 255, 210, 90, 3.5f, false);
+    gtaBurstGoldBig(320.0f, 200.0f); // GTA-SKY-FX HOOK: Missions-Burst
     printf("mission done idx=%d count=%d geld_reward=%d geld=%d ruf=%d\n",
            idx, missionCount, kMissionGeld[idx], geld, ruf);
     luaEvent("mission_done", idx, missionCount);
@@ -2773,6 +2781,7 @@ static void checkRankUp() {
     snprintf(l1, sizeof(l1), "RANG-AUFSTIEG: %s", kRankName[idx]);
     snprintf(l2, sizeof(l2), "PUNKTE %d - WEITER SO", rankScore());
     showMsg(l1, l2, "", "", 255, 210, 90, 4.0f, false);
+    gtaBurstGoldBig(320.0f, 170.0f); // GTA-SKY-FX HOOK: Rangaufstieg-Burst
     printf("rank up idx=%d name=%s score=%d earned=%d missions=%d ruf=%d\n",
            idx, kRankName[idx], rankScore(), totalEarned, missionCount, ruf);
     fflush(stdout);
@@ -3283,6 +3292,7 @@ static bool villageDeliverKueche() {
     needBoost(NEED_ESSEN, 12.0f);
     needBoost(NEED_ANERK, 4.0f);
     addGeld(cfgDeliverKueche);
+    gtaHudSpawnLabeled("LIEFERUNG", 0, 0, geld, ruf); // GTA-RADAR-HUD HOOK
     showMsg("LIEFERUNG KUECHE", "ESSEN ABGEGEBEN", "BEWOHNER SATT", "",
             120, 255, 140, 3.0f, false);
     printf("village deliver place=kueche item=essen reward=%d geld=%d stock_e=%d\n",
@@ -3298,6 +3308,7 @@ static bool villageDeliverFahrzeug() {
     incrDeliveries++;
     addGeld(cfgDeliverFahrzeug);
     ruf = clampRufVal(ruf + 1);
+    gtaHudSpawnLabeled("BULLI", 0, 0, geld, ruf); // GTA-RADAR-HUD HOOK
     showMsg("FAHRZEUG BETANKT", "HEIM-AUTO IST BEREIT", "VERSORGUNG KOMPLETT",
             "", 120, 255, 140, 3.0f, false);
     printf("village deliver place=parkplatz item=sprit reward=%d geld=%d stock_s=%d\n",
@@ -4623,6 +4634,7 @@ static void loadCheckpoint() {
     tagesChannel = -1;
     geld = checkpoint.geld;
     ruf = checkpoint.ruf;
+    gtaHudSnap(geld, ruf); // GTA-RADAR-HUD HOOK: kein Popup nach Laden
     weekNumber = checkpoint.weekNumber;
     weekTimeLeft = checkpoint.weekTimeLeft;
     taxWarned = weekTimeLeft <= 15.0f;
@@ -8224,6 +8236,7 @@ static void updateIncrementalSystems(float dt) {
                 for (int i = 0; i < 6; i++) if (wasteActive[i]) wasteCount++;
                 printf("staff putz cleaned remaining=%d lv=%d\n",
                        wasteCount, staffLv[1]);
+    gtaPartsUpdate(dt); // GTA-SKY-FX HOOK: Partikel-Zeitlauf
                 fflush(stdout);
             }
         }
@@ -9333,6 +9346,7 @@ static void updateGame(float dt, float elapsed) {
     int prevPortalInt = portalInterior; updatePortal(dt); if (portalInterior != prevPortalInt) gaRestartAction(ACT_PORTAL_DOOR);
     gameClock += dt;
     if (gainTtl > 0.0f) gainTtl -= dt;
+    gtaHudUpdate(dt, geld, ruf); // GTA-RADAR-HUD HOOK: Popups altern + Geld/Ruf-Poll
     if (invCoffeeT > 0.0f) invCoffeeT -= dt;
     for (int i = 0; i < 8; i++) { // Welt-Pickups nach 180 s sanft zurueck
         if (!invPickups[i].taken) continue;
@@ -12903,6 +12917,7 @@ static float drawUiTextFit(qword_t **pq, float x, float y, const char *text,
     return drawUiText(pq, x, y, text, r, g, b, sc);
 }
 
+#include "gta_radar_hud.h" // GTA-RADAR-HUD HOOK: Bezel/N-Pip/Wegpfeil/Popups/Ausdauer
 // ---- 2D-Radar (unten rechts, 538..630 x 346..438) -------------------
 // Blick-orientiert: Spieler-Dreieck zeigt nach oben, die Welt dreht
 // sich darunter; "N" markiert Norden am Rand. Reichweite 42 m auf
@@ -12955,6 +12970,7 @@ static void radarDot(qword_t **pq, float wx, float wy, float size,
     emitScreenQuad(pq, sx - size * 0.5f, sy - size * 0.5f, size, size, r, g, b);
 }
 static void drawRadar(qword_t **q) {
+    gtaHudDrawRadarFrame(q); // GTA-RADAR-HUD HOOK: dunkelgoldener Radar-Rahmen
     emitGlassPanel(q, 538.0f, 346.0f, 92.0f, 92.0f, 150, 160, 175);
     // Mittelkreuz dezent (Lesbarkeit im Dunkelbereich)
     emitScreenQuad(q, 541.0f, kRadarCY, 86.0f, 1.0f, 38, 46, 60);
@@ -13032,18 +13048,20 @@ static void drawRadar(qword_t **q) {
             emitScreenQuad(q, sx - c2 * 0.5f, sy - c2 * 0.5f, c2, c2, 255, 240, 170);
         }
     }
+    {   // GTA-RADAR-HUD HOOK: Off-Radar-Zielpfeil am Rand (nur ausserhalb 42 m)
+        float wsx, wsy;
+        radarProjRaw(tgtX, tgtY, &wsx, &wsy);
+        gtaHudDrawWaypoint(q, wsx - kRadarCX, wsy - kRadarCY, modalAnimT);
+    }
     // Spieler-Dreieck (zeigt nach oben = Blickrichtung), dunkler Saum.
     emitPacketTri(q, kRadarCX, kRadarCY - 11.0f, kRadarCX + 8.0f, kRadarCY + 8.0f,
                   kRadarCX - 8.0f, kRadarCY + 8.0f, 13, 17, 26);
     emitPacketTri(q, kRadarCX, kRadarCY - 8.0f, kRadarCX + 6.0f, kRadarCY + 6.0f,
                   kRadarCX - 6.0f, kRadarCY + 6.0f, 245, 245, 245);
-    // Nordmarkierung am Rand: Norden in Radar-Koordinaten.
-    {
-        float syaw = sinf(playerYaw), cyaw = cosf(playerYaw);
-        float nx = kRadarCX + (-cyaw) * 34.0f;
-        float ny = kRadarCY - syaw * 34.0f;
-        drawUiText(q, nx - 4.0f, ny - 6.0f, "N", 255, 215, 110, 0.75f);
-    }
+    // GTA-RADAR-HUD HOOK: rotierender N-Kompass-Pip (Goldraute + N) am Rand.
+    gtaHudDrawNorthPip(q, playerYaw, kRadarCX, kRadarCY);
+    // GTA-RADAR-HUD HOOK: Ausdauerbalken direkt unter dem Radar.
+    gtaHudDrawStaminaBar(q, stamina, invCoffeeT, modalAnimT);
 }
 
 // HUD: oben links Tageskarte (Tag, Status-Pips, Ziel, Stand), oben
@@ -13189,6 +13207,7 @@ static void drawMainMenu(qword_t **q) {
                py + ph - 16.0f, "Red Hat Display", 110, 120, 135, 0.6f);
 }
 
+static qword_t **gtaFxPQ; // GTA-SKY-FX HOOK: Paketstrom-Zeiger je Bild
 static void drawHud(qword_t **q) {
     emitUiStateOn(q);
     if (gameState == GS_MENU) { // Hauptmenue ersetzt das Spiel-HUD
@@ -13430,6 +13449,7 @@ static void drawHud(qword_t **q) {
         }
         drawUiTextFit(q, barx + 46.0f, 43.0f, tbuf, 200, 220, 255, 70.0f, 0.8f);
     }
+    if (gameState == GS_PLAY && !pauseOpen) gtaHudDrawPopups(q); // GTA-RADAR-HUD HOOK
     if (gameState == GS_PLAY && !pauseOpen && playerDirtyTimer > 0.0f) {
         snprintf(tbuf, sizeof(tbuf), "BESCHMUTZT - DUSCHEN! %ds",
                  (int)(playerDirtyTimer + 0.5f));
@@ -13475,16 +13495,7 @@ static void drawHud(qword_t **q) {
             }
         }
     }
-    // Sprint-Ausdauer: kleiner Balken links, sobald sie fehlt/laeuft.
-    if (gameState == GS_PLAY && !pauseOpen && (sprinting || stamina < 0.99f)) {
-        float st = stamina < 0.0f ? 0.0f : (stamina > 1.0f ? 1.0f : stamina);
-        emitScreenQuadA(q, 12.0f, 398.0f, 90.0f, 7.0f, 13, 17, 26, 150);
-        if (st > 0.0f)
-            emitScreenQuad(q, 12.0f, 398.0f, 90.0f * st, 7.0f,
-                           st > 0.35f ? 120 : 255, st > 0.35f ? 255 : 90,
-                           st > 0.35f ? 140 : 60);
-        drawUiText(q, 108.0f, 395.0f, "Sprint", 170, 230, 255, 0.75f);
-    }
+    // GTA-RADAR-HUD HOOK: Ausdauerbalken sitzt unter dem Radar
     if (gameState == GS_PLAY && !pauseOpen && rouletteScuffleActive) {
         emitGlassPanel(q, 170.0f, 350.0f, 300.0f, 48.0f, 255, 110, 80);
         float sw = uiTextWidth("ABWEHR! SCHNELL TAPPEN", 1.0f);
@@ -13728,6 +13739,7 @@ static void drawHud(qword_t **q) {
                 int mi = mr * 2 + mc;
                 snprintf(tbuf, sizeof(tbuf), "%s %s", missionDone[mi] ? "[X]" : "[ ]",
                          kMissionTitel[mi]);
+    gtaFxPQ = q; gtaPartsDraw(); // GTA-SKY-FX HOOK: Reward-Partikel im HUD
                 drawUiTextFit(q, px2 + 16.0f + (float)mc * 224.0f, oy, tbuf,
                               missionDone[mi] ? 120 : 200,
                               missionDone[mi] ? 255 : 200,
@@ -13856,6 +13868,13 @@ static void emitSkyDisc(qword_t **pq, float sx, float sy, float rad, int r, int 
                       r, g, b);
     }
 }
+// GTA-SKY-FX HOOK: Senken auf den Paketstrom (Zeiger je Bild gesetzt).
+static void gtaFxQuadSinkFn(float x, float y, float w, float h, int r, int g, int b, int a) {
+    emitScreenQuadA(gtaFxPQ, x, y, w, h, r, g, b, a < 0 ? 0 : (a > 128 ? 128 : a));
+}
+static void gtaFxDiscSinkFn(float cx, float cy, float rad, int r, int g, int b) {
+    emitSkyDisc(gtaFxPQ, cx, cy, rad, r, g, b);
+}
 static void emitSky(qword_t **pq) {
     float hy = 224.0f + kFocal * tanf(viewPitch);
     const int bands = 32;
@@ -13943,6 +13962,31 @@ static void emitSky(qword_t **pq) {
                 emitSkyDisc(pq, sx, sy, 18.0f, 172, 188, 214);
                 emitSkyDisc(pq, sx, sy, 13.0f, 224, 234, 248);
             }
+        }
+    }
+    // GTA-SKY-FX HOOK: Bogen-Layer (Band, Halo, Kern, Mond, 16 Sterne)
+    // nur draussen; Wolkenwert speist die Wetter-Schicht in cloud ein.
+    {
+        static bool gtaFxAttached = false;
+        if (!gtaFxAttached) {
+            gtaSkyAttach(gtaFxQuadSink, gtaFxDiscSink);
+            gtaPartsInit();
+            gtaFxAttached = true;
+        }
+        if (!playerInHall()) {
+            GtaSkyIn fxIn;
+            GtaSkyOut fxOut;
+            float gtaPitch = viewFwd[2] < -1.0f ? -1.0f : (viewFwd[2] > 1.0f ? 1.0f : viewFwd[2]);
+            float gtaFwd[3], gtaRight[3], gtaUp[3];
+            fxIn.hour = dayClock;
+            fxIn.cloud = (weatherState == 2 ? 0.85f : (weatherState == 1 ? 0.50f : 0.0f)); // Wetter-Layer: 0 klar .. 1 bedeckt
+            fxIn.sunR = sunColR; fxIn.sunG = sunColG; fxIn.sunB = sunColB;
+            fxIn.horR = horR; fxIn.horG = horG; fxIn.horB = horB;
+            gtaSkyCompute(&fxIn, &fxOut);
+            gtaBasisFromYawPitch(atan2f(viewFwd[1], viewFwd[0]), asinf(gtaPitch),
+                                 gtaFwd, gtaRight, gtaUp);
+            gtaFxPQ = pq;
+            gtaSkyDraw(&fxOut, &fxIn, viewEye, gtaFwd, gtaRight, gtaUp, gameClock);
         }
     }
 }
