@@ -44,6 +44,7 @@
       <button class="chip tool" id="radioBtn" type="button" aria-pressed="false" title="Heim-Bulli-Radio wechseln (R)">Radio aus (R)</button>
       <button class="chip tool" id="busChip" type="button" title="Bus-Schnellreise an einer Haltestelle (B)">Bus (B)</button>
       <button class="chip tool" id="contractChip" type="button" title="Hesepe Bulli- und Kurierauftrag starten (N)">Hesepe-Auftrag (N)</button>
+      <button class="chip tool" id="gfxChip" type="button" title="Grafik- und Sichtweiten-Einstellungen öffnen">Grafik</button>
       <button class="chip tool" id="soundBtn" type="button" aria-pressed="true">Ton an</button>
       <button class="chip reset" id="resetBtn" type="button">Neustart</button>
     </div>
@@ -95,6 +96,32 @@
   <section id="trophyModal" hidden aria-label="Trophäen">
     <div class="lg-head"><b>Trophäen</b><span id="trophyModalInfo"></span><button id="trophyCloseBtn" type="button" aria-label="Trophäen schließen">×</button></div>
     <div id="trophyList"></div>
+  </section>
+
+  <section id="gfxModal" hidden aria-label="Grafik und Sichtweite">
+    <div class="lg-head"><b>Grafik</b><span id="gfxModalInfo"></span><button id="gfxCloseBtn" type="button" aria-label="Grafik-Menü schließen">×</button></div>
+    <div class="gfxGroup">
+      <span class="gfxGroupLabel">Sichtweite</span>
+      <div class="gfxSeg" role="group" aria-label="Sichtweite wählen">
+        <button type="button" data-gfx-view="nah" aria-pressed="false">Nah · 550 m</button>
+        <button type="button" data-gfx-view="weit" aria-pressed="false">Weit · 950 m</button>
+        <button type="button" data-gfx-view="ultra" aria-pressed="false">Ultra · 1250 m</button>
+      </div>
+      <p id="gfxViewHint"></p>
+    </div>
+    <div class="gfxGroup">
+      <span class="gfxGroupLabel">Auflösung</span>
+      <div class="gfxSeg" role="group" aria-label="Auflösungs-Skala wählen">
+        <button type="button" data-gfx-pixel="1" aria-pressed="false">1,0 · Schnell</button>
+        <button type="button" data-gfx-pixel="1.5" aria-pressed="false">1,5 · Ausgewogen</button>
+        <button type="button" data-gfx-pixel="2" aria-pressed="false">2,0 · Scharf</button>
+      </div>
+    </div>
+    <div class="gfxGroup gfxChecks">
+      <label class="gfxChk"><input id="gfxCloudsChk" type="checkbox"> 3D-Wolken</label>
+      <label class="gfxChk"><input id="gfxRainChk" type="checkbox"> Regen &amp; Wetterleuchten</label>
+      <label class="gfxChk"><input id="gfxPerfChk" type="checkbox"> Leistungs-HUD (F3)</label>
+    </div>
   </section>
 
   <section id="microCard" hidden aria-label="Bewohner-Wunsch">
@@ -154,7 +181,8 @@
       <p><b>Papiere:</b> Im Steuer-Panel vorbereiten, selbst machen (nah dran stehen, E) oder Betreuer zuweisen.</p>
       <p><b>Inventar:</b> Taste I oder Knopf oben. Farbige Würfel in der Halle einsammeln, im Panel benutzen.</p>
       <p><b>Bus und Aufträge:</b> Zu Fuß an einer Haltestelle <b>B</b> drücken und Ziel wählen (2 EUR, gratis ab Ruf 85 oder Tag 10, bei 2+ Sternen gesperrt). <b>N</b> startet einen Hesepe-Auftrag mit grünem GPS-Ziel und goldenem Ring am Ziel. Express gibt +50 %, Serien bis x1,5.</p>
-      <p><b>Fotomodus:</b> Taste <b>P</b> blendet das gesamte HUD aus (nur der winzige Hinweis unten links bleibt) — perfekt für Screenshots von Hesepe. Erneut <b>P</b> oder <b>Escape</b> beendet ihn. Bei offenem Menü, Bus-Modal, Trophäen-Übersicht oder Weltkarte bleibt <b>P</b> blockiert.</p>
+      <p><b>Fotomodus:</b> Taste <b>P</b> blendet das gesamte HUD aus (nur der winzige Hinweis unten links bleibt) — perfekt für Screenshots von Hesepe. Erneut <b>P</b> oder <b>Escape</b> beendet ihn. Bei offenem Menü, Bus-Modal, Grafik-Menü, Trophäen-Übersicht oder Weltkarte bleibt <b>P</b> blockiert.</p>
+      <p><b>Grafik:</b> Knopf <b>Grafik</b> oben stellt die Sichtweite ein — Nah 550 m, Weit 950 m (Standard) oder Ultra 1250 m mit Panoramasicht bis Bahnhof und Stichkanal — plus Auflösung und Schalter für Wolken und Regen. Taste <b>F3</b> zeigt ein kleines Leistungs-HUD (FPS, Sichtweite, Draw-Calls, Dreiecke).</p>
       <p><b>Tab im Hintergrund?</b> Kurze Rückkehr bringt ehrlichen Ertrag (bis 5 Min.), die Steuerwoche pausiert.</p>
       <p><b>Fluss, Express und Wünsche:</b> Stationen am Stück geben FLOW-Bonus bis +40 %. Bulli in 90 Sekunden abladen gibt +25 % und +1 Ruf. Bewohner-Wünsche kommen etwa alle 150 Sekunden — passende Station erledigen.</p>
       <p><b>Gesucht (Polizei):</b> Schüsse mit Treffer, rasantes Fahren mit Kollisionen und die Roulette-Raufelei geben bis 3 Sterne. Ruhig bleiben lässt die Stufen verfallen (1 Stern nach 35 s weg, 2 Sterne sinken nach 45 s auf 1). Die Buße (15 / 25 / 40 EUR) sauber an der Anmeldung oder im Polizeibüro zahlen — an der Anmeldung mit <b>E</b> oder über den Button oben rechts. Bei 3 Sternen erwischt euch die Polizei sonst: 40 EUR, −6 Ruf, zurück zur Anmeldung.</p>
@@ -208,6 +236,8 @@
       <div id="tachoBarWrap" aria-hidden="true"><div id="tachoBarFill" class="band-green"></div></div>
     </div>
   </div>
+
+  <div id="perfHud" hidden role="status" aria-label="Leistungsanzeige"><span id="perfHudText">0 FPS · Sicht 950m · 0 Calls · 0 Tris</span></div>
 
   <div id="photoHint" hidden aria-hidden="true">P: Fotomodus aus</div>
 

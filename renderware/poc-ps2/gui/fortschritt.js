@@ -26,6 +26,7 @@ function zeige(i) {
   $("titel").textContent = tafeln[aktuell].dataset.titel;
   if (aktuell === 0) ladeEmulatorBild(true);
   if (aktuell === 7 && !shotCache.length) ladeScreenshots();
+  if (aktuell === 9 && !qaVersucht) ladeQaProofs();
 }
 knöpfe.forEach((b) => b.addEventListener("click", () => zeige(+b.dataset.tab)));
 document.addEventListener("keydown", (ev) => {
@@ -753,6 +754,193 @@ $("btnSnapshot").addEventListener("click", async () => {
     hinweis.textContent = "Snapshot nicht möglich (" + e.message + ").";
   }
 });
+
+// ---------------- Studio v9: 1:1-Bus-Haltestellen & Bulli-Auftraege ----------------
+// Echte Spiel-Daten (keine erfundenen Werte): die 6 Bus-Haltestellen
+// kommen aus gta_hesepe_1to1_pois.h (kHesepe1to1BusStops, Fahrpreis
+// 2 EUR, gratis ab Ruf 85 oder Tag 10) und die 6 Bulli-Auftraege aus
+// gta_hesepe_contracts.h (kHcContracts mit Start/Mitte/Ziel, Zeitlimit,
+// Basis-Lohn in EUR und Basis-Ruf). Die 1:1-Weltkarte in studio.js
+// zeichnet genau diese Tabellen (window.HS9_*), damit Haltestellen-
+// Schilder und Auftragsrouten immer zum Spielstand passen.
+const HS9_BUS_FARE_EUR = 2;   // Fahrpreis je Fahrt: 2 EUR
+const HS9_BUS_FREE_RUF = 85;  // gratis ab Ruf 85 (Stammkarte)
+const HS9_BUS_FREE_DAY = 10;  // gratis ab Tag 10 (Stammkarte)
+const HS9_BUS_STOPS = [
+  {id: "bus-lab", name: "HESEPE LAB", x: 8, y: -18, zoneId: 0},
+  {id: "bus-rehhagen", name: "IM REHHAGEN", x: -203, y: 55, zoneId: 0},
+  {id: "bus-sonderposten", name: "B68 SONDERPOSTEN", x: 1020, y: 260, zoneId: 3},
+  {id: "bus-b68-b218", name: "B68/B218 ANSCHLUSS", x: 765, y: -495, zoneId: 2},
+  {id: "bus-kirche", name: "HESEPE KIRCHE", x: 1044, y: -175, zoneId: 4},
+  {id: "bus-bahnhof", name: "BAHNHOF HESEPE", x: 1252, y: -735, zoneId: 5},
+];
+const HS9_BULLI_JOBS = [
+  {id: "bahnhof-shuttle", name: "Bahnhof-Shuttle", code: "BAHNHOF-SHUTTLE",
+   pickup: {label: "BAHNHOF", x: 1080, y: -440}, mid: null,
+   drop: {label: "LAB-TOR", x: 0, y: -20},
+   timeLimitSec: 150, baseEUR: 42, baseRuf: 4},
+  {id: "sonderposten-lieferung", name: "Sonderposten-Lieferung", code: "SONDERPOSTEN-EINKAUF",
+   pickup: {label: "SONDERPOSTEN", x: 1020, y: 300}, mid: null,
+   drop: {label: "LAB-TOR", x: 0, y: -20},
+   timeLimitSec: 140, baseEUR: 38, baseRuf: 3},
+  {id: "b68-b218-postfahrt", name: "B68/B218-Postfahrt", code: "B68-AKTENKURIER",
+   pickup: {label: "LAB-TOR", x: 0, y: -20},
+   mid: {label: "KIRCHE", x: 1062, y: -175},
+   drop: {label: "LAB-TOR", x: 0, y: -20},
+   timeLimitSec: 150, baseEUR: 40, baseRuf: 4},
+  {id: "kirchengemeinde-hilfe", name: "Kirchengemeinde-Hilfe", code: "GRUNDSCHUL-LIEFERUNG",
+   pickup: {label: "LAB-TOR", x: 0, y: -20}, mid: null,
+   drop: {label: "GRUNDSCHULE", x: 860, y: -515},
+   timeLimitSec: 130, baseEUR: 36, baseRuf: 3},
+  {id: "rehhagen-express", name: "Rehhagen-Express", code: "B218-EXPRESSFAHRT",
+   pickup: {label: "B68/B218", x: 730, y: -540}, mid: null,
+   drop: {label: "BAHNHOF", x: 1080, y: -440},
+   timeLimitSec: 110, baseEUR: 24, baseRuf: 2},
+  {id: "gross-hesepe-rundfahrt", name: "Groß-Hesepe-Rundfahrt", code: "REHHAGEN-RUNDFAHRT",
+   pickup: {label: "REHHAGEN", x: 285, y: -38},
+   mid: {label: "SONDERPOSTEN", x: 1020, y: 300},
+   drop: {label: "LAB-TOR", x: 0, y: -20},
+   timeLimitSec: 150, baseEUR: 42, baseRuf: 4},
+];
+window.HS9_BUS_STOPS = HS9_BUS_STOPS;
+window.HS9_BULLI_JOBS = HS9_BULLI_JOBS;
+window.HS9_BUS_FARE_EUR = HS9_BUS_FARE_EUR;
+window.HS9_BUS_FREE_RUF = HS9_BUS_FREE_RUF;
+window.HS9_BUS_FREE_DAY = HS9_BUS_FREE_DAY;
+function hs9JobPunkte(job) {
+  if (!job || !job.pickup || !job.drop) return [];
+  return job.mid ? [job.pickup, job.mid, job.drop] : [job.pickup, job.drop];
+}
+function hs9JobDistanz(job) {
+  const punkte = hs9JobPunkte(job);
+  let gesamt = 0;
+  for (let i = 1; i < punkte.length; i++) {
+    gesamt += Math.hypot(+punkte[i].x - +punkte[i - 1].x,
+      +punkte[i].y - +punkte[i - 1].y);
+  }
+  return Math.round(gesamt);
+}
+
+// ---------------- Studio v9: PS2-QA-Sichtpruefung & Kontaktboegen ----------------
+let qaCache = [];
+let qaVersucht = false;
+let qaBericht = null;
+function qaTypText(typ) {
+  if (typ === "contact") return "Kontaktbogen";
+  if (typ === "preview") return "Vorschau";
+  return "QA-Bild";
+}
+function qaProofUrl(p) {
+  if (p && p.url) return p.url;
+  return "/api/qa-proof-img?dir=" + encodeURIComponent((p && p.dir) || "preview") +
+    "&name=" + encodeURIComponent((p && p.name) || "");
+}
+function qaFeldLabel(schluessel) {
+  const k = String(schluessel || "").toLowerCase();
+  if (k.includes("boot")) return "Boot-Zeit";
+  if (k.includes("steady")) return "Steady-State";
+  if (k === "verdict" || k === "ergebnis" || k === "status") return "Verdict";
+  return String(schluessel || "Wert");
+}
+function qaFeldWert(schluessel, wert) {
+  if (typeof wert === "boolean") return wert ? "ja" : "nein";
+  const k = String(schluessel || "").toLowerCase();
+  let text = zahl(wert);
+  if (typeof wert === "number" && (k.includes("ms") || k.includes("millisek"))) text += " ms";
+  else if (typeof wert === "number" && (k.includes("sec") || k.includes("sekund"))) text += " s";
+  return text;
+}
+function qaBerichtHtml(report) {
+  if (!report || !report.felder) return "";
+  const felder = Object.entries(report.felder);
+  if (!felder.length) return "";
+  return felder.map(([k, v]) => {
+    const lk = String(k).toLowerCase();
+    const istVerdict = lk === "verdict" || lk === "ergebnis" || lk === "status";
+    const vs = String(v == null ? "" : v).toUpperCase();
+    const cls = istVerdict && vs.includes("PASS") ? " pass"
+      : istVerdict && (vs.includes("FAIL") || vs.includes("FEHL")) ? " fail" : "";
+    return `<span class="qa-chip${cls}">${esc(qaFeldLabel(k))}: <b>${esc(qaFeldWert(k, v))}</b></span>`;
+  }).join("");
+}
+function renderQaProofs(d) {
+  qaCache = (d && Array.isArray(d.bilder)) ? d.bilder : [];
+  qaBericht = (d && d.qa_report) || null;
+  const quellenText = (d && Array.isArray(d.quellen))
+    ? d.quellen.map((q) => `${esc(q.ordner || q.dir)}: ${esc(zahl(q.anzahl))} Bilder`).join(" · ")
+    : "";
+  setHtml("qaStand", "qa",
+    `Quelle: QA-Ordner _preview/ und run/ über /api/qa-proofs · ` +
+    `${esc(zahl(qaCache.length))} QA-Bilder` +
+    (quellenText ? ` (${quellenText})` : "") +
+    (d && d.zeit_utc ? ` · Stand ${standFmt(d.zeit_utc)}` : ""));
+  const repEl = $("qaReport");
+  const repHtml = qaBerichtHtml(qaBericht);
+  if (repEl && sigs.qaReport !== repHtml) { sigs.qaReport = repHtml; repEl.innerHTML = repHtml; }
+  const grid = $("qaGrid");
+  if (!grid) return;
+  const html = qaCache.length ? qaCache.map((p) => {
+    const url = qaProofUrl(p);
+    return `<figure><img src="${esc(url)}" data-dir="${esc(p.dir || "")}" ` +
+      `data-name="${esc(p.name || "")}" alt="${esc(p.name || "QA-Bild")}" ` +
+      `loading="lazy" tabindex="0">` +
+      `<figcaption><span class="qa-art">${esc(qaTypText(p.typ))}</span>` +
+      `<span class="name">${esc(p.name || "")}</span><br>` +
+      `${esc(p.dir === "run" ? "run/" : "_preview/")} · ${bytesFmt(p.bytes)} · ${standFmt(p.stand)}</figcaption></figure>`;
+  }).join("") : `<p class="qa-leer">Noch keine QA-Kontaktbögen oder ` +
+    `Vorschauen vorhanden. Lege Bilder wie <code>qa_stand.png</code>, ` +
+    `<code>*_contact.png</code> oder <code>*_preview.png</code> in ` +
+    `<code>_preview/</code> oder <code>run/</code> ab – sie erscheinen ` +
+    `dann hier zur Sichtprüfung (mit <code>qa_report.json</code> für ` +
+    `Boot-Zeit, Steady-State-ms und Verdict).</p>`;
+  if (sigs.qaGrid !== html) { sigs.qaGrid = html; grid.innerHTML = html; }
+}
+function ladeQaProofs() {
+  qaVersucht = true;
+  fetch("/api/qa-proofs").then((r) => {
+    if (!r.ok) throw new Error("QA " + r.status);
+    return r.json();
+  }).then((d) => renderQaProofs(d)).catch(() => {
+    qaCache = []; qaBericht = null;
+    setHtml("qaStand", "qa", "QA-Sichtprüfung nicht ladbar (Server prüfen).");
+    const grid = $("qaGrid");
+    if (grid) grid.innerHTML = `<p class="qa-leer">QA-Bilder konnten nicht geladen werden. ` +
+      `Der Server ist erreichbar, wenn die Startansicht Daten zeigt – dann hier einfach neu laden.</p>`;
+    const repEl = $("qaReport");
+    if (repEl) repEl.innerHTML = "";
+  });
+}
+function oeffneQaLichtbox(dir, name) {
+  const p = qaCache.find((x) => (x.dir || "") === dir && x.name === name);
+  const url = p ? qaProofUrl(p) : ("/api/qa-proof-img?dir=" +
+    encodeURIComponent(dir || "preview") + "&name=" + encodeURIComponent(name || ""));
+  $("lbImg").src = url;
+  $("lbImg").alt = name || "QA-Bild";
+  $("lbTitel").textContent = name || "QA-Bild";
+  $("lbMeta").textContent = p
+    ? `${qaTypText(p.typ)} · ${p.dir === "run" ? "run/" : "_preview/"} · ` +
+      `${bytesFmt(p.bytes)} · Stand ${String(p.stand || "").replace("T", " ").replace("Z", " UTC")}`
+    : "";
+  const dl = $("lbDownload");
+  dl.href = url;
+  dl.setAttribute("download", name || "qa-bild.png");
+  const box = $("lichtbox");
+  if (box && !box.open) box.showModal();
+}
+const qaGridEl = $("qaGrid");
+if (qaGridEl) {
+  qaGridEl.addEventListener("click", (ev) => {
+    const img = ev.target.closest("img[data-name]");
+    if (img) oeffneQaLichtbox(img.dataset.dir || "", img.dataset.name || "");
+  });
+  qaGridEl.addEventListener("keydown", (ev) => {
+    if (ev.key !== "Enter") return;
+    const img = ev.target.closest("img[data-name]");
+    if (img) oeffneQaLichtbox(img.dataset.dir || "", img.dataset.name || "");
+  });
+}
+const btnQaReloadEl = $("btnQaReload");
+if (btnQaReloadEl) btnQaReloadEl.addEventListener("click", () => ladeQaProofs());
 
 // ---------------- Galerie, Vergleich, Lichtbox ----------------
 let shotCache = [];

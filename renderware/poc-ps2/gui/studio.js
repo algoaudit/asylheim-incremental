@@ -2369,7 +2369,7 @@ const hsCanvasEl = $("hesepeCanvas");
 const HS_S = { daten: null, budget: null, sel: null, drag: null,
   view: { cx: 0, cy: -32, scale: 3 }, kamera: { x: 0, y: -32 },
   stunde: 10, wetter: "klar", poiAus: new Set(), poiHover: null,
-  release: null };
+  release: null, hover9: null };
 function hsW() { return hsCanvasEl ? hsCanvasEl.width : 1200; }
 function hsH() { return hsCanvasEl ? hsCanvasEl.height : 640; }
 function hsPx(x) { return (x - HS_S.view.cx) * HS_S.view.scale + hsW() / 2; }
@@ -2455,6 +2455,168 @@ function hsPoiArt(p) {
 }
 function hsPoiDist(p) { return Math.hypot(+p.x || 0, +p.y || 0); }
 function hsPoiSichtbar(p) { return !(p && HS_S.poiAus.has(p.id)); }
+// ---------------- Studio v9: 1:1-Bus-Haltestellen (6) & Bulli-Auftraege (6) ----------------
+// Die Tabellen stehen kanonisch in fortschritt.js (window.HS9_*):
+// Haltestellen aus gta_hesepe_1to1_pois.h, Auftraege aus
+// gta_hesepe_contracts.h. Die Fallback-Kopien hier halten die Karte
+// auch ohne fortschritt.js funktionsfaehig (gleiche Werte).
+const HS9_FALLBACK_BUS = [
+  {id: "bus-lab", name: "HESEPE LAB", x: 8, y: -18, zoneId: 0},
+  {id: "bus-rehhagen", name: "IM REHHAGEN", x: -203, y: 55, zoneId: 0},
+  {id: "bus-sonderposten", name: "B68 SONDERPOSTEN", x: 1020, y: 260, zoneId: 3},
+  {id: "bus-b68-b218", name: "B68/B218 ANSCHLUSS", x: 765, y: -495, zoneId: 2},
+  {id: "bus-kirche", name: "HESEPE KIRCHE", x: 1044, y: -175, zoneId: 4},
+  {id: "bus-bahnhof", name: "BAHNHOF HESEPE", x: 1252, y: -735, zoneId: 5},
+];
+const HS9_FALLBACK_JOBS = [
+  {id: "bahnhof-shuttle", name: "Bahnhof-Shuttle", code: "BAHNHOF-SHUTTLE",
+   pickup: {label: "BAHNHOF", x: 1080, y: -440}, mid: null,
+   drop: {label: "LAB-TOR", x: 0, y: -20}, timeLimitSec: 150, baseEUR: 42, baseRuf: 4},
+  {id: "sonderposten-lieferung", name: "Sonderposten-Lieferung", code: "SONDERPOSTEN-EINKAUF",
+   pickup: {label: "SONDERPOSTEN", x: 1020, y: 300}, mid: null,
+   drop: {label: "LAB-TOR", x: 0, y: -20}, timeLimitSec: 140, baseEUR: 38, baseRuf: 3},
+  {id: "b68-b218-postfahrt", name: "B68/B218-Postfahrt", code: "B68-AKTENKURIER",
+   pickup: {label: "LAB-TOR", x: 0, y: -20}, mid: {label: "KIRCHE", x: 1062, y: -175},
+   drop: {label: "LAB-TOR", x: 0, y: -20}, timeLimitSec: 150, baseEUR: 40, baseRuf: 4},
+  {id: "kirchengemeinde-hilfe", name: "Kirchengemeinde-Hilfe", code: "GRUNDSCHUL-LIEFERUNG",
+   pickup: {label: "LAB-TOR", x: 0, y: -20}, mid: null,
+   drop: {label: "GRUNDSCHULE", x: 860, y: -515}, timeLimitSec: 130, baseEUR: 36, baseRuf: 3},
+  {id: "rehhagen-express", name: "Rehhagen-Express", code: "B218-EXPRESSFAHRT",
+   pickup: {label: "B68/B218", x: 730, y: -540}, mid: null,
+   drop: {label: "BAHNHOF", x: 1080, y: -440}, timeLimitSec: 110, baseEUR: 24, baseRuf: 2},
+  {id: "gross-hesepe-rundfahrt", name: "Groß-Hesepe-Rundfahrt", code: "REHHAGEN-RUNDFAHRT",
+   pickup: {label: "REHHAGEN", x: 285, y: -38}, mid: {label: "SONDERPOSTEN", x: 1020, y: 300},
+   drop: {label: "LAB-TOR", x: 0, y: -20}, timeLimitSec: 150, baseEUR: 42, baseRuf: 4},
+];
+const HS9_BUS = (window.HS9_BUS_STOPS && window.HS9_BUS_STOPS.length === 6)
+  ? window.HS9_BUS_STOPS : HS9_FALLBACK_BUS;
+const HS9_BULLI = (window.HS9_BULLI_JOBS && window.HS9_BULLI_JOBS.length === 6)
+  ? window.HS9_BULLI_JOBS : HS9_FALLBACK_JOBS;
+const HS9_FARE = window.HS9_BUS_FARE_EUR != null ? window.HS9_BUS_FARE_EUR : 2;
+const HS9_FREE_RUF = window.HS9_BUS_FREE_RUF != null ? window.HS9_BUS_FREE_RUF : 85;
+const HS9_FREE_DAY = window.HS9_BUS_FREE_DAY != null ? window.HS9_BUS_FREE_DAY : 10;
+function hsJobPunkte9(job) {
+  if (!job || !job.pickup || !job.drop) return [];
+  return job.mid ? [job.pickup, job.mid, job.drop] : [job.pickup, job.drop];
+}
+function hsJobDistanz9(job) {
+  const punkte = hsJobPunkte9(job);
+  let gesamt = 0;
+  for (let i = 1; i < punkte.length; i++) {
+    gesamt += Math.hypot(+punkte[i].x - +punkte[i - 1].x,
+      +punkte[i].y - +punkte[i - 1].y);
+  }
+  return Math.round(gesamt);
+}
+function hsJobRoute9(job) {
+  return hsJobPunkte9(job).map((p) => p.label || "?").join(" → ");
+}
+function hsPunktSegment9(bild, ax, ay, bx, by) {
+  const dx = bx - ax, dy = by - ay;
+  const len2 = dx * dx + dy * dy;
+  let t = len2 > 0 ? ((bild.x - ax) * dx + (bild.y - ay) * dy) / len2 : 0;
+  t = stClamp(t, 0, 1);
+  return Math.hypot(bild.x - (ax + dx * t), bild.y - (ay + dy * t));
+}
+function hsBusStopZeichne(ctx, s, scale) {
+  const cx = hsPx(s.x), cy = hsPy(s.y);
+  const sel = HS_S.sel && HS_S.sel.art === "busStop" && HS_S.sel.el === s;
+  const hover = HS_S.hover9 === s;
+  const r = 11;
+  if (sel || hover) {
+    ctx.strokeStyle = sel ? "#ffd76b" : "#ffffff"; ctx.lineWidth = 2.5;
+    ctx.beginPath(); ctx.arc(cx, cy, r + 5, 0, Math.PI * 2); ctx.stroke();
+  }
+  // Klassisches grüngelbes H-Schild (quadratisch, schwarzes H).
+  ctx.fillStyle = "#cfe04a"; ctx.strokeStyle = "#191510"; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.rect(cx - r, cy - r, r * 2, r * 2); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = "#191510"; ctx.textAlign = "center";
+  ctx.font = "bold 15px system-ui, sans-serif";
+  ctx.fillText("H", cx, cy + 5);
+  if (scale > 0.55 || sel || hover) {
+    ctx.font = "11px system-ui, sans-serif";
+    ctx.strokeStyle = "rgba(16,14,10,0.85)"; ctx.lineWidth = 3;
+    ctx.strokeText(s.name || s.id || "", cx, cy - r - 6);
+    ctx.fillStyle = "#ece7d9";
+    ctx.fillText(s.name || s.id || "", cx, cy - r - 6);
+  }
+  ctx.textAlign = "left";
+}
+function hsBulliZeichne(ctx, job, scale) {
+  const punkte = hsJobPunkte9(job);
+  if (punkte.length < 2) return;
+  const sel = HS_S.sel && HS_S.sel.art === "bulliJob" && HS_S.sel.el
+    && HS_S.sel.el.id === job.id;
+  const hover = HS_S.hover9 === job;
+  const breite = (sel || hover) ? 4 : 2.5;
+  const pfad = (linie, farbe, strich) => {
+    ctx.strokeStyle = farbe; ctx.lineWidth = linie;
+    ctx.lineCap = "round"; ctx.lineJoin = "round";
+    if (strich) ctx.setLineDash(strich);
+    ctx.beginPath();
+    punkte.forEach((p, i) => {
+      if (i === 0) ctx.moveTo(hsPx(p.x), hsPy(p.y));
+      else ctx.lineTo(hsPx(p.x), hsPy(p.y));
+    });
+    ctx.stroke(); ctx.setLineDash([]);
+  };
+  // Dunkle Unterlinie, darueber die gestrichelte Goldroute.
+  pfad(breite + 2.5, "rgba(22,17,4,0.75)", null);
+  pfad(breite, "#e8b93e", [9, 6]);
+  punkte.forEach((p, i) => {
+    const cx = hsPx(p.x), cy = hsPy(p.y);
+    const istStart = i === 0, istZiel = i === punkte.length - 1;
+    ctx.fillStyle = istStart ? "#ffffff" : (istZiel ? "#191510" : "#e8b93e");
+    ctx.strokeStyle = "#e8b93e"; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(cx, cy, istStart || istZiel ? 6 : 5, 0, Math.PI * 2);
+    ctx.fill(); ctx.stroke();
+  });
+  if ((sel || hover) && scale > 0.4) {
+    const mitte = punkte[Math.floor(punkte.length / 2)];
+    const mx = hsPx(mitte.x), my = hsPy(mitte.y);
+    const text = (job.name || job.id || "") + " · " + zahl(hsJobDistanz9(job))
+      + " m · " + zahl(job.baseEUR) + " EUR";
+    ctx.font = "bold 11px system-ui, sans-serif"; ctx.textAlign = "center";
+    ctx.strokeStyle = "rgba(16,14,10,0.88)"; ctx.lineWidth = 3.5;
+    ctx.strokeText(text, mx, my - 12);
+    ctx.fillStyle = "#ffd76b"; ctx.fillText(text, mx, my - 12);
+    ctx.textAlign = "left";
+  }
+}
+function hsTooltipInfo(bild, html, hoverEl) {
+  const el = $("hesepeTooltip");
+  if (!el || !bild || !hsCanvasEl) return;
+  el.innerHTML = html;
+  el.hidden = false;
+  HS_S.hover9 = hoverEl || null;
+  const rect = hsCanvasEl.getBoundingClientRect();
+  const cssX = bild.x * rect.width / Math.max(1, hsW());
+  const cssY = bild.y * rect.height / Math.max(1, hsH());
+  const tw = el.offsetWidth || 240;
+  let left = cssX + 14;
+  if (left + tw > rect.width - 4) left = Math.max(4, cssX - tw - 14);
+  let top = cssY + 14;
+  if (top + (el.offsetHeight || 70) > rect.height - 4) {
+    top = Math.max(4, cssY - (el.offsetHeight || 70) - 14);
+  }
+  el.style.left = left + "px";
+  el.style.top = top + "px";
+}
+function hsBusTooltipHtml(s) {
+  return "<b>" + esc(s.name || s.id || "Bus-Haltestelle") + "</b> · Bus-Haltestelle (1:1)<br>"
+    + "X (" + zahl(Math.round((+s.x || 0) * 10) / 10) + " m, Y "
+    + zahl(Math.round((+s.y || 0) * 10) / 10) + " m)<br>"
+    + "Fahrpreis " + zahl(HS9_FARE) + " EUR · gratis ab Ruf " + zahl(HS9_FREE_RUF)
+    + " oder Tag " + zahl(HS9_FREE_DAY) + "<br>"
+    + "Abstand vom LAB (0, 0): " + zahl(Math.round(hsPoiDist(s) * 10) / 10) + " m";
+}
+function hsJobTooltipHtml(job) {
+  return "<b>" + esc(job.name || job.id || "Bulli-Auftrag") + "</b> · Bulli-Auftrag<br>"
+    + esc(hsJobRoute9(job)) + "<br>"
+    + "Distanz " + zahl(hsJobDistanz9(job)) + " m · Basis-Lohn "
+    + zahl(job.baseEUR) + " EUR<br>"
+    + "Zeitlimit " + zahl(job.timeLimitSec) + " s · Ruf +" + zahl(job.baseRuf);
+}
 function hsSegmentZeichne(ctx, s, farbe, breite, strich) {
   ctx.strokeStyle = farbe; ctx.lineWidth = Math.max(1, breite || 1);
   ctx.lineCap = "round"; ctx.lineJoin = "round";
@@ -2582,6 +2744,7 @@ function hsTooltipVerstecke() {
   const el = $("hesepeTooltip");
   if (el) el.hidden = true;
   HS_S.poiHover = null;
+  HS_S.hover9 = null;
 }
 function hsBytesText(bytes) {
   const b = +bytes;
@@ -2930,6 +3093,14 @@ function hsZeichne() {
       ctx.fillText(h.typ === "bahn" ? "B" : "H", cx, cy + 3.5);
     }
   }
+  if (hsEbene("chkEbeneBusStops") || hsEbene("chkEbeneBulli")) {
+    if (hsEbene("chkEbeneBulli")) {
+      for (const job of HS9_BULLI) hsBulliZeichne(ctx, job, v.scale);
+    }
+    if (hsEbene("chkEbeneBusStops")) {
+      for (const s of HS9_BUS) hsBusStopZeichne(ctx, s, v.scale);
+    }
+  }
   if (Array.isArray(d.namedPois)) {
     for (const p of d.namedPois) {
       if (!hsPoiSichtbar(p)) continue;
@@ -3013,14 +3184,15 @@ function hsInspektorFuellen() {
   const sel = HS_S.sel;
   if (!sel) {
     if (titel) titel.textContent = "Karten-Inspektor";
-    box.innerHTML = '<p class="zeile klein">Gebäude, Straße, Zone oder '
-      + "Haltestelle oder Pass-3-Ort in der Karte anklicken – Name, Zone, Koordinate, "
-      + "Größe und Rolle stehen dann hier.</p>";
+    box.innerHTML = '<p class="zeile klein">Gebäude, Straße, Zone, '
+      + "Haltestelle, Pass-3-Ort, 1:1-Bus-Haltestelle (6) oder "
+      + "Bulli-Auftragsroute (6) in der Karte anklicken – Name, Zone, "
+      + "Koordinate, Größe, Fahrpreis oder Routen-Details stehen dann hier.</p>";
     return;
   }
   const el = sel.el;
   const artText = { gebaeude: "Gebäude", strasse: "Straße", zone: "Zone",
-    haltestelle: "Haltestelle", namedPoi: "Pass-3-Ort" }[sel.art] || sel.art;
+    haltestelle: "Haltestelle", namedPoi: "Pass-3-Ort", busStop: "Bus-Haltestelle (6)", bulliJob: "Bulli-Auftrag (6)" }[sel.art] || sel.art;
   if (titel) titel.textContent = artText + ": " + (el.name || el.id || "–");
   const zeilen = [];
   const add = (label, wert) => zeilen.push('<div class="hs-zeile">'
@@ -3042,10 +3214,34 @@ function hsInspektorFuellen() {
     add("Abstand vom LAB (0, 0)",
       zahl(Math.round(hsPoiDist(el) * 10) / 10) + " m");
   }
+  if (sel.art === "busStop") {
+    add("Art", "Bus-Haltestelle (1:1, 6er-Netz)");
+    add("Fahrpreis", zahl(HS9_FARE) + " EUR je Fahrt");
+    add("Gratis", "ab Ruf " + zahl(HS9_FREE_RUF) + " oder Tag "
+      + zahl(HS9_FREE_DAY) + " (Stammkarte)");
+    add("Abstand vom LAB (0, 0)",
+      zahl(Math.round(hsPoiDist(el) * 10) / 10) + " m");
+  }
+  if (sel.art === "bulliJob") {
+    add("Art", "Bulli-Auftrag (Open World)");
+    if (el.code) add("Kennung im Spiel", el.code);
+    add("Route", hsJobRoute9(el));
+    add("Distanz", zahl(hsJobDistanz9(el)) + " m (Luftlinie je Teilstrecke)");
+    add("Basis-Lohn", zahl(el.baseEUR) + " EUR");
+    add("Ruf", "+" + zahl(el.baseRuf));
+    add("Zeitlimit", zahl(el.timeLimitSec) + " s (nur im Bulli)");
+    if (el.pickup) add("Start", (el.pickup.label || "?") + " · X "
+      + zahl(el.pickup.x) + " m · Y " + zahl(el.pickup.y) + " m");
+    if (el.mid) add("Mittelstation", (el.mid.label || "?") + " · X "
+      + zahl(el.mid.x) + " m · Y " + zahl(el.mid.y) + " m");
+    if (el.drop) add("Ziel", (el.drop.label || "?") + " · X "
+      + zahl(el.drop.x) + " m · Y " + zahl(el.drop.y) + " m");
+  }
   if (sel.art === "zone") add("Zonen-Typ", el.typ || "Zone");
   add("Zone", hsZonenNameFuer(el, +el.x || 0, +el.y || 0));
   add("Koordinate", "X " + zahl(el.x) + " m · Y " + zahl(el.y) + " m");
-  if (sel.art !== "namedPoi") {
+  if (sel.art !== "namedPoi" && sel.art !== "busStop" && sel.art !== "bulliJob"
+      && el.w != null && el.d != null) {
     add("Größe", zahl(el.w) + " × " + zahl(el.d) + " m (Grundfläche "
       + zahl(Math.round((+el.w || 0) * (+el.d || 0))) + " m²)");
   }
@@ -3128,11 +3324,33 @@ function hsTrefferAn(w, bild) {
   const d = HS_S.daten; if (!d) return null;
   const inRechteck = (e) => Math.abs(w.x - e.x) <= e.w / 2
     && Math.abs(w.y - e.y) <= e.d / 2;
+  // Studio v9 zuerst: die echten 1:1-Bus-Schilder sind die genaueren
+  // Ziele (der Pass-3-Halt LAB liegt nur ~14 px daneben).
+  if (bild && hsEbene("chkEbeneBusStops")) {
+    for (const s of HS9_BUS) {
+      if (Math.hypot(bild.x - hsPx(s.x), bild.y - hsPy(s.y)) <= 18) {
+        return { art: "busStop", el: s };
+      }
+    }
+  }
   if (bild && Array.isArray(d.namedPois)) {
     for (const p of d.namedPois) {
       if (!hsPoiSichtbar(p)) continue;
       if (Math.hypot(bild.x - hsPx(p.x), bild.y - hsPy(p.y)) <= 16) {
         return { art: "namedPoi", el: p };
+      }
+    }
+  }
+  if (bild && hsEbene("chkEbeneBulli")) {
+    for (const job of HS9_BULLI) {
+      const punkte = hsJobPunkte9(job);
+      for (let i = 1; i < punkte.length; i++) {
+        const ax = hsPx(punkte[i - 1].x), ay = hsPy(punkte[i - 1].y);
+        const bx = hsPx(punkte[i].x), by = hsPy(punkte[i].y);
+        if (hsPunktSegment9(bild, ax, ay, bx, by) <= 10) {
+          return { art: "bulliJob", el: Object.assign(
+            {x: job.pickup.x, y: job.pickup.y}, job) };
+        }
       }
     }
   }
@@ -3184,6 +3402,13 @@ if (hsCanvasEl) {
           name += " · Abstand LAB "
             + zahl(Math.round(hsPoiDist(treffer.el) * 10) / 10) + " m";
         }
+        if (treffer && treffer.art === "busStop") {
+          name += " · Fahrpreis " + zahl(HS9_FARE) + " EUR";
+        }
+        if (treffer && treffer.art === "bulliJob") {
+          name += " · " + zahl(hsJobDistanz9(treffer.el)) + " m · "
+            + zahl(treffer.el.baseEUR) + " EUR";
+        }
       }
       koord.textContent = "X " + zahl(Math.round(w.x * 10) / 10) + " · Y "
         + zahl(Math.round(w.y * 10) / 10) + name;
@@ -3193,7 +3418,14 @@ if (hsCanvasEl) {
       if (t && t.art === "namedPoi") {
         if (HS_S.poiHover !== t.el) hsZeichne();
         hsTooltipZeige(p, t.el);
-      } else if (HS_S.poiHover) {
+      } else if (t && t.art === "busStop") {
+        if (HS_S.hover9 !== t.el) hsZeichne();
+        hsTooltipInfo(p, hsBusTooltipHtml(t.el), t.el);
+      } else if (t && t.art === "bulliJob") {
+        const job9 = HS9_BULLI.find((j) => j.id === t.el.id) || t.el;
+        if (HS_S.hover9 !== job9) hsZeichne();
+        hsTooltipInfo(p, hsJobTooltipHtml(t.el), job9);
+      } else if (HS_S.poiHover || HS_S.hover9) {
         hsTooltipVerstecke(); hsZeichne();
       }
       return;
@@ -3222,7 +3454,7 @@ if (hsCanvasEl) {
   });
   hsCanvasEl.addEventListener("pointercancel", () => { HS_S.drag = null; });
   hsCanvasEl.addEventListener("pointerleave", () => {
-    if (HS_S.poiHover) { hsTooltipVerstecke(); hsZeichne(); }
+    if (HS_S.poiHover || HS_S.hover9) { hsTooltipVerstecke(); hsZeichne(); }
   });
   hsCanvasEl.addEventListener("wheel", (ev) => {
     ev.preventDefault();
@@ -3247,8 +3479,8 @@ if (btnHzReload) btnHzReload.addEventListener("click", () => { stLadeHesepe(); }
   el.addEventListener("input", () => { hsReglerTexte(); hsAktualisiereAlles(); });
 });
 ["chkEbeneStrassen", "chkEbeneGebaeude", "chkEbeneZonen", "chkEbeneBahn",
-  "chkEbeneHaltestellen", "chkEbeneKegel", "chkEbeneHecken",
-  "chkEbeneStichkanal", "chkEbeneWirtschaftswege"].forEach((id) => {
+  "chkEbeneHaltestellen", "chkEbeneBusStops", "chkEbeneBulli", "chkEbeneKegel",
+  "chkEbeneHecken", "chkEbeneStichkanal", "chkEbeneWirtschaftswege"].forEach((id) => {
   const el = $(id); if (!el) return;
   el.addEventListener("change", () => hsZeichne());
 });

@@ -9,6 +9,130 @@ import * as THREE from '../vendor/three.module.min.js';
 
 export const HESEPE_CAMERA_FAR = 950;
 export const HESEPE_FOG = { near: 220, far: 780, cloudyNear: 150, cloudyFar: 620, rainNear: 60, rainFar: 330 };
+
+/* Grafik- & Sichtweiten-Kern (reine Funktionen, ohne DOM/THREE):
+   Drei Sichtweiten-Stufen fuer die 1400-m-Welt, Aufloesungs-Deckel und
+   Wetter-Schalter. `weit` ist der bisherige Standard (950 m, Nebel
+   220..780) und bleibt Default; `nah` schont schwache Geraete, `ultra`
+   zeigt die volle Panoramasicht LAB -> B68/Kirche -> Bahnhof/Stichkanal.
+   Bewölkt/Regen leiten ihren Nebel aus dem Preset ab (weit = die alten
+   HESEPE_FOG-Werte). Innenraeume bekommen einen engen Interieur-Nebel
+   und eine gekappte Kamerareichweite; draussen wird der Preset exakt
+   wiederhergestellt. Persistenz: localStorage `asylheim_gfx_v1`. */
+export const GFX_STORAGE_KEY = 'asylheim_gfx_v1';
+export const GFX_VIEW_ORDER = ['nah', 'weit', 'ultra'];
+export const GFX_VIEW_PRESETS = {
+  nah: {
+    id: 'nah', label: 'Nah · 550 m', cameraFar: 550,
+    fogNear: 160, fogFar: 520, cloudyNear: 110, cloudyFar: 410, rainNear: 45, rainFar: 220,
+    hint: 'Für schwächere Handys und Laptops — Dorfkern scharf, Ferne im Nebel.'
+  },
+  weit: {
+    id: 'weit', label: 'Weit · 950 m', cameraFar: 950,
+    fogNear: 220, fogFar: 780, cloudyNear: 150, cloudyFar: 620, rainNear: 60, rainFar: 330,
+    hint: 'Bisheriger Standard — gute Weitsicht vom LAB bis in den Ortskern.'
+  },
+  ultra: {
+    id: 'ultra', label: 'Ultra · 1250 m', cameraFar: 1250,
+    fogNear: 360, fogFar: 1180, cloudyNear: 240, cloudyFar: 930, rainNear: 100, rainFar: 500,
+    hint: 'Volle Panoramasicht — vom LAB über B68 und Kirche bis Bahnhof und Stichkanal.'
+  }
+};
+export const GFX_DEFAULT_SETTINGS = {
+  viewRange: 'weit', pixelRatioCap: 1.5, cloudsOn: true, rainFxOn: true, perfHudOn: false
+};
+export const GFX_PIXEL_RATIO_CAPS = [1, 1.5, 2];
+export const GFX_INTERIOR_FOG = { near: 4, far: 55, cameraFarCap: 300 };
+export function gfxPresetFor(viewRange) {
+  const key = typeof viewRange === 'string' ? viewRange.trim().toLowerCase() : '';
+  return GFX_VIEW_PRESETS[key] || GFX_VIEW_PRESETS.weit;
+}
+export function normalizePixelRatioCap(value) {
+  if (value === null || value === undefined || value === '' || typeof value === 'boolean') {
+    return GFX_DEFAULT_SETTINGS.pixelRatioCap;
+  }
+  const n = Number(value);
+  if (!Number.isFinite(n)) return GFX_DEFAULT_SETTINGS.pixelRatioCap;
+  const clamped = Math.max(1, Math.min(2, n));
+  if (clamped < 1.25) return 1;
+  if (clamped < 1.75) return 1.5;
+  return 2;
+}
+export function normalizeGfxSettings(raw) {
+  let obj = raw;
+  if (typeof raw === 'string') {
+    try { obj = JSON.parse(raw); } catch { obj = null; }
+  }
+  if (!obj || typeof obj !== 'object' || Array.isArray(obj)) return { ...GFX_DEFAULT_SETTINGS };
+  const boolOr = (v, dflt) => (typeof v === 'boolean' ? v : dflt);
+  return {
+    viewRange: gfxPresetFor(obj.viewRange).id,
+    pixelRatioCap: normalizePixelRatioCap(obj.pixelRatioCap),
+    cloudsOn: boolOr(obj.cloudsOn, GFX_DEFAULT_SETTINGS.cloudsOn),
+    rainFxOn: boolOr(obj.rainFxOn, GFX_DEFAULT_SETTINGS.rainFxOn),
+    perfHudOn: boolOr(obj.perfHudOn, GFX_DEFAULT_SETTINGS.perfHudOn)
+  };
+}
+export function fogRangeForPreset(viewRange, weatherKind, inInterior) {
+  const preset = gfxPresetFor(viewRange);
+  if (inInterior) {
+    return {
+      viewRange: preset.id,
+      cameraFar: Math.min(preset.cameraFar, GFX_INTERIOR_FOG.cameraFarCap),
+      fogNear: GFX_INTERIOR_FOG.near, fogFar: GFX_INTERIOR_FOG.far
+    };
+  }
+  if (weatherKind === 'Bewölkt') {
+    return { viewRange: preset.id, cameraFar: preset.cameraFar, fogNear: preset.cloudyNear, fogFar: preset.cloudyFar };
+  }
+  if (weatherKind === 'Regen') {
+    return { viewRange: preset.id, cameraFar: preset.cameraFar, fogNear: preset.rainNear, fogFar: preset.rainFar };
+  }
+  return { viewRange: preset.id, cameraFar: preset.cameraFar, fogNear: preset.fogNear, fogFar: preset.fogFar };
+}
+export function effectiveViewForSettings(settings, weatherKind, inInterior) {
+  const s = normalizeGfxSettings(settings);
+  return { ...s, ...fogRangeForPreset(s.viewRange, weatherKind, inInterior) };
+}
+export function pixelRatioForCap(cap, devicePixelRatio) {
+  const dpr = Number(devicePixelRatio);
+  const base = Number.isFinite(dpr) && dpr > 0 ? dpr : 1;
+  return Math.min(base, normalizePixelRatioCap(cap));
+}
+/* Wendet die Grafik-Einstellungen auf duck-typed Bausteine an (Kamera,
+   Szene mit Nebel, Renderer, Wolken-/Regen-Mesh). Fehlende Bausteine
+   werden uebersprungen. Wolken folgen dem Schalter direkt; der Regen
+   wird nur versteckt, wenn der Schalter aus ist (im Klarwetter bleibt
+   er unsichtbar und wird vom Tick bei Regen wieder gezeigt). */
+export function applyHesepeGfxSettings(env, settings, opts) {
+  const e = env || {};
+  const o = opts || {};
+  const s = normalizeGfxSettings(settings);
+  const view = fogRangeForPreset(s.viewRange, o.weatherKind, o.inInterior);
+  if (e.camera) {
+    e.camera.far = view.cameraFar;
+    if (typeof e.camera.updateProjectionMatrix === 'function') e.camera.updateProjectionMatrix();
+  }
+  if (e.scene && e.scene.fog) {
+    e.scene.fog.near = view.fogNear;
+    e.scene.fog.far = view.fogFar;
+  }
+  const pixelRatio = pixelRatioForCap(s.pixelRatioCap, o.devicePixelRatio);
+  if (e.renderer && typeof e.renderer.setPixelRatio === 'function') {
+    e.renderer.setPixelRatio(pixelRatio);
+  }
+  if (e.cloudMesh) e.cloudMesh.visible = s.cloudsOn;
+  if (!s.rainFxOn && e.rainMesh) e.rainMesh.visible = false;
+  return { ...s, ...view, pixelRatio };
+}
+export function formatPerfHudText(input) {
+  const v = input || {};
+  const fps = Math.max(0, Math.round(Number(v.fps) || 0));
+  const far = Math.max(0, Math.round(Number(v.cameraFar) || 0));
+  const calls = Math.max(0, Math.floor(Number(v.calls) || 0));
+  const tris = Math.max(0, Math.floor(Number(v.tris) || 0));
+  return `${fps} FPS · Sicht ${far}m · ${calls} Calls · ${tris} Tris`;
+}
 export const HESEPE_WORLD = {
   size: 1400, half: 700,
   b68X: 180, b218Z: 140,
@@ -3361,7 +3485,8 @@ export function buildHesepeWorld(opts = {}) {
     storkMesh.visible = dayUp;
     /* Wolken driften immer (auch drinnen unsichtbar durchs Dach) und
        tragen die Tagesfarbe; Bahnuebergang blinkt mit dem RB18. */
-    updateCloudMeshes(step, ctx.dayElev === undefined ? 1 : ctx.dayElev, ctx.hour);
+    cloudMesh.visible = ctx.cloudsOn !== false;
+    if (cloudMesh.visible) updateCloudMeshes(step, ctx.dayElev === undefined ? 1 : ctx.dayElev, ctx.hour);
     /* Windraeder drehen immer; Flugwarnlicht nur abends/nachts. */
     syncWind(step, ctx.hour, elapsed);
     const crossState = crossingLampColorsAt(trainState.z, trainState.mode, elapsed);
@@ -3386,7 +3511,7 @@ export function buildHesepeWorld(opts = {}) {
        von main.js, ctx.interior haelt alles still). Das Leuchten laeuft
        ueber die Wolken-Emissiv (+ Himmel in main.js) und ein weiches
        Donnergrollen, nur wenn ctx.soundOn und ctx.audioCtx vorliegen. */
-    const rainingNow = rainVisibleFor(ctx.raining, ctx.interior);
+    const rainingNow = rainVisibleFor(ctx.raining, ctx.interior) && ctx.rainFxOn !== false;
     rainMesh.visible = rainingNow;
     if (rainingNow) {
       updateRainMeshes(step, fx, fz, ctx.focusYaw, ctx.bulliSpeed);
@@ -3527,7 +3652,7 @@ export function buildHesepeWorld(opts = {}) {
     windTurbines: windState, windRotors, windLightMat,
     gantry: gantryGroup, gantryBoard,
     eveningWindows: eveningWindowMesh, eveningWindowMat,
-    rainMesh, rainDrops, lightningState,
+    rainMesh, rainDrops, lightningState, cloudMesh,
     canalBarge: bargeState, farmTractor: tractorState, birdFlock: flockState,
     bargeGroup, tractorGroup, storkMesh, bargeLightMat, tractorLampMat, syncRuralWorld,
     lightningGlow: () => lightningState.glow,

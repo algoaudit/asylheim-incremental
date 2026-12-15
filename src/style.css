@@ -1394,6 +1394,57 @@ button:focus-visible, .chip:focus-visible {
   #tachoSpeed { font-size: 23px; }
 }
 
+/* Grafik- & Sichtweiten-Menü: dunkles Modal im selben Stil wie
+   #busModal/#trophyModal (420 px, Kopfzeile mit Schließen-Knopf).
+   Dazu die kleine Leistungs-Pille oben links unter der Titelkarte
+   (FPS · Sichtweite · Calls · Tris, rein Anzeige, kein Klickziel). */
+#gfxChip { border-left: 4px solid var(--teal); }
+#gfxModal {
+  position: fixed; z-index: 48;
+  left: 50%; top: calc(76px + env(safe-area-inset-top));
+  transform: translateX(-50%);
+  width: min(420px, calc(100vw - 20px));
+  max-height: calc(100vh - 190px); overflow: auto;
+  background: rgba(20, 24, 20, 0.95);
+  border: 1px solid rgba(42, 157, 143, 0.55); border-top: 5px solid var(--teal);
+  border-radius: var(--radius); box-shadow: var(--glass-shadow);
+  padding: 12px 14px 14px;
+}
+#gfxModal[hidden] { display: none; }
+#gfxModalInfo { color: var(--muted); font-size: 12px; font-weight: 700; }
+#gfxCloseBtn { margin-left: auto; font: inherit; font-size: 13px; font-weight: 800; width: 24px; height: 24px; border-radius: 50%; border: 1px solid var(--glass-line); background: rgba(255,255,255,0.10); color: var(--ink); cursor: pointer; padding: 0; line-height: 1; }
+.gfxGroup { margin-top: 12px; }
+.gfxGroupLabel {
+  display: block; font-size: 11px; font-weight: 800; letter-spacing: 0.08em;
+  text-transform: uppercase; color: var(--muted); margin-bottom: 6px;
+}
+.gfxSeg { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.gfxSeg button {
+  font: inherit; font-size: 12px; font-weight: 800; cursor: pointer;
+  padding: 9px 6px; border-radius: 10px;
+  background: #2c332a; color: var(--ink); border: 1px solid var(--glass-line);
+}
+.gfxSeg button:hover { border-color: var(--amber2); }
+.gfxSeg button.active { background: rgba(242, 183, 5, 0.18); border-color: var(--amber2); color: #ffd25a; }
+#gfxViewHint { margin: 7px 0 0; color: var(--muted); font-size: 12px; font-weight: 650; line-height: 1.35; }
+.gfxChecks { display: grid; gap: 8px; }
+.gfxChk { display: flex; align-items: center; gap: 9px; font-size: 13px; font-weight: 750; cursor: pointer; }
+.gfxChk input { width: 19px; height: 19px; accent-color: var(--teal); margin: 0; }
+#perfHud {
+  position: fixed; z-index: 26;
+  left: 10px; top: calc(64px + env(safe-area-inset-top));
+  padding: 5px 10px; border-radius: 99px;
+  background: var(--glass-bg);
+  -webkit-backdrop-filter: blur(8px) saturate(1.25);
+  backdrop-filter: blur(8px) saturate(1.25);
+  border: 1px solid var(--glass-line); border-left: 4px solid var(--teal);
+  box-shadow: var(--glass-shadow);
+  font-size: 11px; font-weight: 800; line-height: 1.2;
+  font-variant-numeric: tabular-nums; white-space: nowrap;
+  pointer-events: none;
+}
+#perfHud[hidden] { display: none; }
+
 /* HUD-freier Fotomodus (Taste P): blendet das gesamte Spiel-HUD aus,
    sodass man saubere Screenshots von Bramsche-Hesepe machen kann.
    Einzig sichtbar bleibt der winzige #photoHint unten links.
@@ -1406,6 +1457,9 @@ body.photo-mode #radioBanner,
 body.photo-mode #ledgerCard,
 body.photo-mode #contractCard,
 body.photo-mode #busModal,
+body.photo-mode #gfxModal,
+body.photo-mode #gfxChip,
+body.photo-mode #perfHud,
 body.photo-mode #trophyToast,
 body.photo-mode #trophyModal,
 body.photo-mode #trophyChip,

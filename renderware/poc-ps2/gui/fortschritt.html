@@ -14,7 +14,7 @@
 <header>
   <div class="kopfzeile">
     <div>
-      <h1>Exkremente im Asylheim · Live-Dashboard <span class="badge aktuell">Live Studio v7</span></h1>
+      <h1>Exkremente im Asylheim · Live-Dashboard <span class="badge aktuell">Live Studio v9</span></h1>
       <p id="uhr"> … </p>
     </div>
     <a class="editorlink" href="./index.html">Szenen-Editor öffnen</a>
@@ -423,7 +423,18 @@
       Ostland, Brücken über B68, B218, Bahn und Stichkanal, Bahnhof und
       Stichkanal selbst), dazu Hecken, Stichkanal-Wasserflächen und
       Wirtschaftswege als eigene Ebenen. Der Zeiger über einem Ort zeigt
-      Rufname, Meter-Koordinate und Abstand vom LAB (0, 0).</p>
+      Rufname, Meter-Koordinate und Abstand vom LAB (0, 0). Studio v9
+      legt zwei echte Spiel-Schichten darüber: die sechs 1:1-Bus-
+      Haltestellen als grüngelbes <code>H</code>-Schild (HESEPE LAB,
+      IM REHHAGEN, B68 SONDERPOSTEN, B68/B218 ANSCHLUSS, HESEPE KIRCHE,
+      BAHNHOF HESEPE; Fahrpreis 2 EUR, gratis ab Ruf 85 oder Tag 10)
+      und die sechs Bulli-Auftragsrouten aus
+      <code>gta_hesepe_contracts.h</code> als gestrichelte Goldlinien
+      (Bahnhof-Shuttle, Sonderposten-Lieferung, B68/B218-Postfahrt,
+      Kirchengemeinde-Hilfe, Rehhagen-Express und Groß-Hesepe-Rundfahrt
+      mit Start, Ziel, Distanz und Basis-Lohn). Zeiger oder Klick auf
+      Haltestelle oder Route zeigt die Details im Hinweis und im
+      Karten-Inspektor rechts.</p>
     <p class="zeile"><span id="hesepeQuelle" class="badge still">Karte wird geladen …</span>
       <span id="hesepeStatus" class="klein">…</span></p>
     <div class="livesteuerung" aria-label="Hesepe-Karten-Werkzeuge">
@@ -440,6 +451,8 @@
       <label><input id="chkEbeneZonen" type="checkbox" checked> Zonen-Boxen</label>
       <label><input id="chkEbeneBahn" type="checkbox" checked> Bahnlinie &amp; Zug</label>
       <label><input id="chkEbeneHaltestellen" type="checkbox" checked> Bus-Haltestellen</label>
+      <label><input id="chkEbeneBusStops" type="checkbox" checked> Bus-Haltestellen (6)</label>
+      <label><input id="chkEbeneBulli" type="checkbox" checked> Bulli-Aufträge (6)</label>
       <label><input id="chkEbeneKegel" type="checkbox" checked> Render-Reichweiten-Kegel</label>
       <label><input id="chkEbeneHecken" type="checkbox" checked> Hecken (Pass 3)</label>
       <label><input id="chkEbeneStichkanal" type="checkbox" checked> Stichkanal-Wasser</label>
@@ -462,6 +475,11 @@
           LAB · Kacheln oben: jeden Pass-3-Ort einzeln ein- und ausblenden ·
           gelber Kamera-Punkt:
           ziehen setzt die Kamera für Sichtweite und Blickrichtung um.
+          Studio-v9-Schichten: grüngelbes <code>H</code> = echte
+          1:1-Bus-Haltestelle (Fahrpreis 2 EUR, gratis ab Ruf 85 oder
+          Tag 10) und gestrichelte Goldlinie = Bulli-Auftragsroute
+          (Start, Mittelstation, Ziel mit Distanz und Basis-Lohn) –
+          Zeiger und Klick öffnen Details.
           <span class="sw" style="background:rgba(93,255,140,.55)"></span>Nah ·
           <span class="sw" style="background:rgba(255,213,107,.55)"></span>Mittel ·
           <span class="sw" style="background:rgba(77,163,255,.55)"></span>Fern (Sichtkegel).</p>
@@ -510,9 +528,10 @@
         <p class="klein" id="hesepeKameraKoord">Kamera: –</p>
         <h3 id="hesepeInspTitel">Karten-Inspektor</h3>
         <div id="hesepeInspektor">
-          <p class="zeile klein">Gebäude, Straße, Zone, Haltestelle oder
-            Pass-3-Ort in der Karte anklicken – Name, Zone, Koordinate, Größe
-            und Rolle stehen dann hier.</p>
+          <p class="zeile klein">Gebäude, Straße, Zone, Haltestelle,
+            Pass-3-Ort, 1:1-Bus-Haltestelle (6) oder Bulli-Auftragsroute
+            (6) in der Karte anklicken – Name, Zone, Koordinate, Größe,
+            Fahrpreis oder Routen-Details stehen dann hier.</p>
         </div>
       </aside>
     </div>
@@ -527,6 +546,23 @@
     <div id="releaseHealth" class="release-karte" aria-live="polite">
       <p class="zeile klein">Artefakt-Check wird geladen …</p>
     </div>
+
+    <h3 class="zwischen">PS2 QA-Sichtprüfung &amp; Kontaktbögen</h3>
+    <p class="zeile">Sichtprüfung der PS2-Qualitätssicherung: alle
+      Kontaktbögen und Vorschaubilder aus <code>_preview/</code> und
+      <code>run/</code> (<code>*_contact.png</code>,
+      <code>*_preview.png</code>, <code>qa_*.png</code>), gelesen über
+      <code>GET /api/qa-proofs</code> – nur lesend, strikt geprüfte
+      Dateinamen, keine Pfade von außen. Dazu die Kennzahlen aus
+      <code>qa_report.json</code> (Boot-Zeit, Steady-State-ms,
+      Verdict), falls ein Report vorliegt. Ein Klick auf ein Bild
+      öffnet die Großansicht.</p>
+    <div class="livesteuerung">
+      <button type="button" id="btnQaReload">QA-Bilder neu laden</button>
+      <span id="qaStand" class="klein" aria-live="polite">QA-Prüfung wird geladen …</span>
+    </div>
+    <div id="qaReport" class="qa-report" aria-live="polite"></div>
+    <div id="qaGrid" class="qa-grid" aria-label="QA-Kontaktbögen und Vorschaubilder"></div>
 
     <h3 class="zwischen">Spielregeln aus scripts.lua</h3>
     <p class="zeile">Jeder Regler schreibt einen Wert in die CFG-Tabelle von

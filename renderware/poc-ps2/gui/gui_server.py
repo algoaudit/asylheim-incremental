@@ -2,7 +2,7 @@
 """Werkzeug-Fenster-Server fuer den PS2/RenderWare-Testraum.
 
 Nur stdlib, bindet ausschliesslich an 127.0.0.1 (kein Netz nach aussen).
-GET  /            -> gui/fortschritt.html (Live Studio v8)
+GET  /            -> gui/fortschritt.html (Live Studio v9)
 GET  /index.html  -> Szenen-Editor (Plan + Auswahl + Muster-Vorschau)
 GET  /fortschritt.html -> Dia-Show: Raumplan, Emulator, Texturen, Stand
 GET  /api/scene   -> aktuelle Szene (scene.json neben main_ps2.cpp)
@@ -41,6 +41,15 @@ GET  /api/release-health -> Build-/Artefakt-Stand (nur lesend):
                      hesepe_map_data.json plus die letzten fuenf
                      Arbeitsprotokoll-Eintraege aus AUFTRAGSSTAND.md.
                      Keine Geheimnisse, keine absoluten Pfade.
+GET  /api/qa-proofs -> Studio v9: QA-Sichtpruefung, nur lesend. Listet
+                     ausschliesslich whitelisted PNGs (*_contact.png,
+                     *_preview.png, qa_*.png) aus _preview/ und run/
+                     (strikte Namens-Regex, realpath im erlaubten
+                     Ordner) plus bereinigte qa_report.json-Kennzahlen
+                     (Boot-Zeit, Steady-State-ms, Verdict), falls da.
+GET  /api/qa-proof-img?dir=preview|run&name=<datei.png> -> ein QA-Bild
+                     (strikt geprueft: 400 bei falschem dir, 403 bei
+                     Traversal/Nicht-Whitelist, 404 wenn nicht da).
 GET  /api/textures -> CC0-Texturen in textures-cc0/ (nur *.png oben)
 GET  /api/texture?name=... -> eine CC0-Textur (strikt geprueft)
 GET  /api/lua-config -> CFG + MISSIONEN aus scripts.lua geparst
@@ -72,7 +81,7 @@ import time
 from datetime import datetime, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from urllib.parse import parse_qs, urlsplit
+from urllib.parse import parse_qs, quote, urlsplit
 
 HERE = Path(__file__).resolve().parent
 POC = HERE.parent
@@ -113,6 +122,20 @@ RELEASE_FILES = [
     ("scripts.lua", "Spielregeln (scripts.lua)", None),
     ("hesepe_map_data.json", "1:1-Karte Bramsche-Hesepe", None),
 ]
+# Studio v9: PS2-QA-Sichtpruefung (nur lesend). Erlaubt sind nur die
+# zwei festen QA-Ordner unter poc-ps2/ und nur PNG-Dateinamen mit
+# strikt gepruefter Form: *_contact.png, *_preview.png oder qa_*.png.
+# Jeder angefragte Name muss die Regex unten voll erfuellen (kein
+# Slash, kein Backslash, keine ..) und der aufgeloeste Pfad
+# (realpath, folgt Symlinks) muss direkt im erlaubten Ordner liegen.
+# So kommt kein Aufrufer aus _preview/ oder run/ heraus -- keine
+# Geheimdateien, keine fremden Verzeichnisse, kein Path-Traversal.
+QA_DIRS = {"preview": POC / "_preview", "run": POC / "run"}
+QA_NAME_RE = re.compile(r"^[A-Za-z0-9_.-]+\.png$")
+QA_REPORT_NAME = "qa_report.json"
+QA_REPORT_MAX_BYTES = 1024 * 1024
+QA_IMG_MAX_BYTES = 100 * 1024 * 1024
+QA_PNG_MAGIC = b"\x89PNG\r\n\x1a\n"
 ARTIFACTS = [
     ("PS2-Build (ELF)", ELF_FILE),
     ("Disc-Datei (ISO)", POC / "poc_ps2.iso"),
@@ -3114,6 +3137,163 @@ def screenshots_info():
             "zeit_utc": _iso(time.time())}
 
 
+# ---------------- Studio v9: PS2-QA-Sichtpruefung (nur lesend) ----------------
+
+def _qa_typ(name):
+    """Art eines erlaubten QA-Bildnamens oder None (nicht erlaubt)."""
+    if not isinstance(name, str) or not name:
+        return None
+    if name.endswith("_contact.png"):
+        return "contact"
+    if name.endswith("_preview.png"):
+        return "preview"
+    if name.startswith("qa_"):
+        return "qa"
+    return None
+
+
+def _qa_name_ok(name):
+    """Strikte QA-Dateinamen-Pruefung (kein Pfad, nur Whitelist-Form).
+
+    Erlaubt ist nur ein blosser Dateiname ohne Slash/Backslash, ohne
+    fuehrenden Punkt und ohne "..", der die Regex
+    ^[A-Za-z0-9_.-]+\\.png$ voll erfuellt und auf *_contact.png,
+    *_preview.png oder qa_*.png passt. Alles andere (Traversal wie
+    ../ und ..%2f nach dem URL-Decodieren, absolute Pfade, fremde
+    Endungen wie .txt/.json, versteckte Dateien) faellt durch."""
+    if not isinstance(name, str) or not name:
+        return False
+    if name.startswith(".") or ".." in name:
+        return False
+    if "/" in name or "\\" in name or "\x00" in name:
+        return False
+    if not QA_NAME_RE.fullmatch(name):
+        return False
+    return _qa_typ(name) is not None
+
+
+def _qa_report_fuer(base):
+    """Bereinigte Kennzahlen aus qa_report.json im QA-Ordner oder None.
+
+    Nur skalare Felder (Text, Zahl oder Wahrheitswert) mit sauberem Schluessel
+    werden uebernommen (hoechstens 24, Text auf 160 Zeichen gekappt):
+    Boot-Zeit, Steady-State-ms und Verdict stehen dann als Felder im
+    Report. Verschachtelte Objekte, Listen und Pfad-artige Texte aus
+    fremden Quellen kommen nicht ins Ergebnis."""
+    try:
+        pfad = (base / QA_REPORT_NAME).resolve()
+        if pfad.parent != base.resolve() or not pfad.is_file():
+            return None
+        if pfad.stat().st_size > QA_REPORT_MAX_BYTES:
+            return None
+        roh = json.loads(pfad.read_text(encoding="utf-8"))
+    except Exception:
+        return None
+    if not isinstance(roh, dict):
+        return None
+    felder = {}
+    for schluessel in list(roh.keys())[:24]:
+        if not isinstance(schluessel, str) or not re.fullmatch(
+                r"[A-Za-z0-9_.-]{1,60}", schluessel):
+            continue
+        wert = roh[schluessel]
+        if isinstance(wert, bool):
+            felder[schluessel] = wert
+        elif isinstance(wert, (int, float)):
+            felder[schluessel] = wert if math.isfinite(float(wert)) else None
+            if felder[schluessel] is None:
+                felder.pop(schluessel)
+        elif isinstance(wert, str):
+            felder[schluessel] = wert.strip()[:160]
+    try:
+        stand = _iso(pfad.stat().st_mtime)
+    except Exception:
+        stand = None
+    return {"datei": QA_REPORT_NAME, "stand": stand, "felder": felder}
+
+
+def qa_proofs_info():
+    """QA-Kontaktboegen/Vorschaubilder frisch von der Platte (nur lesend).
+
+    Listet in _preview/ und run/ ausschliesslich Dateien, deren Name
+    _qa_name_ok erfuellt; echte Verzeichnisseintraege werden nie aus
+    Nutzereingaben gebaut. Je Ordner kommt die bereinigte
+    qa_report.json mit (oder None). Fehlende Ordner ergeben einfach
+    leere Listen -- die Ansicht zeigt dann einen ruhigen Hinweis."""
+    bilder = []
+    quellen = []
+    for schluessel in ("preview", "run"):
+        base = QA_DIRS[schluessel]
+        vorhanden = False
+        report = None
+        eintraege = []
+        try:
+            vorhanden = base.is_dir()
+        except Exception:
+            vorhanden = False
+        if vorhanden:
+            report = _qa_report_fuer(base)
+            try:
+                for p in base.iterdir():
+                    try:
+                        if not p.is_file() or not _qa_name_ok(p.name):
+                            continue
+                        st = p.stat()
+                    except Exception:
+                        continue
+                    eintraege.append({
+                        "name": p.name, "dir": schluessel,
+                        "typ": _qa_typ(p.name), "bytes": st.st_size,
+                        "stand": _iso(st.st_mtime), "mtime": st.st_mtime,
+                        "url": "/api/qa-proof-img?dir=" + schluessel
+                        + "&name=" + quote(p.name, safe="")})
+            except Exception:
+                eintraege = []
+        eintraege.sort(key=lambda e: e["mtime"], reverse=True)
+        for e in eintraege:
+            e.pop("mtime", None)
+        quellen.append({"dir": schluessel, "ordner": base.name,
+                        "vorhanden": vorhanden, "anzahl": len(eintraege),
+                        "qa_report": report})
+        bilder.extend(eintraege)
+    bilder.sort(key=lambda e: e.get("stand") or "", reverse=True)
+    haupt_report = None
+    for q in quellen:
+        if q["qa_report"]:
+            haupt_report = q["qa_report"]
+            break
+    return {"ok": True, "studio": "v9", "zeit_utc": _iso(time.time()),
+            "anzahl": len(bilder), "bilder": bilder, "quellen": quellen,
+            "qa_report": haupt_report,
+            "hinweis": ("Nur whitelisted QA-PNGs aus _preview/ und run/ "
+                        "(*_contact.png, *_preview.png, qa_*.png), "
+                        "Kennzahlen aus qa_report.json (nur skalare "
+                        "Felder). Keine Pfade, keine Geheimnisse.")}
+
+
+def qa_proof_path(dir_schluessel, name):
+    """(Pfad, Status) fuer /api/qa-proof-img mit strikter Pruefung.
+
+    400 bei unbekanntem dir, 403 bei jedem Namen ausserhalb der
+    Whitelist (Traversal, absolute Pfade, falsche Endung, "..",
+    fuehrender Punkt) und wenn der aufgeloeste Pfad nicht direkt im
+    erlaubten Ordner liegt, 404 wenn die Datei nicht da ist."""
+    if dir_schluessel not in QA_DIRS:
+        return None, 400
+    if not _qa_name_ok(name):
+        return None, 403
+    base = QA_DIRS[dir_schluessel].resolve()
+    try:
+        candidate = (base / name).resolve()
+    except Exception:
+        return None, 403
+    if candidate.parent != base:
+        return None, 403
+    if not candidate.is_file():
+        return None, 404
+    return candidate, 200
+
+
 def _file_text(path, limit=None):
     with path.open(encoding="utf-8", errors="replace") as fh:
         return fh.read(limit) if limit else fh.read()
@@ -3663,6 +3843,40 @@ class Handler(BaseHTTPRequestHandler):
             except Exception as e:
                 self.send_body(500, json.dumps({"ok": False, "error": str(e)}))
             return
+        if route == "/api/qa-proofs":
+            # Studio v9, nur lesend: whitelisted QA-PNGs + bereinigte
+            # qa_report.json-Kennzahlen (siehe qa_proofs_info).
+            try:
+                self.send_body(200, json.dumps(qa_proofs_info(), indent=2,
+                                               ensure_ascii=False))
+            except Exception as e:
+                self.send_body(500, json.dumps({"ok": False, "error": str(e)}))
+            return
+        if route == "/api/qa-proof-img":
+            qs = parse_qs(urlsplit(self.path).query)
+            dir_schluessel = (qs.get("dir") or [""])[0]
+            name = (qs.get("name") or [""])[0]
+            # Strikt: dir nur preview|run, Name nur Whitelist-Form mit
+            # realpath direkt im QA-Ordner (siehe qa_proof_path).
+            pfad, code = qa_proof_path(dir_schluessel, name)
+            if pfad is None:
+                self.send_body(code, json.dumps(
+                    {"ok": False, "error": "nicht gefunden"}))
+                return
+            try:
+                if pfad.stat().st_size > QA_IMG_MAX_BYTES:
+                    raise ValueError("QA-Bild zu gross.")
+                daten = pfad.read_bytes()
+            except Exception:
+                self.send_body(404, json.dumps(
+                    {"ok": False, "error": "nicht gefunden"}))
+                return
+            if not daten.startswith(QA_PNG_MAGIC):
+                self.send_body(404, json.dumps(
+                    {"ok": False, "error": "nicht gefunden"}))
+                return
+            self.send_body(200, daten, "image/png")
+            return
         if route == "/api/textures":
             self.send_body(200, json.dumps(textures_info(), indent=2))
             return
@@ -3751,6 +3965,15 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_HEAD(self):
         route = self.path.split("?")[0]
+        if route == "/api/qa-proofs":
+            try:
+                body = json.dumps(qa_proofs_info(), indent=2,
+                                  ensure_ascii=False).encode("utf-8")
+                self.send_head_only(200, body)
+            except Exception as e:
+                body = json.dumps({"ok": False, "error": str(e)})
+                self.send_head_only(500, body)
+            return
         if route == "/api/release-health":
             try:
                 body = json.dumps(release_health_info(), indent=2,

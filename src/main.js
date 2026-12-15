@@ -5,11 +5,21 @@ import {
   HESEPE_FASTTRAVEL_STOPS, nearestBusStop, busFareFor, busIsLocked, busQuoteFor,
   updateHesepeZoneAudio, streetNameAt, tachoForSpeed, HESEPE_TROPHIES, TROPHY_TOAST_MS,
   normalizeTrophyMask, normalizeZoneVisitMask, trophyCountForMask, collectTrophies,
-  zoneVisitWithZone, createTrophyToastQueue, enqueueTrophy, dequeueTrophy, dismissVisibleTrophy
+  zoneVisitWithZone, createTrophyToastQueue, enqueueTrophy, dequeueTrophy, dismissVisibleTrophy,
+  GFX_STORAGE_KEY, GFX_VIEW_PRESETS, normalizeGfxSettings, fogRangeForPreset,
+  pixelRatioForCap, applyHesepeGfxSettings, formatPerfHudText
 } from './hesepe_world.js';
 
 const $ = (id) => document.getElementById(id);
 const SAVE_KEY = 'asylheim-incremental-v1';
+/* Grafik-Einstellungen (Sichtweite/Auflösung/Wetter-Schalter/F3-HUD):
+   früh geladen, damit Renderer und Kamera schon mit dem Preset starten.
+   Reine Regeln + Persistenz-Key liegen in hesepe_world.js. */
+let gfxSettings = normalizeGfxSettings(null);
+try { gfxSettings = normalizeGfxSettings(localStorage.getItem(GFX_STORAGE_KEY)); } catch { gfxSettings = normalizeGfxSettings(null); }
+function saveGfxSettings() {
+  try { localStorage.setItem(GFX_STORAGE_KEY, JSON.stringify(gfxSettings)); } catch { /* optional */ }
+}
 const FLOOR_Y = 0.12;
 
 const STAGES = [
@@ -1647,7 +1657,7 @@ let renderer = null;
 let webglAvailable = false;
 try {
   renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  renderer.setPixelRatio(pixelRatioForCap(gfxSettings.pixelRatioCap, window.devicePixelRatio || 1));
   renderer.setSize(window.innerWidth, window.innerHeight);
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -1663,9 +1673,9 @@ try {
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x9fb4a4);
-scene.fog = new THREE.Fog(0x9fb4a4, 220, 780);
+scene.fog = new THREE.Fog(0x9fb4a4, GFX_VIEW_PRESETS[gfxSettings.viewRange].fogNear, GFX_VIEW_PRESETS[gfxSettings.viewRange].fogFar);
 
-const camera = new THREE.PerspectiveCamera(68, window.innerWidth / window.innerHeight, 0.1, 950);
+const camera = new THREE.PerspectiveCamera(68, window.innerWidth / window.innerHeight, 0.1, GFX_VIEW_PRESETS[gfxSettings.viewRange].cameraFar);
 camera.position.set(0, 15, 12);
 
 // Himmelskuppel mit weichem Verlauf und Sonnenglanz (gunstig, ein Draw-Call).
@@ -1856,7 +1866,7 @@ function updateAtmosphere() {
   }
   /* Wetterleuchten: kurzer Aufhellungs-Impuls (nur bei Regen draussen,
      Glow kommt aus hesepe_world.js, 0..1, alle 28-45 s). */
-  const lightningGlowNow = (hesepeWorld && typeof hesepeWorld.lightningGlow === 'function')
+  const lightningGlowNow = (gfxSettings.rainFxOn && hesepeWorld && typeof hesepeWorld.lightningGlow === 'function')
     ? hesepeWorld.lightningGlow() : 0;
   if (lightningGlowNow > 0.01) {
     skyUniforms.topColor.value.lerp(LIGHTNING_TOP, Math.min(0.55, lightningGlowNow * 0.5));
@@ -2585,8 +2595,8 @@ function updateBulliDrive(dt) {
 }
 /* Wetter über Hesepe: Klar, Bewölkt oder Regen mit Strichregen. */
 const weatherState = { kind: 'Klar', t: 55 };
-let weatherFogNear = 220;
-let weatherFogFar = 780;
+let weatherFogNear = GFX_VIEW_PRESETS[gfxSettings.viewRange].fogNear;
+let weatherFogFar = GFX_VIEW_PRESETS[gfxSettings.viewRange].fogFar;
 let weatherSunScale = 1;
 const RAIN_COUNT = 650;
 let rainGeo = null;
@@ -2614,10 +2624,13 @@ function updateWeather(dt) {
     console.log(`[weather] kind=${weatherState.kind}`);
   }
   const look = weatherLook(weatherState.kind);
-  weatherFogNear += (look.fogNear - weatherFogNear) * Math.min(1, dt * 0.7);
-  weatherFogFar += (look.fogFar - weatherFogFar) * Math.min(1, dt * 0.7);
+  /* Nebelziel kommt aus dem Grafik-Preset (Wetter + Innenraum beruecksichtigt)
+     und wird weich angelaufen; beim Verlassen stellt sich der Preset zurueck. */
+  const viewTarget = fogRangeForPreset(gfxSettings.viewRange, weatherState.kind, !!currentInteriorId);
+  weatherFogNear += (viewTarget.fogNear - weatherFogNear) * Math.min(1, dt * 0.7);
+  weatherFogFar += (viewTarget.fogFar - weatherFogFar) * Math.min(1, dt * 0.7);
   weatherSunScale += (look.sunScale - weatherSunScale) * Math.min(1, dt * 0.7);
-  const raining = rainingNow(weatherState.kind, !!currentInteriorId) && look.rain > 0;
+  const raining = rainingNow(weatherState.kind, !!currentInteriorId) && look.rain > 0 && gfxSettings.rainFxOn;
   updateRainAudio();
   if (rainLines) {
     rainLines.visible = raining;
@@ -3259,6 +3272,7 @@ function enterInteriorNow(id) {
   viewYaw = sp.yaw;
   viewPitch = -0.04;
   setInteriorLights(id);
+  applyCurrentGfxSettings();
   skyDome.position.set(sp.x, 0, sp.z);
   const cap = $('mapCaption');
   if (cap) cap.textContent = def.label;
@@ -3273,6 +3287,7 @@ function exitInteriorNow() {
   currentInteriorId = null;
   interiorReturn = null;
   setInteriorLights(null);
+  applyCurrentGfxSettings();
   skyDome.position.set(0, 0, 0);
   player.position.set(r.x, r.y, r.z);
   viewYaw = r.yaw;
@@ -3616,6 +3631,108 @@ function toggleTrophyModal(force) {
   const trophyClose = $('trophyCloseBtn');
   if (trophyClose) trophyClose.addEventListener('click', () => toggleTrophyModal(false));
   updateTrophyChip();
+}
+/* Grafik- & Sichtweiten-Menü + F3-Leistungs-HUD (Web): reine Regeln in
+   hesepe_world.js. Hier nur Chip, dunkles Modal wie bei Bus/Trophäen,
+   Perf-Pille oben links (FPS, Sichtweite, Draw-Calls, Dreiecke) und
+   die Verdrahtung auf Kamera/Nebel/Renderer/Wolken/Regen. Beim Portal-
+   Wechsel wird neu angewendet: drinnen Interieur-Nebel, draussen der
+   eingestellte Preset zurueck. Keine neuen Meshes oder Lichter. */
+let photoMode = false;
+let gfxModalOpen = false;
+let perfFps = 0;
+let perfHudTimer = 0;
+function applyCurrentGfxSettings() {
+  return applyHesepeGfxSettings({
+    camera, scene, renderer,
+    cloudMesh: hesepeWorld ? hesepeWorld.cloudMesh : null,
+    rainMesh: hesepeWorld ? hesepeWorld.rainMesh : null
+  }, gfxSettings, {
+    weatherKind: weatherState.kind, inInterior: !!currentInteriorId,
+    devicePixelRatio: window.devicePixelRatio || 1
+  });
+}
+function refreshPerfHudVisibility() {
+  const hud = $('perfHud');
+  if (hud) hud.hidden = !(gfxSettings.perfHudOn && !photoMode);
+}
+function syncGfxModal() {
+  const preset = GFX_VIEW_PRESETS[gfxSettings.viewRange];
+  const info = $('gfxModalInfo');
+  if (info) info.textContent = `${preset.label} · Auflösung x${String(gfxSettings.pixelRatioCap).replace('.', ',')}`;
+  const hint = $('gfxViewHint');
+  if (hint) hint.textContent = preset.hint;
+  document.querySelectorAll('[data-gfx-view]').forEach((el) => {
+    const on = el.dataset.gfxView === gfxSettings.viewRange;
+    el.classList.toggle('active', on);
+    el.setAttribute('aria-pressed', on ? 'true' : 'false');
+  });
+  document.querySelectorAll('[data-gfx-pixel]').forEach((el) => {
+    const on = Number(el.dataset.gfxPixel) === gfxSettings.pixelRatioCap;
+    el.classList.toggle('active', on);
+    el.setAttribute('aria-pressed', on ? 'true' : 'false');
+  });
+  const cloudsChk = $('gfxCloudsChk');
+  if (cloudsChk) cloudsChk.checked = gfxSettings.cloudsOn;
+  const rainChk = $('gfxRainChk');
+  if (rainChk) rainChk.checked = gfxSettings.rainFxOn;
+  const perfChk = $('gfxPerfChk');
+  if (perfChk) perfChk.checked = gfxSettings.perfHudOn;
+}
+function setGfxSettings(patch) {
+  gfxSettings = normalizeGfxSettings({ ...gfxSettings, ...(patch || {}) });
+  saveGfxSettings();
+  applyCurrentGfxSettings();
+  refreshPerfHudVisibility();
+  if (gfxModalOpen) syncGfxModal();
+  return gfxSettings;
+}
+function toggleGfxModal(force) {
+  const modal = $('gfxModal');
+  if (!modal) return false;
+  const open = force !== undefined ? !!force : !gfxModalOpen;
+  gfxModalOpen = open;
+  modal.hidden = !open;
+  if (open) syncGfxModal();
+  return open;
+}
+function togglePerfHud() {
+  return setGfxSettings({ perfHudOn: !gfxSettings.perfHudOn }).perfHudOn;
+}
+function updatePerfHud(dt, rawDt) {
+  if (rawDt > 0) {
+    const fpsNow = 1 / rawDt;
+    perfFps = perfFps > 0 ? perfFps * 0.92 + fpsNow * 0.08 : fpsNow;
+  }
+  perfHudTimer -= dt;
+  if (perfHudTimer > 0) return;
+  perfHudTimer = 0.25;
+  const hud = $('perfHud');
+  const el = $('perfHudText');
+  if (!hud || !el || !gfxSettings.perfHudOn || photoMode) return;
+  const info = renderer ? renderer.info.render : { calls: 0, triangles: 0 };
+  el.textContent = formatPerfHudText({ fps: perfFps, cameraFar: camera.far, calls: info.calls, tris: info.triangles });
+  hud.hidden = false;
+}
+{
+  const gfxChip = $('gfxChip');
+  if (gfxChip) gfxChip.addEventListener('click', () => toggleGfxModal());
+  const gfxClose = $('gfxCloseBtn');
+  if (gfxClose) gfxClose.addEventListener('click', () => toggleGfxModal(false));
+  document.querySelectorAll('[data-gfx-view]').forEach((el) => {
+    el.addEventListener('click', () => setGfxSettings({ viewRange: el.dataset.gfxView }));
+  });
+  document.querySelectorAll('[data-gfx-pixel]').forEach((el) => {
+    el.addEventListener('click', () => setGfxSettings({ pixelRatioCap: Number(el.dataset.gfxPixel) }));
+  });
+  const cloudsChk = $('gfxCloudsChk');
+  if (cloudsChk) cloudsChk.addEventListener('change', () => setGfxSettings({ cloudsOn: cloudsChk.checked }));
+  const rainChk = $('gfxRainChk');
+  if (rainChk) rainChk.addEventListener('change', () => setGfxSettings({ rainFxOn: rainChk.checked }));
+  const perfChk = $('gfxPerfChk');
+  if (perfChk) perfChk.addEventListener('change', () => setGfxSettings({ perfHudOn: perfChk.checked }));
+  applyCurrentGfxSettings();
+  refreshPerfHudVisibility();
 }
 function citySnapshot() {
   return {
@@ -9586,7 +9703,7 @@ function renderEssencePanel() {
    man saubere Screenshots von Bramsche-Hesepe machen kann. Erneut P
    oder Escape beendet ihn. Bei offenem Menue/Modal/Trophaeen/Weltkarte bleibt
    P sicher blockiert, damit nichts verdeckt oder falsch geschaltet wird. */
-let photoMode = false;
+/* photoMode ist oben bei den Grafik-Einstellungen deklariert. */
 function photoModeBlockedNow() {
   if (menuOpen || taxDialogOpen || busModalOpen) return true;
   try { if (hesepeWorld.snapshot().mapOpen) return true; } catch { /* optional */ }
@@ -9597,6 +9714,9 @@ function photoModeBlockedNow() {
   if (trophyModalOpen) return true;
   const tm = $('trophyModal');
   if (tm && !tm.hidden) return true;
+  if (gfxModalOpen) return true;
+  const gm = $('gfxModal');
+  if (gm && !gm.hidden) return true;
   return false;
 }
 function setPhotoMode(on) {
@@ -9604,6 +9724,7 @@ function setPhotoMode(on) {
   document.body.classList.toggle('photo-mode', photoMode);
   const hint = $('photoHint');
   if (hint) hint.hidden = !photoMode;
+  refreshPerfHudVisibility();
   return photoMode;
 }
 function togglePhotoMode() {
@@ -9642,6 +9763,8 @@ window.addEventListener('keydown', (e) => {
   if (!e.repeat && e.code === 'KeyB') toggleBusModal();
   if (!e.repeat && e.code === 'KeyN') startContractByKey();
   if (!e.repeat && e.code === 'Escape' && busModalOpen) closeBusModal();
+  if (!e.repeat && e.code === 'Escape' && gfxModalOpen) toggleGfxModal(false);
+  if (!e.repeat && e.code === 'F3') { e.preventDefault(); togglePerfHud(); }
 });
 window.addEventListener('keyup', (e) => keys.delete(e.code));
 window.addEventListener('blur', () => keys.clear());
@@ -10017,7 +10140,8 @@ function animate() {
   requestAnimationFrame(animate);
   // Frames sind auf 50 ms gekappt, damit ein Ruckler oder ein Hintergrund-
   // Tab keinen Zeitsprung ausloest.
-  const dt = Math.min(0.05, clock.getDelta());
+  const rawDt = clock.getDelta();
+  const dt = Math.min(0.05, rawDt);
   elapsedGlobal += dt;
   if (!menuOpen) { // Hauptmenü offen: Welt steht, nur Bild bleibt
     updatePlayer(dt);
@@ -10059,6 +10183,7 @@ function animate() {
          Tick-Hook lebendige Welt: Binnenschiff, Traktor und Stoerche
          synchronisieren in hesepeWorld.tick aus hour/interior oben. */
       raining: weatherState.kind === 'Regen',
+      cloudsOn: gfxSettings.cloudsOn, rainFxOn: gfxSettings.rainFxOn,
       bulliSpeed: B.driving ? B.speed : 0,
       audioCtx, soundOn: soundOn && !menuOpen, sfxVol: optSfxVol / 100
     });
@@ -10110,6 +10235,7 @@ function animate() {
     saveState();
   }
   if (renderer) renderer.render(scene, camera);
+  updatePerfHud(dt, rawDt);
   if (firstFrame) {
     firstFrame = false;
     $('loading').style.display = 'none';
@@ -10264,6 +10390,7 @@ window.__asylHesepe = {
     hour: clockHourForPhase((DAY_PHASE + elapsedGlobal / DAY_PERIOD) % 1),
     dayElev, interior: !!currentInteriorId, elapsed: elapsedGlobal, skyDome,
     raining: weatherState.kind === 'Regen',
+    cloudsOn: gfxSettings.cloudsOn, rainFxOn: gfxSettings.rainFxOn,
     bulliSpeed: B.driving ? B.speed : 0,
     audioCtx, soundOn: soundOn && !menuOpen, sfxVol: optSfxVol / 100
   }),
@@ -10276,6 +10403,11 @@ window.__asylHesepe = {
   busModalOpen: () => busModalOpen,
   photoMode: () => photoMode,
   togglePhotoMode: () => togglePhotoMode(),
+  gfx: () => ({ ...gfxSettings }),
+  setGfx: (patch) => setGfxSettings(patch),
+  gfxModalOpen: () => gfxModalOpen,
+  toggleGfx: () => toggleGfxModal(),
+  togglePerfHud: () => togglePerfHud(),
   contracts: hesepeWorld.contracts,
   startContract: () => startContractByKey(),
   clouds: () => hesepeWorld.clouds.map((c) => ({ x: c.x, y: c.y, z: c.z })),
