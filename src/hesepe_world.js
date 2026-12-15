@@ -550,6 +550,178 @@ export function birdsStep(birds, t) {
   return birds;
 }
 
+/* ---- Lebendige Welt: Wolken, deutsche Schilder, Bahnuebergang,
+   Laternen-Gluehen und GPS-Wegpunkt. Alle Funktionen rein und ohne
+   DOM pruefbar; die 3D-Bauten unten nutzen InstancedMesh. ---- */
+
+/* Ziehende Wolken: 14 weiche Cluster bei 115..160 m, langsamer Wind
+   von West nach Ost, Wrap am Weltrand. Abendrot golden/rosa, nachts
+   dunkel (Farbe folgt dayElev, sonst der Uhrzeit). */
+export const CLOUD_CFG = { count: 14, minY: 115, maxY: 160, wind: 2.4, wrapX: 730 };
+export function cloudsInit(seed = 555777) {
+  const rnd = mulberry32(seed);
+  const clusters = [];
+  for (let i = 0; i < CLOUD_CFG.count; i++) {
+    const puffs = [];
+    for (let p = 0; p < 3; p++) {
+      puffs.push({
+        ox: Math.round(((rnd() - 0.5) * 26) * 10) / 10,
+        oy: Math.round(((rnd() - 0.5) * 3) * 10) / 10,
+        oz: Math.round(((rnd() - 0.5) * 12) * 10) / 10,
+        sx: Math.round((16 + rnd() * 18) * 10) / 10,
+        sy: Math.round((3.2 + rnd() * 1.8) * 10) / 10,
+        sz: Math.round((9 + rnd() * 8) * 10) / 10
+      });
+    }
+    clusters.push({
+      x: Math.round((-680 + rnd() * 1360) * 10) / 10,
+      z: Math.round((-680 + rnd() * 1360) * 10) / 10,
+      y: Math.round((CLOUD_CFG.minY + rnd() * (CLOUD_CFG.maxY - CLOUD_CFG.minY)) * 10) / 10,
+      speed: Math.round(CLOUD_CFG.wind * (0.7 + rnd() * 0.6) * 100) / 100,
+      puffs
+    });
+  }
+  return clusters;
+}
+export function cloudsStep(clusters, dt) {
+  const step = Math.max(0, Number(dt) || 0);
+  const span = CLOUD_CFG.wrapX * 2;
+  for (const c of clusters || []) {
+    c.x += c.speed * step;
+    if (c.x > CLOUD_CFG.wrapX) c.x -= span;
+    if (c.x < -CLOUD_CFG.wrapX) c.x += span;
+  }
+  return clusters;
+}
+const CLOUD_DAY = new THREE.Color(0xffffff);
+const CLOUD_DUSK = new THREE.Color(0xffc39a);
+const CLOUD_NIGHT = new THREE.Color(0x323b52);
+export function cloudColorAt(dayElev, hour) {
+  let elev = Number(dayElev);
+  if (!Number.isFinite(elev)) {
+    const h = Number(hour);
+    elev = Number.isFinite(h) ? Math.sin((((h - 6) % 24) + 24) % 24 / 24 * Math.PI * 2) : 1;
+  }
+  const t = new THREE.Color();
+  if (elev >= 0.32) {
+    t.lerpColors(CLOUD_DUSK, CLOUD_DAY, Math.max(0, Math.min(1, (elev - 0.32) / 0.45)));
+  } else if (elev >= -0.06) {
+    t.lerpColors(CLOUD_DUSK, CLOUD_DAY, Math.max(0, Math.min(1, (elev + 0.06) / 0.38)) * 0.55);
+  } else {
+    t.lerpColors(CLOUD_NIGHT, CLOUD_DUSK, Math.max(0, Math.min(1, (elev + 0.38) / 0.32)));
+  }
+  return t.getHex();
+}
+
+/* Echte deutsche Beschilderung: gelbe Ortsschilder an den Zufahrten,
+   gelbe B68/B218-Wegweiser an der Anschlussstelle und gruene
+   H-Haltestellenschilder an vier Haltestellen. */
+export const HESEPE_TOWN_SIGNS = [
+  { id: 'west', text: 'HESEPE', sub: 'Stadt Bramsche', x: -78, z: 37.5, ry: -Math.PI / 2 },
+  { id: 'ost', text: 'HESEPE', sub: 'Stadt Bramsche', x: 196, z: 26.5, ry: Math.PI / 2 }
+];
+export const HESEPE_DIRECTION_SIGNS = [
+  { text: 'B68 Bramsche', x: 171, z: 104, ry: 0 },
+  { text: 'B68 Osnabrück', x: 189, z: 176, ry: Math.PI },
+  { text: 'B218 Fürstenau', x: 104, z: 129, ry: -Math.PI / 2 },
+  { text: 'B218 Hesepe', x: 262, z: 151, ry: Math.PI / 2 }
+];
+export const HESEPE_BUS_STOPS = [
+  { id: 'lab', label: 'HESEPE LAB', x: 10, z: 21, ry: -Math.PI / 2 },
+  { id: 'bahnhof', label: 'BAHNHOF HESEPE', x: 341, z: 44, ry: Math.PI / 2 },
+  { id: 'kirche', label: 'KIRCHE HESEPE', x: 244, z: 52, ry: -Math.PI / 2 },
+  { id: 'schule', label: 'GRUNDSCHULE', x: 298, z: 122, ry: Math.PI / 2 }
+];
+
+/* Blinkender Bahnuebergang an der Bahnhofstrasse (x=360, z=32):
+   Andreaskreuze blinken im Wechsel, sobald der RB18 sich dem
+   Bahnhof Hesepe naehert, und bleiben im Halt an. */
+export const CROSSING_CFG = {
+  x: HESEPE_WORLD.railX, roadZ: 32, stopZ: TRAIN_CFG.stopZ,
+  triggerDist: 320, clearAfter: 130
+};
+export const CROSSING_LAMP_ON = 0xff2a1a;
+export const CROSSING_LAMP_OFF = 0x47120e;
+export function crossingActiveAt(trainZ, mode) {
+  const z = Number(trainZ);
+  if (!Number.isFinite(z)) return false;
+  if (mode === 'dwell') return true;
+  return z >= CROSSING_CFG.stopZ - CROSSING_CFG.triggerDist
+    && z <= CROSSING_CFG.stopZ + CROSSING_CFG.clearAfter;
+}
+export function crossingBlinkAt(elapsed) {
+  return Math.floor(Math.max(0, Number(elapsed) || 0) * 1.5) % 2;
+}
+export function crossingLampColorsAt(trainZ, mode, elapsed) {
+  const active = crossingActiveAt(trainZ, mode);
+  const phase = active ? crossingBlinkAt(elapsed) : 0;
+  return {
+    active, phase,
+    lampA: active ? (phase === 0 ? CROSSING_LAMP_ON : CROSSING_LAMP_OFF) : CROSSING_LAMP_OFF,
+    lampB: active ? (phase === 1 ? CROSSING_LAMP_ON : CROSSING_LAMP_OFF) : CROSSING_LAMP_OFF
+  };
+}
+
+/* Strassenlaternen: Bahnhofstrasse, B68-Gewerbe, Anschlussstelle,
+   Im Rehhagen, Ortskern und Bahnhofsvorplatz. Das Gluehen startet
+   um 17:30 Uhr (Rampe bis 18:30, nachts an, morgens aus) und wird
+   nur ueber emissiveIntensity gezeigt — null Zusatz-Lichter. */
+export function lanternPoints() {
+  const pts = [];
+  for (let x = 82; x <= 338; x += 46) pts.push({ x, z: 32 + ((x / 46) % 2 ? 5.4 : -5.4) });
+  for (let z = -82; z <= 22; z += 38) pts.push({ x: 192, z });
+  for (const c of [{ x: 160, z: 120 }, { x: 200, z: 120 }, { x: 160, z: 160 }, { x: 200, z: 160 }]) pts.push(c);
+  for (let x = -330; x <= -195; x += 55) pts.push({ x, z: -30 });
+  for (let x = -330; x <= -195; x += 55) pts.push({ x, z: -78 });
+  pts.push({ x: -320, z: 6 }, { x: -240, z: 6 });
+  for (const c of [
+    { x: 214, z: 53 }, { x: 267, z: 89 }, { x: 314, z: 53 }, { x: 214, z: 89 },
+    { x: 267, z: 105 }, { x: 314, z: 89 }, { x: 238, z: 127 }, { x: 291, z: 53 }
+  ]) pts.push(c);
+  for (const c of [{ x: 334, z: 46 }, { x: 342, z: 62 }, { x: 334, z: 70 }]) pts.push(c);
+  return pts;
+}
+export function lanternGlowAt(hour, dayElev) {
+  const h = Number(hour);
+  if (Number.isFinite(h)) {
+    const hh = ((h % 24) + 24) % 24;
+    if (hh >= 18.5 || hh < 5.5) return 1;
+    if (hh >= 17.5) return hh - 17.5;
+    if (hh >= 5.5) return Math.max(0, 1 - (hh - 5.5));
+    return 0;
+  }
+  const e = Number(dayElev);
+  return Number.isFinite(e) ? (e < 0.18 ? 1 : 0) : 0;
+}
+
+/* GPS-Wegpunkt auf der Weltkarte: Pixel (M-Karte) <-> Welt (1400 m),
+   Entfernung und 8-Wind-Richtung vom Spieler aus. Norden ist -Z. */
+export const COMPASS_8 = ['N', 'NO', 'O', 'SO', 'S', 'SW', 'W', 'NW'];
+export function mapPixelToWorld(px, py, w, h) {
+  const W = Number(w) || 680;
+  const H = Number(h) || 680;
+  const clamp = (v) => Math.max(-700, Math.min(700, v));
+  const round1 = (v) => Math.round(v * 10) / 10;
+  return {
+    x: round1(clamp((Number(px) / W) * 1400 - 700)),
+    z: round1(clamp((Number(py) / H) * 1400 - 700))
+  };
+}
+export function worldToMapPixel(x, z, w, h) {
+  const W = Number(w) || 680;
+  const H = Number(h) || 680;
+  return { x: ((Number(x) + 700) / 1400) * W, y: ((Number(z) + 700) / 1400) * H };
+}
+export function gpsInfoFor(marker, fx, fz) {
+  if (!marker || !Number.isFinite(Number(marker.x)) || !Number.isFinite(Number(marker.z))) return null;
+  const dx = Number(marker.x) - (Number(fx) || 0);
+  const dz = Number(marker.z) - (Number(fz) || 0);
+  const dist = Math.round(Math.hypot(dx, dz));
+  const bearing = (Math.atan2(dx, -dz) * 180 / Math.PI + 360) % 360;
+  const compass = COMPASS_8[Math.round(bearing / 45) % 8];
+  return { dist, bearing: Math.round(bearing), compass, text: `GPS ${dist} m · ${compass}` };
+}
+
 /* ---- 3D-Bau (nur mit THREE, ohne DOM-Zwang) ---- */
 function stdMat(color, roughness = 0.92, metalness = 0.02) {
   return new THREE.MeshStandardMaterial({ color, roughness, metalness });
@@ -604,19 +776,113 @@ function signPanel(text, w, h, bg = '#262822', fg = '#f3e9cf') {
   }
   return new THREE.Mesh(new THREE.PlaneGeometry(w, h), material);
 }
-function roadSign(parent, text, x, z, ry, w = 6.4) {
+function roadSign(parent, text, x, z, ry, w = 6.4, postSink = null) {
   const g = new THREE.Group();
   g.position.set(x, 0, z);
   g.rotation.y = ry;
-  const post = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 3.4, 8), HM.guard);
-  post.position.y = 1.7;
-  g.add(post);
+  if (postSink) {
+    postSink.push({ x, z, sy: 3.4 });
+  } else {
+    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 3.4, 8), HM.guard);
+    post.position.y = 1.7;
+    g.add(post);
+  }
   const panel = signPanel(text, w, w * 0.26, '#23406b', '#ffffff');
   panel.position.y = 3.3;
   panel.rotation.y = Math.PI / 2;
   g.add(panel);
   parent.add(g);
   return g;
+}
+/* Deutsche Schilder mit gestochen scharfen Canvas-Texturen (1024 px,
+   Anisotropie 8): gelbes Ortsschild, gelber Richtungsweiser mit Pfeil
+   und gruene H-Haltestellentafel mit Ortsname auf einem Paneel. */
+function canvasPanel(w, h, canvasW, canvasH, fallbackColor, draw) {
+  let material;
+  if (typeof document !== 'undefined' && document.createElement) {
+    const c = document.createElement('canvas');
+    c.width = canvasW;
+    c.height = canvasH;
+    draw(c.getContext('2d'), canvasW, canvasH);
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.anisotropy = 8;
+    material = new THREE.MeshBasicMaterial({ map: tex, side: THREE.DoubleSide });
+  } else {
+    material = new THREE.MeshBasicMaterial({ color: fallbackColor, side: THREE.DoubleSide });
+  }
+  return new THREE.Mesh(new THREE.PlaneGeometry(w, h), material);
+}
+function ortsschildPanel(text, sub, w = 5.4, h = 2.3) {
+  return canvasPanel(w, h, 1024, 438, 0xffd800, (g, W, H) => {
+    g.fillStyle = '#ffd800';
+    g.fillRect(0, 0, W, H);
+    g.strokeStyle = '#111111';
+    g.lineWidth = 16;
+    g.strokeRect(10, 10, W - 20, H - 20);
+    g.fillStyle = '#111111';
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.font = '900 190px "Red Hat Display", Arial, sans-serif';
+    g.fillText(text, W / 2, 166);
+    g.font = '700 82px "Red Hat Text", Arial, sans-serif';
+    g.fillText(sub, W / 2, 332);
+  });
+}
+function richtungPanel(text, w = 6.4, h = 1.6) {
+  return canvasPanel(w, h, 1024, 256, 0xffd800, (g, W, H) => {
+    g.fillStyle = '#ffd800';
+    g.fillRect(0, 0, W, H);
+    g.strokeStyle = '#111111';
+    g.lineWidth = 14;
+    g.strokeRect(9, 9, W - 18, H - 18);
+    g.fillStyle = '#111111';
+    g.textBaseline = 'middle';
+    g.textAlign = 'left';
+    g.font = '900 96px "Red Hat Display", Arial, sans-serif';
+    g.fillText(text, 36, H / 2 + 4);
+    g.beginPath();
+    g.moveTo(872, 106);
+    g.lineTo(936, 106);
+    g.lineTo(936, 72);
+    g.lineTo(992, 128);
+    g.lineTo(936, 184);
+    g.lineTo(936, 150);
+    g.lineTo(872, 150);
+    g.closePath();
+    g.fill();
+  });
+}
+function busStopPanel(label, w = 1.2, h = 1.85) {
+  return canvasPanel(w, h, 512, 800, 0x1d7a52, (g, W, H) => {
+    g.fillStyle = '#1d7a52';
+    g.fillRect(0, 0, W, 512);
+    g.strokeStyle = '#ffffff';
+    g.lineWidth = 18;
+    g.strokeRect(14, 14, W - 28, 512 - 28);
+    g.fillStyle = '#ffffff';
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.font = '900 330px "Red Hat Display", Arial, sans-serif';
+    g.fillText('H', W / 2, 266);
+    g.fillStyle = '#f4f1e6';
+    g.fillRect(0, 512, W, H - 512);
+    g.strokeStyle = '#111111';
+    g.lineWidth = 10;
+    g.strokeRect(8, 520, W - 16, H - 536);
+    g.fillStyle = '#111111';
+    g.font = '800 60px "Red Hat Display", Arial, sans-serif';
+    const words = String(label).split(/\s+/).filter(Boolean);
+    const lines = [];
+    let line = '';
+    for (const word of words) {
+      const cand = line ? `${line} ${word}` : word;
+      if (g.measureText(cand).width > 460 && line) { lines.push(line); line = word; }
+      else line = cand;
+    }
+    if (line) lines.push(line);
+    lines.forEach((ln, i) => g.fillText(ln, W / 2, 590 + i * 68));
+  });
 }
 /* Flache Dreiecks-Helfer fuer das gemischte Haus-Modell (1 Draw-Call). */
 function pushTri(pos, nor, col, a, b, c, color) {
@@ -699,6 +965,9 @@ export function buildHesepeWorld(opts = {}) {
     m4.compose(vec, quat, scl);
     mesh.setMatrixAt(idx, m4);
   };
+  /* Alle Schildpfosten (Wegweiser, Orts-/H-Schilder, Andreaskreuze)
+     werden am Ende als EIN InstancedMesh gebaut: spart Draw-Calls. */
+  const signPostXforms = [];
 
   // Großes Gelände unter der bestehenden LAB-Fläche.
   const groundMesh = new THREE.Mesh(new THREE.PlaneGeometry(W.size, W.size), HM.ground);
@@ -800,8 +1069,8 @@ export function buildHesepeWorld(opts = {}) {
   postXforms.forEach((p, i) => setInst(postMesh, i, p.x, 0.4, p.z, 0));
   postMesh.instanceMatrix.needsUpdate = true;
   group.add(postMesh);
-  // Wegweiser an Knoten und Ortseingängen.
-  for (const s of HESEPE_ROAD_SIGNS) roadSign(group, s.text, s.x, s.z, s.ry);
+  // Wegweiser an Knoten und Ortseingängen (Pfosten gesammelt).
+  for (const s of HESEPE_ROAD_SIGNS) roadSign(group, s.text, s.x, s.z, s.ry, 6.4, signPostXforms);
   // Gleisbett, Schwellen und Schienen der Bahnstrecke.
   boxMesh(group, 5.4, 0.22, W.size, HM.ballast, W.railX, 0.08, 0).castShadow = false;
   const sleeperCount = Math.floor(W.size / 2.6);
@@ -979,6 +1248,108 @@ export function buildHesepeWorld(opts = {}) {
     addBulliBlocker(W.railX + 4.6, W.stationZ - 40, 3);
     addBulliBlocker(W.railX + 4.6, W.stationZ + 40, 3);
   }
+  // Deutsche Beschilderung: gelbe Ortsschilder an der Zufahrt, gelbe
+  // B68/B218-Wegweiser an der Anschlussstelle, gruene H-Tafeln an vier
+  // Haltestellen. Pfosten aller Schilder: ein InstancedMesh unten.
+  for (const s of HESEPE_TOWN_SIGNS) {
+    const g = new THREE.Group();
+    g.position.set(s.x, 0, s.z);
+    g.rotation.y = s.ry;
+    group.add(g);
+    const panel = ortsschildPanel(s.text, s.sub);
+    panel.name = 'hesepe-ortsschild-' + s.id;
+    panel.position.y = 3.1;
+    panel.rotation.y = Math.PI / 2;
+    g.add(panel);
+    signPostXforms.push({ x: s.x, z: s.z, sy: 3.4 });
+  }
+  HESEPE_DIRECTION_SIGNS.forEach((s, i) => {
+    const g = new THREE.Group();
+    g.position.set(s.x, 0, s.z);
+    g.rotation.y = s.ry;
+    group.add(g);
+    const panel = richtungPanel(s.text);
+    panel.name = 'hesepe-wegweiser-' + i;
+    panel.position.y = 3.3;
+    panel.rotation.y = Math.PI / 2;
+    g.add(panel);
+    signPostXforms.push({ x: s.x, z: s.z, sy: 3.4 });
+  });
+  for (const s of HESEPE_BUS_STOPS) {
+    const g = new THREE.Group();
+    g.position.set(s.x, 0, s.z);
+    g.rotation.y = s.ry;
+    group.add(g);
+    const panel = busStopPanel(s.label);
+    panel.name = 'hesepe-haltestelle-' + s.id;
+    panel.position.y = 2.5;
+    panel.rotation.y = Math.PI / 2;
+    g.add(panel);
+    signPostXforms.push({ x: s.x, z: s.z, sy: 3.4 });
+  }
+  // Blinkender Bahnuebergang Bahnhofstrasse x Bahnstrecke (360, 32):
+  // Andreaskreuze und Warnleuchten als je ein InstancedMesh. Die
+  // Lampenfarben setzt der Tick aus crossingLampColorsAt (Wechselblink).
+  const crossingSides = [
+    { x: CROSSING_CFG.x - 7.5, z: CROSSING_CFG.roadZ + 5.5, ry: Math.PI / 2 },
+    { x: CROSSING_CFG.x + 7.5, z: CROSSING_CFG.roadZ - 5.5, ry: -Math.PI / 2 }
+  ];
+  const crossMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(1.7, 0.3, 0.07), stdMat(0xf2f0e8, 0.6), 4);
+  crossMesh.name = 'hesepe-andreaskreuz';
+  const housingMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(1.15, 0.42, 0.16), HM.dark, 2);
+  housingMesh.name = 'hesepe-crossing-housings';
+  const crossingLampMesh = new THREE.InstancedMesh(
+    new THREE.SphereGeometry(0.15, 10, 8),
+    new THREE.MeshBasicMaterial({ color: 0xffffff }),
+    4
+  );
+  crossingLampMesh.name = 'hesepe-crossing-lamps';
+  {
+    const crossCol = new THREE.Color(CROSSING_LAMP_OFF);
+    for (let i = 0; i < 4; i++) crossingLampMesh.setColorAt(i, crossCol);
+    if (crossingLampMesh.instanceColor) crossingLampMesh.instanceColor.needsUpdate = true;
+  }
+  crossingSides.forEach((sd, si) => {
+    signPostXforms.push({ x: sd.x, z: sd.z, sy: 4.5 });
+    [-0.72, 0.72].forEach((rz, bi) => {
+      euler.set(0, sd.ry, rz, 'YXZ');
+      quat.setFromEuler(euler);
+      vec.set(sd.x, 3.65, sd.z);
+      scl.set(1, 1, 1);
+      m4.compose(vec, quat, scl);
+      crossMesh.setMatrixAt(si * 2 + bi, m4);
+    });
+    euler.set(0, sd.ry, 0);
+    quat.setFromEuler(euler);
+    vec.set(sd.x, 2.62, sd.z);
+    scl.set(1, 1, 1);
+    m4.compose(vec, quat, scl);
+    housingMesh.setMatrixAt(si, m4);
+    const nx = Math.sin(sd.ry);
+    const nz = Math.cos(sd.ry);
+    const ax = Math.cos(sd.ry);
+    const az = -Math.sin(sd.ry);
+    [-0.32, 0.32].forEach((off, li) => {
+      setInst(
+        crossingLampMesh, si * 2 + li,
+        sd.x + ax * off + nx * 0.12, 2.62, sd.z + az * off + nz * 0.12, 0
+      );
+    });
+  });
+  crossMesh.instanceMatrix.needsUpdate = true;
+  housingMesh.instanceMatrix.needsUpdate = true;
+  crossingLampMesh.instanceMatrix.needsUpdate = true;
+  group.add(crossMesh);
+  group.add(housingMesh);
+  group.add(crossingLampMesh);
+  // Ein InstancedMesh fuer alle Schildpfosten (Wegweiser bis Andreaskreuz).
+  const signPostMesh = new THREE.InstancedMesh(
+    new THREE.CylinderGeometry(0.07, 0.09, 1, 8), HM.guard, Math.max(1, signPostXforms.length)
+  );
+  signPostMesh.name = 'hesepe-sign-posts';
+  signPostXforms.forEach((p, i) => setInst(signPostMesh, i, p.x, p.sy / 2, p.z, 0, 1, p.sy, 1));
+  signPostMesh.instanceMatrix.needsUpdate = true;
+  group.add(signPostMesh);
   // LAB-Campus NW: schräge Unterkunftsblocks, Zaun und Tor.
   {
     CAMPUS_BARRACKS.forEach((b, i) => {
@@ -1031,15 +1402,16 @@ export function buildHesepeWorld(opts = {}) {
     stop.add(nameSign);
     addObstacle(W.labStopX + 0.6, W.labStopZ, 1.6);
   }
-  // Laternen an Bahnhofstraße, Gewerbe, Anschlussstelle und Rehhagen.
-  const lanternHeadMat = new THREE.MeshBasicMaterial({ color: 0xbfb89a });
+  // Laternen an Bahnhofstraße, Gewerbe, Anschlussstelle, Rehhagen und
+  // Ortskern. Die Koepfe sind EIN InstancedMesh und leuchten abends nur
+  // ueber emissiveIntensity (17:30 Uhr) — null zusaetzliche PointLights.
+  const lanternHeadMat = new THREE.MeshStandardMaterial({
+    color: 0xbfb89a, emissive: 0xffb347, emissiveIntensity: 0, roughness: 0.45, metalness: 0.05
+  });
+  let currentLanternGlow = 0;
+  const lanternPts = lanternPoints();
   {
-    const pts = [];
-    for (let x = 82; x <= 338; x += 46) pts.push({ x, z: 32 + ((x / 46) % 2 ? 5.4 : -5.4) });
-    for (let z = -82; z <= 22; z += 38) pts.push({ x: 192, z });
-    for (const c of [{ x: 160, z: 120 }, { x: 200, z: 120 }, { x: 160, z: 160 }, { x: 200, z: 160 }]) pts.push(c);
-    for (let x = -330; x <= -195; x += 55) pts.push({ x, z: -30 });
-    for (const c of [{ x: 334, z: 46 }, { x: 342, z: 62 }, { x: 334, z: 70 }]) pts.push(c);
+    const pts = lanternPts;
     const poleMesh = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.08, 0.12, 5.4, 8), HM.guard, pts.length);
     poleMesh.name = 'hesepe-lantern-poles';
     const headMesh = new THREE.InstancedMesh(new THREE.SphereGeometry(0.24, 10, 8), lanternHeadMat, pts.length);
@@ -1208,13 +1580,135 @@ export function buildHesepeWorld(opts = {}) {
   }
   updateBirdMeshes(0);
 
+  // Ziehende Wolken: 14 Cluster (je 3 weiche Puffs) in EINEM
+  // InstancedMesh bei 115..160 m. Der Tick driftet sie langsam im Wind
+  // und toent sie nach Tageszeit (Abendrot golden/rosa, nachts dunkel).
+  const cloudClusters = cloudsInit();
+  const puffCount = cloudClusters.reduce((n, c) => n + c.puffs.length, 0);
+  const cloudMat = new THREE.MeshStandardMaterial({
+    color: 0xffffff, roughness: 1, metalness: 0, transparent: true, opacity: 0.88
+  });
+  const cloudMesh = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 10, 8), cloudMat, Math.max(1, puffCount));
+  cloudMesh.name = 'hesepe-clouds';
+  cloudMesh.frustumCulled = false;
+  cloudMesh.castShadow = false;
+  cloudMesh.receiveShadow = false;
+  group.add(cloudMesh);
+  function updateCloudMeshes(dt, dayElev, hour) {
+    cloudsStep(cloudClusters, dt);
+    let idx = 0;
+    for (const c of cloudClusters) {
+      for (const p of c.puffs) {
+        setInst(cloudMesh, idx, c.x + p.ox, c.y + p.oy, c.z + p.oz, 0, p.sx, p.sy, p.sz);
+        idx++;
+      }
+    }
+    cloudMesh.instanceMatrix.needsUpdate = true;
+    cloudMat.color.setHex(cloudColorAt(dayElev, hour));
+  }
+  updateCloudMeshes(0, 1, undefined);
+
   // Bezirks-Banner und Weltkarte (DOM nur im Browser).
   const doc = typeof document !== 'undefined' ? document : null;
   let lastZoneId = null;
   let bannerT = 0;
   let lastDusk = null;
+  let lastCrossKey = '';
   let mapOpen = false;
   let mapTimer = 0;
+  /* GPS-Wegpunkt der Weltkarte: Klick setzt den gruenen Marker,
+     zweiter Klick auf den Marker oder Rechtsklick loescht ihn.
+     Entfernung und Richtung stehen im HUD (#gpsHud). */
+  let gpsMarker = null;
+  let gpsHudEl = null;
+  let gpsCanvasBound = false;
+  let lastGpsText = '';
+  function ensureGpsHud() {
+    if (!doc) return null;
+    if (gpsHudEl) return gpsHudEl;
+    let el = doc.getElementById('gpsHud');
+    if (!el) {
+      el = doc.createElement('div');
+      el.id = 'gpsHud';
+      el.hidden = true;
+      el.setAttribute('role', 'status');
+      if (doc.body) doc.body.appendChild(el);
+    }
+    gpsHudEl = el;
+    const legend = doc.querySelector ? doc.querySelector('.wm-legend') : null;
+    if (legend && !(doc.querySelector && doc.querySelector('.lg-gps'))) {
+      const sp = doc.createElement('span');
+      sp.className = 'lg-gps';
+      sp.textContent = '● GPS-Ziel';
+      legend.appendChild(sp);
+    }
+    return el;
+  }
+  function updateGpsHud() {
+    if (!doc) return;
+    const el = ensureGpsHud();
+    if (!el) return;
+    if (!gpsMarker) {
+      el.hidden = true;
+      lastGpsText = '';
+      return;
+    }
+    const info = gpsInfoFor(gpsMarker, lastCtx.focusX || 0, lastCtx.focusZ || 0);
+    if (!info) { el.hidden = true; return; }
+    el.hidden = false;
+    if (info.text !== lastGpsText) {
+      lastGpsText = info.text;
+      el.textContent = info.text;
+    }
+  }
+  function setGpsMarker(x, z) {
+    const clamp = (v) => Math.max(-700, Math.min(700, Number(v) || 0));
+    const round1 = (v) => Math.round(v * 10) / 10;
+    gpsMarker = { x: round1(clamp(x)), z: round1(clamp(z)) };
+    updateGpsHud();
+    if (mapOpen) drawMap(lastCtx);
+    return gpsMarker;
+  }
+  function clearGpsMarker() {
+    gpsMarker = null;
+    lastGpsText = '';
+    updateGpsHud();
+    if (mapOpen) drawMap(lastCtx);
+    return null;
+  }
+  function handleMapClick(px, py, w, h, button) {
+    if (button === 2) {
+      clearGpsMarker();
+      return { cleared: true, marker: null };
+    }
+    const world = mapPixelToWorld(px, py, w, h);
+    if (gpsMarker) {
+      const mp = worldToMapPixel(gpsMarker.x, gpsMarker.z, w, h);
+      if (Math.hypot(mp.x - Number(px), mp.y - Number(py)) <= 18) {
+        clearGpsMarker();
+        return { cleared: true, marker: null };
+      }
+    }
+    setGpsMarker(world.x, world.z);
+    return { cleared: false, marker: gpsMarker };
+  }
+  function bindGpsCanvas() {
+    if (gpsCanvasBound || !doc) return;
+    const cv = doc.getElementById('worldMapCanvas');
+    if (!cv || !cv.addEventListener) return;
+    gpsCanvasBound = true;
+    cv.addEventListener('click', (e) => {
+      const r = cv.getBoundingClientRect();
+      const sx = r.width ? cv.width / r.width : 1;
+      const sy = r.height ? cv.height / r.height : 1;
+      handleMapClick((e.offsetX || 0) * sx, (e.offsetY || 0) * sy, cv.width, cv.height, e.button);
+    });
+    cv.addEventListener('contextmenu', (e) => {
+      e.preventDefault();
+      clearGpsMarker();
+    });
+  }
+  bindGpsCanvas();
   function showBanner(label) {
     if (!doc) return;
     const banner = doc.getElementById('hesepeBanner');
@@ -1326,6 +1820,36 @@ export function buildHesepeWorld(opts = {}) {
     g.moveTo(0, -8); g.lineTo(5, 6); g.lineTo(-5, 6); g.closePath();
     g.fill();
     g.restore();
+    /* GPS-Wegpunkt: gruener Pin, gestrichelte Linie vom Spieler und
+       Entfernungs-/Richtungs-Text direkt auf der Karte. */
+    if (gpsMarker) {
+      const gx = mx(gpsMarker.x);
+      const gz = mz(gpsMarker.z);
+      g.save();
+      g.setLineDash([6, 5]);
+      g.strokeStyle = '#39d353';
+      g.lineWidth = 2;
+      g.beginPath();
+      g.moveTo(mx(fx), mz(fz));
+      g.lineTo(gx, gz);
+      g.stroke();
+      g.setLineDash([]);
+      g.fillStyle = '#39d353';
+      g.beginPath(); g.arc(gx, gz, 7, 0, Math.PI * 2); g.fill();
+      g.strokeStyle = '#ffffff';
+      g.lineWidth = 2;
+      g.beginPath(); g.arc(gx, gz, 7, 0, Math.PI * 2); g.stroke();
+      g.fillStyle = '#ffffff';
+      g.beginPath(); g.arc(gx, gz, 2.5, 0, Math.PI * 2); g.fill();
+      const gInfo = gpsInfoFor(gpsMarker, fx, fz);
+      if (gInfo) {
+        g.fillStyle = '#39d353';
+        g.font = '800 12px "Red Hat Display", Arial, sans-serif';
+        g.textAlign = 'center';
+        g.fillText(gInfo.text, gx, gz - 12);
+      }
+      g.restore();
+    }
     g.strokeStyle = '#ffffff';
     g.lineWidth = 1.4;
     g.strokeRect(mx(-700) + 4, mz(-700) + 4, Wpx - 8, Hpx - 8);
@@ -1353,8 +1877,11 @@ export function buildHesepeWorld(opts = {}) {
     if (dusk !== lastDusk) {
       lastDusk = dusk;
       hwLampMat.color.setHex(dusk ? 0xfff3b8 : 0xd8d4c2);
-      lanternHeadMat.color.setHex(dusk ? 0xffdf8a : 0xbfb89a);
     }
+    /* Laternen-Gluehen ab 17:30 Uhr nur ueber emissiveIntensity. */
+    currentLanternGlow = lanternGlowAt(ctx.hour, ctx.dayElev);
+    lanternHeadMat.emissiveIntensity = currentLanternGlow * 2.4;
+    lanternHeadMat.color.setHex(currentLanternGlow > 0.02 ? 0xffdf8a : 0xbfb89a);
     const blockers = [];
     if (ctx.bulliX !== undefined) blockers.push({ x: ctx.bulliX, z: ctx.bulliZ });
     if (ctx.focusX !== undefined && !ctx.driving) blockers.push({ x: ctx.focusX, z: ctx.focusZ });
@@ -1368,6 +1895,19 @@ export function buildHesepeWorld(opts = {}) {
     const dayUp = !ctx.interior && Number(ctx.dayElev || 1) > 0.18;
     birdMesh.visible = dayUp;
     if (dayUp) updateBirdMeshes(elapsed);
+    /* Wolken driften immer (auch drinnen unsichtbar durchs Dach) und
+       tragen die Tagesfarbe; Bahnuebergang blinkt mit dem RB18. */
+    updateCloudMeshes(step, ctx.dayElev === undefined ? 1 : ctx.dayElev, ctx.hour);
+    const crossState = crossingLampColorsAt(trainState.z, trainState.mode, elapsed);
+    const crossKey = `${crossState.active ? 1 : 0}:${crossState.phase}`;
+    if (crossKey !== lastCrossKey) {
+      lastCrossKey = crossKey;
+      const lampCols = [crossState.lampA, crossState.lampB, crossState.lampA, crossState.lampB];
+      lampCols.forEach((hex, i) => crossingLampMesh.setColorAt(i, col3.setHex(hex)));
+      if (crossingLampMesh.instanceColor) crossingLampMesh.instanceColor.needsUpdate = true;
+    }
+    if (!gpsCanvasBound) bindGpsCanvas();
+    updateGpsHud();
     /* Himmel wandert mit dem Fokus mit (Sonne/Mond/Sterne haengen an der
        Kuppel): auch 600 m weit die B68 entlang bleibt alles am Himmel. */
     if (ctx.skyDome && !ctx.interior && ctx.focusX !== undefined) {
@@ -1407,6 +1947,12 @@ export function buildHesepeWorld(opts = {}) {
       cars: hwCars.map((c) => ({ road: c.road, ...highwayCarPos(c), kmh: Math.round(c.speed * 3.6) })),
       bus: { x: busState.x, z: busState.z, dwellAt: busState.dwellT > 0 ? busState.dwellAt : null, dwellLeft: Math.round(busState.dwellT * 10) / 10 },
       train: { z: Math.round(trainState.z), mode: trainState.mode, kmh: Math.round(trainState.speed * 3.6), dwellLeft: Math.round((trainState.dwellT || 0) * 10) / 10 },
+      clouds: cloudClusters.length,
+      crossing: crossingLampColorsAt(trainState.z, trainState.mode, Number(lastCtx.elapsed) || 0),
+      lanternGlow: Math.round(currentLanternGlow * 100) / 100,
+      gps: gpsMarker
+        ? { ...gpsMarker, ...gpsInfoFor(gpsMarker, lastCtx.focusX || 0, lastCtx.focusZ || 0) }
+        : null,
       mapOpen
     };
   }
@@ -1423,9 +1969,26 @@ export function buildHesepeWorld(opts = {}) {
     group, tick, snapshot, toggleMap, stats,
     counts: {
       houses: houses.length, trees: trees.length, fields: fields.length, cars: hwCars.length,
-      barracks: CAMPUS_BARRACKS.length, ears: HESEPE_EARS.length
+      barracks: CAMPUS_BARRACKS.length, ears: HESEPE_EARS.length,
+      clouds: cloudClusters.length, busStops: HESEPE_BUS_STOPS.length,
+      townSigns: HESEPE_TOWN_SIGNS.length, directionSigns: HESEPE_DIRECTION_SIGNS.length,
+      lanterns: lanternPts.length, crossingLamps: 4
     },
     cars: hwCars, bus: busState, train: trainState, birds,
-    updateHighwayMeshes, updateBirdMeshes
+    clouds: cloudClusters, lanternPts,
+    crossing: () => crossingLampColorsAt(trainState.z, trainState.mode, Number(lastCtx.elapsed) || 0),
+    lanternGlow: () => currentLanternGlow,
+    gps: {
+      marker: () => (gpsMarker ? { ...gpsMarker } : null),
+      set: setGpsMarker,
+      clear: clearGpsMarker,
+      info: (fx, fz) => gpsInfoFor(
+        gpsMarker,
+        fx === undefined ? (lastCtx.focusX || 0) : fx,
+        fz === undefined ? (lastCtx.focusZ || 0) : fz
+      ),
+      handleMapClick
+    },
+    updateHighwayMeshes, updateBirdMeshes, updateCloudMeshes
   };
 }

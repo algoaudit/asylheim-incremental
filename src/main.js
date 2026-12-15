@@ -9601,6 +9601,7 @@ function animate() {
       focusZ: B.driving ? B.z : player.position.z,
       focusYaw: B.driving ? B.yaw : viewYaw,
       bulliX: B.x, bulliZ: B.z, driving: B.driving,
+      hour: clockHourForPhase((DAY_PHASE + elapsedGlobal / DAY_PERIOD) % 1),
       dayElev, interior: !!currentInteriorId, elapsed: elapsedGlobal, skyDome
     });
     for (const p of settledPeople) facePlayerTurn(p);
@@ -9787,9 +9788,14 @@ window.__asylHesepe = {
     focusZ: B.driving ? B.z : player.position.z,
     focusYaw: B.driving ? B.yaw : viewYaw,
     bulliX: B.x, bulliZ: B.z, driving: B.driving,
+    hour: clockHourForPhase((DAY_PHASE + elapsedGlobal / DAY_PERIOD) % 1),
     dayElev, interior: !!currentInteriorId, elapsed: elapsedGlobal, skyDome
   }),
   toggleMap: (force) => hesepeWorld.toggleMap(force),
+  gps: hesepeWorld.gps,
+  clouds: () => hesepeWorld.clouds.map((c) => ({ x: c.x, y: c.y, z: c.z })),
+  crossing: () => hesepeWorld.crossing(),
+  lanternGlow: () => hesepeWorld.lanternGlow(),
   cars: () => hesepeWorld.cars.map((c) => ({ ...c })),
   bus: () => ({ ...hesepeWorld.bus }),
   train: () => ({ ...hesepeWorld.train })

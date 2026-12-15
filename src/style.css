@@ -1154,6 +1154,17 @@ button:focus-visible, .chip:focus-visible {
 #worldMapPanel[hidden] { display: none; }
 .wm-head { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 8px; font-size: 13px; }
 .wm-head span { color: var(--muted); font-size: 11px; }
-#worldMapCanvas { display: block; width: min(680px, calc(100vw - 40px)); height: auto; margin: 0 auto; border-radius: 10px; background: #39412f; }
+#worldMapCanvas { display: block; width: min(680px, calc(100vw - 40px)); height: auto; margin: 0 auto; border-radius: 10px; background: #39412f; cursor: crosshair; }
 .wm-legend { display: flex; gap: 14px; justify-content: center; margin-top: 8px; font-size: 12px; color: var(--muted); flex-wrap: wrap; }
-.lg-bulli { color: #ff8c42; } .lg-bus { color: #f2b705; } .lg-train { color: #e0655a; } .lg-player { color: #ffffff; }
+.lg-bulli { color: #ff8c42; } .lg-bus { color: #f2b705; } .lg-train { color: #e0655a; } .lg-player { color: #ffffff; } .lg-gps { color: #39d353; }
+#gpsHud {
+  position: fixed; z-index: 46; left: 50%;
+  bottom: calc(14px + env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  padding: 6px 14px; border-radius: 999px;
+  background: rgba(18, 38, 24, 0.88); border: 1px solid #39d353;
+  color: #7dff9e; font-size: 13px; font-weight: 800; letter-spacing: 0.03em;
+  pointer-events: none; white-space: nowrap;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.45);
+}
+#gpsHud[hidden] { display: none; }
