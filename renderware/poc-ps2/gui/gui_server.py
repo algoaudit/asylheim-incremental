@@ -53,20 +53,34 @@ GET  /api/qa-proof-img?dir=preview|run&name=<datei.png>[&modus=...]
                      -> ein QA-Bild (strikt geprueft: 400 bei falschem
                      dir/Modus, 403 bei Traversal/Nicht-Whitelist oder
                      Modus-Mismatch, 404 wenn nicht da).
-GET  /api/proportions -> Studio v13: 1:1-Proportions-Telemetrie,
-                     nur lesend. Nutzt tools/audit_ps2_proportions.py
-                     dynamisch, falls vorhanden, sonst eingebauter
-                     Fallback auf main_ps2.cpp und die Prop-Header.
-                     JSON je Pruefung: Ist (m), Soll, PASS/WARN/FAIL,
-                     Ampel gruen/gelb/rot plus Gesamtstatus. Referenz:
-                     Spieler 1,75 m, Bulli 2,15 m.
-GET  /api/ps2-modules -> Studio v13: PS2-Modul- & Grafik-Pfeiler-Matrix
-                     (28 Pfeiler), nur lesend. Listet per sicherem glob
-                     ausschliesslich gta_*.h- und hesepe_*.h-Dateien
-                     direkt in poc-ps2/ (keine Unterverzeichnisse) mit
-                     Groesse, Zeilenzahl, Live-Status (aktiv/vorhanden/
-                     bereit), Box-Aufruf-Budget (addBox) je Modul und Pfeiler-Gruppierung plus dem
+GET  /api/proportions -> Studio v14: 1:1-Proportions-Telemetrie
+                     (Dual-Plattform), nur lesend. Das bestehende
+                     PS2-Feld bleibt abwaertskompatibel (dynamisch
+                     tools/audit_ps2_proportions.py unter
+                     renderware/poc-ps2/, sonst eingebauter Fallback
+                     auf main_ps2.cpp und die Prop-Header). Neu das
+                     Feld web_proportions: node
+                     tools/audit_web_proportions.mjs --root <Wurzel>
+                     --json (8 s Zeitgrenze, fester Befehlsaufbau ohne
+                     Shell, Fallback auf src/main.js und
+                     src/hesepe_world.js) mit pass_count, warn_count,
+                     fail_count, status und checks[]. Plus
+                     dual_verdict: PASS nur, wenn PS2 und Web 3D
+                     beide PASS sind. JSON je Pruefung: Ist (m),
+                     Soll, PASS/WARN/FAIL, Ampel gruen/gelb/rot plus
+                     Gesamtstatus. Referenz: Spieler 1,75 m,
+                     Bulli 2,15 m.
+GET  /api/ps2-modules -> Studio v14: PS2-Modul- & Grafik-Pfeiler-Matrix
+                     (33 Pfeiler: PS2-Header plus Web-3D-Erkennung
+                     vorhanden/geplant je Pfeiler), nur lesend. Listet
+                     per sicherem glob ausschliesslich gta_*.h- und
+                     hesepe_*.h-Dateien direkt in poc-ps2/ (keine
+                     Unterverzeichnisse) mit Groesse, Zeilenzahl,
+                     Live-Status (aktiv/vorhanden/bereit),
+                     Box-Aufruf-Budget (addBox) je Modul und
+                     Pfeiler-Gruppierung plus dem
                      textures_embedded_v2.h-Status (Texturen v3).
+GET  /api/pillars    -> wie /api/ps2-modules (Kurzname, Studio v14).
 GET  /api/textures -> CC0-Texturen in textures-cc0/ (nur *.png oben)
 GET  /api/texture?name=... -> eine CC0-Textur (strikt geprueft)
 GET  /api/lua-config -> CFG + MISSIONEN aus scripts.lua geparst
@@ -103,6 +117,16 @@ from urllib.parse import parse_qs, quote, urlsplit
 
 HERE = Path(__file__).resolve().parent
 POC = HERE.parent
+# Studio v14: Repo-Wurzel (zwei Ebenen ueber poc-ps2/) fuer den
+# Web-3D-Proportionswaechter tools/audit_web_proportions.mjs und die
+# Web-Quellen src/main.js bzw. src/hesepe_world.js. Alle Pfade sind
+# fest aus dieser Datei abgeleitet; Nutzereingaben kommen nie in
+# einen Befehl oder Dateipfad (kein Shell-Aufruf, feste Argumente).
+REPO_ROOT = POC.parent.parent
+WEB_PROPORTIONS_AUDIT_FILE = REPO_ROOT / "tools" / "audit_web_proportions.mjs"
+WEB_SRC_MAIN_FILE = REPO_ROOT / "src" / "main.js"
+WEB_SRC_HESEPE_FILE = REPO_ROOT / "src" / "hesepe_world.js"
+WEB_PROPORTIONS_TIMEOUT_S = 8
 SCENE_FILE = POC / "scene.json"
 HEADER_FILE = POC / "scene_tweaks.h"
 ELF_FILE = POC / "poc_ps2.elf"
@@ -3381,67 +3405,139 @@ def qa_proof_path(dir_schluessel, name, modus=None):
 PS2_MODUL_RE = re.compile(r"^(?:gta|hesepe)_[a-z0-9_]+\.h$")
 PS2_TEXTUR_DATEI = "textures_embedded_v2.h"
 PS2_MAIN_FILE = POC / "main_ps2.cpp"
-# Grafik-Pfeiler 1-28 (Welle 10 + Studio-v12-Pfeiler 17-24 +
-# Studio-v13-Pfeiler 25-28): feste Pfeiler-Reihenfolge, dynamische
-# Zuordnung ueber Dateinamen-Schluessel. Pfeiler ohne passende Datei
-# stehen mit Status "bereit" in der Matrix (kein erfundener Bestand).
+# Grafik-Pfeiler 1-33 (Welle 10 + Studio-v12-Pfeiler 17-24 +
+# Studio-v13-Pfeiler 25-28 + Studio-v14-Pfeiler 29-33): feste
+# Pfeiler-Reihenfolge, dynamische Zuordnung ueber Dateinamen-
+# Schluessel (PS2) und Web-Marker (src/main.js und
+# src/hesepe_world.js, Kleinschreibung). Pfeiler ohne passende
+# PS2-Datei stehen mit Status "bereit" in der Matrix, ohne
+# passenden Web-Marker mit Web-Status "geplant" (kein erfundener
+# Bestand auf beiden Plattformen).
 PS2_PFEILER = [
     {"nr": 1, "name": "Beleuchtung & Schatten",
-     "schluessel": ("gfx_lighting",)},
+     "schluessel": ("gfx_lighting",),
+     "web_schluessel": ("evening-windows", "fensterlicht", "shadow")},
     {"nr": 2, "name": "Straßenmarkierungen & Fenster",
-     "schluessel": ("gfx_details", "roadmark", "strassenmarkierung")},
-    {"nr": 3, "name": "Texturen v3", "schluessel": ()},
-    {"nr": 4, "name": "Partikel", "schluessel": ("particles",)},
+     "schluessel": ("gfx_details", "roadmark", "strassenmarkierung"),
+     "web_schluessel": ("road_marking", "roadmarking")},
+    {"nr": 3, "name": "Texturen v3", "schluessel": (),
+     "web_schluessel": ("textureloader", "textures_embedded",
+                        "textures-cc0")},
+    {"nr": 4, "name": "Partikel", "schluessel": ("particles",),
+     "web_schluessel": ("bulli-particles", "fireflies", "particle")},
     {"nr": 5, "name": "Wasser, Fahnen & Neon",
-     "schluessel": ("water_flags",)},
-    {"nr": 6, "name": "Hof-Props", "schluessel": ("courtyard_props",)},
-    {"nr": 7, "name": "Regen-Pfützen", "schluessel": ("rain_puddles",)},
+     "schluessel": ("water_flags",),
+     "web_schluessel": ("wavingflags", "flag_cfg", "shop-neon",
+                        "canal-water")},
+    {"nr": 6, "name": "Hof-Props", "schluessel": ("courtyard_props",),
+     "web_schluessel": ("courtyard-props", "courtyard_prop")},
+    {"nr": 7, "name": "Regen-Pfützen", "schluessel": ("rain_puddles",),
+     "web_schluessel": ("rainpuddles", "rain_puddle")},
     {"nr": 8, "name": "Himmels-Halos & Sterne",
-     "schluessel": ("sky_celestials", "sky_fx", "horizon_atmosphere")},
+     "schluessel": ("sky_celestials", "sky_fx", "horizon_atmosphere"),
+     "web_schluessel": ("night-starfield", "moon-halo",
+                        "night-stars")},
     {"nr": 9, "name": "28 Fahrzeuglichter",
-     "schluessel": ("traffic_lights",)},
+     "schluessel": ("traffic_lights",),
+     "web_schluessel": ("trafficnightlights", "trafficlights")},
     {"nr": 10, "name": "Bäume, Hecken & Zäune",
-     "schluessel": ("foliage_fences",)},
+     "schluessel": ("foliage_fences",),
+     "web_schluessel": ("generatetrees", "hedge_lines", "hecken")},
     {"nr": 11, "name": "Hallen-Innenraum",
-     "schluessel": ("hall_interior",)},
+     "schluessel": ("hall_interior",),
+     "web_schluessel": ("halleninnenraum", "raumteiler",
+                        "trennwand")},
     {"nr": 12, "name": "6 Bus-Häuschen",
-     "schluessel": ("bus_shelter", "bushaltestellen", "glasbus")},
+     "schluessel": ("bus_shelter", "bushaltestellen", "glasbus"),
+     "web_schluessel": ("bus-shelters", "bushaltestellen")},
     {"nr": 13, "name": "3D-Bulli-Upgrades",
-     "schluessel": ("bulli_upgrade",)},
+     "schluessel": ("bulli_upgrade",),
+     "web_schluessel": ("bulli-upgrades", "bulli_upgrades",
+                        "bulliupgrade")},
     {"nr": 14, "name": "B68-Leitplanken & Leitpfosten",
-     "schluessel": ("guardrail", "leitplank")},
+     "schluessel": ("guardrail", "leitplank"),
+     "web_schluessel": ("guardrails", "leitplanken", "guard-posts")},
     {"nr": 15, "name": "3D-Heim-Ausbauten",
-     "schluessel": ("heim_expansion", "heim_ausbau")},
+     "schluessel": ("heim_expansion", "heim_ausbau"),
+     "web_schluessel": ("heim-expansions", "heim_ausbau",
+                        "heimausbau")},
     {"nr": 16, "name": "Bahnübergang & Kirchturm-Uhr",
      "schluessel": ("crossing_clock", "bahnuebergang", "kirchturm",
-                    "railway_crossing")},
+                    "railway_crossing"),
+     "web_schluessel": ("crossing-barrier", "church-clock",
+                        "bahnuebergang")},
     {"nr": 17, "name": "Niedersachsen-Dorfcharme",
-     "schluessel": ("gfx_village_charm", "village_charm")},
+     "schluessel": ("gfx_village_charm", "village_charm"),
+     "web_schluessel": ("village-charm", "villagecharm",
+                        "dorfcharme")},
     {"nr": 18, "name": "Campus-Hero-Polish",
-     "schluessel": ("gfx_hero_polish", "hero_polish")},
+     "schluessel": ("gfx_hero_polish", "hero_polish"),
+     "web_schluessel": ("campus-hero-polish", "hero-polish",
+                        "campushero")},
     {"nr": 19, "name": "Granit-Bordsteine & Schaufenster",
-     "schluessel": ("gfx_streetlife", "streetlife_p19")},
+     "schluessel": ("gfx_streetlife", "streetlife_p19"),
+     "web_schluessel": ("streetlife", "granit-bordsteine",
+                        "bordsteine")},
     {"nr": 20, "name": "Bauernhöfe, Silos & Strohballen",
-     "schluessel": ("gfx_rural_farm", "rural_farm_p20")},
+     "schluessel": ("gfx_rural_farm", "rural_farm_p20"),
+     "web_schluessel": ("farm-tractor", "strohballen",
+                        "rural_farm")},
     {"nr": 21, "name": "PostFX: Lens-Flare, Vignette & Regentropfen",
-     "schluessel": ("gfx_postfx", "postfx_p21")},
+     "schluessel": ("gfx_postfx", "postfx_p21"),
+     "web_schluessel": ("postfx", "lens-flare", "vignette")},
     {"nr": 22, "name": "Stichkanal-Anleger, Signale & Biergarten",
-     "schluessel": ("gfx_canal_biergarten", "canal_biergarten_p22")},
+     "schluessel": ("gfx_canal_biergarten", "canal_biergarten_p22"),
+     "web_schluessel": ("canal-biergarten", "biergarten")},
     {"nr": 23, "name": "Bolzplatz & Feuerwehr",
-     "schluessel": ("gfx_sport_feuerwehr", "sport_feuerwehr_p23")},
+     "schluessel": ("gfx_sport_feuerwehr", "sport_feuerwehr_p23"),
+     "web_schluessel": ("bolzplatz", "feuerwehr")},
     {"nr": 24, "name": "Spielplatz, Pavillon & Litfaßsäulen",
-     "schluessel": ("gfx_park_kiosks", "park_kiosks_p24")},
+     "schluessel": ("gfx_park_kiosks", "park_kiosks_p24"),
+     "web_schluessel": ("pavillon", "litfasssaeule", "park-kiosk",
+                        "spielplatz")},
     {"nr": 25, "name": "Historische Windmühle & Sägewerk",
      "schluessel": ("windmill_mill_p25", "windmuehle", "saegewerk",
-                    "windmill")},
+                    "windmill"),
+     "web_schluessel": ("windmill_mill", "windmuehle", "windmill")},
     {"nr": 26, "name": "Kleingärten & Obstwiese",
      "schluessel": ("kleingaerten", "kleingaerten_p26", "obstwiese",
-                    "kleingarten")},
+                    "kleingarten"),
+     "web_schluessel": ("kleingarten", "kleingaerten", "obstwiese")},
     {"nr": 27, "name": "Gewerbe-Hub",
-     "schluessel": ("commercial_hub_p27", "gewerbe_hub", "gewerbehub")},
+     "schluessel": ("commercial_hub_p27", "gewerbe_hub", "gewerbehub"),
+     "web_schluessel": ("commercial_hub", "gewerbe-hub",
+                        "gewerbehub")},
     {"nr": 28, "name": "B68-Lärmschutzwände, Brücken & Kapelle",
      "schluessel": ("soundwall_chapel_p28", "laermschutz", "soundwall",
-                    "kapelle")},
+                    "kapelle"),
+     "web_schluessel": ("laermschutz", "soundwall",
+                        "laermschutzwand")},
+    {"nr": 29, "name": "LAB-Torhaus & Eingangs-Pylon",
+     "schluessel": ("campus_gate_p29", "campus_gate", "torhaus",
+                    "pfoertnerhaus"),
+     "web_schluessel": ("campus-gate-p29", "campusgatep29",
+                        "campus_gate_p29")},
+    {"nr": 30, "name": "Stichkanal-Schleuse & Wertstoffhof",
+     "schluessel": ("canal_lock_p30", "canal_lock", "schleuse",
+                    "wertstoffhof"),
+     "web_schluessel": ("canal-lock-p30", "canallockp30",
+                        "canal_lock_p30")},
+    {"nr": 31, "name": "1:1-Obergeschoss-Fassaden & Oberlichter",
+     "schluessel": ("upper_facades_p31", "upper_facades",
+                    "oberfassaden", "oberlicht"),
+     "web_schluessel": ("upper-facades-p31", "upperfacadesp31",
+                        "upper_facades_p31")},
+    {"nr": 32, "name": "6,2-m-LAB-Hallenarchitektur & Empore",
+     "schluessel": ("hall_arch_p32", "hallenarchitektur", "empore",
+                    "hall_arch"),
+     "web_schluessel": ("hall-arch-p32", "hallarchp32",
+                        "hallenarchitektur", "hall_arch_p32")},
+    {"nr": 33, "name": "Dorf-Bäckerei, Holzbrücke, Hofladen & Kirchenvorplatz",
+     "schluessel": ("village_crafts_p33", "dorfhandwerk",
+                    "baeckerei", "holzbruecke", "hofladen",
+                    "kirchenvorplatz", "village_crafts"),
+     "web_schluessel": ("village-crafts-p33", "villagecraftsp33",
+                        "dorfhandwerk", "kirchenvorplatz")},
 ]
 
 
@@ -3457,7 +3553,7 @@ def _ps2_datei_status(pfad):
 
 
 def _ps2_pfeiler_nr(name):
-    """Pfeiler-Nummer (1-28) zu einem Dateinamen oder None (weitere)."""
+    """Pfeiler-Nummer (1-33) zu einem Dateinamen oder None (weitere)."""
     klein = name.lower()
     for pfeiler in PS2_PFEILER:
         for schluessel in pfeiler["schluessel"]:
@@ -3476,17 +3572,51 @@ def _ps2_aktiv_namen():
         r'#include\s+"((?:gta|hesepe)_[a-z0-9_]+\.h)"', text))
 
 
+def _web_quelltexte():
+    """(Kleingeschriebener Web-Quelltext, gelesene Dateinamen).
+
+    Studio v14: nur die zwei festen Web-Quellen unter der
+    Repo-Wurzel (src/main.js, src/hesepe_world.js), begrenzt
+    gelesen. Kein Pfad aus der Anfrage, keine Unterordner-Suche."""
+    texte, namen = [], []
+    for pfad, anzeige in ((WEB_SRC_MAIN_FILE, "src/main.js"),
+                          (WEB_SRC_HESEPE_FILE, "src/hesepe_world.js")):
+        try:
+            if pfad.is_file():
+                texte.append(pfad.read_text(encoding="utf-8",
+                                            errors="replace")[:8000000])
+                namen.append(anzeige)
+        except Exception:
+            continue
+    return "\n".join(texte).lower(), namen
+
+
+def _web_pfeiler_status(pdef, web_text):
+    """Web-3D-Stand eines Pfeilers: (vorhanden/geplant, Marker).
+
+    Gefunden heisst: einer der festen Web-Marker des Pfeilers
+    steht (klein geschrieben) in den Web-Quellen. Sonst gilt der
+    Pfeiler als geplant - kein erfundener Web-Bestand."""
+    for marker in pdef.get("web_schluessel", ()):
+        klein = str(marker).lower()
+        if klein and klein in web_text:
+            return "vorhanden", klein
+    return "geplant", None
+
+
 def ps2_modules_info():
     """PS2-Engine-Module und Grafik-Pfeiler-Stand frisch von der Platte.
 
-    Studio v13: Sicherer glob ueber gta_*.h und hesepe_*.h direkt in
+    Studio v14: Sicherer glob ueber gta_*.h und hesepe_*.h direkt in
     poc-ps2/ (kein **, keine Unterverzeichnisse, keine Nutzereingabe im
     Pfad). Jede Fundstelle muss die Namens-Regex erfuellen und nach dem
     Aufloesen direkt in poc-ps2/ liegen. Je Modul: Groesse, Zeilen,
     Live-Status (aktiv = per #include in main_ps2.cpp eingebunden,
     vorhanden = Datei da, noch nicht eingebunden, bereit = reservierter
-    Pfeiler-Platz ohne Datei) und Pfeiler-Zuordnung 1-28. Dazu der
-    Status von textures_embedded_v2.h als Pfeiler 3 (Texturen v3).
+    Pfeiler-Platz ohne Datei) und Pfeiler-Zuordnung 1-33. Dazu der
+    Status von textures_embedded_v2.h als Pfeiler 3 (Texturen v3) und
+    je Pfeiler der Web-3D-Stand vorhanden/geplant aus festen
+    Web-Markern in src/main.js und src/hesepe_world.js.
     Zaehler: anzahl/gesamt_bytes zaehlen nur gta_*/hesepe_*-Module
     (wie v10); header_gesamt_mit_textur und pfeiler_module_anzahl
     schliessen den Textur-Eintrag mit ein, sodass
@@ -3537,6 +3667,7 @@ def ps2_modules_info():
     for e in module:
         e["kategorie"] = (namen_nach_nr.get(e["pfeiler"])
                           if e["pfeiler"] else "Weitere Module")
+    web_text, web_namen = _web_quelltexte()
     pfeiler_liste = []
     for pdef in PS2_PFEILER:
         eintraege = [e for e in module if e["pfeiler"] == pdef["nr"]]
@@ -3552,8 +3683,10 @@ def ps2_modules_info():
             pstatus = "vorhanden"
         else:
             pstatus = "bereit"
+        web_status, web_marker = _web_pfeiler_status(pdef, web_text)
         pfeiler_liste.append({
             "nr": pdef["nr"], "name": pdef["name"], "status": pstatus,
+            "web_status": web_status, "web_marker": web_marker,
             "anzahl": len(eintraege),
             "bytes": sum(e["bytes"] for e in eintraege),
             "boxen_aufrufe": sum(e.get("boxen_aufrufe", 0)
@@ -3562,7 +3695,7 @@ def ps2_modules_info():
     weitere = [e for e in module if e["pfeiler"] is None]
     pfeiler_module = sum(p["anzahl"] for p in pfeiler_liste)
     header_mit_textur = len(module) + (1 if textur["vorhanden"] else 0)
-    return {"ok": True, "studio": "v13", "zeit_utc": _iso(time.time()),
+    return {"ok": True, "studio": "v14", "zeit_utc": _iso(time.time()),
             "ordner": base.name, "anzahl": len(module),
             "gesamt_bytes": gesamt_bytes,
             "boxen_aufrufe_gesamt": sum(
@@ -3579,27 +3712,48 @@ def ps2_modules_info():
                 "module": weitere},
             "header_gesamt_mit_textur": header_mit_textur,
             "textures_embedded_v2": textur,
+            "web_quellen": web_namen,
+            "web_vorhanden_anzahl": sum(
+                1 for p in pfeiler_liste
+                if p.get("web_status") == "vorhanden"),
+            "web_geplant_anzahl": sum(
+                1 for p in pfeiler_liste
+                if p.get("web_status") == "geplant"),
             "hinweis": ("Nur gta_*.h und hesepe_*.h direkt in poc-ps2/ "
                         "(sicherer glob, keine Unterverzeichnisse), "
                         "Groesse, Zeilenzahl und Live-Status je Modul, "
-                        "Grafik-Pfeiler 1-28 plus weitere Module und "
+                        "Grafik-Pfeiler 1-33 plus weitere Module und "
                         "textures_embedded_v2.h-Stand (Texturen v3) und "
                         "Box-Aufruf-Budget (addBox) je Modul und Pfeiler "
                         "(Pfeiler 25 Windmuehle/Saegewerk, 26 Kleingaerten/"
                         "Obstwiese, 27 Gewerbe-Hub, 28 Laermschutz/"
-                        "Bruecken/Kapelle). "
+                        "Bruecken/Kapelle, 29 LAB-Torhaus & Eingangs-Pylon, "
+                        "30 Stichkanal-Schleuse & Wertstoffhof, "
+                        "31 1:1-Obergeschoss-Fassaden & Oberlichter, "
+                        "32 6,2-m-LAB-Hallenarchitektur & Empore, "
+                        "33 Dorf-Baeckerei, Holzbruecke, Hofladen & "
+                        "Kirchenvorplatz) plus Web-3D-Status je Pfeiler "
+                        "(vorhanden/geplant aus src/main.js und "
+                        "src/hesepe_world.js). "
                         "Keine Pfade, keine Geheimnisse.")}
 
 
 
-# ---------------- Studio v13: 1:1-Proportions-Telemetrie ----------------
-# Referenzmasse: Spieler 1,75 m, Bulli 2,15 m. Die dynamische Quelle ist
-# tools/audit_ps2_proportions.py (falls vorhanden); sonst greift die
-# eingebaute Fallback-Pruefung unten auf main_ps2.cpp und die
-# Prop-Header zu. Status je Pruefung: PASS (Ist erfuellt Soll),
-# WARN (knapp darunter, ab 90 % des Solls) oder FAIL. Ampel dazu:
-# PASS = gruen, WARN = gelb, FAIL = rot. Keine absoluten Pfade und
-# keine Geheimnisse in der Antwort; nur Dateinamen.
+# ---------------- Studio v14: 1:1-Proportions-Telemetrie (Dual) ----------------
+# Referenzmasse: Spieler 1,75 m, Bulli 2,15 m. PS2-Seite (v13, bleibt
+# abwaertskompatibel): dynamische Quelle ist
+# tools/audit_ps2_proportions.py unter renderware/poc-ps2/ (falls
+# vorhanden); sonst greift die eingebaute Fallback-Pruefung unten auf
+# main_ps2.cpp und die Prop-Header zu. Web-Seite (v14): dynamisch
+# node tools/audit_web_proportions.mjs --root <Repo-Wurzel> --json
+# (fester Befehlsaufbau ohne Shell, 8 s Zeitgrenze); fehlt Skript
+# oder Node, greift der eingebaute Web-Fallback auf src/main.js und
+# src/hesepe_world.js mit denselben 18 Pruefungen und Soll-Werten.
+# Status je Pruefung: PASS (Ist erfuellt Soll), WARN (knapp darunter,
+# ab 90 % des Solls) oder FAIL. Ampel dazu: PASS = gruen, WARN =
+# gelb, FAIL = rot. dual_verdict ist PASS nur, wenn beide Seiten
+# PASS sind. Keine absoluten Pfade und keine Geheimnisse in der
+# Antwort; nur Dateinamen.
 PROPORTIONS_AUDIT_FILE = POC / "tools" / "audit_ps2_proportions.py"
 PROP_PLAYER_H_M = 1.75
 PROP_BULLI_H_M = 2.15
@@ -3612,6 +3766,8 @@ def _prop_soll_text(soll):
         if "range" in soll:
             lo, hi = soll["range"]
             return ("%.2f m" % lo) if lo == hi else ("%.2f..%.2f m" % (lo, hi))
+        if "exact" in soll:
+            return "== %s" % soll["exact"]
         if "text" in soll:
             return soll["text"]
     return "?"
@@ -4038,10 +4194,390 @@ def _prop_via_audit_datei():
         return None
 
 
+# ---------------- Studio v14: Web-3D-Proportionswaechter ----------------
+# Dynamisch zuerst: node tools/audit_web_proportions.mjs --root
+# <Repo-Wurzel> --json mit 8 s Zeitgrenze. Der Befehl ist fest
+# aufgebaut (Liste, shell=False, keine Nutzereingabe): Skriptpfad,
+# Wurzel und Flags stehen in den Konstanten oben. Fehlt Skript oder
+# Node oder liefert es kein brauchbares JSON, greift der eingebaute
+# Fallback mit denselben 18 Pruefungen, IDs und Soll-Werten auf
+# src/main.js und src/hesepe_world.js. Der absolute Wurzelpfad aus
+# dem Auditor-Bericht wird nie ausgegeben (nur relative Dateien).
+
+def _web_read_fixed(pfad):
+    # Nur die zwei festen Web-Quellen unter der Repo-Wurzel lesen.
+    try:
+        sicher = pfad.resolve()
+        if REPO_ROOT.resolve() not in sicher.parents:
+            return ""
+        if not sicher.is_file():
+            return ""
+        return sicher.read_text(encoding="utf-8",
+                                errors="replace")[:8000000]
+    except Exception:
+        return ""
+
+
+def _web_slice(text, start_marker, end_marker=None, maxlen=None):
+    try:
+        i = (text or "").find(start_marker)
+    except Exception:
+        return ""
+    if i < 0:
+        return ""
+    ende = len(text)
+    if end_marker:
+        j = text.find(end_marker, i + len(start_marker))
+        if j >= 0:
+            ende = j
+    if maxlen:
+        ende = min(ende, i + maxlen)
+    return text[i:ende]
+
+
+def _web_num(text, muster):
+    m = re.search(muster, text or "")
+    if not m:
+        return None
+    try:
+        return float(str(m.group(1)).replace(",", "."))
+    except Exception:
+        return None
+
+
+def _web_check(cid, gruppe, label, soll, ist, source, detail,
+               status=None):
+    if status is None:
+        if isinstance(soll, dict) and "_status" in soll:
+            status = soll["_status"]
+        elif isinstance(soll, dict) and "min_m" in soll:
+            status = _prop_status_min(ist, soll["min_m"])
+        else:
+            status = "FAIL"
+    soll_out = {k: v for k, v in (soll or {}).items()
+                if not k.startswith("_")}
+    return {"id": cid, "group": gruppe, "label": label, "soll": soll_out,
+            "ist_m": (round(ist, 4) if isinstance(ist, (int, float))
+                      else ist),
+            "status": status, "source": source, "detail": detail}
+
+
+def _web_fallback_checks():
+    # Eingebaute Web-Pruefung: gleiche 18 Pruefungen und Soll-Werte
+    # wie tools/audit_web_proportions.mjs, ehrlich auf die beiden
+    # Web-Quellen gelesen (fehlende Werte bleiben FAIL mit Text).
+    main = _web_read_fixed(WEB_SRC_MAIN_FILE)
+    hes = _web_read_fixed(WEB_SRC_HESEPE_FILE)
+    scanned = [n for n, t in (("src/main.js", main),
+                              ("src/hesepe_world.js", hes)) if t]
+    checks = []
+    outer = _web_num(main, r"const LAB_HALL_H = ([\d.]+);")
+    outer_src = "src/main.js LAB_HALL_H"
+    if outer is None:
+        outer = _web_num(main, r"function wall\(w, d, x, z, h = ([\d.]+)\)")
+        outer_src = "src/main.js wall()-Defaulthoehe"
+    checks.append(_web_check(
+        "hall_outer_walls", "LAB-Halle", "Aussenwaende (Defaulthoehe)",
+        {"min_m": 5.8}, outer, outer_src,
+        "Soll >= 5,80 m bei 1,75-m-Spieler."))
+    part = _web_num(main, r"const LAB_PART_H = ([\d.]+);")
+    part_src = "src/main.js LAB_PART_H"
+    if part is not None:
+        part_detail = "Trennwand-Hoehe %.2f m (partitionWall)." % part
+    else:
+        block = _web_slice(main, "function wall(", "function tree(",
+                           20000)
+        hs = []
+        for m in re.finditer(r"wall\(([^)]*)\)", block):
+            args = [a.strip() for a in m.group(1).split(",")]
+            if len(args) == 5:
+                v = _prop_fnum(args[4])
+                if v is not None:
+                    hs.append(v)
+        if hs:
+            part = min(hs)
+            part_src = "src/main.js wall(...)-Trennwaende im Hallenblock"
+            part_detail = ("Explizite Trennwand-Hoehen: "
+                           + ", ".join("%.2f" % h for h in hs) + ".")
+        else:
+            part_detail = "keine Innen-Trennwaende gefunden"
+    stummel = part is not None and part <= 1.5
+    checks.append(_web_check(
+        "hall_partition_min", "LAB-Halle",
+        "niedrigste Innen-Trennwand", {"min_m": 2.8}, part, part_src,
+        part_detail + (" STUMMELWAND-ALARM: <= 1,50 m ist keine "
+                       "Raumwand!" if stummel
+                       else " (Alarm bei <= 1,50 m)."),
+        status=("FAIL" if stummel else None)))
+    hall_door = _web_num(main, r"const LAB_DOOR_H = ([\d.]+);")
+    checks.append(_web_check(
+        "hall_doors", "LAB-Halle", "physische Hallentueren",
+        {"min_m": 2.45}, hall_door,
+        "src/main.js LAB_DOOR_H" if hall_door is not None
+        else "src/main.js partitionWall",
+        "Oeffnungshoehe der Hallentueren (Ziel 2,55 m)."
+        if hall_door is not None
+        else "keine partitionWall-Tueroeffnungen gefunden."))
+    gate = _web_num(main, r"LAB_HALL_H - ([\d.]+)")
+    gate_src = "src/main.js Eingangs-Sturz (LAB_HALL_H - Torhoehe)"
+    if gate is None:
+        gate = _web_num(main, r"box\(scene,\s*0\.\d+,\s*([\d.]+),\s*0\.\d+,[^)]*FLOOR_Y \+ [\d.]+,\s*7\.9\)")
+        gate_src = "src/main.js Torpfosten am Eingang (z = 7,9)"
+    checks.append(_web_check(
+        "hall_gate", "LAB-Halle", "Eingangstor (lichte Hoehe)",
+        {"min_m": 3.4}, gate, gate_src,
+        "Soll >= 3,40 m (Tor fuer Bulli-Einfahrt)."))
+    ceiling_y = _web_num(hes, r"hall:\s*\{[^}]*ceilingY:\s*([\d.]+)")
+    checks.append(_web_check(
+        "hall_ceiling", "LAB-Halle", "Hallendecke (Plattenhoehe)",
+        {"min_m": 5.8}, ceiling_y if ceiling_y is not None else outer,
+        "src/hesepe_world.js hall.ceilingY" if ceiling_y is not None
+        else "src/main.js LAB_HALL_H",
+        "Decken-Unterkante/Platte ueber der Halle."))
+    panel_y = _web_num(hes, r"solardach:\s*\{[\s\S]{0,300}?panelY:\s*([\d.]+)")
+    solar_ok = (panel_y is not None and ceiling_y is not None
+                and panel_y > ceiling_y and panel_y >= 6.4)
+    checks.append(_web_check(
+        "hall_solar_roof", "LAB-Halle", "Solardach ueber Hallendecke",
+        {"_status": "PASS" if solar_ok else "FAIL", "min_m": 6.4,
+         "above_ceiling_m": ceiling_y,
+         "text": "ueber Decke, >= 6,40 m"},
+        panel_y, "src/hesepe_world.js solardach.panelY",
+        "Modul-Mitte liegt ueber der Decke." if solar_ok
+        else "Solardach muss ueber der Hallendecke bei >= 6,40 m "
+             "liegen."))
+    room_block = _web_slice(main, "const ROOM_CFG = {", "};", 400)
+    room_h = _web_num(room_block, r"\bh:\s*([\d.]+)")
+    checks.append(_web_check(
+        "portal_ceiling", "Portal-Raeume",
+        "Portal-Raumdecke (ROOM_CFG.h)", {"min_m": 4.2}, room_h,
+        "src/main.js ROOM_CFG.h",
+        "Innenraum-Decke der Portal-Raeume."))
+    portal_door = _web_num(room_block, r"doorH:\s*([\d.]+)")
+    portal_detail = "ROOM_CFG.doorH (echte Oeffnungshoehe)."
+    if portal_door is None and room_h is not None:
+        lintel = _web_num(main, r"box\(g, ROOM_CFG\.doorHalf \* 2,\s*([\d.]+),\s*ROOM_CFG\.wallT")
+        if lintel is not None:
+            portal_door = room_h - lintel
+            portal_detail = ("abgeleitet: Decke %.2f m minus Sturz "
+                             "%.2f m (kein doorH)." % (room_h, lintel))
+    checks.append(_web_check(
+        "portal_doors", "Portal-Raeume", "Portal-Tueren (lichte Hoehe)",
+        {"min_m": 2.45}, portal_door, "src/main.js ROOM_CFG doorH/Sturz",
+        portal_detail))
+    wall_alt = _web_num(main, r"box\(g, w,\s*([\d.]+),\s*d,\s*wallMat")
+    shop_wall = _web_num(main, r"shop && id !== 'bank' \? ([\d.]+)")
+    checks.append(_web_check(
+        "village_shops", "Dorf/Kirche", "Dorf-Laeden (Wandhoehe)",
+        {"min_m": 5.0}, shop_wall if shop_wall is not None else wall_alt,
+        "src/main.js wallH-Zaweig shop" if shop_wall is not None
+        else "src/main.js villageBuilding box(g,w,H,d)",
+        "Begehbare Laeden (Baumarkt, Nahversorger, Tankstelle)."))
+    wall_h_slice = _web_slice(main, "const wallH =", "const roofH", 500)
+    house_else = _web_num(wall_h_slice, r":\s*([\d.]+);")
+    checks.append(_web_check(
+        "village_houses_bank", "Dorf/Kirche",
+        "Wohnhaeuser/Bank (Wandhoehe)", {"min_m": 6.8},
+        house_else if house_else is not None else wall_alt,
+        "src/main.js wallH-Elsezweig (Bank)" if house_else is not None
+        else "src/main.js villageBuilding",
+        "2-geschossige Wohnhaeuser und Bank."))
+    kirche_wall = _web_num(wall_h_slice, r"id === 'kirche' \? ([\d.]+)")
+    checks.append(_web_check(
+        "church_nave", "Dorf/Kirche", "St.-Martin-Kirche Schiff",
+        {"min_m": 9.0},
+        kirche_wall if kirche_wall is not None else wall_alt,
+        "src/main.js wallH kirche" if kirche_wall is not None
+        else "src/main.js villageBuilding",
+        "Schiff-Wandhoehe der Dorfkirche."))
+    kirche_block = _web_slice(main, "if (id === 'kirche') {",
+                              "scene.add(g);", 2500)
+    tower_top = None
+    for m in re.finditer(r"box\(g,\s*([\d.]+),\s*([\d.]+),\s*([\d.]+),\s*[\w.$]+,\s*(-?[\d.]+)\s*,\s*(-?[\d.]+)\s*,", kirche_block):
+        # Gruppen: 1=w, 2=h, 3=d, 4=x, 5=y.
+        try:
+            w_top, h_top, d_top = float(m.group(1)), float(m.group(2)), float(m.group(3))
+            y_top = float(m.group(5))
+        except Exception:
+            continue
+        if w_top >= 1 and d_top >= 1:
+            top = y_top + h_top / 2
+            tower_top = top if tower_top is None else max(tower_top, top)
+    checks.append(_web_check(
+        "church_tower", "Dorf/Kirche", "Kirchturm (Schaft-Oberkante)",
+        {"min_m": 24.0}, tower_top,
+        "src/main.js villageBuilding Kirche box (Schaft)",
+        "Oberkante des Turmschafts (ohne Spitzhelm/Kreuz)."))
+    tree_fn = _web_slice(main, "function tree(", None, 4000)
+    cluster_fn = _web_slice(main, "function treeCluster(", None, 4000)
+    cone_pos = _web_num(tree_fn, r"c1\.position\.y = ([\d.]+) \* s")
+    cone_h = _web_num(tree_fn, r"ConeGeometry\([^,]+,\s*([\d.]+) \* s")
+    tree_scales = []
+    for m in re.finditer(r"(?<![\w.])tree\((-?[\d.]+),\s*(-?[\d.]+),\s*([\d.]+)\)", main):
+        try:
+            tree_scales.append(float(m.group(3)))
+        except Exception:
+            pass
+    tree_tops = []
+    if cone_pos is not None and cone_h is not None and tree_scales:
+        tree_tops.append((cone_pos + cone_h / 2) * min(tree_scales))
+    blob = re.search(r"const blobs = \[\[0,\s*([\d.]+),\s*0,\s*([\d.]+)\]", cluster_fn)
+    cluster_scales = []
+    for m in re.finditer(r"(?<![\w.])treeCluster\((-?[\d.]+),\s*(-?[\d.]+),\s*([\d.]+)\)", main):
+        try:
+            cluster_scales.append(float(m.group(3)))
+        except Exception:
+            pass
+    if blob and cluster_scales:
+        tree_tops.append((float(blob.group(1)) + float(blob.group(2)))
+                         * min(cluster_scales))
+    tree_min = min(tree_tops) if tree_tops else None
+    checks.append(_web_check(
+        "trees", "Ausstattung", "Baeume (kleinste Spitze)",
+        {"min_m": 8.0}, tree_min, "src/main.js tree()/treeCluster()",
+        "Niedrigster Baum aus den skalierten Baum-Aufrufen."
+        if tree_min is not None else "keine Baum-Geometrie gefunden."))
+    lamp_fn = _web_slice(main, "function streetLamp(", None, 4000)
+    lamp_tops = []
+    cyl_m = re.search(r"cyl\(g,\s*[\d.]+,\s*[\d.]+,\s*([\d.]+),[^)]*,\s*0,\s*([\d.]+),\s*0\)", lamp_fn)
+    if cyl_m:
+        lamp_tops.append(float(cyl_m.group(2)) + float(cyl_m.group(1)) / 2)
+    head_y = _web_num(lamp_fn, r"head\.position\.y = ([\d.]+)")
+    head_r = _web_num(lamp_fn, r"SphereGeometry\(([\d.]+),")
+    if head_y is not None:
+        lamp_tops.append(head_y + (head_r or 0.0))
+    for m in re.finditer(r"box\(g,\s*[\w.$]+,\s*([\d.]+),\s*[\w.$]+,\s*[\w.$]+,\s*0,\s*([\d.]+),\s*0\)", lamp_fn):
+        lamp_tops.append(float(m.group(2)) + float(m.group(1)) / 2)
+    checks.append(_web_check(
+        "street_lamps", "Ausstattung", "Strassenlaternen (Oberkante)",
+        {"min_m": 6.5}, (max(lamp_tops) if lamp_tops else None),
+        "src/main.js streetLamp()",
+        "Hoechste Laternen-Komponente (Mast/Kopf/Kappe)."))
+    fence_h = _web_num(hes, r"fenceMesh = new THREE\.InstancedMesh\(new THREE\.CylinderGeometry\(0\.07, 0\.07,\s*([\d.]+),\s*6\)")
+    checks.append(_web_check(
+        "campus_fence", "Ausstattung", "Campus-Zaun (Pfostenhoehe)",
+        {"min_m": 2.1}, fence_h,
+        "src/hesepe_world.js fenceMesh (LAB-Campus)",
+        "Zaunpfosten des LAB-Campus-Zauns."
+        if fence_h is not None
+        else "kein fenceMesh-Campus-Zaun gefunden."))
+    cam = _web_num(main, r"THIRD_PERSON_CAM = \{\s*dist:\s*([\d.]+)")
+    cam_src = "src/main.js THIRD_PERSON_CAM.dist"
+    if cam is None:
+        cam = _web_num(main, r"if \(optThirdPerson\) \{\s*const dist = ([\d.]+)")
+        cam_src = "src/main.js 3rd-Person dist (inline)"
+    checks.append(_web_check(
+        "camera_distance", "Ausstattung", "Kamera-Abstand (3. Person)",
+        {"min_m": 5.5}, cam, cam_src,
+        "Folgeabstand der 3rd-Person-Kamera."))
+    bulli_slice = _web_slice(main, "const bulliGroup", None, 3500)
+    bulli_top = None
+    for m in re.finditer(r"box\(bulliGroup,\s*([\d.]+),\s*([\d.]+),\s*([\d.]+),\s*[\w.$]+,\s*(-?[\d.]+)\s*,\s*(-?[\d.]+)\s*,", bulli_slice):
+        try:
+            top = float(m.group(5)) + float(m.group(2)) / 2
+        except Exception:
+            continue
+        bulli_top = top if bulli_top is None else max(bulli_top, top)
+    checks.append(_web_check(
+        "bulli_roof", "Ausstattung", "Bulli-Dachhoehe (Oberkante)",
+        {"min_m": 2.05}, bulli_top, "src/main.js bulliGroup box()",
+        "Hoechste Bulli-Karosserie-Box (Dach)."))
+    pl_count = len(re.findall(r"new THREE\.PointLight", hes))
+    checks.append(_web_check(
+        "pointlights_hesepe", "Ausstattung",
+        "PointLights in hesepe_world.js",
+        {"exact": 0, "_status": "PASS" if pl_count == 0 else "FAIL"},
+        pl_count, "src/hesepe_world.js new THREE.PointLight",
+        "Zaehler der PointLight-Konstruktoren; Soll exakt 0. "
+        "Gefunden: %d." % pl_count,
+        status=("PASS" if pl_count == 0 else "FAIL")))
+    return checks, scanned
+
+
+def _web_via_node():
+    # Dynamisch: node tools/audit_web_proportions.mjs --root
+    # <Repo-Wurzel> --json. Fester Listen-Befehl ohne Shell
+    # (shell=False), 8 s Zeitgrenze. Rueckgabe (checks, scanned,
+    # quelle) oder None bei jedem Fehler (Fehlt Skript/Node, kein
+    # JSON, falsche Form) - dann greift der Web-Fallback oben.
+    try:
+        if not WEB_PROPORTIONS_AUDIT_FILE.is_file():
+            return None
+        node = shutil.which("node")
+        if not node:
+            return None
+        proc = subprocess.run(
+            [node, str(WEB_PROPORTIONS_AUDIT_FILE), "--root",
+             str(REPO_ROOT), "--json"],
+            capture_output=True, text=True, encoding="utf-8",
+            errors="replace", timeout=WEB_PROPORTIONS_TIMEOUT_S,
+            shell=False, cwd=str(REPO_ROOT))
+        ausgabe = (proc.stdout or "").strip()
+        if not ausgabe:
+            return None
+        try:
+            bericht = json.loads(ausgabe)
+        except ValueError:
+            start, ende = ausgabe.find("{"), ausgabe.rfind("}")
+            if start < 0 or ende <= start:
+                return None
+            bericht = json.loads(ausgabe[start:ende + 1])
+        if (not isinstance(bericht, dict)
+                or not isinstance(bericht.get("checks"), list)):
+            return None
+        scanned = []
+        for n in bericht.get("files_scanned", []) or []:
+            s = str(n).replace("\\", "/")
+            teile = [t for t in s.split("/") if t not in ("", ".")]
+            if (not teile or ".." in teile or ":" in teile[0]
+                    or Path(s).is_absolute()):
+                continue
+            scanned.append("/".join(teile))
+        return (bericht.get("checks") or [], scanned,
+                "audit_web_proportions.mjs (node, --json)")
+    except Exception:
+        return None
+
+
+def _web_proportions():
+    # Studio v14: Web-3D-Seite der Dual-Ampel, einheitlich
+    # normalisiert (Status, Ampel, Zaehler pass/warn/fail plus
+    # pass_count/warn_count/fail_count und checks[]).
+    dynamisch = _web_via_node()
+    if dynamisch is not None:
+        checks, scanned, quelle = dynamisch
+    else:
+        checks, scanned = _web_fallback_checks()
+        quelle = ("eingebauter Web-Fallback "
+                  "(src/main.js + src/hesepe_world.js)")
+    basis = _prop_normalize(checks, quelle, scanned)
+    # Web-Dateien relativ behalten (src/main.js statt nur Basisname);
+    # die Liste ist oben bereits auf relative Pfade bereinigt.
+    basis["files_scanned"] = list(scanned)
+    summe = basis["summary"]
+    basis.update({
+        "ok": True, "source": quelle,
+        "pass_count": summe["pass"], "warn_count": summe["warn"],
+        "fail_count": summe["fail"],
+        "status": basis["gesamtstatus"],
+        "player_h_m": PROP_PLAYER_H_M,
+        "hinweis": ("Web-3D-Proportionen in 18 Pruefungen: LAB-Halle, "
+                    "Portal-Raeume, Dorf/Kirche und Ausstattung gegen "
+                    "den 1,75-m-Spieler. Je Pruefung Ist in m, Soll "
+                    "und PASS/WARN/FAIL mit Ampel. Nur lesend, keine "
+                    "Pfade, keine Geheimnisse."),
+    })
+    return basis
+
+
 def proportions_info():
-    # Studio v13: 1:1-Proportions-Telemetrie frisch von der Platte.
-    # Dynamische Quelle zuerst, sonst eingebauter Fallback; der
-    # Spieler-Referenzcheck (1,75 m) steht immer an erster Stelle.
+    # Studio v14: 1:1-Proportions-Telemetrie frisch von der Platte,
+    # Dual-Plattform. Die PS2-Seite oben (Top-Level-Felder checks,
+    # summary, gesamtstatus, quelle, files_scanned) bleibt zu 100 %
+    # abwaertskompatibel zu v13: dynamische Quelle zuerst, sonst
+    # eingebauter Fallback; der Spieler-Referenzcheck (1,75 m) steht
+    # immer an erster Stelle. Neu daneben web_proportions (Web 3D,
+    # 18 Pruefungen) und dual_verdict (PASS nur wenn beide PASS).
     dynamisch = _prop_via_audit_datei()
     if dynamisch is not None:
         checks, scanned, quelle = dynamisch
@@ -4050,17 +4586,41 @@ def proportions_info():
         quelle = "eingebauter Fallback (main_ps2.cpp + Prop-Header)"
     basis = _prop_normalize([_prop_spieler_check()] + list(checks),
                             quelle, scanned)
+    web = _web_proportions()
+    ps2_status = basis["gesamtstatus"]
+    web_status = web["gesamtstatus"]
+    if ps2_status == "PASS" and web_status == "PASS":
+        dual_status = "PASS"
+    elif ps2_status == "FAIL" or web_status == "FAIL":
+        dual_status = "FAIL"
+    else:
+        dual_status = "WARN"
     basis.update({
-        "ok": True, "studio": "v13", "zeit_utc": _iso(time.time()),
+        "ok": True, "studio": "v14", "zeit_utc": _iso(time.time()),
         "player_h_m": PROP_PLAYER_H_M, "bulli_h_m": PROP_BULLI_H_M,
-        "hinweis": ("1:1-Architektur-Metriken gegen den 1,75-m-Spieler: "
-                    "LAB-Decke, niedrigste Hallen-Trennwand, Hallen- und "
-                    "Laden-Tueren, Laden-wallH, Wohnhaus/Bank, Kirchturm, "
-                    "Baeume, Laternen, Bushaltestellen und Ortsschilder. "
-                    "Je Pruefung Ist in m, Soll und PASS/WARN/FAIL mit "
-                    "Ampel gruen/gelb/rot; Gesamtstatus aus allen "
-                    "Pruefungen. Nur lesend, keine Pfade, keine "
-                    "Geheimnisse."),
+        "web_proportions": web,
+        "dual_verdict": {
+            "status": dual_status, "gesamtstatus": dual_status,
+            "gesamt_status": dual_status,
+            "ampel": _prop_ampel(dual_status),
+            "ps2_status": ps2_status, "web_status": web_status,
+            "ps2": dict(basis["summary"]),
+            "web": dict(web["summary"])},
+        "dual_status": dual_status,
+        "dual_ampel": _prop_ampel(dual_status),
+        "hinweis": ("Dual-Ampel (Studio v14): PS2- und Web-3D-"
+                    "1:1-Architektur-Metriken gegen den 1,75-m-"
+                    "Spieler. PS2 bleibt das v13-Feld (LAB-Decke, "
+                    "niedrigste Hallen-Trennwand, Hallen- und "
+                    "Laden-Tueren, Laden-wallH, Wohnhaus/Bank, "
+                    "Kirchturm, Baeume, Laternen, Bushaltestellen und "
+                    "Ortsschilder); web_proportions bringt dieselbe "
+                    "Ansicht fuer Web 3D mit pass_count, warn_count, "
+                    "fail_count, status und checks[]. Je Pruefung "
+                    "Ist in m, Soll und PASS/WARN/FAIL mit Ampel "
+                    "gruen/gelb/rot; dual_verdict ist PASS nur, wenn "
+                    "beide Plattformen PASS sind. Nur lesend, keine "
+                    "Pfade, keine Geheimnisse."),
     })
     return basis
 
@@ -4659,8 +5219,18 @@ class Handler(BaseHTTPRequestHandler):
             self.send_body(200, daten, "image/png")
             return
         if route == "/api/ps2-modules":
-            # Studio v12, nur lesend: sicherer glob ueber gta_*.h und
-            # hesepe_*.h direkt in poc-ps2/ (siehe ps2_modules_info).
+            # Studio v14, nur lesend: sicherer glob ueber gta_*.h und
+            # hesepe_*.h direkt in poc-ps2/ plus Web-3D-Stand je
+            # Pfeiler (siehe ps2_modules_info).
+            try:
+                self.send_body(200, json.dumps(ps2_modules_info(), indent=2,
+                                               ensure_ascii=False))
+            except Exception as e:
+                self.send_body(500, json.dumps({"ok": False, "error": str(e)}))
+            return
+        if route == "/api/pillars":
+            # Studio v14 Kurzname: gleiche 33-Pfeiler-Matrix wie
+            # /api/ps2-modules, nur lesend (siehe ps2_modules_info).
             try:
                 self.send_body(200, json.dumps(ps2_modules_info(), indent=2,
                                                ensure_ascii=False))
@@ -4668,9 +5238,9 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_body(500, json.dumps({"ok": False, "error": str(e)}))
             return
         if route == "/api/proportions":
-            # Studio v13, nur lesend: Proportions-Telemetrie ueber
-            # audit_ps2_proportions.py (dynamisch) oder Fallback
-            # (siehe proportions_info). Keine Nutzereingabe im Pfad.
+            # Studio v14, nur lesend: Dual-Proportions-Telemetrie
+            # (PS2 v13-Feld + web_proportions + dual_verdict, siehe
+            # proportions_info). Keine Nutzereingabe im Pfad.
             try:
                 self.send_body(200, json.dumps(proportions_info(), indent=2,
                                                ensure_ascii=False))
@@ -4761,6 +5331,16 @@ class Handler(BaseHTTPRequestHandler):
         if HERE not in path.parents or not path.is_file():
             self.send_body(404, "nicht gefunden", "text/plain; charset=utf-8")
             return
+        # Studio v14 Geheimnis-Sperre (zusaetzlich zur Ordner-Grenze
+        # oben): Punktdateien/-ordner und die Tunnel-Schluesseldateien
+        # werden nie statisch ausgeliefert - .tunnel_token und
+        # TUNNEL_LINK.txt bleiben tabu, ebenso jeden Punkt-Teil im
+        # relativen Pfad (z. B. .studio-backups/...).
+        if (path.name in (".tunnel_token", "TUNNEL_LINK.txt")
+                or any(teil.startswith(".")
+                       for teil in path.relative_to(HERE).parts)):
+            self.send_body(404, "nicht gefunden", "text/plain; charset=utf-8")
+            return
         self.send_body(200, path.read_bytes(), TYPES.get(path.suffix, "application/octet-stream"))
 
     def do_HEAD(self):
@@ -4775,6 +5355,15 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_head_only(500, body)
             return
         if route == "/api/ps2-modules":
+            try:
+                body = json.dumps(ps2_modules_info(), indent=2,
+                                  ensure_ascii=False).encode("utf-8")
+                self.send_head_only(200, body)
+            except Exception as e:
+                body = json.dumps({"ok": False, "error": str(e)})
+                self.send_head_only(500, body)
+            return
+        if route == "/api/pillars":
             try:
                 body = json.dumps(ps2_modules_info(), indent=2,
                                   ensure_ascii=False).encode("utf-8")

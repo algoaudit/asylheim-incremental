@@ -1043,8 +1043,47 @@ const HS13_UMLAND = [
 ];
 window.HS13_UMLAND = HS13_UMLAND;
 
+// ---------------- Studio v14: Schleuse, Torhaus & Dorfhandwerk (P29-P33) ----------------
+// Kanonische Tabelle: LAB-Torhaus mit Eingangs-Pylon (Pfeiler 29),
+// Stichkanal-Schleuse und Wertstoffhof (Pfeiler 30),
+// 1:1-Obergeschoss-Fassaden und Oberlichter (Pfeiler 31),
+// 6,2-m-LAB-Hallenarchitektur mit Empore (Pfeiler 32) sowie
+// Dorf-Bäckerei, Holzbrücke, Hofladen und Kirchenvorplatz
+// (Pfeiler 33). "boxen" = statisches Box-Budget je Eintrag für die
+// Budget-Zeile der Karte.
+const HS14_SCHLEUSE = [
+  {id: "torhaus", name: "LAB-Torhaus & Eingangs-Pylon", typ: "torhaus",
+   x: -38, y: -30, boxen: 42,
+   beschreibung: "Pförtnerhaus (3,65 m) mit Eingangs-Pylon LAB BRAMSCHE-Hesepe (4,50 m) und Fahrrad-Unterstand (2,70 m) an der LAB-Einfahrt"},
+  {id: "schleuse", name: "Stichkanal-Schleuse", typ: "schleuse",
+   x: 180, y: -140, boxen: 30,
+   beschreibung: "Stichkanal-Schleuse (5,80 m) mit Steuerhaus, Toren und Kanal-Laternen (6,80 m)"},
+  {id: "wertstoffhof", name: "Wertstoffhof am Kanal", typ: "wertstoffhof",
+   x: 214, y: -168, boxen: 14,
+   beschreibung: "Wertstoffhof-Stahlhalle (3,85 m) mit Rampe und Containern neben der Schleuse"},
+  {id: "oberlichter", name: "Oberlichter & Fassaden", typ: "oberlichter",
+   x: 12, y: 14, boxen: 48,
+   beschreibung: "1:1-Obergeschoss-Fassaden an den Hochhäusern mit Oberlichtern, Fensterläden, Gesimsen und Dachgauben"},
+  {id: "hallenarchitektur", name: "LAB-Halle 6,2 m & Empore", typ: "hallenarchitektur",
+   x: -14, y: 8, boxen: 26,
+   beschreibung: "6,20-m-LAB-Hallenarchitektur mit Dachbalken, Lichtband und Empore über dem Innenraum"},
+  {id: "baeckerei", name: "Dorf-Bäckerei", typ: "baeckerei",
+   x: 758, y: -208, boxen: 10,
+   beschreibung: "Dorf-Bäckerei mit Backstube, Verkaufsauslage und kleinem Vorplatz im Ortskern"},
+  {id: "holzbruecke", name: "Holzbrücke über den Stichkanal", typ: "holzbruecke",
+   x: 146, y: -118, boxen: 8,
+   beschreibung: "Holzbrücke für Fußgänger über den Stichkanal bei den Kanal-Laternen"},
+  {id: "hofladen", name: "Hofladen", typ: "hofladen",
+   x: 702, y: -178, boxen: 9,
+   beschreibung: "Hofladen mit Marktstand und Ware vor dem Kirchhof"},
+  {id: "kirchenvorplatz", name: "Kirchenvorplatz", typ: "kirchenvorplatz",
+   x: 832, y: -238, boxen: 7,
+   beschreibung: "Gepflasterter Kirchenvorplatz vor der St.-Martin-Kirche mit Laternen und Bänken"}
+];
+window.HS14_SCHLEUSE = HS14_SCHLEUSE;
 
-// ---------------- Studio v13: PS2-Engine-Module & Grafik-Stand (28 Pfeiler) ----------------
+
+// ---------------- Studio v14: PS2-Engine-Module & Grafik-Stand (33 Pfeiler, PS2 + Web 3D) ----------------
 let ps2Cache = [];
 let ps2Daten = null;
 let ps2Versucht = false;
@@ -1082,8 +1121,9 @@ function ps2Rendern() {
         ? ps2Daten.pfeiler : [];
       const pfeilerText = pfeilerListe.length
         ? " · Grafik-Pfeiler 1-" + pfeilerListe.length + ": " + pfeilerListe.map((p) =>
-            p.nr + ". " + p.name + " (" + (p.status || "bereit") + ", "
-            + zahl(p.anzahl) + ")").join(" · ")
+            p.nr + ". " + p.name + " (PS2 " + (p.status || "bereit")
+            + ", Web 3D " + (p.web_status || "geplant") + ", "
+            + zahl(p.anzahl) + " Module)").join(" · ")
         : "";
       stand.textContent =
         `${zahl(ps2Daten.anzahl)} Module aktiv · gesamt ` +
@@ -1120,7 +1160,8 @@ function ps2Rendern() {
         && !String(p.name || "").toLowerCase().includes(q)) continue;
     html += `<div class="ps2-pfeiler-gruppe">` +
       `<h4>Pfeiler ${esc(zahl(p.nr))}: ${esc(p.name || "")} · ` +
-      `${esc(p.status || "bereit")} · ${esc(zahl(p.anzahl))} Module</h4>` +
+      `PS2 ${esc(p.status || "bereit")} · ` +
+      `Web 3D ${esc(p.web_status || "geplant")} · ${esc(zahl(p.anzahl))} Module</h4>` +
       (mods.length ? mods.map(ps2ModulKarte).join("")
         : `<p class="qa-leer">Noch keine Header-Datei – Pfeiler bereit.
            Leere Suche zeigt alle Pfeiler der Matrix.</p>`)
@@ -1158,7 +1199,7 @@ if (btnPs2ReloadEl) btnPs2ReloadEl.addEventListener("click", () => ladePs2Module
 const ps2SucheEl = $("ps2ModulSuche");
 if (ps2SucheEl) ps2SucheEl.addEventListener("input", () => ps2Rendern());
 
-// ---------------- Studio v13: 1:1-Proportions-Ampel ----------------
+// ---------------- Studio v14: 1:1-Proportions-Ampel (Dual: PS2 + Web 3D) ----------------
 let propDaten = null;
 let propVersucht = false;
 function propAmpelBadge(status) {
@@ -1172,16 +1213,51 @@ function propIstText(c) {
   if (!c || c.ist_m == null) return "kein Messwert";
   return zahl(c.ist_m) + " m";
 }
+function propBadgeSetzen(el, status, praefix) {
+  if (!el) return;
+  const st = String(status || "FAIL").toUpperCase();
+  el.className = "badge " + (st === "PASS" ? "prop-pass"
+    : st === "WARN" ? "prop-warn" : "prop-fail");
+  const farbe = st === "PASS" ? "grün" : st === "WARN" ? "gelb" : "rot";
+  el.textContent = (praefix ? praefix + ": " : "") + st + " · " + farbe;
+}
+function propZaehlerText(summe, gesamt) {
+  const s = summe || {};
+  return `PASS ${zahl(s.pass != null ? s.pass : 0)} · ` +
+    `WARN ${zahl(s.warn != null ? s.warn : 0)} · ` +
+    `FAIL ${zahl(s.fail != null ? s.fail : 0)}` +
+    (gesamt != null ? ` von ${zahl(gesamt)}` : "");
+}
+function propKartenHtml(checks) {
+  return checks.length ? checks.map((c) => karteHtml(
+    c.label || c.id || "Prüfung",
+    `<span class="wert">${esc(propIstText(c))}</span><br>` +
+    `Soll: ${esc(c.soll_text || "?")}<br>` +
+    (c.detail ? esc(c.detail) + "<br>" : "") +
+    `<span class="klein">${esc(c.gruppe || c.group || "")}` +
+    (c.source || c.quelle ? ` · ${esc(c.source || c.quelle)}` : "") + `</span>`,
+    propAmpelBadge(c.status))).join("")
+    : `<p class="qa-leer">Keine Proportions-Prüfungen gefunden.</p>`;
+}
 function renderProportions(d) {
   propDaten = d || null;
   const gesamtEl = $("propGesamt");
   const standEl = $("propStand");
   const grid = $("propGrid");
+  const webGrid = $("propWebGrid");
+  const ps2StatusEl = $("propPs2Status");
+  const webStatusEl = $("propWebStatus");
+  const ps2ZaehlerEl = $("propPs2Zaehler");
+  const webZaehlerEl = $("propWebZaehler");
   if (!d || !Array.isArray(d.checks)) {
     if (gesamtEl) {
       gesamtEl.className = "badge prop-fail";
-      gesamtEl.textContent = propVersucht ? "Gesamt: FAIL · rot" : "…";
+      gesamtEl.textContent = propVersucht ? "Dual gesamt: FAIL · rot" : "…";
     }
+    propBadgeSetzen(ps2StatusEl, propVersucht ? "FAIL" : "…", "PS2");
+    propBadgeSetzen(webStatusEl, propVersucht ? "FAIL" : "…", "Web 3D");
+    if (!propVersucht && ps2StatusEl) ps2StatusEl.textContent = "PS2: …";
+    if (!propVersucht && webStatusEl) webStatusEl.textContent = "Web 3D: …";
     if (standEl) {
       standEl.textContent = propVersucht
         ? "Proportions-Ampel nicht ladbar (Server prüfen)."
@@ -1192,37 +1268,60 @@ function renderProportions(d) {
         `Der Server ist erreichbar, wenn die Startansicht Daten zeigt – ` +
         `dann hier einfach neu laden.</p>`;
     }
+    if (webGrid) {
+      webGrid.innerHTML = `<p class="qa-leer">Noch keine Web-3D-Werte geladen. ` +
+        `Der Server ist erreichbar, wenn die Startansicht Daten zeigt – ` +
+        `dann hier einfach neu laden.</p>`;
+    }
     return;
   }
   const checks = d.checks;
   const sum = d.summary || {};
-  if (gesamtEl) {
-    const g = String(d.gesamtstatus || d.gesamt_status || "FAIL").toUpperCase();
-    gesamtEl.className = "badge " + (g === "PASS" ? "prop-pass"
-      : g === "WARN" ? "prop-warn" : "prop-fail");
-    gesamtEl.textContent = "Gesamt: " + g + " · "
-      + (g === "PASS" ? "grün" : g === "WARN" ? "gelb" : "rot");
+  const web = (d.web_proportions
+    && Array.isArray(d.web_proportions.checks)) ? d.web_proportions : null;
+  const webChecks = web ? web.checks : [];
+  const webSum = web ? (web.summary || {}) : {};
+  const dualStatus = String(
+    (d.dual_verdict && (d.dual_verdict.status || d.dual_verdict.gesamtstatus))
+    || d.dual_status || d.gesamtstatus || d.gesamt_status || "FAIL")
+    .toUpperCase();
+  propBadgeSetzen(gesamtEl, dualStatus, "Dual gesamt");
+  propBadgeSetzen(ps2StatusEl, d.gesamtstatus || d.gesamt_status, "PS2");
+  propBadgeSetzen(webStatusEl,
+    web ? (web.status || web.gesamtstatus) : null, "Web 3D");
+  if (ps2ZaehlerEl) {
+    ps2ZaehlerEl.textContent = propZaehlerText(sum, checks.length);
+  }
+  if (webZaehlerEl) {
+    webZaehlerEl.textContent = web
+      ? propZaehlerText({
+          pass: web.pass_count != null ? web.pass_count : webSum.pass,
+          warn: web.warn_count != null ? web.warn_count : webSum.warn,
+          fail: web.fail_count != null ? web.fail_count : webSum.fail},
+        webChecks.length)
+      : "keine Web-Daten im Serverstand";
   }
   if (standEl) {
     standEl.textContent =
-      `Quelle: ${esc(d.quelle || "unbekannt")} · ` +
-      `${esc(zahl(checks.length))} Prüfungen · ` +
-      `PASS ${esc(zahl(sum.pass || 0))} · WARN ${esc(zahl(sum.warn || 0))} · ` +
-      `FAIL ${esc(zahl(sum.fail || 0))}` +
+      `Dual gesamt: ${esc(dualStatus)} · ` +
+      `PS2-Quelle: ${esc(d.quelle || "unbekannt")} · ` +
+      `Web-Quelle: ${esc(web ? (web.quelle || web.source || "unbekannt") : "fehlt")} · ` +
+      `${esc(zahl(checks.length))} PS2-Prüfungen · ` +
+      `${esc(zahl(webChecks.length))} Web-Prüfungen` +
       (d.zeit_utc ? ` · Stand ${standFmt(d.zeit_utc)}` : "") +
       (d.player_h_m != null ? ` · Spieler ${zahl(d.player_h_m)} m` : "");
   }
   if (grid) {
-    const html = checks.length ? checks.map((c) => karteHtml(
-      c.label || c.id || "Prüfung",
-      `<span class="wert">${esc(propIstText(c))}</span><br>` +
-      `Soll: ${esc(c.soll_text || "?")}<br>` +
-      (c.detail ? esc(c.detail) + "<br>" : "") +
-      `<span class="klein">${esc(c.gruppe || c.group || "")}` +
-      (c.source || c.quelle ? ` · ${esc(c.source || c.quelle)}` : "") + `</span>`,
-      propAmpelBadge(c.status))).join("")
-      : `<p class="qa-leer">Keine Proportions-Prüfungen gefunden.</p>`;
+    const html = propKartenHtml(checks);
     if (sigs.propGrid !== html) { sigs.propGrid = html; grid.innerHTML = html; }
+  }
+  if (webGrid) {
+    const html = web ? propKartenHtml(webChecks)
+      : `<p class="qa-leer">Keine Web-3D-Prüfungen im Serverstand gefunden. ` +
+        `Proportions neu laden.</p>`;
+    if (sigs.propWebGrid !== html) {
+      sigs.propWebGrid = html; webGrid.innerHTML = html;
+    }
   }
 }
 function ladeProportions() {

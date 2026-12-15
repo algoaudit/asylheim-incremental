@@ -2370,7 +2370,7 @@ const HS_S = { daten: null, budget: null, sel: null, drag: null,
   view: { cx: 0, cy: -32, scale: 3 }, kamera: { x: 0, y: -32 },
   stunde: 10, wetter: "klar", poiAus: new Set(), poiHover: null,
   release: null, hover9: null, hover10: null, hover11: null, hover12: null,
-  hover13: null };
+  hover13: null, hover14: null };
 function hsW() { return hsCanvasEl ? hsCanvasEl.width : 1200; }
 function hsH() { return hsCanvasEl ? hsCanvasEl.height : 640; }
 function hsPx(x) { return (x - HS_S.view.cx) * HS_S.view.scale + hsW() / 2; }
@@ -2735,6 +2735,50 @@ const HS13_ARTS = ["windmuehle", "saegewerk", "kleingarten", "obstwiese",
   "gewerbehub", "laermschutz", "kapelle"];
 function hs13Hover(el) { return HS_S.hover13 === el; }
 function hs13ArtOk(art) { return HS13_ARTS.indexOf(art) >= 0; }
+// ---------------- Studio v14: Schleuse, Torhaus & Dorfhandwerk ----------------
+// Die Tabelle steht kanonisch in fortschritt.js (window.HS14_SCHLEUSE).
+// Fallback-Kopie (gleiche Werte): LAB-Torhaus und Eingangs-Pylon
+// (P29), Stichkanal-Schleuse und Wertstoffhof (P30),
+// 1:1-Obergeschoss-Fassaden und Oberlichter (P31),
+// 6,2-m-LAB-Hallenarchitektur und Empore (P32) sowie Dorf-Bäckerei,
+// Holzbrücke, Hofladen und Kirchenvorplatz (P33).
+const HS14_FALLBACK_SCHLEUSE = [
+  {id: "torhaus", name: "LAB-Torhaus & Eingangs-Pylon", typ: "torhaus",
+   x: -38, y: -30, boxen: 42,
+   beschreibung: "Pförtnerhaus (3,65 m) mit Eingangs-Pylon LAB BRAMSCHE-Hesepe (4,50 m) und Fahrrad-Unterstand (2,70 m) an der LAB-Einfahrt"},
+  {id: "schleuse", name: "Stichkanal-Schleuse", typ: "schleuse",
+   x: 180, y: -140, boxen: 30,
+   beschreibung: "Stichkanal-Schleuse (5,80 m) mit Steuerhaus, Toren und Kanal-Laternen (6,80 m)"},
+  {id: "wertstoffhof", name: "Wertstoffhof am Kanal", typ: "wertstoffhof",
+   x: 214, y: -168, boxen: 14,
+   beschreibung: "Wertstoffhof-Stahlhalle (3,85 m) mit Rampe und Containern neben der Schleuse"},
+  {id: "oberlichter", name: "Oberlichter & Fassaden", typ: "oberlichter",
+   x: 12, y: 14, boxen: 48,
+   beschreibung: "1:1-Obergeschoss-Fassaden an den Hochhäusern mit Oberlichtern, Fensterläden, Gesimsen und Dachgauben"},
+  {id: "hallenarchitektur", name: "LAB-Halle 6,2 m & Empore", typ: "hallenarchitektur",
+   x: -14, y: 8, boxen: 26,
+   beschreibung: "6,20-m-LAB-Hallenarchitektur mit Dachbalken, Lichtband und Empore über dem Innenraum"},
+  {id: "baeckerei", name: "Dorf-Bäckerei", typ: "baeckerei",
+   x: 758, y: -208, boxen: 10,
+   beschreibung: "Dorf-Bäckerei mit Backstube, Verkaufsauslage und kleinem Vorplatz im Ortskern"},
+  {id: "holzbruecke", name: "Holzbrücke über den Stichkanal", typ: "holzbruecke",
+   x: 146, y: -118, boxen: 8,
+   beschreibung: "Holzbrücke für Fußgänger über den Stichkanal bei den Kanal-Laternen"},
+  {id: "hofladen", name: "Hofladen", typ: "hofladen",
+   x: 702, y: -178, boxen: 9,
+   beschreibung: "Hofladen mit Marktstand und Ware vor dem Kirchhof"},
+  {id: "kirchenvorplatz", name: "Kirchenvorplatz", typ: "kirchenvorplatz",
+   x: 832, y: -238, boxen: 7,
+   beschreibung: "Gepflasterter Kirchenvorplatz vor der St.-Martin-Kirche mit Laternen und Bänken"}
+];
+const HS14_SCHLEUSE_LISTE = (window.HS14_SCHLEUSE
+  && window.HS14_SCHLEUSE.length === 9)
+  ? window.HS14_SCHLEUSE : HS14_FALLBACK_SCHLEUSE;
+const HS14_ARTS = ["torhaus", "schleuse", "wertstoffhof", "oberlichter",
+  "hallenarchitektur", "baeckerei", "holzbruecke", "hofladen",
+  "kirchenvorplatz"];
+function hs14Hover(el) { return HS_S.hover14 === el; }
+function hs14ArtOk(art) { return HS14_ARTS.indexOf(art) >= 0; }
 function hs11BahnPos(daten) {
   const liste = daten && Array.isArray(daten.namedPois) ? daten.namedPois : [];
   const found = liste.find((p) => p && p.kindName === "BAHNUEBERGANG");
@@ -3531,6 +3575,166 @@ function hs13TooltipHtml(el) {
     + zahl(Math.round((+el.y || 0) * 10) / 10) + " m)<br>"
     + "Abstand vom LAB (0, 0): " + zahl(Math.round(hsPoiDist(el) * 10) / 10) + " m";
 }
+function hs14Ring(ctx, el, cx, cy, radius) {
+  const sel = HS_S.sel && HS_S.sel.el === el && hs14ArtOk(HS_S.sel.art);
+  const hover = hs14Hover(el);
+  if (sel || hover) {
+    ctx.strokeStyle = sel ? "#ffd76b" : "#ffffff"; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(cx, cy, radius, 0, Math.PI * 2); ctx.stroke();
+  }
+  return sel || hover;
+}
+function hs14Beschriftung(ctx, el, cx, cy, farbe, scale) {
+  if (scale > 0.35 || hs14Hover(el)
+    || (HS_S.sel && HS_S.sel.el === el)) {
+    hs11LabelZeichne(ctx, el.name || el.id || "", cx, cy, farbe);
+  }
+}
+function hs14SchleuseZeichne(ctx, scale) {
+  for (const el of HS14_SCHLEUSE_LISTE) {
+    const cx = hsPx(el.x), cy = hsPy(el.y);
+    const gross = el.typ === "torhaus" || el.typ === "schleuse"
+      || el.typ === "oberlichter" || el.typ === "hallenarchitektur";
+    const aktiv = hs14Ring(ctx, el, cx, cy, gross ? 24 : 16);
+    ctx.strokeStyle = "#191510"; ctx.lineWidth = 1.6;
+    if (el.typ === "torhaus") {
+      // LAB-Torhaus (P29): Pförtnerhaus, Leuchtpylon und Unterstand.
+      ctx.fillStyle = aktiv ? "#ffe9a8" : "#e8d28a";
+      ctx.beginPath(); ctx.rect(cx - 16, cy - 4, 18, 13); ctx.fill(); ctx.stroke();
+      ctx.strokeStyle = "#7a5a20"; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(cx - 18, cy - 4);
+      ctx.lineTo(cx - 7, cy - 12); ctx.lineTo(cx + 4, cy - 4); ctx.stroke();
+      ctx.fillStyle = aktiv ? "#ffd76b" : "#d9a441";
+      ctx.beginPath(); ctx.rect(cx + 7, cy - 22, 6, 31); ctx.fill(); ctx.stroke();
+      ctx.strokeStyle = "#4a3520"; ctx.lineWidth = 1.4;
+      ctx.beginPath(); ctx.moveTo(cx + 1, cy + 9); ctx.lineTo(cx + 20, cy + 9);
+      ctx.stroke();
+      hs14Beschriftung(ctx, el, cx, cy - 27, "#ffe9b8", scale);
+    } else if (el.typ === "schleuse") {
+      // Stichkanal-Schleuse (P30): Kammer, Tore und Steuerhaus.
+      ctx.fillStyle = "#3f7fbf";
+      ctx.beginPath(); ctx.rect(cx - 22, cy - 5, 44, 10); ctx.fill(); ctx.stroke();
+      ctx.strokeStyle = "#8a8578"; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.moveTo(cx - 22, cy - 8); ctx.lineTo(cx + 22, cy - 8);
+      ctx.moveTo(cx - 22, cy + 8); ctx.lineTo(cx + 22, cy + 8); ctx.stroke();
+      ctx.strokeStyle = "#191510"; ctx.lineWidth = 1.6;
+      ctx.fillStyle = "#e6dcc4";
+      ctx.beginPath(); ctx.rect(cx + 14, cy - 20, 15, 13); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = "#ffd76b";
+      ctx.beginPath(); ctx.arc(cx - 16, cy - 12, 2.4, 0, Math.PI * 2);
+      ctx.arc(cx + 16, cy - 12, 2.4, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      hs14Beschriftung(ctx, el, cx, cy - 25, "#bfe0ff", scale);
+    } else if (el.typ === "wertstoffhof") {
+      // Wertstoffhof (P30): Stahlhalle mit Rampe und Containern.
+      ctx.fillStyle = aktiv ? "#aebdd0" : "#8fa0b5";
+      ctx.beginPath(); ctx.rect(cx - 16, cy - 9, 30, 17); ctx.fill(); ctx.stroke();
+      ctx.strokeStyle = "#3f4a5a"; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(cx - 18, cy - 9);
+      ctx.lineTo(cx - 1, cy - 18); ctx.lineTo(cx + 16, cy - 9); ctx.stroke();
+      ctx.strokeStyle = "#191510"; ctx.lineWidth = 1.2;
+      const farben = ["#d64541", "#3f7fbf", "#5a9a4a"];
+      for (let i = 0; i < farben.length; i++) {
+        ctx.fillStyle = farben[i];
+        ctx.beginPath(); ctx.rect(cx + 15, cy - 6 + i * 6, 9, 5);
+        ctx.fill(); ctx.stroke();
+      }
+      hs14Beschriftung(ctx, el, cx, cy - 22, "#d7e6ff", scale);
+    } else if (el.typ === "oberlichter") {
+      // Obergeschoss-Fassaden (P31): Haus mit Oberlicht-Band.
+      ctx.fillStyle = aktiv ? "#e8ddc2" : "#cdbd99";
+      ctx.beginPath(); ctx.rect(cx - 13, cy - 16, 26, 30); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = "#ffe9a8";
+      ctx.beginPath(); ctx.rect(cx - 13, cy - 16, 26, 6); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = "#7a6a4a";
+      for (const o of [[-8, -4], [0, -4], [8, -4], [-8, 4], [8, 4]]) {
+        ctx.beginPath(); ctx.rect(cx + o[0] - 2, cy + o[1] - 2, 4, 4);
+        ctx.fill(); ctx.stroke();
+      }
+      hs14Beschriftung(ctx, el, cx, cy - 22, "#ffe9b8", scale);
+    } else if (el.typ === "hallenarchitektur") {
+      // LAB-Hallenarchitektur (P32): Halle, Lichtband und Empore.
+      ctx.fillStyle = aktiv ? "#cfe0ee" : "#aebfcf";
+      ctx.beginPath(); ctx.rect(cx - 20, cy - 10, 40, 21); ctx.fill(); ctx.stroke();
+      ctx.strokeStyle = "#3f4a5a"; ctx.lineWidth = 2.2;
+      ctx.beginPath(); ctx.moveTo(cx - 22, cy - 13);
+      ctx.lineTo(cx, cy - 21); ctx.lineTo(cx + 22, cy - 13); ctx.stroke();
+      ctx.strokeStyle = "#ffd76b"; ctx.lineWidth = 2.4;
+      ctx.beginPath(); ctx.moveTo(cx - 20, cy + 2); ctx.lineTo(cx + 20, cy + 2);
+      ctx.stroke();
+      ctx.strokeStyle = "#191510"; ctx.lineWidth = 1.2;
+      for (const o of [-12, -4, 4, 12]) {
+        ctx.beginPath(); ctx.moveTo(cx + o, cy + 2); ctx.lineTo(cx + o, cy + 11);
+        ctx.stroke();
+      }
+      hs14Beschriftung(ctx, el, cx, cy - 26, "#d7e6ff", scale);
+    } else if (el.typ === "baeckerei") {
+      // Dorf-Bäckerei (P33): Haus mit Markise und Auslage.
+      ctx.fillStyle = aktiv ? "#f2ddba" : "#ddc496";
+      ctx.beginPath(); ctx.rect(cx - 12, cy - 3, 24, 14); ctx.fill(); ctx.stroke();
+      ctx.strokeStyle = "#8a5a35"; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(cx - 13, cy - 3);
+      ctx.lineTo(cx, cy - 11); ctx.lineTo(cx + 13, cy - 3); ctx.stroke();
+      ctx.fillStyle = "#c0392b";
+      ctx.beginPath(); ctx.rect(cx - 10, cy + 3, 20, 4); ctx.fill(); ctx.stroke();
+      hs14Beschriftung(ctx, el, cx, cy - 16, "#ffe0b3", scale);
+    } else if (el.typ === "holzbruecke") {
+      // Holzbrücke (P33): Planken über Wasser mit Geländer.
+      ctx.fillStyle = "#3f7fbf";
+      ctx.beginPath(); ctx.rect(cx - 4, cy - 22, 8, 44); ctx.fill();
+      ctx.fillStyle = aktiv ? "#a67c52" : "#8a6a42";
+      ctx.beginPath(); ctx.rect(cx - 16, cy - 14, 32, 28); ctx.fill(); ctx.stroke();
+      ctx.strokeStyle = "#5e4326"; ctx.lineWidth = 1.4;
+      for (const o of [-9, -3, 3, 9]) {
+        ctx.beginPath(); ctx.moveTo(cx + o, cy - 14); ctx.lineTo(cx + o, cy + 14);
+        ctx.stroke();
+      }
+      ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(cx - 16, cy - 14); ctx.lineTo(cx + 16, cy - 14);
+      ctx.moveTo(cx - 16, cy + 14); ctx.lineTo(cx + 16, cy + 14); ctx.stroke();
+      hs14Beschriftung(ctx, el, cx - 20, cy - 18, "#e8cfa0", scale);
+    } else if (el.typ === "hofladen") {
+      // Hofladen (P33): Stand mit Dach und Warenkisten.
+      ctx.fillStyle = aktiv ? "#c9e2b8" : "#a9c492";
+      ctx.beginPath(); ctx.rect(cx - 13, cy + 1, 26, 10); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = "#d64541";
+      ctx.beginPath(); ctx.rect(cx - 16, cy - 6, 32, 6); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = "#8a6a42";
+      for (const o of [[-10, 12], [-2, 13], [6, 12]]) {
+        ctx.beginPath(); ctx.rect(cx + o[0], cy + o[1], 7, 5); ctx.fill(); ctx.stroke();
+      }
+      hs14Beschriftung(ctx, el, cx, cy - 12, "#d8ffb8", scale);
+    } else if (el.typ === "kirchenvorplatz") {
+      // Kirchenvorplatz (P33): Platz mit Kreuz und Laternen.
+      ctx.fillStyle = aktiv ? "#e2d8c2" : "#c9bda0";
+      ctx.beginPath(); ctx.rect(cx - 16, cy - 11, 32, 22); ctx.fill(); ctx.stroke();
+      ctx.strokeStyle = "#ffd76b"; ctx.lineWidth = 2.2;
+      ctx.beginPath(); ctx.moveTo(cx, cy - 8); ctx.lineTo(cx, cy + 7);
+      ctx.moveTo(cx - 5, cy - 3); ctx.lineTo(cx + 5, cy - 3); ctx.stroke();
+      ctx.fillStyle = "#ffe9a8";
+      for (const o of [[-12, -8], [12, -8], [-12, 8], [12, 8]]) {
+        ctx.beginPath(); ctx.arc(cx + o[0], cy + o[1], 2.2, 0, Math.PI * 2);
+        ctx.fill(); ctx.stroke();
+      }
+      hs14Beschriftung(ctx, el, cx, cy - 16, "#ffe9b8", scale);
+    }
+  }
+}
+function hs14TooltipHtml(el) {
+  const artName = {torhaus: "LAB-Torhaus & Eingangs-Pylon",
+    schleuse: "Stichkanal-Schleuse", wertstoffhof: "Wertstoffhof",
+    oberlichter: "Oberlichter & Fassaden",
+    hallenarchitektur: "LAB-Hallenarchitektur & Empore",
+    baeckerei: "Dorf-Bäckerei", holzbruecke: "Holzbrücke",
+    hofladen: "Hofladen", kirchenvorplatz: "Kirchenvorplatz"}
+    [el.typ] || "Studio-v14-Ort";
+  return "<b>" + esc(el.name || el.id || artName) + "</b> · " + esc(artName)
+    + " (Studio v14)<br>"
+    + esc(el.beschreibung || "") + "<br>"
+    + "Box-Budget: " + zahl(el.boxen || 0) + " Boxen<br>"
+    + "X (" + zahl(Math.round((+el.x || 0) * 10) / 10) + " m, Y "
+    + zahl(Math.round((+el.y || 0) * 10) / 10) + " m)<br>"
+    + "Abstand vom LAB (0, 0): " + zahl(Math.round(hsPoiDist(el) * 10) / 10) + " m";
+}
 function hsSegmentZeichne(ctx, s, farbe, breite, strich) {
   ctx.strokeStyle = farbe; ctx.lineWidth = Math.max(1, breite || 1);
   ctx.lineCap = "round"; ctx.lineJoin = "round";
@@ -3663,6 +3867,7 @@ function hsTooltipVerstecke() {
   HS_S.hover11 = null;
   HS_S.hover12 = null;
   HS_S.hover13 = null;
+  HS_S.hover14 = null;
 }
 function hsBytesText(bytes) {
   const b = +bytes;
@@ -4062,6 +4267,8 @@ function hsZeichne() {
   if (hsEbene("chkEbeneSportpark")) hs12SportparkZeichne(ctx, v.scale);
   // Studio v13 ueber der v12-Ebene: Umland & Gewerbe.
   if (hsEbene("chkEbeneUmland")) hs13UmlandZeichne(ctx, v.scale);
+  // Studio v14 ueber der v13-Ebene: Schleuse, Torhaus & Dorfhandwerk.
+  if (hsEbene("chkEbeneSchleuse")) hs14SchleuseZeichne(ctx, v.scale);
   const camX = hsPx(HS_S.kamera.x), camY = hsPy(HS_S.kamera.y);
   const richtRad = regl.winkel * Math.PI / 180;
   ctx.strokeStyle = "#ffd76b"; ctx.lineWidth = 2;
@@ -4089,6 +4296,8 @@ function hsBudgetZeige() {
       ? HS12_SPORTPARK_LISTE.reduce((s, e) => s + (+e.boxen || 0), 0) : 0);
   const v13Boxen = hsEbene("chkEbeneUmland")
       ? HS13_UMLAND_LISTE.reduce((s, e) => s + (+e.boxen || 0), 0) : 0;
+  const v14Boxen = hsEbene("chkEbeneSchleuse")
+      ? HS14_SCHLEUSE_LISTE.reduce((s, e) => s + (+e.boxen || 0), 0) : 0;
   const zeile = (klasse, label, farbe) =>
     '<div class="hesepe-budget-zeile"><span><span class="hs-punkt" style="background:'
     + farbe + '"></span>' + label + '</span><b>' + zahl(b[klasse].geb)
@@ -4107,6 +4316,8 @@ function hsBudgetZeige() {
     + zahl(v12Boxen) + " Boxen</b></div>"
     + '<div class="hesepe-budget-zeile"><span>Studio-v13-Layer Umland &amp; Gewerbe (Boxen aktiv)</span><b>'
     + zahl(v13Boxen) + " Boxen</b></div>"
+    + '<div class="hesepe-budget-zeile"><span>Studio-v14-Layer Schleuse, Torhaus &amp; Dorfhandwerk (P29-P33) (Boxen aktiv)</span><b>'
+    + zahl(v14Boxen) + " Boxen</b></div>"
     + '<p style="margin:8px 0 0"><span class="' + stufeKlasse + '">'
     + stufeText + "</span></p>";
 }
@@ -4260,6 +4471,13 @@ function hsInspektorFuellen() {
   }
   if (hs13ArtOk(sel.art)) {
     add("Art", (el.typ || sel.art) + " (Studio v13)");
+    if (el.beschreibung) add("Beschreibung", el.beschreibung);
+    add("Box-Budget", zahl(el.boxen || 0) + " Boxen (aktiver Layer)");
+    add("Abstand vom LAB (0, 0)",
+      zahl(Math.round(hsPoiDist(el) * 10) / 10) + " m");
+  }
+  if (hs14ArtOk(sel.art)) {
+    add("Art", (el.typ || sel.art) + " (Studio v14)");
     if (el.beschreibung) add("Beschreibung", el.beschreibung);
     add("Box-Budget", zahl(el.boxen || 0) + " Boxen (aktiver Layer)");
     add("Abstand vom LAB (0, 0)",
@@ -4459,6 +4677,17 @@ function hsTrefferAn(w, bild) {
       }
     }
   }
+  // Studio v14: Schleuse, Torhaus & Dorfhandwerk (P29-P33).
+  if (bild && hsEbene("chkEbeneSchleuse")) {
+    for (const el of HS14_SCHLEUSE_LISTE) {
+      const r = el.typ === "torhaus" || el.typ === "schleuse"
+        || el.typ === "oberlichter" || el.typ === "hallenarchitektur" ? 20
+        : (el.typ === "holzbruecke" ? 16 : 14);
+      if (Math.hypot(bild.x - hsPx(el.x), bild.y - hsPy(el.y)) <= r) {
+        return { art: el.typ, el: el };
+      }
+    }
+  }
   if (bild && Array.isArray(d.namedPois)) {
     for (const p of d.namedPois) {
       if (!hsPoiSichtbar(p)) continue;
@@ -4612,7 +4841,11 @@ if (hsCanvasEl) {
         if (!hs13Hover(t.el)) hsZeichne();
         hsTooltipInfo(p, hs13TooltipHtml(t.el), t.el);
         HS_S.hover13 = t.el;
-      } else if (HS_S.poiHover || HS_S.hover9 || HS_S.hover10 || HS_S.hover11 || HS_S.hover12 || HS_S.hover13) {
+      } else if (t && hs14ArtOk(t.art)) {
+        if (!hs14Hover(t.el)) hsZeichne();
+        hsTooltipInfo(p, hs14TooltipHtml(t.el), t.el);
+        HS_S.hover14 = t.el;
+      } else if (HS_S.poiHover || HS_S.hover9 || HS_S.hover10 || HS_S.hover11 || HS_S.hover12 || HS_S.hover13 || HS_S.hover14) {
         hsTooltipVerstecke(); hsZeichne();
       }
       return;
@@ -4641,7 +4874,7 @@ if (hsCanvasEl) {
   });
   hsCanvasEl.addEventListener("pointercancel", () => { HS_S.drag = null; });
   hsCanvasEl.addEventListener("pointerleave", () => {
-    if (HS_S.poiHover || HS_S.hover9 || HS_S.hover10 || HS_S.hover11 || HS_S.hover12 || HS_S.hover13) { hsTooltipVerstecke(); hsZeichne(); }
+    if (HS_S.poiHover || HS_S.hover9 || HS_S.hover10 || HS_S.hover11 || HS_S.hover12 || HS_S.hover13 || HS_S.hover14) { hsTooltipVerstecke(); hsZeichne(); }
   });
   hsCanvasEl.addEventListener("wheel", (ev) => {
     ev.preventDefault();
@@ -4671,7 +4904,7 @@ if (btnHzReload) btnHzReload.addEventListener("click", () => { stLadeHesepe(); }
   "chkEbeneEntdeckung", "chkEbeneRural", "chkEbeneLampen",
   "chkEbeneBushaeuschen", "chkEbeneLeitplanken",
   "chkEbeneBahnuebergang", "chkEbeneDorfleben",
-  "chkEbeneSportpark", "chkEbeneUmland"].forEach((id) => {
+  "chkEbeneSportpark", "chkEbeneUmland", "chkEbeneSchleuse"].forEach((id) => {
   const el = $(id); if (!el) return;
   el.addEventListener("change", () => hsZeichne());
 });

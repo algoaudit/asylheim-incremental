@@ -9983,6 +9983,2880 @@ export function updateCanalLockP30(p30, hour) {
   return { kanzelGlass, lanternHeads, kanzelIntensity, lanternIntensity };
 }
 
+/* ---- Grafik-Pfeiler 31 (Web): Hochfassaden-Details zu den neuen
+   1:1-Wandhoehen (LAB-Halle 6,0 m, Laeden 5,6 m, Bank,
+   Schule und Wohnhaeuser 7,4 m; Tueren 2,55 m). Als EINE Gruppe
+   `hesepe-upper-facades-p31` (userData.isDynamicEffect = true,
+   0 neue PointLights, statisches Welt-Mesh-Budget unveraendert
+   353 / 27 / 3985): (1) LAB-Oberlicht-Fensterband bei y = 4,2..5,1 m
+   an den 6,0-m-Hallenwaenden (dunkle Rahmen + geteilte Scheiben,
+   tags emissiveIntensity 0,25, abends/nachts warm 1,9), (2) 2.-OG-
+   Holzfensterlaeden und Sandstein-Stockwerk-Gesimse bei y = 3,55 m
+   an Bank, Schule und zentralen Wohnhaeusern, (3) genau 4 hoch
+   gelegene Dorf-Balkone/Dachgauben bei y = 3,7..7,4 m (100 % frei
+   von Tueren und Fahrbahnen), (4) Fallrohre an den Fassadenecken
+   und (5) warm leuchtende Hausnummern-Leuchten (tags 0,2, nachts
+   2,1) ueber den 2,55-m-Ladentueren. Alle Teile exakt auf
+   heightAt(x, z) (Standard: groundHeightAt). ---- */
+export const UPPER_FACADES_P31_CFG = {
+  clerestoryY0: 4.2, clerestoryY1: 5.1, clerestoryCenterY: 4.65,
+  clerestoryW: 1.7, clerestoryH: 0.9,
+  bandDayIntensity: 0.25, bandNightIntensity: 1.9,
+  bandColor: 0x33444e, bandEmissive: 0xffc98a, frameColor: 0x23282c,
+  corniceY: 3.55, corniceH: 0.16, corniceDepth: 0.3, sandstoneColor: 0xc9b995,
+  shutterW: 0.46, shutterH: 1.2, shutterColor: 0x6e5133, shutterSlatColor: 0x5d4430,
+  balconyFloorY: 3.7, balconyW: 2.4, balconyD: 1.0, balconyRailH: 1.0,
+  dormerBaseY: 6.0, dormerBodyY: 6.5, dormerW: 1.25, dormerH: 1.0, dormerD: 1.0,
+  dormerCapY: 7.18, dormerTopY: 7.4, dormerWallColor: 0xe0d3b8, dormerRoofColor: 0x6b4a3a,
+  downpipeTopY: 7.3, downpipeBottomY: 0.35, downpipeR: 0.055, downpipeColor: 0x3c4147,
+  numberLightY: 3.15, numberDoorTopY: 2.85,
+  numberDayIntensity: 0.2, numberNightIntensity: 2.1,
+  numberColor: 0x20262c, numberEmissive: 0xffd9a0
+};
+export const UPPER_FACADES_P31_LAYOUT = {
+  clerestory: [
+    { id: 'sued-1', wall: 'sued', x: -11, z: 8.39, ry: 0 },
+    { id: 'sued-2', wall: 'sued', x: -5.5, z: 8.39, ry: 0 },
+    { id: 'sued-3', wall: 'sued', x: 5.5, z: 8.39, ry: 0 },
+    { id: 'sued-4', wall: 'sued', x: 11, z: 8.39, ry: 0 },
+    { id: 'nord-1', wall: 'nord', x: -11, z: -8.39, ry: Math.PI },
+    { id: 'nord-2', wall: 'nord', x: -5.5, z: -8.39, ry: Math.PI },
+    { id: 'nord-3', wall: 'nord', x: 0, z: -8.39, ry: Math.PI },
+    { id: 'nord-4', wall: 'nord', x: 5.5, z: -8.39, ry: Math.PI },
+    { id: 'nord-5', wall: 'nord', x: 11, z: -8.39, ry: Math.PI },
+    { id: 'west-1', wall: 'west', x: -14.39, z: -5, ry: -Math.PI / 2 },
+    { id: 'west-2', wall: 'west', x: -14.39, z: 0, ry: -Math.PI / 2 },
+    { id: 'west-3', wall: 'west', x: -14.39, z: 5, ry: -Math.PI / 2 },
+    { id: 'ost-1', wall: 'ost', x: 14.39, z: -5, ry: Math.PI / 2 },
+    { id: 'ost-2', wall: 'ost', x: 14.39, z: 0, ry: Math.PI / 2 },
+    { id: 'ost-3', wall: 'ost', x: 14.39, z: 5, ry: Math.PI / 2 }
+  ],
+  tallBuildings: [
+    { id: 'bank', label: 'Sparkasse Hesepe', x: -19, z: 40, w: 12, d: 7, front: 'nord', wallH: 7.4, shutterXs: [-22.84, -14.92], shutterY: 5.7 },
+    { id: 'schule', label: 'Grundschule Hesepe', x: -47, z: 22.5, w: 11, d: 8, front: 'sued', wallH: 7.6, shutterXs: [-50.52, -43.26], shutterY: 5.9 },
+    { id: 'haus1', label: 'Wohnhaus Westrampe', x: -30, z: 39.5, w: 8, d: 6, front: 'nord', wallH: 7.4, shutterXs: [-32.56, -27.28], shutterY: 5.7 },
+    { id: 'haus3', label: 'Wohnhaus Dorfmitte Nord', x: 4, z: 49, w: 8, d: 6, front: 'nord', wallH: 7.4, shutterXs: [1.44, 6.72], shutterY: 5.7 },
+    { id: 'haus5', label: 'Wohnhaus Suedrampe', x: -24, z: 24.5, w: 8, d: 6, front: 'sued', wallH: 7.4, shutterXs: [-26.56, -21.28], shutterY: 5.7 }
+  ],
+  balconies: [
+    { id: 'haus2', label: 'Dorfbalkon Wohnhaus Nordwest', x: -11.6, faceZ: 46, out: -1, doorX: -14.24 },
+    { id: 'haus3', label: 'Dorfbalkon Wohnhaus Dorfmitte', x: 4.4, faceZ: 46, out: -1, doorX: 1.76 }
+  ],
+  dormers: [
+    { id: 'schule', label: 'Dachgaube Grundschule', x: -47.5, faceZ: 26.5, out: 1, doorX: -43.92 },
+    { id: 'haus11', label: 'Dachgaube Wohnhaus Ost', x: 31, faceZ: 46, out: -1, doorX: 27.76 }
+  ],
+  downpipes: [
+    { id: 'bank-west', x: -24.4, z: 36.34 },
+    { id: 'bank-ost', x: -13.6, z: 36.34 },
+    { id: 'schule-west', x: -51.9, z: 26.66 },
+    { id: 'haus1-ost', x: -26.4, z: 36.34 },
+    { id: 'haus3-west', x: 0.4, z: 45.84 }
+  ],
+  numberLights: [
+    { id: 'bank', label: 'Sparkasse', x: -22.36, z: 36.42 },
+    { id: 'baumarkt', label: 'Baumarkt', x: -9.14, z: 36.42 },
+    { id: 'markt', label: 'Nahversorger', x: 4.64, z: 36.42 },
+    { id: 'tankstelle', label: 'Tankstelle', x: 22.8, z: 28.18 }
+  ]
+};
+export function upperClerestoryIntensityAt(hour) {
+  return ruralLightOnAt(hour) ? UPPER_FACADES_P31_CFG.bandNightIntensity : UPPER_FACADES_P31_CFG.bandDayIntensity;
+}
+export function upperNumberLightIntensityAt(hour) {
+  return ruralLightOnAt(hour) ? UPPER_FACADES_P31_CFG.numberNightIntensity : UPPER_FACADES_P31_CFG.numberDayIntensity;
+}
+function upperFacadeSubGroup(parent, name, userData) {
+  const g = new THREE.Group();
+  g.name = name;
+  g.userData = { isDynamicEffect: true, ...userData };
+  parent.add(g);
+  return g;
+}
+export function createUpperFacadesP31(heightAt = groundHeightAt) {
+  const hAt = typeof heightAt === 'function' ? heightAt : groundHeightAt;
+  const C = UPPER_FACADES_P31_CFG;
+  const L = UPPER_FACADES_P31_LAYOUT;
+  const root = new THREE.Group();
+  root.name = 'hesepe-upper-facades-p31';
+  root.userData.isDynamicEffect = true;
+  const frameMat = stdMat(C.frameColor, 0.5, 0.4);
+  const sandMat = stdMat(C.sandstoneColor, 0.85, 0);
+  const shutterMat = stdMat(C.shutterColor, 0.8, 0);
+  const slatMat = stdMat(C.shutterSlatColor, 0.85, 0);
+  const steelMat = stdMat(0x2e3236, 0.45, 0.6);
+  const pipeMat = stdMat(C.downpipeColor, 0.45, 0.65);
+  const dormerWallMat = stdMat(C.dormerWallColor, 0.85, 0);
+  const dormerRoofMat = stdMat(C.dormerRoofColor, 0.8, 0);
+  const bandMat = new THREE.MeshStandardMaterial({
+    color: C.bandColor, emissive: new THREE.Color(C.bandEmissive),
+    emissiveIntensity: C.bandDayIntensity, roughness: 0.35, metalness: 0.1
+  });
+  const numberMat = new THREE.MeshStandardMaterial({
+    color: C.numberColor, emissive: new THREE.Color(C.numberEmissive),
+    emissiveIntensity: C.numberDayIntensity, roughness: 0.4, metalness: 0.1
+  });
+  /* (1) LAB-Halle: Oberlicht-Fensterband an allen 6,0-m-Waenden. */
+  {
+    const gy0 = hAt(0, 0);
+    const g = upperFacadeSubGroup(root, 'upper-facades-p31-lab', {
+      isUpperFacadesP31Group: true, kind: 'labHall', id: 'lab',
+      label: 'LAB-Haupthalle', x: 0, z: 0, groundY: gy0
+    });
+    for (const u of L.clerestory) {
+      const gy = hAt(u.x, u.z);
+      const ug = upperFacadeSubGroup(g, `upper-facades-p31-clerestory-${u.id}`, {
+        isUpperFacadeClerestory: true, kind: 'clerestory', id: u.id, wall: u.wall,
+        x: u.x, z: u.z, ry: u.ry, groundY: gy,
+        bandBottomY: gy + C.clerestoryY0, bandTopY: gy + C.clerestoryY1
+      });
+      ug.position.set(u.x, gy, u.z);
+      ug.rotation.y = u.ry;
+      boxMesh(ug, C.clerestoryW, C.clerestoryH, 0.12, frameMat, 0, C.clerestoryCenterY, 0.06)
+        .name = `upper-facades-p31-clerestory-${u.id}-frame`;
+      const pane = boxMesh(ug, C.clerestoryW - 0.18, C.clerestoryH - 0.18, 0.05, bandMat, 0, C.clerestoryCenterY, 0.14);
+      pane.name = `upper-facades-p31-clerestory-${u.id}-pane`;
+      pane.castShadow = false;
+      pane.userData = { isDynamicEffect: true, isUpperFacadeBandPanel: true, kind: 'bandPanel', id: u.id };
+      for (const mx of [-0.38, 0.38]) {
+        boxMesh(ug, 0.07, C.clerestoryH - 0.18, 0.03, frameMat, mx, C.clerestoryCenterY, 0.17)
+          .name = `upper-facades-p31-clerestory-${u.id}-mullion`;
+      }
+      boxMesh(ug, C.clerestoryW + 0.1, 0.09, 0.2, frameMat, 0, C.clerestoryY0 - 0.04, 0.1)
+        .name = `upper-facades-p31-clerestory-${u.id}-sill`;
+    }
+  }
+  /* (2) Ortskern: Stockwerk-Gesimse + 2.-OG-Holzfensterlaeden. */
+  {
+    const g0 = L.tallBuildings[0];
+    const g = upperFacadeSubGroup(root, 'upper-facades-p31-ortskern', {
+      isUpperFacadesP31Group: true, kind: 'ortskern', id: 'ortskern',
+      label: 'Ortskern-Hochfassaden', x: g0.x, z: g0.z, groundY: hAt(g0.x, g0.z)
+    });
+    for (const b of L.tallBuildings) {
+      const out = b.front === 'sued' ? 1 : -1;
+      const faceZ = b.z + out * b.d / 2;
+      const gy = hAt(b.x, faceZ);
+      const bg = upperFacadeSubGroup(g, `upper-facades-p31-building-${b.id}`, {
+        isUpperFacadeTallBuilding: true, kind: 'tallBuilding', id: b.id, label: b.label,
+        x: b.x, z: faceZ, ry: out > 0 ? 0 : Math.PI, groundY: gy,
+        corniceY: gy + C.corniceY, shutterY: gy + b.shutterY, wallH: b.wallH,
+        footprintR: Math.max(b.w, b.d) / 2
+      });
+      bg.position.set(b.x, gy, faceZ);
+      bg.rotation.y = out > 0 ? 0 : Math.PI;
+      const cornice = boxMesh(bg, b.w, C.corniceH, C.corniceDepth, sandMat, 0, C.corniceY, C.corniceDepth / 2);
+      cornice.name = `upper-facades-p31-cornice-${b.id}`;
+      cornice.userData = { isDynamicEffect: true, isUpperFacadeCornice: true, kind: 'cornice', id: b.id };
+      boxMesh(bg, b.w, 0.07, C.corniceDepth + 0.1, sandMat, 0, C.corniceY - C.corniceH / 2 - 0.035, C.corniceDepth / 2 + 0.03)
+        .name = `upper-facades-p31-cornice-${b.id}-step`;
+      for (const wx of b.shutterXs) {
+        const dx = wx - b.x;
+        for (const side of [-1, 1]) {
+          const leafX = dx + side * 0.735;
+          const leaf = boxMesh(bg, C.shutterW, C.shutterH, 0.06, shutterMat, leafX, b.shutterY, 0.1);
+          leaf.name = `upper-facades-p31-shutter-${b.id}`;
+          leaf.userData = { isDynamicEffect: true, isUpperFacadeShutter: true, kind: 'shutter', id: b.id };
+          for (const sy of [-0.35, 0, 0.35]) {
+            boxMesh(bg, C.shutterW - 0.08, 0.07, 0.02, slatMat, leafX, b.shutterY + sy, 0.14)
+              .name = `upper-facades-p31-shutter-${b.id}-slat`;
+          }
+        }
+      }
+    }
+  }
+  /* (3) Genau 4 hohe Dorf-Balkone / Dachgauben (frei von Tueren). */
+  {
+    const g = upperFacadeSubGroup(root, 'upper-facades-p31-balkone-gauben', {
+      isUpperFacadesP31Group: true, kind: 'balconiesDormers', id: 'balkone-gauben',
+      label: 'Dorf-Balkone und Dachgauben', x: L.balconies[0].x, z: L.balconies[0].faceZ,
+      groundY: hAt(L.balconies[0].x, L.balconies[0].faceZ)
+    });
+    for (const b of L.balconies) {
+      const gy = hAt(b.x, b.faceZ);
+      const bg = upperFacadeSubGroup(g, `upper-facades-p31-balcony-${b.id}`, {
+        isUpperFacadeBalcony: true, kind: 'balcony', id: b.id, label: b.label,
+        x: b.x, z: b.faceZ, ry: b.out > 0 ? 0 : Math.PI, groundY: gy,
+        floorY: gy + C.balconyFloorY, doorX: b.doorX, footprintR: C.balconyW / 2 + 0.3
+      });
+      bg.position.set(b.x, gy, b.faceZ);
+      bg.rotation.y = b.out > 0 ? 0 : Math.PI;
+      const floor = boxMesh(bg, C.balconyW, 0.12, C.balconyD, steelMat, 0, C.balconyFloorY, C.balconyD / 2 + 0.02);
+      floor.name = `upper-facades-p31-balcony-${b.id}-floor`;
+      floor.userData = { isDynamicEffect: true, isUpperFacadeBalconyFloor: true, kind: 'balconyFloor', id: b.id };
+      for (const cx of [-C.balconyW / 3, C.balconyW / 3]) {
+        boxMesh(bg, 0.14, 0.5, 0.6, steelMat, cx, C.balconyFloorY - 0.31, 0.3)
+          .name = `upper-facades-p31-balcony-${b.id}-corbel`;
+      }
+      const railY = C.balconyFloorY + C.balconyRailH;
+      boxMesh(bg, C.balconyW, 0.07, 0.06, steelMat, 0, railY, C.balconyD + 0.02)
+        .name = `upper-facades-p31-balcony-${b.id}-rail-front`;
+      for (let pi = 0; pi < 5; pi++) {
+        boxMesh(bg, 0.05, C.balconyRailH, 0.05, steelMat, -C.balconyW / 2 + pi * (C.balconyW / 4), C.balconyFloorY + C.balconyRailH / 2, C.balconyD + 0.02)
+          .name = `upper-facades-p31-balcony-${b.id}-rail-post`;
+      }
+      for (const sx of [-1, 1]) {
+        boxMesh(bg, 0.06, 0.07, C.balconyD, steelMat, sx * C.balconyW / 2, railY, C.balconyD / 2 + 0.02)
+          .name = `upper-facades-p31-balcony-${b.id}-rail-side`;
+        boxMesh(bg, 0.05, C.balconyRailH, 0.05, steelMat, sx * C.balconyW / 2, C.balconyFloorY + C.balconyRailH / 2, C.balconyD + 0.02)
+          .name = `upper-facades-p31-balcony-${b.id}-rail-side-post`;
+      }
+    }
+    for (const dm of L.dormers) {
+      const gy = hAt(dm.x, dm.faceZ);
+      const dg = upperFacadeSubGroup(g, `upper-facades-p31-dormer-${dm.id}`, {
+        isUpperFacadeDormer: true, kind: 'dormer', id: dm.id, label: dm.label,
+        x: dm.x, z: dm.faceZ, ry: dm.out > 0 ? 0 : Math.PI, groundY: gy,
+        baseY: gy + C.dormerBaseY, topY: gy + C.dormerTopY, doorX: dm.doorX,
+        footprintR: C.dormerW / 2 + 0.3
+      });
+      dg.position.set(dm.x, gy, dm.faceZ);
+      dg.rotation.y = dm.out > 0 ? 0 : Math.PI;
+      boxMesh(dg, C.dormerW, C.dormerH, C.dormerD, dormerWallMat, 0, C.dormerBodyY, C.dormerD / 2)
+        .name = `upper-facades-p31-dormer-${dm.id}-body`;
+      boxMesh(dg, 0.74, 0.74, 0.06, frameMat, 0, C.dormerBodyY, C.dormerD + 0.02)
+        .name = `upper-facades-p31-dormer-${dm.id}-frame`;
+      const pane = boxMesh(dg, 0.62, 0.62, 0.05, bandMat, 0, C.dormerBodyY, C.dormerD + 0.06);
+      pane.name = `upper-facades-p31-dormer-${dm.id}-pane`;
+      pane.castShadow = false;
+      pane.userData = { isDynamicEffect: true, isUpperFacadeBandPanel: true, kind: 'bandPanel', id: `dormer-${dm.id}` };
+      const cap = new THREE.Mesh(new THREE.ConeGeometry(0.95, 0.45, 4), dormerRoofMat);
+      cap.name = `upper-facades-p31-dormer-${dm.id}-cap`;
+      cap.position.set(0, C.dormerCapY, C.dormerD / 2);
+      cap.rotation.y = Math.PI / 4;
+      cap.scale.set(1.05, 1, 0.85);
+      cap.castShadow = true;
+      cap.receiveShadow = true;
+      dg.add(cap);
+      boxMesh(dg, C.dormerW + 0.16, 0.08, C.dormerD + 0.16, frameMat, 0, C.dormerBaseY - 0.02, C.dormerD / 2)
+        .name = `upper-facades-p31-dormer-${dm.id}-sill`;
+    }
+  }
+  /* (4) Fallrohre von der Traufe bis kurz ueber den Boden. */
+  {
+    const p0 = L.downpipes[0];
+    const g = upperFacadeSubGroup(root, 'upper-facades-p31-fallrohre', {
+      isUpperFacadesP31Group: true, kind: 'downpipes', id: 'fallrohre',
+      label: 'Fallrohre', x: p0.x, z: p0.z, groundY: hAt(p0.x, p0.z)
+    });
+    const pipeLen = C.downpipeTopY - C.downpipeBottomY;
+    for (const p of L.downpipes) {
+      const gy = hAt(p.x, p.z);
+      const pg = upperFacadeSubGroup(g, `upper-facades-p31-downpipe-${p.id}`, {
+        isUpperFacadeDownpipe: true, kind: 'downpipe', id: p.id,
+        x: p.x, z: p.z, groundY: gy,
+        topY: gy + C.downpipeTopY, bottomY: gy + C.downpipeBottomY
+      });
+      pg.position.set(p.x, gy, p.z);
+      const pipe = new THREE.Mesh(new THREE.CylinderGeometry(C.downpipeR, C.downpipeR, pipeLen, 8), pipeMat);
+      pipe.name = `upper-facades-p31-downpipe-${p.id}-pipe`;
+      pipe.position.y = C.downpipeBottomY + pipeLen / 2;
+      pipe.castShadow = true;
+      pipe.receiveShadow = true;
+      pipe.userData = { isDynamicEffect: true, isUpperFacadeDownpipeMesh: true, kind: 'downpipeMesh', id: p.id };
+      pg.add(pipe);
+      boxMesh(pg, 0.16, 0.12, 0.3, pipeMat, 0, C.downpipeTopY + 0.04, -0.08)
+        .name = `upper-facades-p31-downpipe-${p.id}-shoe`;
+      boxMesh(pg, 0.14, 0.18, 0.14, pipeMat, 0, C.downpipeBottomY + 0.02, 0.1)
+        .name = `upper-facades-p31-downpipe-${p.id}-foot`;
+    }
+  }
+  /* (5) Hausnummern-Leuchten ueber den 2,55-m-Ladentueren. */
+  {
+    const n0 = L.numberLights[0];
+    const g = upperFacadeSubGroup(root, 'upper-facades-p31-hausnummern', {
+      isUpperFacadesP31Group: true, kind: 'numberLights', id: 'hausnummern',
+      label: 'Hausnummern-Leuchten', x: n0.x, z: n0.z, groundY: hAt(n0.x, n0.z)
+    });
+    for (const n of L.numberLights) {
+      const gy = hAt(n.x, n.z);
+      const out = n.z > 30 ? -1 : 1;
+      const ng = upperFacadeSubGroup(g, `upper-facades-p31-numberlight-${n.id}`, {
+        isUpperFacadeNumberLight: true, kind: 'numberLight', id: n.id, label: n.label,
+        x: n.x, z: n.z, ry: out > 0 ? 0 : Math.PI, groundY: gy,
+        lightY: gy + C.numberLightY, doorTopY: gy + C.numberDoorTopY
+      });
+      ng.position.set(n.x, gy, n.z);
+      ng.rotation.y = out > 0 ? 0 : Math.PI;
+      boxMesh(ng, 0.36, 0.24, 0.1, frameMat, 0, C.numberLightY, 0.05)
+        .name = `upper-facades-p31-numberlight-${n.id}-housing`;
+      const plate = boxMesh(ng, 0.27, 0.16, 0.04, numberMat, 0, C.numberLightY, 0.12);
+      plate.name = `upper-facades-p31-numberlight-${n.id}-plate`;
+      plate.castShadow = false;
+      plate.userData = { isDynamicEffect: true, isUpperFacadeNumberPanel: true, kind: 'numberPanel', id: n.id };
+      boxMesh(ng, 0.1, 0.14, 0.16, frameMat, 0, C.numberLightY + 0.19, 0.02)
+        .name = `upper-facades-p31-numberlight-${n.id}-bracket`;
+    }
+  }
+  const shutterWindowCount = L.tallBuildings.reduce((n, b) => n + b.shutterXs.length, 0);
+  root.userData.groupCount = root.children.length;
+  root.userData.clerestoryCount = L.clerestory.length;
+  root.userData.corniceCount = L.tallBuildings.length;
+  root.userData.shutterWindowCount = shutterWindowCount;
+  root.userData.shutterCount = shutterWindowCount * 2;
+  root.userData.balconyCount = L.balconies.length;
+  root.userData.dormerCount = L.dormers.length;
+  root.userData.downpipeCount = L.downpipes.length;
+  root.userData.numberLightCount = L.numberLights.length;
+  root.userData.bandMaterials = [bandMat];
+  root.userData.bandMaterial = bandMat;
+  root.userData.numberMaterials = [numberMat];
+  root.userData.numberMaterial = numberMat;
+  return root;
+}
+/* Schaltet LAB-Oberlicht- und Gauben-Scheiben (tags 0,25, abends/
+   nachts warm 1,9) sowie Hausnummern-Leuchten (tags 0,2, nachts 2,1)
+   eines P31-Baums (Gruppe, Array oder Teilbaum) ueber
+   ruralLightOnAt um. Rueckgabe: Anzahl umgeschalteter Blenden. */
+export function updateUpperFacadesP31(p31, hour) {
+  const bandIntensity = upperClerestoryIntensityAt(hour);
+  const numberIntensity = upperNumberLightIntensityAt(hour);
+  let updated = 0;
+  const apply = (o) => {
+    if (!o || !o.material || !('emissiveIntensity' in o.material)) return;
+    if (o.userData && o.userData.isUpperFacadeBandPanel) {
+      o.material.emissiveIntensity = bandIntensity;
+      updated++;
+    } else if (o.userData && o.userData.isUpperFacadeNumberPanel) {
+      o.material.emissiveIntensity = numberIntensity;
+      updated++;
+    }
+  };
+  if (Array.isArray(p31)) {
+    for (const h of p31) if (h && typeof h.traverse === 'function') h.traverse(apply);
+  } else if (p31 && typeof p31.traverse === 'function') {
+    p31.traverse(apply);
+  }
+  return updated;
+}
+
+/* Hallen-Architektur (Pfeiler 32): architektonische Veredelung der
+   neuen 1:1-LAB-Halle (P0-Skalierung aus main.js: Aussenwaende und
+   Decke 6,0 m ab FLOOR_Y = 0,12, Innen-Trennwaende 3,1 m mit
+   2,55-m-Tueroeffnungen von 1,15 m Breite). Innenmasse der Halle:
+   x = -13,975..13,975 (Waende bei +-14,15, 0,35 dick), z =
+   -7,975..7,975 (Nordwand bei -8,15, Suedwand bei 8,15 mit 3,4 m
+   breitem, 3,6 m hohem Eingangstor um x = 0). Three.js: Y ist hoch,
+   Z ist Nord/Sued (minus = Nord). Die Gruppe traegt
+   isDynamicEffect (0 Veraenderung am statischen Mesh-Budget) und
+   0 neue PointLights: Notleuchten/Indikatoren sind nur emissive
+   Meshes, die updateHallArchP32 ueber die Stunde schaltet. Alle
+   Teile stehen an den Waenden, ueber Kopf oder in Tuerlaibungen:
+   keine Blockade von Tueren, Eingangstor-Achse, Stationen (Anmeldung
+   -8/4,5, Betten -8/-3,2, Kueche 8/-3,0, Duschen 9,7/-0,5, Beratung
+   9/3,1, Polizei -11/3,7, Werkstatt 0/-4,5, Eingang 0/6,1) oder
+   bestehendem Mobiliar (Betten NW, Kuechenzeile, Duschecken Ost,
+   Sofas suedlich, Werkstattregal Nordmitte, Privathaus-Ecke SO). */
+export const HALL_ARCH_P32_CFG = {
+  floorY: 0.12, hallH: 6.0, innerWallH: 3.1, doorH: 2.55, doorW: 1.15,
+  hallInnerX: 13.975, hallNorthZ: -7.975, hallSouthZ: 7.975,
+  pilasterH: 5.75, pilasterW: 0.55, pilasterD: 0.30, pilasterCount: 8,
+  galleryY0: 3.20, galleryY1: 3.40, galleryX0: -13.40, galleryX1: -3.23,
+  galleryZ0: -7.975, galleryZ1: -5.775, galleryDepth: 2.20,
+  supportSize: 0.18, supportCount: 4,
+  railingTopY: 4.40, railingMidY: 3.90, railingPostSize: 0.06,
+  ladderX0: -4.15, ladderX1: -3.75, ladderZ: -5.52, ladderTopY: 4.40,
+  lockerH: 2.05, lockerW: 0.90, lockerD: 0.45, lockerCount: 2,
+  rackH: 2.20, rackW: 2.40, rackD: 0.50,
+  counterH: 1.10, counterW: 2.40, counterD: 0.70,
+  glowDayIntensity: 0.35, glowNightIntensity: 1.60, glowIndoorsIntensity: 1.10,
+  pilasterColor: 0xbfae94, pilasterTrimColor: 0x8a7a5c,
+  slabColor: 0x9a9484, steelColor: 0x2e3236,
+  woodFrameColor: 0x7a5230, woodDarkColor: 0x5c3d24,
+  lockerColor: 0x3f5a68, lockerDoorColor: 0x4a6a7a,
+  rackWoodColor: 0x8a6a3d, boxColor: 0xa87f4f,
+  counterColor: 0x5c4a33, counterTopColor: 0xd8cdb4,
+  glowColor: 0xffc46b
+};
+export const HALL_ARCH_P32_LAYOUT = {
+  /* 4 Nord- + 2 West- + 2 Ost-Pilaster, direkt an der Innenwand.
+     Die Nord-x-Werte meiden die Wand-Schilder (LAB -14,25..-7,75,
+     SYN 6,25..12,75 bei z = -7,85) und das Werkstattregal (0/-6,3). */
+  pilasters: [
+    { id: 'nord-1', wall: 'north', x: -5.0, z: -7.825, ry: 0 },
+    { id: 'nord-2', wall: 'north', x: 0.5, z: -7.825, ry: 0 },
+    { id: 'nord-3', wall: 'north', x: 5.5, z: -7.825, ry: 0 },
+    { id: 'nord-4', wall: 'north', x: 13.2, z: -7.825, ry: 0 },
+    { id: 'west-1', wall: 'west', x: -13.825, z: -3.0, ry: Math.PI / 2 },
+    { id: 'west-2', wall: 'west', x: -13.825, z: 2.0, ry: Math.PI / 2 },
+    { id: 'ost-1', wall: 'east', x: 13.825, z: -3.0, ry: -Math.PI / 2 },
+    { id: 'ost-2', wall: 'east', x: 13.825, z: 3.0, ry: -Math.PI / 2 }
+  ],
+  /* Nord-Empore ueber der Betten-Reihe NW: Platte 3,20..3,40 (volle
+     Kopffreiheit darunter), Stuetzen in den Luecken zwischen den
+     Betten (Slots x -11,5/-9/-6,5/-4 bei z -5,8), Steigleiter an
+     der Stirnseite mit Luecke im Gelaender (x -4,45..-3,45). Die
+     Platte endet westlich der Trennwand x = -3,1 (Ostface -3,225). */
+  gallery: {
+    id: 'nord-empore',
+    supports: [
+      { id: 'stuetze-1', x: -12.6, z: -5.95 },
+      { id: 'stuetze-2', x: -10.25, z: -5.95 },
+      { id: 'stuetze-3', x: -7.75, z: -5.95 },
+      { id: 'stuetze-4', x: -5.25, z: -5.95 }
+    ]
+  },
+  /* Echte Holz-Tuerrahmen in den 4 Trennwand-Oeffnungen:
+     partitionWall(11, .25, -8,6, -0,8, true, 1,5)  -> Mitte (-7,1,-0,8)
+     partitionWall(7,  .25, -3,1, -4,4, false, 1,5) -> Mitte (-3,1,-2,9)
+     partitionWall(7,  .25,  5,2, -4,4, false, -1,2)-> Mitte ( 5,2,-5,6)
+     partitionWall(9,  .25,  9,5,  1,2, true, -1,5) -> Mitte ( 8,0, 1,2) */
+  doorFrames: [
+    { id: 'schlaftuer', x: -7.1, z: -0.8, alongX: true },
+    { id: 'bad-durchgang', x: -3.1, z: -2.9, alongX: false },
+    { id: 'kuechen-durchgang', x: 5.2, z: -5.6, alongX: false },
+    { id: 'buero-durchgang', x: 8.0, z: 1.2, alongX: true }
+  ],
+  /* Hohe Einrichtung an der Wand, ausserhalb aller Laufwege:
+     Spinde SW an der Westwand (Polizei-Schreibtisch -11/5,3 frei),
+     Lagerregal NO an der Ostwand (Kuechenzeile und Duschboxen frei),
+     Empfangs-Tresen an der Suedwand westlich der Eingangstor-Achse
+     (Sofas bei z 6,3 und Eingangsspot 0/6,1 frei). */
+  lockers: [
+    { id: 'spind-1', x: -13.72, z: 5.2, ry: Math.PI / 2 },
+    { id: 'spind-2', x: -13.72, z: 6.2, ry: Math.PI / 2 }
+  ],
+  rack: { id: 'lagerregal', x: 13.72, z: -6.4, ry: -Math.PI / 2 },
+  counter: { id: 'empfangstresen', x: -4.6, z: 7.35, ry: 0 }
+};
+export function hallArchP32GlowIntensityAt(hour, indoors) {
+  const C = HALL_ARCH_P32_CFG;
+  if (indoors) return C.glowIndoorsIntensity;
+  return ruralLightOnAt(hour) ? C.glowNightIntensity : C.glowDayIntensity;
+}
+function hallArchSubGroup(parent, name, userData) {
+  const g = new THREE.Group();
+  g.name = name;
+  g.userData = { isDynamicEffect: true, ...userData };
+  parent.add(g);
+  return g;
+}
+export function createHallArchP32(heightAt = groundHeightAt) {
+  const hAt = typeof heightAt === 'function' ? heightAt : groundHeightAt;
+  const C = HALL_ARCH_P32_CFG;
+  const L = HALL_ARCH_P32_LAYOUT;
+  const floorAt = (x, z) => hAt(x, z) + C.floorY;
+  const root = new THREE.Group();
+  root.name = 'hesepe-hall-arch-p32';
+  root.userData.isDynamicEffect = true;
+  const pilasterMat = stdMat(C.pilasterColor, 0.9, 0);
+  const trimMat = stdMat(C.pilasterTrimColor, 0.85, 0);
+  const slabMat = stdMat(C.slabColor, 0.95, 0);
+  const steelMat = stdMat(C.steelColor, 0.45, 0.6);
+  const woodMat = stdMat(C.woodFrameColor, 0.8, 0);
+  const woodDarkMat = stdMat(C.woodDarkColor, 0.85, 0);
+  const lockerMat = stdMat(C.lockerColor, 0.5, 0.4);
+  const lockerDoorMat = stdMat(C.lockerDoorColor, 0.45, 0.4);
+  const rackWoodMat = stdMat(C.rackWoodColor, 0.85, 0);
+  const storageBoxMat = stdMat(C.boxColor, 0.95, 0);
+  const counterMat = stdMat(C.counterColor, 0.8, 0);
+  const counterTopMat = stdMat(C.counterTopColor, 0.6, 0);
+  const darkMat = stdMat(0x23272b, 0.6, 0.3);
+  const glowMat = new THREE.MeshStandardMaterial({
+    color: 0x2b2118, emissive: new THREE.Color(C.glowColor),
+    emissiveIntensity: C.glowDayIntensity, roughness: 0.4, metalness: 0
+  });
+  let glowCount = 0;
+  const glowBox = (parent, w, h, d, x, y, z, name) => {
+    const m = boxMesh(parent, w, h, d, glowMat, x, y, z);
+    m.name = name;
+    m.castShadow = false;
+    m.userData = { isHallArchP32Glow: true, kind: 'glow', id: name };
+    glowCount++;
+    return m;
+  };
+  /* (1) 8 Wandpilaster 5,75 m: Schaft + Sockel + Kapitell-Band +
+     kleiner emissive Indikator auf der Hallen-Seite. */
+  const pilastersG = hallArchSubGroup(root, 'hall-arch-p32-pilasters', {
+    isHallArchP32Pilasters: true, kind: 'pilasters', id: 'pilasters',
+    count: L.pilasters.length
+  });
+  for (const def of L.pilasters) {
+    const fy = floorAt(def.x, def.z);
+    const pg = hallArchSubGroup(pilastersG, `hall-arch-p32-pilaster-${def.id}`, {
+      isHallArchP32Pilaster: true, kind: 'pilaster', id: def.id, wall: def.wall,
+      x: def.x, z: def.z, ry: def.ry, groundY: fy, topY: fy + C.pilasterH
+    });
+    pg.position.set(def.x, fy, def.z);
+    pg.rotation.y = def.ry;
+    boxMesh(pg, C.pilasterW + 0.10, 0.25, C.pilasterD + 0.08, trimMat, 0, 0.125, 0)
+      .name = 'hall-arch-p32-pilaster-plinth';
+    boxMesh(pg, C.pilasterW, C.pilasterH, C.pilasterD, pilasterMat, 0, C.pilasterH / 2, 0)
+      .name = 'hall-arch-p32-pilaster-shaft';
+    boxMesh(pg, C.pilasterW + 0.10, 0.18, C.pilasterD + 0.08, trimMat, 0, C.pilasterH - 0.09, 0)
+      .name = 'hall-arch-p32-pilaster-capital';
+    glowBox(pg, 0.12, 0.12, 0.03, 0, 2.60, C.pilasterD / 2 + 0.015,
+      'hall-arch-p32-pilaster-indicator');
+  }
+  /* (2) Nord-Empore: Platte 3,20..3,40 an der Nordwand, 4 Stuetzen
+     (volle 3,20 m Kopffreiheit darunter), Stirnbalken mit
+     Notlicht-Leiste, Stahl-Gelaender 3,40..4,40 mit Leiter-Luecke
+     und Steigleiter an der Stirnflaeche. */
+  const galCx = (C.galleryX0 + C.galleryX1) / 2;
+  const galCz = (C.galleryZ0 + C.galleryZ1) / 2;
+  const galLen = C.galleryX1 - C.galleryX0;
+  const galFy = floorAt(galCx, galCz);
+  const galleryG = hallArchSubGroup(root, 'hall-arch-p32-gallery', {
+    isHallArchP32Gallery: true, kind: 'gallery', id: L.gallery.id,
+    x: galCx, z: galCz, groundY: galFy,
+    undersideY: galFy + C.galleryY0, deckTopY: galFy + C.galleryY1,
+    railingTopY: galFy + C.railingTopY, supportCount: L.gallery.supports.length
+  });
+  galleryG.position.set(0, galFy, 0);
+  const slabY = (C.galleryY0 + C.galleryY1) / 2;
+  boxMesh(galleryG, galLen, C.galleryY1 - C.galleryY0, C.galleryDepth, slabMat, galCx, slabY, galCz)
+    .name = 'hall-arch-p32-gallery-slab';
+  boxMesh(galleryG, galLen, 0.28, 0.20, steelMat, galCx, C.galleryY0 - 0.14, C.galleryZ1 - 0.10)
+    .name = 'hall-arch-p32-gallery-fascia';
+  const strip = glowBox(galleryG, galLen, 0.05, 0.03, galCx, C.galleryY0 - 0.14, C.galleryZ1 + 0.045,
+    'hall-arch-p32-gallery-glow-strip');
+  strip.userData.isHallArchP32GalleryStrip = true;
+  for (const s of L.gallery.supports) {
+    const sg = hallArchSubGroup(galleryG, `hall-arch-p32-gallery-support-${s.id}`, {
+      isHallArchP32GallerySupport: true, kind: 'gallerySupport', id: s.id,
+      x: s.x, z: s.z, groundY: galFy, topY: galFy + C.galleryY0
+    });
+    sg.position.set(s.x, 0, s.z);
+    boxMesh(sg, C.supportSize + 0.08, 0.12, C.supportSize + 0.08, steelMat, 0, 0.06, 0)
+      .name = 'hall-arch-p32-gallery-support-foot';
+    boxMesh(sg, C.supportSize, C.galleryY0, C.supportSize, steelMat, 0, C.galleryY0 / 2, 0)
+      .name = 'hall-arch-p32-gallery-support-shaft';
+  }
+  const railZ = C.galleryZ1 - 0.075;
+  const frontX0 = C.galleryX0 + 0.05;
+  const frontX1 = C.ladderX0 - 0.30;
+  const frontLen = frontX1 - frontX0;
+  const frontCx = (frontX0 + frontX1) / 2;
+  const railPost = (parent, x, z) => {
+    const ph = C.railingTopY - 0.06 - C.galleryY1;
+    boxMesh(parent, C.railingPostSize, ph, C.railingPostSize, steelMat, x,
+      C.galleryY1 + ph / 2, z).name = 'hall-arch-p32-gallery-railing-post';
+  };
+  for (let i = 0; i <= 6; i++) railPost(galleryG, frontX0 + (frontLen * i) / 6, railZ);
+  boxMesh(galleryG, frontLen + 0.06, 0.06, 0.06, steelMat, frontCx, C.railingTopY - 0.03, railZ)
+    .name = 'hall-arch-p32-gallery-railing-top';
+  boxMesh(galleryG, frontLen, 0.05, 0.05, steelMat, frontCx, C.railingMidY, railZ)
+    .name = 'hall-arch-p32-gallery-railing-mid';
+  const eastX = C.galleryX1 - 0.10;
+  const eastZ0 = C.galleryZ0 + 0.08;
+  const eastZ1 = railZ;
+  const eastLen = eastZ1 - eastZ0;
+  const eastCz = (eastZ0 + eastZ1) / 2;
+  for (let i = 0; i <= 2; i++) railPost(galleryG, eastX, eastZ0 + (eastLen * i) / 2);
+  boxMesh(galleryG, 0.06, 0.06, eastLen + 0.06, steelMat, eastX, C.railingTopY - 0.03, eastCz)
+    .name = 'hall-arch-p32-gallery-railing-top-east';
+  boxMesh(galleryG, 0.05, 0.05, eastLen, steelMat, eastX, C.railingMidY, eastCz)
+    .name = 'hall-arch-p32-gallery-railing-mid-east';
+  const ladderG = hallArchSubGroup(galleryG, 'hall-arch-p32-gallery-ladder', {
+    isHallArchP32GalleryLadder: true, kind: 'galleryLadder', id: 'steigleiter',
+    x: (C.ladderX0 + C.ladderX1) / 2, z: C.ladderZ, groundY: galFy,
+    topY: galFy + C.ladderTopY
+  });
+  ladderG.position.set(0, 0, 0);
+  for (const lx of [C.ladderX0, C.ladderX1]) {
+    boxMesh(ladderG, 0.06, C.ladderTopY, 0.06, steelMat, lx, C.ladderTopY / 2, C.ladderZ)
+      .name = 'hall-arch-p32-gallery-ladder-rail';
+    for (const by of [1.5, 3.0]) {
+      boxMesh(ladderG, 0.06, 0.06, 0.28, steelMat, lx, by, (C.ladderZ + C.galleryZ1 - 0.10) / 2)
+        .name = 'hall-arch-p32-gallery-ladder-bracket';
+    }
+  }
+  for (let ry2 = 0.35; ry2 <= 3.30; ry2 += 0.28) {
+    boxMesh(ladderG, C.ladderX1 - C.ladderX0, 0.045, 0.045, steelMat,
+      (C.ladderX0 + C.ladderX1) / 2, ry2, C.ladderZ)
+      .name = 'hall-arch-p32-gallery-ladder-rung';
+  }
+  /* (3) 4 Holz-Tuerrahmen: 2,55 m lichte Durchgangshoehe (Sturz-
+     Unterkante), Zargen in der 1,15-m-Oeffnung, Schwelle am Boden. */
+  const doorsG = hallArchSubGroup(root, 'hall-arch-p32-doorframes', {
+    isHallArchP32DoorFrames: true, kind: 'doorFrames', id: 'doorFrames',
+    count: L.doorFrames.length
+  });
+  for (const def of L.doorFrames) {
+    const fy = floorAt(def.x, def.z);
+    const ry = def.alongX ? 0 : Math.PI / 2;
+    const dg = hallArchSubGroup(doorsG, `hall-arch-p32-doorframe-${def.id}`, {
+      isHallArchP32DoorFrame: true, kind: 'doorFrame', id: def.id,
+      x: def.x, z: def.z, ry, alongX: def.alongX, groundY: fy,
+      clearH: C.doorH, clearW: C.doorW - 0.24
+    });
+    dg.position.set(def.x, fy, def.z);
+    dg.rotation.y = ry;
+    for (const jx of [-(C.doorW / 2 - 0.06), C.doorW / 2 - 0.06]) {
+      boxMesh(dg, 0.12, C.doorH, 0.34, woodMat, jx, C.doorH / 2, 0)
+        .name = 'hall-arch-p32-doorframe-jamb';
+    }
+    boxMesh(dg, C.doorW + 0.24, 0.14, 0.34, woodMat, 0, C.doorH + 0.07, 0)
+      .name = 'hall-arch-p32-doorframe-head';
+    boxMesh(dg, C.doorW, 0.03, 0.30, woodDarkMat, 0, 0.015, 0)
+      .name = 'hall-arch-p32-doorframe-threshold';
+    glowBox(dg, 0.60, 0.05, 0.03, 0, C.doorH + 0.07, 0.185,
+      'hall-arch-p32-doorframe-glow');
+  }
+  /* (4) Hohe Einrichtung: 2 Spinde 2,05 m an der Westwand, grosses
+     Lagerregal 2,20 m an der Ostwand, Empfangs-Tresen mit Aufsatz
+     an der Suedwand. */
+  const furnitureG = hallArchSubGroup(root, 'hall-arch-p32-furniture', {
+    isHallArchP32Furniture: true, kind: 'furniture', id: 'furniture'
+  });
+  for (const def of L.lockers) {
+    const fy = floorAt(def.x, def.z);
+    const lg = hallArchSubGroup(furnitureG, `hall-arch-p32-locker-${def.id}`, {
+      isHallArchP32Locker: true, kind: 'locker', id: def.id,
+      x: def.x, z: def.z, ry: def.ry, groundY: fy, topY: fy + C.lockerH
+    });
+    lg.position.set(def.x, fy, def.z);
+    lg.rotation.y = def.ry;
+    boxMesh(lg, C.lockerW + 0.04, 0.10, C.lockerD + 0.03, darkMat, 0, 0.05, 0)
+      .name = 'hall-arch-p32-locker-plinth';
+    boxMesh(lg, C.lockerW, C.lockerH, C.lockerD, lockerMat, 0, C.lockerH / 2, 0)
+      .name = 'hall-arch-p32-locker-body';
+    for (const dx of [-0.21, 0.21]) {
+      boxMesh(lg, 0.40, 1.80, 0.03, lockerDoorMat, dx, 1.06, C.lockerD / 2 + 0.015)
+        .name = 'hall-arch-p32-locker-door';
+      boxMesh(lg, 0.05, 0.22, 0.04, darkMat, dx * 0.35, 1.06, C.lockerD / 2 + 0.04)
+        .name = 'hall-arch-p32-locker-handle';
+      for (const vy of [1.82, 1.90]) {
+        boxMesh(lg, 0.28, 0.03, 0.02, darkMat, dx, vy, C.lockerD / 2 + 0.035)
+          .name = 'hall-arch-p32-locker-vent';
+      }
+    }
+    glowBox(lg, 0.09, 0.09, 0.03, 0.33, 1.92, C.lockerD / 2 + 0.045,
+      'hall-arch-p32-locker-glow');
+  }
+  {
+    const def = L.rack;
+    const fy = floorAt(def.x, def.z);
+    const rg = hallArchSubGroup(furnitureG, 'hall-arch-p32-rack-lagerregal', {
+      isHallArchP32Rack: true, kind: 'storageRack', id: def.id,
+      x: def.x, z: def.z, ry: def.ry, groundY: fy, topY: fy + C.rackH
+    });
+    rg.position.set(def.x, fy, def.z);
+    rg.rotation.y = def.ry;
+    for (const [px, pz] of [[-1.16, -0.21], [1.16, -0.21], [-1.16, 0.21], [1.16, 0.21]]) {
+      boxMesh(rg, 0.07, C.rackH, 0.07, rackWoodMat, px, C.rackH / 2, pz)
+        .name = 'hall-arch-p32-rack-post';
+    }
+    const shelfYs = [0.28, 0.90, 1.52, 2.14];
+    for (const sy of shelfYs) {
+      boxMesh(rg, C.rackW, 0.05, C.rackD, rackWoodMat, 0, sy, 0)
+        .name = 'hall-arch-p32-rack-shelf';
+    }
+    boxMesh(rg, C.rackW, 0.08, 0.05, rackWoodMat, 0, 2.16, C.rackD / 2 - 0.025)
+      .name = 'hall-arch-p32-rack-topbar';
+    const boxSpots = [
+      [-0.75, shelfYs[0]], [0.05, shelfYs[0]], [0.85, shelfYs[0]],
+      [-0.45, shelfYs[1]], [0.45, shelfYs[1]],
+      [-0.25, shelfYs[2]], [0.70, shelfYs[2]]
+    ];
+    for (const [bx, sy] of boxSpots) {
+      boxMesh(rg, 0.58, 0.40, 0.40, storageBoxMat, bx, sy + 0.225, 0)
+        .name = 'hall-arch-p32-rack-box';
+    }
+    glowBox(rg, 0.50, 0.05, 0.03, 0.85, 2.16, C.rackD / 2 + 0.015,
+      'hall-arch-p32-rack-glow');
+  }
+  {
+    const def = L.counter;
+    const fy = floorAt(def.x, def.z);
+    const cg = hallArchSubGroup(furnitureG, 'hall-arch-p32-counter-empfang', {
+      isHallArchP32Counter: true, kind: 'receptionCounter', id: def.id,
+      x: def.x, z: def.z, ry: def.ry, groundY: fy, topY: fy + C.counterH
+    });
+    cg.position.set(def.x, fy, def.z);
+    cg.rotation.y = def.ry;
+    boxMesh(cg, C.counterW, C.counterH, C.counterD, counterMat, 0, C.counterH / 2, 0)
+      .name = 'hall-arch-p32-counter-body';
+    boxMesh(cg, C.counterW + 0.16, 0.06, C.counterD + 0.12, counterTopMat, 0, C.counterH + 0.03, 0)
+      .name = 'hall-arch-p32-counter-top';
+    boxMesh(cg, C.counterW - 0.30, 0.70, 0.03, woodDarkMat, 0, 0.55, C.counterD / 2 + 0.015)
+      .name = 'hall-arch-p32-counter-front';
+    for (const px of [-1.05, 1.05]) {
+      boxMesh(cg, 0.06, 0.42, 0.06, woodDarkMat, px, C.counterH + 0.06 + 0.21, -0.28)
+        .name = 'hall-arch-p32-counter-post';
+    }
+    boxMesh(cg, C.counterW - 0.10, 0.05, 0.30, counterTopMat, 0, C.counterH + 0.06 + 0.42 + 0.025, -0.28)
+      .name = 'hall-arch-p32-counter-shelf';
+    glowBox(cg, 0.70, 0.05, 0.03, 0.55, 1.00, C.counterD / 2 + 0.045,
+      'hall-arch-p32-counter-glow');
+  }
+  root.userData.groupCount = root.children.length;
+  root.userData.pilasterCount = L.pilasters.length;
+  root.userData.gallerySupportCount = L.gallery.supports.length;
+  root.userData.doorFrameCount = L.doorFrames.length;
+  root.userData.lockerCount = L.lockers.length;
+  root.userData.rackCount = 1;
+  root.userData.counterCount = 1;
+  root.userData.glowCount = glowCount;
+  root.userData.glowMaterials = [glowMat];
+  root.userData.glowMaterial = glowMat;
+  return root;
+}
+/* Schaltet die emissive Notleuchten/Indikatoren (Galerie-Leiste,
+   Pilaster-Indikatoren, Tuer-Sturzleuchten, Spind-/Regal-/Tresen-
+   Anzeigen) ueber die Stunde: draussen tags 0,35, abends/nachts
+   1,60 (ruralLightOnAt), drinnen konstant 1,10. Rueckgabe: Anzahl
+   umgeschalteter Leuchten. Ohne Baum: 0. Keine PointLights. */
+export function updateHallArchP32(p32, hour, indoors) {
+  const intensity = hallArchP32GlowIntensityAt(hour, indoors);
+  let updated = 0;
+  const apply = (o) => {
+    if (!o || !o.material || !('emissiveIntensity' in o.material)) return;
+    if (o.userData && o.userData.isHallArchP32Glow) {
+      o.material.emissiveIntensity = intensity;
+      updated++;
+    }
+  };
+  if (Array.isArray(p32)) {
+    for (const item of p32) if (item && typeof item.traverse === 'function') item.traverse(apply);
+  } else if (p32 && typeof p32.traverse === 'function') {
+    p32.traverse(apply);
+  }
+  return updated;
+}
+
+/* ---- Grafik-Detail Pfeiler 33 (Web, 1:1-Massstab): Dorf-Handwerk
+   und Kirchenvorplatz als EINE Gruppe
+   `hesepe-village-crafts-p33` (userData.isDynamicEffect = true,
+   0 neue PointLights): (1) Dorf-Baeckerei-Pergola mit 4 Pfosten,
+   Tresen-Auslage und warmem Leuchtschild (Dach 3,20 m, Schild
+   2,85 m), (2) ueberdachte Holz-Fussgaengerbruecke im Gruenstreifen
+   Richtung Kleingaerten/Kanal (2 Beton-Widerlager, Bohlen-Steg,
+   Gelaender 1,05 m, Kopffreiheit 2,75 m, First 3,45 m ueber dem
+   Steg), (3) Niedersaechsischer Obst- & Eier-Strassenstand
+   "HOFLADEN" (Holzhuette 2,55 m gesamt, rotes Ziegeldach,
+   Apfel-/Kartoffel-/Eierkisten, Preistafel, Daemmerungslampe) und
+   (4) St.-Martin-Kirchenvorplatz vor dem 26-m-Turm (2 breite
+   Naturstein-Stufen, 4 Steinpoller, 2 klassische Kirchen-
+   Kandelaber 3,85 m; Tuer und Gehweg bleiben frei). Abends/
+   nachts leuchten Schild, Standlampe und Kandelaber nur ueber
+   emissiveIntensity (hour >= 19 || hour < 6, 0 PointLights).
+   Alle Standorte sind programmatisch gegen Strassen, Haeuser und
+   die bestehenden Pfeiler 19-27 geprueft (frei). */
+export const VILLAGE_CRAFTS_P33_CFG = {
+  /* (1) Baeckerei-Pergola: 4,80 x 3,40 m, Pfosten 3,20 m. */
+  pergolaW: 4.8, pergolaD: 3.4, pergolaPostH: 3.2, pergolaRoofY: 3.2,
+  pergolaPostT: 0.16, pergolaSlatCount: 9,
+  counterW: 3.8, counterH: 1.04, counterD: 0.72, counterZ: -1.1,
+  signY: 2.85, signW: 2.6, signH: 0.5,
+  signDayIntensity: 0.35, signNightIntensity: 2.2,
+  signColor: 0x6b4a26, signEmissive: 0xffb45c,
+  woodColor: 0x8a6a3d, woodDarkColor: 0x6b4f2a, roofWoodColor: 0x7a5a36,
+  breadColors: [0xc98a3d, 0xb5772f, 0xd9a441, 0xa8642a],
+  cakeColors: [0xf2d8e2, 0xf5ead0, 0xd9a441],
+  /* (2) Fussgaengerbruecke: Steg 11,00 x 3,20 m auf y = 0,55 m. */
+  bridgeLen: 11, bridgeW: 3.2, deckY: 0.55,
+  railingH: 1.05, headroomH: 2.75, ridgeH: 3.45,
+  roofPostXs: [-4.4, -2.2, 0, 2.2, 4.4], roofPostZ: 1.45, eaveZ: 2.05,
+  abutmentX: 5.15, abutmentW: 1.3, abutmentD: 3.9, abutmentH: 0.5,
+  plankCount: 32, concreteColor: 0x9a9484, concreteDarkColor: 0x7d786a,
+  ditchColor: 0x3a3f33, ditchWaterColor: 0x2e4a44, vergeColor: 0x5d7a44,
+  /* (3) Hofladen-Huette: Plinthe 0,12 + Wand 1,90 + Dach 0,53 = 2,55 m. */
+  hutW: 3.6, hutD: 2.4, hutPlinthH: 0.12, hutWallH: 1.9, hutRoofRise: 0.53,
+  hutTotalH: 2.55, hutWoodColor: 0x9a6a3d, hutRoofColor: 0xa83c2a,
+  hutDarkColor: 0x2b2118, lampDayIntensity: 0.25, lampNightIntensity: 2.0,
+  lampColor: 0xffe2a8, lampEmissive: 0xffc65c,
+  crateWoodColor: 0xa8793f, appleColor: 0xc22e22, potatoColor: 0xc9a86a,
+  eggColor: 0xf5efe0, sackColor: 0xb39b6d,
+  /* (4) Kirchenvorplatz: Stufen / Poller / Kandelaber. */
+  stepsW: 7.2, stepUpperTopY: 0.36, stepLowerTopY: 0.18,
+  stoneColor: 0xb8a888, stoneDarkColor: 0x9a8a6d, ironColor: 0x2b2f2c,
+  whiteBandColor: 0xf0ead8, bollardH: 0.85,
+  candelabraH: 3.85, lanternGlassY: 3.42,
+  lanternDayIntensity: 0.3, lanternNightIntensity: 2.4,
+  lanternColor: 0xffe9b8, lanternEmissive: 0xffc46b,
+  bulliPark: { x: 4.5, z: 13.5, r: 4.2 }
+};
+export const VILLAGE_CRAFTS_P33_LAYOUT = {
+  bakery: {
+    id: 'dorf-baeckerei', label: 'Dorf-Baeckerei-Pergola mit Auslage',
+    x: 58, z: 41, ry: 0, footprintR: 2.95
+  },
+  bridge: {
+    id: 'fussgaengerbruecke', label: 'Ueberdachte Holz-Fussgaengerbruecke',
+    x: 444, z: -120, ry: 0, footprintR: 5.9
+  },
+  hofladen: {
+    id: 'hofladen', label: 'Obst- und Eier-Strassenstand HOFLADEN',
+    x: 194.5, z: 62, ry: -Math.PI / 2, footprintR: 2.3
+  },
+  churchSquare: {
+    id: 'kirchenvorplatz', label: 'St.-Martin-Kirchenvorplatz',
+    steps: { id: 'stufen', label: 'Kirchenstufen St. Martin', x: 250, z: 40.9, ry: 0, footprintR: 3.7 },
+    bollards: [
+      { id: 'poller-1', label: 'Steinpoller Kirchenvorplatz 1', x: 246.2, z: 38.6, footprintR: 0.35 },
+      { id: 'poller-2', label: 'Steinpoller Kirchenvorplatz 2', x: 248.6, z: 38.6, footprintR: 0.35 },
+      { id: 'poller-3', label: 'Steinpoller Kirchenvorplatz 3', x: 251.4, z: 38.6, footprintR: 0.35 },
+      { id: 'poller-4', label: 'Steinpoller Kirchenvorplatz 4', x: 253.8, z: 38.6, footprintR: 0.35 }
+    ],
+    candelabra: [
+      { id: 'kandelaber-west', label: 'Kirchen-Kandelaber West', x: 245.3, z: 39.3, footprintR: 0.55 },
+      { id: 'kandelaber-ost', label: 'Kirchen-Kandelaber Ost', x: 254.7, z: 39.3, footprintR: 0.55 }
+    ]
+  }
+};
+export function villageCraftsSignIntensityAt(hour) {
+  return ruralLightOnAt(hour)
+    ? VILLAGE_CRAFTS_P33_CFG.signNightIntensity
+    : VILLAGE_CRAFTS_P33_CFG.signDayIntensity;
+}
+export function villageCraftsLampIntensityAt(hour) {
+  return ruralLightOnAt(hour)
+    ? VILLAGE_CRAFTS_P33_CFG.lampNightIntensity
+    : VILLAGE_CRAFTS_P33_CFG.lampDayIntensity;
+}
+export function villageCraftsLanternIntensityAt(hour) {
+  return ruralLightOnAt(hour)
+    ? VILLAGE_CRAFTS_P33_CFG.lanternNightIntensity
+    : VILLAGE_CRAFTS_P33_CFG.lanternDayIntensity;
+}
+function villageCraftsSubGroup(parent, name, userData) {
+  const g = new THREE.Group();
+  g.name = name;
+  g.userData = { isDynamicEffect: true, ...userData };
+  parent.add(g);
+  return g;
+}
+export function createVillageCraftsP33(heightAt = groundHeightAt) {
+  const hAt = typeof heightAt === 'function' ? heightAt : groundHeightAt;
+  const C = VILLAGE_CRAFTS_P33_CFG;
+  const L = VILLAGE_CRAFTS_P33_LAYOUT;
+  const root = new THREE.Group();
+  root.name = 'hesepe-village-crafts-p33';
+  root.userData.isDynamicEffect = true;
+  const woodMat = stdMat(C.woodColor, 0.85, 0);
+  const woodDarkMat = stdMat(C.woodDarkColor, 0.88, 0);
+  const roofWoodMat = stdMat(C.roofWoodColor, 0.9, 0);
+  const concreteMat = stdMat(C.concreteColor, 0.95, 0);
+  const concreteDarkMat = stdMat(C.concreteDarkColor, 0.95, 0);
+  const stoneMat = stdMat(C.stoneColor, 0.92, 0);
+  const stoneDarkMat = stdMat(C.stoneDarkColor, 0.92, 0);
+  const ironMat = stdMat(C.ironColor, 0.5, 0.55);
+  const signMat = new THREE.MeshStandardMaterial({
+    color: C.signColor, emissive: new THREE.Color(C.signEmissive),
+    emissiveIntensity: C.signDayIntensity, roughness: 0.55, metalness: 0
+  });
+  const lampMat = new THREE.MeshStandardMaterial({
+    color: C.lampColor, emissive: new THREE.Color(C.lampEmissive),
+    emissiveIntensity: C.lampDayIntensity, roughness: 0.35, metalness: 0
+  });
+  const lanternMat = new THREE.MeshStandardMaterial({
+    color: C.lanternColor, emissive: new THREE.Color(C.lanternEmissive),
+    emissiveIntensity: C.lanternDayIntensity, roughness: 0.3, metalness: 0.05
+  });
+  /* (1) Dorf-Baeckerei-Pergola: 4 Pfosten, Latten-Dach, Tresen mit
+     Brot-/Kuchen-Auslage und warm leuchtendem Schild zur Strasse. */
+  {
+    const def = L.bakery;
+    const gy = hAt(def.x, def.z);
+    const g = villageCraftsSubGroup(root, 'village-crafts-p33-bakery', {
+      isVillageCraftsP33Group: true, kind: 'bakery', id: def.id,
+      label: def.label, x: def.x, z: def.z, groundY: gy
+    });
+    const pg = villageCraftsSubGroup(g, 'village-crafts-p33-pergola', {
+      isVillageCraftsPergola: true, kind: 'pergola', id: 'pergola',
+      x: def.x, z: def.z, ry: def.ry, groundY: gy, footprintR: def.footprintR,
+      roofY: gy + C.pergolaRoofY, signY: gy + C.signY
+    });
+    pg.position.set(def.x, gy, def.z);
+    pg.rotation.y = def.ry;
+    const px = C.pergolaW / 2 - 0.16;
+    const pz = C.pergolaD / 2 - 0.16;
+    for (const [ox, oz] of [[-px, -pz], [px, -pz], [-px, pz], [px, pz]]) {
+      boxMesh(pg, C.pergolaPostT, C.pergolaPostH, C.pergolaPostT, woodDarkMat, ox, C.pergolaPostH / 2, oz)
+        .name = 'village-crafts-p33-pergola-post';
+      boxMesh(pg, 0.26, 0.1, 0.26, stoneDarkMat, ox, 0.05, oz)
+        .name = 'village-crafts-p33-pergola-postfoot';
+    }
+    for (const bz of [-pz, pz]) {
+      boxMesh(pg, C.pergolaW, 0.16, 0.14, woodMat, 0, C.pergolaRoofY - 0.08, bz)
+        .name = 'village-crafts-p33-pergola-beam';
+    }
+    for (const bx of [-px, px]) {
+      boxMesh(pg, 0.14, 0.16, C.pergolaD, woodMat, bx, C.pergolaRoofY - 0.08, 0)
+        .name = 'village-crafts-p33-pergola-sidebeam';
+    }
+    for (let si = 0; si < C.pergolaSlatCount; si++) {
+      const sx = -2.2 + si * (4.4 / (C.pergolaSlatCount - 1));
+      boxMesh(pg, 0.14, 0.05, C.pergolaD + 0.4, roofWoodMat, sx, C.pergolaRoofY + 0.025, 0)
+        .name = 'village-crafts-p33-pergola-slat';
+    }
+    /* Tresen an der Strassenseite (-z) mit Plinthe, Deckplatte und
+       senkrechten Latten an der Front. */
+    boxMesh(pg, C.counterW + 0.1, 0.12, C.counterD + 0.18, stoneDarkMat, 0, 0.06, C.counterZ)
+      .name = 'village-crafts-p33-counter-plinth';
+    boxMesh(pg, C.counterW, C.counterH - 0.18, C.counterD, woodMat, 0, 0.12 + (C.counterH - 0.18) / 2, C.counterZ)
+      .name = 'village-crafts-p33-counter-body';
+    boxMesh(pg, C.counterW + 0.15, 0.06, C.counterD + 0.13, woodDarkMat, 0, C.counterH + 0.01, C.counterZ)
+      .name = 'village-crafts-p33-counter-top';
+    for (let bi = 0; bi < 6; bi++) {
+      boxMesh(pg, 0.09, C.counterH - 0.26, 0.03, woodDarkMat, -1.55 + bi * 0.62, 0.55, C.counterZ - C.counterD / 2 - 0.015)
+        .name = 'village-crafts-p33-counter-batten';
+    }
+    /* Brot-Auslage: 9 Laibe in 2 Reihen + 3 Broetchen. */
+    const loafGeo = new THREE.SphereGeometry(0.16, 10, 8);
+    const loafRows = [
+      { z: C.counterZ - 0.16, count: 5, y: C.counterH + 0.13 },
+      { z: C.counterZ + 0.17, count: 4, y: C.counterH + 0.13 }
+    ];
+    let loafI = 0;
+    for (const row of loafRows) {
+      for (let li = 0; li < row.count; li++) {
+        const loaf = new THREE.Mesh(loafGeo, stdMat(C.breadColors[loafI % C.breadColors.length], 0.8, 0));
+        loaf.name = 'village-crafts-p33-bread-loaf';
+        loaf.scale.set(1.45, 0.72, 0.92);
+        loaf.position.set(-1.5 + li * 0.75 + (row.count === 4 ? 0.36 : 0), row.y, row.z);
+        loaf.rotation.y = (loafI % 3 - 1) * 0.14;
+        loaf.castShadow = true;
+        loaf.receiveShadow = true;
+        pg.add(loaf);
+        loafI++;
+      }
+    }
+    /* 2 Kuchen auf Staendern an den Tresen-Enden + Preisschilder. */
+    const plateMat = stdMat(0xf0ead8, 0.35, 0.1);
+    for (const [ci, cx] of [[0, -1.62], [1, 1.62]]) {
+      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.045, 0.17, 8), ironMat);
+      pole.name = 'village-crafts-p33-cake-stand-pole';
+      pole.position.set(cx, C.counterH + 0.125, C.counterZ);
+      pole.castShadow = true;
+      pg.add(pole);
+      const plate = new THREE.Mesh(new THREE.CylinderGeometry(0.19, 0.19, 0.02, 16), plateMat);
+      plate.name = 'village-crafts-p33-cake-stand-plate';
+      plate.position.set(cx, C.counterH + 0.22, C.counterZ);
+      plate.receiveShadow = true;
+      pg.add(plate);
+      const cake = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.15, 0.155, 0.11, 16),
+        stdMat(C.cakeColors[ci % C.cakeColors.length], 0.65, 0));
+      cake.name = 'village-crafts-p33-cake';
+      cake.position.set(cx, C.counterH + 0.285, C.counterZ);
+      cake.castShadow = true;
+      pg.add(cake);
+    }
+    for (const tx of [-1, 0, 1]) {
+      const tag = boxMesh(pg, 0.17, 0.1, 0.012, plateMat, tx, C.counterH + 0.1, C.counterZ - 0.3);
+      tag.name = 'village-crafts-p33-price-tag';
+      tag.rotation.x = -0.42;
+      tag.castShadow = false;
+    }
+    /* Kleiner Gast-Tisch mit 2 Hockern und Tassen unter der Pergola. */
+    const tTop = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.34, 0.04, 16), woodDarkMat);
+    tTop.name = 'village-crafts-p33-side-table-top';
+    tTop.position.set(1.5, 0.74, 0.75);
+    tTop.castShadow = true;
+    tTop.receiveShadow = true;
+    pg.add(tTop);
+    const tLeg = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.05, 0.72, 8), ironMat);
+    tLeg.name = 'village-crafts-p33-side-table-leg';
+    tLeg.position.set(1.5, 0.37, 0.75);
+    pg.add(tLeg);
+    for (const [sx2, sz2] of [[0.95, 0.55], [2.05, 0.95]]) {
+      boxMesh(pg, 0.34, 0.05, 0.34, woodMat, sx2, 0.46, sz2)
+        .name = 'village-crafts-p33-stool-seat';
+      boxMesh(pg, 0.28, 0.44, 0.28, woodDarkMat, sx2, 0.22, sz2)
+        .name = 'village-crafts-p33-stool-body';
+    }
+    for (const [ux, uz] of [[1.38, 0.66], [1.62, 0.84]]) {
+      const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.032, 0.07, 10), plateMat);
+      cup.name = 'village-crafts-p33-cup';
+      cup.position.set(ux, 0.795, uz);
+      cup.castShadow = true;
+      pg.add(cup);
+    }
+    /* Leuchtschild ueber dem Tresen: Holzbretter-Ruecken, warm
+       leuchtende Blende (emissive ueber updateVillageCraftsP33)
+       und dunkle Schriftplatte davor. */
+    boxMesh(pg, C.signW, C.signH, 0.06, woodDarkMat, 0, C.signY, -pz)
+      .name = 'village-crafts-p33-sign-board';
+    const signPanelMesh = boxMesh(pg, C.signW - 0.16, C.signH - 0.14, 0.03, signMat, 0, C.signY, -pz - 0.045);
+    signPanelMesh.name = 'village-crafts-p33-sign-panel';
+    signPanelMesh.castShadow = false;
+    signPanelMesh.userData = { isVillageCraftsSignPanel: true, kind: 'bakerySignPanel', id: 'baeckerei' };
+    for (const cx2 of [-(C.signW / 2 - 0.25), C.signW / 2 - 0.25]) {
+      boxMesh(pg, 0.03, 0.34, 0.03, ironMat, cx2, C.signY + C.signH / 2 + 0.1, -pz)
+        .name = 'village-crafts-p33-sign-chain';
+    }
+    const signText = canvasPanel(C.signW - 0.2, C.signH - 0.18, 1024, 200, 0x6b4a26, (ctx, Wp, Hp) => {
+      ctx.clearRect(0, 0, Wp, Hp);
+      ctx.fillStyle = '#3a2410';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.font = '900 104px "Red Hat Display", Arial, sans-serif';
+      ctx.fillText('BAECKEREI', Wp / 2, Hp / 2 + 4);
+    });
+    signText.name = 'village-crafts-p33-sign-text';
+    signText.position.set(0, C.signY, -pz - 0.065);
+    signText.rotation.y = Math.PI;
+    signText.castShadow = false;
+    if (signText.material) signText.material.transparent = true;
+    pg.add(signText);
+  }
+  /* (2) Ueberdachte Holz-Fussgaengerbruecke: 2 Beton-Widerlager,
+     Graben mit Wasserlauf darunter, Bohlen-Steg, beidseitiges
+     Gelaender (1,05 m) und Satteldach auf 10 Stuetzen. */
+  {
+    const def = L.bridge;
+    const gy = hAt(def.x, def.z);
+    const g = villageCraftsSubGroup(root, 'village-crafts-p33-bridge', {
+      isVillageCraftsP33Group: true, kind: 'bridge', id: def.id,
+      label: def.label, x: def.x, z: def.z, groundY: gy
+    });
+    const br = villageCraftsSubGroup(g, 'village-crafts-p33-footbridge', {
+      isVillageCraftsFootbridge: true, kind: 'footbridge', id: 'fussgaengerbruecke',
+      x: def.x, z: def.z, ry: def.ry, groundY: gy, footprintR: def.footprintR,
+      deckY: gy + C.deckY,
+      railingTopY: gy + C.deckY + C.railingH,
+      headroomY: gy + C.deckY + C.headroomH,
+      ridgeY: gy + C.deckY + C.ridgeH
+    });
+    br.position.set(def.x, gy, def.z);
+    br.rotation.y = def.ry;
+    const ditchMat = stdMat(C.ditchColor, 0.98, 0);
+    const ditchWaterMat = stdMat(C.ditchWaterColor, 0.25, 0.15);
+    const vergeMat = stdMat(C.vergeColor, 0.95, 0);
+    boxMesh(br, 4.6, 0.08, 8, ditchMat, 0, 0.04, 0)
+      .name = 'village-crafts-p33-ditch-bed';
+    const ditchWater = boxMesh(br, 3.0, 0.03, 8, ditchWaterMat, 0, 0.095, 0);
+    ditchWater.name = 'village-crafts-p33-ditch-water';
+    ditchWater.castShadow = false;
+    for (const vx of [-3.4, 3.4]) {
+      boxMesh(br, 0.9, 0.14, 8, vergeMat, vx, 0.07, 0)
+        .name = 'village-crafts-p33-ditch-verge';
+    }
+    for (const ax of [-C.abutmentX, C.abutmentX]) {
+      boxMesh(br, C.abutmentW, C.abutmentH, C.abutmentD, concreteMat, ax, C.abutmentH / 2, 0)
+        .name = 'village-crafts-p33-abutment';
+      boxMesh(br, C.abutmentW + 0.24, 0.09, C.abutmentD + 0.24, concreteDarkMat, ax, C.abutmentH + 0.045, 0)
+        .name = 'village-crafts-p33-abutment-cap';
+    }
+    for (const bz of [-1.35, 1.35]) {
+      boxMesh(br, C.bridgeLen, 0.14, 0.18, woodDarkMat, 0, C.deckY - 0.13, bz)
+        .name = 'village-crafts-p33-deck-beam';
+    }
+    for (let pi2 = 0; pi2 < C.plankCount; pi2++) {
+      const pxx = -5.3 + pi2 * (10.6 / (C.plankCount - 1));
+      boxMesh(br, 0.3, 0.06, C.bridgeW, (pi2 % 2 ? woodMat : roofWoodMat), pxx, C.deckY - 0.03, 0)
+        .name = 'village-crafts-p33-deck-plank';
+    }
+    for (const rz of [-1.52, 1.52]) {
+      for (let ri = 0; ri < 7; ri++) {
+        boxMesh(br, 0.07, C.railingH, 0.07, woodDarkMat, -5.1 + ri * 1.7, C.deckY + C.railingH / 2, rz)
+          .name = 'village-crafts-p33-railing-post';
+      }
+      boxMesh(br, C.bridgeLen - 0.2, 0.07, 0.1, woodMat, 0, C.deckY + C.railingH, rz)
+        .name = 'village-crafts-p33-railing-top';
+      boxMesh(br, C.bridgeLen - 0.2, 0.05, 0.06, woodMat, 0, C.deckY + C.railingH * 0.52, rz)
+        .name = 'village-crafts-p33-railing-mid';
+    }
+    for (const rpz of [-C.roofPostZ, C.roofPostZ]) {
+      for (const rpx of C.roofPostXs) {
+        boxMesh(br, 0.13, C.headroomH, 0.13, woodDarkMat, rpx, C.deckY + C.headroomH / 2, rpz)
+          .name = 'village-crafts-p33-roof-post';
+      }
+      boxMesh(br, C.bridgeLen + 0.2, 0.15, 0.13, woodMat, 0, C.deckY + C.headroomH, rpz)
+        .name = 'village-crafts-p33-eave-beam';
+    }
+    for (const ex of [-C.roofPostXs[0], C.roofPostXs[C.roofPostXs.length - 1]]) {
+      boxMesh(br, 0.13, 0.15, C.roofPostZ * 2 + 0.2, woodMat, ex, C.deckY + C.headroomH, 0)
+        .name = 'village-crafts-p33-portal-beam';
+    }
+    const roofRise = C.ridgeH - C.headroomH;
+    const roofSlopeLen = Math.hypot(C.eaveZ, roofRise);
+    const roofAngle = Math.atan2(roofRise, C.eaveZ);
+    for (const side of [-1, 1]) {
+      const slab = boxMesh(br, C.bridgeLen + 0.6, 0.07, roofSlopeLen + 0.1, roofWoodMat,
+        0, C.deckY + C.headroomH + roofRise / 2, side * (C.eaveZ / 2));
+      slab.name = 'village-crafts-p33-roof-slab';
+      slab.rotation.x = side * roofAngle;
+    }
+    boxMesh(br, C.bridgeLen + 0.6, 0.1, 0.18, woodDarkMat, 0, C.deckY + C.ridgeH, 0)
+      .name = 'village-crafts-p33-ridge-beam';
+  }
+  /* (3) HOFLADEN-Strassenstand: Holzhuette mit rotem Ziegeldach,
+     Verkaufsfront, Apfel-/Kartoffel-/Eierkisten, Preistafel und
+     warmer Daemmerungslampe ueber der Auslage. */
+  {
+    const def = L.hofladen;
+    const gy = hAt(def.x, def.z);
+    const g = villageCraftsSubGroup(root, 'village-crafts-p33-hofladenstand', {
+      isVillageCraftsP33Group: true, kind: 'hofladenStand', id: def.id,
+      label: def.label, x: def.x, z: def.z, groundY: gy
+    });
+    const hut = villageCraftsSubGroup(g, 'village-crafts-p33-hofladen-hut', {
+      isVillageCraftsHofladenHut: true, kind: 'hofladenHut', id: 'huette',
+      x: def.x, z: def.z, ry: def.ry, groundY: gy, footprintR: def.footprintR,
+      ridgeY: gy + C.hutTotalH, lampY: gy + 1.76
+    });
+    hut.position.set(def.x, gy, def.z);
+    hut.rotation.y = def.ry;
+    const hutWoodMat = stdMat(C.hutWoodColor, 0.88, 0);
+    const hutRoofMat = stdMat(C.hutRoofColor, 0.85, 0);
+    const hutDarkMat = stdMat(C.hutDarkColor, 0.95, 0);
+    const crateWoodMat = stdMat(C.crateWoodColor, 0.9, 0);
+    const wallTop = C.hutPlinthH + C.hutWallH;
+    boxMesh(hut, C.hutW + 0.2, C.hutPlinthH, C.hutD + 0.2, concreteMat, 0, C.hutPlinthH / 2, 0)
+      .name = 'village-crafts-p33-hut-plinth';
+    boxMesh(hut, C.hutW, C.hutWallH, C.hutD, hutWoodMat, 0, C.hutPlinthH + C.hutWallH / 2, 0)
+      .name = 'village-crafts-p33-hut-walls';
+    boxMesh(hut, 2.7, 1.25, 0.06, hutDarkMat, 0, 1.05, C.hutD / 2 + 0.01)
+      .name = 'village-crafts-p33-hut-opening';
+    for (const fx of [-1, 1]) {
+      boxMesh(hut, 0.14, C.hutWallH, 0.14, woodDarkMat, fx * (C.hutW / 2 - 0.07), C.hutPlinthH + C.hutWallH / 2, C.hutD / 2 - 0.02)
+        .name = 'village-crafts-p33-hut-front-post';
+    }
+    boxMesh(hut, C.hutW, 0.14, 0.1, woodDarkMat, 0, wallTop - 0.07, C.hutD / 2 + 0.03)
+      .name = 'village-crafts-p33-hut-front-beam';
+    boxMesh(hut, C.hutW - 0.3, 0.06, 0.55, woodDarkMat, 0, 0.95, C.hutD / 2 + 0.24)
+      .name = 'village-crafts-p33-hut-shelf';
+    for (const sx3 of [-1.4, 1.4]) {
+      boxMesh(hut, 0.06, 0.83, 0.06, woodDarkMat, sx3, 0.51, C.hutD / 2 + 0.44)
+        .name = 'village-crafts-p33-hut-shelf-post';
+    }
+    const jarMats = [stdMat(0xc22e22, 0.5, 0), stdMat(0xe8b81e, 0.5, 0), stdMat(0x2e7a3a, 0.5, 0)];
+    for (let ji = 0; ji < 5; ji++) {
+      const jar = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.06, 0.15, 10), jarMats[ji % 3]);
+      jar.name = 'village-crafts-p33-hut-jar';
+      jar.position.set(-1.2 + ji * 0.6, 1.055, C.hutD / 2 + 0.24);
+      jar.castShadow = true;
+      hut.add(jar);
+    }
+    const roofRun = C.hutW / 2 + 0.3;
+    const hutSlopeLen = Math.hypot(roofRun, C.hutRoofRise) + 0.08;
+    const hutRoofAngle = Math.atan2(C.hutRoofRise, roofRun);
+    for (const side of [-1, 1]) {
+      const slab = boxMesh(hut, hutSlopeLen, 0.07, C.hutD + 0.6, hutRoofMat,
+        side * (roofRun / 2), wallTop + C.hutRoofRise / 2, 0);
+      slab.name = 'village-crafts-p33-hut-roof-slab';
+      slab.rotation.z = -side * hutRoofAngle;
+    }
+    boxMesh(hut, 0.14, 0.09, C.hutD + 0.7, woodDarkMat, 0, C.hutTotalH - 0.045, 0)
+      .name = 'village-crafts-p33-hut-ridge';
+    const gableShape = new THREE.Shape();
+    gableShape.moveTo(-C.hutW / 2, 0);
+    gableShape.lineTo(C.hutW / 2, 0);
+    gableShape.lineTo(0, C.hutRoofRise);
+    gableShape.closePath();
+    const gableGeo = new THREE.ExtrudeGeometry(gableShape, { depth: 0.06, bevelEnabled: false });
+    const gableFront = new THREE.Mesh(gableGeo, hutWoodMat);
+    gableFront.name = 'village-crafts-p33-hut-gable-front';
+    gableFront.position.set(0, wallTop, C.hutD / 2 - 0.06);
+    gableFront.castShadow = true;
+    gableFront.receiveShadow = true;
+    hut.add(gableFront);
+    const gableBack = new THREE.Mesh(gableGeo, hutWoodMat);
+    gableBack.name = 'village-crafts-p33-hut-gable-back';
+    gableBack.position.set(0, wallTop, -C.hutD / 2);
+    gableBack.castShadow = true;
+    gableBack.receiveShadow = true;
+    hut.add(gableBack);
+    /* HOFLADEN-Schild an der Front + Daemmerungslampe am Ausleger. */
+    boxMesh(hut, 2.0, 0.44, 0.05, woodDarkMat, 0, 1.78, C.hutD / 2 + 0.06)
+      .name = 'village-crafts-p33-hut-sign-board';
+    const hutSignText = canvasPanel(1.9, 0.38, 1024, 210, 0x6b4f2a, (ctx, Wp, Hp) => {
+      ctx.clearRect(0, 0, Wp, Hp);
+      ctx.fillStyle = '#f3e9cf';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.font = '900 118px "Red Hat Display", Arial, sans-serif';
+      ctx.fillText('HOFLADEN', Wp / 2, Hp / 2 + 4);
+    });
+    hutSignText.name = 'village-crafts-p33-hut-sign-text';
+    hutSignText.position.set(0, 1.78, C.hutD / 2 + 0.09);
+    hutSignText.castShadow = false;
+    if (hutSignText.material) hutSignText.material.transparent = true;
+    hut.add(hutSignText);
+    boxMesh(hut, 0.1, 0.3, 0.05, ironMat, 1.5, 1.9, C.hutD / 2 + 0.03)
+      .name = 'village-crafts-p33-hut-lamp-plate';
+    boxMesh(hut, 0.05, 0.05, 0.6, ironMat, 1.5, 2.02, C.hutD / 2 + 0.3)
+      .name = 'village-crafts-p33-hut-lamp-arm';
+    const cord = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.2, 6), ironMat);
+    cord.name = 'village-crafts-p33-hut-lamp-cord';
+    cord.position.set(1.5, 1.92, C.hutD / 2 + 0.56);
+    hut.add(cord);
+    const shade = new THREE.Mesh(new THREE.ConeGeometry(0.14, 0.11, 12), stdMat(0x2e4a34, 0.5, 0.3));
+    shade.name = 'village-crafts-p33-hut-lamp-shade';
+    shade.position.set(1.5, 1.84, C.hutD / 2 + 0.56);
+    shade.castShadow = true;
+    hut.add(shade);
+    const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.07, 12, 10), lampMat);
+    bulb.name = 'village-crafts-p33-hut-lamp-bulb';
+    bulb.position.set(1.5, 1.76, C.hutD / 2 + 0.56);
+    bulb.castShadow = false;
+    bulb.userData = { isVillageCraftsLampPanel: true, kind: 'hofladenLamp', id: 'hofladen' };
+    hut.add(bulb);
+    /* 3 Ernte-Kisten vor der Huette: Aepfel, Kartoffeln, Eier. */
+    const appleMat = stdMat(C.appleColor, 0.55, 0);
+    const potatoMat = stdMat(C.potatoColor, 0.85, 0);
+    const eggMat = stdMat(C.eggColor, 0.6, 0);
+    const sackMat = stdMat(C.sackColor, 0.95, 0);
+    const crateKinds = ['aepfel', 'kartoffeln', 'eier'];
+    for (let ci2 = 0; ci2 < 3; ci2++) {
+      const cx3 = -1.15 + ci2 * 1.15;
+      const cz3 = C.hutD / 2 + 0.95;
+      const cname = `village-crafts-p33-crate-${crateKinds[ci2]}`;
+      boxMesh(hut, 0.64, 0.06, 0.46, crateWoodMat, cx3, 0.12, cz3).name = `${cname}-base`;
+      boxMesh(hut, 0.64, 0.2, 0.03, crateWoodMat, cx3, 0.25, cz3 - 0.215).name = `${cname}-side`;
+      boxMesh(hut, 0.64, 0.2, 0.03, crateWoodMat, cx3, 0.25, cz3 + 0.215).name = `${cname}-side`;
+      boxMesh(hut, 0.03, 0.2, 0.46, crateWoodMat, cx3 - 0.305, 0.25, cz3).name = `${cname}-side`;
+      boxMesh(hut, 0.03, 0.2, 0.46, crateWoodMat, cx3 + 0.305, 0.25, cz3).name = `${cname}-side`;
+      if (crateKinds[ci2] === 'aepfel') {
+        for (const [ax2, az2] of [[-0.18, -0.1], [0, -0.1], [0.18, -0.1], [-0.18, 0.1], [0, 0.1], [0.18, 0.1]]) {
+          const ap = new THREE.Mesh(new THREE.SphereGeometry(0.055, 10, 8), appleMat);
+          ap.name = 'village-crafts-p33-crate-aepfel-apple';
+          ap.position.set(cx3 + ax2, 0.34, cz3 + az2);
+          ap.castShadow = true;
+          hut.add(ap);
+        }
+      } else if (crateKinds[ci2] === 'kartoffeln') {
+        for (const [ax3, az3] of [[-0.17, -0.09], [0.02, -0.11], [0.19, -0.04], [-0.08, 0.1], [0.13, 0.12]]) {
+          const po = new THREE.Mesh(new THREE.SphereGeometry(0.06, 10, 8), potatoMat);
+          po.name = 'village-crafts-p33-crate-kartoffeln-potato';
+          po.scale.set(1.5, 0.8, 1);
+          po.position.set(cx3 + ax3, 0.33, cz3 + az3);
+          po.rotation.y = ax3 * 4;
+          po.castShadow = true;
+          hut.add(po);
+        }
+      } else {
+        boxMesh(hut, 0.5, 0.07, 0.32, sackMat, cx3, 0.34, cz3)
+          .name = 'village-crafts-p33-crate-eier-carton';
+        for (const [ax4, az4] of [[-0.15, -0.08], [0, -0.08], [0.15, -0.08], [-0.15, 0.08], [0, 0.08], [0.15, 0.08]]) {
+          const eg = new THREE.Mesh(new THREE.SphereGeometry(0.034, 8, 8), eggMat);
+          eg.name = 'village-crafts-p33-crate-eier-egg';
+          eg.scale.set(1, 1.25, 1);
+          eg.position.set(cx3 + ax4, 0.4, cz3 + az4);
+          eg.castShadow = true;
+          hut.add(eg);
+        }
+      }
+    }
+    /* Preistafel als A-Staffelei neben der Huette. */
+    const priceG = villageCraftsSubGroup(hut, 'village-crafts-p33-price-board', {
+      isVillageCraftsPriceBoard: true, kind: 'priceBoard', id: 'preistafel'
+    });
+    priceG.position.set(2.1, 0, C.hutD / 2 + 0.75);
+    const boardFront = boxMesh(priceG, 0.55, 0.75, 0.03, hutWoodMat, 0, 0.36, 0.12);
+    boardFront.name = 'village-crafts-p33-price-board-front';
+    boardFront.rotation.x = -0.32;
+    const boardBack = boxMesh(priceG, 0.55, 0.75, 0.03, hutWoodMat, 0, 0.36, -0.12);
+    boardBack.name = 'village-crafts-p33-price-board-back';
+    boardBack.rotation.x = 0.32;
+    const priceText = canvasPanel(0.5, 0.68, 512, 640, 0xf3e9cf, (ctx, Wp, Hp) => {
+      ctx.fillStyle = '#f3e9cf';
+      ctx.fillRect(0, 0, Wp, Hp);
+      ctx.fillStyle = '#2b2118';
+      ctx.textAlign = 'center';
+      ctx.font = '900 72px "Red Hat Display", Arial, sans-serif';
+      ctx.fillText('AEPFEL', Wp / 2, 150);
+      ctx.font = '800 64px "Red Hat Text", Arial, sans-serif';
+      ctx.fillText('2,50', Wp / 2, 230);
+      ctx.font = '900 72px "Red Hat Display", Arial, sans-serif';
+      ctx.fillText('EIER', Wp / 2, 360);
+      ctx.font = '800 64px "Red Hat Text", Arial, sans-serif';
+      ctx.fillText('3,90', Wp / 2, 440);
+      ctx.font = '900 58px "Red Hat Display", Arial, sans-serif';
+      ctx.fillText('KARTOFFELN', Wp / 2, 560);
+    });
+    priceText.name = 'village-crafts-p33-price-board-text';
+    priceText.position.set(0, 0.36, 0.145);
+    priceText.rotation.x = -0.32;
+    priceText.castShadow = false;
+    priceG.add(priceText);
+    for (const [sx4, sz4] of [[-2.15, 0.7], [-1.98, 1.28]]) {
+      const sack = new THREE.Mesh(new THREE.SphereGeometry(0.32, 10, 8), sackMat);
+      sack.name = 'village-crafts-p33-potato-sack';
+      sack.scale.set(1, 0.82, 1);
+      sack.position.set(sx4, 0.26, sz4);
+      sack.castShadow = true;
+      sack.receiveShadow = true;
+      hut.add(sack);
+      const knot = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.09, 0.14, 8), sackMat);
+      knot.name = 'village-crafts-p33-potato-sack-knot';
+      knot.position.set(sx4, 0.52, sz4);
+      hut.add(knot);
+    }
+  }
+  /* (4) St.-Martin-Kirchenvorplatz: 2 breite Naturstein-Stufen
+     direkt vor dem Turm (Tuerachse frei), 4 Steinpoller zur
+     Strasse hin und 2 klassische Kandelaber (3,85 m) mit warmen
+     Laternenkoepfen links und rechts der Stufen. */
+  {
+    const def = L.churchSquare;
+    const gy0 = hAt(def.steps.x, def.steps.z);
+    const g = villageCraftsSubGroup(root, 'village-crafts-p33-church-square', {
+      isVillageCraftsP33Group: true, kind: 'churchSquare', id: def.id,
+      label: def.label, x: def.steps.x, z: def.steps.z, groundY: gy0
+    });
+    const st = villageCraftsSubGroup(g, 'village-crafts-p33-church-steps', {
+      isVillageCraftsChurchSteps: true, kind: 'churchSteps', id: 'stufen',
+      x: def.steps.x, z: def.steps.z, ry: def.steps.ry, groundY: gy0,
+      footprintR: def.steps.footprintR,
+      topY: gy0 + C.stepUpperTopY, lowerTopY: gy0 + C.stepLowerTopY
+    });
+    st.position.set(def.steps.x, gy0, def.steps.z);
+    st.rotation.y = def.steps.ry;
+    boxMesh(st, C.stepsW, C.stepLowerTopY, 0.5, stoneDarkMat, 0, C.stepLowerTopY / 2, -0.5)
+      .name = 'village-crafts-p33-step-lower';
+    boxMesh(st, C.stepsW, C.stepUpperTopY, 0.5, stoneMat, 0, C.stepUpperTopY / 2, 0)
+      .name = 'village-crafts-p33-step-upper';
+    for (const cx4 of [-1, 1]) {
+      boxMesh(st, 0.3, 0.42, 1.1, stoneDarkMat, cx4 * (C.stepsW / 2 + 0.15), 0.21, -0.25)
+        .name = 'village-crafts-p33-step-cheek';
+    }
+    for (const b of def.bollards) {
+      const gy = hAt(b.x, b.z);
+      const bg4 = villageCraftsSubGroup(g, `village-crafts-p33-bollard-${b.id}`, {
+        isVillageCraftsChurchBollard: true, kind: 'churchBollard', id: b.id,
+        label: b.label, x: b.x, z: b.z, groundY: gy, footprintR: b.footprintR
+      });
+      bg4.position.set(b.x, gy, b.z);
+      const bandMat = stdMat(C.whiteBandColor, 0.8, 0);
+      boxMesh(bg4, 0.34, 0.1, 0.34, stoneDarkMat, 0, 0.05, 0)
+        .name = `village-crafts-p33-bollard-${b.id}-base`;
+      const body = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.18, 0.6, 12), stoneMat);
+      body.name = `village-crafts-p33-bollard-${b.id}-body`;
+      body.position.y = 0.4;
+      body.castShadow = true;
+      body.receiveShadow = true;
+      bg4.add(body);
+      const band = new THREE.Mesh(new THREE.CylinderGeometry(0.165, 0.17, 0.09, 12), bandMat);
+      band.name = `village-crafts-p33-bollard-${b.id}-band`;
+      band.position.y = 0.58;
+      bg4.add(band);
+      const cap5 = new THREE.Mesh(new THREE.SphereGeometry(0.16, 12, 8), stoneMat);
+      cap5.name = `village-crafts-p33-bollard-${b.id}-cap`;
+      cap5.scale.set(1, 0.55, 1);
+      cap5.position.y = 0.76;
+      cap5.castShadow = true;
+      bg4.add(cap5);
+    }
+    for (const cd of def.candelabra) {
+      const gy = hAt(cd.x, cd.z);
+      const cg = villageCraftsSubGroup(g, `village-crafts-p33-candelabrum-${cd.id}`, {
+        isVillageCraftsCandelabrum: true, kind: 'candelabrum', id: cd.id,
+        label: cd.label, x: cd.x, z: cd.z, groundY: gy,
+        footprintR: cd.footprintR,
+        lanternY: gy + C.lanternGlassY, topY: gy + C.candelabraH
+      });
+      cg.position.set(cd.x, gy, cd.z);
+      boxMesh(cg, 0.44, 0.14, 0.44, stoneDarkMat, 0, 0.07, 0)
+        .name = `village-crafts-p33-candelabrum-${cd.id}-base`;
+      const baseCyl = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.21, 0.22, 12), stoneMat);
+      baseCyl.name = `village-crafts-p33-candelabrum-${cd.id}-plinth`;
+      baseCyl.position.y = 0.25;
+      baseCyl.castShadow = true;
+      baseCyl.receiveShadow = true;
+      cg.add(baseCyl);
+      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.065, 2.85, 10), ironMat);
+      post.name = `village-crafts-p33-candelabrum-${cd.id}-post`;
+      post.position.y = 1.785;
+      post.castShadow = true;
+      cg.add(post);
+      const collar = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 0.07, 10), ironMat);
+      collar.name = `village-crafts-p33-candelabrum-${cd.id}-collar`;
+      collar.position.y = 3.08;
+      cg.add(collar);
+      boxMesh(cg, 0.32, 0.04, 0.32, ironMat, 0, 3.24, 0)
+        .name = `village-crafts-p33-candelabrum-${cd.id}-frame-bottom`;
+      const glass = boxMesh(cg, 0.27, 0.36, 0.27, lanternMat, 0, C.lanternGlassY, 0);
+      glass.name = `village-crafts-p33-candelabrum-${cd.id}-lantern`;
+      glass.castShadow = false;
+      glass.userData = { isVillageCraftsLanternPanel: true, kind: 'churchLantern', id: cd.id };
+      for (const [fx2, fz2] of [[-0.14, -0.14], [0.14, -0.14], [-0.14, 0.14], [0.14, 0.14]]) {
+        boxMesh(cg, 0.03, 0.4, 0.03, ironMat, fx2, C.lanternGlassY, fz2)
+          .name = `village-crafts-p33-candelabrum-${cd.id}-frame-post`;
+      }
+      boxMesh(cg, 0.32, 0.04, 0.32, ironMat, 0, 3.6, 0)
+        .name = `village-crafts-p33-candelabrum-${cd.id}-frame-top`;
+      const cap6 = new THREE.Mesh(new THREE.ConeGeometry(0.27, 0.2, 4), ironMat);
+      cap6.name = `village-crafts-p33-candelabrum-${cd.id}-cap`;
+      cap6.position.y = 3.71;
+      cap6.rotation.y = Math.PI / 4;
+      cap6.castShadow = true;
+      cg.add(cap6);
+      const finial = new THREE.Mesh(new THREE.SphereGeometry(0.05, 10, 8), ironMat);
+      finial.name = `village-crafts-p33-candelabrum-${cd.id}-finial`;
+      finial.position.y = 3.8;
+      cg.add(finial);
+    }
+  }
+  root.userData.groupCount = 4;
+  root.userData.bakeryCount = 1;
+  root.userData.pergolaCount = 1;
+  root.userData.bridgeCount = 1;
+  root.userData.hofladenCount = 1;
+  root.userData.churchSquareCount = 1;
+  root.userData.churchStepsCount = 1;
+  root.userData.bollardCount = L.churchSquare.bollards.length;
+  root.userData.candelabrumCount = L.churchSquare.candelabra.length;
+  root.userData.crateCount = 3;
+  root.userData.signMaterials = [signMat];
+  root.userData.signMaterial = signMat;
+  root.userData.lampMaterials = [lampMat];
+  root.userData.lampMaterial = lampMat;
+  root.userData.lanternMaterials = [lanternMat];
+  root.userData.lanternMaterial = lanternMat;
+  return root;
+}
+/* Schaltet Baeckerei-Leuchtschild (tags 0,35 / abends+nachts 2,2),
+   Hofladen-Daemmerungslampe (0,25 / 2,0) und die 2 Kirchen-
+   Kandelaber-Laternen (0,3 / 2,4) eines P33-Baums (Gruppe, Array
+   oder Teilbaum) ueber ruralLightOnAt um. Rueckgabe: Anzahl
+   umgeschalteter Blenden (voller Baum: 4). Ohne Baum: 0. */
+export function updateVillageCraftsP33(p33, hour) {
+  const signIntensity = villageCraftsSignIntensityAt(hour);
+  const lampIntensity = villageCraftsLampIntensityAt(hour);
+  const lanternIntensity = villageCraftsLanternIntensityAt(hour);
+  let updated = 0;
+  const apply = (o) => {
+    if (!o || !o.material || !('emissiveIntensity' in o.material)) return;
+    if (o.userData && o.userData.isVillageCraftsSignPanel) {
+      o.material.emissiveIntensity = signIntensity;
+      updated++;
+    } else if (o.userData && o.userData.isVillageCraftsLampPanel) {
+      o.material.emissiveIntensity = lampIntensity;
+      updated++;
+    } else if (o.userData && o.userData.isVillageCraftsLanternPanel) {
+      o.material.emissiveIntensity = lanternIntensity;
+      updated++;
+    }
+  };
+  if (Array.isArray(p33)) {
+    for (const h of p33) if (h && typeof h.traverse === 'function') h.traverse(apply);
+  } else if (p33 && typeof p33.traverse === 'function') {
+    p33.traverse(apply);
+  }
+  return updated;
+}
+
+/* ---- Grafik-Detail Pfeiler 34 (Web, echte 1:1-Proportionen):
+   Bahnhof Hesepe an der RB18-Nahverkehrsstrecke (railX = 360,
+   stationZ = 90) als EINE Gruppe `hesepe-bahnhof-p34`
+   (userData.isDynamicEffect = true, 0 neue PointLights, statisches
+   Welt-Mesh-Budget unveraendert 353 / 27 / 3985). Der erhoehte
+   West-Bahnsteig (24 m lang, 0,55 m hoch, Bahnsteigkante 3,5 m von
+   der Gleismitte, also >= 3,2 m Lichtraum) liegt mit z = 78..102
+   weit suedlich abseits des Bahnuebergangs bei der Bahnhofstrasse
+   (360, 32), der ort-bahnhof-Strasse x = 335 (>= 17 m), der
+   Haeuser (die Generierung sperrt 22 m beidseits der Gleisachse)
+   und der Wohnhaeuser im Ortskern (westlich von x = 348). Darauf
+   stehen: ein 3,40 m hohes DB-Glas-Wartedach (Hoehe ab
+   Bahnsteigoberkante) mit 4 Anthrazit-Stuetzen, Glas-Rueckwand und
+   2 Wartebaenken, das blaue DB-Stationsschild HESEPE (3,05 m
+   breit, Schildmitte 3,05 m ueber dem Bahnsteig), eine
+   Leucht-Abfahrtstafel, eine doppelseitige Bahnhofsuhr (Mitte
+   3,65 m ueber dem Bahnsteig, Zeiger folgen der Stunde) und
+   2 Bahnsteig-Leuchtmasten (5,20 m ueber dem Bahnsteig). Am
+   Boden daneben: rot-silberner DB-Fahrkartenautomat (1,95 m ab
+   Bahnsteigoberkante), Fahrplan-Vitrine an der Glasrueckwand,
+   2 Muelleimer auf dem Bahnsteig und 5 Fahrrad-Anlehnbuegel auf
+   dem westlichen Vorplatz. Alle Teile stehen exakt auf
+   heightAt(x, z) (Standard: groundHeightAt); Schild, Tafel,
+   Uhr, Mastlampen und Automatendisplay laufen nur ueber
+   emissiveIntensity (Tag/Nacht ueber updateBahnhofP34). ---- */
+export const BAHNHOF_P34_CFG = {
+  clearance: { minTrackClearM: 3.2, platformEdgeClearM: 3.5 },
+  platform: {
+    lengthM: 24, widthM: 3, heightM: 0.55,
+    concreteColor: 0x9a9484, concreteDarkColor: 0x7d786a,
+    whiteLineColor: 0xf2f0e6, tactileColor: 0xd8c26a,
+    safetyLineW: 0.3, tactileW: 0.4, markH: 0.03,
+    rampRunM: 3.5, rampW: 2
+  },
+  shelter: {
+    lenM: 10, depM: 1.8, roofHFromPlatform: 3.4, roofT: 0.12,
+    postSize: 0.14, postCount: 4, benchCount: 2,
+    anthraciteColor: 0x2b2f2c, glassColor: 0xbcd8e2, glassOpacity: 0.4,
+    benchColor: 0x8a6a3d, benchLegColor: 0x3a4046
+  },
+  sign: {
+    panelW: 3.05, panelH: 0.85, centreFromPlatform: 3.05,
+    bg: '#1d4e89', fg: '#ffffff', text: 'HESEPE',
+    dayIntensity: 0.35, nightIntensity: 2.2
+  },
+  departure: {
+    panelW: 2.2, panelH: 1.2, centreFromPlatform: 2.45,
+    dayIntensity: 0.4, nightIntensity: 2.4
+  },
+  clock: {
+    faceR: 0.5, centreFromPlatform: 3.65, rimColor: 0x2b2f2c,
+    dayIntensity: 0.25, nightIntensity: 2.0
+  },
+  mast: {
+    mastH: 5.2, poleR: 0.08, armLen: 1.6, poleColor: 0x3a4046,
+    lampColor: 0xffe6b0, dayIntensity: 0.2, nightIntensity: 2.2
+  },
+  ticketMachine: {
+    heightM: 1.95, widthM: 0.95, depthM: 0.6,
+    redColor: 0xc1271b, silverColor: 0xb8bcc2, darkColor: 0x2b2f2c,
+    displayDayIntensity: 0.3, displayNightIntensity: 1.8
+  },
+  timetable: { frameColor: 0x2b2f2c, sheetColor: 0xf2ecd8, sheetEmissive: 0.35 },
+  bin: { r: 0.28, h: 0.65, color: 0x2e4a3a },
+  bikeRack: { heightM: 0.8, widthM: 0.66, color: 0xa8adb5 }
+};
+export const BAHNHOF_P34_LAYOUT = {
+  track: { id: 'rb18-gleismitte', label: 'RB18-Gleismitte', x: HESEPE_WORLD.railX, z: HESEPE_WORLD.stationZ },
+  crossing: { id: 'bahnuebergang-bahnhofstrasse', label: 'Bahnuebergang Bahnhofstrasse', x: CROSSING_CFG.x, z: CROSSING_CFG.roadZ },
+  platform: {
+    id: 'rb18-bahnsteig-west', label: 'Erhoehter RB18-Bahnsteig West',
+    x: 355, z: 90, ry: 0, lengthM: 24, widthM: 3, heightM: 0.55,
+    edgeClearanceM: 3.5, obstacleR: 0
+  },
+  ramp: {
+    id: 'bahnsteig-rampe-sued', label: 'Bahnsteig-Rampe Sued',
+    x: 355, z: 76.25, ry: 0, runM: 3.5, widthM: 2
+  },
+  shelter: {
+    id: 'db-glas-wartedach', label: 'DB-Glas-Wartedach Hesepe',
+    x: 354.5, z: 90, ry: 0, lenM: 10, depM: 1.8, roofHFromPlatform: 3.4,
+    posts: [
+      { id: 'west-nord', dx: -0.75, dz: -4.5 }, { id: 'ost-nord', dx: 0.75, dz: -4.5 },
+      { id: 'west-sued', dx: -0.75, dz: 4.5 }, { id: 'ost-sued', dx: 0.75, dz: 4.5 }
+    ],
+    benches: [
+      { id: 'wartebank-nord', dz: -2.2 }, { id: 'wartebank-sued', dz: 2.2 }
+    ],
+    obstacleR: 0
+  },
+  sign: {
+    id: 'db-stationsschild', label: 'DB-Bahnhofsschild HESEPE',
+    x: 355, z: 99.5, ry: 0, text: 'HESEPE', panelW: 3.05, panelH: 0.85,
+    centreFromPlatform: 3.05, obstacleR: 0.5
+  },
+  departure: {
+    id: 'leucht-abfahrtstafel', label: 'Leucht-Abfahrtstafel RB18',
+    x: 355.2, z: 80, ry: 0, panelW: 2.2, panelH: 1.2,
+    centreFromPlatform: 2.45, obstacleR: 0.8
+  },
+  clock: {
+    id: 'bahnhofsuhr', label: 'Doppelseitige Bahnhofsuhr Hesepe',
+    x: 355, z: 96.3, ry: 0, faceR: 0.5, centreFromPlatform: 3.65,
+    obstacleR: 0.4
+  },
+  masts: [
+    { id: 'bahnsteig-mast-nord', label: 'Bahnsteig-Leuchtmast Nord', x: 353.9, z: 100.2, ry: 0, mastH: 5.2, obstacleR: 0.4 },
+    { id: 'bahnsteig-mast-sued', label: 'Bahnsteig-Leuchtmast Sued', x: 353.9, z: 79.8, ry: 0, mastH: 5.2, obstacleR: 0.4 }
+  ],
+  ticketMachine: {
+    id: 'db-fahrkartenautomat', label: 'DB-Fahrkartenautomat Rot-Silber',
+    x: 354.3, z: 83, ry: 0, heightM: 1.95, obstacleR: 0.7
+  },
+  timetableCase: {
+    id: 'fahrplan-vitrine', label: 'Fahrplan-Vitrine am Wartedach',
+    x: 353.62, z: 89.2, ry: 0, obstacleR: 0
+  },
+  bins: [
+    { id: 'muelleimer-nord', label: 'Muelleimer Bahnsteig Nord', x: 354, z: 96.8, obstacleR: 0.35 },
+    { id: 'muelleimer-sued', label: 'Muelleimer Bahnsteig Sued', x: 354, z: 84, obstacleR: 0.35 }
+  ],
+  bikeRacks: [
+    { id: 'fahrradbuegel-1', label: 'Fahrrad-Anlehnbuegel 1', x: 352.2, z: 80, obstacleR: 0.4 },
+    { id: 'fahrradbuegel-2', label: 'Fahrrad-Anlehnbuegel 2', x: 352.2, z: 82, obstacleR: 0.4 },
+    { id: 'fahrradbuegel-3', label: 'Fahrrad-Anlehnbuegel 3', x: 352.2, z: 84, obstacleR: 0.4 },
+    { id: 'fahrradbuegel-4', label: 'Fahrrad-Anlehnbuegel 4', x: 352.2, z: 86, obstacleR: 0.4 },
+    { id: 'fahrradbuegel-5', label: 'Fahrrad-Anlehnbuegel 5', x: 352.2, z: 88, obstacleR: 0.4 }
+  ]
+};
+export function bahnhofP34SignIntensityAt(hour) {
+  return ruralLightOnAt(hour)
+    ? BAHNHOF_P34_CFG.sign.nightIntensity
+    : BAHNHOF_P34_CFG.sign.dayIntensity;
+}
+export function bahnhofP34LampIntensityAt(hour) {
+  return ruralLightOnAt(hour)
+    ? BAHNHOF_P34_CFG.mast.nightIntensity
+    : BAHNHOF_P34_CFG.mast.dayIntensity;
+}
+/* Alle Teile als EINE Gruppe `hesepe-bahnhof-p34`
+   (userData.isDynamicEffect = true, 0 neue PointLights) in 4
+   Untergruppen: Bahnsteig mit Rampe (1), Glas-Wartedach (2),
+   Schild, Abfahrtstafel, Uhr und Leuchtmasten (3) sowie
+   Fahrkartenautomat, Fahrplan-Vitrine, Muelleimer und
+   Fahrrad-Buegel (4). Jede Untergruppe steht exakt auf
+   heightAt(x, z) (Standard: groundHeightAt); die
+   Bahnsteigoberkante liegt 0,55 m darueber, alle Hoehenangaben
+   der Aufbauten gelten ab dieser Oberkante. Schild, Tafel,
+   Uhrfenster, Mastlampen und Automatendisplay werden von
+   updateBahnhofP34 ueber emissive gesteuert. */
+export function createBahnhofP34(heightAt = groundHeightAt) {
+  const hAt = typeof heightAt === 'function' ? heightAt : groundHeightAt;
+  const C = BAHNHOF_P34_CFG;
+  const L = BAHNHOF_P34_LAYOUT;
+  const root = new THREE.Group();
+  root.name = 'hesepe-bahnhof-p34';
+  root.userData.isDynamicEffect = true;
+  const platTop = C.platform.heightM;
+  const part = (parent, w, h, d, mat, x, y, z, ry = 0) => {
+    const m = boxMesh(parent, w, h, d, mat, x, y, z, ry);
+    m.castShadow = true;
+    return m;
+  };
+  const cyl = (parent, rTop, rBot, h, mat, x, y, z, seg = 12) => {
+    const m = new THREE.Mesh(new THREE.CylinderGeometry(rTop, rBot, h, seg), mat);
+    m.position.set(x, y, z);
+    m.castShadow = true;
+    parent.add(m);
+    return m;
+  };
+  const subGroup = (kind, def, name) => {
+    const gy = hAt(def.x, def.z);
+    const g = new THREE.Group();
+    g.name = name;
+    g.position.set(def.x, gy, def.z);
+    g.rotation.y = def.ry || 0;
+    g.userData = {
+      isBahnhofP34: true, kind, id: def.id, label: def.label,
+      x: def.x, z: def.z, ry: def.ry || 0, groundY: gy,
+      trackClearM: Math.abs(def.x - L.track.x)
+    };
+    root.add(g);
+    return g;
+  };
+  /* ----- Gruppe 1: erhoehter RB18-Bahnsteig mit Rampe ----- */
+  const P = C.platform;
+  const platGy = hAt(L.platform.x, L.platform.z);
+  const platform = new THREE.Group();
+  platform.name = 'bahnhof-p34-platform';
+  platform.position.set(L.platform.x, platGy, L.platform.z);
+  platform.rotation.y = L.platform.ry || 0;
+  platform.userData = {
+    isBahnhofP34: true, kind: 'bahnsteig', id: L.platform.id,
+    label: L.platform.label, x: L.platform.x, z: L.platform.z,
+    ry: L.platform.ry || 0, groundY: platGy, topY: platGy + P.heightM,
+    lengthM: P.lengthM, widthM: P.widthM, heightM: P.heightM,
+    edgeClearanceM: L.track.x - (L.platform.x + P.widthM / 2)
+  };
+  root.add(platform);
+  const slab = part(platform, P.widthM, P.heightM, P.lengthM,
+    stdMat(P.concreteColor, 0.95, 0), 0, P.heightM / 2, 0);
+  slab.name = 'bahnhof-p34-platform-slab';
+  slab.castShadow = false;
+  slab.userData = { isBahnhofP34Part: true, kind: 'bahnsteigPlatte', id: L.platform.id, topY: platGy + P.heightM };
+  const edgeFace = part(platform, 0.08, P.heightM - 0.08, P.lengthM,
+    stdMat(P.concreteDarkColor, 0.95, 0), P.widthM / 2 - 0.04, (P.heightM - 0.08) / 2, 0);
+  edgeFace.name = 'bahnhof-p34-platform-edge';
+  edgeFace.castShadow = false;
+  const markLen = P.lengthM - 0.8;
+  const whiteLine = part(platform, P.safetyLineW, P.markH, markLen,
+    stdMat(P.whiteLineColor, 0.85, 0), P.widthM / 2 - 0.35, P.heightM + P.markH / 2 - 0.005, 0);
+  whiteLine.name = 'bahnhof-p34-platform-white-line';
+  whiteLine.castShadow = false;
+  whiteLine.userData = { isBahnhofP34Part: true, kind: 'sicherheitslinie', id: L.platform.id };
+  const tactile = part(platform, P.tactileW, P.markH + 0.005, markLen,
+    stdMat(P.tactileColor, 0.9, 0), P.widthM / 2 - 0.78, P.heightM + (P.markH + 0.005) / 2 - 0.005, 0);
+  tactile.name = 'bahnhof-p34-platform-tactile';
+  tactile.castShadow = false;
+  tactile.userData = { isBahnhofP34Part: true, kind: 'taktileLeitstreifen', id: L.platform.id };
+  const rampSlopeLen = Math.hypot(P.rampRunM, P.heightM);
+  const ramp = part(platform, P.rampW, 0.12, rampSlopeLen + 0.2,
+    stdMat(P.concreteDarkColor, 0.95, 0),
+    0, P.heightM / 2 - 0.04, -(P.lengthM / 2 + P.rampRunM / 2));
+  ramp.name = 'bahnhof-p34-platform-ramp';
+  ramp.rotation.x = -Math.atan2(P.heightM, P.rampRunM);
+  ramp.userData = {
+    isBahnhofP34Part: true, kind: 'bahnsteigRampe', id: L.ramp.id,
+    runM: P.rampRunM, topY: platGy + P.heightM
+  };
+  /* ----- Gruppe 2: DB-Glas-Wartedach (3,40 m ab Bahnsteig) ----- */
+  const S = C.shelter;
+  const shelter = subGroup('wartedach', L.shelter, 'bahnhof-p34-shelter');
+  shelter.userData.roofHFromPlatform = S.roofHFromPlatform;
+  shelter.userData.roofTopY = shelter.userData.groundY + platTop + S.roofHFromPlatform;
+  const anthrMat = stdMat(S.anthraciteColor, 0.5, 0.55);
+  const shelterGlassMat = new THREE.MeshStandardMaterial({
+    color: S.glassColor, transparent: true, opacity: S.glassOpacity,
+    roughness: 0.15, metalness: 0.1, side: THREE.DoubleSide
+  });
+  const roofUnderFromPlatform = S.roofHFromPlatform - S.roofT;
+  const postH = roofUnderFromPlatform;
+  for (const pd of L.shelter.posts) {
+    const post = part(shelter, S.postSize, postH, S.postSize, anthrMat,
+      pd.dx, platTop + postH / 2, pd.dz);
+    post.name = `bahnhof-p34-shelter-post-${pd.id}`;
+    post.userData = {
+      isBahnhofP34Part: true, kind: 'wartedachStuetze', id: pd.id,
+      x: L.shelter.x + pd.dx, z: L.shelter.z + pd.dz,
+      groundY: shelter.userData.groundY
+    };
+  }
+  for (const sideX of [-1, 1]) {
+    const beam = part(shelter, 0.12, 0.18, S.lenM + 0.4, anthrMat,
+      sideX * (S.depM / 2 + 0.05), platTop + roofUnderFromPlatform - 0.09, 0);
+    beam.name = sideX < 0 ? 'bahnhof-p34-shelter-beam-west' : 'bahnhof-p34-shelter-beam-east';
+  }
+  for (const bz of [-S.lenM / 2, 0, S.lenM / 2]) {
+    const cross = part(shelter, S.depM + 0.3, 0.14, 0.12, anthrMat,
+      0, platTop + roofUnderFromPlatform - 0.07, bz);
+    cross.name = 'bahnhof-p34-shelter-beam-cross';
+  }
+  const shelterRoof = part(shelter, S.depM + 0.3, S.roofT, S.lenM + 0.4, shelterGlassMat,
+    0, platTop + roofUnderFromPlatform + S.roofT / 2, 0);
+  shelterRoof.name = 'bahnhof-p34-shelter-glasdach';
+  shelterRoof.castShadow = false;
+  shelterRoof.userData = {
+    isBahnhofP34Part: true, kind: 'wartedachGlasdach', id: L.shelter.id,
+    roofY0: shelter.userData.groundY + platTop + roofUnderFromPlatform,
+    roofY1: shelter.userData.groundY + platTop + S.roofHFromPlatform
+  };
+  const backWall = part(shelter, 0.06, 2.2, S.lenM - 0.4, shelterGlassMat,
+    -(S.depM / 2) + 0.07, platTop + 0.25 + 1.1, 0);
+  backWall.name = 'bahnhof-p34-shelter-backglass';
+  backWall.castShadow = false;
+  backWall.userData = { isBahnhofP34Part: true, kind: 'glasRueckwand', id: L.shelter.id };
+  part(shelter, 0.1, 0.12, S.lenM - 0.4, anthrMat, -(S.depM / 2) + 0.07, platTop + 0.25, 0)
+    .name = 'bahnhof-p34-shelter-backglass-rail-low';
+  part(shelter, 0.1, 0.12, S.lenM - 0.4, anthrMat, -(S.depM / 2) + 0.07, platTop + 2.45, 0)
+    .name = 'bahnhof-p34-shelter-backglass-rail-high';
+  const benchWoodMat = stdMat(S.benchColor, 0.8, 0);
+  const benchLegMat = stdMat(S.benchLegColor, 0.5, 0.5);
+  for (const bd of L.shelter.benches) {
+    const bench = new THREE.Group();
+    bench.name = `bahnhof-p34-shelter-${bd.id}`;
+    bench.position.set(-0.35, platTop, bd.dz);
+    bench.userData = {
+      isBahnhofP34Part: true, kind: 'wartebank', id: bd.id,
+      x: L.shelter.x - 0.35, z: L.shelter.z + bd.dz,
+      groundY: shelter.userData.groundY
+    };
+    shelter.add(bench);
+    part(bench, 0.45, 0.07, 2.2, benchWoodMat, 0, 0.45, 0).name = `bahnhof-p34-shelter-${bd.id}-seat`;
+    part(bench, 0.06, 0.5, 2.2, benchWoodMat, -0.23, 0.85, 0).name = `bahnhof-p34-shelter-${bd.id}-back`;
+    for (const lz of [-0.95, 0.95]) {
+      part(bench, 0.4, 0.45, 0.08, benchLegMat, 0, 0.225, lz)
+        .name = `bahnhof-p34-shelter-${bd.id}-leg`;
+    }
+  }
+  /* ----- Gruppe 3: Schild, Abfahrtstafel, Uhr, Leuchtmasten ----- */
+  const signs = subGroup('schilderUhrMasten',
+    { id: 'bahnhof-schilder', label: 'Stationsschild, Tafel, Uhr und Masten', x: 355, z: 90, ry: 0 },
+    'bahnhof-p34-signs');
+  const makeFaceMat = (canvasW, canvasH, draw, fallbackColor, emissiveHex, dayIntensity) => {
+    if (typeof document !== 'undefined' && document.createElement) {
+      const cv = document.createElement('canvas');
+      cv.width = canvasW;
+      cv.height = canvasH;
+      draw(cv.getContext('2d'), canvasW, canvasH);
+      const tex = new THREE.CanvasTexture(cv);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      tex.anisotropy = 4;
+      return new THREE.MeshStandardMaterial({
+        map: tex, emissive: 0xffffff, emissiveMap: tex,
+        emissiveIntensity: dayIntensity, roughness: 0.4, metalness: 0
+      });
+    }
+    return new THREE.MeshStandardMaterial({
+      color: fallbackColor, emissive: emissiveHex,
+      emissiveIntensity: dayIntensity, roughness: 0.4, metalness: 0
+    });
+  };
+  const addFacePair = (parent, w, h, mat, y, namePrefix, flagKey, id) => {
+    for (const side of [1, -1]) {
+      const face = new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat);
+      face.name = `${namePrefix}-${side > 0 ? 'ost' : 'west'}`;
+      face.position.set(side * 0.055, y, 0);
+      face.rotation.y = side > 0 ? Math.PI / 2 : -Math.PI / 2;
+      face.castShadow = false;
+      face.userData = { isBahnhofP34Part: true, kind: namePrefix, id, [flagKey]: true };
+      parent.add(face);
+    }
+  };
+  /* Blaues DB-Stationsschild HESEPE, Norden des Bahnsteigs. */
+  const SG = C.sign;
+  const dbSignMat = makeFaceMat(1024, 288, (g, W, H) => {
+    g.fillStyle = SG.bg;
+    g.fillRect(0, 0, W, H);
+    g.strokeStyle = SG.fg;
+    g.lineWidth = 10;
+    g.strokeRect(14, 14, W - 28, H - 28);
+    g.fillStyle = '#ffffff';
+    g.fillRect(48, 64, 170, 160);
+    g.fillStyle = SG.bg;
+    g.font = '900 104px Arial, sans-serif';
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.fillText('DB', 133, 150);
+    g.fillStyle = SG.fg;
+    g.font = '900 150px Arial, sans-serif';
+    g.fillText(SG.text, (W + 218) / 2, H / 2 + 6, W - 300);
+  }, 0x1d4e89, 0x8fb8e8, SG.dayIntensity);
+  {
+    const def = L.sign;
+    const sg = new THREE.Group();
+    sg.name = 'bahnhof-p34-db-sign';
+    sg.position.set(def.x - 355, 0, def.z - 90);
+    sg.userData = {
+      isBahnhofP34: true, kind: 'dbStationsschild', id: def.id, label: def.label,
+      x: def.x, z: def.z, groundY: signs.userData.groundY,
+      panelW: SG.panelW, panelH: SG.panelH,
+      centreY: signs.userData.groundY + platTop + SG.centreFromPlatform
+    };
+    signs.add(sg);
+    const postTopFromPlatform = SG.centreFromPlatform + 0.3;
+    for (const pz of [-0.9, 0.9]) {
+      const post = part(sg, 0.12, postTopFromPlatform, 0.12, anthrMat, 0, platTop + postTopFromPlatform / 2, pz);
+      post.name = 'bahnhof-p34-db-sign-post';
+    }
+    part(sg, 0.08, SG.panelH, SG.panelW, stdMat(0x1d4e89, 0.5, 0.1),
+      0, platTop + SG.centreFromPlatform, 0).name = 'bahnhof-p34-db-sign-backing';
+    addFacePair(sg, SG.panelW, SG.panelH, dbSignMat,
+      platTop + SG.centreFromPlatform, 'dbSignFace', 'isBahnhofP34Sign', def.id);
+  }
+  /* Leucht-Abfahrtstafel, Sueden des Bahnsteigs. */
+  const DP = C.departure;
+  const departureMat = makeFaceMat(512, 280, (g, W, H) => {
+    g.fillStyle = '#141414';
+    g.fillRect(0, 0, W, H);
+    g.fillStyle = '#ffb000';
+    g.textAlign = 'left';
+    g.textBaseline = 'middle';
+    g.font = '900 58px Arial, sans-serif';
+    g.fillText('RB18', 28, 52);
+    g.font = '700 34px Arial, sans-serif';
+    g.fillText('ABFAHRT', 300, 52);
+    g.font = '700 40px Arial, sans-serif';
+    g.fillText('HESEPE', 28, 128);
+    g.fillText('16:42', 320, 128);
+    g.font = '700 32px Arial, sans-serif';
+    g.fillText('GLEIS 1', 28, 202);
+    g.fillStyle = '#e8e8e8';
+    g.fillText('MUSEUMSDORF', 28, 250);
+    g.fillStyle = '#ffb000';
+    g.fillText('PUENKTLICH', 320, 250);
+  }, 0x141414, 0xffb000, DP.dayIntensity);
+  {
+    const def = L.departure;
+    const dg = new THREE.Group();
+    dg.name = 'bahnhof-p34-departure-board';
+    dg.position.set(def.x - 355, 0, def.z - 90);
+    dg.userData = {
+      isBahnhofP34: true, kind: 'leuchtAbfahrtstafel', id: def.id, label: def.label,
+      x: def.x, z: def.z, groundY: signs.userData.groundY,
+      panelW: DP.panelW, panelH: DP.panelH,
+      centreY: signs.userData.groundY + platTop + DP.centreFromPlatform
+    };
+    signs.add(dg);
+    for (const pz of [-0.75, 0.75]) {
+      const post = part(dg, 0.12, DP.centreFromPlatform + 0.4, 0.12, anthrMat,
+        0, platTop + (DP.centreFromPlatform + 0.4) / 2, pz);
+      post.name = 'bahnhof-p34-departure-post';
+    }
+    part(dg, 0.1, DP.panelH, DP.panelW, anthrMat,
+      0, platTop + DP.centreFromPlatform, 0).name = 'bahnhof-p34-departure-backing';
+    addFacePair(dg, DP.panelW, DP.panelH, departureMat,
+      platTop + DP.centreFromPlatform, 'departureFace', 'isBahnhofP34Departure', def.id);
+  }
+  /* Doppelseitige Bahnhofsuhr, Mitte 3,65 m ueber dem Bahnsteig. */
+  const CK = C.clock;
+  const clockFaceMat = makeFaceMat(512, 512, (g, W, H) => {
+    g.fillStyle = '#f4f1e6';
+    g.fillRect(0, 0, W, H);
+    g.strokeStyle = '#222222';
+    g.lineWidth = 14;
+    g.beginPath();
+    g.arc(256, 256, 238, 0, Math.PI * 2);
+    g.stroke();
+    g.lineWidth = 10;
+    for (let i = 0; i < 12; i++) {
+      const a = (i / 12) * Math.PI * 2;
+      const major = i % 3 === 0;
+      const r0 = major ? 178 : 198;
+      g.beginPath();
+      g.moveTo(256 + Math.sin(a) * r0, 256 - Math.cos(a) * r0);
+      g.lineTo(256 + Math.sin(a) * 226, 256 - Math.cos(a) * 226);
+      g.stroke();
+    }
+    g.fillStyle = '#222222';
+    g.beginPath();
+    g.arc(256, 256, 16, 0, Math.PI * 2);
+    g.fill();
+  }, 0xf4f1e6, 0xfff6d8, CK.dayIntensity);
+  {
+    const def = L.clock;
+    const cg = new THREE.Group();
+    cg.name = 'bahnhof-p34-clock';
+    cg.position.set(def.x - 355, 0, def.z - 90);
+    cg.userData = {
+      isBahnhofP34: true, kind: 'bahnhofsuhr', id: def.id, label: def.label,
+      x: def.x, z: def.z, groundY: signs.userData.groundY,
+      faceR: CK.faceR, centreY: signs.userData.groundY + platTop + CK.centreFromPlatform
+    };
+    signs.add(cg);
+    const centreY = platTop + CK.centreFromPlatform;
+    part(cg, 0.5, 0.18, 0.5, anthrMat, 0, platTop + 0.09, 0).name = 'bahnhof-p34-clock-base';
+    part(cg, 0.14, CK.centreFromPlatform, 0.14, anthrMat,
+      0, platTop + CK.centreFromPlatform / 2, 0).name = 'bahnhof-p34-clock-post';
+    const rim = cyl(cg, CK.faceR + 0.08, CK.faceR + 0.08, 0.2,
+      stdMat(CK.rimColor, 0.5, 0.4), 0, centreY, 0, 24);
+    rim.name = 'bahnhof-p34-clock-rim';
+    rim.rotation.z = Math.PI / 2;
+    const handMat = stdMat(0x222222, 0.5, 0.2);
+    for (const side of [1, -1]) {
+      const faceName = side > 0 ? 'ost' : 'west';
+      const face = new THREE.Mesh(new THREE.CircleGeometry(CK.faceR, 32), clockFaceMat);
+      face.name = `bahnhof-p34-clock-face-${faceName}`;
+      face.position.set(side * 0.11, centreY, 0);
+      face.rotation.y = side > 0 ? Math.PI / 2 : -Math.PI / 2;
+      face.castShadow = false;
+      face.userData = {
+        isBahnhofP34Part: true, kind: 'clockFace', id: def.id,
+        isBahnhofP34ClockFace: true, face: faceName
+      };
+      cg.add(face);
+      const hourPivot = new THREE.Group();
+      hourPivot.name = `bahnhof-p34-clock-hour-${faceName}`;
+      hourPivot.position.set(side * 0.14, centreY, 0);
+      hourPivot.userData = {
+        isBahnhofP34Part: true, kind: 'clockHourHand', id: def.id,
+        isBahnhofP34ClockHourHand: true, face: faceName
+      };
+      cg.add(hourPivot);
+      part(hourPivot, 0.03, 0.3, 0.055, handMat, 0, 0.1, 0)
+        .name = `bahnhof-p34-clock-hourhand-${faceName}`;
+      const minutePivot = new THREE.Group();
+      minutePivot.name = `bahnhof-p34-clock-minute-${faceName}`;
+      minutePivot.position.set(side * 0.145, centreY, 0);
+      minutePivot.userData = {
+        isBahnhofP34Part: true, kind: 'clockMinuteHand', id: def.id,
+        isBahnhofP34ClockMinuteHand: true, face: faceName
+      };
+      cg.add(minutePivot);
+      part(minutePivot, 0.03, 0.44, 0.04, handMat, 0, 0.16, 0)
+        .name = `bahnhof-p34-clock-minutehand-${faceName}`;
+    }
+  }
+  /* 2 Bahnsteig-Leuchtmasten (5,20 m ueber dem Bahnsteig). */
+  const MT = C.mast;
+  const mastLampMat = new THREE.MeshStandardMaterial({
+    color: MT.lampColor, emissive: MT.lampColor,
+    emissiveIntensity: MT.dayIntensity, roughness: 0.4, metalness: 0
+  });
+  const mastPoleMat = stdMat(MT.poleColor, 0.45, 0.6);
+  for (const def of L.masts) {
+    const mg = new THREE.Group();
+    mg.name = `bahnhof-p34-mast-${def.id}`;
+    mg.position.set(def.x - 355, 0, def.z - 90);
+    mg.userData = {
+      isBahnhofP34: true, kind: 'bahnsteigLeuchtmast', id: def.id, label: def.label,
+      x: def.x, z: def.z, groundY: signs.userData.groundY, mastH: MT.mastH,
+      topY: signs.userData.groundY + platTop + MT.mastH
+    };
+    signs.add(mg);
+    const mBase = cyl(mg, 0.2, 0.26, 0.5, mastPoleMat, 0, platTop + 0.25, 0, 14);
+    mBase.name = `bahnhof-p34-mast-${def.id}-sockel`;
+    const pole = cyl(mg, MT.poleR - 0.01, MT.poleR + 0.01, MT.mastH, mastPoleMat,
+      0, platTop + MT.mastH / 2, 0, 12);
+    pole.name = `bahnhof-p34-mast-${def.id}-mast`;
+    cyl(mg, 0.09, 0.09, 0.07, anthrMat, 0, platTop + MT.mastH + 0.035, 0, 10)
+      .name = `bahnhof-p34-mast-${def.id}-kappe`;
+    part(mg, MT.armLen, 0.1, 0.1, mastPoleMat, MT.armLen / 2 - 0.1, platTop + MT.mastH - 0.15, 0)
+      .name = `bahnhof-p34-mast-${def.id}-ausleger`;
+    part(mg, 0.7, 0.14, 0.28, anthrMat, MT.armLen - 0.2, platTop + MT.mastH - 0.22, 0)
+      .name = `bahnhof-p34-mast-${def.id}-kopf`;
+    const lamp = part(mg, 0.55, 0.05, 0.2, mastLampMat, MT.armLen - 0.2, platTop + MT.mastH - 0.315, 0);
+    lamp.name = `bahnhof-p34-mast-${def.id}-leuchte`;
+    lamp.castShadow = false;
+    lamp.userData = {
+      isBahnhofP34Part: true, kind: 'mastLeuchte', id: def.id,
+      isBahnhofP34MastLamp: true
+    };
+  }
+  /* ----- Gruppe 4: Automat, Vitrine, Muelleimer, Fahrrad-Buegel ----- */
+  const service = subGroup('service',
+    { id: 'bahnhof-service', label: 'Fahrkartenautomat, Vitrine, Eimer und Buegel', x: 354, z: 90, ry: 0 },
+    'bahnhof-p34-service');
+  const TM = C.ticketMachine;
+  const ticketDisplayMat = makeFaceMat(256, 200, (g, W, H) => {
+    g.fillStyle = '#14406e';
+    g.fillRect(0, 0, W, H);
+    g.strokeStyle = '#ffffff';
+    g.lineWidth = 6;
+    g.strokeRect(10, 10, W - 20, H - 20);
+    g.fillStyle = '#ffffff';
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.font = '900 40px Arial, sans-serif';
+    g.fillText('FAHRKARTEN', W / 2, 62);
+    g.font = '700 30px Arial, sans-serif';
+    g.fillText('RB18  HESEPE', W / 2, 118);
+    g.fillText('DB  AUTOMAT', W / 2, 160);
+  }, 0x14406e, 0x8fb8e8, TM.displayDayIntensity);
+  {
+    const def = L.ticketMachine;
+    const tg = new THREE.Group();
+    tg.name = 'bahnhof-p34-ticket-machine';
+    tg.position.set(def.x - 354, 0, def.z - 90);
+    tg.userData = {
+      isBahnhofP34: true, kind: 'dbFahrkartenautomat', id: def.id, label: def.label,
+      x: def.x, z: def.z, groundY: service.userData.groundY, heightM: TM.heightM,
+      topY: service.userData.groundY + platTop + TM.heightM
+    };
+    service.add(tg);
+    const silverMat = stdMat(TM.silverColor, 0.35, 0.65);
+    const redMat = stdMat(TM.redColor, 0.45, 0.25);
+    const darkMat = stdMat(TM.darkColor, 0.55, 0.4);
+    part(tg, TM.depthM + 0.1, 0.12, TM.widthM + 0.1, darkMat, 0, platTop + 0.06, 0)
+      .name = 'bahnhof-p34-ticket-machine-plinth';
+    part(tg, TM.depthM, TM.heightM - 0.12, TM.widthM, silverMat,
+      0, platTop + 0.12 + (TM.heightM - 0.12) / 2, 0).name = 'bahnhof-p34-ticket-machine-body';
+    part(tg, TM.depthM + 0.04, 0.38, TM.widthM + 0.04, redMat,
+      0, platTop + TM.heightM - 0.19, 0).name = 'bahnhof-p34-ticket-machine-red-band';
+    const display = new THREE.Mesh(new THREE.PlaneGeometry(0.65, 0.5), ticketDisplayMat);
+    display.name = 'bahnhof-p34-ticket-machine-display';
+    display.position.set(TM.depthM / 2 + 0.03, platTop + 1.32, 0);
+    display.rotation.y = Math.PI / 2;
+    display.castShadow = false;
+    display.userData = {
+      isBahnhofP34Part: true, kind: 'automatDisplay', id: def.id,
+      isBahnhofP34TicketDisplay: true
+    };
+    tg.add(display);
+    part(tg, TM.depthM + 0.04, 0.62, TM.widthM - 0.24, darkMat,
+      0, platTop + 0.52, 0).name = 'bahnhof-p34-ticket-machine-lower-panel';
+    part(tg, 0.05, 0.34, 0.1, darkMat, TM.depthM / 2 + 0.02, platTop + 0.78, -0.24)
+      .name = 'bahnhof-p34-ticket-machine-card-slot';
+    part(tg, 0.05, 0.06, 0.3, darkMat, TM.depthM / 2 + 0.02, platTop + 0.88, 0.12)
+      .name = 'bahnhof-p34-ticket-machine-coin-slot';
+    const dbTag = new THREE.Mesh(new THREE.PlaneGeometry(0.5, 0.2), ticketDisplayMat);
+    dbTag.name = 'bahnhof-p34-ticket-machine-db-tag';
+    dbTag.position.set(TM.depthM / 2 + 0.045, platTop + TM.heightM - 0.19, 0);
+    dbTag.rotation.y = Math.PI / 2;
+    dbTag.castShadow = false;
+    dbTag.userData = {
+      isBahnhofP34Part: true, kind: 'automatDisplay', id: def.id,
+      isBahnhofP34TicketDisplay: true
+    };
+    tg.add(dbTag);
+  }
+  {
+    const def = L.timetableCase;
+    const vg = new THREE.Group();
+    vg.name = 'bahnhof-p34-timetable-case';
+    vg.position.set(def.x - 354, 0, def.z - 90);
+    vg.userData = {
+      isBahnhofP34: true, kind: 'fahrplanVitrine', id: def.id, label: def.label,
+      x: def.x, z: def.z, groundY: service.userData.groundY
+    };
+    service.add(vg);
+    const frameMat = stdMat(C.timetable.frameColor, 0.5, 0.4);
+    part(vg, 0.12, 1.5, 1.1, frameMat, 0, platTop + 1.55, 0)
+      .name = 'bahnhof-p34-timetable-frame';
+    const sheetMat = makeFaceMat(256, 340, (g, W, H) => {
+      g.fillStyle = '#f2ecd8';
+      g.fillRect(0, 0, W, H);
+      g.fillStyle = '#1d4e89';
+      g.fillRect(0, 0, W, 54);
+      g.fillStyle = '#ffffff';
+      g.font = '900 34px Arial, sans-serif';
+      g.textAlign = 'center';
+      g.fillText('FAHRPLAN', W / 2, 38);
+      g.fillStyle = '#333333';
+      for (let i = 0; i < 7; i++) {
+        g.fillRect(18, 78 + i * 36, W - 36, 10);
+      }
+    }, 0xf2ecd8, 0xfff2cc, C.timetable.sheetEmissive);
+    const sheet = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 1.3), sheetMat);
+    sheet.name = 'bahnhof-p34-timetable-sheet';
+    sheet.position.set(-0.07, platTop + 1.55, 0);
+    sheet.rotation.y = -Math.PI / 2;
+    sheet.castShadow = false;
+    sheet.userData = { isBahnhofP34Part: true, kind: 'fahrplanBlatt', id: def.id };
+    vg.add(sheet);
+  }
+  const binMat = stdMat(C.bin.color, 0.6, 0.3);
+  const binDarkMat = stdMat(0x222222, 0.8, 0.1);
+  for (const def of L.bins) {
+    const bg = new THREE.Group();
+    bg.name = `bahnhof-p34-bin-${def.id}`;
+    bg.position.set(def.x - 354, 0, def.z - 90);
+    bg.userData = {
+      isBahnhofP34: true, kind: 'muelleimer', id: def.id, label: def.label,
+      x: def.x, z: def.z, groundY: service.userData.groundY, topY: service.userData.groundY + platTop + C.bin.h
+    };
+    service.add(bg);
+    cyl(bg, C.bin.r - 0.02, C.bin.r, C.bin.h, binMat, 0, platTop + C.bin.h / 2, 0, 16)
+      .name = `bahnhof-p34-bin-${def.id}-koerper`;
+    cyl(bg, C.bin.r + 0.015, C.bin.r + 0.015, 0.07, binMat, 0, platTop + C.bin.h + 0.035, 0, 16)
+      .name = `bahnhof-p34-bin-${def.id}-rand`;
+    cyl(bg, C.bin.r - 0.04, C.bin.r - 0.04, 0.03, binDarkMat, 0, platTop + C.bin.h + 0.075, 0, 16)
+      .name = `bahnhof-p34-bin-${def.id}-oeffnung`;
+  }
+  const rackMat = stdMat(C.bikeRack.color, 0.35, 0.7);
+  for (const def of L.bikeRacks) {
+    const rg = new THREE.Group();
+    rg.name = `bahnhof-p34-bike-rack-${def.id}`;
+    rg.position.set(def.x - 354, hAt(def.x, def.z) - service.userData.groundY, def.z - 90);
+    rg.userData = {
+      isBahnhofP34: true, kind: 'fahrradAnlehnbuegel', id: def.id, label: def.label,
+      x: def.x, z: def.z, groundY: hAt(def.x, def.z), heightM: C.bikeRack.heightM
+    };
+    service.add(rg);
+    for (const lz of [-0.3, 0.3]) {
+      part(rg, 0.06, C.bikeRack.heightM, 0.06, rackMat, 0, C.bikeRack.heightM / 2, lz)
+        .name = `bahnhof-p34-bike-rack-${def.id}-bein`;
+      part(rg, 0.16, 0.05, 0.16, rackMat, 0, 0.025, lz)
+        .name = `bahnhof-p34-bike-rack-${def.id}-fuss`;
+    }
+    part(rg, 0.06, 0.06, C.bikeRack.widthM, rackMat, 0, C.bikeRack.heightM, 0)
+      .name = `bahnhof-p34-bike-rack-${def.id}-querrohr`;
+  }
+  root.userData.platformId = L.platform.id;
+  root.userData.shelterId = L.shelter.id;
+  root.userData.signId = L.sign.id;
+  root.userData.departureId = L.departure.id;
+  root.userData.clockId = L.clock.id;
+  root.userData.ticketMachineId = L.ticketMachine.id;
+  root.userData.timetableCaseId = L.timetableCase.id;
+  root.userData.platformCount = 1;
+  root.userData.shelterCount = 1;
+  root.userData.signCount = 1;
+  root.userData.departureCount = 1;
+  root.userData.clockCount = 1;
+  root.userData.mastCount = L.masts.length;
+  root.userData.ticketMachineCount = 1;
+  root.userData.timetableCaseCount = 1;
+  root.userData.binCount = L.bins.length;
+  root.userData.bikeRackCount = L.bikeRacks.length;
+  root.userData.shelterPostCount = L.shelter.posts.length;
+  root.userData.benchCount = L.shelter.benches.length;
+  root.userData.platformTopY = platGy + P.heightM;
+  root.userData.platformHeightM = P.heightM;
+  root.userData.shelterRoofTopY = shelter.userData.roofTopY;
+  root.userData.signCentreY = signs.userData.groundY + platTop + SG.centreFromPlatform;
+  root.userData.clockCentreY = signs.userData.groundY + platTop + CK.centreFromPlatform;
+  root.userData.mastTopY = signs.userData.groundY + platTop + MT.mastH;
+  root.userData.ticketMachineTopY = service.userData.groundY + platTop + TM.heightM;
+  root.userData.signMaterials = [dbSignMat];
+  root.userData.departureMaterials = [departureMat];
+  root.userData.clockFaceMaterials = [clockFaceMat];
+  root.userData.mastLampMaterials = [mastLampMat];
+  root.userData.ticketDisplayMaterials = [ticketDisplayMat];
+  root.userData.platformGroundY = platGy;
+  root.userData.shelterGroundY = shelter.userData.groundY;
+  root.userData.signsGroundY = signs.userData.groundY;
+  root.userData.serviceGroundY = service.userData.groundY;
+  root.userData.mastGroundY = L.masts.map((d) => hAt(d.x, d.z));
+  root.userData.binGroundY = L.bins.map((d) => hAt(d.x, d.z));
+  root.userData.bikeRackGroundY = L.bikeRacks.map((d) => hAt(d.x, d.z));
+  root.userData.ticketMachineGroundY = hAt(L.ticketMachine.x, L.ticketMachine.z);
+  root.traverse((o) => { o.userData.isDynamicEffect = true; });
+  return root;
+}
+/* Schaltet DB-Stationsschild (tags 0,35, abends/nachts 2,2),
+   Leucht-Abfahrtstafel (0,4 / 2,4), Bahnhofsuhr-Ziffernblaetter
+   (0,25 / 2,0), die 2 Mastlampen (0,2 / 2,2) und das
+   Fahrkartenautomat-Display (0,3 / 1,8) ueber reines emissive
+   um - 0 neue PointLights. Die Uhrzeiger folgen der Stunde
+   (Ost-Seite gegen den Uhrzeigersinn, West-Seite gespiegelt,
+   nicht-finite Stunde = 12:00). Ohne Baum: Zaehler 0, die
+   Intensitaeten trotzdem als reine Regeln zurueckgegeben. */
+export function updateBahnhofP34(p34, hour) {
+  const night = ruralLightOnAt(hour);
+  const signIntensity = night ? BAHNHOF_P34_CFG.sign.nightIntensity : BAHNHOF_P34_CFG.sign.dayIntensity;
+  const departureIntensity = night ? BAHNHOF_P34_CFG.departure.nightIntensity : BAHNHOF_P34_CFG.departure.dayIntensity;
+  const clockIntensity = night ? BAHNHOF_P34_CFG.clock.nightIntensity : BAHNHOF_P34_CFG.clock.dayIntensity;
+  const mastIntensity = night ? BAHNHOF_P34_CFG.mast.nightIntensity : BAHNHOF_P34_CFG.mast.dayIntensity;
+  const ticketIntensity = night ? BAHNHOF_P34_CFG.ticketMachine.displayNightIntensity : BAHNHOF_P34_CFG.ticketMachine.displayDayIntensity;
+  const hRaw = Number(hour);
+  const hNorm = Number.isFinite(hRaw) ? ((hRaw % 24) + 24) % 24 : 12;
+  const hourAngle = ((hNorm % 12) / 12) * Math.PI * 2;
+  const minuteAngle = (hNorm % 1) * Math.PI * 2;
+  let signFaces = 0;
+  let departureFaces = 0;
+  let clockFaces = 0;
+  let mastLamps = 0;
+  let ticketDisplays = 0;
+  let clockHands = 0;
+  const apply = (o) => {
+    if (!o || !o.userData) return;
+    if (o.material && ('emissiveIntensity' in o.material)) {
+      if (o.userData.isBahnhofP34Sign) { o.material.emissiveIntensity = signIntensity; signFaces++; }
+      if (o.userData.isBahnhofP34Departure) { o.material.emissiveIntensity = departureIntensity; departureFaces++; }
+      if (o.userData.isBahnhofP34ClockFace) { o.material.emissiveIntensity = clockIntensity; clockFaces++; }
+      if (o.userData.isBahnhofP34MastLamp) { o.material.emissiveIntensity = mastIntensity; mastLamps++; }
+      if (o.userData.isBahnhofP34TicketDisplay) { o.material.emissiveIntensity = ticketIntensity; ticketDisplays++; }
+    }
+    const mirror = o.userData.face === 'west' ? -1 : 1;
+    if (o.userData.isBahnhofP34ClockHourHand) { o.rotation.x = mirror * hourAngle; clockHands++; }
+    if (o.userData.isBahnhofP34ClockMinuteHand) { o.rotation.x = mirror * minuteAngle; clockHands++; }
+  };
+  if (Array.isArray(p34)) {
+    for (const s of p34) if (s && typeof s.traverse === 'function') s.traverse(apply);
+  } else if (p34 && typeof p34.traverse === 'function') {
+    p34.traverse(apply);
+  }
+  return {
+    signFaces, departureFaces, clockFaces, mastLamps, ticketDisplays, clockHands,
+    signIntensity, departureIntensity, clockIntensity, mastIntensity, ticketIntensity,
+    hourAngle, minuteAngle
+  };
+}
+
+
+/* ---- Grafik-Detail Pfeiler 35 (Web, echte 1:1-Proportionen):
+   2 deutsche B68-/B218-Ueberkopf-Schilderbruecken mit 5,80 m
+   Durchfahrtshoehe, 1 Dorf-Ententeich mit Holz-Aussichtssteg und
+   2 leuchtende Orts-Infopylone als EINE Gruppe
+   `hesepe-gantry-pond-p35` (userData.isDynamicEffect = true, 0 neue
+   PointLights, statisches Welt-Mesh-Budget unveraendert
+   353 / 27 / 3985). Alle Teile stehen exakt auf heightAt(x, z)
+   (Standard: groundHeightAt).
+   Standorte (0 Ueberlappungen zu Bestand und Pfeilern 19-30):
+   B68-Portal bei (180, 280), 216 m suedlich der bestehenden
+   B68-Schilderbruecke (HESEPE_GANTRY, z = 64), 140 m suedlich der
+   B218-Bruecke und 106 m suedlich des suedlichen Brueckenrampen-Endes
+   (z = 174); Pfeiler bei x = 168 / 192 (12,0 m abseits der
+   B68-Mitte x = 180, Fahrbahnrand bei 7,5 m), ca. 140 m abseits der
+   naechsten Haeuser und 40 m abseits der naechsten Baeume.
+   B218-Portal bei (520, 140), 60 m oestlich des Stichkanals (x = 460)
+   und 340 m oestlich der B68; Pfeiler bei z = 128 / 152 (12,0 m
+   abseits der B218-Mitte z = 140, Fahrbahnrand bei 6,5 m), ca. 130 m
+   abseits der naechsten Haeuser und 95 m abseits der naechsten
+   Baeume, >= 46 m abseits aller Pfeiler-19-30-Punkte.
+   Ententeich bei (-138, 300) auf freier Gruenflaeche: 160 m abseits
+   der B218-Mitte, >= 140 m abseits der naechsten Haeuser, >= 20 m
+   abseits der naechsten Baeume, >= 40 m abseits aller
+   Pfeiler-19-30-Punkte; der westliche Feldrand liegt 12,9 m westlich
+   des Teichzentrums, die grosse Wasserellipse ragt nur 8,5 m nach
+   Westen. Infopylon LAB BRAMSCHE bei (21, 12): 20 m abseits der
+   Hauptstrasse (z = 32), 6,0 m vom Pavillon (21, 18) aus Pfeiler 29,
+   >= 10 m abseits der Dorfhaeuser an der Hauptstrasse. Infopylon HESEPE ZENTRUM
+   bei (249, 24): 8,0 m abseits der Bahnhofstrasse (z = 32),
+   >= 10 m abseits der naechsten Haeuser (280er-Bestand) und
+   >= 17 m abseits der Kirche (250, 58). ---- */
+export const GANTRY_POND_P35_CFG = {
+  reference: { playerH: 1.75, bulliH: 2.15, truckMinClearanceM: 5.4 },
+  gantry: {
+    legOffsetM: 12, spanM: 24, pillarH: 7.25, pillarTopY: 7.25,
+    beamBottomY: 5.8, beamTopY: 6.35, beamH: 0.55, clearanceM: 5.8,
+    panelW: 7.2, panelH: 1.15, panelCenterY: 6.55,
+    panelBottomY: 5.975, panelTopY: 7.125,
+    panelColor: '#f8cd24', panelColorHex: 0xf8cd24, frameColor: 0x1c1e20,
+    steelColor: 0x5f6a74, steelDarkColor: 0x33383e, concreteColor: 0x9a9484,
+    stripH: 0.09, stripDayIntensity: 0.25, stripNightIntensity: 2.0,
+    panelDayIntensity: 0.35, panelNightIntensity: 1.3,
+    chordSize: 0.26, trussHalf: 0.45
+  },
+  pond: {
+    waterRx: 8.5, waterRz: 6.5, shoreRx: 9.7, shoreRz: 7.7,
+    waterY: 0.055, shoreY: 0.03,
+    waterColor: 0x3d6b6e, waterEmissive: 0x2e5a63,
+    waterDayIntensity: 0.18, waterNightIntensity: 0.32, waterShimmerAmp: 0.08,
+    pierDeckTopY: 0.55, pierDeckW: 2.2, pierPlankCount: 8, pierPlankStep: 0.95,
+    pierX: -2, pierFromZ: 9.2, pierToZ: 1.7,
+    woodColor: 0x8a6a3d, woodDarkColor: 0x6b4f2a,
+    stoneColor: 0x8d8d84, sandColor: 0xcbb894, benchSeatY: 0.46
+  },
+  pylon: {
+    totalH: 3.2, housingW: 1.7, housingBottomY: 1.95, housingTopY: 3.1,
+    capTopY: 3.2, shaftW: 0.52, shaftD: 0.34,
+    baseW: 1.05, baseD: 0.62, baseH: 0.3,
+    vitrineW: 1.38, vitrineH: 0.83,
+    vitrineDayIntensity: 0.35, vitrineNightIntensity: 2.2,
+    steelColor: 0x2e3236, stripeColor: 0xf2c200,
+    concreteColor: 0x9a9484, frameColor: 0x1c1e20
+  }
+};
+export const GANTRY_POND_P35_LAYOUT = {
+  gantries: [
+    {
+      id: 'b68-suedportal', label: 'B68-Ueberkopf-Schilderbruecke Suedportal',
+      road: 'B68', x: 180, z: 280, ry: Math.PI, legOffsetM: 12, spanM: 24,
+      pillars: [
+        { id: 'west', localX: 12, x: 168, z: 280, footprintR: 1.05 },
+        { id: 'ost', localX: -12, x: 192, z: 280, footprintR: 1.05 }
+      ],
+      panels: [
+        { id: 'osnabrueck', text: 'B68 OSNABRÜCK', localX: -6.1 },
+        { id: 'bramsche', text: 'B68 BRAMSCHE', localX: 6.1 }
+      ]
+    },
+    {
+      id: 'b218-ostportal', label: 'B218-Ueberkopf-Schilderbruecke Ostportal',
+      road: 'B218', x: 520, z: 140, ry: -Math.PI / 2, legOffsetM: 12, spanM: 24,
+      pillars: [
+        { id: 'nord', localX: -12, x: 520, z: 128, footprintR: 1.05 },
+        { id: 'sued', localX: 12, x: 520, z: 152, footprintR: 1.05 }
+      ],
+      panels: [
+        { id: 'fuerstenau', text: 'B218 FÜRSTENAU', localX: -6.1 },
+        { id: 'anschluss', text: 'B68 ANSCHLUSS', localX: 6.1 }
+      ]
+    }
+  ],
+  pond: {
+    id: 'dorf-ententeich', label: 'Dorf-Ententeich mit Aussichtssteg',
+    x: -138, z: 300, ry: 0, footprintR: 12,
+    boulders: [
+      { id: 'nordwest', dx: -7.4, dz: -4.6, s: 0.85, ry: 0.4 },
+      { id: 'nord', dx: -1.8, dz: -6.2, s: 0.65, ry: 1.2 },
+      { id: 'nordost', dx: 4.2, dz: -5.6, s: 0.95, ry: 2.1 },
+      { id: 'ost', dx: 8.3, dz: -1.4, s: 0.7, ry: 0.9 },
+      { id: 'suedost', dx: 6.8, dz: 4.8, s: 0.8, ry: 1.7 },
+      { id: 'suedwest', dx: -6.6, dz: 5.0, s: 0.75, ry: 2.8 },
+      { id: 'west', dx: -9.0, dz: 0.6, s: 0.6, ry: 0.2 }
+    ],
+    bench: { id: 'uferbank', label: 'Uferbank Ententeich', dx: 5.2, dz: 9.6, x: -132.8, z: 309.6, ry: Math.PI, footprintR: 1.3 },
+    ducks: [
+      { id: 'ente-1', dx: -4, dz: -2, ry: 0.7, phase: 0, tone: 'weiss' },
+      { id: 'ente-2', dx: 2.5, dz: -3.5, ry: -0.8, phase: 2.1, tone: 'braun' },
+      { id: 'ente-3', dx: 0.5, dz: 1.5, ry: 2.4, phase: 4.2, tone: 'weiss' }
+    ]
+  },
+  pylons: [
+    {
+      id: 'zentrum', label: 'Orts-Infopylon HESEPE ZENTRUM', text: 'HESEPE ZENTRUM',
+      titleLines: ['HESEPE', 'ZENTRUM'], sub: 'BUS · KIRCHE · BAHNHOF',
+      x: 249, z: 24, ry: 0, footprintR: 0.95, obstacleR: 0.65
+    },
+    {
+      id: 'lab', label: 'Bus-Infopylon LAB BRAMSCHE', text: 'LAB BRAMSCHE',
+      titleLines: ['LAB', 'BRAMSCHE'], sub: 'BUS · B68 · IM REHHAGEN',
+      x: 21, z: 12, ry: 0, footprintR: 0.95, obstacleR: 0.65
+    }
+  ]
+};
+export function gantryPondStripIntensityAt(hour) {
+  return ruralLightOnAt(hour)
+    ? GANTRY_POND_P35_CFG.gantry.stripNightIntensity
+    : GANTRY_POND_P35_CFG.gantry.stripDayIntensity;
+}
+export function gantryPondPanelIntensityAt(hour) {
+  return ruralLightOnAt(hour)
+    ? GANTRY_POND_P35_CFG.gantry.panelNightIntensity
+    : GANTRY_POND_P35_CFG.gantry.panelDayIntensity;
+}
+export function gantryPondVitrineIntensityAt(hour) {
+  return ruralLightOnAt(hour)
+    ? GANTRY_POND_P35_CFG.pylon.vitrineNightIntensity
+    : GANTRY_POND_P35_CFG.pylon.vitrineDayIntensity;
+}
+export function gantryPondWaterIntensityAt(hour, elapsed) {
+  const C = GANTRY_POND_P35_CFG.pond;
+  const base = ruralLightOnAt(hour) ? C.waterNightIntensity : C.waterDayIntensity;
+  const t = Number(elapsed);
+  const wave = Number.isFinite(t) ? Math.sin(t * 1.3) * C.waterShimmerAmp : 0;
+  return Math.max(0.02, base + wave);
+}
+/* Alle Teile als EINE Gruppe `hesepe-gantry-pond-p35`
+   (userData.isDynamicEffect = true, 0 neue PointLights): die 2
+   Schilderbruecken mit Fachwerk-Pfeilern, Quertraeger (Unterkante
+   5,80 m, Oberkante 6,35 m) und gelben Richtungstafeln, der
+   Ententeich mit Steg, Findlingen, Bank und 3 Enten sowie die 2
+   Infopylone (3,20 m). Jede Untergruppe steht exakt auf
+   heightAt(x, z) (Standard: groundHeightAt); Leuchtstreifen,
+   Tafeln, Vitrinen und Teichwasser werden von
+   updateGantryPondP35 nur ueber emissiveIntensity und die
+   Enten ueber eine sanfte Bob-Bewegung gesteuert. */
+export function createGantryPondP35(heightAt = groundHeightAt) {
+  const hAt = typeof heightAt === 'function' ? heightAt : groundHeightAt;
+  const C = GANTRY_POND_P35_CFG;
+  const L = GANTRY_POND_P35_LAYOUT;
+  const G = C.gantry;
+  const root = new THREE.Group();
+  root.name = 'hesepe-gantry-pond-p35';
+  root.userData.isDynamicEffect = true;
+  const steelMat = stdMat(G.steelColor, 0.45, 0.65);
+  const steelDarkMat = stdMat(G.steelDarkColor, 0.5, 0.5);
+  const concreteMat = stdMat(G.concreteColor, 0.95, 0);
+  const frameMat = stdMat(G.frameColor, 0.55, 0.3);
+  const part = (parent, w, h, d, mat, x, y, z, ry = 0) => {
+    const m = boxMesh(parent, w, h, d, mat, x, y, z, ry);
+    m.castShadow = true;
+    return m;
+  };
+  const beamBetween = (parent, ax, ay, az, bx, by, bz, thick, mat, name) => {
+    const a = new THREE.Vector3(ax, ay, az);
+    const b = new THREE.Vector3(bx, by, bz);
+    const len = a.distanceTo(b);
+    const m = new THREE.Mesh(new THREE.BoxGeometry(thick, len, thick), mat);
+    m.position.copy(a).add(b).multiplyScalar(0.5);
+    m.quaternion.setFromUnitVectors(
+      new THREE.Vector3(0, 1, 0), b.clone().sub(a).normalize());
+    m.castShadow = true;
+    if (name) m.name = name;
+    parent.add(m);
+    return m;
+  };
+  const panelMaterial = (text) => {
+    if (typeof document !== 'undefined' && document.createElement) {
+      const cv = document.createElement('canvas');
+      cv.width = 1024;
+      cv.height = 164;
+      const c2 = cv.getContext('2d');
+      c2.fillStyle = G.panelColor;
+      c2.fillRect(0, 0, 1024, 164);
+      c2.strokeStyle = '#111111';
+      c2.lineWidth = 16;
+      c2.strokeRect(10, 10, 1004, 144);
+      c2.fillStyle = '#111111';
+      c2.textAlign = 'center';
+      c2.textBaseline = 'middle';
+      let size = 92;
+      c2.font = `900 ${size}px "Red Hat Display", Arial, sans-serif`;
+      while (size > 30 && c2.measureText(text).width > 920) {
+        size -= 4;
+        c2.font = `900 ${size}px "Red Hat Display", Arial, sans-serif`;
+      }
+      c2.fillText(text, 512, 86, 920);
+      const tex = new THREE.CanvasTexture(cv);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      tex.anisotropy = 8;
+      return new THREE.MeshStandardMaterial({
+        map: tex, emissive: 0xffffff, emissiveMap: tex,
+        emissiveIntensity: G.panelDayIntensity, roughness: 0.45, metalness: 0,
+        side: THREE.DoubleSide
+      });
+    }
+    return new THREE.MeshStandardMaterial({
+      color: G.panelColorHex, emissive: G.panelColorHex,
+      emissiveIntensity: G.panelDayIntensity, roughness: 0.45, metalness: 0,
+      side: THREE.DoubleSide
+    });
+  };
+  const stripMat = new THREE.MeshStandardMaterial({
+    color: G.panelColorHex, emissive: G.panelColorHex,
+    emissiveIntensity: G.stripDayIntensity, roughness: 0.4, metalness: 0
+  });
+  /* ----- 2 Ueberkopf-Schilderbruecken (Fachwerk, 5,80 m lichte Hoehe) ----- */
+  const pillarGroundY = [];
+  const gantryGroundY = [];
+  for (const def of L.gantries) {
+    const centreGy = hAt(def.x, def.z);
+    gantryGroundY.push(centreGy);
+    const g = new THREE.Group();
+    g.name = `gantry-p35-${def.id}`;
+    g.position.set(def.x, centreGy, def.z);
+    g.rotation.y = def.ry || 0;
+    g.userData = {
+      isGantryPondP35Part: true, kind: 'schilderbruecke', id: def.id, label: def.label,
+      road: def.road, x: def.x, z: def.z, ry: def.ry || 0, groundY: centreGy,
+      spanM: G.spanM, legOffsetM: G.legOffsetM, clearanceM: G.clearanceM,
+      beamBottomY: G.beamBottomY, beamTopY: G.beamTopY, pillarH: G.pillarH
+    };
+    root.add(g);
+    for (const pDef of def.pillars) {
+      const pGy = hAt(pDef.x, pDef.z);
+      pillarGroundY.push(pGy);
+      const pg = new THREE.Group();
+      pg.name = `gantry-p35-${def.id}-pfeiler-${pDef.id}`;
+      pg.position.set(pDef.localX, pGy - centreGy, 0);
+      pg.userData = {
+        isGantryPondP35Part: true, kind: 'fachwerkPfeiler', id: pDef.id,
+        gantryId: def.id, x: pDef.x, z: pDef.z, groundY: pGy,
+        heightM: G.pillarH, footprintR: pDef.footprintR
+      };
+      g.add(pg);
+      part(pg, 1.5, 0.3, 1.5, concreteMat, 0, 0.15, 0)
+        .name = `gantry-p35-${def.id}-pfeiler-${pDef.id}-sockel`;
+      const hh = G.trussHalf;
+      const chH = G.pillarH - 0.3;
+      for (const cx of [-hh, hh]) {
+        for (const cz of [-hh, hh]) {
+          part(pg, G.chordSize, chH, G.chordSize, steelMat,
+            cx, 0.3 + chH / 2, cz).name = `gantry-p35-${def.id}-pfeiler-${pDef.id}-gurt`;
+        }
+      }
+      const ringYs = [0.9, 2.35, 3.8, 5.25, 6.9];
+      for (const ry2 of ringYs) {
+        part(pg, 2 * hh + G.chordSize, 0.18, 0.18, steelDarkMat, 0, ry2, -hh);
+        part(pg, 2 * hh + G.chordSize, 0.18, 0.18, steelDarkMat, 0, ry2, hh);
+        part(pg, 0.18, 0.18, 2 * hh + G.chordSize, steelDarkMat, -hh, ry2, 0);
+        part(pg, 0.18, 0.18, 2 * hh + G.chordSize, steelDarkMat, hh, ry2, 0);
+      }
+      const levels = [0.3, 1.75, 3.2, 4.65, 6.1, G.pillarH - 0.15];
+      for (let i = 0; i < levels.length - 1; i++) {
+        const y0 = levels[i];
+        const y1 = levels[i + 1];
+        const swap = i % 2 === 0;
+        beamBetween(pg, swap ? -hh : hh, y0, hh, swap ? hh : -hh, y1, hh, 0.11, steelDarkMat);
+        beamBetween(pg, swap ? hh : -hh, y0, -hh, swap ? -hh : hh, y1, -hh, 0.11, steelDarkMat);
+        beamBetween(pg, -hh, y0, swap ? hh : -hh, -hh, y1, swap ? -hh : hh, 0.11, steelDarkMat);
+        beamBetween(pg, hh, y0, swap ? -hh : hh, hh, y1, swap ? hh : -hh, 0.11, steelDarkMat);
+      }
+      part(pg, 1.34, 0.18, 1.34, steelDarkMat, 0, G.pillarH - 0.09, 0)
+        .name = `gantry-p35-${def.id}-pfeiler-${pDef.id}-kopfplatte`;
+    }
+    const chordLen = G.spanM + 2.4;
+    const chordMidY = (G.beamBottomY + G.beamTopY) / 2;
+    const chordH = G.beamH - 0.33;
+    const bottomChord = part(g, chordLen, 0.22, 0.55, steelMat, 0, G.beamBottomY + 0.11, 0);
+    bottomChord.name = `gantry-p35-${def.id}-querbalken-unten`;
+    const topChord = part(g, chordLen, 0.22, 0.55, steelMat, 0, G.beamTopY - 0.11, 0);
+    topChord.name = `gantry-p35-${def.id}-querbalken-oben`;
+    bottomChord.userData = {
+      isGantryPondP35Part: true, kind: 'querbalken', id: def.id,
+      bottomY: G.beamBottomY, topY: G.beamBottomY + 0.22
+    };
+    topChord.userData = {
+      isGantryPondP35Part: true, kind: 'querbalken', id: def.id,
+      bottomY: G.beamTopY - 0.22, topY: G.beamTopY
+    };
+    for (let vx = -11; vx <= 11.01; vx += 2.2) {
+      part(g, 0.16, chordH, 0.4, steelDarkMat, vx, chordMidY, 0);
+    }
+    for (let i = 0; i < 10; i++) {
+      const x0 = -11 + i * 2.2;
+      const x1 = x0 + 2.2;
+      beamBetween(g, x0, G.beamBottomY + 0.22, 0.3, x1, G.beamTopY - 0.22, 0.3, 0.1, steelDarkMat);
+      beamBetween(g, x0, G.beamTopY - 0.22, -0.3, x1, G.beamBottomY + 0.22, -0.3, 0.1, steelDarkMat);
+    }
+    for (const panelDef of def.panels) {
+      const frame = part(g, G.panelW + 0.24, G.panelH + 0.24, 0.09, frameMat,
+        panelDef.localX, G.panelCenterY, 0.33);
+      frame.name = `gantry-p35-${def.id}-tafel-${panelDef.id}-rahmen`;
+      frame.userData = {
+        isGantryPondP35Part: true, kind: 'tafelRahmen', id: panelDef.id,
+        bottomY: G.panelCenterY - (G.panelH + 0.24) / 2,
+        topY: G.panelCenterY + (G.panelH + 0.24) / 2
+      };
+      const panel = new THREE.Mesh(
+        new THREE.PlaneGeometry(G.panelW, G.panelH), panelMaterial(panelDef.text));
+      panel.name = `gantry-p35-${def.id}-tafel-${panelDef.id}`;
+      panel.position.set(panelDef.localX, G.panelCenterY, 0.39);
+      panel.userData = {
+        isGantryPondP35Part: true, isGantryPondPanel: true, kind: 'richtungstafel',
+        id: panelDef.id, gantryId: def.id, road: def.road, text: panelDef.text,
+        bottomY: G.panelBottomY, topY: G.panelTopY
+      };
+      g.add(panel);
+      for (const sideTag of ['oben', 'unten']) {
+        const stripY = sideTag === 'oben' ? G.panelTopY - 0.075 : G.panelBottomY + 0.075;
+        const strip = part(g, G.panelW - 0.2, G.stripH, 0.04, stripMat,
+          panelDef.localX, stripY, 0.415);
+        strip.name = `gantry-p35-${def.id}-leuchtstreifen-${panelDef.id}-${sideTag}`;
+        strip.castShadow = false;
+        strip.userData = {
+          isGantryPondP35Part: true, isGantryPondStrip: true, kind: 'leuchtstreifen',
+          id: panelDef.id, gantryId: def.id, side: sideTag
+        };
+      }
+      for (const hx of [-2.8, 2.8]) {
+        part(g, 0.12, 0.55, 0.12, steelDarkMat, panelDef.localX + hx, 6.16, 0.26);
+      }
+    }
+  }
+  /* ----- Dorf-Ententeich mit Steg, Findlingen, Bank und Enten ----- */
+  const P = C.pond;
+  const pondDef = L.pond;
+  const pondGy = hAt(pondDef.x, pondDef.z);
+  const pond = new THREE.Group();
+  pond.name = 'ententeich-p35';
+  pond.position.set(pondDef.x, pondGy, pondDef.z);
+  pond.rotation.y = pondDef.ry || 0;
+  pond.userData = {
+    isGantryPondP35Part: true, kind: 'ententeich', id: pondDef.id, label: pondDef.label,
+    x: pondDef.x, z: pondDef.z, ry: pondDef.ry || 0, groundY: pondGy,
+    footprintR: pondDef.footprintR
+  };
+  root.add(pond);
+  const woodMat = stdMat(P.woodColor, 0.85, 0);
+  const woodDarkMat = stdMat(P.woodDarkColor, 0.9, 0);
+  const stoneMat = stdMat(P.stoneColor, 0.95, 0);
+  const sandMat = stdMat(P.sandColor, 0.98, 0);
+  const shoreGeo = new THREE.CircleGeometry(1, 36);
+  shoreGeo.rotateX(-Math.PI / 2);
+  const shore = new THREE.Mesh(shoreGeo, sandMat);
+  shore.name = 'ententeich-ufer';
+  shore.position.y = P.shoreY;
+  shore.scale.set(P.shoreRx, 1, P.shoreRz);
+  shore.receiveShadow = true;
+  shore.userData = { isGantryPondP35Part: true, kind: 'uferring', id: pondDef.id };
+  pond.add(shore);
+  const waterMat = new THREE.MeshStandardMaterial({
+    color: P.waterColor, emissive: P.waterEmissive,
+    emissiveIntensity: P.waterDayIntensity, roughness: 0.18, metalness: 0.15
+  });
+  const waterGeo = new THREE.CircleGeometry(1, 36);
+  waterGeo.rotateX(-Math.PI / 2);
+  const water = new THREE.Mesh(waterGeo, waterMat);
+  water.name = 'ententeich-wasser';
+  water.position.y = P.waterY;
+  water.scale.set(P.waterRx, 1, P.waterRz);
+  water.receiveShadow = true;
+  water.userData = {
+    isGantryPondP35Part: true, isGantryPondWater: true, kind: 'teichwasser',
+    id: pondDef.id, waterY: P.waterY
+  };
+  pond.add(water);
+  for (const bDef of pondDef.boulders) {
+    const rock = new THREE.Mesh(new THREE.SphereGeometry(bDef.s, 10, 8), stoneMat);
+    rock.name = `ententeich-findling-${bDef.id}`;
+    rock.position.set(bDef.dx, bDef.s * 0.42, bDef.dz);
+    rock.scale.set(1.25, 0.72, 1);
+    rock.rotation.y = bDef.ry || 0;
+    rock.castShadow = true;
+    rock.receiveShadow = true;
+    rock.userData = {
+      isGantryPondP35Part: true, kind: 'findling', id: bDef.id,
+      x: pondDef.x + bDef.dx, z: pondDef.z + bDef.dz, groundY: pondGy, sizeM: bDef.s
+    };
+    pond.add(rock);
+  }
+  /* Holz-Aussichtssteg: 8 Bohlen vom Suedufer nach Norden ins Wasser */
+  const pier = new THREE.Group();
+  pier.name = 'ententeich-steg';
+  pier.userData = {
+    isGantryPondP35Part: true, kind: 'aussichtssteg', id: 'steg',
+    deckTopY: P.pierDeckTopY, deckW: P.pierDeckW
+  };
+  pond.add(pier);
+  for (let i = 0; i < P.pierPlankCount; i++) {
+    const plankZ = P.pierFromZ - i * P.pierPlankStep - P.pierPlankStep / 2;
+    const plank = part(pier, P.pierDeckW, 0.08, 0.52, i % 2 === 0 ? woodMat : woodDarkMat,
+      P.pierX, P.pierDeckTopY - 0.04, plankZ);
+    plank.name = `ententeich-steg-bohle-${i + 1}`;
+    plank.userData = {
+      isGantryPondP35Part: true, kind: 'stegbohle', id: `bohle-${i + 1}`,
+      x: pondDef.x + P.pierX, z: pondDef.z + plankZ, deckTopY: P.pierDeckTopY
+    };
+  }
+  for (const sx of [-0.85, 0.85]) {
+    const stringer = part(pier, 0.18, 0.18, 7.6, woodDarkMat,
+      P.pierX + sx, P.pierDeckTopY - 0.17, (P.pierFromZ + P.pierToZ) / 2);
+    stringer.name = 'ententeich-steg-laengstraeger';
+  }
+  for (const postZ of [9.0, 6.8, 4.6, 2.4]) {
+    for (const sx of [-0.9, 0.9]) {
+      const post = part(pier, 0.16, 0.9, 0.16, woodDarkMat, P.pierX + sx, 0.06, postZ);
+      post.name = 'ententeich-steg-pfosten';
+      post.userData = {
+        isGantryPondP35Part: true, kind: 'stegpfosten', id: 'pfosten',
+        x: pondDef.x + P.pierX + sx, z: pondDef.z + postZ, groundY: pondGy
+      };
+    }
+  }
+  for (const railZ of [8.8, 5.6, 2.4]) {
+    part(pier, 0.1, 0.95, 0.1, woodDarkMat, P.pierX - 1.05, P.pierDeckTopY + 0.475, railZ);
+  }
+  part(pier, 0.08, 0.08, 6.8, woodMat, P.pierX - 1.05, P.pierDeckTopY + 0.9, 5.6)
+    .name = 'ententeich-steg-handlauf';
+  part(pier, 0.06, 0.06, 6.8, woodMat, P.pierX - 1.05, P.pierDeckTopY + 0.48, 5.6)
+    .name = 'ententeich-steg-mittellauf';
+  const benchDef = pondDef.bench;
+  const bench = new THREE.Group();
+  bench.name = 'ententeich-bank';
+  bench.position.set(benchDef.dx, hAt(benchDef.x, benchDef.z) - pondGy, benchDef.dz);
+  bench.rotation.y = benchDef.ry || 0;
+  bench.userData = {
+    isGantryPondP35Part: true, kind: 'uferbank', id: benchDef.id, label: benchDef.label,
+    x: benchDef.x, z: benchDef.z, groundY: hAt(benchDef.x, benchDef.z),
+    seatY: P.benchSeatY, footprintR: benchDef.footprintR
+  };
+  pond.add(bench);
+  for (const sz of [-0.13, 0.13]) {
+    part(bench, 2.0, 0.07, 0.22, woodMat, 0, P.benchSeatY, sz).name = 'ententeich-bank-sitz';
+  }
+  for (const sx of [-0.85, 0.85]) {
+    part(bench, 0.12, P.benchSeatY, 0.55, woodDarkMat, sx, P.benchSeatY / 2, 0);
+    part(bench, 0.1, 1.02, 0.1, woodDarkMat, sx, 0.55, -0.26);
+  }
+  for (const by of [0.82, 1.04]) {
+    part(bench, 2.0, 0.16, 0.05, woodMat, 0, by, -0.26).name = 'ententeich-bank-lehne';
+  }
+  const duckMats = {
+    weiss: stdMat(0xf2ead8, 0.85, 0),
+    braun: stdMat(0x8a6a4a, 0.9, 0)
+  };
+  const beakMat = stdMat(0xe08a1e, 0.6, 0);
+  for (const dDef of pondDef.ducks) {
+    const duck = new THREE.Group();
+    duck.name = `ententeich-ente-${dDef.id}`;
+    const baseY = P.waterY + 0.14;
+    duck.position.set(dDef.dx, baseY, dDef.dz);
+    duck.rotation.y = dDef.ry || 0;
+    duck.userData = {
+      isGantryPondP35Part: true, isGantryPondDuck: true, kind: 'ente', id: dDef.id,
+      x: pondDef.x + dDef.dx, z: pondDef.z + dDef.dz, baseY, phase: dDef.phase,
+      baseRy: dDef.ry || 0, tone: dDef.tone
+    };
+    const body = new THREE.Mesh(new THREE.SphereGeometry(0.32, 12, 10), duckMats[dDef.tone]);
+    body.name = `ententeich-${dDef.id}-koerper`;
+    body.scale.set(1, 0.75, 1.35);
+    body.castShadow = true;
+    duck.add(body);
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.17, 12, 10), duckMats[dDef.tone]);
+    head.name = `ententeich-${dDef.id}-kopf`;
+    head.position.set(0, 0.3, 0.36);
+    head.castShadow = true;
+    duck.add(head);
+    const beak = new THREE.Mesh(new THREE.ConeGeometry(0.09, 0.24, 10), beakMat);
+    beak.name = `ententeich-${dDef.id}-schnabel`;
+    beak.position.set(0, 0.27, 0.58);
+    beak.rotation.x = Math.PI / 2;
+    duck.add(beak);
+    const tail = part(duck, 0.2, 0.08, 0.24, duckMats[dDef.tone], 0, 0.16, -0.42);
+    tail.name = `ententeich-${dDef.id}-schwanz`;
+    tail.rotation.x = -0.5;
+    pond.add(duck);
+  }
+  /* ----- 2 beleuchtete Orts-/Bus-Infopylone (3,20 m) ----- */
+  const PY = C.pylon;
+  const pylonGroundY = [];
+  const vitrineMaterial = (def) => {
+    if (typeof document !== 'undefined' && document.createElement) {
+      const cv = document.createElement('canvas');
+      cv.width = 512;
+      cv.height = 308;
+      const c2 = cv.getContext('2d');
+      c2.fillStyle = '#fff3cf';
+      c2.fillRect(0, 0, 512, 308);
+      c2.strokeStyle = '#111111';
+      c2.lineWidth = 12;
+      c2.strokeRect(10, 10, 492, 288);
+      c2.fillStyle = PY.stripeColor;
+      c2.fillRect(10, 10, 492, 34);
+      c2.fillStyle = '#23272b';
+      c2.textAlign = 'center';
+      c2.textBaseline = 'middle';
+      c2.font = '900 84px "Red Hat Display", Arial, sans-serif';
+      c2.fillText(def.titleLines[0], 256, 104);
+      c2.fillText(def.titleLines[1], 256, 186);
+      c2.font = '700 34px "Red Hat Display", Arial, sans-serif';
+      c2.fillText(def.sub, 256, 262, 460);
+      const tex = new THREE.CanvasTexture(cv);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      tex.anisotropy = 4;
+      return new THREE.MeshStandardMaterial({
+        map: tex, emissive: 0xffffff, emissiveMap: tex,
+        emissiveIntensity: PY.vitrineDayIntensity, roughness: 0.4, metalness: 0
+      });
+    }
+    return new THREE.MeshStandardMaterial({
+      color: 0xfff3cf, emissive: 0xffdf9e,
+      emissiveIntensity: PY.vitrineDayIntensity, roughness: 0.4, metalness: 0
+    });
+  };
+  for (const def of L.pylons) {
+    const pGy = hAt(def.x, def.z);
+    pylonGroundY.push(pGy);
+    const g = new THREE.Group();
+    g.name = `infopylon-p35-${def.id}`;
+    g.position.set(def.x, pGy, def.z);
+    g.rotation.y = def.ry || 0;
+    g.userData = {
+      isGantryPondP35Part: true, kind: 'infopylon', id: def.id, label: def.label,
+      text: def.text, sub: def.sub, x: def.x, z: def.z, ry: def.ry || 0,
+      groundY: pGy, heightM: PY.totalH, footprintR: def.footprintR
+    };
+    root.add(g);
+    const pSteel = stdMat(PY.steelColor, 0.45, 0.6);
+    const pConc = stdMat(PY.concreteColor, 0.95, 0);
+    const pStripe = stdMat(PY.stripeColor, 0.5, 0.1);
+    const pFrame = stdMat(PY.frameColor, 0.55, 0.3);
+    part(g, PY.baseW, PY.baseH, PY.baseD, pConc, 0, PY.baseH / 2, 0)
+      .name = `infopylon-p35-${def.id}-sockel`;
+    const shaftH = PY.housingBottomY - PY.baseH;
+    part(g, PY.shaftW, shaftH, PY.shaftD, pSteel, 0, PY.baseH + shaftH / 2, 0)
+      .name = `infopylon-p35-${def.id}-schaft`;
+    part(g, PY.shaftW, 0.14, 0.03, pStripe, 0, 1.7, PY.shaftD / 2 + 0.015)
+      .name = `infopylon-p35-${def.id}-akzentstreifen`;
+    const houseH = PY.housingTopY - PY.housingBottomY;
+    const houseY = PY.housingBottomY + houseH / 2;
+    part(g, PY.housingW, houseH, 0.2, pSteel, 0, houseY, 0)
+      .name = `infopylon-p35-${def.id}-gehaeuse`;
+    part(g, PY.housingW + 0.08, PY.capTopY - PY.housingTopY, 0.26, pStripe, 0,
+      (PY.housingTopY + PY.capTopY) / 2, 0).name = `infopylon-p35-${def.id}-kappe`;
+    const vMat = vitrineMaterial(def);
+    for (const sideTag of ['vorn', 'hinten']) {
+      const fwd = sideTag === 'vorn' ? 1 : -1;
+      const frame = part(g, PY.vitrineW + 0.12, PY.vitrineH + 0.12, 0.04, pFrame,
+        0, houseY, fwd * 0.12);
+      frame.name = `infopylon-p35-${def.id}-vitrinenrahmen-${sideTag}`;
+      const vit = new THREE.Mesh(new THREE.PlaneGeometry(PY.vitrineW, PY.vitrineH), vMat);
+      vit.name = `infopylon-p35-${def.id}-vitrine-${sideTag}`;
+      vit.position.set(0, houseY, fwd * 0.145);
+      vit.rotation.y = fwd > 0 ? 0 : Math.PI;
+      vit.userData = {
+        isGantryPondP35Part: true, isGantryPondVitrine: true, kind: 'vitrine',
+        id: def.id, side: sideTag, text: def.text
+      };
+      g.add(vit);
+    }
+  }
+  root.userData.gantryCount = L.gantries.length;
+  root.userData.pillarCount = L.gantries.reduce((n, d) => n + d.pillars.length, 0);
+  root.userData.panelCount = L.gantries.reduce((n, d) => n + d.panels.length, 0);
+  root.userData.stripCount = root.userData.panelCount * 2;
+  root.userData.pondCount = 1;
+  root.userData.boulderCount = pondDef.boulders.length;
+  root.userData.plankCount = P.pierPlankCount;
+  root.userData.duckCount = pondDef.ducks.length;
+  root.userData.pylonCount = L.pylons.length;
+  root.userData.clearanceM = G.clearanceM;
+  root.userData.beamBottomY = G.beamBottomY;
+  root.userData.beamTopY = G.beamTopY;
+  root.userData.pillarH = G.pillarH;
+  root.userData.pylonH = PY.totalH;
+  root.userData.gantryGroundY = gantryGroundY;
+  root.userData.pillarGroundY = pillarGroundY;
+  root.userData.pondGroundY = pondGy;
+  root.userData.benchGroundY = hAt(benchDef.x, benchDef.z);
+  root.userData.pylonGroundY = pylonGroundY;
+  root.userData.stripMaterials = [stripMat];
+  root.userData.waterMaterials = [waterMat];
+  root.traverse((o) => { if (o.userData) o.userData.isDynamicEffect = true; });
+  return root;
+}
+/* Schaltet die gelben Leuchtstreifen (tags 0,25, abends/nachts
+   2,0), die gelben Richtungstafeln (tags 0,35, abends/nachts 1,3)
+   und die Infopylon-Vitrinen (tags 0,35, abends/nachts 2,2) eines
+   P35-Baums (Gruppe, Array oder Teilbaum) ueber reines emissive um
+   - 0 neue PointLights. Das Teichwasser schimmert sanft
+   (Tag-Basis 0,18, Nacht-Basis 0,32, Amplitude 0,08 ueber elapsed)
+   und die 3 Enten wippen leicht. Alle Eingaben sind NaN-sicher:
+   ohne Stunde gilt Tag, ohne elapsed ruht das Schimmern. */
+export function updateGantryPondP35(p35, hour, elapsed) {
+  const stripIntensity = gantryPondStripIntensityAt(hour);
+  const panelIntensity = gantryPondPanelIntensityAt(hour);
+  const vitrineIntensity = gantryPondVitrineIntensityAt(hour);
+  const waterIntensity = gantryPondWaterIntensityAt(hour, elapsed);
+  const tNum = Number(elapsed);
+  const t = Number.isFinite(tNum) ? tNum : 0;
+  let strips = 0;
+  let panels = 0;
+  let vitrines = 0;
+  let water = 0;
+  let ducks = 0;
+  const apply = (o) => {
+    if (!o || !o.userData) return;
+    if (o.userData.isGantryPondDuck) {
+      const phase = Number(o.userData.phase) || 0;
+      const baseY = Number(o.userData.baseY);
+      const baseRy = Number(o.userData.baseRy) || 0;
+      if (Number.isFinite(baseY)) {
+        o.position.y = baseY + Math.sin(t * 0.9 + phase) * 0.03;
+      }
+      o.rotation.y = baseRy + Math.sin(t * 0.11 + phase) * 0.2;
+      ducks++;
+      return;
+    }
+    if (!o.material || !('emissiveIntensity' in o.material)) return;
+    if (o.userData.isGantryPondStrip) {
+      o.material.emissiveIntensity = stripIntensity;
+      strips++;
+    } else if (o.userData.isGantryPondPanel) {
+      o.material.emissiveIntensity = panelIntensity;
+      panels++;
+    } else if (o.userData.isGantryPondVitrine) {
+      o.material.emissiveIntensity = vitrineIntensity;
+      vitrines++;
+    } else if (o.userData.isGantryPondWater) {
+      o.material.emissiveIntensity = waterIntensity;
+      water++;
+    }
+  };
+  if (Array.isArray(p35)) {
+    for (const s of p35) if (s && typeof s.traverse === 'function') s.traverse(apply);
+    else if (s && typeof s === 'object') apply(s);
+  } else if (p35 && typeof p35.traverse === 'function') {
+    p35.traverse(apply);
+  } else if (p35 && typeof p35 === 'object') {
+    apply(p35);
+  }
+  return { strips, panels, vitrines, water, ducks, stripIntensity, panelIntensity, vitrineIntensity, waterIntensity };
+}
 export function buildHesepeWorld(opts = {}) {
   const W = HESEPE_WORLD;
   const addObstacle = typeof opts.addObstacle === 'function' ? opts.addObstacle : () => {};
@@ -10653,7 +13527,7 @@ export function buildHesepeWorld(opts = {}) {
   }
   updateBirdMeshes(0);
 
-  /* Lebendige laendliche Welt (wt-94): Stichkanal-Binnenschiff, Feld-
+  /* Lebendige laendliche Welt: Stichkanal-Binnenschiff, Feld-
      Traktor mit rotem Anhaenger und sechs kreisende Stoerche. Reine
      Fahrzeuggruppen plus EIN Dreiecksnetz fuer die Stoerche; Licht nur
      ueber emissiveIntensity (0 neue PointLights). Wie der Regen sind
@@ -11032,6 +13906,56 @@ export function buildHesepeWorld(opts = {}) {
   addObstacle(COMMERCIAL_HUB_P27_LAYOUT.bank.atm.x, COMMERCIAL_HUB_P27_LAYOUT.bank.atm.z, 0.8);
   addBulliBlocker(COMMERCIAL_HUB_P27_LAYOUT.bank.atm.x, COMMERCIAL_HUB_P27_LAYOUT.bank.atm.z, 1.0);
 
+  /* Hochfassaden-Details (Pfeiler 31): LAB-Oberlicht-Fensterband
+     an den 6,0-m-Hallenwaenden, 2.-OG-Holzfensterlaeden und
+     Sandstein-Gesimse (y = 3,55 m) an Bank, Schule und zentralen
+     Wohnhaeusern, 4 Dorf-Balkone/Dachgauben hoch oben, Fallrohre
+     und Hausnummern-Leuchten ueber den 2,55-m-Ladentueren als
+     EINE Gruppe ausserhalb des statischen Budgets
+     (isDynamicEffect), 0 PointLights. Alle Teile wandmontiert
+     und hoch gelegen: keine Hindernis-Kreise noetig (die
+     Gebaeude selbst tragen ihre Hindernisse aus main.js). */
+  const upperFacadesP31 = createUpperFacadesP31(groundHeightAt);
+  group.add(upperFacadesP31);
+
+  /* Hallen-Architektur (Pfeiler 32): 8 Wandpilaster, Nord-Empore mit
+     Steigleiter, 4 Holz-Tuerrahmen und hohe Einrichtung in der
+     1:1-LAB-Halle als EINE Gruppe ausserhalb des statischen Budgets
+     (isDynamicEffect), 0 PointLights. Keine Hindernis-Kreise: alle
+     Teile stehen an Waenden, ueber Kopf (Empore 3,20 m frei) oder in
+     Tuerlaibungen und blockieren keine Tuer, Station oder Laufweg.
+     Notleuchten/Indikatoren folgen im Tick der Stunde bzw. dem
+     Innenraum-Flag (updateHallArchP32). */
+  const hallArchP32 = createHallArchP32(groundHeightAt);
+  group.add(hallArchP32);
+
+  /* Dorf-Handwerk & Kirchenvorplatz (Pfeiler 33): Baeckerei-
+     Pergola, ueberdachte Fussgaengerbruecke, Hofladen-Stand und
+     St.-Martin-Vorplatz als EINE Gruppe ausserhalb des
+     statischen Budgets (isDynamicEffect), 0 neue PointLights.
+     Alle Teile stehen exakt auf groundHeightAt und sind frei von
+     Strassen, Haeusern, Kirche, Schule und den Pfeilern 19-27. */
+  const villageCraftsP33 = createVillageCraftsP33(groundHeightAt);
+  group.add(villageCraftsP33);
+  addObstacle(VILLAGE_CRAFTS_P33_LAYOUT.bakery.x, VILLAGE_CRAFTS_P33_LAYOUT.bakery.z, 3.0);
+  addBulliBlocker(VILLAGE_CRAFTS_P33_LAYOUT.bakery.x, VILLAGE_CRAFTS_P33_LAYOUT.bakery.z, 3.2);
+  addObstacle(VILLAGE_CRAFTS_P33_LAYOUT.bridge.x - VILLAGE_CRAFTS_P33_CFG.abutmentX, VILLAGE_CRAFTS_P33_LAYOUT.bridge.z, 2.1);
+  addBulliBlocker(VILLAGE_CRAFTS_P33_LAYOUT.bridge.x - VILLAGE_CRAFTS_P33_CFG.abutmentX, VILLAGE_CRAFTS_P33_LAYOUT.bridge.z, 2.3);
+  addObstacle(VILLAGE_CRAFTS_P33_LAYOUT.bridge.x + VILLAGE_CRAFTS_P33_CFG.abutmentX, VILLAGE_CRAFTS_P33_LAYOUT.bridge.z, 2.1);
+  addBulliBlocker(VILLAGE_CRAFTS_P33_LAYOUT.bridge.x + VILLAGE_CRAFTS_P33_CFG.abutmentX, VILLAGE_CRAFTS_P33_LAYOUT.bridge.z, 2.3);
+  addObstacle(VILLAGE_CRAFTS_P33_LAYOUT.hofladen.x, VILLAGE_CRAFTS_P33_LAYOUT.hofladen.z, 2.4);
+  addBulliBlocker(VILLAGE_CRAFTS_P33_LAYOUT.hofladen.x, VILLAGE_CRAFTS_P33_LAYOUT.hofladen.z, 2.6);
+  addObstacle(VILLAGE_CRAFTS_P33_LAYOUT.churchSquare.steps.x, VILLAGE_CRAFTS_P33_LAYOUT.churchSquare.steps.z, 3.8);
+  addBulliBlocker(VILLAGE_CRAFTS_P33_LAYOUT.churchSquare.steps.x, VILLAGE_CRAFTS_P33_LAYOUT.churchSquare.steps.z, 4.0);
+  for (const def of VILLAGE_CRAFTS_P33_LAYOUT.churchSquare.bollards) {
+    addObstacle(def.x, def.z, 0.5);
+    addBulliBlocker(def.x, def.z, 0.7);
+  }
+  for (const def of VILLAGE_CRAFTS_P33_LAYOUT.churchSquare.candelabra) {
+    addObstacle(def.x, def.z, 0.7);
+    addBulliBlocker(def.x, def.z, 0.9);
+  }
+
   /* Sichtbare 3D-Heim-Ausbaustufen (Pfeiler 15): Solardach, Sprachkurs-
      Pavillon, Gemeinschaftsgarten und Heim-Wallbox als EINE Gruppe
      ausserhalb des statischen Budgets (isDynamicEffect), 0 PointLights.
@@ -11255,6 +14179,56 @@ export function buildHesepeWorld(opts = {}) {
   addObstacle(CANAL_LOCK_P30_LAYOUT.barrier.x, CANAL_LOCK_P30_LAYOUT.barrier.z, 0.8);
   for (const def of CANAL_LOCK_P30_LAYOUT.lanterns) addObstacle(def.x, def.z, 0.5);
   for (const def of CANAL_LOCK_P30_LAYOUT.kmSigns) addObstacle(def.x, def.z, 0.55);
+
+  /* Bahnhof Hesepe: West-Bahnsteig (24 m), Glas-Wartedach,
+     DB-Stationsschild, Leucht-Abfahrtstafel, Bahnhofsuhr,
+     2 Leuchtmasten, Fahrkartenautomat, Fahrplan-Vitrine,
+     2 Muelleimer und 5 Fahrrad-Buegel (Pfeiler 34): EINE Gruppe
+     ausserhalb des statischen Budgets (isDynamicEffect),
+     0 PointLights. Schild, Tafel, Uhr, Mastlampen und
+     Automatendisplay folgen im Tick der Stunde. Pfosten,
+     Masten, Automat, Eimer und Buegel bekommen
+     Hindernis-Kreise; die begehbaren Bahnsteig- und
+     Warteflaechen bleiben frei. */
+  const bahnhofP34 = createBahnhofP34(groundHeightAt);
+  group.add(bahnhofP34);
+  addObstacle(BAHNHOF_P34_LAYOUT.sign.x, BAHNHOF_P34_LAYOUT.sign.z, BAHNHOF_P34_LAYOUT.sign.obstacleR);
+  addObstacle(BAHNHOF_P34_LAYOUT.departure.x, BAHNHOF_P34_LAYOUT.departure.z, BAHNHOF_P34_LAYOUT.departure.obstacleR);
+  addObstacle(BAHNHOF_P34_LAYOUT.clock.x, BAHNHOF_P34_LAYOUT.clock.z, BAHNHOF_P34_LAYOUT.clock.obstacleR);
+  for (const def of BAHNHOF_P34_LAYOUT.masts) addObstacle(def.x, def.z, def.obstacleR);
+  addObstacle(BAHNHOF_P34_LAYOUT.ticketMachine.x, BAHNHOF_P34_LAYOUT.ticketMachine.z, BAHNHOF_P34_LAYOUT.ticketMachine.obstacleR);
+  addBulliBlocker(BAHNHOF_P34_LAYOUT.ticketMachine.x, BAHNHOF_P34_LAYOUT.ticketMachine.z, BAHNHOF_P34_LAYOUT.ticketMachine.obstacleR + 0.3);
+  for (const post of BAHNHOF_P34_LAYOUT.shelter.posts) {
+    addObstacle(BAHNHOF_P34_LAYOUT.shelter.x + post.dx, BAHNHOF_P34_LAYOUT.shelter.z + post.dz, 0.25);
+  }
+  for (const def of BAHNHOF_P34_LAYOUT.bins) addObstacle(def.x, def.z, def.obstacleR);
+  for (const def of BAHNHOF_P34_LAYOUT.bikeRacks) addObstacle(def.x, def.z, def.obstacleR);
+  /* B68-/B218-Schilderbruecken, Ententeich und Infopylone
+     (Pfeiler 35): EINE Gruppe ausserhalb des statischen Budgets
+     (isDynamicEffect), 0 PointLights. Leuchtstreifen, Tafeln,
+     Vitrinen und Teichwasser folgen im Tick der Stunde und der
+     verstrichenen Zeit. Pfeiler, Bank, Findlinge, Stegmitte und
+     Pylone bekommen Hindernis-Kreise; die Fahrbahnmitten bleiben
+     frei (lichte Hoehe 5,80 m ueber dem Asphalt). */
+  const gantryPondP35 = createGantryPondP35(groundHeightAt);
+  group.add(gantryPondP35);
+  for (const gDef of GANTRY_POND_P35_LAYOUT.gantries) {
+    for (const pDef of gDef.pillars) {
+      addObstacle(pDef.x, pDef.z, 1.0);
+      addBulliBlocker(pDef.x, pDef.z, 1.2);
+    }
+  }
+  addObstacle(GANTRY_POND_P35_LAYOUT.pond.bench.x, GANTRY_POND_P35_LAYOUT.pond.bench.z, 1.3);
+  addObstacle(GANTRY_POND_P35_LAYOUT.pond.x + GANTRY_POND_P35_CFG.pond.pierX,
+    GANTRY_POND_P35_LAYOUT.pond.z + 5.6, 1.4);
+  for (const bDef of GANTRY_POND_P35_LAYOUT.pond.boulders) {
+    addObstacle(GANTRY_POND_P35_LAYOUT.pond.x + bDef.dx,
+      GANTRY_POND_P35_LAYOUT.pond.z + bDef.dz, bDef.s + 0.3);
+  }
+  for (const def of GANTRY_POND_P35_LAYOUT.pylons) {
+    addObstacle(def.x, def.z, def.obstacleR);
+    addBulliBlocker(def.x, def.z, def.obstacleR + 0.2);
+  }
   // Ziehende Wolken: 14 Cluster (je 3 weiche Puffs) in EINEM
   // InstancedMesh bei 115..160 m. Der Tick driftet sie langsam im Wind
   // und toent sie nach Tageszeit (Abendrot golden/rosa, nachts dunkel).
@@ -11922,6 +14896,13 @@ export function buildHesepeWorld(opts = {}) {
     updateKleingaertenP26(kleingaertenP26, ctx.hour);
     /* Gewerbe-Hub: LED-Preistafel tags 0,4 / abends 2,4, Geldautomat 0,3 / 2,0. */
     updateCommercialHubP27(commercialHubP27, ctx.hour);
+    /* Hochfassaden: Oberlichter/Gauben tags 0,25, abends/nachts 1,9;
+       Hausnummern-Leuchten tags 0,2, nachts 2,1. */
+    updateUpperFacadesP31(upperFacadesP31, ctx.hour);
+    /* Hallen-Notleuchten: tags 0,35, abends/nachts 1,60, drinnen 1,10. */
+    updateHallArchP32(hallArchP32, ctx.hour, ctx.interior);
+    /* Dorf-Handwerk P33: Schild 0,35/2,2, Hofladen-Lampe 0,25/2,0, Kandelaber 0,3/2,4. */
+    updateVillageCraftsP33(villageCraftsP33, ctx.hour);
     /* Heim-Ausbaustufen exakt nach Maske schalten (main.js gibt
        ctx.expansionsMask aus S.facilities mit; Fallback ctx.facilities). */
     currentExpansionMask = expansionMaskFromState(
@@ -11939,6 +14920,10 @@ export function buildHesepeWorld(opts = {}) {
     updateCampusGateP29(campusGateP29, ctx.hour);
     /* Schleusen-Kanzel und Kanal-Laternen folgen der Stunde. */
     updateCanalLockP30(canalLockP30, ctx.hour);
+    /* Bahnhof Hesepe: Schild, Tafel, Uhr, Masten und Automatendisplay folgen der Stunde. */
+    updateBahnhofP34(bahnhofP34, ctx.hour);
+    /* Schilderbruecken-Streifen/Tafeln, Pylon-Vitrinen und Teichwasser folgen Stunde + Zeit. */
+    updateGantryPondP35(gantryPondP35, ctx.hour, elapsed);
     storkMesh.visible = dayUp;
     /* Wolken driften immer (auch drinnen unsichtbar durchs Dach) und
        tragen die Tagesfarbe; Bahnuebergang blinkt mit dem RB18. */
@@ -12276,6 +15261,29 @@ export function buildHesepeWorld(opts = {}) {
       commercialPallets: COMMERCIAL_HUB_P27_LAYOUT.baumarkt.pallets.length,
       commercialBistroTables: COMMERCIAL_HUB_P27_LAYOUT.bank.tables.length,
       commercialAtms: 1,
+      upperFacadesP31: upperFacadesP31.children.length,
+      upperClerestoryUnits: UPPER_FACADES_P31_LAYOUT.clerestory.length,
+      upperCornices: UPPER_FACADES_P31_LAYOUT.tallBuildings.length,
+      upperShutterLeaves: UPPER_FACADES_P31_LAYOUT.tallBuildings.reduce((n, b) => n + b.shutterXs.length * 2, 0),
+      upperBalconies: UPPER_FACADES_P31_LAYOUT.balconies.length,
+      upperDormers: UPPER_FACADES_P31_LAYOUT.dormers.length,
+      upperDownpipes: UPPER_FACADES_P31_LAYOUT.downpipes.length,
+      upperNumberLights: UPPER_FACADES_P31_LAYOUT.numberLights.length,
+      hallArchP32: hallArchP32.children.length,
+      hallPilasters: HALL_ARCH_P32_LAYOUT.pilasters.length,
+      hallGallerySupports: HALL_ARCH_P32_LAYOUT.gallery.supports.length,
+      hallDoorFrames: HALL_ARCH_P32_LAYOUT.doorFrames.length,
+      hallLockers: HALL_ARCH_P32_LAYOUT.lockers.length,
+      hallStorageRacks: 1,
+      hallCounters: 1,
+      villageCraftsP33: villageCraftsP33.children.length,
+      villageBakeryPergolas: 1,
+      villageBridges: 1,
+      villageHofladenStands: 1,
+      villageChurchSquares: 1,
+      villageChurchSteps: 1,
+      villageChurchBollards: VILLAGE_CRAFTS_P33_LAYOUT.churchSquare.bollards.length,
+      villageChurchCandelabra: VILLAGE_CRAFTS_P33_LAYOUT.churchSquare.candelabra.length,
       soundwallPanels: SOUNDWALL_CHAPEL_P28_LAYOUT.panels.length,
       soundwallPosts: SOUNDWALL_CHAPEL_P28_LAYOUT.posts.length,
       bridgePiers: SOUNDWALL_CHAPEL_P28_LAYOUT.piers.length,
@@ -12299,7 +15307,28 @@ export function buildHesepeWorld(opts = {}) {
       depotContainers: CANAL_LOCK_P30_LAYOUT.containers.length,
       depotBarriers: 1,
       canalLanternsP30: CANAL_LOCK_P30_LAYOUT.lanterns.length,
-      canalKmSignsP30: CANAL_LOCK_P30_LAYOUT.kmSigns.length
+      canalKmSignsP30: CANAL_LOCK_P30_LAYOUT.kmSigns.length,
+      bahnhofP34: 1,
+      stationPlatformsP34: 1,
+      stationSheltersP34: 1,
+      stationSignsP34: 1,
+      departureBoardsP34: 1,
+      stationClocksP34: 1,
+      platformMastsP34: BAHNHOF_P34_LAYOUT.masts.length,
+      ticketMachinesP34: 1,
+      timetableCasesP34: 1,
+      platformBinsP34: BAHNHOF_P34_LAYOUT.bins.length,
+      bikeRacksP34: BAHNHOF_P34_LAYOUT.bikeRacks.length,
+      gantryPondP35: 1,
+      signGantriesP35: GANTRY_POND_P35_LAYOUT.gantries.length,
+      gantryPillarsP35: gantryPondP35.userData.pillarCount,
+      gantryPanelsP35: gantryPondP35.userData.panelCount,
+      gantryStripsP35: gantryPondP35.userData.stripCount,
+      duckPondP35: 1,
+      pondBouldersP35: GANTRY_POND_P35_LAYOUT.pond.boulders.length,
+      pondPierPlanksP35: GANTRY_POND_P35_CFG.pond.pierPlankCount,
+      pondDucksP35: GANTRY_POND_P35_LAYOUT.pond.ducks.length,
+      infoPylonsP35: GANTRY_POND_P35_LAYOUT.pylons.length
     },
     cars: hwCars, bus: busState, train: trainState, birds,
     clouds: cloudClusters, lanternPts,
@@ -12348,9 +15377,15 @@ export function buildHesepeWorld(opts = {}) {
     windmillMillP25,
     kleingaertenP26,
     commercialHubP27,
+    upperFacadesP31,
+    hallArchP32,
+    hallArchP32Group: hallArchP32,
+    villageCraftsP33,
     soundwallChapelP28,
     campusGateP29,
     canalLockP30,
+    bahnhofP34,
+    gantryPondP35,
     lightningGlow: () => lightningState.glow,
     rainVisible: () => rainMesh.visible,
     updateHighwayMeshes, updateBirdMeshes, updateCloudMeshes, updateRainMeshes

@@ -14,7 +14,7 @@
 <header>
   <div class="kopfzeile">
     <div>
-      <h1>Exkremente im Asylheim · Live-Dashboard <span class="badge aktuell">Live Studio v13</span></h1>
+      <h1>Exkremente im Asylheim · Live-Dashboard <span class="badge aktuell">Live Studio v14</span></h1>
       <p id="uhr"> … </p>
     </div>
     <a class="editorlink" href="./index.html">Szenen-Editor öffnen</a>
@@ -479,6 +479,7 @@
       <label><input id="chkEbeneDorfleben" type="checkbox" checked> Dorfleben &amp; Höfe</label>
       <label><input id="chkEbeneSportpark" type="checkbox" checked> Sport, Feuerwehr &amp; Park</label>
       <label><input id="chkEbeneUmland" type="checkbox" checked> Umland &amp; Gewerbe</label>
+      <label><input id="chkEbeneSchleuse" type="checkbox" checked> Schleuse, Torhaus &amp; Dorfhandwerk (P29-P33)</label>
     </div>
     <div id="poiChips" class="poi-chips" aria-label="Pass-3-Orte ein- und ausblenden">
       <span class="klein">Pass-3-Orte werden mit der Karte geladen …</span>
@@ -543,7 +544,7 @@
           </label>
         </div>
         <div id="hesepeBudget" class="simergebnis" aria-live="polite">…</div>
-        <p class="klein">Studio v12: Die Budget-Zeile zählt auch die Boxen der aktiven Layer Dorfleben &amp; Höfe und Sport, Feuerwehr &amp; Park (Box-Budget-Telemetrie). Studio v13 zählt zusätzlich den aktiven Layer Umland &amp; Gewerbe mit.</p>
+        <p class="klein">Studio v12: Die Budget-Zeile zählt auch die Boxen der aktiven Layer Dorfleben &amp; Höfe und Sport, Feuerwehr &amp; Park (Box-Budget-Telemetrie). Studio v13 zählt zusätzlich den aktiven Layer Umland &amp; Gewerbe mit. Studio v14 zählt zusätzlich den aktiven Layer Schleuse, Torhaus &amp; Dorfhandwerk (P29-P33) mit.</p>
         <p class="klein">Rechnung: Dreiecke je Gebäudetyp × LOD-Faktor
           (Nah 1,0 · Mittel 0,45 · Fern 0,18). Nah bis zur LOD-Grenze, Mittel bis
           gut zur Hälfte der Sichtweite, Fern bis zur Sichtweite. Ziel:
@@ -596,25 +597,51 @@
     <div id="qaReport" class="qa-report" aria-live="polite"></div>
     <div id="qaGrid" class="qa-grid" aria-label="QA-Kontaktbögen und Vorschaubilder"></div>
 
-    <h3 class="zwischen">1:1-Proportions-Ampel</h3>
-    <p class="zeile">Architektur- und Proportions-Wächter im Maßstab 1:1,
-      gelesen über <code>GET /api/proportions</code> – nur lesend, frisch
-      bei jedem Laden. Referenz ist der Spieler mit <strong>1,75 m</strong>
-      (Bulli 2,15 m): LAB-Decke, niedrigste Hallen-Trennwand, Hallen- und
-      Laden-Türen, Laden-<code>wallH</code>, Wohnhaus/Bank, Kirchturm,
-      Bäume, Laternen, Bushaltestellen und Ortsschilder stehen je mit
+    <h3 class="zwischen">1:1-Proportions-Ampel – Dual: PS2 &amp; Web 3D</h3>
+    <p class="zeile">Architektur- und Proportions-Wächter im Maßstab 1:1
+      für beide Plattformen nebeneinander, gelesen über
+      <code>GET /api/proportions</code> – nur lesend, frisch bei jedem
+      Laden. Referenz ist der Spieler mit <strong>1,75 m</strong>
+      (Bulli 2,15 m). Die <strong>PS2-Ampel</strong> zählt
+      <strong>17 Prüfungen</strong>: LAB-Decke, niedrigste
+      Hallen-Trennwand, Hallen- und Laden-Türen, Laden-<code>wallH</code>,
+      Wohnhaus/Bank, Kirchturm, Bäume, Laternen, Bushaltestellen und
+      Ortsschilder, dynamisch aus
+      <code>tools/audit_ps2_proportions.py</code> oder dem eingebauten
+      Fallback auf <code>main_ps2.cpp</code> und die Prop-Header. Die
+      <strong>Web-3D-Ampel</strong> zählt <strong>18 Prüfungen</strong>:
+      LAB-Halle, Portal-Räume, Dorf und Kirche sowie Ausstattung,
+      dynamisch aus <code>tools/audit_web_proportions.mjs</code> oder
+      dem Web-Fallback auf <code>src/main.js</code> und
+      <code>src/hesepe_world.js</code>. Jede Prüfung steht mit
       Ist-Wert in Metern, Soll und Status <strong>PASS</strong> (grün),
       <strong>WARN</strong> (gelb) oder <strong>FAIL</strong> (rot) auf
-      der Karte. Die Quelle ist dynamisch
-      <code>tools/audit_ps2_proportions.py</code>, falls vorhanden, sonst
-      der eingebaute Fallback auf <code>main_ps2.cpp</code> und die
-      Prop-Header – die Quelle sagt die Karte oben dazu.</p>
+      der Karte; der Dual-Gesamtstatus ist nur dann PASS, wenn beide
+      Plattformen PASS sind. Zielwerte im Maßstab 1:1: LAB-Halle
+      6,20 m / 6,00 m, Trennwände 3,00 m / 3,10 m, Türen 2,55 m,
+      Kirche 25,7 m / 26,3 m, Spieler 1,75 m – Ist und Soll je
+      Prüfung zeigen die Karten unten live an.</p>
     <div class="livesteuerung">
       <button type="button" id="btnPropReload">Proportions neu laden</button>
       <span id="propGesamt" class="badge">…</span>
       <span id="propStand" class="klein" aria-live="polite">Proportions-Ampel wird geladen …</span>
     </div>
-    <div id="propGrid" class="karten" aria-label="1:1-Proportions-Ampel"></div>
+    <div id="propDual" class="prop-dual" aria-label="Dual-Ampel PS2 und Web 3D">
+      <div class="prop-ampel-box">
+        <h4>PS2 (17 Prüfungen)</h4>
+        <span id="propPs2Status" class="badge">…</span>
+        <span id="propPs2Zaehler" class="klein"></span>
+      </div>
+      <div class="prop-ampel-box">
+        <h4>Web 3D (18 Prüfungen)</h4>
+        <span id="propWebStatus" class="badge">…</span>
+        <span id="propWebZaehler" class="klein"></span>
+      </div>
+    </div>
+    <h4 class="prop-grid-titel">PS2-Prüfungen – Ist, Soll und Ampel je Bauwerk</h4>
+    <div id="propGrid" class="karten" aria-label="1:1-Proportions-Ampel PS2"></div>
+    <h4 class="prop-grid-titel">Web-3D-Prüfungen – Ist, Soll und Ampel je Bauwerk</h4>
+    <div id="propWebGrid" class="karten" aria-label="1:1-Proportions-Ampel Web 3D"></div>
 
     <h3 class="zwischen">PS2-Engine-Module &amp; Grafik-Stand</h3>
     <p class="zeile">Live-Matrix aller PS2-Engine-Module: Anzahl, Dateiname,
@@ -623,10 +650,10 @@
       <code>GET /api/ps2-modules</code> – nur lesend, sicherer glob über
       <code>gta_*.h</code> und <code>hesepe_*.h</code> direkt im
       Spielordner, keine Unterverzeichnisse und keine Geheimnisse.
-      Studio v12 gruppiert die Module zusätzlich in die 28
+      Studio v12 gruppiert die Module zusätzlich in die 33
       Grafik-Pfeiler (Beleuchtung/Schatten bis Bahnübergang &amp;
-      Kirchturm-Uhr, Studio-v12-Pfeiler 17–24 von Niedersachsen-Dorfcharme bis Spielplatz, Pavillon &amp; Litfaßsäulen, Studio-v13-Pfeiler 25–28: historische Windmühle &amp; Sägewerk, Kleingärten &amp; Obstwiese, Gewerbe-Hub und B68-Lärmschutzwände/Brücken/Kapelle) mit Live-Status aktiv, vorhanden oder bereit
-      je Pfeiler. Die Box-Aufrufe (addBox) je Modul und Pfeiler werden live mitgezählt (Box-Budget-Telemetrie).</p>
+      Kirchturm-Uhr, Studio-v12-Pfeiler 17–24 von Niedersachsen-Dorfcharme bis Spielplatz, Pavillon &amp; Litfaßsäulen, Studio-v13-Pfeiler 25–28: historische Windmühle &amp; Sägewerk, Kleingärten &amp; Obstwiese, Gewerbe-Hub und B68-Lärmschutzwände/Brücken/Kapelle, Studio-v14-Pfeiler 29–33: LAB-Torhaus &amp; Eingangs-Pylon, Stichkanal-Schleuse &amp; Wertstoffhof, 1:1-Obergeschoss-Fassaden &amp; Oberlichter, 6,2-m-LAB-Hallenarchitektur &amp; Empore, Dorf-Bäckerei, Holzbrücke, Hofladen &amp; Kirchenvorplatz) mit Live-Status aktiv, vorhanden oder bereit
+      je Pfeiler plus Web-3D-Status vorhanden oder geplant je Pfeiler für die Paritäts-Spalten PS2 und Web 3D. Die Box-Aufrufe (addBox) je Modul und Pfeiler werden live mitgezählt (Box-Budget-Telemetrie).</p>
     <div class="livesteuerung">
       <label for="ps2ModulSuche">Module filtern
         <input id="ps2ModulSuche" type="search" placeholder="z. B. radar oder gfx">

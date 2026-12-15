@@ -55,6 +55,12 @@ figure.hauptbild:fullscreen #emu, figure.hauptbild:fullscreen #liveVideo { max-h
 .badge.prop-pass { background: #2e7d32; color: #eefaf0; }
 .badge.prop-warn { background: #9a7b14; color: #fff8e1; }
 .badge.prop-fail { background: #8c3535; color: #fdeeee; }
+/* Studio v14: Dual-Ampel PS2 + Web 3D nebeneinander */
+.prop-dual { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 10px 0; }
+.prop-ampel-box { background: #1a1f1a; border: 1px solid #333d30; border-radius: 8px; padding: 10px 12px; }
+.prop-ampel-box h4 { margin: 0 0 8px; font-size: 14px; color: #ece7d9; }
+.prop-grid-titel { margin: 14px 0 8px; font-size: 14px; color: #ece7d9; }
+@media (max-width: 640px) { .prop-dual { grid-template-columns: 1fr; } }
 /* Live-Alter-Pill sitzt auf dem Bild und sagt ehrlich, wie alt es ist. */
 .pill { position: absolute; left: 12px; top: 12px; font-size: 13px; font-weight: 600;
   padding: 5px 12px; border-radius: 999px; background: rgba(16,19,17,.86); color: #cfd8c2;
