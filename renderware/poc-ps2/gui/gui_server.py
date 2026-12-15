@@ -53,7 +53,7 @@ GET  /api/qa-proof-img?dir=preview|run&name=<datei.png>[&modus=...]
                      -> ein QA-Bild (strikt geprueft: 400 bei falschem
                      dir/Modus, 403 bei Traversal/Nicht-Whitelist oder
                      Modus-Mismatch, 404 wenn nicht da).
-GET  /api/proportions -> Studio v14: 1:1-Proportions-Telemetrie
+GET  /api/proportions -> Studio v15: 1:1-Proportions-Telemetrie
                      (Dual-Plattform), nur lesend. Das bestehende
                      PS2-Feld bleibt abwaertskompatibel (dynamisch
                      tools/audit_ps2_proportions.py unter
@@ -66,12 +66,17 @@ GET  /api/proportions -> Studio v14: 1:1-Proportions-Telemetrie
                      src/hesepe_world.js) mit pass_count, warn_count,
                      fail_count, status und checks[]. Plus
                      dual_verdict: PASS nur, wenn PS2 und Web 3D
-                     beide PASS sind. JSON je Pruefung: Ist (m),
-                     Soll, PASS/WARN/FAIL, Ampel gruen/gelb/rot plus
-                     Gesamtstatus. Referenz: Spieler 1,75 m,
-                     Bulli 2,15 m.
-GET  /api/ps2-modules -> Studio v14: PS2-Modul- & Grafik-Pfeiler-Matrix
-                     (33 Pfeiler: PS2-Header plus Web-3D-Erkennung
+                     beide PASS sind (PS2-Auditor 17/17, Web 18/18;
+                     ps2_status_text/web_status_text als
+                     "PASS (17/17)" bzw. "PASS (18/18)"). Dazu
+                     scale_landmarks: kompakte 1:1-Hoehenmarken fuer
+                     den visuellen Hoehenvergleich (Spieler 1,75 m
+                     bis St.-Martin-Kirche 25,7-26,3 m). JSON je
+                     Pruefung: Ist (m), Soll, PASS/WARN/FAIL, Ampel
+                     gruen/gelb/rot plus Gesamtstatus. Referenz:
+                     Spieler 1,75 m, Bulli 2,15 m.
+GET  /api/ps2-modules -> Studio v15: PS2-Modul- & Grafik-Pfeiler-Matrix
+                     (42 Pfeiler: PS2-Header plus Web-3D-Erkennung
                      vorhanden/geplant je Pfeiler), nur lesend. Listet
                      per sicherem glob ausschliesslich gta_*.h- und
                      hesepe_*.h-Dateien direkt in poc-ps2/ (keine
@@ -80,7 +85,7 @@ GET  /api/ps2-modules -> Studio v14: PS2-Modul- & Grafik-Pfeiler-Matrix
                      Box-Aufruf-Budget (addBox) je Modul und
                      Pfeiler-Gruppierung plus dem
                      textures_embedded_v2.h-Status (Texturen v3).
-GET  /api/pillars    -> wie /api/ps2-modules (Kurzname, Studio v14).
+GET  /api/pillars    -> wie /api/ps2-modules (Kurzname, Studio v15).
 GET  /api/textures -> CC0-Texturen in textures-cc0/ (nur *.png oben)
 GET  /api/texture?name=... -> eine CC0-Textur (strikt geprueft)
 GET  /api/lua-config -> CFG + MISSIONEN aus scripts.lua geparst
@@ -3405,8 +3410,9 @@ def qa_proof_path(dir_schluessel, name, modus=None):
 PS2_MODUL_RE = re.compile(r"^(?:gta|hesepe)_[a-z0-9_]+\.h$")
 PS2_TEXTUR_DATEI = "textures_embedded_v2.h"
 PS2_MAIN_FILE = POC / "main_ps2.cpp"
-# Grafik-Pfeiler 1-33 (Welle 10 + Studio-v12-Pfeiler 17-24 +
-# Studio-v13-Pfeiler 25-28 + Studio-v14-Pfeiler 29-33): feste
+# Grafik-Pfeiler 1-42 (Welle 10 + Studio-v12-Pfeiler 17-24 +
+# Studio-v13-Pfeiler 25-28 + Studio-v14-Pfeiler 29-33 +
+# Studio-v15-Pfeiler 34-42): feste
 # Pfeiler-Reihenfolge, dynamische Zuordnung ueber Dateinamen-
 # Schluessel (PS2) und Web-Marker (src/main.js und
 # src/hesepe_world.js, Kleinschreibung). Pfeiler ohne passende
@@ -3538,6 +3544,47 @@ PS2_PFEILER = [
                     "kirchenvorplatz", "village_crafts"),
      "web_schluessel": ("village-crafts-p33", "villagecraftsp33",
                         "dorfhandwerk", "kirchenvorplatz")},
+    {"nr": 34, "name": "Bahnhof Hesepe RB18",
+     "schluessel": ("bahnhof_p34", "bahnhof_rb18", "bahnhof"),
+     "web_schluessel": ("bahnhof-hesepe", "bahnhof_rb18", "rb18")},
+    {"nr": 35, "name": "B68/B218-Schilderbrücken & Ententeich",
+     "schluessel": ("gantry_pond_p35", "schilderbruecken",
+                    "schilderbruecke", "ententeich", "gantry"),
+     "web_schluessel": ("schilderbruecke", "schilderbruecken",
+                        "ententeich", "gantry")},
+    {"nr": 36, "name": "Dorfkern Apotheke, Café, Kiosk & Schilder",
+     "schluessel": ("dorfkern_p36", "apotheke", "cafe_kiosk",
+                    "dorfkern"),
+     "web_schluessel": ("apotheke", "dorfkern-p36", "dorfkern_p36")},
+    {"nr": 37, "name": "17,8-m-Mühle, 7,5-m-Preismast & 9,2-m-Feuerwehr",
+     "schluessel": ("landmark_heights_p37", "preismast_p37",
+                    "wahrzeichen_p37", "preismast"),
+     "web_schluessel": ("preismast", "feuerwehrturm",
+                        "wahrzeichen-p37")},
+    {"nr": 38, "name": "Schulhof, Sportplatztribüne & Altglas",
+     "schluessel": ("schulhof_p38", "sportplatz_tribuene",
+                    "altglas", "schulhof"),
+     "web_schluessel": ("schulhof", "tribuene", "altglas",
+                        "schulhof-p38")},
+    {"nr": 39, "name": "6,8-m-Scheunen, 8,6-m-Silos & Strohballen",
+     "schluessel": ("scheunen_silos_p39", "gebaeude_hoehen_p39",
+                    "scheunen_p39"),
+     "web_schluessel": ("scheunen-silos-p39", "scheunen_silos_p39")},
+    {"nr": 40, "name": "Kanalanleger, Biergarten, Park & Litfaßsäulen",
+     "schluessel": ("kanal_park_p40", "anleger_park_p40",
+                    "kanalanleger_p40"),
+     "web_schluessel": ("kanalanleger", "kanal-park-p40",
+                        "kanal_park_p40")},
+    {"nr": 41, "name": "Kleingärten, 3,8-m-Lärmschutzwand & Wegkapelle",
+     "schluessel": ("kleingaerten_wand_p41", "wegkapelle_p41",
+                    "laermschutz_wand_p41"),
+     "web_schluessel": ("wegkapelle", "kleingaerten-wand-p41",
+                        "laermschutz-wand-p41")},
+    {"nr": 42, "name": "GTA-PS2 PostFX Lens-Flare, Vignette & Regentropfen",
+     "schluessel": ("postfx_p42", "gfx_postfx_p42",
+                    "regentropfen_p42"),
+     "web_schluessel": ("postfx-p42", "postfx_p42",
+                        "regentropfen-p42")},
 ]
 
 
@@ -3553,7 +3600,7 @@ def _ps2_datei_status(pfad):
 
 
 def _ps2_pfeiler_nr(name):
-    """Pfeiler-Nummer (1-33) zu einem Dateinamen oder None (weitere)."""
+    """Pfeiler-Nummer (1-42) zu einem Dateinamen oder None (weitere)."""
     klein = name.lower()
     for pfeiler in PS2_PFEILER:
         for schluessel in pfeiler["schluessel"]:
@@ -3607,13 +3654,13 @@ def _web_pfeiler_status(pdef, web_text):
 def ps2_modules_info():
     """PS2-Engine-Module und Grafik-Pfeiler-Stand frisch von der Platte.
 
-    Studio v14: Sicherer glob ueber gta_*.h und hesepe_*.h direkt in
+    Studio v15: Sicherer glob ueber gta_*.h und hesepe_*.h direkt in
     poc-ps2/ (kein **, keine Unterverzeichnisse, keine Nutzereingabe im
     Pfad). Jede Fundstelle muss die Namens-Regex erfuellen und nach dem
     Aufloesen direkt in poc-ps2/ liegen. Je Modul: Groesse, Zeilen,
     Live-Status (aktiv = per #include in main_ps2.cpp eingebunden,
     vorhanden = Datei da, noch nicht eingebunden, bereit = reservierter
-    Pfeiler-Platz ohne Datei) und Pfeiler-Zuordnung 1-33. Dazu der
+    Pfeiler-Platz ohne Datei) und Pfeiler-Zuordnung 1-42. Dazu der
     Status von textures_embedded_v2.h als Pfeiler 3 (Texturen v3) und
     je Pfeiler der Web-3D-Stand vorhanden/geplant aus festen
     Web-Markern in src/main.js und src/hesepe_world.js.
@@ -3695,7 +3742,7 @@ def ps2_modules_info():
     weitere = [e for e in module if e["pfeiler"] is None]
     pfeiler_module = sum(p["anzahl"] for p in pfeiler_liste)
     header_mit_textur = len(module) + (1 if textur["vorhanden"] else 0)
-    return {"ok": True, "studio": "v14", "zeit_utc": _iso(time.time()),
+    return {"ok": True, "studio": "v15", "zeit_utc": _iso(time.time()),
             "ordner": base.name, "anzahl": len(module),
             "gesamt_bytes": gesamt_bytes,
             "boxen_aufrufe_gesamt": sum(
@@ -3722,7 +3769,7 @@ def ps2_modules_info():
             "hinweis": ("Nur gta_*.h und hesepe_*.h direkt in poc-ps2/ "
                         "(sicherer glob, keine Unterverzeichnisse), "
                         "Groesse, Zeilenzahl und Live-Status je Modul, "
-                        "Grafik-Pfeiler 1-33 plus weitere Module und "
+                        "Grafik-Pfeiler 1-42 plus weitere Module und "
                         "textures_embedded_v2.h-Stand (Texturen v3) und "
                         "Box-Aufruf-Budget (addBox) je Modul und Pfeiler "
                         "(Pfeiler 25 Windmuehle/Saegewerk, 26 Kleingaerten/"
@@ -3732,14 +3779,25 @@ def ps2_modules_info():
                         "31 1:1-Obergeschoss-Fassaden & Oberlichter, "
                         "32 6,2-m-LAB-Hallenarchitektur & Empore, "
                         "33 Dorf-Baeckerei, Holzbruecke, Hofladen & "
-                        "Kirchenvorplatz) plus Web-3D-Status je Pfeiler "
+                        "Kirchenvorplatz, 34 Bahnhof Hesepe RB18, "
+                        "35 B68/B218-Schilderbruecken & Ententeich, "
+                        "36 Dorfkern Apotheke/Cafe/Kiosk & Schilder, "
+                        "37 17,8-m-Muehle/7,5-m-Preismast/"
+                        "9,2-m-Feuerwehr, 38 Schulhof/"
+                        "Sportplatztribuene/Altglas, "
+                        "39 6,8-m-Scheunen/8,6-m-Silos/Strohballen, "
+                        "40 Kanalanleger/Biergarten/Park/Litfasssaeulen, "
+                        "41 Kleingaerten/3,8-m-Laermschutzwand/"
+                        "Wegkapelle, 42 GTA-PS2 PostFX "
+                        "Lens-Flare/Vignette/Regentropfen) plus "
+                        "Web-3D-Status je Pfeiler "
                         "(vorhanden/geplant aus src/main.js und "
                         "src/hesepe_world.js). "
                         "Keine Pfade, keine Geheimnisse.")}
 
 
 
-# ---------------- Studio v14: 1:1-Proportions-Telemetrie (Dual) ----------------
+# ---------------- Studio v15: 1:1-Proportions-Telemetrie (Dual) ----------------
 # Referenzmasse: Spieler 1,75 m, Bulli 2,15 m. PS2-Seite (v13, bleibt
 # abwaertskompatibel): dynamische Quelle ist
 # tools/audit_ps2_proportions.py unter renderware/poc-ps2/ (falls
@@ -3757,6 +3815,49 @@ def ps2_modules_info():
 PROPORTIONS_AUDIT_FILE = POC / "tools" / "audit_ps2_proportions.py"
 PROP_PLAYER_H_M = 1.75
 PROP_BULLI_H_M = 2.15
+# Studio v15: kompakte 1:1-Hoehenmarken fuer den visuellen
+# Hoehenvergleich im Frontend (Spieler 1,75 m als Referenz gegen
+# LAB-Halle 6,20 m, Trennwand 3,00 m, Laeden 5,00-5,60 m,
+# Wohnhaeuser 6,80-7,40 m, Windmuehle 17,8 m und
+# St.-Martin-Kirche 25,7-26,3 m). hoehe_m ist der Balkenwert im
+# Diagramm (bei Bereichen ein fester Repräsentativwert aus den
+# Auditor-Ist-Werten: Laeden 5,4 m, Haeuser 7,2 m, Kirche 25,7 m);
+# von_m/bis_m geben die echte Bereichsspanne an.
+PROP_SCALE_LANDMARKS = [
+    {"id": "spieler", "name": "Spieler (Referenz)",
+     "hoehe_m": 1.75, "von_m": 1.75, "bis_m": 1.75,
+     "hoehe_text": "1,75 m", "referenz": True},
+    {"id": "bulli", "name": "Bulli",
+     "hoehe_m": 2.15, "von_m": 2.15, "bis_m": 2.15,
+     "hoehe_text": "2,15 m", "referenz": False},
+    {"id": "lab_tuer", "name": "LAB-Tür",
+     "hoehe_m": 2.55, "von_m": 2.55, "bis_m": 2.55,
+     "hoehe_text": "2,55 m", "referenz": False},
+    {"id": "lab_trennwand", "name": "LAB-Trennwand",
+     "hoehe_m": 3.0, "von_m": 3.0, "bis_m": 3.0,
+     "hoehe_text": "3,00 m", "referenz": False},
+    {"id": "laeden", "name": "Läden",
+     "hoehe_m": 5.4, "von_m": 5.0, "bis_m": 5.6,
+     "hoehe_text": "5,00–5,60 m", "referenz": False},
+    {"id": "lab_halle", "name": "LAB-Halle",
+     "hoehe_m": 6.2, "von_m": 6.2, "bis_m": 6.2,
+     "hoehe_text": "6,20 m", "referenz": False},
+    {"id": "wohnhaeuser", "name": "Wohnhäuser",
+     "hoehe_m": 7.2, "von_m": 6.8, "bis_m": 7.4,
+     "hoehe_text": "6,80–7,40 m", "referenz": False},
+    {"id": "laternen", "name": "Laternen",
+     "hoehe_m": 7.0, "von_m": 7.0, "bis_m": 7.0,
+     "hoehe_text": "7,0 m", "referenz": False},
+    {"id": "baeume", "name": "Bäume",
+     "hoehe_m": 10.5, "von_m": 10.5, "bis_m": 10.5,
+     "hoehe_text": "10,5 m", "referenz": False},
+    {"id": "windmuehle", "name": "Windmühle",
+     "hoehe_m": 17.8, "von_m": 17.8, "bis_m": 17.8,
+     "hoehe_text": "17,8 m", "referenz": False},
+    {"id": "kirche", "name": "St.-Martin-Kirche",
+     "hoehe_m": 25.7, "von_m": 25.7, "bis_m": 26.3,
+     "hoehe_text": "25,7–26,3 m", "referenz": False},
+]
 
 
 def _prop_soll_text(soll):
@@ -4571,13 +4672,17 @@ def _web_proportions():
 
 
 def proportions_info():
-    # Studio v14: 1:1-Proportions-Telemetrie frisch von der Platte,
+    # Studio v15: 1:1-Proportions-Telemetrie frisch von der Platte,
     # Dual-Plattform. Die PS2-Seite oben (Top-Level-Felder checks,
     # summary, gesamtstatus, quelle, files_scanned) bleibt zu 100 %
     # abwaertskompatibel zu v13: dynamische Quelle zuerst, sonst
     # eingebauter Fallback; der Spieler-Referenzcheck (1,75 m) steht
     # immer an erster Stelle. Neu daneben web_proportions (Web 3D,
-    # 18 Pruefungen) und dual_verdict (PASS nur wenn beide PASS).
+    # 18 Pruefungen), dual_verdict (PASS nur wenn beide PASS; die
+    # Zaehler ps2/web sind die reinen Auditor-Werte 17 bzw. 18
+    # Pruefungen ohne den Referenzcheck, ps2_mit_referenz bewahrt
+    # den v14-Zaehler 18) und scale_landmarks fuer den 1:1-
+    # Hoehenvergleich.
     dynamisch = _prop_via_audit_datei()
     if dynamisch is not None:
         checks, scanned, quelle = dynamisch
@@ -4589,6 +4694,21 @@ def proportions_info():
     web = _web_proportions()
     ps2_status = basis["gesamtstatus"]
     web_status = web["gesamtstatus"]
+    # Studio v15: reine Auditor-Zaehler ohne den prepended
+    # Spieler-Referenzcheck (PS2-Auditor: 17 Pruefungen, Web: 18).
+    # basis["summary"] (Top-Level, v13-kompatibel) zaehlt den
+    # Referenzcheck mit und bleibt unveraendert stehen.
+    ps2_audit_checks = [c for c in basis["checks"]
+                        if c.get("id") != "player_height"]
+    ps2_audit_summary = {
+        "pass": sum(1 for c in ps2_audit_checks
+                    if c.get("status") == "PASS"),
+        "warn": sum(1 for c in ps2_audit_checks
+                    if c.get("status") == "WARN"),
+        "fail": sum(1 for c in ps2_audit_checks
+                    if c.get("status") == "FAIL"),
+        "gesamt": len(ps2_audit_checks)}
+    web_summary = dict(web["summary"])
     if ps2_status == "PASS" and web_status == "PASS":
         dual_status = "PASS"
     elif ps2_status == "FAIL" or web_status == "FAIL":
@@ -4596,19 +4716,38 @@ def proportions_info():
     else:
         dual_status = "WARN"
     basis.update({
-        "ok": True, "studio": "v14", "zeit_utc": _iso(time.time()),
+        "ok": True, "studio": "v15", "zeit_utc": _iso(time.time()),
         "player_h_m": PROP_PLAYER_H_M, "bulli_h_m": PROP_BULLI_H_M,
+        "scale_landmarks": [dict(e) for e in PROP_SCALE_LANDMARKS],
+        "ps2_audit": {
+            "status": ps2_status, "gesamtstatus": ps2_status,
+            "summary": dict(ps2_audit_summary),
+            "pass_count": ps2_audit_summary["pass"],
+            "warn_count": ps2_audit_summary["warn"],
+            "fail_count": ps2_audit_summary["fail"],
+            "gesamt": ps2_audit_summary["gesamt"],
+            "quelle": quelle,
+            "status_text": ("%s (%d/%d)" % (ps2_status,
+                ps2_audit_summary["pass"],
+                ps2_audit_summary["gesamt"]))},
         "web_proportions": web,
         "dual_verdict": {
             "status": dual_status, "gesamtstatus": dual_status,
             "gesamt_status": dual_status,
             "ampel": _prop_ampel(dual_status),
             "ps2_status": ps2_status, "web_status": web_status,
-            "ps2": dict(basis["summary"]),
-            "web": dict(web["summary"])},
+            "ps2_status_text": ("%s (%d/%d)" % (ps2_status,
+                ps2_audit_summary["pass"],
+                ps2_audit_summary["gesamt"])),
+            "web_status_text": ("%s (%d/%d)" % (web_status,
+                web_summary.get("pass", 0),
+                web_summary.get("gesamt", 0))),
+            "ps2": dict(ps2_audit_summary),
+            "ps2_mit_referenz": dict(basis["summary"]),
+            "web": web_summary},
         "dual_status": dual_status,
         "dual_ampel": _prop_ampel(dual_status),
-        "hinweis": ("Dual-Ampel (Studio v14): PS2- und Web-3D-"
+        "hinweis": ("Dual-Ampel (Studio v15): PS2- und Web-3D-"
                     "1:1-Architektur-Metriken gegen den 1,75-m-"
                     "Spieler. PS2 bleibt das v13-Feld (LAB-Decke, "
                     "niedrigste Hallen-Trennwand, Hallen- und "
@@ -4619,7 +4758,12 @@ def proportions_info():
                     "fail_count, status und checks[]. Je Pruefung "
                     "Ist in m, Soll und PASS/WARN/FAIL mit Ampel "
                     "gruen/gelb/rot; dual_verdict ist PASS nur, wenn "
-                    "beide Plattformen PASS sind. Nur lesend, keine "
+                    "beide Plattformen PASS sind (reine "
+                    "Auditor-Zaehler: PS2 17 Pruefungen, Web 18 "
+                    "Pruefungen; ps2_mit_referenz zaehlt den "
+                    "Spieler-Referenzcheck mit). scale_landmarks "
+                    "liefert die festen 1:1-Hoehenmarken fuer den "
+                    "visuellen Hoehenvergleich. Nur lesend, keine "
                     "Pfade, keine Geheimnisse."),
     })
     return basis
@@ -4999,7 +5143,34 @@ def status():
         szene = {"stand": _iso(SCENE_FILE.stat().st_mtime),
                  "elemente": len(load()["elements"])}
     modus = stream_mode()
+    # Studio v15: kompakte 42-Pfeiler-Paritaetsuebersicht in der
+    # Status-API (gleiche Live-Daten wie /api/pillars, nur Zaehler
+    # und Kurzliste ohne Modul-Details; keine Pfade, keine
+    # Geheimnisse). Schlaegt die Live-Erfassung fehl, bleibt die
+    # feste Pfeileranzahl aus der Matrix stehen.
+    try:
+        _mods = ps2_modules_info()
+        _liste = _mods.get("pfeiler") or []
+        pfeiler_stand = {
+            "anzahl": len(_liste),
+            "ps2_aktiv": sum(1 for p in _liste
+                             if p.get("status") == "aktiv"),
+            "ps2_vorhanden": sum(1 for p in _liste
+                                 if p.get("status") == "vorhanden"),
+            "ps2_bereit": sum(1 for p in _liste
+                              if p.get("status") == "bereit"),
+            "web_vorhanden": _mods.get("web_vorhanden_anzahl", 0),
+            "web_geplant": _mods.get("web_geplant_anzahl", 0),
+            "pfeiler": [{"nr": p.get("nr"), "name": p.get("name"),
+                         "status": p.get("status"),
+                         "web_status": p.get("web_status"),
+                         "anzahl": p.get("anzahl", 0)}
+                        for p in _liste]}
+    except Exception:
+        pfeiler_stand = {"anzahl": len(PS2_PFEILER)}
     return {
+        "studio": "v15",
+        "grafik_pfeiler": pfeiler_stand,
         "elf": elf,
         "szene": szene,
         "stream_modus": modus,
@@ -5219,7 +5390,7 @@ class Handler(BaseHTTPRequestHandler):
             self.send_body(200, daten, "image/png")
             return
         if route == "/api/ps2-modules":
-            # Studio v14, nur lesend: sicherer glob ueber gta_*.h und
+            # Studio v15, nur lesend: sicherer glob ueber gta_*.h und
             # hesepe_*.h direkt in poc-ps2/ plus Web-3D-Stand je
             # Pfeiler (siehe ps2_modules_info).
             try:
@@ -5229,7 +5400,7 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_body(500, json.dumps({"ok": False, "error": str(e)}))
             return
         if route == "/api/pillars":
-            # Studio v14 Kurzname: gleiche 33-Pfeiler-Matrix wie
+            # Studio v15 Kurzname: gleiche 42-Pfeiler-Matrix wie
             # /api/ps2-modules, nur lesend (siehe ps2_modules_info).
             try:
                 self.send_body(200, json.dumps(ps2_modules_info(), indent=2,
@@ -5238,7 +5409,7 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_body(500, json.dumps({"ok": False, "error": str(e)}))
             return
         if route == "/api/proportions":
-            # Studio v14, nur lesend: Dual-Proportions-Telemetrie
+            # Studio v15, nur lesend: Dual-Proportions-Telemetrie
             # (PS2 v13-Feld + web_proportions + dual_verdict, siehe
             # proportions_info). Keine Nutzereingabe im Pfad.
             try:

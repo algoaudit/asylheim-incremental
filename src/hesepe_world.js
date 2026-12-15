@@ -12857,6 +12857,1194 @@ export function updateGantryPondP35(p35, hour, elapsed) {
   }
   return { strips, panels, vitrines, water, ducks, stripIntensity, panelIntensity, vitrineIntensity, waterIntensity };
 }
+/* ---- Lebendiger Dorfkern Hesepe (Pfeiler 36, Web, echte 1:1-
+   Proportionen zum 1,75-m-Spieler): (1) leuchtendes deutsches
+   Apotheken-Kreuz auf einem Ausleger-Mast (Tafel 3,40..4,30 m, also
+   >= 3,20 m Kopffreiheit) mit rotem Notdienst-Kaestchen am Mast;
+   (2) Dorf-Cafe-Terrasse auf dem freien suedlichen Vorplatz
+   gegenueber vom Markt an der Hauptstrasse (z = 32): 2 grosse
+   Sonnenschirme (Terrakotta West, Creme Ost; Oberkante 2,85 m,
+   Schirmunterkante 2,35 m Kopffreiheit), 3 runde Holz-Bistrotische
+   (Tischhoehe 0,78 m) und 6 Hocker; (3) ueberdachter Dorf-
+   Infokiosk (2,85 m) mit Satteldach, 2 Holzpfosten, beleuchtetem
+   Schaukasten (y = 1,15..2,10 m) und Steinsockel; (4) 4 deutsche
+   Strassennamenschilder mit 3,10 m Pfosten (HAUPTSTRASSE am
+   Dorfkern, BAHNHOFSTRASSE ostwaerts, IM REHHAGEN an der
+   Nordstrasse, KIRCHWEG am Kirchplatz) plus 2 gestufte
+   Blumen-Pyramiden am Vorplatz. Alles als EINE Gruppe
+   `hesepe-village-core-p36` (userData.isDynamicEffect = true,
+   0 neue PointLights, statisches Welt-Budget unveraendert
+   353 / 27 / 3985). Kreuz, Notdienst-Kaestchen und Schaukasten-
+   Vitrine leuchten rein ueber emissiveIntensity (tags dezent,
+   abends/nachts bei hour >= 19 || hour < 6 kraeftig) und folgen
+   in updateVillageCoreP36 der Stunde. Alle Teile stehen exakt
+   auf heightAt (Standard: groundHeightAt) und bleiben frei von
+   Fahrbahnen (Hauptstrasse z = 32, LAB-Zufahrt x = 0, Wohn-
+   strassen), Tueren der Dorfgeschaefte, Bushaltestellen
+   (HESEPE LAB 10 / 21), der Bulli-Parkzone (4,5 / 13,5, r = 4,2),
+   dem Pfoertnerhaus, Leuchtpylon, Pavillon (21 / 18), Baum an
+   (24 / 18,5) sowie allen Bestands-Pfeilern 19 bis 30. ---- */
+export const VILLAGE_CORE_P36_CFG = {
+  pharmacy: {
+    postH: 4.45, postR: 0.07, baseR: 0.28,
+    crossW: 0.95, crossH: 0.9, crossBottomY: 3.4, crossTopY: 4.3,
+    bracketLen: 1.1, bracketY: 4.36,
+    postColor: 0x1f4630, panelColor: 0xf4f1e6, bracketColor: 0x2e3236,
+    crossGreen: 0x17b978, crossDayIntensity: 0.35, crossNightIntensity: 2.4,
+    notdienstColor: 0xc23b2a, notdienstDayIntensity: 0.25, notdienstNightIntensity: 2.0,
+    minClearanceM: 3.2
+  },
+  cafe: {
+    umbrellaH: 2.85, canopyUnderY: 2.35, canopyR: 1.55, canopyH: 0.5,
+    umbrellaTerracotta: 0xb85a38, umbrellaCream: 0xf0e6cc, poleColor: 0x6b4f2a,
+    tableTopY: 0.78, tableR: 0.42, tableWood: 0x8a6a3d,
+    stoolSeatY: 0.46, stoolR: 0.2, stoolWood: 0x7a5a34, steelColor: 0x3a4046,
+    minUmbrellaClearM: 2.35
+  },
+  kiosk: {
+    totalH: 2.85, w: 2.4, d: 0.9, plinthH: 0.28, plinthW: 2.7, plinthD: 1.2,
+    postSize: 0.14, roofTopY: 2.45, woodColor: 0x8a6a3d, darkWoodColor: 0x5f4630,
+    roofColor: 0x7a3a2c, stoneColor: 0x9a9484, frameColor: 0x2e3236,
+    caseY0: 1.15, caseY1: 2.1, caseW: 1.9, caseGlassColor: 0xffc46b,
+    caseDayIntensity: 0.25, caseNightIntensity: 1.9
+  },
+  streetSign: {
+    postH: 3.1, panelW: 2.3, panelH: 0.52, panelY: 2.75, postColor: 0x3a4046
+  },
+  pyramid: {
+    tiers: 3, baseW: 1.5, tierStepW: 0.4, tierH: 0.42, woodColor: 0x6b4f2a,
+    soilColor: 0x3d2c1c, leafColor: 0x3f6b2e,
+    flowerColors: [0xe0342b, 0xffd23f, 0xff7a1a, 0xf3e9cf]
+  },
+  bulliPark: { x: 4.5, z: 13.5, r: 4.2 }
+};
+export const VILLAGE_CORE_P36_LAYOUT = {
+  pharmacy: {
+    id: 'apotheken-kreuz', label: 'Leuchtendes Apotheken-Kreuz Hesepe',
+    x: 19.2, z: 21.2, ry: 0, footprintR: 0.5, obstacleR: 0.55
+  },
+  // West-Tisch + Hocker um 1,20 m nach Ost versetzt (x 23 -> 24,2): sonst trifft die
+  // Schirmkante (r 1,55 m, y 2,35..2,85 m) die Ecke des P35-LAB-Infopylons (21/12).
+  cafeTables: [
+    { id: 'west', label: 'Dorf-Cafe Bistrotisch West', x: 24.2, z: 13, ry: 0.3, footprintR: 0.55, umbrella: 'terracotta' },
+    { id: 'ost', label: 'Dorf-Cafe Bistrotisch Ost', x: 28.5, z: 13, ry: -0.2, footprintR: 0.55, umbrella: 'creme' },
+    { id: 'sued', label: 'Dorf-Cafe Bistrotisch Sued', x: 25.8, z: 9.6, ry: 0.15, footprintR: 0.55, umbrella: null }
+  ],
+  cafeStools: [
+    { id: 'west-1', label: 'Dorf-Cafe Hocker West 1', x: 23.3, z: 13.35, ry: 0.4, tableId: 'west', footprintR: 0.25 },
+    { id: 'west-2', label: 'Dorf-Cafe Hocker West 2', x: 25.1, z: 12.65, ry: -0.3, tableId: 'west', footprintR: 0.25 },
+    { id: 'ost-1', label: 'Dorf-Cafe Hocker Ost 1', x: 27.6, z: 13.35, ry: 0.2, tableId: 'ost', footprintR: 0.25 },
+    { id: 'ost-2', label: 'Dorf-Cafe Hocker Ost 2', x: 29.4, z: 12.65, ry: -0.5, tableId: 'ost', footprintR: 0.25 },
+    { id: 'sued-1', label: 'Dorf-Cafe Hocker Sued 1', x: 24.9, z: 10, ry: 0.1, tableId: 'sued', footprintR: 0.25 },
+    { id: 'sued-2', label: 'Dorf-Cafe Hocker Sued 2', x: 26.7, z: 9.25, ry: -0.2, tableId: 'sued', footprintR: 0.25 }
+  ],
+  kiosk: {
+    id: 'dorf-infokiosk', label: 'Dorf-Infokiosk Hesepe',
+    x: 29.5, z: 18, ry: 0, footprintR: 1.45, obstacleR: 1.6
+  },
+  streetSigns: [
+    { id: 'hauptstrasse', label: 'Strassenschild Hauptstrasse', text: 'HAUPTSTRASSE', x: 13.5, z: 26.8, ry: 0, footprintR: 0.45 },
+    { id: 'bahnhofstrasse', label: 'Strassenschild Bahnhofstrasse', text: 'BAHNHOFSTRASSE', x: 70, z: 38.5, ry: Math.PI, footprintR: 0.45 },
+    { id: 'im-rehhagen', label: 'Strassenschild Im Rehhagen', text: 'IM REHHAGEN', x: 28, z: -58, ry: Math.PI, footprintR: 0.45 },
+    { id: 'kirchweg', label: 'Strassenschild Kirchweg', text: 'KIRCHWEG', x: 30, z: 44.2, ry: Math.PI, footprintR: 0.45 }
+  ],
+  flowerPyramids: [
+    { id: 'vorplatz-west', label: 'Blumenpyramide Vorplatz West', x: 20, z: 8.5, ry: 0.2, footprintR: 1.15 },
+    { id: 'vorplatz-ost', label: 'Blumenpyramide Vorplatz Ost', x: 32, z: 16.5, ry: -0.15, footprintR: 1.15 }
+  ]
+};
+export function villageCoreCrossIntensityAt(hour) {
+  return ruralLightOnAt(hour)
+    ? VILLAGE_CORE_P36_CFG.pharmacy.crossNightIntensity
+    : VILLAGE_CORE_P36_CFG.pharmacy.crossDayIntensity;
+}
+export function villageCoreNotdienstIntensityAt(hour) {
+  return ruralLightOnAt(hour)
+    ? VILLAGE_CORE_P36_CFG.pharmacy.notdienstNightIntensity
+    : VILLAGE_CORE_P36_CFG.pharmacy.notdienstDayIntensity;
+}
+export function villageCoreKioskGlassIntensityAt(hour) {
+  return ruralLightOnAt(hour)
+    ? VILLAGE_CORE_P36_CFG.kiosk.caseNightIntensity
+    : VILLAGE_CORE_P36_CFG.kiosk.caseDayIntensity;
+}
+/* Alle Teile als EINE Gruppe `hesepe-village-core-p36`
+   (userData.isDynamicEffect = true, 0 neue PointLights) mit genau
+   4 Untergruppen (Apotheke, Cafe-Terrasse, Infokiosk,
+   Strassenschilder und Blumenpyramiden). Jede Untergruppe steht
+   exakt auf heightAt(x, z) (Standard: groundHeightAt) und traegt
+   kind/id/label/x/z/ry/groundY/footprintR in ihren userData; die
+   leuchtenden Teile (Apothekenkreuz, Notdienst-Kaestchen,
+   Schaukasten-Vitrine) werden von updateVillageCoreP36 ueber
+   emissiveIntensity geschaltet. */
+export function createVillageCoreP36(heightAt = groundHeightAt) {
+  const hAt = typeof heightAt === 'function' ? heightAt : groundHeightAt;
+  const C = VILLAGE_CORE_P36_CFG;
+  const L = VILLAGE_CORE_P36_LAYOUT;
+  const root = new THREE.Group();
+  root.name = 'hesepe-village-core-p36';
+  root.userData.isDynamicEffect = true;
+  const part = (parent, w, h, d, mat, x, y, z, ry = 0) => {
+    const m = boxMesh(parent, w, h, d, mat, x, y, z, ry);
+    m.castShadow = true;
+    return m;
+  };
+  const cyl = (parent, rTop, rBot, h, mat, x, y, z, seg = 14) => {
+    const m = new THREE.Mesh(new THREE.CylinderGeometry(rTop, rBot, h, seg), mat);
+    m.position.set(x, y, z);
+    m.castShadow = true;
+    m.receiveShadow = true;
+    parent.add(m);
+    return m;
+  };
+  const sub = (parent, name, userData) => {
+    const g = new THREE.Group();
+    g.name = name;
+    g.userData = { isDynamicEffect: true, isVillageCoreP36: true, ...userData };
+    parent.add(g);
+    return g;
+  };
+  /* ----- (1) Apotheken-Kreuz & Ausleger mit Notdienst-Kaestchen ----- */
+  const P = C.pharmacy;
+  const phGy = hAt(L.pharmacy.x, L.pharmacy.z);
+  const pharmacy = sub(root, 'village-core-p36-apotheke', {
+    kind: 'apotheke', id: L.pharmacy.id, label: L.pharmacy.label,
+    x: L.pharmacy.x, z: L.pharmacy.z, ry: L.pharmacy.ry, groundY: phGy,
+    footprintR: L.pharmacy.footprintR, obstacleR: L.pharmacy.obstacleR,
+    crossBottomY: phGy + P.crossBottomY, crossTopY: phGy + P.crossTopY,
+    crossCenterY: phGy + (P.crossBottomY + P.crossTopY) / 2
+  });
+  pharmacy.position.set(L.pharmacy.x, phGy, L.pharmacy.z);
+  pharmacy.rotation.y = L.pharmacy.ry;
+  const phPostMat = stdMat(P.postColor, 0.45, 0.55);
+  const phSteelMat = stdMat(P.bracketColor, 0.45, 0.6);
+  const phBase = cyl(pharmacy, P.baseR - 0.06, P.baseR, 0.18,
+    stdMat(0x9a9484, 0.95, 0), 0, 0.09, 0, 14);
+  phBase.name = 'village-core-p36-apotheke-sockel';
+  const phPost = cyl(pharmacy, P.postR - 0.015, P.postR + 0.015, P.postH, phPostMat, 0, P.postH / 2, 0, 12);
+  phPost.name = 'village-core-p36-apotheke-mast';
+  const phArm = part(pharmacy, 0.08, 0.08, P.bracketLen, phSteelMat, 0, P.bracketY, P.bracketLen / 2);
+  phArm.name = 'village-core-p36-apotheke-ausleger';
+  const phBrace = part(pharmacy, 0.05, 1.05, 0.05, phSteelMat, 0, P.bracketY - 0.42, 0.42);
+  phBrace.name = 'village-core-p36-apotheke-strebe';
+  phBrace.rotation.x = 0.72;
+  const crossCenterY = (P.crossBottomY + P.crossTopY) / 2;
+  const crossPanelZ = P.bracketLen - 0.08;
+  for (const sx of [-0.32, 0.32]) {
+    const strap = part(pharmacy, 0.05, 0.14, 0.05, phSteelMat, sx, P.crossTopY + 0.05, crossPanelZ);
+    strap.name = 'village-core-p36-apotheke-haengeband';
+  }
+  const phBacking = part(pharmacy, P.crossW + 0.08, P.crossH + 0.08, 0.07, phSteelMat, 0, crossCenterY, crossPanelZ - 0.045);
+  phBacking.name = 'village-core-p36-apotheke-rueckplatte';
+  const crossMat = new THREE.MeshStandardMaterial({
+    color: P.panelColor, emissive: new THREE.Color(P.crossGreen),
+    emissiveIntensity: P.crossDayIntensity, roughness: 0.5, metalness: 0.05
+  });
+  const crossPanel = part(pharmacy, P.crossW, P.crossH, 0.1, crossMat, 0, crossCenterY, crossPanelZ);
+  crossPanel.name = 'village-core-p36-apotheke-kreuztafel';
+  crossPanel.castShadow = false;
+  crossPanel.userData = { isVillageCorePharmacyCross: true, kind: 'apothekenKreuz', id: L.pharmacy.id };
+  const crossBarMat = stdMat(P.panelColor, 0.5, 0.05);
+  const crossV = part(pharmacy, 0.28, 0.62, 0.04, crossBarMat, 0, crossCenterY, crossPanelZ + 0.07);
+  crossV.name = 'village-core-p36-apotheke-kreuzbalken-hoch';
+  crossV.castShadow = false;
+  const crossHBar = part(pharmacy, 0.62, 0.28, 0.04, crossBarMat, 0, crossCenterY, crossPanelZ + 0.07);
+  crossHBar.name = 'village-core-p36-apotheke-kreuzbalken-quer';
+  crossHBar.castShadow = false;
+  const notdienstMat = new THREE.MeshStandardMaterial({
+    color: P.notdienstColor, emissive: new THREE.Color(P.notdienstColor),
+    emissiveIntensity: P.notdienstDayIntensity, roughness: 0.55, metalness: 0.05
+  });
+  const notdienstBox = part(pharmacy, 0.58, 0.42, 0.16, notdienstMat, 0, 1.35, 0.17);
+  notdienstBox.name = 'village-core-p36-apotheke-notdienst-kaestchen';
+  notdienstBox.castShadow = false;
+  notdienstBox.userData = { isVillageCoreNotdienst: true, kind: 'notdienstKaestchen', id: L.pharmacy.id };
+  part(pharmacy, 0.64, 0.07, 0.22, phSteelMat, 0, 1.6, 0.17).name = 'village-core-p36-apotheke-notdienst-deckel';
+  const notdienstSign = signPanel('NOTDIENST', 0.5, 0.3, '#ffffff', '#c23b2a');
+  notdienstSign.name = 'village-core-p36-apotheke-notdienst-schild';
+  notdienstSign.position.set(0, 1.35, 0.26);
+  pharmacy.add(notdienstSign);
+  /* ----- (2) Dorf-Cafe-Terrasse: Schirme, Bistrotische, Hocker ----- */
+  const CF = C.cafe;
+  const cafeGy = hAt(25.8, 12.7);
+  const cafe = sub(root, 'village-core-p36-cafe', {
+    kind: 'cafeTerrasse', id: 'cafe-terrasse', label: 'Dorf-Cafe-Terrasse Hesepe',
+    x: 25.8, z: 12.7, ry: 0, groundY: cafeGy, footprintR: 5.5, obstacleR: 5.5
+  });
+  const steelMat = stdMat(CF.steelColor, 0.5, 0.5);
+  const tableMat = stdMat(CF.tableWood, 0.8, 0);
+  const stoolMat = stdMat(CF.stoolWood, 0.85, 0);
+  const poleMat = stdMat(CF.poleColor, 0.7, 0.05);
+  const umbrellaMats = {
+    terracotta: stdMat(CF.umbrellaTerracotta, 0.8, 0),
+    creme: stdMat(CF.umbrellaCream, 0.85, 0)
+  };
+  for (const tdef of L.cafeTables) {
+    const tGy = hAt(tdef.x, tdef.z);
+    const tg = sub(cafe, `village-core-p36-cafe-tisch-${tdef.id}`, {
+      kind: 'bistrotisch', id: tdef.id, label: tdef.label,
+      x: tdef.x, z: tdef.z, ry: tdef.ry, groundY: tGy,
+      footprintR: tdef.footprintR, tableTopY: tGy + CF.tableTopY, umbrella: tdef.umbrella
+    });
+    tg.position.set(tdef.x, tGy, tdef.z);
+    tg.rotation.y = tdef.ry;
+    const top = cyl(tg, CF.tableR, CF.tableR, 0.05, tableMat, 0, CF.tableTopY - 0.025, 0, 20);
+    top.name = `village-core-p36-cafe-tisch-${tdef.id}-platte`;
+    const rim = new THREE.Mesh(new THREE.TorusGeometry(CF.tableR - 0.01, 0.022, 8, 24), tableMat);
+    rim.name = `village-core-p36-cafe-tisch-${tdef.id}-rand`;
+    rim.rotation.x = Math.PI / 2;
+    rim.position.y = CF.tableTopY - 0.05;
+    rim.castShadow = true;
+    tg.add(rim);
+    cyl(tg, 0.04, 0.05, CF.tableTopY - 0.07, steelMat, 0, (CF.tableTopY - 0.07) / 2 + 0.02, 0, 10)
+      .name = `village-core-p36-cafe-tisch-${tdef.id}-saeule`;
+    cyl(tg, 0.24, 0.28, 0.04, steelMat, 0, 0.02, 0, 16)
+      .name = `village-core-p36-cafe-tisch-${tdef.id}-fuss`;
+    if (tdef.umbrella) {
+      const um = sub(tg, `village-core-p36-cafe-schirm-${tdef.id}`, {
+        isVillageCoreUmbrella: true, kind: 'sonnenschirm', id: `schirm-${tdef.id}`,
+        label: `Sonnenschirm ${tdef.umbrella === 'creme' ? 'Creme' : 'Terrakotta'}`,
+        x: tdef.x, z: tdef.z, ry: 0, groundY: tGy, umbrella: tdef.umbrella,
+        umbrellaTopY: tGy + CF.umbrellaH, canopyUnderY: tGy + CF.canopyUnderY
+      });
+      cyl(um, 0.028, 0.038, CF.umbrellaH - 0.14, poleMat, 0, (CF.umbrellaH - 0.14) / 2, 0, 10)
+        .name = `village-core-p36-cafe-schirm-${tdef.id}-stock`;
+      cyl(um, 0.07, 0.09, 0.14, steelMat, 0, 0.07, 0, 10)
+        .name = `village-core-p36-cafe-schirm-${tdef.id}-fuss`;
+      const canopy = new THREE.Mesh(
+        new THREE.ConeGeometry(CF.canopyR, CF.canopyH, 12),
+        umbrellaMats[tdef.umbrella]
+      );
+      canopy.name = `village-core-p36-cafe-schirm-${tdef.id}-dach`;
+      canopy.position.y = CF.canopyUnderY + CF.canopyH / 2;
+      canopy.castShadow = true;
+      canopy.receiveShadow = true;
+      um.add(canopy);
+      const hub = cyl(um, 0.05, 0.05, 0.1, poleMat, 0, CF.canopyUnderY - 0.02, 0, 8);
+      hub.name = `village-core-p36-cafe-schirm-${tdef.id}-nabe`;
+    }
+  }
+  for (const sdef of L.cafeStools) {
+    const sGy = hAt(sdef.x, sdef.z);
+    const sg = sub(cafe, `village-core-p36-cafe-hocker-${sdef.id}`, {
+      kind: 'hocker', id: sdef.id, label: sdef.label, tableId: sdef.tableId,
+      x: sdef.x, z: sdef.z, ry: sdef.ry, groundY: sGy,
+      footprintR: sdef.footprintR, seatTopY: sGy + CF.stoolSeatY
+    });
+    sg.position.set(sdef.x, sGy, sdef.z);
+    sg.rotation.y = sdef.ry;
+    cyl(sg, CF.stoolR, CF.stoolR, 0.05, stoolMat, 0, CF.stoolSeatY - 0.025, 0, 16)
+      .name = `village-core-p36-cafe-hocker-${sdef.id}-sitz`;
+    cyl(sg, 0.032, 0.042, CF.stoolSeatY - 0.08, steelMat, 0, (CF.stoolSeatY - 0.08) / 2 + 0.015, 0, 10)
+      .name = `village-core-p36-cafe-hocker-${sdef.id}-saeule`;
+    cyl(sg, 0.13, 0.15, 0.03, steelMat, 0, 0.015, 0, 14)
+      .name = `village-core-p36-cafe-hocker-${sdef.id}-fuss`;
+  }
+  /* ----- (3) Ueberdachter Dorf-Infokiosk mit Schaukasten ----- */
+  const K = C.kiosk;
+  const kGy = hAt(L.kiosk.x, L.kiosk.z);
+  const kiosk = sub(root, 'village-core-p36-infokiosk', {
+    kind: 'infokiosk', id: L.kiosk.id, label: L.kiosk.label,
+    x: L.kiosk.x, z: L.kiosk.z, ry: L.kiosk.ry, groundY: kGy,
+    footprintR: L.kiosk.footprintR, obstacleR: L.kiosk.obstacleR,
+    totalH: K.totalH, caseY0: kGy + K.caseY0, caseY1: kGy + K.caseY1
+  });
+  kiosk.position.set(L.kiosk.x, kGy, L.kiosk.z);
+  kiosk.rotation.y = L.kiosk.ry;
+  const stoneMat = stdMat(K.stoneColor, 0.95, 0);
+  const woodMat = stdMat(K.woodColor, 0.85, 0);
+  const darkWoodMat = stdMat(K.darkWoodColor, 0.9, 0);
+  const roofMat = stdMat(K.roofColor, 0.85, 0);
+  const frameMat = stdMat(K.frameColor, 0.55, 0.4);
+  const plinth = part(kiosk, K.plinthW, K.plinthH, K.plinthD, stoneMat, 0, K.plinthH / 2, 0);
+  plinth.name = 'village-core-p36-infokiosk-sockel';
+  plinth.castShadow = false;
+  const caseH = K.caseY1 - K.caseY0;
+  const caseCenterY = (K.caseY0 + K.caseY1) / 2;
+  const backTopY = K.roofTopY;
+  const backH = backTopY - K.plinthH;
+  const backPanel = part(kiosk, K.w, backH, 0.1, darkWoodMat, 0, K.plinthH + backH / 2, -0.4);
+  backPanel.name = 'village-core-p36-infokiosk-rueckwand';
+  for (const px of [-1.05, 1.05]) {
+    const post = part(kiosk, K.postSize, backH, K.postSize, woodMat, px, K.plinthH + backH / 2, 0.4);
+    post.name = px < 0 ? 'village-core-p36-infokiosk-pfosten-west' : 'village-core-p36-infokiosk-pfosten-ost';
+  }
+  for (const px of [-1.16, 1.16]) {
+    const cheek = part(kiosk, 0.08, K.plinthH + 1.55, 0.85, darkWoodMat, px, (K.plinthH + 1.55) / 2 + 0.1, 0);
+    cheek.name = px < 0 ? 'village-core-p36-infokiosk-wange-west' : 'village-core-p36-infokiosk-wange-ost';
+  }
+  const shelf = part(kiosk, 2.2, 0.08, 0.75, woodMat, 0, K.caseY0 - 0.06, 0);
+  shelf.name = 'village-core-p36-infokiosk-ablage';
+  const caseFrame = part(kiosk, K.caseW, caseH, 0.08, frameMat, 0, caseCenterY, 0.34);
+  caseFrame.name = 'village-core-p36-infokiosk-schaukasten-rahmen';
+  const kioskSheet = canvasPanel(1.72, 0.8, 512, 240, 0xf4f1e6, (g2, Wp, Hp) => {
+    g2.fillStyle = '#f4f1e6';
+    g2.fillRect(0, 0, Wp, Hp);
+    g2.fillStyle = '#1f4630';
+    g2.fillRect(0, 0, Wp, 52);
+    g2.fillStyle = '#ffffff';
+    g2.textAlign = 'center';
+    g2.textBaseline = 'middle';
+    g2.font = '900 32px "Red Hat Display", Arial, sans-serif';
+    g2.fillText('HESEPE', Wp / 2, 27);
+    g2.fillStyle = '#22303a';
+    g2.font = '800 24px "Red Hat Display", Arial, sans-serif';
+    g2.fillText('Dorfkern · Markt · Kirche', Wp / 2, 84);
+    g2.fillStyle = '#b8ab84';
+    for (let li = 0; li < 3; li++) g2.fillRect(30, 122 + li * 28, Wp - 60 - li * 46, 10);
+    g2.fillStyle = '#1f4630';
+    g2.font = '700 20px "Red Hat Text", Arial, sans-serif';
+    g2.fillText('Hauptstrasse · Bahnhofstrasse', Wp / 2, Hp - 20);
+  });
+  kioskSheet.name = 'village-core-p36-infokiosk-schaukasten-blatt';
+  kioskSheet.position.set(0, caseCenterY, 0.3);
+  kiosk.add(kioskSheet);
+  const kioskGlassMat = new THREE.MeshStandardMaterial({
+    color: K.caseGlassColor, emissive: new THREE.Color(K.caseGlassColor),
+    emissiveIntensity: K.caseDayIntensity, roughness: 0.2, metalness: 0.1,
+    transparent: true, opacity: 0.5
+  });
+  const kioskGlass = part(kiosk, K.caseW - 0.16, caseH - 0.16, 0.04, kioskGlassMat, 0, caseCenterY, 0.4);
+  kioskGlass.name = 'village-core-p36-infokiosk-vitrine';
+  kioskGlass.castShadow = false;
+  kioskGlass.userData = { isVillageCoreKioskGlass: true, kind: 'kioskVitrine', id: L.kiosk.id };
+  const headerBeam = part(kiosk, K.w, 0.24, 0.08, woodMat, 0, 2.28, 0.4);
+  headerBeam.name = 'village-core-p36-infokiosk-kopftraeger';
+  const headerSign = signPanel('DORF-INFOKIOSK HESEPE', 1.9, 0.26, '#7a3a2c', '#f3e9cf');
+  headerSign.name = 'village-core-p36-infokiosk-kopfschild';
+  headerSign.position.set(0, 2.28, 0.45);
+  kiosk.add(headerSign);
+  for (const side of [-1, 1]) {
+    const slab = part(kiosk, K.w + 0.5, 0.07, 0.85, roofMat, 0, 2.58, side * 0.38);
+    slab.name = side < 0 ? 'village-core-p36-infokiosk-dach-nord' : 'village-core-p36-infokiosk-dach-sued';
+    slab.rotation.x = side * 0.3;
+  }
+  const ridge = part(kiosk, K.w + 0.5, 0.09, 0.2, roofMat, 0, 2.8, 0);
+  ridge.name = 'village-core-p36-infokiosk-dachfirst';
+  /* ----- (4) Strassennamenschilder & Blumenpyramiden ----- */
+  const SS = C.streetSign;
+  const streetscape = sub(root, 'village-core-p36-strassenschilder', {
+    kind: 'strassennamen', id: 'strassennamen', label: 'Strassennamenschilder Dorfkern',
+    x: 0, z: 0, ry: 0, groundY: 0, footprintR: 0.45
+  });
+  const signPostMat = stdMat(SS.postColor, 0.5, 0.55);
+  const signBackMat = stdMat(0x22252a, 0.55, 0.4);
+  const signFootMat = stdMat(0x9a9484, 0.95, 0);
+  for (const sdef of L.streetSigns) {
+    const sGy = hAt(sdef.x, sdef.z);
+    const sg2 = sub(streetscape, `village-core-p36-strassenschild-${sdef.id}`, {
+      kind: 'strassenschild', id: sdef.id, label: sdef.label, text: sdef.text,
+      x: sdef.x, z: sdef.z, ry: sdef.ry, groundY: sGy,
+      footprintR: sdef.footprintR, postH: SS.postH, panelY: sGy + SS.panelY
+    });
+    sg2.position.set(sdef.x, sGy, sdef.z);
+    sg2.rotation.y = sdef.ry;
+    part(sg2, 0.5, 0.12, 0.5, signFootMat, 0, 0.06, 0)
+      .name = `village-core-p36-strassenschild-${sdef.id}-fuss`;
+    cyl(sg2, 0.05, 0.06, SS.postH, signPostMat, 0, SS.postH / 2, 0, 10)
+      .name = `village-core-p36-strassenschild-${sdef.id}-pfosten`;
+    part(sg2, SS.panelW + 0.08, SS.panelH + 0.08, 0.05, signBackMat, 0, SS.panelY, -0.02)
+      .name = `village-core-p36-strassenschild-${sdef.id}-rueckplatte`;
+    const panel = canvasPanel(SS.panelW, SS.panelH, 1024, 232, 0xffffff, (g2, Wp, Hp) => {
+      g2.fillStyle = '#ffffff';
+      g2.fillRect(0, 0, Wp, Hp);
+      g2.strokeStyle = '#111111';
+      g2.lineWidth = 12;
+      g2.strokeRect(10, 10, Wp - 20, Hp - 20);
+      g2.fillStyle = '#111111';
+      g2.textAlign = 'center';
+      g2.textBaseline = 'middle';
+      let size = 104;
+      g2.font = `800 ${size}px "Red Hat Display", Arial, sans-serif`;
+      while (size > 30 && g2.measureText(sdef.text).width > Wp - 80) {
+        size -= 6;
+        g2.font = `800 ${size}px "Red Hat Display", Arial, sans-serif`;
+      }
+      g2.fillText(sdef.text, Wp / 2, Hp / 2 + 4);
+    });
+    panel.name = `village-core-p36-strassenschild-${sdef.id}-tafel`;
+    panel.position.set(0, SS.panelY, 0.02);
+    panel.userData = { isVillageCoreStreetSignPanel: true, kind: 'streetSignPanel', id: sdef.id, text: sdef.text };
+    sg2.add(panel);
+  }
+  const PY = C.pyramid;
+  const pyrWoodMat = stdMat(PY.woodColor, 0.9, 0);
+  const pyrSoilMat = stdMat(PY.soilColor, 1, 0);
+  const pyrLeafMat = stdMat(PY.leafColor, 0.95, 0);
+  const pyrFlowerMats = PY.flowerColors.map((c) => stdMat(c, 0.55, 0));
+  const leafGeo = new THREE.IcosahedronGeometry(0.17, 1);
+  const flowerGeo = new THREE.SphereGeometry(0.09, 8, 6);
+  for (const pdef of L.flowerPyramids) {
+    const pGy = hAt(pdef.x, pdef.z);
+    const pg = sub(streetscape, `village-core-p36-blumenpyramide-${pdef.id}`, {
+      kind: 'blumenpyramide', id: pdef.id, label: pdef.label,
+      x: pdef.x, z: pdef.z, ry: pdef.ry, groundY: pGy,
+      footprintR: pdef.footprintR, tiers: PY.tiers,
+      topY: pGy + PY.tiers * PY.tierH
+    });
+    pg.position.set(pdef.x, pGy, pdef.z);
+    pg.rotation.y = pdef.ry;
+    for (let ti = 0; ti < PY.tiers; ti++) {
+      const tw = PY.baseW - PY.tierStepW * ti;
+      const ty = PY.tierH * (ti + 0.5);
+      part(pg, tw, PY.tierH, tw, pyrWoodMat, 0, ty, 0)
+        .name = `village-core-p36-blumenpyramide-${pdef.id}-stufe-${ti + 1}`;
+      part(pg, tw - 0.14, 0.06, tw - 0.14, pyrSoilMat, 0, PY.tierH * (ti + 1) - 0.03, 0)
+        .name = `village-core-p36-blumenpyramide-${pdef.id}-erde-${ti + 1}`;
+      const half = tw / 2 - 0.22;
+      for (let li = 0; li < 2; li++) {
+        const leaf = new THREE.Mesh(leafGeo, pyrLeafMat);
+        leaf.name = `village-core-p36-blumenpyramide-${pdef.id}-blatt-${ti}-${li}`;
+        leaf.position.set((li === 0 ? -half : half) * 0.7, PY.tierH * (ti + 1) + 0.1, (li === 0 ? half : -half) * 0.55);
+        leaf.scale.set(1.15, 0.75, 1);
+        leaf.castShadow = true;
+        pg.add(leaf);
+      }
+      for (let fi = 0; fi < 4; fi++) {
+        const fl = new THREE.Mesh(flowerGeo, pyrFlowerMats[(fi + ti + (pdef.id === 'vorplatz-ost' ? 1 : 0)) % pyrFlowerMats.length]);
+        fl.name = `village-core-p36-blumenpyramide-${pdef.id}-bluete-${ti}-${fi}`;
+        fl.position.set(
+          -half + fi * ((2 * half) / 3),
+          PY.tierH * (ti + 1) + 0.14 + ((fi * 29 + ti * 13) % 3) * 0.05,
+          (((fi * 37 + ti * 7) % 5) - 2) * 0.11
+        );
+        fl.castShadow = true;
+        pg.add(fl);
+      }
+    }
+  }
+  root.userData.groupCount = root.children.length;
+  root.userData.pharmacyCount = 1;
+  root.userData.notdienstCount = 1;
+  root.userData.cafeTableCount = L.cafeTables.length;
+  root.userData.cafeStoolCount = L.cafeStools.length;
+  root.userData.umbrellaCount = L.cafeTables.filter((d) => d.umbrella).length;
+  root.userData.kioskCount = 1;
+  root.userData.streetSignCount = L.streetSigns.length;
+  root.userData.flowerPyramidCount = L.flowerPyramids.length;
+  root.userData.pharmacyGroundY = phGy;
+  root.userData.cafeTableGroundY = L.cafeTables.map((d) => hAt(d.x, d.z));
+  root.userData.cafeStoolGroundY = L.cafeStools.map((d) => hAt(d.x, d.z));
+  root.userData.kioskGroundY = kGy;
+  root.userData.streetSignGroundY = L.streetSigns.map((d) => hAt(d.x, d.z));
+  root.userData.flowerPyramidGroundY = L.flowerPyramids.map((d) => hAt(d.x, d.z));
+  root.userData.crossMaterials = [crossMat];
+  root.userData.notdienstMaterials = [notdienstMat];
+  root.userData.kioskGlassMaterials = [kioskGlassMat];
+  root.userData.crossBottomY = phGy + P.crossBottomY;
+  root.userData.crossTopY = phGy + P.crossTopY;
+  return root;
+}
+/* Schaltet Apothekenkreuz (tags 0,35, abends/nachts 2,4),
+   Notdienst-Kaestchen (tags 0,25, abends/nachts 2,0) und die
+   Infokiosk-Vitrine (tags 0,25, abends/nachts 1,9) ueber reines
+   emissive um - 0 neue PointLights. Ohne Baum: Zaehler 0, die
+   Intensitaeten trotzdem als reine Regeln zurueckgegeben. */
+export function updateVillageCoreP36(p36, hour) {
+  const crossIntensity = villageCoreCrossIntensityAt(hour);
+  const notdienstIntensity = villageCoreNotdienstIntensityAt(hour);
+  const kioskGlassIntensity = villageCoreKioskGlassIntensityAt(hour);
+  let crosses = 0;
+  let notdienstBoxes = 0;
+  let kioskGlasses = 0;
+  if (p36 && typeof p36.traverse === 'function') {
+    p36.traverse((o) => {
+      if (!o || !o.userData || !o.material || !('emissiveIntensity' in o.material)) return;
+      if (o.userData.isVillageCorePharmacyCross) {
+        o.material.emissiveIntensity = crossIntensity;
+        crosses++;
+      }
+      if (o.userData.isVillageCoreNotdienst) {
+        o.material.emissiveIntensity = notdienstIntensity;
+        notdienstBoxes++;
+      }
+      if (o.userData.isVillageCoreKioskGlass) {
+        o.material.emissiveIntensity = kioskGlassIntensity;
+        kioskGlasses++;
+      }
+    });
+  }
+  return { crosses, notdienstBoxes, kioskGlasses, crossIntensity, notdienstIntensity, kioskGlassIntensity };
+}
+
+/* ---- Grafik-Detail Pfeiler 38 (Web): Hesepe Schulhof, ueberdachte
+   Sportplatz-Tribuene, Altglas-Insel und Postbriefkasten als EINE
+   Gruppe `hesepe-schoolyard-p38` (userData.isDynamicEffect = true,
+   0 neue PointLights, statisches Welt-Budget unveraendert).
+   Schulhof auf dem freien Nordstreifen vor der Grundschule (285, 128;
+   Gebaeude 7,80 m, Nordwand z = 122,5) zwischen Ort-Sued-Strasse
+   (z = 110, Nordkante 113,5) und den Nord-Sued-Strassen x = 262
+   (Ostkante 265,5) bzw. x = 286 (Westkante 282,5): Basketballfeld
+   (15,5 x 8,5 m) mit 2 Koerben (Ring 3,05 m, Brett 2,90..3,95 m) in
+   der Westtasche, Fahnenmast (7,80 m), Fahrrad-Unterstand (2,55 m)
+   und 2 Pausenbaenke in der Osttasche zwischen x = 286 und x = 308
+   (Westkante 304,5). Tribuene (Dach 3,10 m, 3 Sitzreihen) am
+   Nordrand des Dorf-Bolzplatzes (128, 92) aus Pfeiler 23, 5 m vor
+   der Rasen-Nordkante (z = 78) und >= 14 m abseits der
+   Flutlichtmasten (104/152, 76); Anzeigetafel (160, 92) oestlich
+   hinter dem Osttor, >= 9 m abseits von B68-Kante und
+   Laermschutzwand. Altglas-Insel mit 3 Iglus (1,85 m) und
+   Papiercontainer plus gelber Postbriefkasten (1,45 m) am
+   Fahrbahnrand der Ort-Sued-Strasse westlich der Schule, frei von
+   Haeusern und Baeumen im Band zwischen Strasse (Nordkante 113,5)
+   und den Haeusern der Zwischenreihen. Die Anzeigetafel folgt der Stunde
+   (tags 0,35, abends/nachts 2,3 ueber emissive), das
+   Niedersachsen-Banner am Schul-Fahnenmast weht sanft ueber
+   elapsed - beides ohne PointLights. ---- */
+export const SCHOOLYARD_P38_CFG = {
+  court: {
+    w: 15.5, d: 8.5, slabH: 0.06, lineW: 0.12, lineLift: 0.055,
+    centreCircleR: 1.5, keyW: 3.6, keyD: 2.2,
+    surfColor: 0x44586b, lineColor: 0xf5f2e6
+  },
+  hoop: {
+    ringY: 3.05, ringR: 0.225, ringTube: 0.016,
+    boardW: 1.8, boardH: 1.05, boardBottomY: 2.9, boardThick: 0.05,
+    poleH: 3.9, poleR: 0.07, poleBackM: 0.45, ringOutM: 0.38,
+    netBottomR: 0.16, netH: 0.4,
+    boardColor: 0xf5f2e6, ringColor: 0xe86a1e, poleColor: 0x3a4046
+  },
+  flagpole: {
+    height: 7.8, poleRTop: 0.035, poleRBot: 0.065,
+    bannerW: 2.4, bannerH: 1.5, bannerTopY: 7.5, segments: 4,
+    waveSpeed: 2.2, waveAmp: 0.16,
+    whiteColor: 0xf5f2e6, redColor: 0xc42420, poleColor: 0xb8bcc2
+  },
+  shelter: {
+    w: 6, d: 1.9, roofTopY: 2.55, roofThick: 0.15, postH: 2.4,
+    postColor: 0x2e4a3a, roofColor: 0x5d7a44
+  },
+  bench: { seatW: 1.9, seatY: 0.45, woodColor: 0x8a6a3d },
+  tribune: {
+    w: 18, rows: 3, rowDepth: 1.5, rowRise: 0.45,
+    roofTopY: 3.1, roofThick: 0.12, postH: 2.98,
+    concreteColor: 0x9a9484, seatWoodColor: 0x8a6a3d,
+    steelColor: 0x3a4046, roofColor: 0x4a4238
+  },
+  scoreboard: {
+    panelW: 5.2, panelH: 2.0, panelCenterY: 2.9, postH: 3.4,
+    dayIntensity: 0.35, nightIntensity: 2.3,
+    emissive: 0xffca7a, housingColor: 0x1d2126, postColor: 0x3a4046,
+    title: 'SPIELSTAND', home: 'HESEPE 2 : 1', away: 'GAST'
+  },
+  recycling: {
+    iglooR: 0.85, iglooH: 1.85, iglooBodyH: 1.15, padTopY: 0.1,
+    padW: 10.4, padD: 2.8,
+    weissColor: 0xe8e6df, gruenColor: 0x2e7d46, braunColor: 0x8a5a33,
+    slotColor: 0x23272b, labelColor: 0xf5f2e6,
+    paperW: 2.2, paperH: 1.25, paperD: 1.15, paperColor: 0x2456a8
+  },
+  postbox: {
+    h: 1.45, w: 0.62, d: 0.5, color: 0xf2c117, slotColor: 0x23272b,
+    labelColor: 0xf5f2e6
+  },
+  minRoadClearM: 4.2
+};
+export const SCHOOLYARD_P38_LAYOUT = {
+  school: {
+    id: 'grundschule', label: 'Grundschule Hesepe',
+    x: 285, z: 128, w: 34, d: 11, h: 7.8,
+    northWallZ: 122.5
+  },
+  basketball: {
+    id: 'schulhof-basketball', label: 'Schulhof-Basketballfeld',
+    x: 274, z: 118, ry: 0, w: 15.5, d: 8.5,
+    footprint: { hw: 7.75, hd: 4.25 }
+  },
+  hoops: [
+    { id: 'west', label: 'Basketballkorb West', x: 267.5, z: 118, ry: Math.PI / 2 },
+    { id: 'ost', label: 'Basketballkorb Ost', x: 280.5, z: 118, ry: -Math.PI / 2 }
+  ],
+  flagpole: {
+    id: 'schul-fahnenmast', label: 'Schul-Fahnenmast',
+    x: 296, z: 118, ry: 0, height: 7.8, footprintR: 0.55
+  },
+  bikeShelter: {
+    id: 'fahrrad-unterstand', label: 'Fahrrad-Unterstand Schule',
+    x: 297, z: 120.9, ry: 0, w: 6, d: 1.9,
+    footprint: { hw: 3.15, hd: 1.1 }
+  },
+  benches: [
+    { id: 'west', label: 'Pausenbank West', x: 292.5, z: 118, ry: Math.PI / 2, footprintR: 1.1 },
+    { id: 'ost', label: 'Pausenbank Ost', x: 301.5, z: 118, ry: -Math.PI / 2, footprintR: 1.1 }
+  ],
+  tribune: {
+    id: 'sportplatz-tribuene', label: 'Ueberdachte Sportplatz-Tribuene',
+    x: 128, z: 70, ry: 0, w: 18, d: 4.5,
+    footprint: { hw: 9.3, hd: 2.6 }, obstacleR: 3.2
+  },
+  scoreboard: {
+    id: 'spielstand-anzeigetafel', label: 'Spielstand-Anzeigetafel',
+    x: 160, z: 92, ry: -Math.PI / 2, footprintR: 1.2
+  },
+  recyclingPad: {
+    id: 'altglasinsel-pad', label: 'Altglasinsel-Unterbau',
+    x: 223.5, z: 115.7, ry: 0, w: 10.4, d: 2.8
+  },
+  glassIgloos: [
+    { id: 'weiss', glass: 'weissglas', label: 'Altglas-Iglu Weissglas', x: 220, z: 115.7, ry: 0, footprintR: 0.95 },
+    { id: 'gruen', glass: 'gruenglas', label: 'Altglas-Iglu Gruenglas', x: 222.1, z: 115.7, ry: 0, footprintR: 0.95 },
+    { id: 'braun', glass: 'braunglas', label: 'Altglas-Iglu Braunglas', x: 224.2, z: 115.7, ry: 0, footprintR: 0.95 }
+  ],
+  paperContainer: {
+    id: 'altpapier', label: 'Altpapiercontainer',
+    x: 226.9, z: 115.7, ry: 0, w: 2.2, footprintR: 1.3
+  },
+  postbox: {
+    id: 'postbriefkasten', label: 'Gelber Postbriefkasten',
+    x: 230.2, z: 115.6, ry: 0, footprintR: 0.5
+  }
+};
+export function schoolyardScoreboardIntensityAt(hour) {
+  return ruralLightOnAt(hour)
+    ? SCHOOLYARD_P38_CFG.scoreboard.nightIntensity
+    : SCHOOLYARD_P38_CFG.scoreboard.dayIntensity;
+}
+export function schoolyardFlagWaveAt(elapsed, segmentIndex) {
+  const F = SCHOOLYARD_P38_CFG.flagpole;
+  const t = Number(elapsed);
+  const s = Number.isFinite(t) ? t : 0;
+  const idx = Number(segmentIndex);
+  const i = Number.isFinite(idx) ? idx : 0;
+  return Math.sin(s * F.waveSpeed - i * 0.9) * F.waveAmp;
+}
+/* Schulhof (Feld, 2 Koerbe, Fahnenmast, Fahrrad-Unterstand,
+   2 Pausenbaenke), Tribuene, Anzeigetafel, Altglas-Insel und
+   Postbriefkasten als EINE Gruppe: jedes Teil steht exakt auf
+   heightAt (Standard: groundHeightAt), die Untergruppen tragen
+   kind/id/x/z/groundY in ihren userData. Die Anzeigetafel
+   (isScoreboardFace) und die Fahnen-Segmente
+   (isSchoolFlagSegment) werden von updateSchoolyardP38 gesteuert. */
+export function createSchoolyardP38(heightAt = groundHeightAt) {
+  const hAt = typeof heightAt === 'function' ? heightAt : groundHeightAt;
+  const C = SCHOOLYARD_P38_CFG;
+  const L = SCHOOLYARD_P38_LAYOUT;
+  const root = new THREE.Group();
+  root.name = 'hesepe-schoolyard-p38';
+  root.userData.isDynamicEffect = true;
+  const steel = stdMat(0x3a4046, 0.45, 0.6);
+  const darkSteel = stdMat(0x2e3236, 0.5, 0.5);
+  const whiteMat = stdMat(C.court.lineColor, 0.6, 0);
+  const courtMat = stdMat(C.court.surfColor, 0.95, 0);
+  const woodMat = stdMat(C.bench.woodColor, 0.85, 0);
+  const tribueneConcrete = stdMat(C.tribune.concreteColor, 0.92, 0.02);
+  const tribueneWood = stdMat(C.tribune.seatWoodColor, 0.85, 0);
+  const tribueneSteel = stdMat(C.tribune.steelColor, 0.45, 0.6);
+  const tribueneRoof = stdMat(C.tribune.roofColor, 0.9, 0.05);
+  const netMat = new THREE.MeshStandardMaterial({
+    color: 0xe8e8e8, roughness: 0.9, metalness: 0,
+    transparent: true, opacity: 0.45, side: THREE.DoubleSide, depthWrite: false
+  });
+  const part = (parent, w, h, d, mat, x, y, z, ry = 0) => {
+    const m = boxMesh(parent, w, h, d, mat, x, y, z, ry);
+    m.castShadow = true;
+    return m;
+  };
+  const cyl = (parent, rTop, rBot, h, mat, x, y, z, seg = 12) => {
+    const m = new THREE.Mesh(new THREE.CylinderGeometry(rTop, rBot, h, seg), mat);
+    m.position.set(x, y, z);
+    m.castShadow = true;
+    parent.add(m);
+    return m;
+  };
+  /* ----- 1. Schulhof-Basketballfeld mit Linien ----- */
+  const K = C.court;
+  const courtGy = hAt(L.basketball.x, L.basketball.z);
+  const court = new THREE.Group();
+  court.name = 'schoolyard-basketball-court';
+  court.position.set(L.basketball.x, courtGy, L.basketball.z);
+  court.rotation.y = L.basketball.ry || 0;
+  court.userData = {
+    isSchoolyardP38: true, kind: 'basketballCourt', id: L.basketball.id,
+    label: L.basketball.label, x: L.basketball.x, z: L.basketball.z,
+    ry: L.basketball.ry || 0, groundY: courtGy, w: K.w, d: K.d
+  };
+  root.add(court);
+  const slab = part(court, K.w, K.slabH, K.d, courtMat, 0, K.slabH / 2, 0);
+  slab.name = 'schoolyard-court-slab';
+  slab.castShadow = false;
+  const lineY = K.lineLift;
+  const line = (name, w, d, x, z) => {
+    const m = part(court, w, 0.02, d, whiteMat, x, lineY, z);
+    m.name = name;
+    m.castShadow = false;
+    return m;
+  };
+  line('schoolyard-line-boundary-north', K.w, K.lineW, 0, -K.d / 2 + K.lineW / 2);
+  line('schoolyard-line-boundary-south', K.w, K.lineW, 0, K.d / 2 - K.lineW / 2);
+  line('schoolyard-line-boundary-west', K.lineW, K.d, -K.w / 2 + K.lineW / 2, 0);
+  line('schoolyard-line-boundary-east', K.lineW, K.d, K.w / 2 - K.lineW / 2, 0);
+  line('schoolyard-line-centre', K.lineW, K.d, 0, 0);
+  const centreRing = new THREE.Mesh(
+    new THREE.RingGeometry(K.centreCircleR - K.lineW / 2, K.centreCircleR + K.lineW / 2, 36),
+    whiteMat
+  );
+  centreRing.name = 'schoolyard-line-centrecircle';
+  centreRing.rotation.x = -Math.PI / 2;
+  centreRing.position.set(0, lineY, 0);
+  centreRing.receiveShadow = true;
+  court.add(centreRing);
+  for (const side of [-1, 1]) {
+    const tag = side < 0 ? 'west' : 'ost';
+    const edgeX = side * (K.w / 2 - K.lineW / 2);
+    const keyFrontX = side * (K.w / 2 - K.keyD);
+    line(`schoolyard-line-key-${tag}-front`, K.lineW, K.keyW, keyFrontX, 0);
+    line(`schoolyard-line-key-${tag}-nord`, K.keyD, K.lineW, edgeX - side * K.keyD / 2, -K.keyW / 2);
+    line(`schoolyard-line-key-${tag}-sued`, K.keyD, K.lineW, edgeX - side * K.keyD / 2, K.keyW / 2);
+  }
+  /* ----- 2 Basketballkoerbe: Ring 3,05 m, Brett 2,90..3,95 m ----- */
+  const Hp = C.hoop;
+  const boardMat = stdMat(Hp.boardColor, 0.55, 0.05);
+  const ringMat = stdMat(Hp.ringColor, 0.5, 0.3);
+  const hoopPoleMat = stdMat(Hp.poleColor, 0.45, 0.6);
+  const boardCenterY = Hp.boardBottomY + Hp.boardH / 2;
+  for (const def of L.hoops) {
+    const g = new THREE.Group();
+    g.name = `schoolyard-hoop-${def.id}`;
+    g.position.set(def.x - L.basketball.x, 0, def.z - L.basketball.z);
+    g.rotation.y = def.ry;
+    g.userData = {
+      isSchoolyardP38: true, kind: 'basketballHoop', id: def.id, label: def.label,
+      x: def.x, z: def.z, ry: def.ry, groundY: courtGy,
+      ringY: Hp.ringY, boardBottomY: Hp.boardBottomY, boardTopY: Hp.boardBottomY + Hp.boardH
+    };
+    court.add(g);
+    const foot = part(g, 0.7, 0.14, 0.7, HM.concreteDark, 0, 0.07, -Hp.poleBackM);
+    foot.name = `schoolyard-hoop-${def.id}-foot`;
+    const pole = cyl(g, Hp.poleR, Hp.poleR, Hp.poleH, hoopPoleMat, 0, Hp.poleH / 2, -Hp.poleBackM, 12);
+    pole.name = `schoolyard-hoop-${def.id}-pole`;
+    const arm = part(g, 0.09, 0.09, Hp.poleBackM, hoopPoleMat, 0, Hp.boardBottomY + Hp.boardH - 0.12, -Hp.poleBackM / 2);
+    arm.name = `schoolyard-hoop-${def.id}-arm`;
+    const board = part(g, Hp.boardW, Hp.boardH, Hp.boardThick, boardMat, 0, boardCenterY, 0);
+    board.name = `schoolyard-hoop-${def.id}-board`;
+    const sqW = 0.59; const sqH = 0.45; const sqY = Hp.ringY;
+    const sqN = part(g, sqW, 0.05, 0.02, ringMat, 0, sqY + sqH / 2, Hp.boardThick / 2 + 0.011);
+    sqN.name = `schoolyard-hoop-${def.id}-target-top`;
+    const sqS = part(g, sqW, 0.05, 0.02, ringMat, 0, sqY - sqH / 2 + 0.14, Hp.boardThick / 2 + 0.011);
+    sqS.name = `schoolyard-hoop-${def.id}-target-bottom`;
+    for (const sx of [-1, 1]) {
+      const sqSide = part(g, 0.05, sqH, 0.02, ringMat, sx * sqW / 2, sqY + 0.07, Hp.boardThick / 2 + 0.011);
+      sqSide.name = `schoolyard-hoop-${def.id}-target-${sx < 0 ? 'left' : 'right'}`;
+    }
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(Hp.ringR, Hp.ringTube, 10, 28), ringMat);
+    ring.name = `schoolyard-hoop-${def.id}-ring`;
+    ring.position.set(0, Hp.ringY, Hp.ringOutM);
+    ring.rotation.x = Math.PI / 2;
+    ring.castShadow = true;
+    g.add(ring);
+    const mount = part(g, 0.1, 0.08, Hp.ringOutM - Hp.ringR, ringMat, 0, Hp.ringY - 0.03, (Hp.ringOutM + Hp.boardThick / 2) / 2);
+    mount.name = `schoolyard-hoop-${def.id}-ringmount`;
+    const net = new THREE.Mesh(
+      new THREE.CylinderGeometry(Hp.ringR, Hp.netBottomR, Hp.netH, 14, 1, true), netMat
+    );
+    net.name = `schoolyard-hoop-${def.id}-net`;
+    net.position.set(0, Hp.ringY - Hp.netH / 2, Hp.ringOutM);
+    net.castShadow = false;
+    g.add(net);
+  }
+  /* ----- 2. Schul-Fahnenmast 7,80 m mit Niedersachsen-Banner ----- */
+  const Fg = C.flagpole;
+  const flagGy = hAt(L.flagpole.x, L.flagpole.z);
+  const flagG = new THREE.Group();
+  flagG.name = 'school-flagpole';
+  flagG.position.set(L.flagpole.x, flagGy, L.flagpole.z);
+  flagG.rotation.y = L.flagpole.ry || 0;
+  flagG.userData = {
+    isSchoolyardP38: true, kind: 'flagpole', id: L.flagpole.id,
+    label: L.flagpole.label, x: L.flagpole.x, z: L.flagpole.z,
+    ry: L.flagpole.ry || 0, groundY: flagGy, height: Fg.height
+  };
+  root.add(flagG);
+  const flagBase = cyl(flagG, 0.3, 0.38, 0.35, HM.concreteDark, 0, 0.175, 0, 14);
+  flagBase.name = 'school-flagpole-base';
+  const mast = cyl(flagG, Fg.poleRTop, Fg.poleRBot, Fg.height, stdMat(Fg.poleColor, 0.35, 0.7), 0, Fg.height / 2, 0, 12);
+  mast.name = 'school-flagpole-mast';
+  const finial = new THREE.Mesh(new THREE.SphereGeometry(0.075, 10, 8), ringMat);
+  finial.name = 'school-flagpole-finial';
+  finial.position.set(0, Fg.height + 0.05, 0);
+  finial.castShadow = true;
+  flagG.add(finial);
+  const cleat = part(flagG, 0.16, 0.1, 0.06, darkSteel, 0.09, 1.1, 0);
+  cleat.name = 'school-flagpole-cleat';
+  const flagWhite = stdMat(Fg.whiteColor, 0.75, 0);
+  const flagRed = stdMat(Fg.redColor, 0.75, 0);
+  const segW = Fg.bannerW / Fg.segments;
+  const flagPivots = [];
+  let parentPivot = flagG;
+  let pivotX = 0.07;
+  for (let si = 0; si < Fg.segments; si++) {
+    const pivot = new THREE.Group();
+    pivot.name = `school-flag-segment-${si}`;
+    pivot.position.set(si === 0 ? pivotX : segW, si === 0 ? Fg.bannerTopY : 0, 0);
+    pivot.rotation.y = schoolyardFlagWaveAt(0, si);
+    pivot.userData = {
+      isSchoolFlagSegment: true, kind: 'schoolFlagSegment', index: si,
+      x: L.flagpole.x, z: L.flagpole.z, groundY: flagGy
+    };
+    parentPivot.add(pivot);
+    const stripeTop = part(pivot, segW, Fg.bannerH / 2, 0.02, flagWhite, segW / 2, -Fg.bannerH / 4, 0);
+    stripeTop.name = `school-flag-segment-${si}-white`;
+    stripeTop.castShadow = false;
+    const stripeBot = part(pivot, segW, Fg.bannerH / 2, 0.02, flagRed, segW / 2, -Fg.bannerH * 0.75, 0);
+    stripeBot.name = `school-flag-segment-${si}-red`;
+    stripeBot.castShadow = false;
+    flagPivots.push(pivot);
+    parentPivot = pivot;
+  }
+  /* ----- Fahrrad-Unterstand (Dach 2,55 m) mit 2 Raedern ----- */
+  const Sh = C.shelter;
+  const shelterGy = hAt(L.bikeShelter.x, L.bikeShelter.z);
+  const shelter = new THREE.Group();
+  shelter.name = 'school-bike-shelter';
+  shelter.position.set(L.bikeShelter.x, shelterGy, L.bikeShelter.z);
+  shelter.rotation.y = L.bikeShelter.ry || 0;
+  shelter.userData = {
+    isSchoolyardP38: true, kind: 'bikeShelter', id: L.bikeShelter.id,
+    label: L.bikeShelter.label, x: L.bikeShelter.x, z: L.bikeShelter.z,
+    ry: L.bikeShelter.ry || 0, groundY: shelterGy, w: Sh.w, d: Sh.d
+  };
+  root.add(shelter);
+  const shelterPostMat = stdMat(Sh.postColor, 0.5, 0.4);
+  const shelterRoofMat = stdMat(Sh.roofColor, 0.8, 0.1);
+  const shelterPosts = [];
+  for (const px of [-Sh.w / 2 + 0.15, Sh.w / 2 - 0.15]) {
+    for (const pz of [-Sh.d / 2 + 0.15, Sh.d / 2 - 0.15]) {
+      const post = cyl(shelter, 0.05, 0.05, Sh.postH, shelterPostMat, px, Sh.postH / 2, pz, 10);
+      post.name = `school-bike-shelter-post-${shelterPosts.length}`;
+      shelterPosts.push({ dx: px, dz: pz });
+    }
+  }
+  const shelterRoof = part(shelter, Sh.w + 0.3, Sh.roofThick, Sh.d + 0.3, shelterRoofMat,
+    0, Sh.roofTopY - Sh.roofThick / 2, 0);
+  shelterRoof.name = 'school-bike-shelter-roof';
+  const shelterBack = part(shelter, Sh.w - 0.3, 0.1, 0.05, shelterPostMat, 0, 0.55, -Sh.d / 2 + 0.15);
+  shelterBack.name = 'school-bike-shelter-backrail';
+  const rackMat = stdMat(0xb8bcc2, 0.35, 0.8);
+  for (let bi = 0; bi < 3; bi++) {
+    const slotX = -2 + bi * 2;
+    for (const lz of [-0.3, 0.3]) {
+      const leg = cyl(shelter, 0.025, 0.025, 0.75, rackMat, slotX, 0.375, lz, 8);
+      leg.name = `school-bike-rack-${bi}-leg${lz < 0 ? '0' : '1'}`;
+    }
+    const bar = cyl(shelter, 0.025, 0.025, 0.62, rackMat, slotX, 0.75, 0, 8);
+    bar.rotation.x = Math.PI / 2;
+    bar.name = `school-bike-rack-${bi}-bar`;
+  }
+  const bikeFrameMat = stdMat(0x334155, 0.45, 0.6);
+  const bikeTyreMat = stdMat(0x23272b, 0.9, 0);
+  for (let bi = 0; bi < 2; bi++) {
+    const slotX = -2 + bi * 4;
+    const bike = new THREE.Group();
+    bike.name = `school-bike-${bi}`;
+    bike.position.set(slotX, 0, 0);
+    bike.userData = {
+      isSchoolyardP38: true, kind: 'bicycle', id: `rad-${bi}`,
+      x: L.bikeShelter.x + slotX, z: L.bikeShelter.z, groundY: shelterGy
+    };
+    shelter.add(bike);
+    for (const wz of [-0.55, 0.55]) {
+      const wheel = new THREE.Mesh(new THREE.TorusGeometry(0.34, 0.028, 8, 20), bikeTyreMat);
+      wheel.name = `school-bike-${bi}-wheel${wz < 0 ? '-rear' : '-front'}`;
+      wheel.position.set(0, 0.34, wz);
+      wheel.rotation.y = Math.PI / 2;
+      wheel.castShadow = true;
+      bike.add(wheel);
+    }
+    const topTube = part(bike, 0.045, 0.045, 0.95, bikeFrameMat, 0, 0.82, 0);
+    topTube.name = `school-bike-${bi}-toptube`;
+    const downTube = part(bike, 0.04, 0.04, 0.85, bikeFrameMat, 0, 0.58, 0.18);
+    downTube.rotation.x = 0.62;
+    downTube.name = `school-bike-${bi}-downtube`;
+    const seatPost = part(bike, 0.04, 0.4, 0.04, bikeFrameMat, 0, 0.62, -0.42);
+    seatPost.rotation.x = -0.3;
+    seatPost.name = `school-bike-${bi}-seatpost`;
+    const saddle = part(bike, 0.16, 0.05, 0.28, bikeTyreMat, 0, 0.88, -0.48);
+    saddle.name = `school-bike-${bi}-saddle`;
+    const handlebar = part(bike, 0.44, 0.04, 0.04, rackMat, 0, 0.95, 0.5);
+    handlebar.name = `school-bike-${bi}-handlebar`;
+  }
+  /* ----- 2 Holz-Pausenbaenke neben dem Fahnenmast ----- */
+  const benchesG = new THREE.Group();
+  benchesG.name = 'schoolyard-pausenbaenke';
+  benchesG.position.set(L.flagpole.x, flagGy, L.flagpole.z);
+  benchesG.userData = {
+    isSchoolyardP38: true, kind: 'pauseBenches',
+    x: L.flagpole.x, z: L.flagpole.z, groundY: flagGy
+  };
+  root.add(benchesG);
+  for (const def of L.benches) {
+    const g = new THREE.Group();
+    g.name = `school-pausebench-${def.id}`;
+    g.position.set(def.x - L.flagpole.x, 0, def.z - L.flagpole.z);
+    g.rotation.y = def.ry;
+    g.userData = {
+      isSchoolyardP38: true, kind: 'bench', id: def.id, label: def.label,
+      x: def.x, z: def.z, ry: def.ry, groundY: flagGy
+    };
+    benchesG.add(g);
+    const seat = part(g, C.bench.seatW, 0.06, 0.5, woodMat, 0, C.bench.seatY, 0);
+    seat.name = `school-pausebench-${def.id}-seat`;
+    [0.76, 0.95].forEach((by, bi) => {
+      const back = part(g, C.bench.seatW, 0.14, 0.05, woodMat, 0, by, -0.28);
+      back.rotation.x = -0.12;
+      back.name = `school-pausebench-${def.id}-back${bi}`;
+    });
+    for (const sx of [-0.8, 0.8]) {
+      const leg = part(g, 0.08, C.bench.seatY, 0.08, steel, sx, C.bench.seatY / 2, 0.15);
+      leg.name = `school-pausebench-${def.id}-legfront${sx < 0 ? '0' : '1'}`;
+      const legB = part(g, 0.08, C.bench.seatY, 0.08, steel, sx, C.bench.seatY / 2, -0.15);
+      legB.name = `school-pausebench-${def.id}-legback${sx < 0 ? '0' : '1'}`;
+      const post = part(g, 0.08, 0.58, 0.08, steel, sx, 0.74, -0.28);
+      post.rotation.x = -0.12;
+      post.name = `school-pausebench-${def.id}-backpost${sx < 0 ? '0' : '1'}`;
+    }
+  }
+  /* ----- 3. Ueberdachte Tribuene am Bolzplatz-Nordrand ----- */
+  const Tb = C.tribune;
+  const tribuneGy = hAt(L.tribune.x, L.tribune.z);
+  const tribune = new THREE.Group();
+  tribune.name = 'sportplatz-tribuene';
+  tribune.position.set(L.tribune.x, tribuneGy, L.tribune.z);
+  tribune.rotation.y = L.tribune.ry || 0;
+  tribune.userData = {
+    isSchoolyardP38: true, kind: 'tribune', id: L.tribune.id,
+    label: L.tribune.label, x: L.tribune.x, z: L.tribune.z,
+    ry: L.tribune.ry || 0, groundY: tribuneGy, w: Tb.w, roofTopY: Tb.roofTopY
+  };
+  root.add(tribune);
+  for (let ri = 0; ri < Tb.rows; ri++) {
+    const topY = Tb.rowRise * (ri + 1);
+    const rowZ = Tb.rowDepth * (1 - ri);
+    const stepBox = part(tribune, Tb.w, topY, Tb.rowDepth, tribueneConcrete, 0, topY / 2, rowZ);
+    stepBox.name = `sport-tribune-step-${ri}`;
+    const seatPlank = part(tribune, Tb.w - 0.4, 0.06, 0.42, tribueneWood, 0, topY + 0.03, rowZ + Tb.rowDepth / 2 - 0.28);
+    seatPlank.name = `sport-tribune-seat-${ri}`;
+  }
+  const tribunePostXs = [-Tb.w / 2 + 0.3, 0, Tb.w / 2 - 0.3];
+  let tribPostIdx = 0;
+  for (const px of tribunePostXs) {
+    for (const pz of [-Tb.rowDepth + 0.25, Tb.rowDepth - 0.25]) {
+      const post = cyl(tribune, 0.07, 0.07, Tb.postH, tribueneSteel, px, Tb.postH / 2, pz, 10);
+      post.name = `sport-tribune-post-${tribPostIdx}`;
+      tribPostIdx++;
+    }
+  }
+  const tribRoof = part(tribune, Tb.w + 0.6, Tb.roofThick, Tb.rows * Tb.rowDepth + 0.7, tribueneRoof,
+    0, Tb.roofTopY - Tb.roofThick / 2, 0);
+  tribRoof.name = 'sport-tribune-roof';
+  const tribFascia = part(tribune, Tb.w + 0.6, 0.26, 0.1, tribueneSteel,
+    0, Tb.roofTopY - Tb.roofThick - 0.1, (Tb.rows * Tb.rowDepth + 0.7) / 2 - 0.05);
+  tribFascia.name = 'sport-tribune-fascia';
+  const tribBackWall = part(tribune, Tb.w, 0.55, 0.14, tribueneConcrete, 0, Tb.rowRise * Tb.rows + 0.27, -Tb.rowDepth * 2 + 0.07);
+  tribBackWall.name = 'sport-tribune-backwall';
+  const tribBackRail = part(tribune, Tb.w, 0.08, 0.08, tribueneSteel, 0, Tb.rowRise * Tb.rows + 0.95, -Tb.rowDepth * 2 + 0.12);
+  tribBackRail.name = 'sport-tribune-backrail';
+  /*----- Spielstand-Anzeigetafel hinter dem Osttor -----*/
+  const Sb = C.scoreboard;
+  const scoreGy = hAt(L.scoreboard.x, L.scoreboard.z);
+  const scoreG = new THREE.Group();
+  scoreG.name = 'sport-scoreboard';
+  scoreG.position.set(L.scoreboard.x, scoreGy, L.scoreboard.z);
+  scoreG.rotation.y = L.scoreboard.ry || 0;
+  scoreG.userData = {
+    isSchoolyardP38: true, kind: 'scoreboard', id: L.scoreboard.id,
+    label: L.scoreboard.label, x: L.scoreboard.x, z: L.scoreboard.z,
+    ry: L.scoreboard.ry || 0, groundY: scoreGy
+  };
+  root.add(scoreG);
+  const scorePostMat = stdMat(Sb.postColor, 0.45, 0.6);
+  for (const scSide of [-1, 1]) {
+    const post = cyl(scoreG, 0.09, 0.11, Sb.postH, scorePostMat, scSide * 2.2, Sb.postH / 2, 0, 12);
+    post.name = `sport-scoreboard-post${scSide < 0 ? '-nord' : '-sued'}`;
+  }
+  const housing = part(scoreG, Sb.panelW + 0.4, Sb.panelH + 0.2, 0.22, stdMat(Sb.housingColor, 0.55, 0.3),
+    0, Sb.panelCenterY, 0);
+  housing.name = 'sport-scoreboard-housing';
+  const face = canvasPanel(Sb.panelW, Sb.panelH, 1024, 400, 0x14202b, (g2, Wp, Hp2) => {
+    g2.fillStyle = '#14202b';
+    g2.fillRect(0, 0, Wp, Hp2);
+    g2.fillStyle = '#ffca7a';
+    g2.textAlign = 'center';
+    g2.textBaseline = 'middle';
+    g2.font = '800 58px "Red Hat Display", Arial, sans-serif';
+    g2.fillText(Sb.title, Wp / 2, 62);
+    g2.font = '900 150px "Red Hat Display", Arial, sans-serif';
+    g2.fillText(Sb.home, Wp / 2, 205);
+    g2.font = '800 64px "Red Hat Display", Arial, sans-serif';
+    g2.fillText(Sb.away, Wp / 2, 332);
+  });
+  face.name = 'sport-scoreboard-face';
+  face.position.set(0, Sb.panelCenterY, 0.13);
+  const scoreTex = face.material && face.material.map ? face.material.map : null;
+  const scoreMat = new THREE.MeshStandardMaterial({
+    color: 0x1a1a1a, emissive: new THREE.Color(Sb.emissive),
+    emissiveIntensity: Sb.dayIntensity, roughness: 0.6, metalness: 0.05
+  });
+  if (scoreTex) {
+    scoreMat.map = scoreTex;
+    scoreMat.emissiveMap = scoreTex;
+  }
+  face.material = scoreMat;
+  face.userData = {
+    isScoreboardFace: true, kind: 'scoreboardFace', id: L.scoreboard.id,
+    x: L.scoreboard.x, z: L.scoreboard.z, groundY: scoreGy
+  };
+  scoreG.add(face);
+  /* ----- 4. Altglas-Insel: 3 Iglus (1,85 m) + Papiercontainer ----- */
+  const Rc = C.recycling;
+  const padGy = hAt(L.recyclingPad.x, L.recyclingPad.z);
+  const recycling = new THREE.Group();
+  recycling.name = 'school-recycling-island';
+  recycling.position.set(L.recyclingPad.x, padGy, L.recyclingPad.z);
+  recycling.rotation.y = L.recyclingPad.ry || 0;
+  recycling.userData = {
+    isSchoolyardP38: true, kind: 'recyclingIsland', id: L.recyclingPad.id,
+    label: L.recyclingPad.label, x: L.recyclingPad.x, z: L.recyclingPad.z,
+    ry: L.recyclingPad.ry || 0, groundY: padGy, w: Rc.padW, d: Rc.padD
+  };
+  root.add(recycling);
+  const pad = part(recycling, Rc.padW, Rc.padTopY, Rc.padD, HM.concreteDark, 0, Rc.padTopY / 2, 0);
+  pad.name = 'school-recycling-pad';
+  pad.castShadow = false;
+  const slotMat = stdMat(Rc.slotColor, 0.6, 0.1);
+  const labelMat = stdMat(Rc.labelColor, 0.7, 0);
+  const iglooMats = {
+    weiss: stdMat(Rc.weissColor, 0.55, 0.15),
+    gruen: stdMat(Rc.gruenColor, 0.55, 0.15),
+    braun: stdMat(Rc.braunColor, 0.55, 0.15)
+  };
+  const domeH = Rc.iglooH - Rc.padTopY - Rc.iglooBodyH;
+  for (const def of L.glassIgloos) {
+    const g = new THREE.Group();
+    g.name = `school-glass-igloo-${def.id}`;
+    g.position.set(def.x - L.recyclingPad.x, 0, def.z - L.recyclingPad.z);
+    g.rotation.y = def.ry || 0;
+    g.userData = {
+      isSchoolyardP38: true, kind: 'glassIgloo', id: def.id, glass: def.glass,
+      label: def.label, x: def.x, z: def.z, ry: def.ry || 0, groundY: padGy
+    };
+    recycling.add(g);
+    const body = cyl(g, Rc.iglooR, Rc.iglooR, Rc.iglooBodyH, iglooMats[def.id],
+      0, Rc.padTopY + Rc.iglooBodyH / 2, 0, 18);
+    body.name = `school-glass-igloo-${def.id}-body`;
+    const dome = new THREE.Mesh(
+      new THREE.SphereGeometry(Rc.iglooR, 18, 10, 0, Math.PI * 2, 0, Math.PI / 2), iglooMats[def.id]);
+    dome.name = `school-glass-igloo-${def.id}-dome`;
+    dome.position.set(0, Rc.padTopY + Rc.iglooBodyH, 0);
+    dome.scale.set(1, domeH / Rc.iglooR, 1);
+    dome.castShadow = true;
+    g.add(dome);
+    const rim = cyl(g, Rc.iglooR + 0.03, Rc.iglooR + 0.03, 0.07, darkSteel,
+      0, Rc.padTopY + Rc.iglooBodyH, 0, 18);
+    rim.name = `school-glass-igloo-${def.id}-rim`;
+    rim.castShadow = false;
+    const slot = part(g, 0.52, 0.34, 0.07, slotMat, 0, Rc.padTopY + Rc.iglooBodyH - 0.35, Rc.iglooR - 0.02);
+    slot.name = `school-glass-igloo-${def.id}-slot`;
+    slot.castShadow = false;
+    const label = part(g, 0.8, 0.3, 0.03, labelMat, 0, Rc.padTopY + 0.55, Rc.iglooR + 0.005);
+    label.name = `school-glass-igloo-${def.id}-label`;
+    label.castShadow = false;
+  }
+  const paperG = new THREE.Group();
+  paperG.name = 'school-paper-container';
+  paperG.position.set(L.paperContainer.x - L.recyclingPad.x, 0, L.paperContainer.z - L.recyclingPad.z);
+  paperG.rotation.y = L.paperContainer.ry || 0;
+  paperG.userData = {
+    isSchoolyardP38: true, kind: 'paperContainer', id: L.paperContainer.id,
+    label: L.paperContainer.label, x: L.paperContainer.x, z: L.paperContainer.z,
+    ry: L.paperContainer.ry || 0, groundY: padGy
+  };
+  recycling.add(paperG);
+  const paperMat = stdMat(Rc.paperColor, 0.55, 0.2);
+  const paperBody = part(paperG, Rc.paperW, Rc.paperH, Rc.paperD, paperMat, 0, Rc.padTopY + Rc.paperH / 2, 0);
+  paperBody.name = 'school-paper-container-body';
+  const paperLid = part(paperG, Rc.paperW + 0.12, 0.1, Rc.paperD + 0.12, darkSteel, 0, Rc.padTopY + Rc.paperH + 0.05, 0);
+  paperLid.name = 'school-paper-container-lid';
+  const paperSlot = part(paperG, 1.2, 0.16, 0.05, slotMat, 0, Rc.padTopY + Rc.paperH - 0.28, Rc.paperD / 2 + 0.01);
+  paperSlot.name = 'school-paper-container-slot';
+  paperSlot.castShadow = false;
+  const paperLabel = canvasPanel(1.7, 0.42, 512, 128, 0xf5f2e6, (g2, Wp, Hp2) => {
+    g2.fillStyle = '#f5f2e6';
+    g2.fillRect(0, 0, Wp, Hp2);
+    g2.fillStyle = '#2456a8';
+    g2.textAlign = 'center';
+    g2.textBaseline = 'middle';
+    g2.font = '900 72px "Red Hat Display", Arial, sans-serif';
+    g2.fillText('ALTPAPIER', Wp / 2, Hp2 / 2 + 2);
+  });
+  paperLabel.name = 'school-paper-container-label';
+  paperLabel.position.set(0, Rc.padTopY + 0.5, Rc.paperD / 2 + 0.02);
+  paperG.add(paperLabel);
+  /* ----- Gelber Postbriefkasten (1,45 m) am Ostrand der Insel ----- */
+  const Pb = C.postbox;
+  const postGy = hAt(L.postbox.x, L.postbox.z);
+  const postG = new THREE.Group();
+  postG.name = 'school-postbox';
+  postG.position.set(L.postbox.x, postGy, L.postbox.z);
+  postG.rotation.y = L.postbox.ry || 0;
+  postG.userData = {
+    isSchoolyardP38: true, kind: 'postbox', id: L.postbox.id,
+    label: L.postbox.label, x: L.postbox.x, z: L.postbox.z,
+    ry: L.postbox.ry || 0, groundY: postGy
+  };
+  root.add(postG);
+  const postMat = stdMat(Pb.color, 0.5, 0.15);
+  const postPlinth = part(postG, Pb.w + 0.04, 0.12, Pb.d + 0.04, darkSteel, 0, 0.06, 0);
+  postPlinth.name = 'school-postbox-plinth';
+  const postBodyH = Pb.h - 0.12 - 0.15;
+  const postBody = part(postG, Pb.w, postBodyH, Pb.d, postMat, 0, 0.12 + postBodyH / 2, 0);
+  postBody.name = 'school-postbox-body';
+  const postCap = part(postG, Pb.w + 0.04, 0.15, Pb.d + 0.04, postMat, 0, Pb.h - 0.075, 0);
+  postCap.name = 'school-postbox-cap';
+  const postSlot = part(postG, 0.42, 0.07, 0.03, stdMat(Pb.slotColor, 0.6, 0.1), 0, Pb.h - 0.32, Pb.d / 2 + 0.005);
+  postSlot.name = 'school-postbox-slot';
+  postSlot.castShadow = false;
+  const postLabel = part(postG, 0.44, 0.24, 0.02, stdMat(Pb.labelColor, 0.7, 0), 0, 0.78, Pb.d / 2 + 0.005);
+  postLabel.name = 'school-postbox-label';
+  postLabel.castShadow = false;
+  root.userData.hoopCount = L.hoops.length;
+  root.userData.benchCount = L.benches.length;
+  root.userData.flagSegmentCount = Fg.segments;
+  root.userData.flagPivots = flagPivots;
+  root.userData.tribuneRowCount = Tb.rows;
+  root.userData.scoreboardCount = 1;
+  root.userData.scoreboardMaterial = scoreMat;
+  root.userData.glassIglooCount = L.glassIgloos.length;
+  root.userData.paperContainerCount = 1;
+  root.userData.postboxCount = 1;
+  root.userData.bicycleCount = 2;
+  root.userData.shelterPostCount = shelterPosts.length;
+  root.traverse((o) => { o.userData.isDynamicEffect = true; });
+  return root;
+}
+/* Anzeigetafel tags 0,35 / abends+nachts 2,3 und das Niedersachsen-
+   Banner weht sanft ueber elapsed (4 Segmente, je -0,9 rad Phase) -
+   beides ueber reines emissive bzw. Pivot-Rotation, 0 neue
+   PointLights. Ohne Baum: Zaehler 0, die Werte trotzdem als reine
+   Regeln zurueckgegeben (NaN-sicher). */
+export function updateSchoolyardP38(p38, hour, elapsed) {
+  const scoreboardIntensity = schoolyardScoreboardIntensityAt(hour);
+  const t = Number(elapsed);
+  const safeT = Number.isFinite(t) ? t : 0;
+  const flagWave = schoolyardFlagWaveAt(safeT, 0);
+  let scoreboards = 0;
+  let flagSegments = 0;
+  if (p38 && typeof p38.traverse === 'function') {
+    p38.traverse((o) => {
+      if (!o || !o.userData) return;
+      if (o.userData.isScoreboardFace && o.material && 'emissiveIntensity' in o.material) {
+        o.material.emissiveIntensity = scoreboardIntensity;
+        scoreboards++;
+      }
+      if (o.userData.isSchoolFlagSegment) {
+        o.rotation.y = schoolyardFlagWaveAt(safeT, o.userData.index || 0);
+        flagSegments++;
+      }
+    });
+  }
+  return { scoreboards, scoreboardIntensity, flagWave, flagSegments };
+}
+
 export function buildHesepeWorld(opts = {}) {
   const W = HESEPE_WORLD;
   const addObstacle = typeof opts.addObstacle === 'function' ? opts.addObstacle : () => {};
@@ -14229,6 +15417,67 @@ export function buildHesepeWorld(opts = {}) {
     addObstacle(def.x, def.z, def.obstacleR);
     addBulliBlocker(def.x, def.z, def.obstacleR + 0.2);
   }
+
+  /* Lebendiger Dorfkern (Pfeiler 36): Apotheken-Kreuz & Ausleger mit
+     Notdienst-Kaestchen, Dorf-Cafe-Terrasse mit Sonnenschirmen,
+     Dorf-Infokiosk und Strassennamenschilder mit Blumenpyramiden
+     als EINE Gruppe ausserhalb des statischen Budgets
+     (isDynamicEffect), 0 PointLights. Kreuz, Notdienst-Kaestchen
+     und Schaukasten-Vitrine folgen im Tick der Stunde (Kreuz
+     0,35 tags / 2,4 abends-nachts, Kaestchen 0,25 / 2,0, Vitrine
+     0,25 / 1,9). Mast, Tische, Kiosk, Schilder und Pyramiden
+     bekommen Hindernis-Kreise; die Hocker nur kleine Kreise. */
+  const villageCoreP36 = createVillageCoreP36(groundHeightAt);
+  group.add(villageCoreP36);
+  addObstacle(VILLAGE_CORE_P36_LAYOUT.pharmacy.x, VILLAGE_CORE_P36_LAYOUT.pharmacy.z, VILLAGE_CORE_P36_LAYOUT.pharmacy.obstacleR);
+  addBulliBlocker(VILLAGE_CORE_P36_LAYOUT.pharmacy.x, VILLAGE_CORE_P36_LAYOUT.pharmacy.z, VILLAGE_CORE_P36_LAYOUT.pharmacy.obstacleR + 0.2);
+  for (const def of VILLAGE_CORE_P36_LAYOUT.cafeTables) {
+    addObstacle(def.x, def.z, 0.9);
+    addBulliBlocker(def.x, def.z, 1.1);
+  }
+  for (const def of VILLAGE_CORE_P36_LAYOUT.cafeStools) addObstacle(def.x, def.z, 0.35);
+  addObstacle(VILLAGE_CORE_P36_LAYOUT.kiosk.x, VILLAGE_CORE_P36_LAYOUT.kiosk.z, VILLAGE_CORE_P36_LAYOUT.kiosk.obstacleR);
+  addBulliBlocker(VILLAGE_CORE_P36_LAYOUT.kiosk.x, VILLAGE_CORE_P36_LAYOUT.kiosk.z, VILLAGE_CORE_P36_LAYOUT.kiosk.obstacleR + 0.2);
+  for (const def of VILLAGE_CORE_P36_LAYOUT.streetSigns) {
+    addObstacle(def.x, def.z, 0.5);
+    addBulliBlocker(def.x, def.z, 0.7);
+  }
+  for (const def of VILLAGE_CORE_P36_LAYOUT.flowerPyramids) {
+    addObstacle(def.x, def.z, 1.2);
+    addBulliBlocker(def.x, def.z, 1.4);
+  }
+
+  /* Schulhof, Sportplatz-Tribuene, Altglas-Insel & Postbriefkasten
+     (Pfeiler 38): Basketballfeld mit 2 Koerben vor der Grundschule,
+     Fahnenmast mit wehendem Banner, Fahrrad-Unterstand und
+     Pausenbaenke deutsch daneben, ueberdachte Tribuene mit
+     Anzeigetafel am Bolzplatz (Pfeiler 23) sowie Altglas-Iglus,
+     Papiercontainer und gelber Postbriefkasten am Strassenrand
+     als EINE Gruppe ausserhalb des statischen Budgets
+     (isDynamicEffect), 0 PointLights. Anzeigetafel folgt im Tick
+     der Stunde (0,35 tags / 2,3 abends-nachts), das Banner weht
+     ueber elapsed. Masten, Pfosten, Baenke, Iglus und Kasten
+     bekommen Hindernis-Kreise; das flache Feld nicht. */
+  const schoolyardP38 = createSchoolyardP38(groundHeightAt);
+  group.add(schoolyardP38);
+  for (const def of SCHOOLYARD_P38_LAYOUT.hoops) {
+    addObstacle(def.x, def.z, 0.55);
+    addBulliBlocker(def.x, def.z, 0.75);
+  }
+  addObstacle(SCHOOLYARD_P38_LAYOUT.flagpole.x, SCHOOLYARD_P38_LAYOUT.flagpole.z, SCHOOLYARD_P38_LAYOUT.flagpole.footprintR);
+  addBulliBlocker(SCHOOLYARD_P38_LAYOUT.flagpole.x, SCHOOLYARD_P38_LAYOUT.flagpole.z, SCHOOLYARD_P38_LAYOUT.flagpole.footprintR + 0.2);
+  for (const px of [-2.85, 2.85]) {
+    for (const pz of [-0.8, 0.8]) {
+      addObstacle(SCHOOLYARD_P38_LAYOUT.bikeShelter.x + px, SCHOOLYARD_P38_LAYOUT.bikeShelter.z + pz, 0.25);
+    }
+  }
+  for (const def of SCHOOLYARD_P38_LAYOUT.benches) addObstacle(def.x, def.z, def.footprintR);
+  addObstacle(SCHOOLYARD_P38_LAYOUT.tribune.x, SCHOOLYARD_P38_LAYOUT.tribune.z, SCHOOLYARD_P38_LAYOUT.tribune.obstacleR);
+  addObstacle(SCHOOLYARD_P38_LAYOUT.scoreboard.x, SCHOOLYARD_P38_LAYOUT.scoreboard.z, SCHOOLYARD_P38_LAYOUT.scoreboard.footprintR);
+  for (const def of SCHOOLYARD_P38_LAYOUT.glassIgloos) addObstacle(def.x, def.z, def.footprintR);
+  addObstacle(SCHOOLYARD_P38_LAYOUT.paperContainer.x, SCHOOLYARD_P38_LAYOUT.paperContainer.z, SCHOOLYARD_P38_LAYOUT.paperContainer.footprintR);
+  addObstacle(SCHOOLYARD_P38_LAYOUT.postbox.x, SCHOOLYARD_P38_LAYOUT.postbox.z, SCHOOLYARD_P38_LAYOUT.postbox.footprintR);
+
   // Ziehende Wolken: 14 Cluster (je 3 weiche Puffs) in EINEM
   // InstancedMesh bei 115..160 m. Der Tick driftet sie langsam im Wind
   // und toent sie nach Tageszeit (Abendrot golden/rosa, nachts dunkel).
@@ -14924,6 +16173,12 @@ export function buildHesepeWorld(opts = {}) {
     updateBahnhofP34(bahnhofP34, ctx.hour);
     /* Schilderbruecken-Streifen/Tafeln, Pylon-Vitrinen und Teichwasser folgen Stunde + Zeit. */
     updateGantryPondP35(gantryPondP35, ctx.hour, elapsed);
+    /* Dorfkern: Apothekenkreuz, Notdienst-Kaestchen und Infokiosk-
+       Vitrine folgen der Stunde (Kreuz 0,35/2,4, Kaestchen 0,25/2,0,
+       Vitrine 0,25/1,9). */
+    updateVillageCoreP36(villageCoreP36, ctx.hour);
+    /* Schulhof-Anzeigetafel folgt der Stunde, Banner weht ueber elapsed. */
+    updateSchoolyardP38(schoolyardP38, ctx.hour, elapsed);
     storkMesh.visible = dayUp;
     /* Wolken driften immer (auch drinnen unsichtbar durchs Dach) und
        tragen die Tagesfarbe; Bahnuebergang blinkt mit dem RB18. */
@@ -15328,7 +16583,28 @@ export function buildHesepeWorld(opts = {}) {
       pondBouldersP35: GANTRY_POND_P35_LAYOUT.pond.boulders.length,
       pondPierPlanksP35: GANTRY_POND_P35_CFG.pond.pierPlankCount,
       pondDucksP35: GANTRY_POND_P35_LAYOUT.pond.ducks.length,
-      infoPylonsP35: GANTRY_POND_P35_LAYOUT.pylons.length
+      infoPylonsP35: GANTRY_POND_P35_LAYOUT.pylons.length,
+      villageCoreP36: 1,
+      pharmacyCrossP36: 1,
+      notdienstBoxesP36: 1,
+      cafeUmbrellasP36: VILLAGE_CORE_P36_LAYOUT.cafeTables.filter((d) => d.umbrella).length,
+      cafeTablesP36: VILLAGE_CORE_P36_LAYOUT.cafeTables.length,
+      cafeStoolsP36: VILLAGE_CORE_P36_LAYOUT.cafeStools.length,
+      infokiosksP36: 1,
+      streetNameSignsP36: VILLAGE_CORE_P36_LAYOUT.streetSigns.length,
+      flowerPyramidsP36: VILLAGE_CORE_P36_LAYOUT.flowerPyramids.length,
+      schoolyardP38: 1,
+      schoolBasketballCourts: 1,
+      schoolHoops: SCHOOLYARD_P38_LAYOUT.hoops.length,
+      schoolFlagpoles: 1,
+      schoolBikeShelters: 1,
+      schoolBenches: SCHOOLYARD_P38_LAYOUT.benches.length,
+      sportTribunes: 1,
+      sportTribuneRows: SCHOOLYARD_P38_CFG.tribune.rows,
+      sportScoreboards: 1,
+      recyclingIgloos: SCHOOLYARD_P38_LAYOUT.glassIgloos.length,
+      recyclingPaperContainers: 1,
+      schoolPostboxes: 1
     },
     cars: hwCars, bus: busState, train: trainState, birds,
     clouds: cloudClusters, lanternPts,
@@ -15386,6 +16662,8 @@ export function buildHesepeWorld(opts = {}) {
     canalLockP30,
     bahnhofP34,
     gantryPondP35,
+    villageCoreP36,
+    schoolyardP38,
     lightningGlow: () => lightningState.glow,
     rainVisible: () => rainMesh.visible,
     updateHighwayMeshes, updateBirdMeshes, updateCloudMeshes, updateRainMeshes

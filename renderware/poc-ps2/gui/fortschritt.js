@@ -1082,8 +1082,60 @@ const HS14_SCHLEUSE = [
 ];
 window.HS14_SCHLEUSE = HS14_SCHLEUSE;
 
+// ---------------- Studio v15: Bahnhof, Dorfkern & Wahrzeichen (P34-P42) ----------------
+// Kanonische Tabelle: Bahnhof Hesepe an der RB18 (Pfeiler 34),
+// B68/B218-Schilderbrücken und Ententeich (Pfeiler 35), Dorfkern
+// mit Apotheke, Café und Kiosk (Pfeiler 36), Mühle, Preismast und
+// Feuerwehr in 1:1-Höhen (Pfeiler 37), Schulhof und Sportplatz
+// (Pfeiler 38), Scheunen und Silos (Pfeiler 39), Kanalanleger mit
+// Biergarten und Park (Pfeiler 40), Kleingärten mit
+// Lärmschutzwand und Wegkapelle (Pfeiler 41) sowie der PostFX-
+// Layer über dem LAB (Pfeiler 42). "boxen" = statisches
+// Box-Budget je Eintrag (P34/P35 = echte Header-Budgets, Rest =
+// Planungsbudget) für die Budget-Zeile der Karte.
+const HS15_WAHRZEICHEN = [
+  {id: "bahnhof", name: "Bahnhof Hesepe (RB18)", typ: "bahnhof",
+   x: 1148, y: -440, boxen: 46,
+   beschreibung: "Bahnhof Hesepe an der RB18: 24-m-Bahnsteig (0,55 m) mit Wartedach (3,30-3,48 m), DB-Stationsschild, Abfahrtstafel und Bahnhofsuhr am Haltpunkt"},
+  {id: "schilderbruecke-b68", name: "Schilderbrücke B68 (7,15 m)", typ: "schilderbruecke",
+   x: 897, y: 250, boxen: 11,
+   beschreibung: "Schilderbrücke über der B68: Quertraeger ab 5,80 m, Bundesstrassen-Tafeln bis 7,15 m, Durchfahrt 5,60 m"},
+  {id: "schilderbruecke-b218", name: "Schilderbrücke B218 (7,15 m)", typ: "schilderbruecke",
+   x: 665, y: -522, boxen: 11,
+   beschreibung: "Schilderbrücke über der B218 westlich der B68/B218-Kreuzung: gleiche Bauart wie an der B68, Tafeln zum Ostverkehr"},
+  {id: "ententeich", name: "Dorf-Ententeich", typ: "ententeich",
+   x: 830, y: -420, boxen: 16,
+   beschreibung: "Ententeich südwestlich des Ortskerns: Wasserfläche mit Schilfrand, Holzsteg, Geländer und Dorfbank"},
+  {id: "ortspylon", name: "Orts- & Bus-Infopylon", typ: "ortspylon",
+   x: 832, y: -252, boxen: 8,
+   beschreibung: "Leuchtender Orts- und Bus-Infopylon am Kirchplatz (Pfeiler 35)"},
+  {id: "dorfkern", name: "Dorfkern Apotheke, Café & Kiosk", typ: "dorfkern",
+   x: 790, y: -225, boxen: 30,
+   beschreibung: "Dorfkern Hesepe: Apotheke, Café, Kiosk und Ortsschilder im Ortskern (Pfeiler 36, geplant)"},
+  {id: "wahrzeichen", name: "Mühle, Preismast & Feuerwehr", typ: "wahrzeichen",
+   x: -160, y: 300, boxen: 24,
+   beschreibung: "Wahrzeichen in 1:1-Höhen: Windmühle 17,8 m, Preismast 7,5 m an der Tankstelle und Feuerwehrturm 9,2 m (Pfeiler 37)"},
+  {id: "schulhof", name: "Schulhof, Sportplatz & Altglas", typ: "schulhof",
+   x: 720, y: -140, boxen: 26,
+   beschreibung: "Schulhof mit Sportplatztribüne und Altglas-Containern (Pfeiler 38, geplant)"},
+  {id: "scheunen-silos", name: "Scheunen & Silos (6,8 / 8,6 m)", typ: "scheunen",
+   x: 285, y: 320, boxen: 18,
+   beschreibung: "6,8-m-Scheunen und 8,6-m-Silos mit Strohballen auf den Höfen (Pfeiler 39, geplant)"},
+  {id: "kanalanleger", name: "Kanalanleger, Biergarten & Park", typ: "kanalpark",
+   x: 1285, y: -882, boxen: 24,
+   beschreibung: "Kanalanleger am Stichkanal mit Biergarten, Park und Litfaßsäulen (Pfeiler 40, geplant)"},
+  {id: "kleingaerten-wand", name: "Kleingärten, Lärmschutzwand & Wegkapelle", typ: "kleingaerten",
+   x: 240, y: 180, boxen: 16,
+   beschreibung: "Kleingärten mit 3,8-m-Lärmschutzwand an der B68 und Wegkapelle (Pfeiler 41, geplant)"},
+  {id: "postfx", name: "PostFX über dem LAB", typ: "postfx",
+   x: -40, y: 55, boxen: 0,
+   beschreibung: "GTA-PS2 PostFX über der ganzen Welt: Lens-Flare, Vignette und Regentropfen auf dem Bildschirm (Pfeiler 42)"}
+];
+window.HS15_WAHRZEICHEN = HS15_WAHRZEICHEN;
 
-// ---------------- Studio v14: PS2-Engine-Module & Grafik-Stand (33 Pfeiler, PS2 + Web 3D) ----------------
+
+// ---------------- Studio v15: PS2-Engine-Module & Grafik-Stand (42 Pfeiler, PS2 + Web 3D) ----------------
+let ps2PfeilerFilter = "alle"; // Studio v15: alle | live | geplant
 let ps2Cache = [];
 let ps2Daten = null;
 let ps2Versucht = false;
@@ -1154,6 +1206,12 @@ function ps2Rendern() {
   }
   let html = "";
   for (const p of pfeilerDaten) {
+    // Studio v15 Statusfilter: Live = PS2 aktiv/vorhanden oder
+    // Web 3D vorhanden; Geplant = PS2 bereit und Web 3D geplant.
+    const pLive = p.status === "aktiv" || p.status === "vorhanden"
+      || p.web_status === "vorhanden";
+    if (ps2PfeilerFilter === "live" && !pLive) continue;
+    if (ps2PfeilerFilter === "geplant" && pLive) continue;
     const mods = (Array.isArray(p.module) ? p.module : [])
       .filter((m) => ps2ModulPasst(m, q));
     if (q && !mods.length
@@ -1171,7 +1229,7 @@ function ps2Rendern() {
     && Array.isArray(ps2Daten.weitere_module.module))
     ? ps2Daten.weitere_module.module : liste.filter((m) => !m.pfeiler);
   const weitere = weitereDaten.filter((m) => ps2ModulPasst(m, q));
-  if (weitere.length || !q) {
+  if (ps2PfeilerFilter === "alle" && (weitere.length || !q)) {
     html += `<div class="ps2-pfeiler-gruppe">` +
       `<h4>Weitere Module · vorhanden · ${esc(zahl(weitere.length))}</h4>` +
       weitere.map(ps2ModulKarte).join("") + `</div>`;
@@ -1198,8 +1256,18 @@ const btnPs2ReloadEl = $("btnPs2Reload");
 if (btnPs2ReloadEl) btnPs2ReloadEl.addEventListener("click", () => ladePs2Module());
 const ps2SucheEl = $("ps2ModulSuche");
 if (ps2SucheEl) ps2SucheEl.addEventListener("input", () => ps2Rendern());
+// Studio v15: Pfeiler-Statusfilter (Alle / Live / Geplant).
+document.querySelectorAll("[data-pfeiler-filter]").forEach((knopf) => {
+  knopf.addEventListener("click", () => {
+    ps2PfeilerFilter = knopf.getAttribute("data-pfeiler-filter") || "alle";
+    document.querySelectorAll("[data-pfeiler-filter]").forEach((k2) => {
+      k2.classList.toggle("an", k2 === knopf);
+    });
+    ps2Rendern();
+  });
+});
 
-// ---------------- Studio v14: 1:1-Proportions-Ampel (Dual: PS2 + Web 3D) ----------------
+// ---------------- Studio v15: 1:1-Proportions-Ampel (Dual: PS2 + Web 3D) ----------------
 let propDaten = null;
 let propVersucht = false;
 function propAmpelBadge(status) {
@@ -1228,6 +1296,45 @@ function propZaehlerText(summe, gesamt) {
     `FAIL ${zahl(s.fail != null ? s.fail : 0)}` +
     (gesamt != null ? ` von ${zahl(gesamt)}` : "");
 }
+// Studio v15: 1:1-Hoehenvergleich als Balken gegen den Spieler
+// (1,75 m = Referenzlinie). Daten kommen live aus
+// scale_landmarks in /api/proportions; ohne Serverfeld gilt diese
+// feste Fallback-Liste mit denselben Werten.
+const PROP_HOEHEN_FALLBACK = [
+  {name: "Spieler (Referenz)", hoehe_m: 1.75, hoehe_text: "1,75 m", referenz: true},
+  {name: "Bulli", hoehe_m: 2.15, hoehe_text: "2,15 m"},
+  {name: "LAB-Tür", hoehe_m: 2.55, hoehe_text: "2,55 m"},
+  {name: "LAB-Trennwand", hoehe_m: 3.0, hoehe_text: "3,00 m"},
+  {name: "Läden", hoehe_m: 5.4, hoehe_text: "5,00–5,60 m"},
+  {name: "LAB-Halle", hoehe_m: 6.2, hoehe_text: "6,20 m"},
+  {name: "Wohnhäuser", hoehe_m: 7.2, hoehe_text: "6,80–7,40 m"},
+  {name: "Laternen", hoehe_m: 7.0, hoehe_text: "7,0 m"},
+  {name: "Bäume", hoehe_m: 10.5, hoehe_text: "10,5 m"},
+  {name: "Windmühle", hoehe_m: 17.8, hoehe_text: "17,8 m"},
+  {name: "St.-Martin-Kirche", hoehe_m: 25.7, hoehe_text: "25,7–26,3 m"}
+];
+function propHoehenHtml(landmarken) {
+  const liste = (Array.isArray(landmarken) && landmarken.length)
+    ? landmarken : PROP_HOEHEN_FALLBACK;
+  const max = liste.reduce((m, e) =>
+    Math.max(m, (+e.hoehe_m || 0)), 0) || 1;
+  const zeilen = liste.map((e) => {
+    const h = +e.hoehe_m || 0;
+    const pct = Math.max(1.5, Math.round(h / max * 1000) / 10);
+    const typ = e.referenz ? "referenz"
+      : (e.id === "spieler" ? "referenz" : "bauwerk");
+    return `<div class="prop-hoehe prop-hoehe-${esc(typ)}">` +
+      `<span class="prop-hoehe-name">${esc(e.name || e.id || "?")}</span>` +
+      `<span class="prop-hoehe-spur"><span class="prop-hoehe-balken" ` +
+      `style="width:${pct}%"></span></span>` +
+      `<span class="prop-hoehe-wert">${esc(e.hoehe_text
+        || (zahl(h) + " m"))}</span></div>`;
+  }).join("");
+  return zeilen +
+    `<p class="klein prop-hoehe-fuss">Referenz: Spieler 1,75 m · ` +
+    `LAB-Halle 6,20 m · Trennwand 3,00 m · Läden 5,4 m · ` +
+    `Häuser 7,2 m · Windmühle 17,8 m · St.-Martin-Kirche 25,7 m</p>`;
+}
 function propKartenHtml(checks) {
   return checks.length ? checks.map((c) => karteHtml(
     c.label || c.id || "Prüfung",
@@ -1249,6 +1356,7 @@ function renderProportions(d) {
   const webStatusEl = $("propWebStatus");
   const ps2ZaehlerEl = $("propPs2Zaehler");
   const webZaehlerEl = $("propWebZaehler");
+  const hoehenEl = $("propHoehenVergleich");
   if (!d || !Array.isArray(d.checks)) {
     if (gesamtEl) {
       gesamtEl.className = "badge prop-fail";
@@ -1273,6 +1381,11 @@ function renderProportions(d) {
         `Der Server ist erreichbar, wenn die Startansicht Daten zeigt – ` +
         `dann hier einfach neu laden.</p>`;
     }
+    if (hoehenEl) {
+      hoehenEl.innerHTML = propVersucht
+        ? `<p class="qa-leer">Höhenvergleich nicht ladbar (Server prüfen).</p>`
+        : propHoehenHtml(null);
+    }
     return;
   }
   const checks = d.checks;
@@ -1290,7 +1403,12 @@ function renderProportions(d) {
   propBadgeSetzen(webStatusEl,
     web ? (web.status || web.gesamtstatus) : null, "Web 3D");
   if (ps2ZaehlerEl) {
-    ps2ZaehlerEl.textContent = propZaehlerText(sum, checks.length);
+    // Studio v15: reine Auditor-Zahl (17) aus ps2_audit, sonst
+    // die v13-Summe mit Spieler-Referenzcheck (18).
+    const auditSum = (d.ps2_audit && d.ps2_audit.summary)
+      ? d.ps2_audit.summary : sum;
+    ps2ZaehlerEl.textContent = propZaehlerText(auditSum,
+      auditSum.gesamt != null ? auditSum.gesamt : checks.length);
   }
   if (webZaehlerEl) {
     webZaehlerEl.textContent = web
@@ -1321,6 +1439,13 @@ function renderProportions(d) {
         `Proportions neu laden.</p>`;
     if (sigs.propWebGrid !== html) {
       sigs.propWebGrid = html; webGrid.innerHTML = html;
+    }
+  }
+  if (hoehenEl) {
+    const hHtml = propHoehenHtml(
+      Array.isArray(d.scale_landmarks) ? d.scale_landmarks : null);
+    if (sigs.propHoehen !== hHtml) {
+      sigs.propHoehen = hHtml; hoehenEl.innerHTML = hHtml;
     }
   }
 }

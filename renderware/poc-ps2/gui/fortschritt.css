@@ -60,6 +60,25 @@ figure.hauptbild:fullscreen #emu, figure.hauptbild:fullscreen #liveVideo { max-h
 .prop-ampel-box { background: #1a1f1a; border: 1px solid #333d30; border-radius: 8px; padding: 10px 12px; }
 .prop-ampel-box h4 { margin: 0 0 8px; font-size: 14px; color: #ece7d9; }
 .prop-grid-titel { margin: 14px 0 8px; font-size: 14px; color: #ece7d9; }
+/* Studio v15: 1:1-Hoehenvergleich (Balken gegen den 1,75-m-Spieler) */
+.prop-hoehen { background: #1a1f1a; border: 1px solid #333d30; border-radius: 8px;
+  padding: 10px 12px; display: grid; gap: 6px; }
+.prop-hoehe { display: grid; grid-template-columns: 150px 1fr 110px; gap: 10px;
+  align-items: center; font-size: 13px; }
+.prop-hoehe-name { color: #ece7d9; font-weight: 600; }
+.prop-hoehe-spur { background: #10140f; border-radius: 4px; height: 12px;
+  border: 1px solid #333d30; overflow: hidden; }
+.prop-hoehe-balken { display: block; height: 100%; background: #7fae5a; }
+.prop-hoehe-referenz .prop-hoehe-balken { background: #ffd76b; }
+.prop-hoehe-referenz .prop-hoehe-name { color: #ffd76b; }
+.prop-hoehe-wert { color: #b9c4ae; }
+.prop-hoehe-fuss { margin: 6px 0 0; }
+@media (max-width: 640px) { .prop-hoehe { grid-template-columns: 110px 1fr 92px; } }
+/* Studio v15: Pfeiler-Statusfilter Alle / Live / Geplant */
+.pfeiler-knopf { background: #232a23; color: #ece7d9; border: 1px solid #45503f;
+  border-radius: 6px; padding: 7px 10px; font-size: 13px; cursor: pointer; }
+.pfeiler-knopf.an { background: #d9a441; color: #191510; border-color: #d9a441;
+  font-weight: 600; }
 @media (max-width: 640px) { .prop-dual { grid-template-columns: 1fr; } }
 /* Live-Alter-Pill sitzt auf dem Bild und sagt ehrlich, wie alt es ist. */
 .pill { position: absolute; left: 12px; top: 12px; font-size: 13px; font-weight: 600;

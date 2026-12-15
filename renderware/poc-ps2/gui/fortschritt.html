@@ -447,7 +447,7 @@
       B68-Leitplanken-Linien an der Brücke B68/B218 mit der
       Im-Rehhagen-Leitpfosten-Reihe und 6 Kurven-Tafeln entlang der
       B68-Kurve sowie den RB18-Bahnübergang an der Bahnhofstraße mit
-      der St.-Martin-Kirchturm-Uhr im Ortskern. Studio v12 ergänzt zwei weitere Layer: <b>Dorfleben &amp; Höfe</b> mit Klinker-Scheunen, Silos und Strohballen-Feldern, Stichkanal-Anleger mit Bahnhof-Signalen und Dorf-Biergarten sowie <b>Sport, Feuerwehr &amp; Park</b> mit Bolzplatz und Flutlicht, Feuerwehr Hesepe, Spielplatz, Pavillon und 4 Litfaßsäulen. Studio v13 legt einen weiteren Kartenlayer darüber: <b>Umland &amp; Gewerbe</b> mit historischer Windmühle und Sägewerk, Kleingärten-Kolonie mit Obstwiese, Gewerbe-Hub an der B68, B68-Lärmschutzwänden und der Kirchhof-Kapelle – plus die 1:1-Proportions-Ampel unten mit allen Architektur-Maßen gegen den 1,75-m-Spieler.</p>
+      der St.-Martin-Kirchturm-Uhr im Ortskern. Studio v12 ergänzt zwei weitere Layer: <b>Dorfleben &amp; Höfe</b> mit Klinker-Scheunen, Silos und Strohballen-Feldern, Stichkanal-Anleger mit Bahnhof-Signalen und Dorf-Biergarten sowie <b>Sport, Feuerwehr &amp; Park</b> mit Bolzplatz und Flutlicht, Feuerwehr Hesepe, Spielplatz, Pavillon und 4 Litfaßsäulen. Studio v13 legt einen weiteren Kartenlayer darüber: <b>Umland &amp; Gewerbe</b> mit historischer Windmühle und Sägewerk, Kleingärten-Kolonie mit Obstwiese, Gewerbe-Hub an der B68, B68-Lärmschutzwänden und der Kirchhof-Kapelle – plus die 1:1-Proportions-Ampel unten mit allen Architektur-Maßen gegen den 1,75-m-Spieler. Studio v15 legt einen weiteren Kartenlayer darüber: <b>Bahnhof, Dorfkern &amp; Wahrzeichen (P34–P42)</b> mit dem Bahnhof Hesepe an der RB18, beiden B68/B218-Schilderbrücken und dem Ententeich, dem Dorfkern mit Apotheke, Café und Kiosk, Mühle, Preismast und Feuerwehr in ihren 1:1-Höhen, Schulhof und Sportplatz, Scheunen und Silos, Kanalanleger mit Biergarten, Kleingärten mit Lärmschutzwand und Wegkapelle sowie dem PostFX-Layer über dem LAB.</p>
     <p class="zeile"><span id="hesepeQuelle" class="badge still">Karte wird geladen …</span>
       <span id="hesepeStatus" class="klein">…</span></p>
     <div class="livesteuerung" aria-label="Hesepe-Karten-Werkzeuge">
@@ -480,6 +480,7 @@
       <label><input id="chkEbeneSportpark" type="checkbox" checked> Sport, Feuerwehr &amp; Park</label>
       <label><input id="chkEbeneUmland" type="checkbox" checked> Umland &amp; Gewerbe</label>
       <label><input id="chkEbeneSchleuse" type="checkbox" checked> Schleuse, Torhaus &amp; Dorfhandwerk (P29-P33)</label>
+      <label><input id="chkEbeneWahrzeichen" type="checkbox" checked> Bahnhof, Dorfkern &amp; Wahrzeichen (P34–P42)</label>
     </div>
     <div id="poiChips" class="poi-chips" aria-label="Pass-3-Orte ein- und ausblenden">
       <span class="klein">Pass-3-Orte werden mit der Karte geladen …</span>
@@ -638,6 +639,15 @@
         <span id="propWebZaehler" class="klein"></span>
       </div>
     </div>
+    <h4 class="prop-grid-titel">1:1-Höhenvergleich – Spieler 1,75 m als Referenzlinie</h4>
+    <p class="zeile klein">Alle Höhen im echten Maßstab 1:1 gegen den
+      <strong>1,75-m-Spieler</strong> (Referenzlinie): LAB-Halle 6,20 m,
+      Trennwand 3,00 m, Läden 5,4 m, Häuser 7,2 m, Windmühle 17,8 m und
+      St.-Martin-Kirche 25,7 m. Die Werte kommen live aus
+      <code>scale_landmarks</code> in <code>GET /api/proportions</code>.</p>
+    <div id="propHoehenVergleich" class="prop-hoehen" aria-label="1:1-Höhenvergleich gegen den Spieler">
+      <p class="qa-leer">Höhenvergleich wird geladen …</p>
+    </div>
     <h4 class="prop-grid-titel">PS2-Prüfungen – Ist, Soll und Ampel je Bauwerk</h4>
     <div id="propGrid" class="karten" aria-label="1:1-Proportions-Ampel PS2"></div>
     <h4 class="prop-grid-titel">Web-3D-Prüfungen – Ist, Soll und Ampel je Bauwerk</h4>
@@ -650,14 +660,19 @@
       <code>GET /api/ps2-modules</code> – nur lesend, sicherer glob über
       <code>gta_*.h</code> und <code>hesepe_*.h</code> direkt im
       Spielordner, keine Unterverzeichnisse und keine Geheimnisse.
-      Studio v12 gruppiert die Module zusätzlich in die 33
+      Studio v12 gruppiert die Module zusätzlich in die 42
       Grafik-Pfeiler (Beleuchtung/Schatten bis Bahnübergang &amp;
-      Kirchturm-Uhr, Studio-v12-Pfeiler 17–24 von Niedersachsen-Dorfcharme bis Spielplatz, Pavillon &amp; Litfaßsäulen, Studio-v13-Pfeiler 25–28: historische Windmühle &amp; Sägewerk, Kleingärten &amp; Obstwiese, Gewerbe-Hub und B68-Lärmschutzwände/Brücken/Kapelle, Studio-v14-Pfeiler 29–33: LAB-Torhaus &amp; Eingangs-Pylon, Stichkanal-Schleuse &amp; Wertstoffhof, 1:1-Obergeschoss-Fassaden &amp; Oberlichter, 6,2-m-LAB-Hallenarchitektur &amp; Empore, Dorf-Bäckerei, Holzbrücke, Hofladen &amp; Kirchenvorplatz) mit Live-Status aktiv, vorhanden oder bereit
+      Kirchturm-Uhr, Studio-v12-Pfeiler 17–24 von Niedersachsen-Dorfcharme bis Spielplatz, Pavillon &amp; Litfaßsäulen, Studio-v13-Pfeiler 25–28: historische Windmühle &amp; Sägewerk, Kleingärten &amp; Obstwiese, Gewerbe-Hub und B68-Lärmschutzwände/Brücken/Kapelle, Studio-v14-Pfeiler 29–33: LAB-Torhaus &amp; Eingangs-Pylon, Stichkanal-Schleuse &amp; Wertstoffhof, 1:1-Obergeschoss-Fassaden &amp; Oberlichter, 6,2-m-LAB-Hallenarchitektur &amp; Empore, Dorf-Bäckerei, Holzbrücke, Hofladen &amp; Kirchenvorplatz, Studio-v15-Pfeiler 34–42: Bahnhof Hesepe RB18, B68/B218-Schilderbrücken &amp; Ententeich, Dorfkern Apotheke/Café/Kiosk &amp; Schilder, 17,8-m-Mühle/7,5-m-Preismast/9,2-m-Feuerwehr, Schulhof/Sportplatztribüne/Altglas, 6,8-m-Scheunen/8,6-m-Silos/Strohballen, Kanalanleger/Biergarten/Park/Litfaßsäulen, Kleingärten/3,8-m-Lärmschutzwand/Wegkapelle, GTA-PS2 PostFX Lens-Flare/Vignette/Regentropfen) mit Live-Status aktiv, vorhanden oder bereit
       je Pfeiler plus Web-3D-Status vorhanden oder geplant je Pfeiler für die Paritäts-Spalten PS2 und Web 3D. Die Box-Aufrufe (addBox) je Modul und Pfeiler werden live mitgezählt (Box-Budget-Telemetrie).</p>
     <div class="livesteuerung">
       <label for="ps2ModulSuche">Module filtern
         <input id="ps2ModulSuche" type="search" placeholder="z. B. radar oder gfx">
       </label>
+      <span class="pfeiler-filter" role="group" aria-label="Pfeiler-Status filtern">
+        <button type="button" class="pfeiler-knopf an" data-pfeiler-filter="alle">Alle (42)</button>
+        <button type="button" class="pfeiler-knopf" data-pfeiler-filter="live">Live</button>
+        <button type="button" class="pfeiler-knopf" data-pfeiler-filter="geplant">Geplant</button>
+      </span>
       <button type="button" id="btnPs2Reload">Module neu laden</button>
       <span id="ps2ModulStand" class="klein" aria-live="polite">PS2-Modul-Matrix wird geladen …</span>
     </div>

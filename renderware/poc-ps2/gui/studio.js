@@ -2370,7 +2370,7 @@ const HS_S = { daten: null, budget: null, sel: null, drag: null,
   view: { cx: 0, cy: -32, scale: 3 }, kamera: { x: 0, y: -32 },
   stunde: 10, wetter: "klar", poiAus: new Set(), poiHover: null,
   release: null, hover9: null, hover10: null, hover11: null, hover12: null,
-  hover13: null, hover14: null };
+  hover13: null, hover14: null, hover15: null };
 function hsW() { return hsCanvasEl ? hsCanvasEl.width : 1200; }
 function hsH() { return hsCanvasEl ? hsCanvasEl.height : 640; }
 function hsPx(x) { return (x - HS_S.view.cx) * HS_S.view.scale + hsW() / 2; }
@@ -2779,6 +2779,60 @@ const HS14_ARTS = ["torhaus", "schleuse", "wertstoffhof", "oberlichter",
   "kirchenvorplatz"];
 function hs14Hover(el) { return HS_S.hover14 === el; }
 function hs14ArtOk(art) { return HS14_ARTS.indexOf(art) >= 0; }
+// ---------------- Studio v15: Bahnhof, Dorfkern & Wahrzeichen ----------------
+// Die Tabelle steht kanonisch in fortschritt.js (window.HS15_WAHRZEICHEN).
+// Fallback-Kopie (gleiche Werte): Bahnhof Hesepe RB18 (P34),
+// B68/B218-Schilderbrücken und Ententeich (P35), Dorfkern mit
+// Apotheke, Café und Kiosk (P36), Mühle, Preismast und Feuerwehr
+// (P37), Schulhof und Sportplatz (P38), Scheunen und Silos (P39),
+// Kanalanleger mit Biergarten und Park (P40), Kleingärten mit
+// Lärmschutzwand und Wegkapelle (P41) sowie PostFX über dem LAB (P42).
+const HS15_FALLBACK_WAHRZEICHEN = [
+  {id: "bahnhof", name: "Bahnhof Hesepe (RB18)", typ: "bahnhof",
+   x: 1148, y: -440, boxen: 46,
+   beschreibung: "Bahnhof Hesepe an der RB18: 24-m-Bahnsteig (0,55 m) mit Wartedach (3,30-3,48 m), DB-Stationsschild, Abfahrtstafel und Bahnhofsuhr am Haltpunkt"},
+  {id: "schilderbruecke-b68", name: "Schilderbrücke B68 (7,15 m)", typ: "schilderbruecke",
+   x: 897, y: 250, boxen: 11,
+   beschreibung: "Schilderbrücke über der B68: Quertraeger ab 5,80 m, Bundesstrassen-Tafeln bis 7,15 m, Durchfahrt 5,60 m"},
+  {id: "schilderbruecke-b218", name: "Schilderbrücke B218 (7,15 m)", typ: "schilderbruecke",
+   x: 665, y: -522, boxen: 11,
+   beschreibung: "Schilderbrücke über der B218 westlich der B68/B218-Kreuzung: gleiche Bauart wie an der B68, Tafeln zum Ostverkehr"},
+  {id: "ententeich", name: "Dorf-Ententeich", typ: "ententeich",
+   x: 830, y: -420, boxen: 16,
+   beschreibung: "Ententeich südwestlich des Ortskerns: Wasserfläche mit Schilfrand, Holzsteg, Geländer und Dorfbank"},
+  {id: "ortspylon", name: "Orts- & Bus-Infopylon", typ: "ortspylon",
+   x: 832, y: -252, boxen: 8,
+   beschreibung: "Leuchtender Orts- und Bus-Infopylon am Kirchplatz (Pfeiler 35)"},
+  {id: "dorfkern", name: "Dorfkern Apotheke, Café & Kiosk", typ: "dorfkern",
+   x: 790, y: -225, boxen: 30,
+   beschreibung: "Dorfkern Hesepe: Apotheke, Café, Kiosk und Ortsschilder im Ortskern (Pfeiler 36, geplant)"},
+  {id: "wahrzeichen", name: "Mühle, Preismast & Feuerwehr", typ: "wahrzeichen",
+   x: -160, y: 300, boxen: 24,
+   beschreibung: "Wahrzeichen in 1:1-Höhen: Windmühle 17,8 m, Preismast 7,5 m an der Tankstelle und Feuerwehrturm 9,2 m (Pfeiler 37)"},
+  {id: "schulhof", name: "Schulhof, Sportplatz & Altglas", typ: "schulhof",
+   x: 720, y: -140, boxen: 26,
+   beschreibung: "Schulhof mit Sportplatztribüne und Altglas-Containern (Pfeiler 38, geplant)"},
+  {id: "scheunen-silos", name: "Scheunen & Silos (6,8 / 8,6 m)", typ: "scheunen",
+   x: 285, y: 320, boxen: 18,
+   beschreibung: "6,8-m-Scheunen und 8,6-m-Silos mit Strohballen auf den Höfen (Pfeiler 39, geplant)"},
+  {id: "kanalanleger", name: "Kanalanleger, Biergarten & Park", typ: "kanalpark",
+   x: 1285, y: -882, boxen: 24,
+   beschreibung: "Kanalanleger am Stichkanal mit Biergarten, Park und Litfaßsäulen (Pfeiler 40, geplant)"},
+  {id: "kleingaerten-wand", name: "Kleingärten, Lärmschutzwand & Wegkapelle", typ: "kleingaerten",
+   x: 240, y: 180, boxen: 16,
+   beschreibung: "Kleingärten mit 3,8-m-Lärmschutzwand an der B68 und Wegkapelle (Pfeiler 41, geplant)"},
+  {id: "postfx", name: "PostFX über dem LAB", typ: "postfx",
+   x: -40, y: 55, boxen: 0,
+   beschreibung: "GTA-PS2 PostFX über der ganzen Welt: Lens-Flare, Vignette und Regentropfen auf dem Bildschirm (Pfeiler 42)"}
+];
+const HS15_WAHRZEICHEN_LISTE = (window.HS15_WAHRZEICHEN
+  && window.HS15_WAHRZEICHEN.length === 12)
+  ? window.HS15_WAHRZEICHEN : HS15_FALLBACK_WAHRZEICHEN;
+const HS15_ARTS = ["bahnhof", "schilderbruecke", "ententeich",
+  "ortspylon", "dorfkern", "wahrzeichen", "schulhof", "scheunen",
+  "kanalpark", "kleingaerten", "postfx"];
+function hs15Hover(el) { return HS_S.hover15 === el; }
+function hs15ArtOk(art) { return HS15_ARTS.indexOf(art) >= 0; }
 function hs11BahnPos(daten) {
   const liste = daten && Array.isArray(daten.namedPois) ? daten.namedPois : [];
   const found = liste.find((p) => p && p.kindName === "BAHNUEBERGANG");
@@ -3735,6 +3789,219 @@ function hs14TooltipHtml(el) {
     + zahl(Math.round((+el.y || 0) * 10) / 10) + " m)<br>"
     + "Abstand vom LAB (0, 0): " + zahl(Math.round(hsPoiDist(el) * 10) / 10) + " m";
 }
+function hs15Ring(ctx, el, cx, cy, radius) {
+  const sel = HS_S.sel && HS_S.sel.el === el && hs15ArtOk(HS_S.sel.art);
+  const hover = hs15Hover(el);
+  if (sel || hover) {
+    ctx.strokeStyle = sel ? "#ffd76b" : "#ffffff"; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(cx, cy, radius, 0, Math.PI * 2); ctx.stroke();
+  }
+  return sel || hover;
+}
+function hs15Beschriftung(ctx, el, cx, cy, farbe, scale) {
+  if (scale > 0.35 || hs15Hover(el)
+    || (HS_S.sel && HS_S.sel.el === el)) {
+    hs11LabelZeichne(ctx, el.name || el.id || "", cx, cy, farbe);
+  }
+}
+function hs15WahrzeichenZeichne(ctx, scale) {
+  for (const el of HS15_WAHRZEICHEN_LISTE) {
+    const cx = hsPx(el.x), cy = hsPy(el.y);
+    const gross = el.typ === "bahnhof" || el.typ === "schilderbruecke"
+      || el.typ === "wahrzeichen";
+    const aktiv = hs15Ring(ctx, el, cx, cy, gross ? 24 : 16);
+    ctx.strokeStyle = "#191510"; ctx.lineWidth = 1.6;
+    if (el.typ === "bahnhof") {
+      // Bahnhof Hesepe (P34): Bahnsteig, Wartedach und Schild.
+      ctx.fillStyle = "#8a8578";
+      ctx.beginPath(); ctx.rect(cx - 24, cy - 4, 48, 9); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = aktiv ? "#ffe9a8" : "#d9c98a";
+      ctx.beginPath(); ctx.rect(cx - 20, cy - 12, 40, 6); ctx.fill(); ctx.stroke();
+      ctx.strokeStyle = "#3a3f4a"; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(cx - 18, cy - 6); ctx.lineTo(cx - 18, cy - 11);
+      ctx.moveTo(cx + 18, cy - 6); ctx.lineTo(cx + 18, cy - 11); ctx.stroke();
+      ctx.strokeStyle = "#191510"; ctx.lineWidth = 1.4;
+      ctx.fillStyle = "#16265e";
+      ctx.beginPath(); ctx.rect(cx - 12, cy - 20, 24, 6); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = "#ffffff"; ctx.font = "bold 5px system-ui, sans-serif";
+      ctx.textAlign = "center"; ctx.fillText("HESEPE", cx, cy - 15);
+      ctx.textAlign = "left";
+      hs15Beschriftung(ctx, el, cx, cy - 26, "#ffe9b8", scale);
+    } else if (el.typ === "schilderbruecke") {
+      // Schilderbruecke (P35): Portal mit zwei Tafeln ueber der Strasse.
+      ctx.strokeStyle = "#5a6068"; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.moveTo(cx - 20, cy + 8); ctx.lineTo(cx - 20, cy - 14);
+      ctx.moveTo(cx + 20, cy + 8); ctx.lineTo(cx + 20, cy - 14); ctx.stroke();
+      ctx.strokeStyle = "#191510"; ctx.lineWidth = 1.6;
+      ctx.fillStyle = "#f8cd24";
+      ctx.beginPath(); ctx.rect(cx - 18, cy - 22, 15, 10); ctx.fill(); ctx.stroke();
+      ctx.beginPath(); ctx.rect(cx + 3, cy - 22, 15, 10); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = "#191510";
+      for (const o of [-13, -8, 8, 13]) {
+        ctx.beginPath(); ctx.rect(cx + o, cy - 18, 5, 2); ctx.fill();
+      }
+      hs15Beschriftung(ctx, el, cx, cy - 28, "#ffe9b8", scale);
+    } else if (el.typ === "ententeich") {
+      // Ententeich (P35): Wasser mit Steg und Bank.
+      ctx.fillStyle = "#3f7fbf";
+      ctx.beginPath(); ctx.ellipse(cx, cy, 20, 11, 0, 0, Math.PI * 2);
+      ctx.fill(); ctx.stroke();
+      ctx.fillStyle = aktiv ? "#a67c52" : "#8a6a42";
+      ctx.beginPath(); ctx.rect(cx - 3, cy + 2, 6, 16); ctx.fill(); ctx.stroke();
+      ctx.strokeStyle = "#5e4326"; ctx.lineWidth = 1.4;
+      ctx.beginPath(); ctx.moveTo(cx - 3, cy + 8); ctx.lineTo(cx + 3, cy + 8);
+      ctx.stroke();
+      ctx.strokeStyle = "#191510"; ctx.lineWidth = 1.4;
+      ctx.fillStyle = "#7a5a35";
+      ctx.beginPath(); ctx.rect(cx + 10, cy + 10, 12, 4); ctx.fill(); ctx.stroke();
+      hs15Beschriftung(ctx, el, cx, cy - 18, "#bfe0ff", scale);
+    } else if (el.typ === "ortspylon") {
+      // Orts- und Bus-Infopylon (P35): leuchtender Pfeiler.
+      ctx.fillStyle = aktiv ? "#bfe3ff" : "#8fb8dd";
+      ctx.beginPath(); ctx.rect(cx - 4, cy - 20, 8, 28); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = "#ffd76b";
+      ctx.beginPath(); ctx.arc(cx, cy - 22, 3, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.strokeStyle = "#191510"; ctx.lineWidth = 1.2;
+      ctx.beginPath(); ctx.moveTo(cx - 4, cy - 12); ctx.lineTo(cx + 4, cy - 12);
+      ctx.moveTo(cx - 4, cy - 7); ctx.lineTo(cx + 4, cy - 7); ctx.stroke();
+      hs15Beschriftung(ctx, el, cx, cy - 28, "#bfe0ff", scale);
+    } else if (el.typ === "dorfkern") {
+      // Dorfkern (P36): Ladenzeile mit Apotheke, Cafe und Kiosk.
+      ctx.fillStyle = aktiv ? "#f2ddba" : "#ddc496";
+      ctx.beginPath(); ctx.rect(cx - 22, cy - 10, 44, 18); ctx.fill(); ctx.stroke();
+      ctx.strokeStyle = "#8a5a35"; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(cx - 23, cy - 10);
+      ctx.lineTo(cx, cy - 18); ctx.lineTo(cx + 23, cy - 10); ctx.stroke();
+      ctx.strokeStyle = "#191510"; ctx.lineWidth = 1.4;
+      const farben = ["#c0392b", "#5a9a4a", "#3f7fbf"];
+      for (let i = 0; i < farben.length; i++) {
+        ctx.fillStyle = farben[i];
+        ctx.beginPath(); ctx.rect(cx - 16 + i * 13, cy - 4, 10, 5);
+        ctx.fill(); ctx.stroke();
+      }
+      hs15Beschriftung(ctx, el, cx, cy - 24, "#ffe0b3", scale);
+    } else if (el.typ === "wahrzeichen") {
+      // Wahrzeichen (P37): Muehle, Preismast und Feuerwehrturm.
+      ctx.strokeStyle = "#5e4326"; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(cx - 12, cy + 10); ctx.lineTo(cx - 8, cy - 16);
+      ctx.moveTo(cx - 4, cy + 10); ctx.lineTo(cx - 6, cy - 16); ctx.stroke();
+      ctx.strokeStyle = "#191510"; ctx.lineWidth = 1.4;
+      ctx.beginPath(); ctx.moveTo(cx - 16, cy - 18); ctx.lineTo(cx - 2, cy - 20);
+      ctx.moveTo(cx - 14, cy - 12); ctx.lineTo(cx - 3, cy - 11); ctx.stroke();
+      ctx.fillStyle = "#c0392b";
+      ctx.beginPath(); ctx.rect(cx + 2, cy - 12, 6, 20); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = "#ffffff";
+      ctx.beginPath(); ctx.rect(cx + 2, cy - 12, 6, 5); ctx.fill();
+      ctx.strokeStyle = "#191510";
+      ctx.beginPath(); ctx.moveTo(cx + 12, cy + 8); ctx.lineTo(cx + 12, cy - 8);
+      ctx.stroke();
+      ctx.fillStyle = "#d64541";
+      ctx.beginPath(); ctx.rect(cx + 9, cy - 12, 6, 5); ctx.fill(); ctx.stroke();
+      hs15Beschriftung(ctx, el, cx, cy - 28, "#ffe9b8", scale);
+    } else if (el.typ === "schulhof") {
+      // Schulhof (P38): Hof mit Tribüne und Altglas-Containern.
+      ctx.fillStyle = "#c9bda0";
+      ctx.beginPath(); ctx.rect(cx - 20, cy - 2, 40, 18); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = aktiv ? "#aebdd0" : "#8fa0b5";
+      ctx.beginPath(); ctx.rect(cx - 24, cy - 14, 48, 8); ctx.fill(); ctx.stroke();
+      ctx.strokeStyle = "#3f4a5a"; ctx.lineWidth = 1.4;
+      for (const o of [-16, -6, 4, 14]) {
+        ctx.beginPath(); ctx.moveTo(cx + o, cy - 14); ctx.lineTo(cx + o, cy - 6);
+        ctx.stroke();
+      }
+      ctx.strokeStyle = "#191510"; ctx.lineWidth = 1.4;
+      const farben = ["#2e7d46", "#3f7fbf", "#e8e8e8"];
+      for (let i = 0; i < farben.length; i++) {
+        ctx.fillStyle = farben[i];
+        ctx.beginPath(); ctx.rect(cx + 8 + i * 7, cy + 10, 6, 6);
+        ctx.fill(); ctx.stroke();
+      }
+      hs15Beschriftung(ctx, el, cx, cy - 20, "#d7e6ff", scale);
+    } else if (el.typ === "scheunen") {
+      // Scheunen & Silos (P39): Scheune mit Silo und Strohballen.
+      ctx.fillStyle = aktiv ? "#b98a5e" : "#9c7048";
+      ctx.beginPath(); ctx.rect(cx - 18, cy - 2, 26, 14); ctx.fill(); ctx.stroke();
+      ctx.strokeStyle = "#5e4326"; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(cx - 19, cy - 2);
+      ctx.lineTo(cx - 5, cy - 11); ctx.lineTo(cx + 9, cy - 2); ctx.stroke();
+      ctx.strokeStyle = "#191510"; ctx.lineWidth = 1.6;
+      ctx.fillStyle = "#cfd6dd";
+      ctx.beginPath(); ctx.rect(cx + 12, cy - 18, 9, 30); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = "#8a8578";
+      ctx.beginPath(); ctx.ellipse(cx + 16, cy - 18, 5, 3, 0, Math.PI, 0);
+      ctx.fill(); ctx.stroke();
+      ctx.fillStyle = "#e3c878";
+      for (const o of [[-14, 13], [-6, 14], [2, 13]]) {
+        ctx.beginPath(); ctx.arc(cx + o[0], cy + o[1], 3.2, 0, Math.PI * 2);
+        ctx.fill(); ctx.stroke();
+      }
+      hs15Beschriftung(ctx, el, cx, cy - 24, "#e8cfa0", scale);
+    } else if (el.typ === "kanalpark") {
+      // Kanalanleger (P40): Steg, Biergarten und Litfasssaeule.
+      ctx.fillStyle = "#3f7fbf";
+      ctx.beginPath(); ctx.rect(cx - 24, cy - 6, 48, 12); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = aktiv ? "#a67c52" : "#8a6a42";
+      ctx.beginPath(); ctx.rect(cx - 4, cy - 4, 8, 14); ctx.fill(); ctx.stroke();
+      ctx.strokeStyle = "#191510"; ctx.lineWidth = 1.4;
+      ctx.fillStyle = "#5a9a4a";
+      ctx.beginPath(); ctx.rect(cx + 10, cy + 4, 16, 10); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = "#e8e8e8";
+      ctx.beginPath(); ctx.rect(cx - 20, cy - 16, 6, 14); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = "#c0392b";
+      ctx.beginPath(); ctx.rect(cx - 20, cy - 16, 6, 4); ctx.fill();
+      ctx.stroke();
+      hs15Beschriftung(ctx, el, cx, cy - 22, "#d8ffb8", scale);
+    } else if (el.typ === "kleingaerten") {
+      // Kleingaerten (P41): Beete, Lärmschutzwand und Wegkapelle.
+      ctx.strokeStyle = "#191510"; ctx.lineWidth = 1.4;
+      ctx.fillStyle = "#6aa84f";
+      for (const o of [[-20, 2], [-8, 6], [4, 2], [-14, 12]]) {
+        ctx.beginPath(); ctx.rect(cx + o[0], cy + o[1], 9, 6); ctx.fill(); ctx.stroke();
+      }
+      ctx.fillStyle = aktiv ? "#9aa5ad" : "#7d878f";
+      ctx.beginPath(); ctx.rect(cx - 22, cy - 14, 30, 6); ctx.fill(); ctx.stroke();
+      ctx.strokeStyle = "#4a3520"; ctx.lineWidth = 1.6;
+      ctx.fillStyle = "#e6dcc4";
+      ctx.beginPath(); ctx.rect(cx + 12, cy - 10, 11, 13); ctx.fill(); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(cx + 11, cy - 10);
+      ctx.lineTo(cx + 17, cy - 17); ctx.lineTo(cx + 24, cy - 10); ctx.stroke();
+      hs15Beschriftung(ctx, el, cx, cy - 22, "#d8ffb8", scale);
+    } else if (el.typ === "postfx") {
+      // PostFX (P42): Lens-Ring mit Mittelpunkt ueber dem LAB.
+      ctx.strokeStyle = aktiv ? "#ffd76b" : "#e8b64c"; ctx.lineWidth = 2.2;
+      ctx.beginPath(); ctx.arc(cx, cy, 12, 0, Math.PI * 2); ctx.stroke();
+      ctx.beginPath(); ctx.arc(cx, cy, 4, 0, Math.PI * 2); ctx.stroke();
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.moveTo(cx - 16, cy - 12); ctx.lineTo(cx - 9, cy - 5);
+      ctx.moveTo(cx + 16, cy - 12); ctx.lineTo(cx + 9, cy - 5);
+      ctx.moveTo(cx - 16, cy + 12); ctx.lineTo(cx - 9, cy + 5);
+      ctx.moveTo(cx + 16, cy + 12); ctx.lineTo(cx + 9, cy + 5);
+      ctx.stroke();
+      hs15Beschriftung(ctx, el, cx, cy - 20, "#ffe9b8", scale);
+    }
+  }
+}
+function hs15TooltipHtml(el) {
+  const artName = {bahnhof: "Bahnhof Hesepe (RB18)",
+    schilderbruecke: "Schilderbrücke B68/B218",
+    ententeich: "Dorf-Ententeich", ortspylon: "Orts- & Bus-Infopylon",
+    dorfkern: "Dorfkern Apotheke, Café & Kiosk",
+    wahrzeichen: "Mühle, Preismast & Feuerwehr",
+    schulhof: "Schulhof, Sportplatz & Altglas",
+    scheunen: "Scheunen & Silos (6,8 / 8,6 m)",
+    kanalpark: "Kanalanleger, Biergarten & Park",
+    kleingaerten: "Kleingärten, Lärmschutzwand & Wegkapelle",
+    postfx: "PostFX Lens-Flare, Vignette & Regentropfen"}
+    [el.typ] || "Studio-v15-Ort";
+  return "<b>" + esc(el.name || el.id || artName) + "</b> · " + esc(artName)
+    + " (Studio v15)<br>"
+    + esc(el.beschreibung || "") + "<br>"
+    + "Box-Budget: " + zahl(el.boxen || 0) + " Boxen<br>"
+    + "X (" + zahl(Math.round((+el.x || 0) * 10) / 10) + " m, Y "
+    + zahl(Math.round((+el.y || 0) * 10) / 10) + " m)<br>"
+    + "Abstand vom LAB (0, 0): " + zahl(Math.round(hsPoiDist(el) * 10) / 10) + " m";
+}
 function hsSegmentZeichne(ctx, s, farbe, breite, strich) {
   ctx.strokeStyle = farbe; ctx.lineWidth = Math.max(1, breite || 1);
   ctx.lineCap = "round"; ctx.lineJoin = "round";
@@ -3868,6 +4135,7 @@ function hsTooltipVerstecke() {
   HS_S.hover12 = null;
   HS_S.hover13 = null;
   HS_S.hover14 = null;
+  HS_S.hover15 = null;
 }
 function hsBytesText(bytes) {
   const b = +bytes;
@@ -4269,6 +4537,8 @@ function hsZeichne() {
   if (hsEbene("chkEbeneUmland")) hs13UmlandZeichne(ctx, v.scale);
   // Studio v14 ueber der v13-Ebene: Schleuse, Torhaus & Dorfhandwerk.
   if (hsEbene("chkEbeneSchleuse")) hs14SchleuseZeichne(ctx, v.scale);
+  // Studio v15 ueber der v14-Ebene: Bahnhof, Dorfkern & Wahrzeichen.
+  if (hsEbene("chkEbeneWahrzeichen")) hs15WahrzeichenZeichne(ctx, v.scale);
   const camX = hsPx(HS_S.kamera.x), camY = hsPy(HS_S.kamera.y);
   const richtRad = regl.winkel * Math.PI / 180;
   ctx.strokeStyle = "#ffd76b"; ctx.lineWidth = 2;
@@ -4298,6 +4568,8 @@ function hsBudgetZeige() {
       ? HS13_UMLAND_LISTE.reduce((s, e) => s + (+e.boxen || 0), 0) : 0;
   const v14Boxen = hsEbene("chkEbeneSchleuse")
       ? HS14_SCHLEUSE_LISTE.reduce((s, e) => s + (+e.boxen || 0), 0) : 0;
+  const v15Boxen = hsEbene("chkEbeneWahrzeichen")
+      ? HS15_WAHRZEICHEN_LISTE.reduce((s, e) => s + (+e.boxen || 0), 0) : 0;
   const zeile = (klasse, label, farbe) =>
     '<div class="hesepe-budget-zeile"><span><span class="hs-punkt" style="background:'
     + farbe + '"></span>' + label + '</span><b>' + zahl(b[klasse].geb)
@@ -4318,6 +4590,8 @@ function hsBudgetZeige() {
     + zahl(v13Boxen) + " Boxen</b></div>"
     + '<div class="hesepe-budget-zeile"><span>Studio-v14-Layer Schleuse, Torhaus &amp; Dorfhandwerk (P29-P33) (Boxen aktiv)</span><b>'
     + zahl(v14Boxen) + " Boxen</b></div>"
+    + '<div class="hesepe-budget-zeile"><span>Studio-v15-Layer Bahnhof, Dorfkern &amp; Wahrzeichen (P34-P42) (Boxen aktiv)</span><b>'
+    + zahl(v15Boxen) + " Boxen</b></div>"
     + '<p style="margin:8px 0 0"><span class="' + stufeKlasse + '">'
     + stufeText + "</span></p>";
 }
@@ -4471,6 +4745,13 @@ function hsInspektorFuellen() {
   }
   if (hs13ArtOk(sel.art)) {
     add("Art", (el.typ || sel.art) + " (Studio v13)");
+    if (el.beschreibung) add("Beschreibung", el.beschreibung);
+    add("Box-Budget", zahl(el.boxen || 0) + " Boxen (aktiver Layer)");
+    add("Abstand vom LAB (0, 0)",
+      zahl(Math.round(hsPoiDist(el) * 10) / 10) + " m");
+  }
+  if (hs15ArtOk(sel.art)) {
+    add("Art", (el.typ || sel.art) + " (Studio v15)");
     if (el.beschreibung) add("Beschreibung", el.beschreibung);
     add("Box-Budget", zahl(el.boxen || 0) + " Boxen (aktiver Layer)");
     add("Abstand vom LAB (0, 0)",
@@ -4688,6 +4969,17 @@ function hsTrefferAn(w, bild) {
       }
     }
   }
+  // Studio v15: Bahnhof, Dorfkern & Wahrzeichen (P34-P42).
+  if (bild && hsEbene("chkEbeneWahrzeichen")) {
+    for (const el of HS15_WAHRZEICHEN_LISTE) {
+      const r = el.typ === "bahnhof" || el.typ === "schilderbruecke"
+        || el.typ === "wahrzeichen" ? 20
+        : (el.typ === "ententeich" ? 16 : 14);
+      if (Math.hypot(bild.x - hsPx(el.x), bild.y - hsPy(el.y)) <= r) {
+        return { art: el.typ, el: el };
+      }
+    }
+  }
   if (bild && Array.isArray(d.namedPois)) {
     for (const p of d.namedPois) {
       if (!hsPoiSichtbar(p)) continue;
@@ -4845,7 +5137,11 @@ if (hsCanvasEl) {
         if (!hs14Hover(t.el)) hsZeichne();
         hsTooltipInfo(p, hs14TooltipHtml(t.el), t.el);
         HS_S.hover14 = t.el;
-      } else if (HS_S.poiHover || HS_S.hover9 || HS_S.hover10 || HS_S.hover11 || HS_S.hover12 || HS_S.hover13 || HS_S.hover14) {
+      } else if (t && hs15ArtOk(t.art)) {
+        if (!hs15Hover(t.el)) hsZeichne();
+        hsTooltipInfo(p, hs15TooltipHtml(t.el), t.el);
+        HS_S.hover15 = t.el;
+      } else if (HS_S.poiHover || HS_S.hover9 || HS_S.hover10 || HS_S.hover11 || HS_S.hover12 || HS_S.hover13 || HS_S.hover14 || HS_S.hover15) {
         hsTooltipVerstecke(); hsZeichne();
       }
       return;
@@ -4874,7 +5170,7 @@ if (hsCanvasEl) {
   });
   hsCanvasEl.addEventListener("pointercancel", () => { HS_S.drag = null; });
   hsCanvasEl.addEventListener("pointerleave", () => {
-    if (HS_S.poiHover || HS_S.hover9 || HS_S.hover10 || HS_S.hover11 || HS_S.hover12 || HS_S.hover13 || HS_S.hover14) { hsTooltipVerstecke(); hsZeichne(); }
+    if (HS_S.poiHover || HS_S.hover9 || HS_S.hover10 || HS_S.hover11 || HS_S.hover12 || HS_S.hover13 || HS_S.hover14 || HS_S.hover15) { hsTooltipVerstecke(); hsZeichne(); }
   });
   hsCanvasEl.addEventListener("wheel", (ev) => {
     ev.preventDefault();
@@ -4904,9 +5200,10 @@ if (btnHzReload) btnHzReload.addEventListener("click", () => { stLadeHesepe(); }
   "chkEbeneEntdeckung", "chkEbeneRural", "chkEbeneLampen",
   "chkEbeneBushaeuschen", "chkEbeneLeitplanken",
   "chkEbeneBahnuebergang", "chkEbeneDorfleben",
-  "chkEbeneSportpark", "chkEbeneUmland", "chkEbeneSchleuse"].forEach((id) => {
+  "chkEbeneSportpark", "chkEbeneUmland", "chkEbeneSchleuse",
+  "chkEbeneWahrzeichen"].forEach((id) => {
   const el = $(id); if (!el) return;
-  el.addEventListener("change", () => hsZeichne());
+  el.addEventListener("change", () => { hsZeichne(); hsBudgetZeige(); });
 });
 const hsUhrEl = $("hesepeUhrzeit");
 if (hsUhrEl) {
