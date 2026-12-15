@@ -38,7 +38,7 @@
 #define CL_LANE_WEST_Y (-31.1f)   /* Fahrtrichtung -x, Nordspur */
 #define CL_TURN_X      ( 34.8f)
 #define CL_TURN_R      (  0.7f)
-#define CL_TURN_SPEED  (  2.4f)
+#define CL_TURN_SPEED  (  1.6f) /* 351-tempo: Wendekreis 5,8 statt 8,6 km/h */
 #define CL_CAR_HL      (  1.8f)   /* halbe Laenge */
 #define CL_CAR_HW      (  0.9f)   /* halbe Breite */
 #define CL_BRAKE_DIST  (  5.5f)   /* Bremsen ab diesem Abstand */
@@ -165,7 +165,7 @@ static void cityLifeInit(CityLifeState *s, int meshCar0, int meshCar1,
                          int meshCar2, int meshPed) {
     static const float carX[3] = {-24.0f, 14.0f, -6.0f};
     static const int carDir[3] = {1, -1, -1};
-    static const float carCruise[3] = {5.5f, 5.0f, 6.2f};
+    static const float carCruise[3] = {5.3f, 4.7f, 5.6f}; /* 351-tempo: 19,1/16,9/20,2 km/h (vorher 19,8/18,0/22,3) */
     static const float pedX[5] = {-26.0f, 6.0f, -14.0f, 16.0f, -30.0f};
     static const int pedDir[5] = {1, -1, 1, -1, 1};
     static const float pedSpeed[5] = {1.35f, 1.5f, 1.3f, 1.45f, 1.25f};
@@ -268,10 +268,10 @@ static void clUpdateCar(CityLifeState *s, const CityLifeInput *in,
         }
         /* Beschleunigen sanft, Bremsen fest aber weich */
         if (target > c->speed) {
-            c->speed += 2.4f * dt;
+            c->speed += 2.0f * dt; // 351-tempo: vorher 2,4
             if (c->speed > target) c->speed = target;
         } else {
-            c->speed -= 5.5f * dt;
+            c->speed -= 5.0f * dt; // 351-tempo: vorher 5,5
             if (c->speed < target) c->speed = target;
         }
         if (c->speed < 0.0f) c->speed = 0.0f;
@@ -297,8 +297,8 @@ static void clUpdateCar(CityLifeState *s, const CityLifeInput *in,
         /* Wendekreis: halber Kreis Rad CL_TURN_R um (turnCx,turnCy).
          * Ostende: Eintritt (Cx, Cy-R) Kopf Ost -> Austritt Kopf West. */
         float dPhi;
-        if (c->speed > CL_TURN_SPEED) c->speed -= 5.5f * dt;
-        else if (c->speed < CL_TURN_SPEED) c->speed += 3.0f * dt;
+        if (c->speed > CL_TURN_SPEED) c->speed -= 4.5f * dt; // 351-tempo: vorher 5,5
+        else if (c->speed < CL_TURN_SPEED) c->speed += 1.8f * dt; // 351-tempo: vorher 3,0
         dPhi = c->speed * dt / CL_TURN_R;
         c->turnPhi += dPhi;
         if (c->turnCx > 0.0f) {

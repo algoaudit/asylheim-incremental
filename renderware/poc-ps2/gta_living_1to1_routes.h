@@ -81,7 +81,7 @@
 
 #define L1R_BUS_DWELL_TIME 10.0f
 #define L1R_TRAIN_DWELL_TIME 10.0f
-#define L1R_TRAIN_CRUISE 22.0f
+#define L1R_TRAIN_CRUISE 16.0f // 351-tempo: 57,6 statt 79,2 km/h
 #define L1R_BUS_STOP_COUNT 4
 
 // Ereignisarten fuer den optionalen Host-Callback (Log/Sound).
@@ -191,7 +191,7 @@ struct L1rState {
 
 // ---- Echte 1:1-Routen (Segment-Endpunkte aus hesepe_real_data.h) --
 // B68 Nord-Sued: Typ-0-Spine Knoten 0..11, Nord (912,450) -> Sued
-// (790,-1150). 68 km/h als PKW-Tempo; LKW fahren mit 16.5 m/s.
+// (790,-1150). 60 km/h als PKW-Tempo (351-tempo, vorher 68); LKW 13,9 m/s (50 km/h).
 static const L1rPoint kL1rB68NsPts[] = {
     {912.0f, 450.0f}, {905.0f, 320.0f}, {888.0f, 170.0f},
     {875.0f, 85.0f}, {862.0f, 10.0f}, {828.0f, -160.0f},
@@ -206,7 +206,7 @@ static const L1rPoint kL1rB68SnPts[] = {
     {888.0f, 170.0f}, {905.0f, 320.0f}, {912.0f, 450.0f}
 };
 // B218 West-Ost: Typ 1 (Knoten 12..25) ueber die Anschlussstelle
-// (730,-540) Richtung Ortskern/Osten. 60 km/h = 16.5 m/s.
+// (730,-540) Richtung Ortskern/Osten. 50 km/h = 13,9 m/s (351-tempo, vorher 60).
 static const L1rPoint kL1rB218Pts[] = {
     {-250.0f, -310.0f}, {-100.0f, -330.0f}, {80.0f, -365.0f},
     {260.0f, -405.0f}, {440.0f, -460.0f}, {600.0f, -505.0f},
@@ -216,7 +216,7 @@ static const L1rPoint kL1rB218Pts[] = {
 };
 // Im Rehhagen Pendler: LAB-Zufahrt (0,-60) -> obere Rehhagen-
 // Strasse Typ 4 -> B68 (888,170) -> suedlich -> Ortskern (1095,15).
-// 38 km/h = 10.5 m/s, PingPong LAB <-> Ortskern.
+// 30 km/h = 8,3 m/s (351-tempo, vorher 38), PingPong LAB <-> Ortskern.
 static const L1rPoint kL1rRehhagenPts[] = {
     {0.0f, -60.0f}, {40.0f, -52.0f}, {80.0f, -40.0f},
     {260.0f, 25.0f}, {440.0f, 85.0f}, {620.0f, 140.0f},
@@ -226,7 +226,7 @@ static const L1rPoint kL1rRehhagenPts[] = {
 };
 // B68/B218 2-Ohr-Rampen-Schleife: Typ 2. West-Ohr ab (600,-505) um
 // den Knoten (730,-540), Ost-Ohr bis (800,-565), Rueckfahrt ueber
-// die B218 zum Start. Geschlossene Schleife, 30 km/h = 8.3 m/s.
+// die B218 zum Start. Geschlossene Schleife, 27 km/h = 7,5 m/s (351-tempo, vorher 30).
 static const L1rPoint kL1rRampenPts[] = {
     {600.0f, -505.0f}, {612.0f, -552.0f}, {602.0f, -602.0f},
     {616.0f, -650.0f}, {648.0f, -685.0f}, {692.0f, -688.0f},
@@ -238,7 +238,7 @@ static const L1rPoint kL1rRampenPts[] = {
 // Hesepe Ortskern Rundkurs: Typ-3-Strassen. Nordkopf Schule
 // (1095,15), Oststrasse an der Kirche (1062,-175 Gebaeude) vorbei
 // (1075,-210), Bahnhof-Spur (1080,-390)/(1120,-430) als Wendeschleife.
-// 32 km/h = 8.8 m/s, geschlossene Schleife.
+// 25 km/h = 6,9 m/s (351-tempo, vorher 32), geschlossene Schleife.
 static const L1rPoint kL1rOrtskernPts[] = {
     {925.0f, -425.0f}, {950.0f, -325.0f}, {980.0f, -225.0f},
     {1015.0f, -125.0f}, {1055.0f, -35.0f}, {1095.0f, 15.0f},
@@ -249,17 +249,17 @@ static const L1rPoint kL1rOrtskernPts[] = {
 };
 
 static const L1rRouteDef kL1rRoutes[L1R_ROUTE_COUNT] = {
-    {"B68 NORD-SUED", kL1rB68NsPts, 12, 19.0f,
+    {"B68 NORD-SUED", kL1rB68NsPts, 12, 16.7f, // 351-tempo: 60,1 km/h (vorher 19,0 m/s)
      L1R_MODE_PINGPONG, L1R_ROAD_B68},
-    {"B68 SUED-NORD", kL1rB68SnPts, 12, 19.0f,
+    {"B68 SUED-NORD", kL1rB68SnPts, 12, 16.7f, // 351-tempo: 60,1 km/h (vorher 19,0 m/s)
      L1R_MODE_PINGPONG, L1R_ROAD_B68},
-    {"B218 WEST-OST", kL1rB218Pts, 15, 16.5f,
+    {"B218 WEST-OST", kL1rB218Pts, 15, 13.9f, // 351-tempo: 50,0 km/h (vorher 16,5 m/s)
      L1R_MODE_PINGPONG, L1R_ROAD_B218},
-    {"IM REHHAGEN PENDLER", kL1rRehhagenPts, 13, 10.5f,
+    {"IM REHHAGEN PENDLER", kL1rRehhagenPts, 13, 8.3f, // 351-tempo: 29,9 km/h (vorher 10,5 m/s)
      L1R_MODE_PINGPONG, L1R_ROAD_DORF},
-    {"B68/B218 2-OHR-RAMPEN-SCHLEIFE", kL1rRampenPts, 17, 8.3f,
+    {"B68/B218 2-OHR-RAMPEN-SCHLEIFE", kL1rRampenPts, 17, 7.5f, // 351-tempo: 27,0 km/h (vorher 8,3 m/s)
      L1R_MODE_LOOP, L1R_ROAD_RAMPE},
-    {"HESEPE ORTSKERN RUNDKURS", kL1rOrtskernPts, 16, 8.8f,
+    {"HESEPE ORTSKERN RUNDKURS", kL1rOrtskernPts, 16, 6.9f, // 351-tempo: 24,8 km/h (vorher 8,8 m/s)
      L1R_MODE_LOOP, L1R_ROAD_ORTSKERN}
 };
 
@@ -605,7 +605,7 @@ static void l1rTickVehicle(L1rState *st, const L1rInput *in, int slot) {
     dist = sqrtf(dx * dx + dy * dy);
     want = atan2f(dy, dx);
     v->yaw = l1rAngleStep(v->yaw, want,
-                          (0.5f + v->speed * 0.12f) * in->dt * 3.0f);
+                          (0.5f + v->speed * 0.07f) * in->dt * 3.0f); // 351-tempo: Lenkrate ruhiger (vorher 0,12)
     target = v->cruise < r->speed ? v->cruise : r->speed;
     herr = l1rWrapAngle(want - v->yaw);
     if (herr > 0.7f || herr < -0.7f) {
@@ -646,8 +646,8 @@ static void l1rTickVehicle(L1rState *st, const L1rInput *in, int slot) {
         float bt = l1rBrakeTarget(target, gap, 3.0f);
         if (bt < target) target = bt;
     }
-    v->speed = l1rApproachSpeed(v->speed, target, in->dt, 3.5f,
-                                gap < 12.0f ? 9.0f : 7.0f);
+    v->speed = l1rApproachSpeed(v->speed, target, in->dt, 2.6f, // 351-tempo: vorher 3,5
+                                gap < 12.0f ? 7.0f : 5.5f); // 351-tempo: vorher 9,0/7,0
     v->x += cosf(v->yaw) * v->speed * in->dt;
     v->y += sinf(v->yaw) * v->speed * in->dt;
     if ((dist < 1.8f || (dist > v->prevDist && dist < 7.0f && dist > 0.5f))
@@ -679,7 +679,7 @@ static int l1rBusInit(L1rState *st) {
     b->y = kL1rBusPts[0].y;
     b->yaw = atan2f(kL1rBusPts[1].y - b->y, kL1rBusPts[1].x - b->x);
     b->speed = 4.0f;
-    b->cruise = 11.0f; // Rehhagen/B68-Abschnitt; Kurven bremsen ab
+    b->cruise = 9.0f; // 351-tempo: Bus 32,4 statt 39,6 km/h // Rehhagen/B68-Abschnitt; Kurven bremsen ab
     b->halfLen = 5.2f;
     b->wpIdx = 0;      // Start = Haltestelle LAB-Tor (Haelt sofort)
     b->dir = 1;
@@ -746,7 +746,7 @@ static void l1rTickBus(L1rState *st, const L1rInput *in) {
     dist = sqrtf(dx * dx + dy * dy);
     want = atan2f(dy, dx);
     b->yaw = l1rAngleStep(b->yaw, want,
-                          (0.5f + b->speed * 0.10f) * in->dt * 3.0f);
+                          (0.5f + b->speed * 0.06f) * in->dt * 3.0f); // 351-tempo: Bus-Lenkrate ruhiger (vorher 0,10)
     b->stopIdx = l1rBusStopIndexAt(b->wpIdx);
     if (b->stopIdx >= 0) {
         b->stopX = nd->x;
@@ -757,8 +757,8 @@ static void l1rTickBus(L1rState *st, const L1rInput *in) {
     }
     // B68-Abschnitt (Wegpunkte 7..13) darf der Bus schneller fahren.
     target = b->cruise;
-    if (b->wpIdx >= 7 && b->wpIdx <= 13 && target < 16.0f) {
-        target = 16.0f;
+    if (b->wpIdx >= 7 && b->wpIdx <= 13 && target < 13.9f) { // 351-tempo: B68-Bustempo 50 km/h (vorher 57,6)
+        target = 13.9f; // 351-tempo: vorher 16,0 m/s (57,6 km/h)
     }
     if (b->stopIdx >= 0 && dist < 16.0f) {
         float creep = dist * 0.8f;
@@ -801,7 +801,7 @@ static void l1rTickBus(L1rState *st, const L1rInput *in) {
     }
     b->hazard = (b->mode == L1R_BUS_APPROACH && dist < 8.0f) ? 1 : 0;
     b->speed = l1rApproachSpeed(b->speed, target, in->dt, 2.2f,
-                                b->emergency ? 9.0f : 4.5f);
+                                b->emergency ? 7.0f : 4.0f); // 351-tempo: vorher 9,0/4,5
     b->x += cosf(b->yaw) * b->speed * in->dt;
     b->y += sinf(b->yaw) * b->speed * in->dt;
     if (b->stopIdx >= 0 && !b->blocked && dist < 0.6f
@@ -1070,16 +1070,16 @@ static void l1rInit(L1rState *st) {
     st->crossingActive = 0;
     // Flotte: B68 je Richtung PKW+LKW, B218 2x PKW, Pendler 2x,
     // Rampen 1x, Ortskern 1x (Slots 10/11 bleiben frei/Reserve).
-    l1rVehicleSpawn(st, 0, L1R_ROUTE_B68_NS, 0, L1R_VEH_PKW, 19.0f);
-    l1rVehicleSpawn(st, 1, L1R_ROUTE_B68_NS, 5, L1R_VEH_LKW, 16.5f);
-    l1rVehicleSpawn(st, 2, L1R_ROUTE_B68_SN, 0, L1R_VEH_PKW, 19.0f);
-    l1rVehicleSpawn(st, 3, L1R_ROUTE_B68_SN, 6, L1R_VEH_LKW, 16.5f);
-    l1rVehicleSpawn(st, 4, L1R_ROUTE_B218, 2, L1R_VEH_PKW, 16.5f);
-    l1rVehicleSpawn(st, 5, L1R_ROUTE_B218, 9, L1R_VEH_PKW, 15.0f);
-    l1rVehicleSpawn(st, 6, L1R_ROUTE_REHHAGEN, 0, L1R_VEH_PKW, 10.5f);
-    l1rVehicleSpawn(st, 7, L1R_ROUTE_REHHAGEN, 6, L1R_VEH_PKW, 10.5f);
-    l1rVehicleSpawn(st, 8, L1R_ROUTE_RAMPEN, 0, L1R_VEH_PKW, 8.3f);
-    l1rVehicleSpawn(st, 9, L1R_ROUTE_ORTSKERN, 0, L1R_VEH_PKW, 8.8f);
+    l1rVehicleSpawn(st, 0, L1R_ROUTE_B68_NS, 0, L1R_VEH_PKW, 16.7f); // 351-tempo
+    l1rVehicleSpawn(st, 1, L1R_ROUTE_B68_NS, 5, L1R_VEH_LKW, 13.9f); // 351-tempo: LKW 50 km/h
+    l1rVehicleSpawn(st, 2, L1R_ROUTE_B68_SN, 0, L1R_VEH_PKW, 16.7f); // 351-tempo
+    l1rVehicleSpawn(st, 3, L1R_ROUTE_B68_SN, 6, L1R_VEH_LKW, 13.9f); // 351-tempo: LKW 50 km/h
+    l1rVehicleSpawn(st, 4, L1R_ROUTE_B218, 2, L1R_VEH_PKW, 13.9f); // 351-tempo
+    l1rVehicleSpawn(st, 5, L1R_ROUTE_B218, 9, L1R_VEH_PKW, 12.5f); // 351-tempo: 45 km/h (vorher 15,0 m/s)
+    l1rVehicleSpawn(st, 6, L1R_ROUTE_REHHAGEN, 0, L1R_VEH_PKW, 8.3f); // 351-tempo
+    l1rVehicleSpawn(st, 7, L1R_ROUTE_REHHAGEN, 6, L1R_VEH_PKW, 8.3f); // 351-tempo
+    l1rVehicleSpawn(st, 8, L1R_ROUTE_RAMPEN, 0, L1R_VEH_PKW, 7.5f); // 351-tempo
+    l1rVehicleSpawn(st, 9, L1R_ROUTE_ORTSKERN, 0, L1R_VEH_PKW, 6.9f); // 351-tempo
     l1rBusInit(st);
     l1rTrainInit(st);
 }

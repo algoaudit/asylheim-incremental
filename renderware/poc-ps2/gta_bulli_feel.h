@@ -43,7 +43,7 @@ inline float bulliFeelPitchMax() { return 0.065f; }
 // Lenkempfindlichkeit: am Stand voll (enge Gassen), bei Tempo halb.
 inline float bulliFeelSteerSensitivity(float speedAbs) {
     float s = speedAbs < 0.0f ? -speedAbs : speedAbs;
-    float t = bulliFeelClampf(s / 14.0f, 0.0f, 1.0f);
+    float t = bulliFeelClampf(s / 12.0f, 0.0f, 1.0f); // 351-tempo: Nenner ans neue Bulli-Tempo (vorher 14,0)
     return 1.0f - 0.5f * t;
 }
 
@@ -92,7 +92,7 @@ inline void bulliFeelReset(BulliFeelState *s) {
 }
 
 // Virtual-Gang aus Geschwindigkeit und Gas, mit Hysterese gegen
-// Flackern an den Schaltpunkten (Baender in m/s, Bulli max. 14).
+// Flackern an den Schaltpunkten (Baender in m/s, Bulli max. ~14,8 mit Motorstufe 3, 351-tempo).
 inline int bulliFeelGearUpdate(int gear, float speed, float throttle) {
     if (speed < -0.35f) return -1;
     float s = speed < 0.0f ? -speed : speed;

@@ -167,7 +167,7 @@ static int renderToneV2(int kind, short *buf, int maxSamples,
     int i;
     if (!buf || maxSamples <= 0) return 0;
     if (!g_sfxV2SinReady) sfxV2InitLut();
-    if (kind < 0 || kind > 14) kind = SFX_CLICK;
+    if (kind < 0 || kind > 15) kind = SFX_CLICK; // 350-audio: SFX_STEP_GRASS=15 ist gueltig (Live-Stand)
 
     /* ---- Hintergrundmusik: 4-Akkord-Lo-Fi-Groove (E-Piano + Sub) ---- */
     if (kind == SFX_BG) {
@@ -199,7 +199,7 @@ static int renderToneV2(int kind, short *buf, int maxSamples,
                     v = pv + (v - pv) * w;
                 }
             }
-            buf[i] = sfxV2Clamp(v * 5400.0f);
+            buf[i] = sfxV2Clamp(v * 11800.0f); // 350-audio: BG-Pegel ans Disc-Radio angeglichen (Sim-Peak < 17000)
             pos++;
             if (pos >= 8192) { pos = 0; step++; }
         }

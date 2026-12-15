@@ -958,3 +958,13 @@ Die Disc startet im Emulator. Bild 1560 erreichte 15,96 ms ohne Paketverluste. D
 Auf PS2 haben Eichen nun verzweigte Staemme und gestaffelte Kronen. Kiefern bekommen unregelmaessige Astetagen. Das kostet bei der Eiche keine zusaetzlichen Dreiecke, bei der Kiefer vier. Hausmodelle und Baumstandorte bleiben gleich.
 
 Emulator bei Bild 1560 mit 15,96 ms ohne Paketverluste. Aussenansicht 33,75 ms am Tag und 33,78 ms bei Nacht, weiterhin ueber Ziel.
+
+## Version 19 vom 15.12.2026
+
+Die PS2-Vollversion wird als ISO direkt in der Spielgruppe verteilt. Die kleineren Dateien im Git-Bestand stammen aus V18. Die Vollversion braucht HESEPE.PAK mit 390 Audioeinträgen und 84.464 Kartendatensätzen. Das DVD-Layout reserviert Sektor 257 für die Pfadtabelle.
+
+102 Bäume versetzt, Fahrtempo und Beschleunigung reduziert, Audio gepuffert, Sichtweite auf 224 m erhöht und Nebelbeginn auf 78 m verschoben. Spielfigur, Wandbild und drei Firmenlogos überarbeitet. Kartengrenzen unverändert.
+
+PCSX2 hat die DVD gestartet und Menü, Spiel, Außenansicht und Karte angezeigt. Der Bildzeittest verfehlt das Ziel von 20,5 ms mit 33,01 ms im Median.
+
+ISO 979134464 Bytes, SHA-256 ba1e926bee5608ed981421924ccfb1e2506b3ba8c4946f9977f90a3970146356

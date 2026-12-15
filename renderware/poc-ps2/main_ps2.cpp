@@ -301,6 +301,7 @@ static bool privCarCollisionAdded = false;
 // Bau-Versatz (nur waehrend des Baus aktiv, sonst 0).
 // Muss vor addMeshInst stehen (gilt dort und bei addBoxP).
 static float gBuildOffX = 0.0f, gBuildOffY = 0.0f;
+static void tree349Relocate(float *px, float *py); // 349-FAHRBAHN
 static int addMeshInst(int meshId, float x, float y, float z, float yaw,
                        float sx, float sy, float sz, int tr, int tg, int tb,
                        float maxDist) {
@@ -776,7 +777,7 @@ static float playerY = -4.8f;
 // Nur der Spieler-Abschnitt und seine Nachbarn (+-1) sind voll aktiv,
 // der Ring +-2 ist LOD (Meshes nur Proxy), alles Ferne ist aus.
 // Zusaetzliche Euklid-Regeln verhindern sichtbares Aufpoppen an den
-// Abschnittkanten: unter 48 m immer voll, unter 220 m (Cull 142 m +
+// Abschnittkanten: unter 64 m immer voll, unter 300 m (Cull 224 m +
 // Reserve) mindestens LOD. Beim Kreuzen eines Abschnitts (oder beim
 // Tuerkreuzung) wird ohne Neustart neu
 // aktiviert; die Dauer steht in der section-load-Zeile. Dynamische
@@ -789,10 +790,10 @@ static int secStateForSec(int sec, float x, float y, int psx, int psy) {
     int d = dx > dy ? dx : dy;
     if (d <= 1) return 0; // eigener + Nachbar-Abschnitt: voll (kein Float nötig)
     float ex = x - playerX, ey = y - playerY;
-    if (d == 2) return (ex * ex + ey * ey) < 2304.0f ? 0 : 1; // < 48 m immer voll
+    if (d == 2) return (ex * ex + ey * ey) < 4096.0f ? 0 : 1; // < 64 m immer voll
     // Achsen-Schnelltest: ferne Boxen ohne Multiplikation als aus.
-    if (ex > 220.0f || ex < -220.0f || ey > 220.0f || ey < -220.0f) return 2;
-    return (ex * ex + ey * ey) < 48400.0f ? 1 : 2; // < 220 m mindestens LOD
+    if (ex > 300.0f || ex < -300.0f || ey > 300.0f || ey < -300.0f) return 2;
+    return (ex * ex + ey * ey) < 90000.0f ? 1 : 2; // < 300 m mindestens LOD
 }
 static int secStateFor(float x, float y, int psx, int psy) {
     return secStateForSec(secIndexOf(x, y), x, y, psx, psy);
@@ -1680,7 +1681,9 @@ static float bulliTankMaxForLv(int lv) { return kBulliTankMax[clampBulliLv(lv)];
 static float bulliTankMax() { return bulliTankMaxForLv(bulliTankLv); }
 static float bulliFuelMultForLv(int lv) { return kBulliFuelMult[clampBulliLv(lv)]; }
 static float bulliMotorTopMultForLv(int lv) { return kBulliMotorTop[clampBulliLv(lv)]; }
-static float bulliTopSpeed() { return 11.0f * bulliMotorTopMultForLv(bulliMotorLv); }
+static inline float ahKmhToMps(float kmh) { return kmh / 3.6f; } // 351-tempo: einzige m/s<->km/h-Umrechnung
+static inline float ahMpsToKmh(float mps) { return mps * 3.6f; } // 351-tempo
+static float bulliTopSpeed() { return ahKmhToMps(35.0f) * bulliMotorTopMultForLv(bulliMotorLv); } // 351-tempo: 35 km/h Basis (vorher 11 m/s = 39,6 km/h); Stufen x1/1,18/1,35/1,52 bleiben
 static float bulliFuelPercent() {
     float mx = bulliTankMax();
     return mx > 0.0f ? bulliTank * 100.0f / mx : 0.0f;
@@ -7700,7 +7703,7 @@ static void buildVillageBuilding(const VillageBuilding *b) {
     if (b->typ == 7) { // OSM-Aussenhaus um Hesepe (echte Masse/Lage aus
         // village_data.h): nur 2 direkte CPU-Boxen (Wand + Dach) mit
         // Grundriss-Drehung yaw, keine librw-Atomics/Details. Sichtbar
-        // erst in der Fog-/Cull-Reichweite (<=142 m), Kollision als
+        // erst in der Fog-/Cull-Reichweite (<=224 m // 353-sicht), Kollision als
         // AABB um das gedrehte Rechteck. PS2-tauglich bei 1000+ Haeusern.
         float cy7 = cosf(b->yaw), sy7 = sinf(b->yaw);
         float ax0[3] = {cy7, sy7, 0.0f}, ax1[3] = {-sy7, cy7, 0.0f}, ax2[3] = {0.0f, 0.0f, 1.0f};
@@ -7772,9 +7775,11 @@ static void buildVillageBuilding(const VillageBuilding *b) {
         addMeshInst(MESH_BENCH, x + w * 0.5f - 1.2f, y + d * 0.5f - 1.0f, 0.0f,
                     3.14159265f, 1.9f, 1.9f, 1.1f, 165, 140, 105, 58.0f);
         addCollisionBox(x + w * 0.5f - 1.2f, y + d * 0.5f - 1.0f, 1.9f, 0.6f);
-        addMeshInst(MESH_TREE_OAK, x + w * 0.5f - 1.4f, y - d * 0.5f + 1.4f, 0.0f,
+        float dx6 = x + w * 0.5f - 1.4f, dy6 = y - d * 0.5f + 1.4f;
+        tree349Relocate(&dx6, &dy6); // 349-FAHRBAHN
+        addMeshInst(MESH_TREE_OAK, dx6, dy6, 0.0f,
                     0.7f, 1.56f, 1.56f, 1.90f, 107, 121, 98, 100.0f); // Dorfplatz-Eiche 10,5 m
-        addCollisionBox(x + w * 0.5f - 1.4f, y - d * 0.5f + 1.4f, 0.6f, 0.6f);
+        addCollisionBox(dx6, dy6, 0.6f, 0.6f);
         return;
     }
     // Begehbares Gebaeude: Boden je Typ mit Muster, Waende mit
@@ -11906,7 +11911,146 @@ static void portBulliFrame(float dt) {
 // die Weltgrenzen, Strassensegmente aus kOsmRoadSegs als flache
 // gedrehte CPU-Boxen direkt (keine Atomics). Gebaeude baut die
 // Schleife in buildVillage ueber typ 7. Alles wird von der
-// bestehenden Sichtpruefung (Fog 46 m, Cull 142 m) begrenzt.
+// bestehenden Sichtpruefung (Fog 78 m, Cull 224 m) // 353-sicht begrenzt.
+// ===== 349-FAHRBAHN-BEGIN =====
+// Baum-Freihaltung beim Weltaufbau (einmalig, 0 Kosten je Bild):
+// Kein Baumstamm auf Fahrbahn, Gleis, Weg/Gehweg oder in einem
+// Gebaeude, und kein Baum naeher als 2,5 m an einem anderen.
+// Grund: Die OSM-Hausbaeume (jeder 4. Typ-7-Bau, Eckversatz +1,8 m)
+// und mehrere feste Reihen landeten auf der Fahrbahn (Hauptstrasse
+// y[-34.5,-29.5]: Reihe bei y=-30.5 lag mitten im Asphalt).
+// Regel (Stammmitte): 0,8 m ausserhalb jeder Fahrbahnkante (OSM-
+// Segmente sind gezeichnete Boxen: Rechtecktest im Segmentrahmen,
+// deckt die Kappenecken exakt ab), 0,8 m ausserhalb jedes
+// Gebaeudegrundrisses (gedreht; Typ 6 Dorfplatz ist Pflaster und
+// bleibt Baumtraeger), Wege/Gehwege +0,25 m, Gleisbett +1,2 m.
+// Blockierte Baeume wandern auf den ersten freien Platz
+// deterministischer Spiralkreise um die Ursprungsstelle; Mesh-
+// Instanz und Kollisionsbox werden vom Aufrufer immer gemeinsam
+// mit den neuen Koordinaten geschrieben (keine Sichtunterdrueckung).
+// EE-tauglich: C++98, fester Speicher, Bounding-Reject vor sqrt/cos.
+struct T349Rect { float cx, cy, hw, hd, exp; };
+static const float t349RoadW[6] = {7.5f, 6.0f, 5.5f, 3.5f, 2.5f, 1.8f};
+// Handgebaute Flaechen aus buildVillage (Volle Breiten -> Halbmase):
+// Fahrbahnen (exp 0.8), Wege/Gehwege (exp 0.25), Gleis (exp 1.2),
+// handgebaute Bloecke/Heim/Schuppen als Gebaeude-Ersatz (exp 0.8).
+static const T349Rect t349Rects[] = {
+    {0.0f, -32.0f, 150.0f, 2.5f, 0.8f},    // Hauptstrasse
+    {0.0f, -27.0f, 1.8f, 5.0f, 0.8f},      // Torweg (Ueberlappung ok)
+    {-42.0f, -16.5f, 14.0f, 1.8f, 0.8f}, { -70.0f, -16.5f, 14.0f, 1.8f, 0.8f},
+    {42.0f, -16.5f, 14.0f, 1.8f, 0.8f},   { 70.0f, -16.5f, 14.0f, 1.8f, 0.8f},
+    {-30.0f, -24.4f, 1.8f, 7.6f, 0.8f},    { 38.0f, -24.4f, 1.8f, 7.6f, 0.8f},
+    {-10.5f, -53.8f, 45.5f, 1.1f, 0.8f},   { -82.0f, -53.8f, 22.0f, 1.1f, 0.8f},
+    {48.0f, -53.8f, 13.0f, 1.1f, 0.8f},    {-16.0f, -44.3f, 50.0f, 0.9f, 0.8f},
+    {0.0f, -68.0f, 130.0f, 1.8f, 0.8f},    // Suedring, Rueck-/Hofgasse oben
+    {0.0f, -17.8f, 1.8f, 4.25f, 0.25f},    // Hauptweg Heim
+    {40.0f, -39.9f, 1.0f, 4.5f, 0.25f},    {-47.0f, -27.55f, 1.0f, 1.05f, 0.25f},
+    {50.0f, -45.15f, 1.0f, 9.75f, 0.25f},  // Kirchen-/Schul-/Bahnhofsweg
+    {-15.5f, -18.3f, 12.0f, 0.6f, 0.25f},  { 15.5f, -18.3f, 12.0f, 0.6f, 0.25f},
+    {-44.0f, -20.6f, 12.0f, 0.8f, 0.25f},  {-18.5f, -20.6f, 9.5f, 0.8f, 0.25f},
+    {19.0f, -20.6f, 17.0f, 0.8f, 0.25f},   { 48.0f, -20.6f, 8.0f, 0.8f, 0.25f},
+    {50.0f, -55.6f, 6.5f, 0.7f, 0.8f},     // Bahnsteig
+    {0.0f, -29.2f, 147.0f, 0.6f, 0.25f},   { 0.0f, -34.8f, 147.0f, 0.6f, 0.25f},
+    {-42.0f, -18.85f, 14.0f, 0.55f, 0.25f}, {-70.0f, -18.85f, 14.0f, 0.55f, 0.25f},
+    {42.0f, -18.85f, 14.0f, 0.55f, 0.25f}, { 70.0f, -18.85f, 14.0f, 0.55f, 0.25f},
+    {0.0f, -65.2f, 130.0f, 0.55f, 0.25f},  // Gehwege Haupt/Ring/Suedring
+    {50.0f, -60.5f, 12.0f, 0.75f, 1.2f},   // Gleisbett
+    {0.0f, 17.0f, 11.0f, 3.0f, 0.8f},      { -26.0f, 4.0f, 3.5f, 10.0f, 0.8f},
+    {19.0f, -19.5f, 2.5f, 2.0f, 0.8f},     { 26.0f, -20.0f, 2.5f, 2.0f, 0.8f},
+    {17.0f, 9.5f, 4.5f, 1.5f, 0.8f},       { 17.0f, 13.3f, 4.5f, 1.5f, 0.8f},
+    {27.0f, 14.0f, 5.5f, 2.5f, 0.8f},      { 0.0f, 0.0f, 14.5f, 8.5f, 0.8f},
+    {-25.5f, -15.9f, 1.1f, 0.8f, 0.8f},    {-10.5f, -15.9f, 1.1f, 0.8f, 0.8f},
+    {10.5f, -15.9f, 1.1f, 0.8f, 0.8f},     { 25.5f, -15.9f, 1.1f, 0.8f, 0.8f},
+    {-48.0f, -43.4f, 1.1f, 0.8f, 0.8f},    { 24.0f, -43.4f, 1.1f, 0.8f, 0.8f},
+};
+static float t349X[1024];
+static float t349Y[1024];
+static int t349N = 0;
+static int tree349Free(float x, float y) {
+    int i;
+    if (x < kWorldMinX + 1.0f || x > kWorldMaxX - 1.0f ||
+        y < kWorldMinY + 1.0f || y > kWorldMaxY - 1.0f) return 0;
+    for (i = 0; i < kNumOsmRoadSegs; i++) {
+        const OsmRoadSeg *sg = &kOsmRoadSegs[i];
+        float mnx = sg->x1 < sg->x2 ? sg->x1 : sg->x2;
+        float mxx = sg->x1 < sg->x2 ? sg->x2 : sg->x1;
+        float mny = sg->y1 < sg->y2 ? sg->y1 : sg->y2;
+        float mxy = sg->y1 < sg->y2 ? sg->y2 : sg->y1;
+        if (x < mnx - 6.0f || x > mxx + 6.0f || y < mny - 6.0f || y > mxy + 6.0f) continue;
+        float dx = sg->x2 - sg->x1, dy = sg->y2 - sg->y1;
+        float len2 = dx * dx + dy * dy;
+        if (len2 < 0.25f) continue;
+        float len = sqrtf(len2);
+        float ux = dx / len, uy = dy / len;
+        float u = (x - sg->x1) * ux + (y - sg->y1) * uy;
+        float v = -(x - sg->x1) * uy + (y - sg->y1) * ux;
+        int kl = sg->klasse >= 0 && sg->klasse <= 5 ? sg->klasse : 2;
+        float hw = t349RoadW[kl] * 0.5f + 0.8f;
+        if (u >= -hw && u <= len + hw && v >= -hw && v <= hw) return 0;
+    }
+    for (i = 0; i < (int)(sizeof(t349Rects) / sizeof(t349Rects[0])); i++) {
+        const T349Rect *r = &t349Rects[i];
+        float dx = x - r->cx, dy = y - r->cy;
+        if (dx >= -(r->hw + r->exp) && dx <= r->hw + r->exp &&
+            dy >= -(r->hd + r->exp) && dy <= r->hd + r->exp) return 0;
+    }
+    for (i = 0; i < kNumVillageBuildings; i++) {
+        const VillageBuilding *b = &kVillageBuildings[i];
+        if (b->typ == 6) continue; // Dorfplatz-Pflaster traegt seinen Baum
+        float dx = x - b->x, dy = y - b->y;
+        float rr = (b->w + b->d) * 0.71f + 1.5f;
+        if (dx * dx + dy * dy > rr * rr) continue;
+        float lx, ly;
+        if (b->yaw == 0.0f) { lx = dx; ly = dy; }
+        else {
+            float c = cosf(b->yaw), s = sinf(b->yaw);
+            lx = dx * c + dy * s; ly = -dx * s + dy * c;
+        }
+        float mx = b->w * 0.5f + 0.8f, my = b->d * 0.5f + 0.8f;
+        if (lx >= -mx && lx <= mx && ly >= -my && ly <= my) return 0;
+    }
+    for (i = 0; i < t349N; i++) {
+        float dx = x - t349X[i], dy = y - t349Y[i];
+        if (dx * dx + dy * dy < 6.25f) return 0;
+    }
+    return 1;
+}
+static void tree349Register(float x, float y) {
+    if (t349N < 1024) { t349X[t349N] = x; t349Y[t349N] = y; t349N++; }
+}
+static void tree349Relocate(float *px, float *py) {
+    static const float radii[19] = {1.2f, 2.0f, 2.8f, 3.6f, 4.5f, 5.5f,
+        6.5f, 8.0f, 10.0f, 12.5f, 15.0f, 18.0f, 22.0f, 27.0f, 33.0f,
+        40.0f, 48.0f, 57.0f, 68.0f};
+    float x0 = *px, y0 = *py;
+    int ri, k;
+    if (tree349Free(x0, y0)) { tree349Register(x0, y0); return; }
+    for (ri = 0; ri < 19; ri++) {
+        for (k = 0; k < 16; k++) {
+            float ang = (float)k * 0.39269908f + (float)ri * 0.65f;
+            float nx = x0 + cosf(ang) * radii[ri];
+            float ny = y0 + sinf(ang) * radii[ri];
+            if (tree349Free(nx, ny)) {
+                *px = nx; *py = ny; tree349Register(nx, ny); return;
+            }
+        }
+    }
+    // Unerreichtbar auf der echten Welt (Test prueft es): Original
+    // nie auf der Fahrbahn lassen, sondern weiter draussen suchen.
+    for (ri = 0; ri < 19; ri++) {
+        for (k = 0; k < 16; k++) {
+            float ang = (float)k * 0.39269908f + (float)ri * 0.65f + 0.196f;
+            float nx = x0 + cosf(ang) * (radii[ri] + 90.0f);
+            float ny = y0 + sinf(ang) * (radii[ri] + 90.0f);
+            if (tree349Free(nx, ny)) {
+                *px = nx; *py = ny; tree349Register(nx, ny); return;
+            }
+        }
+    }
+    tree349Register(x0, y0); // Fallback: Weltgrenze (Test meldet es)
+}
+// ===== 349-FAHRBAHN-END =====
+
 static void buildOsmWorld() {
     static const float roadW[6] = {7.5f, 6.0f, 5.5f, 3.5f, 2.5f, 1.8f};
     static const RGBA roadC[6] = {{95, 95, 98}, {102, 102, 104}, {110, 108, 102},
@@ -11958,6 +12102,7 @@ static void buildOsmWorld() {
         float ey7 = fabsf(s7) * vb->w * 0.5f + fabsf(c7) * vb->d * 0.5f;
         float sgx = (hsh & 1u) ? 1.0f : -1.0f, sgy = (hsh & 2u) ? 1.0f : -1.0f;
         float tx = vb->x + sgx * (ex7 + 1.8f), ty = vb->y + sgy * (ey7 + 1.8f);
+        tree349Relocate(&tx, &ty); // 349-FAHRBAHN
         int tm = (hsh & 4u) ? MESH_TREE_PINE : MESH_TREE_OAK;
         float ts = (tm == MESH_TREE_OAK ? 1.90f : 1.70f) + (float)((hsh >> 12) & 3u) * 0.09f; // Eiche 10,5-11,9 m, Tanne 10,2-11,8 m
         addMeshInst(tm, tx, ty, 0.0f, (float)((hsh >> 16) & 255u) / 40.0f, ts * 0.82f, ts * 0.82f, ts, 107, 121, 98, 100.0f);
@@ -11977,7 +12122,7 @@ static void buildVillage() {
     {   // R10: Hauptstrasse 300 m in 10-m-Asphaltplatten mit Naehten,
         // Gehwege in 6-m-Platten, Bordsteine in 10-m-Stuecken,
         // Kanaldeckel und Ablaufgitter (viele kleine Boxen statt
-        // einer 224-m-Platte; Fernsicht endet im Nebel bei 142 m).
+        // einer 224-m-Platte; Fernsicht endet im Nebel bei 224 m) // 353-sicht.
         RGBA asphaltB = makeColor(88, 88, 92), seamC = makeColor(52, 52, 56);
         RGBA paveB = makeColor(150, 142, 122), curbC = makeColor(188, 182, 166);
         for (int si = 0; si < 30; si++) {
@@ -12096,6 +12241,7 @@ static void buildVillage() {
             static const RGBA leafPal[4] = {{86, 114, 68}, {76, 106, 60}, {96, 122, 72}, {70, 100, 58}};
             for (int i = 0; i < 8; i++) {
                 float tx = treeXY[i][0], ty = treeXY[i][1];
+                tree349Relocate(&tx, &ty); // 349-FAHRBAHN
                 RGBA leaf = leafPal[i % 4];
                 int tm = (i % 2 == 0) ? MESH_TREE_OAK : MESH_TREE_PINE;
                 float ts = (tm == MESH_TREE_OAK ? 1.90f : 1.70f) * (1.0f + (float)(i % 3) * 0.07f); // 10,2-11,9 m gesamt
@@ -12264,6 +12410,7 @@ static void buildVillage() {
         static const RGBA leafPal2[4] = {{86, 114, 68}, {76, 106, 60}, {96, 122, 72}, {70, 100, 58}};
         for (int i = 0; i < 8; i++) {
             float tx = treeXY2[i][0], ty = treeXY2[i][1];
+            tree349Relocate(&tx, &ty); // 349-FAHRBAHN
             RGBA leaf = leafPal2[i % 4];
             int tm = (i % 2 == 0) ? MESH_TREE_OAK : MESH_TREE_PINE;
             float ts = (tm == MESH_TREE_OAK ? 1.90f : 1.70f) * (1.0f + (float)(i % 3) * 0.07f); // 10,2-11,9 m gesamt
@@ -12353,6 +12500,7 @@ static void buildVillage() {
         static const RGBA leafPal3[4] = {{86, 114, 68}, {76, 106, 60}, {96, 122, 72}, {70, 100, 58}};
         for (int ti3 = 0; ti3 < 6; ti3++) {
             float tx3 = treeXY3[ti3][0], ty3 = treeXY3[ti3][1];
+            tree349Relocate(&tx3, &ty3); // 349-FAHRBAHN
             RGBA leaf3 = leafPal3[ti3 % 4];
             int tm3 = (ti3 % 2 == 0) ? MESH_TREE_OAK : MESH_TREE_PINE;
             float ts3 = (tm3 == MESH_TREE_OAK ? 1.90f : 1.70f) * (1.0f + (float)(ti3 % 3) * 0.07f); // 10,2-11,9 m gesamt
@@ -12394,8 +12542,10 @@ static void buildVillage() {
         addBoxPTex(46.3f, -43.6f, 0.0f, 0.35f, 1.8f, 0.55f, makeColor(62, 96, 58), 0, makeColor(62, 96, 58), TEX_HEDGE, TEX_HEDGE);
         addCollisionBox(35.2f, -43.6f, 0.5f, 1.8f);
         addCollisionBox(46.3f, -43.6f, 0.5f, 1.8f);
-        addMeshInst(MESH_TREE_OAK, 45.2f, -43.8f, 0.0f, 0.5f, 1.56f, 1.56f, 1.90f, 107, 121, 98, 100.0f); // Kirchplatz-Eiche 10,5 m
-        addCollisionBox(45.2f, -43.8f, 0.6f, 0.6f);
+        float kx49 = 45.2f, ky49 = -43.8f;
+        tree349Relocate(&kx49, &ky49); // 349-FAHRBAHN
+        addMeshInst(MESH_TREE_OAK, kx49, ky49, 0.0f, 0.5f, 1.56f, 1.56f, 1.90f, 107, 121, 98, 100.0f); // Kirchplatz-Eiche 10,5 m
+        addCollisionBox(kx49, ky49, 0.6f, 0.6f);
         addMeshInst(MESH_TRASH_BIN, 45.6f, -44.6f, 0.0f, 0.0f, 1.4f, 1.4f, 1.3f, 110, 135, 115, 58.0f);
         addCollisionBox(45.6f, -44.6f, 0.55f, 0.55f);
         addBoxPTex(-47.0f, -28.0f, -0.09f, 14.0f, 3.4f, 0.06f, pave, 4, makeColor(138, 130, 112), TEX_STONE, -1);
@@ -12515,6 +12665,7 @@ static void buildVillage() {
             {-102, -36.2f}, {102, -36.2f}, {-132, -36.2f}, {132, -36.2f}};
         for (int i = 0; i < 10; i++) {
             float tx = treeX4[i][0], ty = treeX4[i][1];
+            tree349Relocate(&tx, &ty); // 349-FAHRBAHN
             int tm = (i % 2 == 0) ? MESH_TREE_OAK : MESH_TREE_PINE;
             float ts = (tm == MESH_TREE_OAK ? 1.90f : 1.70f) * (1.0f + (float)(i % 3) * 0.07f); // 10,2-11,9 m gesamt
             addMeshInst(tm, tx, ty, 0.0f, (float)i * 0.9f + 1.1f, ts * 0.82f, ts * 0.82f, ts, 107, 121, 98, 100.0f);
@@ -12524,8 +12675,10 @@ static void buildVillage() {
         for (int i = 0; i < 6; i++) {
             int tm = (i % 2 == 0) ? MESH_TREE_OAK : MESH_TREE_PINE;
             float ts = (tm == MESH_TREE_OAK ? 1.90f : 1.70f) * (1.0f + (float)(i % 3) * 0.07f); // 10,2-11,9 m gesamt
-            addMeshInst(tm, treeSued4[i], -70.4f, 0.0f, (float)i * 1.3f, ts * 0.82f, ts * 0.82f, ts, 107, 121, 98, 100.0f);
-            addCollisionBox(treeSued4[i], -70.4f, 0.6f, 0.6f);
+            float sx49 = treeSued4[i], sy49 = -70.4f;
+            tree349Relocate(&sx49, &sy49); // 349-FAHRBAHN
+            addMeshInst(tm, sx49, sy49, 0.0f, (float)i * 1.3f, ts * 0.82f, ts * 0.82f, ts, 107, 121, 98, 100.0f);
+            addCollisionBox(sx49, sy49, 0.6f, 0.6f);
         }
         // Geparkte Autos an den neuen Strassen (6)
         makeCar(102.0f, -53.9f, makeColor(150, 90, 70));
@@ -13012,11 +13165,13 @@ static void buildRoom() {
         static const RGBA leafPal[4] = {{86, 114, 68}, {76, 106, 60}, {96, 122, 72}, {70, 100, 58}};
         for (int i = 0; i < 8; i++) {
             float tx = nearXY[i][0], ty = nearXY[i][1];
+            tree349Relocate(&tx, &ty); // 349-FAHRBAHN
             RGBA leaf = leafPal[i % 4];
             int tm = (i % 2 == 0) ? MESH_TREE_PINE : MESH_TREE_OAK;
             float ts = tm == MESH_TREE_OAK ? 0.85f : 0.80f;
             int ttr = 64 + (leaf.red >> 1), ttg = 64 + (leaf.green >> 1), ttb = 64 + (leaf.blue >> 1);
             addMeshInst(tm, tx, ty, 0.0f, (float)i * 0.8f, ts, ts, ts, ttr, ttg, ttb, 100.0f);
+            addCollisionBox(tx, ty, 0.6f, 0.6f); // 349-FAHRBAHN: fehlte
         }
     }
 
@@ -13170,7 +13325,10 @@ static void buildRoom() {
             for (int i = 0; i < 6; i++) {
                 int tm = (i % 2 == 0) ? MESH_TREE_OAK : MESH_TREE_PINE;
                 float ts = tm == MESH_TREE_OAK ? 0.9f : 0.85f;
-                addMeshInst(tm, treeXY[i][0], treeXY[i][1], 0.0f, (float)i * 1.1f, ts, ts, ts, 105, 135, 100, 100.0f);
+                float wx49 = treeXY[i][0], wy49 = treeXY[i][1];
+                tree349Relocate(&wx49, &wy49); // 349-FAHRBAHN
+                addMeshInst(tm, wx49, wy49, 0.0f, (float)i * 1.1f, ts, ts, ts, 105, 135, 100, 100.0f);
+                addCollisionBox(wx49, wy49, 0.6f, 0.6f); // 349-FAHRBAHN: fehlte
             }
             addMeshInst(MESH_ROCK, -18.0f, -12.5f, 0.0f, 0.5f, 1.3f, 1.3f, 1.1f, 160, 160, 155, 58.0f);
             addMeshInst(MESH_ROCK, 17.0f, -13.0f, 0.0f, 1.6f, 1.1f, 1.1f, 0.9f, 155, 155, 150, 58.0f);
@@ -13815,6 +13973,7 @@ static bool audioFailLogged = false;  // nur Audio-Faden
 static short bgMusicCache[16][8192] __attribute__((aligned(64)));
 static short pakAudioBuf[1323000] __attribute__((aligned(64))); // R15: max 60 s Disc-Track
 static short pakAmbBuf[1323000] __attribute__((aligned(64))); // R16: 60 s Ambiente-Schleife
+#define PAK_RING_SPL 131072 // 350-audio: Streaming-Fenster (256 KB) in den vorhandenen Track-Puffern
 static short sfxCache[16][8192] __attribute__((aligned(64)));
 static int sfxCacheLen[16];
 static bool audioCacheReady = false;
@@ -13964,10 +14123,14 @@ static void audioWorkerMain(void *arg) {
     unsigned int pakDirOff[512], pakDirSamples[512]; // R17: Disc-Verzeichnis bis 512 Eintraege (vorher 64: Ambiente nie erreichbar)
     int pakDirSender[512], pakTrackCountW = 0;
     int pakPos = 0, pakLen = 0, pakSender = -1, pakPlayIdx = -1, pakOpenCd = 0;
+    int pakFileLeft = 0; // 350-audio: noch nicht gelesene Disc-Samples des Tracks
     bool pakPlaying = false;
     int pakAmbPos = 0, pakAmbLen = 0, pakAmbSender = -1, pakAmbCd = 0, ambGain = 0;
+    int pakAmbFileLeft = 0; // 350-audio: noch nicht gelesene Disc-Samples (Ambiente)
     bool pakAmbPlaying = false; // R16
     int engPos = 0;
+    int bgGainCur = 165; // 350-audio: Ducking-Rampe statt Pegelsprung
+    int engGainCur = 0; // 350-audio: Motor-Fade statt Hart-Gate (Klick)
     int voiceMode = 0; // 0=aus, 1=kTelefonPcm (16-Bit), 2=kVoicePcm (8-Bit)
     int voicePos = 0, voiceLen = 0;
     unsigned int voiceOff = 0;
@@ -14041,8 +14204,13 @@ static void audioWorkerMain(void *arg) {
                 const short *spcm = getCachedTone(kind, &slen);
                 if (spcm && slen > 0) {
                     int slot = -1;
-                    for (int c = 0; c < 6; c++) {
-                        if (!sfxCh[c].pcm || sfxCh[c].pos >= sfxCh[c].len) { slot = c; break; }
+                    for (int c = 0; c < 6; c++) { // 350-audio: gleiche Art neu starten statt stapeln (Phasing)
+                        if (sfxCh[c].pcm && sfxCh[c].pos < sfxCh[c].len && sfxCh[c].kind == kind) { slot = c; break; }
+                    }
+                    if (slot < 0) {
+                        for (int c = 0; c < 6; c++) {
+                            if (!sfxCh[c].pcm || sfxCh[c].pos >= sfxCh[c].len) { slot = c; break; }
+                        }
                     }
                     if (slot < 0) {
                         slot = 0;
@@ -14057,7 +14225,10 @@ static void audioWorkerMain(void *arg) {
                     sfxCh[slot].stamp = ++sfxStamp;
                     if (kind == 1 || kind == 2 || kind == 6 || kind == 7
                         || kind == 8 || kind == 9 || kind == 10 || kind == 12 || kind == 13) {
-                        printf("audio tone what=sfx%d bytes=%d poly=1\n", kind, slen * 2);
+                        int poly = 0; // 350-audio: echte Polyphonie statt hartem poly=1
+                        for (int c = 0; c < 6; c++)
+                            if (sfxCh[c].pcm && sfxCh[c].pos < sfxCh[c].len) poly++;
+                        printf("audio tone what=sfx%d bytes=%d poly=%d\n", kind, slen * 2, poly);
                     }
                 }
             }
@@ -14094,7 +14265,7 @@ static void audioWorkerMain(void *arg) {
                     }
                 }
                 bool needLoad = pakAF && pakTrackCountW > 0 &&
-                    (!pakPlaying || pakSender != want || pakPos + 512 >= pakLen);
+                    (!pakPlaying || pakSender != want || (pakFileLeft <= 0 && pakPos >= pakLen));
                 if (needLoad) {
                     int found = -1;
                     for (int step = 1; step <= pakTrackCountW; step++) {
@@ -14104,19 +14275,52 @@ static void audioWorkerMain(void *arg) {
                     if (found >= 0 && pakDirSamples[found] > 0 &&
                         pakDirSamples[found] <= 1323000u &&
                         fseek(pakAF, (long)pakDirOff[found], SEEK_SET) == 0) {
-                        size_t wantBytes = (size_t)pakDirSamples[found] * 2;
-                        size_t got = fread(pakAudioBuf, 1, wantBytes, pakAF);
-                        pakLen = (int)(got / 2);
+                        int fillSpl = (int)pakDirSamples[found] < PAK_RING_SPL ? (int)pakDirSamples[found] : PAK_RING_SPL;
+                        pakLen = (int)fread(pakAudioBuf, 2, fillSpl, pakAF);
+                        pakFileLeft = (int)pakDirSamples[found] - pakLen;
                         pakPos = 0;
                         pakPlayIdx = found;
                         pakSender = want;
                         pakPlaying = pakLen > 0;
-                        printf("pak audio track sender=%d idx=%d samples=%d\n",
-                               want, found, pakLen);
-                        fflush(stdout);
+                        if (pakPlaying) {
+                            printf("pak audio track sender=%d idx=%d samples=%d\n",
+                                   want, found, (int)pakDirSamples[found]);
+                            fflush(stdout);
+                        } else {
+                            pakFileLeft = 0;
+                            fclose(pakAF); pakAF = nil; pakOpenCd = 200;
+                        }
                     } else {
                         pakPlaying = false;
+                        pakFileLeft = 0;
                         fclose(pakAF); pakAF = nil; pakOpenCd = 200;
+                    }
+                }
+                if (pakPlaying && pakFileLeft > 0 && pakAF) {
+                    // 350-audio: Ring in Haeppchen nachfuellen statt 2,65-MB-Vollzugriff
+                    // (der den audsrv-Ring leerlaufen liess). Max. 2x16 KB je Block.
+                    int chunks = 0;
+                    while (pakFileLeft > 0 && pakLen - pakPos < 65536 && chunks < 2) {
+                        if (pakLen >= PAK_RING_SPL) {
+                            if (pakPos <= 0) break;
+                            memmove(pakAudioBuf, pakAudioBuf + pakPos, (size_t)(pakLen - pakPos) * 2);
+                            pakLen -= pakPos;
+                            pakPos = 0;
+                        }
+                        int chunk = pakFileLeft < 8192 ? pakFileLeft : 8192;
+                        int room = PAK_RING_SPL - pakLen;
+                        if (chunk > room) chunk = room;
+                        if (chunk <= 0) break;
+                        int gotSpl = (int)fread(pakAudioBuf + pakLen, 2, chunk, pakAF);
+                        if (gotSpl <= 0) {
+                            pakPlaying = false;
+                            pakFileLeft = 0;
+                            fclose(pakAF); pakAF = nil; pakOpenCd = 200;
+                            break;
+                        }
+                        pakLen += gotSpl;
+                        pakFileLeft -= gotSpl;
+                        chunks++;
                     }
                 }
             } else {
@@ -14165,7 +14369,7 @@ static void audioWorkerMain(void *arg) {
                     }
                 }
                 bool ambLoad = pakAF && pakTrackCountW > 0 &&
-                    (!pakAmbPlaying || pakAmbSender != ambWant || pakAmbPos + 512 >= pakAmbLen);
+                    (!pakAmbPlaying || pakAmbSender != ambWant || (pakAmbFileLeft <= 0 && pakAmbPos >= pakAmbLen));
                 if (ambLoad) {
                     int found = -1;
                     for (int ti = 0; ti < pakTrackCountW; ti++)
@@ -14173,30 +14377,71 @@ static void audioWorkerMain(void *arg) {
                     if (found >= 0 && pakDirSamples[found] > 0 &&
                         pakDirSamples[found] <= 1323000u &&
                         fseek(pakAF, (long)pakDirOff[found], SEEK_SET) == 0) {
-                        size_t wantBytes = (size_t)pakDirSamples[found] * 2;
-                        size_t got = fread(pakAmbBuf, 1, wantBytes, pakAF);
-                        pakAmbLen = (int)(got / 2);
+                        int fillSpl = (int)pakDirSamples[found] < PAK_RING_SPL ? (int)pakDirSamples[found] : PAK_RING_SPL;
+                        pakAmbLen = (int)fread(pakAmbBuf, 2, fillSpl, pakAF);
+                        pakAmbFileLeft = (int)pakDirSamples[found] - pakAmbLen;
                         pakAmbPos = 0;
                         pakAmbSender = ambWant;
                         pakAmbPlaying = pakAmbLen > 0;
-                        printf("pak ambience sender=%d samples=%d\n", ambWant, pakAmbLen);
-                        fflush(stdout);
+                        if (pakAmbPlaying) {
+                            printf("pak ambience sender=%d samples=%d\n", ambWant, (int)pakDirSamples[found]);
+                            fflush(stdout);
+                        } else {
+                            pakAmbFileLeft = 0;
+                            fclose(pakAF); pakAF = nil; pakAmbCd = 200;
+                        }
                     } else {
                         pakAmbPlaying = false;
+                        pakAmbFileLeft = 0;
+                        fclose(pakAF); pakAF = nil; pakAmbCd = 200;
+                    }
+                }
+                if (pakAmbPlaying && pakAmbFileLeft > 0 && pakAF) {
+                    // 350-audio: Ambiente wie Radio streamen (Haeppchen statt Vollzugriff)
+                    int chunks = 0;
+                    while (pakAmbFileLeft > 0 && pakAmbLen - pakAmbPos < 65536 && chunks < 2) {
+                        if (pakAmbLen >= PAK_RING_SPL) {
+                            if (pakAmbPos <= 0) break;
+                            memmove(pakAmbBuf, pakAmbBuf + pakAmbPos, (size_t)(pakAmbLen - pakAmbPos) * 2);
+                            pakAmbLen -= pakAmbPos;
+                            pakAmbPos = 0;
+                        }
+                        int chunk = pakAmbFileLeft < 8192 ? pakAmbFileLeft : 8192;
+                        int room = PAK_RING_SPL - pakAmbLen;
+                        if (chunk > room) chunk = room;
+                        if (chunk <= 0) break;
+                        int gotSpl = (int)fread(pakAmbBuf + pakAmbLen, 2, chunk, pakAF);
+                        if (gotSpl <= 0) {
+                            pakAmbPlaying = false;
+                            pakAmbFileLeft = 0;
+                            fclose(pakAF); pakAF = nil; pakAmbCd = 200;
+                            break;
+                        }
+                        pakAmbLen += gotSpl;
+                        pakAmbFileLeft -= gotSpl;
+                        chunks++;
                     }
                 }
             }
         }
-        const int bgGain = ((voiceMode != 0) ? 72 : 165) * optVolMusic / 100;
+        int bgGainTgt = ((voiceMode != 0) ? 72 : 165) * optVolMusic / 100;
+        if (bgGainTgt > bgGainCur + 10) bgGainCur += 10; // 350-audio: Rampe statt Sprung (max. 10/Block)
+        else if (bgGainTgt < bgGainCur - 10) bgGainCur -= 10;
+        else bgGainCur = bgGainTgt;
+        const int bgGain = bgGainCur;
         const bool engOn = drivingBulli && sfxCacheLen[SFX_ENGINE] > 0;
         const int engLen = sfxCacheLen[SFX_ENGINE];
+        int engGainTgt = engOn ? optVolSfx : 0; // 350-audio: Ziel 100 statt 140 (Headroom), Fade max. 8/Block
+        if (engGainTgt > engGainCur + 8) engGainCur += 8;
+        else if (engGainTgt < engGainCur - 8) engGainCur -= 8;
+        else engGainCur = engGainTgt;
         const short *bgPtr = bgMusicCache[bgStep & 15];
         const short *engPtr = sfxCache[SFX_ENGINE];
         const unsigned char *vpBase = (voiceMode == 2) ? (kVoicePcm + voiceOff) : NULL;
 
         for (int i = 0; i < 512; i++) {
             int acc;
-            if (pakPlaying) {
+            if (pakPlaying && pakPos < pakLen) { // 350-audio: leeres Streaming-Fenster -> BG-Fallback
                 acc = ((int)pakAudioBuf[pakPos++] * bgGain) >> 8;
             } else {
                 acc = ((int)bgPtr[bgPos] * bgGain) >> 8;
@@ -14206,15 +14451,15 @@ static void audioWorkerMain(void *arg) {
                     bgPtr = bgMusicCache[bgStep];
                 }
             }
-            if (pakAmbPlaying && ambGain > 0) {
+            if (pakAmbPlaying && ambGain > 0 && pakAmbPos < pakAmbLen) { // 350-audio: s.o.
                 acc += ((int)pakAmbBuf[pakAmbPos++] * ambGain) >> 8; // R16 Ambiente
             }
-            if (engOn) {
-                acc += ((int)engPtr[engPos] * (140 * optVolSfx / 100)) >> 8;
+            if (engGainCur > 0) { // 350-audio: Fade statt Hart-Gate
+                acc += ((int)engPtr[engPos] * engGainCur) >> 8;
                 if (++engPos >= engLen) engPos = 0;
             }
             if (voiceMode == 1) {
-                if (voicePos < voiceLen) { int tp = voicePos * 2; acc += (int)(short)(kTelefonPcm[tp] | (kTelefonPcm[tp + 1] << 8)); voicePos++; } // telefon16le decode: kTelefonPcm ist 16-Bit-LE-PCM, keine Bytes
+                if (voicePos < voiceLen) { int tp = voicePos * 2; acc += (((int)(short)(kTelefonPcm[tp] | (kTelefonPcm[tp + 1] << 8))) * 200) >> 8; voicePos++; } // telefon16le decode; 350-audio: Headroom x200/256
                 else if (pendCount > 0) {
                     voiceMode = pendModes[pendTail]; voicePos = 0;
                     voiceLen = pendLens[pendTail]; voiceOff = pendOffs[pendTail];
@@ -14223,7 +14468,7 @@ static void audioWorkerMain(void *arg) {
                     if (voiceMode == 1) audioSpeechSent++; else audioVoiceSent++;
                 } else voiceMode = 0;
             } else if (voiceMode == 2) {
-                if (voicePos < voiceLen) acc += ((int)vpBase[voicePos++] - 128) << 8;
+                if (voicePos < voiceLen) acc += ((int)vpBase[voicePos++] - 128) * 200; // 350-audio: = ((b-128)<<8) * 200/256
                 else if (pendCount > 0) {
                     voiceMode = pendModes[pendTail]; voicePos = 0;
                     voiceLen = pendLens[pendTail]; voiceOff = pendOffs[pendTail];
@@ -14234,11 +14479,14 @@ static void audioWorkerMain(void *arg) {
             }
             for (int c = 0; c < 6; c++) {
                 if (sfxCh[c].pcm && sfxCh[c].pos < sfxCh[c].len) {
-                    acc += ((int)sfxCh[c].pcm[sfxCh[c].pos++] * optVolSfx) / 100;
+                    acc += ((int)sfxCh[c].pcm[sfxCh[c].pos++] * optVolSfx * 72) / 10000; // 350-audio: SFX-Headroom x0,72
                 }
             }
-            if (acc > 32000) acc = 32000;
-            else if (acc < -32000) acc = -32000;
+            // 350-audio: weiche Begrenzung (Knie 20000, Asymptote 32000) statt Hart-Clipping
+            if (acc > 150000) acc = 150000;
+            else if (acc < -150000) acc = -150000;
+            if (acc > 20000) acc = 20000 + ((acc - 20000) * 12000) / (acc - 20000 + 12000);
+            else if (acc < -20000) acc = -(20000 + ((-acc - 20000) * 12000) / (-acc - 20000 + 12000));
             audioMixBuf[i] = (short)acc;
         }
 
@@ -15424,10 +15672,10 @@ static void parkStolenAtBulli() {
 }
 static void initTrafficWalkers() {
     static const struct { float x, y, maxSpeed; int dir, r, g, b; } carDef[4] = {
-        {-20.0f, -31.15f, 7.2f, -1, 185, 62, 52},   // Nordspur westwaerts
-        {18.0f, -31.15f, 6.4f, -1, 62, 95, 185},
-        {-14.0f, -32.85f, 6.8f, 1, 224, 198, 64},   // Suedspur ostwaerts
-        {24.0f, -32.85f, 7.6f, 1, 82, 165, 92},
+        {-20.0f, -31.15f, 5.6f, -1, 185, 62, 52},   // Nordspur westwaerts (351-tempo: 20,2 km/h, vorher 7,2 m/s)
+        {18.0f, -31.15f, 5.0f, -1, 62, 95, 185}, // 351-tempo: 18,0 km/h (vorher 6,4 m/s)
+        {-14.0f, -32.85f, 5.3f, 1, 224, 198, 64},   // Suedspur ostwaerts (351-tempo: 19,1 km/h, vorher 6,8 m/s)
+        {24.0f, -32.85f, 5.8f, 1, 82, 165, 92}, // 351-tempo: 20,9 km/h (vorher 7,6 m/s)
     };
     float cen0[3] = {0, -10, -5};
     float ax0[3] = {1, 0, 0}, ax1[3] = {0, 1, 0}, ax2[3] = {0, 0, 1};
@@ -15558,7 +15806,7 @@ static void updateTrafficWalkers(float dt, float elapsed) {
         float target = blocked ? 0.0f : c->maxSpeed;
         if (policePursuit) {
             c->dir = playerX >= c->x ? 1 : -1;
-            target = 9.5f;
+            target = 7.5f; // 351-tempo: Polizei-Verfolgung 27 km/h (vorher 9,5 m/s = 34,2 km/h)
             float wantY = clampf(playerY, -34.6f, -29.4f);
             c->y += (wantY - c->y) * fminf(1.0f, dt * 1.5f);
             if (c->honkCd <= 0.0f) {
@@ -15577,11 +15825,11 @@ static void updateTrafficWalkers(float dt, float elapsed) {
             if (gap > 0.0f && gap < 5.0f)
                 target = fminf(target, o->speed);
         }
-        if (target > c->speed) c->speed += 7.0f * dt;
-        else c->speed -= 16.0f * dt;
+        if (target > c->speed) c->speed += 2.8f * dt; // 351-tempo: vorher 7,0 m/s^2
+        else c->speed -= 6.5f * dt; // 351-tempo: vorher 16,0 m/s^2 (Wandbremsung)
         if (c->speed < 0.0f) c->speed = 0.0f;
         if (c->speed > c->maxSpeed && !policePursuit) c->speed = c->maxSpeed;
-        if (c->speed > 10.5f) c->speed = 10.5f;
+        if (c->speed > 8.0f) c->speed = 8.0f; // 351-tempo: harte Kappe 28,8 statt 37,8 km/h
         if (blocked && c->speed < 0.8f && c->honkCd <= 0.0f) {
             c->honkCd = 5.0f;
             sfxPlay(8); // Zweiton-Hupe
@@ -15816,22 +16064,23 @@ static void updateBulliDriving(float dt, uint32 buttons, uint32 pressed, float e
     // Fahren: Gas/Bremse, Lenken (sanft), Tankverbrauch.
     bool gas = ((buttons & (uint32)sk::PADR2) != 0) || ((buttons & (uint32)sk::PADCROSS) != 0);
     bool brake = ((buttons & (uint32)sk::PADL2) != 0) || ((buttons & (uint32)sk::PADSQUARE) != 0);
-    if (gas && bulliTank > 0.0f) bulliSpeed += 7.0f * kBulliMotorAccel[clampBulliLv(bulliMotorLv)] * dt;
+    if (gas && bulliTank > 0.0f) bulliSpeed += 4.2f * kBulliMotorAccel[clampBulliLv(bulliMotorLv)] * dt; // 351-tempo: vorher 7,0
     else if (brake) {
-        if (bulliSpeed > 0.2f) bulliSpeed -= 13.0f * dt;
-        else bulliSpeed -= 6.0f * dt;
+        if (bulliSpeed > 0.2f) bulliSpeed -= 8.5f * dt; // 351-tempo: vorher 13,0
+        else bulliSpeed -= 5.0f * dt; // 351-tempo: vorher 6,0
     } else if (bulliSpeed > 0.0f) {
-        bulliSpeed -= 2.5f * dt;
+        bulliSpeed -= 1.8f * dt; // 351-tempo: Rollen vorher 2,5
         if (bulliSpeed < 0.0f) bulliSpeed = 0.0f;
     } else if (bulliSpeed < 0.0f) {
-        bulliSpeed += 2.5f * dt;
+        bulliSpeed += 1.8f * dt; // 351-tempo: Rollen rueckwaerts vorher 2,5
         if (bulliSpeed > 0.0f) bulliSpeed = 0.0f;
     }
-    bulliSpeed = clampf(bulliSpeed, -5.0f, bulliTopSpeed()); // ruhigeres Fahrtempo + Motor-Umbau
+    bulliSpeed = clampf(bulliSpeed, -ahKmhToMps(12.0f), bulliTopSpeed()); // 351-tempo: Rueckwaerts 12 statt 18 km/h // ruhigeres Fahrtempo + Motor-Umbau
     float steerIn = clampf(sk::pad.leftx, -1.0f, 1.0f);
     bulliSteer += (steerIn - bulliSteer) * fminf(1.0f, dt * 7.0f);
     float sf = fabsf(bulliSpeed);
-    float turn = 1.5f * clampf(sf / 5.0f, 0.0f, 1.0f) * (bulliSpeed >= 0.0f ? 1.0f : -1.0f);
+    float turnRate = 1.5f * clampf(sf / 5.0f, 0.0f, 1.0f) / (1.0f + sf * 0.06f); // 351-tempo: Lenkrate bei Tempo gedeckelt (vorher fest 1,5 rad/s)
+    float turn = turnRate * (bulliSpeed >= 0.0f ? 1.0f : -1.0f);
     bulliYaw = wrapYaw(bulliYaw - bulliSteer * turn * dt);
     bulliX += cosf(bulliYaw) * bulliSpeed * dt;
     bulliY += sinf(bulliYaw) * bulliSpeed * dt;
@@ -15882,7 +16131,7 @@ static void updateBulliDriving(float dt, uint32 buttons, uint32 pressed, float e
     if (elapsed - bulliLogAt >= 2.0f && sf > 0.5f) {
         bulliLogAt = elapsed;
         printf("bulli drive kmh=%.0f tank=%.0f cargo=%d x=%.1f y=%.1f\n",
-               sf * 3.6f, bulliTank, bulliCargo, bulliX, bulliY);
+               ahMpsToKmh(sf), bulliTank, bulliCargo, bulliX, bulliY); // 351-tempo
         fflush(stdout);
     }
 }
@@ -16055,7 +16304,7 @@ static void ahpTrFrameHook(float dt) { // GTA-ACTIVE-HUD-PHOTO HOOK: 10 Live-Tri
     if (dayNumber >= 1) trUnlock(TR_ERSTER_TAG, &sfxOut);
     if (sfxOut == 1) sfxPlay(7); // GTA-ACTIVE-HUD-PHOTO HOOK: Erfolgs-Fanfare wie beim Upgrade
     sfxOut = 0;
-    if (drivingBulli && bulliSpeed * 3.6f >= 80.0f) trUnlock(TR_B68_SCHNELLFAHRER, &sfxOut);
+    if (drivingBulli && ahMpsToKmh(bulliSpeed) >= 50.0f) trUnlock(TR_B68_SCHNELLFAHRER, &sfxOut); // 351-tempo: Trophaee ans neue Tempo (vorher 80, unerreichbar; Stufe 3 faehrt 53 km/h)
     if (sfxOut == 1) sfxPlay(7); // GTA-ACTIVE-HUD-PHOTO HOOK
     if (!checkpointInside && !playerInHall()) { // GTA-ACTIVE-HUD-PHOTO HOOK: Aussenzonen draussen zaehlen
         if (trRecordZone(ahpZoneAt(px, py)) == 1) sfxPlay(7); // GTA-ACTIVE-HUD-PHOTO HOOK
@@ -18965,23 +19214,23 @@ static int numCpuTris = 0;
 static int droppedCpuTris = 0; // Dreiecke, die der Puffer je Bild fallen liess
 static float viewEye[3], viewFwd[3], viewRight[3], viewUp[3];
 static const float kNearZ = 0.12f;
-// Fernsicht 150 m (Weltkanten bei ~112 m sind voll im Bild): Die alte
-// 84-m-Kappe liess Haeuser waehrend der Fahrt hart auftauchen und
-// verschwinden (Flackern/Fragmentieren an der Sichtgrenze).
-static const float kFarZ = 150.0f;
+// Fernsicht 246 m (353-sicht, hinter kCullZ 224 m): Die alte 150-m-Kappe
+// liess Haeuser waehrend der Fahrt hart auftauchen und verschwinden
+// (Flackern/Fragmentieren an der Sichtgrenze).
+static const float kFarZ = 246.0f;
 static const float kFocal = 415.0f;
-// Atmosphaerischer Nebel: Start 46 m, volle Decke (100 % Horizont)
-// bei 132 m, damit Objekte an der Fernkante unsichtbar auslaufen
-// statt als silhouettenhafte Fragmente wegzuspringen; je Ecke
-// gerechnet (GS interpoliert). Die harte Sichtgrenze liegt mit
-// 142 m erst hinter der Vollnebelzone: was verschwindet, ist schon
-// voll in der Horizontfarbe. Frueher blieb bei 134 m ein
-// 12-%-Restbild stehen und sprang an der 150-m-Grenze weg.
-static const float kFogStart = 46.0f;
-static const float kFogSpan = 86.0f; // 46 m -> 132 m
+// Atmosphaerischer Nebel (353-sicht): Start 78 m, volle Decke (100 %
+// Horizont) bei 210 m, damit Objekte an der Fernkante unsichtbar
+// auslaufen statt als silhouettenhafte Fragmente wegzuspringen; je
+// Ecke gerechnet (GS interpoliert). Die harte Sichtgrenze liegt mit
+// 224 m erst hinter der Vollnebelzone: was verschwindet, ist schon
+// voll in der Horizontfarbe. Alt (46->132 m Vollnebel, Cull 142 m)
+// war die Welt ab ~60 m schon sichtbar grau; bei 92 m 53 % Nebel.
+static const float kFogStart = 78.0f;
+static const float kFogSpan = 132.0f; // 78 m -> 210 m
 static const float kFogMax = 1.0f;
 // Harte Sichtgrenze hinter der Vollnebelzone (siehe oben).
-static const float kCullZ = 142.0f;
+static const float kCullZ = 224.0f;
 // Horizontfarbe: horR/horG/horB oben (Tag-/Nacht-Zyklus je Bild).
 // GS-Z (XYZ2, 32 Bit): PSMZ16 liest die untersten 16 Bit Z[15:0]
 // des Z-Felds (GIF_SET_XYZ legt Z in Bits 32..47 des Paketworts).
@@ -19377,9 +19626,9 @@ static bool cpuBoxVisible(const CpuBox *b) {
     float vz = dx * viewFwd[0] + dy * viewFwd[1] + dz * viewFwd[2];
     if (vz + r < kNearZ) return false;
     float maxD;
-    if (r < 0.75f)      maxD = (s_qualityLevel >= 2) ? 10.0f : (s_boxBudgetTight ? 14.0f : 20.0f);
-    else if (r < 1.65f) maxD = (s_qualityLevel >= 2) ? 18.0f : (s_boxBudgetTight ? 24.0f : 34.0f);
-    else if (r < 3.40f) maxD = (s_qualityLevel >= 2) ? 30.0f : (s_boxBudgetTight ? 42.0f : 54.0f);
+    if (r < 0.75f)      maxD = (s_qualityLevel >= 2) ? 14.0f : (s_boxBudgetTight ? 20.0f : 32.0f); // 353-sicht
+    else if (r < 1.65f) maxD = (s_qualityLevel >= 2) ? 26.0f : (s_boxBudgetTight ? 36.0f : 54.0f); // 353-sicht
+    else if (r < 3.40f) maxD = (s_qualityLevel >= 2) ? 46.0f : (s_boxBudgetTight ? 64.0f : 88.0f); // 353-sicht
     else                maxD = kCullZ; // grosse Boxen: erst hinter Vollnebel ausblenden
     if (vz - r > maxD) return false;
     // Einzelner fabsf-Test je Achse statt 4x planeDist()-Switch
@@ -19635,8 +19884,17 @@ static void emitCpuBox(const CpuBox *b) {
             }
         }
         if (f >= 2 && b->texSide == TEX_WAND && f == 4) {
-            const float w00[2] = {0, 1}, w10[2] = {1, 1};
-            const float w11[2] = {1, 0}, w01[2] = {0, 0};
+            const float w00[2] = {1, 1}, w10[2] = {0, 1};
+            const float w11[2] = {0, 0}, w01[2] = {1, 0};
+            pushTriViewTex(vc[fq[0]], vc[fq[1]], vc[fq[2]], w00, w10, w11,
+                           nv, r, g, bl, b->texSide, b->col.red, b->col.green, b->col.blue);
+            pushTriViewTex(vc[fq[0]], vc[fq[2]], vc[fq[3]], w00, w11, w01,
+                           nv, r, g, bl, b->texSide, b->col.red, b->col.green, b->col.blue);
+            continue;
+        }
+        if (f >= 2 && b->texSide == TEX_WAND && f == 5) { // Suedflaeche: wie f==4 behandelt
+            const float w00[2] = {0, 1}, w10[2] = {0, 0};
+            const float w11[2] = {1, 0}, w01[2] = {1, 1};
             pushTriViewTex(vc[fq[0]], vc[fq[1]], vc[fq[2]], w00, w10, w11,
                            nv, r, g, bl, b->texSide, b->col.red, b->col.green, b->col.blue);
             pushTriViewTex(vc[fq[0]], vc[fq[2]], vc[fq[3]], w00, w11, w01,
@@ -19777,7 +20035,8 @@ static void emitCpuBox(const CpuBox *b) {
 }
 
 // ---- echte 3D-Meshes + automatisches Distanz-LOD (50-FPS-Garantie) ----
-// Nahe Objekte (Haeuser <38 m, Autos <44 m, Figuren <34 m, Baeume <42 m)
+// Nahe Objekte (353-sicht Q0: Haeuser <46 m, Baeume <48 m, Autos <52 m,
+    // Figuren <28 m; Qualitaetsstufen skalieren 0.70/0.45/0.30 wie bisher)
 // werden als volle 3D-Meshes gezeichnet; weit entfernte Hesepe-Haeuser,
 // Baeume und Figuren wechseln nahtlos auf schlanke Architektur-Proxies
 // (12-24 statt 850 Dreiecke -> 35x schneller, null Ruckeln im dichten Dorf!).
@@ -19791,12 +20050,12 @@ static float meshEffMaxDist(const CpuMeshInst *m, float r) {
     int id = m->meshId;
     float cap = m->maxDist;
     if (id == MESH_HOUSE_A || id == MESH_HOUSE_B || id == MESH_HOUSE_A_HD || id == MESH_HOUSE_B_HD || id == MESH_BARN || id == MESH_SILO) return kCullZ;
-    if (id == MESH_TREE_OAK || id == MESH_TREE_PINE || id == MESH_TREE_OAK_HD || id == MESH_TREE_PINE_HD) return 138.0f;
-    if (id == MESH_CAR_SEDAN || id == MESH_CAR_VAN || id == MESH_CAR_POLICE || id == MESH_CAR_HATCH || id == MESH_CAR_SEDAN_HD || id == MESH_CAR_VAN_HD || id == MESH_CAR_POLICE_HD || id == MESH_CAR_HATCH_HD || id == MESH_TRACTOR || id == MESH_TRAILER) return 132.0f;
-    if (id == MESH_CHAR_FULL) return 110.0f;
-    if (id == MESH_STREET_LAMP || id == MESH_STREET_SIGN) return 90.0f;
+    if (id == MESH_TREE_OAK || id == MESH_TREE_PINE || id == MESH_TREE_OAK_HD || id == MESH_TREE_PINE_HD) return 208.0f; // 353-sicht
+    if (id == MESH_CAR_SEDAN || id == MESH_CAR_VAN || id == MESH_CAR_POLICE || id == MESH_CAR_HATCH || id == MESH_CAR_SEDAN_HD || id == MESH_CAR_VAN_HD || id == MESH_CAR_POLICE_HD || id == MESH_CAR_HATCH_HD || id == MESH_TRACTOR || id == MESH_TRAILER) return 198.0f; // 353-sicht
+    if (id == MESH_CHAR_FULL) return 168.0f; // 353-sicht
+    if (id == MESH_STREET_LAMP || id == MESH_STREET_SIGN) return 140.0f; // 353-sicht
     (void)r;
-    return cap < 70.0f ? cap : 70.0f;
+    return cap < 110.0f ? cap : 110.0f; // 353-sicht
 }
 
 static bool cpuMeshVisibleEx(const CpuMeshInst *m, float *outVz, float *outRad) {
@@ -19847,7 +20106,7 @@ static void emitMeshProxyLod(const CpuMeshInst *m) {
         bx.cen[2] = m->z + 2.0f * hz + 0.75f * m->sz;
         bx.hx = hx * 1.04f; bx.hy = hy * 1.04f; bx.hz = 0.75f * m->sz;
         bx.rad = sqrtf(bx.hx*bx.hx + bx.hy*bx.hy + bx.hz*bx.hz);
-        bx.col = (id == MESH_HOUSE_A) ? makeColor(168, 72, 54) : makeColor(82, 88, 98);
+        bx.col = (id == MESH_HOUSE_A) ? makeColor(168, 72, 54) : makeColor(56, 59, 61); // 353-sicht
         bx.colB = bx.col;
         emitCpuBox(&bx);
         return;
@@ -19924,20 +20183,28 @@ static void emitCpuMeshFast(const CpuMeshInst *m, float vz) {
     // das Flackern und Fragmentieren in der Ferne.
     {
         float fullDist = -1.0f;
-        if (id == MESH_HOUSE_A || id == MESH_HOUSE_B || id == MESH_HOUSE_A_HD || id == MESH_HOUSE_B_HD || id == MESH_BARN || id == MESH_SILO) fullDist = 34.0f; // R16
-        else if (id == MESH_TREE_OAK || id == MESH_TREE_PINE || id == MESH_TREE_OAK_HD || id == MESH_TREE_PINE_HD) fullDist = 38.0f;
-        else if (id == MESH_CAR_SEDAN || id == MESH_CAR_VAN || id == MESH_CAR_POLICE || id == MESH_CAR_HATCH || id == MESH_CAR_SEDAN_HD || id == MESH_CAR_VAN_HD || id == MESH_CAR_POLICE_HD || id == MESH_CAR_HATCH_HD || id == MESH_TRACTOR || id == MESH_TRAILER) fullDist = 42.0f;
-        else if (id == MESH_CHAR_FULL) fullDist = 24.0f;
+        if (id == MESH_HOUSE_A || id == MESH_HOUSE_B || id == MESH_HOUSE_A_HD || id == MESH_HOUSE_B_HD || id == MESH_BARN || id == MESH_SILO) fullDist = 46.0f; // R16, 353-sicht: 34 m -> 46 m
+        else if (id == MESH_TREE_OAK || id == MESH_TREE_PINE || id == MESH_TREE_OAK_HD || id == MESH_TREE_PINE_HD) fullDist = 48.0f; // 353-sicht: 38 m -> 48 m
+        else if (id == MESH_CAR_SEDAN || id == MESH_CAR_VAN || id == MESH_CAR_POLICE || id == MESH_CAR_HATCH || id == MESH_CAR_SEDAN_HD || id == MESH_CAR_VAN_HD || id == MESH_CAR_POLICE_HD || id == MESH_CAR_HATCH_HD || id == MESH_TRACTOR || id == MESH_TRAILER) fullDist = 52.0f; // 353-sicht: 42 m -> 52 m
+        else if (id == MESH_CHAR_FULL) fullDist = 28.0f; // 353-sicht: 24 m -> 28 m
         if (fullDist > 0.0f) {
             if (s_qualityLevel == 1) fullDist *= 0.70f;
             else if (s_qualityLevel == 2) fullDist *= 0.45f;
             else if (s_qualityLevel >= 3) fullDist *= 0.30f;
-            float limit = fullDist + (m->lodProxy ? 4.0f : 0.0f);
-            if (vz > limit) { m->lodProxy = 1; emitMeshProxyLod(m); return; }
-            m->lodProxy = 0;
-        } else if (vz > (s_qualityLevel >= 3 ? 8.0f
-                          : (s_qualityLevel == 2 ? 10.0f
-                          : (s_qualityLevel == 1 ? 14.0f : 18.0f)))) {
+            // 353-sicht: echte Hysterese. Eintritt in den Proxy bei
+            // vz > fullDist, Rueckkehr zum Vollmodell erst bei
+            // vz < fullDist-8. Alt war die Rueckkehr-Schwelle
+            // fullDist+4 (hoeher als der Eintritt): konstante Distanz
+            // im 34-38-m-Band wechselte je Bild Voll/Proxy (Flackern).
+            if (m->lodProxy) {
+                if (vz >= fullDist - 8.0f) { emitMeshProxyLod(m); return; }
+                m->lodProxy = 0;
+            } else if (vz > fullDist) {
+                m->lodProxy = 1; emitMeshProxyLod(m); return;
+            }
+        } else if (vz > (s_qualityLevel >= 3 ? 9.0f
+                          : (s_qualityLevel == 2 ? 12.0f
+                          : (s_qualityLevel == 1 ? 16.0f : 22.0f)))) { // 353-sicht
             return; // kleine Props: feste Grenze je Stufe statt Budget-Wippe
         }
     }
@@ -20437,10 +20704,10 @@ static void initCpuGif(void) {
     // Echter 16-Bit-GS-Z-Puffer direkt hinter dem Farbpuffer.
     // VRAM-Plan (4 MiB = 2048 Pages a 2048 B): FB 640x448x32 =
     // 1.146.880 B = 560 Pages (einzel, kein Doppelpuffer), Z16 =
-    // 573.440 B = 280 Pages, 10 CC0-Texturen 128x128x32 = je 32
-    // Pages (320 gesamt), Schilder-Atlas 256x256 = 128 Pages,
+    // 573.440 B = 280 Pages, 11 Texturen 128x128x32 = je 32
+    // Pages (352 gesamt), Schilder-Atlas 256x256 = 128 Pages,
     // Wandbild 1024x256 = 512 Pages, Schrift-Atlas 256x128 = 64
-    // Pages; Summe 1864 Pages = 3.817.472 B < 4 MiB (184 Pages
+    // Pages; Summe 1896 Pages = 3.883.008 B < 4 MiB (152 Pages
     // Reserve). Reihenfolge: FB, Z, dann Texturen.
     zVramAddr = graph_vram_allocate(640, 448, GS_PSM_16, GRAPH_ALIGN_PAGE);
     if (zVramAddr == 0) printf("WARN zbuffer alloc fehlgeschlagen, Z aus\n");
@@ -21808,7 +22075,7 @@ static void drawHud(qword_t **q) {
         const char *pill = nil;
         bool bulliPill = false;
         if (drivingBulli && gameState == GS_PLAY && !pauseOpen && !msgModal) {
-            int kmh = (int)(fabsf(bulliSpeed) * 3.6f + 0.5f);
+            int kmh = (int)(ahMpsToKmh(fabsf(bulliSpeed)) + 0.5f); // 351-tempo: Anzeige via ahMpsToKmh
             snprintf(pbuf, sizeof(pbuf),
                      "Bulli %d km/h . Tank %d%% . Ladung %d/%d . [Dreieck] Aus",
                      kmh, (int)(bulliFuelPercent() + 0.5f), bulliCargo, bulliMaxLoad());

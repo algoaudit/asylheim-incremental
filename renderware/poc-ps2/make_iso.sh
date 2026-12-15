@@ -148,6 +148,11 @@ cat "$STAGE/SYSTEM.CNF"
 # genisoimage -sort: hoeheres Gewicht = weiter vorn auf dem Medium.
 SORTFILE="$TMPROOT/disc-sort.txt"
 {
+    # Reserve sector 257 for the PS2 DVD driver's little-endian path table.
+    if [ -f "$STAGE/HESEPE.PAK" ] && [ "$(stat -c %s "$STAGE/HESEPE.PAK")" -gt 700000000 ]; then
+        dd if=/dev/zero of="$STAGE/DVDPAD.BIN" bs=2048 count=240 status=none
+        echo "./DVDPAD.BIN 110000"
+    fi
     echo "./SLES_999.99 100000"
     echo "./SYSTEM.CNF 90000"
     echo "./SCRIPTS.LUA 80000"
@@ -156,6 +161,43 @@ SORTFILE="$TMPROOT/disc-sort.txt"
 } > "$SORTFILE"
 (cd "$STAGE" && genisoimage -o "$ISO_TMP" -V "EXKREMENTE_IM_ASYLHEIM" -iso-level 1 -sort "$SORTFILE" .)
 
+if [ -f "$STAGE/DVDPAD.BIN" ]; then
+    python3 - "$ISO_TMP" <<'PYDVD'
+import sys
+with open(sys.argv[1], 'r+b') as f:
+    def sector(n):
+        f.seek(n*2048)
+        return f.read(2048)
+    def u32(b, pos):
+        return int.from_bytes(b[pos:pos+4], 'little')
+    pvd = sector(16)
+    if pvd[1:6] != b'CD001' or not 0 < u32(pvd,132) <= 2048:
+        sys.exit('unexpected ISO path table')
+    table = sector(u32(pvd,140))
+    root = u32(pvd,158)
+    if table[:2] != bytes([1,0]) or u32(table,2) != root:
+        sys.exit('invalid root in path table')
+    directory = sector(root)
+    pos = 0
+    while pos < len(directory) and directory[pos]:
+        rec = directory[pos:pos+directory[pos]]
+        if rec[33:33+rec[32]] == b'DVDPAD.BIN;1':
+            start = u32(rec,2)
+            if start <= 257 < start + u32(rec,10)//2048:
+                break
+        pos += len(rec)
+    else:
+        sys.exit('sector 257 not reserved')
+    if sector(257) != bytes(2048):
+        sys.exit('sector 257 occupied')
+    f.seek(257*2048)
+    f.write(table)
+    f.seek(16*2048+140)
+    f.write((257).to_bytes(4,'little'))
+    if sector(257) != table:
+        sys.exit('DVD path table verification failed')
+PYDVD
+fi
 echo "[make_iso] ISO-Inhalt:"
 isoinfo -i "$ISO_TMP" -l
 echo "[make_iso] SYSTEM.CNF auf der Disc:"

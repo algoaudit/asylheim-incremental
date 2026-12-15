@@ -31,6 +31,8 @@ PALETTE_COLORS = 64
 MIX_LEVELS = (0.25, 0.5, 0.75)
 
 FONT_CANDIDATES = [
+    "C:/Windows/Fonts/arialbd.ttf",
+    "C:/Windows/Fonts/segoeuib.ttf",
     "/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf",
     "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
     "/usr/share/fonts/truetype/freefont/FreeSansBold.ttf",
@@ -66,12 +68,15 @@ FLAT_ORDER = [
 # Symbole: "s_badge" (S im Kasten), "p_badge" (P im Kasten),
 # "price" (Preisschild rechts), "star" (Stern links),
 # "droplet" (Tropfen links), "van" (Kastenwagen links).
+# 354: Slots 1/2/4 sind echte Logos (s. apply_354_schilder.py im Patch 354,
+# NACHWEIS.md). Neu-Generierung mit diesem Skript ueberschreibt sie mit
+# Schrifttext - danach apply_354_schilder.py erneut laufen lassen.
 LAYOUT16 = [
     ("SIGN_ASYLHEIM_HESEPE", ("ASYLHEIM HESEPE",), "navy", "white", None, None),
-    ("SIGN_SPARKASSE", ("SPARKASSE",), "red", "white", None, "s_badge"),
-    ("SIGN_BAUMARKT", ("BAUMARKT",), "orange", "charcoal", None, None),
+    ("SIGN_SPARKASSE", ("KREISSPARKASSE", "BERSENBRÜCK"), "red", "white", None, "s_badge"),
+    ("SIGN_BAUMARKT", ("THOMAS PHILIPPS",), "red", "white", None, None),
     ("SIGN_MARKT", ("MARKT",), "green", "white", None, None),
-    ("SIGN_TANKSTELLE", ("TANKSTELLE",), "yellow", "blue", None, "price"),
+    ("SIGN_TANKSTELLE", ("LEX", "TANKSTELLE"), "yellow", "blue", None, "droplet"),
     ("SIGN_SYNAGOGE", ("SYNAGOGE",), "cream", "navy", None, "star"),
     ("SIGN_ANMELDUNG", ("ANMELDUNG",), "navy", "gold", None, None),
     ("SIGN_KUECHE", ("KUECHE",), "cream", "brown", None, None),

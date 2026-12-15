@@ -71,10 +71,10 @@ static int lwZoneForPortal(int portalInterior) {
 #define LW_ROAD_RAMPE 3
 
 static float lwRoadSpeedMps(int roadKind) {
-    if (roadKind == LW_ROAD_B68) return 70.0f / 3.6f;
-    if (roadKind == LW_ROAD_B218) return 65.0f / 3.6f;
-    if (roadKind == LW_ROAD_RAMPE) return 30.0f / 3.6f;
-    return 35.0f / 3.6f; // Dorf
+    if (roadKind == LW_ROAD_B68) return 60.0f / 3.6f; // 351-tempo: vorher 70 km/h
+    if (roadKind == LW_ROAD_B218) return 55.0f / 3.6f; // 351-tempo: vorher 65 km/h
+    if (roadKind == LW_ROAD_RAMPE) return 20.0f / 3.6f; // 351-tempo: vorher 30 km/h
+    return 30.0f / 3.6f; // Dorf (351-tempo: vorher 35 km/h)
 }
 
 // Ereignisarten fuer den optionalen Host-Callback (Log/Sound).
@@ -663,7 +663,7 @@ static void lwTickVehicle(LwState *st, const LwInput *in, int slot) {
     dy = nd->y - v->y;
     dist = sqrtf(dx * dx + dy * dy);
     v->yaw = lwAngleStep(v->yaw, atan2f(dy, dx),
-                         (0.5f + v->speed * 0.12f) * in->dt * 3.0f);
+                         (0.5f + v->speed * 0.07f) * in->dt * 3.0f); // 351-tempo: Lenkrate ruhiger (vorher 0,12)
     limit = nd->speedLimit > 0.1f ? nd->speedLimit : v->cruise;
     target = v->cruise < limit ? v->cruise : limit;
     // Tageszeit: Berufsverkehr etwas dichter/schneller begrenzt,
@@ -687,7 +687,7 @@ static void lwTickVehicle(LwState *st, const LwInput *in, int slot) {
             if (target > 2.5f) target = 2.5f;
         }
     }
-    v->speed = lwApproachSpeed(v->speed, target, in->dt, 3.5f, 7.0f);
+    v->speed = lwApproachSpeed(v->speed, target, in->dt, 2.6f, 6.0f); // 351-tempo: vorher 3,5/7,0
     v->x += cosf(v->yaw) * v->speed * in->dt;
     v->y += sinf(v->yaw) * v->speed * in->dt;
     if (dist < 1.5f) {
@@ -720,7 +720,7 @@ static int lwBusInit(LwState *st, int startNode) {
                  st->nodes[nd->next].x - nd->x)
         : 0.0f;
     b->speed = 5.0f;
-    b->cruise = 8.5f;
+    b->cruise = 7.5f; // 351-tempo: Bus 27,0 statt 30,6 km/h
     b->halfLen = 5.2f;
     b->nodeIdx = nd->next;
     b->mode = LW_BUS_DRIVE;
@@ -781,7 +781,7 @@ static void lwTickBus(LwState *st, const LwInput *in) {
     dy = nd->y - b->y;
     dist = sqrtf(dx * dx + dy * dy);
     b->yaw = lwAngleStep(b->yaw, atan2f(dy, dx),
-                         (0.5f + b->speed * 0.10f) * in->dt * 3.0f);
+                         (0.5f + b->speed * 0.06f) * in->dt * 3.0f); // 351-tempo: Bus-Lenkrate ruhiger (vorher 0,10)
     // Halt naehert sich weich: Zieltempo aus dem Restweg.
     if (nd->isStop) {
         b->stopX = nd->x;
@@ -811,7 +811,7 @@ static void lwTickBus(LwState *st, const LwInput *in) {
     }
     b->hazard = (b->mode == LW_BUS_APPROACH && dist < 7.0f) ? 1 : 0;
     {
-        float decel = b->blocked ? 8.0f : 4.5f;
+        float decel = b->blocked ? 6.5f : 4.0f; // 351-tempo: vorher 8,0/4,5
         b->speed = lwApproachSpeed(b->speed, target, in->dt,
                                    2.2f, decel);
     }
@@ -885,7 +885,7 @@ static void lwTrainInit(LwState *st) {
     t->y = t->trackY;
     t->yaw = 0.0f;
     t->speed = 0.0f;
-    t->cruise = 14.0f;
+    t->cruise = 12.0f; // 351-tempo: Zug 43,2 statt 50,4 km/h
     t->mode = LW_TRAIN_WAIT;
     t->waitT = 0.0f;
     t->waitTotal = 6.0f;
@@ -1105,8 +1105,8 @@ static void lwInitDefaultWorld(LwState *st) {
     lwDefaultZones(st);
     lwDefaultNodes(st);
     // Dorf-Runde: zwei generische Fahrzeuge (Slots 0/1), Schleife.
-    lwVehicleSpawn(st, 0, 0, 7.0f, 1);
-    lwVehicleSpawn(st, 1, 3, 6.2f, 1);
+    lwVehicleSpawn(st, 0, 0, 6.4f, 1); // 351-tempo: vorher 7,0 m/s (25,2 km/h)
+    lwVehicleSpawn(st, 1, 3, 5.6f, 1); // 351-tempo: vorher 6,2 m/s (22,3 km/h)
     // Linienbus-Startknoten 6 (erste Busfolge), Zug + Voegel.
     lwBusInit(st, 6);
     lwTrainInit(st);

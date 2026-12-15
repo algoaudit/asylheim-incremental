@@ -523,37 +523,69 @@ def _loft_z(b, rings, sides, color, group, cap_start=True, cap_end=True):
 
 def build_human():
     """Stylized PS2 pedestrian, 1.76 m, facing +Y, feet at z=0.
-    Chunky flat-shaded proportions (GTA-era ped): shaped head with nose
-    and hair cap, jacket torso with shirt front, belt, tapered trouser
-    legs, arms hanging at the sides with mitten hands, shoes toed +Y."""
+
+    Shaped head with a tapered jaw and a hairline that sits lower at
+    the back, a tapered neck seated in a wider jacket collar, a torso
+    whose top ring slopes from the raised back down to the shoulder
+    tips, arms hanging with a slight forward elbow bend, and hands
+    tilted to continue the forearm line, tapered to the fingertips.
+    Primitive counts, sides, colors and overall height are unchanged
+    from the previous build (341-figur)."""
     b = Builder()
+
+    def shaped(z, rx, ry, sides, yoff=0.0):
+        return [list(p) for p in ring_z(0.0, 0.0, z, rx, ry, sides, yoff)]
+
     # head: jaw -> cheek -> cranium -> crown (8-sided, flat shaded)
-    _loft_z(b, [(1.528, 0.072, 0.080, 0.006), (1.630, 0.093, 0.101, -0.002),
-                (1.735, 0.058, 0.066, -0.008)], 8, SKIN, "head")
+    rr = []
+    for (z, rx, ry, yoff) in [(1.524, 0.069, 0.078, 0.004), (1.628, 0.092, 0.100, -0.002),
+                              (1.735, 0.062, 0.070, -0.006)]:
+        ring = shaped(z, rx, ry, 8, yoff)
+        if z < 1.60:  # jaw: front/back pulled in, side points slightly down
+            for p in ring:
+                p[1] = yoff + (p[1] - yoff) * 0.90
+            ring[0][2] -= 0.006; ring[4][2] -= 0.006
+        else:
+            for p in ring:
+                p[1] += (z - 1.628) * 0.05  # crown leans a touch forward
+        rr.append([tuple(p) for p in ring])
+    b.loft(rr, SKIN, "head")
     # hair shell: lower at the back, raised hairline in front
     def hair_col(seg, j, cen):
         return HAIR_C
     rr = []
-    for (z, rx, ry, yoff) in [(1.648, 0.099, 0.107, -0.004), (1.742, 0.068, 0.076, -0.008)]:
-        ring = ring_z(0.0, 0.0, z, rx, ry, 6, yoff)
-        rr.append(ring)
+    for (z, rx, ry, yoff) in [(1.650, 0.098, 0.106, -0.006), (1.742, 0.070, 0.078, -0.010)]:
+        ring = shaped(z, rx, ry, 6, yoff)
+        if z < 1.70:  # 6-sided ring: i=4,5 back, i=1,2 front
+            ring[4][2] -= 0.012; ring[5][2] -= 0.012
+            ring[1][2] += 0.006; ring[2][2] += 0.006
+        rr.append([tuple(p) for p in ring])
     b.loft(rr, hair_col, "hair", cap_start=False, cap_end=True)
     # nose: small tilted wedge on the face front (+Y)
     ang = math.radians(-18.0)
     rot = np.array([[1, 0, 0], [0, math.cos(ang), -math.sin(ang)],
                     [0, math.sin(ang), math.cos(ang)]])
     b.box((0.0, 0.098, 1.608), (0.030, 0.034, 0.052), SKIN, "head", rot=rot)
-    # neck + collar
-    b.tube([((0.0, 0.000, 1.452), 0.052, 0.058), ((0.0, 0.002, 1.552), 0.054, 0.060)],
-           6, SKIN, "neck")
-    _loft_z(b, [(1.452, 0.110, 0.098, 0.008), (1.505, 0.088, 0.082, 0.004)],
+    # neck + collar: tapered neck seated in a wider collar
+    b.tube([((0.0, 0.001, 1.445), 0.057, 0.063),
+            ((0.0, 0.005, 1.550), 0.051, 0.057)], 6, SKIN, "neck")
+    _loft_z(b, [(1.442, 0.116, 0.101, 0.009), (1.502, 0.095, 0.086, 0.005)],
             6, JACKET_D, "collar")
-    # torso: jacket hem -> chest -> shoulders (8-sided loft)
+    # torso: jacket hem -> chest -> shoulders (8-sided loft); the top
+    # ring slopes from the raised back down to the shoulder tips
     def torso_col(seg, j, cen):
         return JACKET_D if seg == 0 else JACKET
-    _loft_z(b, [(0.930, 0.150, 0.107, 0.000), (1.200, 0.158, 0.110, 0.002),
-                (1.400, 0.187, 0.121, 0.000), (1.495, 0.145, 0.099, -0.002)],
-            8, torso_col, "torso")
+    rr = []
+    for (z, rx, ry, yoff) in [(0.930, 0.150, 0.107, 0.000), (1.200, 0.160, 0.112, 0.002),
+                              (1.400, 0.188, 0.122, 0.000), (1.495, 0.166, 0.105, -0.004)]:
+        ring = shaped(z, rx, ry, 8, yoff)
+        if z > 1.49:  # shoulder line: tips drop, back rises toward the neck
+            ring[0][2] -= 0.020; ring[4][2] -= 0.020
+            ring[6][2] += 0.007; ring[2][2] += 0.003
+        elif z > 1.39:  # deltoid rounding on the shoulder ring
+            ring[0][2] -= 0.008; ring[4][2] -= 0.008
+        rr.append([tuple(p) for p in ring])
+    b.loft(rr, torso_col, "torso")
     # shirt front panel in the jacket opening
     rows = [(1.360, 0.046, 0.123), (1.240, 0.040, 0.118), (1.185, 0.032, 0.115)]
     prev = None
@@ -567,13 +599,24 @@ def build_human():
             6, BELT_C, "belt")
     _loft_z(b, [(0.855, 0.140, 0.102, 0.0), (0.950, 0.154, 0.111, 0.0)],
             6, TROUSERS, "pelvis")
-    # arms hanging at the sides: upper arm, forearm, mitten hand
+    # arms: sleeve tubes with a slight forward elbow bend; hands tilted
+    # to continue the forearm line, tapered toward the fingertips
     for s, sname in ((-1, "left"), (1, "right")):
-        b.tube([((s * 0.188, 0.000, 1.428), 0.055, 0.051),
-                ((s * 0.238, 0.012, 1.205), 0.046, 0.043)], 6, JACKET, f"arm-{sname}")
-        b.tube([((s * 0.236, 0.011, 1.250), 0.044, 0.040),
-                ((s * 0.256, 0.028, 0.875), 0.035, 0.031)], 6, JACKET, f"arm-{sname}")
-        b.box((s * 0.258, 0.032, 0.795), (0.054, 0.032, 0.150), SKIN, f"hand-{sname}")
+        fwd = 0.004 if s > 0 else 0.0  # subtle right-hand lead
+        b.tube([((s * 0.190, -0.002, 1.428), 0.056, 0.052),
+                ((s * 0.242, 0.020, 1.208), 0.045, 0.042)], 6, JACKET, f"arm-{sname}")
+        b.tube([((s * 0.242, 0.020, 1.228), 0.044, 0.041),
+                ((s * 0.254, 0.052 + fwd, 0.882), 0.034, 0.030)], 6, JACKET, f"arm-{sname}")
+        tilt = math.radians(13.0)
+        rot = np.array([[1, 0, 0], [0, math.cos(tilt), -math.sin(tilt)],
+                        [0, math.sin(tilt), math.cos(tilt)]])
+        center = (s * 0.2555, 0.058 + fwd, 0.802)
+        corners = b.box(center, (0.050, 0.030, 0.140), SKIN, f"hand-{sname}", rot=rot)
+        tip = np.array([b.verts[i] for i in corners[:4]])
+        c0 = tip.mean(axis=0)
+        for ci in corners[:4]:  # taper the fingertip ring (first 4 corners)
+            p = c0 + (np.array(b.verts[ci]) - c0) * 0.68
+            b.verts[ci] = tuple(p)
     # legs: tapered trouser tubes hip -> knee -> ankle, then shoes
     for s, sname in ((-1, "left"), (1, "right")):
         b.tube([((s * 0.094, 0.000, 0.985), 0.082, 0.086),
