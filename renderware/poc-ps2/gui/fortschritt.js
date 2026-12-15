@@ -894,14 +894,135 @@ window.HS10_ENTDECKUNG_EUR = HS10_ENTDECKUNG_EUR;
 window.HS10_ENTDECKUNG_KOMPLETT_EUR = HS10_ENTDECKUNG_KOMPLETT_EUR;
 window.HS10_ENTDECKUNG_GESAMT_EUR = HS10_ENTDECKUNG_GESAMT_EUR;
 
-// ---------------- Studio v10: PS2-Engine-Module & Grafik-Stand ----------------
+// ---------------- Studio v11: Bus-Haeuschen, Leitplanken, Bahnuebergang/Uhr ----------------
+// Kanonische Tabellen (Fachwerte wie Studio v9/v10): Die 6 Bus-Haeuschen
+// stehen an den 1:1-Haltestellen aus gta_hesepe_1to1_pois.h (Glasdach mit
+// H-Schild), die B68-Leitplanken an der Bruecke B68/B218, die Leitpfosten-
+// Reihe entlang Im Rehhagen und 6 Kurven-Tafeln an der B68-Kurve, dazu der
+// RB18-Bahnuebergang Bahnhofstrasse und die St.-Martin-Kirchturm-Uhr.
+const HS11_BUSHAEUSCHEN = [
+  {id: "haeuschen-lab", name: "HESEPE LAB", x: 8, y: -18},
+  {id: "haeuschen-rehhagen", name: "IM REHHAGEN", x: -203, y: 55},
+  {id: "haeuschen-sonderposten", name: "B68 SONDERPOSTEN", x: 1020, y: 260},
+  {id: "haeuschen-b68-b218", name: "B68/B218 ANSCHLUSS", x: 765, y: -495},
+  {id: "haeuschen-kirche", name: "HESEPE KIRCHE", x: 1044, y: -175},
+  {id: "haeuschen-bahnhof", name: "BAHNHOF HESEPE", x: 1252, y: -735},
+];
+const HS11_LEITPLANKEN = [
+  {id: "leitplanke-b68-bruecke-nord", name: "B68-Bruecke Leitplanke Nord",
+   art: "leitplanke", punkte: [[690, -462], [765, -482], [845, -502]]},
+  {id: "leitplanke-b68-bruecke-sued", name: "B68-Bruecke Leitplanke Sued",
+   art: "leitplanke", punkte: [[690, -528], [765, -508], [845, -488]]},
+  {id: "leitpfosten-rehhagen", name: "Im Rehhagen Leitpfosten-Reihe",
+   art: "leitpfosten", punkte: [[40, -48], [280, 30], [520, 104], [760, 164]]},
+];
+const HS11_KURVEN_TAFELN = [
+  {id: "kurventafel-1", name: "Kurven-Tafel 1 (B68)", x: 700, y: -540},
+  {id: "kurventafel-2", name: "Kurven-Tafel 2 (B68)", x: 760, y: -600},
+  {id: "kurventafel-3", name: "Kurven-Tafel 3 (B68)", x: 820, y: -660},
+  {id: "kurventafel-4", name: "Kurven-Tafel 4 (B68)", x: 880, y: -720},
+  {id: "kurventafel-5", name: "Kurventafel 5 (B68)", x: 940, y: -780},
+  {id: "kurventafel-6", name: "Kurven-Tafel 6 (B68)", x: 1000, y: -840},
+];
+const HS11_BAHNUEBERGANG = {id: "rb18-bahnhofstrasse",
+  name: "RB18-Bahnuebergang Bahnhofstrasse", x: 1115, y: -610, linie: "RB18"};
+const HS11_KIRCHTURMUHR = {id: "st-martin-kirchturm-uhr",
+  name: "St. Martin Kirchturm-Uhr", x: 1044, y: -175};
+window.HS11_BUSHAEUSCHEN = HS11_BUSHAEUSCHEN;
+window.HS11_LEITPLANKEN = HS11_LEITPLANKEN;
+window.HS11_KURVEN_TAFELN = HS11_KURVEN_TAFELN;
+window.HS11_BAHNUEBERGANG = HS11_BAHNUEBERGANG;
+window.HS11_KIRCHTURMUHR = HS11_KIRCHTURMUHR;
+
+
+// ---------------- Studio v12: Dorfleben & Höfe, Sport/Feuerwehr/Park ----------------
+// Kanonische Tabellen: Klinker-Scheunen/Silos und Strohballen-Felder (Pfeiler 20),
+// Stichkanal-Anleger mit Bahnhof-Signalen und Dorf-Biergarten (Pfeiler 22) sowie
+// Bolzplatz mit Flutlicht und Feuerwehr Hesepe (Pfeiler 23) und Spielplatz,
+// Pavillon mit 4 Litfaßsäulen (Pfeiler 24). "boxen" = statisches Box-Budget je
+// Eintrag für die Budget-Zeile der Karte.
+const HS12_DORFLEBEN = [
+  {id: "scheune-nord", name: "Scheune Nord (Klinker)", typ: "scheune",
+   x: 285, y: 320, boxen: 7,
+   beschreibung: "Rote Klinker-Scheune mit dunklem Holztor im Norden"},
+  {id: "silo-nord", name: "Silo Nord", typ: "silo",
+   x: 310, y: 320, boxen: 5,
+   beschreibung: "Getreidesilo mit Kegeldach-Krone östlich der Scheune Nord"},
+  {id: "scheune-sued", name: "Scheune Süd (Klinker)", typ: "scheune",
+   x: 327, y: -230, boxen: 7,
+   beschreibung: "Rote Klinker-Scheune beim Süd-Feld"},
+  {id: "silo-sued", name: "Silo Süd", typ: "silo",
+   x: 352, y: -230, boxen: 5,
+   beschreibung: "Getreidesilo mit Kegeldach-Krone östlich der Scheune Süd"},
+  {id: "strohballen-1", name: "Strohballen-Feld Nord", typ: "strohballen",
+   x: -140, y: 260, boxen: 3,
+   beschreibung: "Warmgoldene Strohballen auf dem Nordfeld"},
+  {id: "strohballen-2", name: "Strohballen-Feld West", typ: "strohballen",
+   x: -180, y: -320, boxen: 3,
+   beschreibung: "Warmgoldene Strohballen auf dem Westfeld"},
+  {id: "strohballen-3", name: "Strohballen-Feld Ost", typ: "strohballen",
+   x: 420, y: 120, boxen: 3,
+   beschreibung: "Warmgoldene Strohballen auf dem Ostfeld"},
+  {id: "kanal-anleger", name: "Stichkanal-Anleger Westufer", typ: "anleger",
+   x: 1285, y: -882, boxen: 14,
+   beschreibung: "Holzsteg mit Pollern und Rettungsring am Stichkanal-Westufer"},
+  {id: "bahnhof-signal-1", name: "Bahnhof-Signal Nord", typ: "signal",
+   x: 1146, y: -380, boxen: 5,
+   beschreibung: "Eisenbahnsignal an der RB18 beim Bahnhof Hesepe"},
+  {id: "bahnhof-signal-2", name: "Bahnhof-Signal Süd", typ: "signal",
+   x: 1142, y: -540, boxen: 5,
+   beschreibung: "Eisenbahnsignal an der RB18 beim Bahnhof Hesepe"},
+  {id: "biergarten", name: "Dorf-Biergarten", typ: "biergarten",
+   x: 1035, y: -205, boxen: 14,
+   beschreibung: "Biergarten mit Biertisch-Garnituren, Sonnenschirmen und Lichterketten im Ortskern"},
+];
+const HS12_SPORTPARK = [
+  {id: "bolzplatz", name: "Bolzplatz mit Flutlicht", typ: "bolzplatz",
+   x: 60, y: 80, boxen: 24,
+   beschreibung: "Dorf-Bolzplatz mit Rasen-Markierungen, Toren und 4 Flutlichtmasten"},
+  {id: "feuerwehr-hesepe", name: "Feuerwehr Hesepe", typ: "feuerwehr",
+   x: -20, y: -100, boxen: 22,
+   beschreibung: "Freiwillige Feuerwehr Hesepe mit Gerätehaus, Rolltoren und Schlauchturm"},
+  {id: "spielplatz", name: "Spielplatz", typ: "spielplatz",
+   x: 880, y: -120, boxen: 8,
+   beschreibung: "Spielplatz im Ortskern mit Kletter- und Schaukel-Ecke"},
+  {id: "pavillon", name: "Park-Pavillon", typ: "pavillon",
+   x: 905, y: -95, boxen: 6,
+   beschreibung: "Offener Park-Pavillon mit dunklem Dach an der Grünfläche"},
+  {id: "litfasssaeule-1", name: "Litfaßsäule B68-Anschluss", typ: "litfasssaeule",
+   x: 760, y: -480, boxen: 2,
+   beschreibung: "Litfaßsäule mit Plakat-Rundung am B68/B218-Anschluss"},
+  {id: "litfasssaeule-2", name: "Litfaßsäule Rehhagen", typ: "litfasssaeule",
+   x: 980, y: -300, boxen: 2,
+   beschreibung: "Litfaßsäule an der Straße Im Rehhagen"},
+  {id: "litfasssaeule-3", name: "Litfaßsäule Bahnhofstraße", typ: "litfasssaeule",
+   x: 1100, y: -560, boxen: 2,
+   beschreibung: "Litfaßsäule an der Bahnhofstraße beim Bahnhof Hesepe"},
+  {id: "litfasssaeule-4", name: "Litfaßsäule Kirchplatzweg", typ: "litfasssaeule",
+   x: 1240, y: -700, boxen: 2,
+   beschreibung: "Litfaßsäule am Kirchplatzweg im Ortskern"}
+];
+window.HS12_DORFLEBEN = HS12_DORFLEBEN;
+window.HS12_SPORTPARK = HS12_SPORTPARK;
+
+
+// ---------------- Studio v12: PS2-Engine-Module & Grafik-Stand (24 Pfeiler) ----------------
 let ps2Cache = [];
 let ps2Daten = null;
 let ps2Versucht = false;
 function ps2ModulKarte(m) {
   return `<div class="ps2-karte"><div class="ps2-name">${esc(m.name)}</div>` +
     `<div class="ps2-meta">${esc(bytesFmt(m.bytes))} · ` +
-    `${esc(zahl(m.zeilen))} Zeilen</div></div>`;
+    `${esc(zahl(m.zeilen))} Zeilen · ${esc(m.status || "vorhanden")}` +
+    (m.boxen_aufrufe ? ` · ${esc(zahl(m.boxen_aufrufe))} Box-Aufrufe` : "") +
+    (m.pfeiler ? ` · Pfeiler ${esc(zahl(m.pfeiler))}` : "")
+    + `</div></div>`;
+}
+function ps2ModulPasst(m, q) {
+  if (!q) return true;
+  const s = (String(m.name || "") + " " + String(m.kategorie || "") + " "
+    + String(m.status || "")).toLowerCase();
+  return s.includes(q);
 }
 function ps2Rendern() {
   const grid = $("ps2ModuleGrid");
@@ -909,9 +1030,7 @@ function ps2Rendern() {
   if (!grid) return;
   const sucheEl = $("ps2ModulSuche");
   const q = sucheEl ? String(sucheEl.value || "").trim().toLowerCase() : "";
-  const liste = q
-    ? ps2Cache.filter((m) => String(m.name || "").toLowerCase().includes(q))
-    : ps2Cache;
+  const liste = ps2Cache.filter((m) => ps2ModulPasst(m, q));
   if (stand) {
     if (!ps2Daten) {
       stand.textContent = ps2Versucht
@@ -921,29 +1040,67 @@ function ps2Rendern() {
       const tex = ps2Daten.textures_embedded_v2 || {};
       const groesstes = ps2Cache.reduce((a, b) =>
         (b.bytes || 0) > (a ? a.bytes || 0 : 0) ? b : a, null);
+      const pfeilerListe = Array.isArray(ps2Daten.pfeiler)
+        ? ps2Daten.pfeiler : [];
+      const pfeilerText = pfeilerListe.length
+        ? " · Grafik-Pfeiler 1-24: " + pfeilerListe.map((p) =>
+            p.nr + ". " + p.name + " (" + (p.status || "bereit") + ", "
+            + zahl(p.anzahl) + ")").join(" · ")
+        : "";
       stand.textContent =
         `${zahl(ps2Daten.anzahl)} Module aktiv · gesamt ` +
-        `${bytesFmt(ps2Daten.gesamt_bytes)}` +
+        `${bytesFmt(ps2Daten.gesamt_bytes)} · Box-Aufrufe (addBox): ${zahl(ps2Daten.boxen_aufrufe_gesamt || 0)}` +
         (groesstes ? ` · größtes Modul: ${groesstes.name} ` +
           `(${bytesFmt(groesstes.bytes)})` : "") +
         ` · textures_embedded_v2.h: ${tex.vorhanden
           ? "vorhanden, Stand " + (tex.stand || "v2") + ", " +
             bytesFmt(tex.bytes) + ", " + zahl(tex.zeilen) + " Zeilen"
-          : "fehlt"}` +
+          : "fehlt"}` + pfeilerText +
         (ps2Daten.zeit_utc ? ` · Stand ${standFmt(ps2Daten.zeit_utc)}` : "");
     }
   }
-  if (!ps2Cache.length) {
+  if (!ps2Cache.length && !ps2Daten) {
     grid.innerHTML = `<p class="qa-leer">Noch keine PS2-Module geladen. ` +
       `Die Matrix liest <code>gta_*.h</code> und <code>hesepe_*.h</code> ` +
       `direkt aus dem Spielordner – ist der Server erreichbar, dann ` +
       `hier einfach neu laden.</p>`;
     return;
   }
-  grid.innerHTML = liste.length ? liste.map(ps2ModulKarte).join("")
-    : `<p class="qa-leer">Keine Module für die Suche gefunden. Filter ` +
-      `leeren oder neu laden.</p>`;
+  const pfeilerDaten = (ps2Daten && Array.isArray(ps2Daten.pfeiler))
+    ? ps2Daten.pfeiler : null;
+  if (!pfeilerDaten) {
+    grid.innerHTML = liste.length ? liste.map(ps2ModulKarte).join("")
+      : `<p class="qa-leer">Keine Module für die Suche gefunden. Filter ` +
+        `leeren oder neu laden.</p>`;
+    return;
+  }
+  let html = "";
+  for (const p of pfeilerDaten) {
+    const mods = (Array.isArray(p.module) ? p.module : [])
+      .filter((m) => ps2ModulPasst(m, q));
+    if (q && !mods.length
+        && !String(p.name || "").toLowerCase().includes(q)) continue;
+    html += `<div class="ps2-pfeiler-gruppe">` +
+      `<h4>Pfeiler ${esc(zahl(p.nr))}: ${esc(p.name || "")} · ` +
+      `${esc(p.status || "bereit")} · ${esc(zahl(p.anzahl))} Module</h4>` +
+      (mods.length ? mods.map(ps2ModulKarte).join("")
+        : `<p class="qa-leer">Noch keine Header-Datei – Pfeiler bereit.
+           Leere Suche zeigt alle 24 Pfeiler.</p>`)
+      + `</div>`;
+  }
+  const weitereDaten = (ps2Daten.weitere_module
+    && Array.isArray(ps2Daten.weitere_module.module))
+    ? ps2Daten.weitere_module.module : liste.filter((m) => !m.pfeiler);
+  const weitere = weitereDaten.filter((m) => ps2ModulPasst(m, q));
+  if (weitere.length || !q) {
+    html += `<div class="ps2-pfeiler-gruppe">` +
+      `<h4>Weitere Module · vorhanden · ${esc(zahl(weitere.length))}</h4>` +
+      weitere.map(ps2ModulKarte).join("") + `</div>`;
+  }
+  grid.innerHTML = html || `<p class="qa-leer">Keine Module für die Suche
+    gefunden. Filter leeren oder neu laden.</p>`;
 }
+
 function ladePs2Module() {
   ps2Versucht = true;
   fetch("/api/ps2-modules").then((r) => {
@@ -967,7 +1124,17 @@ if (ps2SucheEl) ps2SucheEl.addEventListener("input", () => ps2Rendern());
 let qaCache = [];
 let qaVersucht = false;
 let qaBericht = null;
+let qaModus = "standard"; // Studio v11: "standard" (Tag) oder "nacht"
+function qaModusSetzen(modus) {
+  qaModus = modus === "nacht" ? "nacht" : "standard";
+  const tagEl = $("btnQaModusTag");
+  const nachtEl = $("btnQaModusNacht");
+  if (tagEl) tagEl.classList.toggle("an", qaModus === "standard");
+  if (nachtEl) nachtEl.classList.toggle("an", qaModus === "nacht");
+}
 function qaTypText(typ) {
+  if (typ === "night_contact") return "Nacht-Kontaktbogen";
+  if (typ === "night") return "Nacht/Fotomodus";
   if (typ === "contact") return "Kontaktbogen";
   if (typ === "preview") return "Vorschau";
   return "QA-Bild";
@@ -1008,11 +1175,15 @@ function qaBerichtHtml(report) {
 function renderQaProofs(d) {
   qaCache = (d && Array.isArray(d.bilder)) ? d.bilder : [];
   qaBericht = (d && d.qa_report) || null;
+  const modusText = qaModus === "nacht"
+    ? "Nacht / Fotomodus (qa_night_contact_sheet.png, qa_night_report.json)"
+    : "Tag / Standard (qa_contact_sheet.png, qa_report.json)";
   const quellenText = (d && Array.isArray(d.quellen))
     ? d.quellen.map((q) => `${esc(q.ordner || q.dir)}: ${esc(zahl(q.anzahl))} Bilder`).join(" · ")
     : "";
   setHtml("qaStand", "qa",
-    `Quelle: QA-Ordner _preview/ und run/ über /api/qa-proofs · ` +
+    `Quelle: QA-Ordner _preview/ und run/ über /api/qa-proofs?modus=${esc(qaModus)} · ` +
+    `Modus: ${esc(modusText)} · ` +
     `${esc(zahl(qaCache.length))} QA-Bilder` +
     (quellenText ? ` (${quellenText})` : "") +
     (d && d.zeit_utc ? ` · Stand ${standFmt(d.zeit_utc)}` : ""));
@@ -1029,17 +1200,18 @@ function renderQaProofs(d) {
       `<figcaption><span class="qa-art">${esc(qaTypText(p.typ))}</span>` +
       `<span class="name">${esc(p.name || "")}</span><br>` +
       `${esc(p.dir === "run" ? "run/" : "_preview/")} · ${bytesFmt(p.bytes)} · ${standFmt(p.stand)}</figcaption></figure>`;
-  }).join("") : `<p class="qa-leer">Noch keine QA-Kontaktbögen oder ` +
-    `Vorschauen vorhanden. Lege Bilder wie <code>qa_stand.png</code>, ` +
-    `<code>*_contact.png</code> oder <code>*_preview.png</code> in ` +
-    `<code>_preview/</code> oder <code>run/</code> ab – sie erscheinen ` +
-    `dann hier zur Sichtprüfung (mit <code>qa_report.json</code> für ` +
-    `Boot-Zeit, Steady-State-ms und Verdict).</p>`;
+  }).join("") : `<p class="qa-leer">Noch keine QA-Kontaktbögen in diesem Modus
+    vorhanden. Lege Bilder wie <code>qa_contact_sheet.png</code> (Tag) oder
+    <code>qa_night_contact_sheet.png</code> (Nacht/Fotomodus) in
+    <code>_preview/</code> oder <code>run/</code> ab – mit
+    <code>qa_report.json</code> bzw. <code>qa_night_report.json</code> für
+    Boot-Zeit, Steady-State-ms und Verdict.</p>`;
   if (sigs.qaGrid !== html) { sigs.qaGrid = html; grid.innerHTML = html; }
 }
+
 function ladeQaProofs() {
   qaVersucht = true;
-  fetch("/api/qa-proofs").then((r) => {
+  fetch("/api/qa-proofs?modus=" + encodeURIComponent(qaModus)).then((r) => {
     if (!r.ok) throw new Error("QA " + r.status);
     return r.json();
   }).then((d) => renderQaProofs(d)).catch(() => {
@@ -1083,6 +1255,14 @@ if (qaGridEl) {
 }
 const btnQaReloadEl = $("btnQaReload");
 if (btnQaReloadEl) btnQaReloadEl.addEventListener("click", () => ladeQaProofs());
+const btnQaTagEl = $("btnQaModusTag");
+if (btnQaTagEl) btnQaTagEl.addEventListener("click", () => {
+  qaModusSetzen("standard"); ladeQaProofs();
+});
+const btnQaNachtEl = $("btnQaModusNacht");
+if (btnQaNachtEl) btnQaNachtEl.addEventListener("click", () => {
+  qaModusSetzen("nacht"); ladeQaProofs();
+});
 
 // ---------------- Galerie, Vergleich, Lichtbox ----------------
 let shotCache = [];

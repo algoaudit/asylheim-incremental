@@ -76,13 +76,7 @@ static inline float sfxV2Sin(float x)
 #define SFX_DOOR    12
 #define SFX_SHOT    13
 #define SFX_STEP_IN 14
-#define SFX_RADIO1  16
-#define SFX_RADIO2  17
-#define SFX_RADIO3  18
-#define SFX_DOORWHOOSH 19
-#define SFX_SCRUB   20
-#define SFX_WRENCH  21
-#define SFX_PEEL    22
+#define SFX_STEP_GRASS 15 /* Gras: weicher Noise-Anteil, kaum Schuh-Thump */
 
 /* Harte Pegelbegrenzung +-28000 (16-Bit-Sicherheit, kein Uebersteuern). */
 static short sfxV2Clamp(float v)
@@ -161,113 +155,6 @@ static float sfxV2BgChord(int chord, float th)
     return v;
 }
 
-/* ---- Bulli-Radio: 3 Sender als 8192er-Bloecke (Masterphase wie SFX_BG) ---- */
-/* Harte Pegelgrenze der Radio-Schleifen: +-9000 (leise, nie clipping). */
-static short sfxV2RadioClamp(float v)
-{
-    if (v > 9000.0f) v = 9000.0f;
-    else if (v < -9000.0f) v = -9000.0f;
-    return (short)v;
-}
-
-/*
- * Eine Radio-Stimme zum Rasterwinkel th (0..2pi je 8192er-Block).
- * Alle Frequenzen sind ganzzahlige Rasterk (k*22050/8192 Hz), daher
- * stetig ueber Blockgrenzen; Schrittwechsel laufen ueber Huellkurven,
- * die an den Schrittgrenzen auf Null gehen (kein Klick). cp ist die
- * Lage im Akkord (0..1 ueber 4 Schritte), sic der Schritt im Akkord.
- * Rueckgabe in Einheitspegeln (Skalierung je Sender im Block-Render).
- */
-static float sfxV2RadioVoice(int station, int chord, int sic, float th, float cp)
-{
-    static const int subK1[4] = {41, 32, 24, 36};
-    static const int toneK1[4][4] = {
-        {82, 97, 122, 146},
-        {65, 82, 97, 122},
-        {61, 73, 92, 97},
-        {73, 92, 109, 130}
-    };
-    static const int subK2[4] = {37, 32, 24, 27};
-    static const int toneK2[4][4] = {
-        {74, 92, 110, 139},
-        {64, 82, 98, 116},
-        {61, 73, 92, 122},
-        {55, 69, 92, 116}
-    };
-    static const int subK3[4] = {28, 35, 24, 31};
-    static const int toneK3[4][4] = {
-        {56, 84, 112, 140},
-        {70, 105, 140, 175},
-        {48, 72, 96, 120},
-        {62, 93, 124, 155}
-    };
-    static const float toneW1[4] = {0.27f, 0.23f, 0.23f, 0.15f};
-    static const float toneW2[4] = {0.16f, 0.14f, 0.14f, 0.10f};
-    static const float toneW2s[4] = {0.30f, 0.24f, 0.24f, 0.12f};
-    static const float toneW3[4] = {0.24f, 0.20f, 0.20f, 0.14f};
-    static const int arpPat3[4] = {0, 2, 1, 3};
-    float sf = cp * 4.0f - (float)sic; /* 0..1 innerhalb des Schritts */
-    float v = 0.0f;
-    int j;
-    if (station == 0) {
-        /* HESEPE LO-FI: E-Piano-Pad + Sub + weiches Pluck alle 2 Schritte */
-        float sk = (float)subK1[chord];
-        float env = (0.82f + 0.28f * (1.0f - cp) * (1.0f - cp))
-                  * (0.92f + 0.08f * sfxV2Sin(4.0f * th));
-        v = 0.30f * sfxV2Sin(sk * th) + 0.14f * sfxV2Sin(2.0f * sk * th);
-        for (j = 0; j < 4; j++) {
-            float k = (float)toneK1[chord][j];
-            v += toneW1[j] * (sfxV2Sin(k * th) + 0.26f * sfxV2Sin(2.0f * k * th));
-        }
-        v *= env;
-        if (sic == 2) {
-            float k2 = (float)toneK1[chord][2];
-            float e = (1.0f - sf) * (1.0f - sf) * sfxV2Smooth(sf / 0.125f);
-            v += 0.20f * e * (sfxV2Sin(2.0f * k2 * th)
-                            + 0.30f * sfxV2Sin(4.0f * k2 * th));
-        }
-        return v;
-    }
-    if (station == 1) {
-        /* BRAMSCHE DORF-FUNK: Oktav-Bass-Puls + harte Akkord-Stabs */
-        float sk = (float)subK2[chord];
-        float bk = sk * ((sic == 1 || sic == 3) ? 2.0f : 1.0f);
-        float bump = sfxV2Sin(3.14159265f * sf);
-        float envP = 0.90f + 0.10f * sfxV2Sin(2.0f * th);
-        bump *= bump;
-        v += 0.52f * bump * (sfxV2Sin(bk * th) + 0.22f * sfxV2Sin(2.0f * bk * th));
-        for (j = 0; j < 4; j++) {
-            float k = (float)toneK2[chord][j];
-            v += toneW2[j] * (sfxV2Sin(k * th) + 0.25f * sfxV2Sin(2.0f * k * th));
-        }
-        v *= envP;
-        if (sic == 1 || sic == 3) {
-            float e = sfxV2Smooth(sf / 0.10f) * (1.0f - sf) * (1.0f - sf);
-            for (j = 0; j < 4; j++) {
-                float k = (float)toneK2[chord][j];
-                v += toneW2s[j] * 1.15f * e
-                   * (sfxV2Sin(k * th) + 0.35f * sfxV2Sin(3.0f * k * th));
-            }
-        }
-        return v;
-    }
-    /* NACHTSCHICHT SYNTH: ruhiges Pad + weiches Arpeggio je Schritt */
-    {
-        float sk = (float)subK3[chord];
-        float envP = 0.88f + 0.12f * sfxV2Sin(6.2831853f * cp);
-        float ak = (float)toneK3[chord][arpPat3[sic]] * ((sic >= 2) ? 2.0f : 1.0f);
-        float bump = sfxV2Sin(3.14159265f * sf);
-        float pad = 0.26f * (sfxV2Sin(sk * th) + 0.20f * sfxV2Sin(2.0f * sk * th));
-        for (j = 0; j < 4; j++) {
-            float k = (float)toneK3[chord][j];
-            pad += toneW3[j] * (sfxV2Sin(k * th) + 0.22f * sfxV2Sin(2.0f * k * th));
-        }
-        v = pad * envP
-          + 0.42f * bump * (sfxV2Sin(ak * th) + 0.28f * sfxV2Sin(2.0f * ak * th));
-        return v;
-    }
-}
-
 /*
  * Ein Klang je Aufruf. Siehe Kopf zur Phasen- und Pegelfuehrung.
  * Alle Frequenzen in Hz bei 22050 Hz Abtastrate.
@@ -280,45 +167,7 @@ static int renderToneV2(int kind, short *buf, int maxSamples,
     int i;
     if (!buf || maxSamples <= 0) return 0;
     if (!g_sfxV2SinReady) sfxV2InitLut();
-    if (kind < 0 || kind > 22) kind = SFX_CLICK;
-
-    /* ---- Bulli-Radio: Sender 1..3 als 8192er-Bloecke (wie SFX_BG) ---- */
-    if (kind >= SFX_RADIO1 && kind <= SFX_RADIO3) {
-        static const float radioGain[3] = {4000.0f, 3300.0f, 4600.0f};
-        static const float radioXf[3] = {0.3926991f, 0.1963495f, 0.7853982f};
-        int station = kind - SFX_RADIO1;
-        float th = bgPhase ? *bgPhase : 0.0f;
-        int step = bgStep ? *bgStep : 0;
-        float dTh = twoPi / 8192.0f;
-        int pos;
-        n = maxSamples;
-        if (n > 8192) n = 8192;
-        if (!(th >= 0.0f && th < twoPi)) th = 0.0f;
-        pos = (int)(th / dTh + 0.5f);
-        if (pos < 0 || pos >= 8192) pos = 0;
-        for (i = 0; i < n; i++) {
-            int s16 = step % 16;
-            int chord, sic;
-            float thi = (float)pos * dTh;
-            float cp, v;
-            if (s16 < 0) s16 += 16;
-            chord = s16 >> 2;
-            sic = s16 & 3;
-            cp = ((float)sic + thi / twoPi) * 0.25f;
-            v = sfxV2RadioVoice(station, chord, sic, thi, cp);
-            if (sic == 0 && thi < radioXf[station]) {
-                float w = sfxV2Smooth(thi / radioXf[station]);
-                float pv = sfxV2RadioVoice(station, (chord + 3) & 3, sic, thi, cp);
-                v = pv + (v - pv) * w;
-            }
-            buf[i] = sfxV2RadioClamp(v * radioGain[station]);
-            pos++;
-            if (pos >= 8192) { pos = 0; step++; }
-        }
-        if (bgPhase) *bgPhase = (float)pos * dTh;
-        if (bgStep) *bgStep = step;
-        return n;
-    }
+    if (kind < 0 || kind > 14) kind = SFX_CLICK;
 
     /* ---- Hintergrundmusik: 4-Akkord-Lo-Fi-Groove (E-Piano + Sub) ---- */
     if (kind == SFX_BG) {
@@ -487,7 +336,7 @@ static int renderToneV2(int kind, short *buf, int maxSamples,
     }
 
     /* ---- Schritt: gefilterter Noise-Burst + tiefer Schuh-Thump ---- */
-    if (kind == SFX_STEP || kind == SFX_STEP_IN) {
+    if (kind == SFX_STEP || kind == SFX_STEP_IN || kind == SFX_STEP_GRASS) {
         int alt = 0;
         float fTh, fBd;
         unsigned int seed;
@@ -502,6 +351,7 @@ static int renderToneV2(int kind, short *buf, int maxSamples,
         fBd = alt ? 196.0f : 180.0f;
         seed = alt ? 246813579u : 135792468u;
         if (kind == SFX_STEP_IN) { fTh = 150.0f; fBd = 300.0f; seed = 975318642u; }
+        if (kind == SFX_STEP_GRASS) { fTh = 62.0f; fBd = 132.0f; seed = 424243u; }
         iTh = twoPi * fTh / 22050.0f;
         iBd = twoPi * fBd / 22050.0f;
         n = (kind == SFX_STEP_IN) ? 2646 : 3528;
@@ -511,14 +361,15 @@ static int renderToneV2(int kind, short *buf, int maxSamples,
             float nz = sfxV2Noise(&seed);
             float atk = i < 44 ? (float)i / 44.0f : 1.0f;
             float v;
-            lp += 0.38f * (nz - lp);
+            lp += (kind == SFX_STEP_GRASS ? 0.20f : 0.38f) * (nz - lp);
             aTh *= 0.9977f;
             aBd *= 0.9962f;
             aN *= 0.9948f;
             pTh += iTh;
             pBd += iBd;
-            v = atk * (0.72f * sfxV2Sin(pTh) * aTh + 0.34f * sfxV2Sin(pBd) * aBd
-                     + 0.58f * lp * aN) * sfxV2Tail(i, n);
+            v = atk * ((kind == SFX_STEP_GRASS ? 0.28f : 0.72f) * sfxV2Sin(pTh) * aTh
+                     + (kind == SFX_STEP_GRASS ? 0.14f : 0.34f) * sfxV2Sin(pBd) * aBd
+                     + (kind == SFX_STEP_GRASS ? 0.85f : 0.58f) * lp * aN) * sfxV2Tail(i, n);
             buf[i] = sfxV2Clamp(v * 15500.0f);
         }
         return n;
@@ -757,104 +608,6 @@ static int renderToneV2(int kind, short *buf, int maxSamples,
                      + 0.55f * lpB * aB);
             v *= sfxV2Tail(i, n);
             buf[i] = sfxV2Clamp(v * 15000.0f);
-        }
-        return n;
-    }
-
-    /* ---- Tuer-Whoosh: weicher Luftzug mit gleitendem Bandpass ---- */
-    if (kind == SFX_DOORWHOOSH) {
-        unsigned int seed = 13579u;
-        float pSw = 0.0f;
-        float lpA = 0.0f, lpB = 0.0f;
-        n = 8192;
-        if (n > maxSamples) n = maxSamples;
-        if (n > 8192) n = 8192;
-        for (i = 0; i < n; i++) {
-            float nz = sfxV2Noise(&seed);
-            float env = sfxV2Smooth((float)i / 900.0f)
-                      * sfxV2Smooth((float)(n - 1 - i) / 1400.0f);
-            float fSw = 180.0f + 260.0f * sfxV2Smooth((float)i / 4096.0f);
-            float bp, v;
-            lpA += 0.22f * (nz - lpA);
-            lpB += 0.03f * (nz - lpB);
-            bp = lpA - lpB;
-            pSw += twoPi * fSw / 22050.0f;
-            v = env * (1.35f * bp + 0.20f * sfxV2Sin(pSw)) * sfxV2Tail(i, n);
-            buf[i] = sfxV2Clamp(v * 15000.0f);
-        }
-        return n;
-    }
-
-    /* ---- Schrubben: wiederholte Buesten-Striche (7 Hz) + Druck ---- */
-    if (kind == SFX_SCRUB) {
-        unsigned int seed = 24680u;
-        float pTh = 0.0f;
-        float aN = 1.0f, aTh = 1.0f, lp = 0.0f;
-        n = 7938;
-        if (n > maxSamples) n = maxSamples;
-        if (n > 8192) n = 8192;
-        for (i = 0; i < n; i++) {
-            float nz = sfxV2Noise(&seed);
-            float g = fabsf(sfxV2Sin(twoPi * (float)i / 3150.0f));
-            float atk = i < 22 ? (float)i / 22.0f : 1.0f;
-            float v;
-            lp += 0.60f * (nz - lp);
-            aN *= 0.9993f;
-            aTh *= 0.9990f;
-            pTh += twoPi * 95.0f / 22050.0f;
-            v = atk * g * (0.85f * lp * aN + 0.38f * sfxV2Sin(pTh) * aTh)
-              * sfxV2Tail(i, n);
-            buf[i] = sfxV2Clamp(v * 14000.0f);
-        }
-        return n;
-    }
-
-    /* ---- Schraubenschluessel: Ratschen-Klicks + Metallring ---- */
-    if (kind == SFX_WRENCH) {
-        unsigned int seed = 11235u;
-        float pR = 0.0f;
-        float aC = 1.0f, aR = 1.0f, lp = 0.0f;
-        float iR = twoPi * 2793.0f / 22050.0f;
-        n = 6615;
-        if (n > maxSamples) n = maxSamples;
-        if (n > 8192) n = 8192;
-        for (i = 0; i < n; i++) {
-            float nz = sfxV2Noise(&seed);
-            float hp = nz - lp;
-            float atk = i < 12 ? (float)i / 12.0f : 1.0f;
-            float v;
-            lp += 0.55f * (nz - lp);
-            if (i % 882 == 0) { aC = 1.0f; pR = 0.0f; aR = 1.0f; }
-            aC *= 0.93f;
-            aR *= 0.9993f;
-            pR += iR;
-            v = atk * (0.90f * hp * aC + 0.45f * sfxV2Sin(pR) * aR
-                     + 0.12f * lp) * sfxV2Tail(i, n);
-            buf[i] = sfxV2Clamp(v * 13500.0f);
-        }
-        return n;
-    }
-
-    /* ---- Schaelen/Ruehren: Messerstriche mit fallender Klinge ---- */
-    if (kind == SFX_PEEL) {
-        unsigned int seed = 97531u;
-        float pKn = 0.0f;
-        float lp = 0.0f;
-        n = 6174;
-        if (n > maxSamples) n = maxSamples;
-        if (n > 8192) n = 8192;
-        for (i = 0; i < n; i++) {
-            float nz = sfxV2Noise(&seed);
-            int seg = i / 2205;
-            int rem = i - seg * 2205;
-            float g = fabsf(sfxV2Sin(3.14159265f * (float)rem / 2205.0f));
-            float fKn = 340.0f - 160.0f * ((float)rem / 2205.0f);
-            float atk = i < 22 ? (float)i / 22.0f : 1.0f;
-            float v;
-            lp += 0.75f * (nz - lp);
-            pKn += twoPi * fKn / 22050.0f;
-            v = atk * g * (0.80f * lp + 0.28f * sfxV2Sin(pKn)) * sfxV2Tail(i, n);
-            buf[i] = sfxV2Clamp(v * 13500.0f);
         }
         return n;
     }

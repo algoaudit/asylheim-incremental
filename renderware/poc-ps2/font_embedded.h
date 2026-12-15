@@ -1,4 +1,5 @@
 // Erzeugt von tools/gen_ps2_font.py - nicht von Hand aendern.
+// Schrift: RedHatDisplay-Bold.ttf (OFL, Gewicht 700 instanziiert).
 // Proportionale PS2-Textschrift: Atlas 256x128, 16 Spalten x 8 Reihen,
 // Zellen 16x16. Zeile 0 oben (v=0), Index zeilenweise links nach rechts.
 // Zellen 0..95: ASCII 32..127 (Zelle = ASCII-32).

@@ -1,3 +1,5 @@
+// Portiert auf PS2 aktive Linie 3dc39e2 (Paket wt-146): Funktionen
+// static inline (EE GCC 3.2.3, C++98), sonst unveraendert zur f4972c4-Fassung.
 // gta_trophies_toast.h -- GTA-style golden trophy toasts for the
 // Bramsche-Hesepe milestones. Stand-alone C++98, zero heap, no STL:
 // the caller in main_ps2.cpp polls the game state (day, Bulli speed,
@@ -91,11 +93,11 @@ static int trPendingCount = 0;   // queued cards behind the showing one
 static int trShowing = -1;       // trophy index on the card, -1 = idle
 static float trAge = 0.0f;       // seconds since the showing card appeared
 
-static unsigned int trMaskClean(unsigned int mask) {
+static inline unsigned int trMaskClean(unsigned int mask) {
     return mask & kTrMaskAll;
 }
 
-static int trCountBits(unsigned int mask) {
+static inline int trCountBits(unsigned int mask) {
     int c = 0;
     int i;
     for (i = 0; i < TR_TROPHY_COUNT; i++)
@@ -103,23 +105,23 @@ static int trCountBits(unsigned int mask) {
     return c;
 }
 
-static int trHas(int idx) {
+static inline int trHas(int idx) {
     if (idx < 0 || idx >= TR_TROPHY_COUNT) return 0;
     return (trTrophyMask & (1u << idx)) != 0u;
 }
 
-static const char *trTrophyName(int idx) {
+static inline const char * trTrophyName(int idx) {
     if (idx < 0 || idx >= TR_TROPHY_COUNT) return NULL;
     return kTrName[idx];
 }
 
-static const char *trTrophyHint(int idx) {
+static inline const char * trTrophyHint(int idx) {
     if (idx < 0 || idx >= TR_TROPHY_COUNT) return NULL;
     return kTrHint[idx];
 }
 
 // Back to a fresh session: no trophies, no visited zones, no card.
-static void trInit(void) {
+static inline void trInit(void) {
     int i;
     trTrophyMask = 0u;
     trZoneMask = 0u;
@@ -132,7 +134,7 @@ static void trInit(void) {
 // Load the checkpoint mask (bits above 9 are dropped). Any showing or
 // waiting card is discarded so no stale toast survives a load; the
 // session zone mask is left untouched.
-static void trSetMask(unsigned int mask) {
+static inline void trSetMask(unsigned int mask) {
     int i;
     trTrophyMask = trMaskClean(mask);
     for (i = 0; i < TR_QUEUE_CAP; i++) trPending[i] = -1;
@@ -141,19 +143,19 @@ static void trSetMask(unsigned int mask) {
     trAge = 0.0f;
 }
 
-static unsigned int trGetMask(void) {
+static inline unsigned int trGetMask(void) {
     return trTrophyMask;
 }
 
-static int trUnlockedCount(void) {
+static inline int trUnlockedCount(void) {
     return trCountBits(trTrophyMask);
 }
 
-static unsigned int trGetZoneMask(void) {
+static inline unsigned int trGetZoneMask(void) {
     return trZoneMask;
 }
 
-static int trZoneCount(void) {
+static inline int trZoneCount(void) {
     int c = 0;
     int i;
     for (i = 0; i < TR_ZONE_COUNT; i++)
@@ -164,7 +166,7 @@ static int trZoneCount(void) {
 // Show idx now when idle, else append it to the 4-slot FIFO queue.
 // Returns 1 when the card was taken (shown or queued), 0 when the
 // queue is full and the card is dropped (the trophy bit stays set).
-static int trEnqueue(int idx) {
+static inline int trEnqueue(int idx) {
     if (trShowing < 0) {
         trShowing = idx;
         trAge = 0.0f;
@@ -178,7 +180,7 @@ static int trEnqueue(int idx) {
 
 // Move the oldest waiting card onto the screen. Caller guarantees a
 // non-empty queue. Returns the new showing index.
-static int trPromoteNext(void) {
+static inline int trPromoteNext(void) {
     int i;
     trShowing = trPending[0];
     for (i = 1; i < trPendingCount; i++) trPending[i - 1] = trPending[i];
@@ -191,7 +193,7 @@ static int trPromoteNext(void) {
 // ignored. The first time all 6 zones are complete,
 // TR_WELTENTDECKER is unlocked like trUnlock would (bit set, card
 // shown or queued). Returns 1 only for that completing call, else 0.
-static int trRecordZone(int zoneIdx) {
+static inline int trRecordZone(int zoneIdx) {
     unsigned int bit;
     if (zoneIdx < 0 || zoneIdx >= TR_ZONE_COUNT) return 0;
     bit = 1u << zoneIdx;
@@ -211,7 +213,7 @@ static int trRecordZone(int zoneIdx) {
 // unchanged then. *sfxOut (when non-NULL) receives 1 exactly on a
 // first unlock, for the fanfare. A first unlock whose card finds the
 // queue full still returns 1 and plays the fanfare.
-static int trUnlock(int idx, int *sfxOut) {
+static inline int trUnlock(int idx, int *sfxOut) {
     unsigned int bit;
     if (sfxOut != NULL) *sfxOut = 0;
     if (idx < 0 || idx >= TR_TROPHY_COUNT) return 0;
@@ -223,30 +225,30 @@ static int trUnlock(int idx, int *sfxOut) {
     return 1;
 }
 
-static int trCurrentIndex(void) {
+static inline int trCurrentIndex(void) {
     return trShowing;
 }
 
-static int trQueueCount(void) {
+static inline int trQueueCount(void) {
     return trPendingCount;
 }
 
-static int trIsShowing(void) {
+static inline int trIsShowing(void) {
     return trShowing >= 0 ? 1 : 0;
 }
 
-static float trClamp01(float t) {
+static inline float trClamp01(float t) {
     if (t < 0.0f) return 0.0f;
     if (t > 1.0f) return 1.0f;
     return t;
 }
 
-static float trEaseOutCubic(float t) {
+static inline float trEaseOutCubic(float t) {
     float u = 1.0f - trClamp01(t);
     return 1.0f - u * u * u;
 }
 
-static float trEaseInCubic(float t) {
+static inline float trEaseInCubic(float t) {
     float u = trClamp01(t);
     return u * u * u;
 }
@@ -254,7 +256,7 @@ static float trEaseInCubic(float t) {
 // Visibility envelope 0..1 for a card age in seconds: ease-out over
 // the first kTrSlideIn seconds, full hold until kTrHoldEnd, ease-in
 // fade over the last kTrSlideOut seconds of the 3.6 s cycle.
-static float trEnvelopeAt(float age) {
+static inline float trEnvelopeAt(float age) {
     float t;
     if (age <= 0.0f) return 0.0f;
     if (age < kTrSlideIn) return trEaseOutCubic(age / kTrSlideIn);
@@ -268,7 +270,7 @@ static float trEnvelopeAt(float age) {
 // drops in from kTrSlidePx above the rest position, holds at 0, then
 // rises back by the same amount. The card top therefore stays at
 // y >= kTrCardY - kTrSlidePx = 40, below the GPS pill (ends at y=38).
-static float trOffsetYAt(float age) {
+static inline float trOffsetYAt(float age) {
     float t;
     if (age <= 0.0f) return -kTrSlidePx;
     if (age < kTrSlideIn) {
@@ -286,7 +288,7 @@ static float trOffsetYAt(float age) {
 // takes over seamlessly and leftover dt carries into it; a large dt
 // can step through several cards. Excess time past the last card is
 // discarded.
-static void trTick(float dt) {
+static inline void trTick(float dt) {
     if (dt <= 0.0f) return;
     if (trShowing < 0) {
         if (trPendingCount > 0) {
@@ -311,7 +313,7 @@ static void trTick(float dt) {
 // Returns the written length excluding the NUL, or -1 when buf is
 // NULL, cap <= 0, or the text did not fit (buf then holds a
 // NUL-terminated truncation of cap-1 chars, when writable).
-static int trFormatSummary(char *buf, int cap) {
+static inline int trFormatSummary(char *buf, int cap) {
     static const char kPrefix[] = "TROPHAEEN: ";
     char full[20]; // prefix (11) + "10/10" + NUL fits with room to spare
     int count = trUnlockedCount();
@@ -346,7 +348,7 @@ static int trFormatSummary(char *buf, int cap) {
 
 // Mix a text colour toward the card background by the envelope, so
 // text fades with the frame (the text callback has no alpha).
-static void trFadeColor(float env, int r, int g, int b,
+static inline void trFadeColor(float env, int r, int g, int b,
                         int *or_, int *og, int *ob) {
     float inv = 1.0f - env;
     *or_ = (int)((float)r * env + 24.0f * inv + 0.5f);
@@ -359,7 +361,7 @@ static void trFadeColor(float env, int r, int g, int b,
 // at the top right. No-op while idle (or fully faded at age 0 / 3.6).
 // A NULL quad or text callback skips only its own half of the card.
 // At rest the outer frame is exactly x=180, y=54, w=280, h=42.
-static void trDrawToast(TrQuadFn qfn, TrTextFn tfn, void *ctx) {
+static inline void trDrawToast(TrQuadFn qfn, TrTextFn tfn, void *ctx) {
     float y;
     float env;
     int alpha;

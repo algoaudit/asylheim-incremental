@@ -10,11 +10,13 @@
 // liegen sauber auf z = -50 m und sind unsichtbar.
 //
 // Pfuetzen (Slots 0..11, Mitte z = 0,058 m, hz = 0,012 m):
-// Je 4 auf dem LAB-Hof (Strassentyp 7 suedlich/ostwaerts der
-// Halle), entlang Im Rehhagen (Typ 4) und an der B68 (Typ 0).
-// Alle Mittelpunkte liegen exakt auf den Fahrbahn-Mittellinien
-// aus hesepe_real_data.h, die Halbmassen bleiben innerhalb der
-// Fahrbahnhaelften. Bei Regen (weatherState == 2) erscheinen
+// Je 4 auf dem LAB-Hof und der Hauptstrasse der aktiven Linie
+// (Torweg, Hauptstrasse y = -32, Schulweg aus buildVillage),
+// entlang Im Rehhagen (OSM-Ring) und an der B68 (Typ 0).
+// Die nahen Mittelpunkte liegen auf den Fahrbahnen der aktiven
+// Linie, die fernen auf den Mittellinien aus
+// hesepe_real_data.h; die Halbmassen bleiben innerhalb der
+// Fahrbahnhaelften. (Anpassung wt-144 gegen 3dc39e2.) Bei Regen (weatherState == 2) erscheinen
 // sie als kuehle Himmelsspiegelung: tags helles Silberblau
 // (140,175,210), abends/nachts silberner Laternen-Reflex
 // (170,182,205), jeweils mit glow = 1. Die Farbe folgt der
@@ -99,18 +101,20 @@ struct RpPuddleDef {
 };
 
 // 12 echte Puetzenstandorte auf Asphalt (Meter, Ursprung
-// Hallenmittelpunkt; Mittelpunkte auf den Fahrbahn-Mitten).
+// Hallenmittelpunkt; nahe auf den Strassen der aktiven Linie
+// (buildVillage), ferne auf den OSM-Mittellinien aus
+// hesepe_real_data.h). Anpassung wt-144 gegen 3dc39e2.
 static const RpPuddleDef kRpPuddles[RP_PUDDLE_COUNT] = {
-    // LAB-Hof, Strassentyp 7 (4)
-    {0.0f, -25.5f, 1.9f, 1.2f, RP_AREA_LAB},
-    {0.0f, -46.2f, 1.6f, 1.0f, RP_AREA_LAB},
-    {40.0f, -67.0f, 2.0f, 1.2f, RP_AREA_LAB},
-    {100.0f, -77.5f, 1.7f, 1.1f, RP_AREA_LAB},
-    // Im Rehhagen, Strassentyp 4 (4)
-    {116.0f, -27.0f, 2.2f, 1.3f, RP_AREA_REHHAGEN},
+    // LAB-Hof + Hauptstrasse nah, aktive Linie (4)
+    {0.0f, -25.5f, 1.6f, 1.2f, RP_AREA_LAB},
+    {-40.0f, -32.0f, 2.2f, 1.3f, RP_AREA_LAB},
+    {40.0f, -32.0f, 2.2f, 1.3f, RP_AREA_LAB},
+    {-47.0f, -27.5f, 0.9f, 1.0f, RP_AREA_LAB},
+    // Hauptstrasse fern + Im Rehhagen, OSM-Ring (4)
+    {-140.0f, -32.0f, 2.2f, 1.3f, RP_AREA_REHHAGEN},
+    {140.0f, -32.0f, 2.2f, 1.3f, RP_AREA_REHHAGEN},
     {188.0f, -1.0f, 1.8f, 1.1f, RP_AREA_REHHAGEN},
     {314.0f, 43.0f, 2.4f, 1.4f, RP_AREA_REHHAGEN},
-    {395.0f, 70.0f, 1.9f, 1.2f, RP_AREA_REHHAGEN},
     // B68, Strassentyp 0 (4)
     {884.1f, 144.5f, 2.6f, 1.6f, RP_AREA_B68},
     {877.6f, 102.0f, 2.2f, 1.4f, RP_AREA_B68},
@@ -156,39 +160,39 @@ struct RpState {
     int updateCalls;
 };
 
-static float rpCleanFloat(float v, float fallback) {
+static inline float rpCleanFloat(float v, float fallback) {
     if (v != v) return fallback;
     if (v > 1.0e30f || v < -1.0e30f) return fallback;
     return v;
 }
 
-static float rpClampf(float v, float lo, float hi) {
+static inline float rpClampf(float v, float lo, float hi) {
     return v < lo ? lo : (v > hi ? hi : v);
 }
 
-static int rpClampi(int v, int lo, int hi) {
+static inline int rpClampi(int v, int lo, int hi) {
     return v < lo ? lo : (v > hi ? hi : v);
 }
 
-static int rpMixColor(int a, int b, float t) {
+static inline int rpMixColor(int a, int b, float t) {
     return rpClampi((int)((float)a + ((float)b - (float)a) * t + 0.5f),
                     0, 255);
 }
 
 // Deterministischer LCG wie in den Schwester-Modulen.
-static float rpRand01(RpState *st) {
+static inline float rpRand01(RpState *st) {
     st->rng = st->rng * 1103515245u + 12345u;
     return (float)(((st->rng >> 16) & 0x7fffu)) / 32767.0f;
 }
 
 // Nachtstimmung auf 16 Stufen quantisieren (NaN = Tag).
-static int rpNightQ(float nightGlow) {
+static inline int rpNightQ(float nightGlow) {
     float ng = rpClampf(rpCleanFloat(nightGlow, 0.0f), 0.0f, 1.0f);
     return rpClampi((int)(ng * (float)RP_NIGHT_STEPS + 0.5f),
                     0, RP_NIGHT_STEPS);
 }
 
-static float rpNightT(int nightQ) {
+static inline float rpNightT(int nightQ) {
     return (float)rpClampi(nightQ, 0, RP_NIGHT_STEPS)
         / (float)RP_NIGHT_STEPS;
 }
@@ -220,7 +224,7 @@ static inline int rpPuddlePos(int idx, float *x, float *y) {
 }
 
 // Einen Ring deterministisch um den Fokus neu spawnen.
-static void rpRespawnRing(RpState *st, int idx, float focusX,
+static inline void rpRespawnRing(RpState *st, int idx, float focusX,
                           float focusY) {
     float dx = 0.0f;
     float dy = 0.0f;
@@ -247,7 +251,7 @@ static void rpRespawnRing(RpState *st, int idx, float focusX,
 }
 
 // Halbausdehnung eines Ringes aus seinem Alter (0,06..0,24 m).
-static float rpRingHalf(const RpState *st, int idx) {
+static inline float rpRingHalf(const RpState *st, int idx) {
     float t;
     if (st == NULL || idx < 0 || idx >= RP_RING_COUNT) return RP_RING_MIN_HALF;
     t = rpClampf(st->ringAge[idx] / RP_RING_GROW_TIME, 0.0f, 1.0f);
@@ -257,7 +261,7 @@ static float rpRingHalf(const RpState *st, int idx) {
 
 // Zustand nullen: alle 20 Boxen gelten als geparkt gemeldet,
 // die 8 Ring-Alter sind gestaffelt, der LCG startet fest.
-static void rpReset(RpState *st) {
+static inline void rpReset(RpState *st) {
     int i;
     if (st == NULL) return;
     st->built = 0;
@@ -283,7 +287,7 @@ static void rpReset(RpState *st) {
 // Alle 20 Boxen geparkt an den Host melden: je eine addBox,
 // Pfuetzen an ihren Heimatpunkten unter Asphalt (z = -50 m),
 // Ringe um den Ursprung geparkt. Rueckgabe = gebuchte Boxen.
-static int rpBuild(RpState *st, RpHost *host) {
+static inline int rpBuild(RpState *st, RpHost *host) {
     int i;
     int built = 0;
     if (st == NULL) return 0;
@@ -322,7 +326,7 @@ static int rpBuild(RpState *st, RpHost *host) {
 // Rueckgabe = Host-Aufrufe in diesem Tick. Bei Trockenheit
 // ohne Restfeuchte (alle Boxen geparkt) ist die Rueckgabe
 // im Beharrungszustand exakt 0, ebenso drinnen ohne Regen.
-static int rpTick(RpState *st, RpHost *host, float dt,
+static inline int rpTick(RpState *st, RpHost *host, float dt,
                   int weatherState, int inInterior,
                   float nightGlow, float focusX, float focusY) {
     float step;

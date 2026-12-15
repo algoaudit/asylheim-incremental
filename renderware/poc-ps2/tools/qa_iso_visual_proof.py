@@ -15,6 +15,23 @@ prueft programmatisch:
   * nonblack% >= 60 fuer alle 4 Bilder (kein Black-Screen)
   * kein Qt-Popup-Grau-Block in der Bildmitte
   * dropped == 0 und pkdrop == 0 (keine verlorenen GS-Pakete)
+  * outdoor.png entsteht DRAUSSEN vor dem LAB (physische Tuer)
+
+Aussen-Sequenz (wt-147, Basis 3dc39e2, nur lesend aus main_ps2.cpp
+abgeleitet): NEUES SPIEL startet bei Spieler (0, -4.8) mit
+Blick yaw=+PI/2 (Nord, in die Halle). Die Hallen-Suedwand liegt bei
+y=-8.15; die physische Doppeltuer (zwei Blaetter a 1.7 m an Angeln
+bei x=-1.7/+1.7, Luecke x -1.7..1.7) oeffnet automatisch bei
+Annaeherung (< 2.4 m, Schwenk 3.4 rad/s auf 1.85 rad) - kein
+Knopfdruck noetig. Das Default-Makro --outdoor-macro
+"LSTICK_DOWN:2.60,RSTICK_RIGHT:1.92" laeuft rueckwaerts (Blick
+Nord, also nach Sued) 2.60 s * 3.4 m/s = 8.84 m durch die Tuer in
+den Hof (Ziel y~-13.6, vor dem Zaun y=-14.5 mit Torluecke x -2..2)
+und dreht danach 1.92 s * 2.0 rad/s = 3.84 rad nach rechts-suedlich
+(Blick SSW auf Bulli/Dorf). Der Austritt haengt nicht am rechten
+Stick: schlaegt die RSTICK-Belegung fehl, steht die Figur trotzdem
+draussen (nur der Blick bliebe Nord). Geometrie-Beweis:
+_test/test_qa_outdoor_and_night.py.
   * Steady-State-FPS: ms_tot-Median (frame >= 1) <= 20,5 ms und
     ms_tot-Maximum (frame >= 1) <= 21,5 ms. Der einmalige
     frame-0-Spike (Weltaufbau, 21-29 ms) wird nur informativ
@@ -68,6 +85,31 @@ STEADY_MAX_LIMIT_MS = 21.5
 # frame-0-Spike: nur Warnung ab dieser Grenze, kein FAIL-Gate.
 FRAME0_WARN_MS = 40.0
 
+# Aussen-Makro + Geometrie (wt-147, Basis 3dc39e2 main_ps2.cpp):
+# Spawn (NEUES SPIEL) (0, -4.8), yaw PI/2 (Nord). Hallen-Suedwand
+# y=-8.15, Tuerluecke x -1.7..1.7, Doppeltuer-Blatt je 1.7 m
+# (oeffent automatisch < 2.4 m, kein Knopf). Laufen 3.4 m/s
+# (cfgWalkTempo/lauf_tempo), Drehen 2.0 rad/s (RSTICK x).
+# Rueckwaerts 2.60 s = 8.84 m -> Hof y~-13.6 (Zaun y=-14.5,
+# Torluecke x -2..2), dann 1.92 s Rechtsdrehung = 3.84 rad ->
+# Blick SSW (Bulli bei (-6.5, -15.5), Dorf suedlich).
+DEFAULT_OUTDOOR_MACRO = "LSTICK_DOWN:2.60,RSTICK_RIGHT:1.92"
+OUTDOOR_GEOMETRY = {
+    "basis": "3dc39e2 main_ps2.cpp (nur gelesen)",
+    "spawn": {"x": 0.0, "y": -4.8, "yaw_rad": 1.5708},
+    "door_wall_y": -8.15,
+    "door_gap_x": [-1.7, 1.7],
+    "leaf_w_m": 1.7,
+    "leaf_h_m": 1.70,
+    "door_open": "Annaeherung <2.4m, 3.4 rad/s auf 1.85 rad, kein Knopf",
+    "walk_mps": 3.4,
+    "yaw_rad_s": 2.0,
+    "yard_target_y": -13.64,
+    "fence_y": -14.5,
+    "gate_gap_x": [-2.0, 2.0],
+    "bulli": {"x": -6.5, "y": -15.5},
+}
+
 DEFAULT_PCSX2 = "/tmp/squashfs-root/usr/bin/pcsx2-qt"
 DEFAULT_INI_TEMPLATE = "/tmp/poc-ps2-verify-home/.config/PCSX2/inis/PCSX2.ini"
 DEFAULT_BIOS_DIR = "/tmp/poc-ps2-verify-home/.config/PCSX2/bios"
@@ -81,6 +123,8 @@ DEFAULT_PAD_KEYS = {
     "START": "Return", "SELECT": "BackSpace",
     "LSTICK_UP": "w", "LSTICK_DOWN": "s",
     "LSTICK_LEFT": "a", "LSTICK_RIGHT": "d",
+    "RSTICK_UP": "t", "RSTICK_DOWN": "g",
+    "RSTICK_LEFT": "f", "RSTICK_RIGHT": "h",
     "DPAD_UP": "Up", "DPAD_DOWN": "Down",
     "DPAD_LEFT": "Left", "DPAD_RIGHT": "Right",
 }
@@ -110,6 +154,10 @@ PAD1_FORCED = (
     ("Down", "Keyboard/S"),
     ("Left", "Keyboard/A"),
     ("Right", "Keyboard/D"),
+    ("RightStickUp", "Keyboard/T"),
+    ("RightStickDown", "Keyboard/G"),
+    ("RightStickLeft", "Keyboard/F"),
+    ("RightStickRight", "Keyboard/H"),
 )
 
 FRAME_NUM_RE = re.compile(r"\bframe (\d+)\b")
@@ -500,6 +548,45 @@ def crop_game_area(img):
     return canvas
 
 
+def parse_outdoor_macro(text):
+    """Aussen-Makro-Text -> [(Pad-Name, Sekunden), ...].
+
+    Format: "NAME:SEK,..." (Sekunden optional, Default 1.0;
+    Namen wie in DEFAULT_PAD_KEYS, Gross-/Kleinschreibung egal,
+    leere Segmente zwischen Kommas werden ueberlesen).
+    None/leer = Default DEFAULT_OUTDOOR_MACRO (wt-147
+    Tuer-Sequenz fuer 3dc39e2). Unbekannte Namen,
+    Sekunden <= 0 oder > 30 und Formatfehler: ValueError.
+    """
+    if text is None or not str(text).strip():
+        text = DEFAULT_OUTDOOR_MACRO
+    steps = []
+    for part in str(text).split(","):
+        part = part.strip()
+        if not part:
+            continue
+        name, sep, secs = part.partition(":")
+        name = name.strip().upper()
+        if name not in DEFAULT_PAD_KEYS:
+            raise ValueError(
+                "unbekannte Pad-Taste im Aussen-Makro: %s" % name)
+        if sep:
+            try:
+                secs_f = float(secs.strip())
+            except ValueError:
+                raise ValueError(
+                    "ungueltige Sekunden im Aussen-Makro: %r" % part)
+        else:
+            secs_f = 1.0
+        if not (0.0 < secs_f <= 30.0):
+            raise ValueError(
+                "Sekunden ausserhalb (0,30] im Aussen-Makro: %r" % part)
+        steps.append((name, secs_f))
+    if not steps:
+        raise ValueError("leeres Aussen-Makro")
+    return steps
+
+
 def fmt_metrics_line(name, image_stats, boot_s, frame_stats):
     """Kompakte Metrikzeile fuer das Uebersichtsblatt."""
     nb = image_stats.get("nonblack_pct")
@@ -851,7 +938,10 @@ class LiveRun:
         self.tap_pad("CROSS")
         time.sleep(3.0)
         self.shot("ingame")
-        self.hold_pad("LSTICK_DOWN", 4.0)
+        for pad_name, secs in parse_outdoor_macro(
+                getattr(self.args, "outdoor_macro", None)):
+            self.hold_pad(pad_name, secs)
+            time.sleep(0.25)
         time.sleep(1.0)
         self.shot("outdoor")
         self.tap_pad("START")
@@ -910,23 +1000,143 @@ def emit(result):
                                    sort_keys=True), flush=True)
 
 
-PLANNED_SEQUENCE = [
-    "wait ELF executing -> frame 0 (boot_s, limit 4.0s; "
-    "elf_load_to_frame0_s informativ)",
-    "menu.png (nach Boot)",
-    "tap CROSS -> ingame.png",
-    "hold LSTICK_DOWN (Sued) -> outdoor.png",
-    "tap START + SELECT -> worldmap.png",
-    "contact sheet 2x2 + gates (nonblack>=60, kein Popup, "
-    "dropped=0, pkdrop=0, steady_median<=20.5ms, steady_max<=21.5ms; "
-    "frame0-Spike nur Warnung ab 40ms)",
-]
+def planned_sequence_lines(macro_steps):
+    """Lesbare Plan-Zeilen fuer JSON (aus dem Aussen-Makro)."""
+    lines = [
+        "wait ELF executing -> frame 0 (boot_s, limit 4.0s; "
+        "elf_load_to_frame0_s informativ)",
+        "menu.png (nach Boot)",
+        "tap CROSS -> ingame.png (NEUES SPIEL, Spawn 0/-4.8 yaw PI/2)",
+    ]
+    for pad_name, secs in macro_steps:
+        lines.append("hold %s %.2fs (Aussen-Makro)" % (pad_name, secs))
+    lines += [
+        "outdoor.png (draussen vor dem LAB, Hof/Bulli/Dorf)",
+        "tap START + SELECT -> worldmap.png",
+        "contact sheet 2x2 + gates (nonblack>=60, kein Popup, "
+        "dropped=0, pkdrop=0, steady_median<=20.5ms, steady_max<=21.5ms; "
+        "frame0-Spike nur Warnung ab 40ms)",
+    ]
+    return lines
+
+
+SAMPLE_LOG = (
+    "(1.000) ELF Loading: cdrom0:\\SLES_999.99;1\n"
+    "(3.000) ELF cdrom0:\\SLES_999.99;1 executing\n"
+    "(4.800) frame 0 ms_box=5.00 ms_mesh=20.00 ms_tot=25.00 "
+    "dropped=0 pkdrop=0\n"
+    "(5.100) frame 1 ms_box=4.00 ms_mesh=12.00 ms_tot=16.00 "
+    "dropped=0 pkdrop=0\n"
+    "(5.400) frame 2 ms_box=4.10 ms_mesh=12.10 ms_tot=16.20 "
+    "dropped=0 pkdrop=0\n"
+    "(5.700) frame 3 ms_box=3.90 ms_mesh=11.90 ms_tot=15.80 "
+    "dropped=0 pkdrop=0\n"
+    "(6.000) frame 4 ms_box=4.00 ms_mesh=12.10 ms_tot=16.10 "
+    "dropped=0 pkdrop=0\n"
+)
+
+
+def _synthetic_shot(seed):
+    """Deterministischer Farb-Testframe (640x448, nie Popup-grau)."""
+    _require_pil()
+    img = Image.new("RGB", (GAME_W, GAME_H), (30, 40, 60))
+    draw = ImageDraw.Draw(img)
+    cols = [(200, 60, 50), (60, 200, 80), (70, 90, 220), (220, 190, 60)]
+    for yy in range(0, GAME_H, 32):
+        for xx in range(0, GAME_W, 32):
+            col = cols[((xx // 32) + (yy // 32) + seed) % 4]
+            draw.rectangle([xx, yy, xx + 31, yy + 31], fill=col)
+    return img
+
+
+def run_self_test(args, home, pad_keys):
+    """Ohne PCSX2: synthetische Frames + alle Pruefpfade einmal durch.
+
+    Schreibt die 4 Shot-PNGs + Kontaktbogen + qa_result.json wie ein
+    Live-Lauf (mode=self_test). Interner Negativ-Check: ein
+    Steady-Median von 20.6 ms muss das Gate fallen (20.5 ms).
+    """
+    _require_pil()
+    steps = parse_outdoor_macro(args.outdoor_macro)
+    result = {
+        "tool": "qa_iso_visual_proof",
+        "mode": "self_test",
+        "synthetic": True,
+        "iso": args.iso or "",
+        "out_dir": args.out_dir,
+        "isolated_home": home,
+        "display": args.display,
+        "pcsx2": args.pcsx2,
+        "ini_template": args.ini_template,
+        "bios_dir": args.bios_dir,
+        "pad_keys": pad_keys,
+        "planned_sequence": planned_sequence_lines(steps),
+        "outdoor_macro": [list(s) for s in steps],
+        "outdoor_geometry": dict(OUTDOOR_GEOMETRY),
+        "limits": {"boot_s": args.boot_limit_s,
+                   "nonblack_pct": args.nonblack_min,
+                   "steady_median_ms": args.steady_median_max_ms,
+                   "steady_max_ms": args.steady_max_max_ms,
+                   "frame0_warn_ms": FRAME0_WARN_MS},
+    }
+    for idx, name in enumerate(SHOT_NAMES):
+        _synthetic_shot(idx).save(
+            os.path.join(args.out_dir, name + ".png"))
+    boot_times = parse_boot_times(SAMPLE_LOG)
+    boot_s = boot_times["boot_s"]
+    frame_stats = parse_frame_stats(SAMPLE_LOG)
+    image_stats, loaded = analyze_images(
+        args.out_dir, do_crop=not args.no_crop)
+    if len(loaded) == 4:
+        make_contact_sheet(
+            loaded,
+            lambda n: fmt_metrics_line(n, image_stats[n], boot_s,
+                                       frame_stats),
+            os.path.join(args.out_dir, "qa_contact_sheet.png"))
+    passed, checks = evaluate(
+        boot_s, frame_stats, image_stats,
+        boot_limit_s=args.boot_limit_s,
+        nonblack_min=args.nonblack_min,
+        steady_median_max_ms=args.steady_median_max_ms,
+        steady_max_max_ms=args.steady_max_max_ms)
+    neg_stats = dict(frame_stats)
+    neg_stats["ms_tot_steady_median"] = (
+        args.steady_median_max_ms + 0.1)
+    neg_passed, _neg = evaluate(
+        boot_s, neg_stats, image_stats,
+        boot_limit_s=args.boot_limit_s,
+        nonblack_min=args.nonblack_min,
+        steady_median_max_ms=args.steady_median_max_ms,
+        steady_max_max_ms=args.steady_max_max_ms)
+    ok = bool(passed and not neg_passed)
+    result.update({
+        "verdict": "PASS" if ok else "FAIL",
+        "boot_s": (round(boot_s, 3) if boot_s is not None else None),
+        "boot_from": boot_times["boot_from"],
+        "elf_load_to_frame0_s": (
+            round(boot_times["elf_load_to_frame0_s"], 3)
+            if boot_times["elf_load_to_frame0_s"] is not None else None),
+        "executing_to_frame0_s": (
+            round(boot_times["executing_to_frame0_s"], 3)
+            if boot_times["executing_to_frame0_s"] is not None
+            else None),
+        "frame_stats": frame_stats,
+        "images": image_stats,
+        "checks": checks,
+        "self_test": {"synthetic_frames": list(SHOT_NAMES),
+                      "negative_median_gate_fails": not neg_passed},
+    })
+    write_result(args.out_dir, result)
+    emit(result)
+    print("QA_VISUAL_SELF_TEST_OK" if ok
+          else "QA_VISUAL_SELF_TEST_FAIL", flush=True)
+    return 0 if ok else 1
 
 
 def main(argv=None):
     ap = argparse.ArgumentParser(
         description="PS2-ISO-Sichtpruefung (PCSX2 headless, 1 Aufruf)")
-    ap.add_argument("--iso", required=True, help="ISO-Pfad")
+    ap.add_argument("--iso", default=None, help="ISO-Pfad")
     ap.add_argument("--out-dir", required=True, help="Ausgabeverzeichnis")
     ap.add_argument("--display", default=":95", help="Xvfb-Anzeige (:95)")
     ap.add_argument("--pcsx2", default=DEFAULT_PCSX2)
@@ -945,7 +1155,20 @@ def main(argv=None):
                     help="keine 640x448-Zuschneidung")
     ap.add_argument("--dry-run", action="store_true",
                     help="ohne PCSX2/Xvfb: HOME+INI+Tasten pruefen")
+    ap.add_argument("--outdoor-macro", default=DEFAULT_OUTDOOR_MACRO,
+                    help="Aussen-Makro NAME:SEK,... (Default: "
+                         "LSTICK_DOWN:2.60,RSTICK_RIGHT:1.92; "
+                         "wt-147 Tuer-Sequenz fuer 3dc39e2)")
+    ap.add_argument("--self-test", action="store_true",
+                    help="ohne PCSX2: synthetische Frames + Pruefung")
     args = ap.parse_args(argv)
+    self_test = bool(getattr(args, "self_test", False))
+    if not self_test and not args.iso:
+        ap.error("--iso ist ausserhalb von --self-test erforderlich")
+    try:
+        parse_outdoor_macro(args.outdoor_macro)
+    except ValueError as exc:
+        ap.error(str(exc))
 
     os.makedirs(args.out_dir, exist_ok=True)
     home = prepare_isolated_home(os.getpid(), args.ini_template,
@@ -961,13 +1184,30 @@ def main(argv=None):
         "ini_template": args.ini_template,
         "bios_dir": args.bios_dir,
         "pad_keys": pad_keys,
-        "planned_sequence": PLANNED_SEQUENCE,
+        "planned_sequence": planned_sequence_lines(
+            parse_outdoor_macro(args.outdoor_macro)),
+        "outdoor_macro": [list(s) for s in parse_outdoor_macro(
+            args.outdoor_macro)],
+        "outdoor_geometry": dict(OUTDOOR_GEOMETRY),
         "limits": {"boot_s": args.boot_limit_s,
                    "nonblack_pct": args.nonblack_min,
                    "steady_median_ms": args.steady_median_max_ms,
                    "steady_max_ms": args.steady_max_max_ms,
                    "frame0_warn_ms": FRAME0_WARN_MS},
     }
+
+    if self_test:
+        try:
+            return run_self_test(args, home, pad_keys)
+        except RuntimeError as exc:
+            result = dict(base_result)
+            result.update({"verdict": "FAIL", "checks": [],
+                           "mode": "self_test", "synthetic": True,
+                           "error": str(exc)})
+            write_result(args.out_dir, result)
+            emit(result)
+            print("QA_VISUAL_SELF_TEST_FAIL", flush=True)
+            return 1
 
     if args.dry_run:
         result = dict(base_result)

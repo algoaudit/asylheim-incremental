@@ -2369,7 +2369,7 @@ const hsCanvasEl = $("hesepeCanvas");
 const HS_S = { daten: null, budget: null, sel: null, drag: null,
   view: { cx: 0, cy: -32, scale: 3 }, kamera: { x: 0, y: -32 },
   stunde: 10, wetter: "klar", poiAus: new Set(), poiHover: null,
-  release: null, hover9: null, hover10: null };
+  release: null, hover9: null, hover10: null, hover11: null, hover12: null };
 function hsW() { return hsCanvasEl ? hsCanvasEl.width : 1200; }
 function hsH() { return hsCanvasEl ? hsCanvasEl.height : 640; }
 function hsPx(x) { return (x - HS_S.view.cx) * HS_S.view.scale + hsW() / 2; }
@@ -2570,6 +2570,137 @@ const HS10_KANAL_EL = {id: "stichkanal-schiff", name: "Stichkanal-Binnenschiff",
   x: 1292, y: -60, speed: HS10_KANAL_SPEED, laengeM: 1603.4};
 const HS10_RING_EL = {id: "niedersachsen-traktor", name: "Niedersachsen-Traktor (Wirtschaftsring)",
   x: -215, y: -10, speed: HS10_RING_SPEED, laengeM: 1178.9};
+// ---------------- Studio v11: Bus-Haeuschen, Leitplanken, Bahnuebergang/Uhr ----------------
+// Die Tabellen stehen kanonisch in fortschritt.js (window.HS11_*).
+// Fallback-Kopien halten die Karte auch ohne fortschritt.js
+// funktionsfaehig (gleiche Werte): 6 Glasdach-Bus-Haeuschen an den
+// 1:1-Haltestellen, B68-Leitplanken an der Bruecke B68/B218 plus
+// Im-Rehhagen-Leitpfosten-Reihe, 6 Kurven-Tafeln an der B68-Kurve,
+// RB18-Bahnuebergang Bahnhofstrasse und St.-Martin-Kirchturm-Uhr.
+const HS11_FALLBACK_HAEUSCHEN = [
+  {id: "haeuschen-lab", name: "HESEPE LAB", x: 8, y: -18},
+  {id: "haeuschen-rehhagen", name: "IM REHHAGEN", x: -203, y: 55},
+  {id: "haeuschen-sonderposten", name: "B68 SONDERPOSTEN", x: 1020, y: 260},
+  {id: "haeuschen-b68-b218", name: "B68/B218 ANSCHLUSS", x: 765, y: -495},
+  {id: "haeuschen-kirche", name: "HESEPE KIRCHE", x: 1044, y: -175},
+  {id: "haeuschen-bahnhof", name: "BAHNHOF HESEPE", x: 1252, y: -735},
+];
+const HS11_FALLBACK_LEITPLANKEN = [
+  {id: "leitplanke-b68-bruecke-nord", name: "B68-Bruecke Leitplanke Nord",
+   art: "leitplanke", punkte: [[690, -462], [765, -482], [845, -502]]},
+  {id: "leitplanke-b68-bruecke-sued", name: "B68-Bruecke Leitplanke Sued",
+   art: "leitplanke", punkte: [[690, -528], [765, -508], [845, -488]]},
+  {id: "leitpfosten-rehhagen", name: "Im Rehhagen Leitpfosten-Reihe",
+   art: "leitpfosten", punkte: [[40, -48], [280, 30], [520, 104], [760, 164]]},
+];
+const HS11_FALLBACK_TAFELN = [
+  {id: "kurventafel-1", name: "Kurven-Tafel 1 (B68)", x: 700, y: -540},
+  {id: "kurventafel-2", name: "Kurven-Tafel 2 (B68)", x: 760, y: -600},
+  {id: "kurventafel-3", name: "Kurven-Tafel 3 (B68)", x: 820, y: -660},
+  {id: "kurventafel-4", name: "Kurven-Tafel 4 (B68)", x: 880, y: -720},
+  {id: "kurventafel-5", name: "Kurventafel 5 (B68)", x: 940, y: -780},
+  {id: "kurventafel-6", name: "Kurven-Tafel 6 (B68)", x: 1000, y: -840},
+];
+const HS11_HAEUSCHEN = (window.HS11_BUSHAEUSCHEN
+  && window.HS11_BUSHAEUSCHEN.length === 6)
+  ? window.HS11_BUSHAEUSCHEN : HS11_FALLBACK_HAEUSCHEN;
+const HS11_LEITPLANKEN_LISTE = (window.HS11_LEITPLANKEN
+  && window.HS11_LEITPLANKEN.length === 3)
+  ? window.HS11_LEITPLANKEN : HS11_FALLBACK_LEITPLANKEN;
+const HS11_TAFELN = (window.HS11_KURVEN_TAFELN
+  && window.HS11_KURVEN_TAFELN.length === 6)
+  ? window.HS11_KURVEN_TAFELN : HS11_FALLBACK_TAFELN;
+const HS11_BAHN_FALLBACK = window.HS11_BAHNUEBERGANG
+  || {id: "rb18-bahnhofstrasse", name: "RB18-Bahnuebergang Bahnhofstrasse",
+      x: 1115, y: -610, linie: "RB18"};
+const HS11_UHR = window.HS11_KIRCHTURMUHR
+  || {id: "st-martin-kirchturm-uhr", name: "St. Martin Kirchturm-Uhr",
+      x: 1044, y: -175};
+// ---------------- Studio v12: Dorfleben & Höfe, Sport/Feuerwehr/Park ----------------
+// Die Tabellen stehen kanonisch in fortschritt.js (window.HS12_*).
+// Fallback-Kopien (gleiche Werte): Klinker-Scheunen/Silos, Strohballen-Felder,
+// Stichkanal-Anleger, Bahnhof-Signale, Dorf-Biergarten, Bolzplatz/Feuerwehr,
+// Spielplatz, Pavillon und 4 Litfaßsäulen.
+const HS12_FALLBACK_DORFLEBEN = [
+  {id: "scheune-nord", name: "Scheune Nord (Klinker)", typ: "scheune",
+   x: 285, y: 320, boxen: 7,
+   beschreibung: "Rote Klinker-Scheune mit dunklem Holztor im Norden"},
+  {id: "silo-nord", name: "Silo Nord", typ: "silo",
+   x: 310, y: 320, boxen: 5,
+   beschreibung: "Getreidesilo mit Kegeldach-Krone östlich der Scheune Nord"},
+  {id: "scheune-sued", name: "Scheune Süd (Klinker)", typ: "scheune",
+   x: 327, y: -230, boxen: 7,
+   beschreibung: "Rote Klinker-Scheune beim Süd-Feld"},
+  {id: "silo-sued", name: "Silo Süd", typ: "silo",
+   x: 352, y: -230, boxen: 5,
+   beschreibung: "Getreidesilo mit Kegeldach-Krone östlich der Scheune Süd"},
+  {id: "strohballen-1", name: "Strohballen-Feld Nord", typ: "strohballen",
+   x: -140, y: 260, boxen: 3,
+   beschreibung: "Warmgoldene Strohballen auf dem Nordfeld"},
+  {id: "strohballen-2", name: "Strohballen-Feld West", typ: "strohballen",
+   x: -180, y: -320, boxen: 3,
+   beschreibung: "Warmgoldene Strohballen auf dem Westfeld"},
+  {id: "strohballen-3", name: "Strohballen-Feld Ost", typ: "strohballen",
+   x: 420, y: 120, boxen: 3,
+   beschreibung: "Warmgoldene Strohballen auf dem Ostfeld"},
+  {id: "kanal-anleger", name: "Stichkanal-Anleger Westufer", typ: "anleger",
+   x: 1285, y: -882, boxen: 14,
+   beschreibung: "Holzsteg mit Pollern und Rettungsring am Stichkanal-Westufer"},
+  {id: "bahnhof-signal-1", name: "Bahnhof-Signal Nord", typ: "signal",
+   x: 1146, y: -380, boxen: 5,
+   beschreibung: "Eisenbahnsignal an der RB18 beim Bahnhof Hesepe"},
+  {id: "bahnhof-signal-2", name: "Bahnhof-Signal Süd", typ: "signal",
+   x: 1142, y: -540, boxen: 5,
+   beschreibung: "Eisenbahnsignal an der RB18 beim Bahnhof Hesepe"},
+  {id: "biergarten", name: "Dorf-Biergarten", typ: "biergarten",
+   x: 1035, y: -205, boxen: 14,
+   beschreibung: "Biergarten mit Biertisch-Garnituren, Sonnenschirmen und Lichterketten im Ortskern"},
+];
+const HS12_FALLBACK_SPORTPARK = [
+  {id: "bolzplatz", name: "Bolzplatz mit Flutlicht", typ: "bolzplatz",
+   x: 60, y: 80, boxen: 24,
+   beschreibung: "Dorf-Bolzplatz mit Rasen-Markierungen, Toren und 4 Flutlichtmasten"},
+  {id: "feuerwehr-hesepe", name: "Feuerwehr Hesepe", typ: "feuerwehr",
+   x: -20, y: -100, boxen: 22,
+   beschreibung: "Freiwillige Feuerwehr Hesepe mit Gerätehaus, Rolltoren und Schlauchturm"},
+  {id: "spielplatz", name: "Spielplatz", typ: "spielplatz",
+   x: 880, y: -120, boxen: 8,
+   beschreibung: "Spielplatz im Ortskern mit Kletter- und Schaukel-Ecke"},
+  {id: "pavillon", name: "Park-Pavillon", typ: "pavillon",
+   x: 905, y: -95, boxen: 6,
+   beschreibung: "Offener Park-Pavillon mit dunklem Dach an der Grünfläche"},
+  {id: "litfasssaeule-1", name: "Litfaßsäule B68-Anschluss", typ: "litfasssaeule",
+   x: 760, y: -480, boxen: 2,
+   beschreibung: "Litfaßsäule mit Plakat-Rundung am B68/B218-Anschluss"},
+  {id: "litfasssaeule-2", name: "Litfaßsäule Rehhagen", typ: "litfasssaeule",
+   x: 980, y: -300, boxen: 2,
+   beschreibung: "Litfaßsäule an der Straße Im Rehhagen"},
+  {id: "litfasssaeule-3", name: "Litfaßsäule Bahnhofstraße", typ: "litfasssaeule",
+   x: 1100, y: -560, boxen: 2,
+   beschreibung: "Litfaßsäule an der Bahnhofstraße beim Bahnhof Hesepe"},
+  {id: "litfasssaeule-4", name: "Litfaßsäule Kirchplatzweg", typ: "litfasssaeule",
+   x: 1240, y: -700, boxen: 2,
+   beschreibung: "Litfaßsäule am Kirchplatzweg im Ortskern"}
+];
+const HS12_DORFLEBEN_LISTE = (window.HS12_DORFLEBEN
+  && window.HS12_DORFLEBEN.length === 11)
+  ? window.HS12_DORFLEBEN : HS12_FALLBACK_DORFLEBEN;
+const HS12_SPORTPARK_LISTE = (window.HS12_SPORTPARK
+  && window.HS12_SPORTPARK.length === 8)
+  ? window.HS12_SPORTPARK : HS12_FALLBACK_SPORTPARK;
+const HS12_ARTS = ["scheune", "silo", "strohballen", "anleger", "signal",
+  "biergarten", "bolzplatz", "feuerwehr", "spielplatz", "pavillon",
+  "litfasssaeule"];
+function hs12Hover(el) { return HS_S.hover12 === el; }
+function hs12ArtOk(art) { return HS12_ARTS.indexOf(art) >= 0; }
+function hs11BahnPos(daten) {
+  const liste = daten && Array.isArray(daten.namedPois) ? daten.namedPois : [];
+  const found = liste.find((p) => p && p.kindName === "BAHNUEBERGANG");
+  if (found && Number.isFinite(+found.x) && Number.isFinite(+found.y)) {
+    return {x: +found.x, y: +found.y};
+  }
+  return {x: HS11_BAHN_FALLBACK.x, y: HS11_BAHN_FALLBACK.y};
+}
 function hsJobPunkte9(job) {
   if (!job || !job.pickup || !job.drop) return [];
   return job.mid ? [job.pickup, job.mid, job.drop] : [job.pickup, job.drop];
@@ -2664,6 +2795,7 @@ function hsTooltipInfo(bild, html, hoverEl) {
   el.innerHTML = html;
   el.hidden = false;
   HS_S.hover9 = hoverEl || null;
+  if (hoverEl && HS_S.hover11 !== hoverEl) HS_S.hover11 = null;
   const rect = hsCanvasEl.getBoundingClientRect();
   const cssX = bild.x * rect.width / Math.max(1, hsW());
   const cssY = bild.y * rect.height / Math.max(1, hsH());
@@ -2852,6 +2984,369 @@ function hsLampeTooltipHtml(l) {
     + zahl(Math.round((+l.y || 0) * 10) / 10) + " m)<br>"
     + "Warmgold 255, 206, 118 · Leuchtkopf 5,6 m · Abend/Nacht";
 }
+function hs11Hover(el) { return HS_S.hover11 === el; }
+function hs11LabelZeichne(ctx, text, cx, cy, farbe) {
+  ctx.font = "bold 11px system-ui, sans-serif"; ctx.textAlign = "center";
+  ctx.strokeStyle = "rgba(16,14,10,0.88)"; ctx.lineWidth = 3.5;
+  ctx.strokeText(text, cx, cy);
+  ctx.fillStyle = farbe; ctx.fillText(text, cx, cy);
+  ctx.textAlign = "left";
+}
+function hs11BushaeuschenZeichne(ctx, h, scale) {
+  const cx = hsPx(h.x), cy = hsPy(h.y);
+  const sel = HS_S.sel && HS_S.sel.art === "bushaeuschen" && HS_S.sel.el === h;
+  const hover = hs11Hover(h);
+  if (sel || hover) {
+    ctx.strokeStyle = sel ? "#ffd76b" : "#ffffff"; ctx.lineWidth = 2.5;
+    ctx.beginPath(); ctx.arc(cx, cy, 20, 0, Math.PI * 2); ctx.stroke();
+  }
+  // Glasdach-Haueuschen: helles Dach, Seitenwand und H-Schild.
+  ctx.fillStyle = sel || hover ? "rgba(190,235,255,0.95)" : "rgba(158,214,245,0.85)";
+  ctx.strokeStyle = "#191510"; ctx.lineWidth = 1.8;
+  ctx.beginPath(); ctx.rect(cx - 14, cy - 8, 28, 12); ctx.fill(); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(cx - 17, cy - 8); ctx.lineTo(cx + 17, cy - 8); ctx.stroke();
+  ctx.fillStyle = "rgba(120,180,215,0.9)";
+  ctx.fillRect(cx - 14, cy - 1, 28, 2);
+  ctx.fillStyle = "#cfe04a"; ctx.strokeStyle = "#191510"; ctx.lineWidth = 1.5;
+  ctx.beginPath(); ctx.rect(cx + 9, cy - 18, 11, 11); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = "#191510"; ctx.textAlign = "center";
+  ctx.font = "bold 9px system-ui, sans-serif";
+  ctx.fillText("H", cx + 14.5, cy - 9.5);
+  ctx.textAlign = "left";
+  if (scale > 0.35 || sel || hover) {
+    hs11LabelZeichne(ctx, (h.name || h.id || "") + " · Glasdach-Häuschen",
+      cx, cy - 22, "#bfe6ff");
+  }
+}
+function hs11LeitplankenZeichne(ctx, scale) {
+  for (const l of HS11_LEITPLANKEN_LISTE) {
+    const istPfosten = l.art === "leitpfosten";
+    const sel = HS_S.sel && HS_S.sel.art === "leitplanke"
+      && HS_S.sel.el && HS_S.sel.el.id === l.id;
+    const hover = hs11Hover(l);
+    if (istPfosten) {
+      hs10LinieZeichne(ctx, l.punkte, false, "rgba(230,235,240,0.35)",
+        sel || hover ? 3 : 1.5, [4, 6]);
+      for (const p of l.punkte) {
+        const px = hsPx(p[0]), py = hsPy(p[1]);
+        ctx.fillStyle = "#f2f4f6"; ctx.strokeStyle = "#191510"; ctx.lineWidth = 1;
+        ctx.fillRect(px - 1.5, py - 6, 3, 9); ctx.strokeRect(px - 1.5, py - 6, 3, 9);
+        ctx.fillStyle = "#d64541"; ctx.fillRect(px - 1.5, py - 6, 3, 3);
+      }
+    } else {
+      hs10LinieZeichne(ctx, l.punkte, false, "rgba(24,26,28,0.8)",
+        sel || hover ? 6 : 4, null);
+      hs10LinieZeichne(ctx, l.punkte, false, "#cfd6dc",
+        sel || hover ? 3.5 : 2.5, null);
+      for (const p of l.punkte) {
+        ctx.fillStyle = "#eef1f4"; ctx.strokeStyle = "#191510"; ctx.lineWidth = 1;
+        ctx.beginPath(); ctx.arc(hsPx(p[0]), hsPy(p[1]), 2.5, 0, Math.PI * 2);
+        ctx.fill(); ctx.stroke();
+      }
+    }
+    if (sel || hover) {
+      const mitte = l.punkte[Math.floor(l.punkte.length / 2)];
+      hs11LabelZeichne(ctx, l.name + " · "
+        + zahl(Math.round(hs10LinienLaenge(l.punkte, false))) + " m",
+        hsPx(mitte[0]), hsPy(mitte[1]) - 12, "#e8eef2");
+    }
+  }
+  for (const tf of HS11_TAFELN) {
+    const cx = hsPx(tf.x), cy = hsPy(tf.y);
+    const sel = HS_S.sel && HS_S.sel.art === "kurventafel" && HS_S.sel.el === tf;
+    const hover = hs11Hover(tf);
+    if (sel || hover) {
+      ctx.strokeStyle = sel ? "#ffd76b" : "#ffffff"; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(cx, cy, 13, 0, Math.PI * 2); ctx.stroke();
+    }
+    // Kurvenwarntafel: weisses Dreieck mit rotem Rand.
+    ctx.fillStyle = "#f4f6f8"; ctx.strokeStyle = "#c0392b"; ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(cx, cy - 9); ctx.lineTo(cx + 9, cy + 7); ctx.lineTo(cx - 9, cy + 7);
+    ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = "#191510"; ctx.textAlign = "center";
+    ctx.font = "bold 9px system-ui, sans-serif";
+    ctx.fillText("!", cx, cy + 5);
+    ctx.textAlign = "left";
+    if (sel || hover) {
+      hs11LabelZeichne(ctx, tf.name || tf.id || "", cx, cy - 14, "#ffb3ab");
+    }
+  }
+}
+function hs11BahnZeichne(ctx, scale, daten) {
+  const pos = hs11BahnPos(daten);
+  const bahnEl = Object.assign({}, HS11_BAHN_FALLBACK, pos);
+  const selBahn = HS_S.sel && HS_S.sel.art === "bahnuebergang";
+  const hovBahn = HS_S.hover11 && HS_S.hover11.id === bahnEl.id;
+  const bx = hsPx(pos.x), by = hsPy(pos.y);
+  if (selBahn || hovBahn) {
+    ctx.strokeStyle = "#ffd76b"; ctx.lineWidth = 2.5;
+    ctx.beginPath(); ctx.arc(bx, by, 17, 0, Math.PI * 2); ctx.stroke();
+  }
+  ctx.fillStyle = "#e07b39"; ctx.strokeStyle = "#191510"; ctx.lineWidth = 1.8;
+  ctx.beginPath(); ctx.arc(bx, by, 11, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+  ctx.strokeStyle = "#191510"; ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(bx - 6, by - 6); ctx.lineTo(bx + 6, by + 6);
+  ctx.moveTo(bx + 6, by - 6); ctx.lineTo(bx - 6, by + 6);
+  ctx.stroke();
+  if (scale > 0.35 || selBahn || hovBahn) {
+    hs11LabelZeichne(ctx, "RB18-Bahnübergang Bahnhofstraße", bx, by - 16, "#ffb37a");
+  }
+  const uhrEl = HS11_UHR;
+  const selUhr = HS_S.sel && HS_S.sel.art === "kirchturmuhr" && HS_S.sel.el === uhrEl;
+  const hovUhr = hs11Hover(uhrEl);
+  const ux = hsPx(uhrEl.x), uy = hsPy(uhrEl.y);
+  if (selUhr || hovUhr) {
+    ctx.strokeStyle = "#ffd76b"; ctx.lineWidth = 2.5;
+    ctx.beginPath(); ctx.arc(ux, uy, 18, 0, Math.PI * 2); ctx.stroke();
+  }
+  // Kirchturm mit Uhr: Turmkoerper und Zifferblatt nach Karten-Uhrzeit.
+  ctx.fillStyle = "#8a7a5c"; ctx.strokeStyle = "#191510"; ctx.lineWidth = 1.8;
+  ctx.beginPath(); ctx.rect(ux - 7, uy - 4, 14, 20); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = "#f2ead2";
+  ctx.beginPath(); ctx.arc(ux, uy - 10, 8, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+  const stundenWinkel = ((+HS_S.stunde || 0) % 12) / 12 * Math.PI * 2;
+  const minutenWinkel = ((+HS_S.stunde || 0) * 60 % 60) / 60 * Math.PI * 2;
+  ctx.strokeStyle = "#191510"; ctx.lineWidth = 2; ctx.lineCap = "round";
+  ctx.beginPath(); ctx.moveTo(ux, uy - 10);
+  ctx.lineTo(ux + Math.sin(stundenWinkel) * 4.5, uy - 10 - Math.cos(stundenWinkel) * 4.5);
+  ctx.stroke();
+  ctx.lineWidth = 1.4;
+  ctx.beginPath(); ctx.moveTo(ux, uy - 10);
+  ctx.lineTo(ux + Math.sin(minutenWinkel) * 6.5, uy - 10 - Math.cos(minutenWinkel) * 6.5);
+  ctx.stroke();
+  if (scale > 0.35 || selUhr || hovUhr) {
+    hs11LabelZeichne(ctx, "St. Martin Kirchturm-Uhr · "
+      + hsUhrzeitText(HS_S.stunde * 60) + " Uhr", ux, uy - 24, "#ffe1a8");
+  }
+}
+function hs11BushaeuschenTooltipHtml(h) {
+  return "<b>" + esc(h.name || h.id || "Bus-Häuschen") + "</b> · Bus-Häuschen (Glasdach)<br>"
+    + "Glasdach-Standort mit grüngelbem H-Schild an der 1:1-Haltestelle<br>"
+    + "X (" + zahl(Math.round((+h.x || 0) * 10) / 10) + " m, Y "
+    + zahl(Math.round((+h.y || 0) * 10) / 10) + " m)<br>"
+    + "Abstand vom LAB (0, 0): " + zahl(Math.round(hsPoiDist(h) * 10) / 10) + " m";
+}
+function hs11LeitplankeTooltipHtml(el) {
+  const istPfosten = el && el.art === "leitpfosten";
+  const laenge = el && Array.isArray(el.punkte)
+    ? Math.round(hs10LinienLaenge(el.punkte, false)) : 0;
+  return "<b>" + esc((el && el.name) || "Leitplanke") + "</b> · "
+    + (istPfosten ? "Leitpfosten-Reihe" : "Leitplanke") + "<br>"
+    + (istPfosten ? "Im Rehhagen: weiße Pfosten mit rotem Kopf entlang der Straße"
+      : "B68-Brücke B68/B218: silberne Leitplanken-Linie mit Pfosten") + "<br>"
+    + "Länge " + zahl(laenge) + " m · X "
+    + zahl(Math.round((+((el && el.x) || 0)) * 10) / 10) + " m, Y "
+    + zahl(Math.round((+((el && el.y) || 0)) * 10) / 10) + " m";
+}
+function hs11TafelTooltipHtml(tf) {
+  return "<b>" + esc(tf.name || tf.id || "Kurven-Tafel") + "</b> · Kurvenwarntafel (B68)<br>"
+    + "X (" + zahl(Math.round((+tf.x || 0) * 10) / 10) + " m, Y "
+    + zahl(Math.round((+tf.y || 0) * 10) / 10) + " m)<br>"
+    + "Abstand vom LAB (0, 0): " + zahl(Math.round(hsPoiDist(tf) * 10) / 10) + " m";
+}
+function hs11BahnTooltipHtml(el) {
+  const istUhr = el && el.id === HS11_UHR.id;
+  if (istUhr) {
+    return "<b>" + esc(el.name || "Kirchturm-Uhr") + "</b> · St.-Martin-Kirchturm<br>"
+      + "Turmuhr zeigt die Karten-Uhrzeit: " + hsUhrzeitText(HS_S.stunde * 60) + " Uhr<br>"
+      + "X (" + zahl(Math.round((+el.x || 0) * 10) / 10) + " m, Y "
+      + zahl(Math.round((+el.y || 0) * 10) / 10) + " m)<br>"
+      + "Abstand vom LAB (0, 0): " + zahl(Math.round(hsPoiDist(el) * 10) / 10) + " m";
+  }
+  return "<b>" + esc((el && el.name) || "Bahnübergang") + "</b> · RB18-Bahnübergang<br>"
+    + "Übergang Bahnhofstraße an der Bahnlinie RB18 (Bramsche-Hesepe)<br>"
+    + "X (" + zahl(Math.round((+((el && el.x) || 0)) * 10) / 10) + " m, Y "
+    + zahl(Math.round((+((el && el.y) || 0)) * 10) / 10) + " m)";
+}
+function hs12Ring(ctx, el, cx, cy, radius) {
+  const sel = HS_S.sel && HS_S.sel.el === el && hs12ArtOk(HS_S.sel.art);
+  const hover = hs12Hover(el);
+  if (sel || hover) {
+    ctx.strokeStyle = sel ? "#ffd76b" : "#ffffff"; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(cx, cy, radius, 0, Math.PI * 2); ctx.stroke();
+  }
+  return sel || hover;
+}
+function hs12Beschriftung(ctx, el, cx, cy, farbe, scale) {
+  if (scale > 0.35 || hs12Hover(el)
+    || (HS_S.sel && HS_S.sel.el === el)) {
+    hs11LabelZeichne(ctx, el.name || el.id || "", cx, cy, farbe);
+  }
+}
+function hs12DorflebenZeichne(ctx, scale) {
+  for (const el of HS12_DORFLEBEN_LISTE) {
+    const cx = hsPx(el.x), cy = hsPy(el.y);
+    const aktiv = hs12Ring(ctx, el, cx, cy, 18);
+    ctx.strokeStyle = "#191510"; ctx.lineWidth = 1.6;
+    if (el.typ === "scheune") {
+      // Klinker-Scheune: roter Koerper, dunkles Dach, Holztor.
+      ctx.fillStyle = aktiv ? "#c65a4a" : "#a84a3c";
+      ctx.beginPath(); ctx.rect(cx - 15, cy - 6, 30, 15); ctx.fill(); ctx.stroke();
+      ctx.strokeStyle = "#3b332a"; ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.moveTo(cx - 17, cy - 6); ctx.lineTo(cx, cy - 15); ctx.lineTo(cx + 17, cy - 6);
+      ctx.stroke();
+      ctx.fillStyle = "#5e4326"; ctx.strokeStyle = "#191510"; ctx.lineWidth = 1.4;
+      ctx.beginPath(); ctx.rect(cx - 5, cy - 1, 10, 10); ctx.fill(); ctx.stroke();
+      hs12Beschriftung(ctx, el, cx, cy - 20, "#ffb3a0", scale);
+    } else if (el.typ === "silo") {
+      // Getreidesilo: silberner Turm mit Kegeldach-Krone.
+      ctx.fillStyle = aktiv ? "#e8eef4" : "#c0c6ce";
+      ctx.beginPath(); ctx.rect(cx - 6, cy - 13, 12, 30); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = "#7d858d";
+      ctx.beginPath();
+      ctx.moveTo(cx - 8, cy - 13); ctx.lineTo(cx, cy - 21); ctx.lineTo(cx + 8, cy - 13);
+      ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.strokeStyle = "rgba(25,21,16,0.55)"; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(cx, cy - 8); ctx.lineTo(cx, cy + 15); ctx.stroke();
+      hs12Beschriftung(ctx, el, cx, cy - 25, "#dfe6ee", scale);
+    } else if (el.typ === "strohballen") {
+      // Strohballen-Cluster: warmgoldene Rundballen auf dem Feld.
+      ctx.fillStyle = aktiv ? "#f0cd6a" : "#d9b24a";
+      ctx.lineWidth = 1.4;
+      for (const o of [[-10, -3], [1, 4], [11, -4], [3, -9]]) {
+        ctx.beginPath(); ctx.arc(cx + o[0], cy + o[1], 4.5, 0, Math.PI * 2);
+        ctx.fill(); ctx.stroke();
+      }
+      hs12Beschriftung(ctx, el, cx, cy - 18, "#ffe08a", scale);
+    } else if (el.typ === "anleger") {
+      // Stichkanal-Anleger: Holzsteg zum Westufer, Poller, Rettungsring.
+      ctx.strokeStyle = "#8a6a42"; ctx.lineWidth = 5; ctx.lineCap = "round";
+      ctx.beginPath(); ctx.moveTo(cx - 15, cy + 5); ctx.lineTo(cx + 15, cy - 3); ctx.stroke();
+      ctx.fillStyle = "#2b2e33"; ctx.strokeStyle = "#191510"; ctx.lineWidth = 1.2;
+      for (const o of [[-8, 9], [2, 6], [12, 3]]) {
+        ctx.beginPath(); ctx.arc(cx + o[0], cy + o[1], 2.6, 0, Math.PI * 2);
+        ctx.fill(); ctx.stroke();
+      }
+      ctx.strokeStyle = "#d64541"; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.arc(cx - 15, cy - 6, 5, 0, Math.PI * 2); ctx.stroke();
+      ctx.strokeStyle = "#191510"; ctx.lineWidth = 1.6;
+      ctx.beginPath(); ctx.moveTo(cx - 15, cy - 13); ctx.lineTo(cx - 15, cy + 4); ctx.stroke();
+      hs12Beschriftung(ctx, el, cx, cy - 18, "#9fd8ff", scale);
+    } else if (el.typ === "signal") {
+      // Bahnhof-Signal: Mast mit Schirm und Rot/Grün-Lampen.
+      ctx.strokeStyle = "#9aa2ab"; ctx.lineWidth = 3; ctx.lineCap = "round";
+      ctx.beginPath(); ctx.moveTo(cx, cy + 11); ctx.lineTo(cx, cy - 13); ctx.stroke();
+      ctx.fillStyle = "#22252a"; ctx.strokeStyle = "#191510"; ctx.lineWidth = 1.4;
+      ctx.beginPath(); ctx.rect(cx - 5, cy - 16, 10, 13); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = "#ff5a4e";
+      ctx.beginPath(); ctx.arc(cx, cy - 12, 2.2, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = "#5dff8c";
+      ctx.beginPath(); ctx.arc(cx, cy - 6.5, 2.2, 0, Math.PI * 2); ctx.fill();
+      hs12Beschriftung(ctx, el, cx, cy - 21, "#b8ffc8", scale);
+    } else if (el.typ === "biergarten") {
+      // Dorf-Biergarten: Garnituren, Sonnenschirme, Lichterkette.
+      ctx.fillStyle = "#a67c52"; ctx.lineWidth = 1.4;
+      for (const o of [[-13, 0], [0, 5], [13, -1]]) {
+        ctx.beginPath(); ctx.rect(cx + o[0] - 6, cy + o[1] - 2.5, 12, 5);
+        ctx.fill(); ctx.stroke();
+      }
+      ctx.fillStyle = "#d64541";
+      ctx.beginPath(); ctx.arc(cx - 13, cy - 7, 6, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = "#3f7fbf";
+      ctx.beginPath(); ctx.arc(cx + 13, cy - 8, 6, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = "#ffd76b"; ctx.strokeStyle = "#191510"; ctx.lineWidth = 1;
+      for (let i = 0; i <= 6; i++) {
+        const lx = cx - 18 + i * 6;
+        const ly = cy - 13 - Math.round(Math.sin(i / 6 * Math.PI) * 4);
+        ctx.beginPath(); ctx.arc(lx, ly, 1.8, 0, Math.PI * 2); ctx.fill();
+      }
+      hs12Beschriftung(ctx, el, cx, cy - 22, "#ffd76b", scale);
+    }
+  }
+}
+function hs12SportparkZeichne(ctx, scale) {
+  for (const el of HS12_SPORTPARK_LISTE) {
+    const cx = hsPx(el.x), cy = hsPy(el.y);
+    const aktiv = hs12Ring(ctx, el, cx, cy, el.typ === "bolzplatz" ? 30 : 17);
+    ctx.strokeStyle = "#191510"; ctx.lineWidth = 1.6;
+    if (el.typ === "bolzplatz") {
+      // Bolzplatz: Rasenfeld mit Markierungen, Toren und Flutlichtmasten.
+      ctx.fillStyle = aktiv ? "rgba(90,175,100,0.7)" : "rgba(70,150,80,0.55)";
+      ctx.beginPath(); ctx.rect(cx - 27, cy - 16, 54, 32); ctx.fill(); ctx.stroke();
+      ctx.strokeStyle = "rgba(245,245,240,0.9)"; ctx.lineWidth = 1.4;
+      ctx.beginPath(); ctx.moveTo(cx, cy - 16); ctx.lineTo(cx, cy + 16); ctx.stroke();
+      ctx.beginPath(); ctx.arc(cx, cy, 7, 0, Math.PI * 2); ctx.stroke();
+      ctx.strokeStyle = "#191510"; ctx.lineWidth = 1.2;
+      ctx.beginPath(); ctx.rect(cx - 30, cy - 5, 3, 10); ctx.stroke();
+      ctx.beginPath(); ctx.rect(cx + 27, cy - 5, 3, 10); ctx.stroke();
+      for (const o of [[-24, -13], [24, -13], [-24, 13], [24, 13]]) {
+        ctx.strokeStyle = "#3a3f45"; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.moveTo(cx + o[0], cy + o[1]);
+        ctx.lineTo(cx + o[0], cy + o[1] - 9); ctx.stroke();
+        ctx.fillStyle = "#ffd76b";
+        ctx.beginPath(); ctx.arc(cx + o[0], cy + o[1] - 10, 2.4, 0, Math.PI * 2); ctx.fill();
+      }
+      hs12Beschriftung(ctx, el, cx, cy - 26, "#b8ffc8", scale);
+    } else if (el.typ === "feuerwehr") {
+      // Feuerwehr Hesepe: rotes Gerätehaus mit Toren und Schlauchturm.
+      ctx.fillStyle = aktiv ? "#d64541" : "#b03a34";
+      ctx.beginPath(); ctx.rect(cx - 16, cy - 7, 26, 15); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = "#f2ead2";
+      ctx.beginPath(); ctx.rect(cx + 11, cy - 13, 8, 21); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = "#5e4326";
+      for (const o of [-12, -3, 6]) {
+        ctx.beginPath(); ctx.rect(cx + o, cy + 1, 7, 7); ctx.fill(); ctx.stroke();
+      }
+      hs12Beschriftung(ctx, el, cx, cy - 17, "#ffb3ab", scale);
+    } else if (el.typ === "spielplatz") {
+      // Spielplatz: Sandflaeche mit Geräten in Signalfarben.
+      ctx.fillStyle = "#e3c98a";
+      ctx.beginPath(); ctx.arc(cx, cy, 12, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = "#d64541";
+      ctx.beginPath(); ctx.rect(cx - 10, cy - 4, 9, 6); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = "#3f7fbf";
+      ctx.beginPath(); ctx.arc(cx + 6, cy - 3, 4, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.strokeStyle = "#191510"; ctx.lineWidth = 1.4;
+      ctx.beginPath(); ctx.moveTo(cx - 3, cy + 8); ctx.lineTo(cx + 9, cy + 8); ctx.stroke();
+      hs12Beschriftung(ctx, el, cx, cy - 17, "#ffe08a", scale);
+    } else if (el.typ === "pavillon") {
+      // Pavillon: sechseckiges dunkles Dach ueber Pfosten.
+      ctx.fillStyle = aktiv ? "#71879c" : "#5d6d7e";
+      ctx.beginPath();
+      for (let i = 0; i < 6; i++) {
+        const a = i / 6 * Math.PI * 2;
+        const px2 = cx + Math.cos(a) * 13;
+        const py2 = cy - 4 + Math.sin(a) * 8;
+        if (i === 0) ctx.moveTo(px2, py2); else ctx.lineTo(px2, py2);
+      }
+      ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = "#8a6a42";
+      for (const o of [[-9, 4], [9, 4], [0, 8]]) {
+        ctx.beginPath(); ctx.arc(cx + o[0], cy + o[1], 2, 0, Math.PI * 2);
+        ctx.fill(); ctx.stroke();
+      }
+      hs12Beschriftung(ctx, el, cx, cy - 17, "#d7e6ff", scale);
+    } else if (el.typ === "litfasssaeule") {
+      // Litfasssaeule: runde Plakatsaeule mit farbigen Baendern.
+      ctx.fillStyle = "#e8e2d2";
+      ctx.beginPath(); ctx.rect(cx - 5, cy - 11, 10, 22); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = "#d64541"; ctx.fillRect(cx - 5, cy - 8, 10, 4);
+      ctx.fillStyle = "#3f7fbf"; ctx.fillRect(cx - 5, cy - 3, 10, 4);
+      ctx.fillStyle = "#e7c94a"; ctx.fillRect(cx - 5, cy + 2, 10, 4);
+      ctx.fillStyle = "#22252a";
+      ctx.beginPath(); ctx.rect(cx - 6, cy - 14, 12, 3); ctx.fill(); ctx.stroke();
+      hs12Beschriftung(ctx, el, cx, cy - 18, "#f2e7c9", scale);
+    }
+  }
+}
+function hs12TooltipHtml(el) {
+  const artName = {scheune: "Klinker-Scheune", silo: "Getreidesilo",
+    strohballen: "Strohballen-Feld", anleger: "Stichkanal-Anleger",
+    signal: "Bahnhof-Signal", biergarten: "Dorf-Biergarten",
+    bolzplatz: "Bolzplatz", feuerwehr: "Feuerwehr Hesepe",
+    spielplatz: "Spielplatz", pavillon: "Park-Pavillon",
+    litfasssaeule: "Litfaßsäule"}[el.typ] || "Studio-v12-Ort";
+  return "<b>" + esc(el.name || el.id || artName) + "</b> · " + esc(artName)
+    + " (Studio v12)<br>"
+    + esc(el.beschreibung || "") + "<br>"
+    + "Box-Budget: " + zahl(el.boxen || 0) + " Boxen<br>"
+    + "X (" + zahl(Math.round((+el.x || 0) * 10) / 10) + " m, Y "
+    + zahl(Math.round((+el.y || 0) * 10) / 10) + " m)<br>"
+    + "Abstand vom LAB (0, 0): " + zahl(Math.round(hsPoiDist(el) * 10) / 10) + " m";
+}
 function hsSegmentZeichne(ctx, s, farbe, breite, strich) {
   ctx.strokeStyle = farbe; ctx.lineWidth = Math.max(1, breite || 1);
   ctx.lineCap = "round"; ctx.lineJoin = "round";
@@ -2981,6 +3476,8 @@ function hsTooltipVerstecke() {
   HS_S.poiHover = null;
   HS_S.hover9 = null;
   HS_S.hover10 = null;
+  HS_S.hover11 = null;
+  HS_S.hover12 = null;
 }
 function hsBytesText(bytes) {
   const b = +bytes;
@@ -3369,6 +3866,15 @@ function hsZeichne() {
   if (hsEbene("chkEbeneLampen")) {
     for (const l of HS10_LAMPEN) hsLampeZeichne(ctx, l, v.scale);
   }
+  // Studio v11 ueber der Daemmerung: Bus-Haeuschen, Leitplanken, Uhr.
+  if (hsEbene("chkEbeneBushaeuschen")) {
+    for (const h of HS11_HAEUSCHEN) hs11BushaeuschenZeichne(ctx, h, v.scale);
+  }
+  if (hsEbene("chkEbeneLeitplanken")) hs11LeitplankenZeichne(ctx, v.scale);
+  if (hsEbene("chkEbeneBahnuebergang")) hs11BahnZeichne(ctx, v.scale, d);
+  // Studio v12 ueber der v11-Ebene: Dorfleben/Hoefe, Sport/Feuerwehr/Park.
+  if (hsEbene("chkEbeneDorfleben")) hs12DorflebenZeichne(ctx, v.scale);
+  if (hsEbene("chkEbeneSportpark")) hs12SportparkZeichne(ctx, v.scale);
   const camX = hsPx(HS_S.kamera.x), camY = hsPy(HS_S.kamera.y);
   const richtRad = regl.winkel * Math.PI / 180;
   ctx.strokeStyle = "#ffd76b"; ctx.lineWidth = 2;
@@ -3390,6 +3896,10 @@ function hsBudgetZeige() {
     : b.stufe === "teuer" ? "Teuer: über 2800 Tri" : "Drüber: deutlich über 2800 Tri";
   const stufeKlasse = b.stufe === "im-ziel" ? "badge live"
     : b.stufe === "teuer" ? "badge still" : "badge fehlt";
+  const v12Boxen = (hsEbene("chkEbeneDorfleben")
+      ? HS12_DORFLEBEN_LISTE.reduce((s, e) => s + (+e.boxen || 0), 0) : 0)
+    + (hsEbene("chkEbeneSportpark")
+      ? HS12_SPORTPARK_LISTE.reduce((s, e) => s + (+e.boxen || 0), 0) : 0);
   const zeile = (klasse, label, farbe) =>
     '<div class="hesepe-budget-zeile"><span><span class="hs-punkt" style="background:'
     + farbe + '"></span>' + label + '</span><b>' + zahl(b[klasse].geb)
@@ -3404,6 +3914,8 @@ function hsBudgetZeige() {
     + zahl(b.auslastung) + " %</b></div>"
     + '<div class="hesepe-budget-zeile"><span>FPS-Schätzung (Ziel 50)</span><b>ca. '
     + zahl(b.fps) + " FPS</b></div>"
+    + '<div class="hesepe-budget-zeile"><span>Studio-v12-Layer (Boxen aktiv)</span><b>'
+    + zahl(v12Boxen) + " Boxen</b></div>"
     + '<p style="margin:8px 0 0"><span class="' + stufeKlasse + '">'
     + stufeText + "</span></p>";
 }
@@ -3431,14 +3943,17 @@ function hsInspektorFuellen() {
     box.innerHTML = '<p class="zeile klein">Gebäude, Straße, Zone, '
       + "Haltestelle, Pass-3-Ort, 1:1-Bus-Haltestelle (6), "
       + "Bulli-Auftragsroute (6), Entdeckungsort (8), "
-      + "Stichkanal-/Traktor-Route oder Nachtlaterne (28) in der Karte "
+      + "Stichkanal-/Traktor-Route, Nachtlaterne (28), Bus-Häuschen (6), "
+      + "Leitplanke/Pfosten, Kurven-Tafel, Bahnübergang, Kirchturm-Uhr, "
+      + "Scheune/Silo, Strohballen, Anleger/Signal, Biergarten, "
+      + "Bolzplatz, Feuerwehr, Spielplatz, Pavillon oder Litfaßsäule in der Karte "
       + "anklicken – Name, Zone, Koordinate, Größe, Fahrpreis oder "
       + "Routen-Details stehen dann hier.</p>";
     return;
   }
   const el = sel.el;
   const artText = { gebaeude: "Gebäude", strasse: "Straße", zone: "Zone",
-    haltestelle: "Haltestelle", namedPoi: "Pass-3-Ort", busStop: "Bus-Haltestelle (6)", bulliJob: "Bulli-Auftrag (6)", entdeckung: "Entdeckungsort (8)", ruralRoute: "Stichkanal & Traktor", nachtlampe: "Nachtlaterne (28)" }[sel.art] || sel.art;
+    haltestelle: "Haltestelle", namedPoi: "Pass-3-Ort", busStop: "Bus-Haltestelle (6)", bulliJob: "Bulli-Auftrag (6)", entdeckung: "Entdeckungsort (8)", ruralRoute: "Stichkanal & Traktor", nachtlampe: "Nachtlaterne (28)", bushaeuschen: "Bus-Häuschen (6)", leitplanke: "Leitplanke & Pfosten", kurventafel: "Kurven-Tafel (6)", bahnuebergang: "Bahnübergang & Uhr", kirchturmuhr: "Kirchturm-Uhr", scheune: "Klinker-Scheune", silo: "Getreidesilo", strohballen: "Strohballen-Feld", anleger: "Stichkanal-Anleger", signal: "Bahnhof-Signal", biergarten: "Dorf-Biergarten", bolzplatz: "Bolzplatz & Flutlicht", feuerwehr: "Feuerwehr Hesepe", spielplatz: "Spielplatz", pavillon: "Park-Pavillon", litfasssaeule: "Litfaßsäule" }[sel.art] || sel.art;
   if (titel) titel.textContent = artText + ": " + (el.name || el.id || "–");
   const zeilen = [];
   const add = (label, wert) => zeilen.push('<div class="hs-zeile">'
@@ -3506,6 +4021,44 @@ function hsInspektorFuellen() {
     if (el.bereich) add("Bereich", el.bereich);
     add("Leuchtfarbe", "255, 206, 118 (Warmgold)");
     add("Leuchtkopfhöhe", "5,6 m über dem Boden");
+    add("Abstand vom LAB (0, 0)",
+      zahl(Math.round(hsPoiDist(el) * 10) / 10) + " m");
+  }
+  if (sel.art === "bushaeuschen") {
+    add("Art", "Glasdach-Bushäuschen mit H-Schild (1:1-Haltestelle)");
+    add("Standort", el.name || el.id);
+    add("Abstand vom LAB (0, 0)",
+      zahl(Math.round(hsPoiDist(el) * 10) / 10) + " m");
+  }
+  if (sel.art === "leitplanke") {
+    const istPfosten11 = el.art === "leitpfosten";
+    add("Art", istPfosten11
+      ? "Leitpfosten-Reihe Im Rehhagen"
+      : "Leitplanke an der B68-Brücke (B68/B218)");
+    add("Länge", zahl(Math.round(hs10LinienLaenge(el.punkte || [], false))) + " m");
+    add("Stützpunkte", zahl((el.punkte || []).length) + " Punkte (1:1-Karte)");
+  }
+  if (sel.art === "kurventafel") {
+    add("Art", "Kurvenwarntafel an der B68-Kurve");
+    add("Abstand vom LAB (0, 0)",
+      zahl(Math.round(hsPoiDist(el) * 10) / 10) + " m");
+  }
+  if (sel.art === "bahnuebergang") {
+    add("Art", "RB18-Bahnübergang Bahnhofstraße (Bramsche-Hesepe)");
+    if (el.linie) add("Linie", el.linie);
+    add("Abstand vom LAB (0, 0)",
+      zahl(Math.round(hsPoiDist(el) * 10) / 10) + " m");
+  }
+  if (sel.art === "kirchturmuhr") {
+    add("Art", "St.-Martin-Kirchturm mit Turmuhr");
+    add("Uhrzeit (Karte)", hsUhrzeitText(HS_S.stunde * 60) + " Uhr");
+    add("Abstand vom LAB (0, 0)",
+      zahl(Math.round(hsPoiDist(el) * 10) / 10) + " m");
+  }
+  if (hs12ArtOk(sel.art)) {
+    add("Art", (el.typ || sel.art) + " (Studio v12)");
+    if (el.beschreibung) add("Beschreibung", el.beschreibung);
+    add("Box-Budget", zahl(el.boxen || 0) + " Boxen (aktiver Layer)");
     add("Abstand vom LAB (0, 0)",
       zahl(Math.round(hsPoiDist(el) * 10) / 10) + " m");
   }
@@ -3596,6 +4149,14 @@ function hsTrefferAn(w, bild) {
   const d = HS_S.daten; if (!d) return null;
   const inRechteck = (e) => Math.abs(w.x - e.x) <= e.w / 2
     && Math.abs(w.y - e.y) <= e.d / 2;
+  // Studio v11: Bus-Haeuschen (Glasdach) vor den H-Schildern pruefen.
+  if (bild && hsEbene("chkEbeneBushaeuschen")) {
+    for (const h of HS11_HAEUSCHEN) {
+      if (Math.hypot(bild.x - hsPx(h.x), bild.y - hsPy(h.y)) <= 15) {
+        return { art: "bushaeuschen", el: h };
+      }
+    }
+  }
   // Studio v9 zuerst: die echten 1:1-Bus-Schilder sind die genaueren
   // Ziele (der Pass-3-Halt LAB liegt nur ~14 px daneben).
   if (bild && hsEbene("chkEbeneBusStops")) {
@@ -3633,6 +4194,54 @@ function hsTrefferAn(w, bild) {
     for (const l of HS10_LAMPEN) {
       if (Math.hypot(bild.x - hsPx(l.x), bild.y - hsPy(l.y)) <= 9) {
         return { art: "nachtlampe", el: l };
+      }
+    }
+  }
+  // Studio v11: Leitplanken-Linien, Kurven-Tafeln, Bahnuebergang, Uhr.
+  if (bild && hsEbene("chkEbeneLeitplanken")) {
+    for (const l of HS11_LEITPLANKEN_LISTE) {
+      for (let i = 1; i < l.punkte.length; i++) {
+        const a = l.punkte[i - 1], b = l.punkte[i];
+        if (hsPunktSegment9(bild, hsPx(a[0]), hsPy(a[1]),
+            hsPx(b[0]), hsPy(b[1])) <= 9) {
+          return { art: "leitplanke", el: Object.assign({
+            x: l.punkte[0][0], y: l.punkte[0][1]}, l) };
+        }
+      }
+    }
+    for (const tf of HS11_TAFELN) {
+      if (Math.hypot(bild.x - hsPx(tf.x), bild.y - hsPy(tf.y)) <= 11) {
+        return { art: "kurventafel", el: tf };
+      }
+    }
+  }
+  if (bild && hsEbene("chkEbeneBahnuebergang")) {
+    const bp11 = hs11BahnPos(d);
+    if (Math.hypot(bild.x - hsPx(bp11.x), bild.y - hsPy(bp11.y)) <= 14) {
+      return { art: "bahnuebergang",
+        el: Object.assign({}, HS11_BAHN_FALLBACK, bp11) };
+    }
+    if (Math.hypot(bild.x - hsPx(HS11_UHR.x),
+        bild.y - hsPy(HS11_UHR.y)) <= 14) {
+      return { art: "kirchturmuhr", el: HS11_UHR };
+    }
+  }
+  // Studio v12: Dorfleben/Hoefe und Sport/Feuerwehr/Park.
+  if (bild && hsEbene("chkEbeneDorfleben")) {
+    for (const el of HS12_DORFLEBEN_LISTE) {
+      const r = el.typ === "biergarten" ? 18
+        : (el.typ === "signal" ? 12 : 15);
+      if (Math.hypot(bild.x - hsPx(el.x), bild.y - hsPy(el.y)) <= r) {
+        return { art: el.typ, el: el };
+      }
+    }
+  }
+  if (bild && hsEbene("chkEbeneSportpark")) {
+    for (const el of HS12_SPORTPARK_LISTE) {
+      const r = el.typ === "bolzplatz" ? 20
+        : (el.typ === "litfasssaeule" ? 11 : 15);
+      if (Math.hypot(bild.x - hsPx(el.x), bild.y - hsPy(el.y)) <= r) {
+        return { art: el.typ, el: el };
       }
     }
   }
@@ -3721,6 +4330,21 @@ if (hsCanvasEl) {
         if (treffer && treffer.art === "nachtlampe") {
           name += " · Nachtlaterne";
         }
+        if (treffer && treffer.art === "bushaeuschen") {
+          name += " · Bus-Häuschen (Glasdach)";
+        }
+        if (treffer && treffer.art === "leitplanke") {
+          name += " · " + (treffer.el.name || "Leitplanke");
+        }
+        if (treffer && treffer.art === "kurventafel") {
+          name += " · Kurven-Tafel";
+        }
+        if (treffer && treffer.art === "bahnuebergang") {
+          name += " · RB18-Übergang";
+        }
+        if (treffer && treffer.art === "kirchturmuhr") {
+          name += " · Kirchturm-Uhr " + hsUhrzeitText(HS_S.stunde * 60);
+        }
       }
       koord.textContent = "X " + zahl(Math.round(w.x * 10) / 10) + " · Y "
         + zahl(Math.round(w.y * 10) / 10) + name;
@@ -3749,7 +4373,28 @@ if (hsCanvasEl) {
         if (!hs10Hover10(t.el)) hsZeichne();
         hsTooltipInfo(p, hsLampeTooltipHtml(t.el), t.el);
         HS_S.hover10 = t.el;
-      } else if (HS_S.poiHover || HS_S.hover9 || HS_S.hover10) {
+      } else if (t && t.art === "bushaeuschen") {
+        if (!hs11Hover(t.el)) hsZeichne();
+        hsTooltipInfo(p, hs11BushaeuschenTooltipHtml(t.el), t.el);
+        HS_S.hover11 = t.el;
+      } else if (t && t.art === "leitplanke") {
+        const lin9 = HS11_LEITPLANKEN_LISTE.find((x) => x.id === t.el.id) || t.el;
+        if (!hs11Hover(lin9)) hsZeichne();
+        hsTooltipInfo(p, hs11LeitplankeTooltipHtml(t.el), lin9);
+        HS_S.hover11 = lin9;
+      } else if (t && t.art === "kurventafel") {
+        if (!hs11Hover(t.el)) hsZeichne();
+        hsTooltipInfo(p, hs11TafelTooltipHtml(t.el), t.el);
+        HS_S.hover11 = t.el;
+      } else if (t && (t.art === "bahnuebergang" || t.art === "kirchturmuhr")) {
+        if (!hs11Hover(t.el)) hsZeichne();
+        hsTooltipInfo(p, hs11BahnTooltipHtml(t.el), t.el);
+        HS_S.hover11 = t.el;
+      } else if (t && hs12ArtOk(t.art)) {
+        if (!hs12Hover(t.el)) hsZeichne();
+        hsTooltipInfo(p, hs12TooltipHtml(t.el), t.el);
+        HS_S.hover12 = t.el;
+      } else if (HS_S.poiHover || HS_S.hover9 || HS_S.hover10 || HS_S.hover11 || HS_S.hover12) {
         hsTooltipVerstecke(); hsZeichne();
       }
       return;
@@ -3778,7 +4423,7 @@ if (hsCanvasEl) {
   });
   hsCanvasEl.addEventListener("pointercancel", () => { HS_S.drag = null; });
   hsCanvasEl.addEventListener("pointerleave", () => {
-    if (HS_S.poiHover || HS_S.hover9 || HS_S.hover10) { hsTooltipVerstecke(); hsZeichne(); }
+    if (HS_S.poiHover || HS_S.hover9 || HS_S.hover10 || HS_S.hover11 || HS_S.hover12) { hsTooltipVerstecke(); hsZeichne(); }
   });
   hsCanvasEl.addEventListener("wheel", (ev) => {
     ev.preventDefault();
@@ -3805,7 +4450,10 @@ if (btnHzReload) btnHzReload.addEventListener("click", () => { stLadeHesepe(); }
 ["chkEbeneStrassen", "chkEbeneGebaeude", "chkEbeneZonen", "chkEbeneBahn",
   "chkEbeneHaltestellen", "chkEbeneBusStops", "chkEbeneBulli", "chkEbeneKegel",
   "chkEbeneHecken", "chkEbeneStichkanal", "chkEbeneWirtschaftswege",
-  "chkEbeneEntdeckung", "chkEbeneRural", "chkEbeneLampen"].forEach((id) => {
+  "chkEbeneEntdeckung", "chkEbeneRural", "chkEbeneLampen",
+  "chkEbeneBushaeuschen", "chkEbeneLeitplanken",
+  "chkEbeneBahnuebergang", "chkEbeneDorfleben",
+  "chkEbeneSportpark"].forEach((id) => {
   const el = $(id); if (!el) return;
   el.addEventListener("change", () => hsZeichne());
 });

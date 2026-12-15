@@ -42,6 +42,25 @@
 #include "gta_ps2_gfx_heim_expansions_3d.h" // PORT-DRESSING
 #include "gta_ps2_gfx_bulli_upgrades.h" // PORT-DRESSING
 #include "gta_ps2_gfx_hero_polish.h" // PORT-DRESSING // Anti-Aliased-Schrift 256x128, proportional (tools/gen_ps2_font.py)
+#include "gta_ps2_gfx_streetlife_p19.h" // GTA-PS2-GFX-P19-STREETLIFE HOOK: Strassenleben Pfeiler 19 (Adapter unten)
+#include "gta_trophies_toast.h" // GTA-ACTIVE-HUD-PHOTO HOOK: 10 Trophaeen + Gold-Toast oben mittig (C++98)
+#include "gta_hesepe_discovery.h" // GTA-ACTIVE-HUD-PHOTO HOOK: 8-Orte-Entdeckung + Kirchturm-Glocke (C++98)
+#include "gta_radio_eq_banner.h" // GTA-ACTIVE-HUD-PHOTO HOOK: Bulli-Radio-EQ-Banner 280 px (C++98)
+#include "gta_ps2_photo_polish.h" // GTA-ACTIVE-HUD-PHOTO HOOK: Postkarten-/Sucher-Rahmen + Live-Lichtvorschau
+static GtaHesepeDiscovery ahpHdState; // GTA-ACTIVE-HUD-PHOTO HOOK: Entdeckungs-Stand (Maske im Checkpoint)
+static int ahpRadioMode = 0; // GTA-ACTIVE-HUD-PHOTO HOOK: Bulli-Sender 0..3 (R1 im Bulli)
+static bool ahpPhotoOn = false; // GTA-ACTIVE-HUD-PHOTO HOOK: Fotomodus ueber R3 (Kamera-Schalter)
+static int ahpLastDeliveries = 0; // GTA-ACTIVE-HUD-PHOTO HOOK: Adapter fuer AUFTRAGS-SERIE X3
+static int ahpDeliveryStreak = 0; // GTA-ACTIVE-HUD-PHOTO HOOK: Lieferungen in Folge (Adapter)
+static void ahpTrFrameHook(float dt); // GTA-ACTIVE-HUD-PHOTO HOOK fwd (Definition vor updateGame)
+// GTA-ACTIVE-VILLAGE-INTERIOR HOOK: Bahnuebergang & Kirchturm-Uhr (16 dyn. Boxen)
+#include "gta_ps2_gfx_crossing_clock.h" // GTA-ACTIVE-VILLAGE-INTERIOR HOOK
+#include "gta_ps2_gfx_village_charm.h" // GTA-ACTIVE-VILLAGE-INTERIOR HOOK // Ortsschilder/Dorfbrunnen/Blumenkaesten/Post (44)
+#include "gta_ps2_gfx_particles.h" // GTA-ACTIVE-FX-BUNDLE HOOK: Bulli-Auspuff/Staub + Abend-Gluehwuermchen (16 Boxen, Adapter unten)
+#include "gta_ps2_gfx_rain_puddles.h" // GTA-ACTIVE-FX-BUNDLE HOOK: Glanz-Pfuetzen + Tropfenringe (20 Boxen, Adapter unten)
+#include "gta_ps2_gfx_water_flags.h" // GTA-ACTIVE-FX-BUNDLE HOOK: Stichkanal-Glanz/Fahnen/Leuchtschilder (20 Boxen, Adapter unten)
+#include "gta_ps2_gfx_sky_celestials.h" // GTA-ACTIVE-FX-BUNDLE HOOK: Sonnen-/Mond-Halos + Nachtsterne (max. 20 Quads, Adapter unten)
+#include "gta_ps2_gfx_traffic_lights.h" // GTA-ACTIVE-FX-BUNDLE HOOK: Abend-Scheinwerfer + Ruecklichter (28 Boxen, Adapter unten)
 
 // Engine-Schicht (diese Runde): direkter PS2SDK-Pad-Weg, Audio ueber
 // audsrv und Lua-Skripte von der Disc. harte Spiellogik bleibt C++.
@@ -63,6 +82,8 @@ static void initTrafficWalkers();    // Verkehr + Dorf-Fussgaenger (Aufbau)
 static void updateTrafficWalkers(float dt, float elapsed); // je Bildfolge
 static void modalSignal(const char *kindName, int tone); // Meldung wartet: Ton + Log
 static void phoneSpeechPlay(); // Telefon-Event: echte Sprache (Audio-Kind 4)
+static void fxBootHook();          // GTA-ACTIVE-FX-BUNDLE HOOK: FX-Boxen beim Weltbau (Adapter unten)
+static void fxFrameHook(float dt); // GTA-ACTIVE-FX-BUNDLE HOOK: dt fuer FX-Ticks im Renderer merken
 static void voicePlay(int clip);    // Sprachbank-Clip 0..72 (de-DE)
 static void spawnBlood(float x, float y, float r); // Blutlache (Definition unten)
 static void killResident(int idx); // Leiche/Verbluten (Definition unten)
@@ -1425,6 +1446,8 @@ struct CheckpointState {
     int invCount[INV_COUNT];
     float invCoffeeT;
     bool invTaken[8];
+    unsigned int hdMask; // GTA-ACTIVE-HUD-PHOTO HOOK: 8-Orte-Maske (hdGetMask/hdSetMask)
+    unsigned int trTrophyMask; // GTA-ACTIVE-HUD-PHOTO HOOK: 10-Bit-Trophaeen-Maske (trGetMask/trSetMask)
 };
 static CheckpointState checkpoint;
 // Hauptmenue (GS_MENU): Start-Snapshot fuer "Neues Spiel", Sitzungs-
@@ -4722,6 +4745,8 @@ static void saveCheckpoint() {
     invSyncTools();
     for (int i = 0; i < INV_COUNT; i++) checkpoint.invCount[i] = invCount[i];
     checkpoint.invCoffeeT = invCoffeeT;
+    checkpoint.hdMask = hdGetMask(&ahpHdState); // GTA-ACTIVE-HUD-PHOTO HOOK: Entdeckungen sichern
+    checkpoint.trTrophyMask = trGetMask(); // GTA-ACTIVE-HUD-PHOTO HOOK: Trophaeen sichern
     for (int i = 0; i < 8; i++) checkpoint.invTaken[i] = invPickups[i].taken;
     if (!initialCheckpointReady) { // erster Save im Init = Startstand
         initialCheckpoint = checkpoint;
@@ -4927,6 +4952,11 @@ static void loadCheckpoint() {
         if (invPickups[i].taken && invPickups[i].cpu >= 0)
             cpuBoxes[invPickups[i].cpu].hidden = 1;
     }
+    hdInit(&ahpHdState); // GTA-ACTIVE-HUD-PHOTO HOOK: Neustart/Init (Banner/Uhr ruhig)
+    hdSetMask(&ahpHdState, checkpoint.hdMask); // GTA-ACTIVE-HUD-PHOTO HOOK: Entdeckungen laden
+    trSetMask(checkpoint.trTrophyMask); // GTA-ACTIVE-HUD-PHOTO HOOK: Trophaeen laden (Queue bleibt Sitzung)
+    ahpRadioMode = 0; rebReset(); // GTA-ACTIVE-HUD-PHOTO HOOK: Radio-Banner ruhig nach Laden
+    ahpLastDeliveries = incrDeliveries; ahpDeliveryStreak = 0; // GTA-ACTIVE-HUD-PHOTO HOOK
     synResetEvent();        // synagogue event restarts calmly; items stay
     rouletteCheckpointReset(); // Roulette-Tisch und Dreck ruhig zuruecksetzen
     disarmTargetIdx = -1; disarmProgress = 0.0f; disarmNotice = 0.0f;
@@ -6077,6 +6107,217 @@ struct PortBulliAdapter : public BulliUpHost {
 static BulliUpState g_portBulliState;
 static PortBulliAdapter g_portBulliHost;
 static int g_portBulliReady = 0;
+// ---- GTA-ACTIVE-VILLAGE-INTERIOR HOOK: Dorfcharme/Uebergang/Innenraum (Adapter) ----
+// Port-Paket B (wt-145) auf der aktiven Linie 3dc39e2: 44 statische
+// Dorfcharme-Boxen (vc) + 46 statische Hallen-Innenraum-Boxen (hall,
+// Aufruf unten beim Weltbau ueber die addBox-Schleife) VOR dem
+// Spieler-Block, 16 dynamische Uebergang/Uhr-Boxen (cc) NACH dem
+// Spieler-Block. Alle Boxen ueber appendCpuBox (Pool-Wache und
+// sec/rad macht die aktive Linie), 0 neue Wandkollisionen, keine Atomics.
+// RB18-Wache: Die aktive Linie fuehrt keinen Zugzustand (kein
+// routes/alive-Include, kein Zug-Mesh) - ccRenderTickHook speist
+// einen fernen Waechter-Wert (Kreuzung + 10000 m), Schranken und
+// Blinker bleiben offen/dunkel; die Kirchturm-Uhr laeuft echt
+// ueber dayClock. Spaeter nur den Waechter-Wert ersetzen.
+static int vcHostAddBox(void *ctx, float cx, float cy, float cz,
+                        float hx, float hy, float hz,
+                        int r, int g, int b, int texId, int glow) {
+    float cen[3];
+    float ax0[3] = {1.0f, 0.0f, 0.0f};
+    float ax1[3] = {0.0f, 1.0f, 0.0f};
+    float ax2[3] = {0.0f, 0.0f, 1.0f};
+    int ci;
+    (void)ctx;
+    cen[0] = cx; cen[1] = cy; cen[2] = cz;
+    ci = appendCpuBox(cen, ax0, ax1, ax2, hx, hy, hz, 0.0f,
+                      makeColor(r, g, b));
+    if (ci < 0) return -1;
+    cpuBoxes[ci].texTop = texId;
+    cpuBoxes[ci].texSide = texId;
+    cpuBoxes[ci].glow = glow ? 1 : 0;
+    return ci;
+}
+static VcState g_vcState;
+static VcHost g_vcHost;
+static int g_vcEnabled = 0;
+static void vcBootHook() {
+    int before = numCpuBoxes;
+    if (playerCpuStart >= 0) {
+        printf("village charm AUS: spieler-block steht schon (start=%d)\n",
+               playerCpuStart);
+        fflush(stdout);
+        return;
+    }
+    if (numCpuBoxes + VC_BOX_COUNT + 2 > MAX_CPU_BOXES) {
+        printf("village charm AUS: cpuBoxes=%d + %d + 2 > %d\n",
+               numCpuBoxes, VC_BOX_COUNT, MAX_CPU_BOXES);
+        fflush(stdout);
+        return;
+    }
+    g_vcHost.addBox = vcHostAddBox;
+    g_vcHost.ctx = 0;
+    if (vcBuild(&g_vcState, &g_vcHost) != VC_BOX_COUNT) {
+        printf("village charm AUS: nur %d boxen gebaut\n",
+               g_vcState.builtBoxes);
+        fflush(stdout);
+        return;
+    }
+    g_vcEnabled = 1;
+    printf("village charm ready boxen=%d cpu_boxes=%d first=%d statisch_vor_spieler=1\n",
+           g_vcState.builtBoxes, numCpuBoxes, before);
+    fflush(stdout);
+}
+static int ccHostAddBox(void *ctx, float cx, float cy, float cz,
+                        float hx, float hy, float hz,
+                        int r, int g, int b, int glow) {
+    float cen[3];
+    float ax0[3] = {1.0f, 0.0f, 0.0f};
+    float ax1[3] = {0.0f, 1.0f, 0.0f};
+    float ax2[3] = {0.0f, 0.0f, 1.0f};
+    int ci;
+    (void)ctx;
+    cen[0] = cx; cen[1] = cy; cen[2] = cz;
+    ci = appendCpuBox(cen, ax0, ax1, ax2, hx, hy, hz, 0.0f,
+                      makeColor(r, g, b));
+    if (ci < 0) return -1;
+    cpuBoxes[ci].texTop = -1;
+    cpuBoxes[ci].texSide = -1;
+    cpuBoxes[ci].glow = glow ? 1 : 0;
+    return ci;
+}
+static int ccHostUpdateBox(void *ctx, int idx,
+                           float cx, float cy, float cz,
+                           float hx, float hy, float hz,
+                           float ax0x, float ax0y, float ax0z,
+                           float ax1x, float ax1y, float ax1z,
+                           float ax2x, float ax2y, float ax2z,
+                           int r, int g, int b, int glow) {
+    CpuBox *box;
+    (void)ctx;
+    if (idx < 0 || idx >= numCpuBoxes) return 0;
+    box = &cpuBoxes[idx];
+    box->cen[0] = cx; box->cen[1] = cy; box->cen[2] = cz;
+    box->ax0[0] = ax0x; box->ax0[1] = ax0y; box->ax0[2] = ax0z;
+    box->ax1[0] = ax1x; box->ax1[1] = ax1y; box->ax1[2] = ax1z;
+    box->ax2[0] = ax2x; box->ax2[1] = ax2y; box->ax2[2] = ax2z;
+    box->hx = hx; box->hy = hy; box->hz = hz;
+    box->col = makeColor(r, g, b);
+    box->colB = box->col;
+    box->glow = glow ? 1 : 0;
+    box->rad = sqrtf(hx * hx + hy * hy + hz * hz);
+    box->sec = secIndexOf(cx, cy);
+    return 1;
+}
+static CcState g_ccState;
+static CcHost g_ccHost;
+static int g_ccEnabled = 0;
+static void ccBootHook() {
+    int before = numCpuBoxes;
+    int dynStart = (playerCpuStart >= 0)
+        ? playerCpuStart + playerCpuCount : 0;
+    if (numCpuBoxes + 20 > MAX_CPU_BOXES) {
+        printf("crossing clock AUS: cpuBoxes=%d + 20 > %d\n",
+               numCpuBoxes, MAX_CPU_BOXES);
+        fflush(stdout);
+        return;
+    }
+    if (before < dynStart) {
+        printf("crossing clock AUS: start=%d < dyn_start=%d\n",
+               before, dynStart);
+        fflush(stdout);
+        return;
+    }
+    g_ccHost.addBox = ccHostAddBox;
+    g_ccHost.updateBox = ccHostUpdateBox;
+    g_ccHost.ctx = 0;
+    if (ccBootReserve(&g_ccState, &g_ccHost) != CC_BOX_COUNT) {
+        printf("crossing clock AUS: nur %d boxen gebaut\n",
+               g_ccState.builtBoxes);
+        fflush(stdout);
+        return;
+    }
+    g_ccEnabled = 1;
+    printf("crossing clock ready boxes=%d cpu_boxes=%d dyn_start=%d first=%d\n",
+           g_ccState.builtBoxes, numCpuBoxes, dynStart, before);
+    fflush(stdout);
+}
+static void ccRenderTickHook(float dt) {
+    int inInterior;
+    if (!g_ccEnabled) return;
+    inInterior = (fabsf(playerX) < 14.15f && playerY > -8.15f
+                  && playerY < 8.15f) ? 1 : 0;
+    if (!inInterior && insideEnterableBuilding(playerX, playerY, 0))
+        inInterior = 1;
+    ccTick(&g_ccState, &g_ccHost, dt, CC_CROSS_X + 10000.0f, CC_CROSS_Y,
+           dayClock, inInterior); // GTA-ACTIVE-VILLAGE-INTERIOR HOOK
+}
+
+// ---- GTA-PS2-GFX-P19-STREETLIFE HOOK: Strassenleben (Adapter) ----
+// 48 statische Boxen aus gta_ps2_gfx_streetlife_p19.h
+// (16 Granit-Bordsteine, 6 Verkehrs- und Wegweiser-Schilder,
+// 6 Schaufenster mit Markisen, 2 Stromkaesten und 2
+// Sitzgruppen): je Eintrag genau eine appendCpuBox (kein
+// librw-Atomic), Textur und Leuchtflag wie im Header, 0
+// Wandkollisionen, kein Tick und keine Updates (0 Laufzeit-CPU-
+// Kosten). Boot-Reihenfolge: p19BootHook laeuft am Ende
+// von portBuildDressing beim Weltbau, also VOR dem
+// Spieler-Block (playerCpuStart/playerCpuCount stehen noch
+// nicht). Alle 48 Boxen liegen damit im statischen Bereich
+// (Index < playerCpuStart) und werden vom gta_far_render-
+// Grid gedistanziert und gecullt.
+// Pool-Wache: ohne 48+2 freie Plaetze in
+// cpuBoxes[MAX_CPU_BOXES] bleibt das Strassenleben aus
+// (kein Ueberlauf; appendCpuBox waecht mit). Statik-Wache:
+// steht der Spieler-Block schon, bricht der Hook ab, statt
+// doch dynamisch zu landen.
+static int p19HostAddBox(void *ctx, float cx, float cy, float cz,
+                         float hx, float hy, float hz,
+                         int texId, int r, int g, int b, int glow) {
+    float cen[3];
+    float ax0[3] = {1.0f, 0.0f, 0.0f};
+    float ax1[3] = {0.0f, 1.0f, 0.0f};
+    float ax2[3] = {0.0f, 0.0f, 1.0f};
+    int ci;
+    (void)ctx;
+    cen[0] = cx; cen[1] = cy; cen[2] = cz;
+    ci = appendCpuBox(cen, ax0, ax1, ax2, hx, hy, hz, 0.0f,
+                      makeColor(r, g, b));
+    if (ci < 0) return -1;
+    cpuBoxes[ci].texTop = texId;
+    cpuBoxes[ci].texSide = texId;
+    cpuBoxes[ci].glow = glow ? 1 : 0;
+    return ci;
+}
+static P19State g_p19State;
+static P19Host g_p19Host;
+static int g_p19Enabled = 0;
+static void p19BootHook() {
+    int before = numCpuBoxes;
+    if (playerCpuStart >= 0) {
+        printf("p19 streetlife AUS: spieler-block steht schon (start=%d)\n",
+               playerCpuStart);
+        fflush(stdout);
+        return;
+    }
+    if (numCpuBoxes + P19_BOX_COUNT + 2 > MAX_CPU_BOXES) {
+        printf("p19 streetlife AUS: cpuBoxes=%d + %d + 2 > %d\n",
+               numCpuBoxes, P19_BOX_COUNT, MAX_CPU_BOXES);
+        fflush(stdout);
+        return;
+    }
+    g_p19Host.addBox = p19HostAddBox;
+    g_p19Host.ctx = 0;
+    if (p19Build(&g_p19State, &g_p19Host) != P19_BOX_COUNT) {
+        printf("p19 streetlife AUS: nur %d boxen gebaut\n",
+               g_p19State.builtBoxes);
+        fflush(stdout);
+        return;
+    }
+    g_p19Enabled = 1;
+    printf("ps2 gfx p19 streetlife ready boxen=%d cpu_boxes=%d first=%d statisch_vor_spieler=1\n",
+           g_p19State.builtBoxes, numCpuBoxes, before);
+    fflush(stdout);
+}
 static void portBuildDressing() {
     int before = numCpuBoxes;
     gfxGuardReset(&g_portGuardState);
@@ -6103,6 +6344,7 @@ static void portBuildDressing() {
     if (hpBuild(&g_portHpState, &g_portHpHost) == HP_BOX_COUNT)
         printf("hero polish ready boxes=%d cpu_boxes=%d first=%d\n",
                g_portHpState.builtBoxes, numCpuBoxes, before);
+    p19BootHook(); // GTA-PS2-GFX-P19-STREETLIFE HOOK: 48 Boxen statisch vor Spieler-Block -> far_render-Grid
     fflush(stdout);
 }
 static void portBulliBoot() {
@@ -6821,6 +7063,9 @@ static void buildVillage() {
     fflush(stdout);
 }
 
+// GTA-ACTIVE-VILLAGE-INTERIOR HOOK: LAB-Hallen-Innenraum (46 statische Boxen, addBox-Stil:
+// nach addBox/addGlowBox/makeColor und vor buildRoom() einbinden
+#include "gta_ps2_gfx_hall_interior.h" // GTA-ACTIVE-VILLAGE-INTERIOR HOOK
 static void buildRoom() {
     BBox bb;
     bb.inf.x = bb.inf.y = bb.inf.z = -1000.0f;
@@ -7311,6 +7556,8 @@ static void buildRoom() {
     // PORT-DRESSING (Muse): Leitplanken, Bushaltestellen, Heim-
     // Ausbauten und Hof-Details vor dem Dorf (statisch, 0 wallCols).
     portBuildDressing();
+    vcBootHook(); // GTA-ACTIVE-VILLAGE-INTERIOR HOOK: Dorfcharme statisch vor Spieler-Block
+    gtaGfxHallInteriorBuild(); // GTA-ACTIVE-VILLAGE-INTERIOR HOOK: Hallen-Innenraum statisch vor Spieler-Block
     // Dorfwelt Hesepe: Strassen, vier begehbare Versorgungsgebaeude
     // und Wohnhaus-Kulissen aus der Gebaeudetabelle (suedlich des Tors).
     buildVillage();
@@ -7325,6 +7572,8 @@ static void buildRoom() {
     buildingPlayer = false;
     playerCpuCount = numCpuBoxes - playerCpuStart;
     portBulliBoot(); // PORT-BULLI: Anbauteile im dynamischen Bereich
+    ccBootHook(); // GTA-ACTIVE-VILLAGE-INTERIOR HOOK: Uebergang/Uhr im dynamischen Bereich
+    fxBootHook(); // GTA-ACTIVE-FX-BUNDLE HOOK: FX-Boxen im dynamischen Bereich
     // Residents (asylum seekers), police and security officers.
     makeNpc(NPC_RESIDENT, -8, -3.1f, -1.5708f,
             makeColor(92, 84, 78), makeColor(178, 84, 62),
@@ -9624,6 +9873,15 @@ static void bulliUnloadAll() {
 static void updateBulliDriving(float dt, uint32 buttons, uint32 pressed, float elapsed) {
     (void)elapsed;
     if (bulliHornCd > 0.0f) bulliHornCd -= dt;
+    if (pressed & (uint32)sk::PADR1) { // GTA-ACTIVE-HUD-PHOTO HOOK: R1 = naechster Bulli-Sender
+        ahpRadioMode = (ahpRadioMode + 1) % 4;
+        rebTrigger(ahpRadioMode); // GTA-ACTIVE-HUD-PHOTO HOOK: EQ-Banner zum Senderwechsel
+        showMsg("BULLI-RADIO", rebStationName(ahpRadioMode), "R1 = NAECHSTER SENDER",
+                "", 255, 190, 90, 2.5f, false);
+        audioTone(0);
+        printf("bulli radio mode=%d name=%s\n", ahpRadioMode, rebStationName(ahpRadioMode));
+        fflush(stdout);
+    }
     if (((pressed & (uint32)sk::PADL3) || (pressed & (uint32)sk::PADR3)) && bulliHornCd <= 0.0f) {
         bulliHornCd = 0.4f;
         sfxPlay(8); // Hupe
@@ -9954,6 +10212,58 @@ static void updateMainMenu(uint32 pressed) {
     }
 }
 
+static int ahpZoneAt(float px, float py) { // GTA-ACTIVE-HUD-PHOTO HOOK: 6 Aussenzonen um die Halle (Adapter)
+    float dx = px, dy = py + 4.8f; // Spawn (0,-4.8) ist der Mittelpunkt
+    float ax = dx < 0.0f ? -dx : dx, ay = dy < 0.0f ? -dy : dy;
+    if (dx * dx + dy * dy < 14400.0f) return -1; // 120 m: Halle selbst zaehlt nicht als Aussenzone
+    if (ax > ay * 1.5f) return dx > 0.0f ? 0 : 3; // Ost / West
+    if (ay > ax * 1.5f) return dy > 0.0f ? 1 : 4; // Nord / Sued
+    return (dx > 0.0f && dy > 0.0f) ? 2 : 5; // Nordost / uebrige Diagonale
+}
+static void ahpTrFrameHook(float dt) { // GTA-ACTIVE-HUD-PHOTO HOOK: 10 Live-Trigger + Toast-Uhr
+    int sfxOut;
+    float px, py;
+    if (msgModal || ahpPhotoOn) return; // GTA-ACTIVE-HUD-PHOTO HOOK: Modal/Foto haelt den Stand an
+    px = drivingBulli ? bulliX : playerX;
+    py = drivingBulli ? bulliY : playerY;
+    sfxOut = 0;
+    if (dayNumber >= 1) trUnlock(TR_ERSTER_TAG, &sfxOut);
+    if (sfxOut == 1) sfxPlay(7); // GTA-ACTIVE-HUD-PHOTO HOOK: Erfolgs-Fanfare wie beim Upgrade
+    sfxOut = 0;
+    if (drivingBulli && bulliSpeed * 3.6f >= 80.0f) trUnlock(TR_B68_SCHNELLFAHRER, &sfxOut);
+    if (sfxOut == 1) sfxPlay(7); // GTA-ACTIVE-HUD-PHOTO HOOK
+    if (!checkpointInside && !playerInHall()) { // GTA-ACTIVE-HUD-PHOTO HOOK: Aussenzonen draussen zaehlen
+        if (trRecordZone(ahpZoneAt(px, py)) == 1) sfxPlay(7); // GTA-ACTIVE-HUD-PHOTO HOOK
+    }
+    sfxOut = 0;
+    if (ruf >= 90) trUnlock(TR_MUSTERHEIM_RUF90, &sfxOut);
+    if (sfxOut == 1) sfxPlay(7); // GTA-ACTIVE-HUD-PHOTO HOOK
+    sfxOut = 0;
+    if (privHausStufe >= 1) trUnlock(TR_EIGENHEIM, &sfxOut);
+    if (sfxOut == 1) sfxPlay(7); // GTA-ACTIVE-HUD-PHOTO HOOK
+    sfxOut = 0;
+    if (upBettenLv >= 1 && upTempoLv >= 1 && upBotLv >= 1 && upQualLv >= 1) // GTA-ACTIVE-HUD-PHOTO HOOK: alle 4 Ausbauten aktiv
+        trUnlock(TR_VOLL_AUSBAU, &sfxOut);
+    if (sfxOut == 1) sfxPlay(7); // GTA-ACTIVE-HUD-PHOTO HOOK
+    sfxOut = 0;
+    if (missionCount >= 1) trUnlock(TR_BAHNHOF_KURIER, &sfxOut); // GTA-ACTIVE-HUD-PHOTO HOOK: erster Auftrag erledigt
+    if (sfxOut == 1) sfxPlay(7); // GTA-ACTIVE-HUD-PHOTO HOOK
+    if (incrDeliveries > ahpLastDeliveries) { // GTA-ACTIVE-HUD-PHOTO HOOK: Liefer-Serie mitzaehlen
+        ahpDeliveryStreak += incrDeliveries - ahpLastDeliveries;
+        ahpLastDeliveries = incrDeliveries;
+    }
+    sfxOut = 0;
+    if (ahpDeliveryStreak >= 3) trUnlock(TR_AUFTRAGS_SERIE_X3, &sfxOut);
+    if (sfxOut == 1) sfxPlay(7); // GTA-ACTIVE-HUD-PHOTO HOOK
+    sfxOut = 0;
+    if (drivingBulli && (dayClock >= 20.0f || dayClock < 6.0f)) trUnlock(TR_NACHTSCHICHT, &sfxOut); // GTA-ACTIVE-HUD-PHOTO HOOK
+    if (sfxOut == 1) sfxPlay(7); // GTA-ACTIVE-HUD-PHOTO HOOK
+    sfxOut = 0;
+    if (geld >= 2500) trUnlock(TR_KASSENKROESUS, &sfxOut);
+    if (sfxOut == 1) sfxPlay(7); // GTA-ACTIVE-HUD-PHOTO HOOK
+    trTick(dt); // GTA-ACTIVE-HUD-PHOTO HOOK: Toast-Uhr 3,6 s (Slide/Hold/Slide-out)
+}
+
 static void updateGame(float dt, float elapsed) {
     static float disarmCooldown = 0.0f;
     enginePollPad();              // Direkt-Pad fuellt sk::pad/sk::keys
@@ -9964,6 +10274,7 @@ static void updateGame(float dt, float elapsed) {
     prevButtons = buttons;
     if (pressed) audioTone(0);    // Bedienungston bei jeder Taste
     updateSections(false);        // R12: Abschnitt beim Kreuzen nachladen
+    if (g_ccEnabled) ccRenderTickHook(dt); // GTA-ACTIVE-VILLAGE-INTERIOR HOOK: 0 Calls im Ruhezustand
     if (disarmCooldown > 0.0f) disarmCooldown -= dt;
     if (msgTtl > 0.0f && !msgModal) {
         msgTtl -= dt;
@@ -10034,6 +10345,27 @@ static void updateGame(float dt, float elapsed) {
     }
     gameClock += dt;
     if (gainTtl > 0.0f) gainTtl -= dt;
+    {   // GTA-ACTIVE-HUD-PHOTO HOOK: 8-Orte-Entdeckung + Kirchturm-Glocke je Live-Bild
+        int ahpBonus = 0;
+        int ahpSfx = 0;
+        hdTick(&ahpHdState, dt, drivingBulli ? bulliX : playerX,
+               drivingBulli ? bulliY : playerY,
+               (checkpointInside || playerInHall()) ? 1 : 0,
+               dayClock, &ahpBonus, &ahpSfx);
+        if (ahpBonus > 0) { // GTA-ACTIVE-HUD-PHOTO HOOK: +25 EUR je Ort, +100 EUR komplett (=300)
+            geld += ahpBonus;
+            totalEarned += ahpBonus; incrEarned += ahpBonus;
+            gainShown = ahpBonus; gainTtl = 1.6f;
+            audioTone(1);
+            sfxPlay(7);
+        }
+        if (ahpSfx == HD_SFX_BELL) { // GTA-ACTIVE-HUD-PHOTO HOOK: Glockenschlag zur vollen Stunde im Ortskern
+            audioTone(1);
+            printf("hesepe church bell hour=%.1f\n", (double)dayClock);
+            fflush(stdout);
+        }
+    }
+    ahpTrFrameHook(dt); // GTA-ACTIVE-HUD-PHOTO HOOK: Trophaeen je Spielbild (Hauptmenue/Pause oben schon raus)
     if (invCoffeeT > 0.0f) invCoffeeT -= dt;
     for (int i = 0; i < 8; i++) { // Welt-Pickups nach 180 s sanft zurueck
         if (!invPickups[i].taken) continue;
@@ -10152,6 +10484,7 @@ static void updateGame(float dt, float elapsed) {
     if (vmMuzzleT > 0.0f) vmMuzzleT -= dt;
     if (bulliToggleGuard > 0) bulliToggleGuard--;
     if (drivingBulli) updateBulliDriving(dt, buttons, pressed, elapsed);
+    rebTick(dt, drivingBulli); // GTA-ACTIVE-HUD-PHOTO HOOK: !drivingBulli beendet das Banner sofort
     // First person: only the sticks turn/walk (right stick X turns
     // the view, right stick Y tilts it, left stick Y walks, left
     // stick X strafes; the D-pad only scrolls menus/inventory).
@@ -10279,11 +10612,44 @@ static void updateGame(float dt, float elapsed) {
         if (camToggled && !drivingBulli && paperChannelNpc < 0 && tagesChannel < 0 && seminarChannel < 0
             && !potatoChannel && !comicActive) {
             thirdPerson = !thirdPerson;
+            if (thirdPerson) { // GTA-ACTIVE-HUD-PHOTO HOOK: R3 an = Fotomodus (echte Stunde/Wetter sichern)
+                ppOnEnter(dayClock, weatherState);
+                ahpPhotoOn = true;
+            } else { // GTA-ACTIVE-HUD-PHOTO HOOK: R3 aus = exakt gesichertes Paar zurueck (kein Cheat)
+                ppOnExit(&dayClock, &weatherState);
+                prevDayClock = dayClock;
+                ahpPhotoOn = false;
+            }
             printf("camera thirdperson=%d yaw=%.2f\n",
                    thirdPerson ? 1 : 0, playerYaw);
             fflush(stdout);
             luaEvent("camera_toggle", thirdPerson ? 1 : 0, 3);
             audioTone(0);
+        }
+    }
+    if (ahpPhotoOn && drivingBulli) { // GTA-ACTIVE-HUD-PHOTO HOOK: Fahren beendet den Fotomodus sauber
+        ppOnExit(&dayClock, &weatherState);
+        prevDayClock = dayClock;
+        ahpPhotoOn = false;
+    }
+    if (ahpPhotoOn) { // GTA-ACTIVE-HUD-PHOTO HOOK: VIERECK=Rahmen, L1/R1=Lichtvorschau je Bild
+        float ahpHour = dayClock;
+        int ahpWeather = weatherState;
+        int ahpPrevFrame = ppFrameMode();
+        int ahpPrevLight = ppLightPreset();
+        bool ahpSq = (pressed & (uint32)sk::PADSQUARE) != 0 && !drivingBulli;
+        bool ahpL1 = (pressed & (uint32)sk::PADL1) != 0 && !drivingBulli;
+        bool ahpR1 = (pressed & (uint32)sk::PADR1) != 0 && !drivingBulli;
+        ppStepInput(ahpSq, ahpL1, ahpR1, &ahpHour, &ahpWeather);
+        dayClock = ahpHour; // GTA-ACTIVE-HUD-PHOTO HOOK: Vorschau wirkt nur im Fotomodus
+        weatherState = ahpWeather;
+        prevDayClock = dayClock;
+        if (ahpSq || ahpL1 || ahpR1) // GTA-ACTIVE-HUD-PHOTO HOOK: diese Tasten gehoeren der Vorschau
+            pressed &= ~((uint32)sk::PADSQUARE | (uint32)sk::PADL1 | (uint32)sk::PADR1);
+        if (ppFrameMode() != ahpPrevFrame || ppLightPreset() != ahpPrevLight) {
+            printf("photo polish frame=%s light=%s\n", ppFrameName(), ppLightName());
+            fflush(stdout);
+            audioTone(0); // GTA-ACTIVE-HUD-PHOTO HOOK: Klick als Rueckmeldung (Vorschau bleibt HUD-frei)
         }
     }
     // Kaffee-Boost: 15 s Sprint ohne Ausdauer-Verbrauch.
@@ -10478,6 +10844,7 @@ static void updateGame(float dt, float elapsed) {
         } else if (bdx * bdx + bdy * bdy < 12.25f) {
             drivingBulli = true;
             sfxPlay(12);
+            if (ahpRadioMode > 0) rebTrigger(ahpRadioMode); // GTA-ACTIVE-HUD-PHOTO HOOK: Banner beim Einsteigen mit aktivem Radio
             bulliSpeed = 0.0f;
             bulliSteer = 0.0f;
             tagesChannel = -1;
@@ -12142,6 +12509,7 @@ static void updateGame(float dt, float elapsed) {
     }
     // Verkehr und Dorfbewohner je Bildfolge bewegen und zeichnen.
     updateTrafficWalkers(dt, elapsed);
+    fxFrameHook(dt); // GTA-ACTIVE-FX-BUNDLE HOOK: dt fuer FX-Ticks im Renderer merken
     if (drivingBulli) { bulliX = playerX; bulliY = playerY; bulliSyncMesh(); portBulliFrame(dt); }
     // Kamera nach Modus (1st-Person oder Schulter), siehe Helfer.
     float camEye[3], camTgt[3];
@@ -14127,6 +14495,22 @@ static void drawMainMenu(qword_t **q) {
                py + ph - 16.0f, "Red Hat Display", 110, 120, 135, 0.6f);
 }
 
+static void ahpQuadA(void *ctx, float x, float y, float w, float h, // GTA-ACTIVE-HUD-PHOTO HOOK
+                     int r, int g, int b, int a) {
+    emitScreenQuadA((qword_t **)ctx, x, y, w, h, r, g, b, a);
+}
+static float ahpText(void *ctx, float x, float y, const char *text, // GTA-ACTIVE-HUD-PHOTO HOOK
+                     int r, int g, int b, float scale) {
+    return drawUiText((qword_t **)ctx, x, y, text, r, g, b, scale);
+}
+static void ahpQuadV(void *ctx, float x, float y, float w, float h, // GTA-ACTIVE-HUD-PHOTO HOOK
+                     int r, int g, int b) {
+    emitScreenQuad((qword_t **)ctx, x, y, w, h, r, g, b);
+}
+static void ahpTextV(void *ctx, float x, float y, const char *text, // GTA-ACTIVE-HUD-PHOTO HOOK
+                     int r, int g, int b, float scale) {
+    drawUiText((qword_t **)ctx, x, y, text, r, g, b, scale);
+}
 static void drawHud(qword_t **q) {
     emitUiStateOn(q);
     if (gameState == GS_MENU) { // Hauptmenue ersetzt das Spiel-HUD
@@ -14134,6 +14518,12 @@ static void drawHud(qword_t **q) {
         emitUiStateOff(q);
         return;
     }
+    if (gameState == GS_PLAY && !pauseOpen && !msgModal && !ahpPhotoOn) { // GTA-ACTIVE-HUD-PHOTO HOOK
+        hdDrawBanner(&ahpHdState, ahpQuadA, ahpText, q); // GTA-ACTIVE-HUD-PHOTO HOOK: Entdeckungs-Banner nur im Spiel-HUD
+        trDrawToast(ahpQuadA, ahpText, q); // GTA-ACTIVE-HUD-PHOTO HOOK: Gold-Toast oben mittig (nie Menue/Foto/Pause)
+    }
+    if (gameState == GS_PLAY && !pauseOpen && !ahpPhotoOn && !trIsShowing()) // GTA-ACTIVE-HUD-PHOTO HOOK
+        rebDraw(ahpQuadV, ahpTextV, q); // GTA-ACTIVE-HUD-PHOTO HOOK: Radio-EQ-Banner (Toast hat Vorrang, nichts ueberlappt)
     // Regen: 32 duenne schraeg fallende 2D-Striche nur draussen
     // (viewEye[1] < -9.5), keine 3D-Geometrie, nur 64 Dreiecke.
     if (gameState == GS_PLAY && !pauseOpen && !msgModal
@@ -14704,6 +15094,8 @@ static void drawHud(qword_t **q) {
         drawUiText(q, 632.0f - bw2 + 8.0f, 13.0f, wb, 200, 225, 245, 1.0f);
     }
     if (gameState == GS_PLAY && !pauseOpen) drawRadar(q); // Pause: Radar aus
+    if (ahpPhotoOn && gameState == GS_PLAY && !pauseOpen && !msgModal) // GTA-ACTIVE-HUD-PHOTO HOOK
+        ppDraw(ahpQuadA, q, ahpText, q, 0, dayClock); // GTA-ACTIVE-HUD-PHOTO HOOK: Rahmen ueber dem HUD (REIN = 0 Quads wie bisher)
     emitUiStateOff(q); // ABE/ATE zurueck: 3D-Welt bleibt unberuehrt    emitUiStateOff(q); // ABE/ATE zurueck: 3D-Welt bleibt unberuehrt
 }
 
@@ -14735,6 +15127,272 @@ static void emitClearSprite(qword_t **pq) {
 // Scheibe am Tagesbogen, nachts Mond und Sterne. Laeuft bei
 // abgeschaltetem Z-Test vor der Szene; der Z-Puffer bleibt fuer die
 // Geometrie unberuehrt.
+// ---- GTA-ACTIVE-FX-BUNDLE HOOK: Visuelle Atmosphaere & FX (Adapter) ----
+// Port-Paket A auf der aktiven Linie (3dc39e2, wt-144): die 5
+// FX-Header aus f4972c4 (Partikel, Regen-Pfuetzen, Wasserglanz/
+// Fahnen/Neon, Himmels-Halos/Sterne, Fahrzeuglichter) werden
+// hier wie die PORT-DRESSING-Module verdrahtet, ohne bestehende
+// Hooks zu aendern. Alle Boxen ueber appendCpuBox (Pool-Wache
+// und Abschnitte der aktiven Linie), 0 neue Wandkollisionen, im Beharrungs-
+// zustand 0 Host-Aufrufe (Dirty-Vergleich in den Modulen).
+// fx-Gemeinsamkeiten gegenueber den Vorgaenger-Adaptern:
+//  - Update setzt zusaetzlich sec (secIndexOf), rad und hidden
+//    (Parkstand z <= -49 m) nach, wie die PORT-BULLI-Adapter der
+//    aktiven Linie; bewegte Boxen bleiben abschnittsrichtig.
+//  - Fahrzeuglichter: Slots 0..3 = trafficCars[0..3] (Haupt-
+//    strasse, Kurs aus dir), Slot 4 = Heim-Bulli (nur wenn sein
+//    Mesh sichtbar ist, also kein geklautes Auto gefahren wird),
+//    Slots 5..13 geparkt. Beim geklauten Auto folgt sein Slot
+//    der Bulli-Position/-Yaw (Mesh-Lage aus bulliSyncMesh).
+// Boot-Reihenfolge: fxBootHook laeuft beim Weltbau direkt nach
+// portBulliBoot, also nach dem Spieler-Block (playerCpuStart/
+// playerCpuCount stehen bereits); alle FX-Boxen liegen damit im
+// dynamischen Bereich und werden jeden Frame frisch gezeichnet.
+// Pool-Wache: je Modul, ohne Platz in cpuBoxes[24576] mit 256
+// Reserve bleibt nur dieses Modul aus (appendCpuBox waecht mit).
+// Tick: fxRenderTickHook laeuft im Renderer direkt nach
+// updateDayLighting (glowAmt dieses Bildes, vor Box-Emit); dt
+// kommt ueber fxFrameHook aus updateGame (Verbrauch wie beim
+// PORT-BULLI-Beispiel). Partikel-/Pfuetzen-Fokus und Innenraum
+// (playerInHall) wie in der Vorgaenger-Linie.
+static int fxAddBox(void *ctx, float cx, float cy, float cz,
+                    float hx, float hy, float hz,
+                    int r, int g, int b, int glow) {
+    float cen[3];
+    float ax0[3] = {1.0f, 0.0f, 0.0f};
+    float ax1[3] = {0.0f, 1.0f, 0.0f};
+    float ax2[3] = {0.0f, 0.0f, 1.0f};
+    int ci;
+    (void)ctx;
+    cen[0] = cx; cen[1] = cy; cen[2] = cz;
+    ci = appendCpuBox(cen, ax0, ax1, ax2, hx, hy, hz, 0.0f,
+                      makeColor(r, g, b));
+    if (ci < 0) return -1;
+    cpuBoxes[ci].texTop = -1;
+    cpuBoxes[ci].texSide = -1;
+    cpuBoxes[ci].glow = glow ? 1 : 0;
+    cpuBoxes[ci].hidden = (cz <= -49.0f) ? 1 : 0; // Parkstand (z=-50)
+    return ci;
+}
+// Update mit Halbmassen (Partikel, Pfuetzen, Fahrzeuglichter-Bau).
+static int fxUpdateBoxHalves(void *ctx, int idx, float cx, float cy,
+                             float cz, float hx, float hy, float hz,
+                             int r, int g, int b, int glow) {
+    CpuBox *box;
+    (void)ctx;
+    if (idx < 0 || idx >= numCpuBoxes) return 0;
+    box = &cpuBoxes[idx];
+    box->cen[0] = cx; box->cen[1] = cy; box->cen[2] = cz;
+    box->hx = hx; box->hy = hy; box->hz = hz;
+    box->rad = sqrtf(hx * hx + hy * hy + hz * hz);
+    box->col = makeColor(r, g, b);
+    box->colB = box->col;
+    box->glow = glow ? 1 : 0;
+    box->hidden = (cz <= -49.0f) ? 1 : 0;
+    box->sec = secIndexOf(cx, cy);
+    return 1;
+}
+// Update nur mit Mitte/Farbe (Wasserglanz/Fahnen/Neon: Halbmassen
+// stehen seit dem Bau fest und aendern sich nie).
+static int fxUpdateBoxPos(void *ctx, int idx, float cx, float cy,
+                          float cz, int r, int g, int b, int glow) {
+    CpuBox *box;
+    (void)ctx;
+    if (idx < 0 || idx >= numCpuBoxes) return 0;
+    box = &cpuBoxes[idx];
+    box->cen[0] = cx; box->cen[1] = cy; box->cen[2] = cz;
+    box->col = makeColor(r, g, b);
+    box->colB = box->col;
+    box->glow = glow ? 1 : 0;
+    box->hidden = (cz <= -49.0f) ? 1 : 0;
+    box->sec = secIndexOf(cx, cy);
+    return 1;
+}
+// Update der Fahrzeuglicht-Balken mit Quer-/Laengsachse aus yaw.
+static int fxTlUpdateBox(void *ctx, int idx,
+                         float cx, float cy, float cz,
+                         float hx, float hy, float hz,
+                         float ax0x, float ax0y,
+                         float ax1x, float ax1y,
+                         int r, int g, int b, int glow) {
+    CpuBox *box;
+    (void)ctx;
+    if (idx < 0 || idx >= numCpuBoxes) return 0;
+    box = &cpuBoxes[idx];
+    box->cen[0] = cx; box->cen[1] = cy; box->cen[2] = cz;
+    box->ax0[0] = ax0x; box->ax0[1] = ax0y; box->ax0[2] = 0.0f;
+    box->ax1[0] = ax1x; box->ax1[1] = ax1y; box->ax1[2] = 0.0f;
+    box->ax2[0] = 0.0f; box->ax2[1] = 0.0f; box->ax2[2] = 1.0f;
+    box->hx = hx; box->hy = hy; box->hz = hz;
+    box->rad = sqrtf(hx * hx + hy * hy + hz * hz);
+    box->col = makeColor(r, g, b);
+    box->colB = box->col;
+    box->glow = glow ? 1 : 0;
+    box->hidden = (cz <= -49.0f) ? 1 : 0;
+    box->sec = secIndexOf(cx, cy);
+    return 1;
+}
+static GpState g_fxGpState;
+static GpHost g_fxGpHost;
+static RpState g_fxRpState;
+static RpHost g_fxRpHost;
+static WfState g_fxWfState;
+static WfHost g_fxWfHost;
+static TlState g_fxTlState;
+static TlHost g_fxTlHost;
+static int g_fxGpEnabled = 0;
+static int g_fxRpEnabled = 0;
+static int g_fxWfEnabled = 0;
+static int g_fxTlEnabled = 0;
+static float g_fxLastDt = 0.0f;
+// Gemeinsame Boot-Wache: genug Platz im Pool (256 Reserve) und
+// Start im dynamischen Bereich. Rueckgabe 1 = bauen erlaubt.
+static int fxBootGuard(const char *name, int need) {
+    int dynStart = (playerCpuStart >= 0)
+        ? playerCpuStart + playerCpuCount : 0;
+    if (numCpuBoxes + need > MAX_CPU_BOXES - 256) {
+        printf("active fx %s AUS: cpuBoxes=%d + %d > %d - 256\n",
+               name, numCpuBoxes, need, MAX_CPU_BOXES);
+        fflush(stdout);
+        return 0;
+    }
+    if (numCpuBoxes < dynStart) {
+        printf("active fx %s AUS: start=%d < dyn_start=%d\n",
+               name, numCpuBoxes, dynStart);
+        fflush(stdout);
+        return 0;
+    }
+    return 1;
+}
+static void fxBootHook() {
+    int before = numCpuBoxes;
+    if (fxBootGuard("particles", 20)) {
+        g_fxGpHost.addBox = fxAddBox;
+        g_fxGpHost.updateBox = fxUpdateBoxHalves;
+        g_fxGpHost.ctx = 0;
+        if (gpBuild(&g_fxGpState, &g_fxGpHost) == GP_PARTICLE_COUNT) {
+            g_fxGpEnabled = 1;
+            printf("active fx particles ready boxes=%d cpu_boxes=%d first=%d\n",
+                   g_fxGpState.builtBoxes, numCpuBoxes, before);
+        } else {
+            printf("active fx particles AUS: nur %d boxen gebaut\n",
+                   g_fxGpState.builtBoxes);
+        }
+        fflush(stdout);
+    }
+    before = numCpuBoxes;
+    if (fxBootGuard("rain puddles", 24)) {
+        g_fxRpHost.addBox = fxAddBox;
+        g_fxRpHost.updateBox = fxUpdateBoxHalves;
+        g_fxRpHost.ctx = 0;
+        if (rpBuild(&g_fxRpState, &g_fxRpHost) == RP_BOX_COUNT) {
+            g_fxRpEnabled = 1;
+            printf("active fx rain puddles ready boxes=%d cpu_boxes=%d first=%d\n",
+                   g_fxRpState.builtBoxes, numCpuBoxes, before);
+        } else {
+            printf("active fx rain puddles AUS: nur %d boxen gebaut\n",
+                   g_fxRpState.builtBoxes);
+        }
+        fflush(stdout);
+    }
+    before = numCpuBoxes;
+    if (fxBootGuard("water flags neon", 24)) {
+        g_fxWfHost.addBox = fxAddBox;
+        g_fxWfHost.updateBox = fxUpdateBoxPos;
+        g_fxWfHost.ctx = 0;
+        if (wfBuild(&g_fxWfState, &g_fxWfHost) == WF_TOTAL_BOXES) {
+            g_fxWfEnabled = 1;
+            printf("active fx water flags neon ready boxes=%d cpu_boxes=%d first=%d\n",
+                   g_fxWfState.builtBoxes, numCpuBoxes, before);
+        } else {
+            printf("active fx water flags neon AUS: nur %d boxen gebaut\n",
+                   g_fxWfState.builtBoxes);
+        }
+        fflush(stdout);
+    }
+    before = numCpuBoxes;
+    if (fxBootGuard("traffic lights", 32)) {
+        g_fxTlHost.addBox = fxAddBox;
+        g_fxTlHost.updateBox = fxTlUpdateBox;
+        g_fxTlHost.ctx = 0;
+        if (tlBuild(&g_fxTlState, &g_fxTlHost) == TL_BOX_COUNT) {
+            g_fxTlEnabled = 1;
+            printf("active fx traffic lights ready boxes=%d cpu_boxes=%d first=%d\n",
+                   g_fxTlState.builtBoxes, numCpuBoxes, before);
+        } else {
+            printf("active fx traffic lights AUS: nur %d boxen gebaut\n",
+                   g_fxTlState.builtBoxes);
+        }
+        fflush(stdout);
+    }
+}
+static void fxFrameHook(float dt) {
+    // Nur dt merken: die Ticks laufen im Renderer direkt nach
+    // updateDayLighting, damit glowAmt den Stand dieses Bildes hat.
+    g_fxLastDt = dt;
+}
+static void fxRenderTickHook() {
+    float dt = g_fxLastDt;
+    int indoors = playerInHall() ? 1 : 0;
+    g_fxLastDt = 0.0f; // verbraucht wie beim PORT-BULLI-dt
+    if (g_fxGpEnabled) {
+        float cx = drivingBulli ? bulliX : playerX;
+        float cy = drivingBulli ? bulliY : playerY;
+        gpTick(&g_fxGpState, &g_fxGpHost, dt, drivingBulli ? 1 : 0,
+               bulliX, bulliY, bulliYaw, bulliSpeed, cx, cy,
+               glowAmt, indoors); // GTA-ACTIVE-FX-BUNDLE HOOK
+    }
+    if (g_fxRpEnabled) {
+        rpTick(&g_fxRpState, &g_fxRpHost, dt, weatherState, indoors,
+               glowAmt,
+               drivingBulli ? bulliX : playerX,
+               drivingBulli ? bulliY : playerY); // GTA-ACTIVE-FX-BUNDLE HOOK
+    }
+    if (g_fxWfEnabled) {
+        wfTick(&g_fxWfState, &g_fxWfHost, dt,
+               glowAmt); // GTA-ACTIVE-FX-BUNDLE HOOK
+    }
+    if (g_fxTlEnabled) {
+        TlPose poses[TL_VEHICLE_COUNT];
+        int i;
+        for (i = 0; i < TL_VEHICLE_COUNT; i++) {
+            poses[i].x = 0.0f; poses[i].y = 0.0f; poses[i].yaw = 0.0f;
+            poses[i].halfLen = 0.0f; poses[i].active = 0;
+            poses[i].kind = TL_VEH_CAR;
+        }
+        // Slots 0..3: echte Hauptstrassen-Autos (trafficCars).
+        // Karosserie-Halbmass 1,9 m aus poseTrafficCar (cpu[0]).
+        for (i = 0; i < numTrafficCars && i < 4; i++) {
+            TrafficCar *tc = &trafficCars[i];
+            poses[i].x = tc->x; poses[i].y = tc->y;
+            poses[i].yaw = tc->dir > 0 ? 0.0f : 3.14159265f;
+            poses[i].halfLen = 1.9f;
+            poses[i].active = 1;
+            if (i == stolenCarIdx && drivingBulli) {
+                // Geklaut gefahren: Mesh folgt bulliX/Y/Yaw.
+                poses[i].x = bulliX; poses[i].y = bulliY;
+                poses[i].yaw = bulliYaw;
+            }
+        }
+        // Slot 4: Heim-Bulli (Mesh sichtbar, auch geparkt; beim
+        // geklauten Auto ist das Bulli-Mesh versteckt).
+        if (stolenCarIdx < 0) {
+            poses[4].x = bulliX; poses[4].y = bulliY;
+            poses[4].yaw = bulliYaw;
+            poses[4].halfLen = 1.85f; // Lichtversatz aus bulliSyncMesh
+            poses[4].active = 1;
+        }
+        tlTick(&g_fxTlState, &g_fxTlHost, poses, TL_VEHICLE_COUNT,
+               glowAmt); // GTA-ACTIVE-FX-BUNDLE HOOK
+    }
+}
+// 2D-Senke fuer celDrawSky in emitSky (wie GTA-SKY-FX: Alpha auf
+// 128 geklemmt, Himmel ohne Z-Test vor der 3D-Szene).
+static void fxCelQuadSink(void *ctx, float x, float y, float w, float h,
+                          int r, int g, int b, int a) { // GTA-ACTIVE-FX-BUNDLE HOOK: Senke fuer celDrawSky (Alpha <= 128)
+    emitScreenQuadA((qword_t **)ctx, x, y, w, h, r, g, b,
+                    a < 0 ? 0 : (a > 128 ? 128 : a));
+}
 static void emitSkyDisc(qword_t **pq, float sx, float sy, float rad, int r, int g, int b) {
     for (int k = 0; k < 8; k++) {
         float a0 = (float)k * 0.7853981f;
@@ -14834,6 +15492,12 @@ static void emitSky(qword_t **pq) {
             }
         }
     }
+    celDrawSky(dayClock,
+               atan2f(viewFwd[1], viewFwd[0]),
+               asinf(clampf(viewFwd[2], -1.0f, 1.0f)),
+               weatherState,
+               playerInHall() ? 1 : 0,
+               gameClock, fxCelQuadSink, (void *)pq); // GTA-ACTIVE-FX-BUNDLE HOOK: Sonnen-/Mond-Halos + Sterne hinter den Scheiben, vor der 3D-Szene (max. 20 Quads)
 }
 
 static void renderFrame() {
@@ -14841,6 +15505,7 @@ static void renderFrame() {
     // Qualitaetsstufe gilt fuer das ganze Bild (siehe s_qualityLevel).
     s_boxBudgetTight = (s_qualityLevel >= 1);
     updateDayLighting(); // Tagesphase fuer Himmel, Nebel und Lichtton
+    fxRenderTickHook(); // GTA-ACTIVE-FX-BUNDLE HOOK: Partikel/Pfuetzen/Wasser/Fahrzeuglichter mit glowAmt dieses Bildes, vor Box-Emit
     float camEye[3], camTgt[3];
     computeCameraPos(camEye, camTgt);
     viewEye[0] = camEye[0]; viewEye[1] = camEye[1]; viewEye[2] = camEye[2];

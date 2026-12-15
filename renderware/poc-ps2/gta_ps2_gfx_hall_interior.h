@@ -9,14 +9,23 @@
 // Budget: exakt 46 Boxen (<= 48), 0 wallCols (reine Deko, keine neue
 // Kollision), keine Texturen, keine Meshes.
 //
-// Hallen-Innenmasse (aus buildRoom() in main_ps2.cpp + scene_tweaks.h):
+// Hallen-Innenmasse (aus buildRoom() in main_ps2.cpp auf 3dc39e2
+// + scene_tweaks.h):
 //   Boden 28,4 x 16,4 m, Oberkante z = 0; Innenflaechen der Waende
 //   x = -13,975..13,975, y = -7,975..7,975 (Wandmitten +-14,15/+-8,15,
-//   Dicke 0,35 m). Bestehende Sockelleisten reichen bis 0,14 m hoch und
-//   bis x = +-13,94 / y = +-7,94. Querbalken-Unterseite z = 3,35 m ist
-//   die Decken-Unterkante (Laengspfetten z = 3,68 m). Suedtuer-Luecke
-//   x = -1,7..1,7 in y = -8,15; offene Tuerfluegel bei x = +-1,95.
+//   Dicke 0,35 m). Bestehende Sockelleiste unten reicht bis 0,14 m
+//   hoch. Querbalken-Unterseite z = 3,35 m ist die Decken-Unterkante
+//   (Laengspfetten z = 3,68 m). Suedtuer-Luecke x = -1,7..1,7 in
+//   y = -8,15 mit PHYSISCHER Doppeltuer (registerDoor "heim-halle",
+//   Angel (+-1,7,-8,15), Blattlaenge 1,7 m, Hoehe 1,70 m): die
+//   Fluegel schwenken bei Annaeherung um 1,85 rad (106 Grad) NACH
+//   INNEN (updateDoors) - Schwenksektoren Radius 1,7 m um die
+//   Angeln bleiben 100 % frei (keine Laeufer-, Leisten- oder
+//   Pflanzenbox in einem Sektor; _test prueft das exakt).
 //   Spieler-Start (0,-4,8) mit Blick nach Norden (+y).
+//   Verdrahtung (aktive Linie): Include vor buildRoom(), Aufruf
+//   beim Weltaufbau direkt nach portBuildDressing(), also VOR
+//   dem Spieler-Block (playerCpuStart) - statischer Bereich.
 //   Zonenmatten (GUI) liegen als 0,04..0,21 m hohe Flaechen im Raum;
 //   alle Boden-Laeufer hier liegen ausschliesslich auf freiem Boden.
 //
@@ -30,8 +39,8 @@
 //      z = 0,18..0,32 m ueber der Bestandssockelleiste) und 3 gerahmte
 //      Aushang-Tafeln (dunkler Rahmen + helles Blatt, Rueckseite
 //      0,04 m vor der Wand): Hausordnung West, Essensplan Nord,
-//      Deutschkurs Ost. Die Suedleiste beginnt erst hinter dem
-//      rechten Tuerfluegel (x >= 2,2 m) und endet vor der
+//      Deutschkurs Ost. Die Suedleiste beginnt erst oestlich des
+//      rechten Tuer-Schwenksektors (x >= 2,2 m) und endet vor der
 //      Synagogen-Luecke (x <= 8,7 m). = 10 Boxen.
 //   3) 4 Boden-Laeufer = je hellem Saum unten + Hauptflaeche oben
 //      (Hauptflaeche: Mitte z = 0,035 m, Halbmass hz = 0,012 m, also
@@ -134,12 +143,12 @@ static const GtaGfxHallInteriorBox kGtaGfxHallInteriorBoxes[
     { 13.55f, -7.35f, 0.89f, 0.52f, 0.52f, 0.42f,  96, 158,  88, 0, GFX_HALL_KIND_PLANT_LEAF2}, // SO Blatt 2
 };
 
-static void gtaGfxHallInteriorBuild(void) {
+static inline void gtaGfxHallInteriorBuild(void) {
     int before = numCpuBoxes;
     int i;
     for (i = 0; i < GFX_HALL_INTERIOR_BOX_COUNT; i++) {
         const GtaGfxHallInteriorBox *b = &kGtaGfxHallInteriorBoxes[i];
-        if (numCpuBoxes >= 3000) return; // harte Decke, Puffer zur 3072-Grenze
+        if (numCpuBoxes >= MAX_CPU_BOXES - 64) return; // Pool-Wache aktive Linie (24576)
         if (b->glow)
             addGlowBox(b->x, b->y, b->z0, b->w, b->d, b->h,
                        makeColor(b->r, b->g, b->b));

@@ -41,20 +41,25 @@ GET  /api/release-health -> Build-/Artefakt-Stand (nur lesend):
                      hesepe_map_data.json plus die letzten fuenf
                      Arbeitsprotokoll-Eintraege aus AUFTRAGSSTAND.md.
                      Keine Geheimnisse, keine absoluten Pfade.
-GET  /api/qa-proofs -> Studio v9: QA-Sichtpruefung, nur lesend. Listet
-                     ausschliesslich whitelisted PNGs (*_contact.png,
-                     *_preview.png, qa_*.png) aus _preview/ und run/
-                     (strikte Namens-Regex, realpath im erlaubten
-                     Ordner) plus bereinigte qa_report.json-Kennzahlen
-                     (Boot-Zeit, Steady-State-ms, Verdict), falls da.
-GET  /api/qa-proof-img?dir=preview|run&name=<datei.png> -> ein QA-Bild
-                     (strikt geprueft: 400 bei falschem dir, 403 bei
-                     Traversal/Nicht-Whitelist, 404 wenn nicht da).
-GET  /api/ps2-modules -> Studio v10: PS2-Modul- & Grafik-Matrix, nur
-                     lesend. Listet per sicherem glob ausschliesslich
-                     gta_*.h- und hesepe_*.h-Dateien direkt in poc-ps2/
-                     (keine Unterverzeichnisse) mit Groesse und
-                     Zeilenzahl plus den textures_embedded_v2.h-Status.
+GET  /api/qa-proofs -> Studio v12 Dual-QA: QA-Sichtpruefung, nur lesend.
+                     Listet ausschliesslich whitelisted PNGs
+                     (*_contact.png, *_preview.png, qa_*.png) aus
+                     _preview/ und run/ (strikte Namens-Regex, realpath
+                     im erlaubten Ordner) plus bereinigte Kennzahlen aus
+                     qa_report.json (Standard) und qa_night_report.json
+                     (Nacht/Fotomodus). Optionaler Modus-Filter
+                     ?modus=standard|nacht (tag = standard).
+GET  /api/qa-proof-img?dir=preview|run&name=<datei.png>[&modus=...]
+                     -> ein QA-Bild (strikt geprueft: 400 bei falschem
+                     dir/Modus, 403 bei Traversal/Nicht-Whitelist oder
+                     Modus-Mismatch, 404 wenn nicht da).
+GET  /api/ps2-modules -> Studio v12: PS2-Modul- & Grafik-Pfeiler-Matrix
+                     (24 Pfeiler), nur lesend. Listet per sicherem glob
+                     ausschliesslich gta_*.h- und hesepe_*.h-Dateien
+                     direkt in poc-ps2/ (keine Unterverzeichnisse) mit
+                     Groesse, Zeilenzahl, Live-Status (aktiv/vorhanden/
+                     bereit), Box-Aufruf-Budget (addBox) je Modul und Pfeiler-Gruppierung plus dem
+                     textures_embedded_v2.h-Status (Texturen v3).
 GET  /api/textures -> CC0-Texturen in textures-cc0/ (nur *.png oben)
 GET  /api/texture?name=... -> eine CC0-Textur (strikt geprueft)
 GET  /api/lua-config -> CFG + MISSIONEN aus scripts.lua geparst
@@ -139,6 +144,10 @@ RELEASE_FILES = [
 QA_DIRS = {"preview": POC / "_preview", "run": POC / "run"}
 QA_NAME_RE = re.compile(r"^[A-Za-z0-9_.-]+\.png$")
 QA_REPORT_NAME = "qa_report.json"
+# Studio v11: Nacht-/Fotomodus-Kennzahlen (gleiche strikte Pruefung
+# und gleiche bereinigte Feld-Whitelist wie der Standard-Report).
+QA_NIGHT_REPORT_NAME = "qa_night_report.json"
+QA_MODI = ("standard", "nacht")
 QA_REPORT_MAX_BYTES = 1024 * 1024
 QA_IMG_MAX_BYTES = 100 * 1024 * 1024
 QA_PNG_MAGIC = b"\x89PNG\r\n\x1a\n"
@@ -3149,7 +3158,9 @@ def _qa_typ(name):
     """Art eines erlaubten QA-Bildnamens oder None (nicht erlaubt)."""
     if not isinstance(name, str) or not name:
         return None
-    if name.endswith("_contact.png"):
+    if name.startswith("qa_night_"):
+        return "night_contact" if "contact" in name else "night"
+    if name.endswith("_contact.png") or "contact_sheet" in name:
         return "contact"
     if name.endswith("_preview.png"):
         return "preview"
@@ -3171,14 +3182,30 @@ def _qa_name_ok(name):
         return False
     if name.startswith(".") or ".." in name:
         return False
-    if "/" in name or "\\" in name or "\x00" in name:
+    if "/" in name or "\\" in name or "%" in name or ":" in name or "\x00" in name:
         return False
     if not QA_NAME_RE.fullmatch(name):
         return False
     return _qa_typ(name) is not None
 
 
-def _qa_report_fuer(base):
+def _qa_modus(name):
+    """QA-Modus eines Dateinamens: qa_night_* ist nacht, sonst standard."""
+    if isinstance(name, str) and name.startswith("qa_night_"):
+        return "nacht"
+    return "standard"
+
+
+def _qa_modus_norm(modus):
+    """Modus-Eingabe normalisieren: tag/None/leer -> standard bzw. None."""
+    if modus is None or modus == "":
+        return None
+    if modus == "tag":
+        return "standard"
+    return modus
+
+
+def _qa_report_fuer(base, dateiname=QA_REPORT_NAME):
     """Bereinigte Kennzahlen aus qa_report.json im QA-Ordner oder None.
 
     Nur skalare Felder (Text, Zahl oder Wahrheitswert) mit sauberem Schluessel
@@ -3187,7 +3214,7 @@ def _qa_report_fuer(base):
     Report. Verschachtelte Objekte, Listen und Pfad-artige Texte aus
     fremden Quellen kommen nicht ins Ergebnis."""
     try:
-        pfad = (base / QA_REPORT_NAME).resolve()
+        pfad = (base / dateiname).resolve()
         if pfad.parent != base.resolve() or not pfad.is_file():
             return None
         if pfad.stat().st_size > QA_REPORT_MAX_BYTES:
@@ -3215,23 +3242,32 @@ def _qa_report_fuer(base):
         stand = _iso(pfad.stat().st_mtime)
     except Exception:
         stand = None
-    return {"datei": QA_REPORT_NAME, "stand": stand, "felder": felder}
+    return {"datei": dateiname, "stand": stand, "felder": felder}
 
 
-def qa_proofs_info():
+def qa_proofs_info(modus=None):
     """QA-Kontaktboegen/Vorschaubilder frisch von der Platte (nur lesend).
 
-    Listet in _preview/ und run/ ausschliesslich Dateien, deren Name
-    _qa_name_ok erfuellt; echte Verzeichnisseintraege werden nie aus
-    Nutzereingaben gebaut. Je Ordner kommt die bereinigte
-    qa_report.json mit (oder None). Fehlende Ordner ergeben einfach
-    leere Listen -- die Ansicht zeigt dann einen ruhigen Hinweis."""
+    Studio v12 Dual-QA: Listet in _preview/ und run/ ausschliesslich
+    Dateien, deren Name _qa_name_ok erfuellt; echte Verzeichnisseintraege
+    werden nie aus Nutzereingaben gebaut. Je Ordner kommen die bereinigten
+    Reports qa_report.json (Standard) und qa_night_report.json
+    (Nacht/Fotomodus) mit (oder None). Jedes Bild traegt sein Feld
+    modus (standard/nacht; qa_night_* zaehlt als nacht). Mit modus=
+    standard/nacht wird die Bildliste auf diesen Modus gefiltert und
+    qa_report zeigt den passenden Report; ohne Modus kommen alle Bilder
+    plus beide Reports (reports.standard/reports.nacht). Fehlende Ordner
+    ergeben einfach leere Listen."""
+    modus = _qa_modus_norm(modus)
+    if modus not in (None,) + QA_MODI:
+        modus = None
     bilder = []
     quellen = []
     for schluessel in ("preview", "run"):
         base = QA_DIRS[schluessel]
         vorhanden = False
         report = None
+        nacht_report = None
         eintraege = []
         try:
             vorhanden = base.is_dir()
@@ -3239,6 +3275,7 @@ def qa_proofs_info():
             vorhanden = False
         if vorhanden:
             report = _qa_report_fuer(base)
+            nacht_report = _qa_report_fuer(base, QA_NIGHT_REPORT_NAME)
             try:
                 for p in base.iterdir():
                     try:
@@ -3249,7 +3286,8 @@ def qa_proofs_info():
                         continue
                     eintraege.append({
                         "name": p.name, "dir": schluessel,
-                        "typ": _qa_typ(p.name), "bytes": st.st_size,
+                        "typ": _qa_typ(p.name), "modus": _qa_modus(p.name),
+                        "bytes": st.st_size,
                         "stand": _iso(st.st_mtime), "mtime": st.st_mtime,
                         "url": "/api/qa-proof-img?dir=" + schluessel
                         + "&name=" + quote(p.name, safe="")})
@@ -3260,33 +3298,62 @@ def qa_proofs_info():
             e.pop("mtime", None)
         quellen.append({"dir": schluessel, "ordner": base.name,
                         "vorhanden": vorhanden, "anzahl": len(eintraege),
-                        "qa_report": report})
+                        "anzahl_standard": sum(
+                            1 for e in eintraege if e["modus"] == "standard"),
+                        "anzahl_nacht": sum(
+                            1 for e in eintraege if e["modus"] == "nacht"),
+                        "qa_report": report,
+                        "qa_night_report": nacht_report})
         bilder.extend(eintraege)
     bilder.sort(key=lambda e: e.get("stand") or "", reverse=True)
+    modi = {"standard": {"anzahl": sum(
+                1 for b in bilder if b["modus"] == "standard")},
+            "nacht": {"anzahl": sum(
+                1 for b in bilder if b["modus"] == "nacht")}}
+    if modus is not None:
+        bilder = [b for b in bilder if b["modus"] == modus]
+        for q in quellen:
+            q["anzahl"] = q["anzahl_nacht"] if modus == "nacht" \
+                else q["anzahl_standard"]
     haupt_report = None
+    haupt_nacht = None
     for q in quellen:
-        if q["qa_report"]:
+        if haupt_report is None and q["qa_report"]:
             haupt_report = q["qa_report"]
-            break
-    return {"ok": True, "studio": "v9", "zeit_utc": _iso(time.time()),
+        if haupt_nacht is None and q["qa_night_report"]:
+            haupt_nacht = q["qa_night_report"]
+    aktiv_report = haupt_nacht if modus == "nacht" else haupt_report
+    return {"ok": True, "studio": "v12", "zeit_utc": _iso(time.time()),
+            "modus": modus or "alle", "modi": modi,
             "anzahl": len(bilder), "bilder": bilder, "quellen": quellen,
-            "qa_report": haupt_report,
+            "qa_report": aktiv_report, "qa_night_report": haupt_nacht,
+            "reports": {"standard": haupt_report, "nacht": haupt_nacht},
             "hinweis": ("Nur whitelisted QA-PNGs aus _preview/ und run/ "
                         "(*_contact.png, *_preview.png, qa_*.png), "
-                        "Kennzahlen aus qa_report.json (nur skalare "
-                        "Felder). Keine Pfade, keine Geheimnisse.")}
+                        "Kennzahlen aus qa_report.json und "
+                        "qa_night_report.json (nur skalare Felder). "
+                        "Modus-Filter ?modus=standard|nacht. Keine "
+                        "Pfade, keine Geheimnisse.")}
 
 
-def qa_proof_path(dir_schluessel, name):
+
+def qa_proof_path(dir_schluessel, name, modus=None):
     """(Pfad, Status) fuer /api/qa-proof-img mit strikter Pruefung.
 
-    400 bei unbekanntem dir, 403 bei jedem Namen ausserhalb der
-    Whitelist (Traversal, absolute Pfade, falsche Endung, "..",
-    fuehrender Punkt) und wenn der aufgeloeste Pfad nicht direkt im
-    erlaubten Ordner liegt, 404 wenn die Datei nicht da ist."""
+    400 bei unbekanntem dir oder ungueltigem Modus, 403 bei jedem Namen
+    ausserhalb der Whitelist (Traversal, absolute Pfade, falsche Endung,
+    "..", fuehrender Punkt, URL-codierte Reste wie %, Nullbyte) und wenn
+    der aufgeloeste Pfad nicht direkt im erlaubten Ordner liegt, sowie
+    403 bei Modus-Mismatch (qa_night_* nur mit modus=nacht, Standard-
+    namen nur mit modus=standard/tag), 404 wenn die Datei nicht da ist."""
+    modus = _qa_modus_norm(modus)
+    if modus is not None and modus not in QA_MODI:
+        return None, 400
     if dir_schluessel not in QA_DIRS:
         return None, 400
     if not _qa_name_ok(name):
+        return None, 403
+    if modus is not None and _qa_modus(name) != modus:
         return None, 403
     base = QA_DIRS[dir_schluessel].resolve()
     try:
@@ -3300,36 +3367,116 @@ def qa_proof_path(dir_schluessel, name):
     return candidate, 200
 
 
-# ---------------- Studio v10: PS2-Modul- & Grafik-Matrix (nur lesend) ----------------
+
+
+# ---------------- Studio v12: PS2-Modul- & Grafik-Pfeiler-Matrix ----------------
 
 PS2_MODUL_RE = re.compile(r"^(?:gta|hesepe)_[a-z0-9_]+\.h$")
 PS2_TEXTUR_DATEI = "textures_embedded_v2.h"
+PS2_MAIN_FILE = POC / "main_ps2.cpp"
+# Grafik-Pfeiler 1-24 (Welle 10 + Studio-v12-Pfeiler 17-24): feste Pfeiler-Reihenfolge, dynamische
+# Zuordnung ueber Dateinamen-Schluessel. Pfeiler ohne passende Datei
+# stehen mit Status "bereit" in der Matrix (kein erfundener Bestand).
+PS2_PFEILER = [
+    {"nr": 1, "name": "Beleuchtung & Schatten",
+     "schluessel": ("gfx_lighting",)},
+    {"nr": 2, "name": "Straßenmarkierungen & Fenster",
+     "schluessel": ("gfx_details", "roadmark", "strassenmarkierung")},
+    {"nr": 3, "name": "Texturen v3", "schluessel": ()},
+    {"nr": 4, "name": "Partikel", "schluessel": ("particles",)},
+    {"nr": 5, "name": "Wasser, Fahnen & Neon",
+     "schluessel": ("water_flags",)},
+    {"nr": 6, "name": "Hof-Props", "schluessel": ("courtyard_props",)},
+    {"nr": 7, "name": "Regen-Pfützen", "schluessel": ("rain_puddles",)},
+    {"nr": 8, "name": "Himmels-Halos & Sterne",
+     "schluessel": ("sky_celestials", "sky_fx", "horizon_atmosphere")},
+    {"nr": 9, "name": "28 Fahrzeuglichter",
+     "schluessel": ("traffic_lights",)},
+    {"nr": 10, "name": "Bäume, Hecken & Zäune",
+     "schluessel": ("foliage_fences",)},
+    {"nr": 11, "name": "Hallen-Innenraum",
+     "schluessel": ("hall_interior",)},
+    {"nr": 12, "name": "6 Bus-Häuschen",
+     "schluessel": ("bus_shelter", "bushaltestellen", "glasbus")},
+    {"nr": 13, "name": "3D-Bulli-Upgrades",
+     "schluessel": ("bulli_upgrade",)},
+    {"nr": 14, "name": "B68-Leitplanken & Leitpfosten",
+     "schluessel": ("guardrail", "leitplank")},
+    {"nr": 15, "name": "3D-Heim-Ausbauten",
+     "schluessel": ("heim_expansion", "heim_ausbau")},
+    {"nr": 16, "name": "Bahnübergang & Kirchturm-Uhr",
+     "schluessel": ("crossing_clock", "bahnuebergang", "kirchturm",
+                    "railway_crossing")},
+    {"nr": 17, "name": "Niedersachsen-Dorfcharme",
+     "schluessel": ("gfx_village_charm", "village_charm")},
+    {"nr": 18, "name": "Campus-Hero-Polish",
+     "schluessel": ("gfx_hero_polish", "hero_polish")},
+    {"nr": 19, "name": "Granit-Bordsteine & Schaufenster",
+     "schluessel": ("gfx_streetlife", "streetlife_p19")},
+    {"nr": 20, "name": "Bauernhöfe, Silos & Strohballen",
+     "schluessel": ("gfx_rural_farm", "rural_farm_p20")},
+    {"nr": 21, "name": "PostFX: Lens-Flare, Vignette & Regentropfen",
+     "schluessel": ("gfx_postfx", "postfx_p21")},
+    {"nr": 22, "name": "Stichkanal-Anleger, Signale & Biergarten",
+     "schluessel": ("gfx_canal_biergarten", "canal_biergarten_p22")},
+    {"nr": 23, "name": "Bolzplatz & Feuerwehr",
+     "schluessel": ("gfx_sport_feuerwehr", "sport_feuerwehr_p23")},
+    {"nr": 24, "name": "Spielplatz, Pavillon & Litfaßsäulen",
+     "schluessel": ("gfx_park_kiosks", "park_kiosks_p24")},
+]
 
 
 def _ps2_datei_status(pfad):
-    """Groesse und Zeilenzahl einer Header-Datei (nur lesend)."""
+    """Groesse, Zeilenzahl und addBox-Aufrufzahl einer Header-Datei (nur lesend)."""
     st = pfad.stat()
     with pfad.open("rb") as fh:
         daten = fh.read()
     zeilen = daten.count(b"\n")
     if daten and not daten.endswith(b"\n"):
         zeilen += 1
-    return st.st_size, zeilen
+    return st.st_size, zeilen, daten.count(b"addBox(")
+
+
+def _ps2_pfeiler_nr(name):
+    """Pfeiler-Nummer (1-24) zu einem Dateinamen oder None (weitere)."""
+    klein = name.lower()
+    for pfeiler in PS2_PFEILER:
+        for schluessel in pfeiler["schluessel"]:
+            if schluessel in klein:
+                return pfeiler["nr"]
+    return None
+
+
+def _ps2_aktiv_namen():
+    """Header-Namen, die main_ps2.cpp per #include aktiv einbindet."""
+    try:
+        text = PS2_MAIN_FILE.read_text(encoding="utf-8", errors="ignore")
+    except Exception:
+        return set()
+    return set(re.findall(
+        r'#include\s+"((?:gta|hesepe)_[a-z0-9_]+\.h)"', text))
 
 
 def ps2_modules_info():
-    """PS2-Engine-Module und Grafik-Stand frisch von der Platte.
+    """PS2-Engine-Module und Grafik-Pfeiler-Stand frisch von der Platte.
 
-    Sicherer glob: ausschliesslich gta_*.h und hesepe_*.h direkt in
-    poc-ps2/ (kein **, keine Unterverzeichnisse, keine Nutzereingabe
-    im Pfad). Jede Fundstelle muss zusaetzlich die Namens-Regex
-    erfuellen und nach dem Aufloesen direkt in poc-ps2/ liegen.
-    Dazu der Status von textures_embedded_v2.h (GS-Texturen, laut
-    Kopfzeile Stand v3) mit Groesse und Zeilenzahl. Keine absoluten
-    Pfade und keine Geheimnisse in der Antwort."""
+    Studio v12: Sicherer glob ueber gta_*.h und hesepe_*.h direkt in
+    poc-ps2/ (kein **, keine Unterverzeichnisse, keine Nutzereingabe im
+    Pfad). Jede Fundstelle muss die Namens-Regex erfuellen und nach dem
+    Aufloesen direkt in poc-ps2/ liegen. Je Modul: Groesse, Zeilen,
+    Live-Status (aktiv = per #include in main_ps2.cpp eingebunden,
+    vorhanden = Datei da, noch nicht eingebunden, bereit = reservierter
+    Pfeiler-Platz ohne Datei) und Pfeiler-Zuordnung 1-24. Dazu der
+    Status von textures_embedded_v2.h als Pfeiler 3 (Texturen v3).
+    Zaehler: anzahl/gesamt_bytes zaehlen nur gta_*/hesepe_*-Module
+    (wie v10); header_gesamt_mit_textur und pfeiler_module_anzahl
+    schliessen den Textur-Eintrag mit ein, sodass
+    pfeiler_module_anzahl + weitere_anzahl == header_gesamt_mit_textur
+    gilt. Keine absoluten Pfade und keine Geheimnisse in der Antwort."""
     module = []
     gesamt_bytes = 0
     base = POC.resolve()
+    aktiv_namen = _ps2_aktiv_namen()
     for muster in ("gta_*.h", "hesepe_*.h"):
         for roh in glob.glob(str(base / muster)):
             try:
@@ -3338,11 +3485,20 @@ def ps2_modules_info():
                     continue
                 if not PS2_MODUL_RE.fullmatch(pfad.name):
                     continue
-                bytes_zahl, zeilen = _ps2_datei_status(pfad)
+                bytes_zahl, zeilen, boxen = _ps2_datei_status(pfad)
             except Exception:
                 continue
+            nr = _ps2_pfeiler_nr(pfad.name)
+            if pfad.name in aktiv_namen:
+                status = "aktiv"
+            elif bytes_zahl > 0:
+                status = "vorhanden"
+            else:
+                status = "bereit"
             module.append({"name": pfad.name, "bytes": bytes_zahl,
-                           "zeilen": zeilen})
+                           "zeilen": zeilen, "status": status,
+                           "boxen_aufrufe": boxen,
+                           "pfeiler": nr})
             gesamt_bytes += bytes_zahl
     module.sort(key=lambda e: e["name"])
     textur = {"datei": PS2_TEXTUR_DATEI, "vorhanden": False,
@@ -3350,7 +3506,7 @@ def ps2_modules_info():
     try:
         tpfad = (base / PS2_TEXTUR_DATEI).resolve()
         if tpfad.parent == base and tpfad.is_file():
-            bytes_zahl, zeilen = _ps2_datei_status(tpfad)
+            bytes_zahl, zeilen, _boxen = _ps2_datei_status(tpfad)
             with tpfad.open("rb") as fh:
                 kopf = fh.read(4096)
             textur.update({
@@ -3358,15 +3514,60 @@ def ps2_modules_info():
                 "stand": "v3 (Kopfzeile)" if b"_v3" in kopf else "v2"})
     except Exception:
         pass
-    return {"ok": True, "studio": "v10", "zeit_utc": _iso(time.time()),
+    namen_nach_nr = {p["nr"]: p["name"] for p in PS2_PFEILER}
+    for e in module:
+        e["kategorie"] = (namen_nach_nr.get(e["pfeiler"])
+                          if e["pfeiler"] else "Weitere Module")
+    pfeiler_liste = []
+    for pdef in PS2_PFEILER:
+        eintraege = [e for e in module if e["pfeiler"] == pdef["nr"]]
+        if pdef["nr"] == 3 and textur["vorhanden"]:
+            eintraege = [{"name": PS2_TEXTUR_DATEI,
+                          "bytes": textur["bytes"],
+                          "zeilen": textur["zeilen"], "status": "aktiv",
+                          "pfeiler": 3, "kategorie": pdef["name"],
+                          "boxen_aufrufe": 0, "textur": True}] + eintraege
+        if any(e["status"] == "aktiv" for e in eintraege):
+            pstatus = "aktiv"
+        elif eintraege:
+            pstatus = "vorhanden"
+        else:
+            pstatus = "bereit"
+        pfeiler_liste.append({
+            "nr": pdef["nr"], "name": pdef["name"], "status": pstatus,
+            "anzahl": len(eintraege),
+            "bytes": sum(e["bytes"] for e in eintraege),
+            "boxen_aufrufe": sum(e.get("boxen_aufrufe", 0)
+                                   for e in eintraege),
+            "module": eintraege})
+    weitere = [e for e in module if e["pfeiler"] is None]
+    pfeiler_module = sum(p["anzahl"] for p in pfeiler_liste)
+    header_mit_textur = len(module) + (1 if textur["vorhanden"] else 0)
+    return {"ok": True, "studio": "v12", "zeit_utc": _iso(time.time()),
             "ordner": base.name, "anzahl": len(module),
-            "gesamt_bytes": gesamt_bytes, "module": module,
+            "gesamt_bytes": gesamt_bytes,
+            "boxen_aufrufe_gesamt": sum(
+                e.get("boxen_aufrufe", 0) for e in module),
+            "aktiv_anzahl": sum(1 for e in module
+                                if e["status"] == "aktiv"),
+            "module": module,
+            "pfeiler_anzahl": len(pfeiler_liste),
+            "pfeiler": pfeiler_liste, "grafik_pfeiler": pfeiler_liste,
+            "pfeiler_module_anzahl": pfeiler_module,
+            "weitere_module": {
+                "anzahl": len(weitere),
+                "bytes": sum(e["bytes"] for e in weitere),
+                "module": weitere},
+            "header_gesamt_mit_textur": header_mit_textur,
             "textures_embedded_v2": textur,
             "hinweis": ("Nur gta_*.h und hesepe_*.h direkt in poc-ps2/ "
                         "(sicherer glob, keine Unterverzeichnisse), "
-                        "Groesse und Zeilenzahl je Modul plus "
-                        "textures_embedded_v2.h-Status. Keine Pfade, "
-                        "keine Geheimnisse.")}
+                        "Groesse, Zeilenzahl und Live-Status je Modul, "
+                        "Grafik-Pfeiler 1-24 plus weitere Module und "
+                        "textures_embedded_v2.h-Stand (Texturen v3) und "
+                        "Box-Aufruf-Budget (addBox) je Modul. "
+                        "Keine Pfade, keine Geheimnisse.")}
+
 
 
 def _file_text(path, limit=None):
@@ -3919,11 +4120,18 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_body(500, json.dumps({"ok": False, "error": str(e)}))
             return
         if route == "/api/qa-proofs":
-            # Studio v9, nur lesend: whitelisted QA-PNGs + bereinigte
-            # qa_report.json-Kennzahlen (siehe qa_proofs_info).
+            # Studio v12 Dual-QA, nur lesend: whitelisted QA-PNGs +
+            # bereinigte qa_report.json/qa_night_report.json-Kennzahlen
+            # (siehe qa_proofs_info). Optional ?modus=standard|nacht.
+            modus = (parse_qs(urlsplit(self.path).query)
+                     .get("modus") or [None])[0]
+            if modus not in (None, "", "standard", "tag", "nacht"):
+                self.send_body(400, json.dumps(
+                    {"ok": False, "error": "ungueltiger Modus"}))
+                return
             try:
-                self.send_body(200, json.dumps(qa_proofs_info(), indent=2,
-                                               ensure_ascii=False))
+                self.send_body(200, json.dumps(qa_proofs_info(modus),
+                                               indent=2, ensure_ascii=False))
             except Exception as e:
                 self.send_body(500, json.dumps({"ok": False, "error": str(e)}))
             return
@@ -3931,9 +4139,12 @@ class Handler(BaseHTTPRequestHandler):
             qs = parse_qs(urlsplit(self.path).query)
             dir_schluessel = (qs.get("dir") or [""])[0]
             name = (qs.get("name") or [""])[0]
+            modus = (qs.get("modus") or [None])[0]
             # Strikt: dir nur preview|run, Name nur Whitelist-Form mit
-            # realpath direkt im QA-Ordner (siehe qa_proof_path).
-            pfad, code = qa_proof_path(dir_schluessel, name)
+            # realpath direkt im QA-Ordner plus Modus-Abgleich (siehe
+            # qa_proof_path).
+            pfad, code = qa_proof_path(dir_schluessel, name, modus)
+
             if pfad is None:
                 self.send_body(code, json.dumps(
                     {"ok": False, "error": "nicht gefunden"}))
@@ -3953,7 +4164,7 @@ class Handler(BaseHTTPRequestHandler):
             self.send_body(200, daten, "image/png")
             return
         if route == "/api/ps2-modules":
-            # Studio v10, nur lesend: sicherer glob ueber gta_*.h und
+            # Studio v12, nur lesend: sicherer glob ueber gta_*.h und
             # hesepe_*.h direkt in poc-ps2/ (siehe ps2_modules_info).
             try:
                 self.send_body(200, json.dumps(ps2_modules_info(), indent=2,
@@ -4059,8 +4270,10 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_head_only(500, body)
             return
         if route == "/api/qa-proofs":
+            modus = (parse_qs(urlsplit(self.path).query)
+                     .get("modus") or [None])[0]
             try:
-                body = json.dumps(qa_proofs_info(), indent=2,
+                body = json.dumps(qa_proofs_info(modus), indent=2,
                                   ensure_ascii=False).encode("utf-8")
                 self.send_head_only(200, body)
             except Exception as e:

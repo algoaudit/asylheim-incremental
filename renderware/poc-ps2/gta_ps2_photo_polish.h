@@ -1,3 +1,5 @@
+// Portiert auf PS2 aktive Linie 3dc39e2 (Paket wt-146): Funktionen
+// static inline (EE GCC 3.2.3, C++98), sonst unveraendert zur f4972c4-Fassung.
 #ifndef GTA_PS2_PHOTO_POLISH_H
 #define GTA_PS2_PHOTO_POLISH_H
 // PS2 photo-mode polish: postcard / viewfinder frames plus a live
@@ -91,7 +93,7 @@ struct GtaPs2PhotoPolish {
 };
 static GtaPs2PhotoPolish g_ppState;
 
-static void ppInit(void) {
+static inline void ppInit(void) {
     g_ppState.started = true;
     g_ppState.active = false;
     g_ppState.frameMode = PP_FRAME_REIN;
@@ -100,21 +102,21 @@ static void ppInit(void) {
     g_ppState.realWeather = 0;
 }
 
-static void ppEnsureStarted(void) {
+static inline void ppEnsureStarted(void) {
     if (!g_ppState.started) ppInit();
 }
 
-static bool ppIsActive(void) { return g_ppState.active; }
-static int ppFrameMode(void) { return g_ppState.frameMode; }
-static int ppLightPreset(void) { return g_ppState.lightPreset; }
+static inline bool ppIsActive(void) { return g_ppState.active; }
+static inline int ppFrameMode(void) { return g_ppState.frameMode; }
+static inline int ppLightPreset(void) { return g_ppState.lightPreset; }
 
-static const char *ppLightName(void) {
+static inline const char * ppLightName(void) {
     int p = g_ppState.lightPreset;
     if (p < 0 || p >= PP_LIGHT_COUNT) p = PP_LIGHT_LIVE;
     return kPpLightName[p];
 }
 
-static const char *ppFrameName(void) {
+static inline const char * ppFrameName(void) {
     int m = g_ppState.frameMode;
     if (m < 0 || m >= PP_FRAME_COUNT) m = PP_FRAME_REIN;
     return kPpFrameName[m];
@@ -122,14 +124,14 @@ static const char *ppFrameName(void) {
 
 // Effective pair for the current state: the saved real pair while
 // inactive or on LIVE, otherwise the preset table entry.
-static float ppEffectiveHour(void) {
+static inline float ppEffectiveHour(void) {
     int p = g_ppState.lightPreset;
     if (!g_ppState.active || p == PP_LIGHT_LIVE) return g_ppState.realHour;
     if (p < 0 || p >= PP_LIGHT_COUNT) return g_ppState.realHour;
     return kPpPresetHour[p];
 }
 
-static int ppEffectiveWeather(void) {
+static inline int ppEffectiveWeather(void) {
     int p = g_ppState.lightPreset;
     if (!g_ppState.active || p == PP_LIGHT_LIVE) return g_ppState.realWeather;
     if (p < 0 || p >= PP_LIGHT_COUNT) return g_ppState.realWeather;
@@ -138,7 +140,7 @@ static int ppEffectiveWeather(void) {
 
 // Photo mode switched on: save the real pair verbatim and start
 // clean (REIN frame, LIVE light), whatever the last session left.
-static void ppOnEnter(float realHour, int realWeather) {
+static inline void ppOnEnter(float realHour, int realWeather) {
     ppEnsureStarted();
     g_ppState.realHour = realHour;
     g_ppState.realWeather = realWeather;
@@ -149,7 +151,7 @@ static void ppOnEnter(float realHour, int realWeather) {
 
 // Photo mode switched off: hand the saved pair back unchanged and
 // reset for the next session. Null outputs are skipped.
-static void ppOnExit(float *outHour, int *outWeather) {
+static inline void ppOnExit(float *outHour, int *outWeather) {
     ppEnsureStarted();
     if (outHour != 0) *outHour = g_ppState.realHour;
     if (outWeather != 0) *outWeather = g_ppState.realWeather;
@@ -163,7 +165,7 @@ static void ppOnExit(float *outHour, int *outWeather) {
 // wrap). While inactive nothing cycles. The effective pair is
 // always written to the outputs (when given), so the host can
 // apply it to its day clock each photo frame.
-static void ppStepInput(bool squareEdge, bool l1Edge, bool r1Edge,
+static inline void ppStepInput(bool squareEdge, bool l1Edge, bool r1Edge,
                         float *outHour, int *outWeather) {
     ppEnsureStarted();
     if (g_ppState.active) {
@@ -182,7 +184,7 @@ static void ppStepInput(bool squareEdge, bool l1Edge, bool r1Edge,
 
 // "HH:MM" for a game hour, wrapped into 0..24 by plain steps.
 // buf must hold at least 6 chars.
-static void ppFormatTime(float hour, char *buf) {
+static inline void ppFormatTime(float hour, char *buf) {
     float h = hour;
     int hh;
     int mm;
@@ -206,7 +208,7 @@ static void ppFormatTime(float hour, char *buf) {
 // Caption "BRAMSCHE-HESEPE . <street> . HH:MM" with bounds; a
 // missing street falls back to "HESEPE", a long one is cut short
 // so the time tail always fits.
-static void ppBuildCaption(const char *streetName, float hour,
+static inline void ppBuildCaption(const char *streetName, float hour,
                            char *buf, int bufSize) {
     const char *prefix = "BRAMSCHE-HESEPE . ";
     const char *street = "HESEPE";
@@ -229,7 +231,7 @@ static void ppBuildCaption(const char *streetName, float hour,
 
 // Draw the active frame. Inactive or REIN: zero quads, zero texts
 // (the plain photo look is untouched). Null callbacks are skipped.
-static void ppDraw(PpQuadFn quadFn, void *qCtx, PpTextFn textFn, void *tCtx,
+static inline void ppDraw(PpQuadFn quadFn, void *qCtx, PpTextFn textFn, void *tCtx,
                    const char *streetName, float hour) {
     char caption[64];
     if (!g_ppState.active || g_ppState.frameMode == PP_FRAME_REIN) return;

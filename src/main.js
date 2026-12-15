@@ -12,7 +12,8 @@ import {
   shouldRingChurchBell, ringChurchBell, churchBellDistance, DISCOVERY_BANNER_MS,
   addHallInteriorDetails, createBulliUpgradeParts, syncBulliUpgradeParts,
   PHOTO_LIGHT_PRESETS, createPhotoPolishState, enterPhotoPolish, exitPhotoPolish,
-  cyclePhotoFrame, cyclePhotoLight, setPhotoLightPreset, formatPhotoCaption, formatPhotoSnapshotName
+  cyclePhotoFrame, cyclePhotoLight, setPhotoLightPreset, formatPhotoCaption, formatPhotoSnapshotName,
+  POSTFX_P21_CFG, computePostFxState
 } from './hesepe_world.js';
 
 const $ = (id) => document.getElementById(id);
@@ -3830,6 +3831,80 @@ function updatePerfHud(dt, rawDt) {
   el.textContent = formatPerfHudText({ fps: perfFps, cameraFar: camera.far, calls: info.calls, tris: info.triangles });
   hud.hidden = false;
 }
+/* Web-Grafik Pfeiler 21: Screen-Space-Post-FX (#hesepePostFx) aus
+   hesepe_world.js (computePostFxState). 0 PointLights, 0 Meshes: nur
+   DOM-Knoten ueber dem 3D-Canvas, pointer-events-frei. Im Fotomodus
+   bleibt das Overlay fuer die Lichtvorschau aktiv (Blendung dezent
+   skaliert), im Innenraum schaltet der Kern alles ab. */
+let postFxNodes = null;
+function ensurePostFxNodes() {
+  const root = $('hesepePostFx');
+  if (!root) return null;
+  if (postFxNodes && postFxNodes.root === root) return postFxNodes;
+  const flareLayer = root.querySelector('.pf-flares');
+  const dropLayer = root.querySelector('.pf-drops');
+  const nightEl = root.querySelector('.pf-vignette-night');
+  const goldEl = root.querySelector('.pf-vignette-gold');
+  if (!flareLayer || !dropLayer || !nightEl || !goldEl) return null;
+  const flares = [];
+  for (let i = 0; i < POSTFX_P21_CFG.flareCount; i++) {
+    const el = document.createElement('span');
+    el.className = 'pf-flare';
+    flareLayer.appendChild(el);
+    flares.push(el);
+  }
+  const drops = [];
+  for (let i = 0; i < POSTFX_P21_CFG.dropCount; i++) {
+    const el = document.createElement('span');
+    el.className = 'pf-drop';
+    dropLayer.appendChild(el);
+    drops.push(el);
+  }
+  postFxNodes = { root, flareLayer, dropLayer, nightEl, goldEl, flares, drops };
+  return postFxNodes;
+}
+function syncHesepePostFx() {
+  const nodes = ensurePostFxNodes();
+  if (!nodes) return null;
+  const effWeather = (photoMode && photoPolishState.active && photoPolishState.lightIndex > 0 && photoPolishState.weather)
+    ? photoPolishState.weather : weatherState.kind;
+  const state = computePostFxState({
+    hour: photoEffectiveHourNow(),
+    camYaw: B.driving ? B.yaw : viewYaw,
+    weather: effWeather,
+    inInterior: !!currentInteriorId,
+    photoActive: !!photoMode,
+    rainEnabled: gfxSettings.rainFxOn,
+    elapsed: elapsedGlobal
+  });
+  nodes.root.style.display = state.visible ? '' : 'none';
+  nodes.root.style.opacity = state.visible ? '1' : '0';
+  nodes.nightEl.style.opacity = String(state.nightVignetteOpacity);
+  nodes.goldEl.style.opacity = String(state.goldenVignetteOpacity);
+  nodes.flares.forEach((el, i) => {
+    const f = state.flares[i];
+    if (!f) { el.style.display = 'none'; return; }
+    el.style.display = '';
+    el.style.left = f.xPct + '%';
+    el.style.top = f.yPct + '%';
+    el.style.width = f.sizePx + 'px';
+    el.style.height = f.sizePx + 'px';
+    el.style.opacity = String(f.alpha);
+    el.style.background = 'radial-gradient(circle, ' + f.color + ' 0%, rgba(255,255,255,0) 70%)';
+  });
+  nodes.drops.forEach((el, i) => {
+    const d = state.drops[i];
+    if (!d) { el.style.display = 'none'; return; }
+    el.style.display = '';
+    el.style.left = d.xPct + '%';
+    el.style.top = d.yPct + '%';
+    el.style.width = Math.max(4, d.sizePx * 0.55) + 'px';
+    el.style.height = (d.sizePx * 1.5) + 'px';
+    el.style.opacity = String(d.alpha);
+  });
+  return state;
+}
+
 {
   const gfxChip = $('gfxChip');
   if (gfxChip) gfxChip.addEventListener('click', () => toggleGfxModal());
@@ -10413,6 +10488,8 @@ function animate() {
       focusYaw: B.driving ? B.yaw : viewYaw,
       bulliX: B.x, bulliZ: B.z, driving: B.driving, drivingBulli: B.driving, bulliYaw: B.yaw,
       discoveryMask: S.hesepeDiscoveryMask || 0,
+      /* Heim-Ausbaustufen (Pfeiler 15): S.facilities -> 4-Bit-Maske fuer die 3D-Spiegelung. */
+      expansionsMask: (facilityOwned('solardach') ? 1 : 0) | (facilityOwned('sprachkurs') ? 2 : 0) | (facilityOwned('garten') ? 4 : 0) | (facilityOwned('wallbox') ? 8 : 0),
       hour: clockHourForPhase((DAY_PHASE + photoEffectiveElapsed() / DAY_PERIOD) % 1),
       dayElev, interior: !!currentInteriorId, elapsed: elapsedGlobal, skyDome,
       /* Regen-Finish + Wetterleuchten: 3D-Regen kippt mit B.speed
@@ -10464,6 +10541,7 @@ function animate() {
   } catch { /* Zone-Audio ist optional */ }
   updateCamera(dt);
   updateAtmosphere();
+  syncHesepePostFx();
   updateSparkles(dt);
   if (!menuOpen) { updateHUD(); updateGtaHud(dt); }
 
@@ -10625,6 +10703,7 @@ window.__asylHesepe = {
     focusZ: B.driving ? B.z : player.position.z,
     focusYaw: B.driving ? B.yaw : viewYaw,
     bulliX: B.x, bulliZ: B.z, driving: B.driving,
+    expansionsMask: (facilityOwned('solardach') ? 1 : 0) | (facilityOwned('sprachkurs') ? 2 : 0) | (facilityOwned('garten') ? 4 : 0) | (facilityOwned('wallbox') ? 8 : 0),
     hour: clockHourForPhase((DAY_PHASE + photoEffectiveElapsed() / DAY_PERIOD) % 1),
     dayElev, interior: !!currentInteriorId, elapsed: elapsedGlobal, skyDome,
     raining: weatherState.kind === 'Regen',

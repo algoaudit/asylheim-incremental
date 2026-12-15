@@ -1,3 +1,5 @@
+// Portiert auf PS2 aktive Linie 3dc39e2 (Paket wt-146): Funktionen
+// static inline (EE GCC 3.2.3, C++98), sonst unveraendert zur f4972c4-Fassung.
 // GTA-PS2 Bulli-Radio-Banner mit 6 animierten Equalizer-Balken.
 // Schlankes C++98-Modul (Zero Heap, kein STL) fuer den Senderwechsel
 // per R1: Beim Umschalten blendet eine Karte oben mittig den
@@ -79,18 +81,18 @@ static int rebModeNow = 0;       // 0 aus, 1..3 Sender (wie gaRadioMode)
 static float rebLeft = 0.0f;     // Restsekunden des Banners
 static float rebEqT = 0.0f;      // Eq-Zeit (s), Wrap bei 10 s
 
-static float rebClampf(float v, float lo, float hi) {
+static inline float rebClampf(float v, float lo, float hi) {
     return v < lo ? lo : (v > hi ? hi : v);
 }
 
-static int rebClampMode(int mode) {
+static inline int rebClampMode(int mode) {
     if (mode < 0) return 0;
     if (mode > 3) return 3;
     return mode;
 }
 
 // ---- Sendertexte (Namen exakt wie gaRadioName / gaRadioShort) ---------
-static const char *rebStationName(int mode) {
+static inline const char * rebStationName(int mode) {
     switch (rebClampMode(mode)) {
     case 1: return "HESEPE LO-FI FM";
     case 2: return "BRAMSCHE DORF-FUNK";
@@ -99,7 +101,7 @@ static const char *rebStationName(int mode) {
     }
 }
 
-static const char *rebStationSub(int mode) {
+static inline const char * rebStationSub(int mode) {
     switch (rebClampMode(mode)) {
     case 1: return "98.4 MHZ . LO-FI BEATS";
     case 2: return "102.6 MHZ . DORF-FUNK";
@@ -109,7 +111,7 @@ static const char *rebStationSub(int mode) {
 }
 
 // Akzentfarbe je Sender (Sender 1 = Host-Amber fuer BULLI-RADIO).
-static void rebStationColor(int mode, int *r, int *g, int *b) {
+static inline void rebStationColor(int mode, int *r, int *g, int *b) {
     switch (rebClampMode(mode)) {
     case 1: *r = 255; *g = 190; *b = 90; break;
     case 2: *r = 120; *g = 255; *b = 150; break;
@@ -119,7 +121,7 @@ static void rebStationColor(int mode, int *r, int *g, int *b) {
 }
 
 // Farbe mit Deckkraft alpha zur Karten-Grundfarbe (12,14,22) mischen.
-static void rebFadeColor(int r, int g, int b, float alpha,
+static inline void rebFadeColor(int r, int g, int b, float alpha,
                          int *or_, int *og, int *ob) {
     float a = rebClampf(alpha, 0.0f, 1.0f);
     *or_ = (int)((float)r * a + 12.0f * (1.0f - a) + 0.5f);
@@ -130,28 +132,28 @@ static void rebFadeColor(int r, int g, int b, float alpha,
 // ---- Ausloesen und Fortschreiben ---------------------------------------
 // Senderwechsel anzeigen: startet das 3,2-s-Banner mit dem neuen
 // Sender (Modus wird wie in gaRadioSetMode auf 0..3 geklemmt).
-static void rebTrigger(int stationMode) {
+static inline void rebTrigger(int stationMode) {
     rebModeNow = rebClampMode(stationMode);
     rebLeft = rebDuration;
     rebEqT = 0.0f;
 }
 
-static void rebReset(void) {
+static inline void rebReset(void) {
     rebModeNow = 0;
     rebLeft = 0.0f;
     rebEqT = 0.0f;
 }
 
-static int rebActive(void) {
+static inline int rebActive(void) {
     return rebLeft > 0.0f ? 1 : 0;
 }
 
-static int rebCurrentMode(void) {
+static inline int rebCurrentMode(void) {
     return rebModeNow;
 }
 
 // Deckkraft 0..1: 0,30 s einblenden, 0,50 s vor Ende ausblenden.
-static float rebAlpha(void) {
+static inline float rebAlpha(void) {
     float age, aIn, aOut, a;
     if (rebLeft <= 0.0f) return 0.0f;
     age = rebDuration - rebLeft;
@@ -163,7 +165,7 @@ static float rebAlpha(void) {
 
 // Eq-Pegel 0..1 je Balken aus der 64er-Tabelle (deterministisch aus
 // der Eq-Zeit). Ohne Sender (Modus 0) bleibt jeder Balken flach.
-static float rebEqLevel01(int bar) {
+static inline float rebEqLevel01(int bar) {
     int idx;
     if (bar < 0 || bar >= rebEqBars) return 0.0f;
     if (rebModeNow <= 0) return 0.0f;
@@ -172,7 +174,7 @@ static float rebEqLevel01(int bar) {
     return (float)rebSin64[idx] / 255.0f;
 }
 
-static float rebEqBarHeight(int bar) {
+static inline float rebEqBarHeight(int bar) {
     float lvl = rebEqLevel01(bar);
     return (float)rebEqMinH
         + lvl * (float)(rebEqMaxH - rebEqMinH);
@@ -181,7 +183,7 @@ static float rebEqBarHeight(int bar) {
 // Balkenfarbe: klassischer Pegel-Verlauf (Gruen/Amber/Rot) zu 65 %
 // mit der Sender-Akzentfarbe zu 35 % gemischt, dann ausgeblendet.
 // Modus 0: neutrales Grau, Pegelunabhaengig.
-static void rebEqColor(int bar, float alpha, int *r, int *g, int *b) {
+static inline void rebEqColor(int bar, float alpha, int *r, int *g, int *b) {
     float lvl, t;
     int ar, ag, ab, gr, gg, gb;
     rebStationColor(rebModeNow, &ar, &ag, &ab);
@@ -210,7 +212,7 @@ static void rebEqColor(int bar, float alpha, int *r, int *g, int *b) {
 // Je Bildfolge fortschreiben. Steigt der Spieler aus dem Bulli
 // (drivingBulli == 0), verschwindet das Banner sofort und sauber.
 // Die Eq-Zeit laeuft nur mit aktivem Sender weiter.
-static void rebTick(float dt, int drivingBulli) {
+static inline void rebTick(float dt, int drivingBulli) {
     if (dt < 0.0f) dt = 0.0f;
     if (dt > 0.5f) dt = 0.5f;
     if (!drivingBulli) {
@@ -232,7 +234,7 @@ static void rebTick(float dt, int drivingBulli) {
 // x=190..238, Balkenbasis y=130), Sendernamen und Unterzeile rechts
 // daneben ab x=248. Rueckgabe = Zahl der gezeichneten Quads
 // (0 wenn kein Banner aktiv oder kein Quad-Callback gegeben).
-static int rebDraw(RebQuadFn qfn, RebTextFn tfn, void *ctx) {
+static inline int rebDraw(RebQuadFn qfn, RebTextFn tfn, void *ctx) {
     float alpha;
     int ar, ag, ab, sr, sg, sb, tr, tg, tb;
     int count = 0;

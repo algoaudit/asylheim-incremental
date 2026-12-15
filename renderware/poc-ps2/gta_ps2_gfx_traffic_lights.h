@@ -1,20 +1,24 @@
 // Leuchtende Abend- und Nacht-Scheinwerfer plus rote Ruecklichter
-// fuer alle 14 fahrenden Hesepe-Verkehrsfahrzeuge (Grafik-Pfeiler 9).
+// fuer die fahrenden Hesepe-Fahrzeuge (Grafik-Pfeiler 9).
 // Reines C++98 (ee-g++ 3.2.3), ohne Heap und ohne STL: nur eine
 // 64er-Winkelwertetabelle, ein kleiner Zustand und Host-Rueckrufe
 // wie bei den Nachtlaternen und den Regen-Pfuetzen.
 //
 // Budget (hart): exakt 28 dynamische Boxen ab dem Spieler-Block
 // (Index >= playerCpuStart im Host), keine Wandkollisionen. Je
-// Alive-Slot genau ein warmweisser Front-Scheinwerfer-Balken
+// Slot genau ein warmweisser Front-Scheinwerfer-Balken
 // (255,244,200, glow = 1) und ein tiefroter Ruecklicht-Balken
 // (245,42,36, glow = 1): 14 Slots mal 2 = 28 Boxen. Box-Reihenfolge
 // fest: Box 2*slot = Front, Box 2*slot+1 = Heck des Slots.
 //
-// Die 14 Fahrzeugposen kommen vom Host aus den Alive-Slots
-// (gta_hesepe_1to1_alive.h, Slots 0..9 Autos, 10 Linienbus,
-// 11..13 RB18-Waggons; Position x/y, Kurs yaw, Art und halbe
-// Fahrzeuglaenge). Kurs-Konvention wie im Routenmodul: yaw = 0
+// Die Fahrzeugposen kommen vom Host (aktive Linie 3dc39e2,
+// Anpassung wt-144): Slots 0..3 = trafficCars[0..3] der
+// Hauptstrasse (x/y, Kurs aus dir), Slot 4 = Heim-Bulli
+// (bulliX/Y/Yaw, nur wenn sein Mesh sichtbar ist), Slots
+// 5..13 bleiben geparkt (keine weiteren Fahrzeuge in der
+// aktiven Linie). Die 28 Boxen (14 Slots mal 2) bleiben das
+// feste Budget wie in der Vorgaenger-Linie (dort: Alive-
+// Slots 0..9 Autos, 10 Linienbus, 11..13 RB18-Waggons). Kurs-Konvention wie im Routenmodul: yaw = 0
 // zeigt nach Ost (+X), yaw = pi/2 nach Nord (+Y); die Vorwaerts-
 // richtung ist (cos yaw, sin yaw) aus der 64er-Tabelle unten.
 // Der Front-Balken sitzt Frontmitte plus Vorwaertsoffset entlang
@@ -100,7 +104,7 @@
 #define TL_HALFLEN_BUS 5.2f
 #define TL_HALFLEN_TRAIN 5.5f
 
-// Eine Fahrzeugpose je Alive-Slot (der Host fuellt, das Modul
+// Eine Fahrzeugpose je Slot (der Host fuellt, das Modul
 // rechnet nie selbst). active = 0 heisst fern oder ohne Fahrzeug:
 // seine beiden Balken bleiben geparkt. kind waehlt die Balken-
 // masse; halfLen <= 0 oder NaN faellt auf die Vorgabe der Art.
@@ -198,33 +202,34 @@ struct TlState {
     int updateCalls;
 };
 
-static float tlCleanFloat(float v, float fallback) {
+static inline float tlCleanFloat(float v, float fallback) {
     if (v != v) return fallback;
     if (v > 1.0e30f || v < -1.0e30f) return fallback;
     return v;
 }
 
-static float tlClampf(float v, float lo, float hi) {
+static inline float tlClampf(float v, float lo, float hi) {
     return v < lo ? lo : (v > hi ? hi : v);
 }
 
-static int tlCleanKind(int kind) {
+static inline int tlCleanKind(int kind) {
     if (kind == TL_VEH_BUS) return TL_VEH_BUS;
     if (kind == TL_VEH_TRAIN) return TL_VEH_TRAIN;
     return TL_VEH_CAR;
 }
 
-// Art je Alive-Slot (Spiegel der festen Belegung: 0..9 Auto,
-// 10 Bus, 11..13 RB18-Waggons). Dient nur der Bau-Vorgabe; der
-// Bild-Schritt nimmt immer die Art aus der Pose selbst.
-static int tlSlotDefaultKind(int slot) {
+// Art je Slot (Spiegel der festen Belegung der Vorgaenger-
+// Linie: 0..9 Auto, 10 Bus, 11..13 RB18-Waggons; die aktive
+// Linie belegt nur 0..4 als Auto). Dient nur der Bau-Vorgabe;
+// der Bild-Schritt nimmt immer die Art aus der Pose selbst.
+static inline int tlSlotDefaultKind(int slot) {
     if (slot == 10) return TL_VEH_BUS;
     if (slot >= 11 && slot < TL_VEHICLE_COUNT) return TL_VEH_TRAIN;
     return TL_VEH_CAR;
 }
 
 // Halbmase und Hoehen einer Art ausgeben (reine Tabelle).
-static void tlSizesForKind(int kind, float *hx, float *hy, float *hz,
+static inline void tlSizesForKind(int kind, float *hx, float *hy, float *hz,
                            float *frontZ, float *rearZ) {
     int k = tlCleanKind(kind);
     if (k == TL_VEH_BUS) {
@@ -242,7 +247,7 @@ static void tlSizesForKind(int kind, float *hx, float *hy, float *hz,
 // Mittels Kurs zu cos/sin aus der 64er-Tabelle (NaN = 0, Winkel
 // werden auf [0, 2*pi) gewickelt und auf 5,625-Grad-Stufen
 // gerundet). Kardinalkurse treffen die Tabelle exakt.
-static void tlLutFromYaw(float yaw, float *cosY, float *sinY) {
+static inline void tlLutFromYaw(float yaw, float *cosY, float *sinY) {
     float a = tlCleanFloat(yaw, 0.0f);
     int idx;
     if (cosY == NULL || sinY == NULL) return;
@@ -258,7 +263,7 @@ static void tlLutFromYaw(float yaw, float *cosY, float *sinY) {
 // Wirksame halbe Fahrzeuglaenge einer Pose: Posen-Wert geklemmt
 // (Auto 1,5..4,5 m deckt PKW und LKW ab, Bus 4,0..6,0 m, Zug
 // 4,0..6,5 m), sonst die feste Vorgabe der Art.
-static float tlEffectiveHalfLen(int kind, float halfLen) {
+static inline float tlEffectiveHalfLen(int kind, float halfLen) {
     int k = tlCleanKind(kind);
     float h = tlCleanFloat(halfLen, 0.0f);
     if (k == TL_VEH_BUS) {
@@ -274,7 +279,7 @@ static float tlEffectiveHalfLen(int kind, float halfLen) {
 }
 
 // Front- und Heckversatz einer Pose (halbe Laenge plus Ueberstand).
-static float tlPoseFrontOff(int kind, float halfLen) {
+static inline float tlPoseFrontOff(int kind, float halfLen) {
     return tlEffectiveHalfLen(kind, halfLen) + TL_PROTRUDE;
 }
 
@@ -288,7 +293,7 @@ static inline int tlBoxCount(void) {
 
 // Ziel einer Box im Dirty-Merker ablegen (nach erfolgreichem Bau
 // oder Host-Aufruf; nur dann gilt die Box als gesendet).
-static void tlRemember(TlState *st, int box,
+static inline void tlRemember(TlState *st, int box,
                        float cx, float cy, float cz,
                        float hx, float hy, float hz,
                        float ax0x, float ax0y,
@@ -313,7 +318,7 @@ static void tlRemember(TlState *st, int box,
 }
 
 // 1 wenn das Ziel exakt dem zuletzt gesendeten entspricht.
-static int tlSameAsLast(const TlState *st, int box,
+static inline int tlSameAsLast(const TlState *st, int box,
                         float cx, float cy, float cz,
                         float hx, float hy, float hz,
                         float ax0x, float ax0y,
@@ -334,7 +339,7 @@ static int tlSameAsLast(const TlState *st, int box,
 }
 
 // Zustand nullen: alle 28 Boxen gelten als noch nicht gesendet.
-static void tlReset(TlState *st) {
+static inline void tlReset(TlState *st) {
     int i;
     if (st == NULL) return;
     st->built = 0;
@@ -368,7 +373,7 @@ static void tlReset(TlState *st) {
 // Rueckgabe = Zahl erfolgreich gebuchter Boxen (0 ohne Zustand
 // oder Host). Die Bau-Ziele stehen danach im Dirty-Merker, ein
 // erster Tag-Tick kostet deshalb exakt 0 Host-Aufrufe.
-static int tlBuild(TlState *st, TlHost *host) {
+static inline int tlBuild(TlState *st, TlHost *host) {
     int slot;
     int built = 0;
     if (st == NULL) return 0;
@@ -413,7 +418,7 @@ static int tlBuild(TlState *st, TlHost *host) {
 // zaehlt als Tag). Rueckgabe = Host-Aufrufe in diesem Tick: nur
 // Boxen, deren Ziel sich gegenueber dem Dirty-Merker geaendert
 // hat, gehen raus; tagsueber im Beharrungszustand exakt 0.
-static int tlTick(TlState *st, TlHost *host, const TlPose *poses,
+static inline int tlTick(TlState *st, TlHost *host, const TlPose *poses,
                   int poseCount, float glowAmt) {
     float ga;
     int night;

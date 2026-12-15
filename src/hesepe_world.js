@@ -2160,8 +2160,2416 @@ export function updateRoadsideReflectors(safety, hour) {
   }
   return updated;
 }
+/* Grafik-Detail Pfeiler 15 (Web-Spiegel): Sichtbare 3D-Heim-Ausbaustufen
+   auf dem LAB-Campus als EINE Gruppe `hesepe-heim-expansions-3d`
+   (userData.isDynamicEffect = true, 0 neue PointLights). Der Spielstand
+   fuehrt die Ausbauten in main.js unter `S.facilities`
+   (FACILITY_DEFS: solardach/sprachkurs/garten/wallbox) — die Web-Welt
+   spiegelt sie 1:1 ueber eine 4-Bit-Maske (0x1 solardach, 0x2
+   sprachkurs, 0x4 garten, 0x8 wallbox), die main.js im
+   `hesepeWorld.tick`-Kontext als `expansionsMask` mitgibt:
+   - solardach: 4 tiefblaue PV-Module + 2 Silberschienen auf dem Dach
+     der LAB-Halle (Boden 28,4 x 16,4 m bei (0,0), Aussenmasse
+     +-14,2 / +-8,2 m, Decke 3,2 m aus LAB_HALL_LAYOUT unten).
+   - sprachkurs: offener Holz-Lernpavillon mit weisser Lehrtafel am
+     freien Ost-Hof (21, 18) — abseits von Tuerachse (x = 0),
+     Bulli-Parkzone (4,5 / 13,5, r = 4,2) und Fahrbahnen.
+   - garten: 3 Holz-Hochbeete mit Gruenreihen am freien West-Hof
+     (-20, 15 / 19 / 23), ebenfalls frei von Achse, Parkzone, Strassen.
+   - wallbox: dunkelgraue Ladesaeule mit 2 leuchtend gruenen
+     Emissive-LEDs (#2eeb70, 0 PointLights) neben dem Bulli-Parkplatz
+     (11,5, 13,5): 7,0 m von der Bulli-Mitte (4,5 / 13,5), also
+     2,8 m Luft zur Parkzone (r = 4,2), frei von Zufahrt und Tuer. */
+export const HEIM_EXPANSION_3D_LAYOUT = {
+  axisX: 0, axisLabel: 'LAB-Zufahrt / Tuerachse x = 0',
+  bulliPark: { x: 4.5, z: 13.5, r: 4.2 },
+  roadZ: 32, roadNorthEdgeZ: 28,
+  hall: { cx: 0, cz: 0, outerX: 14.2, outerZ: 8.2, ceilingY: 3.2 },
+  solardach: {
+    id: 'solardach', bit: 0x1, x: 0, z: 0, ry: 0, footprintR: 6.2,
+    panelColor: 0x1a3a6b, railColor: 0xb8bcc2, panelW: 3.2, panelD: 2.4, panelY: 3.65,
+    panels: [
+      { id: 'west-nord', x: -3.6, z: -2.4 }, { id: 'ost-nord', x: 3.6, z: -2.4 },
+      { id: 'west-sued', x: -3.6, z: 1.8 }, { id: 'ost-sued', x: 3.6, z: 1.8 }
+    ]
+  },
+  sprachkurs: { id: 'sprachkurs', bit: 0x2, x: 21, z: 18, ry: -Math.PI / 2, footprintR: 2.7 },
+  garten: {
+    id: 'garten', bit: 0x4, x: -20, z: 19, ry: 0, footprintR: 5.5,
+    beds: [
+      { id: 'nord', x: -20, z: 15 }, { id: 'mitte', x: -20, z: 19 }, { id: 'sued', x: -20, z: 23 }
+    ]
+  },
+  wallbox: {
+    id: 'wallbox', bit: 0x8, x: 11.5, z: 13.5, ry: -Math.PI / 2, footprintR: 0.55,
+    bodyColor: 0x3c4148, ledColor: 0x2eeb70, ledIntensity: 2.2
+  }
+};
+const HEIM_EXPANSION_BITS = { solardach: 0x1, sprachkurs: 0x2, garten: 0x4, wallbox: 0x8 };
+const HEIM_EXPANSION_ALIASES = {
+  solardach: 'solardach', solar: 'solardach',
+  sprachkurs: 'sprachkurs', 'sprachkurs-raum': 'sprachkurs', sprachraum: 'sprachkurs',
+  garten: 'garten', gemeinschaftsgarten: 'garten',
+  wallbox: 'wallbox', 'heim-wallbox': 'wallbox'
+};
+function heimExpansionBitForId(id) {
+  const canon = HEIM_EXPANSION_ALIASES[String(id || '').trim().toLowerCase()];
+  return canon ? HEIM_EXPANSION_BITS[canon] : 0;
+}
+/* Spielstand -> 4-Bit-Maske. Eingaben: Zahl (Maske, auf 0xF gekappt),
+   ID-String, Objekt wie `S.facilities` aus main.js (inkl. Alias-Namen
+   und verschachtelt unter facilities/expansions), Array aus IDs,
+   Bits (1/2/4/8) oder booleschen Werten je Position, oder null/leer. */
+export function expansionMaskFromState(expState) {
+  if (expState === null || expState === undefined) return 0;
+  if (typeof expState === 'number') {
+    return Number.isFinite(expState) ? (Math.floor(expState) & 0xF) : 0;
+  }
+  if (typeof expState === 'string') return heimExpansionBitForId(expState);
+  if (Array.isArray(expState)) {
+    let m = 0;
+    expState.forEach((e, i) => {
+      if (typeof e === 'string') m |= heimExpansionBitForId(e);
+      else if (typeof e === 'number' && Number.isFinite(e)) {
+        if (e === 1 || e === 2 || e === 4 || e === 8) m |= e;
+      } else if (e === true && i < 4) m |= (1 << i);
+    });
+    return m & 0xF;
+  }
+  if (typeof expState === 'object') {
+    const nested = expState.facilities || expState.expansions || expState.heimExpansions;
+    if (nested && typeof nested === 'object' && nested !== expState) {
+      return expansionMaskFromState(nested);
+    }
+    if (typeof expState.expansionsMask === 'number') return expansionMaskFromState(expState.expansionsMask);
+    if (typeof expState.mask === 'number') return expansionMaskFromState(expState.mask);
+    let m = 0;
+    for (const key of Object.keys(expState)) {
+      const bit = heimExpansionBitForId(key);
+      if (bit && expState[key]) m |= bit;
+    }
+    return m & 0xF;
+  }
+  return 0;
+}
+/* Alle 4 Ausbaustufen als EINE Gruppe `hesepe-heim-expansions-3d`
+   (userData.isDynamicEffect = true, 0 neue PointLights): je Ausbau
+   genau eine benannte Untergruppe in der Reihenfolge solardach,
+   sprachkurs, garten, wallbox. Hof-Teile stehen exakt auf
+   heightAt(x, z) (Standard: groundHeightAt), das Solardach liegt auf
+   der LAB-Hallendecke (Mitte groundY + 3,65 m, Decke 3,2 m). Alle
+   Untergruppen starten unsichtbar — syncHeimExpansions3D schaltet sie
+   exakt nach der Maske (bei Maske 0 ist alles unsichtbar). */
+export function createHeimExpansions3D(heightAt = groundHeightAt) {
+  const hAt = typeof heightAt === 'function' ? heightAt : groundHeightAt;
+  const L = HEIM_EXPANSION_3D_LAYOUT;
+  const root = new THREE.Group();
+  root.name = 'hesepe-heim-expansions-3d';
+  root.userData.isDynamicEffect = true;
+  root.userData.mask = 0;
+  const panelMat = stdMat(L.solardach.panelColor, 0.3, 0.45);
+  const railMat = stdMat(L.solardach.railColor, 0.3, 0.85);
+  const woodDark = stdMat(0x6b4f2a, 0.85, 0);
+  const boardWhite = stdMat(0xf2f0e4, 0.6, 0);
+  const soilMat = stdMat(0x4a3826, 1, 0);
+  const bedWood = stdMat(0x7a5a35, 0.9, 0);
+  const leafMats = [stdMat(0x4d7a32), stdMat(0x5d8a3c), stdMat(0x3f6b2e)]
+    .map((m) => { m.roughness = 0.95; return m; });
+  const bodyMat = stdMat(L.wallbox.bodyColor, 0.45, 0.3);
+  const cableMat = stdMat(0x22242a, 0.8, 0.1);
+  const ledMat = new THREE.MeshStandardMaterial({
+    color: L.wallbox.ledColor, emissive: L.wallbox.ledColor,
+    emissiveIntensity: L.wallbox.ledIntensity, roughness: 0.4, metalness: 0
+  });
+  const part = (parent, w, h, d, mat, x, y, z, ry = 0) => {
+    const m = boxMesh(parent, w, h, d, mat, x, y, z, ry);
+    m.castShadow = true;
+    return m;
+  };
+  const expGroup = (def) => {
+    const gy = hAt(def.x, def.z);
+    const g = new THREE.Group();
+    g.name = def.id;
+    g.position.set(def.x, gy, def.z);
+    g.rotation.y = def.ry || 0;
+    g.visible = false;
+    g.userData = {
+      isHeimExpansion: true, kind: 'heimExpansion', id: def.id, bit: def.bit,
+      x: def.x, z: def.z, ry: def.ry || 0, groundY: gy, footprintR: def.footprintR || 0
+    };
+    root.add(g);
+    return g;
+  };
+  /* Solardach: 4 tiefblaue Module (2 x 2) + 2 Silberschienen laengs x
+     unter den Modulreihen, sauber ueber der Hallendecke. */
+  {
+    const S = L.solardach;
+    const g = expGroup(S);
+    g.userData.roofY = g.userData.groundY + L.hall.ceilingY;
+    for (const p of S.panels) {
+      const panel = part(g, S.panelW, 0.09, S.panelD, panelMat, p.x, S.panelY, p.z);
+      panel.rotation.x = -0.16;
+      panel.name = `heim-expansion-solardach-panel-${p.id}`;
+    }
+    [-2.4, 1.8].forEach((rz, ri) => {
+      part(g, 8.8, 0.08, 0.18, railMat, 0, S.panelY - 0.14, rz)
+        .name = `heim-expansion-solardach-rail${ri}`;
+    });
+  }
+  /* Sprachkurs-Lernpavillon am Ost-Hof: Dach, 4 Pfosten, Tisch, Bank
+     und weisse Lehrtafel an der Rueckwand, Front zeigt nach Westen. */
+  {
+    const g = expGroup(L.sprachkurs);
+    for (const pz of [-1.4, 1.4]) {
+      part(g, 4.2, 0.1, 0.12, woodDark, 0, 2.48, pz)
+        .name = `heim-expansion-sprachkurs-beam${pz > 0 ? '-front' : '-back'}`;
+    }
+    part(g, 4.4, 0.12, 3.2, HM.wood, 0, 2.6, 0).name = 'heim-expansion-sprachkurs-roof';
+    [[-2, -1.4], [2, -1.4], [-2, 1.4], [2, 1.4]].forEach(([px, pz], pi) => {
+      part(g, 0.14, 2.6, 0.14, woodDark, px, 1.3, pz)
+        .name = `heim-expansion-sprachkurs-post${pi}`;
+    });
+    part(g, 2.4, 0.09, 1.1, HM.wood, 0, 0.78, 0.2).name = 'heim-expansion-sprachkurs-table-top';
+    for (const lx of [-1.05, 1.05]) {
+      part(g, 0.12, 0.75, 0.9, woodDark, lx, 0.39, 0.2)
+        .name = 'heim-expansion-sprachkurs-table-leg';
+    }
+    part(g, 2.2, 0.07, 0.45, HM.wood, 0, 0.45, 1.05).name = 'heim-expansion-sprachkurs-bench-seat';
+    for (const lx of [-0.95, 0.95]) {
+      part(g, 0.1, 0.45, 0.4, woodDark, lx, 0.225, 1.05)
+        .name = 'heim-expansion-sprachkurs-bench-leg';
+    }
+    part(g, 2.3, 1.2, 0.06, woodDark, 0, 1.55, -1.5).name = 'heim-expansion-sprachkurs-board-frame';
+    part(g, 2.1, 1.0, 0.05, boardWhite, 0, 1.55, -1.46).name = 'heim-expansion-sprachkurs-board';
+  }
+  /* Gemeinschaftsgarten am West-Hof: genau 3 Holz-Hochbeete, je mit
+     Erde und 3 grünen Gemüse-/Kräuterpflanzen in einer Reihe. */
+  {
+    const G = L.garten;
+    const g = expGroup(G);
+    const plantGeo = new THREE.ConeGeometry(0.24, 0.55, 8);
+    G.beds.forEach((bed, bi) => {
+      const bg = new THREE.Group();
+      bg.name = `heim-expansion-garten-bed-${bed.id}`;
+      bg.position.set(bed.x - G.x, 0, bed.z - G.z);
+      bg.userData = {
+        isHeimExpansionBed: true, kind: 'heimExpansionBed', id: bed.id,
+        x: bed.x, z: bed.z, groundY: hAt(bed.x, bed.z), footprintR: 1.5
+      };
+      part(bg, 2.6, 0.42, 1.1, bedWood, 0, 0.21, 0).name = `heim-expansion-garten-bed-${bed.id}-frame`;
+      part(bg, 2.72, 0.08, 1.22, HM.wood, 0, 0.44, 0).name = `heim-expansion-garten-bed-${bed.id}-rim`;
+      part(bg, 2.4, 0.06, 0.9, soilMat, 0, 0.45, 0).name = `heim-expansion-garten-bed-${bed.id}-soil`;
+      [-0.8, 0, 0.8].forEach((ox, pi) => {
+        const plant = new THREE.Mesh(plantGeo, leafMats[(bi + pi) % leafMats.length]);
+        plant.name = `heim-expansion-garten-bed-${bed.id}-plant${pi}`;
+        plant.position.set(ox, 0.72, 0);
+        plant.castShadow = true;
+        bg.add(plant);
+      });
+      g.add(bg);
+    });
+    g.userData.bedCount = G.beds.length;
+  }
+  /* Heim-Wallbox neben dem Bulli-Parkplatz: dunkelgraue Ladesaeule
+     auf Betonsockel, 2 leuchtend gruene Emissive-LED-Streifen vorn
+     (#2eeb70, nur Material-Emissive, 0 PointLights) und Kabelring. */
+  {
+    const g = expGroup(L.wallbox);
+    part(g, 0.7, 0.12, 0.55, HM.concrete, 0, 0.06, 0).name = 'heim-expansion-wallbox-base';
+    part(g, 0.55, 1.25, 0.4, bodyMat, 0, 0.745, 0).name = 'heim-expansion-wallbox-body';
+    part(g, 0.62, 0.1, 0.47, cableMat, 0, 1.42, 0).name = 'heim-expansion-wallbox-cap';
+    [1.12, 0.95].forEach((ly, li) => {
+      const led = part(g, 0.34, 0.07, 0.03, ledMat, 0, ly, 0.215);
+      led.name = `heim-expansion-wallbox-led${li}`;
+      led.castShadow = false;
+      led.userData = { isWallboxLed: true, kind: 'wallboxLed', id: 'wallbox' };
+    });
+    const cable = new THREE.Mesh(new THREE.TorusGeometry(0.24, 0.045, 8, 20), cableMat);
+    cable.name = 'heim-expansion-wallbox-cable';
+    cable.position.set(0.18, 0.58, 0.24);
+    cable.castShadow = true;
+    g.add(cable);
+    g.userData.ledCount = 2;
+  }
+  root.userData.expansionCount = root.children.length;
+  root.userData.panelCount = L.solardach.panels.length;
+  root.userData.railCount = 2;
+  root.userData.bedCount = L.garten.beds.length;
+  root.userData.ledCount = 2;
+  return root;
+}
+/* Schaltet jede Ausbau-Untergruppe exakt nach Maske ein/aus:
+   `visible = ((mask & bit) !== 0)` je Untergruppe — bei Maske 0 sind
+   alle 4 unsichtbar. Maske darf Zahl, Objekt (`S.facilities`),
+   Array oder null sein (expansionMaskFromState). Rueckgabe: Anzahl
+   sichtbarer Untergruppen; ohne Gruppe 0. */
+export function syncHeimExpansions3D(expGroup, expMask) {
+  if (!expGroup || (typeof expGroup !== 'object')) return 0;
+  const mask = expansionMaskFromState(expMask);
+  const candidates = [];
+  if (Array.isArray(expGroup)) candidates.push(...expGroup);
+  else if (expGroup.userData && expGroup.userData.isHeimExpansion) candidates.push(expGroup);
+  else if (Array.isArray(expGroup.children)) candidates.push(...expGroup.children);
+  let visibleCount = 0;
+  for (const child of candidates) {
+    if (!child || !child.userData || !child.userData.isHeimExpansion) continue;
+    child.visible = ((mask & child.userData.bit) !== 0);
+    if (child.visible) visibleCount++;
+  }
+  if (!Array.isArray(expGroup) && expGroup.userData
+    && !expGroup.userData.isHeimExpansion) {
+    expGroup.userData.mask = mask;
+  }
+  return visibleCount;
+}
+/* Web 3D Niedersachsen-Dorfcharme (Pfeiler 13): 4 gelbe deutsche
+   Ortseingangsschilder HESEPE an den Dorfzufahrten, Hesepe Dorfbrunnen
+   am Kirchplatz bei der St.-Martin-Kirche, 7 Geranien-Blumenkaesten
+   (3 an der LAB-Suedfassade, 4 an Dorfhaeusern) und 2 Post-Punkte
+   (gelber Briefkasten Ortskern, gelb-graue DHL-Paketstation am
+   Bahnhof Hesepe) als EINE Gruppe `hesepe-village-charm`
+   (userData.isDynamicEffect = true, 0 neue PointLights): das
+   statische Mesh-Budget bleibt unveraendert (353/27/3985). Jedes
+   Teil steht exakt auf heightAt(x, z) (Standard: groundHeightAt),
+   alle Teile >= 4,5 m abseits jeder Fahrbahnmitte, die LAB-Kaesten
+   >= 2,5 m abseits der Tuerachse x = 0 und ausserhalb der
+   Bulli-Parkzone. Das Brunnenwasser schimmert im Tick
+   (updateVillageCharm: Hoehenbob + emissive-Puls, nachts heller). */
+export const VILLAGE_CHARM_CFG = {
+  minRoadClearM: 4.5,
+  axisX: 0, minLabDoorClearM: 2.5,
+  bulliPark: { x: 4.5, z: 13.5, r: 4.2 },
+  church: { x: HESEPE_WORLD.churchX, z: HESEPE_WORLD.churchZ },
+  churchObstacleR: 12.5,
+  station: { x: HESEPE_WORLD.railX, z: HESEPE_WORLD.stationZ },
+  signPanelW: 5.4, signPanelH: 2.15, signPanelY: 3.0, signPostH: 2.6,
+  signText: 'HESEPE', signSub: 'Stadt Bramsche', signSub2: 'Landkreis Osnabrueck',
+  signYellow: 0xffd800, postYellow: 0xffd800, dhlYellow: 0xffcc00, dhlGrey: 0x9aa0a3,
+  sandstone: 0xb8a888, bronze: 0x8a6a3d,
+  troughWood: 0x4a3520,
+  flowerRed: 0xe0342b, flowerYellow: 0xffd23f,
+  waterColor: 0x3d7b8a, waterEmissive: 0x1a4a5a,
+  waterBobAmp: 0.035, waterBobFreq: 1.9,
+  waterEmissiveDay: 0.35, waterEmissiveNight: 0.9, waterPulseAmp: 0.18
+};
+export const VILLAGE_CHARM_LAYOUT = {
+  signs: [
+    { id: 'b68-nord', label: 'Ortsschild HESEPE B68 Nord', x: 166, z: -60, ry: Math.PI / 2, footprintR: 2.9 },
+    { id: 'b68-sued', label: 'Ortsschild HESEPE B68 Sued', x: 194, z: 230, ry: -Math.PI / 2, footprintR: 2.9 },
+    { id: 'rehhagen', label: 'Ortsschild HESEPE Im Rehhagen', x: -172, z: -84, ry: 0, footprintR: 2.9 },
+    { id: 'bahnhofstr-ost', label: 'Ortsschild HESEPE Bahnhofstrasse Ost', x: 352, z: 44, ry: 0, footprintR: 2.9 }
+  ],
+  fountain: { id: 'kirchplatz', label: 'Hesepe Dorfbrunnen am Kirchplatz', x: 238, z: 70, ry: 0.4, footprintR: 2.6 },
+  flowerBoxes: [
+    { id: 'lab-west-1', label: 'Geranienkasten LAB-Suedfassade West 1', spot: 'lab', x: -12, z: 9.0, ry: 0, footprintR: 1.05 },
+    { id: 'lab-west-2', label: 'Geranienkasten LAB-Suedfassade West 2', spot: 'lab', x: -8.5, z: 9.0, ry: 0, footprintR: 1.05 },
+    { id: 'lab-ost', label: 'Geranienkasten LAB-Suedfassade Ost', spot: 'lab', x: 9.8, z: 8.9, ry: 0, footprintR: 1.05 },
+    { id: 'haus1', label: 'Geranienkasten Dorfhaus 1 (Bank-Reihe)', spot: 'dorf', x: -32, z: 37.6, ry: 0, footprintR: 1.05 },
+    { id: 'haus6', label: 'Geranienkasten Dorfhaus 6', spot: 'dorf', x: 26, z: 37.6, ry: 0, footprintR: 1.05 },
+    { id: 'haus12', label: 'Geranienkasten Dorfhaus 12', spot: 'dorf', x: 45, z: 37.6, ry: 0, footprintR: 1.05 },
+    { id: 'haus26', label: 'Geranienkasten Dorfhaus 26 (Suedseite)', spot: 'dorf', x: -46, z: 15.9, ry: 0, footprintR: 1.05 }
+  ],
+  postPoints: [
+    { id: 'briefkasten', label: 'Gelber Briefkasten Ortskern', x: 279, z: 64, ry: Math.PI, footprintR: 0.55 },
+    { id: 'dhl-paketstation', label: 'DHL-Paketstation Bahnhof Hesepe', x: 348, z: 58, ry: -Math.PI / 2, footprintR: 1.15 }
+  ]
+};
+function villageSignPanel(C) {
+  return canvasPanel(C.signPanelW, C.signPanelH, 1024, 408, C.signYellow, (g, Wp, Hp) => {
+    g.fillStyle = '#ffd800';
+    g.fillRect(0, 0, Wp, Hp);
+    g.strokeStyle = '#111111';
+    g.lineWidth = 16;
+    g.strokeRect(10, 10, Wp - 20, Hp - 20);
+    g.fillStyle = '#111111';
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.font = '900 168px "Red Hat Display", Arial, sans-serif';
+    g.fillText(C.signText, Wp / 2, 105);
+    g.font = '800 76px "Red Hat Display", Arial, sans-serif';
+    g.fillText(C.signSub, Wp / 2, 250);
+    g.font = '700 56px "Red Hat Text", Arial, sans-serif';
+    g.fillText(C.signSub2, Wp / 2, 340);
+  });
+}
+/* Alle 14 Dorfcharme-Teile als EINE Gruppe `hesepe-village-charm`
+   (userData.isDynamicEffect = true, 0 neue PointLights): jedes Teil
+   steht exakt auf heightAt(x, z) (Standard: groundHeightAt), die
+   Untergruppe traegt kind/id/label/x/z/ry/groundY/footprintR in
+   ihren userData. Das Brunnenwasser haengt als fountainWater /
+   fountainWaterMat in root.userData (updateVillageCharm). */
+export function createVillageCharm(heightAt = groundHeightAt) {
+  const hAt = typeof heightAt === 'function' ? heightAt : groundHeightAt;
+  const C = VILLAGE_CHARM_CFG;
+  const L = VILLAGE_CHARM_LAYOUT;
+  const root = new THREE.Group();
+  root.name = 'hesepe-village-charm';
+  root.userData.isDynamicEffect = true;
+  const steel = stdMat(0x3a4046, 0.45, 0.65);
+  const sand = stdMat(C.sandstone, 0.9, 0.02);
+  const sandDark = stdMat(0xa2937a, 0.95, 0.02);
+  const bronze = stdMat(C.bronze, 0.35, 0.85);
+  const troughMat = stdMat(C.troughWood, 0.9, 0);
+  const soilMat = stdMat(0x3d2c1c, 1, 0);
+  const leafMats = [stdMat(0x3f6b2e), stdMat(0x527a3a), stdMat(0x2f5a28)].map((m) => { m.roughness = 0.95; return m; });
+  const redMat = stdMat(C.flowerRed, 0.55, 0);
+  const yellowMat = stdMat(C.flowerYellow, 0.55, 0);
+  const postMat = stdMat(C.postYellow, 0.45, 0.15);
+  const dhlGreyMat = stdMat(C.dhlGrey, 0.5, 0.3);
+  const dhlYellowMat = stdMat(C.dhlYellow, 0.45, 0.15);
+  const darkMat = stdMat(0x23272b, 0.6, 0.2);
+  const whiteMat = stdMat(0xf4f1e6, 0.6, 0);
+  let fountainWater = null;
+  let fountainWaterMat = null;
+  const itemGroup = (kind, def, prefix) => {
+    const g = new THREE.Group();
+    g.name = prefix + '-' + def.id;
+    const gy = hAt(def.x, def.z);
+    g.position.set(def.x, gy, def.z);
+    g.rotation.y = def.ry || 0;
+    g.userData = {
+      isVillageCharm: true, kind, id: def.id, label: def.label || '',
+      x: def.x, z: def.z, ry: def.ry || 0, groundY: gy,
+      footprintR: def.footprintR || 1
+    };
+    root.add(g);
+    return g;
+  };
+  const cyl = (parent, rTop, rBot, h, mat, x, y, z, seg = 14) => {
+    const m = new THREE.Mesh(new THREE.CylinderGeometry(rTop, rBot, h, seg), mat);
+    m.position.set(x, y, z);
+    m.castShadow = true;
+    m.receiveShadow = true;
+    parent.add(m);
+    return m;
+  };
+  /* 4 gelbe Ortseingangsschilder HESEPE auf je 2 Stahlpfosten. */
+  for (const def of L.signs) {
+    const g = itemGroup('sign', def, 'village-sign');
+    for (const pz of [-1.9, 1.9]) {
+      cyl(g, 0.055, 0.065, C.signPostH, steel, 0, C.signPostH / 2, pz, 10)
+        .name = 'village-sign-' + def.id + '-post';
+      boxMesh(g, 0.34, 0.08, 0.34, HM.concreteDark, 0, 0.04, pz)
+        .name = 'village-sign-' + def.id + '-foot';
+    }
+    boxMesh(g, 0.09, 0.09, 4.1, steel, 0, 2.05, 0).name = 'village-sign-' + def.id + '-rail';
+    boxMesh(g, 0.07, C.signPanelH + 0.08, C.signPanelW + 0.08, steel, -0.045, C.signPanelY, 0)
+      .name = 'village-sign-' + def.id + '-backing';
+    const panel = villageSignPanel(C);
+    panel.name = 'village-sign-' + def.id + '-panel';
+    panel.position.set(0.01, C.signPanelY, 0);
+    panel.rotation.y = Math.PI / 2;
+    panel.userData = { isVillageSignPanel: true, kind: 'signPanel', id: def.id };
+    g.add(panel);
+  }
+  /* Hesepe Dorfbrunnen am Kirchplatz: Sandstein-Becken, schimmerndes
+     Wasser und Bronze-Saeule mit Kugel. */
+  {
+    const def = L.fountain;
+    const g = itemGroup('fountain', def, 'village-fountain');
+    cyl(g, 2.3, 2.45, 0.85, sand, 0, 0.425, 0, 20).name = 'village-fountain-' + def.id + '-basin';
+    cyl(g, 2.75, 2.9, 0.18, sandDark, 0, 0.09, 0, 20).name = 'village-fountain-' + def.id + '-plinth-ring';
+    const rim = new THREE.Mesh(new THREE.TorusGeometry(2.32, 0.15, 10, 28), sandDark);
+    rim.name = 'village-fountain-' + def.id + '-rim';
+    rim.rotation.x = Math.PI / 2;
+    rim.position.y = 0.88;
+    rim.castShadow = true;
+    rim.receiveShadow = true;
+    g.add(rim);
+    fountainWaterMat = new THREE.MeshStandardMaterial({
+      color: C.waterColor, roughness: 0.15, metalness: 0.1,
+      transparent: true, opacity: 0.92,
+      emissive: new THREE.Color(C.waterEmissive), emissiveIntensity: C.waterEmissiveDay
+    });
+    fountainWater = cyl(g, 2.02, 2.02, 0.08, fountainWaterMat, 0, 0.8, 0, 20);
+    fountainWater.name = 'village-fountain-' + def.id + '-water';
+    fountainWater.castShadow = false;
+    fountainWater.userData = { isFountainWater: true, kind: 'fountainWater', id: def.id, baseY: 0.8 };
+    cyl(g, 0.8, 0.95, 0.5, sandDark, 0, 0.3, 0, 14).name = 'village-fountain-' + def.id + '-sockel';
+    cyl(g, 0.15, 0.2, 1.6, bronze, 0, 1.45, 0, 12).name = 'village-fountain-' + def.id + '-column';
+    boxMesh(g, 0.52, 0.14, 0.52, bronze, 0, 2.28, 0).name = 'village-fountain-' + def.id + '-capital';
+    const ball = new THREE.Mesh(new THREE.SphereGeometry(0.34, 16, 12), bronze);
+    ball.name = 'village-fountain-' + def.id + '-ball';
+    ball.position.y = 2.68;
+    ball.castShadow = true;
+    g.add(ball);
+    cyl(g, 0.02, 0.05, 0.34, bronze, 0, 3.12, 0, 8).name = 'village-fountain-' + def.id + '-finial';
+  }
+  /* 7 Geranien-Blumenkaesten: dunkler Holztrog, rote/gelbe Blueten. */
+  const bushGeo = new THREE.IcosahedronGeometry(0.3, 1);
+  const flowerGeo = new THREE.SphereGeometry(0.085, 8, 6);
+  L.flowerBoxes.forEach((def, idx) => {
+    const g = itemGroup('flowerBox', def, 'village-flowerbox');
+    boxMesh(g, 2.0, 0.42, 0.55, troughMat, 0, 0.35, 0).name = 'village-flowerbox-' + def.id + '-trough';
+    boxMesh(g, 2.12, 0.09, 0.66, troughMat, 0, 0.6, 0).name = 'village-flowerbox-' + def.id + '-rim';
+    boxMesh(g, 1.86, 0.07, 0.44, soilMat, 0, 0.64, 0).name = 'village-flowerbox-' + def.id + '-soil';
+    for (const fx of [-0.95, 0.95]) {
+      boxMesh(g, 0.09, 0.14, 0.5, darkMat, fx, 0.07, 0).name = 'village-flowerbox-' + def.id + '-foot';
+    }
+    [-0.6, 0, 0.6].forEach((bx, bi) => {
+      const bush = new THREE.Mesh(bushGeo, leafMats[(idx + bi) % leafMats.length]);
+      bush.name = 'village-flowerbox-' + def.id + '-leaf' + bi;
+      bush.position.set(bx, 0.9, (bi + idx) % 2 ? 0.07 : -0.07);
+      bush.scale.set(1.15, 0.75, 1);
+      bush.castShadow = true;
+      g.add(bush);
+    });
+    for (let f = 0; f < 8; f++) {
+      const fl = new THREE.Mesh(flowerGeo, f % 4 === 3 ? yellowMat : redMat);
+      fl.name = 'village-flowerbox-' + def.id + '-flower' + f;
+      fl.position.set(
+        -0.84 + f * 0.24,
+        1.08 + ((f * 31 + idx * 17) % 3) * 0.07,
+        (((f * 37 + idx * 13) % 5) - 2) * 0.09
+      );
+      g.add(fl);
+    }
+  });
+  /* 2 Post-Punkte: gelber Briefkasten + gelb-graue DHL-Paketstation. */
+  for (const def of L.postPoints) {
+    const g = itemGroup('postPoint', def, 'village-post');
+    if (def.id === 'briefkasten') {
+      for (const lx of [-0.18, 0.18]) {
+        boxMesh(g, 0.08, 0.18, 0.08, darkMat, lx, 0.09, 0.14).name = 'village-post-' + def.id + '-leg';
+      }
+      boxMesh(g, 0.56, 1.05, 0.46, postMat, 0, 0.7, 0).name = 'village-post-' + def.id + '-body';
+      boxMesh(g, 0.64, 0.09, 0.54, dhlYellowMat, 0, 1.27, 0).name = 'village-post-' + def.id + '-cap';
+      boxMesh(g, 0.42, 0.07, 0.04, darkMat, 0, 1.08, 0.245).name = 'village-post-' + def.id + '-slot';
+      boxMesh(g, 0.46, 0.2, 0.03, whiteMat, 0, 0.82, 0.24).name = 'village-post-' + def.id + '-label';
+      boxMesh(g, 0.5, 0.1, 0.03, darkMat, 0, 0.3, 0.24).name = 'village-post-' + def.id + '-footer';
+    } else {
+      boxMesh(g, 2.0, 0.14, 0.9, HM.concreteDark, 0, 0.07, 0).name = 'village-post-' + def.id + '-plinth';
+      boxMesh(g, 1.9, 1.05, 0.8, dhlGreyMat, 0, 0.66, 0).name = 'village-post-' + def.id + '-body';
+      boxMesh(g, 1.96, 0.3, 0.86, dhlYellowMat, 0, 1.33, 0).name = 'village-post-' + def.id + '-header';
+      for (const dx of [-0.46, 0.46]) {
+        boxMesh(g, 0.82, 0.82, 0.05, darkMat, dx, 0.62, 0.42).name = 'village-post-' + def.id + '-door';
+        boxMesh(g, 0.2, 0.05, 0.05, steel, dx + (dx < 0 ? 0.28 : -0.28), 0.62, 0.46).name = 'village-post-' + def.id + '-handle';
+      }
+      boxMesh(g, 0.6, 0.14, 0.04, whiteMat, 0, 1.33, 0.44).name = 'village-post-' + def.id + '-label';
+    }
+  }
+  root.userData.signCount = L.signs.length;
+  root.userData.fountainCount = 1;
+  root.userData.flowerBoxCount = L.flowerBoxes.length;
+  root.userData.postPointCount = L.postPoints.length;
+  root.userData.itemCount = root.children.length;
+  root.userData.fountainWater = fountainWater;
+  root.userData.fountainWaterMat = fountainWaterMat;
+  root.userData.waterBaseY = fountainWater ? fountainWater.userData.baseY : 0.8;
+  return root;
+}
+/* Laesst das Brunnenwasser schimmern: kleiner Hoehenbob plus
+   emissive-Puls ueber elapsed, nachts heller (ruralLightOnAt).
+   Rueckgabe: 1 bei animiertem Wasser, sonst 0. */
+export function updateVillageCharm(charm, elapsed, hour) {
+  if (!charm || typeof charm.traverse !== 'function') return 0;
+  const C = VILLAGE_CHARM_CFG;
+  const t = Number(elapsed) || 0;
+  let water = (charm.userData && charm.userData.fountainWater) || null;
+  let mat = (charm.userData && charm.userData.fountainWaterMat) || null;
+  if (!water || !mat) {
+    charm.traverse((o) => {
+      if (!water && o.userData && o.userData.isFountainWater) water = o;
+      if (!mat && water && o.material && 'emissiveIntensity' in o.material) mat = o.material;
+    });
+  }
+  if (!water || !mat) return 0;
+  const baseY = Number(water.userData && water.userData.baseY);
+  const y0 = Number.isFinite(baseY) ? baseY : water.position.y;
+  water.position.y = y0 + C.waterBobAmp * Math.sin(t * C.waterBobFreq);
+  const base = ruralLightOnAt(hour) ? C.waterEmissiveNight : C.waterEmissiveDay;
+  mat.emissiveIntensity = base + C.waterPulseAmp * Math.sin(t * 2.6 + 1.3);
+  return 1;
+}
+
+/* Web 3D Campus- & Ortskern-Hero-Polish (Pfeiler 18, Web-Spiegel):
+   Nahbereichs-Veredelung am LAB-Campus und an den Hauptkreuzungen
+   Hesepe als EINE Gruppe `hesepe-campus-hero-polish`
+   (userData.isDynamicEffect = true, 0 neue PointLights): das
+   statische Mesh-Budget bleibt unveraendert (353/27/3985).
+   - 2 Parkplatz-Markierungen mit weissen Linien: Bulli-Stellplatz
+     (4,5 / 13,5, Parkzone aus COURTYARD_PROP_LAYOUT) und ein
+     Besucherparkplatz am LAB-Nordhof (-8, -16, hinter der Halle).
+   - 3 deutsche Wertstoff-Glascontainer (Braunglas, Gruenglas,
+     Weissglas) am West-Hofrand (-26, 8 / 9,4 / 10,8) - frei von
+     Tuerachse x = 0, Bulli-Parkzone (4,5 / 13,5, r = 4,2) und allen
+     Fahrbahnen.
+   - 4 weisse deutsche Strassennamens-Schilder an den
+     Hauptkreuzungen (Im Rehhagen / LAB, Im Rehhagen / B68,
+     Bahnhofstrasse, Kirchplatz), alle >= 4,2 m abseits jeder
+     Fahrbahnmitte (Ansatz minus Footprint).
+   - 3 Kaminholz-Stapel an den Hofraendern (17/-17, -4 / -2 / 6) und
+     3 LAB-Dach-Lueftungshauben auf der Hallendecke (3,2 m) - die
+     Hauben stehen an den Dachraendern und bleiben frei von den
+     Solardach-Modulen aus HEIM_EXPANSION_3D_LAYOUT. */
+export const CAMPUS_HERO_POLISH_CFG = {
+  axisX: 0, minAxisClearM: 2.5, minRoadClearM: 4.2,
+  bulliPark: { x: 4.5, z: 13.5, r: 4.2 },
+  lineColor: 0xf5f5f0, lineW: 0.14, lineY: 0.05,
+  glassBrown: 0x7a4a26, glassGreen: 0x2e7d32, glassWhite: 0xe8e6df,
+  glassDark: 0x23272b, concreteDark: 0x7d786a,
+  signPostColor: 0x3a4046, logColor: 0x8a6a3d, logPostColor: 0x6b4f2a,
+  ventColor: 0x9aa0a3, ventDark: 0x35383b,
+  hall: { outerX: 14.2, outerZ: 8.2, ceilingY: 3.2 }
+};
+export const CAMPUS_HERO_POLISH_LAYOUT = {
+  parkings: [
+    { id: 'bulli', label: 'Parkplatz-Markierung Bulli-Stellplatz', x: 4.5, z: 13.5, ry: 0, footprintR: 3.2, bayW: 3.2, bayL: 6.0 },
+    { id: 'besucher', label: 'Parkplatz-Markierung Besucherparkplatz LAB-Nordhof', x: -8, z: -16, ry: 0, footprintR: 6.5, bayW: 14.0, bayL: 6.0 }
+  ],
+  glassContainers: [
+    { id: 'braun', glass: 'braunglas', label: 'Wertstoff-Glascontainer Braunglas', x: -26, z: 8, ry: 0, footprintR: 0.8, color: 0x7a4a26 },
+    { id: 'gruen', glass: 'gruenglas', label: 'Wertstoff-Glascontainer Gruenglas', x: -26, z: 9.4, ry: 0, footprintR: 0.8, color: 0x2e7d32 },
+    { id: 'weiss', glass: 'weissglas', label: 'Wertstoff-Glascontainer Weissglas', x: -26, z: 10.8, ry: 0, footprintR: 0.8, color: 0xe8e6df }
+  ],
+  streetSigns: [
+    { id: 'rehhagen-lab', text: 'Im Rehhagen / LAB', label: 'Strassenschild Im Rehhagen / LAB', x: -32, z: -71, ry: 0.6, footprintR: 1.1 },
+    { id: 'rehhagen-b68', text: 'Im Rehhagen / B68', label: 'Strassenschild Im Rehhagen / B68', x: 170, z: -55, ry: -0.5, footprintR: 1.1 },
+    { id: 'bahnhofstrasse', text: 'Bahnhofstrasse', label: 'Strassenschild Bahnhofstrasse', x: 348, z: 41, ry: Math.PI, footprintR: 1.1 },
+    { id: 'kirchplatz', text: 'Kirchplatz', label: 'Strassenschild Kirchplatz', x: 268, z: 51, ry: 0.4, footprintR: 1.1 }
+  ],
+  firewoodStacks: [
+    { id: 'ost-nord', label: 'Kaminholz-Stapel Ost-Nord', x: 17, z: -4, ry: 0, footprintR: 1.3 },
+    { id: 'west', label: 'Kaminholz-Stapel West', x: -17, z: -2, ry: Math.PI / 2, footprintR: 1.3 },
+    { id: 'ost-sued', label: 'Kaminholz-Stapel Ost-Sued', x: 17, z: 6, ry: 0, footprintR: 1.3 }
+  ],
+  roofVents: [
+    { id: 'nord-west', label: 'LAB-Dach-Lueftungshaube Nord-West', x: -10, z: -6.3, ry: 0, footprintR: 0.9 },
+    { id: 'nord-ost', label: 'LAB-Dach-Lueftungshaube Nord-Ost', x: 10, z: -6.3, ry: 0, footprintR: 0.9 },
+    { id: 'sued-ost', label: 'LAB-Dach-Lueftungshaube Sued-Ost', x: 11.5, z: 6.3, ry: 0, footprintR: 0.9 }
+  ]
+};
+/* Alle 15 Hero-Polish-Teile als EINE Gruppe
+   `hesepe-campus-hero-polish` (userData.isDynamicEffect = true,
+   0 neue PointLights): jedes Teil steht exakt auf
+   heightAt(x, z) (Standard: groundHeightAt), die Untergruppe
+   traegt kind/id/label/x/z/ry/groundY/footprintR in userData.
+   Dachhauben sitzen zusaetzlich auf der Hallendecke (groundY +
+   3,2 m) und ausserhalb der Solardach-Modulrechtecke. */
+export function createCampusHeroPolish(heightAt = groundHeightAt) {
+  const hAt = typeof heightAt === 'function' ? heightAt : groundHeightAt;
+  const C = CAMPUS_HERO_POLISH_CFG;
+  const L = CAMPUS_HERO_POLISH_LAYOUT;
+  const root = new THREE.Group();
+  root.name = 'hesepe-campus-hero-polish';
+  root.userData.isDynamicEffect = true;
+  const lineMat = stdMat(C.lineColor, 0.9, 0);
+  const glassDarkMat = stdMat(C.glassDark, 0.6, 0.2);
+  const labelMat = stdMat(0xf4f1e6, 0.6, 0);
+  const plinthMat = stdMat(C.concreteDark, 0.95, 0);
+  const steelMat = stdMat(C.signPostColor, 0.45, 0.65);
+  const logMat = stdMat(C.logColor, 0.9, 0);
+  const logPostMat = stdMat(C.logPostColor, 0.9, 0);
+  const ventMat = stdMat(C.ventColor, 0.4, 0.7);
+  const ventDarkMat = stdMat(C.ventDark, 0.55, 0.4);
+  const cyl = (parent, rTop, rBot, h, mat, x, y, z, seg = 14, rx = 0, rz = 0) => {
+    const m = new THREE.Mesh(new THREE.CylinderGeometry(rTop, rBot, h, seg), mat);
+    m.position.set(x, y, z);
+    m.rotation.x = rx;
+    m.rotation.z = rz;
+    m.castShadow = true;
+    parent.add(m);
+    return m;
+  };
+  const itemGroup = (kind, def, prefix, extra) => {
+    const g = new THREE.Group();
+    g.name = prefix + '-' + def.id;
+    const gy = hAt(def.x, def.z);
+    g.position.set(def.x, gy, def.z);
+    g.rotation.y = def.ry || 0;
+    g.userData = Object.assign({
+      isCampusHeroPolishItem: true, kind, id: def.id, label: def.label || '',
+      x: def.x, z: def.z, ry: def.ry || 0, groundY: gy,
+      footprintR: def.footprintR || 1
+    }, extra || {});
+    root.add(g);
+    return g;
+  };
+  /* Parkplatz-Markierungslinien: Bulli-Stellplatz als 3 Linien um
+     die Parkzone (Seiten + Ende), Besucherparkplatz mit 4 Linien
+     (Aussen + Mittelteiler fuer 2 Buchten) am LAB-Nordhof. */
+  let parkingLineCount = 0;
+  for (const def of L.parkings) {
+    const g = itemGroup('parking', def, 'hero-parking');
+    const addLine = (name, w, d, x, z) => {
+      parkingLineCount++;
+      const m = boxMesh(g, w, 0.05, d, lineMat, x, C.lineY, z);
+      m.castShadow = false;
+      m.name = name;
+      return m;
+    };
+    if (def.id === 'bulli') {
+      addLine('hero-parking-bulli-line-west', C.lineW, def.bayL, -def.bayW / 2, 0);
+      addLine('hero-parking-bulli-line-east', C.lineW, def.bayL, def.bayW / 2, 0);
+      addLine('hero-parking-bulli-line-back', def.bayW, C.lineW, 0, def.bayL / 2);
+    } else {
+      addLine('hero-parking-besucher-line-west', C.lineW, def.bayL, -def.bayW / 2, 0);
+      addLine('hero-parking-besucher-line-east', C.lineW, def.bayL, def.bayW / 2, 0);
+      addLine('hero-parking-besucher-line-middle', C.lineW, def.bayL, 0, 0);
+      addLine('hero-parking-besucher-line-back', def.bayW, C.lineW, 0, def.bayL / 2);
+    }
+  }
+  /* 3 Wertstoff-Glascontainer am West-Hofrand: braun, gruen, weiss
+     mit dunklem Deckel, Einwurfschlitz und weissem Etikett. */
+  for (const def of L.glassContainers) {
+    const g = itemGroup('glassContainer', def, 'hero-glass', { glass: def.glass, color: def.color });
+    const bodyMat = stdMat(def.color, 0.55, 0.15);
+    boxMesh(g, 1.3, 0.12, 1.2, plinthMat, 0, 0.06, 0).name = 'hero-glass-' + def.id + '-plinth';
+    boxMesh(g, 1.15, 1.3, 1.1, bodyMat, 0, 0.77, 0).name = 'hero-glass-' + def.id + '-body';
+    boxMesh(g, 1.25, 0.12, 1.2, glassDarkMat, 0, 1.48, 0).name = 'hero-glass-' + def.id + '-lid';
+    boxMesh(g, 0.5, 0.18, 0.05, glassDarkMat, 0, 1.15, 0.56).name = 'hero-glass-' + def.id + '-opening';
+    boxMesh(g, 0.6, 0.3, 0.03, labelMat, 0, 0.85, 0.56).name = 'hero-glass-' + def.id + '-label';
+  }
+  /* 4 weisse deutsche Strassennamens-Schilder: dunkler Pfosten,
+     Betonfuss, dunkle Rueckplatte und weisse Tafel mit schwarzem
+     Text und schwarzem Rahmen (Canvas, ohne DOM Weiss-Fallback). */
+  for (const def of L.streetSigns) {
+    const g = itemGroup('streetSign', def, 'hero-streetsign', { text: def.text });
+    cyl(g, 0.05, 0.06, 2.6, steelMat, 0, 1.3, 0, 10).name = 'hero-streetsign-' + def.id + '-post';
+    boxMesh(g, 0.5, 0.12, 0.5, plinthMat, 0, 0.06, 0).name = 'hero-streetsign-' + def.id + '-foot';
+    boxMesh(g, 2.66, 0.61, 0.05, glassDarkMat, 0, 2.3, -0.01).name = 'hero-streetsign-' + def.id + '-backing';
+    const panel = canvasPanel(2.6, 0.55, 1024, 214, 0xffffff, (ctx, Wp, Hp) => {
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, Wp, Hp);
+      ctx.strokeStyle = '#111111';
+      ctx.lineWidth = 14;
+      ctx.strokeRect(10, 10, Wp - 20, Hp - 20);
+      ctx.fillStyle = '#111111';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.font = '800 92px "Red Hat Display", Arial, sans-serif';
+      ctx.fillText(def.text, Wp / 2, Hp / 2 + 4);
+    });
+    panel.name = 'hero-streetsign-' + def.id + '-panel';
+    panel.position.set(0, 2.3, 0.06);
+    panel.userData = { isHeroStreetSignPanel: true, kind: 'streetSignPanel', id: def.id, text: def.text };
+    g.add(panel);
+  }
+  /* 3 Kaminholz-Stapel an den Hofraendern: liegende Staemme in
+     Pyramide (4/3/2) zwischen zwei Holzpfosten. */
+  for (const def of L.firewoodStacks) {
+    const g = itemGroup('firewoodStack', def, 'hero-firewood');
+    boxMesh(g, 0.1, 0.95, 0.85, logPostMat, -0.92, 0.48, 0).name = 'hero-firewood-' + def.id + '-post-west';
+    boxMesh(g, 0.1, 0.95, 0.85, logPostMat, 0.92, 0.48, 0).name = 'hero-firewood-' + def.id + '-post-east';
+    const rows = [{ y: 0.18, count: 4 }, { y: 0.47, count: 3 }, { y: 0.76, count: 2 }];
+    let logIdx = 0;
+    for (const row of rows) {
+      for (let i = 0; i < row.count; i++) {
+        const z = (i - (row.count - 1) / 2) * 0.28;
+        cyl(g, 0.13, 0.13, 1.7, logMat, 0, row.y, z, 10, 0, Math.PI / 2)
+          .name = 'hero-firewood-' + def.id + '-log-' + logIdx;
+        logIdx++;
+      }
+    }
+    g.userData.logCount = logIdx;
+  }
+  /* 3 LAB-Dach-Lueftungshauben an den Dachraendern: flache
+     Ausnahmeplatte, Rohr mit Kragen und kegelfoermige Haube auf
+     der Hallendecke - mit Abstand zu allen Solardach-Modulen. */
+  for (const def of L.roofVents) {
+    const g = itemGroup('roofVent', def, 'hero-roofvent');
+    const roofY = C.hall.ceilingY;
+    g.userData.roofY = g.userData.groundY + roofY;
+    boxMesh(g, 0.9, 0.08, 0.9, ventDarkMat, 0, roofY + 0.04, 0).name = 'hero-roofvent-' + def.id + '-base';
+    cyl(g, 0.3, 0.34, 0.16, ventMat, 0, roofY + 0.16, 0, 16).name = 'hero-roofvent-' + def.id + '-collar';
+    cyl(g, 0.2, 0.22, 1.05, ventMat, 0, roofY + 0.66, 0, 16).name = 'hero-roofvent-' + def.id + '-pipe';
+    const hood = new THREE.Mesh(new THREE.ConeGeometry(0.48, 0.4, 16), ventDarkMat);
+    hood.position.set(0, roofY + 1.38, 0);
+    hood.castShadow = true;
+    hood.name = 'hero-roofvent-' + def.id + '-hood';
+    g.add(hood);
+  }
+  root.traverse((o) => { o.userData.isDynamicEffect = true; });
+  root.userData.parkingCount = L.parkings.length;
+  root.userData.parkingLineCount = parkingLineCount;
+  root.userData.glassContainerCount = L.glassContainers.length;
+  root.userData.streetSignCount = L.streetSigns.length;
+  root.userData.firewoodCount = L.firewoodStacks.length;
+  root.userData.roofVentCount = L.roofVents.length;
+  root.userData.itemCount = root.children.length;
+  return root;
+}
+
+/* ---- Grafik-Detail Pfeiler 19 (Web): Strassenleben als EINE Gruppe
+   `hesepe-streetlife-p19` (userData.isDynamicEffect = true, 0 neue
+   PointLights, statisches Welt-Budget unveraendert): 16 flache
+   Granit-Bordstein-Segmente (helles Granitgrau, Mitte exakt bei
+   groundHeightAt + 0,09 m) entlang der LAB-Zufahrt und an den
+   Ortskern-Strassenraendern, 6 deutsche Verkehrs- und Wegweiser-
+   schilder (gelbe B68-/B218-Wegweiser, Tempo-30 am LAB-Campus und
+   im Ortskern, blaues P-Schild am LAB-Hof, Bahnuebergang-Vorsignal),
+   6 warme Schaufenster-Fronten mit farbigen Streifen-Markisen an den
+   echten Geschaeften (Nahversorger, Bank, Baumarkt, Tankstelle,
+   Sonderposten, Bahnhof-Kiosk) sowie 4 graue Stromverteilerkaesten
+   und 2 Picknick-Sitzgruppen. Die Schaufenster leuchten rein ueber
+   emissive (tags sanft 0,25, abends bei hour >= 19 || hour < 6
+   warmgold 1,9). Alle Teile stehen exakt auf heightAt (Standard:
+   groundHeightAt) und abseits von Fahrbahnmitten, LAB-Tuerachse und
+   Bulli-Parkzone (4,5 / 13,5, r = 4,2). ---- */
+export const STREETLIFE_P19_CFG = {
+  curbLiftM: 0.09, curbLen: 3, curbW: 0.35, curbH: 0.18, curbColor: 0xc9c2ae,
+  dayIntensity: 0.25, nightIntensity: 1.9, windowEmissive: 0xffc46b,
+  signMinRoadClearM: 4.2,
+  bulliPark: { x: 4.5, z: 13.5, r: 4.2 },
+  doorAxis: { x0: 0, z0: 10, x1: 0, z1: 32 }
+};
+export const STREETLIFE_P19_LAYOUT = {
+  /* 16 Granit-Bordsteine: LAB-Zufahrt (x = 0, 7 m breit) Westrand
+     x = -4,3 (4) und Ostrand x = 4,3 (3, Bulli-Parkzone bei
+     4,5 / 13,5 ausgespart), Ortskern-Nordstrasse Suedrand z = 53,7
+     (4), Kirche-Weststrasse Westrand x = 257,7 (3) und
+     Suedstrasse Nordrand z = 114,3 (2). */
+  curbs: [
+    { id: 'lab-west-1', label: 'Granit-Bordstein LAB-Zufahrt West 1', x: -4.3, z: 11.5, ry: Math.PI / 2, road: 'lab-zufahrt-west' },
+    { id: 'lab-west-2', label: 'Granit-Bordstein LAB-Zufahrt West 2', x: -4.3, z: 15.5, ry: Math.PI / 2, road: 'lab-zufahrt-west' },
+    { id: 'lab-west-3', label: 'Granit-Bordstein LAB-Zufahrt West 3', x: -4.3, z: 19.5, ry: Math.PI / 2, road: 'lab-zufahrt-west' },
+    { id: 'lab-west-4', label: 'Granit-Bordstein LAB-Zufahrt West 4', x: -4.3, z: 23.5, ry: Math.PI / 2, road: 'lab-zufahrt-west' },
+    { id: 'lab-ost-1', label: 'Granit-Bordstein LAB-Zufahrt Ost 1', x: 4.3, z: 20.5, ry: Math.PI / 2, road: 'lab-zufahrt-ost' },
+    { id: 'lab-ost-2', label: 'Granit-Bordstein LAB-Zufahrt Ost 2', x: 4.3, z: 23, ry: Math.PI / 2, road: 'lab-zufahrt-ost' },
+    { id: 'lab-ost-3', label: 'Granit-Bordstein LAB-Zufahrt Ost 3', x: 4.3, z: 25.5, ry: Math.PI / 2, road: 'lab-zufahrt-ost' },
+    { id: 'ort-nord-1', label: 'Granit-Bordstein Ortskern Nordstrasse 1', x: 220, z: 53.7, ry: 0, road: 'ort-nord-suedrand' },
+    { id: 'ort-nord-2', label: 'Granit-Bordstein Ortskern Nordstrasse 2', x: 240, z: 53.7, ry: 0, road: 'ort-nord-suedrand' },
+    { id: 'ort-nord-3', label: 'Granit-Bordstein Ortskern Nordstrasse 3', x: 280, z: 53.7, ry: 0, road: 'ort-nord-suedrand' },
+    { id: 'ort-nord-4', label: 'Granit-Bordstein Ortskern Nordstrasse 4', x: 320, z: 53.7, ry: 0, road: 'ort-nord-suedrand' },
+    { id: 'ort-kirche-1', label: 'Granit-Bordstein Ortskern Kirche-West 1', x: 257.7, z: 66, ry: Math.PI / 2, road: 'ort-kirche-westrand' },
+    { id: 'ort-kirche-2', label: 'Granit-Bordstein Ortskern Kirche-West 2', x: 257.7, z: 74, ry: Math.PI / 2, road: 'ort-kirche-westrand' },
+    { id: 'ort-kirche-3', label: 'Granit-Bordstein Ortskern Kirche-West 3', x: 257.7, z: 103, ry: Math.PI / 2, road: 'ort-kirche-westrand' },
+    { id: 'ort-sued-1', label: 'Granit-Bordstein Ortskern Suedstrasse 1', x: 240, z: 114.3, ry: 0, road: 'ort-sued-nordrand' },
+    { id: 'ort-sued-2', label: 'Granit-Bordstein Ortskern Suedstrasse 2', x: 300, z: 114.3, ry: 0, road: 'ort-sued-nordrand' }
+  ],
+  /* 6 Verkehrs- und Wegweiserschilder, alle >= 4,2 m abseits jeder
+     Fahrbahnmitte, frei von Tuerachse (x = 0, z 10..32) und
+     Bulli-Parkzone. */
+  signs: [
+    { id: 'wegweiser-b68', label: 'Wegweiser B68 Osnabrueck / Bramsche', kind: 'wegweiser', x: 189.5, z: 70, ry: -Math.PI / 2, lines: ['B68 OSNABRÜCK', 'BRAMSCHE'] },
+    { id: 'wegweiser-b218', label: 'Wegweiser B218 Fuerstenau', kind: 'wegweiser', x: 100, z: 149.5, ry: Math.PI, lines: ['B218 FÜRSTENAU'] },
+    { id: 'tempo30-lab', label: 'Tempo 30 LAB-Campus', kind: 'tempo30', x: -30, z: -59, ry: Math.PI, lines: ['30'] },
+    { id: 'tempo30-ortskern', label: 'Tempo 30 Ortskern', kind: 'tempo30', x: 205, z: 51, ry: 0, lines: ['30'] },
+    { id: 'parkplatz-lab', label: 'Parkplatz LAB-Hof', kind: 'parkplatz', x: 18, z: 8, ry: -Math.PI / 2, lines: ['P'] },
+    { id: 'bahn-vorsignal', label: 'Bahnuebergang-Vorsignal', kind: 'bahnvorsignal', x: 352, z: 39, ry: -Math.PI / 2, lines: ['BAHN'] }
+  ],
+  /* 6 Schaufenster-Fronten an den echten Geschaeften: Dorf-Fassaden
+     an der Hauptstrasse (Fronten z = 36,5, Tankstelle suedlich
+     z = 28,1), Sonderpostenhalle Westfassade (x = 224) und
+     Bahnhofhaus Westfassade (x = 366,5). */
+  shopfronts: [
+    { id: 'bank', label: 'Sparkasse Hesepe', x: -19, z: 36.45, ry: Math.PI, width: 7, awningColor: 0xb23a2e },
+    { id: 'baumarkt', label: 'Baumarkt', x: -5.5, z: 36.45, ry: Math.PI, width: 8, awningColor: 0xff7300 },
+    { id: 'nahversorger', label: 'Nahversorger', x: 8, z: 36.45, ry: Math.PI, width: 7, awningColor: 0x2e7a3a },
+    { id: 'tankstelle', label: 'Tankstelle', x: 20, z: 28.15, ry: 0, width: 6, awningColor: 0x2456a6 },
+    { id: 'sonderposten', label: 'Sonderposten-Markt', x: 223.9, z: -28, ry: -Math.PI / 2, width: 12, awningColor: 0x8a2a1e },
+    { id: 'bahnhof-kiosk', label: 'Bahnhof-Kiosk', x: 366.45, z: 90, ry: -Math.PI / 2, width: 6, awningColor: 0x1f7a7a }
+  ],
+  utilityBoxes: [
+    { id: 'strom-lab-west', label: 'Stromverteiler LAB West', x: -16, z: 24, ry: 0 },
+    { id: 'strom-rehhagen-b68', label: 'Stromverteiler Im Rehhagen / B68', x: 150, z: -70.6, ry: Math.PI },
+    { id: 'strom-ortskern', label: 'Stromverteiler Ortskern', x: 222, z: 52, ry: -Math.PI / 2 },
+    { id: 'strom-gewerbe', label: 'Stromverteiler Gewerbegebiet', x: 338, z: -20, ry: Math.PI / 2 }
+  ],
+  picnicGroups: [
+    { id: 'picknick-lab-west', label: 'Picknick-Sitzgruppe LAB-West', x: -24, z: 2, ry: 0.3 },
+    { id: 'picknick-ortskern', label: 'Picknick-Sitzgruppe Ortskern', x: 238, z: 68, ry: -0.4 }
+  ]
+};
+export function streetlifeP19WindowIntensityAt(hour) {
+  return ruralLightOnAt(hour) ? STREETLIFE_P19_CFG.nightIntensity : STREETLIFE_P19_CFG.dayIntensity;
+}
+
+/* Alle Teile als EINE Gruppe `hesepe-streetlife-p19`
+   (userData.isDynamicEffect = true, 0 neue PointLights): die 16
+   Granit-Bordsteine als EIN InstancedMesh (Mitte je Segment exakt
+   bei heightAt + 0,09), die 6 Schilder und 6 Schaufenster-Fronten
+   als Untergruppen mit Pfosten/Tafel bzw. Fenster/Rahmen/Markise,
+   die 4 Stromverteilerkaesten und 2 Picknick-Sitzgruppen als
+   Untergruppen. Jedes Teil steht exakt auf heightAt (Standard:
+   groundHeightAt). */
+export function createStreetlifeP19(heightAt = groundHeightAt) {
+  const hAt = typeof heightAt === 'function' ? heightAt : groundHeightAt;
+  const C = STREETLIFE_P19_CFG;
+  const L = STREETLIFE_P19_LAYOUT;
+  const root = new THREE.Group();
+  root.name = 'hesepe-streetlife-p19';
+  root.userData.isDynamicEffect = true;
+  const dummy = new THREE.Object3D();
+  /* 16 Granit-Bordsteine als EIN InstancedMesh (flach auf der Verge,
+     Mitte exakt bei heightAt + 0,09). */
+  const curbMesh = new THREE.InstancedMesh(
+    new THREE.BoxGeometry(1, 1, 1),
+    stdMat(C.curbColor, 0.9, 0.02),
+    L.curbs.length
+  );
+  curbMesh.name = 'hesepe-granit-bordsteine';
+  curbMesh.userData.isDynamicEffect = true;
+  curbMesh.userData.isStreetlifeCurb = true;
+  curbMesh.frustumCulled = false;
+  curbMesh.receiveShadow = true;
+  const curbGroundY = [];
+  L.curbs.forEach((def, i) => {
+    const gy = hAt(def.x, def.z);
+    curbGroundY.push(gy);
+    dummy.position.set(def.x, gy + C.curbLiftM, def.z);
+    dummy.rotation.set(0, def.ry || 0, 0);
+    dummy.scale.set(C.curbLen, C.curbH, C.curbW);
+    dummy.updateMatrix();
+    curbMesh.setMatrixAt(i, dummy.matrix);
+  });
+  curbMesh.instanceMatrix.needsUpdate = true;
+  root.add(curbMesh);
+  /* 6 Verkehrs- und Wegweiserschilder: je ein Pfosten mit Tafel
+     (Canvas, ohne DOM Fallback-Farbe je Schildart). */
+  const galvMat = stdMat(0xa8adb5, 0.45, 0.6);
+  const signBackMat = stdMat(0x2b2f2c, 0.6, 0.3);
+  const signGroundY = [];
+  for (const def of L.signs) {
+    const gy = hAt(def.x, def.z);
+    signGroundY.push(gy);
+    const big = def.kind === 'wegweiser';
+    const panelW = big ? 2.8 : (def.kind === 'bahnvorsignal' ? 1.05 : 0.95);
+    const panelH = big ? 1.15 : (def.kind === 'bahnvorsignal' ? 1.35 : 0.95);
+    const panelY = big ? 2.55 : 2.3;
+    const g = new THREE.Group();
+    g.name = `streetlife-sign-${def.id}`;
+    g.position.set(def.x, gy, def.z);
+    g.rotation.y = def.ry || 0;
+    g.userData = {
+      isStreetlifeSign: true, kind: 'trafficSign', signKind: def.kind, id: def.id,
+      label: def.label, x: def.x, z: def.z, ry: def.ry || 0, groundY: gy
+    };
+    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.06, 3.2, 10), galvMat);
+    post.name = `streetlife-sign-${def.id}-post`;
+    post.position.y = 1.6;
+    post.castShadow = true;
+    g.add(post);
+    boxMesh(g, panelW + 0.12, panelH + 0.12, 0.06, signBackMat, 0, panelY, 0)
+      .name = `streetlife-sign-${def.id}-back`;
+    const fallback = def.kind === 'wegweiser' ? 0xffd800 : (def.kind === 'parkplatz' ? 0x1a4f9c : 0xf2f0e6);
+    const panel = canvasPanel(panelW, panelH, 512, Math.round(512 * panelH / panelW), fallback, (ctx, Wp, Hp) => {
+      if (def.kind === 'wegweiser') {
+        ctx.fillStyle = '#ffd800';
+        ctx.fillRect(0, 0, Wp, Hp);
+        ctx.strokeStyle = '#111111';
+        ctx.lineWidth = 12;
+        ctx.strokeRect(9, 9, Wp - 18, Hp - 18);
+        ctx.fillStyle = '#111111';
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'middle';
+        def.lines.forEach((ln, li) => {
+          ctx.font = `900 ${def.lines.length > 1 ? 74 : 92}px "Red Hat Display", Arial, sans-serif`;
+          ctx.fillText(ln, 34, def.lines.length > 1 ? Hp * (0.32 + li * 0.4) : Hp / 2 + 4);
+        });
+        ctx.beginPath();
+        ctx.moveTo(Wp - 150, Hp * 0.32);
+        ctx.lineTo(Wp - 58, Hp / 2);
+        ctx.lineTo(Wp - 150, Hp * 0.68);
+        ctx.closePath();
+        ctx.fill();
+      } else if (def.kind === 'tempo30') {
+        ctx.fillStyle = '#f4f1e6';
+        ctx.fillRect(0, 0, Wp, Hp);
+        ctx.strokeStyle = '#d92323';
+        ctx.lineWidth = 34;
+        ctx.beginPath();
+        ctx.arc(Wp / 2, Hp / 2, Math.min(Wp, Hp) * 0.36, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.fillStyle = '#111111';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.font = `900 ${Math.round(Hp * 0.42)}px "Red Hat Display", Arial, sans-serif`;
+        ctx.fillText('30', Wp / 2, Hp / 2 + 4);
+      } else if (def.kind === 'parkplatz') {
+        ctx.fillStyle = '#1a4f9c';
+        ctx.fillRect(0, 0, Wp, Hp);
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 12;
+        ctx.strokeRect(9, 9, Wp - 18, Hp - 18);
+        ctx.fillStyle = '#ffffff';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.font = `900 ${Math.round(Hp * 0.62)}px "Red Hat Display", Arial, sans-serif`;
+        ctx.fillText('P', Wp / 2, Hp / 2 + 4);
+      } else {
+        ctx.fillStyle = '#f4f1e6';
+        ctx.fillRect(0, 0, Wp, Hp);
+        ctx.strokeStyle = '#d92323';
+        ctx.lineWidth = 16;
+        ctx.strokeRect(10, 10, Wp - 20, Hp - 20);
+        ctx.strokeStyle = '#111111';
+        ctx.lineWidth = 26;
+        ctx.beginPath();
+        ctx.moveTo(Wp * 0.3, Hp * 0.22);
+        ctx.lineTo(Wp * 0.7, Hp * 0.62);
+        ctx.moveTo(Wp * 0.7, Hp * 0.22);
+        ctx.lineTo(Wp * 0.3, Hp * 0.62);
+        ctx.stroke();
+        ctx.fillStyle = '#111111';
+        ctx.textAlign = 'center';
+        ctx.font = `900 ${Math.round(Hp * 0.16)}px "Red Hat Display", Arial, sans-serif`;
+        ctx.fillText('BAHN', Wp / 2, Hp * 0.86);
+      }
+    });
+    panel.name = `streetlife-sign-${def.id}-panel`;
+    panel.position.set(0, panelY, 0.045);
+    panel.castShadow = false;
+    panel.userData = { isStreetlifeSignPanel: true, kind: 'trafficPanel', signKind: def.kind, id: def.id };
+    g.add(panel);
+    root.add(g);
+  }
+
+  /* 6 Schaufenster-Fronten mit Streifen-Markisen: EIN geteiltes
+     Warmgold-Emissive-Material fuer alle Fenster (tags 0,25, abends
+     warmgold 1,9 ueber updateStreetlifeP19, 0 PointLights). */
+  const windowMat = new THREE.MeshStandardMaterial({
+    color: 0x3a3325, emissive: new THREE.Color(C.windowEmissive),
+    emissiveIntensity: C.dayIntensity, roughness: 0.25, metalness: 0.1
+  });
+  const frameMat = stdMat(0x3a3226, 0.6, 0.3);
+  const whiteStripeMat = stdMat(0xf4f1e6, 0.85, 0);
+  const shopfrontGroundY = [];
+  for (const def of L.shopfronts) {
+    const gy = hAt(def.x, def.z);
+    shopfrontGroundY.push(gy);
+    const g = new THREE.Group();
+    g.name = `streetlife-shopfront-${def.id}`;
+    g.position.set(def.x, gy, def.z);
+    g.rotation.y = def.ry || 0;
+    g.userData = {
+      isStreetlifeShopfront: true, kind: 'shopfront', id: def.id, label: def.label,
+      x: def.x, z: def.z, ry: def.ry || 0, groundY: gy, width: def.width
+    };
+    const win = boxMesh(g, def.width, 1.7, 0.08, windowMat, 0, 1.55, 0.02);
+    win.name = `streetlife-shopfront-${def.id}-window`;
+    win.castShadow = false;
+    win.userData = { isStreetlifeWindow: true, kind: 'shopWindow', id: def.id, label: def.label };
+    boxMesh(g, def.width + 0.16, 0.14, 0.14, frameMat, 0, 2.47, 0.03)
+      .name = `streetlife-shopfront-${def.id}-frame-top`;
+    boxMesh(g, def.width + 0.16, 0.14, 0.14, frameMat, 0, 0.63, 0.03)
+      .name = `streetlife-shopfront-${def.id}-frame-bottom`;
+    for (const sx of [-1, 1]) {
+      boxMesh(g, 0.14, 1.98, 0.14, frameMat, sx * (def.width / 2 + 0.01), 1.55, 0.03)
+        .name = `streetlife-shopfront-${def.id}-frame-side`;
+    }
+    for (const mx of [-def.width / 6, def.width / 6]) {
+      boxMesh(g, 0.09, 1.7, 0.05, frameMat, mx, 1.55, 0.07)
+        .name = `streetlife-shopfront-${def.id}-mullion`;
+    }
+    boxMesh(g, def.width + 0.3, 0.1, 0.3, HM.concrete, 0, 0.55, 0.08)
+      .name = `streetlife-shopfront-${def.id}-sill`;
+    /* Farbige Streifen-Markise: 5 abwechselnde Bahnen (Farbe/Weiss)
+       auf geneigter Platte mit Front-Valance. */
+    const awning = new THREE.Group();
+    awning.name = `streetlife-shopfront-${def.id}-awning`;
+    awning.position.set(0, 2.85, 0.05);
+    awning.rotation.x = 0.38;
+    awning.userData = { isStreetlifeAwning: true, kind: 'awning', id: def.id };
+    g.add(awning);
+    const awningMat = stdMat(def.awningColor, 0.85, 0);
+    const stripeW = (def.width + 0.5) / 5;
+    for (let si = 0; si < 5; si++) {
+      const stripe = boxMesh(awning, stripeW - 0.02, 0.06, 1.15, si % 2 === 0 ? awningMat : whiteStripeMat,
+        -((def.width + 0.5) / 2) + stripeW * (si + 0.5), 0, 0.55);
+      stripe.name = `streetlife-shopfront-${def.id}-awning-stripe${si}`;
+      stripe.castShadow = true;
+    }
+    boxMesh(awning, def.width + 0.5, 0.28, 0.05, awningMat, 0, -0.12, 1.1)
+      .name = `streetlife-shopfront-${def.id}-awning-valance`;
+    root.add(g);
+  }
+  /* 4 graue Stromverteilerkaesten mit Tuer, Griff und Lueftung. */
+  const boxGreyMat = stdMat(0x9aa0a3, 0.55, 0.35);
+  const boxDoorMat = stdMat(0xaeb5b8, 0.5, 0.35);
+  const boxDarkMat = stdMat(0x3c4144, 0.6, 0.3);
+  const utilityBoxGroundY = [];
+  for (const def of L.utilityBoxes) {
+    const gy = hAt(def.x, def.z);
+    utilityBoxGroundY.push(gy);
+    const g = new THREE.Group();
+    g.name = `streetlife-utilitybox-${def.id}`;
+    g.position.set(def.x, gy, def.z);
+    g.rotation.y = def.ry || 0;
+    g.userData = {
+      isStreetlifeUtilityBox: true, kind: 'utilityBox', id: def.id, label: def.label,
+      x: def.x, z: def.z, ry: def.ry || 0, groundY: gy
+    };
+    boxMesh(g, 0.74, 0.14, 0.52, HM.concrete, 0, 0.07, 0)
+      .name = `streetlife-utilitybox-${def.id}-plinth`;
+    const body = boxMesh(g, 0.56, 1.05, 0.36, boxGreyMat, 0, 0.665, 0);
+    body.name = `streetlife-utilitybox-${def.id}-body`;
+    body.castShadow = true;
+    boxMesh(g, 0.64, 0.08, 0.44, boxGreyMat, 0, 1.23, 0)
+      .name = `streetlife-utilitybox-${def.id}-cap`;
+    boxMesh(g, 0.46, 0.9, 0.03, boxDoorMat, 0, 0.66, 0.195)
+      .name = `streetlife-utilitybox-${def.id}-door`;
+    boxMesh(g, 0.04, 0.16, 0.04, boxDarkMat, 0.16, 0.66, 0.225)
+      .name = `streetlife-utilitybox-${def.id}-handle`;
+    for (let vi = 0; vi < 3; vi++) {
+      boxMesh(g, 0.3, 0.03, 0.02, boxDarkMat, 0, 0.33 + vi * 0.07, 0.2)
+        .name = `streetlife-utilitybox-${def.id}-vent${vi}`;
+    }
+    root.add(g);
+  }
+  /* 2 Picknick-Sitzgruppen: Holztisch mit 2 Baenken. */
+  const picnicGroundY = [];
+  for (const def of L.picnicGroups) {
+    const gy = hAt(def.x, def.z);
+    picnicGroundY.push(gy);
+    const g = new THREE.Group();
+    g.name = `streetlife-picnic-${def.id}`;
+    g.position.set(def.x, gy, def.z);
+    g.rotation.y = def.ry || 0;
+    g.userData = {
+      isStreetlifePicnic: true, kind: 'picnicGroup', id: def.id, label: def.label,
+      x: def.x, z: def.z, ry: def.ry || 0, groundY: gy
+    };
+    const top = boxMesh(g, 1.8, 0.06, 0.9, HM.wood, 0, 0.74, 0);
+    top.name = `streetlife-picnic-${def.id}-table`;
+    top.castShadow = true;
+    for (const lx of [-0.75, 0.75]) {
+      boxMesh(g, 0.08, 0.74, 0.8, boxDarkMat, lx, 0.37, 0)
+        .name = `streetlife-picnic-${def.id}-table-leg`;
+    }
+    for (const sz of [-0.68, 0.68]) {
+      const seat = boxMesh(g, 1.8, 0.05, 0.32, HM.wood, 0, 0.45, sz);
+      seat.name = `streetlife-picnic-${def.id}-bench`;
+      seat.castShadow = true;
+      for (const lx of [-0.75, 0.75]) {
+        boxMesh(g, 0.08, 0.45, 0.28, boxDarkMat, lx, 0.225, sz)
+          .name = `streetlife-picnic-${def.id}-bench-leg`;
+      }
+    }
+    root.add(g);
+  }
+  root.userData.curbCount = L.curbs.length;
+  root.userData.signCount = L.signs.length;
+  root.userData.shopfrontCount = L.shopfronts.length;
+  root.userData.utilityBoxCount = L.utilityBoxes.length;
+  root.userData.picnicGroupCount = L.picnicGroups.length;
+  root.userData.curbGroundY = curbGroundY;
+  root.userData.signGroundY = signGroundY;
+  root.userData.shopfrontGroundY = shopfrontGroundY;
+  root.userData.utilityBoxGroundY = utilityBoxGroundY;
+  root.userData.picnicGroundY = picnicGroundY;
+  root.userData.windowMaterial = windowMat;
+  root.userData.windowMaterials = [windowMat];
+  return root;
+}
+/* Schaltet alle Schaufenster eines Streetlife-Baums (Gruppe, Array
+   oder Einzel-Front) auf Tag (0,25) oder Abend/Nacht (1,9) um.
+   Rueckgabe: Anzahl umgeschalteter Fenster. Ohne Baum: 0. */
+export function updateStreetlifeP19(streetlife, hour) {
+  const intensity = streetlifeP19WindowIntensityAt(hour);
+  let updated = 0;
+  const apply = (o) => {
+    if (o && o.userData && o.userData.isStreetlifeWindow && o.material
+      && 'emissiveIntensity' in o.material) {
+      o.material.emissiveIntensity = intensity;
+      updated++;
+    }
+  };
+  if (Array.isArray(streetlife)) {
+    for (const s of streetlife) if (s && typeof s.traverse === 'function') s.traverse(apply);
+  } else if (streetlife && typeof streetlife.traverse === 'function') {
+    streetlife.traverse(apply);
+  }
+  return updated;
+}
+
+
+/* ---- Grafik-Detail Pfeiler 20 (Web): Niedersachsen-Bauernhof auf den
+   freien Feldern (Nordflur z = -278 noerdlich von Im Rehhagen und
+   Ostflur (408, 238) suedlich der B218 Richtung Stichkanal): 2 rote
+   Klinker-Feldscheunen mit dunklem Satteldach und Holztor (je >= 10 m
+   von jeder Fahrbahnmitte in HESEPE_ROADS, frei von LAB-Campus,
+   Dorfhaeusern und Windraedern), je 1 verzinktes Getreidesilo direkt
+   daneben (Zylinder + Kegeldach + Leiter, metalness 0,78), 16 goldene
+   Strohballen in 2er-/3er-Clustern auf den offenen Feldern (alle
+   >= 6 m von jeder Fahrbahnmitte, gut sichtbar von Im Rehhagen und
+   der B68) und 2 Weide-Unterstaende mit Holzpfosten, schraegem Dach
+   und Metall-Traenke auf den Weideflaechen. Alles als EINE Gruppe
+   `hesepe-rural-farm-p20` (userData.isDynamicEffect = true, 0 neue
+   PointLights), damit das statische Mesh-Budget (353 / 27 / 3985)
+   unveraendert bleibt. Jede Untergruppe steht exakt auf
+   heightAt(x, z) (Standard: groundHeightAt). ---- */
+export const RURAL_FARM_P20_CFG = {
+  barnCount: 2, siloCount: 2, strawBaleCount: 16, shelterCount: 2,
+  barnW: 12, barnD: 7, barnWallH: 3.4, barnRoofH: 2.2,
+  brickColor: 0xa34a36, roofColor: 0x40382f, gateColor: 0x6e5133, gatePlankColor: 0x8a6a42,
+  barnRoadClearM: 10, baleRoadClearM: 6, shelterRoadClearM: 10, siloRoadClearM: 10,
+  siloR: 1.7, siloH: 7.5, siloRoofH: 1.8,
+  siloColor: 0xc8ccd2, siloRoofColor: 0xaeb4bc, siloMetalness: 0.78, troughMetalness: 0.78,
+  baleRoundR: 0.75, baleRoundLen: 1.2, baleRectW: 1.2, baleRectH: 0.55, baleRectD: 0.55,
+  strawColors: [0xd9a441, 0xe3b04b, 0xc98f2e, 0xe8c25e], strawStrapColor: 0xb57f26,
+  shelterRoofColor: 0x707880, shelterPostColor: 0x7a5a38, troughColor: 0x9aa0a8,
+  bulliPark: { x: 4.5, z: 13.5, r: 4.2 }
+};
+export const RURAL_FARM_P20_LAYOUT = {
+  barns: [
+    { id: 'nord', label: 'Klinker-Feldscheune Nordflur', x: -95, z: -278, ry: 0.06, footprintR: 6.95 },
+    { id: 'kanal', label: 'Klinker-Feldscheune Stichkanal', x: 408, z: 238, ry: -0.08, footprintR: 6.95 }
+  ],
+  silos: [
+    { id: 'nord', label: 'Getreidesilo Nordflur', barnId: 'nord', x: -84.5, z: -276, ry: 0, offsetM: 10.69, footprintR: 2 },
+    { id: 'kanal', label: 'Getreidesilo Stichkanal', barnId: 'kanal', x: 418.5, z: 240, ry: 0, offsetM: 10.69, footprintR: 2 }
+  ],
+  strawBales: [
+    { id: 'nw-1', cluster: 'nord-west', x: -162.2, z: -233.5, ry: 0.4, shape: 'round', tone: 0, footprintR: 1 },
+    { id: 'nw-2', cluster: 'nord-west', x: -158.6, z: -231.2, ry: 1.2, shape: 'round', tone: 1, footprintR: 1 },
+    { id: 'nw-3', cluster: 'nord-west', x: -160.4, z: -228.6, ry: -0.3, shape: 'rect', tone: 2, footprintR: 0.85 },
+    { id: 'no-1', cluster: 'nord-ost', x: 147.8, z: -231.8, ry: 0.9, shape: 'round', tone: 3, footprintR: 1 },
+    { id: 'no-2', cluster: 'nord-ost', x: 151.5, z: -228.6, ry: 0.2, shape: 'rect', tone: 0, footprintR: 0.85 },
+    { id: 'no-3', cluster: 'nord-ost', x: 149.9, z: -226.2, ry: 1.7, shape: 'round', tone: 1, footprintR: 1 },
+    { id: 'sw-1', cluster: 'sued-west', x: -240.5, z: 80.3, ry: 0.3, shape: 'round', tone: 2, footprintR: 1 },
+    { id: 'sw-2', cluster: 'sued-west', x: -235.8, z: 83.9, ry: 2, shape: 'round', tone: 3, footprintR: 1 },
+    { id: 'sw-3', cluster: 'sued-west', x: -237.2, z: 86.6, ry: -0.5, shape: 'rect', tone: 1, footprintR: 0.85 },
+    { id: 'sm-1', cluster: 'sued-mitte', x: -47.3, z: 110.8, ry: 0.8, shape: 'round', tone: 0, footprintR: 1 },
+    { id: 'sm-2', cluster: 'sued-mitte', x: -43.6, z: 113.4, ry: 0.1, shape: 'rect', tone: 3, footprintR: 0.85 },
+    { id: 'ks-1', cluster: 'kanal-sued', x: 299.8, z: 210.4, ry: 0.5, shape: 'round', tone: 1, footprintR: 1 },
+    { id: 'ks-2', cluster: 'kanal-sued', x: 303.9, z: 213.8, ry: -0.2, shape: 'rect', tone: 2, footprintR: 0.85 },
+    { id: 'ks-3', cluster: 'kanal-sued', x: 301.5, z: 216.9, ry: 1.4, shape: 'round', tone: 3, footprintR: 1 },
+    { id: 'kn-1', cluster: 'kanal-nord', x: 292.7, z: -186.8, ry: 0.7, shape: 'round', tone: 2, footprintR: 1 },
+    { id: 'kn-2', cluster: 'kanal-nord', x: 296.4, z: -183.5, ry: -0.4, shape: 'round', tone: 0, footprintR: 1 }
+  ],
+  shelters: [
+    { id: 'nord-weide', label: 'Weide-Unterstand Nordflur', x: -175, z: -228, ry: 0.12, footprintR: 3.1 },
+    { id: 'sued-weide', label: 'Weide-Unterstand Suedweide', x: -380, z: 95, ry: -0.08, footprintR: 3.1 }
+  ]
+};
+
+export function createRuralFarmP20(heightAt = groundHeightAt) {
+  const hAt = typeof heightAt === 'function' ? heightAt : groundHeightAt;
+  const C = RURAL_FARM_P20_CFG;
+  const L = RURAL_FARM_P20_LAYOUT;
+  const root = new THREE.Group();
+  root.name = 'hesepe-rural-farm-p20';
+  root.userData.isDynamicEffect = true;
+  const brickMat = stdMat(C.brickColor, 0.92, 0.02);
+  const roofMat = stdMat(C.roofColor, 0.9, 0.05);
+  const gateMat = stdMat(C.gateColor, 0.85, 0);
+  const gatePlankMat = stdMat(C.gatePlankColor, 0.9, 0);
+  const postMat = stdMat(C.shelterPostColor, 0.95, 0);
+  const siloMat = stdMat(C.siloColor, 0.35, C.siloMetalness);
+  const siloRoofMat = stdMat(C.siloRoofColor, 0.45, C.siloMetalness);
+  const ladderMat = stdMat(0x8f959d, 0.4, C.siloMetalness);
+  const troughMat = stdMat(C.troughColor, 0.4, C.troughMetalness);
+  const shelterRoofMat = stdMat(C.shelterRoofColor, 0.5, 0.6);
+  const waterMat = stdMat(0x3d6b6e, 0.25, 0.3);
+  const windowMat = stdMat(0x2b3438, 0.35, 0.2);
+  const strawMats = C.strawColors.map((c) => stdMat(c, 0.95, 0));
+  const strapMat = stdMat(C.strawStrapColor, 0.95, 0);
+  const part = (parent, w, h, d, mat, x, y, z, ry = 0) => {
+    const m = boxMesh(parent, w, h, d, mat, x, y, z, ry);
+    m.castShadow = true;
+    return m;
+  };
+  const cyl = (parent, rTop, rBot, h, mat, x, y, z, seg = 16) => {
+    const m = new THREE.Mesh(new THREE.CylinderGeometry(rTop, rBot, h, seg), mat);
+    m.position.set(x, y, z);
+    m.castShadow = true;
+    parent.add(m);
+    return m;
+  };
+  const farmGroup = (kind, def, prefix) => {
+    const g = new THREE.Group();
+    g.name = `${prefix}-${def.id}`;
+    const gy = hAt(def.x, def.z);
+    g.position.set(def.x, gy, def.z);
+    g.rotation.y = def.ry || 0;
+    g.userData = { isRuralFarmP20: true, kind, id: def.id, label: def.label || def.id, x: def.x, z: def.z, ry: def.ry || 0, groundY: gy, footprintR: def.footprintR || 1 };
+    root.add(g);
+    return g;
+  };
+  /* 2 Klinker-Feldscheunen: Plinthsockel, Mauerwerk, Giebel-Dreiecke,
+     dunkle Satteldach-Haelften mit Firstbalken, grosses Holztor mit
+     Querriegeln an der Laengsseite und kleiner Lofttuer im Ostgiebel. */
+  for (const def of L.barns) {
+    const g = farmGroup('barn', def, 'rural-barn');
+    part(g, C.barnW + 0.3, 0.5, C.barnD + 0.3, HM.concreteDark, 0, 0.25, 0).name = `rural-barn-${def.id}-plinth`;
+    part(g, C.barnW, C.barnWallH, C.barnD, brickMat, 0, C.barnWallH / 2, 0).name = `rural-barn-${def.id}-walls`;
+    const wallTop = C.barnWallH;
+    const ridgeY = wallTop + C.barnRoofH;
+    const hw = C.barnW / 2;
+    const hd = C.barnD / 2;
+    const gablePos = [];
+    for (const sx of [-hw, hw]) {
+      gablePos.push(sx, wallTop, -hd, sx, wallTop, hd, sx, ridgeY, 0);
+    }
+    const gableGeo = new THREE.BufferGeometry();
+    gableGeo.setAttribute('position', new THREE.Float32BufferAttribute(gablePos, 3));
+    gableGeo.computeVertexNormals();
+    const gable = new THREE.Mesh(gableGeo, new THREE.MeshStandardMaterial({ color: C.brickColor, roughness: 0.92, metalness: 0.02, side: THREE.DoubleSide }));
+    gable.name = `rural-barn-${def.id}-gables`;
+    gable.castShadow = true;
+    g.add(gable);
+    const slopeLen = Math.hypot(hd + 0.45, C.barnRoofH + 0.18);
+    const roofAng = Math.atan2(C.barnRoofH + 0.18, hd + 0.45);
+    const roofY = (ridgeY + wallTop - 0.15) / 2;
+    const roofS = part(g, C.barnW + 0.8, 0.16, slopeLen, roofMat, 0, roofY, hd / 2 + 0.22);
+    roofS.rotation.x = roofAng;
+    roofS.name = `rural-barn-${def.id}-roof-sued`;
+    const roofN = part(g, C.barnW + 0.8, 0.16, slopeLen, roofMat, 0, roofY, -(hd / 2 + 0.22));
+    roofN.rotation.x = -roofAng;
+    roofN.name = `rural-barn-${def.id}-roof-nord`;
+    part(g, C.barnW + 0.7, 0.18, 0.3, roofMat, 0, ridgeY + 0.02, 0).name = `rural-barn-${def.id}-ridge`;
+    part(g, 3.8, 2.9, 0.14, gateMat, -0.8, 1.55, hd + 0.07).name = `rural-barn-${def.id}-gate`;
+    part(g, 3.8, 0.22, 0.05, gatePlankMat, -0.8, 0.9, hd + 0.16).name = `rural-barn-${def.id}-gate-plank0`;
+    part(g, 3.8, 0.22, 0.05, gatePlankMat, -0.8, 2.2, hd + 0.16).name = `rural-barn-${def.id}-gate-plank1`;
+    part(g, 0.24, 2.9, 0.05, gatePlankMat, -0.8, 1.55, hd + 0.16).name = `rural-barn-${def.id}-gate-strip`;
+    part(g, 4.2, 0.25, 0.2, gateMat, -0.8, 3.08, hd + 0.1).name = `rural-barn-${def.id}-gate-beam`;
+    part(g, 0.1, 1.1, 1.2, gateMat, hw + 0.05, wallTop + 0.95, 0).name = `rural-barn-${def.id}-loft-door`;
+    let wi = 0;
+    for (const sz of [-1, 1]) {
+      for (const sx of [-3.4, 3.4]) {
+        part(g, 1.1, 0.9, 0.08, windowMat, sx, 2.2, sz * (hd + 0.04)).name = `rural-barn-${def.id}-window${wi++}`;
+      }
+    }
+  }
+  /* 2 Getreidesilos direkt neben den Scheunen: verzinkter Zylinder
+     (metalness 0,78) auf Betonsockel, 2 Ringbaender, Kegeldach mit
+     Kappe und Leiterstreifen mit 10 Sprossen an der Suedseite. */
+  for (const def of L.silos) {
+    const g = farmGroup('silo', def, 'rural-silo');
+    g.userData.barnId = def.barnId;
+    g.userData.offsetM = def.offsetM;
+    cyl(g, C.siloR + 0.2, C.siloR + 0.25, 0.4, HM.concrete, 0, 0.2, 0, 18).name = `rural-silo-${def.id}-base`;
+    cyl(g, C.siloR, C.siloR, C.siloH, siloMat, 0, 0.4 + C.siloH / 2, 0, 18).name = `rural-silo-${def.id}-body`;
+    [2.9, 5.4].forEach((by, bi) => {
+      cyl(g, C.siloR + 0.04, C.siloR + 0.04, 0.14, ladderMat, 0, by, 0, 18).name = `rural-silo-${def.id}-band${bi}`;
+    });
+    const cone = new THREE.Mesh(new THREE.ConeGeometry(C.siloR + 0.28, C.siloRoofH, 18), siloRoofMat);
+    cone.name = `rural-silo-${def.id}-roof`;
+    cone.position.set(0, 0.4 + C.siloH + C.siloRoofH / 2, 0);
+    cone.castShadow = true;
+    g.add(cone);
+    cyl(g, 0.32, 0.38, 0.4, siloRoofMat, 0, 0.4 + C.siloH + C.siloRoofH + 0.12, 0, 12).name = `rural-silo-${def.id}-cap`;
+    part(g, 0.5, C.siloH, 0.1, ladderMat, 0, 0.4 + C.siloH / 2, C.siloR - 0.04).name = `rural-silo-${def.id}-ladder`;
+    for (let r = 0; r < 10; r++) {
+      part(g, 0.44, 0.07, 0.06, ladderMat, 0, 0.9 + r * 0.72, C.siloR + 0.04).name = `rural-silo-${def.id}-ladder-rung${r}`;
+    }
+  }
+  /* 16 Strohballen in 2er-/3er-Clustern: runde Ballen als liegender
+     Zylinder (R 0,75, Laenge 1,2) mit 2 Bindebaendern, eckige Ballen
+     als Quader (1,2 x 0,55 x 0,55) mit 2 Bindebaendern, in warmen
+     Strohtoenen aus RURAL_FARM_P20_CFG.strawColors. */
+  let roundCount = 0;
+  let rectCount = 0;
+  for (const def of L.strawBales) {
+    const g = farmGroup('strawBale', def, 'rural-bale');
+    g.userData.cluster = def.cluster;
+    g.userData.shape = def.shape;
+    g.userData.tone = def.tone;
+    const mat = strawMats[((def.tone % strawMats.length) + strawMats.length) % strawMats.length];
+    if (def.shape === 'round') {
+      roundCount++;
+      const body = new THREE.Mesh(new THREE.CylinderGeometry(C.baleRoundR, C.baleRoundR, C.baleRoundLen, 14), mat);
+      body.name = `rural-bale-${def.id}-body`;
+      body.rotation.z = Math.PI / 2;
+      body.position.set(0, C.baleRoundR, 0);
+      body.castShadow = true;
+      g.add(body);
+      for (const bx of [-0.35, 0.35]) {
+        const band = new THREE.Mesh(new THREE.CylinderGeometry(C.baleRoundR + 0.02, C.baleRoundR + 0.02, 0.1, 14), strapMat);
+        band.name = `rural-bale-${def.id}-band`;
+        band.rotation.z = Math.PI / 2;
+        band.position.set(bx, C.baleRoundR, 0);
+        g.add(band);
+      }
+    } else {
+      rectCount++;
+      part(g, C.baleRectW, C.baleRectH, C.baleRectD, mat, 0, C.baleRectH / 2, 0).name = `rural-bale-${def.id}-body`;
+      for (const bx of [-0.3, 0.3]) {
+        part(g, 0.14, C.baleRectH + 0.06, C.baleRectD + 0.06, strapMat, bx, C.baleRectH / 2, 0).name = `rural-bale-${def.id}-strap`;
+      }
+    }
+  }
+  /* 2 Weide-Unterstaende: 4 Holzpfosten (Rueckseite hoeher), schraeges
+     Dach, Rueck- und Seitenplanken, Metall-Traenke mit Wasser auf
+     Beinen und ein Heu-Haufen aus Stroh. */
+  for (const def of L.shelters) {
+    const g = farmGroup('pastureShelter', def, 'rural-shelter');
+    const posts = [[-2.2, -1.35, 2.75], [2.2, -1.35, 2.75], [-2.2, 1.35, 2.2], [2.2, 1.35, 2.2]];
+    posts.forEach(([px, pz, ph], pi) => {
+      part(g, 0.16, ph, 0.16, postMat, px, ph / 2, pz).name = `rural-shelter-${def.id}-post${pi}`;
+    });
+    const roof = part(g, 5.6, 0.1, 3.8, shelterRoofMat, 0, 2.62, 0);
+    roof.rotation.x = 0.16;
+    roof.name = `rural-shelter-${def.id}-roof`;
+    part(g, 4.8, 0.14, 0.14, postMat, 0, 2.68, -1.35).name = `rural-shelter-${def.id}-beam-back`;
+    [0.95, 1.35, 1.75].forEach((py, pi) => {
+      part(g, 4.7, 0.3, 0.07, postMat, 0, py, -1.35).name = `rural-shelter-${def.id}-backplank${pi}`;
+    });
+    [1.15, 1.55].forEach((py, pi) => {
+      part(g, 0.07, 0.3, 2.7, postMat, -2.2, py, 0).name = `rural-shelter-${def.id}-sideplank${pi}`;
+    });
+    for (const lx of [-0.9, 0.9]) {
+      part(g, 0.12, 0.3, 0.5, postMat, lx, 0.15, 0.95).name = `rural-shelter-${def.id}-trough-leg`;
+    }
+    part(g, 2.3, 0.42, 0.62, troughMat, 0, 0.42, 0.95).name = `rural-shelter-${def.id}-trough`;
+    part(g, 2.42, 0.08, 0.72, troughMat, 0, 0.65, 0.95).name = `rural-shelter-${def.id}-trough-rim`;
+    part(g, 2.1, 0.05, 0.44, waterMat, 0, 0.64, 0.95).name = `rural-shelter-${def.id}-trough-water`;
+    part(g, 1.3, 0.35, 0.85, strawMats[0], -1.2, 0.18, -0.4).name = `rural-shelter-${def.id}-hay`;
+  }
+  root.userData.barnCount = L.barns.length;
+  root.userData.siloCount = L.silos.length;
+  root.userData.strawBaleCount = L.strawBales.length;
+  root.userData.shelterCount = L.shelters.length;
+  root.userData.roundBaleCount = roundCount;
+  root.userData.rectBaleCount = rectCount;
+  return root;
+}
+
+/* ---- Grafik-Detail Pfeiler 22 (Web): Stichkanal-Anleger mit
+   Holzsteg/Pollern, 2 deutsche Eisenbahn-Lichtsignale am Bahnhof
+   Hesepe und Dorf-Biergarten mit Lichterketten im Ortskern als EINE
+   Gruppe `hesepe-canal-biergarten-p22` (userData.isDynamicEffect =
+   true, 0 neue PointLights): Holz-Anlegesteg am Westufer des
+   Stichkanals (canalX = 460, Steg bei z = 78, weit abseits der
+   B218-Bruecke bei z = 140) mit 4 anthrazitfarbenen
+   Festmacher-Pollern, rot-weissem Rettungsring-Pfosten und
+   blau-weissem Kanal-Kilometerschild; 2 graue Signalmasten mit
+   schwarz-weissem Signalschirm, gruenem/rotem Signallicht
+   (emissiveIntensity) und weiss-rotem Mastschild-Streifen an der
+   RB18-Strecke (railX = 360, >= 4,5 m von der Gleismitte und
+   >= 4,5 m abseits aller Strassen); Biergarten-Terrasse im
+   Ortskern (225, 122) mit 3 Biertisch-Garnituren, 2 bunten
+   Sonnenschirmen und 4 warmgoldenen Lichterketten-Lampen auf
+   Holzpfosten (tags 0,2, abends/nachts ab 19:00 bzw. vor 06:00
+   warmgold 2,2 ueber updateCanalBiergartenP22, 0 PointLights),
+   frei von Gebaeuden, Tueren und Fahrbahnen; dazu 2
+   Kanal-Radweg-Rastplaetze mit Holz-Infotafel
+   "STICHKANAL-RADWEG BRAMSCHE", Rastbank und Papierkorb an der
+   Westseite des Stichkanals. Alles steht exakt auf
+   heightAt(x, z) (Standard: groundHeightAt). ---- */
+export const CANAL_BIERGARTEN_P22_CFG = {
+  woodColor: 0x8a6a3d, woodDarkColor: 0x6b4f2a, benchWoodColor: 0xb08a54,
+  deckY: 0.55, deckLen: 6.0, deckW: 3.4,
+  pollerColor: 0x2e3236, pollerH: 0.85,
+  lifebuoyRed: 0xc23b2a, lifebuoyWhite: 0xf2f0e6,
+  kmSignBlue: '#1d4e89', kmSignText: 'STICHKANAL km 12,4',
+  signalMastH: 3.8, signalMastColor: 0x8a9096,
+  signalScreenW: 0.66, signalScreenH: 1.15,
+  signalGreen: 0x18c95e, signalRed: 0xe02a1e,
+  signalOnIntensity: 2.6, signalOffIntensity: 0.15,
+  signalMinTrackDistM: 3.2, signalMinRoadDistM: 4.5,
+  lampColor: 0xffc65c, lampPostH: 2.6, lampPostColor: 0x6b4f2a,
+  dayIntensity: 0.2, nightIntensity: 2.2,
+  umbrellaColors: [0xb23a2e, 0x2e7a3a],
+  tableWoodColor: 0xb08a54,
+  boardTitle: 'STICHKANAL-RADWEG BRAMSCHE'
+};
+export const CANAL_BIERGARTEN_P22_LAYOUT = {
+  jetty: { id: 'stichkanal-anleger', label: 'Stichkanal-Anleger Hesepe', x: 451.2, z: 78, ry: 0 },
+  bollards: [
+    { id: 'poller-1', label: 'Festmacher-Poller 1', x: 450.8, z: 72 },
+    { id: 'poller-2', label: 'Festmacher-Poller 2', x: 450.8, z: 75.5 },
+    { id: 'poller-3', label: 'Festmacher-Poller 3', x: 450.8, z: 80.5 },
+    { id: 'poller-4', label: 'Festmacher-Poller 4', x: 450.8, z: 84 }
+  ],
+  lifebuoy: { id: 'rettungsring', label: 'Rettungsring-Pfosten', x: 449.4, z: 78, ry: -Math.PI / 2 },
+  kmSign: { id: 'kanal-kilometerschild', label: 'Kanal-Kilometerschild', x: 449.4, z: 65.5, ry: -Math.PI / 2 },
+  signals: [
+    { id: 'signal-nord', label: 'Eisenbahn-Signal Nord', x: 355.5, z: 62, ry: 0, aspect: 'green' },
+    { id: 'signal-sued', label: 'Eisenbahn-Signal Sued', x: 355.5, z: 118, ry: Math.PI, aspect: 'red' }
+  ],
+  biergarten: { id: 'dorf-biergarten', label: 'Dorf-Biergarten Hesepe', x: 225, z: 122, ry: 0 },
+  garnituren: [
+    { id: 'garnitur-1', label: 'Biertisch-Garnitur 1', x: 221.8, z: 120.2, ry: 0.12 },
+    { id: 'garnitur-2', label: 'Biertisch-Garnitur 2', x: 228.2, z: 120.8, ry: -0.08 },
+    { id: 'garnitur-3', label: 'Biertisch-Garnitur 3', x: 225, z: 124.6, ry: 0.3 }
+  ],
+  umbrellas: [
+    { id: 'schirm-1', label: 'Sonnenschirm Rot', x: 221.8, z: 120.2, color: 0xb23a2e },
+    { id: 'schirm-2', label: 'Sonnenschirm Gruen', x: 228.2, z: 120.8, color: 0x2e7a3a }
+  ],
+  lampPosts: [
+    { id: 'lampe-nw', label: 'Lichterketten-Lampe Nordwest', x: 221, z: 119 },
+    { id: 'lampe-no', label: 'Lichterketten-Lampe Nordost', x: 229, z: 119 },
+    { id: 'lampe-sw', label: 'Lichterketten-Lampe Suedwest', x: 221, z: 125 },
+    { id: 'lampe-so', label: 'Lichterketten-Lampe Suedost', x: 229, z: 125 }
+  ],
+  restPlaces: [
+    { id: 'rast-nord', label: 'Kanal-Radweg-Rastplatz Nord', x: 448.5, z: -40, ry: -Math.PI / 2 },
+    { id: 'rast-sued', label: 'Kanal-Radweg-Rastplatz Sued', x: 448.5, z: 200, ry: -Math.PI / 2 }
+  ]
+};
+export function canalBiergartenLampIntensityAt(hour) {
+  return ruralLightOnAt(hour)
+    ? CANAL_BIERGARTEN_P22_CFG.nightIntensity
+    : CANAL_BIERGARTEN_P22_CFG.dayIntensity;
+}
+/* Alle Teile als EINE Gruppe `hesepe-canal-biergarten-p22`
+   (userData.isDynamicEffect = true, 0 neue PointLights): Anleger
+   mit Holzsteg (Planken+TEX-Holzton), 4 Pollern, Rettungsring und
+   Kilometerschild, 2 Bahn-Signale (Lichter nur emissive), der
+   Biergarten (3 Garnituren, 2 Schirme, 4 Lichterketten-Lampen mit
+   geteilter Emissive-Intensitaet plus 4 Ketten-Boegen) und die 2
+   Radweg-Rastplaetze (Infotafel, Bank, Papierkorb). Jede
+   Untergruppe steht exakt auf heightAt(x, z). */
+export function createCanalBiergartenP22(heightAt = groundHeightAt) {
+  const hAt = typeof heightAt === 'function' ? heightAt : groundHeightAt;
+  const C = CANAL_BIERGARTEN_P22_CFG;
+  const L = CANAL_BIERGARTEN_P22_LAYOUT;
+  const root = new THREE.Group();
+  root.name = 'hesepe-canal-biergarten-p22';
+  root.userData.isDynamicEffect = true;
+  const woodMat = stdMat(C.woodColor, 0.85, 0);
+  const woodDarkMat = stdMat(C.woodDarkColor, 0.9, 0);
+  const benchWoodMat = stdMat(C.benchWoodColor, 0.8, 0);
+  const tableWoodMat = stdMat(C.tableWoodColor, 0.75, 0);
+  const anthraciteMat = stdMat(C.pollerColor, 0.5, 0.5);
+  const whiteMat = stdMat(0xf2f0e6, 0.55, 0);
+  /* Steg-Planken mit feiner Holzmaserung (TEX), ohne DOM Fallback. */
+  const deckMat = (() => {
+    if (typeof document !== 'undefined' && document.createElement) {
+      const c = document.createElement('canvas');
+      c.width = 256;
+      c.height = 256;
+      const g2 = c.getContext('2d');
+      g2.fillStyle = '#8a6a3d';
+      g2.fillRect(0, 0, 256, 256);
+      for (let i = 0; i < 46; i++) {
+        g2.fillStyle = i % 2 ? 'rgba(90,64,34,0.35)' : 'rgba(176,138,84,0.35)';
+        g2.fillRect(0, (i * 37) % 256, 256, 2 + (i % 3));
+      }
+      const tex = new THREE.CanvasTexture(c);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      tex.wrapS = THREE.RepeatWrapping;
+      tex.wrapT = THREE.RepeatWrapping;
+      tex.anisotropy = 4;
+      return new THREE.MeshStandardMaterial({ map: tex, roughness: 0.85, metalness: 0 });
+    }
+    return stdMat(C.woodColor, 0.85, 0);
+  })();
+  /* ---- Stichkanal-Anleger am Westufer (Hesepe-Seite) ---- */
+  const jettyDef = L.jetty;
+  const jettyGY = hAt(jettyDef.x, jettyDef.z);
+  const jetty = new THREE.Group();
+  jetty.name = 'canal-jetty-' + jettyDef.id;
+  jetty.position.set(jettyDef.x, jettyGY, jettyDef.z);
+  jetty.rotation.y = jettyDef.ry;
+  jetty.userData = {
+    isCanalBiergartenP22Part: true, kind: 'jetty', id: jettyDef.id,
+    label: jettyDef.label, x: jettyDef.x, z: jettyDef.z, ry: jettyDef.ry,
+    groundY: jettyGY, deckY: jettyGY + C.deckY
+  };
+  for (let i = 0; i < 8; i++) {
+    const px = -C.deckLen / 2 + 0.375 + i * 0.75;
+    boxMesh(jetty, 0.62, 0.1, C.deckW, deckMat, px, 0.5, 0)
+      .name = 'canal-jetty-' + jettyDef.id + '-plank' + (i + 1);
+  }
+  for (const bz of [-1.25, 1.25]) {
+    boxMesh(jetty, C.deckLen, 0.16, 0.2, woodDarkMat, 0, 0.37, bz)
+      .name = 'canal-jetty-' + jettyDef.id + '-beam';
+    boxMesh(jetty, C.deckLen, 0.14, 0.06, woodDarkMat, 0, 0.48, bz > 0 ? 1.68 : -1.68)
+      .name = 'canal-jetty-' + jettyDef.id + '-trim';
+  }
+  for (const [px, pz] of [[-2.7, -1.35], [-2.7, 1.35], [2.7, -1.35], [2.7, 1.35]]) {
+    const pile = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.13, 1.3, 10), woodDarkMat);
+    pile.name = 'canal-jetty-' + jettyDef.id + '-pile';
+    pile.position.set(px, -0.1, pz);
+    pile.castShadow = true;
+    jetty.add(pile);
+  }
+  for (const def of L.bollards) {
+    const gy = hAt(def.x, def.z);
+    const bg = new THREE.Group();
+    bg.name = 'canal-bollard-' + def.id;
+    bg.position.set(def.x - jettyDef.x, gy - jettyGY, def.z - jettyDef.z);
+    bg.userData = {
+      isCanalBiergartenP22Part: true, kind: 'bollard', id: def.id,
+      label: def.label, x: def.x, z: def.z, groundY: gy
+    };
+    const body = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.17, C.pollerH, 12), anthraciteMat);
+    body.name = 'canal-bollard-' + def.id + '-body';
+    body.position.y = C.pollerH / 2;
+    body.castShadow = true;
+    bg.add(body);
+    const band = new THREE.Mesh(new THREE.CylinderGeometry(0.145, 0.145, 0.09, 12), whiteMat);
+    band.name = 'canal-bollard-' + def.id + '-band';
+    band.position.y = 0.62;
+    bg.add(band);
+    const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.19, 0.19, 0.08, 12), anthraciteMat);
+    cap.name = 'canal-bollard-' + def.id + '-cap';
+    cap.position.y = C.pollerH + 0.04;
+    cap.castShadow = true;
+    bg.add(cap);
+    jetty.add(bg);
+  }
+  root.add(jetty);
+  /* Rettungsring-Pfosten (rot-weiss) am Anleger. */
+  {
+    const def = L.lifebuoy;
+    const gy = hAt(def.x, def.z);
+    const g = new THREE.Group();
+    g.name = 'canal-lifebuoy-' + def.id;
+    g.position.set(def.x, gy, def.z);
+    g.rotation.y = def.ry;
+    g.userData = {
+      isCanalBiergartenP22Part: true, kind: 'lifebuoyPost', id: def.id,
+      label: def.label, x: def.x, z: def.z, ry: def.ry, groundY: gy
+    };
+    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.08, 1.7, 10), whiteMat);
+    post.name = 'canal-lifebuoy-' + def.id + '-post';
+    post.position.set(0, 0.85, -0.1);
+    post.castShadow = true;
+    g.add(post);
+    const ring = new THREE.Mesh(
+      new THREE.TorusGeometry(0.34, 0.1, 10, 24),
+      stdMat(C.lifebuoyRed, 0.5, 0)
+    );
+    ring.name = 'canal-lifebuoy-' + def.id + '-ring';
+    ring.position.set(0, 1.25, 0.02);
+    ring.castShadow = true;
+    g.add(ring);
+    for (const [sx, sy] of [[0, 0.34], [0, -0.34], [0.34, 0], [-0.34, 0]]) {
+      boxMesh(g, 0.16, 0.16, 0.22, whiteMat, sx, 1.25 + sy, 0.02)
+        .name = 'canal-lifebuoy-' + def.id + '-strap';
+    }
+    root.add(g);
+  }
+  /* Blau-weisses Kanal-Kilometerschild am Uferweg. */
+  {
+    const def = L.kmSign;
+    const gy = hAt(def.x, def.z);
+    const g = new THREE.Group();
+    g.name = 'canal-kmsign-' + def.id;
+    g.position.set(def.x, gy, def.z);
+    g.rotation.y = def.ry;
+    g.userData = {
+      isCanalBiergartenP22Part: true, kind: 'kmSign', id: def.id,
+      label: def.label, x: def.x, z: def.z, ry: def.ry, groundY: gy, text: C.kmSignText
+    };
+    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.07, 1.9, 10), anthraciteMat);
+    post.name = 'canal-kmsign-' + def.id + '-post';
+    post.position.y = 0.95;
+    post.castShadow = true;
+    g.add(post);
+    boxMesh(g, 1.24, 0.74, 0.06, anthraciteMat, 0, 1.55, 0)
+      .name = 'canal-kmsign-' + def.id + '-back';
+    const panel = canvasPanel(1.12, 0.62, 512, 288, 0x1d4e89, (ctx, Wp, Hp) => {
+      ctx.fillStyle = '#1d4e89';
+      ctx.fillRect(0, 0, Wp, Hp);
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 10;
+      ctx.strokeRect(10, 10, Wp - 20, Hp - 20);
+      ctx.fillStyle = '#ffffff';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.font = '900 74px "Red Hat Display", Arial, sans-serif';
+      ctx.fillText('STICHKANAL', Wp / 2, 104);
+      ctx.font = '800 58px "Red Hat Text", Arial, sans-serif';
+      ctx.fillText('km 12,4', Wp / 2, 196);
+    });
+    panel.name = 'canal-kmsign-' + def.id + '-panel';
+    panel.position.set(0, 1.55, 0.045);
+    panel.castShadow = false;
+    g.add(panel);
+    root.add(g);
+  }
+  /* ---- 2 deutsche Eisenbahn-Lichtsignale am Bahnhof Hesepe ---- */
+  const mastMat = stdMat(C.signalMastColor, 0.45, 0.6);
+  const screenBlackMat = stdMat(0x1d1d20, 0.55, 0.2);
+  const screenWhiteMat = stdMat(0xf2f0e6, 0.55, 0);
+  const signalLampMats = {};
+  for (const def of L.signals) {
+    const gy = hAt(def.x, def.z);
+    const g = new THREE.Group();
+    g.name = 'rail-signal-' + def.id;
+    g.position.set(def.x, gy, def.z);
+    g.rotation.y = def.ry;
+    const greenMat = new THREE.MeshStandardMaterial({
+      color: C.signalGreen, emissive: new THREE.Color(C.signalGreen),
+      emissiveIntensity: def.aspect === 'green' ? C.signalOnIntensity : C.signalOffIntensity,
+      roughness: 0.35, metalness: 0
+    });
+    const redMat = new THREE.MeshStandardMaterial({
+      color: C.signalRed, emissive: new THREE.Color(C.signalRed),
+      emissiveIntensity: def.aspect === 'red' ? C.signalOnIntensity : C.signalOffIntensity,
+      roughness: 0.35, metalness: 0
+    });
+    signalLampMats[def.id] = { green: greenMat, red: redMat };
+    g.userData = {
+      isCanalBiergartenP22Part: true, kind: 'railSignal', id: def.id,
+      label: def.label, x: def.x, z: def.z, ry: def.ry, groundY: gy,
+      aspect: def.aspect, greenMaterial: greenMat, redMaterial: redMat
+    };
+    boxMesh(g, 0.5, 0.3, 0.5, mastMat, 0, 0.15, 0)
+      .name = 'rail-signal-' + def.id + '-base';
+    const mast = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.06, 0.09, C.signalMastH, 12), mastMat
+    );
+    mast.name = 'rail-signal-' + def.id + '-mast';
+    mast.position.y = C.signalMastH / 2;
+    mast.castShadow = true;
+    g.add(mast);
+    boxMesh(g, C.signalScreenW, C.signalScreenH, 0.08, screenWhiteMat, 0, 3.15, -0.02)
+      .name = 'rail-signal-' + def.id + '-screen-back';
+    boxMesh(g, C.signalScreenW - 0.12, C.signalScreenH - 0.12, 0.06, screenBlackMat, 0, 3.15, 0.03)
+      .name = 'rail-signal-' + def.id + '-screen';
+    const mkLamp = (kind, mat, ly) => {
+      const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.14, 12, 10), mat);
+      lamp.name = 'rail-signal-' + def.id + '-lamp-' + kind;
+      lamp.position.set(0, ly, 0.1);
+      lamp.castShadow = false;
+      lamp.userData = {
+        isSignalLamp: true, kind: 'signalLamp', lampKind: kind,
+        id: def.id, signalId: def.id
+      };
+      g.add(lamp);
+      return lamp;
+    };
+    mkLamp('green', greenMat, 3.45);
+    mkLamp('red', redMat, 2.85);
+    boxMesh(g, 0.3, 0.55, 0.04, screenWhiteMat, 0, 1.5, 0.09)
+      .name = 'rail-signal-' + def.id + '-mastschild-back';
+    const shield = canvasPanel(0.26, 0.5, 128, 256, 0xf2f0e6, (ctx, Wp, Hp) => {
+      ctx.fillStyle = '#f2f0e6';
+      ctx.fillRect(0, 0, Wp, Hp);
+      ctx.fillStyle = '#c23b2a';
+      ctx.fillRect(0, 18, Wp, 30);
+      ctx.fillRect(0, Hp - 48, Wp, 30);
+      ctx.fillRect(0, Hp / 2 - 14, Wp, 28);
+      ctx.strokeStyle = '#1d1d20';
+      ctx.lineWidth = 8;
+      ctx.strokeRect(4, 4, Wp - 8, Hp - 8);
+    });
+    shield.name = 'rail-signal-' + def.id + '-mastschild';
+    shield.position.set(0, 1.5, 0.115);
+    shield.castShadow = false;
+    g.add(shield);
+    root.add(g);
+  }
+  /* ---- Dorf-Biergarten / Imbiss-Terrasse im Ortskern ---- */
+  const lampMat = new THREE.MeshStandardMaterial({
+    color: 0x8a6a2a, emissive: new THREE.Color(C.lampColor),
+    emissiveIntensity: C.dayIntensity, roughness: 0.4, metalness: 0.05
+  });
+  const biergartenDef = L.biergarten;
+  const biergartenGY = hAt(biergartenDef.x, biergartenDef.z);
+  const biergarten = new THREE.Group();
+  biergarten.name = 'biergarten-' + biergartenDef.id;
+  biergarten.position.set(biergartenDef.x, biergartenGY, biergartenDef.z);
+  biergarten.rotation.y = biergartenDef.ry;
+  biergarten.userData = {
+    isCanalBiergartenP22Part: true, kind: 'biergarten', id: biergartenDef.id,
+    label: biergartenDef.label, x: biergartenDef.x, z: biergartenDef.z,
+    ry: biergartenDef.ry, groundY: biergartenGY
+  };
+  const localOf = (def) => ({
+    x: def.x - biergartenDef.x, z: def.z - biergartenDef.z
+  });
+  for (const def of L.garnituren) {
+    const gy = hAt(def.x, def.z);
+    const loff = localOf(def);
+    const g = new THREE.Group();
+    g.name = 'biergarten-' + def.id;
+    g.position.set(loff.x, gy - biergartenGY, loff.z);
+    g.rotation.y = def.ry;
+    g.userData = {
+      isCanalBiergartenP22Part: true, kind: 'biertischGarnitur', id: def.id,
+      label: def.label, x: def.x, z: def.z, ry: def.ry, groundY: gy
+    };
+    boxMesh(g, 2.2, 0.07, 0.95, tableWoodMat, 0, 0.74, 0)
+      .name = 'biergarten-' + def.id + '-tabletop';
+    for (const lx of [-0.95, 0.95]) {
+      boxMesh(g, 0.08, 0.7, 0.8, woodDarkMat, lx, 0.37, 0)
+        .name = 'biergarten-' + def.id + '-leg';
+    }
+    for (const side of [-1, 1]) {
+      const stag = side < 0 ? 'n' : 's';
+      boxMesh(g, 2.2, 0.06, 0.34, benchWoodMat, 0, 0.46, side * 0.88)
+        .name = 'biergarten-' + def.id + '-bench-seat-' + stag;
+      for (const lx of [-0.9, 0.9]) {
+        boxMesh(g, 0.08, 0.43, 0.3, woodDarkMat, lx, 0.215, side * 0.88)
+          .name = 'biergarten-' + def.id + '-bench-leg-' + stag;
+      }
+    }
+    biergarten.add(g);
+  }
+  for (const def of L.umbrellas) {
+    const gy = hAt(def.x, def.z);
+    const loff = localOf(def);
+    const g = new THREE.Group();
+    g.name = 'biergarten-' + def.id;
+    g.position.set(loff.x, gy - biergartenGY, loff.z);
+    g.userData = {
+      isCanalBiergartenP22Part: true, kind: 'umbrella', id: def.id,
+      label: def.label, x: def.x, z: def.z, groundY: gy, color: def.color
+    };
+    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.045, 2.35, 10), woodDarkMat);
+    pole.name = 'biergarten-' + def.id + '-pole';
+    pole.position.y = 1.175;
+    pole.castShadow = true;
+    g.add(pole);
+    const canopy = new THREE.Mesh(
+      new THREE.ConeGeometry(1.75, 0.6, 10),
+      stdMat(def.color, 0.85, 0)
+    );
+    canopy.name = 'biergarten-' + def.id + '-canopy';
+    canopy.position.y = 2.2;
+    canopy.castShadow = true;
+    g.add(canopy);
+    const tip = new THREE.Mesh(new THREE.SphereGeometry(0.07, 10, 8), woodDarkMat);
+    tip.name = 'biergarten-' + def.id + '-tip';
+    tip.position.y = 2.55;
+    g.add(tip);
+    biergarten.add(g);
+  }
+  const lampLocalTops = [];
+  for (const def of L.lampPosts) {
+    const gy = hAt(def.x, def.z);
+    const loff = localOf(def);
+    const g = new THREE.Group();
+    g.name = 'biergarten-' + def.id;
+    g.position.set(loff.x, gy - biergartenGY, loff.z);
+    g.userData = {
+      isCanalBiergartenP22Part: true, kind: 'lampPost', id: def.id,
+      label: def.label, x: def.x, z: def.z, groundY: gy
+    };
+    boxMesh(g, 0.13, C.lampPostH, 0.13, woodDarkMat, 0, C.lampPostH / 2, 0)
+      .name = 'biergarten-' + def.id + '-post';
+    boxMesh(g, 0.2, 0.07, 0.2, woodDarkMat, 0, C.lampPostH + 0.035, 0)
+      .name = 'biergarten-' + def.id + '-cap';
+    const hanger = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.18, 6), anthraciteMat);
+    hanger.name = 'biergarten-' + def.id + '-hanger';
+    hanger.position.y = C.lampPostH - 0.09;
+    g.add(hanger);
+    const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.15, 12, 10), lampMat);
+    lamp.name = 'biergarten-' + def.id + '-lamp';
+    lamp.position.y = C.lampPostH - 0.28;
+    lamp.castShadow = false;
+    lamp.userData = {
+      isBiergartenLamp: true, kind: 'biergartenLamp', id: def.id, lampPostId: def.id
+    };
+    g.add(lamp);
+    biergarten.add(g);
+    lampLocalTops.push({ x: loff.x, z: loff.z });
+  }
+  const chainMat = stdMat(0x2b2b2b, 0.6, 0.3);
+  for (let i = 0; i < lampLocalTops.length; i++) {
+    const a = lampLocalTops[i];
+    const b = lampLocalTops[(i + 1) % lampLocalTops.length];
+    const topY = C.lampPostH + 0.02;
+    const curve = new THREE.QuadraticBezierCurve3(
+      new THREE.Vector3(a.x, topY, a.z),
+      new THREE.Vector3((a.x + b.x) / 2, topY - 0.42, (a.z + b.z) / 2),
+      new THREE.Vector3(b.x, topY, b.z)
+    );
+    const chain = new THREE.Mesh(new THREE.TubeGeometry(curve, 20, 0.018, 6), chainMat);
+    chain.name = 'biergarten-kette-' + (i + 1);
+    chain.castShadow = false;
+    biergarten.add(chain);
+  }
+  root.add(biergarten);
+  /* ---- 2 Kanal-Radweg-Rastplaetze am Westufer ---- */
+  const rotY = (lx, lz, ry) => ({
+    x: lx * Math.cos(ry) + lz * Math.sin(ry),
+    z: -lx * Math.sin(ry) + lz * Math.cos(ry)
+  });
+  for (const def of L.restPlaces) {
+    const gy = hAt(def.x, def.z);
+    const g = new THREE.Group();
+    g.name = 'canal-rest-' + def.id;
+    g.position.set(def.x, gy, def.z);
+    g.rotation.y = def.ry;
+    g.userData = {
+      isCanalBiergartenP22Part: true, kind: 'restPlace', id: def.id,
+      label: def.label, x: def.x, z: def.z, ry: def.ry, groundY: gy
+    };
+    const subAbs = (lx, lz) => {
+      const off = rotY(lx, lz, def.ry);
+      return { x: def.x + off.x, z: def.z + off.z };
+    };
+    /* Holz-Infotafel "STICHKANAL-RADWEG BRAMSCHE". */
+    {
+      const abs = subAbs(0, 0);
+      const sgy = hAt(abs.x, abs.z);
+      const bg = new THREE.Group();
+      bg.name = 'canal-rest-' + def.id + '-board';
+      bg.position.set(0, sgy - gy, 0);
+      bg.userData = {
+        isCanalBiergartenP22Part: true, kind: 'infoBoard', id: def.id + '-tafel',
+        label: def.label + ' Infotafel', x: abs.x, z: abs.z, groundY: sgy,
+        title: C.boardTitle, restPlaceId: def.id
+      };
+      for (const px of [-0.8, 0.8]) {
+        const post = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.06, 1.7, 10), woodDarkMat);
+        post.name = 'canal-rest-' + def.id + '-board-post';
+        post.position.set(px, 0.85, -0.05);
+        post.castShadow = true;
+        bg.add(post);
+      }
+      boxMesh(bg, 2.0, 1.05, 0.06, woodDarkMat, 0, 1.35, 0)
+        .name = 'canal-rest-' + def.id + '-board-frame';
+      const sheet = canvasPanel(1.8, 0.88, 1024, 512, 0xf3ecd8, (ctx, Wp, Hp) => {
+        ctx.fillStyle = '#f3ecd8';
+        ctx.fillRect(0, 0, Wp, Hp);
+        ctx.fillStyle = '#2e5a3a';
+        ctx.fillRect(0, 0, Wp, 150);
+        ctx.fillStyle = '#ffffff';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.font = '900 64px "Red Hat Display", Arial, sans-serif';
+        ctx.fillText('STICHKANAL-RADWEG', Wp / 2, 58);
+        ctx.fillText('BRAMSCHE', Wp / 2, 118);
+        ctx.fillStyle = '#3a2e1c';
+        ctx.font = '800 44px "Red Hat Text", Arial, sans-serif';
+        ctx.fillText('Hesepe - Anleger - Stichkanal', Wp / 2, 218);
+        ctx.fillStyle = '#b8ab84';
+        for (let li = 0; li < 4; li++) ctx.fillRect(90, 300 + li * 44, Wp - 180 - (li % 2) * 140, 16);
+        ctx.fillStyle = '#2e5a3a';
+        ctx.font = '700 34px "Red Hat Text", Arial, sans-serif';
+        ctx.fillText('Bitte auf dem Radweg bleiben', Wp / 2, Hp - 38);
+      });
+      sheet.name = 'canal-rest-' + def.id + '-board-sheet';
+      sheet.position.set(0, 1.35, 0.045);
+      sheet.castShadow = false;
+      bg.add(sheet);
+      g.add(bg);
+    }
+    /* Rastbank hinter der Tafel. */
+    {
+      const abs = subAbs(0, 1.15);
+      const sgy = hAt(abs.x, abs.z);
+      const bg = new THREE.Group();
+      bg.name = 'canal-rest-' + def.id + '-bench';
+      bg.position.set(0, sgy - gy, 1.15);
+      bg.rotation.y = Math.PI;
+      bg.userData = {
+        isCanalBiergartenP22Part: true, kind: 'restBench', id: def.id + '-bank',
+        label: def.label + ' Rastbank', x: abs.x, z: abs.z, groundY: sgy,
+        restPlaceId: def.id
+      };
+      boxMesh(bg, 1.8, 0.06, 0.45, benchWoodMat, 0, 0.46, 0)
+        .name = 'canal-rest-' + def.id + '-bench-seat';
+      const back = boxMesh(bg, 1.8, 0.4, 0.05, benchWoodMat, 0, 0.8, 0.24);
+      back.rotation.x = 0.14;
+      back.name = 'canal-rest-' + def.id + '-bench-back';
+      for (const lx of [-0.75, 0.75]) {
+        boxMesh(bg, 0.08, 0.44, 0.4, woodDarkMat, lx, 0.22, 0)
+          .name = 'canal-rest-' + def.id + '-bench-leg';
+      }
+      g.add(bg);
+    }
+    /* Papierkorb neben der Tafel. */
+    {
+      const abs = subAbs(1.45, 0.55);
+      const sgy = hAt(abs.x, abs.z);
+      const bg = new THREE.Group();
+      bg.name = 'canal-rest-' + def.id + '-bin';
+      bg.position.set(1.45, sgy - gy, 0.55);
+      bg.userData = {
+        isCanalBiergartenP22Part: true, kind: 'litterBin', id: def.id + '-korb',
+        label: def.label + ' Papierkorb', x: abs.x, z: abs.z, groundY: sgy,
+        restPlaceId: def.id
+      };
+      const binMat = stdMat(0x2e4a34, 0.6, 0.3);
+      const body = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.28, 0.68, 14), binMat);
+      body.name = 'canal-rest-' + def.id + '-bin-body';
+      body.position.y = 0.34;
+      body.castShadow = true;
+      bg.add(body);
+      const rim = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 0.07, 14), anthraciteMat);
+      rim.name = 'canal-rest-' + def.id + '-bin-rim';
+      rim.position.y = 0.7;
+      bg.add(rim);
+      const lid = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.24, 0.05, 14), stdMat(0x1d1d20, 0.6, 0.2));
+      lid.name = 'canal-rest-' + def.id + '-bin-lid';
+      lid.position.y = 0.76;
+      bg.add(lid);
+      g.add(bg);
+    }
+    root.add(g);
+  }
+  root.userData.jettyCount = 1;
+  root.userData.bollardCount = L.bollards.length;
+  root.userData.signalCount = L.signals.length;
+  root.userData.garniturCount = L.garnituren.length;
+  root.userData.umbrellaCount = L.umbrellas.length;
+  root.userData.lampCount = L.lampPosts.length;
+  root.userData.restPlaceCount = L.restPlaces.length;
+  root.userData.lampMaterial = lampMat;
+  root.userData.signalLampMaterials = signalLampMats;
+  root.userData.deckMaterial = deckMat;
+  return root;
+}
+/* Schaltet die 4 Biergarten-Lichterketten-Lampen eines P22-Baums
+   (Gruppe, Array oder Teilbaum) auf Tag (0,2) oder Abend/Nacht
+   (2,2, ab 19:00 bzw. vor 06:00) um. Rueckgabe: Anzahl
+   umgeschalteter Lampen. Ohne Baum: 0. 0 neue PointLights. */
+export function updateCanalBiergartenP22(p22, hour) {
+  const intensity = canalBiergartenLampIntensityAt(hour);
+  let updated = 0;
+  const apply = (o) => {
+    if (o && o.userData && o.userData.isBiergartenLamp && o.material
+      && 'emissiveIntensity' in o.material) {
+      o.material.emissiveIntensity = intensity;
+      updated++;
+    }
+  };
+  if (Array.isArray(p22)) {
+    for (const s of p22) if (s && typeof s.traverse === 'function') s.traverse(apply);
+  } else if (p22 && typeof p22.traverse === 'function') {
+    p22.traverse(apply);
+  }
+  return updated;
+}
+
+/* ---- Grafik-Detail Pfeiler 24 (Web): Hesepe Dorf-Spielplatz,
+   Park-Pavillon & Gedenkstein-Platz und 4 deutsche Litfasssaeulen
+   als EINE Gruppe `hesepe-park-kiosks-p24`
+   (userData.isDynamicEffect = true, 0 neue PointLights, statisches
+   Welt-Mesh-Budget unveraendert 353 / 27 / 3985):
+   - Dorf-Spielplatz auf freier Ortskern-Gruenflaeche (238, 71)
+     zwischen ort-nord (z = 58) und ort-mitte (z = 84): Holz-Spielturm
+     mit buntem Pyramidendach, Rutsche und Leiter, Schaukelgestell
+     mit 2 roten Sitzen, Sandkasten mit Holzrand und hellem Sand,
+     Wippe und Eltern-Parkbank.
+   - Park-Pavillon & Gedenkstein-Platz am SW-Ortskern: offener
+     Holz-Pavillon (4 Pfosten, Pyramidendach, runde Bank) plus
+     Sandstein-Gedenkstein "BRAMSCHE-HESEPE" auf Pflastersockel und
+     2 Zierstraeucher (201..207, 121..128).
+   - 4 klassische deutsche Litfasssaeulen an markanten Ortskern-Ecken
+     (220, 40), (329, 79), (342, 115), (202, 104): dunkler Sockel,
+     heller Plakatzylinder mit farbigen Plakaten, dunkle Dachkappe.
+   Alle Teile stehen exakt auf heightAt(x, z) (Standard:
+   groundHeightAt), der Spielplatz >= 8 m und die Litfasssaeulen
+   >= 4,5 m abseits jeder Fahrbahnmitte, frei von LAB-Campus,
+   Dorfhaeusern, Kirche/Schule, Biergarten (225, 122) und
+   Bushaltestellen. */
+export const PARK_KIOSKS_P24_CFG = {
+  minPlaygroundRoadM: 8, minLitfassRoadM: 4.5,
+  biergarten: { x: 225, z: 122 },
+  bulliPark: { x: 4.5, z: 13.5, r: 4.2 },
+  tower: { platformY: 1.5, platformSize: 1.9, roofY: 3.35 },
+  swing: { topBarY: 2.35, seatY: 0.48 },
+  sandbox: { sizeM: 2.7, sandTopY: 0.28 },
+  pavilion: { postH: 2.6, postSpreadM: 3.2, roofY: 3.15, floorR: 2.7, benchRingY: 0.52 },
+  memorial: { stoneH: 1.75, plaqueText: 'BRAMSCHE-HESEPE' },
+  litfass: {
+    footR: 0.95, columnR: 0.62, columnBottomY: 0.68, columnH: 2.7,
+    posterY: 1.95, posterH: 1.35, capCenterY: 3.72, totalH: 4.15
+  },
+  colors: {
+    towerRoof: 0xd94f30, slide: 0xf2b705, swingSeat: 0xc23b2a,
+    sand: 0xe8d9ae, pavilionRoof: 0x5d4a3a, memorialStone: 0xcbb59a,
+    litfassBase: 0x2b2f2c, litfassCap: 0x1f3a2e, litfassColumn: 0xf0ead8
+  }
+};
+export const PARK_KIOSKS_P24_LAYOUT = {
+  playground: {
+    id: 'dorf', label: 'Hesepe Dorf-Spielplatz', x: 238, z: 71, ry: 0,
+    elements: {
+      tower: { id: 'turm', label: 'Spielturm mit Rutsche', x: 235, z: 69, ry: 0.5 },
+      swing: { id: 'schaukel', label: 'Schaukelgestell', x: 242, z: 74, ry: -0.18 },
+      sandbox: { id: 'sandkasten', label: 'Sandkasten', x: 241, z: 67, ry: 0.22 },
+      seesaw: { id: 'wippe', label: 'Wippe', x: 236, z: 75, ry: 0.85 },
+      bench: { id: 'elternbank', label: 'Eltern-Parkbank', x: 239, z: 75.5, ry: Math.PI }
+    }
+  },
+  pavilion: { id: 'pavillon', label: 'Park-Pavillon', x: 201, z: 125, ry: 0.3 },
+  memorial: { id: 'gedenkstein', label: 'Gedenkstein BRAMSCHE-HESEPE', x: 207, z: 122, ry: -0.5 },
+  shrubs: [
+    { id: 'nord', label: 'Zierstrauch Nord', x: 198, z: 121, ry: 0.4 },
+    { id: 'sued', label: 'Zierstrauch Sued', x: 204, z: 128, ry: 1.2 }
+  ],
+  litfass: [
+    { id: 'nordwest', label: 'Litfasssaeule Bahnhofstrasse-West', x: 220, z: 40, ry: 0.4 },
+    { id: 'nordost', label: 'Litfasssaeule Ost-Mitte', x: 329, z: 79, ry: 1.1 },
+    { id: 'suedost', label: 'Litfasssaeule Bahnhof-Sued', x: 342, z: 115, ry: 2.0 },
+    { id: 'suedwest', label: 'Litfasssaeule West-Sued', x: 202, z: 104, ry: 2.8 }
+  ]
+};
+/* Alle P24-Objekte als EINE Gruppe `hesepe-park-kiosks-p24`
+   (userData.isDynamicEffect = true, 0 neue PointLights): jede
+   Untergruppe steht exakt auf heightAt(x, z) (Standard:
+   groundHeightAt) und traegt kind/id/label/x/z/ry/groundY in ihren
+   userData. Die Spielplatz-Elemente sind Kinder der Spielplatz-
+   Gruppe (lokale Offsets, Welt-Y exakt heightAt des Elements). */
+export function createParkKiosksP24(heightAt = groundHeightAt) {
+  const hAt = typeof heightAt === 'function' ? heightAt : groundHeightAt;
+  const C = PARK_KIOSKS_P24_CFG;
+  const L = PARK_KIOSKS_P24_LAYOUT;
+  const root = new THREE.Group();
+  root.name = 'hesepe-park-kiosks-p24';
+  root.userData.isDynamicEffect = true;
+  const woodDark = stdMat(0x7a5a38, 0.9, 0);
+  const woodLight = stdMat(0x9a6a3d, 0.85, 0);
+  const steel = stdMat(0x2f3437, 0.5, 0.6);
+  const frameGreen = stdMat(0x2e5a3a, 0.5, 0.4);
+  const redMat = stdMat(C.colors.swingSeat, 0.5, 0.1);
+  const sandMat = stdMat(C.colors.sand, 1, 0);
+  const towerRoofMat = stdMat(C.colors.towerRoof, 0.6, 0.05);
+  const slideMat = stdMat(C.colors.slide, 0.45, 0.05);
+  const pavilionRoofMat = stdMat(C.colors.pavilionRoof, 0.9, 0);
+  const sandstoneMat = stdMat(C.colors.memorialStone, 0.95, 0);
+  const pflasterMat = stdMat(0x8f8a7a, 0.95, 0);
+  const goldMat = stdMat(0xc9a227, 0.35, 0.7);
+  const shrubMats = [0x3f6b2e, 0x527a3a, 0x2f5a28].map((c) => stdMat(c, 0.95, 0));
+  const part = (parent, w, h, d, mat, x, y, z, ry = 0) => {
+    const m = boxMesh(parent, w, h, d, mat, x, y, z, ry);
+    m.castShadow = true;
+    return m;
+  };
+  const cyl = (parent, rTop, rBot, h, mat, x, y, z, seg = 12) => {
+    const m = new THREE.Mesh(new THREE.CylinderGeometry(rTop, rBot, h, seg), mat);
+    m.position.set(x, y, z);
+    m.castShadow = true;
+    m.receiveShadow = true;
+    parent.add(m);
+    return m;
+  };
+  /* Untergruppe anlegen: Eltern-relative Lage, absolute Daten in
+     userData. baseY = groundY der Eltern-Gruppe (0 bei der Wurzel). */
+  const subGroup = (parent, name, kind, def, baseX, baseZ, baseY) => {
+    const gy = hAt(def.x, def.z);
+    const g = new THREE.Group();
+    g.name = name;
+    g.position.set(def.x - baseX, gy - baseY, def.z - baseZ);
+    g.rotation.y = def.ry || 0;
+    g.userData = {
+      isParkKioskP24: true, kind, id: def.id, label: def.label,
+      x: def.x, z: def.z, ry: def.ry || 0, groundY: gy
+    };
+    parent.add(g);
+    return g;
+  };
+  /* ---------- Dorf-Spielplatz (238, 71) ---------- */
+  const pg = L.playground;
+  const playground = subGroup(root, 'hesepe-dorf-spielplatz', 'playground', pg, 0, 0, 0);
+  const pgY = playground.userData.groundY;
+  /* Spielturm mit buntem Pyramidendach, Rutsche, Leiter, Gelaender. */
+  {
+    const def = pg.elements.tower;
+    const g = subGroup(playground, 'spielplatz-turm', 'playgroundTower', def, pg.x, pg.z, pgY);
+    const T = C.tower;
+    [[-0.8, -0.8], [0.8, -0.8], [-0.8, 0.8], [0.8, 0.8]].forEach(([lx, lz], i) => {
+      part(g, 0.14, 2.85, 0.14, woodDark, lx, 1.425, lz).name = `spielplatz-turm-${def.id}-bein${i}`;
+    });
+    part(g, T.platformSize, 0.12, T.platformSize, woodLight, 0, T.platformY, 0)
+      .name = `spielplatz-turm-${def.id}-podest`;
+    for (const bx of [-0.8, 0.8]) {
+      part(g, 0.1, 0.14, T.platformSize, woodDark, bx, T.platformY - 0.13, 0)
+        .name = `spielplatz-turm-${def.id}-traeger`;
+    }
+    const roof = cyl(g, 0.08, 1.78, 1.15, towerRoofMat, 0, T.roofY, 0, 4);
+    roof.rotation.y = Math.PI / 4;
+    roof.name = `spielplatz-turm-${def.id}-dach`;
+    cyl(g, 0.13, 0.16, 0.16, woodDark, 0, T.roofY + 0.62, 0, 10)
+      .name = `spielplatz-turm-${def.id}-first`;
+    cyl(g, 0.025, 0.025, 0.72, steel, 0, T.roofY + 0.95, 0, 8)
+      .name = `spielplatz-turm-${def.id}-fahnenmast`;
+    part(g, 0.55, 0.3, 0.03, stdMat(0x2e7ab8, 0.7, 0), 0.3, T.roofY + 1.12, 0)
+      .name = `spielplatz-turm-${def.id}-fahne`;
+    /* Gelaender an Nord- und Westseite (Sued offen zur Rutsche). */
+    part(g, T.platformSize, 0.07, 0.07, woodDark, 0, 2.28, -0.9)
+      .name = `spielplatz-turm-${def.id}-gelaender-nord`;
+    part(g, T.platformSize, 0.06, 0.06, woodDark, 0, 1.92, -0.9)
+      .name = `spielplatz-turm-${def.id}-gelaender-nord-mitte`;
+    part(g, 0.07, 0.07, T.platformSize, woodDark, -0.9, 2.28, 0)
+      .name = `spielplatz-turm-${def.id}-gelaender-west`;
+    part(g, 0.06, 0.06, T.platformSize, woodDark, -0.9, 1.92, 0)
+      .name = `spielplatz-turm-${def.id}-gelaender-west-mitte`;
+    /* Rutsche nach Sued: glatte gelbe Bahn mit Seitenwangen. */
+    const slide = part(g, 0.72, 0.07, 3.1, slideMat, 0, 0.8, 2.05);
+    slide.rotation.x = 0.47;
+    slide.name = `spielplatz-turm-${def.id}-rutsche`;
+    for (const sx of [-0.36, 0.36]) {
+      const rail = part(g, 0.07, 0.17, 3.1, slideMat, sx, 0.87, 2.05);
+      rail.rotation.x = 0.47;
+      rail.name = `spielplatz-turm-${def.id}-rutschenrand`;
+    }
+    /* Leiter an der Nordseite zur Plattform. */
+    for (const sx of [-0.3, 0.3]) {
+      const rail = part(g, 0.07, 1.65, 0.07, steel, sx, 0.8, -1.08);
+      rail.rotation.x = -0.14;
+      rail.name = `spielplatz-turm-${def.id}-leiterholm`;
+    }
+    for (let i = 0; i < 4; i++) {
+      const rung = cyl(g, 0.035, 0.035, 0.6, steel, 0, 0.38 + i * 0.34, -1.13 - i * 0.04, 8);
+      rung.rotation.z = Math.PI / 2;
+      rung.name = `spielplatz-turm-${def.id}-sprosse${i}`;
+    }
+  }
+  /* Schaukelgestell mit 2 roten Sitzen an Ketten. */
+  {
+    const def = pg.elements.swing;
+    const g = subGroup(playground, 'spielplatz-schaukel', 'playgroundSwing', def, pg.x, pg.z, pgY);
+    const bar = cyl(g, 0.06, 0.06, 4.4, frameGreen, 0, C.swing.topBarY, 0, 10);
+    bar.rotation.z = Math.PI / 2;
+    bar.name = `spielplatz-schaukel-${def.id}-querbalken`;
+    for (const sx of [-1.95, 1.95]) {
+      for (const sgn of [-1, 1]) {
+        const leg = cyl(g, 0.055, 0.065, 2.62, frameGreen, sx, 1.18, sgn * 0.4, 10);
+        leg.rotation.x = -sgn * 0.32;
+        leg.name = `spielplatz-schaukel-${def.id}-bein`;
+      }
+      part(g, 0.1, 0.07, 1.72, frameGreen, sx, 0.05, 0)
+        .name = `spielplatz-schaukel-${def.id}-fuss`;
+    }
+    [-1.05, 1.05].forEach((sx, si) => {
+      part(g, 0.58, 0.06, 0.24, redMat, sx, C.swing.seatY, 0)
+        .name = `spielplatz-schaukel-${def.id}-sitz${si}`;
+      for (const cx of [-0.24, 0.24]) {
+        cyl(g, 0.018, 0.018, C.swing.topBarY - C.swing.seatY, steel, sx + cx, (C.swing.topBarY + C.swing.seatY) / 2, 0, 6)
+          .name = `spielplatz-schaukel-${def.id}-kette${si}`;
+      }
+    });
+  }
+  /* Sandkasten mit Holzrand, hellem Sand und Eck-Sitzen. */
+  {
+    const def = pg.elements.sandbox;
+    const g = subGroup(playground, 'spielplatz-sandkasten', 'playgroundSandbox', def, pg.x, pg.z, pgY);
+    const S = C.sandbox.sizeM;
+    for (const sz of [-1, 1]) {
+      part(g, S, 0.32, 0.28, woodDark, 0, 0.16, sz * (S / 2 - 0.14))
+        .name = `spielplatz-sandkasten-${def.id}-rand`;
+    }
+    for (const sx of [-1, 1]) {
+      part(g, 0.28, 0.32, S - 0.56, woodDark, sx * (S / 2 - 0.14), 0.16, 0)
+        .name = `spielplatz-sandkasten-${def.id}-rand-seite`;
+    }
+    const sandTop = C.sandbox.sandTopY;
+    part(g, S - 0.56, 0.24, S - 0.56, sandMat, 0, sandTop - 0.12, 0)
+      .name = `spielplatz-sandkasten-${def.id}-sand`;
+    for (const cx of [-1, 1]) {
+      for (const cz of [-1, 1]) {
+        part(g, 0.52, 0.06, 0.52, woodLight, cx * (S / 2 - 0.14), 0.35, cz * (S / 2 - 0.14))
+          .name = `spielplatz-sandkasten-${def.id}-ecksitz`;
+      }
+    }
+  }
+  /* Wippe mit Drehpunkt, geneigtem Balken, Sitzen und Griffen. */
+  {
+    const def = pg.elements.seesaw;
+    const g = subGroup(playground, 'spielplatz-wippe', 'playgroundSeesaw', def, pg.x, pg.z, pgY);
+    part(g, 0.95, 0.08, 0.52, steel, 0, 0.04, 0).name = `spielplatz-wippe-${def.id}-fuss`;
+    part(g, 0.5, 0.58, 0.4, frameGreen, 0, 0.37, 0).name = `spielplatz-wippe-${def.id}-bock`;
+    const axle = cyl(g, 0.06, 0.06, 0.72, steel, 0, 0.68, 0, 10);
+    axle.rotation.x = Math.PI / 2;
+    axle.name = `spielplatz-wippe-${def.id}-achse`;
+    const plankG = new THREE.Group();
+    plankG.name = `spielplatz-wippe-${def.id}-balken-gruppe`;
+    plankG.position.set(0, 0.68, 0);
+    plankG.rotation.z = 0.16;
+    plankG.userData = { isParkKioskP24Part: true, kind: 'seesawPlank', id: def.id };
+    g.add(plankG);
+    part(plankG, 3.2, 0.09, 0.34, woodLight, 0, 0.1, 0).name = `spielplatz-wippe-${def.id}-balken`;
+    for (const sx of [-1.35, 1.35]) {
+      part(plankG, 0.44, 0.06, 0.3, redMat, sx, 0.18, 0).name = `spielplatz-wippe-${def.id}-sitz`;
+      part(plankG, 0.06, 0.3, 0.06, steel, sx * 0.78, 0.28, 0).name = `spielplatz-wippe-${def.id}-griffpfosten`;
+      const grip = cyl(plankG, 0.03, 0.03, 0.44, steel, sx * 0.78, 0.44, 0, 8);
+      grip.rotation.x = Math.PI / 2;
+      grip.name = `spielplatz-wippe-${def.id}-griff`;
+    }
+  }
+  /* Eltern-Parkbank mit Holzlatten und gruenem Stahlrahmen. */
+  {
+    const def = pg.elements.bench;
+    const g = subGroup(playground, 'spielplatz-elternbank', 'playgroundBench', def, pg.x, pg.z, pgY);
+    [-0.16, 0, 0.16].forEach((sz, si) => {
+      part(g, 2, 0.05, 0.13, woodLight, 0, 0.45, sz).name = `spielplatz-elternbank-${def.id}-sitz${si}`;
+    });
+    [0.74, 0.94].forEach((by, bi) => {
+      const back = part(g, 2, 0.14, 0.05, woodLight, 0, by, -0.3);
+      back.rotation.x = -0.1;
+      back.name = `spielplatz-elternbank-${def.id}-lehne${bi}`;
+    });
+    for (const sx of [-0.85, 0.85]) {
+      for (const sz of [-0.22, 0.22]) {
+        part(g, 0.08, 0.45, 0.08, frameGreen, sx, 0.225, sz).name = `spielplatz-elternbank-${def.id}-bein`;
+      }
+      part(g, 0.1, 0.06, 0.62, frameGreen, sx, 0.03, 0).name = `spielplatz-elternbank-${def.id}-fuss`;
+      const post = part(g, 0.08, 0.55, 0.08, frameGreen, sx, 0.72, -0.3);
+      post.rotation.x = -0.1;
+      post.name = `spielplatz-elternbank-${def.id}-lehnenpfosten`;
+    }
+  }
+  /* ---------- Park-Pavillon (201, 125) ---------- */
+  {
+    const def = L.pavilion;
+    const g = subGroup(root, 'park-pavillon', 'pavilion', def, 0, 0, 0);
+    const P = C.pavilion;
+    const floor = cyl(g, P.floorR, P.floorR + 0.08, 0.1, pflasterMat, 0, 0.05, 0, 24);
+    floor.castShadow = false;
+    floor.name = `park-pavillon-${def.id}-boden`;
+    const half = P.postSpreadM / 2;
+    [[-half, -half], [half, -half], [-half, half], [half, half]].forEach(([px, pz], i) => {
+      part(g, 0.16, P.postH, 0.16, woodDark, px, P.postH / 2 + 0.08, pz)
+        .name = `park-pavillon-${def.id}-pfosten${i}`;
+    });
+    for (const sz of [-half, half]) {
+      part(g, P.postSpreadM + 0.3, 0.14, 0.12, woodDark, 0, P.postH - 0.02, sz)
+        .name = `park-pavillon-${def.id}-balken`;
+    }
+    for (const sx of [-half, half]) {
+      part(g, 0.12, 0.14, P.postSpreadM + 0.3, woodDark, sx, P.postH - 0.02, 0)
+        .name = `park-pavillon-${def.id}-balken-seite`;
+    }
+    const roof = cyl(g, 0.12, 2.95, 1.15, pavilionRoofMat, 0, P.roofY, 0, 4);
+    roof.rotation.y = Math.PI / 4;
+    roof.name = `park-pavillon-${def.id}-dach`;
+    g.userData.roofY = g.userData.groundY + P.roofY;
+    cyl(g, 0.17, 0.2, 0.18, woodDark, 0, P.roofY + 0.62, 0, 10)
+      .name = `park-pavillon-${def.id}-first`;
+    const finial = new THREE.Mesh(new THREE.SphereGeometry(0.2, 12, 10), goldMat);
+    finial.name = `park-pavillon-${def.id}-knauf`;
+    finial.position.set(0, P.roofY + 0.82, 0);
+    finial.castShadow = true;
+    g.add(finial);
+    /* Runde Bank um den Mittelkern. */
+    cyl(g, 0.36, 0.4, 0.46, pflasterMat, 0, 0.33, 0, 14).name = `park-pavillon-${def.id}-bankkern`;
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(1.25, 0.17, 10, 28), woodLight);
+    ring.name = `park-pavillon-${def.id}-rundbank`;
+    ring.position.set(0, P.benchRingY, 0);
+    ring.rotation.x = Math.PI / 2;
+    ring.scale.set(1, 1, 0.55);
+    ring.castShadow = true;
+    ring.receiveShadow = true;
+    g.add(ring);
+    for (let i = 0; i < 4; i++) {
+      const a = (i * Math.PI) / 2 + Math.PI / 4;
+      part(g, 0.95, 0.07, 0.1, woodDark, Math.cos(a) * 0.82, 0.34, -Math.sin(a) * 0.82, -a)
+        .name = `park-pavillon-${def.id}-bankstrebe${i}`;
+    }
+  }
+  /* ---------- Gedenkstein "BRAMSCHE-HESEPE" (207, 122) ---------- */
+  {
+    const def = L.memorial;
+    const g = subGroup(root, 'park-gedenkstein', 'memorial', def, 0, 0, 0);
+    part(g, 3.0, 0.14, 2.2, pflasterMat, 0, 0.07, 0).name = `park-gedenkstein-${def.id}-platte`;
+    part(g, 2.0, 0.42, 1.3, HM.concrete, 0, 0.35, 0).name = `park-gedenkstein-${def.id}-sockel`;
+    part(g, 2.15, 0.1, 1.45, HM.concreteDark, 0, 0.61, 0).name = `park-gedenkstein-${def.id}-kranz`;
+    const stoneY = 0.66 + C.memorial.stoneH / 2;
+    part(g, 1.15, C.memorial.stoneH, 0.38, sandstoneMat, 0, stoneY, 0)
+      .name = `park-gedenkstein-${def.id}-stein`;
+    part(g, 1.35, 0.14, 0.55, sandstoneMat, 0, stoneY + C.memorial.stoneH / 2 + 0.07, 0)
+      .name = `park-gedenkstein-${def.id}-kappe`;
+    for (const sx of [-1.08, 1.08]) {
+      part(g, 0.36, 0.3, 0.3, sandstoneMat, sx, 0.29, 0.72).name = `park-gedenkstein-${def.id}-nebenstein`;
+    }
+    const plaque = canvasPanel(0.95, 0.62, 512, 340, C.colors.memorialStone, (ctx, Wp, Hp) => {
+      ctx.fillStyle = '#cbb59a';
+      ctx.fillRect(0, 0, Wp, Hp);
+      ctx.strokeStyle = '#6e5a3a';
+      ctx.lineWidth = 10;
+      ctx.strokeRect(14, 14, Wp - 28, Hp - 28);
+      ctx.fillStyle = '#2b2f2c';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.font = '900 84px "Red Hat Display", Arial, sans-serif';
+      ctx.fillText('BRAMSCHE-', Wp / 2, 118);
+      ctx.fillText('HESEPE', Wp / 2, 212);
+      ctx.fillStyle = '#c9a227';
+      ctx.fillRect(96, 262, Wp - 192, 8);
+      ctx.fillStyle = '#6e5a3a';
+      ctx.font = '700 34px "Red Hat Text", Arial, sans-serif';
+      ctx.fillText('Stadt Bramsche', Wp / 2, 302);
+    });
+    plaque.name = `park-gedenkstein-${def.id}-tafel`;
+    plaque.position.set(0, stoneY + 0.05, 0.2);
+    plaque.userData = { isParkKioskP24Part: true, kind: 'memorialPlaque', id: def.id, text: C.memorial.plaqueText };
+    g.add(plaque);
+    g.userData.plaqueText = C.memorial.plaqueText;
+    g.userData.stoneTopY = g.userData.groundY + stoneY + C.memorial.stoneH / 2;
+  }
+  /* ---------- 2 Zierstraeucher am Gedenkstein-Platz ---------- */
+  for (const def of L.shrubs) {
+    const g = subGroup(root, `park-zierstrauch-${def.id}`, 'shrub', def, 0, 0, 0);
+    cyl(g, 0.055, 0.075, 0.36, HM.trunk, 0, 0.18, 0, 8).name = `park-zierstrauch-${def.id}-stamm`;
+    [[0, 0.82, 0, 0.58], [-0.34, 0.66, 0.12, 0.44], [0.36, 0.7, -0.1, 0.48]].forEach(([cx, cy, cz, r], i) => {
+      const crown = new THREE.Mesh(new THREE.IcosahedronGeometry(r, 1), shrubMats[(i + (def.id === 'sued' ? 1 : 0)) % shrubMats.length]);
+      crown.name = `park-zierstrauch-${def.id}-krone${i}`;
+      crown.position.set(cx, cy, cz);
+      crown.scale.set(1, 0.82, 1);
+      crown.castShadow = true;
+      crown.receiveShadow = true;
+      g.add(crown);
+    });
+  }
+  /* ---------- 4 Litfasssaeulen an den Ortskern-Ecken ---------- */
+  const posterPalette = ['#d94f30', '#f2b705', '#2e7ab8', '#3f9e5f'];
+  const posterWords = ['DORFFEST', 'FEUERWEHR', 'SPORTCLUB', 'KIRCHE'];
+  const makePosterMat = (colIdx, posterIdx) => {
+    const bg = posterPalette[(colIdx + posterIdx) % posterPalette.length];
+    let map = null;
+    if (typeof document !== 'undefined' && document.createElement) {
+      const c = document.createElement('canvas');
+      c.width = 256;
+      c.height = 384;
+      const g2 = c.getContext('2d');
+      g2.fillStyle = bg;
+      g2.fillRect(0, 0, 256, 384);
+      g2.fillStyle = '#f4f1e6';
+      g2.fillRect(0, 0, 256, 92);
+      g2.fillStyle = '#2b2f2c';
+      g2.textAlign = 'center';
+      g2.textBaseline = 'middle';
+      g2.font = '900 44px "Red Hat Display", Arial, sans-serif';
+      g2.fillText('HESEPE', 128, 48);
+      g2.fillStyle = '#ffffff';
+      g2.font = '900 40px "Red Hat Display", Arial, sans-serif';
+      g2.fillText(posterWords[(colIdx + posterIdx) % posterWords.length], 128, 150);
+      g2.fillStyle = 'rgba(43,47,44,0.55)';
+      for (let li = 0; li < 4; li++) g2.fillRect(28, 205 + li * 34, 200 - (li % 3) * 42, 11);
+      g2.fillStyle = '#f4f1e6';
+      g2.font = '800 27px "Red Hat Display", Arial, sans-serif';
+      g2.fillText('DORF-INFO', 128, 352);
+      map = new THREE.CanvasTexture(c);
+      map.colorSpace = THREE.SRGBColorSpace;
+      map.anisotropy = 4;
+    }
+    if (map) return new THREE.MeshBasicMaterial({ map, side: THREE.DoubleSide });
+    return new THREE.MeshBasicMaterial({ color: new THREE.Color(bg), side: THREE.DoubleSide });
+  };
+  L.litfass.forEach((def, colIdx) => {
+    const g = subGroup(root, `litfass-${def.id}`, 'litfass', def, 0, 0, 0);
+    const K = C.litfass;
+    const baseMat = stdMat(C.colors.litfassBase, 0.6, 0.2);
+    const capMat = stdMat(C.colors.litfassCap, 0.55, 0.25);
+    const columnMat = stdMat(C.colors.litfassColumn, 0.85, 0);
+    cyl(g, K.footR, K.footR + 0.06, 0.18, baseMat, 0, 0.09, 0, 20).name = `litfass-${def.id}-fuss`;
+    cyl(g, 0.78, 0.85, 0.5, baseMat, 0, 0.43, 0, 20).name = `litfass-${def.id}-sockel`;
+    cyl(g, K.columnR, K.columnR + 0.02, K.columnH, columnMat, 0, K.columnBottomY + K.columnH / 2, 0, 24)
+      .name = `litfass-${def.id}-saeule`;
+    for (let i = 0; i < 3; i++) {
+      const theta = (i * (Math.PI * 2)) / 3 + 0.5;
+      const poster = new THREE.Mesh(
+        new THREE.CylinderGeometry(K.columnR + 0.02, K.columnR + 0.02, K.posterH, 12, 1, true, theta - 0.52, 1.04),
+        makePosterMat(colIdx, i)
+      );
+      poster.name = `litfass-${def.id}-plakat${i}`;
+      poster.position.set(0, K.posterY, 0);
+      poster.userData = { isLitfassPoster: true, kind: 'poster', id: def.id, index: i };
+      g.add(poster);
+    }
+    const crown = new THREE.Mesh(new THREE.TorusGeometry(K.columnR + 0.03, 0.07, 10, 24), capMat);
+    crown.name = `litfass-${def.id}-kranz`;
+    crown.position.set(0, K.columnBottomY + K.columnH + 0.02, 0);
+    crown.rotation.x = Math.PI / 2;
+    crown.castShadow = true;
+    g.add(crown);
+    cyl(g, 0.14, 0.88, 0.6, capMat, 0, K.capCenterY, 0, 20).name = `litfass-${def.id}-kappe`;
+    const finial = new THREE.Mesh(new THREE.SphereGeometry(0.14, 12, 10), goldMat);
+    finial.name = `litfass-${def.id}-knauf`;
+    finial.position.set(0, K.capCenterY + 0.38, 0);
+    finial.castShadow = true;
+    g.add(finial);
+    g.userData.posterY = g.userData.groundY + K.posterY;
+    g.userData.capY = g.userData.groundY + K.capCenterY;
+    g.userData.totalH = K.totalH;
+  });
+  root.userData.playgroundCount = 1;
+  root.userData.playgroundElementCount = Object.keys(L.playground.elements).length;
+  root.userData.pavilionCount = 1;
+  root.userData.memorialCount = 1;
+  root.userData.shrubCount = L.shrubs.length;
+  root.userData.litfassCount = L.litfass.length;
+  root.userData.parkKioskChildCount = root.children.length;
+  return root;
+}
 
 /* LAB-Haupthalle (Masse aus main.js buildWorld): Boden 28,4 x 16,4 m
+
+
    bei (0, 0), FLOOR_Y 0,12, Fliesenebene 0,172; Innenwaende x +-13,975
    und z -7,975 (Wandstaerke 0,35 bei x +-14,15 / z -8,15). Spieler-Spawn
    (0, 5,4) und die acht Stationen bleiben vollstaendig frei. */
@@ -3065,6 +5473,347 @@ export function crossingLampColorsAt(trainZ, mode, elapsed) {
     active, phase,
     lampA: active ? (phase === 0 ? CROSSING_LAMP_ON : CROSSING_LAMP_OFF) : CROSSING_LAMP_OFF,
     lampB: active ? (phase === 1 ? CROSSING_LAMP_ON : CROSSING_LAMP_OFF) : CROSSING_LAMP_OFF
+  };
+}
+
+/* ---- Animierte Bahnuebergang-Schranken & Kirchturm-Uhr ----
+   2 rot-weiss gestreifte Schrankenbaeume am bestehenden Blinkuebergang
+   Bahnhofstrasse x RB18-Gleis (360, 32), ergaenzend zu den bestehenden
+   Andreaskreuzen/Wechselblinkern (die bleiben unveraendert): ein Baum
+   auf der Suedseite westlich der Gleise, einer auf der Nordseite
+   oestlich der Gleise, beide abseits der Fahrbahnmitte am Fahrbahnrand
+   verankert. Zielwinkel aus der echten Distanz zum RB18-Zug entlang
+   des Gleises (x = railX = 360 in beiden Faellen, Distanz daher
+   |trainZ - roadZ|): <= 95 m -> 0 rad (waagerecht, geschlossen),
+   > 95 m -> 80 Grad (hochgeklappt, offen). Nicht-finite trainZ-Werte
+   gelten wie bei crossingActiveAt als "nicht aktiv" (offen).
+   St.-Martin-Kirchturm (250, 58; Turmmitte z -14,5, Turm 4,6 x 4,6 m,
+   bestehendes rundes West-Zifferblatt bei y = 21): helles
+   quadratisches Zifferblatt mit dunklem Rahmen auf West- und
+   Ostseite, nachts (ab 19:00 / vor 06:00, ruralLightOnAt) warm
+   beleuchtet nur ueber emissiveIntensity. Stunden- und
+   Minutenzeiger folgen exakt der Spieluhrzeit hour (0..24):
+   minAngle = -(hour % 1) * 2*PI,
+   hourAngle = -((hour % 12) / 12) * 2*PI.
+   Alle Gruppen tragen userData.isDynamicEffect = true (statisches
+   Welt-Mesh-Budget unveraendert), 0 neue PointLights. */
+export const CROSSING_BARRIER_CFG = {
+  closeDistM: 95,
+  openAngleRad: 80 * Math.PI / 180,
+  openAngleDeg: 80,
+  closedAngleRad: 0,
+  lowerRateRadPerSec: 0.55,
+  raiseRateRadPerSec: 0.45,
+  pivotHeightM: 1.15,
+  armLengthM: 4.8,
+  armSegments: 6,
+  stripeRed: 0xd92323,
+  stripeWhite: 0xf5f2e8,
+  postColor: 0x8a8d90,
+  housingColor: 0x35383b,
+  counterColor: 0x4a4d50,
+  tipLightColor: 0xff2a1a,
+  tipLightOpenIntensity: 0.3,
+  tipLightClosedIntensity: 2.4,
+  /* Sued: Posten westlich der Gleise am Suedrand (z = 38,2, Fahrbahn
+     28..36), Arm zeigt nach Norden (-Z) ueber die Suedspur; Drehung
+     um +X hebt die Armspitze. Nord: Posten oestlich der Gleise am
+     Nordrand (z = 25,8), Arm zeigt nach Sueden (+Z); Drehung um -X
+     hebt die Armspitze. */
+  barriers: [
+    { id: 'sued', label: 'Suedseite', x: CROSSING_CFG.x - 11.5, z: CROSSING_CFG.roadZ + 6.2, armDirZ: -1, rotationSign: 1 },
+    { id: 'nord', label: 'Nordseite', x: CROSSING_CFG.x + 11.5, z: CROSSING_CFG.roadZ - 6.2, armDirZ: 1, rotationSign: -1 }
+  ]
+};
+export const CHURCH_CLOCK_CFG = {
+  towerX: HESEPE_WORLD.churchX,
+  towerZ: HESEPE_WORLD.churchZ,
+  towerCenterOffsetZ: -14.5,
+  towerHalfM: 2.3,
+  dialCenterY: 21,
+  dialSizeM: 3.0,
+  frameSizeM: 3.45,
+  frameColor: 0x35302a,
+  dialColor: 0xf7ecd2,
+  dialEmissive: 0xffc978,
+  handColor: 0x26221c,
+  capColor: 0x35302a,
+  dayEmissiveIntensity: 0.18,
+  nightEmissiveIntensity: 1.6,
+  hourHandLengthM: 0.95,
+  minuteHandLengthM: 1.35,
+  hourHandWidthM: 0.16,
+  minuteHandWidthM: 0.11,
+  markerRadiusM: 1.28,
+  /* Westseite wie das bestehende Zifferblatt (ry -PI/2), Ostseite
+     gespiegelt (ry +PI/2); Zeiger drehen in beiden Faellen lokal um
+     die Z-Achse und laufen vom jeweiligen Betrachter aus im
+     Uhrzeigersinn. */
+  faces: [
+    { id: 'west', ry: -Math.PI / 2 },
+    { id: 'ost', ry: Math.PI / 2 }
+  ]
+};
+function barrierTrainZValue(trainZ) {
+  const raw = (trainZ && typeof trainZ === 'object')
+    ? (trainZ.z !== undefined ? trainZ.z : trainZ.trainZ)
+    : trainZ;
+  if (raw === null || raw === undefined || raw === '') return NaN;
+  const z = Number(raw);
+  return Number.isFinite(z) ? z : NaN;
+}
+export function crossingBarrierDistanceM(trainZ, crossingZ = CROSSING_CFG.roadZ) {
+  const z = barrierTrainZValue(trainZ);
+  if (!Number.isFinite(z)) return Infinity;
+  const cz = Number(crossingZ);
+  const refZ = Number.isFinite(cz) ? cz : CROSSING_CFG.roadZ;
+  return Math.abs(z - refZ);
+}
+export function crossingBarrierTargetAngle(trainZ, crossingZ = CROSSING_CFG.roadZ) {
+  const dist = crossingBarrierDistanceM(trainZ, crossingZ);
+  return dist <= CROSSING_BARRIER_CFG.closeDistM
+    ? CROSSING_BARRIER_CFG.closedAngleRad
+    : CROSSING_BARRIER_CFG.openAngleRad;
+}
+export function stepCrossingBarrierAngle(currentAngle, targetAngle, dt) {
+  const open = CROSSING_BARRIER_CFG.openAngleRad;
+  const closed = CROSSING_BARRIER_CFG.closedAngleRad;
+  const clampAngle = (v, fallback) => {
+    const n = Number(v);
+    return Number.isFinite(n) ? Math.max(closed, Math.min(open, n)) : fallback;
+  };
+  const cur = clampAngle(currentAngle, open);
+  const tgt = clampAngle(targetAngle, open);
+  const d = Number(dt);
+  const stepDt = Number.isFinite(d) ? Math.max(0, d) : 0;
+  if (stepDt <= 0 || cur === tgt) return cur;
+  const rate = tgt < cur ? CROSSING_BARRIER_CFG.lowerRateRadPerSec : CROSSING_BARRIER_CFG.raiseRateRadPerSec;
+  const maxMove = rate * stepDt;
+  const next = tgt < cur ? Math.max(tgt, cur - maxMove) : Math.min(tgt, cur + maxMove);
+  return Math.max(closed, Math.min(open, next));
+}
+export function clockHandAnglesForHour(hour) {
+  const hRaw = Number(hour);
+  const h = Number.isFinite(hRaw) ? ((hRaw % 24) + 24) % 24 : 0;
+  const minuteAngle = -(h % 1) * 2 * Math.PI;
+  const hourAngle = -((h % 12) / 12) * 2 * Math.PI;
+  return {
+    hour: h,
+    hourAngle,
+    minuteAngle,
+    minAngle: minuteAngle,
+    hourHandAngle: hourAngle,
+    minuteHandAngle: minuteAngle
+  };
+}
+export function clockDialEmissiveAt(hour) {
+  return ruralLightOnAt(hour) ? CHURCH_CLOCK_CFG.nightEmissiveIntensity : CHURCH_CLOCK_CFG.dayEmissiveIntensity;
+}
+
+/* Baut Schrankenbaeume und Kirchturm-Uhren als EINEN dynamischen
+   Baum `hesepe-crossing-barriers-clock` (isDynamicEffect auf jeder
+   Gruppe und jedem Mesh, 0 neue PointLights). Rueckgabe ist ein
+   Handle { group, barriers, clocks, barrierAngle }; die Eintraege
+   haengen zusaetzlich in group.userData.crossingBarriers /
+   .churchClocks. Jeder Schrankenbaum traegt einen Drehpunkt
+   (pivot) auf 1,15 m Hoehe mit 6 rot-weissen Armsegmenten,
+   Gegengewicht und roter Armspitzen-Leuchte (nur emissive). Jede
+   Uhrseite traegt Rahmen, Zifferblatt, 12 Stundenmarken und
+   drehbare Zeiger-Pivots (hourPivot/minutePivot, lokal um Z). */
+export function createCrossingBarriersAndClock(heightAt = groundHeightAt) {
+  const hAt = typeof heightAt === 'function' ? heightAt : groundHeightAt;
+  const B = CROSSING_BARRIER_CFG;
+  const C = CHURCH_CLOCK_CFG;
+  const root = new THREE.Group();
+  root.name = 'hesepe-crossing-barriers-clock';
+  root.userData.isDynamicEffect = true;
+  const postMat = stdMat(B.postColor, 0.55, 0.4);
+  const housingMat = stdMat(B.housingColor, 0.6, 0.3);
+  const counterMat = stdMat(B.counterColor, 0.65, 0.3);
+  const redMat = stdMat(B.stripeRed, 0.55, 0.05);
+  const whiteMat = stdMat(B.stripeWhite, 0.55, 0.05);
+  const barriers = [];
+  for (const def of B.barriers) {
+    const gyRaw = Number(hAt(def.x, def.z));
+    const groundY = Number.isFinite(gyRaw) ? gyRaw : 0;
+    const base = new THREE.Group();
+    base.name = 'hesepe-crossing-barrier-' + def.id;
+    base.position.set(def.x, groundY, def.z);
+    base.userData = {
+      isDynamicEffect: true, isCrossingBarrier: true, barrierId: def.id,
+      label: def.label, x: def.x, z: def.z, groundY,
+      armDirZ: def.armDirZ, rotationSign: def.rotationSign
+    };
+    root.add(base);
+    boxMesh(base, 0.72, 0.3, 0.72, HM.concreteDark, 0, 0.15, 0);
+    boxMesh(base, 0.36, B.pivotHeightM - 0.3, 0.36, postMat, 0, 0.3 + (B.pivotHeightM - 0.3) / 2, 0);
+    boxMesh(base, 0.58, 0.52, 0.58, housingMat, 0, B.pivotHeightM, 0);
+    const pivot = new THREE.Group();
+    pivot.name = 'hesepe-crossing-barrier-' + def.id + '-pivot';
+    pivot.position.set(0, B.pivotHeightM, 0);
+    pivot.rotation.x = def.rotationSign * B.openAngleRad;
+    pivot.userData = {
+      isDynamicEffect: true, isCrossingBarrierPivot: true, barrierId: def.id,
+      armDirZ: def.armDirZ, rotationSign: def.rotationSign,
+      angleRad: B.openAngleRad
+    };
+    base.add(pivot);
+    const segLen = B.armLengthM / B.armSegments;
+    for (let i = 0; i < B.armSegments; i++) {
+      const seg = boxMesh(
+        pivot, 0.16, 0.3, segLen, i % 2 === 0 ? redMat : whiteMat,
+        0, 0, def.armDirZ * segLen * (i + 0.5)
+      );
+      seg.name = 'hesepe-crossing-barrier-' + def.id + '-arm-' + i;
+    }
+    boxMesh(pivot, 0.3, 0.42, 0.7, counterMat, 0, -0.08, -def.armDirZ * 0.55);
+    const tipMat = new THREE.MeshStandardMaterial({
+      color: B.tipLightColor, roughness: 0.4, metalness: 0,
+      emissive: B.tipLightColor, emissiveIntensity: B.tipLightOpenIntensity
+    });
+    const tip = new THREE.Mesh(new THREE.SphereGeometry(0.12, 10, 8), tipMat);
+    tip.name = 'hesepe-crossing-barrier-' + def.id + '-tip-light';
+    tip.position.set(0, 0.22, def.armDirZ * (B.armLengthM + 0.04));
+    pivot.add(tip);
+    barriers.push({
+      id: def.id, label: def.label, x: def.x, z: def.z, groundY,
+      armDirZ: def.armDirZ, rotationSign: def.rotationSign,
+      base, pivot, tipMat
+    });
+  }
+  const clocks = [];
+  const towerCenterZ = C.towerZ + C.towerCenterOffsetZ;
+  for (const face of C.faces) {
+    const faceSign = face.id === 'west' ? -1 : 1;
+    const faceX = C.towerX + faceSign * C.towerHalfM;
+    const frameMat = stdMat(C.frameColor, 0.7, 0.1);
+    const dialMat = new THREE.MeshStandardMaterial({
+      color: C.dialColor, roughness: 0.85, metalness: 0,
+      emissive: C.dialEmissive, emissiveIntensity: C.dayEmissiveIntensity
+    });
+    const handMat = stdMat(C.handColor, 0.55, 0.2);
+    const faceGroup = new THREE.Group();
+    faceGroup.name = 'hesepe-church-clock-' + face.id;
+    faceGroup.position.set(faceX, C.dialCenterY, towerCenterZ);
+    faceGroup.rotation.y = face.ry;
+    faceGroup.userData = {
+      isDynamicEffect: true, isChurchClock: true, clockId: face.id,
+      face: face.id, x: faceX, y: C.dialCenterY, z: towerCenterZ,
+      towerX: C.towerX, towerCenterZ
+    };
+    root.add(faceGroup);
+    boxMesh(faceGroup, C.frameSizeM, C.frameSizeM, 0.14, frameMat, 0, 0, 0.07);
+    const dial = boxMesh(faceGroup, C.dialSizeM, C.dialSizeM, 0.06, dialMat, 0, 0, 0.17);
+    dial.name = 'hesepe-church-clock-' + face.id + '-dial';
+    const markerMat = stdMat(C.handColor, 0.6, 0.1);
+    for (let i = 0; i < 12; i++) {
+      const a = i * Math.PI / 6;
+      const marker = boxMesh(
+        faceGroup, 0.07, i % 3 === 0 ? 0.3 : 0.2, 0.03, markerMat,
+        Math.sin(a) * C.markerRadiusM, Math.cos(a) * C.markerRadiusM, 0.215
+      );
+      marker.rotation.z = -a;
+      marker.name = 'hesepe-church-clock-' + face.id + '-marker-' + i;
+    }
+    const mkHand = (kind, len, w, z) => {
+      const hp = new THREE.Group();
+      hp.name = 'hesepe-church-clock-' + face.id + '-' + kind + '-pivot';
+      hp.position.set(0, 0, z);
+      hp.userData = {
+        isDynamicEffect: true, isClockHand: true, clockId: face.id,
+        hand: kind, handLengthM: len
+      };
+      const hand = boxMesh(hp, w, len, 0.04, handMat, 0, len / 2 - 0.14, 0);
+      hand.name = 'hesepe-church-clock-' + face.id + '-' + kind;
+      faceGroup.add(hp);
+      return hp;
+    };
+    const hourPivot = mkHand('hour', C.hourHandLengthM, C.hourHandWidthM, 0.24);
+    const minutePivot = mkHand('minute', C.minuteHandLengthM, C.minuteHandWidthM, 0.28);
+    const cap = new THREE.Mesh(new THREE.SphereGeometry(0.11, 10, 8), stdMat(C.capColor, 0.5, 0.3));
+    cap.name = 'hesepe-church-clock-' + face.id + '-cap';
+    cap.position.set(0, 0, 0.3);
+    faceGroup.add(cap);
+    clocks.push({ id: face.id, faceGroup, hourPivot, minutePivot, dialMat, x: faceX, z: towerCenterZ });
+  }
+  root.traverse((o) => { o.userData.isDynamicEffect = true; });
+  root.userData.crossingBarriers = barriers;
+  root.userData.churchClocks = clocks;
+  root.userData.barrierCount = barriers.length;
+  root.userData.clockCount = clocks.length;
+  root.userData.barrierAngleRad = B.openAngleRad;
+  const fx = {
+    group: root,
+    barriers,
+    clocks,
+    barrierAngle: B.openAngleRad,
+    clockAngles: clockHandAnglesForHour(12)
+  };
+  return fx;
+}
+
+/* Tick fuer Schrankenbaeume und Kirchturm-Uhr: env = { trainZ, hour }
+   (trainZ darf auch als Zahl oder { z }-Objekt kommen; hour ist die
+   Spieluhrzeit 0..24, NaN-sicher). Der Schrankenwinkel laeuft mit
+   stepCrossingBarrierAngle sanft auf das Distanzziel (<= 95 m zu,
+   sonst offen), beide Pivots bekommen rotation.x = Vorzeichen *
+   Winkel, die Armspitzen-Leuchten sind bei nicht ganz offenem Arm
+   hell. Beide Uhrzeiger folgen clockHandAnglesForHour(hour) lokal
+   um die Z-Achse, das Zifferblatt-Emissive folgt
+   clockDialEmissiveAt(hour). fx darf das Handle aus
+   createCrossingBarriersAndClock oder die Gruppe selbst sein.
+   Rueckgabe: Snapshot { barrierAngle, targetAngle, distanceM,
+   clockAngles, dialEmissiveIntensity }. */
+export function updateCrossingBarriersAndClock(fx, dt, env = {}) {
+  const e = (env && typeof env === 'object') ? env : {};
+  const trainRaw = typeof env === 'number' ? env
+    : (e.trainZ !== undefined ? e.trainZ : (e.train && e.train.z !== undefined ? e.train.z : e.trainZ));
+  const dist = crossingBarrierDistanceM(trainRaw);
+  const target = crossingBarrierTargetAngle(trainRaw);
+  const group = fx && fx.group ? fx.group : fx;
+  const barriers = (fx && Array.isArray(fx.barriers) && fx.barriers.length > 0)
+    ? fx.barriers
+    : ((group && group.userData && group.userData.crossingBarriers) || []);
+  const clocks = (fx && Array.isArray(fx.clocks) && fx.clocks.length > 0)
+    ? fx.clocks
+    : ((group && group.userData && group.userData.churchClocks) || []);
+  const curRaw = Number(fx && fx.barrierAngle !== undefined ? fx.barrierAngle
+    : (group && group.userData ? group.userData.barrierAngleRad : undefined));
+  const current = Number.isFinite(curRaw) ? curRaw : CROSSING_BARRIER_CFG.openAngleRad;
+  const next = stepCrossingBarrierAngle(current, target, dt);
+  const tipOn = next < CROSSING_BARRIER_CFG.openAngleRad - 1e-9;
+  for (const b of barriers) {
+    if (!b || !b.pivot) continue;
+    const sign = Number.isFinite(Number(b.rotationSign)) ? Number(b.rotationSign) : 1;
+    b.pivot.rotation.x = sign * next;
+    if (b.pivot.userData) b.pivot.userData.angleRad = next;
+    if (b.tipMat) {
+      b.tipMat.emissiveIntensity = tipOn
+        ? CROSSING_BARRIER_CFG.tipLightClosedIntensity
+        : CROSSING_BARRIER_CFG.tipLightOpenIntensity;
+    }
+  }
+  const angles = clockHandAnglesForHour(e.hour);
+  const dialIntensity = clockDialEmissiveAt(e.hour);
+  for (const c of clocks) {
+    if (!c) continue;
+    if (c.hourPivot) c.hourPivot.rotation.z = angles.hourAngle;
+    if (c.minutePivot) c.minutePivot.rotation.z = angles.minuteAngle;
+    if (c.dialMat) c.dialMat.emissiveIntensity = dialIntensity;
+  }
+  if (fx && typeof fx === 'object') {
+    fx.barrierAngle = next;
+    fx.clockAngles = angles;
+  }
+  if (group && group.userData) group.userData.barrierAngleRad = next;
+  return {
+    barrierAngle: next,
+    targetAngle: target,
+    distanceM: dist,
+    clockAngles: angles,
+    hourHandAngle: angles.hourAngle,
+    minuteHandAngle: angles.minuteAngle,
+    dialEmissiveIntensity: dialIntensity
   };
 }
 
@@ -4194,6 +6943,523 @@ export const CAMPUS_BARRACKS = [
   { x: -40, z: -110, ry: 0.5, len: 21 }, { x: -118, z: -98, ry: 0.47, len: 21 }
 ];
 
+/* ---- Grafik-Detail Pfeiler 23 (Web): Hesepe Dorf-Bolzplatz und
+   Freiwillige Feuerwehr Hesepe als EINE Gruppe
+   `hesepe-sport-feuerwehr-p23` (userData.isDynamicEffect = true,
+   0 neue PointLights, statisches Welt-Budget unveraendert).
+   Bolzplatz auf freier Dorf-Wiese zwischen Hauptstrasse (z = 32),
+   B218 (z = 140) und B68 (x = 180): Mitte (128, 92), die komplette
+   Flaeche inkl. Flutlichtmasten bleibt >= 20 m abseits jeder
+   Fahrbahnkante, frei von Haeusern, Baeumen und Feldern.
+   Feuerwehr auf freier Parzelle suedlich von Im Rehhagen und
+   noerdlich der B218: Mitte (-168, 85), >= 35 m abseits der
+   B218-Kante, ebenso frei von Haeusern, Baeumen und Feldern.
+   Flutlichter folgen der Stunde (tags 0,2, ab 19:00 / vor 06:00
+   warmweiss 2,4 ueber reines emissive), das blaue Einsatzlicht
+   pulsiert sanft ueber elapsed - beides ohne PointLights. ---- */
+export const SPORT_FEUERWEHR_P23_CFG = {
+  pitch: {
+    cx: 128, cz: 92, w: 40, d: 24, turfW: 44, turfD: 28,
+    lineW: 0.18, lineLift: 0.055, turfTopY: 0.04,
+    centreCircleR: 4.5, centreSpotR: 0.35,
+    penaltyW: 14, penaltyD: 7,
+    goalW: 6, goalH: 2.4, goalDepth: 1.6, goalPostR: 0.06
+  },
+  floodlight: {
+    count: 4, height: 9, poleR: 0.14, headW: 1.9, headH: 0.7,
+    lampsPerHead: 3, lampW: 0.42, lampH: 0.3,
+    dayIntensity: 0.2, nightIntensity: 2.4,
+    lampColor: 0xfff2cf, frameColor: 0x2e3236, poleColor: 0x3a4046
+  },
+  bench: { count: 2, seatW: 3.6, seatY: 0.45 },
+  cornerFlag: { count: 4, height: 1.6, flagW: 0.5, flagH: 0.32, flagColor: 0xd92b1f },
+  fire: {
+    x: -168, z: 85, ry: 0,
+    hallW: 16, hallD: 10, hallH: 5, doorW: 3.4, doorH: 3.2, doorColor: 0xc42420,
+    towerW: 3.6, towerD: 3.6, towerH: 10, towerX: 9.8,
+    forecourtW: 20, forecourtD: 9,
+    hydrantX: 7, hydrantZ: 11, hydrantColor: 0xc42420,
+    signText: 'FEUERWEHR HESEPE'
+  },
+  beacon: {
+    color: 0x2b6bff, pulseBase: 1.6, pulseAmp: 1.2, pulseSpeed: 2.6,
+    minIntensity: 0.4, maxIntensity: 2.8
+  },
+  minRoadClearM: 8
+};
+export const SPORT_FEUERWEHR_P23_LAYOUT = {
+  pitch: {
+    id: 'hesepe-bolzplatz', label: 'Hesepe Dorf-Bolzplatz',
+    x: 128, z: 92, ry: 0, w: 40, d: 24,
+    footprint: { hw: 24, hd: 17 }
+  },
+  goals: [
+    { id: 'west', label: 'Fussballtor West', x: 108, z: 92, ry: Math.PI / 2 },
+    { id: 'east', label: 'Fussballtor Ost', x: 148, z: 92, ry: -Math.PI / 2 }
+  ],
+  floodlights: [
+    { id: 'nw', label: 'Flutlicht Nordwest', x: 104, z: 76 },
+    { id: 'ne', label: 'Flutlicht Nordost', x: 152, z: 76 },
+    { id: 'sw', label: 'Flutlicht Suedwest', x: 104, z: 108 },
+    { id: 'se', label: 'Flutlicht Suedost', x: 152, z: 108 }
+  ],
+  benches: [
+    { id: 'south-west', label: 'Zuschauerbank Suedwest', x: 119, z: 108, ry: Math.PI, footprintR: 1.9 },
+    { id: 'south-east', label: 'Zuschauerbank Suedost', x: 137, z: 108, ry: Math.PI, footprintR: 1.9 }
+  ],
+  cornerFlags: [
+    { id: 'nw', label: 'Eckfahne Nordwest', x: 108, z: 80 },
+    { id: 'ne', label: 'Eckfahne Nordost', x: 148, z: 80 },
+    { id: 'sw', label: 'Eckfahne Suedwest', x: 108, z: 104 },
+    { id: 'se', label: 'Eckfahne Suedost', x: 148, z: 104 }
+  ],
+  fireStation: {
+    id: 'hesepe-feuerwehr', label: 'Freiwillige Feuerwehr Hesepe',
+    x: -168, z: 85, ry: 0,
+    hallW: 16, hallD: 10, hallH: 5,
+    footprint: { hw: 13, hd: 13 },
+    obstacleR: 9
+  },
+  fireDoors: [
+    { id: 'west', label: 'Feuerwehr-Rolltor West', x: -171.8, z: 90.08 },
+    { id: 'east', label: 'Feuerwehr-Rolltor Ost', x: -164.2, z: 90.08 }
+  ],
+  hydrant: { id: 'vorplatz', label: 'Hydrant Feuerwehr-Vorplatz', x: -161, z: 96, footprintR: 0.55 }
+};
+export function sportFloodlightIntensityAt(hour) {
+  return ruralLightOnAt(hour)
+    ? SPORT_FEUERWEHR_P23_CFG.floodlight.nightIntensity
+    : SPORT_FEUERWEHR_P23_CFG.floodlight.dayIntensity;
+}
+export function fireBeaconIntensityAt(elapsed) {
+  const B = SPORT_FEUERWEHR_P23_CFG.beacon;
+  const t = Number(elapsed);
+  const s = Number.isFinite(t) ? Math.sin(t * B.pulseSpeed) : 0;
+  return B.pulseBase + B.pulseAmp * s;
+}
+/* Bolzplatz (128, 92) und Feuerwehrhaus (-168, 85) als EINE Gruppe:
+   jedes Teil steht exakt auf heightAt (Standard: groundHeightAt),
+   die Untergruppen tragen kind/id/x/z/groundY in ihren userData.
+   Flutlichtlampen (isFloodlightLamp) und Blaulicht (isFireBeacon)
+   werden von updateSportFeuerwehrP23 ueber emissive gesteuert. */
+export function createSportFeuerwehrP23(heightAt = groundHeightAt) {
+  const hAt = typeof heightAt === 'function' ? heightAt : groundHeightAt;
+  const C = SPORT_FEUERWEHR_P23_CFG;
+  const L = SPORT_FEUERWEHR_P23_LAYOUT;
+  const root = new THREE.Group();
+  root.name = 'hesepe-sport-feuerwehr-p23';
+  root.userData.isDynamicEffect = true;
+  const steel = stdMat(0x3a4046, 0.45, 0.6);
+  const darkSteel = stdMat(C.floodlight.frameColor, 0.5, 0.5);
+  const whiteMat = stdMat(0xf5f2e6, 0.6, 0);
+  const turfMat = stdMat(0x4d7a38, 0.95, 0);
+  const woodMat = stdMat(0x8a6a3d, 0.85, 0);
+  const netMat = new THREE.MeshStandardMaterial({
+    color: 0xe8e8e8, roughness: 0.9, metalness: 0,
+    transparent: true, opacity: 0.32, side: THREE.DoubleSide, depthWrite: false
+  });
+  const part = (parent, w, h, d, mat, x, y, z, ry = 0) => {
+    const m = boxMesh(parent, w, h, d, mat, x, y, z, ry);
+    m.castShadow = true;
+    return m;
+  };
+  const cyl = (parent, rTop, rBot, h, mat, x, y, z, seg = 12) => {
+    const m = new THREE.Mesh(new THREE.CylinderGeometry(rTop, rBot, h, seg), mat);
+    m.position.set(x, y, z);
+    m.castShadow = true;
+    parent.add(m);
+    return m;
+  };
+  /* ----- Hesepe Dorf-Bolzplatz: Rasen, Linien, Mittelkreis ----- */
+  const P = C.pitch;
+  const pitchGy = hAt(L.pitch.x, L.pitch.z);
+  const pitch = new THREE.Group();
+  pitch.name = 'sportplatz-hesepe-bolzplatz';
+  pitch.position.set(L.pitch.x, pitchGy, L.pitch.z);
+  pitch.rotation.y = L.pitch.ry || 0;
+  pitch.userData = {
+    isSportFeuerwehrP23: true, kind: 'sportplatz', id: L.pitch.id,
+    label: L.pitch.label, x: L.pitch.x, z: L.pitch.z, ry: L.pitch.ry || 0,
+    groundY: pitchGy, w: P.w, d: P.d
+  };
+  root.add(pitch);
+  const turf = part(pitch, P.turfW, P.turfTopY, P.turfD, turfMat, 0, P.turfTopY / 2, 0);
+  turf.name = 'sport-pitch-turf';
+  turf.castShadow = false;
+  const lineY = P.lineLift;
+  const line = (name, w, d, x, z) => {
+    const m = part(pitch, w, 0.03, d, whiteMat, x, lineY, z);
+    m.name = name;
+    m.castShadow = false;
+    return m;
+  };
+  line('sport-line-boundary-north', P.w + P.lineW, P.lineW, 0, -P.d / 2);
+  line('sport-line-boundary-south', P.w + P.lineW, P.lineW, 0, P.d / 2);
+  line('sport-line-boundary-west', P.lineW, P.d, -P.w / 2, 0);
+  line('sport-line-boundary-east', P.lineW, P.d, P.w / 2, 0);
+  line('sport-line-halfway', P.lineW, P.d, 0, 0);
+  const ring = new THREE.Mesh(
+    new THREE.RingGeometry(P.centreCircleR - P.lineW / 2, P.centreCircleR + P.lineW / 2, 40),
+    whiteMat
+  );
+  ring.name = 'sport-line-centrecircle';
+  ring.rotation.x = -Math.PI / 2;
+  ring.position.set(0, lineY, 0);
+  ring.receiveShadow = true;
+  pitch.add(ring);
+  const spot = cyl(pitch, P.centreSpotR, P.centreSpotR, 0.03, whiteMat, 0, lineY, 0, 16);
+  spot.name = 'sport-line-centrespot';
+  spot.castShadow = false;
+  for (const side of [-1, 1]) {
+    const tag = side < 0 ? 'west' : 'east';
+    const gx = side * P.w / 2;
+    const fx = side * (P.w / 2 - P.penaltyD);
+    line(`sport-line-penalty-${tag}-front`, P.lineW, P.penaltyW, fx, 0);
+    line(`sport-line-penalty-${tag}-north`, P.penaltyD, P.lineW, gx - side * P.penaltyD / 2, -P.penaltyW / 2);
+    line(`sport-line-penalty-${tag}-south`, P.penaltyD, P.lineW, gx - side * P.penaltyD / 2, P.penaltyW / 2);
+  }
+  /* ----- 2 Fussballtore: Pfosten, Latte, Netzrahmen und Netz ----- */
+  for (const def of L.goals) {
+    const g = new THREE.Group();
+    g.name = `sport-goal-${def.id}`;
+    g.position.set(def.x - L.pitch.x, 0, def.z - L.pitch.z);
+    g.rotation.y = def.ry;
+    g.userData = {
+      isSportFeuerwehrP23: true, kind: 'goal', id: def.id, label: def.label,
+      x: def.x, z: def.z, ry: def.ry, groundY: pitchGy
+    };
+    pitch.add(g);
+    const postL = cyl(g, P.goalPostR, P.goalPostR, P.goalH, whiteMat, -P.goalW / 2, P.goalH / 2, 0, 10);
+    postL.name = `sport-goal-${def.id}-post-left`;
+    const postR = cyl(g, P.goalPostR, P.goalPostR, P.goalH, whiteMat, P.goalW / 2, P.goalH / 2, 0, 10);
+    postR.name = `sport-goal-${def.id}-post-right`;
+    const bar = cyl(g, P.goalPostR, P.goalPostR, P.goalW + 0.12, whiteMat, 0, P.goalH, 0, 10);
+    bar.rotation.z = Math.PI / 2;
+    bar.name = `sport-goal-${def.id}-crossbar`;
+    for (const sx of [-1, 1]) {
+      const sideTag = sx < 0 ? 'left' : 'right';
+      const backPost = cyl(g, 0.04, 0.04, P.goalH, whiteMat, sx * P.goalW / 2, P.goalH / 2, -P.goalDepth, 8);
+      backPost.name = `sport-goal-${def.id}-backpost-${sideTag}`;
+      const railTop = cyl(g, 0.04, 0.04, P.goalDepth, whiteMat, sx * P.goalW / 2, P.goalH, -P.goalDepth / 2, 8);
+      railTop.rotation.x = Math.PI / 2;
+      railTop.name = `sport-goal-${def.id}-siderail-top-${sideTag}`;
+      const railBot = cyl(g, 0.04, 0.04, P.goalDepth, whiteMat, sx * P.goalW / 2, 0.05, -P.goalDepth / 2, 8);
+      railBot.rotation.x = Math.PI / 2;
+      railBot.name = `sport-goal-${def.id}-siderail-bottom-${sideTag}`;
+      const netSide = part(g, 0.04, P.goalH, P.goalDepth, netMat, sx * P.goalW / 2, P.goalH / 2, -P.goalDepth / 2);
+      netSide.name = `sport-goal-${def.id}-net-side-${sideTag}`;
+      netSide.castShadow = false;
+    }
+    const backBar = cyl(g, 0.04, 0.04, P.goalW, whiteMat, 0, 0.05, -P.goalDepth, 8);
+    backBar.rotation.z = Math.PI / 2;
+    backBar.name = `sport-goal-${def.id}-backbar-bottom`;
+    const netBack = part(g, P.goalW, P.goalH, 0.04, netMat, 0, P.goalH / 2, -P.goalDepth);
+    netBack.name = `sport-goal-${def.id}-net-back`;
+    netBack.castShadow = false;
+    const netTop = part(g, P.goalW, 0.04, P.goalDepth, netMat, 0, P.goalH, -P.goalDepth / 2);
+    netTop.name = `sport-goal-${def.id}-net-top`;
+    netTop.castShadow = false;
+  }
+  /* ----- 4 hohe Stahl-Flutlichtmasten mit Scheinwerferkoepfen ----- */
+  const F = C.floodlight;
+  const floodlightMaterials = [];
+  for (const def of L.floodlights) {
+    const lx = def.x - L.pitch.x;
+    const lz = def.z - L.pitch.z;
+    const g = new THREE.Group();
+    g.name = `sport-floodlight-${def.id}`;
+    g.position.set(lx, 0, lz);
+    g.userData = {
+      isSportFeuerwehrP23: true, kind: 'floodlight', id: def.id, label: def.label,
+      x: def.x, z: def.z, groundY: pitchGy, height: F.height
+    };
+    pitch.add(g);
+    const base = cyl(g, 0.42, 0.5, 0.35, darkSteel, 0, 0.175, 0, 12);
+    base.name = `sport-floodlight-${def.id}-base`;
+    const pole = cyl(g, F.poleR, F.poleR * 1.35, F.height, steel, 0, F.height / 2, 0, 12);
+    pole.name = `sport-floodlight-${def.id}-pole`;
+    const head = new THREE.Group();
+    head.name = `sport-floodlight-${def.id}-head`;
+    head.position.set(0, F.height - 0.25, 0);
+    head.rotation.y = Math.atan2(-lx, -lz);
+    g.add(head);
+    const frame = part(head, F.headW, F.headH, 0.18, darkSteel, 0, 0, -0.06);
+    frame.name = `sport-floodlight-${def.id}-frame`;
+    const lampMat = new THREE.MeshStandardMaterial({
+      color: 0x2b2b2b, emissive: F.lampColor, emissiveIntensity: F.dayIntensity,
+      roughness: 0.4, metalness: 0.05
+    });
+    floodlightMaterials.push(lampMat);
+    for (let li = 0; li < F.lampsPerHead; li++) {
+      const off = (li - (F.lampsPerHead - 1) / 2) * (F.lampW + 0.22);
+      const lamp = part(head, F.lampW, F.lampH, 0.08, lampMat, off, 0, 0.06);
+      lamp.rotation.x = 0.32;
+      lamp.castShadow = false;
+      lamp.name = `sport-floodlight-${def.id}-lamp${li}`;
+      lamp.userData = {
+        isFloodlightLamp: true, kind: 'floodlightLamp', id: def.id, index: li,
+        x: def.x, z: def.z, groundY: pitchGy
+      };
+    }
+  }
+  /* ----- 2 Zuschauer-Holzbaenke an der suedlichen Seitenlinie ----- */
+  for (const def of L.benches) {
+    const g = new THREE.Group();
+    g.name = `sport-bench-${def.id}`;
+    g.position.set(def.x - L.pitch.x, 0, def.z - L.pitch.z);
+    g.rotation.y = def.ry;
+    g.userData = {
+      isSportFeuerwehrP23: true, kind: 'bench', id: def.id, label: def.label,
+      x: def.x, z: def.z, ry: def.ry, groundY: pitchGy
+    };
+    pitch.add(g);
+    const seat = part(g, C.bench.seatW, 0.07, 0.55, woodMat, 0, C.bench.seatY, 0);
+    seat.name = `sport-bench-${def.id}-seat`;
+    [0.78, 0.98].forEach((by, bi) => {
+      const back = part(g, C.bench.seatW, 0.15, 0.05, woodMat, 0, by, -0.3);
+      back.rotation.x = -0.12;
+      back.name = `sport-bench-${def.id}-back${bi}`;
+    });
+    let legIdx = 0;
+    for (const sx of [-1.55, 1.55]) {
+      for (const sz of [-0.18, 0.18]) {
+        const leg = part(g, 0.09, C.bench.seatY, 0.09, steel, sx, C.bench.seatY / 2, sz);
+        leg.name = `sport-bench-${def.id}-leg${legIdx}`;
+        legIdx++;
+      }
+      const post = part(g, 0.09, 0.6, 0.09, steel, sx, 0.75, -0.3);
+      post.rotation.x = -0.12;
+      post.name = `sport-bench-${def.id}-backpost${sx < 0 ? '0' : '1'}`;
+    }
+    const foot = part(g, C.bench.seatW, 0.06, 0.62, steel, 0, 0.03, 0);
+    foot.name = `sport-bench-${def.id}-footrail`;
+  }
+  /* ----- 4 Eckfahnen an den Platzecken ----- */
+  const flagPoleMat = stdMat(0xf2c117, 0.55, 0.1);
+  const flagMat = stdMat(C.cornerFlag.flagColor, 0.7, 0);
+  for (const def of L.cornerFlags) {
+    const g = new THREE.Group();
+    g.name = `sport-cornerflag-${def.id}`;
+    g.position.set(def.x - L.pitch.x, 0, def.z - L.pitch.z);
+    g.userData = {
+      isSportFeuerwehrP23: true, kind: 'cornerFlag', id: def.id, label: def.label,
+      x: def.x, z: def.z, groundY: pitchGy
+    };
+    pitch.add(g);
+    const pole = cyl(g, 0.03, 0.03, C.cornerFlag.height, flagPoleMat, 0, C.cornerFlag.height / 2, 0, 8);
+    pole.name = `sport-cornerflag-${def.id}-pole`;
+    const flag = part(g, C.cornerFlag.flagW, C.cornerFlag.flagH, 0.03, flagMat,
+      C.cornerFlag.flagW / 2 + 0.02, C.cornerFlag.height - C.cornerFlag.flagH / 2 - 0.06, 0);
+    flag.name = `sport-cornerflag-${def.id}-flag`;
+    flag.castShadow = false;
+    const knob = new THREE.Mesh(new THREE.SphereGeometry(0.06, 8, 6), flagMat);
+    knob.name = `sport-cornerflag-${def.id}-knob`;
+    knob.position.set(0, C.cornerFlag.height, 0);
+    knob.castShadow = true;
+    g.add(knob);
+  }
+  /* ----- Freiwillige Feuerwehr Hesepe: Geraetehaus, Tore, Turm ----- */
+  const Fc = C.fire;
+  const brickMat = stdMat(0xa8624a, 0.92, 0.01);
+  const roofMat = stdMat(0x4a4238, 0.9, 0.05);
+  const doorMat = stdMat(Fc.doorColor, 0.5, 0.15);
+  const doorSlatMat = stdMat(0x9c1b17, 0.55, 0.15);
+  const stripeMat = stdMat(0xf5f2e6, 0.5, 0);
+  const darkGlassMat = stdMat(0x22303a, 0.25, 0.3);
+  const fireGy = hAt(L.fireStation.x, L.fireStation.z);
+  const fire = new THREE.Group();
+  fire.name = 'feuerwehr-hesepe';
+  fire.position.set(L.fireStation.x, fireGy, L.fireStation.z);
+  fire.rotation.y = L.fireStation.ry || 0;
+  fire.userData = {
+    isSportFeuerwehrP23: true, kind: 'feuerwehr', id: L.fireStation.id,
+    label: L.fireStation.label, x: L.fireStation.x, z: L.fireStation.z,
+    ry: L.fireStation.ry || 0, groundY: fireGy,
+    hallW: Fc.hallW, hallD: Fc.hallD, hallH: Fc.hallH
+  };
+  root.add(fire);
+  const court = part(fire, Fc.forecourtW, 0.12, Fc.forecourtD, HM.concrete,
+    0, 0.06, Fc.hallD / 2 + Fc.forecourtD / 2);
+  court.name = 'fire-forecourt';
+  court.castShadow = false;
+  const skirt = part(fire, Fc.hallW + 0.2, 0.5, Fc.hallD + 0.2, HM.concreteDark, 0, 0.25, 0);
+  skirt.name = 'fire-hall-skirt';
+  const hall = part(fire, Fc.hallW, Fc.hallH, Fc.hallD, brickMat, 0, Fc.hallH / 2, 0);
+  hall.name = 'fire-hall-body';
+  const roofN = part(fire, Fc.hallW + 1, 0.18, 6.4, roofMat, 0, Fc.hallH + 0.62, -2.45);
+  roofN.rotation.x = 0.44;
+  roofN.name = 'fire-roof-north';
+  const roofS = part(fire, Fc.hallW + 1, 0.18, 6.4, roofMat, 0, Fc.hallH + 0.62, 2.45);
+  roofS.rotation.x = -0.44;
+  roofS.name = 'fire-roof-south';
+  const ridge = part(fire, Fc.hallW + 1, 0.22, 0.4, roofMat, 0, Fc.hallH + 1.32, 0);
+  ridge.name = 'fire-roof-ridge';
+  for (const sx of [-1, 1]) {
+    const gab = part(fire, 0.25, 1.1, Fc.hallD - 1.2, brickMat, sx * (Fc.hallW / 2 - 0.12), Fc.hallH + 0.35, 0);
+    gab.name = sx < 0 ? 'fire-gable-west' : 'fire-gable-east';
+  }
+  /* ----- 2 rote Feuerwehr-Rolltore mit weissen Warnstreifen ----- */
+  for (const def of L.fireDoors) {
+    const g = new THREE.Group();
+    g.name = `fire-door-${def.id}`;
+    g.position.set(def.x - L.fireStation.x, 0, Fc.hallD / 2 + 0.06);
+    g.userData = {
+      isSportFeuerwehrP23: true, kind: 'fireDoor', id: def.id, label: def.label,
+      x: def.x, z: def.z, groundY: fireGy
+    };
+    fire.add(g);
+    const panel = part(g, Fc.doorW, Fc.doorH, 0.14, doorMat, 0, Fc.doorH / 2 + 0.08, 0);
+    panel.name = `fire-door-${def.id}-panel`;
+    for (let si = 0; si < 4; si++) {
+      const slat = part(g, Fc.doorW - 0.15, 0.07, 0.04, doorSlatMat, 0, 0.55 + si * 0.72, 0.09);
+      slat.name = `fire-door-${def.id}-slat${si}`;
+      slat.castShadow = false;
+    }
+    const stripeTop = part(g, Fc.doorW, 0.28, 0.05, stripeMat, 0, Fc.doorH - 0.05, 0.1);
+    stripeTop.name = `fire-door-${def.id}-stripe-top`;
+    stripeTop.castShadow = false;
+    const stripeBot = part(g, Fc.doorW, 0.28, 0.05, stripeMat, 0, 0.32, 0.1);
+    stripeBot.name = `fire-door-${def.id}-stripe-bottom`;
+    stripeBot.castShadow = false;
+    const handle = part(g, 0.7, 0.08, 0.06, darkSteel, 0, 1.35, 0.12);
+    handle.name = `fire-door-${def.id}-handle`;
+  }
+  /* ----- Schildband FEUERWEHR HESEPE ueber den Toren ----- */
+  const signBack = part(fire, 11, 1.25, 0.12, stdMat(0x8f1d18, 0.55, 0.1),
+    0, 4.15, Fc.hallD / 2 + 0.08);
+  signBack.name = 'fire-sign-band-back';
+  const sign = canvasPanel(10.6, 1.05, 1024, 128, 0xc42420, (ctx, Wp, Hp) => {
+    ctx.fillStyle = '#c42420';
+    ctx.fillRect(0, 0, Wp, Hp);
+    ctx.fillStyle = '#ffffff';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.font = '900 72px "Red Hat Display", Arial, sans-serif';
+    ctx.fillText(Fc.signText, Wp / 2, Hp / 2 + 2);
+  });
+  sign.name = 'fire-sign-band';
+  sign.position.set(0, 4.15, Fc.hallD / 2 + 0.16);
+  fire.add(sign);
+  /* ----- Blaues Einsatzlicht: pulsiert nur ueber emissive ----- */
+  const beaconMat = new THREE.MeshStandardMaterial({
+    color: 0x10204d, emissive: C.beacon.color, emissiveIntensity: C.beacon.pulseBase,
+    roughness: 0.35, metalness: 0.05
+  });
+  const beaconBase = cyl(fire, 0.16, 0.2, 0.14, darkSteel, 0, 4.82, Fc.hallD / 2 + 0.18, 12);
+  beaconBase.name = 'fire-beacon-base';
+  const beacon = new THREE.Mesh(new THREE.SphereGeometry(0.21, 14, 10), beaconMat);
+  beacon.name = 'fire-beacon-dome';
+  beacon.position.set(0, 5.02, Fc.hallD / 2 + 0.18);
+  beacon.scale.set(1, 0.78, 1);
+  beacon.castShadow = false;
+  beacon.userData = {
+    isFireBeacon: true, kind: 'fireBeacon', id: 'einsatz',
+    x: L.fireStation.x, z: L.fireStation.z + Fc.hallD / 2 + 0.18, groundY: fireGy
+  };
+  fire.add(beacon);
+  for (const wx of [-6.8, 6.8]) {
+    const win = part(fire, 1.6, 1.1, 0.08, darkGlassMat, wx, 3.6, Fc.hallD / 2 + 0.04);
+    win.name = wx < 0 ? 'fire-window-west' : 'fire-window-east';
+    win.castShadow = false;
+  }
+  const staffDoor = part(fire, 1.1, 2.2, 0.1, darkSteel, -Fc.hallW / 2 + 0.8, 1.1, Fc.hallD / 2 + 0.05);
+  staffDoor.name = 'fire-staff-door';
+  /* ----- Schlauchturm mit Dach-Sirene am Ostende der Halle ----- */
+  const towerG = new THREE.Group();
+  towerG.name = 'fire-hose-tower';
+  towerG.position.set(Fc.towerX, 0, 0);
+  towerG.userData = {
+    isSportFeuerwehrP23: true, kind: 'hoseTower', id: 'schlauchturm',
+    label: 'Schlauchturm', x: L.fireStation.x + Fc.towerX, z: L.fireStation.z,
+    groundY: fireGy
+  };
+  fire.add(towerG);
+  const towerBody = part(towerG, Fc.towerW, Fc.towerH, Fc.towerD, brickMat, 0, Fc.towerH / 2, 0);
+  towerBody.name = 'fire-tower-body';
+  const cornice = part(towerG, Fc.towerW + 0.5, 0.35, Fc.towerD + 0.5, HM.concrete, 0, Fc.towerH + 0.17, 0);
+  cornice.name = 'fire-tower-cornice';
+  const cap = new THREE.Mesh(new THREE.ConeGeometry(2.75, 1.9, 4), roofMat);
+  cap.name = 'fire-tower-cap';
+  cap.position.set(0, Fc.towerH + 1.3, 0);
+  cap.rotation.y = Math.PI / 4;
+  cap.castShadow = true;
+  towerG.add(cap);
+  for (let wi = 0; wi < 3; wi++) {
+    const tw = part(towerG, 0.95, 1.25, 0.08, darkGlassMat, 0, 2.6 + wi * 2.7, Fc.towerD / 2 + 0.04);
+    tw.name = `fire-tower-window${wi}`;
+    tw.castShadow = false;
+  }
+  const sirenBase = part(towerG, 0.55, 0.4, 0.55, darkSteel, 0, Fc.towerH + 0.55, Fc.towerD / 2 + 0.1);
+  sirenBase.name = 'fire-siren-base';
+  const horn = new THREE.Mesh(new THREE.ConeGeometry(0.42, 1.15, 14), stdMat(0xb8bcc2, 0.35, 0.7));
+  horn.name = 'fire-siren-horn';
+  horn.position.set(0, Fc.towerH + 0.62, Fc.towerD / 2 + 0.75);
+  horn.rotation.x = -Math.PI / 2;
+  horn.castShadow = true;
+  towerG.add(horn);
+  /* ----- Roter Hydrant auf dem Vorplatz ----- */
+  const hydG = new THREE.Group();
+  hydG.name = 'fire-hydrant';
+  hydG.position.set(Fc.hydrantX, 0.12, Fc.hydrantZ);
+  hydG.userData = {
+    isSportFeuerwehrP23: true, kind: 'hydrant', id: L.hydrant.id,
+    label: L.hydrant.label, x: L.hydrant.x, z: L.hydrant.z, groundY: fireGy
+  };
+  fire.add(hydG);
+  const hydMat = stdMat(Fc.hydrantColor, 0.45, 0.2);
+  const flange = cyl(hydG, 0.3, 0.34, 0.12, hydMat, 0, 0.06, 0, 14);
+  flange.name = 'fire-hydrant-flange';
+  const hydBody = cyl(hydG, 0.21, 0.24, 0.62, hydMat, 0, 0.43, 0, 14);
+  hydBody.name = 'fire-hydrant-body';
+  const dome = new THREE.Mesh(new THREE.SphereGeometry(0.22, 14, 10), hydMat);
+  dome.name = 'fire-hydrant-dome';
+  dome.position.set(0, 0.78, 0);
+  dome.scale.set(1, 0.72, 1);
+  dome.castShadow = true;
+  hydG.add(dome);
+  for (const sx of [-1, 1]) {
+    const hcap = cyl(hydG, 0.09, 0.09, 0.16, hydMat, sx * 0.26, 0.5, 0, 10);
+    hcap.rotation.z = Math.PI / 2;
+    hcap.name = sx < 0 ? 'fire-hydrant-cap-west' : 'fire-hydrant-cap-east';
+  }
+  const nut = cyl(hydG, 0.07, 0.07, 0.12, darkSteel, 0, 0.95, 0, 6);
+  nut.name = 'fire-hydrant-nut';
+  root.userData.goalCount = L.goals.length;
+  root.userData.floodlightCount = L.floodlights.length;
+  root.userData.floodlightMaterials = floodlightMaterials;
+  root.userData.lampMaterials = floodlightMaterials;
+  root.userData.benchCount = L.benches.length;
+  root.userData.cornerFlagCount = L.cornerFlags.length;
+  root.userData.fireDoorCount = L.fireDoors.length;
+  root.userData.hoseTowerCount = 1;
+  root.userData.hydrantCount = 1;
+  root.userData.beaconMaterial = beaconMat;
+  root.userData.pitchId = L.pitch.id;
+  root.userData.fireStationId = L.fireStation.id;
+  return root;
+}
+/* Schaltet Flutlichter (tags 0,2, abends/nachts 2,4) und das blaue
+   Einsatzlicht (sanfter Puls zwischen 0,4 und 2,8) ueber reines
+   emissive um - 0 neue PointLights. Ohne Baum: Zaehler 0, die
+   Intensitaeten trotzdem als reine Regeln zurueckgegeben. */
+export function updateSportFeuerwehrP23(p23, hour, elapsed) {
+  const floodlightIntensity = sportFloodlightIntensityAt(hour);
+  const beaconIntensity = fireBeaconIntensityAt(elapsed);
+  let floodlights = 0;
+  if (p23 && typeof p23.traverse === 'function') {
+    p23.traverse((o) => {
+      if (!o || !o.userData || !o.material || !('emissiveIntensity' in o.material)) return;
+      if (o.userData.isFloodlightLamp) {
+        o.material.emissiveIntensity = floodlightIntensity;
+        floodlights++;
+      }
+      if (o.userData.isFireBeacon) {
+        o.material.emissiveIntensity = beaconIntensity;
+      }
+    });
+  }
+  return { floodlights, floodlightIntensity, beaconIntensity };
+}
 export function buildHesepeWorld(opts = {}) {
   const W = HESEPE_WORLD;
   const addObstacle = typeof opts.addObstacle === 'function' ? opts.addObstacle : () => {};
@@ -5155,6 +8421,19 @@ export function buildHesepeWorld(opts = {}) {
      im Tick der Stunde (0,25 tags, 2,2 abends/nachts). */
   const busShelters = createGermanBusShelters(groundHeightAt);
   group.add(busShelters);
+
+  /* Animierte Schrankenbaeume & Kirchturm-Uhr (Pfeiler 13): EIN
+     dynamischer Baum ausserhalb des statischen Budgets
+     (isDynamicEffect), 0 neue PointLights. Die Schrankenposten
+     stehen abseits der Fahrbahn am Bahnuebergang und bekommen
+     kleine Hindernis-Kreise; der Tick senkt/hebelt die Arme mit
+     dem RB18 und stellt die Turmzeiger auf ctx.hour. */
+  const crossingClock = createCrossingBarriersAndClock(groundHeightAt);
+  group.add(crossingClock.group);
+  for (const def of CROSSING_BARRIER_CFG.barriers) {
+    addObstacle(def.x, def.z, 0.85);
+    addBulliBlocker(def.x, def.z, 0.95);
+  }
   for (const def of BUS_SHELTER_LAYOUT) {
     addObstacle(def.x, def.z, 2.6);
     addBulliBlocker(def.x, def.z, 2.8);
@@ -5168,6 +8447,168 @@ export function buildHesepeWorld(opts = {}) {
      folgen im Tick der Stunde (0,2 tags, 2,0 abends/nachts). */
   const roadsideSafety = createGermanRoadsideSafety(groundHeightAt);
   group.add(roadsideSafety);
+
+  /* Sichtbare 3D-Heim-Ausbaustufen (Pfeiler 15): Solardach, Sprachkurs-
+     Pavillon, Gemeinschaftsgarten und Heim-Wallbox als EINE Gruppe
+     ausserhalb des statischen Budgets (isDynamicEffect), 0 PointLights.
+     Sichtbarkeit folgt der Maske aus main.js (S.facilities ueber
+     ctx.expansionsMask); ohne Maske bleiben alle 4 unsichtbar. Keine
+     Hindernis-Kreise: Die Stufe ist zustandsabhaengig sichtbar und
+     steht ausserhalb aller Wege, Fahrbahnen und der Bulli-Parkzone. */
+  const heimExpansions = createHeimExpansions3D(groundHeightAt);
+  group.add(heimExpansions);
+  let currentExpansionMask = 0;
+
+  /* Niedersachsen-Dorfcharme (Pfeiler 13): 4 gelbe Ortseingangsschilder,
+     Dorfbrunnen am Kirchplatz, 7 Geranienkaesten und 2 Post-Punkte als
+     EINE Gruppe ausserhalb des statischen Budgets (isDynamicEffect),
+     0 PointLights. Alle Teile exakt auf groundHeightAt und abseits von
+     Fahrbahn, LAB-Tuerachse und Bulli-Parkzone; das Brunnenwasser
+     schimmert im Tick (updateVillageCharm). */
+  const villageCharm = createVillageCharm(groundHeightAt);
+  group.add(villageCharm);
+  for (const def of VILLAGE_CHARM_LAYOUT.signs) {
+    addObstacle(def.x, def.z, 2.2);
+    addBulliBlocker(def.x, def.z, 2.4);
+  }
+  addObstacle(VILLAGE_CHARM_LAYOUT.fountain.x, VILLAGE_CHARM_LAYOUT.fountain.z, 2.7);
+  addBulliBlocker(VILLAGE_CHARM_LAYOUT.fountain.x, VILLAGE_CHARM_LAYOUT.fountain.z, 2.9);
+  for (const def of VILLAGE_CHARM_LAYOUT.flowerBoxes) {
+    addObstacle(def.x, def.z, 1.2);
+    addBulliBlocker(def.x, def.z, 1.4);
+  }
+  for (const def of VILLAGE_CHARM_LAYOUT.postPoints) {
+    const isDhl = def.id === 'dhl-paketstation';
+    addObstacle(def.x, def.z, isDhl ? 1.4 : 0.7);
+    addBulliBlocker(def.x, def.z, isDhl ? 1.6 : 0.9);
+  }
+
+  /* Campus- & Ortskern-Hero-Polish (Pfeiler 18): Parkplatz-Linien,
+     Glascontainer, Strassenschilder, Kaminholz und Dachhauben als
+     EINE Gruppe ausserhalb des statischen Budgets
+     (isDynamicEffect), 0 PointLights. Boden-Teile bekommen kleine
+     Hindernis-Kreise; Markierungslinien und Dachhauben nicht. */
+  const campusHeroPolish = createCampusHeroPolish(groundHeightAt);
+  group.add(campusHeroPolish);
+  for (const def of CAMPUS_HERO_POLISH_LAYOUT.glassContainers) {
+    addObstacle(def.x, def.z, 1.0);
+    addBulliBlocker(def.x, def.z, 1.2);
+  }
+  for (const def of CAMPUS_HERO_POLISH_LAYOUT.streetSigns) {
+    addObstacle(def.x, def.z, 0.6);
+    addBulliBlocker(def.x, def.z, 0.8);
+  }
+  for (const def of CAMPUS_HERO_POLISH_LAYOUT.firewoodStacks) {
+    addObstacle(def.x, def.z, 1.4);
+    addBulliBlocker(def.x, def.z, 1.6);
+  }
+  /* Strassenleben (Pfeiler 19): 16 Granit-Bordsteine, 6 Verkehrs- und
+     Wegweiserschilder, 6 Schaufenster-Fronten mit Streifen-Markisen,
+     4 Stromverteilerkaesten und 2 Picknick-Sitzgruppen als EINE Gruppe
+     ausserhalb des statischen Budgets (isDynamicEffect), 0 PointLights.
+     Alle Teile stehen exakt auf groundHeightAt und abseits von
+     Fahrbahnmitten, Tuerachse und Bulli-Parkzone; die Schaufenster
+     folgen im Tick der Stunde (0,25 tags, 1,9 abends/nachts). */
+  const streetlifeP19 = createStreetlifeP19(groundHeightAt);
+  group.add(streetlifeP19);
+  for (const def of STREETLIFE_P19_LAYOUT.signs) {
+    addObstacle(def.x, def.z, 0.5);
+    addBulliBlocker(def.x, def.z, 0.7);
+  }
+  for (const def of STREETLIFE_P19_LAYOUT.utilityBoxes) {
+    addObstacle(def.x, def.z, 0.75);
+    addBulliBlocker(def.x, def.z, 0.95);
+  }
+  for (const def of STREETLIFE_P19_LAYOUT.picnicGroups) {
+    addObstacle(def.x, def.z, 1.5);
+    addBulliBlocker(def.x, def.z, 1.7);
+  }
+  /* Niedersachsen-Bauernhof (Pfeiler 20): 2 Klinker-Feldscheunen,
+     2 Getreidesilos, 16 Strohballen und 2 Weide-Unterstaende als EINE
+     Gruppe ausserhalb des statischen Budgets (isDynamicEffect),
+     0 PointLights. Alle Teile stehen exakt auf groundHeightAt und
+     abseits der Fahrbahnmitten; Scheunen, Silos und Unterstaende
+     bekommen Hindernis- und Bulli-Blocker-Kreise, die Strohballen
+     nur kleine Hindernis-Kreise. */
+  const ruralFarmP20 = createRuralFarmP20(groundHeightAt);
+  group.add(ruralFarmP20);
+  for (const def of RURAL_FARM_P20_LAYOUT.barns) {
+    addObstacle(def.x, def.z, 7.2);
+    addBulliBlocker(def.x, def.z, 7.6);
+  }
+  for (const def of RURAL_FARM_P20_LAYOUT.silos) {
+    addObstacle(def.x, def.z, 2.3);
+    addBulliBlocker(def.x, def.z, 2.6);
+  }
+  for (const def of RURAL_FARM_P20_LAYOUT.shelters) {
+    addObstacle(def.x, def.z, 3.2);
+    addBulliBlocker(def.x, def.z, 3.5);
+  }
+  for (const def of RURAL_FARM_P20_LAYOUT.strawBales) {
+    addObstacle(def.x, def.z, 1);
+  }
+  /* Stichkanal-Anleger, Bahn-Signale und Dorf-Biergarten
+     (Pfeiler 22): EINE Gruppe ausserhalb des statischen Budgets
+     (isDynamicEffect), 0 PointLights. Biergarten-Lichterketten
+     folgen im Tick der Stunde (0,2 tags, 2,2 abends/nachts). */
+  const canalBiergartenP22 = createCanalBiergartenP22(groundHeightAt);
+  group.add(canalBiergartenP22);
+  for (const def of CANAL_BIERGARTEN_P22_LAYOUT.signals) {
+    addObstacle(def.x, def.z, 0.8);
+    addBulliBlocker(def.x, def.z, 1.0);
+  }
+  for (const def of CANAL_BIERGARTEN_P22_LAYOUT.garnituren) {
+    addObstacle(def.x, def.z, 1.6);
+  }
+  for (const def of CANAL_BIERGARTEN_P22_LAYOUT.lampPosts) {
+    addObstacle(def.x, def.z, 0.5);
+  }
+  /* Sportplatz & Feuerwehr (Pfeiler 23): Dorf-Bolzplatz mit Toren,
+     Flutlichtmasten, Baenken und Eckfahnen plus Freiwillige Feuerwehr
+     Hesepe mit Rolltoren, Schlauchturm, Sirene, Hydrant und
+     pulsierendem Blaulicht als EINE Gruppe ausserhalb des statischen
+     Budgets (isDynamicEffect), 0 PointLights. Flutlichter folgen im
+     Tick der Stunde (0,2 tags, 2,4 abends/nachts), das Blaulicht
+     pulsiert ueber elapsed. Masten, Baenke, Geraetehaus und Hydrant
+     bekommen kleine Hindernis-Kreise. */
+  const sportFeuerwehrP23 = createSportFeuerwehrP23(groundHeightAt);
+  group.add(sportFeuerwehrP23);
+  for (const def of SPORT_FEUERWEHR_P23_LAYOUT.floodlights) {
+    addObstacle(def.x, def.z, 0.5);
+    addBulliBlocker(def.x, def.z, 0.7);
+  }
+  for (const def of SPORT_FEUERWEHR_P23_LAYOUT.benches) {
+    addObstacle(def.x, def.z, 1.9);
+    addBulliBlocker(def.x, def.z, 2.1);
+  }
+  addObstacle(SPORT_FEUERWEHR_P23_LAYOUT.fireStation.x, SPORT_FEUERWEHR_P23_LAYOUT.fireStation.z, SPORT_FEUERWEHR_P23_LAYOUT.fireStation.obstacleR);
+  addObstacle(SPORT_FEUERWEHR_P23_LAYOUT.hydrant.x, SPORT_FEUERWEHR_P23_LAYOUT.hydrant.z, SPORT_FEUERWEHR_P23_LAYOUT.hydrant.footprintR);
+
+  /* Dorf-Spielplatz, Park-Pavillon & Gedenkstein und 4 Litfasssaeulen
+     (Pfeiler 24): EINE Gruppe ausserhalb des statischen Budgets
+     (isDynamicEffect), 0 PointLights. Alle Teile stehen exakt auf
+     groundHeightAt und abseits von Fahrbahnen, LAB und Haeusern. */
+  const parkKiosksP24 = createParkKiosksP24(groundHeightAt);
+  group.add(parkKiosksP24);
+  {
+    const P24 = PARK_KIOSKS_P24_LAYOUT;
+    const els = P24.playground.elements;
+    addObstacle(els.tower.x, els.tower.z, 2.0);
+    addBulliBlocker(els.tower.x, els.tower.z, 2.2);
+    addObstacle(els.swing.x, els.swing.z, 2.4);
+    addObstacle(els.sandbox.x, els.sandbox.z, 1.9);
+    addObstacle(els.seesaw.x, els.seesaw.z, 1.6);
+    addObstacle(els.bench.x, els.bench.z, 1.2);
+    addObstacle(P24.pavilion.x, P24.pavilion.z, 2.9);
+    addBulliBlocker(P24.pavilion.x, P24.pavilion.z, 3.1);
+    addObstacle(P24.memorial.x, P24.memorial.z, 1.7);
+    addBulliBlocker(P24.memorial.x, P24.memorial.z, 1.9);
+    for (const def of P24.shrubs) addObstacle(def.x, def.z, 0.75);
+    for (const def of P24.litfass) {
+      addObstacle(def.x, def.z, 0.95);
+      addBulliBlocker(def.x, def.z, 1.15);
+    }
+  }
 
   // Ziehende Wolken: 14 Cluster (je 3 weiche Puffs) in EINEM
   // InstancedMesh bei 115..160 m. Der Tick driftet sie langsam im Wind
@@ -5830,6 +9271,19 @@ export function buildHesepeWorld(opts = {}) {
     updateBusShelterSigns(busShelters, ctx.hour);
     /* Leitpfosten-Reflektoren: tags 0,2, abends/nachts 2,0. */
     updateRoadsideReflectors(roadsideSafety, ctx.hour);
+    /* Heim-Ausbaustufen exakt nach Maske schalten (main.js gibt
+       ctx.expansionsMask aus S.facilities mit; Fallback ctx.facilities). */
+    currentExpansionMask = expansionMaskFromState(
+      ctx.expansionsMask !== undefined ? ctx.expansionsMask : ctx.facilities);
+    syncHeimExpansions3D(heimExpansions, currentExpansionMask);
+    /* Dorfbrunnen-Wasser schimmert (Bob + Puls, nachts heller). */
+    updateVillageCharm(villageCharm, elapsed, ctx.hour);
+    /* Schaufenster Strassenleben: tags 0,25, abends/nachts 1,9. */
+    updateStreetlifeP19(streetlifeP19, ctx.hour);
+    /* Biergarten-Lichterketten: tags 0,2, abends/nachts 2,2. */
+    updateCanalBiergartenP22(canalBiergartenP22, ctx.hour);
+    /* Flutlichter Tag/Nacht und Blaulicht-Puls folgt der Stunde. */
+    updateSportFeuerwehrP23(sportFeuerwehrP23, ctx.hour, elapsed);
     storkMesh.visible = dayUp;
     /* Wolken driften immer (auch drinnen unsichtbar durchs Dach) und
        tragen die Tagesfarbe; Bahnuebergang blinkt mit dem RB18. */
@@ -5845,6 +9299,8 @@ export function buildHesepeWorld(opts = {}) {
       lampCols.forEach((hex, i) => crossingLampMesh.setColorAt(i, col3.setHex(hex)));
       if (crossingLampMesh.instanceColor) crossingLampMesh.instanceColor.needsUpdate = true;
     }
+    /* Schrankenarme folgen der RB18-Distanz, Turmzeiger der Stunde. */
+    updateCrossingBarriersAndClock(crossingClock, step, { trainZ: trainState.z, hour: ctx.hour });
     if (!gpsCanvasBound) bindGpsCanvas();
     updateGpsHud();
     syncContractRing(elapsed, step);
@@ -5951,6 +9407,20 @@ export function buildHesepeWorld(opts = {}) {
       })),
       clouds: cloudClusters.length,
       crossing: crossingLampColorsAt(trainState.z, trainState.mode, Number(lastCtx.elapsed) || 0),
+      crossingBarriers: {
+        barrierAngleRad: Math.round((Number(crossingClock.barrierAngle) || 0) * 1000) / 1000,
+        barrierAngleDeg: Math.round((Number(crossingClock.barrierAngle) || 0) * 180 / Math.PI * 10) / 10,
+        targetAngleRad: Math.round(crossingBarrierTargetAngle(trainState.z) * 1000) / 1000,
+        distanceM: Math.round(crossingBarrierDistanceM(trainState.z) * 10) / 10,
+        closeDistM: CROSSING_BARRIER_CFG.closeDistM,
+        barriers: crossingClock.barriers.map((b) => ({ id: b.id, x: b.x, z: b.z, angleRad: Math.round(b.pivot.rotation.x * 1000) / 1000 }))
+      },
+      churchClock: {
+        hourAngleRad: Math.round(clockHandAnglesForHour(lastCtx.hour).hourAngle * 1000) / 1000,
+        minuteAngleRad: Math.round(clockHandAnglesForHour(lastCtx.hour).minuteAngle * 1000) / 1000,
+        dialEmissiveIntensity: clockDialEmissiveAt(lastCtx.hour),
+        faces: crossingClock.clocks.map((c) => c.id)
+      },
       lanternGlow: Math.round(currentLanternGlow * 100) / 100,
       eveningGlow: Math.round(currentWindowGlow * 100) / 100,
       windLight: Math.round(currentWindLightIntensity * 100) / 100,
@@ -5979,6 +9449,10 @@ export function buildHesepeWorld(opts = {}) {
         segments: p.segments.map((s) => Math.round(s.rotY * 1000) / 1000)
       })),
       shopNeons: shopNeonBars.map((b) => ({ id: b.id, intensity: b.intensity })),
+      heimExpansions: {
+        mask: currentExpansionMask,
+        visible: heimExpansions.children.filter((c) => c.visible).map((c) => c.userData.id)
+      },
       bulliParticles: {
         visible: bulliParticleMesh.visible,
         active: bulliParticleState.slots.filter((s) => s.active).length,
@@ -6081,7 +9555,53 @@ export function buildHesepeWorld(opts = {}) {
       roadsideGuardrails: ROADSIDE_SAFETY_LAYOUT.guardrails.length,
       roadsidePosts: ROADSIDE_SAFETY_LAYOUT.posts.length,
       roadsideReflectors: ROADSIDE_SAFETY_LAYOUT.posts.length,
-      roadsideSigns: ROADSIDE_SAFETY_LAYOUT.signs.length
+      roadsideSigns: ROADSIDE_SAFETY_LAYOUT.signs.length,
+      heimExpansions: 4,
+      heimExpansionWallboxLeds: 2,
+      crossingBarriers: CROSSING_BARRIER_CFG.barriers.length,
+      churchClockFaces: CHURCH_CLOCK_CFG.faces.length,
+      villageCharmItems: villageCharm.children.length,
+      villageSigns: VILLAGE_CHARM_LAYOUT.signs.length,
+      villageFountain: 1,
+      villageFlowerBoxes: VILLAGE_CHARM_LAYOUT.flowerBoxes.length,
+      villagePostPoints: VILLAGE_CHARM_LAYOUT.postPoints.length,
+      campusHeroItems: campusHeroPolish.children.length,
+      heroParkingAreas: CAMPUS_HERO_POLISH_LAYOUT.parkings.length,
+      heroParkingLines: campusHeroPolish.userData.parkingLineCount || 0,
+      heroGlassContainers: CAMPUS_HERO_POLISH_LAYOUT.glassContainers.length,
+      heroStreetSigns: CAMPUS_HERO_POLISH_LAYOUT.streetSigns.length,
+      heroFirewoodStacks: CAMPUS_HERO_POLISH_LAYOUT.firewoodStacks.length,
+      heroRoofVents: CAMPUS_HERO_POLISH_LAYOUT.roofVents.length,
+      streetlifeCurbs: STREETLIFE_P19_LAYOUT.curbs.length,
+      streetlifeSigns: STREETLIFE_P19_LAYOUT.signs.length,
+      streetlifeShopfronts: STREETLIFE_P19_LAYOUT.shopfronts.length,
+      streetlifeUtilityBoxes: STREETLIFE_P19_LAYOUT.utilityBoxes.length,
+      streetlifePicnicGroups: STREETLIFE_P19_LAYOUT.picnicGroups.length,
+      ruralBarns: RURAL_FARM_P20_LAYOUT.barns.length,
+      ruralSilos: RURAL_FARM_P20_LAYOUT.silos.length,
+      ruralStrawBales: RURAL_FARM_P20_LAYOUT.strawBales.length,
+      ruralShelters: RURAL_FARM_P20_LAYOUT.shelters.length,
+      canalJetty: 1,
+      canalBollards: CANAL_BIERGARTEN_P22_LAYOUT.bollards.length,
+      canalSignals: CANAL_BIERGARTEN_P22_LAYOUT.signals.length,
+      biergartenGarnituren: CANAL_BIERGARTEN_P22_LAYOUT.garnituren.length,
+      biergartenUmbrellas: CANAL_BIERGARTEN_P22_LAYOUT.umbrellas.length,
+      biergartenLamps: CANAL_BIERGARTEN_P22_LAYOUT.lampPosts.length,
+      canalRestPlaces: CANAL_BIERGARTEN_P22_LAYOUT.restPlaces.length,
+      canalBiergartenP22: 1,
+      sportFeuerwehrP23: sportFeuerwehrP23.children.length,
+      sportGoals: SPORT_FEUERWEHR_P23_LAYOUT.goals.length,
+      sportFloodlights: SPORT_FEUERWEHR_P23_LAYOUT.floodlights.length,
+      sportBenches: SPORT_FEUERWEHR_P23_LAYOUT.benches.length,
+      sportCornerFlags: SPORT_FEUERWEHR_P23_LAYOUT.cornerFlags.length,
+      fireDoors: SPORT_FEUERWEHR_P23_LAYOUT.fireDoors.length,
+      fireHoseTowers: 1,
+      fireHydrants: 1,
+      parkPlaygroundParts: Object.keys(PARK_KIOSKS_P24_LAYOUT.playground.elements).length,
+      parkPavilions: 1,
+      parkMemorials: 1,
+      parkShrubs: PARK_KIOSKS_P24_LAYOUT.shrubs.length,
+      parkLitfassColumns: PARK_KIOSKS_P24_LAYOUT.litfass.length
     },
     cars: hwCars, bus: busState, train: trainState, birds,
     clouds: cloudClusters, lanternPts,
@@ -6119,6 +9639,14 @@ export function buildHesepeWorld(opts = {}) {
     ruralFences,
     busShelters,
     roadsideSafety,
+    heimExpansions, heimExpansions3d: heimExpansions,
+    villageCharm,
+    campusHeroPolish, campusHeroPolishGroup: campusHeroPolish,
+    streetlifeP19,
+    ruralFarmP20,
+    canalBiergartenP22,
+    sportFeuerwehrP23,
+    parkKiosksP24,
     lightningGlow: () => lightningState.glow,
     rainVisible: () => rainMesh.visible,
     updateHighwayMeshes, updateBirdMeshes, updateCloudMeshes, updateRainMeshes
@@ -6233,4 +9761,196 @@ export function formatPhotoSnapshotName(street, hour) {
     .replace(/[^a-z0-9äöüß]+/g, '-').replace(/^-+|-+$/g, '') || 'hesepe';
   const t = photoClockParts(hour);
   return `hesepe-foto-${slug}-${t.hh}${t.mm}.png`;
+}
+
+/* Web-Grafik Pfeiler 21 (reine Regeln, ohne DOM/THREE, 0 Meshes, 0 Lichter):
+   GTA-Stil Sonnen-Lens-Flare, Goldstunde-/Nacht-Kino-Vignette und
+   Kamera-Regentropfen als Screen-Space-Overlay (#hesepePostFx). Der
+   Sonnenazimut folgt der Spieluhr wie in main.js (Phase -> sx/sz), alle
+   Werte sind NaN-sicher und geclampt. Innen bleibt alles aus; im
+   Fotomodus bleibt die Vignette aktiv und die Blendung wird dezenter. */
+export const POSTFX_P21_CFG = {
+  flareCount: 4,
+  flareMinHour: 6.5,
+  flareMaxHour: 20.0,
+  cosThreshold: 0.35,
+  goldenFlareStartHour: 17.5,
+  goldenFlareEndHour: 20.0,
+  goldenVignetteStartHour: 17.5,
+  goldenVignetteEndHour: 20.5,
+  goldenVignetteMaxOpacity: 0.22,
+  nightStartHour: 21,
+  nightEndHour: 5,
+  nightVignetteMaxOpacity: 0.32,
+  dropCount: 6,
+  dropBandPct: 18,
+  photoFlareScale: 0.55,
+  cloudyFlareScale: 0.5,
+  dayFlareColor: '#ffe6a3',
+  goldenFlareColor: '#ffab4a',
+  nightVignetteColor: '#0d1d42',
+  goldenVignetteColor: '#8a4a12',
+  flareBaseAlpha: [0.85, 0.5, 0.34, 0.22],
+  flareBaseSizePx: [120, 64, 170, 42],
+  flareAxisT: [0, 0.5, 1.0, 1.6],
+  dropBaseXPct: [3.5, 9.5, 15.0, 85.0, 90.5, 96.5],
+  dropBaseYPct: [8, 34, 58, 14, 44, 68],
+  dropSpeedPctPerSec: [7, 10, 6, 9, 12, 8],
+  dropSizePx: [10, 8, 12, 9, 13, 8],
+  dropAlpha: [0.55, 0.45, 0.6, 0.5, 0.65, 0.45]
+};
+function postFxFinite(value, fallback) {
+  const n = Number(value);
+  return Number.isFinite(n) ? n : fallback;
+}
+function postFxClamp(value, lo, hi) {
+  return Math.max(lo, Math.min(hi, postFxFinite(value, lo)));
+}
+function postFxWrapHour(hour) {
+  const h = postFxFinite(hour, 12);
+  return ((h % 24) + 24) % 24;
+}
+function postFxWrapAngle(a) {
+  let x = postFxFinite(a, 0) % (Math.PI * 2);
+  if (x > Math.PI) x -= Math.PI * 2;
+  if (x < -Math.PI) x += Math.PI * 2;
+  return x;
+}
+function postFxDayPhase(hour) {
+  const h = postFxWrapHour(hour);
+  return ((((h - 6) % 24) + 24) % 24) / 24;
+}
+export function sunAzimuthForHour(hour) {
+  const ang = postFxDayPhase(hour) * Math.PI * 2;
+  const sx = Math.cos(ang) * 26;
+  const sz = 15 + Math.sin(ang * 0.9) * 7;
+  return Math.atan2(sx, sz);
+}
+function postFxSunElev(hour) {
+  return Math.sin(postFxDayPhase(hour) * Math.PI * 2);
+}
+function postFxWeatherKind(weather) {
+  const w = typeof weather === 'string' ? weather.trim().toLowerCase() : '';
+  if (w === 'rain' || w.includes('regen') || w.includes('rain')) return 'rain';
+  if (w.includes('bew') || w.includes('cloud')) return 'cloudy';
+  return 'clear';
+}
+export function isPostFxRainWeather(weather, rainIntensity) {
+  if (postFxWeatherKind(weather) === 'rain') return true;
+  const ri = Number(rainIntensity);
+  return Number.isFinite(ri) && ri > 0.1;
+}
+function postFxGoldenFactor(hour) {
+  const h = postFxWrapHour(hour);
+  if (h < POSTFX_P21_CFG.goldenVignetteStartHour || h > POSTFX_P21_CFG.goldenVignetteEndHour) return 0;
+  if (h < 18.5) return h - 17.5;
+  if (h <= 19.5) return 1;
+  return Math.max(0, 20.5 - h);
+}
+function postFxNightFactor(hour) {
+  const h = postFxWrapHour(hour);
+  if (h >= 22 || h < 4) return 1;
+  if (h >= 21) return h - 21;
+  if (h < 5) return 5 - h;
+  return 0;
+}
+export function computePostFxState(input) {
+  const C = POSTFX_P21_CFG;
+  const o = input && typeof input === 'object' ? input : {};
+  const hour = postFxWrapHour(o.hour);
+  const camYaw = postFxFinite(o.camYaw !== undefined ? o.camYaw : o.yaw, 0);
+  const inInterior = !!o.inInterior;
+  const photoActive = !!o.photoActive;
+  const rainEnabled = o.rainEnabled === undefined ? true : !!o.rainEnabled;
+  const elapsed = Math.max(0, postFxFinite(o.elapsed, 0));
+  const weatherKind = postFxWeatherKind(o.weather);
+  const raining = isPostFxRainWeather(o.weather, o.rainIntensity);
+  const sunAzimuth = sunAzimuthForHour(hour);
+  const deltaYaw = postFxWrapAngle(camYaw - sunAzimuth);
+  const cosDelta = postFxClamp(Math.cos(deltaYaw), -1, 1);
+  const isGoldenHour = hour >= C.goldenFlareStartHour && hour <= C.goldenFlareEndHour;
+  const isNight = hour >= C.nightStartHour || hour < C.nightEndHour;
+  const elev = postFxSunElev(hour);
+  const sunScreen = {
+    xPct: postFxClamp(50 + postFxClamp(Math.tan(deltaYaw), -2.5, 2.5) * 34, 0, 100),
+    yPct: postFxClamp(46 - postFxClamp(elev, 0, 1) * 20, 0, 100)
+  };
+  let nightVignetteOpacity = 0;
+  let goldenVignetteOpacity = 0;
+  if (!inInterior) {
+    nightVignetteOpacity = postFxClamp(postFxNightFactor(hour) * C.nightVignetteMaxOpacity, 0, C.nightVignetteMaxOpacity);
+    goldenVignetteOpacity = postFxClamp(postFxGoldenFactor(hour) * C.goldenVignetteMaxOpacity, 0, C.goldenVignetteMaxOpacity);
+    if (photoActive) {
+      goldenVignetteOpacity = postFxClamp(goldenVignetteOpacity * 1.15, 0, C.goldenVignetteMaxOpacity);
+    }
+  }
+  const vignetteOpacity = postFxClamp(nightVignetteOpacity + goldenVignetteOpacity, 0, C.nightVignetteMaxOpacity);
+  const sunUp = hour >= C.flareMinHour && hour <= C.flareMaxHour;
+  const facingSun = cosDelta > C.cosThreshold;
+  let flareStrength = 0;
+  const flares = [];
+  if (!inInterior && sunUp && facingSun && !raining) {
+    flareStrength = postFxClamp((cosDelta - C.cosThreshold) / (1 - C.cosThreshold), 0, 1);
+    if (weatherKind === 'cloudy') flareStrength *= C.cloudyFlareScale;
+    if (photoActive) flareStrength *= C.photoFlareScale;
+    const color = isGoldenHour ? C.goldenFlareColor : C.dayFlareColor;
+    for (let i = 0; i < C.flareCount; i++) {
+      const t = C.flareAxisT[i];
+      flares.push({
+        xPct: postFxClamp(sunScreen.xPct + (50 - sunScreen.xPct) * t, 0, 100),
+        yPct: postFxClamp(sunScreen.yPct + (50 - sunScreen.yPct) * t, 0, 100),
+        sizePx: postFxClamp(C.flareBaseSizePx[i] * (0.7 + 0.3 * flareStrength), 8, 220),
+        alpha: postFxClamp(C.flareBaseAlpha[i] * flareStrength, 0, 0.9),
+        color,
+        t
+      });
+    }
+  }
+  const drops = [];
+  if (!inInterior && rainEnabled && raining) {
+    for (let i = 0; i < C.dropCount; i++) {
+      let xPct = postFxClamp(C.dropBaseXPct[i], 0, 100);
+      if (xPct >= C.dropBandPct && xPct <= 100 - C.dropBandPct) {
+        xPct = xPct < 50 ? C.dropBandPct - 3 : 100 - C.dropBandPct + 3;
+      }
+      const rawY = C.dropBaseYPct[i] + elapsed * C.dropSpeedPctPerSec[i];
+      const yPct = 4 + (((rawY - 4) % 92) + 92) % 92;
+      drops.push({
+        xPct: postFxClamp(xPct, 0, 100),
+        yPct: postFxClamp(yPct, 0, 100),
+        sizePx: postFxClamp(C.dropSizePx[i], 4, 24),
+        alpha: postFxClamp(C.dropAlpha[i], 0, 1)
+      });
+    }
+  }
+  return {
+    visible: !inInterior,
+    inInterior,
+    hour,
+    weatherKind,
+    raining,
+    rainEnabled,
+    photoActive,
+    isGoldenHour,
+    isNight,
+    sunAzimuth,
+    deltaYaw,
+    cosDelta,
+    sunScreen,
+    flareStrength,
+    flareCount: flares.length,
+    flares,
+    vignetteOpacity,
+    nightVignetteOpacity,
+    goldenVignetteOpacity,
+    vignette: {
+      opacity: vignetteOpacity,
+      nightOpacity: nightVignetteOpacity,
+      goldenOpacity: goldenVignetteOpacity,
+      nightColor: C.nightVignetteColor,
+      goldenColor: C.goldenVignetteColor
+    },
+    dropCount: drops.length,
+    drops
+  };
 }

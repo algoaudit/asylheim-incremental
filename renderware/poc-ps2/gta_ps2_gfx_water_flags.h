@@ -17,15 +17,15 @@
 //      Fahnensegmenten = 9 Boxen: 2 Masten direkt vor dem
 //      LAB-Hesepe-Haupteingang/Hof (0,0-Halle, Suedseite y = -16,
 //      Niedersachsen-Rot-Weiss und Gold-Blau) und 1 roter
-//      Werbemast vor dem Sonderpostenmarkt an der B68
-//      (Gebaeude (1020,300), Mast bei (950,300)). Die Segment-
+//      Werbemast am Tankstellen-Vorplatz der aktiven Linie
+//      (Tankstelle (20,-25), Mast bei (13,-24)). Die Segment-
 //      Mitten wiegen sich weich im Wind (64er-LUT, Segmente mit
 //      Phasen-Nachlauf, Amplitude 0,16 m / 0,34 m in z).
-//   C) 5 Leuchtreklame-Balken an den Ladenfassaden (Westseite,
-//      Rolle 6/2/3/4/5 aus kHesepeBuildings): SONDERPOSTEN B68
-//      Rot (1020,300), BANK Gold (1015,90), BAUMARKT Orange
-//      (985,165), NAHVERSORGER MARKT Gruen (1085,190) und
-//      TANKSTELLE Cyan (965,75).
+//   C) 5 Leuchtreklame-Balken an den Westfassaden der aktiven
+//      Linie (village_data.h): TANKSTELLE Rot (20,-25), BANK
+//      Gold (-19,-40), BAUMARKT Orange (-5,-40), MARKT Gruen
+//      (8,-40) und SCHULE Cyan (-47,-22). (Anpassung wt-144
+//      gegen 3dc39e2: keine B68-Ladenbauten in der aktiven Linie.)
 // Gesamt: 6 + 9 + 5 = 20 Boxen, 0 Wandkollisionen (alle Boxen
 // stehen auf Wasser, im Hof oder 0,4 m vor Fassaden).
 //
@@ -120,7 +120,7 @@ struct WfWaterDef {
 struct WfPoleDef {
     float x;
     float y;
-    int kind; // 0 LAB Rot-Weiss, 1 LAB Gold-Blau, 2 Sonderposten Rot
+    int kind; // 0 LAB Rot-Weiss, 1 LAB Gold-Blau, 2 Tankstelle Rot
 };
 
 struct WfNeonDef {
@@ -135,7 +135,7 @@ struct WfNeonDef {
     int offR;
     int offG;
     int offB;
-    int kind; // 0 Sonderposten, 1 Bank, 2 Baumarkt, 3 Markt, 4 Tankstelle
+    int kind; // 0 Tankstelle, 1 Bank, 2 Baumarkt, 3 Markt, 4 Schule
 };
 
 // 6 Glanzstreifen: Start-mitten entlang des Kanals (190 m Raster
@@ -159,23 +159,26 @@ static const float kWfCanalX[7] = {
 };
 
 // 2 Masten vor dem LAB-Haupteingang (Halle (0,0), Suedhof y=-16)
-// und 1 Mast vor dem Sonderpostenmarkt (Westhof (950,300)).
+// und 1 Mast am Tankstellen-Vorplatz (Tankstelle (20,-25),
+// Mast westlich davon bei (13,-24); aktive Linie, wt-144).
 static const WfPoleDef kWfPoles[WF_POLE_COUNT] = {
     {-8.0f, -16.0f, 0},
     {8.0f, -16.0f, 1},
-    {950.0f, 300.0f, 2}
+    {13.5f, -24.0f, 2}
 };
 
-// 5 Leuchtreklame-Balken, 0,4 m vor den Westfassaden:
-// Sonderposten (1020,300) Westkante x=965; Bank (1015,90) x=1005;
-// Baumarkt (985,165) x=955; Markt (1085,190) x=1065;
-// Tankstelle (965,75) x=952. Abendfarbe voll, Tagfarbe gedaempft.
+// 5 Leuchtreklame-Balken, rund 0,4 m vor den Westfassaden der
+// aktiven Linie (village_data.h, Wandhoehe 3,0 m bzw. Schule
+// 3,2 m): Tankstelle (20,-25) Westkante x=15; Bank (-19,-40)
+// x=-25; Baumarkt (-5,-40) x=-12; Markt (8,-40) x=2; Schule
+// (-47,-22) x=-52. Abendfarbe voll, Tagfarbe gedaempft.
+// (Anpassung wt-144 gegen 3dc39e2: keine B68-Ladenbauten dort.)
 static const WfNeonDef kWfNeons[WF_NEON_COUNT] = {
-    {964.6f, 300.0f, 5.2f, 15.0f, 0.55f, 232, 40, 44, 128, 72, 74, 0},
-    {1004.6f, 90.0f, 3.9f, 6.5f, 0.50f, 238, 190, 62, 140, 122, 78, 1},
-    {954.6f, 165.0f, 4.2f, 13.0f, 0.55f, 240, 124, 32, 134, 96, 66, 2},
-    {1064.6f, 190.0f, 3.9f, 10.0f, 0.50f, 52, 184, 92, 76, 132, 88, 3},
-    {951.6f, 75.0f, 3.4f, 8.0f, 0.50f, 40, 196, 222, 70, 128, 140, 4}
+    {14.4f, -25.1f, 2.3f, 2.6f, 0.45f, 232, 40, 44, 128, 72, 74, 0},
+    {-25.6f, -40.0f, 2.4f, 3.0f, 0.45f, 238, 190, 62, 140, 122, 78, 1},
+    {-12.6f, -40.5f, 2.5f, 3.5f, 0.50f, 240, 124, 32, 134, 96, 66, 2},
+    {1.4f, -40.0f, 2.4f, 3.0f, 0.45f, 52, 184, 92, 76, 132, 88, 3},
+    {-53.1f, -22.5f, 2.5f, 3.5f, 0.45f, 40, 196, 222, 70, 128, 140, 4}
 };
 
 // Host-Rueckrufe (siehe Kopf). ctx wird unveraendert durchgereicht.
@@ -206,14 +209,14 @@ struct WfState {
     int updateCalls;
 };
 
-static float wfCleanGlow(float nightGlow) {
+static inline float wfCleanGlow(float nightGlow) {
     if (nightGlow != nightGlow) return 0.0f; // NaN -> Tag
     if (nightGlow < 0.0f) return 0.0f;
     if (nightGlow > 1.0f) return 1.0f;
     return nightGlow;
 }
 
-static float wfCleanDt(float dt) {
+static inline float wfCleanDt(float dt) {
     if (dt != dt) return 0.0f; // NaN -> kein Schritt
     if (dt < 0.0f) return 0.0f;
     if (dt > 0.25f) return 0.25f;
@@ -221,17 +224,17 @@ static float wfCleanDt(float dt) {
 }
 
 // Lichtmodus: 0 = Tag (bis einschliesslich 0,25), 1 = Abend.
-static int wfModeOf(float nightGlow) {
+static inline int wfModeOf(float nightGlow) {
     return wfCleanGlow(nightGlow) > WF_ON_THRESHOLD ? 1 : 0;
 }
 
-static int wfClampi(int v, int lo, int hi) {
+static inline int wfClampi(int v, int lo, int hi) {
     return v < lo ? lo : (v > hi ? hi : v);
 }
 
 // LUT-Auslese mit linearer Interpolation. phase in Zyklen
 // (0,25 = Viertelumlauf); negative Werte werden umlaufen.
-static float wfLut01(float phase) {
+static inline float wfLut01(float phase) {
     float p = phase - (float)(int)phase;
     float x;
     float f;
@@ -247,7 +250,7 @@ static float wfLut01(float phase) {
 }
 
 // Kanalmitte x zu einer Nordlage y (Stuetzgerade).
-static float wfCanalX(float y) {
+static inline float wfCanalX(float y) {
     int i;
     if (y > kWfCanalY[0]) return kWfCanalX[0];
     if (y < kWfCanalY[6]) return kWfCanalX[6];
@@ -264,7 +267,7 @@ static float wfCanalX(float y) {
 }
 
 // Sanftes Flimmern: Helligkeit 0,96..1,0, auf 1/32 gerundet.
-static float wfWaterFlicker(int strip, float timeSec) {
+static inline float wfWaterFlicker(int strip, float timeSec) {
     float s = wfLut01(timeSec * WF_FLICKER_FREQ
                       + kWfWater[strip].phase);
     float f = 0.96f + 0.04f * (s * 0.5f + 0.5f);
@@ -273,7 +276,7 @@ static float wfWaterFlicker(int strip, float timeSec) {
 }
 
 // Wasserfarbe aus Modus und Flimmerfaktor (1,0 = exakte Basis).
-static void wfWaterColor(int mode, float flicker,
+static inline void wfWaterColor(int mode, float flicker,
                          int *r, int *g, int *b, int *glow) {
     int br = (mode == 1) ? WF_WATER_EVE_R : WF_WATER_DAY_R;
     int bg = (mode == 1) ? WF_WATER_EVE_G : WF_WATER_DAY_G;
@@ -286,7 +289,7 @@ static void wfWaterColor(int mode, float flicker,
 
 // Reklamefarbe aus Modus: Tag gedaempft ohne Leuchtflagge,
 // Abend volle Farbe mit Leuchtflagge.
-static void wfNeonColor(int idx, int mode,
+static inline void wfNeonColor(int idx, int mode,
                         int *r, int *g, int *b, int *glow) {
     if (mode == 1) {
         *r = kWfNeons[idx].onR;
@@ -303,8 +306,8 @@ static void wfNeonColor(int idx, int mode,
 
 // Fahnensegment-Farbe je Mast und Segment (nie leuchtend):
 // Mast 0 Niedersachsen Rot-Weiss, Mast 1 Gold-Blau,
-// Mast 2 Sonderposten-Rot (Stueck dunkler, Kante sichtbar).
-static void wfFlagColor(int pole, int seg,
+// Mast 2 Tankstelle-Rot (Stueck dunkler, Kante sichtbar).
+static inline void wfFlagColor(int pole, int seg,
                         int *r, int *g, int *b, int *glow) {
     *glow = 0;
     if (pole == 0) {
@@ -322,7 +325,7 @@ static void wfFlagColor(int pole, int seg,
 // Segment-Mitte zur Uhrzeit: Wind nach Ost (+x), Wiegen in z
 // (Seg 0: 0,16 m, Seg 1: 0,34 m mit Phasen-Nachlauf) plus
 // schwaches Mitgehen in y. Mast und Segment-Raster bleiben fest.
-static void wfFlagSegPos(int pole, int seg, float timeSec,
+static inline void wfFlagSegPos(int pole, int seg, float timeSec,
                          float *x, float *y, float *z) {
     float phase = timeSec * WF_FLAG_FREQ
                 + (float)pole * 0.37f
@@ -336,7 +339,7 @@ static void wfFlagSegPos(int pole, int seg, float timeSec,
 
 // Zustand nullen (Box-Indizes -1, Wasser auf Startmitten,
 // Uhr und Modus zurueckgesetzt).
-static void wfReset(WfState *st) {
+static inline void wfReset(WfState *st) {
     int i;
     if (st == NULL) return;
     st->built = 0;
@@ -351,7 +354,7 @@ static void wfReset(WfState *st) {
 // Alle 20 Boxen im Tagzustand (Wasser-Basisfarbe Faktor 1,0,
 // Reklame gedaempft, Fahnen bei Uhrzeit 0) an den Host melden.
 // Rueckgabe ist die Zahl erfolgreich gebuchter Boxen.
-static int wfBuild(WfState *st, WfHost *host) {
+static inline int wfBuild(WfState *st, WfHost *host) {
     int built = 0;
     int i;
     int p;
@@ -415,7 +418,7 @@ static int wfBuild(WfState *st, WfHost *host) {
 // Moduswechsel geht kein Aufruf raus (Rueckgabe 0). Sonst
 // Rueckgabe = erfolgreiche updateBox-Aufrufe (hoechstens 17:
 // 6 Wasser + 6 Fahnen + 5 Reklame; Masten ruhen immer).
-static int wfTick(WfState *st, WfHost *host, float dt,
+static inline int wfTick(WfState *st, WfHost *host, float dt,
                   float nightGlow) {
     float step;
     int mode;

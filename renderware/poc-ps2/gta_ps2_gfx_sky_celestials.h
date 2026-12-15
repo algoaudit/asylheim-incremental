@@ -57,20 +57,20 @@ static const float celSinLut[CEL_LUT_COUNT] = {
     -0.707107f, -0.634393f, -0.555570f, -0.471397f, -0.382683f, -0.290285f, -0.195090f, -0.098017f
 };
 
-static float celClampf(float v, float lo, float hi) {
+static inline float celClampf(float v, float lo, float hi) {
     return v < lo ? lo : (v > hi ? hi : v);
 }
-static int celClampi(int v, int lo, int hi) {
+static inline int celClampi(int v, int lo, int hi) {
     return v < lo ? lo : (v > hi ? hi : v);
 }
-static int celMixI(int a, int b, float t) {
+static inline int celMixI(int a, int b, float t) {
     return celClampi((int)((float)a + ((float)b - (float)a) * t + 0.5f), 0, 255);
 }
-static float celFinite(float v, float fallback) {
+static inline float celFinite(float v, float fallback) {
     return v == v ? v : fallback; // NaN guard
 }
 // Sine from the 64-entry LUT (linear interpolation), any phase.
-static float celSinVal(float phase) {
+static inline float celSinVal(float phase) {
     float u = phase * (float)CEL_LUT_COUNT / CEL_TAU;
     u = celFinite(u, 0.0f);
     if (u > 1048576.0f) u = 1048576.0f;
@@ -87,7 +87,7 @@ static float celSinVal(float phase) {
     float b = celSinLut[i1];
     return a + (b - a) * fr;
 }
-static float celCosLut(float phase) {
+static inline float celCosLut(float phase) {
     return celSinVal(phase + CEL_PI * 0.5f);
 }
 
@@ -98,7 +98,7 @@ struct CelEmitState {
 };
 // Clip every quad to 0..640 by [yLo..yHi] and emit; empty or
 // beyond-cap rects are skipped without counting.
-static void celEmitClip(CelEmitState *st, float x, float y, float w, float h,
+static inline void celEmitClip(CelEmitState *st, float x, float y, float w, float h,
                         float yLo, float yHi, int r, int g, int b, int a) {
     float x0, y0, x1, y1;
     if (st->count >= CEL_MAX_QUADS || st->fn == NULL) return;
@@ -116,7 +116,7 @@ static void celEmitClip(CelEmitState *st, float x, float y, float w, float h,
 }
 // Project a world direction through the yaw/pitch basis. Returns 1
 // when the direction is in front of the camera (vz > 0.05).
-static int celProject(const float dir[3], const float fwd[3],
+static inline int celProject(const float dir[3], const float fwd[3],
                       const float right[3], const float up[3],
                       float *sx, float *sy) {
     float vx = dir[0] * right[0] + dir[1] * right[1] + dir[2] * right[2];
@@ -130,7 +130,7 @@ static int celProject(const float dir[3], const float fwd[3],
 // Faded-dome projection for stars: compressed denominator keeps
 // the front hemisphere spread over the band instead of piling at
 // the screen edges (sun/moon keep the true projection above).
-static int celProjectStar(const float dir[3], const float fwd[3],
+static inline int celProjectStar(const float dir[3], const float fwd[3],
                           const float right[3], const float up[3],
                           float *sx, float *sy) {
     float vx = dir[0] * right[0] + dir[1] * right[1] + dir[2] * right[2];
@@ -146,7 +146,7 @@ static int celProjectStar(const float dir[3], const float fwd[3],
 // Deterministic dome direction for star idx (0..13): LCG-seeded
 // azimuth over the full circle, elevation share 0.15..0.55 (about
 // 9 to 33 degrees), so roughly half the dome faces any camera.
-static void celStarDir(int idx, float dir[3]) {
+static inline void celStarDir(int idx, float dir[3]) {
     unsigned int seed = 424243u + (unsigned int)idx * 7919u;
     seed = seed * 1664525u + 1013904223u;
     float f1 = (float)((seed >> 8) & 0xffffffu) / 16777216.0f;
@@ -161,7 +161,7 @@ static void celStarDir(int idx, float dir[3]) {
     dir[2] = el;
 }
 // Soft twinkle 0.55..1.0 per star from animTime through the LUT.
-static float celTwinkle(int idx, float animTime) {
+static inline float celTwinkle(int idx, float animTime) {
     float speed = 1.15f + (float)(idx % 5) * 0.47f + (float)(idx % 3) * 0.19f;
     float phase = (float)idx * 1.37f;
     float c = celCosLut(animTime * speed + phase);
@@ -172,7 +172,7 @@ static float celTwinkle(int idx, float animTime) {
 // Draw the celestial glow layer. Returns quads emitted (<= 20).
 // gameHour 0..24 (dayClock), camYaw/camPitch in radians, weatherState
 // 0 clear / 1 cloudy / 2 heavy rain, inInterior != 0 indoors.
-static int celDrawSky(float gameHour, float camYaw, float camPitch,
+static inline int celDrawSky(float gameHour, float camYaw, float camPitch,
                       int weatherState, int inInterior, float animTime,
                       CelQuadFn quadFn, void *ctx) {
     CelEmitState st;

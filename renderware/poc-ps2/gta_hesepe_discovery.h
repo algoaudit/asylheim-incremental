@@ -1,3 +1,5 @@
+// Portiert auf PS2 aktive Linie 3dc39e2 (Paket wt-146): Funktionen
+// static inline (EE GCC 3.2.3, C++98), sonst unveraendert zur f4972c4-Fassung.
 // gta_hesepe_discovery.h - Erkundungs-Belohnung fuer die echte
 // 1:1-Welt Bramsche-Hesepe (hesepe_real_data.h, Ursprung (0,0) =
 // Hallenmittelpunkt, x Ost, y Nord): acht markante Orte zum
@@ -100,22 +102,22 @@ struct GtaHesepeDiscovery {
     float bellCd;
 };
 
-static float hdClampf(float v, float lo, float hi) {
+static inline float hdClampf(float v, float lo, float hi) {
     if (v < lo) return lo;
     if (v > hi) return hi;
     return v;
 }
 
-static int hdFinite(float v) {
+static inline int hdFinite(float v) {
     return (v == v && v < 1.0e30f && v > -1.0e30f) ? 1 : 0;
 }
 
-static void hdClearStr(char *dst, int cap) {
+static inline void hdClearStr(char *dst, int cap) {
     if (dst == NULL || cap <= 0) return;
     dst[0] = '\0';
 }
 
-static void hdAppendStr(char *dst, int cap, const char *src) {
+static inline void hdAppendStr(char *dst, int cap, const char *src) {
     int n = 0;
     int i = 0;
     if (dst == NULL || cap <= 0 || src == NULL) return;
@@ -128,7 +130,7 @@ static void hdAppendStr(char *dst, int cap, const char *src) {
     dst[n] = '\0';
 }
 
-static void hdAppendInt(char *dst, int cap, int v) {
+static inline void hdAppendInt(char *dst, int cap, int v) {
     char tmp[12];
     int n = 0;
     int neg = 0;
@@ -155,7 +157,7 @@ static void hdAppendInt(char *dst, int cap, int v) {
     }
 }
 
-static void hdInit(GtaHesepeDiscovery *s) {
+static inline void hdInit(GtaHesepeDiscovery *s) {
     if (s == NULL) return;
     s->mask = 0u;
     s->bannerT = 0.0f;
@@ -168,17 +170,17 @@ static void hdInit(GtaHesepeDiscovery *s) {
     s->bellCd = 0.0f;
 }
 
-static void hdSetMask(GtaHesepeDiscovery *s, unsigned int mask) {
+static inline void hdSetMask(GtaHesepeDiscovery *s, unsigned int mask) {
     if (s == NULL) return;
     s->mask = mask & 0xFFu;
 }
 
-static unsigned int hdGetMask(const GtaHesepeDiscovery *s) {
+static inline unsigned int hdGetMask(const GtaHesepeDiscovery *s) {
     if (s == NULL) return 0u;
     return s->mask & 0xFFu;
 }
 
-static int hdFoundCount(const GtaHesepeDiscovery *s) {
+static inline int hdFoundCount(const GtaHesepeDiscovery *s) {
     unsigned int m;
     int n = 0;
     int i;
@@ -206,7 +208,7 @@ static inline int hdTotalBonusEur(const GtaHesepeDiscovery *s) {
     return sum;
 }
 
-static void hdShowBanner(GtaHesepeDiscovery *s, int idx, int count,
+static inline void hdShowBanner(GtaHesepeDiscovery *s, int idx, int count,
                          int bonusEur) {
     hdClearStr(s->bannerTitle, (int)sizeof(s->bannerTitle));
     hdClearStr(s->bannerLine, (int)sizeof(s->bannerLine));
@@ -239,7 +241,7 @@ static void hdShowBanner(GtaHesepeDiscovery *s, int idx, int count,
 // geklemmt; unendliche oder NaN-Werte fallen sicher auf 0 bzw.
 // "keine Pruefung" zurueck. outBonusEur/outSfxKind duerfen NULL
 // sein; gesetzte Zeiger erhalten je Schritt frische 0-Werte.
-static void hdTick(GtaHesepeDiscovery *s, float dt, float px, float py,
+static inline void hdTick(GtaHesepeDiscovery *s, float dt, float px, float py,
                    int inInterior, float gameHour,
                    int *outBonusEur, int *outSfxKind) {
     float step;
@@ -314,12 +316,12 @@ static void hdTick(GtaHesepeDiscovery *s, float dt, float px, float py,
     }
 }
 
-static int hdBannerActive(const GtaHesepeDiscovery *s) {
+static inline int hdBannerActive(const GtaHesepeDiscovery *s) {
     if (s == NULL) return 0;
     return (s->bannerT > 0.0f) ? 1 : 0;
 }
 
-static float hdBannerAlpha(const GtaHesepeDiscovery *s) {
+static inline float hdBannerAlpha(const GtaHesepeDiscovery *s) {
     float aIn;
     float aOut;
     if (s == NULL || s->bannerT <= 0.0f) return 0.0f;
@@ -334,7 +336,7 @@ static float hdBannerAlpha(const GtaHesepeDiscovery *s) {
 // Max. 5 Quads; bei ruhendem Banner oder fehlendem Quad-Senker
 // kommt die 0 zurueck und es faellt kein einziges Quad.
 // Rueckgabe = Zahl der Quad-Aufrufe.
-static int hdDrawBanner(const GtaHesepeDiscovery *s, HdQuadFn quadFn,
+static inline int hdDrawBanner(const GtaHesepeDiscovery *s, HdQuadFn quadFn,
                         HdTextFn textFn, void *user) {
     float alpha;
     int bgA;

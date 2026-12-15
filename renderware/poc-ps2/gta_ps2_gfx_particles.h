@@ -146,32 +146,32 @@ struct GpState {
     int updateCalls;
 };
 
-static float gpCleanDt(float dt) {
+static inline float gpCleanDt(float dt) {
     if (dt != dt) return 0.0f; // NaN
     if (dt < 0.0f) return 0.0f;
     if (dt > 0.1f) return 0.1f;
     return dt;
 }
 
-static float gpClean01(float v) {
+static inline float gpClean01(float v) {
     if (v != v) return 0.0f; // NaN
     if (v < 0.0f) return 0.0f;
     if (v > 1.0f) return 1.0f;
     return v;
 }
 
-static float gpCleanPos(float v) {
+static inline float gpCleanPos(float v) {
     if (v != v) return 0.0f; // NaN
     return v;
 }
 
-static float gpAbsF(float v) {
+static inline float gpAbsF(float v) {
     return v < 0.0f ? -v : v;
 }
 
 // Yaw (Host-Konvention: vorwaerts = (cos, sin)) auf einen
 // LUT-Index 0..63 bringen; NaN zaehlt als 0.
-static int gpYawToIdx(float yaw) {
+static inline int gpYawToIdx(float yaw) {
     float y = gpCleanPos(yaw);
     int guard = 0;
     while (y >= 6.2831853f && guard < 128) {
@@ -190,7 +190,7 @@ static int gpYawToIdx(float yaw) {
 // Einen Slot nur dann an den Host melden, wenn sich ein
 // gesendeter Wert seit dem letzten Senden wirklich geaendert
 // hat (Dirty-Flag je Slot). Rueckgabe 1 = gesendet.
-static int gpSendSlot(GpState *st, GpHost *host, int slot,
+static inline int gpSendSlot(GpState *st, GpHost *host, int slot,
                       float cx, float cy, float cz, float half,
                       int r, int g, int b, int glow) {
     int idx;
@@ -222,20 +222,20 @@ static int gpSendSlot(GpState *st, GpHost *host, int slot,
     return 1;
 }
 
-static int gpParkBulliSlot(GpState *st, GpHost *host, int slot) {
+static inline int gpParkBulliSlot(GpState *st, GpHost *host, int slot) {
     return gpSendSlot(st, host, slot, 0.0f, 0.0f, GP_PARK_Z,
                GP_EXHAUST_START_HALF,
                GP_EXHAUST_R, GP_EXHAUST_G, GP_EXHAUST_B, 0);
 }
 
-static int gpParkFlySlot(GpState *st, GpHost *host, int fly) {
+static inline int gpParkFlySlot(GpState *st, GpHost *host, int fly) {
     return gpSendSlot(st, host, GP_BULLI_COUNT + fly, 0.0f, 0.0f, GP_PARK_Z,
                GP_FIREFLY_HALF,
                GP_FIREFLY_R, GP_FIREFLY_G, GP_FIREFLY_B, 0);
 }
 
 // Zustand nullen: alle Partikel inaktiv, Phasen gestaffelt.
-static void gpReset(GpState *st) {
+static inline void gpReset(GpState *st) {
     int i;
     if (st == NULL) return;
     st->built = 0;
@@ -278,7 +278,7 @@ static void gpReset(GpState *st) {
 // wird als letztes Gesendetes festgehalten, damit der erste
 // inaktive Tick garantiert 0 updateBox-Aufrufe kostet.
 // Rueckgabe = Zahl erfolgreich gebuchter Boxen.
-static int gpBuild(GpState *st, GpHost *host) {
+static inline int gpBuild(GpState *st, GpHost *host) {
     int i;
     int built = 0;
     if (st == NULL) return 0;
@@ -341,12 +341,12 @@ static inline int gpBulliActiveCount(const GpState *st) {
 }
 
 // Gluehwuermchen-Zeit? Draussen und glowAmt ueber der Schwelle.
-static int gpFireflyTime(float glowAmt, int inInterior) {
+static inline int gpFireflyTime(float glowAmt, int inInterior) {
     if (inInterior) return 0;
     return gpClean01(glowAmt) > GP_FIREFLY_GLOW_MIN ? 1 : 0;
 }
 
-static void gpSpawnParticle(GpState *st, int kind,
+static inline void gpSpawnParticle(GpState *st, int kind,
                             float x, float y, float z) {
     int slot = st->nextSlot;
     st->nextSlot = (st->nextSlot + 1) & (GP_BULLI_COUNT - 1);
@@ -365,7 +365,7 @@ static void gpSpawnParticle(GpState *st, int kind,
 // (centerX/Y = Spieler- bzw. Bulli-Stand in der Welt) liefert
 // der Host; inInterior = 1 im Innenraum. Liefert die Zahl der
 // updateBox-Aufrufe dieses Ticks (0 im Stillstand).
-static int gpTick(GpState *st, GpHost *host, float dt,
+static inline int gpTick(GpState *st, GpHost *host, float dt,
                   int drivingBulli, float bulliX, float bulliY,
                   float bulliYaw, float bulliSpeed,
                   float centerX, float centerY,

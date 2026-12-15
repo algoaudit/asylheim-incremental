@@ -14,7 +14,7 @@
 <header>
   <div class="kopfzeile">
     <div>
-      <h1>Exkremente im Asylheim · Live-Dashboard <span class="badge aktuell">Live Studio v10</span></h1>
+      <h1>Exkremente im Asylheim · Live-Dashboard <span class="badge aktuell">Live Studio v12</span></h1>
       <p id="uhr"> … </p>
     </div>
     <a class="editorlink" href="./index.html">Szenen-Editor öffnen</a>
@@ -441,7 +441,13 @@
       Korridor im Osten (2,4 m/s) mit dem Niedersachsen-Traktor-
       Wirtschaftsring im Westen und Norden (4,2 m/s) und alle 28
       warmgoldenen Abend- und Nacht-Straßenlaternen als kleine goldene
-      Leuchtpunkte.</p>
+      Leuchtpunkte. Studio v11 legt drei Bramsche-Hesepe-Grafiklayer
+      darüber: die 6 Bus-Häuschen als Glasdach-Standorte mit
+      grüngelbem H-Marker an allen 1:1-Haltestellen, die
+      B68-Leitplanken-Linien an der Brücke B68/B218 mit der
+      Im-Rehhagen-Leitpfosten-Reihe und 6 Kurven-Tafeln entlang der
+      B68-Kurve sowie den RB18-Bahnübergang an der Bahnhofstraße mit
+      der St.-Martin-Kirchturm-Uhr im Ortskern. Studio v12 ergänzt zwei weitere Layer: <b>Dorfleben &amp; Höfe</b> mit Klinker-Scheunen, Silos und Strohballen-Feldern, Stichkanal-Anleger mit Bahnhof-Signalen und Dorf-Biergarten sowie <b>Sport, Feuerwehr &amp; Park</b> mit Bolzplatz und Flutlicht, Feuerwehr Hesepe, Spielplatz, Pavillon und 4 Litfaßsäulen.</p>
     <p class="zeile"><span id="hesepeQuelle" class="badge still">Karte wird geladen …</span>
       <span id="hesepeStatus" class="klein">…</span></p>
     <div class="livesteuerung" aria-label="Hesepe-Karten-Werkzeuge">
@@ -467,6 +473,11 @@
       <label><input id="chkEbeneEntdeckung" type="checkbox" checked> Entdeckungsorte (8)</label>
       <label><input id="chkEbeneRural" type="checkbox" checked> Stichkanal-Schiff &amp; Traktor</label>
       <label><input id="chkEbeneLampen" type="checkbox" checked> Nachtlaternen (28)</label>
+      <label><input id="chkEbeneBushaeuschen" type="checkbox" checked> Bus-Häuschen (6)</label>
+      <label><input id="chkEbeneLeitplanken" type="checkbox" checked> Leitplanken &amp; Pfosten</label>
+      <label><input id="chkEbeneBahnuebergang" type="checkbox" checked> Bahnübergang &amp; Uhr</label>
+      <label><input id="chkEbeneDorfleben" type="checkbox" checked> Dorfleben &amp; Höfe</label>
+      <label><input id="chkEbeneSportpark" type="checkbox" checked> Sport, Feuerwehr &amp; Park</label>
     </div>
     <div id="poiChips" class="poi-chips" aria-label="Pass-3-Orte ein- und ausblenden">
       <span class="klein">Pass-3-Orte werden mit der Karte geladen …</span>
@@ -531,6 +542,7 @@
           </label>
         </div>
         <div id="hesepeBudget" class="simergebnis" aria-live="polite">…</div>
+        <p class="klein">Studio v12: Die Budget-Zeile zählt auch die Boxen der aktiven Layer Dorfleben &amp; Höfe und Sport, Feuerwehr &amp; Park (Box-Budget-Telemetrie).</p>
         <p class="klein">Rechnung: Dreiecke je Gebäudetyp × LOD-Faktor
           (Nah 1,0 · Mittel 0,45 · Fern 0,18). Nah bis zur LOD-Grenze, Mittel bis
           gut zur Hälfte der Sichtweite, Fern bis zur Sichtweite. Ziel:
@@ -565,9 +577,18 @@
       <code>GET /api/qa-proofs</code> – nur lesend, strikt geprüfte
       Dateinamen, keine Pfade von außen. Dazu die Kennzahlen aus
       <code>qa_report.json</code> (Boot-Zeit, Steady-State-ms,
-      Verdict), falls ein Report vorliegt. Ein Klick auf ein Bild
-      öffnet die Großansicht.</p>
-    <div class="livesteuerung">
+      Verdict), falls ein Report vorliegt. Studio v11 macht daraus
+      einen Dual-QA-Inspektor: Der Umschalter Tag/Nacht trennt die
+      Standard-Kontaktbögen (<code>qa_contact_sheet.png</code> mit
+      <code>qa_report.json</code>) von den Nacht-/Fotomodus-Bögen
+      (<code>qa_night_contact_sheet.png</code> mit
+      <code>qa_night_report.json</code>) – gelesen über
+      <code>/api/qa-proofs?modus=standard|nacht</code>, mit gleicher
+      strikter Namensprüfung. Ein Klick auf ein Bild öffnet die
+      Großansicht.</p>
+    <div class="livesteuerung" aria-label="QA-Modus Tag und Nacht">
+      <button type="button" id="btnQaModusTag" class="an">Tag (Standard)</button>
+      <button type="button" id="btnQaModusNacht">Nacht / Fotomodus</button>
       <button type="button" id="btnQaReload">QA-Bilder neu laden</button>
       <span id="qaStand" class="klein" aria-live="polite">QA-Prüfung wird geladen …</span>
     </div>
@@ -580,7 +601,11 @@
       (<code>textures_embedded_v2.h</code>). Gelesen über
       <code>GET /api/ps2-modules</code> – nur lesend, sicherer glob über
       <code>gta_*.h</code> und <code>hesepe_*.h</code> direkt im
-      Spielordner, keine Unterverzeichnisse und keine Geheimnisse.</p>
+      Spielordner, keine Unterverzeichnisse und keine Geheimnisse.
+      Studio v12 gruppiert die Module zusätzlich in die 24
+      Grafik-Pfeiler (Beleuchtung/Schatten bis Bahnübergang &amp;
+      Kirchturm-Uhr, Studio-v12-Pfeiler 17–24 von Niedersachsen-Dorfcharme bis Spielplatz, Pavillon &amp; Litfaßsäulen) mit Live-Status aktiv, vorhanden oder bereit
+      je Pfeiler. Die Box-Aufrufe (addBox) je Modul und Pfeiler werden live mitgezählt (Box-Budget-Telemetrie).</p>
     <div class="livesteuerung">
       <label for="ps2ModulSuche">Module filtern
         <input id="ps2ModulSuche" type="search" placeholder="z. B. radar oder gfx">
