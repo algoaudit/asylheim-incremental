@@ -517,6 +517,16 @@ class QA:
         exc = EXC_RE.search(text)
         self.record("a_no_exception_start", exc is None,
                     exc.group(0) if exc else "")
+        wvm = [ln.strip()[-160:] for ln in text.splitlines()
+               if "wvm_checks" in ln]
+        self.record("a_weapon_visual_checks",
+                    any("ok=7/7" in ln for ln in wvm),
+                    wvm[-1] if wvm else "no wvm_checks line")
+        pak = [ln.strip()[-160:] for ln in text.splitlines()
+               if "pak header ok" in ln]
+        self.record("a_pak_header_disc",
+                    any("tracks=390" in ln for ln in pak),
+                    pak[-1] if pak else "no pak header line")
         p = self.last_pos()
         self.say("BOOT last_pos=%s frames=%s" % (p, fs))
         if not self.boot_ok:
@@ -714,6 +724,98 @@ class QA:
                        self.count("upgrade bought"),
                        self.count("credit booked")))
 
+    # ---------------- scenario g: bulli driving + disc radio ----------------
+    def pak_tracks(self):
+        out = []
+        for m in re.finditer(
+                r"pak audio track sender=(\d+) idx=(\d+) samples=(\d+)",
+                self.log_text()):
+            out.append((int(m.group(1)), int(m.group(2)),
+                        int(m.group(3))))
+        return out
+
+    def scenario_driving_radio(self):
+        # Out through the hall door (heim-halle, south gap y=-8.15) and
+        # the fence gate (y=-14.5) to the bulli at (-6.5,-15.5).
+        route = [(0.0, -5.0), (0.0, -9.5), (0.0, -13.0), (0.0, -16.8),
+                 (-4.5, -15.5)]
+        ok_nav = self.goto_route(route, "to_bulli", tol=0.65,
+                                  timeout_each=40)
+        text = self.log_text()
+        door_open = "door open building=heim-halle" in text
+        door_exit = "door exit building=heim-halle" in text
+        self.record("g_door_exit_heim_halle", door_exit and door_open,
+                    "door_open=%s door_exit=%s route_ok=%s pos=%s"
+                    % (door_open, door_exit, ok_nav, self.last_pos()))
+        p = self.last_pos()
+        dist_bulli = (math.hypot(p[0] + 6.5, p[1] + 15.5) if p else None)
+        near_bulli = bool(p and dist_bulli is not None and dist_bulli < 3.5)
+        self.record("g_bulli_reachable", ok_nav and near_bulli,
+                    "pos=%s dist_to_bulli=%s"
+                    % (p, ("%.2f" % dist_bulli) if dist_bulli is not None
+                       else None))
+        skip_names = ("g_bulli_enter", "g_radio_sender1_disc",
+                      "g_radio_title_change", "g_driving_gas_kmh",
+                      "g_bulli_exit")
+        if not near_bulli:
+            for name in skip_names:
+                self.record(name, False, "skipped: bulli not reached")
+            return False
+        enter_before = self.count("bulli enter tank=")
+        self.tap("i", 0.4)  # TRIANGLE = enter bulli
+        entered = self.wait_until(
+            lambda: self.count("bulli enter tank=") > enter_before,
+            10, "bulli entered", service=False)
+        self.record("g_bulli_enter", entered,
+                    "pos=%s" % (self.last_pos(),))
+        if not entered:
+            for name in skip_names[1:]:
+                self.record(name, False, "skipped: enter failed")
+            return False
+        tracks_before = len([t for t in self.pak_tracks() if t[0] == 1])
+        self.tap("e", 0.4)  # R1 = next sender (0 -> 1)
+        got1 = self.wait_until(
+            lambda: len([t for t in self.pak_tracks() if t[0] == 1])
+            > tracks_before,
+            25, "disc track sender=1", service=False)
+        s1 = [t for t in self.pak_tracks() if t[0] == 1]
+        self.record("g_radio_sender1_disc", got1 and bool(s1),
+                    "sender1_tracks=%s" % (s1[-3:],))
+        self.tap("e", 0.4)  # R1 = next sender (1 -> 2)
+        got2 = self.wait_until(
+            lambda: any(t[0] == 2 for t in self.pak_tracks()),
+            25, "disc track sender=2", service=False)
+        seq = [(t[0], t[1]) for t in self.pak_tracks()]
+        changed = bool(got2 and len(set(seq)) >= 2 and seq
+                       and seq[-1][0] == 2)
+        self.record("g_radio_title_change", changed,
+                    "track_sequence=%s" % (seq[-4:],))
+        self.shot("qa_05_bulli_radio.png")
+        # Gas: CROSS held; the bulli drive log must show kmh > 0.
+        drive_before = self.count("bulli drive kmh=")
+        self.hold("k", 4.0)
+        time.sleep(1.0)
+        kmh = [float(v) for v in
+               re.findall(r"bulli drive kmh=(\d+)", self.log_text())]
+        drove = bool(self.count("bulli drive kmh=") > drive_before
+                     and kmh and max(kmh) > 0)
+        self.record("g_driving_gas_kmh", drove,
+                    "drive_lines=%d max_kmh=%s pos=%s"
+                    % (len(kmh), max(kmh) if kmh else None,
+                       self.last_pos()))
+        exit_before = self.count("bulli exit x=")
+        self.tap("i", 0.4)  # TRIANGLE = exit
+        exited = self.wait_until(
+            lambda: self.count("bulli exit x=") > exit_before,
+            10, "bulli exited", service=False)
+        self.record("g_bulli_exit", exited,
+                    "pos=%s" % (self.last_pos(),))
+        # Back inside through gate + hall door for the village phase.
+        self.goto_route([(0.0, -16.8), (0.0, -13.0), (0.0, -9.5),
+                         (0.0, -5.0)], "back_inside", tol=0.65,
+                        timeout_each=40)
+        return entered and got1 and changed and drove and exited
+
     # ---------------- scenario e: village ----------------
     def village_buy_attempt(self, label):
         buys_before = self.count("village buy building=")
@@ -790,13 +892,16 @@ class QA:
         if not self.scenario_boot():
             for name in ("b_forward_W", "b_back_S", "b_strafe_right_D",
                          "b_strafe_left_A", "c_station_done_1of6",
-                         "d_caregiver_hire_L2", "e_village_road_y_lt_minus25"):
+                         "d_caregiver_hire_L2", "g_door_exit_heim_halle",
+                         "g_bulli_enter", "g_radio_title_change",
+                         "g_driving_gas_kmh", "e_village_road_y_lt_minus25"):
                 self.record(name, False, "skipped: boot failed")
             return
         for phase_name, fn in (
                 ("movement", self.scenario_movement),
                 ("station", self.scenario_station),
                 ("hire_upgrade", self.scenario_hire_upgrade),
+                ("driving_radio", self.scenario_driving_radio),
                 ("village", self.scenario_village),
                 ("complaint_tail", self.scenario_complaint_tail)):
             if self.proc.poll() is not None:

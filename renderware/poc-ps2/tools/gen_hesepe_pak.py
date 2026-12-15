@@ -11,10 +11,11 @@ Contents (all consumed at runtime by main_ps2.cpp):
     slabs along the OSM road segments. The engine streams the
     3x3 sections around the player from this file into a reserved
     box/mesh window (no restart, no portal).
-  * 30 composed radio tracks (10 per sender: HESEPE LO-FI FM,
-    BRAMSCHE DORF-FUNK, NACHTSCHICHT SYNTH), 22050 Hz/mono/16-bit
-    PCM, rendered here with numpy (chords, bass, melody, drums).
-    The audio thread loads them sender-wise from disc.
+  * 384 composed radio tracks (128 per sender: HESEPE LO-FI FM,
+    BRAMSCHE DORF-FUNK, NACHTSCHICHT SYNTH; R17-Standard), 22050 Hz/
+    mono/16-bit PCM, rendered here with numpy (chords, bass, melody,
+    drums), plus 6 ambience loops (60 s: rain, wind, birds, night,
+    bells, brook). The audio thread loads them sender-wise from disc.
 
 Format (little-endian, all offsets absolute):
   header: "HSPK", u32 version=1, u32 secCols=34, u32 secRows=25,
@@ -816,7 +817,7 @@ def build_geometry(houses, roads):
 def main(argv=None):
     ap = argparse.ArgumentParser()
     ap.add_argument("--out", default=os.path.join(POC, "HESEPE.PAK"))
-    ap.add_argument("--tracks-per-sender", type=int, default=24)
+    ap.add_argument("--tracks-per-sender", type=int, default=128)  # R17: 128 je Sender = 384 Radio-Titel + 6 Ambiente (Motor liest bis 512 Verzeichnis-Eintraege)
     ap.add_argument("--skip-audio", action="store_true",
                     help="geometry only (fast test builds)")
     args = ap.parse_args(argv)

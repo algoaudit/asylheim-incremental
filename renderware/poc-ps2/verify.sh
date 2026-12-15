@@ -79,6 +79,7 @@ if [ -x "$READELF" ] && [ -f "$ELF" ]; then
     strings "$ELF" | grep -q "meshdefs count=" || fail "HD mesh defs missing"
     strings "$ELF" | grep -q "wandbild ready" || fail "wall picture texture missing"
     strings "$ELF" | grep -q "shot fired ammo=" || fail "shot sound/muzzle missing"
+    strings "$ELF" | grep -q "wvm_checks" || fail "weapon visual self-test missing"
     strings "$ELF" | grep -q "corpse_checks" || fail "corpse/Muellabfuhr checks missing"
     strings "$ELF" | grep -q "corpse dead resident=" || fail "resident death output missing"
     strings "$ELF" | grep -q "MUELLABFUHR" || fail "Muellabfuhr call missing"

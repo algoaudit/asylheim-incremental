@@ -67,7 +67,20 @@ echo "[make_iso] Disc-Struktur: $STAGE"
 ls -lh "$STAGE"
 cat "$STAGE/SYSTEM.CNF"
 
-genisoimage -o "$ISO" -V "EXKREMENTE_IM_ASYLHEIM" -iso-level 1 "$STAGE"
+# R17: Boot-ELF zuerst auf die Disc legen. Liegt SLES_999.99 hinter dem
+# 969-MB-Pack (Sektor ~473000), schlägt der BIOS-loadelf mit "open fail"
+# fehl und die Disc startet in PCSX2 nicht (direkter ELF-Start geht).
+# genisoimage -sort: hoeheres Gewicht = weiter vorn auf dem Medium.
+SORTFILE="$HERE/build/disc-sort.txt"
+mkdir -p "$HERE/build"
+{
+    echo "./SLES_999.99 100000"
+    echo "./SYSTEM.CNF 90000"
+    echo "./SCRIPTS.LUA 80000"
+    echo "./AUDSRV.IRX 70000"
+    echo "./HESEPE.PAK 1"
+} > "$SORTFILE"
+(cd "$STAGE" && genisoimage -o "$ISO" -V "EXKREMENTE_IM_ASYLHEIM" -iso-level 1 -sort "$SORTFILE" .)
 
 echo "[make_iso] ISO-Inhalt:"
 isoinfo -i "$ISO" -l
