@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import {
   buildHesepeWorld, zoneAt as hesepeZoneAt, groundHeightAt as hesepeGroundHeightAt,
-  HESEPE_WORLD, HESEPE_ZONES, HESEPE_POIS, HESEPE_ROADS, HESEPE_CAMERA_FAR, HESEPE_FOG
+  HESEPE_WORLD, HESEPE_ZONES, HESEPE_POIS, HESEPE_ROADS, HESEPE_CAMERA_FAR, HESEPE_FOG,
+  HESEPE_FASTTRAVEL_STOPS, nearestBusStop, busFareFor, busIsLocked, busQuoteFor
 } from './hesepe_world.js';
 
 const $ = (id) => document.getElementById(id);
@@ -2670,6 +2671,15 @@ function updateGtaHud(dt) {
         else html = `<span class="key">E</span>${def.name} betreten · Innenraum`;
       } else if (!B.driving && bulliCanEnter(B, player.position.x, player.position.z)) {
         html = `<span class="key">F</span>Heim-Bulli einsteigen · Sprit ${Math.round(B.fuel)}/${bulliFuelCapForLv(S.bulliTankLv)}, Ladung ${B.cargo}/${bulliCargoCapForLv(S.bulliCargoLv)}`;
+      } else if (!B.driving) {
+        const nearStop = nearestBusStop(player.position.x, player.position.z);
+        if (nearStop) {
+          const locked = busIsLocked(wantedStarsNow());
+          const fare = busFareFor(busContextNow());
+          html = locked
+            ? `<span class="key">B</span>Bus ab ${nearStop.stop.label}: gesperrt (${wantedStarsText(wantedStarsNow())})`
+            : `<span class="key">B</span>Bus ab ${nearStop.stop.label}: Ziel wählen (${fare > 0 ? eur(fare) : 'gratis'})`;
+        }
       }
     }
     if (html) {
@@ -3223,6 +3233,195 @@ function fadePortal(mid) {
     setTimeout(() => { portalFadeBusy = false; }, 240);
   }, 230);
   return true;
+}
+
+/* Bus-Schnellreise (B) + Hesepe-Auftraege (N): reine Regeln und
+   Zustandsmaschine liegen in hesepe_world.js, hier nur HUD, Fade-
+   Teleport und Auszahlung in den Spielstand. */
+let busModalOpen = false;
+let busChipText = '';
+let contractChipText = '';
+let contractHudKey = '';
+function busContextNow() {
+  return {
+    x: player.position.x, z: player.position.z,
+    geld: S.geld, ruf: S.ruf, day: S.dayNum || 1,
+    wanted: wantedStarsNow(), driving: B.driving
+  };
+}
+function closeBusModal() {
+  busModalOpen = false;
+  const modal = $('busModal');
+  if (modal) modal.hidden = true;
+}
+function openBusModal() {
+  const modal = $('busModal');
+  const list = $('busStopList');
+  const info = $('busModalInfo');
+  if (!modal || !list) return false;
+  if (B.driving) { toast('Bus geht nur zu Fuß. Erst mit F aussteigen.', 'bad'); playTone('bad'); return false; }
+  if (currentInteriorId) { toast('Bus geht nur draußen an einer Haltestelle.', 'bad'); playTone('bad'); return false; }
+  const ctx = busContextNow();
+  const near = nearestBusStop(ctx.x, ctx.z);
+  if (!near) {
+    toast('Keine Haltestelle in der Nähe. Geh zu einem H-Schild (B läuft erst nah dran).', 'bad');
+    playTone('bad');
+    return false;
+  }
+  const locked = busIsLocked(ctx.wanted);
+  const fare = busFareFor(ctx);
+  if (info) info.textContent = locked
+    ? `Gesperrt: ${wantedStarsText(ctx.wanted)} gesucht, der Bus fährt nicht.`
+    : `Ab ${near.stop.label} · ${fare > 0 ? `${eur(fare)} je Fahrt` : `gratis (Ruf ${S.ruf} / Tag ${ctx.day})`}`;
+  list.replaceChildren();
+  for (const stop of HESEPE_FASTTRAVEL_STOPS) {
+    const quote = busQuoteFor(stop.id, ctx);
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'busStopBtn';
+    btn.disabled = !quote.ok;
+    const distM = Math.round(Math.hypot(stop.x - ctx.x, stop.z - ctx.z));
+    const nameEl = document.createElement('span');
+    nameEl.textContent = `${stop.label} · ${distM} m`;
+    const fareEl = document.createElement('span');
+    fareEl.className = 'busFare';
+    fareEl.textContent = locked ? 'gesperrt'
+      : quote.reason === 'same-stop' ? 'hier'
+      : quote.reason === 'no-money' ? `${eur(fare)} · Geld fehlt`
+      : fare > 0 ? eur(fare) : 'gratis';
+    btn.append(nameEl, fareEl);
+    btn.addEventListener('click', () => travelBusTo(stop.id));
+    list.appendChild(btn);
+  }
+  modal.hidden = false;
+  busModalOpen = true;
+  return true;
+}
+function toggleBusModal() {
+  if (busModalOpen) { closeBusModal(); return false; }
+  return openBusModal();
+}
+function travelBusTo(id) {
+  const quote = busQuoteFor(id, busContextNow());
+  if (!quote.ok) {
+    const texts = {
+      'unknown-stop': 'Diese Haltestelle gibt es nicht.',
+      'driving': 'Bus geht nur zu Fuß. Erst mit F aussteigen.',
+      'wanted': `Gesucht ${wantedStarsText(S.wantedStars)}: der Bus fährt nicht.`,
+      'not-near-stop': 'Keine Haltestelle in der Nähe.',
+      'same-stop': 'Du bist schon hier.',
+      'no-money': `Bus kostet ${eur(quote.fare)}. Geld reicht nicht.`
+    };
+    toast(texts[quote.reason] || 'Bus fährt nicht.', 'bad');
+    playTone('bad');
+    return false;
+  }
+  const stop = quote.stop;
+  const fare = quote.fare;
+  const started = fadePortal(() => {
+    if (fare > 0) S.geld -= fare;
+    const gy = hesepeGroundHeightAt(stop.x, stop.z);
+    player.position.set(stop.x, gy, stop.z);
+    viewYaw = stop.yaw || 0;
+    viewPitch = -0.04;
+    skyDome.position.set(stop.x, gy, stop.z);
+    closeBusModal();
+    toast(`Angekommen: ${stop.label}${fare > 0 ? ` (${eur(fare)})` : ' (gratis)'}.`, 'gold');
+    playTone('coin');
+    saveState();
+    updateHUD();
+  });
+  if (!started) { toast('Bus fährt gleich los, einen Moment.', ''); return false; }
+  toast(`Bus nach ${stop.label}${fare > 0 ? ` für ${eur(fare)}` : ' (gratis)'}.`, 'gold');
+  return true;
+}
+function startContractByKey() {
+  const snap = hesepeWorld.contracts.snapshot();
+  if (snap.active) {
+    const a = snap.active;
+    toast(`Auftrag läuft: ${a.label} – ${a.stage === 'pickup' ? 'abholen bei' : 'liefern nach'} ${a.target.label}, noch ${a.timeLeft} s. Geschwindigkeit gibt Express +50 %.`, '');
+    return snap;
+  }
+  const after = hesepeWorld.contracts.start();
+  const a = after.active;
+  if (!a) return after;
+  toast(`Hesepe-Auftrag: ${a.label} – ${a.stage === 'pickup' ? 'abholen bei' : 'liefern nach'} ${a.target.label} (${eur(a.eur)}, +${a.ruf} Ruf, ${a.totalTime} s). Grüner GPS-Punkt und goldener Ring zeigen das Ziel.`, 'gold');
+  playTone('coin');
+  return after;
+}
+function applyContractEvent(ev) {
+  if (!ev || ev.type === 'none') return;
+  if (ev.type === 'picked') {
+    toast(`Abgeholt: ${ev.label} – jetzt nach ${ev.target.label} liefern.`, 'ok');
+    playTone('ok');
+    return;
+  }
+  if (ev.type === 'done') {
+    S.geld += ev.eur;
+    S.ruf = Math.max(0, Math.min(100, Math.round((S.ruf || 0) + ev.ruf)));
+    S.incrDeliveries = (S.incrDeliveries || 0) + 1;
+    S.bulliDeliveries = (S.bulliDeliveries || 0) + 1;
+    toast(`${ev.label} erledigt: +${eur(ev.eur)}${ev.express ? ' (Express +50 %)' : ''} · Serie x${Number(ev.mult).toFixed(2)} · +${ev.ruf} Ruf.`, 'gold');
+    playTone('coin');
+    saveState();
+    updateHUD();
+    return;
+  }
+  if (ev.type === 'timeout') {
+    toast(`Auftrag abgelaufen: ${ev.label}. Die Serie beginnt neu. Neuer Start mit N.`, 'bad');
+    playTone('bad');
+  }
+}
+function updateBusContractsHud(dt) {
+  const focusX = B.driving ? B.x : player.position.x;
+  const focusZ = B.driving ? B.z : player.position.z;
+  if (!currentInteriorId) {
+    applyContractEvent(hesepeWorld.contracts.tick(dt, focusX, focusZ));
+  }
+  const snap = hesepeWorld.contracts.snapshot();
+  const card = $('contractCard');
+  if (card) {
+    if (!snap.active) {
+      card.hidden = true;
+      contractHudKey = '';
+    } else {
+      const a = snap.active;
+      card.hidden = false;
+      const key = `${a.defId}|${a.stage}|${a.timeLeft}|${a.target.label}`;
+      if (key !== contractHudKey) {
+        contractHudKey = key;
+        const title = $('contractTitle');
+        const timer = $('contractTimer');
+        const text = $('contractText');
+        const bar = $('contractBar');
+        if (title) title.textContent = a.label;
+        if (timer) timer.textContent = `${a.timeLeft} s`;
+        if (text) text.textContent = `${a.stage === 'pickup' ? 'Abholen bei' : 'Liefern nach'} ${a.target.label} · ${eur(a.eur)} · +${a.ruf} Ruf · Serie x${snap.mult.toFixed(2)}`;
+        if (bar) bar.style.width = `${Math.max(0, Math.min(100, (a.timeLeft / Math.max(1, a.totalTime)) * 100))}%`;
+      }
+    }
+  }
+  const near = (!B.driving && !currentInteriorId) ? nearestBusStop(player.position.x, player.position.z) : null;
+  const busChip = $('busChip');
+  if (busChip) {
+    const txt = near ? 'Bus hier (B)' : 'Bus (B)';
+    if (txt !== busChipText) { busChipText = txt; busChip.textContent = txt; }
+    busChip.classList.toggle('near', !!near);
+  }
+  const contractChip = $('contractChip');
+  if (contractChip) {
+    const txt = snap.active ? `Auftrag ${snap.active.timeLeft}s (N)` : 'Hesepe-Auftrag (N)';
+    if (txt !== contractChipText) { contractChipText = txt; contractChip.textContent = txt; }
+    contractChip.classList.toggle('active', !!snap.active);
+  }
+}
+{
+  const busChip = $('busChip');
+  if (busChip) busChip.addEventListener('click', () => toggleBusModal());
+  const contractChip = $('contractChip');
+  if (contractChip) contractChip.addEventListener('click', () => startContractByKey());
+  const busClose = $('busCloseBtn');
+  if (busClose) busClose.addEventListener('click', () => closeBusModal());
 }
 function citySnapshot() {
   return {
@@ -9191,6 +9390,9 @@ window.addEventListener('keydown', (e) => {
   }
   if (!e.repeat && e.code === 'KeyI') toggleInventoryPanel();
   if (!e.repeat && e.code === 'KeyM') hesepeWorld.toggleMap();
+  if (!e.repeat && e.code === 'KeyB') toggleBusModal();
+  if (!e.repeat && e.code === 'KeyN') startContractByKey();
+  if (!e.repeat && e.code === 'Escape' && busModalOpen) closeBusModal();
 });
 window.addEventListener('keyup', (e) => keys.delete(e.code));
 window.addEventListener('blur', () => keys.clear());
@@ -9604,6 +9806,7 @@ function animate() {
       hour: clockHourForPhase((DAY_PHASE + elapsedGlobal / DAY_PERIOD) % 1),
       dayElev, interior: !!currentInteriorId, elapsed: elapsedGlobal, skyDome
     });
+    updateBusContractsHud(dt);
     for (const p of settledPeople) facePlayerTurn(p);
     if (resident && resident.state === 'waiting') facePlayerTurn(resident.obj);
     for (const dm of doorwayMeshes) {
@@ -9793,6 +9996,13 @@ window.__asylHesepe = {
   }),
   toggleMap: (force) => hesepeWorld.toggleMap(force),
   gps: hesepeWorld.gps,
+  busStops: HESEPE_FASTTRAVEL_STOPS,
+  busQuote: (id) => busQuoteFor(id, busContextNow()),
+  openBus: () => toggleBusModal(),
+  travelBus: (id) => travelBusTo(id),
+  busModalOpen: () => busModalOpen,
+  contracts: hesepeWorld.contracts,
+  startContract: () => startContractByKey(),
   clouds: () => hesepeWorld.clouds.map((c) => ({ x: c.x, y: c.y, z: c.z })),
   crossing: () => hesepeWorld.crossing(),
   lanternGlow: () => hesepeWorld.lanternGlow(),

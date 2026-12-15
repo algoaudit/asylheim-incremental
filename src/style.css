@@ -1167,4 +1167,45 @@ button:focus-visible, .chip:focus-visible {
   pointer-events: none; white-space: nowrap;
   box-shadow: 0 4px 16px rgba(0, 0, 0, 0.45);
 }
-#gpsHud[hidden] { display: none; }
+#gpsHud[hidden] { display: none; }
+#contractCard {
+  position: fixed; z-index: 44;
+  right: 12px; top: calc(118px + env(safe-area-inset-top));
+  width: min(320px, calc(100vw - 24px));
+  background: rgba(30, 32, 27, 0.82);
+  -webkit-backdrop-filter: blur(8px) saturate(1.25);
+  backdrop-filter: blur(8px) saturate(1.25);
+  border: 1px solid rgba(255, 194, 28, 0.55); border-top: 4px solid var(--amber2);
+  border-radius: var(--radius); box-shadow: var(--glass-shadow);
+  padding: 10px 12px 12px;
+}
+#contractCard[hidden] { display: none; }
+#contractCard p { margin: 6px 0 8px; color: var(--muted); font-weight: 650; font-size: 13px; line-height: 1.35; }
+#contractTimer { color: var(--amber2); font-weight: 800; }
+#contractBarWrap { height: 7px; background: rgba(255,255,255,0.14); border-radius: 99px; overflow: hidden; }
+#contractBar { height: 100%; width: 100%; background: var(--amber2); }
+#busModal {
+  position: fixed; z-index: 48;
+  left: 50%; top: calc(76px + env(safe-area-inset-top));
+  transform: translateX(-50%);
+  width: min(420px, calc(100vw - 20px));
+  max-height: calc(100vh - 190px); overflow: auto;
+  background: rgba(20, 24, 20, 0.94);
+  border: 1px solid rgba(57, 211, 83, 0.5); border-top: 5px solid #39d353;
+  border-radius: var(--radius); box-shadow: var(--glass-shadow);
+  padding: 12px 14px 14px;
+}
+#busModal[hidden] { display: none; }
+#busModalInfo { color: var(--muted); font-size: 12px; font-weight: 700; }
+#busStopList { display: grid; gap: 8px; margin-top: 10px; }
+.busStopBtn {
+  font: inherit; font-weight: 800; text-align: left; cursor: pointer;
+  display: flex; justify-content: space-between; gap: 10px;
+  padding: 11px 12px; border-radius: 12px;
+  background: #2c332a; color: var(--ink); border: 1px solid var(--glass-line);
+}
+.busStopBtn:hover:not(:disabled) { border-color: var(--amber2); }
+.busStopBtn:disabled { opacity: 0.48; cursor: default; }
+.busStopBtn .busFare { color: var(--amber2); white-space: nowrap; }
+#busModalHint { margin: 10px 0 0; color: var(--muted); font-size: 12px; font-weight: 650; line-height: 1.35; }
+#busChip.near, #contractChip.active { border-color: var(--amber2); color: var(--amber2); }

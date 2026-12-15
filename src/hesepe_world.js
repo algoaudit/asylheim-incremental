@@ -722,6 +722,162 @@ export function gpsInfoFor(marker, fx, fz) {
   return { dist, bearing: Math.round(bearing), compass, text: `GPS ${dist} m · ${compass}` };
 }
 
+/* ---- Bus-Schnellreise + Bulli-/Kurier-Auftraege (Gross-Hesepe).
+   Reine Daten- und Zustandsfunktionen ohne DOM: Fahrpreis 2 EUR,
+   gratis ab Ruf 85 oder Tag 10, gesperrt ab Wanted 2. Aufraege in
+   zwei Stufen (Abholen, Liefern), Restzeit 90..150 s, Express =
+   +50 % bei mehr als 40 % Restzeit, Serien-Multiplikator bis x1.5. ---- */
+export const BUS_CFG = {
+  fareEur: 2, freeRuf: 85, freeDay: 10, lockedWanted: 2, nearDist: 10
+};
+export const HESEPE_FASTTRAVEL_STOPS = [
+  { id: 'lab', label: 'HESEPE LAB', x: 10, z: 21, yaw: -Math.PI / 2 },
+  { id: 'rehhagen', label: 'IM REHHAGEN', x: -260, z: -78, yaw: Math.PI / 2 },
+  { id: 'sonderposten', label: 'B68 SONDERPOSTEN', x: 248, z: -24, yaw: Math.PI },
+  { id: 'anschluss', label: 'B68/B218 ANSCHLUSS', x: 198, z: 152, yaw: -Math.PI / 2 },
+  { id: 'kirche', label: 'HESEPE KIRCHE', x: 244, z: 52, yaw: Math.PI / 2 },
+  { id: 'bahnhof', label: 'BAHNHOF HESEPE', x: 341, z: 44, yaw: -Math.PI / 2 }
+];
+export function busStopById(id) {
+  return HESEPE_FASTTRAVEL_STOPS.find((s) => s.id === id) || null;
+}
+export function nearestBusStop(x, z, maxDist = BUS_CFG.nearDist) {
+  const px = Number(x) || 0;
+  const pz = Number(z) || 0;
+  let best = null;
+  let bestDist = Infinity;
+  for (const stop of HESEPE_FASTTRAVEL_STOPS) {
+    const d = Math.hypot(stop.x - px, stop.z - pz);
+    if (d < bestDist) { bestDist = d; best = stop; }
+  }
+  if (!best || bestDist > maxDist) return null;
+  return { stop: best, dist: Math.round(bestDist * 10) / 10 };
+}
+export function busFareFor(ctx = {}) {
+  const ruf = Number(ctx.ruf) || 0;
+  const day = Number(ctx.day !== undefined ? ctx.day : ctx.dayNum) || 1;
+  return (ruf >= BUS_CFG.freeRuf || day >= BUS_CFG.freeDay) ? 0 : BUS_CFG.fareEur;
+}
+export function busIsLocked(wanted) {
+  return (Math.floor(Number(wanted) || 0)) >= BUS_CFG.lockedWanted;
+}
+export function busQuoteFor(targetId, ctx = {}) {
+  const stop = busStopById(targetId);
+  const fare = busFareFor(ctx);
+  const near = nearestBusStop(ctx.x, ctx.z);
+  const base = { stop, fare, nearStop: near ? near.stop : null, dist: near ? near.dist : null };
+  if (!stop) return { ...base, ok: false, reason: 'unknown-stop' };
+  if (ctx.driving) return { ...base, ok: false, reason: 'driving' };
+  if (busIsLocked(ctx.wanted)) return { ...base, ok: false, reason: 'wanted' };
+  if (!near) return { ...base, ok: false, reason: 'not-near-stop' };
+  if (near.stop.id === stop.id) return { ...base, ok: false, reason: 'same-stop' };
+  if (fare > 0 && (Number(ctx.geld) || 0) < fare) return { ...base, ok: false, reason: 'no-money' };
+  return { ...base, ok: true, reason: 'ok' };
+}
+
+const SCHUL_POINT = { id: 'grundschule', label: 'GRUNDSCHULE HESEPE', x: HESEPE_WORLD.schoolX, z: HESEPE_WORLD.schoolZ };
+function stopPoint(id) {
+  const s = busStopById(id);
+  return s ? { id: s.id, label: s.label, x: s.x, z: s.z } : null;
+}
+export const HESEPE_CONTRACTS = [
+  { id: 'bahnhof-shuttle', label: 'Bahnhof-Shuttle', fromId: 'bahnhof', toId: 'lab', eur: 28, ruf: 3, timeSec: 120 },
+  { id: 'sonderposten-einkauf', label: 'Sonderposten-Einkauf', fromId: 'sonderposten', toId: 'lab', eur: 24, ruf: 2, timeSec: 110 },
+  { id: 'b68-aktenkurier', label: 'B68-Aktenkurier', fromId: 'lab', toId: 'kirche', eur: 32, ruf: 3, timeSec: 130 },
+  { id: 'grundschul-lieferung', label: 'Grundschul-Lieferung', fromId: 'lab', toId: 'grundschule', eur: 26, ruf: 2, timeSec: 115 },
+  { id: 'b218-expressfahrt', label: 'B218-Expressfahrt', fromId: 'anschluss', toId: 'bahnhof', eur: 42, ruf: 4, timeSec: 150 },
+  { id: 'rehhagen-rundfahrt', label: 'Rehhagen-Rundfahrt', fromId: 'rehhagen', toId: 'lab', eur: 30, ruf: 3, timeSec: 125 }
+].map((def) => ({
+  ...def,
+  from: stopPoint(def.fromId),
+  to: def.toId === 'grundschule' ? { ...SCHUL_POINT } : stopPoint(def.toId)
+}));
+export const CONTRACT_CFG = {
+  radius: 7, expressMinFrac: 0.4, expressMult: 1.5, streakStep: 0.1, streakMaxMult: 1.5
+};
+export function contractById(id) {
+  return HESEPE_CONTRACTS.find((c) => c.id === id) || null;
+}
+export function contractMultForStreak(streak) {
+  const s = Math.max(0, Math.floor(Number(streak) || 0));
+  return Math.min(CONTRACT_CFG.streakMaxMult, 1 + s * CONTRACT_CFG.streakStep);
+}
+export function contractPayoutFor(def, timeLeft, totalTime, streak) {
+  if (!def) return { eur: 0, ruf: 0, baseEur: 0, express: false, mult: 1 };
+  const total = Math.max(1, Number(totalTime) || Number(def.timeSec) || 1);
+  const left = Math.max(0, Number(timeLeft) || 0);
+  const express = left > total * CONTRACT_CFG.expressMinFrac;
+  const mult = contractMultForStreak(streak);
+  const eur = Math.round(def.eur * (express ? CONTRACT_CFG.expressMult : 1) * mult);
+  return { eur, ruf: def.ruf, baseEur: def.eur, express, mult };
+}
+export function createContractState() {
+  return { active: null, nextIdx: 0, streak: 0, done: 0 };
+}
+export function contractTargetFor(state) {
+  const a = state && state.active;
+  if (!a) return null;
+  const pt = a.stage === 'pickup' ? a.from : a.to;
+  if (!pt) return null;
+  return { x: pt.x, z: pt.z, label: pt.label, stage: a.stage };
+}
+export function startContract(state) {
+  if (!state || state.active) return state ? state.active : null;
+  const def = HESEPE_CONTRACTS[((state.nextIdx || 0) % HESEPE_CONTRACTS.length + HESEPE_CONTRACTS.length) % HESEPE_CONTRACTS.length];
+  state.active = {
+    defId: def.id, label: def.label, stage: 'pickup',
+    timeLeft: def.timeSec, totalTime: def.timeSec,
+    from: { ...def.from }, to: { ...def.to }, eur: def.eur, ruf: def.ruf
+  };
+  return state.active;
+}
+export function tickContract(state, dt, fx, fz) {
+  if (!state || !state.active) return { type: 'none' };
+  const a = state.active;
+  const def = contractById(a.defId);
+  a.timeLeft = Math.max(0, (Number(a.timeLeft) || 0) - Math.max(0, Number(dt) || 0));
+  if (a.timeLeft <= 0) {
+    state.active = null;
+    state.streak = 0;
+    return { type: 'timeout', defId: a.defId, label: a.label };
+  }
+  const target = contractTargetFor(state);
+  const dist = Math.hypot(target.x - (Number(fx) || 0), target.z - (Number(fz) || 0));
+  if (dist > CONTRACT_CFG.radius) return { type: 'none', target, dist: Math.round(dist) };
+  if (a.stage === 'pickup') {
+    a.stage = 'dropoff';
+    return { type: 'picked', defId: a.defId, label: a.label, target: contractTargetFor(state) };
+  }
+  const payout = contractPayoutFor(def, a.timeLeft, a.totalTime, state.streak);
+  const done = {
+    type: 'done', defId: a.defId, label: a.label,
+    eur: payout.eur, ruf: payout.ruf, baseEur: payout.baseEur,
+    express: payout.express, mult: payout.mult, streak: state.streak
+  };
+  state.active = null;
+  state.streak = Math.min(5, (state.streak || 0) + 1);
+  state.done = (state.done || 0) + 1;
+  state.nextIdx = (state.nextIdx || 0) + 1;
+  return done;
+}
+export function contractSnapshot(state) {
+  const s = state || createContractState();
+  const a = s.active;
+  const target = contractTargetFor(s);
+  const nextDef = HESEPE_CONTRACTS[((s.nextIdx || 0) % HESEPE_CONTRACTS.length + HESEPE_CONTRACTS.length) % HESEPE_CONTRACTS.length];
+  return {
+    active: a ? {
+      defId: a.defId, label: a.label, stage: a.stage,
+      timeLeft: Math.round(a.timeLeft), totalTime: a.totalTime,
+      eur: a.eur, ruf: a.ruf, target
+    } : null,
+    streak: s.streak || 0,
+    mult: contractMultForStreak(s.streak || 0),
+    done: s.done || 0,
+    nextLabel: nextDef ? nextDef.label : null
+  };
+}
+
 /* ---- 3D-Bau (nur mit THREE, ohne DOM-Zwang) ---- */
 function stdMat(color, roughness = 0.92, metalness = 0.02) {
   return new THREE.MeshStandardMaterial({ color, roughness, metalness });
@@ -1623,6 +1779,55 @@ export function buildHesepeWorld(opts = {}) {
   let gpsHudEl = null;
   let gpsCanvasBound = false;
   let lastGpsText = '';
+  /* Auftrags-Zielring: genau EIN wiederverwendetes Mesh fuer alle
+     Abhol-/Abgabepunkte, nur Position und Puls veraendern sich. */
+  const contractState = createContractState();
+  const contractRing = new THREE.Mesh(
+    new THREE.TorusGeometry(3.2, 0.22, 10, 48),
+    new THREE.MeshBasicMaterial({ color: 0xffc21c, transparent: true, opacity: 0.95 })
+  );
+  contractRing.name = 'contract-target-ring';
+  contractRing.rotation.x = Math.PI / 2;
+  contractRing.visible = false;
+  contractRing.castShadow = false;
+  contractRing.receiveShadow = false;
+  group.add(contractRing);
+  function syncContractRing(elapsed, step) {
+    const target = contractTargetFor(contractState);
+    if (!target) { contractRing.visible = false; return null; }
+    contractRing.visible = true;
+    contractRing.position.set(target.x, groundHeightAt(target.x, target.z) + 0.35, target.z);
+    const pulse = 1 + Math.sin((Number(elapsed) || 0) * 4) * 0.12;
+    contractRing.scale.set(pulse, pulse, 1);
+    contractRing.rotation.z += Math.max(0, Number(step) || 0) * 1.5;
+    return target;
+  }
+  function syncContractGps() {
+    const target = contractTargetFor(contractState);
+    if (target) setGpsMarker(target.x, target.z);
+    else clearGpsMarker();
+    return target;
+  }
+  const contractsApi = {
+    start: () => {
+      const a = startContract(contractState);
+      if (a) syncContractGps();
+      return contractSnapshot(contractState);
+    },
+    tick: (dt, fx, fz) => {
+      const ev = tickContract(contractState, dt, fx, fz);
+      if (ev.type === 'picked' || ev.type === 'done' || ev.type === 'timeout') syncContractGps();
+      return ev;
+    },
+    snapshot: () => contractSnapshot(contractState),
+    target: () => contractTargetFor(contractState),
+    clear: () => {
+      contractState.active = null;
+      contractState.streak = 0;
+      syncContractGps();
+      return contractSnapshot(contractState);
+    }
+  };
   function ensureGpsHud() {
     if (!doc) return null;
     if (gpsHudEl) return gpsHudEl;
@@ -1908,6 +2113,7 @@ export function buildHesepeWorld(opts = {}) {
     }
     if (!gpsCanvasBound) bindGpsCanvas();
     updateGpsHud();
+    syncContractRing(elapsed, step);
     /* Himmel wandert mit dem Fokus mit (Sonne/Mond/Sterne haengen an der
        Kuppel): auch 600 m weit die B68 entlang bleibt alles am Himmel. */
     if (ctx.skyDome && !ctx.interior && ctx.focusX !== undefined) {
@@ -1953,6 +2159,10 @@ export function buildHesepeWorld(opts = {}) {
       gps: gpsMarker
         ? { ...gpsMarker, ...gpsInfoFor(gpsMarker, lastCtx.focusX || 0, lastCtx.focusZ || 0) }
         : null,
+      contract: contractSnapshot(contractState),
+      contractRing: contractRing.visible
+        ? { x: contractRing.position.x, z: contractRing.position.z }
+        : null,
       mapOpen
     };
   }
@@ -1971,6 +2181,7 @@ export function buildHesepeWorld(opts = {}) {
       houses: houses.length, trees: trees.length, fields: fields.length, cars: hwCars.length,
       barracks: CAMPUS_BARRACKS.length, ears: HESEPE_EARS.length,
       clouds: cloudClusters.length, busStops: HESEPE_BUS_STOPS.length,
+      fasttravelStops: HESEPE_FASTTRAVEL_STOPS.length, contractDefs: HESEPE_CONTRACTS.length,
       townSigns: HESEPE_TOWN_SIGNS.length, directionSigns: HESEPE_DIRECTION_SIGNS.length,
       lanterns: lanternPts.length, crossingLamps: 4
     },
@@ -1989,6 +2200,8 @@ export function buildHesepeWorld(opts = {}) {
       ),
       handleMapClick
     },
+    contracts: contractsApi,
+    contractRing,
     updateHighwayMeshes, updateBirdMeshes, updateCloudMeshes
   };
 }
