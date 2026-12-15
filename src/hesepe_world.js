@@ -1876,6 +1876,291 @@ export function updateBusShelterSigns(shelters, hour) {
   return updated;
 }
 
+/* ---- Grafik-Detail Pfeiler 14 (Web): deutsche Strassenrand-Sicherheit
+   als EINE Gruppe `hesepe-roadside-safety` (userData.isDynamicEffect
+   = true, 0 neue PointLights): 20 verzinkte Stahl-Leitplanken-Segmente
+   (1 InstancedMesh inkl. je 2 Pfosten) beidseits der B68-Bruecke an den
+   Rampen (x = 180 +- 8,2 m, bündig zu den vorhandenen Ansatz-Leitplanken
+   bei +- 8,2 m, Mitte exakt auf groundHeightAt + 0,72 m, auf den Rampen
+   dem Hoehenprofil geneigt), 20 klassische Leitpfosten entlang Im
+   Rehhagen (Nordstrasse z = -64, je 10 links/rechts bei +- 4,6 m) mit
+   20 Reflektor-Kappen (weiss suedseitig, amber nordseitig; emissive
+   tags dezent 0,2, abends bei hour >= 19 || hour < 6 kraeftig 2,0) und
+   6 gelb-schwarze Kurven-Richtungstafeln an der Einmuendung
+   Im Rehhagen / B68 sowie an den 4 Rampen der 2-Ohren-Anschlussstelle
+   B68/B218 (HESEPE_EARS). Alles steht exakt auf heightAt (Standard:
+   groundHeightAt) und abseits von Fahrbahnmitten, LAB-Zufahrt
+   (x = 0, z 10..32) und Bulli-Parkzone (4,5 / 13,5, r = 4,2). ---- */
+export const ROADSIDE_SAFETY_CFG = {
+  railY: 0.72, railLen: 3.2, railH: 0.32, railThick: 0.09, railOffsetM: 8.2,
+  railColor: 0xb9bfc6, railRoughness: 0.38, railMetalness: 0.85,
+  postOffsetM: 4.6, rehNordZ: -64, postH: 1.05, postW: 0.18, bandH: 0.2, bandY: 0.84,
+  postColor: 0xf2f0e6, bandColor: 0x1d1d20,
+  reflectorWhite: 0xffffff, reflectorAmber: 0xffb020, reflectorY: 0.97,
+  dayIntensity: 0.2, nightIntensity: 2.0,
+  signPostH: 2.6, signPanelW: 1.7, signPanelH: 0.92, signPanelY: 2.05,
+  bulliPark: { x: 4.5, z: 13.5, r: 4.2 }
+};
+const roadsideRailSegs = [];
+for (const side of [-1, 1]) {
+  const sideId = side < 0 ? 'west' : 'ost';
+  const rx = 180 + side * ROADSIDE_SAFETY_CFG.railOffsetM;
+  for (let i = 0; i < 5; i++) {
+    roadsideRailSegs.push({
+      id: `${sideId}-rampe-nord-${i + 1}`, label: `B68-Leitplanke Rampe Nord ${sideId} ${i + 1}`,
+      x: rx, z: 107.6 + i * ROADSIDE_SAFETY_CFG.railLen, ry: Math.PI / 2,
+      len: ROADSIDE_SAFETY_CFG.railLen, side: sideId, ramp: 'nord'
+    });
+  }
+  for (let i = 0; i < 5; i++) {
+    roadsideRailSegs.push({
+      id: `${sideId}-rampe-sued-${i + 1}`, label: `B68-Leitplanke Rampe Sued ${sideId} ${i + 1}`,
+      x: rx, z: 159.6 + i * ROADSIDE_SAFETY_CFG.railLen, ry: Math.PI / 2,
+      len: ROADSIDE_SAFETY_CFG.railLen, side: sideId, ramp: 'sued'
+    });
+  }
+}
+const roadsideDelineatorPosts = [];
+for (let i = 0; i < 10; i++) {
+  const x = -12 + i * 16;
+  roadsideDelineatorPosts.push({
+    id: `nord-${i + 1}`, label: `Leitpfosten Im Rehhagen Nord ${i + 1}`,
+    x, z: ROADSIDE_SAFETY_CFG.rehNordZ - ROADSIDE_SAFETY_CFG.postOffsetM,
+    side: 'nord', reflector: 'amber'
+  });
+}
+for (let i = 0; i < 10; i++) {
+  const x = -12 + i * 16;
+  roadsideDelineatorPosts.push({
+    id: `sued-${i + 1}`, label: `Leitpfosten Im Rehhagen Sued ${i + 1}`,
+    x, z: ROADSIDE_SAFETY_CFG.rehNordZ + ROADSIDE_SAFETY_CFG.postOffsetM,
+    side: 'sued', reflector: 'weiss'
+  });
+}
+export const ROADSIDE_SAFETY_LAYOUT = {
+  guardrails: roadsideRailSegs,
+  posts: roadsideDelineatorPosts,
+  signs: [
+    { id: 'rehhagen-nord', label: 'Kurve Im Rehhagen / B68 Nord', x: 164, z: -70.6, ry: 0.88, chevrons: 'rechts' },
+    { id: 'rehhagen-sued', label: 'Kurve Im Rehhagen / B68 Sued', x: 164, z: -57.4, ry: 2.26, chevrons: 'links' },
+    { id: 'ear-sw-1', label: 'Kurve Anschlussstelle Suedwest Rampe B68', x: 163, z: 164, ry: 2.38, chevrons: 'rechts' },
+    { id: 'ear-sw-2', label: 'Kurve Anschlussstelle Suedwest Rampe B218', x: 150.5, z: 148, ry: 1.64, chevrons: 'links' },
+    { id: 'ear-ne-1', label: 'Kurve Anschlussstelle Nordost Rampe B68', x: 196, z: 116, ry: -0.7, chevrons: 'links' },
+    { id: 'ear-ne-2', label: 'Kurve Anschlussstelle Nordost Rampe B218', x: 209.5, z: 132.5, ry: -Math.PI / 2, chevrons: 'rechts' }
+  ]
+};
+export function roadsideReflectorIntensityAt(hour) {
+  return ruralLightOnAt(hour) ? ROADSIDE_SAFETY_CFG.nightIntensity : ROADSIDE_SAFETY_CFG.dayIntensity;
+}
+/* Alle Teile als EINE Gruppe `hesepe-roadside-safety`
+   (userData.isDynamicEffect = true, 0 neue PointLights): die 20
+   Leitplanken-Segmente mit ihren 40 Pfosten in EINEM InstancedMesh
+   (Mitte je Segment exakt bei heightAt + 0,72, geneigt wie die Rampe),
+   die 20 Leitpfosten-Koerper + Schwarzbaender in einem weiteren
+   InstancedMesh (instanceColor) und die 20 Reflektor-Kappen als 2
+   InstancedMeshes mit geteilter Emissive-Intensitaet (weiss/amber).
+   Die 6 Richtungstafeln sind je eine Untergruppe mit Galvanik-Pfosten
+   und gelb-schwarzer Chevron-Tafel (Canvas, ohne DOM Fallback-Gelb). */
+export function createGermanRoadsideSafety(heightAt = groundHeightAt) {
+  const hAt = typeof heightAt === 'function' ? heightAt : groundHeightAt;
+  const C = ROADSIDE_SAFETY_CFG;
+  const root = new THREE.Group();
+  root.name = 'hesepe-roadside-safety';
+  root.userData.isDynamicEffect = true;
+  const dummy = new THREE.Object3D();
+  dummy.rotation.order = 'YXZ';
+  /* 20 verzinkte Leitplanken-Segmente + 40 Pfosten, 1 InstancedMesh. */
+  const guardrails = ROADSIDE_SAFETY_LAYOUT.guardrails;
+  const railMesh = new THREE.InstancedMesh(
+    new THREE.BoxGeometry(1, 1, 1),
+    stdMat(C.railColor, C.railRoughness, C.railMetalness),
+    guardrails.length * 3
+  );
+  railMesh.name = 'hesepe-guardrails';
+  railMesh.userData.isDynamicEffect = true;
+  railMesh.userData.isRoadsideGuardrail = true;
+  railMesh.frustumCulled = false;
+  railMesh.castShadow = true;
+  railMesh.receiveShadow = true;
+  const guardGroundY = [];
+  let rIdx = 0;
+  for (const seg of guardrails) {
+    const gy = hAt(seg.x, seg.z);
+    guardGroundY.push(gy);
+    const grade = hAt(seg.x, seg.z + 0.5) - hAt(seg.x, seg.z - 0.5);
+    dummy.position.set(seg.x, gy + C.railY, seg.z);
+    dummy.rotation.set(0, seg.ry, -Math.atan(grade));
+    dummy.scale.set(seg.len, C.railH, C.railThick);
+    dummy.updateMatrix();
+    railMesh.setMatrixAt(rIdx++, dummy.matrix);
+    for (const lz of [-1, 1]) {
+      const pz = seg.z + lz * (seg.len / 2 - 0.25);
+      dummy.position.set(seg.x, hAt(seg.x, pz) + C.railY / 2, pz);
+      dummy.rotation.set(0, seg.ry, 0);
+      dummy.scale.set(0.14, C.railY, 0.14);
+      dummy.updateMatrix();
+      railMesh.setMatrixAt(rIdx++, dummy.matrix);
+    }
+  }
+  railMesh.instanceMatrix.needsUpdate = true;
+  root.add(railMesh);
+  /* 20 Leitpfosten-Koerper + Schwarzbaender, 1 InstancedMesh. */
+  const delineators = ROADSIDE_SAFETY_LAYOUT.posts;
+  const postMesh = new THREE.InstancedMesh(
+    new THREE.BoxGeometry(1, 1, 1),
+    stdMat(0xffffff, 0.6, 0.05),
+    delineators.length * 2
+  );
+  postMesh.name = 'hesepe-leitpfosten';
+  postMesh.userData.isDynamicEffect = true;
+  postMesh.userData.isRoadsideDelineator = true;
+  postMesh.frustumCulled = false;
+  postMesh.castShadow = true;
+  postMesh.receiveShadow = true;
+  const postWhite = new THREE.Color(C.postColor);
+  const bandBlack = new THREE.Color(C.bandColor);
+  const postGroundY = [];
+  let pIdx = 0;
+  for (const def of delineators) {
+    const gy = hAt(def.x, def.z);
+    postGroundY.push(gy);
+    dummy.position.set(def.x, gy + C.postH / 2, def.z);
+    dummy.rotation.set(0, 0, 0);
+    dummy.scale.set(C.postW, C.postH, C.postW);
+    dummy.updateMatrix();
+    postMesh.setMatrixAt(pIdx, dummy.matrix);
+    postMesh.setColorAt(pIdx, postWhite);
+    pIdx++;
+    dummy.position.set(def.x, gy + C.bandY, def.z);
+    dummy.scale.set(C.postW + 0.01, C.bandH, C.postW + 0.01);
+    dummy.updateMatrix();
+    postMesh.setMatrixAt(pIdx, dummy.matrix);
+    postMesh.setColorAt(pIdx, bandBlack);
+    pIdx++;
+  }
+  postMesh.instanceMatrix.needsUpdate = true;
+  if (postMesh.instanceColor) postMesh.instanceColor.needsUpdate = true;
+  root.add(postMesh);
+  /* 20 Reflektor-Kappen: weiss (suedseitig, 10) und amber
+     (nordseitig, 10), je ein InstancedMesh mit geteiltem Material. */
+  const makeReflectorMat = (hex) => new THREE.MeshStandardMaterial({
+    color: hex, emissive: new THREE.Color(hex),
+    emissiveIntensity: C.dayIntensity, roughness: 0.35, metalness: 0
+  });
+  const reflectorWhiteMat = makeReflectorMat(C.reflectorWhite);
+  const reflectorAmberMat = makeReflectorMat(C.reflectorAmber);
+  const capMeshes = {};
+  for (const kind of ['weiss', 'amber']) {
+    const defs = delineators.filter((d) => d.reflector === kind);
+    const capMesh = new THREE.InstancedMesh(
+      new THREE.BoxGeometry(1, 1, 1),
+      kind === 'weiss' ? reflectorWhiteMat : reflectorAmberMat,
+      defs.length
+    );
+    capMesh.name = kind === 'weiss' ? 'hesepe-reflectors-white' : 'hesepe-reflectors-amber';
+    capMesh.userData.isDynamicEffect = true;
+    capMesh.userData.isRoadsideReflector = true;
+    capMesh.userData.reflectorKind = kind;
+    capMesh.frustumCulled = false;
+    capMesh.receiveShadow = false;
+    defs.forEach((def, i) => {
+      const gy = hAt(def.x, def.z);
+      const towardRoad = def.side === 'sued' ? -1 : 1;
+      dummy.position.set(def.x, gy + C.reflectorY, def.z + towardRoad * (C.postW / 2 + 0.035));
+      dummy.rotation.set(0, 0, 0);
+      dummy.scale.set(0.2, 0.17, 0.07);
+      dummy.updateMatrix();
+      capMesh.setMatrixAt(i, dummy.matrix);
+    });
+    capMesh.instanceMatrix.needsUpdate = true;
+    capMeshes[kind] = capMesh;
+    root.add(capMesh);
+  }
+  /* 6 gelb-schwarze Kurven-Richtungstafeln. */
+  const galvMat = stdMat(0xa8adb5, 0.45, 0.6);
+  const backMat = stdMat(0x2b2f2c, 0.6, 0.3);
+  const signGroundY = [];
+  for (const def of ROADSIDE_SAFETY_LAYOUT.signs) {
+    const gy = hAt(def.x, def.z);
+    signGroundY.push(gy);
+    const g = new THREE.Group();
+    g.name = `roadside-sign-${def.id}`;
+    g.position.set(def.x, gy, def.z);
+    g.rotation.y = def.ry;
+    g.userData = {
+      isRoadsideSign: true, kind: 'directionSign', id: def.id, label: def.label,
+      x: def.x, z: def.z, ry: def.ry, groundY: gy, chevrons: def.chevrons
+    };
+    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.06, C.signPostH, 10), galvMat);
+    post.name = `roadside-sign-${def.id}-post`;
+    post.position.y = C.signPostH / 2;
+    post.castShadow = true;
+    g.add(post);
+    boxMesh(g, C.signPanelW + 0.12, C.signPanelH + 0.12, 0.06, backMat, 0, C.signPanelY, 0)
+      .name = `roadside-sign-${def.id}-back`;
+    const panel = canvasPanel(C.signPanelW, C.signPanelH, 512, 280, 0xffd800, (ctx, Wp, Hp) => {
+      ctx.fillStyle = '#ffd800';
+      ctx.fillRect(0, 0, Wp, Hp);
+      ctx.strokeStyle = '#111111';
+      ctx.lineWidth = 14;
+      ctx.strokeRect(10, 10, Wp - 20, Hp - 20);
+      ctx.fillStyle = '#111111';
+      ctx.strokeStyle = '#111111';
+      ctx.lineWidth = 34;
+      ctx.lineCap = 'square';
+      const dirSign = def.chevrons === 'links' ? -1 : 1;
+      for (let ci = 0; ci < 3; ci++) {
+        const cxp = Wp * (0.28 + ci * 0.23);
+        const cyp = Hp / 2;
+        ctx.beginPath();
+        ctx.moveTo(cxp - dirSign * 42, cyp - 62);
+        ctx.lineTo(cxp + dirSign * 42, cyp);
+        ctx.lineTo(cxp - dirSign * 42, cyp + 62);
+        ctx.stroke();
+      }
+    });
+    panel.name = `roadside-sign-${def.id}-panel`;
+    panel.position.set(0, C.signPanelY, 0.045);
+    panel.castShadow = false;
+    panel.userData = { isRoadsideSignPanel: true, kind: 'chevronPanel', id: def.id };
+    g.add(panel);
+    root.add(g);
+  }
+  root.userData.guardrailCount = guardrails.length;
+  root.userData.postCount = delineators.length;
+  root.userData.reflectorCount = capMeshes.weiss.count + capMeshes.amber.count;
+  root.userData.signCount = ROADSIDE_SAFETY_LAYOUT.signs.length;
+  root.userData.railInstances = railMesh.count;
+  root.userData.postInstances = postMesh.count;
+  root.userData.guardrailGroundY = guardGroundY;
+  root.userData.postGroundY = postGroundY;
+  root.userData.signGroundY = signGroundY;
+  root.userData.reflectorMaterials = [reflectorWhiteMat, reflectorAmberMat];
+  root.userData.reflectorWhiteMaterial = reflectorWhiteMat;
+  root.userData.reflectorAmberMaterial = reflectorAmberMat;
+  return root;
+}
+/* Schaltet alle Reflektor-Kappen eines Safety-Baums (Gruppe, Array,
+   Einzel-Mesh oder Teilbaum) auf Tag (0,2) oder Abend/Nacht (2,0) um.
+   Rueckgabe: Anzahl umgeschalteter Kappen (Instanzen). Ohne Baum: 0. */
+export function updateRoadsideReflectors(safety, hour) {
+  const intensity = roadsideReflectorIntensityAt(hour);
+  let updated = 0;
+  const apply = (o) => {
+    if (o && o.userData && o.userData.isRoadsideReflector && o.material
+      && 'emissiveIntensity' in o.material) {
+      o.material.emissiveIntensity = intensity;
+      updated += typeof o.count === 'number' ? o.count : 1;
+    }
+  };
+  if (Array.isArray(safety)) {
+    for (const s of safety) if (s && typeof s.traverse === 'function') s.traverse(apply);
+  } else if (safety && typeof safety.traverse === 'function') {
+    safety.traverse(apply);
+  }
+  return updated;
+}
+
 /* LAB-Haupthalle (Masse aus main.js buildWorld): Boden 28,4 x 16,4 m
    bei (0, 0), FLOOR_Y 0,12, Fliesenebene 0,172; Innenwaende x +-13,975
    und z -7,975 (Wandstaerke 0,35 bei x +-14,15 / z -8,15). Spieler-Spawn
@@ -4874,6 +5159,15 @@ export function buildHesepeWorld(opts = {}) {
     addObstacle(def.x, def.z, 2.6);
     addBulliBlocker(def.x, def.z, 2.8);
   }
+  /* Strassenrand-Sicherheit (Pfeiler 14): 20 verzinkte B68-Leitplanken an
+     den Brueckenrampen, 20 Leitpfosten mit Reflektor-Kappen entlang Im
+     Rehhagen (z = -64) und 6 Kurven-Richtungstafeln als EINE Gruppe
+     ausserhalb des statischen Budgets (isDynamicEffect), 0 PointLights.
+     Alle Teile stehen exakt auf groundHeightAt und abseits von
+     Fahrbahnmitten, LAB-Zufahrt und Bulli-Parkzone; die Reflektoren
+     folgen im Tick der Stunde (0,2 tags, 2,0 abends/nachts). */
+  const roadsideSafety = createGermanRoadsideSafety(groundHeightAt);
+  group.add(roadsideSafety);
 
   // Ziehende Wolken: 14 Cluster (je 3 weiche Puffs) in EINEM
   // InstancedMesh bei 115..160 m. Der Tick driftet sie langsam im Wind
@@ -5534,6 +5828,8 @@ export function buildHesepeWorld(opts = {}) {
     updateShopNeonBars(shopNeonBars, ctx.hour);
     /* H-Schilder der Bushaltestellen: tags 0,25, abends/nachts 2,2. */
     updateBusShelterSigns(busShelters, ctx.hour);
+    /* Leitpfosten-Reflektoren: tags 0,2, abends/nachts 2,0. */
+    updateRoadsideReflectors(roadsideSafety, ctx.hour);
     storkMesh.visible = dayUp;
     /* Wolken driften immer (auch drinnen unsichtbar durchs Dach) und
        tragen die Tagesfarbe; Bahnuebergang blinkt mit dem RB18. */
@@ -5781,7 +6077,11 @@ export function buildHesepeWorld(opts = {}) {
       nightStars: NIGHT_STARFIELD_CFG.count,
       moonHalos: 1,
       busShelters: BUS_SHELTER_LAYOUT.length,
-      busShelterSigns: BUS_SHELTER_LAYOUT.length
+      busShelterSigns: BUS_SHELTER_LAYOUT.length,
+      roadsideGuardrails: ROADSIDE_SAFETY_LAYOUT.guardrails.length,
+      roadsidePosts: ROADSIDE_SAFETY_LAYOUT.posts.length,
+      roadsideReflectors: ROADSIDE_SAFETY_LAYOUT.posts.length,
+      roadsideSigns: ROADSIDE_SAFETY_LAYOUT.signs.length
     },
     cars: hwCars, bus: busState, train: trainState, birds,
     clouds: cloudClusters, lanternPts,
@@ -5818,6 +6118,7 @@ export function buildHesepeWorld(opts = {}) {
     courtyardProps,
     ruralFences,
     busShelters,
+    roadsideSafety,
     lightningGlow: () => lightningState.glow,
     rainVisible: () => rainMesh.visible,
     updateHighwayMeshes, updateBirdMeshes, updateCloudMeshes, updateRainMeshes
