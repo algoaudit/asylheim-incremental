@@ -84,6 +84,9 @@ static GtaHesepeDiscovery g_hdState; // GTA-HESEPE-DISCOVERY HOOK: Entdeckungs-S
 #include "gta_hesepe_visual_life.h" // WAVE4-VL HOOK: Windraeder/B68-Portal/Wahrzeichen-Gluehen (Adapter unten)
 #include "gta_hesepe_rural_life.h" // GTA-RURAL-LIFE HOOK: Stichkanal-Binnenschiff/Traktor/Stoerche (Adapter unten)
 #include "gta_ps2_gfx_details.h" // GTA-GFX-DETAILS HOOK: Strassenmarkierungen/Zebrastreifen/Dachdetails/Abendfenster (124 Boxen, 0 wallCols)
+#include "gta_ps2_gfx_bulli_upgrades.h" // GTA-GFX-BULLI-UPGRADES HOOK: Sichtbare 3D-Upgrade-Anbauteile am Heim-Bulli (8 Boxen, 0 wallCols)
+#include "gta_ps2_gfx_guardrails_posts.h" // GTA-GFX-GUARDRAILS-POSTS HOOK: B68-Leitplanken/Reflektor-Leitpfosten/Kurven-Tafeln (46 Boxen)
+#include "gta_ps2_gfx_bus_shelters.h" // GTA-GFX-BUS-SHELTERS HOOK: 6 Glasdach-Bushaltestellen-Haeuschen mit H-Schild (54 Boxen, 0 wallCols)
 #include "gta_hesepe_night_lamps.h" // WAVE5-NL HOOK: 28 Abend-/Nacht-Laternen (Adapter unten)
 #include "gta_ps2_gfx_foliage_fences.h" // GTA-GFX-FOLIAGE-FENCES HOOK: Pfeiler 10 Allee-Baeume/Wallhecken/Weidezaeune (60 Boxen, Adapter unten)
 #include "gta_ps2_gfx_traffic_lights.h" // GTA-GFX-TRAFFIC-LIGHTS HOOK: Abend-Scheinwerfer & rote Ruecklichter (Adapter unten)
@@ -91,6 +94,8 @@ static GtaHesepeDiscovery g_hdState; // GTA-HESEPE-DISCOVERY HOOK: Entdeckungs-S
 #include "gta_ps2_gfx_water_flags.h" // GTA-GFX-WATER-FLAGS HOOK: Stichkanal-Wasserglanz/Fahnenmasten/Leuchtreklame (Adapter unten)
 #include "gta_ps2_gfx_particles.h" // GTA-GFX-PARTICLES HOOK: Bulli-Staub & Abend-Gluehwuermchen (Adapter unten)
 #include "gta_ps2_gfx_courtyard_props.h" // GTA-GFX-COURTYARD-PROPS HOOK: LAB-Hof-Props (Adapter unten)
+#include "gta_ps2_gfx_heim_expansions_3d.h" // GTA-GFX-HEIM-EXP3D HOOK: Sichtbare 3D-Heim-Ausbauten (Solardach/Sprachkurs/Garten/Wallbox, 24 Boxen, Adapter unten)
+#include "gta_ps2_gfx_hero_polish.h" // GTA-PS2-GFX-HERO-POLISH HOOK: LAB-Hof- und Ortskern-Nahdetails (Adapter unten)
 
 // Engine-Schicht (diese Runde): direkter PS2SDK-Pad-Weg, Audio ueber
 // audsrv und Lua-Skripte von der Disc. harte Spiellogik bleibt C++.
@@ -124,8 +129,10 @@ static void vlFrameHook(float dt); // WAVE4-VL HOOK: dt fuer vlTick im Renderer 
 static void rlBootHook();          // GTA-RURAL-LIFE HOOK: Rural-Life-Boxen beim Weltbau (Adapter unten)
 static void rlFrameHook(float dt); // GTA-RURAL-LIFE HOOK: dt fuer rlTick im Renderer merken
 static void gfxStaticBootHook(); // GTA-GFX-DETAILS HOOK: 100 statische Boxen beim Weltbau (Grid)
+static void gfxBusBootHook(); // GTA-GFX-BUS-SHELTERS HOOK: 54 statische Boxen beim Weltbau (Grid)
 static void gfxDynBootHook();    // GTA-GFX-DETAILS HOOK: 24 Abendfenster nach vlBootHook (dynamisch)
 static void gfxRenderTickHook(); // GTA-GFX-DETAILS HOOK: Daemmerung im Renderer mit glowAmt
+static void gfxGuardBootHook(); // GTA-GFX-GUARDRAILS-POSTS HOOK: 46 statische Boxen beim Weltbau (Grid)
 static void nlBootHook();          // WAVE5-NL HOOK: Nachtlaternen-Boxen beim Weltbau (Adapter unten)
 static void tlBootHook();          // GTA-GFX-TRAFFIC-LIGHTS HOOK: Lichtbalken-Boxen beim Weltbau (Adapter unten)
 static void rpBootHook();          // GTA-GFX-RAIN-PUDDLES HOOK: Pfuetzen-Boxen beim Weltbau (Adapter unten)
@@ -133,6 +140,8 @@ static void wfBootHook();          // GTA-GFX-WATER-FLAGS HOOK: Wasserglanz/Fahn
 static void gpBootHook();          // GTA-GFX-PARTICLES HOOK: Partikel-Boxen beim Weltbau (Adapter unten)
 static void gpFrameHook(float dt); // GTA-GFX-PARTICLES HOOK: dt fuer gpTick im Renderer merken
 static void cpBootHook();          // GTA-GFX-COURTYARD-PROPS HOOK: Hof-Props statisch vor Spieler-Block (Adapter unten)
+static void he3dBootHook();        // GTA-GFX-HEIM-EXP3D HOOK: 24 Heim-Ausbau-Boxen beim Weltbau (Adapter unten)
+static void hpBootHook();          // // GTA-PS2-GFX-HERO-POLISH HOOK: 36 Nahdetails statisch vor Spieler-Block (Adapter unten)
 static void hcFrameHook(float dt, unsigned int pressed, float elapsed); // WAVE4-HC HOOK fwd
 static void trFrameHook(float dt); // GTA-TROPHIES HOOK fwd: 10 Live-Trigger + trTick (Def. bei hcFrameHook)
 static void modalSignal(const char *kindName, int tone); // Meldung wartet: Ton + Log
@@ -1473,6 +1482,9 @@ static GtaBulliFeel::BulliFeelState g_bulliFeel;
 static GtaGfxLightState g_gfxLight;
 static void gfxBootHook(); // GTA-GFX-LIGHTING HOOK (Definition vor renderFrame)
 static void gfxFrameHook(); // GTA-GFX-LIGHTING HOOK (Definition vor renderFrame)
+static void bulliUpBootHook(); // GTA-GFX-BULLI-UPGRADES HOOK (Definition vor renderFrame)
+static void bulliUpStoreDt(float dt); // GTA-GFX-BULLI-UPGRADES HOOK: dt fuer Warnbalken merken
+static void bulliUpFrameHook(); // GTA-GFX-BULLI-UPGRADES HOOK (Definition vor renderFrame)
 // PS2-WEATHER-FX HOOK: Wetter-FX-Stand (Tick in updateGame, Draw in drawHud).
 static GtaWeatherFxState gWfxState;
 static void wfxEnsureInit() { if (!gWfxState.started) wfxInit(&gWfxState); }
@@ -7287,7 +7299,10 @@ static void buildRoom() {
     hesepe1to1BuildAll();
     gfxFolBootHook(); // GTA-GFX-FOLIAGE-FENCES HOOK: Pfeiler 10 vor Spieler-Block (Far-Render-Raster)
     cpBootHook(); // GTA-GFX-COURTYARD-PROPS HOOK: statisch vor Spieler-Block -> far_render-Grid
+    hpBootHook(); // GTA-PS2-GFX-HERO-POLISH HOOK: 36 Nahdetails statisch vor Spieler-Block -> far_render-Grid
     gfxStaticBootHook(); // GTA-GFX-DETAILS HOOK: Fahrbahnmarkierungen + Dachdetails vor Spieler-Block (statisches Grid, 450 m)
+    gfxGuardBootHook(); // GTA-GFX-GUARDRAILS-POSTS HOOK: B68-Leitplanken + Reflektor-Pfosten vor Spieler-Block (statisches Grid, 450 m)
+    gfxBusBootHook(); // GTA-GFX-BUS-SHELTERS HOOK: 6 Haltestellen-Haeuschen vor Spieler-Block (statisches Grid, 450 m)
     { int pOk = 0; for (int pi3 = 0; pi3 < 5; pi3++) if (portalMarkerCpu[pi3] >= 0) pOk++;
       printf("portal_checks interiors=5 markers=%d wallcols=%d cpu_boxes=%d\n",
              pOk, numWallCols, numCpuBoxes); fflush(stdout); }
@@ -7427,11 +7442,13 @@ static void buildRoom() {
     vlBootHook(); // WAVE4-VL HOOK: nach Spieler-Block -> dynamischer Bereich
     rlBootHook(); // GTA-RURAL-LIFE HOOK: direkt nach vlBootHook -> dynamischer Bereich
     gfxDynBootHook(); // GTA-GFX-DETAILS HOOK: 24 Abendfenster im dynamischen Bereich (ab playerCpuStart)
+    bulliUpBootHook(); // GTA-GFX-BULLI-UPGRADES HOOK: 8 Upgrade-Anbauteile im dynamischen Bereich (ab playerCpuStart)
     nlBootHook(); // WAVE5-NL HOOK: direkt nach vlBootHook -> dynamischer Bereich
     tlBootHook(); // GTA-GFX-TRAFFIC-LIGHTS HOOK: direkt nach nlBootHook -> dynamischer Bereich
     rpBootHook(); // GTA-GFX-RAIN-PUDDLES HOOK: direkt nach nlBootHook -> dynamischer Bereich
     wfBootHook(); // GTA-GFX-WATER-FLAGS HOOK: direkt nach nlBootHook -> dynamischer Bereich
     gpBootHook(); // GTA-GFX-PARTICLES HOOK: direkt nach nlBootHook -> dynamischer Bereich
+    he3dBootHook(); // GTA-GFX-HEIM-EXP3D HOOK: direkt nach gpBootHook -> dynamischer Bereich
     initDiagTriangle();
     poseFigure(&playerFig, playerX, playerY, playerYaw, 0.0f);
     for (int i = 0; i < numNpcs; i++)
@@ -12926,6 +12943,7 @@ static void updateGame(float dt, float elapsed) {
     livingWorldFrameHook(dt); // GTA-LIVING-WORLD HOOK
     aliveFrameHook(dt); // HESEPE-ALIVE HOOK: 1:1-Slots/Zone/Uebergang
     vlFrameHook(dt); // WAVE4-VL HOOK: dt fuer vlTick im Renderer merken
+    bulliUpStoreDt(dt); // GTA-GFX-BULLI-UPGRADES HOOK: dt fuer Warnbalken-Blinken merken
     gpFrameHook(dt); // GTA-GFX-PARTICLES HOOK: dt fuer gpTick im Renderer merken
     rlFrameHook(dt); // GTA-RURAL-LIFE HOOK: dt fuer rlTick im Renderer merken
     if (drivingBulli) { bulliX = playerX; bulliY = playerY; bulliSyncMesh(); }
@@ -15677,6 +15695,165 @@ static void tlRenderTickHook() {
     tlTick(&g_tlState, &g_tlHost, poses, TL_VEHICLE_COUNT, glowAmt);
 }
 
+// ---- GTA-GFX-HEIM-EXP3D HOOK: Sichtbare 3D-Heim-Ausbaustufen (Adapter) ----
+// Die 4 gekauften Heim-Ausbaustufen aus gta_heim_expansion.h
+// (heimExpMask Bits 0..3) werden als echte 3D-Geometrie auf dem
+// LAB-Campus sichtbar: Solardach auf der LAB-Halle, offener
+// Sprachkurs-Pavillon auf dem Ost-Hof, Hochbeete auf dem
+// West-Hof und eine leuchtende Wallbox neben dem Bulli-
+// Parkplatz. Genau 24 appendCpuBox (kein librw-Atomic, keine
+// Textur), 0 Wandkollisionen (Dach, Hofraeume westlich/oestlich
+// der Halle und 4,1 m westlich der Bulli-Mitte blockieren weder
+// Tuer-Korridor noch Bulli-Spawn). Abgeschaltete Ausbauten
+// parken auf z = -50 m; solange heimExpMask unveraendert
+// bleibt, kostet der Tick exakt 0 Host-Aufrufe (Dirty-Maske im
+// Modul).
+// Boot-Reihenfolge: he3dBootHook laeuft beim Weltbau direkt
+// nach gpBootHook, also nach dem Spieler-Block
+// (playerCpuStart/playerCpuCount stehen bereits). Alle 24
+// Boxen liegen damit im dynamischen Bereich (Index >=
+// playerCpuStart + playerCpuCount) und werden vom Renderer
+// jeden Frame frisch gezeichnet.
+// Pool-Wache: ohne 28 freie Plaetze in cpuBoxes[3800] bleibt
+// die Ausbau-Welt aus (kein Ueberlauf; appendCpuBox waecht mit).
+// Tick: he3dRenderTickHook laeuft im Renderer direkt nach
+// gpRenderTickHook (vor Box-Emit) und meldet heimExpMask an
+// he3dTick; ein Bitwechsel baut den Ausbau im selben Frame auf.
+static int he3dHostAddBox(void *ctx, float cx, float cy, float cz,
+                          float hx, float hy, float hz,
+                          int r, int g, int b, int glow) {
+    float cen[3];
+    float ax0[3] = {1.0f, 0.0f, 0.0f};
+    float ax1[3] = {0.0f, 1.0f, 0.0f};
+    float ax2[3] = {0.0f, 0.0f, 1.0f};
+    int ci;
+    (void)ctx;
+    cen[0] = cx; cen[1] = cy; cen[2] = cz;
+    ci = appendCpuBox(cen, ax0, ax1, ax2, hx, hy, hz, 0.0f,
+                      makeColor(r, g, b));
+    if (ci < 0) return -1;
+    cpuBoxes[ci].texTop = -1;
+    cpuBoxes[ci].texSide = -1;
+    cpuBoxes[ci].glow = glow ? 1 : 0;
+    return ci;
+}
+// ---- GTA-PS2-GFX-HERO-POLISH HOOK: Nahdetails (Adapter) ----
+// 36 statische Boxen aus gta_ps2_gfx_hero_polish.h (LAB-Hof-
+// Parkplaetze, 3 Glascontainer, 4 Strassenschilder und
+// Hof-/Dachdetails): je Eintrag genau eine appendCpuBox
+// (kein librw-Atomic, keine Textur), 0 wallCols, kein Tick
+// und keine Updates (0 Laufzeit-CPU-Kosten). Boot-Reihenfolge:
+// hpBootHook laeuft beim Weltbau direkt nach cpBootHook,
+// also VOR dem Spieler-Block (playerCpuStart/playerCpuCount
+// stehen noch nicht). Alle 36 Boxen liegen damit im
+// statischen Bereich (Index < playerCpuStart) und werden
+// vom gta_far_render-Grid ab 450 m Sichtweite gekegelt,
+// gedistanziert und gecullt.
+// Pool-Wache: ohne 36+2 freie Plaetze in cpuBoxes[3800]
+// bleibt die Veredelung aus (kein Ueberlauf; appendCpuBox
+// waecht mit). Statik-Wache: steht der Spieler-Block schon,
+// bricht der Hook ab, statt doch dynamisch zu landen.
+static int hpHostAddBox(void *ctx, float cx, float cy, float cz,
+                        float hx, float hy, float hz,
+                        int r, int g, int b, int glow) {
+    float cen[3];
+    float ax0[3] = {1.0f, 0.0f, 0.0f};
+    float ax1[3] = {0.0f, 1.0f, 0.0f};
+    float ax2[3] = {0.0f, 0.0f, 1.0f};
+    int ci;
+    (void)ctx;
+    cen[0] = cx; cen[1] = cy; cen[2] = cz;
+    ci = appendCpuBox(cen, ax0, ax1, ax2, hx, hy, hz, 0.0f,
+                      makeColor(r, g, b));
+    if (ci < 0) return -1;
+    cpuBoxes[ci].texTop = -1;
+    cpuBoxes[ci].texSide = -1;
+    cpuBoxes[ci].glow = glow ? 1 : 0;
+    return ci;
+}
+static int he3dHostUpdateBox(void *ctx, int idx,
+                             float cx, float cy, float cz,
+                             float hx, float hy, float hz,
+                             int r, int g, int b, int glow) {
+    CpuBox *box;
+    (void)ctx;
+    if (idx < 0 || idx >= numCpuBoxes) return 0;
+    box = &cpuBoxes[idx];
+    box->cen[0] = cx; box->cen[1] = cy; box->cen[2] = cz;
+    box->hx = hx; box->hy = hy; box->hz = hz;
+    box->col = makeColor(r, g, b);
+    box->colB = box->col;
+    box->glow = glow ? 1 : 0;
+    box->rad = sqrtf(hx * hx + hy * hy + hz * hz);
+    return 1;
+}
+static He3dState g_he3dState;
+static He3dHost g_he3dHost;
+static int g_he3dEnabled = 0;
+static void he3dBootHook() {
+    int before = numCpuBoxes;
+    int dynStart = (playerCpuStart >= 0) ? playerCpuStart + playerCpuCount : 0;
+    if (numCpuBoxes + 28 > 3800) {
+        printf("heim expansions 3d AUS: cpuBoxes=%d + 28 > 3800\n",
+               numCpuBoxes);
+        fflush(stdout);
+        return;
+    }
+    if (before < dynStart) {
+        printf("heim expansions 3d AUS: start=%d < dyn_start=%d\n",
+               before, dynStart);
+        fflush(stdout);
+        return;
+    }
+    g_he3dHost.addBox = he3dHostAddBox;
+    g_he3dHost.updateBox = he3dHostUpdateBox;
+    g_he3dHost.ctx = 0;
+    if (he3dBuild(&g_he3dState, &g_he3dHost) != HE3D_BOX_COUNT) {
+        printf("heim expansions 3d AUS: nur %d boxen gebaut\n",
+               g_he3dState.builtBoxes);
+        fflush(stdout);
+        return;
+    }
+    g_he3dEnabled = 1;
+    printf("heim expansions 3d ready boxes=%d cpu_boxes=%d dyn_start=%d first=%d\n",
+           g_he3dState.builtBoxes, numCpuBoxes, dynStart, before);
+    fflush(stdout);
+}
+static void he3dRenderTickHook() {
+    if (!g_he3dEnabled) return;
+    he3dTick(&g_he3dState, &g_he3dHost, heimExpMask); // GTA-GFX-HEIM-EXP3D HOOK: 0 Calls bei konstanter Maske
+}
+static HpState g_hpState;
+static HpHost g_hpHost;
+static int g_hpEnabled = 0;
+static void hpBootHook() {
+    int before = numCpuBoxes;
+    if (playerCpuStart >= 0) {
+        printf("hero polish AUS: spieler-block steht schon (start=%d)\n",
+               playerCpuStart);
+        fflush(stdout);
+        return;
+    }
+    if (numCpuBoxes + HP_BOX_COUNT + 2 > 3800) {
+        printf("hero polish AUS: cpuBoxes=%d + %d + 2 > 3800\n",
+               numCpuBoxes, HP_BOX_COUNT);
+        fflush(stdout);
+        return;
+    }
+    g_hpHost.addBox = hpHostAddBox;
+    g_hpHost.ctx = 0;
+    if (hpBuild(&g_hpState, &g_hpHost) != HP_BOX_COUNT) {
+        printf("hero polish AUS: nur %d boxen gebaut\n",
+               g_hpState.builtBoxes);
+        fflush(stdout);
+        return;
+    }
+    g_hpEnabled = 1;
+    printf("hero polish ready boxes=%d cpu_boxes=%d first=%d statisch_vor_spieler=1\n",
+           g_hpState.builtBoxes, numCpuBoxes, before);
+    fflush(stdout);
+}
+
 static void vlRenderTickHook() {
     float dt;
     if (!g_vlEnabled && !g_wfEnabled) return;
@@ -15690,6 +15867,98 @@ static void vlRenderTickHook() {
                             drivingBulli ? bulliX : playerX,
                             drivingBulli ? bulliY : playerY); // GTA-GFX-RAIN-PUDDLES HOOK: 0 Calls bei Trockenheit
     if (g_wfEnabled) wfTick(&g_wfState, &g_wfHost, dt, glowAmt); // GTA-GFX-WATER-FLAGS HOOK: Wasserglanz/Fahnen/Reklame mit glowAmt
+}
+// ---- GTA-GFX-BULLI-UPGRADES HOOK: PS2-Grafik-Pfeiler 13 (Heim-Bulli-Anbauteile) ----
+// Host wie Visual Life/GFX-Details: addBox -> appendCpuBox (Handle =
+// CpuBox-Index), updateRotBox setzt Mittelpunkt/Achsen/Farbe aus
+// R = Rz(yaw)*Ry(pitch)*Rx(roll) neu (vlAxesFromRPY oben, pitch/roll
+// der Anbauteile immer 0; Halbmasse vom addBox). Park-z <= -49 gilt
+// als versteckt (hidden), sonst sichtbar. 0 wallCols: alle Teile
+// sitzen am Bulli bzw. auf seinem Dach.
+// Reihenfolge: bulliUpBootHook laeuft beim Weltbau direkt nach
+// gfxDynBootHook, also nach dem Spieler-Block (playerCpuStart/
+// playerCpuCount stehen bereits). Alle 8 Boxen liegen im
+// dynamischen Bereich und folgen bulliX/bulliY/bulliYaw je Bild
+// (bulliUpFrameHook im Renderer nach gfxFrameHook; Dirty-Flag im
+// Modul: 0 Host-Calls, wenn kein Upgrade verbaut ist und der
+// Bulli steht). Pool-Wache: ohne 12 freie Plaetze in
+// cpuBoxes[3800] bleibt das Modul aus (kein Ueberlauf).
+struct GtaBulliUpAdapter : public BulliUpHost {
+    virtual int addBox(float cx, float cy, float cz,
+                       float yaw, float pitch, float roll,
+                       float hx, float hy, float hz,
+                       int texId, int r, int g, int b, int glow) {
+        float ax0[3], ax1[3], ax2[3];
+        float cen[3];
+        int ci;
+        vlAxesFromRPY(yaw, pitch, roll, ax0, ax1, ax2);
+        cen[0] = cx; cen[1] = cy; cen[2] = cz;
+        ci = appendCpuBox(cen, ax0, ax1, ax2, hx, hy, hz, 0.0f,
+                          makeColor(r, g, b));
+        if (ci < 0) return -1;
+        cpuBoxes[ci].texTop = texId;
+        cpuBoxes[ci].texSide = texId;
+        if (glow) cpuBoxes[ci].glow = 1;
+        cpuBoxes[ci].hidden = (cz <= -49.0f) ? 1 : 0; // GTA-GFX-BULLI-UPGRADES HOOK: Park-z = aus
+        return ci;
+    }
+    virtual void updateRotBox(int handle,
+                              float cx, float cy, float cz,
+                              float yaw, float pitch, float roll,
+                              int r, int g, int b, int glow) {
+        float ax0[3], ax1[3], ax2[3];
+        CpuBox *box;
+        if (handle < 0 || handle >= numCpuBoxes) return;
+        box = &cpuBoxes[handle];
+        vlAxesFromRPY(yaw, pitch, roll, ax0, ax1, ax2);
+        box->cen[0] = cx; box->cen[1] = cy; box->cen[2] = cz;
+        memcpy(box->ax0, ax0, sizeof(box->ax0));
+        memcpy(box->ax1, ax1, sizeof(box->ax1));
+        memcpy(box->ax2, ax2, sizeof(box->ax2));
+        box->col = makeColor(r, g, b);
+        box->colB = box->col;
+        box->glow = glow ? 1 : 0;
+        box->hidden = (cz <= -49.0f) ? 1 : 0; // GTA-GFX-BULLI-UPGRADES HOOK: Park-z = aus
+    }
+};
+static BulliUpState g_bulliUpState;
+static GtaBulliUpAdapter g_bulliUpHost;
+static int g_bulliUpEnabled = 0;
+static float g_bulliUpDt = 0.0f;
+static void bulliUpStoreDt(float dt) {
+    g_bulliUpDt = dt; // GTA-GFX-BULLI-UPGRADES HOOK
+}
+static void bulliUpBootHook() {
+    int before = numCpuBoxes;
+    int dynStart = (playerCpuStart >= 0) ? playerCpuStart + playerCpuCount : 0;
+    if (3800 - numCpuBoxes < BU_POOL_MIN_FREE) { // GTA-GFX-BULLI-UPGRADES HOOK: Pool-Wache 12 frei
+        printf("ps2 gfx bulli AUS: cpuBoxes=%d + %d > 3800\n",
+               numCpuBoxes, BU_POOL_MIN_FREE);
+        fflush(stdout);
+        return;
+    }
+    int made = bulliUpBuild(&g_bulliUpState, &g_bulliUpHost);
+    if (made != BU_BOX_COUNT) {
+        printf("ps2 gfx bulli AUS: nur %d boxen gebaut\n", made);
+        fflush(stdout);
+        return;
+    }
+    g_bulliUpEnabled = 1;
+    printf("ps2 gfx bulli ready boxen=%d cpu_boxes=%d dyn_start=%d first=%d\n",
+           BU_BOX_COUNT, numCpuBoxes, dynStart, before);
+    fflush(stdout);
+}
+static void bulliUpFrameHook() {
+    BulliUpInput in;
+    if (!g_bulliUpEnabled) return;
+    memset(&in, 0, sizeof(in));
+    in.bulliX = bulliX; in.bulliY = bulliY; in.bulliYaw = bulliYaw;
+    in.bulliSpeed = bulliSpeed;
+    in.driving = drivingBulli ? 1 : 0;
+    in.cargoLv = bulliCargoLv; in.tankLv = bulliTankLv; in.motorLv = bulliMotorLv;
+    in.bulliCargo = bulliCargo;
+    in.contractActive = hcIsActive() ? 1 : 0; // GTA-GFX-BULLI-UPGRADES HOOK
+    bulliUpTick(&g_bulliUpState, &g_bulliUpHost, &in, g_bulliUpDt);
 }
 // ---- GTA-GFX-DETAILS HOOK: PS2-Grafik-Pfeiler 2 (Fahrbahn/Daecker/Abendfenster) ----
 // Host wie Visual Life: addBox -> appendCpuBox (Handle = CpuBox-Index),
@@ -15785,6 +16054,109 @@ static void gfxDynBootHook() {
 static void gfxRenderTickHook() {
     if (!g_gfxDynEnabled) return;
     gfxEveningTick(&g_gfxState, &g_gfxHost, glowAmt); // GTA-GFX-DETAILS HOOK
+}
+// ---- GTA-GFX-BUS-SHELTERS HOOK: PS2-Grafik-Pfeiler 12 (Haltestellen-Haeuschen) ----
+// Host wie GFX-Details: addBox -> appendCpuBox (Handle = CpuBox-Index),
+// Achsen aus vlAxesFromRPY(yaw, 0, 0) oben wiederverwendet. 0 wallCols:
+// die Haeuschen stehen mit Abstand neben den Fahrbahnen und werden
+// nie als Wandkollision gemeldet. Kein Tick: rein statisch, nach dem
+// einmaligen Aufbau 0 Laufzeit-Kosten. Reihenfolge: gfxBusBootHook
+// laeuft beim Weltbau direkt nach gfxStaticBootHook VOR dem
+// Spieler-Block (Index < playerCpuStart, statisches
+// gta_far_render-Grid bis 450 m).
+// Pool-Wache: ohne GFXBUS_TOTAL_BOXES freie Plaetze in cpuBoxes[3800]
+// bleibt das Modul aus (kein Ueberlauf).
+struct GfxBusShelterAdapter : public GfxBusShelterHost {
+    virtual int addBox(float cx, float cy, float cz, float yaw,
+                       float hx, float hy, float hz,
+                       int r, int g, int b, int glow) {
+        float ax0[3], ax1[3], ax2[3];
+        float cen[3];
+        int ci;
+        vlAxesFromRPY(yaw, 0.0f, 0.0f, ax0, ax1, ax2);
+        cen[0] = cx; cen[1] = cy; cen[2] = cz;
+        ci = appendCpuBox(cen, ax0, ax1, ax2, hx, hy, hz, 0.0f,
+                          makeColor(r, g, b));
+        if (ci < 0) return -1;
+        cpuBoxes[ci].texTop = -1;
+        cpuBoxes[ci].texSide = -1;
+        if (glow) cpuBoxes[ci].glow = 1;
+        return ci;
+    }
+};
+static GfxBusShelterState g_gfxBusState;
+static GfxBusShelterAdapter g_gfxBusHost;
+static int g_gfxBusEnabled = 0;
+static void gfxBusBootHook() {
+    int before = numCpuBoxes;
+    if (numCpuBoxes + GFXBUS_TOTAL_BOXES > 3800) {
+        printf("ps2 gfx bus shelters AUS: cpuBoxes=%d + %d > 3800\n",
+               numCpuBoxes, GFXBUS_TOTAL_BOXES);
+        fflush(stdout);
+        return;
+    }
+    gfxBusShelterReset(&g_gfxBusState);
+    if (gfxBusShelterBuild(&g_gfxBusState, &g_gfxBusHost) != GFXBUS_TOTAL_BOXES) {
+        printf("ps2 gfx bus shelters AUS: nur %d boxen gebaut\n",
+               g_gfxBusState.builtBoxes);
+        fflush(stdout);
+        return;
+    }
+    g_gfxBusEnabled = 1;
+    printf("ps2 gfx bus shelters ready boxen=%d cpu_boxes=%d first=%d\n",
+           g_gfxBusState.builtBoxes, numCpuBoxes, before);
+    fflush(stdout);
+}
+// ---- GTA-GFX-GUARDRAILS-POSTS HOOK: PS2-Grafik-Pfeiler 14 (Leitplanken/Pfosten/Tafeln) ----
+// Host: addBox -> appendCpuBox (Handle = CpuBox-Index), Achsen aus
+// R = Rz(yaw) (vlAxesFromRPY oben wiederverwendet). 0 wallCols: alle
+// Boxen stehen am Fahrbahnrand. Reihenfolge: gfxGuardBootHook laeuft
+// beim Weltbau VOR dem Spieler-Block (Index < playerCpuStart,
+// statisches gta_far_render-Grid bis 450 m). Pool-Wache: ohne
+// GFXG_TOTAL_BOXES freie Plaetze in cpuBoxes[3800] bleibt das Modul
+// aus (kein Ueberlauf).
+struct GtaGfxGuardAdapter : public GtaGfxGuardHost {
+    virtual int addBox(float cx, float cy, float cz,
+                       float yaw,
+                       float hx, float hy, float hz,
+                       int texId, int r, int g, int b, int glow) {
+        float ax0[3], ax1[3], ax2[3];
+        float cen[3];
+        int ci;
+        vlAxesFromRPY(yaw, 0.0f, 0.0f, ax0, ax1, ax2);
+        cen[0] = cx; cen[1] = cy; cen[2] = cz;
+        ci = appendCpuBox(cen, ax0, ax1, ax2, hx, hy, hz, 0.0f,
+                          makeColor(r, g, b));
+        if (ci < 0) return -1;
+        cpuBoxes[ci].texTop = texId;
+        cpuBoxes[ci].texSide = texId;
+        if (glow) cpuBoxes[ci].glow = 1;
+        return ci;
+    }
+};
+static GtaGfxGuardState g_gfxGuardState;
+static GtaGfxGuardAdapter g_gfxGuardHost;
+static int g_gfxGuardEnabled = 0;
+static void gfxGuardBootHook() {
+    int before = numCpuBoxes;
+    if (numCpuBoxes + GFXG_TOTAL_BOXES > 3800) {
+        printf("ps2 gfx guardrails AUS: cpuBoxes=%d + %d > 3800\n",
+               numCpuBoxes, GFXG_TOTAL_BOXES);
+        fflush(stdout);
+        return;
+    }
+    gfxGuardReset(&g_gfxGuardState);
+    if (gfxGuardBuildStatic(&g_gfxGuardState, &g_gfxGuardHost) != GFXG_TOTAL_BOXES) {
+        printf("ps2 gfx guardrails AUS: nur %d boxen gebaut\n",
+               g_gfxGuardState.staticCount);
+        fflush(stdout);
+        return;
+    }
+    g_gfxGuardEnabled = 1;
+    printf("ps2 gfx guardrails ready planken=%d pfosten=%d tafeln=%d cpu_boxes=%d first=%d\n",
+           g_gfxGuardState.railCount, g_gfxGuardState.postCount,
+           g_gfxGuardState.signCount, numCpuBoxes, before);
+    fflush(stdout);
 }
 #include "gta_radar_hud.h" // GTA-RADAR-HUD HOOK: Bezel/N-Pip/Wegpfeil/Popups/Ausdauer
 #include "gta_gps_bus_travel.h" // GTA-GPS-BUS HOOK: GPS-Zielpfeil + Linienbus-Haltestellen
@@ -17458,8 +17830,10 @@ static void renderFrame() {
     g_gfxLight.glowAmt = glowAmt; // GTA-GFX-LIGHTING HOOK: echte Atmosphaeren-Glut fuer Fenster/Lampen
     daySunDir[0] = g_gfxLight.sunX; daySunDir[1] = g_gfxLight.sunY; daySunDir[2] = g_gfxLight.sunZ; // GTA-GFX-LIGHTING HOOK: Meshes teilen die LUT-Sonne
     gfxFrameHook(); // GTA-GFX-LIGHTING HOOK: 26 Schatten-/Lichtboxen poseieren
+    bulliUpFrameHook(); // GTA-GFX-BULLI-UPGRADES HOOK: 8 Upgrade-Anbauteile poseieren (0 Calls steady)
     vlRenderTickHook(); // WAVE4-VL HOOK: Rotoren/Gluehen mit aktuellem glowAmt, vor Box-Emit
     gpRenderTickHook(); // GTA-GFX-PARTICLES HOOK: Bulli-Staub/Gluehwuermchen mit aktuellem glowAmt
+    he3dRenderTickHook(); // GTA-GFX-HEIM-EXP3D HOOK: Heim-Ausbaustufen mit heimExpMask (0 Calls steady)
     rlRenderTickHook(); // GTA-RURAL-LIFE HOOK: Binnenschiff/Traktor/Stoerche mit aktuellem glowAmt, vor Box-Emit
     gfxRenderTickHook(); // GTA-GFX-DETAILS HOOK: Abendfenster mit glowAmt umschalten (0 Calls steady)
     float camEye[3], camTgt[3];
