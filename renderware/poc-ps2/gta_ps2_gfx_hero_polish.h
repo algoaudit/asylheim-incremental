@@ -10,7 +10,7 @@
 // const-Tabelle und Host-Rueckrufe wie bei den Hof-Props.
 //
 // Budget (50-FPS-Garantie): genau 36 statische Boxen
-// (HP_BOX_COUNT = 36), null Wandkollisionen. Weil der
+// (HP_BOX_COUNT = 27), null Wandkollisionen. Weil der
 // Boot-Hook im Weltaufbau VOR dem Spieler-Block laeuft,
 // landen alle Boxen im statischen Bereich
 // (< playerCpuStart) und damit im gta_far_render-Grid:
@@ -74,7 +74,7 @@
 
 #include <stddef.h>
 
-#define HP_BOX_COUNT 36
+#define HP_BOX_COUNT 27
 #define HP_PARK_BOXES 10
 #define HP_CONTAINER_BOXES 9
 #define HP_SIGN_BOXES 8
@@ -117,7 +117,7 @@ struct HpDef {
     int glow;
 };
 
-// Die 36 Veredelungs-Boxen in Baufolge (Meter, Ursprung
+// Die 27 Veredelungs-Boxen in Baufolge (Meter, Ursprung
 // Hallenmitte). Jede Gruppe haelt ihre Bauart-Reihenfolge
 // ein; der _test vergleicht diese Tabelle zeilengenau mit
 // dem Kompilat.
@@ -127,17 +127,10 @@ static const HpDef kHpProps[HP_BOX_COUNT] = {
     {HP_KIND_PARK, HP_PART_PARK_STRIPE, -6.5f, -13.85f, 0.035f, 2.90f, 0.09f, 0.018f, 232, 234, 238, 0},
     {HP_KIND_PARK, HP_PART_PARK_STRIPE, -9.55f, -15.5f, 0.035f, 0.09f, 1.65f, 0.018f, 232, 234, 238, 0},
     {HP_KIND_PARK, HP_PART_PARK_STRIPE, -3.45f, -15.5f, 0.035f, 0.09f, 1.65f, 0.018f, 232, 234, 238, 0},
-    // Gruppe A: Besucherbuchten Ost-Hof (A4..A9), flach
-    {HP_KIND_PARK, HP_PART_PARK_STRIPE, 16.8f, -15.0f, 0.035f, 0.09f, 2.50f, 0.018f, 232, 234, 238, 0},
-    {HP_KIND_PARK, HP_PART_PARK_STRIPE, 19.6f, -15.0f, 0.035f, 0.09f, 2.50f, 0.018f, 232, 234, 238, 0},
-    {HP_KIND_PARK, HP_PART_PARK_STRIPE, 22.4f, -15.0f, 0.035f, 0.09f, 2.50f, 0.018f, 232, 234, 238, 0},
-    {HP_KIND_PARK, HP_PART_PARK_STRIPE, 25.2f, -15.0f, 0.035f, 0.09f, 2.50f, 0.018f, 232, 234, 238, 0},
-    {HP_KIND_PARK, HP_PART_PARK_STRIPE, 21.0f, -12.35f, 0.035f, 4.29f, 0.09f, 0.018f, 232, 234, 238, 0},
-    {HP_KIND_PARK, HP_PART_PARK_STRIPE, 21.0f, -17.85f, 0.035f, 4.29f, 0.09f, 0.018f, 232, 234, 238, 0},
-    // Gruppe B: Braunglas (27,0,-20,8), Korpus/Dach/Einwurf
-    {HP_KIND_CONTAINER, HP_PART_CONT_BODY, 27.0f, -20.8f, 0.65f, 1.10f, 0.60f, 0.65f, 122, 84, 48, 0},
-    {HP_KIND_CONTAINER, HP_PART_CONT_ROOF, 27.0f, -20.8f, 1.36f, 1.16f, 0.66f, 0.07f, 94, 64, 36, 0},
-    {HP_KIND_CONTAINER, HP_PART_CONT_INLET, 27.0f, -21.42f, 0.92f, 0.30f, 0.04f, 0.26f, 214, 188, 150, 0},
+    // Gruppe B: Braunglas (34,8,-20,8), Korpus/Dach/Einwurf
+    {HP_KIND_CONTAINER, HP_PART_CONT_BODY, 34.8f, -20.8f, 0.65f, 1.10f, 0.60f, 0.65f, 122, 84, 48, 0},
+    {HP_KIND_CONTAINER, HP_PART_CONT_ROOF, 34.8f, -20.8f, 1.36f, 1.16f, 0.66f, 0.07f, 94, 64, 36, 0},
+    {HP_KIND_CONTAINER, HP_PART_CONT_INLET, 34.8f, -21.42f, 0.92f, 0.30f, 0.04f, 0.26f, 214, 188, 150, 0},
     // Gruppe B: Gruenglas (29,6,-20,8), Korpus/Dach/Einwurf
     {HP_KIND_CONTAINER, HP_PART_CONT_BODY, 29.6f, -20.8f, 0.65f, 1.10f, 0.60f, 0.65f, 44, 106, 62, 0},
     {HP_KIND_CONTAINER, HP_PART_CONT_ROOF, 29.6f, -20.8f, 1.36f, 1.16f, 0.66f, 0.07f, 32, 84, 48, 0},
@@ -158,21 +151,15 @@ static const HpDef kHpProps[HP_BOX_COUNT] = {
     // Gruppe C: Kirchplatz (1053,-27)
     {HP_KIND_SIGN, HP_PART_SIGN_POST, 1053.0f, -27.0f, 1.15f, 0.06f, 0.06f, 1.15f, 92, 96, 100, 0},
     {HP_KIND_SIGN, HP_PART_SIGN_PLATE, 1053.0f, -27.0f, 2.05f, 1.10f, 0.05f, 0.28f, 240, 240, 238, 0},
-    // Gruppe D: Kaminholz Westhof (-18,5,-4,0), Stapel+Decke
-    {HP_KIND_WOOD, HP_PART_WOOD_STACK, -18.5f, -4.0f, 0.45f, 1.05f, 0.48f, 0.45f, 132, 94, 54, 0},
-    {HP_KIND_WOOD, HP_PART_WOOD_COVER, -18.5f, -4.0f, 0.96f, 1.12f, 0.54f, 0.07f, 96, 68, 40, 0},
+    // Gruppe D: Kaminholz Westhof (-18,5,-6,2), Stapel+Decke
+    {HP_KIND_WOOD, HP_PART_WOOD_STACK, -18.5f, -6.2f, 0.45f, 1.05f, 0.48f, 0.45f, 132, 94, 54, 0},
+    {HP_KIND_WOOD, HP_PART_WOOD_COVER, -18.5f, -6.2f, 0.96f, 1.12f, 0.54f, 0.07f, 96, 68, 40, 0},
     // Gruppe D: Kaminholz Nordhof (-10,13,5), Stapel+Decke
     {HP_KIND_WOOD, HP_PART_WOOD_STACK, -10.0f, 13.5f, 0.45f, 1.05f, 0.48f, 0.45f, 124, 88, 50, 0},
     {HP_KIND_WOOD, HP_PART_WOOD_COVER, -10.0f, 13.5f, 0.96f, 1.12f, 0.54f, 0.07f, 96, 68, 40, 0},
     // Gruppe D: Geraeteschuppen Nordwest (-17,5,9,5), Korpus+Dach
     {HP_KIND_SHED, HP_PART_SHED_BODY, -17.5f, 9.5f, 1.0f, 1.45f, 1.05f, 1.0f, 88, 102, 76, 0},
     {HP_KIND_SHED, HP_PART_SHED_ROOF, -17.5f, 9.5f, 2.07f, 1.60f, 1.20f, 0.08f, 60, 68, 56, 0},
-    // Gruppe D: Lueftungshaube Ost-Nord (11,5,5,5) auf dem Dach
-    {HP_KIND_ROOF, HP_PART_ROOF_VENT, 11.5f, 5.5f, 7.63f, 0.45f, 0.45f, 0.30f, 168, 172, 176, 0},
-    // Gruppe D: Lueftungshaube West-Nord (-12,6,0) auf dem Dach
-    {HP_KIND_ROOF, HP_PART_ROOF_VENT, -12.0f, 6.0f, 7.57f, 0.45f, 0.45f, 0.30f, 158, 162, 166, 0},
-    // Gruppe D: Antennenmast am Ostrand des Firstes (12,8,0)
-    {HP_KIND_ROOF, HP_PART_ROOF_ANTENNA, 12.8f, 0.0f, 8.55f, 0.05f, 0.05f, 1.10f, 120, 124, 128, 0}
 };
 
 // Host-Rueckruf (siehe Kopf). ctx wird unveraendert durchgereicht.

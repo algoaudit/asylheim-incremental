@@ -17,7 +17,7 @@
 // alles ueber dem Dach liegt.
 //
 // Bit 1 EXP_SPRACHKURS (Slots 6..11, Ost-Hof): offener Holz-
-// Lernpavillon bei (20,5,-2,0): Dach, 2 Pfosten, Tisch, Bank
+// Lernpavillon bei (25,-12) Osthof-Suedecke: Dach, 2 Pfosten, Tisch, Bank
 // und eine weisse Lehrtafel (242,244,248) an der Nordseite.
 // Der Ost-Hof liegt oestlich der Hallenwand (x = 14,15); der
 // Tuer-Korridor x [-2..2] an der Suedwand bleibt frei.
@@ -145,33 +145,33 @@ static const He3dDef kHe3dDefs[HE3D_BOX_COUNT] = {
      -6.0f, -3.0f, 4.02f, 2.2f, 1.4f, 0.07f, HE3D_SOLAR_R, HE3D_SOLAR_G, HE3D_SOLAR_B, 0},
     {HE3D_GROUP_SOLAR, HE3D_PART_SOLAR_MODULE, HE3D_BIT_SOLARDACH,
      6.0f, -3.0f, 4.02f, 2.2f, 1.4f, 0.07f, HE3D_SOLAR_R, HE3D_SOLAR_G, HE3D_SOLAR_B, 0},
-    // Bit 1 Sprachkurs-Pavillon auf dem Ost-Hof (20,5,-2,0).
+    // Bit 1 Sprachkurs-Pavillon auf dem Ost-Hof (25,-12) Osthof-Suedecke.
     {HE3D_GROUP_SPRACHKURS, HE3D_PART_PAV_ROOF, HE3D_BIT_SPRACHKURS,
-     20.5f, -2.0f, 2.45f, 1.9f, 1.4f, 0.07f, 110, 75, 45, 0},
+     25.0f, -12.0f, 2.45f, 1.9f, 1.4f, 0.07f, 110, 75, 45, 0},
     {HE3D_GROUP_SPRACHKURS, HE3D_PART_PAV_POST_L, HE3D_BIT_SPRACHKURS,
-     18.8f, -2.0f, 1.15f, 0.09f, 0.09f, 1.15f, 100, 68, 40, 0},
+     23.3f, -12.0f, 1.15f, 0.09f, 0.09f, 1.15f, 100, 68, 40, 0},
     {HE3D_GROUP_SPRACHKURS, HE3D_PART_PAV_POST_R, HE3D_BIT_SPRACHKURS,
-     22.2f, -2.0f, 1.15f, 0.09f, 0.09f, 1.15f, 100, 68, 40, 0},
+     26.7f, -12.0f, 1.15f, 0.09f, 0.09f, 1.15f, 100, 68, 40, 0},
     {HE3D_GROUP_SPRACHKURS, HE3D_PART_PAV_TABLE, HE3D_BIT_SPRACHKURS,
-     20.5f, -2.0f, 0.72f, 1.3f, 0.5f, 0.06f, 150, 105, 62, 0},
+     25.0f, -12.0f, 0.72f, 1.3f, 0.5f, 0.06f, 150, 105, 62, 0},
     {HE3D_GROUP_SPRACHKURS, HE3D_PART_PAV_BENCH, HE3D_BIT_SPRACHKURS,
-     20.5f, -3.1f, 0.45f, 1.3f, 0.22f, 0.08f, 150, 105, 62, 0},
+     25.0f, -13.1f, 0.45f, 1.3f, 0.22f, 0.08f, 150, 105, 62, 0},
     {HE3D_GROUP_SPRACHKURS, HE3D_PART_PAV_BOARD, HE3D_BIT_SPRACHKURS,
-     20.5f, -0.6f, 1.25f, 1.1f, 0.06f, 0.65f,
+     25.0f, -10.6f, 1.25f, 1.1f, 0.06f, 0.65f,
      HE3D_BOARD_R, HE3D_BOARD_G, HE3D_BOARD_B, 0},
-    // Bit 2 Gemeinschaftsgarten auf dem West-Hof (x = -21,0).
+    // Bit 2 Gemeinschaftsgarten auf dem West-Hof (x = -19,4).
     {HE3D_GROUP_GARTEN, HE3D_PART_BED, HE3D_BIT_GARTEN,
-     -21.0f, 2.0f, 0.35f, 1.6f, 0.45f, 0.35f, HE3D_BED_R, HE3D_BED_G, HE3D_BED_B, 0},
+     -19.4f, 2.0f, 0.35f, 1.6f, 0.45f, 0.35f, HE3D_BED_R, HE3D_BED_G, HE3D_BED_B, 0},
     {HE3D_GROUP_GARTEN, HE3D_PART_CROWN, HE3D_BIT_GARTEN,
-     -21.0f, 2.0f, 0.78f, 1.45f, 0.35f, 0.28f, HE3D_CROWN_R, HE3D_CROWN_G, HE3D_CROWN_B, 0},
+     -19.4f, 2.0f, 0.78f, 1.45f, 0.35f, 0.28f, HE3D_CROWN_R, HE3D_CROWN_G, HE3D_CROWN_B, 0},
     {HE3D_GROUP_GARTEN, HE3D_PART_BED, HE3D_BIT_GARTEN,
-     -21.0f, -1.0f, 0.35f, 1.6f, 0.45f, 0.35f, HE3D_BED_R, HE3D_BED_G, HE3D_BED_B, 0},
+     -19.4f, -1.0f, 0.35f, 1.6f, 0.45f, 0.35f, HE3D_BED_R, HE3D_BED_G, HE3D_BED_B, 0},
     {HE3D_GROUP_GARTEN, HE3D_PART_CROWN, HE3D_BIT_GARTEN,
-     -21.0f, -1.0f, 0.78f, 1.45f, 0.35f, 0.28f, HE3D_CROWN_R, HE3D_CROWN_G, HE3D_CROWN_B, 0},
+     -19.4f, -1.0f, 0.78f, 1.45f, 0.35f, 0.28f, HE3D_CROWN_R, HE3D_CROWN_G, HE3D_CROWN_B, 0},
     {HE3D_GROUP_GARTEN, HE3D_PART_BED, HE3D_BIT_GARTEN,
-     -21.0f, -4.0f, 0.35f, 1.6f, 0.45f, 0.35f, HE3D_BED_R, HE3D_BED_G, HE3D_BED_B, 0},
+     -19.4f, -4.0f, 0.35f, 1.6f, 0.45f, 0.35f, HE3D_BED_R, HE3D_BED_G, HE3D_BED_B, 0},
     {HE3D_GROUP_GARTEN, HE3D_PART_CROWN, HE3D_BIT_GARTEN,
-     -21.0f, -4.0f, 0.78f, 1.45f, 0.35f, 0.28f, HE3D_CROWN_R, HE3D_CROWN_G, HE3D_CROWN_B, 0},
+     -19.4f, -4.0f, 0.78f, 1.45f, 0.35f, 0.28f, HE3D_CROWN_R, HE3D_CROWN_G, HE3D_CROWN_B, 0},
     // Bit 3 Wallbox neben dem Bulli-Parkplatz (-10,6,-15,5).
     {HE3D_GROUP_WALLBOX, HE3D_PART_WB_BODY, HE3D_BIT_WALLBOX,
      -10.6f, -15.5f, 0.65f, 0.28f, 0.45f, 0.65f, 52, 55, 60, 0},

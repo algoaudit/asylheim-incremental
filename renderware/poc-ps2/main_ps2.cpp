@@ -29,73 +29,19 @@
 #include "skeleton.h"
 #include "scene_tweaks.h" // GUI-Werte (gui/gui_server.py): Boden + 10 Zonen
 #include "village_data.h" // Dorfwelt Hesepe: Gebaeudetabelle (village.json)
-#include "gta_npc_reactions.h" // GTA-NPC-REACTIONS HOOK: NPC-Reaktionen (reine Logik)
-#include "gta_world_map.h" // GTA-WORLD-MAP HOOK: Pause-Weltkarte Bramsche-Hesepe
-#include "textures_embedded_v2.h" // CC0-Bilder Poly Haven, 128x128/64 Farben, 10 Texturen (tools/gen_textures_v2.py)
+#include "textures_embedded_v2.h" // Prozedurale Texturen 128x128/64 Farben, 10 Slots (tools/build_textures_v3.py)
 #include "meshes_embedded.h"
-#include "gta_city_life.h" // GTA-CITY-LIFE HOOK: Stadtleben-Logik Hauptstrasse (Adapter unten)
-#include "gta_living_world.h" // GTA-LIVING-WORLD HOOK: Zonen-Banner, Linienbus, RB18, Voegel, Road-Graph
-#include "gta_hesepe_1to1_alive.h" // HESEPE-ALIVE HOOK: 1:1-Routen/POIs/Bus/Uebergang (Adapter unten)
-#include "gta_ambient_sfx.h" // GTA-AMBIENT-SFX HOOK: Regen/Glocke/Vogel/Martinshorn/Kassenklingel, synthetisiert
-#include "audio_sfx_v2.h"
-#include "gta_anim_radio.h" // GTA-Aktionsanims, Schritt-Takt, NPC-Gesten, Bulli-Radio // 36 echte CC0-3D-Modelle, mm-Shorts Z-up (tools/convert_meshes_ps2.py)
+#include "audio_sfx_v2.h" // 36 echte CC0-3D-Modelle, mm-Shorts Z-up (tools/convert_meshes_ps2.py)
 #include "signs_embedded.h" // 256x256-Atlas mit 16 lesbaren Schildern (tools/gen_signs_atlas.py)
 #include "telefon_pcm.h"
-#include "gta_sky_fx.h" // GTA-SKY-FX HOOK: Sky-Bogen + Reward-Partikel (nur Anzeige)
 #include "voice_pcm.h" // Deutsche Sprachbank: 43 Clips (Missionen, Story, NPCs), 8-Bit-Packung // Telefon-Sprache PCM 22050/16/1 (audio_src/erzeuge_sprache.sh)
-#include "gta_police_wanted.h" // GTA-POLICE-WANTED HOOK: 1-3-Sterne-System Polizei/Ordnungsamt
-#include "gta_minigames_polish.h" // GTA-MINIGAMES-POLISH HOOK: Express/Flow/Fanfare-Regeln
-static GmpState g_polish; // GTA-MINIGAMES-POLISH HOOK: Politur-Stand
-#include "gta_story_missions.h" // GTA-STORY-QUESTS HOOK: Kapitel 1..15, Mikro-Aufgaben, Hilfs-Serie
 #include "wandbild_embedded.h" // Wandbild armenisch 1024x256 (tools/gen_wandbild.py)
-#include "font_embedded.h" // Anti-Aliased-Schrift 256x128, proportional (tools/gen_ps2_font.py)
-#include "gta_stats_codex.h" // GTA-STATS-CODEX HOOK: Karriere-Statistik Pause-Tab 3 (C++98-Modul)
-#include "gta_resident_life.h" // GTA-RESIDENT-LIFE HOOK: Tagesrhythmus + Dialogbank
-#include "gta_heim_expansion.h" // GTA-HEIM-EXPANSION HOOK: 4 Heim-Ausbaustufen
-#include "gta_phone_sms.h" // GTA-PHONE-SMS HOOK: SMS-Karte unten links
-#include "gta_bulli_feel.h" // GTA-BULLI-FEEL HOOK: Federung/Gaenge/Licht
-#include "gta_photo_cheats.h" // GTA-PHOTO-CHEATS HOOK: Fotomodus + PS2-Cheat-Kombos
-static GtaPhotoCheats g_gpc;
-static bool g_gpcReady = false;
-static void gpcEnsureInit() { if (!g_gpcReady) { gpcInit(&g_gpc); g_gpcReady = true; } }
-#include "gta_ps2_photo_polish.h" // GTA-PHOTO-POLISH HOOK: Postkarten-/Sucher-Rahmen + Live-Lichtvorschau (nur Fotomodus)
-#include "gta_memcard_save.h" // GTA-MEMCARD-SAVE HOOK: MC0-Spielstand (ASYL v2) + RAM-Rueckfall
-#include "gta_difficulty_mode.h" // GTA-DIFFICULTY HOOK: Spielmodi ENTSPANNT/STANDARD/HERAUSFORDERUNG (reine Multiplikatoren)
-#include "gta_far_render.h"
-#include "gta_pause_layout.h" // GTA-PAUSE-LAYOUT HOOK: 3-Tab-Pause-Raster 640x448 (Safe-Area, Konstanten/Frame-Helfer)
-#include "gta_perf_occluder.h" // GTA-OCCLUDER HOOK // GTA-FAR-RENDER HOOK: Spatial-Grid 36x36, 3-Stufen-LOD, 450m Sicht + Budget-Waechter
-#include "hesepe_real_data.h" // HESEPE-1TO1 HOOK: 1600-m-Tabellen Bramsche-Hesepe (BT-33)
-#include "gta_hud_street_life.h" // GTA-HUD-STREET HOOK: Strassenname + Bulli-Tacho (C++98, dateistatisch)
-#include "gta_hesepe_discovery.h" // GTA-HESEPE-DISCOVERY HOOK: 8-Orte-Entdeckung & Kirchturm-Glocke (C++98)
-static GtaHesepeDiscovery g_hdState; // GTA-HESEPE-DISCOVERY HOOK: Entdeckungs-Stand (Maske im Checkpoint)
-#include "gta_radar_roads_1to1.h" // GTA-RADAR-ROADS HOOK: rotierendes 1:1-Hesepe-Strassen-/Kanal-Radar (rr1Draw, max. 48 Quads)
-#include "gta_radio_eq_banner.h" // GTA-RADIO-EQ HOOK: Bulli-Radio-EQ-Banner (C++98, dateistatisch)
-#include "gta_trophies_toast.h" // GTA-TROPHIES HOOK: 10 Bramsche-Hesepe-Trophaeen + goldene Toast-Karte (tools/apply_ps2_trophies.py)
-#include "gta_hesepe_1to1_world.h" // GTA-HESEPE-1TO1 HOOK: Makro-Welt-Streamer (Kernschutz LAB + 5 Portale)
-#include "gta_hesepe_landmarks.h" // GTA-HESEPE-LANDMARKS HOOK: 5 Wahrzeichen (Kirchturm/Bahnhof/Bruecke/Markt/LAB-Tor)
-#include "gta_world_map_1to1.h" // GTA-WORLD-MAP-1TO1 HOOK: Pause-Karte 1600m/360m + GPS-Cursor
-#include "gta_zone_ambience.h" // GTA-ZONE-AMBIENCE HOOK: Zonen-Klanglandschaft (zaInit/zaTick/zaPcm)
-#include "gta_lod_silhouettes.h" // GTA-LOD-SILHOUETTES HOOK: 2/3-Part-Fern-LOD (nach meshes_embedded.h)
-#include "gta_horizon_atmosphere.h" // WAVE2-HORIZON HOOK: 6-Stuetzstellen-Tageskurve, Nebel 140..450 m, 32 Himmelsbaender
-#include "gta_ps2_gfx_sky_celestials.h" // GTA-GFX-SKY-CELESTIALS HOOK: 3-fach Sonnen-Gold-Halo, Mond-Silber-Halo + 14 funkelnde Nachtsterne (max. 20 Quads)
-#include "gta_weather_fx.h" // PS2-WEATHER-FX HOOK: Fahrtwind-Regenstreifen + Wetterleuchten (max. 25 Quads, Alpha <= 44, nur draussen)
-#include "gta_ps2_gfx_lighting.h" // GTA-GFX-LIGHTING HOOK: LUT-Sonne, 3-Seiten-Shading, Kontaktschatten + Lichtkegel (26 Boxen)
-#include "gta_hesepe_contracts.h" // WAVE4-HC HOOK: Gross-Hesepe-Bulli-Auftraege (Adapter unten bei gpsBusDrawHudHook)
-#include "gta_hesepe_visual_life.h" // WAVE4-VL HOOK: Windraeder/B68-Portal/Wahrzeichen-Gluehen (Adapter unten)
-#include "gta_hesepe_rural_life.h" // GTA-RURAL-LIFE HOOK: Stichkanal-Binnenschiff/Traktor/Stoerche (Adapter unten)
-#include "gta_ps2_gfx_details.h" // GTA-GFX-DETAILS HOOK: Strassenmarkierungen/Zebrastreifen/Dachdetails/Abendfenster (124 Boxen, 0 wallCols)
-#include "gta_ps2_gfx_bulli_upgrades.h" // GTA-GFX-BULLI-UPGRADES HOOK: Sichtbare 3D-Upgrade-Anbauteile am Heim-Bulli (8 Boxen, 0 wallCols)
-#include "gta_ps2_gfx_guardrails_posts.h" // GTA-GFX-GUARDRAILS-POSTS HOOK: B68-Leitplanken/Reflektor-Leitpfosten/Kurven-Tafeln (46 Boxen)
-#include "gta_ps2_gfx_bus_shelters.h" // GTA-GFX-BUS-SHELTERS HOOK: 6 Glasdach-Bushaltestellen-Haeuschen mit H-Schild (54 Boxen, 0 wallCols)
-#include "gta_hesepe_night_lamps.h" // WAVE5-NL HOOK: 28 Abend-/Nacht-Laternen (Adapter unten)
-#include "gta_ps2_gfx_foliage_fences.h" // GTA-GFX-FOLIAGE-FENCES HOOK: Pfeiler 10 Allee-Baeume/Wallhecken/Weidezaeune (60 Boxen, Adapter unten)
-#include "gta_ps2_gfx_traffic_lights.h" // GTA-GFX-TRAFFIC-LIGHTS HOOK: Abend-Scheinwerfer & rote Ruecklichter (Adapter unten)
-#include "gta_ps2_gfx_rain_puddles.h" // GTA-GFX-RAIN-PUDDLES HOOK: Glanz-Pfuetzen & Tropfenringe (Adapter unten)
-#include "gta_ps2_gfx_water_flags.h" // GTA-GFX-WATER-FLAGS HOOK: Stichkanal-Wasserglanz/Fahnenmasten/Leuchtreklame (Adapter unten)
-#include "gta_ps2_gfx_particles.h" // GTA-GFX-PARTICLES HOOK: Bulli-Staub & Abend-Gluehwuermchen (Adapter unten)
-#include "gta_ps2_gfx_courtyard_props.h" // GTA-GFX-COURTYARD-PROPS HOOK: LAB-Hof-Props (Adapter unten)
-#include "gta_ps2_gfx_heim_expansions_3d.h" // GTA-GFX-HEIM-EXP3D HOOK: Sichtbare 3D-Heim-Ausbauten (Solardach/Sprachkurs/Garten/Wallbox, 24 Boxen, Adapter unten)
-#include "gta_ps2_gfx_hero_polish.h" // GTA-PS2-GFX-HERO-POLISH HOOK: LAB-Hof- und Ortskern-Nahdetails (Adapter unten)
+#include "font_embedded.h"
+#include "gta_ps2_gfx_guardrails_posts.h" // PORT-DRESSING
+#include "gta_ps2_gfx_bus_shelters.h" // PORT-DRESSING
+#include "gta_ps2_gfx_heim_expansions_3d.h" // PORT-DRESSING
+#include "gta_ps2_gfx_bulli_upgrades.h" // PORT-DRESSING
+#include "gta_ps2_gfx_hero_polish.h" // PORT-DRESSING // Anti-Aliased-Schrift 256x128, proportional (tools/gen_ps2_font.py)
 
 // Engine-Schicht (diese Runde): direkter PS2SDK-Pad-Weg, Audio ueber
 // audsrv und Lua-Skripte von der Disc. harte Spiellogik bleibt C++.
@@ -115,66 +61,26 @@ static void sfxPlay(int kind);   // 5=Schritt 6=Kasse 7=Erfolg 8=Hupe 9=Stempel 
 static void checkRankUp();       // Rang-Aufstieg aus Umsatz/Missionen/Ruf
 static void initTrafficWalkers();    // Verkehr + Dorf-Fussgaenger (Aufbau)
 static void updateTrafficWalkers(float dt, float elapsed); // je Bildfolge
-static void cityLifeBootHook();          // GTA-CITY-LIFE HOOK
-static void cityLifeFrameHook(float dt); // GTA-CITY-LIFE HOOK
-static void livingWorldBootHook();          // GTA-LIVING-WORLD HOOK
-static void livingWorldFrameHook(float dt); // GTA-LIVING-WORLD HOOK
-static void aliveBootHook();          // HESEPE-ALIVE HOOK
-static void aliveFrameHook(float dt); // HESEPE-ALIVE HOOK: 1:1-Routen/POIs (Adapter unten)
-static void aliveInteractHook(float dt, unsigned int pressed, bool *crossUsed, bool *squareUsed); // HESEPE-ALIVE HOOK
-static void aliveHudHook(qword_t **q); // HESEPE-ALIVE HOOK
-static int aliveCrossingActiveNow(); // WAVE2-HOOK: l1rCrossingActive fuer zaTick (Adapter unten)
-static void vlBootHook();          // WAVE4-VL HOOK: Visual-Life-Boxen beim Weltbau (Adapter unten)
-static void vlFrameHook(float dt); // WAVE4-VL HOOK: dt fuer vlTick im Renderer merken
-static void rlBootHook();          // GTA-RURAL-LIFE HOOK: Rural-Life-Boxen beim Weltbau (Adapter unten)
-static void rlFrameHook(float dt); // GTA-RURAL-LIFE HOOK: dt fuer rlTick im Renderer merken
-static void gfxStaticBootHook(); // GTA-GFX-DETAILS HOOK: 100 statische Boxen beim Weltbau (Grid)
-static void gfxBusBootHook(); // GTA-GFX-BUS-SHELTERS HOOK: 54 statische Boxen beim Weltbau (Grid)
-static void gfxDynBootHook();    // GTA-GFX-DETAILS HOOK: 24 Abendfenster nach vlBootHook (dynamisch)
-static void gfxRenderTickHook(); // GTA-GFX-DETAILS HOOK: Daemmerung im Renderer mit glowAmt
-static void gfxGuardBootHook(); // GTA-GFX-GUARDRAILS-POSTS HOOK: 46 statische Boxen beim Weltbau (Grid)
-static void nlBootHook();          // WAVE5-NL HOOK: Nachtlaternen-Boxen beim Weltbau (Adapter unten)
-static void tlBootHook();          // GTA-GFX-TRAFFIC-LIGHTS HOOK: Lichtbalken-Boxen beim Weltbau (Adapter unten)
-static void rpBootHook();          // GTA-GFX-RAIN-PUDDLES HOOK: Pfuetzen-Boxen beim Weltbau (Adapter unten)
-static void wfBootHook();          // GTA-GFX-WATER-FLAGS HOOK: Wasserglanz/Fahnen/Reklame beim Weltbau (Adapter unten)
-static void gpBootHook();          // GTA-GFX-PARTICLES HOOK: Partikel-Boxen beim Weltbau (Adapter unten)
-static void gpFrameHook(float dt); // GTA-GFX-PARTICLES HOOK: dt fuer gpTick im Renderer merken
-static void cpBootHook();          // GTA-GFX-COURTYARD-PROPS HOOK: Hof-Props statisch vor Spieler-Block (Adapter unten)
-static void he3dBootHook();        // GTA-GFX-HEIM-EXP3D HOOK: 24 Heim-Ausbau-Boxen beim Weltbau (Adapter unten)
-static void hpBootHook();          // // GTA-PS2-GFX-HERO-POLISH HOOK: 36 Nahdetails statisch vor Spieler-Block (Adapter unten)
-static void hcFrameHook(float dt, unsigned int pressed, float elapsed); // WAVE4-HC HOOK fwd
-static void trFrameHook(float dt); // GTA-TROPHIES HOOK fwd: 10 Live-Trigger + trTick (Def. bei hcFrameHook)
 static void modalSignal(const char *kindName, int tone); // Meldung wartet: Ton + Log
 static void phoneSpeechPlay(); // Telefon-Event: echte Sprache (Audio-Kind 4)
-static void voicePlay(int clip);    // Sprachbank-Clip 0..42 (de-DE)
+static void voicePlay(int clip);    // Sprachbank-Clip 0..72 (de-DE)
+static void spawnBlood(float x, float y, float r); // Blutlache (Definition unten)
+static void killResident(int idx); // Leiche/Verbluten (Definition unten)
+static void parkStolenAtBulli(); // Fahrzeugdiebstahl-Aufraeumen (Definition unten)
+static int stolenCarIdx = -1;    // fremdes Auto in Spielerhand (-1 = keins)
 static void hideCpuBox(int idx); // Definition bei den NPC-Helfern (Vorab-Deklaration)
 static void addGeld(int amt);
-static void gtaHudUpdate(float dt, int geldNow, int rufNow); // GTA-RADAR-HUD HOOK fwd
-static void gtaHudSnap(int geldNow, int rufNow); // GTA-RADAR-HUD HOOK fwd
-static void gtaHudSpawnLabeled(const char *prefix, int delta, int isRuf, int geldNow, int rufNow); // GTA-RADAR-HUD HOOK fwd
-static void gpsBusFrameHook(float dt, unsigned int pressed, bool *crossUsed, bool *squareUsed); // GTA-GPS-BUS HOOK fwd
-static int gpsBusNearStopIdx(void); // GTA-GPS-BUS HOOK fwd
-static int gpsBusOverlayOpen(void); // GTA-GPS-BUS HOOK fwd
-static void gpsBusDrawHudHook(qword_t **q); // GTA-GPS-BUS HOOK fwd
-static void gpsSetCustomTarget(float x, float y, const char *label); // GTA-WORLD-MAP-1TO1 HOOK fwd (Def. gta_gps_bus_travel.h)
-static void gpsClearCustomTarget(void); // GTA-WORLD-MAP-1TO1 HOOK fwd
 static void runIncrementalSelfTest(); // Definition unten          // Definition bei den Geldregeln unten
 static void runBulliWeatherSelfTest();  // Definition unten (Bulli-Umbau + Wetter)
 static bool spendMoney(int cost, const char *penName); // Definition bei den Geldregeln unten
 static void missionComplete(int idx);  // Definition bei den Geldregeln unten
-static void storyQuestTick(float dt);  // GTA-STORY-QUESTS HOOK (Definition unten, Story-Ausbau)
-static void storyQuestAction(int aktion, int param); // GTA-STORY-QUESTS HOOK (Mikro-Aufgaben)
+static void missionVoiceStart(int idx); // Missionsstart-Voice (Clip 43+idx)
+static void missionVoiceMid(int idx);   // Zwischenstand-Voice (Clip 53+idx)
+static void missionVoiceFail(int idx);  // Fehlschlag-Voice (Clip 63+idx)
 static void syncPrivAutoMesh();          // Privatauto sichtbar machen (Definition unten)
 static void openComplaintBanner(const char *sub = 0); // Definition unten
 static const char kPhoneLine1[] = "Hallo Tennis, hier ist Hannel-Ohre.";
 static const char kPhoneLine2[] = "Du Ich ruf später nochmal an, chüüüs!";
-static GtaSmsInbox g_smsInbox;
-static bool g_smsReady = false;
-static bool g_smsFuelWarned = false;
-static void smsPush(const char *sender, const char *text) {
-    if (!g_smsReady) { gtaSmsInit(&g_smsInbox); g_smsReady = true; }
-    if (gtaSmsPush(&g_smsInbox, sender, text)) sfxPlay(SFX_PHONE);
-}
 
 #include <cmath>
 #include <cstdio>
@@ -200,12 +106,24 @@ static Camera *camera = nil;
 
 // librw does not draw loose atomics automatically. We render each
 // atomic explicitly, like the demoreel knot example does.
-static Atomic *allAtomics[3072];
+// Engine-Grenzen (R12 nach Messung angehoben): Box ~104 B, Mesh
+// ~56 B, Wand 20 B, Atomic-Zeiger 4 B. 24576 Boxen ~2,5 MB BSS,
+// 1536 Meshes ~86 KB - zusammen unter 1 MB mehr (ELF belegt bis
+// ~15 MB von 32 MB EE-RAM). Jede Ablehnung wird gezaehlt und im
+// frame-Log (ovf=) plus limits-Zeile am Build-Ende gezeigt, statt
+// still verworfen zu werden; die erste Ablehnung warnt wie bisher.
+#define MAX_ATOMICS 8192
+#define MAX_CPU_BOXES 24576
+#define MAX_CPU_MESHES 1536
+#define MAX_WALL_COLS 8192
+static int atomicOverflow = 0, meshOverflow = 0, boxOverflow = 0, wallOverflow = 0;
+static Atomic *allAtomics[MAX_ATOMICS];
 static int numAtomics = 0;
 static void registerAtomic(Atomic *atomic) {
-    if (numAtomics < 3072) { allAtomics[numAtomics++] = atomic; return; }
+    if (numAtomics < MAX_ATOMICS) { allAtomics[numAtomics++] = atomic; return; }
+    atomicOverflow++;
     static bool atomicsWarned = false;
-    if (!atomicsWarned) { atomicsWarned = true; printf("WARN allAtomics voll (3072), Atomic verworfen\n"); fflush(stdout); }
+    if (!atomicsWarned) { atomicsWarned = true; printf("WARN allAtomics voll (%d) verworfen=%d\n", MAX_ATOMICS, atomicOverflow); fflush(stdout); }
 }
 
 static RWDEVICE::Im3DVertex diagVerts[3];
@@ -216,6 +134,20 @@ static RWDEVICE::Im3DVertex diagVerts[3];
 // drawn with direct GIF DMA packets built on the EE CPU instead.
 // Scene building still uses librw objects; only drawing bypasses
 // the broken pipeline.
+// Abschnitte/Kacheln fuer die Welt (R12): 128-m-Raster ueber der
+// OSM-Welt (x -1740..1764, y -1707..1440) plus Puffer fuer die
+// Spieler-Abschnitt = voll,
+// Nachbarn = LOD, ferne = aus; beim Kreuzen ohne Neustart neu
+// aktiviert (updateSections unten nach playerX/playerY).
+#define SEC_SIZE 128.0f
+#define SEC_COLS 34
+#define SEC_ROWS 25
+static int secSX(float x) { int s = (int)((x - kWorldMinX) / SEC_SIZE); return s < 0 ? 0 : (s >= SEC_COLS ? SEC_COLS - 1 : s); }
+static int secSY(float y) { int s = (int)((y - kWorldMinY) / SEC_SIZE); return s < 0 ? 0 : (s >= SEC_ROWS ? SEC_ROWS - 1 : s); }
+static int secIndexOf(float x, float y) { return secSX(x) | (secSY(y) << 16); } // sx tief, sy hoch
+static int secOfX(int sec) { return sec & 65535; }
+static int secOfY(int sec) { return (sec >> 16) & 65535; }
+
 struct CpuBox {
     float cen[3];
     float ax0[3], ax1[3], ax2[3];
@@ -229,6 +161,8 @@ struct CpuBox {
     int hidden;    // 1 = nicht zeichnen (Off-Stage-Figuren, Waffen)
     int glow;      // 1 = Leuchtflaeche (Fenster/Lampen): bleibt nachts hell
     float rad;     // Kugelradius aus den Halbmassen (einmalig gesetzt)
+    int sec;       // Abschnitts-Index aus cen (secIndexOf)
+    int secSt;     // 0 voll, 1 LOD, 2 aus (updateSections)
 };
 
 // Echte Bildtexturen, einmalig in den GS-VRAM geladen (128x128
@@ -245,7 +179,7 @@ enum { TEX_STONE = 0, TEX_PLASTER = 1, TEX_ASPHALT = 2, TEX_WOOD = 3,
 static const float texTileWorld[TEX_COUNT] = {2.0f, 2.6f, 4.0f, 1.6f,
                                              2.0f, 2.4f, 3.0f, 1.8f,
                                              2.2f, 2.4f, 1.2f, 4.4f, 1.0f};
-static CpuBox cpuBoxes[3800]; // GTA-HESEPE-1TO1 HOOK: +Makro/Landmarks (allAtomics bleibt 3072)
+static CpuBox cpuBoxes[MAX_CPU_BOXES]; // Kern + OSM-Aussenring (typ 7/Strassen direkt, ohne Atomics)
 static int numCpuBoxes = 0;
 static int lastCpuBoxIdx = -1;
 static int playerCpuStart = -1;
@@ -261,27 +195,33 @@ struct CpuMeshInst {
     float x, y, z, yaw, sx, sy, sz;
     uint8 tr, tg, tb;
     uint8 hidden;
+    mutable uint8 lodProxy; // Hysterese-Zustand: 1 = reduzierte Ferndarstellung
+    uint8 secSt;     // 0 voll, 1 LOD (nur Proxy), 2 aus (updateSections)
     float maxDist;
     float pitch, roll;
 };
-static CpuMeshInst cpuMeshes[512]; // GTA-HESEPE-1TO1 HOOK: +Makro-Baeume
+static CpuMeshInst cpuMeshes[MAX_CPU_MESHES];
 static int numCpuMeshes = 0;
 static int playerMeshIdx = -1;
 static int bulliMeshIdx = -1;
 static int privAutoMeshIdx = -1;
 static bool privCarCollisionAdded = false;
+// Bau-Versatz (nur waehrend des Baus aktiv, sonst 0).
+// Muss vor addMeshInst stehen (gilt dort und bei addBoxP).
+static float gBuildOffX = 0.0f, gBuildOffY = 0.0f;
 static int addMeshInst(int meshId, float x, float y, float z, float yaw,
                        float sx, float sy, float sz, int tr, int tg, int tb,
                        float maxDist) {
-    if (numCpuMeshes >= 512) {
+    if (numCpuMeshes >= MAX_CPU_MESHES) {
+        meshOverflow++;
         static bool meshWarned = false;
-        if (!meshWarned) { meshWarned = true; printf("WARN cpuMeshes voll (512)\n"); fflush(stdout); }
+        if (!meshWarned) { meshWarned = true; printf("WARN cpuMeshes voll (%d) verworfen=%d\n", MAX_CPU_MESHES, meshOverflow); fflush(stdout); }
         return -1;
     }
     CpuMeshInst *m = &cpuMeshes[numCpuMeshes];
     memset(m, 0, sizeof(*m));
     m->meshId = (short)meshId;
-    m->x = x; m->y = y; m->z = z; m->yaw = yaw;
+    m->x = x + gBuildOffX; m->y = y + gBuildOffY; m->z = z; m->yaw = yaw;
     m->sx = sx; m->sy = sy; m->sz = sz;
     m->tr = (uint8)(tr < 0 ? 0 : (tr > 255 ? 255 : tr));
     m->tg = (uint8)(tg < 0 ? 0 : (tg > 255 ? 255 : tg));
@@ -308,9 +248,10 @@ static void addSignQuad(int slot, float x, float y, float z,
 static int appendCpuBox(const float *cen, const float *ax0, const float *ax1,
                         const float *ax2, float hx, float hy, float hz,
                         float czoff, RGBA col) {
-    if (numCpuBoxes >= 3800) {
+    if (numCpuBoxes >= MAX_CPU_BOXES) {
+        boxOverflow++;
         static bool boxesWarned = false;
-        if (!boxesWarned) { boxesWarned = true; printf("WARN cpuBoxes voll (3400)\n"); fflush(stdout); }
+        if (!boxesWarned) { boxesWarned = true; printf("WARN cpuBoxes voll (%d) verworfen=%d\n", MAX_CPU_BOXES, boxOverflow); fflush(stdout); }
         return -1;
     }
     CpuBox *b = &cpuBoxes[numCpuBoxes];
@@ -328,6 +269,8 @@ static int appendCpuBox(const float *cen, const float *ax0, const float *ax1,
     b->hidden = 0;
     b->glow = 0;
     b->rad = sqrtf(hx * hx + hy * hy + hz * hz);
+    b->sec = secIndexOf(cen[0], cen[1]);
+    b->secSt = 0;
     lastCpuBoxIdx = numCpuBoxes;
     return numCpuBoxes++;
 }
@@ -406,10 +349,7 @@ static void setFrameMatrix(Frame *frame, V3d right, V3d up, V3d at, V3d pos) {
     frame->transform(&m, COMBINEREPLACE);
 }
 
-// Bau-Versatz fuer die Portal-Dimensionen: Einrichtung der Dorf-Laeden
-// wird mit den vorhandenen Absolut-Koordinaten gebaut, aber um diesen
-// Versatz in die eigene Dimension geschoben (nur waehrend des Baus).
-static float gBuildOffX = 0.0f, gBuildOffY = 0.0f;
+// Bau-Versatz: Deklaration steht oben vor addMeshInst.
 // Adds a static box to the world. z0 is the bottom height.
 // pattern/colB: Oberseiten-Muster aus der GUI (0 = einfach, siehe CpuBox).
 static Frame *addBoxP(float x, float y, float z0, float w, float d, float h,
@@ -442,24 +382,29 @@ static Frame *addBox(float x, float y, float z0, float w, float d, float h, RGBA
 // Axis-aligned wall footprints for collision (door gaps are simply
 // absent segments). Web walls are low room dividers; in PS2 they
 // block movement except at the door gaps.
-struct WallCol { float minX, maxX, minY, maxY; };
-static WallCol wallCols[900]; // GTA-HESEPE-1TO1 HOOK: +Makro/Landmark-Waende
+struct WallCol { float minX, maxX, minY, maxY; int secSt; int sec; };
+static WallCol wallCols[MAX_WALL_COLS]; // Kernwaende + OSM-Hauskollisionen
 static int numWallCols = 0;
-static void addWallCol(float x, float y, float w, float d) {
+static int addWallCol(float x, float y, float w, float d) {
     static bool wallWarned = false;
-    if (numWallCols >= 900) {
-        if (!wallWarned) { wallWarned = true; printf("WARN wallCols voll (900)\n"); fflush(stdout); }
-        return;
+    if (numWallCols >= MAX_WALL_COLS) {
+        wallOverflow++;
+        if (!wallWarned) { wallWarned = true; printf("WARN wallCols voll (%d) verworfen=%d\n", MAX_WALL_COLS, wallOverflow); fflush(stdout); }
+        return -1;
     }
-    WallCol *c = &wallCols[numWallCols++];
+    WallCol *c = &wallCols[numWallCols];
     c->minX = x + gBuildOffX - w * 0.5f; c->maxX = x + gBuildOffX + w * 0.5f;
     c->minY = y + gBuildOffY - d * 0.5f; c->maxY = y + gBuildOffY + d * 0.5f;
+    c->secSt = 0;
+    c->sec = secIndexOf(x + gBuildOffX, y + gBuildOffY);
+    return numWallCols++;
 }
 static void addWallBoxP(float x, float y, float w, float d, float h, RGBA col,
                         int pattern, RGBA colB) {
     addBoxP(x, y, 0.0f, w, d, h, col, pattern, colB);
     addWallCol(x, y, w, d);
 }
+
 // Wie addBoxP/addWallBoxP, zusaetzlich echte Bildtextur auf Deck-
 // und/oder Seitenflaeche (texTop/texSide, -1 = Musterzellen/Farbe).
 static Frame *addBoxPTex(float x, float y, float z0, float w, float d, float h,
@@ -492,187 +437,6 @@ static void addWallBoxPTex(float x, float y, float w, float d, float h, RGBA col
 // background blocks, village houses).
 static void addCollisionBox(float x, float y, float w, float d) {
     addWallCol(x, y, w, d);
-}
-#include "gta_portal_decor.h" // GTA-PORTAL-DECOR HOOK: 5 Portal-Interieurs (116 Boxen, 0 wallCols)
-#include "gta_roadside_details.h" // GTA-ROADSIDE HOOK: Ortsschilder/Wolken/Bahnuebergang (braucht makeColor/addBoxPTex oben)
-#include "gta_ps2_gfx_hall_interior.h" // GTA-GFX-HALL-INTERIOR HOOK: LAB-Hallen-Innenraum (Deckenleuchten, Bodenlaeufer, Aushaenge & Eckpflanzen, 46 Boxen, 0 wallCols; tools/apply_ps2_gfx_hall_interior.py)
-// ---- GTA-HESEPE-1TO1 HOOK: Host-Adapter (reiner appendCpuBox-Pfad, -----
-// ---- keine librw-Atomics; allAtomics[3072] bleibt unangetastet) --------
-// Makro-Boxen an den Landmark-Mittelpunkten (Kirche/Bahnhof/Markt) werden
-// unterdrueckt, damit die detailreichen Wahrzeichen statt der groben
-// Rumpfboxen sichtbar sind (Mittelpunkte aus hesepe_real_data.h).
-static float g_lmSkipX[3] = {1062.0f, 860.0f, 1020.0f};
-static float g_lmSkipY[3] = {-175.0f, -515.0f, 300.0f};
-static int g_lmSkipR2[3] = {900, 1600, 2500}; //Radius 30 m / 40 m / 50 m, quadriert
-static int g_lmSuppressed = 0;
-static int hesepeHostAddRotBox(void *ctx, float x, float y, float z0,
-                              float w, float d, float h, float yawRad,
-                              int r, int g, int b, int texTop, int texSide) {
-    (void)ctx;
-    for (int i = 0; i < 3; i++) {
-        float dx = x - g_lmSkipX[i], dy = y - g_lmSkipY[i];
-        if (dx * dx + dy * dy < (float)g_lmSkipR2[i]) { g_lmSuppressed++; return 0; }
-    }
-    float cy = cosf(yawRad), sy = sinf(yawRad);
-    float cen[3] = {x, y, z0 + h * 0.5f};
-    float ax0[3] = {cy, sy, 0.0f};
-    float ax1[3] = {-sy, cy, 0.0f};
-    float ax2[3] = {0.0f, 0.0f, 1.0f};
-    int ci = appendCpuBox(cen, ax0, ax1, ax2, w * 0.5f, d * 0.5f, h * 0.5f,
-                          0.0f, makeColor(r, g, b));
-    if (ci < 0) return 0;
-    cpuBoxes[ci].pattern = 0;
-    cpuBoxes[ci].colB = makeColor(r, g, b);
-    cpuBoxes[ci].texTop = texTop;
-    cpuBoxes[ci].texSide = texSide;
-    return 1;
-}
-static int hesepeHostAddWallCol(void *ctx, float minX, float maxX,
-                                float minY, float maxY) {
-    (void)ctx;
-    if (numWallCols >= 900) return 0;
-    WallCol *c = &wallCols[numWallCols++];
-    c->minX = minX; c->maxX = maxX; c->minY = minY; c->maxY = maxY;
-    return 1;
-}
-static int hesepeHostAddTreeMesh(void *ctx, float x, float y, float z,
-                                 float yawRad, float scale, int kind,
-                                 float maxDist) {
-    (void)ctx;
-    int meshId = (kind == HESEPE_TREE_PINE) ? MESH_TREE_PINE : MESH_TREE_OAK;
-    return addMeshInst(meshId, x, y, z, yawRad, scale, scale, scale,
-                       128, 128, 128, maxDist) >= 0 ? 1 : 0;
-}
-struct HesepeLmAdapter : public HesepeLmHost {
-    virtual void addRotBox(float cx, float cy, float cz, float yaw,
-                           float hx, float hy, float hz, int texId,
-                           int r, int g, int b, int glow) {
-        float c = cosf(yaw), s = sinf(yaw);
-        float cen[3] = {cx, cy, cz};
-        float ax0[3] = {c, s, 0.0f};
-        float ax1[3] = {-s, c, 0.0f};
-        float ax2[3] = {0.0f, 0.0f, 1.0f};
-        int ci = appendCpuBox(cen, ax0, ax1, ax2, hx, hy, hz, 0.0f,
-                              makeColor(r, g, b));
-        if (ci < 0) return;
-        cpuBoxes[ci].texTop = texId;
-        cpuBoxes[ci].texSide = texId;
-        if (glow) cpuBoxes[ci].glow = 1;
-    }
-    virtual void addWallCol(float cx, float cy, float hx, float hy) {
-        if (numWallCols >= 900) return;
-        WallCol *c = &wallCols[numWallCols++];
-        c->minX = cx - hx; c->maxX = cx + hx;
-        c->minY = cy - hy; c->maxY = cy + hy;
-    }
-};
-// 5 Wahrzeichen an den Rollen-Positionen aus hesepe_real_data.h:
-// Kirchturm (Rolle 9), Bahnhof Hesepe (Rolle 10), B68/B218-Bruecke am
-// Knoten (730,-540), Sonderpostenmarkt (Rolle 6) und das LAB-Tor.
-static void hesepeLandmarksBuild(void) {
-    HesepeLmAdapter ad;
-    float kircheX = 1062.0f, kircheY = -175.0f;
-    float bahnX = 860.0f, bahnY = -515.0f;
-    float marktX = 1020.0f, marktY = 300.0f;
-    for (int i = 0; i < kNumHesepeBuildings; i++) {
-        const HesepeBuilding *b = &kHesepeBuildings[i];
-        if (b->roleId == HESEPE_ROLE_KIRCHE) { kircheX = b->x; kircheY = b->y; }
-        else if (b->roleId == HESEPE_ROLE_BAHNHOF) { bahnX = b->x; bahnY = b->y; }
-        else if (b->roleId == HESEPE_ROLE_MARKT) { marktX = b->x; marktY = b->y; }
-    }
-    int before = numCpuBoxes;
-    lmBuildChurch(&ad, kircheX, kircheY, 0.0f);
-    lmBuildStation(&ad, bahnX, bahnY, 0.0f);
-    lmBuildOverpass(&ad, 730.0f, -540.0f, 0.0f);
-    lmBuildMarketHall(&ad, marktX, marktY, 0.0f);
-    lmBuildLabGate(&ad, 0.0f, -22.0f, 0.0f);
-    g_lmSkipX[0] = kircheX; g_lmSkipY[0] = kircheY;
-    g_lmSkipX[1] = bahnX; g_lmSkipY[1] = bahnY;
-    g_lmSkipX[2] = marktX; g_lmSkipY[2] = marktY;
-    printf("hesepe landmarks built boxes=%d wallcols=%d\n",
-           numCpuBoxes - before, numWallCols);
-    fflush(stdout);
-}
-// 1600-m-Makro-Welt: Kern (LAB + 5 Portale) bleibt geschuetzt (Builder).
-// ---- GTA-GFX-FOLIAGE-FENCES HOOK: Pfeiler 10 (Adapter) ----
-// 8 dreiteilige Allee-Baeume, 12 Wallhecken und 24 Holz-
-// Weidezaun-Elemente aus gta_ps2_gfx_foliage_fences.h: je
-// Tabelleneintrag genau eine appendCpuBox mit yaw-gedrehten
-// Achsen (kein librw-Atomic), Muster 0, glow 0, Textur je
-// Flaeche aus der Tabelle (TEX_WOOD/TEX_HEDGE), 0 Wandkolli-
-// sionen. Boot-Reihenfolge: gfxFolBootHook laeuft beim
-// Weltbau direkt nach hesepe1to1BuildAll(), also vor dem
-// Spieler-Block; alle 60 Boxen liegen unter playerCpuStart
-// im statischen Bereich und damit im 450-m-Far-Render-
-// Raster. Pool-Wache: ohne 60 freie Plaetze in cpuBoxes[3800]
-// bleibt die Bepflanzung aus (kein Ueberlauf; appendCpuBox
-// waecht mit). Nach dem Bau kostet die Bepflanzung 0 je Bild.
-static int gfxFolHostAddBox(void *ctx, float cx, float cy, float cz,
-                            float hx, float hy, float hz, float yawRad,
-                            int r, int g, int b, int texTop, int texSide) {
-    float cen[3];
-    float ax0[3];
-    float ax1[3];
-    float ax2[3] = {0.0f, 0.0f, 1.0f};
-    float cyaw = cosf(yawRad);
-    float syaw = sinf(yawRad);
-    int ci;
-    (void)ctx;
-    cen[0] = cx; cen[1] = cy; cen[2] = cz;
-    ax0[0] = cyaw; ax0[1] = syaw; ax0[2] = 0.0f;
-    ax1[0] = -syaw; ax1[1] = cyaw; ax1[2] = 0.0f;
-    ci = appendCpuBox(cen, ax0, ax1, ax2, hx, hy, hz, 0.0f,
-                      makeColor(r, g, b));
-    if (ci < 0) return -1;
-    cpuBoxes[ci].texTop = texTop;
-    cpuBoxes[ci].texSide = texSide;
-    return ci;
-}
-static GfxFolState g_gfxFolState;
-static GfxFolHost g_gfxFolHost;
-static int g_gfxFolEnabled = 0;
-static void gfxFolBootHook() {
-    int before = numCpuBoxes;
-    int built;
-    if (numCpuBoxes + FFX_BOX_COUNT > 3800) {
-        printf("ps2 gfx foliage fences AUS: cpuBoxes=%d + %d > 3800\n",
-               numCpuBoxes, FFX_BOX_COUNT);
-        fflush(stdout);
-        return;
-    }
-    g_gfxFolHost.addBox = gfxFolHostAddBox;
-    g_gfxFolHost.ctx = 0;
-    built = gfxFolBuild(&g_gfxFolState, &g_gfxFolHost);
-    if (built != FFX_BOX_COUNT) {
-        printf("ps2 gfx foliage fences AUS: nur %d boxen gebaut\n",
-               g_gfxFolState.builtBoxes);
-        fflush(stdout);
-        return;
-    }
-    g_gfxFolEnabled = 1;
-    printf("ps2 gfx foliage fences ready boxes=%d cpu_boxes=%d first=%d\n",
-           g_gfxFolState.builtBoxes, numCpuBoxes, before);
-    fflush(stdout);
-}
-static void hesepe1to1BuildAll(void) {
-    HesepeWorldHost host;
-    HesepeWorldStats stats;
-    memset(&host, 0, sizeof(host));
-    host.addRotBox = hesepeHostAddRotBox;
-    host.addWallCol = hesepeHostAddWallCol;
-    host.addTreeMesh = hesepeHostAddTreeMesh;
-    host.ctx = 0;
-    host.maxBoxes = 3400; host.numBoxes = numCpuBoxes;
-    host.maxWalls = 900; host.numWalls = numWallCols;
-    host.maxMeshes = 512; host.numMeshes = numCpuMeshes;
-    hesepeStatsClear(&stats);
-    int before = numCpuBoxes;
-    int total = gtaHesepeBuildMacroWorld(&host, &stats);
-    printf("hesepe 1to1 macro boxes=%d total=%d walls=%d meshes=%d core_skip=%d budget_skip=%d lm_suppressed=%d cpu_boxes=%d\n",
-           numCpuBoxes - before, total, stats.walls, stats.meshes,
-           stats.coreSkipped, stats.budgetSkipped, g_lmSuppressed,
-           numCpuBoxes);
-    fflush(stdout);
 }
 
 // Player figure atomics, skipped when rendering (invisible in FP).
@@ -777,39 +541,40 @@ static void fillCpuPart(const Figure *fig, int partIdx, V3d pos, V3d a0, V3d a1,
     b->ax2[0] = a2.x; b->ax2[1] = a2.y; b->ax2[2] = a2.z;
 }
 
-static void poseFigure(const Figure *fig, float x, float y, float yaw, float swing) {
+static void poseFigure(const Figure *fig, float x, float y, float yaw, float swing,
+                       float zoff = 0.0f) {
     V3d right, up, at;
     yawBasis(yaw, &right, &up, &at);
     V3d r2, u2, a2;
     V3d pos;
 
     swingBasis(right, up, at, swing, &r2, &u2, &a2);
-    pos.x = x - right.x * 0.17f; pos.y = y - right.y * 0.17f; pos.z = 0.82f;
+    pos.x = x - right.x * 0.17f; pos.y = y - right.y * 0.17f; pos.z = 0.82f + zoff;
     setFrameMatrix(fig->legL, r2, u2, a2, pos);
     fillCpuPart(fig, 0, pos, r2, u2, a2);
 
     swingBasis(right, up, at, -swing, &r2, &u2, &a2);
-    pos.x = x + right.x * 0.17f; pos.y = y + right.y * 0.17f; pos.z = 0.82f;
+    pos.x = x + right.x * 0.17f; pos.y = y + right.y * 0.17f; pos.z = 0.82f + zoff;
     setFrameMatrix(fig->legR, r2, u2, a2, pos);
     fillCpuPart(fig, 1, pos, r2, u2, a2);
 
     swingBasis(right, up, at, -swing * 0.8f, &r2, &u2, &a2);
-    pos.x = x - right.x * 0.39f; pos.y = y - right.y * 0.39f; pos.z = 1.36f;
+    pos.x = x - right.x * 0.39f; pos.y = y - right.y * 0.39f; pos.z = 1.36f + zoff;
     setFrameMatrix(fig->armL, r2, u2, a2, pos);
     fillCpuPart(fig, 2, pos, r2, u2, a2);
 
     swingBasis(right, up, at, swing * 0.8f, &r2, &u2, &a2);
-    pos.x = x + right.x * 0.39f; pos.y = y + right.y * 0.39f; pos.z = 1.36f;
+    pos.x = x + right.x * 0.39f; pos.y = y + right.y * 0.39f; pos.z = 1.36f + zoff;
     setFrameMatrix(fig->armR, r2, u2, a2, pos);
     fillCpuPart(fig, 3, pos, r2, u2, a2);
 
-    pos.x = x; pos.y = y; pos.z = 1.13f;
+    pos.x = x; pos.y = y; pos.z = 1.13f + zoff;
     setFrameMatrix(fig->body, right, up, at, pos);
     fillCpuPart(fig, 4, pos, right, up, at);
-    pos.z = 1.60f;
+    pos.z = 1.60f + zoff;
     setFrameMatrix(fig->head, right, up, at, pos);
     fillCpuPart(fig, 5, pos, right, up, at);
-    pos.z = 1.80f;
+    pos.z = 1.80f + zoff;
     setFrameMatrix(fig->cap, right, up, at, pos);
     fillCpuPart(fig, 6, pos, right, up, at);
     // Echtes 3D-Modell an dieselbe Pose haengen (Lauf-Wippen/Neigen
@@ -817,7 +582,7 @@ static void poseFigure(const Figure *fig, float x, float y, float yaw, float swi
     if (fig->meshIdx >= 0 && fig->meshIdx < numCpuMeshes) {
         CpuMeshInst *mi = &cpuMeshes[fig->meshIdx];
         mi->x = x; mi->y = y;
-        mi->z = fabsf(swing) * 0.07f;
+        mi->z = fabsf(swing) * 0.07f + zoff;
         mi->yaw = yaw;
         mi->pitch = swing * 0.12f;
         mi->roll = swing * 0.05f;
@@ -902,6 +667,71 @@ static Frame *markerFrame = nil;
 
 static float playerX = 0.0f;
 static float playerY = -4.8f;
+
+// ---- Abschnitts-Nachladung (R12) -----------------------------------
+// Nur der Spieler-Abschnitt und seine Nachbarn (+-1) sind voll aktiv,
+// der Ring +-2 ist LOD (Meshes nur Proxy), alles Ferne ist aus.
+// Zusaetzliche Euklid-Regeln verhindern sichtbares Aufpoppen an den
+// Abschnittkanten: unter 48 m immer voll, unter 220 m (Cull 142 m +
+// Reserve) mindestens LOD. Beim Kreuzen eines Abschnitts (oder beim
+// Tuerkreuzung) wird ohne Neustart neu
+// aktiviert; die Dauer steht in der section-load-Zeile. Dynamische
+// Boxen (Ego-Waffe, Figuren, Tuerblaetter) folgen dem Spieler und
+// fallen damit immer unter die 48-m-Regel.
+static int s_lastSecX = -999, s_lastSecY = -999;
+static int secStateForSec(int sec, float x, float y, int psx, int psy) {
+    int dx = secOfX(sec) - psx; if (dx < 0) dx = -dx;
+    int dy = secOfY(sec) - psy; if (dy < 0) dy = -dy;
+    int d = dx > dy ? dx : dy;
+    if (d <= 1) return 0; // eigener + Nachbar-Abschnitt: voll (kein Float nötig)
+    float ex = x - playerX, ey = y - playerY;
+    if (d == 2) return (ex * ex + ey * ey) < 2304.0f ? 0 : 1; // < 48 m immer voll
+    // Achsen-Schnelltest: ferne Boxen ohne Multiplikation als aus.
+    if (ex > 220.0f || ex < -220.0f || ey > 220.0f || ey < -220.0f) return 2;
+    return (ex * ex + ey * ey) < 48400.0f ? 1 : 2; // < 220 m mindestens LOD
+}
+static int secStateFor(float x, float y, int psx, int psy) {
+    return secStateForSec(secIndexOf(x, y), x, y, psx, psy);
+}
+static void updateSections(bool force) {
+    int psx = secSX(playerX), psy = secSY(playerY);
+    if (!force && psx == s_lastSecX && psy == s_lastSecY) return;
+    unsigned int t0 = cpu_ticks();
+    int nFull = 0, nLod = 0, nOff = 0;
+    for (int i = 0; i < numCpuBoxes; i++) {
+        CpuBox *b = &cpuBoxes[i];
+        int st = secStateForSec(b->sec, b->cen[0], b->cen[1], psx, psy);
+        if (st == 2 && b->rad > SEC_SIZE) st = 1; // Grasplatten nie ganz weg
+        b->secSt = st;
+        if (st == 0) nFull++; else if (st == 1) nLod++; else nOff++;
+    }
+    for (int i = 0; i < numCpuMeshes; i++)
+        cpuMeshes[i].secSt = (uint8)secStateFor(cpuMeshes[i].x, cpuMeshes[i].y, psx, psy);
+    for (int i = 0; i < numWallCols; i++) {
+        WallCol *wc = &wallCols[i];
+        float cx = (wc->minX + wc->maxX) * 0.5f, cy = (wc->minY + wc->maxY) * 0.5f;
+        wc->secSt = secStateForSec(wc->sec, cx, cy, psx, psy);
+    }
+    s_lastSecX = psx; s_lastSecY = psy;
+    printf("section load sx=%d sy=%d full=%d lod=%d off=%d boxes=%d meshes=%d walls=%d ms=%.2f\n",
+           psx, psy, nFull, nLod, nOff, numCpuBoxes, numCpuMeshes, numWallCols,
+           (double)(cpu_ticks() - t0) / 147456.0);
+    fflush(stdout);
+}
+// Springen (KREUZ): Hoehe ueber Boden, Vertikalgeschwindigkeit und
+// Bunny-Hop-Kette (sofortiges Re-Springen bei Landung mit gehaltenem
+// KREUZ gibt kurz Tempo ueber die Kette). Protagonisten-LP und
+// Notoriety (GTA-Sterne) stehen hier, damit Kamera/Pose sie sehen.
+static float playerJumpZ = 0.0f;
+static float playerJumpVel = 0.0f;
+static bool playerGrounded = true;
+static float playerJumpBufferT = 0.0f;
+static float playerBunnyBoostT = 0.0f;
+static int playerBunnyChain = 0;
+static float playerHp = 100.0f; // 0..100, Verband/Regeneration heilt
+static float playerLastHurtAt = -99.0f;
+static int notorietyStars = 0; // 0..5: Polizei -> BKA -> Bundeswehr
+static float notorietyQuietT = 0.0f;
 static float playerYaw = 1.5708f;
 static float viewPitch = -0.03f; // Blickhoehe (vor computeCameraPos deklariert)
 // Yaw in [-PI, +PI] halten: langes Drehen zaehlt nicht endlos hoch
@@ -913,37 +743,103 @@ static float wrapYaw(float yaw) {
     return yaw;
 }
 
-// ---- GTA-Portal-Interiors (eigene Dimensionen, wie GTA: San Andreas) ----
-// Die vier Dorf-Laeden (Gebaeudeindex 0..3) und das Privathaus haus1 (4)
-// sind aussen geschlossene Fassaden mit leuchtendem Eingangsmarker. Wer
-// in den Marker laeuft, wird mit kurzem Schwarz-Uebergang in den
-// Innenraum der Dimension portiert (x = 400 + 60*i, y = 0), wo nur dieses
-// Gebaeude existiert. Der Ausgangsmarker an der Innentuer fuehrt exakt
-// vor dieselbe Tuer draussen in Hesepe zurueck.
-static int portalInterior = -1;     // -1 = Aussenwelt, sonst Gebaeudeindex 0..4
-static float portalFadeT = 0.0f;    // laufender Uebergang (0,7 s), 0 = keiner
-static int portalTarget = -2;       // -1 = nach draussen, 0..4 = hinein
-static bool portalSwapped = false;  // Teleport in der Schwarz-Phase schon gemacht
-static float portalCooldown = 0.0f; // Sperre gegen Ping-Pong am selben Marker
-static int portalStaffNpc = -1;     // Ladenpersonal in der Dimension (Index)
-static int portalMarkerCpu[5] = {-1, -1, -1, -1, -1}; // pulsierende Aussensaulen
-static const float kPortalOffX[5] = {400.0f, 460.0f, 520.0f, 580.0f, 640.0f};
+// ---- Physische Tueren am Ort (kein Teleport, kein Szenenwechsel) ----
+// Acht betretbare Gebaeude am Ort: die vier Dorf-Laeden (Bank,
+// Baumarkt, Nahversorger, Tankstelle), das Privathaus haus1 sowie
+// Kirche, Schule und Bahnhof Hesepe. Ihre Innenraeume liegen direkt
+// im Gebaeude (Fussboden, Waende mit Tuerluecke, Decke, Moebel).
+// Jedes Tuerblatt haengt am Scharnier (cpu-Boxen werden je Bild um
+// die Angel gedreht): gehe der Spieler auf <2,4 m an die Tuer, oeffnet
+// sie zur Seite weg vom Spieler (nach innen von aussen, nach aussen
+// von innen) und schliesst hinter ihm. Die Kollision folgt dem Blatt
+// als AABB am Angel->Spitze-Segment (geschlossen = Durchgang zu,
+// offen = Durchgang frei, Blatt liegt an der Wand). Heim-Halle
+// (Doppeltuer) und Synagoge (zwei Tueren) laufen ueber dasselbe System.
+struct PhysDoor {
+    const char *id;
+    float hx, hy;       // Angelpunkt (Scharnier) an der Wandlinie
+    float dx, dy;       // geschlossene Blattrichtung (Angel -> Spitze)
+    float ix, iy;       // Innen-Normale (in das Gebaeude hinein)
+    float w, leafH;
+    float angle;        // aktueller Drehwinkel (vorzeichenbehaftet)
+    float openSign;     // Schwenkrichtung beim Oeffnen (+1 ccw, -1 cw)
+    int side;           // zuletzt innen (+1) / aussen (-1), 0 = offen
+    bool wasOpen;
+    int lockedKind;     // 1 = privathaus nur ab Stufe 1 oeffnen
+    int cpu[4];         // Blatt, Glas, Griff, Fussblech
+    float pu[4], pv[4], pcz[4]; // Teile: Offset laengs/quer, Zentrumshoehe
+    int col;            // WallCol-Index des Blatts (dynamisch)
+};
+static PhysDoor doors[16];
+static int numDoors = 0;
+static int doorHintIdx = -1; // naechste Tuer im Nahbereich (Hinweiszeile)
+static void poseDoor(int i) {
+    PhysDoor *d = &doors[i];
+    float ca = cosf(d->angle), sa = sinf(d->angle);
+    float rdx = d->dx * ca - d->dy * sa, rdy = d->dx * sa + d->dy * ca;
+    float px = -rdy, py = rdx;
+    for (int p = 0; p < 4; p++) {
+        int idx = d->cpu[p];
+        if (idx < 0 || idx >= numCpuBoxes) continue;
+        CpuBox *b = &cpuBoxes[idx];
+        b->cen[0] = d->hx + rdx * d->pu[p] + px * d->pv[p];
+        b->cen[1] = d->hy + rdy * d->pu[p] + py * d->pv[p];
+        b->cen[2] = d->pcz[p];
+        b->ax0[0] = rdx; b->ax0[1] = rdy; b->ax0[2] = 0.0f;
+        b->ax1[0] = px;  b->ax1[1] = py;  b->ax1[2] = 0.0f;
+        b->ax2[0] = 0.0f; b->ax2[1] = 0.0f; b->ax2[2] = 1.0f;
+    }
+}
+static void registerDoor(const char *id, float hx, float hy, float dx, float dy,
+                         float ix, float iy, float w, float leafH, int lockedKind,
+                         RGBA leafCol, RGBA glassCol) {
+    if (numDoors >= 16) { printf("WARN doors voll (16)\n"); fflush(stdout); return; }
+    PhysDoor *d = &doors[numDoors];
+    memset(d, 0, sizeof(*d));
+    d->id = id; d->hx = hx; d->hy = hy; d->dx = dx; d->dy = dy;
+    d->ix = ix; d->iy = iy; d->w = w; d->leafH = leafH; d->lockedKind = lockedKind;
+    d->angle = 0.0f; d->openSign = 0.0f; d->side = 0; d->wasOpen = false;
+    float pu[4] = {w * 0.5f, w * 0.5f, w - 0.22f, w * 0.5f};
+    float pz[4] = {0.04f, leafH * 0.55f, 1.0f, 0.10f};
+    float ph[4] = {leafH - 0.04f, leafH * 0.32f, 0.10f, 0.28f};
+    float pw[4] = {w, w * 0.45f, 0.10f, w * 0.9f};
+    float pd[4] = {0.09f, 0.14f, 0.22f, 0.12f};
+    for (int p = 0; p < 4; p++) {
+        d->pu[p] = pu[p]; d->pv[p] = 0.0f; d->pcz[p] = pz[p] + ph[p] * 0.5f;
+        float cx = hx + dx * pu[p], cy = hy + dy * pu[p];
+        if (p == 1) addGlowBox(cx, cy, pz[p], pw[p], pd[p], ph[p], glassCol);
+        else if (p == 2) addBox(cx, cy, pz[p], pw[p], pd[p], ph[p], makeColor(216, 178, 92));
+        else addBox(cx, cy, pz[p], pw[p], pd[p], ph[p], (p == 0) ? leafCol : makeColor(70, 60, 48));
+        d->cpu[p] = lastCpuBoxIdx;
+    }
+    d->col = addWallCol(hx + dx * w * 0.5f, hy + dy * w * 0.5f, w + 0.1f, 0.44f);
+    poseDoor(numDoors);
+    numDoors++;
+}
+// Liegt der Punkt in einem der acht betretbaren Gebaeude (am Ort)?
+static bool insideEnterableBuilding(float x, float y, int *outBi) {
+    for (int vi = 0; vi < kNumVillageBuildings; vi++) {
+        const VillageBuilding *vb = &kVillageBuildings[vi];
+        bool enterable = vb->typ < 4 || !strcmp(vb->id, "haus1")
+            || !strcmp(vb->id, "kirche") || !strcmp(vb->id, "schule")
+            || !strcmp(vb->id, "bahnhof");
+        if (!enterable) continue;
+        if (fabsf(x - vb->x) < vb->w * 0.5f && fabsf(y - vb->y) < vb->d * 0.5f) {
+            if (outBi) *outBi = vi;
+            return true;
+        }
+    }
+    return false;
+}
+// ---- Betretbare Gebaeude am Ort: physische Tueren, Innenraeume im
+// Gebaeude (kein Teleport, kein Szenenwechsel, keine Marker mehr).
+// Acht Gebaeude: Bank, Baumarkt, Nahversorger, Tankstelle (Typ 0..3),
+// Privathaus haus1 (nur ab Stufe 1), Kirche, Schule, Bahnhof.
+// Das Tuerblatt oeffnet bei Annaeherung und gibt die Luecke frei;
+// der Spieler laeuft durch dieselbe Tuer hinein und wieder heraus,
+// das Personal steht die ganze Zeit an der Theke im selben Raum.
+// Heim-Halle/Synagoge laufen ueber dasselbe System. Kulissen bleiben zu.
 static float actionAnimT = 0.0f;    // Hand-Animation nach Kauf/Aufheben/Aktion
-static float portalDoorX(int bi) { return kVillageBuildings[bi].x; }
-static float portalDoorY(int bi) {
-    return kVillageBuildings[bi].y
-         + (kVillageBuildings[bi].tuerNord ? kVillageBuildings[bi].d * 0.5f
-                                           : -kVillageBuildings[bi].d * 0.5f);
-}
-// Spieler-Koordinaten zurueck in den Aussenwelt-Massstab (fuer die fest
-// verdrahteten Kaufpunkte der Laeden, waehrend man in der Dimension steht).
-static float portalEffX() {
-    return portalInterior >= 0 ? playerX - kPortalOffX[portalInterior] : playerX;
-}
-static float portalEffY() {
-    return portalInterior >= 0 ? playerY + kVillageBuildings[portalInterior].y
-                               : playerY;
-}
 
 // ---- NPCs, weapon rules, checkpoint, messages (PS2 rules layer) --
 // Weekly tax audit layer (PS2 main focus): a game-week timer runs a
@@ -973,6 +869,7 @@ struct Npc {
     bool startled;             // resident stepped back after an incident
     float startleX, startleY;
     int weaponCpu;
+    int weaponCpuB, weaponCpuC; // R13: Lauf vorn + Holzgriff (Weltwaffe dreiteilig)
     int indicatorCpu;          // alert light above officers' heads
     // Tax papers (residents) and caregiver/tax-officer work targets.
     char name[12];
@@ -988,39 +885,33 @@ struct Npc {
     bool offStage;             // unsichtbar geparkt (Steueramt/Betreuer/Eindringling)
     bool joined;               // Bewohner eingezogen (Betten-Ausbau)
     float walkAcc;             // Laufphasen-Akkumulator (Gliedmassen-Takt)
-    bool demenz;               // Chunk C2: HERMANN verlaeuft sich gerade
-    int demenzPhase;           // 0 ruhig, 1 falsche Station, 2 stehen/rufen
     // Treffer, Nachbluten, Leiche (Schuss auf Bewohner)
     float hp;                  // 0..100
     bool dead;                 // verblutet, liegt als Leiche
     bool taken;                // Leiche von der Muellabfuhr abgeholt
     float bleedT;              // Restsekunden Nachbluten
     float bleedAcc;            // Takt fuer neue Blutstropfen
-    float aggroT;              // Kampfbereitschaft nach Treffer
-    float attackCd;            // Abklingzeit fuer Gegenangriff
-    float hitT;                // Treffer-Ruckeln
-    bool weste;                // traegt die Sprengweste (Kamikaze-Event)
+    float atkCd;               // Nahkampf-Timer gegen den Spieler
+    float shootCd;             // Schuss-Timer (bewaffnete Beamte)
+    float downT;               // Nicht-Bewohner am Boden: Revival nach Ablauf
 };
 static const int kMaxNpcs = 28;
 static Npc npcs[28];
 static int numNpcs = 0;
 
 static int playerWeaponCpu = -1;
+static int playerWeaponCpuB = -1, playerWeaponCpuC = -1; // R12 Weltwaffe: Lauf/Spitze + Griff
 static bool playerHasWeapon = false;
 // Magazine state: 6 rounds, TRIANGLE or an empty R2 press reloads.
 static const int kMagSize = 6;
 static int playerAmmo = 0;
-// 5-Slot-Waffeninventar: 0 Faust (immer), 1 Messer und 2 Schlaeger
+// 4-Slot-Waffeninventar: 0 Faust (immer), 1 Messer und 2 Schlaeger
 // (Baumarkt-Kauf), 3 Pistole (wie bisher beim Beamten gesichert).
 // playerHasWeapon bleibt der Pistolen-Besitz; die Schutzregeln in
 // evaluateShot und im Schuss-Zweig gelten unveraendert nur fuer Slot 3.
-static const char *kWeaponName[5] = {"FAUST", "MESSER", "SCHLAEGER", "PISTOLE", "KNOBLAUCH"};
+static const char *kWeaponName[4] = {"FAUST", "MESSER", "SCHLAEGER", "PISTOLE"};
 static bool hasMesser = false;
 static bool hasSchlaeger = false;
-static bool hasGarlic = false;
-static float playerHp = 100.0f;
-static float playerHurtT = 0.0f;
-static int playerKoCount = 0;
 static int equippedSlot = 0;
 static int cfgPreisMesser = 25;
 static int cfgPreisSchlaeger = 40;
@@ -1030,13 +921,12 @@ static float weaponSwingCd = 0.0f;
 static float vmAimBlend = 0.0f;
 static float vmRecoilT = 0.0f;
 static float vmMuzzleT = 0.0f;   // Muendungsblitz-Zeit nach dem Schuss
-static int vmCpu[16] = {-1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1};
+static int vmCpu[12] = {-1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1};
 static bool weaponOwnedSlot(int slot) {
     if (slot == 0) return true;
     if (slot == 1) return hasMesser;
     if (slot == 2) return hasSchlaeger;
     if (slot == 3) return playerHasWeapon;
-    if (slot == 4) return hasGarlic;
     return false;
 }
 // ---- Item-Inventar (zweiter Tab im Pause-Panel, START oeffnet):
@@ -1058,8 +948,7 @@ static const char *kInvDesc[INV_COUNT] = {
     "WERKZEUG: SCHRECKT EINDRINGLINGE", "FEHLERAKTE ERLEDIGT"};
 static int invCount[INV_COUNT] = {0, 0, 0, 0, 0, 0, 0, 0, 0};
 static float invCoffeeT = 0.0f;   // Restzeit des Kaffee-Sprint-Boosts
-static int pauseTab = 0;          // 0 = Status/Missionen, 1 = Inventar, 2 = Statistik (GTA-STATS-CODEX HOOK)
-static GtaCareerStats g_gtaStats; // GTA-STATS-CODEX HOOK: Karriere-Zaehler fuer Pause-Tab 2
+static int pauseTab = 0;          // 0 = Status/Missionen, 1 = Inventar
 static int invSel = 0;            // Auswahl im Inventar-Tab (0..8)
 struct InvPickup {
     float x, y;
@@ -1093,27 +982,6 @@ static float wasteX[6], wasteY[6];
 static bool wasteActive[6];
 static int wasteCount = 0;
 
-// Kot-Notstand: WC verstopft, braune Haufen im Flur (eigener Pool,
-// getrennt vom Muell der Muellabfuhr; wasteActive bleibt unangetastet).
-static void saveCheckpoint(); // Definition unten (CheckpointState)
-static const int kKotMax = 6;
-static int kotCpu[6];
-static float kotX[6], kotY[6], kotAge[6];
-static bool kotPileOn[6];
-static bool kotActive = false;
-static float kotNextIn = 90.0f;    // 70..110 s bis zum naechsten Notstand
-static float kotSpawnT = 0.0f;     // Sekunden bis zum naechsten Haufen
-static float kotEmergencyT = 0.0f; // Sekunden im laufenden Notstand
-static bool kotComplaintDone = false;
-static int kotCount = 0;
-static float kotRandRange(float lo, float hi) {
-    return lo + (hi - lo) * ((float)(rand() % 1000) / 1000.0f);
-}
-static void kotRecount() {
-    kotCount = 0;
-    for (int i = 0; i < kKotMax; i++) if (kotPileOn[i]) kotCount++;
-}
-
 // Blut: flacher Decal-Pool (kein Extra-Mesh) und der Muellabfuhr-Ruf.
 static const int kBloodPool = 12;
 static int bloodCpu[12];
@@ -1125,15 +993,6 @@ static float corpseCallT = 0.0f;
 static const int kMuellFee = 10;     // Sperrmuell-Gebuehr je Asylant
 static const int kStaatsBusse = 25;  // Busse fuer Schuss auf Staatsbuerger
 static bool staatsBusseOffen = false; // wird nach dem Checkpoint-Reload gebucht
-// Sprengwesten-Event (Kamikaze): genau ein aktiver Bewohner mit
-// 25-s-Countdown, QUADRAT-Entschaerfung aus der Naehe (50 %).
-// Flag, NPC-Index und Timer stehen im Checkpoint (siehe unten).
-static bool westeActive = false;
-static int westeNpc = -1;
-static float weste_countdown = 0.0f;
-static float weste_nextIn = 210.0f;   // Sekunden bis zum naechsten Versuch
-static int westeCpu = -1;             // rote Westen-Weltbox (lazy, blinkt)
-static float westeNextDelay() { return 180.0f + (float)(rand() % 61); }
 
 enum GameState { GS_PLAY = 0, GS_FAIL = 1, GS_MENU = 2 };
 static int gameState = GS_PLAY;
@@ -1171,6 +1030,8 @@ static const float kTagesY[6] = {-4.5f, 4.0f, 4.5f, 0.5f, 6.0f, -4.5f};
 static float kWeekSeconds = 480.0f;   // one game week (CFG: steuer_woche_sek)
 static float cfgDaySeconds = 1800.0f; // voller 24h-Tag: 60 Echtsekunden je Spielstunde (CFG: tag_dauer_sek)
 static float cfgGoalSeconds = 360.0f; // min. Verweildauer eines Ziels (CFG: ziel_dauer_sek)
+static float cfgWalkTempo = 3.4f;    // Gehen in m/s, ruhig (CFG: lauf_tempo)
+static float cfgSprintTempo = 4.4f;  // Sprint in m/s, ruhig (CFG: sprint_tempo)
 static int kCaregiverHireCost = 30;
 static int kAssignCost = 5;           // papers wage per assignment
 static int cfgIncomePerResident = 2;  // slow-start income every 10 s
@@ -1337,8 +1198,7 @@ static float milestoneMult() {
     return milestoneMultForCount(milestoneCountForMask(milestoneMask));
 }
 static float staffPassiveRawLive() { return staffPassiveRawFor(staffLv, ruf); }
-// GTA-STORY-QUESTS HOOK: Passiv-Einkommen traegt auch Serie/Prestige.
-static float staffPassivePerMinEff() { return staffPassiveRawLive() * milestoneMult() * storyCombinedMult(&gtaStoryState) * gtaDiffIncomeMult(gtaDiffCurrent()); } // GTA-DIFFICULTY HOOK: Passiv x Modus (STANDARD x1.0)
+static float staffPassivePerMinEff() { return staffPassiveRawLive() * milestoneMult(); }
 // Sicherheitskraft: Timer laufen um diesen Faktor langsamer (Lv 3 = 1.40x
 // Zeit), Beschwerden eskalieren langsamer, Raub wird kleiner.
 static float synTimeFactorForLv(int lv) {
@@ -1397,9 +1257,6 @@ static int rankIndex() {
     return 0;
 }
 static bool pauseOpen = false;     // Pause-/Uebersichts-Panel (START)
-static GtaWorldMapState gtaMapState = {0}; // GTA-WORLD-MAP HOOK
-static Wm1State g_wm1State; // GTA-WORLD-MAP-1TO1 HOOK: 1600-m-Karte + GPS-Cursor
-static bool g_wm1Ready = false; // GTA-WORLD-MAP-1TO1 HOOK
 static int menuPage = 0;           // Hauptmenue-Seite (GS_MENU)
 static int menuSel = 0;            // Hauptlisten-Auswahl
 static int menuOptSel = 0;         // Optionen-Auswahl
@@ -1474,21 +1331,15 @@ static float bulliX = -6.5f, bulliY = -15.5f, bulliYaw = 0.0f, bulliSpeed = 0.0f
 static float bulliTank = 75.0f;
 static int bulliCargo = 3;
 static bool drivingBulli = false;
+// Fahrzeugdiebstahl: Beim Klauen werden Bulli-Stand/-Tank gesichert,
+// gefahren wird mit denselben Bulli-Variablen (Mesh zeigt dann das
+// fremde Auto), beim Aussteigen steht das Auto hier und der Bulli
+// kommt an seiner alten Stelle zurueck.
+static float savedBulliX = 0.0f, savedBulliY = 0.0f, savedBulliYaw = 0.0f;
+static float savedBulliTank = 0.0f;
 static float bulliSteer = 0.0f, bulliLook = 0.0f, bulliHornCd = 0.0f;
 static int bulliToggleGuard = 0;
 static int bulliLightCpu[4] = {-1, -1, -1, -1};
-static GtaBulliFeel::BulliFeelState g_bulliFeel;
-// GTA-GFX-LIGHTING HOOK: LUT-Sonnenstand + 26 dynamische Schatten-/Lichtboxen (Boot/Frame unten).
-static GtaGfxLightState g_gfxLight;
-static void gfxBootHook(); // GTA-GFX-LIGHTING HOOK (Definition vor renderFrame)
-static void gfxFrameHook(); // GTA-GFX-LIGHTING HOOK (Definition vor renderFrame)
-static void bulliUpBootHook(); // GTA-GFX-BULLI-UPGRADES HOOK (Definition vor renderFrame)
-static void bulliUpStoreDt(float dt); // GTA-GFX-BULLI-UPGRADES HOOK: dt fuer Warnbalken merken
-static void bulliUpFrameHook(); // GTA-GFX-BULLI-UPGRADES HOOK (Definition vor renderFrame)
-// PS2-WEATHER-FX HOOK: Wetter-FX-Stand (Tick in updateGame, Draw in drawHud).
-static GtaWeatherFxState gWfxState;
-static void wfxEnsureInit() { if (!gWfxState.started) wfxInit(&gWfxState); }
-static int bulliBeamCpu[2] = {-1, -1};
 // ---- Heim-Bulli-Umbau (Tankstelle/Werkstatt, je Stufe 0..3) -------
 // Kofferraum: Basis 3/5/7/10 Kisten plus Heim-Upgrades, Deckel 10.
 // Grosser Tank: Fuelle 100/130/170/220 und Verbrauch x1/0.75/0.55/0.40.
@@ -1514,9 +1365,7 @@ static float bulliTankMaxForLv(int lv) { return kBulliTankMax[clampBulliLv(lv)];
 static float bulliTankMax() { return bulliTankMaxForLv(bulliTankLv); }
 static float bulliFuelMultForLv(int lv) { return kBulliFuelMult[clampBulliLv(lv)]; }
 static float bulliMotorTopMultForLv(int lv) { return kBulliMotorTop[clampBulliLv(lv)]; }
-static float bulliTopSpeed() { // GTA-HESEPE-1TO1 HOOK: Dorf 40..60, B68/B218 78..95 km/h
-    return hesepeBulliTopMs(bulliMotorLv, hesepeOnHighway(bulliX, bulliY));
-}
+static float bulliTopSpeed() { return 11.0f * bulliMotorTopMultForLv(bulliMotorLv); }
 static float bulliFuelPercent() {
     float mx = bulliTankMax();
     return mx > 0.0f ? bulliTank * 100.0f / mx : 0.0f;
@@ -1525,7 +1374,7 @@ struct CheckpointState {
     float x, y, yaw;
     bool hasWeapon;
     int ammo;
-    bool armed[28];
+    bool armed[17];
     bool npcDead[28];
     bool npcTaken[28];
     float npcHp[28];
@@ -1547,14 +1396,6 @@ struct CheckpointState {
     float goalTimeLeft;
     int storyChapter;
     bool storyStationDone;
-    // GTA-STORY-QUESTS HOOK: Story-Ausbau (Kapitel 1..15), Hilfs-Serie,
-    // HEIM-MEISTER-Prestige und die drei weiteren Dauerwerte.
-    int storyChapterExt;
-    int microQuestStreak;
-    bool meisterPrestige;
-    int storyHesepeBuys;
-    int storyMicroDone;
-    bool storyDailyFullSeen;
     int privHausStufe, privAutoStufe, privSchaden, stressStatus;
     float entzugTimer;
     bool seminarActive;
@@ -1573,9 +1414,6 @@ struct CheckpointState {
     int optMusic, optSfx;
     bool optVoice, optThird;
     int optMagic;
-    int optInvertY, grantStufe;
-    int ledgerIncome, ledgerExpense, ledgerRufDelta, ledgerDay;
-    int ledgerStartGeld, ledgerStartRuf;
     int staffLv[4];
     unsigned int milestoneMask;
     int incrEarned, incrStations, incrDeliveries, incrTaxWeeks;
@@ -1587,69 +1425,16 @@ struct CheckpointState {
     int invCount[INV_COUNT];
     float invCoffeeT;
     bool invTaken[8];
-    int gtaStats[GTA_STATS_FIELDS]; // GTA-STATS-CODEX HOOK: Karriere-Stand (Packformat im Header)
-    int gtaStatsMagic;              // GTA-STATS-CODEX HOOK: 0 im alten Stand = keine Karriere-Zeile
-    GmpSave gmp; // GTA-MINIGAMES-POLISH HOOK: Express/Flow-Stand
-    int diffMode; // GTA-DIFFICULTY HOOK: Spielmodus 0..2 (alt = 1 STANDARD)
-    int onboardMask; // GTA-ONBOARDING HOOK: Erster-Tag-Checkliste (5 Bit)
-    unsigned int heimExpMask; // GTA-HEIM-EXPANSION HOOK: 4-Bit-Maske
-    bool westeActive;
-    int westeNpc;
-    float weste_countdown;
-    float weste_nextIn;
-    // Chunk C2: Demenz-Stand (alter Speicher ohne diese Zeilen -> 0).
-    int demenzIdx;
-    int demenzPhase;
-    float demenzLeft;
-    float demenzNext;
-    float demenzTx, demenzTy;
-    bool kotPileOn[6];
-    float kotX[6], kotY[6], kotAge[6];
-    bool kotActive;
-    float kotNextIn, kotSpawnT, kotEmergencyT;
-    bool kotComplaintDone;
-    unsigned int hdMask; // GTA-HESEPE-DISCOVERY HOOK: 8-Orte-Maske (RAM-Checkpoint; Memcard v2 unveraendert)
-    unsigned int trTrophyMask; // GTA-TROPHIES HOOK: 10-Bit-Maske (trGetMask/trSetMask)
 };
 static CheckpointState checkpoint;
 // Hauptmenue (GS_MENU): Start-Snapshot fuer "Neues Spiel", Sitzungs-
 // flag fuer "Weiter" und die Tonauswahl (Audio-Faden liest sie).
 static CheckpointState initialCheckpoint;
 static bool initialCheckpointReady = false;
-// GTA-POLICE-WANTED HOOK: Wanted-Zustand; Nullstand = 0 Sterne.
-static PwWanted pwWanted;
-static void pwApplyOffence(int offence); // Definition vor updateBulliDriving
 static bool menuSessionStarted = false;
 static volatile int optVolMusic = 100;
 static volatile int optVolSfx = 100;
 static volatile int optVoiceOn = 1;
-// ---- gta_menu_grants.h (unten eingebunden): Vorwaerts-
-// Deklarationen fuer Audio-Faden, Eingabe, Tageswechsel und
-// Checkpoint; Definitionen stehen im Header. ----------------
-static int mgMusicGain256(void);
-static int mgSfxGain256(void);
-static int mgInvertSign(void);
-static void mgToggleInvertY(void);
-static int mgGrantWeeklyBase(int base);
-static int mgGrantPrestigeMul(int amt);
-static int mgGrantFineAfter(int fine);
-static void mgLedgerAddIncome(int credited);
-static void mgLedgerResetTag(int startGeld, int startRuf, int day); // GTA-DIFFICULTY HOOK fwd
-static void mgLedgerUpdate(unsigned int pressed, float dt);
-static void mgDayClose(void);
-static void mgPersistSave(void);
-static void mgPersistLoad(void);
-static int mgMenuOrbitEye(float eye[3], float tgt[3]);
-static int mgRunChecks(void);
-static int wvmRunChecks(void);
-// ---- gta_onboarding_help.h (unten eingebunden): Vorwaerts-
-// Deklarationen fuer Checkpoint, Schritt-Ereignisse, Pause und HUD.
-static void goPersistSave(void);   // GTA-ONBOARDING HOOK fwd
-static void goPersistLoad(void);   // GTA-ONBOARDING HOOK fwd
-static void goCompleteStep(int step); // GTA-ONBOARDING HOOK fwd
-static void goTick(float dt);      // GTA-ONBOARDING HOOK fwd
-static void goPauseKey(int r3Pressed); // GTA-ONBOARDING HOOK fwd
-static void goControlsClose(void); // GTA-ONBOARDING HOOK fwd
 enum { OPT_MAGIC = 0x4D454E55 }; // "MENU"
 
 static const char *npcLabel(int kind) {
@@ -1665,20 +1450,15 @@ static const char *npcLabel(int kind) {
     return "ASYLBEWERBER";
 }
 
-// One pure rule used by every shot. A shot at a resident wounds him
-// (60 damage, heavy bleeding); the second hit kills. The corpse is
-// collected by the Muellabfuhr because the Bestatter refuses
-// asylum seekers. A shot at a protected person (police/security
-// officers, tax officer, caregivers, intruders) books a fine and
-// reloads the checkpoint. Weapon protection stays separate from
-// care/tax rules: only police/security can be disarmed.
+// One pure rule used by every shot. EVERY person can be wounded:
+// a shot deals 60 damage with bleeding to residents (second hit
+// kills, corpse via Muellabfuhr) and to police, staff and villagers
+// alike (they go down and recover). Shooting a state person books
+// the 25 EUR Staatsbuesse and raises Notoriety instead of the old
+// instant checkpoint fail. Only police/security can be disarmed.
 static ShotResult evaluateShot(int targetKind) {
     if (targetKind < 0) return SHOT_SAFE;
-    if (targetKind == NPC_RESIDENT) return SHOT_WASTE;
-    // Synagogen-Eindringlinge sind keine Staatsbuerger: Sie duerfen
-    // erschossen werden (Wunde, Nachbluten, Leiche, Muellabfuhr).
-    if (targetKind == NPC_INTRUDER) return SHOT_WASTE;
-    return SHOT_FAIL;
+    return SHOT_WASTE;
 }
 
 // One round spent, or -1 when the magazine is already empty.
@@ -1731,6 +1511,87 @@ static void showMsg(const char *l1, const char *l2, const char *l3,
     msgTtl = ttl;
     msgModal = modal;
     msgPulse = false;   // Puls setzt nur die Steuerwarnung gezielt danach
+}
+// ---- Notoriety und Protagonisten-Schaden --------------------------
+// GTA-Sterne: Straftaten (Auto klauen, schlagen, schiessen) heben die
+// Stufe; ruhige Zeit senkt sie langsam wieder. Ab 1 Stern verfolgt die
+// Polizei zu Fuss, ab 3 das BKA (Steueramt), ab 4 die Bundeswehr
+// (schnellere Verfolger plus Polizeiauto auf der Strasse). Erwischt
+// werden heisst Festnahme -> Checkpoint plus 50 EUR Festnahme.
+static const char *notorietyName(int stars) {
+    if (stars >= 5) return "BUNDESWEHR MAX";
+    if (stars >= 4) return "BUNDESWEHR";
+    if (stars >= 3) return "BKA / BUNDESBEHOERDEN";
+    if (stars >= 2) return "POLIZEI VERFOLGT";
+    if (stars >= 1) return "POLIZEI SUCHT";
+    return "SAUBER";
+}
+static void addNotoriety(int stars, const char *reason) {
+    if (stars <= 0) return;
+    notorietyQuietT = 0.0f;
+    int before = notorietyStars;
+    notorietyStars += stars;
+    if (notorietyStars > 5) notorietyStars = 5;
+    printf("notoriety stars=%d reason=%s before=%d\n", notorietyStars,
+           reason ? reason : "?", before);
+    fflush(stdout);
+    luaEvent("notoriety", notorietyStars, stars);
+    if (notorietyStars > before) {
+        char l2[44];
+        snprintf(l2, sizeof(l2), "NOTORIETY %d/5 - %s", notorietyStars,
+                 notorietyName(notorietyStars));
+        showMsg("POLIZEI-AUFMERKSAMKEIT", l2, reason ? reason : "", "",
+                255, 170, 80, 3.0f, false);
+        sfxPlay(SFX_SIREN);
+    }
+}
+// Spieler bekommt Schaden (Nahkampf, Polizeischuss, Fahrzeug, Fall):
+// sichtbarer Rueckstoss weg von der Quelle, Warnton, Protokoll.
+// Bei 0 LP: Krankenhaus -> GS_FAIL -> Checkpoint mit vollen LP.
+static void hurtPlayer(float dmg, float srcX, float srcY, const char *src) {
+    if (dmg <= 0.0f || gameState != GS_PLAY) return;
+    playerHp -= dmg;
+    playerLastHurtAt = gameClock;
+    float dx = playerX - srcX, dy = playerY - srcY;
+    float d = sqrtf(dx * dx + dy * dy);
+    if (d > 0.001f) {
+        playerX += dx / d * 0.45f;
+        playerY += dy / d * 0.45f;
+    }
+    printf("player hurt dmg=%.0f hp=%.0f src=%s\n", (double)dmg,
+           (double)(playerHp < 0.0f ? 0.0f : playerHp), src ? src : "?");
+    fflush(stdout);
+    if (playerHp <= 0.0f) {
+        playerHp = 0.0f;
+        gameState = GS_FAIL;
+        failTimer = 3.0f;
+        showMsg("KRANKENHAUS", "DU BIST K.O. - CHECKPOINT",
+                "LP WERDEN WIEDER VOLL", "", 255, 70, 60, 3.5f, false);
+        audioTone(2);
+        return;
+    }
+    char l2[44];
+    snprintf(l2, sizeof(l2), "LP %.0f - VERBAND ODER ABWARTEN HEILT", (double)playerHp);
+    showMsg("AUTSCH", l2, src ? src : "", "", 255, 120, 90, 1.8f, false);
+    sfxPlay(SFX_STEP_IN);
+}
+// Nicht-Bewohner (Polizei, Personal, Dorf) fallen bei 0 LP um und
+// stehen nach Ablauf wieder am Posten auf; Bewohner sterben echt
+// ueber killResident (Leiche/Muellabfuhr unveraendert).
+static void downNpcPerson(int idx, const char *why) {
+    if (idx < 0 || idx >= numNpcs) return;
+    Npc *n = &npcs[idx];
+    if (n->dead || n->kind == NPC_RESIDENT) return;
+    n->dead = true;
+    n->hp = 0.0f;
+    n->bleedT = 0.0f;
+    n->downT = 25.0f;
+    n->startled = false;
+    n->alert = 0.0f;
+    for (int i = 0; i < 3; i++) spawnBlood(n->curX, n->curY, 0.22f);
+    printf("npc down idx=%d kind=%s why=%s respawn=25s\n", idx,
+           npcLabel(n->kind), why ? why : "?");
+    fflush(stdout);
 }
 // Wartende Hinweiszeile zeigen, sobald kein Dialog/Banner mehr offen ist.
 static void flushPending() {
@@ -1836,6 +1697,7 @@ static const char *stressNameFuer(int status) {
 // once via evaluateShot (protected person), checkpoint reload resets
 // the event; items stay with the player.
 static bool hasBroom = false;
+static bool hasGarlic = false;
 static int broomPickupCpu = -1, garlicPickupCpu = -1;
 static int broomHeldCpu = -1, garlicHeldCpu = -1, synLampCpu = -1;
 static bool repellingNow = false;
@@ -2052,6 +1914,7 @@ static void synTrigger() {
     static const float spotX[3] = {8.3f, 9.5f, 10.7f};
     static const float spotY[3] = {-9.6f, -10.2f, -9.6f};
     synActive = true;
+    missionVoiceStart(5); // Synagogen-Alarm: Missionsstart
     synEventTimer = 0.0f;
     // Herr Eisencode: Chance je Ausloesung, spaetestens jeder dritte
     // Alarm wird zum Staatsbesuch mit 5-Minuten-Frist.
@@ -2071,18 +1934,9 @@ static void synTrigger() {
         s->spotX = spotX[i]; s->spotY = spotY[i];
         s->tx = 9.5f; s->ty = -10.9f;
         if (s->npcIdx >= 0 && s->npcIdx < numNpcs) {
-            Npc *in = &npcs[s->npcIdx];
-            in->curX = spawnX[i];
-            in->curY = -13.4f;
-            in->startled = false;
-            in->dead = false;
-            in->taken = false;
-            in->hp = 100.0f;
-            in->bleedT = 0.0f;
-            in->bleedAcc = 0.0f;
-            in->aggroT = 0.0f;
-            in->attackCd = 0.0f;
-            in->hitT = 0.0f;
+            npcs[s->npcIdx].curX = spawnX[i];
+            npcs[s->npcIdx].curY = -13.4f;
+            npcs[s->npcIdx].startled = false;
         }
     }
     if (eisencodeActive) {
@@ -2094,7 +1948,6 @@ static void synTrigger() {
         fflush(stdout);
         luaEvent("eisencode_announced", synTriggerCount, cfgEisencodeChance);
         modalSignal("eisencode", 2);
-        smsPush(GTA_SMS_FROM_EISENCODE, "STAATSBESUCH SYNAGOGE 5 MIN");
     } else {
         showMsg("EINDRINGLINGE IN DER SYNAGOGE",
                 "BESEN WERKSTATT - KNOBLAUCH KUECHE",
@@ -2159,24 +2012,8 @@ static void synTimeout() {
     showMsg("SYNAGOGE: EINDRINGLINGE ABGEHAUEN", "ZEITLIMIT - KEIN LOHN",
             "NAECHSTER ALARM KOMMT WIEDER", "", 255, 190, 80, 4.0f, false);
     printf("synagogue timeout intruders leave no_reward\n");
+    missionVoiceFail(5); // Zeitlimit abgelaufen: Fehlschlag-Zeile
     luaEvent("synagogue_timeout", 0, geld);
-    audioTone(1);
-}
-// Alle Eindringlinge wurden erschossen: Event endet ohne Friedenslohn,
-// die Leichen bleiben fuer die Muellabfuhr liegen.
-static void synResolveShot() {
-    for (int i = 0; i < 3; i++) {
-        SynIntruder *s = &synIntruders[i];
-        if (s->state == SYN_IN || s->state == SYN_ENTER) s->state = SYN_OFF;
-    }
-    synActive = false;
-    eisencodeActive = false;
-    synEventTimer = 0.0f;
-    synNextIn = cfgSynRepeatDelay;
-    showMsg("SYNAGOGE: ALLE ERSCHOSSEN", "KEIN FRIEDENSLOHN - MUELLABFUHR HOLT SIE",
-            "QUADRAT AN DER LEICHE", "", 255, 120, 80, 4.0f, false);
-    printf("synagogue shot intruders no_reward\n");
-    luaEvent("synagogue_shot_down", 0, geld);
     audioTone(1);
 }
 // ---- Codebeutel-Comic (Fristablauf) + Schal-Pflicht (Group #5/#6) --
@@ -2206,6 +2043,7 @@ static void startCodebeutel() {
     comicPenaltyDone = false;
     potatoChannel = false;
     printf("eisencode timeout inside=%d codebeutel phase1 sack\n", inside);
+    missionVoiceFail(5); // Staatsbesuch verpasst: Fehlschlag-Zeile
     fflush(stdout);
     luaEvent("eisencode_timeout", cfgEisencodeStrafeGeld, cfgEisencodeStrafeRuf);
     modalSignal("codebeutel", 2);
@@ -2298,7 +2136,7 @@ static void assignPotatoPenalty() {
 static void updatePotatoAuto(float dt) {
     if (!potatoActive || comicActive) return;
     if (peelerLv >= 5) { completePotatoPenalty(true); return; }
-    if (peelerLv != 4 || !(playerInHall() || portalInterior >= 0)) return;
+    if (peelerLv != 4 || !playerInHall()) return;
     potatoAutoT += dt;
     while (potatoActive && potatoAutoT >= 6.0f) {
         potatoAutoT -= 6.0f;
@@ -2332,7 +2170,6 @@ static void buyPeeler() {
              kPeelerName[peelerLv - 1], peelerLv);
     showMsg("SCHALER GEKAUFT", l2, kPeelerInfo[peelerLv - 1], "",
             120, 255, 140, 3.0f, false);
-    gtaBurstGold(320.0f, 260.0f); // GTA-SKY-FX HOOK: Upgrade-Funken
     printf("peeler bought lv=%d cost=%d geld=%d\n", peelerLv, cost, geld);
     fflush(stdout);
     luaEvent("peeler_bought", peelerLv, cost);
@@ -2362,7 +2199,6 @@ static void updatePhoneEvent(float dt, float elapsed) {
            resIdx >= 0 ? npcs[resIdx].curY : 0.0f, geld);
     showMsg(kPhoneLine1, kPhoneLine2, "", "", 255, 230, 150, 9.0f, false);
     phoneSpeechPlay();
-    smsPush(GTA_SMS_FROM_HANNEL, "BEWOHNER RUFT AN - ANMELDUNG");
     luaEvent("phone_call", phoneCalls, geld);
     phoneNextAt = elapsed + phoneRepeatS;
 }
@@ -2425,15 +2261,7 @@ static void updateSynagogueEvent(float dt, float elapsed) {
             }
         }
     }
-    if (synActive && !anyLeft && synInsideCount() == 0) {
-        bool anyDead = false;
-        for (int di = 0; di < 3; di++) {
-            const SynIntruder *ds = &synIntruders[di];
-            if (ds->npcIdx >= 0 && ds->npcIdx < numNpcs
-                && npcs[ds->npcIdx].dead) anyDead = true;
-        }
-        if (anyDead) synResolveShot(); else synResolve();
-    }
+    if (synActive && !anyLeft && synInsideCount() == 0) synResolve();
 }
 // Accelerated event test at boot (scratch values, like the tax test):
 // trigger, repel with both items, flee, reward - all logged.
@@ -2442,7 +2270,7 @@ static void runSynagogueSelfTest() {
     for (int s = 0; s < 30 && scare < 100.0f; s++) scare += synScareRate(true, true) * 0.1f;
     bool fled = scare >= 100.0f;
     int rufAfter = clampRufVal(ruf + kSynRewardRuf);
-    printf("synagogue_checks shot_ok=%d label_ok=%d rate_ok=%d scare_full=%d\n",
+    printf("synagogue_checks shot_wound=%d label_ok=%d rate_ok=%d scare_full=%d\n",
            evaluateShot(NPC_INTRUDER) == SHOT_WASTE ? 1 : 0,
            strcmp(npcLabel(NPC_INTRUDER), "EINDRINGLING") == 0 ? 1 : 0,
            synScareRate(true, true) > synScareRate(true, false)
@@ -2533,8 +2361,7 @@ static void updateNeeds(float dt) {
     if (dt <= 0.0f) return;
     bool quiet = gameClock < quietUntilClock;
     bool music = gameClock < musicUntilClock;
-    // GTA-HEIM-EXPANSION HOOK: Garten verlangsamt den Verfall um 30 Prozent.
-    for (int i = 0; i < 7; i++) needsNow[i] -= kNeedDecay[i] * dt * heimExpNeedFactor(heimExpMask) * gtaDiffDecayMult(gtaDiffCurrent()); // GTA-DIFFICULTY HOOK: Verfall x Modus
+    for (int i = 0; i < 7; i++) needsNow[i] -= kNeedDecay[i] * dt;
     if (quiet) {
         needBoost(NEED_RUHE, 0.06f * dt);
         needBoost(NEED_SCHLAF, 0.03f * dt);
@@ -2552,123 +2379,6 @@ static void updateNeeds(float dt) {
     for (int i = 0; i < 7; i++) {
         if (needsNow[i] < 0.0f) needsNow[i] = 0.0f;
         if (needsNow[i] > 100.0f) needsNow[i] = 100.0f;
-    }
-}
-// ---- Kot-Notstand: WC verstopft, Kot im Flur ----------------------
-// Sporadisch (70..110 s) verstopft die WC-Anlage. Alle 7..9 s kommt ein
-// brauner Haufen im Flur/vor der Dusche dazu (max. 6); jeder kostet
-// 1 Sauberkeit (Hygiene) und 1 Ruf (Zufriedenheit). Mit QUADRAT in
-// 1,5 m wegwischen: +1 Sauberkeit, 1 EUR Trinkgeld. Alle weg = WC
-// WIEDER FREI. Nach 45 s ohne Hilfe: Beschwerde, DIE HALLE STINKT.
-// Eigener Pool, kein Konflikt mit dem Muell der Muellabfuhr.
-static const float kKotSpotX[8] = {10.0f, 9.0f, 11.0f, 0.0f, -4.0f, 5.0f, 0.0f, 12.0f};
-static const float kKotSpotY[8] = {0.5f, 2.0f, -1.5f, 2.5f, 3.0f, 4.0f, -2.0f, 2.5f};
-static void kotSpawnPile() {
-    if (kotCount >= kKotMax) return;
-    int slot = -1;
-    for (int i = 0; i < kKotMax; i++) {
-        if (!kotPileOn[i]) { slot = i; break; }
-    }
-    if (slot < 0) return;
-    int spot = rand() % 8;
-    kotPileOn[slot] = true;
-    kotAge[slot] = 0.0f;
-    kotX[slot] = kKotSpotX[spot] + ((float)(rand() % 100) / 100.0f - 0.5f) * 1.4f;
-    kotY[slot] = kKotSpotY[spot] + ((float)(rand() % 100) / 100.0f - 0.5f) * 1.4f;
-    kotRecount();
-    needBoost(NEED_SAUBER, -1.0f);
-    ruf = clampRufVal(ruf - 1);
-    printf("kot_spawn count=%d x=%.1f y=%.1f sauber=%.0f ruf=%d\n",
-           kotCount, (double)kotX[slot], (double)kotY[slot],
-           (double)needsNow[NEED_SAUBER], ruf);
-    fflush(stdout);
-}
-static void kotEndEvent() {
-    kotActive = false;
-    kotEmergencyT = 0.0f;
-    kotSpawnT = 0.0f;
-    kotComplaintDone = false;
-    for (int i = 0; i < kKotMax; i++) kotPileOn[i] = false;
-    kotRecount();
-    kotNextIn = kotRandRange(70.0f, 110.0f);
-    showMsg("WC WIEDER FREI", "ALLES WEGGEWISCHT - WC LAEUFT FREI",
-            "NUR GESTANK BLEIBT IN DER NASE", "",
-            120, 255, 140, 3.5f, false);
-    printf("kot event end cleaned=1 next_in=%.0f geld=%d\n", (double)kotNextIn, geld);
-    fflush(stdout);
-    saveCheckpoint();
-}
-static void kotTrigger() {
-    kotActive = true;
-    kotEmergencyT = 0.0f;
-    kotComplaintDone = false;
-    showMsg("TOILETTE VERSTOPFT", "KOT IM FLUR - HYGIENE SINKT",
-            "QUADRAT AM HAUFEN: WEGWISCHEN", "+1 EUR TRINKGELD",
-            255, 140, 60, 4.0f, false);
-    printf("kot trigger verstopft\n");
-    fflush(stdout);
-    audioTone(2);
-    kotSpawnPile();
-    kotSpawnT = kotRandRange(7.0f, 9.0f);
-    saveCheckpoint();
-}
-static void runKotSelfTest() {
-    float lo = kotRandRange(70.0f, 110.0f);
-    float pile = kotRandRange(7.0f, 9.0f);
-    printf("kot_checks max=%d first_ok=%d pile_ok=%d clean_r=1.5 hygienep=%d\n",
-           kKotMax, (lo >= 70.0f && lo <= 110.0f) ? 1 : 0,
-           (pile >= 7.0f && pile <= 9.0f) ? 1 : 0, -1);
-    fflush(stdout);
-}
-static void updateKotEvent(float dt) {
-    if (dt <= 0.0f) return;
-    if (!kotActive) {
-        kotNextIn -= dt;
-        if (kotNextIn <= 0.0f) {
-            if (msgModal) { kotNextIn = 5.0f; return; }
-            kotTrigger();
-        }
-        return;
-    }
-    kotEmergencyT += dt;
-    for (int i = 0; i < kKotMax; i++) {
-        if (!kotPileOn[i]) continue;
-        kotAge[i] += dt;
-        if (kotAge[i] > 180.0f) kotPileOn[i] = false; // eingetrocknet
-    }
-    kotRecount();
-    if (kotCount == 0) { kotEndEvent(); return; }
-    kotSpawnT -= dt;
-    if (kotSpawnT <= 0.0f) {
-        if (kotCount < kKotMax) {
-            kotSpawnPile();
-            kotSpawnT = kotRandRange(7.0f, 9.0f);
-            saveCheckpoint();
-        } else {
-            kotSpawnT = 2.0f;
-        }
-    }
-    if (kotEmergencyT >= 45.0f && !kotComplaintDone) {
-        kotComplaintDone = true;
-        printf("kot stink complaint emergency=%.0f count=%d\n",
-               (double)kotEmergencyT, kotCount);
-        fflush(stdout);
-        if (complaintCount < 6) {
-            int resIdx = residentIdxByName("SARA");
-            if (resIdx < 0) resIdx = residentIdxByName("OMAR");
-            if (resIdx >= 0) {
-                complaints[complaintCount].resIdx = resIdx;
-                complaints[complaintCount].anzeige = false;
-                complaintCount++;
-                lastComplaintAt = gameClock;
-                if (!msgModal) openComplaintBanner("DIE HALLE STINKT");
-            } else {
-                showMsg("DIE HALLE STINKT", "KOT IM FLUR - WC VERSTOPFT",
-                        "QUADRAT: WEGWISCHEN", "",
-                        255, 120, 80, 3.5f, false);
-            }
-        }
-        saveCheckpoint();
     }
 }
 // ---- Tanz-Side-Event: Musik + Tanz in der Halle, gewaltfrei --------
@@ -2714,7 +2424,7 @@ static void tanzShowStepHint() {
             255, 170, 220, 3.0f, false);
 }
 static void tanzTrigger() {
-    static const char *names[4] = {"SARA", "HERMANN", "PRIYA", "ARJUN"};
+    static const char *names[4] = {"SARA", "OMAR", "PRIYA", "ARJUN"};
     tanzDancerCount = 0;
     for (int i = 0; i < 4; i++) {
         int idx = residentIdxByName(names[i]);
@@ -2726,7 +2436,7 @@ static void tanzTrigger() {
     showMsg("MUSIK + TANZ IN DER HALLE",
             "SCHLANGENFLOETE + BOLLYWOOD-SOUND LAEUFT",
             "ZUM MITTELPUNKT: KREUZ/KREIS",
-            "1/3 REGELN ERKLAEREN", 255, 160, 220, 6.0f, false);
+            "1/3 REGELN ERKLAEREN", 255, 205, 90, 6.0f, false);
     printf("dance event triggered dancers=%d x=%.1f y=%.1f steps=3\n",
            tanzDancerCount, (double)kTanzX, (double)kTanzY);
     fflush(stdout);
@@ -2784,7 +2494,7 @@ static void tanzTimeout() {
     // Ignorieren erzeugt eine echte Beschwerde (bestehendes System).
     if (complaintCount < 6) {
         int resIdx = residentIdxByName("SARA");
-        if (resIdx < 0) resIdx = residentIdxByName("HERMANN");
+        if (resIdx < 0) resIdx = residentIdxByName("OMAR");
         if (resIdx >= 0) {
             complaints[complaintCount].resIdx = resIdx;
             complaints[complaintCount].anzeige = false;
@@ -2793,124 +2503,6 @@ static void tanzTimeout() {
             if (!msgModal) openComplaintBanner("TANZ IGNORIERT - ZU LAUT IM FLUR");
         }
     }
-}
-// ---- Dunkelhumor: dementer Bewohner HERMANN (Chunk C2) -----------
-// Fester Bewohner HERMANN (2. Bewohner, frueher OMAR). Ca. alle
-// 35-55 s verlaeuft er sich: falsche Station ansteuern, Slalom,
-// stehen und rufen. 20-s-Fenster: VIERECK in 2 m bringt ihn zurueck
-// (+6 Ruf, "HERMANN WIEDER DA"), sonst Beschwerde + Ruf -4 und
-// "HERMANN STEHT IM FLUR UND SINGT". Keine Stationsarbeit in der
-// Phase, kein Teleport (Zielpunkt wird nur ueberschrieben). Max.
-// ein aktiver Fall, erst ab 2 eingezogenen Bewohnern. Sprengweste
-// (Chunk C1) hat Vorrang: aktiver Synagogen-Einsatz blockiert den
-// Start (optionale Kopplung ueber synActive, kein C1-Code noetig).
-static int demenzIdx = -1;
-static bool demenzAktiv = false;
-static float demenzLeft = 0.0f;     // Restsekunden im 20-s-Fenster
-static float demenzNext = 45.0f;    // Sekunden bis zum naechsten Fall
-static float demenzStandT = 0.0f;   // Restzeit Stehen/Rufen (Phase 2)
-static float demenzShoutT = 0.0f;   // Takt fuer die Rufe in Phase 2
-static float demenzTx = 0.0f, demenzTy = 0.0f;
-static const float kDemenzX[6] = {-8.0f, -2.6f, 8.5f, -8.0f, 0.0f, -11.5f};
-static const float kDemenzY[6] = {-3.1f, -2.6f, -4.5f, 4.6f, 0.0f, 4.6f};
-static void demenzPickWrongStation() {
-    int pick = rand() % 6;
-    if (demenzIdx >= 0 && demenzIdx < numNpcs) {
-        float hx = npcs[demenzIdx].homeX, hy = npcs[demenzIdx].homeY;
-        for (int k = 0; k < 6; k++) {
-            float dx = kDemenzX[pick] - hx, dy = kDemenzY[pick] - hy;
-            if (dx * dx + dy * dy > 4.0f) break;
-            pick = (pick + 1) % 6;
-        }
-    }
-    demenzTx = kDemenzX[pick];
-    demenzTy = kDemenzY[pick];
-}
-static void demenzEnd(bool ok) {
-    if (demenzIdx >= 0 && demenzIdx < numNpcs) { npcs[demenzIdx].demenz = false; npcs[demenzIdx].demenzPhase = 0; }
-    demenzAktiv = false;
-    demenzLeft = 0.0f;
-    demenzStandT = 0.0f;
-    demenzShoutT = 0.0f;
-    demenzNext = 35.0f + (float)(rand() % 21);
-    if (ok) {
-        ruf = clampRufVal(ruf + 6);
-        showMsg("HERMANN WIEDER DA", "HERMANN IST ZURUECK AN SEINER STATION",
-                "", "", 120, 255, 140, 3.0f, false);
-        printf("demenz_ok resident=HERMANN ruf=%d\n", ruf);
-        fflush(stdout);
-    }
-}
-static void demenzFail() {
-    int idx = demenzIdx;
-    demenzEnd(false);
-    ruf = clampRufVal(ruf - 4);
-    showMsg("HERMANN STEHT IM FLUR UND SINGT", "BESCHWERDE: HERMANN VERLAUFEN",
-            "NACHBARZIMMER SINGEN MIT", "", 255, 120, 80, 4.0f, false);
-    printf("demenz_fail resident=HERMANN ruf=%d\n", ruf);
-    fflush(stdout);
-    if (idx >= 0 && idx < numNpcs && complaintCount < 6) {
-        complaints[complaintCount].resIdx = idx;
-        complaints[complaintCount].anzeige = false;
-        complaintCount++;
-        npcs[idx].complaintsWeek++;
-        lastComplaintAt = gameClock;
-        if (!msgModal && !msgSticky)
-            openComplaintBanner("HERMANN SINGT IM FLUR");
-    }
-}
-static void updateDemenz(float dt) {
-    if (demenzIdx < 0 || demenzIdx >= numNpcs) {
-        demenzIdx = residentIdxByName("HERMANN");
-        if (demenzIdx < 0) demenzIdx = residentIdxByName("OMAR");
-    }
-    if (demenzIdx < 0 || demenzIdx >= numNpcs) return;
-    Npc *h = &npcs[demenzIdx];
-    if (demenzAktiv) {
-        if (!h->joined || h->dead || h->offStage) { demenzEnd(false); return; }
-        demenzLeft -= dt;
-        if (demenzLeft <= 0.0f) { demenzFail(); return; }
-        if (h->demenzPhase == 1) {
-            float dx = demenzTx - h->curX, dy = demenzTy - h->curY;
-            if (sqrtf(dx * dx + dy * dy) < 0.9f) {
-                h->demenzPhase = 2;
-                demenzStandT = 4.0f;
-                demenzShoutT = 0.0f;
-                showMsg("WO IST DIE KUECHE?", "BIN ICH HIER RICHTIG?",
-                        "HERMANN STEHT RATLOS", "", 255, 200, 80, 2.5f, false);
-            }
-        } else {
-            demenzStandT -= dt;
-            demenzShoutT -= dt;
-            if (demenzShoutT <= 0.0f) {
-                demenzShoutT = 2.0f;
-                showMsg("WO IST DIE KUECHE?", "BIN ICH HIER RICHTIG?",
-                        "HERMANN RUFT IN DEN FLUR", "", 255, 200, 80, 2.0f, false);
-            }
-            if (demenzStandT <= 0.0f) {
-                h->demenzPhase = 1;
-                demenzPickWrongStation();
-            }
-        }
-        return;
-    }
-    demenzNext -= dt;
-    if (demenzNext > 0.0f) return;
-    if (residentCount() < 2 || !h->joined || h->dead) { demenzNext = 5.0f; return; }
-    if (synActive || westeActive) { demenzNext = 5.0f; return; } // Einsatz/Weste hat Vorrang
-    h->demenz = true;
-    h->demenzPhase = 1;
-    demenzAktiv = true;
-    demenzLeft = 20.0f;
-    demenzStandT = 0.0f;
-    demenzShoutT = 0.0f;
-    demenzPickWrongStation();
-    showMsg("HERMANN HAT SICH VERLAUFEN", "QUADRAT: ZURUECKBRINGEN",
-            "IN 2 M AN HERMANN VIERECK DRUECKEN", "", 255, 170, 80, 4.0f, false);
-    printf("demenz_start resident=HERMANN station=%.1f,%.1f\n",
-           (double)demenzTx, (double)demenzTy);
-    fflush(stdout);
-    audioTone(2);
 }
 // Ein Schritt per KREUZ/KREIS am Mittelpunkt. Falsche Taste: freundlich
 // abgewiesen, kein Fortschritt, keine Strafe - nur der Hinweis wiederholt.
@@ -3027,7 +2619,6 @@ static void addPenalty(const char *name, int amount) {
 // Kredit-Strafe gebucht - das Geld geht nie still ins Negative.
 static bool spendMoney(int cost, const char *penName) {
     if (cost <= 0) return true;
-    gtaStatsAddSpent(&g_gtaStats, cost); // GTA-STATS-CODEX HOOK: Karriere-Ausgaben (zentrale Buchung)
     if (geld >= cost) { geld -= cost; return true; }
     int diff = cost - geld;
     addPenalty(penName, diff);
@@ -3043,25 +2634,18 @@ static void creditGeldNow(int amt) {
     if (amt <= 0) return;
     geld += amt;
     totalEarned += amt;
-    gtaStatsAddEarned(&g_gtaStats, amt); // GTA-STATS-CODEX HOOK: Karriere-Verdienst (zentrale Gutschrift)
     incrEarned += amt;
     gainShown = amt;
     gainTtl = 1.6f;
-    gtaBurstGold(320.0f, 300.0f); // GTA-SKY-FX HOOK: Goldfunken je Gutschrift
     sfxPlay(6); // Kassen-Cha-Ching
     checkRankUp();
 }
 // Jede Einnahme bekommt den dauerhaften Meilenstein-Multiplikator.
-// GTA-STORY-QUESTS HOOK: dazu Hilfs-Serien- und HEIM-MEISTER-Faktor
-// (gta_story_missions.h: Serie 0..6 bis x1.30, Prestige x1.15).
 static void addGeld(int amt) {
     if (amt <= 0) return;
-    int credited = (int)((float)amt * milestoneMult()
-                         * storyCombinedMult(&gtaStoryState)
-                         * gtaDiffIncomeMult(gtaDiffCurrent()) + 0.5f); // GTA-DIFFICULTY HOOK: Einnahmen x Modus
+    int credited = (int)((float)amt * milestoneMult() + 0.5f);
     if (credited < 1) credited = 1;
     creditGeldNow(credited);
-    mgLedgerAddIncome(credited);
 }
 // Story-Bedingung je Kapitel (strenge Reihenfolge, siehe oben).
 static bool storyChapterDone(int idx) {
@@ -3245,7 +2829,6 @@ static void rouletteSpinTable() {
                rouletteAggr, cfgRouletteAbwehrTaps);
         fflush(stdout);
         luaEvent("roulette_scuffle", rouletteAggr, net);
-        pwApplyOffence(PW_OFF_SCUFFLE); // GTA-POLICE-WANTED HOOK: Rauferei eskaliert
         audioTone(2);
     }
 }
@@ -3261,7 +2844,6 @@ static void updateRouletteEvent(float dt, float elapsed, uint32 pressedButtons) 
         if (playerDirtyTimer <= 0.0f && before > 0.0f) {
             showMsg("SAUBER GEDUSCHT", "BESCHMUTZUNG WEG", "", "",
                     120, 255, 140, 3.0f, false);
-            gtaBurstWater(320.0f, 320.0f); // GTA-SKY-FX HOOK: Wassertropfen
             printf("roulette dirty shower cleared before=%.0f geld=%d\n",
                    (double)before, geld);
             fflush(stdout);
@@ -3390,48 +2972,47 @@ static void runRouletteSelfTest() {
            numCpuBoxes);
     fflush(stdout);
 }
+// Missions-Voice-Zustand (sitzungsweit): 0=neu, 1=gestartet,
+// 2=Zwischenstand gespielt, 3=erledigt. Fehlschlag setzt auf 0.
+static int missionVoiceState[10] = {0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
 // Lua-Mission abgeschlossen: Toast, Belohnung und HUD-Zaehler (einmalig).
 static void missionComplete(int idx) {
     if (idx < 0 || idx > 9 || missionDone[idx]) return;
     missionDone[idx] = 1;
     missionCount++;
-    gtaStatsAddTask(&g_gtaStats, 1); // GTA-STATS-CODEX HOOK: Karriere-Aufgabe
-    gtaStatsStreakAdd(&g_gtaStats, 1); // GTA-STATS-CODEX HOOK: Serie hoch
     addGeld(kMissionGeld[idx]);
     ruf = clampRufVal(ruf + kMissionRuf[idx]);
     char l1[44], l2[44];
     snprintf(l1, sizeof(l1), "MISSION %d/10: %s", missionCount, kMissionTitel[idx]);
     snprintf(l2, sizeof(l2), "+%d EUR  RUF +%d", kMissionGeld[idx], kMissionRuf[idx]);
     showMsg(l1, l2, "WEITER SO", "", 255, 210, 90, 3.5f, false);
-    gtaBurstGoldBig(320.0f, 200.0f); // GTA-SKY-FX HOOK: Missions-Burst
     printf("mission done idx=%d count=%d geld_reward=%d geld=%d ruf=%d\n",
            idx, missionCount, kMissionGeld[idx], geld, ruf);
     luaEvent("mission_done", idx, missionCount);
     sfxPlay(7); // Erfolgs-Klang zur Mission
     voicePlay(idx); // deutsche Missions-VoiceLine (Clip 0..9)
+    missionVoiceState[idx] = 3; // erledigt: Start/Mitte/Fehlschlag ruhen
     storyCheck();
     checkRankUp();
 }
+// Die Missions-Voice-Helfer (Start/Mitte/Fehlschlag) stehen bei
+// voicePlay weiter unten, damit audioNow dort schon deklariert ist.
 // Rang-Aufstieg feiern (Banner + Fanfare), einmal je Stufe im Lauf.
 static void checkRankUp() {
     int idx = rankIndex();
     if (idx <= shownRank) return;
     shownRank = idx;
+    if (idx >= 1) missionVoiceStart(9); // Weg zur Legende beginnt
+    if (idx >= 2) missionVoiceMid(9);   // Patron: Zwischenstand
     char l1[44], l2[44];
     snprintf(l1, sizeof(l1), "RANG-AUFSTIEG: %s", kRankName[idx]);
     snprintf(l2, sizeof(l2), "PUNKTE %d - WEITER SO", rankScore());
     showMsg(l1, l2, "", "", 255, 210, 90, 4.0f, false);
-    gtaBurstGoldBig(320.0f, 170.0f); // GTA-SKY-FX HOOK: Rangaufstieg-Burst
     printf("rank up idx=%d name=%s score=%d earned=%d missions=%d ruf=%d\n",
            idx, kRankName[idx], rankScore(), totalEarned, missionCount, ruf);
     fflush(stdout);
     luaEvent("rank_up", idx, rankScore());
     sfxPlay(7);
-    // GTA-MINIGAMES-POLISH HOOK: Rang-Fanfare (Ton oben ist GMP_SFX_UPGRADE)
-    if (gmpDetectRankUp(&g_polish, gmpRankIndexForScore(rankScore()))) {
-        printf("gmp fanfare rank idx=%d name=%s\n", idx, gmpRankNameFor(idx));
-        fflush(stdout);
-    }
     if (idx >= 4) missionComplete(9); // HESEPE-LEGENDE als Zielmission
 }
 
@@ -3451,7 +3032,16 @@ static int cfgDeliverReinigung = 20, cfgDeliverWerkzeug = 28;
 static int cfgDeliverKueche = 16, cfgDeliverFahrzeug = 24;
 static const char *kVillageName[4] = {"BANKFILIALE", "BAUMARKT",
                                      "NAHVERSORGER", "TANKSTELLE"};
-// GTA-RESIDENT-LIFE HOOK: shop lines come from gta_resident_life.h
+static const char *kVillageLines[4][3] = {
+    {"KREDIT FUER DAS HEIM MOEGLICH", "KREDIT FUER BETREUER MOEGLICH",
+     "SCHULD SPAETER MIT START ZAHLEN"},
+    {"REINIGUNG UND WERKZEUG DA", "ERST REINIGUNG DANN WERKZEUG",
+     "WERKBANK IM HEIM LIEFERT"},
+    {"FRISCHES ESSEN IM REGAL", "ESSEN AN DER KASSE KAUFEN",
+     "KUECHE IM HEIM LIEFERT"},
+    {"SPRIT FUER DAS HEIM-AUTO", "AN DER ZAPFSAEULE TANKEN",
+     "PARKPLATZ WEST: BETANKEN"},
+};
 static int villagePriceFor(int typ, int sub) {
     if (typ == 1) return sub == 0 ? cfgBaumarktReinigung : cfgBaumarktWerkzeug;
     if (typ == 2) return cfgMarktEssen;
@@ -3470,107 +3060,73 @@ static bool villageKreditOffen() {
         if (strcmp(penalties[i].name, "KREDIT") == 0) return true;
     return false;
 }
-// ---- GTA-Portal: Marker draussen -> Dimension, Ausgangsmarker -> Tuer ----
-static int portalHintBi = -1; // -1 keins, 0..4 aussen am Marker, 100+bi innen am Ausgang
-static void portalShiftStaff(int bi, bool intoDim) {
-    const VillageBuilding *b = &kVillageBuildings[bi];
-    portalStaffNpc = -1;
-    if (b->npcKind < 0) return;
-    float dx = kPortalOffX[bi] - b->x, dy = 0.0f - b->y; // Ziel: Dimension (y=0)
-    if (!intoDim) { dx = -dx; dy = -dy; }
-    for (int i = 0; i < numNpcs; i++) {
-        if (npcs[i].kind != b->npcKind) continue;
-        npcs[i].curX += dx; npcs[i].curY += dy;
-        npcs[i].homeX += dx; npcs[i].homeY += dy;
-        portalStaffNpc = i;
-    }
-}
-static void portalSwap() { // Teleport in der Schwarz-Phase des Uebergangs
-    if (portalTarget >= 0) {
-        int bi = portalTarget;
-        const VillageBuilding *b = &kVillageBuildings[bi];
-        portalShiftStaff(bi, true);
-        portalInterior = bi;
-        playerX = kPortalOffX[bi];
-        playerY = (b->tuerNord ? b->d * 0.5f - 1.7f : -(b->d * 0.5f - 1.7f));
-        playerYaw = b->tuerNord ? -1.5708f : 1.5708f; // Blick in den Raum
-        viewPitch = 0.0f;
-        printf("portal enter building=%s interior=%d x=%.2f y=%.2f staff=%d\n",
-               b->id, bi, playerX, playerY, portalStaffNpc);
-    } else {
-        int bi = portalInterior;
-        if (bi < 0) return;
-        const VillageBuilding *b = &kVillageBuildings[bi];
-        portalShiftStaff(bi, false);
-        portalInterior = -1;
-        playerX = b->x; // exakt vor dieselbe Tuer draussen
-        playerY = portalDoorY(bi) + (b->tuerNord ? 2.3f : -2.3f);
-        playerYaw = b->tuerNord ? 1.5708f : -1.5708f; // Blick weg vom Gebaeude
-        viewPitch = 0.0f;
-        printf("portal exit building=%s door x=%.2f y=%.2f staff=%d\n",
-               b->id, playerX, playerY, portalStaffNpc);
-    }
-    fflush(stdout);
-    portalCooldown = 1.2f;
-    sfxPlay(5); // Schritt auf neuem Untergrund
-}
-static void portalEnterNow(int bi) {
-    const VillageBuilding *b = &kVillageBuildings[bi];
-    if (bi == 4 && privHausStufe < 1) { // Privathaus erst ab Stufe 1 betretbar
-        showMsg("PRIVATHAUS", "NOCH NICHT GEKAUFT", "KREUZ AN DER TUER = KAUFEN",
-                "DANACH IST DAS PORTAL OFFEN", 255, 190, 80, 2.5f, false);
-        printf("portal denied building=haus1 stufe=0 x=%.2f y=%.2f\n", playerX, playerY);
-        fflush(stdout);
-        audioTone(2);
-        portalCooldown = 2.5f;
-        return;
-    }
-    portalTarget = bi; portalFadeT = 0.7f; portalSwapped = false;
-    sfxPlay(12); audioTone(1); // Tuer + Portal-Schwung
-    printf("portal enter start building=%s\n", b->id); fflush(stdout);
-}
-static void updatePortal(float dt) {
-    if (portalCooldown > 0.0f) portalCooldown -= dt;
-    if (portalFadeT <= 0.0f) return;
-    portalFadeT -= dt;
-    if (!portalSwapped && portalFadeT <= 0.35f) { portalSwapped = true; portalSwap(); }
-    if (portalFadeT < 0.0f) portalFadeT = 0.0f;
-}
-static void portalTriggers() { // nach Bewegung+Kollision, vor den Interaktionen
-    portalHintBi = -1;
-    if (portalFadeT > 0.0f || drivingBulli) return;
-    bool free = portalCooldown <= 0.0f && paperChannelNpc < 0 && tagesChannel < 0
-             && seminarChannel < 0 && !potatoChannel && !comicActive
-             && !rouletteScuffleActive && !msgModal;
-    if (portalInterior < 0) {
-        for (int bi = 0; bi < 5; bi++) {
-            const VillageBuilding *b = &kVillageBuildings[bi];
-            float mx = b->x;
-            float my = portalDoorY(bi) + (b->tuerNord ? 1.05f : -1.05f);
-            float dx = playerX - mx, dy = playerY - my;
-            float d2 = dx * dx + dy * dy;
-            if (d2 < 4.84f) portalHintBi = bi;
-            if (free && d2 < 1.32f) { portalEnterNow(bi); return; }
+// ---- Physische Tueren: Oeffnen bei Annaeherung, Kollision am Blatt ----
+// Wird je Bild VOR der Wand-Kollision aufgerufen (nach der Bewegung):
+// die geoeffnete Tuer gibt den Durchgang frei, das geschlossene Blatt
+// blockiert die Luecke.
+static void updateDoors(float dt) {
+    doorHintIdx = -1;
+    float hintD2 = 1e9f;
+    for (int i = 0; i < numDoors; i++) {
+        PhysDoor *d = &doors[i];
+        float midx = d->hx + d->dx * d->w * 0.5f, midy = d->hy + d->dy * d->w * 0.5f;
+        float relx = playerX - midx, rely = playerY - midy;
+        float dist2 = relx * relx + rely * rely;
+        bool locked = d->lockedKind == 2 || (d->lockedKind == 1 && privHausStufe < 1);
+        if (d->lockedKind != 2 && dist2 < 5.76f && dist2 < hintD2) { hintD2 = dist2; doorHintIdx = i; }
+        float sideF = relx * d->ix + rely * d->iy;
+        int sideNow = sideF >= 0.0f ? 1 : -1;
+        float along = (playerX - d->hx) * d->dx + (playerY - d->hy) * d->dy;
+        if (d->side == 0) {
+            d->side = sideNow;
+        } else if (sideNow != d->side) {
+            if (fabsf(d->angle) > 1.0f && along > -0.3f && along < d->w + 0.3f) {
+                printf("%s building=%s x=%.2f y=%.2f\n",
+                       sideNow > 0 ? "door enter" : "door exit",
+                       d->id, playerX, playerY);
+                fflush(stdout);
+                sfxPlay(5); // Schritt auf neuem Untergrund
+            }
+            d->side = sideNow;
         }
-    } else {
-        int bi = portalInterior;
-        const VillageBuilding *b = &kVillageBuildings[bi];
-        float mx = kPortalOffX[bi];
-        float my = (b->tuerNord ? b->d * 0.5f - 0.55f : -(b->d * 0.5f - 0.55f));
-        float dx = playerX - mx, dy = playerY - my;
-        float d2 = dx * dx + dy * dy;
-        if (d2 < 4.84f) portalHintBi = 100 + bi;
-        if (free && d2 < 1.10f) {
-            portalTarget = -1; portalFadeT = 0.7f; portalSwapped = false;
-            sfxPlay(12); audioTone(1);
-            printf("portal exit start building=%s\n", b->id); fflush(stdout);
+        bool near = dist2 < 5.76f && !drivingBulli && !locked;
+        float target = 0.0f;
+        if (near) {
+            if (d->openSign == 0.0f) {
+                float wantx = sideF >= 0.0f ? -d->ix : d->ix;
+                float wanty = sideF >= 0.0f ? -d->iy : d->iy;
+                float cross = d->dx * wanty - d->dy * wantx;
+                d->openSign = cross >= 0.0f ? 1.0f : -1.0f;
+                sfxPlay(12); // Tuer
+                printf("door open building=%s x=%.2f y=%.2f\n", d->id, playerX, playerY);
+                fflush(stdout);
+            }
+            target = d->openSign * 1.85f;
+        }
+        float diff = target - d->angle;
+        float step = 3.4f * dt;
+        if (diff > step) diff = step;
+        if (diff < -step) diff = -step;
+        d->angle += diff;
+        d->wasOpen = fabsf(d->angle) > 0.05f;
+        if (fabsf(d->angle) < 0.01f) { d->angle = 0.0f; d->openSign = 0.0f; }
+        poseDoor(i);
+        if (d->col >= 0 && d->col < numWallCols) {
+            float ca = cosf(d->angle), sa = sinf(d->angle);
+            float rdx = d->dx * ca - d->dy * sa, rdy = d->dx * sa + d->dy * ca;
+            float tipx = d->hx + rdx * d->w, tipy = d->hy + rdy * d->w;
+            WallCol *c = &wallCols[d->col];
+            c->minX = (d->hx < tipx ? d->hx : tipx) - 0.22f;
+            c->maxX = (d->hx > tipx ? d->hx : tipx) + 0.22f;
+            c->minY = (d->hy < tipy ? d->hy : tipy) - 0.22f;
+            c->maxY = (d->hy > tipy ? d->hy : tipy) + 0.22f;
         }
     }
 }
 static void villageTalk(int typ) {
     if (typ < 0 || typ > 3) return;
     int talkLine = villageTalkIdx[typ] % 3;
-    const char *line = rlShopLine(typ, ruf, dayClock); // GTA-RESIDENT-LIFE HOOK
+    const char *line = kVillageLines[typ][talkLine];
     villageTalkIdx[typ]++;
     const char *hint = typ == 0 ? "KREUZ AN THEKE: KREDIT NEHMEN"
                        : typ == 1 ? "KREUZ AN THEKE: KAUFEN"
@@ -3609,6 +3165,7 @@ static void villageBuy(int typ, int sub) {
                 "SCHULD IM START-PANEL", "", 120, 255, 140, 3.5f, false);
         printf("village buy building=bank item=kredit amount=%d strafe=%d geld=%d first=%d\n",
                cfgBankKredit, cfgBankKreditStrafe, geld, first ? 1 : 0);
+        missionVoiceStart(6); // Kredit aufgenommen: Tilgen startet
         luaEvent("village_bank", cfgBankKredit, geld);
         audioTone(1);
         actionAnimT = 0.35f; // Hand zum Kassieren heben
@@ -3628,18 +3185,16 @@ static void villageBuy(int typ, int sub) {
                 255, 200, 80, 2.5f, false);
         printf("village buy denied building=%s item=%s price=%d geld=%d\n",
                kVillageName[typ], item, price, geld);
+        missionVoiceFail(2); // Lieferkauf abgelehnt: Fehlschlag-Zeile
         audioTone(2);
         return;
     }
     geld -= price;
-    gtaStatsAddSpent(&g_gtaStats, price); gtaStatsAddPurchase(&g_gtaStats, 1); // GTA-STATS-CODEX HOOK: Dorfkauf
     if (typ == 1 && sub == 0) stockReinigung++;
     else if (typ == 1) stockWerkzeug++;
     else if (typ == 2) stockEssen++;
     else stockSprit++;
     onboardVillage = true;
-    goCompleteStep(3); // GTA-ONBOARDING HOOK: Schritt 3 Dorf-Kauf
-    sfxPlay(gaTriggerAction(ACT_SHOP_PICKUP)); // GTA-ANIM-RADIO HOOK
     bool first = false;
     if (typ == 1 && !questBaumarktDone) { questBaumarktDone = true; first = true; }
     if (typ == 2 && !questMarktDone) { questMarktDone = true; first = true; }
@@ -3654,128 +3209,19 @@ static void villageBuy(int typ, int sub) {
     printf("village buy building=%s item=%s price=%d margin=%d geld=%d stock_r=%d stock_e=%d stock_w=%d stock_s=%d first=%d\n",
            kVillageName[typ], item, price, deliver - price, geld, stockReinigung, stockEssen,
            stockWerkzeug, stockSprit, first ? 1 : 0);
+    missionVoiceStart(2); // erster Dorfkauf: Liefermission startet
     luaEvent("village_buy", typ, price);
-    storyQuestAction(GTA_MICRO_ACT_VILLAGE, typ); // GTA-STORY-QUESTS HOOK
     audioTone(1);
     actionAnimT = 0.35f; // Hand zum Bezahlen heben
 }
-// ---- GTA-STORY-QUESTS HOOK: Story-Ausbau + Mikro-Aufgaben ----------
-static void saveCheckpoint(); // GTA-STORY-QUESTS HOOK Vorab-Deklaration
-static void storyQuestFillSnap(GtaStorySnap *sn) {
-    unsigned int mask = 0;
-    int staffSum = 0;
-    for (int i = 0; i < 10; i++) if (missionDone[i]) mask |= (1u << i);
-    for (int i = 0; i < 4; i++) staffSum += staffLv[i];
-    sn->missionMask = mask;
-    sn->ruf = ruf;
-    sn->geld = geld;
-    sn->tagesCount = tagesCount;
-    sn->activeComplaints = complaintCount;
-    sn->needAvg = needAvgNow();
-    sn->kitchenStock = stockEssen;
-    sn->staffSum = staffSum;
-    sn->upgradeSum = upBettenLv + upTempoLv + upBotLv + upQualLv;
-}
-static void storyQuestCheckChapters() {
-    GtaStorySnap sn;
-    int doneIdx[4];
-    int n = 0;
-    storyQuestFillSnap(&sn);
-    while ((n = storyExtAdvance(&gtaStoryState, &sn, doneIdx, 4)) > 0) {
-        for (int i = 0; i < n; i++) {
-            int idx = doneIdx[i];
-            int gg = storyExtRewardGeld(idx);
-            int rr = storyExtRewardRuf(idx);
-            if (gg > 0) addGeld(gg);
-            if (rr > 0) ruf = clampRufVal(ruf + rr);
-            printf("story ext chapter done=%d titel=%s geld=%d ruf=%d geld_now=%d ruf_now=%d\n",
-                   idx + 1, kGtaChapterTitel[idx], gg, rr, geld, ruf);
-            fflush(stdout);
-            luaEvent("story_ext_chapter", idx + 1, gg);
-            if (idx >= GTA_STORY_CHAPTERS - 1) {
-                showMsg("HEIM-MEISTER!", "KAPITEL 15/15 GESCHAFFT",
-                        "+15% DAUERBONUS AKTIV - GLUECKWUNSCH", "",
-                        255, 210, 90, 5.0f, false);
-                sfxPlay(SFX_UPGRADE);
-            } else if (idx >= GTA_STORY_EXT_START) {
-                char l1[44], l2[44];
-                snprintf(l1, sizeof(l1), "KAPITEL %d/15: %s",
-                         idx + 1, kGtaChapterTitel[idx]);
-                snprintf(l2, sizeof(l2), "+%d EUR  RUF +%d", gg, rr);
-                showMsg(l1, l2, "WEITER SO", "", 120, 255, 140, 3.5f, false);
-                sfxPlay(SFX_UPGRADE);
-            }
-            saveCheckpoint();
-        }
-        storyQuestFillSnap(&sn);
-    }
-}
-static void storyQuestTick(float dt) {
-    static bool booted = false;
-    if (!booted) { storyStateSanitize(&gtaStoryState); booted = true; }
-    if (pauseOpen || gameState != GS_PLAY) return;
-    int blocked = (msgModal || synActive || rouletteActive || potatoActive
-                   || comicActive || tanzActive) ? 1 : 0;
-    int ev = storyMicroTick(&gtaStoryState, dt, blocked);
-    if (ev == 1) {
-        char l1[44], l2[44];
-        snprintf(l1, sizeof(l1), "%s: %s", storyMicroName(&gtaStoryState),
-                 storyMicroKurz(&gtaStoryState));
-        snprintf(l2, sizeof(l2), "HILFS-AUFGABE - %ds ZEIT",
-                 (int)(gtaStoryState.microTimeLeft + 0.999f));
-        showMsg("BEWOHNER BITTET DICH", l1, l2, "EINFACH ERLEDIGEN - KEIN STRESS",
-                170, 230, 255, 3.0f, false);
-        audioTone(1);
-        luaEvent("micro_spawned", gtaStoryState.microKind,
-                 gtaStoryState.microNameIdx);
-        printf("micro quest spawned kind=%d name=%s dauer=%.0f streak=%d\n",
-               gtaStoryState.microKind, storyMicroName(&gtaStoryState),
-               (double)gtaStoryState.microTimeLeft, gtaStoryState.streak);
-        fflush(stdout);
-    } else if (ev == 2) {
-        showMsg("AUFGABE VORBEI", "HILFS-SERIE WIEDER BEI NULL",
-                "NAECHSTE BITTE KOMMT BALD - KEIN VERLUST", "",
-                255, 200, 120, 2.5f, false);
-        luaEvent("micro_timeout", gtaStoryState.microKind, 0);
-        printf("micro quest timeout kind=%d name=%s done=%d\n",
-               gtaStoryState.microKind, storyMicroName(&gtaStoryState),
-               gtaStoryState.microDone);
-        fflush(stdout);
-        saveCheckpoint();
-    }
-    storyQuestCheckChapters();
-}
-static void storyQuestAction(int aktion, int param) {
-    int gg = 0, rr = 0;
-    if (aktion == GTA_MICRO_ACT_VILLAGE) gtaStoryState.hesepeBuys++;
-    if (storyMicroTryAction(&gtaStoryState, aktion, param, &gg, &rr)) {
-        char l1[44], l2[44], l3[44];
-        if (gg > 0) addGeld(gg);
-        if (rr > 0) ruf = clampRufVal(ruf + rr);
-        snprintf(l1, sizeof(l1), "HILFS-SERIE x%.2f",
-                 (double)storyStreakMult(&gtaStoryState));
-        snprintf(l2, sizeof(l2), "+%d EUR  RUF +%d", gg, rr);
-        snprintf(l3, sizeof(l3), "DANKE, %s!", storyMicroName(&gtaStoryState));
-        showMsg(l1, l2, l3, "", 120, 255, 140, 3.0f, false);
-        sfxPlay(SFX_UPGRADE);
-        luaEvent("micro_done", gg, gtaStoryState.streak);
-        printf("micro quest done kind=%d name=%s base_geld=%d ruf=%d streak=%d mult=%.2f geld=%d ruf_now=%d\n",
-               gtaStoryState.microKind, storyMicroName(&gtaStoryState), gg, rr,
-               gtaStoryState.streak, (double)storyStreakMult(&gtaStoryState),
-               geld, ruf);
-        fflush(stdout);
-        saveCheckpoint();
-    }
-    storyQuestCheckChapters();
-}
 // ---- Waffen-Slots: Wechsel, Baumarkt-Kauf und Nahkampf-Schwung ----
 // Nur Slot 3 (Pistole) schiesst und bleibt voll an die Schutzregeln
-// in evaluateShot gebunden. Die Slots 0-2 und 4 schwingen nur: Bewohner
+// in evaluateShot gebunden. Die Slots 0-2 schwingen nur: Bewohner
 // weichen zurueck, Eindringlinge werden vertreibbar heftiger
 // erschreckt, geschuetzte Personen bleiben unverletzt (kein Schaden,
 // kein Fehlschlag, kein Entfernen) - die Regeln bleiben unberuehrt.
 static void equipWeaponSlot(int slot) {
-    if (slot < 0 || slot > 4 || !weaponOwnedSlot(slot)) return;
+    if (slot < 0 || slot > 3 || !weaponOwnedSlot(slot)) return;
     equippedSlot = slot;
     vmAimBlend = 0.0f;   // frisch aus der Huefte (Ziel-Blend laeuft danach)
     char l1[44], l2[44], l3[44];
@@ -3787,8 +3233,6 @@ static void equipWeaponSlot(int slot) {
         strcpy(l2, "R2 = SCHWUNG");
     } else if (slot == 1) {
         strcpy(l2, "R2 = STICH");
-    } else if (slot == 4) {
-        strcpy(l2, "R2 = KNOBLAUCH-HIEB");
     } else {
         strcpy(l2, "R2 = SCHLAG");
     }
@@ -3803,8 +3247,27 @@ static void equipWeaponSlot(int slot) {
     actionAnimT = 0.35f; // Waffe in die Hand nehmen
 }
 static void cycleWeaponSlot() {
-    for (int step = 1; step <= 5; step++) {
-        int s = (equippedSlot + step) % 5;
+    int owned = 0;
+    for (int i = 0; i < 4; i++) if (weaponOwnedSlot(i)) owned++;
+    if (owned <= 1) {
+        // Nur die Faust: SELECT war frueher stumm (kein Wechsel) und
+        // wirkte ungemappt. Jetzt gibt SELECT immer Rueckmeldung und
+        // scrollt ersatzweise durchs Inventar.
+        invSel = (invSel + 1) % INV_COUNT;
+        char l2[44];
+        snprintf(l2, sizeof(l2), "%s X%d - D-PAD SCROLLT",
+                 kInvName[invSel], invCount[invSel]);
+        showMsg("SELECT: NUR FAUST BIS JETZT", l2,
+                "WAFFEN IM BAUMARKT KAUFEN", "", 255, 210, 90, 2.2f, false);
+        printf("select pressed weapon=faust_only inv_sel=%d name=%s\n",
+               invSel, kInvName[invSel]);
+        fflush(stdout);
+        audioTone(0);
+        actionAnimT = 0.35f;
+        return;
+    }
+    for (int step = 1; step <= 4; step++) {
+        int s = (equippedSlot + step) % 4;
         if (weaponOwnedSlot(s)) {
             if (s != equippedSlot) equipWeaponSlot(s);
             return;
@@ -3835,7 +3298,6 @@ static void buyBaumarktWeapon(int slot) {
         return;
     }
     geld -= price;
-    gtaStatsAddSpent(&g_gtaStats, price); gtaStatsAddPurchase(&g_gtaStats, 1); // GTA-STATS-CODEX HOOK: Waffen-Kauf
     if (slot == 1) hasMesser = true; else hasSchlaeger = true;
     if (!questBaumarktDone) {
         questBaumarktDone = true;
@@ -3847,105 +3309,108 @@ static void buyBaumarktWeapon(int slot) {
     sfxPlay(6);   // Kasse wie beim Dorfkauf
     equipWeaponSlot(slot);   // Kaufwaffe gleich in die Hand (Meldung inklusive)
 }
-static void spawnBlood(float x, float y, float r);
-static void killResident(int idx);
-static float clampf(float v, float lo, float hi);
 static void meleeSwing() {
     if (weaponSwingCd > 0.0f) return;
     weaponSwingCd = 0.38f;
     weaponSwingT = 0.32f;
     float fx = cosf(playerYaw), fy = sinf(playerYaw);
     int best = -1;
-    float bestD = 1.9f;
+    float bestD = 1.7f;
     for (int i = 0; i < numNpcs; i++) {
         Npc *n = &npcs[i];
         if (n->offStage || n->dead) continue;
         if (n->kind == NPC_RESIDENT && !n->joined) continue;
         float dx = n->curX - playerX, dy = n->curY - playerY;
         float d = sqrtf(dx * dx + dy * dy);
-        if (d < 0.3f || d > 1.9f || d >= bestD) continue;
-        if ((dx * fx + dy * fy) / d < 0.25f) continue;   // nur vor dem Spieler
+        if (d < 0.3f || d > 1.7f || d >= bestD) continue;
+        if ((dx * fx + dy * fy) / d < 0.35f) continue;   // nur vor dem Spieler
         bestD = d;
         best = i;
     }
     int hitKind = -1;
-    float hitDmg = 0.0f, hitHp = -1.0f;
+    float meleeDmg = equippedSlot == 2 ? 24.0f : equippedSlot == 1 ? 16.0f : 8.0f;
     if (best >= 0) {
         Npc *rn = &npcs[best];
         hitKind = rn->kind;
         float dx = rn->curX - playerX, dy = rn->curY - playerY;
         float d = sqrtf(dx * dx + dy * dy);
         if (d < 0.001f) { dx = 0.0f; dy = 1.0f; d = 1.0f; }
-        float dmg = 10.0f, kb = 0.35f, bleedAdd = 0.0f;
-        if (equippedSlot == 1) { dmg = 32.0f; kb = 0.22f; bleedAdd = 12.0f; }
-        else if (equippedSlot == 2) { dmg = 24.0f; kb = 0.95f; bleedAdd = 4.0f; }
-        else if (equippedSlot == 4) { dmg = 14.0f; kb = 0.65f; bleedAdd = 2.0f; }
-        hitDmg = dmg;
-        rn->startled = false;
-        if (rn->kind == NPC_RESIDENT) {
-            rn->curX = clampf(rn->curX + dx / d * kb, -13.2f, 13.2f);
-            rn->curY = clampf(rn->curY + dy / d * kb, -7.2f, 7.2f);
-        } else {
-            rn->curX = clampf(rn->curX + dx / d * kb, -56.0f, 56.0f);
-            rn->curY = clampf(rn->curY + dy / d * kb, -70.0f, 12.0f);
-        }
-        rn->aggroT = 9.0f;
-        rn->attackCd = 0.75f;
-        rn->hitT = 0.26f;
-        if (rn->bleedT < bleedAdd) rn->bleedT = bleedAdd;
-        rn->bleedAcc = 0.55f;
-        if (equippedSlot == 1) {
-            spawnBlood(rn->curX, rn->curY, 0.20f);
+        float push = equippedSlot == 2 ? 0.9f : equippedSlot == 1 ? 0.5f : 0.7f;
+        if (rn->kind == NPC_INTRUDER) {
+            // Eindringlinge: Schrecken + echter Rueckstoss auf ihr Ziel.
+            for (int si = 0; si < 3; si++) {
+                SynIntruder *s = &synIntruders[si];
+                if (s->npcIdx != best) continue;
+                if (s->state != SYN_IN && s->state != SYN_ENTER) continue;
+                s->scare += equippedSlot == 2 ? 25.0f
+                          : equippedSlot == 1 ? 18.0f : 10.0f;
+                if (s->scare > 100.0f) s->scare = 100.0f;
+                s->tx += dx / d * push;
+                s->ty += dy / d * push;
+            }
+            rn->hp -= meleeDmg * 0.5f;
             spawnBlood(rn->curX, rn->curY, 0.14f);
+            showMsg("EINDRINGLING ZURUECKGEDRAENGT", "", "", "",
+                    255, 200, 80, 1.4f, false);
+            printf("melee hit npc=%d dmg=%.0f hp=%.0f intruder=1\n", best,
+                   (double)meleeDmg * 0.5, (double)rn->hp);
         } else {
-            spawnBlood(rn->curX, rn->curY, 0.12f);
-        }
-        if (rn->kind == NPC_RESIDENT) {
-            rn->hp -= dmg;
-            if (rn->hp <= 0.0f) {
-                killResident(best);
+            // Alle Personen sind verletzbar: Faust 8, Messer 16
+            // (blutet), Schlaeger 24 - mit Rueckstoss-Physics und
+            // Trefferklang. Bewohner koennen verbluten/sterben,
+            // alle anderen fallen um und stehen spaeter wieder auf.
+            rn->hp -= meleeDmg;
+            if (equippedSlot == 1) rn->bleedT = 8.0f;
+            rn->startled = true;
+            rn->startleX = rn->curX + dx / d * push;
+            rn->startleY = rn->curY + dy / d * push;
+            if (rn->kind == NPC_RESIDENT) {
+                if (rn->startleX < -13.2f) rn->startleX = -13.2f;
+                if (rn->startleX > 13.2f) rn->startleX = 13.2f;
+                if (rn->startleY < -7.2f) rn->startleY = -7.2f;
+                if (rn->startleY > 7.2f) rn->startleY = 7.2f;
             } else {
-                char l1[44];
-                snprintf(l1, sizeof(l1), "%s: TREFFER (%.0f HP)",
-                         equippedSlot == 1 ? "MESSER" :
-                         equippedSlot == 2 ? "SCHLAEGER" :
-                         equippedSlot == 4 ? "KNOBLAUCH" : "FAUST",
-                         (double)rn->hp);
-                showMsg(l1,
-                        equippedSlot == 4 ? "STINKT - UND WEHRT SICH" : "WEHRT SICH - BLUTET",
-                        "", "", 255, 90, 70, 1.8f, false);
+                if (rn->startleX < -146.0f) rn->startleX = -146.0f;
+                if (rn->startleX > 146.0f) rn->startleX = 146.0f;
+                if (rn->startleY < -132.0f) rn->startleY = -132.0f;
+                if (rn->startleY > 16.0f) rn->startleY = 16.0f;
             }
-        } else if (rn->kind == NPC_INTRUDER) {
-            rn->hp -= dmg;
+            if (equippedSlot == 1) spawnBlood(rn->curX, rn->curY, 0.16f);
+            printf("melee hit npc=%d kind=%s dmg=%.0f hp=%.0f knock=%.1f\n",
+                   best, npcLabel(rn->kind), (double)meleeDmg,
+                   (double)rn->hp, (double)push);
+            fflush(stdout);
+            sfxPlay(equippedSlot == 2 ? SFX_DOOR : SFX_STEP_IN);
             if (rn->hp <= 0.0f) {
-                killResident(best);
-            } else {
-                for (int si = 0; si < 3; si++) {
-                    SynIntruder *s = &synIntruders[si];
-                    if (s->npcIdx != best) continue;
-                    if (s->state != SYN_IN && s->state != SYN_ENTER) continue;
-                    s->scare += equippedSlot == 2 ? 30.0f
-                              : equippedSlot == 1 ? 26.0f
-                              : equippedSlot == 4 ? 22.0f : 14.0f;
-                    if (s->scare > 100.0f) s->scare = 100.0f;
+                if (rn->kind == NPC_RESIDENT && rn->joined) {
+                    killResident(best);
+                    addNotoriety(2, "NAHKAMPF TOETLICH");
+                } else {
+                    downNpcPerson(best, "melee");
+                    addNotoriety(rn->kind == NPC_POLICE || rn->kind == NPC_SECURITY
+                                 ? 2 : 1, rn->kind == NPC_POLICE ? "POLIZEI GESCHLAGEN"
+                                 : "PERSON GESCHLAGEN");
                 }
-                showMsg("EINDRINGLING GETROFFEN", "BLUTET UND WEHRT SICH",
-                        "", "", 255, 90, 70, 1.8f, false);
+            } else {
+                char l2[44];
+                snprintf(l2, sizeof(l2), "%s LP %.0f", npcLabel(rn->kind),
+                         (double)rn->hp);
+                showMsg(equippedSlot == 1 ? "GESTOCHEN" : equippedSlot == 2
+                        ? "GESCHLAGEN" : "FAUST SCHLAEGT", l2,
+                        "PERSON WEICHT ZURUECK", "", 255, 200, 80, 1.6f, false);
+                if (rn->kind == NPC_RESIDENT) addNotoriety(1, "BEWOHNER GESCHLAGEN");
+                else if (rn->kind == NPC_POLICE || rn->kind == NPC_SECURITY)
+                    addNotoriety(1, "BEAMTER GESCHLAGEN");
+                rn->alert = 1.0f;
             }
-        } else {
-            rn->hp -= dmg;
-            if (rn->hp < 10.0f) rn->hp = 10.0f;
-            showMsg("STAATSBUERGER GETROFFEN", "WEHRT SICH - NICHT TOETBAR",
-                    "", "", 255, 200, 80, 1.8f, false);
+            printf("melee swing slot=%d hit_kind=%d\n", equippedSlot, hitKind);
+            fflush(stdout);
+            return;
         }
-        hitHp = rn->hp;
-        printf("melee hit slot=%d kind=%d dmg=%.0f hp=%.0f bleed=%.0f aggro=1\n",
-               equippedSlot, hitKind, (double)hitDmg, (double)hitHp,
-               (double)rn->bleedT);
-    } else {
-        printf("melee swing slot=%d hit_kind=-1\n", equippedSlot);
     }
+    printf("melee swing slot=%d hit_kind=%d\n", equippedSlot, hitKind);
     fflush(stdout);
+    if (hitKind < 0) sfxPlay(SFX_STEP); // Schwung ins Leere: leises Wischen
     audioTone(0);
 }
 // Delivery points in the home (SQUARE): workshop bench, kitchen
@@ -3957,7 +3422,6 @@ static bool villageDeliverWerkbank() {
     int reward = villageDeliverFor(1, sub);
     if (stockReinigung > 0) stockReinigung--; else stockWerkzeug--;
     incrDeliveries++;
-    gtaStatsAddDelivery(&g_gtaStats, 1); gtaStatsStreakAdd(&g_gtaStats, 1); // GTA-STATS-CODEX HOOK: Lieferung Werkbank
     if (sub == 0) needBoost(NEED_SAUBER, 8.0f); else needBoost(NEED_ANERK, 4.0f);
     addGeld(reward);
     showMsg("LIEFERUNG WERKBANK", "REINIGUNG/WERKZEUG ABGEGEBEN",
@@ -3973,11 +3437,9 @@ static bool villageDeliverKueche() {
     if (stockEssen <= 0) return false;
     stockEssen--;
     incrDeliveries++;
-    gtaStatsAddDelivery(&g_gtaStats, 1); gtaStatsStreakAdd(&g_gtaStats, 1); // GTA-STATS-CODEX HOOK: Lieferung Kueche
     needBoost(NEED_ESSEN, 12.0f);
     needBoost(NEED_ANERK, 4.0f);
     addGeld(cfgDeliverKueche);
-    gtaHudSpawnLabeled("LIEFERUNG", 0, 0, geld, ruf); // GTA-RADAR-HUD HOOK
     showMsg("LIEFERUNG KUECHE", "ESSEN ABGEGEBEN", "BEWOHNER SATT", "",
             120, 255, 140, 3.0f, false);
     printf("village deliver place=kueche item=essen reward=%d geld=%d stock_e=%d\n",
@@ -3991,10 +3453,8 @@ static bool villageDeliverFahrzeug() {
     if (stockSprit <= 0) return false;
     stockSprit--;
     incrDeliveries++;
-    gtaStatsAddDelivery(&g_gtaStats, 1); gtaStatsStreakAdd(&g_gtaStats, 1); // GTA-STATS-CODEX HOOK: Lieferung Fahrzeug
     addGeld(cfgDeliverFahrzeug);
     ruf = clampRufVal(ruf + 1);
-    gtaHudSpawnLabeled("BULLI", 0, 0, geld, ruf); // GTA-RADAR-HUD HOOK
     showMsg("FAHRZEUG BETANKT", "HEIM-AUTO IST BEREIT", "VERSORGUNG KOMPLETT",
             "", 120, 255, 140, 3.0f, false);
     printf("village deliver place=parkplatz item=sprit reward=%d geld=%d stock_s=%d\n",
@@ -4047,7 +3507,6 @@ static bool buyPrivHausTier() {
     }
     geld -= price;
     privHausStufe++;
-    gtaPortalDecorRefreshHouse(privHausStufe); // GTA-PORTAL-DECOR HOOK
     char l2[44];
     snprintf(l2, sizeof(l2), "%s LV%d - %d EUR",
              kPrivHausName[privHausStufe], privHausStufe, price);
@@ -4471,7 +3930,7 @@ static void updateSeminarChannel(float dt, int circlePressed) {
 static void updateWealthDay(float dt) {
     if (dayClock < prevDayClock - 0.001f) {
         dayNumber++;
-        mgDayClose(); // Tagesbilanz + Foerderstufe
+        if (tagesCount < 6) missionVoiceFail(0); // Tag ohne vollen Kreis
         printf("wealth day=%d wohlstand=%d stress=%d\n",
                dayNumber, privWohlstand(), stressStatus);
         fflush(stdout);
@@ -4592,10 +4051,10 @@ static void runVillageSelfTest() {
                && strcmp(npcLabel(NPC_BAUMARKT), "VERKAEUFER") == 0
                && strcmp(npcLabel(NPC_MARKT), "KASSIERER") == 0
                && strcmp(npcLabel(NPC_TANKWART), "TANKWART") == 0;
-    int okShot = evaluateShot(NPC_BANK) == SHOT_FAIL
-              && evaluateShot(NPC_BAUMARKT) == SHOT_FAIL
-              && evaluateShot(NPC_MARKT) == SHOT_FAIL
-              && evaluateShot(NPC_TANKWART) == SHOT_FAIL;
+    int okShot = evaluateShot(NPC_BANK) == SHOT_WASTE
+              && evaluateShot(NPC_BAUMARKT) == SHOT_WASTE
+              && evaluateShot(NPC_MARKT) == SHOT_WASTE
+              && evaluateShot(NPC_TANKWART) == SHOT_WASTE;
     printf("phone_checks line1=%d line2=%d speech_bytes=%d repeat=%.0f\n",
            (int)(sizeof(kPhoneLine1) - 1), (int)(sizeof(kPhoneLine2) - 1),
            (int)sizeof(kTelefonPcm), (double)phoneRepeatS);
@@ -4657,8 +4116,8 @@ static void completePaper(int resIdx, bool byPlayer) {
             "", "", 120, 255, 140, 3.0f, false);
     printf("paper done resident=%s by=%s geld=%d\n", r->name,
            byPlayer ? "player" : "caregiver", geld);
+    missionVoiceMid(1); // erste Papiere fertig: Betreuer-Zwischenstand
     sfxPlay(9); // Stempel: Papierarbeit fertig
-    storyQuestAction(GTA_MICRO_ACT_PAPER, 0); // GTA-STORY-QUESTS HOOK: Formular fuer Mikro-Aufgabe
 }
 static bool assignCaregiverTo(int cgIdx, int resIdx) {
     if (cgIdx < 0 || resIdx < 0) return false;
@@ -4786,8 +4245,11 @@ static void invUseItem(int idx) {
     case INV_VERBAND:
         invCount[idx]--;
         ruf = clampRufVal(ruf + 8);
+        playerHp += 40.0f; // echte Heilung: LP des Protagonisten
+        if (playerHp > 100.0f) playerHp = 100.0f;
         if (complaintCount > 0) popComplaint();
-        snprintf(l2, sizeof(l2), "+8 RUF - NOCH %d", invCount[idx]);
+        snprintf(l2, sizeof(l2), "+8 RUF +40 LP %.0f - NOCH %d",
+                 (double)playerHp, invCount[idx]);
         break;
     case INV_BENZIN:
         if (bulliTank >= bulliTankMax() - 1.0f) {
@@ -4868,17 +4330,8 @@ static void invUseItem(int idx) {
            bulliTank, stockWerkzeug, stockEssen, invCoffeeT);
     fflush(stdout);
     if (used) {
-        {   // GTA-ANIM-RADIO HOOK: passende Hand-Aktion zum Item
-            int gaAct = ACT_HEAL_USE;
-            if (idx == INV_BENZIN || idx == INV_WERKZEUGSET) gaAct = ACT_REPAIR_REFUEL;
-            else if (idx == INV_PUTZ || idx == INV_BESEN) gaAct = ACT_CLEAN;
-            else if (idx == INV_AKTENORDNER) gaAct = ACT_PAPER;
-            else if (idx == INV_ESSENSKISTE) gaAct = ACT_SHOP_PICKUP;
-            sfxPlay(gaTriggerAction(gaAct));
-        }
         audioTone(0);
         saveCheckpoint();
-        storyQuestAction(GTA_MICRO_ACT_INV, idx); // GTA-STORY-QUESTS HOOK: Kaffee/Verband aus dem Inventar
     } else {
         audioTone(2);
     }
@@ -4922,9 +4375,7 @@ static void runTaxAudit() {
     for (int i = 0; i < numNpcs; i++) {
         Npc *r = &npcs[i];
         if (r->kind != NPC_RESIDENT || !r->joined || r->dead) continue;
-        int f = heimExpTaxFine(taxFineFor(r->paperStatus), heimExpMask); // GTA-HEIM-EXPANSION HOOK
-        f = mgGrantFineAfter(f); // Integrations-Siegel (Stufe 2)
-        f = gtaDiffScaleAmt(f, gtaDiffTaxMult(gtaDiffCurrent())); // GTA-DIFFICULTY HOOK: Wochenabgabe x Modus
+        int f = taxFineFor(r->paperStatus);
         rufDelta += taxRufDeltaFor(r->paperStatus);
         fine += f;
         if (r->paperStatus == PAPER_DONE) done++;
@@ -4938,7 +4389,7 @@ static void runTaxAudit() {
     float auditStars = essenceStars();
     int essenceFine = 0;
     if (auditStars < cfgEssenceStrafeUnter) {
-        essenceFine = gtaDiffScaleAmt(15, gtaDiffTaxMult(gtaDiffCurrent())); // GTA-DIFFICULTY HOOK: Landkreis-Busse x Modus
+        essenceFine = 15;
         rufDelta -= 4;
         addPenalty("LANDKREIS", essenceFine);
     }
@@ -4967,6 +4418,10 @@ static void runTaxAudit() {
     printf("tax audit week=%d done=%d offen=%d fehler=%d busse=%d ruf_delta=%d must_hire=%d essence=%.1f essence_fine=%d\n",
            weekNumber, done, offen, fehler, fine, rufDelta,
            mustHireCaregiver ? 1 : 0, (double)auditStars, essenceFine);
+    // Fehlschlag-Zeile je Lage (hoechstens eine je Pruefung):
+    if (mustHireCaregiver && fine > 0) missionVoiceFail(1);
+    else if (villageKreditOffen()) missionVoiceFail(6);
+    else if (fine > 0) missionVoiceFail(weekNumber >= 2 ? 8 : 3);
     essencePushReview((int)(auditStars * 10.0f + 0.5f),
         auditStars < cfgEssenceStrafeUnter ? "Landkreis: Bitte sofort nachbessern"
         : auditStars >= cfgEssenceBonusAb ? "Landkreis lobt ruhiges Heim"
@@ -4980,8 +4435,6 @@ static void confirmTaxAudit() {
     modalKind = MODAL_NONE;
     msgModal = false;
     msgTtl = 0.0f;
-    // GTA-POLICE-WANTED HOOK: offene Steuerbusse schliessen = ignoriert.
-    if (taxDlgFine > 0) pwApplyOffence(PW_OFF_FINE_IGNORE);
     bool cleanWeek = taxDlgFine == 0 && taxDlgOffen == 0 && taxDlgFehler == 0;
     int finishedWeek = weekNumber;
     issueWeekPapers();
@@ -4996,10 +4449,9 @@ static void confirmTaxAudit() {
         printf("essence bonus week=%d stars=%.1f\n", finishedWeek, (double)essenceStars());
         fflush(stdout);
         luaEvent("essence_bonus", (int)(essenceStars() * 10.0f + 0.5f), finishedWeek);
-        smsPush(GTA_SMS_FROM_LANDKREIS, "ESSENCE BONUS VERBUCHT");
     }
-    missionComplete(3);
-    smsPush(GTA_SMS_FROM_LANDKREIS, "STEUERWOCHE BESTANDEN - NEUE WOCHE");   // Steuerwoche bestanden
+    missionComplete(3);   // Steuerwoche bestanden
+    if (!(cleanWeek && finishedWeek >= 2)) missionVoiceStart(8); // Woche 2 startet
     if (cleanWeek && finishedWeek >= 2) missionComplete(8); // 2. Woche sauber
     // Wartende Beschwerde hinter der Steuerpruefung als Banner zeigen,
     // sonst die eingereihte Hinweiszeile (z. B. Synagogen-Alarm).
@@ -5013,7 +4465,6 @@ static void updateTaxSystems(float dt) {
         Npc *r = &npcs[paperChannelNpc];
         if (r->paperStatus == PAPER_DONE) paperChannelNpc = -1;
         else {
-            if (!gaActionActive()) gaRestartAction(ACT_PAPER); // GTA-ANIM-RADIO HOOK
             r->paperProg += dt * paperWorkRate(false) * withdrawalFactor();
             static float paperTickT = 0.0f; // Papier-Tick, nur fuer den Spieler-Kanal
             paperTickT -= dt;
@@ -5046,7 +4497,7 @@ static void updateTaxSystems(float dt) {
         } else {
             n->careWait += dt;
         }
-        n->errIn -= dt * errorFactorFor(hasCare) * complaintDelayFactorForLv(staffLv[2]) * gtaDiffPressureMult(gtaDiffCurrent()); // GTA-DIFFICULTY HOOK: Druck x Modus
+        n->errIn -= dt * errorFactorFor(hasCare) * complaintDelayFactorForLv(staffLv[2]);
         if (n->errIn <= 0.0f) {
             // Erste Beschwerde fruehestens nach 120 s oder nach der ersten
             // erledigten Papierarbeit - und nie waehrend eines Kanals.
@@ -5101,14 +4552,8 @@ static void updateTaxWeek(float dt) {
         incomeTimer -= 10.0f;
         // Langsamer Start: je Bewohner plus Betten-Ausbau, mit Ruf-Skala.
         int base = cfgIncomePerResident * residentCount() + 2 * upBettenLv;
-        base = mgGrantWeeklyBase(base); // Grundfoerderung (Stufe 1)
         int amt = (int)((float)base * rufFactor() + 0.5f);
         if (essenceStars() >= cfgEssenceBonusAb) amt += 3; // Essence-Wochenbonus
-        {   // GTA-DIFFICULTY HOOK: Prestige-Bonus +25 % (nur Herausforderung)
-            int prePrestige = amt;
-            amt = mgGrantPrestigeMul(amt); // Musterheim (Stufe 3)
-            amt += gtaDiffPrestigeExtraFuer(amt - prePrestige, gtaDiffCurrent());
-        }
         addGeld(amt);
     }
     if (taxOfficerIn && taxOfficerLeaveIn > 0.0f) {
@@ -5116,6 +4561,8 @@ static void updateTaxWeek(float dt) {
         if (taxOfficerLeaveIn <= 0.0f) taxOfficerIn = false;
     }
     weekTimeLeft -= dt;
+    if (weekTimeLeft <= kWeekSeconds * 0.5f && weekTimeLeft > 15.0f)
+        missionVoiceMid(weekNumber >= 2 ? 8 : 3); // halbe Steuerwoche um
     if (weekTimeLeft <= 15.0f && !taxWarned && weekTimeLeft > 0.0f) {
         taxWarned = true;
         taxOfficerIn = true;
@@ -5126,6 +4573,7 @@ static void updateTaxWeek(float dt) {
         sfxPlay(10); // Sirene: Steuerpruefer kommt
         modalSignal("taxwarn", 2);  // Warnton ueber den Audio-Weg + Logzeile
         printf("tax officer arrives week=%d\n", weekNumber);
+        missionVoiceStart(3); // Pruefer unterwegs: Steuerwoche startet
     }
     if (weekTimeLeft <= 0.0f) {
         weekTimeLeft = 0.0f;
@@ -5190,14 +4638,7 @@ static void syncPrivAutoMesh() {
     }
 }
 static void saveCheckpoint() {
-    if (portalInterior >= 0) { // Stand in der Dimension: draussen vor der Tuer sichern
-        checkpoint.x = kVillageBuildings[portalInterior].x;
-        checkpoint.y = portalDoorY(portalInterior)
-                     + (kVillageBuildings[portalInterior].tuerNord ? 2.3f : -2.3f);
-        checkpoint.yaw = kVillageBuildings[portalInterior].tuerNord ? 1.5708f : -1.5708f;
-    } else {
-        checkpoint.x = playerX; checkpoint.y = playerY; checkpoint.yaw = playerYaw;
-    }
+    checkpoint.x = playerX; checkpoint.y = playerY; checkpoint.yaw = playerYaw;
     checkpoint.hasWeapon = playerHasWeapon;
     checkpoint.ammo = playerAmmo;
     for (int i = 0; i < kMaxNpcs; i++) {
@@ -5236,13 +4677,6 @@ static void saveCheckpoint() {
     checkpoint.goalTimeLeft = goalTimeLeft;
     checkpoint.storyChapter = storyChapter;
     checkpoint.storyStationDone = storyStationDone;
-    // GTA-STORY-QUESTS HOOK: Story-Ausbau-Stand in den Checkpoint.
-    checkpoint.storyChapterExt = gtaStoryState.chapterExt;
-    checkpoint.microQuestStreak = gtaStoryState.streak;
-    checkpoint.meisterPrestige = gtaStoryState.meisterPrestige != 0;
-    checkpoint.storyHesepeBuys = gtaStoryState.hesepeBuys;
-    checkpoint.storyMicroDone = gtaStoryState.microDone;
-    checkpoint.storyDailyFullSeen = gtaStoryState.dailyFullSeen != 0;
     checkpoint.privHausStufe = privHausStufe;
     checkpoint.privAutoStufe = privAutoStufe;
     checkpoint.privSchaden = privSchaden;
@@ -5271,10 +4705,7 @@ static void saveCheckpoint() {
     checkpoint.optVoice = optVoiceOn != 0;
     checkpoint.optThird = thirdPerson;
     checkpoint.optMagic = OPT_MAGIC;
-    checkpoint.diffMode = gtaDiffCurrent(); // GTA-DIFFICULTY HOOK: Modus sichern
-    mgPersistSave();
     for (int i = 0; i < 4; i++) checkpoint.staffLv[i] = staffLv[i];
-    pwReset(&pwWanted); // GTA-POLICE-WANTED HOOK: Neuladen loescht die Fahndung
     checkpoint.milestoneMask = milestoneMask;
     checkpoint.incrEarned = incrEarned;
     checkpoint.incrStations = incrStations;
@@ -5292,36 +4723,6 @@ static void saveCheckpoint() {
     for (int i = 0; i < INV_COUNT; i++) checkpoint.invCount[i] = invCount[i];
     checkpoint.invCoffeeT = invCoffeeT;
     for (int i = 0; i < 8; i++) checkpoint.invTaken[i] = invPickups[i].taken;
-    gtaStatsPack(&g_gtaStats, checkpoint.gtaStats, GTA_STATS_FIELDS); // GTA-STATS-CODEX HOOK: Karriere mitspeichern
-    checkpoint.gtaStatsMagic = GTA_STATS_MAGIC; // GTA-STATS-CODEX HOOK
-    checkpoint.heimExpMask = heimExpMask; // GTA-HEIM-EXPANSION HOOK
-    checkpoint.trTrophyMask = trGetMask(); // GTA-TROPHIES HOOK
-    // GTA-MINIGAMES-POLISH HOOK: Express/Flow-Stand mitsichern
-    gmpSavePack(&g_polish, &checkpoint.gmp);
-    goPersistSave(); // GTA-ONBOARDING HOOK: onboardMask mitsichern
-    checkpoint.westeActive = westeActive;
-    checkpoint.westeNpc = westeNpc;
-    checkpoint.weste_countdown = weste_countdown;
-    checkpoint.weste_nextIn = weste_nextIn;
-    checkpoint.demenzIdx = demenzIdx;
-    checkpoint.demenzPhase = (demenzAktiv && demenzIdx >= 0 && demenzIdx < numNpcs)
-        ? npcs[demenzIdx].demenzPhase : 0;
-    checkpoint.demenzLeft = demenzAktiv ? demenzLeft : 0.0f;
-    checkpoint.demenzNext = demenzNext;
-    checkpoint.demenzTx = demenzTx;
-    checkpoint.demenzTy = demenzTy;
-    for (int i = 0; i < 6; i++) {
-        checkpoint.kotPileOn[i] = kotPileOn[i];
-        checkpoint.kotX[i] = kotX[i];
-        checkpoint.kotY[i] = kotY[i];
-        checkpoint.kotAge[i] = kotAge[i];
-    }
-    checkpoint.kotActive = kotActive;
-    checkpoint.kotNextIn = kotNextIn;
-    checkpoint.kotSpawnT = kotSpawnT;
-    checkpoint.kotEmergencyT = kotEmergencyT;
-    checkpoint.kotComplaintDone = kotComplaintDone;
-    checkpoint.hdMask = hdGetMask(&g_hdState); // GTA-HESEPE-DISCOVERY HOOK: Entdeckungen sichern
     if (!initialCheckpointReady) { // erster Save im Init = Startstand
         initialCheckpoint = checkpoint;
         initialCheckpointReady = true;
@@ -5329,12 +4730,13 @@ static void saveCheckpoint() {
 }
 
 static void loadCheckpoint() {
-    if (portalInterior >= 0) portalShiftStaff(portalInterior, false);
-    portalInterior = -1; portalFadeT = 0.0f; portalTarget = -2;
-    portalSwapped = false; portalCooldown = 0.0f; portalStaffNpc = -1; portalHintBi = -1;
+    for (int di2 = 0; di2 < numDoors; di2++) { doors[di2].angle = 0.0f; doors[di2].openSign = 0.0f; doors[di2].side = 0; poseDoor(di2); }
     playerX = checkpoint.x; playerY = checkpoint.y; playerYaw = wrapYaw(checkpoint.yaw);
-    playerHp = 100.0f;
-    playerHurtT = 0.0f;
+    playerJumpZ = 0.0f; playerJumpVel = 0.0f; playerGrounded = true;
+    playerJumpBufferT = 0.0f; playerBunnyBoostT = 0.0f; playerBunnyChain = 0;
+    playerHp = 100.0f; playerLastHurtAt = -99.0f;
+    notorietyStars = 0; notorietyQuietT = 0.0f; // Festnahme/Krankenhaus: sauberer Start
+    parkStolenAtBulli(); // gestohlener Wagen bleibt draussen geparkt stehen
     playerHasWeapon = checkpoint.hasWeapon;
     playerAmmo = checkpoint.ammo;
     reloading = false;
@@ -5349,9 +4751,6 @@ static void loadCheckpoint() {
         if (npcs[i].dead) npcs[i].hp = 0.0f;
         npcs[i].bleedT = 0.0f;
         npcs[i].bleedAcc = 0.0f;
-        npcs[i].aggroT = 0.0f;
-        npcs[i].attackCd = 0.0f;
-        npcs[i].hitT = 0.0f;
     }
     for (int i = 0; i < 6; i++) wasteActive[i] = false;
     wasteCount = 0;
@@ -5362,7 +4761,6 @@ static void loadCheckpoint() {
     tagesChannel = -1;
     geld = checkpoint.geld;
     ruf = checkpoint.ruf;
-    gtaHudSnap(geld, ruf); // GTA-RADAR-HUD HOOK: kein Popup nach Laden
     weekNumber = checkpoint.weekNumber;
     weekTimeLeft = checkpoint.weekTimeLeft;
     taxWarned = weekTimeLeft <= 15.0f;
@@ -5426,15 +4824,12 @@ static void loadCheckpoint() {
         optVolSfx = checkpoint.optSfx < 0 ? 0 : (checkpoint.optSfx > 100 ? 100 : checkpoint.optSfx);
         optVoiceOn = checkpoint.optVoice ? 1 : 0;
         thirdPerson = checkpoint.optThird;
-        gtaDiffMode = gtaDiffClamp(checkpoint.diffMode); // GTA-DIFFICULTY HOOK: Modus laden
     } else { // alter Stand ohne Menue-Zeile: bisherige Standards
         optVolMusic = 100;
         optVolSfx = 100;
         optVoiceOn = 1;
         thirdPerson = true; // GTA-Schulterkamera als Standard
-        gtaDiffMode = 1; // GTA-DIFFICULTY HOOK: alter Stand = STANDARD
     }
-    mgPersistLoad();
     for (int i = 0; i < 4; i++) {
         staffLv[i] = checkpoint.staffLv[i];
         if (staffLv[i] < 0) staffLv[i] = 0;
@@ -5445,37 +4840,16 @@ static void loadCheckpoint() {
     incrStations = checkpoint.incrStations < 0 ? 0 : checkpoint.incrStations;
     incrDeliveries = checkpoint.incrDeliveries < 0 ? 0 : checkpoint.incrDeliveries;
     incrTaxWeeks = checkpoint.incrTaxWeeks < 0 ? 0 : checkpoint.incrTaxWeeks;
-    // GTA-MINIGAMES-POLISH HOOK: Express/Flow laden, Rang still setzen
-    gmpInit(&g_polish);
-    gmpSaveUnpack(&g_polish, &checkpoint.gmp);
-    gmpSyncRank(&g_polish, rankIndex());
-    goPersistLoad(); // GTA-ONBOARDING HOOK: onboardMask laden
     staffPassiveAcc = 0.0f;
     staffKuecheT = 0.0f; staffPutzCleanT = 0.0f;
     staffPutzRufT = 0.0f; staffSachT = 0.0f;
-    heimExpMask = heimExpMaskClean(checkpoint.heimExpMask); // GTA-HEIM-EXPANSION HOOK
-    trSetMask(checkpoint.trTrophyMask); // GTA-TROPHIES HOOK: Maske laden (Zonen/Queue bleiben Sitzung)
-    heimExpResetCounter(); // GTA-HEIM-EXPANSION HOOK
     storyChapter = checkpoint.storyChapter;
     if (storyChapter < 0) storyChapter = 0;
     if (storyChapter > 6) storyChapter = 6;
     storyStationDone = checkpoint.storyStationDone;
-    {   // GTA-STORY-QUESTS HOOK: Story-Ausbau aus dem Checkpoint laden.
-        int questPack[6];
-        questPack[0] = checkpoint.storyChapterExt;
-        questPack[1] = checkpoint.microQuestStreak;
-        questPack[2] = checkpoint.meisterPrestige ? 1 : 0;
-        questPack[3] = checkpoint.storyHesepeBuys;
-        questPack[4] = checkpoint.storyMicroDone;
-        questPack[5] = checkpoint.storyDailyFullSeen ? 1 : 0;
-        storyStateUnpack(&gtaStoryState, questPack);
-        gtaStoryState.microActive = 0; // laufende Bitte startet ruhig neu
-        gtaStoryState.microNextIn = gtaCfgMicroErster;
-    }
     privHausStufe = checkpoint.privHausStufe;
     if (privHausStufe < 0) privHausStufe = 0;
     if (privHausStufe > 3) privHausStufe = 3;
-    gtaPortalDecorRefreshHouse(privHausStufe); // GTA-PORTAL-DECOR HOOK
     privAutoStufe = checkpoint.privAutoStufe;
     if (privAutoStufe < 0) privAutoStufe = 0;
     if (privAutoStufe > 3) privAutoStufe = 3;
@@ -5553,80 +4927,6 @@ static void loadCheckpoint() {
         if (invPickups[i].taken && invPickups[i].cpu >= 0)
             cpuBoxes[invPickups[i].cpu].hidden = 1;
     }
-    if (checkpoint.gtaStatsMagic == GTA_STATS_MAGIC) // GTA-STATS-CODEX HOOK: Karriere laden
-        gtaStatsUnpack(&g_gtaStats, checkpoint.gtaStats, GTA_STATS_FIELDS);
-    else
-        gtaStatsReset(&g_gtaStats); // GTA-STATS-CODEX HOOK: alter Stand ohne Karriere-Zeile
-    westeActive = checkpoint.westeActive;
-    westeNpc = checkpoint.westeNpc;
-    weste_countdown = checkpoint.weste_countdown;
-    weste_nextIn = checkpoint.weste_nextIn;
-    if (weste_nextIn < 5.0f || weste_nextIn > 300.0f) weste_nextIn = 210.0f;
-    for (int i = 0; i < numNpcs; i++) npcs[i].weste = false;
-    if (westeActive && (westeNpc < 0 || westeNpc >= numNpcs
-        || npcs[westeNpc].kind != NPC_RESIDENT || !npcs[westeNpc].joined
-        || npcs[westeNpc].dead)) {
-        westeActive = false; westeNpc = -1; weste_countdown = 0.0f;
-        weste_nextIn = 210.0f;
-    }
-    if (westeActive) {
-        npcs[westeNpc].weste = true;
-        if (weste_countdown < 0.0f || weste_countdown > 25.0f)
-            weste_countdown = 25.0f;
-    } else {
-        westeNpc = -1; weste_countdown = 0.0f;
-    }
-    if (westeCpu >= 0 && westeCpu < numCpuBoxes) cpuBoxes[westeCpu].hidden = 1;
-    // Chunk C2: Demenz-Stand zurueckholen oder sauber auf ruhig stellen.
-    demenzIdx = checkpoint.demenzIdx;
-    demenzAktiv = checkpoint.demenzPhase > 0 && checkpoint.demenzLeft > 0.0f;
-    demenzLeft = checkpoint.demenzLeft;
-    demenzNext = checkpoint.demenzNext;
-    demenzTx = checkpoint.demenzTx;
-    demenzTy = checkpoint.demenzTy;
-    demenzStandT = (demenzAktiv && checkpoint.demenzPhase == 2) ? 4.0f : 0.0f;
-    demenzShoutT = 0.0f;
-    for (int i = 0; i < numNpcs; i++) { npcs[i].demenz = false; npcs[i].demenzPhase = 0; }
-    if (demenzIdx < 0 || demenzIdx >= numNpcs || demenzAktiv) {
-        demenzIdx = residentIdxByName("HERMANN");
-        if (demenzIdx < 0) demenzIdx = residentIdxByName("OMAR");
-    }
-    if (demenzIdx >= 0 && demenzIdx < numNpcs) {
-        Npc *h = &npcs[demenzIdx];
-        h->demenz = demenzAktiv;
-        h->demenzPhase = demenzAktiv ? checkpoint.demenzPhase : 0;
-        if (!h->joined || h->dead) {
-            demenzAktiv = false; h->demenz = false; h->demenzPhase = 0;
-        }
-    } else demenzAktiv = false;
-    if (!demenzAktiv && demenzNext <= 0.0f) demenzNext = 45.0f;
-    if (demenzLeft < 0.0f) demenzLeft = 0.0f;
-    for (int i = 0; i < 6; i++) {
-        kotPileOn[i] = checkpoint.kotPileOn[i];
-        kotX[i] = checkpoint.kotX[i];
-        kotY[i] = checkpoint.kotY[i];
-        kotAge[i] = checkpoint.kotAge[i];
-        if (kotAge[i] < 0.0f) kotAge[i] = 0.0f;
-        if (kotAge[i] > 3600.0f) kotAge[i] = 3600.0f;
-        if (kotX[i] < -13.5f) kotX[i] = -13.5f;
-        if (kotX[i] > 13.5f) kotX[i] = 13.5f;
-        if (kotY[i] < -6.0f) kotY[i] = -6.0f;
-        if (kotY[i] > 6.5f) kotY[i] = 6.5f;
-    }
-    kotActive = checkpoint.kotActive;
-    kotRecount();
-    if (!kotActive && kotCount > 0) kotActive = true;
-    kotNextIn = checkpoint.kotNextIn;
-    if (!kotActive && !(kotNextIn > 0.0f)) kotNextIn = kotRandRange(70.0f, 110.0f);
-    if (kotNextIn < 0.0f) kotNextIn = 0.0f;
-    if (kotNextIn > 200.0f) kotNextIn = 200.0f;
-    kotSpawnT = checkpoint.kotSpawnT;
-    if (kotActive && kotCount == 0) { kotActive = false; kotNextIn = kotRandRange(70.0f, 110.0f); }
-    if (kotSpawnT < 0.0f) kotSpawnT = 0.0f;
-    kotEmergencyT = checkpoint.kotEmergencyT < 0.0f ? 0.0f : checkpoint.kotEmergencyT;
-    kotComplaintDone = checkpoint.kotComplaintDone;
-    hdInit(&g_hdState); // GTA-HESEPE-DISCOVERY HOOK: Neustart/Init (Banner/Uhr ruhig)
-    hdSetMask(&g_hdState, checkpoint.hdMask); // GTA-HESEPE-DISCOVERY HOOK: Entdeckungen laden
     synResetEvent();        // synagogue event restarts calmly; items stay
     rouletteCheckpointReset(); // Roulette-Tisch und Dreck ruhig zuruecksetzen
     disarmTargetIdx = -1; disarmProgress = 0.0f; disarmNotice = 0.0f;
@@ -5641,192 +4941,6 @@ static void loadCheckpoint() {
            invCount[INV_ESSENSKISTE], invCount[INV_BESEN],
            invCount[INV_KNOBLAUCH], invCount[INV_AKTENORDNER]);
     fflush(stdout);
-}
-
-// GTA-MEMCARD-SAVE HOOK: CheckpointState <-> AsylSaveV2 (gta_memcard_save.h).
-// Die Felder kommen aus denselben Quellen wie saveCheckpoint() oben;
-// loadCheckpoint() bleibt die einzige Anwendung mit allen Grenzen.
-static void mcHookFillSave(AsylSaveV2 *s) {
-    int i;
-    memset(s, 0, sizeof(*s));
-    s->x = playerX; s->y = playerY; s->yaw = playerYaw;
-    s->hasWeapon = playerHasWeapon;
-    s->ammo = playerAmmo;
-    for (i = 0; i < kMaxNpcs; i++) {
-        s->armed[i] = i < numNpcs ? npcs[i].armed : false;
-        s->npcDead[i] = i < numNpcs ? npcs[i].dead : false;
-        s->npcTaken[i] = i < numNpcs ? npcs[i].taken : false;
-        s->npcHp[i] = i < numNpcs ? npcs[i].hp : 100.0f;
-    }
-    s->geld = geld; s->ruf = ruf;
-    s->weekNumber = weekNumber; s->weekTimeLeft = weekTimeLeft;
-    s->upLv[0] = upBettenLv; s->upLv[1] = upTempoLv;
-    s->upLv[2] = upBotLv; s->upLv[3] = upQualLv;
-    for (i = 0; i < 6; i++) s->tagesDone[i] = tagesDone[i];
-    for (i = 0; i < 10; i++) s->missionDone[i] = missionDone[i];
-    s->tagesCount = tagesCount; s->missionCount = missionCount;
-    s->stockR = stockReinigung; s->stockE = stockEssen;
-    s->stockW = stockWerkzeug; s->stockS = stockSprit;
-    s->penaltyCount = penaltyCount;
-    for (i = 0; i < penaltyCount && i < kMaxPenalties; i++) {
-        strncpy(s->penalties[i].name, penalties[i].name, 11);
-        s->penalties[i].amount = penalties[i].amount;
-    }
-    s->hasBroom = hasBroom; s->hasGarlic = hasGarlic;
-    s->bulliX = bulliX; s->bulliY = bulliY;
-    s->bulliYaw = bulliYaw; s->bulliTank = bulliTank;
-    s->bulliCargo = bulliCargo;
-    s->goalKind = goalKind; s->goalIdx = goalIdx;
-    s->goalTimeLeft = goalTimeLeft;
-    s->storyChapter = storyChapter;
-    s->storyStationDone = storyStationDone;
-    s->privHausStufe = privHausStufe;
-    s->privAutoStufe = privAutoStufe;
-    s->privSchaden = privSchaden;
-    s->stressStatus = stressStatus;
-    s->entzugTimer = entzugTimer;
-    s->seminarActive = seminarActive;
-    s->seminarCheckins = seminarCheckins;
-    s->seminarLastDay = seminarLastDay;
-    s->dayNumber = dayNumber;
-    s->raubDoneDay = raubDoneDay;
-    s->weaponSlot = equippedSlot;
-    s->hasMesser = hasMesser; s->hasSchlaeger = hasSchlaeger;
-    s->peelerLv = peelerLv;
-    s->potatoActive = potatoActive;
-    s->potatoTotal = potatoTotal; s->potatoPeeled = potatoPeeled;
-    s->potatoProg = potatoProg; s->potatoAutoT = potatoAutoT;
-    s->synTriggerCount = synTriggerCount;
-    s->triggersSinceVip = triggersSinceVip;
-    s->eisencodeActive = eisencodeActive;
-    s->eisencodeTimer = eisencodeTimer;
-    s->optMusic = optVolMusic; s->optSfx = optVolSfx;
-    s->optVoice = optVoiceOn != 0; s->optThird = thirdPerson;
-    s->optMagic = OPT_MAGIC;
-    for (i = 0; i < 4; i++) s->staffLv[i] = staffLv[i];
-    s->milestoneMask = milestoneMask;
-    s->incrEarned = incrEarned; s->incrStations = incrStations;
-    s->incrDeliveries = incrDeliveries; s->incrTaxWeeks = incrTaxWeeks;
-    for (i = 0; i < 7; i++) s->needs[i] = needsNow[i];
-    s->essenceBonusPt = essenceBonusPt;
-    s->essenceResolved = essenceResolved;
-    s->essenceIgnored = essenceIgnored;
-    s->tanzResolved = tanzResolved; s->tanzIgnored = tanzIgnored;
-    for (i = 0; i < 4; i++) {
-        s->essenceReviews[i].stars10 = essenceReviews[i].stars10;
-        s->essenceReviews[i].timeSec = essenceReviews[i].timeSec;
-        strncpy(s->essenceReviews[i].text, essenceReviews[i].text, 43);
-    }
-    s->essenceReviewCount = essenceReviewCount;
-    invSyncTools();
-    for (i = 0; i < INV_COUNT; i++) s->invCount[i] = invCount[i];
-    s->invCoffeeT = invCoffeeT;
-    for (i = 0; i < 8; i++) s->invTaken[i] = invPickups[i].taken;
-}
-static void mcHookApplySave(const AsylSaveV2 *s) {
-    int i;
-    checkpoint.x = s->x; checkpoint.y = s->y; checkpoint.yaw = s->yaw;
-    checkpoint.hasWeapon = s->hasWeapon;
-    checkpoint.ammo = s->ammo;
-    for (i = 0; i < kMaxNpcs; i++) {
-        checkpoint.armed[i] = s->armed[i];
-        checkpoint.npcDead[i] = s->npcDead[i];
-        checkpoint.npcTaken[i] = s->npcTaken[i];
-        checkpoint.npcHp[i] = s->npcHp[i];
-    }
-    checkpoint.geld = s->geld; checkpoint.ruf = s->ruf;
-    checkpoint.weekNumber = s->weekNumber;
-    checkpoint.weekTimeLeft = s->weekTimeLeft;
-    for (i = 0; i < 4; i++) checkpoint.upLv[i] = s->upLv[i];
-    for (i = 0; i < 6; i++) checkpoint.tagesDone[i] = s->tagesDone[i];
-    for (i = 0; i < 10; i++) checkpoint.missionDone[i] = s->missionDone[i];
-    checkpoint.tagesCount = s->tagesCount;
-    checkpoint.missionCount = s->missionCount;
-    checkpoint.stockR = s->stockR; checkpoint.stockE = s->stockE;
-    checkpoint.stockW = s->stockW; checkpoint.stockS = s->stockS;
-    checkpoint.penaltyCount = s->penaltyCount;
-    for (i = 0; i < s->penaltyCount && i < kMaxPenalties; i++) {
-        memset(checkpoint.penalties[i].name, 0, 12);
-        strncpy(checkpoint.penalties[i].name, s->penalties[i].name, 11);
-        checkpoint.penalties[i].amount = s->penalties[i].amount;
-    }
-    checkpoint.hasBroom = s->hasBroom; checkpoint.hasGarlic = s->hasGarlic;
-    checkpoint.bulliX = s->bulliX; checkpoint.bulliY = s->bulliY;
-    checkpoint.bulliYaw = s->bulliYaw; checkpoint.bulliTank = s->bulliTank;
-    checkpoint.bulliCargo = s->bulliCargo;
-    checkpoint.goalKind = s->goalKind; checkpoint.goalIdx = s->goalIdx;
-    checkpoint.goalTimeLeft = s->goalTimeLeft;
-    checkpoint.storyChapter = s->storyChapter;
-    checkpoint.storyStationDone = s->storyStationDone;
-    checkpoint.privHausStufe = s->privHausStufe;
-    checkpoint.privAutoStufe = s->privAutoStufe;
-    checkpoint.privSchaden = s->privSchaden;
-    checkpoint.stressStatus = s->stressStatus;
-    checkpoint.entzugTimer = s->entzugTimer;
-    checkpoint.seminarActive = s->seminarActive;
-    checkpoint.seminarCheckins = s->seminarCheckins;
-    checkpoint.seminarLastDay = s->seminarLastDay;
-    checkpoint.dayNumber = s->dayNumber;
-    checkpoint.raubDoneDay = s->raubDoneDay;
-    checkpoint.weaponSlot = s->weaponSlot;
-    checkpoint.hasMesser = s->hasMesser;
-    checkpoint.hasSchlaeger = s->hasSchlaeger;
-    checkpoint.peelerLv = s->peelerLv;
-    checkpoint.potatoActive = s->potatoActive;
-    checkpoint.potatoTotal = s->potatoTotal;
-    checkpoint.potatoPeeled = s->potatoPeeled;
-    checkpoint.potatoProg = s->potatoProg;
-    checkpoint.potatoAutoT = s->potatoAutoT;
-    checkpoint.synTriggerCount = s->synTriggerCount;
-    checkpoint.triggersSinceVip = s->triggersSinceVip;
-    checkpoint.eisencodeActive = s->eisencodeActive;
-    checkpoint.eisencodeTimer = s->eisencodeTimer;
-    checkpoint.optMusic = s->optMusic; checkpoint.optSfx = s->optSfx;
-    checkpoint.optVoice = s->optVoice; checkpoint.optThird = s->optThird;
-    checkpoint.optMagic = s->optMagic;
-    checkpoint.diffMode = 1; // GTA-DIFFICULTY HOOK: MC-Stand ohne Modus-Feld = STANDARD
-    for (i = 0; i < 4; i++) checkpoint.staffLv[i] = s->staffLv[i];
-    checkpoint.milestoneMask = s->milestoneMask;
-    checkpoint.incrEarned = s->incrEarned;
-    checkpoint.incrStations = s->incrStations;
-    checkpoint.incrDeliveries = s->incrDeliveries;
-    checkpoint.incrTaxWeeks = s->incrTaxWeeks;
-    for (i = 0; i < 7; i++) checkpoint.needs[i] = s->needs[i];
-    checkpoint.essenceBonusPt = s->essenceBonusPt;
-    checkpoint.essenceResolved = s->essenceResolved;
-    checkpoint.essenceIgnored = s->essenceIgnored;
-    checkpoint.tanzResolved = s->tanzResolved;
-    checkpoint.tanzIgnored = s->tanzIgnored;
-    for (i = 0; i < 4; i++) {
-        memset(checkpoint.essenceReviews[i].text, 0, 44);
-        checkpoint.essenceReviews[i].stars10 = s->essenceReviews[i].stars10;
-        checkpoint.essenceReviews[i].timeSec = s->essenceReviews[i].timeSec;
-        strncpy(checkpoint.essenceReviews[i].text, s->essenceReviews[i].text, 43);
-    }
-    checkpoint.essenceReviewCount = s->essenceReviewCount;
-    for (i = 0; i < INV_COUNT; i++) checkpoint.invCount[i] = s->invCount[i];
-    checkpoint.invCoffeeT = s->invCoffeeT;
-    for (i = 0; i < 8; i++) checkpoint.invTaken[i] = s->invTaken[i];
-    loadCheckpoint();
-}
-// GTA-MEMCARD-SAVE HOOK: ein Versuch je Ausloesung; ohne Karte RAM-Stand.
-static int mcHookSaveNow(void) {
-    AsylSaveV2 s;
-    int rc;
-    saveCheckpoint();
-    mcHookFillSave(&s);
-    rc = gtaMcSave(&s);
-    if (rc == GTA_MC_OK_CARD) {
-        showMsg("GESPEICHERT AUF MC0", "", "", "",
-                120, 255, 140, 2.5f, false);
-    } else {
-        showMsg("KEINE MEMORY CARD", "CHECKPOINT IM RAM GESPEICHERT",
-                "", "", 255, 200, 80, 2.5f, false);
-    }
-    printf("memcard save rc=%d state=%d seq=%u\n", rc, gtaMcGetState(),
-           gtaMcGetSequence());
-    fflush(stdout);
-    return rc;
 }
 
 static int addCharMesh(Figure *fig, float x, float y, float yaw, RGBA bodyCol) {
@@ -5857,7 +4971,7 @@ static void makeNpc(int kind, float x, float y, float yaw,
     n->alert = 0.0f;
     n->startled = false;
     n->startleX = x; n->startleY = y;
-    n->weaponCpu = -1; n->indicatorCpu = -1;
+    n->weaponCpu = -1; n->weaponCpuB = -1; n->weaponCpuC = -1; n->indicatorCpu = -1;
     n->paperStatus = PAPER_OPEN;
     n->assignedTo = -1;
     n->careGiverOf = -1;
@@ -5875,10 +4989,9 @@ static void makeNpc(int kind, float x, float y, float yaw,
     n->taken = false;
     n->bleedT = 0.0f;
     n->bleedAcc = 0.0f;
-    n->aggroT = 0.0f;
-    n->attackCd = 0.0f;
-    n->hitT = 0.0f;
-    n->weste = false;
+    n->atkCd = 0.0f;
+    n->shootCd = 1.5f + (float)(numNpcs % 3) * 0.7f;
+    n->downT = 0.0f;
     // Tax officer, not-yet-hired caregivers and intruders wait
     // off-stage: parked (hidden) at their home spot instead of
     // stacked visibly on the gate path at (0,-25).
@@ -5890,6 +5003,16 @@ static void makeNpc(int kind, float x, float y, float yaw,
         n->weaponCpu = appendCpuBox(cen0, ax0, ax1, ax2,
                                     0.30f, 0.07f, 0.09f, 0.0f,
                                     makeColor(55, 58, 66));
+        n->weaponCpuB = appendCpuBox(cen0, ax0, ax1, ax2,
+                                     0.13f, 0.045f, 0.05f, 0.0f,
+                                     makeColor(40, 42, 48));
+        n->weaponCpuC = appendCpuBox(cen0, ax0, ax1, ax2,
+                                     0.07f, 0.06f, 0.14f, 0.0f,
+                                     makeColor(92, 64, 40));
+        if (n->weaponCpuC >= 0 && n->weaponCpuC < numCpuBoxes) {
+            cpuBoxes[n->weaponCpuC].texTop = TEX_WOOD;
+            cpuBoxes[n->weaponCpuC].texSide = TEX_WOOD;
+        }
         n->indicatorCpu = appendCpuBox(cen0, ax0, ax1, ax2,
                                        0.16f, 0.16f, 0.16f, 0.0f,
                                        makeColor(40, 200, 80));
@@ -5903,9 +5026,12 @@ static void hideCpuBox(int idx) {
     b->hidden = 1;
     b->cen[0] = 0.0f; b->cen[1] = -20.0f; b->cen[2] = -20.0f;
 }
-static void hideFigureBoxes(const Figure *fig, int weaponCpu, int indicatorCpu) {
+static void hideFigureBoxes(const Figure *fig, int weaponCpu, int indicatorCpu,
+                            int weaponCpuB = -1, int weaponCpuC = -1) {
     for (int i = 0; i < fig->cpuCount; i++) hideCpuBox(fig->cpu[i]);
     hideCpuBox(weaponCpu);
+    hideCpuBox(weaponCpuB);
+    hideCpuBox(weaponCpuC);
     hideCpuBox(indicatorCpu);
 }
 static float walkPhase = 0.0f;
@@ -5913,8 +5039,7 @@ static float swingAmp = 0.0f;
 // First person view pitch (playerYaw doubles as view yaw). The
 // right stick Y axis tilts the view (up = look up); the clamp stops
 // the view from flipping up. Positive pitch looks up.
-// (viewPitch itself is declared near playerX above so the portal
-// transition can reset it.)
+// (viewPitch itself is declared near playerX above.)
 static const float kPitchMax = 1.25f; // ~72 degrees each way
 
 // Kamera je nach Modus: 1st-Person am Auge (mit Lauf-Wippen) oder
@@ -5925,7 +5050,6 @@ static const float kPitchMax = 1.25f; // ~72 degrees each way
 // Wand-Aufweitung 0,63 m statt 0,28 m, damit hintere Hallenwaende
 // nie am unteren Bildrand hereinschauen.
 static void computeCameraPos(float eye[3], float tgt[3]) {
-    if (gameState == GS_MENU && mgMenuOrbitEye(eye, tgt)) return; // Menue-Orbit
     float bob = sinf(walkPhase) * 0.025f * swingAmp;
     float cp = cosf(viewPitch);
     if (drivingBulli) {
@@ -5937,6 +5061,7 @@ static void computeCameraPos(float eye[3], float tgt[3]) {
             bool blocked = false;
             for (int wi = 0; wi < numWallCols; wi++) {
                 const WallCol *wc = &wallCols[wi];
+                if (wc->secSt == 2) continue; // R12: ferne Abschnitte ueberspringen
                 if (cx > wc->minX - 0.9f && cx < wc->maxX + 0.9f
                     && cy > wc->minY - 0.9f && cy < wc->maxY + 0.9f) { blocked = true; break; }
             }
@@ -5949,13 +5074,10 @@ static void computeCameraPos(float eye[3], float tgt[3]) {
         tgt[0] = bulliX + cosf(bulliYaw) * 3.0f;
         tgt[1] = bulliY + sinf(bulliYaw) * 3.0f;
         tgt[2] = 1.1f;
-        eye[2] += g_bulliFeel.camEyeKick;
-        tgt[2] += g_bulliFeel.camTgtKick;
         return;
     }
     if (!thirdPerson) {
-        // GTA-ANIM-RADIO HOOK: Schritt-Wippen gaCamBobY() auf das Auge
-        eye[0] = playerX; eye[1] = playerY; eye[2] = 1.62f + bob + gaCamBobY() + (withdrawalActive() ? sinf(gameClock * 15.0f) * 0.012f : 0.0f);
+        eye[0] = playerX; eye[1] = playerY; eye[2] = 1.62f + playerJumpZ + bob + (withdrawalActive() ? sinf(gameClock * 15.0f) * 0.012f : 0.0f);
         tgt[0] = playerX + cosf(playerYaw) * cp;
         tgt[1] = playerY + sinf(playerYaw) * cp;
         tgt[2] = eye[2] + sinf(viewPitch) + (withdrawalActive() ? sinf(gameClock * 15.0f) * 0.012f : 0.0f);
@@ -5968,6 +5090,7 @@ static void computeCameraPos(float eye[3], float tgt[3]) {
         bool blocked = false;
         for (int wi = 0; wi < numWallCols; wi++) {
             const WallCol *wc = &wallCols[wi];
+            if (wc->secSt == 2) continue; // R12: ferne Abschnitte ueberspringen
             if (cx > wc->minX - 0.63f && cx < wc->maxX + 0.63f
                 && cy > wc->minY - 0.63f && cy < wc->maxY + 0.63f) {
                 blocked = true;
@@ -5979,20 +5102,20 @@ static void computeCameraPos(float eye[3], float tgt[3]) {
     }
     eye[0] = playerX - fx * dist;
     eye[1] = playerY - fy * dist;
-    eye[2] = 2.32f - sinf(viewPitch) * 1.1f + bob * 0.4f;
+    eye[2] = 2.32f + playerJumpZ * 0.85f - sinf(viewPitch) * 1.1f + bob * 0.4f;
     if (eye[2] < 0.5f) eye[2] = 0.5f;
     tgt[0] = playerX + fx * 3.0f;
     tgt[1] = playerY + fy * 3.0f;
-    tgt[2] = 1.55f + sinf(viewPitch) * 3.0f;
+    tgt[2] = 1.55f + playerJumpZ + sinf(viewPitch) * 3.0f;
 }
 
 // ---- Ego-Haende und Waffe (nur 1st-Person) ------------------------
-// 16 CpuBoxes in Kamera-Koordinaten: je Bild aus Auge/Ziel neu gelegt,
+// 12 CpuBoxes in Kamera-Koordinaten: je Bild aus Auge/Ziel neu gelegt,
 // deshalb immer an der Hand, nie hinter Waenden verklippt. Je Slot
 // wenige Flaechen (Faust 5 Boxen, Messer/Schlaeger/Pistole 6-7), die
 // Gesamtkosten bleiben weit unter der Frame-Zeit des Turbo-Pfads.
 static void hideViewModels() {
-    for (int i = 0; i < 16; i++) hideCpuBox(vmCpu[i]);
+    for (int i = 0; i < 12; i++) hideCpuBox(vmCpu[i]);
 }
 // Eine Viewmodel-Box: Mittelpunkt = Auge + F*of + R*or + U*ou, Achsen
 // um pitchA (F Richtung U) und yawA (F Richtung R) gedreht.
@@ -6020,7 +5143,6 @@ static void vmBoxSet(int idx, const float eye[3], const float F[3],
     b->pattern = 0; b->glow = 0;
     b->rad = sqrtf(hf * hf + hr * hr + hu * hu);
 }
-#include "gta_weapons_vfx.h" // Messer/Schlaeger/Pistole, Kick, Blitzstern
 static void poseViewModels(const float eye[3], const float tgt[3], float elapsed) {
     if (thirdPerson || drivingBulli || gameState != GS_PLAY || pauseOpen || msgModal) {
         hideViewModels();
@@ -6067,12 +5189,6 @@ static void poseViewModels(const float eye[3], const float tgt[3], float elapsed
         if (rec > 1.0f) rec = 1.0f;
     }
     float aim = vmAimBlend;
-    // GTA-ANIM-RADIO HOOK: Aktionspose + Schritt-Wippen auf die Haende
-    AnimPose gaPose;
-    gaActionPose(&gaPose);
-    bobU += gaPose.bobY * 0.55f + gaHandSwayPitch() * 0.4f;
-    bobR += gaPose.bobX * 0.7f;
-    swingP += gaPose.pitch * 0.35f;
 
     RGBA skin   = makeColor(214, 168, 130);
     RGBA skinD  = makeColor(184, 138, 102);
@@ -6082,8 +5198,8 @@ static void poseViewModels(const float eye[3], const float tgt[3], float elapsed
     // Schlanke, sauber proportionierte Ego-Haende weit vor der Near-Plane
     // (z >= 0.56 m), tief in den unteren Ecken, sodass HUD-Leiste und
     // Sichtfeld in der Mitte komplett frei bleiben.
-    float rF = 0.64f + aim * 0.04f + swingP * 0.16f - rec * 0.055f + gaPose.vmF;
-    float rR = 0.255f - aim * 0.145f + bobR + swayR - swingP * 0.075f + gaPose.vmR;
+    float rF = 0.64f + aim * 0.04f + swingP * 0.16f - rec * 0.055f;
+    float rR = 0.255f - aim * 0.145f + bobR + swayR - swingP * 0.075f;
     float relDip = 0.0f; // Nachlade-Senken der Waffe waehrend reloadTimer laeuft
     if (reloading) {
         float rp2 = 1.0f - reloadTimer / 1.4f;
@@ -6091,15 +5207,15 @@ static void poseViewModels(const float eye[3], const float tgt[3], float elapsed
         if (rp2 > 1.0f) rp2 = 1.0f;
         relDip = -sinf(rp2 * 3.14159265f) * 0.07f;
     }
-    float rU = -0.255f + aim * 0.095f + bobU + swayU + swingP * 0.065f + rec * 0.025f + relDip + gaPose.vmU;
+    float rU = -0.255f + aim * 0.095f + bobU + swayU + swingP * 0.065f + rec * 0.025f + relDip;
 
-    float lF = 0.63f + aim * 0.03f - swingP * 0.02f + gaPose.vmF * 0.4f;
-    float lR = -0.265f + aim * 0.325f - bobR * 0.7f - swayR + gaPose.vmR * 0.4f;
-    float lU = -0.265f + aim * 0.070f + bobU * 0.8f + swayU + gaPose.vmU * 0.4f;
+    float lF = 0.63f + aim * 0.03f - swingP * 0.02f;
+    float lR = -0.265f + aim * 0.325f - bobR * 0.7f - swayR;
+    float lU = -0.265f + aim * 0.070f + bobU * 0.8f + swayU;
 
-    float sF = 0.51f + swingP * 0.06f - rec * 0.03f + gaPose.vmF * 0.7f;
-    float sR = 0.335f - aim * 0.12f + bobR * 0.8f + gaPose.vmR * 0.7f;
-    float sU = -0.345f + aim * 0.06f + bobU * 0.8f + gaPose.vmU * 0.7f;
+    float sF = 0.51f + swingP * 0.06f - rec * 0.03f;
+    float sR = 0.335f - aim * 0.12f + bobR * 0.8f;
+    float sU = -0.345f + aim * 0.06f + bobU * 0.8f;
 
     if (equippedSlot == 0) {
         // Rechte Hand: Jackenaermel + weisse Manschette + schlanke Faust + Finger + Daumen
@@ -6123,28 +5239,79 @@ static void poseViewModels(const float eye[3], const float tgt[3], float elapsed
         vmBoxSet(vmCpu[8], eye, F, R, U, lF + 0.030f, lR + 0.006f, lU + 0.008f,
                  0.017f, 0.026f, 0.020f, skinD, -0.12f, 0.30f, true);
     } else if (equippedSlot == 1) {
-        // Messer (gta_weapons_vfx.h): Griff mit Rille, Klingensteg, Klinge, Spitze, Ruecken
-        wvmPoseKnife(eye, F, R, U, rF, rR, rU, sF, sR, sU, swingP);
+        // Messer: Aermel + Manschette + Griffhand + dunkler Griff + Parierstange + Stahlklinge
+        float pt = 0.24f + swingP * 0.75f;
+        float yw = -0.18f - swingP * 0.35f;
+        vmBoxSet(vmCpu[0], eye, F, R, U, sF, sR, sU, 0.115f, 0.032f, 0.030f,
+                 sleeve, 0.42f, -0.45f, true);
+        vmBoxSet(vmCpu[1], eye, F, R, U, rF - 0.052f, rR + 0.030f, rU - 0.038f,
+                 0.022f, 0.027f, 0.025f, cuff, 0.42f, -0.45f, true);
+        vmBoxSet(vmCpu[2], eye, F, R, U, rF, rR, rU, 0.034f, 0.026f, 0.024f,
+                 skin, -0.10f + swingP * 0.65f, -0.25f, true);
+        vmBoxSet(vmCpu[5], eye, F, R, U, rF + 0.025f, rR - 0.008f, rU + 0.016f,
+                 0.052f, 0.012f, 0.014f, makeColor(54, 42, 34), pt, yw, true);
+        vmBoxSet(vmCpu[6], eye, F, R, U, rF + 0.075f, rR - 0.016f, rU + 0.030f,
+                 0.008f, 0.016f, 0.026f, makeColor(168, 174, 184), pt, yw, true);
+        vmBoxSet(vmCpu[7], eye, F, R, U, rF + 0.155f, rR - 0.030f, rU + 0.052f,
+                 0.078f, 0.004f, 0.014f, makeColor(218, 224, 232), pt, yw, true);
+        vmBoxSet(vmCpu[8], eye, F, R, U, rF + 0.238f, rR - 0.044f, rU + 0.074f,
+                 0.024f, 0.003f, 0.008f, makeColor(238, 242, 248), pt + 0.08f, yw, true);
     } else if (equippedSlot == 2) {
-        // Schlaeger (gta_weapons_vfx.h): Knauf, Tape-Griff/-Ring, Eschen-Hals/Lauf, Ringband
-        wvmPoseBat(eye, F, R, U, rF, rR, rU, sF, sR, sU, swingP);
-    } else if (equippedSlot == 4) {
-        // Knoblauch: Aermel + Hand + weisse Knolle + gruener Stiel
-        float pt = 0.10f + swingP * 0.55f;
-        float yw = -0.15f - swingP * 0.35f;
+        // Schlaeger: Aermel + Manschette + Griffhand + Tape-Griff + schlanker Holz-Baseballschlaeger
+        float pt = 0.92f + swingP * 0.65f;
+        float yw = -0.28f - swingP * 0.45f;
         vmBoxSet(vmCpu[0], eye, F, R, U, sF, sR, sU, 0.115f, 0.032f, 0.030f,
                  sleeve, 0.42f, -0.45f, true);
         vmBoxSet(vmCpu[1], eye, F, R, U, rF - 0.052f, rR + 0.030f, rU - 0.038f,
                  0.022f, 0.027f, 0.025f, cuff, 0.42f, -0.45f, true);
         vmBoxSet(vmCpu[2], eye, F, R, U, rF, rR, rU, 0.036f, 0.028f, 0.026f,
                  skin, -0.10f + swingP * 0.55f, -0.25f, true);
-        vmBoxSet(vmCpu[5], eye, F, R, U, rF + 0.040f, rR - 0.008f, rU + 0.040f,
-                 0.075f, 0.062f, 0.066f, makeColor(240, 234, 216), pt, yw, true);
-        vmBoxSet(vmCpu[6], eye, F, R, U, rF + 0.036f, rR - 0.012f, rU + 0.092f,
-                 0.024f, 0.022f, 0.040f, makeColor(150, 164, 92), pt + 0.12f, yw, true);
+        vmBoxSet(vmCpu[5], eye, F, R, U, rF + 0.018f, rR - 0.004f, rU + 0.026f,
+                 0.052f, 0.012f, 0.012f, makeColor(42, 42, 46), pt, yw, true);
+        vmBoxSet(vmCpu[6], eye, F, R, U, rF + 0.056f, rR - 0.018f, rU + 0.095f,
+                 0.068f, 0.016f, 0.016f, makeColor(156, 108, 56), pt, yw, true);
+        vmBoxSet(vmCpu[7], eye, F, R, U, rF + 0.105f, rR - 0.036f, rU + 0.175f,
+                 0.075f, 0.023f, 0.023f, makeColor(194, 142, 82), pt, yw, true);
+        vmBoxSet(vmCpu[8], eye, F, R, U, rF + 0.145f, rR - 0.050f, rU + 0.240f,
+                 0.012f, 0.022f, 0.022f, makeColor(130, 88, 44), pt, yw, true);
     } else {
-        // Dienstpistole 9mm (gta_weapons_vfx.h): Zweihandgriff, Buegel, Schlitten/Kimme/Korn, Kick + Blitzstern
-        wvmPosePistol(eye, F, R, U, rF, rR, rU, lF, lR, lU, sF, sR, sU, aim, rec);
+        // Dienstpistole 9mm: Zweihand-Griff + Griffstueck + Schlitten + Lauf + Korn
+        float pt = 0.05f + rec * 0.34f;
+        float yw = -0.04f + aim * 0.04f;
+        vmBoxSet(vmCpu[0], eye, F, R, U, sF, sR, sU, 0.115f, 0.032f, 0.030f,
+                 sleeve, 0.42f, -0.45f, true);
+        vmBoxSet(vmCpu[1], eye, F, R, U, rF - 0.050f, rR + 0.026f, rU - 0.036f,
+                 0.020f, 0.025f, 0.024f, cuff, 0.42f, -0.45f, true);
+        vmBoxSet(vmCpu[2], eye, F, R, U, rF, rR, rU - 0.012f, 0.030f, 0.024f, 0.032f,
+                 skin, 0.12f + rec * 0.25f, -0.15f, true);
+        vmBoxSet(vmCpu[3], eye, F, R, U, lF, lR, lU - 0.010f, 0.028f, 0.024f, 0.024f,
+                 skinD, 0.18f, 0.28f, true);
+        // Griffstueck (schwarz)
+        vmBoxSet(vmCpu[5], eye, F, R, U, rF + 0.008f, rR, rU - 0.022f,
+                 0.022f, 0.015f, 0.044f, makeColor(28, 30, 36), -0.34f + rec * 0.22f, yw, true);
+        // Unteres Griffgehaeuse (anthrazit)
+        vmBoxSet(vmCpu[6], eye, F, R, U, rF + 0.055f, rR - 0.002f, rU + 0.024f,
+                 0.068f, 0.015f, 0.014f, makeColor(42, 46, 54), pt, yw, true);
+        // Oberer Schlitten (Gunmetal)
+        vmBoxSet(vmCpu[7], eye, F, R, U, rF + 0.064f - rec * 0.024f, rR - 0.002f, rU + 0.044f,
+                 0.072f, 0.016f, 0.015f, makeColor(74, 80, 92), pt, yw, true);
+        // Muendung / Lauf + Korn
+        vmBoxSet(vmCpu[8], eye, F, R, U, rF + 0.140f, rR - 0.002f, rU + 0.044f,
+                 0.016f, 0.009f, 0.010f, makeColor(24, 26, 30), pt, yw, true);
+        vmBoxSet(vmCpu[9], eye, F, R, U, rF + 0.126f - rec * 0.024f, rR - 0.002f, rU + 0.062f,
+                 0.006f, 0.004f, 0.006f, makeColor(224, 228, 234), pt, yw, true);
+        if (vmMuzzleT > 0.0f) { // Muendungsblitz: Kern + waagrechter Sternzacken (vmCpu 10/11)
+            float mf = vmMuzzleT / 0.07f;
+            if (mf > 1.0f) mf = 1.0f;
+            vmBoxSet(vmCpu[10], eye, F, R, U, rF + 0.178f, rR - 0.002f, rU + 0.044f,
+                     0.026f + 0.045f * mf, 0.018f + 0.032f * mf, 0.018f + 0.032f * mf,
+                     makeColor(255, 214, 110), pt, yw, true);
+            vmBoxSet(vmCpu[11], eye, F, R, U, rF + 0.195f, rR - 0.002f, rU + 0.044f,
+                     0.050f + 0.055f * mf, 0.005f, 0.026f + 0.036f * mf,
+                     makeColor(255, 242, 196), pt, yw, true);
+            if (vmCpu[10] >= 0 && vmCpu[10] < numCpuBoxes) cpuBoxes[vmCpu[10]].glow = 1;
+            if (vmCpu[11] >= 0 && vmCpu[11] < numCpuBoxes) cpuBoxes[vmCpu[11]].glow = 1;
+        }
     }
 }
 
@@ -6197,6 +5364,12 @@ static void makeCar(float cx, float cy, RGBA bodyCol) {
     // Mesh-Laenge (Y) auf die Strassenrichtung (X) gedreht: yaw 0.
     addMeshInst(mm, cx, cy, 0.0f, 0.0f, 0.88f, 0.88f, 0.88f, tr, tg, tb, 100.0f);
     addCollisionBox(cx, cy, 3.7f, 1.9f);
+    // R12: Scheinwerfer vorn (+X, Mesh-Front) und Rueckleuchten
+    // hinten als Leuchtboxen - am Tag dezent, abends sichtbar.
+    addGlowBox(cx + 1.80f, cy - 0.62f, 0.48f, 0.10f, 0.34f, 0.20f, makeColor(255, 214, 130));
+    addGlowBox(cx + 1.80f, cy + 0.62f, 0.48f, 0.10f, 0.34f, 0.20f, makeColor(255, 214, 130));
+    addGlowBox(cx - 1.80f, cy - 0.62f, 0.52f, 0.10f, 0.34f, 0.18f, makeColor(220, 60, 50));
+    addGlowBox(cx - 1.80f, cy + 0.62f, 0.52f, 0.10f, 0.34f, 0.18f, makeColor(220, 60, 50));
 }
 static void villageShelf(float cx, float cy, RGBA frameCol, const RGBA *goods, int nGoods) {
     addBoxPTex(cx, cy, 0, 7.0f, 0.7f, 0.9f, frameCol, 3, makeColor(94, 72, 46), -1, TEX_WOOD);
@@ -6207,19 +5380,336 @@ static void villageShelf(float cx, float cy, RGBA frameCol, const RGBA *goods, i
         addBox(gx, cy, 0.98f, 1.1f, 0.55f, 0.5f, goods[i % 4]);
     }
 }
+// Fenster an einer Horizontalwand (Front/Rueck): Zarge, warmes Glas
+// durch die Wandstaerke, Mittelsteg und Sims. fo=+1 Wandnormal zeigt +y.
+static void addShellWindowH(float cx, float wallY, float fo, float winW, float winH, float z0) {
+    RGBA trim = makeColor(92, 76, 58);
+    addBox(cx, wallY + fo * 0.20f, z0 - 0.08f, winW + 0.18f, 0.10f, winH + 0.16f, trim);
+    addGlowBox(cx, wallY, z0, winW, 0.52f, winH, makeColor(255, 196, 105));
+    addBox(cx, wallY - fo * 0.20f, z0, 0.08f, 0.10f, winH, trim);
+    addBox(cx, wallY + fo * 0.24f, z0 - 0.14f, winW + 0.30f, 0.14f, 0.09f,
+           makeColor(150, 146, 136));
+}
+// Fenster an einer Vertikalwand (Seite): gleiche Sprache, gedreht.
+static void addShellWindowV(float wallX, float cy, float side, float winW, float winH, float z0) {
+    RGBA trim = makeColor(92, 76, 58);
+    addBox(wallX + side * 0.20f, cy, z0 - 0.08f, 0.10f, winW + 0.18f, winH + 0.16f, trim);
+    addGlowBox(wallX, cy, z0, 0.52f, winW, winH, makeColor(255, 196, 105));
+    addBox(wallX + side * 0.24f, cy, z0 - 0.14f, 0.14f, winW + 0.30f, 0.09f,
+           makeColor(150, 146, 136));
+}
+// Betretbare Huelle am Ort (Kirche/Schule/Bahnhof/Privathaus): Waende
+// mit Tuerluecke + Sturz, Fenster mit Zargen, Sockelleisten innen,
+// Decke unter dem gestuften Dach, Leuchten, Stufen, Vordach und die
+// physische Tuer im System oben. Boden je Gebaeude nach Tabelle unten.
+static void buildEnterableShell(const VillageBuilding *b, float wallH, float gap,
+                                int lockedKind, RGBA roofA, RGBA roofB) {
+    float x = b->x, y = b->y, w = b->w, d = b->d;
+    bool isKirche = !strcmp(b->id, "kirche");
+    bool isSchule = !strcmp(b->id, "schule");
+    bool isBahnhof = !strcmp(b->id, "bahnhof");
+    RGBA wall = makeColor(b->wr, b->wg, b->wb);
+    RGBA wallB = makeColor(b->wr * 84 / 100, b->wg * 84 / 100, b->wb * 84 / 100);
+    float foB = b->tuerNord ? 1.0f : -1.0f;
+    float doorY = y + foB * d * 0.5f, otherY = y - foB * d * 0.5f;
+    RGBA flCol = isKirche ? makeColor(172, 164, 148)
+               : isSchule ? makeColor(196, 192, 178)
+               : makeColor(168, 146, 112);
+    RGBA flColB = makeColor(flCol.red * 78 / 100, flCol.green * 78 / 100, flCol.blue * 78 / 100);
+    int flPat = isKirche ? 4 : isSchule ? 1 : 3;
+    int flTex = isKirche ? TEX_STONE : isSchule ? TEX_FLOOR_TILE : TEX_WOOD;
+    addBoxPTex(x, y, -0.06f, w, d, 0.08f, flCol, flPat, flColB, flTex, -1); // Boden
+    const float wt = 0.35f;
+    float segW = (w - gap) * 0.5f;
+    addWallBoxPTex(x - gap * 0.5f - segW * 0.5f, doorY, segW, wt, wallH, wall, 7, wallB, TEX_PLASTER);
+    addWallBoxPTex(x + gap * 0.5f + segW * 0.5f, doorY, segW, wt, wallH, wall, 7, wallB, TEX_PLASTER);
+    addBox(x, doorY, 2.08f, gap + 0.24f, wt, wallH - 2.08f, wallB); // Sturz ueber der Tuer
+    addBox(x, doorY + foB * 0.20f, 2.02f, gap + 0.40f, 0.10f, 0.14f, makeColor(92, 76, 58));
+    addWallBoxPTex(x, otherY, w, wt, wallH, wall, 7, wallB, TEX_PLASTER);
+    addWallBoxPTex(x - w * 0.5f, y, wt, d, wallH, wall, 7, wallB, TEX_PLASTER);
+    addWallBoxPTex(x + w * 0.5f, y, wt, d, wallH, wall, 7, wallB, TEX_PLASTER);
+    // Fenster: Front zwei, Rueckseite eins/zwei, Seiten je nach Typ.
+    float winH = isKirche ? 1.9f : 1.15f, winZ = isKirche ? 1.15f : 1.05f;
+    float winW = isKirche ? 0.85f : 1.10f;
+    for (int wi = 0; wi < 2; wi++)
+        addShellWindowH(x + (wi == 0 ? -w * 0.28f : w * 0.28f), doorY, foB, winW, winH, winZ);
+    addShellWindowH(x - w * 0.22f, otherY, -foB, winW, winH, winZ);
+    if (!isBahnhof) addShellWindowH(x + w * 0.24f, otherY, -foB, winW, winH, winZ);
+    int sideWins = isKirche ? 2 : 1;
+    for (int s2 = 0; s2 < 2; s2++) {
+        float sx3 = s2 == 0 ? -1.0f : 1.0f;
+        for (int k2 = 0; k2 < sideWins; k2++) {
+            float wy3 = y + (sideWins == 1 ? 0.0f : (k2 == 0 ? -d * 0.24f : d * 0.24f));
+            addShellWindowV(x + sx3 * w * 0.5f, wy3, sx3, winW, winH, winZ);
+        }
+    }
+    if (isKirche) { // Fenster ueber der Eingangstuer im Giebel
+        addBox(x, doorY + foB * 0.20f, 2.85f, 1.05f, 0.10f, 1.35f, makeColor(92, 76, 58));
+        addGlowBox(x, doorY, 2.92f, 0.88f, 0.52f, 1.18f, makeColor(255, 196, 105));
+    }
+    // Sockelleisten innen (dunkles Holz entlang Rueck- und Seitenwaenden)
+    RGBA woodD = makeColor(96, 72, 46);
+    addBox(x, otherY - foB * (wt * 0.5f + 0.06f), 0.0f, w - 0.4f, 0.10f, 0.60f, woodD);
+    addBox(x - (w * 0.5f - wt * 0.5f - 0.06f), y, 0.0f, 0.10f, d - 0.4f, 0.60f, woodD);
+    addBox(x + (w * 0.5f - wt * 0.5f - 0.06f), y, 0.0f, 0.10f, d - 0.4f, 0.60f, woodD);
+    // Decke + Leuchten (Dachplatten liegen darueber)
+    addBox(x, y, wallH - 0.08f, w - 0.1f, d - 0.1f, 0.10f, makeColor(206, 198, 180));
+    if (isKirche) {
+        for (int li2 = 0; li2 < 3; li2++)
+            addGlowBox(x, y + foB * (d * 0.26f - (float)li2 * d * 0.26f), wallH - 0.30f,
+                       1.6f, 0.5f, 0.10f, makeColor(255, 214, 140));
+    } else {
+        addGlowBox(x - w * 0.25f, y, wallH - 0.28f, 1.7f, 0.55f, 0.10f, makeColor(255, 214, 140));
+        addGlowBox(x + w * 0.25f, y, wallH - 0.28f, 1.7f, 0.55f, 0.10f, makeColor(255, 214, 140));
+    }
+    // Gestuftes Satteldach mit First und Giebelstufen (wie Dorf-Laeden)
+    addBoxPTex(x, y, wallH, w + 0.5f, d * 0.82f, 0.32f, roofA, 7, roofB, TEX_ROOF, TEX_ROOF);
+    addBoxPTex(x, y, wallH + 0.32f, w + 0.3f, d * 0.58f, 0.30f, roofB, 7, roofA, TEX_ROOF, TEX_ROOF);
+    addBoxPTex(x, y, wallH + 0.62f, w + 0.1f, d * 0.34f, 0.28f, roofA, 7, roofB, TEX_ROOF, TEX_ROOF);
+    addBox(x, y, wallH + 0.90f, w + 0.1f, 0.28f, 0.10f, makeColor(96, 82, 70)); // Firstkappe
+    addBox(x, doorY + foB * 0.12f, wallH, w - 0.6f, 0.2f, 0.32f, wallB);
+    addBox(x, doorY + foB * 0.12f, wallH + 0.32f, w - 2.2f, 0.2f, 0.30f, wallB);
+    addBox(x, doorY + foB * 0.12f, wallH + 0.62f, w - 3.8f, 0.2f, 0.28f, wallB);
+    addBox(x, otherY - foB * 0.12f, wallH, w - 0.8f, 0.3f, 0.5f, wallB);
+    addBox(x, otherY - foB * 0.12f, wallH + 0.5f, w - 2.6f, 0.3f, 0.34f, wallB);
+    // Eingang: Stufen, Vordach mit Leuchtkante, Seitenpfosten, Tuer.
+    addBox(x, doorY + foB * 0.55f, -0.03f, gap + 0.4f, 0.95f, 0.10f, makeColor(150, 146, 136));
+    addBox(x, doorY + foB * 0.34f, 0.04f, gap + 0.2f, 0.55f, 0.08f, makeColor(168, 164, 152));
+    addBox(x, doorY + foB * 0.55f, 2.20f, gap + 0.8f, 1.0f, 0.08f, roofB);
+    addGlowBox(x, doorY + foB * 1.02f, 2.10f, gap + 0.8f, 0.08f, 0.18f, makeColor(255, 214, 140));
+    addBox(x - (gap * 0.5f + 0.32f), doorY + foB * 0.95f, 1.35f, 0.09f, 0.09f, 0.85f, makeColor(92, 76, 58));
+    addBox(x + (gap * 0.5f + 0.32f), doorY + foB * 0.95f, 1.35f, 0.09f, 0.09f, 0.85f, makeColor(92, 76, 58));
+    RGBA leafCol = isKirche ? makeColor(86, 62, 38)
+                 : isSchule ? makeColor(52, 72, 86)
+                 : makeColor(82, 62, 42);
+    if (lockedKind >= 0) // physisches Tuerblatt (lockedKind -1: kein Blatt)
+        registerDoor(b->id, x - gap * 0.5f, doorY, 1.0f, 0.0f, 0.0f, -foB,
+                     gap, 2.05f, lockedKind, leafCol, makeColor(255, 196, 105));
+}
+// Einrichtung im betretbaren Gebaeude am Ort: Kirche (Slot 5, Altar/
+// Baenke), Schule (6, Tafel/Pulte) und Bahnhof (7, Schalter/Baenke).
+// Huelle, Boden und Decke liefert buildEnterableShell.
+static void buildPublicInterior(const VillageBuilding *b, int slot) {
+    float ix = b->x, iy = b->y, iw = b->w, id2 = b->d;
+    float foB = b->tuerNord ? 1.0f : -1.0f;
+    float iotherY = iy - foB * id2 * 0.5f;
+    RGBA woodL = makeColor(178, 152, 108);
+    if (slot == 5) { // Kirche: Altar mit Kreuz, Bankreihen, Mittelgang
+        float ay = iotherY + foB * 1.15f;
+        addBox(ix, ay, 0.0f, 2.6f, 1.0f, 1.05f, makeColor(118, 90, 58));
+        addBox(ix, ay, 1.05f, 2.8f, 1.15f, 0.08f, makeColor(216, 178, 92));
+        addCollisionBox(ix, ay, 2.8f, 1.2f);
+        float cy2 = ay + foB * 0.85f;
+        addGlowBox(ix, cy2, 1.55f, 0.12f, 0.08f, 0.95f, makeColor(255, 214, 140));
+        addGlowBox(ix, cy2, 1.78f, 0.55f, 0.08f, 0.12f, makeColor(255, 214, 140));
+        addBox(ix, iy, 0.02f, 1.7f, id2 - 3.0f, 0.05f, makeColor(150, 92, 70)); // Mittelgang
+        for (int r2 = 0; r2 < 3; r2++) {
+            float by2 = iy + foB * (1.9f - (float)r2 * 1.8f);
+            for (int c2 = 0; c2 < 2; c2++) {
+                float bx2 = ix + (c2 == 0 ? -2.1f : 2.1f);
+                addMeshInst(MESH_BENCH, bx2, by2, 0.0f, b->tuerNord ? 3.14159265f : 0.0f,
+                            1.9f, 1.9f, 1.1f, 130, 105, 74, 30.0f);
+                addCollisionBox(bx2, by2, 2.0f, 0.6f);
+            }
+        }
+        addGlowBox(ix - 1.9f, ay + foB * 0.7f, 0.45f, 0.18f, 0.18f, 0.5f, makeColor(255, 196, 105));
+        addGlowBox(ix + 1.9f, ay + foB * 0.7f, 0.45f, 0.18f, 0.18f, 0.5f, makeColor(255, 196, 105));
+        // Bilder an den Seitenwaenden (innere Flaeche)
+        addBox(ix - iw * 0.5f + 0.24f, iy, 1.3f, 0.08f, 1.8f, 1.1f, makeColor(150, 92, 70));
+        addBox(ix + iw * 0.5f - 0.24f, iy, 1.3f, 0.08f, 1.8f, 1.1f, makeColor(61, 107, 122));
+    } else if (slot == 6) { // Schule: Tafel, Lehrer-Pult, Schueler-Pulte
+        float by3 = iotherY + foB * 1.0f;
+        addBox(ix, by3 - foB * 0.55f, 0.85f, 5.2f, 0.12f, 1.45f, makeColor(38, 62, 52));
+        addBox(ix, by3 - foB * 0.48f, 1.62f, 5.4f, 0.14f, 0.10f, woodL);
+        addBox(ix, by3, 0.0f, 1.8f, 0.8f, 0.78f, makeColor(118, 90, 58)); // Lehrer-Pult
+        addCollisionBox(ix, by3, 1.9f, 0.9f);
+        for (int r2 = 0; r2 < 2; r2++) {
+            float dy2 = iy + foB * (0.9f - (float)r2 * 1.9f);
+            for (int c2 = 0; c2 < 3; c2++) {
+                float dx2 = ix - 2.8f + (float)c2 * 2.8f;
+                addBox(dx2, dy2, 0.0f, 1.35f, 0.65f, 0.72f, woodL);
+                addBox(dx2, dy2 + foB * 0.55f, 0.0f, 1.2f, 0.3f, 0.45f, makeColor(150, 130, 95));
+                addCollisionBox(dx2, dy2, 1.5f, 0.9f);
+            }
+        }
+        addMeshInst(MESH_POT, ix - iw * 0.38f, iotherY + foB * 0.8f, 0.0f, 0.0f,
+                    2.0f, 2.0f, 1.6f, 150, 170, 130, 30.0f);
+        addBox(ix + iw * 0.30f, iotherY - foB * 0.24f, 0.9f, 1.6f, 0.1f, 1.1f, makeColor(214, 208, 186));
+    } else { // Bahnhof: Fahrkartenschalter, Baenke, Fahrplan, Uhr
+        addBox(ix - iw * 0.30f, iy, 0.0f, 0.95f, id2 - 2.4f, 1.05f, makeColor(58, 64, 78));
+        addGlowBox(ix - iw * 0.30f, iy, 1.25f, 0.7f, id2 - 2.6f, 0.5f, makeColor(190, 220, 235));
+        addCollisionBox(ix - iw * 0.30f, iy, 1.15f, id2 - 2.2f);
+        for (int r2 = 0; r2 < 2; r2++) {
+            float by3 = iy - 1.4f + (float)r2 * 2.8f;
+            addMeshInst(MESH_BENCH, ix + iw * 0.30f, by3, 0.0f, 1.5708f,
+                        1.9f, 1.9f, 1.1f, 140, 120, 92, 30.0f);
+            addCollisionBox(ix + iw * 0.30f, by3, 0.6f, 2.0f);
+        }
+        addBox(ix, iotherY - foB * 0.24f, 0.95f, 3.0f, 0.1f, 1.2f, makeColor(238, 238, 232));
+        addGlowBox(ix, iy + foB * (id2 * 0.5f - 0.28f), 2.15f, 0.7f, 0.1f, 0.7f, makeColor(255, 214, 140));
+        addMeshInst(MESH_POT, ix + iw * 0.38f, iotherY + foB * 0.8f, 0.0f, 0.0f,
+                    1.8f, 1.8f, 1.4f, 150, 170, 130, 30.0f);
+    }
+}
+// Privathaus-Einrichtung am Ort (Huelle aus buildEnterableShell):
+// Bett, Tisch, Sofa, Kuechenzeile, Duschecke, Teppich, Bilder.
+static void buildPrivHausInterior(const VillageBuilding *b) {
+    float ix = b->x, iy = b->y;
+    addMeshInst(MESH_BED, ix - 3.2f, iy - 2.3f, 0.0f, 0.0f, 1.35f, 1.08f, 0.85f, 140, 130, 150, 30.0f);
+    addCollisionBox(ix - 3.2f, iy - 2.3f, 2.2f, 1.6f);
+    addMeshInst(MESH_TABLE, ix + 0.3f, iy - 1.1f, 0.0f, 0.0f, 1.3f, 1.3f, 1.2f, 175, 160, 135, 30.0f);
+    addCollisionBox(ix + 0.3f, iy - 1.1f, 1.8f, 1.4f);
+    addBox(ix + 2.7f, iy - 2.7f, 0.0f, 2.4f, 0.9f, 0.55f, makeColor(96, 110, 140)); // Sofa
+    addBox(ix + 2.7f, iy - 3.15f, 0.0f, 2.4f, 0.3f, 0.9f, makeColor(84, 98, 126));
+    addCollisionBox(ix + 2.7f, iy - 2.8f, 2.5f, 1.3f);
+    addBoxTex(ix + 3.35f, iy + 0.7f, 0.0f, 0.8f, 3.0f, 1.0f, makeColor(178, 58, 46), -1, TEX_WOOD); // Kuechenzeile
+    addCollisionBox(ix + 3.35f, iy + 0.7f, 1.0f, 3.1f);
+    addBox(ix - 3.5f, iy + 0.7f, 0.0f, 1.5f, 1.5f, 0.06f, makeColor(150, 185, 190)); // Dusche
+    addGlowBox(ix - 3.5f, iy + 0.7f, 1.5f, 1.4f, 0.1f, 0.5f, makeColor(255, 214, 140));
+    addCollisionBox(ix - 3.5f, iy + 1.35f, 1.7f, 0.3f);
+    addBox(ix, iy - 0.5f, 0.02f, 3.2f, 2.0f, 0.05f, makeColor(150, 92, 70)); // Teppich
+    addMeshInst(MESH_POT, ix - 1.3f, iy + 2.1f, 0.0f, 0.0f, 2.0f, 2.0f, 1.6f, 150, 170, 130, 30.0f);
+    addMeshInst(MESH_LAMP_FLOOR, ix + 1.7f, iy - 2.1f, 0.0f, 0.0f, 1.1f, 1.1f, 1.05f, 200, 190, 160, 30.0f);
+    addBox(ix - 1.8f, iy - 2.76f, 1.15f, 1.6f, 0.08f, 1.0f, makeColor(150, 92, 70)); // Bilder Rueckwand
+    addBox(ix + 1.2f, iy - 2.76f, 1.15f, 1.6f, 0.08f, 1.0f, makeColor(61, 107, 122));
+}
+// Detail je Mesh-Haus (11 Boxen = 132 Dreiecke zusaetzlich zum
+// 240/222-Dreiecke-Mesh): Vordach mit Leuchtkante, Haustuerlampe,
+// Blumenbeet, Schrittplatten, Fallrohr und Schornsteinkappe. Alle
+// Teile klein (Sichtweite 20-34 m) und ohne neue Kollision.
+static void addHouseDetail(const VillageBuilding *b, int hm, float mw, float md) {
+    float sx = b->w / mw, sy = b->d / md;
+    float dir = b->tuerNord ? 1.0f : -1.0f;
+    float flip = b->tuerNord ? 1.0f : -1.0f;
+    float doorOffX = hm == MESH_HOUSE_A ? 0.85f : 2.2f;
+    float doorOffY = hm == MESH_HOUSE_A ? 2.60f : 2.05f;
+    float chimOffX = hm == MESH_HOUSE_A ? 2.2f : -2.4f;
+    float chimTopZ = (hm == MESH_HOUSE_A ? 4.81f : 4.51f) * 0.82f;
+    float dx2 = b->x + flip * doorOffX * sx;
+    float fy2 = b->y + dir * doorOffY * sy;
+    RGBA roofD = makeColor(120, 74, 58), stone = makeColor(150, 146, 136);
+    addBox(dx2, fy2 + dir * 0.42f, 2.08f, 1.5f, 0.78f, 0.09f, roofD); // Vordach
+    addGlowBox(dx2, fy2 + dir * 0.79f, 2.00f, 1.5f, 0.08f, 0.16f, makeColor(255, 196, 105));
+    addGlowBox(dx2 - flip * 0.95f, fy2 + dir * 0.16f, 1.95f, 0.22f, 0.14f, 0.30f,
+               makeColor(255, 214, 140)); // Haustuerlampe
+    float bedX = dx2 + flip * 1.35f; // Blumenbeet neben der Tuer
+    addBox(bedX, fy2 + dir * 0.42f, 0.0f, 1.7f, 0.5f, 0.22f, makeColor(94, 76, 52));
+    addBox(bedX, fy2 + dir * 0.42f, 0.22f, 1.55f, 0.38f, 0.18f, makeColor(74, 116, 62));
+    addGlowBox(bedX - 0.4f, fy2 + dir * 0.42f, 0.40f, 0.16f, 0.16f, 0.16f, makeColor(214, 84, 84));
+    addGlowBox(bedX + 0.4f, fy2 + dir * 0.42f, 0.40f, 0.16f, 0.16f, 0.16f, makeColor(240, 214, 110));
+    addBox(dx2, fy2 + dir * 1.05f, -0.02f, 1.15f, 0.7f, 0.07f, stone); // Schrittplatten
+    addBox(dx2, fy2 + dir * 1.85f, -0.02f, 1.15f, 0.7f, 0.07f, makeColor(168, 164, 152));
+    float pipeX = b->x - flip * (b->w * 0.5f - 0.18f); // Fallrohr Front-Ecke
+    addBox(pipeX, fy2 + dir * 0.12f, 0.0f, 0.12f, 0.12f, 2.5f, makeColor(70, 74, 78));
+    addBox(b->x + flip * chimOffX * sx, b->y, chimTopZ - 0.10f, 0.74f, 0.74f, 0.18f, stone);
+}
 static void buildVillageBuilding(const VillageBuilding *b) {
     RGBA wall = makeColor(b->wr, b->wg, b->wb);
     RGBA sign = makeColor(b->sr, b->sg, b->sb);
     RGBA wood = makeColor(118, 90, 58);
     float x = b->x, y = b->y, w = b->w, d = b->d;
-    // GTA-Portal: begehbare Laeden (Typ 0..3) sind aussen geschlossene
-    // Fassaden; ihr Innenraum lebt in der eigenen Dimension (Karte unten).
-    float intX = x, intY = y, offDX = 0.0f, offDY = 0.0f;
-    int portalBi = -1;
-    if (b->typ < 4) {
-        portalBi = (int)(b - kVillageBuildings);
-        intX = kPortalOffX[portalBi]; intY = 0.0f;
-        offDX = intX - x; offDY = intY - y;
+    // Begehbare Laeden (Typ 0..3) und oeffentliche Gebaeude (Typ 4):
+    // Huelle und Innenraum stehen am Ort hinter der physischen Tuer.
+    if (b->typ == 4 && (!strcmp(b->id, "haus1") || !strcmp(b->id, "kirche")
+                     || !strcmp(b->id, "schule") || !strcmp(b->id, "bahnhof"))) {
+        // Huelle am Ort mit physischer Tuer; Einrichtung innen am Ort
+        // (Privathaus haus1 gesperrt bis Stufe 1, sonst offen).
+        bool isKirche = !strcmp(b->id, "kirche");
+        float wallH = isKirche ? 4.2f : (!strcmp(b->id, "haus1") ? 2.8f : 3.2f);
+        RGBA roofA = isKirche ? makeColor(84, 90, 104) : makeColor(170, 98, 76);
+        RGBA roofB = isKirche ? makeColor(70, 76, 90) : makeColor(146, 82, 64);
+        // Tuerblatt: haus1 gesperrt bis Stufe 1 (lockedKind 1), sonst offen.
+        buildEnterableShell(b, wallH, isKirche ? 2.0f : 1.8f,
+                            !strcmp(b->id, "haus1") ? 1 : 0, roofA, roofB);
+        if (isKirche) { // Kirchturm mit Spitzhelm + Kreuz (NE-Ecke aussen)
+            buildPublicInterior(b, 5);
+            float tx2 = x + w * 0.5f + 0.95f, ty2 = y + d * 0.5f + 0.95f;
+            addBox(tx2, ty2, 0, 1.7f, 1.7f, 6.0f, makeColor(196, 188, 168));
+            addBox(tx2, ty2, 6.0f, 1.95f, 1.95f, 0.22f, makeColor(92, 88, 80));
+            addBox(tx2, ty2, 6.22f, 1.35f, 1.35f, 1.15f, makeColor(74, 82, 92));
+            addBox(tx2, ty2, 7.37f, 0.85f, 0.85f, 1.0f, makeColor(64, 70, 80));
+            addBox(tx2, ty2, 8.37f, 0.4f, 0.4f, 0.8f, makeColor(54, 58, 66));
+            addBox(tx2, ty2, 9.17f, 0.09f, 0.09f, 0.95f, makeColor(216, 178, 92));
+            addBox(tx2, ty2, 9.55f, 0.55f, 0.09f, 0.09f, makeColor(216, 178, 92));
+            addGlowBox(tx2, ty2 - 0.88f, 4.6f, 0.6f, 0.06f, 1.1f, makeColor(255, 196, 105));
+            addCollisionBox(tx2, ty2, 1.9f, 1.9f);
+            // R12: Strebepfeiler an den Laengsseiten + Saeulen vor der Tuer
+            // mit Vordach vor der Eingangstuer (Kirche tuerNord=1).
+            addBox(x - w * 0.5f - 0.28f, y - d * 0.18f, 0, 0.55f, 0.9f, 3.4f, makeColor(206, 198, 178));
+            addBox(x - w * 0.5f - 0.28f, y + d * 0.18f, 0, 0.55f, 0.9f, 3.4f, makeColor(206, 198, 178));
+            addBox(x + w * 0.5f + 0.28f, y - d * 0.18f, 0, 0.55f, 0.9f, 3.4f, makeColor(206, 198, 178));
+            addBox(x + w * 0.5f + 0.28f, y + d * 0.18f, 0, 0.55f, 0.9f, 3.4f, makeColor(206, 198, 178));
+            addCollisionBox(x - w * 0.5f - 0.28f, y - d * 0.18f, 0.6f, 0.95f);
+            addCollisionBox(x - w * 0.5f - 0.28f, y + d * 0.18f, 0.6f, 0.95f);
+            addCollisionBox(x + w * 0.5f + 0.28f, y - d * 0.18f, 0.6f, 0.95f);
+            addCollisionBox(x + w * 0.5f + 0.28f, y + d * 0.18f, 0.6f, 0.95f);
+            addBox(x - 1.05f, y + d * 0.5f + 0.85f, 0, 0.18f, 0.18f, 2.5f, makeColor(196, 188, 168));
+            addBox(x + 1.05f, y + d * 0.5f + 0.85f, 0, 0.18f, 0.18f, 2.5f, makeColor(196, 188, 168));
+            addBox(x, y + d * 0.5f + 0.85f, 2.5f, 2.5f, 1.05f, 0.16f, makeColor(84, 90, 104));
+        } else if (!strcmp(b->id, "schule")) { // Schulhof: Fahnenmast mit Bundesflagge
+            buildPublicInterior(b, 6);
+            float fx2 = x - w * 0.62f, fy2 = y + d * 0.72f;
+            addBox(fx2, fy2, 0, 0.10f, 0.10f, 4.6f, makeColor(150, 154, 158));
+            addBox(fx2 + 0.06f, fy2, 4.32f, 1.25f, 0.04f, 0.19f, makeColor(30, 30, 32));
+            addBox(fx2 + 0.06f, fy2, 4.13f, 1.25f, 0.04f, 0.19f, makeColor(200, 40, 36));
+            addBox(fx2 + 0.06f, fy2, 3.94f, 1.25f, 0.04f, 0.19f, makeColor(230, 190, 60));
+            addCollisionBox(fx2, fy2, 0.3f, 0.3f);
+            // R12: Schulschild an der Front (tuerNord=0, Front -y) und
+            // Schulhof-Zaun mit Luecke am Schulweg (x wie Gebaeude).
+            addBox(x, y - d * 0.5f - 0.07f, 2.05f, 3.2f, 0.12f, 0.7f, makeColor(238, 240, 236));
+            addSignTextRun(x, y - d * 0.5f - 0.16f, 2.38f, 0.05f, "SCHULE",
+                           makeColor(178, 34, 34), 0);
+            for (int fi = 0; fi < 6; fi++) {
+                float fxx = x - 5.0f + (float)fi * 2.0f;
+                if (fxx > x - 1.2f && fxx < x + 1.2f) continue; // Weg-Luecke
+                addBox(fxx, y - 6.0f, 0, 0.12f, 0.12f, 1.05f, makeColor(92, 96, 100));
+            }
+            addBox(x - 3.4f, y - 6.0f, 0.85f, 3.4f, 0.06f, 0.10f, makeColor(120, 124, 128));
+            addBox(x + 3.4f, y - 6.0f, 0.85f, 3.4f, 0.06f, 0.10f, makeColor(120, 124, 128));
+        } else if (!strcmp(b->id, "bahnhof")) { // Stationsschild an der Nordfront
+            buildPublicInterior(b, 7);
+            addBox(x, y + d * 0.5f + 0.07f, 1.85f, 3.8f, 0.12f, 0.75f, makeColor(238, 240, 236));
+            addSignTextRun(x, y + d * 0.5f + 0.16f, 2.2f, 0.05f, "BAHNHOF HESEPE",
+                           makeColor(23, 58, 107), 1);
+            addBox(x - 1.7f, y + d * 0.5f + 0.07f, 0, 0.12f, 0.12f, 1.9f, makeColor(92, 96, 100));
+            addBox(x + 1.7f, y + d * 0.5f + 0.07f, 0, 0.12f, 0.12f, 1.9f, makeColor(92, 96, 100));
+            // R12: Bahnsteigdach auf vier Saeulen vor der Nordfront
+            // (Front +y) plus Fahrplantafel an der Wand.
+            addBox(x - 4.2f, y + d * 0.5f + 1.7f, 0, 0.14f, 0.14f, 2.6f, makeColor(92, 96, 100));
+            addBox(x - 1.4f, y + d * 0.5f + 1.7f, 0, 0.14f, 0.14f, 2.6f, makeColor(92, 96, 100));
+            addBox(x + 1.4f, y + d * 0.5f + 1.7f, 0, 0.14f, 0.14f, 2.6f, makeColor(92, 96, 100));
+            addBox(x + 4.2f, y + d * 0.5f + 1.7f, 0, 0.14f, 0.14f, 2.6f, makeColor(92, 96, 100));
+            addBox(x, y + d * 0.5f + 1.7f, 2.6f, 10.2f, 3.6f, 0.14f, makeColor(70, 76, 88));
+            addBox(x + 3.4f, y + d * 0.5f + 0.07f, 1.15f, 1.1f, 0.10f, 1.4f, makeColor(238, 240, 236));
+            addBox(x + 3.4f, y + d * 0.5f + 0.13f, 1.55f, 0.9f, 0.04f, 0.10f, makeColor(23, 58, 107));
+            addBox(x + 3.4f, y + d * 0.5f + 0.13f, 1.25f, 0.9f, 0.04f, 0.10f, makeColor(23, 58, 107));
+        } else { // haus1: Privathaus-Einrichtung am Ort
+            buildPrivHausInterior(b);
+        }
+        return;
+    }
+    if (b->typ == 7) { // OSM-Aussenhaus um Hesepe (echte Masse/Lage aus
+        // village_data.h): nur 2 direkte CPU-Boxen (Wand + Dach) mit
+        // Grundriss-Drehung yaw, keine librw-Atomics/Details. Sichtbar
+        // erst in der Fog-/Cull-Reichweite (<=142 m), Kollision als
+        // AABB um das gedrehte Rechteck. PS2-tauglich bei 1000+ Haeusern.
+        float cy7 = cosf(b->yaw), sy7 = sinf(b->yaw);
+        float ax0[3] = {cy7, sy7, 0.0f}, ax1[3] = {-sy7, cy7, 0.0f}, ax2[3] = {0.0f, 0.0f, 1.0f};
+        float wallH = b->hoehe > 0.5f ? b->hoehe : 3.0f;
+        float cenW[3] = {x, y, wallH * 0.5f - 0.10f};
+        int wi7 = appendCpuBox(cenW, ax0, ax1, ax2, w * 0.5f, d * 0.5f,
+                               wallH * 0.5f + 0.10f, 0.0f, wall);
+        if (wi7 >= 0) {
+            cpuBoxes[wi7].pattern = 7;
+            cpuBoxes[wi7].colB = makeColor(b->wr * 82 / 100, b->wg * 82 / 100, b->wb * 82 / 100);
+        }
+        float cenR[3] = {x, y, wallH + 0.35f};
+        appendCpuBox(cenR, ax0, ax1, ax2, w * 0.5f + 0.18f, d * 0.5f + 0.18f,
+                     0.45f, 0.0f, sign);
+        float ex7 = fabsf(cy7) * w * 0.5f + fabsf(sy7) * d * 0.5f;
+        float ey7 = fabsf(sy7) * w * 0.5f + fabsf(cy7) * d * 0.5f;
+        addCollisionBox(x, y, ex7 * 2.0f, ey7 * 2.0f);
+        return;
     }
     if (b->typ == 4) { // Wohnhaus-Kulisse: echtes 3D-Haus (A/B im Wechsel)
         static int houseIdx = 0;
@@ -6230,73 +5720,12 @@ static void buildVillageBuilding(const VillageBuilding *b) {
         int tr = 64 + (b->wr >> 1), tg = 64 + (b->wg >> 1), tb = 64 + (b->wb >> 1);
         addMeshInst(hm, x, y, 0.0f, hyaw, w / mw, d / md, 0.82f, tr, tg, tb, 100.0f);
         addCollisionBox(x, y, w, d);
-        if (!strcmp(b->id, "kirche")) { // Kirchturm mit Spitzhelm + Kreuz (Ostecke)
-            float tx2 = x + w * 0.34f, ty2 = y + d * 0.18f;
-            addBox(tx2, ty2, 0, 1.7f, 1.7f, 6.0f, makeColor(196, 188, 168));
-            addBox(tx2, ty2, 6.0f, 1.95f, 1.95f, 0.22f, makeColor(92, 88, 80));
-            addBox(tx2, ty2, 6.22f, 1.35f, 1.35f, 1.15f, makeColor(74, 82, 92));
-            addBox(tx2, ty2, 7.37f, 0.85f, 0.85f, 1.0f, makeColor(64, 70, 80));
-            addBox(tx2, ty2, 8.37f, 0.4f, 0.4f, 0.8f, makeColor(54, 58, 66));
-            addBox(tx2, ty2, 9.17f, 0.09f, 0.09f, 0.95f, makeColor(216, 178, 92));
-            addBox(tx2, ty2, 9.55f, 0.55f, 0.09f, 0.09f, makeColor(216, 178, 92));
-            addGlowBox(tx2, ty2 - 0.88f, 4.6f, 0.6f, 0.06f, 1.1f, makeColor(255, 196, 105));
-            addCollisionBox(tx2, ty2, 1.9f, 1.9f);
-        } else if (!strcmp(b->id, "schule")) { // Schulhof: Fahnenmast mit Bundesflagge
-            float fx2 = x - w * 0.62f, fy2 = y + d * 0.72f;
-            addBox(fx2, fy2, 0, 0.10f, 0.10f, 4.6f, makeColor(150, 154, 158));
-            addBox(fx2 + 0.06f, fy2, 4.32f, 1.25f, 0.04f, 0.19f, makeColor(30, 30, 32));
-            addBox(fx2 + 0.06f, fy2, 4.13f, 1.25f, 0.04f, 0.19f, makeColor(200, 40, 36));
-            addBox(fx2 + 0.06f, fy2, 3.94f, 1.25f, 0.04f, 0.19f, makeColor(230, 190, 60));
-            addCollisionBox(fx2, fy2, 0.3f, 0.3f);
-        } else if (!strcmp(b->id, "bahnhof")) { // Stationsschild an der Nordfront
-            addBox(x, y + d * 0.5f + 0.07f, 1.85f, 3.8f, 0.12f, 0.75f, makeColor(238, 240, 236));
-            addSignTextRun(x, y + d * 0.5f + 0.16f, 2.2f, 0.05f, "BAHNHOF HESEPE",
-                           makeColor(23, 58, 107), 1);
-            addBox(x - 1.7f, y + d * 0.5f + 0.07f, 0, 0.12f, 0.12f, 1.9f, makeColor(92, 96, 100));
-            addBox(x + 1.7f, y + d * 0.5f + 0.07f, 0, 0.12f, 0.12f, 1.9f, makeColor(92, 96, 100));
-        }
+        addHouseDetail(b, hm, mw, md);
         if (strcmp(b->id, "kirche") && strcmp(b->id, "schule")
             && strcmp(b->id, "bahnhof")) { // warme Fenster zur Strasse (GTA-Abendlook)
             float fy3 = y + (b->tuerNord ? d * 0.5f + 0.07f : -d * 0.5f - 0.07f);
             addGlowBox(x - w * 0.28f, fy3, 0.75f, 0.95f, 0.08f, 1.05f, makeColor(255, 196, 105));
             addGlowBox(x + w * 0.28f, fy3, 0.75f, 0.95f, 0.08f, 1.05f, makeColor(255, 196, 105));
-        }
-        if (!strcmp(b->id, "haus1")) { // Privathaus: GTA-Portal in die eigene Dimension
-            float mx3 = x, my3 = y + d * 0.5f + 1.05f; // Haustuer zeigt nach Norden
-            addGlowBox(mx3, my3, 0.01f, 1.7f, 1.7f, 0.06f, makeColor(255, 105, 180));
-            addGlowBox(mx3, my3, 0.07f, 0.55f, 0.55f, 1.05f, makeColor(255, 105, 180));
-            addGlowBox(mx3, my3, 0.0f, 0.4f, 0.4f, 2.3f, makeColor(255, 160, 210));
-            portalMarkerCpu[4] = lastCpuBoxIdx;
-            float ix = kPortalOffX[4], iy = 0.0f, iw = 10.0f, id2 = 8.0f, ih2 = 2.6f;
-            RGBA iwall = makeColor(222, 210, 192), iwallB = makeColor(196, 182, 160);
-            addBoxPTex(ix, iy, -0.06f, iw, id2, 0.08f, makeColor(168, 150, 118), 3,
-                       makeColor(134, 122, 102), TEX_WOOD, -1); // Holzboden
-            addBox(ix, iy, -0.30f, 46.0f, 46.0f, 0.10f, makeColor(38, 40, 44)); // Dimensions-Boden
-            addWallBoxPTex(ix - 2.95f, iy + 4.0f, 4.1f, 0.35f, ih2, iwall, 7, iwallB, TEX_PLASTER);
-            addWallBoxPTex(ix + 2.95f, iy + 4.0f, 4.1f, 0.35f, ih2, iwall, 7, iwallB, TEX_PLASTER);
-            addWallBoxPTex(ix, iy - 4.0f, iw, 0.35f, ih2, iwall, 7, iwallB, TEX_PLASTER);
-            addWallBoxPTex(ix - 5.0f, iy, 0.35f, id2, ih2, iwall, 7, iwallB, TEX_PLASTER);
-            addWallBoxPTex(ix + 5.0f, iy, 0.35f, id2, ih2, iwall, 7, iwallB, TEX_PLASTER);
-            addBox(ix, iy, ih2, iw + 0.2f, id2 + 0.2f, 0.15f, makeColor(200, 192, 172)); // Decke
-            addGlowBox(ix, iy, ih2 - 0.22f, 1.8f, 0.6f, 0.10f, makeColor(255, 214, 140)); // Deckenlicht
-            addGlowBox(ix, iy + 3.15f, 0.01f, 1.6f, 1.2f, 0.06f, makeColor(255, 105, 180)); // Ausgang
-            addGlowBox(ix, iy + 3.15f, 0.0f, 0.45f, 0.45f, 2.2f, makeColor(255, 160, 210));
-            // Einrichtung: Bett, Tisch, Sofa, Kuechenzeile, Duschecke, Teppich
-            addMeshInst(MESH_BED, ix - 3.4f, iy - 2.6f, 0.0f, 0.0f, 1.35f, 1.08f, 0.85f, 140, 130, 150, 30.0f);
-            addCollisionBox(ix - 3.4f, iy - 2.6f, 2.2f, 1.6f);
-            addMeshInst(MESH_TABLE, ix + 0.4f, iy - 1.2f, 0.0f, 0.0f, 1.3f, 1.3f, 1.2f, 175, 160, 135, 30.0f);
-            addCollisionBox(ix + 0.4f, iy - 1.2f, 1.8f, 1.4f);
-            addBox(ix + 2.8f, iy - 2.8f, 0.0f, 2.4f, 0.9f, 0.55f, makeColor(96, 110, 140)); // Sofa
-            addBox(ix + 2.8f, iy - 3.3f, 0.0f, 2.4f, 0.3f, 0.9f, makeColor(84, 98, 126));
-            addCollisionBox(ix + 2.8f, iy - 2.9f, 2.5f, 1.3f);
-            addBoxTex(ix + 3.6f, iy + 0.8f, 0.0f, 0.8f, 3.2f, 1.0f, makeColor(178, 58, 46), -1, TEX_WOOD); // Kuechenzeile
-            addCollisionBox(ix + 3.6f, iy + 0.8f, 1.0f, 3.3f);
-            addBox(ix - 3.8f, iy + 0.6f, 0.0f, 1.6f, 1.6f, 0.06f, makeColor(150, 185, 190)); // Dusche
-            addGlowBox(ix - 3.8f, iy + 0.6f, 1.5f, 1.6f, 0.1f, 0.5f, makeColor(255, 214, 140));
-            addCollisionBox(ix - 3.8f, iy + 1.3f, 1.7f, 0.3f);
-            addBox(ix, iy - 0.6f, 0.02f, 3.4f, 2.2f, 0.05f, makeColor(150, 92, 70)); // Teppich
-            addMeshInst(MESH_POT, ix - 1.4f, iy + 2.2f, 0.0f, 0.0f, 2.0f, 2.0f, 1.6f, 150, 170, 130, 30.0f);
-            addMeshInst(MESH_LAMP_FLOOR, ix + 1.8f, iy - 2.2f, 0.0f, 0.0f, 1.1f, 1.1f, 1.05f, 200, 190, 160, 30.0f);
         }
         return;
     }
@@ -6329,32 +5758,31 @@ static void buildVillageBuilding(const VillageBuilding *b) {
     static const RGBA kFloorColsB[4] = {{120, 124, 118}, {134, 122, 102},
                                         {150, 148, 130}, {136, 132, 120}};
     static const int kFloorTex[4] = {TEX_FLOOR_TILE, TEX_WOOD, TEX_STONE, TEX_STONE};
-    addBoxPTex(intX, intY, -0.06f, w, d, 0.08f, kFloorCols[b->typ], kFloorPat[b->typ], kFloorColsB[b->typ], kFloorTex[b->typ], -1); // Boden: CC0-Bild (in der Dimension)
-    const float wh = 1.5f, wt = 0.35f, gap = 1.8f;
+    addBoxPTex(x, y, -0.06f, w, d, 0.08f, kFloorCols[b->typ], kFloorPat[b->typ], kFloorColsB[b->typ], kFloorTex[b->typ], -1); // Boden am Ort: CC0-Bild
+    const float wh = 3.0f, wt = 0.35f, gap = 1.8f; // Wandhoehe (innen Decke bei 3,0 m)
     float doorY = b->tuerNord ? y + d * 0.5f : y - d * 0.5f;
     float otherY = b->tuerNord ? y - d * 0.5f : y + d * 0.5f;
     RGBA wallB = makeColor(b->wr * 82 / 100, b->wg * 82 / 100, b->wb * 82 / 100);
-    addWallBoxPTex(x, doorY, w, wt, wh, wall, 7, wallB, TEX_BRICK); // geschlossene GTA-Fassade (Einlass nur per Portalmarker)
+    {   // Frontwand mit Tuerluecke (1,8 m) + Sturz; Blatt haengt im System.
+        float segW = (w - gap) * 0.5f;
+        addWallBoxPTex(x - gap * 0.5f - segW * 0.5f, doorY, segW, wt, wh, wall, 7, wallB, TEX_BRICK);
+        addWallBoxPTex(x + gap * 0.5f + segW * 0.5f, doorY, segW, wt, wh, wall, 7, wallB, TEX_BRICK);
+        addBox(x, doorY, 2.08f, gap + 0.24f, wt, wh - 2.08f, wallB);
+    }
     addWallBoxPTex(x, otherY, w, wt, wh, wall, 7, wallB, TEX_BRICK);
     addWallBoxPTex(x - w * 0.5f, y, wt, d, wh, wall, 7, wallB, TEX_BRICK);
     addWallBoxPTex(x + w * 0.5f, y, wt, d, wh, wall, 7, wallB, TEX_BRICK);
     addBox(x, doorY, wh, gap + 0.2f, wt, 0.35f, sign); // Sturz in Funktionsfarbe
     float outOff = b->tuerNord ? 0.16f : -0.16f;
-    addBoxPTex(x, doorY + outOff, wh + 0.35f, w * 0.55f, 0.1f, 0.4f, sign, 6,
+    addBoxPTex(x, doorY + outOff, 2.42f, w * 0.55f, 0.1f, 0.4f, sign, 6,
             makeColor(b->sr * 80 / 100, b->sg * 80 / 100, b->sb * 80 / 100), -1, -1); // Schildband: Farbe (Atlas-Quad folgt)
-    addBox(x, doorY + outOff, wh + 0.28f, w * 0.55f + 0.2f, 0.14f, 0.07f, makeColor(216, 178, 92)); // Goldleiste
-    {   // Tuerblatt mit Glas + Griff, Sockelbaender, Portal-Saeule davor.
+    addBox(x, doorY + outOff, 2.35f, w * 0.55f + 0.2f, 0.14f, 0.07f, makeColor(216, 178, 92)); // Goldleiste
+    {   // Physische Tuer (Blatt/Glas/Griff) + Sockelbaender an der Front.
         float foB2 = b->tuerNord ? 1.0f : -1.0f;
-        addBox(x, doorY + foB2 * 0.20f, 0.0f, 1.7f, 0.09f, 1.85f, makeColor(58, 48, 38));
-        addGlowBox(x, doorY + foB2 * 0.26f, 1.12f, 0.9f, 0.07f, 0.55f, makeColor(255, 196, 105));
-        addBox(x + 0.62f, doorY + foB2 * 0.28f, 0.95f, 0.10f, 0.10f, 0.10f, makeColor(216, 178, 92));
         addBox(x - w * 0.27f, doorY + foB2 * 0.20f, 0.0f, w * 0.44f, 0.08f, 0.30f, makeColor(88, 82, 74));
         addBox(x + w * 0.27f, doorY + foB2 * 0.20f, 0.0f, w * 0.44f, 0.08f, 0.30f, makeColor(88, 82, 74));
-        float pmx = x, pmy = doorY + foB2 * 1.05f;
-        addGlowBox(pmx, pmy, 0.01f, 1.7f, 1.7f, 0.06f, makeColor(255, 105, 180)); // Portalring
-        addGlowBox(pmx, pmy, 0.07f, 0.55f, 0.55f, 1.05f, makeColor(255, 105, 180));
-        addGlowBox(pmx, pmy, 0.0f, 0.4f, 0.4f, 2.3f, makeColor(255, 160, 210)); // Saeule (pulsiert)
-        if (portalBi >= 0) portalMarkerCpu[portalBi] = lastCpuBoxIdx;
+        registerDoor(b->id, x - gap * 0.5f, doorY, 1.0f, 0.0f, 0.0f, -foB2,
+                     gap, 2.05f, 0, makeColor(58, 48, 38), makeColor(255, 196, 105));
     }
     // Gestuftes Satteldach auf den Waenden (drei Platten + First) mit
     // Giebelstufen vorn und Wandabschluss hinten; Dachbild wie Haeuser.
@@ -6391,20 +5819,22 @@ static void buildVillageBuilding(const VillageBuilding *b) {
         addBox(x - 0.97f, doorY + foB * 0.2f, 0, 0.12f, 0.1f, 1.8f, winTrim);
         addBox(x + 0.97f, doorY + foB * 0.2f, 0, 0.12f, 0.1f, 1.8f, winTrim);
         addBox(x, doorY + foB * 0.2f, 1.78f, 2.06f, 0.1f, 0.12f, winTrim);
-        addBox(x, doorY + foB * 0.55f, 1.66f, 2.6f, 0.85f, 0.08f,
+        addBox(x, doorY + foB * 0.55f, 2.20f, 2.6f, 0.85f, 0.08f,
                makeColor(sign.red * 70 / 100, sign.green * 70 / 100, sign.blue * 70 / 100));
-        addGlowBox(x, doorY + foB * 0.94f, 1.52f, 2.6f, 0.08f, 0.2f, sign);
-        addBox(x - 1.15f, doorY + foB * 0.45f, 1.56f, 0.08f, 0.6f, 0.08f, winTrim);
-        addBox(x + 1.15f, doorY + foB * 0.45f, 1.56f, 0.08f, 0.6f, 0.08f, winTrim);
+        addGlowBox(x, doorY + foB * 0.94f, 2.12f, 2.6f, 0.08f, 0.2f, sign);
+        addBox(x - 1.15f, doorY + foB * 0.45f, 2.10f, 0.08f, 0.6f, 0.08f, winTrim);
+        addBox(x + 1.15f, doorY + foB * 0.45f, 2.10f, 0.08f, 0.6f, 0.08f, winTrim);
         addBox(x, doorY + foB * 0.55f, -0.03f, 2.0f, 0.75f, 0.1f, makeColor(150, 146, 136));
         addBox(x, doorY + foB * 0.32f, 0.07f, 1.8f, 0.4f, 0.1f, makeColor(168, 164, 152));
     }
     // Lesbares Atlas-Schild buendig vor dem Schildband (Quad unten).
     {
         float sy = doorY + outOff + (b->tuerNord ? 0.12f : -0.12f);
-        float sz = b->typ == 0 ? 1.91f : 2.05f;
-        float sw = b->typ == 0 ? 4.8f : 4.2f;
-        float sh = b->typ == 0 ? 1.0f : 0.85f;
+        float sz = 2.62f; // Schildband hoehe (Fassade 3,0 m)
+        // Firmenlogos gross und lesbar: Kreissparkasse Bersenbrueck
+        // (zweizeilig), Thomas Philipps rot, Lex-Tankstelle gelb.
+        float sw = b->typ == 0 ? 6.4f : b->typ == 1 ? 6.6f : b->typ == 3 ? 6.0f : 4.2f;
+        float sh = b->typ == 0 ? 1.25f : b->typ == 1 ? 1.1f : b->typ == 3 ? 1.2f : 0.85f;
         int slot = b->typ == 0 ? SIGN_SPARKASSE
                  : b->typ == 1 ? SIGN_BAUMARKT
                  : b->typ == 2 ? SIGN_MARKT : SIGN_TANKSTELLE;
@@ -6420,30 +5850,21 @@ static void buildVillageBuilding(const VillageBuilding *b) {
         addBoxTex(plaqX, plaqY, 0.12f, 4.4f, 0.07f, 1.26f,
                   makeColor(255, 255, 255), -1, TEX_WAND);
     }
-    {   // Innenraum in der eigenen Dimension: nur dieses Gebaeude existiert
-        // dort (Putzwaende mit Tuergapfen am Ausgangsmarker, Decke, Licht).
-        const float ih = 3.0f, ith = 0.35f, igap = 1.8f;
-        float idoorY = intY + (b->tuerNord ? d * 0.5f : -d * 0.5f);
-        float iotherY = intY + (b->tuerNord ? -d * 0.5f : d * 0.5f);
-        float iseg = (w - igap) * 0.5f;
-        RGBA iwallB2 = makeColor(b->wr * 88 / 100, b->wg * 88 / 100, b->wb * 88 / 100);
-        addWallBoxPTex(intX - igap * 0.5f - iseg * 0.5f, idoorY, iseg, ith, ih, wall, 7, iwallB2, TEX_PLASTER);
-        addWallBoxPTex(intX + igap * 0.5f + iseg * 0.5f, idoorY, iseg, ith, ih, wall, 7, iwallB2, TEX_PLASTER);
-        addWallBoxPTex(intX, iotherY, w, ith, ih, wall, 7, iwallB2, TEX_PLASTER);
-        addWallBoxPTex(intX - w * 0.5f, intY, ith, d, ih, wall, 7, iwallB2, TEX_PLASTER);
-        addWallBoxPTex(intX + w * 0.5f, intY, ith, d, ih, wall, 7, iwallB2, TEX_PLASTER);
-        addBox(intX, intY, -0.30f, 46.0f, 46.0f, 0.10f, makeColor(38, 40, 44)); // Dimensions-Boden
-        addBox(intX, intY, ih, w + 0.2f, d + 0.2f, 0.15f, makeColor(198, 190, 172)); // Decke
-        addGlowBox(intX - w * 0.25f, intY, ih - 0.20f, 1.7f, 0.55f, 0.10f, makeColor(255, 214, 140));
-        addGlowBox(intX + w * 0.25f, intY, ih - 0.20f, 1.7f, 0.55f, 0.10f, makeColor(255, 214, 140));
-        float emy = idoorY + (b->tuerNord ? -0.85f : 0.85f); // Ausgangsmarker innen
-        addGlowBox(intX, emy, 0.01f, 1.6f, 1.1f, 0.06f, makeColor(255, 105, 180));
-        addGlowBox(intX, emy, 0.0f, 0.45f, 0.45f, 2.2f, makeColor(255, 160, 210));
-        float picOff = b->tuerNord ? 0.22f : -0.22f; // Bilder an der Rueckwand
-        addBox(intX - w * 0.30f, iotherY + picOff, 1.2f, 1.8f, 0.08f, 1.1f, makeColor(150, 92, 70));
-        addBox(intX + w * 0.30f, iotherY + picOff, 1.2f, 1.8f, 0.08f, 1.1f, makeColor(61, 107, 122));
+    {   // Innenraum am Ort: Decke unter dem Dach, Leuchten, Bilder an
+        // der Rueckwand, Sockelleisten. Waende/Fussboden stehen oben.
+        float iotherY2 = y + (b->tuerNord ? -d * 0.5f : d * 0.5f);
+        addBox(x, y, wh - 0.08f, w - 0.1f, d - 0.1f, 0.10f, makeColor(202, 194, 176)); // Decke
+        addGlowBox(x - w * 0.25f, y, wh - 0.26f, 1.7f, 0.55f, 0.10f, makeColor(255, 214, 140));
+        addGlowBox(x + w * 0.25f, y, wh - 0.26f, 1.7f, 0.55f, 0.10f, makeColor(255, 214, 140));
+        float picOff = b->tuerNord ? 0.22f : -0.22f;
+        addBox(x - w * 0.30f, iotherY2 + picOff, 1.2f, 1.8f, 0.08f, 1.1f, makeColor(150, 92, 70));
+        addBox(x + w * 0.30f, iotherY2 + picOff, 1.2f, 1.8f, 0.08f, 1.1f, makeColor(61, 107, 122));
+        RGBA woodD2 = makeColor(96, 72, 46);
+        addBox(x, iotherY2 + picOff, 0.0f, w - 0.4f, 0.10f, 0.60f, woodD2);
+        addBox(x - (w * 0.5f - 0.24f), y, 0.0f, 0.10f, d - 0.4f, 0.60f, woodD2);
+        addBox(x + (w * 0.5f - 0.24f), y, 0.0f, 0.10f, d - 0.4f, 0.60f, woodD2);
     }
-    gBuildOffX = offDX; gBuildOffY = offDY; // Einrichtung unten steht in der Dimension
+    gBuildOffX = 0.0f; gBuildOffY = 0.0f; // Einrichtung am Ort (absolute Gebaeude-Koordinaten)
     if (b->typ == 0) { // Bank: kurze Theke mit Durchgang in der Mitte
         addBoxTex(-22.0f, -41.6f, 0, 4.6f, 1.0f, 1.0f, makeColor(58, 64, 78), -1, TEX_WOOD);
         addBoxTex(-16.0f, -41.6f, 0, 4.6f, 1.0f, 1.0f, makeColor(58, 64, 78), -1, TEX_WOOD);
@@ -6507,10 +5928,278 @@ static void buildVillageBuilding(const VillageBuilding *b) {
         addBox(14.8f, -29.2f, 2.6f, 1.6f, 0.14f, 0.9f, sign); // Preisschild-Tafel (Atlas-Quads beidseitig)
         addSignQuad(SIGN_TANKSTELLE, 14.8f, -29.30f, 3.05f, 1.6f, 0.85f, -1.5708f);
         addSignQuad(SIGN_TANKSTELLE, 14.8f, -29.10f, 3.05f, 1.6f, 0.85f, 1.5708f);
-        makeCar(20.0f, -29.0f, makeColor(105, 115, 135)); // zwischen den Zapfsaeulen
-        addCollisionBox(20.0f, -29.0f, 2.1f, 1.2f);
+        // R10: Wagen laengs am Ostende des Vorplatzes (frueher zwischen
+        // den Saeulen: Kollisionsbox lag ueber der physischen Tuerlinie
+        // und versperrte den einzigen Zugang zur Ladentuer).
+        addMeshInst(MESH_CAR_SEDAN, 23.9f, -29.0f, 0.0f, 1.5708f, 0.88f, 0.88f, 0.88f,
+                    116, 121, 131, 100.0f);
+        addCollisionBox(23.9f, -29.0f, 1.9f, 3.7f);
     }
     gBuildOffX = 0.0f; gBuildOffY = 0.0f;
+}
+// ---- PORT-DRESSING (Muse, 2026-12-15): fehlende Module der
+// Repo-Linie auf der aktiven VPS-Linie nachruesten: B68-
+// Leitplanken/Pfosten/Tafeln (guardrails), 6 Glasdach-
+// Bushaltestellen (bus), sichtbare Heim-Bulli-Anbauteile
+// (bulli, dynamisch, je Frame nach bulliSyncMesh) und Heim-
+// Ausbauten 3D + Hof-Details (heim/hero, einmalig statisch;
+// heim-Maske fest 15 = alles an; hero-Tabelle ohne A4-A9 und
+// Dach-Anbauten, Pavillon/Garten/Braun/Holz an aktive Lage
+// angepasst). Alle Boxen ueber appendCpuBox (Pool-Wache und
+// sec/rad macht die aktive Linie), 0 wallCols.
+static void portAxesYaw(float yaw, float ax0[3], float ax1[3], float ax2[3]) {
+    float cs = cosf(yaw);
+    float sn = sinf(yaw);
+    ax0[0] = cs; ax0[1] = sn; ax0[2] = 0.0f;
+    ax1[0] = -sn; ax1[1] = cs; ax1[2] = 0.0f;
+    ax2[0] = 0.0f; ax2[1] = 0.0f; ax2[2] = 1.0f;
+}
+struct PortGuardAdapter : public GtaGfxGuardHost {
+    virtual int addBox(float cx, float cy, float cz, float yaw,
+                       float hx, float hy, float hz,
+                       int texId, int r, int g, int b, int glow) {
+        float ax0[3], ax1[3], ax2[3];
+        float cen[3];
+        int ci;
+        portAxesYaw(yaw, ax0, ax1, ax2);
+        cen[0] = cx; cen[1] = cy; cen[2] = cz;
+        ci = appendCpuBox(cen, ax0, ax1, ax2, hx, hy, hz, 0.0f,
+                          makeColor(r, g, b));
+        if (ci < 0) return -1;
+        cpuBoxes[ci].texTop = texId;
+        cpuBoxes[ci].texSide = texId;
+        if (glow) cpuBoxes[ci].glow = 1;
+        return ci;
+    }
+};
+static GtaGfxGuardState g_portGuardState;
+static PortGuardAdapter g_portGuardHost;
+struct PortBusAdapter : public GfxBusShelterHost {
+    virtual int addBox(float cx, float cy, float cz, float yaw,
+                       float hx, float hy, float hz,
+                       int r, int g, int b, int glow) {
+        float ax0[3], ax1[3], ax2[3];
+        float cen[3];
+        int ci;
+        portAxesYaw(yaw, ax0, ax1, ax2);
+        cen[0] = cx; cen[1] = cy; cen[2] = cz;
+        ci = appendCpuBox(cen, ax0, ax1, ax2, hx, hy, hz, 0.0f,
+                          makeColor(r, g, b));
+        if (ci < 0) return -1;
+        cpuBoxes[ci].texTop = -1;
+        cpuBoxes[ci].texSide = -1;
+        if (glow) cpuBoxes[ci].glow = 1;
+        return ci;
+    }
+};
+static GfxBusShelterState g_portBusState;
+static PortBusAdapter g_portBusHost;
+static int portHe3dAddBox(void *ctx, float cx, float cy, float cz,
+                          float hx, float hy, float hz,
+                          int r, int g, int b, int glow) {
+    float cen[3];
+    float ax0[3] = {1.0f, 0.0f, 0.0f};
+    float ax1[3] = {0.0f, 1.0f, 0.0f};
+    float ax2[3] = {0.0f, 0.0f, 1.0f};
+    int ci;
+    (void)ctx;
+    cen[0] = cx; cen[1] = cy; cen[2] = cz;
+    ci = appendCpuBox(cen, ax0, ax1, ax2, hx, hy, hz, 0.0f,
+                      makeColor(r, g, b));
+    if (ci < 0) return -1;
+    cpuBoxes[ci].texTop = -1;
+    cpuBoxes[ci].texSide = -1;
+    cpuBoxes[ci].glow = glow ? 1 : 0;
+    return ci;
+}
+static int portHe3dUpdateBox(void *ctx, int idx,
+                             float cx, float cy, float cz,
+                             float hx, float hy, float hz,
+                             int r, int g, int b, int glow) {
+    CpuBox *box;
+    (void)ctx;
+    if (idx < 0 || idx >= numCpuBoxes) return 0;
+    box = &cpuBoxes[idx];
+    box->cen[0] = cx; box->cen[1] = cy; box->cen[2] = cz;
+    box->hx = hx; box->hy = hy; box->hz = hz;
+    box->col = makeColor(r, g, b);
+    box->colB = box->col;
+    box->glow = glow ? 1 : 0;
+    box->rad = sqrtf(hx * hx + hy * hy + hz * hz);
+    box->sec = secIndexOf(cx, cy);
+    return 1;
+}
+static He3dState g_portHe3dState;
+static He3dHost g_portHe3dHost;
+static HpState g_portHpState;
+static HpHost g_portHpHost;
+struct PortBulliAdapter : public BulliUpHost {
+    virtual int addBox(float cx, float cy, float cz,
+                       float yaw, float pitch, float roll,
+                       float hx, float hy, float hz,
+                       int texId, int r, int g, int b, int glow) {
+        float ax0[3], ax1[3], ax2[3];
+        float cen[3];
+        int ci;
+        (void)pitch; (void)roll; // PORT-BULLI: pitch/roll immer 0
+        portAxesYaw(yaw, ax0, ax1, ax2);
+        cen[0] = cx; cen[1] = cy; cen[2] = cz;
+        ci = appendCpuBox(cen, ax0, ax1, ax2, hx, hy, hz, 0.0f,
+                          makeColor(r, g, b));
+        if (ci < 0) return -1;
+        cpuBoxes[ci].texTop = texId;
+        cpuBoxes[ci].texSide = texId;
+        if (glow) cpuBoxes[ci].glow = 1;
+        cpuBoxes[ci].hidden = (cz <= -49.0f) ? 1 : 0;
+        return ci;
+    }
+    virtual void updateRotBox(int handle,
+                              float cx, float cy, float cz,
+                              float yaw, float pitch, float roll,
+                              int r, int g, int b, int glow) {
+        float ax0[3], ax1[3], ax2[3];
+        CpuBox *box;
+        (void)pitch; (void)roll;
+        if (handle < 0 || handle >= numCpuBoxes) return;
+        box = &cpuBoxes[handle];
+        portAxesYaw(yaw, ax0, ax1, ax2);
+        box->cen[0] = cx; box->cen[1] = cy; box->cen[2] = cz;
+        memcpy(box->ax0, ax0, sizeof(box->ax0));
+        memcpy(box->ax1, ax1, sizeof(box->ax1));
+        memcpy(box->ax2, ax2, sizeof(box->ax2));
+        box->col = makeColor(r, g, b);
+        box->colB = box->col;
+        box->glow = glow ? 1 : 0;
+        box->hidden = (cz <= -49.0f) ? 1 : 0;
+        box->sec = secIndexOf(cx, cy);
+    }
+};
+static BulliUpState g_portBulliState;
+static PortBulliAdapter g_portBulliHost;
+static int g_portBulliReady = 0;
+static void portBuildDressing() {
+    int before = numCpuBoxes;
+    gfxGuardReset(&g_portGuardState);
+    if (gfxGuardBuildStatic(&g_portGuardState, &g_portGuardHost) == GFXG_TOTAL_BOXES)
+        printf("ps2 gfx guardrails ready boxen=%d cpu_boxes=%d first=%d\n",
+               g_portGuardState.staticCount, numCpuBoxes, before);
+    before = numCpuBoxes;
+    gfxBusShelterReset(&g_portBusState);
+    if (gfxBusShelterBuild(&g_portBusState, &g_portBusHost) == GFXBUS_TOTAL_BOXES)
+        printf("ps2 gfx bus shelters ready boxen=%d cpu_boxes=%d first=%d\n",
+               g_portBusState.builtBoxes, numCpuBoxes, before);
+    before = numCpuBoxes;
+    g_portHe3dHost.addBox = portHe3dAddBox;
+    g_portHe3dHost.updateBox = portHe3dUpdateBox;
+    g_portHe3dHost.ctx = 0;
+    if (he3dBuild(&g_portHe3dState, &g_portHe3dHost) == HE3D_BOX_COUNT) {
+        he3dTick(&g_portHe3dState, &g_portHe3dHost, 15);
+        printf("heim expansions 3d ready boxes=%d cpu_boxes=%d first=%d\n",
+               g_portHe3dState.builtBoxes, numCpuBoxes, before);
+    }
+    before = numCpuBoxes;
+    g_portHpHost.addBox = portHe3dAddBox;
+    g_portHpHost.ctx = 0;
+    if (hpBuild(&g_portHpState, &g_portHpHost) == HP_BOX_COUNT)
+        printf("hero polish ready boxes=%d cpu_boxes=%d first=%d\n",
+               g_portHpState.builtBoxes, numCpuBoxes, before);
+    fflush(stdout);
+}
+static void portBulliBoot() {
+    int before = numCpuBoxes;
+    int made = bulliUpBuild(&g_portBulliState, &g_portBulliHost);
+    if (made == BU_BOX_COUNT) {
+        g_portBulliReady = 1;
+        printf("ps2 gfx bulli ready boxen=%d cpu_boxes=%d first=%d\n",
+               BU_BOX_COUNT, numCpuBoxes, before);
+    }
+    fflush(stdout);
+}
+static void portBulliFrame(float dt) {
+    BulliUpInput in;
+    int i;
+    if (!g_portBulliReady) return;
+    if (stolenCarIdx >= 0) {
+        for (i = 0; i < BU_BOX_COUNT; i++)
+            if (g_portBulliState.handle[i] >= 0)
+                cpuBoxes[g_portBulliState.handle[i]].hidden = 1;
+        return;
+    }
+    memset(&in, 0, sizeof(in));
+    in.bulliX = bulliX; in.bulliY = bulliY; in.bulliYaw = bulliYaw;
+    in.bulliSpeed = bulliSpeed;
+    in.driving = drivingBulli ? 1 : 0;
+    in.cargoLv = bulliCargoLv; in.tankLv = bulliTankLv; in.motorLv = bulliMotorLv;
+    in.bulliCargo = bulliCargo;
+    in.contractActive = 0;
+    bulliUpTick(&g_portBulliState, &g_portBulliHost, &in, dt);
+}
+
+// Echter Hesepe-Ring (OSM, 1 Einheit = 1 m): Grasplatten 250 m ueber
+// die Weltgrenzen, Strassensegmente aus kOsmRoadSegs als flache
+// gedrehte CPU-Boxen direkt (keine Atomics). Gebaeude baut die
+// Schleife in buildVillage ueber typ 7. Alles wird von der
+// bestehenden Sichtpruefung (Fog 46 m, Cull 142 m) begrenzt.
+static void buildOsmWorld() {
+    static const float roadW[6] = {7.5f, 6.0f, 5.5f, 3.5f, 2.5f, 1.8f};
+    static const RGBA roadC[6] = {{95, 95, 98}, {102, 102, 104}, {110, 108, 102},
+                                  {128, 124, 114}, {150, 138, 112}, {168, 160, 140}};
+    float axA[3] = {1, 0, 0}, axB[3] = {0, 1, 0}, axC[3] = {0, 0, 1};
+    RGBA grass = makeColor(118, 134, 100);
+    for (float gy2 = kWorldMinY; gy2 < kWorldMaxY; gy2 += 250.0f) {
+        for (float gx2 = kWorldMinX; gx2 < kWorldMaxX; gx2 += 250.0f) {
+            float cenG[3] = {gx2 + 125.0f, gy2 + 125.0f, -0.35f};
+            appendCpuBox(cenG, axA, axB, axC, 125.0f, 125.0f, 0.10f, 0.0f, grass);
+        }
+    }
+    for (int i = 0; i < kNumOsmRoadSegs; i++) {
+        const OsmRoadSeg *sg = &kOsmRoadSegs[i];
+        float dxr = sg->x2 - sg->x1, dyr = sg->y2 - sg->y1;
+        float len = sqrtf(dxr * dxr + dyr * dyr);
+        if (len < 0.5f) continue;
+        float uy = dyr / len, ux = dxr / len;
+        float a0[3] = {ux, uy, 0.0f}, a1[3] = {-uy, ux, 0.0f}, a2[3] = {0.0f, 0.0f, 1.0f};
+        int kl = sg->klasse >= 0 && sg->klasse <= 5 ? sg->klasse : 2;
+        float cenS[3] = {(sg->x1 + sg->x2) * 0.5f, (sg->y1 + sg->y2) * 0.5f, -0.12f};
+        appendCpuBox(cenS, a0, a1, a2, len * 0.5f + roadW[kl] * 0.5f,
+                     roadW[kl] * 0.5f, 0.04f, 0.0f, roadC[kl]);
+    }
+    // R12: Strassenlaternen an jeder 4. OSM-Strasse (Arm zur Strasse)
+    // und Baeume an jedem 4. OSM-Haus als echte Meshes. Abschnitts-
+    // gesteuert (updateSections): von fern nur Proxy oder aus, nah
+    // volles Modell - Framekosten nur im aktiven Abschnitt.
+    for (int i = 0; i < kNumOsmRoadSegs; i += 4) {
+        const OsmRoadSeg *sg = &kOsmRoadSegs[i];
+        float dxr = sg->x2 - sg->x1, dyr = sg->y2 - sg->y1;
+        float len = sqrtf(dxr * dxr + dyr * dyr);
+        if (len < 2.0f) continue;
+        float ux = dxr / len, uy = dyr / len;
+        int kl = sg->klasse >= 0 && sg->klasse <= 5 ? sg->klasse : 2;
+        float side = ((i / 4) % 2 == 0) ? 1.0f : -1.0f;
+        float lx = (sg->x1 + sg->x2) * 0.5f - uy * (roadW[kl] * 0.5f + 1.3f) * side;
+        float ly = (sg->y1 + sg->y2) * 0.5f + ux * (roadW[kl] * 0.5f + 1.3f) * side;
+        float lyaw = atan2f(uy * side, ux * side); // lokales +X zeigt zur Strasse
+        addMeshInst(MESH_STREET_LAMP, lx, ly, 0.0f, lyaw, 0.85f, 0.85f, 0.75f, 128, 128, 128, 58.0f);
+    }
+    for (int vi = 0; vi < kNumVillageBuildings; vi++) {
+        const VillageBuilding *vb = &kVillageBuildings[vi];
+        if (vb->typ != 7) continue;
+        unsigned hsh = (unsigned)vi * 2654435761u;
+        if (((hsh >> 8) & 3u) != 0u) continue; // jeder 4. Aussenbau
+        float c7 = cosf(vb->yaw), s7 = sinf(vb->yaw);
+        float ex7 = fabsf(c7) * vb->w * 0.5f + fabsf(s7) * vb->d * 0.5f;
+        float ey7 = fabsf(s7) * vb->w * 0.5f + fabsf(c7) * vb->d * 0.5f;
+        float sgx = (hsh & 1u) ? 1.0f : -1.0f, sgy = (hsh & 2u) ? 1.0f : -1.0f;
+        float tx = vb->x + sgx * (ex7 + 1.8f), ty = vb->y + sgy * (ey7 + 1.8f);
+        int tm = (hsh & 4u) ? MESH_TREE_PINE : MESH_TREE_OAK;
+        float ts = 0.85f + (float)((hsh >> 12) & 3u) * 0.08f;
+        addMeshInst(tm, tx, ty, 0.0f, (float)((hsh >> 16) & 255u) / 40.0f, ts, ts, ts, 107, 121, 98, 100.0f);
+        addCollisionBox(tx, ty, 0.6f, 0.6f);
+    }
+    printf("osm world ready roads=%d boxes=%d bounds=%.0f..%.0f/%.0f..%.0f\n",
+           kNumOsmRoadSegs, numCpuBoxes, (double)kWorldMinX, (double)kWorldMaxX,
+           (double)kWorldMinY, (double)kWorldMaxY);
+    fflush(stdout);
 }
 static void buildVillage() {
     RGBA asphalt = makeColor(95, 95, 98);
@@ -6518,17 +6207,46 @@ static void buildVillage() {
     // Torweg (Verlaengerung des Heim-Hauptwegs) und Ost-West-Strasse.
     // Asphalt/Platten mit Stein-Muster, Mittellinie in hellem Gelb.
     addBoxTex(0, -27.0f, -0.10f, 3.6f, 10.0f, 0.08f, makeColor(160, 152, 130), TEX_STONE, -1); // Torweg: Oberkante 0,02 ueber der Strasse
-    addBoxPTex(0, -32.0f, -0.10f, 176.0f, 5.0f, 0.06f, asphalt, 4, makeColor(78, 78, 82), TEX_ASPHALT, -1); // Strasse: Asphaltbild
-    addBoxPTex(0, -29.2f, -0.08f, 176.0f, 1.2f, 0.05f, pave, 4, makeColor(138, 130, 112), TEX_STONE, -1); // Gehweg: Steinbild
-    addBoxTex(0, -34.8f, -0.08f, 176.0f, 1.2f, 0.05f, pave, TEX_STONE, -1);
+    {   // R10: Hauptstrasse 300 m in 10-m-Asphaltplatten mit Naehten,
+        // Gehwege in 6-m-Platten, Bordsteine in 10-m-Stuecken,
+        // Kanaldeckel und Ablaufgitter (viele kleine Boxen statt
+        // einer 224-m-Platte; Fernsicht endet im Nebel bei 142 m).
+        RGBA asphaltB = makeColor(88, 88, 92), seamC = makeColor(52, 52, 56);
+        RGBA paveB = makeColor(150, 142, 122), curbC = makeColor(188, 182, 166);
+        for (int si = 0; si < 30; si++) {
+            float cx3 = -145.0f + (float)si * 10.0f;
+            addBoxPTex(cx3, -32.0f, -0.10f, 10.0f, 5.0f, 0.06f,
+                       (si % 2 == 0) ? asphalt : asphaltB, 4, makeColor(78, 78, 82), TEX_ASPHALT, -1);
+            if (si < 29) addBox(cx3 + 5.0f, -32.0f, -0.045f, 0.18f, 5.0f, 0.02f, seamC);
+            addBox(cx3, -29.58f, -0.06f, 10.0f, 0.18f, 0.12f, curbC);
+            addBox(cx3, -34.42f, -0.06f, 10.0f, 0.18f, 0.12f, curbC);
+        }
+        for (int si = 0; si < 50; si++) {
+            float cx3 = -147.0f + (float)si * 6.0f;
+            addBoxPTex(cx3, -29.2f, -0.08f, 6.0f, 1.2f, 0.05f,
+                       (si % 2 == 0) ? pave : paveB, 4, makeColor(138, 130, 112), TEX_STONE, -1);
+            addBoxPTex(cx3, -34.8f, -0.08f, 6.0f, 1.2f, 0.05f,
+                       (si % 2 == 0) ? paveB : pave, 4, makeColor(138, 130, 112), TEX_STONE, -1);
+        }
+        for (float mx = -140.0f; mx <= 140.0f; mx += 20.0f) {
+            addBox(mx, -31.1f, -0.035f, 0.85f, 0.85f, 0.02f, makeColor(58, 60, 64)); // Kanaldeckel
+            addBox(mx + 10.0f, -32.9f, -0.035f, 0.85f, 0.85f, 0.02f, makeColor(58, 60, 64));
+            addBox(mx + 5.0f, -29.45f, -0.02f, 1.1f, 0.35f, 0.03f, makeColor(64, 66, 68)); // Ablaufgitter
+            if (mx < 140.0f) addBox(mx + 15.0f, -34.55f, -0.02f, 1.1f, 0.35f, 0.03f, makeColor(64, 66, 68));
+        }
+        // Zusaetzliche Zebrastreifen an den Ortsenden (West -102, Ost 102)
+        for (int zi = 0; zi < 5; zi++) {
+            addBox(-102.0f - 1.6f + (float)zi * 0.8f, -32.0f, -0.012f, 0.5f, 4.4f, 0.015f,
+                   makeColor(235, 232, 220));
+            addBox(102.0f - 1.6f + (float)zi * 0.8f, -32.0f, -0.012f, 0.5f, 4.4f, 0.015f,
+                   makeColor(235, 232, 220));
+        }
+    }
     // Gestrichelte Mittellinie (3 m Strich, 9 m Luecke) statt Volllinie.
-    for (float mx = -84.0f; mx <= 84.0f; mx += 12.0f)
+    for (float mx = -144.0f; mx <= 144.0f; mx += 12.0f)
         addBox(mx, -32.0f, -0.03f, 3.0f, 0.14f, 0.02f, makeColor(216, 190, 96));
-    // Bordsteinkanten an beiden Strassenraendern (Dorfbereich) und
     // Zebrastreifen ueber die Hauptstrasse am Torweg (Querung).
-    addBox(0, -29.58f, -0.06f, 112.0f, 0.18f, 0.12f, makeColor(188, 182, 166));
-    addBox(0, -34.42f, -0.06f, 112.0f, 0.18f, 0.12f, makeColor(188, 182, 166));
-    for (int zi = 0; zi < 5; zi++)
+        for (int zi = 0; zi < 5; zi++)
         addBox(-1.6f + (float)zi * 0.8f, -32.0f, -0.012f, 0.5f, 4.4f, 0.015f,
                makeColor(235, 232, 220));
     // Zwei weitere Zebrastreifen: Dorfplatz-Querung und Haltestelle/Kirche.
@@ -6556,6 +6274,7 @@ static void buildVillage() {
     addCollisionBox(17.0f, 13.3f, 9.0f, 3.0f);
     for (int i = 0; i < kNumVillageBuildings; i++)
         buildVillageBuilding(&kVillageBuildings[i]);
+    buildOsmWorld(); // echter OSM-Ring: Grasplatten + Strassensegmente
     // Hesepe-Erweiterung: Wege zu Kirche/Schule/Bahnhof, Bahnsteig +
     // Gleise im Suedosten, zwei Bushaltestellen und Strassennamen-
     // schilder an den Ortsenden (Ostlandstrasse Ost, Ueffelner West).
@@ -6688,15 +6407,22 @@ static void buildVillage() {
         addBoxTex(-42.0f, -18.85f, -0.08f, 28.0f, 1.1f, 0.05f, pave, TEX_STONE, -1);
         addBoxTex(42.0f, -18.85f, -0.08f, 28.0f, 1.1f, 0.05f, pave, TEX_STONE, -1);
         addBoxTex(-10.5f, -53.8f, -0.09f, 91.0f, 2.2f, 0.07f, pave, TEX_STONE, -1);
+        // R10: Ringstrassen bis zu den Ortsenden + Rueckgasse verlaengert
+        addBoxPTex(-70.0f, -16.5f, -0.10f, 28.0f, 3.6f, 0.06f, asphalt, 4, makeColor(78, 78, 82), TEX_ASPHALT, -1);
+        addBoxPTex(70.0f, -16.5f, -0.10f, 28.0f, 3.6f, 0.06f, asphalt, 4, makeColor(78, 78, 82), TEX_ASPHALT, -1);
+        addBoxTex(-70.0f, -18.85f, -0.08f, 28.0f, 1.1f, 0.05f, pave, TEX_STONE, -1);
+        addBoxTex(70.0f, -18.85f, -0.08f, 28.0f, 1.1f, 0.05f, pave, TEX_STONE, -1);
+        addBoxPTex(-82.0f, -53.8f, -0.09f, 44.0f, 2.2f, 0.07f, pave, 4, makeColor(138, 130, 112), TEX_STONE, -1);
+        addBoxPTex(48.0f, -53.8f, -0.09f, 26.0f, 2.2f, 0.07f, pave, 4, makeColor(138, 130, 112), TEX_STONE, -1);
     }
     {   // Feste Plaetze statt Gras: Kirchplatz-Vorhof am Ende des
         // Kirchenwegs, Schulhof suedlich der Schule mit Hecke und
         // Torluecke am Schulweg, Bahnhofsvorplatz mit Bank + Auto.
         addBoxPTex(40.75f, -43.3f, -0.11f, 4.4f, 1.8f, 0.07f, pave, 4, makeColor(138, 130, 112), TEX_STONE, -1);
-        addMeshInst(MESH_BENCH, 39.3f, -43.3f, 0.0f, 3.14159265f, 1.9f, 1.9f, 1.1f, 165, 140, 105, 58.0f);
-        addMeshInst(MESH_BENCH, 42.2f, -43.3f, 0.0f, 3.14159265f, 1.9f, 1.9f, 1.1f, 165, 140, 105, 58.0f);
-        addCollisionBox(39.3f, -43.3f, 1.7f, 0.5f);
-        addCollisionBox(42.2f, -43.3f, 1.7f, 0.5f);
+        addMeshInst(MESH_BENCH, 38.2f, -43.3f, 0.0f, 3.14159265f, 1.9f, 1.9f, 1.1f, 165, 140, 105, 58.0f);
+        addMeshInst(MESH_BENCH, 41.8f, -43.3f, 0.0f, 3.14159265f, 1.9f, 1.9f, 1.1f, 165, 140, 105, 58.0f);
+        addCollisionBox(38.2f, -43.3f, 1.7f, 0.5f);
+        addCollisionBox(41.8f, -43.3f, 1.7f, 0.5f);
         addBoxPTex(-47.0f, -28.1f, -0.11f, 12.0f, 1.6f, 0.07f, pave, 4, makeColor(138, 130, 112), TEX_STONE, -1);
         addMeshInst(MESH_BENCH, -50.0f, -27.9f, 0.0f, 0.0f, 1.9f, 1.9f, 1.1f, 165, 140, 105, 58.0f);
         addMeshInst(MESH_BENCH, -44.0f, -27.9f, 0.0f, 0.0f, 1.9f, 1.9f, 1.1f, 165, 140, 105, 58.0f);
@@ -6792,8 +6518,306 @@ static void buildVillage() {
         makeCar(40.0f, -15.7f, makeColor(90, 120, 170));
         makeCar(48.0f, -17.3f, makeColor(120, 160, 110));
     }
-    printf("village built buildings=%d enterable=4 houses=%d\n",
-           kNumVillageBuildings, kNumVillageBuildings - 4);
+    {   // Dichte2: Gaerten hinter der Nordfront, Hofgasse und
+        // Beete/Schuppen im Mittelstreifen Heim<->Dorfstrasse. Wege-
+        // Korridore (Torweg, Ringverbindungen, Dorfplatz) bleiben frei;
+        // flache Flaechen ohne Kollision, Hecken/Schuppen mit Box.
+        RGBA hedgeC2 = makeColor(60, 94, 56);
+        // Gartenweg hinter den Nordhaeusern (Rueckwand y=-21,5).
+        addBoxPTex(-44.0f, -20.6f, -0.09f, 24.0f, 1.6f, 0.06f, pave, 4, makeColor(138, 130, 112), TEX_STONE, -1);
+        addBoxPTex(-18.5f, -20.6f, -0.09f, 19.0f, 1.6f, 0.06f, pave, 4, makeColor(138, 130, 112), TEX_STONE, -1);
+        addBoxPTex(19.0f, -20.6f, -0.09f, 34.0f, 1.6f, 0.06f, pave, 4, makeColor(138, 130, 112), TEX_STONE, -1);
+        addBoxPTex(48.0f, -20.6f, -0.09f, 16.0f, 1.6f, 0.06f, pave, 4, makeColor(138, 130, 112), TEX_STONE, -1);
+        // Heckenlinie der Rueckgaerten (y=-19,6) in 9-m-Stuecken.
+        static const float gHedge2[11][2] = {
+            {-51.5f, 9.0f}, {-42.5f, 9.0f}, {-35.0f, 6.0f},
+            {-23.25f, 9.5f}, {-13.75f, 9.5f},
+            {7.3f, 8.2f}, {15.5f, 8.2f}, {23.7f, 8.2f}, {31.9f, 8.2f},
+            {44.0f, 8.0f}, {52.0f, 8.0f}};
+        for (int hi2 = 0; hi2 < 11; hi2++) {
+            RGBA hc2 = (hi2 % 2 == 0) ? hedgeC2 : makeColor(66, 100, 60);
+            addBoxPTex(gHedge2[hi2][0], -19.6f, 0.0f, gHedge2[hi2][1], 0.35f, 0.55f, hc2, 0, hc2, TEX_HEDGE, TEX_HEDGE);
+            addCollisionBox(gHedge2[hi2][0], -19.6f, gHedge2[hi2][1], 0.5f);
+        }
+        // Gartenwege vom Torweg zu den Parzellen (Ost + West).
+        addBoxPTex(-15.5f, -18.3f, -0.09f, 24.0f, 1.2f, 0.06f, pave, 4, makeColor(138, 130, 112), TEX_STONE, -1);
+        addBoxPTex(15.5f, -18.3f, -0.09f, 24.0f, 1.2f, 0.06f, pave, 4, makeColor(138, 130, 112), TEX_STONE, -1);
+        // Hochbeete (Erde + Gruenreihe, begehbar, ohne Kollision).
+        static const float bedX2[6] = {-22.0f, -14.0f, -6.0f, 6.0f, 14.0f, 22.0f};
+        for (int bi3 = 0; bi3 < 6; bi3++) {
+            addBox(bedX2[bi3], -16.9f, -0.06f, 3.0f, 1.4f, 0.18f, makeColor(110, 88, 60));
+            addBox(bedX2[bi3], -16.9f, 0.12f, 2.7f, 0.9f, 0.12f,
+                   (bi3 % 2 == 0) ? makeColor(96, 140, 80) : makeColor(150, 120, 70));
+        }
+        // Schuppen: Mittelstreifen (4) + Hofgasse suedlich (2).
+        static const float shedXY2[6][2] = {{-25.5f, -15.9f}, {-10.5f, -15.9f},
+                                            {10.5f, -15.9f}, {25.5f, -15.9f},
+                                            {-48.0f, -43.4f}, {24.0f, -43.4f}};
+        for (int si3 = 0; si3 < 6; si3++) {
+            float sx2 = shedXY2[si3][0], sy2 = shedXY2[si3][1];
+            addBoxTex(sx2, sy2, 0.0f, 2.2f, 1.6f, 1.5f, makeColor(140, 112, 76), -1, TEX_WOOD);
+            addBox(sx2, sy2, 1.5f, 2.6f, 2.0f, 0.12f, makeColor(96, 80, 64));
+            addCollisionBox(sx2, sy2, 2.4f, 1.8f);
+        }
+        // Hofgasse zwischen Suedfront und zweiter Reihe (y=-44,3).
+        addBoxPTex(-16.0f, -44.3f, -0.09f, 100.0f, 1.8f, 0.06f, pave, 4, makeColor(138, 130, 112), TEX_STONE, -1);
+    }
+    {   // Dichte2: Einfahrten, Parken, Baum-/Laternenreihen, Unterstaende.
+        static const float driveXY2[6][2] = {{-52.0f, -15.5f}, {28.0f, -15.5f},
+                                             {-60.0f, -28.0f}, {-70.0f, -45.4f},
+                                             {60.0f, -52.2f}, {30.0f, -52.2f}};
+        static const float driveWD2[6][2] = {{4.0f, 3.4f}, {4.0f, 3.4f}, {4.0f, 1.6f},
+                                             {4.0f, 1.6f}, {4.0f, 1.6f}, {4.0f, 1.6f}};
+        for (int di2 = 0; di2 < 6; di2++)
+            addBoxPTex(driveXY2[di2][0], driveXY2[di2][1], -0.05f,
+                       driveWD2[di2][0], driveWD2[di2][1], 0.05f, pave, 4,
+                       makeColor(138, 130, 112), TEX_STONE, -1);
+        // Geparkte Autos: Rueckgasse, Hofgasse, Ringstrassen.
+        makeCar(-30.0f, -54.3f, makeColor(150, 120, 80));
+        makeCar(8.0f, -54.3f, makeColor(90, 140, 120));
+        makeCar(-44.0f, -44.3f, makeColor(120, 110, 160));
+        makeCar(16.0f, -44.3f, makeColor(170, 150, 90));
+        makeCar(-52.0f, -16.2f, makeColor(140, 90, 90));
+        makeCar(44.0f, -16.2f, makeColor(100, 130, 150));
+        // Baumreihen in den Frontluecken und Vergebereichen.
+        static const float treeXY3[6][2] = {{-40.0f, -35.95f}, {24.0f, -35.95f},
+                                            {58.0f, -35.95f}, {58.0f, -24.5f},
+                                            {-20.0f, -20.8f}, {20.0f, -20.8f}};
+        static const RGBA leafPal3[4] = {{86, 114, 68}, {76, 106, 60}, {96, 122, 72}, {70, 100, 58}};
+        for (int ti3 = 0; ti3 < 6; ti3++) {
+            float tx3 = treeXY3[ti3][0], ty3 = treeXY3[ti3][1];
+            RGBA leaf3 = leafPal3[ti3 % 4];
+            int tm3 = (ti3 % 2 == 0) ? MESH_TREE_OAK : MESH_TREE_PINE;
+            float ts3 = tm3 == MESH_TREE_OAK ? 0.85f : 0.80f;
+            int ttr3 = 64 + (leaf3.red >> 1), ttg3 = 64 + (leaf3.green >> 1), ttb3 = 64 + (leaf3.blue >> 1);
+            addMeshInst(tm3, tx3, ty3, 0.0f, (float)ti3 * 0.9f + 0.2f, ts3, ts3, ts3, ttr3, ttg3, ttb3, 100.0f);
+            addCollisionBox(tx3, ty3, 0.6f, 0.6f);
+        }
+        // Laternen dichter: Ringstrassen, Rueckgasse, Plaetze.
+        static const float lampXY3[9][3] = {
+            {-44.0f, -19.05f, 1.0f}, {-52.0f, -19.05f, 1.0f},
+            {36.0f, -19.05f, 1.0f}, {52.0f, -19.05f, 1.0f},
+            {-20.0f, -55.2f, -1.0f}, {18.0f, -55.2f, -1.0f},
+            {42.3f, -41.7f, -1.0f}, {-41.2f, -27.2f, -1.0f},
+            {45.5f, -52.0f, -1.0f}};
+        for (int li3 = 0; li3 < 9; li3++) {
+            float lx3 = lampXY3[li3][0], ly3 = lampXY3[li3][1], ld3 = lampXY3[li3][2];
+            float lyaw3 = ld3 < 0.0f ? 3.14159265f : 0.0f;
+            addMeshInst(MESH_STREET_LAMP, lx3, ly3, 0.0f, lyaw3, 0.85f, 0.85f, 0.75f, 128, 128, 128, 58.0f);
+            addGlowBox(lx3, ly3 + ld3 * 0.30f, 3.05f, 0.34f, 0.24f, 0.16f, makeColor(255, 214, 130));
+            addCollisionBox(lx3, ly3, 0.35f, 0.35f);
+        }
+        // Bushaltestellen mit Unterstand an den Ringstrassen.
+        static const float shelterX2[2] = {-36.0f, 44.0f};
+        for (int si4 = 0; si4 < 2; si4++) {
+            float bx4 = shelterX2[si4], by4 = -19.05f;
+            addBox(bx4 - 1.3f, by4, 0.0f, 0.12f, 0.12f, 2.2f, makeColor(70, 74, 78));
+            addBox(bx4 + 1.3f, by4, 0.0f, 0.12f, 0.12f, 2.2f, makeColor(70, 74, 78));
+            addBox(bx4, by4, 2.15f, 3.2f, 1.2f, 0.10f, makeColor(70, 120, 80));
+            addBox(bx4, by4, 0.45f, 2.4f, 0.35f, 0.08f, makeColor(140, 120, 92));
+            addCollisionBox(bx4 - 1.3f, by4, 0.3f, 0.3f);
+            addCollisionBox(bx4 + 1.3f, by4, 0.3f, 0.3f);
+        }
+    }
+    {   // Dichte2: feste Plaetze (Kirchplatz/Schulhof/Bahnhofsvorplatz
+        // vergroessert und eingefriedet), Felder nur am Suedrand,
+        // Strassennamen Alfhausener/Bramscher Strasse, Kleinteile.
+        addBoxPTex(40.75f, -43.0f, -0.09f, 10.0f, 4.0f, 0.06f, pave, 4, makeColor(138, 130, 112), TEX_STONE, -1);
+        addBoxPTex(35.2f, -43.6f, 0.0f, 0.35f, 1.8f, 0.55f, makeColor(62, 96, 58), 0, makeColor(62, 96, 58), TEX_HEDGE, TEX_HEDGE);
+        addBoxPTex(46.3f, -43.6f, 0.0f, 0.35f, 1.8f, 0.55f, makeColor(62, 96, 58), 0, makeColor(62, 96, 58), TEX_HEDGE, TEX_HEDGE);
+        addCollisionBox(35.2f, -43.6f, 0.5f, 1.8f);
+        addCollisionBox(46.3f, -43.6f, 0.5f, 1.8f);
+        addMeshInst(MESH_TREE_OAK, 45.2f, -43.8f, 0.0f, 0.5f, 0.85f, 0.85f, 0.85f, 107, 121, 98, 100.0f);
+        addCollisionBox(45.2f, -43.8f, 0.6f, 0.6f);
+        addMeshInst(MESH_TRASH_BIN, 45.6f, -44.6f, 0.0f, 0.0f, 1.4f, 1.4f, 1.3f, 110, 135, 115, 58.0f);
+        addCollisionBox(45.6f, -44.6f, 0.55f, 0.55f);
+        addBoxPTex(-47.0f, -28.0f, -0.09f, 14.0f, 3.4f, 0.06f, pave, 4, makeColor(138, 130, 112), TEX_STONE, -1);
+        addBoxPTex(-54.75f, -28.75f, 0.0f, 3.5f, 0.3f, 0.55f, makeColor(62, 96, 58), 0, makeColor(62, 96, 58), TEX_HEDGE, TEX_HEDGE);
+        addBoxPTex(-39.25f, -28.75f, 0.0f, 3.5f, 0.3f, 0.55f, makeColor(62, 96, 58), 0, makeColor(62, 96, 58), TEX_HEDGE, TEX_HEDGE);
+        addCollisionBox(-54.75f, -28.75f, 3.5f, 0.45f);
+        addCollisionBox(-39.25f, -28.75f, 3.5f, 0.45f);
+        addBox(-52.0f, -27.7f, 0.0f, 0.12f, 0.12f, 3.0f, makeColor(90, 94, 98));
+        addBox(-52.0f, -27.55f, 2.4f, 1.6f, 0.08f, 1.0f, makeColor(230, 230, 225));
+        addBox(-52.0f, -27.7f, 2.2f, 0.45f, 0.3f, 0.08f, makeColor(220, 110, 50));
+        addCollisionBox(-52.0f, -27.7f, 0.35f, 0.35f);
+        addBoxPTex(50.0f, -53.6f, -0.10f, 16.0f, 4.4f, 0.06f, pave, 4, makeColor(138, 130, 112), TEX_STONE, -1);
+        addMeshInst(MESH_BENCH, 52.5f, -53.9f, 0.0f, 0.0f, 1.9f, 1.9f, 1.1f, 165, 140, 105, 58.0f);
+        addCollisionBox(52.5f, -53.9f, 1.7f, 0.5f);
+        addBoxPTex(34.8f, -53.6f, 0.0f, 0.35f, 3.4f, 0.55f, makeColor(62, 96, 58), 0, makeColor(62, 96, 58), TEX_HEDGE, TEX_HEDGE);
+        addBoxPTex(58.5f, -51.1f, 0.0f, 0.35f, 1.6f, 0.55f, makeColor(62, 96, 58), 0, makeColor(62, 96, 58), TEX_HEDGE, TEX_HEDGE);
+        addCollisionBox(34.8f, -53.6f, 0.5f, 3.4f);
+        addCollisionBox(58.5f, -51.1f, 0.5f, 1.6f);
+        addMeshInst(MESH_TRASH_BIN, 57.8f, -51.9f, 0.0f, 0.0f, 1.4f, 1.4f, 1.3f, 110, 135, 115, 58.0f);
+        addCollisionBox(57.8f, -51.9f, 0.55f, 0.55f);
+        // Felder nur am Ortsrand suedlich der zweiten Reihe.
+        addBoxTex(-30.0f, -63.0f, -0.18f, 28.0f, 6.0f, 0.06f, makeColor(124, 112, 78), TEX_GRASS, -1);
+        addBoxTex(10.0f, -63.0f, -0.18f, 24.0f, 6.0f, 0.06f, makeColor(124, 112, 78), TEX_GRASS, -1);
+        addBoxTex(-90.0f, -63.0f, -0.18f, 28.0f, 6.0f, 0.06f, makeColor(124, 112, 78), TEX_GRASS, -1); // Welt2: Felder Westende
+        addBoxTex(90.0f, -63.0f, -0.18f, 24.0f, 6.0f, 0.06f, makeColor(124, 112, 78), TEX_GRASS, -1); // Welt2: Felder Ostende
+        // Welt2: Feuerwehrtor (Suedwand) und Sportheim-Fahnenmast (Gehwegrand Ost).
+        addBox(-75.0f, -28.62f, 0.0f, 5.0f, 0.12f, 2.3f, makeColor(178, 40, 32));
+        addBox(-75.0f, -28.62f, 2.3f, 5.4f, 0.14f, 0.25f, makeColor(92, 76, 58));
+        addCollisionBox(-75.0f, -28.6f, 5.2f, 0.5f);
+        addBox(83.0f, -29.2f, 0.0f, 0.14f, 0.14f, 5.2f, makeColor(92, 96, 100));
+        addBox(83.7f, -29.2f, 4.9f, 1.5f, 0.08f, 0.06f, makeColor(92, 96, 100));
+        addBox(84.2f, -29.2f, 4.35f, 0.9f, 0.05f, 1.0f, makeColor(70, 150, 80));
+        addCollisionBox(83.0f, -29.2f, 0.4f, 0.4f);
+        for (int fi2 = 0; fi2 < 4; fi2++) {
+            float fy4 = -65.2f + (float)fi2 * 1.4f;
+            addBox(-30.0f, fy4, -0.12f, 26.0f, 0.5f, 0.08f, makeColor(110, 128, 72));
+            addBox(10.0f, fy4, -0.12f, 22.0f, 0.5f, 0.08f, makeColor(110, 128, 72));
+        }
+        // Strassennamen: Alfhausener Strasse (Bahnhof) + Bramscher Strasse (Ost).
+        addBox(52.8f, -35.15f, 0.0f, 0.12f, 0.12f, 2.0f, makeColor(92, 96, 100));
+        addBox(52.8f, -35.15f, 1.55f, 3.4f, 0.08f, 0.6f, makeColor(238, 240, 236));
+        addSignTextRun(52.8f, -35.22f, 1.82f, 0.045f, "ALFHAUSENER STRASSE", makeColor(24, 84, 44), 0);
+        addCollisionBox(52.8f, -35.15f, 0.3f, 0.3f);
+        addBox(58.0f, -28.75f, 0.0f, 0.12f, 0.12f, 2.0f, makeColor(92, 96, 100));
+        addBox(58.0f, -28.75f, 1.55f, 3.4f, 0.08f, 0.6f, makeColor(238, 240, 236));
+        addSignTextRun(58.0f, -28.82f, 1.82f, 0.045f, "BRAMSCHER STRASSE", makeColor(24, 84, 44), 0);
+        addCollisionBox(58.0f, -28.75f, 0.3f, 0.3f);
+        // Briefkasten am Torweg, zweiter Hydrant, Tankstellen-Mauern.
+        addBox(1.9f, -20.2f, 0.0f, 0.14f, 0.14f, 1.1f, makeColor(70, 74, 78));
+        addBox(1.9f, -20.2f, 0.85f, 0.55f, 0.4f, 0.45f, makeColor(190, 40, 36));
+        addBox(1.9f, -20.42f, 1.12f, 0.4f, 0.06f, 0.07f, makeColor(30, 30, 32));
+        addCollisionBox(1.9f, -20.2f, 0.6f, 0.5f);
+        addMeshInst(MESH_HYDRANT, -48.0f, -19.05f, 0.0f, 0.4f, 1.6f, 1.6f, 1.15f, 200, 150, 145, 58.0f);
+        addCollisionBox(-48.0f, -19.05f, 0.5f, 0.5f);
+        addBox(13.2f, -28.6f, 0.0f, 0.3f, 3.2f, 0.8f, makeColor(168, 160, 140));
+        addBox(26.8f, -28.6f, 0.0f, 0.3f, 3.2f, 0.8f, makeColor(168, 160, 140));
+        addCollisionBox(13.2f, -28.6f, 0.45f, 3.2f);
+        addCollisionBox(26.8f, -28.6f, 0.45f, 3.2f);
+    }
+    {   // R10-Welt: Suedring-Strasse (segmentiert) mit Verbindungswegen
+        // von der Rueckgasse, Felder an den Ortsenden, Laternen/Baeume/
+        // Autos/Haltestellen/Schilder an Haupt- und Ringstrassen und
+        // Grasbueschel auf den Verge-Streifen (alles kleine Boxen mit
+        // Distanz-Culling; keine neue Kollision ausser Standmoebeln).
+        RGBA seamC2 = makeColor(52, 52, 56);
+        for (int si = 0; si < 26; si++) {
+            float cx3 = -125.0f + (float)si * 10.0f;
+            addBoxPTex(cx3, -68.0f, -0.10f, 10.0f, 3.6f, 0.06f,
+                       (si % 2 == 0) ? asphalt : makeColor(88, 88, 92), 4, makeColor(78, 78, 82), TEX_ASPHALT, -1);
+            if (si < 25) addBox(cx3 + 5.0f, -68.0f, -0.045f, 0.18f, 3.6f, 0.02f, seamC2);
+            addBox(cx3, -65.9f, -0.06f, 10.0f, 0.18f, 0.12f, makeColor(188, 182, 166));
+        }
+        for (int si = 0; si < 20; si++)
+            addBoxPTex(-123.5f + (float)si * 13.0f, -65.2f, -0.08f, 13.0f, 1.1f, 0.05f,
+                       pave, 4, makeColor(138, 130, 112), TEX_STONE, -1);
+        static const float linkX[3] = {-62.0f, 0.0f, 43.0f};
+        for (int li4 = 0; li4 < 3; li4++)
+            addBoxPTex(linkX[li4], -61.0f, -0.09f, 3.6f, 14.5f, 0.06f,
+                       pave, 4, makeColor(138, 130, 112), TEX_STONE, -1);
+        addBoxTex(-125.0f, -63.0f, -0.18f, 24.0f, 6.0f, 0.06f, makeColor(124, 112, 78), TEX_GRASS, -1);
+        addBoxTex(125.0f, -63.0f, -0.18f, 24.0f, 6.0f, 0.06f, makeColor(124, 112, 78), TEX_GRASS, -1);
+        for (int fi3 = 0; fi3 < 4; fi3++) {
+            float fy5 = -65.2f + (float)fi3 * 1.4f;
+            addBox(-125.0f, fy5, -0.12f, 22.0f, 0.5f, 0.08f, makeColor(110, 128, 72));
+            addBox(125.0f, fy5, -0.12f, 22.0f, 0.5f, 0.08f, makeColor(110, 128, 72));
+        }
+        // Laternen Hauptstrasse Ortsenden (10) + Suedring (11) + Ring (4)
+        static const float lampX4[10][3] = {
+            {-105, -29.05f, -1}, {-120, -29.05f, -1}, {-135, -29.05f, -1},
+            {105, -29.05f, -1}, {120, -29.05f, -1}, {135, -29.05f, -1},
+            {-112, -34.75f, 1}, {-128, -34.75f, 1}, {112, -34.75f, 1}, {128, -34.75f, 1}};
+        for (int i = 0; i < 10; i++) {
+            float lx = lampX4[i][0], ly = lampX4[i][1], ld = lampX4[i][2];
+            addMeshInst(MESH_STREET_LAMP, lx, ly, 0.0f, ld < 0.0f ? 3.14159265f : 0.0f,
+                        0.85f, 0.85f, 0.75f, 128, 128, 128, 58.0f);
+            addGlowBox(lx, ly + ld * 0.30f, 3.05f, 0.34f, 0.24f, 0.16f, makeColor(255, 214, 130));
+            addCollisionBox(lx, ly, 0.35f, 0.35f);
+        }
+        for (int si = 0; si < 11; si++) {
+            float lx = -120.0f + (float)si * 24.0f;
+            addMeshInst(MESH_STREET_LAMP, lx, -65.0f, 0.0f, 3.14159265f,
+                        0.85f, 0.85f, 0.75f, 128, 128, 128, 58.0f);
+            addGlowBox(lx, -65.3f, 3.05f, 0.34f, 0.24f, 0.16f, makeColor(255, 214, 130));
+            addCollisionBox(lx, -65.0f, 0.35f, 0.35f);
+        }
+        static const float lampRing4[4][2] = {{-64, -19.05f}, {-80, -19.05f}, {64, -19.05f}, {80, -19.05f}};
+        for (int i = 0; i < 4; i++) {
+            addMeshInst(MESH_STREET_LAMP, lampRing4[i][0], lampRing4[i][1], 0.0f, 0.0f,
+                        0.85f, 0.85f, 0.75f, 128, 128, 128, 58.0f);
+            addGlowBox(lampRing4[i][0], lampRing4[i][1] + 0.30f, 3.05f, 0.34f, 0.24f, 0.16f, makeColor(255, 214, 130));
+            addCollisionBox(lampRing4[i][0], lampRing4[i][1], 0.35f, 0.35f);
+        }
+        // Baeume Ortsenden + Suedring-Gaerten (16 Mesh-Instanzen)
+        static const float treeX4[10][2] = {
+            {-102, -28.3f}, {-117, -28.3f}, {-132, -28.3f},
+            {102, -28.3f}, {117, -28.3f}, {132, -28.3f},
+            {-102, -36.2f}, {102, -36.2f}, {-132, -36.2f}, {132, -36.2f}};
+        for (int i = 0; i < 10; i++) {
+            float tx = treeX4[i][0], ty = treeX4[i][1];
+            int tm = (i % 2 == 0) ? MESH_TREE_OAK : MESH_TREE_PINE;
+            float ts = tm == MESH_TREE_OAK ? 0.85f : 0.80f;
+            addMeshInst(tm, tx, ty, 0.0f, (float)i * 0.9f + 1.1f, ts, ts, ts, 107, 121, 98, 100.0f);
+            addCollisionBox(tx, ty, 0.6f, 0.6f);
+        }
+        static const float treeSued4[6] = {-72.0f, -40.0f, -8.0f, 24.0f, 56.0f, 88.0f};
+        for (int i = 0; i < 6; i++) {
+            int tm = (i % 2 == 0) ? MESH_TREE_OAK : MESH_TREE_PINE;
+            float ts = tm == MESH_TREE_OAK ? 0.85f : 0.80f;
+            addMeshInst(tm, treeSued4[i], -70.4f, 0.0f, (float)i * 1.3f, ts, ts, ts, 107, 121, 98, 100.0f);
+            addCollisionBox(treeSued4[i], -70.4f, 0.6f, 0.6f);
+        }
+        // Geparkte Autos an den neuen Strassen (6)
+        makeCar(102.0f, -53.9f, makeColor(150, 90, 70));
+        makeCar(-100.0f, -53.9f, makeColor(90, 120, 170));
+        makeCar(106.0f, -17.3f, makeColor(120, 160, 110));
+        makeCar(-106.0f, -17.3f, makeColor(170, 120, 80));
+        makeCar(112.0f, -67.2f, makeColor(100, 130, 150));
+        makeCar(-112.0f, -67.2f, makeColor(140, 90, 90));
+        // Bushaltestellen an den Ortsenden (2 Unterstaende)
+        static const float busX4[2] = {-118.0f, 118.0f};
+        for (int bi4 = 0; bi4 < 2; bi4++) {
+            float bx3 = busX4[bi4], by3 = -28.75f;
+            addBox(bx3 - 1.3f, by3, 0, 0.12f, 0.12f, 2.2f, makeColor(70, 74, 78));
+            addBox(bx3 + 1.3f, by3, 0, 0.12f, 0.12f, 2.2f, makeColor(70, 74, 78));
+            addBox(bx3, by3, 2.15f, 3.2f, 1.2f, 0.10f, makeColor(70, 120, 80));
+            addBox(bx3, by3, 0.45f, 2.4f, 0.35f, 0.08f, makeColor(140, 120, 92));
+            addCollisionBox(bx3 - 1.3f, by3, 0.3f, 0.3f);
+            addCollisionBox(bx3 + 1.3f, by3, 0.3f, 0.3f);
+        }
+        // Strassennamen an den Ortsenden der Hauptstrasse
+        static const float endSignX[2] = {-144.0f, 144.0f};
+        static const char *endSignText[2] = {"UEFFELNER STRASSE", "OSTLANDSTRASSE"};
+        for (int ni = 0; ni < 2; ni++) {
+            float nx = endSignX[ni], ny = -28.65f;
+            addBox(nx, ny, 0, 0.12f, 0.12f, 2.0f, makeColor(92, 96, 100));
+            addBox(nx, ny, 1.55f, 3.4f, 0.08f, 0.6f, makeColor(238, 240, 236));
+            addSignTextRun(nx, ny - 0.07f, 1.82f, 0.045f, endSignText[ni],
+                           makeColor(24, 84, 44), 0);
+            addCollisionBox(nx, ny, 0.3f, 0.3f);
+        }
+        // Grasbueschel auf den Verge-Streifen (Kreuz aus 2 duennen
+        // Boxen, jedes 4. mit Bluetenpunkt; Deterministisch aus x).
+        for (int line4 = 0; line4 < 3; line4++) {
+            float baseY = line4 == 0 ? -28.45f : (line4 == 1 ? -36.05f : -70.35f);
+            float step4 = line4 == 2 ? 8.0f : 4.0f;
+            float x0 = line4 == 2 ? -120.0f : -144.0f;
+            float x1 = line4 == 2 ? 120.0f : 144.0f;
+            int gi4 = 0;
+            for (float gx = x0; gx <= x1; gx += step4, gi4++) {
+                float jy = sinf(gx * 12.9898f + (float)line4 * 7.0f) * 0.30f;
+                float px3 = gx + jy * 0.4f, py3 = baseY + jy;
+                bool inB = false;
+                for (int vi2 = 0; vi2 < kNumVillageBuildings; vi2++) {
+                    const VillageBuilding *vb3 = &kVillageBuildings[vi2];
+                    if (fabsf(px3 - vb3->x) < vb3->w * 0.5f + 0.3f
+                        && fabsf(py3 - vb3->y) < vb3->d * 0.5f + 0.3f) { inB = true; break; }
+                }
+                if (inB) continue;
+                RGBA g1 = (gi4 % 3 == 0) ? makeColor(84, 128, 68) : makeColor(72, 116, 60);
+                addBox(px3, py3, 0.0f, 0.34f, 0.07f, 0.36f, g1);
+                addBox(px3, py3, 0.0f, 0.07f, 0.34f, 0.30f, makeColor(66, 106, 56));
+                if (gi4 % 4 == 0)
+                    addGlowBox(px3, py3, 0.34f, 0.13f, 0.13f, 0.13f,
+                               (gi4 % 8 == 0) ? makeColor(240, 224, 130) : makeColor(238, 238, 228));
+            }
+        }
+    }
+    printf("village built buildings=%d enterable=8 houses=%d\n",
+           kNumVillageBuildings, kNumVillageBuildings - 8);
     fflush(stdout);
 }
 
@@ -6908,14 +6932,13 @@ static void buildRoom() {
     addBox(0, -8.42f, 1.55f, 4.4f, 0.12f, 1.15f, makeColor(238, 232, 214));
     addBox(-1.55f, -8.52f, 1.78f, 0.66f, 0.06f, 0.78f, makeColor(178, 34, 34));
     addSignQuad(SIGN_ASYLHEIM_HESEPE, 0.0f, -8.55f, 2.12f, 4.4f, 0.9f, -1.5708f);
-    // GTA-Eingangsmarker an der Hallentuer (die Halle selbst ist der
-    // physische Hauptraum: Stationen und Bewohner sind dort verankert).
-    addGlowBox(0.0f, -9.55f, 0.01f, 1.7f, 1.3f, 0.06f, makeColor(255, 105, 180));
-    addGlowBox(0.0f, -9.55f, 0.0f, 0.45f, 0.45f, 2.2f, makeColor(255, 160, 210));
+    // Physische Doppeltuer in der Hallen-Suedluecke (x -1,7..1,7):
+    // Blaetter an den Angeln, oeffnen bei Annaeherung nach innen.
+    registerDoor("heim-halle", -1.7f, -8.15f, 1.0f, 0.0f, 0.0f, 1.0f,
+                 1.7f, 1.70f, 0, makeColor(96, 70, 44), makeColor(255, 214, 140));
+    registerDoor("heim-halle", 1.7f, -8.15f, -1.0f, 0.0f, 0.0f, 1.0f,
+                 1.7f, 1.70f, 0, makeColor(96, 70, 44), makeColor(255, 214, 140));
 
-    // Eingang: offene Tuerfluegel flach an der Wand innen (keine Kollision).
-    addBoxPTex(-1.95f, -7.95f, 0, 0.5f, 0.08f, 2.0f, woodCol, 3, woodColB, -1, TEX_WOOD);
-    addBoxPTex(1.95f, -7.95f, 0, 0.5f, 0.08f, 2.0f, woodCol, 3, woodColB, -1, TEX_WOOD);
     // Room dividers (web walls, shortened for 1.5 m door gaps).
     addWallBoxPTex(-9.35f, 0.8f, 9.5f, 0.25f, 0.95f, wallCol, 7, wallColB, TEX_PLASTER);
     addWallBoxPTex(-3.1f, 4.4f, 0.25f, 7.0f, 0.95f, wallCol, 7, wallColB, TEX_PLASTER);
@@ -7049,6 +7072,11 @@ static void buildRoom() {
         addWallBoxPTex(7.95f, -11.65f, 1.7f, 0.35f, 1.5f, synWall, 7, synWallB, TEX_PLASTER);
         addWallBoxPTex(11.05f, -11.65f, 1.7f, 0.35f, 1.5f, synWall, 7, synWallB, TEX_PLASTER);
         addBox(9.5f, -11.65f, 1.5f, 5.2f, 0.45f, 0.1f, goldCol); // Gesims ueber der Suedwand
+        // Physische Tueren: Suedaussen-Tuer (y=-11,65) + Gangtuer zur Halle (y=-8,15)
+        registerDoor("synagoge", 8.7f, -11.65f, 1.0f, 0.0f, 0.0f, 1.0f,
+                     1.6f, 1.45f, 0, makeColor(74, 56, 38), makeColor(255, 214, 140));
+        registerDoor("synagoge", 8.7f, -8.15f, 1.0f, 0.0f, 0.0f, -1.0f,
+                     1.6f, 1.45f, 0, makeColor(74, 56, 38), makeColor(255, 214, 140));
         addGlowBox(6.88f, -9.9f, 0.7f, 0.12f, 1.1f, 0.7f, makeColor(255, 214, 140)); // Fenster West
         addGlowBox(12.12f, -9.9f, 0.7f, 0.12f, 1.1f, 0.7f, makeColor(255, 214, 140)); // Fenster Ost
         addBox(9.5f, -8.35f, 0, 1.6f, 1.1f, 1.35f, woodCol);
@@ -7199,12 +7227,6 @@ static void buildRoom() {
                 if (li < 2 && bulliLightCpu[li] >= 0)
                     cpuBoxes[bulliLightCpu[li]].glow = 1;
             }
-            for (int bi = 0; bi < 2; bi++) {
-                bulliBeamCpu[bi] = appendCpuBox(cenB0, axB0, axB1, axB2,
-                                                2.3f, 0.34f, 0.03f, 0.0f,
-                                                makeColor(255, 196, 105));
-                if (bulliBeamCpu[bi] >= 0) cpuBoxes[bulliBeamCpu[bi]].glow = 1;
-            }
         }
         addBox(-7.4f, -17.5f, 0, 0.1f, 0.1f, 1.3f, darkMetal);
         addBox(-5.6f, -17.5f, 0, 0.1f, 0.1f, 1.3f, darkMetal);
@@ -7286,26 +7308,14 @@ static void buildRoom() {
         }
     }
 
+    // PORT-DRESSING (Muse): Leitplanken, Bushaltestellen, Heim-
+    // Ausbauten und Hof-Details vor dem Dorf (statisch, 0 wallCols).
+    portBuildDressing();
     // Dorfwelt Hesepe: Strassen, vier begehbare Versorgungsgebaeude
     // und Wohnhaus-Kulissen aus der Gebaeudetabelle (suedlich des Tors).
     buildVillage();
-    gtaPortalDecorBuild(); // GTA-PORTAL-DECOR HOOK: Innen-Dekor der 5 Portal-Raeume
-    gtaGfxHallInteriorBuild(); // GTA-GFX-HALL-INTERIOR HOOK: LAB-Hallen-Innenraum vor dem Spieler-Block (46 Boxen, 0 wallCols)
-    // GTA-HESEPE-1TO1 HOOK: Ortsschilder/Bahnuebergang, 5 Wahrzeichen
-    // und 1600-m-Makro-Welt (Basiskern + 5 Portale bleiben geschuetzt).
-    // Portal-Dekor zuerst: seine 3000er-Decke bleibt vom Zuwachs frei.
-    gtaRoadsideBuild();
-    hesepeLandmarksBuild();
-    hesepe1to1BuildAll();
-    gfxFolBootHook(); // GTA-GFX-FOLIAGE-FENCES HOOK: Pfeiler 10 vor Spieler-Block (Far-Render-Raster)
-    cpBootHook(); // GTA-GFX-COURTYARD-PROPS HOOK: statisch vor Spieler-Block -> far_render-Grid
-    hpBootHook(); // GTA-PS2-GFX-HERO-POLISH HOOK: 36 Nahdetails statisch vor Spieler-Block -> far_render-Grid
-    gfxStaticBootHook(); // GTA-GFX-DETAILS HOOK: Fahrbahnmarkierungen + Dachdetails vor Spieler-Block (statisches Grid, 450 m)
-    gfxGuardBootHook(); // GTA-GFX-GUARDRAILS-POSTS HOOK: B68-Leitplanken + Reflektor-Pfosten vor Spieler-Block (statisches Grid, 450 m)
-    gfxBusBootHook(); // GTA-GFX-BUS-SHELTERS HOOK: 6 Haltestellen-Haeuschen vor Spieler-Block (statisches Grid, 450 m)
-    { int pOk = 0; for (int pi3 = 0; pi3 < 5; pi3++) if (portalMarkerCpu[pi3] >= 0) pOk++;
-      printf("portal_checks interiors=5 markers=%d wallcols=%d cpu_boxes=%d\n",
-             pOk, numWallCols, numCpuBoxes); fflush(stdout); }
+    printf("door_checks doors=%d interiors=8 cpu_boxes=%d wallcols=%d\n",
+           numDoors, numCpuBoxes, numWallCols); fflush(stdout);
 
     buildingPlayer = true;
     playerCpuStart = numCpuBoxes;
@@ -7314,7 +7324,7 @@ static void buildRoom() {
     playerMeshIdx = addCharMesh(&playerFig, playerX, playerY, playerYaw, makeColor(51, 82, 107));
     buildingPlayer = false;
     playerCpuCount = numCpuBoxes - playerCpuStart;
-    gfxBootHook(); // GTA-GFX-LIGHTING HOOK: 26 Boxen im dynamischen Pool ab playerCpuStart anlegen (0 wallCols)
+    portBulliBoot(); // PORT-BULLI: Anbauteile im dynamischen Bereich
     // Residents (asylum seekers), police and security officers.
     makeNpc(NPC_RESIDENT, -8, -3.1f, -1.5708f,
             makeColor(92, 84, 78), makeColor(178, 84, 62),
@@ -7323,7 +7333,7 @@ static void buildRoom() {
     // startete in seiner Figur. Etwas nach Norden in den Flur gerueckt.
     makeNpc(NPC_RESIDENT, -2.6f, -2.6f, 3.1415f,
             makeColor(100, 84, 70), makeColor(178, 120, 40),
-            makeColor(160, 110, 70), makeColor(61, 107, 122), "HERMANN");
+            makeColor(160, 110, 70), makeColor(61, 107, 122), "OMAR");
     // Bewohner 3+4 ziehen erst mit Betten-Ausbau Lv1/Lv2 ein (eigene
     // Betten im Schlafzimmer, siehe Bett-Positionen unten im Bau).
     makeNpc(NPC_RESIDENT, -9.0f, 4.6f, -1.5708f,
@@ -7396,6 +7406,16 @@ static void buildRoom() {
         playerWeaponCpu = appendCpuBox(cen0, ax0, ax1, ax2,
                                        0.34f, 0.08f, 0.10f, 0.0f,
                                        makeColor(55, 58, 66));
+        playerWeaponCpuB = appendCpuBox(cen0, ax0, ax1, ax2,
+                                        0.17f, 0.045f, 0.05f, 0.0f,
+                                        makeColor(40, 42, 48));
+        playerWeaponCpuC = appendCpuBox(cen0, ax0, ax1, ax2,
+                                        0.07f, 0.06f, 0.15f, 0.0f,
+                                        makeColor(92, 64, 40));
+        if (playerWeaponCpuC >= 0 && playerWeaponCpuC < numCpuBoxes) {
+            cpuBoxes[playerWeaponCpuC].texTop = TEX_WOOD;
+            cpuBoxes[playerWeaponCpuC].texSide = TEX_WOOD;
+        }
         for (int i = 0; i < 6; i++) {
             wasteCpu[i] = appendCpuBox(cen0, ax0, ax1, ax2,
                                        0.38f, 0.28f, 0.16f, 0.0f,
@@ -7403,15 +7423,6 @@ static void buildRoom() {
             wasteActive[i] = false;
             wasteX[i] = 0.0f; wasteY[i] = 0.0f;
         }
-        for (int i = 0; i < 6; i++) {
-            kotCpu[i] = appendCpuBox(cen0, ax0, ax1, ax2,
-                                     0.42f, 0.32f, 0.14f, 0.0f,
-                                     makeColor(101, 67, 33));
-            kotPileOn[i] = false;
-            kotX[i] = 0.0f; kotY[i] = 0.0f; kotAge[i] = 0.0f;
-        }
-        kotRecount();
-        kotNextIn = kotRandRange(70.0f, 110.0f);
         // Blutlachen: flache, dunkelrote Decals auf dem Boden.
         for (int i = 0; i < kBloodPool; i++) {
             bloodCpu[i] = appendCpuBox(cen0, ax0, ax1, ax2,
@@ -7422,12 +7433,12 @@ static void buildRoom() {
             bloodR[i] = 0.0f; bloodAge[i] = 0.0f;
         }
     }
-    // Ego-Haende/Waffe (nur 1st-Person): 16 Boxen, je Bild in den
+    // Ego-Haende/Waffe (nur 1st-Person): 12 Boxen, je Bild in den
     // Kamera-Raum gelegt (poseViewModels). Start versteckt.
     {
         float cen0[3] = {0, -20, -10};
         float ax0[3] = {1, 0, 0}, ax1[3] = {0, 1, 0}, ax2[3] = {0, 0, 1};
-        for (int i = 0; i < 16; i++) {
+        for (int i = 0; i < 12; i++) {
             vmCpu[i] = appendCpuBox(cen0, ax0, ax1, ax2,
                                     0.05f, 0.05f, 0.05f, 0.0f,
                                     makeColor(216, 170, 128));
@@ -7436,19 +7447,6 @@ static void buildRoom() {
     }
     // Fahrender Verkehr + spazierende Dorfbewohner auf der Hauptstrasse.
     initTrafficWalkers();
-    cityLifeBootHook(); // GTA-CITY-LIFE HOOK
-    livingWorldBootHook(); // GTA-LIVING-WORLD HOOK
-    aliveBootHook(); // HESEPE-ALIVE HOOK
-    vlBootHook(); // WAVE4-VL HOOK: nach Spieler-Block -> dynamischer Bereich
-    rlBootHook(); // GTA-RURAL-LIFE HOOK: direkt nach vlBootHook -> dynamischer Bereich
-    gfxDynBootHook(); // GTA-GFX-DETAILS HOOK: 24 Abendfenster im dynamischen Bereich (ab playerCpuStart)
-    bulliUpBootHook(); // GTA-GFX-BULLI-UPGRADES HOOK: 8 Upgrade-Anbauteile im dynamischen Bereich (ab playerCpuStart)
-    nlBootHook(); // WAVE5-NL HOOK: direkt nach vlBootHook -> dynamischer Bereich
-    tlBootHook(); // GTA-GFX-TRAFFIC-LIGHTS HOOK: direkt nach nlBootHook -> dynamischer Bereich
-    rpBootHook(); // GTA-GFX-RAIN-PUDDLES HOOK: direkt nach nlBootHook -> dynamischer Bereich
-    wfBootHook(); // GTA-GFX-WATER-FLAGS HOOK: direkt nach nlBootHook -> dynamischer Bereich
-    gpBootHook(); // GTA-GFX-PARTICLES HOOK: direkt nach nlBootHook -> dynamischer Bereich
-    he3dBootHook(); // GTA-GFX-HEIM-EXP3D HOOK: direkt nach gpBootHook -> dynamischer Bereich
     initDiagTriangle();
     poseFigure(&playerFig, playerX, playerY, playerYaw, 0.0f);
     for (int i = 0; i < numNpcs; i++)
@@ -7464,27 +7462,22 @@ static void buildRoom() {
     runIncrementalSelfTest();
     runBulliWeatherSelfTest();
     runWealthSelfTest();
-    runCityLifeSelfTest(); // GTA-CITY-LIFE HOOK
-    wvmRunChecks();
-    mgRunChecks();
     runEssenceSelfTest();
-    runKotSelfTest();
-    runAnimRadioSelfTest(); // GTA-ANIM-RADIO HOOK
     showMsg("STEUERWOCHE 1 LAEUFT", "1. L-STICK LAUFEN R-STICK UMSCHAUEN",
-            "2. KREIS AN SARA/HERMANN KREUZ AN STATIONEN",
+            "2. KREIS AN SARA/OMAR KREUZ AN STATIONEN",
             "3. DORF IM SUEDEN - UPGRADE AN WERKBANK",
             120, 220, 255, 7.0f, false);
     {
         int checks = (evaluateShot(NPC_RESIDENT) == SHOT_WASTE ? 1 : 0)
-                   + (evaluateShot(NPC_POLICE) == SHOT_FAIL ? 1 : 0)
-                   + (evaluateShot(NPC_SECURITY) == SHOT_FAIL ? 1 : 0)
+                   + (evaluateShot(NPC_POLICE) == SHOT_WASTE ? 1 : 0)
+                   + (evaluateShot(NPC_SECURITY) == SHOT_WASTE ? 1 : 0)
                    + (evaluateShot(-1) == SHOT_SAFE ? 1 : 0);
         float behind = noticeDelayFor(1.5708f, 0.0f, -1.0f);
         float front = noticeDelayFor(1.5708f, 0.0f, 1.0f);
         printf("npcs=%d police=1 security=2 residents=%d\n", numNpcs, residentCount());
-        printf("rule_checks waste=%d fail=%d safe=%d delay_ok=%d\n",
+        printf("rule_checks waste=%d wound=%d safe=%d delay_ok=%d\n",
                evaluateShot(NPC_RESIDENT) == SHOT_WASTE ? 1 : 0,
-               evaluateShot(NPC_POLICE) == SHOT_FAIL ? 1 : 0,
+               evaluateShot(NPC_POLICE) == SHOT_WASTE ? 1 : 0,
                evaluateShot(-1) == SHOT_SAFE ? 1 : 0,
                (checks == 4 && behind > front) ? 1 : 0);
         printf("corpse_checks blood_pool=%d fee=%d busse=%d\n",
@@ -7502,6 +7495,14 @@ static void buildRoom() {
     printf("mainmenu open weiter=%d music=%d sfx=%d voice=%d\n",
            menuSessionStarted ? 1 : 0, optVolMusic, optVolSfx, optVoiceOn);
     fflush(stdout);
+    // R12: Enge bilanz + Start-Abschnitt (Spieler steht noch am Spawn).
+    printf("limits meshes=%d/%d ovf=%d boxes=%d/%d ovf=%d walls=%d/%d ovf=%d atomics=%d/%d ovf=%d\n",
+           numCpuMeshes, MAX_CPU_MESHES, meshOverflow,
+           numCpuBoxes, MAX_CPU_BOXES, boxOverflow,
+           numWallCols, MAX_WALL_COLS, wallOverflow,
+           numAtomics, MAX_ATOMICS, atomicOverflow);
+    fflush(stdout);
+    updateSections(true);
 }
 
 // Input: left stick (analog) plus D-pad keys, tracked by the skeleton.
@@ -7551,8 +7552,10 @@ static bool segHitsBox(float x0, float y0, float x1, float y1,
     return true;
 }
 static bool losClear(float x0, float y0, float x1, float y1) {
-    for (int i = 0; i < numWallCols; i++)
+    for (int i = 0; i < numWallCols; i++) {
+        if (wallCols[i].secSt == 2) continue; // R12: ferne Abschnitte ueberspringen
         if (segHitsBox(x0, y0, x1, y1, &wallCols[i])) return false;
+    }
     return true;
 }
 static int findAimTarget() {
@@ -7601,176 +7604,16 @@ static void killResident(int idx) {
     n->hp = 0.0f;
     n->bleedT = 0.0f;
     n->startled = false;
-    n->aggroT = 0.0f;
-    n->attackCd = 0.0f;
-    bool intruder = n->kind == NPC_INTRUDER;
-    if (!intruder) freeCaregiverOf(idx);
+    freeCaregiverOf(idx);
     if (paperChannelNpc == idx) paperChannelNpc = -1;
-    if (westeActive && westeNpc == idx) {
-        westeActive = false; westeNpc = -1; weste_countdown = 0.0f;
-        n->weste = false;
-        weste_nextIn = westeNextDelay();
-        if (westeCpu >= 0 && westeCpu < numCpuBoxes) cpuBoxes[westeCpu].hidden = 1;
-    }
     for (int i = 0; i < 4; i++) spawnBlood(n->curX, n->curY, 0.30f);
-    if (intruder) {
-        for (int si = 0; si < 3; si++) {
-            if (synIntruders[si].npcIdx == idx) {
-                synIntruders[si].state = SYN_OFF;
-                synIntruders[si].scare = 0.0f;
-            }
-        }
-        printf("corpse dead intruder=%s inside=%d geld=%d\n",
-               n->name, synInsideCount(), geld);
-        showMsg("EINDRINGLING ERSCHOSSEN", "BESTATTER VERWEIGERT AUCH IHN",
-                "MUELLABFUHR: QUADRAT AN DER LEICHE", "",
-                255, 60, 60, 8.0f, false);
-        luaEvent("intruder_dead", idx, synInsideCount());
-    } else {
-        printf("corpse dead resident=%s residents=%d geld=%d\n",
-               n->name, residentCount(), geld);
-        showMsg("BEWOHNER VERBLUTET", "BESTATTER VERWEIGERT ASYLANTEN",
-                "MUELLABFUHR: QUADRAT AN DER LEICHE", "",
-                255, 60, 60, 8.0f, false);
-        luaEvent("resident_dead", idx, residentCount());
-    }
-    audioTone(2);
-}
-
-// Sprengweste: Kamikaze kurz stoppen. Die Explosion toetet den
-// Bewohner (Leiche/Muellabfuhr wie sonst), reisst 8-12 Blutspritzer
-// und kostet alle im Umkreis von 3,5 m genau 55 HP (Spieler
-// inklusive). Keine Staatsbuerger-Busse, kein Checkpoint-Reload
-// durch die Explosion selbst; bei 0 HP laeuft der KO-Flow an.
-static void westeDeactivate() {
-    if (westeNpc >= 0 && westeNpc < numNpcs) npcs[westeNpc].weste = false;
-    westeActive = false;
-    westeNpc = -1;
-    weste_countdown = 0.0f;
-    if (westeCpu >= 0 && westeCpu < numCpuBoxes) cpuBoxes[westeCpu].hidden = 1;
-}
-static void westeExplode() {
-    if (!westeActive || westeNpc < 0 || westeNpc >= numNpcs) return;
-    int idx = westeNpc;
-    Npc *n = &npcs[idx];
-    float ex = n->curX, ey = n->curY;
-    char nm[12];
-    strncpy(nm, n->name, 11); nm[11] = 0;
-    westeDeactivate();
-    if (!n->dead) killResident(idx);
-    int splashes = 8 + (rand() % 5);
-    for (int i = 4; i < splashes; i++) spawnBlood(ex, ey, 0.30f);
-    for (int i = 0; i < numNpcs; i++) {
-        if (i == idx || npcs[i].dead) continue;
-        float dx = npcs[i].curX - ex, dy = npcs[i].curY - ey;
-        if (dx * dx + dy * dy > 12.25f) continue;
-        npcs[i].hp -= 55.0f;
-        if ((npcs[i].kind == NPC_RESIDENT || npcs[i].kind == NPC_INTRUDER)
-            && npcs[i].hp <= 0.0f) killResident(i);
-        else if (npcs[i].kind != NPC_RESIDENT && npcs[i].kind != NPC_INTRUDER
-            && npcs[i].hp < 10.0f) npcs[i].hp = 10.0f;
-    }
-    float pdx = playerX - ex, pdy = playerY - ey;
-    if (pdx * pdx + pdy * pdy <= 12.25f) playerHp -= 55.0f;
-    char l3[44];
-    snprintf(l3, sizeof(l3), "+%d BLUTSPRITZER", splashes);
-    showMsg("KAMIKAZE HOCHGEGANGEN", "BEWOHNER ZERLEGT - MUELLABFUHR",
-            l3, "MUELLABFUHR: 10 EUR AN DER LEICHE",
+    printf("corpse dead resident=%s residents=%d geld=%d\n",
+           n->name, residentCount(), geld);
+    showMsg("BEWOHNER VERBLUTET", "BESTATTER VERWEIGERT ASYLANTEN",
+            "MUELLABFUHR: QUADRAT AN DER LEICHE", "",
             255, 60, 60, 8.0f, false);
-    printf("weste_exploded resident=%s splashes=%d player_hp=%.0f geld=%d\n",
-           nm, splashes, (double)playerHp, geld);
-    fflush(stdout);
-    luaEvent("weste_exploded", idx, splashes);
+    luaEvent("resident_dead", idx, residentCount());
     audioTone(2);
-    weste_nextIn = westeNextDelay();
-    saveCheckpoint();
-    if (playerHp <= 0.0f) {
-        playerHp = 100.0f;
-        playerKoCount++;
-        gameState = GS_FAIL;
-        failTimer = 2.6f;
-        staatsBusseOffen = false;
-        printf("weste player ko count=%d\n", playerKoCount);
-        fflush(stdout);
-    }
-}
-static void westeTryDefuse() {
-    if (!westeActive || westeNpc < 0 || westeNpc >= numNpcs) return;
-    int idx = westeNpc;
-    char nm[12];
-    strncpy(nm, npcs[idx].name, 11); nm[11] = 0;
-    if ((rand() % 100) < 50) {
-        westeDeactivate();
-        creditGeldNow(20);
-        ruf = clampRufVal(ruf + 2);
-        char l2[44];
-        snprintf(l2, sizeof(l2), "%s LEBT - RUF +2", nm);
-        showMsg("WESTE ENTSCHAERFT", "+20 EUR FINDERLOHN", l2,
-                "50% WAR KNAPP - KAUM BLUT", 120, 255, 140, 5.0f, false);
-        printf("weste_entschaerft resident=%s geld=%d ruf=%d\n",
-               nm, geld, ruf);
-        fflush(stdout);
-        luaEvent("weste_entschaerft", idx, 20);
-        weste_nextIn = westeNextDelay();
-        saveCheckpoint();
-    } else {
-        printf("weste defuse failed resident=%s countdown=%.1f\n",
-               nm, (double)weste_countdown);
-        fflush(stdout);
-        westeExplode();
-    }
-}
-static void westeTrigger(int idx) {
-    Npc *n = &npcs[idx];
-    westeActive = true;
-    westeNpc = idx;
-    weste_countdown = 25.0f;
-    n->weste = true;
-    n->startled = false;
-    if (paperChannelNpc == idx) paperChannelNpc = -1;
-    if (westeCpu < 0) {
-        float cen0[3] = {0, -10, -5};
-        float ax0[3] = {1, 0, 0}, ax1[3] = {0, 1, 0}, ax2[3] = {0, 0, 1};
-        westeCpu = appendCpuBox(cen0, ax0, ax1, ax2,
-                                0.34f, 0.30f, 0.28f, 0.0f,
-                                makeColor(220, 30, 30));
-    }
-    char l1[44];
-    snprintf(l1, sizeof(l1), "SPRENGWESTE: %s", n->name);
-    showMsg(l1, "25 SEKUNDEN - WEG ODER SICHERHEITSDIENST",
-            "WESTE BLINKT ROT", "QUADRAT NAH = ENTSCHAERFEN 50%",
-            255, 60, 60, 6.0f, false);
-    msgPulse = true;
-    printf("weste_countdown start resident=%s seconds=25 x=%.1f y=%.1f\n",
-           n->name, (double)n->curX, (double)n->curY);
-    fflush(stdout);
-    luaEvent("weste_countdown", idx, 25);
-    audioTone(2);
-}
-static void westeUpdate(float dt) {
-    if (westeActive) {
-        if (westeNpc < 0 || westeNpc >= numNpcs || npcs[westeNpc].dead
-            || npcs[westeNpc].kind != NPC_RESIDENT
-            || !npcs[westeNpc].joined) {
-            westeDeactivate();
-            weste_nextIn = westeNextDelay();
-            return;
-        }
-        weste_countdown -= dt;
-        if (weste_countdown <= 0.0f) westeExplode();
-        return;
-    }
-    if (weekNumber < 2) return; // erst nach der ersten Woche
-    weste_nextIn -= dt;
-    if (weste_nextIn > 0.0f) return;
-    int cand[28];
-    int ncand = 0;
-    for (int i = 0; i < numNpcs; i++) {
-        if (npcs[i].kind == NPC_RESIDENT && npcs[i].joined
-            && !npcs[i].dead && !npcs[i].offStage) cand[ncand++] = i;
-    }
-    if (ncand <= 0) { weste_nextIn = 10.0f; return; }
-    westeTrigger(cand[rand() % ncand]);
 }
 
 static void spawnWaste(float x, float y) {
@@ -7990,8 +7833,20 @@ static void enginePollPad(void) {
                 active = d;
             }
         }
+        // D-Pad ist Inventar-/Menue-Steuerung, NICHT Bewegung: die
+        // Keys bleiben immer 0 (Laufen = linker Stick, Drehen =
+        // rechter Stick). Der Filter wirkt jetzt auch auf die
+        // Buttons selbst: nur die aktive Richtung bleibt gesetzt,
+        // Diagonalen und Gegenrichtungen loesen in Menues und im
+        // Inventar-Scroll genau einen Schritt aus.
         for (int d = 0; d < 4; d++)
-            sk::keys[dpadKey[d]] = (d == active) ? 1 : 0;
+            sk::keys[dpadKey[d]] = 0;
+        {
+            const unsigned int dpadAll = 0x1000u | 0x2000u | 0x4000u | 0x8000u;
+            sk::pad.buttons =
+                (sk::pad.buttons & ~dpadAll) |
+                ((active < 4) ? (rawDirs & dpadBit[active]) : 0u);
+        }
         if (active != dpadActiveLogged) {
             dpadActiveLogged = active;
             printf("dpad active=%s raw=0x%04x\n", dpadName[active], rawDirs);
@@ -8055,30 +7910,13 @@ static bool audioFailLogged = false;  // nur Audio-Faden
 // im Audio-Faden erzeugt, damit im Spiel 0,00 ms CPU fuer Musik/SFX
 // anfallen (kein sinf()-Stottern im Takt der Musik mehr).
 static short bgMusicCache[16][8192] __attribute__((aligned(64)));
-static short sfxCache[24][8192] __attribute__((aligned(64))); // GTA-ANIM-RADIO HOOK: Slots 16..22 fuer Radio/Aktion
-static int sfxCacheLen[24]; // GTA-ANIM-RADIO HOOK
+static short sfxCache[16][8192] __attribute__((aligned(64)));
+static int sfxCacheLen[16];
 static bool audioCacheReady = false;
 static int bgPlayStep = 0;
 
-static void audioEnqueue(int kind); // GTA-ZONE-AMBIENCE HOOK fwd (Def. unten)
-static volatile int zaForestMixGain256 = 0; // GTA-ZONE-AMBIENCE HOOK: Pegel aus zaTick
-static volatile int zaHighwayMixGain256 = 0; // GTA-ZONE-AMBIENCE HOOK
-static int zaMixForestPos = 0; // nur Audio-Faden
-static int zaMixHighwayPos = 0; // nur Audio-Faden
-static void zaHostPlay(void *user, int kind, int gain256, int loop) {
-    (void)user;
-    if (loop) {
-        if (kind == ZA_FOREST_WIND) zaForestMixGain256 = gain256;
-        else if (kind == ZA_HIGHWAY_HUM) zaHighwayMixGain256 = gain256;
-    } else if (gain256 > 0 && audioReady) {
-        audioEnqueue(kind); // Einmal-Klaenge (Glocke/Whoosh) in die Mixer-Warteschlange
-    }
-}
 static void buildAudioCache(void) {
     if (audioCacheReady) return;
-    gtaAmbInit(); // GTA-AMBIENT-SFX HOOK: Umgebungs-Puffer einmalig fuellen
-    zaInit(); // GTA-ZONE-AMBIENCE HOOK: Zonen-Puffer einmalig fuellen (Audio-Faden)
-    zaSetPlayFn(zaHostPlay, 0);
     sfxV2InitLut();
     float ph = 0.0f;
     int st = 0;
@@ -8088,17 +7926,15 @@ static void buildAudioCache(void) {
     float eph = 0.0f;
     int est = 0;
     sfxCacheLen[SFX_ENGINE] = renderToneV2(SFX_ENGINE, sfxCache[SFX_ENGINE], 8192, &eph, &est);
-    const int oneShots[15] = {0, 1, 2, 5, 6, 7, 8, 9, 10, 12, 13, 19, 20, 21, 22}; // GTA-ANIM-RADIO HOOK: +Whoosh/Scrub/Wrench/Peel
-    for (int i = 0; i < 15; i++) {
+    const int oneShots[11] = {0, 1, 2, 5, 6, 7, 8, 9, 10, 12, 13};
+    for (int i = 0; i < 11; i++) {
         int k = oneShots[i];
         int dummyStep = i;
         sfxCacheLen[k] = renderToneV2(k, sfxCache[k], 8192, NULL, &dummyStep);
     }
-    int stepAlt = 1; // Schritt-Variante Gras (Slot 15): zweiter Schritt-Render
-    sfxCacheLen[15] = renderToneV2(SFX_STEP, sfxCache[15], 8192, NULL, &stepAlt);
+    sfxCacheLen[SFX_STEP_GRASS] = renderToneV2(SFX_STEP_GRASS, sfxCache[SFX_STEP_GRASS], 8192, NULL, NULL);
     int stepIn = 0;  // Schritt-Variante Innenraum (Slot SFX_STEP_IN)
     sfxCacheLen[SFX_STEP_IN] = renderToneV2(SFX_STEP_IN, sfxCache[SFX_STEP_IN], 8192, NULL, &stepIn);
-    gaBuildRadioCaches(); // GTA-ANIM-RADIO HOOK: 3 Bulli-Radio-Schleifen
     audioCacheReady = true;
 }
 
@@ -8109,7 +7945,7 @@ static const short *getCachedTone(int kind, int *outSamples) {
         *outSamples = 8192;
         return bgMusicCache[s];
     }
-    if (kind >= 0 && kind < 24 && sfxCacheLen[kind] > 0) { // GTA-ANIM-RADIO HOOK: <24
+    if (kind >= 0 && kind < 16 && sfxCacheLen[kind] > 0) {
         *outSamples = sfxCacheLen[kind];
         return sfxCache[kind];
     }
@@ -8136,7 +7972,7 @@ struct MixSfxChan {
     int kind;
     unsigned int stamp;
 };
-static short audioMixBuf[1024] __attribute__((aligned(64))); // 1024 Samples = 2048 B = 46,4 ms
+static short audioMixBuf[512] __attribute__((aligned(64))); // 512 Samples = 1024 B = 23,2 ms (halbierter Block = halbierte SFX-Latenz)
 
 static int audioFeedChunk(const short *buf, int bytes) {
     int off = 0, stalls = 0;
@@ -8211,25 +8047,27 @@ static void audioWorkerMain(void *arg) {
         return;
     }
     if (sifLockSema >= 0) SignalSema(sifLockSema);
-    ChangeThreadPriority(GetThreadId(), 0x48);
     buildAudioCache();
-    ChangeThreadPriority(GetThreadId(), 0x18);
     audioReady = true;
     printf("audio ready freq=22050 bits=16 ch=1 cache=prebaked mixer=8ch\n");
     fflush(stdout);
     if (audioSema >= 0) SignalSema(audioSema);
 
     int bgStep = 0, bgPos = 0;
-    int radioPos = 0; // GTA-ANIM-RADIO HOOK: Position in der Sender-Schleife
     int engPos = 0;
     int voiceMode = 0; // 0=aus, 1=kTelefonPcm (16-Bit), 2=kVoicePcm (8-Bit)
     int voicePos = 0, voiceLen = 0;
     unsigned int voiceOff = 0;
+    // Warteschlange aus 4 Sprachclips: loest eine neue Stimme waehrend
+    // einer laufenden aus, wird sie angehaengt statt sie hart
+    // abzuschneiden oder zu verlieren (SFX laufen weiter). Voll =
+    // neuer Clip faellt aus und wird geloggt.
+    int pendModes[4]; int pendLens[4]; unsigned int pendOffs[4];
+    int pendHead = 0, pendTail = 0, pendCount = 0;
     MixSfxChan sfxCh[6];
     memset(sfxCh, 0, sizeof(sfxCh));
     unsigned int sfxStamp = 1;
     int blockCount = 0;
-    int rainPos = 0; // GTA-AMBIENT-SFX HOOK: Regen-Schleifenposition im Mischer
 
     for (;;) {
         // 1. Alle wartenden Ausloeser sofort (non-blocking) auf freie Kanaele verteilen
@@ -8240,65 +8078,52 @@ static void audioWorkerMain(void *arg) {
             if (kind < 0 || kind == SFX_BG) continue;
             if (!optVoiceOn && (kind == 4 || kind >= 100)) continue;
             if (kind == 4) {
-                voiceMode = 1;
-                voicePos = 0;
-                voiceLen = (int)kTelefonSamples;
-                audioSpeechSent++;
-                printf("audio tone what=speech bytes=%d speech=%d voice=%d\n",
-                       (int)sizeof(kTelefonPcm), audioSpeechSent, audioVoiceSent);
+                if (voiceMode != 0) {
+                    if (pendCount >= 4) {
+                        printf("audio tone what=speech dropped queue=full\n");
+                        fflush(stdout);
+                    } else {
+                        pendModes[pendHead] = 1;
+                        pendLens[pendHead] = (int)kTelefonSamples;
+                        pendOffs[pendHead] = 0;
+                        pendHead = (pendHead + 1) & 3; pendCount++;
+                        printf("audio tone what=speech queued bytes=%d\n",
+                               (int)sizeof(kTelefonPcm));
+                    }
+                } else {
+                    voiceMode = 1;
+                    voicePos = 0;
+                    voiceLen = (int)kTelefonSamples;
+                    audioSpeechSent++;
+                    printf("audio tone what=speech bytes=%d speech=%d voice=%d\n",
+                           (int)sizeof(kTelefonPcm), audioSpeechSent, audioVoiceSent);
+                }
             } else if (kind >= 100) {
                 int clip = kind - 100;
                 if (clip >= 0 && (unsigned)clip < kVoiceClipCount) {
-                    voiceMode = 2;
-                    voiceOff = kVoiceClipOff[clip];
-                    voicePos = 0;
-                    voiceLen = (int)kVoiceClipLen[clip];
-                    audioVoiceSent++;
-                    printf("audio tone what=voice bytes=%d speech=%d voice=%d\n",
-                           voiceLen * 2, audioSpeechSent, audioVoiceSent);
-                }
-            } else if (kind >= ZA_FOREST_WIND && kind <= ZA_PASS_WHOOSH) { // GTA-ZONE-AMBIENCE HOOK: Glocke/Whoosh
-                int slen = 0;
-                const short *spcm = zaPcm(kind, &slen);
-                if (spcm && slen > 0) {
-                    int slot = -1;
-                    for (int c = 0; c < 6; c++) {
-                        if (!sfxCh[c].pcm || sfxCh[c].pos >= sfxCh[c].len) { slot = c; break; }
-                    }
-                    if (slot < 0) {
-                        slot = 0;
-                        for (int c = 1; c < 6; c++) {
-                            if (sfxCh[c].stamp < sfxCh[slot].stamp) slot = c;
+                    if (voiceMode != 0) {
+                        if (pendCount >= 4) {
+                            printf("audio tone what=voice dropped clip=%d queue=full\n", clip);
+                            fflush(stdout);
+                        } else {
+                            pendModes[pendHead] = 2;
+                            pendOffs[pendHead] = kVoiceClipOff[clip];
+                            pendLens[pendHead] = (int)kVoiceClipLen[clip];
+                            pendHead = (pendHead + 1) & 3; pendCount++;
+                            printf("audio tone what=voice queued bytes=%d\n",
+                                   pendLens[(pendHead + 3) & 3] * 2);
                         }
+                    } else {
+                        voiceMode = 2;
+                        voiceOff = kVoiceClipOff[clip];
+                        voicePos = 0;
+                        voiceLen = (int)kVoiceClipLen[clip];
+                        audioVoiceSent++;
+                        printf("audio tone what=voice bytes=%d speech=%d voice=%d\n",
+                               voiceLen * 2, audioSpeechSent, audioVoiceSent);
                     }
-                    sfxCh[slot].pcm = spcm;
-                    sfxCh[slot].pos = 0;
-                    sfxCh[slot].len = slen;
-                    sfxCh[slot].kind = kind;
-                    sfxCh[slot].stamp = ++sfxStamp;
                 }
-            } else if (kind >= AMB_KIND_BELL && kind <= AMB_KIND_SHOP) { // GTA-AMBIENT-SFX HOOK: Umgebung auf freie SFX-Kanaele
-                int slen = 0;
-                const short *spcm = gtaAmbPcm(kind, &slen);
-                if (spcm && slen > 0) {
-                    int slot = -1;
-                    for (int c = 0; c < 6; c++) {
-                        if (!sfxCh[c].pcm || sfxCh[c].pos >= sfxCh[c].len) { slot = c; break; }
-                    }
-                    if (slot < 0) {
-                        slot = 0;
-                        for (int c = 1; c < 6; c++) {
-                            if (sfxCh[c].stamp < sfxCh[slot].stamp) slot = c;
-                        }
-                    }
-                    sfxCh[slot].pcm = spcm;
-                    sfxCh[slot].pos = 0;
-                    sfxCh[slot].len = slen;
-                    sfxCh[slot].kind = kind;
-                    sfxCh[slot].stamp = ++sfxStamp;
-                    printf("audio tone what=amb%d bytes=%d poly=1\n", kind, slen * 2);
-                }
-            } else if (kind >= 0 && kind < 24 && kind != SFX_ENGINE) { // GTA-ANIM-RADIO HOOK: <24
+            } else if (kind >= 0 && kind < 16 && kind != SFX_ENGINE) {
                 int slen = 0;
                 const short *spcm = getCachedTone(kind, &slen);
                 if (spcm && slen > 0) {
@@ -8325,64 +8150,48 @@ static void audioWorkerMain(void *arg) {
             }
         }
 
-        // 2. 512 Samples (23,2 ms) in Ganzzahl-Arithmetik mischen (~0,03 ms EE-CPU!)
+        // 2. 512 Samples (23,2 ms) in Ganzzahl-Arithmetik mischen (~0,02 ms EE-CPU!)
         // Bei aktiver Sprache wird die Hintergrundmusik sanft auf 38% heruntergeregelt.
-        const int bgGain = ((voiceMode != 0) ? 72 : 165) * mgMusicGain256() / 256;
+        const int bgGain = ((voiceMode != 0) ? 72 : 165) * optVolMusic / 100;
         const bool engOn = drivingBulli && sfxCacheLen[SFX_ENGINE] > 0;
-        const int radioStation = (drivingBulli && gaRadioReady) ? gaRadioModeVol : 0; // GTA-ANIM-RADIO HOOK
         const int engLen = sfxCacheLen[SFX_ENGINE];
         const short *bgPtr = bgMusicCache[bgStep & 15];
         const short *engPtr = sfxCache[SFX_ENGINE];
-        const unsigned char *vp = (voiceMode == 2) ? (kVoicePcm + voiceOff) : NULL;
+        const unsigned char *vpBase = (voiceMode == 2) ? (kVoicePcm + voiceOff) : NULL;
 
-        for (int i = 0; i < 1024; i++) {
-            int acc;
-            // GTA-ANIM-RADIO HOOK: Bulli-Radio auf dem Musik-Kanal
-            // (gleiches Auto-Ducking bgGain wie die Hintergrundmusik)
-            if (radioStation > 0) {
-                acc = ((int)gaRadioCache[radioStation - 1][radioPos] * bgGain) >> 8;
-                if (++radioPos >= 65536) radioPos = 0;
-            } else {
-                acc = ((int)bgPtr[bgPos] * bgGain) >> 8;
-                if (++bgPos >= 8192) {
-                    bgPos = 0;
-                    bgStep = (bgStep + 1) & 15;
-                    bgPtr = bgMusicCache[bgStep];
-                }
+        for (int i = 0; i < 512; i++) {
+            int acc = ((int)bgPtr[bgPos] * bgGain) >> 8;
+            if (++bgPos >= 8192) {
+                bgPos = 0;
+                bgStep = (bgStep + 1) & 15;
+                bgPtr = bgMusicCache[bgStep];
             }
             if (engOn) {
-                acc += ((int)engPtr[engPos] * (140 * mgSfxGain256() / 256)) >> 8;
+                acc += ((int)engPtr[engPos] * (140 * optVolSfx / 100)) >> 8;
                 if (++engPos >= engLen) engPos = 0;
-            }
-            {   // GTA-AMBIENT-SFX HOOK: Regen-Schleife (Pegel 0..256 aus dem Hauptfaden)
-                int rg = gtaAmbRainGain256;
-                if (rg > 0) {
-                    acc += ((int)gtaAmbRain[rainPos] * rg * optVolSfx) / 25600;
-                    if (++rainPos >= AMB_RAIN_LEN) rainPos = 0;
-                }
-            }
-            {   // GTA-ZONE-AMBIENCE HOOK: Waldwind-/B68-Schleifen (Pegel aus zaTick)
-                int fg = zaForestMixGain256;
-                if (fg > 0) {
-                    acc += ((int)zaForestPcm[zaMixForestPos] * fg * optVolSfx) / 25600;
-                    if (++zaMixForestPos >= ZA_FOREST_LEN) zaMixForestPos = 0;
-                }
-                int hg = zaHighwayMixGain256;
-                if (hg > 0) {
-                    acc += ((int)zaHighwayPcm[zaMixHighwayPos] * hg * optVolSfx) / 25600;
-                    if (++zaMixHighwayPos >= ZA_HIGHWAY_LEN) zaMixHighwayPos = 0;
-                }
             }
             if (voiceMode == 1) {
                 if (voicePos < voiceLen) acc += (int)kTelefonPcm[voicePos++];
-                else voiceMode = 0;
+                else if (pendCount > 0) {
+                    voiceMode = pendModes[pendTail]; voicePos = 0;
+                    voiceLen = pendLens[pendTail]; voiceOff = pendOffs[pendTail];
+                    pendTail = (pendTail + 1) & 3; pendCount--;
+                    vpBase = (voiceMode == 2) ? (kVoicePcm + voiceOff) : NULL;
+                    if (voiceMode == 1) audioSpeechSent++; else audioVoiceSent++;
+                } else voiceMode = 0;
             } else if (voiceMode == 2) {
-                if (voicePos < voiceLen) acc += ((int)vp[voicePos++] - 128) << 8;
-                else voiceMode = 0;
+                if (voicePos < voiceLen) acc += ((int)vpBase[voicePos++] - 128) << 8;
+                else if (pendCount > 0) {
+                    voiceMode = pendModes[pendTail]; voicePos = 0;
+                    voiceLen = pendLens[pendTail]; voiceOff = pendOffs[pendTail];
+                    pendTail = (pendTail + 1) & 3; pendCount--;
+                    vpBase = (voiceMode == 2) ? (kVoicePcm + voiceOff) : NULL;
+                    if (voiceMode == 1) audioSpeechSent++; else audioVoiceSent++;
+                } else voiceMode = 0;
             }
             for (int c = 0; c < 6; c++) {
                 if (sfxCh[c].pcm && sfxCh[c].pos < sfxCh[c].len) {
-                    acc += ((int)sfxCh[c].pcm[sfxCh[c].pos++] * mgSfxGain256()) >> 8;
+                    acc += ((int)sfxCh[c].pcm[sfxCh[c].pos++] * optVolSfx) / 100;
                 }
             }
             if (acc > 32000) acc = 32000;
@@ -8391,7 +8200,7 @@ static void audioWorkerMain(void *arg) {
         }
 
         // 3. Gemischten Block an audsrv schicken; kurze 10-ms-Pause fuer Grafik-Vorrang
-        int sent = audioFeedChunk(audioMixBuf, 1024 * 2);
+        int sent = audioFeedChunk(audioMixBuf, 512 * 2);
         if (sent < 0) {
             printf("audio stats sent=%d dropped=%d partial=%d\n",
                    audioSent, audioDropped, audioPartial);
@@ -8465,8 +8274,7 @@ static void audioEnqueue(int kind) {
     if (audioDead || audioWorkSema < 0) return;
     if (audioQHead - audioQTail >= 64) {
         if (kind == 1 || kind == 2 || kind == 4 || kind == 6 || kind == 7
-            || kind == 8 || kind == 10 || kind == 12
-            || kind == 19 || kind == 20 || kind == 21 || kind == 22) { // GTA-ANIM-RADIO HOOK: Aktions-Klaenge bevorzugen
+            || kind == 8 || kind == 10 || kind == 12) {
             for (int i = audioQTail; i < audioQHead; i++) {
                 if (audioQ[i & 63] == 3 || audioQ[i & 63] == 5 || audioQ[i & 63] == 11) {
                     audioQ[i & 63] = -1;
@@ -8510,18 +8318,52 @@ static void phoneSpeechPlay() {
 // Audio-Bereitschaft bleibt es beim Text (fehlersicher wie Telefon).
 static void voicePlay(int clip) {
     if (clip < 0 || (unsigned)clip >= kVoiceClipCount) return;
-    static float voiceLastAt = -10.0f;
     if (!optVoiceOn) {
         printf("voice clip skipped (option aus) clip=%d\n", clip);
         fflush(stdout);
         return;
     }
-    if (!audioReady) return;
-    if (audioNow - voiceLastAt < 1.0f) return;
-    voiceLastAt = audioNow;
+    if (!audioReady) {
+        printf("voice clip skipped (audio nicht bereit) clip=%d\n", clip);
+        fflush(stdout);
+        return;
+    }
+    // Kein Zeitabstand-Filter mehr: Ein Clip unmittelbar nach einem
+    // anderen (z. B. Story-Zeile direkt nach Missions-Zeile) wird vom
+    // Audio-Faden in die 4er-Warteschlange eingereiht statt verloren.
     printf("voice clip enqueue clip=%d samples=%d\n", clip, (int)kVoiceClipLen[clip]);
     fflush(stdout);
     audioEnqueue(100 + clip);
+}
+// ---- Missions-Voices: Start (43+idx), Zwischenstand (53+idx),
+// Fehlschlag (63+idx). Fehlschlag setzt den Zustand auf 0 zurueck,
+// damit der naechste Versuch die Start-Zeile erneut spielen kann.
+static void missionVoiceStart(int idx) {
+    if (idx < 0 || idx > 9 || missionDone[idx] || missionVoiceState[idx] != 0) return;
+    missionVoiceState[idx] = 1;
+    printf("mission voice start idx=%d clip=%d\n", idx, 43 + idx);
+    fflush(stdout);
+    luaEvent("mission_voice", idx, 1);
+    voicePlay(43 + idx);
+}
+static void missionVoiceMid(int idx) {
+    if (idx < 0 || idx > 9 || missionDone[idx] || missionVoiceState[idx] != 1) return;
+    missionVoiceState[idx] = 2;
+    printf("mission voice mid idx=%d clip=%d\n", idx, 53 + idx);
+    fflush(stdout);
+    luaEvent("mission_voice", idx, 2);
+    voicePlay(53 + idx);
+}
+static void missionVoiceFail(int idx) {
+    if (idx < 0 || idx > 9 || missionDone[idx]) return;
+    missionVoiceState[idx] = 0; // Neustart des Versuchs moeglich
+    static float failLastAt[10] = {-99, -99, -99, -99, -99, -99, -99, -99, -99, -99};
+    if (audioNow - failLastAt[idx] < 8.0f) return; // keine Wiederholung im Takt
+    failLastAt[idx] = audioNow;
+    printf("mission voice fail idx=%d clip=%d\n", idx, 63 + idx);
+    fflush(stdout);
+    luaEvent("mission_voice", idx, 3);
+    voicePlay(63 + idx);
 }
 static void audioTone(int kind) {
     if (!audioReady) return;
@@ -8534,7 +8376,6 @@ static void audioTone(int kind) {
 static void sfxPlay(int kind) {
     if (!audioReady) return;
     audioEnqueue(kind);
-    if (kind == 6) audioEnqueue(AMB_KIND_SHOP); // GTA-AMBIENT-SFX HOOK: Kassenklingel zu Kauf/Lieferung
 }
 static void enginePollAudio(float dt, float elapsed) {
     audioNow = elapsed;
@@ -8562,7 +8403,8 @@ static bool luaBroken = false;
 static long luaBudget = 0;
 static const char *kLuaBuiltin =
     "CFG={woche_sekunden=480,steuer_woche_sek=480,tag_dauer_sek=1800,"
-    "ziel_dauer_sek=360,wochengeld_pro_bewohner=2,betreuer_kosten=30,"
+    "ziel_dauer_sek=360,lauf_tempo=3.4,sprint_tempo=4.4,"
+    "wochengeld_pro_bewohner=2,betreuer_kosten=30,"
     "zuweisungs_kosten=5,beschwerde_antwort=10,beschwerde_zahlen=18,"
     "anzeige_zahlen=30,bankkredit_limit=30,bankkredit_an=true,"
     "synagoge_belohnung_geld=30,synagoge_belohnung_ruf=3,"
@@ -8606,7 +8448,7 @@ static const char *kLuaBuiltin =
     "bulli_kofferraum1=90,bulli_kofferraum2=180,bulli_kofferraum3=320,"
     "bulli_tank1=75,bulli_tank2=150,bulli_tank3=280,"
     "bulli_motor1=110,bulli_motor2=220,bulli_motor3=380,"
-    "wetter_wechsel_sek=240,anim_bob_prozent=100,radio_start_mode=0}\n"
+    "wetter_wechsel_sek=240}\n"
     "STORY={{titel='ANKOMMEN'},{titel='PAPIERE UND BETREUER'},"
     "{titel='DORF VERSORGEN'},{titel='HEIM AUSBAUEN'},"
     "{titel='SYNAGOGE SICHERN'},{titel='STEUERWOCHE BESTEHEN'}}\n"
@@ -8637,8 +8479,6 @@ static int luaSpielInfo(lua_State *l) {
     if (s[0]) showMsg("SKRIPT", s, "", "", 180, 220, 255, 3.0f, false);
     return 0;
 }
-
-#include "gta_lua_bridge.h"
 static void luaShowError(const char *where, const char *err) {
     printf("lua_load_error where=%s err=%s\n", where, err ? err : "?");
     fflush(stdout);
@@ -8682,10 +8522,11 @@ static void luaReadCfg(void) {
     }
     kWeekSeconds = (float)luaCfgNum("woche_sekunden", 10, 3600, kWeekSeconds);
     kWeekSeconds = (float)luaCfgNum("steuer_woche_sek", 10, 3600, kWeekSeconds);
-    gaCfgBobScale = (float)luaCfgNum("anim_bob_prozent", 0, 200, 100) * 0.01f; // GTA-ANIM-RADIO HOOK
-    gaRadioSetMode((int)luaCfgNum("radio_start_mode", 0, 3, 0));
     cfgDaySeconds = (float)luaCfgNum("tag_dauer_sek", 60, 14400, cfgDaySeconds);
     cfgGoalSeconds = (float)luaCfgNum("ziel_dauer_sek", 5, 3600, cfgGoalSeconds);
+    cfgWalkTempo = (float)luaCfgNum("lauf_tempo", 1.0, 6.0, cfgWalkTempo);
+    cfgSprintTempo = (float)luaCfgNum("sprint_tempo", 1.0, 9.0, cfgSprintTempo);
+    if (cfgSprintTempo < cfgWalkTempo) cfgSprintTempo = cfgWalkTempo;
     kCaregiverHireCost = (int)luaCfgNum("betreuer_kosten", 0, 100000, kCaregiverHireCost);
     kAssignCost = (int)luaCfgNum("zuweisungs_kosten", 0, 100000, kAssignCost);
     cfgIncomePerResident = (int)luaCfgNum("wochengeld_pro_bewohner", 0, 1000, cfgIncomePerResident);
@@ -8817,19 +8658,6 @@ static void luaReadCfg(void) {
     cfgBulliMotorCost[1] = (int)luaCfgNum("bulli_motor2", 0, 100000, cfgBulliMotorCost[1]);
     cfgBulliMotorCost[2] = (int)luaCfgNum("bulli_motor3", 0, 100000, cfgBulliMotorCost[2]);
     cfgWetterWechselSek = (float)luaCfgNum("wetter_wechsel_sek", 30, 3600, cfgWetterWechselSek);
-    // GTA-STORY-QUESTS HOOK: Story-Ausbau/Mikro-Aufgaben aus der Lua-CFG
-    // (scripts.lua: mikro_*, kapitel11/13/14/15; Werte in der Kopfdatei).
-    gtaCfgMicroIntervall = (float)luaCfgNum("mikro_intervall_sek", 10, 3600, gtaCfgMicroIntervall);
-    gtaCfgMicroDauer = (float)luaCfgNum("mikro_dauer_sek", 10, 3600, gtaCfgMicroDauer);
-    gtaCfgMicroErster = (float)luaCfgNum("mikro_erster_sek", 1, 3600, gtaCfgMicroErster);
-    gtaCfgCh11Kaeufe = (int)luaCfgNum("kapitel11_kaeufe", 0, 1000, gtaCfgCh11Kaeufe);
-    gtaCfgCh11Ruf = (int)luaCfgNum("kapitel11_ruf", 0, 100, gtaCfgCh11Ruf);
-    gtaCfgCh13Need = (int)luaCfgNum("kapitel13_need", 0, 100, gtaCfgCh13Need);
-    gtaCfgCh14Ruf = (int)luaCfgNum("kapitel14_ruf", 0, 100, gtaCfgCh14Ruf);
-    gtaCfgCh14Geld = (int)luaCfgNum("kapitel14_geld", 0, 1000000, gtaCfgCh14Geld);
-    gtaCfgCh14Upgrades = (int)luaCfgNum("kapitel14_upgrades", 0, 100, gtaCfgCh14Upgrades);
-    gtaCfgCh15Geld = (int)luaCfgNum("kapitel15_geld", 0, 1000000, gtaCfgCh15Geld);
-    gtaCfgCh15Mikro = (int)luaCfgNum("kapitel15_mikro", 0, 1000, gtaCfgCh15Mikro);
     lua_getfield(luaState, -1, "bankkredit_an");
     if (lua_isboolean(luaState, -1)) cfgBankCreditEnabled = lua_toboolean(luaState, -1) != 0;
     lua_pop(luaState, 1);
@@ -8882,7 +8710,6 @@ static void luaOpenScript(void) {
     lua_setglobal(luaState, "spiel_log");
     lua_pushcfunction(luaState, luaSpielInfo);
     lua_setglobal(luaState, "spiel_info");
-    luaBridgeRegister(luaState);
     lua_sethook(luaState, luaHook, LUA_MASKCOUNT, 1000);
     // Disc-Dateisystem bereit machen (eingebettetes cdfs-Modul; ist es
     // schon aus der Boot-ROM geladen, liefert der Lader einen Fehler
@@ -8948,11 +8775,9 @@ static void luaOpenScript(void) {
     luaEvent("boot", (int)kWeekSeconds, geld);
 }
 static void engineInit(void) {
-    // Pad und Disc-Lua zuerst (sofort bereit, kein 10-s-CDVD/SIF-Stau),
-    // Audio-Faden startet direkt danach asynchron im Hintergrund.
+    engineAudioStart();
     enginePadStart();
     luaOpenScript();
-    engineAudioStart();
     printf("engine ready pad=direct audio=audsrv lua=5.4.7\n");
     fflush(stdout);
 }
@@ -8961,18 +8786,9 @@ static void engineInit(void) {
 // Vorrat fuer Extra-Bonus, voller Kreis zahlt den Ruf-skalierten Lohn.
 static void completeTagesStation(int si) {
     if (si < 0 || si > 5 || tagesDone[si]) return;
-    // GTA-MINIGAMES-POLISH HOOK: Flow-Kette fuer diese Station
-    gmpFlowOnStation(&g_polish, si);
-    int gmpChain = gmpFlowChainOf(&g_polish);
-    printf("gmp flow station=%d chain=%d mult=%.2f\n", si, gmpChain,
-           (double)gmpFlowMultOf(&g_polish));
-    fflush(stdout);
     tagesDone[si] = true;
     tagesCount++;
     incrStations++;
-    gtaStatsAddTask(&g_gtaStats, 1); // GTA-STATS-CODEX HOOK: Tagesstation als Karriere-Aufgabe
-    gtaStatsStreakAdd(&g_gtaStats, 1); // GTA-STATS-CODEX HOOK: Serie hoch
-    goCompleteStep(0); // GTA-ONBOARDING HOOK: Schritt 0 erste Station
     int extra = 0;
     if (si == 2 && stockEssen > 0) { stockEssen--; extra = 10; }
     else if (si == 3 && stockReinigung > 0) { stockReinigung--; extra = 10; }
@@ -8986,15 +8802,11 @@ static void completeTagesStation(int si) {
     printf("needs station=%s avg=%.1f essence=%.1f\n", kTagesName[si],
            (double)needAvgNow(), (double)essenceStars());
     luaEvent("need_boost", si, (int)(needAvgNow() + 0.5f));
-    if (extra > 0) {
-        addGeld(extra); ruf = clampRufVal(ruf + 2);
-        // GTA-MINIGAMES-POLISH HOOK: Flow-Bonus auf den Vorrats-EUR
-        int gmpFlowExtra = gmpFlowBonusEur(extra, gmpChain);
-        if (gmpFlowExtra > 0) addGeld(gmpFlowExtra);
-    }
+    if (extra > 0) { addGeld(extra); ruf = clampRufVal(ruf + 2); }
     printf("tageskreis %s done=%d/6 extra=%d geld=%d\n",
            kTagesName[si], tagesCount, extra, geld);
     luaEvent("tageskreis", si, tagesCount);
+    if (tagesCount == 3) missionVoiceMid(0); // 3/6 Stationen: Zwischenstand
     storyStationDone = true;
     storyCheck(); // Kapitel 1 (ANKOMMEN) nach der ersten Station
     sfxPlay(9); // Stempel: Station abgeschlossen
@@ -9002,9 +8814,6 @@ static void completeTagesStation(int si) {
     if (tagesCount >= 6) {
         int bonus = (int)(15.0f * rufFactor() + 0.5f);
         addGeld(bonus);
-        // GTA-MINIGAMES-POLISH HOOK: Flow-Bonus auf den Kreis-Lohn
-        int gmpFlowKreis = gmpFlowBonusEur(bonus, gmpChain);
-        if (gmpFlowKreis > 0) addGeld(gmpFlowKreis);
         ruf = clampRufVal(ruf + 2);
         for (int i = 0; i < 6; i++) tagesDone[i] = false;
         tagesCount = 0;
@@ -9016,14 +8825,12 @@ static void completeTagesStation(int si) {
         printf("tageskreis complete bonus=%d geld=%d ruf=%d\n", bonus, geld, ruf);
         luaEvent("tageskreis_complete", geld, ruf);
         missionComplete(0);
-        storyQuestAction(GTA_MICRO_ACT_STATION, si); // GTA-STORY-QUESTS HOOK: Station fuer Mikro-Aufgabe
         return;
     }
     char done2[44];
     snprintf(done2, sizeof(done2), "ERLEDIGT %d/6%s", tagesCount,
              extra > 0 ? " +10EUR VORRAT" : "");
     showMsg(kTagesName[si], done2, "", "", 120, 255, 140, 2.5f, false);
-    storyQuestAction(GTA_MICRO_ACT_STATION, si); // GTA-STORY-QUESTS HOOK: Station fuer Mikro-Aufgabe
 }
 // ---- Incremental-Upgrades (DREIECK waehlt, KREUZ kauft) ----------
 static const char *kUpgName[4] = {"BETTEN-AUSBAU", "SCHNELLE PROZESSE",
@@ -9056,7 +8863,6 @@ static bool buyUpgrade(int idx) {
     }
     int cost = upgCost[idx];
     spendMoney(cost, "UPGRADE");
-    gtaStatsAddPurchase(&g_gtaStats, 1); // GTA-STATS-CODEX HOOK: Upgrade-Kauf (Ausgabe via spendMoney)
     (*lv)++;
     if (idx == 3) ruf = clampRufVal(ruf + 10);
     char l2[44];
@@ -9067,18 +8873,16 @@ static bool buyUpgrade(int idx) {
            idx, *lv, cost, geld, ruf);
     luaEvent("upgrade_bought", idx, *lv);
     sfxPlay(7); // Erfolgs-Klang zum Upgrade
-    smsPush(GTA_SMS_FROM_HEIMTEAM, l2);
-    sfxPlay(gaTriggerAction(ACT_REPAIR_REFUEL)); // GTA-ANIM-RADIO HOOK
     if (idx == 0) { // Betten-Ausbau: Bewohner ziehen ein
         if (*lv >= 1) setResidentJoined("LEYLA", false);
         if (*lv >= 2) setResidentJoined("TARIK", false);
         if (*lv >= 3) { setResidentJoined("PRIYA", false); setResidentJoined("ARJUN", false); }
     }
     missionComplete(4);
+    if (idx != 0 && upBettenLv == 0) missionVoiceMid(7); // anderes Upgrade zuerst
     if (idx == 0 && *lv >= 1) missionComplete(7);
     checkRankUp();
     onboardVillage = true;
-    goCompleteStep(4); // GTA-ONBOARDING HOOK: Schritt 4 erstes Upgrade
     return true;
 }
 
@@ -9119,15 +8923,11 @@ static int checkMilestones() {
     IncrCtx c;
     incrCtxLive(&c);
     int newly = 0;
-    // GTA-MINIGAMES-POLISH HOOK: Fanfare-Stand vor der Schleife sichern
-    unsigned int gmpBeforeMask = milestoneMask;
-    int gmpLastMsIdx = -1;
     for (int i = 0; i < 10; i++) {
         if (milestoneMask & (1u << i)) continue;
         if (!milestoneCondition(i, &c)) continue;
         milestoneMask |= (1u << i);
         newly++;
-        gmpLastMsIdx = i; // GTA-MINIGAMES-POLISH HOOK: letzte Freischaltung
         int cnt = milestoneCountForMask(milestoneMask);
         char l1[44], l2[44];
         snprintf(l1, sizeof(l1), "MEILENSTEIN %d/10: %s", cnt, kMsName[i]);
@@ -9139,14 +8939,6 @@ static int checkMilestones() {
         fflush(stdout);
         luaEvent("milestone", i, cnt);
         sfxPlay(7); // Erfolgs-Klang zum Meilenstein
-    }
-    // GTA-MINIGAMES-POLISH HOOK: Meilenstein-Fanfare (Ton oben = GMP_SFX_UPGRADE)
-    if (gmpLastMsIdx >= 0
-        && gmpNewMilestoneBits(gmpBeforeMask, milestoneMask) > 0) {
-        gmpFanfareShow(&g_polish, GMP_FANFARE_MILESTONE, kMsName[gmpLastMsIdx]);
-        printf("gmp fanfare milestone idx=%d name=%s\n",
-               gmpLastMsIdx, kMsName[gmpLastMsIdx]);
-        fflush(stdout);
     }
     return newly;
 }
@@ -9180,12 +8972,10 @@ static int bulliCostFor(int kind) {
     return cfgBulliMotorCost[lv];
 }
 static bool nearTankstelleShop() {
-    float dx = portalEffX() - 20.0f, dy = portalEffY() + 25.2f; // Zapfsaeule / Portal-Innenraum
+    float dx = playerX - 20.0f, dy = playerY + 25.2f; // Shop-Theke innen (am Ort)
     if (dx * dx + dy * dy < 10.24f) return true;
-    if (portalInterior < 0) {
-        float px = playerX - 20.0f, py = playerY + 29.0f;
-        if (px * px + py * py < 12.25f) return true;
-    }
+    float px = playerX - 20.0f, py = playerY + 29.0f; // Zapfsaeulen draussen
+    if (px * px + py * py < 12.25f) return true;
     return false;
 }
 static void showBulliInfoFor(int kind) {
@@ -9242,15 +9032,12 @@ static bool buyBulliUpgrade(int kind) {
     sfxPlay(7); // Erfolgs-Klang zum Umbau
     missionComplete(4);
     checkMilestones();
-    goCompleteStep(4); // GTA-ONBOARDING HOOK: Schritt 4 Bulli-Umbau
     return true;
 }
-static void showHeimExpInfoFor(int idx); // GTA-HEIM-EXPANSION HOOK
 static void showSelectionInfo() {
     if (upgSel < 4) showUpgradeInfo();
     else if (upgSel < 8) showStaffInfoFor(upgSel - 4);
-    else if (upgSel < 11) showBulliInfoFor(upgSel - 8);
-    else showHeimExpInfoFor(upgSel - 11); // GTA-HEIM-EXPANSION HOOK: 11..14
+    else showBulliInfoFor(upgSel - 8);
 }
 static bool buyStaff(int idx, bool announce) {
     if (idx < 0 || idx > 3) return false;
@@ -9265,7 +9052,6 @@ static bool buyStaff(int idx, bool announce) {
     }
     int cost = staffCostFor(idx);
     spendMoney(cost, "PERSONAL");
-    gtaStatsAddPurchase(&g_gtaStats, 1); // GTA-STATS-CODEX HOOK: Personal-Kauf (Ausgabe via spendMoney)
     staffLv[idx]++;
     if (announce) {
         char l2[44];
@@ -9280,65 +9066,15 @@ static bool buyStaff(int idx, bool announce) {
     luaEvent("staff_hired", idx, staffLv[idx]);
     sfxPlay(7); // Erfolgs-Klang zur Einstellung
     checkMilestones();
-    goCompleteStep(4); // GTA-ONBOARDING HOOK: Schritt 4 Personal
     return true;
 }
 // Laufende Personal-Automatik je Bildfolge (pausiert mit Modal/Pause):
 // Passiv-Geld je Minute (Meilenstein-skaliert), Essen-Nachschub, Muell-
 // und Ruf-Takte der Putzkraft, Papier-Automatik des Sachbearbeiters.
-
-// ---- Heim-Ausbaustufen: Anzeige, Kauf, Dauerlauf --------------------
-static void showHeimExpInfoFor(int idx) {
-    if (idx < 0 || idx >= HEIM_EXP_COUNT) idx = 0;
-    char l1[44], l3[44];
-    snprintf(l1, sizeof(l1), "AUSBAU: %s", kHeimExpName[idx]);
-    if (heimExpHas(heimExpMask, idx)) snprintf(l3, sizeof(l3), "SCHON GEBAUT");
-    else snprintf(l3, sizeof(l3), "KOSTET %d EUR", heimExpCostFor(idx));
-    showMsg(l1, kHeimExpInfo[idx], l3, "KREUZ=BAUEN DREIECK=WEITER",
-            170, 230, 255, 3.0f, false);
-}
-static bool buyHeimExp(int idx) {
-    if (idx < 0 || idx >= HEIM_EXP_COUNT) return false;
-    char l1[44], l2[44];
-    int result = heimExpTryBuy(&heimExpMask, &geld, idx);
-    if (result == 0) {
-        snprintf(l1, sizeof(l1), "%s SCHON DA", kHeimExpName[idx]);
-        showMsg(l1, "", "", "", 255, 200, 80, 2.5f, false);
-        audioTone(2);
-        return false;
-    }
-    if (result < 0) {
-        snprintf(l1, sizeof(l1), "%s KOSTET %d EUR", kHeimExpName[idx],
-                 heimExpCostFor(idx));
-        showMsg(l1, "GELD REICHT NICHT", "", "", 255, 200, 80, 2.5f, false);
-        audioTone(2);
-        return false;
-    }
-    snprintf(l1, sizeof(l1), "AUSBAU FERTIG: %s", kHeimExpName[idx]);
-    snprintf(l2, sizeof(l2), "+%d EUR/MIN JETZT %d/4", kHeimExpPassive[idx],
-             heimExpCount(heimExpMask));
-    showMsg(l1, l2, kHeimExpInfo[idx], "", 120, 255, 140, 3.0f, false);
-    printf("heim expansion bought idx=%d name=%s geld=%d mask=%u passive=%d\n",
-           idx, kHeimExpName[idx], geld, heimExpMask,
-           heimExpPassivePerMin(heimExpMask));
-    fflush(stdout);
-    luaEvent("heim_expansion", idx, heimExpCount(heimExpMask));
-    sfxPlay(SFX_UPGRADE);
-    saveCheckpoint();
-    return true;
-}
-static void updateHeimExpansions(float dt) {
-    int eur = heimExpPassiveTick(heimExpMask, dt, &heimExpPassiveAcc);
-    if (eur > 0) creditGeldNow(eur);
-    ruf = clampRufVal(heimExpRufTick(heimExpMask, ruf, dt, &heimExpRufT));
-    int parked = heimExpParkedAtHome(bulliX, bulliY, drivingBulli ? 1 : 0);
-    bulliTank = heimExpTankTick(heimExpMask, bulliTank, dt, parked,
-                                &heimExpTankT, bulliTankMax());
-}
 static void updateIncrementalSystems(float dt) {
     float raw = staffPassiveRawLive();
     if (raw > 0.0f) {
-        staffPassiveAcc += staffPassivePerMinEff() * dt / 60.0f; // GTA-STORY-QUESTS HOOK
+        staffPassiveAcc += raw * milestoneMult() * dt / 60.0f;
         int credited = 0;
         while (staffPassiveAcc >= 1.0f) {
             int a = (int)staffPassiveAcc;
@@ -9381,7 +9117,6 @@ static void updateIncrementalSystems(float dt) {
                 for (int i = 0; i < 6; i++) if (wasteActive[i]) wasteCount++;
                 printf("staff putz cleaned remaining=%d lv=%d\n",
                        wasteCount, staffLv[1]);
-    gtaPartsUpdate(dt); // GTA-SKY-FX HOOK: Partikel-Zeitlauf
                 fflush(stdout);
             }
         }
@@ -9512,6 +9247,8 @@ struct TrafficCar {
     int cpu[8];              // Karosserie, Glas, Dach, 4 Raeder, Licht (versteckt)
     int meshIdx;             // gezeichnetes 3D-Auto
     float honkCd;
+    int stolen;              // 1 = geklaut/abgestellt (kein KI-Verkehr)
+    float abandonT;          // Sekunden alleinstehend (Respawn am Rand)
 };
 static TrafficCar trafficCars[4];
 static int numTrafficCars = 0;
@@ -9525,12 +9262,6 @@ struct Walker {
 static Walker walkers[5];
 static int numWalkers = 0;
 static int nearWalkerIdx = -1;   // von updateTrafficWalkers gesetzt
-// GTA-NPC-REACTIONS HOOK: Reaktions-Zustand + genau eine Pip-Box.
-// Wetter-Quelle ist die Haus-Wetteruhr im Kopfstueck:
-// updateTrafficWalkers setzt je Bild nrState.weather aus
-// NrWeatherStep (0 klar, 1 bewoelkt, 2 Regen), nicht fest 0.
-static NrState nrState;
-static int nrPipCpu = -1;
 
 static void poseTrafficCar(int ci) {
     TrafficCar *c = &trafficCars[ci];
@@ -9558,146 +9289,71 @@ static void poseTrafficCar(int ci) {
     for (int bi = 0; bi < 8; bi++) hideCpuBox(c->cpu[bi]); // Mesh zeichnet, Boxen aus
 }
 
-// GTA-CITY-LIFE HOOK: Adapter zwischen gta_city_life.h (Logik) und
-// den CPU-Meshes/Gluhkisten hier. Keine Fahr- oder Laufregeln in
-// diesem Block; die stehen im Kopfstueck.
-static int clGlowBoxIdx[24];
-static int clGlowBoxR[24], clGlowBoxG[24], clGlowBoxB[24];
-static int clGlowKind[24];   /* 0 = Laterne, 1 = Schaufenster */
-static int clNumGlowBoxes = 0;
-static void clAddGlowQuad(float x, float y, float z0, float w, float d,
-                          float h, int r, int g, int b, int kind) {
-    int before;
-    if (clNumGlowBoxes >= 24) return;
-    before = numCpuBoxes;
-    addGlowBox(x, y, z0, w, d, h, makeColor(r, g, b));
-    if (numCpuBoxes != before + 1 || lastCpuBoxIdx != before) return;
-    clGlowBoxIdx[clNumGlowBoxes] = lastCpuBoxIdx;
-    clGlowBoxR[clNumGlowBoxes] = r;
-    clGlowBoxG[clNumGlowBoxes] = g;
-    clGlowBoxB[clNumGlowBoxes] = b;
-    clGlowKind[clNumGlowBoxes] = kind;
-    clNumGlowBoxes++;
+
+// Fremdes Auto klauen (DREIECK am Wagen): naechsten Wagen im Umkreis
+// von 3,4 m uebernehmen, Fahrer per Hupe verscheuchen, Notoriety
+// geben und mit den Bulli-Fahrvariablen weiterfahren.
+static bool tryStealNearestCar() {
+    int bestI = -1;
+    float bestD2 = 11.56f;
+    for (int ci = 0; ci < numTrafficCars; ci++) {
+        TrafficCar *tc = &trafficCars[ci];
+        float ddx = playerX - tc->x, ddy = playerY - tc->y;
+        float dd = ddx * ddx + ddy * ddy;
+        if (dd < bestD2 && (tc->speed < 4.0f || dd < 6.76f)) {
+            bestD2 = dd; bestI = ci;
+        }
+    }
+    if (bestI < 0) return false;
+    TrafficCar *tc = &trafficCars[bestI];
+    bool wasStolen = tc->stolen != 0;
+    tc->stolen = 1; tc->speed = 0.0f; tc->abandonT = 0.0f;
+    stolenCarIdx = bestI;
+    savedBulliX = bulliX; savedBulliY = bulliY;
+    savedBulliYaw = bulliYaw; savedBulliTank = bulliTank;
+    bulliX = tc->x; bulliY = tc->y;
+    bulliYaw = tc->dir > 0 ? 0.0f : 3.14159265f;
+    bulliSpeed = 0.0f; bulliSteer = 0.0f;
+    bulliTank = bulliTankMax();
+    drivingBulli = true;
+    tagesChannel = -1; paperChannelNpc = -1; tagesProg = 0.0f;
+    playerX = bulliX; playerY = bulliY; playerYaw = bulliYaw;
+    playerJumpZ = 0.0f; playerJumpVel = 0.0f; playerGrounded = true;
+    sfxPlay(SFX_DOOR);
+    sfxPlay(8); // Hupe beim Reissen
+    if (!wasStolen) {
+        addNotoriety(bestI == 3 ? 3 : 2,
+                     bestI == 3 ? "POLIZEIAUTO GEKLAUT" : "AUTO GEKLAUT");
+    }
+    showMsg(wasStolen ? "WIEDER EINGESTIEGEN" : "AUTO GEKLAUT",
+            wasStolen ? "FREMDES AUTO - WEITER GEHTS" : "FAHRER RAUS! R2/KREUZ GAS",
+            "DREIECK=AUSSTEIGEN", "", 255, 190, 110, 3.0f, false);
+    printf("car stolen idx=%d notoriety=%d rejoin=%d x=%.1f y=%.1f\n",
+           bestI, notorietyStars, wasStolen ? 1 : 0, bulliX, bulliY);
+    fflush(stdout);
+    audioTone(2);
+    return true;
 }
-static void cityLifeBootHook() {
-    static const int carTint[3][3] = {{196, 84, 72}, {84, 120, 196},
-                                      {215, 220, 230}};
-    static const int pedTint[5][3] = {{176, 92, 138}, {108, 150, 84},
-                                      {70, 110, 150}, {196, 150, 70},
-                                      {120, 130, 170}};
-    static const float lampX[6] = {-30.0f, -15.0f, 15.0f, 30.0f,
-                                   -22.0f, 22.0f};
-    static const float lampY[6] = {-29.05f, -29.05f, -29.05f, -29.05f,
-                                   -34.75f, -34.75f};
-    static const float lampD[6] = {-1.0f, -1.0f, -1.0f, -1.0f, 1.0f, 1.0f};
-    int i;
-    cityLifeInit(&g_cityLife, MESH_CAR_SEDAN, MESH_CAR_HATCH,
-                 MESH_CAR_POLICE, MESH_CHAR_FULL);
-    for (i = 0; i < 3; i++) {
-        CityLifeCar *c = &g_cityLife.cars[i];
-        c->meshIdx = addMeshInst(c->meshId, c->x, c->y, 0.0f, c->yaw,
-                                 0.88f, 0.88f, 0.88f,
-                                 64 + (carTint[i][0] >> 1),
-                                 64 + (carTint[i][1] >> 1),
-                                 64 + (carTint[i][2] >> 1), 38.0f);
-    }
-    for (i = 0; i < 5; i++) {
-        CityLifePed *p = &g_cityLife.peds[i];
-        p->meshIdx = addMeshInst(p->meshId, p->x, p->y, 0.0f, p->yaw,
-                                 0.62f, 1.0f, 0.97f,
-                                 64 + (pedTint[i][0] >> 1),
-                                 64 + (pedTint[i][1] >> 1),
-                                 64 + (pedTint[i][2] >> 1), 38.0f);
-    }
-    /* Warme Laternenkegel + Lichtpool (6 Laternen der Hauptstrasse,
-     * gleiche Plaetze wie die Mesh-Laternen daneben). */
-    for (i = 0; i < 6; i++) {
-        float lx = lampX[i], ly = lampY[i], ld = lampD[i];
-        clAddGlowQuad(lx, ly + ld * 0.55f, 2.15f, 0.55f, 0.55f, 0.8f,
-                      255, 196, 110, 0);
-        clAddGlowQuad(lx, ly + ld * 0.9f, 1.0f, 1.05f, 1.05f, 1.15f,
-                      255, 205, 125, 0);
-        clAddGlowQuad(lx, ly + ld * 1.2f, 0.02f, 2.1f, 2.1f, 0.06f,
-                      255, 214, 140, 0);
-    }
-    /* Abendwaerme an den Schaufenstern: Sparkasse, Markt, Tankstelle */
-    clAddGlowQuad(-19.0f, -36.42f, 0.8f, 6.0f, 0.08f, 1.1f,
-                  255, 200, 120, 1);
-    clAddGlowQuad(8.0f, -36.42f, 0.8f, 6.0f, 0.08f, 1.1f,
-                  255, 200, 120, 1);
-    clAddGlowQuad(20.0f, -28.18f, 0.8f, 5.0f, 0.08f, 1.1f,
-                  255, 202, 122, 1);
-    /* Alte Wrap-Autos dauerhaft ausblenden (Autoschleife aus). */
-    for (i = 0; i < numTrafficCars; i++) {
-        int mi = trafficCars[i].meshIdx;
-        if (mi >= 0 && mi < numCpuMeshes) cpuMeshes[mi].hidden = 1;
-    }
-    cityLifeEnabled = 1;
-    printf("city life ready cars=3 peds=5 glow_boxes=%d\n",
-           clNumGlowBoxes);
+// Fährt der Spieler ein geklautes Auto, parkt es an der Bulli-Position
+// und der echte Bulli kommt an seiner gesicherten Stelle zurueck.
+static void parkStolenAtBulli() {
+    if (stolenCarIdx < 0 || stolenCarIdx >= numTrafficCars) return;
+    TrafficCar *c = &trafficCars[stolenCarIdx];
+    c->x = bulliX; c->y = bulliY;
+    c->dir = cosf(bulliYaw) >= 0.0f ? 1 : -1;
+    c->speed = 0.0f;
+    c->abandonT = 0.0f;
+    poseTrafficCar(stolenCarIdx);
+    bulliX = savedBulliX; bulliY = savedBulliY; bulliYaw = savedBulliYaw;
+    bulliTank = savedBulliTank;
+    bulliSpeed = 0.0f;
+    stolenCarIdx = -1;
+    if (bulliMeshIdx >= 0 && bulliMeshIdx < numCpuMeshes)
+        cpuMeshes[bulliMeshIdx].hidden = 0;
+    printf("stolen car parked, bulli restored x=%.1f y=%.1f tank=%.0f\n",
+           bulliX, bulliY, (double)bulliTank);
     fflush(stdout);
 }
-static void cityLifeFrameHook(float dt) {
-    CityLifeInput in;
-    int i;
-    if (!cityLifeEnabled) return;
-    memset(&in, 0, sizeof(in));
-    in.dt = dt;
-    in.playerX = playerX;
-    in.playerY = playerY;
-    in.playerSprint = (sprinting && !drivingBulli) ? 1 : 0;
-    in.bulliX = bulliX;
-    in.bulliY = bulliY;
-    in.bulliYaw = bulliYaw;
-    in.bulliHorn = bulliHornCd > 0.25f ? 1 : 0;
-    in.indoors = (playerInHall() || portalInterior >= 0) ? 1 : 0;
-    in.dayHour = dayClock;
-    cityLifeUpdate(&g_cityLife, &in);
-    for (i = 0; i < 3; i++) {
-        CityLifeCar *c = &g_cityLife.cars[i];
-        if (c->meshIdx >= 0 && c->meshIdx < numCpuMeshes) {
-            CpuMeshInst *mi = &cpuMeshes[c->meshIdx];
-            mi->x = c->x;
-            mi->y = c->y;
-            mi->z = 0.0f;
-            mi->yaw = c->yaw;
-            mi->hidden = (uint8)(c->hidden ? 1 : 0);
-        }
-        if (c->hornNow) {
-            sfxPlay(8); /* Hupe */
-            printf("city life honk car=%d x=%.1f\n", i, c->x);
-            fflush(stdout);
-        }
-    }
-    for (i = 0; i < 5; i++) {
-        CityLifePed *p = &g_cityLife.peds[i];
-        if (p->meshIdx >= 0 && p->meshIdx < numCpuMeshes) {
-            CpuMeshInst *mi = &cpuMeshes[p->meshIdx];
-            mi->x = p->x;
-            mi->y = p->y;
-            mi->z = p->speed > 0.05f ? fabsf(sinf(p->phase)) * 0.05f : 0.0f;
-            mi->yaw = p->yaw;
-            mi->hidden = (uint8)(p->hidden ? 1 : 0);
-        }
-    }
-    for (i = 0; i < clNumGlowBoxes; i++) {
-        int bi = clGlowBoxIdx[i];
-        float lv = clGlowKind[i] == 0 ? g_cityLife.lampGlow
-                                      : g_cityLife.windowGlow;
-        CpuBox *b;
-        if (bi < 0 || bi >= numCpuBoxes) continue;
-        b = &cpuBoxes[bi];
-        b->hidden = lv < 0.03f ? 1 : 0;
-        b->col.red = (uint8)(clGlowBoxR[i] * lv + 0.5f);
-        b->col.green = (uint8)(clGlowBoxG[i] * lv + 0.5f);
-        b->col.blue = (uint8)(clGlowBoxB[i] * lv + 0.5f);
-        b->colB = b->col;
-    }
-    /* Spieler (am Steuer: Bulli-Mitte) bleibt aus der Karosserie */
-    cityLifeCollidePoint(&g_cityLife, &playerX, &playerY,
-                         drivingBulli ? 1.15f : 0.38f);
-}
-
 static void initTrafficWalkers() {
     static const struct { float x, y, maxSpeed; int dir, r, g, b; } carDef[4] = {
         {-20.0f, -31.15f, 7.2f, -1, 185, 62, 52},   // Nordspur westwaerts
@@ -9712,6 +9368,7 @@ static void initTrafficWalkers() {
         c->x = carDef[i].x; c->y = carDef[i].y;
         c->dir = carDef[i].dir; c->speed = carDef[i].maxSpeed * 0.7f;
         c->maxSpeed = carDef[i].maxSpeed; c->honkCd = 0.0f;
+        c->stolen = 0; c->abandonT = 0.0f;
         RGBA body = makeColor(carDef[i].r, carDef[i].g, carDef[i].b);
         RGBA dark = makeColor(28, 30, 36);
         c->cpu[0] = appendCpuBox(cen0, ax0, ax1, ax2, 1.9f, 0.85f, 0.30f, 0.0f, body);
@@ -9758,10 +9415,6 @@ static void initTrafficWalkers() {
     for (int i = 0; i < numTrafficCars; i++) poseTrafficCar(i);
     for (int i = 0; i < numWalkers; i++)
         poseFigure(&walkers[i].fig, walkers[i].x, walkers[i].y, walkers[i].yaw, 0.0f);
-    // GTA-NPC-REACTIONS HOOK: Zustand zuruecksetzen + Pip-Box anlegen
-    NrInit(&nrState);
-    nrPipCpu = appendCpuBox(cen0, ax0, ax1, ax2, 0.16f, 0.16f, 0.16f, 0.0f,
-                            makeColor(245, 190, 40));
     printf("traffic ready cars=%d walkers=%d cpu_boxes=%d\n",
            numTrafficCars, numWalkers, numCpuBoxes);
     fflush(stdout);
@@ -9789,26 +9442,63 @@ static void walkerTalk(int wi) {
     printf("walker talk name=%s line=%d\n", w->name, w->talkIdx);
     fflush(stdout);
     luaEvent("walker_talk", wi, w->talkIdx);
-    voicePlay(16 + wi * 3 + talkLine); // deutsche NPC-Stimme zu dieser Zeile (Clip 16..30)
+    voicePlay(16 + (wi % 5) * 3 + talkLine); // deutsche NPC-Stimme zu dieser Zeile (Clip 16..30)
 }
 
 static void updateTrafficWalkers(float dt, float elapsed) {
     (void)elapsed;
-    // GTA-NPC-REACTIONS HOOK: Wetter je Bild takten (0/1/2),
-    // damit draussen im Regen wirklich 1.30x laeuft, s.u.
-    nrState.weather = NrWeatherStep(&nrState, dt);
-    // GTA-CITY-LIFE HOOK: Wrap-Autos aus, sobald das Stadtleben-Modul
-    // (3 Autos mit Wende- und Bremslogik) die Hauptstrasse uebernimmt.
-    for (int i = 0; cityLifeEnabled == 0 && i < numTrafficCars; i++) {
+    for (int i = 0; i < numTrafficCars; i++) {
         TrafficCar *c = &trafficCars[i];
         if (c->honkCd > 0.0f) c->honkCd -= dt;
+        if (c->stolen) {
+            // Geklaut: kein KI-Verkehr. Faellt der Spieler in dem
+            // Wagen (stolenCarIdx), stellt bulliSyncMesh das Mesh an
+            // die Bulli-Position; abgestellt bleibt es stehen, bis
+            // es weit weg allein wieder am Strassenrand auftaucht.
+            if (stolenCarIdx == i && drivingBulli) continue;
+            c->abandonT += dt;
+            float pdx = playerX - c->x, pdy = playerY - c->y;
+            if (c->abandonT > 20.0f && pdx * pdx + pdy * pdy > 625.0f) {
+                c->stolen = 0; c->abandonT = 0.0f;
+                c->dir = 1; c->x = -148.0f; c->y = -32.85f; c->speed = 3.0f;
+                printf("stolen car recovered respawn idx=%d\n", i);
+                fflush(stdout);
+            } else {
+                poseTrafficCar(i);
+                // Abgestelltes Auto bleibt ein festes Hindernis.
+                float dx = playerX - c->x, dy = playerY - c->y;
+                float ox = 2.05f + 0.38f - fabsf(dx);
+                float oy = 1.0f + 0.38f - fabsf(dy);
+                if (ox > 0.0f && oy > 0.0f) {
+                    if (ox < oy) playerX = c->x + (dx >= 0.0f ? 1.0f : -1.0f) * (2.05f + 0.38f);
+                    else playerY = c->y + (dy >= 0.0f ? 1.0f : -1.0f) * (1.0f + 0.38f);
+                }
+                continue;
+            }
+        }
+        // Bundeswehr-Eskalation: ab 4 Sternen jagt das Polizeiauto
+        // (Index 3, Polizeimesh) den Spieler laengs der Strasse.
+        bool policePursuit = (i == 3 && notorietyStars >= 4 && !drivingBulli);
         float ahead = (playerX - c->x) * (float)c->dir;
         float lat = fabsf(playerY - c->y);
-        bool blocked = ahead > 0.0f && ahead < 7.5f && lat < 1.4f;
+        bool blocked = !policePursuit && ahead > 0.0f && ahead < 7.5f && lat < 1.4f;
         float target = blocked ? 0.0f : c->maxSpeed;
+        if (policePursuit) {
+            c->dir = playerX >= c->x ? 1 : -1;
+            target = 9.5f;
+            float wantY = clampf(playerY, -34.6f, -29.4f);
+            c->y += (wantY - c->y) * fminf(1.0f, dt * 1.5f);
+            if (c->honkCd <= 0.0f) {
+                c->honkCd = 4.0f;
+                sfxPlay(SFX_SIREN);
+                printf("police car pursuit x=%.1f stars=%d\n", c->x, notorietyStars);
+                fflush(stdout);
+            }
+        }
         for (int j = 0; j < numTrafficCars; j++) {
             if (j == i) continue;
             TrafficCar *o = &trafficCars[j];
+            if (o->stolen) continue;
             if (o->dir != c->dir || fabsf(o->y - c->y) > 1.0f) continue;
             float gap = (o->x - c->x) * (float)c->dir;
             if (gap > 0.0f && gap < 5.0f)
@@ -9817,7 +9507,8 @@ static void updateTrafficWalkers(float dt, float elapsed) {
         if (target > c->speed) c->speed += 7.0f * dt;
         else c->speed -= 16.0f * dt;
         if (c->speed < 0.0f) c->speed = 0.0f;
-        if (c->speed > c->maxSpeed) c->speed = c->maxSpeed;
+        if (c->speed > c->maxSpeed && !policePursuit) c->speed = c->maxSpeed;
+        if (c->speed > 10.5f) c->speed = 10.5f;
         if (blocked && c->speed < 0.8f && c->honkCd <= 0.0f) {
             c->honkCd = 5.0f;
             sfxPlay(8); // Zweiton-Hupe
@@ -9826,36 +9517,48 @@ static void updateTrafficWalkers(float dt, float elapsed) {
             luaEvent("traffic_honk", i, (int)c->x);
         }
         c->x += (float)c->dir * c->speed * dt;
-        if (c->x > 54.0f) c->x = -54.0f;
-        if (c->x < -54.0f) c->x = 54.0f;
+        if (c->x > 148.0f) c->x = -148.0f;
+        if (c->x < -148.0f) c->x = 148.0f;
         poseTrafficCar(i);
         // Sanfte Kollision: Spieler bleibt aus der Karosserie heraus.
+        // Schnelles Auto im Weg = echter Schaden mit Rueckstoss.
         float dx = playerX - c->x, dy = playerY - c->y;
         float ox = 2.05f + 0.38f - fabsf(dx);
         float oy = 1.0f + 0.38f - fabsf(dy);
         if (ox > 0.0f && oy > 0.0f) {
+            if (!drivingBulli && c->speed > 3.0f && playerJumpZ < 0.9f
+                && gameClock - playerLastHurtAt > 0.8f) {
+                hurtPlayer(6.0f + c->speed * 1.6f, c->x - (float)c->dir * 2.0f,
+                           c->y, "FAHRZEUG");
+                playerJumpVel = 3.2f; playerGrounded = false; // weggeschleudert
+            }
             if (ox < oy) playerX = c->x + (dx >= 0.0f ? 1.0f : -1.0f) * (2.05f + 0.38f);
             else playerY = c->y + (dy >= 0.0f ? 1.0f : -1.0f) * (1.0f + 0.38f);
+        }
+        if (policePursuit && !drivingBulli && gameState == GS_PLAY) {
+            float pdx = playerX - c->x, pdy = playerY - c->y;
+            if (pdx * pdx + pdy * pdy < 4.84f) {
+                gameState = GS_FAIL;
+                failTimer = 3.0f;
+                addPenalty("FESTNAHME", 50);
+                showMsg("FESTGENOMMEN", "BUNDESWEHR-POLIZEIAUTO HAT DICH",
+                        "CHECKPOINT - 50 EUR", "", 255, 170, 80, 3.5f, false);
+                printf("player busted by police car stars=%d\n", notorietyStars);
+                fflush(stdout);
+                sfxPlay(SFX_SIREN);
+            }
         }
     }
     nearWalkerIdx = -1;
     float nearD = 2.3f;
     for (int i = 0; i < numWalkers; i++) {
         Walker *w = &walkers[i];
-        // GTA-NPC-REACTIONS HOOK: Regen-Eile, Hup-Schreck, Welle
-        NrSlot *nrS = NrSlotAt(&nrState, NR_WALKER_SLOT_BASE + i);
-        NrStepSlot(nrS, dt);
-        float nrMult = NrSpeedMult(nrState.weather, w->x, w->y);
-        w->x += (float)w->dir * w->speed * nrMult * dt;
-        if (w->x > 50.0f) { w->x = 50.0f; w->dir = -1; }
-        if (w->x < -50.0f) { w->x = -50.0f; w->dir = 1; }
+        w->x += (float)w->dir * w->speed * dt;
+        if (w->x > 140.0f) { w->x = 140.0f; w->dir = -1; }
+        if (w->x < -140.0f) { w->x = -140.0f; w->dir = 1; }
         w->yaw = w->dir > 0 ? 0.0f : 3.14159265f;
-        if (nrS != NULL && nrS->startleT > 0.0f)
-            w->yaw = NrYawToward(w->x, w->y, bulliX, bulliY);
-        w->phase += dt * w->speed * nrMult * 3.4f;
-        float nrDrawX = w->x, nrDrawY = w->y;
-        if (nrS != NULL) { nrDrawX += nrS->curOffX; nrDrawY += nrS->curOffY; }
-        poseFigure(&w->fig, nrDrawX, nrDrawY, w->yaw, sinf(w->phase) * 0.38f);
+        w->phase += dt * w->speed * 3.4f;
+        poseFigure(&w->fig, w->x, w->y, w->yaw, sinf(w->phase) * 0.38f);
         float dx = playerX - w->x, dy = playerY - w->y;
         float d = sqrtf(dx * dx + dy * dy);
         if (d < nearD) { nearD = d; nearWalkerIdx = i; }
@@ -9867,33 +9570,29 @@ static void updateTrafficWalkers(float dt, float elapsed) {
 }
 
 static void bulliSyncMesh() {
+    bool showLights = stolenCarIdx < 0;
     if (bulliMeshIdx >= 0 && bulliMeshIdx < numCpuMeshes) {
         CpuMeshInst *mi = &cpuMeshes[bulliMeshIdx];
-        mi->x = bulliX; mi->y = bulliY; mi->z = 0.0f;
-        mi->yaw = bulliYaw; mi->hidden = 0;
-        mi->pitch = g_bulliFeel.pitchOut;
-        mi->roll = g_bulliFeel.rollOut;
+        mi->hidden = showLights ? 0 : 1; // im geklauten Auto faehrt dessen Mesh
+        mi->x = showLights ? bulliX : savedBulliX;
+        mi->y = showLights ? bulliY : savedBulliY; mi->z = 0.0f;
+        mi->yaw = showLights ? bulliYaw : savedBulliYaw;
+    }
+    if (stolenCarIdx >= 0 && stolenCarIdx < numTrafficCars && drivingBulli) {
+        TrafficCar *sc = &trafficCars[stolenCarIdx];
+        sc->x = bulliX; sc->y = bulliY;
+        poseTrafficCar(stolenCarIdx);
     }
     float fx = cosf(bulliYaw), fy = sinf(bulliYaw);
     float rx = -fy, ry = fx;
     poseWeaponBox(bulliLightCpu[0], bulliX + fx * 1.85f + rx * 0.62f,
-                  bulliY + fy * 1.85f + ry * 0.62f, 0.72f, bulliYaw, 0.09f, 0.28f, 0.13f, true);
+                  bulliY + fy * 1.85f + ry * 0.62f, 0.72f, bulliYaw, 0.09f, 0.28f, 0.13f, showLights);
     poseWeaponBox(bulliLightCpu[1], bulliX + fx * 1.85f - rx * 0.62f,
-                  bulliY + fy * 1.85f - ry * 0.62f, 0.72f, bulliYaw, 0.09f, 0.28f, 0.13f, true);
+                  bulliY + fy * 1.85f - ry * 0.62f, 0.72f, bulliYaw, 0.09f, 0.28f, 0.13f, showLights);
     poseWeaponBox(bulliLightCpu[2], bulliX - fx * 1.85f + rx * 0.62f,
-                  bulliY - fy * 1.85f + ry * 0.62f, 0.78f, bulliYaw, 0.09f, 0.28f, 0.13f, true);
+                  bulliY - fy * 1.85f + ry * 0.62f, 0.78f, bulliYaw, 0.09f, 0.28f, 0.13f, showLights);
     poseWeaponBox(bulliLightCpu[3], bulliX - fx * 1.85f - rx * 0.62f,
-                  bulliY - fy * 1.85f - ry * 0.62f, 0.78f, bulliYaw, 0.09f, 0.28f, 0.13f, true);
-    if (bulliLightCpu[2] >= 0 && bulliLightCpu[2] < numCpuBoxes)
-        cpuBoxes[bulliLightCpu[2]].col = g_bulliFeel.brakeGlow ? makeColor(255, 45, 40) : makeColor(150, 35, 35);
-    if (bulliLightCpu[3] >= 0 && bulliLightCpu[3] < numCpuBoxes)
-        cpuBoxes[bulliLightCpu[3]].col = g_bulliFeel.brakeGlow ? makeColor(255, 45, 40) : makeColor(150, 35, 35);
-    poseWeaponBox(bulliBeamCpu[0], bulliX + fx * 4.4f + rx * 0.62f,
-                  bulliY + fy * 4.4f + ry * 0.62f, 0.05f, bulliYaw,
-                  2.3f, 0.34f, 0.03f, g_bulliFeel.headlightsOn != 0);
-    poseWeaponBox(bulliBeamCpu[1], bulliX + fx * 4.4f - rx * 0.62f,
-                  bulliY + fy * 4.4f - ry * 0.62f, 0.05f, bulliYaw,
-                  2.3f, 0.34f, 0.03f, g_bulliFeel.headlightsOn != 0);
+                  bulliY - fy * 1.85f - ry * 0.62f, 0.78f, bulliYaw, 0.09f, 0.28f, 0.13f, showLights);
 }
 // Kofferraum am Heim-Parkplatz auf einmal abladen (Sammelbonus je Kiste).
 static void bulliUnloadAll() {
@@ -9914,16 +9613,6 @@ static void bulliUnloadAll() {
     if (bulliCargo < 0) bulliCargo = 0;
     addGeld(reward + bonus);
     sfxPlay(6); // Kasse: Sammelbonus
-    // GTA-MINIGAMES-POLISH HOOK: Express-Bonus in der Frist obendrauf
-    int gmpExpressBonus = gmpExpressTryDeliver(&g_polish, reward + bonus);
-    if (gmpExpressBonus > 0) {
-        addGeld(gmpExpressBonus);
-        ruf = clampRufVal(ruf + GMP_EXPRESS_RUF);
-        sfxPlay(GMP_SFX_CASH);
-        printf("gmp express bonus=%d geld=%d ruf=%d\n",
-               gmpExpressBonus, geld, ruf);
-        fflush(stdout);
-    }
     showMsg("BULLI ABGELADEN", "ALLE KISTEN IM HEIM", "SAMMELBONUS SICHER",
             "", 120, 255, 140, 3.0f, false);
     printf("bulli unload crates=%d reward=%d bonus=%d geld=%d left=%d\n",
@@ -9931,159 +9620,21 @@ static void bulliUnloadAll() {
     fflush(stdout);
     luaEvent("bulli_unload", unloaded, reward + bonus);
     missionComplete(2);
-    storyQuestAction(GTA_MICRO_ACT_BULLI, unloaded); // GTA-STORY-QUESTS HOOK: Bulli-Abladung fuer Mikro-Aufgabe
-    goCompleteStep(3); // GTA-ONBOARDING HOOK: Schritt 3 Bulli-Abladung
-}
-// GTA-POLICE-WANTED HOOK: Eskalation mit Banner und Ton (Sirene ab 3).
-static float pwBrandishCd = 0.0f;
-static float pwHitCd = 0.0f;
-static void pwApplyOffence(int offence) {
-    int prev = pwWanted.stars;
-    int now = pwEscalate(&pwWanted, offence);
-    if (now == prev) return;
-    if (now == 1) {
-        showMsg("ORDNUNGSAMT", "BUSSE 15 EUR AN DER ANMELDUNG ZAHLEN",
-                "ODER 35S RUHIG BLEIBEN", "",
-                255, 210, 90, 3.0f, false);
-        audioTone(2);
-    } else if (now == 2) {
-        showMsg("STREIFENWAGEN", "POLIZEI KOMMT AUF DICH ZU",
-                "25 EUR - NICHT ERWISCHEN LASSEN", "",
-                120, 170, 255, 3.0f, false);
-        audioTone(2);
-    } else {
-        showMsg("PLATZVERWEIS", "SOFORT ABHAUEN ODER ZAHLEN",
-                "ERWISCHT: 40 EUR UND RUF -6", "",
-                255, 80, 70, 3.0f, false);
-        sfxPlay(10); // Sirene: Platzverweis
-        audioTone(2);
-    }
-    printf("police wanted offence=%d stars=%d->%d\n", offence, prev, now);
-    fflush(stdout);
-    luaEvent("police_wanted", offence, now);
-}
-// GTA-POLICE-WANTED HOOK: je Bildfolge Ruhe-Abbau, Festnahme und
-// Busse zahlen am Schalter (SELECT an Anmeldung/Polizei-Schalter).
-static void pwDriveStep(float dt, uint32 pressed) {
-    if (pwBrandishCd > 0.0f) pwBrandishCd -= dt;
-    if (pwHitCd > 0.0f) pwHitCd -= dt;
-    int officerIdx = -1;
-    float officerDist = -1.0f;
-    for (int i = 0; i < numNpcs; i++) {
-        Npc *n = &npcs[i];
-        if (n->kind != NPC_POLICE || n->dead || n->offStage) continue;
-        float dx = playerX - n->curX, dy = playerY - n->curY;
-        float d = sqrtf(dx * dx + dy * dy);
-        if (officerIdx < 0 || d < officerDist) {
-            officerIdx = i; officerDist = d;
-        }
-    }
-    float ox = officerIdx >= 0 ? npcs[officerIdx].curX : playerX;
-    float oy = officerIdx >= 0 ? npcs[officerIdx].curY : playerY;
-    int calm = pwIsCalm(playerX, playerY, ox, oy, officerIdx >= 0,
-                        (playerInHall() || portalInterior >= 0) ? 1 : 0);
-    int decayed = pwStep(&pwWanted, dt, calm);
-    if (decayed) {
-        printf("police wanted calm decay stars=%d calm=%.0f\n",
-               pwWanted.stars, (double)pwWanted.calmT);
-        fflush(stdout);
-        if (pwWanted.stars == 0) audioTone(1);
-    }
-    if (pwCheckCatch(pwWanted.stars, officerDist)) {
-        int prevStars = pwWanted.stars;
-        int newGeld = geld, newRuf = ruf;
-        int fine = pwApplyArrest(&pwWanted, geld, ruf, &newGeld, &newRuf);
-        geld = newGeld; ruf = newRuf;
-        drivingBulli = false;
-        bulliSpeed = 0.0f;
-        tagesChannel = -1;
-        paperChannelNpc = -1;
-        playerX = PW_RESET_X; playerY = PW_RESET_Y;
-        char lb[44];
-        if (prevStars >= 3)
-            snprintf(lb, sizeof(lb), "40 EUR BUSSE - RUF -6");
-        else
-            snprintf(lb, sizeof(lb), "%d EUR BUSSE GEZAHLT", fine);
-        showMsg(prevStars >= 3 ? "PLATZVERWEIS" : "FESTGENOMMEN", lb,
-                "HEIM ANMELDUNG - NEUSTART", "",
-                255, 80, 70, 3.0f, false);
-        printf("police wanted caught stars=%d fine=%d geld=%d ruf=%d\n",
-               prevStars, fine, geld, ruf);
-        fflush(stdout);
-        if (prevStars >= 3) sfxPlay(10);
-        audioTone(2);
-        return;
-    }
-    if (pwWanted.stars > 0 && (pressed & (uint32)sk::PADSELECT)) {
-        float adx = playerX - PW_RESET_X, ady = playerY - PW_RESET_Y;
-        float pdx = playerX + 11.0f, pdy = playerY + 5.0f;
-        bool atDesk = (adx * adx + ady * ady < 6.76f)
-                   || (pdx * pdx + pdy * pdy < 6.76f);
-        if (atDesk && !drivingBulli) {
-            int paid = 0;
-            if (pwTryPay(&pwWanted, geld, &paid)) {
-                geld -= paid;
-                char pb[44];
-                snprintf(pb, sizeof(pb), "%d EUR GEZAHLT - FREI", paid);
-                showMsg("BUSSE GEZAHLT", pb, "", "",
-                        120, 255, 140, 2.5f, false);
-                printf("police wanted fine paid amount=%d geld=%d\n",
-                       paid, geld);
-                fflush(stdout);
-                sfxPlay(9);
-                audioTone(1);
-            } else {
-                char nb[44];
-                snprintf(nb, sizeof(nb), "BUSSE %d EUR - GELD FEHLT",
-                         pwFineForStars(pwWanted.stars));
-                showMsg("NICHT GENUG GELD", nb, "", "",
-                        255, 200, 80, 2.5f, false);
-                audioTone(2);
-            }
-        }
-    }
 }
 static void updateBulliDriving(float dt, uint32 buttons, uint32 pressed, float elapsed) {
     (void)elapsed;
     if (bulliHornCd > 0.0f) bulliHornCd -= dt;
-    {   // GTA-ANIM-RADIO HOOK: R1 wechselt den Bulli-Sender + Banner
-        gaStrideUpdate(dt, 0.0f, 1);
-        if (pressed & (uint32)sk::PADR1) {
-            int gaMode = gaRadioCycle();
-            rebTrigger(gaMode); // GTA-RADIO-EQ HOOK: EQ-Banner zum Senderwechsel
-            showMsg("BULLI-RADIO", gaRadioName(gaMode), "R1 = NAECHSTER SENDER",
-                    "", 255, 190, 90, 2.5f, false);
-            audioTone(0);
-            printf("bulli radio mode=%d name=%s\n", gaMode, gaRadioName(gaMode));
-            fflush(stdout);
-        }
-    }
     if (((pressed & (uint32)sk::PADL3) || (pressed & (uint32)sk::PADR3)) && bulliHornCd <= 0.0f) {
         bulliHornCd = 0.4f;
         sfxPlay(8); // Hupe
         printf("bulli horn\n");
         fflush(stdout);
-        // GTA-NPC-REACTIONS HOOK: alle Figuren in 10 m erschrecken
-        for (int hi = 0; hi < numWalkers; hi++)
-            NrHornReact(&nrState, NR_WALKER_SLOT_BASE + hi,
-                        walkers[hi].x, walkers[hi].y, bulliX, bulliY);
-        for (int hi = 0; hi < numNpcs; hi++)
-            if (!npcs[hi].offStage && !npcs[hi].dead)
-                NrHornReact(&nrState, hi, npcs[hi].curX, npcs[hi].curY,
-                            bulliX, bulliY);
     }
     // Aussteigen (DREIECK) - Sperre gegen sofortiges Wiedereinsteigen.
     if ((pressed & (uint32)sk::PADTRIANGLE) && paperChannelNpc < 0 && tagesChannel < 0) {
         drivingBulli = false;
         sfxPlay(12);
         bulliSpeed = 0.0f;
-        GtaBulliFeel::bulliFeelReset(&g_bulliFeel);
-        if (bulliMeshIdx >= 0 && bulliMeshIdx < numCpuMeshes) {
-            cpuMeshes[bulliMeshIdx].pitch = 0.0f;
-            cpuMeshes[bulliMeshIdx].roll = 0.0f;
-        }
-        poseWeaponBox(bulliBeamCpu[0], bulliX, bulliY, 0.05f, bulliYaw, 2.3f, 0.34f, 0.03f, false);
-        poseWeaponBox(bulliBeamCpu[1], bulliX, bulliY, 0.05f, bulliYaw, 2.3f, 0.34f, 0.03f, false);
         bulliToggleGuard = 2;
         float rx = -sinf(bulliYaw), ry = cosf(bulliYaw);
         playerX = bulliX - rx * 1.6f;
@@ -10091,9 +9642,18 @@ static void updateBulliDriving(float dt, uint32 buttons, uint32 pressed, float e
         playerYaw = bulliYaw;
         if (playerMeshIdx >= 0 && playerMeshIdx < numCpuMeshes)
             cpuMeshes[playerMeshIdx].hidden = 0;
-        showMsg("AUSGESTIEGEN", "BULLI PARKT HIER", "DREIECK=WIEDER EINSTEIGEN",
-                "", 120, 220, 255, 2.5f, false);
-        printf("bulli exit x=%.1f y=%.1f tank=%.0f cargo=%d\n", bulliX, bulliY, bulliTank, bulliCargo);
+        if (stolenCarIdx >= 0) {
+            showMsg("AUSGESTIEGEN", "FREMDES AUTO ABGESTELLT",
+                    "BULLI STEHT WIEDER AM ALTEN PLATZ", "",
+                    255, 200, 120, 2.5f, false);
+            printf("stolen car exit x=%.1f y=%.1f stars=%d\n", bulliX, bulliY,
+                   notorietyStars);
+            parkStolenAtBulli();
+        } else {
+            showMsg("AUSGESTIEGEN", "BULLI PARKT HIER", "DREIECK=WIEDER EINSTEIGEN",
+                    "", 120, 220, 255, 2.5f, false);
+            printf("bulli exit x=%.1f y=%.1f tank=%.0f cargo=%d\n", bulliX, bulliY, bulliTank, bulliCargo);
+        }
         fflush(stdout);
         audioTone(0);
         return;
@@ -10110,7 +9670,6 @@ static void updateBulliDriving(float dt, uint32 buttons, uint32 pressed, float e
                 geld -= 10;
                 bulliTank = bulliTankMax();
                 sfxPlay(6);
-                sfxPlay(gaTriggerAction(ACT_REPAIR_REFUEL)); // GTA-ANIM-RADIO HOOK
                 showMsg("VOLLTANKT", "SPRIT VOLL - 10 EUR", "", "",
                         120, 255, 140, 2.5f, false);
                 printf("bulli refuel tank=%.0f geld=%d\n", (double)bulliTank, geld);
@@ -10148,12 +9707,6 @@ static void updateBulliDriving(float dt, uint32 buttons, uint32 pressed, float e
                             255, 200, 80, 2.5f, false);
                 } else {
                     geld -= cfgMarktEssen;
-                // GTA-MINIGAMES-POLISH HOOK: Express-Uhr ab erster Kiste
-                if (gmpExpressStart(&g_polish)) {
-                    printf("gmp express start left=%.0f cargo=%d\n",
-                           (double)GMP_EXPRESS_SECONDS, bulliCargo);
-                    fflush(stdout);
-                }
                     stockEssen++;
                     bulliCargo++;
                     loaded = 1;
@@ -10167,7 +9720,6 @@ static void updateBulliDriving(float dt, uint32 buttons, uint32 pressed, float e
                 printf("bulli buy cargo=%d geld=%d tank=%.0f\n", bulliCargo, geld, bulliTank);
                 fflush(stdout);
                 audioTone(1);
-                sfxPlay(gaTriggerAction(ACT_SHOP_PICKUP)); // GTA-ANIM-RADIO HOOK
             }
         }
     }
@@ -10196,25 +9748,19 @@ static void updateBulliDriving(float dt, uint32 buttons, uint32 pressed, float e
     float steerIn = clampf(sk::pad.leftx, -1.0f, 1.0f);
     bulliSteer += (steerIn - bulliSteer) * fminf(1.0f, dt * 7.0f);
     float sf = fabsf(bulliSpeed);
-    GtaBulliFeel::bulliFeelUpdate(&g_bulliFeel, dt, bulliSteer, bulliSpeed,
-                                  (gas && bulliTank > 0.0f) ? 1.0f : 0.0f,
-                                  brake ? 1.0f : 0.0f, 1, dayClock, weatherState);
-    float turn = 1.5f * clampf(sf / 5.0f, 0.0f, 1.0f) * (bulliSpeed >= 0.0f ? 1.0f : -1.0f) * GtaBulliFeel::bulliFeelSteerSensitivity(sf);
+    float turn = 1.5f * clampf(sf / 5.0f, 0.0f, 1.0f) * (bulliSpeed >= 0.0f ? 1.0f : -1.0f);
     bulliYaw = wrapYaw(bulliYaw - bulliSteer * turn * dt);
     bulliX += cosf(bulliYaw) * bulliSpeed * dt;
     bulliY += sinf(bulliYaw) * bulliSpeed * dt;
-    gtaStatsAddDistanceMeters(&g_gtaStats, fabsf(bulliSpeed) * dt); // GTA-STATS-CODEX HOOK: Fahrstrecke (Odometer)
     if (sf > 0.3f && bulliTank > 0.0f) {
         bulliTank -= dt * (0.30f + sf * 0.055f) * bulliFuelMultForLv(bulliTankLv);
         if (bulliTank < 0.0f) bulliTank = 0.0f;
     }
-    { float tankPct = bulliFuelPercent();
-      if (tankPct < 20.0f && !g_smsFuelWarned) { g_smsFuelWarned = true; smsPush(GTA_SMS_FROM_HEIMTEAM, "BULLI TANK UNTER 20% - NACHTANKEN"); }
-      else if (tankPct > 25.0f) g_smsFuelWarned = false; }
-    bulliX = hesepeClampX(bulliX); // GTA-HESEPE-1TO1 HOOK: ganz Bramsche-Hesepe
-    bulliY = hesepeClampY(bulliY);
+    bulliX = clampf(bulliX, kWorldMinX, kWorldMaxX);
+    bulliY = clampf(bulliY, kWorldMinY, kWorldMaxY);
     for (int i = 0; i < numWallCols; i++) {
         const WallCol *wc = &wallCols[i];
+        if (wc->secSt == 2) continue; // R12: ferne Abschnitte ueberspringen
         float cx = clampf(bulliX, wc->minX, wc->maxX);
         float cy = clampf(bulliY, wc->minY, wc->maxY);
         float dx = bulliX - cx, dy = bulliY - cy;
@@ -10241,19 +9787,6 @@ static void updateBulliDriving(float dt, uint32 buttons, uint32 pressed, float e
             else bulliY = wc->maxY + rad;
         }
     }
-    // GTA-POLICE-WANTED HOOK: Kollision mit NPC bei Fahrt = Vergehen.
-    if (pwHitCd <= 0.0f && sf > 2.0f) {
-        for (int hi = 0; hi < numNpcs; hi++) {
-            Npc *hn = &npcs[hi];
-            if (hn->dead || hn->offStage) continue;
-            float hdx = bulliX - hn->curX, hdy = bulliY - hn->curY;
-            if (hdx * hdx + hdy * hdy < 2.89f) {
-                pwHitCd = 4.0f;
-                pwApplyOffence(PW_OFF_RECKLESS);
-                break;
-            }
-        }
-    }
     playerX = bulliX; playerY = bulliY; playerYaw = bulliYaw;
     float lookIn = clampf(sk::pad.rightx, -1.0f, 1.0f);
     if (fabsf(lookIn) > 0.15f)
@@ -10261,6 +9794,7 @@ static void updateBulliDriving(float dt, uint32 buttons, uint32 pressed, float e
     else
         bulliLook += (0.0f - bulliLook) * fminf(1.0f, dt * 1.5f);
     bulliSyncMesh();
+    portBulliFrame(dt); // PORT-BULLI
     static float bulliLogAt = -1.0f;
     if (elapsed - bulliLogAt >= 2.0f && sf > 0.5f) {
         bulliLogAt = elapsed;
@@ -10278,33 +9812,12 @@ static void updateBulliDriving(float dt, uint32 buttons, uint32 pressed, float e
 static void menuStartGame(int modeNew) { // 1 = Neues Spiel, 0 = Weiter
     int keepM = optVolMusic, keepS = optVolSfx, keepV = optVoiceOn;
     bool keepT = thirdPerson;
-    int keepDiff = gtaDiffCurrent(); // GTA-DIFFICULTY HOOK: Menue-Wahl merken
     if (modeNew && initialCheckpointReady) checkpoint = initialCheckpoint;
-    // GTA-MEMCARD-SAVE HOOK: Weiter zuerst aus MC0/RAM-Stand des Moduls.
-    bool mcLoaded = false;
-    if (!modeNew) {
-        AsylSaveV2 mcSave;
-        int mcRc = gtaMcLoad(&mcSave);
-        if (mcRc == GTA_MC_OK_CARD || mcRc == GTA_MC_OK_RAM) {
-            mcHookApplySave(&mcSave);
-            mcLoaded = true;
-            printf("memcard menu-load rc=%d state=%d\n", mcRc, gtaMcGetState());
-            fflush(stdout);
-        }
-    }
-    if (!mcLoaded) loadCheckpoint();
+    loadCheckpoint();
     optVolMusic = keepM;
     optVolSfx = keepS;
     optVoiceOn = keepV;
     thirdPerson = keepT;
-    if (modeNew) { // GTA-DIFFICULTY HOOK: Neues Spiel mit Menue-Modus + Startgeld
-        gtaDiffMode = keepDiff;
-        geld = gtaDiffStartGeld(keepDiff);
-        mgLedgerResetTag(geld, ruf, dayNumber);
-        printf("mainmenu difficulty mode=%d label=%s startgeld=%d\n",
-               keepDiff, gtaDiffLabel(keepDiff), geld);
-        fflush(stdout);
-    }
     saveCheckpoint();
     menuSessionStarted = true;
     gameState = GS_PLAY;
@@ -10328,14 +9841,12 @@ static void menuStartGame(int modeNew) { // 1 = Neues Spiel, 0 = Weiter
 static void menuDeleteSave() {
     int keepM = optVolMusic, keepS = optVolSfx, keepV = optVoiceOn;
     bool keepT = thirdPerson;
-    int keepDiff = gtaDiffCurrent(); // GTA-DIFFICULTY HOOK: Modus wie Lautstaerke behalten
     if (initialCheckpointReady) checkpoint = initialCheckpoint;
     loadCheckpoint();
     optVolMusic = keepM;
     optVolSfx = keepS;
     optVoiceOn = keepV;
     thirdPerson = keepT;
-    gtaDiffMode = keepDiff; // GTA-DIFFICULTY HOOK
     saveCheckpoint();
     menuSessionStarted = false;
     printf("mainmenu delete done\n");
@@ -10350,35 +9861,15 @@ static void updateMainMenu(uint32 pressed) {
     if (menuPage == 0) {
         if (pressed & UP) { menuSel = (menuSel + 5) % 6; }
         if (pressed & DN) { menuSel = (menuSel + 1) % 6; }
-        if (pressed & LF) { // GTA-DIFFICULTY HOOK: Modus links/rechts wechseln
-            gtaDiffSet(gtaDiffStep(gtaDiffCurrent(), -1));
-            printf("mainmenu difficulty mode=%d label=%s\n",
-                   gtaDiffCurrent(), gtaDiffLabel(gtaDiffCurrent()));
-            fflush(stdout);
-        }
-        if (pressed & RT) { // GTA-DIFFICULTY HOOK
-            gtaDiffSet(gtaDiffStep(gtaDiffCurrent(), 1));
-            printf("mainmenu difficulty mode=%d label=%s\n",
-                   gtaDiffCurrent(), gtaDiffLabel(gtaDiffCurrent()));
-            fflush(stdout);
-        }
         if (pressed & OKB) {
             switch (menuSel) {
                 case 0: menuStartGame(1); break;
                 case 1:
                     if (menuSessionStarted) menuStartGame(0);
                     else {
-                        // GTA-MEMCARD-SAVE HOOK: MC0-Stand erlaubt Weiter.
-                        AsylSaveV2 mcPeek;
-                        int mcRc = gtaMcLoad(&mcPeek);
-                        if (mcRc == GTA_MC_OK_CARD || mcRc == GTA_MC_OK_RAM) {
-                            menuStartGame(0);
-                        } else {
-                            audioTone(2);
-                            printf("mainmenu continue denied nosave rc=%d state=%d\n",
-                                   mcRc, gtaMcGetState());
-                            fflush(stdout);
-                        }
+                        audioTone(2);
+                        printf("mainmenu continue denied nosave\n");
+                        fflush(stdout);
                     }
                     break;
                 case 2:
@@ -10396,8 +9887,8 @@ static void updateMainMenu(uint32 pressed) {
             }
         }
     } else if (menuPage == 1) {
-        if (pressed & UP) { menuOptSel = (menuOptSel + 8) % 9; } // GTA-DIFFICULTY HOOK: 9 Zeilen mit SPIELMODUS
-        if (pressed & DN) { menuOptSel = (menuOptSel + 1) % 9; } // GTA-DIFFICULTY HOOK
+        if (pressed & UP) { menuOptSel = (menuOptSel + 5) % 6; }
+        if (pressed & DN) { menuOptSel = (menuOptSel + 1) % 6; }
         bool left = (pressed & LF) != 0, right = (pressed & RT) != 0;
         bool ok = (pressed & OKB) != 0;
         if (menuOptSel == 0 || menuOptSel == 1) {
@@ -10427,32 +9918,18 @@ static void updateMainMenu(uint32 pressed) {
                        thirdPerson ? "third" : "first");
                 fflush(stdout);
             }
-        } else if (menuOptSel == 4) { // SPRACHE: nur DE (LAB-Fassung)
-            if (ok || left || right) {
-                printf("mainmenu option lang=DE\n"); fflush(stdout);
-            }
-        } else if (menuOptSel == 5) { // Y-ACHSE umdrehen
-            if (ok || left || right) mgToggleInvertY();
-        } else if (menuOptSel == 6) {
+        } else if (menuOptSel == 4) {
             if (ok) {
                 menuPage = 2;
                 printf("mainmenu help open via=options\n"); fflush(stdout);
             }
-        } else if (menuOptSel == 7) { // GTA-DIFFICULTY HOOK: SPIELMODUS links/rechts/Kreuz
-            if (left || right || ok) {
-                int dir = left ? -1 : 1; // GTA-DIFFICULTY HOOK: Rechts/Kreuz weiter, Links zurueck
-                gtaDiffSet(gtaDiffStep(gtaDiffCurrent(), dir));
-                printf("mainmenu difficulty mode=%d label=%s\n",
-                       gtaDiffCurrent(), gtaDiffLabel(gtaDiffCurrent()));
-                fflush(stdout);
-            }
-        } else if (menuOptSel == 8) { // GTA-DIFFICULTY HOOK: ZURUECK war 7, jetzt 8
+        } else if (menuOptSel == 5) {
             if (ok || (pressed & BACK)) {
                 menuPage = 0;
                 printf("mainmenu options close\n"); fflush(stdout);
             }
         }
-        if ((pressed & BACK) && menuPage == 1 && menuOptSel != 8) { // GTA-DIFFICULTY HOOK
+        if ((pressed & BACK) && menuPage == 1 && menuOptSel != 5) {
             menuPage = 0;
             printf("mainmenu options close\n"); fflush(stdout);
         }
@@ -10477,57 +9954,16 @@ static void updateMainMenu(uint32 pressed) {
     }
 }
 
-// GTA-AMBIENT-SFX HOOK: Umgebungs-Ausloesung je Bild (nur eintragen,
-// nie senden/warten; Regenpegel laeuft weich ueber gtaAmbRainGain256).
-static int ambPlayerIndoors(void) {
-    if (playerX > -14.2f && playerX < 14.2f
-        && playerY > -6.2f && playerY < 6.8f) return 1; // Halle innen
-    for (int bi = 0; bi < kNumVillageBuildings; bi++) {
-        const VillageBuilding *vb = &kVillageBuildings[bi];
-        if (vb->typ < 4 && fabsf(playerX - vb->x) < vb->w * 0.5f
-            && fabsf(playerY - vb->y) < vb->d * 0.5f) return 1; // Dorfhaus/Portal innen
-    }
-    return 0;
-}
-static void ambFrameTick(float dt, float elapsed) {
-    static int ambWeatherState = 0; // 0 klar, 1 bewoelkt, 2 Regen (langsamer Wechsel)
-    int cyc = (int)(elapsed / 75.0f) % 6;
-    int indoors, trig, alert;
-    ambWeatherState = (cyc == 4) ? 2 : (cyc == 5 ? 1 : 0);
-    indoors = ambPlayerIndoors();
-    alert = (synActive || raubPending) ? 1 : 0;
-    trig = gtaAmbTick(dt, elapsed, dayClock, ambWeatherState, indoors,
-                      alert ? 2 : 0, alert);
-    if (trig != 0 && audioReady) audioEnqueue(trig);
-    {   // GTA-ZONE-AMBIENCE HOOK: Zonen-Klanglandschaft je Bild (zaTick)
-        static int zaPrevSpeech = 0, zaPrevVoice = 0;
-        int zoneId = wm1ZoneAtIndex(playerX, playerY);
-        int trainNear = (gtaRoadsideTrainActive(elapsed) || aliveCrossingActiveNow()) ? 1 : 0; // WAVE2-HOOK: RB18-Routen-Uebergang (l1rCrossingActive) speist zaTick-Glocke
-        int carNear = 0;
-        for (int ci = 0; ci < numTrafficCars; ci++) {
-            float cdx = trafficCars[ci].x - playerX;
-            float cdy = trafficCars[ci].y - playerY;
-            if (cdx * cdx + cdy * cdy < 64.0f) { carNear = 1; break; }
-        }
-        int voiceAct = (audioSpeechSent != zaPrevSpeech || audioVoiceSent != zaPrevVoice) ? 1 : 0;
-        zaPrevSpeech = audioSpeechSent; zaPrevVoice = audioVoiceSent;
-        int radioAct = (drivingBulli && gaRadioReady && gaRadioModeVol > 0) ? 1 : 0;
-        zaTick(zoneId, indoors, ambWeatherState, trainNear, carNear,
-               voiceAct, radioAct, dt);
-    }
-}
 static void updateGame(float dt, float elapsed) {
     static float disarmCooldown = 0.0f;
     enginePollPad();              // Direkt-Pad fuellt sk::pad/sk::keys
     enginePollAudio(dt, elapsed); // Audio-Hintergrundschleife
-    ambFrameTick(dt, elapsed); // GTA-AMBIENT-SFX HOOK: Umgebung (Regen/Glocke/Vogel/Sirene)
-    gaUpdateAnim(dt); // GTA-ANIM-RADIO HOOK: Aktions-/Banner-Zeit
     modalAnimT += dt;             // Puls der Wartemarkierung laeuft auch im Dialog weiter
     uint32 buttons = sk::pad.buttons;
     uint32 pressed = buttons & ~prevButtons;
     prevButtons = buttons;
-    mgLedgerUpdate(pressed, dt); // Tagesbilanz-Overlay schliessen
     if (pressed) audioTone(0);    // Bedienungston bei jeder Taste
+    updateSections(false);        // R12: Abschnitt beim Kreuzen nachladen
     if (disarmCooldown > 0.0f) disarmCooldown -= dt;
     if (msgTtl > 0.0f && !msgModal) {
         msgTtl -= dt;
@@ -10551,71 +9987,15 @@ static void updateGame(float dt, float elapsed) {
     }
     if (pauseOpen) { // Welt haelt an; START oder KREIS schliesst sofort
         hideViewModels();
-        // GTA-ONBOARDING HOOK: R3 oeffnet/schliesst die Steuerung.
-        // Die 1:1-Weltkarte unten behaelt SELECT/R1/D-Pad/KREUZ bei
-        // offener Karte (wm1ToggleZoom, Cursor, GPS-Ziel); L1/R1
-        // blaettert die Tabs nur bei geschlossener Karte. R3 ist
-        // im Pause-Pfad frei: Fotomodus, Kamera und Hupe stehen
-        // ausserhalb dieses Pfads (Spiel/Fahren).
-        goPauseKey((pressed & (uint32)sk::PADR3) != 0);
-        // GTA-WORLD-MAP-1TO1 HOOK: SELECT oeffnet die 1:1-Karte; darin
-        // R1 = Zoom 1600 m/360 m, D-Pad/L-Stick = Cursor, KREUZ = eigenes
-        // GPS-Ziel (gpsSetCustomTarget); START/KREIS unten schliesst.
-        if (pressed & (uint32)sk::PADSELECT) {
-            gtaMapToggleState(&gtaMapState);
-            if (gtaMapIsOpen(&gtaMapState)) {
-                if (!g_wm1Ready) { wm1Init(&g_wm1State, playerX, playerY); g_wm1Ready = true; }
-                else wm1CenterCursorOnPlayer(&g_wm1State, playerX, playerY);
-            }
-            audioTone(0);
-        }
-        if (gtaMapIsOpen(&gtaMapState)) {
-            if (!g_wm1Ready) { wm1Init(&g_wm1State, playerX, playerY); g_wm1Ready = true; }
-            if (pressed & (uint32)sk::PADR1) {
-                wm1ToggleZoom(&g_wm1State);
-                printf("worldmap1to1 zoom=%d\n", wm1Zoom(&g_wm1State));
-                fflush(stdout);
-                audioTone(0);
-            }
-            {
-                float mdx = ((buttons & (uint32)sk::PADRIGHT) ? 1.0f : 0.0f)
-                          - ((buttons & (uint32)sk::PADLEFT) ? 1.0f : 0.0f)
-                          + clampf(sk::pad.leftx, -1.0f, 1.0f);
-                float mdy = ((buttons & (uint32)sk::PADUP) ? 1.0f : 0.0f)
-                          - ((buttons & (uint32)sk::PADDOWN) ? 1.0f : 0.0f)
-                          - clampf(sk::pad.lefty, -1.0f, 1.0f);
-                wm1MoveCursor(&g_wm1State, mdx, mdy, dt);
-            }
-            if (pressed & (uint32)sk::PADCROSS) {
-                float wpx = 0.0f, wpy = 0.0f;
-                const char *wpl = 0;
-                if (wm1ToggleWaypoint(&g_wm1State, &wpx, &wpy, &wpl)) {
-                    gpsSetCustomTarget(wpx, wpy, wpl);
-                    printf("worldmap1to1 gps x=%.1f y=%.1f label=%s\n", wpx, wpy, wpl ? wpl : "");
-                    fflush(stdout);
-                } else {
-                    gpsClearCustomTarget();
-                    printf("worldmap1to1 gps cleared\n");
-                    fflush(stdout);
-                }
-                audioTone(0);
-            }
-        }
-        // Tab-Wechsel UEBERSICHT/INVENTAR/STATISTIK mit L1/R1 (Karte zu),
-        // Auswahl mit D-Pad hoch/runter, Benutzen mit KREUZ (Inventar-Tab).
-        // Bei offener 1:1-Weltkarte gehoeren R1/D-Pad/KREUZ der Karte.
-        if (!gtaMapIsOpen(&gtaMapState)
-            && ((pressed & (uint32)sk::PADL1) || (pressed & (uint32)sk::PADR1))) {
-            if (pressed & (uint32)sk::PADL1)
-                pauseTab = gtaStatsPrevTab(pauseTab); // GTA-STATS-CODEX HOOK: L1 = Tab zurueck (0<-1<-2)
-            else
-                pauseTab = gtaStatsNextTab(pauseTab); // GTA-STATS-CODEX HOOK: R1 = Tab vor (0->1->2)
+        // Tab-Wechsel Status <-> Inventar mit L1/R1, Auswahl mit
+        // D-Pad hoch/runter, Benutzen mit KREUZ (Inventar-Tab).
+        if ((pressed & (uint32)sk::PADL1) || (pressed & (uint32)sk::PADR1)) {
+            pauseTab = pauseTab == 0 ? 1 : 0;
             printf("pause tab=%d\n", pauseTab);
             fflush(stdout);
             audioTone(0);
-            if (pauseTab < 0 || pauseTab >= PAUSE_LAYOUT_TAB_COUNT) pauseTab = GTA_TAB_STATUS; // GTA-PAUSE-LAYOUT HOOK: Tab-Zaehler ans 3er-Raster angeglichen
         }
-        if (!gtaMapIsOpen(&gtaMapState) && pauseTab == 1) {
+        if (pauseTab == 1) {
             if (pressed & (uint32)sk::PADUP)
                 invSel = (invSel + INV_COUNT - 1) % INV_COUNT;
             if (pressed & (uint32)sk::PADDOWN)
@@ -10624,75 +10004,36 @@ static void updateGame(float dt, float elapsed) {
         }
         if (pressed & (uint32)sk::PADTRIANGLE) {
             pauseOpen = false;
-            goControlsClose(); // GTA-ONBOARDING HOOK: Overlay mit schliessen
-            gtaMapCloseState(&gtaMapState);
             gameState = GS_MENU;
             menuPage = 0;
             menuSel = 0;
             printf("mainmenu open via=pause\n");
             fflush(stdout);
             return;
-        // Personal im Pause-Panel: DREIECK waehlt, KREUZ stellt ein.
-        } else if (pauseTab == 0 && !gtaMapIsOpen(&gtaMapState) && (pressed & (uint32)sk::PADSQUARE) != 0) { // GTA-WORLD-MAP-1TO1 HOOK
-            pauseStaffSel = (pauseStaffSel + 1) % 4;
+        // Personal im Pause-Panel: D-Pad links/rechts oder VIERECK
+        // waehlt die Rolle, KREUZ stellt ein.
+        } else if (pauseTab == 0 && ((pressed & (uint32)sk::PADSQUARE) != 0
+                                     || (pressed & (uint32)sk::PADRIGHT) != 0
+                                     || (pressed & (uint32)sk::PADLEFT) != 0)) {
+            pauseStaffSel = (pauseStaffSel
+                + ((pressed & (uint32)sk::PADLEFT) != 0 ? 3 : 1)) % 4;
             printf("pause staff select role=%d name=%s lv=%d cost=%d\n",
                    pauseStaffSel, kStaffName[pauseStaffSel],
                    staffLv[pauseStaffSel], staffCostFor(pauseStaffSel));
             fflush(stdout);
             audioTone(0);
-        } else if (pauseTab == 0 && !gtaMapIsOpen(&gtaMapState) && (pressed & (uint32)sk::PADCROSS) != 0) { // GTA-WORLD-MAP-1TO1 HOOK
+        } else if (pauseTab == 0 && (pressed & (uint32)sk::PADCROSS) != 0) {
             buyStaff(pauseStaffSel, false);
-        } else if (pauseTab == 0 && !gtaMapIsOpen(&gtaMapState) && (pressed & (uint32)sk::PADUP) != 0) { // GTA-WORLD-MAP-1TO1 HOOK
-            pauseHeimSel = (pauseHeimSel + HEIM_EXP_COUNT - 1) % HEIM_EXP_COUNT;
-            audioTone(0);
-        } else if (pauseTab == 0 && !gtaMapIsOpen(&gtaMapState) && (pressed & (uint32)sk::PADDOWN) != 0) { // GTA-WORLD-MAP-1TO1 HOOK
-            pauseHeimSel = (pauseHeimSel + 1) % HEIM_EXP_COUNT;
-            audioTone(0);
-        } else if (pauseTab == 0 && !gtaMapIsOpen(&gtaMapState) && (pressed & (uint32)sk::PADR2) != 0) { // GTA-WORLD-MAP-1TO1 HOOK
-            buyHeimExp(pauseHeimSel);
         }
         if ((pressed & (uint32)sk::PADSTART) || (pressed & (uint32)sk::PADCIRCLE)) {
             pauseOpen = false;
-            goControlsClose(); // GTA-ONBOARDING HOOK: Overlay mit schliessen
-            gtaMapCloseState(&gtaMapState);
             printf("pause closed\n");
             fflush(stdout);
         }
         return;
     }
-    int prevPortalInt = portalInterior; updatePortal(dt); if (portalInterior != prevPortalInt) gaRestartAction(ACT_PORTAL_DOOR);
     gameClock += dt;
-    gtaStatsTickPlay(&g_gtaStats, dt); // GTA-STATS-CODEX HOOK: Spielzeit (Pause-/Menue-Zweig steht davor und haelt an)
-    gtaStatsNoteRuf(&g_gtaStats, ruf); // GTA-STATS-CODEX HOOK: Spitzen-Ruf je Bildfolge merken
-    gtaRoadsideCrossUpdate(gameClock); // GTA-ROADSIDE HOOK: Bahnuebergang-Blinken je Bild
-    {   // PS2-WEATHER-FX HOOK: Fahrtwind-Regen + Wetterleuchten je Spielbild
-        // (nur Live-Pfad: Hauptmenue/Pause/Weltkarte sind oben zurueck).
-        int isIndoorOrPortal = (playerInHall() || portalInterior >= 0) ? 1 : 0;
-        wfxEnsureInit();
-        gWfxState.portalInterior = portalInterior;
-        wfxTick(&gWfxState, dt, weatherState, fabsf(bulliSpeed), isIndoorOrPortal);
-    }
     if (gainTtl > 0.0f) gainTtl -= dt;
-    gtaHudUpdate(dt, geld, ruf); // GTA-RADAR-HUD HOOK: Popups altern + Geld/Ruf-Poll
-    goTick(dt); // GTA-ONBOARDING HOOK: Belohnungszeile altern lassen
-    hslTick(dt, drivingBulli ? bulliX : playerX, drivingBulli ? bulliY : playerY, portalInterior); // GTA-HUD-STREET HOOK
-    {   // GTA-HESEPE-DISCOVERY HOOK: 8-Orte-Entdeckung + Kirchturm-Glocke je Live-Bild
-        int isIndoorOrPortal = (playerInHall() || portalInterior >= 0) ? 1 : 0;
-        int bonusEur = 0;
-        int sfxKind = 0;
-        hdTick(&g_hdState, dt, drivingBulli ? bulliX : playerX,
-               drivingBulli ? bulliY : playerY, isIndoorOrPortal ? 1 : 0,
-               dayClock, &bonusEur, &sfxKind);
-        if (bonusEur > 0) {
-            geld += bonusEur;
-            totalEarned += bonusEur; incrEarned += bonusEur;
-            gainShown = bonusEur; gainTtl = 1.6f;
-            gtaHudSpawnLabeled("ENTDECKT", bonusEur, 0, geld, ruf);
-            sfxPlay(SFX_UPGRADE);
-        }
-        if (sfxKind == 2) sfxPlay(AMB_KIND_BELL); // GTA-HESEPE-DISCOVERY HOOK: Kirchenglocke zur vollen Stunde (HD_SFX_BELL)
-    }
-    trFrameHook(dt); // GTA-TROPHIES HOOK: je Spielbild (Live-Pfad; Hauptmenue/Pause oben schon raus)
     if (invCoffeeT > 0.0f) invCoffeeT -= dt;
     for (int i = 0; i < 8; i++) { // Welt-Pickups nach 180 s sanft zurueck
         if (!invPickups[i].taken) continue;
@@ -10715,11 +10056,13 @@ static void updateGame(float dt, float elapsed) {
             else if (pressed & (uint32)sk::PADSQUARE) resolveRobbery(1);
             else if (pressed & (uint32)sk::PADCROSS) resolveRobbery(0);
         } else if (modalKind == MODAL_HOME) {
-            if ((pressed & (uint32)sk::PADSQUARE)) {
+            if ((pressed & (uint32)sk::PADSQUARE) || (pressed & (uint32)sk::PADRIGHT)
+                || (pressed & (uint32)sk::PADDOWN)) {
                 homeSel = (homeSel + 1) % 5;
                 refreshHomeMenuLines();
                 audioTone(0);
-            } else if (pressed & (uint32)sk::PADCIRCLE) {
+            } else if ((pressed & (uint32)sk::PADCIRCLE) || (pressed & (uint32)sk::PADLEFT)
+                       || (pressed & (uint32)sk::PADUP)) {
                 homeSel = (homeSel + 4) % 5;
                 refreshHomeMenuLines();
                 audioTone(0);
@@ -10735,13 +10078,6 @@ static void updateGame(float dt, float elapsed) {
                 }
             }
         } else if (modalKind == MODAL_TAX) {
-    // GTA-MINIGAMES-POLISH HOOK: Express/Flow/Fanfare ticken mit
-    if (gmpExpressTick(&g_polish, dt)) {
-        printf("gmp express expired no penalty geld=%d\n", geld);
-        fflush(stdout);
-    }
-    gmpFlowTick(&g_polish, dt);
-    gmpFanfareTick(&g_polish, dt);
             // Steuerdialog: L2 stellt den geforderten Betreuer direkt hier
             // ein (Kredit-Differenz wird gebucht, nie negatives Geld).
             if (pressed & (uint32)sk::PADL2) {
@@ -10766,85 +10102,7 @@ static void updateGame(float dt, float elapsed) {
         }
         return; // mandatory message first, then play on
     }
-    // GTA-PHOTO-CHEATS HOOK: R3-Fotomodus (zu Fuss) + 5 PS2-Button-Cheats.
-    gpcEnsureInit();
-    gpcTick(&g_gpc, dt);
-    bool gpcR3Used = false;
-    if ((pressed & (uint32)sk::PADR3) != 0 && !drivingBulli
-        && paperChannelNpc < 0 && tagesChannel < 0 && seminarChannel < 0
-        && !potatoChannel && !comicActive) {
-        gpcR3Used = gpcTogglePhoto(&g_gpc, true,
-            pauseOpen || msgModal || gameState != GS_PLAY);
-    }
-    {
-        unsigned int gpcMask = 0;
-        if (pressed & (uint32)sk::PADL1) gpcMask |= (1u << GPC_BTN_L1);
-        if (pressed & (uint32)sk::PADL2) gpcMask |= (1u << GPC_BTN_L2);
-        if (pressed & (uint32)sk::PADR1) gpcMask |= (1u << GPC_BTN_R1);
-        if (pressed & (uint32)sk::PADR2) gpcMask |= (1u << GPC_BTN_R2);
-        if (pressed & (uint32)sk::PADUP) gpcMask |= (1u << GPC_BTN_UP);
-        if (pressed & (uint32)sk::PADDOWN) gpcMask |= (1u << GPC_BTN_DOWN);
-        if (pressed & (uint32)sk::PADLEFT) gpcMask |= (1u << GPC_BTN_LEFT);
-        if (pressed & (uint32)sk::PADRIGHT) gpcMask |= (1u << GPC_BTN_RIGHT);
-        if (pressed & (uint32)sk::PADCIRCLE) gpcMask |= (1u << GPC_BTN_CIRCLE);
-        if (pressed & (uint32)sk::PADSQUARE) gpcMask |= (1u << GPC_BTN_SQUARE);
-        { // GTA-PHOTO-POLISH HOOK: Fotomodus-Politur (Eintritt, Vorschau, Austritt)
-            static bool ppWasPhoto = false; // GTA-PHOTO-POLISH HOOK: Fotomodus-Stand vom letzten Bild
-            static bool ppReady = false; // GTA-PHOTO-POLISH HOOK: ppInit nur einmal
-            if (!ppReady) { ppInit(); ppReady = true; } // GTA-PHOTO-POLISH HOOK
-            bool ppNowPhoto = gpcPhotoActive(&g_gpc); // GTA-PHOTO-POLISH HOOK
-            int ppPrevFrame = ppFrameMode(); // GTA-PHOTO-POLISH HOOK: Wechsel-Klick unten
-            int ppPrevLight = ppLightPreset(); // GTA-PHOTO-POLISH HOOK
-            bool ppSqEdge = (pressed & (uint32)sk::PADSQUARE) != 0 && !drivingBulli; // GTA-PHOTO-POLISH HOOK: VIERECK = Rahmen
-            bool ppL1Edge = (pressed & (uint32)sk::PADL1) != 0 && !drivingBulli; // GTA-PHOTO-POLISH HOOK: L1 = Licht zurueck
-            bool ppR1Edge = (pressed & (uint32)sk::PADR1) != 0 && !drivingBulli; // GTA-PHOTO-POLISH HOOK: R1 = Licht vor
-            if (ppNowPhoto && !ppWasPhoto) { // GTA-PHOTO-POLISH HOOK: R3 hat den Fotomodus geoeffnet
-                ppOnEnter(dayClock, weatherState); // GTA-PHOTO-POLISH HOOK: echte Zeit/Wetter sichern, Start REIN + LIVE
-                float ppHour = dayClock; // GTA-PHOTO-POLISH HOOK
-                int ppWeather = weatherState; // GTA-PHOTO-POLISH HOOK
-                ppStepInput(ppSqEdge, ppL1Edge, ppR1Edge, &ppHour, &ppWeather); // GTA-PHOTO-POLISH HOOK
-                dayClock = ppHour; // GTA-PHOTO-POLISH HOOK: Vorschau wirkt (LIVE = unveraendert)
-                weatherState = ppWeather; // GTA-PHOTO-POLISH HOOK
-                prevDayClock = dayClock; // GTA-PHOTO-POLISH HOOK: kein Tageswechsel-Fehlalarm
-            } else if (!ppNowPhoto && ppWasPhoto) { // GTA-PHOTO-POLISH HOOK: R3 zu, echte Zeit sofort zurueck
-                ppOnExit(&dayClock, &weatherState); // GTA-PHOTO-POLISH HOOK: exakt gesichertes Paar (kein Cheat)
-                prevDayClock = dayClock; // GTA-PHOTO-POLISH HOOK
-            } else if (ppNowPhoto) { // GTA-PHOTO-POLISH HOOK: Vorschau je Bild anwenden
-                float ppHour2 = dayClock; // GTA-PHOTO-POLISH HOOK
-                int ppWeather2 = weatherState; // GTA-PHOTO-POLISH HOOK
-                ppStepInput(ppSqEdge, ppL1Edge, ppR1Edge, &ppHour2, &ppWeather2); // GTA-PHOTO-POLISH HOOK
-                dayClock = ppHour2; // GTA-PHOTO-POLISH HOOK
-                weatherState = ppWeather2; // GTA-PHOTO-POLISH HOOK
-                prevDayClock = dayClock; // GTA-PHOTO-POLISH HOOK
-                if (ppFrameMode() != ppPrevFrame || ppLightPreset() != ppPrevLight) { // GTA-PHOTO-POLISH HOOK
-                    printf("photo polish frame=%s light=%s\n", ppFrameName(), ppLightName()); // GTA-PHOTO-POLISH HOOK
-                    fflush(stdout); // GTA-PHOTO-POLISH HOOK
-                    audioTone(0); // GTA-PHOTO-POLISH HOOK: Klick als Rueckmeldung (Vorschau bleibt HUD-frei)
-                } // GTA-PHOTO-POLISH HOOK
-            } // GTA-PHOTO-POLISH HOOK
-            ppWasPhoto = ppNowPhoto; // GTA-PHOTO-POLISH HOOK
-            if (ppIsActive()) // GTA-PHOTO-POLISH HOOK: Vorschau-Tasten gehoeren der Vorschau, nicht den Cheats
-                gpcMask &= ~((1u << GPC_BTN_SQUARE) | (1u << GPC_BTN_L1) | (1u << GPC_BTN_R1)); // GTA-PHOTO-POLISH HOOK
-        } // GTA-PHOTO-POLISH HOOK
-        int gpcCheat = gpcFeedPressed(&g_gpc, gpcMask);
-        if (gpcCheat >= 0) {
-            if (gpcCheat == GPC_CHEAT_NOTGROSCHEN) {
-                geld += 150; totalEarned += 150; incrEarned += 150;
-                gainShown = 150; gainTtl = 1.6f;
-            } else if (gpcCheat == GPC_CHEAT_MUSTER_RUF) {
-                ruf = clampRufVal(ruf + 15);
-            } else if (gpcCheat == GPC_CHEAT_VOLLTANK) {
-                bulliTank = bulliTankMax();
-            } else if (gpcCheat == GPC_CHEAT_SONNENSCHEIN) {
-                dayClock = 9.0f; prevDayClock = 9.0f; weatherState = 0;
-            } else if (gpcCheat == GPC_CHEAT_AUSDAUER) {
-                invCoffeeT = 30.0f; stamina = 1.0f;
-            }
-            sfxPlay(SFX_UPGRADE);
-        }
-    }
     // Stations-Kanal (1,2 s, Tempo-Upgrade wirkt) laeuft vor der Bewegung.
-        if (!gaActionActive()) gaRestartAction(gaStationAction(tagesChannel)); // GTA-ANIM-RADIO HOOK
     if (tagesChannel >= 0) {
         tagesProg += dt * speedFactor() * withdrawalFactor() / 1.6f;
         static float tagesTickT = 0.0f; // Arbeits-Tick beim Kanal (Hand-Sound)
@@ -10867,20 +10125,14 @@ static void updateGame(float dt, float elapsed) {
     updateTaxWeek(dt);
     if (!msgModal) updateTaxSystems(dt);
     if (!msgModal) updateIncrementalSystems(dt);
-    if (!msgModal) updateHeimExpansions(dt); // GTA-HEIM-EXPANSION HOOK
-    storyQuestTick(dt); // GTA-STORY-QUESTS HOOK: Mikro-Aufgaben + Kapitel 1..15 je Bildfolge
     updateSynagogueEvent(dt, elapsed);
     updateCodebeutel(dt);
     updatePotatoAuto(dt);
     updatePhoneEvent(dt, elapsed);
     updateNeeds(dt);
     updateTanzEvent(dt);
-    westeUpdate(dt);
-    updateDemenz(dt);
     updateRouletteEvent(dt, elapsed, pressed);
-    updateKotEvent(dt);
     updateWealthDay(dt);
-    pwDriveStep(dt, pressed); // GTA-POLICE-WANTED HOOK: Ruhe-Abbau/Festnahme/Busse
     // Reload runs down in the background while playing.
     if (reloading) {
         reloadTimer -= dt;
@@ -10896,15 +10148,14 @@ static void updateGame(float dt, float elapsed) {
     if (actionAnimT > 0.0f) actionAnimT -= dt;
     if (weaponSwingCd > 0.0f) weaponSwingCd -= dt;
     if (weaponSwingT > 0.0f) weaponSwingT -= dt;
-    if (playerHurtT > 0.0f) playerHurtT -= dt;
     if (vmRecoilT > 0.0f) vmRecoilT -= dt;
     if (vmMuzzleT > 0.0f) vmMuzzleT -= dt;
     if (bulliToggleGuard > 0) bulliToggleGuard--;
     if (drivingBulli) updateBulliDriving(dt, buttons, pressed, elapsed);
-    rebTick(dt, drivingBulli); // GTA-RADIO-EQ HOOK: !drivingBulli beendet das Banner sofort
-    // First person: right stick X and D-pad left/right turn the view,
-    // right stick Y tilts the view up/down, left stick Y and D-pad
-    // up/down walk, left stick X strafes. Stick up gives righty < 0
+    // First person: only the sticks turn/walk (right stick X turns
+    // the view, right stick Y tilts it, left stick Y walks, left
+    // stick X strafes; the D-pad only scrolls menus/inventory).
+    // Stick up gives righty < 0
     // (down/right is positive, see directPadAnalog), so subtracting
     // righty raises the pitch: stick up looks up, stick down looks
     // down. Centered stick (righty == 0 after the deadzone) holds
@@ -10914,23 +10165,100 @@ static void updateGame(float dt, float elapsed) {
         if (sk::keys[sk::KEY_RIGHT]) playerYaw -= 1.9f * dt;
         playerYaw -= sk::pad.rightx * 2.0f * dt;
         playerYaw = wrapYaw(playerYaw); // [-PI, +PI]: kein endloses Hochzaehlen
-        viewPitch -= mgInvertSign() * sk::pad.righty * 1.7f * dt;
+        viewPitch -= sk::pad.righty * 1.7f * dt;
         viewPitch = clampf(viewPitch, -kPitchMax, kPitchMax);
     } else {
         viewPitch = -0.06f; // Verfolgerkamera faellt auf computeCameraPos (Bulli-Zweig)
     }
 
+    // Laufen nur ueber den linken Stick (D-Pad scrollt nur, s.u.).
     float fwd = -sk::pad.lefty;
     float strafe = sk::pad.leftx;
-    if (sk::keys[sk::KEY_UP]) fwd += 1.0f;
-    if (sk::keys[sk::KEY_DOWN]) fwd -= 1.0f;
 
     float len = sqrtf(fwd * fwd + strafe * strafe);
     if (len > 1.0f) { fwd /= len; strafe /= len; len = 1.0f; }
+    bool moveInput = len > 0.15f;
     // Papers and station channels bind the player: no walking meanwhile.
-    if (paperChannelNpc >= 0 || tagesChannel >= 0 || seminarChannel >= 0 || potatoChannel
-        || comicActive || rouletteScuffleActive || portalFadeT > 0.0f) {
+    bool jumpBound = paperChannelNpc >= 0 || tagesChannel >= 0 || seminarChannel >= 0 || potatoChannel
+        || comicActive || rouletteScuffleActive;
+    if (jumpBound) {
         fwd = 0.0f; strafe = 0.0f; len = 0.0f;
+    }
+    // ---- Springen: KREUZ ist Springen (auch A/X am PC-Pad) ---------
+    // Druck puffert 0,12 s; wer KREUZ haelt und bei Landung in Fahrt
+    // ist, hoppelt sofort weiter (Bunny Hop) und baut die Kette bis
+    // x1,5 Tempo auf. In Kanälen/Dialogen (frueher Rueckkehr) und im
+    // Auto kein Sprung. Interaktionen im selben Druck am Boden
+    // laufen weiter (justJumped), in der Luft nicht.
+    bool justJumped = false;
+    if ((pressed & (uint32)sk::PADCROSS) && !drivingBulli && !jumpBound)
+        playerJumpBufferT = 0.12f;
+    else if (playerJumpBufferT > 0.0f)
+        playerJumpBufferT -= dt;
+    if (!drivingBulli && !jumpBound) {
+        if (playerGrounded && playerJumpBufferT > 0.0f) {
+            playerGrounded = false;
+            playerJumpVel = 4.6f;
+            playerJumpZ = 0.001f;
+            playerJumpBufferT = 0.0f;
+            justJumped = true;
+            if (moveInput && (buttons & (uint32)sk::PADCROSS)) {
+                if (playerBunnyChain < 4) playerBunnyChain++;
+                playerBunnyBoostT = 0.7f;
+            }
+            printf("player jump chain=%d boost=%.2f\n", playerBunnyChain,
+                   playerBunnyBoostT > 0.0f ? 1.0f + 0.12f * playerBunnyChain : 1.0f);
+            fflush(stdout);
+            sfxPlay(SFX_STEP);
+        }
+        if (!playerGrounded) {
+            playerJumpVel -= 11.0f * dt;
+            playerJumpZ += playerJumpVel * dt;
+            if (playerJumpZ <= 0.0f && playerJumpVel < 0.0f) {
+                float fallVel = -playerJumpVel;
+                playerJumpZ = 0.0f;
+                playerJumpVel = 0.0f;
+                playerGrounded = true;
+                if (fallVel > 7.5f)
+                    hurtPlayer((fallVel - 7.5f) * 5.0f, playerX, playerY + 1.0f, "STURZ");
+                // Bunny Hop: gehaltenes KREUZ + Fahrt = sofort weiter.
+                if ((buttons & (uint32)sk::PADCROSS) && moveInput && !jumpBound)
+                    playerJumpBufferT = 0.12f;
+                else
+                    playerBunnyChain = 0;
+                printf("player land fall=%.1f chain=%d\n", (double)fallVel,
+                       playerBunnyChain);
+                fflush(stdout);
+            }
+        }
+    } else {
+        playerJumpZ = 0.0f; playerJumpVel = 0.0f; playerGrounded = true;
+        playerBunnyChain = 0;
+    }
+    if (playerBunnyBoostT > 0.0f) {
+        playerBunnyBoostT -= dt;
+        if (playerBunnyBoostT <= 0.0f) playerBunnyChain = 0;
+    }
+    // D-Pad scrollt im Spiel durchs Inventar (UP/RECHTS weiter,
+    // DOWN/LINKS zurueck) statt zu laufen; Auswahl + Anzahl als
+    // Meldung, Benutzen weiter im Pause-Inventar (START).
+    if (!drivingBulli && !jumpBound) {
+        int scrollDir = 0;
+        if (pressed & ((uint32)sk::PADUP | (uint32)sk::PADRIGHT)) scrollDir = 1;
+        else if (pressed & ((uint32)sk::PADDOWN | (uint32)sk::PADLEFT)) scrollDir = -1;
+        if (scrollDir != 0) {
+            invSel = (invSel + scrollDir + INV_COUNT) % INV_COUNT;
+            if (invSel < 0) invSel += INV_COUNT;
+            char l2[44];
+            snprintf(l2, sizeof(l2), "%s X%d - START BENUTZEN",
+                     kInvName[invSel], invCount[invSel]);
+            showMsg("INVENTAR", l2, "D-PAD SCROLLT - SELECT WECHSELT",
+                    "", 150, 220, 255, 1.6f, false);
+            printf("dpad inventory scroll sel=%d name=%s count=%d\n",
+                   invSel, kInvName[invSel], invCount[invSel]);
+            fflush(stdout);
+            audioTone(0);
+        }
     }
     {   // Onboarding-Stufe 1: erster Weg vom Startpunkt
         float odx = playerX - 0.0f, ody = playerY + 4.8f;
@@ -10942,7 +10270,7 @@ static void updateGame(float dt, float elapsed) {
     static float l3HeldT = 0.0f;
     {
         bool camToggled = false;
-        if ((pressed & (uint32)sk::PADR3) && !gpcR3Used) camToggled = true;
+        if (pressed & (uint32)sk::PADR3) camToggled = true;
         if (buttons & (uint32)sk::PADL3) l3HeldT += dt;
         else {
             if (l3HeldT > 0.0f && l3HeldT < 0.30f) camToggled = true;
@@ -10970,44 +10298,47 @@ static void updateGame(float dt, float elapsed) {
     }
     if (moving && !drivingBulli) {
         float c = cosf(playerYaw), s = sinf(playerYaw);
-        float spd = sprinting ? 3.6f * 1.35f : 3.6f; // ruhiges GTA-Tempo zu Fuss
+        float spd = sprinting ? cfgSprintTempo : cfgWalkTempo; // ruhiges Tempo zu Fuss (CFG lauf_tempo/sprint_tempo)
+        if (playerBunnyBoostT > 0.0f) // Bunny-Hop-Kette: Tempo faellt nicht auf dem Boden ein
+            spd *= 1.0f + 0.12f * (float)playerBunnyChain;
         // forward (c, s), right (s, -c) wie der Renderer (viewRight):
         // Stick rechts (strafe > 0) muss bildschirmrechts laufen.
         playerX += (c * fwd + s * strafe) * spd * dt;
         playerY += (s * fwd - c * strafe) * spd * dt;
-        walkPhase += dt * (sprinting ? 10.5f : 8.0f);
+        if (playerGrounded) walkPhase += dt * (sprinting ? 10.5f : 8.0f);
         swingAmp += (0.55f - swingAmp) * fminf(1.0f, dt * 8.0f);
         // Schritt-Tap im Lauftakt (begrenzt, nur bei echtem Lauf).
-        // GTA-ANIM-RADIO HOOK: Takt aus der Stride-Phase (Tempo aus
-        // der Laufgeschwindigkeit, schneller beim Sprinten/Kaffee);
-        // beim Zielen oder in Modal/Menue steht der Takt (frozen).
+        static float stepPrevSin = 0.0f;
         static float stepSfxAt = -1.0f;
-        int gaFrozen = (vmAimBlend > 0.35f || pauseOpen || msgModal) ? 1 : 0;
-        float gaSpeed = sprinting ? 7.75f : 5.0f;
-        if (swingAmp > 0.2f && gaStrideUpdate(dt, gaSpeed, gaFrozen)
-            && elapsed - stepSfxAt >= 0.18f) {
+        float ss = sinf(walkPhase);
+        if (swingAmp > 0.2f && stepPrevSin <= 0.0f && ss > 0.0f
+            && elapsed - stepSfxAt >= 0.24f) {
             stepSfxAt = elapsed;
             int stepKind = 5;
-            bool stepIndoor = portalInterior >= 0
-                           || (playerX > -14.2f && playerX < 14.2f
-                           && playerY > -6.2f && playerY < 6.8f);
-            if (!stepIndoor) {
-                for (int bi = 0; bi < kNumVillageBuildings; bi++) {
-                    const VillageBuilding *vb = &kVillageBuildings[bi];
-                    if (vb->typ < 4 && fabsf(playerX - vb->x) < vb->w * 0.5f
-                        && fabsf(playerY - vb->y) < vb->d * 0.5f) { stepIndoor = true; break; }
-                }
-            }
-            if (stepIndoor) stepKind = SFX_STEP_IN;
-            else if (!((playerY > -35.4f && playerY < -28.6f)
-                       || (fabsf(playerX) < 2.2f && playerY > -32.0f && playerY < -13.0f)
-                       || (playerX > -26.0f && playerX < -14.0f && playerY > -14.0f && playerY < -7.0f)))
-                stepKind = 15; // Gras abseits von Strasse/Wegen: weichere Variante
+            bool stepIndoor = (playerX > -14.2f && playerX < 14.2f
+                            && playerY > -6.2f && playerY < 6.8f)
+                            || (playerX > -14.2f && playerX < 14.2f
+                            && playerX > 7.1f && playerY < -8.2f && playerY > -11.7f)
+                            || insideEnterableBuilding(playerX, playerY, 0);
+                        if (stepIndoor) stepKind = SFX_STEP_IN;
+            else if (!((playerY > -35.4f && playerY < -28.6f) // Hauptstrasse + Gehwege
+                       || (fabsf(playerX) < 2.2f && playerY > -32.0f && playerY < -13.0f) // Torweg
+                       || (playerX > -26.0f && playerX < -14.0f && playerY > -14.0f && playerY < -7.0f) // Parkplatz
+                       || (fabsf(playerY + 16.5f) < 2.2f && ((playerX > -58.0f && playerX < -16.0f) || (playerX > 22.0f && playerX < 58.0f))) // Ringstrassen Im Rehhagen
+                       || (fabsf(playerY + 53.8f) < 2.0f && playerX > -124.0f && playerX < 124.0f) // Rueckgasse
+                       || (fabsf(playerX + 5.0f) < 4.0f && fabsf(playerY + 21.5f) < 4.5f) // Dorfplatz
+                       || (fabsf(playerX - 50.0f) < 6.0f && fabsf(playerY + 58.0f) < 4.5f) // Bahnhofsvorplatz
+                       || (fabsf(playerX - 40.0f) < 5.0f && fabsf(playerY + 44.0f) < 4.0f) // Kirchplatz
+                       || (playerY > -21.4f && playerY < -19.8f && playerX > -56.0f && playerX < 56.0f) // Gartenweg Nordreihe (Dichte2)
+                       || (playerY > -45.2f && playerY < -43.4f && playerX > -66.0f && playerX < 35.0f) // Hofgasse zweite Reihe (Dichte2)
+                       || (playerX > -54.0f && playerX < -40.0f && playerY > -29.7f && playerY < -26.3f) // Schulhof (Dichte2)
+                       || (playerX > 35.7f && playerX < 45.7f && playerY > -45.0f && playerY < -41.0f))) // Kirchplatz erweitert (Dichte2)
+                stepKind = SFX_STEP_GRASS; // Gras abseits von Strasse/Wegen: weich
             sfxPlay(stepKind);
         }
+        stepPrevSin = ss;
     } else {
         swingAmp += (0.0f - swingAmp) * fminf(1.0f, dt * 8.0f);
-        gaStrideUpdate(dt, 0.0f, 1); // GTA-ANIM-RADIO HOOK: Wippen auslaufen lassen
     }
     {   // Bewegungsnachweis fuer Pad-Tests (Emulator-Log/Screenshots)
         static float movedLogX = 0.0f, movedLogY = 0.0f;
@@ -11033,23 +10364,17 @@ static void updateGame(float dt, float elapsed) {
         }
     }
 
+    // Physische Tueren vor der Kollision oeffnen/schliessen (Annaeherung).
+    updateDoors(dt);
     // Village bounds: hall + grounds + village street south of the
     // gate. Building/fence walls (collision below) keep the player
-    // out of interiors except through door gaps.
-    if (portalInterior >= 0) { // in der Dimension: nur der Innenraum
-        const VillageBuilding *pb = &kVillageBuildings[portalInterior];
-        float pw3 = portalInterior == 4 ? 10.0f : pb->w;
-        float pd3 = portalInterior == 4 ? 8.0f : pb->d;
-        playerX = clampf(playerX, kPortalOffX[portalInterior] - pw3 * 0.5f + 0.2f,
-                         kPortalOffX[portalInterior] + pw3 * 0.5f - 0.2f);
-        playerY = clampf(playerY, -pd3 * 0.5f + 0.2f, pd3 * 0.5f - 0.2f);
-    } else {
-        playerX = hesepeClampX(playerX); // GTA-HESEPE-1TO1 HOOK
-        playerY = hesepeClampY(playerY);
-    }
+    // out of interiors except through the open door leaves.
+    playerX = clampf(playerX, kWorldMinX, kWorldMaxX);
+    playerY = clampf(playerY, kWorldMinY, kWorldMaxY); // Kern + echter OSM-Ring
     // Walls block except at door gaps (circle vs AABB push-out).
     for (int i = 0; i < numWallCols; i++) {
         const WallCol *wc = &wallCols[i];
+        if (wc->secSt == 2) continue; // R12: ferne Abschnitte ueberspringen
         float cx = clampf(playerX, wc->minX, wc->maxX);
         float cy = clampf(playerY, wc->minY, wc->maxY);
         float dx = playerX - cx, dy = playerY - cy;
@@ -11087,7 +10412,6 @@ static void updateGame(float dt, float elapsed) {
         }
     }
 
-    portalTriggers(); // GTA-Portal-Marker: draussen rein, innen raus
     // Roulette-Tisch: Naehe fuer Drehen/Melden/Wechseln (nur zu Fuss).
     float rouletteDist = 1e9f;
     bool rouletteNear = false;
@@ -11100,7 +10424,6 @@ static void updateGame(float dt, float elapsed) {
     // --- weapon rules: aim warning, shot result, disarm, litter ---
     aiming = equippedSlot == 3 && playerHasWeapon && paperChannelNpc < 0 && tagesChannel < 0
           && !potatoChannel && !comicActive && !rouletteScuffleActive
-          && !drivingBulli // GTA-POLICE-WANTED HOOK: kein Zielen beim Fahren
           && (buttons & (uint32)sk::PADR1);
     {
         float aimTgt = aiming ? 1.0f : 0.0f;
@@ -11123,15 +10446,10 @@ static void updateGame(float dt, float elapsed) {
             printf("aim warning target=%s\n", label);
             audioTone(2);
         }
-        // GTA-POLICE-WANTED HOOK: Ziel auf Person ausserhalb der Halle.
-        if (!(playerInHall() || portalInterior >= 0) && pwBrandishCd <= 0.0f) {
-            pwBrandishCd = 6.0f;
-            pwApplyOffence(PW_OFF_BRANDISH);
-        }
     }
-    if (equippedSlot != 3 && !drivingBulli && paperChannelNpc < 0 && tagesChannel < 0
+    if (equippedSlot < 3 && !drivingBulli && paperChannelNpc < 0 && tagesChannel < 0
         && !rouletteScuffleActive && (pressed & (uint32)sk::PADR1)) {
-        meleeSwing();   // Faust/Messer/Schlaeger/Knoblauch: R1-Tap = Schlag wie R2
+        meleeSwing();   // Faust/Messer/Schlaeger: R1-Tap = Schlag wie R2
     }
     // DREIECK: am Bulli einsteigen (Vorrang), sonst Upgrade an Werkbank/
     // Anmeldung, sonst Nachladen. Aussteigen passiert in updateBulliDriving.
@@ -11159,12 +10477,9 @@ static void updateGame(float dt, float elapsed) {
                    rouletteStakeIdx, stake, kRouletteBetName[rouletteBet]);
         } else if (bdx * bdx + bdy * bdy < 12.25f) {
             drivingBulli = true;
-            goCompleteStep(2); // GTA-ONBOARDING HOOK: Schritt 2 Bulli-Einstieg
             sfxPlay(12);
-            if (gaRadioMode > 0) rebTrigger(gaRadioMode); // GTA-RADIO-EQ HOOK: Banner beim Einsteigen mit aktivem Radio (nach sfxPlay: Polish-Anker ONBOARD-BULLIENTER bleibt zusammenhaengend)
             bulliSpeed = 0.0f;
             bulliSteer = 0.0f;
-            GtaBulliFeel::bulliFeelReset(&g_bulliFeel);
             tagesChannel = -1;
             paperChannelNpc = -1;
             tagesProg = 0.0f;
@@ -11172,8 +10487,11 @@ static void updateGame(float dt, float elapsed) {
             showMsg("BULLI GESTARTET", "R2/KREUZ GAS - L2/VIERECK BREMSE",
                     "DREIECK=AUSSTEIGEN", "", 120, 255, 140, 3.0f, false);
             printf("bulli enter tank=%.0f cargo=%d/%d\n", bulliTank, bulliCargo, bulliMaxLoad());
+            if (bulliCargo > 0) missionVoiceMid(2); // Ware geladen: Zwischenstand
             fflush(stdout);
             audioTone(1);
+        } else if (stolenCarIdx < 0 && tryStealNearestCar()) {
+            // Einstieg ins fremde Auto in tryStealNearestCar erledigt.
         } else if (berNah && (stressStatus > 0 || seminarActive)) {
             seminarInteract();
         } else if (nearTankstelleShop()) {
@@ -11181,8 +10499,16 @@ static void updateGame(float dt, float elapsed) {
             bulliArmT = 5.0f;
             showBulliInfoFor(bulliSel);
         } else if (atUpgSpot) {
-            upgSel = (upgSel + 1) % 15; // GTA-HEIM-EXPANSION HOOK: 11..14 = Heim-Ausbau
+            upgSel = (upgSel + 1) % 11;
             upgArmT = 5.0f;
+            if (upgSel < 4 && geld < upgCost[upgSel]) {
+                // Auswahl zu teuer: Fehlschlag-Zeile (Betten oder sonstiges)
+                missionVoiceFail(upgSel == 0 ? 7 : 4);
+            } else {
+                missionVoiceStart(4); // Upgrade-Auswahl beginnt
+                if (upgSel == 0) missionVoiceStart(7); // Betten im Fokus
+                if (upgSel < 4) missionVoiceMid(4); // Auswahl leistbar
+            }
             showSelectionInfo();
         } else if (nearKitchenSpot()) {
             if (peelerLv >= 5) {
@@ -11205,8 +10531,8 @@ static void updateGame(float dt, float elapsed) {
             || comicActive || rouletteScuffleActive) {
             showMsg("KANAL LAEUFT", "R2 GESPERRT", "", "",
                     255, 200, 80, 1.6f, false);
-        } else if (equippedSlot != 3) {
-            meleeSwing();   // Faust/Messer/Schlaeger/Knoblauch brauchen kein Zielen
+        } else if (equippedSlot < 3) {
+            meleeSwing();   // Faust/Messer/Schlaeger brauchen kein Zielen
         } else if (!(buttons & (uint32)sk::PADR1)) {
             showMsg("R2 NUR MIT R1 ZIELEN", "R1 HALTEN UND DANN R2", "", "",
                     255, 200, 80, 2.0f, false);
@@ -11220,8 +10546,9 @@ static void updateGame(float dt, float elapsed) {
             startReload(true);
         } else {
             playerAmmo = consumeRound(playerAmmo);
-            wvmOnShot();         // Rueckstoss + Blitzfenster (gta_weapons_vfx.h)
-            sfxPlay(SFX_SHOT);   // Schussknall, synchron zum Blitzstern
+            vmRecoilT = 0.18f;   // Ego-Pistole tritt beim Schuss zurueck
+            vmMuzzleT = 0.07f;   // Muendungsblitz im Viewmodel
+            sfxPlay(SFX_SHOT);   // Schussknall aus der synthetisierten Bank
             printf("shot fired ammo=%d sound=shot muzzle=1\n", playerAmmo);
             fflush(stdout);
             int shotTarget = aiming ? aimTargetIdx : findAimTarget();
@@ -11232,84 +10559,82 @@ static void updateGame(float dt, float elapsed) {
                         "KEINE PERSON GETROFFEN", "", "",
                         120, 220, 255, 2.5f, false);
                 printf("shot safe no person ammo=%d\n", playerAmmo);
-                // GTA-POLICE-WANTED HOOK: Fehlschuss draussen (Hesepe).
-                if (!(playerInHall() || portalInterior >= 0)) pwApplyOffence(PW_OFF_FIRE);
             } else if (res == SHOT_WASTE) {
+                // Jeder Mensch ist verletzbar: Bewohner verbluten und
+                // sterben (Leiche/Muellabfuhr), Polizei/Personal/Dorf
+                // fallen um und stehen wieder auf. Staatsbuerger-
+                // Treffer kostet 25 EUR Busse und Notoriety statt des
+                // frueheren Sofort-Fehlschlags mit Checkpoint.
                 Npc *rn = &npcs[shotTarget];
-                bool isIntr = rn->kind == NPC_INTRUDER;
                 if (rn->dead) {
-                    showMsg("TREFFER AUF LEICHE",
-                            isIntr ? "DER EINDRINGLING IST SCHON TOT" : "DER BEWOHNER IST SCHON TOT",
-                            "MUELLABFUHR: QUADRAT AN DER LEICHE", "",
+                    showMsg("TREFFER AUF LEICHE", "DIE PERSON IST SCHON AM BODEN",
+                            "", "",
                             160, 160, 170, 2.5f, false);
-                    if (isIntr)
-                        printf("shot corpse intruder=%s dead=1 ammo=%d\n",
-                               rn->name, playerAmmo);
-                    else
-                        printf("shot corpse resident=%s dead=1 ammo=%d\n",
-                               rn->name, playerAmmo);
+                    printf("shot corpse kind=%s dead=1 ammo=%d\n",
+                           npcLabel(rn->kind), playerAmmo);
                 } else {
                     float dx = rn->curX - playerX;
                     float dy = rn->curY - playerY;
                     float d = sqrtf(dx * dx + dy * dy);
                     if (d < 0.001f) { dx = 0.0f; dy = 1.0f; d = 1.0f; }
+                    bool isResident = rn->kind == NPC_RESIDENT;
                     rn->hp -= 60.0f;
-                    rn->bleedT = 18.0f;
+                    rn->bleedT = isResident ? 18.0f : 10.0f;
                     rn->bleedAcc = 0.7f;
+                    rn->alert = 1.0f;
                     spawnBlood(rn->curX, rn->curY, 0.24f);
                     spawnBlood(rn->curX, rn->curY, 0.17f);
-                    spawnWaste(rn->curX, rn->curY);
+                    if (isResident) spawnWaste(rn->curX, rn->curY);
+                    // Rueckstoss weg vom Schuetzen (Physics-Impuls).
+                    rn->startled = true;
+                    rn->startleX = rn->curX + dx / d * 0.8f;
+                    rn->startleY = rn->curY + dy / d * 0.8f;
+                    if (isResident) {
+                        rn->startleX = clampf(rn->startleX, -13.2f, 13.2f);
+                        rn->startleY = clampf(rn->startleY, -7.2f, 7.2f);
+                    }
+                    if (!isResident) {
+                        spendMoney(kStaatsBusse, "STAATSBUERG");
+                        missionVoiceFail(9); // Buße: Legenden-Ziel verwackelt
+                        addNotoriety(rn->kind == NPC_POLICE || rn->kind == NPC_SECURITY
+                                     ? 3 : 2, "SCHUSS AUF PERSON");
+                    } else if (rn->hp <= 0.0f) {
+                        addNotoriety(2, "BEWOHNER ERSCHOSSEN");
+                    } else {
+                        addNotoriety(1, "BEWOHNER ANGESCHOSSEN");
+                    }
                     if (rn->hp <= 0.0f) {
-                        killResident(shotTarget);
-                        if (isIntr)
-                            printf("shot intruder lethal waste=%d ammo=%d\n",
-                                   wasteCount, playerAmmo);
-                        else
+                        if (isResident) {
+                            killResident(shotTarget);
                             printf("shot resident lethal waste=%d ammo=%d\n",
                                    wasteCount, playerAmmo);
-                    } else {
-                        rn->aggroT = 10.0f;
-                        rn->attackCd = 0.65f;
-                        rn->hitT = 0.22f;
-                        if (!isIntr) {
-                            rn->startled = true;
-                            rn->startleX = clampf(rn->curX + dx / d * 0.7f,
-                                                  -13.2f, 13.2f);
-                            rn->startleY = clampf(rn->curY + dy / d * 0.7f,
-                                                  -7.2f, 7.2f);
-                            showMsg("BEWOHNER GETROFFEN",
-                                    "BLUTET - ZWEITER SCHUSS TOETET",
-                                    "MUELLABFUHR HOLT NUR LEICHEN", "",
-                                    255, 90, 70, 3.0f, false);
-                            printf("shot resident wound hp=%.0f bleed=%.0f ammo=%d\n",
-                                   (double)rn->hp, (double)rn->bleedT, playerAmmo);
                         } else {
-                            showMsg("EINDRINGLING GETROFFEN",
-                                    "BLUTET - ZWEITER SCHUSS TOETET",
-                                    "KEIN STAATSBUERGER - KEINE BUSSE", "",
+                            downNpcPerson(shotTarget, "shot");
+                            char l2[44];
+                            snprintf(l2, sizeof(l2), "%s AM BODEN - BUSSE 25 EUR",
+                                     npcLabel(rn->kind));
+                            showMsg("PERSON GESCHOSSEN", l2,
+                                    "STEHT IN 25S WIEDER AUF", "",
                                     255, 90, 70, 3.0f, false);
-                            printf("shot intruder wound hp=%.0f bleed=%.0f ammo=%d\n",
-                                   (double)rn->hp, (double)rn->bleedT, playerAmmo);
+                            printf("shot protected person down kind=%s ammo=%d busse=%d\n",
+                                   npcLabel(rn->kind), playerAmmo, kStaatsBusse);
                         }
+                    } else {
+                        char l1[44], l2[44];
+                        snprintf(l1, sizeof(l1), "%s GETROFFEN", npcLabel(rn->kind));
+                        snprintf(l2, sizeof(l2), "LP %.0f - BLUTET, NOTORIETY %d/5",
+                                 (double)rn->hp, notorietyStars);
+                        showMsg(l1, l2,
+                                isResident ? "ZWEITER SCHUSS TOETET" : "BUSSE 25 EUR",
+                                "", 255, 90, 70, 3.0f, false);
+                        printf("shot person wound kind=%s hp=%.0f bleed=%.0f ammo=%d\n",
+                               npcLabel(rn->kind), (double)rn->hp,
+                               (double)rn->bleedT, playerAmmo);
                     }
-                    if (isIntr)
-                        printf("shot intruder waste piles=%d abfuhr=offen ammo=%d\n",
-                               wasteCount, playerAmmo);
-                    else
+                    if (isResident)
                         printf("shot resident waste piles=%d abfuhr=offen ammo=%d\n",
                                wasteCount, playerAmmo);
                 }
-            } else {
-                gameState = GS_FAIL;
-                failTimer = 3.0f;
-                staatsBusseOffen = true;
-                showMsg("FEHLGESCHLAGEN", "STAATSBUERGER ERSCHOSSEN",
-                        "BUSSE 25 EUR - CHECKPOINT", "",
-                        255, 60, 60, 3.5f, false);
-                printf("shot protected FAIL kind=%s penalty=%d ammo=%d checkpoint reload follows\n",
-                       npcLabel(npcs[shotTarget].kind), kStaatsBusse, playerAmmo);
-                luaEvent("weapon_blocked", npcs[shotTarget].kind, geld);
-                audioTone(2);
             }
         }
     }
@@ -11332,15 +10657,6 @@ static void updateGame(float dt, float elapsed) {
         float d = sqrtf(dx * dx + dy * dy);
         if (d < nearWasteDist) { nearWasteDist = d; nearWaste = i; }
     }
-    int nearKot = -1;
-    float nearKotDist = 1.5f;
-    for (int i = 0; i < kKotMax; i++) {
-        if (!kotPileOn[i]) continue;
-        float dx = playerX - kotX[i];
-        float dy = playerY - kotY[i];
-        float d = sqrtf(dx * dx + dy * dy);
-        if (d < nearKotDist) { nearKotDist = d; nearKot = i; }
-    }
     // Leichen in Reichweite (Muellabfuhr rufen) und Nachbluten.
     int nearCorpse = -1;
     float nearCorpseDist = 2.0f;
@@ -11358,56 +10674,6 @@ static void updateGame(float dt, float elapsed) {
     }
     for (int i = 0; i < numNpcs; i++) {
         Npc *n = &npcs[i];
-        if (n->hitT > 0.0f) n->hitT -= dt;
-        if (n->attackCd > 0.0f) n->attackCd -= dt;
-        if (n->aggroT > 0.0f && !n->dead && !n->offStage
-            && !(westeActive && i == westeNpc)
-            && !(n->kind == NPC_RESIDENT && !n->joined)) {
-            n->aggroT -= dt;
-            float fdx = playerX - n->curX, fdy = playerY - n->curY;
-            float fd = sqrtf(fdx * fdx + fdy * fdy);
-            if (fd > 0.001f && fd < 8.0f) {
-                if (fd > 1.15f) {
-                    float step = 1.85f * dt;
-                    if (step > fd - 1.05f) step = fd - 1.05f;
-                    if (n->kind == NPC_RESIDENT) {
-                        n->curX = clampf(n->curX + fdx / fd * step, -13.2f, 13.2f);
-                        n->curY = clampf(n->curY + fdy / fd * step, -7.2f, 7.2f);
-                    } else {
-                        n->curX = clampf(n->curX + fdx / fd * step, -56.0f, 56.0f);
-                        n->curY = clampf(n->curY + fdy / fd * step, -70.0f, 12.0f);
-                    }
-                }
-                if (gameState == GS_PLAY && fd <= 1.30f && n->attackCd <= 0.0f && playerHurtT <= 0.0f) {
-                    float dmg = 6.0f;
-                    if (n->kind == NPC_SECURITY) dmg = 12.0f;
-                    else if (n->kind == NPC_POLICE) dmg = 10.0f;
-                    else if (n->kind == NPC_INTRUDER) dmg = 8.0f;
-                    else if (n->kind == NPC_RESIDENT) dmg = 7.0f;
-                    playerHp -= dmg;
-                    playerHurtT = 0.45f;
-                    n->attackCd = 1.15f;
-                    n->hitT = 0.22f;
-                    float push = 0.28f;
-                    playerX = hesepeClampX(playerX + fdx / fd * push); // GTA-HESEPE-1TO1 HOOK
-                    playerY = hesepeClampY(playerY + fdy / fd * push);
-                    printf("fight npc hit kind=%d dmg=%.0f player_hp=%.0f\n",
-                           n->kind, (double)dmg, (double)playerHp);
-                    if (playerHp <= 0.0f) {
-                        playerHp = 100.0f;
-                        playerKoCount++;
-                        gameState = GS_FAIL;
-                        failTimer = 2.6f;
-                        staatsBusseOffen = false;
-                        showMsg("ZUSAMMENGESCHLAGEN", "CHECKPOINT WIRD GELADEN",
-                                "", "", 255, 60, 60, 2.6f, false);
-                        printf("fight player ko count=%d\n", playerKoCount);
-                        fflush(stdout);
-                        break;
-                    }
-                }
-            }
-        }
         if (n->dead || n->bleedT <= 0.0f) continue;
         n->bleedT -= dt;
         n->hp -= dt * 5.0f;
@@ -11416,11 +10682,9 @@ static void updateGame(float dt, float elapsed) {
             n->bleedAcc = 1.1f;
             spawnBlood(n->curX, n->curY, 0.16f);
         }
-        if (n->kind == NPC_RESIDENT || n->kind == NPC_INTRUDER) {
-            if (n->hp <= 0.0f) killResident(i);
-        } else if (n->hp < 10.0f) {
-            n->hp = 10.0f;
-            n->bleedT = 0.0f;
+        if (n->hp <= 0.0f) {
+            if (n->kind == NPC_RESIDENT) killResident(i);
+            else downNpcPerson(i, "bleedout");
         }
     }
     if (corpseCallNpc >= 0 && corpseCallNpc < numNpcs
@@ -11475,16 +10739,16 @@ static void updateGame(float dt, float elapsed) {
                && !rouletteScuffleActive && tagesChannel < 0
                && npcs[nearResident].paperStatus != PAPER_DONE) {
         paperChannelNpc = nearResident;
-        sfxPlay(gaTriggerAction(ACT_PAPER)); // GTA-ANIM-RADIO HOOK
         printf("paper work start resident=%s prog=%.0f\n",
                npcs[nearResident].name, npcs[nearResident].paperProg);
+        missionVoiceStart(1); // Papierarbeit beginnt: Betreuer-Mission
     }
     // Baumarkt-Waffenkauf: KREIS an der Theke kauft die mit SELECT
     // gewaehlte Waffe (Messer/Schlaeger). Die Papierarbeit per KREIS
     // (oben) gilt nur fuer Bewohner in der Halle und bleibt unberuehrt.
     if (!drivingBulli && paperChannelNpc < 0 && tagesChannel < 0
         && (pressed & (uint32)sk::PADCIRCLE)) {
-        float bx = portalEffX() + 2.5f, by = portalEffY() + 39.8f; // Baumarkt-Theke
+        float bx = playerX + 2.5f, by = playerY + 39.8f; // Baumarkt-Theke
         if (sqrtf(bx * bx + by * by) < 1.9f)
             buyBaumarktWeapon(baumarktWaffSel ? 2 : 1);
     }
@@ -11492,16 +10756,6 @@ static void updateGame(float dt, float elapsed) {
     // 1 Beschwerde zahlen, 2 Baumarkt-Werkzeug, 3 Besen, 4 Knoblauch,
     // 5 Muell, 6 Liefern, 7 Entwaffnen (halten). squareUsed sperrt den Rest.
     bool squareUsed = drivingBulli; // Fahren: VIERECK ist Bremse, keine Fuss-Aktionen
-    if (!squareUsed && westeActive && westeNpc >= 0 && westeNpc < numNpcs
-        && (pressed & (uint32)sk::PADSQUARE) && paperChannelNpc < 0
-        && tagesChannel < 0) {
-        float wdx = npcs[westeNpc].curX - playerX;
-        float wdy = npcs[westeNpc].curY - playerY;
-        if (wdx * wdx + wdy * wdy <= 4.0f) {
-            squareUsed = true;
-            westeTryDefuse();
-        }
-    }
     if (!squareUsed && rouletteNear && rouletteActive && !rouletteScuffleActive
         && (pressed & (uint32)sk::PADSQUARE) && paperChannelNpc < 0
         && tagesChannel < 0 && !potatoChannel && !comicActive) {
@@ -11531,7 +10785,7 @@ static void updateGame(float dt, float elapsed) {
     }
     if (!squareUsed && (pressed & (uint32)sk::PADSQUARE)
         && paperChannelNpc < 0 && tagesChannel < 0) {
-        float bx = portalEffX() + 2.5f, by = portalEffY() + 39.8f; // Baumarkt-Theke
+        float bx = playerX + 2.5f, by = playerY + 39.8f; // Baumarkt-Theke
         if (sqrtf(bx * bx + by * by) < 1.9f) {
             villageBuy(1, 1);   // VIERECK = Werkzeug (freie Wahl)
             squareUsed = true;
@@ -11541,13 +10795,13 @@ static void updateGame(float dt, float elapsed) {
         && paperChannelNpc < 0 && tagesChannel < 0 && seminarChannel < 0) {
         float sdx, sdy;
         if (stressStatus == 1) {
-            sdx = portalEffX() - 11.0f; sdy = portalEffY() + 41.4f; // Markt-Kasse
+            sdx = playerX - 11.0f; sdy = playerY + 41.4f; // Markt-Kasse
             if (sqrtf(sdx * sdx + sdy * sdy) < 1.9f) {
                 buySupply(1);
                 squareUsed = true;
             }
         } else if (stressStatus == 2) {
-            sdx = portalEffX() - 20.0f; sdy = portalEffY() + 25.2f; // Tank-Zapfsaeule inside the portal shop
+            sdx = playerX - 20.0f; sdy = playerY + 25.2f; // Tank-Zapfsaeule im Shop
             if (sqrtf(sdx * sdx + sdy * sdy) < 1.9f) {
                 buySupply(2);
                 squareUsed = true;
@@ -11624,6 +10878,7 @@ static void updateGame(float dt, float elapsed) {
             if (sqrtf(dx * dx + dy * dy) < 2.4f) {
                 s->scare += dt * synScareRate(hasBroom, hasGarlic);
                 if (s->scare > 100.0f) s->scare = 100.0f;
+                if (s->scare >= 50.0f) missionVoiceMid(5); // halb erschreckt
                 repellingNow = true;
             }
         }
@@ -11638,7 +10893,6 @@ static void updateGame(float dt, float elapsed) {
         && (buttons & (uint32)sk::PADSQUARE) && nearKitchenSpot()) {
         potatoChannel = true;
         potatoHeld = true;
-        if (!gaActionActive()) sfxPlay(gaTriggerAction(ACT_PEEL)); // GTA-ANIM-RADIO HOOK
         potatoProg += dt / potatoSecondsForLv(peelerLv);
         static float potatoTickT = 0.0f; // Schael-Rhythmus beim Halten
         potatoTickT -= dt;
@@ -11684,13 +10938,8 @@ static void updateGame(float dt, float elapsed) {
     // Im Synagogen-Einsatz bleibt SELECT der Security-Ruf oben.
     if (!drivingBulli && !synActive && paperChannelNpc < 0 && tagesChannel < 0
         && !rouletteScuffleActive && !(rouletteNear && rouletteActive)
-        && !(pwWanted.stars > 0 // GTA-POLICE-WANTED HOOK: SELECT zahlt am Schalter
-             && (((playerX - PW_RESET_X) * (playerX - PW_RESET_X)
-                  + (playerY - PW_RESET_Y) * (playerY - PW_RESET_Y) < 6.76f)
-                 || ((playerX + 11.0f) * (playerX + 11.0f)
-                     + (playerY + 5.0f) * (playerY + 5.0f) < 6.76f)))
         && (pressed & (uint32)sk::PADSELECT)) {
-        float bx = portalEffX() + 2.5f, by = portalEffY() + 39.8f; // Baumarkt-Theke
+        float bx = playerX + 2.5f, by = playerY + 39.8f; // Baumarkt-Theke
         if (sqrtf(bx * bx + by * by) < 1.9f) {
             baumarktWaffSel = baumarktWaffSel ? 0 : 1;
             int slot = baumarktWaffSel ? 2 : 1;
@@ -11778,6 +11027,8 @@ static void updateGame(float dt, float elapsed) {
             showMsg("STRAFE GEZAHLT", l2, "", "", 120, 255, 140, 2.5f, false);
             printf("penalty paid name=%s amount=%d geld=%d left=%d\n",
                    nm, amt, geld, penaltyCount);
+            if (strcmp(nm, "KREDIT") == 0 && villageKreditOffen())
+                missionVoiceMid(6); // Teil der Schuld zurueckgezahlt
             if (strcmp(nm, "KREDIT") == 0 && !villageKreditOffen())
                 missionComplete(6); // Bankkredit getilgt
         } else {
@@ -11789,38 +11040,7 @@ static void updateGame(float dt, float elapsed) {
             showMsg(l1, l2, "", "", 255, 200, 80, 2.5f, false);
         }
     }
-    // Chunk C2: Demenz-Rettung (VIERECK in 2 m) vor der Muellabfuhr.
-    if (!squareUsed && demenzAktiv && demenzIdx >= 0
-        && nearResident == demenzIdx && nearResidentDist <= 2.0f
-        && (pressed & (uint32)sk::PADSQUARE) && paperChannelNpc < 0
-        && tagesChannel < 0) {
-        demenzEnd(true);
-        saveCheckpoint();
-        squareUsed = true;
-        audioTone(0);
-    }
-    if (!squareUsed && (pressed & (uint32)sk::PADSQUARE) && nearKot >= 0
-        && paperChannelNpc < 0 && tagesChannel < 0) {
-        squareUsed = true;
-        kotPileOn[nearKot] = false;
-        kotAge[nearKot] = 0.0f;
-        kotRecount();
-        needBoost(NEED_SAUBER, 1.0f);
-        creditGeldNow(1);
-        printf("kot cleaned remaining=%d geld=%d sauber=%.0f\n",
-               kotCount, geld, (double)needsNow[NEED_SAUBER]);
-        fflush(stdout);
-        audioTone(0);
-        if (kotCount == 0 && kotActive) {
-            kotEndEvent();
-        } else {
-            char l2[44];
-            snprintf(l2, sizeof(l2), "KOT: %d REST - +1 EUR TIPP", kotCount);
-            showMsg("WEGGEWISCHT", l2, "", "",
-                    120, 255, 140, 2.5f, false);
-            saveCheckpoint();
-        }
-    } else if (!squareUsed && (pressed & (uint32)sk::PADSQUARE) && nearCorpse >= 0
+    if (!squareUsed && (pressed & (uint32)sk::PADSQUARE) && nearCorpse >= 0
         && corpseCallNpc < 0 && paperChannelNpc < 0 && tagesChannel < 0) {
         squareUsed = true;
         corpseCallNpc = nearCorpse;
@@ -11923,12 +11143,13 @@ static void updateGame(float dt, float elapsed) {
         float d = sqrtf(dx * dx + dy * dy);
         if (!drivingBulli && d < 2.6f && !checkpointInside && wasteCount == 0
             && gameState == GS_PLAY) {
-            mcHookSaveNow(); // GTA-MEMCARD-SAVE HOOK: MC0 oder RAM-Checkpoint
+            saveCheckpoint();
             checkpointInside = true;
+            showMsg("CHECKPOINT GESPEICHERT", "", "", "",
+                    120, 220, 255, 2.5f, false);
             printf("checkpoint saved x=%.2f y=%.2f\n", playerX, playerY);
             luaEvent("checkpoint_saved", (int)(playerX * 10), (int)(playerY * 10));
             audioTone(1);
-            sfxPlay(gaTriggerAction(ACT_PORTAL_DOOR)); // GTA-ANIM-RADIO HOOK
         } else if (d > 3.6f) {
             checkpointInside = false;
         }
@@ -11938,29 +11159,28 @@ static void updateGame(float dt, float elapsed) {
     // R1+KREUZ ueberall ein Upgrade - entfernt). Gekauft wird nur
     // freigeschaltet an der Werkbank/Anmeldung (DREIECK waehlt, dann
     // KREUZ kauft, solange upgArmT laeuft). crossUsed sperrt den Rest.
-    bool crossUsed = danceButtonUsed;
-    gpsBusFrameHook(dt, pressed, &crossUsed, &squareUsed); // GTA-GPS-BUS HOOK
-    hcFrameHook(dt, pressed, elapsed); // WAVE4-HC HOOK: Bulli-Auftraege je Bildfolge
-    aliveInteractHook(dt, pressed, &crossUsed, &squareUsed); // HESEPE-ALIVE HOOK: Gross-POIs + 1:1-Bus
-    if ((pressed & (uint32)sk::PADCROSS) && complaintCount > 0
+    // In der Luft keine Interaktionen (ausser dem Sprungdruck selbst,
+    // der am Boden ausgeloest wurde und justJumped setzt).
+    bool crossUsed = danceButtonUsed || (!playerGrounded && !justJumped);
+    bool airOk = playerGrounded || justJumped;
+    if (airOk && (pressed & (uint32)sk::PADCROSS) && complaintCount > 0
                && nearResident == complaints[0].resIdx
                && paperChannelNpc < 0 && tagesChannel < 0 && !rouletteScuffleActive) {
         answerComplaint();
         crossUsed = true;
-    } else if (!drivingBulli && rouletteNear && rouletteActive && !rouletteScuffleActive
+    } else if (airOk && !drivingBulli && rouletteNear && rouletteActive && !rouletteScuffleActive
                && (pressed & (uint32)sk::PADCROSS)
                && paperChannelNpc < 0 && tagesChannel < 0 && !potatoChannel && !comicActive) {
         rouletteSpinTable();
         crossUsed = true;
-    } else if ((pressed & (uint32)sk::PADCROSS) && upgArmT > 0.0f
+    } else if (airOk && (pressed & (uint32)sk::PADCROSS) && upgArmT > 0.0f
                && paperChannelNpc < 0 && tagesChannel < 0) {
         float ux = playerX - 0.8f, uy = playerY - 5.0f;
         float vx = playerX + 8.0f, vy = playerY + 4.5f;
         if (ux * ux + uy * uy < 7.8f || vx * vx + vy * vy < 7.8f) {
             if (upgSel < 4) buyUpgrade(upgSel);
             else if (upgSel < 8) buyStaff(upgSel - 4, true);
-            else if (upgSel < 11) buyBulliUpgrade(upgSel - 8);
-            else buyHeimExp(upgSel - 11); // GTA-HEIM-EXPANSION HOOK
+            else buyBulliUpgrade(upgSel - 8);
             crossUsed = true;
         }
     }
@@ -11995,9 +11215,9 @@ static void updateGame(float dt, float elapsed) {
             } else {
                 tagesChannel = nearStation;
                 tagesProg = 0.0f;
-                sfxPlay(gaTriggerAction(gaStationAction(nearStation))); // GTA-ANIM-RADIO HOOK
                 printf("tageskreis channel start station=%s\n",
                        kTagesName[nearStation]);
+                missionVoiceStart(0); // erster Tageskreis-Kanal: Start
                 showMsg(kTagesName[nearStation], "LAEUFT - WARTEN",
                         "KREIS=ABBRECHEN", "", 170, 230, 255, 1.4f, false);
             }
@@ -12006,8 +11226,11 @@ static void updateGame(float dt, float elapsed) {
     // --- Privathaus/Auto Hesepe: Tuer KREUZ, Auto VIERECK ---
     float privHausDx = playerX - kPrivHausDoorX, privHausDy = playerY - kPrivHausDoorY;
     bool nearPrivHaus = privHausDx * privHausDx + privHausDy * privHausDy < 4.84f;
-    if (portalInterior == 4) { // Zuhause-Matte im Privathaus-Innenraum (Dimension)
-        float hdx = playerX - kPortalOffX[4], hdy = playerY - 2.2f;
+    if (fabsf(playerX - kVillageBuildings[4].x) < kVillageBuildings[4].w * 0.5f
+        && fabsf(playerY - kVillageBuildings[4].y) < kVillageBuildings[4].d * 0.5f) {
+        // Matte gleich hinter der Haustuer im Privathaus (Zuhause-Menue)
+        float hdx = playerX - kVillageBuildings[4].x;
+        float hdy = playerY - (kVillageBuildings[4].y + kVillageBuildings[4].d * 0.5f - 1.3f);
         if (hdx * hdx + hdy * hdy < 4.84f) nearPrivHaus = true;
     }
     float privAutoDx = playerX - kPrivAutoX, privAutoDy = playerY - kPrivAutoY;
@@ -12016,7 +11239,6 @@ static void updateGame(float dt, float elapsed) {
         && seminarChannel < 0 && (pressed & (uint32)sk::PADCROSS)) {
         if (nearPrivHaus) {
             crossUsed = true;
-            sfxPlay(gaTriggerAction(ACT_PORTAL_DOOR)); // GTA-ANIM-RADIO HOOK
             if (privHausStufe >= 1) openHomeMenu();
             else buyPrivHausTier();
         } else if (nearPrivAuto) {
@@ -12046,9 +11268,8 @@ static void updateGame(float dt, float elapsed) {
     for (int vi = 0; vi < kNumVillageBuildings; vi++) {
         const VillageBuilding *vb = &kVillageBuildings[vi];
         if (vb->typ > 3) continue;
-        if (portalInterior >= 0 && vi != portalInterior) continue; // nur dieser Laden (Dimension)
-        float cbx = vb->buyX + (portalInterior >= 0 ? kPortalOffX[portalInterior] - vb->x : 0.0f);
-        float cby = vb->buyY + (portalInterior >= 0 ? 0.0f - vb->y : 0.0f);
+        float cbx = vb->buyX;
+        float cby = vb->buyY;
         float dx = playerX - cbx;
         float dy = playerY - cby;
         float d = sqrtf(dx * dx + dy * dy);
@@ -12063,12 +11284,6 @@ static void updateGame(float dt, float elapsed) {
         } else if (nearWalkerIdx >= 0) {
             walkerTalk(nearWalkerIdx);
             crossUsed = true;
-        } else if (nearResident >= 0) {
-            // GTA-RESIDENT-LIFE HOOK: resident talk (Ruf + time ring)
-            const char *rlTalkText = rlResidentLine(nearResident, ruf, dayClock);
-            showMsg(npcs[nearResident].name, rlTalkText, "KREUZ = REDEN", "",
-                    180, 220, 255, 3.5f, false);
-            crossUsed = true;
         }
     }
     if (!squareUsed && paperChannelNpc < 0 && tagesChannel < 0 && seminarChannel < 0
@@ -12076,15 +11291,15 @@ static void updateGame(float dt, float elapsed) {
         float dx, dy, d;
         dx = playerX - 0.8f; dy = playerY - 5.0f; // Werkbank (Reinigung/Werkzeug)
         d = sqrtf(dx * dx + dy * dy);
-        if (d < 2.4f && villageDeliverWerkbank()) { squareUsed = true; sfxPlay(gaTriggerAction(ACT_SHOP_PICKUP)); } // GTA-ANIM-RADIO HOOK
+        if (d < 2.4f && villageDeliverWerkbank()) squareUsed = true;
         else {
             dx = playerX - 8.0f; dy = playerY - 4.6f; // Kuechentheke (Essen)
             d = sqrtf(dx * dx + dy * dy);
-            if (d < 3.0f && !potatoHeld && villageDeliverKueche()) { squareUsed = true; sfxPlay(gaTriggerAction(ACT_SHOP_PICKUP)); } // GTA-ANIM-RADIO HOOK
+            if (d < 3.0f && !potatoHeld && villageDeliverKueche()) squareUsed = true;
             else {
                 dx = playerX + 19.5f; dy = playerY + 9.0f; // Parkplatz-Auto West
                 d = sqrtf(dx * dx + dy * dy);
-                if (d < 2.4f && villageDeliverFahrzeug()) { squareUsed = true; sfxPlay(gaTriggerAction(ACT_SHOP_PICKUP)); } // GTA-ANIM-RADIO HOOK
+                if (d < 2.4f && villageDeliverFahrzeug()) squareUsed = true;
             }
         }
     }
@@ -12234,46 +11449,36 @@ static void updateGame(float dt, float elapsed) {
         tgtDist = (int)(sqrtf(tdx * tdx + tdy * tdy) + 0.5f);
         float adx = fabsf(tdx), ady = fabsf(tdy);
         tgtDir = (ady >= adx) ? (tdy >= 0.0f ? 0 : 2) : (tdx >= 0.0f ? 1 : 3);
-        if (portalInterior >= 0) { // Zielanzeige in der Dimension: Personal/Ausgang
-            const VillageBuilding *pb4 = &kVillageBuildings[portalInterior];
-            if (pb4->npcKind >= 0 && portalStaffNpc >= 0 && portalStaffNpc < numNpcs) {
-                tgtX = npcs[portalStaffNpc].curX; tgtY = npcs[portalStaffNpc].curY;
-                snprintf(bn, sizeof(bn), "%s", npcLabel(pb4->npcKind));
-            } else {
-                tgtX = kPortalOffX[portalInterior]; tgtY = 2.2f;
-                strcpy(bn, "ZUHAUSE");
+        { // Zielanzeige im Laden: Personal im Raum, sonst die Tuer
+            int inBi = -1;
+            if (insideEnterableBuilding(playerX, playerY, &inBi) && inBi >= 0) {
+                const VillageBuilding *pb4 = &kVillageBuildings[inBi];
+                int staffIdx = -1;
+                if (pb4->npcKind >= 0) {
+                    for (int ni4 = 0; ni4 < numNpcs; ni4++)
+                        if (npcs[ni4].kind == pb4->npcKind) { staffIdx = ni4; break; }
+                }
+                if (staffIdx >= 0) {
+                    tgtX = npcs[staffIdx].curX; tgtY = npcs[staffIdx].curY;
+                    snprintf(bn, sizeof(bn), "%s", npcLabel(pb4->npcKind));
+                } else {
+                    tgtX = pb4->x;
+                    tgtY = pb4->y + (pb4->tuerNord ? pb4->d * 0.5f + 2.3f : -(pb4->d * 0.5f + 2.3f));
+                    strcpy(bn, "TUER");
+                }
+                float tdx3 = tgtX - playerX, tdy3 = tgtY - playerY;
+                tgtDist = (int)(sqrtf(tdx3 * tdx3 + tdy3 * tdy3) + 0.5f);
+                float adx3 = fabsf(tdx3), ady3 = fabsf(tdy3);
+                tgtDir = (ady3 >= adx3) ? (tdy3 >= 0.0f ? 0 : 2) : (tdx3 >= 0.0f ? 1 : 3);
+                strcpy(tgtName, bn);
             }
-            float tdx3 = tgtX - playerX, tdy3 = tgtY - playerY;
-            tgtDist = (int)(sqrtf(tdx3 * tdx3 + tdy3 * tdy3) + 0.5f);
-            float adx3 = fabsf(tdx3), ady3 = fabsf(tdy3);
-            tgtDir = (ady3 >= adx3) ? (tdy3 >= 0.0f ? 0 : 2) : (tdx3 >= 0.0f ? 1 : 3);
-            strcpy(tgtName, bn);
         }
-        if (playerY < -16.0f) { onboardVillage = true; goCompleteStep(1); } // GTA-ONBOARDING HOOK: Schritt 1 draussen in Hesepe
+        if (playerY < -16.0f) onboardVillage = true;
     }
     // Context hint (bottom line of the HUD text).
-    if (westeActive && westeNpc >= 0 && westeNpc < numNpcs) {
-        int wsec = (int)(weste_countdown + 0.999f);
-        if (wsec < 0) wsec = 0;
-        snprintf(hintText, sizeof(hintText),
-                 "SPRENGWESTE %s %dS - WEG ODER QUADRAT NAH",
-                 npcs[westeNpc].name, wsec);
-    }
-    else if (demenzAktiv && demenzIdx >= 0 && nearResident == demenzIdx)
-        strcpy(hintText, "QUADRAT: HERMANN ZURUECKBRINGEN");
-    else if (demenzAktiv)
-        strcpy(hintText, "HERMANN HAT SICH VERLAUFEN - HINLAUFEN");
-    else if (nearKot >= 0) strcpy(hintText, "QUADRAT: KOT WEGWISCHEN");
-    if (gpsBusNearStopIdx() >= 0 && !gpsBusOverlayOpen()) {
-        strcpy(hintText, "KREUZ: BUS-HALTESTELLE (2 EUR)");
-    } else if (portalHintBi >= 100 && portalHintBi < 105) {
-        strcpy(hintText, "PORTAL-MARKER: RAUSLAUFEN = VOR DER TUER");
-    } else if (portalHintBi >= 0 && portalHintBi < 5) {
-        const char *pn2 = portalHintBi == 4 ? "PRIVATHAUS"
-            : ((const char *[]){"BANK", "BAUMARKT", "MARKT", "TANKSTELLE"})[portalHintBi];
-        char hb2[56];
-        snprintf(hb2, sizeof(hb2), "PORTAL %s: REINLAUFEN = INNENRAUM", pn2);
-        strcpy(hintText, hb2);
+    if (doorHintIdx >= 0 && doors[doorHintIdx].lockedKind == 1 && privHausStufe < 1) {
+        snprintf(hintText, sizeof(hintText), "TUER PRIVATHAUS: KREUZ = KAUFEN %d EUR",
+                 cfgHausPreis[privHausStufe + 1]);
     } else if (rouletteScuffleActive) {
         snprintf(hintText, sizeof(hintText), "ABWEHR %d/%d %.1fs KREUZ/KREIS TAPPEN",
                  rouletteScuffleTaps, cfgRouletteAbwehrTaps,
@@ -12322,17 +11527,12 @@ static void updateGame(float dt, float elapsed) {
         else if (upgSel < 8)
             snprintf(hb, sizeof(hb), "KREUZ: %s %dEUR EINSTELLEN",
                      kStaffName[upgSel - 4], staffCostFor(upgSel - 4));
-        else if (upgSel < 11) {
-            if (*bulliLvPtrFor(upgSel - 8) >= 3)
-                snprintf(hb, sizeof(hb), "BULLI: %s MAX LV3", kBulliUpgName[upgSel - 8]);
-            else
-                snprintf(hb, sizeof(hb), "KREUZ: %s %dEUR KAUFEN",
-                         kBulliUpgName[upgSel - 8], bulliCostFor(upgSel - 8));
-        } else if (heimExpHas(heimExpMask, upgSel - 11))
-            snprintf(hb, sizeof(hb), "KREUZ: %s SCHON GEBAUT", kHeimExpName[upgSel - 11]);
+        else if (*bulliLvPtrFor(upgSel - 8) >= 3)
+            snprintf(hb, sizeof(hb), "BULLI: %s MAX LV3",
+                     kBulliUpgName[upgSel - 8]);
         else
-            snprintf(hb, sizeof(hb), "KREUZ: %s %dEUR BAUEN",
-                     kHeimExpName[upgSel - 11], heimExpCostFor(upgSel - 11));
+            snprintf(hb, sizeof(hb), "KREUZ: %s %dEUR KAUFEN",
+                     kBulliUpgName[upgSel - 8], bulliCostFor(upgSel - 8));
         strcpy(hintText, hb);
     }
     else if (bulliArmT > 0.0f && nearTankstelleShop()) {
@@ -12482,13 +11682,11 @@ static void updateGame(float dt, float elapsed) {
         strcpy(hintText, "DREIECK=NACHLADEN R1=ZIELEN");
     else if (equippedSlot == 3)
         strcpy(hintText, "R1 HALTEN=ZIELEN R2=SCHUSS");
-    else if (equippedSlot == 4)
-        strcpy(hintText, "KNOBLAUCH: R2=HIEB SELECT=WECHSEL");
     else if (equippedSlot == 2)
         strcpy(hintText, "SCHLAEGER: R2=SCHWUNG SELECT=WECHSEL");
     else if (equippedSlot == 1)
         strcpy(hintText, "MESSER: R2=STICH SELECT=WECHSEL");
-    else if (hasMesser || hasSchlaeger || playerHasWeapon || hasGarlic)
+    else if (hasMesser || hasSchlaeger || playerHasWeapon)
         strcpy(hintText, "FAUST: R2=SCHLAG SELECT=WECHSEL");
     else if (complaintCount > 0) {
         char hb[56];
@@ -12507,7 +11705,7 @@ static void updateGame(float dt, float elapsed) {
         strcpy(hintText, hb);
     }
     else if (!onboardMoved) strcpy(hintText, "1. L-STICK LAUFEN R-STICK UMSCHAUEN");
-    else if (!onboardPapers) strcpy(hintText, "2. KREIS AN SARA/HERMANN KREUZ AN STATION");
+    else if (!onboardPapers) strcpy(hintText, "2. KREIS AN SARA/OMAR KREUZ AN STATION");
     else if (!onboardVillage) strcpy(hintText, "3. DORF SUEDEN UPGRADE AN WERKBANK");
     else if (tgtDist > 0) {
         char hb[56];
@@ -12517,41 +11715,88 @@ static void updateGame(float dt, float elapsed) {
         strcpy(hintText, hb);
     }
     else strcpy(hintText, "ALLE STATIONEN OFFEN - WEITER SO");
-    if (drivingBulli) {
-        // GTA-ANIM-RADIO HOOK: Bulli-HUD-Leiste mit Senderanzeige
-        char gaHud[56];
-        snprintf(gaHud, sizeof(gaHud), "R2 GAS L2 BREMS AUS=DREIECK R1:%s",
-                 gaRadioBannerActive() ? gaRadioName(gaRadioMode)
-                                        : gaRadioShort(gaRadioMode));
-        strcpy(hintText, gaHud);
+    if (drivingBulli) strcpy(hintText, "R2 GAS - L2 BREMSE - DREIECK AUS BLICK R-STICK");
+
+    // ---- NPCs schlagen/schiessen zurueck, Polizei nimmt fest ------
+    // Beamte und Eindringlinge treffen den Spieler im Nahkampf, bei
+    // Notoriety >=2 schiessen bewaffnete Beamte in Reichweite. Kommt
+    // ein Verfolger auf 1,1 m heran (zu Fuss), endet die Flucht mit
+    // Festnahme (Checkpoint + 50 EUR). Ruhige 18 s senken 1 Stern.
+    if (!drivingBulli && gameState == GS_PLAY) {
+        if (notorietyStars > 0) {
+            notorietyQuietT += dt;
+            if (notorietyQuietT >= 18.0f) {
+                notorietyQuietT = 0.0f;
+                notorietyStars--;
+                printf("notoriety decay stars=%d\n", notorietyStars);
+                fflush(stdout);
+                if (notorietyStars == 0)
+                    showMsg("SAUBER", "POLIZEI HAT DIE SPUR VERLOREN", "", "",
+                            120, 255, 160, 2.5f, false);
+            }
+        }
+        if (gameClock - playerLastHurtAt > 8.0f && playerHp < 100.0f) {
+            playerHp += dt * 2.0f;
+            if (playerHp > 100.0f) playerHp = 100.0f;
+        }
+        for (int i = 0; i < numNpcs && gameState == GS_PLAY; i++) {
+            Npc *n = &npcs[i];
+            if (n->dead || n->offStage) continue;
+            if (n->kind == NPC_RESIDENT && !n->joined) continue;
+            if (n->kind == NPC_CAREGIVER && !n->hired) continue;
+            if (n->kind == NPC_TAXOFFICER && !taxOfficerIn && notorietyStars < 3) continue;
+            if (n->atkCd > 0.0f) n->atkCd -= dt;
+            if (n->shootCd > 0.0f) n->shootCd -= dt;
+            float dx = playerX - n->curX, dy = playerY - n->curY;
+            float d = sqrtf(dx * dx + dy * dy);
+            if (d < 0.001f) continue;
+            float facing = (dx * cosf(n->yaw) + dy * sinf(n->yaw)) / d;
+            bool pursuer = (n->kind == NPC_POLICE || n->kind == NPC_SECURITY)
+                        || (notorietyStars >= 3 && n->kind == NPC_TAXOFFICER);
+            if (notorietyStars >= 1 && pursuer && d < 1.15f) {
+                gameState = GS_FAIL;
+                failTimer = 3.0f;
+                addPenalty("FESTNAHME", 50);
+                showMsg("FESTGENOMMEN", "POLIZEI HAT DICH - 50 EUR",
+                        "CHECKPOINT - NOTORIETY WEG", "",
+                        255, 170, 80, 3.5f, false);
+                printf("player busted by=%s stars=%d\n", npcLabel(n->kind),
+                       notorietyStars);
+                fflush(stdout);
+                sfxPlay(SFX_SIREN);
+                break;
+            }
+            if ((n->kind == NPC_POLICE || n->kind == NPC_SECURITY
+                 || n->kind == NPC_INTRUDER)
+                && d < 1.6f && facing > 0.2f && n->atkCd <= 0.0f) {
+                n->atkCd = n->kind == NPC_INTRUDER ? 1.4f : 1.2f;
+                n->alert = 1.0f;
+                hurtPlayer(n->kind == NPC_INTRUDER ? 7.0f : 10.0f,
+                           n->curX, n->curY, npcLabel(n->kind));
+                poseFigure(&n->fig, n->curX, n->curY, n->yaw, 0.55f);
+            } else if ((n->kind == NPC_POLICE || n->kind == NPC_SECURITY)
+                       && n->armed && notorietyStars >= 2
+                       && d < 9.0f && d > 1.8f && facing > 0.45f
+                       && n->shootCd <= 0.0f) {
+                n->shootCd = 2.4f;
+                sfxPlay(SFX_SHOT);
+                printf("police shot npc=%d dist=%.1f\n", i, (double)d);
+                fflush(stdout);
+                hurtPlayer(9.0f, n->curX, n->curY, "POLIZEISCHUSS");
+            }
+        }
     }
 
     float swing = sinf(walkPhase) * swingAmp;
     if (paperChannelNpc >= 0 || tagesChannel >= 0 || potatoChannel || seminarChannel >= 0)
         swing = sinf(elapsed * 5.5f) * 0.5f; // Arme arbeiten am Kanal (3rd-Person)
-    poseFigure(&playerFig, playerX, playerY, playerYaw, swing);
-    // GTA-ANIM-RADIO HOOK: 3rd-Person-Armgeste zur laufenden Aktion
-    if (!drivingBulli && gaActionActive()) {
-        AnimPose gaPP;
-        V3d gaR, gaU, gaA, gaR2, gaU2, gaA2, gaPos;
-        gaActionPose(&gaPP);
-        yawBasis(playerYaw, &gaR, &gaU, &gaA);
-        swingBasis(gaR, gaU, gaA, gaPP.armL, &gaR2, &gaU2, &gaA2);
-        gaPos.x = playerX - gaR.x * 0.39f; gaPos.y = playerY - gaR.y * 0.39f; gaPos.z = 1.36f;
-        setFrameMatrix(playerFig.armL, gaR2, gaU2, gaA2, gaPos);
-        fillCpuPart(&playerFig, 2, gaPos, gaR2, gaU2, gaA2);
-        swingBasis(gaR, gaU, gaA, gaPP.armR, &gaR2, &gaU2, &gaA2);
-        gaPos.x = playerX + gaR.x * 0.39f; gaPos.y = playerY + gaR.y * 0.39f; gaPos.z = 1.36f;
-        setFrameMatrix(playerFig.armR, gaR2, gaU2, gaA2, gaPos);
-        fillCpuPart(&playerFig, 3, gaPos, gaR2, gaU2, gaA2);
-    }
+    poseFigure(&playerFig, playerX, playerY, playerYaw, swing,
+               playerGrounded ? 0.0f : playerJumpZ);
     if (drivingBulli) {
         hideFigureBoxes(&playerFig, -1, -1);
         if (playerMeshIdx >= 0 && playerMeshIdx < numCpuMeshes)
             cpuMeshes[playerMeshIdx].hidden = 1;
     }
-    // GTA-NPC-REACTIONS HOOK: Pip-Auswahl je Bild neu beginnen
-    NrPipReset(&nrState);
     for (int i = 0; i < numNpcs; i++) {
         Npc *n = &npcs[i];
         float tx = n->startled ? n->startleX : n->homeX;
@@ -12563,6 +11808,19 @@ static void updateGame(float dt, float elapsed) {
             if (n->taken) {                  // abgeholt: unsichtbar parken
                 n->offStage = true;
                 tx = n->homeX; ty = n->homeY;
+            } else if (n->kind != NPC_RESIDENT) {
+                // Ausgeschlagene Personen stehen nach 25 s wieder auf.
+                n->downT -= dt;
+                if (n->downT <= 0.0f) {
+                    n->dead = false;
+                    n->hp = 60.0f;
+                    n->taken = false;
+                    n->curX = n->homeX; n->curY = n->homeY;
+                    tx = n->homeX; ty = n->homeY;
+                    printf("npc recovered idx=%d kind=%s hp=%.0f\n", i,
+                           npcLabel(n->kind), (double)n->hp);
+                    fflush(stdout);
+                }
             }
         } else if (n->kind == NPC_CAREGIVER) {
             if (!n->hired) { n->offStage = true; tx = n->homeX; ty = n->homeY; }
@@ -12583,59 +11841,26 @@ static void updateGame(float dt, float elapsed) {
                 }
             }
         }
-        if (!n->dead && n->aggroT > 0.0f) {
-            tx = n->curX; ty = n->curY;   // Kampf: nicht zum Heimatpunkt zurueckziehen
-            n->startled = false;
-        }
         if (tanzActive && n->kind == NPC_RESIDENT && tanzIsDancer(i)) {
             float ang = elapsed * 0.9f + n->phase * 1.7f;
             tx = kTanzX + cosf(ang) * 1.7f;
             ty = kTanzY + sinf(ang) * 1.7f;
             n->offStage = false;
         }
-        // GTA-RESIDENT-LIFE HOOK: idle residents follow 4-phase daily schedule
-        if (n->kind == NPC_RESIDENT && n->joined && !n->dead
-            && !n->startled && !n->offStage && paperChannelNpc != i
-            && tagesChannel < 0 && seminarChannel < 0 && !potatoChannel
-            && !(complaintCount > 0 && complaints[0].resIdx == i)
-            && !(tanzActive && tanzIsDancer(i))) {
-            float rlx = tx, rly = ty;
-            if (rlPreferredTarget(i, dayClock, &rlx, &rly)) {
-                tx = rlx; ty = rly;
+        // Verfolgung bei Notoriety: Polizei (ab 1 Stern) und Security
+        // laufen zum Spieler, das BKA (Steueramt) ab 3 Sternen dazu;
+        // ab 4 (Bundeswehr) sind sie schneller unterwegs.
+        bool pursuing = false;
+        if (!n->dead && notorietyStars >= 1 && !drivingBulli) {
+            if (n->kind == NPC_POLICE || n->kind == NPC_SECURITY
+                || (notorietyStars >= 3 && n->kind == NPC_TAXOFFICER)) {
+                float pdx = playerX - n->curX, pdy = playerY - n->curY;
+                if (pdx * pdx + pdy * pdy < 1600.0f) { // max ~40 m Jagdreichweite
+                    tx = playerX; ty = playerY;
+                    n->offStage = false;
+                    pursuing = true;
+                }
             }
-        }
-        // Chunk C2: HERMANN verlaeuft sich (Slalom zur falschen Station,
-        // dann stehen und rufen). Kein Teleport, nur Zielueberschreibung.
-        if (demenzAktiv && i == demenzIdx && n->kind == NPC_RESIDENT
-            && !n->dead && !n->offStage) {
-            if (n->demenzPhase == 2) {
-                tx = n->curX; ty = n->curY;
-            } else {
-                tx = demenzTx + sinf(elapsed * 2.1f + n->phase) * 0.85f;
-                ty = demenzTy + cosf(elapsed * 1.7f + n->phase) * 0.85f;
-                n->yaw = atan2f(ty - n->curY, tx - n->curX);
-            }
-        }
-        if (westeActive && i == westeNpc && !n->dead) {
-            tx = n->curX; ty = n->curY;
-            n->offStage = false;
-            n->startled = false;
-        }
-        // GTA-NPC-REACTIONS HOOK: Timer, Ruf-Welle, Pip-Kandidat
-        NrSlot *nrS = NrSlotAt(&nrState, i);
-        NrStepSlot(nrS, dt);
-        int nrStartled = (nrS != NULL && nrS->startleT > 0.0f) ? 1 : 0;
-        if (n->kind == NPC_RESIDENT && !n->offStage && !n->dead) {
-            float nrD = NrDist(n->curX, n->curY, playerX, playerY);
-            int nrFree = (paperChannelNpc != i && !tanzIsDancer(i)) ? 1 : 0;
-            NrGreetCheck(&nrState, i, nrD, ruf, nrFree);
-            int nrComplaint = 0;
-            for (int ci = 0; ci < complaintCount; ci++)
-                if (complaints[ci].resIdx == i) nrComplaint = 1;
-            int nrMood = NrMoodFor(nrComplaint,
-                                   n->paperStatus != PAPER_DONE ? 1 : 0,
-                                   (nrS != NULL && nrS->waveT > 0.0f) ? 1 : 0);
-            NrPipConsider(&nrState, i, nrD, nrMood, n->curX, n->curY);
         }
         if (n->offStage) { n->curX = tx; n->curY = ty; }
         float oldCurX = n->curX, oldCurY = n->curY;
@@ -12644,6 +11869,18 @@ static void updateGame(float dt, float elapsed) {
         float blend = fminf(1.0f, dt * 2.2f);
         n->curX += (tx - n->curX) * blend;
         n->curY += (ty - n->curY) * blend;
+        if (pursuing) {
+            // Schritt deckeln: Verfolger laufen 3,1 m/s (Bundeswehr
+            // 4,2), statt exponentiell zu teleportieren.
+            float maxStep = (notorietyStars >= 4 ? 4.2f : 3.1f) * dt;
+            float sx2 = n->curX - oldCurX, sy2 = n->curY - oldCurY;
+            float sl = sqrtf(sx2 * sx2 + sy2 * sy2);
+            if (sl > maxStep && sl > 0.0001f) {
+                n->curX = oldCurX + sx2 / sl * maxStep;
+                n->curY = oldCurY + sy2 / sl * maxStep;
+            }
+            n->yaw = atan2f(playerY - n->curY, playerX - n->curX);
+        }
         if (n->dead) {
             // Leiche behaelt die Fallrichtung (kein Wippen mehr).
         } else if (n->kind == NPC_INTRUDER) {
@@ -12660,11 +11897,7 @@ static void updateGame(float dt, float elapsed) {
             else
                 n->yaw = n->homeYaw + sinf(elapsed * 0.4f + n->phase) * 0.45f;
         } else if (n->kind == NPC_RESIDENT) {
-            if (nrStartled) // GTA-NPC-REACTIONS HOOK: Blick zum Bulli
-                n->yaw = NrYawToward(n->curX, n->curY, bulliX, bulliY);
-            else if (demenzAktiv && i == demenzIdx && n->demenzPhase == 2)
-                n->yaw = atan2f(playerY - n->curY, playerX - n->curX);
-            else if (tanzActive && tanzIsDancer(i))
+            if (tanzActive && tanzIsDancer(i))
                 n->yaw = elapsed * 2.2f + n->phase;
             else
                 n->yaw = n->homeYaw + sinf(elapsed * 0.5f + n->phase) * 0.15f;
@@ -12672,30 +11905,16 @@ static void updateGame(float dt, float elapsed) {
                    && n->assignedTo < numNpcs) {
             n->yaw = atan2f(npcs[n->assignedTo].curY - n->curY,
                             npcs[n->assignedTo].curX - n->curX);
-        } else if (n->kind == NPC_POLICE && pwWanted.stars >= 2
-                   && !n->dead && !n->offStage) {
-            // GTA-POLICE-WANTED HOOK: Beamter verfolgt den Spieler.
-            float ptx = n->curX, pty = n->curY;
-            pwOfficerStep(n->curX, n->curY, playerX, playerY,
-                          pwOfficerSpeedFor(pwWanted.stars), dt, &ptx, &pty);
-            tx = ptx; ty = pty;
-            n->yaw = atan2f(playerY - n->curY, playerX - n->curX);
         } else {
             n->yaw = n->homeYaw + sinf(elapsed * 0.4f + n->phase) * 0.45f;
         }
-        if (!n->dead && n->aggroT > 0.0f)
-            n->yaw = atan2f(playerY - n->curY, playerX - n->curX);
-        if (westeActive && i == westeNpc && !n->dead)
-            n->yaw = atan2f(playerY - n->curY, playerX - n->curX);
         // Gliedmassen schwingen nach echter Bewegung dieses Bildes:
         // jede laufende Figur (Betreuer, Steueramt, Eindringlinge,
         // zurueckweichende Bewohner) bewegt Beine und Arme im Takt.
         float movedStep = sqrtf((n->curX - oldCurX) * (n->curX - oldCurX)
                                 + (n->curY - oldCurY) * (n->curY - oldCurY));
         float nswing;
-        if (westeActive && i == westeNpc && !n->dead) {
-            nswing = sinf(elapsed * 28.0f + n->phase) * 0.10f;
-        } else if (n->dead) {
+        if (n->dead) {
             nswing = 0.0f;
         } else if (!n->offStage && movedStep > 0.0005f) {
             n->walkAcc += movedStep * 3.6f;
@@ -12710,10 +11929,17 @@ static void updateGame(float dt, float elapsed) {
         // Walking figures (caregiver/tax officer/intruders) stay out
         // of counters and walls; parked figures keep authored spots.
         if (!n->offStage && mDist > 0.35f
-            && (n->kind == NPC_CAREGIVER || n->kind == NPC_TAXOFFICER
+            && (pursuing || n->kind == NPC_CAREGIVER || n->kind == NPC_TAXOFFICER
                 || n->kind == NPC_INTRUDER)) {
+            int nsx = secSX(n->curX), nsy = secSY(n->curY);
             for (int wi = 0; wi < numWallCols; wi++) {
                 const WallCol *wc = &wallCols[wi];
+                // R12: nur Abschnitte um die Figur selbst pruefen
+                // (nicht spieler-relativ, sonst liefen ferne Figuren
+                // durch Waende, wenn der Spieler woanders steht).
+                float wcx = (wc->minX + wc->maxX) * 0.5f, wcy = (wc->minY + wc->maxY) * 0.5f;
+                int wdx = secSX(wcx) - nsx, wdy = secSY(wcy) - nsy;
+                if (wdx > 2 || wdx < -2 || wdy > 2 || wdy < -2) continue;
                 float qx = clampf(n->curX, wc->minX, wc->maxX);
                 float qy = clampf(n->curY, wc->minY, wc->maxY);
                 float dx = n->curX - qx, dy = n->curY - qy;
@@ -12741,50 +11967,15 @@ static void updateGame(float dt, float elapsed) {
                 }
             }
         }
-        // GTA-ANIM-RADIO HOOK: NPC-Leben (Zuwenden, Atmen, Winken)
-        NpcGesture gaGest;
-        gaGest.yaw = n->yaw; gaGest.armL = 0.0f; gaGest.armR = 0.0f;
-        gaGest.swingAdd = 0.0f; gaGest.wave = 0; gaGest.face = 0;
-        if (!n->dead && !n->offStage) {
-            int gaStaff = (n->kind >= NPC_BANK) ? 1 : 0;
-            int gaInter = (paperChannelNpc == i) ? 1 : 0;
-            gaNpcGesture(i, dt, elapsed, n->curX, n->curY, playerX, playerY,
-                         n->yaw, mDist, gaStaff, gaInter, &gaGest);
-            n->yaw = gaGest.yaw;
-            nswing += gaGest.swingAdd;
-        }
-        // GTA-NPC-REACTIONS HOOK: Schreck-Versatz + Wellen-Schwung
-        float nrPoseX = n->curX, nrPoseY = n->curY;
-        if (nrS != NULL && !n->dead) {
-            nrPoseX += nrS->curOffX; nrPoseY += nrS->curOffY;
-        }
-        if (nrS != NULL && nrS->waveT > 0.0f && n->kind == NPC_RESIDENT)
-            nswing = sinf(elapsed * 9.0f) * 0.55f;
         if (n->dead && !n->taken)
             poseFigureLie(&n->fig, n->curX, n->curY, n->yaw);
         else
-            poseFigure(&n->fig, nrPoseX, nrPoseY, n->yaw, nswing);
-        if (!n->dead && !n->offStage && (gaGest.armL > 0.6f || gaGest.armR > 0.6f
-            || gaGest.wave)) {
-            V3d gaR, gaU, gaA, gaR2, gaU2, gaA2, gaPos;
-            yawBasis(n->yaw, &gaR, &gaU, &gaA);
-            if (gaGest.armL > 0.6f) {
-                swingBasis(gaR, gaU, gaA, gaGest.armL, &gaR2, &gaU2, &gaA2);
-                gaPos.x = n->curX - gaR.x * 0.39f; gaPos.y = n->curY - gaR.y * 0.39f; gaPos.z = 1.36f;
-                setFrameMatrix(n->fig.armL, gaR2, gaU2, gaA2, gaPos);
-                fillCpuPart(&n->fig, 2, gaPos, gaR2, gaU2, gaA2);
-            }
-            if (gaGest.armR > 0.6f || gaGest.wave) {
-                swingBasis(gaR, gaU, gaA, gaGest.armR, &gaR2, &gaU2, &gaA2);
-                gaPos.x = n->curX + gaR.x * 0.39f; gaPos.y = n->curY + gaR.y * 0.39f; gaPos.z = 1.36f;
-                setFrameMatrix(n->fig.armR, gaR2, gaU2, gaA2, gaPos);
-                fillCpuPart(&n->fig, 3, gaPos, gaR2, gaU2, gaA2);
-            }
-        }
+            poseFigure(&n->fig, n->curX, n->curY, n->yaw, nswing);
         if (n->fig.meshIdx >= 0 && n->fig.meshIdx < numCpuMeshes)
             cpuMeshes[n->fig.meshIdx].hidden = n->offStage ? 1 : 0;
         if (n->offStage)
-            hideFigureBoxes(&n->fig, n->weaponCpu, n->indicatorCpu);
+            hideFigureBoxes(&n->fig, n->weaponCpu, n->indicatorCpu,
+                            n->weaponCpuB, n->weaponCpuC);
         if (n->kind == NPC_POLICE || n->kind == NPC_SECURITY) {
             float fx = cosf(n->yaw), fy = sinf(n->yaw);
             float rx = -fy, ry = fx;
@@ -12792,6 +11983,14 @@ static void updateGame(float dt, float elapsed) {
                           n->curX + fx * 0.50f + rx * 0.42f,
                           n->curY + fy * 0.50f + ry * 0.42f,
                           1.12f, n->yaw, 0.30f, 0.07f, 0.09f, n->armed);
+            poseWeaponBox(n->weaponCpuB,
+                          n->curX + fx * 0.76f + rx * 0.42f,
+                          n->curY + fy * 0.76f + ry * 0.42f,
+                          1.12f, n->yaw, 0.13f, 0.045f, 0.05f, n->armed);
+            poseWeaponBox(n->weaponCpuC,
+                          n->curX + fx * 0.36f + rx * 0.42f,
+                          n->curY + fy * 0.36f + ry * 0.42f,
+                          1.00f, n->yaw, 0.07f, 0.06f, 0.14f, n->armed);
             if (n->indicatorCpu >= 0 && n->indicatorCpu < numCpuBoxes) {
                 CpuBox *b = &cpuBoxes[n->indicatorCpu];
                 b->cen[0] = n->curX; b->cen[1] = n->curY; b->cen[2] = 2.18f;
@@ -12807,63 +12006,89 @@ static void updateGame(float dt, float elapsed) {
             }
         }
     }
-    // GTA-NPC-REACTIONS HOOK: genau ein Pip ueber dem naechsten
-    // hilfebeduerftigen Bewohner (Muster wie Polizei-Indikator oben)
-    if (nrPipCpu >= 0 && nrPipCpu < numCpuBoxes) {
-        if (nrState.pipSlot >= 0) {
-            CpuBox *pb = &cpuBoxes[nrPipCpu];
-            int pr = 0, pg = 0, pbl = 0;
-            NrMoodColor(nrState.pipMood, &pr, &pg, &pbl);
-            pb->cen[0] = nrState.pipX; pb->cen[1] = nrState.pipY;
-            pb->cen[2] = NrPipZ(elapsed);
-            pb->ax0[0] = 1.0f; pb->ax0[1] = 0.0f; pb->ax0[2] = 0.0f;
-            pb->ax1[0] = 0.0f; pb->ax1[1] = 1.0f; pb->ax1[2] = 0.0f;
-            pb->ax2[0] = 0.0f; pb->ax2[1] = 0.0f; pb->ax2[2] = 1.0f;
-            pb->hx = 0.16f; pb->hy = 0.16f; pb->hz = 0.16f;
-            pb->rad = 0.27712813f; // 0.16*sqrt(3)
-            pb->col = makeColor(pr, pg, pbl);
-            pb->hidden = 0;
-        } else {
-            hideCpuBox(nrPipCpu);
-        }
-    }
     if (thirdPerson && !drivingBulli && equippedSlot == 3 && playerHasWeapon) {
         float fx = cosf(playerYaw), fy = sinf(playerYaw);
         float rx = -fy, ry = fx;
         if (playerWeaponCpu >= 0 && playerWeaponCpu < numCpuBoxes)
             cpuBoxes[playerWeaponCpu].col = vmMuzzleT > 0.0f
                 ? makeColor(255, 214, 110) : makeColor(55, 58, 66);
+        if (playerWeaponCpuB >= 0 && playerWeaponCpuB < numCpuBoxes)
+            cpuBoxes[playerWeaponCpuB].col = vmMuzzleT > 0.0f
+                ? makeColor(255, 214, 110) : makeColor(40, 42, 48);
+        // R12 Weltwaffe dreiteilig: Korpus + Lauf (vorn) + Griff (unten hinten).
         if (aiming) {
             poseWeaponBox(playerWeaponCpu,
                           playerX + fx * 0.75f + rx * 0.14f,
                           playerY + fy * 0.75f + ry * 0.14f,
                           1.52f, playerYaw, 0.34f, 0.08f, 0.10f, true);
+            poseWeaponBox(playerWeaponCpuB,
+                          playerX + fx * 1.17f + rx * 0.14f,
+                          playerY + fy * 1.17f + ry * 0.14f,
+                          1.52f, playerYaw, 0.17f, 0.045f, 0.05f, true);
+            poseWeaponBox(playerWeaponCpuC,
+                          playerX + fx * 0.48f + rx * 0.14f,
+                          playerY + fy * 0.48f + ry * 0.14f,
+                          1.37f, playerYaw, 0.07f, 0.06f, 0.15f, true);
         } else {
             poseWeaponBox(playerWeaponCpu,
                           playerX + fx * 0.40f + rx * 0.32f,
                           playerY + fy * 0.40f + ry * 0.32f,
                           1.05f, playerYaw, 0.34f, 0.08f, 0.10f, true);
+            poseWeaponBox(playerWeaponCpuB,
+                          playerX + fx * 0.82f + rx * 0.32f,
+                          playerY + fy * 0.82f + ry * 0.32f,
+                          1.05f, playerYaw, 0.17f, 0.045f, 0.05f, true);
+            poseWeaponBox(playerWeaponCpuC,
+                          playerX + fx * 0.14f + rx * 0.32f,
+                          playerY + fy * 0.14f + ry * 0.32f,
+                          0.90f, playerYaw, 0.07f, 0.06f, 0.15f, true);
         }
     } else if (thirdPerson && !drivingBulli && equippedSlot == 1) {
         float fx = cosf(playerYaw), fy = sinf(playerYaw);
         float rx = -fy, ry = fx;
         if (playerWeaponCpu >= 0 && playerWeaponCpu < numCpuBoxes)
             cpuBoxes[playerWeaponCpu].col = makeColor(150, 156, 166);
+        if (playerWeaponCpuB >= 0 && playerWeaponCpuB < numCpuBoxes)
+            cpuBoxes[playerWeaponCpuB].col = makeColor(190, 196, 205);
+        if (playerWeaponCpuC >= 0 && playerWeaponCpuC < numCpuBoxes)
+            cpuBoxes[playerWeaponCpuC].col = makeColor(70, 48, 30);
         poseWeaponBox(playerWeaponCpu,
                       playerX + fx * 0.48f + rx * 0.32f,
                       playerY + fy * 0.48f + ry * 0.32f,
                       1.14f, playerYaw, 0.26f, 0.035f, 0.07f, true);
+        poseWeaponBox(playerWeaponCpuB, // Klingenspitze
+                      playerX + fx * 0.80f + rx * 0.32f,
+                      playerY + fy * 0.80f + ry * 0.32f,
+                      1.14f, playerYaw, 0.11f, 0.018f, 0.04f, true);
+        poseWeaponBox(playerWeaponCpuC, // Messergriff
+                      playerX + fx * 0.27f + rx * 0.32f,
+                      playerY + fy * 0.27f + ry * 0.32f,
+                      1.09f, playerYaw, 0.09f, 0.05f, 0.07f, true);
     } else if (thirdPerson && !drivingBulli && equippedSlot == 2) {
         float fx = cosf(playerYaw), fy = sinf(playerYaw);
         float rx = -fy, ry = fx;
         if (playerWeaponCpu >= 0 && playerWeaponCpu < numCpuBoxes)
             cpuBoxes[playerWeaponCpu].col = makeColor(170, 118, 60);
+        if (playerWeaponCpuB >= 0 && playerWeaponCpuB < numCpuBoxes)
+            cpuBoxes[playerWeaponCpuB].col = makeColor(96, 99, 105);
+        if (playerWeaponCpuC >= 0 && playerWeaponCpuC < numCpuBoxes)
+            cpuBoxes[playerWeaponCpuC].col = makeColor(120, 82, 44);
         poseWeaponBox(playerWeaponCpu,
                       playerX + fx * 0.55f + rx * 0.30f,
                       playerY + fy * 0.55f + ry * 0.30f,
                       1.22f, playerYaw, 0.32f, 0.06f, 0.06f, true);
+        poseWeaponBox(playerWeaponCpuB, // Schlaeger-Kopf
+                      playerX + fx * 0.94f + rx * 0.30f,
+                      playerY + fy * 0.94f + ry * 0.30f,
+                      1.22f, playerYaw, 0.10f, 0.09f, 0.10f, true);
+        poseWeaponBox(playerWeaponCpuC, // Holzgriff
+                      playerX + fx * 0.30f + rx * 0.30f,
+                      playerY + fy * 0.30f + ry * 0.30f,
+                      1.14f, playerYaw, 0.08f, 0.055f, 0.12f, true);
     } else {
         hideCpuBox(playerWeaponCpu); // 1st-Person: Ego-Viewmodel statt Weltbox
+        hideCpuBox(playerWeaponCpuB);
+        hideCpuBox(playerWeaponCpuC);
     }
     // Held synagogue items: broom sweeps while repelling, garlic in hand.
     {
@@ -12896,27 +12121,11 @@ static void updateGame(float dt, float elapsed) {
                       0.3f * (float)i, 0.38f, 0.28f, 0.16f,
                       wasteActive[i]);
     }
-    for (int i = 0; i < 6; i++) {
-        poseWeaponBox(kotCpu[i], kotX[i], kotY[i], 0.14f,
-                      0.7f * (float)i, 0.42f, 0.32f, 0.14f,
-                      kotPileOn[i]);
-    }
     for (int i = 0; i < kBloodPool; i++) {
         poseWeaponBox(bloodCpu[i], bloodX[i], bloodY[i],
                       0.012f + 0.0003f * (float)i, 0.0f,
                       bloodR[i], bloodR[i] * 0.8f, 0.012f,
                       bloodActive[i]);
-    }
-    if (westeActive && westeNpc >= 0 && westeNpc < numNpcs
-        && !npcs[westeNpc].dead && westeCpu >= 0 && westeCpu < numCpuBoxes) {
-        Npc *wn = &npcs[westeNpc];
-        bool wblink = (((int)(elapsed * 3.0f)) & 1) == 0;
-        poseWeaponBox(westeCpu, wn->curX, wn->curY, 1.13f, wn->yaw,
-                      0.34f, 0.30f, 0.28f, wblink);
-        cpuBoxes[westeCpu].col = wblink ? makeColor(255, 35, 35)
-                                        : makeColor(150, 20, 20);
-    } else if (westeCpu >= 0 && westeCpu < numCpuBoxes) {
-        hideCpuBox(westeCpu);
     }
 
     V3d right, up, at;
@@ -12931,22 +12140,9 @@ static void updateGame(float dt, float elapsed) {
         mb->ax1[0] = up.x; mb->ax1[1] = up.y; mb->ax1[2] = up.z;
         mb->ax2[0] = at.x; mb->ax2[1] = at.y; mb->ax2[2] = at.z;
     }
-    for (int pi4 = 0; pi4 < 5; pi4++) { // Portal-Saeulen pulsieren (GTA-Marker)
-        int mi4 = portalMarkerCpu[pi4];
-        if (mi4 >= 0 && mi4 < numCpuBoxes)
-            cpuBoxes[mi4].cen[2] = 1.15f + sinf(elapsed * 2.6f + (float)pi4 * 1.3f) * 0.18f;
-    }
-
     // Verkehr und Dorfbewohner je Bildfolge bewegen und zeichnen.
     updateTrafficWalkers(dt, elapsed);
-    cityLifeFrameHook(dt); // GTA-CITY-LIFE HOOK
-    livingWorldFrameHook(dt); // GTA-LIVING-WORLD HOOK
-    aliveFrameHook(dt); // HESEPE-ALIVE HOOK: 1:1-Slots/Zone/Uebergang
-    vlFrameHook(dt); // WAVE4-VL HOOK: dt fuer vlTick im Renderer merken
-    bulliUpStoreDt(dt); // GTA-GFX-BULLI-UPGRADES HOOK: dt fuer Warnbalken-Blinken merken
-    gpFrameHook(dt); // GTA-GFX-PARTICLES HOOK: dt fuer gpTick im Renderer merken
-    rlFrameHook(dt); // GTA-RURAL-LIFE HOOK: dt fuer rlTick im Renderer merken
-    if (drivingBulli) { bulliX = playerX; bulliY = playerY; bulliSyncMesh(); }
+    if (drivingBulli) { bulliX = playerX; bulliY = playerY; bulliSyncMesh(); portBulliFrame(dt); }
     // Kamera nach Modus (1st-Person oder Schulter), siehe Helfer.
     float camEye[3], camTgt[3];
     computeCameraPos(camEye, camTgt);
@@ -12963,7 +12159,26 @@ static RGBA clearColor = {176, 205, 226, 255}; // Horizontfarbe (Nebel/Himmel)
 // cfgDaySeconds Echtzeit (Standard 1440 s = 24 Minuten, 60 s je Spielstunde, Fortschreibung
 // im IDLE-Schritt unten). Vier
 // nahtlos interpolierte Phasen: Morgen, Mittag, Golden Hour und Nacht.
-// DayKey-Tabelle durch gta_horizon_atmosphere.h ersetzt (WAVE2-HORIZON HOOK).
+struct DayKey {
+    float h;
+    int zenR, zenG, zenB;      // Zenit des Himmels
+    int horR, horG, horB;      // Horizont (gleichzeitig Nebelfarbe)
+    int sunR, sunG, sunB;      // Sonnenfarbe
+    float amb, sunI, glow, warm;
+};
+static const DayKey kDayKeys[] = {
+    { 0.0f,   8,  12,  28,   18,  24,  44,  120, 140, 180, 0.34f, 0.04f, 1.00f, 0.0f},
+    { 5.0f,   8,  12,  28,   18,  24,  44,  120, 140, 180, 0.34f, 0.04f, 1.00f, 0.0f},
+    { 6.0f,  40,  60, 105,  215, 150, 110,  255, 170, 100, 0.42f, 0.35f, 0.80f, 0.3f},
+    { 7.5f,  70, 120, 190,  200, 205, 200,  255, 220, 170, 0.55f, 0.80f, 0.15f, 0.1f},
+    { 9.0f,  60, 115, 205,  176, 205, 226,  255, 245, 210, 0.62f, 1.00f, 0.00f, 0.0f},
+    {16.0f,  60, 115, 205,  176, 205, 226,  255, 245, 210, 0.62f, 1.00f, 0.00f, 0.0f},
+    {17.5f,  55,  80, 160,  240, 165,  90,  255, 180,  90, 0.52f, 0.95f, 0.35f, 0.7f},
+    {19.0f,  38,  45,  95,  250, 120,  55,  255, 140,  60, 0.40f, 0.55f, 0.80f, 1.0f},
+    {20.0f,  16,  20,  45,   90,  55,  70,  200, 110,  70, 0.34f, 0.12f, 1.00f, 0.2f},
+    {21.0f,   8,  12,  28,   18,  24,  44,  120, 140, 180, 0.34f, 0.04f, 1.00f, 0.0f},
+    {24.0f,   8,  12,  28,   18,  24,  44,  120, 140, 180, 0.34f, 0.04f, 1.00f, 0.0f},
+};
 // dayClock: Definition oben bei den Vermoegens-Werten (frueh noetig).            // Spielstunde (HUD: HH:MM)
 static float dayAmb = 0.62f;              // Umgebungslicht der Phase
 static float daySunI = 1.0f;              // Sonnenanteil der Phase
@@ -12974,42 +12189,8 @@ static float daySunDir[3] = {0.42f, -0.32f, 0.85f};
 static int horR = 176, horG = 205, horB = 226;       // Nebel-/Horizontfarbe
 static int skyZenR = 76, skyZenG = 132, skyZenB = 194;
 static int sunColR = 255, sunColG = 245, sunColB = 210;
-// WAVE2-HORIZON HOOK: Atmosphaeren-Stand je Bild (updateDayLighting),
-// dynamischer Nebel 140..450 m; kFogStart/kFogSpan hier variabel
-// deklariert (alte const-Zeilen unten werden zum Kommentar).
-static GtaAtmosState g_atmos;
-static int g_atmosReady = 0;
-static float dynFogStart = 247.0f;
-static float dynFogEnd = 450.0f;
-static float kFogStart = 247.0f;
-static float kFogSpan = 203.0f;
-static int atmosBlendI(int a, int b, float t) {
-    return (int)((float)a + ((float)b - (float)a) * t + 0.5f);
-}
-static float atmosBlendF(float a, float b, float t) { return a + (b - a) * t; }
-static void atmosBlendState(const GtaAtmosState *a, const GtaAtmosState *b,
-                            float t, GtaAtmosState *o) {
-    if (o == NULL) return;
-    o->zenR = atmosBlendI(a->zenR, b->zenR, t);
-    o->zenG = atmosBlendI(a->zenG, b->zenG, t);
-    o->zenB = atmosBlendI(a->zenB, b->zenB, t);
-    o->horR = atmosBlendI(a->horR, b->horR, t);
-    o->horG = atmosBlendI(a->horG, b->horG, t);
-    o->horB = atmosBlendI(a->horB, b->horB, t);
-    o->sunR = atmosBlendI(a->sunR, b->sunR, t);
-    o->sunG = atmosBlendI(a->sunG, b->sunG, t);
-    o->sunB = atmosBlendI(a->sunB, b->sunB, t);
-    o->lightR = atmosBlendF(a->lightR, b->lightR, t);
-    o->lightG = atmosBlendF(a->lightG, b->lightG, t);
-    o->lightB = atmosBlendF(a->lightB, b->lightB, t);
-    o->amb = atmosBlendF(a->amb, b->amb, t);
-    o->sunI = atmosBlendF(a->sunI, b->sunI, t);
-    o->fogStart = atmosBlendF(a->fogStart, b->fogStart, t);
-    o->fogEnd = atmosBlendF(a->fogEnd, b->fogEnd, t);
-    o->nightGlow = atmosBlendF(a->nightGlow, b->nightGlow, t);
-    o->warm = atmosBlendF(a->warm, b->warm, t);
-}
-// dayLerpF/dayLerpI entfallen mit DayKey (WAVE2-HORIZON HOOK).
+static float dayLerpF(float a, float b, float t) { return a + (b - a) * t; }
+static int dayLerpI(int a, int b, float t) { return (int)(a + (float)(b - a) * t + 0.5f); }
 // Wetter-Takt (IDLE, dt-basiert): Zielzustand je cfgWetterWechselSek,
 // Faktoren laufen weich zu (Dim/Kuehle/Leuchten je Zustand).
 static void updateWeather(float dt) {
@@ -13030,34 +12211,29 @@ static void updateWeather(float dt) {
     weatherGlowZusatz += (kGlow[weatherState] - weatherGlowZusatz) * k;
 }
 static void updateDayLighting() {
-    // WAVE2-HORIZON HOOK: Tageskurve, Wetter und Nebel kommen aus
-    // gta_horizon_atmosphere.h (6 Stuetzstellen, smoothstep) statt
-    // DayKey. Die geglaetteten Wetter-Faktoren aus updateWeather
-    // (weatherCool 0..1) blenden klar -> bewoelkt -> Regen weich;
-    // weatherDim/weatherGlowZusatz bleiben als Takt-Zielwerte stehen.
-    // horR/horG/horB hier ist exakt die Nebelfarbe (fogFactor) UND
-    // die Horizontfarbe des Himmels (emitSky Band 0): keine Kante.
-    GtaAtmosState atmosClear, atmosCloud, atmosRain;
-    float wc = weatherCool;
-    if (wc < 0.0f) wc = 0.0f;
-    if (wc > 1.0f) wc = 1.0f;
-    atmosEval(dayClock, 0, &atmosClear);
-    atmosEval(dayClock, 1, &atmosCloud);
-    atmosEval(dayClock, 2, &atmosRain);
-    if (wc < 0.5f) atmosBlendState(&atmosClear, &atmosCloud, wc * 2.0f, &g_atmos);
-    else atmosBlendState(&atmosCloud, &atmosRain, (wc - 0.5f) * 2.0f, &g_atmos);
-    g_atmosReady = 1;
-    (void)weatherDim;
-    (void)weatherGlowZusatz;
-    skyZenR = g_atmos.zenR; skyZenG = g_atmos.zenG; skyZenB = g_atmos.zenB;
-    horR = g_atmos.horR; horG = g_atmos.horG; horB = g_atmos.horB;
-    sunColR = g_atmos.sunR; sunColG = g_atmos.sunG; sunColB = g_atmos.sunB;
-    dayAmb = g_atmos.amb; daySunI = g_atmos.sunI; glowAmt = g_atmos.nightGlow;
-    dynFogStart = g_atmos.fogStart;
-    dynFogEnd = g_atmos.fogEnd;
-    kFogStart = dynFogStart;
-    kFogSpan = dynFogEnd - dynFogStart;
-    if (kFogSpan < 1.0f) kFogSpan = 1.0f;
+    const int nk = (int)(sizeof(kDayKeys) / sizeof(kDayKeys[0]));
+    int i = 0;
+    while (i + 1 < nk && dayClock >= kDayKeys[i + 1].h) i++;
+    if (i + 1 >= nk) i = nk - 2;
+    const DayKey *a = &kDayKeys[i];
+    const DayKey *b = &kDayKeys[i + 1];
+    float span = b->h - a->h;
+    float t = span > 0.001f ? (dayClock - a->h) / span : 0.0f;
+    if (t < 0.0f) t = 0.0f;
+    if (t > 1.0f) t = 1.0f;
+    skyZenR = dayLerpI(a->zenR, b->zenR, t);
+    skyZenG = dayLerpI(a->zenG, b->zenG, t);
+    skyZenB = dayLerpI(a->zenB, b->zenB, t);
+    horR = dayLerpI(a->horR, b->horR, t);
+    horG = dayLerpI(a->horG, b->horG, t);
+    horB = dayLerpI(a->horB, b->horB, t);
+    sunColR = dayLerpI(a->sunR, b->sunR, t);
+    sunColG = dayLerpI(a->sunG, b->sunG, t);
+    sunColB = dayLerpI(a->sunB, b->sunB, t);
+    dayAmb = dayLerpF(a->amb, b->amb, t);
+    daySunI = dayLerpF(a->sunI, b->sunI, t);
+    glowAmt = dayLerpF(a->glow, b->glow, t);
+    float warm = dayLerpF(a->warm, b->warm, t);
     clearColor.red = (uint8)horR;
     clearColor.green = (uint8)horG;
     clearColor.blue = (uint8)horB;
@@ -13072,10 +12248,39 @@ static void updateDayLighting() {
     if (sl < 1e-6f) { sx = 0.42f; sy = -0.32f; sz = 0.85f; sl = 1.0f; }
     daySunDir[0] = sx / sl; daySunDir[1] = sy / sl; daySunDir[2] = sz / sl;
     nightAmt = clampf((0.08f - daySunDir[2]) * 2.2f, 0.0f, 1.0f);
-    // Lichtton je Kanal aus der Atmosphaeren-Kurve (Wetter eingerechnet).
-    dayLightR = g_atmos.lightR;
-    dayLightG = g_atmos.lightG;
-    dayLightB = g_atmos.lightB;
+    // Lichtton je Kanal: Sonnenfarbe, Golden-Hour-Waerme, Nachtblau.
+    dayLightR = 0.86f + 0.26f * ((float)sunColR / 255.0f) + warm * 0.28f - nightAmt * 0.10f;
+    dayLightG = 0.86f + 0.20f * ((float)sunColG / 255.0f) - warm * 0.04f + nightAmt * 0.04f;
+    dayLightB = 0.84f + 0.22f * ((float)sunColB / 255.0f) - warm * 0.30f + nightAmt * 0.18f;
+    dayLightR = clampf(dayLightR, 0.30f, 1.30f);
+    dayLightG = clampf(dayLightG, 0.30f, 1.30f);
+    dayLightB = clampf(dayLightB, 0.30f, 1.30f);
+    // Wetter ueber der Tagesphase: BEWOELKT/REGEN kuehler und dunkler,
+    // Laternen und Fenster leuchten im Regen staerker (glowAmt).
+    if (weatherCool > 0.001f) {
+        int hm = (horR + horG + horB) / 3;
+        float cw = weatherCool * 0.55f;
+        horR = (int)(horR + (hm * 0.92f - (float)horR) * cw + 0.5f);
+        horG = (int)(horG + (hm * 0.97f - (float)horG) * cw + 0.5f);
+        horB = (int)(horB + (hm * 1.04f - (float)horB) * cw + 0.5f);
+        float zw = weatherCool * 0.45f;
+        skyZenR = (int)(skyZenR + (hm * 0.55f - (float)skyZenR) * zw + 0.5f);
+        skyZenG = (int)(skyZenG + (hm * 0.62f - (float)skyZenG) * zw + 0.5f);
+        skyZenB = (int)(skyZenB + (hm * 0.72f - (float)skyZenB) * zw + 0.5f);
+        if (horR < 0) horR = 0; else if (horR > 255) horR = 255;
+        if (horG < 0) horG = 0; else if (horG > 255) horG = 255;
+        if (horB < 0) horB = 0; else if (horB > 255) horB = 255;
+        if (skyZenR < 0) skyZenR = 0; else if (skyZenR > 255) skyZenR = 255;
+        if (skyZenG < 0) skyZenG = 0; else if (skyZenG > 255) skyZenG = 255;
+        if (skyZenB < 0) skyZenB = 0; else if (skyZenB > 255) skyZenB = 255;
+    }
+    dayLightR = clampf(dayLightR * weatherDim, 0.22f, 1.30f);
+    dayLightG = clampf(dayLightG * weatherDim, 0.22f, 1.30f);
+    dayLightB = clampf(dayLightB * weatherDim, 0.22f, 1.30f);
+    glowAmt = clampf(glowAmt + weatherGlowZusatz, 0.0f, 1.0f);
+    clearColor.red = (uint8)horR;
+    clearColor.green = (uint8)horG;
+    clearColor.blue = (uint8)horB;
 }
 
 // ---- CPU renderer over direct GIF DMA (PATH1) -------------------
@@ -13104,13 +12309,23 @@ static int numCpuTris = 0;
 static int droppedCpuTris = 0; // Dreiecke, die der Puffer je Bild fallen liess
 static float viewEye[3], viewFwd[3], viewRight[3], viewUp[3];
 static const float kNearZ = 0.12f;
-static const float kFarZ = 450.0f; // GTA-FAR-RENDER HOOK: Fernsicht 450 m statt 84 m
+// Fernsicht 150 m (Weltkanten bei ~112 m sind voll im Bild): Die alte
+// 84-m-Kappe liess Haeuser waehrend der Fahrt hart auftauchen und
+// verschwinden (Flackern/Fragmentieren an der Sichtgrenze).
+static const float kFarZ = 150.0f;
 static const float kFocal = 415.0f;
-// Atmosphaerischer Nebel: Start bei ~55 % (247 m), Horizontfarbe bei 450 m (95 % Blend).
-// WAVE2-HORIZON HOOK: kFogStart/kFogSpan sind dynamische Variablen
-// oben (Start 247 m / Spanne 203 m); updateDayLighting setzt
-// sie je Bild aus g_atmos.fogStart/fogEnd (140..450 m).
-static const float kFogMax = 0.95f;
+// Atmosphaerischer Nebel: Start 46 m, volle Decke (100 % Horizont)
+// bei 132 m, damit Objekte an der Fernkante unsichtbar auslaufen
+// statt als silhouettenhafte Fragmente wegzuspringen; je Ecke
+// gerechnet (GS interpoliert). Die harte Sichtgrenze liegt mit
+// 142 m erst hinter der Vollnebelzone: was verschwindet, ist schon
+// voll in der Horizontfarbe. Frueher blieb bei 134 m ein
+// 12-%-Restbild stehen und sprang an der 150-m-Grenze weg.
+static const float kFogStart = 46.0f;
+static const float kFogSpan = 86.0f; // 46 m -> 132 m
+static const float kFogMax = 1.0f;
+// Harte Sichtgrenze hinter der Vollnebelzone (siehe oben).
+static const float kCullZ = 142.0f;
 // Horizontfarbe: horR/horG/horB oben (Tag-/Nacht-Zyklus je Bild).
 // GS-Z (XYZ2, 32 Bit): PSMZ16 liest die untersten 16 Bit Z[15:0]
 // des Z-Felds (GIF_SET_XYZ legt Z in Bits 32..47 des Paketworts).
@@ -13128,8 +12343,9 @@ static inline unsigned int gsZFromDepth(float depth) {
     return gsZFromInvZ(1.0f / depth);
 }
 static inline float fogFactor(float depth) {
-    // GTA-GFX-LIGHTING HOOK: Horizontnebel-Stand aus gfxPrepareFrame (je Bild gesetzt)
-    return gfxFogFactor(&g_gfxLight, depth);
+    if (depth <= kFogStart) return 0.0f;
+    float f = (depth - kFogStart) * (kFogMax / kFogSpan);
+    return f > kFogMax ? kFogMax : f;
 }
 // HUD-Text (Steuerpanel + Meldung) erzeugt je Zeichen mehrere
 // Quads; Szene (max. 8192 Dreiecke) plus volles Panel bleiben
@@ -13204,8 +12420,11 @@ static void emitViewTriFlat(const float a[3], const float b[3], const float c[3]
         if (vz <= kFogStart) {
             t->cv[k][0] = ur; t->cv[k][1] = ug; t->cv[k][2] = ub;
         } else {
-            int fr, fg, fb;
-            gfxApplyHorizonFog(&g_gfxLight, r, g, bl, vz, &fr, &fg, &fb); // GTA-GFX-LIGHTING HOOK: sanfter Horizontblend
+            float hz = fogFactor(vz);
+            float omh = 1.0f - hz;
+            int fr = (int)(r * omh + horR * hz);
+            int fg = (int)(g * omh + horG * hz);
+            int fb = (int)(bl * omh + horB * hz);
             t->cv[k][0] = (uint8)(fr < 0 ? 0 : (fr > 255 ? 255 : fr));
             t->cv[k][1] = (uint8)(fg < 0 ? 0 : (fg > 255 ? 255 : fg));
             t->cv[k][2] = (uint8)(fb < 0 ? 0 : (fb > 255 ? 255 : fb));
@@ -13413,20 +12632,21 @@ static void patternCell(int pattern, int i, int j, bool *alt, float *vary) {
     }
 }
 
-// Portal-Okklusion Halle <-> Aussen: Die Halle ist dicht (Tuer
+// Innen-/Aussen-Okklusion Halle <-> Aussen: Die Halle ist dicht (Tuer
 // y=-10, x -2.5..2.5). Wer drinnen steht, sieht draussen nur durch
 // die Tuer (grosszuegiger Sichtkegel, kein Poppen); wer draussen
 // steht, die reine Innen-Einrichtung nicht (Hauptwaende und grosse
-// Flaechen mit halfMax > 3 m bleiben immer gezeichnet).
-static bool portalCulled(float ox, float oy, float oz, float halfMax) {
+// Flaechen mit halfMax > 3 m bleiben immer gezeichnet). Dorf-Laeden
+// stehen am Ort: ihre Waende verdecken den Innenraum per Tiefenpuffer.
+static bool interiorCulled(float ox, float oy, float oz, float halfMax) {
     if (viewEye[1] > -9.2f && fabsf(viewEye[0]) < 14.5f && viewEye[2] < 5.0f) {
         if (oy < -12.5f) {
-            // Tuer liegt bei y=-10, x=-2.5..2.5: nur enger Blickkegel durch
-            // die echte Tuer bleibt sichtbar, nicht die 24 Hesepe-Haeuser
+            // Tuer liegt bei y=-10, x=-2.5..2.5: nur weiter Blickkegel durch
+            // die echte Tuer bleibt sichtbar, nicht die Hesepe-Haeuser
             // hinter der geschlossenen Suedwand!
             if (viewFwd[1] < -0.18f && oy > -52.0f
-                && fabsf(ox) < 4.5f + (-10.0f - oy) * 0.36f)
-                return false;
+                && fabsf(ox) < 5.0f + (-10.0f - oy) * 0.40f)
+                return false; // weiter Kegel: kein Poppen beim Drehen an der Tuerschwelle
             return true;
         }
         return false;
@@ -13448,12 +12668,20 @@ static bool portalCulled(float ox, float oy, float oz, float halfMax) {
 // gezeichnet. Die Faktoren sind die Laengen der (unnormierten)
 // Ebenennormalen aus planeDist, damit kein sichtbares Teil fehlt.
 static bool s_boxBudgetTight = false;
-static float s_frTierScale = 1.0f; // GTA-FAR-RENDER HOOK: Budget-Faktor je Bild
+// Rahmenstabile Qualitaetsstufe (0=voll, 1=reduziert, 2=stark, 3=sehr stark):
+// wird einmal je Bild aus dem VORHERIGEN Bild entschieden (Daunen
+// nach 45 schweren, Hochstufen nach 300 leichten Bildern). Frueher
+// kippte die Stufe mitten im Bild je nach Taktstand - Boxen und
+// Meshes wechselten je nach Ladezustand zwischen Vollmodell und
+// Proxy hin und her (Flackern/Fragmentieren in der Ferne).
+static int s_qualityLevel = 0;
+static int s_qualityOverFrames = 0;
+static int s_qualityUnderFrames = 0;
 
 static bool cpuBoxVisible(const CpuBox *b) {
     if (b->hidden) return false;
+    if (b->secSt == 2) return false; // R12: ferner Abschnitt aus
     float r = b->rad;
-    if (occCullOutdoorObj(b->cen[0], b->cen[1], r)) return false;
     float dx = b->cen[0] - viewEye[0];
     float dy = b->cen[1] - viewEye[1];
     float dz = b->cen[2] - viewEye[2];
@@ -13461,11 +12689,10 @@ static bool cpuBoxVisible(const CpuBox *b) {
     float vz = dx * viewFwd[0] + dy * viewFwd[1] + dz * viewFwd[2];
     if (vz + r < kNearZ) return false;
     float maxD;
-    if (r < 0.75f)      maxD = s_boxBudgetTight ? 38.0f : 72.0f;
-    else if (r < 1.65f) maxD = s_boxBudgetTight ? 72.0f : 135.0f;
-    else if (r < 3.40f) maxD = s_boxBudgetTight ? 150.0f : 260.0f;
-    else                maxD = kFarZ;
-    maxD *= s_frTierScale;
+    if (r < 0.75f)      maxD = (s_qualityLevel >= 2) ? 10.0f : (s_boxBudgetTight ? 14.0f : 20.0f);
+    else if (r < 1.65f) maxD = (s_qualityLevel >= 2) ? 18.0f : (s_boxBudgetTight ? 24.0f : 34.0f);
+    else if (r < 3.40f) maxD = (s_qualityLevel >= 2) ? 30.0f : (s_boxBudgetTight ? 42.0f : 54.0f);
+    else                maxD = kCullZ; // grosse Boxen: erst hinter Vollnebel ausblenden
     if (vz - r > maxD) return false;
     // Einzelner fabsf-Test je Achse statt 4x planeDist()-Switch
     float vx = dx * viewRight[0] + dy * viewRight[1] + dz * viewRight[2];
@@ -13474,7 +12701,7 @@ static bool cpuBoxVisible(const CpuBox *b) {
     if (fabsf(vy) > vz * 0.5398f + r * 1.14f) return false;
     float halfMax = b->hx > b->hy ? (b->hx > b->hz ? b->hx : b->hz)
                                   : (b->hy > b->hz ? b->hy : b->hz);
-    if (portalCulled(b->cen[0], b->cen[1], b->cen[2], halfMax)) return false;
+    if (interiorCulled(b->cen[0], b->cen[1], b->cen[2], halfMax)) return false;
     return true;
 }
 
@@ -13530,7 +12757,7 @@ static void emitCpuBox(const CpuBox *b) {
         }
     }
 
-    // GTA-GFX-LIGHTING HOOK: daySunDir wird je Bild aus der LUT in renderFrame gesetzt.
+    const float *sun = daySunDir;
     static const int faces[6][4] = {
         {4, 5, 7, 6}, {0, 1, 3, 2}, {1, 3, 7, 5},
         {0, 2, 6, 4}, {2, 3, 7, 6}, {0, 4, 5, 1},
@@ -13550,14 +12777,22 @@ static void emitCpuBox(const CpuBox *b) {
         const int *fq = faces[f];
         if (nv[0] * vc[fq[0]][0] + nv[1] * vc[fq[0]][1] + nv[2] * vc[fq[0]][2] >= 0)
             continue;
-        // GTA-GFX-LIGHTING HOOK: 3-Seiten-Sonne/Himmel/Schatten (LUT, Ganzzahl-Tints)
-        int gmr, gmg, gmb;
-        gfxLightFaceMult256(&g_gfxLight, nw[0], nw[1], nw[2], b->glow, &gmr, &gmg, &gmb);
-        { int ov256 = (int)(objVary * 256.0f + 0.5f); gmr = (gmr * ov256) >> 8; gmg = (gmg * ov256) >> 8; gmb = (gmb * ov256) >> 8; }
-        float shade = 1.0f;
-        float lr = (float)gmr / 256.0f, lg = (float)gmg / 256.0f, lb = (float)gmb / 256.0f;
-        int r, g, bl;
-        gfxLightFaceRgb(&g_gfxLight, b->col.red, b->col.green, b->col.blue, nw[0], nw[1], nw[2], b->glow, (int)(objVary * 256.0f + 0.5f), &r, &g, &bl);
+        float nd = nw[0] * sun[0] + nw[1] * sun[1] + nw[2] * sun[2];
+        if (nd < 0) nd = 0;
+        float shade = (dayAmb + daySunI * 0.40f * nd) * objVary;
+        if (nw[2] < -0.7f) shade *= 0.72f;
+        else if (nw[2] > 0.7f) shade *= 1.06f;
+        float lr = dayLightR, lg = dayLightG, lb = dayLightB;
+        if (b->glow && glowAmt > 0.02f) {
+            float gm = glowAmt;
+            lr += (1.22f - lr) * gm;
+            lg += (1.05f - lg) * gm;
+            lb += (0.78f - lb) * gm;
+            shade += (0.95f - shade) * gm;
+        }
+        int r = (int)(b->col.red * shade * lr);
+        int g = (int)(b->col.green * shade * lg);
+        int bl = (int)(b->col.blue * shade * lb);
         if (f == 0 && b->texTop >= 0) {
             float tile = texTileWorld[b->texTop];
             float ru = 2.0f * b->hx / tile, rv = 2.0f * b->hy / tile;
@@ -13712,24 +12947,16 @@ static float s_meshView[512][3];
 static uint8 s_meshClip[512];
 
 static float meshEffMaxDist(const CpuMeshInst *m, float r) {
+    // Sichtweiten an der Fernkante (150 m) bzw. knapp davor, damit
+    // nichts mitten im Dorf hart wegblendet; kleine Props duerfen
+    // frueher auslaufen (sie sind im Nebel kaum zu erkennen).
     int id = m->meshId;
     float cap = m->maxDist;
-    if (id == MESH_HOUSE_A || id == MESH_HOUSE_B) {
-        if (cap > kFarZ) cap = kFarZ;
-        return cap;
-    }
-    if (id == MESH_TREE_OAK || id == MESH_TREE_PINE) {
-        return cap < 240.0f ? cap : 240.0f;
-    }
-    if (id == MESH_CAR_SEDAN || id == MESH_CAR_VAN || id == MESH_CAR_POLICE || id == MESH_CAR_HATCH) {
-        return cap < 160.0f ? cap : 160.0f;
-    }
-    if (id == MESH_CHAR_FULL) {
-        return cap < 130.0f ? cap : 130.0f;
-    }
-    if (id == MESH_STREET_LAMP || id == MESH_STREET_SIGN) {
-        return cap < 120.0f ? cap : 120.0f;
-    }
+    if (id == MESH_HOUSE_A || id == MESH_HOUSE_B) return kCullZ;
+    if (id == MESH_TREE_OAK || id == MESH_TREE_PINE) return 138.0f;
+    if (id == MESH_CAR_SEDAN || id == MESH_CAR_VAN || id == MESH_CAR_POLICE || id == MESH_CAR_HATCH) return 132.0f;
+    if (id == MESH_CHAR_FULL) return 110.0f;
+    if (id == MESH_STREET_LAMP || id == MESH_STREET_SIGN) return 90.0f;
     (void)r;
     return cap < 70.0f ? cap : 70.0f;
 }
@@ -13751,87 +12978,104 @@ static bool cpuMeshVisibleEx(const CpuMeshInst *m, float *outVz, float *outRad) 
     if (fabsf(vx) > vz * 0.7711f + r * 1.27f) return false;
     float vy = dx * viewUp[0] + dy * viewUp[1] + dz * viewUp[2];
     if (fabsf(vy) > vz * 0.5398f + r * 1.14f) return false;
-    if (portalCulled(m->x, m->y, m->z, r)) return false;
-    if (occCullOutdoorMesh(m->x, m->y, r)) return false;
+    if (interiorCulled(m->x, m->y, m->z, r)) return false;
     *outVz = vz;
     *outRad = r;
     return true;
 }
 
-// GTA-LOD-SILHOUETTES HOOK: Senke der Fern-Silhouetten (2/3 Boxen je
-// Objekt) auf eine CpuBox im selben Achsenschema wie frueher.
-static void lodSilBoxSink(float cx, float cy, float cz, float yaw,
-                          float hx, float hy, float hz,
-                          unsigned char r, unsigned char g,
-                          unsigned char b, void *ctx) {
-    (void)ctx;
+static void emitMeshProxyLod(const CpuMeshInst *m) {
+    const Ps2MeshDef *d = &g_ps2Meshes[m->meshId];
+    float cy = cosf(m->yaw), sy = sinf(m->yaw);
     CpuBox bx;
-    float cyv = cosf(yaw), syv = sinf(yaw);
     memset(&bx, 0, sizeof(bx));
     bx.texTop = -1; bx.texSide = -1;
-    bx.ax0[0] = -syv; bx.ax0[1] = cyv; bx.ax0[2] = 0.0f;
-    bx.ax1[0] = cyv;  bx.ax1[1] = syv; bx.ax1[2] = 0.0f;
+    bx.ax0[0] = -sy; bx.ax0[1] = cy; bx.ax0[2] = 0.0f;
+    bx.ax1[0] = cy;  bx.ax1[1] = sy; bx.ax1[2] = 0.0f;
     bx.ax2[0] = 0.0f; bx.ax2[1] = 0.0f; bx.ax2[2] = 1.0f;
-    bx.cen[0] = cx; bx.cen[1] = cy; bx.cen[2] = cz;
+    float tintR = m->tr ? (float)m->tr / 128.0f : 1.0f;
+    float tintG = m->tg ? (float)m->tg / 128.0f : 1.0f;
+    float tintB = m->tb ? (float)m->tb / 128.0f : 1.0f;
+    int id = m->meshId;
+    if (id == MESH_HOUSE_A || id == MESH_HOUSE_B) {
+        float hx = 3.2f * m->sx, hy = 2.6f * m->sy, hz = 1.75f * m->sz;
+        bx.cen[0] = m->x; bx.cen[1] = m->y; bx.cen[2] = m->z + hz;
+        bx.hx = hx; bx.hy = hy; bx.hz = hz;
+        bx.rad = sqrtf(hx*hx + hy*hy + hz*hz);
+        int wr = (int)(206.0f * tintR), wg = (int)(196.0f * tintG), wb = (int)(182.0f * tintB);
+        bx.col = makeColor(wr > 255 ? 255 : wr, wg > 255 ? 255 : wg, wb > 255 ? 255 : wb);
+        bx.colB = bx.col;
+        emitCpuBox(&bx);
+        bx.cen[2] = m->z + 2.0f * hz + 0.75f * m->sz;
+        bx.hx = hx * 1.04f; bx.hy = hy * 1.04f; bx.hz = 0.75f * m->sz;
+        bx.rad = sqrtf(bx.hx*bx.hx + bx.hy*bx.hy + bx.hz*bx.hz);
+        bx.col = (id == MESH_HOUSE_A) ? makeColor(168, 72, 54) : makeColor(82, 88, 98);
+        bx.colB = bx.col;
+        emitCpuBox(&bx);
+        return;
+    }
+    if (id == MESH_TREE_OAK || id == MESH_TREE_PINE) {
+        bx.cen[0] = m->x; bx.cen[1] = m->y; bx.cen[2] = m->z + 1.1f * m->sz;
+        bx.hx = 0.24f * m->sx; bx.hy = 0.24f * m->sy; bx.hz = 1.1f * m->sz;
+        bx.rad = 1.2f * m->sz;
+        bx.col = makeColor(102, 74, 48); bx.colB = bx.col;
+        emitCpuBox(&bx);
+        bx.cen[2] = m->z + 3.2f * m->sz;
+        bx.hx = 1.35f * m->sx; bx.hy = 1.35f * m->sy; bx.hz = 1.55f * m->sz;
+        bx.rad = 2.4f * m->sz;
+        bx.col = (id == MESH_TREE_OAK) ? makeColor(58, 118, 52) : makeColor(42, 92, 54);
+        bx.colB = bx.col;
+        emitCpuBox(&bx);
+        return;
+    }
+    float hz = d->halfZ * m->sz;
+    if (hz < 0.45f) hz = 0.45f;
+    float hx = (id == MESH_CHAR_FULL) ? 0.30f * m->sx : 0.95f * m->sx;
+    float hy = (id == MESH_CHAR_FULL) ? 0.25f * m->sy : 2.05f * m->sy;
+    bx.cen[0] = m->x; bx.cen[1] = m->y; bx.cen[2] = m->z + hz;
     bx.hx = hx; bx.hy = hy; bx.hz = hz;
-    bx.rad = sqrtf(hx * hx + hy * hy + hz * hz);
-    bx.col = makeColor((int)r, (int)g, (int)b);
+    bx.rad = sqrtf(hx*hx + hy*hy + hz*hz);
+    int cr = (int)(140.0f * tintR), cg = (int)(148.0f * tintG), cb = (int)(164.0f * tintB);
+    bx.col = makeColor(cr > 255 ? 255 : cr, cg > 255 ? 255 : cg, cb > 255 ? 255 : cb);
     bx.colB = bx.col;
     emitCpuBox(&bx);
 }
 
-static void emitMeshProxyLod(const CpuMeshInst *m, float dist) {
-    int n = lodSilhouetteEmit(m->meshId, m->x, m->y, m->z, m->yaw,
-                              m->sx, m->sy, m->sz,
-                              lodTintFactor(m->tr), lodTintFactor(m->tg),
-                              lodTintFactor(m->tb), dist,
-                              horR, horG, horB, lodSilBoxSink, 0);
-    if (n > 0) return;
-    // Rueckfall fuer Mesh-Ids ohne Silhouette oder jenseits der
-    // Modul-Reichweite (Host-Sicht groesser): eine generische Box.
-    const Ps2MeshDef *d = &g_ps2Meshes[m->meshId];
-    float hz = d->halfZ * m->sz;
-    if (hz < 0.45f) hz = 0.45f;
-    int cr = (int)(140.0f * lodTintFactor(m->tr));
-    int cg = (int)(148.0f * lodTintFactor(m->tg));
-    int cb = (int)(164.0f * lodTintFactor(m->tb));
-    lodSilBoxSink(m->x, m->y, m->z + hz, m->yaw,
-                  0.65f * m->sx, 0.65f * m->sy, hz,
-                  (unsigned char)(cr > 255 ? 255 : cr),
-                  (unsigned char)(cg > 255 ? 255 : cg),
-                  (unsigned char)(cb > 255 ? 255 : cb), 0);
-}
-
-static unsigned int s_frameStartTicks = 0;
 static int s_heavyMeshesDrawn = 0;
 
 static void emitCpuMeshFast(const CpuMeshInst *m, float vz) {
     int id = m->meshId;
-    // Echtzeit-EE-Taktbudget (294.912 MHz): gesamt Geometrie (Box+Mesh)
-    // bleibt sicher unter ~10.8 ms -> gesamt Frame < 16 ms (50 FPS gelockt)!
-    unsigned int elapsedTicks = cpu_ticks() - s_frameStartTicks;
-    if (elapsedTicks > 1780000u && (vz > 20.0f || elapsedTicks > 1980000u)) { // ~14.0-15.3 ms Not-Budget
-        if (vz < 140.0f && (id == MESH_HOUSE_A || id == MESH_HOUSE_B || id == MESH_CHAR_FULL
-            || id == MESH_TREE_OAK || id == MESH_TREE_PINE
-            || id == MESH_CAR_SEDAN || id == MESH_CAR_VAN || id == MESH_CAR_POLICE || id == MESH_CAR_HATCH)) {
-            emitMeshProxyLod(m, vz);
+    // R12: LOD-Abschnitt zeichnet Hauptklassen nur als Proxy (kleine
+    // Props behalten ihre Distanzgrenze unten, sie sind nie Proxy).
+    if (m->secSt == 1 && (id == MESH_HOUSE_A || id == MESH_HOUSE_B
+        || id == MESH_TREE_OAK || id == MESH_TREE_PINE
+        || id == MESH_CAR_SEDAN || id == MESH_CAR_VAN
+        || id == MESH_CAR_POLICE || id == MESH_CAR_HATCH
+        || id == MESH_CHAR_FULL)) { emitMeshProxyLod(m); return; }
+    // Stabile Distanz-LOD mit Hysterese (+/- 4 m je Instanz), dazu die
+    // rahmenstabile Qualitaetsstufe (oben): Feste Distanz-Schwellen je
+    // Klasse, bei Stufe 1/2 um 25/45 % gekuerzt. Frueher entschied ein
+    // Echtzeit-Taktvergleich mitten im Bild (11,8 ms) je Mesh neu:
+    // dasselbe Haus war ein Bild Vollmodell, das naechste Proxy -
+    // das Flackern und Fragmentieren in der Ferne.
+    {
+        float fullDist = -1.0f;
+        if (id == MESH_HOUSE_A || id == MESH_HOUSE_B) fullDist = 34.0f;
+        else if (id == MESH_TREE_OAK || id == MESH_TREE_PINE) fullDist = 38.0f;
+        else if (id == MESH_CAR_SEDAN || id == MESH_CAR_VAN || id == MESH_CAR_POLICE || id == MESH_CAR_HATCH) fullDist = 42.0f;
+        else if (id == MESH_CHAR_FULL) fullDist = 24.0f;
+        if (fullDist > 0.0f) {
+            if (s_qualityLevel == 1) fullDist *= 0.70f;
+            else if (s_qualityLevel == 2) fullDist *= 0.45f;
+            else if (s_qualityLevel >= 3) fullDist *= 0.30f;
+            float limit = fullDist + (m->lodProxy ? 4.0f : 0.0f);
+            if (vz > limit) { m->lodProxy = 1; emitMeshProxyLod(m); return; }
+            m->lodProxy = 0;
+        } else if (vz > (s_qualityLevel >= 3 ? 8.0f
+                          : (s_qualityLevel == 2 ? 10.0f
+                          : (s_qualityLevel == 1 ? 14.0f : 18.0f)))) {
+            return; // kleine Props: feste Grenze je Stufe statt Budget-Wippe
         }
-        return;
-    }
-    // Volle 3D-Modelle im gesamten Sichtbereich 0-48/68 m; erst darueber 2-teilige Silhouetten.
-    bool budgetTight = (elapsedTicks > 1420000u) || (numCpuTris > 3400) || (s_heavyMeshesDrawn >= 10);
-    bool budgetCrit  = (elapsedTicks > 1640000u) || (numCpuTris > 4600) || (s_heavyMeshesDrawn >= 14);
-    if (id == MESH_HOUSE_A || id == MESH_HOUSE_B) {
-        if (vz > (budgetCrit ? 34.0f : (budgetTight ? 52.0f : 72.0f))) { emitMeshProxyLod(m, vz); return; }
-    } else if (id == MESH_TREE_OAK || id == MESH_TREE_PINE) {
-        if (vz > (budgetCrit ? 28.0f : (budgetTight ? 44.0f : 60.0f))) { emitMeshProxyLod(m, vz); return; }
-    } else if (id == MESH_CAR_SEDAN || id == MESH_CAR_VAN || id == MESH_CAR_POLICE || id == MESH_CAR_HATCH) {
-        if (vz > (budgetCrit ? 32.0f : (budgetTight ? 48.0f : 66.0f))) { emitMeshProxyLod(m, vz); return; }
-    } else if (id == MESH_CHAR_FULL) {
-        if (vz > (budgetCrit ? 22.0f : (budgetTight ? 32.0f : 44.0f))) { emitMeshProxyLod(m, vz); return; }
-    } else {
-        if (budgetCrit && vz > 22.0f) return;
-        if (budgetTight && vz > 32.0f) return;
     }
     if (g_ps2Meshes[id].tCount >= 400) s_heavyMeshesDrawn++;
 
@@ -13967,7 +13211,7 @@ static void emitCpuMeshFast(const CpuMeshInst *m, float vz) {
 static void emitSignQuads() {
     for (int i = 0; i < numSignQuads; i++) {
         const SignQuad *sq = &signQuads[i];
-        if (portalCulled(sq->x, sq->y, sq->z, 0.5f)) continue;
+        if (interiorCulled(sq->x, sq->y, sq->z, 0.5f)) continue;
         float ca = cosf(sq->yaw), sa = sinf(sq->yaw);
         float rx = -sa, ry = ca;
         float hw = sq->w * 0.5f, hh = sq->h * 0.5f;
@@ -14589,1781 +13833,6 @@ static float drawUiTextFit(qword_t **pq, float x, float y, const char *text,
     return drawUiText(pq, x, y, text, r, g, b, sc);
 }
 
-
-// ---- GTA-LIVING-WORLD HOOK: Adapter (Bus, RB18, Dorf-Runde, Banner, Voegel) ----
-static LwState g_livingWorld;
-static int livingWorldEnabled = 0;
-static int lwBusCpu[7];
-static int lwTrainCpu[3][3];
-static int lwTrainLightCpu[2];
-static int lwVehMeshIdx[2];
-static int lwPaxMeshIdx[2];
-static void livingWorldEvent(void *user, int kind, float a, float b) {
-    (void)user;
-    if (kind == LW_EV_ZONE) printf("living world zone=%d\n", (int)a);
-    else if (kind == LW_EV_BUS_STOP) printf("living world bus stop x=%.1f y=%.1f\n", a, b);
-    else if (kind == LW_EV_TRAIN_HORN) printf("living world train horn RB18 x=%.1f\n", a);
-    fflush(stdout);
-}
-static void lwHudQuad(void *user, float x, float y, float w, float h, int r, int g, int b, int a) {
-    emitScreenQuadA((qword_t **)user, x, y, w, h, r, g, b, a);
-}
-static float lwHudText(void *user, float rightX, float y, const char *text, int r, int g, int b, float scale) {
-    qword_t **pq = (qword_t **)user;
-    float w = uiTextWidth(text, scale);
-    if (w > 288.0f && w > 0.0f) { scale = scale * 288.0f / w; w = uiTextWidth(text, scale); }
-    if (w > 288.0f) w = 288.0f;
-    drawUiText(pq, rightX - w, y, text, r, g, b, scale);
-    return w;
-}
-static void lwBirdTri(void *user, float x1, float y1, float x2, float y2, float x3, float y3, int r, int g, int b) {
-    emitPacketTri((qword_t **)user, x1, y1, x2, y2, x3, y3, r, g, b);
-}
-static int livingWorldAddBox(int r, int g, int b) {
-    float cen[3] = {0.0f, 0.0f, 0.0f};
-    float ax0[3] = {1.0f, 0.0f, 0.0f};
-    float ax1[3] = {0.0f, 1.0f, 0.0f};
-    float ax2[3] = {0.0f, 0.0f, 1.0f};
-    return appendCpuBox(cen, ax0, ax1, ax2, 1.0f, 1.0f, 1.0f, 0.0f, makeColor(r, g, b));
-}
-static void livingWorldPoseBus() {
-    LwBus *b = &g_livingWorld.bus;
-    float fx = cosf(b->yaw), fy = sinf(b->yaw);
-    float rx = fy, ry = -fx;
-    float lx = -fy, ly = fx;
-    int blink = ((int)(g_livingWorld.elapsed * 1.6f) % 2) == 0;
-    int hazVis = (b->hazard && blink) ? 1 : 0;
-    poseWeaponBox(lwBusCpu[0], b->x, b->y, 1.55f, b->yaw, 5.2f, 1.25f, 1.25f, true);
-    poseWeaponBox(lwBusCpu[1], b->x, b->y, 2.18f, b->yaw, 5.0f, 1.27f, 0.42f, true);
-    poseWeaponBox(lwBusCpu[2], b->x, b->y, 2.78f, b->yaw, 4.6f, 1.10f, 0.20f, true);
-    poseWeaponBox(lwBusCpu[3], b->x + fx * 5.28f, b->y + fy * 5.28f, 2.62f, b->yaw, 0.07f, 0.90f, 0.26f, true);
-    poseWeaponBox(lwBusCpu[4], b->x + fx * 3.4f + rx * 1.28f, b->y + fy * 3.4f + ry * 1.28f, 1.30f, b->yaw, 0.62f, 0.06f, 1.00f, b->doorOpen);
-    poseWeaponBox(lwBusCpu[5], b->x + fx * 5.28f + lx * 0.98f, b->y + fy * 5.28f + ly * 0.98f, 1.05f, b->yaw, 0.07f, 0.28f, 0.18f, hazVis);
-    poseWeaponBox(lwBusCpu[6], b->x + fx * 5.28f + rx * 0.98f, b->y + fy * 5.28f + ry * 0.98f, 1.05f, b->yaw, 0.07f, 0.28f, 0.18f, hazVis);
-}
-static void livingWorldPoseTrain() {
-    LwTrain *t = &g_livingWorld.train;
-    float fx = cosf(t->yaw), fy = sinf(t->yaw);
-    float lx = -fy, ly = fx;
-    float c0x = 0.0f, c0y = 0.0f;
-    int car;
-    for (car = 0; car < 3; car++) {
-        float cx = 0.0f, cy = 0.0f;
-        lwTrainCarPos(&g_livingWorld, car, &cx, &cy);
-        if (car == 0) { c0x = cx; c0y = cy; }
-        poseWeaponBox(lwTrainCpu[car][0], cx, cy, 1.85f, t->yaw, 5.1f, 1.35f, 1.35f, t->visible);
-        poseWeaponBox(lwTrainCpu[car][1], cx, cy, 2.55f, t->yaw, 4.9f, 1.37f, 0.45f, t->visible);
-        poseWeaponBox(lwTrainCpu[car][2], cx, cy, 3.30f, t->yaw, 4.6f, 1.15f, 0.18f, t->visible);
-    }
-    poseWeaponBox(lwTrainLightCpu[0], c0x + fx * 5.15f + lx * 0.85f, c0y + fy * 5.15f + ly * 0.85f, 1.50f, t->yaw, 0.08f, 0.30f, 0.22f, t->visible);
-    poseWeaponBox(lwTrainLightCpu[1], c0x + fx * 5.15f - lx * 0.85f, c0y + fy * 5.15f - ly * 0.85f, 1.50f, t->yaw, 0.08f, 0.30f, 0.22f, t->visible);
-}
-static void livingWorldPushOut(float cx, float cy, float yaw, float halfLen, float halfWid) {
-    float fx = cosf(yaw), fy = sinf(yaw);
-    float dx = playerX - cx, dy = playerY - cy;
-    float fwd = dx * fx + dy * fy;
-    float lat = -dx * fy + dy * fx;
-    if (fwd > -halfLen && fwd < halfLen && lat > -halfWid && lat < halfWid) {
-        float sgn = lat >= 0.0f ? 1.0f : -1.0f;
-        float dLat = sgn * (halfWid + 0.05f) - lat;
-        playerX += -fy * dLat;
-        playerY += fx * dLat;
-    }
-}
-static void livingWorldBootHook() {
-    int i, car;
-    float px = 0.0f, py = 0.0f;
-    lwInitDefaultWorld(&g_livingWorld);
-    lwSetEventSink(&g_livingWorld, livingWorldEvent, NULL);
-    lwVehMeshIdx[0] = -1; lwVehMeshIdx[1] = -1;
-    lwPaxMeshIdx[0] = -1; lwPaxMeshIdx[1] = -1;
-    lwBusCpu[0] = livingWorldAddBox(214, 220, 204);
-    lwBusCpu[1] = livingWorldAddBox(36, 52, 66);
-    lwBusCpu[2] = livingWorldAddBox(150, 156, 150);
-    lwBusCpu[3] = livingWorldAddBox(255, 190, 80);
-    lwBusCpu[4] = livingWorldAddBox(255, 214, 140);
-    lwBusCpu[5] = livingWorldAddBox(255, 170, 40);
-    lwBusCpu[6] = livingWorldAddBox(255, 170, 40);
-    for (car = 0; car < 3; car++) {
-        lwTrainCpu[car][0] = livingWorldAddBox(186, 32, 38);
-        lwTrainCpu[car][1] = livingWorldAddBox(230, 232, 236);
-        lwTrainCpu[car][2] = livingWorldAddBox(96, 100, 106);
-    }
-    lwTrainLightCpu[0] = livingWorldAddBox(255, 220, 150);
-    lwTrainLightCpu[1] = livingWorldAddBox(255, 220, 150);
-    g_livingWorld.vehicles[0].meshId = MESH_CAR_SEDAN;
-    g_livingWorld.vehicles[1].meshId = MESH_CAR_HATCH;
-    for (i = 0; i < 2; i++) {
-        LwVehicle *v = &g_livingWorld.vehicles[i];
-        lwVehMeshIdx[i] = addMeshInst(v->meshId, v->x, v->y, 0.0f, v->yaw, 0.88f, 0.88f, 0.88f,
-                                      i == 0 ? 150 : 140, 150, i == 0 ? 150 : 170, 110.0f);
-    }
-    for (i = 0; i < 2; i++) {
-        float wx = 0.0f, wy = 0.0f;
-        if (lwBusPassengerPos(&g_livingWorld, i, &wx, &wy)) { px = wx; py = wy; }
-        lwPaxMeshIdx[i] = addMeshInst(MESH_CHAR_FULL, px, py, 0.0f, g_livingWorld.bus.yaw,
-                                      0.62f, 1.0f, 0.97f,
-                                      i == 0 ? 152 : 118, i == 0 ? 110 : 139, i == 0 ? 133 : 106, 120.0f);
-    }
-    livingWorldEnabled = 1;
-    livingWorldPoseBus();
-    livingWorldPoseTrain();
-    printf("living world ready zones=%d nodes=%d vehicles=2 bus=HESEPE-LAB train=RB18 birds=6 selftest=%d\n",
-           g_livingWorld.numZones, g_livingWorld.numNodes, lwRunSelfTest());
-    fflush(stdout);
-}
-static void livingWorldFrameHook(float dt) {
-    LwInput in;
-    int i, nExtra = 0;
-    if (!livingWorldEnabled) return;
-    memset(&in, 0, sizeof(in));
-    in.dt = dt; in.playerX = playerX; in.playerY = playerY;
-    in.bulliX = bulliX; in.bulliY = bulliY; in.bulliActive = 1;
-    in.portalInterior = portalInterior; in.hour = dayClock; in.weather = weatherState;
-    in.indoors = (playerInHall() || portalInterior >= 0) ? 1 : 0;
-    in.extraHalfLen = 1.9f;
-    for (i = 0; i < 3 && nExtra < LW_MAX_EXTRAS; i++) {
-        if (!g_cityLife.cars[i].hidden) {
-            in.extraX[nExtra] = g_cityLife.cars[i].x;
-            in.extraY[nExtra] = g_cityLife.cars[i].y;
-            nExtra++;
-        }
-    }
-    in.numExtra = nExtra;
-    lwTick(&g_livingWorld, &in);
-    livingWorldPoseBus();
-    livingWorldPoseTrain();
-    for (i = 0; i < 2; i++) {
-        LwVehicle *v = &g_livingWorld.vehicles[i];
-        int mi = lwVehMeshIdx[i];
-        if (mi >= 0 && mi < numCpuMeshes) {
-            CpuMeshInst *mm = &cpuMeshes[mi];
-            mm->x = v->x; mm->y = v->y; mm->z = 0.0f; mm->yaw = v->yaw;
-            mm->hidden = (uint8)(v->active ? 0 : 1);
-        }
-    }
-    for (i = 0; i < 2; i++) {
-        float px = 0.0f, py = 0.0f;
-        int vis = lwBusPassengerPos(&g_livingWorld, i, &px, &py);
-        int mi = lwPaxMeshIdx[i];
-        if (mi >= 0 && mi < numCpuMeshes) {
-            CpuMeshInst *mm = &cpuMeshes[mi];
-            mm->hidden = (uint8)(vis ? 0 : 1);
-            if (vis) {
-                mm->x = px; mm->y = py;
-                mm->yaw = atan2f(g_livingWorld.bus.y - py, g_livingWorld.bus.x - px);
-            }
-        }
-    }
-    if (g_livingWorld.train.hornPulse) sfxPlay(8);
-    if (!in.indoors) {
-        livingWorldPushOut(g_livingWorld.bus.x, g_livingWorld.bus.y, g_livingWorld.bus.yaw, 5.5f, 1.5f);
-        if (g_livingWorld.train.visible)
-            livingWorldPushOut(g_livingWorld.train.x, g_livingWorld.train.y, g_livingWorld.train.yaw, 16.2f, 1.55f);
-    }
-}
-static void livingWorldHudHook(qword_t **q) {
-    if (!livingWorldEnabled) return;
-    if (gameState == GS_PLAY && !pauseOpen)
-        lwDrawBanner(&g_livingWorld, lwHudQuad, lwHudText, q);
-}
-static void livingWorldBirdsHook(qword_t **pq) {
-    if (!livingWorldEnabled) return;
-    lwDrawBirds(&g_livingWorld, lwBirdTri, pq, viewEye, viewFwd, viewRight, viewUp);
-}
-// === HESEPE-ALIVE ADAPTER BEGIN (apply_hesepe_alive.py, idempotent) ===
-// 1:1-Hesepe-Lebendigkeit an die Engine: Routen-Pool (14 CpuMeshInst-
-// Slots, 260-m-Cull ueber aliveRefreshSlots), Zonen-Banner ueber
-// lwDrawBanner mit 1:1-Tabelle aus l1rZoneAt, Bahnuebergang-Blinken
-// und Glocke aus l1rCrossingActive (crossingLamp/crossingBellPulse;
-// die Lampenphase steht fuer die Warnlampen-Boxen der Roadside-/
-// Ambience-Module, sobald sie im Baum sind), Gross-POIs und die
-// 6 Bus-Haltestellen der 1:1-Karte. Tastendrucke reicht der
-// Eingabe-Hook als Pending-Flag in den naechsten Frame-Hook
-// (hoechstens 1 Frame Latenz, kein Doppel-Tick): Kreuz/Quadrat
-// bleiben "genau eine Aktion je Druck".
-static AliveState g_alive;
-static int aliveEnabled = 0;
-static int aliveSlotCpu[ALIVE_SLOT_COUNT];
-static int aliveVorrat = 0;
-static float aliveSimTime = 0.0f;
-static int alivePendingInteract = 0;
-static int alivePendingBus = 0;
-
-static void alivePoiNotify(const char *msg) {
-    if (msg != NULL) showMsg(msg, "", "", "", 255, 214, 140, 2.5f, false);
-}
-static void alivePoiSfx(int id) {
-    if (id == POI_SFX_ERR) audioTone(2);
-    else sfxPlay(SFX_CLICK);
-}
-
-// 1:1-Zonen fuer lwDrawBanner: Rechtecke exakt wie l1rZoneAt() in
-// dieser Reihenfolge (eng vor weit), Namen = aliveZoneBannerName().
-static const LwZoneDef kAliveLwZones[12] = {
-    {ALIVE_LW_ZONE_BAHNHOF, "BAHNHOF & FELDER",
-     1040.0f, 1130.0f, -500.0f, -380.0f, 0, 0, 0, 0, 0},
-    {ALIVE_LW_ZONE_GEWERBE, "GEWERBE B68",
-     930.0f, 1350.0f, 0.0f, 450.0f, 0, 0, 0, 0, 0},
-    {ALIVE_LW_ZONE_ORTSKERN, "ORTSKERN HESEPE",
-     820.0f, 1180.0f, -620.0f, 70.0f, 0, 0, 0, 0, 0},
-    {ALIVE_LW_ZONE_BAHNHOF, "BAHNHOF & FELDER",
-     1020.0f, 1350.0f, -1150.0f, -60.0f, 0, 0, 0, 0, 0},
-    {ALIVE_LW_ZONE_ANSCHLUSS, "B68 / B218 ANSCHLUSS",
-     600.0f, 900.0f, -720.0f, -420.0f, 0, 0, 0, 0, 0},
-    {ALIVE_LW_ZONE_LAB, "LAB IM REHHAGEN",
-     -250.0f, 300.0f, -200.0f, 340.0f, 0, 0, 0, 0, 0},
-    {ALIVE_LW_ZONE_REHHAGEN, "WOHNGEBIET WEST",
-     -250.0f, 880.0f, -320.0f, 340.0f, 0, 0, 0, 0, 0},
-    {6, "SPARKASSE HESEPE", 0, 0, 0, 0, 0, 0, 0, 0, 0},
-    {7, "BAUMARKT", 0, 0, 0, 0, 0, 0, 0, 0, 0},
-    {8, "NAHVERSORGER", 0, 0, 0, 0, 0, 0, 0, 0, 0},
-    {9, "TANKSTELLE", 0, 0, 0, 0, 0, 0, 0, 0, 0},
-    {10, "PRIVATHAUS", 0, 0, 0, 0, 0, 0, 0, 0, 0}
-};
-
-static void aliveBootHook() {
-    int i;
-    int meshBase = numCpuMeshes;
-    aliveInit(&g_alive);
-    for (i = 0; i < ALIVE_SLOT_COUNT; i++) aliveSlotCpu[i] = -1;
-    if (meshBase < 0 || meshBase + ALIVE_SLOT_COUNT > 512) {
-        aliveEnabled = 0;
-        printf("hesepe alive AUS: cpuMeshes basis=%d +14 > 512\n", meshBase);
-        fflush(stdout);
-        return;
-    }
-    for (i = 0; i < ALIVE_MAX_VEHICLE_SLOTS; i++) {
-        aliveSlotCpu[i] = addMeshInst(
-            i % 2 ? MESH_CAR_HATCH : MESH_CAR_SEDAN,
-            0.0f, 0.0f, 0.0f, 0.0f, 0.88f, 0.88f, 0.88f,
-            140 + (i % 3) * 15, 150, 150, 280.0f);
-    }
-    aliveSlotCpu[ALIVE_BUS_SLOT] = addMeshInst(
-        MESH_CAR_HATCH, 0.0f, 0.0f, 0.0f, 0.0f, 1.5f, 1.5f, 1.5f,
-        214, 190, 80, 280.0f);
-    for (i = 0; i < ALIVE_TRAIN_CAR_COUNT; i++) {
-        aliveSlotCpu[ALIVE_TRAIN_FIRST_SLOT + i] = addMeshInst(
-            MESH_CAR_SEDAN, 0.0f, 0.0f, 0.0f, 0.0f, 1.35f, 1.35f, 1.35f,
-            186, 32, 38, 280.0f);
-    }
-    lwSetZoneTable(&g_livingWorld, kAliveLwZones, 12,
-                   ALIVE_LW_ZONE_BAHNHOF);
-    aliveEnabled = 1;
-    printf("hesepe alive ready slots=%d basis=%d ende=%d busStops=%d pois=%d selftest=%d\n",
-           ALIVE_SLOT_COUNT, meshBase, numCpuMeshes, POI_BUS_STOP_COUNT,
-           POI_COUNT, 1); // Blitzstart WT-86: Boot ohne aliveRunSelfTest (gespart wie Live-Wave-2-Fix)
-    fflush(stdout);
-    aliveResetCooldowns(&g_alive);  // Boot-Selbsttest startet frisch
-}
-
-static void aliveFrameHook(float dt) {
-    AliveInput in;
-    HesepePoiHost host;
-    int i, flags;
-    if (!aliveEnabled) return;
-    aliveSimTime += dt;
-    aliveInputInit(&in);
-    in.dt = dt;
-    in.playerX = playerX;
-    in.playerY = playerY;
-    in.bulliX = bulliX;
-    in.bulliY = bulliY;
-    in.bulliActive = drivingBulli ? 1 : 0;
-    in.inBulli = drivingBulli ? 1 : 0;
-    in.portalInterior = portalInterior;
-    in.camX = playerX;
-    in.camY = playerY;
-    in.wantedStars = pwWanted.stars;
-    in.interactPressed = alivePendingInteract;
-    in.busPressed = alivePendingBus;
-    alivePendingInteract = 0;
-    alivePendingBus = 0;
-    memset(&host, 0, sizeof(host));
-    host.geld = geld;
-    host.ruf = ruf;
-    host.bulliFuel = bulliTank;
-    host.bulliFuelMax = bulliTankMax();
-    host.inBulli = drivingBulli ? 1 : 0;
-    host.simTime = aliveSimTime;
-    host.day = (weekNumber - 1) * 7 + 1;  // Engine-Uhr: Woche = 7 Tage
-    host.vorrat = aliveVorrat;
-    host.notify = alivePoiNotify;
-    host.sfx = alivePoiSfx;
-    flags = aliveTickAndInteract(&g_alive, &in, &host);
-    geld = host.geld;
-    ruf = host.ruf;
-    bulliTank = host.bulliFuel;
-    aliveVorrat = host.vorrat;
-    for (i = 0; i < ALIVE_SLOT_COUNT; i++) {
-        int mi = aliveSlotCpu[i];
-        if (mi < 0 || mi >= numCpuMeshes) continue;
-        cpuMeshes[mi].x = g_alive.slots[i].x;
-        cpuMeshes[mi].y = g_alive.slots[i].y;
-        cpuMeshes[mi].z = g_alive.slots[i].z;
-        cpuMeshes[mi].yaw = g_alive.slots[i].yaw;
-        cpuMeshes[mi].hidden = (uint8)(g_alive.slots[i].hidden ? 1 : 0);
-    }
-    if (flags & ALIVE_EV_ZONE_CHANGED)
-        printf("hesepe alive zone=%d lw=%d %s\n", g_alive.zone,
-               g_alive.lwZone, aliveZoneBannerName(g_alive.zone));
-    if (flags & ALIVE_EV_HORN) sfxPlay(8);
-    if (g_alive.crossingBellPulse) sfxPlay(6);  // Glocke je Lampenwechsel
-    gtaRoadsideCrossSetExternal(g_alive.crossingActive,
-        g_alive.crossingLamp > 0 ? g_alive.crossingLamp - 1 : 0); // WAVE2-HOOK: RB18-Lampe A/B aus l1rCrossingActive
-    if ((flags & ALIVE_EV_BUS_OK) && g_alive.busTravelTarget >= 0 &&
-        g_alive.busTravelTarget < POI_BUS_STOP_COUNT) {
-        const HesepeBusStop *dst =
-            &kHesepe1to1BusStops[g_alive.busTravelTarget];
-        playerX = dst->x;
-        playerY = dst->y;
-        playerYaw = wrapYaw(dst->faceYaw);
-        showMsg("BUS ANGEKOMMEN", dst->name, "", "",
-                120, 255, 140, 2.5f, false);
-        sfxPlay(7);
-    }
-    if (flags & (ALIVE_EV_ZONE_CHANGED | ALIVE_EV_HORN |
-                 ALIVE_EV_BUS_OK)) {
-        fflush(stdout);
-    }
-}
-
-static void aliveInteractHook(float dt, unsigned int pressed,
-                              bool *crossUsed, bool *squareUsed) {
-    (void)dt;
-    if (!aliveEnabled) return;
-    if (gameState != GS_PLAY || pauseOpen || msgModal) return;
-    if ((pressed & (uint32)sk::PADCROSS) != 0 && !*crossUsed &&
-        g_alive.promptLen > 0) {
-        alivePendingInteract = 1;
-        *crossUsed = true;
-    } else if ((pressed & (uint32)sk::PADSQUARE) != 0 && !*squareUsed &&
-               g_alive.nearBusStop >= 0) {
-        alivePendingBus = 1;
-        *squareUsed = true;
-    }
-}
-
-static void aliveHudHook(qword_t **q) {
-    const char *txt = NULL;
-    float w;
-    if (!aliveEnabled) return;
-    if (gameState != GS_PLAY || pauseOpen || msgModal || msgSticky) return;
-    if (g_alive.promptLen > 0) txt = g_alive.prompt;
-    else if (g_alive.nearBusStop >= 0) txt = "BUS: QUADRAT = FAHREN";
-    if (txt == NULL) return;
-    w = uiTextWidth(txt, 0.8f);
-    if (w <= 0.0f) return;
-    if (w > 288.0f) w = 288.0f;
-    emitGlassPanel(q, 320.0f - w * 0.5f - 8.0f, 408.0f, w + 16.0f, 20.0f,
-                   255, 214, 140);
-    drawUiText(q, 320.0f - w * 0.5f, 412.0f, txt, 255, 220, 150, 0.8f);
-}
-static int aliveCrossingActiveNow() {
-    // WAVE2-HOOK: 1 = RB18 naht (l1rCrossingActive), speist zaTick.
-    return aliveEnabled ? aliveCrossingActive(&g_alive) : 0;
-}
-// === HESEPE-ALIVE ADAPTER END ===
-// ---- WAVE4-VL HOOK: Hesepe Visual Life (Windraeder/B68-Portal) ----
-// Host: addBox -> appendCpuBox (Handle = CpuBox-Index), updateRotBox
-// setzt Mittelpunkt/Achsen/Farbe aus R = Rz(yaw)*Ry(pitch)*Rx(roll)
-// neu (Halbmasse bleiben vom addBox). 0 wallCols: Turmfuesse und
-// Portalpfeiler stehen abseits aller Fahrbahnen.
-// Boot-Reihenfolge: vlBootHook laeuft beim Weltbau NACH aliveBootHook
-// und damit nach dem Spieler-Block (playerCpuStart/playerCpuCount
-// stehen bereits, s. poseFigure-Aufbau oben). Alle 22 Visual-Life-
-// Boxen liegen so im dynamischen Bereich (Index >= playerCpuStart +
-// playerCpuCount) und werden vom Renderer jeden Frame frisch
-// gezeichnet - die 6 rotierenden Rotorblatt-Boxen bleiben mit ihrem
-// aktuellen Mittelpunkt sichtbar, statt in der statischen Grid-Liste
-// (s_frStaticBoxEnd = playerCpuStart) zu veralten. Zusaetzlich zeichnet
-// renderFrame die Animationsboxen explizit, falls ein Index kuenftig
-// unter playerCpuStart faellt. Pool-Wache: ohne VL_MAX_BOXES freie
-// Plaetze in cpuBoxes[3800] bleibt Visual Life aus (kein Ueberlauf).
-static void vlAxesFromRPY(float yaw, float pitch, float roll,
-                          float *ax0, float *ax1, float *ax2) {
-    float cy = cosf(yaw), sy = sinf(yaw);
-    float cp = cosf(pitch), sp = sinf(pitch);
-    float cr = cosf(roll), sr = sinf(roll);
-    ax0[0] = cy * cp;              ax0[1] = sy * cp;              ax0[2] = -sp;
-    ax1[0] = cy * sp * sr - sy * cr; ax1[1] = sy * sp * sr + cy * cr; ax1[2] = cp * sr;
-    ax2[0] = cy * sp * cr + sy * sr; ax2[1] = sy * sp * cr - cy * sr; ax2[2] = cp * cr;
-}
-struct HesepeVlAdapter : public HesepeVlHost {
-    virtual int addBox(float cx, float cy, float cz,
-                       float yaw, float pitch, float roll,
-                       float hx, float hy, float hz,
-                       int texId, int r, int g, int b, int glow) {
-        float ax0[3], ax1[3], ax2[3];
-        float cen[3];
-        int ci;
-        vlAxesFromRPY(yaw, pitch, roll, ax0, ax1, ax2);
-        cen[0] = cx; cen[1] = cy; cen[2] = cz;
-        ci = appendCpuBox(cen, ax0, ax1, ax2, hx, hy, hz, 0.0f,
-                          makeColor(r, g, b));
-        if (ci < 0) return -1;
-        cpuBoxes[ci].texTop = texId;
-        cpuBoxes[ci].texSide = texId;
-        if (glow) cpuBoxes[ci].glow = 1;
-        return ci;
-    }
-    virtual void updateRotBox(int handle,
-                              float cx, float cy, float cz,
-                              float yaw, float pitch, float roll,
-                              int r, int g, int b, int glow) {
-        float ax0[3], ax1[3], ax2[3];
-        CpuBox *box;
-        if (handle < 0 || handle >= numCpuBoxes) return;
-        box = &cpuBoxes[handle];
-        vlAxesFromRPY(yaw, pitch, roll, ax0, ax1, ax2);
-        box->cen[0] = cx; box->cen[1] = cy; box->cen[2] = cz;
-        memcpy(box->ax0, ax0, sizeof(box->ax0));
-        memcpy(box->ax1, ax1, sizeof(box->ax1));
-        memcpy(box->ax2, ax2, sizeof(box->ax2));
-        box->col = makeColor(r, g, b);
-        box->colB = box->col;
-        box->glow = glow ? 1 : 0;
-    }
-};
-static HesepeVlState g_vlState;
-static HesepeVlAdapter g_vlHost;
-static int g_vlEnabled = 0;
-static float g_vlLastDt = 0.0f;
-static void vlBootHook() {
-    int before = numCpuBoxes;
-    int dynStart = (playerCpuStart >= 0) ? playerCpuStart + playerCpuCount : 0;
-    if (numCpuBoxes + VL_MAX_BOXES > 3800) {
-        printf("hesepe visual life AUS: cpuBoxes=%d + %d > 3800\n",
-               numCpuBoxes, VL_MAX_BOXES);
-        fflush(stdout);
-        return;
-    }
-    if (vlBuild(&g_vlState, &g_vlHost) != VL_TOTAL_BOXES) {
-        printf("hesepe visual life AUS: nur %d boxen gebaut\n",
-               g_vlState.boxCount);
-        fflush(stdout);
-        return;
-    }
-    g_vlEnabled = 1;
-    printf("hesepe visual life ready boxes=%d cpu_boxes=%d dyn_start=%d first=%d\n",
-           g_vlState.boxCount, numCpuBoxes, dynStart, before);
-    fflush(stdout);
-}
-static void vlFrameHook(float dt) {
-    // Nur dt merken: vlTick laeuft im Renderer direkt nach
-    // updateDayLighting, damit glowAmt den Stand dieses Bildes hat.
-    if (!g_vlEnabled) return;
-    g_vlLastDt = dt;
-}
-// ---- WAVE5-NL HOOK: Abend-/Nacht-Strassenlaternen (Adapter) ----
-// 28 warmgoldene Leuchtkoepfe aus gta_hesepe_night_lamps.h ueber
-// ganz Bramsche-Hesepe: je Laterne genau eine appendCpuBox (kein
-// librw-Atomic, keine Textur), 0 wallCols (Masten sind Bestand),
-// im Beharrungszustand 0 Host-Aufrufe (nlTick vergleicht nur die
-// quantisierte Farbe; bei konstantem glowAmt kein updateGlowBox).
-// Boot-Reihenfolge: nlBootHook laeuft beim Weltbau direkt nach
-// vlBootHook, also nach dem Spieler-Block (playerCpuStart/
-// playerCpuCount stehen bereits). Alle 28 Boxen liegen damit im
-// dynamischen Bereich (Index >= playerCpuStart + playerCpuCount)
-// und werden vom Renderer jeden Frame frisch gezeichnet.
-// Pool-Wache: ohne 30 freie Plaetze in cpuBoxes[3800] bleibt die
-// Nachtbeleuchtung aus (kein Ueberlauf; appendCpuBox waecht mit).
-// Tick: nlTick laeuft im vlRenderTickHook direkt nach vlTick mit
-// dem glowAmt dieses Bildes (nach updateDayLighting, vor Emit).
-static int nlHostAddBox(void *ctx, float cx, float cy, float cz,
-                        float hx, float hy, float hz,
-                        int r, int g, int b, int glow) {
-    float cen[3];
-    float ax0[3] = {1.0f, 0.0f, 0.0f};
-    float ax1[3] = {0.0f, 1.0f, 0.0f};
-    float ax2[3] = {0.0f, 0.0f, 1.0f};
-    int ci;
-    (void)ctx;
-    cen[0] = cx; cen[1] = cy; cen[2] = cz;
-    ci = appendCpuBox(cen, ax0, ax1, ax2, hx, hy, hz, 0.0f,
-                      makeColor(r, g, b));
-    if (ci < 0) return -1;
-    cpuBoxes[ci].texTop = -1;
-    cpuBoxes[ci].texSide = -1;
-    cpuBoxes[ci].glow = glow ? 1 : 0;
-    return ci;
-}
-static int nlHostUpdateGlowBox(void *ctx, int idx, int r, int g, int b,
-                               int glow) {
-    CpuBox *box;
-    (void)ctx;
-    if (idx < 0 || idx >= numCpuBoxes) return 0;
-    box = &cpuBoxes[idx];
-    box->col = makeColor(r, g, b);
-    box->colB = box->col;
-    box->glow = glow ? 1 : 0;
-    return 1;
-}
-static NlState g_nlState;
-static NlHost g_nlHost;
-static int g_nlEnabled = 0;
-static void nlBootHook() {
-    int before = numCpuBoxes;
-    int dynStart = (playerCpuStart >= 0) ? playerCpuStart + playerCpuCount : 0;
-    if (numCpuBoxes + 30 > 3800) {
-        printf("hesepe night lamps AUS: cpuBoxes=%d + 30 > 3800\n",
-               numCpuBoxes);
-        fflush(stdout);
-        return;
-    }
-    if (before < dynStart) {
-        printf("hesepe night lamps AUS: start=%d < dyn_start=%d\n",
-               before, dynStart);
-        fflush(stdout);
-        return;
-    }
-    g_nlHost.addBox = nlHostAddBox;
-    g_nlHost.updateGlowBox = nlHostUpdateGlowBox;
-    g_nlHost.ctx = 0;
-    if (nlBuild(&g_nlState, &g_nlHost) != NL_LAMP_COUNT) {
-        printf("hesepe night lamps AUS: nur %d boxen gebaut\n",
-               g_nlState.builtBoxes);
-        fflush(stdout);
-        return;
-    }
-    g_nlEnabled = 1;
-    printf("hesepe night lamps ready boxes=%d cpu_boxes=%d dyn_start=%d first=%d\n",
-           g_nlState.builtBoxes, numCpuBoxes, dynStart, before);
-    fflush(stdout);
-}
-
-// ---- GTA-RURAL-LIFE HOOK: Hesepe Rural Life (Adapter) ----
-// 14 lebendige Detail-Boxen aus gta_hesepe_rural_life.h: ein
-// Binnenschiff auf dem Stichkanal (5), ein Niedersachsen-Traktor
-// mit Kipper auf dem Wirtschaftsweg-Ring (5) und 4 kreisende
-// Stoerche (4). Je Box genau ein appendCpuBox (kein librw-Atomic,
-// allAtomics[3072] bleibt frei), 0 wallCols (Schiff auf Wasser,
-// Traktor auf Feldweg, Voegel in Hoehe).
-// Boot-Reihenfolge: rlBootHook laeuft beim Weltbau direkt nach
-// vlBootHook, also nach dem Spieler-Block (playerCpuStart/
-// playerCpuCount stehen bereits). Alle 14 Boxen liegen damit im
-// dynamischen Bereich (Index >= playerCpuStart + playerCpuCount)
-// und werden vom Renderer jeden Frame frisch gezeichnet.
-// Pool-Wache: ohne 16 freie Plaetze in cpuBoxes[3800] bleibt
-// Rural Life aus (kein Ueberlauf; appendCpuBox waecht mit).
-// Tick: rlFrameHook merkt nur dt (wie vlFrameHook: Pause/Menue
-// kehren in updateGame vorher zurueck, die Zeit steht sauber
-// still); rlTick laeuft im rlRenderTickHook direkt nach
-// vlRenderTickHook mit dem glowAmt dieses Bildes (nach
-// updateDayLighting, vor Box-Emit):
-// rlTick(&g_rlState, &g_rlHost, dt, glowAmt) - 14 updateBox in
-// O(1) je Aufruf, Positionslicht/Scheinwerfer ab glowAmt > 0,25.
-// updateBox-Gier exakt wie in vlAxesFromRPY(yaw, 0, 0) bzw.
-// hesepeHostAddRotBox: ax0 = Vorwaerts (cos, sin, 0),
-// ax1 = Links (-sin, cos, 0), ax2 = Oben (0, 0, 1); Halbmassen
-// und rad bleiben vom addBox unveraendert.
-static void rlAxesYaw(float yaw, float *ax0, float *ax1, float *ax2) {
-    float cy = cosf(yaw), sy = sinf(yaw);
-    ax0[0] = cy;   ax0[1] = sy; ax0[2] = 0.0f;
-    ax1[0] = -sy;  ax1[1] = cy; ax1[2] = 0.0f;
-    ax2[0] = 0.0f; ax2[1] = 0.0f; ax2[2] = 1.0f;
-}
-struct HesepeRlAdapter : public GtaRuralLifeHost {
-    virtual int addBox(float cx, float cy, float cz,
-                       float hx, float hy, float hz,
-                       int r, int g, int b, int glow, void *ctx) {
-        float cen[3];
-        float ax0[3], ax1[3], ax2[3];
-        int ci;
-        (void)ctx;
-        rlAxesYaw(0.0f, ax0, ax1, ax2);
-        cen[0] = cx; cen[1] = cy; cen[2] = cz;
-        ci = appendCpuBox(cen, ax0, ax1, ax2, hx, hy, hz, 0.0f,
-                          makeColor(r, g, b));
-        if (ci < 0) return -1;
-        cpuBoxes[ci].texTop = -1;
-        cpuBoxes[ci].texSide = -1;
-        cpuBoxes[ci].glow = glow ? 1 : 0;
-        return ci;
-    }
-    virtual void updateBox(int idx,
-                           float cx, float cy, float cz, float yaw,
-                           int r, int g, int b, int glow, void *ctx) {
-        float ax0[3], ax1[3], ax2[3];
-        CpuBox *box;
-        (void)ctx;
-        if (idx < 0 || idx >= numCpuBoxes) return;
-        box = &cpuBoxes[idx];
-        rlAxesYaw(yaw, ax0, ax1, ax2);
-        box->cen[0] = cx; box->cen[1] = cy; box->cen[2] = cz;
-        box->ax0[0] = ax0[0]; box->ax0[1] = ax0[1]; box->ax0[2] = ax0[2];
-        box->ax1[0] = ax1[0]; box->ax1[1] = ax1[1]; box->ax1[2] = ax1[2];
-        box->ax2[0] = ax2[0]; box->ax2[1] = ax2[1]; box->ax2[2] = ax2[2];
-        box->col = makeColor(r, g, b);
-        box->colB = box->col;
-        box->glow = glow ? 1 : 0;
-    }
-};
-static GtaRuralLifeState g_rlState;
-static HesepeRlAdapter g_rlHost;
-static int g_rlEnabled = 0;
-static float g_rlLastDt = 0.0f;
-static void rlBootHook() {
-    int before = numCpuBoxes;
-    int dynStart = (playerCpuStart >= 0) ? playerCpuStart + playerCpuCount : 0;
-    if (numCpuBoxes + 16 > 3800) {
-        printf("hesepe rural life AUS: cpuBoxes=%d + 16 > 3800\n",
-               numCpuBoxes);
-        fflush(stdout);
-        return;
-    }
-    if (before < dynStart) {
-        printf("hesepe rural life AUS: start=%d < dyn_start=%d\n",
-               before, dynStart);
-        fflush(stdout);
-        return;
-    }
-    if (rlBuild(&g_rlState, &g_rlHost) != RL_BOX_COUNT) {
-        printf("hesepe rural life AUS: nur %d boxen gebaut\n",
-               g_rlState.boxCount);
-        fflush(stdout);
-        return;
-    }
-    g_rlEnabled = 1;
-    printf("hesepe rural life ready boxes=%d cpu_boxes=%d dyn_start=%d first=%d\n",
-           g_rlState.boxCount, numCpuBoxes, dynStart, before);
-    fflush(stdout);
-}
-static void rlFrameHook(float dt) {
-    // Nur dt merken: rlTick laeuft im Renderer direkt nach
-    // vlRenderTickHook, damit glowAmt den Stand dieses Bildes hat.
-    if (!g_rlEnabled) return;
-    g_rlLastDt = dt;
-}
-static void rlRenderTickHook() {
-    float dt;
-    if (!g_rlEnabled) return;
-    dt = g_rlLastDt;
-    g_rlLastDt = 0.0f; // verbraucht: Zusatz-Renders bewegen nichts weiter
-    rlTick(&g_rlState, &g_rlHost, dt, glowAmt); // GTA-RURAL-LIFE HOOK
-}
-
-// ---- GTA-GFX-COURTYARD-PROPS HOOK: LAB-Hof-Props (Adapter) ----
-// 59 statische Boxen aus gta_ps2_gfx_courtyard_props.h rund um
-// den LAB-Haupteingang: je Eintrag genau eine appendCpuBox
-// (kein librw-Atomic, keine Textur), 0 wallCols, kein Tick und
-// keine Updates (0 Laufzeit-CPU-Kosten). Boot-Reihenfolge:
-// cpBootHook laeuft beim Weltbau direkt nach
-// hesepe1to1BuildAll, also VOR dem Spieler-Block
-// (playerCpuStart/playerCpuCount stehen noch nicht). Alle 59
-// Boxen liegen damit im statischen Bereich (Index <
-// playerCpuStart) und werden vom gta_far_render-Grid ab
-// 450 m Sichtweite gekegelt, gedistanziert und gecullt.
-// Pool-Wache: ohne 59+2 freie Plaetze in cpuBoxes[3800]
-// bleibt der Hof leer (kein Ueberlauf; appendCpuBox waecht
-// mit). Statik-Wache: steht der Spieler-Block schon, bricht
-// der Hook ab, statt doch dynamisch zu landen.
-static int cpHostAddBox(void *ctx, float cx, float cy, float cz,
-                        float hx, float hy, float hz,
-                        int r, int g, int b, int glow) {
-    float cen[3];
-    float ax0[3] = {1.0f, 0.0f, 0.0f};
-    float ax1[3] = {0.0f, 1.0f, 0.0f};
-    float ax2[3] = {0.0f, 0.0f, 1.0f};
-    int ci;
-    (void)ctx;
-    cen[0] = cx; cen[1] = cy; cen[2] = cz;
-    ci = appendCpuBox(cen, ax0, ax1, ax2, hx, hy, hz, 0.0f,
-                      makeColor(r, g, b));
-    if (ci < 0) return -1;
-    cpuBoxes[ci].texTop = -1;
-    cpuBoxes[ci].texSide = -1;
-    cpuBoxes[ci].glow = glow ? 1 : 0;
-    return ci;
-}
-static CpState g_cpState;
-static CpHost g_cpHost;
-static int g_cpEnabled = 0;
-static void cpBootHook() {
-    int before = numCpuBoxes;
-    if (playerCpuStart >= 0) {
-        printf("courtyard props AUS: spieler-block steht schon (start=%d)\n",
-               playerCpuStart);
-        fflush(stdout);
-        return;
-    }
-    if (numCpuBoxes + CP_TOTAL_BOXES + 2 > 3800) {
-        printf("courtyard props AUS: cpuBoxes=%d + %d + 2 > 3800\n",
-               numCpuBoxes, CP_TOTAL_BOXES);
-        fflush(stdout);
-        return;
-    }
-    g_cpHost.addBox = cpHostAddBox;
-    g_cpHost.ctx = 0;
-    if (cpBuild(&g_cpState, &g_cpHost) != CP_TOTAL_BOXES) {
-        printf("courtyard props AUS: nur %d boxen gebaut\n",
-               g_cpState.builtBoxes);
-        fflush(stdout);
-        return;
-    }
-    g_cpEnabled = 1;
-    printf("courtyard props ready boxes=%d cpu_boxes=%d first=%d statisch_vor_spieler=1\n",
-           g_cpState.builtBoxes, numCpuBoxes, before);
-    fflush(stdout);
-}
-
-// ---- GTA-GFX-PARTICLES HOOK: Bulli-Auspuff-/Staub-Partikel (Adapter) ----
-// 16 leichte dynamische Partikel-Boxen aus
-// gta_ps2_gfx_particles.h ueber appendCpuBox (kein librw-Atomic,
-// keine Textur), 0 wallCols, im Stillstand 0 Host-Aufrufe
-// (Dirty-Flag je Slot im Modul). Boot-Reihenfolge: gpBootHook
-// laeuft beim Weltbau direkt nach nlBootHook, also nach dem
-// Spieler-Block (playerCpuStart/playerCpuCount stehen bereits);
-// alle 16 Boxen liegen damit im dynamischen Bereich und werden
-// jeden Frame frisch gezeichnet. Pool-Wache: ohne 20 freie
-// Plaetze in cpuBoxes[3800] bleibt die Partikelwelt aus.
-// Tick: gpRenderTickHook laeuft im Renderer direkt nach
-// vlRenderTickHook (glowAmt dieses Bildes, vor Box-Emit);
-// dt kommt ueber gpFrameHook aus updateGame.
-static int gpHostAddBox(void *ctx, float cx, float cy, float cz,
-                        float hx, float hy, float hz,
-                        int r, int g, int b, int glow) {
-    float cen[3];
-    float ax0[3] = {1.0f, 0.0f, 0.0f};
-    float ax1[3] = {0.0f, 1.0f, 0.0f};
-    float ax2[3] = {0.0f, 0.0f, 1.0f};
-    int ci;
-    (void)ctx;
-    cen[0] = cx; cen[1] = cy; cen[2] = cz;
-    ci = appendCpuBox(cen, ax0, ax1, ax2, hx, hy, hz, 0.0f,
-                      makeColor(r, g, b));
-    if (ci < 0) return -1;
-    cpuBoxes[ci].texTop = -1;
-    cpuBoxes[ci].texSide = -1;
-    cpuBoxes[ci].glow = glow ? 1 : 0;
-    return ci;
-}
-static int gpHostUpdateBox(void *ctx, int idx, float cx, float cy,
-                           float cz, float hx, float hy, float hz,
-                           int r, int g, int b, int glow) {
-    CpuBox *box;
-    (void)ctx;
-    if (idx < 0 || idx >= numCpuBoxes) return 0;
-    box = &cpuBoxes[idx];
-    box->cen[0] = cx; box->cen[1] = cy; box->cen[2] = cz;
-    box->hx = hx; box->hy = hy; box->hz = hz;
-    box->rad = sqrtf(hx * hx + hy * hy + hz * hz);
-    box->col = makeColor(r, g, b);
-    box->colB = box->col;
-    box->glow = glow ? 1 : 0;
-    return 1;
-}
-static GpState g_gpState;
-static GpHost g_gpHost;
-static int g_gpEnabled = 0;
-static float g_gpLastDt = 0.0f;
-static void gpBootHook() {
-    int before = numCpuBoxes;
-    int dynStart = (playerCpuStart >= 0) ? playerCpuStart + playerCpuCount : 0;
-    if (numCpuBoxes + 20 > 3800) {
-        printf("ps2 gfx particles AUS: cpuBoxes=%d + 20 > 3800\n",
-               numCpuBoxes);
-        fflush(stdout);
-        return;
-    }
-    if (before < dynStart) {
-        printf("ps2 gfx particles AUS: start=%d < dyn_start=%d\n",
-               before, dynStart);
-        fflush(stdout);
-        return;
-    }
-    g_gpHost.addBox = gpHostAddBox;
-    g_gpHost.updateBox = gpHostUpdateBox;
-    g_gpHost.ctx = 0;
-    if (gpBuild(&g_gpState, &g_gpHost) != GP_PARTICLE_COUNT) {
-        printf("ps2 gfx particles AUS: nur %d boxen gebaut\n",
-               g_gpState.builtBoxes);
-        fflush(stdout);
-        return;
-    }
-    g_gpEnabled = 1;
-    printf("ps2 gfx particles ready boxes=%d cpu_boxes=%d dyn_start=%d first=%d\n",
-           g_gpState.builtBoxes, numCpuBoxes, dynStart, before);
-    fflush(stdout);
-}
-static void gpFrameHook(float dt) {
-    // Nur dt merken: gpTick laeuft im Renderer direkt nach
-    // vlRenderTickHook, damit glowAmt den Stand dieses Bildes hat.
-    if (!g_gpEnabled) return;
-    g_gpLastDt = dt;
-}
-static void gpRenderTickHook() {
-    float dt;
-    float cx;
-    float cy;
-    if (!g_gpEnabled) return;
-    dt = g_gpLastDt;
-    g_gpLastDt = 0.0f; // verbraucht wie bei vlTick
-    cx = drivingBulli ? bulliX : playerX;
-    cy = drivingBulli ? bulliY : playerY;
-    gpTick(&g_gpState, &g_gpHost, dt, drivingBulli ? 1 : 0,
-           bulliX, bulliY, bulliYaw, bulliSpeed, cx, cy,
-           glowAmt, portalInterior >= 0 ? 1 : 0); // GTA-GFX-PARTICLES HOOK
-}
-
-// ---- GTA-GFX-WATER-FLAGS HOOK: Adapter ----
-// 20 Boxen aus gta_ps2_gfx_water_flags.h: 6 animierte
-// Stichkanal-Glanzstreifen (driften/flimmern per LUT), 3
-// Fahnenmasten mit 6 wehenden Fahnensegmenten am LAB-Tor und
-// vor dem Sonderpostenmarkt sowie 5 Abend-Leuchtreklame-Balken
-// an den Dorflaeden. Nur appendCpuBox (kein librw-Atomic, keine
-// Textur), 0 Wandkollisionen (Wasser/Hof/Fassadenabstand).
-// Boot-Reihenfolge: wfBootHook laeuft beim Weltbau direkt nach
-// nlBootHook, also nach dem Spieler-Block (playerCpuStart/
-// playerCpuCount stehen bereits). Alle 20 Boxen liegen damit im
-// dynamischen Bereich (Index >= playerCpuStart + playerCpuCount)
-// und werden vom Renderer jeden Frame frisch gezeichnet.
-// Pool-Wache: ohne 24 freie Plaetze in cpuBoxes[3800] bleibt die
-// Grafik-Ergaenzung aus (kein Ueberlauf; appendCpuBox waecht mit).
-// Tick: wfTick laeuft im vlRenderTickHook direkt nach nlTick mit
-// dt und dem glowAmt dieses Bildes (nach updateDayLighting,
-// vor Emit); bei dt=0 und unveraendertem Modus 0 Host-Aufrufe.
-static int wfHostAddBox(void *ctx, float cx, float cy, float cz,
-                        float hx, float hy, float hz,
-                        int r, int g, int b, int glow) {
-    float cen[3];
-    float ax0[3] = {1.0f, 0.0f, 0.0f};
-    float ax1[3] = {0.0f, 1.0f, 0.0f};
-    float ax2[3] = {0.0f, 0.0f, 1.0f};
-    int ci;
-    (void)ctx;
-    cen[0] = cx; cen[1] = cy; cen[2] = cz;
-    ci = appendCpuBox(cen, ax0, ax1, ax2, hx, hy, hz, 0.0f,
-                      makeColor(r, g, b));
-    if (ci < 0) return -1;
-    cpuBoxes[ci].texTop = -1;
-    cpuBoxes[ci].texSide = -1;
-    cpuBoxes[ci].glow = glow ? 1 : 0;
-    return ci;
-}
-static int wfHostUpdateBox(void *ctx, int idx,
-                           float cx, float cy, float cz,
-                           int r, int g, int b, int glow) {
-    CpuBox *box;
-    (void)ctx;
-    if (idx < 0 || idx >= numCpuBoxes) return 0;
-    box = &cpuBoxes[idx];
-    box->cen[0] = cx; box->cen[1] = cy; box->cen[2] = cz;
-    box->col = makeColor(r, g, b);
-    box->colB = box->col;
-    box->glow = glow ? 1 : 0;
-    return 1;
-}
-static WfState g_wfState;
-static WfHost g_wfHost;
-static int g_wfEnabled = 0;
-static void wfBootHook() {
-    int before = numCpuBoxes;
-    int dynStart = (playerCpuStart >= 0) ? playerCpuStart + playerCpuCount : 0;
-    if (numCpuBoxes + 24 > 3800) {
-        printf("hesepe water flags neon AUS: cpuBoxes=%d + 24 > 3800\n",
-               numCpuBoxes);
-        fflush(stdout);
-        return;
-    }
-    if (before < dynStart) {
-        printf("hesepe water flags neon AUS: start=%d < dyn_start=%d\n",
-               before, dynStart);
-        fflush(stdout);
-        return;
-    }
-    g_wfHost.addBox = wfHostAddBox;
-    g_wfHost.updateBox = wfHostUpdateBox;
-    g_wfHost.ctx = 0;
-    if (wfBuild(&g_wfState, &g_wfHost) != WF_TOTAL_BOXES) {
-        printf("hesepe water flags neon AUS: nur %d boxen gebaut\n",
-               g_wfState.builtBoxes);
-        fflush(stdout);
-        return;
-    }
-    g_wfEnabled = 1;
-    printf("hesepe water flags neon ready boxes=%d cpu_boxes=%d dyn_start=%d first=%d\n",
-           g_wfState.builtBoxes, numCpuBoxes, dynStart, before);
-    fflush(stdout);
-}
-
-// ---- GTA-GFX-RAIN-PUDDLES HOOK: Glanz-Pfuetzen & Tropfenringe (Adapter) ----
-// 12 glaenzende Regen-Pfuetzen auf dem Asphalt (LAB-Hof, Im
-// Rehhagen, B68) plus 8 animierte Regentropfen-Ringe um den
-// Spieler/Bulli aus gta_ps2_gfx_rain_puddles.h: genau 20
-// appendCpuBox (kein librw-Atomic, keine Textur), 0
-// Wandkollisionen, bei Trockenheit alle geparkt (z = -50 m)
-// und im Beharrungszustand 0 Host-Aufrufe (rpTick vergleicht
-// nur Sichtbarkeit und quantisierte Nachtstufe).
-// Boot-Reihenfolge: rpBootHook laeuft beim Weltbau direkt
-// nach nlBootHook, also nach dem Spieler-Block
-// (playerCpuStart/playerCpuCount stehen bereits). Alle 20
-// Boxen liegen damit im dynamischen Bereich (Index >=
-// playerCpuStart + playerCpuCount) und werden vom Renderer
-// jeden Frame frisch gezeichnet.
-// Pool-Wache: ohne 24 freie Plaetze in cpuBoxes[3800] bleibt
-// der Regen-Glanz aus (kein Ueberlauf; appendCpuBox waecht mit).
-// Tick: rpTick laeuft im vlRenderTickHook direkt nach nlTick
-// mit weatherState, portalInterior, glowAmt dieses Bildes
-// (nach updateDayLighting, vor Emit); Fokus ist der Bulli
-// beim Fahren, sonst der Spieler.
-static int rpHostAddBox(void *ctx, float cx, float cy, float cz,
-                        float hx, float hy, float hz,
-                        int r, int g, int b, int glow) {
-    float cen[3];
-    float ax0[3] = {1.0f, 0.0f, 0.0f};
-    float ax1[3] = {0.0f, 1.0f, 0.0f};
-    float ax2[3] = {0.0f, 0.0f, 1.0f};
-    int ci;
-    (void)ctx;
-    cen[0] = cx; cen[1] = cy; cen[2] = cz;
-    ci = appendCpuBox(cen, ax0, ax1, ax2, hx, hy, hz, 0.0f,
-                      makeColor(r, g, b));
-    if (ci < 0) return -1;
-    cpuBoxes[ci].texTop = -1;
-    cpuBoxes[ci].texSide = -1;
-    cpuBoxes[ci].glow = glow ? 1 : 0;
-    return ci;
-}
-static int rpHostUpdateBox(void *ctx, int idx,
-                           float cx, float cy, float cz,
-                           float hx, float hy, float hz,
-                           int r, int g, int b, int glow) {
-    CpuBox *box;
-    (void)ctx;
-    if (idx < 0 || idx >= numCpuBoxes) return 0;
-    box = &cpuBoxes[idx];
-    box->cen[0] = cx; box->cen[1] = cy; box->cen[2] = cz;
-    box->hx = hx; box->hy = hy; box->hz = hz;
-    box->col = makeColor(r, g, b);
-    box->colB = box->col;
-    box->glow = glow ? 1 : 0;
-    box->rad = sqrtf(hx * hx + hy * hy + hz * hz);
-    return 1;
-}
-static RpState g_rpState;
-static RpHost g_rpHost;
-static int g_rpEnabled = 0;
-static void rpBootHook() {
-    int before = numCpuBoxes;
-    int dynStart = (playerCpuStart >= 0) ? playerCpuStart + playerCpuCount : 0;
-    if (numCpuBoxes + 24 > 3800) {
-        printf("rain puddles AUS: cpuBoxes=%d + 24 > 3800\n",
-               numCpuBoxes);
-        fflush(stdout);
-        return;
-    }
-    if (before < dynStart) {
-        printf("rain puddles AUS: start=%d < dyn_start=%d\n",
-               before, dynStart);
-        fflush(stdout);
-        return;
-    }
-    g_rpHost.addBox = rpHostAddBox;
-    g_rpHost.updateBox = rpHostUpdateBox;
-    g_rpHost.ctx = 0;
-    if (rpBuild(&g_rpState, &g_rpHost) != RP_BOX_COUNT) {
-        printf("rain puddles AUS: nur %d boxen gebaut\n",
-               g_rpState.builtBoxes);
-        fflush(stdout);
-        return;
-    }
-    g_rpEnabled = 1;
-    printf("rain puddles ready boxes=%d cpu_boxes=%d dyn_start=%d first=%d\n",
-           g_rpState.builtBoxes, numCpuBoxes, dynStart, before);
-    fflush(stdout);
-}
-
-// ---- GTA-GFX-TRAFFIC-LIGHTS HOOK: Abend-Scheinwerfer & rote Ruecklichter (Adapter) ----
-// 28 Lichtbalken aus gta_ps2_gfx_traffic_lights.h: je Alive-Slot
-// ein warmweisser Front-Scheinwerfer (255,244,200, glow) und ein
-// tiefroter Ruecklicht-Balken (245,42,36, glow) fuer alle 14
-// fahrenden Hesepe-Fahrzeuge (Autos, HESEPE-LAB-Bus, RB18). Genau
-// 28 appendCpuBox (kein librw-Atomic, keine Textur), 0 Wand-
-// kollisionen, tagsueber alle auf z = -50 m geparkt und im
-// Beharrungszustand 0 Host-Aufrufe (tlTick vergleicht nur das
-// Dirty-Ziel je Box); abends/nachts fahren die Balken exakt an
-// Front und Heck entlang yaw mit (64er-Richtungstabelle im
-// Modul, Achsen werden hier in die CpuBox uebernommen).
-// Boot-Reihenfolge: tlBootHook laeuft beim Weltbau direkt nach
-// nlBootHook, also nach dem Spieler-Block (playerCpuStart/
-// playerCpuCount stehen bereits). Alle 28 Boxen liegen damit im
-// dynamischen Bereich (Index >= playerCpuStart+playerCpuCount)
-// und werden vom Renderer jeden Frame frisch gezeichnet.
-// Pool-Wache: ohne 32 freie Plaetze in cpuBoxes[3800] bleiben
-// die Fahrzeuglichter aus (kein Ueberlauf; appendCpuBox waecht).
-// Tick: tlRenderTickHook laeuft im vlRenderTickHook direkt nach
-// nlTick mit glowAmt dieses Bildes (nach updateDayLighting, vor
-// Emit); die 14 Posen kommen aus g_alive.slots nach dem
-// aliveFrameHook dieses Bildes, Art und halbe Laenge aus den
-// Routen (PKW/LKW, Bus; Zugwagen mit Vorgabe 5,5 m).
-static int tlHostAddBox(void *ctx, float cx, float cy, float cz,
-                        float hx, float hy, float hz,
-                        int r, int g, int b, int glow) {
-    float cen[3];
-    float ax0[3] = {1.0f, 0.0f, 0.0f};
-    float ax1[3] = {0.0f, 1.0f, 0.0f};
-    float ax2[3] = {0.0f, 0.0f, 1.0f};
-    int ci;
-    (void)ctx;
-    cen[0] = cx; cen[1] = cy; cen[2] = cz;
-    ci = appendCpuBox(cen, ax0, ax1, ax2, hx, hy, hz, 0.0f,
-                      makeColor(r, g, b));
-    if (ci < 0) return -1;
-    cpuBoxes[ci].texTop = -1;
-    cpuBoxes[ci].texSide = -1;
-    cpuBoxes[ci].glow = glow ? 1 : 0;
-    return ci;
-}
-static int tlHostUpdateBox(void *ctx, int idx,
-                           float cx, float cy, float cz,
-                           float hx, float hy, float hz,
-                           float ax0x, float ax0y,
-                           float ax1x, float ax1y,
-                           int r, int g, int b, int glow) {
-    CpuBox *box;
-    (void)ctx;
-    if (idx < 0 || idx >= numCpuBoxes) return 0;
-    box = &cpuBoxes[idx];
-    box->cen[0] = cx; box->cen[1] = cy; box->cen[2] = cz;
-    box->ax0[0] = ax0x; box->ax0[1] = ax0y; box->ax0[2] = 0.0f;
-    box->ax1[0] = ax1x; box->ax1[1] = ax1y; box->ax1[2] = 0.0f;
-    box->ax2[0] = 0.0f; box->ax2[1] = 0.0f; box->ax2[2] = 1.0f;
-    box->hx = hx; box->hy = hy; box->hz = hz;
-    box->col = makeColor(r, g, b);
-    box->colB = box->col;
-    box->glow = glow ? 1 : 0;
-    box->rad = sqrtf(hx * hx + hy * hy + hz * hz);
-    return 1;
-}
-static TlState g_tlState;
-static TlHost g_tlHost;
-static int g_tlEnabled = 0;
-static void tlBootHook() {
-    int before = numCpuBoxes;
-    int dynStart = (playerCpuStart >= 0) ? playerCpuStart + playerCpuCount : 0;
-    if (numCpuBoxes + 32 > 3800) {
-        printf("traffic lights AUS: cpuBoxes=%d + 32 > 3800\n",
-               numCpuBoxes);
-        fflush(stdout);
-        return;
-    }
-    if (before < dynStart) {
-        printf("traffic lights AUS: start=%d < dyn_start=%d\n",
-               before, dynStart);
-        fflush(stdout);
-        return;
-    }
-    g_tlHost.addBox = tlHostAddBox;
-    g_tlHost.updateBox = tlHostUpdateBox;
-    g_tlHost.ctx = 0;
-    if (tlBuild(&g_tlState, &g_tlHost) != TL_BOX_COUNT) {
-        printf("traffic lights AUS: nur %d boxen gebaut\n",
-               g_tlState.builtBoxes);
-        fflush(stdout);
-        return;
-    }
-    g_tlEnabled = 1;
-    printf("traffic lights ready boxes=%d cpu_boxes=%d dyn_start=%d first=%d\n",
-           g_tlState.builtBoxes, numCpuBoxes, dynStart, before);
-    fflush(stdout);
-}
-static void tlRenderTickHook() {
-    TlPose poses[TL_VEHICLE_COUNT];
-    int i;
-    for (i = 0; i < TL_VEHICLE_COUNT; i++) {
-        AliveMeshSlot *s = &g_alive.slots[i];
-        poses[i].x = s->x;
-        poses[i].y = s->y;
-        poses[i].yaw = s->yaw;
-        poses[i].halfLen = 0.0f;
-        poses[i].active = 0;
-        if (s->kind == L1R_REF_BUS) {
-            poses[i].kind = TL_VEH_BUS;
-            poses[i].halfLen = g_alive.routes.bus.halfLen;
-        } else if (s->kind == L1R_REF_TRAIN) {
-            poses[i].kind = TL_VEH_TRAIN;
-        } else {
-            poses[i].kind = TL_VEH_CAR;
-            if (s->refSlot >= 0 && s->refSlot < L1R_MAX_VEHICLES)
-                poses[i].halfLen =
-                    g_alive.routes.vehicles[s->refSlot].halfLen;
-        }
-        if (aliveEnabled && s->active && !s->hidden)
-            poses[i].active = 1;
-    }
-    tlTick(&g_tlState, &g_tlHost, poses, TL_VEHICLE_COUNT, glowAmt);
-}
-
-// ---- GTA-GFX-HEIM-EXP3D HOOK: Sichtbare 3D-Heim-Ausbaustufen (Adapter) ----
-// Die 4 gekauften Heim-Ausbaustufen aus gta_heim_expansion.h
-// (heimExpMask Bits 0..3) werden als echte 3D-Geometrie auf dem
-// LAB-Campus sichtbar: Solardach auf der LAB-Halle, offener
-// Sprachkurs-Pavillon auf dem Ost-Hof, Hochbeete auf dem
-// West-Hof und eine leuchtende Wallbox neben dem Bulli-
-// Parkplatz. Genau 24 appendCpuBox (kein librw-Atomic, keine
-// Textur), 0 Wandkollisionen (Dach, Hofraeume westlich/oestlich
-// der Halle und 4,1 m westlich der Bulli-Mitte blockieren weder
-// Tuer-Korridor noch Bulli-Spawn). Abgeschaltete Ausbauten
-// parken auf z = -50 m; solange heimExpMask unveraendert
-// bleibt, kostet der Tick exakt 0 Host-Aufrufe (Dirty-Maske im
-// Modul).
-// Boot-Reihenfolge: he3dBootHook laeuft beim Weltbau direkt
-// nach gpBootHook, also nach dem Spieler-Block
-// (playerCpuStart/playerCpuCount stehen bereits). Alle 24
-// Boxen liegen damit im dynamischen Bereich (Index >=
-// playerCpuStart + playerCpuCount) und werden vom Renderer
-// jeden Frame frisch gezeichnet.
-// Pool-Wache: ohne 28 freie Plaetze in cpuBoxes[3800] bleibt
-// die Ausbau-Welt aus (kein Ueberlauf; appendCpuBox waecht mit).
-// Tick: he3dRenderTickHook laeuft im Renderer direkt nach
-// gpRenderTickHook (vor Box-Emit) und meldet heimExpMask an
-// he3dTick; ein Bitwechsel baut den Ausbau im selben Frame auf.
-static int he3dHostAddBox(void *ctx, float cx, float cy, float cz,
-                          float hx, float hy, float hz,
-                          int r, int g, int b, int glow) {
-    float cen[3];
-    float ax0[3] = {1.0f, 0.0f, 0.0f};
-    float ax1[3] = {0.0f, 1.0f, 0.0f};
-    float ax2[3] = {0.0f, 0.0f, 1.0f};
-    int ci;
-    (void)ctx;
-    cen[0] = cx; cen[1] = cy; cen[2] = cz;
-    ci = appendCpuBox(cen, ax0, ax1, ax2, hx, hy, hz, 0.0f,
-                      makeColor(r, g, b));
-    if (ci < 0) return -1;
-    cpuBoxes[ci].texTop = -1;
-    cpuBoxes[ci].texSide = -1;
-    cpuBoxes[ci].glow = glow ? 1 : 0;
-    return ci;
-}
-// ---- GTA-PS2-GFX-HERO-POLISH HOOK: Nahdetails (Adapter) ----
-// 36 statische Boxen aus gta_ps2_gfx_hero_polish.h (LAB-Hof-
-// Parkplaetze, 3 Glascontainer, 4 Strassenschilder und
-// Hof-/Dachdetails): je Eintrag genau eine appendCpuBox
-// (kein librw-Atomic, keine Textur), 0 wallCols, kein Tick
-// und keine Updates (0 Laufzeit-CPU-Kosten). Boot-Reihenfolge:
-// hpBootHook laeuft beim Weltbau direkt nach cpBootHook,
-// also VOR dem Spieler-Block (playerCpuStart/playerCpuCount
-// stehen noch nicht). Alle 36 Boxen liegen damit im
-// statischen Bereich (Index < playerCpuStart) und werden
-// vom gta_far_render-Grid ab 450 m Sichtweite gekegelt,
-// gedistanziert und gecullt.
-// Pool-Wache: ohne 36+2 freie Plaetze in cpuBoxes[3800]
-// bleibt die Veredelung aus (kein Ueberlauf; appendCpuBox
-// waecht mit). Statik-Wache: steht der Spieler-Block schon,
-// bricht der Hook ab, statt doch dynamisch zu landen.
-static int hpHostAddBox(void *ctx, float cx, float cy, float cz,
-                        float hx, float hy, float hz,
-                        int r, int g, int b, int glow) {
-    float cen[3];
-    float ax0[3] = {1.0f, 0.0f, 0.0f};
-    float ax1[3] = {0.0f, 1.0f, 0.0f};
-    float ax2[3] = {0.0f, 0.0f, 1.0f};
-    int ci;
-    (void)ctx;
-    cen[0] = cx; cen[1] = cy; cen[2] = cz;
-    ci = appendCpuBox(cen, ax0, ax1, ax2, hx, hy, hz, 0.0f,
-                      makeColor(r, g, b));
-    if (ci < 0) return -1;
-    cpuBoxes[ci].texTop = -1;
-    cpuBoxes[ci].texSide = -1;
-    cpuBoxes[ci].glow = glow ? 1 : 0;
-    return ci;
-}
-static int he3dHostUpdateBox(void *ctx, int idx,
-                             float cx, float cy, float cz,
-                             float hx, float hy, float hz,
-                             int r, int g, int b, int glow) {
-    CpuBox *box;
-    (void)ctx;
-    if (idx < 0 || idx >= numCpuBoxes) return 0;
-    box = &cpuBoxes[idx];
-    box->cen[0] = cx; box->cen[1] = cy; box->cen[2] = cz;
-    box->hx = hx; box->hy = hy; box->hz = hz;
-    box->col = makeColor(r, g, b);
-    box->colB = box->col;
-    box->glow = glow ? 1 : 0;
-    box->rad = sqrtf(hx * hx + hy * hy + hz * hz);
-    return 1;
-}
-static He3dState g_he3dState;
-static He3dHost g_he3dHost;
-static int g_he3dEnabled = 0;
-static void he3dBootHook() {
-    int before = numCpuBoxes;
-    int dynStart = (playerCpuStart >= 0) ? playerCpuStart + playerCpuCount : 0;
-    if (numCpuBoxes + 28 > 3800) {
-        printf("heim expansions 3d AUS: cpuBoxes=%d + 28 > 3800\n",
-               numCpuBoxes);
-        fflush(stdout);
-        return;
-    }
-    if (before < dynStart) {
-        printf("heim expansions 3d AUS: start=%d < dyn_start=%d\n",
-               before, dynStart);
-        fflush(stdout);
-        return;
-    }
-    g_he3dHost.addBox = he3dHostAddBox;
-    g_he3dHost.updateBox = he3dHostUpdateBox;
-    g_he3dHost.ctx = 0;
-    if (he3dBuild(&g_he3dState, &g_he3dHost) != HE3D_BOX_COUNT) {
-        printf("heim expansions 3d AUS: nur %d boxen gebaut\n",
-               g_he3dState.builtBoxes);
-        fflush(stdout);
-        return;
-    }
-    g_he3dEnabled = 1;
-    printf("heim expansions 3d ready boxes=%d cpu_boxes=%d dyn_start=%d first=%d\n",
-           g_he3dState.builtBoxes, numCpuBoxes, dynStart, before);
-    fflush(stdout);
-}
-static void he3dRenderTickHook() {
-    if (!g_he3dEnabled) return;
-    he3dTick(&g_he3dState, &g_he3dHost, heimExpMask); // GTA-GFX-HEIM-EXP3D HOOK: 0 Calls bei konstanter Maske
-}
-static HpState g_hpState;
-static HpHost g_hpHost;
-static int g_hpEnabled = 0;
-static void hpBootHook() {
-    int before = numCpuBoxes;
-    if (playerCpuStart >= 0) {
-        printf("hero polish AUS: spieler-block steht schon (start=%d)\n",
-               playerCpuStart);
-        fflush(stdout);
-        return;
-    }
-    if (numCpuBoxes + HP_BOX_COUNT + 2 > 3800) {
-        printf("hero polish AUS: cpuBoxes=%d + %d + 2 > 3800\n",
-               numCpuBoxes, HP_BOX_COUNT);
-        fflush(stdout);
-        return;
-    }
-    g_hpHost.addBox = hpHostAddBox;
-    g_hpHost.ctx = 0;
-    if (hpBuild(&g_hpState, &g_hpHost) != HP_BOX_COUNT) {
-        printf("hero polish AUS: nur %d boxen gebaut\n",
-               g_hpState.builtBoxes);
-        fflush(stdout);
-        return;
-    }
-    g_hpEnabled = 1;
-    printf("hero polish ready boxes=%d cpu_boxes=%d first=%d statisch_vor_spieler=1\n",
-           g_hpState.builtBoxes, numCpuBoxes, before);
-    fflush(stdout);
-}
-
-static void vlRenderTickHook() {
-    float dt;
-    if (!g_vlEnabled && !g_wfEnabled) return;
-    dt = g_vlLastDt;
-    g_vlLastDt = 0.0f; // verbraucht: Zusatz-Renders rotieren nicht weiter
-    if (g_vlEnabled) vlTick(&g_vlState, &g_vlHost, dt, glowAmt); // WAVE4-VL HOOK
-    if (g_nlEnabled) nlTick(&g_nlState, &g_nlHost, glowAmt); // WAVE5-NL HOOK: 0 Host-Calls bei konstantem glowAmt
-    if (g_tlEnabled) tlRenderTickHook(); // GTA-GFX-TRAFFIC-LIGHTS HOOK: 0 Calls tagsueber im Beharrungszustand
-    if (g_rpEnabled) rpTick(&g_rpState, &g_rpHost, dt, weatherState,
-                            (portalInterior >= 0) ? 1 : 0, glowAmt,
-                            drivingBulli ? bulliX : playerX,
-                            drivingBulli ? bulliY : playerY); // GTA-GFX-RAIN-PUDDLES HOOK: 0 Calls bei Trockenheit
-    if (g_wfEnabled) wfTick(&g_wfState, &g_wfHost, dt, glowAmt); // GTA-GFX-WATER-FLAGS HOOK: Wasserglanz/Fahnen/Reklame mit glowAmt
-}
-// ---- GTA-GFX-BULLI-UPGRADES HOOK: PS2-Grafik-Pfeiler 13 (Heim-Bulli-Anbauteile) ----
-// Host wie Visual Life/GFX-Details: addBox -> appendCpuBox (Handle =
-// CpuBox-Index), updateRotBox setzt Mittelpunkt/Achsen/Farbe aus
-// R = Rz(yaw)*Ry(pitch)*Rx(roll) neu (vlAxesFromRPY oben, pitch/roll
-// der Anbauteile immer 0; Halbmasse vom addBox). Park-z <= -49 gilt
-// als versteckt (hidden), sonst sichtbar. 0 wallCols: alle Teile
-// sitzen am Bulli bzw. auf seinem Dach.
-// Reihenfolge: bulliUpBootHook laeuft beim Weltbau direkt nach
-// gfxDynBootHook, also nach dem Spieler-Block (playerCpuStart/
-// playerCpuCount stehen bereits). Alle 8 Boxen liegen im
-// dynamischen Bereich und folgen bulliX/bulliY/bulliYaw je Bild
-// (bulliUpFrameHook im Renderer nach gfxFrameHook; Dirty-Flag im
-// Modul: 0 Host-Calls, wenn kein Upgrade verbaut ist und der
-// Bulli steht). Pool-Wache: ohne 12 freie Plaetze in
-// cpuBoxes[3800] bleibt das Modul aus (kein Ueberlauf).
-struct GtaBulliUpAdapter : public BulliUpHost {
-    virtual int addBox(float cx, float cy, float cz,
-                       float yaw, float pitch, float roll,
-                       float hx, float hy, float hz,
-                       int texId, int r, int g, int b, int glow) {
-        float ax0[3], ax1[3], ax2[3];
-        float cen[3];
-        int ci;
-        vlAxesFromRPY(yaw, pitch, roll, ax0, ax1, ax2);
-        cen[0] = cx; cen[1] = cy; cen[2] = cz;
-        ci = appendCpuBox(cen, ax0, ax1, ax2, hx, hy, hz, 0.0f,
-                          makeColor(r, g, b));
-        if (ci < 0) return -1;
-        cpuBoxes[ci].texTop = texId;
-        cpuBoxes[ci].texSide = texId;
-        if (glow) cpuBoxes[ci].glow = 1;
-        cpuBoxes[ci].hidden = (cz <= -49.0f) ? 1 : 0; // GTA-GFX-BULLI-UPGRADES HOOK: Park-z = aus
-        return ci;
-    }
-    virtual void updateRotBox(int handle,
-                              float cx, float cy, float cz,
-                              float yaw, float pitch, float roll,
-                              int r, int g, int b, int glow) {
-        float ax0[3], ax1[3], ax2[3];
-        CpuBox *box;
-        if (handle < 0 || handle >= numCpuBoxes) return;
-        box = &cpuBoxes[handle];
-        vlAxesFromRPY(yaw, pitch, roll, ax0, ax1, ax2);
-        box->cen[0] = cx; box->cen[1] = cy; box->cen[2] = cz;
-        memcpy(box->ax0, ax0, sizeof(box->ax0));
-        memcpy(box->ax1, ax1, sizeof(box->ax1));
-        memcpy(box->ax2, ax2, sizeof(box->ax2));
-        box->col = makeColor(r, g, b);
-        box->colB = box->col;
-        box->glow = glow ? 1 : 0;
-        box->hidden = (cz <= -49.0f) ? 1 : 0; // GTA-GFX-BULLI-UPGRADES HOOK: Park-z = aus
-    }
-};
-static BulliUpState g_bulliUpState;
-static GtaBulliUpAdapter g_bulliUpHost;
-static int g_bulliUpEnabled = 0;
-static float g_bulliUpDt = 0.0f;
-static void bulliUpStoreDt(float dt) {
-    g_bulliUpDt = dt; // GTA-GFX-BULLI-UPGRADES HOOK
-}
-static void bulliUpBootHook() {
-    int before = numCpuBoxes;
-    int dynStart = (playerCpuStart >= 0) ? playerCpuStart + playerCpuCount : 0;
-    if (3800 - numCpuBoxes < BU_POOL_MIN_FREE) { // GTA-GFX-BULLI-UPGRADES HOOK: Pool-Wache 12 frei
-        printf("ps2 gfx bulli AUS: cpuBoxes=%d + %d > 3800\n",
-               numCpuBoxes, BU_POOL_MIN_FREE);
-        fflush(stdout);
-        return;
-    }
-    int made = bulliUpBuild(&g_bulliUpState, &g_bulliUpHost);
-    if (made != BU_BOX_COUNT) {
-        printf("ps2 gfx bulli AUS: nur %d boxen gebaut\n", made);
-        fflush(stdout);
-        return;
-    }
-    g_bulliUpEnabled = 1;
-    printf("ps2 gfx bulli ready boxen=%d cpu_boxes=%d dyn_start=%d first=%d\n",
-           BU_BOX_COUNT, numCpuBoxes, dynStart, before);
-    fflush(stdout);
-}
-static void bulliUpFrameHook() {
-    BulliUpInput in;
-    if (!g_bulliUpEnabled) return;
-    memset(&in, 0, sizeof(in));
-    in.bulliX = bulliX; in.bulliY = bulliY; in.bulliYaw = bulliYaw;
-    in.bulliSpeed = bulliSpeed;
-    in.driving = drivingBulli ? 1 : 0;
-    in.cargoLv = bulliCargoLv; in.tankLv = bulliTankLv; in.motorLv = bulliMotorLv;
-    in.bulliCargo = bulliCargo;
-    in.contractActive = hcIsActive() ? 1 : 0; // GTA-GFX-BULLI-UPGRADES HOOK
-    bulliUpTick(&g_bulliUpState, &g_bulliUpHost, &in, g_bulliUpDt);
-}
-// ---- GTA-GFX-DETAILS HOOK: PS2-Grafik-Pfeiler 2 (Fahrbahn/Daecker/Abendfenster) ----
-// Host wie Visual Life: addBox -> appendCpuBox (Handle = CpuBox-Index),
-// updateRotBox setzt Mittelpunkt/Achsen/Farbe aus R = Rz(yaw)*Ry(pitch)*Rx(roll)
-// neu (vlAxesFromRPY oben wiederverwendet; Halbmasse vom addBox). 0 wallCols:
-// Markierungen sind flache Boeden, Dachboxen sitzen auf Daechern/Fassaden.
-// Reihenfolge: gfxStaticBootHook laeuft beim Weltbau VOR dem Spieler-Block
-// (Index < playerCpuStart, statisches gta_far_render-Grid bis 450 m),
-// gfxDynBootHook danach im dynamischen Bereich ab playerCpuStart.
-// Pool-Wache: ohne GFX_STATIC_BOXES/GFX_DYN_BOXES freie Plaetze in
-// cpuBoxes[3800] bleibt das Modul aus (kein Ueberlauf).
-struct GtaGfxAdapter : public GtaGfxHost {
-    virtual int addBox(float cx, float cy, float cz,
-                       float yaw, float pitch, float roll,
-                       float hx, float hy, float hz,
-                       int texId, int r, int g, int b, int glow) {
-        float ax0[3], ax1[3], ax2[3];
-        float cen[3];
-        int ci;
-        vlAxesFromRPY(yaw, pitch, roll, ax0, ax1, ax2);
-        cen[0] = cx; cen[1] = cy; cen[2] = cz;
-        ci = appendCpuBox(cen, ax0, ax1, ax2, hx, hy, hz, 0.0f,
-                          makeColor(r, g, b));
-        if (ci < 0) return -1;
-        cpuBoxes[ci].texTop = texId;
-        cpuBoxes[ci].texSide = texId;
-        if (glow) cpuBoxes[ci].glow = 1;
-        return ci;
-    }
-    virtual void updateRotBox(int handle,
-                              float cx, float cy, float cz,
-                              float yaw, float pitch, float roll,
-                              int r, int g, int b, int glow) {
-        float ax0[3], ax1[3], ax2[3];
-        CpuBox *box;
-        if (handle < 0 || handle >= numCpuBoxes) return;
-        box = &cpuBoxes[handle];
-        vlAxesFromRPY(yaw, pitch, roll, ax0, ax1, ax2);
-        box->cen[0] = cx; box->cen[1] = cy; box->cen[2] = cz;
-        memcpy(box->ax0, ax0, sizeof(box->ax0));
-        memcpy(box->ax1, ax1, sizeof(box->ax1));
-        memcpy(box->ax2, ax2, sizeof(box->ax2));
-        box->col = makeColor(r, g, b);
-        box->colB = box->col;
-        box->glow = glow ? 1 : 0;
-    }
-};
-static GtaGfxState g_gfxState;
-static GtaGfxAdapter g_gfxHost;
-static int g_gfxStaticEnabled = 0;
-static int g_gfxDynEnabled = 0;
-static void gfxStaticBootHook() {
-    int before = numCpuBoxes;
-    if (numCpuBoxes + GFX_STATIC_BOXES > 3800) {
-        printf("ps2 gfx details AUS (statisch): cpuBoxes=%d + %d > 3800\n",
-               numCpuBoxes, GFX_STATIC_BOXES);
-        fflush(stdout);
-        return;
-    }
-    gfxReset(&g_gfxState);
-    if (gfxBuildStatic(&g_gfxState, &g_gfxHost) != GFX_STATIC_BOXES) {
-        printf("ps2 gfx details AUS (statisch): nur %d boxen gebaut\n",
-               g_gfxState.staticCount);
-        fflush(stdout);
-        return;
-    }
-    g_gfxStaticEnabled = 1;
-    printf("ps2 gfx details ready statisch=%d cpu_boxes=%d first=%d\n",
-           g_gfxState.staticCount, numCpuBoxes, before);
-    fflush(stdout);
-}
-static void gfxDynBootHook() {
-    int before = numCpuBoxes;
-    int dynStart = (playerCpuStart >= 0) ? playerCpuStart + playerCpuCount : 0;
-    if (!g_gfxStaticEnabled) return;
-    if (numCpuBoxes + GFX_DYN_BOXES > 3800) {
-        printf("ps2 gfx details AUS (abendfenster): cpuBoxes=%d + %d > 3800\n",
-               numCpuBoxes, GFX_DYN_BOXES);
-        fflush(stdout);
-        return;
-    }
-    if (gfxBuildEvening(&g_gfxState, &g_gfxHost) != GFX_DYN_BOXES) {
-        printf("ps2 gfx details AUS (abendfenster): nur %d boxen gebaut\n",
-               g_gfxState.dynCount);
-        fflush(stdout);
-        return;
-    }
-    g_gfxDynEnabled = 1;
-    printf("ps2 gfx details ready abendfenster=%d cpu_boxes=%d dyn_start=%d first=%d\n",
-           g_gfxState.dynCount, numCpuBoxes, dynStart, before);
-    fflush(stdout);
-}
-static void gfxRenderTickHook() {
-    if (!g_gfxDynEnabled) return;
-    gfxEveningTick(&g_gfxState, &g_gfxHost, glowAmt); // GTA-GFX-DETAILS HOOK
-}
-// ---- GTA-GFX-BUS-SHELTERS HOOK: PS2-Grafik-Pfeiler 12 (Haltestellen-Haeuschen) ----
-// Host wie GFX-Details: addBox -> appendCpuBox (Handle = CpuBox-Index),
-// Achsen aus vlAxesFromRPY(yaw, 0, 0) oben wiederverwendet. 0 wallCols:
-// die Haeuschen stehen mit Abstand neben den Fahrbahnen und werden
-// nie als Wandkollision gemeldet. Kein Tick: rein statisch, nach dem
-// einmaligen Aufbau 0 Laufzeit-Kosten. Reihenfolge: gfxBusBootHook
-// laeuft beim Weltbau direkt nach gfxStaticBootHook VOR dem
-// Spieler-Block (Index < playerCpuStart, statisches
-// gta_far_render-Grid bis 450 m).
-// Pool-Wache: ohne GFXBUS_TOTAL_BOXES freie Plaetze in cpuBoxes[3800]
-// bleibt das Modul aus (kein Ueberlauf).
-struct GfxBusShelterAdapter : public GfxBusShelterHost {
-    virtual int addBox(float cx, float cy, float cz, float yaw,
-                       float hx, float hy, float hz,
-                       int r, int g, int b, int glow) {
-        float ax0[3], ax1[3], ax2[3];
-        float cen[3];
-        int ci;
-        vlAxesFromRPY(yaw, 0.0f, 0.0f, ax0, ax1, ax2);
-        cen[0] = cx; cen[1] = cy; cen[2] = cz;
-        ci = appendCpuBox(cen, ax0, ax1, ax2, hx, hy, hz, 0.0f,
-                          makeColor(r, g, b));
-        if (ci < 0) return -1;
-        cpuBoxes[ci].texTop = -1;
-        cpuBoxes[ci].texSide = -1;
-        if (glow) cpuBoxes[ci].glow = 1;
-        return ci;
-    }
-};
-static GfxBusShelterState g_gfxBusState;
-static GfxBusShelterAdapter g_gfxBusHost;
-static int g_gfxBusEnabled = 0;
-static void gfxBusBootHook() {
-    int before = numCpuBoxes;
-    if (numCpuBoxes + GFXBUS_TOTAL_BOXES > 3800) {
-        printf("ps2 gfx bus shelters AUS: cpuBoxes=%d + %d > 3800\n",
-               numCpuBoxes, GFXBUS_TOTAL_BOXES);
-        fflush(stdout);
-        return;
-    }
-    gfxBusShelterReset(&g_gfxBusState);
-    if (gfxBusShelterBuild(&g_gfxBusState, &g_gfxBusHost) != GFXBUS_TOTAL_BOXES) {
-        printf("ps2 gfx bus shelters AUS: nur %d boxen gebaut\n",
-               g_gfxBusState.builtBoxes);
-        fflush(stdout);
-        return;
-    }
-    g_gfxBusEnabled = 1;
-    printf("ps2 gfx bus shelters ready boxen=%d cpu_boxes=%d first=%d\n",
-           g_gfxBusState.builtBoxes, numCpuBoxes, before);
-    fflush(stdout);
-}
-// ---- GTA-GFX-GUARDRAILS-POSTS HOOK: PS2-Grafik-Pfeiler 14 (Leitplanken/Pfosten/Tafeln) ----
-// Host: addBox -> appendCpuBox (Handle = CpuBox-Index), Achsen aus
-// R = Rz(yaw) (vlAxesFromRPY oben wiederverwendet). 0 wallCols: alle
-// Boxen stehen am Fahrbahnrand. Reihenfolge: gfxGuardBootHook laeuft
-// beim Weltbau VOR dem Spieler-Block (Index < playerCpuStart,
-// statisches gta_far_render-Grid bis 450 m). Pool-Wache: ohne
-// GFXG_TOTAL_BOXES freie Plaetze in cpuBoxes[3800] bleibt das Modul
-// aus (kein Ueberlauf).
-struct GtaGfxGuardAdapter : public GtaGfxGuardHost {
-    virtual int addBox(float cx, float cy, float cz,
-                       float yaw,
-                       float hx, float hy, float hz,
-                       int texId, int r, int g, int b, int glow) {
-        float ax0[3], ax1[3], ax2[3];
-        float cen[3];
-        int ci;
-        vlAxesFromRPY(yaw, 0.0f, 0.0f, ax0, ax1, ax2);
-        cen[0] = cx; cen[1] = cy; cen[2] = cz;
-        ci = appendCpuBox(cen, ax0, ax1, ax2, hx, hy, hz, 0.0f,
-                          makeColor(r, g, b));
-        if (ci < 0) return -1;
-        cpuBoxes[ci].texTop = texId;
-        cpuBoxes[ci].texSide = texId;
-        if (glow) cpuBoxes[ci].glow = 1;
-        return ci;
-    }
-};
-static GtaGfxGuardState g_gfxGuardState;
-static GtaGfxGuardAdapter g_gfxGuardHost;
-static int g_gfxGuardEnabled = 0;
-static void gfxGuardBootHook() {
-    int before = numCpuBoxes;
-    if (numCpuBoxes + GFXG_TOTAL_BOXES > 3800) {
-        printf("ps2 gfx guardrails AUS: cpuBoxes=%d + %d > 3800\n",
-               numCpuBoxes, GFXG_TOTAL_BOXES);
-        fflush(stdout);
-        return;
-    }
-    gfxGuardReset(&g_gfxGuardState);
-    if (gfxGuardBuildStatic(&g_gfxGuardState, &g_gfxGuardHost) != GFXG_TOTAL_BOXES) {
-        printf("ps2 gfx guardrails AUS: nur %d boxen gebaut\n",
-               g_gfxGuardState.staticCount);
-        fflush(stdout);
-        return;
-    }
-    g_gfxGuardEnabled = 1;
-    printf("ps2 gfx guardrails ready planken=%d pfosten=%d tafeln=%d cpu_boxes=%d first=%d\n",
-           g_gfxGuardState.railCount, g_gfxGuardState.postCount,
-           g_gfxGuardState.signCount, numCpuBoxes, before);
-    fflush(stdout);
-}
-#include "gta_radar_hud.h" // GTA-RADAR-HUD HOOK: Bezel/N-Pip/Wegpfeil/Popups/Ausdauer
-#include "gta_gps_bus_travel.h" // GTA-GPS-BUS HOOK: GPS-Zielpfeil + Linienbus-Haltestellen
-static int gpsBusNearStopIdx(void) { gpsBusEnsureInit(); return g_gpsBus.nearStop; }
-static int gpsBusOverlayOpen(void) { gpsBusEnsureInit(); return g_gpsBus.overlayOpen; }
-static void gpsBusFrameHook(float dt, unsigned int pressed, bool *crossUsed, bool *squareUsed) {
-    int canUse, ev, keyCross, keySquare;
-    gpsBusEnsureInit();
-    if (gpsCustomReached(playerX, playerY)) sfxPlay(SFX_CLICK);
-    canUse = !drivingBulli && portalInterior < 0 && !msgModal && !pauseOpen
-        && paperChannelNpc < 0 && tagesChannel < 0 && seminarChannel < 0
-        && !potatoChannel && !comicActive && !rouletteScuffleActive
-        && portalFadeT <= 0.0f && complaintCount <= 0;
-    keyCross = (pressed & (uint32)sk::PADCROSS) != 0 && !*crossUsed;
-    keySquare = (pressed & (uint32)sk::PADSQUARE) != 0 && !*squareUsed;
-    ev = gpsBusThink(dt, playerX, playerY, geld, pwWanted.stars, canUse,
-                     (pressed & (uint32)sk::PADUP) != 0,
-                     (pressed & (uint32)sk::PADDOWN) != 0,
-                     keyCross,
-                     (pressed & (uint32)sk::PADCIRCLE) != 0,
-                     keySquare);
-    if (ev == GPS_BUS_EV_OPEN || ev == GPS_BUS_EV_NAV) { sfxPlay(SFX_CLICK); *crossUsed = true; }
-    else if (ev == GPS_BUS_EV_CLOSE) { if ((pressed & (uint32)sk::PADCIRCLE) != 0) sfxPlay(SFX_CLICK); }
-    else if (ev == GPS_BUS_EV_TRAVEL) { spendMoney(kBusFareEUR, "FAHRKARTE"); sfxPlay(SFX_CLICK); *crossUsed = true; }
-    else if (ev == GPS_BUS_EV_ERR_MONEY) { showMsg("FAHRKARTE KOSTET 2 EUR", "GELD REICHT NICHT", "", "", 255, 170, 90, 2.5f, false); audioTone(2); *crossUsed = true; }
-    else if (ev == GPS_BUS_EV_ERR_SAME) { *crossUsed = true; }
-    else if (ev == GPS_BUS_EV_ERR_WANTED) { showMsg("BUS FAEHRT NICHT", "FAHNDUNG LAEUFT", "", "", 255, 120, 90, 2.5f, false); audioTone(2); *crossUsed = true; }
-    else if (ev == GPS_BUS_EV_GPSTARGET) {
-        const GtaBusStop *dst = &kBusStops[g_gpsBus.selStop];
-        sfxPlay(SFX_CLICK); *squareUsed = true;
-        showMsg("GPS-ZIEL GESETZT", dst->name, "", "", 120, 255, 140, 2.0f, false);
-    }
-    if (gpsBusFadeStep(dt)) {
-        const GtaBusStop *dst = &kBusStops[g_gpsBus.destStop];
-        playerX = dst->x; playerY = dst->y; playerYaw = wrapYaw(dst->faceYaw);
-        dayClock += (float)kBusMinGameMin / 60.0f;
-        if (dayClock >= 24.0f) dayClock -= 24.0f;
-        char abuf[44];
-        snprintf(abuf, sizeof(abuf), "BUS ANGEKOMMEN: %s", dst->name);
-        showMsg(abuf, "", "", "", 120, 255, 140, 2.5f, false);
-        sfxPlay(SFX_CLICK);
-    }
-}
-// ---- WAVE4-HC HOOK: Gross-Hesepe-Bulli-Auftraege -------------------
-// Start: L1-Tipp im Bulli am LAB-Tor (0,-20), 25 m Radius. L1 ist im
-// Bulli frei: zu Fuss sperrt die Betreuer-Weiche !drivingBulli, und
-// updateBulliDriving nutzt L1 nicht. Belegt im Bulli sind R1 (Radio),
-// L3/R3 (Hupe), DREIECK (Aussteigen), KREUZ (Tanken/Laden, gehalten
-// Gas), VIERECK (Abladen/Bremse) sowie R2/L2 (Gas/Bremse) - darum
-// kein R3, L2 oder VIERECK als Starttaste.
-// Je Bildfolge ein hcTick; Zwischenziele setzen das GPS-Ziel neu,
-// Erfolg bucht EUR ueber addGeld plus Ruf, Floating-Popup + Fanfare.
-static float hcLabGateDist(float px, float py) {
-    float dx = px - 0.0f;
-    float dy = py + 20.0f;
-    return sqrtf(dx * dx + dy * dy);
-}
-// GTA-TROPHIES HOOK: 10 Live-Trigger je Spielbild + Toast-Uhr.
-// Live-Pfad in updateGame (Hauptmenue/Pause/Modal schon raus; im
-// Fotomodus steht die Uhr still). Jede Freischaltung spielt genau
-// einmal die Fanfare SFX_UPGRADE (sfxOut==1 aus trUnlock).
-static void trFrameHook(float dt) {
-    int sfxOut;
-    float px;
-    float py;
-    int zoneDone;
-    if (msgModal || gpcPhotoActive(&g_gpc)) return; // Modal/Foto: Stand haelt
-    px = drivingBulli ? bulliX : playerX;
-    py = drivingBulli ? bulliY : playerY;
-    // TR_ERSTER_TAG: Tag >= 1 erreicht.
-    sfxOut = 0;
-    if (dayNumber >= 1) trUnlock(TR_ERSTER_TAG, &sfxOut);
-    if (sfxOut == 1) sfxPlay(SFX_UPGRADE);
-    // TR_B68_SCHNELLFAHRER: Bulli >= 80 km/h (B68/B218, hslKmh 0..95).
-    sfxOut = 0;
-    if (drivingBulli && hslKmh(bulliSpeed) >= 80) trUnlock(TR_B68_SCHNELLFAHRER, &sfxOut);
-    if (sfxOut == 1) sfxPlay(SFX_UPGRADE);
-    // TR_WELTENTDECKER: alle 6 Aussenzonen (wm1ZoneAtIndex 0..5).
-    zoneDone = 0;
-    if (portalInterior < 0) zoneDone = trRecordZone(wm1ZoneAtIndex(px, py));
-    if (zoneDone == 1) sfxPlay(SFX_UPGRADE);
-    // TR_MUSTERHEIM_RUF90: Ruf >= 90.
-    sfxOut = 0;
-    if (ruf >= 90) trUnlock(TR_MUSTERHEIM_RUF90, &sfxOut);
-    if (sfxOut == 1) sfxPlay(SFX_UPGRADE);
-    // TR_EIGENHEIM: Privathaus ab Stufe 1.
-    sfxOut = 0;
-    if (privHausStufe >= 1) trUnlock(TR_EIGENHEIM, &sfxOut);
-    if (sfxOut == 1) sfxPlay(SFX_UPGRADE);
-    // TR_VOLL_AUSBAU: alle 4 Heim-Ausbaustufen (heimExpMask == 0xF).
-    sfxOut = 0;
-    if (heimExpMask == 0xFu) trUnlock(TR_VOLL_AUSBAU, &sfxOut);
-    if (sfxOut == 1) sfxPlay(SFX_UPGRADE);
-    // TR_BAHNHOF_KURIER: erster Hesepe-Auftrag erledigt (Bahnhof-POI).
-    sfxOut = 0;
-    if (hcDoneCount() >= 1) trUnlock(TR_BAHNHOF_KURIER, &sfxOut);
-    if (sfxOut == 1) sfxPlay(SFX_UPGRADE);
-    // TR_AUFTRAGS_SERIE_X3: 3 Bulli-Auftraege in Folge (Serie >= 3).
-    sfxOut = 0;
-    if (hcStreakCount() >= 3) trUnlock(TR_AUFTRAGS_SERIE_X3, &sfxOut);
-    if (sfxOut == 1) sfxPlay(SFX_UPGRADE);
-    // TR_NACHTSCHICHT: nachts im Bulli (nightAmt > 0.5, ca. 20-6 Uhr).
-    sfxOut = 0;
-    if (drivingBulli && nightAmt > 0.5f) trUnlock(TR_NACHTSCHICHT, &sfxOut);
-    if (sfxOut == 1) sfxPlay(SFX_UPGRADE);
-    // TR_KASSENKROESUS: Geld >= 2500 EUR.
-    sfxOut = 0;
-    if (geld >= 2500) trUnlock(TR_KASSENKROESUS, &sfxOut);
-    if (sfxOut == 1) sfxPlay(SFX_UPGRADE);
-    trTick(dt);
-}
-
-static void hcFrameHook(float dt, unsigned int pressed, float elapsed) {
-    float tx = 0.0f, ty = 0.0f;
-    char lab[24];
-    int ev, eur = 0, rufGain = 0, started;
-    lab[0] = 0;
-    hcEnsureInit();
-    if (drivingBulli && (pressed & (uint32)sk::PADL1) != 0) {
-        if (hcIsActive()) {
-            if (hcCurrentTarget(&tx, &ty, lab, (int)sizeof(lab)))
-                gpsSetCustomTarget(tx, ty, lab);
-        } else if (hcLabGateDist(bulliX, bulliY) <= 25.0f) {
-            started = hcStartNext(elapsed, &tx, &ty, lab, (int)sizeof(lab));
-            if (started) {
-                gpsSetCustomTarget(tx, ty, lab);
-                showMsg("GROSS-AUFTRAG", lab, "GPS-ZIEL GESETZT", "",
-                        120, 255, 140, 2.5f, false);
-                sfxPlay(SFX_CLICK);
-                printf("hc contract start label=%s x=%.1f y=%.1f\n",
-                       lab, (double)tx, (double)ty);
-                fflush(stdout);
-            }
-        }
-    }
-    ev = hcTick(dt, bulliX, bulliY, drivingBulli ? 1 : 0, &eur, &rufGain, NULL);
-    if (ev == HC_EV_PICKUP || ev == HC_EV_MIDWAY) {
-        if (hcCurrentTarget(&tx, &ty, lab, (int)sizeof(lab))) {
-            gpsSetCustomTarget(tx, ty, lab);
-            sfxPlay(SFX_CLICK);
-            printf("hc contract leg=%d label=%s x=%.1f y=%.1f\n",
-                   ev, lab, (double)tx, (double)ty);
-            fflush(stdout);
-        }
-    } else if (ev == HC_EV_DELIVERED) {
-        int geldBefore = geld;
-        int rufBefore = ruf;
-        int dGeld, dRuf;
-        addGeld(eur);
-        ruf = clampRufVal(ruf + rufGain);
-        dGeld = geld - geldBefore;
-        dRuf = ruf - rufBefore;
-        if (dGeld != 0) gtaHudSpawnLabeled("AUFTRAG", dGeld, 0, geld, ruf);
-        if (dRuf != 0) gtaHudSpawnLabeled("RUF", dRuf, 1, geld, ruf);
-        gpsClearCustomTarget();
-        sfxPlay(SFX_UPGRADE);
-        showMsg("AUFTRAG ERLEDIGT", "GELD UND RUF GUTGESCHRIEBEN",
-                "L1 AM LAB-TOR = NEUER AUFTRAG", "",
-                120, 255, 140, 3.0f, false);
-        printf("hc contract delivered eur=%d ruf=%d geld=%d rufNow=%d\n",
-               eur, rufGain, geld, ruf);
-        fflush(stdout);
-    } else if (ev == HC_EV_TIMEOUT) {
-        gpsClearCustomTarget();
-        audioTone(2);
-        showMsg("AUFTRAG ABGELAUFEN", "SERIE ZURUECKGESETZT",
-                "L1 AM LAB-TOR = NEUER AUFTRAG", "",
-                255, 170, 90, 3.0f, false);
-        printf("hc contract timeout\n");
-        fflush(stdout);
-    }
-}
-static void gpsBusDrawHudHook(qword_t **q) {
-    gpsBusEnsureInit();
-    if (gameState == GS_PLAY && !pauseOpen && !msgModal && !msgSticky && portalInterior < 0) {
-        float gx, gy, topY = 10.0f;
-        char lab[24];
-        if (msgCount > 0 && msgTtl > 0.0f) topY = 28.0f + (float)msgCount * 19.0f;
-        if (gmpFanfareActive(&g_polish) && topY < 116.0f) topY = 116.0f;
-        gpsActiveGoal(playerX, playerY, tgtX, tgtY, tgtName, &gx, &gy, lab, (int)sizeof(lab));
-        int gpsPillDrew = gpsDrawHud(q, playerX, playerY, playerYaw, gx, gy, lab, topY, modalAnimT); // WAVE4-HC HOOK: Pillenstand fuer Auftragszeile
-        if (hcIsActive()) { // WAVE4-HC HOOK: Auftragszeile unter der GPS-Pille
-            char hbuf[48];
-            float hy = topY + (gpsPillDrew ? 28.0f : 4.0f); // Pille ist 24 px hoch (kGpsPillH)
-            float tw2;
-            hcFormatHudLine(hbuf, (int)sizeof(hbuf));
-            tw2 = uiTextWidth(hbuf, 0.9f);
-            emitGlassPanel(q, 320.0f - tw2 * 0.5f - 8.0f, hy, tw2 + 16.0f, 20.0f, 120, 220, 255);
-            drawUiText(q, 320.0f - tw2 * 0.5f, hy + 4.0f, hbuf, 170, 230, 255, 0.9f);
-        }
-        gpsDrawBusOverlay(q, playerX, playerY);
-    }
-    gpsDrawBusFade(q);
-}
-
-static void gtaMapHookRectA(void *ctx, float x, float y, float w, float h, int r, int g, int b, int a) {
-    emitScreenQuadA((qword_t **)ctx, x, y, w, h, r, g, b, a);
-}
-static void gtaMapHookRect(void *ctx, float x, float y, float w, float h, int r, int g, int b) {
-    emitScreenQuad((qword_t **)ctx, x, y, w, h, r, g, b);
-}
-static float gtaMapHookText(void *ctx, float x, float y, const char *text, int r, int g, int b, float scale) {
-    return drawUiText((qword_t **)ctx, x, y, text, r, g, b, scale);
-}
-static void gtaMapHookTri(void *ctx, float x0, float y0, float x1, float y1, float x2, float y2, int r, int g, int b) {
-    emitPacketTri((qword_t **)ctx, x0, y0, x1, y1, x2, y2, r, g, b);
-}
 // ---- 2D-Radar (unten rechts, 538..630 x 346..438) -------------------
 // Blick-orientiert: Spieler-Dreieck zeigt nach oben, die Welt dreht
 // sich darunter; "N" markiert Norden am Rand. Reichweite 42 m auf
@@ -16415,47 +13884,11 @@ static void radarDot(qword_t **pq, float wx, float wy, float size,
     if (dx * dx + dy * dy > 42.0f * 42.0f) return;
     emitScreenQuad(pq, sx - size * 0.5f, sy - size * 0.5f, size, size, r, g, b);
 }
-// GTA-RADAR-ROADS HOOK: 4-Ecken-Quad-Sink fuer rr1Draw -> emitPacketTri
-// (zwei Dreiecke p0,p1,p2 + p0,p2,p3 wie radarQuad). GS-Alpha 110/128
-// wird gegen die dunkle Glasfuellung (13,17,26) geblendet, weil
-// emitPacketTri fest Alpha 0x80 schreibt.
-static void rr1QuadSink(void *ctx, float x0, float y0, float x1, float y1,
-                        float x2, float y2, float x3, float y3,
-                        int r, int g, int b) {
-    qword_t **pq = (qword_t **)ctx;
-    int rr = (r * 110 + 13 * 18) / 128;
-    int gg = (g * 110 + 17 * 18) / 128;
-    int bb = (b * 110 + 26 * 18) / 128;
-    emitPacketTri(pq, x0, y0, x1, y1, x2, y2, rr, gg, bb);
-    emitPacketTri(pq, x0, y0, x2, y2, x3, y3, rr, gg, bb);
-}
 static void drawRadar(qword_t **q) {
-    gtaHudDrawRadarFrame(q); // GTA-RADAR-HUD HOOK: dunkelgoldener Radar-Rahmen
     emitGlassPanel(q, 538.0f, 346.0f, 92.0f, 92.0f, 150, 160, 175);
-    {   // GTA-RADAR-ROADS HOOK: echte Hesepe-Strassen/Kanal/Bahn unter
-        // allen Markern (nach Radar-Hintergrund, vor Spieler-Pfeil/N-Pip).
-        float rrFocusX = drivingBulli ? bulliX : playerX;
-        float rrFocusY = drivingBulli ? bulliY : playerY;
-        float rrFocusYaw = drivingBulli ? bulliYaw : playerYaw;
-        int rrInInterior = (playerInHall() || portalInterior >= 0) ? 1 : 0;
-        rr1Draw(rrFocusX, rrFocusY, rrFocusYaw, drivingBulli ? 1 : 0, rrInInterior, rr1QuadSink, q);
-    }
     // Mittelkreuz dezent (Lesbarkeit im Dunkelbereich)
     emitScreenQuad(q, 541.0f, kRadarCY, 86.0f, 1.0f, 38, 46, 60);
     emitScreenQuad(q, kRadarCX, 349.0f, 1.0f, 86.0f, 38, 46, 60);
-    if (portalInterior >= 0) { // Radar in der Dimension: nur dieser Raum + Personal
-        const VillageBuilding *pb2 = &kVillageBuildings[portalInterior];
-        float pcx = kPortalOffX[portalInterior];
-        float pw2 = portalInterior == 4 ? 10.0f : pb2->w;
-        float pd2 = portalInterior == 4 ? 8.0f : pb2->d;
-        radarLine(q, pcx - pw2 * 0.5f, -pd2 * 0.5f, pcx + pw2 * 0.5f, -pd2 * 0.5f, 200, 210, 220, 2.0f);
-        radarLine(q, pcx - pw2 * 0.5f, pd2 * 0.5f, pcx + pw2 * 0.5f, pd2 * 0.5f, 200, 210, 220, 2.0f);
-        radarLine(q, pcx - pw2 * 0.5f, -pd2 * 0.5f, pcx - pw2 * 0.5f, pd2 * 0.5f, 200, 210, 220, 2.0f);
-        radarLine(q, pcx + pw2 * 0.5f, -pd2 * 0.5f, pcx + pw2 * 0.5f, pd2 * 0.5f, 200, 210, 220, 2.0f);
-        if (portalStaffNpc >= 0 && portalStaffNpc < numNpcs)
-            radarDot(q, npcs[portalStaffNpc].curX, npcs[portalStaffNpc].curY, 6.0f, 255, 215, 110);
-        radarDot(q, pcx, pb2->tuerNord ? pd2 * 0.5f - 0.55f : -(pd2 * 0.5f - 0.55f), 8.0f, 255, 105, 180);
-    } else {
     // Strassen: Hauptstrasse und Torweg zur Halle
     radarQuad(q, -40.0f, -34.5f, 40.0f, -29.5f, 66, 70, 78);
     radarQuad(q, -1.8f, -32.0f, 1.8f, -8.0f, 80, 80, 74);
@@ -16478,7 +13911,7 @@ static void drawRadar(qword_t **q) {
         else radarDot(q, vb->x, vb->y, 5.0f, 120, 125, 135);
     }
     radarDot(q, 9.5f, -9.9f, 8.0f, 185, 110, 255);
-    if (tanzActive) radarDot(q, kTanzX, kTanzY, 9.0f, 255, 120, 200); // Tanz: pink
+    if (tanzActive) radarDot(q, kTanzX, kTanzY, 9.0f, 255, 205, 90); // Tanz: gold
     // Personen: Bewohner weiss, Polizei blau, Sicherheit gelb,
     // Eindringlinge rot, Steueramt orange (nur sichtbare Figuren).
     for (int i = 0; i < numNpcs; i++) {
@@ -16502,7 +13935,7 @@ static void drawRadar(qword_t **q) {
         radarDot(q, kRouletteX[rouletteSpot], kRouletteY[rouletteSpot],
                  7.0f + pulse * 5.0f, 90, 255, 130);
     }
-    } // Ende Radar-Aussenwelt (Dimension oben)
+    // Ende Radar-Aussenwelt
     {   // Pulsierender Gold-Blip am aktuellen Ziel (tgtX/tgtY)
         float sx, sy;
         radarProjRaw(tgtX, tgtY, &sx, &sy);
@@ -16516,20 +13949,18 @@ static void drawRadar(qword_t **q) {
             emitScreenQuad(q, sx - c2 * 0.5f, sy - c2 * 0.5f, c2, c2, 255, 240, 170);
         }
     }
-    {   // GTA-RADAR-HUD HOOK: Off-Radar-Zielpfeil am Rand (nur ausserhalb 42 m)
-        float wsx, wsy;
-        radarProjRaw(tgtX, tgtY, &wsx, &wsy);
-        gtaHudDrawWaypoint(q, wsx - kRadarCX, wsy - kRadarCY, modalAnimT);
-    }
     // Spieler-Dreieck (zeigt nach oben = Blickrichtung), dunkler Saum.
     emitPacketTri(q, kRadarCX, kRadarCY - 11.0f, kRadarCX + 8.0f, kRadarCY + 8.0f,
                   kRadarCX - 8.0f, kRadarCY + 8.0f, 13, 17, 26);
     emitPacketTri(q, kRadarCX, kRadarCY - 8.0f, kRadarCX + 6.0f, kRadarCY + 6.0f,
                   kRadarCX - 6.0f, kRadarCY + 6.0f, 245, 245, 245);
-    // GTA-RADAR-HUD HOOK: rotierender N-Kompass-Pip (Goldraute + N) am Rand.
-    gtaHudDrawNorthPip(q, playerYaw, kRadarCX, kRadarCY);
-    // GTA-RADAR-HUD HOOK: Ausdauerbalken direkt unter dem Radar.
-    gtaHudDrawStaminaBar(q, stamina, invCoffeeT, modalAnimT);
+    // Nordmarkierung am Rand: Norden in Radar-Koordinaten.
+    {
+        float syaw = sinf(playerYaw), cyaw = cosf(playerYaw);
+        float nx = kRadarCX + (-cyaw) * 34.0f;
+        float ny = kRadarCY - syaw * 34.0f;
+        drawUiText(q, nx - 4.0f, ny - 6.0f, "N", 255, 215, 110, 0.75f);
+    }
 }
 
 // HUD: oben links Tageskarte (Tag, Status-Pips, Ziel, Stand), oben
@@ -16543,25 +13974,41 @@ static void drawUiTextCentered(qword_t **pq, float cx, float y, const char *text
     drawUiText(pq, cx - w * 0.5f, y, text, r, g, b, scale);
 }
 
-#include "gta_menu_grants.h" // Y-Achse, Mixer-Gains, Foerderprogramme, Tagesbilanz
-#define GTA_ONBOARDING_HOST 1 // GTA-ONBOARDING HOOK: Host-Anbindung aktiv
-#include "gta_onboarding_help.h" // GTA-ONBOARDING HOOK: Erster-Tag-Checkliste + Steuerung (R3)
-#undef GTA_ONBOARDING_HOST
 // Hauptmenue-Zeichnung (GS_MENU): dunkle Abdeckung ueber der Welt,
 // Glaskarte mit Goldrand, Titel in Red-Hat-Display-Atlasglyphen.
 static void drawMainMenu(qword_t **q) {
-    // GS-Alpha 0..128 (128 = voll deckend): 52 laesst die 3D-Welt klar durchscheinen.
-    emitScreenQuadA(q, 0.0f, 0.0f, 640.0f, 448.0f, 6, 8, 14, 52);
+    emitScreenQuadA(q, 0.0f, 0.0f, 640.0f, 448.0f, 6, 8, 14, 150);
     emitScreenQuadA(q, 0.0f, 0.0f, 640.0f, 6.0f, 205, 45, 50, 255);
-    float px = 80.0f, py = 44.0f, pw = 480.0f, ph = 392.0f; // GTA-DIFFICULTY HOOK: +48 fuer Modus-Zeile + Hinweis
+    // Lebhafte Rahmen-Deko: Goldbalken unten, rote Eckfluegel und
+    // eine laufende Lichtkante oben (Zeit aus modalAnimT).
+    emitScreenQuadA(q, 0.0f, 442.0f, 640.0f, 6.0f, 255, 210, 90, 255);
+    {   // Laufende helle Striche auf dem Goldbalken (Lebendigkeit)
+        float off = fmodf(modalAnimT * 90.0f, 80.0f);
+        for (int d = 0; d < 8; d++) {
+            float dx = (float)d * 80.0f + off - 40.0f;
+            if (dx > -24.0f && dx < 640.0f)
+                emitScreenQuadA(q, dx, 443.5f, 22.0f, 3.0f, 255, 245, 200, 210);
+        }
+    }
+    emitScreenQuadA(q, 0.0f, 0.0f, 14.0f, 448.0f, 205, 45, 50, 90);
+    emitScreenQuadA(q, 626.0f, 0.0f, 14.0f, 448.0f, 205, 45, 50, 90);
+    {
+        float lx = fmodf(modalAnimT * 260.0f, 760.0f) - 60.0f;
+        if (lx > -40.0f && lx < 640.0f)
+            emitScreenQuadA(q, lx, 6.0f, 46.0f, 3.0f, 255, 230, 160, 220);
+    }
+    float px = 80.0f, py = 44.0f, pw = 480.0f, ph = 344.0f;
     emitGlassPanel(q, px, py, pw, ph, 255, 210, 90);
     const char *title = "EXKREMENTE IM ASYLHEIM";
     float tw = uiTextWidth(title, 2.0f);
     float tsc = tw > 440.0f ? 2.0f * 440.0f / tw : 2.0f;
     tw = uiTextWidth(title, tsc);
-    drawUiText(q, 320.0f - tw * 0.5f, py + 18.0f, title, 255, 210, 90, tsc);
+    drawUiText(q, 320.0f - tw * 0.5f + 2.0f, py + 20.0f, title, 120, 30, 32, tsc); // Schlagschatten
+    { int tg = 198 + (int)(26.0f * sinf(modalAnimT * 2.2f));
+      if (tg < 165) tg = 165; else if (tg > 235) tg = 235;
+      drawUiText(q, 320.0f - tw * 0.5f, py + 18.0f, title, 255, tg, 90, tsc); }
     drawUiTextCentered(q, 320.0f, py + 18.0f + 16.0f * tsc + 8.0f,
-                       "LAB BRAMSCHE-HESEPE . PS2 EDITION",
+                       "Bramsche-Hesepe . Steuerwoche . Dorfleben",
                        170, 230, 255, 1.0f);
     float dy = py + 18.0f + 16.0f * tsc + 30.0f;
     emitScreenQuadA(q, px + 24.0f, dy, pw - 48.0f, 1.0f, 255, 210, 90, 160);
@@ -16590,31 +14037,33 @@ static void drawMainMenu(qword_t **q) {
         drawUiText(q, px + 40.0f, oy, "STEUERUNG", 255, 210, 90, 1.4f);
         static const char *helpLines[8] = {
             "L-STICK Laufen . R-STICK Umschauen",
-            "R3 Kamera 1st/3rd . L3 Sprinten",
-            "KREUZ Aktion halten an Stationen",
+            "KREUZ Springen + Aktion (halten = Bunny Hop)",
+            "D-PAD Inventar scrollen . SELECT Waffe wechseln",
+            "R1 Zielen/Schlag . R2 Schuss . L3 Sprinten",
             "VIERECK Kaufen/Liefern . KREIS Abbrechen",
-            "DREIECK Bulli ein/aus . R2 Gas . L2 Bremse",
-            "R1 Zielen . SELECT Waffe wechseln",
-            "START Pause/Uebersicht . SELECT Security-Ruf",
-            "R-STICK Y IN OPTIONEN = Y-ACHSE",
+            "DREIECK Bulli/Auto einsteigen . R2 Gas . L2 Bremse",
+            "AUTO KLAUEN: DREIECK am fremden Wagen",
+            "STERNE: Polizei -> BKA -> Bundeswehr",
         };
         for (int i = 0; i < 8; i++)
             drawUiText(q, px + 40.0f, oy + 30.0f + (float)i * 19.0f,
                        helpLines[i], 215, 222, 232, 0.95f);
     } else if (menuPage == 1) { // Optionen
         drawUiText(q, px + 40.0f, oy, "OPTIONEN", 255, 210, 90, 1.4f);
-        static const char *optLabels[9] = { // GTA-DIFFICULTY HOOK: SPIELMODUS als Zeile 7, ZURUECK wird 8
+        static const char *optLabels[6] = {
             "MUSIKLAUTSTAERKE", "EFFEKTLAUTSTAERKE", "STIMMEN",
-            "KAMERA", "SPRACHE", "Y-ACHSE",
-            "STEUERUNG ANZEIGEN", "SPIELMODUS", "ZURUECK",
+            "KAMERA", "STEUERUNG ANZEIGEN", "ZURUECK",
         };
-        for (int i = 0; i < 9; i++) { // GTA-DIFFICULTY HOOK
-            float ry = oy + 28.0f + (float)i * 24.0f;
+        for (int i = 0; i < 6; i++) {
+            float ry = oy + 36.0f + (float)i * 30.0f;
             bool sel = (i == menuOptSel);
             if (sel) {
+                int hlA = 78 + (int)(42.0f * sinf(modalAnimT * 4.0f));
+                if (hlA < 36) hlA = 36; else if (hlA > 120) hlA = 120;
                 emitScreenQuadA(q, px + 28.0f, ry - 3.0f, pw - 56.0f, 24.0f,
-                                255, 210, 90, 55);
-                drawUiText(q, px + 40.0f, ry, ">", 255, 230, 160, 1.15f);
+                                255, 210, 90, hlA);
+                float bnc = (sinf(modalAnimT * 6.0f) > 0.0f) ? 3.0f : 0.0f;
+                drawUiText(q, px + 40.0f + bnc, ry, ">", 255, 230, 160, 1.15f);
             }
             drawUiText(q, px + 64.0f, ry, optLabels[i],
                        sel ? 255 : 225, sel ? 230 : 230, sel ? 160 : 235, 1.1f);
@@ -16638,21 +14087,9 @@ static void drawMainMenu(qword_t **q) {
                            thirdPerson ? "3. PERSON" : "1. PERSON",
                            255, 230, 160, 1.15f);
             } else if (i == 4) {
-                drawUiText(q, px + pw - 90.0f, ry, "DE", 255, 230, 160, 1.15f);
-            } else if (i == 5) {
-                drawUiText(q, px + pw - 150.0f, ry,
-                           mgInvertY ? "INVERTIERT" : "NORMAL",
-                           255, 230, 160, 1.15f);
-            } else if (i == 6) {
                 drawUiText(q, px + pw - 90.0f, ry, ">", 255, 230, 160, 1.15f);
-            } else if (i == 7) { // GTA-DIFFICULTY HOOK: MODUS-Wert rechts
-                snprintf(buf, sizeof(buf), "MODUS: %s", gtaDiffLabel(gtaDiffCurrent()));
-                drawUiTextFit(q, px + pw - 212.0f, ry, buf, 255, 230, 160, 176.0f, 1.15f);
             }
         }
-        if (menuOptSel == 7) // GTA-DIFFICULTY HOOK: Kurzbeschreibung unter der Modus-Zeile
-            drawUiText(q, px + 64.0f, oy + 28.0f + 8.0f * 24.0f + 17.0f,
-                       gtaDiffHint(gtaDiffCurrent()), 170, 230, 255, 0.85f);
     } else { // Hauptliste
         static const char *items[6] = {
             "NEUES SPIEL", "WEITER", "OPTIONEN",
@@ -16662,11 +14099,16 @@ static void drawMainMenu(qword_t **q) {
             float ry = oy + 8.0f + (float)i * 31.0f;
             bool sel = (i == menuSel);
             bool dis = (i == 1 && !menuSessionStarted);
-            if (sel && !dis)
+            if (sel && !dis) {
+                int hlA = 78 + (int)(42.0f * sinf(modalAnimT * 4.0f));
+                if (hlA < 36) hlA = 36; else if (hlA > 120) hlA = 120;
                 emitScreenQuadA(q, px + 36.0f, ry - 3.0f, pw - 72.0f, 26.0f,
-                                255, 210, 90, 55);
-            if (sel)
-                drawUiText(q, px + 52.0f, ry, ">", 255, 230, 160, 1.25f);
+                                255, 210, 90, hlA);
+            }
+            if (sel) {
+                float bnc = (sinf(modalAnimT * 6.0f) > 0.0f) ? 4.0f : 0.0f;
+                drawUiText(q, px + 52.0f + bnc, ry, ">", 255, 230, 160, 1.25f);
+            }
             const char *label = items[i];
             if (dis) {
                 snprintf(buf, sizeof(buf), "%s (KEIN SPIELSTAND)", items[i]);
@@ -16677,11 +14119,6 @@ static void drawMainMenu(qword_t **q) {
             int lb = dis ? 130 : (sel ? 160 : 242);
             drawUiText(q, px + 80.0f, ry, label, lr, lg, lb, 1.25f);
         }
-        // GTA-DIFFICULTY HOOK: aktive Modus-Zeile (Links/Rechts wechselt)
-        snprintf(buf, sizeof(buf), "MODUS: %s", gtaDiffLabel(gtaDiffCurrent()));
-        drawUiText(q, px + 80.0f, oy + 194.0f, buf, 255, 210, 90, 1.15f);
-        drawUiText(q, px + 80.0f, oy + 214.0f, gtaDiffHint(gtaDiffCurrent()),
-                   170, 230, 255, 0.85f);
     }
     drawUiTextCentered(q, 320.0f, py + ph - 30.0f,
                        "Steuerkreuz Auswahl . Kreuz Bestaetigen . Kreis Zurueck",
@@ -16690,56 +14127,6 @@ static void drawMainMenu(qword_t **q) {
                py + ph - 16.0f, "Red Hat Display", 110, 120, 135, 0.6f);
 }
 
-static qword_t **gtaFxPQ; // GTA-SKY-FX HOOK: Paketstrom-Zeiger je Bild
-static qword_t **g_smsQ = NULL;
-static float g_smsLastClock = -1.0f;
-static void smsQuadFn(float x, float y, float w, float h, int r, int g, int b, int a) {
-    emitScreenQuadA(g_smsQ, x, y, w, h, r, g, b, a);
-}
-static float smsTextFn(float x, float y, const char *text, int r, int g, int b, float scale) {
-    return drawUiText(g_smsQ, x, y, text, r, g, b, scale);
-}
-static float smsMeasureFn(const char *text, float scale) {
-    return uiTextWidth(text, scale);
-}
-// GTA-PAUSE-LAYOUT HOOK: Host-Adapter fuer gta_pause_layout.h.
-// pauseRenderFrame zeichnet Rahmen/Tab-Leiste/Fuss ueber diese
-// Rueckrufe; im Bestandspanel bewusst nicht aktiviert (Raster-
-// Inhalt 15 Zeilen < Tab-0-Bestand, siehe Skript-Kopf).
-static void plQuadFn(void *user, int x0, int y0, int x1, int y1, int r, int g, int b, int a) {
-    emitScreenQuadA((qword_t **)user, (float)x0, (float)y0, (float)(x1 - x0), (float)(y1 - y0), r, g, b, a);
-}
-static void plTextFn(void *user, int x, int y, const char *text, int r, int g, int b, int scale100) {
-    drawUiText((qword_t **)user, (float)x, (float)y, text, r, g, b, (float)scale100 / 100.0f);
-}
-static void plDrawPauseFrame(qword_t **q, int tab) {
-    PauseLayoutDraw d;
-    d.quad = plQuadFn; d.text = plTextFn; d.user = q;
-    pauseRenderFrame(&d, tab);
-}
-// PS2-WEATHER-FX HOOK: Screen-Quad-Sink fuer wfxDraw (Alpha <= 44).
-static void wfxQuadSink(void *ctx, float x, float y, float w, float h,
-                        int r, int g, int b, int a) {
-    emitScreenQuadA((qword_t **)ctx, x, y, w, h, r, g, b, a);
-}
-// Host-Adapter fuer rebDraw: Quad opak (Blende im Modul), Text linkbuendig. // GTA-RADIO-EQ HOOK
-static void rebQuadSink(void *ctx, float x, float y, float w, float h, // GTA-RADIO-EQ HOOK
-                        int r, int g, int b) { // GTA-RADIO-EQ HOOK
-    emitScreenQuad((qword_t **)ctx, x, y, w, h, r, g, b); // GTA-RADIO-EQ HOOK
-} // GTA-RADIO-EQ HOOK
-static void rebTextSink(void *ctx, float x, float y, const char *text, // GTA-RADIO-EQ HOOK
-                        int r, int g, int b, float scale) { // GTA-RADIO-EQ HOOK
-    drawUiText((qword_t **)ctx, x, y, text, r, g, b, scale); // GTA-RADIO-EQ HOOK
-} // GTA-RADIO-EQ HOOK
-// Host-Adapter fuer ppDraw: Quad alpha (emitScreenQuadA), Text linkbuendig (drawUiText). // GTA-PHOTO-POLISH HOOK
-static void ppQuadSink(void *ctx, float x, float y, float w, float h, // GTA-PHOTO-POLISH HOOK
-                        int r, int g, int b, int a) { // GTA-PHOTO-POLISH HOOK
-    emitScreenQuadA((qword_t **)ctx, x, y, w, h, r, g, b, a); // GTA-PHOTO-POLISH HOOK
-} // GTA-PHOTO-POLISH HOOK
-static float ppTextSink(void *ctx, float x, float y, const char *text, // GTA-PHOTO-POLISH HOOK
-                        int r, int g, int b, float scale) { // GTA-PHOTO-POLISH HOOK
-    return drawUiText((qword_t **)ctx, x, y, text, r, g, b, scale); // GTA-PHOTO-POLISH HOOK
-} // GTA-PHOTO-POLISH HOOK
 static void drawHud(qword_t **q) {
     emitUiStateOn(q);
     if (gameState == GS_MENU) { // Hauptmenue ersetzt das Spiel-HUD
@@ -16750,45 +14137,14 @@ static void drawHud(qword_t **q) {
     // Regen: 32 duenne schraeg fallende 2D-Striche nur draussen
     // (viewEye[1] < -9.5), keine 3D-Geometrie, nur 64 Dreiecke.
     if (gameState == GS_PLAY && !pauseOpen && !msgModal
-        && portalInterior < 0 && weatherState == 2 && viewEye[1] < -9.5f) {
+        && !insideEnterableBuilding(playerX, playerY, 0)
+        && weatherState == 2 && viewEye[1] < -9.5f) {
         for (int ri = 0; ri < 32; ri++) {
             float yy = fmodf((float)(ri * 37) + gameClock * 340.0f, 470.0f) - 12.0f;
             float xx = fmodf(8.0f + (float)((ri * 197) % 624) + yy * 0.18f, 632.0f);
             emitPacketTri(q, xx + 5.0f, yy, xx + 6.0f, yy, xx + 1.0f, yy + 16.0f, 165, 195, 230);
             emitPacketTri(q, xx + 5.0f, yy, xx + 1.0f, yy + 16.0f, xx, yy + 16.0f, 165, 195, 230);
         }
-    }
-    mgDrawLedger(q); // Tagesbilanz-Overlay (gta_menu_grants.h)
-    gpcEnsureInit();
-    if (gpcBannerActive(&g_gpc)) {
-        const char *cname = gpcBannerCheatName(&g_gpc);
-        emitGlassPanel(q, 160.0f, 56.0f, 320.0f, 46.0f, 255, 200, 60);
-        float tw1 = uiTextWidth("CHEAT AKTIVIERT!", 1.3f);
-        float tw2 = cname ? uiTextWidth(cname, 1.0f) : 0.0f;
-        drawUiText(q, 320.0f - tw1 * 0.5f, 63.0f, "CHEAT AKTIVIERT!", 255, 215, 80, 1.3f);
-        if (cname) drawUiText(q, 320.0f - tw2 * 0.5f, 82.0f, cname, 245, 240, 230, 1.0f);
-    }
-    if (gpcPhotoActive(&g_gpc) && !pauseOpen && !msgModal && !msgSticky) {
-        { // GTA-PHOTO-POLISH HOOK: Rahmen im Fotomodus (REIN = 0 Quads wie bisher)
-            const char *ppStreet = hslCurrentStreet(); // GTA-PHOTO-POLISH HOOK: Strasse unter dem Spieler
-            ppDraw(ppQuadSink, q, ppTextSink, q, ppStreet, dayClock); // GTA-PHOTO-POLISH HOOK: Vorschau-Zeit steht in der Zeile
-        } // GTA-PHOTO-POLISH HOOK
-        const char *nt = gpcNoticeText(&g_gpc);
-        if (nt) {
-            float tw3 = uiTextWidth(nt, 1.0f);
-            emitGlassPanel(q, 320.0f - tw3 * 0.5f - 10.0f, 10.0f, tw3 + 20.0f, 24.0f, 110, 200, 190);
-            drawUiText(q, 320.0f - tw3 * 0.5f, 16.0f, nt, 235, 240, 245, 1.0f);
-        }
-        emitUiStateOff(q);
-        return;
-    }
-    if (gameState == GS_PLAY && !pauseOpen && !msgModal
-        && portalInterior < 0 && !playerInHall() && weatherState == 2) {
-        // PS2-WEATHER-FX HOOK: nur draussen, nie Hauptmenue/Pause/
-        // Weltkarte/Innenraum (Fotomodus kehrt oben schon zurueck).
-        wfxEnsureInit();
-        gWfxState.portalInterior = portalInterior;
-        wfxDraw(&gWfxState, glowAmt, wfxQuadSink, q);
     }
     char tbuf[72];
     // Meldungs-/Beschwerde-/Telefon-Karte bzw. Modal-Dialog.
@@ -16851,23 +14207,6 @@ static void drawHud(qword_t **q) {
             }
         }
     }
-    // GTA-MINIGAMES-POLISH HOOK: Fanfare-Banner oben mittig, 3,2 s
-    if (gameState == GS_PLAY && !pauseOpen && gmpFanfareActive(&g_polish)) {
-        emitGlassPanel(q, 150.0f, 64.0f, 340.0f, 48.0f, 255, 210, 90);
-        emitScreenQuadA(q, 154.0f, 68.0f, 332.0f, 40.0f, 24, 20, 10, 215);
-        float gmpTitleW = uiTextWidth(g_polish.fanfareTitle, 1.25f);
-        float gmpTitleSc = gmpTitleW > 320.0f ? 1.25f * 320.0f / gmpTitleW : 1.25f;
-        drawUiText(q, 320.0f - gmpTitleW * gmpTitleSc * 0.5f, 72.0f,
-                   g_polish.fanfareTitle, 255, 210, 90, gmpTitleSc);
-        float gmpSubW = uiTextWidth(g_polish.fanfareSub, 0.95f);
-        float gmpSubSc = gmpSubW > 320.0f ? 0.95f * 320.0f / gmpSubW : 0.95f;
-        drawUiText(q, 320.0f - gmpSubW * gmpSubSc * 0.5f, 92.0f,
-                   g_polish.fanfareSub, 245, 240, 220, gmpSubSc);
-    }
-    if (gameState == GS_PLAY && !pauseOpen && !gpcPhotoActive(&g_gpc) // GTA-RADIO-EQ HOOK
-        && !gtaMapIsOpen(&gtaMapState) && !gmpFanfareActive(&g_polish) && !trIsShowing()) { // GTA-RADIO-EQ HOOK
-        rebDraw(rebQuadSink, rebTextSink, q); // GTA-RADIO-EQ HOOK: Fanfare/Toast haben Vorrang, nichts ueberlappt
-    } // GTA-RADIO-EQ HOOK: nie im Foto-/Pause-/Karten-/Menue-HUD
     if (gameState == GS_PLAY && !pauseOpen && rouletteActive && !rouletteScuffleActive
         && rouletteSpot >= 0
         && !(msgCount > 0 && (msgTtl > 0.0f || msgModal || msgSticky))) {
@@ -16878,12 +14217,6 @@ static void drawHud(qword_t **q) {
                  (int)(sqrtf(rdx * rdx + rdy * rdy) + 0.5f));
         emitGlassPanel(q, 210.0f, 10.0f, 220.0f, 22.0f, 90, 255, 130);
         drawUiTextFit(q, 218.0f, 13.0f, tbuf, 170, 255, 190, 204.0f, 1.0f);
-    }
-    if (gameState == GS_PLAY && !pauseOpen && kotActive
-        && !(msgCount > 0 && (msgTtl > 0.0f || msgModal || msgSticky))) {
-        snprintf(tbuf, sizeof(tbuf), "KOT: %d . WC VERSTOPFT", kotCount);
-        emitGlassPanel(q, 210.0f, 36.0f, 220.0f, 22.0f, 160, 110, 60);
-        drawUiTextFit(q, 218.0f, 39.0f, tbuf, 255, 190, 120, 204.0f, 1.0f);
     }
     if (gameState == GS_PLAY && !pauseOpen) {
         int penSum = 0;
@@ -16980,15 +14313,6 @@ static void drawHud(qword_t **q) {
                 drawUiTextFit(q, 18.0f, 142.0f, tbuf, 255, 200, 90, 190.0f, 1.0f);
             }
         }
-        {   // GTA-STORY-QUESTS HOOK: Kapitel-/Mikro-Zeilen unter dem Panel.
-            char qb1[48], qb2[48];
-            float qy = 14.0f + tlh + 4.0f;
-            storyChapterLine(&gtaStoryState, qb1, sizeof(qb1));
-            storyMicroLine(&gtaStoryState, qb2, sizeof(qb2));
-            emitGlassPanel(q, 10.0f, qy, 206.0f, 42.0f, 90, 180, 160);
-            drawUiTextFit(q, 18.0f, qy + 5.0f, qb1, 140, 255, 190, 190.0f, 1.0f);
-            drawUiTextFit(q, 18.0f, qy + 24.0f, qb2, 170, 230, 255, 190.0f, 1.0f);
-        }
         // Geld-/Ruf-/Uhr-Kapsel oben rechts.
         emitGlassPanel(q, 452.0f, 10.0f, 178.0f, 56.0f, 120, 220, 150);
         snprintf(tbuf, sizeof(tbuf), "%d EUR", geld);
@@ -17022,71 +14346,40 @@ static void drawHud(qword_t **q) {
         }
         drawUiTextFit(q, barx + 46.0f, 43.0f, tbuf, 200, 220, 255, 70.0f, 0.8f);
     }
-    if (gameState == GS_PLAY && !pauseOpen) gtaHudDrawPopups(q); // GTA-RADAR-HUD HOOK
-    livingWorldHudHook(q); // GTA-LIVING-WORLD HOOK: Bezirksbanner ueber dem Radar
-    if (gameState == GS_PLAY && !pauseOpen && !gpcPhotoActive(&g_gpc) && !gtaMapIsOpen(&gtaMapState)) {
-        HslDraw hslDraw;
-        hslDraw.ctx = q;
-        hslDraw.quad = gtaMapHookRectA;
-        hslDraw.text = gtaMapHookText;
-        hslDrawHud(&hslDraw, drivingBulli ? 1 : 0, bulliSpeed, g_bulliFeel.gear);
-    } // GTA-HUD-STREET HOOK: Strasse + Bulli-Tacho nur im Spiel-HUD
-    if (gameState == GS_PLAY && !pauseOpen && !gpcPhotoActive(&g_gpc)
-        && !gtaMapIsOpen(&gtaMapState) && !gmpFanfareActive(&g_polish) && !trIsShowing()) {
-        hdDrawBanner(&g_hdState, gtaMapHookRectA, gtaMapHookText, q); // GTA-HESEPE-DISCOVERY HOOK: Entdeckungs-Banner nur im Spiel-HUD
-    }
-    if (gameState == GS_PLAY && !pauseOpen && !msgModal && !gpcPhotoActive(&g_gpc) && !gtaMapIsOpen(&gtaMapState)) {
-        trDrawToast(gtaMapHookRectA, gtaMapHookText, q); // GTA-TROPHIES HOOK: nur Spiel-HUD (nie Menue/Foto/Pause/Weltkarte)
-    }
-    aliveHudHook(q); // HESEPE-ALIVE HOOK: POI-Promptzeile
     if (gameState == GS_PLAY && !pauseOpen && playerDirtyTimer > 0.0f) {
         snprintf(tbuf, sizeof(tbuf), "BESCHMUTZT - DUSCHEN! %ds",
                  (int)(playerDirtyTimer + 0.5f));
         emitGlassPanel(q, 452.0f, 68.0f, 178.0f, 20.0f, 255, 110, 80);
         drawUiTextFit(q, 460.0f, 71.0f, tbuf, 255, 170, 130, 162.0f, 0.85f);
     }
-    // GTA-MINIGAMES-POLISH HOOK: Flow-Pille und Express-Uhr klein
-    if (gameState == GS_PLAY && !pauseOpen) {
-        char gmpBuf[28];
-        float gmpPillY = 92.0f;
-        if (gmpFormatFlowText(&g_polish, gmpBuf, (int)sizeof(gmpBuf))) {
-            emitGlassPanel(q, 452.0f, gmpPillY, 178.0f, 20.0f, 255, 210, 90);
-            drawUiTextFit(q, 460.0f, gmpPillY + 3.0f, gmpBuf, 255, 210, 90, 162.0f, 0.85f);
-            gmpPillY += 22.0f;
-        }
-        if (gmpFormatExpressText(&g_polish, gmpBuf, (int)sizeof(gmpBuf))) {
-            emitGlassPanel(q, 452.0f, gmpPillY, 178.0f, 20.0f, 90, 220, 220);
-            drawUiTextFit(q, 460.0f, gmpPillY + 3.0f, gmpBuf, 170, 240, 240, 162.0f, 0.85f);
-        }
-    }
-    // GTA-POLICE-WANTED HOOK: Sterne unter der Geld-Karte (frei von
-    // Radar/Banner) plus Blaulicht-Leiste oben ab 2 Sternen.
-    if (gameState == GS_PLAY && !pauseOpen && pwWanted.stars > 0) {
-        int ar = 0, ag = 0, ab = 0;
-        if (pwAlertColor(pwWanted.stars, pwWanted.pulseT, &ar, &ag, &ab))
-            emitScreenQuad(q, 0.0f, 0.0f, 640.0f, 3.0f, ar, ag, ab);
-        emitGlassPanel(q, PW_HUD_X, PW_HUD_Y, PW_HUD_W, PW_HUD_H,
-                       255, 190, 80);
-        drawUiText(q, PW_HUD_X + 8.0f, PW_HUD_Y + 3.0f,
-                   pwLabelFor(pwWanted.stars), 255, 210, 90, 0.85f);
-        for (int si2 = 0; si2 < PW_MAX_STARS; si2++) {
-            int sr2 = 0, sg2 = 0, sb2 = 0;
-            pwStarColor(pwWanted.stars, si2, pwWanted.pulseT,
-                        &sr2, &sg2, &sb2);
-            float scx = pwStarCenterX(si2), scy = pwStarCenterY();
-            float vx2[10], vy2[10];
-            for (int vk = 0; vk < 10; vk++)
-                pwStarPoint(scx, scy, PW_STAR_R, vk, &vx2[vk], &vy2[vk]);
-            for (int vk = 0; vk < 10; vk++) {
-                int nk = (vk + 1) % 10;
-                emitPacketTri(q, scx, scy, vx2[vk], vy2[vk],
-                              vx2[nk], vy2[nk], sr2, sg2, sb2);
-            }
+    // LP-Balken + Notoriety-Sterne: sichtbar bei Schaden oder Flucht.
+    if (gameState == GS_PLAY && !pauseOpen && (playerHp < 99.5f || notorietyStars > 0)) {
+        float hpF = playerHp < 0.0f ? 0.0f : (playerHp > 100.0f ? 1.0f : playerHp / 100.0f);
+        emitScreenQuadA(q, 12.0f, 380.0f, 90.0f, 7.0f, 13, 17, 26, 150);
+        if (hpF > 0.0f)
+            emitScreenQuad(q, 12.0f, 380.0f, 90.0f * hpF, 7.0f,
+                           hpF > 0.35f ? 90 : 255, hpF > 0.35f ? 230 : 80,
+                           hpF > 0.35f ? 130 : 70);
+        char lpbuf[48];
+        snprintf(lpbuf, sizeof(lpbuf), "LP %.0f", (double)playerHp);
+        drawUiText(q, 108.0f, 377.0f, lpbuf, 255, 180, 170, 0.75f);
+        if (notorietyStars > 0) {
+            char stbuf[64];
+            snprintf(stbuf, sizeof(stbuf), "*%d %s", notorietyStars,
+                     notorietyName(notorietyStars));
+            drawUiTextFit(q, 12.0f, 392.0f, stbuf, 255, 200, 90, 180.0f, 0.75f);
         }
     }
-    if (gameState == GS_PLAY && !pauseOpen && !msgModal && !drivingBulli)
-        goDrawTip(q); // GTA-ONBOARDING HOOK: Tipp-Streifen unter der Geld-Karte
-    // GTA-RADAR-HUD HOOK: Ausdauerbalken sitzt unter dem Radar
+    // Sprint-Ausdauer: kleiner Balken links, sobald sie fehlt/laeuft.
+    if (gameState == GS_PLAY && !pauseOpen && (sprinting || stamina < 0.99f)) {
+        float st = stamina < 0.0f ? 0.0f : (stamina > 1.0f ? 1.0f : stamina);
+        emitScreenQuadA(q, 12.0f, 398.0f, 90.0f, 7.0f, 13, 17, 26, 150);
+        if (st > 0.0f)
+            emitScreenQuad(q, 12.0f, 398.0f, 90.0f * st, 7.0f,
+                           st > 0.35f ? 120 : 255, st > 0.35f ? 255 : 90,
+                           st > 0.35f ? 140 : 60);
+        drawUiText(q, 108.0f, 395.0f, "Sprint", 170, 230, 255, 0.75f);
+    }
     if (gameState == GS_PLAY && !pauseOpen && rouletteScuffleActive) {
         emitGlassPanel(q, 170.0f, 350.0f, 300.0f, 48.0f, 255, 110, 80);
         float sw = uiTextWidth("ABWEHR! SCHNELL TAPPEN", 1.0f);
@@ -17106,7 +14399,7 @@ static void drawHud(qword_t **q) {
             emitScreenQuad(q, 180.0f, 388.0f, 280.0f * tf, 6.0f, 255, 140, 90);
     }
     // Kanal-Fortschrittsbalken (Station/Papiere), ueber der Pille.
-    if (gameState == GS_PLAY && !pauseOpen && (tagesChannel >= 0 || paperChannelNpc >= 0 || potatoChannel) && !gtaSmsVisible(&g_smsInbox)) {
+    if (gameState == GS_PLAY && !pauseOpen && (tagesChannel >= 0 || paperChannelNpc >= 0 || potatoChannel)) {
         float prog = potatoChannel ? potatoProg
                      : (tagesChannel >= 0 ? tagesProg
                         : npcs[paperChannelNpc].paperProg / 100.0f);
@@ -17172,10 +14465,10 @@ static void drawHud(qword_t **q) {
     // leere Slots gedimmt. Die Munition steht an gleicher Stelle,
     // sobald die Pistole im Inventar ist.
     if (gameState == GS_PLAY && !pauseOpen) {
-        static const char *kSlotTag[5] = {"1F", "2M", "3S", "4P", "5K"};
-        float segW[5];
+        static const char *kSlotTag[4] = {"1F", "2M", "3S", "4P"};
+        float segW[4];
         float total = 16.0f;
-        for (int i = 0; i < 5; i++) {
+        for (int i = 0; i < 4; i++) {
             segW[i] = uiTextWidth(kSlotTag[i], 0.85f);
             total += segW[i] + 7.0f;
         }
@@ -17191,7 +14484,7 @@ static void drawHud(qword_t **q) {
         float bxw = 630.0f - total;
         emitGlassPanel(q, bxw, 318.0f, total, 20.0f, 150, 160, 175);
         float tx = bxw + 8.0f;
-        for (int i = 0; i < 5; i++) {
+        for (int i = 0; i < 4; i++) {
             int sr, sg, sb;
             if (i == equippedSlot) { sr = 255; sg = 210; sb = 90; }
             else if (weaponOwnedSlot(i)) { sr = 245; sg = 245; sb = 245; }
@@ -17209,43 +14502,17 @@ static void drawHud(qword_t **q) {
             int wb = reloading ? 80 : (playerAmmo == 0 ? 60 : 140);
             drawUiText(q, tx, 320.5f, ammoBuf, wr, wg, wb, 0.85f);
         }
-        // Lebensanzeige fuer echte Nahkaempfe
-        {
-            char hpBuf[28];
-            int hpPct = (int)(playerHp + 0.5f);
-            if (hpPct < 0) hpPct = 0;
-            if (hpPct > 100) hpPct = 100;
-            snprintf(hpBuf, sizeof(hpBuf), "LEBEN %d", hpPct);
-            emitGlassPanel(q, 12.0f, 410.0f, 104.0f, 30.0f, 220, 80, 70);
-            drawUiText(q, 20.0f, 414.5f, hpBuf,
-                       playerHurtT > 0.0f ? 255 : 235,
-                       playerHurtT > 0.0f ? 90 : 235,
-                       playerHurtT > 0.0f ? 70 : 235, 0.8f);
-            emitScreenQuad(q, 20.0f, 431.0f, (float)hpPct * 0.88f, 4.0f,
-                           playerHurtT > 0.0f ? 255 : 220, 80, 70);
-        }
     }
     // Pause-/Uebersichts-Panel (START ohne offene Strafe): Rang,
     // Umsatz, alle Missionen und Upgrades, Steuerung, Spielzeit.
     // Gleiche Glas-Karte und Schrift wie das HUD.
     if (pauseOpen && gameState == GS_PLAY && !msgModal) { // Modal gewinnt immer
-        if (gtaMapIsOpen(&gtaMapState)) {
-            // GTA-WORLD-MAP-1TO1 HOOK: 1600-m-Karte mit Zoom/Cursor/GPS (s. Pause-Eingabe)
-            if (!g_wm1Ready) { wm1Init(&g_wm1State, playerX, playerY); g_wm1Ready = true; }
-            Wm1Draw wmd;
-            wmd.ctx = q; wmd.rectA = gtaMapHookRectA; wmd.rect = gtaMapHookRect;
-            wmd.text = gtaMapHookText; wmd.tri = gtaMapHookTri;
-            wm1Draw(&wmd, &g_wm1State, modalAnimT, playerX, playerY, playerYaw,
-                    bulliX, bulliY, tgtX, tgtY, 1);
-        } else {
         float pw2 = 470.0f, ph2 = 436.0f;
         float px2 = 320.0f - pw2 * 0.5f, py2 = 6.0f;
         emitGlassPanel(q, px2, py2, pw2, ph2, 255, 210, 90);
         float oy = py2 + 8.0f;
         drawUiText(q, px2 + 16.0f, oy, "PAUSE - UEBERSICHT", 255, 210, 90, 1.35f);
-        oy += 18.0f;
-        { char tabHead[48]; gtaStatsTabHeader(pauseTab, tabHead, (int)sizeof(tabHead)); if (pauseLayoutTextFits(tabHead)) drawUiTextFit(q, px2 + 16.0f, oy, tabHead, 170, 230, 255, pw2 - 32.0f, 0.85f); } // GTA-STATS-CODEX HOOK: Tab-Kopfzeile (3 Tabs) + GTA-PAUSE-LAYOUT HOOK: 62-Zeichen-Raster
-        oy += 14.0f;
+        oy += 24.0f;
         snprintf(tbuf, sizeof(tbuf), "Rang %s . Punkte %d",
                  kRankName[rankIndex()], rankScore());
         drawUiTextFit(q, px2 + 16.0f, oy, tbuf, 255, 210, 90, pw2 - 32.0f, 1.0f);
@@ -17254,8 +14521,8 @@ static void drawHud(qword_t **q) {
                  totalEarned, geld, ruf);
         drawUiTextFit(q, px2 + 16.0f, oy, tbuf, 240, 240, 240, pw2 - 32.0f, 1.0f);
         oy += 16.0f;
-        snprintf(tbuf, sizeof(tbuf), "Bewohner %d . Betreuer %d . Woche %d . MODUS: %s", // GTA-DIFFICULTY HOOK: Modus im Pause-Status
-                 residentCount(), caregiverHiredCount(), weekNumber, gtaDiffLabel(gtaDiffCurrent()));
+        snprintf(tbuf, sizeof(tbuf), "Bewohner %d . Betreuer %d . Woche %d",
+                 residentCount(), caregiverHiredCount(), weekNumber);
         drawUiTextFit(q, px2 + 16.0f, oy, tbuf, 120, 230, 220, pw2 - 32.0f, 1.0f);
         oy += 20.0f;
         if (pauseTab == 1) {
@@ -17287,24 +14554,12 @@ static void drawHud(qword_t **q) {
             }
             oy += 4.0f;
             drawUiTextFit(q, px2 + 16.0f, oy,
-                          "Hoch/Runter waehlen . Kreuz=Benutzen . L1/R1=Tab", // GTA-STATS-CODEX HOOK: 3-Tab-Hinweis
+                          "Hoch/Runter waehlen . Kreuz=Benutzen . L1/R1=Status",
                           170, 230, 255, pw2 - 32.0f, 1.0f);
             oy += 19.0f;
             drawUiTextFit(q, px2 + 16.0f, oy,
                           "Start/Kreis=Schliessen . Items in der Welt sammeln",
                           170, 230, 190, pw2 - 32.0f, 1.0f);
-            oy += 19.0f;
-        } else if (pauseTab == 2) { // GTA-STATS-CODEX HOOK: Tab 2 STATISTIK (nur Anzeige, keine Aktion)
-            drawUiText(q, px2 + 16.0f, oy, "STATISTIK", 255, 210, 90, 1.0f);
-            oy += 22.0f;
-            { char slines[GTA_STATS_LINES][GTA_STATS_LINE_W];
-              int sn = gtaStatsBuildLines(&g_gtaStats, ruf, slines, GTA_STATS_LINES); // GTA-STATS-CODEX HOOK
-              for (int si = 0; si < sn; si++) {
-                  drawUiTextFit(q, px2 + 16.0f, oy, slines[si], 240, 240, 240, pw2 - 32.0f, 1.0f); // GTA-STATS-CODEX HOOK
-                  oy += 19.0f;
-              } }
-            oy += 4.0f;
-            drawUiTextFit(q, px2 + 16.0f, oy, "L1/R1=Tab wechseln . Start/Kreis=Schliessen", 170, 230, 255, pw2 - 32.0f, 1.0f); // GTA-STATS-CODEX HOOK
             oy += 19.0f;
         } else { // Tab 0: Status, Essence-App, Personal & Missionen
         oy += 14.0f;
@@ -17368,7 +14623,6 @@ static void drawHud(qword_t **q) {
                 int mi = mr * 2 + mc;
                 snprintf(tbuf, sizeof(tbuf), "%s %s", missionDone[mi] ? "[X]" : "[ ]",
                          kMissionTitel[mi]);
-    gtaFxPQ = q; gtaPartsDraw(); // GTA-SKY-FX HOOK: Reward-Partikel im HUD
                 drawUiTextFit(q, px2 + 16.0f + (float)mc * 224.0f, oy, tbuf,
                               missionDone[mi] ? 120 : 200,
                               missionDone[mi] ? 255 : 200,
@@ -17387,18 +14641,6 @@ static void drawHud(qword_t **q) {
                  milestoneCountForMask(milestoneMask), (double)milestoneMult());
         drawUiTextFit(q, px2 + 16.0f, oy, tbuf, 120, 255, 170, pw2 - 32.0f, 0.85f);
         oy += 13.0f;
-        {   // GTA-HEIM-EXPANSION HOOK: Ausbau-Stand + Wahl (Hoch/Runter, R2 kauft)
-            if (heimExpHas(heimExpMask, pauseHeimSel))
-                snprintf(tbuf, sizeof(tbuf), "AUSBAU %d/4 +%d EUR/M %s OK . Hoch/Runter+R2",
-                         heimExpCount(heimExpMask), heimExpPassivePerMin(heimExpMask),
-                         kHeimExpName[pauseHeimSel]);
-            else
-                snprintf(tbuf, sizeof(tbuf), "AUSBAU %d/4 +%d EUR/M %s %dEUR . Hoch/Runter+R2",
-                         heimExpCount(heimExpMask), heimExpPassivePerMin(heimExpMask),
-                         kHeimExpName[pauseHeimSel], heimExpCostFor(pauseHeimSel));
-            drawUiTextFit(q, px2 + 16.0f, oy, tbuf, 255, 210, 90, pw2 - 32.0f, 0.85f);
-            oy += 13.0f;
-        }
         snprintf(tbuf, sizeof(tbuf), "Waffen Faust ja . Messer %s . Schlaeger %s . Pistole %s . Besen %s Knob %s",
                  hasMesser ? "ja" : "nein", hasSchlaeger ? "ja" : "nein",
                  playerHasWeapon ? "ja" : "nein",
@@ -17415,14 +14657,11 @@ static void drawHud(qword_t **q) {
                       200, 220, 255, pw2 - 32.0f, 0.85f);
         oy += 14.0f;
         int gsec = (int)gameClock;
-        snprintf(tbuf, sizeof(tbuf), "Zeit %d:%02d . L1/R1=Tab . Viereck=Pers . R3=Steuerung . Dreieck=Menue", // GTA-STATS-CODEX HOOK + GTA-ONBOARDING HOOK: 3 Tabs + R3-Hilfe
+        snprintf(tbuf, sizeof(tbuf), "Zeit %d:%02d . L1/R1=Inventar . Viereck=Pers . Kreuz=Aktion . Dreieck=Menue",
                  gsec / 60, gsec % 60);
         drawUiTextFit(q, px2 + 16.0f, oy, tbuf, 170, 230, 190, pw2 - 32.0f, 0.80f);
         } // else pauseTab == 0
-        } // else !gtaMapIsOpen
     }
-    if (pauseOpen && gameState == GS_PLAY && !msgModal)
-        goDrawControls(q); // GTA-ONBOARDING HOOK: Steuerungs-Overlay (R3)
     // Aktions-Pille unten Mitte (y=414, h=24): beim Fahren das
     // kompakte Bulli-HUD (beruehrt den Radar ab x=538 nie), sonst
     // der Hinweis-Text. Breite waechst mit dem Text (max. 424 px).
@@ -17431,9 +14670,10 @@ static void drawHud(qword_t **q) {
         const char *pill = nil;
         bool bulliPill = false;
         if (drivingBulli && gameState == GS_PLAY && !pauseOpen && !msgModal) {
-            char fbuf[48];
-            GtaBulliFeel::bulliFeelFormatHud(fbuf, (int)sizeof(fbuf), bulliSpeed, bulliFuelPercent(), g_bulliFeel.gear);
-            snprintf(pbuf, sizeof(pbuf), "%s . LAD %d/%d", fbuf, bulliCargo, bulliMaxLoad());
+            int kmh = (int)(fabsf(bulliSpeed) * 3.6f + 0.5f);
+            snprintf(pbuf, sizeof(pbuf),
+                     "Bulli %d km/h . Tank %d%% . Ladung %d/%d . [Dreieck] Aus",
+                     kmh, (int)(bulliFuelPercent() + 0.5f), bulliCargo, bulliMaxLoad());
             pill = pbuf;
             bulliPill = true;
         } else if (hintText[0] && gameState == GS_PLAY && !msgModal && !pauseOpen) {
@@ -17463,26 +14703,8 @@ static void drawHud(qword_t **q) {
         emitGlassPanel(q, 632.0f - bw2, 10.0f, bw2, 18.0f, 90, 120, 160);
         drawUiText(q, 632.0f - bw2 + 8.0f, 13.0f, wb, 200, 225, 245, 1.0f);
     }
-    if (gameState == GS_PLAY && !pauseOpen && !msgModal && !rouletteScuffleActive && g_smsReady) {
-        GtaSmsDrawCtx sctx;
-        float sdt = g_smsLastClock < 0.0f ? 0.0f : gameClock - g_smsLastClock;
-        if (sdt < 0.0f) sdt = 0.0f;
-        if (sdt > 0.1f) sdt = 0.1f;
-        g_smsLastClock = gameClock;
-        gtaSmsUpdate(&g_smsInbox, sdt);
-        sctx.quad = smsQuadFn; sctx.text = smsTextFn; sctx.measure = smsMeasureFn;
-        g_smsQ = q;
-        gtaSmsRender(&g_smsInbox, &sctx);
-    } else { g_smsLastClock = -1.0f; }
     if (gameState == GS_PLAY && !pauseOpen) drawRadar(q); // Pause: Radar aus
-    if (portalFadeT > 0.0f) { // Portal-Uebergang: kurz Schwarz wie der GTA-Tuerwechsel
-        float fa = 1.0f - fabsf(portalFadeT - 0.35f) / 0.35f;
-        if (fa < 0.0f) fa = 0.0f;
-        if (fa > 1.0f) fa = 1.0f;
-        emitScreenQuadA(q, 0.0f, 0.0f, 640.0f, 448.0f, 4, 4, 8, (int)(fa * 128.0f));
-    }
-    gpsBusDrawHudHook(q); // GTA-GPS-BUS HOOK: Zielpfeil + Bus-Overlay + Fade
-    emitUiStateOff(q); // ABE/ATE zurueck: 3D-Welt bleibt unberuehrt
+    emitUiStateOff(q); // ABE/ATE zurueck: 3D-Welt bleibt unberuehrt    emitUiStateOff(q); // ABE/ATE zurueck: 3D-Welt bleibt unberuehrt
 }
 
 
@@ -17523,33 +14745,18 @@ static void emitSkyDisc(qword_t **pq, float sx, float sy, float rad, int r, int 
                       r, g, b);
     }
 }
-// GTA-SKY-FX HOOK: Senken auf den Paketstrom (Zeiger je Bild gesetzt).
-static void gtaFxQuadSinkFn(float x, float y, float w, float h, int r, int g, int b, int a) {
-    emitScreenQuadA(gtaFxPQ, x, y, w, h, r, g, b, a < 0 ? 0 : (a > 128 ? 128 : a));
-}
-static void gtaFxDiscSinkFn(float cx, float cy, float rad, int r, int g, int b) {
-    emitSkyDisc(gtaFxPQ, cx, cy, rad, r, g, b);
-}
-static void celQuadSinkFn(void *ctx, float x, float y, float w, float h,
-                          int r, int g, int b, int a) { // GTA-GFX-SKY-CELESTIALS HOOK: Senke fuer celDrawSky (wie GTA-SKY-FX, Alpha <= 128)
-    emitScreenQuadA((qword_t **)ctx, x, y, w, h, r, g, b,
-                    a < 0 ? 0 : (a > 128 ? 128 : a));
-}
 static void emitSky(qword_t **pq) {
-    if (!g_atmosReady) { atmosEval(dayClock, weatherState, &g_atmos); g_atmosReady = 1; } // WAVE2-HORIZON HOOK
     float hy = 224.0f + kFocal * tanf(viewPitch);
-    const int bands = GTA_ATMOS_SKY_BANDS; // WAVE2-HORIZON HOOK: 32 weiche Baender
+    const int bands = 32;
     float bh = 448.0f / (float)bands;
     for (int i = 0; i < bands; i++) {
         float yb = ((float)i + 0.5f) * bh;
         float t = hy > 1.0f ? yb / hy : 1.0f;
         if (t < 0.0f) t = 0.0f;
         if (t > 1.0f) t = 1.0f;
-        unsigned char ar, ag, ab; // WAVE2-HORIZON HOOK: Bandfarbe aus Atmosphaere (elev 0 = Horizont == Nebelfarbe exakt)
-        atmosSkyBandRgb(&g_atmos, 1.0f - t, &ar, &ag, &ab);
-        int r = (int)ar;
-        int g = (int)ag;
-        int b = (int)ab;
+        int r = (int)(skyZenR + (horR - skyZenR) * t);
+        int g = (int)(skyZenG + (horG - skyZenG) * t);
+        int b = (int)(skyZenB + (horB - skyZenB) * t);
         emitScreenQuad(pq, 0.0f, (float)i * bh, 640.0f, bh + 0.5f, r, g, b);
     }
     // Sterne: feste Kuppelrichtungen (deterministisch gestreut),
@@ -17627,215 +14834,13 @@ static void emitSky(qword_t **pq) {
             }
         }
     }
-    // GTA-SKY-FX HOOK: Bogen-Layer (Band, Halo, Kern, Mond, 16 Sterne)
-    // nur draussen; Wolkenwert speist die Wetter-Schicht in cloud ein.
-    {
-        static bool gtaFxAttached = false;
-        if (!gtaFxAttached) {
-            gtaSkyAttach(gtaFxQuadSink, gtaFxDiscSink);
-            gtaRoadsideAttach(gtaFxQuadSinkFn); // GTA-ROADSIDE HOOK: Wolken-Quads (Senke wie Sky-FX)
-            gtaPartsInit();
-            gtaFxAttached = true;
-        }
-        if (!playerInHall()) {
-            GtaSkyIn fxIn;
-            GtaSkyOut fxOut;
-            float gtaPitch = viewFwd[2] < -1.0f ? -1.0f : (viewFwd[2] > 1.0f ? 1.0f : viewFwd[2]);
-            float gtaFwd[3], gtaRight[3], gtaUp[3];
-            fxIn.hour = dayClock;
-            fxIn.cloud = (weatherState == 2 ? 0.85f : (weatherState == 1 ? 0.50f : 0.0f)); // Wetter-Layer: 0 klar .. 1 bedeckt
-            fxIn.sunR = sunColR; fxIn.sunG = sunColG; fxIn.sunB = sunColB;
-            fxIn.horR = horR; fxIn.horG = horG; fxIn.horB = horB;
-            gtaSkyCompute(&fxIn, &fxOut);
-            gtaBasisFromYawPitch(atan2f(viewFwd[1], viewFwd[0]), asinf(gtaPitch),
-                                 gtaFwd, gtaRight, gtaUp);
-            gtaFxPQ = pq;
-            gtaSkyDraw(&fxOut, &fxIn, viewEye, gtaFwd, gtaRight, gtaUp, gameClock);
-            celDrawSky(dayClock,
-                       atan2f(viewFwd[1], viewFwd[0]),
-                       asinf(gtaPitch),
-                       weatherState,
-                       (playerInHall() || portalInterior >= 0) ? 1 : 0,
-                       gameClock, celQuadSinkFn, (void *)pq); // GTA-GFX-SKY-CELESTIALS HOOK: Sonnen-/Mond-Glanz hinter 32 Baendern + Scheiben, vor der 3D-Szene (max. 20 Quads)
-            {   // GTA-ROADSIDE HOOK: ziehende Wolken am Himmel (max. 24 Quads)
-                GtaRoadCloudIn rcIn;
-                rcIn.hour = dayClock;
-                rcIn.cloud = fxIn.cloud;
-                rcIn.tsec = gameClock;
-                rcIn.indoor = portalInterior >= 0 ? 1 : 0;
-                gtaRoadsideCloudDraw(&rcIn, gtaFwd, gtaRight, gtaUp);
-            }
-            livingWorldBirdsHook(pq); // GTA-LIVING-WORLD HOOK: 6 Himmelsvoegel
-        }
-    }
 }
 
-
-// GTA-FAR-RENDER HOOK: statisches 36x36 Spatial-Grid einmalig beim Boot bauen.
-// Bewegliche Boxen (Quest-Marker, Roulette-Props, Bulli-Lichter/Kegel) und
-// Riesenboxen (>60 m Radius) bleiben direkt im schnellen Linear-Pfad.
-static int s_frGridBuilt = 0;
-static int s_frStaticBoxEnd = 0;
-static int s_frMeshBuiltCount = 0;
-static int s_frBigStatic[256];
-static int s_frBigCount = 0;
-
-static int frIsStaticMeshKind(int id) {
-    return id == MESH_HOUSE_A || id == MESH_HOUSE_B || id == MESH_TREE_OAK
-        || id == MESH_TREE_PINE || id == MESH_BUSH || id == MESH_ROCK
-        || id == MESH_STREET_LAMP || id == MESH_STREET_SIGN || id == MESH_CONE
-        || id == MESH_HYDRANT || id == MESH_BARRIER || id == MESH_UTILITY_BOX;
-}
-
-static int frBoxIsGridExcluded(int idx) {
-    int i;
-    if (idx == markerCpuIdx) return 1;
-    for (i = 0; i < 6; i++) if (roulettePropCpu[i] == idx) return 1;
-    for (i = 0; i < 4; i++) if (bulliLightCpu[i] == idx) return 1;
-    for (i = 0; i < 2; i++) if (bulliBeamCpu[i] == idx) return 1;
-    return 0;
-}
-
-static void frBuildStaticGrid(void) {
-    int i;
-    if (s_frGridBuilt) return;
-    if (playerCpuStart < 0) return;
-    frGridReset();
-    s_frStaticBoxEnd = playerCpuStart;
-    s_frBigCount = 0;
-    for (i = 0; i < s_frStaticBoxEnd; i++) {
-        const CpuBox *b = &cpuBoxes[i];
-        float r2 = sqrtf(b->hx * b->hx + b->hy * b->hy);
-        if (frBoxIsGridExcluded(i)) continue;
-        if (r2 > 28.0f) {
-            if (s_frBigCount < 256) s_frBigStatic[s_frBigCount++] = i;
-            continue;
-        }
-        frInsertDefault(FR_KIND_BOX, i, b->cen[0], b->cen[1], r2);
-    }
-    for (i = 0; i < numCpuMeshes; i++) {
-        const CpuMeshInst *mi = &cpuMeshes[i];
-        const Ps2MeshDef *d;
-        float sc, r;
-        if (!frIsStaticMeshKind(mi->meshId) || mi->hidden) continue;
-        d = &g_ps2Meshes[mi->meshId];
-        sc = mi->sx > mi->sy ? mi->sx : mi->sy;
-        if (mi->sz > sc) sc = mi->sz;
-        r = d->radius * sc;
-        if (r < 1.0f) r = 1.0f;
-        if (r > 30.0f) r = 30.0f;
-        frInsertDefault(FR_KIND_MESH, i, mi->x, mi->y, r);
-    }
-    s_frMeshBuiltCount = numCpuMeshes;
-    s_frGridBuilt = 1;
-}
-
-// GTA-GFX-LIGHTING HOOK: Boot/Frame der 26 dynamischen Schatten- und
-// Lichtkegel-Boxen. Boot legt sie EINMALIG hinter dem Spieler-Block in
-// den dynamischen Pool (appendCpuBox-Wache cpuBoxes[3800]); der Frame-
-// Hook poseiert sie O(1) je Bild aus Bulli/Spieler/Alive-Slots/Bewohnern.
-// Inaktive Boxen werden versteckt UND auf z -50 geparkt (nie sichtbar).
-static void gfxBootHook() {
-    if (g_gfxLight.boxesReady) return;
-    float cen[3] = {0.0f, 0.0f, -50.0f};
-    float ax0[3] = {1, 0, 0}, ax1[3] = {0, 1, 0}, ax2[3] = {0, 0, 1};
-    int i;
-    for (i = 0; i < GFX_SHADOW_COUNT; i++) {
-        float hx = 2.10f, hy = 0.95f;
-        if (i == 0) { hx = 2.30f; hy = 1.05f; }
-        else if (i == 1 || i >= 16) { hx = 0.42f; hy = 0.42f; }
-        else if (i == 12) { hx = 5.20f; hy = 1.25f; }
-        else if (i >= 13 && i <= 15) { hx = 5.00f; hy = 1.30f; }
-        int idx = appendCpuBox(cen, ax0, ax1, ax2, hx, hy, 0.02f, 0.0f,
-                               makeColor(24, 26, 32));
-        g_gfxLight.shadowCpu[i] = idx;
-        if (idx >= 0) { cpuBoxes[idx].glow = 0; cpuBoxes[idx].hidden = 1; }
-    }
-    for (i = 0; i < GFX_CONE_COUNT; i++) {
-        bool head = (i < 2);
-        float hx = head ? 2.30f : 1.60f;
-        float hy = head ? 0.34f : 1.60f;
-        RGBA col = head ? makeColor(235, 215, 150) : makeColor(235, 196, 120);
-        int idx = appendCpuBox(cen, ax0, ax1, ax2, hx, hy,
-                               head ? 0.03f : 0.02f, 0.0f, col);
-        g_gfxLight.coneCpu[i] = idx;
-        if (idx >= 0) { cpuBoxes[idx].glow = 1; cpuBoxes[idx].hidden = 1; }
-    }
-    g_gfxLight.boxesReady = (g_gfxLight.shadowCpu[0] >= 0) ? 1 : 0;
-}
-static void gfxFrameHook() {
-    GfxFrameInput in;
-    GfxBoxPose poses[GFX_DYNAMIC_BOXES];
-    int i, n, best1, best2;
-    float bd1, bd2;
-    memset(&in, 0, sizeof(in));
-    in.bulliX = bulliX; in.bulliY = bulliY; in.bulliYaw = bulliYaw;
-    in.drivingBulli = drivingBulli ? 1 : 0;
-    in.playerX = playerX; in.playerY = playerY; in.playerActive = 1;
-    in.glowAmt = glowAmt;
-    in.vehicleCount = aliveEnabled ? ALIVE_SLOT_COUNT : 0;
-    for (i = 0; i < ALIVE_SLOT_COUNT; i++) {
-        in.vehicles[i].x = g_alive.slots[i].x;
-        in.vehicles[i].y = g_alive.slots[i].y;
-        in.vehicles[i].yaw = g_alive.slots[i].yaw;
-        in.vehicles[i].active = (!g_alive.slots[i].hidden) ? 1 : 0;
-        in.vehicles[i].kind = (i == ALIVE_BUS_SLOT) ? 1
-            : ((i >= ALIVE_TRAIN_FIRST_SLOT) ? 2 : 0);
-    }
-    best1 = -1; best2 = -1; bd1 = 1e30f; bd2 = 1e30f;
-    for (i = 0; i < numNpcs; i++) {
-        float dx, dy, d2;
-        if (npcs[i].kind != NPC_RESIDENT || !npcs[i].joined || npcs[i].dead) continue;
-        dx = npcs[i].curX - playerX; dy = npcs[i].curY - playerY;
-        d2 = dx * dx + dy * dy;
-        if (d2 < bd1) { best2 = best1; bd2 = bd1; best1 = i; bd1 = d2; }
-        else if (d2 < bd2) { best2 = i; bd2 = d2; }
-    }
-    n = 0;
-    if (best1 >= 0) {
-        in.persons[n].x = npcs[best1].curX; in.persons[n].y = npcs[best1].curY;
-        in.persons[n].yaw = npcs[best1].yaw; in.persons[n].active = 1;
-        in.persons[n].kind = 3; n++;
-    }
-    if (best2 >= 0) {
-        in.persons[n].x = npcs[best2].curX; in.persons[n].y = npcs[best2].curY;
-        in.persons[n].yaw = npcs[best2].yaw; in.persons[n].active = 1;
-        in.persons[n].kind = 3; n++;
-    }
-    in.personCount = n;
-    gfxComputePoses(&g_gfxLight, &in, poses);
-    for (i = 0; i < GFX_DYNAMIC_BOXES; i++) {
-        int idx = (i < GFX_SHADOW_COUNT) ? g_gfxLight.shadowCpu[i]
-            : g_gfxLight.coneCpu[i - GFX_SHADOW_COUNT];
-        const GfxBoxPose *p = &poses[i];
-        CpuBox *b;
-        if (idx < 0 || idx >= numCpuBoxes) continue;
-        b = &cpuBoxes[idx];
-        b->col = makeColor(p->r, p->g, p->b);
-        b->colB = b->col;
-        b->glow = p->glow;
-        if (p->visible) {
-            poseWeaponBox(idx, p->x, p->y, p->z, p->yaw, p->hx, p->hy, p->hz, true);
-        } else {
-            poseWeaponBox(idx, p->x, p->y, p->z, p->yaw, p->hx, p->hy, p->hz, false);
-            b->cen[0] = p->x; b->cen[1] = p->y; b->cen[2] = -50.0f; // GTA-GFX-LIGHTING HOOK: geparkt
-        }
-    }
-}
 static void renderFrame() {
     unsigned int profT0 = cpu_ticks();
-    s_frameStartTicks = profT0;
+    // Qualitaetsstufe gilt fuer das ganze Bild (siehe s_qualityLevel).
+    s_boxBudgetTight = (s_qualityLevel >= 1);
     updateDayLighting(); // Tagesphase fuer Himmel, Nebel und Lichtton
-    gfxPrepareFrame(&g_gfxLight, dayClock, weatherState, horR, horG, horB, dynFogStart, dynFogEnd); // GTA-GFX-LIGHTING HOOK: LUT-Sonne + Horizontnebel je Bild
-    g_gfxLight.glowAmt = glowAmt; // GTA-GFX-LIGHTING HOOK: echte Atmosphaeren-Glut fuer Fenster/Lampen
-    daySunDir[0] = g_gfxLight.sunX; daySunDir[1] = g_gfxLight.sunY; daySunDir[2] = g_gfxLight.sunZ; // GTA-GFX-LIGHTING HOOK: Meshes teilen die LUT-Sonne
-    gfxFrameHook(); // GTA-GFX-LIGHTING HOOK: 26 Schatten-/Lichtboxen poseieren
-    bulliUpFrameHook(); // GTA-GFX-BULLI-UPGRADES HOOK: 8 Upgrade-Anbauteile poseieren (0 Calls steady)
-    vlRenderTickHook(); // WAVE4-VL HOOK: Rotoren/Gluehen mit aktuellem glowAmt, vor Box-Emit
-    gpRenderTickHook(); // GTA-GFX-PARTICLES HOOK: Bulli-Staub/Gluehwuermchen mit aktuellem glowAmt
-    he3dRenderTickHook(); // GTA-GFX-HEIM-EXP3D HOOK: Heim-Ausbaustufen mit heimExpMask (0 Calls steady)
-    rlRenderTickHook(); // GTA-RURAL-LIFE HOOK: Binnenschiff/Traktor/Stoerche mit aktuellem glowAmt, vor Box-Emit
-    gfxRenderTickHook(); // GTA-GFX-DETAILS HOOK: Abendfenster mit glowAmt umschalten (0 Calls steady)
     float camEye[3], camTgt[3];
     computeCameraPos(camEye, camTgt);
     viewEye[0] = camEye[0]; viewEye[1] = camEye[1]; viewEye[2] = camEye[2];
@@ -17862,81 +14867,22 @@ static void renderFrame() {
     // zuerst spaete Szenenflaechen weg, nicht die NPCs. Der
     // Spieler-Block bleibt in 1st-Person unsichtbar, in der
     // Schulterkamera ist die eigene Figur samt Gliedern zu sehen.
-    s_boxBudgetTight = false;
+    // Keine Takt-Abfragen in den Schleifen mehr: Stufe steht oben
+    // fuer das ganze Bild fest (spart auch die Polls je 32. Box).
     s_heavyMeshesDrawn = 0;
-    occSetDriving(drivingBulli ? 1 : 0);
-    occBeginFrame(viewEye[0], viewEye[1], viewEye[2], viewFwd[0], viewFwd[1], portalInterior);
-    frBuildStaticGrid();
-    frBudgetBeginFrame();
-    frQueryBegin(viewEye[0], viewEye[1], viewFwd[0], viewFwd[1],
-                 FR_COS_CONE, FR_DRAW_DEFAULT);
     if (playerCpuStart >= 0) {
         if (thirdPerson && !drivingBulli) {
             for (int i = playerCpuStart; i < playerCpuStart + playerCpuCount; i++)
                 if (cpuBoxVisible(&cpuBoxes[i])) emitCpuBox(&cpuBoxes[i]);
         }
         for (int i = playerCpuStart + playerCpuCount; i < numCpuBoxes; i++) {
-            if ((i & 31) == 0 && !s_boxBudgetTight && (cpu_ticks() - profT0) > 980000u)
-                s_boxBudgetTight = true;
             if (cpuBoxVisible(&cpuBoxes[i])) emitCpuBox(&cpuBoxes[i]);
         }
-        if (s_frGridBuilt) {
-            int gn = 0, gi, fi;
-            while ((fi = frQueryNextItem()) >= 0) {
-                const FrItem *fit = frGetItem(fi);
-                int bi;
-                if ((gn++ & 31) == 0 && !s_boxBudgetTight && (cpu_ticks() - profT0) > 980000u)
-                    s_boxBudgetTight = true;
-                if (fit == NULL || fit->kind != FR_KIND_BOX) continue;
-                bi = fit->refIdx;
-                if (bi < 0 || bi >= s_frStaticBoxEnd) continue;
-                if (frBoxIsGridExcluded(bi)) continue;
-                if (cpuBoxVisible(&cpuBoxes[bi])) emitCpuBox(&cpuBoxes[bi]);
-            }
-            if (markerCpuIdx >= 0 && markerCpuIdx < playerCpuStart && cpuBoxVisible(&cpuBoxes[markerCpuIdx]))
-                emitCpuBox(&cpuBoxes[markerCpuIdx]);
-            for (int ri = 0; ri < 6; ri++) {
-                int bi = roulettePropCpu[ri];
-                if (bi >= 0 && bi < playerCpuStart && cpuBoxVisible(&cpuBoxes[bi])) emitCpuBox(&cpuBoxes[bi]);
-            }
-            for (int li = 0; li < 4; li++) {
-                int bi = bulliLightCpu[li];
-                if (bi >= 0 && bi < playerCpuStart && cpuBoxVisible(&cpuBoxes[bi])) emitCpuBox(&cpuBoxes[bi]);
-            }
-            for (int li = 0; li < 2; li++) {
-                int bi = bulliBeamCpu[li];
-                if (bi >= 0 && bi < playerCpuStart && cpuBoxVisible(&cpuBoxes[bi])) emitCpuBox(&cpuBoxes[bi]);
-            }
-            if (g_vlEnabled) { // WAVE4-VL HOOK: Animationsboxen frisch zeichnen, falls je statisch (< playerCpuStart)
-                int vti, vk, vbi;
-                for (vti = 0; vti < VL_TURBINE_COUNT; vti++) {
-                    for (vk = 0; vk < 3; vk++) {
-                        vbi = g_vlState.bladeHandle[vti][vk];
-                        if (vbi >= 0 && vbi < playerCpuStart && cpuBoxVisible(&cpuBoxes[vbi])) emitCpuBox(&cpuBoxes[vbi]);
-                    }
-                    vbi = g_vlState.beaconHandle[vti];
-                    if (vbi >= 0 && vbi < playerCpuStart && cpuBoxVisible(&cpuBoxes[vbi])) emitCpuBox(&cpuBoxes[vbi]);
-                }
-                for (vk = 0; vk < 3; vk++) {
-                    vbi = g_vlState.glowHandle[vk];
-                    if (vbi >= 0 && vbi < playerCpuStart && cpuBoxVisible(&cpuBoxes[vbi])) emitCpuBox(&cpuBoxes[vbi]);
-                }
-            }
-            for (gi = 0; gi < s_frBigCount; gi++) {
-                int bi = s_frBigStatic[gi];
-                if (cpuBoxVisible(&cpuBoxes[bi])) emitCpuBox(&cpuBoxes[bi]);
-            }
-        } else {
-            for (int i = 0; i < playerCpuStart; i++) {
-                if ((i & 31) == 0 && !s_boxBudgetTight && (cpu_ticks() - profT0) > 980000u)
-                    s_boxBudgetTight = true;
-                if (cpuBoxVisible(&cpuBoxes[i])) emitCpuBox(&cpuBoxes[i]);
-            }
+        for (int i = 0; i < playerCpuStart; i++) {
+            if (cpuBoxVisible(&cpuBoxes[i])) emitCpuBox(&cpuBoxes[i]);
         }
     } else {
         for (int i = 0; i < numCpuBoxes; i++) {
-            if ((i & 31) == 0 && !s_boxBudgetTight && (cpu_ticks() - profT0) > 980000u)
-                s_boxBudgetTight = true;
             if (cpuBoxVisible(&cpuBoxes[i])) emitCpuBox(&cpuBoxes[i]);
         }
     }
@@ -17945,41 +14891,19 @@ static void renderFrame() {
     // Prioritaet zeichnen: Figuren -> nahe Helden (<32 m) -> Ferne/LOD.
     {
         int nChar = 0, nNear = 0, nFar = 0;
-        static int charIdx[64], nearIdx[256], farIdx[512]; // GTA-HESEPE-1TO1 HOOK: +Makro-Meshes
-        static float charVz[64], nearVz[256], farVz[512]; // GTA-HESEPE-1TO1 HOOK
+        static int charIdx[128], nearIdx[512], farIdx[896];
+        static float charVz[128], nearVz[512], farVz[896];
         for (int i = 0; i < numCpuMeshes; i++) {
             if (i == playerMeshIdx && !thirdPerson) continue;
-            if (s_frGridBuilt && i < s_frMeshBuiltCount && frIsStaticMeshKind(cpuMeshes[i].meshId)) continue;
+            if (i != playerMeshIdx && cpuMeshes[i].secSt == 2) continue; // R12: ferner Abschnitt aus
             float mvz = 0.0f, mrad = 0.0f;
             if (!cpuMeshVisibleEx(&cpuMeshes[i], &mvz, &mrad)) continue;
-            if (cpuMeshes[i].meshId == MESH_CHAR_FULL && mvz < 26.0f && nChar < 64) {
+            if (cpuMeshes[i].meshId == MESH_CHAR_FULL && nChar < 128) {
                 charIdx[nChar] = i; charVz[nChar] = mvz; nChar++;
-            } else if (mvz < 48.0f && nNear < 256) {
+            } else if (mvz < 32.0f && nNear < 512) {
                 nearIdx[nNear] = i; nearVz[nNear] = mvz; nNear++;
-            } else if (nFar < 512) {
+            } else if (nFar < 896) {
                 farIdx[nFar] = i; farVz[nFar] = mvz; nFar++;
-            }
-        }
-        if (s_frGridBuilt) {
-            int fi;
-            frQueryBegin(viewEye[0], viewEye[1], viewFwd[0], viewFwd[1],
-                         FR_COS_CONE, FR_DRAW_DEFAULT);
-            while ((fi = frQueryNextItem()) >= 0) {
-                const FrItem *fit = frGetItem(fi);
-                int i;
-                float mvz = 0.0f, mrad = 0.0f;
-                if (fit == NULL || fit->kind != FR_KIND_MESH) continue;
-                i = fit->refIdx;
-                if (i < 0 || i >= s_frMeshBuiltCount || i >= numCpuMeshes) continue;
-                if (i == playerMeshIdx && !thirdPerson) continue;
-                if (!cpuMeshVisibleEx(&cpuMeshes[i], &mvz, &mrad)) continue;
-                if (cpuMeshes[i].meshId == MESH_CHAR_FULL && mvz < 26.0f && nChar < 64) {
-                    charIdx[nChar] = i; charVz[nChar] = mvz; nChar++;
-                } else if (mvz < 48.0f && nNear < 256) {
-                    nearIdx[nNear] = i; nearVz[nNear] = mvz; nNear++;
-                } else if (nFar < 512) {
-                    farIdx[nFar] = i; farVz[nFar] = mvz; nFar++;
-                }
             }
         }
         // Nahe Figuren & Objekte nach Tiefe sortieren: die naechsten Helden
@@ -17998,8 +14922,6 @@ static void renderFrame() {
         for (int i = 0; i < nNear; i++) emitCpuMeshFast(&cpuMeshes[nearIdx[i]], nearVz[i]);
         for (int i = 0; i < nFar; i++)  emitCpuMeshFast(&cpuMeshes[farIdx[i]],  farVz[i]);
     }
-    frBudgetEndFrame(numCpuTris, 0);
-    s_frTierScale = frTierScale();
     emitSignQuads();
     unsigned int profMesh1 = cpu_ticks();
     // HW-Z-Buffer: kein Painter-Sortieren mehr (der GS-Test
@@ -18118,6 +15040,32 @@ static void renderFrame() {
     profAccDma += profEnd - profPkt1;
     { unsigned int dtTot = profEnd - profT0; profAccTot += dtTot; if (dtTot > profMaxTot) profMaxTot = dtTot; }
     profCnt++;
+    // Qualitaetsstufe aus diesem Bild fuer die naechsten Bilder:
+    // >17,5 ms bei 45 Bildern in Folge = eine Stufe runter,
+    // <14,5 ms bei 300 Bildern in Folge = eine Stufe hoch.
+    {
+        float msTot = (float)(profEnd - profT0) / 147456.0f;
+        if (msTot > 17.0f) {
+            s_qualityUnderFrames = 0;
+            if (++s_qualityOverFrames >= 30 && s_qualityLevel < 3) {
+                s_qualityLevel++;
+                s_qualityOverFrames = 0;
+                printf("quality level=%d ms=%.2f (down)\n", s_qualityLevel, msTot);
+                fflush(stdout);
+            }
+        } else if (msTot < 14.0f) {
+            s_qualityOverFrames = 0;
+            if (++s_qualityUnderFrames >= 300 && s_qualityLevel > 0) {
+                s_qualityLevel--;
+                s_qualityUnderFrames = 0;
+                printf("quality level=%d ms=%.2f (up)\n", s_qualityLevel, msTot);
+                fflush(stdout);
+            }
+        } else {
+            s_qualityOverFrames = 0;
+            s_qualityUnderFrames = 0;
+        }
+    }
 }
 
 static bool attachPlugins() {
@@ -18200,11 +15148,12 @@ AppEventHandler(sk::Event e, void *param)
         static int dbgFrames = 0;
         if (dbgFrames < 5 || dbgFrames % 120 == 0) {
             float inv = profCnt > 0 ? 1.0f / (147456.0f * (float)profCnt) : 0.0f;
-            printf("frame %d tris=%d dropped=%d boxes=%d meshes=%d pkt=%d pkdrop=%d ms_box=%.2f ms_mesh=%.2f ms_pkt=%.2f ms_dma=%.2f ms_tot=%.2f max_ms=%.2f\n", dbgFrames,
+            printf("frame %d tris=%d dropped=%d boxes=%d meshes=%d pkt=%d pkdrop=%d ms_box=%.2f ms_mesh=%.2f ms_pkt=%.2f ms_dma=%.2f ms_tot=%.2f max_ms=%.2f ovf=%d/%d/%d sec=%d,%d\n", dbgFrames,
                    numCpuTris, droppedCpuTris, numCpuBoxes, numCpuMeshes, lastPktUsed, pktDropped,
                    profAccBox * inv, profAccMesh * inv, profAccPkt * inv,
                    profAccDma * inv, profAccTot * inv,
-                   (float)profMaxTot * (1.0f / 147456.0f));
+                   (float)profMaxTot * (1.0f / 147456.0f),
+                   meshOverflow, boxOverflow, wallOverflow, s_lastSecX, s_lastSecY);
             fflush(stdout);
             profAccBox = profAccMesh = profAccPkt = profAccDma = profAccTot = profMaxTot = 0;
             profCnt = 0;
