@@ -33,6 +33,7 @@
 #include "textures_embedded_v2.h" // CC0-Bilder Poly Haven, 128x128/64 Farben, 10 Texturen (tools/gen_textures_v2.py)
 #include "meshes_embedded.h"
 #include "gta_city_life.h" // GTA-CITY-LIFE HOOK: Stadtleben-Logik Hauptstrasse (Adapter unten)
+#include "gta_living_world.h" // GTA-LIVING-WORLD HOOK: Zonen-Banner, Linienbus, RB18, Voegel, Road-Graph
 #include "gta_ambient_sfx.h" // GTA-AMBIENT-SFX HOOK: Regen/Glocke/Vogel/Martinshorn/Kassenklingel, synthetisiert
 #include "audio_sfx_v2.h"
 #include "gta_anim_radio.h" // GTA-Aktionsanims, Schritt-Takt, NPC-Gesten, Bulli-Radio // 36 echte CC0-3D-Modelle, mm-Shorts Z-up (tools/convert_meshes_ps2.py)
@@ -77,6 +78,8 @@ static void initTrafficWalkers();    // Verkehr + Dorf-Fussgaenger (Aufbau)
 static void updateTrafficWalkers(float dt, float elapsed); // je Bildfolge
 static void cityLifeBootHook();          // GTA-CITY-LIFE HOOK
 static void cityLifeFrameHook(float dt); // GTA-CITY-LIFE HOOK
+static void livingWorldBootHook();          // GTA-LIVING-WORLD HOOK
+static void livingWorldFrameHook(float dt); // GTA-LIVING-WORLD HOOK
 static void modalSignal(const char *kindName, int tone); // Meldung wartet: Ton + Log
 static void phoneSpeechPlay(); // Telefon-Event: echte Sprache (Audio-Kind 4)
 static void voicePlay(int clip);    // Sprachbank-Clip 0..42 (de-DE)
@@ -85,6 +88,10 @@ static void addGeld(int amt);
 static void gtaHudUpdate(float dt, int geldNow, int rufNow); // GTA-RADAR-HUD HOOK fwd
 static void gtaHudSnap(int geldNow, int rufNow); // GTA-RADAR-HUD HOOK fwd
 static void gtaHudSpawnLabeled(const char *prefix, int delta, int isRuf, int geldNow, int rufNow); // GTA-RADAR-HUD HOOK fwd
+static void gpsBusFrameHook(float dt, unsigned int pressed, bool *crossUsed, bool *squareUsed); // GTA-GPS-BUS HOOK fwd
+static int gpsBusNearStopIdx(void); // GTA-GPS-BUS HOOK fwd
+static int gpsBusOverlayOpen(void); // GTA-GPS-BUS HOOK fwd
+static void gpsBusDrawHudHook(qword_t **q); // GTA-GPS-BUS HOOK fwd
 static void runIncrementalSelfTest(); // Definition unten          // Definition bei den Geldregeln unten
 static void runBulliWeatherSelfTest();  // Definition unten (Bulli-Umbau + Wetter)
 static bool spendMoney(int cost, const char *penName); // Definition bei den Geldregeln unten
@@ -7107,6 +7114,7 @@ static void buildRoom() {
     // Fahrender Verkehr + spazierende Dorfbewohner auf der Hauptstrasse.
     initTrafficWalkers();
     cityLifeBootHook(); // GTA-CITY-LIFE HOOK
+    livingWorldBootHook(); // GTA-LIVING-WORLD HOOK
     initDiagTriangle();
     poseFigure(&playerFig, playerX, playerY, playerYaw, 0.0f);
     for (int i = 0; i < numNpcs; i++)
@@ -11334,6 +11342,7 @@ static void updateGame(float dt, float elapsed) {
     // freigeschaltet an der Werkbank/Anmeldung (DREIECK waehlt, dann
     // KREUZ kauft, solange upgArmT laeuft). crossUsed sperrt den Rest.
     bool crossUsed = danceButtonUsed;
+    gpsBusFrameHook(dt, pressed, &crossUsed, &squareUsed); // GTA-GPS-BUS HOOK
     if ((pressed & (uint32)sk::PADCROSS) && complaintCount > 0
                && nearResident == complaints[0].resIdx
                && paperChannelNpc < 0 && tagesChannel < 0 && !rouletteScuffleActive) {
@@ -11656,7 +11665,9 @@ static void updateGame(float dt, float elapsed) {
     else if (demenzAktiv)
         strcpy(hintText, "HERMANN HAT SICH VERLAUFEN - HINLAUFEN");
     else if (nearKot >= 0) strcpy(hintText, "QUADRAT: KOT WEGWISCHEN");
-    else if (portalHintBi >= 100 && portalHintBi < 105) {
+    if (gpsBusNearStopIdx() >= 0 && !gpsBusOverlayOpen()) {
+        strcpy(hintText, "KREUZ: BUS-HALTESTELLE (2 EUR)");
+    } else if (portalHintBi >= 100 && portalHintBi < 105) {
         strcpy(hintText, "PORTAL-MARKER: RAUSLAUFEN = VOR DER TUER");
     } else if (portalHintBi >= 0 && portalHintBi < 5) {
         const char *pn2 = portalHintBi == 4 ? "PRIVATHAUS"
@@ -12283,6 +12294,7 @@ static void updateGame(float dt, float elapsed) {
     // Verkehr und Dorfbewohner je Bildfolge bewegen und zeichnen.
     updateTrafficWalkers(dt, elapsed);
     cityLifeFrameHook(dt); // GTA-CITY-LIFE HOOK
+    livingWorldFrameHook(dt); // GTA-LIVING-WORLD HOOK
     if (drivingBulli) { bulliX = playerX; bulliY = playerY; bulliSyncMesh(); }
     // Kamera nach Modus (1st-Person oder Schulter), siehe Helfer.
     float camEye[3], camTgt[3];
@@ -13957,7 +13969,244 @@ static float drawUiTextFit(qword_t **pq, float x, float y, const char *text,
     return drawUiText(pq, x, y, text, r, g, b, sc);
 }
 
+
+// ---- GTA-LIVING-WORLD HOOK: Adapter (Bus, RB18, Dorf-Runde, Banner, Voegel) ----
+static LwState g_livingWorld;
+static int livingWorldEnabled = 0;
+static int lwBusCpu[7];
+static int lwTrainCpu[3][3];
+static int lwTrainLightCpu[2];
+static int lwVehMeshIdx[2];
+static int lwPaxMeshIdx[2];
+static void livingWorldEvent(void *user, int kind, float a, float b) {
+    (void)user;
+    if (kind == LW_EV_ZONE) printf("living world zone=%d\n", (int)a);
+    else if (kind == LW_EV_BUS_STOP) printf("living world bus stop x=%.1f y=%.1f\n", a, b);
+    else if (kind == LW_EV_TRAIN_HORN) printf("living world train horn RB18 x=%.1f\n", a);
+    fflush(stdout);
+}
+static void lwHudQuad(void *user, float x, float y, float w, float h, int r, int g, int b, int a) {
+    emitScreenQuadA((qword_t **)user, x, y, w, h, r, g, b, a);
+}
+static float lwHudText(void *user, float rightX, float y, const char *text, int r, int g, int b, float scale) {
+    qword_t **pq = (qword_t **)user;
+    float w = uiTextWidth(text, scale);
+    if (w > 288.0f && w > 0.0f) { scale = scale * 288.0f / w; w = uiTextWidth(text, scale); }
+    if (w > 288.0f) w = 288.0f;
+    drawUiText(pq, rightX - w, y, text, r, g, b, scale);
+    return w;
+}
+static void lwBirdTri(void *user, float x1, float y1, float x2, float y2, float x3, float y3, int r, int g, int b) {
+    emitPacketTri((qword_t **)user, x1, y1, x2, y2, x3, y3, r, g, b);
+}
+static int livingWorldAddBox(int r, int g, int b) {
+    float cen[3] = {0.0f, 0.0f, 0.0f};
+    float ax0[3] = {1.0f, 0.0f, 0.0f};
+    float ax1[3] = {0.0f, 1.0f, 0.0f};
+    float ax2[3] = {0.0f, 0.0f, 1.0f};
+    return appendCpuBox(cen, ax0, ax1, ax2, 1.0f, 1.0f, 1.0f, 0.0f, makeColor(r, g, b));
+}
+static void livingWorldPoseBus() {
+    LwBus *b = &g_livingWorld.bus;
+    float fx = cosf(b->yaw), fy = sinf(b->yaw);
+    float rx = fy, ry = -fx;
+    float lx = -fy, ly = fx;
+    int blink = ((int)(g_livingWorld.elapsed * 1.6f) % 2) == 0;
+    int hazVis = (b->hazard && blink) ? 1 : 0;
+    poseWeaponBox(lwBusCpu[0], b->x, b->y, 1.55f, b->yaw, 5.2f, 1.25f, 1.25f, true);
+    poseWeaponBox(lwBusCpu[1], b->x, b->y, 2.18f, b->yaw, 5.0f, 1.27f, 0.42f, true);
+    poseWeaponBox(lwBusCpu[2], b->x, b->y, 2.78f, b->yaw, 4.6f, 1.10f, 0.20f, true);
+    poseWeaponBox(lwBusCpu[3], b->x + fx * 5.28f, b->y + fy * 5.28f, 2.62f, b->yaw, 0.07f, 0.90f, 0.26f, true);
+    poseWeaponBox(lwBusCpu[4], b->x + fx * 3.4f + rx * 1.28f, b->y + fy * 3.4f + ry * 1.28f, 1.30f, b->yaw, 0.62f, 0.06f, 1.00f, b->doorOpen);
+    poseWeaponBox(lwBusCpu[5], b->x + fx * 5.28f + lx * 0.98f, b->y + fy * 5.28f + ly * 0.98f, 1.05f, b->yaw, 0.07f, 0.28f, 0.18f, hazVis);
+    poseWeaponBox(lwBusCpu[6], b->x + fx * 5.28f + rx * 0.98f, b->y + fy * 5.28f + ry * 0.98f, 1.05f, b->yaw, 0.07f, 0.28f, 0.18f, hazVis);
+}
+static void livingWorldPoseTrain() {
+    LwTrain *t = &g_livingWorld.train;
+    float fx = cosf(t->yaw), fy = sinf(t->yaw);
+    float lx = -fy, ly = fx;
+    float c0x = 0.0f, c0y = 0.0f;
+    int car;
+    for (car = 0; car < 3; car++) {
+        float cx = 0.0f, cy = 0.0f;
+        lwTrainCarPos(&g_livingWorld, car, &cx, &cy);
+        if (car == 0) { c0x = cx; c0y = cy; }
+        poseWeaponBox(lwTrainCpu[car][0], cx, cy, 1.85f, t->yaw, 5.1f, 1.35f, 1.35f, t->visible);
+        poseWeaponBox(lwTrainCpu[car][1], cx, cy, 2.55f, t->yaw, 4.9f, 1.37f, 0.45f, t->visible);
+        poseWeaponBox(lwTrainCpu[car][2], cx, cy, 3.30f, t->yaw, 4.6f, 1.15f, 0.18f, t->visible);
+    }
+    poseWeaponBox(lwTrainLightCpu[0], c0x + fx * 5.15f + lx * 0.85f, c0y + fy * 5.15f + ly * 0.85f, 1.50f, t->yaw, 0.08f, 0.30f, 0.22f, t->visible);
+    poseWeaponBox(lwTrainLightCpu[1], c0x + fx * 5.15f - lx * 0.85f, c0y + fy * 5.15f - ly * 0.85f, 1.50f, t->yaw, 0.08f, 0.30f, 0.22f, t->visible);
+}
+static void livingWorldPushOut(float cx, float cy, float yaw, float halfLen, float halfWid) {
+    float fx = cosf(yaw), fy = sinf(yaw);
+    float dx = playerX - cx, dy = playerY - cy;
+    float fwd = dx * fx + dy * fy;
+    float lat = -dx * fy + dy * fx;
+    if (fwd > -halfLen && fwd < halfLen && lat > -halfWid && lat < halfWid) {
+        float sgn = lat >= 0.0f ? 1.0f : -1.0f;
+        float dLat = sgn * (halfWid + 0.05f) - lat;
+        playerX += -fy * dLat;
+        playerY += fx * dLat;
+    }
+}
+static void livingWorldBootHook() {
+    int i, car;
+    float px = 0.0f, py = 0.0f;
+    lwInitDefaultWorld(&g_livingWorld);
+    lwSetEventSink(&g_livingWorld, livingWorldEvent, NULL);
+    lwVehMeshIdx[0] = -1; lwVehMeshIdx[1] = -1;
+    lwPaxMeshIdx[0] = -1; lwPaxMeshIdx[1] = -1;
+    lwBusCpu[0] = livingWorldAddBox(214, 220, 204);
+    lwBusCpu[1] = livingWorldAddBox(36, 52, 66);
+    lwBusCpu[2] = livingWorldAddBox(150, 156, 150);
+    lwBusCpu[3] = livingWorldAddBox(255, 190, 80);
+    lwBusCpu[4] = livingWorldAddBox(255, 214, 140);
+    lwBusCpu[5] = livingWorldAddBox(255, 170, 40);
+    lwBusCpu[6] = livingWorldAddBox(255, 170, 40);
+    for (car = 0; car < 3; car++) {
+        lwTrainCpu[car][0] = livingWorldAddBox(186, 32, 38);
+        lwTrainCpu[car][1] = livingWorldAddBox(230, 232, 236);
+        lwTrainCpu[car][2] = livingWorldAddBox(96, 100, 106);
+    }
+    lwTrainLightCpu[0] = livingWorldAddBox(255, 220, 150);
+    lwTrainLightCpu[1] = livingWorldAddBox(255, 220, 150);
+    g_livingWorld.vehicles[0].meshId = MESH_CAR_SEDAN;
+    g_livingWorld.vehicles[1].meshId = MESH_CAR_HATCH;
+    for (i = 0; i < 2; i++) {
+        LwVehicle *v = &g_livingWorld.vehicles[i];
+        lwVehMeshIdx[i] = addMeshInst(v->meshId, v->x, v->y, 0.0f, v->yaw, 0.88f, 0.88f, 0.88f,
+                                      i == 0 ? 150 : 140, 150, i == 0 ? 150 : 170, 110.0f);
+    }
+    for (i = 0; i < 2; i++) {
+        float wx = 0.0f, wy = 0.0f;
+        if (lwBusPassengerPos(&g_livingWorld, i, &wx, &wy)) { px = wx; py = wy; }
+        lwPaxMeshIdx[i] = addMeshInst(MESH_CHAR_FULL, px, py, 0.0f, g_livingWorld.bus.yaw,
+                                      0.62f, 1.0f, 0.97f,
+                                      i == 0 ? 152 : 118, i == 0 ? 110 : 139, i == 0 ? 133 : 106, 120.0f);
+    }
+    livingWorldEnabled = 1;
+    livingWorldPoseBus();
+    livingWorldPoseTrain();
+    printf("living world ready zones=%d nodes=%d vehicles=2 bus=HESEPE-LAB train=RB18 birds=6 selftest=%d\n",
+           g_livingWorld.numZones, g_livingWorld.numNodes, lwRunSelfTest());
+    fflush(stdout);
+}
+static void livingWorldFrameHook(float dt) {
+    LwInput in;
+    int i, nExtra = 0;
+    if (!livingWorldEnabled) return;
+    memset(&in, 0, sizeof(in));
+    in.dt = dt; in.playerX = playerX; in.playerY = playerY;
+    in.bulliX = bulliX; in.bulliY = bulliY; in.bulliActive = 1;
+    in.portalInterior = portalInterior; in.hour = dayClock; in.weather = weatherState;
+    in.indoors = (playerInHall() || portalInterior >= 0) ? 1 : 0;
+    in.extraHalfLen = 1.9f;
+    for (i = 0; i < 3 && nExtra < LW_MAX_EXTRAS; i++) {
+        if (!g_cityLife.cars[i].hidden) {
+            in.extraX[nExtra] = g_cityLife.cars[i].x;
+            in.extraY[nExtra] = g_cityLife.cars[i].y;
+            nExtra++;
+        }
+    }
+    in.numExtra = nExtra;
+    lwTick(&g_livingWorld, &in);
+    livingWorldPoseBus();
+    livingWorldPoseTrain();
+    for (i = 0; i < 2; i++) {
+        LwVehicle *v = &g_livingWorld.vehicles[i];
+        int mi = lwVehMeshIdx[i];
+        if (mi >= 0 && mi < numCpuMeshes) {
+            CpuMeshInst *mm = &cpuMeshes[mi];
+            mm->x = v->x; mm->y = v->y; mm->z = 0.0f; mm->yaw = v->yaw;
+            mm->hidden = (uint8)(v->active ? 0 : 1);
+        }
+    }
+    for (i = 0; i < 2; i++) {
+        float px = 0.0f, py = 0.0f;
+        int vis = lwBusPassengerPos(&g_livingWorld, i, &px, &py);
+        int mi = lwPaxMeshIdx[i];
+        if (mi >= 0 && mi < numCpuMeshes) {
+            CpuMeshInst *mm = &cpuMeshes[mi];
+            mm->hidden = (uint8)(vis ? 0 : 1);
+            if (vis) {
+                mm->x = px; mm->y = py;
+                mm->yaw = atan2f(g_livingWorld.bus.y - py, g_livingWorld.bus.x - px);
+            }
+        }
+    }
+    if (g_livingWorld.train.hornPulse) sfxPlay(8);
+    if (!in.indoors) {
+        livingWorldPushOut(g_livingWorld.bus.x, g_livingWorld.bus.y, g_livingWorld.bus.yaw, 5.5f, 1.5f);
+        if (g_livingWorld.train.visible)
+            livingWorldPushOut(g_livingWorld.train.x, g_livingWorld.train.y, g_livingWorld.train.yaw, 16.2f, 1.55f);
+    }
+}
+static void livingWorldHudHook(qword_t **q) {
+    if (!livingWorldEnabled) return;
+    if (gameState == GS_PLAY && !pauseOpen)
+        lwDrawBanner(&g_livingWorld, lwHudQuad, lwHudText, q);
+}
+static void livingWorldBirdsHook(qword_t **pq) {
+    if (!livingWorldEnabled) return;
+    lwDrawBirds(&g_livingWorld, lwBirdTri, pq, viewEye, viewFwd, viewRight, viewUp);
+}
 #include "gta_radar_hud.h" // GTA-RADAR-HUD HOOK: Bezel/N-Pip/Wegpfeil/Popups/Ausdauer
+#include "gta_gps_bus_travel.h" // GTA-GPS-BUS HOOK: GPS-Zielpfeil + Linienbus-Haltestellen
+static int gpsBusNearStopIdx(void) { gpsBusEnsureInit(); return g_gpsBus.nearStop; }
+static int gpsBusOverlayOpen(void) { gpsBusEnsureInit(); return g_gpsBus.overlayOpen; }
+static void gpsBusFrameHook(float dt, unsigned int pressed, bool *crossUsed, bool *squareUsed) {
+    int canUse, ev, keyCross, keySquare;
+    gpsBusEnsureInit();
+    if (gpsCustomReached(playerX, playerY)) sfxPlay(SFX_CLICK);
+    canUse = !drivingBulli && portalInterior < 0 && !msgModal && !pauseOpen
+        && paperChannelNpc < 0 && tagesChannel < 0 && seminarChannel < 0
+        && !potatoChannel && !comicActive && !rouletteScuffleActive
+        && portalFadeT <= 0.0f && complaintCount <= 0;
+    keyCross = (pressed & (uint32)sk::PADCROSS) != 0 && !*crossUsed;
+    keySquare = (pressed & (uint32)sk::PADSQUARE) != 0 && !*squareUsed;
+    ev = gpsBusThink(dt, playerX, playerY, geld, pwWanted.stars, canUse,
+                     (pressed & (uint32)sk::PADUP) != 0,
+                     (pressed & (uint32)sk::PADDOWN) != 0,
+                     keyCross,
+                     (pressed & (uint32)sk::PADCIRCLE) != 0,
+                     keySquare);
+    if (ev == GPS_BUS_EV_OPEN || ev == GPS_BUS_EV_NAV) { sfxPlay(SFX_CLICK); *crossUsed = true; }
+    else if (ev == GPS_BUS_EV_CLOSE) { if ((pressed & (uint32)sk::PADCIRCLE) != 0) sfxPlay(SFX_CLICK); }
+    else if (ev == GPS_BUS_EV_TRAVEL) { spendMoney(kBusFareEUR, "FAHRKARTE"); sfxPlay(SFX_CLICK); *crossUsed = true; }
+    else if (ev == GPS_BUS_EV_ERR_MONEY) { showMsg("FAHRKARTE KOSTET 2 EUR", "GELD REICHT NICHT", "", "", 255, 170, 90, 2.5f, false); audioTone(2); *crossUsed = true; }
+    else if (ev == GPS_BUS_EV_ERR_SAME) { *crossUsed = true; }
+    else if (ev == GPS_BUS_EV_ERR_WANTED) { showMsg("BUS FAEHRT NICHT", "FAHNDUNG LAEUFT", "", "", 255, 120, 90, 2.5f, false); audioTone(2); *crossUsed = true; }
+    else if (ev == GPS_BUS_EV_GPSTARGET) {
+        const GtaBusStop *dst = &kBusStops[g_gpsBus.selStop];
+        sfxPlay(SFX_CLICK); *squareUsed = true;
+        showMsg("GPS-ZIEL GESETZT", dst->name, "", "", 120, 255, 140, 2.0f, false);
+    }
+    if (gpsBusFadeStep(dt)) {
+        const GtaBusStop *dst = &kBusStops[g_gpsBus.destStop];
+        playerX = dst->x; playerY = dst->y; playerYaw = wrapYaw(dst->faceYaw);
+        dayClock += (float)kBusMinGameMin / 60.0f;
+        if (dayClock >= 24.0f) dayClock -= 24.0f;
+        char abuf[44];
+        snprintf(abuf, sizeof(abuf), "BUS ANGEKOMMEN: %s", dst->name);
+        showMsg(abuf, "", "", "", 120, 255, 140, 2.5f, false);
+        sfxPlay(SFX_CLICK);
+    }
+}
+static void gpsBusDrawHudHook(qword_t **q) {
+    gpsBusEnsureInit();
+    if (gameState == GS_PLAY && !pauseOpen && !msgModal && !msgSticky && portalInterior < 0) {
+        float gx, gy, topY = 10.0f;
+        char lab[24];
+        if (msgCount > 0 && msgTtl > 0.0f) topY = 28.0f + (float)msgCount * 19.0f;
+        if (gmpFanfareActive(&g_polish) && topY < 116.0f) topY = 116.0f;
+        gpsActiveGoal(playerX, playerY, tgtX, tgtY, tgtName, &gx, &gy, lab, (int)sizeof(lab));
+        gpsDrawHud(q, playerX, playerY, playerYaw, gx, gy, lab, topY, modalAnimT);
+        gpsDrawBusOverlay(q, playerX, playerY);
+    }
+    gpsDrawBusFade(q);
+}
+
 static void gtaMapHookRectA(void *ctx, float x, float y, float w, float h, int r, int g, int b, int a) {
     emitScreenQuadA((qword_t **)ctx, x, y, w, h, r, g, b, a);
 }
@@ -14538,6 +14787,7 @@ static void drawHud(qword_t **q) {
         drawUiTextFit(q, barx + 46.0f, 43.0f, tbuf, 200, 220, 255, 70.0f, 0.8f);
     }
     if (gameState == GS_PLAY && !pauseOpen) gtaHudDrawPopups(q); // GTA-RADAR-HUD HOOK
+    livingWorldHudHook(q); // GTA-LIVING-WORLD HOOK: Bezirksbanner ueber dem Radar
     if (gameState == GS_PLAY && !pauseOpen && playerDirtyTimer > 0.0f) {
         snprintf(tbuf, sizeof(tbuf), "BESCHMUTZT - DUSCHEN! %ds",
                  (int)(playerDirtyTimer + 0.5f));
@@ -14965,6 +15215,7 @@ static void drawHud(qword_t **q) {
         if (fa > 1.0f) fa = 1.0f;
         emitScreenQuadA(q, 0.0f, 0.0f, 640.0f, 448.0f, 4, 4, 8, (int)(fa * 128.0f));
     }
+    gpsBusDrawHudHook(q); // GTA-GPS-BUS HOOK: Zielpfeil + Bus-Overlay + Fade
     emitUiStateOff(q); // ABE/ATE zurueck: 3D-Welt bleibt unberuehrt
 }
 
@@ -15125,6 +15376,7 @@ static void emitSky(qword_t **pq) {
                                  gtaFwd, gtaRight, gtaUp);
             gtaFxPQ = pq;
             gtaSkyDraw(&fxOut, &fxIn, viewEye, gtaFwd, gtaRight, gtaUp, gameClock);
+            livingWorldBirdsHook(pq); // GTA-LIVING-WORLD HOOK: 6 Himmelsvoegel
         }
     }
 }
