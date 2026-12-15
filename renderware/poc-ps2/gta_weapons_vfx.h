@@ -5,16 +5,17 @@
 // was der Spieler sieht, nie entschieden, was ein Schuss tut.
 //
 // Dreieck-Budget (waffen-eigene Boxen, 12 Dreiecke je Box): Messer
-// 6 Boxen = 72, Schlaeger 6 = 72, Pistole feuernd 9 = 108 - immer
-// unter 120, der 50-FPS-Takt bleibt unangetastet. Haende/Aermel sind
-// Bestand und zaehlen nicht mit.
+// 9 Boxen = 108, Schlaeger 9 = 108, Pistole feuernd 12 = 144 - immer
+// unter 150, der 50-FPS-Takt bleibt unangetastet. Haende/Aermel sind
+// Bestand und zaehlen nicht mit. (R16: Detail-Boxen an Griff/Klinge/
+// Schlitten ergaenzt; vmCpu in main_ps2.cpp von 12 auf 16 Slots.)
 #ifndef GTA_WEAPONS_VFX_H
 #define GTA_WEAPONS_VFX_H
 
 static const int kWvmTriPerBox = 12;
-static const int kWvmKnifeBoxes = 6;   // Griff, Rille, Klingensteg, Klinge, Spitze, Ruecken
-static const int kWvmBatBoxes = 6;     // Knauf, Tape-Griff, Tape-Ring, Hals, Lauf, Ringband
-static const int kWvmPistolBoxes = 9;  // Griff, Rahmen, Schlitten, Lauf, Korn, Buegel, Kimme, 2 Blitzstacheln
+static const int kWvmKnifeBoxes = 9; // +Klingenrille, Griffkappe, Parierplatte (R16)   // Griff, Rille, Klingensteg, Klinge, Spitze, Ruecken
+static const int kWvmBatBoxes = 9;   // +2 Tape-Ringe, Endkappe (R16)     // Knauf, Tape-Griff, Tape-Ring, Hals, Lauf, Ringband
+static const int kWvmPistolBoxes = 12; // +Magazinbasis, Abzug, Schlittenriefen (R16)  // Griff, Rahmen, Schlitten, Lauf, Korn, Buegel, Kimme, 2 Blitzstacheln
 
 static int wvmKnifeTris(void) { return kWvmKnifeBoxes * kWvmTriPerBox; }
 static int wvmBatTris(void) { return kWvmBatBoxes * kWvmTriPerBox; }
@@ -93,6 +94,13 @@ static void wvmPoseKnife(const float eye[3], const float F[3], const float R[3],
              0.070f, 0.003f, 0.005f, makeColor(244, 248, 252), pt, yw, true);
     vmBoxSet(vmCpu[8], eye, F, R, U, rF + 0.238f, rR - 0.044f, rU + 0.074f,
              0.024f, 0.003f, 0.008f, makeColor(238, 242, 248), pt + 0.08f, yw, true);
+    // R16 Detail: Klingenrille (Fuller), Griff-Endkappe, Parierplatte unten
+    vmBoxSet(vmCpu[3], eye, F, R, U, rF + 0.150f, rR - 0.028f, rU + 0.052f,
+             0.068f, 0.005f, 0.004f, makeColor(116, 124, 138), pt, yw, true);
+    vmBoxSet(vmCpu[4], eye, F, R, U, rF + 0.016f, rR - 0.006f, rU + 0.014f,
+             0.010f, 0.014f, 0.016f, makeColor(196, 202, 212), pt, yw, true);
+    vmBoxSet(vmCpu[12], eye, F, R, U, rF + 0.070f, rR - 0.016f, rU + 0.022f,
+             0.010f, 0.018f, 0.020f, makeColor(158, 166, 178), pt, yw, true);
 }
 
 // Slot 2 - Schlaeger: Knaufkappe, dunkler Tape-Griff mit Tape-Ring,
@@ -117,6 +125,13 @@ static void wvmPoseBat(const float eye[3], const float F[3], const float R[3],
              0.075f, 0.023f, 0.023f, makeColor(194, 142, 82), pt, yw, true);
     vmBoxSet(vmCpu[8], eye, F, R, U, rF + 0.145f, rR - 0.050f, rU + 0.240f,
              0.012f, 0.022f, 0.022f, makeColor(130, 88, 44), pt, yw, true);
+    // R16 Detail: zwei helle Tape-Ringe am Griff + Endkappe am Laufende
+    vmBoxSet(vmCpu[3], eye, F, R, U, rF + 0.032f, rR - 0.004f, rU + 0.026f,
+             0.006f, 0.014f, 0.014f, makeColor(202, 192, 172), pt, yw, true);
+    vmBoxSet(vmCpu[4], eye, F, R, U, rF + 0.056f, rR - 0.004f, rU + 0.026f,
+             0.006f, 0.014f, 0.014f, makeColor(202, 192, 172), pt, yw, true);
+    vmBoxSet(vmCpu[12], eye, F, R, U, rF + 0.152f, rR - 0.050f, rU + 0.240f,
+             0.006f, 0.020f, 0.020f, makeColor(84, 56, 30), pt, yw, true);
 }
 
 // Slot 3 - 9mm-Dienstpistole: Zweihandgriff, dunkler Griff mit
@@ -159,6 +174,13 @@ static void wvmPosePistol(const float eye[3], const float F[3], const float R[3]
     // Muendung / Lauf
     vmBoxSet(vmCpu[8], eye, F, R, U, rF + 0.140f, rR - 0.002f, rU + 0.044f,
              0.016f, 0.009f, 0.010f, makeColor(24, 26, 30), pt, yw, true);
+    // R16 Detail: Magazin-Bodenplatte, Abzug im Buegel, Schlitten-Riefen
+    vmBoxSet(vmCpu[13], eye, F, R, U, rF + 0.004f, rR, rU - 0.068f,
+             0.026f, 0.017f, 0.006f, makeColor(20, 22, 26), -0.34f + kick * 0.20f, yw, true);
+    vmBoxSet(vmCpu[14], eye, F, R, U, rF + 0.042f, rR, rU - 0.002f,
+             0.006f, 0.005f, 0.018f, makeColor(170, 176, 188), pt, yw, true);
+    vmBoxSet(vmCpu[15], eye, F, R, U, rF + 0.032f - back, rR + 0.016f, rU + 0.044f,
+             0.028f, 0.002f, 0.012f, makeColor(50, 54, 64), pt, yw, true);
     if (vmMuzzleT > 0.0f) {
         int frame = wvmFlashFrame(vmMuzzleT);
         float ms = vmMuzzleT / 0.07f;
@@ -183,9 +205,9 @@ static void wvmPosePistol(const float eye[3], const float F[3], const float R[3]
 // auf festen Werten, ohne Seiteneffekte (wie die anderen Tests).
 static int wvmRunChecks(void) {
     int ok = 0;
-    ok += (wvmKnifeTris() < 120 && wvmKnifeTris() == 72) ? 1 : 0;
-    ok += (wvmBatTris() < 120 && wvmBatTris() == 72) ? 1 : 0;
-    ok += (wvmPistolTris() < 120 && wvmPistolTris() == 108) ? 1 : 0;
+    ok += (wvmKnifeTris() < 150 && wvmKnifeTris() == 108) ? 1 : 0;
+    ok += (wvmBatTris() < 150 && wvmBatTris() == 108) ? 1 : 0;
+    ok += (wvmPistolTris() < 150 && wvmPistolTris() == 144) ? 1 : 0;
     ok += (wvmRecoilKick(0.0f) == 0.0f && wvmRecoilKick(1.0f) == 1.0f) ? 1 : 0;
     ok += (wvmRecoilKick(0.5f) > 0.7f && wvmRecoilKick(0.5f) < 0.8f) ? 1 : 0;
     ok += (wvmFlashFrame(0.07f) == 0 && wvmFlashFrame(0.04f) == 1

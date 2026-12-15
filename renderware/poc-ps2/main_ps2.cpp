@@ -161,7 +161,7 @@ static Camera *camera = nil;
 // Statische Bauten (Basis ~8000 Boxen / ~1114 Meshes) und Laufzeit-
 // Anhaengungen bleiben unterhalb; gestreamte Eintraege werden bei
 // Abschnittswechsel an Ort und Stelle ueberschrieben.
-#define PAK_BOX_WIN_START (MAX_CPU_BOXES - 8192)
+#define PAK_BOX_WIN_START (MAX_CPU_BOXES - 12288) // R16 Fenster vergroessert
 #define PAK_MESH_WIN_START (MAX_CPU_MESHES - 1024)
 static int atomicOverflow = 0, meshOverflow = 0, boxOverflow = 0, wallOverflow = 0;
 static Atomic *allAtomics[MAX_ATOMICS];
@@ -1109,7 +1109,7 @@ static float weaponSwingCd = 0.0f;
 static float vmAimBlend = 0.0f;
 static float vmRecoilT = 0.0f;
 static float vmMuzzleT = 0.0f;   // Muendungsblitz-Zeit nach dem Schuss
-static int vmCpu[12] = {-1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1};
+static int vmCpu[16] = {-1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1}; // R16: 16 Slots (vorher griff Slot 12 daneben)
 static bool weaponOwnedSlot(int slot) {
     if (slot == 0) return true;
     if (slot == 1) return hasMesser;
@@ -5330,7 +5330,7 @@ static void computeCameraPos(float eye[3], float tgt[3]) {
 // wenige Flaechen (Faust 5 Boxen, Messer/Schlaeger/Pistole 6-7), die
 // Gesamtkosten bleiben weit unter der Frame-Zeit des Turbo-Pfads.
 static void hideViewModels() {
-    for (int i = 0; i < 12; i++) hideCpuBox(vmCpu[i]);
+    for (int i = 0; i < 16; i++) hideCpuBox(vmCpu[i]); // R16
 }
 // Eine Viewmodel-Box: Mittelpunkt = Auge + F*of + R*or + U*ou, Achsen
 // um pitchA (F Richtung U) und yawA (F Richtung R) gedreht.
@@ -5574,7 +5574,7 @@ static void makeCar(float cx, float cy, RGBA bodyCol) {
     static const int carMesh[4] = {MESH_CAR_SEDAN, MESH_CAR_HATCH,
                                    MESH_CAR_VAN, MESH_CAR_POLICE};
     int mm = carMesh[(parkedCarCount++) % 4];
-    if (parkedCarCount <= 3) { // R15: Spawn-Parkplatz in HD (Rest SD = Tempo)
+    if (parkedCarCount <= 9) { // R16: erste 9 Parkwagen in HD (Rest SD = Tempo)
         if (mm == MESH_CAR_SEDAN) mm = MESH_CAR_SEDAN_HD;
         else if (mm == MESH_CAR_HATCH) mm = MESH_CAR_HATCH_HD;
         else if (mm == MESH_CAR_VAN) mm = MESH_CAR_VAN_HD;
@@ -9037,7 +9037,7 @@ static void buildRoom() {
     {
         float cen0[3] = {0, -20, -10};
         float ax0[3] = {1, 0, 0}, ax1[3] = {0, 1, 0}, ax2[3] = {0, 0, 1};
-        for (int i = 0; i < 12; i++) {
+        for (int i = 0; i < 16; i++) { // R16: 16 Viewmodel-Boxen
             vmCpu[i] = appendCpuBox(cen0, ax0, ax1, ax2,
                                     0.05f, 0.05f, 0.05f, 0.0f,
                                     makeColor(216, 170, 128));
@@ -9101,7 +9101,7 @@ static void buildRoom() {
            numWallCols, MAX_WALL_COLS, wallOverflow,
            numAtomics, MAX_ATOMICS, atomicOverflow);
     fflush(stdout);
-    printf("meshdefs count=%d vanhd=%d sedanhd=%d househd=%d treeoakhd=%d\n", MESH_COUNT, MESH_CAR_VAN_HD, MESH_CAR_SEDAN_HD, MESH_HOUSE_A_HD, MESH_TREE_OAK_HD);
+    printf("meshdefs count=%d vanhd=%d sedanhd=%d househd=%d treeoakhd=%d traktor=%d schein=%d\n", MESH_COUNT, MESH_CAR_VAN_HD, MESH_CAR_SEDAN_HD, MESH_HOUSE_A_HD, MESH_TREE_OAK_HD, MESH_TRACTOR, MESH_BARN);
     fflush(stdout);
     updateSections(true);
 }
@@ -9511,7 +9511,8 @@ static bool audioFailLogged = false;  // nur Audio-Faden
 // im Audio-Faden erzeugt, damit im Spiel 0,00 ms CPU fuer Musik/SFX
 // anfallen (kein sinf()-Stottern im Takt der Musik mehr).
 static short bgMusicCache[16][8192] __attribute__((aligned(64)));
-static short pakAudioBuf[1323000] __attribute__((aligned(64))); // R15: max 60 s Disc-Track
+static short pakAudioBuf[1323000] __attribute__((aligned(64))); // R15: max 60 s Disc-Track
+static short pakAmbBuf[1323000] __attribute__((aligned(64))); // R16: 60 s Ambiente-Schleife
 static short sfxCache[16][8192] __attribute__((aligned(64)));
 static int sfxCacheLen[16];
 static bool audioCacheReady = false;
@@ -9661,7 +9662,9 @@ static void audioWorkerMain(void *arg) {
     unsigned int pakDirOff[64], pakDirSamples[64];
     int pakDirSender[64], pakTrackCountW = 0;
     int pakPos = 0, pakLen = 0, pakSender = -1, pakPlayIdx = -1, pakOpenCd = 0;
-    bool pakPlaying = false;
+    bool pakPlaying = false;
+    int pakAmbPos = 0, pakAmbLen = 0, pakAmbSender = -1, pakAmbCd = 0, ambGain = 0;
+    bool pakAmbPlaying = false; // R16
     int engPos = 0;
     int voiceMode = 0; // 0=aus, 1=kTelefonPcm (16-Bit), 2=kVoicePcm (8-Bit)
     int voicePos = 0, voiceLen = 0;
@@ -9818,6 +9821,70 @@ static void audioWorkerMain(void *arg) {
                 pakPlaying = false;
             }
         }
+        // R16 Ambiente von Disc: Auswahl nach Wetter/Tageszeit, innen aus
+        {
+            bool indoors = insideEnterableBuilding(playerX, playerY, 0) ||
+                (fabsf(playerX) < 14.15f && playerY > -8.15f && playerY < 8.15f);
+            int ambWant = 0;
+            if (!indoors) {
+                if (weatherState == 2) ambWant = 4;       // Regen
+                else if (weatherState == 1) ambWant = 9;  // Bach bei Wolkendecke
+                else if (dayClock < 5.5f || dayClock > 20.5f) ambWant = 7; // Nacht: Grillen
+                else if (dayClock < 9.5f) ambWant = 6;    // Morgen: Voegel
+                else if (dayClock > 17.5f && dayClock < 19.5f) ambWant = 8; // Abend: Glocken
+                else ambWant = 5;                          // Tag: Wind
+            }
+            ambGain = indoors ? 0 : ((weatherState == 2 ? 44 : 30) * optVolSfx / 100);
+            if (ambWant == 0) {
+                pakAmbPlaying = false;
+            } else {
+                if (!pakAF) {
+                    if (pakAmbCd > 0) pakAmbCd--;
+                    else {
+                        pakAF = pakOpenRead();
+                        if (pakAF && gPakTrackCount > 0) {
+                            pakTrackCountW = (int)gPakTrackCount < 64 ? (int)gPakTrackCount : 64;
+                            if (fseek(pakAF, (long)gPakAudioDirOff, SEEK_SET) == 0) {
+                                for (int ti = 0; ti < pakTrackCountW; ti++) {
+                                    unsigned char sb = 0;
+                                    if (fread(&pakDirOff[ti], 4, 1, pakAF) != 1 ||
+                                        fread(&pakDirSamples[ti], 4, 1, pakAF) != 1 ||
+                                        fread(&sb, 1, 1, pakAF) != 1) { pakTrackCountW = ti; break; }
+                                    pakDirSender[ti] = sb;
+                                    fseek(pakAF, 3, SEEK_CUR);
+                                }
+                                printf("pak audio ready tracks=%d\n", pakTrackCountW);
+                                fflush(stdout);
+                            } else { fclose(pakAF); pakAF = nil; pakAmbCd = 200; }
+                        } else {
+                            if (pakAF) { fclose(pakAF); pakAF = nil; }
+                            pakAmbCd = 200;
+                        }
+                    }
+                }
+                bool ambLoad = pakAF && pakTrackCountW > 0 &&
+                    (!pakAmbPlaying || pakAmbSender != ambWant || pakAmbPos + 512 >= pakAmbLen);
+                if (ambLoad) {
+                    int found = -1;
+                    for (int ti = 0; ti < pakTrackCountW; ti++)
+                        if (pakDirSender[ti] == ambWant) { found = ti; break; }
+                    if (found >= 0 && pakDirSamples[found] > 0 &&
+                        pakDirSamples[found] <= 1323000u &&
+                        fseek(pakAF, (long)pakDirOff[found], SEEK_SET) == 0) {
+                        size_t wantBytes = (size_t)pakDirSamples[found] * 2;
+                        size_t got = fread(pakAmbBuf, 1, wantBytes, pakAF);
+                        pakAmbLen = (int)(got / 2);
+                        pakAmbPos = 0;
+                        pakAmbSender = ambWant;
+                        pakAmbPlaying = pakAmbLen > 0;
+                        printf("pak ambience sender=%d samples=%d\n", ambWant, pakAmbLen);
+                        fflush(stdout);
+                    } else {
+                        pakAmbPlaying = false;
+                    }
+                }
+            }
+        }
         const int bgGain = ((voiceMode != 0) ? 72 : 165) * optVolMusic / 100;
         const bool engOn = drivingBulli && sfxCacheLen[SFX_ENGINE] > 0;
         const int engLen = sfxCacheLen[SFX_ENGINE];
@@ -9836,6 +9903,9 @@ static void audioWorkerMain(void *arg) {
                     bgStep = (bgStep + 1) & 15;
                     bgPtr = bgMusicCache[bgStep];
                 }
+            }
+            if (pakAmbPlaying && ambGain > 0) {
+                acc += ((int)pakAmbBuf[pakAmbPos++] * ambGain) >> 8; // R16 Ambiente
             }
             if (engOn) {
                 acc += ((int)engPtr[engPos] * (140 * optVolSfx / 100)) >> 8;
@@ -14779,9 +14849,9 @@ static float meshEffMaxDist(const CpuMeshInst *m, float r) {
     // frueher auslaufen (sie sind im Nebel kaum zu erkennen).
     int id = m->meshId;
     float cap = m->maxDist;
-    if (id == MESH_HOUSE_A || id == MESH_HOUSE_B || id == MESH_HOUSE_A_HD || id == MESH_HOUSE_B_HD) return kCullZ;
+    if (id == MESH_HOUSE_A || id == MESH_HOUSE_B || id == MESH_HOUSE_A_HD || id == MESH_HOUSE_B_HD || id == MESH_BARN || id == MESH_SILO) return kCullZ;
     if (id == MESH_TREE_OAK || id == MESH_TREE_PINE || id == MESH_TREE_OAK_HD || id == MESH_TREE_PINE_HD) return 138.0f;
-    if (id == MESH_CAR_SEDAN || id == MESH_CAR_VAN || id == MESH_CAR_POLICE || id == MESH_CAR_HATCH || id == MESH_CAR_SEDAN_HD || id == MESH_CAR_VAN_HD || id == MESH_CAR_POLICE_HD || id == MESH_CAR_HATCH_HD) return 132.0f;
+    if (id == MESH_CAR_SEDAN || id == MESH_CAR_VAN || id == MESH_CAR_POLICE || id == MESH_CAR_HATCH || id == MESH_CAR_SEDAN_HD || id == MESH_CAR_VAN_HD || id == MESH_CAR_POLICE_HD || id == MESH_CAR_HATCH_HD || id == MESH_TRACTOR || id == MESH_TRAILER) return 132.0f;
     if (id == MESH_CHAR_FULL) return 110.0f;
     if (id == MESH_STREET_LAMP || id == MESH_STREET_SIGN) return 90.0f;
     (void)r;
@@ -14841,6 +14911,31 @@ static void emitMeshProxyLod(const CpuMeshInst *m) {
         emitCpuBox(&bx);
         return;
     }
+    if (id == MESH_BARN) { // R16: Scheune 11.8 x 6.8 m, First 5.7 m
+        float hx = 5.9f * m->sx, hy = 3.4f * m->sy, hz = 1.7f * m->sz;
+        bx.cen[0] = m->x; bx.cen[1] = m->y; bx.cen[2] = m->z + hz;
+        bx.hx = hx; bx.hy = hy; bx.hz = hz;
+        bx.rad = sqrtf(hx * hx + hy * hy + hz * hz);
+        bx.col = makeColor((int)(150.0f * tintR), (int)(84.0f * tintG), (int)(62.0f * tintB));
+        bx.colB = bx.col;
+        emitCpuBox(&bx);
+        bx.cen[2] = m->z + 2.0f * hz + 1.0f * m->sz;
+        bx.hx = hx * 1.04f; bx.hy = hy * 1.06f; bx.hz = 1.05f * m->sz;
+        bx.rad = sqrtf(bx.hx * bx.hx + bx.hy * bx.hy + bx.hz * bx.hz);
+        bx.col = makeColor(96, 112, 102); bx.colB = bx.col;
+        emitCpuBox(&bx);
+        return;
+    }
+    if (id == MESH_SILO) { // R16: Silo 3.3 m Durchmesser, 9.7 m hoch
+        float hx = 1.65f * m->sx, hy = 1.65f * m->sy, hz = 4.85f * m->sz;
+        bx.cen[0] = m->x; bx.cen[1] = m->y; bx.cen[2] = m->z + hz;
+        bx.hx = hx; bx.hy = hy; bx.hz = hz;
+        bx.rad = sqrtf(hx * hx + hy * hy + hz * hz);
+        bx.col = makeColor((int)(202.0f * tintR), (int)(202.0f * tintG), (int)(194.0f * tintB));
+        bx.colB = bx.col;
+        emitCpuBox(&bx);
+        return;
+    }
     if (id == MESH_TREE_OAK || id == MESH_TREE_PINE || id == MESH_TREE_OAK_HD || id == MESH_TREE_PINE_HD) {
         bx.cen[0] = m->x; bx.cen[1] = m->y; bx.cen[2] = m->z + 1.1f * m->sz;
         bx.hx = 0.24f * m->sx; bx.hy = 0.24f * m->sy; bx.hz = 1.1f * m->sz;
@@ -14878,7 +14973,8 @@ static void emitCpuMeshFast(const CpuMeshInst *m, float vz) {
         || id == MESH_TREE_OAK || id == MESH_TREE_PINE || id == MESH_TREE_OAK_HD || id == MESH_TREE_PINE_HD
         || id == MESH_CAR_SEDAN || id == MESH_CAR_VAN
         || id == MESH_CAR_POLICE || id == MESH_CAR_HATCH || id == MESH_CAR_SEDAN_HD || id == MESH_CAR_VAN_HD || id == MESH_CAR_POLICE_HD || id == MESH_CAR_HATCH_HD
-        || id == MESH_CHAR_FULL)) { emitMeshProxyLod(m); return; }
+        || id == MESH_BARN || id == MESH_SILO || id == MESH_TRACTOR || id == MESH_TRAILER
+        || id == MESH_CHAR_FULL)) { emitMeshProxyLod(m); return; } // R16 Farm
     // Stabile Distanz-LOD mit Hysterese (+/- 4 m je Instanz), dazu die
     // rahmenstabile Qualitaetsstufe (oben): Feste Distanz-Schwellen je
     // Klasse, bei Stufe 1/2 um 25/45 % gekuerzt. Frueher entschied ein
@@ -14887,9 +14983,9 @@ static void emitCpuMeshFast(const CpuMeshInst *m, float vz) {
     // das Flackern und Fragmentieren in der Ferne.
     {
         float fullDist = -1.0f;
-        if (id == MESH_HOUSE_A || id == MESH_HOUSE_B || id == MESH_HOUSE_A_HD || id == MESH_HOUSE_B_HD) fullDist = 34.0f;
+        if (id == MESH_HOUSE_A || id == MESH_HOUSE_B || id == MESH_HOUSE_A_HD || id == MESH_HOUSE_B_HD || id == MESH_BARN || id == MESH_SILO) fullDist = 34.0f; // R16
         else if (id == MESH_TREE_OAK || id == MESH_TREE_PINE || id == MESH_TREE_OAK_HD || id == MESH_TREE_PINE_HD) fullDist = 38.0f;
-        else if (id == MESH_CAR_SEDAN || id == MESH_CAR_VAN || id == MESH_CAR_POLICE || id == MESH_CAR_HATCH || id == MESH_CAR_SEDAN_HD || id == MESH_CAR_VAN_HD || id == MESH_CAR_POLICE_HD || id == MESH_CAR_HATCH_HD) fullDist = 42.0f;
+        else if (id == MESH_CAR_SEDAN || id == MESH_CAR_VAN || id == MESH_CAR_POLICE || id == MESH_CAR_HATCH || id == MESH_CAR_SEDAN_HD || id == MESH_CAR_VAN_HD || id == MESH_CAR_POLICE_HD || id == MESH_CAR_HATCH_HD || id == MESH_TRACTOR || id == MESH_TRAILER) fullDist = 42.0f;
         else if (id == MESH_CHAR_FULL) fullDist = 24.0f;
         if (fullDist > 0.0f) {
             if (s_qualityLevel == 1) fullDist *= 0.70f;

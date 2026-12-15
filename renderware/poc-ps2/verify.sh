@@ -75,6 +75,7 @@ if [ -x "$READELF" ] && [ -f "$ELF" ]; then
     strings "$ELF" | grep -q "telefon16le" || fail "telefon 16-bit decode missing"
     strings "$ELF" | grep -q "pak section load" || fail "disc chunk streaming missing"
     strings "$ELF" | grep -q "pak audio track" || fail "disc radio tracks missing"
+    strings "$ELF" | grep -q "pak ambience" || fail "disc ambience missing"
     strings "$ELF" | grep -q "meshdefs count=" || fail "HD mesh defs missing"
     strings "$ELF" | grep -q "wandbild ready" || fail "wall picture texture missing"
     strings "$ELF" | grep -q "shot fired ammo=" || fail "shot sound/muzzle missing"
