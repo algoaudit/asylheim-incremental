@@ -6,6 +6,7 @@
    InstancedMesh fuer Haeuser, Baeume, Felder und Highway-Verkehr.
    Reine Daten- und Tick-Funktionen sind ohne DOM pruefbar. */
 import * as THREE from '../vendor/three.module.min.js';
+import { buildStreetTreeMaterials, buildStreetTrunkGeometry, buildStreetCrownGeometry, streetTreeInstanceJitter, updateStreetTreeWind, createStreetTreeCulling } from './street_trees.js';
 /* 325-asphalt:start import */
 import { createAsphaltSurfaceSet, applyCrossUVs, applyBoxTopUVs, applyPlanarUVs, FILL_TILE_M, CROSS_TILE_LEN_M } from './asphalt-surface.js';
 /* 325-asphalt:end import */
@@ -1227,12 +1228,12 @@ function ruralAngleLerp(a, b, t) {
    Deutsche Fahrbahnmarkierungen als EIN InstancedMesh (gestrichelte
    Mittellinien auf B68, B218, Haupt-/Bahnhofstrasse und der
    Nordstrasse Im Rehhagen plus 2 Zebrastreifen zu je 5 Streifen),
-   exakt 0,06 m ueber groundHeightAt. Dazu 3 wehende Fahnenmasten
+   auf der jeweiligen Fahrbahnoberflaeche (335-markierung). Dazu 3 wehende Fahnenmasten
    (je 2 dt-basierte Segmente, NaN-sicher, Pause im Innenraum) und
    5 Laden-Leuchtreklamen ueber reines emissive (0 neue PointLights,
    tags dezent, abends bei hour >= 19 || hour < 6 warm leuchtend). ---- */
 export const ROAD_MARKING_CFG = {
-  liftM: 0.06, dashLen: 2.6, dashW: 0.18, thickness: 0.03, dashStep: 9,
+  liftM: 0.06, gapM: 0.008, dashLen: 2.6, dashW: 0.18, thickness: 0.03, dashStep: 9,
   /* Nordstrasse Im Rehhagen (RESIDENTIAL_STREETS reh-nord-4, z = -64):
      ostwaerts vom LAB-Tor Richtung B68 (x = 180). */
   rehNordZ: -64, rehNordX0: -20, rehNordX1: 150,
@@ -1247,6 +1248,41 @@ export const ROAD_MARKING_CFG = {
     { id: 'kirche', cx: 236, cz: 58 }
   ]
 };
+/* 335-markierung:start surface */
+/* Fahrbahnoberflaeche unter einem Markierungs-Mittelpunkt, aus den
+   Streifen-Oberkanten von buildHesepeWorld (roadStrip: Boxmitte y,
+   Oberkante y + 0,045; 325-Asphalt: Ebene exakt auf dieser Hoehe):
+   B68/B218 0,09 (y=0,045), Haupt-/Lab-Strasse 0,085 (y=0,04),
+   Wohnstrassen 0,08 (y=0,035). Die B68 folgt auf der Bruecke dem
+   Deck (Oberkante bridgeH - 0,005) und den Rampenflaechen; die B218
+   faehrt darunter weiter auf 0,09 (Knotenlogik wie groundHeightAt:
+   das Brueckenprofil gilt nur fuer die B68). Am Knoten
+   B68 x Hauptstrasse (z = 32) liegt der B68-Streifen ueber dem
+   Hauptstrassen-Streifen. */
+function markingSurfaceY335(road, x, z) {
+  const W = HESEPE_WORLD;
+  let s = 0;
+  if (road === 'B68' || road === 'B218') s = 0.09;
+  else if (road === 'hauptstrasse' || road === 'lab') s = 0.085;
+  else s = 0.08;
+  if (Math.abs(z - 32) <= 4 && Math.abs(x - W.b68X) <= 7.5) s = Math.max(s, 0.09);
+  if (road === 'B68') {
+    if (Math.abs(z - W.b218Z) <= W.bridgeDeckHalfZ + 2) s = Math.max(s, W.bridgeH - 0.005);
+    const th = Math.atan2(W.bridgeH, 16);
+    const halfLen = (Math.hypot(16, W.bridgeH) + 2) / 2;
+    for (const sgn of [-1, 1]) {
+      const cz = W.b218Z + sgn * (W.bridgeDeckHalfZ + 8);
+      const topY = W.bridgeH / 2 + 0.175 * Math.cos(th);
+      const topZ = cz + sgn * 0.175 * Math.sin(th);
+      const halfZ = halfLen * Math.cos(th);
+      if (z >= topZ - halfZ && z <= topZ + halfZ) {
+        s = Math.max(s, topY - sgn * Math.tan(th) * (z - topZ));
+      }
+    }
+  }
+  return s;
+}
+/* 335-markierung:end surface */
 export function createRoadMarkings() {
   const W = HESEPE_WORLD;
   const C = ROAD_MARKING_CFG;
@@ -1254,7 +1290,7 @@ export function createRoadMarkings() {
   const push = (kind, road, x, z, ry, sx, sz) => {
     out.push({
       kind, road, x, z,
-      y: groundHeightAt(x, z) + C.liftM,
+      y: markingSurfaceY335(road, x, z) + C.gapM + C.thickness / 2,
       ry, sx, sy: C.thickness, sz
     });
   };
@@ -34603,7 +34639,7 @@ export function buildHesepeWorld(opts = {}) {
   }
   // Fahrbahnmarkierungen: EIN InstancedMesh fuer alle Striche und
   // Zebrastreifen (B68/B218/Hauptstrasse, Im Rehhagen, LAB- und
-  // Kirchen-Zebrastreifen), exakt +0,06 m ueber groundHeightAt, auf
+  // Kirchen-Zebrastreifen), auf der jeweiligen Fahrbahnoberflaeche, auf
   // der B68-Bruecke mit Hoehenprofil.
   const roadMarkings = createRoadMarkings();
   const markingMesh = new THREE.InstancedMesh(
@@ -34668,20 +34704,32 @@ export function buildHesepeWorld(opts = {}) {
   hedgeMesh.instanceMatrix.needsUpdate = true;
   group.add(hedgeMesh);
 
-  // Bäume: nur zwei InstancedMeshes (Stämme und Kronen) für 600+.
+  // Baeume (336): verjuengte Staemme mit Verzweigung und organische
+  // Kronen aus src/street_trees.js (148+180 Dreiecke je Baum). Weiterhin
+  // genau zwei InstancedMeshes (Staemme + Kronen) mit denselben
+  // Instanztransforms wie bisher (Positionen, Drehung, Skalierung und
+  // Farben aus generateTrees); Kapazitaet/count beim Bau = alle Baeume
+  // (Mesh-Budget unveraendert). Ab dem ersten tick waehlt
+  // streetTreeCull hoechstens 250 naechste Baeume innerhalb 430 m um
+  // den Fokus (gedrosselt, ohne Allokationen im Dauerlauf): gedrawte
+  // Dreiecke <= 82.000 statt 343.650 (327) bzw. 82.160 (alt, alle).
   const trees = generateTrees(houses);
-  const trunkGeo = new THREE.CylinderGeometry(0.24, 0.42, 4.6, 6);
-  trunkGeo.translate(0, 2.3, 0);
-  const crownGeo = new THREE.IcosahedronGeometry(2.3, 1);
-  crownGeo.translate(0, 5.9, 0);
-  const trunkMesh = new THREE.InstancedMesh(trunkGeo, HM.trunk, Math.max(1, trees.length));
+  const streetTreeMats = buildStreetTreeMaterials();
+  const trunkGeo = buildStreetTrunkGeometry();
+  const crownGeo = buildStreetCrownGeometry();
+  const trunkMesh = new THREE.InstancedMesh(trunkGeo, streetTreeMats.trunkMat, Math.max(1, trees.length));
   trunkMesh.name = 'hesepe-trunks';
-  const crownMesh = new THREE.InstancedMesh(crownGeo, stdMat(0xffffff), Math.max(1, trees.length));
+  const crownMesh = new THREE.InstancedMesh(crownGeo, streetTreeMats.crownMat, Math.max(1, trees.length));
   crownMesh.name = 'hesepe-crowns';
+  trunkMesh.castShadow = true;
+  trunkMesh.receiveShadow = true;
+  crownMesh.castShadow = true;
+  crownMesh.receiveShadow = true;
   trees.forEach((t, i) => {
+    const jit = streetTreeInstanceJitter(t.x, t.z);
     setInst(trunkMesh, i, t.x, 0, t.z, t.ry, t.s, t.s * (t.pine ? 1.2 : 1), t.s);
-    if (t.pine) setInst(crownMesh, i, t.x, 0, t.z, t.ry, t.s * 0.66, t.s * 1.25, t.s * 0.66);
-    else setInst(crownMesh, i, t.x, 0, t.z, t.ry, t.s * 1.18, t.s, t.s * 1.18);
+    if (t.pine) setInst(crownMesh, i, t.x, 0, t.z, t.ry, t.s * 0.66 * jit.ax, t.s * 1.25 * jit.ay, t.s * 0.66 * jit.az);
+    else setInst(crownMesh, i, t.x, 0, t.z, t.ry, t.s * 1.18 * jit.ax, t.s * jit.ay, t.s * 1.18 * jit.az);
     crownMesh.setColorAt(i, col3.setHex(t.pine ? 0x39502e : 0x527a3a).multiplyScalar(t.tint));
   });
   trunkMesh.instanceMatrix.needsUpdate = true;
@@ -34689,6 +34737,7 @@ export function buildHesepeWorld(opts = {}) {
   if (crownMesh.instanceColor) crownMesh.instanceColor.needsUpdate = true;
   group.add(trunkMesh);
   group.add(crownMesh);
+  const streetTreeCull = createStreetTreeCulling({ trees, trunkMesh, crownMesh });
 
   // Kirche Hesepe mit hohem Turm, von weitem über der B68 sichtbar.
   {
@@ -37844,6 +37893,8 @@ export function buildHesepeWorld(opts = {}) {
     const step = Math.max(0, Math.min(0.1, Number(dt) || 0));
     lastCtx = ctx;
     const elapsed = Number(ctx.elapsed) || 0;
+    updateStreetTreeWind(streetTreeMats, elapsed);
+    streetTreeCull.update(ctx.focusX, ctx.focusZ, elapsed);
     const dusk = (Number(ctx.dayElev) === undefined ? 1 : Number(ctx.dayElev)) < 0.18;
     if (dusk !== lastDusk) {
       lastDusk = dusk;

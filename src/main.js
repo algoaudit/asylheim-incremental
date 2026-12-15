@@ -18,6 +18,7 @@ import {
   cyclePhotoFrame, cyclePhotoLight, setPhotoLightPreset, formatPhotoCaption, formatPhotoSnapshotName,
   POSTFX_P21_CFG, computePostFxState
 } from './hesepe_world.js';
+import { buildStreetTreeMaterials, buildStreetTrunkGeometry, buildStreetCrownGeometry, updateStreetTreeWind } from './street_trees.js';
 //[[BODEN328-M-IMPORT]]
 import { paintGrassPattern } from './boden-surface.js';
 
@@ -2573,14 +2574,32 @@ box(scene, 0.22, 3.6, 0.22, 0x6b4f2a, -1.8, FLOOR_Y + 1.8, 7.9);
 box(scene, 0.22, 3.6, 0.22, 0x6b4f2a, 1.8, FLOOR_Y + 1.8, 7.9);
 box(scene, 3.82, 0.22, 0.22, 0x6b4f2a, 0, FLOOR_Y + 3.6, 7.9);
 addSign('ANKUNFT', 0, FLOOR_Y + 3.28, 7.7, 3.6, '#8a3b2e');
+const streetTreeMatsMain = buildStreetTreeMaterials();
+streetTreeMatsMain.crownMat.color.setHex(0x527a3a);
+const streetTreeGeoCacheMain = new Map();
+function streetTreeGeosMain(seed) {
+  if (!streetTreeGeoCacheMain.has(seed)) {
+    streetTreeGeoCacheMain.set(seed, {
+      trunk: buildStreetTrunkGeometry({ seed }),
+      crown: buildStreetCrownGeometry({ seed })
+    });
+  }
+  return streetTreeGeoCacheMain.get(seed);
+}
 function tree(x, z, s = 1) {
   const g = new THREE.Group();
   g.position.set(x, 0, z);
-  cyl(g, 0.24 * s, 0.34 * s, 3.8 * s, 0x6b4f2a, 0, 1.9 * s, 0);
-  const c1 = new THREE.Mesh(new THREE.ConeGeometry(2.1 * s, 6.0 * s, 10), mat(0x4d6b3c));
-  c1.position.y = 6.2 * s;
-  c1.castShadow = true;
-  g.add(c1);
+  const geos = streetTreeGeosMain(327);
+  const trunkMesh = new THREE.Mesh(geos.trunk, streetTreeMatsMain.trunkMat);
+  trunkMesh.scale.set(s, s, s);
+  trunkMesh.castShadow = true;
+  trunkMesh.receiveShadow = true;
+  g.add(trunkMesh);
+  const crownMesh = new THREE.Mesh(geos.crown, streetTreeMatsMain.crownMat);
+  crownMesh.scale.set(s * 1.08, s, s * 1.08);
+  crownMesh.castShadow = true;
+  crownMesh.receiveShadow = true;
+  g.add(crownMesh);
   scene.add(g);
 }
 tree(-19, 11, 1.2);
@@ -2718,14 +2737,17 @@ function streetLamp(x, z) {
 function treeCluster(x, z, s = 1) {
   const g = new THREE.Group();
   g.position.set(x, 0, z);
-  cyl(g, 0.22 * s, 0.34 * s, 4.0 * s, GTA_MAT.trunk, 0, 2.0 * s, 0);
-  const blobs = [[0, 6.1, 0, 2.4], [-1.4, 4.9, 0.5, 1.7], [1.3, 5.2, -0.4, 1.9]];
-  blobs.forEach(([bx, by, bz, br], i) => {
-    const b = new THREE.Mesh(new THREE.SphereGeometry(br * s, 12, 10), i ? GTA_MAT.leafLight : GTA_MAT.leaf);
-    b.position.set(bx * s, by * s, bz * s);
-    b.castShadow = true;
-    g.add(b);
-  });
+  const geos = streetTreeGeosMain(329);
+  const trunkMesh = new THREE.Mesh(geos.trunk, streetTreeMatsMain.trunkMat);
+  trunkMesh.scale.set(s, s, s);
+  trunkMesh.castShadow = true;
+  trunkMesh.receiveShadow = true;
+  g.add(trunkMesh);
+  const crownMesh = new THREE.Mesh(geos.crown, streetTreeMatsMain.crownMat);
+  crownMesh.scale.set(s * 1.12, s, s * 1.12);
+  crownMesh.castShadow = true;
+  crownMesh.receiveShadow = true;
+  g.add(crownMesh);
   scene.add(g);
   return g;
 }
@@ -12487,6 +12509,7 @@ function animate() {
     updateWeather(dt);
     if (!currentInteriorId) { updateTraffic(dt); updatePedestrians(dt); }
     else updateInteriorIdle(dt);
+    updateStreetTreeWind(streetTreeMatsMain, photoEffectiveElapsed());
     hesepeWorld.tick(dt, {
       focusX: B.driving ? B.x : player.position.x,
       focusZ: B.driving ? B.z : player.position.z,
