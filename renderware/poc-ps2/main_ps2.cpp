@@ -65,6 +65,7 @@ static void gpcEnsureInit() { if (!g_gpcReady) { gpcInit(&g_gpc); g_gpcReady = t
 #include "gta_perf_occluder.h" // GTA-OCCLUDER HOOK // GTA-FAR-RENDER HOOK: Spatial-Grid 36x36, 3-Stufen-LOD, 450m Sicht + Budget-Waechter
 #include "hesepe_real_data.h" // HESEPE-1TO1 HOOK: 1600-m-Tabellen Bramsche-Hesepe (BT-33)
 #include "gta_hud_street_life.h" // GTA-HUD-STREET HOOK: Strassenname + Bulli-Tacho (C++98, dateistatisch)
+#include "gta_radar_roads_1to1.h" // GTA-RADAR-ROADS HOOK: rotierendes 1:1-Hesepe-Strassen-/Kanal-Radar (rr1Draw, max. 48 Quads)
 #include "gta_radio_eq_banner.h" // GTA-RADIO-EQ HOOK: Bulli-Radio-EQ-Banner (C++98, dateistatisch)
 #include "gta_trophies_toast.h" // GTA-TROPHIES HOOK: 10 Bramsche-Hesepe-Trophaeen + goldene Toast-Karte (tools/apply_ps2_trophies.py)
 #include "gta_hesepe_1to1_world.h" // GTA-HESEPE-1TO1 HOOK: Makro-Welt-Streamer (Kernschutz LAB + 5 Portale)
@@ -74,8 +75,11 @@ static void gpcEnsureInit() { if (!g_gpcReady) { gpcInit(&g_gpc); g_gpcReady = t
 #include "gta_lod_silhouettes.h" // GTA-LOD-SILHOUETTES HOOK: 2/3-Part-Fern-LOD (nach meshes_embedded.h)
 #include "gta_horizon_atmosphere.h" // WAVE2-HORIZON HOOK: 6-Stuetzstellen-Tageskurve, Nebel 140..450 m, 32 Himmelsbaender
 #include "gta_weather_fx.h" // PS2-WEATHER-FX HOOK: Fahrtwind-Regenstreifen + Wetterleuchten (max. 25 Quads, Alpha <= 44, nur draussen)
+#include "gta_ps2_gfx_lighting.h" // GTA-GFX-LIGHTING HOOK: LUT-Sonne, 3-Seiten-Shading, Kontaktschatten + Lichtkegel (26 Boxen)
 #include "gta_hesepe_contracts.h" // WAVE4-HC HOOK: Gross-Hesepe-Bulli-Auftraege (Adapter unten bei gpsBusDrawHudHook)
 #include "gta_hesepe_visual_life.h" // WAVE4-VL HOOK: Windraeder/B68-Portal/Wahrzeichen-Gluehen (Adapter unten)
+#include "gta_hesepe_rural_life.h" // GTA-RURAL-LIFE HOOK: Stichkanal-Binnenschiff/Traktor/Stoerche (Adapter unten)
+#include "gta_ps2_gfx_details.h" // GTA-GFX-DETAILS HOOK: Strassenmarkierungen/Zebrastreifen/Dachdetails/Abendfenster (124 Boxen, 0 wallCols)
 #include "gta_hesepe_night_lamps.h" // WAVE5-NL HOOK: 28 Abend-/Nacht-Laternen (Adapter unten)
 
 // Engine-Schicht (diese Runde): direkter PS2SDK-Pad-Weg, Audio ueber
@@ -107,6 +111,11 @@ static void aliveHudHook(qword_t **q); // HESEPE-ALIVE HOOK
 static int aliveCrossingActiveNow(); // WAVE2-HOOK: l1rCrossingActive fuer zaTick (Adapter unten)
 static void vlBootHook();          // WAVE4-VL HOOK: Visual-Life-Boxen beim Weltbau (Adapter unten)
 static void vlFrameHook(float dt); // WAVE4-VL HOOK: dt fuer vlTick im Renderer merken
+static void rlBootHook();          // GTA-RURAL-LIFE HOOK: Rural-Life-Boxen beim Weltbau (Adapter unten)
+static void rlFrameHook(float dt); // GTA-RURAL-LIFE HOOK: dt fuer rlTick im Renderer merken
+static void gfxStaticBootHook(); // GTA-GFX-DETAILS HOOK: 100 statische Boxen beim Weltbau (Grid)
+static void gfxDynBootHook();    // GTA-GFX-DETAILS HOOK: 24 Abendfenster nach vlBootHook (dynamisch)
+static void gfxRenderTickHook(); // GTA-GFX-DETAILS HOOK: Daemmerung im Renderer mit glowAmt
 static void nlBootHook();          // WAVE5-NL HOOK: Nachtlaternen-Boxen beim Weltbau (Adapter unten)
 static void hcFrameHook(float dt, unsigned int pressed, float elapsed); // WAVE4-HC HOOK fwd
 static void trFrameHook(float dt); // GTA-TROPHIES HOOK fwd: 10 Live-Trigger + trTick (Def. bei hcFrameHook)
@@ -1383,6 +1392,10 @@ static float bulliSteer = 0.0f, bulliLook = 0.0f, bulliHornCd = 0.0f;
 static int bulliToggleGuard = 0;
 static int bulliLightCpu[4] = {-1, -1, -1, -1};
 static GtaBulliFeel::BulliFeelState g_bulliFeel;
+// GTA-GFX-LIGHTING HOOK: LUT-Sonnenstand + 26 dynamische Schatten-/Lichtboxen (Boot/Frame unten).
+static GtaGfxLightState g_gfxLight;
+static void gfxBootHook(); // GTA-GFX-LIGHTING HOOK (Definition vor renderFrame)
+static void gfxFrameHook(); // GTA-GFX-LIGHTING HOOK (Definition vor renderFrame)
 // PS2-WEATHER-FX HOOK: Wetter-FX-Stand (Tick in updateGame, Draw in drawHud).
 static GtaWeatherFxState gWfxState;
 static void wfxEnsureInit() { if (!gWfxState.started) wfxInit(&gWfxState); }
@@ -7190,6 +7203,7 @@ static void buildRoom() {
     gtaRoadsideBuild();
     hesepeLandmarksBuild();
     hesepe1to1BuildAll();
+    gfxStaticBootHook(); // GTA-GFX-DETAILS HOOK: Fahrbahnmarkierungen + Dachdetails vor Spieler-Block (statisches Grid, 450 m)
     { int pOk = 0; for (int pi3 = 0; pi3 < 5; pi3++) if (portalMarkerCpu[pi3] >= 0) pOk++;
       printf("portal_checks interiors=5 markers=%d wallcols=%d cpu_boxes=%d\n",
              pOk, numWallCols, numCpuBoxes); fflush(stdout); }
@@ -7201,6 +7215,7 @@ static void buildRoom() {
     playerMeshIdx = addCharMesh(&playerFig, playerX, playerY, playerYaw, makeColor(51, 82, 107));
     buildingPlayer = false;
     playerCpuCount = numCpuBoxes - playerCpuStart;
+    gfxBootHook(); // GTA-GFX-LIGHTING HOOK: 26 Boxen im dynamischen Pool ab playerCpuStart anlegen (0 wallCols)
     // Residents (asylum seekers), police and security officers.
     makeNpc(NPC_RESIDENT, -8, -3.1f, -1.5708f,
             makeColor(92, 84, 78), makeColor(178, 84, 62),
@@ -7326,6 +7341,8 @@ static void buildRoom() {
     livingWorldBootHook(); // GTA-LIVING-WORLD HOOK
     aliveBootHook(); // HESEPE-ALIVE HOOK
     vlBootHook(); // WAVE4-VL HOOK: nach Spieler-Block -> dynamischer Bereich
+    rlBootHook(); // GTA-RURAL-LIFE HOOK: direkt nach vlBootHook -> dynamischer Bereich
+    gfxDynBootHook(); // GTA-GFX-DETAILS HOOK: 24 Abendfenster im dynamischen Bereich (ab playerCpuStart)
     nlBootHook(); // WAVE5-NL HOOK: direkt nach vlBootHook -> dynamischer Bereich
     initDiagTriangle();
     poseFigure(&playerFig, playerX, playerY, playerYaw, 0.0f);
@@ -12767,6 +12784,7 @@ static void updateGame(float dt, float elapsed) {
     livingWorldFrameHook(dt); // GTA-LIVING-WORLD HOOK
     aliveFrameHook(dt); // HESEPE-ALIVE HOOK: 1:1-Slots/Zone/Uebergang
     vlFrameHook(dt); // WAVE4-VL HOOK: dt fuer vlTick im Renderer merken
+    rlFrameHook(dt); // GTA-RURAL-LIFE HOOK: dt fuer rlTick im Renderer merken
     if (drivingBulli) { bulliX = playerX; bulliY = playerY; bulliSyncMesh(); }
     // Kamera nach Modus (1st-Person oder Schulter), siehe Helfer.
     float camEye[3], camTgt[3];
@@ -12949,9 +12967,8 @@ static inline unsigned int gsZFromDepth(float depth) {
     return gsZFromInvZ(1.0f / depth);
 }
 static inline float fogFactor(float depth) {
-    if (depth <= kFogStart) return 0.0f;
-    float f = (depth - kFogStart) * (kFogMax / kFogSpan);
-    return f > kFogMax ? kFogMax : f;
+    // GTA-GFX-LIGHTING HOOK: Horizontnebel-Stand aus gfxPrepareFrame (je Bild gesetzt)
+    return gfxFogFactor(&g_gfxLight, depth);
 }
 // HUD-Text (Steuerpanel + Meldung) erzeugt je Zeichen mehrere
 // Quads; Szene (max. 8192 Dreiecke) plus volles Panel bleiben
@@ -13026,11 +13043,8 @@ static void emitViewTriFlat(const float a[3], const float b[3], const float c[3]
         if (vz <= kFogStart) {
             t->cv[k][0] = ur; t->cv[k][1] = ug; t->cv[k][2] = ub;
         } else {
-            float hz = fogFactor(vz);
-            float omh = 1.0f - hz;
-            int fr = (int)(r * omh + horR * hz);
-            int fg = (int)(g * omh + horG * hz);
-            int fb = (int)(bl * omh + horB * hz);
+            int fr, fg, fb;
+            gfxApplyHorizonFog(&g_gfxLight, r, g, bl, vz, &fr, &fg, &fb); // GTA-GFX-LIGHTING HOOK: sanfter Horizontblend
             t->cv[k][0] = (uint8)(fr < 0 ? 0 : (fr > 255 ? 255 : fr));
             t->cv[k][1] = (uint8)(fg < 0 ? 0 : (fg > 255 ? 255 : fg));
             t->cv[k][2] = (uint8)(fb < 0 ? 0 : (fb > 255 ? 255 : fb));
@@ -13355,7 +13369,7 @@ static void emitCpuBox(const CpuBox *b) {
         }
     }
 
-    const float *sun = daySunDir;
+    // GTA-GFX-LIGHTING HOOK: daySunDir wird je Bild aus der LUT in renderFrame gesetzt.
     static const int faces[6][4] = {
         {4, 5, 7, 6}, {0, 1, 3, 2}, {1, 3, 7, 5},
         {0, 2, 6, 4}, {2, 3, 7, 6}, {0, 4, 5, 1},
@@ -13375,22 +13389,14 @@ static void emitCpuBox(const CpuBox *b) {
         const int *fq = faces[f];
         if (nv[0] * vc[fq[0]][0] + nv[1] * vc[fq[0]][1] + nv[2] * vc[fq[0]][2] >= 0)
             continue;
-        float nd = nw[0] * sun[0] + nw[1] * sun[1] + nw[2] * sun[2];
-        if (nd < 0) nd = 0;
-        float shade = (dayAmb + daySunI * 0.40f * nd) * objVary;
-        if (nw[2] < -0.7f) shade *= 0.72f;
-        else if (nw[2] > 0.7f) shade *= 1.06f;
-        float lr = dayLightR, lg = dayLightG, lb = dayLightB;
-        if (b->glow && glowAmt > 0.02f) {
-            float gm = glowAmt;
-            lr += (1.22f - lr) * gm;
-            lg += (1.05f - lg) * gm;
-            lb += (0.78f - lb) * gm;
-            shade += (0.95f - shade) * gm;
-        }
-        int r = (int)(b->col.red * shade * lr);
-        int g = (int)(b->col.green * shade * lg);
-        int bl = (int)(b->col.blue * shade * lb);
+        // GTA-GFX-LIGHTING HOOK: 3-Seiten-Sonne/Himmel/Schatten (LUT, Ganzzahl-Tints)
+        int gmr, gmg, gmb;
+        gfxLightFaceMult256(&g_gfxLight, nw[0], nw[1], nw[2], b->glow, &gmr, &gmg, &gmb);
+        { int ov256 = (int)(objVary * 256.0f + 0.5f); gmr = (gmr * ov256) >> 8; gmg = (gmg * ov256) >> 8; gmb = (gmb * ov256) >> 8; }
+        float shade = 1.0f;
+        float lr = (float)gmr / 256.0f, lg = (float)gmg / 256.0f, lb = (float)gmb / 256.0f;
+        int r, g, bl;
+        gfxLightFaceRgb(&g_gfxLight, b->col.red, b->col.green, b->col.blue, nw[0], nw[1], nw[2], b->glow, (int)(objVary * 256.0f + 0.5f), &r, &g, &bl);
         if (f == 0 && b->texTop >= 0) {
             float tile = texTileWorld[b->texTop];
             float ru = 2.0f * b->hx / tile, rv = 2.0f * b->hy / tile;
@@ -14965,6 +14971,117 @@ static void nlBootHook() {
     fflush(stdout);
 }
 
+// ---- GTA-RURAL-LIFE HOOK: Hesepe Rural Life (Adapter) ----
+// 14 lebendige Detail-Boxen aus gta_hesepe_rural_life.h: ein
+// Binnenschiff auf dem Stichkanal (5), ein Niedersachsen-Traktor
+// mit Kipper auf dem Wirtschaftsweg-Ring (5) und 4 kreisende
+// Stoerche (4). Je Box genau ein appendCpuBox (kein librw-Atomic,
+// allAtomics[3072] bleibt frei), 0 wallCols (Schiff auf Wasser,
+// Traktor auf Feldweg, Voegel in Hoehe).
+// Boot-Reihenfolge: rlBootHook laeuft beim Weltbau direkt nach
+// vlBootHook, also nach dem Spieler-Block (playerCpuStart/
+// playerCpuCount stehen bereits). Alle 14 Boxen liegen damit im
+// dynamischen Bereich (Index >= playerCpuStart + playerCpuCount)
+// und werden vom Renderer jeden Frame frisch gezeichnet.
+// Pool-Wache: ohne 16 freie Plaetze in cpuBoxes[3800] bleibt
+// Rural Life aus (kein Ueberlauf; appendCpuBox waecht mit).
+// Tick: rlFrameHook merkt nur dt (wie vlFrameHook: Pause/Menue
+// kehren in updateGame vorher zurueck, die Zeit steht sauber
+// still); rlTick laeuft im rlRenderTickHook direkt nach
+// vlRenderTickHook mit dem glowAmt dieses Bildes (nach
+// updateDayLighting, vor Box-Emit):
+// rlTick(&g_rlState, &g_rlHost, dt, glowAmt) - 14 updateBox in
+// O(1) je Aufruf, Positionslicht/Scheinwerfer ab glowAmt > 0,25.
+// updateBox-Gier exakt wie in vlAxesFromRPY(yaw, 0, 0) bzw.
+// hesepeHostAddRotBox: ax0 = Vorwaerts (cos, sin, 0),
+// ax1 = Links (-sin, cos, 0), ax2 = Oben (0, 0, 1); Halbmassen
+// und rad bleiben vom addBox unveraendert.
+static void rlAxesYaw(float yaw, float *ax0, float *ax1, float *ax2) {
+    float cy = cosf(yaw), sy = sinf(yaw);
+    ax0[0] = cy;   ax0[1] = sy; ax0[2] = 0.0f;
+    ax1[0] = -sy;  ax1[1] = cy; ax1[2] = 0.0f;
+    ax2[0] = 0.0f; ax2[1] = 0.0f; ax2[2] = 1.0f;
+}
+struct HesepeRlAdapter : public GtaRuralLifeHost {
+    virtual int addBox(float cx, float cy, float cz,
+                       float hx, float hy, float hz,
+                       int r, int g, int b, int glow, void *ctx) {
+        float cen[3];
+        float ax0[3], ax1[3], ax2[3];
+        int ci;
+        (void)ctx;
+        rlAxesYaw(0.0f, ax0, ax1, ax2);
+        cen[0] = cx; cen[1] = cy; cen[2] = cz;
+        ci = appendCpuBox(cen, ax0, ax1, ax2, hx, hy, hz, 0.0f,
+                          makeColor(r, g, b));
+        if (ci < 0) return -1;
+        cpuBoxes[ci].texTop = -1;
+        cpuBoxes[ci].texSide = -1;
+        cpuBoxes[ci].glow = glow ? 1 : 0;
+        return ci;
+    }
+    virtual void updateBox(int idx,
+                           float cx, float cy, float cz, float yaw,
+                           int r, int g, int b, int glow, void *ctx) {
+        float ax0[3], ax1[3], ax2[3];
+        CpuBox *box;
+        (void)ctx;
+        if (idx < 0 || idx >= numCpuBoxes) return;
+        box = &cpuBoxes[idx];
+        rlAxesYaw(yaw, ax0, ax1, ax2);
+        box->cen[0] = cx; box->cen[1] = cy; box->cen[2] = cz;
+        box->ax0[0] = ax0[0]; box->ax0[1] = ax0[1]; box->ax0[2] = ax0[2];
+        box->ax1[0] = ax1[0]; box->ax1[1] = ax1[1]; box->ax1[2] = ax1[2];
+        box->ax2[0] = ax2[0]; box->ax2[1] = ax2[1]; box->ax2[2] = ax2[2];
+        box->col = makeColor(r, g, b);
+        box->colB = box->col;
+        box->glow = glow ? 1 : 0;
+    }
+};
+static GtaRuralLifeState g_rlState;
+static HesepeRlAdapter g_rlHost;
+static int g_rlEnabled = 0;
+static float g_rlLastDt = 0.0f;
+static void rlBootHook() {
+    int before = numCpuBoxes;
+    int dynStart = (playerCpuStart >= 0) ? playerCpuStart + playerCpuCount : 0;
+    if (numCpuBoxes + 16 > 3800) {
+        printf("hesepe rural life AUS: cpuBoxes=%d + 16 > 3800\n",
+               numCpuBoxes);
+        fflush(stdout);
+        return;
+    }
+    if (before < dynStart) {
+        printf("hesepe rural life AUS: start=%d < dyn_start=%d\n",
+               before, dynStart);
+        fflush(stdout);
+        return;
+    }
+    if (rlBuild(&g_rlState, &g_rlHost) != RL_BOX_COUNT) {
+        printf("hesepe rural life AUS: nur %d boxen gebaut\n",
+               g_rlState.boxCount);
+        fflush(stdout);
+        return;
+    }
+    g_rlEnabled = 1;
+    printf("hesepe rural life ready boxes=%d cpu_boxes=%d dyn_start=%d first=%d\n",
+           g_rlState.boxCount, numCpuBoxes, dynStart, before);
+    fflush(stdout);
+}
+static void rlFrameHook(float dt) {
+    // Nur dt merken: rlTick laeuft im Renderer direkt nach
+    // vlRenderTickHook, damit glowAmt den Stand dieses Bildes hat.
+    if (!g_rlEnabled) return;
+    g_rlLastDt = dt;
+}
+static void rlRenderTickHook() {
+    float dt;
+    if (!g_rlEnabled) return;
+    dt = g_rlLastDt;
+    g_rlLastDt = 0.0f; // verbraucht: Zusatz-Renders bewegen nichts weiter
+    rlTick(&g_rlState, &g_rlHost, dt, glowAmt); // GTA-RURAL-LIFE HOOK
+}
+
 static void vlRenderTickHook() {
     float dt;
     if (!g_vlEnabled) return;
@@ -14972,6 +15089,101 @@ static void vlRenderTickHook() {
     g_vlLastDt = 0.0f; // verbraucht: Zusatz-Renders rotieren nicht weiter
     vlTick(&g_vlState, &g_vlHost, dt, glowAmt); // WAVE4-VL HOOK
     if (g_nlEnabled) nlTick(&g_nlState, &g_nlHost, glowAmt); // WAVE5-NL HOOK: 0 Host-Calls bei konstantem glowAmt
+}
+// ---- GTA-GFX-DETAILS HOOK: PS2-Grafik-Pfeiler 2 (Fahrbahn/Daecker/Abendfenster) ----
+// Host wie Visual Life: addBox -> appendCpuBox (Handle = CpuBox-Index),
+// updateRotBox setzt Mittelpunkt/Achsen/Farbe aus R = Rz(yaw)*Ry(pitch)*Rx(roll)
+// neu (vlAxesFromRPY oben wiederverwendet; Halbmasse vom addBox). 0 wallCols:
+// Markierungen sind flache Boeden, Dachboxen sitzen auf Daechern/Fassaden.
+// Reihenfolge: gfxStaticBootHook laeuft beim Weltbau VOR dem Spieler-Block
+// (Index < playerCpuStart, statisches gta_far_render-Grid bis 450 m),
+// gfxDynBootHook danach im dynamischen Bereich ab playerCpuStart.
+// Pool-Wache: ohne GFX_STATIC_BOXES/GFX_DYN_BOXES freie Plaetze in
+// cpuBoxes[3800] bleibt das Modul aus (kein Ueberlauf).
+struct GtaGfxAdapter : public GtaGfxHost {
+    virtual int addBox(float cx, float cy, float cz,
+                       float yaw, float pitch, float roll,
+                       float hx, float hy, float hz,
+                       int texId, int r, int g, int b, int glow) {
+        float ax0[3], ax1[3], ax2[3];
+        float cen[3];
+        int ci;
+        vlAxesFromRPY(yaw, pitch, roll, ax0, ax1, ax2);
+        cen[0] = cx; cen[1] = cy; cen[2] = cz;
+        ci = appendCpuBox(cen, ax0, ax1, ax2, hx, hy, hz, 0.0f,
+                          makeColor(r, g, b));
+        if (ci < 0) return -1;
+        cpuBoxes[ci].texTop = texId;
+        cpuBoxes[ci].texSide = texId;
+        if (glow) cpuBoxes[ci].glow = 1;
+        return ci;
+    }
+    virtual void updateRotBox(int handle,
+                              float cx, float cy, float cz,
+                              float yaw, float pitch, float roll,
+                              int r, int g, int b, int glow) {
+        float ax0[3], ax1[3], ax2[3];
+        CpuBox *box;
+        if (handle < 0 || handle >= numCpuBoxes) return;
+        box = &cpuBoxes[handle];
+        vlAxesFromRPY(yaw, pitch, roll, ax0, ax1, ax2);
+        box->cen[0] = cx; box->cen[1] = cy; box->cen[2] = cz;
+        memcpy(box->ax0, ax0, sizeof(box->ax0));
+        memcpy(box->ax1, ax1, sizeof(box->ax1));
+        memcpy(box->ax2, ax2, sizeof(box->ax2));
+        box->col = makeColor(r, g, b);
+        box->colB = box->col;
+        box->glow = glow ? 1 : 0;
+    }
+};
+static GtaGfxState g_gfxState;
+static GtaGfxAdapter g_gfxHost;
+static int g_gfxStaticEnabled = 0;
+static int g_gfxDynEnabled = 0;
+static void gfxStaticBootHook() {
+    int before = numCpuBoxes;
+    if (numCpuBoxes + GFX_STATIC_BOXES > 3800) {
+        printf("ps2 gfx details AUS (statisch): cpuBoxes=%d + %d > 3800\n",
+               numCpuBoxes, GFX_STATIC_BOXES);
+        fflush(stdout);
+        return;
+    }
+    gfxReset(&g_gfxState);
+    if (gfxBuildStatic(&g_gfxState, &g_gfxHost) != GFX_STATIC_BOXES) {
+        printf("ps2 gfx details AUS (statisch): nur %d boxen gebaut\n",
+               g_gfxState.staticCount);
+        fflush(stdout);
+        return;
+    }
+    g_gfxStaticEnabled = 1;
+    printf("ps2 gfx details ready statisch=%d cpu_boxes=%d first=%d\n",
+           g_gfxState.staticCount, numCpuBoxes, before);
+    fflush(stdout);
+}
+static void gfxDynBootHook() {
+    int before = numCpuBoxes;
+    int dynStart = (playerCpuStart >= 0) ? playerCpuStart + playerCpuCount : 0;
+    if (!g_gfxStaticEnabled) return;
+    if (numCpuBoxes + GFX_DYN_BOXES > 3800) {
+        printf("ps2 gfx details AUS (abendfenster): cpuBoxes=%d + %d > 3800\n",
+               numCpuBoxes, GFX_DYN_BOXES);
+        fflush(stdout);
+        return;
+    }
+    if (gfxBuildEvening(&g_gfxState, &g_gfxHost) != GFX_DYN_BOXES) {
+        printf("ps2 gfx details AUS (abendfenster): nur %d boxen gebaut\n",
+               g_gfxState.dynCount);
+        fflush(stdout);
+        return;
+    }
+    g_gfxDynEnabled = 1;
+    printf("ps2 gfx details ready abendfenster=%d cpu_boxes=%d dyn_start=%d first=%d\n",
+           g_gfxState.dynCount, numCpuBoxes, dynStart, before);
+    fflush(stdout);
+}
+static void gfxRenderTickHook() {
+    if (!g_gfxDynEnabled) return;
+    gfxEveningTick(&g_gfxState, &g_gfxHost, glowAmt); // GTA-GFX-DETAILS HOOK
 }
 #include "gta_radar_hud.h" // GTA-RADAR-HUD HOOK: Bezel/N-Pip/Wegpfeil/Popups/Ausdauer
 #include "gta_gps_bus_travel.h" // GTA-GPS-BUS HOOK: GPS-Zielpfeil + Linienbus-Haltestellen
@@ -15230,9 +15442,31 @@ static void radarDot(qword_t **pq, float wx, float wy, float size,
     if (dx * dx + dy * dy > 42.0f * 42.0f) return;
     emitScreenQuad(pq, sx - size * 0.5f, sy - size * 0.5f, size, size, r, g, b);
 }
+// GTA-RADAR-ROADS HOOK: 4-Ecken-Quad-Sink fuer rr1Draw -> emitPacketTri
+// (zwei Dreiecke p0,p1,p2 + p0,p2,p3 wie radarQuad). GS-Alpha 110/128
+// wird gegen die dunkle Glasfuellung (13,17,26) geblendet, weil
+// emitPacketTri fest Alpha 0x80 schreibt.
+static void rr1QuadSink(void *ctx, float x0, float y0, float x1, float y1,
+                        float x2, float y2, float x3, float y3,
+                        int r, int g, int b) {
+    qword_t **pq = (qword_t **)ctx;
+    int rr = (r * 110 + 13 * 18) / 128;
+    int gg = (g * 110 + 17 * 18) / 128;
+    int bb = (b * 110 + 26 * 18) / 128;
+    emitPacketTri(pq, x0, y0, x1, y1, x2, y2, rr, gg, bb);
+    emitPacketTri(pq, x0, y0, x2, y2, x3, y3, rr, gg, bb);
+}
 static void drawRadar(qword_t **q) {
     gtaHudDrawRadarFrame(q); // GTA-RADAR-HUD HOOK: dunkelgoldener Radar-Rahmen
     emitGlassPanel(q, 538.0f, 346.0f, 92.0f, 92.0f, 150, 160, 175);
+    {   // GTA-RADAR-ROADS HOOK: echte Hesepe-Strassen/Kanal/Bahn unter
+        // allen Markern (nach Radar-Hintergrund, vor Spieler-Pfeil/N-Pip).
+        float rrFocusX = drivingBulli ? bulliX : playerX;
+        float rrFocusY = drivingBulli ? bulliY : playerY;
+        float rrFocusYaw = drivingBulli ? bulliYaw : playerYaw;
+        int rrInInterior = (playerInHall() || portalInterior >= 0) ? 1 : 0;
+        rr1Draw(rrFocusX, rrFocusY, rrFocusYaw, drivingBulli ? 1 : 0, rrInInterior, rr1QuadSink, q);
+    }
     // Mittelkreuz dezent (Lesbarkeit im Dunkelbereich)
     emitScreenQuad(q, 541.0f, kRadarCY, 86.0f, 1.0f, 38, 46, 60);
     emitScreenQuad(q, kRadarCX, 349.0f, 1.0f, 86.0f, 38, 46, 60);
@@ -16495,11 +16729,109 @@ static void frBuildStaticGrid(void) {
     s_frGridBuilt = 1;
 }
 
+// GTA-GFX-LIGHTING HOOK: Boot/Frame der 26 dynamischen Schatten- und
+// Lichtkegel-Boxen. Boot legt sie EINMALIG hinter dem Spieler-Block in
+// den dynamischen Pool (appendCpuBox-Wache cpuBoxes[3800]); der Frame-
+// Hook poseiert sie O(1) je Bild aus Bulli/Spieler/Alive-Slots/Bewohnern.
+// Inaktive Boxen werden versteckt UND auf z -50 geparkt (nie sichtbar).
+static void gfxBootHook() {
+    if (g_gfxLight.boxesReady) return;
+    float cen[3] = {0.0f, 0.0f, -50.0f};
+    float ax0[3] = {1, 0, 0}, ax1[3] = {0, 1, 0}, ax2[3] = {0, 0, 1};
+    int i;
+    for (i = 0; i < GFX_SHADOW_COUNT; i++) {
+        float hx = 2.10f, hy = 0.95f;
+        if (i == 0) { hx = 2.30f; hy = 1.05f; }
+        else if (i == 1 || i >= 16) { hx = 0.42f; hy = 0.42f; }
+        else if (i == 12) { hx = 5.20f; hy = 1.25f; }
+        else if (i >= 13 && i <= 15) { hx = 5.00f; hy = 1.30f; }
+        int idx = appendCpuBox(cen, ax0, ax1, ax2, hx, hy, 0.02f, 0.0f,
+                               makeColor(24, 26, 32));
+        g_gfxLight.shadowCpu[i] = idx;
+        if (idx >= 0) { cpuBoxes[idx].glow = 0; cpuBoxes[idx].hidden = 1; }
+    }
+    for (i = 0; i < GFX_CONE_COUNT; i++) {
+        bool head = (i < 2);
+        float hx = head ? 2.30f : 1.60f;
+        float hy = head ? 0.34f : 1.60f;
+        RGBA col = head ? makeColor(235, 215, 150) : makeColor(235, 196, 120);
+        int idx = appendCpuBox(cen, ax0, ax1, ax2, hx, hy,
+                               head ? 0.03f : 0.02f, 0.0f, col);
+        g_gfxLight.coneCpu[i] = idx;
+        if (idx >= 0) { cpuBoxes[idx].glow = 1; cpuBoxes[idx].hidden = 1; }
+    }
+    g_gfxLight.boxesReady = (g_gfxLight.shadowCpu[0] >= 0) ? 1 : 0;
+}
+static void gfxFrameHook() {
+    GfxFrameInput in;
+    GfxBoxPose poses[GFX_DYNAMIC_BOXES];
+    int i, n, best1, best2;
+    float bd1, bd2;
+    memset(&in, 0, sizeof(in));
+    in.bulliX = bulliX; in.bulliY = bulliY; in.bulliYaw = bulliYaw;
+    in.drivingBulli = drivingBulli ? 1 : 0;
+    in.playerX = playerX; in.playerY = playerY; in.playerActive = 1;
+    in.glowAmt = glowAmt;
+    in.vehicleCount = aliveEnabled ? ALIVE_SLOT_COUNT : 0;
+    for (i = 0; i < ALIVE_SLOT_COUNT; i++) {
+        in.vehicles[i].x = g_alive.slots[i].x;
+        in.vehicles[i].y = g_alive.slots[i].y;
+        in.vehicles[i].yaw = g_alive.slots[i].yaw;
+        in.vehicles[i].active = (!g_alive.slots[i].hidden) ? 1 : 0;
+        in.vehicles[i].kind = (i == ALIVE_BUS_SLOT) ? 1
+            : ((i >= ALIVE_TRAIN_FIRST_SLOT) ? 2 : 0);
+    }
+    best1 = -1; best2 = -1; bd1 = 1e30f; bd2 = 1e30f;
+    for (i = 0; i < numNpcs; i++) {
+        float dx, dy, d2;
+        if (npcs[i].kind != NPC_RESIDENT || !npcs[i].joined || npcs[i].dead) continue;
+        dx = npcs[i].curX - playerX; dy = npcs[i].curY - playerY;
+        d2 = dx * dx + dy * dy;
+        if (d2 < bd1) { best2 = best1; bd2 = bd1; best1 = i; bd1 = d2; }
+        else if (d2 < bd2) { best2 = i; bd2 = d2; }
+    }
+    n = 0;
+    if (best1 >= 0) {
+        in.persons[n].x = npcs[best1].curX; in.persons[n].y = npcs[best1].curY;
+        in.persons[n].yaw = npcs[best1].yaw; in.persons[n].active = 1;
+        in.persons[n].kind = 3; n++;
+    }
+    if (best2 >= 0) {
+        in.persons[n].x = npcs[best2].curX; in.persons[n].y = npcs[best2].curY;
+        in.persons[n].yaw = npcs[best2].yaw; in.persons[n].active = 1;
+        in.persons[n].kind = 3; n++;
+    }
+    in.personCount = n;
+    gfxComputePoses(&g_gfxLight, &in, poses);
+    for (i = 0; i < GFX_DYNAMIC_BOXES; i++) {
+        int idx = (i < GFX_SHADOW_COUNT) ? g_gfxLight.shadowCpu[i]
+            : g_gfxLight.coneCpu[i - GFX_SHADOW_COUNT];
+        const GfxBoxPose *p = &poses[i];
+        CpuBox *b;
+        if (idx < 0 || idx >= numCpuBoxes) continue;
+        b = &cpuBoxes[idx];
+        b->col = makeColor(p->r, p->g, p->b);
+        b->colB = b->col;
+        b->glow = p->glow;
+        if (p->visible) {
+            poseWeaponBox(idx, p->x, p->y, p->z, p->yaw, p->hx, p->hy, p->hz, true);
+        } else {
+            poseWeaponBox(idx, p->x, p->y, p->z, p->yaw, p->hx, p->hy, p->hz, false);
+            b->cen[0] = p->x; b->cen[1] = p->y; b->cen[2] = -50.0f; // GTA-GFX-LIGHTING HOOK: geparkt
+        }
+    }
+}
 static void renderFrame() {
     unsigned int profT0 = cpu_ticks();
     s_frameStartTicks = profT0;
     updateDayLighting(); // Tagesphase fuer Himmel, Nebel und Lichtton
+    gfxPrepareFrame(&g_gfxLight, dayClock, weatherState, horR, horG, horB, dynFogStart, dynFogEnd); // GTA-GFX-LIGHTING HOOK: LUT-Sonne + Horizontnebel je Bild
+    g_gfxLight.glowAmt = glowAmt; // GTA-GFX-LIGHTING HOOK: echte Atmosphaeren-Glut fuer Fenster/Lampen
+    daySunDir[0] = g_gfxLight.sunX; daySunDir[1] = g_gfxLight.sunY; daySunDir[2] = g_gfxLight.sunZ; // GTA-GFX-LIGHTING HOOK: Meshes teilen die LUT-Sonne
+    gfxFrameHook(); // GTA-GFX-LIGHTING HOOK: 26 Schatten-/Lichtboxen poseieren
     vlRenderTickHook(); // WAVE4-VL HOOK: Rotoren/Gluehen mit aktuellem glowAmt, vor Box-Emit
+    rlRenderTickHook(); // GTA-RURAL-LIFE HOOK: Binnenschiff/Traktor/Stoerche mit aktuellem glowAmt, vor Box-Emit
+    gfxRenderTickHook(); // GTA-GFX-DETAILS HOOK: Abendfenster mit glowAmt umschalten (0 Calls steady)
     float camEye[3], camTgt[3];
     computeCameraPos(camEye, camTgt);
     viewEye[0] = camEye[0]; viewEye[1] = camEye[1]; viewEye[2] = camEye[2];
