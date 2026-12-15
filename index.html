@@ -186,7 +186,7 @@
       <p><b>Papiere:</b> Im Steuer-Panel vorbereiten, selbst machen (nah dran stehen, E) oder Betreuer zuweisen.</p>
       <p><b>Inventar:</b> Taste I oder Knopf oben. Farbige Würfel in der Halle einsammeln, im Panel benutzen.</p>
       <p><b>Bus und Aufträge:</b> Zu Fuß an einer Haltestelle <b>B</b> drücken und Ziel wählen (2 EUR, gratis ab Ruf 85 oder Tag 10, bei 2+ Sternen gesperrt). <b>N</b> startet einen Hesepe-Auftrag mit grünem GPS-Ziel und goldenem Ring am Ziel. Express gibt +50 %, Serien bis x1,5.</p>
-      <p><b>Fotomodus:</b> Taste <b>P</b> blendet das gesamte HUD aus (nur der winzige Hinweis unten links bleibt) — perfekt für Screenshots von Hesepe. Erneut <b>P</b> oder <b>Escape</b> beendet ihn. Bei offenem Menü, Bus-Modal, Grafik-Menü, Trophäen-Übersicht oder Weltkarte bleibt <b>P</b> blockiert.</p>
+      <p><b>Fotomodus:</b> Taste <b>P</b> blendet das gesamte HUD aus (nur der winzige Hinweis unten links bleibt) — perfekt für Screenshots von Hesepe. Erneut <b>P</b> oder <b>Escape</b> beendet ihn. Im Fotomodus: <b>V</b> Rahmen (Rein, Postkarte mit Kinobalken, Sucher-Ecken), <b>L</b> oder <b>1–5</b> Lichtstimmung (Live, Goldstunde, Sternennacht, Mittag, Regenabend) — beim Beenden sind Spielzeit und Wetter exakt wie vorher, die Vorschau verändert nichts. <b>S</b> lädt einen PNG-Schnappschuss herunter. Bei offenem Menü, Bus-Modal, Grafik-Menü, Trophäen-Übersicht oder Weltkarte bleibt <b>P</b> blockiert.</p>
       <p><b>Grafik:</b> Knopf <b>Grafik</b> oben stellt die Sichtweite ein — Nah 550 m, Weit 950 m (Standard) oder Ultra 1250 m mit Panoramasicht bis Bahnhof und Stichkanal — plus Auflösung und Schalter für Wolken und Regen. Taste <b>F3</b> zeigt ein kleines Leistungs-HUD (FPS, Sichtweite, Draw-Calls, Dreiecke).</p>
       <p><b>Tab im Hintergrund?</b> Kurze Rückkehr bringt ehrlichen Ertrag (bis 5 Min.), die Steuerwoche pausiert.</p>
       <p><b>Fluss, Express und Wünsche:</b> Stationen am Stück geben FLOW-Bonus bis +40 %. Bulli in 90 Sekunden abladen gibt +25 % und +1 Ruf. Bewohner-Wünsche kommen etwa alle 150 Sekunden — passende Station erledigen.</p>
@@ -246,6 +246,12 @@
 
   <div id="photoHint" hidden aria-hidden="true">P: Fotomodus aus</div>
 
+  <div id="photoFrame" hidden data-frame="clean" aria-hidden="true">
+    <span class="pf-corner pf-tl"></span><span class="pf-corner pf-tr"></span><span class="pf-corner pf-bl"></span><span class="pf-corner pf-br"></span>
+    <span id="photoCaption">BRAMSCHE-HESEPE · HESEPE · --:--</span>
+    <span id="photoEdition">WEB 3D EDITION</span>
+  </div>
+
   <div id="doorPrompt" hidden aria-live="polite"></div>
 
   <div id="floaterLayer" aria-hidden="true"></div>
@@ -287,7 +293,7 @@
         <p><b>Aktion:</b> E oder großer Knopf rechts · An Stationen halten</p>
         <p><b>Kamera:</b> in den Optionen zwischen 1. und 3. Person wechseln</p>
         <p><b>Heim-Bulli:</b> F einsteigen · W/S fahren · A/D lenken · H Hupe · E an Tanke und Parkplatz · R Radio</p>
-        <p><b>Fotomodus:</b> P blendet das HUD aus (erneut P oder Escape beendet ihn)</p>
+        <p><b>Fotomodus:</b> P blendet das HUD aus (erneut P oder Escape beendet ihn). Darin: V Rahmen, L oder 1–5 Lichtstimmung (Vorschau, danach exakt zurück), S PNG-Schnappschuss</p>
         <p><b>Hauptmenü:</b> Das Spiel hält im Menü an. Weiter setzt den Fortschritt fort.</p>
         <button type="button" id="menuHelpBack">Zurück</button>
       </div>

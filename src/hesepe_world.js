@@ -5405,3 +5405,113 @@ export function buildHesepeWorld(opts = {}) {
     updateHighwayMeshes, updateBirdMeshes, updateCloudMeshes, updateRainMeshes
   };
 }
+
+/* Fotomodus-Veredelung (Web, PS2-Spiegel loc-123): Postkarten-/Sucher-Rahmen
+   (Taste V), Nicht-Cheat-Lichtvorschau (Taste L / Ziffern 1-5) und
+   PNG-Schnappschuss (Taste S). Reine Logik ohne Browser, DOM oder Three.js:
+   Rahmenwahl, fuenf Lichtstimmungen und die exakte Wiederherstellung von
+   Spielzeit + Wetter beim Verlassen. Default-Rahmen 'clean' laesst den
+   Bildschirm wie bisher zu 100 % frei (bis auf den Hinweis). */
+export const PHOTO_FRAME_MODES = ['clean', 'postcard', 'viewfinder'];
+export const PHOTO_LIGHT_PRESETS = [
+  { id: 'live', label: 'Live', hour: null, weather: null },
+  { id: 'goldstunde', label: 'Goldstunde', hour: 19.25, weather: 'Klar' },
+  { id: 'sternennacht', label: 'Sternennacht', hour: 23.25, weather: 'Klar' },
+  { id: 'mittag', label: 'Mittag', hour: 13.0, weather: 'Klar' },
+  { id: 'regenabend', label: 'Regenabend', hour: 19.75, weather: 'Regen' }
+];
+export function createPhotoPolishState() {
+  return {
+    active: false,
+    frameIndex: 0,
+    frame: PHOTO_FRAME_MODES[0],
+    lightIndex: 0,
+    lightId: PHOTO_LIGHT_PRESETS[0].id,
+    realHour: null,
+    realWeather: null,
+    hour: null,
+    weather: null,
+    frozenElapsed: null
+  };
+}
+function applyPhotoLightToState(state) {
+  const preset = PHOTO_LIGHT_PRESETS[state.lightIndex] || PHOTO_LIGHT_PRESETS[0];
+  state.lightId = preset.id;
+  if (state.lightIndex === 0) {
+    state.hour = state.realHour;
+    state.weather = state.realWeather;
+  } else {
+    state.hour = preset.hour;
+    state.weather = preset.weather;
+  }
+  return preset;
+}
+export function enterPhotoPolish(state, realHour, realWeather) {
+  if (!state) return state;
+  const h = Number(realHour);
+  state.realHour = Number.isFinite(h) ? h : 0;
+  state.realWeather = (typeof realWeather === 'string' && realWeather) ? realWeather : 'Klar';
+  state.active = true;
+  state.frameIndex = 0;
+  state.frame = PHOTO_FRAME_MODES[0];
+  state.lightIndex = 0;
+  state.frozenElapsed = null;
+  applyPhotoLightToState(state);
+  return state;
+}
+export function exitPhotoPolish(state) {
+  if (!state) return { hour: null, weather: null };
+  const restored = { hour: state.realHour, weather: state.realWeather };
+  state.active = false;
+  state.lightIndex = 0;
+  state.lightId = PHOTO_LIGHT_PRESETS[0].id;
+  state.hour = restored.hour;
+  state.weather = restored.weather;
+  state.frozenElapsed = null;
+  return restored;
+}
+export function cyclePhotoFrame(state) {
+  if (!state) return null;
+  const n = PHOTO_FRAME_MODES.length;
+  state.frameIndex = (((state.frameIndex || 0) + 1) % n + n) % n;
+  state.frame = PHOTO_FRAME_MODES[state.frameIndex];
+  return state.frame;
+}
+export function cyclePhotoLight(state, dir) {
+  if (!state) return PHOTO_LIGHT_PRESETS[0];
+  if (!state.active) return PHOTO_LIGHT_PRESETS[state.lightIndex] || PHOTO_LIGHT_PRESETS[0];
+  const n = PHOTO_LIGHT_PRESETS.length;
+  const step = Number(dir) < 0 ? -1 : 1;
+  state.lightIndex = (((state.lightIndex || 0) + step) % n + n) % n;
+  return applyPhotoLightToState(state);
+}
+export function setPhotoLightPreset(state, idx) {
+  if (!state) return PHOTO_LIGHT_PRESETS[0];
+  const current = PHOTO_LIGHT_PRESETS[state.lightIndex] || PHOTO_LIGHT_PRESETS[0];
+  if (!state.active) return current;
+  const i = Number(idx);
+  if (!Number.isInteger(i) || i < 0 || i >= PHOTO_LIGHT_PRESETS.length) return current;
+  state.lightIndex = i;
+  return applyPhotoLightToState(state);
+}
+function photoClockParts(hour) {
+  let h = Number(hour);
+  if (!Number.isFinite(h)) h = 0;
+  h = ((h % 24) + 24) % 24;
+  const totalMin = Math.floor(h * 60) % 1440;
+  return {
+    hh: String(Math.floor(totalMin / 60)).padStart(2, '0'),
+    mm: String(totalMin % 60).padStart(2, '0')
+  };
+}
+export function formatPhotoCaption(street, hour) {
+  const name = String(street == null ? '' : street).trim().toUpperCase() || 'HESEPE';
+  const t = photoClockParts(hour);
+  return `BRAMSCHE-HESEPE · ${name} · ${t.hh}:${t.mm}`;
+}
+export function formatPhotoSnapshotName(street, hour) {
+  const slug = String(street == null ? '' : street).trim().toLowerCase()
+    .replace(/[^a-z0-9äöüß]+/g, '-').replace(/^-+|-+$/g, '') || 'hesepe';
+  const t = photoClockParts(hour);
+  return `hesepe-foto-${slug}-${t.hh}${t.mm}.png`;
+}

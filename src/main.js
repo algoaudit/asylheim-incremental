@@ -10,7 +10,9 @@ import {
   pixelRatioForCap, applyHesepeGfxSettings, formatPerfHudText,
   HESEPE_DISCOVERY_SITES, normalizeDiscoveryMask, discoveryCountForMask, checkDiscoveryAt,
   shouldRingChurchBell, ringChurchBell, churchBellDistance, DISCOVERY_BANNER_MS,
-  addHallInteriorDetails
+  addHallInteriorDetails,
+  PHOTO_LIGHT_PRESETS, createPhotoPolishState, enterPhotoPolish, exitPhotoPolish,
+  cyclePhotoFrame, cyclePhotoLight, setPhotoLightPreset, formatPhotoCaption, formatPhotoSnapshotName
 } from './hesepe_world.js';
 
 const $ = (id) => document.getElementById(id);
@@ -1832,7 +1834,7 @@ const LIGHTNING_TOP = new THREE.Color(0xcfe0f5);
 const LIGHTNING_BOT = new THREE.Color(0xe8f0fa);
 let dayElev = 1;
 function updateAtmosphere() {
-  const phase = (DAY_PHASE + elapsedGlobal / DAY_PERIOD) % 1;
+  const phase = (DAY_PHASE + photoEffectiveElapsed() / DAY_PERIOD) % 1;
   const ang = phase * Math.PI * 2;
   const elev = Math.sin(ang);
   dayElev = elev;
@@ -2626,12 +2628,16 @@ let rainLines = null;
   scene.add(rainLines);
 }
 function updateWeather(dt) {
-  weatherState.t -= dt;
-  if (weatherState.t <= 0) {
-    weatherState.kind = weatherAdvance(weatherState.kind, Math.random());
-    weatherState.t = 45 + Math.random() * 45;
-    console.log(`[weather] kind=${weatherState.kind}`);
+  if (!photoWeatherForced) {
+    weatherState.t -= dt;
+    if (weatherState.t <= 0) {
+      weatherState.kind = weatherAdvance(weatherState.kind, Math.random());
+      weatherState.t = 45 + Math.random() * 45;
+      console.log(`[weather] kind=${weatherState.kind}`);
+    }
   }
+  /* Fotomodus-Lichtvorschau haelt Art + Restzeit des Wetters exakt fest;
+     Sicht/Nebel/Regen unten folgen weiter der wirksamen Art. */
   const look = weatherLook(weatherState.kind);
   /* Nebelziel kommt aus dem Grafik-Preset (Wetter + Innenraum beruecksichtigt)
      und wird weich angelaufen; beim Verlassen stellt sich der Preset zurueck. */
@@ -2687,6 +2693,7 @@ function updateGtaHud(dt) {
         streetPill.classList.add('flash');
       }
     }
+    if (photoMode) refreshPhotoCaption(sName);
   }
   /* Digitaltacho nur am Steuer: 0..95 km/h, Gang und Farbbalken. */
   const tachoPill = $('tachoPill');
@@ -3714,6 +3721,36 @@ function updateDiscoverySystem() {
    Wechsel wird neu angewendet: drinnen Interieur-Nebel, draussen der
    eingestellte Preset zurueck. Keine neuen Meshes oder Lichter. */
 let photoMode = false;
+/* Fotomodus-Veredelung: reiner Zustand aus hesepe_world.js. Die echte
+   Spieluhr (elapsedGlobal) laeuft unveraendert weiter; nur die Anzeige
+   (Atmosphaere + Welt-Tick-Stunde) nutzt im Fotomodus die Vorschau. */
+const photoPolishState = createPhotoPolishState();
+let photoWeatherForced = false;
+let photoSavedWeatherT = null;
+function photoRealHourNow() {
+  return clockHourForPhase((DAY_PHASE + elapsedGlobal / DAY_PERIOD) % 1);
+}
+function photoEffectiveElapsed() {
+  if (photoMode && photoPolishState.active && photoPolishState.lightIndex > 0
+    && Number.isFinite(photoPolishState.frozenElapsed)) return photoPolishState.frozenElapsed;
+  return elapsedGlobal;
+}
+function photoFrozenElapsedForHour(hour) {
+  const targetPhase = ((((Number(hour) || 0) - 6) % 24) + 24) % 24 / 24;
+  const dayBase = Math.floor(elapsedGlobal / DAY_PERIOD) * DAY_PERIOD;
+  const off = (((targetPhase - DAY_PHASE) % 1) + 1) % 1;
+  return dayBase + off * DAY_PERIOD;
+}
+function photoEffectiveHourNow() {
+  const st = photoPolishState;
+  if (photoMode && st.active && st.lightIndex > 0 && Number.isFinite(st.hour)) return st.hour;
+  return photoRealHourNow();
+}
+function photoCurrentStreetName() {
+  const fx = B.driving ? B.x : player.position.x;
+  const fz = B.driving ? B.z : player.position.z;
+  return streetNameAt(fx, fz, currentInteriorId);
+}
 let gfxModalOpen = false;
 let perfFps = 0;
 let perfHudTimer = 0;
@@ -9794,11 +9831,72 @@ function photoModeBlockedNow() {
   if (gm && !gm.hidden) return true;
   return false;
 }
+function syncPhotoHint() {
+  const hint = $('photoHint');
+  if (!hint) return;
+  const preset = PHOTO_LIGHT_PRESETS[photoPolishState.lightIndex] || PHOTO_LIGHT_PRESETS[0];
+  hint.textContent = `Fotomodus · P/Esc Ende · V Rahmen · L Licht (${preset.label}) · S Foto`;
+}
+function refreshPhotoCaption(street) {
+  const cap = $('photoCaption');
+  if (!cap || !photoMode || photoPolishState.frame !== 'postcard') return;
+  const text = formatPhotoCaption(
+    street !== undefined ? street : photoCurrentStreetName(), photoEffectiveHourNow());
+  if (cap.textContent !== text) cap.textContent = text;
+}
+function syncPhotoFrameUI() {
+  const frameEl = $('photoFrame');
+  document.body.dataset.photoFrame = photoPolishState.frame;
+  if (frameEl) {
+    frameEl.dataset.frame = photoPolishState.frame;
+    frameEl.hidden = !photoMode || photoPolishState.frame === 'clean';
+  }
+  refreshPhotoCaption();
+  syncPhotoHint();
+}
+function applyPhotoLightPreset() {
+  const st = photoPolishState;
+  if (!st.active) return;
+  const preset = PHOTO_LIGHT_PRESETS[st.lightIndex] || PHOTO_LIGHT_PRESETS[0];
+  if (st.lightIndex === 0) {
+    if (photoWeatherForced) {
+      weatherState.kind = st.realWeather;
+      if (photoSavedWeatherT !== null) weatherState.t = photoSavedWeatherT;
+      photoWeatherForced = false;
+    }
+  } else {
+    if (!photoWeatherForced) {
+      photoSavedWeatherT = weatherState.t;
+      photoWeatherForced = true;
+    }
+    weatherState.kind = preset.weather;
+    st.frozenElapsed = photoFrozenElapsedForHour(preset.hour);
+  }
+  syncPhotoFrameUI();
+}
 function setPhotoMode(on) {
-  photoMode = !!on;
-  document.body.classList.toggle('photo-mode', photoMode);
+  if (on) {
+    photoMode = true;
+    enterPhotoPolish(photoPolishState, photoRealHourNow(), weatherState.kind);
+    photoSavedWeatherT = weatherState.t;
+    photoWeatherForced = false;
+    document.body.classList.add('photo-mode');
+  } else {
+    const restored = exitPhotoPolish(photoPolishState);
+    if (photoWeatherForced) {
+      weatherState.kind = restored.weather;
+      if (photoSavedWeatherT !== null) weatherState.t = photoSavedWeatherT;
+      photoWeatherForced = false;
+    }
+    photoMode = false;
+    document.body.classList.remove('photo-mode');
+    const frameEl = $('photoFrame');
+    if (frameEl) frameEl.hidden = true;
+    delete document.body.dataset.photoFrame;
+  }
   const hint = $('photoHint');
   if (hint) hint.hidden = !photoMode;
+  if (photoMode) syncPhotoFrameUI();
   refreshPerfHudVisibility();
   return photoMode;
 }
@@ -9807,6 +9905,59 @@ function togglePhotoMode() {
   if (photoModeBlockedNow()) return false;
   return setPhotoMode(true);
 }
+function savePhotoSnapshot() {
+  if (!photoMode || !renderer || !camera) return false;
+  try {
+    renderer.render(scene, camera);
+    const src = renderer.domElement;
+    const street = photoCurrentStreetName();
+    const hour = photoEffectiveHourNow();
+    const out = document.createElement('canvas');
+    out.width = src.width;
+    out.height = src.height;
+    const ctx = out.getContext('2d');
+    ctx.drawImage(src, 0, 0);
+    const scale = src.clientWidth ? src.width / src.clientWidth : 1;
+    const mode = photoPolishState.frame;
+    if (mode === 'postcard') {
+      const bar = Math.round(36 * scale);
+      ctx.fillStyle = 'rgba(0,0,0,0.92)';
+      ctx.fillRect(0, 0, out.width, bar);
+      ctx.fillRect(0, out.height - bar, out.width, bar);
+      ctx.strokeStyle = '#e8c15a';
+      ctx.lineWidth = Math.max(1, scale);
+      ctx.strokeRect(0, 0, out.width, out.height);
+      ctx.fillStyle = '#f2d98c';
+      ctx.font = `600 ${Math.max(10, Math.round(13 * scale))}px "Red Hat Text", sans-serif`;
+      ctx.textBaseline = 'middle';
+      ctx.fillText(formatPhotoCaption(street, hour), 14 * scale, out.height - bar / 2);
+      const edition = 'WEB 3D EDITION';
+      ctx.fillText(edition, out.width - 14 * scale - ctx.measureText(edition).width, out.height - bar / 2);
+    } else if (mode === 'viewfinder') {
+      const m = 16 * scale;
+      const len = 34 * scale;
+      ctx.strokeStyle = '#e8c15a';
+      ctx.lineWidth = Math.max(2, 2 * scale);
+      ctx.beginPath();
+      ctx.moveTo(m, m + len); ctx.lineTo(m, m); ctx.lineTo(m + len, m);
+      ctx.moveTo(out.width - m - len, m); ctx.lineTo(out.width - m, m); ctx.lineTo(out.width - m, m + len);
+      ctx.moveTo(out.width - m, out.height - m - len); ctx.lineTo(out.width - m, out.height - m); ctx.lineTo(out.width - m - len, out.height - m);
+      ctx.moveTo(m + len, out.height - m); ctx.lineTo(m, out.height - m); ctx.lineTo(m, out.height - m - len);
+      ctx.stroke();
+    }
+    out.toBlob((blob) => {
+      if (!blob) return;
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = formatPhotoSnapshotName(street, hour);
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+    }, 'image/png');
+    return true;
+  } catch { return false; }
+}
 // Input: keyboard, touch joystick and interact button
 const keys = new Set();
 window.addEventListener('keydown', (e) => {
@@ -9814,6 +9965,12 @@ window.addEventListener('keydown', (e) => {
   keys.add(e.code);
   if (!e.repeat && e.code === 'KeyP') togglePhotoMode();
   if (!e.repeat && e.code === 'Escape' && photoMode) setPhotoMode(false);
+  if (!e.repeat && photoMode) {
+    if (e.code === 'KeyV') { cyclePhotoFrame(photoPolishState); syncPhotoFrameUI(); }
+    else if (e.code === 'KeyL') { cyclePhotoLight(photoPolishState, e.shiftKey ? -1 : 1); applyPhotoLightPreset(); }
+    else if (e.code === 'KeyS') savePhotoSnapshot();
+    else if (/^Digit[1-5]$/.test(e.code)) { setPhotoLightPreset(photoPolishState, Number(e.code.slice(-1)) - 1); applyPhotoLightPreset(); }
+  }
   if (e.code === 'KeyE' && !e.repeat) playerInteract();
   if (!e.repeat && roulette.active && !roulette.scuffle && rouletteNearTable()) {
     if (e.code === 'KeyQ') rouletteCycleStake();
@@ -9823,7 +9980,7 @@ window.addEventListener('keydown', (e) => {
   }
   if (e.code === 'KeyQ' && !e.repeat && tanzActive && !paperChannel && !channel
     && distTo(player, TANZ_X, TANZ_Z) <= 2.8) tanzAdvance('circle');
-  if (!e.repeat && ['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5'].includes(e.code)) {
+  if (!photoMode && !e.repeat && ['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5'].includes(e.code)) {
     selectWeaponSlot(Number(e.code.slice(-1)) - 1);
   }
   if (e.code === 'KeyF' && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) {
@@ -10252,7 +10409,7 @@ function animate() {
       focusYaw: B.driving ? B.yaw : viewYaw,
       bulliX: B.x, bulliZ: B.z, driving: B.driving, drivingBulli: B.driving, bulliYaw: B.yaw,
       discoveryMask: S.hesepeDiscoveryMask || 0,
-      hour: clockHourForPhase((DAY_PHASE + elapsedGlobal / DAY_PERIOD) % 1),
+      hour: clockHourForPhase((DAY_PHASE + photoEffectiveElapsed() / DAY_PERIOD) % 1),
       dayElev, interior: !!currentInteriorId, elapsed: elapsedGlobal, skyDome,
       /* Regen-Finish + Wetterleuchten: 3D-Regen kippt mit B.speed
          (0..95 km/h), Donner nur mit Ton (soundOn) und SFX-Pegel.
@@ -10464,7 +10621,7 @@ window.__asylHesepe = {
     focusZ: B.driving ? B.z : player.position.z,
     focusYaw: B.driving ? B.yaw : viewYaw,
     bulliX: B.x, bulliZ: B.z, driving: B.driving,
-    hour: clockHourForPhase((DAY_PHASE + elapsedGlobal / DAY_PERIOD) % 1),
+    hour: clockHourForPhase((DAY_PHASE + photoEffectiveElapsed() / DAY_PERIOD) % 1),
     dayElev, interior: !!currentInteriorId, elapsed: elapsedGlobal, skyDome,
     raining: weatherState.kind === 'Regen',
     cloudsOn: gfxSettings.cloudsOn, rainFxOn: gfxSettings.rainFxOn,
@@ -10480,6 +10637,9 @@ window.__asylHesepe = {
   busModalOpen: () => busModalOpen,
   photoMode: () => photoMode,
   togglePhotoMode: () => togglePhotoMode(),
+  photoFrame: () => photoPolishState.frame,
+  photoLight: () => (PHOTO_LIGHT_PRESETS[photoPolishState.lightIndex] || PHOTO_LIGHT_PRESETS[0]).id,
+  photoSnapshot: () => savePhotoSnapshot(),
   gfx: () => ({ ...gfxSettings }),
   setGfx: (patch) => setGfxSettings(patch),
   gfxModalOpen: () => gfxModalOpen,
