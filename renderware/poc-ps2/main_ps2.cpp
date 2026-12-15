@@ -58,6 +58,7 @@ static GmpState g_polish; // GTA-MINIGAMES-POLISH HOOK: Politur-Stand
 static GtaPhotoCheats g_gpc;
 static bool g_gpcReady = false;
 static void gpcEnsureInit() { if (!g_gpcReady) { gpcInit(&g_gpc); g_gpcReady = true; } }
+#include "gta_ps2_photo_polish.h" // GTA-PHOTO-POLISH HOOK: Postkarten-/Sucher-Rahmen + Live-Lichtvorschau (nur Fotomodus)
 #include "gta_memcard_save.h" // GTA-MEMCARD-SAVE HOOK: MC0-Spielstand (ASYL v2) + RAM-Rueckfall
 #include "gta_difficulty_mode.h" // GTA-DIFFICULTY HOOK: Spielmodi ENTSPANNT/STANDARD/HERAUSFORDERUNG (reine Multiplikatoren)
 #include "gta_far_render.h"
@@ -76,6 +77,7 @@ static GtaHesepeDiscovery g_hdState; // GTA-HESEPE-DISCOVERY HOOK: Entdeckungs-S
 #include "gta_zone_ambience.h" // GTA-ZONE-AMBIENCE HOOK: Zonen-Klanglandschaft (zaInit/zaTick/zaPcm)
 #include "gta_lod_silhouettes.h" // GTA-LOD-SILHOUETTES HOOK: 2/3-Part-Fern-LOD (nach meshes_embedded.h)
 #include "gta_horizon_atmosphere.h" // WAVE2-HORIZON HOOK: 6-Stuetzstellen-Tageskurve, Nebel 140..450 m, 32 Himmelsbaender
+#include "gta_ps2_gfx_sky_celestials.h" // GTA-GFX-SKY-CELESTIALS HOOK: 3-fach Sonnen-Gold-Halo, Mond-Silber-Halo + 14 funkelnde Nachtsterne (max. 20 Quads)
 #include "gta_weather_fx.h" // PS2-WEATHER-FX HOOK: Fahrtwind-Regenstreifen + Wetterleuchten (max. 25 Quads, Alpha <= 44, nur draussen)
 #include "gta_ps2_gfx_lighting.h" // GTA-GFX-LIGHTING HOOK: LUT-Sonne, 3-Seiten-Shading, Kontaktschatten + Lichtkegel (26 Boxen)
 #include "gta_hesepe_contracts.h" // WAVE4-HC HOOK: Gross-Hesepe-Bulli-Auftraege (Adapter unten bei gpsBusDrawHudHook)
@@ -83,6 +85,8 @@ static GtaHesepeDiscovery g_hdState; // GTA-HESEPE-DISCOVERY HOOK: Entdeckungs-S
 #include "gta_hesepe_rural_life.h" // GTA-RURAL-LIFE HOOK: Stichkanal-Binnenschiff/Traktor/Stoerche (Adapter unten)
 #include "gta_ps2_gfx_details.h" // GTA-GFX-DETAILS HOOK: Strassenmarkierungen/Zebrastreifen/Dachdetails/Abendfenster (124 Boxen, 0 wallCols)
 #include "gta_hesepe_night_lamps.h" // WAVE5-NL HOOK: 28 Abend-/Nacht-Laternen (Adapter unten)
+#include "gta_ps2_gfx_foliage_fences.h" // GTA-GFX-FOLIAGE-FENCES HOOK: Pfeiler 10 Allee-Baeume/Wallhecken/Weidezaeune (60 Boxen, Adapter unten)
+#include "gta_ps2_gfx_traffic_lights.h" // GTA-GFX-TRAFFIC-LIGHTS HOOK: Abend-Scheinwerfer & rote Ruecklichter (Adapter unten)
 #include "gta_ps2_gfx_rain_puddles.h" // GTA-GFX-RAIN-PUDDLES HOOK: Glanz-Pfuetzen & Tropfenringe (Adapter unten)
 #include "gta_ps2_gfx_water_flags.h" // GTA-GFX-WATER-FLAGS HOOK: Stichkanal-Wasserglanz/Fahnenmasten/Leuchtreklame (Adapter unten)
 #include "gta_ps2_gfx_particles.h" // GTA-GFX-PARTICLES HOOK: Bulli-Staub & Abend-Gluehwuermchen (Adapter unten)
@@ -123,6 +127,7 @@ static void gfxStaticBootHook(); // GTA-GFX-DETAILS HOOK: 100 statische Boxen be
 static void gfxDynBootHook();    // GTA-GFX-DETAILS HOOK: 24 Abendfenster nach vlBootHook (dynamisch)
 static void gfxRenderTickHook(); // GTA-GFX-DETAILS HOOK: Daemmerung im Renderer mit glowAmt
 static void nlBootHook();          // WAVE5-NL HOOK: Nachtlaternen-Boxen beim Weltbau (Adapter unten)
+static void tlBootHook();          // GTA-GFX-TRAFFIC-LIGHTS HOOK: Lichtbalken-Boxen beim Weltbau (Adapter unten)
 static void rpBootHook();          // GTA-GFX-RAIN-PUDDLES HOOK: Pfuetzen-Boxen beim Weltbau (Adapter unten)
 static void wfBootHook();          // GTA-GFX-WATER-FLAGS HOOK: Wasserglanz/Fahnen/Reklame beim Weltbau (Adapter unten)
 static void gpBootHook();          // GTA-GFX-PARTICLES HOOK: Partikel-Boxen beim Weltbau (Adapter unten)
@@ -481,6 +486,7 @@ static void addCollisionBox(float x, float y, float w, float d) {
 }
 #include "gta_portal_decor.h" // GTA-PORTAL-DECOR HOOK: 5 Portal-Interieurs (116 Boxen, 0 wallCols)
 #include "gta_roadside_details.h" // GTA-ROADSIDE HOOK: Ortsschilder/Wolken/Bahnuebergang (braucht makeColor/addBoxPTex oben)
+#include "gta_ps2_gfx_hall_interior.h" // GTA-GFX-HALL-INTERIOR HOOK: LAB-Hallen-Innenraum (Deckenleuchten, Bodenlaeufer, Aushaenge & Eckpflanzen, 46 Boxen, 0 wallCols; tools/apply_ps2_gfx_hall_interior.py)
 // ---- GTA-HESEPE-1TO1 HOOK: Host-Adapter (reiner appendCpuBox-Pfad, -----
 // ---- keine librw-Atomics; allAtomics[3072] bleibt unangetastet) --------
 // Makro-Boxen an den Landmark-Mittelpunkten (Kirche/Bahnhof/Markt) werden
@@ -579,6 +585,66 @@ static void hesepeLandmarksBuild(void) {
     fflush(stdout);
 }
 // 1600-m-Makro-Welt: Kern (LAB + 5 Portale) bleibt geschuetzt (Builder).
+// ---- GTA-GFX-FOLIAGE-FENCES HOOK: Pfeiler 10 (Adapter) ----
+// 8 dreiteilige Allee-Baeume, 12 Wallhecken und 24 Holz-
+// Weidezaun-Elemente aus gta_ps2_gfx_foliage_fences.h: je
+// Tabelleneintrag genau eine appendCpuBox mit yaw-gedrehten
+// Achsen (kein librw-Atomic), Muster 0, glow 0, Textur je
+// Flaeche aus der Tabelle (TEX_WOOD/TEX_HEDGE), 0 Wandkolli-
+// sionen. Boot-Reihenfolge: gfxFolBootHook laeuft beim
+// Weltbau direkt nach hesepe1to1BuildAll(), also vor dem
+// Spieler-Block; alle 60 Boxen liegen unter playerCpuStart
+// im statischen Bereich und damit im 450-m-Far-Render-
+// Raster. Pool-Wache: ohne 60 freie Plaetze in cpuBoxes[3800]
+// bleibt die Bepflanzung aus (kein Ueberlauf; appendCpuBox
+// waecht mit). Nach dem Bau kostet die Bepflanzung 0 je Bild.
+static int gfxFolHostAddBox(void *ctx, float cx, float cy, float cz,
+                            float hx, float hy, float hz, float yawRad,
+                            int r, int g, int b, int texTop, int texSide) {
+    float cen[3];
+    float ax0[3];
+    float ax1[3];
+    float ax2[3] = {0.0f, 0.0f, 1.0f};
+    float cyaw = cosf(yawRad);
+    float syaw = sinf(yawRad);
+    int ci;
+    (void)ctx;
+    cen[0] = cx; cen[1] = cy; cen[2] = cz;
+    ax0[0] = cyaw; ax0[1] = syaw; ax0[2] = 0.0f;
+    ax1[0] = -syaw; ax1[1] = cyaw; ax1[2] = 0.0f;
+    ci = appendCpuBox(cen, ax0, ax1, ax2, hx, hy, hz, 0.0f,
+                      makeColor(r, g, b));
+    if (ci < 0) return -1;
+    cpuBoxes[ci].texTop = texTop;
+    cpuBoxes[ci].texSide = texSide;
+    return ci;
+}
+static GfxFolState g_gfxFolState;
+static GfxFolHost g_gfxFolHost;
+static int g_gfxFolEnabled = 0;
+static void gfxFolBootHook() {
+    int before = numCpuBoxes;
+    int built;
+    if (numCpuBoxes + FFX_BOX_COUNT > 3800) {
+        printf("ps2 gfx foliage fences AUS: cpuBoxes=%d + %d > 3800\n",
+               numCpuBoxes, FFX_BOX_COUNT);
+        fflush(stdout);
+        return;
+    }
+    g_gfxFolHost.addBox = gfxFolHostAddBox;
+    g_gfxFolHost.ctx = 0;
+    built = gfxFolBuild(&g_gfxFolState, &g_gfxFolHost);
+    if (built != FFX_BOX_COUNT) {
+        printf("ps2 gfx foliage fences AUS: nur %d boxen gebaut\n",
+               g_gfxFolState.builtBoxes);
+        fflush(stdout);
+        return;
+    }
+    g_gfxFolEnabled = 1;
+    printf("ps2 gfx foliage fences ready boxes=%d cpu_boxes=%d first=%d\n",
+           g_gfxFolState.builtBoxes, numCpuBoxes, before);
+    fflush(stdout);
+}
 static void hesepe1to1BuildAll(void) {
     HesepeWorldHost host;
     HesepeWorldStats stats;
@@ -7212,12 +7278,14 @@ static void buildRoom() {
     // und Wohnhaus-Kulissen aus der Gebaeudetabelle (suedlich des Tors).
     buildVillage();
     gtaPortalDecorBuild(); // GTA-PORTAL-DECOR HOOK: Innen-Dekor der 5 Portal-Raeume
+    gtaGfxHallInteriorBuild(); // GTA-GFX-HALL-INTERIOR HOOK: LAB-Hallen-Innenraum vor dem Spieler-Block (46 Boxen, 0 wallCols)
     // GTA-HESEPE-1TO1 HOOK: Ortsschilder/Bahnuebergang, 5 Wahrzeichen
     // und 1600-m-Makro-Welt (Basiskern + 5 Portale bleiben geschuetzt).
     // Portal-Dekor zuerst: seine 3000er-Decke bleibt vom Zuwachs frei.
     gtaRoadsideBuild();
     hesepeLandmarksBuild();
     hesepe1to1BuildAll();
+    gfxFolBootHook(); // GTA-GFX-FOLIAGE-FENCES HOOK: Pfeiler 10 vor Spieler-Block (Far-Render-Raster)
     cpBootHook(); // GTA-GFX-COURTYARD-PROPS HOOK: statisch vor Spieler-Block -> far_render-Grid
     gfxStaticBootHook(); // GTA-GFX-DETAILS HOOK: Fahrbahnmarkierungen + Dachdetails vor Spieler-Block (statisches Grid, 450 m)
     { int pOk = 0; for (int pi3 = 0; pi3 < 5; pi3++) if (portalMarkerCpu[pi3] >= 0) pOk++;
@@ -7360,6 +7428,7 @@ static void buildRoom() {
     rlBootHook(); // GTA-RURAL-LIFE HOOK: direkt nach vlBootHook -> dynamischer Bereich
     gfxDynBootHook(); // GTA-GFX-DETAILS HOOK: 24 Abendfenster im dynamischen Bereich (ab playerCpuStart)
     nlBootHook(); // WAVE5-NL HOOK: direkt nach vlBootHook -> dynamischer Bereich
+    tlBootHook(); // GTA-GFX-TRAFFIC-LIGHTS HOOK: direkt nach nlBootHook -> dynamischer Bereich
     rpBootHook(); // GTA-GFX-RAIN-PUDDLES HOOK: direkt nach nlBootHook -> dynamischer Bereich
     wfBootHook(); // GTA-GFX-WATER-FLAGS HOOK: direkt nach nlBootHook -> dynamischer Bereich
     gpBootHook(); // GTA-GFX-PARTICLES HOOK: direkt nach nlBootHook -> dynamischer Bereich
@@ -10702,6 +10771,44 @@ static void updateGame(float dt, float elapsed) {
         if (pressed & (uint32)sk::PADRIGHT) gpcMask |= (1u << GPC_BTN_RIGHT);
         if (pressed & (uint32)sk::PADCIRCLE) gpcMask |= (1u << GPC_BTN_CIRCLE);
         if (pressed & (uint32)sk::PADSQUARE) gpcMask |= (1u << GPC_BTN_SQUARE);
+        { // GTA-PHOTO-POLISH HOOK: Fotomodus-Politur (Eintritt, Vorschau, Austritt)
+            static bool ppWasPhoto = false; // GTA-PHOTO-POLISH HOOK: Fotomodus-Stand vom letzten Bild
+            static bool ppReady = false; // GTA-PHOTO-POLISH HOOK: ppInit nur einmal
+            if (!ppReady) { ppInit(); ppReady = true; } // GTA-PHOTO-POLISH HOOK
+            bool ppNowPhoto = gpcPhotoActive(&g_gpc); // GTA-PHOTO-POLISH HOOK
+            int ppPrevFrame = ppFrameMode(); // GTA-PHOTO-POLISH HOOK: Wechsel-Klick unten
+            int ppPrevLight = ppLightPreset(); // GTA-PHOTO-POLISH HOOK
+            bool ppSqEdge = (pressed & (uint32)sk::PADSQUARE) != 0 && !drivingBulli; // GTA-PHOTO-POLISH HOOK: VIERECK = Rahmen
+            bool ppL1Edge = (pressed & (uint32)sk::PADL1) != 0 && !drivingBulli; // GTA-PHOTO-POLISH HOOK: L1 = Licht zurueck
+            bool ppR1Edge = (pressed & (uint32)sk::PADR1) != 0 && !drivingBulli; // GTA-PHOTO-POLISH HOOK: R1 = Licht vor
+            if (ppNowPhoto && !ppWasPhoto) { // GTA-PHOTO-POLISH HOOK: R3 hat den Fotomodus geoeffnet
+                ppOnEnter(dayClock, weatherState); // GTA-PHOTO-POLISH HOOK: echte Zeit/Wetter sichern, Start REIN + LIVE
+                float ppHour = dayClock; // GTA-PHOTO-POLISH HOOK
+                int ppWeather = weatherState; // GTA-PHOTO-POLISH HOOK
+                ppStepInput(ppSqEdge, ppL1Edge, ppR1Edge, &ppHour, &ppWeather); // GTA-PHOTO-POLISH HOOK
+                dayClock = ppHour; // GTA-PHOTO-POLISH HOOK: Vorschau wirkt (LIVE = unveraendert)
+                weatherState = ppWeather; // GTA-PHOTO-POLISH HOOK
+                prevDayClock = dayClock; // GTA-PHOTO-POLISH HOOK: kein Tageswechsel-Fehlalarm
+            } else if (!ppNowPhoto && ppWasPhoto) { // GTA-PHOTO-POLISH HOOK: R3 zu, echte Zeit sofort zurueck
+                ppOnExit(&dayClock, &weatherState); // GTA-PHOTO-POLISH HOOK: exakt gesichertes Paar (kein Cheat)
+                prevDayClock = dayClock; // GTA-PHOTO-POLISH HOOK
+            } else if (ppNowPhoto) { // GTA-PHOTO-POLISH HOOK: Vorschau je Bild anwenden
+                float ppHour2 = dayClock; // GTA-PHOTO-POLISH HOOK
+                int ppWeather2 = weatherState; // GTA-PHOTO-POLISH HOOK
+                ppStepInput(ppSqEdge, ppL1Edge, ppR1Edge, &ppHour2, &ppWeather2); // GTA-PHOTO-POLISH HOOK
+                dayClock = ppHour2; // GTA-PHOTO-POLISH HOOK
+                weatherState = ppWeather2; // GTA-PHOTO-POLISH HOOK
+                prevDayClock = dayClock; // GTA-PHOTO-POLISH HOOK
+                if (ppFrameMode() != ppPrevFrame || ppLightPreset() != ppPrevLight) { // GTA-PHOTO-POLISH HOOK
+                    printf("photo polish frame=%s light=%s\n", ppFrameName(), ppLightName()); // GTA-PHOTO-POLISH HOOK
+                    fflush(stdout); // GTA-PHOTO-POLISH HOOK
+                    audioTone(0); // GTA-PHOTO-POLISH HOOK: Klick als Rueckmeldung (Vorschau bleibt HUD-frei)
+                } // GTA-PHOTO-POLISH HOOK
+            } // GTA-PHOTO-POLISH HOOK
+            ppWasPhoto = ppNowPhoto; // GTA-PHOTO-POLISH HOOK
+            if (ppIsActive()) // GTA-PHOTO-POLISH HOOK: Vorschau-Tasten gehoeren der Vorschau, nicht den Cheats
+                gpcMask &= ~((1u << GPC_BTN_SQUARE) | (1u << GPC_BTN_L1) | (1u << GPC_BTN_R1)); // GTA-PHOTO-POLISH HOOK
+        } // GTA-PHOTO-POLISH HOOK
         int gpcCheat = gpcFeedPressed(&g_gpc, gpcMask);
         if (gpcCheat >= 0) {
             if (gpcCheat == GPC_CHEAT_NOTGROSCHEN) {
@@ -15449,6 +15556,127 @@ static void rpBootHook() {
     fflush(stdout);
 }
 
+// ---- GTA-GFX-TRAFFIC-LIGHTS HOOK: Abend-Scheinwerfer & rote Ruecklichter (Adapter) ----
+// 28 Lichtbalken aus gta_ps2_gfx_traffic_lights.h: je Alive-Slot
+// ein warmweisser Front-Scheinwerfer (255,244,200, glow) und ein
+// tiefroter Ruecklicht-Balken (245,42,36, glow) fuer alle 14
+// fahrenden Hesepe-Fahrzeuge (Autos, HESEPE-LAB-Bus, RB18). Genau
+// 28 appendCpuBox (kein librw-Atomic, keine Textur), 0 Wand-
+// kollisionen, tagsueber alle auf z = -50 m geparkt und im
+// Beharrungszustand 0 Host-Aufrufe (tlTick vergleicht nur das
+// Dirty-Ziel je Box); abends/nachts fahren die Balken exakt an
+// Front und Heck entlang yaw mit (64er-Richtungstabelle im
+// Modul, Achsen werden hier in die CpuBox uebernommen).
+// Boot-Reihenfolge: tlBootHook laeuft beim Weltbau direkt nach
+// nlBootHook, also nach dem Spieler-Block (playerCpuStart/
+// playerCpuCount stehen bereits). Alle 28 Boxen liegen damit im
+// dynamischen Bereich (Index >= playerCpuStart+playerCpuCount)
+// und werden vom Renderer jeden Frame frisch gezeichnet.
+// Pool-Wache: ohne 32 freie Plaetze in cpuBoxes[3800] bleiben
+// die Fahrzeuglichter aus (kein Ueberlauf; appendCpuBox waecht).
+// Tick: tlRenderTickHook laeuft im vlRenderTickHook direkt nach
+// nlTick mit glowAmt dieses Bildes (nach updateDayLighting, vor
+// Emit); die 14 Posen kommen aus g_alive.slots nach dem
+// aliveFrameHook dieses Bildes, Art und halbe Laenge aus den
+// Routen (PKW/LKW, Bus; Zugwagen mit Vorgabe 5,5 m).
+static int tlHostAddBox(void *ctx, float cx, float cy, float cz,
+                        float hx, float hy, float hz,
+                        int r, int g, int b, int glow) {
+    float cen[3];
+    float ax0[3] = {1.0f, 0.0f, 0.0f};
+    float ax1[3] = {0.0f, 1.0f, 0.0f};
+    float ax2[3] = {0.0f, 0.0f, 1.0f};
+    int ci;
+    (void)ctx;
+    cen[0] = cx; cen[1] = cy; cen[2] = cz;
+    ci = appendCpuBox(cen, ax0, ax1, ax2, hx, hy, hz, 0.0f,
+                      makeColor(r, g, b));
+    if (ci < 0) return -1;
+    cpuBoxes[ci].texTop = -1;
+    cpuBoxes[ci].texSide = -1;
+    cpuBoxes[ci].glow = glow ? 1 : 0;
+    return ci;
+}
+static int tlHostUpdateBox(void *ctx, int idx,
+                           float cx, float cy, float cz,
+                           float hx, float hy, float hz,
+                           float ax0x, float ax0y,
+                           float ax1x, float ax1y,
+                           int r, int g, int b, int glow) {
+    CpuBox *box;
+    (void)ctx;
+    if (idx < 0 || idx >= numCpuBoxes) return 0;
+    box = &cpuBoxes[idx];
+    box->cen[0] = cx; box->cen[1] = cy; box->cen[2] = cz;
+    box->ax0[0] = ax0x; box->ax0[1] = ax0y; box->ax0[2] = 0.0f;
+    box->ax1[0] = ax1x; box->ax1[1] = ax1y; box->ax1[2] = 0.0f;
+    box->ax2[0] = 0.0f; box->ax2[1] = 0.0f; box->ax2[2] = 1.0f;
+    box->hx = hx; box->hy = hy; box->hz = hz;
+    box->col = makeColor(r, g, b);
+    box->colB = box->col;
+    box->glow = glow ? 1 : 0;
+    box->rad = sqrtf(hx * hx + hy * hy + hz * hz);
+    return 1;
+}
+static TlState g_tlState;
+static TlHost g_tlHost;
+static int g_tlEnabled = 0;
+static void tlBootHook() {
+    int before = numCpuBoxes;
+    int dynStart = (playerCpuStart >= 0) ? playerCpuStart + playerCpuCount : 0;
+    if (numCpuBoxes + 32 > 3800) {
+        printf("traffic lights AUS: cpuBoxes=%d + 32 > 3800\n",
+               numCpuBoxes);
+        fflush(stdout);
+        return;
+    }
+    if (before < dynStart) {
+        printf("traffic lights AUS: start=%d < dyn_start=%d\n",
+               before, dynStart);
+        fflush(stdout);
+        return;
+    }
+    g_tlHost.addBox = tlHostAddBox;
+    g_tlHost.updateBox = tlHostUpdateBox;
+    g_tlHost.ctx = 0;
+    if (tlBuild(&g_tlState, &g_tlHost) != TL_BOX_COUNT) {
+        printf("traffic lights AUS: nur %d boxen gebaut\n",
+               g_tlState.builtBoxes);
+        fflush(stdout);
+        return;
+    }
+    g_tlEnabled = 1;
+    printf("traffic lights ready boxes=%d cpu_boxes=%d dyn_start=%d first=%d\n",
+           g_tlState.builtBoxes, numCpuBoxes, dynStart, before);
+    fflush(stdout);
+}
+static void tlRenderTickHook() {
+    TlPose poses[TL_VEHICLE_COUNT];
+    int i;
+    for (i = 0; i < TL_VEHICLE_COUNT; i++) {
+        AliveMeshSlot *s = &g_alive.slots[i];
+        poses[i].x = s->x;
+        poses[i].y = s->y;
+        poses[i].yaw = s->yaw;
+        poses[i].halfLen = 0.0f;
+        poses[i].active = 0;
+        if (s->kind == L1R_REF_BUS) {
+            poses[i].kind = TL_VEH_BUS;
+            poses[i].halfLen = g_alive.routes.bus.halfLen;
+        } else if (s->kind == L1R_REF_TRAIN) {
+            poses[i].kind = TL_VEH_TRAIN;
+        } else {
+            poses[i].kind = TL_VEH_CAR;
+            if (s->refSlot >= 0 && s->refSlot < L1R_MAX_VEHICLES)
+                poses[i].halfLen =
+                    g_alive.routes.vehicles[s->refSlot].halfLen;
+        }
+        if (aliveEnabled && s->active && !s->hidden)
+            poses[i].active = 1;
+    }
+    tlTick(&g_tlState, &g_tlHost, poses, TL_VEHICLE_COUNT, glowAmt);
+}
+
 static void vlRenderTickHook() {
     float dt;
     if (!g_vlEnabled && !g_wfEnabled) return;
@@ -15456,6 +15684,7 @@ static void vlRenderTickHook() {
     g_vlLastDt = 0.0f; // verbraucht: Zusatz-Renders rotieren nicht weiter
     if (g_vlEnabled) vlTick(&g_vlState, &g_vlHost, dt, glowAmt); // WAVE4-VL HOOK
     if (g_nlEnabled) nlTick(&g_nlState, &g_nlHost, glowAmt); // WAVE5-NL HOOK: 0 Host-Calls bei konstantem glowAmt
+    if (g_tlEnabled) tlRenderTickHook(); // GTA-GFX-TRAFFIC-LIGHTS HOOK: 0 Calls tagsueber im Beharrungszustand
     if (g_rpEnabled) rpTick(&g_rpState, &g_rpHost, dt, weatherState,
                             (portalInterior >= 0) ? 1 : 0, glowAmt,
                             drivingBulli ? bulliX : playerX,
@@ -16130,6 +16359,15 @@ static void rebTextSink(void *ctx, float x, float y, const char *text, // GTA-RA
                         int r, int g, int b, float scale) { // GTA-RADIO-EQ HOOK
     drawUiText((qword_t **)ctx, x, y, text, r, g, b, scale); // GTA-RADIO-EQ HOOK
 } // GTA-RADIO-EQ HOOK
+// Host-Adapter fuer ppDraw: Quad alpha (emitScreenQuadA), Text linkbuendig (drawUiText). // GTA-PHOTO-POLISH HOOK
+static void ppQuadSink(void *ctx, float x, float y, float w, float h, // GTA-PHOTO-POLISH HOOK
+                        int r, int g, int b, int a) { // GTA-PHOTO-POLISH HOOK
+    emitScreenQuadA((qword_t **)ctx, x, y, w, h, r, g, b, a); // GTA-PHOTO-POLISH HOOK
+} // GTA-PHOTO-POLISH HOOK
+static float ppTextSink(void *ctx, float x, float y, const char *text, // GTA-PHOTO-POLISH HOOK
+                        int r, int g, int b, float scale) { // GTA-PHOTO-POLISH HOOK
+    return drawUiText((qword_t **)ctx, x, y, text, r, g, b, scale); // GTA-PHOTO-POLISH HOOK
+} // GTA-PHOTO-POLISH HOOK
 static void drawHud(qword_t **q) {
     emitUiStateOn(q);
     if (gameState == GS_MENU) { // Hauptmenue ersetzt das Spiel-HUD
@@ -16159,6 +16397,10 @@ static void drawHud(qword_t **q) {
         if (cname) drawUiText(q, 320.0f - tw2 * 0.5f, 82.0f, cname, 245, 240, 230, 1.0f);
     }
     if (gpcPhotoActive(&g_gpc) && !pauseOpen && !msgModal && !msgSticky) {
+        { // GTA-PHOTO-POLISH HOOK: Rahmen im Fotomodus (REIN = 0 Quads wie bisher)
+            const char *ppStreet = hslCurrentStreet(); // GTA-PHOTO-POLISH HOOK: Strasse unter dem Spieler
+            ppDraw(ppQuadSink, q, ppTextSink, q, ppStreet, dayClock); // GTA-PHOTO-POLISH HOOK: Vorschau-Zeit steht in der Zeile
+        } // GTA-PHOTO-POLISH HOOK
         const char *nt = gpcNoticeText(&g_gpc);
         if (nt) {
             float tw3 = uiTextWidth(nt, 1.0f);
@@ -16916,6 +17158,11 @@ static void gtaFxQuadSinkFn(float x, float y, float w, float h, int r, int g, in
 static void gtaFxDiscSinkFn(float cx, float cy, float rad, int r, int g, int b) {
     emitSkyDisc(gtaFxPQ, cx, cy, rad, r, g, b);
 }
+static void celQuadSinkFn(void *ctx, float x, float y, float w, float h,
+                          int r, int g, int b, int a) { // GTA-GFX-SKY-CELESTIALS HOOK: Senke fuer celDrawSky (wie GTA-SKY-FX, Alpha <= 128)
+    emitScreenQuadA((qword_t **)ctx, x, y, w, h, r, g, b,
+                    a < 0 ? 0 : (a > 128 ? 128 : a));
+}
 static void emitSky(qword_t **pq) {
     if (!g_atmosReady) { atmosEval(dayClock, weatherState, &g_atmos); g_atmosReady = 1; } // WAVE2-HORIZON HOOK
     float hy = 224.0f + kFocal * tanf(viewPitch);
@@ -17032,6 +17279,12 @@ static void emitSky(qword_t **pq) {
                                  gtaFwd, gtaRight, gtaUp);
             gtaFxPQ = pq;
             gtaSkyDraw(&fxOut, &fxIn, viewEye, gtaFwd, gtaRight, gtaUp, gameClock);
+            celDrawSky(dayClock,
+                       atan2f(viewFwd[1], viewFwd[0]),
+                       asinf(gtaPitch),
+                       weatherState,
+                       (playerInHall() || portalInterior >= 0) ? 1 : 0,
+                       gameClock, celQuadSinkFn, (void *)pq); // GTA-GFX-SKY-CELESTIALS HOOK: Sonnen-/Mond-Glanz hinter 32 Baendern + Scheiben, vor der 3D-Szene (max. 20 Quads)
             {   // GTA-ROADSIDE HOOK: ziehende Wolken am Himmel (max. 24 Quads)
                 GtaRoadCloudIn rcIn;
                 rcIn.hour = dayClock;
