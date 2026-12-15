@@ -1802,6 +1802,9 @@ const ATMO = {
   daySun: new THREE.Color(0xfff3dd), lowSun: new THREE.Color(0xffd9a3), duskSun: new THREE.Color(0xffb27a),
   tmpA: new THREE.Color(), tmpB: new THREE.Color()
 };
+/* Wetterleuchten (hesepe_world.js): dezenter Himmels-Impuls bei Regen. */
+const LIGHTNING_TOP = new THREE.Color(0xcfe0f5);
+const LIGHTNING_BOT = new THREE.Color(0xe8f0fa);
 let dayElev = 1;
 function updateAtmosphere() {
   const phase = (DAY_PHASE + elapsedGlobal / DAY_PERIOD) % 1;
@@ -1840,6 +1843,16 @@ function updateAtmosphere() {
   } else if (weatherState.kind === 'Bewölkt') {
     skyUniforms.topColor.value.lerp(new THREE.Color(0x6d7f92), 0.22);
     skyUniforms.bottomColor.value.lerp(new THREE.Color(0xaebfcc), 0.22);
+  }
+  /* Wetterleuchten: kurzer Aufhellungs-Impuls (nur bei Regen draussen,
+     Glow kommt aus hesepe_world.js, 0..1, alle 28-45 s). */
+  const lightningGlowNow = (hesepeWorld && typeof hesepeWorld.lightningGlow === 'function')
+    ? hesepeWorld.lightningGlow() : 0;
+  if (lightningGlowNow > 0.01) {
+    skyUniforms.topColor.value.lerp(LIGHTNING_TOP, Math.min(0.55, lightningGlowNow * 0.5));
+    skyUniforms.bottomColor.value.lerp(LIGHTNING_BOT, Math.min(0.55, lightningGlowNow * 0.5));
+    sun.intensity *= 1 + lightningGlowNow * 0.5;
+    hemiLight.intensity *= 1 + lightningGlowNow * 0.25;
   }
   scene.fog.color.copy(skyUniforms.bottomColor.value);
   scene.background.copy(skyUniforms.bottomColor.value);
@@ -9402,11 +9415,40 @@ function renderEssencePanel() {
     reviewsEl.appendChild(d);
   }
 }
+/* HUD-freier Fotomodus (P): blendet das gesamte Spiel-HUD per
+   body.photo-mode aus (nur der winzige #photoHint bleibt), sodass
+   man saubere Screenshots von Bramsche-Hesepe machen kann. Erneut P
+   oder Escape beendet ihn. Bei offenem Menue/Modal/Weltkarte bleibt
+   P sicher blockiert, damit nichts verdeckt oder falsch geschaltet wird. */
+let photoMode = false;
+function photoModeBlockedNow() {
+  if (menuOpen || taxDialogOpen || busModalOpen) return true;
+  try { if (hesepeWorld.snapshot().mapOpen) return true; } catch { /* optional */ }
+  const wm = $('worldMapPanel');
+  if (wm && !wm.hidden) return true;
+  const mm = $('mainMenu');
+  if (mm && !mm.hidden) return true;
+  return false;
+}
+function setPhotoMode(on) {
+  photoMode = !!on;
+  document.body.classList.toggle('photo-mode', photoMode);
+  const hint = $('photoHint');
+  if (hint) hint.hidden = !photoMode;
+  return photoMode;
+}
+function togglePhotoMode() {
+  if (photoMode) return setPhotoMode(false);
+  if (photoModeBlockedNow()) return false;
+  return setPhotoMode(true);
+}
 // Input: keyboard, touch joystick and interact button
 const keys = new Set();
 window.addEventListener('keydown', (e) => {
   if (e.code.startsWith('Arrow')) e.preventDefault();
   keys.add(e.code);
+  if (!e.repeat && e.code === 'KeyP') togglePhotoMode();
+  if (!e.repeat && e.code === 'Escape' && photoMode) setPhotoMode(false);
   if (e.code === 'KeyE' && !e.repeat) playerInteract();
   if (!e.repeat && roulette.active && !roulette.scuffle && rouletteNearTable()) {
     if (e.code === 'KeyQ') rouletteCycleStake();
@@ -9842,7 +9884,12 @@ function animate() {
       focusYaw: B.driving ? B.yaw : viewYaw,
       bulliX: B.x, bulliZ: B.z, driving: B.driving,
       hour: clockHourForPhase((DAY_PHASE + elapsedGlobal / DAY_PERIOD) % 1),
-      dayElev, interior: !!currentInteriorId, elapsed: elapsedGlobal, skyDome
+      dayElev, interior: !!currentInteriorId, elapsed: elapsedGlobal, skyDome,
+      /* Regen-Finish + Wetterleuchten: 3D-Regen kippt mit B.speed
+         (0..95 km/h), Donner nur mit Ton (soundOn) und SFX-Pegel. */
+      raining: weatherState.kind === 'Regen',
+      bulliSpeed: B.driving ? B.speed : 0,
+      audioCtx, soundOn: soundOn && !menuOpen, sfxVol: optSfxVol / 100
     });
     updateBusContractsHud(dt);
     for (const p of settledPeople) facePlayerTurn(p);
@@ -10043,7 +10090,10 @@ window.__asylHesepe = {
     focusYaw: B.driving ? B.yaw : viewYaw,
     bulliX: B.x, bulliZ: B.z, driving: B.driving,
     hour: clockHourForPhase((DAY_PHASE + elapsedGlobal / DAY_PERIOD) % 1),
-    dayElev, interior: !!currentInteriorId, elapsed: elapsedGlobal, skyDome
+    dayElev, interior: !!currentInteriorId, elapsed: elapsedGlobal, skyDome,
+    raining: weatherState.kind === 'Regen',
+    bulliSpeed: B.driving ? B.speed : 0,
+    audioCtx, soundOn: soundOn && !menuOpen, sfxVol: optSfxVol / 100
   }),
   toggleMap: (force) => hesepeWorld.toggleMap(force),
   gps: hesepeWorld.gps,
@@ -10052,6 +10102,8 @@ window.__asylHesepe = {
   openBus: () => toggleBusModal(),
   travelBus: (id) => travelBusTo(id),
   busModalOpen: () => busModalOpen,
+  photoMode: () => photoMode,
+  togglePhotoMode: () => togglePhotoMode(),
   contracts: hesepeWorld.contracts,
   startContract: () => startContractByKey(),
   clouds: () => hesepeWorld.clouds.map((c) => ({ x: c.x, y: c.y, z: c.z })),

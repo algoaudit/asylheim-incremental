@@ -1272,4 +1272,49 @@ button:focus-visible, .chip:focus-visible {
   #streetTachoHud { width: 186px; }
   #streetPill { font-size: 11px; }
   #tachoSpeed { font-size: 23px; }
-}
+}
+
+/* HUD-freier Fotomodus (Taste P): blendet das gesamte Spiel-HUD aus,
+   sodass man saubere Screenshots von Bramsche-Hesepe machen kann.
+   Einzig sichtbar bleibt der winzige #photoHint unten links.
+   Die 3D-Szene (#scene) und der Lade-/Fade-Schleier bleiben unberuehrt. */
+body.photo-mode #topbar,
+body.photo-mode #objective,
+body.photo-mode #toastLog,
+body.photo-mode #radioToast,
+body.photo-mode #ledgerCard,
+body.photo-mode #contractCard,
+body.photo-mode #busModal,
+body.photo-mode #microCard,
+body.photo-mode #taxPanel,
+body.photo-mode #taxCard,
+body.photo-mode #eventCard,
+body.photo-mode #skillPanel,
+body.photo-mode #invPanel,
+body.photo-mode #helpPanel,
+body.photo-mode #milestonePanel,
+body.photo-mode #shopToggleBtn,
+body.photo-mode #shop,
+body.photo-mode #mapBox,
+body.photo-mode #hesepeBanner,
+body.photo-mode #worldMapPanel,
+body.photo-mode #drivePanel,
+body.photo-mode #streetTachoHud,
+body.photo-mode #doorPrompt,
+body.photo-mode #floaterLayer,
+body.photo-mode #controls,
+body.photo-mode #gpsHud,
+body.photo-mode #mainMenu,
+body.photo-mode #loading {
+  display: none !important;
+}
+#photoHint {
+  position: fixed; z-index: 70;
+  left: 10px; bottom: calc(10px + env(safe-area-inset-bottom));
+  padding: 4px 8px; border-radius: 99px;
+  background: rgba(0, 0, 0, 0.35);
+  color: rgba(255, 255, 255, 0.75);
+  font-size: 11px; line-height: 1.2; font-weight: 600;
+  pointer-events: none; white-space: nowrap;
+}
+#photoHint[hidden] { display: none; }

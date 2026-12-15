@@ -129,6 +129,94 @@ export function tachoForSpeed(speedMs) {
   };
 }
 
+/* 3D-Regen-Finish + Wetterleuchten (reine Regeln, ohne DOM):
+   EIN ultraleichtes InstancedMesh mit 160 feinen Regenstreifen um den
+   Spieler (nur bei Regen draussen, nie im Innenraum). Die Schraegstellung
+   waechst sanft mit dem Bulli-Tempo (Skala 0..95 km/h wie der Tacho).
+   Wetterleuchten: alle 28-45 s bei Regen ein kurzer, dezenter
+   Himmels-Aufhellungs-Impuls (Glow 0..1, Abklang ~0,4 s) plus weiches
+   WebAudio-Donnergrollen (playHesepeThunder), wenn Ton an ist. */
+export const RAIN_CFG = {
+  count: 160, radius: 22, height: 18,
+  baseSlantRad: 0.06, maxSlantRad: 0.52, maxSpeedKmh: 95,
+  lightningMinSec: 28, lightningMaxSec: 45, lightningDecayPerSec: 2.4,
+  thunderPeak: 0.14, thunderFilterHz: 160, thunderSec: 1.7
+};
+export function rainSlantAt(speedMs) {
+  const kmh = Math.max(0, Math.min(RAIN_CFG.maxSpeedKmh, Math.abs(Number(speedMs) || 0) * 3.6));
+  const t = kmh / RAIN_CFG.maxSpeedKmh;
+  return RAIN_CFG.baseSlantRad + (RAIN_CFG.maxSlantRad - RAIN_CFG.baseSlantRad) * t;
+}
+export function rainVisibleFor(raining, inInterior) {
+  return !!raining && !inInterior;
+}
+export function createLightningState(rng) {
+  const r = typeof rng === 'function' ? rng : Math.random;
+  const span = RAIN_CFG.lightningMaxSec - RAIN_CFG.lightningMinSec;
+  return {
+    nextIn: RAIN_CFG.lightningMinSec + r() * span,
+    glow: 0, strikes: 0, thunders: 0
+  };
+}
+export function lightningStep(state, dt, raining, rng) {
+  if (!state) return { glow: 0, fired: false, nextIn: 0 };
+  const step = Math.max(0, Number(dt) || 0);
+  if (state.glow > 0) {
+    state.glow = Math.max(0, state.glow - step * RAIN_CFG.lightningDecayPerSec);
+  }
+  let fired = false;
+  if (raining) {
+    state.nextIn -= step;
+    if (state.nextIn <= 0) {
+      const r = typeof rng === 'function' ? rng : Math.random;
+      const span = RAIN_CFG.lightningMaxSec - RAIN_CFG.lightningMinSec;
+      state.glow = 1;
+      state.strikes++;
+      state.nextIn = RAIN_CFG.lightningMinSec + r() * span;
+      fired = true;
+    }
+  }
+  return { glow: state.glow, fired, nextIn: state.nextIn };
+}
+/* Weiches Donnergrollen: gefiltertes Rauschen (1,7 s), sanfter Anstieg
+   und langer Abklang. Nur wenn ein laufender AudioContext vorliegt und
+   der Aufrufer Ton-freigibt; Fehler werden vom Aufrufer geschluckt. */
+export function playHesepeThunder(ctx, sfxVol, state) {
+  if (!ctx || ctx.state === 'suspended' || ctx.state === 'interrupted') return false;
+  const peak = RAIN_CFG.thunderPeak * zoneAudioSfxNorm(sfxVol === undefined ? 1 : sfxVol);
+  if (peak <= 0.0005) return false;
+  const dur = RAIN_CFG.thunderSec;
+  const len = Math.max(1, Math.floor(ctx.sampleRate * dur));
+  const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+  const data = buf.getChannelData(0);
+  let lp = 0;
+  let seed = 7331;
+  for (let i = 0; i < len; i++) {
+    seed = (seed * 1103515245 + 12345) & 0x7fffffff;
+    const white = seed / 0x3fffffff - 1;
+    lp += 0.018 * (white - lp);
+    const env = Math.min(1, i / (len * 0.06)) * Math.exp(-2.4 * (i / len));
+    data[i] = (white * 0.35 + lp * 0.85) * env;
+  }
+  const src = ctx.createBufferSource();
+  src.buffer = buf;
+  const filter = ctx.createBiquadFilter();
+  filter.type = 'lowpass';
+  filter.frequency.value = RAIN_CFG.thunderFilterHz;
+  const gain = ctx.createGain();
+  const t = ctx.currentTime;
+  gain.gain.setValueAtTime(0.0001, t);
+  gain.gain.exponentialRampToValueAtTime(Math.max(0.0002, peak), t + 0.09);
+  gain.gain.exponentialRampToValueAtTime(0.001, t + dur);
+  src.connect(filter);
+  filter.connect(gain);
+  gain.connect(ctx.destination);
+  src.start(t);
+  src.stop(t + dur + 0.05);
+  if (state) state.thunders++;
+  return true;
+}
+
 /* Orte und Wegweiser der echten Hesepe-Geografie. */
 export const HESEPE_POIS = [
   { id: 'lab', label: 'LAB Bramsche-Hesepe', x: 0, z: 0 },
@@ -2205,6 +2293,62 @@ export function buildHesepeWorld(opts = {}) {
   }
   updateCloudMeshes(0, 1, undefined);
 
+  /* 3D-Regen-Finish: EIN InstancedMesh mit 160 feinen Streifen in einem
+     22-m-Zylinder um den Fokus. Deterministische Tropfen (LCG-Seed),
+     fallen mit 14-20 m/s und kippen mit dem Bulli-Tempo (rainSlantAt).
+     Nur sichtbar bei Regen draussen (rainVisibleFor) — im Innenraum
+     immer unsichtbar. Dynamischer Effekt, daher nicht im statischen
+     Welt-Budget (stats) gezaehlt; 0 neue Lichter. */
+  const rainDrops = [];
+  {
+    let seed = 90210;
+    const rnd = () => {
+      seed = (seed * 1103515245 + 12345) & 0x7fffffff;
+      return seed / 0x7fffffff;
+    };
+    for (let i = 0; i < RAIN_CFG.count; i++) {
+      rainDrops.push({
+        x: (rnd() - 0.5) * 2 * RAIN_CFG.radius,
+        y: rnd() * RAIN_CFG.height,
+        z: (rnd() - 0.5) * 2 * RAIN_CFG.radius,
+        fall: 14 + rnd() * 6
+      });
+    }
+  }
+  const rainMesh = new THREE.InstancedMesh(
+    new THREE.BoxGeometry(0.02, 0.7, 0.02),
+    new THREE.MeshBasicMaterial({ color: 0xd6e9f7, transparent: true, opacity: 0.5, depthWrite: false }),
+    RAIN_CFG.count
+  );
+  rainMesh.name = 'hesepe-rain';
+  rainMesh.frustumCulled = false;
+  rainMesh.castShadow = false;
+  rainMesh.receiveShadow = false;
+  rainMesh.visible = false;
+  group.add(rainMesh);
+  const lightningState = createLightningState();
+  let currentRainSlant = RAIN_CFG.baseSlantRad;
+  const rainDummy = new THREE.Object3D();
+  rainDummy.rotation.order = 'YXZ';
+  function updateRainMeshes(step, focusX, focusZ, focusYaw, speedMs) {
+    const dt = Math.max(0, Math.min(0.1, Number(step) || 0));
+    currentRainSlant = rainSlantAt(speedMs);
+    const fx = Number(focusX) || 0;
+    const fz = Number(focusZ) || 0;
+    const yaw = Number(focusYaw) || 0;
+    for (let i = 0; i < rainDrops.length; i++) {
+      const d = rainDrops[i];
+      d.y -= d.fall * dt;
+      if (d.y < 0) d.y += RAIN_CFG.height;
+      rainDummy.position.set(fx + d.x, d.y, fz + d.z);
+      rainDummy.rotation.set(currentRainSlant, yaw, 0);
+      rainDummy.updateMatrix();
+      rainMesh.setMatrixAt(i, rainDummy.matrix);
+    }
+    rainMesh.instanceMatrix.needsUpdate = true;
+  }
+  updateRainMeshes(0, 0, 0, 0, 0);
+
   /* Pass: 2 Windraeder auf den Suedwest-Feldern, B68-Schilderbruecke
      noerdlich der Anschlussstelle und warmgoldene Abendfenster an
      Kirche, Bahnhof und Sonderpostenmarkt. Ultrakompakt: Tuerme,
@@ -2674,6 +2818,22 @@ export function buildHesepeWorld(opts = {}) {
     }
     const fx = ctx.focusX === undefined ? 0 : ctx.focusX;
     const fz = ctx.focusZ === undefined ? 0 : ctx.focusZ;
+    /* Regen-Finish + Wetterleuchten: Regen nur draussen (ctx.raining
+       von main.js, ctx.interior haelt alles still). Das Leuchten laeuft
+       ueber die Wolken-Emissiv (+ Himmel in main.js) und ein weiches
+       Donnergrollen, nur wenn ctx.soundOn und ctx.audioCtx vorliegen. */
+    const rainingNow = rainVisibleFor(ctx.raining, ctx.interior);
+    rainMesh.visible = rainingNow;
+    if (rainingNow) {
+      updateRainMeshes(step, fx, fz, ctx.focusYaw, ctx.bulliSpeed);
+    }
+    const lt = lightningStep(lightningState, step, rainingNow);
+    cloudMat.emissive.setHex(0xdfeaff);
+    cloudMat.emissiveIntensity = lt.glow * 0.6;
+    if (lt.fired && ctx.soundOn && ctx.audioCtx) {
+      try { playHesepeThunder(ctx.audioCtx, ctx.sfxVol === undefined ? 1 : ctx.sfxVol, lightningState); }
+      catch { /* Donner ist optional */ }
+    }
     const zone = zoneAt(fx, fz);
     if (bannerT > 0) {
       bannerT -= step;
@@ -2720,6 +2880,16 @@ export function buildHesepeWorld(opts = {}) {
       gps: gpsMarker
         ? { ...gpsMarker, ...gpsInfoFor(gpsMarker, lastCtx.focusX || 0, lastCtx.focusZ || 0) }
         : null,
+      rain: {
+        visible: rainMesh.visible, count: RAIN_CFG.count,
+        slantRad: Math.round(currentRainSlant * 1000) / 1000,
+        slantDeg: Math.round((currentRainSlant * 180 / Math.PI) * 10) / 10
+      },
+      lightning: {
+        glow: Math.round(lightningState.glow * 100) / 100,
+        nextIn: Math.round(lightningState.nextIn * 10) / 10,
+        strikes: lightningState.strikes, thunders: lightningState.thunders
+      },
       contract: contractSnapshot(contractState),
       contractRing: contractRing.visible
         ? { x: contractRing.position.x, z: contractRing.position.z }
@@ -2731,6 +2901,9 @@ export function buildHesepeWorld(opts = {}) {
   let instancedCount = 0;
   let instanceTotal = 0;
   group.traverse((o) => {
+    /* Der dynamische Regen-Effekt (160 Streifen) ist kein statischer
+       Welt-Bestand und bleibt im Budget unberuecksichtigt. */
+    if (o === rainMesh) return;
     if (o.isMesh) meshCount++;
     if (o.isInstancedMesh) { instancedCount++; instanceTotal += o.count; }
   });
@@ -2745,7 +2918,8 @@ export function buildHesepeWorld(opts = {}) {
       fasttravelStops: HESEPE_FASTTRAVEL_STOPS.length, contractDefs: HESEPE_CONTRACTS.length,
       townSigns: HESEPE_TOWN_SIGNS.length, directionSigns: HESEPE_DIRECTION_SIGNS.length,
       lanterns: lanternPts.length, crossingLamps: 4,
-      windTurbines: windState.length, gantry: 1, eveningWindows: windowXforms.length
+      windTurbines: windState.length, gantry: 1, eveningWindows: windowXforms.length,
+      rainStreaks: RAIN_CFG.count
     },
     cars: hwCars, bus: busState, train: trainState, birds,
     clouds: cloudClusters, lanternPts,
@@ -2767,6 +2941,9 @@ export function buildHesepeWorld(opts = {}) {
     windTurbines: windState, windRotors, windLightMat,
     gantry: gantryGroup, gantryBoard,
     eveningWindows: eveningWindowMesh, eveningWindowMat,
-    updateHighwayMeshes, updateBirdMeshes, updateCloudMeshes
+    rainMesh, rainDrops, lightningState,
+    lightningGlow: () => lightningState.glow,
+    rainVisible: () => rainMesh.visible,
+    updateHighwayMeshes, updateBirdMeshes, updateCloudMeshes, updateRainMeshes
   };
 }
