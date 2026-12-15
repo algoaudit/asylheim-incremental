@@ -50,7 +50,7 @@
 
 #define FFX_MAX_BOXES 64
 #define FFX_BOX_COUNT 60
-#define FFX_TREE_COUNT 8
+#define FFX_TREE_COUNT 8 // wt-182: Allee-Baeume 1:1 (Oberkrone 10,50 m)
 #define FFX_HEDGE_COUNT 12
 #define FFX_FENCE_COUNT 24
 
@@ -85,37 +85,37 @@ struct GfxFolBoxDef {
 // 12 Hecken, dann 10 Zaunpfosten und 14 Querbalken.
 static const GfxFolBoxDef kGfxFolBoxes[FFX_BOX_COUNT] = {
     // Baum 1 Nord, Achse x=180, Versatz +8,5 m
-    {177.11f, 4.11f, 0.00f, 0.45f, 0.45f, 3.20f, 19.86f, 92, 62, 38, FFX_TEX_WOOD, FFX_KIND_TRUNK},
-    {177.11f, 4.11f, 3.00f, 3.40f, 3.40f, 1.90f, 19.86f, 46, 96, 42, FFX_TEX_HEDGE, FFX_KIND_CROWN_LOW},
-    {177.11f, 4.11f, 4.80f, 2.30f, 2.30f, 1.70f, 19.86f, 68, 128, 54, FFX_TEX_HEDGE, FFX_KIND_CROWN_TOP},
+    {177.11f, 4.11f, 0.00f, 0.56f, 0.56f, 5.20f, 19.86f, 92, 62, 38, FFX_TEX_WOOD, FFX_KIND_TRUNK},
+    {177.11f, 4.11f, 4.85f, 4.25f, 4.25f, 3.07f, 19.86f, 46, 96, 42, FFX_TEX_HEDGE, FFX_KIND_CROWN_LOW},
+    {177.11f, 4.11f, 7.75f, 2.88f, 2.88f, 2.75f, 19.86f, 68, 128, 54, FFX_TEX_HEDGE, FFX_KIND_CROWN_TOP},
     // Baum 2 Sued, Achse x=230, Versatz -8,5 m (Ringstrasse frei)
-    {232.89f, 6.17f, 0.00f, 0.45f, 0.45f, 3.20f, 19.86f, 92, 62, 38, FFX_TEX_WOOD, FFX_KIND_TRUNK},
-    {232.89f, 6.17f, 3.00f, 3.60f, 3.60f, 1.90f, 19.86f, 46, 96, 42, FFX_TEX_HEDGE, FFX_KIND_CROWN_LOW},
-    {232.89f, 6.17f, 4.80f, 2.44f, 2.44f, 1.70f, 19.86f, 68, 128, 54, FFX_TEX_HEDGE, FFX_KIND_CROWN_TOP},
+    {232.89f, 6.17f, 0.00f, 0.56f, 0.56f, 5.20f, 19.86f, 92, 62, 38, FFX_TEX_WOOD, FFX_KIND_TRUNK},
+    {232.89f, 6.17f, 4.85f, 4.50f, 4.50f, 3.07f, 19.86f, 46, 96, 42, FFX_TEX_HEDGE, FFX_KIND_CROWN_LOW},
+    {232.89f, 6.17f, 7.75f, 3.05f, 3.05f, 2.75f, 19.86f, 68, 128, 54, FFX_TEX_HEDGE, FFX_KIND_CROWN_TOP},
     // Baum 3 Nord, Achse x=380
-    {377.31f, 73.06f, 0.00f, 0.45f, 0.45f, 3.20f, 18.43f, 92, 62, 38, FFX_TEX_WOOD, FFX_KIND_TRUNK},
-    {377.31f, 73.06f, 3.00f, 3.81f, 3.81f, 1.90f, 18.43f, 46, 96, 42, FFX_TEX_HEDGE, FFX_KIND_CROWN_LOW},
-    {377.31f, 73.06f, 4.80f, 2.58f, 2.58f, 1.70f, 18.43f, 68, 128, 54, FFX_TEX_HEDGE, FFX_KIND_CROWN_TOP},
+    {377.31f, 73.06f, 0.00f, 0.56f, 0.56f, 5.20f, 18.43f, 92, 62, 38, FFX_TEX_WOOD, FFX_KIND_TRUNK},
+    {377.31f, 73.06f, 4.85f, 4.76f, 4.76f, 3.07f, 18.43f, 46, 96, 42, FFX_TEX_HEDGE, FFX_KIND_CROWN_LOW},
+    {377.31f, 73.06f, 7.75f, 3.23f, 3.23f, 2.75f, 18.43f, 68, 128, 54, FFX_TEX_HEDGE, FFX_KIND_CROWN_TOP},
     // Baum 4 Sued, Achse x=380
-    {382.69f, 56.94f, 0.00f, 0.45f, 0.45f, 3.20f, 18.43f, 92, 62, 38, FFX_TEX_WOOD, FFX_KIND_TRUNK},
-    {382.69f, 56.94f, 3.00f, 3.20f, 3.20f, 1.90f, 18.43f, 46, 96, 42, FFX_TEX_HEDGE, FFX_KIND_CROWN_LOW},
-    {382.69f, 56.94f, 4.80f, 2.16f, 2.16f, 1.70f, 18.43f, 68, 128, 54, FFX_TEX_HEDGE, FFX_KIND_CROWN_TOP},
+    {382.69f, 56.94f, 0.00f, 0.56f, 0.56f, 5.20f, 18.43f, 92, 62, 38, FFX_TEX_WOOD, FFX_KIND_TRUNK},
+    {382.69f, 56.94f, 4.85f, 4.00f, 4.00f, 3.07f, 18.43f, 46, 96, 42, FFX_TEX_HEDGE, FFX_KIND_CROWN_LOW},
+    {382.69f, 56.94f, 7.75f, 2.70f, 2.70f, 2.75f, 18.43f, 68, 128, 54, FFX_TEX_HEDGE, FFX_KIND_CROWN_TOP},
     // Baum 5 Nord, Achse x=580
-    {577.52f, 135.91f, 0.00f, 0.45f, 0.45f, 3.20f, 16.99f, 92, 62, 38, FFX_TEX_WOOD, FFX_KIND_TRUNK},
-    {577.52f, 135.91f, 3.00f, 3.40f, 3.40f, 1.90f, 16.99f, 46, 96, 42, FFX_TEX_HEDGE, FFX_KIND_CROWN_LOW},
-    {577.52f, 135.91f, 4.80f, 2.30f, 2.30f, 1.70f, 16.99f, 68, 128, 54, FFX_TEX_HEDGE, FFX_KIND_CROWN_TOP},
+    {577.52f, 135.91f, 0.00f, 0.56f, 0.56f, 5.20f, 16.99f, 92, 62, 38, FFX_TEX_WOOD, FFX_KIND_TRUNK},
+    {577.52f, 135.91f, 4.85f, 4.25f, 4.25f, 3.07f, 16.99f, 46, 96, 42, FFX_TEX_HEDGE, FFX_KIND_CROWN_LOW},
+    {577.52f, 135.91f, 7.75f, 2.88f, 2.88f, 2.75f, 16.99f, 68, 128, 54, FFX_TEX_HEDGE, FFX_KIND_CROWN_TOP},
     // Baum 6 Sued, Achse x=580
-    {582.48f, 119.65f, 0.00f, 0.45f, 0.45f, 3.20f, 16.99f, 92, 62, 38, FFX_TEX_WOOD, FFX_KIND_TRUNK},
-    {582.48f, 119.65f, 3.00f, 3.60f, 3.60f, 1.90f, 16.99f, 46, 96, 42, FFX_TEX_HEDGE, FFX_KIND_CROWN_LOW},
-    {582.48f, 119.65f, 4.80f, 2.44f, 2.44f, 1.70f, 16.99f, 68, 128, 54, FFX_TEX_HEDGE, FFX_KIND_CROWN_TOP},
+    {582.48f, 119.65f, 0.00f, 0.56f, 0.56f, 5.20f, 16.99f, 92, 62, 38, FFX_TEX_WOOD, FFX_KIND_TRUNK},
+    {582.48f, 119.65f, 4.85f, 4.50f, 4.50f, 3.07f, 16.99f, 46, 96, 42, FFX_TEX_HEDGE, FFX_KIND_CROWN_LOW},
+    {582.48f, 119.65f, 7.75f, 3.05f, 3.05f, 2.75f, 16.99f, 68, 128, 54, FFX_TEX_HEDGE, FFX_KIND_CROWN_TOP},
     // Baum 7 Nord, Achse x=780
-    {779.67f, 174.27f, 0.00f, 0.45f, 0.45f, 3.20f, 2.24f, 92, 62, 38, FFX_TEX_WOOD, FFX_KIND_TRUNK},
-    {779.67f, 174.27f, 3.00f, 3.81f, 3.81f, 1.90f, 2.24f, 46, 96, 42, FFX_TEX_HEDGE, FFX_KIND_CROWN_LOW},
-    {779.67f, 174.27f, 4.80f, 2.58f, 2.58f, 1.70f, 2.24f, 68, 128, 54, FFX_TEX_HEDGE, FFX_KIND_CROWN_TOP},
+    {779.67f, 174.27f, 0.00f, 0.56f, 0.56f, 5.20f, 2.24f, 92, 62, 38, FFX_TEX_WOOD, FFX_KIND_TRUNK},
+    {779.67f, 174.27f, 4.85f, 4.76f, 4.76f, 3.07f, 2.24f, 46, 96, 42, FFX_TEX_HEDGE, FFX_KIND_CROWN_LOW},
+    {779.67f, 174.27f, 7.75f, 3.23f, 3.23f, 2.75f, 2.24f, 68, 128, 54, FFX_TEX_HEDGE, FFX_KIND_CROWN_TOP},
     // Baum 8 Sued, Achse x=780
-    {780.33f, 157.29f, 0.00f, 0.45f, 0.45f, 3.20f, 2.24f, 92, 62, 38, FFX_TEX_WOOD, FFX_KIND_TRUNK},
-    {780.33f, 157.29f, 3.00f, 3.20f, 3.20f, 1.90f, 2.24f, 46, 96, 42, FFX_TEX_HEDGE, FFX_KIND_CROWN_LOW},
-    {780.33f, 157.29f, 4.80f, 2.16f, 2.16f, 1.70f, 2.24f, 68, 128, 54, FFX_TEX_HEDGE, FFX_KIND_CROWN_TOP},
+    {780.33f, 157.29f, 0.00f, 0.56f, 0.56f, 5.20f, 2.24f, 92, 62, 38, FFX_TEX_WOOD, FFX_KIND_TRUNK},
+    {780.33f, 157.29f, 4.85f, 4.00f, 4.00f, 3.07f, 2.24f, 46, 96, 42, FFX_TEX_HEDGE, FFX_KIND_CROWN_LOW},
+    {780.33f, 157.29f, 7.75f, 2.70f, 2.70f, 2.75f, 2.24f, 68, 128, 54, FFX_TEX_HEDGE, FFX_KIND_CROWN_TOP},
     // 12 Wallhecken Nordseite, Versatz +10 m, Achsen x=150..830
     {146.60f, -5.32f, 0.00f, 12.00f, 0.90f, 1.05f, 19.86f, 42, 88, 38, FFX_TEX_HEDGE, FFX_KIND_HEDGE},
     {296.84f, 47.82f, 0.00f, 12.00f, 0.90f, 1.05f, 18.43f, 42, 88, 38, FFX_TEX_HEDGE, FFX_KIND_HEDGE},

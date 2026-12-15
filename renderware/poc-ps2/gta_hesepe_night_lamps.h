@@ -47,7 +47,7 @@
 #include <stddef.h>
 
 #define NL_LAMP_COUNT 28
-#define NL_HEAD_Z 5.6f
+#define NL_HEAD_Z 6.74f // Leuchtkopf-Mitte, Oberkante 6,96 m (1:1-Skala-Laternen)
 #define NL_HEAD_HX 0.38f
 #define NL_HEAD_HY 0.38f
 #define NL_HEAD_HZ 0.22f

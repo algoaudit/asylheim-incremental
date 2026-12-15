@@ -2369,7 +2369,8 @@ const hsCanvasEl = $("hesepeCanvas");
 const HS_S = { daten: null, budget: null, sel: null, drag: null,
   view: { cx: 0, cy: -32, scale: 3 }, kamera: { x: 0, y: -32 },
   stunde: 10, wetter: "klar", poiAus: new Set(), poiHover: null,
-  release: null, hover9: null, hover10: null, hover11: null, hover12: null };
+  release: null, hover9: null, hover10: null, hover11: null, hover12: null,
+  hover13: null };
 function hsW() { return hsCanvasEl ? hsCanvasEl.width : 1200; }
 function hsH() { return hsCanvasEl ? hsCanvasEl.height : 640; }
 function hsPx(x) { return (x - HS_S.view.cx) * HS_S.view.scale + hsW() / 2; }
@@ -2693,6 +2694,47 @@ const HS12_ARTS = ["scheune", "silo", "strohballen", "anleger", "signal",
   "litfasssaeule"];
 function hs12Hover(el) { return HS_S.hover12 === el; }
 function hs12ArtOk(art) { return HS12_ARTS.indexOf(art) >= 0; }
+// ---------------- Studio v13: Umland & Gewerbe ----------------
+// Die Tabelle steht kanonisch in fortschritt.js (window.HS13_UMLAND).
+// Fallback-Kopie (gleiche Werte): historische Windmühle und Sägewerk,
+// Kleingärten-Kolonie mit Obstwiese, Gewerbe-Hub an der B68 sowie
+// B68-Lärmschutzwände und Kirchhof-Kapelle.
+const HS13_FALLBACK_UMLAND = [
+  {id: "windmuehle", name: "Historische Windmühle", typ: "windmuehle",
+   x: -160, y: 300, boxen: 18,
+   beschreibung: "Historische Windmühle im Nordwesten mit drehbaren Flügeln und Wetterfahne"},
+  {id: "saegewerk", name: "Sägewerk am Mühlenbach", typ: "saegewerk",
+   x: -118, y: 252, boxen: 14,
+   beschreibung: "Sägewerk mit Rundholz-Lager und Wasser-Rinne unterhalb der Windmühle"},
+  {id: "kleingarten-1", name: "Kleingarten Nordreihe", typ: "kleingarten",
+   x: 240, y: 180, boxen: 4,
+   beschreibung: "Kleingarten-Parzelle der Nordreihe mit Laube, Beeten und Zaun"},
+  {id: "kleingarten-2", name: "Kleingarten Südreihe", typ: "kleingarten",
+   x: 302, y: 148, boxen: 4,
+   beschreibung: "Kleingarten-Parzelle der Südreihe mit Laube, Beeten und Zaun"},
+  {id: "obstwiese", name: "Obstwiese", typ: "obstwiese",
+   x: 362, y: 212, boxen: 3,
+   beschreibung: "Obstwiese mit alten Apfel- und Birnbäumen am Kolonie-Rand"},
+  {id: "gewerbe-hub", name: "Gewerbe-Hub B68", typ: "gewerbehub",
+   x: 620, y: -420, boxen: 20,
+   beschreibung: "Gewerbe-Hub mit Lagerhalle, Büro-Anbau und Laderampe am B68-Anschluss"},
+  {id: "laermschutz-1", name: "B68-Lärmschutzwand West", typ: "laermschutz",
+   x: 705, y: -388, boxen: 6,
+   beschreibung: "Lärmschutzwand-Abschnitt an der B68 westlich vom Anschluss"},
+  {id: "laermschutz-2", name: "B68-Lärmschutzwand Ost", typ: "laermschutz",
+   x: 852, y: -452, boxen: 6,
+   beschreibung: "Lärmschutzwand-Abschnitt an der B68 östlich vom Anschluss"},
+  {id: "kapelle", name: "Kirchhof-Kapelle", typ: "kapelle",
+   x: 982, y: -258, boxen: 10,
+   beschreibung: "Friedhofskapelle mit Satteldach und kleinem Glockenturm am Kirchhof"}
+];
+const HS13_UMLAND_LISTE = (window.HS13_UMLAND
+  && window.HS13_UMLAND.length === 9)
+  ? window.HS13_UMLAND : HS13_FALLBACK_UMLAND;
+const HS13_ARTS = ["windmuehle", "saegewerk", "kleingarten", "obstwiese",
+  "gewerbehub", "laermschutz", "kapelle"];
+function hs13Hover(el) { return HS_S.hover13 === el; }
+function hs13ArtOk(art) { return HS13_ARTS.indexOf(art) >= 0; }
 function hs11BahnPos(daten) {
   const liste = daten && Array.isArray(daten.namedPois) ? daten.namedPois : [];
   const found = liste.find((p) => p && p.kindName === "BAHNUEBERGANG");
@@ -3347,6 +3389,148 @@ function hs12TooltipHtml(el) {
     + zahl(Math.round((+el.y || 0) * 10) / 10) + " m)<br>"
     + "Abstand vom LAB (0, 0): " + zahl(Math.round(hsPoiDist(el) * 10) / 10) + " m";
 }
+function hs13Ring(ctx, el, cx, cy, radius) {
+  const sel = HS_S.sel && HS_S.sel.el === el && hs13ArtOk(HS_S.sel.art);
+  const hover = hs13Hover(el);
+  if (sel || hover) {
+    ctx.strokeStyle = sel ? "#ffd76b" : "#ffffff"; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(cx, cy, radius, 0, Math.PI * 2); ctx.stroke();
+  }
+  return sel || hover;
+}
+function hs13Beschriftung(ctx, el, cx, cy, farbe, scale) {
+  if (scale > 0.35 || hs13Hover(el)
+    || (HS_S.sel && HS_S.sel.el === el)) {
+    hs11LabelZeichne(ctx, el.name || el.id || "", cx, cy, farbe);
+  }
+}
+function hs13Spinne(ctx, cx, cy) {
+  ctx.strokeStyle = "#e8e2d2"; ctx.lineWidth = 2; ctx.lineCap = "round";
+  for (const winkel of [0.5, 2.1, 3.7, 5.3]) {
+    ctx.beginPath();
+    ctx.moveTo(cx, cy - 14);
+    ctx.lineTo(cx + Math.cos(winkel) * 15, cy - 14 + Math.sin(winkel) * 15);
+    ctx.stroke();
+  }
+}
+function hs13UmlandZeichne(ctx, scale) {
+  for (const el of HS13_UMLAND_LISTE) {
+    const cx = hsPx(el.x), cy = hsPy(el.y);
+    const aktiv = hs13Ring(ctx, el, cx, cy,
+      el.typ === "windmuehle" || el.typ === "gewerbehub" ? 26 : 18);
+    ctx.strokeStyle = "#191510"; ctx.lineWidth = 1.6;
+    if (el.typ === "windmuehle") {
+      // Historische Windmuehle: Turm mit Kappe und vier Fluegeln.
+      ctx.fillStyle = aktiv ? "#d8c49a" : "#bfae8c";
+      ctx.beginPath();
+      ctx.moveTo(cx - 9, cy + 14); ctx.lineTo(cx - 5, cy - 12);
+      ctx.lineTo(cx + 5, cy - 12); ctx.lineTo(cx + 9, cy + 14);
+      ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = "#7a4a35";
+      ctx.beginPath();
+      ctx.moveTo(cx - 7, cy - 12); ctx.lineTo(cx, cy - 19); ctx.lineTo(cx + 7, cy - 12);
+      ctx.closePath(); ctx.fill(); ctx.stroke();
+      hs13Spinne(ctx, cx, cy);
+      ctx.fillStyle = "#5e4326";
+      ctx.beginPath(); ctx.rect(cx - 3, cy + 5, 6, 9); ctx.fill(); ctx.stroke();
+      hs13Beschriftung(ctx, el, cx, cy - 24, "#ffe0b3", scale);
+    } else if (el.typ === "saegewerk") {
+      // Saegewerk: Halle mit Rundholz-Lager davor.
+      ctx.fillStyle = aktiv ? "#a67c52" : "#8a6a42";
+      ctx.beginPath(); ctx.rect(cx - 16, cy - 4, 32, 15); ctx.fill(); ctx.stroke();
+      ctx.strokeStyle = "#4a3520"; ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.moveTo(cx - 18, cy - 4); ctx.lineTo(cx, cy - 13); ctx.lineTo(cx + 18, cy - 4);
+      ctx.stroke();
+      ctx.strokeStyle = "#191510"; ctx.lineWidth = 1.3;
+      for (const o of [[-11, 15], [-3, 15], [5, 15], [12, 15]]) {
+        ctx.fillStyle = "#c9a876";
+        ctx.beginPath(); ctx.arc(cx + o[0], cy + o[1], 3.4, 0, Math.PI * 2);
+        ctx.fill(); ctx.stroke();
+      }
+      hs13Beschriftung(ctx, el, cx, cy - 18, "#ffe0b3", scale);
+    } else if (el.typ === "kleingarten") {
+      // Kleingarten-Parzelle: Beete, Laube und Zaunreihe.
+      ctx.fillStyle = aktiv ? "rgba(90,175,100,0.7)" : "rgba(70,150,80,0.55)";
+      ctx.beginPath(); ctx.rect(cx - 15, cy - 9, 30, 19); ctx.fill(); ctx.stroke();
+      ctx.strokeStyle = "rgba(240,240,230,0.85)"; ctx.lineWidth = 1.2;
+      for (const o of [-9, -3, 3, 9]) {
+        ctx.beginPath(); ctx.moveTo(cx + o, cy - 7); ctx.lineTo(cx + o, cy + 7); ctx.stroke();
+      }
+      ctx.fillStyle = "#d64541"; ctx.strokeStyle = "#191510"; ctx.lineWidth = 1.2;
+      ctx.beginPath(); ctx.rect(cx - 5, cy - 4, 10, 7); ctx.fill(); ctx.stroke();
+      ctx.strokeStyle = "#8a6a42"; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(cx - 16, cy + 12); ctx.lineTo(cx + 16, cy + 12); ctx.stroke();
+      hs13Beschriftung(ctx, el, cx, cy - 15, "#b8ffc8", scale);
+    } else if (el.typ === "obstwiese") {
+      // Obstwiese: alte Obstbaeume mit roten Punkten.
+      ctx.fillStyle = aktiv ? "#7fbf6a" : "#639a52";
+      ctx.beginPath(); ctx.arc(cx, cy, 15, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      for (const o of [[-7, -4], [6, -6], [0, 5], [9, 4]]) {
+        ctx.fillStyle = "#4a7a3a";
+        ctx.beginPath(); ctx.arc(cx + o[0], cy + o[1], 5, 0, Math.PI * 2);
+        ctx.fill(); ctx.stroke();
+        ctx.fillStyle = "#d64541";
+        ctx.beginPath(); ctx.arc(cx + o[0] + 2, cy + o[1] - 2, 1.6, 0, Math.PI * 2); ctx.fill();
+      }
+      hs13Beschriftung(ctx, el, cx, cy - 20, "#d8ffb8", scale);
+    } else if (el.typ === "gewerbehub") {
+      // Gewerbe-Hub: Lagerhalle mit Buerro-Anbau und Laderampe.
+      ctx.fillStyle = aktiv ? "#9aa7b4" : "#7d8a96";
+      ctx.beginPath(); ctx.rect(cx - 24, cy - 8, 38, 20); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = "#b8c4ce";
+      ctx.beginPath(); ctx.rect(cx + 15, cy - 3, 16, 15); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = "#3f7fbf";
+      ctx.beginPath(); ctx.rect(cx + 19, cy + 1, 8, 6); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = "#5e4326";
+      ctx.beginPath(); ctx.rect(cx - 26, cy + 12, 30, 5); ctx.fill(); ctx.stroke();
+      ctx.strokeStyle = "#4a3520"; ctx.lineWidth = 1.6;
+      ctx.beginPath(); ctx.rect(cx - 16, cy - 2, 11, 14); ctx.stroke();
+      hs13Beschriftung(ctx, el, cx, cy - 16, "#d7e6ff", scale);
+    } else if (el.typ === "laermschutz") {
+      // B68-Laermschutzwand: lange Betonwand mit Pfosten-Kappe.
+      ctx.strokeStyle = "#8a8578"; ctx.lineWidth = 7; ctx.lineCap = "round";
+      ctx.beginPath(); ctx.moveTo(cx - 24, cy); ctx.lineTo(cx + 24, cy); ctx.stroke();
+      ctx.strokeStyle = "#5d594f"; ctx.lineWidth = 2.4;
+      ctx.beginPath(); ctx.moveTo(cx - 24, cy - 4); ctx.lineTo(cx + 24, cy - 4); ctx.stroke();
+      ctx.fillStyle = "#3a3f45";
+      for (const o of [-20, -10, 0, 10, 20]) {
+        ctx.beginPath(); ctx.rect(cx + o - 1.2, cy - 6, 2.4, 12); ctx.fill();
+      }
+      hs13Beschriftung(ctx, el, cx, cy - 13, "#e8e2d2", scale);
+    } else if (el.typ === "kapelle") {
+      // Kirchhof-Kapelle: Schiff mit Satteldach und Glockenturm.
+      ctx.fillStyle = aktiv ? "#e6dcc4" : "#cfc3a6";
+      ctx.beginPath(); ctx.rect(cx - 12, cy - 2, 24, 13); ctx.fill(); ctx.stroke();
+      ctx.strokeStyle = "#4a3a28"; ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.moveTo(cx - 14, cy - 2); ctx.lineTo(cx, cy - 11); ctx.lineTo(cx + 14, cy - 2);
+      ctx.stroke();
+      ctx.fillStyle = "#8a6a42";
+      ctx.beginPath(); ctx.rect(cx - 16, cy - 16, 8, 27); ctx.fill(); ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(cx - 17, cy - 16); ctx.lineTo(cx - 12, cy - 22); ctx.lineTo(cx - 7, cy - 16);
+      ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = "#ffd76b";
+      ctx.beginPath(); ctx.arc(cx - 12, cy - 9, 2.2, 0, Math.PI * 2); ctx.fill();
+      hs13Beschriftung(ctx, el, cx, cy - 27, "#ffe9b8", scale);
+    }
+  }
+}
+function hs13TooltipHtml(el) {
+  const artName = {windmuehle: "Historische Windmühle",
+    saegewerk: "Sägewerk", kleingarten: "Kleingarten",
+    obstwiese: "Obstwiese", gewerbehub: "Gewerbe-Hub",
+    laermschutz: "B68-Lärmschutzwand", kapelle: "Kirchhof-Kapelle"}
+    [el.typ] || "Studio-v13-Ort";
+  return "<b>" + esc(el.name || el.id || artName) + "</b> · " + esc(artName)
+    + " (Studio v13)<br>"
+    + esc(el.beschreibung || "") + "<br>"
+    + "Box-Budget: " + zahl(el.boxen || 0) + " Boxen<br>"
+    + "X (" + zahl(Math.round((+el.x || 0) * 10) / 10) + " m, Y "
+    + zahl(Math.round((+el.y || 0) * 10) / 10) + " m)<br>"
+    + "Abstand vom LAB (0, 0): " + zahl(Math.round(hsPoiDist(el) * 10) / 10) + " m";
+}
 function hsSegmentZeichne(ctx, s, farbe, breite, strich) {
   ctx.strokeStyle = farbe; ctx.lineWidth = Math.max(1, breite || 1);
   ctx.lineCap = "round"; ctx.lineJoin = "round";
@@ -3478,6 +3662,7 @@ function hsTooltipVerstecke() {
   HS_S.hover10 = null;
   HS_S.hover11 = null;
   HS_S.hover12 = null;
+  HS_S.hover13 = null;
 }
 function hsBytesText(bytes) {
   const b = +bytes;
@@ -3875,6 +4060,8 @@ function hsZeichne() {
   // Studio v12 ueber der v11-Ebene: Dorfleben/Hoefe, Sport/Feuerwehr/Park.
   if (hsEbene("chkEbeneDorfleben")) hs12DorflebenZeichne(ctx, v.scale);
   if (hsEbene("chkEbeneSportpark")) hs12SportparkZeichne(ctx, v.scale);
+  // Studio v13 ueber der v12-Ebene: Umland & Gewerbe.
+  if (hsEbene("chkEbeneUmland")) hs13UmlandZeichne(ctx, v.scale);
   const camX = hsPx(HS_S.kamera.x), camY = hsPy(HS_S.kamera.y);
   const richtRad = regl.winkel * Math.PI / 180;
   ctx.strokeStyle = "#ffd76b"; ctx.lineWidth = 2;
@@ -3900,6 +4087,8 @@ function hsBudgetZeige() {
       ? HS12_DORFLEBEN_LISTE.reduce((s, e) => s + (+e.boxen || 0), 0) : 0)
     + (hsEbene("chkEbeneSportpark")
       ? HS12_SPORTPARK_LISTE.reduce((s, e) => s + (+e.boxen || 0), 0) : 0);
+  const v13Boxen = hsEbene("chkEbeneUmland")
+      ? HS13_UMLAND_LISTE.reduce((s, e) => s + (+e.boxen || 0), 0) : 0;
   const zeile = (klasse, label, farbe) =>
     '<div class="hesepe-budget-zeile"><span><span class="hs-punkt" style="background:'
     + farbe + '"></span>' + label + '</span><b>' + zahl(b[klasse].geb)
@@ -3916,6 +4105,8 @@ function hsBudgetZeige() {
     + zahl(b.fps) + " FPS</b></div>"
     + '<div class="hesepe-budget-zeile"><span>Studio-v12-Layer (Boxen aktiv)</span><b>'
     + zahl(v12Boxen) + " Boxen</b></div>"
+    + '<div class="hesepe-budget-zeile"><span>Studio-v13-Layer Umland &amp; Gewerbe (Boxen aktiv)</span><b>'
+    + zahl(v13Boxen) + " Boxen</b></div>"
     + '<p style="margin:8px 0 0"><span class="' + stufeKlasse + '">'
     + stufeText + "</span></p>";
 }
@@ -3946,14 +4137,19 @@ function hsInspektorFuellen() {
       + "Stichkanal-/Traktor-Route, Nachtlaterne (28), Bus-Häuschen (6), "
       + "Leitplanke/Pfosten, Kurven-Tafel, Bahnübergang, Kirchturm-Uhr, "
       + "Scheune/Silo, Strohballen, Anleger/Signal, Biergarten, "
-      + "Bolzplatz, Feuerwehr, Spielplatz, Pavillon oder Litfaßsäule in der Karte "
+      + "Bolzplatz, Feuerwehr, Spielplatz, Pavillon, Litfaßsäule, "
+      + "Windmühle, Sägewerk, Kleingarten, Obstwiese, Gewerbe-Hub, "
+      + "Lärmschutzwand oder Kapelle in der Karte "
       + "anklicken – Name, Zone, Koordinate, Größe, Fahrpreis oder "
       + "Routen-Details stehen dann hier.</p>";
     return;
   }
   const el = sel.el;
   const artText = { gebaeude: "Gebäude", strasse: "Straße", zone: "Zone",
-    haltestelle: "Haltestelle", namedPoi: "Pass-3-Ort", busStop: "Bus-Haltestelle (6)", bulliJob: "Bulli-Auftrag (6)", entdeckung: "Entdeckungsort (8)", ruralRoute: "Stichkanal & Traktor", nachtlampe: "Nachtlaterne (28)", bushaeuschen: "Bus-Häuschen (6)", leitplanke: "Leitplanke & Pfosten", kurventafel: "Kurven-Tafel (6)", bahnuebergang: "Bahnübergang & Uhr", kirchturmuhr: "Kirchturm-Uhr", scheune: "Klinker-Scheune", silo: "Getreidesilo", strohballen: "Strohballen-Feld", anleger: "Stichkanal-Anleger", signal: "Bahnhof-Signal", biergarten: "Dorf-Biergarten", bolzplatz: "Bolzplatz & Flutlicht", feuerwehr: "Feuerwehr Hesepe", spielplatz: "Spielplatz", pavillon: "Park-Pavillon", litfasssaeule: "Litfaßsäule" }[sel.art] || sel.art;
+    haltestelle: "Haltestelle", namedPoi: "Pass-3-Ort", busStop: "Bus-Haltestelle (6)", bulliJob: "Bulli-Auftrag (6)", entdeckung: "Entdeckungsort (8)", ruralRoute: "Stichkanal & Traktor", nachtlampe: "Nachtlaterne (28)", bushaeuschen: "Bus-Häuschen (6)", leitplanke: "Leitplanke & Pfosten", kurventafel: "Kurven-Tafel (6)", bahnuebergang: "Bahnübergang & Uhr", kirchturmuhr: "Kirchturm-Uhr", scheune: "Klinker-Scheune", silo: "Getreidesilo", strohballen: "Strohballen-Feld", anleger: "Stichkanal-Anleger", signal: "Bahnhof-Signal", biergarten: "Dorf-Biergarten", bolzplatz: "Bolzplatz & Flutlicht", feuerwehr: "Feuerwehr Hesepe", spielplatz: "Spielplatz", pavillon: "Park-Pavillon", litfasssaeule: "Litfaßsäule", windmuehle: "Historische Windmühle",
+    saegewerk: "Sägewerk", kleingarten: "Kleingarten",
+    obstwiese: "Obstwiese", gewerbehub: "Gewerbe-Hub",
+    laermschutz: "B68-Lärmschutzwand", kapelle: "Kirchhof-Kapelle" }[sel.art] || sel.art;
   if (titel) titel.textContent = artText + ": " + (el.name || el.id || "–");
   const zeilen = [];
   const add = (label, wert) => zeilen.push('<div class="hs-zeile">'
@@ -4057,6 +4253,13 @@ function hsInspektorFuellen() {
   }
   if (hs12ArtOk(sel.art)) {
     add("Art", (el.typ || sel.art) + " (Studio v12)");
+    if (el.beschreibung) add("Beschreibung", el.beschreibung);
+    add("Box-Budget", zahl(el.boxen || 0) + " Boxen (aktiver Layer)");
+    add("Abstand vom LAB (0, 0)",
+      zahl(Math.round(hsPoiDist(el) * 10) / 10) + " m");
+  }
+  if (hs13ArtOk(sel.art)) {
+    add("Art", (el.typ || sel.art) + " (Studio v13)");
     if (el.beschreibung) add("Beschreibung", el.beschreibung);
     add("Box-Budget", zahl(el.boxen || 0) + " Boxen (aktiver Layer)");
     add("Abstand vom LAB (0, 0)",
@@ -4245,6 +4448,17 @@ function hsTrefferAn(w, bild) {
       }
     }
   }
+  // Studio v13: Umland & Gewerbe (Windmuehle, Saegewerk, Kleingaerten,
+  // Obstwiese, Gewerbe-Hub, B68-Laermschutzwaende, Kirchhof-Kapelle).
+  if (bild && hsEbene("chkEbeneUmland")) {
+    for (const el of HS13_UMLAND_LISTE) {
+      const r = el.typ === "windmuehle" || el.typ === "gewerbehub" ? 20
+        : (el.typ === "laermschutz" ? 16 : 14);
+      if (Math.hypot(bild.x - hsPx(el.x), bild.y - hsPy(el.y)) <= r) {
+        return { art: el.typ, el: el };
+      }
+    }
+  }
   if (bild && Array.isArray(d.namedPois)) {
     for (const p of d.namedPois) {
       if (!hsPoiSichtbar(p)) continue;
@@ -4394,7 +4608,11 @@ if (hsCanvasEl) {
         if (!hs12Hover(t.el)) hsZeichne();
         hsTooltipInfo(p, hs12TooltipHtml(t.el), t.el);
         HS_S.hover12 = t.el;
-      } else if (HS_S.poiHover || HS_S.hover9 || HS_S.hover10 || HS_S.hover11 || HS_S.hover12) {
+      } else if (t && hs13ArtOk(t.art)) {
+        if (!hs13Hover(t.el)) hsZeichne();
+        hsTooltipInfo(p, hs13TooltipHtml(t.el), t.el);
+        HS_S.hover13 = t.el;
+      } else if (HS_S.poiHover || HS_S.hover9 || HS_S.hover10 || HS_S.hover11 || HS_S.hover12 || HS_S.hover13) {
         hsTooltipVerstecke(); hsZeichne();
       }
       return;
@@ -4423,7 +4641,7 @@ if (hsCanvasEl) {
   });
   hsCanvasEl.addEventListener("pointercancel", () => { HS_S.drag = null; });
   hsCanvasEl.addEventListener("pointerleave", () => {
-    if (HS_S.poiHover || HS_S.hover9 || HS_S.hover10 || HS_S.hover11 || HS_S.hover12) { hsTooltipVerstecke(); hsZeichne(); }
+    if (HS_S.poiHover || HS_S.hover9 || HS_S.hover10 || HS_S.hover11 || HS_S.hover12 || HS_S.hover13) { hsTooltipVerstecke(); hsZeichne(); }
   });
   hsCanvasEl.addEventListener("wheel", (ev) => {
     ev.preventDefault();
@@ -4453,7 +4671,7 @@ if (btnHzReload) btnHzReload.addEventListener("click", () => { stLadeHesepe(); }
   "chkEbeneEntdeckung", "chkEbeneRural", "chkEbeneLampen",
   "chkEbeneBushaeuschen", "chkEbeneLeitplanken",
   "chkEbeneBahnuebergang", "chkEbeneDorfleben",
-  "chkEbeneSportpark"].forEach((id) => {
+  "chkEbeneSportpark", "chkEbeneUmland"].forEach((id) => {
   const el = $(id); if (!el) return;
   el.addEventListener("change", () => hsZeichne());
 });

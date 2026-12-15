@@ -59,7 +59,7 @@
 #define GP_FIREFLY_R 255
 #define GP_FIREFLY_G 226
 #define GP_FIREFLY_B 120
-#define GP_FIREFLY_HALF 0.07f
+#define GP_FIREFLY_HALF 0.025f
 #define GP_FIREFLY_GLOW_MIN 0.25f
 #define GP_FIREFLY_Z_MID 2.0f
 #define GP_FIREFLY_Z_AMP 0.8f

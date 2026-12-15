@@ -51,6 +51,10 @@ figure.hauptbild:fullscreen #emu, figure.hauptbild:fullscreen #liveVideo { max-h
 .badge.fehlt { background: #8c3535; color: #fdeeee; }
 .badge.modus { background: #2b3a44; color: #d8e8f2; }
 .badge.aktuell { background: #d9a441; color: #191510; }
+/* Studio v13: Proportions-Ampel gruen/gelb/rot */
+.badge.prop-pass { background: #2e7d32; color: #eefaf0; }
+.badge.prop-warn { background: #9a7b14; color: #fff8e1; }
+.badge.prop-fail { background: #8c3535; color: #fdeeee; }
 /* Live-Alter-Pill sitzt auf dem Bild und sagt ehrlich, wie alt es ist. */
 .pill { position: absolute; left: 12px; top: 12px; font-size: 13px; font-weight: 600;
   padding: 5px 12px; border-radius: 999px; background: rgba(16,19,17,.86); color: #cfd8c2;

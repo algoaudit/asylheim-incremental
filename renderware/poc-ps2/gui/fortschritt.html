@@ -14,7 +14,7 @@
 <header>
   <div class="kopfzeile">
     <div>
-      <h1>Exkremente im Asylheim · Live-Dashboard <span class="badge aktuell">Live Studio v12</span></h1>
+      <h1>Exkremente im Asylheim · Live-Dashboard <span class="badge aktuell">Live Studio v13</span></h1>
       <p id="uhr"> … </p>
     </div>
     <a class="editorlink" href="./index.html">Szenen-Editor öffnen</a>
@@ -447,7 +447,7 @@
       B68-Leitplanken-Linien an der Brücke B68/B218 mit der
       Im-Rehhagen-Leitpfosten-Reihe und 6 Kurven-Tafeln entlang der
       B68-Kurve sowie den RB18-Bahnübergang an der Bahnhofstraße mit
-      der St.-Martin-Kirchturm-Uhr im Ortskern. Studio v12 ergänzt zwei weitere Layer: <b>Dorfleben &amp; Höfe</b> mit Klinker-Scheunen, Silos und Strohballen-Feldern, Stichkanal-Anleger mit Bahnhof-Signalen und Dorf-Biergarten sowie <b>Sport, Feuerwehr &amp; Park</b> mit Bolzplatz und Flutlicht, Feuerwehr Hesepe, Spielplatz, Pavillon und 4 Litfaßsäulen.</p>
+      der St.-Martin-Kirchturm-Uhr im Ortskern. Studio v12 ergänzt zwei weitere Layer: <b>Dorfleben &amp; Höfe</b> mit Klinker-Scheunen, Silos und Strohballen-Feldern, Stichkanal-Anleger mit Bahnhof-Signalen und Dorf-Biergarten sowie <b>Sport, Feuerwehr &amp; Park</b> mit Bolzplatz und Flutlicht, Feuerwehr Hesepe, Spielplatz, Pavillon und 4 Litfaßsäulen. Studio v13 legt einen weiteren Kartenlayer darüber: <b>Umland &amp; Gewerbe</b> mit historischer Windmühle und Sägewerk, Kleingärten-Kolonie mit Obstwiese, Gewerbe-Hub an der B68, B68-Lärmschutzwänden und der Kirchhof-Kapelle – plus die 1:1-Proportions-Ampel unten mit allen Architektur-Maßen gegen den 1,75-m-Spieler.</p>
     <p class="zeile"><span id="hesepeQuelle" class="badge still">Karte wird geladen …</span>
       <span id="hesepeStatus" class="klein">…</span></p>
     <div class="livesteuerung" aria-label="Hesepe-Karten-Werkzeuge">
@@ -478,6 +478,7 @@
       <label><input id="chkEbeneBahnuebergang" type="checkbox" checked> Bahnübergang &amp; Uhr</label>
       <label><input id="chkEbeneDorfleben" type="checkbox" checked> Dorfleben &amp; Höfe</label>
       <label><input id="chkEbeneSportpark" type="checkbox" checked> Sport, Feuerwehr &amp; Park</label>
+      <label><input id="chkEbeneUmland" type="checkbox" checked> Umland &amp; Gewerbe</label>
     </div>
     <div id="poiChips" class="poi-chips" aria-label="Pass-3-Orte ein- und ausblenden">
       <span class="klein">Pass-3-Orte werden mit der Karte geladen …</span>
@@ -542,7 +543,7 @@
           </label>
         </div>
         <div id="hesepeBudget" class="simergebnis" aria-live="polite">…</div>
-        <p class="klein">Studio v12: Die Budget-Zeile zählt auch die Boxen der aktiven Layer Dorfleben &amp; Höfe und Sport, Feuerwehr &amp; Park (Box-Budget-Telemetrie).</p>
+        <p class="klein">Studio v12: Die Budget-Zeile zählt auch die Boxen der aktiven Layer Dorfleben &amp; Höfe und Sport, Feuerwehr &amp; Park (Box-Budget-Telemetrie). Studio v13 zählt zusätzlich den aktiven Layer Umland &amp; Gewerbe mit.</p>
         <p class="klein">Rechnung: Dreiecke je Gebäudetyp × LOD-Faktor
           (Nah 1,0 · Mittel 0,45 · Fern 0,18). Nah bis zur LOD-Grenze, Mittel bis
           gut zur Hälfte der Sichtweite, Fern bis zur Sichtweite. Ziel:
@@ -595,6 +596,26 @@
     <div id="qaReport" class="qa-report" aria-live="polite"></div>
     <div id="qaGrid" class="qa-grid" aria-label="QA-Kontaktbögen und Vorschaubilder"></div>
 
+    <h3 class="zwischen">1:1-Proportions-Ampel</h3>
+    <p class="zeile">Architektur- und Proportions-Wächter im Maßstab 1:1,
+      gelesen über <code>GET /api/proportions</code> – nur lesend, frisch
+      bei jedem Laden. Referenz ist der Spieler mit <strong>1,75 m</strong>
+      (Bulli 2,15 m): LAB-Decke, niedrigste Hallen-Trennwand, Hallen- und
+      Laden-Türen, Laden-<code>wallH</code>, Wohnhaus/Bank, Kirchturm,
+      Bäume, Laternen, Bushaltestellen und Ortsschilder stehen je mit
+      Ist-Wert in Metern, Soll und Status <strong>PASS</strong> (grün),
+      <strong>WARN</strong> (gelb) oder <strong>FAIL</strong> (rot) auf
+      der Karte. Die Quelle ist dynamisch
+      <code>tools/audit_ps2_proportions.py</code>, falls vorhanden, sonst
+      der eingebaute Fallback auf <code>main_ps2.cpp</code> und die
+      Prop-Header – die Quelle sagt die Karte oben dazu.</p>
+    <div class="livesteuerung">
+      <button type="button" id="btnPropReload">Proportions neu laden</button>
+      <span id="propGesamt" class="badge">…</span>
+      <span id="propStand" class="klein" aria-live="polite">Proportions-Ampel wird geladen …</span>
+    </div>
+    <div id="propGrid" class="karten" aria-label="1:1-Proportions-Ampel"></div>
+
     <h3 class="zwischen">PS2-Engine-Module &amp; Grafik-Stand</h3>
     <p class="zeile">Live-Matrix aller PS2-Engine-Module: Anzahl, Dateiname,
       Größe und Zeilenzahl je Modul plus der Stand der GS-Texturen
@@ -602,9 +623,9 @@
       <code>GET /api/ps2-modules</code> – nur lesend, sicherer glob über
       <code>gta_*.h</code> und <code>hesepe_*.h</code> direkt im
       Spielordner, keine Unterverzeichnisse und keine Geheimnisse.
-      Studio v12 gruppiert die Module zusätzlich in die 24
+      Studio v12 gruppiert die Module zusätzlich in die 28
       Grafik-Pfeiler (Beleuchtung/Schatten bis Bahnübergang &amp;
-      Kirchturm-Uhr, Studio-v12-Pfeiler 17–24 von Niedersachsen-Dorfcharme bis Spielplatz, Pavillon &amp; Litfaßsäulen) mit Live-Status aktiv, vorhanden oder bereit
+      Kirchturm-Uhr, Studio-v12-Pfeiler 17–24 von Niedersachsen-Dorfcharme bis Spielplatz, Pavillon &amp; Litfaßsäulen, Studio-v13-Pfeiler 25–28: historische Windmühle &amp; Sägewerk, Kleingärten &amp; Obstwiese, Gewerbe-Hub und B68-Lärmschutzwände/Brücken/Kapelle) mit Live-Status aktiv, vorhanden oder bereit
       je Pfeiler. Die Box-Aufrufe (addBox) je Modul und Pfeiler werden live mitgezählt (Box-Budget-Telemetrie).</p>
     <div class="livesteuerung">
       <label for="ps2ModulSuche">Module filtern

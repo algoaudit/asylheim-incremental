@@ -28,6 +28,7 @@ function zeige(i) {
   if (aktuell === 7 && !shotCache.length) ladeScreenshots();
   if (aktuell === 9 && !qaVersucht) ladeQaProofs();
   if (aktuell === 9 && !ps2Versucht) ladePs2Module();
+  if (aktuell === 9 && !propVersucht) ladeProportions();
 }
 knöpfe.forEach((b) => b.addEventListener("click", () => zeige(+b.dataset.tab)));
 document.addEventListener("keydown", (ev) => {
@@ -1005,8 +1006,45 @@ const HS12_SPORTPARK = [
 window.HS12_DORFLEBEN = HS12_DORFLEBEN;
 window.HS12_SPORTPARK = HS12_SPORTPARK;
 
+// ---------------- Studio v13: Umland & Gewerbe ----------------
+// Kanonische Tabelle: historische Windmühle mit Sägewerk (Pfeiler 25),
+// Kleingärten-Kolonie mit Obstwiese (Pfeiler 26), Gewerbe-Hub an der
+// B68 (Pfeiler 27) sowie B68-Lärmschutzwände und Kirchhof-Kapelle
+// (Pfeiler 28). "boxen" = statisches Box-Budget je Eintrag für die
+// Budget-Zeile der Karte.
+const HS13_UMLAND = [
+  {id: "windmuehle", name: "Historische Windmühle", typ: "windmuehle",
+   x: -160, y: 300, boxen: 18,
+   beschreibung: "Historische Windmühle im Nordwesten mit drehbaren Flügeln und Wetterfahne"},
+  {id: "saegewerk", name: "Sägewerk am Mühlenbach", typ: "saegewerk",
+   x: -118, y: 252, boxen: 14,
+   beschreibung: "Sägewerk mit Rundholz-Lager und Wasser-Rinne unterhalb der Windmühle"},
+  {id: "kleingarten-1", name: "Kleingarten Nordreihe", typ: "kleingarten",
+   x: 240, y: 180, boxen: 4,
+   beschreibung: "Kleingarten-Parzelle der Nordreihe mit Laube, Beeten und Zaun"},
+  {id: "kleingarten-2", name: "Kleingarten Südreihe", typ: "kleingarten",
+   x: 302, y: 148, boxen: 4,
+   beschreibung: "Kleingarten-Parzelle der Südreihe mit Laube, Beeten und Zaun"},
+  {id: "obstwiese", name: "Obstwiese", typ: "obstwiese",
+   x: 362, y: 212, boxen: 3,
+   beschreibung: "Obstwiese mit alten Apfel- und Birnbäumen am Kolonie-Rand"},
+  {id: "gewerbe-hub", name: "Gewerbe-Hub B68", typ: "gewerbehub",
+   x: 620, y: -420, boxen: 20,
+   beschreibung: "Gewerbe-Hub mit Lagerhalle, Büro-Anbau und Laderampe am B68-Anschluss"},
+  {id: "laermschutz-1", name: "B68-Lärmschutzwand West", typ: "laermschutz",
+   x: 705, y: -388, boxen: 6,
+   beschreibung: "Lärmschutzwand-Abschnitt an der B68 westlich vom Anschluss"},
+  {id: "laermschutz-2", name: "B68-Lärmschutzwand Ost", typ: "laermschutz",
+   x: 852, y: -452, boxen: 6,
+   beschreibung: "Lärmschutzwand-Abschnitt an der B68 östlich vom Anschluss"},
+  {id: "kapelle", name: "Kirchhof-Kapelle", typ: "kapelle",
+   x: 982, y: -258, boxen: 10,
+   beschreibung: "Friedhofskapelle mit Satteldach und kleinem Glockenturm am Kirchhof"}
+];
+window.HS13_UMLAND = HS13_UMLAND;
 
-// ---------------- Studio v12: PS2-Engine-Module & Grafik-Stand (24 Pfeiler) ----------------
+
+// ---------------- Studio v13: PS2-Engine-Module & Grafik-Stand (28 Pfeiler) ----------------
 let ps2Cache = [];
 let ps2Daten = null;
 let ps2Versucht = false;
@@ -1043,7 +1081,7 @@ function ps2Rendern() {
       const pfeilerListe = Array.isArray(ps2Daten.pfeiler)
         ? ps2Daten.pfeiler : [];
       const pfeilerText = pfeilerListe.length
-        ? " · Grafik-Pfeiler 1-24: " + pfeilerListe.map((p) =>
+        ? " · Grafik-Pfeiler 1-" + pfeilerListe.length + ": " + pfeilerListe.map((p) =>
             p.nr + ". " + p.name + " (" + (p.status || "bereit") + ", "
             + zahl(p.anzahl) + ")").join(" · ")
         : "";
@@ -1085,7 +1123,7 @@ function ps2Rendern() {
       `${esc(p.status || "bereit")} · ${esc(zahl(p.anzahl))} Module</h4>` +
       (mods.length ? mods.map(ps2ModulKarte).join("")
         : `<p class="qa-leer">Noch keine Header-Datei – Pfeiler bereit.
-           Leere Suche zeigt alle 24 Pfeiler.</p>`)
+           Leere Suche zeigt alle Pfeiler der Matrix.</p>`)
       + `</div>`;
   }
   const weitereDaten = (ps2Daten.weitere_module
@@ -1119,6 +1157,83 @@ const btnPs2ReloadEl = $("btnPs2Reload");
 if (btnPs2ReloadEl) btnPs2ReloadEl.addEventListener("click", () => ladePs2Module());
 const ps2SucheEl = $("ps2ModulSuche");
 if (ps2SucheEl) ps2SucheEl.addEventListener("input", () => ps2Rendern());
+
+// ---------------- Studio v13: 1:1-Proportions-Ampel ----------------
+let propDaten = null;
+let propVersucht = false;
+function propAmpelBadge(status) {
+  const st = String(status || "FAIL").toUpperCase();
+  const cls = st === "PASS" ? "prop-pass"
+    : st === "WARN" ? "prop-warn" : "prop-fail";
+  const farbe = st === "PASS" ? "grün" : st === "WARN" ? "gelb" : "rot";
+  return `<span class="badge ${cls}">${esc(st)} · ${farbe}</span>`;
+}
+function propIstText(c) {
+  if (!c || c.ist_m == null) return "kein Messwert";
+  return zahl(c.ist_m) + " m";
+}
+function renderProportions(d) {
+  propDaten = d || null;
+  const gesamtEl = $("propGesamt");
+  const standEl = $("propStand");
+  const grid = $("propGrid");
+  if (!d || !Array.isArray(d.checks)) {
+    if (gesamtEl) {
+      gesamtEl.className = "badge prop-fail";
+      gesamtEl.textContent = propVersucht ? "Gesamt: FAIL · rot" : "…";
+    }
+    if (standEl) {
+      standEl.textContent = propVersucht
+        ? "Proportions-Ampel nicht ladbar (Server prüfen)."
+        : "Proportions-Ampel wird geladen …";
+    }
+    if (grid) {
+      grid.innerHTML = `<p class="qa-leer">Noch keine Proportions-Werte geladen. ` +
+        `Der Server ist erreichbar, wenn die Startansicht Daten zeigt – ` +
+        `dann hier einfach neu laden.</p>`;
+    }
+    return;
+  }
+  const checks = d.checks;
+  const sum = d.summary || {};
+  if (gesamtEl) {
+    const g = String(d.gesamtstatus || d.gesamt_status || "FAIL").toUpperCase();
+    gesamtEl.className = "badge " + (g === "PASS" ? "prop-pass"
+      : g === "WARN" ? "prop-warn" : "prop-fail");
+    gesamtEl.textContent = "Gesamt: " + g + " · "
+      + (g === "PASS" ? "grün" : g === "WARN" ? "gelb" : "rot");
+  }
+  if (standEl) {
+    standEl.textContent =
+      `Quelle: ${esc(d.quelle || "unbekannt")} · ` +
+      `${esc(zahl(checks.length))} Prüfungen · ` +
+      `PASS ${esc(zahl(sum.pass || 0))} · WARN ${esc(zahl(sum.warn || 0))} · ` +
+      `FAIL ${esc(zahl(sum.fail || 0))}` +
+      (d.zeit_utc ? ` · Stand ${standFmt(d.zeit_utc)}` : "") +
+      (d.player_h_m != null ? ` · Spieler ${zahl(d.player_h_m)} m` : "");
+  }
+  if (grid) {
+    const html = checks.length ? checks.map((c) => karteHtml(
+      c.label || c.id || "Prüfung",
+      `<span class="wert">${esc(propIstText(c))}</span><br>` +
+      `Soll: ${esc(c.soll_text || "?")}<br>` +
+      (c.detail ? esc(c.detail) + "<br>" : "") +
+      `<span class="klein">${esc(c.gruppe || c.group || "")}` +
+      (c.source || c.quelle ? ` · ${esc(c.source || c.quelle)}` : "") + `</span>`,
+      propAmpelBadge(c.status))).join("")
+      : `<p class="qa-leer">Keine Proportions-Prüfungen gefunden.</p>`;
+    if (sigs.propGrid !== html) { sigs.propGrid = html; grid.innerHTML = html; }
+  }
+}
+function ladeProportions() {
+  propVersucht = true;
+  fetch("/api/proportions").then((r) => {
+    if (!r.ok) throw new Error("Proportions " + r.status);
+    return r.json();
+  }).then((d) => renderProportions(d)).catch(() => renderProportions(null));
+}
+const btnPropReloadEl = $("btnPropReload");
+if (btnPropReloadEl) btnPropReloadEl.addEventListener("click", () => ladeProportions());
 
 // ---------------- Studio v9: PS2-QA-Sichtpruefung & Kontaktboegen ----------------
 let qaCache = [];

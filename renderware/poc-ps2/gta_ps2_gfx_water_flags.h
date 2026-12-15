@@ -168,17 +168,18 @@ static const WfPoleDef kWfPoles[WF_POLE_COUNT] = {
 };
 
 // 5 Leuchtreklame-Balken, rund 0,4 m vor den Westfassaden der
-// aktiven Linie (village_data.h, Wandhoehe 3,0 m bzw. Schule
-// 3,2 m): Tankstelle (20,-25) Westkante x=15; Bank (-19,-40)
+// aktiven Linie (village_data.h, Wandhoehen 5,0-7,2 m; Balken-
+// Mitten z 4,10-4,30 an den neuen Schildbaendern): Tankstelle
+// (20,-25) Westkante x=15; Bank (-19,-40)
 // x=-25; Baumarkt (-5,-40) x=-12; Markt (8,-40) x=2; Schule
 // (-47,-22) x=-52. Abendfarbe voll, Tagfarbe gedaempft.
 // (Anpassung wt-144 gegen 3dc39e2: keine B68-Ladenbauten dort.)
 static const WfNeonDef kWfNeons[WF_NEON_COUNT] = {
-    {14.4f, -25.1f, 2.3f, 2.6f, 0.45f, 232, 40, 44, 128, 72, 74, 0},
-    {-25.6f, -40.0f, 2.4f, 3.0f, 0.45f, 238, 190, 62, 140, 122, 78, 1},
-    {-12.6f, -40.5f, 2.5f, 3.5f, 0.50f, 240, 124, 32, 134, 96, 66, 2},
-    {1.4f, -40.0f, 2.4f, 3.0f, 0.45f, 52, 184, 92, 76, 132, 88, 3},
-    {-53.1f, -22.5f, 2.5f, 3.5f, 0.45f, 40, 196, 222, 70, 128, 140, 4}
+    {14.4f, -25.1f, 4.10f, 2.6f, 0.45f, 232, 40, 44, 128, 72, 74, 0},
+    {-25.6f, -40.0f, 4.30f, 3.0f, 0.45f, 238, 190, 62, 140, 122, 78, 1},
+    {-12.6f, -40.5f, 4.25f, 3.5f, 0.50f, 240, 124, 32, 134, 96, 66, 2},
+    {1.4f, -40.0f, 4.15f, 3.0f, 0.45f, 52, 184, 92, 76, 132, 88, 3},
+    {-53.1f, -22.5f, 4.30f, 3.5f, 0.45f, 40, 196, 222, 70, 128, 140, 4}
 };
 
 // Host-Rueckrufe (siehe Kopf). ctx wird unveraendert durchgereicht.

@@ -9,27 +9,27 @@
 //
 // SLOT-TABELLE (Lokal: lf = vorwaerts ab Bulli-Mitte, lr = Seite
 // mit rx=-sin(yaw), ry=cos(yaw) wie bulliSyncMesh in main_ps2.cpp;
-// Bulli-Halbmassen aus dem Kontaktschatten: laengs 2,30 m, quer
-// 1,05 m; Frontlichter bei lf +1,85, lr +/-0,62, z 0,72):
-//   [0] Dachgepaecktraeger (Stahl-Plattform, z 2,18):
+// Bulli-Halbmassen 1:1-Skala echte 1:1-Masse: laengs 2,45 m,
+// quer 1,00 m, Dach z 2,15; Frontlichter lf +2,35, lr +/-0,62, z 0,72):
+//   [0] Dachgepaecktraeger (Stahl-Plattform, z 2,21, Unterkante buendig auf Dach 2,15):
 //       sichtbar ab Cargo-Upgrade (bulliCargoLv) >= 1
-//   [1] Vorratskiste A auf dem Dach (z 2,40):
+//   [1] Vorratskiste A auf dem Dach (z 2,43, Unterkante auf Traeger 2,27):
 //       sichtbar ab bulliCargoLv >= 1 ODER geladenen Vorraeten
 //       (bulliCargo > 0)
-//   [2] Vorratskiste B auf dem Dach (z 2,40):
+//   [2] Vorratskiste B auf dem Dach (z 2,43, Unterkante auf Traeger 2,27):
 //       sichtbar ab bulliCargoLv >= 2 ODER bulliCargo > 3
-//   [3] Chrom-Frontrammschutz/Bullbar (lf +2,34, z 0,62):
+//   [3] Chrom-Frontrammschutz/Bullbar (lf +2,49 vor Front 2,45, z 0,62):
 //       sichtbar ab Motor-Upgrade (bulliMotorLv) >= 1
-//   [4] Twin-Auspuff-Endrohr quer am Heck (lf -2,36, z 0,36):
+//   [4] Twin-Auspuff-Endrohr quer am Heck (lf -2,49 am Heck -2,45, z 0,36):
 //       sichtbar ab bulliMotorLv >= 1
 //   [5] Dach-Warnbalken links (Amber 255,176,34, glow 1, lf +1,50,
-//       lr -0,44, z 2,15): sichtbar ab bulliMotorLv >= 2 ODER
+//       lr -0,44, z 2,22, Unterkante buendig auf Dach 2,15): sichtbar ab bulliMotorLv >= 2 ODER
 //       Tank-Upgrade (bulliTankLv) >= 2 ODER aktivem Bulli-Auftrag
 //       (Host liefert hcIsActive()). Beim Fahren sanft
 //       abwechselnd blinkend (0,9-s-Zyklus, Dreieck-Phase), im
 //       Stand beide Seiten hell.
 //   [6] Dach-Warnbalken rechts (wie [5], lr +0,44)
-//   [7] Zusatz-Reservetank seitlich (lr +1,20 aussen, z 0,70):
+//   [7] Zusatz-Reservetank seitlich (lr +1,15, Innenseite buendig an Seite 1,00, z 0,70):
 //       sichtbar ab bulliTankLv >= 1
 // Noch nicht freigeschaltete Slots parken auf z = -50 (BU_PARK_Z).
 // Der Tick vergleicht jede Soll-Pose mit der zuletzt gesendeten
@@ -59,8 +59,8 @@
 #define BU_BEACON_DIM_R 110
 #define BU_BEACON_DIM_G 76
 #define BU_BEACON_DIM_B 20
-#define BU_ROOF_Z_MIN 2.18f
-#define BU_ROOF_Z_MAX 2.42f
+#define BU_ROOF_Z_MIN 2.21f
+#define BU_ROOF_Z_MAX 2.43f
 
 // Slot-Arten (nur Doku/Tests; die Sichtbarkeit haengt am Slot).
 #define BU_KIND_RACK 0
@@ -103,17 +103,17 @@ struct BulliUpSlotDef {
 };
 
 // Feste Layout-Tabelle aller 8 Slots (siehe Kopfkommentar).
-// Dach-Slots [0..2] liegen mit ihren Mittelpunkten im Band
-// z 2,18..2,40 (Traeger 2,18, Kisten 2,40 auf dem Traeger).
+// Dach-Slots [0..2] liegen mit ihren Mittelpunkten im Band 1:1-Skala Dach 2,15:
+// z 2,21..2,43. Traeger-Unterkante 2,15 gleich Dach, Kisten-Unterkante 2,27 gleich Traeger-Oberkante.
 static const BulliUpSlotDef kBulliUpSlot[BU_BOX_COUNT] = {
-    /* [0] Dachgepaecktraeger */ {-0.20f,  0.00f, 2.18f, 1.15f, 0.82f, 0.06f,  72,  76,  84, 0, BU_KIND_RACK},
-    /* [1] Vorratskiste A     */ { 0.40f, -0.38f, 2.40f, 0.40f, 0.32f, 0.16f, 158, 118,  72, 0, BU_KIND_CRATE},
-    /* [2] Vorratskiste B     */ { 0.40f,  0.38f, 2.40f, 0.40f, 0.32f, 0.16f, 104, 112,  70, 0, BU_KIND_CRATE},
-    /* [3] Chrom-Bullbar      */ { 2.34f,  0.00f, 0.62f, 0.08f, 0.90f, 0.32f, 198, 206, 216, 0, BU_KIND_BULLBAR},
-    /* [4] Twin-Auspuff       */ {-2.36f,  0.00f, 0.36f, 0.10f, 0.60f, 0.08f, 126, 130, 136, 0, BU_KIND_EXHAUST},
-    /* [5] Warnbalken links   */ { 1.50f, -0.44f, 2.15f, 0.15f, 0.36f, 0.07f, BU_BEACON_R, BU_BEACON_G, BU_BEACON_B, 1, BU_KIND_BEACON},
-    /* [6] Warnbalken rechts  */ { 1.50f,  0.44f, 2.15f, 0.15f, 0.36f, 0.07f, BU_BEACON_R, BU_BEACON_G, BU_BEACON_B, 1, BU_KIND_BEACON},
-    /* [7] Zusatz-Reservetank */ {-0.25f,  1.20f, 0.70f, 0.80f, 0.15f, 0.27f, 166,  60,  40, 0, BU_KIND_TANK}
+    /* [0] Dachgepaecktraeger */ {-0.20f,  0.00f, 2.21f, 1.15f, 0.82f, 0.06f,  72,  76,  84, 0, BU_KIND_RACK},
+    /* [1] Vorratskiste A     */ { 0.40f, -0.38f, 2.43f, 0.40f, 0.32f, 0.16f, 158, 118,  72, 0, BU_KIND_CRATE},
+    /* [2] Vorratskiste B     */ { 0.40f,  0.38f, 2.43f, 0.40f, 0.32f, 0.16f, 104, 112,  70, 0, BU_KIND_CRATE},
+    /* [3] Chrom-Bullbar      */ { 2.49f,  0.00f, 0.62f, 0.08f, 0.90f, 0.32f, 198, 206, 216, 0, BU_KIND_BULLBAR},
+    /* [4] Twin-Auspuff       */ {-2.49f,  0.00f, 0.36f, 0.10f, 0.60f, 0.08f, 126, 130, 136, 0, BU_KIND_EXHAUST},
+    /* [5] Warnbalken links   */ { 1.50f, -0.44f, 2.22f, 0.15f, 0.36f, 0.07f, BU_BEACON_R, BU_BEACON_G, BU_BEACON_B, 1, BU_KIND_BEACON},
+    /* [6] Warnbalken rechts  */ { 1.50f,  0.44f, 2.22f, 0.15f, 0.36f, 0.07f, BU_BEACON_R, BU_BEACON_G, BU_BEACON_B, 1, BU_KIND_BEACON},
+    /* [7] Zusatz-Reservetank */ {-0.25f,  1.15f, 0.70f, 0.80f, 0.15f, 0.27f, 166,  60,  40, 0, BU_KIND_TANK}
 };
 
 struct BulliUpHost {

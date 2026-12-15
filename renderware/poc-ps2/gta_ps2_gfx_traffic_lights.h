@@ -88,16 +88,18 @@
 #define TL_FRONT_Z_TRAIN 1.05f
 #define TL_REAR_Z_TRAIN 1.12f
 
-// Halbmase der Balken: Quer-, Laengs- und Hoehenachse.
-#define TL_HX_CAR 0.75f
-#define TL_HY_CAR 0.09f
-#define TL_HZ_CAR 0.13f
-#define TL_HX_BUS 1.05f
-#define TL_HY_BUS 0.12f
-#define TL_HZ_BUS 0.18f
-#define TL_HX_TRAIN 1.30f
-#define TL_HY_TRAIN 0.15f
-#define TL_HZ_TRAIN 0.22f
+// Halbmase der Balken: Quer-, Laengs- und Hoehenachse. Gegen
+// die klobigen Nacht-Kisten massiv kompakter (ca. 0,65x der
+// alten Masse), bleiben nachts aber gut sichtbar.
+#define TL_HX_CAR 0.49f
+#define TL_HY_CAR 0.06f
+#define TL_HZ_CAR 0.08f
+#define TL_HX_BUS 0.68f
+#define TL_HY_BUS 0.08f
+#define TL_HZ_BUS 0.12f
+#define TL_HX_TRAIN 0.85f
+#define TL_HY_TRAIN 0.10f
+#define TL_HZ_TRAIN 0.14f
 
 // Vorgaben fuer die halbe Fahrzeuglaenge ohne Posen-Wert.
 #define TL_HALFLEN_CAR 2.0f

@@ -9,26 +9,23 @@
 // Reines C++98 (ee-g++ 3.2.3), kein Heap, kein STL: nur eine
 // const-Tabelle und Host-Rueckrufe wie bei den Hof-Props.
 //
-// Budget (50-FPS-Garantie): genau 36 statische Boxen
-// (HP_BOX_COUNT = 27), null Wandkollisionen. Weil der
+// Budget (50-FPS-Garantie): genau 30 statische Boxen
+// (HP_BOX_COUNT = 30), null Wandkollisionen. Weil der
 // Boot-Hook im Weltaufbau VOR dem Spieler-Block laeuft,
 // landen alle Boxen im statischen Bereich
 // (< playerCpuStart) und damit im gta_far_render-Grid:
 // gedistanziert und gecullt, null Laufzeit-CPU-Kosten pro
 // Bild (kein Tick, keine Updates, keine Laufzeit-Trig).
 //
-// Bestandteile (36 Boxen):
-//   Gruppe A (10): weisse Parkbucht-Streifen (232,234,238),
+// Bestandteile (30 Boxen):
+//   Gruppe A (4): weisse Parkbucht-Streifen (232,234,238),
 //     flach bei cz = 0,035 (hz = 0,018), ganz ausserhalb der
 //     Hallen-Innenflaeche (x [-14,2..14,2], y [-8,2..8,2]).
 //     A0..A3 fassen den Bulli-Stellplatz
 //     (Fahrzeug x [-8,9..-4,1], y [-16,5..-14,5]) mit 0,54 m
 //     und mehr Abstand zu allen Fahrzeugkanten: Langstriche
 //     bei y = -17,15 und y = -13,85, Endstriche bei
-//     x = -9,55 und x = -3,45. A4..A9 sind 3 Besucherbuchten
-//     auf dem Ost-Hof (Teilstriche x = 16,8/19,6/22,4/25,2,
-//     y [-17,5..-12,5]) mit Rueck- und Ladezonen-Linie bei
-//     y = -12,35 und y = -17,85.
+//     x = -9,55 und x = -3,45.
 //   Gruppe B (9 = 3x3): Braun-, Gruen- und Weissglas-
 //     container am suedlichen Ost-Rand des Hofes bei
 //     y = -20,8 (x = 27,0/29,6/32,2): je Korpus, dunklere
@@ -47,13 +44,15 @@
 //     geraeteschuppen nordwestlich der Halle (Korpus +
 //     Dach, 2) sowie auf dem Hallendach 2 silberne
 //     Lueftungshauben auf der Nordseite (x = 11,5 und
-//     x = -12,0) und 1 Antennenmast am Ostrand des Firstes
-//     (x = 12,8, 3). Die Dachboxen liegen alle weit ausser-
-//     halb der Solardach-Module (x [-8,2..8,2],
-//     y [-4,4..4,4] aus gta_ps2_gfx_heim_expansions_3d.h,
-//     z um 3,9..4,1) und der First-/Schornsteinboxen aus
-//     gta_ps2_gfx_details.h (First x [-9,372..9,372],
-//     Schornsteine bei x = +-7,952).
+//     x = -12,0, y = 6,0) und 1 Antennenmast am Ostrand
+//     (x = 12,8, y = 0). Alle 3 stehen auf dem neuen
+//     Dachdeck (Oberkante 6,54 m, wt-172): Hauben cz = 6,89 m,
+//     Mast cz = 8,14 m. Sie liegen alle weit ausserhalb der
+//     Solardach-Module (x [-8,2..8,2], y [-4,4..4,4] aus
+//     gta_ps2_gfx_heim_expansions_3d.h, z 6,54..6,80) und der
+//     First-/Schornsteinboxen aus gta_ps2_gfx_details.h
+//     (First x [-9,372..9,372] z 6,54..7,44, Schornsteine bei
+//     x = +-7,952, z 6,34..8,74).
 //
 // Freiraum-Garantien (der _test prueft sie exakt nach):
 // keine Box betritt den Tuerkorridor x [-2..2] in der
@@ -74,7 +73,7 @@
 
 #include <stddef.h>
 
-#define HP_BOX_COUNT 27
+#define HP_BOX_COUNT 30
 #define HP_PARK_BOXES 10
 #define HP_CONTAINER_BOXES 9
 #define HP_SIGN_BOXES 8
@@ -160,6 +159,10 @@ static const HpDef kHpProps[HP_BOX_COUNT] = {
     // Gruppe D: Geraeteschuppen Nordwest (-17,5,9,5), Korpus+Dach
     {HP_KIND_SHED, HP_PART_SHED_BODY, -17.5f, 9.5f, 1.0f, 1.45f, 1.05f, 1.0f, 88, 102, 76, 0},
     {HP_KIND_SHED, HP_PART_SHED_ROOF, -17.5f, 9.5f, 2.07f, 1.60f, 1.20f, 0.08f, 60, 68, 56, 0},
+    // Gruppe D: LAB-Dach (wt-172): 2 Lueftungshauben Nordseite + Antenne Ost
+    {HP_KIND_ROOF, HP_PART_ROOF_VENT, 11.5f, 6.0f, 6.89f, 0.55f, 0.50f, 0.35f, 170, 174, 180, 0},
+    {HP_KIND_ROOF, HP_PART_ROOF_VENT, -12.0f, 6.0f, 6.89f, 0.55f, 0.50f, 0.35f, 170, 174, 180, 0},
+    {HP_KIND_ROOF, HP_PART_ROOF_ANTENNA, 12.8f, 0.0f, 8.14f, 0.09f, 0.09f, 1.60f, 90, 92, 96, 0},
 };
 
 // Host-Rueckruf (siehe Kopf). ctx wird unveraendert durchgereicht.

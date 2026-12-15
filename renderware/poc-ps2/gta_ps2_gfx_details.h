@@ -154,10 +154,12 @@ static const GfxPaintBox kGfxPaint[GFX_PAINT_COUNT] = {
 
 // Dachdetails: LAB-Halle, Sonderpostenmarkt, Kirche, Bahnhof,
 // Gewerbe B68 und Wohnhaeuser an Im Rehhagen / Ortskern.
+// LAB-First und -Schornsteine sitzen auf dem neuen Dachdeck
+// (Oberkante 6,54 m, wt-172 P0-Skalierung der LAB-Halle).
 static const GfxRoofBox kGfxRoof[GFX_ROOF_COUNT] = {
-    {0.000f, 0.000f, 7.550f, 0.000f, 9.372f, 0.450f, 0.450f, 150, 92, 74, 0},
-    {7.952f, 0.000f, 8.300f, 0.000f, 0.650f, 0.650f, 1.200f, 146, 90, 70, 1},
-    {-7.952f, 0.000f, 8.300f, 0.000f, 0.650f, 0.650f, 1.200f, 146, 90, 70, 1},
+    {0.000f, 0.000f, 6.990f, 0.000f, 9.372f, 0.450f, 0.450f, 150, 92, 74, 0},
+    {7.952f, 0.000f, 7.540f, 0.000f, 0.650f, 0.650f, 1.200f, 146, 90, 70, 1},
+    {-7.952f, 0.000f, 7.540f, 0.000f, 0.650f, 0.650f, 1.200f, 146, 90, 70, 1},
     {0.000f, -9.700f, 3.400f, 0.000f, 6.248f, 1.500f, 0.180f, 44, 46, 52, 2},
     {1020.000f, 300.000f, 13.550f, 0.000f, 36.300f, 0.450f, 0.450f, 58, 60, 66, 0},
     {980.000f, 300.000f, 14.200f, 0.000f, 2.000f, 2.000f, 1.200f, 120, 126, 134, 3},

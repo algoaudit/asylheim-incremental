@@ -1989,29 +1989,57 @@ zoneMat(6, 8, 0x9fc6c9, 11, -0.5);
 zoneMat(8, 6, 0xa8b8a0, 9, 4.5);
 zoneMat(6, 6, 0xb08d7a, -11, 5);
 
-function wall(w, d, x, z, h = 1.15) {
+/* P0-Skalierung (wt-173): echte Architektur-Proportionen zum Spieler
+   (ca. 1,75 m): Haupthallen-Decke 6,0 m ab FLOOR_Y, Innen-Trennwaende
+   3,1 m mit 2,55 m Tueren, Eingangs-Tor 3,6 m. Die Deckenplatte liegt
+   sauber auf den Aussenwaenden; Solardach und Dach-Lueftungshauben
+   stehen auf dieser Platte (Oberkante bei FLOOR_Y + 6,18 m). */
+const LAB_HALL_H = 6.0;
+const LAB_PART_H = 3.1;
+const LAB_DOOR_H = 2.55;
+function wall(w, d, x, z, h = LAB_HALL_H) {
   return box(scene, w, h, d, 0xd8d0bd, x, FLOOR_Y + h / 2, z);
+}
+/* Innen-Trennwand mit echter Tuer: zwei Segmente plus Sturz ueber der
+   2,55-m-Oeffnung. doorOff = Abstand der Tuer-Mitte von der Wandmitte
+   (entlang der Wandachse, in Metern). */
+function partitionWall(len, thick, cx, cz, alongX, doorOff) {
+  const doorW = 1.15;
+  const segA = len / 2 + doorOff - doorW / 2;
+  const segB = len - segA - doorW;
+  const lintelH = LAB_PART_H - LAB_DOOR_H;
+  const mk = (size, off, y, h) => {
+    if (alongX) box(scene, size, h, thick, 0xd8d0bd, cx + off, y, cz);
+    else box(scene, thick, h, size, 0xd8d0bd, cx, y, cz + off);
+  };
+  mk(segA, -len / 2 + segA / 2, FLOOR_Y + LAB_PART_H / 2, LAB_PART_H);
+  mk(segB, doorOff + doorW / 2 + segB / 2, FLOOR_Y + LAB_PART_H / 2, LAB_PART_H);
+  mk(doorW, doorOff, FLOOR_Y + LAB_DOOR_H + lintelH / 2, lintelH);
 }
 wall(28.4, 0.35, 0, -8.15);
 wall(0.35, 16.4, -14.15, 0);
 wall(0.35, 16.4, 14.15, 0);
 wall(12.4, 0.35, -7.9, 8.15);
 wall(12.4, 0.35, 7.9, 8.15);
-wall(11, 0.25, -8.6, -0.8, 0.95);
-wall(0.25, 7, -3.1, -4.4, 0.95);
-wall(0.25, 7, 5.2, -4.4, 0.95);
-wall(9, 0.25, 9.5, 1.2, 0.95);
+/* Sturz ueber dem Eingangs-Tor (Front-Luecke 3,4 m breit, 3,6 m hoch): */
+box(scene, 3.4, LAB_HALL_H - 3.6, 0.35, 0xd8d0bd, 0, FLOOR_Y + 3.6 + (LAB_HALL_H - 3.6) / 2, 8.15);
+/* Hallendecke: Platte auf den 6,0-m-Aussenwaenden. */
+box(scene, 28.7, 0.18, 16.7, 0xb9b09b, 0, FLOOR_Y + LAB_HALL_H + 0.09, 0);
+partitionWall(11, 0.25, -8.6, -0.8, true, 1.8);
+partitionWall(7, 0.25, -3.1, -4.4, false, 1.5);
+partitionWall(7, 0.25, 5.2, -4.4, false, -1.2);
+partitionWall(9, 0.25, 9.5, 1.2, true, -1.5);
 
-box(scene, 0.18, 2.2, 0.18, 0x6b4f2a, -1.8, FLOOR_Y + 1.1, 7.9);
-box(scene, 0.18, 2.2, 0.18, 0x6b4f2a, 1.8, FLOOR_Y + 1.1, 7.9);
-addSign('ANKUNFT', 0, FLOOR_Y + 2.15, 7.85, 3.6, '#8a3b2e');
-
+box(scene, 0.22, 3.6, 0.22, 0x6b4f2a, -1.8, FLOOR_Y + 1.8, 7.9);
+box(scene, 0.22, 3.6, 0.22, 0x6b4f2a, 1.8, FLOOR_Y + 1.8, 7.9);
+box(scene, 3.82, 0.22, 0.22, 0x6b4f2a, 0, FLOOR_Y + 3.6, 7.9);
+addSign('ANKUNFT', 0, FLOOR_Y + 3.28, 7.7, 3.6, '#8a3b2e');
 function tree(x, z, s = 1) {
   const g = new THREE.Group();
   g.position.set(x, 0, z);
-  cyl(g, 0.16 * s, 0.22 * s, 1.6 * s, 0x6b4f2a, 0, 0.8 * s, 0);
-  const c1 = new THREE.Mesh(new THREE.ConeGeometry(1.25 * s, 2.4 * s, 10), mat(0x4d6b3c));
-  c1.position.y = 2.5 * s;
+  cyl(g, 0.24 * s, 0.34 * s, 3.8 * s, 0x6b4f2a, 0, 1.9 * s, 0);
+  const c1 = new THREE.Mesh(new THREE.ConeGeometry(2.1 * s, 6.0 * s, 10), mat(0x4d6b3c));
+  c1.position.y = 6.2 * s;
   c1.castShadow = true;
   g.add(c1);
   scene.add(g);
@@ -2125,18 +2153,18 @@ function pitchedRoof(parent, w, d, h, material) {
 function streetLamp(x, z) {
   const g = new THREE.Group();
   g.position.set(x, 0, z);
-  cyl(g, 0.07, 0.1, 3.4, GTA_MAT.pole, 0, 1.7, 0);
-  const head = new THREE.Mesh(new THREE.SphereGeometry(0.22, 12, 10), GTA_MAT.lampGlow);
-  head.position.y = 3.5;
+  cyl(g, 0.09, 0.13, 7.0, GTA_MAT.pole, 0, 3.5, 0);
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.26, 12, 10), GTA_MAT.lampGlow);
+  head.position.y = 7.15;
   g.add(head);
-  box(g, 0.5, 0.08, 0.5, GTA_MAT.pole, 0, 3.68, 0);
+  box(g, 0.56, 0.08, 0.56, GTA_MAT.pole, 0, 7.4, 0);
   scene.add(g);
 }
 function treeCluster(x, z, s = 1) {
   const g = new THREE.Group();
   g.position.set(x, 0, z);
-  cyl(g, 0.15 * s, 0.23 * s, 1.9 * s, GTA_MAT.trunk, 0, 0.95 * s, 0);
-  const blobs = [[0, 2.9, 0, 1.35], [-0.8, 2.3, 0.3, 0.9], [0.75, 2.45, -0.25, 1.0]];
+  cyl(g, 0.22 * s, 0.34 * s, 4.0 * s, GTA_MAT.trunk, 0, 2.0 * s, 0);
+  const blobs = [[0, 6.1, 0, 2.4], [-1.4, 4.9, 0.5, 1.7], [1.3, 5.2, -0.4, 1.9]];
   blobs.forEach(([bx, by, bz, br], i) => {
     const b = new THREE.Mesh(new THREE.SphereGeometry(br * s, 12, 10), i ? GTA_MAT.leafLight : GTA_MAT.leaf);
     b.position.set(bx * s, by * s, bz * s);
@@ -2196,44 +2224,73 @@ function villageBuilding(id, x, z, w, d, door) {
   const g = new THREE.Group();
   g.position.set(x, 0, z);
   const shop = ['bank', 'baumarkt', 'markt', 'tankstelle'].includes(id);
+  /* P0-Skalierung (wt-173): echte Gebaeude-Proportionen zum Spieler
+     (1,75 m). Wandhoehen: Kirche 10,0 m, Schule 7,6 m, Bank und
+     2-geschossige Wohnhaeuser 7,4 m, Bahnhof 6,4 m, Laeden und
+     Gewerbe (Baumarkt, Nahversorger, Tankstelle) 5,6 m. Tueren
+     2,50 m (Wohnhaus) bzw. 2,55 m (Gewerbe und Bank). */
+  const wallH = id === 'kirche' ? 10.0
+    : id === 'schule' ? 7.6
+    : id === 'bahnhof' ? 6.4
+    : shop && id !== 'bank' ? 5.6
+    : 7.4;
+  const roofH = id === 'kirche' ? 3.2 : shop ? 2.0 : 2.6;
+  const doorH = shop ? 2.55 : 2.5;
+  const wallBaseY = 0.3;
+  const wallTopY = wallBaseY + wallH;
   box(g, w + 0.5, 0.32, d + 0.5, GTA_MAT.foundation, 0, 0.16, 0);
   const wallMat = shop || id === 'kirche' || id === 'schule' ? GTA_MAT.plaster : (id.charCodeAt(1) || 0) % 2 ? GTA_MAT.brick : GTA_MAT.plasterWarm;
-  box(g, w, 2.7, d, wallMat, 0, 1.65, 0);
-  pitchedRoof(g, w, d, id === 'kirche' ? 2.2 : 1.5, id === 'kirche' ? GTA_MAT.roofDark : GTA_MAT.roof).position.y = 3.0;
+  box(g, w, wallH, d, wallMat, 0, wallBaseY + wallH / 2, 0);
+  pitchedRoof(g, w, d, roofH, id === 'kirche' ? GTA_MAT.roofDark : GTA_MAT.roof).position.y = wallTopY;
   const frontZ = door === 'sued' ? d / 2 : -d / 2;
   const face = door === 'sued' ? 0 : Math.PI;
+  const out = door === 'sued' ? 1 : -1;
   if (shop) {
-    const glass = new THREE.Mesh(new THREE.PlaneGeometry(Math.min(w * 0.72, 7), 1.5), GTA_MAT.glass);
-    glass.position.set(-w * 0.08, 1.35, frontZ + (door === 'sued' ? 0.03 : -0.03));
+    const glass = new THREE.Mesh(new THREE.PlaneGeometry(Math.min(w * 0.72, 7), 2.2), GTA_MAT.glass);
+    glass.position.set(-w * 0.08, 1.55, frontZ + out * 0.03);
     glass.rotation.y = face;
     g.add(glass);
   }
-  box(g, 1.0, 1.9, 0.1, GTA_MAT.wood, door === 'sued' ? w * 0.28 : -w * 0.28, 1.27, frontZ + (door === 'sued' ? 0.06 : -0.06));
-  for (const wx of [-w * 0.32, w * 0.05, w * 0.34]) {
-    const win = new THREE.Mesh(new THREE.PlaneGeometry(0.95, 0.85), GTA_MAT.windowGlow);
-    win.position.set(wx, 2.15, frontZ + (door === 'sued' ? 0.03 : -0.03));
-    win.rotation.y = face;
-    g.add(win);
+  box(g, 1.15, doorH, 0.1, GTA_MAT.wood, door === 'sued' ? w * 0.28 : -w * 0.28, wallBaseY + doorH / 2, frontZ + out * 0.06);
+  /* Fenster-Baender: Gewerbe-Front ueber dem Schaufenster, sonst
+     Erdgeschoss plus Obergeschoss (2-geschossig). */
+  const winRows = shop && id !== 'bank' ? [3.55] : [1.95, wallTopY - 2.0];
+  for (const wy of winRows) {
+    for (const wx of [-w * 0.32, w * 0.05, w * 0.34]) {
+      const win = new THREE.Mesh(new THREE.PlaneGeometry(0.95, 0.85), GTA_MAT.windowGlow);
+      win.position.set(wx, wy, frontZ + out * 0.03);
+      win.rotation.y = face;
+      g.add(win);
+    }
   }
   if (id === 'tankstelle') {
-    box(g, 3.4, 0.18, 2.2, GTA_MAT.pole, 0, 2.9, frontZ + (door === 'sued' ? 2.6 : -2.6));
-    cyl(g, 0.09, 0.09, 2.9, GTA_MAT.pole, -1.5, 1.45, frontZ + (door === 'sued' ? 2.6 : -2.6));
-    cyl(g, 0.09, 0.09, 2.9, GTA_MAT.pole, 1.5, 1.45, frontZ + (door === 'sued' ? 2.6 : -2.6));
-    box(g, 0.7, 1.05, 0.55, mat(0xc23b2a), 0.9, 0.53, frontZ + (door === 'sued' ? 2.6 : -2.6));
+    box(g, 3.4, 0.18, 2.2, GTA_MAT.pole, 0, 4.2, frontZ + out * 2.6);
+    cyl(g, 0.09, 0.09, 4.2, GTA_MAT.pole, -1.5, 2.1, frontZ + out * 2.6);
+    cyl(g, 0.09, 0.09, 4.2, GTA_MAT.pole, 1.5, 2.1, frontZ + out * 2.6);
+    box(g, 0.7, 1.05, 0.55, mat(0xc23b2a), 0.9, 0.53, frontZ + out * 2.6);
   }
   if (id === 'kirche') {
-    box(g, 1.1, 3.4, 1.1, GTA_MAT.plaster, 0, 4.6, frontZ + (door === 'sued' ? 0.4 : -0.4));
-    const spire = new THREE.Mesh(new THREE.ConeGeometry(0.95, 1.8, 4), GTA_MAT.roofDark);
-    spire.position.set(0, 7.1, frontZ + (door === 'sued' ? 0.4 : -0.4));
+    /* St.-Martin-Kirche: 10-m-Schiff mit 26-m-Turm (Schaft), hohem
+       Spitzhelm, Kreuz und Uhrfeld bei 21 m an der Front. */
+    const towerZ = frontZ + out * 0.4;
+    box(g, 3.4, 26, 3.4, GTA_MAT.plaster, 0, 13.3, towerZ);
+    const spire = new THREE.Mesh(new THREE.ConeGeometry(2.9, 8.5, 4), GTA_MAT.roofDark);
+    spire.position.set(0, 30.55, towerZ);
     spire.rotation.y = Math.PI / 4;
     spire.castShadow = true;
     g.add(spire);
+    box(g, 0.14, 1.8, 0.14, GTA_MAT.pole, 0, 35.6, towerZ);
+    box(g, 1.1, 0.14, 0.14, GTA_MAT.pole, 0, 35.9, towerZ);
+    const dial = new THREE.Mesh(new THREE.CircleGeometry(1.15, 20), GTA_MAT.windowGlow);
+    dial.position.set(0, 21, towerZ + out * 1.72);
+    dial.rotation.y = face;
+    g.add(dial);
   }
   scene.add(g);
   const signDef = SHOP_SIGNS[id];
   if (signDef) {
-    const sign = gtaSignPlane(signDef[0], Math.min(w * 0.94, 8.5), signDef[1], signDef[2]);
-    sign.position.set(x, 3.15, z + frontZ + (door === 'sued' ? 0.12 : -0.12));
+    const sign = gtaSignPlane(signDef[0], Math.min(w * 0.66, 6.5), signDef[1], signDef[2]);
+    sign.position.set(x, wallTopY - 0.85, z + frontZ + out * 0.12);
     sign.rotation.y = face;
     scene.add(sign);
   }
@@ -2244,10 +2301,10 @@ function villageBuilding(id, x, z, w, d, door) {
 for (const b of VILLAGE_BUILDINGS) villageBuilding(b[0], b[1], b[2], b[3], b[4], b[5]);
 {
   const synSign = gtaSignPlane('SYNAGOGE', 5.5, '#4a3b5e', '#f3e9cf');
-  synSign.position.set(9.5, FLOOR_Y + 2.5, -7.85);
+  synSign.position.set(9.5, FLOOR_Y + 4.3, -7.85);
   scene.add(synSign);
   const labSign = gtaSignPlane('LAB BRAMSCHE-HESEPE', 6.5, '#26343d', '#bfe8ff');
-  labSign.position.set(-11, FLOOR_Y + 2.4, -7.85);
+  labSign.position.set(-11, FLOOR_Y + 4.3, -7.85);
   scene.add(labSign);
 }
 for (const lx of [-32, -16, 0, 16, 32, 48]) streetLamp(lx, 35.6);
@@ -2294,7 +2351,7 @@ for (const def of DOORWAY_DEFS) {
     new THREE.MeshBasicMaterial({ color: 0xffc93c })
   );
   chev.rotation.x = Math.PI;
-  chev.position.set(def.x, gy + 2.3, def.z);
+  chev.position.set(def.x, gy + 3.15, def.z);
   scene.add(chev);
   doorwayMeshes.push({ def, ring, chev });
 }
@@ -2903,7 +2960,7 @@ box(scene, 3.8, 0.12, 1.2, 0x8a6a3d, -8, FLOOR_Y + 1.0, 4.5);
 box(scene, 0.8, 0.55, 0.08, 0x171a17, -8.7, FLOOR_Y + 1.35, 4.25);
 box(scene, 2.4, 0.45, 0.55, 0x7a5a35, -3.2, FLOOR_Y + 0.35, 6.3);
 box(scene, 2.4, 0.45, 0.55, 0x7a5a35, 0.8, FLOOR_Y + 0.35, 6.3);
-addSign('ANMELDUNG', -8, FLOOR_Y + 2.0, 3.55, 3.2);
+addSign('ANMELDUNG', -8, FLOOR_Y + 3.2, 3.55, 3.2);
 addObstacle(-8, 4.5, 1.7);
 addObstacle(-3.2, 6.3, 1.2);
 addObstacle(0.8, 6.3, 1.2);
@@ -2937,29 +2994,29 @@ cyl(scene, 0.26, 0.26, 0.26, 0x777a70, 8.0, FLOOR_Y + 1.19, -5.3);
 cyl(scene, 0.3, 0.3, 0.3, 0x555850, 9.2, FLOOR_Y + 1.21, -5.3);
 box(scene, 0.9, 0.7, 0.9, 0xd97b29, 11.2, FLOOR_Y + 0.35, -5.8);
 box(scene, 0.9, 0.7, 0.9, 0xd97b29, 11.2, FLOOR_Y + 1.05, -5.8);
-addSign('KÜCHE', 8, FLOOR_Y + 2.0, -6.9, 3.2);
+addSign('KÜCHE', 8, FLOOR_Y + 3.2, -6.9, 3.2);
 addObstacle(8, -5.3, 2.1);
 addObstacle(11.2, -5.8, 0.8);
 
 // Showers
 const showerGlass = new THREE.MeshStandardMaterial({ color: 0x9fc6c9, transparent: true, opacity: 0.5, roughness: 0.25 });
 for (const sz of [-2.6, 1.4]) {
-  box(scene, 1.7, 2.0, 1.7, showerGlass, 12.3, FLOOR_Y + 1.0, sz);
-  cyl(scene, 0.08, 0.08, 0.7, 0x888888, 12.3, FLOOR_Y + 1.75, sz);
+  box(scene, 1.7, 2.3, 1.7, showerGlass, 12.3, FLOOR_Y + 1.15, sz);
+  cyl(scene, 0.08, 0.08, 0.7, 0x888888, 12.3, FLOOR_Y + 2.0, sz);
   addObstacle(12.3, sz, 1.15);
 }
-addSign('DUSCHEN', 11, FLOOR_Y + 2.3, -3.6, 3.0);
+addSign('DUSCHEN', 11, FLOOR_Y + 3.4, -3.6, 3.0);
 
 // Office
 box(scene, 3.4, 0.9, 1.0, 0x5c4a33, 9, FLOOR_Y + 0.45, 4.8);
 box(scene, 0.75, 0.5, 0.08, 0x171a17, 9.6, FLOOR_Y + 1.25, 4.55);
-addSign('BERATUNG', 9, FLOOR_Y + 2.0, 3.6, 3.2);
+addSign('BERATUNG', 9, FLOOR_Y + 3.2, 3.6, 3.2);
 addObstacle(9, 4.8, 1.6);
 
 // Police office and workshop
 box(scene, 2.8, 0.9, 0.9, 0x3b4a5a, -11, FLOOR_Y + 0.45, 5.3);
 box(scene, 2.8, 0.18, 0.95, 0x2b5aa6, -11, FLOOR_Y + 0.95, 5.3);
-addSign('POLIZEI', -11, FLOOR_Y + 1.9, 4.0, 2.9, '#23354d');
+addSign('POLIZEI', -11, FLOOR_Y + 3.1, 4.0, 2.9, '#23354d');
 addObstacle(-11, 5.3, 1.5);
 
 const workshopShelf = new THREE.Group();
@@ -2971,7 +3028,7 @@ box(workshopShelf, 0.75, 0.55, 0.6, 0xb23a2e, -0.9, 0.8, 0);
 box(workshopShelf, 0.75, 0.55, 0.6, 0xe0a100, 0.15, 1.45, 0);
 box(workshopShelf, 0.75, 0.55, 0.6, 0x3d6b7a, 1.0, 0.8, 0);
 scene.add(workshopShelf);
-addSign('WERKSTATT', 0, FLOOR_Y + 2.45, -7.0, 3.2);
+addSign('WERKSTATT', 0, FLOOR_Y + 3.6, -7.0, 3.2);
 addObstacle(0, -6.3, 1.7);
 // Privathaus-Ecke (Suedost): Haus-Modell + parkendes Privatauto.
 // Sichtbar und skaliert nach Stufe; Kauf per E (oder Shop-Knoepfe).
@@ -2993,7 +3050,7 @@ box(privHausGroup, 0.55, 0.85, 0.08, 0x6b4f2a, 0.1, 0.43, 0.99);
 box(privHausGroup, 0.45, 0.4, 0.08, 0xffe9a8, -0.8, 0.72, 0.99);
 box(privHausGroup, 0.45, 0.4, 0.08, 0xffe9a8, 0.9, 0.72, 0.99);
 scene.add(privHausGroup);
-addSign('PRIVATHAUS', PRIV_HAUS_POS.x, FLOOR_Y + 2.35, PRIV_HAUS_POS.z - 1.15, 2.2);
+addSign('PRIVATHAUS', PRIV_HAUS_POS.x, FLOOR_Y + 3.4, PRIV_HAUS_POS.z - 1.15, 2.2);
 addObstacle(PRIV_HAUS_POS.x, PRIV_HAUS_POS.z, 1.45);
 const privAutoBodyMat = mat(0x9aa0a8);
 const privAutoGroup = new THREE.Group();
@@ -3175,7 +3232,7 @@ scene.add(player);
    Block direkt und prüft Übergänge, Bremsung und Laufen. */
 const TRAFFIC_CFG = { minX: -36, maxX: 36, brakeDist: 6, eastLane: 33.2, westLane: 30.8 };
 const PED_CFG = { minX: -34, maxX: 34, southZ: 29.1, northZ: 34.9, pauseXs: [-19, -5.5, 8, 20] };
-const ROOM_CFG = { w: 14, d: 10, h: 3.2, wallT: 0.35, boundX: 6.4, boundMinZ: -4.4, boundMaxZ: 4.6, spawnZ: 3.8, exitZ: 4.3, doorHalf: 0.9 };
+const ROOM_CFG = { w: 14, d: 10, h: 4.5, wallT: 0.35, boundX: 6.4, boundMinZ: -4.4, boundMaxZ: 4.6, spawnZ: 3.8, exitZ: 4.3, doorHalf: 0.9, doorH: 2.55 };
 const INTERIOR_LIST = [
   { id: 'bank', name: 'Sparkasse Hesepe', label: 'Bankfiliale', ox: 320, oz: -320, service: { x: 0, z: -2.4, label: 'Schalter: Zinsen · Kredit · Rückzahlung' }, npcShirt: 0x2a6b7a },
   { id: 'baumarkt', name: 'Baumarkt', label: 'Baumarkt', ox: 376, oz: -320, service: { x: 3.2, z: -2.2, label: 'Werkzeug · Reinigung · Waffen' }, npcShirt: 0xd96a1e },
@@ -3653,7 +3710,7 @@ function toggleTrophyModal(force) {
   if (trophyClose) trophyClose.addEventListener('click', () => toggleTrophyModal(false));
   updateTrophyChip();
 }
-/* Bramsche-Hesepe-Entdeckung (Web-Spiegel von loc-100): reine Regeln
+/* Bramsche-Hesepe-Entdeckung (Web-Spiegel von 1:1-Skala): reine Regeln
    in hesepe_world.js. Hier nur dunkelblau-goldenes Banner (3,4 s,
    oben mittig unter der Topbar), Geldgutschrift, Erfolgs-Fanfare,
    der Kirchturm-Glockenschlag zur vollen Stunde und die
@@ -4040,13 +4097,13 @@ function buildRoomShell(def, floorMat, wallColor, accentColor, lightIntensity) {
   const floor = box(g, ROOM_CFG.w + 0.4, 0.2, ROOM_CFG.d + 0.4, floorMat, 0, -0.1, 0);
   floor.castShadow = false;
   box(g, ROOM_CFG.w, ROOM_CFG.h, ROOM_CFG.wallT, wallColor, 0, ROOM_CFG.h / 2, -ROOM_CFG.d / 2);
-  box(g, ROOM_CFG.w, 1.15, 0.08, accentColor, 0, 2.05, -ROOM_CFG.d / 2 + 0.22);
+  box(g, ROOM_CFG.w, 1.15, 0.08, accentColor, 0, 3.0, -ROOM_CFG.d / 2 + 0.22);
   box(g, ROOM_CFG.wallT, ROOM_CFG.h, ROOM_CFG.d, wallColor, -ROOM_CFG.w / 2, ROOM_CFG.h / 2, 0);
   box(g, ROOM_CFG.wallT, ROOM_CFG.h, ROOM_CFG.d, wallColor, ROOM_CFG.w / 2, ROOM_CFG.h / 2, 0);
   const segW = ROOM_CFG.w / 2 - ROOM_CFG.doorHalf;
   box(g, segW, ROOM_CFG.h, ROOM_CFG.wallT, wallColor, -(ROOM_CFG.doorHalf + segW / 2), ROOM_CFG.h / 2, ROOM_CFG.d / 2);
   box(g, segW, ROOM_CFG.h, ROOM_CFG.wallT, wallColor, ROOM_CFG.doorHalf + segW / 2, ROOM_CFG.h / 2, ROOM_CFG.d / 2);
-  box(g, ROOM_CFG.doorHalf * 2, 0.9, ROOM_CFG.wallT, wallColor, 0, ROOM_CFG.h - 0.45, ROOM_CFG.d / 2);
+  box(g, ROOM_CFG.doorHalf * 2, ROOM_CFG.h - ROOM_CFG.doorH, ROOM_CFG.wallT, wallColor, 0, ROOM_CFG.doorH + (ROOM_CFG.h - ROOM_CFG.doorH) / 2, ROOM_CFG.d / 2);
   const ceil = box(g, ROOM_CFG.w + 0.3, 0.18, ROOM_CFG.d + 0.3, 0xe8e2d2, 0, ROOM_CFG.h + 0.09, 0);
   ceil.castShadow = false;
   box(g, 2.6, 0.12, 2.8, 0x2e2a24, 0, -0.06, ROOM_CFG.d / 2 + 1.4);
@@ -4067,7 +4124,7 @@ function buildRoomShell(def, floorMat, wallColor, accentColor, lightIntensity) {
   g.add(ring);
   const chev = new THREE.Mesh(new THREE.ConeGeometry(0.3, 0.6, 4), new THREE.MeshBasicMaterial({ color: 0xa8e063 }));
   chev.rotation.x = Math.PI;
-  chev.position.set(0, 2.5, ROOM_CFG.d / 2 - 0.45);
+  chev.position.set(0, ROOM_CFG.doorH + 0.55, ROOM_CFG.d / 2 - 0.45);
   g.add(chev);
   return { group: g, light, exitRing: ring, chev, npc: null };
 }
@@ -4116,10 +4173,10 @@ function buildBank(def) {
   plant.castShadow = true;
   g.add(plant);
   const s1 = gtaSignPlane('SPARKASSE HESEPE', 5.2, '#33415e', '#f3e9cf');
-  s1.position.set(0, 2.72, -4.72);
+  s1.position.set(0, 3.75, -4.72);
   g.add(s1);
   const s2 = gtaSignPlane('KREDIT · RÜCKZAHLUNG', 3.6, '#b23a2e', '#fff3cf');
-  s2.position.set(0, 1.92, -4.72);
+  s2.position.set(0, 2.85, -4.72);
   g.add(s2);
   r.npc = addClerk(g, def, 0, -4.08, 0x22354d);
   return r;
@@ -4137,10 +4194,10 @@ function buildBaumarkt(def) {
   box(g, 3.6, 0.1, 1.1, 0xd8d0bd, 3.2, 1.05, -3.4);
   intObstacle(def, 3.2, -3.4, 1.7);
   const s1 = gtaSignPlane('BAUMARKT HESEPE', 5.2, '#7a3b26', '#ffe9b0');
-  s1.position.set(0, 2.72, -4.72);
+  s1.position.set(0, 3.75, -4.72);
   g.add(s1);
   const s2 = gtaSignPlane('WERKZEUG · REINIGUNG · WAFFEN', 4.6, '#d96a1e', '#211a05');
-  s2.position.set(0, 1.92, -4.72);
+  s2.position.set(0, 2.85, -4.72);
   g.add(s2);
   r.npc = addClerk(g, def, 3.2, -4.15, 0xd96a1e);
   return r;
@@ -4160,10 +4217,10 @@ function buildNahversorger(def) {
   box(g, 0.5, 0.35, 0.5, 0x2c2f2c, -2.2, 1.28, -3.3);
   intObstacle(def, -3.2, -3.3, 1.6);
   const s1 = gtaSignPlane('NAHVERSORGER HESEPE', 5.2, '#2e5a3a', '#f3e9cf');
-  s1.position.set(0, 2.72, -4.72);
+  s1.position.set(0, 3.75, -4.72);
   g.add(s1);
   const s2 = gtaSignPlane('ESSEN · KAFFEE · KASSE', 4.0, '#2e5a3a', '#ffe9a8');
-  s2.position.set(0, 1.92, -4.72);
+  s2.position.set(0, 2.85, -4.72);
   g.add(s2);
   r.npc = addClerk(g, def, -3.2, -4.12, 0x2e5a3a);
   return r;
@@ -4185,10 +4242,10 @@ function buildTankstelle(def) {
   intObstacle(def, 4.9, -3.7, 0.9);
   intObstacle(def, 4.9, -1.2, 1.1);
   const s1 = gtaSignPlane('TANKSTELLE HESEPE', 5.2, '#8a3324', '#fff3cf');
-  s1.position.set(0, 2.72, -4.72);
+  s1.position.set(0, 3.75, -4.72);
   g.add(s1);
   const s2 = gtaSignPlane('SPRIT · ÖL · KAFFEE · SNACKS', 4.6, '#8a3324', '#ffe9a8');
-  s2.position.set(0, 1.92, -4.72);
+  s2.position.set(0, 2.85, -4.72);
   g.add(s2);
   r.npc = addClerk(g, def, 0, -4.1, null);
   return r;
@@ -4226,7 +4283,7 @@ function buildPrivathaus(def) {
   box(g, 0.55, 0.5, 0.08, 0x7a5a35, -4.6, 0.72, -1.32);
   intObstacle(def, -4.6, -2.6, 1.2);
   const s1 = gtaSignPlane('ZUHAUSE IN HESEPE', 4.6, '#9a5a44', '#fff3cf');
-  s1.position.set(0, 2.72, -4.72);
+  s1.position.set(0, 3.75, -4.72);
   g.add(s1);
   return r;
 }
@@ -10345,13 +10402,17 @@ function updatePlayer(dt) {
   else player.position.y = hesepeGroundHeightAt(player.position.x, player.position.z);
 }
 // Camera, main loop and init. First person: eye at the player head.
+/* P0-Skalierung (wt-173): grosszuegige 3rd-Person- und Fahr-Kamera,
+   damit die jetzt echten Gebaeudehoehen Weite und Massstab zeigen. */
+const THIRD_PERSON_CAM = { dist: 6.8, yOff: 1.15 };
+const DRIVE_CAM = { dist: 10.5, height: 4.2 };
 let driveCamYaw = null;
 let driveCamOffset = 0;
 function updateCamera(dt) {
   if (B.driving) {
     driveCamYaw = lerpAngle(driveCamYaw === null ? B.yaw : driveCamYaw, B.yaw + driveCamOffset, Math.min(1, dt * 4.5));
-    const dist = 8.2;
-    const height = 3.4 + hesepeGroundHeightAt(B.x, B.z);
+    const dist = DRIVE_CAM.dist;
+    const height = DRIVE_CAM.height + hesepeGroundHeightAt(B.x, B.z);
     camera.position.set(
       B.x - Math.sin(driveCamYaw) * dist,
       height,
@@ -10369,10 +10430,10 @@ function updateCamera(dt) {
   const eyeY = FLOOR_Y + 1.62 + (currentInteriorId ? 0 : hesepeGroundHeightAt(player.position.x, player.position.z)) + Math.sin(bobPhase) * 0.045 * bobAmp * bobScale + ej;
   const cp = Math.cos(viewPitch);
   if (optThirdPerson) {
-    const dist = 4.5;
+    const dist = THIRD_PERSON_CAM.dist;
     camera.position.set(
       player.position.x - Math.sin(viewYaw) * cp * dist + ex,
-      eyeY + 0.7,
+      eyeY + THIRD_PERSON_CAM.yOff,
       player.position.z - Math.cos(viewYaw) * cp * dist
     );
     camera.lookAt(player.position.x, eyeY - 0.1, player.position.z);

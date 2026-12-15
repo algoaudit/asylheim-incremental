@@ -14,10 +14,11 @@
 //   Boden 28,4 x 16,4 m, Oberkante z = 0; Innenflaechen der Waende
 //   x = -13,975..13,975, y = -7,975..7,975 (Wandmitten +-14,15/+-8,15,
 //   Dicke 0,35 m). Bestehende Sockelleiste unten reicht bis 0,14 m
-//   hoch. Querbalken-Unterseite z = 3,35 m ist die Decken-Unterkante
-//   (Laengspfetten z = 3,68 m). Suedtuer-Luecke x = -1,7..1,7 in
+//   hoch. Querbalken-Unterseite z = 5,80 m (Binder 5,80..6,20 m,
+//   Pfetten 6,20..6,36 m, Dachdeck-Oberkante 6,54 m, wt-172).
+//   Suedtuer-Luecke x = -1,7..1,7 in
 //   y = -8,15 mit PHYSISCHER Doppeltuer (registerDoor "heim-halle",
-//   Angel (+-1,7,-8,15), Blattlaenge 1,7 m, Hoehe 1,70 m): die
+//   Angel (+-1,7,-8,15), Blattlaenge 1,7 m, Hoehe 2,55 m): die
 //   Fluegel schwenken bei Annaeherung um 1,85 rad (106 Grad) NACH
 //   INNEN (updateDoors) - Schwenksektoren Radius 1,7 m um die
 //   Angeln bleiben 100 % frei (keine Laeufer-, Leisten- oder
@@ -31,7 +32,7 @@
 //
 // Inhalt (46 Boxen):
 //   1) 6 Decken-Lichtbaender = 12 Boxen: Metallgehaeuse (3,60 x 0,42 m,
-//      Oberkante z = 3,33 m, 0,02 m unter den Querbalken bei y = -3/0/3)
+//      Oberkante z = 5,78 m, 0,02 m unter den Querbalken bei y = -3/0/3)
 //      plus warmweisses Leuchtpanel (255,246,220, glow = 1) darunter.
 //      Die Baender stehen bei x = +-4,5 m und beruehren die sechs
 //      bestehenden Pendelleuchten (x = -8/0/8, y = +-3) nicht.
@@ -83,23 +84,24 @@ struct GtaGfxHallInteriorBox {
 
 // 46 Boxen: 12 Deckenleuchten, 4 Sockelleisten + 6 Tafel-Boxen,
 // 8 Laeufer-Boxen, 16 Pflanzen-Boxen. Alle innerhalb
-// x = -13,975..13,975, y = -7,975..7,975, z = 0..3,35.
+// x = -13,975..13,975, y = -7,975..7,975, z = 0..5,78.
+// Tafeln sitzen mit der Mitte auf Augenhoehe z = 1,55 m.
 static const GtaGfxHallInteriorBox kGtaGfxHallInteriorBoxes[
     GFX_HALL_INTERIOR_BOX_COUNT] = {
     // --- 1) Decken-Lichtbaender (12): Gehaeuse + Panel je Band.
-    // --- y = -3/0/3 liegt unter den Querbalken (Unterkante 3,35 m).
-    {-4.50f, -3.00f, 3.21f, 3.60f, 0.42f, 0.12f,  92,  96, 100, 0, GFX_HALL_KIND_LIGHT_HOUSE}, // Band SW Gehaeuse
-    {-4.50f, -3.00f, 3.09f, 3.30f, 0.30f, 0.12f, 255, 246, 220, 1, GFX_HALL_KIND_LIGHT_PANEL}, // Band SW Panel
-    { 4.50f, -3.00f, 3.21f, 3.60f, 0.42f, 0.12f,  92,  96, 100, 0, GFX_HALL_KIND_LIGHT_HOUSE}, // Band SO Gehaeuse
-    { 4.50f, -3.00f, 3.09f, 3.30f, 0.30f, 0.12f, 255, 246, 220, 1, GFX_HALL_KIND_LIGHT_PANEL}, // Band SO Panel
-    {-4.50f,  0.00f, 3.21f, 3.60f, 0.42f, 0.12f,  92,  96, 100, 0, GFX_HALL_KIND_LIGHT_HOUSE}, // Band W Mitte Gehaeuse
-    {-4.50f,  0.00f, 3.09f, 3.30f, 0.30f, 0.12f, 255, 246, 220, 1, GFX_HALL_KIND_LIGHT_PANEL}, // Band W Mitte Panel
-    { 4.50f,  0.00f, 3.21f, 3.60f, 0.42f, 0.12f,  92,  96, 100, 0, GFX_HALL_KIND_LIGHT_HOUSE}, // Band O Mitte Gehaeuse
-    { 4.50f,  0.00f, 3.09f, 3.30f, 0.30f, 0.12f, 255, 246, 220, 1, GFX_HALL_KIND_LIGHT_PANEL}, // Band O Mitte Panel
-    {-4.50f,  3.00f, 3.21f, 3.60f, 0.42f, 0.12f,  92,  96, 100, 0, GFX_HALL_KIND_LIGHT_HOUSE}, // Band NW Gehaeuse
-    {-4.50f,  3.00f, 3.09f, 3.30f, 0.30f, 0.12f, 255, 246, 220, 1, GFX_HALL_KIND_LIGHT_PANEL}, // Band NW Panel
-    { 4.50f,  3.00f, 3.21f, 3.60f, 0.42f, 0.12f,  92,  96, 100, 0, GFX_HALL_KIND_LIGHT_HOUSE}, // Band NO Gehaeuse
-    { 4.50f,  3.00f, 3.09f, 3.30f, 0.30f, 0.12f, 255, 246, 220, 1, GFX_HALL_KIND_LIGHT_PANEL}, // Band NO Panel
+    // --- y = -3/0/3 liegt unter den Querbalken (Unterkante 5,80 m).
+    {-4.50f, -3.00f, 5.66f, 3.60f, 0.42f, 0.12f,  92,  96, 100, 0, GFX_HALL_KIND_LIGHT_HOUSE}, // Band SW Gehaeuse
+    {-4.50f, -3.00f, 5.54f, 3.30f, 0.30f, 0.12f, 255, 246, 220, 1, GFX_HALL_KIND_LIGHT_PANEL}, // Band SW Panel
+    { 4.50f, -3.00f, 5.66f, 3.60f, 0.42f, 0.12f,  92,  96, 100, 0, GFX_HALL_KIND_LIGHT_HOUSE}, // Band SO Gehaeuse
+    { 4.50f, -3.00f, 5.54f, 3.30f, 0.30f, 0.12f, 255, 246, 220, 1, GFX_HALL_KIND_LIGHT_PANEL}, // Band SO Panel
+    {-4.50f,  0.00f, 5.66f, 3.60f, 0.42f, 0.12f,  92,  96, 100, 0, GFX_HALL_KIND_LIGHT_HOUSE}, // Band W Mitte Gehaeuse
+    {-4.50f,  0.00f, 5.54f, 3.30f, 0.30f, 0.12f, 255, 246, 220, 1, GFX_HALL_KIND_LIGHT_PANEL}, // Band W Mitte Panel
+    { 4.50f,  0.00f, 5.66f, 3.60f, 0.42f, 0.12f,  92,  96, 100, 0, GFX_HALL_KIND_LIGHT_HOUSE}, // Band O Mitte Gehaeuse
+    { 4.50f,  0.00f, 5.54f, 3.30f, 0.30f, 0.12f, 255, 246, 220, 1, GFX_HALL_KIND_LIGHT_PANEL}, // Band O Mitte Panel
+    {-4.50f,  3.00f, 5.66f, 3.60f, 0.42f, 0.12f,  92,  96, 100, 0, GFX_HALL_KIND_LIGHT_HOUSE}, // Band NW Gehaeuse
+    {-4.50f,  3.00f, 5.54f, 3.30f, 0.30f, 0.12f, 255, 246, 220, 1, GFX_HALL_KIND_LIGHT_PANEL}, // Band NW Panel
+    { 4.50f,  3.00f, 5.66f, 3.60f, 0.42f, 0.12f,  92,  96, 100, 0, GFX_HALL_KIND_LIGHT_HOUSE}, // Band NO Gehaeuse
+    { 4.50f,  3.00f, 5.54f, 3.30f, 0.30f, 0.12f, 255, 246, 220, 1, GFX_HALL_KIND_LIGHT_PANEL}, // Band NO Panel
 
     // --- 2) Wand-Sockelleisten (4) und Aushang-Tafeln (3 x 2).
     // --- Rueckseite je 0,04 m vor der Wand-Innenflaeche.
@@ -107,12 +109,12 @@ static const GtaGfxHallInteriorBox kGtaGfxHallInteriorBoxes[
     {13.915f,  4.50f, 0.18f,  0.04f, 6.00f, 0.14f,  54,  96, 110, 0, GFX_HALL_KIND_SKIRTING}, // Ostleiste Petrol
     { 5.45f, -7.915f, 0.18f,  6.50f, 0.04f, 0.14f, 150,  72,  52, 0, GFX_HALL_KIND_SKIRTING}, // Suedleiste Rotbraun
     {-13.915f, 0.00f, 0.18f,  0.04f, 12.00f, 0.14f, 110, 130,  96, 0, GFX_HALL_KIND_SKIRTING}, // Westleiste Salbei
-    {-13.905f, -2.00f, 1.35f, 0.06f, 1.50f, 0.95f,  62,  48,  36, 0, GFX_HALL_KIND_BOARD_FRAME}, // Hausordnung Rahmen West
-    {-13.860f, -2.00f, 1.45f, 0.03f, 1.30f, 0.75f, 238, 232, 210, 0, GFX_HALL_KIND_BOARD_SHEET}, // Hausordnung Blatt
-    { 6.00f,  7.905f, 1.35f, 1.50f, 0.06f, 0.95f,  62,  48,  36, 0, GFX_HALL_KIND_BOARD_FRAME}, // Essensplan Rahmen Nord
-    { 6.00f,  7.860f, 1.45f, 1.30f, 0.03f, 0.75f, 246, 224, 150, 0, GFX_HALL_KIND_BOARD_SHEET}, // Essensplan Blatt
-    {13.905f,  5.20f, 1.35f, 0.06f, 1.50f, 0.95f,  62,  48,  36, 0, GFX_HALL_KIND_BOARD_FRAME}, // Deutschkurs Rahmen Ost
-    {13.860f,  5.20f, 1.45f, 0.03f, 1.30f, 0.75f, 200, 216, 224, 0, GFX_HALL_KIND_BOARD_SHEET}, // Deutschkurs Blatt
+    {-13.905f, -2.00f, 1.08f, 0.06f, 1.50f, 0.95f,  62,  48,  36, 0, GFX_HALL_KIND_BOARD_FRAME}, // Hausordnung Rahmen West
+    {-13.860f, -2.00f, 1.18f, 0.03f, 1.30f, 0.75f, 238, 232, 210, 0, GFX_HALL_KIND_BOARD_SHEET}, // Hausordnung Blatt
+    { 6.00f,  7.905f, 1.08f, 1.50f, 0.06f, 0.95f,  62,  48,  36, 0, GFX_HALL_KIND_BOARD_FRAME}, // Essensplan Rahmen Nord
+    { 6.00f,  7.860f, 1.18f, 1.30f, 0.03f, 0.75f, 246, 224, 150, 0, GFX_HALL_KIND_BOARD_SHEET}, // Essensplan Blatt
+    {13.905f,  5.20f, 1.08f, 0.06f, 1.50f, 0.95f,  62,  48,  36, 0, GFX_HALL_KIND_BOARD_FRAME}, // Deutschkurs Rahmen Ost
+    {13.860f,  5.20f, 1.18f, 0.03f, 1.30f, 0.75f, 200, 216, 224, 0, GFX_HALL_KIND_BOARD_SHEET}, // Deutschkurs Blatt
 
     // --- 3) Boden-Laeufer (8): Saum (unten, 0,16 m breiter) + Haupt-\n    // --- flaeche (oben, Mitte z = 0,035 m, hz = 0,012 m).
     { 0.50f, -2.20f, 0.011f, 1.76f, 3.56f, 0.012f, 228, 218, 188, 0, GFX_HALL_KIND_RUNNER_SEAM}, // Mittelgang Saum

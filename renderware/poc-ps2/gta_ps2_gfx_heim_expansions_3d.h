@@ -11,10 +11,11 @@
 // Bit 0 EXP_SOLARDACH (Slots 0..5, LAB-Hallendach): 4 tiefblaue
 // Photovoltaik-Module (26,56,112) auf 2 silbernen Halteschienen.
 // Die Halle ist x [-14,15..14,15], y [-8,15..8,15]; ihre Decken-
-// binder liegen bei z = 3,35..3,75 m. Die Schienen sitzen bei
-// z = 3,88 m direkt auf der Dachkante, die Module bei z = 4,02 m
-// darauf (hz = 0,07 m). Kein Eingriff in den Tuerbereich, weil
-// alles ueber dem Dach liegt.
+// binder liegen bei z = 5,80..6,20 m, Dachdeck-Oberkante 6,54 m
+// (wt-172 P0-Skalierung). Die Schienen sitzen mit Unterkante
+// 6,54 m direkt auf dem Dachdeck (cz = 6,60 m), die Module mit
+// Unterkante 6,66 m darauf (cz = 6,73 m, hz = 0,07 m). Kein
+// Eingriff in den Tuerbereich, weil alles ueber dem Dach liegt.
 //
 // Bit 1 EXP_SPRACHKURS (Slots 6..11, Ost-Hof): offener Holz-
 // Lernpavillon bei (25,-12) Osthof-Suedecke: Dach, 2 Pfosten, Tisch, Bank
@@ -134,17 +135,17 @@ struct He3dDef {
 static const He3dDef kHe3dDefs[HE3D_BOX_COUNT] = {
     // Bit 0 Solardach: 4 Module (26,56,112) + 2 Schienen silbern.
     {HE3D_GROUP_SOLAR, HE3D_PART_SOLAR_RAIL, HE3D_BIT_SOLARDACH,
-     0.0f, 3.0f, 3.88f, 7.5f, 0.12f, 0.06f, HE3D_RAIL_R, HE3D_RAIL_G, HE3D_RAIL_B, 0},
+     0.0f, 3.0f, 6.60f, 7.5f, 0.12f, 0.06f, HE3D_RAIL_R, HE3D_RAIL_G, HE3D_RAIL_B, 0},
     {HE3D_GROUP_SOLAR, HE3D_PART_SOLAR_RAIL, HE3D_BIT_SOLARDACH,
-     0.0f, -3.0f, 3.88f, 7.5f, 0.12f, 0.06f, HE3D_RAIL_R, HE3D_RAIL_G, HE3D_RAIL_B, 0},
+     0.0f, -3.0f, 6.60f, 7.5f, 0.12f, 0.06f, HE3D_RAIL_R, HE3D_RAIL_G, HE3D_RAIL_B, 0},
     {HE3D_GROUP_SOLAR, HE3D_PART_SOLAR_MODULE, HE3D_BIT_SOLARDACH,
-     -6.0f, 3.0f, 4.02f, 2.2f, 1.4f, 0.07f, HE3D_SOLAR_R, HE3D_SOLAR_G, HE3D_SOLAR_B, 0},
+     -6.0f, 3.0f, 6.73f, 2.2f, 1.4f, 0.07f, HE3D_SOLAR_R, HE3D_SOLAR_G, HE3D_SOLAR_B, 0},
     {HE3D_GROUP_SOLAR, HE3D_PART_SOLAR_MODULE, HE3D_BIT_SOLARDACH,
-     6.0f, 3.0f, 4.02f, 2.2f, 1.4f, 0.07f, HE3D_SOLAR_R, HE3D_SOLAR_G, HE3D_SOLAR_B, 0},
+     6.0f, 3.0f, 6.73f, 2.2f, 1.4f, 0.07f, HE3D_SOLAR_R, HE3D_SOLAR_G, HE3D_SOLAR_B, 0},
     {HE3D_GROUP_SOLAR, HE3D_PART_SOLAR_MODULE, HE3D_BIT_SOLARDACH,
-     -6.0f, -3.0f, 4.02f, 2.2f, 1.4f, 0.07f, HE3D_SOLAR_R, HE3D_SOLAR_G, HE3D_SOLAR_B, 0},
+     -6.0f, -3.0f, 6.73f, 2.2f, 1.4f, 0.07f, HE3D_SOLAR_R, HE3D_SOLAR_G, HE3D_SOLAR_B, 0},
     {HE3D_GROUP_SOLAR, HE3D_PART_SOLAR_MODULE, HE3D_BIT_SOLARDACH,
-     6.0f, -3.0f, 4.02f, 2.2f, 1.4f, 0.07f, HE3D_SOLAR_R, HE3D_SOLAR_G, HE3D_SOLAR_B, 0},
+     6.0f, -3.0f, 6.73f, 2.2f, 1.4f, 0.07f, HE3D_SOLAR_R, HE3D_SOLAR_G, HE3D_SOLAR_B, 0},
     // Bit 1 Sprachkurs-Pavillon auf dem Ost-Hof (25,-12) Osthof-Suedecke.
     {HE3D_GROUP_SPRACHKURS, HE3D_PART_PAV_ROOF, HE3D_BIT_SPRACHKURS,
      25.0f, -12.0f, 2.45f, 1.9f, 1.4f, 0.07f, 110, 75, 45, 0},

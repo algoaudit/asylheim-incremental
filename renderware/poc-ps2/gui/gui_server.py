@@ -53,8 +53,15 @@ GET  /api/qa-proof-img?dir=preview|run&name=<datei.png>[&modus=...]
                      -> ein QA-Bild (strikt geprueft: 400 bei falschem
                      dir/Modus, 403 bei Traversal/Nicht-Whitelist oder
                      Modus-Mismatch, 404 wenn nicht da).
-GET  /api/ps2-modules -> Studio v12: PS2-Modul- & Grafik-Pfeiler-Matrix
-                     (24 Pfeiler), nur lesend. Listet per sicherem glob
+GET  /api/proportions -> Studio v13: 1:1-Proportions-Telemetrie,
+                     nur lesend. Nutzt tools/audit_ps2_proportions.py
+                     dynamisch, falls vorhanden, sonst eingebauter
+                     Fallback auf main_ps2.cpp und die Prop-Header.
+                     JSON je Pruefung: Ist (m), Soll, PASS/WARN/FAIL,
+                     Ampel gruen/gelb/rot plus Gesamtstatus. Referenz:
+                     Spieler 1,75 m, Bulli 2,15 m.
+GET  /api/ps2-modules -> Studio v13: PS2-Modul- & Grafik-Pfeiler-Matrix
+                     (28 Pfeiler), nur lesend. Listet per sicherem glob
                      ausschliesslich gta_*.h- und hesepe_*.h-Dateien
                      direkt in poc-ps2/ (keine Unterverzeichnisse) mit
                      Groesse, Zeilenzahl, Live-Status (aktiv/vorhanden/
@@ -3374,7 +3381,8 @@ def qa_proof_path(dir_schluessel, name, modus=None):
 PS2_MODUL_RE = re.compile(r"^(?:gta|hesepe)_[a-z0-9_]+\.h$")
 PS2_TEXTUR_DATEI = "textures_embedded_v2.h"
 PS2_MAIN_FILE = POC / "main_ps2.cpp"
-# Grafik-Pfeiler 1-24 (Welle 10 + Studio-v12-Pfeiler 17-24): feste Pfeiler-Reihenfolge, dynamische
+# Grafik-Pfeiler 1-28 (Welle 10 + Studio-v12-Pfeiler 17-24 +
+# Studio-v13-Pfeiler 25-28): feste Pfeiler-Reihenfolge, dynamische
 # Zuordnung ueber Dateinamen-Schluessel. Pfeiler ohne passende Datei
 # stehen mit Status "bereit" in der Matrix (kein erfundener Bestand).
 PS2_PFEILER = [
@@ -3423,6 +3431,17 @@ PS2_PFEILER = [
      "schluessel": ("gfx_sport_feuerwehr", "sport_feuerwehr_p23")},
     {"nr": 24, "name": "Spielplatz, Pavillon & Litfaßsäulen",
      "schluessel": ("gfx_park_kiosks", "park_kiosks_p24")},
+    {"nr": 25, "name": "Historische Windmühle & Sägewerk",
+     "schluessel": ("windmill_mill_p25", "windmuehle", "saegewerk",
+                    "windmill")},
+    {"nr": 26, "name": "Kleingärten & Obstwiese",
+     "schluessel": ("kleingaerten", "kleingaerten_p26", "obstwiese",
+                    "kleingarten")},
+    {"nr": 27, "name": "Gewerbe-Hub",
+     "schluessel": ("commercial_hub_p27", "gewerbe_hub", "gewerbehub")},
+    {"nr": 28, "name": "B68-Lärmschutzwände, Brücken & Kapelle",
+     "schluessel": ("soundwall_chapel_p28", "laermschutz", "soundwall",
+                    "kapelle")},
 ]
 
 
@@ -3438,7 +3457,7 @@ def _ps2_datei_status(pfad):
 
 
 def _ps2_pfeiler_nr(name):
-    """Pfeiler-Nummer (1-24) zu einem Dateinamen oder None (weitere)."""
+    """Pfeiler-Nummer (1-28) zu einem Dateinamen oder None (weitere)."""
     klein = name.lower()
     for pfeiler in PS2_PFEILER:
         for schluessel in pfeiler["schluessel"]:
@@ -3460,13 +3479,13 @@ def _ps2_aktiv_namen():
 def ps2_modules_info():
     """PS2-Engine-Module und Grafik-Pfeiler-Stand frisch von der Platte.
 
-    Studio v12: Sicherer glob ueber gta_*.h und hesepe_*.h direkt in
+    Studio v13: Sicherer glob ueber gta_*.h und hesepe_*.h direkt in
     poc-ps2/ (kein **, keine Unterverzeichnisse, keine Nutzereingabe im
     Pfad). Jede Fundstelle muss die Namens-Regex erfuellen und nach dem
     Aufloesen direkt in poc-ps2/ liegen. Je Modul: Groesse, Zeilen,
     Live-Status (aktiv = per #include in main_ps2.cpp eingebunden,
     vorhanden = Datei da, noch nicht eingebunden, bereit = reservierter
-    Pfeiler-Platz ohne Datei) und Pfeiler-Zuordnung 1-24. Dazu der
+    Pfeiler-Platz ohne Datei) und Pfeiler-Zuordnung 1-28. Dazu der
     Status von textures_embedded_v2.h als Pfeiler 3 (Texturen v3).
     Zaehler: anzahl/gesamt_bytes zaehlen nur gta_*/hesepe_*-Module
     (wie v10); header_gesamt_mit_textur und pfeiler_module_anzahl
@@ -3543,7 +3562,7 @@ def ps2_modules_info():
     weitere = [e for e in module if e["pfeiler"] is None]
     pfeiler_module = sum(p["anzahl"] for p in pfeiler_liste)
     header_mit_textur = len(module) + (1 if textur["vorhanden"] else 0)
-    return {"ok": True, "studio": "v12", "zeit_utc": _iso(time.time()),
+    return {"ok": True, "studio": "v13", "zeit_utc": _iso(time.time()),
             "ordner": base.name, "anzahl": len(module),
             "gesamt_bytes": gesamt_bytes,
             "boxen_aufrufe_gesamt": sum(
@@ -3563,11 +3582,487 @@ def ps2_modules_info():
             "hinweis": ("Nur gta_*.h und hesepe_*.h direkt in poc-ps2/ "
                         "(sicherer glob, keine Unterverzeichnisse), "
                         "Groesse, Zeilenzahl und Live-Status je Modul, "
-                        "Grafik-Pfeiler 1-24 plus weitere Module und "
+                        "Grafik-Pfeiler 1-28 plus weitere Module und "
                         "textures_embedded_v2.h-Stand (Texturen v3) und "
-                        "Box-Aufruf-Budget (addBox) je Modul. "
+                        "Box-Aufruf-Budget (addBox) je Modul und Pfeiler "
+                        "(Pfeiler 25 Windmuehle/Saegewerk, 26 Kleingaerten/"
+                        "Obstwiese, 27 Gewerbe-Hub, 28 Laermschutz/"
+                        "Bruecken/Kapelle). "
                         "Keine Pfade, keine Geheimnisse.")}
 
+
+
+# ---------------- Studio v13: 1:1-Proportions-Telemetrie ----------------
+# Referenzmasse: Spieler 1,75 m, Bulli 2,15 m. Die dynamische Quelle ist
+# tools/audit_ps2_proportions.py (falls vorhanden); sonst greift die
+# eingebaute Fallback-Pruefung unten auf main_ps2.cpp und die
+# Prop-Header zu. Status je Pruefung: PASS (Ist erfuellt Soll),
+# WARN (knapp darunter, ab 90 % des Solls) oder FAIL. Ampel dazu:
+# PASS = gruen, WARN = gelb, FAIL = rot. Keine absoluten Pfade und
+# keine Geheimnisse in der Antwort; nur Dateinamen.
+PROPORTIONS_AUDIT_FILE = POC / "tools" / "audit_ps2_proportions.py"
+PROP_PLAYER_H_M = 1.75
+PROP_BULLI_H_M = 2.15
+
+
+def _prop_soll_text(soll):
+    if isinstance(soll, dict):
+        if "min_m" in soll:
+            return ">= %.2f m" % soll["min_m"]
+        if "range" in soll:
+            lo, hi = soll["range"]
+            return ("%.2f m" % lo) if lo == hi else ("%.2f..%.2f m" % (lo, hi))
+        if "text" in soll:
+            return soll["text"]
+    return "?"
+
+
+def _prop_ampel(status):
+    return {"PASS": "gruen", "WARN": "gelb", "FAIL": "rot"}.get(status, "rot")
+
+
+def _prop_normalize(checks, quelle, scanned):
+    # Einheitliches JSON fuer dynamische und Fallback-Pruefungen.
+    out = []
+    summary = {"pass": 0, "warn": 0, "fail": 0}
+    for c in checks or []:
+        if not isinstance(c, dict):
+            continue
+        status = str(c.get("status") or "FAIL").upper()
+        if status not in ("PASS", "WARN", "FAIL"):
+            status = "FAIL"
+        summary[status.lower()] += 1
+        soll = c.get("soll") if isinstance(c.get("soll"), dict) else {}
+        gruppe = c.get("group") or c.get("gruppe") or ""
+        quelle_c = c.get("source") or c.get("quelle") or ""
+        out.append({
+            "id": c.get("id"), "gruppe": gruppe, "group": gruppe,
+            "label": c.get("label") or c.get("id") or "",
+            "ist_m": c.get("ist_m"), "soll": soll,
+            "soll_text": _prop_soll_text(soll), "status": status,
+            "ampel": _prop_ampel(status), "source": quelle_c,
+            "quelle": quelle_c, "detail": c.get("detail") or "",
+        })
+    gesamtstatus = ("FAIL" if summary["fail"]
+                    else ("WARN" if summary["warn"] else "PASS"))
+    return {
+        "gesamtstatus": gesamtstatus, "gesamt_status": gesamtstatus,
+        "status_gesamt": gesamtstatus, "ampel": _prop_ampel(gesamtstatus),
+        "summary": {"pass": summary["pass"], "warn": summary["warn"],
+                    "fail": summary["fail"],
+                    "gesamt": summary["pass"] + summary["warn"]
+                    + summary["fail"]},
+        "checks": out, "pruefungen": out,
+        "quelle": quelle,
+        "files_scanned": [Path(n).name for n in (scanned or [])],
+    }
+
+
+def _prop_spieler_check():
+    return {
+        "id": "player_height", "group": "Referenz",
+        "label": "Spieler (Referenzhoehe)",
+        "soll": {"range": [PROP_PLAYER_H_M, PROP_PLAYER_H_M]},
+        "ist_m": PROP_PLAYER_H_M, "status": "PASS",
+        "source": "Referenzmass 1,75 m (Bulli 2,15 m)",
+        "detail": "Alle Soll-Werte sind echte Strassen- und Bau-Masse "
+                  "im Verhaeltnis zum 1,75-m-Spieler.",
+    }
+
+
+def _prop_fnum(token):
+    token = str(token).strip()
+    if token.endswith("f"):
+        token = token[:-1]
+    try:
+        return float(token)
+    except ValueError:
+        return None
+
+
+def _prop_split_args(inner):
+    parts, depth, in_str, cur, i = [], 0, False, [], 0
+    while i < len(inner):
+        ch = inner[i]
+        if in_str:
+            cur.append(ch)
+            if ch == "\\" and i + 1 < len(inner):
+                cur.append(inner[i + 1])
+                i += 2
+                continue
+            if ch == '"':
+                in_str = False
+        elif ch == '"':
+            in_str = True
+            cur.append(ch)
+        elif ch in "([{":
+            depth += 1
+            cur.append(ch)
+        elif ch in ")]}":
+            depth -= 1
+            cur.append(ch)
+        elif ch == "," and depth == 0:
+            parts.append("".join(cur).strip())
+            cur = []
+        else:
+            cur.append(ch)
+        i += 1
+    parts.append("".join(cur).strip())
+    return parts
+
+
+def _prop_find_calls(text, name, start=0, end=None):
+    if end is None:
+        end = len(text)
+    out = []
+    for m in re.finditer(r"\b" + re.escape(name) + r"\s*\(", text[start:end]):
+        open_idx = start + m.end() - 1
+        depth, in_str, i = 0, False, open_idx
+        while i < end:
+            ch = text[i]
+            if in_str:
+                if ch == "\\":
+                    i += 2
+                    continue
+                if ch == '"':
+                    in_str = False
+            elif ch == '"':
+                in_str = True
+            elif ch == "(":
+                depth += 1
+            elif ch == ")":
+                depth -= 1
+                if depth == 0:
+                    out.append(_prop_split_args(text[open_idx + 1:i]))
+                    break
+            i += 1
+    return out
+
+
+def _prop_table_rows(text):
+    return [_prop_split_args(m.group(0)[1:-1])
+            for m in re.finditer(r"\{[^{}]*\}", text or "", re.S)]
+
+
+def _prop_read(name):
+    # Nur fester Dateiname direkt in poc-ps2/ (kein Pfad von aussen).
+    try:
+        pfad = (POC / Path(name).name).resolve()
+        if pfad.parent != POC.resolve() or not pfad.is_file():
+            return ""
+        return pfad.read_text(encoding="utf-8", errors="replace")
+    except Exception:
+        return ""
+
+
+def _prop_status_min(ist, soll):
+    if ist is None:
+        return "FAIL"
+    if ist >= soll:
+        return "PASS"
+    if ist >= soll * 0.90:
+        return "WARN"
+    return "FAIL"
+
+
+def _prop_check(cid, gruppe, label, soll, ist, source, detail):
+    status = _prop_status_min(ist, soll["min_m"]) if "min_m" in soll \
+        else soll.get("_status", "FAIL")
+    if "range" in soll:
+        lo, hi = soll["range"]
+        if ist is None:
+            status = "FAIL"
+        elif lo <= ist <= hi:
+            status = "PASS"
+        elif abs(ist - lo) <= 0.15 or abs(ist - hi) <= 0.15:
+            status = "WARN"
+        else:
+            status = "FAIL"
+    soll_out = {k: v for k, v in soll.items() if not k.startswith("_")}
+    return {"id": cid, "group": gruppe, "label": label, "soll": soll_out,
+            "ist_m": (round(ist, 4) if ist is not None else None),
+            "status": status, "source": source, "detail": detail}
+
+
+def _prop_fallback_checks():
+    # Eingebaute Pruefung auf main_ps2.cpp und die Prop-Header.
+    # Gleiche Soll-Werte wie tools/audit_ps2_proportions.py.
+    main = _prop_read("main_ps2.cpp")
+    village = _prop_read("village_data.h")
+    bus = _prop_read("gta_ps2_gfx_bus_shelters.h")
+    charm = _prop_read("gta_ps2_gfx_village_charm.h")
+    guard = _prop_read("gta_ps2_gfx_guardrails_posts.h")
+    foliage = _prop_read("gta_ps2_gfx_foliage_fences.h")
+    hallhdr = _prop_read("gta_ps2_gfx_hall_interior.h")
+    heim3d = _prop_read("gta_ps2_gfx_heim_expansions_3d.h")
+    lamps = _prop_read("gta_hesepe_night_lamps.h")
+    scanned = [n for n in ("main_ps2.cpp", "village_data.h",
+                           "gta_ps2_gfx_bus_shelters.h",
+                           "gta_ps2_gfx_village_charm.h",
+                           "gta_ps2_gfx_guardrails_posts.h",
+                           "gta_ps2_gfx_foliage_fences.h",
+                           "gta_ps2_gfx_hall_interior.h",
+                           "gta_ps2_gfx_heim_expansions_3d.h",
+                           "gta_hesepe_night_lamps.h")
+               if (POC / n).is_file()]
+    checks = []
+    ceiling = None
+    ceiling_src = "main_ps2.cpp buildRoom Querbalken"
+    m = re.search(r"addBox\(0,\s*-6\.0f\s*\+\s*\(float\)bi\s*\*\s*3\.0f,\s*([0-9.]+)f", main)
+    if m:
+        ceiling = float(m.group(1))
+    else:
+        m = re.search(r"Querbalken-Unterseite z\s*=\s*([0-9]+(?:[.,][0-9]+)?)\s*m", hallhdr)
+        if m:
+            ceiling = float(m.group(1).replace(",", "."))
+            ceiling_src = "gta_ps2_gfx_hall_interior.h Kopfkommentar"
+    checks.append(_prop_check(
+        "hall_ceiling", "LAB-Halle", "Deckenhoehe (Querbalken-Unterseite)",
+        {"min_m": 5.8}, ceiling, ceiling_src,
+        "Soll >= 5,80 m bei 1,75-m-Spieler; Ist = Binder-Unterkante."))
+    part_min, part_detail = None, "keine Room-dividers gefunden"
+    div_idx = main.find("Room dividers")
+    if div_idx >= 0:
+        heights = []
+        for args in _prop_find_calls(main, "addWallBoxPTex", div_idx, div_idx + 1600):
+            if len(args) >= 5:
+                h = _prop_fnum(args[4])
+                if h is not None:
+                    heights.append(h)
+        if heights:
+            part_min = min(heights)
+            part_detail = "Trennwand-Hoehen: " + ", ".join("%.2f" % h for h in heights)
+    checks.append(_prop_check(
+        "hall_partition_min", "LAB-Halle", "niedrigste Innen-Trennwand",
+        {"min_m": 2.4}, part_min, "main_ps2.cpp buildRoom Room dividers",
+        part_detail + " (Alarm bei Stummelwaenden!)."))
+    hall_door, shop_door, shop_door_n = None, None, 0
+    for args in _prop_find_calls(main, "registerDoor"):
+        if len(args) > 8:
+            v = _prop_fnum(args[8])
+            if v is None:
+                continue
+            if args[0].strip().strip('"') == "heim-halle":
+                hall_door = v if hall_door is None else min(hall_door, v)
+            if "b->id" in args[0]:
+                shop_door_n += 1
+                shop_door = v if shop_door is None else min(shop_door, v)
+    checks.append(_prop_check(
+        "hall_door", "LAB-Halle", "physische Tuerhoehe (LAB-Halle)",
+        {"min_m": 2.45}, hall_door, 'main_ps2.cpp registerDoor "heim-halle"',
+        "Blatthoehe der Hallen-Doppeltuer."))
+    shop_wh = None
+    m = re.search(r"const float wh\s*=\s*([0-9.]+)f", main)
+    if m:
+        shop_wh = float(m.group(1))
+    checks.append(_prop_check(
+        "shop_wallh", "Dorf/Gewerbe/OSM", "Laden-wallH",
+        {"min_m": 5.0}, shop_wh, "main_ps2.cpp const float wh",
+        "Begehbare Laeden Typ 0..3."))
+    house_ist, haus_detail = shop_wh, ""
+    m = re.search(r'float wallH = isKirche \? ([0-9.]+)f : \(!strcmp\(b->id, "haus1"\) \? ([0-9.]+)f : ([0-9.]+)f\)', main)
+    if m:
+        kirche_w, haus1_w, house_w = float(m.group(1)), float(m.group(2)), float(m.group(3))
+        vals = [v for v in (shop_wh, haus1_w, house_w) if v is not None]
+        house_ist = min(vals) if vals else None
+        haus_detail = "haus1 %.2f m, Wohnhaus %.2f m (Kirche-Nave %.2f m separat Turm-Pruefung)" % (haus1_w, house_w, kirche_w)
+    osm_vals = []
+    for parts in _prop_table_rows(village):
+        if len(parts) == 20 and parts[1] == "7":
+            v = _prop_fnum(parts[19])
+            if v is not None and v > 0.5:
+                osm_vals.append(v)
+    if osm_vals:
+        haus_detail += "; OSM-hoehe min %.2f m (%d Haeuser, Detail)" % (min(osm_vals), len(osm_vals))
+    checks.append(_prop_check(
+        "house_bank_wallh", "Dorf/Gewerbe/OSM", "Wohnhaus/Bank wallH",
+        {"min_m": 6.5}, house_ist, "main_ps2.cpp wallH-Ternaer + Laden-wh",
+        haus_detail or "keine wallH-Zuweisungen gefunden."))
+    tower_top = None
+    t_idx = main.find("Kirchturm mit Spitzhelm")
+    if t_idx >= 0:
+        t_end = main.find("R12: Strebepfeiler", t_idx)
+        if t_end < 0:
+            t_end = t_idx + 3000
+        tops = []
+        for args in _prop_find_calls(main, "addBox", t_idx, t_end):
+            if len(args) >= 6 and args[0].strip() == "tx2":
+                z0, hz = _prop_fnum(args[2]), _prop_fnum(args[5])
+                if z0 is not None and hz is not None:
+                    tops.append(z0 + hz)
+        if tops:
+            tower_top = max(tops)
+    checks.append(_prop_check(
+        "church_tower", "Dorf/Gewerbe/OSM", "Kirchturm (inkl. Kreuz)",
+        {"min_m": 22.0}, tower_top, "main_ps2.cpp Kirchturm addBox(tx2,...)",
+        "Oberste Turm-Boxenoberkante."))
+    checks.append(_prop_check(
+        "shop_doors", "Dorf/Gewerbe/OSM", "Laden-Tueren (Blatthoehe)",
+        {"min_m": 2.45}, shop_door, "main_ps2.cpp registerDoor(b->id,...)",
+        "%d b->id-Tueren." % shop_door_n))
+
+    roof_bottoms = []
+    for parts in _prop_table_rows(bus):
+        if len(parts) == 12 and parts[11] == "0":
+            z, hz = _prop_fnum(parts[2]), _prop_fnum(parts[6])
+            if z is not None and hz is not None:
+                roof_bottoms.append(z - hz)
+    checks.append(_prop_check(
+        "bus_shelter_roof", "Ausstattung & Umwelt", "Bushaltestellen-Dach (Unterkante)",
+        {"min_m": 2.65}, (min(roof_bottoms) if roof_bottoms else None),
+        "gta_ps2_gfx_bus_shelters.h kind=0 (Dach)",
+        "%d Daecher; Kopffreiheit ueber 1,75-m-Spieler." % len(roof_bottoms)))
+    sign_tops = []
+    for parts in _prop_table_rows(charm):
+        if len(parts) >= 8 and parts[1] == "VC_PART_SIGN_PANEL":
+            cz, hz = _prop_fnum(parts[4]), _prop_fnum(parts[7])
+            if cz is not None and hz is not None:
+                sign_tops.append(cz + hz)
+    checks.append(_prop_check(
+        "town_sign_height", "Ausstattung & Umwelt", "Ortsschilder (Tafel-Oberkante)",
+        {"min_m": 2.80}, (min(sign_tops) if sign_tops else None),
+        "gta_ps2_gfx_village_charm.h VC_PART_SIGN_PANEL",
+        "%d Tafeln HESEPE/STADT BRAMSCHE." % len(sign_tops)))
+    post_hs = []
+    for parts in _prop_table_rows(guard):
+        if len(parts) == 13 and parts[12] == "1":
+            hz = _prop_fnum(parts[6])
+            if hz is not None:
+                post_hs.append(2.0 * hz)
+    checks.append(_prop_check(
+        "delineator_post", "Ausstattung & Umwelt", "Leitpfosten (Reflektor)",
+        {"min_m": 0.95}, (min(post_hs) if post_hs else None),
+        "gta_ps2_gfx_guardrails_posts.h kind=1",
+        "%d Pfosten; Hoehe = 2*hz." % len(post_hs)))
+    tree_tops = []
+    for parts in _prop_table_rows(foliage):
+        if parts and parts[-1] == "FFX_KIND_CROWN_TOP" and len(parts) >= 6:
+            z0, h = _prop_fnum(parts[2]), _prop_fnum(parts[5])
+            if z0 is not None and h is not None:
+                tree_tops.append(z0 + h)
+    checks.append(_prop_check(
+        "trees", "Ausstattung & Umwelt", "Baeume (Kronenoberkante)",
+        {"min_m": 8.0}, (min(tree_tops) if tree_tops else None),
+        "gta_ps2_gfx_foliage_fences.h FFX_KIND_CROWN_TOP",
+        "%d Oberkronen; Ist = niedrigste Baumspitze." % len(tree_tops)))
+    lamp_top = None
+    mz = re.search(r"#define NL_HEAD_Z ([0-9.]+)f", lamps)
+    mh = re.search(r"#define NL_HEAD_HZ ([0-9.]+)f", lamps)
+    if mz and mh:
+        lamp_top = float(mz.group(1)) + float(mh.group(1))
+    checks.append(_prop_check(
+        "street_lamps", "Ausstattung & Umwelt", "Strassenlaternen (Leuchtkopf-Oberkante)",
+        {"min_m": 6.4}, lamp_top, "gta_hesepe_night_lamps.h NL_HEAD_Z/HZ",
+        "Leuchtkopf-Oberkante = NL_HEAD_Z + NL_HEAD_HZ."))
+    solar_bottoms = []
+    for parts in _prop_table_rows(heim3d):
+        if len(parts) >= 9 and parts[1] == "HE3D_PART_SOLAR_MODULE":
+            cz, hz = _prop_fnum(parts[5]), _prop_fnum(parts[8])
+            if cz is not None and hz is not None:
+                solar_bottoms.append(cz - hz)
+    solar_ist = min(solar_bottoms) if solar_bottoms else None
+    if solar_ist is not None and ceiling is not None and solar_ist > ceiling:
+        solar_status, solar_note = "PASS", "Solar-Unterkante ueber Hallendecke."
+    elif solar_ist is None:
+        solar_status, solar_note = "FAIL", "keine Solarmodule gefunden."
+    else:
+        solar_status, solar_note = "FAIL", "Solarmodule NICHT ueber der Hallendecke!"
+    solar_soll = {"_status": solar_status,
+                  "above_ceiling_m": ceiling,
+                  "text": ("> Decke %.2f m" % ceiling if ceiling is not None else "> Decke")}
+    checks.append(_prop_check(
+        "hall_solar_above_ceiling", "LAB-Halle", "Solardach ueber Hallendecke",
+        solar_soll, solar_ist, "gta_ps2_gfx_heim_expansions_3d.h HE3D_PART_SOLAR_MODULE",
+        solar_note))
+    rail_tops, curve_czs = [], []
+    for parts in _prop_table_rows(guard):
+        if len(parts) == 13 and parts[12] == "0":
+            z, hz = _prop_fnum(parts[2]), _prop_fnum(parts[6])
+            if z is not None and hz is not None:
+                rail_tops.append(z + hz)
+        elif len(parts) == 13 and parts[12] == "2":
+            z = _prop_fnum(parts[2])
+            if z is not None:
+                curve_czs.append(z)
+    checks.append(_prop_check(
+        "guardrail_top", "Ausstattung & Umwelt", "Leitplanke (Oberkante, Zusatz)",
+        {"min_m": 0.90}, (max(rail_tops) if rail_tops else None),
+        "gta_ps2_gfx_guardrails_posts.h kind=0",
+        "%d Planken; deutsche Normhoehe ~0,90 m." % len(rail_tops)))
+    checks.append(_prop_check(
+        "curve_sign_height", "Ausstattung & Umwelt", "Kurven-Richtungstafeln Mitte (Zusatz)",
+        {"range": [2.15, 2.55]}, (min(curve_czs) if curve_czs else None),
+        "gta_ps2_gfx_guardrails_posts.h kind=2",
+        "%d Tafeln; Soll 2,15..2,55 m (ueber PKW-Dach)." % len(curve_czs)))
+    column_tops, dhl_tops = [], []
+    for parts in _prop_table_rows(charm):
+        if len(parts) >= 8 and parts[1] == "VC_PART_FOUNT_COLUMN":
+            cz, hz = _prop_fnum(parts[4]), _prop_fnum(parts[7])
+            if cz is not None and hz is not None:
+                column_tops.append(cz + hz)
+        if len(parts) >= 8 and parts[2].startswith("838"):
+            cz, hz = _prop_fnum(parts[4]), _prop_fnum(parts[7])
+            if cz is not None and hz is not None:
+                dhl_tops.append(cz + hz)
+    checks.append(_prop_check(
+        "fountain_column", "Ausstattung & Umwelt", "Brunnensaeule bis (Zusatz)",
+        {"min_m": 2.45}, (min(column_tops) if column_tops else None),
+        "gta_ps2_gfx_village_charm.h VC_PART_FOUNT_COLUMN",
+        "Dorfbrunnen Kirchplatz; Soll-Oberkante 2,45 m."))
+    checks.append(_prop_check(
+        "dhl_station_height", "Ausstattung & Umwelt", "DHL-Paketstation gesamt (Zusatz)",
+        {"range": [2.25, 2.25]}, (max(dhl_tops) if dhl_tops else None),
+        "gta_ps2_gfx_village_charm.h Post-Punkte x=838",
+        "Gesamthoehe Soll exakt 2,25 m."))
+    return checks, scanned
+
+
+def _prop_via_audit_datei():
+    # Dynamisch: tools/audit_ps2_proportions.py laden und ausfuehren.
+    # Rueckgabe (checks, scanned, quelle) oder None bei jedem Fehler.
+    try:
+        if not PROPORTIONS_AUDIT_FILE.is_file():
+            return None
+        import importlib.util
+        spec = importlib.util.spec_from_file_location(
+            "studio_audit_ps2_proportions", PROPORTIONS_AUDIT_FILE)
+        if spec is None or spec.loader is None:
+            return None
+        modul = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(modul)
+        bericht = modul.run_audit(POC)
+        scanned = [Path(n).name for n in bericht.get("files_scanned", [])]
+        return (bericht.get("checks") or [], scanned,
+                "audit_ps2_proportions.py (dynamisch geladen)")
+    except Exception:
+        return None
+
+
+def proportions_info():
+    # Studio v13: 1:1-Proportions-Telemetrie frisch von der Platte.
+    # Dynamische Quelle zuerst, sonst eingebauter Fallback; der
+    # Spieler-Referenzcheck (1,75 m) steht immer an erster Stelle.
+    dynamisch = _prop_via_audit_datei()
+    if dynamisch is not None:
+        checks, scanned, quelle = dynamisch
+    else:
+        checks, scanned = _prop_fallback_checks()
+        quelle = "eingebauter Fallback (main_ps2.cpp + Prop-Header)"
+    basis = _prop_normalize([_prop_spieler_check()] + list(checks),
+                            quelle, scanned)
+    basis.update({
+        "ok": True, "studio": "v13", "zeit_utc": _iso(time.time()),
+        "player_h_m": PROP_PLAYER_H_M, "bulli_h_m": PROP_BULLI_H_M,
+        "hinweis": ("1:1-Architektur-Metriken gegen den 1,75-m-Spieler: "
+                    "LAB-Decke, niedrigste Hallen-Trennwand, Hallen- und "
+                    "Laden-Tueren, Laden-wallH, Wohnhaus/Bank, Kirchturm, "
+                    "Baeume, Laternen, Bushaltestellen und Ortsschilder. "
+                    "Je Pruefung Ist in m, Soll und PASS/WARN/FAIL mit "
+                    "Ampel gruen/gelb/rot; Gesamtstatus aus allen "
+                    "Pruefungen. Nur lesend, keine Pfade, keine "
+                    "Geheimnisse."),
+    })
+    return basis
 
 
 def _file_text(path, limit=None):
@@ -4172,6 +4667,16 @@ class Handler(BaseHTTPRequestHandler):
             except Exception as e:
                 self.send_body(500, json.dumps({"ok": False, "error": str(e)}))
             return
+        if route == "/api/proportions":
+            # Studio v13, nur lesend: Proportions-Telemetrie ueber
+            # audit_ps2_proportions.py (dynamisch) oder Fallback
+            # (siehe proportions_info). Keine Nutzereingabe im Pfad.
+            try:
+                self.send_body(200, json.dumps(proportions_info(), indent=2,
+                                               ensure_ascii=False))
+            except Exception as e:
+                self.send_body(500, json.dumps({"ok": False, "error": str(e)}))
+            return
         if route == "/api/textures":
             self.send_body(200, json.dumps(textures_info(), indent=2))
             return
@@ -4260,6 +4765,15 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_HEAD(self):
         route = self.path.split("?")[0]
+        if route == "/api/proportions":
+            try:
+                body = json.dumps(proportions_info(), indent=2,
+                                  ensure_ascii=False).encode("utf-8")
+                self.send_head_only(200, body)
+            except Exception as e:
+                body = json.dumps({"ok": False, "error": str(e)})
+                self.send_head_only(500, body)
+            return
         if route == "/api/ps2-modules":
             try:
                 body = json.dumps(ps2_modules_info(), indent=2,

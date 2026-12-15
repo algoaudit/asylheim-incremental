@@ -48,13 +48,13 @@
 //   Gruppe C (12 = 6x2): je Geschaeft eine leuchtende
 //     Fensterfront (glow = 1, warmes Glas) UNTER den be-
 //     stehenden Frontfenstern aus buildVillageBuilding
-//     (Fensterzarge z 0,62..1,51, Glas 0,70..1,43; unsere
-//     Front z 0,08..0,58) plus eine Markise (z 1,85..2,05)
-//     zwischen Bestand-Fenster (Oberkante 1,51) und Gold-
-//     leiste/Schildband (ab 2,35). Fronten: Nahversorger
+//     (Fensterzarge z 0,62..2,07, Glas 0,72..1,97; unsere
+//     Front z 0,08..0,58) plus eine Markise (z 2,85..3,05)
+//     ueber der 2,50-m-Tuer und den Schaufenstern, unter
+//     Goldleiste/Schildband (Mitte z 3,9-4,6). Fronten: Nahversorger
 //     markt (8,-40), Bank (-19,-40), Baumarkt (-5,5,-40,5,
 //     Ostsegment - kein Wandbild dort), Tankstelle
-//     (20,-25,1, unter dem Vordach z ab 2,48), Sonderpos-
+//     (20,-25,1, unter dem Vordach z ab 2,85), Sonderpos-
 //     ten B68 (1020,300, suedliche Gewerbefront y = 272,5,
 //     Bus-Haltestelle bei (1024,260) bleibt frei), Bahn-
 //     hof-Kiosk bahnhof (50,-58, Ostsegment; Wartehaus-
@@ -185,22 +185,22 @@ static const P19Def kP19Streetlife[P19_BOX_COUNT] = {
     {P19_KIND_SIGN, P19_PART_SIGN_PLATE, 718.0f, -528.0f, 1.65f, 0.90f, 0.05f, 0.45f, 240, 200, 40, 9, 0},
     // Gruppe C: Nahversorger markt (8,-40), Westsegment Nord
     {P19_KIND_SHOP, P19_PART_SHOP_WIN, 4.55f, -36.17f, 0.33f, 1.75f, 0.05f, 0.25f, 255, 196, 105, -1, 1},
-    {P19_KIND_SHOP, P19_PART_SHOP_AWN, 4.55f, -35.98f, 1.95f, 1.95f, 0.45f, 0.10f, 52, 120, 62, -1, 0},
+    {P19_KIND_SHOP, P19_PART_SHOP_AWN, 4.55f, -35.98f, 2.95f, 1.95f, 0.45f, 0.10f, 52, 120, 62, -1, 0},
     // Gruppe C: Bank (-19,-40), Westsegment Nord
     {P19_KIND_SHOP, P19_PART_SHOP_WIN, -22.45f, -36.17f, 0.33f, 1.75f, 0.05f, 0.25f, 255, 206, 120, -1, 1},
-    {P19_KIND_SHOP, P19_PART_SHOP_AWN, -22.45f, -35.98f, 1.95f, 1.95f, 0.45f, 0.10f, 150, 120, 60, -1, 0},
+    {P19_KIND_SHOP, P19_PART_SHOP_AWN, -22.45f, -35.98f, 2.95f, 1.95f, 0.45f, 0.10f, 150, 120, 60, -1, 0},
     // Gruppe C: Baumarkt (-5,5,-40,5), Ostsegment Nord
     {P19_KIND_SHOP, P19_PART_SHOP_WIN, -1.8f, -36.17f, 0.33f, 2.0f, 0.05f, 0.25f, 255, 196, 105, -1, 1},
-    {P19_KIND_SHOP, P19_PART_SHOP_AWN, -1.8f, -35.98f, 1.95f, 2.2f, 0.45f, 0.10f, 150, 60, 45, -1, 0},
+    {P19_KIND_SHOP, P19_PART_SHOP_AWN, -1.8f, -35.98f, 2.95f, 2.2f, 0.45f, 0.10f, 150, 60, 45, -1, 0},
     // Gruppe C: Tankstelle (20,-25,1), Westsegment Sued
     {P19_KIND_SHOP, P19_PART_SHOP_WIN, 17.05f, -28.43f, 0.33f, 1.25f, 0.05f, 0.25f, 255, 214, 140, -1, 1},
-    {P19_KIND_SHOP, P19_PART_SHOP_AWN, 17.05f, -28.62f, 1.95f, 1.45f, 0.45f, 0.10f, 200, 110, 30, -1, 0},
+    {P19_KIND_SHOP, P19_PART_SHOP_AWN, 17.05f, -28.62f, 2.95f, 1.45f, 0.45f, 0.10f, 200, 110, 30, -1, 0},
     // Gruppe C: Sonderposten B68 (1020,300), Suedfront y=272,5
     {P19_KIND_SHOP, P19_PART_SHOP_WIN, 1000.0f, 272.17f, 0.33f, 3.0f, 0.05f, 0.25f, 255, 196, 105, -1, 1},
-    {P19_KIND_SHOP, P19_PART_SHOP_AWN, 1000.0f, 271.98f, 1.95f, 3.4f, 0.45f, 0.10f, 170, 60, 60, -1, 0},
+    {P19_KIND_SHOP, P19_PART_SHOP_AWN, 1000.0f, 271.98f, 2.95f, 3.4f, 0.45f, 0.10f, 170, 60, 60, -1, 0},
     // Gruppe C: Bahnhof-Kiosk bahnhof (50,-58), Ostsegment Nord
     {P19_KIND_SHOP, P19_PART_SHOP_WIN, 52.95f, -54.67f, 0.33f, 1.25f, 0.05f, 0.25f, 255, 206, 120, -1, 1},
-    {P19_KIND_SHOP, P19_PART_SHOP_AWN, 52.95f, -54.48f, 1.95f, 1.45f, 0.45f, 0.10f, 120, 110, 90, -1, 0},
+    {P19_KIND_SHOP, P19_PART_SHOP_AWN, 52.95f, -54.48f, 2.95f, 1.45f, 0.45f, 0.10f, 120, 110, 90, -1, 0},
     // Gruppe D: Stromkasten LAB-West (-17,2,-9,8)
     {P19_KIND_YARD, P19_PART_BOX_BODY, -17.2f, -9.8f, 0.55f, 0.45f, 0.35f, 0.55f, 150, 155, 150, 9, 0},
     {P19_KIND_YARD, P19_PART_BOX_LID, -17.2f, -9.8f, 1.14f, 0.52f, 0.42f, 0.06f, 110, 115, 110, 9, 0},

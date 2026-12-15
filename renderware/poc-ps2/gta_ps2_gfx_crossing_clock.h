@@ -57,12 +57,13 @@
 //     Strasse versetzt (Nordost- und Suedwestseite), nie in der Spur.
 //   Kirchturm der aktiven Linie: Kirche (40,-49,5) in
 //     village_data.h; Turm an der Nordostecke AUSSERHALB des
-//     Schiffs, Schaft-Mitte (45,45,-43,05), Halbmass 0,85 m,
-//     Hoehe 6,0 m (buildVillageBuilding in main_ps2.cpp). Das
-//     Blatt liegt in drei duennen Schichten vor der Westwand
-//     (x = 44,6): Rahmenmitte x = 44,50, Blatt x = 44,40, Zeiger
-//     x = 44,27; Mitte y = -43,05, z = 4,70. Die vorhandene
-//     Sued-Glow-Tafel des Turms (45,45,-43,93,z 4,6) bleibt frei.
+//     Schiffs, Schaft-Mitte (45,45,-43,05), Halbmass 1,10 m,
+//     Schaft bis 16,5 m, Glockenstuhl ab 16,8 m, Spitze 25,7 m
+//     (buildVillageBuilding in main_ps2.cpp). Das Blatt liegt
+//     in drei duennen Schichten vor der Westwand (x = 44,35):
+//     Rahmenmitte x = 44,25, Blatt x = 44,15, Zeiger x = 44,02;
+//     Mitte y = -43,05, z = 14,80. Die vorhandene
+//     Sued-Glow-Tafel des Turms (45,45,-44,18,z 17,9) bleibt frei.
 //
 // TICK (je Bildfolge): ccTick mit dt in Sekunden (0..0,25 geklemmt),
 // der RB18-Kopfposition (rb18X/rb18Y aus dem Alive-Stand der
@@ -133,15 +134,16 @@
 #define CC_LAMP_OFF 0.24f
 
 // Kirchturm-Uhr an der Westwand des aktiven Turmschafts
-// (Mitte (45,45,-43,05), Halbmass 0,85 m, Westwand x = 44,6):
+// (Mitte (45,45,-43,05), Halbmass 1,10 m, Westwand x = 44,35):
 // Rahmen, Blatt und Zeiger liegen in drei duennen Schichten vor
-// der Wand, Mitte bei y = -43,05, z = 4,70 (unter der Kappe bei
-// z = 6,0). Blattmassen auf den 1,7-m-Schaft skaliert.
+// der Wand, Mitte bei y = -43,05, z = 14,80 (unter dem
+// Glockenstuhl ab z = 16,8; Turmspitze 25,7 m, s. main_ps2.cpp).
+// Blattmassen auf den 2,2-m-Schaft skaliert.
 #define CC_DIAL_Y (-43.05f)
-#define CC_DIAL_Z 4.70f
-#define CC_FRAME_X 44.50f
-#define CC_FACE_X 44.40f
-#define CC_HAND_X 44.27f
+#define CC_DIAL_Z 14.80f
+#define CC_FRAME_X 44.25f
+#define CC_FACE_X 44.15f
+#define CC_HAND_X 44.02f
 #define CC_FRAME_R 38
 #define CC_FRAME_G 40
 #define CC_FRAME_B 48
@@ -572,8 +574,8 @@ static inline void ccBoxPose(int box, int near, int night,
         cen[1] = CC_DIAL_Y;
         cen[2] = CC_DIAL_Z;
         half[0] = 0.08f;
-        half[1] = 0.72f;
-        half[2] = 0.72f;
+        half[1] = 0.95f;
+        half[2] = 0.95f;
         ccAxes(0, 0, 0, ax0, ax1, ax2);
         col[0] = CC_FRAME_R;
         col[1] = CC_FRAME_G;
@@ -583,8 +585,8 @@ static inline void ccBoxPose(int box, int near, int night,
         cen[1] = CC_DIAL_Y;
         cen[2] = CC_DIAL_Z;
         half[0] = 0.06f;
-        half[1] = 0.60f;
-        half[2] = 0.60f;
+        half[1] = 0.80f;
+        half[2] = 0.80f;
         ccAxes(0, 0, 0, ax0, ax1, ax2);
         if (night) {
             col[0] = CC_FACE_NIGHT_R;
@@ -606,20 +608,20 @@ static inline void ccBoxPose(int box, int near, int night,
         dirY = ax1[1];
         dirZ = ax1[2];
         if (box == 12) {
-            dist = 0.26f;
-            halfY = 0.24f;
+            dist = 0.34f;
+            halfY = 0.32f;
             halfZ = 0.07f;
         } else if (box == 13) {
-            dist = 0.36f;
-            halfY = 0.32f;
+            dist = 0.48f;
+            halfY = 0.43f;
             halfZ = 0.05f;
         } else if (box == 14) {
-            dist = -0.17f;
-            halfY = 0.15f;
+            dist = -0.22f;
+            halfY = 0.20f;
             halfZ = 0.07f;
         } else {
-            dist = -0.19f;
-            halfY = 0.18f;
+            dist = -0.25f;
+            halfY = 0.24f;
             halfZ = 0.05f;
         }
         cen[0] = CC_HAND_X;
