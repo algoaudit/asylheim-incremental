@@ -131,6 +131,19 @@ export const RESIDENTIAL_STREETS = [
   { id: 'ort-dorfmitte', x0: 286, z0: 32, x1: 286, z1: 128, step: 11 }
 ];
 
+/* Zwei niedersaechsische Windraeder auf den weiten Feldern suedwestlich
+   der B218 (Nord ist -Z): klar abseits aller Strassen (190 bzw. 355 m zur
+   B218) und Haeuser (215 bzw. 343 m). 34-m-Turm, Gondel, 3 Blaetter. */
+export const WIND_TURBINE_CFG = {
+  towerH: 34, hubH: 32.8, rotorRadius: 10.5, bladeRoot: 0.9,
+  nacelleLen: 6.4, nacelleW: 2.3, nacelleH: 2.5,
+  towerBaseR: 2.3, towerTopR: 1.05, keepOutR: 16
+};
+export const HESEPE_WIND_TURBINES = [
+  { id: 'hesepe-sw-1', x: -430, z: 330, yaw: 0.62, rotorSpeed: 0.42, phase: 0.4 },
+  { id: 'hesepe-sw-2', x: -285, z: 495, yaw: 0.95, rotorSpeed: 0.36, phase: 2.1 }
+];
+
 /* Deterministischer Zufall, damit Layout und Test identisch bleiben. */
 export function mulberry32(seed) {
   let a = seed >>> 0;
@@ -160,6 +173,9 @@ function housePlotOk(x, z) {
   if (Math.abs(x - W.railX) < 22 && z > 18 && z < 175) return false;
   for (const ear of HESEPE_EARS) {
     if (Math.hypot(x - ear.cx, z - ear.cz) < 25) return false;
+  }
+  for (const t of HESEPE_WIND_TURBINES) {
+    if (Math.hypot(x - t.x, z - t.z) < WIND_TURBINE_CFG.keepOutR + 4) return false;
   }
   return true;
 }
@@ -243,6 +259,9 @@ export function generateTrees(houses) {
     if (Math.hypot(x - 180, z - 140) < 42) return false;
     for (const ear of HESEPE_EARS) {
       if (Math.hypot(x - ear.cx, z - ear.cz) < 22) return false;
+    }
+    for (const t of HESEPE_WIND_TURBINES) {
+      if (Math.hypot(x - t.x, z - t.z) < WIND_TURBINE_CFG.keepOutR) return false;
     }
     if (nearHouse(x, z)) return false;
     return true;
@@ -694,6 +713,88 @@ export function lanternGlowAt(hour, dayElev) {
   return Number.isFinite(e) ? (e < 0.18 ? 1 : 0) : 0;
 }
 
+/* Abend-/Nacht-Fenster an Kirche, Bahnhof und Sonderpostenmarkt: gleiche
+   Rampe wie die Laternen (ab 17:30 Uhr hoch, nachts an, morgens aus),
+   nur ueber emissiveIntensity — null Zusatz-Lichter. */
+export function eveningWindowGlowAt(hour, dayElev) {
+  return lanternGlowAt(hour, dayElev);
+}
+export function eveningWindowTransforms() {
+  const W = HESEPE_WORLD;
+  const out = [];
+  const add = (building, x, y, z, sx, sy, sz) => out.push({ building, x, y, z, sx, sy, sz });
+  // Kirche Hesepe: Langhaus-Seiten (8) + Turmfenster Ost/West (4).
+  for (const sx of [-1, 1]) {
+    for (let i = 0; i < 4; i++) add('kirche', W.churchX + sx * 6.12, 5.2, W.churchZ - 8.5 + i * 5.7, 0.14, 2.6, 1.6);
+    for (const y of [17.5, 22]) add('kirche', W.churchX + sx * 2.36, y, W.churchZ - 14.5, 0.14, 2.2, 1.5);
+  }
+  // Bahnhof Hesepe: West- und Ostfassade (8).
+  const bx = W.railX + 11;
+  for (const sx of [-1, 1]) {
+    for (let i = 0; i < 4; i++) add('bahnhof', bx + sx * 4.56, 2.9, W.stationZ - 7 + i * 4.6, 0.14, 1.8, 2.6);
+  }
+  // Sonderpostenhalle (rotes Dach): Nord-/Suedfassade (14) + Westseite (2).
+  for (const sz of [-1, 1]) {
+    for (let i = 0; i < 7; i++) add('sonderposten', W.gewerbeX - 18 + i * 6, 4.3, W.gewerbeZ + sz * 13.06, 3.2, 2.0, 0.14);
+  }
+  for (const sz of [-1, 1]) add('sonderposten', W.gewerbeX - 24.06, 4.3, W.gewerbeZ + sz * 5, 0.14, 2.0, 3.2);
+  return out;
+}
+
+/* Windraeder: Rotoren drehen langsam im Wind (Zustand + Schritt wie bei
+   Wolken/Voegeln). Das rote Flugwarnlicht auf der Gondel blinkt nur
+   abends/nachts (hour >= 18 || hour < 6), tagsueber bleibt es aus. */
+export function createWindTurbineState(defs = HESEPE_WIND_TURBINES) {
+  return (defs || HESEPE_WIND_TURBINES).map((d) => ({ ...d, angle: Number(d.phase) || 0 }));
+}
+export function stepWindTurbines(state, dt) {
+  const step = Math.max(0, Number(dt) || 0);
+  const TAU = Math.PI * 2;
+  for (const t of state || []) {
+    const speed = Number(t.rotorSpeed) || 0.4;
+    t.angle = (((Number(t.angle) || 0) + speed * step) % TAU + TAU) % TAU;
+  }
+  return state;
+}
+export const WIND_LIGHT_ON_COLOR = 0xff2a18;
+export const WIND_LIGHT_OFF_COLOR = 0x571a12;
+export function windLightActiveAt(hour) {
+  const h = Number(hour);
+  if (!Number.isFinite(h)) return false;
+  const hh = ((h % 24) + 24) % 24;
+  return hh >= 18 || hh < 6;
+}
+export function windLightOnAt(hour, elapsed) {
+  if (!windLightActiveAt(hour)) return false;
+  const e = Math.max(0, Number(elapsed) || 0);
+  return (e % 1.6) < 0.9;
+}
+export function windLightIntensityAt(hour, elapsed) {
+  return windLightOnAt(hour, elapsed) ? 2.8 : 0;
+}
+export function windLightStateAt(hour, elapsed) {
+  const active = windLightActiveAt(hour);
+  const on = windLightOnAt(hour, elapsed);
+  return {
+    active, on,
+    intensity: on ? 2.8 : 0,
+    color: on ? WIND_LIGHT_ON_COLOR : WIND_LIGHT_OFF_COLOR
+  };
+}
+
+/* B68-Schilderbruecke (Hinweis-Portal) noerdlich der Anschlussstelle:
+   Steht auf der B68 bei z=64 (76 m noerdlich der B218, jenseits der
+   Brueckenrampe), Tafel-Unterkante 5,65 m ueber der Fahrbahn. */
+
+export const GANTRY_TEXT = 'B68 Bramsche / Osnabrück | B218 Hesepe / LAB';
+export const HESEPE_GANTRY = {
+  id: 'b68-nordportal',
+  x: HESEPE_WORLD.b68X, z: 64,
+  span: 23, legOffset: 11.5, legH: 9.3, beamY: 9.0,
+  panelW: 12.8, panelH: 3.2, panelY: 7.25, clearanceM: 5.65,
+  canvasW: 1024, canvasH: 256, text: GANTRY_TEXT
+};
+
 /* GPS-Wegpunkt auf der Weltkarte: Pixel (M-Karte) <-> Welt (1400 m),
    Entfernung und 8-Wind-Richtung vom Spieler aus. Norden ist -Z. */
 export const COMPASS_8 = ['N', 'NO', 'O', 'SO', 'S', 'SW', 'W', 'NW'];
@@ -1007,6 +1108,28 @@ function richtungPanel(text, w = 6.4, h = 1.6) {
     g.lineTo(872, 150);
     g.closePath();
     g.fill();
+  });
+}
+/* Schilderbruecken-Tafel: gestochen scharfe 1024-px-Canvas-Textur,
+   einzeilig mit Auto-Fit, gelb wie die Bundesstrassen-Wegweiser. */
+function gantryPanel() {
+  const G = HESEPE_GANTRY;
+  return canvasPanel(G.panelW, G.panelH, G.canvasW, G.canvasH, 0xffd800, (g, W, H) => {
+    g.fillStyle = '#ffd800';
+    g.fillRect(0, 0, W, H);
+    g.strokeStyle = '#111111';
+    g.lineWidth = 16;
+    g.strokeRect(10, 10, W - 20, H - 20);
+    g.fillStyle = '#111111';
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    let size = 92;
+    g.font = `900 ${size}px "Red Hat Display", Arial, sans-serif`;
+    while (size > 28 && g.measureText(G.text).width > W - 72) {
+      size -= 4;
+      g.font = `900 ${size}px "Red Hat Display", Arial, sans-serif`;
+    }
+    g.fillText(G.text, W / 2, H / 2 + 4, W - 64);
   });
 }
 function busStopPanel(label, w = 1.2, h = 1.85) {
@@ -1764,6 +1887,113 @@ export function buildHesepeWorld(opts = {}) {
   }
   updateCloudMeshes(0, 1, undefined);
 
+  /* Pass: 2 Windraeder auf den Suedwest-Feldern, B68-Schilderbruecke
+     noerdlich der Anschlussstelle und warmgoldene Abendfenster an
+     Kirche, Bahnhof und Sonderpostenmarkt. Ultrakompakt: Tuerme,
+     Gondeln, Pads, Flugwarnlichter und Fenster je EIN InstancedMesh,
+     Rotoren nur 2 Gruppen mit je 3 Blaettern. Null neue Lichter:
+     Flugwarnlicht und Fenster leuchten nur ueber emissiveIntensity. */
+  let currentWindowGlow = 0;
+  let currentWindLightIntensity = 0;
+  const eveningWindowMat = new THREE.MeshStandardMaterial({
+    color: 0x6b5322, emissive: 0xffb84d, emissiveIntensity: 0, roughness: 0.4, metalness: 0.05
+  });
+  const windowXforms = eveningWindowTransforms();
+  const eveningWindowMesh = new THREE.InstancedMesh(
+    new THREE.BoxGeometry(1, 1, 1), eveningWindowMat, Math.max(1, windowXforms.length)
+  );
+  eveningWindowMesh.name = 'hesepe-evening-windows';
+  eveningWindowMesh.castShadow = false;
+  windowXforms.forEach((w, i) => setInst(eveningWindowMesh, i, w.x, w.y, w.z, 0, w.sx, w.sy, w.sz));
+  eveningWindowMesh.instanceMatrix.needsUpdate = true;
+  group.add(eveningWindowMesh);
+
+  const gantryCfg = HESEPE_GANTRY;
+  const gantryGroup = new THREE.Group();
+  gantryGroup.name = 'hesepe-b68-gantry';
+  gantryGroup.position.set(gantryCfg.x, 0, gantryCfg.z);
+  group.add(gantryGroup);
+  for (const sx of [-1, 1]) {
+    boxMesh(gantryGroup, 0.6, gantryCfg.legH, 0.6, HM.guard, sx * gantryCfg.legOffset, gantryCfg.legH / 2, 0);
+    addObstacle(gantryCfg.x + sx * gantryCfg.legOffset, gantryCfg.z, 1.4);
+    addBulliBlocker(gantryCfg.x + sx * gantryCfg.legOffset, gantryCfg.z, 1.8);
+  }
+  boxMesh(gantryGroup, gantryCfg.span + 0.6, 0.55, 0.7, HM.guard, 0, gantryCfg.beamY, 0);
+  const gantryBoard = gantryPanel();
+  gantryBoard.name = 'hesepe-b68-gantry-panel';
+  gantryBoard.position.set(0, gantryCfg.panelY, 0.38);
+  gantryGroup.add(gantryBoard);
+
+  const WC = WIND_TURBINE_CFG;
+  const windState = createWindTurbineState();
+  const windTowerMesh = new THREE.InstancedMesh(
+    new THREE.CylinderGeometry(WC.towerTopR, WC.towerBaseR, WC.towerH, 10), HM.white, Math.max(1, windState.length)
+  );
+  windTowerMesh.name = 'hesepe-wind-towers';
+  const windNacelleMesh = new THREE.InstancedMesh(
+    new THREE.BoxGeometry(WC.nacelleW, WC.nacelleH, WC.nacelleLen), HM.white, Math.max(1, windState.length)
+  );
+  windNacelleMesh.name = 'hesepe-wind-nacelles';
+  const windPadMesh = new THREE.InstancedMesh(
+    new THREE.CylinderGeometry(4.2, 4.6, 0.35, 12), HM.concrete, Math.max(1, windState.length)
+  );
+  windPadMesh.name = 'hesepe-wind-pads';
+  const windLightMat = new THREE.MeshStandardMaterial({
+    color: WIND_LIGHT_OFF_COLOR, emissive: WIND_LIGHT_ON_COLOR, emissiveIntensity: 0, roughness: 0.4, metalness: 0.05
+  });
+  const windLightMesh = new THREE.InstancedMesh(
+    new THREE.SphereGeometry(0.5, 10, 8), windLightMat, Math.max(1, windState.length)
+  );
+  windLightMesh.name = 'hesepe-wind-lights';
+  windLightMesh.castShadow = false;
+  const bladeGeo = new THREE.BoxGeometry(1.05, WC.rotorRadius - WC.bladeRoot, 0.22);
+  bladeGeo.translate(0, WC.bladeRoot + (WC.rotorRadius - WC.bladeRoot) / 2, 0);
+  const hubGeo = new THREE.SphereGeometry(0.85, 10, 8);
+  const windRotors = [];
+  windState.forEach((t, i) => {
+    const dirX = Math.sin(t.yaw); const dirZ = Math.cos(t.yaw);
+    setInst(windTowerMesh, i, t.x, WC.towerH / 2, t.z, 0);
+    setInst(windNacelleMesh, i, t.x + dirX * 0.4, WC.hubH, t.z + dirZ * 0.4, t.yaw);
+    setInst(windPadMesh, i, t.x, 0.18, t.z, 0);
+    setInst(windLightMesh, i, t.x - dirX * 1.7, WC.hubH + 1.55, t.z - dirZ * 1.7, 0);
+    const tg = new THREE.Group();
+    tg.name = 'hesepe-wind-turbine-' + t.id;
+    tg.position.set(t.x, 0, t.z);
+    tg.rotation.y = t.yaw;
+    group.add(tg);
+    const rotor = new THREE.Group();
+    rotor.name = 'hesepe-wind-rotor-' + t.id;
+    rotor.position.set(0, WC.hubH, 3.7);
+    rotor.rotation.z = t.angle;
+    tg.add(rotor);
+    const hub = new THREE.Mesh(hubGeo, HM.guard);
+    hub.scale.set(1, 1, 1.7);
+    rotor.add(hub);
+    for (let b = 0; b < 3; b++) {
+      const blade = new THREE.Mesh(bladeGeo, HM.white);
+      blade.rotation.z = b * Math.PI * 2 / 3;
+      rotor.add(blade);
+    }
+    windRotors.push(rotor);
+    addObstacle(t.x, t.z, 3.2);
+    addBulliBlocker(t.x, t.z, 3.6);
+  });
+  windTowerMesh.instanceMatrix.needsUpdate = true;
+  windNacelleMesh.instanceMatrix.needsUpdate = true;
+  windPadMesh.instanceMatrix.needsUpdate = true;
+  windLightMesh.instanceMatrix.needsUpdate = true;
+  group.add(windTowerMesh);
+  group.add(windNacelleMesh);
+  group.add(windPadMesh);
+  group.add(windLightMesh);
+  function syncWind(dt, hour, elapsed) {
+    stepWindTurbines(windState, dt);
+    windRotors.forEach((r, i) => { r.rotation.z = windState[i].angle; });
+    currentWindLightIntensity = windLightIntensityAt(hour, elapsed);
+    windLightMat.emissiveIntensity = currentWindLightIntensity;
+  }
+  syncWind(0, undefined, 0);
+
   // Bezirks-Banner und Weltkarte (DOM nur im Browser).
   const doc = typeof document !== 'undefined' ? document : null;
   let lastZoneId = null;
@@ -2087,6 +2317,9 @@ export function buildHesepeWorld(opts = {}) {
     currentLanternGlow = lanternGlowAt(ctx.hour, ctx.dayElev);
     lanternHeadMat.emissiveIntensity = currentLanternGlow * 2.4;
     lanternHeadMat.color.setHex(currentLanternGlow > 0.02 ? 0xffdf8a : 0xbfb89a);
+    /* Warmgoldene Abendfenster: gleiche Rampe ab 17:30 Uhr. */
+    currentWindowGlow = eveningWindowGlowAt(ctx.hour, ctx.dayElev);
+    eveningWindowMat.emissiveIntensity = currentWindowGlow * 1.9;
     const blockers = [];
     if (ctx.bulliX !== undefined) blockers.push({ x: ctx.bulliX, z: ctx.bulliZ });
     if (ctx.focusX !== undefined && !ctx.driving) blockers.push({ x: ctx.focusX, z: ctx.focusZ });
@@ -2103,6 +2336,8 @@ export function buildHesepeWorld(opts = {}) {
     /* Wolken driften immer (auch drinnen unsichtbar durchs Dach) und
        tragen die Tagesfarbe; Bahnuebergang blinkt mit dem RB18. */
     updateCloudMeshes(step, ctx.dayElev === undefined ? 1 : ctx.dayElev, ctx.hour);
+    /* Windraeder drehen immer; Flugwarnlicht nur abends/nachts. */
+    syncWind(step, ctx.hour, elapsed);
     const crossState = crossingLampColorsAt(trainState.z, trainState.mode, elapsed);
     const crossKey = `${crossState.active ? 1 : 0}:${crossState.phase}`;
     if (crossKey !== lastCrossKey) {
@@ -2156,6 +2391,14 @@ export function buildHesepeWorld(opts = {}) {
       clouds: cloudClusters.length,
       crossing: crossingLampColorsAt(trainState.z, trainState.mode, Number(lastCtx.elapsed) || 0),
       lanternGlow: Math.round(currentLanternGlow * 100) / 100,
+      eveningGlow: Math.round(currentWindowGlow * 100) / 100,
+      windLight: Math.round(currentWindLightIntensity * 100) / 100,
+      wind: windState.map((t, i) => ({
+        id: t.id, x: t.x, z: t.z,
+        angle: Math.round(t.angle * 1000) / 1000,
+        rotor: Math.round(windRotors[i].rotation.z * 1000) / 1000
+      })),
+      gantry: { x: gantryCfg.x, z: gantryCfg.z, clearanceM: gantryCfg.clearanceM },
       gps: gpsMarker
         ? { ...gpsMarker, ...gpsInfoFor(gpsMarker, lastCtx.focusX || 0, lastCtx.focusZ || 0) }
         : null,
@@ -2183,7 +2426,8 @@ export function buildHesepeWorld(opts = {}) {
       clouds: cloudClusters.length, busStops: HESEPE_BUS_STOPS.length,
       fasttravelStops: HESEPE_FASTTRAVEL_STOPS.length, contractDefs: HESEPE_CONTRACTS.length,
       townSigns: HESEPE_TOWN_SIGNS.length, directionSigns: HESEPE_DIRECTION_SIGNS.length,
-      lanterns: lanternPts.length, crossingLamps: 4
+      lanterns: lanternPts.length, crossingLamps: 4,
+      windTurbines: windState.length, gantry: 1, eveningWindows: windowXforms.length
     },
     cars: hwCars, bus: busState, train: trainState, birds,
     clouds: cloudClusters, lanternPts,
@@ -2202,6 +2446,9 @@ export function buildHesepeWorld(opts = {}) {
     },
     contracts: contractsApi,
     contractRing,
+    windTurbines: windState, windRotors, windLightMat,
+    gantry: gantryGroup, gantryBoard,
+    eveningWindows: eveningWindowMesh, eveningWindowMat,
     updateHighwayMeshes, updateBirdMeshes, updateCloudMeshes
   };
 }

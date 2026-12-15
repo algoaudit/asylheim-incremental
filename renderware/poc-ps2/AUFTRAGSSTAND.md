@@ -795,3 +795,6 @@ frei ist. Erledigtes wird nie ein zweites Mal gestartet.
 
 ### Web 3D Hesepe 1:1 Bus-Schnellreise (6 Haltestellen) & 6 Open-World-Auftraege (2026-12-15)
 - **Web 3D (`src/hesepe_world.js`, `src/main.js`, `index.html`, `src/style.css`):** Taste `B` an einer der 6 Haltestellen (`HESEPE LAB`, `IM REHHAGEN`, `B68 SONDERPOSTEN`, `B68/B218 ANSCHLUSS`, `HESEPE KIRCHE`, `BAHNHOF HESEPE`) oeffnet Bus-Schnellreise (`2 EUR`, gratis ab Ruf 85 / Tag 10, gesperrt ab Wanted 2); Taste `N` startet 6 rotierende Gross-Hesepe-Bulli-/Kurier-Auftraege (20-42 EUR, +50 % Express-Bonus, Serien-Multiplikator x1.0-x1.5, goldener 3D-Zielring & automatisches GPS, 185/185 Checks PASS).
+
+### Web 3D Niedersachsen-Windraeder, B68-Schilderbruecke & Abend-Fenster (2026-12-15)
+- **Web 3D (`src/hesepe_world.js`):** 2 animierte 34-m-Windraeder auf den Suedwest-Feldern mit drehenden Rotorblaettern & nachts blinkendem rotem Flugwarnlicht, B68-Schilderbruecke noerdlich der Anschlussstelle (5,65 m Durchfahrtshoehe, 1024-px-Canvas-Tafel) und 36 warmgoldene Abendfenster an Kirche, Bahnhof & Sonderpostenmarkt (InstancedMesh, 0 Extra-PointLights, 233/233 + 185/185 Checks PASS).
