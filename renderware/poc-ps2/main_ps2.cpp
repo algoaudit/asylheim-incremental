@@ -8395,6 +8395,7 @@ static void buildVillage() {
 // nach addBox/addGlowBox/makeColor und vor buildRoom() einbinden
 #include "gta_ps2_gfx_hall_interior.h" // GTA-ACTIVE-VILLAGE-INTERIOR HOOK
 #include "gta_ps2_gfx_hall_arch_p32.h" // GTA-PS2-GFX-P32-HALL-ARCH HOOK: LAB-Hallen-Architektur (Pilaster, Empore, Tuerzargen & hohe Einrichtung, 48 Boxen, 0 wallCols; tools/apply_ps2_gfx_hall_arch_p32.py)
+#include "gta_weapons_vfx.h" // R17: Waffen-Selbsttest (wvmRunChecks) im Boot-Log; Posen ungenutzt, aktiv ist poseViewModels oben
 static void buildRoom() {
     BBox bb;
     bb.inf.x = bb.inf.y = bb.inf.z = -1000.0f;
@@ -9054,6 +9055,7 @@ static void buildRoom() {
     essenceSeedReviews();
     saveCheckpoint();
     issueWeekPapers();
+    wvmRunChecks(); // R16 Waffen-Dreieckbudget im Boot-Log sichtbar
     runTaxSelfTest();
     runSynagogueSelfTest();
     runVillageSelfTest();
@@ -9659,8 +9661,8 @@ static void audioWorkerMain(void *arg) {
     int bgStep = 0, bgPos = 0;
     // R15 Disc-Radio-Zustand (nur dieser Faden)
     FILE *pakAF = nil;
-    unsigned int pakDirOff[64], pakDirSamples[64];
-    int pakDirSender[64], pakTrackCountW = 0;
+    unsigned int pakDirOff[512], pakDirSamples[512]; // R17: Disc-Verzeichnis bis 512 Eintraege (vorher 64: Ambiente nie erreichbar)
+    int pakDirSender[512], pakTrackCountW = 0;
     int pakPos = 0, pakLen = 0, pakSender = -1, pakPlayIdx = -1, pakOpenCd = 0;
     bool pakPlaying = false;
     int pakAmbPos = 0, pakAmbLen = 0, pakAmbSender = -1, pakAmbCd = 0, ambGain = 0;
@@ -9772,7 +9774,7 @@ static void audioWorkerMain(void *arg) {
                     else {
                         pakAF = pakOpenRead();
                         if (pakAF && gPakTrackCount > 0) {
-                            pakTrackCountW = (int)gPakTrackCount < 64 ? (int)gPakTrackCount : 64;
+                            pakTrackCountW = (int)gPakTrackCount < 512 ? (int)gPakTrackCount : 512; // R17
                             if (fseek(pakAF, (long)gPakAudioDirOff, SEEK_SET) == 0) {
                                 for (int ti = 0; ti < pakTrackCountW; ti++) {
                                     unsigned char sb = 0;
@@ -9843,7 +9845,7 @@ static void audioWorkerMain(void *arg) {
                     else {
                         pakAF = pakOpenRead();
                         if (pakAF && gPakTrackCount > 0) {
-                            pakTrackCountW = (int)gPakTrackCount < 64 ? (int)gPakTrackCount : 64;
+                            pakTrackCountW = (int)gPakTrackCount < 512 ? (int)gPakTrackCount : 512; // R17
                             if (fseek(pakAF, (long)gPakAudioDirOff, SEEK_SET) == 0) {
                                 for (int ti = 0; ti < pakTrackCountW; ti++) {
                                     unsigned char sb = 0;
