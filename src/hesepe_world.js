@@ -1215,6 +1215,198 @@ export function updateShopNeonBars(bars, hour) {
   return intensity;
 }
 
+/* ---- LAB-Hof- & Eingangs-Details (Pfeiler 6, reine Layout-Daten):
+   4 Beton-Pflanzkuebel mit Bueschen & Blueten, 3 Holzbaenke mit
+   dunklen Stahlfuessen, 2 Schaukaesten am LAB-Tor, 2 Fahrradstaender
+   und 6 rot-weisse Poller am Gehwegrand der Hauptstrasse (z = 32,
+   Nordkante z = 28). Die LAB-Zufahrt (x = 0, 7 m breit, z 9,5..32)
+   und die Bulli-Parkzone (GTA_PARK 4,5 / 13,5, r = 4,2 in main.js)
+   bleiben vollstaendig frei; die Bushaltestelle HESEPE LAB (6, 17)
+   mit ihrem Unterstand (6,6 / 17) wird nicht beruehrt. ---- */
+export const COURTYARD_PROP_LAYOUT = {
+  axisX: 0, axisLabel: 'LAB-Zufahrt / Tuerachse x = 0',
+  bulliPark: { x: 4.5, z: 13.5, r: 4.2 },
+  busStop: { x: HESEPE_WORLD.labStopX, z: HESEPE_WORLD.labStopZ },
+  shelter: { x: HESEPE_WORLD.labStopX + 0.6, z: HESEPE_WORLD.labStopZ },
+  roadZ: 32, roadNorthEdgeZ: 28,
+  minAxisClearanceM: 2.5, minBulliClearanceM: 2.5,
+  planters: [
+    { id: 'gate-west', label: 'Pflanzkuebel LAB-Tor West', x: -6.2, z: 10.5, ry: 0.15, footprintR: 1.1 },
+    { id: 'gate-east', label: 'Pflanzkuebel LAB-Tor Ost', x: 11.2, z: 10.5, ry: -0.12, footprintR: 1.1 },
+    { id: 'court-west', label: 'Pflanzkuebel Hof Westrand', x: -9.5, z: 21, ry: -0.2, footprintR: 1.1 },
+    { id: 'stop-east', label: 'Pflanzkuebel Haltestelle Ost', x: 13.5, z: 24, ry: 0.1, footprintR: 1.1 }
+  ],
+  benches: [
+    { id: 'court-west', label: 'Holzbank Hof West (Blick zum Hof)', x: -8.5, z: 16.5, ry: Math.PI / 2, footprintR: 1.15 },
+    { id: 'stop', label: 'Holzbank Bushaltestelle HESEPE LAB', x: 8.8, z: 24.5, ry: 0.15, footprintR: 1.15 },
+    { id: 'court-east', label: 'Holzbank Hof Ost (Blick zum Hof)', x: 14.5, z: 15, ry: -Math.PI / 2, footprintR: 1.15 }
+  ],
+  infoBoards: [
+    { id: 'gate-west', label: 'Schaukasten LAB-Tor West', title: 'LAB HESEPE', sub: 'Eingang · Hof · Bushaltestelle', x: -4.8, z: 18.5, ry: 0.3, footprintR: 0.95 },
+    { id: 'gate-east', label: 'Schaukasten LAB-Tor Ost', title: 'HESEPE LAB', sub: 'Bus HESEPE LAB · Abfahrt am Hof', x: 15.5, z: 20, ry: -0.35, footprintR: 0.95 }
+  ],
+  bikeRacks: [
+    { id: 'west', label: 'Fahrradstaender Gehweg West', x: -5.5, z: 25.5, ry: 0.12, footprintR: 1 },
+    { id: 'east', label: 'Fahrradstaender Gehweg Ost', x: 16.5, z: 25.5, ry: -0.1, footprintR: 1 }
+  ],
+  bollards: [
+    { id: 'w3', label: 'Eingangs-Poller West 3', x: -9, z: 26.8, ry: 0, footprintR: 0.16 },
+    { id: 'w2', label: 'Eingangs-Poller West 2', x: -6.5, z: 26.8, ry: 0, footprintR: 0.16 },
+    { id: 'w1', label: 'Eingangs-Poller West 1', x: -4.2, z: 26.8, ry: 0, footprintR: 0.16 },
+    { id: 'e1', label: 'Eingangs-Poller Ost 1', x: 4.2, z: 26.8, ry: 0, footprintR: 0.16 },
+    { id: 'e2', label: 'Eingangs-Poller Ost 2', x: 6.5, z: 26.8, ry: 0, footprintR: 0.16 },
+    { id: 'e3', label: 'Eingangs-Poller Ost 3', x: 9, z: 26.8, ry: 0, footprintR: 0.16 }
+  ]
+};
+/* Alle 17 Hof-Props als EINE Gruppe `hesepe-courtyard-props`
+   (userData.isDynamicEffect = true, 0 neue PointLights): jedes Prop
+   steht exakt auf heightAt(x, z) (Standard: groundHeightAt), die
+   Untergruppe traegt kind/id/x/z/ry/groundY in ihren userData. */
+export function createCourtyardProps(heightAt = groundHeightAt) {
+  const hAt = typeof heightAt === 'function' ? heightAt : groundHeightAt;
+  const L = COURTYARD_PROP_LAYOUT;
+  const root = new THREE.Group();
+  root.name = 'hesepe-courtyard-props';
+  root.userData.isDynamicEffect = true;
+  const steel = stdMat(0x2f3437, 0.5, 0.6);
+  const soilMat = stdMat(0x4a3826, 1, 0);
+  const leafMats = [stdMat(0x3f6b2e), stdMat(0x527a3a), stdMat(0x2f5a28)].map((m) => { m.roughness = 0.95; return m; });
+  const flowerMats = [0xff5a7a, 0xffd23f, 0xf3e9cf, 0xff7a1a].map((c) => stdMat(c, 0.6, 0));
+  const greenFrame = stdMat(0x1f4630, 0.55, 0.25);
+  const gold = stdMat(0xc9a227, 0.35, 0.7);
+  const redMat = stdMat(0xc23b2a, 0.5, 0.1);
+  const whiteMat = stdMat(0xf0ead8, 0.7, 0);
+  const part = (parent, w, h, d, mat, x, y, z, ry = 0) => {
+    const m = boxMesh(parent, w, h, d, mat, x, y, z, ry);
+    m.castShadow = true;
+    return m;
+  };
+  const cyl = (parent, rTop, rBot, h, mat, x, y, z, seg = 10) => {
+    const m = new THREE.Mesh(new THREE.CylinderGeometry(rTop, rBot, h, seg), mat);
+    m.position.set(x, y, z);
+    m.castShadow = true;
+    parent.add(m);
+    return m;
+  };
+  const propGroup = (kind, def, prefix) => {
+    const g = new THREE.Group();
+    g.name = `${prefix}-${def.id}`;
+    const gy = hAt(def.x, def.z);
+    g.position.set(def.x, gy, def.z);
+    g.rotation.y = def.ry || 0;
+    g.userData = { isCourtyardProp: true, kind, id: def.id, x: def.x, z: def.z, ry: def.ry || 0, groundY: gy };
+    root.add(g);
+    return g;
+  };
+  const bushGeo = new THREE.IcosahedronGeometry(0.44, 1);
+  const flowerGeo = new THREE.SphereGeometry(0.09, 8, 6);
+  L.planters.forEach((def, idx) => {
+    const g = propGroup('planter', def, 'courtyard-planter');
+    part(g, 1.9, 0.55, 0.95, HM.concrete, 0, 0.275, 0).name = `courtyard-planter-${def.id}-pot`;
+    part(g, 2.02, 0.1, 1.07, HM.concreteDark, 0, 0.59, 0).name = `courtyard-planter-${def.id}-rim`;
+    part(g, 1.72, 0.07, 0.78, soilMat, 0, 0.63, 0).name = `courtyard-planter-${def.id}-soil`;
+    [-0.55, 0, 0.55].forEach((bx, bi) => {
+      const bush = new THREE.Mesh(bushGeo, leafMats[(idx + bi) % leafMats.length]);
+      bush.name = `courtyard-planter-${def.id}-bush${bi}`;
+      bush.position.set(bx, 0.92, (bi - 1) * 0.08);
+      bush.scale.set(1, 0.82, 1);
+      bush.castShadow = true;
+      g.add(bush);
+    });
+    for (let f = 0; f < 6; f++) {
+      const fl = new THREE.Mesh(flowerGeo, flowerMats[(idx + f) % flowerMats.length]);
+      fl.name = `courtyard-planter-${def.id}-flower${f}`;
+      fl.position.set(-0.7 + f * 0.28, 1.12 + ((f + idx) % 2) * 0.12, (((f * 37 + idx * 13) % 5) - 2) * 0.11);
+      g.add(fl);
+    }
+  });
+  L.benches.forEach((def) => {
+    const g = propGroup('bench', def, 'courtyard-bench');
+    [-0.16, 0, 0.16].forEach((sz, si) => {
+      part(g, 2, 0.05, 0.13, HM.wood, 0, 0.45, sz).name = `courtyard-bench-${def.id}-seat${si}`;
+    });
+    [0.74, 0.94].forEach((by, bi) => {
+      const back = part(g, 2, 0.14, 0.05, HM.wood, 0, by, -0.3);
+      back.rotation.x = -0.1;
+      back.name = `courtyard-bench-${def.id}-back${bi}`;
+    });
+    for (const sx of [-0.85, 0.85]) {
+      for (const sz of [-0.22, 0.22]) {
+        part(g, 0.08, 0.45, 0.08, steel, sx, 0.225, sz).name = `courtyard-bench-${def.id}-leg`;
+      }
+      part(g, 0.1, 0.06, 0.62, steel, sx, 0.03, 0).name = `courtyard-bench-${def.id}-foot`;
+      const post = part(g, 0.08, 0.55, 0.08, steel, sx, 0.72, -0.3);
+      post.rotation.x = -0.1;
+      post.name = `courtyard-bench-${def.id}-backpost`;
+    }
+  });
+  L.infoBoards.forEach((def) => {
+    const g = propGroup('infoBoard', def, 'courtyard-board');
+    for (const sx of [-0.68, 0.68]) {
+      part(g, 0.09, 1.5, 0.09, greenFrame, sx, 0.75, 0).name = `courtyard-board-${def.id}-post`;
+    }
+    part(g, 1.7, 1.15, 0.07, greenFrame, 0, 1.62, 0).name = `courtyard-board-${def.id}-frame`;
+    part(g, 1.8, 0.1, 0.1, gold, 0, 2.22, 0).name = `courtyard-board-${def.id}-trim-top`;
+    part(g, 1.8, 0.08, 0.1, gold, 0, 1.02, 0).name = `courtyard-board-${def.id}-trim-bottom`;
+    const cap = part(g, 1.84, 0.07, 0.26, greenFrame, 0, 2.32, 0.02);
+    cap.rotation.x = 0.18;
+    cap.name = `courtyard-board-${def.id}-cap`;
+    const sheet = canvasPanel(1.45, 0.88, 512, 320, 0xf3ecd8, (ctx, Wp, Hp) => {
+      ctx.fillStyle = '#f3ecd8';
+      ctx.fillRect(0, 0, Wp, Hp);
+      ctx.fillStyle = '#1f4630';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.font = '900 64px "Red Hat Display", Arial, sans-serif';
+      ctx.fillText(def.title, Wp / 2, 78);
+      ctx.fillStyle = '#c9a227';
+      ctx.fillRect(56, 122, Wp - 112, 8);
+      ctx.fillStyle = '#6b5a33';
+      ctx.font = '700 34px "Red Hat Text", Arial, sans-serif';
+      ctx.fillText(def.sub, Wp / 2, 168);
+      ctx.fillStyle = '#b8ab84';
+      for (let li = 0; li < 3; li++) ctx.fillRect(64, 212 + li * 32, Wp - 128 - li * 60, 12);
+    });
+    sheet.name = `courtyard-board-${def.id}-sheet`;
+    sheet.position.set(0, 1.62, 0.045);
+    g.add(sheet);
+  });
+  const hoopGeo = new THREE.TorusGeometry(0.55, 0.045, 8, 20, Math.PI);
+  const railGeo = new THREE.CylinderGeometry(0.035, 0.035, 2, 8);
+  L.bikeRacks.forEach((def) => {
+    const g = propGroup('bikeRack', def, 'courtyard-rack');
+    [-0.7, 0, 0.7].forEach((hx, hi) => {
+      const hoop = new THREE.Mesh(hoopGeo, HM.guard);
+      hoop.name = `courtyard-rack-${def.id}-hoop${hi}`;
+      hoop.rotation.y = Math.PI / 2;
+      hoop.position.set(hx, 0.02, 0);
+      hoop.castShadow = true;
+      g.add(hoop);
+    });
+    for (const sz of [-0.55, 0.55]) {
+      const rail = new THREE.Mesh(railGeo, steel);
+      rail.name = `courtyard-rack-${def.id}-rail`;
+      rail.rotation.z = Math.PI / 2;
+      rail.position.set(0, 0.04, sz);
+      g.add(rail);
+    }
+  });
+  L.bollards.forEach((def) => {
+    const g = propGroup('bollard', def, 'courtyard-bollard');
+    cyl(g, 0.13, 0.15, 0.09, steel, 0, 0.045, 0).name = `courtyard-bollard-${def.id}-base`;
+    cyl(g, 0.09, 0.09, 0.8, whiteMat, 0, 0.49, 0, 12).name = `courtyard-bollard-${def.id}-body`;
+    cyl(g, 0.096, 0.096, 0.24, redMat, 0, 0.66, 0, 12).name = `courtyard-bollard-${def.id}-band`;
+    const capTop = new THREE.Mesh(new THREE.SphereGeometry(0.095, 10, 8), steel);
+    capTop.name = `courtyard-bollard-${def.id}-cap`;
+    capTop.position.set(0, 0.9, 0);
+    capTop.scale.set(1, 0.6, 1);
+    capTop.castShadow = true;
+    g.add(capTop);
+  });
+  root.userData.propCount = root.children.length;
+  return root;
+}
+
 /* Binnenschiff auf dem Stichkanal (x = canalX, Wasser 13 m breit):
    ruhige Fahrt mit ~2.4 m/s zwischen zMin und zMax noerdlich der
    B218-Brücke (z = 140), sanftes Abbremsen und Wenden an den Enden. */
@@ -3494,6 +3686,33 @@ export function buildHesepeWorld(opts = {}) {
   });
   updateShopNeonBars(shopNeonBars, 12);
 
+  /* LAB-Hof-Props (Pfeiler 6): Pflanzkuebel, Holzbaenke, Schaukaesten,
+     Fahrradstaender und Poller als EINE Gruppe ausserhalb des
+     statischen Mesh-Budgets (userData.isDynamicEffect), 0 PointLights.
+     Alle Props stehen abseits von Zufahrt, Gehweg und Bulli-Parkzone;
+     sie bekommen kleine Hindernis-Kreise an den Hofraendern. */
+  const courtyardProps = createCourtyardProps(groundHeightAt);
+  group.add(courtyardProps);
+  for (const def of COURTYARD_PROP_LAYOUT.planters) {
+    addObstacle(def.x, def.z, 1.15);
+    addBulliBlocker(def.x, def.z, 1.35);
+  }
+  for (const def of COURTYARD_PROP_LAYOUT.benches) {
+    addObstacle(def.x, def.z, 1.25);
+    addBulliBlocker(def.x, def.z, 1.45);
+  }
+  for (const def of COURTYARD_PROP_LAYOUT.infoBoards) {
+    addObstacle(def.x, def.z, 0.95);
+    addBulliBlocker(def.x, def.z, 1.15);
+  }
+  for (const def of COURTYARD_PROP_LAYOUT.bikeRacks) {
+    addObstacle(def.x, def.z, 1.05);
+    addBulliBlocker(def.x, def.z, 1.25);
+  }
+  for (const def of COURTYARD_PROP_LAYOUT.bollards) {
+    addObstacle(def.x, def.z, 0.32);
+  }
+
   // Ziehende Wolken: 14 Cluster (je 3 weiche Puffs) in EINEM
   // InstancedMesh bei 115..160 m. Der Tick driftet sie langsam im Wind
   // und toent sie nach Tageszeit (Abendrot golden/rosa, nachts dunkel).
@@ -4314,6 +4533,7 @@ export function buildHesepeWorld(opts = {}) {
     while (n) {
       if (n === rainMesh || n === bargeGroup || n === tractorGroup || n === storkMesh || n === ruralTrackGroup || n === flagGroup || n === neonGroup) return true;
       if (n === bulliParticleMesh || n === fireflyMesh || n === rainPuddleMesh) return true;
+      if (n.userData && n.userData.isDynamicEffect === true) return true;
       n = n.parent;
     }
     return false;
@@ -4344,7 +4564,13 @@ export function buildHesepeWorld(opts = {}) {
       flagSegments: flagState.poles.reduce((n, p) => n + p.segments.length, 0),
       shopNeons: shopNeonBars.length,
       bulliParticles: BULLI_PARTICLE_CFG.count, fireflies: FIREFLY_CFG.count,
-      rainPuddles: RAIN_PUDDLE_CFG.count
+      rainPuddles: RAIN_PUDDLE_CFG.count,
+      courtyardProps: courtyardProps.children.length,
+      courtyardPlanters: COURTYARD_PROP_LAYOUT.planters.length,
+      courtyardBenches: COURTYARD_PROP_LAYOUT.benches.length,
+      courtyardBoards: COURTYARD_PROP_LAYOUT.infoBoards.length,
+      courtyardRacks: COURTYARD_PROP_LAYOUT.bikeRacks.length,
+      courtyardBollards: COURTYARD_PROP_LAYOUT.bollards.length
     },
     cars: hwCars, bus: busState, train: trainState, birds,
     clouds: cloudClusters, lanternPts,
@@ -4376,6 +4602,7 @@ export function buildHesepeWorld(opts = {}) {
     roadMarkingMesh: markingMesh, dashMesh: markingMesh, roadMarkings,
     wavingFlags: flagState, flagGroup, flagPivots, syncFlagMeshes,
     shopNeonBars, shopNeonGroup: neonGroup,
+    courtyardProps,
     lightningGlow: () => lightningState.glow,
     rainVisible: () => rainMesh.visible,
     updateHighwayMeshes, updateBirdMeshes, updateCloudMeshes, updateRainMeshes
