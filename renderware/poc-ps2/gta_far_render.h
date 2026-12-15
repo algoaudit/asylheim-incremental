@@ -4,10 +4,12 @@
 // a fixed static array and every list is an intrusive chain through
 // those arrays (cache friendly, constant-time cell lookup).
 //
-// World coverage: [-900 m .. +900 m] on both axes, split into a
-// 36 x 36 lattice of 50 m cells (1296 cells). The current village is
-// far smaller; the lattice already spans the full 1600 m map plus
-// margin, so the same code serves both worlds unchanged.
+// World coverage: X [-350 m .. +1450 m], Y [-1250 m .. +550 m],
+// split into a 36 x 36 lattice of 50 m cells (1296 cells, 1800 m x
+// 1800 m, zero extra RAM versus the old symmetric lattice). The
+// real 1:1 Bramsche-Hesepe world spans x [-250..1350], y
+// [-1150..450]; the shifted origin leaves 100 m margin on every
+// side, so no world object is clamped at the east/south rim.
 //
 // Per frame the caller opens one query (frQueryBegin) with camera
 // position, 2D forward unit vector, cosine of the half field of
@@ -36,15 +38,22 @@
 #include <math.h>
 
 // ---- World lattice --------------------------------------------------
-#define FR_WORLD_MIN (-900.0f)
+#define FR_MIN_X (-350.0f)
+#define FR_MIN_Y (-1250.0f)
 #define FR_WORLD_SIZE 1800.0f
+#define FR_WORLD_SIZE_X 1800.0f
+#define FR_WORLD_SIZE_Y 1800.0f
+#define FR_WORLD_MAX_X (FR_MIN_X + FR_WORLD_SIZE_X)
+#define FR_WORLD_MAX_Y (FR_MIN_Y + FR_WORLD_SIZE_Y)
 #define FR_CELL_SIZE 50.0f
 #define FR_GRID_N 36
 #define FR_CELL_COUNT 1296
 #define FR_CELL_PAD 35.3553f // half diagonal of one 50 m cell
 
 #define FR_MAX_ITEMS 4096
-#define FR_MAX_ENTRIES 12288
+// Macro-only 1:1 world measured 1004 items / 9072 entries; 16384
+// leaves safe headroom for the village bestand items on top.
+#define FR_MAX_ENTRIES 16384
 
 // ---- LOD bands and draw ranges (meters) -----------------------------
 #define FR_LOD_NEAR 0
@@ -137,8 +146,12 @@ static int frClampi(int v, int lo, int hi) {
 }
 
 // ---- Cell math ---------------------------------------------------------
-static int frCellCoord(float w) {
-    int c = (int)((w - FR_WORLD_MIN) / FR_CELL_SIZE);
+static int frCellCoordX(float w) {
+    int c = (int)((w - FR_MIN_X) / FR_CELL_SIZE);
+    return frClampi(c, 0, FR_GRID_N - 1);
+}
+static int frCellCoordY(float w) {
+    int c = (int)((w - FR_MIN_Y) / FR_CELL_SIZE);
     return frClampi(c, 0, FR_GRID_N - 1);
 }
 static int frCellIndex(int cx, int cy) {
@@ -146,10 +159,10 @@ static int frCellIndex(int cx, int cy) {
            frClampi(cx, 0, FR_GRID_N - 1);
 }
 static float frCellCenterX(int cx) {
-    return FR_WORLD_MIN + ((float)cx + 0.5f) * FR_CELL_SIZE;
+    return FR_MIN_X + ((float)cx + 0.5f) * FR_CELL_SIZE;
 }
 static float frCellCenterY(int cy) {
-    return FR_WORLD_MIN + ((float)cy + 0.5f) * FR_CELL_SIZE;
+    return FR_MIN_Y + ((float)cy + 0.5f) * FR_CELL_SIZE;
 }
 static int frNumCells(void) { return FR_CELL_COUNT; }
 static int frItemCount(void) { return frNumItems; }
@@ -197,8 +210,8 @@ static int frGridInsertItem(int kind, int refIdx, float x, float y,
     it->kind = kind; it->refIdx = refIdx;
     it->triNear = triNear; it->triMid = triMid; it->triFar = triFar;
     frItemStamp[idx] = 0;
-    cx0 = frCellCoord(x - radius); cx1 = frCellCoord(x + radius);
-    cy0 = frCellCoord(y - radius); cy1 = frCellCoord(y + radius);
+    cx0 = frCellCoordX(x - radius); cx1 = frCellCoordX(x + radius);
+    cy0 = frCellCoordY(y - radius); cy1 = frCellCoordY(y + radius);
     for (cy = cy0; cy <= cy1; cy++) {
         for (cx = cx0; cx <= cx1; cx++) {
             int cell, e;
@@ -367,7 +380,7 @@ static void frQueryBegin(float camX, float camY, float fwdX, float fwdY,
     frQCosHalf = cosHalf;
     frQMaxDist = maxDist > 0.0f ? maxDist : FR_DRAW_DEFAULT;
     if (frQMaxDist > FR_FAR_MAX) frQMaxDist = FR_FAR_MAX;
-    ccx = frCellCoord(camX); ccy = frCellCoord(camY);
+    ccx = frCellCoordX(camX); ccy = frCellCoordY(camY);
     r = (int)(frQMaxDist / FR_CELL_SIZE) + 1;
     frQCx0 = ccx - r < 0 ? 0 : ccx - r;
     frQCx1 = ccx + r > FR_GRID_N - 1 ? FR_GRID_N - 1 : ccx + r;

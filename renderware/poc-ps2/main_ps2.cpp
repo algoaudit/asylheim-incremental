@@ -56,7 +56,14 @@ static GtaPhotoCheats g_gpc;
 static bool g_gpcReady = false;
 static void gpcEnsureInit() { if (!g_gpcReady) { gpcInit(&g_gpc); g_gpcReady = true; } }
 #include "gta_memcard_save.h" // GTA-MEMCARD-SAVE HOOK: MC0-Spielstand (ASYL v2) + RAM-Rueckfall
-#include "gta_far_render.h" // GTA-FAR-RENDER HOOK: Spatial-Grid 36x36, 3-Stufen-LOD, 450m Sicht + Budget-Waechter
+#include "gta_far_render.h"
+#include "gta_perf_occluder.h" // GTA-OCCLUDER HOOK // GTA-FAR-RENDER HOOK: Spatial-Grid 36x36, 3-Stufen-LOD, 450m Sicht + Budget-Waechter
+#include "hesepe_real_data.h" // HESEPE-1TO1 HOOK: 1600-m-Tabellen Bramsche-Hesepe (BT-33)
+#include "gta_hesepe_1to1_world.h" // GTA-HESEPE-1TO1 HOOK: Makro-Welt-Streamer (Kernschutz LAB + 5 Portale)
+#include "gta_hesepe_landmarks.h" // GTA-HESEPE-LANDMARKS HOOK: 5 Wahrzeichen (Kirchturm/Bahnhof/Bruecke/Markt/LAB-Tor)
+#include "gta_world_map_1to1.h" // GTA-WORLD-MAP-1TO1 HOOK: Pause-Karte 1600m/360m + GPS-Cursor
+#include "gta_zone_ambience.h" // GTA-ZONE-AMBIENCE HOOK: Zonen-Klanglandschaft (zaInit/zaTick/zaPcm)
+#include "gta_lod_silhouettes.h" // GTA-LOD-SILHOUETTES HOOK: 2/3-Part-Fern-LOD (nach meshes_embedded.h)
 
 // Engine-Schicht (diese Runde): direkter PS2SDK-Pad-Weg, Audio ueber
 // audsrv und Lua-Skripte von der Disc. harte Spiellogik bleibt C++.
@@ -92,6 +99,8 @@ static void gpsBusFrameHook(float dt, unsigned int pressed, bool *crossUsed, boo
 static int gpsBusNearStopIdx(void); // GTA-GPS-BUS HOOK fwd
 static int gpsBusOverlayOpen(void); // GTA-GPS-BUS HOOK fwd
 static void gpsBusDrawHudHook(qword_t **q); // GTA-GPS-BUS HOOK fwd
+static void gpsSetCustomTarget(float x, float y, const char *label); // GTA-WORLD-MAP-1TO1 HOOK fwd (Def. gta_gps_bus_travel.h)
+static void gpsClearCustomTarget(void); // GTA-WORLD-MAP-1TO1 HOOK fwd
 static void runIncrementalSelfTest(); // Definition unten          // Definition bei den Geldregeln unten
 static void runBulliWeatherSelfTest();  // Definition unten (Bulli-Umbau + Wetter)
 static bool spendMoney(int cost, const char *penName); // Definition bei den Geldregeln unten
@@ -179,7 +188,7 @@ enum { TEX_STONE = 0, TEX_PLASTER = 1, TEX_ASPHALT = 2, TEX_WOOD = 3,
 static const float texTileWorld[TEX_COUNT] = {2.0f, 2.6f, 4.0f, 1.6f,
                                              2.0f, 2.4f, 3.0f, 1.8f,
                                              2.2f, 2.4f, 1.2f, 4.4f, 1.0f};
-static CpuBox cpuBoxes[3072];
+static CpuBox cpuBoxes[3800]; // GTA-HESEPE-1TO1 HOOK: +Makro/Landmarks (allAtomics bleibt 3072)
 static int numCpuBoxes = 0;
 static int lastCpuBoxIdx = -1;
 static int playerCpuStart = -1;
@@ -198,7 +207,7 @@ struct CpuMeshInst {
     float maxDist;
     float pitch, roll;
 };
-static CpuMeshInst cpuMeshes[320];
+static CpuMeshInst cpuMeshes[512]; // GTA-HESEPE-1TO1 HOOK: +Makro-Baeume
 static int numCpuMeshes = 0;
 static int playerMeshIdx = -1;
 static int bulliMeshIdx = -1;
@@ -207,9 +216,9 @@ static bool privCarCollisionAdded = false;
 static int addMeshInst(int meshId, float x, float y, float z, float yaw,
                        float sx, float sy, float sz, int tr, int tg, int tb,
                        float maxDist) {
-    if (numCpuMeshes >= 320) {
+    if (numCpuMeshes >= 512) {
         static bool meshWarned = false;
-        if (!meshWarned) { meshWarned = true; printf("WARN cpuMeshes voll (320)\n"); fflush(stdout); }
+        if (!meshWarned) { meshWarned = true; printf("WARN cpuMeshes voll (512)\n"); fflush(stdout); }
         return -1;
     }
     CpuMeshInst *m = &cpuMeshes[numCpuMeshes];
@@ -242,9 +251,9 @@ static void addSignQuad(int slot, float x, float y, float z,
 static int appendCpuBox(const float *cen, const float *ax0, const float *ax1,
                         const float *ax2, float hx, float hy, float hz,
                         float czoff, RGBA col) {
-    if (numCpuBoxes >= 3072) {
+    if (numCpuBoxes >= 3800) {
         static bool boxesWarned = false;
-        if (!boxesWarned) { boxesWarned = true; printf("WARN cpuBoxes voll (3072)\n"); fflush(stdout); }
+        if (!boxesWarned) { boxesWarned = true; printf("WARN cpuBoxes voll (3400)\n"); fflush(stdout); }
         return -1;
     }
     CpuBox *b = &cpuBoxes[numCpuBoxes];
@@ -377,12 +386,12 @@ static Frame *addBox(float x, float y, float z0, float w, float d, float h, RGBA
 // absent segments). Web walls are low room dividers; in PS2 they
 // block movement except at the door gaps.
 struct WallCol { float minX, maxX, minY, maxY; };
-static WallCol wallCols[384];
+static WallCol wallCols[900]; // GTA-HESEPE-1TO1 HOOK: +Makro/Landmark-Waende
 static int numWallCols = 0;
 static void addWallCol(float x, float y, float w, float d) {
     static bool wallWarned = false;
-    if (numWallCols >= 384) {
-        if (!wallWarned) { wallWarned = true; printf("WARN wallCols voll (384)\n"); fflush(stdout); }
+    if (numWallCols >= 900) {
+        if (!wallWarned) { wallWarned = true; printf("WARN wallCols voll (900)\n"); fflush(stdout); }
         return;
     }
     WallCol *c = &wallCols[numWallCols++];
@@ -428,6 +437,125 @@ static void addCollisionBox(float x, float y, float w, float d) {
     addWallCol(x, y, w, d);
 }
 #include "gta_portal_decor.h" // GTA-PORTAL-DECOR HOOK: 5 Portal-Interieurs (116 Boxen, 0 wallCols)
+#include "gta_roadside_details.h" // GTA-ROADSIDE HOOK: Ortsschilder/Wolken/Bahnuebergang (braucht makeColor/addBoxPTex oben)
+// ---- GTA-HESEPE-1TO1 HOOK: Host-Adapter (reiner appendCpuBox-Pfad, -----
+// ---- keine librw-Atomics; allAtomics[3072] bleibt unangetastet) --------
+// Makro-Boxen an den Landmark-Mittelpunkten (Kirche/Bahnhof/Markt) werden
+// unterdrueckt, damit die detailreichen Wahrzeichen statt der groben
+// Rumpfboxen sichtbar sind (Mittelpunkte aus hesepe_real_data.h).
+static float g_lmSkipX[3] = {1062.0f, 860.0f, 1020.0f};
+static float g_lmSkipY[3] = {-175.0f, -515.0f, 300.0f};
+static int g_lmSkipR2[3] = {900, 1600, 2500}; //Radius 30 m / 40 m / 50 m, quadriert
+static int g_lmSuppressed = 0;
+static int hesepeHostAddRotBox(void *ctx, float x, float y, float z0,
+                              float w, float d, float h, float yawRad,
+                              int r, int g, int b, int texTop, int texSide) {
+    (void)ctx;
+    for (int i = 0; i < 3; i++) {
+        float dx = x - g_lmSkipX[i], dy = y - g_lmSkipY[i];
+        if (dx * dx + dy * dy < (float)g_lmSkipR2[i]) { g_lmSuppressed++; return 0; }
+    }
+    float cy = cosf(yawRad), sy = sinf(yawRad);
+    float cen[3] = {x, y, z0 + h * 0.5f};
+    float ax0[3] = {cy, sy, 0.0f};
+    float ax1[3] = {-sy, cy, 0.0f};
+    float ax2[3] = {0.0f, 0.0f, 1.0f};
+    int ci = appendCpuBox(cen, ax0, ax1, ax2, w * 0.5f, d * 0.5f, h * 0.5f,
+                          0.0f, makeColor(r, g, b));
+    if (ci < 0) return 0;
+    cpuBoxes[ci].pattern = 0;
+    cpuBoxes[ci].colB = makeColor(r, g, b);
+    cpuBoxes[ci].texTop = texTop;
+    cpuBoxes[ci].texSide = texSide;
+    return 1;
+}
+static int hesepeHostAddWallCol(void *ctx, float minX, float maxX,
+                                float minY, float maxY) {
+    (void)ctx;
+    if (numWallCols >= 900) return 0;
+    WallCol *c = &wallCols[numWallCols++];
+    c->minX = minX; c->maxX = maxX; c->minY = minY; c->maxY = maxY;
+    return 1;
+}
+static int hesepeHostAddTreeMesh(void *ctx, float x, float y, float z,
+                                 float yawRad, float scale, int kind,
+                                 float maxDist) {
+    (void)ctx;
+    int meshId = (kind == HESEPE_TREE_PINE) ? MESH_TREE_PINE : MESH_TREE_OAK;
+    return addMeshInst(meshId, x, y, z, yawRad, scale, scale, scale,
+                       128, 128, 128, maxDist) >= 0 ? 1 : 0;
+}
+struct HesepeLmAdapter : public HesepeLmHost {
+    virtual void addRotBox(float cx, float cy, float cz, float yaw,
+                           float hx, float hy, float hz, int texId,
+                           int r, int g, int b, int glow) {
+        float c = cosf(yaw), s = sinf(yaw);
+        float cen[3] = {cx, cy, cz};
+        float ax0[3] = {c, s, 0.0f};
+        float ax1[3] = {-s, c, 0.0f};
+        float ax2[3] = {0.0f, 0.0f, 1.0f};
+        int ci = appendCpuBox(cen, ax0, ax1, ax2, hx, hy, hz, 0.0f,
+                              makeColor(r, g, b));
+        if (ci < 0) return;
+        cpuBoxes[ci].texTop = texId;
+        cpuBoxes[ci].texSide = texId;
+        if (glow) cpuBoxes[ci].glow = 1;
+    }
+    virtual void addWallCol(float cx, float cy, float hx, float hy) {
+        if (numWallCols >= 900) return;
+        WallCol *c = &wallCols[numWallCols++];
+        c->minX = cx - hx; c->maxX = cx + hx;
+        c->minY = cy - hy; c->maxY = cy + hy;
+    }
+};
+// 5 Wahrzeichen an den Rollen-Positionen aus hesepe_real_data.h:
+// Kirchturm (Rolle 9), Bahnhof Hesepe (Rolle 10), B68/B218-Bruecke am
+// Knoten (730,-540), Sonderpostenmarkt (Rolle 6) und das LAB-Tor.
+static void hesepeLandmarksBuild(void) {
+    HesepeLmAdapter ad;
+    float kircheX = 1062.0f, kircheY = -175.0f;
+    float bahnX = 860.0f, bahnY = -515.0f;
+    float marktX = 1020.0f, marktY = 300.0f;
+    for (int i = 0; i < kNumHesepeBuildings; i++) {
+        const HesepeBuilding *b = &kHesepeBuildings[i];
+        if (b->roleId == HESEPE_ROLE_KIRCHE) { kircheX = b->x; kircheY = b->y; }
+        else if (b->roleId == HESEPE_ROLE_BAHNHOF) { bahnX = b->x; bahnY = b->y; }
+        else if (b->roleId == HESEPE_ROLE_MARKT) { marktX = b->x; marktY = b->y; }
+    }
+    int before = numCpuBoxes;
+    lmBuildChurch(&ad, kircheX, kircheY, 0.0f);
+    lmBuildStation(&ad, bahnX, bahnY, 0.0f);
+    lmBuildOverpass(&ad, 730.0f, -540.0f, 0.0f);
+    lmBuildMarketHall(&ad, marktX, marktY, 0.0f);
+    lmBuildLabGate(&ad, 0.0f, -22.0f, 0.0f);
+    g_lmSkipX[0] = kircheX; g_lmSkipY[0] = kircheY;
+    g_lmSkipX[1] = bahnX; g_lmSkipY[1] = bahnY;
+    g_lmSkipX[2] = marktX; g_lmSkipY[2] = marktY;
+    printf("hesepe landmarks built boxes=%d wallcols=%d\n",
+           numCpuBoxes - before, numWallCols);
+    fflush(stdout);
+}
+// 1600-m-Makro-Welt: Kern (LAB + 5 Portale) bleibt geschuetzt (Builder).
+static void hesepe1to1BuildAll(void) {
+    HesepeWorldHost host;
+    HesepeWorldStats stats;
+    memset(&host, 0, sizeof(host));
+    host.addRotBox = hesepeHostAddRotBox;
+    host.addWallCol = hesepeHostAddWallCol;
+    host.addTreeMesh = hesepeHostAddTreeMesh;
+    host.ctx = 0;
+    host.maxBoxes = 3400; host.numBoxes = numCpuBoxes;
+    host.maxWalls = 900; host.numWalls = numWallCols;
+    host.maxMeshes = 512; host.numMeshes = numCpuMeshes;
+    hesepeStatsClear(&stats);
+    int before = numCpuBoxes;
+    int total = gtaHesepeBuildMacroWorld(&host, &stats);
+    printf("hesepe 1to1 macro boxes=%d total=%d walls=%d meshes=%d core_skip=%d budget_skip=%d lm_suppressed=%d cpu_boxes=%d\n",
+           numCpuBoxes - before, total, stats.walls, stats.meshes,
+           stats.coreSkipped, stats.budgetSkipped, g_lmSuppressed,
+           numCpuBoxes);
+    fflush(stdout);
+}
 
 // Player figure atomics, skipped when rendering (invisible in FP).
 static Atomic *playerAtomics[16];
@@ -1151,6 +1279,8 @@ static int rankIndex() {
 }
 static bool pauseOpen = false;     // Pause-/Uebersichts-Panel (START)
 static GtaWorldMapState gtaMapState = {0}; // GTA-WORLD-MAP HOOK
+static Wm1State g_wm1State; // GTA-WORLD-MAP-1TO1 HOOK: 1600-m-Karte + GPS-Cursor
+static bool g_wm1Ready = false; // GTA-WORLD-MAP-1TO1 HOOK
 static int menuPage = 0;           // Hauptmenue-Seite (GS_MENU)
 static int menuSel = 0;            // Hauptlisten-Auswahl
 static int menuOptSel = 0;         // Optionen-Auswahl
@@ -1255,7 +1385,9 @@ static float bulliTankMaxForLv(int lv) { return kBulliTankMax[clampBulliLv(lv)];
 static float bulliTankMax() { return bulliTankMaxForLv(bulliTankLv); }
 static float bulliFuelMultForLv(int lv) { return kBulliFuelMult[clampBulliLv(lv)]; }
 static float bulliMotorTopMultForLv(int lv) { return kBulliMotorTop[clampBulliLv(lv)]; }
-static float bulliTopSpeed() { return 11.0f * bulliMotorTopMultForLv(bulliMotorLv); }
+static float bulliTopSpeed() { // GTA-HESEPE-1TO1 HOOK: Dorf 40..60, B68/B218 78..95 km/h
+    return hesepeBulliTopMs(bulliMotorLv, hesepeOnHighway(bulliX, bulliY));
+}
 static float bulliFuelPercent() {
     float mx = bulliTankMax();
     return mx > 0.0f ? bulliTank * 100.0f / mx : 0.0f;
@@ -6981,6 +7113,12 @@ static void buildRoom() {
     // und Wohnhaus-Kulissen aus der Gebaeudetabelle (suedlich des Tors).
     buildVillage();
     gtaPortalDecorBuild(); // GTA-PORTAL-DECOR HOOK: Innen-Dekor der 5 Portal-Raeume
+    // GTA-HESEPE-1TO1 HOOK: Ortsschilder/Bahnuebergang, 5 Wahrzeichen
+    // und 1600-m-Makro-Welt (Basiskern + 5 Portale bleiben geschuetzt).
+    // Portal-Dekor zuerst: seine 3000er-Decke bleibt vom Zuwachs frei.
+    gtaRoadsideBuild();
+    hesepeLandmarksBuild();
+    hesepe1to1BuildAll();
     { int pOk = 0; for (int pi3 = 0; pi3 < 5; pi3++) if (portalMarkerCpu[pi3] >= 0) pOk++;
       printf("portal_checks interiors=5 markers=%d wallcols=%d cpu_boxes=%d\n",
              pOk, numWallCols, numCpuBoxes); fflush(stdout); }
@@ -7726,9 +7864,25 @@ static int sfxCacheLen[24]; // GTA-ANIM-RADIO HOOK
 static bool audioCacheReady = false;
 static int bgPlayStep = 0;
 
+static void audioEnqueue(int kind); // GTA-ZONE-AMBIENCE HOOK fwd (Def. unten)
+static volatile int zaForestMixGain256 = 0; // GTA-ZONE-AMBIENCE HOOK: Pegel aus zaTick
+static volatile int zaHighwayMixGain256 = 0; // GTA-ZONE-AMBIENCE HOOK
+static int zaMixForestPos = 0; // nur Audio-Faden
+static int zaMixHighwayPos = 0; // nur Audio-Faden
+static void zaHostPlay(void *user, int kind, int gain256, int loop) {
+    (void)user;
+    if (loop) {
+        if (kind == ZA_FOREST_WIND) zaForestMixGain256 = gain256;
+        else if (kind == ZA_HIGHWAY_HUM) zaHighwayMixGain256 = gain256;
+    } else if (gain256 > 0 && audioReady) {
+        audioEnqueue(kind); // Einmal-Klaenge (Glocke/Whoosh) in die Mixer-Warteschlange
+    }
+}
 static void buildAudioCache(void) {
     if (audioCacheReady) return;
     gtaAmbInit(); // GTA-AMBIENT-SFX HOOK: Umgebungs-Puffer einmalig fuellen
+    zaInit(); // GTA-ZONE-AMBIENCE HOOK: Zonen-Puffer einmalig fuellen (Audio-Faden)
+    zaSetPlayFn(zaHostPlay, 0);
     sfxV2InitLut();
     float ph = 0.0f;
     int st = 0;
@@ -7907,6 +8061,26 @@ static void audioWorkerMain(void *arg) {
                     printf("audio tone what=voice bytes=%d speech=%d voice=%d\n",
                            voiceLen * 2, audioSpeechSent, audioVoiceSent);
                 }
+            } else if (kind >= ZA_FOREST_WIND && kind <= ZA_PASS_WHOOSH) { // GTA-ZONE-AMBIENCE HOOK: Glocke/Whoosh
+                int slen = 0;
+                const short *spcm = zaPcm(kind, &slen);
+                if (spcm && slen > 0) {
+                    int slot = -1;
+                    for (int c = 0; c < 6; c++) {
+                        if (!sfxCh[c].pcm || sfxCh[c].pos >= sfxCh[c].len) { slot = c; break; }
+                    }
+                    if (slot < 0) {
+                        slot = 0;
+                        for (int c = 1; c < 6; c++) {
+                            if (sfxCh[c].stamp < sfxCh[slot].stamp) slot = c;
+                        }
+                    }
+                    sfxCh[slot].pcm = spcm;
+                    sfxCh[slot].pos = 0;
+                    sfxCh[slot].len = slen;
+                    sfxCh[slot].kind = kind;
+                    sfxCh[slot].stamp = ++sfxStamp;
+                }
             } else if (kind >= AMB_KIND_BELL && kind <= AMB_KIND_SHOP) { // GTA-AMBIENT-SFX HOOK: Umgebung auf freie SFX-Kanaele
                 int slen = 0;
                 const short *spcm = gtaAmbPcm(kind, &slen);
@@ -7989,6 +8163,18 @@ static void audioWorkerMain(void *arg) {
                 if (rg > 0) {
                     acc += ((int)gtaAmbRain[rainPos] * rg * optVolSfx) / 25600;
                     if (++rainPos >= AMB_RAIN_LEN) rainPos = 0;
+                }
+            }
+            {   // GTA-ZONE-AMBIENCE HOOK: Waldwind-/B68-Schleifen (Pegel aus zaTick)
+                int fg = zaForestMixGain256;
+                if (fg > 0) {
+                    acc += ((int)zaForestPcm[zaMixForestPos] * fg * optVolSfx) / 25600;
+                    if (++zaMixForestPos >= ZA_FOREST_LEN) zaMixForestPos = 0;
+                }
+                int hg = zaHighwayMixGain256;
+                if (hg > 0) {
+                    acc += ((int)zaHighwayPcm[zaMixHighwayPos] * hg * optVolSfx) / 25600;
+                    if (++zaMixHighwayPos >= ZA_HIGHWAY_LEN) zaMixHighwayPos = 0;
                 }
             }
             if (voiceMode == 1) {
@@ -9789,8 +9975,8 @@ static void updateBulliDriving(float dt, uint32 buttons, uint32 pressed, float e
     { float tankPct = bulliFuelPercent();
       if (tankPct < 20.0f && !g_smsFuelWarned) { g_smsFuelWarned = true; smsPush(GTA_SMS_FROM_HEIMTEAM, "BULLI TANK UNTER 20% - NACHTANKEN"); }
       else if (tankPct > 25.0f) g_smsFuelWarned = false; }
-    bulliX = clampf(bulliX, -56.0f, 56.0f);
-    bulliY = clampf(bulliY, -70.0f, 12.0f);
+    bulliX = hesepeClampX(bulliX); // GTA-HESEPE-1TO1 HOOK: ganz Bramsche-Hesepe
+    bulliY = hesepeClampY(bulliY);
     for (int i = 0; i < numWallCols; i++) {
         const WallCol *wc = &wallCols[i];
         float cx = clampf(bulliX, wc->minX, wc->maxX);
@@ -10046,6 +10232,22 @@ static void ambFrameTick(float dt, float elapsed) {
     trig = gtaAmbTick(dt, elapsed, dayClock, ambWeatherState, indoors,
                       alert ? 2 : 0, alert);
     if (trig != 0 && audioReady) audioEnqueue(trig);
+    {   // GTA-ZONE-AMBIENCE HOOK: Zonen-Klanglandschaft je Bild (zaTick)
+        static int zaPrevSpeech = 0, zaPrevVoice = 0;
+        int zoneId = wm1ZoneAtIndex(playerX, playerY);
+        int trainNear = gtaRoadsideTrainActive(elapsed) ? 1 : 0;
+        int carNear = 0;
+        for (int ci = 0; ci < numTrafficCars; ci++) {
+            float cdx = trafficCars[ci].x - playerX;
+            float cdy = trafficCars[ci].y - playerY;
+            if (cdx * cdx + cdy * cdy < 64.0f) { carNear = 1; break; }
+        }
+        int voiceAct = (audioSpeechSent != zaPrevSpeech || audioVoiceSent != zaPrevVoice) ? 1 : 0;
+        zaPrevSpeech = audioSpeechSent; zaPrevVoice = audioVoiceSent;
+        int radioAct = (drivingBulli && gaRadioReady && gaRadioModeVol > 0) ? 1 : 0;
+        zaTick(zoneId, indoors, ambWeatherState, trainNear, carNear,
+               voiceAct, radioAct, dt);
+    }
 }
 static void updateGame(float dt, float elapsed) {
     static float disarmCooldown = 0.0f;
@@ -10082,19 +10284,60 @@ static void updateGame(float dt, float elapsed) {
     }
     if (pauseOpen) { // Welt haelt an; START oder KREIS schliesst sofort
         hideViewModels();
+        // GTA-WORLD-MAP-1TO1 HOOK: SELECT oeffnet die 1:1-Karte; darin
+        // R1 = Zoom 1600 m/360 m, D-Pad/L-Stick = Cursor, KREUZ = eigenes
+        // GPS-Ziel (gpsSetCustomTarget); START/KREIS unten schliesst.
+        if (pressed & (uint32)sk::PADSELECT) {
+            gtaMapToggleState(&gtaMapState);
+            if (gtaMapIsOpen(&gtaMapState)) {
+                if (!g_wm1Ready) { wm1Init(&g_wm1State, playerX, playerY); g_wm1Ready = true; }
+                else wm1CenterCursorOnPlayer(&g_wm1State, playerX, playerY);
+            }
+            audioTone(0);
+        }
+        if (gtaMapIsOpen(&gtaMapState)) {
+            if (!g_wm1Ready) { wm1Init(&g_wm1State, playerX, playerY); g_wm1Ready = true; }
+            if (pressed & (uint32)sk::PADR1) {
+                wm1ToggleZoom(&g_wm1State);
+                printf("worldmap1to1 zoom=%d\n", wm1Zoom(&g_wm1State));
+                fflush(stdout);
+                audioTone(0);
+            }
+            {
+                float mdx = ((buttons & (uint32)sk::PADRIGHT) ? 1.0f : 0.0f)
+                          - ((buttons & (uint32)sk::PADLEFT) ? 1.0f : 0.0f)
+                          + clampf(sk::pad.leftx, -1.0f, 1.0f);
+                float mdy = ((buttons & (uint32)sk::PADUP) ? 1.0f : 0.0f)
+                          - ((buttons & (uint32)sk::PADDOWN) ? 1.0f : 0.0f)
+                          - clampf(sk::pad.lefty, -1.0f, 1.0f);
+                wm1MoveCursor(&g_wm1State, mdx, mdy, dt);
+            }
+            if (pressed & (uint32)sk::PADCROSS) {
+                float wpx = 0.0f, wpy = 0.0f;
+                const char *wpl = 0;
+                if (wm1ToggleWaypoint(&g_wm1State, &wpx, &wpy, &wpl)) {
+                    gpsSetCustomTarget(wpx, wpy, wpl);
+                    printf("worldmap1to1 gps x=%.1f y=%.1f label=%s\n", wpx, wpy, wpl ? wpl : "");
+                    fflush(stdout);
+                } else {
+                    gpsClearCustomTarget();
+                    printf("worldmap1to1 gps cleared\n");
+                    fflush(stdout);
+                }
+                audioTone(0);
+            }
+        }
         // Tab-Wechsel Status <-> Inventar mit L1/R1, Auswahl mit
         // D-Pad hoch/runter, Benutzen mit KREUZ (Inventar-Tab).
-        if ((pressed & (uint32)sk::PADL1) || (pressed & (uint32)sk::PADR1)) {
+        // Bei offener Weltkarte gehoeren R1/D-Pad/KREUZ der Karte.
+        if (!gtaMapIsOpen(&gtaMapState)
+            && ((pressed & (uint32)sk::PADL1) || (pressed & (uint32)sk::PADR1))) {
             pauseTab = pauseTab == 0 ? 1 : 0;
             printf("pause tab=%d\n", pauseTab);
             fflush(stdout);
             audioTone(0);
         }
-        if (pressed & (uint32)sk::PADSELECT) {
-            gtaMapToggleState(&gtaMapState);
-            audioTone(0);
-        }
-        if (pauseTab == 1) {
+        if (!gtaMapIsOpen(&gtaMapState) && pauseTab == 1) {
             if (pressed & (uint32)sk::PADUP)
                 invSel = (invSel + INV_COUNT - 1) % INV_COUNT;
             if (pressed & (uint32)sk::PADDOWN)
@@ -10111,22 +10354,22 @@ static void updateGame(float dt, float elapsed) {
             fflush(stdout);
             return;
         // Personal im Pause-Panel: DREIECK waehlt, KREUZ stellt ein.
-        } else if (pauseTab == 0 && (pressed & (uint32)sk::PADSQUARE) != 0) {
+        } else if (pauseTab == 0 && !gtaMapIsOpen(&gtaMapState) && (pressed & (uint32)sk::PADSQUARE) != 0) { // GTA-WORLD-MAP-1TO1 HOOK
             pauseStaffSel = (pauseStaffSel + 1) % 4;
             printf("pause staff select role=%d name=%s lv=%d cost=%d\n",
                    pauseStaffSel, kStaffName[pauseStaffSel],
                    staffLv[pauseStaffSel], staffCostFor(pauseStaffSel));
             fflush(stdout);
             audioTone(0);
-        } else if (pauseTab == 0 && (pressed & (uint32)sk::PADCROSS) != 0) {
+        } else if (pauseTab == 0 && !gtaMapIsOpen(&gtaMapState) && (pressed & (uint32)sk::PADCROSS) != 0) { // GTA-WORLD-MAP-1TO1 HOOK
             buyStaff(pauseStaffSel, false);
-        } else if (pauseTab == 0 && (pressed & (uint32)sk::PADUP) != 0) {
+        } else if (pauseTab == 0 && !gtaMapIsOpen(&gtaMapState) && (pressed & (uint32)sk::PADUP) != 0) { // GTA-WORLD-MAP-1TO1 HOOK
             pauseHeimSel = (pauseHeimSel + HEIM_EXP_COUNT - 1) % HEIM_EXP_COUNT;
             audioTone(0);
-        } else if (pauseTab == 0 && (pressed & (uint32)sk::PADDOWN) != 0) {
+        } else if (pauseTab == 0 && !gtaMapIsOpen(&gtaMapState) && (pressed & (uint32)sk::PADDOWN) != 0) { // GTA-WORLD-MAP-1TO1 HOOK
             pauseHeimSel = (pauseHeimSel + 1) % HEIM_EXP_COUNT;
             audioTone(0);
-        } else if (pauseTab == 0 && (pressed & (uint32)sk::PADR2) != 0) {
+        } else if (pauseTab == 0 && !gtaMapIsOpen(&gtaMapState) && (pressed & (uint32)sk::PADR2) != 0) { // GTA-WORLD-MAP-1TO1 HOOK
             buyHeimExp(pauseHeimSel);
         }
         if ((pressed & (uint32)sk::PADSTART) || (pressed & (uint32)sk::PADCIRCLE)) {
@@ -10139,6 +10382,7 @@ static void updateGame(float dt, float elapsed) {
     }
     int prevPortalInt = portalInterior; updatePortal(dt); if (portalInterior != prevPortalInt) gaRestartAction(ACT_PORTAL_DOOR);
     gameClock += dt;
+    gtaRoadsideCrossUpdate(gameClock); // GTA-ROADSIDE HOOK: Bahnuebergang-Blinken je Bild
     if (gainTtl > 0.0f) gainTtl -= dt;
     gtaHudUpdate(dt, geld, ruf); // GTA-RADAR-HUD HOOK: Popups altern + Geld/Ruf-Poll
     if (invCoffeeT > 0.0f) invCoffeeT -= dt;
@@ -10453,8 +10697,8 @@ static void updateGame(float dt, float elapsed) {
                          kPortalOffX[portalInterior] + pw3 * 0.5f - 0.2f);
         playerY = clampf(playerY, -pd3 * 0.5f + 0.2f, pd3 * 0.5f - 0.2f);
     } else {
-        playerX = clampf(playerX, -56.0f, 56.0f);
-        playerY = clampf(playerY, -70.0f, 12.0f);
+        playerX = hesepeClampX(playerX); // GTA-HESEPE-1TO1 HOOK
+        playerY = hesepeClampY(playerY);
     }
     // Walls block except at door gaps (circle vs AABB push-out).
     for (int i = 0; i < numWallCols; i++) {
@@ -10796,8 +11040,8 @@ static void updateGame(float dt, float elapsed) {
                     n->attackCd = 1.15f;
                     n->hitT = 0.22f;
                     float push = 0.28f;
-                    playerX = clampf(playerX + fdx / fd * push, -56.0f, 56.0f);
-                    playerY = clampf(playerY + fdy / fd * push, -70.0f, 12.0f);
+                    playerX = hesepeClampX(playerX + fdx / fd * push); // GTA-HESEPE-1TO1 HOOK
+                    playerY = hesepeClampY(playerY + fdy / fd * push);
                     printf("fight npc hit kind=%d dmg=%.0f player_hp=%.0f\n",
                            n->kind, (double)dmg, (double)playerHp);
                     if (playerHp <= 0.0f) {
@@ -12818,6 +13062,7 @@ static float s_frTierScale = 1.0f; // GTA-FAR-RENDER HOOK: Budget-Faktor je Bild
 static bool cpuBoxVisible(const CpuBox *b) {
     if (b->hidden) return false;
     float r = b->rad;
+    if (occCullOutdoorObj(b->cen[0], b->cen[1], r)) return false;
     float dx = b->cen[0] - viewEye[0];
     float dy = b->cen[1] - viewEye[1];
     float dz = b->cen[2] - viewEye[2];
@@ -13124,100 +13369,54 @@ static bool cpuMeshVisibleEx(const CpuMeshInst *m, float *outVz, float *outRad) 
     float vy = dx * viewUp[0] + dy * viewUp[1] + dz * viewUp[2];
     if (fabsf(vy) > vz * 0.5398f + r * 1.14f) return false;
     if (portalCulled(m->x, m->y, m->z, r)) return false;
+    if (occCullOutdoorMesh(m->x, m->y, r)) return false;
     *outVz = vz;
     *outRad = r;
     return true;
 }
 
-static void emitMeshProxyLod(const CpuMeshInst *m) {
-    const Ps2MeshDef *d = &g_ps2Meshes[m->meshId];
-    float cy = cosf(m->yaw), sy = sinf(m->yaw);
+// GTA-LOD-SILHOUETTES HOOK: Senke der Fern-Silhouetten (2/3 Boxen je
+// Objekt) auf eine CpuBox im selben Achsenschema wie frueher.
+static void lodSilBoxSink(float cx, float cy, float cz, float yaw,
+                          float hx, float hy, float hz,
+                          unsigned char r, unsigned char g,
+                          unsigned char b, void *ctx) {
+    (void)ctx;
     CpuBox bx;
+    float cyv = cosf(yaw), syv = sinf(yaw);
     memset(&bx, 0, sizeof(bx));
     bx.texTop = -1; bx.texSide = -1;
-    bx.ax0[0] = -sy; bx.ax0[1] = cy; bx.ax0[2] = 0.0f;
-    bx.ax1[0] = cy;  bx.ax1[1] = sy; bx.ax1[2] = 0.0f;
+    bx.ax0[0] = -syv; bx.ax0[1] = cyv; bx.ax0[2] = 0.0f;
+    bx.ax1[0] = cyv;  bx.ax1[1] = syv; bx.ax1[2] = 0.0f;
     bx.ax2[0] = 0.0f; bx.ax2[1] = 0.0f; bx.ax2[2] = 1.0f;
-    float tintR = m->tr ? (float)m->tr / 128.0f : 1.0f;
-    float tintG = m->tg ? (float)m->tg / 128.0f : 1.0f;
-    float tintB = m->tb ? (float)m->tb / 128.0f : 1.0f;
-    int id = m->meshId;
-    if (id == MESH_HOUSE_A || id == MESH_HOUSE_B) {
-        float hx = 3.2f * m->sx, hy = 2.6f * m->sy, hz = 1.75f * m->sz;
-        bx.cen[0] = m->x; bx.cen[1] = m->y; bx.cen[2] = m->z + hz;
-        bx.hx = hx; bx.hy = hy; bx.hz = hz;
-        bx.rad = sqrtf(hx*hx + hy*hy + hz*hz);
-        int wr = (int)(206.0f * tintR), wg = (int)(196.0f * tintG), wb = (int)(182.0f * tintB);
-        bx.col = makeColor(wr > 255 ? 255 : wr, wg > 255 ? 255 : wg, wb > 255 ? 255 : wb);
-        bx.colB = bx.col;
-        emitCpuBox(&bx);
-        bx.cen[2] = m->z + 2.0f * hz + 0.75f * m->sz;
-        bx.hx = hx * 1.04f; bx.hy = hy * 1.04f; bx.hz = 0.75f * m->sz;
-        bx.rad = sqrtf(bx.hx*bx.hx + bx.hy*bx.hy + bx.hz*bx.hz);
-        bx.col = (id == MESH_HOUSE_A) ? makeColor(168, 72, 54) : makeColor(82, 88, 98);
-        bx.colB = bx.col;
-        emitCpuBox(&bx);
-        return;
-    }
-    if (id == MESH_TREE_OAK || id == MESH_TREE_PINE) {
-        bx.cen[0] = m->x; bx.cen[1] = m->y; bx.cen[2] = m->z + 1.1f * m->sz;
-        bx.hx = 0.24f * m->sx; bx.hy = 0.24f * m->sy; bx.hz = 1.1f * m->sz;
-        bx.rad = 1.2f * m->sz;
-        bx.col = makeColor(102, 74, 48); bx.colB = bx.col;
-        emitCpuBox(&bx);
-        bx.cen[2] = m->z + 3.2f * m->sz;
-        bx.hx = 1.35f * m->sx; bx.hy = 1.35f * m->sy; bx.hz = 1.55f * m->sz;
-        bx.rad = 2.4f * m->sz;
-        bx.col = (id == MESH_TREE_OAK) ? makeColor(58, 118, 52) : makeColor(42, 92, 54);
-        bx.colB = bx.col;
-        emitCpuBox(&bx);
-        return;
-    }
-    if (id == MESH_CAR_SEDAN || id == MESH_CAR_VAN || id == MESH_CAR_POLICE || id == MESH_CAR_HATCH) {
-        float hx = 0.92f * m->sx, hy = 2.02f * m->sy;
-        float bodyHz = (id == MESH_CAR_VAN) ? 0.62f * m->sz : 0.44f * m->sz;
-        bx.cen[0] = m->x; bx.cen[1] = m->y; bx.cen[2] = m->z + 0.18f * m->sz + bodyHz;
-        bx.hx = hx; bx.hy = hy; bx.hz = bodyHz;
-        bx.rad = sqrtf(hx*hx + hy*hy + bodyHz*bodyHz);
-        int cr = (int)(168.0f * tintR), cg = (int)(172.0f * tintG), cb = (int)(182.0f * tintB);
-        bx.col = makeColor(cr > 255 ? 255 : cr, cg > 255 ? 255 : cg, cb > 255 ? 255 : cb);
-        bx.colB = bx.col;
-        emitCpuBox(&bx);
-        /* Kabine / Fensterzone oben drauf */
-        float cabHz = (id == MESH_CAR_VAN) ? 0.42f * m->sz : 0.34f * m->sz;
-        bx.cen[2] = m->z + 0.18f * m->sz + 2.0f * bodyHz + cabHz * 0.85f;
-        bx.hx = hx * 0.84f; bx.hy = (id == MESH_CAR_VAN) ? hy * 0.82f : hy * 0.56f; bx.hz = cabHz;
-        bx.rad = sqrtf(bx.hx*bx.hx + bx.hy*bx.hy + cabHz*cabHz);
-        bx.col = makeColor(54, 68, 86); bx.colB = bx.col;
-        emitCpuBox(&bx);
-        return;
-    }
-    if (id == MESH_CHAR_FULL) {
-        bx.cen[0] = m->x; bx.cen[1] = m->y; bx.cen[2] = m->z + 0.72f * m->sz;
-        bx.hx = 0.24f * m->sx; bx.hy = 0.18f * m->sy; bx.hz = 0.68f * m->sz;
-        bx.rad = 0.78f * m->sz;
-        int cr = (int)(110.0f * tintR), cg = (int)(126.0f * tintG), cb = (int)(152.0f * tintB);
-        bx.col = makeColor(cr > 255 ? 255 : cr, cg > 255 ? 255 : cg, cb > 255 ? 255 : cb);
-        bx.colB = bx.col;
-        emitCpuBox(&bx);
-        bx.cen[2] = m->z + 1.56f * m->sz;
-        bx.hx = 0.14f * m->sx; bx.hy = 0.14f * m->sy; bx.hz = 0.16f * m->sz;
-        bx.rad = 0.26f * m->sz;
-        bx.col = makeColor(214, 174, 146); bx.colB = bx.col;
-        emitCpuBox(&bx);
-        return;
-    }
-    float hz = d->halfZ * m->sz;
-    if (hz < 0.45f) hz = 0.45f;
-    float hx = 0.65f * m->sx;
-    float hy = 0.65f * m->sy;
-    bx.cen[0] = m->x; bx.cen[1] = m->y; bx.cen[2] = m->z + hz;
+    bx.cen[0] = cx; bx.cen[1] = cy; bx.cen[2] = cz;
     bx.hx = hx; bx.hy = hy; bx.hz = hz;
-    bx.rad = sqrtf(hx*hx + hy*hy + hz*hz);
-    int cr = (int)(140.0f * tintR), cg = (int)(148.0f * tintG), cb = (int)(164.0f * tintB);
-    bx.col = makeColor(cr > 255 ? 255 : cr, cg > 255 ? 255 : cg, cb > 255 ? 255 : cb);
+    bx.rad = sqrtf(hx * hx + hy * hy + hz * hz);
+    bx.col = makeColor((int)r, (int)g, (int)b);
     bx.colB = bx.col;
     emitCpuBox(&bx);
+}
+
+static void emitMeshProxyLod(const CpuMeshInst *m, float dist) {
+    int n = lodSilhouetteEmit(m->meshId, m->x, m->y, m->z, m->yaw,
+                              m->sx, m->sy, m->sz,
+                              lodTintFactor(m->tr), lodTintFactor(m->tg),
+                              lodTintFactor(m->tb), dist,
+                              horR, horG, horB, lodSilBoxSink, 0);
+    if (n > 0) return;
+    // Rueckfall fuer Mesh-Ids ohne Silhouette oder jenseits der
+    // Modul-Reichweite (Host-Sicht groesser): eine generische Box.
+    const Ps2MeshDef *d = &g_ps2Meshes[m->meshId];
+    float hz = d->halfZ * m->sz;
+    if (hz < 0.45f) hz = 0.45f;
+    int cr = (int)(140.0f * lodTintFactor(m->tr));
+    int cg = (int)(148.0f * lodTintFactor(m->tg));
+    int cb = (int)(164.0f * lodTintFactor(m->tb));
+    lodSilBoxSink(m->x, m->y, m->z + hz, m->yaw,
+                  0.65f * m->sx, 0.65f * m->sy, hz,
+                  (unsigned char)(cr > 255 ? 255 : cr),
+                  (unsigned char)(cg > 255 ? 255 : cg),
+                  (unsigned char)(cb > 255 ? 255 : cb), 0);
 }
 
 static unsigned int s_frameStartTicks = 0;
@@ -13228,25 +13427,25 @@ static void emitCpuMeshFast(const CpuMeshInst *m, float vz) {
     // Echtzeit-EE-Taktbudget (294.912 MHz): gesamt Geometrie (Box+Mesh)
     // bleibt sicher unter ~10.8 ms -> gesamt Frame < 16 ms (50 FPS gelockt)!
     unsigned int elapsedTicks = cpu_ticks() - s_frameStartTicks;
-    if (elapsedTicks > 2060000u && (vz > 20.0f || elapsedTicks > 2260000u)) { // ~14.0-15.3 ms Not-Budget
+    if (elapsedTicks > 1780000u && (vz > 20.0f || elapsedTicks > 1980000u)) { // ~14.0-15.3 ms Not-Budget
         if (vz < 140.0f && (id == MESH_HOUSE_A || id == MESH_HOUSE_B || id == MESH_CHAR_FULL
             || id == MESH_TREE_OAK || id == MESH_TREE_PINE
             || id == MESH_CAR_SEDAN || id == MESH_CAR_VAN || id == MESH_CAR_POLICE || id == MESH_CAR_HATCH)) {
-            emitMeshProxyLod(m);
+            emitMeshProxyLod(m, vz);
         }
         return;
     }
     // Volle 3D-Modelle im gesamten Sichtbereich 0-48/68 m; erst darueber 2-teilige Silhouetten.
-    bool budgetTight = (elapsedTicks > 1620000u) || (numCpuTris > 4200) || (s_heavyMeshesDrawn >= 14);
-    bool budgetCrit  = (elapsedTicks > 1880000u) || (numCpuTris > 5600) || (s_heavyMeshesDrawn >= 20);
+    bool budgetTight = (elapsedTicks > 1420000u) || (numCpuTris > 3400) || (s_heavyMeshesDrawn >= 10);
+    bool budgetCrit  = (elapsedTicks > 1640000u) || (numCpuTris > 4600) || (s_heavyMeshesDrawn >= 14);
     if (id == MESH_HOUSE_A || id == MESH_HOUSE_B) {
-        if (vz > (budgetCrit ? 34.0f : (budgetTight ? 52.0f : 72.0f))) { emitMeshProxyLod(m); return; }
+        if (vz > (budgetCrit ? 34.0f : (budgetTight ? 52.0f : 72.0f))) { emitMeshProxyLod(m, vz); return; }
     } else if (id == MESH_TREE_OAK || id == MESH_TREE_PINE) {
-        if (vz > (budgetCrit ? 28.0f : (budgetTight ? 44.0f : 60.0f))) { emitMeshProxyLod(m); return; }
+        if (vz > (budgetCrit ? 28.0f : (budgetTight ? 44.0f : 60.0f))) { emitMeshProxyLod(m, vz); return; }
     } else if (id == MESH_CAR_SEDAN || id == MESH_CAR_VAN || id == MESH_CAR_POLICE || id == MESH_CAR_HATCH) {
-        if (vz > (budgetCrit ? 32.0f : (budgetTight ? 48.0f : 66.0f))) { emitMeshProxyLod(m); return; }
+        if (vz > (budgetCrit ? 32.0f : (budgetTight ? 48.0f : 66.0f))) { emitMeshProxyLod(m, vz); return; }
     } else if (id == MESH_CHAR_FULL) {
-        if (vz > (budgetCrit ? 22.0f : (budgetTight ? 32.0f : 44.0f))) { emitMeshProxyLod(m); return; }
+        if (vz > (budgetCrit ? 22.0f : (budgetTight ? 32.0f : 44.0f))) { emitMeshProxyLod(m, vz); return; }
     } else {
         if (budgetCrit && vz > 22.0f) return;
         if (budgetTight && vz > 32.0f) return;
@@ -15016,16 +15215,13 @@ static void drawHud(qword_t **q) {
     // Gleiche Glas-Karte und Schrift wie das HUD.
     if (pauseOpen && gameState == GS_PLAY && !msgModal) { // Modal gewinnt immer
         if (gtaMapIsOpen(&gtaMapState)) {
-            float pkX[8]; float pkY[8]; int pkTaken[8];
-            for (int pi = 0; pi < 8; pi++) {
-                pkX[pi] = invPickups[pi].x; pkY[pi] = invPickups[pi].y;
-                pkTaken[pi] = invPickups[pi].taken ? 1 : 0;
-            }
-            GtaMapDraw gmd;
-            gmd.ctx = q; gmd.rectA = gtaMapHookRectA; gmd.rect = gtaMapHookRect;
-            gmd.text = gtaMapHookText; gmd.tri = gtaMapHookTri;
-            gtaMapDraw(&gmd, modalAnimT, playerX, playerY, playerYaw,
-                       bulliX, bulliY, tgtX, tgtY, 1, pkX, pkY, pkTaken, 8);
+            // GTA-WORLD-MAP-1TO1 HOOK: 1600-m-Karte mit Zoom/Cursor/GPS (s. Pause-Eingabe)
+            if (!g_wm1Ready) { wm1Init(&g_wm1State, playerX, playerY); g_wm1Ready = true; }
+            Wm1Draw wmd;
+            wmd.ctx = q; wmd.rectA = gtaMapHookRectA; wmd.rect = gtaMapHookRect;
+            wmd.text = gtaMapHookText; wmd.tri = gtaMapHookTri;
+            wm1Draw(&wmd, &g_wm1State, modalAnimT, playerX, playerY, playerYaw,
+                    bulliX, bulliY, tgtX, tgtY, 1);
         } else {
         float pw2 = 470.0f, ph2 = 436.0f;
         float px2 = 320.0f - pw2 * 0.5f, py2 = 6.0f;
@@ -15398,6 +15594,7 @@ static void emitSky(qword_t **pq) {
         static bool gtaFxAttached = false;
         if (!gtaFxAttached) {
             gtaSkyAttach(gtaFxQuadSink, gtaFxDiscSink);
+            gtaRoadsideAttach(gtaFxQuadSinkFn); // GTA-ROADSIDE HOOK: Wolken-Quads (Senke wie Sky-FX)
             gtaPartsInit();
             gtaFxAttached = true;
         }
@@ -15415,6 +15612,14 @@ static void emitSky(qword_t **pq) {
                                  gtaFwd, gtaRight, gtaUp);
             gtaFxPQ = pq;
             gtaSkyDraw(&fxOut, &fxIn, viewEye, gtaFwd, gtaRight, gtaUp, gameClock);
+            {   // GTA-ROADSIDE HOOK: ziehende Wolken am Himmel (max. 24 Quads)
+                GtaRoadCloudIn rcIn;
+                rcIn.hour = dayClock;
+                rcIn.cloud = fxIn.cloud;
+                rcIn.tsec = gameClock;
+                rcIn.indoor = portalInterior >= 0 ? 1 : 0;
+                gtaRoadsideCloudDraw(&rcIn, gtaFwd, gtaRight, gtaUp);
+            }
             livingWorldBirdsHook(pq); // GTA-LIVING-WORLD HOOK: 6 Himmelsvoegel
         }
     }
@@ -15512,6 +15717,8 @@ static void renderFrame() {
     // Schulterkamera ist die eigene Figur samt Gliedern zu sehen.
     s_boxBudgetTight = false;
     s_heavyMeshesDrawn = 0;
+    occSetDriving(drivingBulli ? 1 : 0);
+    occBeginFrame(viewEye[0], viewEye[1], viewEye[2], viewFwd[0], viewFwd[1], portalInterior);
     frBuildStaticGrid();
     frBudgetBeginFrame();
     frQueryBegin(viewEye[0], viewEye[1], viewFwd[0], viewFwd[1],
@@ -15576,8 +15783,8 @@ static void renderFrame() {
     // Prioritaet zeichnen: Figuren -> nahe Helden (<32 m) -> Ferne/LOD.
     {
         int nChar = 0, nNear = 0, nFar = 0;
-        static int charIdx[64], nearIdx[256], farIdx[320];
-        static float charVz[64], nearVz[256], farVz[320];
+        static int charIdx[64], nearIdx[256], farIdx[512]; // GTA-HESEPE-1TO1 HOOK: +Makro-Meshes
+        static float charVz[64], nearVz[256], farVz[512]; // GTA-HESEPE-1TO1 HOOK
         for (int i = 0; i < numCpuMeshes; i++) {
             if (i == playerMeshIdx && !thirdPerson) continue;
             if (s_frGridBuilt && i < s_frMeshBuiltCount && frIsStaticMeshKind(cpuMeshes[i].meshId)) continue;
@@ -15587,7 +15794,7 @@ static void renderFrame() {
                 charIdx[nChar] = i; charVz[nChar] = mvz; nChar++;
             } else if (mvz < 48.0f && nNear < 256) {
                 nearIdx[nNear] = i; nearVz[nNear] = mvz; nNear++;
-            } else if (nFar < 320) {
+            } else if (nFar < 512) {
                 farIdx[nFar] = i; farVz[nFar] = mvz; nFar++;
             }
         }
@@ -15608,7 +15815,7 @@ static void renderFrame() {
                     charIdx[nChar] = i; charVz[nChar] = mvz; nChar++;
                 } else if (mvz < 48.0f && nNear < 256) {
                     nearIdx[nNear] = i; nearVz[nNear] = mvz; nNear++;
-                } else if (nFar < 320) {
+                } else if (nFar < 512) {
                     farIdx[nFar] = i; farVz[nFar] = mvz; nFar++;
                 }
             }
