@@ -29,6 +29,7 @@
 #include "skeleton.h"
 #include "scene_tweaks.h" // GUI-Werte (gui/gui_server.py): Boden + 10 Zonen
 #include "village_data.h" // Dorfwelt Hesepe: Gebaeudetabelle (village.json)
+#include "gta_world_map.h" // GTA-WORLD-MAP HOOK: Pause-Weltkarte Bramsche-Hesepe
 #include "textures_embedded_v2.h" // CC0-Bilder Poly Haven, 128x128/64 Farben, 10 Texturen (tools/gen_textures_v2.py)
 #include "meshes_embedded.h"
 #include "gta_city_life.h" // GTA-CITY-LIFE HOOK: Stadtleben-Logik Hauptstrasse (Adapter unten)
@@ -49,6 +50,10 @@ static GmpState g_polish; // GTA-MINIGAMES-POLISH HOOK: Politur-Stand
 #include "gta_heim_expansion.h" // GTA-HEIM-EXPANSION HOOK: 4 Heim-Ausbaustufen
 #include "gta_phone_sms.h" // GTA-PHONE-SMS HOOK: SMS-Karte unten links
 #include "gta_bulli_feel.h" // GTA-BULLI-FEEL HOOK: Federung/Gaenge/Licht
+#include "gta_photo_cheats.h" // GTA-PHOTO-CHEATS HOOK: Fotomodus + PS2-Cheat-Kombos
+static GtaPhotoCheats g_gpc;
+static bool g_gpcReady = false;
+static void gpcEnsureInit() { if (!g_gpcReady) { gpcInit(&g_gpc); g_gpcReady = true; } }
 #include "gta_memcard_save.h" // GTA-MEMCARD-SAVE HOOK: MC0-Spielstand (ASYL v2) + RAM-Rueckfall
 
 // Engine-Schicht (diese Runde): direkter PS2SDK-Pad-Weg, Audio ueber
@@ -414,6 +419,7 @@ static void addWallBoxPTex(float x, float y, float w, float d, float h, RGBA col
 static void addCollisionBox(float x, float y, float w, float d) {
     addWallCol(x, y, w, d);
 }
+#include "gta_portal_decor.h" // GTA-PORTAL-DECOR HOOK: 5 Portal-Interieurs (116 Boxen, 0 wallCols)
 
 // Player figure atomics, skipped when rendering (invisible in FP).
 static Atomic *playerAtomics[16];
@@ -1095,6 +1101,7 @@ static int rankIndex() {
     return 0;
 }
 static bool pauseOpen = false;     // Pause-/Uebersichts-Panel (START)
+static GtaWorldMapState gtaMapState = {0}; // GTA-WORLD-MAP HOOK
 static int menuPage = 0;           // Hauptmenue-Seite (GS_MENU)
 static int menuSel = 0;            // Hauptlisten-Auswahl
 static int menuOptSel = 0;         // Optionen-Auswahl
@@ -3369,6 +3376,7 @@ static bool buyPrivHausTier() {
     }
     geld -= price;
     privHausStufe++;
+    gtaPortalDecorRefreshHouse(privHausStufe); // GTA-PORTAL-DECOR HOOK
     char l2[44];
     snprintf(l2, sizeof(l2), "%s LV%d - %d EUR",
              kPrivHausName[privHausStufe], privHausStufe, price);
@@ -4754,6 +4762,7 @@ static void loadCheckpoint() {
     privHausStufe = checkpoint.privHausStufe;
     if (privHausStufe < 0) privHausStufe = 0;
     if (privHausStufe > 3) privHausStufe = 3;
+    gtaPortalDecorRefreshHouse(privHausStufe); // GTA-PORTAL-DECOR HOOK
     privAutoStufe = checkpoint.privAutoStufe;
     if (privAutoStufe < 0) privAutoStufe = 0;
     if (privAutoStufe > 3) privAutoStufe = 3;
@@ -6474,6 +6483,7 @@ static void buildRoom() {
     // Dorfwelt Hesepe: Strassen, vier begehbare Versorgungsgebaeude
     // und Wohnhaus-Kulissen aus der Gebaeudetabelle (suedlich des Tors).
     buildVillage();
+    gtaPortalDecorBuild(); // GTA-PORTAL-DECOR HOOK: Innen-Dekor der 5 Portal-Raeume
     { int pOk = 0; for (int pi3 = 0; pi3 < 5; pi3++) if (portalMarkerCpu[pi3] >= 0) pOk++;
       printf("portal_checks interiors=5 markers=%d wallcols=%d cpu_boxes=%d\n",
              pOk, numWallCols, numCpuBoxes); fflush(stdout); }
@@ -9408,6 +9418,10 @@ static void updateGame(float dt, float elapsed) {
             fflush(stdout);
             audioTone(0);
         }
+        if (pressed & (uint32)sk::PADSELECT) {
+            gtaMapToggleState(&gtaMapState);
+            audioTone(0);
+        }
         if (pauseTab == 1) {
             if (pressed & (uint32)sk::PADUP)
                 invSel = (invSel + INV_COUNT - 1) % INV_COUNT;
@@ -9417,6 +9431,7 @@ static void updateGame(float dt, float elapsed) {
         }
         if (pressed & (uint32)sk::PADTRIANGLE) {
             pauseOpen = false;
+            gtaMapCloseState(&gtaMapState);
             gameState = GS_MENU;
             menuPage = 0;
             menuSel = 0;
@@ -9444,6 +9459,7 @@ static void updateGame(float dt, float elapsed) {
         }
         if ((pressed & (uint32)sk::PADSTART) || (pressed & (uint32)sk::PADCIRCLE)) {
             pauseOpen = false;
+            gtaMapCloseState(&gtaMapState);
             printf("pause closed\n");
             fflush(stdout);
         }
@@ -9525,6 +9541,45 @@ static void updateGame(float dt, float elapsed) {
             else flushPending();
         }
         return; // mandatory message first, then play on
+    }
+    // GTA-PHOTO-CHEATS HOOK: R3-Fotomodus (zu Fuss) + 5 PS2-Button-Cheats.
+    gpcEnsureInit();
+    gpcTick(&g_gpc, dt);
+    bool gpcR3Used = false;
+    if ((pressed & (uint32)sk::PADR3) != 0 && !drivingBulli
+        && paperChannelNpc < 0 && tagesChannel < 0 && seminarChannel < 0
+        && !potatoChannel && !comicActive) {
+        gpcR3Used = gpcTogglePhoto(&g_gpc, true,
+            pauseOpen || msgModal || gameState != GS_PLAY);
+    }
+    {
+        unsigned int gpcMask = 0;
+        if (pressed & (uint32)sk::PADL1) gpcMask |= (1u << GPC_BTN_L1);
+        if (pressed & (uint32)sk::PADL2) gpcMask |= (1u << GPC_BTN_L2);
+        if (pressed & (uint32)sk::PADR1) gpcMask |= (1u << GPC_BTN_R1);
+        if (pressed & (uint32)sk::PADR2) gpcMask |= (1u << GPC_BTN_R2);
+        if (pressed & (uint32)sk::PADUP) gpcMask |= (1u << GPC_BTN_UP);
+        if (pressed & (uint32)sk::PADDOWN) gpcMask |= (1u << GPC_BTN_DOWN);
+        if (pressed & (uint32)sk::PADLEFT) gpcMask |= (1u << GPC_BTN_LEFT);
+        if (pressed & (uint32)sk::PADRIGHT) gpcMask |= (1u << GPC_BTN_RIGHT);
+        if (pressed & (uint32)sk::PADCIRCLE) gpcMask |= (1u << GPC_BTN_CIRCLE);
+        if (pressed & (uint32)sk::PADSQUARE) gpcMask |= (1u << GPC_BTN_SQUARE);
+        int gpcCheat = gpcFeedPressed(&g_gpc, gpcMask);
+        if (gpcCheat >= 0) {
+            if (gpcCheat == GPC_CHEAT_NOTGROSCHEN) {
+                geld += 150; totalEarned += 150; incrEarned += 150;
+                gainShown = 150; gainTtl = 1.6f;
+            } else if (gpcCheat == GPC_CHEAT_MUSTER_RUF) {
+                ruf = clampRufVal(ruf + 15);
+            } else if (gpcCheat == GPC_CHEAT_VOLLTANK) {
+                bulliTank = bulliTankMax();
+            } else if (gpcCheat == GPC_CHEAT_SONNENSCHEIN) {
+                dayClock = 9.0f; prevDayClock = 9.0f; weatherState = 0;
+            } else if (gpcCheat == GPC_CHEAT_AUSDAUER) {
+                invCoffeeT = 30.0f; stamina = 1.0f;
+            }
+            sfxPlay(SFX_UPGRADE);
+        }
     }
     // Stations-Kanal (1,2 s, Tempo-Upgrade wirkt) laeuft vor der Bewegung.
         if (!gaActionActive()) gaRestartAction(gaStationAction(tagesChannel)); // GTA-ANIM-RADIO HOOK
@@ -9620,7 +9675,7 @@ static void updateGame(float dt, float elapsed) {
     static float l3HeldT = 0.0f;
     {
         bool camToggled = false;
-        if (pressed & (uint32)sk::PADR3) camToggled = true;
+        if ((pressed & (uint32)sk::PADR3) && !gpcR3Used) camToggled = true;
         if (buttons & (uint32)sk::PADL3) l3HeldT += dt;
         else {
             if (l3HeldT > 0.0f && l3HeldT < 0.30f) camToggled = true;
@@ -13049,6 +13104,18 @@ static float drawUiTextFit(qword_t **pq, float x, float y, const char *text,
 }
 
 #include "gta_radar_hud.h" // GTA-RADAR-HUD HOOK: Bezel/N-Pip/Wegpfeil/Popups/Ausdauer
+static void gtaMapHookRectA(void *ctx, float x, float y, float w, float h, int r, int g, int b, int a) {
+    emitScreenQuadA((qword_t **)ctx, x, y, w, h, r, g, b, a);
+}
+static void gtaMapHookRect(void *ctx, float x, float y, float w, float h, int r, int g, int b) {
+    emitScreenQuad((qword_t **)ctx, x, y, w, h, r, g, b);
+}
+static float gtaMapHookText(void *ctx, float x, float y, const char *text, int r, int g, int b, float scale) {
+    return drawUiText((qword_t **)ctx, x, y, text, r, g, b, scale);
+}
+static void gtaMapHookTri(void *ctx, float x0, float y0, float x1, float y1, float x2, float y2, int r, int g, int b) {
+    emitPacketTri((qword_t **)ctx, x0, y0, x1, y1, x2, y2, r, g, b);
+}
 // ---- 2D-Radar (unten rechts, 538..630 x 346..438) -------------------
 // Blick-orientiert: Spieler-Dreieck zeigt nach oben, die Welt dreht
 // sich darunter; "N" markiert Norden am Rand. Reichweite 42 m auf
@@ -13369,6 +13436,25 @@ static void drawHud(qword_t **q) {
         }
     }
     mgDrawLedger(q); // Tagesbilanz-Overlay (gta_menu_grants.h)
+    gpcEnsureInit();
+    if (gpcBannerActive(&g_gpc)) {
+        const char *cname = gpcBannerCheatName(&g_gpc);
+        emitGlassPanel(q, 160.0f, 56.0f, 320.0f, 46.0f, 255, 200, 60);
+        float tw1 = uiTextWidth("CHEAT AKTIVIERT!", 1.3f);
+        float tw2 = cname ? uiTextWidth(cname, 1.0f) : 0.0f;
+        drawUiText(q, 320.0f - tw1 * 0.5f, 63.0f, "CHEAT AKTIVIERT!", 255, 215, 80, 1.3f);
+        if (cname) drawUiText(q, 320.0f - tw2 * 0.5f, 82.0f, cname, 245, 240, 230, 1.0f);
+    }
+    if (gpcPhotoActive(&g_gpc) && !pauseOpen && !msgModal && !msgSticky) {
+        const char *nt = gpcNoticeText(&g_gpc);
+        if (nt) {
+            float tw3 = uiTextWidth(nt, 1.0f);
+            emitGlassPanel(q, 320.0f - tw3 * 0.5f - 10.0f, 10.0f, tw3 + 20.0f, 24.0f, 110, 200, 190);
+            drawUiText(q, 320.0f - tw3 * 0.5f, 16.0f, nt, 235, 240, 245, 1.0f);
+        }
+        emitUiStateOff(q);
+        return;
+    }
     char tbuf[72];
     // Meldungs-/Beschwerde-/Telefon-Karte bzw. Modal-Dialog.
     if (msgCount > 0 && (msgTtl > 0.0f || msgModal || msgSticky)
@@ -13765,6 +13851,18 @@ static void drawHud(qword_t **q) {
     // Umsatz, alle Missionen und Upgrades, Steuerung, Spielzeit.
     // Gleiche Glas-Karte und Schrift wie das HUD.
     if (pauseOpen && gameState == GS_PLAY && !msgModal) { // Modal gewinnt immer
+        if (gtaMapIsOpen(&gtaMapState)) {
+            float pkX[8]; float pkY[8]; int pkTaken[8];
+            for (int pi = 0; pi < 8; pi++) {
+                pkX[pi] = invPickups[pi].x; pkY[pi] = invPickups[pi].y;
+                pkTaken[pi] = invPickups[pi].taken ? 1 : 0;
+            }
+            GtaMapDraw gmd;
+            gmd.ctx = q; gmd.rectA = gtaMapHookRectA; gmd.rect = gtaMapHookRect;
+            gmd.text = gtaMapHookText; gmd.tri = gtaMapHookTri;
+            gtaMapDraw(&gmd, modalAnimT, playerX, playerY, playerYaw,
+                       bulliX, bulliY, tgtX, tgtY, 1, pkX, pkY, pkTaken, 8);
+        } else {
         float pw2 = 470.0f, ph2 = 436.0f;
         float px2 = 320.0f - pw2 * 0.5f, py2 = 6.0f;
         emitGlassPanel(q, px2, py2, pw2, ph2, 255, 210, 90);
@@ -13932,6 +14030,7 @@ static void drawHud(qword_t **q) {
                  gsec / 60, gsec % 60);
         drawUiTextFit(q, px2 + 16.0f, oy, tbuf, 170, 230, 190, pw2 - 32.0f, 0.80f);
         } // else pauseTab == 0
+        } // else !gtaMapIsOpen
     }
     // Aktions-Pille unten Mitte (y=414, h=24): beim Fahren das
     // kompakte Bulli-HUD (beruehrt den Radar ab x=538 nie), sonst

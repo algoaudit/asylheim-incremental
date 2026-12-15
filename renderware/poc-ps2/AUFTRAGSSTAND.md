@@ -759,3 +759,4 @@ frei ist. Erledigtes wird nie ein zweites Mal gestartet.
 - **Prüfung:** `build.sh` Exit 0 (0 Warnungen, neuer Boot-ELF), `make_iso.sh` (`MAKE_ISO_OK`), `make_chd.sh` (`MAKE_CHD_OK`), **echtes PCSX2 `verify.sh` = `VERIFY_PASS`**.
 - 2026-12-15 00:09 PS2 + Web: Bewohner-Tagesrhythmus (4 Tagesphasen) & 56 kontextsensitive Dialoge, 4 Heim-Ausbaustufen (Solardach/Sprachkurs/Garten/Wallbox) + Web 3-Sterne-Wanted, 4 Ausbauten mit 3D-Props, Sonnen-/Mond-Himmel & Umgebungsklang (PCSX2 VERIFY_PASS).
 - 2026-12-15 00:13 PS2: Smartphone-SMS-Karten (8-Slot-Posteingang, Slide-Animation) & Bulli-Fahrphysik (Federung/Roll/Pitch, Scheinwerfer-Bodenkegel bei Nacht/Regen, Bremslichter, Gaenge R/N/1-4; PCSX2 VERIFY_PASS).
+- 2026-12-15 00:16 PS2: GTA-Weltkarte Bramsche-Hesepe (SELECT in Pause), Fotomodus (R3) & 5 klassische Button-Cheats + 5 Portal-Interieur-Dekore (116 Boxen, Privathaus Lv1-3 dynamisch; PCSX2 VERIFY_PASS).
