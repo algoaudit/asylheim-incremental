@@ -47,6 +47,8 @@ static GmpState g_polish; // GTA-MINIGAMES-POLISH HOOK: Politur-Stand
 #include "font_embedded.h" // Anti-Aliased-Schrift 256x128, proportional (tools/gen_ps2_font.py)
 #include "gta_resident_life.h" // GTA-RESIDENT-LIFE HOOK: Tagesrhythmus + Dialogbank
 #include "gta_heim_expansion.h" // GTA-HEIM-EXPANSION HOOK: 4 Heim-Ausbaustufen
+#include "gta_phone_sms.h" // GTA-PHONE-SMS HOOK: SMS-Karte unten links
+#include "gta_bulli_feel.h" // GTA-BULLI-FEEL HOOK: Federung/Gaenge/Licht
 #include "gta_memcard_save.h" // GTA-MEMCARD-SAVE HOOK: MC0-Spielstand (ASYL v2) + RAM-Rueckfall
 
 // Engine-Schicht (diese Runde): direkter PS2SDK-Pad-Weg, Audio ueber
@@ -87,6 +89,13 @@ static void syncPrivAutoMesh();          // Privatauto sichtbar machen (Definiti
 static void openComplaintBanner(const char *sub = 0); // Definition unten
 static const char kPhoneLine1[] = "Hallo Tennis, hier ist Hannel-Ohre.";
 static const char kPhoneLine2[] = "Du Ich ruf später nochmal an, chüüüs!";
+static GtaSmsInbox g_smsInbox;
+static bool g_smsReady = false;
+static bool g_smsFuelWarned = false;
+static void smsPush(const char *sender, const char *text) {
+    if (!g_smsReady) { gtaSmsInit(&g_smsInbox); g_smsReady = true; }
+    if (gtaSmsPush(&g_smsInbox, sender, text)) sfxPlay(SFX_PHONE);
+}
 
 #include <cmath>
 #include <cstdio>
@@ -1163,6 +1172,8 @@ static bool drivingBulli = false;
 static float bulliSteer = 0.0f, bulliLook = 0.0f, bulliHornCd = 0.0f;
 static int bulliToggleGuard = 0;
 static int bulliLightCpu[4] = {-1, -1, -1, -1};
+static GtaBulliFeel::BulliFeelState g_bulliFeel;
+static int bulliBeamCpu[2] = {-1, -1};
 // ---- Heim-Bulli-Umbau (Tankstelle/Werkstatt, je Stufe 0..3) -------
 // Kofferraum: Basis 3/5/7/10 Kisten plus Heim-Upgrades, Deckel 10.
 // Grosser Tank: Fuelle 100/130/170/220 und Verbrauch x1/0.75/0.55/0.40.
@@ -1725,6 +1736,7 @@ static void synTrigger() {
         fflush(stdout);
         luaEvent("eisencode_announced", synTriggerCount, cfgEisencodeChance);
         modalSignal("eisencode", 2);
+        smsPush(GTA_SMS_FROM_EISENCODE, "STAATSBESUCH SYNAGOGE 5 MIN");
     } else {
         showMsg("EINDRINGLINGE IN DER SYNAGOGE",
                 "BESEN WERKSTATT - KNOBLAUCH KUECHE",
@@ -1975,6 +1987,7 @@ static void updatePhoneEvent(float dt, float elapsed) {
            resIdx >= 0 ? npcs[resIdx].curY : 0.0f, geld);
     showMsg(kPhoneLine1, kPhoneLine2, "", "", 255, 230, 150, 9.0f, false);
     phoneSpeechPlay();
+    smsPush(GTA_SMS_FROM_HANNEL, "BEWOHNER RUFT AN - ANMELDUNG");
     luaEvent("phone_call", phoneCalls, geld);
     phoneNextAt = elapsed + phoneRepeatS;
 }
@@ -4303,8 +4316,10 @@ static void confirmTaxAudit() {
         printf("essence bonus week=%d stars=%.1f\n", finishedWeek, (double)essenceStars());
         fflush(stdout);
         luaEvent("essence_bonus", (int)(essenceStars() * 10.0f + 0.5f), finishedWeek);
+        smsPush(GTA_SMS_FROM_LANDKREIS, "ESSENCE BONUS VERBUCHT");
     }
-    missionComplete(3);   // Steuerwoche bestanden
+    missionComplete(3);
+    smsPush(GTA_SMS_FROM_LANDKREIS, "STEUERWOCHE BESTANDEN - NEUE WOCHE");   // Steuerwoche bestanden
     if (cleanWeek && finishedWeek >= 2) missionComplete(8); // 2. Woche sauber
     // Wartende Beschwerde hinter der Steuerpruefung als Banner zeigen,
     // sonst die eingereihte Hinweiszeile (z. B. Synagogen-Alarm).
@@ -5133,6 +5148,8 @@ static void computeCameraPos(float eye[3], float tgt[3]) {
         tgt[0] = bulliX + cosf(bulliYaw) * 3.0f;
         tgt[1] = bulliY + sinf(bulliYaw) * 3.0f;
         tgt[2] = 1.1f;
+        eye[2] += g_bulliFeel.camEyeKick;
+        tgt[2] += g_bulliFeel.camTgtKick;
         return;
     }
     if (!thirdPerson) {
@@ -6366,6 +6383,12 @@ static void buildRoom() {
                                                         : makeColor(210, 40, 40));
                 if (li < 2 && bulliLightCpu[li] >= 0)
                     cpuBoxes[bulliLightCpu[li]].glow = 1;
+            }
+            for (int bi = 0; bi < 2; bi++) {
+                bulliBeamCpu[bi] = appendCpuBox(cenB0, axB0, axB1, axB2,
+                                                2.3f, 0.34f, 0.03f, 0.0f,
+                                                makeColor(255, 196, 105));
+                if (bulliBeamCpu[bi] >= 0) cpuBoxes[bulliBeamCpu[bi]].glow = 1;
             }
         }
         addBox(-7.4f, -17.5f, 0, 0.1f, 0.1f, 1.3f, darkMetal);
@@ -7976,6 +7999,7 @@ static bool buyUpgrade(int idx) {
            idx, *lv, cost, geld, ruf);
     luaEvent("upgrade_bought", idx, *lv);
     sfxPlay(7); // Erfolgs-Klang zum Upgrade
+    smsPush(GTA_SMS_FROM_HEIMTEAM, l2);
     sfxPlay(gaTriggerAction(ACT_REPAIR_REFUEL)); // GTA-ANIM-RADIO HOOK
     if (idx == 0) { // Betten-Ausbau: Bewohner ziehen ein
         if (*lv >= 1) setResidentJoined("LEYLA", false);
@@ -8754,6 +8778,8 @@ static void bulliSyncMesh() {
         CpuMeshInst *mi = &cpuMeshes[bulliMeshIdx];
         mi->x = bulliX; mi->y = bulliY; mi->z = 0.0f;
         mi->yaw = bulliYaw; mi->hidden = 0;
+        mi->pitch = g_bulliFeel.pitchOut;
+        mi->roll = g_bulliFeel.rollOut;
     }
     float fx = cosf(bulliYaw), fy = sinf(bulliYaw);
     float rx = -fy, ry = fx;
@@ -8765,6 +8791,16 @@ static void bulliSyncMesh() {
                   bulliY - fy * 1.85f + ry * 0.62f, 0.78f, bulliYaw, 0.09f, 0.28f, 0.13f, true);
     poseWeaponBox(bulliLightCpu[3], bulliX - fx * 1.85f - rx * 0.62f,
                   bulliY - fy * 1.85f - ry * 0.62f, 0.78f, bulliYaw, 0.09f, 0.28f, 0.13f, true);
+    if (bulliLightCpu[2] >= 0 && bulliLightCpu[2] < numCpuBoxes)
+        cpuBoxes[bulliLightCpu[2]].col = g_bulliFeel.brakeGlow ? makeColor(255, 45, 40) : makeColor(150, 35, 35);
+    if (bulliLightCpu[3] >= 0 && bulliLightCpu[3] < numCpuBoxes)
+        cpuBoxes[bulliLightCpu[3]].col = g_bulliFeel.brakeGlow ? makeColor(255, 45, 40) : makeColor(150, 35, 35);
+    poseWeaponBox(bulliBeamCpu[0], bulliX + fx * 4.4f + rx * 0.62f,
+                  bulliY + fy * 4.4f + ry * 0.62f, 0.05f, bulliYaw,
+                  2.3f, 0.34f, 0.03f, g_bulliFeel.headlightsOn != 0);
+    poseWeaponBox(bulliBeamCpu[1], bulliX + fx * 4.4f - rx * 0.62f,
+                  bulliY + fy * 4.4f - ry * 0.62f, 0.05f, bulliYaw,
+                  2.3f, 0.34f, 0.03f, g_bulliFeel.headlightsOn != 0);
 }
 // Kofferraum am Heim-Parkplatz auf einmal abladen (Sammelbonus je Kiste).
 static void bulliUnloadAll() {
@@ -8938,6 +8974,13 @@ static void updateBulliDriving(float dt, uint32 buttons, uint32 pressed, float e
         drivingBulli = false;
         sfxPlay(12);
         bulliSpeed = 0.0f;
+        GtaBulliFeel::bulliFeelReset(&g_bulliFeel);
+        if (bulliMeshIdx >= 0 && bulliMeshIdx < numCpuMeshes) {
+            cpuMeshes[bulliMeshIdx].pitch = 0.0f;
+            cpuMeshes[bulliMeshIdx].roll = 0.0f;
+        }
+        poseWeaponBox(bulliBeamCpu[0], bulliX, bulliY, 0.05f, bulliYaw, 2.3f, 0.34f, 0.03f, false);
+        poseWeaponBox(bulliBeamCpu[1], bulliX, bulliY, 0.05f, bulliYaw, 2.3f, 0.34f, 0.03f, false);
         bulliToggleGuard = 2;
         float rx = -sinf(bulliYaw), ry = cosf(bulliYaw);
         playerX = bulliX - rx * 1.6f;
@@ -9050,7 +9093,10 @@ static void updateBulliDriving(float dt, uint32 buttons, uint32 pressed, float e
     float steerIn = clampf(sk::pad.leftx, -1.0f, 1.0f);
     bulliSteer += (steerIn - bulliSteer) * fminf(1.0f, dt * 7.0f);
     float sf = fabsf(bulliSpeed);
-    float turn = 1.5f * clampf(sf / 5.0f, 0.0f, 1.0f) * (bulliSpeed >= 0.0f ? 1.0f : -1.0f);
+    GtaBulliFeel::bulliFeelUpdate(&g_bulliFeel, dt, bulliSteer, bulliSpeed,
+                                  (gas && bulliTank > 0.0f) ? 1.0f : 0.0f,
+                                  brake ? 1.0f : 0.0f, 1, dayClock, weatherState);
+    float turn = 1.5f * clampf(sf / 5.0f, 0.0f, 1.0f) * (bulliSpeed >= 0.0f ? 1.0f : -1.0f) * GtaBulliFeel::bulliFeelSteerSensitivity(sf);
     bulliYaw = wrapYaw(bulliYaw - bulliSteer * turn * dt);
     bulliX += cosf(bulliYaw) * bulliSpeed * dt;
     bulliY += sinf(bulliYaw) * bulliSpeed * dt;
@@ -9058,6 +9104,9 @@ static void updateBulliDriving(float dt, uint32 buttons, uint32 pressed, float e
         bulliTank -= dt * (0.30f + sf * 0.055f) * bulliFuelMultForLv(bulliTankLv);
         if (bulliTank < 0.0f) bulliTank = 0.0f;
     }
+    { float tankPct = bulliFuelPercent();
+      if (tankPct < 20.0f && !g_smsFuelWarned) { g_smsFuelWarned = true; smsPush(GTA_SMS_FROM_HEIMTEAM, "BULLI TANK UNTER 20% - NACHTANKEN"); }
+      else if (tankPct > 25.0f) g_smsFuelWarned = false; }
     bulliX = clampf(bulliX, -56.0f, 56.0f);
     bulliY = clampf(bulliY, -70.0f, 12.0f);
     for (int i = 0; i < numWallCols; i++) {
@@ -9791,6 +9840,7 @@ static void updateGame(float dt, float elapsed) {
             sfxPlay(12);
             bulliSpeed = 0.0f;
             bulliSteer = 0.0f;
+            GtaBulliFeel::bulliFeelReset(&g_bulliFeel);
             tagesChannel = -1;
             paperChannelNpc = -1;
             tagesProg = 0.0f;
@@ -13289,6 +13339,17 @@ static void drawMainMenu(qword_t **q) {
 }
 
 static qword_t **gtaFxPQ; // GTA-SKY-FX HOOK: Paketstrom-Zeiger je Bild
+static qword_t **g_smsQ = NULL;
+static float g_smsLastClock = -1.0f;
+static void smsQuadFn(float x, float y, float w, float h, int r, int g, int b, int a) {
+    emitScreenQuadA(g_smsQ, x, y, w, h, r, g, b, a);
+}
+static float smsTextFn(float x, float y, const char *text, int r, int g, int b, float scale) {
+    return drawUiText(g_smsQ, x, y, text, r, g, b, scale);
+}
+static float smsMeasureFn(const char *text, float scale) {
+    return uiTextWidth(text, scale);
+}
 static void drawHud(qword_t **q) {
     emitUiStateOn(q);
     if (gameState == GS_MENU) { // Hauptmenue ersetzt das Spiel-HUD
@@ -13596,7 +13657,7 @@ static void drawHud(qword_t **q) {
             emitScreenQuad(q, 180.0f, 388.0f, 280.0f * tf, 6.0f, 255, 140, 90);
     }
     // Kanal-Fortschrittsbalken (Station/Papiere), ueber der Pille.
-    if (gameState == GS_PLAY && !pauseOpen && (tagesChannel >= 0 || paperChannelNpc >= 0 || potatoChannel)) {
+    if (gameState == GS_PLAY && !pauseOpen && (tagesChannel >= 0 || paperChannelNpc >= 0 || potatoChannel) && !gtaSmsVisible(&g_smsInbox)) {
         float prog = potatoChannel ? potatoProg
                      : (tagesChannel >= 0 ? tagesProg
                         : npcs[paperChannelNpc].paperProg / 100.0f);
@@ -13880,10 +13941,9 @@ static void drawHud(qword_t **q) {
         const char *pill = nil;
         bool bulliPill = false;
         if (drivingBulli && gameState == GS_PLAY && !pauseOpen && !msgModal) {
-            int kmh = (int)(fabsf(bulliSpeed) * 3.6f + 0.5f);
-            snprintf(pbuf, sizeof(pbuf),
-                     "Bulli %d km/h . Tank %d%% . Ladung %d/%d . [Dreieck] Aus",
-                     kmh, (int)(bulliFuelPercent() + 0.5f), bulliCargo, bulliMaxLoad());
+            char fbuf[48];
+            GtaBulliFeel::bulliFeelFormatHud(fbuf, (int)sizeof(fbuf), bulliSpeed, bulliFuelPercent(), g_bulliFeel.gear);
+            snprintf(pbuf, sizeof(pbuf), "%s . LAD %d/%d", fbuf, bulliCargo, bulliMaxLoad());
             pill = pbuf;
             bulliPill = true;
         } else if (hintText[0] && gameState == GS_PLAY && !msgModal && !pauseOpen) {
@@ -13913,6 +13973,17 @@ static void drawHud(qword_t **q) {
         emitGlassPanel(q, 632.0f - bw2, 10.0f, bw2, 18.0f, 90, 120, 160);
         drawUiText(q, 632.0f - bw2 + 8.0f, 13.0f, wb, 200, 225, 245, 1.0f);
     }
+    if (gameState == GS_PLAY && !pauseOpen && !msgModal && !rouletteScuffleActive && g_smsReady) {
+        GtaSmsDrawCtx sctx;
+        float sdt = g_smsLastClock < 0.0f ? 0.0f : gameClock - g_smsLastClock;
+        if (sdt < 0.0f) sdt = 0.0f;
+        if (sdt > 0.1f) sdt = 0.1f;
+        g_smsLastClock = gameClock;
+        gtaSmsUpdate(&g_smsInbox, sdt);
+        sctx.quad = smsQuadFn; sctx.text = smsTextFn; sctx.measure = smsMeasureFn;
+        g_smsQ = q;
+        gtaSmsRender(&g_smsInbox, &sctx);
+    } else { g_smsLastClock = -1.0f; }
     if (gameState == GS_PLAY && !pauseOpen) drawRadar(q); // Pause: Radar aus
     if (portalFadeT > 0.0f) { // Portal-Uebergang: kurz Schwarz wie der GTA-Tuerwechsel
         float fa = 1.0f - fabsf(portalFadeT - 0.35f) / 0.35f;
