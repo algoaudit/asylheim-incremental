@@ -1385,6 +1385,202 @@ export function contractSnapshot(state) {
   };
 }
 
+/* ---- Bramsche-Hesepe-Trophaeen: 10 Meilensteine mit 10-Bit-Maske,
+   6-Zonen-Besuchstracker und 4-Slot-Toast-Warteschlange. Reine
+   Daten-/Logikfunktionen ohne DOM und ohne Meshes (Mesh-Budget +0);
+   der Spielstand haelt nur trophyMask + zoneVisitMask als Zahlen.
+   Ausloeser (ctx-Felder): dayNum>=2, Bulli >=80 km/h, alle 6 Zonen
+   besucht, ruf>=90, privHausStufe>=1, 4/4 Einrichtungen,
+   Contract 'bahnhof-shuttle' erledigt, Contract-Serie>=3,
+   nachts (22-5 Uhr) fahrend, geld>=2500. ---- */
+export const HESEPE_TROPHIES = [
+  { id: 'erster-tag', label: 'ERSTER TAG IM LAB', desc: 'Tag 2 im LAB erreicht' },
+  { id: 'b68-schnellfahrer', label: 'B68-SCHNELLFAHRER', desc: 'Mit dem Bulli 80 km/h oder schneller gefahren' },
+  { id: 'weltentdecker', label: 'WELTENTDECKER HESEPE', desc: 'Alle 6 Hesepe-Zonen besucht' },
+  { id: 'musterheim', label: 'MUSTERHEIM RUF 90+', desc: 'Ruf 90 oder höher erreicht' },
+  { id: 'eigenheim', label: 'EIGENHEIM IN HESEPE', desc: 'Privathaus in Hesepe gekauft' },
+  { id: 'voll-ausbau', label: 'VOLL-AUSBAU 4/4', desc: 'Alle 4 Heim-Ausbauten gebaut' },
+  { id: 'bahnhof-kurier', label: 'BAHNHOF-KURIER', desc: 'Bahnhof-Shuttle-Auftrag abgeschlossen' },
+  { id: 'auftrags-serie', label: 'AUFTRAGS-SERIE X3', desc: '3 Aufträge in Folge erledigt' },
+  { id: 'nachtschicht-fahrer', label: 'NACHTSCHICHT-FAHRER', desc: 'Nachts zwischen 22 und 5 Uhr mit dem Bulli gefahren' },
+  { id: 'kassenkroesus', label: 'KASSENKROESUS 2500 EUR', desc: '2.500 EUR in der Kasse' }
+];
+export const TROPHY_COUNT = HESEPE_TROPHIES.length;
+export const TROPHY_MASK_ALL = (1 << TROPHY_COUNT) - 1;
+export const ZONE_VISIT_MASK_ALL = (1 << HESEPE_ZONES.length) - 1;
+export const TROPHY_QUEUE_CAPACITY = 4;
+export const TROPHY_TOAST_MS = 3600;
+export const TROPHY_FACILITY_IDS = ['solardach', 'sprachkurs', 'garten', 'wallbox'];
+export const TROPHY_BAHNHOF_CONTRACT_ID = 'bahnhof-shuttle';
+export function trophyByIndex(idx) {
+  const i = Math.floor(Number(idx));
+  return (Number.isFinite(i) && i >= 0 && i < HESEPE_TROPHIES.length) ? HESEPE_TROPHIES[i] : null;
+}
+export function normalizeTrophyMask(mask) {
+  const n = Math.floor(Number(mask));
+  return (Number.isFinite(n) && n > 0) ? (n & TROPHY_MASK_ALL) : 0;
+}
+export function trophyCountForMask(mask) {
+  const m = normalizeTrophyMask(mask);
+  let count = 0;
+  for (let i = 0; i < TROPHY_COUNT; i++) if (m & (1 << i)) count++;
+  return count;
+}
+export function trophyHasMask(mask, idx) {
+  const i = Math.floor(Number(idx));
+  if (!Number.isFinite(i) || i < 0 || i >= TROPHY_COUNT) return false;
+  return !!(normalizeTrophyMask(mask) & (1 << i));
+}
+export function trophyWithUnlocked(mask, idx) {
+  const m = normalizeTrophyMask(mask);
+  const i = Math.floor(Number(idx));
+  if (!Number.isFinite(i) || i < 0 || i >= TROPHY_COUNT) return m;
+  return m | (1 << i);
+}
+export function normalizeZoneVisitMask(mask) {
+  const n = Math.floor(Number(mask));
+  return (Number.isFinite(n) && n > 0) ? (n & ZONE_VISIT_MASK_ALL) : 0;
+}
+export function zoneVisitIndexForId(zoneId) {
+  const id = (zoneId && typeof zoneId === 'object') ? zoneId.id : zoneId;
+  return HESEPE_ZONES.findIndex((zn) => zn.id === id);
+}
+export function zoneVisitWithZone(mask, zone) {
+  const m = normalizeZoneVisitMask(mask);
+  let idx = -1;
+  if (typeof zone === 'number') idx = Math.floor(zone);
+  else idx = zoneVisitIndexForId(zone);
+  if (!Number.isFinite(idx) || idx < 0 || idx >= HESEPE_ZONES.length) return m;
+  return m | (1 << idx);
+}
+export function zoneVisitCount(mask) {
+  const m = normalizeZoneVisitMask(mask);
+  let count = 0;
+  for (let i = 0; i < HESEPE_ZONES.length; i++) if (m & (1 << i)) count++;
+  return count;
+}
+export function allZonesVisited(mask) {
+  return normalizeZoneVisitMask(mask) === ZONE_VISIT_MASK_ALL;
+}
+export function isNightHour(hour) {
+  const h = Number(hour);
+  if (!Number.isFinite(h)) return false;
+  const hh = ((h % 24) + 24) % 24;
+  return hh >= 22 || hh < 5;
+}
+function trophySpeedKmhOf(ctx) {
+  if (!ctx) return 0;
+  const direct = Number(ctx.speedKmh !== undefined ? ctx.speedKmh : (ctx.kmh !== undefined ? ctx.kmh : NaN));
+  if (Number.isFinite(direct)) return Math.abs(direct);
+  const ms = Number(ctx.speedMs !== undefined ? ctx.speedMs : NaN);
+  return Number.isFinite(ms) ? Math.abs(ms) * 3.6 : 0;
+}
+function trophyZoneMaskOf(ctx) {
+  if (!ctx) return 0;
+  const raw = ctx.zoneVisitMask !== undefined ? ctx.zoneVisitMask
+    : (ctx.zoneMask !== undefined ? ctx.zoneMask : null);
+  if (raw !== null) return normalizeZoneVisitMask(raw);
+  if (Array.isArray(ctx.visitedZones)) {
+    let m = 0;
+    for (const zn of ctx.visitedZones) m = zoneVisitWithZone(m, zn);
+    return m;
+  }
+  return 0;
+}
+export function trophyFacilityCount(ctx) {
+  if (!ctx) return 0;
+  if (ctx.facilitiesAll === true) return TROPHY_FACILITY_IDS.length;
+  const num = Number(ctx.facilityCount !== undefined ? ctx.facilityCount
+    : (ctx.facilitiesOwned !== undefined ? ctx.facilitiesOwned : NaN));
+  if (Number.isFinite(num)) return Math.max(0, Math.min(TROPHY_FACILITY_IDS.length, Math.floor(num)));
+  const fac = ctx.facilities;
+  if (fac && typeof fac === 'object') {
+    let count = 0;
+    for (const id of TROPHY_FACILITY_IDS) if (fac[id]) count++;
+    return count;
+  }
+  return 0;
+}
+export function trophyConditionFor(idx, ctx) {
+  const i = Math.floor(Number(idx));
+  if (!Number.isFinite(i) || i < 0 || i >= TROPHY_COUNT) return false;
+  const c = ctx || {};
+  switch (i) {
+    case 0: return (Number(c.dayNum !== undefined ? c.dayNum : c.day) || 0) >= 2;
+    case 1: return trophySpeedKmhOf(c) >= 80;
+    case 2: return trophyZoneMaskOf(c) === ZONE_VISIT_MASK_ALL;
+    case 3: return (Number(c.ruf) || 0) >= 90;
+    case 4: return c.eigenheim === true || (Number(c.privHausStufe) || 0) >= 1;
+    case 5: return trophyFacilityCount(c) >= TROPHY_FACILITY_IDS.length;
+    case 6: return c.bahnhofCourierDone === true
+      || c.lastContractDefId === TROPHY_BAHNHOF_CONTRACT_ID
+      || c.contractDefId === TROPHY_BAHNHOF_CONTRACT_ID
+      || c.completedContractDefId === TROPHY_BAHNHOF_CONTRACT_ID;
+    case 7: return (Number(c.contractStreak !== undefined ? c.contractStreak : c.streak) || 0) >= 3;
+    case 8: {
+      const kmh = trophySpeedKmhOf(c);
+      const driving = (c.driving !== undefined ? !!c.driving
+        : (c.isDriving !== undefined ? !!c.isDriving : kmh > 0));
+      return driving && kmh > 0 && isNightHour(c.hour);
+    }
+    case 9: return (Number(c.geld !== undefined ? c.geld : c.kasse) || 0) >= 2500;
+    default: return false;
+  }
+}
+export function collectTrophies(mask, ctx) {
+  let m = normalizeTrophyMask(mask);
+  const newlyUnlocked = [];
+  for (let i = 0; i < TROPHY_COUNT; i++) {
+    if (m & (1 << i)) continue;
+    if (!trophyConditionFor(i, ctx)) continue;
+    m |= (1 << i);
+    newlyUnlocked.push(i);
+  }
+  return { mask: m, newlyUnlocked };
+}
+/* Toast-Warteschlange: 1 sichtbare Karte + bis zu CAPACITY (4) wartende
+   Eintraege in FIFO-Reihenfolge. Doppelte Freischaltungen (sichtbar oder
+   wartend) werden abgelehnt; volle Schlange lehnt Weitere ab (false),
+   die Freischaltung selbst bleibt in der Maske gespeichert. */
+export function createTrophyToastQueue(capacity = TROPHY_QUEUE_CAPACITY) {
+  const cap = Math.floor(Number(capacity));
+  return {
+    capacity: (Number.isFinite(cap) && cap > 0) ? cap : TROPHY_QUEUE_CAPACITY,
+    visible: null,
+    pending: []
+  };
+}
+export function enqueueTrophy(queue, idx) {
+  if (!queue || !Array.isArray(queue.pending)) return false;
+  const i = Math.floor(Number(idx));
+  if (!Number.isFinite(i) || i < 0 || i >= TROPHY_COUNT) return false;
+  if (queue.visible === i || queue.pending.includes(i)) return false;
+  const cap = (Number(queue.capacity) > 0) ? Math.floor(Number(queue.capacity)) : TROPHY_QUEUE_CAPACITY;
+  if (queue.pending.length >= cap) return false;
+  queue.pending.push(i);
+  return true;
+}
+export function dequeueTrophy(queue) {
+  if (!queue || !Array.isArray(queue.pending)) return null;
+  if (queue.visible !== null && queue.visible !== undefined) return queue.visible;
+  if (!queue.pending.length) return null;
+  queue.visible = queue.pending.shift();
+  return queue.visible;
+}
+export function dismissVisibleTrophy(queue) {
+  if (!queue || !Array.isArray(queue.pending)) return null;
+  queue.visible = null;
+  return dequeueTrophy(queue);
+}
+export function trophyQueueSnapshot(queue) {
+  if (!queue || !Array.isArray(queue.pending)) return { visible: null, pending: [], capacity: TROPHY_QUEUE_CAPACITY };
+  return {
+    visible: (queue.visible === undefined ? null : queue.visible),
+    pending: [...queue.pending],
+    capacity: Number(queue.capacity) || TROPHY_QUEUE_CAPACITY
+  };
+}
+
 /* ---- 3D-Bau (nur mit THREE, ohne DOM-Zwang) ---- */
 function stdMat(color, roughness = 0.92, metalness = 0.02) {
   return new THREE.MeshStandardMaterial({ color, roughness, metalness });

@@ -1031,6 +1031,54 @@ button:focus-visible, .chip:focus-visible {
   from { opacity: 0; transform: translateX(-50%) translateY(-8px); }
   to { opacity: 1; transform: translateX(-50%) translateY(0); }
 }
+
+/* GTA-Bulli-Radio-Senderbanner: oben mittig unter der Topbar (und unter
+   dem Radio-Toast), mit 6 animierten Equalizer-Balken. pointer-events:none,
+   blendet nach 3,2 s aus, im Fotomodus unsichtbar. */
+#radioBanner {
+  position: fixed; z-index: 32; top: calc(166px + env(safe-area-inset-top)); left: 50%;
+  transform: translateX(-50%); display: flex; align-items: center; gap: 10px;
+  background: rgba(18, 20, 16, 0.88); -webkit-backdrop-filter: blur(8px) saturate(1.25); backdrop-filter: blur(8px) saturate(1.25);
+  border: 1px solid rgba(255, 255, 255, 0.22); border-top: 3px solid var(--amber);
+  border-radius: 99px; box-shadow: var(--glass-shadow); padding: 7px 16px 8px; pointer-events: none;
+  text-align: center;
+}
+#radioBanner[hidden] { display: none; }
+#radioBanner.show { animation: radioBannerIn 0.28s ease-out; }
+#radioBanner[data-mode="0"] { border-top-color: #8a8578; }
+#radioBanner[data-mode="1"] { border-top-color: #e8b4d8; }
+#radioBanner[data-mode="2"] { border-top-color: #7fd8a8; }
+#radioBanner[data-mode="3"] { border-top-color: #9fc6e8; }
+#radioBannerText {
+  font-family: "Red Hat Display", "Red Hat Text", sans-serif;
+  font-size: 15px; font-weight: 900; letter-spacing: 0.06em; white-space: nowrap;
+}
+.rb-eq { display: flex; align-items: flex-end; gap: 3px; height: 18px; flex: none; }
+.rb-bar {
+  width: 4px; height: 18px; border-radius: 2px; background: var(--amber);
+  transform-origin: bottom center;
+  animation: radioEqBounce 0.9s ease-in-out infinite alternate;
+}
+.rb-bar:nth-child(1) { animation-duration: 0.72s; animation-delay: 0s; }
+.rb-bar:nth-child(2) { animation-duration: 0.58s; animation-delay: 0.12s; }
+.rb-bar:nth-child(3) { animation-duration: 0.84s; animation-delay: 0.24s; }
+.rb-bar:nth-child(4) { animation-duration: 0.64s; animation-delay: 0.06s; }
+.rb-bar:nth-child(5) { animation-duration: 0.78s; animation-delay: 0.18s; }
+.rb-bar:nth-child(6) { animation-duration: 0.54s; animation-delay: 0.3s; }
+#radioBanner[data-mode="1"] .rb-bar { background: #e8b4d8; }
+#radioBanner[data-mode="2"] .rb-bar { background: #7fd8a8; }
+#radioBanner[data-mode="3"] .rb-bar { background: #9fc6e8; }
+#radioBanner[data-mode="0"] .rb-bar {
+  animation-play-state: paused; transform: scaleY(0.18); opacity: 0.55; background: #8a8578;
+}
+@keyframes radioBannerIn {
+  from { opacity: 0; transform: translateX(-50%) translateY(-10px); }
+  to { opacity: 1; transform: translateX(-50%) translateY(0); }
+}
+@keyframes radioEqBounce {
+  from { transform: scaleY(0.2); }
+  to { transform: scaleY(1); }
+}
 #ledgerCard {
   position: fixed; z-index: 29; left: 50%; transform: translateX(-50%);
   bottom: calc(196px + env(safe-area-inset-bottom)); width: min(340px, calc(100vw - 20px));
@@ -1053,6 +1101,8 @@ button:focus-visible, .chip:focus-visible {
 #lgGrants { color: var(--amber2); }
 @media (max-width: 620px) {
   #radioToast { top: calc(104px + env(safe-area-inset-top)); }
+  #radioBanner { top: calc(156px + env(safe-area-inset-top)); }
+  #radioBannerText { font-size: 13px; }
   #ledgerCard { bottom: calc(252px + env(safe-area-inset-bottom)); }
 }
 
@@ -1268,6 +1318,76 @@ button:focus-visible, .chip:focus-visible {
 #tachoBarFill.band-green { background: #3ddc68; }
 #tachoBarFill.band-gold { background: #f2b705; }
 #tachoBarFill.band-orange { background: #ff7a1a; }
+
+/* Bramsche-Hesepe-Trophaeen: goldgerahmte Toast-Karte oben mittig
+   unterhalb von Ziel-Karte (64 px) und Radio-Toast (116 px), daher
+   168 px - kein Ueberlapp mit Topbar, GPS-/Strassen-Pille unten
+   rechts oder Auftrags-Karte rechts. pointer-events:none, damit
+   Klicks aufs Spiel nie von der Karte geschluckt werden. */
+#trophyChip { border-left: 4px solid var(--amber2); }
+#trophyToast {
+  position: fixed; z-index: 47;
+  left: 50%; top: calc(168px + env(safe-area-inset-top));
+  transform: translateX(-50%);
+  width: min(420px, calc(100vw - 20px));
+  display: flex; flex-direction: column; align-items: center; gap: 1px;
+  padding: 10px 18px 11px; text-align: center;
+  background: linear-gradient(180deg, rgba(46, 38, 10, 0.92), rgba(24, 22, 12, 0.92));
+  -webkit-backdrop-filter: blur(8px) saturate(1.25);
+  backdrop-filter: blur(8px) saturate(1.25);
+  border: 2px solid var(--amber2); border-radius: 14px;
+  box-shadow: 0 0 22px rgba(242, 183, 5, 0.45), var(--glass-shadow);
+  pointer-events: none;
+}
+#trophyToast[hidden] { display: none; }
+#trophyToast.show { animation: trophyToastInOut 3.6s ease forwards; }
+.tt-kicker {
+  font-size: 10px; font-weight: 800; letter-spacing: 0.16em;
+  text-transform: uppercase; color: var(--amber2);
+}
+#trophyToastName {
+  font-family: "Red Hat Display", "Red Hat Text", sans-serif;
+  font-size: clamp(19px, 4vw, 26px); font-weight: 900; letter-spacing: 0.03em;
+  color: #ffd25a; line-height: 1.1;
+}
+#trophyToastDesc { font-size: 12px; font-weight: 650; color: var(--muted); line-height: 1.3; }
+#trophyToastCount { font-size: 11px; font-weight: 800; color: var(--amber2); margin-top: 2px; }
+@keyframes trophyToastInOut {
+  0% { opacity: 0; transform: translateX(-50%) translateY(-18px); }
+  8% { opacity: 1; transform: translateX(-50%) translateY(0); }
+  86% { opacity: 1; transform: translateX(-50%) translateY(0); }
+  100% { opacity: 0; transform: translateX(-50%) translateY(-10px); }
+}
+#trophyModal {
+  position: fixed; z-index: 48;
+  left: 50%; top: calc(76px + env(safe-area-inset-top));
+  transform: translateX(-50%);
+  width: min(420px, calc(100vw - 20px));
+  max-height: calc(100vh - 190px); overflow: auto;
+  background: rgba(24, 22, 12, 0.95);
+  border: 1px solid rgba(242, 183, 5, 0.55); border-top: 5px solid var(--amber2);
+  border-radius: var(--radius); box-shadow: var(--glass-shadow);
+  padding: 12px 14px 14px;
+}
+#trophyModal[hidden] { display: none; }
+#trophyModalInfo { color: var(--amber2); font-weight: 800; font-size: 12px; }
+#trophyCloseBtn { margin-left: auto; font: inherit; font-size: 13px; font-weight: 800; width: 24px; height: 24px; border-radius: 50%; border: 1px solid var(--glass-line); background: rgba(255,255,255,0.10); color: var(--ink); cursor: pointer; padding: 0; line-height: 1; }
+#trophyList { display: grid; gap: 6px; margin-top: 10px; }
+.trophyRow {
+  display: flex; align-items: center; gap: 10px;
+  padding: 8px 11px; border-radius: 10px;
+  background: rgba(255,255,255,0.05); border: 1px solid var(--glass-line);
+}
+.trophyRow.done { border-color: rgba(242, 183, 5, 0.65); background: rgba(242, 183, 5, 0.10); }
+.trophyRow.locked { opacity: 0.62; }
+.trophyMark { font-size: 18px; line-height: 1; color: #8a8578; min-width: 22px; text-align: center; }
+.trophyRow.done .trophyMark { color: #ffd25a; }
+.trophyTxt { display: flex; flex-direction: column; gap: 0; min-width: 0; }
+.trophyTxt b { font-size: 12px; letter-spacing: 0.03em; }
+.trophyTxt small { font-size: 11px; color: var(--muted); font-weight: 650; line-height: 1.3; }
+@media (max-width: 620px) {
+  #trophyToast { top: calc(156px + env(safe-area-inset-top)); }
+}
 @media (max-width: 620px) {
   #streetTachoHud { width: 186px; }
   #streetPill { font-size: 11px; }
@@ -1282,9 +1402,13 @@ body.photo-mode #topbar,
 body.photo-mode #objective,
 body.photo-mode #toastLog,
 body.photo-mode #radioToast,
+body.photo-mode #radioBanner,
 body.photo-mode #ledgerCard,
 body.photo-mode #contractCard,
 body.photo-mode #busModal,
+body.photo-mode #trophyToast,
+body.photo-mode #trophyModal,
+body.photo-mode #trophyChip,
 body.photo-mode #microCard,
 body.photo-mode #taxPanel,
 body.photo-mode #taxCard,

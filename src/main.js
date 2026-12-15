@@ -3,7 +3,9 @@ import {
   buildHesepeWorld, zoneAt as hesepeZoneAt, groundHeightAt as hesepeGroundHeightAt,
   HESEPE_WORLD, HESEPE_ZONES, HESEPE_POIS, HESEPE_ROADS, HESEPE_CAMERA_FAR, HESEPE_FOG,
   HESEPE_FASTTRAVEL_STOPS, nearestBusStop, busFareFor, busIsLocked, busQuoteFor,
-  updateHesepeZoneAudio, streetNameAt, tachoForSpeed
+  updateHesepeZoneAudio, streetNameAt, tachoForSpeed, HESEPE_TROPHIES, TROPHY_TOAST_MS,
+  normalizeTrophyMask, normalizeZoneVisitMask, trophyCountForMask, collectTrophies,
+  zoneVisitWithZone, createTrophyToastQueue, enqueueTrophy, dequeueTrophy, dismissVisibleTrophy
 } from './hesepe_world.js';
 
 const $ = (id) => document.getElementById(id);
@@ -568,11 +570,15 @@ const GTA_TEXTURE_NAMES = ['brick', 'asphalt', 'road', 'tiles', 'plaster', 'plas
    Tageskonto als reine Regeln. Nur Zahlen und Listen, damit sie auch
    ohne Spielfenster geprüft werden können. */
 const RADIO_STATIONS = [
-  { id: 'aus', name: 'Radio Aus', short: 'Aus', bpm: 0, wave: 'sine', root: 0, filterHz: 0, scale: [], pattern: [], bass: [] },
-  { id: 'lofi', name: 'Hesepe Lo-Fi FM', short: 'Lo-Fi', bpm: 74, wave: 'triangle', root: 130.81, filterHz: 1800, scale: [0, 2, 4, 7, 9], pattern: [0, -1, 2, -1, 4, -1, 2, 1, 0, -1, 2, -1, 3, -1, 2, -1], bass: [0, 3, 4, 3] },
-  { id: 'funk', name: 'Bramsche Dorf-Funk', short: 'Dorf-Funk', bpm: 108, wave: 'square', root: 110, filterHz: 2400, scale: [0, 3, 5, 7, 10], pattern: [0, 0, -1, 2, -1, 3, 2, -1, 0, 0, -1, 4, 3, -1, 2, 1], bass: [0, 0, 3, 4] },
-  { id: 'synth', name: 'Nachtschicht Synth', short: 'Synth', bpm: 90, wave: 'sawtooth', root: 98, filterHz: 900, scale: [0, 2, 3, 5, 7, 8, 10], pattern: [0, 0, 0, 0, 2, 2, 2, 2, 3, 3, 3, 3, 1, 1, 1, 1], bass: [0, 0, 3, 3] }
+  { id: 'aus', name: 'Radio Aus', short: 'Aus', banner: 'RADIO AUS · STUMM', bpm: 0, wave: 'sine', root: 0, filterHz: 0, scale: [], pattern: [], bass: [] },
+  { id: 'lofi', name: 'Hesepe Lo-Fi FM', short: 'Lo-Fi', banner: 'HESEPE LO-FI FM · 98.4 MHz', bpm: 74, wave: 'triangle', root: 130.81, filterHz: 1800, scale: [0, 2, 4, 7, 9], pattern: [0, -1, 2, -1, 4, -1, 2, 1, 0, -1, 2, -1, 3, -1, 2, -1], bass: [0, 3, 4, 3] },
+  { id: 'funk', name: 'Bramsche Dorf-Funk', short: 'Dorf-Funk', banner: 'BRAMSCHE DORF-FUNK · 102.6 MHz', bpm: 108, wave: 'square', root: 110, filterHz: 2400, scale: [0, 3, 5, 7, 10], pattern: [0, 0, -1, 2, -1, 3, 2, -1, 0, 0, -1, 4, 3, -1, 2, 1], bass: [0, 0, 3, 4] },
+  { id: 'synth', name: 'Nachtschicht Synth', short: 'Synth', banner: 'NACHTSCHICHT SYNTH · 107.1 MHz', bpm: 90, wave: 'sawtooth', root: 98, filterHz: 900, scale: [0, 2, 3, 5, 7, 8, 10], pattern: [0, 0, 0, 0, 2, 2, 2, 2, 3, 3, 3, 3, 1, 1, 1, 1], bass: [0, 0, 3, 3] }
 ];
+function radioBannerText(mode) {
+  const i = Math.max(0, Math.min(3, Math.floor(Number(mode) || 0)));
+  return RADIO_STATIONS[i].banner;
+}
 function radioStationName(mode) {
   const i = Math.max(0, Math.min(3, Math.floor(Number(mode) || 0)));
   return RADIO_STATIONS[i].name;
@@ -968,6 +974,8 @@ function defaultState() {
     playerDirtyTimer: 0,
     staff: { kueche: 0, putz: 0, sicherheit: 0, sach: 0 },
     milestoneMask: 0,
+    trophyMask: 0,
+    zoneVisitMask: 0,
     incrEarned: 0,
     incrStations: 0,
     incrDeliveries: 0,
@@ -1035,6 +1043,8 @@ function loadState() {
   if (!S.staff || typeof S.staff !== 'object') S.staff = { kueche: 0, putz: 0, sicherheit: 0, sach: 0 };
   for (const id of STAFF_IDS) S.staff[id] = Math.max(0, Math.min(3, Math.floor(S.staff[id] || 0)));
   S.milestoneMask = Math.floor(Number(S.milestoneMask) || 0) & 1023;
+  S.trophyMask = normalizeTrophyMask(S.trophyMask);
+  S.zoneVisitMask = normalizeZoneVisitMask(S.zoneVisitMask);
   S.incrEarned = Math.max(0, Math.floor(S.incrEarned || 0));
   S.incrStations = Math.max(0, Math.floor(S.incrStations || 0));
   S.incrDeliveries = Math.max(0, Math.floor(S.incrDeliveries || 0));
@@ -2360,6 +2370,7 @@ function tryBulliToggle() {
   if (menuOpen || taxDialogOpen) return false;
   if (B.driving) {
     bulliExit(B);
+    hideRadioBanner();
     syncBulliMesh();
     const rx = Math.cos(B.yaw);
     const rz = -Math.sin(B.yaw);
@@ -2373,6 +2384,7 @@ function tryBulliToggle() {
   if (!bulliCanEnter(B, player.position.x, player.position.z)) return false;
   bulliEnter(B, player.position.x, player.position.z);
   syncBulliMesh();
+  if (radioMode > 0) showRadioBanner();
   viewYaw = B.yaw;
   toast('Heim-Bulli läuft. W/S Gas · A/D Lenkung · H Hupe · E an Tanke und Parkplatz · F aussteigen.', 'gold');
   playTone('ok');
@@ -3412,6 +3424,7 @@ function applyContractEvent(ev) {
     S.ruf = Math.max(0, Math.min(100, Math.round((S.ruf || 0) + ev.ruf)));
     S.incrDeliveries = (S.incrDeliveries || 0) + 1;
     S.bulliDeliveries = (S.bulliDeliveries || 0) + 1;
+    lastContractDefId = ev.defId;
     toast(`${ev.label} erledigt: +${eur(ev.eur)}${ev.express ? ' (Express +50 %)' : ''} · Serie x${Number(ev.mult).toFixed(2)} · +${ev.ruf} Ruf.`, 'gold');
     playTone('coin');
     saveState();
@@ -3473,6 +3486,136 @@ function updateBusContractsHud(dt) {
   if (contractChip) contractChip.addEventListener('click', () => startContractByKey());
   const busClose = $('busCloseBtn');
   if (busClose) busClose.addEventListener('click', () => closeBusModal());
+}
+/* Bramsche-Hesepe-Trophaeen (Web-Spiegel): reine Regeln in
+   hesepe_world.js. Hier nur Chip, goldene Toast-Karte (3,6 s,
+   pointer-events:none), 10er-Uebersicht und die Verdrahtung auf
+   Spielstand (S.trophyMask/zoneVisitMask), Bulli-Tempo, Zonen und
+   Auftraege. Geprueft wird pro Frame; gespeichert wird nur bei
+   Aenderung (Freischaltung oder neu besuchter Zone). */
+let trophyQueue = createTrophyToastQueue();
+let trophyOverflow = [];
+let trophyToastTimer = null;
+let trophyModalOpen = false;
+let lastContractDefId = null;
+function trophyCtxNow() {
+  let streak = 0;
+  try { streak = hesepeWorld.contracts.snapshot().streak || 0; } catch { streak = 0; }
+  return {
+    dayNum: S.dayNum || 1,
+    speedKmh: B.driving ? Math.abs(B.speed || 0) * 3.6 : 0,
+    driving: !!B.driving,
+    hour: clockHourForPhase((DAY_PHASE + elapsedGlobal / DAY_PERIOD) % 1),
+    zoneVisitMask: S.zoneVisitMask || 0,
+    ruf: S.ruf || 0,
+    privHausStufe: S.privHausStufe || 0,
+    facilities: S.facilities || {},
+    lastContractDefId,
+    contractStreak: streak,
+    geld: S.geld || 0
+  };
+}
+function updateTrophyChip() {
+  const chip = $('trophyChip');
+  if (chip) chip.textContent = `Trophäen ${trophyCountForMask(S.trophyMask)}/10`;
+}
+function renderTrophyModal() {
+  const list = $('trophyList');
+  const info = $('trophyModalInfo');
+  if (!list) return;
+  if (info) info.textContent = `${trophyCountForMask(S.trophyMask)}/10 freigeschaltet`;
+  list.replaceChildren();
+  HESEPE_TROPHIES.forEach((def, idx) => {
+    const done = !!((S.trophyMask || 0) & (1 << idx));
+    const row = document.createElement('div');
+    row.className = `trophyRow ${done ? 'done' : 'locked'}`;
+    const mark = document.createElement('span');
+    mark.className = 'trophyMark';
+    mark.textContent = done ? '★' : '☆';
+    const txt = document.createElement('span');
+    txt.className = 'trophyTxt';
+    const nameEl = document.createElement('b');
+    nameEl.textContent = def.label;
+    const descEl = document.createElement('small');
+    descEl.textContent = def.desc;
+    txt.append(nameEl, descEl);
+    row.append(mark, txt);
+    list.appendChild(row);
+  });
+}
+function showNextTrophyToast() {
+  const el = $('trophyToast');
+  if (!el) return;
+  while (trophyOverflow.length && enqueueTrophy(trophyQueue, trophyOverflow[0])) trophyOverflow.shift();
+  const idx = dequeueTrophy(trophyQueue);
+  if (idx === null) {
+    el.hidden = true;
+    el.classList.remove('show');
+    return;
+  }
+  const def = HESEPE_TROPHIES[idx];
+  const nameEl = $('trophyToastName');
+  const descEl = $('trophyToastDesc');
+  const countEl = $('trophyToastCount');
+  if (nameEl) nameEl.textContent = def.label;
+  if (descEl) descEl.textContent = def.desc;
+  if (countEl) countEl.textContent = `Trophäen ${trophyCountForMask(S.trophyMask)}/10`;
+  el.hidden = false;
+  el.classList.remove('show');
+  void el.offsetWidth;
+  el.classList.add('show');
+  if (trophyToastTimer) window.clearTimeout(trophyToastTimer);
+  trophyToastTimer = window.setTimeout(() => {
+    trophyToastTimer = null;
+    dismissVisibleTrophy(trophyQueue);
+    showNextTrophyToast();
+  }, TROPHY_TOAST_MS);
+}
+function checkTrophiesNow() {
+  const res = collectTrophies(S.trophyMask || 0, trophyCtxNow());
+  if (!res.newlyUnlocked.length) return res;
+  S.trophyMask = res.mask;
+  for (const idx of res.newlyUnlocked) {
+    if (!enqueueTrophy(trophyQueue, idx)) trophyOverflow.push(idx);
+    console.log(`[trophy] unlocked idx=${idx} id=${HESEPE_TROPHIES[idx].id} count=${trophyCountForMask(S.trophyMask)}/10`);
+  }
+  playTone('buy');
+  saveState();
+  updateTrophyChip();
+  if (trophyModalOpen) renderTrophyModal();
+  showNextTrophyToast();
+  return res;
+}
+function updateTrophySystem() {
+  if (!currentInteriorId) {
+    const fx = B.driving ? B.x : player.position.x;
+    const fz = B.driving ? B.z : player.position.z;
+    const zn = hesepeZoneAt(fx, fz);
+    if (zn && zn.id) {
+      const zm = zoneVisitWithZone(S.zoneVisitMask || 0, zn.id);
+      if (zm !== (S.zoneVisitMask || 0)) {
+        S.zoneVisitMask = zm;
+        saveState();
+      }
+    }
+  }
+  checkTrophiesNow();
+}
+function toggleTrophyModal(force) {
+  const modal = $('trophyModal');
+  if (!modal) return false;
+  const open = force !== undefined ? !!force : !trophyModalOpen;
+  trophyModalOpen = open;
+  modal.hidden = !open;
+  if (open) renderTrophyModal();
+  return open;
+}
+{
+  const trophyChip = $('trophyChip');
+  if (trophyChip) trophyChip.addEventListener('click', () => toggleTrophyModal());
+  const trophyClose = $('trophyCloseBtn');
+  if (trophyClose) trophyClose.addEventListener('click', () => toggleTrophyModal(false));
+  updateTrophyChip();
 }
 function citySnapshot() {
   return {
@@ -4934,6 +5077,7 @@ let radioMode = 0;
 try { radioMode = Math.max(0, Math.min(3, Math.floor(Number(localStorage.getItem(RADIO_KEY)) || 0))); } catch { radioMode = 0; }
 let radioNodes = null;
 let radioToastTimer = null;
+let radioBannerTimer = null;
 let strideAcc = 0;
 function refreshRadioUi() {
   const st = RADIO_STATIONS[radioMode];
@@ -4953,6 +5097,27 @@ function showRadioToast() {
   el.hidden = false;
   if (radioToastTimer) clearTimeout(radioToastTimer);
   radioToastTimer = setTimeout(() => { el.hidden = true; }, 2500);
+  showRadioBanner();
+}
+function showRadioBanner() {
+  const el = $('radioBanner');
+  if (!el) return;
+  const txt = $('radioBannerText');
+  if (txt) txt.textContent = radioBannerText(radioMode);
+  el.dataset.mode = String(radioMode);
+  el.hidden = false;
+  el.classList.remove('show');
+  void el.offsetWidth;
+  el.classList.add('show');
+  if (radioBannerTimer) clearTimeout(radioBannerTimer);
+  radioBannerTimer = setTimeout(() => { hideRadioBanner(); }, 3200);
+}
+function hideRadioBanner() {
+  const el = $('radioBanner');
+  if (radioBannerTimer) { clearTimeout(radioBannerTimer); radioBannerTimer = null; }
+  if (!el) return;
+  el.classList.remove('show');
+  el.hidden = true;
 }
 function radioEnsureEngine() {
   if (radioNodes) return radioNodes;
@@ -5974,6 +6139,7 @@ window.__asylRadio = {
   snapshot: () => ({
     mode: radioMode,
     station: radioStationName(radioMode),
+    banner: radioBannerText(radioMode),
     gain: radioModeGainFor(radioMode, soundOn, optMusicVol),
     stations: RADIO_STATIONS.map((s) => s.name)
   }),
@@ -9418,7 +9584,7 @@ function renderEssencePanel() {
 /* HUD-freier Fotomodus (P): blendet das gesamte Spiel-HUD per
    body.photo-mode aus (nur der winzige #photoHint bleibt), sodass
    man saubere Screenshots von Bramsche-Hesepe machen kann. Erneut P
-   oder Escape beendet ihn. Bei offenem Menue/Modal/Weltkarte bleibt
+   oder Escape beendet ihn. Bei offenem Menue/Modal/Trophaeen/Weltkarte bleibt
    P sicher blockiert, damit nichts verdeckt oder falsch geschaltet wird. */
 let photoMode = false;
 function photoModeBlockedNow() {
@@ -9428,6 +9594,9 @@ function photoModeBlockedNow() {
   if (wm && !wm.hidden) return true;
   const mm = $('mainMenu');
   if (mm && !mm.hidden) return true;
+  if (trophyModalOpen) return true;
+  const tm = $('trophyModal');
+  if (tm && !tm.hidden) return true;
   return false;
 }
 function setPhotoMode(on) {
@@ -9892,6 +10061,7 @@ function animate() {
       audioCtx, soundOn: soundOn && !menuOpen, sfxVol: optSfxVol / 100
     });
     updateBusContractsHud(dt);
+    updateTrophySystem();
     for (const p of settledPeople) facePlayerTurn(p);
     if (resident && resident.state === 'waiting') facePlayerTurn(resident.obj);
     for (const dm of doorwayMeshes) {

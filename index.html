@@ -31,6 +31,7 @@
       <span class="chip" id="resTax">Steuer 4:00 (W1)</span>
       <span class="chip" id="resRuf">Ruf 70</span>
       <span class="chip" id="resSkill">Skill 0</span>
+      <button class="chip tool" id="trophyChip" type="button" title="Trophäen-Übersicht öffnen">Trophäen 0/10</button>
       <span class="chip wanted" id="wantedPill" hidden>
         <span id="wantedStars" role="status" aria-label="Gesucht-Stufen">☆ ☆ ☆</span>
         <span id="wantedFine"></span>
@@ -57,6 +58,18 @@
 
   <div id="radioToast" hidden role="status"><span class="rt-kicker">Heim-Bulli-Radio</span><span id="radioToastName">Radio Aus</span></div>
 
+  <div id="trophyToast" hidden role="status" aria-live="polite">
+    <span class="tt-kicker">Trophäe freigeschaltet</span>
+    <span id="trophyToastName"></span>
+    <span id="trophyToastDesc"></span>
+    <span id="trophyToastCount"></span>
+  </div>
+
+  <div id="radioBanner" hidden data-mode="0" aria-live="polite">
+    <span class="rb-eq" aria-hidden="true"><span class="rb-bar"></span><span class="rb-bar"></span><span class="rb-bar"></span><span class="rb-bar"></span><span class="rb-bar"></span><span class="rb-bar"></span></span>
+    <span id="radioBannerText">RADIO AUS · STUMM</span>
+  </div>
+
   <section id="ledgerCard" hidden aria-label="Tageskonto">
     <div class="lg-head"><b>Tageskonto</b><span id="lgDay">Tag 1</span><button id="ledgerCloseBtn" type="button" aria-label="Tageskonto schließen">×</button></div>
     <div class="lg-rows">
@@ -77,6 +90,11 @@
     <div class="lg-head"><b>Bus Hesepe</b><span id="busModalInfo"></span><button id="busCloseBtn" type="button" aria-label="Bus schließen">×</button></div>
     <div id="busStopList"></div>
     <p id="busModalHint">Taste B an einer Haltestelle. Fahrt 2 EUR, gratis ab Ruf 85 oder Tag 10.</p>
+  </section>
+
+  <section id="trophyModal" hidden aria-label="Trophäen">
+    <div class="lg-head"><b>Trophäen</b><span id="trophyModalInfo"></span><button id="trophyCloseBtn" type="button" aria-label="Trophäen schließen">×</button></div>
+    <div id="trophyList"></div>
   </section>
 
   <section id="microCard" hidden aria-label="Bewohner-Wunsch">
@@ -136,7 +154,7 @@
       <p><b>Papiere:</b> Im Steuer-Panel vorbereiten, selbst machen (nah dran stehen, E) oder Betreuer zuweisen.</p>
       <p><b>Inventar:</b> Taste I oder Knopf oben. Farbige Würfel in der Halle einsammeln, im Panel benutzen.</p>
       <p><b>Bus und Aufträge:</b> Zu Fuß an einer Haltestelle <b>B</b> drücken und Ziel wählen (2 EUR, gratis ab Ruf 85 oder Tag 10, bei 2+ Sternen gesperrt). <b>N</b> startet einen Hesepe-Auftrag mit grünem GPS-Ziel und goldenem Ring am Ziel. Express gibt +50 %, Serien bis x1,5.</p>
-      <p><b>Fotomodus:</b> Taste <b>P</b> blendet das gesamte HUD aus (nur der winzige Hinweis unten links bleibt) — perfekt für Screenshots von Hesepe. Erneut <b>P</b> oder <b>Escape</b> beendet ihn. Bei offenem Menü, Bus-Modal oder Weltkarte bleibt <b>P</b> blockiert.</p>
+      <p><b>Fotomodus:</b> Taste <b>P</b> blendet das gesamte HUD aus (nur der winzige Hinweis unten links bleibt) — perfekt für Screenshots von Hesepe. Erneut <b>P</b> oder <b>Escape</b> beendet ihn. Bei offenem Menü, Bus-Modal, Trophäen-Übersicht oder Weltkarte bleibt <b>P</b> blockiert.</p>
       <p><b>Tab im Hintergrund?</b> Kurze Rückkehr bringt ehrlichen Ertrag (bis 5 Min.), die Steuerwoche pausiert.</p>
       <p><b>Fluss, Express und Wünsche:</b> Stationen am Stück geben FLOW-Bonus bis +40 %. Bulli in 90 Sekunden abladen gibt +25 % und +1 Ruf. Bewohner-Wünsche kommen etwa alle 150 Sekunden — passende Station erledigen.</p>
       <p><b>Gesucht (Polizei):</b> Schüsse mit Treffer, rasantes Fahren mit Kollisionen und die Roulette-Raufelei geben bis 3 Sterne. Ruhig bleiben lässt die Stufen verfallen (1 Stern nach 35 s weg, 2 Sterne sinken nach 45 s auf 1). Die Buße (15 / 25 / 40 EUR) sauber an der Anmeldung oder im Polizeibüro zahlen — an der Anmeldung mit <b>E</b> oder über den Button oben rechts. Bei 3 Sternen erwischt euch die Polizei sonst: 40 EUR, −6 Ruf, zurück zur Anmeldung.</p>
