@@ -33056,6 +33056,1412 @@ export function updateToepfereiP76(p76, step, hour, elapsed) {
   return { glowFaces, glowIntensity, baseIntensity, pulse };
 }
 
+/* Grafik-Detail Pfeiler 77 (Web, 1:1-Massstab): Fahrrad-
+   werkstatt mit Werkhuette (Koerper 2,60 m, Dach 2,90 m)
+   mit Tuer, Leuchtfenster und Leuchtschild sowie
+   Ersatzrad an der Ostwand, Montagestaender (Basis,
+   Pfosten, Klemme) mit eingespanntem Fahrrad (Raeder
+   0,68 m, Ober-/Unterrohr, Sattel, Lenker, Kurbel;
+   Oberkante 1,36 m), angelehntem Zweitrad (0,82 m),
+   Werkbank (0,95 m), Ersatzteilregal mit 3 Boeden und
+   Teilekisten (2,00 m), Luftpumpe (0,82 m),
+   Reifenstapel mit Werkzeugkiste, Zaun (1,60 m) mit
+   blauem Tor und 2 Hofleuchten (Koepfe 3,20..3,42 m).
+   Alle 44 Boxen exakt nach
+   gta_ps2_gfx_fahrradwerkstatt_p77.h (Baufolge, Masse und
+   Farben aus dessen Tabelle, glow = Leuchtflaeche:
+   Fenster, Schild, Leuchtenkoepfe).
+   Alle Teile stehen exakt ab heightAt(x, z) (Standard:
+   groundHeightAt); die 4 Leuchtflaechen laufen ueber
+   fahrradwerkstattP77GlowAt (Tag/Nacht) mit feinem Puls in
+   updateFahrradwerkstattP77. Web-Lage: Anlage bei
+   (-150, -310) nordwestlich, reine Spiegelung der
+   PS2-Lage (-150, 310); Fussabdruck-Kante weit ab jeder
+   Fahrbahn-Mittellinie (alle >= 4,5 m), fern ab der
+   Gleisachse x = 360 und Mitte >= 25 m ab jedem
+   Bestands-Pfeiler-Punkt. Statisches Mesh-Budget
+   unveraendert. */
+export const FAHRRADWERKSTATT_P77_CFG = {
+  reference: { playerH: 1.75 },
+  clearance: { minRoadClearM: 4.5, minRailClearM: 11, minPillarCenterM: 25 },
+  hut: { bodyTopY: 2.6, roofTopY: 2.9, doorTopY: 2.0, windowY0: 1.25, windowY1: 2.15, signY0: 2.18, signY1: 2.52 },
+  stand: { baseTopY: 0.12, postTopY: 0.58, clampTopY: 0.7, wheelTopY: 1.24, frameTopY: 1.24, handleTopY: 1.36 },
+  bike: { wheelTopY: 0.7, frameTopY: 0.7, seatTopY: 0.82 },
+  bench: { topY: 0.95 },
+  shelf: { topY: 2.0, shelfHighTopY: 1.725, partsTopY: 1.975 },
+  pump: { topY: 0.82, bodyTopY: 0.74 },
+  tires: { topY: 0.48 },
+  fence: { height: 1.6 },
+  lamps: {
+    count: 2, totalH: 3.42, headY0: 3.2, headY1: 3.42, shaftTopY: 3.2,
+    dayIntensity: 0.35, nightIntensity: 2.2, pulseAmp: 0.15
+  },
+  boxes: { total: 44, glow: 4 }
+};
+export const FAHRRADWERKSTATT_P77_LAYOUT = {
+  site: {
+    id: 'fahrradwerkstatt-hesepe', label: 'Fahrradwerkstatt Hesepe',
+    x: -150, z: -310, ry: 0, footprintR: 24.41, roadDistM: 330, trackDistM: 510,
+    footprint: { hw: 20, hd: 14 }
+  },
+  hut: {
+    id: 'werkhuette', label: 'Werkhuette mit Fenster und Schild',
+    x: -163, z: -317, ry: 0, footprintR: 3.62, roadDistM: 343, trackDistM: 523,
+    footprint: { hw: 2.8, hd: 2.3 }
+  },
+  stand: {
+    id: 'montagestaender', label: 'Montagestaender mit eingespanntem Rad',
+    x: -153, z: -318, ry: 0, footprintR: 1.14, roadDistM: 333, trackDistM: 513,
+    footprint: { hw: 1, hd: 0.55 }
+  },
+  bike: {
+    id: 'zweitrad', label: 'Angelehntes Fahrrad',
+    x: -145, z: -318, ry: 0, footprintR: 1.1, roadDistM: 325, trackDistM: 505,
+    footprint: { hw: 0.95, hd: 0.55 }
+  },
+  bench: {
+    id: 'werkbank', label: 'Werkbank',
+    x: -161, z: -308, ry: 0, footprintR: 1.81, roadDistM: 340, trackDistM: 521,
+    footprint: { hw: 1.6, hd: 0.85 }
+  },
+  shelf: {
+    id: 'ersatzteilregal', label: 'Ersatzteilregal mit Teilekisten',
+    x: -139, z: -317, ry: 0, footprintR: 2.13, roadDistM: 319, trackDistM: 499,
+    footprint: { hw: 2.08, hd: 0.45 }
+  },
+  pump: {
+    id: 'luftpumpe', label: 'Luftpumpe',
+    x: -156, z: -311, ry: 0, footprintR: 0.43, roadDistM: 336, trackDistM: 516,
+    footprint: { hw: 0.35, hd: 0.25 }
+  },
+  yard: {
+    id: 'reifenstapel', label: 'Reifenstapel mit Werkzeugkiste',
+    x: -139, z: -307, ry: 0, footprintR: 1.78, roadDistM: 319, trackDistM: 499,
+    footprint: { hw: 1.75, hd: 0.35 }
+  },
+  lamps: [
+    {
+      id: 'hofleuchte-1', label: 'Hofleuchte Suedwest an der Fahrradwerkstatt',
+      x: -168.5, z: -298, ry: 0, footprintR: 0.31, roadDistM: 330, trackDistM: 528.5,
+      footprint: { hw: 0.22, hd: 0.22 }
+    },
+    {
+      id: 'hofleuchte-2', label: 'Hofleuchte Nordost an der Fahrradwerkstatt',
+      x: -131, z: -322, ry: 0, footprintR: 0.31, roadDistM: 311, trackDistM: 491,
+      footprint: { hw: 0.22, hd: 0.22 }
+    }
+  ]
+};
+export function fahrradwerkstattP77GlowAt(hour) {
+  return ruralLightOnAt(hour)
+    ? FAHRRADWERKSTATT_P77_CFG.lamps.nightIntensity
+    : FAHRRADWERKSTATT_P77_CFG.lamps.dayIntensity;
+}
+
+/* Die 44 Fahrradwerkstatt-Boxen in Baufolge exakt nach
+   gta_ps2_gfx_fahrradwerkstatt_p77.h: [Gruppe, Name, Breite,
+   Hoehe, Tiefe, dx, cz, dz, Farbe, Tex, Glow]. dx/dz sind
+   der Versatz zur Untergruppen-Mitte in Web-Metern
+   (dz = -PS2-dy, cz = Hoehenmitte ab Untergruppen-Boden),
+   Masse sind die vollen Boxmasse (2 x Halbmass aus dem
+   Header), Farben die Header-RGB-Werte als Hex, Tex wie
+   im Header (0 Stein, 3 Holz, 9 Metall, -1 flach). */
+const FAHRRADWERKSTATT_P77_BOXES = [
+  ['hut', 'fahrradwerkstatt-p77-huette-koerper', 5, 2.6, 4, 0, 1.3, -0, 0xe8dcc6, 0, 0],
+  ['hut', 'fahrradwerkstatt-p77-huette-dach', 5.6, 0.3, 4.6, 0, 2.75, -0, 0x484c54, 9, 0],
+  ['hut', 'fahrradwerkstatt-p77-huette-tuer', 1.1, 1.9, 0.12, 0, 1.05, 2.06, 0x60482e, 3, 0],
+  ['hut', 'fahrradwerkstatt-p77-huette-fenster', 1.4, 0.9, 0.12, -1.5, 1.7, 2.06, 0xffeec8, -1, 1],
+  ['hut', 'fahrradwerkstatt-p77-huette-schild', 2.8, 0.34, 0.1, 0, 2.35, 2.05, 0xffeec8, -1, 1],
+  ['hut', 'fahrradwerkstatt-p77-huette-ersatzrad', 0.07, 0.7, 0.68, 2.54, 0.35, -0, 0x26262a, 9, 0],
+  ['stand', 'fahrradwerkstatt-p77-montagestaender-basis', 1.8, 0.12, 1, 0, 0.06, -0, 0x464a50, 9, 0],
+  ['stand', 'fahrradwerkstatt-p77-montagestaender-pfosten', 0.14, 0.46, 0.14, 0, 0.35, -0, 0x60646a, 9, 0],
+  ['stand', 'fahrradwerkstatt-p77-montagestaender-klemme', 0.44, 0.08, 0.12, 0, 0.66, -0.12, 0x3e4044, 9, 0],
+  ['stand', 'fahrradwerkstatt-p77-montagerad-hinterrad', 0.68, 0.7, 0.07, -0.55, 0.89, -0, 0x26262a, 9, 0],
+  ['stand', 'fahrradwerkstatt-p77-montagerad-vorderrad', 0.68, 0.7, 0.07, 0.55, 0.89, -0, 0x26262a, 9, 0],
+  ['stand', 'fahrradwerkstatt-p77-montagerad-oberrohr', 0.42, 0.12, 0.1, 0, 1.18, -0, 0xb2342c, 9, 0],
+  ['stand', 'fahrradwerkstatt-p77-montagerad-unterrohr', 0.12, 0.34, 0.1, 0.05, 0.95, -0, 0xb2342c, 9, 0],
+  ['stand', 'fahrradwerkstatt-p77-montagerad-sattel', 0.32, 0.12, 0.18, -0.15, 1.3, -0, 0x463224, -1, 0],
+  ['stand', 'fahrradwerkstatt-p77-montagerad-lenker', 0.12, 0.12, 0.56, 0.21, 1.3, -0, 0x969aa0, 9, 0],
+  ['stand', 'fahrradwerkstatt-p77-montagerad-kurbel', 0.24, 0.2, 0.08, 0, 0.68, -0, 0x3e4044, 9, 0],
+  ['bike', 'fahrradwerkstatt-p77-rad-hinterrad', 0.68, 0.7, 0.07, -0.55, 0.35, -0, 0x26262a, 9, 0],
+  ['bike', 'fahrradwerkstatt-p77-rad-vorderrad', 0.68, 0.7, 0.07, 0.55, 0.35, -0, 0x26262a, 9, 0],
+  ['bike', 'fahrradwerkstatt-p77-rad-rahmenrohr', 0.42, 0.12, 0.1, 0, 0.64, -0, 0x2c5496, 9, 0],
+  ['bike', 'fahrradwerkstatt-p77-rad-sattel', 0.32, 0.12, 0.18, -0.15, 0.76, -0, 0x463224, -1, 0],
+  ['bike', 'fahrradwerkstatt-p77-rad-lenker', 0.12, 0.12, 0.56, 0.21, 0.76, -0, 0x969aa0, 9, 0],
+  ['bench', 'fahrradwerkstatt-p77-werkbank-bein-west', 0.16, 0.8, 1.4, -1.4, 0.4, -0, 0x6e5236, 3, 0],
+  ['bench', 'fahrradwerkstatt-p77-werkbank-bein-ost', 0.16, 0.8, 1.4, 1.4, 0.4, -0, 0x6e5236, 3, 0],
+  ['bench', 'fahrradwerkstatt-p77-werkbank-platte', 3.2, 0.15, 1.7, 0, 0.875, -0, 0x96744e, 3, 0],
+  ['shelf', 'fahrradwerkstatt-p77-regal-seitenwand-west', 0.16, 2, 0.9, -2, 1, -0, 0x785c3e, 3, 0],
+  ['shelf', 'fahrradwerkstatt-p77-regal-seitenwand-ost', 0.16, 2, 0.9, 2, 1, -0, 0x785c3e, 3, 0],
+  ['shelf', 'fahrradwerkstatt-p77-regal-boden-unten', 3.84, 0.15, 0.9, 0, 0.45, -0, 0xc4a470, 3, 0],
+  ['shelf', 'fahrradwerkstatt-p77-regal-boden-mitte', 3.84, 0.15, 0.9, 0, 1.05, -0, 0xcaaa76, 3, 0],
+  ['shelf', 'fahrradwerkstatt-p77-regal-boden-oben', 3.84, 0.15, 0.9, 0, 1.65, -0, 0xd0b27e, 3, 0],
+  ['shelf', 'fahrradwerkstatt-p77-regal-ersatzteile', 3.6, 0.25, 0.76, 0, 1.85, -0, 0x8c9096, 9, 0],
+  ['pump', 'fahrradwerkstatt-p77-luftpumpe-fuss', 0.7, 0.1, 0.5, 0, 0.05, -0, 0x3e4044, 9, 0],
+  ['pump', 'fahrradwerkstatt-p77-luftpumpe-zylinder', 0.14, 0.64, 0.14, 0, 0.42, -0, 0xbe3c30, 9, 0],
+  ['pump', 'fahrradwerkstatt-p77-luftpumpe-griff', 0.56, 0.08, 0.1, 0, 0.78, -0, 0x604a32, 3, 0],
+  ['yard', 'fahrradwerkstatt-p77-reifenstapel-unten', 0.7, 0.24, 0.7, -1.2, 0.12, -0, 0x28282c, -1, 0],
+  ['yard', 'fahrradwerkstatt-p77-reifenstapel-oben', 0.7, 0.24, 0.7, -1.2, 0.36, -0, 0x303034, -1, 0],
+  ['yard', 'fahrradwerkstatt-p77-werkzeugkiste', 1.1, 0.5, 0.6, 1.2, 0.25, -0, 0xaa322c, 9, 0],
+  ['fence', 'fahrradwerkstatt-p77-zaun-sued-west', 16, 1.6, 0.1, -12, 0.8, 13.95, 0x60686e, 9, 0],
+  ['fence', 'fahrradwerkstatt-p77-zaun-tor', 4, 1.6, 0.1, -2, 0.8, 13.95, 0x346096, 9, 0],
+  ['fence', 'fahrradwerkstatt-p77-zaun-sued-ost', 20, 1.6, 0.1, 10, 0.8, 13.95, 0x60686e, 9, 0],
+  ['fence', 'fahrradwerkstatt-p77-zaun-ost', 0.1, 1.6, 27.9, 19.95, 0.8, -0.05, 0x60686e, 9, 0],
+  ['lamp-1', 'fahrradwerkstatt-p77-leuchte-1-mast', 0.14, 3.2, 0.14, 0, 1.6, -0, 0x60646a, 9, 0],
+  ['lamp-1', 'fahrradwerkstatt-p77-leuchte-1-kopf', 0.44, 0.22, 0.44, 0, 3.31, -0, 0xffeec8, -1, 1],
+  ['lamp-2', 'fahrradwerkstatt-p77-leuchte-2-mast', 0.14, 3.2, 0.14, 0, 1.6, -0, 0x60646a, 9, 0],
+  ['lamp-2', 'fahrradwerkstatt-p77-leuchte-2-kopf', 0.44, 0.22, 0.44, 0, 3.31, -0, 0xffeec8, -1, 1],
+];
+
+/* Fahrradwerkstatt als EINE Gruppe `hesepe-fahrradwerkstatt-p77`
+   (userData.isDynamicEffect = true, 0 PointLights) mit
+   10 Untergruppen (Werkhuette, Montagestaender,
+   Zweitrad, Werkbank, Ersatzteilregal, Luftpumpe,
+   Reifenstapel, Zaun und 2 Hofleuchten) und 44 Boxen
+   exakt nach FAHRRADWERKSTATT_P77_BOXES. Jede
+   Untergruppe steht exakt auf heightAt(x, z) (Standard:
+   groundHeightAt) relativ zur Anlagenmitte und traegt
+   kind/id/label/x/z/ry/groundY/Fussabdruck in ihren
+   userData. Fenster, Schild und Leuchtenkoepfe werden
+   von updateFahrradwerkstattP77 ueber
+   fahrradwerkstattP77GlowAt plus feinem elapsed-Puls
+   geschaltet (nur emissive Materialien). */
+export function createFahrradwerkstattP77(heightAt = groundHeightAt) {
+  const hAt = typeof heightAt === 'function' ? heightAt : groundHeightAt;
+  const C = FAHRRADWERKSTATT_P77_CFG;
+  const L = FAHRRADWERKSTATT_P77_LAYOUT;
+  const root = new THREE.Group();
+  root.name = 'hesepe-fahrradwerkstatt-p77';
+  root.userData.isDynamicEffect = true;
+  const siteGy = hAt(L.site.x, L.site.z);
+  root.position.set(L.site.x, siteGy, L.site.z);
+  const part = (parent, w, h, d, mat, x, y, z, ry = 0) => {
+    const m = boxMesh(parent, w, h, d, mat, x, y, z, ry);
+    m.castShadow = true;
+    return m;
+  };
+  const sub = (parent, name, def, kind, extra = {}) => {
+    const gy = hAt(def.x, def.z);
+    const g = new THREE.Group();
+    g.name = name;
+    g.userData = {
+      isDynamicEffect: true, isFahrradwerkstattP77: true, kind, id: def.id, label: def.label,
+      x: def.x, z: def.z, ry: def.ry, groundY: gy,
+      footprint: def.footprint, footprintR: def.footprintR,
+      roadDistM: def.roadDistM, trackDistM: def.trackDistM, ...extra
+    };
+    g.position.set(def.x - L.site.x, gy - siteGy, def.z - L.site.z);
+    g.rotation.y = def.ry || 0;
+    parent.add(g);
+    return g;
+  };
+  const glowMat = (colorHex, emissiveHex, dayIntensity) => new THREE.MeshStandardMaterial({
+    color: colorHex, emissive: emissiveHex, emissiveIntensity: dayIntensity,
+    roughness: 0.4, metalness: 0
+  });
+  const matCache = new Map();
+  const matFor = (hex, tex, glow) => {
+    const key = hex + '/' + tex + '/' + (glow ? 1 : 0);
+    let mat = matCache.get(key);
+    if (!mat) {
+      if (glow) mat = glowMat(hex, hex, C.lamps.dayIntensity);
+      else if (tex === 0) mat = stdMat(hex, 0.95, 0);
+      else if (tex === 9) mat = stdMat(hex, 0.45, 0.65);
+      else if (tex === -1) mat = stdMat(hex, 0.35, 0.1);
+      else mat = stdMat(hex, 0.85, 0.02);
+      matCache.set(key, mat);
+    }
+    return mat;
+  };
+  const topOf = {};
+  for (const b of FAHRRADWERKSTATT_P77_BOXES) {
+    const t = b[6] + b[3] / 2;
+    if (!(b[0] in topOf) || t > topOf[b[0]]) topOf[b[0]] = t;
+  }
+  const boxIn = (parent, key, defId) => {
+    let built = 0;
+    let glowBuilt = 0;
+    for (const b of FAHRRADWERKSTATT_P77_BOXES) {
+      if (b[0] !== key) continue;
+      const name = b[1], w = b[2], h = b[3], d = b[4];
+      const dx = b[5], cz = b[6], dz = b[7], hex = b[8], tex = b[9], glow = b[10];
+      const m = part(parent, w, h, d, matFor(hex, tex, glow), dx, cz, dz);
+      m.name = name;
+      built++;
+      if (glow) {
+        m.castShadow = false;
+        m.userData = {
+          isFahrradwerkstattP77: true, isFahrradwerkstattP77Glow: true,
+          kind: 'leuchtflaeche', id: defId,
+          bottomY: cz - h / 2, topY: cz + h / 2
+        };
+        glowBuilt++;
+      }
+    }
+    return { built, glowBuilt };
+  };
+  const groupSpecs = [
+    { key: 'hut', def: L.hut, kind: 'werkhuette' },
+    { key: 'stand', def: L.stand, kind: 'montagestaender' },
+    { key: 'bike', def: L.bike, kind: 'fahrrad' },
+    { key: 'bench', def: L.bench, kind: 'werkbank' },
+    { key: 'shelf', def: L.shelf, kind: 'ersatzteilregal' },
+    { key: 'pump', def: L.pump, kind: 'luftpumpe' },
+    { key: 'yard', def: L.yard, kind: 'reifenstapel' },
+    ...L.lamps.map((def, i) => ({ key: 'lamp-' + (i + 1), def, kind: 'hofleuchte' }))
+  ];
+  const groundById = {};
+  const lampGroundY = [];
+  let boxCount = 0;
+  let glowCount = 0;
+  for (const spec of groupSpecs) {
+    const gy = hAt(spec.def.x, spec.def.z);
+    groundById[spec.def.id] = gy;
+    if (spec.kind === 'hofleuchte') lampGroundY.push(gy);
+    const g = sub(root, 'fahrradwerkstatt-' + spec.def.id + '-p77', spec.def, spec.kind, {
+      topY: gy + (topOf[spec.key] || 0)
+    });
+    const r = boxIn(g, spec.key, spec.def.id);
+    boxCount += r.built;
+    glowCount += r.glowBuilt;
+  }
+  /* Zaun als Untergruppe an der Anlagenmitte wie bei P72. */
+  const fence = new THREE.Group();
+  fence.name = 'fahrradwerkstatt-zaun-p77';
+  fence.userData = {
+    isDynamicEffect: true, isFahrradwerkstattP77: true, kind: 'zaun',
+    id: L.site.id, label: L.site.label,
+    x: L.site.x, z: L.site.z, ry: 0, groundY: siteGy,
+    footprint: L.site.footprint, footprintR: L.site.footprintR,
+    roadDistM: L.site.roadDistM, trackDistM: L.site.trackDistM,
+    topY: siteGy + C.fence.height, gateTopY: siteGy + C.fence.height
+  };
+  root.add(fence);
+  const fenceBuilt = boxIn(fence, 'fence', L.site.id);
+  boxCount += fenceBuilt.built;
+  glowCount += fenceBuilt.glowBuilt;
+  root.userData.groupCount = root.children.length;
+  root.userData.boxCount = boxCount;
+  root.userData.glowCount = glowCount;
+  root.userData.workHutCount = 1;
+  root.userData.mountingStandCount = 1;
+  root.userData.bicycleCount = 1;
+  root.userData.workbenchCount = 1;
+  root.userData.partsShelfCount = 1;
+  root.userData.pumpCount = 1;
+  root.userData.tireStackCount = 1;
+  root.userData.fenceCount = 1;
+  root.userData.gateCount = 1;
+  root.userData.lampCount = L.lamps.length;
+  root.userData.siteGroundY = siteGy;
+  root.userData.hutGroundY = groundById[L.hut.id];
+  root.userData.standGroundY = groundById[L.stand.id];
+  root.userData.benchGroundY = groundById[L.bench.id];
+  root.userData.shelfGroundY = groundById[L.shelf.id];
+  root.userData.pumpGroundY = groundById[L.pump.id];
+  root.userData.yardGroundY = groundById[L.yard.id];
+  root.userData.lampGroundY = lampGroundY;
+  const warmGlowMat = matFor(0xffeec8, -1, 1);
+  root.userData.glowMaterials = [warmGlowMat];
+  root.userData.lampMaterials = [warmGlowMat];
+  root.userData.signMaterials = [warmGlowMat];
+  root.userData.windowMaterials = [warmGlowMat];
+  root.traverse((o) => { o.userData.isDynamicEffect = true; });
+  return root;
+}
+
+/* Schaltet Fenster, Schild und Hofleuchten ueber
+   fahrradwerkstattP77GlowAt (tags 0,35, abends/nachts
+   2,2) mit feinem Puls ueber elapsed (+-0,15, 2,1 rad/s,
+   bei elapsed 0 exakt der Basiswert). step wird wie bei
+   den Nachbar-Pfeilern nur als Takt-Eingabe angenommen
+   und nicht fuer die Intensitaet benoetigt. 0 neue
+   PointLights, nur emissive Materialien. Nicht-finite
+   Werte fallen auf Tag (12:00 Uhr) bzw. 0 s zurueck.
+   Ohne Baum: Zaehler 0, die Intensitaeten trotzdem als
+   reine Regeln zurueckgegeben. */
+export function updateFahrradwerkstattP77(p77, step, hour, elapsed) {
+  const baseIntensity = fahrradwerkstattP77GlowAt(hour);
+  const eRaw = Number(elapsed);
+  const eNorm = Number.isFinite(eRaw) ? eRaw : 0;
+  const pulse = FAHRRADWERKSTATT_P77_CFG.lamps.pulseAmp * Math.sin(eNorm * 2.1);
+  const glowIntensity = Math.max(0, baseIntensity + pulse);
+  let glowFaces = 0;
+  if (p77 && typeof p77.traverse === 'function') {
+    p77.traverse((o) => {
+      if (!o || !o.userData || !o.material || !('emissiveIntensity' in o.material)) return;
+      if (o.userData.isFahrradwerkstattP77Glow) {
+        o.material.emissiveIntensity = glowIntensity;
+        glowFaces++;
+      }
+    });
+  }
+  return { glowFaces, glowIntensity, baseIntensity, pulse };
+}
+
+/* Grafik-Detail Pfeiler 78 (Web, 1:1-Massstab): Offenes
+   Dorfbackhaus mit rechteckigem gestuftem Steinofen
+   (Plinthe, 2 Koerperstufen, Deckplatte, warmer
+   Aufsatz, kurzer Schornstein bis 3,80 m, breites
+   leuchtendes Ofenmaul an der Suedseite mit
+   Eisensturz und Vortritt), offenem Pfostendach
+   ohne Waende (4 Pfosten bis 3,10 m, 2 Dachplatten
+   bis 3,55 m) ueber dem Backplatz mit langem
+   Brotschieber (Blatt, Griff, Laib darauf),
+   Backtisch mit Teigmulde und Hocker,
+   Verkaufstisch mit Brotware, Rueckbrett,
+   2 Frontpfosten, 2-stufigem Vordach (3,20 m),
+   leuchtendem Haengeschild und Kistenkorb,
+   Holzlager mit Deckbohle und Hackklotz,
+   Mehlplatz mit gestuftem Sack und Teigmulde,
+   Zaun (1,60 m) mit blauem Tor und 2 Hofleuchten
+   (Koepfe 3,20..3,42 m). Alle 46 Boxen exakt nach
+   gta_ps2_gfx_dorfbackhaus_p78.h (Baufolge, Masse und
+   Farben aus dessen Tabelle, glow = Leuchtflaeche:
+   Ofenmaul, Haengeschild, Leuchtenkoepfe).
+   Abgrenzung: waendeloses Pfostendach mit
+   Rechteck-Steinofen statt geschlossenem Altdorf-
+   Backhaus P59 (Waende, steiler Ziegelgiebel,
+   Ofenklappe an der Ostwand) und statt gestuftem
+   Kuppel-Brennofen P76 (Abzug 4,95 m). Alle Teile
+   stehen exakt ab heightAt(x, z) (Standard:
+   groundHeightAt); die 4 Leuchtflaechen laufen ueber
+   backhausP78GlowAt (Tag/Nacht) mit feinem Puls in
+   updateBackhausP78. Web-Lage: Anlage nordostlich
+   der Halle bei (415, -160) (x positiv, z negativ;
+   Fussabdruck-Fern zu beiden Achsen ueber 30 m),
+   Fahrbahn-Kante >= 180 m, Gleis-Kante >= 33 m ab
+   Gleisachse x = 360 und Mitte >= 44 m ab jedem
+   Bestands-Pfeiler-Punkt (reine Spiegelung (420,-180)
+   scheiterte an der P52-Huette bei (435, -200);
+   Lage darum 5 m nach West und 20 m nach Nord
+   verschoben, Masse unveraendert). Statisches
+   Mesh-Budget unveraendert. */
+export const BACKHAUS_P78_CFG = {
+  reference: { playerH: 1.75 },
+  clearance: { minRoadClearM: 4.5, minRailClearM: 11, minPillarCenterM: 25 },
+  oven: { plinthTopY: 0.2, bodyTopY: 2.4, slabTopY: 2.7, chimneyTopY: 3.8, mouthY0: 0.45, mouthY1: 1.55, lintelTopY: 1.9 },
+  canopy: { posts: 4, postTopY: 3.1, roofTopY: 3.55 },
+  work: { peelY0: 0.95, peelY1: 1.05, loafTopY: 1.35, tableTopY: 0.95, troughTopY: 1.25 },
+  stall: { counterTopY: 1.1, wareTopY: 1.46, canopyTopY: 3.2, signY0: 1.65, signY1: 2.05 },
+  wood: { topY: 1.44 },
+  flour: { topY: 1.14 },
+  fence: { height: 1.6 },
+  lamps: {
+    count: 2, totalH: 3.42, headY0: 3.2, headY1: 3.42, shaftTopY: 3.2,
+    dayIntensity: 0.35, nightIntensity: 2.2, pulseAmp: 0.15
+  },
+  boxes: { total: 46, glow: 4 }
+};
+export const BACKHAUS_P78_LAYOUT = {
+  site: {
+    id: 'dorfbackhaus-hesepe', label: 'Dorfbackhaus Hesepe (offen)',
+    x: 415, z: -160, ry: 0, footprintR: 26.63, roadDistM: 200.3, trackDistM: 55,
+    footprint: { hw: 22, hd: 15 }
+  },
+  oven: {
+    id: 'steinofen', label: 'Steinofen mit Ofenmaul',
+    x: 405, z: -166, ry: 0, footprintR: 4.86, roadDistM: 203.5, trackDistM: 45,
+    footprint: { hw: 3.9, hd: 2.9 }
+  },
+  canopy: {
+    id: 'offenes-dach', label: 'Offenes Pfostendach ueber dem Backplatz',
+    x: 406, z: -155.85, ry: 0, footprintR: 10.92, roadDistM: 193.9, trackDistM: 46,
+    footprint: { hw: 9.6, hd: 5.2 }
+  },
+  work: {
+    id: 'backplatz', label: 'Brotschieber und Backtisch',
+    x: 405, z: -157.5, ry: 0, footprintR: 6.26, roadDistM: 195.2, trackDistM: 45,
+    footprint: { hw: 2.8, hd: 5.6 }
+  },
+  stall: {
+    id: 'verkaufstisch', label: 'Verkaufstisch mit Brotware',
+    x: 426, z: -156, ry: 0, footprintR: 6.58, roadDistM: 199.9, trackDistM: 66,
+    footprint: { hw: 6.3, hd: 1.9 }
+  },
+  wood: {
+    id: 'holzlager', label: 'Holzlager mit Hackklotz',
+    x: 428, z: -170, ry: 0, footprintR: 5.8, roadDistM: 213.8, trackDistM: 68,
+    footprint: { hw: 5.6, hd: 1.5 }
+  },
+  flour: {
+    id: 'mehlplatz', label: 'Mehlplatz mit Saecken',
+    x: 428.5, z: -148.5, ry: 0, footprintR: 4.69, roadDistM: 193.8, trackDistM: 68.5,
+    footprint: { hw: 4.6, hd: 0.9 }
+  },
+  lamps: [
+    {
+      id: 'hofleuchte-1', label: 'Hofleuchte Suedwest am Dorfbackhaus',
+      x: 395.5, z: -147.5, ry: 0, footprintR: 0.31, roadDistM: 183.4, trackDistM: 35.5,
+      footprint: { hw: 0.22, hd: 0.22 }
+    },
+    {
+      id: 'hofleuchte-2', label: 'Hofleuchte Nordost am Dorfbackhaus',
+      x: 434.5, z: -173, ry: 0, footprintR: 0.31, roadDistM: 218.8, trackDistM: 74.5,
+      footprint: { hw: 0.22, hd: 0.22 }
+    }
+  ]
+};
+export function backhausP78GlowAt(hour) {
+  return ruralLightOnAt(hour)
+    ? BACKHAUS_P78_CFG.lamps.nightIntensity
+    : BACKHAUS_P78_CFG.lamps.dayIntensity;
+}
+
+/* Die 46 Backhaus-Boxen in Baufolge exakt nach
+   gta_ps2_gfx_dorfbackhaus_p78.h: [Gruppe, Name, Breite,
+   Hoehe, Tiefe, dx, cz, dz, Farbe, Tex, Glow]. dx/dz sind
+   der Versatz zur Untergruppen-Mitte in Web-Metern
+   (dz = -PS2-dy, cz = Hoehenmitte ab Untergruppen-Boden),
+   Masse sind die vollen Boxmasse (2 x Halbmass aus dem
+   Header), Farben die Header-RGB-Werte als Hex, Tex wie
+   im Header (0 Stein, 3 Holz, 9 Metall, -1 flach). */
+const BACKHAUS_P78_BOXES = [
+  ['oven', 'backhaus-p78-steinofen-plinthe', 7.8, 0.2, 5.8, 0, 0.1, 0, 0x96928a, 0, 0],
+  ['oven', 'backhaus-p78-steinofen-koerper-unten', 7.2, 1.5, 5.2, 0, 0.95, 0, 0xac664e, 0, 0],
+  ['oven', 'backhaus-p78-steinofen-koerper-oben', 6.4, 0.7, 4.4, 0, 2.05, 0, 0xbc765a, 0, 0],
+  ['oven', 'backhaus-p78-steinofen-deckplatte', 7, 0.3, 5, 0, 2.55, 0, 0x68605a, 0, 0],
+  ['oven', 'backhaus-p78-steinofen-schornstein', 0.9, 0.9, 0.9, 2.8, 3.15, -2.2, 0x964c3a, 0, 0],
+  ['oven', 'backhaus-p78-steinofen-schornsteinkappe', 1.24, 0.2, 1.24, 2.8, 3.7, -2.2, 0x46484e, 9, 0],
+  ['oven', 'backhaus-p78-steinofen-ofenmaul', 2.2, 1.1, 0.12, 0, 1, 2.66, 0xff8c28, -1, 1],
+  ['oven', 'backhaus-p78-steinofen-eisensturz', 2.7, 0.35, 0.14, 0, 1.725, 2.67, 0x3e4044, 9, 0],
+  ['oven', 'backhaus-p78-steinofen-vortritt', 4.8, 0.3, 2.6, 0, 0.15, 4.7, 0x96928a, 0, 0],
+  ['oven', 'backhaus-p78-steinofen-waermestufe', 2.6, 0.3, 2.2, -1.8, 2.85, -1, 0x9e5442, 0, 0],
+  ['canopy', 'backhaus-p78-pfostendach-pfosten-suedwest', 0.24, 3.1, 0.24, -8.8, 1.55, 4.65, 0x604a32, 3, 0],
+  ['canopy', 'backhaus-p78-pfostendach-pfosten-suedost', 0.24, 3.1, 0.24, 8.8, 1.55, 4.65, 0x604a32, 3, 0],
+  ['canopy', 'backhaus-p78-pfostendach-pfosten-nordwest', 0.24, 3.1, 0.24, -8.8, 1.55, -4.65, 0x604a32, 3, 0],
+  ['canopy', 'backhaus-p78-pfostendach-pfosten-nordost', 0.24, 3.1, 0.24, 8.8, 1.55, -4.65, 0x604a32, 3, 0],
+  ['canopy', 'backhaus-p78-pfostendach-dach-unten', 19.2, 0.25, 10.3, 0, 3.225, 0, 0x86623e, 3, 0],
+  ['canopy', 'backhaus-p78-pfostendach-dach-oben', 17.2, 0.2, 8.3, 0, 3.45, 0, 0x6e5032, 3, 0],
+  ['work', 'backhaus-p78-brotschieber-blatt', 1.1, 0.1, 3.8, 0, 1, -3.7, 0xc4a470, 3, 0],
+  ['work', 'backhaus-p78-brotschieber-griff', 0.18, 0.1, 1.5, 0, 1.02, -1.05, 0x6e5236, 3, 0],
+  ['work', 'backhaus-p78-brotschieber-laib', 0.9, 0.3, 1.3, 0, 1.2, -4.7, 0xd8a460, -1, 0],
+  ['work', 'backhaus-p78-backtisch', 5.6, 0.95, 2.4, 0, 0.475, 3, 0x96744e, 3, 0],
+  ['work', 'backhaus-p78-backplatz-teigmulde', 4.4, 0.3, 1.7, 0, 1.1, 3, 0xe8d6b2, -1, 0],
+  ['work', 'backhaus-p78-backplatz-hocker', 1, 0.55, 1, 0, 0.275, 5.1, 0x6e5236, 3, 0],
+  ['stall', 'backhaus-p78-verkaufstisch-theke', 9.6, 1.1, 2.2, 0, 0.55, 0, 0x96744e, 3, 0],
+  ['stall', 'backhaus-p78-verkaufstisch-rueckbrett', 9.6, 2.2, 0.16, 0, 1.1, -1.35, 0x785c3e, 3, 0],
+  ['stall', 'backhaus-p78-verkaufstisch-brotware', 8.4, 0.36, 1.3, 0, 1.28, -0.2, 0xd8a460, -1, 0],
+  ['stall', 'backhaus-p78-verkaufstisch-haengeschild', 3.6, 0.4, 0.12, 0, 1.85, -1.21, 0xffeec8, -1, 1],
+  ['stall', 'backhaus-p78-verkaufstisch-pfosten-west', 0.18, 2.7, 0.18, -4.3, 1.35, 1.4, 0x604a32, 3, 0],
+  ['stall', 'backhaus-p78-verkaufstisch-pfosten-ost', 0.18, 2.7, 0.18, 4.3, 1.35, 1.4, 0x604a32, 3, 0],
+  ['stall', 'backhaus-p78-verkaufstisch-vordach-unten', 10.8, 0.25, 3.8, 0, 2.825, 0, 0xe2d6b6, 3, 0],
+  ['stall', 'backhaus-p78-verkaufstisch-vordach-oben', 9.2, 0.25, 2.6, 0, 3.075, 0, 0x7a8e68, 3, 0],
+  ['stall', 'backhaus-p78-verkaufstisch-kistenkorb', 1.4, 0.7, 1.8, -5.6, 0.35, 0, 0x947046, 3, 0],
+  ['wood', 'backhaus-p78-holzlager-stapel-unten', 6.8, 0.7, 3, 0, 0.35, 0, 0x805e3a, 3, 0],
+  ['wood', 'backhaus-p78-holzlager-stapel-oben', 6, 0.5, 2.5, 0, 0.95, 0, 0x947046, 3, 0],
+  ['wood', 'backhaus-p78-holzlager-deckbohle', 6.6, 0.24, 2.8, 0, 1.32, 0, 0x604a32, 3, 0],
+  ['wood', 'backhaus-p78-holzlager-hackklotz', 1.6, 0.6, 1.6, -4.8, 0.3, 0, 0xc4a87c, 3, 0],
+  ['flour', 'backhaus-p78-mehlplatz-sack-unten', 2.2, 0.7, 1.8, -3.5, 0.35, 0, 0xd8caa8, 0, 0],
+  ['flour', 'backhaus-p78-mehlplatz-sack-oben', 1.7, 0.44, 1.4, -3.5, 0.92, 0, 0xe6dabc, 0, 0],
+  ['flour', 'backhaus-p78-mehlplatz-teigmulde', 3.2, 0.9, 1.9, 3, 0.45, 0, 0x6e5236, 3, 0],
+  ['fence', 'backhaus-p78-zaun-sued-west', 16, 1.6, 0.1, -13, 0.8, 14.4, 0x60686e, 9, 0],
+  ['fence', 'backhaus-p78-zaun-tor', 4, 1.6, 0.1, -3, 0.8, 14.4, 0x346096, 9, 0],
+  ['fence', 'backhaus-p78-zaun-sued-ost', 22, 1.6, 0.1, 10, 0.8, 14.4, 0x60686e, 9, 0],
+  ['fence', 'backhaus-p78-zaun-ost', 0.1, 1.6, 24.8, 21.4, 0.8, 2, 0x60686e, 9, 0],
+  ['lamp-1', 'backhaus-p78-leuchte-1-mast', 0.14, 3.2, 0.14, 0, 1.6, 0, 0x60646a, 9, 0],
+  ['lamp-1', 'backhaus-p78-leuchte-1-kopf', 0.44, 0.22, 0.44, 0, 3.31, 0, 0xffeec8, -1, 1],
+  ['lamp-2', 'backhaus-p78-leuchte-2-mast', 0.14, 3.2, 0.14, 0, 1.6, 0, 0x60646a, 9, 0],
+  ['lamp-2', 'backhaus-p78-leuchte-2-kopf', 0.44, 0.22, 0.44, 0, 3.31, 0, 0xffeec8, -1, 1],];
+
+/* Dorfbackhaus als EINE Gruppe `hesepe-dorfbackhaus-p78`
+   (userData.isDynamicEffect = true, 0 PointLights) mit
+   9 Untergruppen (Steinofen, offenes Pfostendach,
+   Backplatz, Verkaufstisch, Holzlager, Mehlplatz,
+   Zaun und 2 Hofleuchten) und 46 Boxen exakt nach
+   BACKHAUS_P78_BOXES. Jede Untergruppe steht exakt auf
+   heightAt(x, z) (Standard: groundHeightAt) relativ zur
+   Anlagenmitte und traegt kind/id/label/x/z/ry/groundY/
+   Fussabdruck in ihren userData. Ofenmaul, Haengeschild
+   und Leuchtenkoepfe werden von updateBackhausP78 ueber
+   backhausP78GlowAt plus feinem elapsed-Puls geschaltet
+   (nur emissive Materialien, 2 Farben). */
+export function createBackhausP78(heightAt = groundHeightAt) {
+  const hAt = typeof heightAt === 'function' ? heightAt : groundHeightAt;
+  const C = BACKHAUS_P78_CFG;
+  const L = BACKHAUS_P78_LAYOUT;
+  const root = new THREE.Group();
+  root.name = 'hesepe-dorfbackhaus-p78';
+  root.userData.isDynamicEffect = true;
+  const siteGy = hAt(L.site.x, L.site.z);
+  root.position.set(L.site.x, siteGy, L.site.z);
+  const part = (parent, w, h, d, mat, x, y, z, ry = 0) => {
+    const m = boxMesh(parent, w, h, d, mat, x, y, z, ry);
+    m.castShadow = true;
+    return m;
+  };
+  const sub = (parent, name, def, kind, extra = {}) => {
+    const gy = hAt(def.x, def.z);
+    const g = new THREE.Group();
+    g.name = name;
+    g.userData = {
+      isDynamicEffect: true, isBackhausP78: true, kind, id: def.id, label: def.label,
+      x: def.x, z: def.z, ry: def.ry, groundY: gy,
+      footprint: def.footprint, footprintR: def.footprintR,
+      roadDistM: def.roadDistM, trackDistM: def.trackDistM, ...extra
+    };
+    g.position.set(def.x - L.site.x, gy - siteGy, def.z - L.site.z);
+    g.rotation.y = def.ry || 0;
+    parent.add(g);
+    return g;
+  };
+  const glowMat = (colorHex, emissiveHex, dayIntensity) => new THREE.MeshStandardMaterial({
+    color: colorHex, emissive: emissiveHex, emissiveIntensity: dayIntensity,
+    roughness: 0.4, metalness: 0
+  });
+  const matCache = new Map();
+  const matFor = (hex, tex, glow) => {
+    const key = hex + '/' + tex + '/' + (glow ? 1 : 0);
+    let mat = matCache.get(key);
+    if (!mat) {
+      if (glow) mat = glowMat(hex, hex, C.lamps.dayIntensity);
+      else if (tex === 0) mat = stdMat(hex, 0.95, 0);
+      else if (tex === 9) mat = stdMat(hex, 0.45, 0.65);
+      else if (tex === -1) mat = stdMat(hex, 0.35, 0.1);
+      else mat = stdMat(hex, 0.85, 0.02);
+      matCache.set(key, mat);
+    }
+    return mat;
+  };
+  const topOf = {};
+  for (const b of BACKHAUS_P78_BOXES) {
+    const t = b[6] + b[3] / 2;
+    if (!(b[0] in topOf) || t > topOf[b[0]]) topOf[b[0]] = t;
+  }
+  const boxIn = (parent, key, defId) => {
+    let built = 0;
+    let glowBuilt = 0;
+    for (const b of BACKHAUS_P78_BOXES) {
+      if (b[0] !== key) continue;
+      const name = b[1], w = b[2], h = b[3], d = b[4];
+      const dx = b[5], cz = b[6], dz = b[7], hex = b[8], tex = b[9], glow = b[10];
+      const m = part(parent, w, h, d, matFor(hex, tex, glow), dx, cz, dz);
+      m.name = name;
+      built++;
+      if (glow) {
+        m.castShadow = false;
+        m.userData = {
+          isBackhausP78: true, isBackhausP78Glow: true,
+          kind: 'leuchtflaeche', id: defId,
+          bottomY: cz - h / 2, topY: cz + h / 2
+        };
+        glowBuilt++;
+      }
+    }
+    return { built, glowBuilt };
+  };
+  const groupSpecs = [
+    { key: 'oven', def: L.oven, kind: 'steinofen' },
+    { key: 'canopy', def: L.canopy, kind: 'offenes-dach' },
+    { key: 'work', def: L.work, kind: 'backplatz' },
+    { key: 'stall', def: L.stall, kind: 'verkaufstisch' },
+    { key: 'wood', def: L.wood, kind: 'holzlager' },
+    { key: 'flour', def: L.flour, kind: 'mehlplatz' },
+    ...L.lamps.map((def, i) => ({ key: 'lamp-' + (i + 1), def, kind: 'hofleuchte' }))
+  ];
+  const groundById = {};
+  const lampGroundY = [];
+  let boxCount = 0;
+  let glowCount = 0;
+  for (const spec of groupSpecs) {
+    const gy = hAt(spec.def.x, spec.def.z);
+    groundById[spec.def.id] = gy;
+    if (spec.kind === 'hofleuchte') lampGroundY.push(gy);
+    const g = sub(root, 'backhaus-' + spec.def.id + '-p78', spec.def, spec.kind, {
+      topY: gy + (topOf[spec.key] || 0)
+    });
+    const r = boxIn(g, spec.key, spec.def.id);
+    boxCount += r.built;
+    glowCount += r.glowBuilt;
+  }
+  /* Zaun als Untergruppe an der Anlagenmitte wie bei P72. */
+  const fence = new THREE.Group();
+  fence.name = 'backhaus-zaun-p78';
+  fence.userData = {
+    isDynamicEffect: true, isBackhausP78: true, kind: 'zaun',
+    id: L.site.id, label: L.site.label,
+    x: L.site.x, z: L.site.z, ry: 0, groundY: siteGy,
+    footprint: L.site.footprint, footprintR: L.site.footprintR,
+    roadDistM: L.site.roadDistM, trackDistM: L.site.trackDistM,
+    topY: siteGy + C.fence.height, gateTopY: siteGy + C.fence.height
+  };
+  root.add(fence);
+  const fenceBuilt = boxIn(fence, 'fence', L.site.id);
+  boxCount += fenceBuilt.built;
+  glowCount += fenceBuilt.glowBuilt;
+  root.userData.groupCount = root.children.length;
+  root.userData.boxCount = boxCount;
+  root.userData.glowCount = glowCount;
+  root.userData.ovenCount = 1;
+  root.userData.canopyCount = 1;
+  root.userData.workStationCount = 1;
+  root.userData.salesTableCount = 1;
+  root.userData.woodStoreCount = 1;
+  root.userData.flourPlaceCount = 1;
+  root.userData.fenceCount = 1;
+  root.userData.gateCount = 1;
+  root.userData.lampCount = L.lamps.length;
+  root.userData.siteGroundY = siteGy;
+  root.userData.ovenGroundY = groundById[L.oven.id];
+  root.userData.canopyGroundY = groundById[L.canopy.id];
+  root.userData.workGroundY = groundById[L.work.id];
+  root.userData.stallGroundY = groundById[L.stall.id];
+  root.userData.woodGroundY = groundById[L.wood.id];
+  root.userData.flourGroundY = groundById[L.flour.id];
+  root.userData.lampGroundY = lampGroundY;
+  const warmGlowMat = matFor(0xffeec8, -1, 1);
+  const mouthGlowMat = matFor(0xff8c28, -1, 1);
+  root.userData.glowMaterials = [warmGlowMat, mouthGlowMat];
+  root.userData.lampMaterials = [warmGlowMat];
+  root.userData.signMaterials = [warmGlowMat];
+  root.userData.mouthMaterials = [mouthGlowMat];
+  root.traverse((o) => { o.userData.isDynamicEffect = true; });
+  return root;
+}
+
+/* Schaltet Ofenmaul, Haengeschild und Hofleuchten
+   ueber backhausP78GlowAt (tags 0,35, abends/nachts
+   2,2) mit feinem Puls ueber elapsed (+-0,15, 2,1 rad/s,
+   bei elapsed 0 exakt der Basiswert). step wird wie bei
+   den Nachbar-Pfeilern nur als Takt-Eingabe angenommen
+   und nicht fuer die Intensitaet benoetigt. 0 neue
+   PointLights, nur emissive Materialien. Nicht-finite
+   Werte fallen auf Tag (12:00 Uhr) bzw. 0 s zurueck.
+   Ohne Baum: Zaehler 0, die Intensitaeten trotzdem als
+   reine Regeln zurueckgegeben. */
+export function updateBackhausP78(p78, step, hour, elapsed) {
+  const baseIntensity = backhausP78GlowAt(hour);
+  const eRaw = Number(elapsed);
+  const eNorm = Number.isFinite(eRaw) ? eRaw : 0;
+  const pulse = BACKHAUS_P78_CFG.lamps.pulseAmp * Math.sin(eNorm * 2.1);
+  const glowIntensity = Math.max(0, baseIntensity + pulse);
+  let glowFaces = 0;
+  if (p78 && typeof p78.traverse === 'function') {
+    p78.traverse((o) => {
+      if (!o || !o.userData || !o.material || !('emissiveIntensity' in o.material)) return;
+      if (o.userData.isBackhausP78Glow) {
+        o.material.emissiveIntensity = glowIntensity;
+        glowFaces++;
+      }
+    });
+  }
+  return { glowFaces, glowIntensity, baseIntensity, pulse };
+}
+
+/* Grafik-Detail Pfeiler 79 (Web, 1:1-Massstab): Wetterstation
+   mit schlankem Messmast (Plinthe, 3 Stufen bis 9,40 m,
+   Spitze 9,55 m, Querausleger bei 3,00 und 8,60 m,
+   rote Signalleuchte), Windmesser-Drehkopf mit Windarm,
+   2 Schalen (Oberkante 9,92 m), Windfahne und Sensorbox,
+   Regenmesser mit Sammelgefaess, Trichter und Rand
+   (1,32 m), weisser Messhuette auf Beinen mit
+   Lamellenkoerper und 2-stufigem Dach (2,52 m),
+   Solarfeld mit 2 Modulen, Wechselrichter und
+   Batteriespeicher, Technikschrank mit warm leuchtender
+   Kontrollleuchte, Zaun (1,60 m) mit blauem Tor und
+   2 Hofleuchten (Koepfe 3,20..3,42 m).
+   Alle 44 Boxen exakt nach
+   gta_ps2_gfx_wetterstation_p79.h (Baufolge, Masse und
+   Farben aus dessen Tabelle, glow = Leuchtflaeche:
+   Signalleuchte, Kontrollleuchte, Leuchtenkoepfe).
+   Alle Teile stehen exakt ab heightAt(x, z) (Standard:
+   groundHeightAt); die 4 Leuchtflaechen laufen ueber
+   wetterstationP79GlowAt (Tag/Nacht) mit feinem Puls in
+   updateWetterstationP79. Web-Lage: Anlage bei (-350, 90)
+   suedwestlich der Halle, Fussabdruck-Kante >= 32 m ab
+   jeder Fahrbahn-Mittellinie (alle >= 4,5 m), >= 693 m ab
+   Gleisachse x = 360 und Mitte >= 25 m ab jedem
+   Bestands-Pfeiler-Punkt. Statisches Mesh-Budget
+   unveraendert. */
+export const WETTERSTATION_P79_CFG = {
+  reference: { playerH: 1.75 },
+  clearance: { minRoadClearM: 4.5, minRailClearM: 11, minPillarCenterM: 25 },
+  mast: { plinthTopY: 0.3, topY: 9.55, armLowY: 3.0, armHighY: 8.6, beaconY0: 7.38, beaconY1: 7.62 },
+  wind: { hubTopY: 9.8, rotorTopY: 9.92, cupTopY: 9.92, vaneY0: 8.73, vaneY1: 9.37 },
+  rain: { topY: 1.32 },
+  screen: { topY: 2.52, bodyTopY: 2.22 },
+  solar: { panelTopY: 1.04, postTopY: 0.9 },
+  tech: { topY: 1.82, pilotY0: 1.33, pilotY1: 1.57 },
+  fence: { height: 1.6 },
+  lamps: {
+    count: 2, totalH: 3.42, headY0: 3.2, headY1: 3.42, shaftTopY: 3.2,
+    dayIntensity: 0.35, nightIntensity: 2.2, pulseAmp: 0.15
+  },
+  boxes: { total: 44, glow: 4 }
+};
+export const WETTERSTATION_P79_LAYOUT = {
+  site: {
+        id: 'wetterstation-hesepe', label: 'Wetterstation Hesepe',
+        x: -350, z: 90, ry: 0, footprintR: 22.8, roadDistM: 50, trackDistM: 710,
+        footprint: { hw: 18, hd: 14 }
+  },
+  mast: {
+        id: 'messmast', label: 'Messmast mit Querauslegern',
+        x: -362, z: 83, ry: 0, footprintR: 2.4, roadDistM: 53.76, trackDistM: 722,
+        footprint: { hw: 1.7, hd: 1.7 }
+  },
+  wind: {
+        id: 'windmesser', label: 'Windmesser und Windfahne',
+        x: -362, z: 83, ry: 0, footprintR: 2.27, roadDistM: 53.76, trackDistM: 722,
+        footprint: { hw: 1.14, hd: 1.96 }
+  },
+  rain: {
+        id: 'regenmesser', label: 'Regenmesser mit Trichter',
+        x: -338, z: 83, ry: 0, footprintR: 0.78, roadDistM: 51, trackDistM: 698,
+        footprint: { hw: 0.55, hd: 0.55 }
+  },
+  screen: {
+        id: 'messhuette', label: 'Weisse Messhuette',
+        x: -341, z: 93, ry: 0, footprintR: 1.46, roadDistM: 47, trackDistM: 701,
+        footprint: { hw: 1.25, hd: 0.75 }
+  },
+  solar: {
+        id: 'solarfeld', label: 'Solarfeld mit Speicher',
+        x: -361, z: 98, ry: 0, footprintR: 5.23, roadDistM: 42, trackDistM: 721,
+        footprint: { hw: 4.75, hd: 2.2 }
+  },
+  tech: {
+        id: 'technikschrank', label: 'Technikschrank mit Kontrollleuchte',
+        x: -336, z: 93, ry: 0, footprintR: 0.93, roadDistM: 47, trackDistM: 696,
+        footprint: { hw: 0.75, hd: 0.55 }
+  },
+  lamps: [
+    {
+          id: 'hofleuchte-1', label: 'Hofleuchte Suedwest an der Wetterstation',
+          x: -367, z: 102, ry: 0, footprintR: 0.31, roadDistM: 38, trackDistM: 727,
+          footprint: { hw: 0.22, hd: 0.22 }
+    },
+    {
+          id: 'hofleuchte-2', label: 'Hofleuchte Nordost an der Wetterstation',
+          x: -333, z: 79, ry: 0, footprintR: 0.31, roadDistM: 47, trackDistM: 693,
+          footprint: { hw: 0.22, hd: 0.22 }
+    }
+  ]
+};
+export function wetterstationP79GlowAt(hour) {
+  return ruralLightOnAt(hour)
+    ? WETTERSTATION_P79_CFG.lamps.nightIntensity
+    : WETTERSTATION_P79_CFG.lamps.dayIntensity;
+}
+
+/* Die 44 Wetterstations-Boxen in Baufolge exakt nach
+   gta_ps2_gfx_wetterstation_p79.h: [Gruppe, Name, Breite,
+   Hoehe, Tiefe, dx, cz, dz, Farbe, Tex, Glow]. dx/dz sind
+   der Versatz zur Untergruppen-Mitte in Web-Metern
+   (dz = -PS2-dy, cz = Hoehenmitte ab Untergruppen-Boden),
+   Masse sind die vollen Boxmasse (2 x Halbmass aus dem
+   Header), Farben die Header-RGB-Werte als Hex, Tex wie
+   im Header (0 Stein, 3 Holz, 9 Metall, -1 flach). */
+const WETTERSTATION_P79_BOXES = [
+  ['mast', 'wetterstation-p79-messmast-plinthe', 3.4, 0.3, 3.4, 0, 0.15, -0, 0x96928a, 0, 0],
+  ['mast', 'wetterstation-p79-messmast-stufe-unten', 0.56, 3.2, 0.56, 0, 1.9, -0, 0x686c72, 9, 0],
+  ['mast', 'wetterstation-p79-messmast-stufe-mitte', 0.44, 3, 0.44, 0, 5, -0, 0x70747a, 9, 0],
+  ['mast', 'wetterstation-p79-messmast-stufe-oben', 0.34, 2.9, 0.34, 0, 7.95, -0, 0x787c82, 9, 0],
+  ['mast', 'wetterstation-p79-messmast-spitze', 0.18, 0.15, 0.18, 0, 9.475, -0, 0x8c9096, 9, 0],
+  ['mast', 'wetterstation-p79-messmast-querausleger-unten', 2.8, 0.14, 0.14, 0, 3, -0.35, 0x585c62, 9, 0],
+  ['mast', 'wetterstation-p79-messmast-querausleger-oben', 2.2, 0.12, 0.12, 0, 8.6, -0.23, 0x585c62, 9, 0],
+  ['mast', 'wetterstation-p79-messmast-signalleuchte', 0.24, 0.24, 0.12, 0, 7.5, 0.23, 0xe62828, -1, 1],
+  ['wind', 'wetterstation-p79-windmesser-drehkopf', 0.32, 0.25, 0.32, 0, 9.675, -0, 0x969aa0, 9, 0],
+  ['wind', 'wetterstation-p79-windmesser-windarm', 1.72, 0.12, 0.1, 0, 9.86, -0, 0x60646a, 9, 0],
+  ['wind', 'wetterstation-p79-windmesser-schale-ost', 0.28, 0.12, 0.28, 1, 9.86, -0, 0xc45428, 9, 0],
+  ['wind', 'wetterstation-p79-windmesser-schale-west', 0.28, 0.12, 0.28, -1, 9.86, -0, 0xc45428, 9, 0],
+  ['wind', 'wetterstation-p79-windmesser-fahnenbalken', 0.12, 0.12, 1.7, 0, 9.05, -1.02, 0x8c9096, 9, 0],
+  ['wind', 'wetterstation-p79-windmesser-fahnenblatt', 0.76, 0.64, 0.08, 0, 9.05, -1.91, 0xd66024, 9, 0],
+  ['wind', 'wetterstation-p79-windmesser-sensorbox', 0.36, 0.38, 0.24, 0.8, 8.85, -0.23, 0xe8e4da, 9, 0],
+  ['rain', 'wetterstation-p79-regenmesser-sockel', 1.3, 0.2, 1.3, 0, 0.1, -0, 0x96928a, 0, 0],
+  ['rain', 'wetterstation-p79-regenmesser-sammelgefaess', 0.64, 0.7, 0.64, 0, 0.55, -0, 0xe2e0d8, 9, 0],
+  ['rain', 'wetterstation-p79-regenmesser-trichter', 0.96, 0.3, 0.96, 0, 1.05, -0, 0xbec2c6, 9, 0],
+  ['rain', 'wetterstation-p79-regenmesser-trichterrand', 1.1, 0.12, 1.1, 0, 1.26, -0, 0x464a50, 9, 0],
+  ['screen', 'wetterstation-p79-messhuette-bein-west', 0.14, 0.9, 1, -0.9, 0.45, -0, 0x787c80, 9, 0],
+  ['screen', 'wetterstation-p79-messhuette-bein-ost', 0.14, 0.9, 1, 0.9, 0.45, -0, 0x787c80, 9, 0],
+  ['screen', 'wetterstation-p79-messhuette-boden', 2.3, 0.12, 1.3, 0, 0.96, -0, 0xd6d6d0, 9, 0],
+  ['screen', 'wetterstation-p79-messhuette-korpus-unten', 2.1, 0.9, 1.2, 0, 1.47, -0, 0xf0f0ec, 3, 0],
+  ['screen', 'wetterstation-p79-messhuette-korpus-oben', 1.9, 0.3, 1.1, 0, 2.07, -0, 0xe4e4de, 3, 0],
+  ['screen', 'wetterstation-p79-messhuette-dach-unten', 2.5, 0.22, 1.5, 0, 2.33, -0, 0xd2d4d0, 9, 0],
+  ['screen', 'wetterstation-p79-messhuette-dach-oben', 2, 0.08, 1.24, 0, 2.48, -0, 0xc4c6c2, 9, 0],
+  ['screen', 'wetterstation-p79-messhuette-ostblende', 0.12, 0.64, 1, 1.11, 1.47, -0, 0xe0e0da, 3, 0],
+  ['solar', 'wetterstation-p79-solarfeld-pfosten-west', 0.14, 0.9, 0.14, -2.5, 0.45, -0, 0x585c62, 9, 0],
+  ['solar', 'wetterstation-p79-solarfeld-pfosten-ost', 0.14, 0.9, 0.14, 2.5, 0.45, -0, 0x585c62, 9, 0],
+  ['solar', 'wetterstation-p79-solarfeld-modul-west', 3.5, 0.14, 2.2, -1.8, 0.97, -0, 0x1c3460, 9, 0],
+  ['solar', 'wetterstation-p79-solarfeld-modul-ost', 3.5, 0.14, 2.2, 1.8, 0.97, -0, 0x1c3460, 9, 0],
+  ['solar', 'wetterstation-p79-solarfeld-wechselrichter', 1, 1, 0.7, 4.2, 0.5, -0, 0xa8aaa6, 9, 0],
+  ['solar', 'wetterstation-p79-solarfeld-batteriespeicher', 1.1, 0.7, 0.8, 4.2, 0.35, 1.8, 0x3c4046, 9, 0],
+  ['tech', 'wetterstation-p79-technikschrank-koerper', 1.3, 1.7, 0.9, 0, 0.85, -0, 0x808a84, 9, 0],
+  ['tech', 'wetterstation-p79-technikschrank-dach', 1.5, 0.12, 1.1, 0, 1.76, -0, 0x464c50, 9, 0],
+  ['tech', 'wetterstation-p79-technikschrank-kontrollleuchte', 0.6, 0.24, 0.12, 0, 1.45, 0.51, 0xffeec8, -1, 1],
+  ['fence', 'wetterstation-p79-zaun-sued-west', 17, 1.6, 0.1, -9.5, 0.8, 13.95, 0x60686e, 9, 0],
+  ['fence', 'wetterstation-p79-zaun-tor', 4, 1.6, 0.1, 1, 0.8, 13.95, 0x346096, 9, 0],
+  ['fence', 'wetterstation-p79-zaun-sued-ost', 15, 1.6, 0.1, 10.5, 0.8, 13.95, 0x60686e, 9, 0],
+  ['fence', 'wetterstation-p79-zaun-ost', 0.1, 1.6, 27.9, 17.95, 0.8, -0.05, 0x60686e, 9, 0],
+  ['lamp-1', 'wetterstation-p79-leuchte-1-mast', 0.14, 3.2, 0.14, 0, 1.6, -0, 0x60646a, 9, 0],
+  ['lamp-1', 'wetterstation-p79-leuchte-1-kopf', 0.44, 0.22, 0.44, 0, 3.31, -0, 0xffeec8, -1, 1],
+  ['lamp-2', 'wetterstation-p79-leuchte-2-mast', 0.14, 3.2, 0.14, 0, 1.6, -0, 0x60646a, 9, 0],
+  ['lamp-2', 'wetterstation-p79-leuchte-2-kopf', 0.44, 0.22, 0.44, 0, 3.31, -0, 0xffeec8, -1, 1],
+];
+
+/* Wetterstation als EINE Gruppe `hesepe-wetterstation-p79`
+   (userData.isDynamicEffect = true, 0 PointLights) mit
+   10 Untergruppen (Messmast, Windmesser, Regenmesser,
+   Messhuette, Solarfeld, Technikschrank, Zaun und
+   2 Hofleuchten) und 44 Boxen exakt nach
+   WETTERSTATION_P79_BOXES. Jede Untergruppe steht exakt
+   auf heightAt(x, z) (Standard: groundHeightAt) relativ
+   zur Anlagenmitte und traegt kind/id/label/x/z/ry/
+   groundY/Fussabdruck in ihren userData.
+   Signalleuchte, Kontrollleuchte und Leuchtenkoepfe
+   werden von updateWetterstationP79 ueber
+   wetterstationP79GlowAt plus feinem elapsed-Puls
+   geschaltet (nur emissive Materialien, 2 Farben). */
+export function createWetterstationP79(heightAt = groundHeightAt) {
+  const hAt = typeof heightAt === 'function' ? heightAt : groundHeightAt;
+  const C = WETTERSTATION_P79_CFG;
+  const L = WETTERSTATION_P79_LAYOUT;
+  const root = new THREE.Group();
+  root.name = 'hesepe-wetterstation-p79';
+  root.userData.isDynamicEffect = true;
+  const siteGy = hAt(L.site.x, L.site.z);
+  root.position.set(L.site.x, siteGy, L.site.z);
+  const part = (parent, w, h, d, mat, x, y, z, ry = 0) => {
+    const m = boxMesh(parent, w, h, d, mat, x, y, z, ry);
+    m.castShadow = true;
+    return m;
+  };
+  const sub = (parent, name, def, kind, extra = {}) => {
+    const gy = hAt(def.x, def.z);
+    const g = new THREE.Group();
+    g.name = name;
+    g.userData = {
+      isDynamicEffect: true, isWetterstationP79: true, kind, id: def.id, label: def.label,
+      x: def.x, z: def.z, ry: def.ry, groundY: gy,
+      footprint: def.footprint, footprintR: def.footprintR,
+      roadDistM: def.roadDistM, trackDistM: def.trackDistM, ...extra
+    };
+    g.position.set(def.x - L.site.x, gy - siteGy, def.z - L.site.z);
+    g.rotation.y = def.ry || 0;
+    parent.add(g);
+    return g;
+  };
+  const glowMat = (colorHex, emissiveHex, dayIntensity) => new THREE.MeshStandardMaterial({
+    color: colorHex, emissive: emissiveHex, emissiveIntensity: dayIntensity,
+    roughness: 0.4, metalness: 0
+  });
+  const matCache = new Map();
+  const matFor = (hex, tex, glow) => {
+    const key = hex + '/' + tex + '/' + (glow ? 1 : 0);
+    let mat = matCache.get(key);
+    if (!mat) {
+      if (glow) mat = glowMat(hex, hex, C.lamps.dayIntensity);
+      else if (tex === 0) mat = stdMat(hex, 0.95, 0);
+      else if (tex === 9) mat = stdMat(hex, 0.45, 0.65);
+      else if (tex === -1) mat = stdMat(hex, 0.35, 0.1);
+      else mat = stdMat(hex, 0.85, 0.02);
+      matCache.set(key, mat);
+    }
+    return mat;
+  };
+  const topOf = {};
+  for (const b of WETTERSTATION_P79_BOXES) {
+    const t = b[6] + b[3] / 2;
+    if (!(b[0] in topOf) || t > topOf[b[0]]) topOf[b[0]] = t;
+  }
+  const boxIn = (parent, key, defId) => {
+    let built = 0;
+    let glowBuilt = 0;
+    for (const b of WETTERSTATION_P79_BOXES) {
+      if (b[0] !== key) continue;
+      const name = b[1], w = b[2], h = b[3], d = b[4];
+      const dx = b[5], cz = b[6], dz = b[7], hex = b[8], tex = b[9], glow = b[10];
+      const m = part(parent, w, h, d, matFor(hex, tex, glow), dx, cz, dz);
+      m.name = name;
+      built++;
+      if (glow) {
+        m.castShadow = false;
+        m.userData = {
+          isWetterstationP79: true, isWetterstationP79Glow: true,
+          kind: 'leuchtflaeche', id: defId,
+          bottomY: cz - h / 2, topY: cz + h / 2
+        };
+        glowBuilt++;
+      }
+    }
+    return { built, glowBuilt };
+  };
+  const groupSpecs = [
+    { key: 'mast', def: L.mast, kind: 'messmast' },
+    { key: 'wind', def: L.wind, kind: 'windmesser' },
+    { key: 'rain', def: L.rain, kind: 'regenmesser' },
+    { key: 'screen', def: L.screen, kind: 'messhuette' },
+    { key: 'solar', def: L.solar, kind: 'solarfeld' },
+    { key: 'tech', def: L.tech, kind: 'technikschrank' },
+    ...L.lamps.map((def, i) => ({ key: 'lamp-' + (i + 1), def, kind: 'hofleuchte' }))
+  ];
+  const groundById = {};
+  const lampGroundY = [];
+  let boxCount = 0;
+  let glowCount = 0;
+  for (const spec of groupSpecs) {
+    const gy = hAt(spec.def.x, spec.def.z);
+    groundById[spec.def.id] = gy;
+    if (spec.kind === 'hofleuchte') lampGroundY.push(gy);
+    const g = sub(root, 'wetterstation-' + spec.def.id + '-p79', spec.def, spec.kind, {
+      topY: gy + (topOf[spec.key] || 0)
+    });
+    const r = boxIn(g, spec.key, spec.def.id);
+    boxCount += r.built;
+    glowCount += r.glowBuilt;
+  }
+  /* Zaun als Untergruppe an der Anlagenmitte wie bei P72. */
+  const fence = new THREE.Group();
+  fence.name = 'wetterstation-zaun-p79';
+  fence.userData = {
+    isDynamicEffect: true, isWetterstationP79: true, kind: 'zaun',
+    id: L.site.id, label: L.site.label,
+    x: L.site.x, z: L.site.z, ry: 0, groundY: siteGy,
+    footprint: L.site.footprint, footprintR: L.site.footprintR,
+    roadDistM: L.site.roadDistM, trackDistM: L.site.trackDistM,
+    topY: siteGy + C.fence.height, gateTopY: siteGy + C.fence.height
+  };
+  root.add(fence);
+  const fenceBuilt = boxIn(fence, 'fence', L.site.id);
+  boxCount += fenceBuilt.built;
+  glowCount += fenceBuilt.glowBuilt;
+  root.userData.groupCount = root.children.length;
+  root.userData.boxCount = boxCount;
+  root.userData.glowCount = glowCount;
+  root.userData.mastCount = 1;
+  root.userData.windGaugeCount = 1;
+  root.userData.rainGaugeCount = 1;
+  root.userData.weatherScreenCount = 1;
+  root.userData.solarFieldCount = 1;
+  root.userData.techCabinetCount = 1;
+  root.userData.fenceCount = 1;
+  root.userData.gateCount = 1;
+  root.userData.lampCount = L.lamps.length;
+  root.userData.siteGroundY = siteGy;
+  root.userData.mastGroundY = groundById[L.mast.id];
+  root.userData.windGroundY = groundById[L.wind.id];
+  root.userData.rainGroundY = groundById[L.rain.id];
+  root.userData.screenGroundY = groundById[L.screen.id];
+  root.userData.solarGroundY = groundById[L.solar.id];
+  root.userData.techGroundY = groundById[L.tech.id];
+  root.userData.lampGroundY = lampGroundY;
+  const warmGlowMat = matFor(0xffeec8, -1, 1);
+  const redGlowMat = matFor(0xe62828, -1, 1);
+  root.userData.glowMaterials = [warmGlowMat, redGlowMat];
+  root.userData.lampMaterials = [warmGlowMat];
+  root.userData.pilotMaterials = [warmGlowMat];
+  root.userData.beaconMaterials = [redGlowMat];
+  root.traverse((o) => { o.userData.isDynamicEffect = true; });
+  return root;
+}
+
+/* Schaltet Signalleuchte, Kontrollleuchte und
+   Hofleuchten ueber wetterstationP79GlowAt (tags 0,35,
+   abends/nachts 2,2) mit feinem Puls ueber elapsed
+   (+-0,15, 2,1 rad/s, bei elapsed 0 exakt der
+   Basiswert). step wird wie bei den Nachbar-Pfeilern
+   nur als Takt-Eingabe angenommen und nicht fuer die
+   Intensitaet benoetigt. 0 neue PointLights, nur
+   emissive Materialien. Nicht-finite Werte fallen
+   auf Tag (12:00 Uhr) bzw. 0 s zurueck. Ohne Baum:
+   Zaehler 0, die Intensitaeten trotzdem als reine
+   Regeln zurueckgegeben. */
+export function updateWetterstationP79(p79, step, hour, elapsed) {
+  const baseIntensity = wetterstationP79GlowAt(hour);
+  const eRaw = Number(elapsed);
+  const eNorm = Number.isFinite(eRaw) ? eRaw : 0;
+  const pulse = WETTERSTATION_P79_CFG.lamps.pulseAmp * Math.sin(eNorm * 2.1);
+  const glowIntensity = Math.max(0, baseIntensity + pulse);
+  let glowFaces = 0;
+  if (p79 && typeof p79.traverse === 'function') {
+    p79.traverse((o) => {
+      if (!o || !o.userData || !o.material || !('emissiveIntensity' in o.material)) return;
+      if (o.userData.isWetterstationP79Glow) {
+        o.material.emissiveIntensity = glowIntensity;
+        glowFaces++;
+      }
+    });
+  }
+  return { glowFaces, glowIntensity, baseIntensity, pulse };
+}
+
+/* Grafik-Detail Pfeiler 80 (Web, 1:1-Massstab):
+   Freilichtbuehne mit offenem Podest (Plinthe,
+   Koerper bis 1,10 m, Vortritt, Stufen, Portal-
+   pfosten und Oberbalken bis 4,95 m), rotem Vorhang
+   (2 Bahnen und Behang), bemalter Kulisse (Himmel
+   bis 4,90 m, Huegelband, Seitenkulissen), 4 offenen
+   Sitzreihen mit Bankbrettern (0,45 bis 1,80 m),
+   2 Scheinwerfermasten mit Leuchtkopf (bis 4,60 m)
+   plus 2 Portal-Scheinwerfern, Kassenhaeuschen mit
+   Leuchtfenster und -schild am offenen Tor
+   (5,00 m), Zaun (1,60 m) an den Sued-, West- und
+   Ostgrenzen und 2 Hofleuchten (Koepfe
+   3,20..3,42 m). Alle 42 Boxen exakt nach
+   gta_ps2_gfx_freilichtbuehne_p80.h (Baufolge,
+   Masse und Farben aus dessen Tabelle, glow =
+   Leuchtflaeche: 2 Mastkoepfe, 2 Portal-Spots,
+   Fenster, Schild, 2 Leuchtenkoepfe). Alle Teile
+   stehen exakt ab heightAt(x, z) (Standard:
+   groundHeightAt); die 8 Leuchtflaechen laufen
+   ueber freilichtbuehneP80GlowAt (Tag/Nacht) mit
+   feinem Puls in updateFreilichtbuehneP80.
+   Web-Lage: Anlage bei (75, 220) suedostlich der
+   Halle, Fussabdruck-Kante ueber 30 m ab beiden
+   Koordinatenachsen (x-Kante 59,95 m, z-Kante
+   208,95 m), ca. 69 m ab der B218-Mittellinie
+   (alle Fahrbahn-Mittellinien >= 4,5 m), ca.
+   270 m ab Gleisachse x = 360 und Mitte >= 25 m
+   ab jedem Bestands-Pfeiler-Punkt. Gegen die
+   reine Spiegelung der PS2-Mitte (70, 148)
+   sprach die B218 (z = 140), die den
+   Spiegelfussabdruck schneidet; darum ist die
+   Web-Lage um 72 m nach Nord verschoben (Masse
+   und Hoehen unveraendert, Mitte aus der
+   PS2-Tabelle gespiegelt). Statisches
+   Mesh-Budget unveraendert. */
+export const FREILICHTBUEHNE_P80_CFG = {
+  reference: { playerH: 1.75 },
+  clearance: { minRoadClearM: 4.5, minRailClearM: 11, minPillarCenterM: 25, minAxisClearM: 30 },
+  stage: { plinthTopY: 0.25, bodyTopY: 1.1, apronTopY: 0.7, portalTopY: 4.95, beamY0: 4.5 },
+  curtain: { bottomY: 1.1, topY: 4.5, valanceY0: 3.9, valanceTopY: 4.5 },
+  backdrop: { bottomY: 1.1, skyTopY: 4.9, hillTopY: 2.0, sideTopY: 3.6 },
+  seats: { count: 4, frontTopY: 0.45, topY: 1.8 },
+  spots: { mastCount: 2, shaftTopY: 4.3, headY0: 4.3, headTopY: 4.6, portalSpotY0: 3.3, portalSpotTopY: 3.6 },
+  booth: { bodyTopY: 2.6, roofTopY: 2.9, windowY0: 1.25, windowY1: 2.15, signY0: 2.3, signY1: 2.55, doorTopY: 2.0 },
+  fence: { height: 1.6, gateWidth: 5 },
+  lamps: {
+    count: 2, totalH: 3.42, headY0: 3.2, headY1: 3.42, shaftTopY: 3.2,
+    dayIntensity: 0.35, nightIntensity: 2.2, pulseAmp: 0.15
+  },
+  boxes: { total: 42, glow: 8 }
+};
+export const FREILICHTBUEHNE_P80_LAYOUT = {
+  site: {
+    id: 'freilichtbuehne-hesepe', label: 'Freilichtbuehne Hesepe',
+    x: 75, z: 220, ry: 0, footprintR: 18.67, roadDistM: 80, trackDistM: 285,
+    footprint: { hw: 15.05, hd: 11.05 }
+  },
+  stage: {
+    id: 'buehne', label: 'Freilichtbuehne mit Portalbalken',
+    x: 75, z: 213.5, ry: 0, footprintR: 9.64, roadDistM: 73.5, trackDistM: 285,
+    footprint: { hw: 8.6, hd: 4.35 }
+  },
+  curtain: {
+    id: 'vorhang', label: 'Vorhang mit Behang und Portal-Scheinwerfern',
+    x: 75, z: 216.75, ry: 0, footprintR: 7.21, roadDistM: 76.75, trackDistM: 285,
+    footprint: { hw: 7.2, hd: 0.45 }
+  },
+  backdrop: {
+    id: 'kulisse', label: 'Bemalte Kulisse mit Himmel und Huegelband',
+    x: 75, z: 210.5, ry: 0, footprintR: 8.85, roadDistM: 70.5, trackDistM: 285,
+    footprint: { hw: 6.93, hd: 5.5 }
+  },
+  seatRows: [
+    {
+      id: 'sitzreihe-1', label: 'Sitzreihe 1 an der Freilichtbuehne',
+      x: 75, z: 220.5, ry: 0, footprintR: 6.22, roadDistM: 80.5, trackDistM: 285,
+      footprint: { hw: 6.2, hd: 0.55 }
+    },
+    {
+      id: 'sitzreihe-2', label: 'Sitzreihe 2 an der Freilichtbuehne',
+      x: 75, z: 222.2, ry: 0, footprintR: 6.22, roadDistM: 82.2, trackDistM: 285,
+      footprint: { hw: 6.2, hd: 0.55 }
+    },
+    {
+      id: 'sitzreihe-3', label: 'Sitzreihe 3 an der Freilichtbuehne',
+      x: 75, z: 223.9, ry: 0, footprintR: 6.22, roadDistM: 83.9, trackDistM: 285,
+      footprint: { hw: 6.2, hd: 0.55 }
+    },
+    {
+      id: 'sitzreihe-4', label: 'Sitzreihe 4 an der Freilichtbuehne',
+      x: 75, z: 225.6, ry: 0, footprintR: 6.22, roadDistM: 85.6, trackDistM: 285,
+      footprint: { hw: 6.2, hd: 0.55 }
+    }
+  ],
+  spotMasts: [
+    {
+      id: 'scheinwerfer-1', label: 'Scheinwerfermast West an der Freilichtbuehne',
+      x: 65.5, z: 218.5, ry: 0, footprintR: 0.43, roadDistM: 78.5, trackDistM: 294.5,
+      footprint: { hw: 0.35, hd: 0.25 }
+    },
+    {
+      id: 'scheinwerfer-2', label: 'Scheinwerfermast Ost an der Freilichtbuehne',
+      x: 84.5, z: 218.5, ry: 0, footprintR: 0.43, roadDistM: 78.5, trackDistM: 275.5,
+      footprint: { hw: 0.35, hd: 0.25 }
+    }
+  ],
+  booth: {
+    id: 'kassenhaus', label: 'Kassenhaeuschen am Eingangstor',
+    x: 86.5, z: 228, ry: 0, footprintR: 2.23, roadDistM: 88, trackDistM: 273.5,
+    footprint: { hw: 1.7, hd: 1.45 }
+  },
+  lamps: [
+    {
+      id: 'hofleuchte-1', label: 'Hofleuchte Suedwest an der Freilichtbuehne',
+      x: 61.5, z: 229.5, ry: 0, footprintR: 0.31, roadDistM: 89.5, trackDistM: 298.5,
+      footprint: { hw: 0.22, hd: 0.22 }
+    },
+    {
+      id: 'hofleuchte-2', label: 'Hofleuchte Nordwest an der Freilichtbuehne',
+      x: 61.5, z: 210.5, ry: 0, footprintR: 0.31, roadDistM: 70.5, trackDistM: 298.5,
+      footprint: { hw: 0.22, hd: 0.22 }
+    }
+  ]
+};
+export function freilichtbuehneP80GlowAt(hour) {
+  return ruralLightOnAt(hour)
+    ? FREILICHTBUEHNE_P80_CFG.lamps.nightIntensity
+    : FREILICHTBUEHNE_P80_CFG.lamps.dayIntensity;
+}
+
+/* Die 42 Freilichtbuehne-Boxen in Baufolge exakt nach
+   gta_ps2_gfx_freilichtbuehne_p80.h: [Gruppe, Name,
+   Breite, Hoehe, Tiefe, dx, cz, dz, Farbe, Tex, Glow].
+   dx/dz sind der Versatz zur Untergruppen-Mitte in
+   Web-Metern (dz = -PS2-dy, cz = Hoehenmitte ab
+   Untergruppen-Boden), Masse sind die vollen Boxmasse
+   (2 x Halbmass aus dem Header), Farben die
+   Header-RGB-Werte als Hex, Tex wie im Header
+   (0 Stein, 3 Holz, 9 Metall, -1 flach). */
+const FREILICHTBUEHNE_P80_BOXES = [
+  ['stage', 'freilichtbuehne-p80-buehne-plinthe', 16, 0.25, 6, 0, 0.125, 0, 0x96928a, 0, 0],
+  ['stage', 'freilichtbuehne-p80-buehne-koerper', 14, 0.85, 5, 0, 0.675, 0, 0x96744e, 3, 0],
+  ['stage', 'freilichtbuehne-p80-buehne-vortritt', 12, 0.7, 1.2, 0, 0.35, 3.6, 0x805e3a, 3, 0],
+  ['stage', 'freilichtbuehne-p80-buehne-stufe-west', 1.6, 0.35, 1.1, -7.8, 0.175, 3.8, 0x96928a, 0, 0],
+  ['stage', 'freilichtbuehne-p80-buehne-pfosten-west', 0.5, 4.25, 0.5, -7, 2.375, 2.8, 0x3e4044, 9, 0],
+  ['stage', 'freilichtbuehne-p80-buehne-pfosten-ost', 0.5, 4.25, 0.5, 7, 2.375, 2.8, 0x3e4044, 9, 0],
+  ['stage', 'freilichtbuehne-p80-buehne-balken', 15, 0.45, 0.6, 0, 4.725, 2.8, 0x464a50, 9, 0],
+  ['stage', 'freilichtbuehne-p80-buehne-stufe-ost', 1.6, 0.35, 1.1, 7.8, 0.175, 3.8, 0x96928a, 0, 0],
+  ['curtain', 'freilichtbuehne-p80-vorhang-west', 5, 3.4, 0.2, -4.5, 2.8, 0, 0x8a202a, -1, 0],
+  ['curtain', 'freilichtbuehne-p80-vorhang-ost', 5, 3.4, 0.2, 4.5, 2.8, 0, 0x8a202a, -1, 0],
+  ['curtain', 'freilichtbuehne-p80-vorhang-behang', 14.4, 0.6, 0.2, 0, 4.2, 0.2, 0x761a24, -1, 0],
+  ['curtain', 'freilichtbuehne-p80-scheinwerfer-portal-west', 0.6, 0.3, 0.3, -3.5, 3.45, 0.3, 0xffeec8, -1, 1],
+  ['curtain', 'freilichtbuehne-p80-scheinwerfer-portal-ost', 0.6, 0.3, 0.3, 3.5, 3.45, 0.3, 0xffeec8, -1, 1],
+  ['backdrop', 'freilichtbuehne-p80-kulisse-himmel', 13, 3.8, 0.25, 0, 3, -0.1, 0xa8c4e0, -1, 0],
+  ['backdrop', 'freilichtbuehne-p80-kulisse-huegel', 12, 0.9, 0.15, 0, 1.55, 0.15, 0x608c54, -1, 0],
+  ['backdrop', 'freilichtbuehne-p80-kulisse-seite-west', 0.25, 2.5, 5, -6.8, 2.35, 3, 0x789660, -1, 0],
+  ['backdrop', 'freilichtbuehne-p80-kulisse-seite-ost', 0.25, 2.5, 5, 6.8, 2.35, 3, 0x789660, -1, 0],
+  ['seat-1', 'freilichtbuehne-p80-sitzreihe-1-unterbau', 12, 0.3, 1, 0, 0.15, 0, 0xa8a49c, 0, 0],
+  ['seat-1', 'freilichtbuehne-p80-sitzreihe-1-bankbrett', 12.4, 0.15, 1.1, 0, 0.375, 0, 0x96744e, 3, 0],
+  ['seat-2', 'freilichtbuehne-p80-sitzreihe-2-unterbau', 12, 0.75, 1, 0, 0.375, 0, 0xa8a49c, 0, 0],
+  ['seat-2', 'freilichtbuehne-p80-sitzreihe-2-bankbrett', 12.4, 0.15, 1.1, 0, 0.825, 0, 0x96744e, 3, 0],
+  ['seat-3', 'freilichtbuehne-p80-sitzreihe-3-unterbau', 12, 1.2, 1, 0, 0.6, 0, 0xa8a49c, 0, 0],
+  ['seat-3', 'freilichtbuehne-p80-sitzreihe-3-bankbrett', 12.4, 0.15, 1.1, 0, 1.275, 0, 0x96744e, 3, 0],
+  ['seat-4', 'freilichtbuehne-p80-sitzreihe-4-unterbau', 12, 1.65, 1, 0, 0.825, 0, 0xa8a49c, 0, 0],
+  ['seat-4', 'freilichtbuehne-p80-sitzreihe-4-bankbrett', 12.4, 0.15, 1.1, 0, 1.725, 0, 0x96744e, 3, 0],
+  ['spot-1', 'freilichtbuehne-p80-scheinwerfer-1-mast', 0.24, 4.3, 0.24, 0, 2.15, 0, 0x60646a, 9, 0],
+  ['spot-1', 'freilichtbuehne-p80-scheinwerfer-1-kopf', 0.7, 0.3, 0.5, 0, 4.45, 0, 0xffeec8, -1, 1],
+  ['spot-2', 'freilichtbuehne-p80-scheinwerfer-2-mast', 0.24, 4.3, 0.24, 0, 2.15, 0, 0x60646a, 9, 0],
+  ['spot-2', 'freilichtbuehne-p80-scheinwerfer-2-kopf', 0.7, 0.3, 0.5, 0, 4.45, 0, 0xffeec8, -1, 1],
+  ['booth', 'freilichtbuehne-p80-kassenhaus-koerper', 3, 2.6, 2.5, 0, 1.3, 0, 0xe8dcc6, 0, 0],
+  ['booth', 'freilichtbuehne-p80-kassenhaus-dach', 3.4, 0.3, 2.9, 0, 2.75, 0, 0x484c54, 9, 0],
+  ['booth', 'freilichtbuehne-p80-kassenhaus-fenster', 1.6, 0.9, 0.12, 0, 1.7, 1.31, 0xffeec8, -1, 1],
+  ['booth', 'freilichtbuehne-p80-kassenhaus-schild', 2.2, 0.25, 0.12, 0, 2.425, 1.31, 0xffeec8, -1, 1],
+  ['booth', 'freilichtbuehne-p80-kassenhaus-tuer', 0.12, 2, 1, 1.56, 1, 0, 0x346096, 9, 0],
+  ['fence', 'freilichtbuehne-p80-zaun-sued-west', 23.5, 1.6, 0.1, -3.25, 0.8, 11, 0x60686e, 9, 0],
+  ['fence', 'freilichtbuehne-p80-zaun-sued-ost', 1.5, 1.6, 0.1, 14.25, 0.8, 11, 0x60686e, 9, 0],
+  ['fence', 'freilichtbuehne-p80-zaun-west', 0.1, 1.6, 21.9, -15, 0.8, 0, 0x60686e, 9, 0],
+  ['fence', 'freilichtbuehne-p80-zaun-ost', 0.1, 1.6, 21.9, 15, 0.8, 0, 0x60686e, 9, 0],
+  ['lamp-1', 'freilichtbuehne-p80-leuchte-1-mast', 0.14, 3.2, 0.14, 0, 1.6, 0, 0x60646a, 9, 0],
+  ['lamp-1', 'freilichtbuehne-p80-leuchte-1-kopf', 0.44, 0.22, 0.44, 0, 3.31, 0, 0xffeec8, -1, 1],
+  ['lamp-2', 'freilichtbuehne-p80-leuchte-2-mast', 0.14, 3.2, 0.14, 0, 1.6, 0, 0x60646a, 9, 0],
+  ['lamp-2', 'freilichtbuehne-p80-leuchte-2-kopf', 0.44, 0.22, 0.44, 0, 3.31, 0, 0xffeec8, -1, 1],
+];
+
+/* Freilichtbuehne als EINE Gruppe
+   `hesepe-freilichtbuehne-p80`
+   (userData.isDynamicEffect = true, 0 PointLights) mit
+   13 Untergruppen (Buehne, Vorhang, Kulisse, 4 Sitz-
+   reihen, 2 Scheinwerfermasten, Kassenhaeuschen,
+   Zaun und 2 Hofleuchten) und 42 Boxen exakt nach
+   FREILICHTBUEHNE_P80_BOXES. Jede Untergruppe steht
+   exakt auf heightAt(x, z) (Standard: groundHeightAt)
+   relativ zur Anlagenmitte und traegt
+   kind/id/label/x/z/ry/groundY/Fussabdruck in ihren
+   userData. Mastkoepfe, Portal-Spots, Fenster,
+   Schild und Leuchtenkoepfe werden von
+   updateFreilichtbuehneP80 ueber
+   freilichtbuehneP80GlowAt plus feinem elapsed-Puls
+   geschaltet (nur emissive Materialien, 1 Farbe). */
+export function createFreilichtbuehneP80(heightAt = groundHeightAt) {
+  const hAt = typeof heightAt === 'function' ? heightAt : groundHeightAt;
+  const C = FREILICHTBUEHNE_P80_CFG;
+  const L = FREILICHTBUEHNE_P80_LAYOUT;
+  const root = new THREE.Group();
+  root.name = 'hesepe-freilichtbuehne-p80';
+  root.userData.isDynamicEffect = true;
+  const siteGy = hAt(L.site.x, L.site.z);
+  root.position.set(L.site.x, siteGy, L.site.z);
+  const part = (parent, w, h, d, mat, x, y, z, ry = 0) => {
+    const m = boxMesh(parent, w, h, d, mat, x, y, z, ry);
+    m.castShadow = true;
+    return m;
+  };
+  const sub = (parent, name, def, kind, extra = {}) => {
+    const gy = hAt(def.x, def.z);
+    const g = new THREE.Group();
+    g.name = name;
+    g.userData = {
+      isDynamicEffect: true, isFreilichtbuehneP80: true, kind, id: def.id, label: def.label,
+      x: def.x, z: def.z, ry: def.ry, groundY: gy,
+      footprint: def.footprint, footprintR: def.footprintR,
+      roadDistM: def.roadDistM, trackDistM: def.trackDistM, ...extra
+    };
+    g.position.set(def.x - L.site.x, gy - siteGy, def.z - L.site.z);
+    g.rotation.y = def.ry || 0;
+    parent.add(g);
+    return g;
+  };
+  const glowMat = (colorHex, emissiveHex, dayIntensity) => new THREE.MeshStandardMaterial({
+    color: colorHex, emissive: emissiveHex, emissiveIntensity: dayIntensity,
+    roughness: 0.4, metalness: 0
+  });
+  const matCache = new Map();
+  const matFor = (hex, tex, glow) => {
+    const key = hex + '/' + tex + '/' + (glow ? 1 : 0);
+    let mat = matCache.get(key);
+    if (!mat) {
+      if (glow) mat = glowMat(hex, hex, C.lamps.dayIntensity);
+      else if (tex === 0) mat = stdMat(hex, 0.95, 0);
+      else if (tex === 9) mat = stdMat(hex, 0.45, 0.65);
+      else if (tex === -1) mat = stdMat(hex, 0.35, 0.1);
+      else mat = stdMat(hex, 0.85, 0.02);
+      matCache.set(key, mat);
+    }
+    return mat;
+  };
+  const topOf = {};
+  for (const b of FREILICHTBUEHNE_P80_BOXES) {
+    const t = b[6] + b[3] / 2;
+    if (!(b[0] in topOf) || t > topOf[b[0]]) topOf[b[0]] = t;
+  }
+  const boxIn = (parent, key, defId) => {
+    let built = 0;
+    let glowBuilt = 0;
+    for (const b of FREILICHTBUEHNE_P80_BOXES) {
+      if (b[0] !== key) continue;
+      const name = b[1], w = b[2], h = b[3], d = b[4];
+      const dx = b[5], cz = b[6], dz = b[7], hex = b[8], tex = b[9], glow = b[10];
+      const m = part(parent, w, h, d, matFor(hex, tex, glow), dx, cz, dz);
+      m.name = name;
+      built++;
+      if (glow) {
+        m.castShadow = false;
+        m.userData = {
+          isFreilichtbuehneP80: true, isFreilichtbuehneP80Glow: true,
+          kind: 'leuchtflaeche', id: defId,
+          bottomY: cz - h / 2, topY: cz + h / 2
+        };
+        glowBuilt++;
+      }
+    }
+    return { built, glowBuilt };
+  };
+  const groupSpecs = [
+    { key: 'stage', def: L.stage, kind: 'buehne' },
+    { key: 'curtain', def: L.curtain, kind: 'vorhang' },
+    { key: 'backdrop', def: L.backdrop, kind: 'kulisse' },
+    ...L.seatRows.map((def, i) => ({ key: 'seat-' + (i + 1), def, kind: 'sitzreihe' })),
+    ...L.spotMasts.map((def, i) => ({ key: 'spot-' + (i + 1), def, kind: 'scheinwerfermast' })),
+    { key: 'booth', def: L.booth, kind: 'kassenhaus' },
+    ...L.lamps.map((def, i) => ({ key: 'lamp-' + (i + 1), def, kind: 'hofleuchte' }))
+  ];
+  const groundById = {};
+  const seatGroundY = [];
+  const spotGroundY = [];
+  const lampGroundY = [];
+  let boxCount = 0;
+  let glowCount = 0;
+  for (const spec of groupSpecs) {
+    const gy = hAt(spec.def.x, spec.def.z);
+    groundById[spec.def.id] = gy;
+    if (spec.kind === 'sitzreihe') seatGroundY.push(gy);
+    if (spec.kind === 'scheinwerfermast') spotGroundY.push(gy);
+    if (spec.kind === 'hofleuchte') lampGroundY.push(gy);
+    const g = sub(root, 'freilichtbuehne-' + spec.def.id + '-p80', spec.def, spec.kind, {
+      topY: gy + (topOf[spec.key] || 0)
+    });
+    const r = boxIn(g, spec.key, spec.def.id);
+    boxCount += r.built;
+    glowCount += r.glowBuilt;
+  }
+  /* Zaun als Untergruppe an der Anlagenmitte wie bei P72. */
+  const fence = new THREE.Group();
+  fence.name = 'freilichtbuehne-zaun-p80';
+  fence.userData = {
+    isDynamicEffect: true, isFreilichtbuehneP80: true, kind: 'zaun',
+    id: L.site.id, label: L.site.label,
+    x: L.site.x, z: L.site.z, ry: 0, groundY: siteGy,
+    footprint: L.site.footprint, footprintR: L.site.footprintR,
+    roadDistM: L.site.roadDistM, trackDistM: L.site.trackDistM,
+    topY: siteGy + C.fence.height, gateTopY: siteGy + C.fence.height
+  };
+  root.add(fence);
+  const fenceBuilt = boxIn(fence, 'fence', L.site.id);
+  boxCount += fenceBuilt.built;
+  glowCount += fenceBuilt.glowBuilt;
+  root.userData.groupCount = root.children.length;
+  root.userData.boxCount = boxCount;
+  root.userData.glowCount = glowCount;
+  root.userData.stageCount = 1;
+  root.userData.curtainCount = 1;
+  root.userData.backdropCount = 1;
+  root.userData.seatRowCount = L.seatRows.length;
+  root.userData.spotMastCount = L.spotMasts.length;
+  root.userData.ticketBoothCount = 1;
+  root.userData.fenceCount = 1;
+  root.userData.gateCount = 1;
+  root.userData.lampCount = L.lamps.length;
+  root.userData.siteGroundY = siteGy;
+  root.userData.stageGroundY = groundById[L.stage.id];
+  root.userData.curtainGroundY = groundById[L.curtain.id];
+  root.userData.backdropGroundY = groundById[L.backdrop.id];
+  root.userData.boothGroundY = groundById[L.booth.id];
+  root.userData.seatGroundY = seatGroundY;
+  root.userData.spotGroundY = spotGroundY;
+  root.userData.lampGroundY = lampGroundY;
+  const warmGlowMat = matFor(0xffeec8, -1, 1);
+  root.userData.glowMaterials = [warmGlowMat];
+  root.userData.lampMaterials = [warmGlowMat];
+  root.userData.spotMaterials = [warmGlowMat];
+  root.userData.windowMaterials = [warmGlowMat];
+  root.userData.signMaterials = [warmGlowMat];
+  root.traverse((o) => { o.userData.isDynamicEffect = true; });
+  return root;
+}
+
+/* Schaltet Mastkoepfe, Portal-Spots, Kassenfenster,
+   Kassenschild und Hofleuchten ueber
+   freilichtbuehneP80GlowAt (tags 0,35, abends/nachts
+   2,2) mit feinem Puls ueber elapsed (+-0,15,
+   2,1 rad/s, bei elapsed 0 exakt der Basiswert).
+   step wird wie bei den Nachbar-Pfeilern nur als
+   Takt-Eingabe angenommen und nicht fuer die
+   Intensitaet benoetigt. 0 neue PointLights, nur
+   emissive Materialien. Nicht-finite Werte fallen
+   auf Tag (12:00 Uhr) bzw. 0 s zurueck. Ohne Baum:
+   Zaehler 0, die Intensitaeten trotzdem als reine
+   Regeln zurueckgegeben. */
+export function updateFreilichtbuehneP80(p80, step, hour, elapsed) {
+  const baseIntensity = freilichtbuehneP80GlowAt(hour);
+  const eRaw = Number(elapsed);
+  const eNorm = Number.isFinite(eRaw) ? eRaw : 0;
+  const pulse = FREILICHTBUEHNE_P80_CFG.lamps.pulseAmp * Math.sin(eNorm * 2.1);
+  const glowIntensity = Math.max(0, baseIntensity + pulse);
+  let glowFaces = 0;
+  if (p80 && typeof p80.traverse === 'function') {
+    p80.traverse((o) => {
+      if (!o || !o.userData || !o.material || !('emissiveIntensity' in o.material)) return;
+      if (o.userData.isFreilichtbuehneP80Glow) {
+        o.material.emissiveIntensity = glowIntensity;
+        glowFaces++;
+      }
+    });
+  }
+  return { glowFaces, glowIntensity, baseIntensity, pulse };
+}
+
 export function buildHesepeWorld(opts = {}) {
   const W = HESEPE_WORLD;
   const addObstacle = typeof opts.addObstacle === 'function' ? opts.addObstacle : () => {};
@@ -35148,6 +36554,137 @@ export function buildHesepeWorld(opts = {}) {
     addBulliBlocker(def.x, def.z, 0.5);
   }
 
+  /* Grafik-Detail Pfeiler 77 (Web, 1:1-Massstab): Fahrrad-
+     werkstatt mit Werkhuette, Montagestaender mit Rad,
+     Zweitrad, Werkbank, Ersatzteilregal, Luftpumpe,
+     Reifenstapel, Zaun mit Tor und 2 Hofleuchten bei
+     (-150, -310) als EINE Gruppe ausserhalb des
+     statischen Budgets (isDynamicEffect), 0 PointLights.
+     Fenster, Schild und Hofleuchten folgen im Tick der
+     Stunde mit feinem elapsed-Puls. Huette, Staender,
+     Rad, Bank, Regal, Pumpe, Stapel und Leuchten
+     bekommen Hindernis-Kreise; Fahrbahnmitten (Kante
+     >= 4,5 m), Gleisachse (>= 11 m) und Bestands-Pfeiler
+     (Mitte >= 25 m) bleiben frei. */
+  const fahrradwerkstattP77 = createFahrradwerkstattP77(groundHeightAt);
+  group.add(fahrradwerkstattP77);
+  addObstacle(FAHRRADWERKSTATT_P77_LAYOUT.hut.x, FAHRRADWERKSTATT_P77_LAYOUT.hut.z, 2.8);
+  addBulliBlocker(FAHRRADWERKSTATT_P77_LAYOUT.hut.x, FAHRRADWERKSTATT_P77_LAYOUT.hut.z, 3.0);
+  addObstacle(FAHRRADWERKSTATT_P77_LAYOUT.stand.x, FAHRRADWERKSTATT_P77_LAYOUT.stand.z, 1.2);
+  addBulliBlocker(FAHRRADWERKSTATT_P77_LAYOUT.stand.x, FAHRRADWERKSTATT_P77_LAYOUT.stand.z, 1.4);
+  addObstacle(FAHRRADWERKSTATT_P77_LAYOUT.bike.x, FAHRRADWERKSTATT_P77_LAYOUT.bike.z, 1.2);
+  addBulliBlocker(FAHRRADWERKSTATT_P77_LAYOUT.bike.x, FAHRRADWERKSTATT_P77_LAYOUT.bike.z, 1.4);
+  addObstacle(FAHRRADWERKSTATT_P77_LAYOUT.bench.x, FAHRRADWERKSTATT_P77_LAYOUT.bench.z, 1.6);
+  addBulliBlocker(FAHRRADWERKSTATT_P77_LAYOUT.bench.x, FAHRRADWERKSTATT_P77_LAYOUT.bench.z, 1.8);
+  addObstacle(FAHRRADWERKSTATT_P77_LAYOUT.shelf.x, FAHRRADWERKSTATT_P77_LAYOUT.shelf.z, 2.0);
+  addBulliBlocker(FAHRRADWERKSTATT_P77_LAYOUT.shelf.x, FAHRRADWERKSTATT_P77_LAYOUT.shelf.z, 2.2);
+  addObstacle(FAHRRADWERKSTATT_P77_LAYOUT.pump.x, FAHRRADWERKSTATT_P77_LAYOUT.pump.z, 0.4);
+  addBulliBlocker(FAHRRADWERKSTATT_P77_LAYOUT.pump.x, FAHRRADWERKSTATT_P77_LAYOUT.pump.z, 0.6);
+  addObstacle(FAHRRADWERKSTATT_P77_LAYOUT.yard.x, FAHRRADWERKSTATT_P77_LAYOUT.yard.z, 1.2);
+  addBulliBlocker(FAHRRADWERKSTATT_P77_LAYOUT.yard.x, FAHRRADWERKSTATT_P77_LAYOUT.yard.z, 1.4);
+  for (const def of FAHRRADWERKSTATT_P77_LAYOUT.lamps) {
+    addObstacle(def.x, def.z, 0.3);
+    addBulliBlocker(def.x, def.z, 0.5);
+  }
+
+  /* Grafik-Detail Pfeiler 78 (Web, 1:1-Massstab): Offenes
+     Dorfbackhaus mit Steinofen (Schornstein 3,80 m,
+     Ofenmaul), offenem Pfostendach, Brotschieber,
+     Verkaufstisch, Holzlager, Mehlplatz, Zaun mit Tor
+     und 2 Hofleuchten bei (415, -160) als EINE Gruppe
+     ausserhalb des statischen Budgets (isDynamicEffect),
+     0 PointLights. Ofenmaul, Haengeschild und
+     Hofleuchten folgen im Tick der Stunde mit feinem
+     elapsed-Puls. Ofen, Dach, Backplatz, Tisch, Lager,
+     Platz und Leuchten bekommen Hindernis-Kreise;
+     Fahrbahnmitten (Kante >= 4,5 m), Gleisachse
+     (>= 11 m) und Bestands-Pfeiler (Mitte >= 25 m)
+     bleiben frei. */
+  const backhausP78 = createBackhausP78(groundHeightAt);
+  group.add(backhausP78);
+  addObstacle(BACKHAUS_P78_LAYOUT.oven.x, BACKHAUS_P78_LAYOUT.oven.z, 3.4);
+  addBulliBlocker(BACKHAUS_P78_LAYOUT.oven.x, BACKHAUS_P78_LAYOUT.oven.z, 3.6);
+  addObstacle(BACKHAUS_P78_LAYOUT.canopy.x, BACKHAUS_P78_LAYOUT.canopy.z, 0.5);
+  addBulliBlocker(BACKHAUS_P78_LAYOUT.canopy.x, BACKHAUS_P78_LAYOUT.canopy.z, 0.7);
+  addObstacle(BACKHAUS_P78_LAYOUT.work.x, BACKHAUS_P78_LAYOUT.work.z, 1.6);
+  addBulliBlocker(BACKHAUS_P78_LAYOUT.work.x, BACKHAUS_P78_LAYOUT.work.z, 1.8);
+  addObstacle(BACKHAUS_P78_LAYOUT.stall.x, BACKHAUS_P78_LAYOUT.stall.z, 2.2);
+  addBulliBlocker(BACKHAUS_P78_LAYOUT.stall.x, BACKHAUS_P78_LAYOUT.stall.z, 2.4);
+  addObstacle(BACKHAUS_P78_LAYOUT.wood.x, BACKHAUS_P78_LAYOUT.wood.z, 1.8);
+  addBulliBlocker(BACKHAUS_P78_LAYOUT.wood.x, BACKHAUS_P78_LAYOUT.wood.z, 2.0);
+  addObstacle(BACKHAUS_P78_LAYOUT.flour.x, BACKHAUS_P78_LAYOUT.flour.z, 1.6);
+  addBulliBlocker(BACKHAUS_P78_LAYOUT.flour.x, BACKHAUS_P78_LAYOUT.flour.z, 1.8);
+  for (const def of BACKHAUS_P78_LAYOUT.lamps) {
+    addObstacle(def.x, def.z, 0.3);
+    addBulliBlocker(def.x, def.z, 0.5);
+  }
+
+  /* Grafik-Detail Pfeiler 79 (Web, 1:1-Massstab): Wetterstation
+     mit Messmast (Spitze 9,55 m), Windmesser mit Schalen
+     (9,92 m), Windfahne, Regenmesser, weisser Messhuette,
+     Solarfeld mit Speicher, Technikschrank, Zaun mit Tor
+     und 2 Hofleuchten bei (-350, 90) als EINE Gruppe
+     ausserhalb des statischen Budgets (isDynamicEffect),
+     0 PointLights. Signalleuchte, Kontrollleuchte und
+     Hofleuchten folgen im Tick der Stunde mit feinem
+     elapsed-Puls. Mast, Regenmesser, Huette, Solarfeld,
+     Schrank und Leuchten bekommen Hindernis-Kreise;
+     Fahrbahnmitten (Kante >= 4,5 m), Gleisachse (>= 11 m)
+     und Bestands-Pfeiler (Mitte >= 25 m) bleiben frei. */
+  const wetterstationP79 = createWetterstationP79(groundHeightAt);
+  group.add(wetterstationP79);
+  addObstacle(WETTERSTATION_P79_LAYOUT.mast.x, WETTERSTATION_P79_LAYOUT.mast.z, 0.8);
+  addBulliBlocker(WETTERSTATION_P79_LAYOUT.mast.x, WETTERSTATION_P79_LAYOUT.mast.z, 1.0);
+  addObstacle(WETTERSTATION_P79_LAYOUT.rain.x, WETTERSTATION_P79_LAYOUT.rain.z, 0.8);
+  addBulliBlocker(WETTERSTATION_P79_LAYOUT.rain.x, WETTERSTATION_P79_LAYOUT.rain.z, 1.0);
+  addObstacle(WETTERSTATION_P79_LAYOUT.screen.x, WETTERSTATION_P79_LAYOUT.screen.z, 1.6);
+  addBulliBlocker(WETTERSTATION_P79_LAYOUT.screen.x, WETTERSTATION_P79_LAYOUT.screen.z, 1.8);
+  addObstacle(WETTERSTATION_P79_LAYOUT.solar.x, WETTERSTATION_P79_LAYOUT.solar.z, 2.5);
+  addBulliBlocker(WETTERSTATION_P79_LAYOUT.solar.x, WETTERSTATION_P79_LAYOUT.solar.z, 2.7);
+  addObstacle(WETTERSTATION_P79_LAYOUT.tech.x, WETTERSTATION_P79_LAYOUT.tech.z, 1.0);
+  addBulliBlocker(WETTERSTATION_P79_LAYOUT.tech.x, WETTERSTATION_P79_LAYOUT.tech.z, 1.2);
+  for (const def of WETTERSTATION_P79_LAYOUT.lamps) {
+    addObstacle(def.x, def.z, 0.3);
+    addBulliBlocker(def.x, def.z, 0.5);
+  }
+
+  /* Grafik-Detail Pfeiler 80 (Web, 1:1-Massstab):
+     Freilichtbuehne mit Vorhang, Kulisse, 4 offenen
+     Sitzreihen, Scheinwerfermasten und Portal-Spots,
+     Kassenhaeuschen, Zaun mit offenem Tor und
+     2 Hofleuchten bei (75, 220) als EINE Gruppe
+     ausserhalb des statischen Budgets
+     (isDynamicEffect), 0 PointLights. Scheinwerfer,
+     Fenster, Schild und Leuchten folgen im Tick der
+     Stunde mit feinem elapsed-Puls. Buehne, Vorhang,
+     Kulisse, Sitzreihen, Masten, Kassenhaus und
+     Leuchten bekommen Hindernis-Kreise;
+     Fahrbahnmitten (Kante >= 4,5 m), Gleisachse
+     (>= 11 m) und Bestands-Pfeiler (Mitte >= 25 m)
+     bleiben frei. */
+  const freilichtbuehneP80 = createFreilichtbuehneP80(groundHeightAt);
+  group.add(freilichtbuehneP80);
+  addObstacle(FREILICHTBUEHNE_P80_LAYOUT.stage.x, FREILICHTBUEHNE_P80_LAYOUT.stage.z, 5.0);
+  addBulliBlocker(FREILICHTBUEHNE_P80_LAYOUT.stage.x, FREILICHTBUEHNE_P80_LAYOUT.stage.z, 5.2);
+  addObstacle(FREILICHTBUEHNE_P80_LAYOUT.curtain.x, FREILICHTBUEHNE_P80_LAYOUT.curtain.z, 3.0);
+  addBulliBlocker(FREILICHTBUEHNE_P80_LAYOUT.curtain.x, FREILICHTBUEHNE_P80_LAYOUT.curtain.z, 3.2);
+  addObstacle(FREILICHTBUEHNE_P80_LAYOUT.backdrop.x, FREILICHTBUEHNE_P80_LAYOUT.backdrop.z, 3.0);
+  addBulliBlocker(FREILICHTBUEHNE_P80_LAYOUT.backdrop.x, FREILICHTBUEHNE_P80_LAYOUT.backdrop.z, 3.2);
+  for (const def of FREILICHTBUEHNE_P80_LAYOUT.seatRows) {
+    addObstacle(def.x, def.z, 3.2);
+    addBulliBlocker(def.x, def.z, 3.4);
+  }
+  for (const def of FREILICHTBUEHNE_P80_LAYOUT.spotMasts) {
+    addObstacle(def.x, def.z, 0.3);
+    addBulliBlocker(def.x, def.z, 0.5);
+  }
+  addObstacle(FREILICHTBUEHNE_P80_LAYOUT.booth.x, FREILICHTBUEHNE_P80_LAYOUT.booth.z, 1.8);
+  addBulliBlocker(FREILICHTBUEHNE_P80_LAYOUT.booth.x, FREILICHTBUEHNE_P80_LAYOUT.booth.z, 2.0);
+  for (const def of FREILICHTBUEHNE_P80_LAYOUT.lamps) {
+    addObstacle(def.x, def.z, 0.3);
+    addBulliBlocker(def.x, def.z, 0.5);
+  }
+
   /* Grafik-Detail Pfeiler 72 (Web, 1:1-Massstab): Saegewerk
      mit offener Saegehalle (First 6,00 m), 3 Stammstapeln,
      Bandsaege-Anbau mit Schornstein (7,50 m), 2 Bretter-
@@ -36412,6 +37949,14 @@ export function buildHesepeWorld(opts = {}) {
     updateMostereiP75(mostereiP75, step, ctx.hour, elapsed);
     /* Toepferei P76: Feuerloch, Haengeschild, Fenster und Hofleuchten folgen der Stunde, feiner Puls ueber elapsed. */
     updateToepfereiP76(toepfereiP76, step, ctx.hour, elapsed);
+    /* Fahrradwerkstatt P77: Fenster, Schild und Hofleuchten folgen der Stunde, feiner Puls ueber elapsed. */
+    updateFahrradwerkstattP77(fahrradwerkstattP77, step, ctx.hour, elapsed);
+    /* Dorfbackhaus P78: Ofenmaul, Haengeschild und Hofleuchten folgen der Stunde, feiner Puls ueber elapsed. */
+    updateBackhausP78(backhausP78, step, ctx.hour, elapsed);
+    /* Wetterstation P79: Signalleuchte, Kontrollleuchte und Hofleuchten folgen der Stunde, feiner Puls ueber elapsed. */
+    updateWetterstationP79(wetterstationP79, step, ctx.hour, elapsed);
+    /* Freilichtbuehne P80: Scheinwerfer, Kassenfenster/-schild und Hofleuchten folgen der Stunde, feiner Puls ueber elapsed. */
+    updateFreilichtbuehneP80(freilichtbuehneP80, step, ctx.hour, elapsed);
     storkMesh.visible = dayUp;
     /* Wolken driften immer (auch drinnen unsichtbar durchs Dach) und
        tragen die Tagesfarbe; Bahnuebergang blinkt mit dem RB18. */
@@ -37153,6 +38698,55 @@ export function buildHesepeWorld(opts = {}) {
       yardLampsP76: TOEPFEREI_P76_LAYOUT.lamps.length,
       toepfereiBoxesP76: toepfereiP76.userData.boxCount,
       glowBoxesP76: toepfereiP76.userData.glowCount,
+      fahrradwerkstattP77: 1,
+      workHutsP77: 1,
+      mountingStandsP77: 1,
+      bicyclesP77: 1,
+      workbenchesP77: 1,
+      partsShelvesP77: 1,
+      pumpsP77: 1,
+      tireStacksP77: 1,
+      fencesP77: 1,
+      gatesP77: 1,
+      yardLampsP77: FAHRRADWERKSTATT_P77_LAYOUT.lamps.length,
+      fahrradwerkstattBoxesP77: fahrradwerkstattP77.userData.boxCount,
+      glowBoxesP77: fahrradwerkstattP77.userData.glowCount,
+      backhausP78: 1,
+      stoneOvensP78: 1,
+      canopiesP78: 1,
+      workStationsP78: 1,
+      salesTablesP78: 1,
+      woodStoresP78: 1,
+      flourPlacesP78: 1,
+      fencesP78: 1,
+      gatesP78: 1,
+      yardLampsP78: BACKHAUS_P78_LAYOUT.lamps.length,
+      backhausBoxesP78: backhausP78.userData.boxCount,
+      glowBoxesP78: backhausP78.userData.glowCount,
+      wetterstationP79: 1,
+      measuringMastsP79: 1,
+      windGaugesP79: 1,
+      rainGaugesP79: 1,
+      weatherScreensP79: 1,
+      solarFieldsP79: 1,
+      techCabinetsP79: 1,
+      fencesP79: 1,
+      gatesP79: 1,
+      yardLampsP79: WETTERSTATION_P79_LAYOUT.lamps.length,
+      wetterstationBoxesP79: wetterstationP79.userData.boxCount,
+      glowBoxesP79: wetterstationP79.userData.glowCount,
+      freilichtbuehneP80: 1,
+      stagesP80: 1,
+      curtainsP80: 1,
+      backdropsP80: 1,
+      seatRowsP80: FREILICHTBUEHNE_P80_LAYOUT.seatRows.length,
+      spotMastsP80: FREILICHTBUEHNE_P80_LAYOUT.spotMasts.length,
+      ticketBoothsP80: 1,
+      fencesP80: 1,
+      gatesP80: 1,
+      yardLampsP80: FREILICHTBUEHNE_P80_LAYOUT.lamps.length,
+      freilichtbuehneBoxesP80: freilichtbuehneP80.userData.boxCount,
+      glowBoxesP80: freilichtbuehneP80.userData.glowCount,
       windmuehleP67: 1,
       towerMillsP67: 1,
       sailsP67: WINDMUEHLE_P67_CFG.sails.sailCount,
@@ -37266,6 +38860,10 @@ export function buildHesepeWorld(opts = {}) {
     imkereiP74,
     mostereiP75,
     toepfereiP76,
+    fahrradwerkstattP77,
+    backhausP78,
+    wetterstationP79,
+    freilichtbuehneP80,
     rainVisible: () => rainMesh.visible,
     updateHighwayMeshes, updateBirdMeshes, updateCloudMeshes, updateRainMeshes
   };

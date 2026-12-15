@@ -94,7 +94,7 @@ MAINPS2_HDRS := gta_ps2_photo_polish.h scene_tweaks.h village_data.h \
                 gta_ps2_gfx_ziegelei_p69.h gta_ps2_gfx_molkerei_p70.h \
                 gta_ps2_gfx_reitstall_p71.h gta_ps2_gfx_saegewerk_p72.h \
                 gta_ps2_gfx_gaertnerei_p73.h gta_ps2_gfx_imkerei_p74.h \
-                gta_ps2_gfx_mosterei_p75.h gta_ps2_gfx_toepferei_p76.h \
+                gta_ps2_gfx_mosterei_p75.h gta_ps2_gfx_toepferei_p76.h gta_ps2_gfx_fahrradwerkstatt_p77.h gta_ps2_gfx_dorfbackhaus_p78.h gta_ps2_gfx_wetterstation_p79.h gta_ps2_gfx_freilichtbuehne_p80.h \
                 lualib/lua-5.4.7/src/lua.h lualib/lua-5.4.7/src/lauxlib.h \
                 lualib/lua-5.4.7/src/lualib.h lualib/lua-5.4.7/src/luaconf.h \
                 $(LIBRW)/skeleton/skeleton.h

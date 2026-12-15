@@ -1,0 +1,97 @@
+// P80 Freilichtbuehne: Integrations-Snippets fuer main_ps2.cpp
+// (kein Komplett-Ersatz). Diese Datei wird NICHT gebaut;
+// ihre drei Abschnitte gehoeren an die folgenden Anker in
+// main_ps2.cpp (Stand mit integriertem P76):
+//   Include direkt nach der Zeile mit
+//   #include "gta_ps2_gfx_toepferei_p76.h" ...,
+//   Adapter direkt vor der Zeile
+//   // ---- GTA-PS2-GFX-P67-WINDMUEHLE HOOK: Windmuehle (Adapter) ----,
+//   Boot-Aufruf direkt nach der Zeile mit
+//     p76BootHook(); // GTA-PS2-GFX-P76-TOEPFEREI HOOK: ...
+// Abschnittsgrenzen sind die Marken-Zeilen (nur fuer
+// extract/apply); jeder Abschnitt endet mit einer END-Marke.
+//[[P80-INCLUDE]]
+#include "gta_ps2_gfx_freilichtbuehne_p80.h" // GTA-PS2-GFX-P80-FREILICHTBUEHNE HOOK: Buehne/Vorhang/Kulisse/Sitzreihen/Scheinwerfer/Kassenhaus/Zaun/Leuchten Pfeiler 80 (Adapter unten)
+//[[P80-END]]
+//[[P80-ADAPTER]]
+// ---- GTA-PS2-GFX-P80-FREILICHTBUEHNE HOOK: Freilichtbuehne (Adapter) ----
+// 42 statische Boxen aus gta_ps2_gfx_freilichtbuehne_p80.h
+// (Buehne mit Plinthe, Vortritt, Stufen, Portalpfosten
+// und Oberbalken bis 4,95 m, roter Vorhang aus 2 Bahnen
+// plus Behang vor bemalter Kulisse mit Himmel bis
+// 4,90 m, Huegelband und Seitenkulissen, 4 offene
+// Sitzreihen bis 1,80 m, 2 Scheinwerfermasten mit
+// Leuchtkopf bis 4,60 m plus 2 Portal-Scheinwerfer,
+// Kassenhaeuschen mit Leuchtfenster/-schild und blauer
+// Tuer am offenen Tor, Zaun an Sued-/West-/Ostgrenze
+// und 2 Hofleuchten): je Eintrag genau eine
+// appendCpuBox (kein librw-Atomic), Textur und
+// Leuchtflag wie im Header, 0 Wandkollisionen, kein
+// Tick und keine Updates (0 Laufzeit-CPU-Kosten). Nur
+// emissives Licht (8 glow-Flaechen), keine neuen
+// PointLights.
+// Boot-Reihenfolge: p80BootHook laeuft in
+// portBuildDressing beim Weltbau, also VOR dem
+// Spieler-Block (playerCpuStart/playerCpuCount stehen
+// noch nicht) und vor dem Raumgitter
+// (boxSpatialBootHook). Alle 42 Boxen liegen damit im
+// statischen Bereich (Index < playerCpuStart) und
+// werden vom gta_far_render-Grid gedistanziert und
+// gecullt.
+// Pool-Wache: ohne 42+2 freie Plaetze in
+// cpuBoxes[MAX_CPU_BOXES] bleibt die Anlage aus (kein
+// Ueberlauf; appendCpuBox waecht mit). Statik-Wache:
+// steht der Spieler-Block schon, bricht der Hook ab,
+// statt doch dynamisch zu landen.
+static int p80HostAddBox(void *ctx, float cx, float cy, float cz,
+                         float hx, float hy, float hz,
+                         int texId, int r, int g, int b, int glow) {
+    float cen[3];
+    float ax0[3] = {1.0f, 0.0f, 0.0f};
+    float ax1[3] = {0.0f, 1.0f, 0.0f};
+    float ax2[3] = {0.0f, 0.0f, 1.0f};
+    int ci;
+    (void)ctx;
+    cen[0] = cx; cen[1] = cy; cen[2] = cz;
+    ci = appendCpuBox(cen, ax0, ax1, ax2, hx, hy, hz, 0.0f,
+                      makeColor(r, g, b));
+    if (ci < 0) return -1;
+    cpuBoxes[ci].texTop = texId;
+    cpuBoxes[ci].texSide = texId;
+    cpuBoxes[ci].glow = glow ? 1 : 0;
+    return ci;
+}
+static P80State g_p80State;
+static P80Host g_p80Host;
+static int g_p80Enabled = 0;
+static void p80BootHook() {
+    int before = numCpuBoxes;
+    if (playerCpuStart >= 0) {
+        printf("freilichtbuehne AUS: spieler-block steht schon (start=%d)\n",
+               playerCpuStart);
+        fflush(stdout);
+        return;
+    }
+    if (numCpuBoxes + P80_BOX_COUNT + 2 > MAX_CPU_BOXES) {
+        printf("freilichtbuehne AUS: cpuBoxes=%d + %d + 2 > %d\n",
+               numCpuBoxes, P80_BOX_COUNT, MAX_CPU_BOXES);
+        fflush(stdout);
+        return;
+    }
+    g_p80Host.addBox = p80HostAddBox;
+    g_p80Host.ctx = 0;
+    if (p80Build(&g_p80State, &g_p80Host) != P80_BOX_COUNT) {
+        printf("freilichtbuehne AUS: nur %d boxen gebaut\n",
+               g_p80State.builtBoxes);
+        fflush(stdout);
+        return;
+    }
+    g_p80Enabled = 1;
+    printf("ps2 gfx freilichtbuehne ready boxen=%d cpu_boxes=%d first=%d statisch_vor_spieler=1\n",
+           g_p80State.builtBoxes, numCpuBoxes, before);
+    fflush(stdout);
+}
+//[[P80-END]]
+//[[P80-CALL]]
+    p80BootHook(); // GTA-PS2-GFX-P80-FREILICHTBUEHNE HOOK: 42 Boxen statisch vor Spieler-Block -> far_render-Grid
+//[[P80-END]]

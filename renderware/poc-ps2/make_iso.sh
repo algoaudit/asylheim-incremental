@@ -10,12 +10,29 @@
 # Ergebnis: poc_ps2.iso (ISO 9660, genisoimage/mkisofs, Ebene 1 = 8.3-Namen).
 # CHD wird hier bewusst nicht erzeugt; sie wird getrennt aus der ISO
 # gebaut (chdman unter /tmp/asylheim-chd, siehe AUFTRAGSSTAND).
+#
+# Speichersparender Lauf (Patch 323-disc):
+# - Pro Lauf ein privater mktemp-Ordner unter build/ statt des festen
+#   build/disc. Parallel-Laufe stoeren sich nicht gegenseitig.
+# - Unveraenderliche Eingaben (ELF, scripts.lua, HESEPE.PAK, audsrv.irx)
+#   werden hart verlinkt statt kopiert. Schlaegt der Link fehl (z. B.
+#   fremdes Dateisystem), faellt der Lauf auf eine Kopie zurueck.
+#   Staging-Dateien werden danach nie beschrieben; die Originale
+#   bleiben unveraendert, die Disc-Reihenfolge (Sortierung) ebenso.
+# - Die ISO wird unter eigenem Temp-Namen gebaut, geprueft und erst
+#   dann atomar an ihre Stelle bewegt. Ein Fehlschlag laesst die
+#   vorhandene poc_ps2.iso unveraendert.
+# - Der private Ordner wird per Trap immer entfernt (nur nach
+#   Eigentumsnachweis ueber die Markerdatei). Es bleibt nichts liegen.
+# - Ein alter Ordner build/disc wird bewusst nicht angefasst. Er ist
+#   ein reines Duplikat der alten Fassung und kann von Hand entfernt
+#   werden; dieses Skript loescht keine fremden oder festen Pfade.
 set -euo pipefail
 
 HERE="$(cd "$(dirname "$0")" && pwd)"
 ELF="$HERE/poc_ps2.elf"
 ISO="$HERE/poc_ps2.iso"
-STAGE="$HERE/build/disc"
+BUILD="$HERE/build"
 BOOTNAME="SLES_999.99"
 
 if [ ! -s "$ELF" ]; then
@@ -27,14 +44,70 @@ for tool in genisoimage isoinfo file sha256sum; do
     command -v "$tool" >/dev/null 2>&1 || { echo "[make_iso] FAIL: $tool fehlt"; exit 1; }
 done
 
-rm -rf "$STAGE"
+# --- Privater Staging-Ordner fuer genau diesen Lauf ---
+mkdir -p "$BUILD"
+TMPROOT="$(mktemp -d "$BUILD/.make-iso.XXXXXXXX")"
+STAGE="$TMPROOT/disc"
 mkdir -p "$STAGE"
-cp "$ELF" "$STAGE/$BOOTNAME"
+printf '%s\n' "$$" > "$TMPROOT/.make-iso-owner"
+# Temp-ISO im Zielverzeichnis: das spaetere mv ist dann ein atomares
+# Rename auf demselben Dateisystem.
+ISO_TMP="$(mktemp "$HERE/.poc_ps2.iso.tmp.XXXXXX")"
+
+cleanup() {
+    # Nur den eigenen, per Marker nachgewiesenen Ordner entfernen.
+    case "${TMPROOT:-}" in
+        "$BUILD"/.make-iso.*) ;;
+        *) TMPROOT="" ;;
+    esac
+    if [ -n "${TMPROOT:-}" ] && [ -d "$TMPROOT" ] \
+        && [ -f "$TMPROOT/.make-iso-owner" ] \
+        && [ "$(cat "$TMPROOT/.make-iso-owner" 2>/dev/null)" = "$$" ]; then
+        rm -rf -- "$TMPROOT"
+    fi
+    if [ -n "${ISO_TMP:-}" ] && [ -f "$ISO_TMP" ]; then
+        rm -f -- "$ISO_TMP"
+    fi
+}
+trap cleanup EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
+
+if [ -e "$BUILD/disc" ]; then
+    echo "[make_iso] HINWEIS: $BUILD/disc gehoert zur alten Fassung, wird nicht benutzt und nicht geloescht"
+fi
+
+# Eingabe ins Staging legen: erst Hardlink (0 Bytes Zusatz), dann Kopie
+# als Fallback fuer getrennte Dateisysteme. Die verlinkten Dateien
+# werden hier und im Folgenden niemals beschrieben.
+link_or_copy() {
+    local src="$1" dst="$2"
+    if ln -- "$src" "$dst" 2>/dev/null; then
+        return 0
+    fi
+    echo "[make_iso] Hardlink nicht moeglich, kopiere: $src"
+    rm -f -- "$dst"
+    cp -- "$src" "$dst"
+}
+
+check_size() {
+    local src="$1" dst="$2" s_size d_size
+    s_size="$(stat -c %s -- "$src")"
+    d_size="$(stat -c %s -- "$dst")"
+    if [ "$s_size" != "$d_size" ]; then
+        echo "[make_iso] FAIL: Staging-Groesse abweichend: $src ($s_size) != $dst ($d_size)" >&2
+        exit 1
+    fi
+}
+
+link_or_copy "$ELF" "$STAGE/$BOOTNAME"
+check_size "$ELF" "$STAGE/$BOOTNAME"
 # Lua-Skriptschicht: SCRIPTS.LUA (8.3) liegt neben der Boot-ELF auf
 # der Disc und wird zur Laufzeit ueber cdrom0: geladen (Fallback in
 # der ELF: eingebaute Standardwerte).
 if [ -f "$HERE/scripts.lua" ]; then
-    cp "$HERE/scripts.lua" "$STAGE/SCRIPTS.LUA"
+    link_or_copy "$HERE/scripts.lua" "$STAGE/SCRIPTS.LUA"
+    check_size "$HERE/scripts.lua" "$STAGE/SCRIPTS.LUA"
     echo "[make_iso] SCRIPTS.LUA auf die Disc gelegt"
 else
     echo "[make_iso] scripts.lua fehlt - Spiel nutzt eingebaute Werte"
@@ -46,7 +119,8 @@ if [ ! -f "$HERE/HESEPE.PAK" ]; then
     python3 "$HERE/tools/gen_hesepe_pak.py"
 fi
 if [ -f "$HERE/HESEPE.PAK" ]; then
-    cp "$HERE/HESEPE.PAK" "$STAGE/HESEPE.PAK"
+    link_or_copy "$HERE/HESEPE.PAK" "$STAGE/HESEPE.PAK"
+    check_size "$HERE/HESEPE.PAK" "$STAGE/HESEPE.PAK"
     echo "[make_iso] HESEPE.PAK auf die Disc gelegt"
 else
     echo "[make_iso] WARNUNG: HESEPE.PAK fehlt - Spiel laeuft ohne Disc-Chunks"
@@ -56,7 +130,8 @@ fi
 # Speicher nicht, Disc-Ladungen dagegen schon (belegt).
 AUDSRV_SRC="$HERE/../ps2dev-v120/ps2sdk/iop/irx/audsrv.irx"
 if [ -f "$AUDSRV_SRC" ]; then
-    cp "$AUDSRV_SRC" "$STAGE/AUDSRV.IRX"
+    link_or_copy "$AUDSRV_SRC" "$STAGE/AUDSRV.IRX"
+    check_size "$AUDSRV_SRC" "$STAGE/AUDSRV.IRX"
     echo "[make_iso] AUDSRV.IRX auf die Disc gelegt"
 else
     echo "[make_iso] HINWEIS: audsrv.irx fehlt unter $AUDSRV_SRC - Audio nutzt eingebettete Kopie"
@@ -68,11 +143,10 @@ ls -lh "$STAGE"
 cat "$STAGE/SYSTEM.CNF"
 
 # R17: Boot-ELF zuerst auf die Disc legen. Liegt SLES_999.99 hinter dem
-# 969-MB-Pack (Sektor ~473000), schlägt der BIOS-loadelf mit "open fail"
+# 969-MB-Pack (Sektor ~473000), schlaegt der BIOS-loadelf mit "open fail"
 # fehl und die Disc startet in PCSX2 nicht (direkter ELF-Start geht).
 # genisoimage -sort: hoeheres Gewicht = weiter vorn auf dem Medium.
-SORTFILE="$HERE/build/disc-sort.txt"
-mkdir -p "$HERE/build"
+SORTFILE="$TMPROOT/disc-sort.txt"
 {
     echo "./SLES_999.99 100000"
     echo "./SYSTEM.CNF 90000"
@@ -80,23 +154,28 @@ mkdir -p "$HERE/build"
     echo "./AUDSRV.IRX 70000"
     echo "./HESEPE.PAK 1"
 } > "$SORTFILE"
-(cd "$STAGE" && genisoimage -o "$ISO" -V "EXKREMENTE_IM_ASYLHEIM" -iso-level 1 -sort "$SORTFILE" .)
+(cd "$STAGE" && genisoimage -o "$ISO_TMP" -V "EXKREMENTE_IM_ASYLHEIM" -iso-level 1 -sort "$SORTFILE" .)
 
 echo "[make_iso] ISO-Inhalt:"
-isoinfo -i "$ISO" -l
+isoinfo -i "$ISO_TMP" -l
 echo "[make_iso] SYSTEM.CNF auf der Disc:"
-isoinfo -i "$ISO" -x "/SYSTEM.CNF;1" | tr -d '\r'
+isoinfo -i "$ISO_TMP" -x "/SYSTEM.CNF;1" | tr -d '\r'
 echo "[make_iso] Boot-ELF auf der Disc identisch zur ELF:"
-isoinfo -i "$ISO" -x "/$BOOTNAME;1" | sha256sum
+isoinfo -i "$ISO_TMP" -x "/$BOOTNAME;1" | sha256sum
 sha256sum "$ELF"
-if isoinfo -i "$ISO" -l 2>/dev/null | grep -q "SCRIPTS.LUA"; then
+isoinfo -i "$ISO_TMP" -x "/$BOOTNAME;1" | cmp - "$ELF"
+if isoinfo -i "$ISO_TMP" -l 2>/dev/null | grep -q "SCRIPTS.LUA"; then
     echo "[make_iso] SCRIPTS.LUA auf der Disc vorhanden:"
-    isoinfo -i "$ISO" -x "/SCRIPTS.LUA;1" | head -3
+    isoinfo -i "$ISO_TMP" -x "/SCRIPTS.LUA;1" | sed -n '1,3p'
 else
     echo "[make_iso] HINWEIS: keine SCRIPTS.LUA auf der Disc"
 fi
 
+ISO_SHA="$(sha256sum "$ISO_TMP" | awk '{print $1}')"
+mv -- "$ISO_TMP" "$ISO"
+echo "[make_iso] ISO atomar ersetzt: $ISO"
+
 ls -lh "$ISO"
 file "$ISO"
-sha256sum "$ISO"
+echo "$ISO_SHA  $ISO"
 echo "MAKE_ISO_OK $ISO"

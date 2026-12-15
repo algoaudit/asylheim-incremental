@@ -1,0 +1,87 @@
+// P79 Wetterstation: Integrations-Snippets fuer main_ps2.cpp
+// (kein Komplett-Ersatz). Diese Datei wird NICHT gebaut;
+// ihre drei Abschnitte gehoeren an die in INTEGRATION.md
+// genannten Anker in main_ps2.cpp. Abschnittsgrenzen sind
+// die //[[P79-...]]-Zeilen (nur fuer extract/apply).
+//[[P79-INCLUDE]]
+#include "gta_ps2_gfx_wetterstation_p79.h" // GTA-PS2-GFX-P79-WETTERSTATION HOOK: Wetterstation/Messmast/Windmesser/Regenmesser/Messhuette/Solar/Zaun/Leuchten Pfeiler 79 (Adapter unten)
+//[[P79-ADAPTER]]
+// ---- GTA-PS2-GFX-P79-WETTERSTATION HOOK: Wetterstation (Adapter) ----
+// 44 statische Boxen aus gta_ps2_gfx_wetterstation_p79.h
+// (schlanker Messmast mit Stufen bis 9,55 m, seitlichen
+// Querauslegern und roter Signalleuchte, Windmesser-
+// Drehkopf mit Windarm, 2 Schalen, Windfahne und
+// Sensorbox, Regenmesser mit Trichter, weisse
+// Messhuette auf Beinen mit Lamellenkoerper und
+// 2-stufigem Dach, Solarfeld mit 2 Modulen,
+// Wechselrichter und Batteriespeicher, Technik-
+// schrank mit Kontrollleuchte, Zaun mit Tor und
+// 2 Hofleuchten): je Eintrag genau eine appendCpuBox
+// (kein librw-Atomic), Textur und Leuchtflag wie im
+// Header, 0 Wandkollisionen, kein Tick und keine
+// Updates (0 Laufzeit-CPU-Kosten). Nur emissives
+// Licht (4 glow-Flaechen), keine neuen PointLights.
+// Boot-Reihenfolge: p79BootHook laeuft in
+// portBuildDressing beim Weltbau, also VOR dem
+// Spieler-Block (playerCpuStart/playerCpuCount stehen
+// noch nicht) und vor dem Raumgitter
+// (boxSpatialBootHook). Alle 44 Boxen liegen damit im
+// statischen Bereich (Index < playerCpuStart) und
+// werden vom gta_far_render-Grid gedistanziert und
+// gecullt.
+// Pool-Wache: ohne 44+2 freie Plaetze in
+// cpuBoxes[MAX_CPU_BOXES] bleibt die Anlage aus (kein
+// Ueberlauf; appendCpuBox waecht mit). Statik-Wache:
+// steht der Spieler-Block schon, bricht der Hook ab,
+// statt doch dynamisch zu landen.
+static int p79HostAddBox(void *ctx, float cx, float cy, float cz,
+                         float hx, float hy, float hz,
+                         int texId, int r, int g, int b, int glow) {
+    float cen[3];
+    float ax0[3] = {1.0f, 0.0f, 0.0f};
+    float ax1[3] = {0.0f, 1.0f, 0.0f};
+    float ax2[3] = {0.0f, 0.0f, 1.0f};
+    int ci;
+    (void)ctx;
+    cen[0] = cx; cen[1] = cy; cen[2] = cz;
+    ci = appendCpuBox(cen, ax0, ax1, ax2, hx, hy, hz, 0.0f,
+                      makeColor(r, g, b));
+    if (ci < 0) return -1;
+    cpuBoxes[ci].texTop = texId;
+    cpuBoxes[ci].texSide = texId;
+    cpuBoxes[ci].glow = glow ? 1 : 0;
+    return ci;
+}
+static P79State g_p79State;
+static P79Host g_p79Host;
+static int g_p79Enabled = 0;
+static void p79BootHook() {
+    int before = numCpuBoxes;
+    if (playerCpuStart >= 0) {
+        printf("wetterstation AUS: spieler-block steht schon (start=%d)\n",
+               playerCpuStart);
+        fflush(stdout);
+        return;
+    }
+    if (numCpuBoxes + P79_BOX_COUNT + 2 > MAX_CPU_BOXES) {
+        printf("wetterstation AUS: cpuBoxes=%d + %d + 2 > %d\n",
+               numCpuBoxes, P79_BOX_COUNT, MAX_CPU_BOXES);
+        fflush(stdout);
+        return;
+    }
+    g_p79Host.addBox = p79HostAddBox;
+    g_p79Host.ctx = 0;
+    if (p79Build(&g_p79State, &g_p79Host) != P79_BOX_COUNT) {
+        printf("wetterstation AUS: nur %d boxen gebaut\n",
+               g_p79State.builtBoxes);
+        fflush(stdout);
+        return;
+    }
+    g_p79Enabled = 1;
+    printf("ps2 gfx wetterstation ready boxen=%d cpu_boxes=%d first=%d statisch_vor_spieler=1\n",
+           g_p79State.builtBoxes, numCpuBoxes, before);
+    fflush(stdout);
+}
+//[[P79-CALL]]
+    p79BootHook(); // GTA-PS2-GFX-P79-WETTERSTATION HOOK: 44 Boxen statisch vor Spieler-Block -> far_render-Grid
+//[[P79-END]]

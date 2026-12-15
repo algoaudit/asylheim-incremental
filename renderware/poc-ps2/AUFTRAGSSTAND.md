@@ -929,3 +929,10 @@ Der erste Kamerawechsel lässt die Uhrzeit und das Wetter unverändert. Nach der
 Das Makefile berücksichtigt die verwendeten lokalen Header. Die Tests P69 bis P72 kommen ohne Git-Historie aus. Ein gemeinsamer Test prüft Geometrie, Farben und Abstände der 366 Bauteile aus P69 bis P76.
 
 Der Auslieferungsbau meldet VERIFY_PASS mit 15,79 ms in Frame 1560 und ohne Paketverluste. Die Sichtprüfungen liegen mit 33,83 und 33,86 ms über der Zeitgrenze. Das Menü hat 49,46 Prozent nicht schwarze Pixel. Die zwei getesteten Renderer-Varianten brachten keinen messbaren Vorteil und sind nicht enthalten.
+
+## Version 14 vom 15.12.2026
+
+Fahrradwerkstatt, Dorfbackhaus, Wetterstation und Freilichtbühne auf PS2 und im Web. 176 neue Bauteile, insgesamt 542 im Abgleich der zwölf letzten Orte. 322 Prüfungen bestanden. Bildtests verwenden die tatsächliche Fenstergeometrie. Der Disc-Bau hinterlässt keine Kopie des Datenpakets. Alle fünf Disc-Dateien wurden bytegenau verglichen.
+
+Emulator bei Bild 1560 mit 11.126 Boxen, 15,79 ms, dropped=0, pkdrop=0. Außenansicht weiterhin über Ziel bei 33,84 ms am Tag und 33,89 ms in der Nacht. Der Menüausschnitt ist vollständig, die Flächenprüfung liegt mit 35,46 Prozent unter 60 Prozent.
+

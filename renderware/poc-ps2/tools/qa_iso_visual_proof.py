@@ -7,7 +7,9 @@ und gepatchter INI, misst die Boot-Zeit primaer von
 die volle Strecke ELF Loading -> frame 0 wird als
 elf_load_to_frame0_s informativ mitgeloggt), nimmt 4 Screenshots
 (menu / ingame / outdoor / worldmap), schneidet auf die 640x448-
-Spielflaeche zu, baut ein 2x2-Uebersichtsblatt mit Metriken und
+Spielflaeche zu (306-menu: per echter Spielfenster-Geometrie aus
+dem Root-Bild, nicht blind zentriert; s. extract_game_area), baut
+ein 2x2-Uebersichtsblatt mit Metriken und
 prueft programmatisch:
 
   * Boot-Zeit executing->frame 0 <= 4,0 s (FAIL sonst:
@@ -87,6 +89,10 @@ except ImportError:  # pragma: no cover - VPS braucht Pillow
     Image = ImageDraw = ImageStat = None
 
 GAME_W, GAME_H = 640, 448
+# PCSX2-Qt-Standardfenster: 640x480. Der 640x448-GS-Frame wird darin
+# vertikal auf 480 gestreckt (Beleg final12-menu_full.png, s. u. bei
+# extract_game_area). Kein Spielfenster im Root-Screenshot -> Fallback.
+WINDOW_W, WINDOW_H = 640, 480
 SHOT_NAMES = ("menu", "ingame", "outdoor", "worldmap")
 BOOT_LIMIT_S = 4.0
 NONBLACK_MIN = 60.0
@@ -545,7 +551,15 @@ def popup_detected(img, gray_min=0.60, std_max=12.0):
 
 
 def crop_game_area(img):
-    """Auf 640x448 zentrieren: zuschneiden oder schwarz aufpolstern."""
+    """Auf 640x448 zentrieren: zuschneiden oder schwarz aufpolstern.
+
+    Nur Fallback (306-menu): LiveRun.shot schneidet Root-Screenshots
+    primaer per extract_game_area auf das echte Spielfenster zu.
+    Diese Zentrierung gilt nur noch fuer Bilder ohne Fenster-
+    geometrie (z. B. Self-Test-Synthetik); sie setzt ein mittiges
+    Spielfenster voraus und trifft das (0,0)-Fenster im 800x600-
+    Root-Bild nicht.
+    """
     _require_pil()
     w, h = img.size
     if (w, h) == (GAME_W, GAME_H):
@@ -557,6 +571,83 @@ def crop_game_area(img):
     canvas = Image.new(img.mode, (GAME_W, GAME_H), (0, 0, 0))
     canvas.paste(img, ((GAME_W - w) // 2, (GAME_H - h) // 2))
     return canvas
+
+
+def parse_window_geometry(text):
+    """xdotool-getwindowgeometry--shell-Text -> (x, y, w, h) oder None.
+
+    Erwartet Zeilen wie "X=0", "Y=0", "WIDTH=640", "HEIGHT=480"
+    (WINDOW= wird ignoriert). Fehlende/unparsbare Werte -> None.
+    """
+    vals = {}
+    for line in str(text).splitlines():
+        key, sep, val = line.strip().partition("=")
+        if sep and key in ("X", "Y", "WIDTH", "HEIGHT"):
+            try:
+                vals[key] = int(val.strip())
+            except ValueError:
+                return None
+    if len(vals) != 4:
+        return None
+    return (vals["X"], vals["Y"], vals["WIDTH"], vals["HEIGHT"])
+
+
+def pick_window_rect(rects):
+    """Aus Fenster-Rechtecken das Spielfenster waehlen oder None.
+
+    Kandidaten muessen mindestens 640x448 gross sein. Bevorzugt wird
+    exakt das PCSX2-Standardfenster 640x480 (der Qt-Hauptfenster-
+    Kandidat ist groesser und liegt dahinter), sonst das kleinste
+    Kandidaten-Rechteck. Leere/ungueltige Liste -> None.
+    """
+    cands = [r for r in rects if r and r[2] >= GAME_W and r[3] >= GAME_H]
+    if not cands:
+        return None
+    for r in cands:
+        if r[2] == WINDOW_W and r[3] == WINDOW_H:
+            return r
+    return min(cands, key=lambda r: (r[2] * r[3], r[0], r[1]))
+
+
+def extract_game_area(img, rect):
+    """Root-Screenshot auf das echte Spielfenster zuschneiden.
+
+    rect = (x, y, w, h) des Spielfensters im Root-Bild (aus
+    xdotool-getwindowgeometry). Das Rechteck wird auf das Bild
+    begrenzt, zugeschnitten und auf 640x448 gebracht (das
+    640x480-Fenster zeigt den 640x448-Frame vertikal gestreckt).
+    Zu kleines/fehlerhaftes Rechteck -> None; der Aufrufer faellt
+    dann auf crop_game_area (Zentrierung) zurueck.
+
+    Warum (306-menu): Der Root-Screenshot (800x600) wurde bisher
+    blind zentriert beschnitten (crop_game_area, links=80, oben=76).
+    Das spielfuehrende Fenster liegt ohne Window-Manager aber bei
+    (0,0) mit 640x480 im Bild (final12-menu_full.png: Menuekante
+    Spiel x=80/y=44 bei Bild x=81/y=49, Seitenfluegel Spiel
+    x=0/626 bei Bild x=0/626). Der Zentrumsschnitt schnitt daher
+    oben 76 px und links 80 px Spielflaeche ab (Titel im Menue
+    angeschnitten) und zaehlte Desktop-/Qt-Pixel rechts/unten als
+    "nicht schwarz". Das Spiel selbst zeichnet das Menue vollstaen-
+    dig innerhalb von 640x448 (main_ps2.cpp: Panel 80,44 480x344,
+    Titel bei y=62) - der Fehler lag im Zuschnitt, nicht im Spiel.
+    """
+    _require_pil()
+    if not rect:
+        return None
+    w, h = img.size
+    x, y, rw, rh = (int(v) for v in rect)
+    left, top = max(0, x), max(0, y)
+    right, bottom = min(w, x + rw), min(h, y + rh)
+    if right - left < 64 or bottom - top < 64:
+        return None
+    crop = img.convert("RGB").crop((left, top, right, bottom))
+    if crop.size != (GAME_W, GAME_H):
+        resample = getattr(getattr(Image, "Resampling", Image),
+                           "LANCZOS", None)
+        if resample is None:
+            resample = Image.BILINEAR
+        crop = crop.resize((GAME_W, GAME_H), resample)
+    return crop
 
 
 def parse_outdoor_macro(text):
@@ -987,16 +1078,36 @@ class LiveRun:
         except Exception:
             return ""
 
-    def focus_game(self):
+    @staticmethod
+    def _is_game_window_name(nm):
+        nm = nm.strip().lower()
+        return ("pcsx2" in nm or "sles" in nm or "poc_ps2" in nm
+                or "[" in nm)
+
+    def _game_window_ids(self):
         out = self.xd("search", "--onlyvisible", ".")
+        ids = []
         for w in out.split():
             if not w.isdigit():
                 continue
-            nm = self.xd("getwindowname", w).strip().lower()
-            if ("pcsx2" in nm or "sles" in nm or "poc_ps2" in nm
-                    or "[" in nm):
-                self.xd("windowfocus", "--sync", w)
-                self.xd("windowactivate", "--sync", w)
+            if self._is_game_window_name(self.xd("getwindowname", w)):
+                ids.append(w)
+        return ids
+
+    def game_window_rect(self):
+        """Echtes Spielfenster-Rechteck (x,y,w,h) im Root-Bild oder None."""
+        rects = []
+        for w in self._game_window_ids():
+            rect = parse_window_geometry(
+                self.xd("getwindowgeometry", "--shell", w))
+            if rect is not None:
+                rects.append(rect)
+        return pick_window_rect(rects)
+
+    def focus_game(self):
+        for w in self._game_window_ids():
+            self.xd("windowfocus", "--sync", w)
+            self.xd("windowactivate", "--sync", w)
         time.sleep(0.25)
 
     def key_down(self, xdotool_key):
@@ -1039,7 +1150,33 @@ class LiveRun:
         except Exception as exc:
             self.say("SHOT %s failed %r" % (name, exc))
             ok = False
-        self.say("SHOT %s.png ok=%s" % (name, ok))
+        if ok:
+            # 306-menu: Root-Bild auf das echte Spielfenster
+            # zuschneiden statt blind zu zentrieren (s. o. bei
+            # extract_game_area). Das unbeschnittene Root-Bild
+            # bleibt als <name>_full.png erhalten; ohne Fenster-
+            # geometrie/Pillow bleibt der alte Zentrumszuschnitt
+            # in analyze_images als Fallback bestehen.
+            rect = self.game_window_rect()
+            extracted = None
+            if rect is not None:
+                try:
+                    with Image.open(path) as img:
+                        img.load()
+                        extracted = extract_game_area(img, rect)
+                        if extracted is not None:
+                            img.save(os.path.join(
+                                self.args.out_dir, name + "_full.png"))
+                    if extracted is not None:
+                        extracted.save(path)
+                except Exception as exc:
+                    self.say("SHOT %s window-extract failed %r"
+                             % (name, exc))
+                    extracted = None
+            self.say("SHOT %s.png ok=%s window_rect=%s extracted=%s"
+                     % (name, ok, rect, extracted is not None))
+        else:
+            self.say("SHOT %s.png ok=%s" % (name, ok))
         return ok
 
     # ---------------- Ablauf ----------------
