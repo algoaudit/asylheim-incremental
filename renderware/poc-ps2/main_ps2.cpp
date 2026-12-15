@@ -55,6 +55,7 @@ static GtaPhotoCheats g_gpc;
 static bool g_gpcReady = false;
 static void gpcEnsureInit() { if (!g_gpcReady) { gpcInit(&g_gpc); g_gpcReady = true; } }
 #include "gta_memcard_save.h" // GTA-MEMCARD-SAVE HOOK: MC0-Spielstand (ASYL v2) + RAM-Rueckfall
+#include "gta_far_render.h" // GTA-FAR-RENDER HOOK: Spatial-Grid 36x36, 3-Stufen-LOD, 450m Sicht + Budget-Waechter
 
 // Engine-Schicht (diese Runde): direkter PS2SDK-Pad-Weg, Audio ueber
 // audsrv und Lua-Skripte von der Disc. harte Spiellogik bleibt C++.
@@ -11596,14 +11597,12 @@ static int numCpuTris = 0;
 static int droppedCpuTris = 0; // Dreiecke, die der Puffer je Bild fallen liess
 static float viewEye[3], viewFwd[3], viewRight[3], viewUp[3];
 static const float kNearZ = 0.12f;
-static const float kFarZ = 84.0f;
+static const float kFarZ = 450.0f; // GTA-FAR-RENDER HOOK: Fernsicht 450 m statt 84 m
 static const float kFocal = 415.0f;
-// Atmosphaerischer Nebel: Start 28 m, Horizontfarbe bei 115 m,
-// hoechstens 78 % Blend; je Ecke gerechnet, damit grosse
-// Flaechen einen weichen Verlauf bekommen (GS interpoliert).
-static const float kFogStart = 28.0f;
-static const float kFogSpan = 56.0f; // 28 m -> 84 m
-static const float kFogMax = 0.78f;
+// Atmosphaerischer Nebel: Start bei ~55 % (247 m), Horizontfarbe bei 450 m (95 % Blend).
+static const float kFogStart = 247.0f;
+static const float kFogSpan = 203.0f; // 247 m -> 450 m
+static const float kFogMax = 0.95f;
 // Horizontfarbe: horR/horG/horB oben (Tag-/Nacht-Zyklus je Bild).
 // GS-Z (XYZ2, 32 Bit): PSMZ16 liest die untersten 16 Bit Z[15:0]
 // des Z-Felds (GIF_SET_XYZ legt Z in Bits 32..47 des Paketworts).
@@ -11945,6 +11944,7 @@ static bool portalCulled(float ox, float oy, float oz, float halfMax) {
 // gezeichnet. Die Faktoren sind die Laengen der (unnormierten)
 // Ebenennormalen aus planeDist, damit kein sichtbares Teil fehlt.
 static bool s_boxBudgetTight = false;
+static float s_frTierScale = 1.0f; // GTA-FAR-RENDER HOOK: Budget-Faktor je Bild
 
 static bool cpuBoxVisible(const CpuBox *b) {
     if (b->hidden) return false;
@@ -11956,10 +11956,11 @@ static bool cpuBoxVisible(const CpuBox *b) {
     float vz = dx * viewFwd[0] + dy * viewFwd[1] + dz * viewFwd[2];
     if (vz + r < kNearZ) return false;
     float maxD;
-    if (r < 0.75f)      maxD = s_boxBudgetTight ? 14.0f : 20.0f;
-    else if (r < 1.65f) maxD = s_boxBudgetTight ? 24.0f : 34.0f;
-    else if (r < 3.40f) maxD = s_boxBudgetTight ? 42.0f : 54.0f;
+    if (r < 0.75f)      maxD = s_boxBudgetTight ? 24.0f : 60.0f;
+    else if (r < 1.65f) maxD = s_boxBudgetTight ? 44.0f : 110.0f;
+    else if (r < 3.40f) maxD = s_boxBudgetTight ? 110.0f : 220.0f;
     else                maxD = kFarZ;
+    maxD *= s_frTierScale;
     if (vz - r > maxD) return false;
     // Einzelner fabsf-Test je Achse statt 4x planeDist()-Switch
     float vx = dx * viewRight[0] + dy * viewRight[1] + dz * viewRight[2];
@@ -12221,19 +12222,19 @@ static float meshEffMaxDist(const CpuMeshInst *m, float r) {
         return cap;
     }
     if (id == MESH_TREE_OAK || id == MESH_TREE_PINE) {
-        return cap < 80.0f ? cap : 80.0f;
+        return cap < 240.0f ? cap : 240.0f;
     }
     if (id == MESH_CAR_SEDAN || id == MESH_CAR_VAN || id == MESH_CAR_POLICE || id == MESH_CAR_HATCH) {
-        return cap < 76.0f ? cap : 76.0f;
+        return cap < 160.0f ? cap : 160.0f;
     }
     if (id == MESH_CHAR_FULL) {
-        return cap < 62.0f ? cap : 62.0f;
+        return cap < 130.0f ? cap : 130.0f;
     }
     if (id == MESH_STREET_LAMP || id == MESH_STREET_SIGN) {
-        return cap < 44.0f ? cap : 44.0f;
+        return cap < 120.0f ? cap : 120.0f;
     }
     (void)r;
-    return cap < 26.0f ? cap : 26.0f;
+    return cap < 70.0f ? cap : 70.0f;
 }
 
 static bool cpuMeshVisibleEx(const CpuMeshInst *m, float *outVz, float *outRad) {
@@ -14254,6 +14255,67 @@ static void emitSky(qword_t **pq) {
     }
 }
 
+
+// GTA-FAR-RENDER HOOK: statisches 36x36 Spatial-Grid einmalig beim Boot bauen.
+// Bewegliche Boxen (Quest-Marker, Roulette-Props, Bulli-Lichter/Kegel) und
+// Riesenboxen (>60 m Radius) bleiben direkt im schnellen Linear-Pfad.
+static int s_frGridBuilt = 0;
+static int s_frStaticBoxEnd = 0;
+static int s_frMeshBuiltCount = 0;
+static int s_frBigStatic[64];
+static int s_frBigCount = 0;
+
+static int frIsStaticMeshKind(int id) {
+    return id == MESH_HOUSE_A || id == MESH_HOUSE_B || id == MESH_TREE_OAK
+        || id == MESH_TREE_PINE || id == MESH_BUSH || id == MESH_ROCK
+        || id == MESH_STREET_LAMP || id == MESH_STREET_SIGN || id == MESH_CONE
+        || id == MESH_HYDRANT || id == MESH_BARRIER || id == MESH_UTILITY_BOX;
+}
+
+static int frBoxIsGridExcluded(int idx) {
+    int i;
+    if (idx == markerCpuIdx) return 1;
+    for (i = 0; i < 6; i++) if (roulettePropCpu[i] == idx) return 1;
+    for (i = 0; i < 4; i++) if (bulliLightCpu[i] == idx) return 1;
+    for (i = 0; i < 2; i++) if (bulliBeamCpu[i] == idx) return 1;
+    return 0;
+}
+
+static void frBuildStaticGrid(void) {
+    int i;
+    if (s_frGridBuilt) return;
+    if (playerCpuStart < 0) return;
+    frGridReset();
+    s_frStaticBoxEnd = playerCpuStart;
+    s_frBigCount = 0;
+    for (i = 0; i < s_frStaticBoxEnd; i++) {
+        const CpuBox *b = &cpuBoxes[i];
+        float r2 = sqrtf(b->hx * b->hx + b->hy * b->hy);
+        if (frBoxIsGridExcluded(i)) continue;
+        if (r2 > 60.0f) {
+            if (s_frBigCount < 64) s_frBigStatic[s_frBigCount++] = i;
+            continue;
+        }
+        if (r2 > 30.0f) r2 = 30.0f;
+        frInsertDefault(FR_KIND_BOX, i, b->cen[0], b->cen[1], r2);
+    }
+    for (i = 0; i < numCpuMeshes; i++) {
+        const CpuMeshInst *mi = &cpuMeshes[i];
+        const Ps2MeshDef *d;
+        float sc, r;
+        if (!frIsStaticMeshKind(mi->meshId) || mi->hidden) continue;
+        d = &g_ps2Meshes[mi->meshId];
+        sc = mi->sx > mi->sy ? mi->sx : mi->sy;
+        if (mi->sz > sc) sc = mi->sz;
+        r = d->radius * sc;
+        if (r < 1.0f) r = 1.0f;
+        if (r > 30.0f) r = 30.0f;
+        frInsertDefault(FR_KIND_MESH, i, mi->x, mi->y, r);
+    }
+    s_frMeshBuiltCount = numCpuMeshes;
+    s_frGridBuilt = 1;
+}
+
 static void renderFrame() {
     unsigned int profT0 = cpu_ticks();
     s_frameStartTicks = profT0;
@@ -14286,6 +14348,10 @@ static void renderFrame() {
     // Schulterkamera ist die eigene Figur samt Gliedern zu sehen.
     s_boxBudgetTight = false;
     s_heavyMeshesDrawn = 0;
+    frBuildStaticGrid();
+    frBudgetBeginFrame();
+    frQueryBegin(viewEye[0], viewEye[1], viewFwd[0], viewFwd[1],
+                 FR_COS_CONE, FR_DRAW_DEFAULT);
     if (playerCpuStart >= 0) {
         if (thirdPerson && !drivingBulli) {
             for (int i = playerCpuStart; i < playerCpuStart + playerCpuCount; i++)
@@ -14296,10 +14362,43 @@ static void renderFrame() {
                 s_boxBudgetTight = true;
             if (cpuBoxVisible(&cpuBoxes[i])) emitCpuBox(&cpuBoxes[i]);
         }
-        for (int i = 0; i < playerCpuStart; i++) {
-            if ((i & 31) == 0 && !s_boxBudgetTight && (cpu_ticks() - profT0) > 620000u)
-                s_boxBudgetTight = true;
-            if (cpuBoxVisible(&cpuBoxes[i])) emitCpuBox(&cpuBoxes[i]);
+        if (s_frGridBuilt) {
+            int gn = 0, gi, fi;
+            while ((fi = frQueryNextItem()) >= 0) {
+                const FrItem *fit = frGetItem(fi);
+                int bi;
+                if ((gn++ & 31) == 0 && !s_boxBudgetTight && (cpu_ticks() - profT0) > 620000u)
+                    s_boxBudgetTight = true;
+                if (fit == NULL || fit->kind != FR_KIND_BOX) continue;
+                bi = fit->refIdx;
+                if (bi < 0 || bi >= s_frStaticBoxEnd) continue;
+                if (frBoxIsGridExcluded(bi)) continue;
+                if (cpuBoxVisible(&cpuBoxes[bi])) emitCpuBox(&cpuBoxes[bi]);
+            }
+            if (markerCpuIdx >= 0 && markerCpuIdx < playerCpuStart && cpuBoxVisible(&cpuBoxes[markerCpuIdx]))
+                emitCpuBox(&cpuBoxes[markerCpuIdx]);
+            for (int ri = 0; ri < 6; ri++) {
+                int bi = roulettePropCpu[ri];
+                if (bi >= 0 && bi < playerCpuStart && cpuBoxVisible(&cpuBoxes[bi])) emitCpuBox(&cpuBoxes[bi]);
+            }
+            for (int li = 0; li < 4; li++) {
+                int bi = bulliLightCpu[li];
+                if (bi >= 0 && bi < playerCpuStart && cpuBoxVisible(&cpuBoxes[bi])) emitCpuBox(&cpuBoxes[bi]);
+            }
+            for (int li = 0; li < 2; li++) {
+                int bi = bulliBeamCpu[li];
+                if (bi >= 0 && bi < playerCpuStart && cpuBoxVisible(&cpuBoxes[bi])) emitCpuBox(&cpuBoxes[bi]);
+            }
+            for (gi = 0; gi < s_frBigCount; gi++) {
+                int bi = s_frBigStatic[gi];
+                if (cpuBoxVisible(&cpuBoxes[bi])) emitCpuBox(&cpuBoxes[bi]);
+            }
+        } else {
+            for (int i = 0; i < playerCpuStart; i++) {
+                if ((i & 31) == 0 && !s_boxBudgetTight && (cpu_ticks() - profT0) > 620000u)
+                    s_boxBudgetTight = true;
+                if (cpuBoxVisible(&cpuBoxes[i])) emitCpuBox(&cpuBoxes[i]);
+            }
         }
     } else {
         for (int i = 0; i < numCpuBoxes; i++) {
@@ -14317,6 +14416,7 @@ static void renderFrame() {
         static float charVz[64], nearVz[256], farVz[320];
         for (int i = 0; i < numCpuMeshes; i++) {
             if (i == playerMeshIdx && !thirdPerson) continue;
+            if (s_frGridBuilt && i < s_frMeshBuiltCount && frIsStaticMeshKind(cpuMeshes[i].meshId)) continue;
             float mvz = 0.0f, mrad = 0.0f;
             if (!cpuMeshVisibleEx(&cpuMeshes[i], &mvz, &mrad)) continue;
             if (cpuMeshes[i].meshId == MESH_CHAR_FULL && nChar < 64) {
@@ -14325,6 +14425,28 @@ static void renderFrame() {
                 nearIdx[nNear] = i; nearVz[nNear] = mvz; nNear++;
             } else if (nFar < 320) {
                 farIdx[nFar] = i; farVz[nFar] = mvz; nFar++;
+            }
+        }
+        if (s_frGridBuilt) {
+            int fi;
+            frQueryBegin(viewEye[0], viewEye[1], viewFwd[0], viewFwd[1],
+                         FR_COS_CONE, FR_DRAW_DEFAULT);
+            while ((fi = frQueryNextItem()) >= 0) {
+                const FrItem *fit = frGetItem(fi);
+                int i;
+                float mvz = 0.0f, mrad = 0.0f;
+                if (fit == NULL || fit->kind != FR_KIND_MESH) continue;
+                i = fit->refIdx;
+                if (i < 0 || i >= s_frMeshBuiltCount || i >= numCpuMeshes) continue;
+                if (i == playerMeshIdx && !thirdPerson) continue;
+                if (!cpuMeshVisibleEx(&cpuMeshes[i], &mvz, &mrad)) continue;
+                if (cpuMeshes[i].meshId == MESH_CHAR_FULL && nChar < 64) {
+                    charIdx[nChar] = i; charVz[nChar] = mvz; nChar++;
+                } else if (mvz < 32.0f && nNear < 256) {
+                    nearIdx[nNear] = i; nearVz[nNear] = mvz; nNear++;
+                } else if (nFar < 320) {
+                    farIdx[nFar] = i; farVz[nFar] = mvz; nFar++;
+                }
             }
         }
         // Nahe Figuren & Objekte nach Tiefe sortieren: die naechsten Helden
@@ -14343,6 +14465,8 @@ static void renderFrame() {
         for (int i = 0; i < nNear; i++) emitCpuMeshFast(&cpuMeshes[nearIdx[i]], nearVz[i]);
         for (int i = 0; i < nFar; i++)  emitCpuMeshFast(&cpuMeshes[farIdx[i]],  farVz[i]);
     }
+    frBudgetEndFrame(numCpuTris, 0);
+    s_frTierScale = frTierScale();
     emitSignQuads();
     unsigned int profMesh1 = cpu_ticks();
     // HW-Z-Buffer: kein Painter-Sortieren mehr (der GS-Test
