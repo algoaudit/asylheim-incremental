@@ -148,7 +148,7 @@ static Camera *camera = nil;
 // still verworfen zu werden; die erste Ablehnung warnt wie bisher.
 #define MAX_ATOMICS 8192
 #define MAX_CPU_BOXES 24576
-#define MAX_CPU_MESHES 1536
+#define MAX_CPU_MESHES 3072 // R15: +HD-Fahrzeuge/Haeuser + Disc-Chunk-Fenster (Basis ~500, Fenster <2000)
 #define MAX_WALL_COLS 8192
 static int atomicOverflow = 0, meshOverflow = 0, boxOverflow = 0, wallOverflow = 0;
 static Atomic *allAtomics[MAX_ATOMICS];
@@ -9334,7 +9334,7 @@ static void audioWorkerMain(void *arg) {
                 if (++engPos >= engLen) engPos = 0;
             }
             if (voiceMode == 1) {
-                if (voicePos < voiceLen) acc += (int)kTelefonPcm[voicePos++];
+                { int tp = voicePos * 2; acc += (int)(short)(kTelefonPcm[tp] | (kTelefonPcm[tp + 1] << 8)); voicePos++; } // telefon16le decode: kTelefonPcm ist 16-Bit-LE-PCM, keine Bytes
                 else if (pendCount > 0) {
                     voiceMode = pendModes[pendTail]; voicePos = 0;
                     voiceLen = pendLens[pendTail]; voiceOff = pendOffs[pendTail];
@@ -9472,7 +9472,7 @@ static void modalSignal(const char *kindName, int tone) {
 // Nur eintragen, nie im Hauptfaden senden/warten; ohne Audio-Bereitschaft
 // bleibt es bei Logzeile + Dialogzeile (fehlersicher, kein Blockieren).
 static void phoneSpeechPlay() {
-    printf("phone speech enqueue ready=%d dead=%d bytes=%d\n",
+    printf("phone speech enqueue telefon16le ready=%d dead=%d bytes=%d\n",
            audioReady ? 1 : 0, audioDead ? 1 : 0, (int)sizeof(kTelefonPcm));
     audioEnqueue(4);
 }
@@ -14230,8 +14230,8 @@ static void emitCpuBox(const CpuBox *b) {
 // werden als volle 3D-Meshes gezeichnet; weit entfernte Hesepe-Haeuser,
 // Baeume und Figuren wechseln nahtlos auf schlanke Architektur-Proxies
 // (12-24 statt 850 Dreiecke -> 35x schneller, null Ruckeln im dichten Dorf!).
-static float s_meshView[512][3];
-static uint8 s_meshClip[512];
+static float s_meshView[2048][3]; // R15: HD-Meshes bis 2048 Verts (vorher 512-Schneidung)
+static uint8 s_meshClip[2048];
 
 static float meshEffMaxDist(const CpuMeshInst *m, float r) {
     // Sichtweiten an der Fernkante (150 m) bzw. knapp davor, damit
@@ -14368,7 +14368,7 @@ static void emitCpuMeshFast(const CpuMeshInst *m, float vz) {
 
     const Ps2MeshDef *d = &g_ps2Meshes[id];
     int vc = d->vCount;
-    if (vc > 512) vc = 512;
+    if (vc > 2048) vc = 2048; // R15 HD-Cap
     float cy = cosf(m->yaw), sy = sinf(m->yaw);
     float R[3][3];
     if (m->pitch == 0.0f && m->roll == 0.0f) {
@@ -14398,8 +14398,8 @@ static void emitCpuMeshFast(const CpuMeshInst *m, float vz) {
             MV[r][c] = NV[r][c] * scl[c];
         }
     }
-    static float s_mSx[512], s_mSy[512], s_mFog[512];
-    static unsigned int s_mGz[512];
+    static float s_mSx[2048], s_mSy[2048], s_mFog[2048];
+    static unsigned int s_mGz[2048];
     float MT[3];
     { float mp[3] = {m->x, m->y, m->z}; toView(mp, MT); }
     bool anyFog = false;
