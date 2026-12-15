@@ -75,8 +75,8 @@ GET  /api/proportions -> Studio v15: 1:1-Proportions-Telemetrie
                      Pruefung: Ist (m), Soll, PASS/WARN/FAIL, Ampel
                      gruen/gelb/rot plus Gesamtstatus. Referenz:
                      Spieler 1,75 m, Bulli 2,15 m.
-GET  /api/ps2-modules -> Studio v15: PS2-Modul- & Grafik-Pfeiler-Matrix
-                     (42 Pfeiler: PS2-Header plus Web-3D-Erkennung
+GET  /api/ps2-modules -> Studio v16: PS2-Modul- & Grafik-Pfeiler-Matrix
+                     (48 Pfeiler: PS2-Header plus Web-3D-Erkennung
                      vorhanden/geplant je Pfeiler), nur lesend. Listet
                      per sicherem glob ausschliesslich gta_*.h- und
                      hesepe_*.h-Dateien direkt in poc-ps2/ (keine
@@ -85,7 +85,14 @@ GET  /api/ps2-modules -> Studio v15: PS2-Modul- & Grafik-Pfeiler-Matrix
                      Box-Aufruf-Budget (addBox) je Modul und
                      Pfeiler-Gruppierung plus dem
                      textures_embedded_v2.h-Status (Texturen v3).
-GET  /api/pillars    -> wie /api/ps2-modules (Kurzname, Studio v15).
+GET  /api/pillars    -> wie /api/ps2-modules (Kurzname, Studio v16).
+GET  /api/perf-budget -> Studio v16: PS2 50-FPS- & Box-Budget (nur lesend):
+                     echtes MAX_CPU_BOXES-Limit aus main_ps2.cpp
+                     (24576), Spatial-Turbo-Status (eingebunden in
+                     main_ps2.cpp?), Zaehler der aktiven PS2-Grafik-
+                     Header (gta_ps2_gfx_*.h), statische addBox-
+                     Aufrufe gegen das Limit mit Reserve sowie das
+                     PAL-50-FPS-Ziel (20,0 ms je Bild). Auch HEAD.
 GET  /api/textures -> CC0-Texturen in textures-cc0/ (nur *.png oben)
 GET  /api/texture?name=... -> eine CC0-Textur (strikt geprueft)
 GET  /api/lua-config -> CFG + MISSIONEN aus scripts.lua geparst
@@ -3410,9 +3417,9 @@ def qa_proof_path(dir_schluessel, name, modus=None):
 PS2_MODUL_RE = re.compile(r"^(?:gta|hesepe)_[a-z0-9_]+\.h$")
 PS2_TEXTUR_DATEI = "textures_embedded_v2.h"
 PS2_MAIN_FILE = POC / "main_ps2.cpp"
-# Grafik-Pfeiler 1-42 (Welle 10 + Studio-v12-Pfeiler 17-24 +
+# Grafik-Pfeiler 1-48 (Welle 10 + Studio-v12-Pfeiler 17-24 +
 # Studio-v13-Pfeiler 25-28 + Studio-v14-Pfeiler 29-33 +
-# Studio-v15-Pfeiler 34-42): feste
+# Studio-v15-Pfeiler 34-42 + Studio-v16-Pfeiler 43-48): feste
 # Pfeiler-Reihenfolge, dynamische Zuordnung ueber Dateinamen-
 # Schluessel (PS2) und Web-Marker (src/main.js und
 # src/hesepe_world.js, Kleinschreibung). Pfeiler ohne passende
@@ -3553,30 +3560,36 @@ PS2_PFEILER = [
      "web_schluessel": ("schilderbruecke", "schilderbruecken",
                         "ententeich", "gantry")},
     {"nr": 36, "name": "Dorfkern Apotheke, Café, Kiosk & Schilder",
-     "schluessel": ("dorfkern_p36", "apotheke", "cafe_kiosk",
+     "schluessel": ("dorfkern_p36", "village_core_p36",
+                    "gfx_village_core", "apotheke", "cafe_kiosk",
                     "dorfkern"),
      "web_schluessel": ("apotheke", "dorfkern-p36", "dorfkern_p36")},
     {"nr": 37, "name": "17,8-m-Mühle, 7,5-m-Preismast & 9,2-m-Feuerwehr",
-     "schluessel": ("landmark_heights_p37", "preismast_p37",
+     "schluessel": ("landmark_heights_p37", "landmarks_p37",
+                    "gfx_landmarks", "preismast_p37",
                     "wahrzeichen_p37", "preismast"),
      "web_schluessel": ("preismast", "feuerwehrturm",
                         "wahrzeichen-p37")},
     {"nr": 38, "name": "Schulhof, Sportplatztribüne & Altglas",
-     "schluessel": ("schulhof_p38", "sportplatz_tribuene",
+     "schluessel": ("schulhof_p38", "schoolyard_p38",
+                    "gfx_schoolyard", "sportplatz_tribuene",
                     "altglas", "schulhof"),
      "web_schluessel": ("schulhof", "tribuene", "altglas",
                         "schulhof-p38")},
     {"nr": 39, "name": "6,8-m-Scheunen, 8,6-m-Silos & Strohballen",
-     "schluessel": ("scheunen_silos_p39", "gebaeude_hoehen_p39",
+     "schluessel": ("scheunen_silos_p39", "rural_farm_p39",
+                    "gfx_rural_farm_p39", "gebaeude_hoehen_p39",
                     "scheunen_p39"),
      "web_schluessel": ("scheunen-silos-p39", "scheunen_silos_p39")},
     {"nr": 40, "name": "Kanalanleger, Biergarten, Park & Litfaßsäulen",
-     "schluessel": ("kanal_park_p40", "anleger_park_p40",
+     "schluessel": ("kanal_park_p40", "biergarten_park_p40",
+                    "gfx_biergarten_park", "anleger_park_p40",
                     "kanalanleger_p40"),
      "web_schluessel": ("kanalanleger", "kanal-park-p40",
                         "kanal_park_p40")},
     {"nr": 41, "name": "Kleingärten, 3,8-m-Lärmschutzwand & Wegkapelle",
-     "schluessel": ("kleingaerten_wand_p41", "wegkapelle_p41",
+     "schluessel": ("kleingaerten_wand_p41", "kleingaerten_p41",
+                    "gfx_kleingaerten_p41", "wegkapelle_p41",
                     "laermschutz_wand_p41"),
      "web_schluessel": ("wegkapelle", "kleingaerten-wand-p41",
                         "laermschutz-wand-p41")},
@@ -3585,6 +3598,32 @@ PS2_PFEILER = [
                     "regentropfen_p42"),
      "web_schluessel": ("postfx-p42", "postfx_p42",
                         "regentropfen-p42")},
+    {"nr": 43, "name": "Dorf-Maibaum (7,8 m), Dorffest-Pavillon, Hydranten & Wanderkarte",
+     "schluessel": ("maibaum_p43", "gfx_maibaum", "maibaum"),
+     "web_schluessel": ("maibaum-p43", "maibaum_p43", "maibaum")},
+    {"nr": 44, "name": "Klinker-Trafoturm (7,2 m), Busdepot-Carport & Zebrastreifen-Warnmasten",
+     "schluessel": ("trafoturm_p44", "gfx_trafoturm", "trafoturm"),
+     "web_schluessel": ("trafoturm-p44", "trafoturm_p44",
+                        "trafoturm")},
+    {"nr": 45, "name": "Funkturm (14,5 m) mit Flugwarnlicht, Willkommensportal & Wartehäuschen",
+     "schluessel": ("radio_mast_p45", "gfx_radio_mast", "funkmast",
+                    "radio_mast"),
+     "web_schluessel": ("radio-mast-p45", "radio_mast_p45",
+                        "funkturm")},
+    {"nr": 46, "name": "Bücherzellen (2,35 m), Traktor-Unterstand, Bachdurchlass & Fahrplan-Stelen",
+     "schluessel": ("buecherzelle_p46", "gfx_buecherzelle",
+                    "buecherzelle"),
+     "web_schluessel": ("buecherzelle-p46", "buecherzelle_p46",
+                        "buecherzellen")},
+    {"nr": 47, "name": "Dorfladen-Ausleger, Schwengelpumpe, Streugut-Depot & Wegweiser",
+     "schluessel": ("trade_totems_p47", "gfx_trade_totems",
+                    "trade_totems"),
+     "web_schluessel": ("trade-totems-p47", "trade_totems_p47",
+                        "schwengelpumpe")},
+    {"nr": 48, "name": "PS2 50-FPS Spatial Box-Bucket Turbo",
+     "schluessel": ("box_spatial_turbo", "spatial_turbo"),
+     "web_schluessel": ("box-spatial-turbo", "spatial-turbo",
+                        "spatial_turbo")},
 ]
 
 
@@ -3600,13 +3639,20 @@ def _ps2_datei_status(pfad):
 
 
 def _ps2_pfeiler_nr(name):
-    """Pfeiler-Nummer (1-42) zu einem Dateinamen oder None (weitere)."""
+    """Pfeiler-Nummer (1-48) zu einem Dateinamen oder None (weitere).
+
+    Studio v16: Bei mehreren Treffern gewinnt der jeweils
+    laengste Schluessel (spezifisch vor generisch, z. B.
+    gfx_rural_farm_p39 vor gfx_rural_farm) - so landen die
+    P39-/P41-/P42-Header bei ihrem eigenen Pfeiler statt beim
+    frueheren Oberbegriff. Gleichstand: fruehere Pfeiler-Nummer."""
     klein = name.lower()
+    best_nr, best_laenge = None, -1
     for pfeiler in PS2_PFEILER:
         for schluessel in pfeiler["schluessel"]:
-            if schluessel in klein:
-                return pfeiler["nr"]
-    return None
+            if schluessel in klein and len(schluessel) > best_laenge:
+                best_nr, best_laenge = pfeiler["nr"], len(schluessel)
+    return best_nr
 
 
 def _ps2_aktiv_namen():
@@ -3654,13 +3700,13 @@ def _web_pfeiler_status(pdef, web_text):
 def ps2_modules_info():
     """PS2-Engine-Module und Grafik-Pfeiler-Stand frisch von der Platte.
 
-    Studio v15: Sicherer glob ueber gta_*.h und hesepe_*.h direkt in
+    Studio v16: Sicherer glob ueber gta_*.h und hesepe_*.h direkt in
     poc-ps2/ (kein **, keine Unterverzeichnisse, keine Nutzereingabe im
     Pfad). Jede Fundstelle muss die Namens-Regex erfuellen und nach dem
     Aufloesen direkt in poc-ps2/ liegen. Je Modul: Groesse, Zeilen,
     Live-Status (aktiv = per #include in main_ps2.cpp eingebunden,
     vorhanden = Datei da, noch nicht eingebunden, bereit = reservierter
-    Pfeiler-Platz ohne Datei) und Pfeiler-Zuordnung 1-42. Dazu der
+    Pfeiler-Platz ohne Datei) und Pfeiler-Zuordnung 1-48. Dazu der
     Status von textures_embedded_v2.h als Pfeiler 3 (Texturen v3) und
     je Pfeiler der Web-3D-Stand vorhanden/geplant aus festen
     Web-Markern in src/main.js und src/hesepe_world.js.
@@ -3742,7 +3788,7 @@ def ps2_modules_info():
     weitere = [e for e in module if e["pfeiler"] is None]
     pfeiler_module = sum(p["anzahl"] for p in pfeiler_liste)
     header_mit_textur = len(module) + (1 if textur["vorhanden"] else 0)
-    return {"ok": True, "studio": "v15", "zeit_utc": _iso(time.time()),
+    return {"ok": True, "studio": "v16", "zeit_utc": _iso(time.time()),
             "ordner": base.name, "anzahl": len(module),
             "gesamt_bytes": gesamt_bytes,
             "boxen_aufrufe_gesamt": sum(
@@ -3766,10 +3812,16 @@ def ps2_modules_info():
             "web_geplant_anzahl": sum(
                 1 for p in pfeiler_liste
                 if p.get("web_status") == "geplant"),
+            "pfeiler_live_anzahl": sum(
+                1 for p in pfeiler_liste
+                if p.get("status") in ("aktiv", "vorhanden")),
+            "pfeiler_bereit_anzahl": sum(
+                1 for p in pfeiler_liste
+                if p.get("status") == "bereit"),
             "hinweis": ("Nur gta_*.h und hesepe_*.h direkt in poc-ps2/ "
                         "(sicherer glob, keine Unterverzeichnisse), "
                         "Groesse, Zeilenzahl und Live-Status je Modul, "
-                        "Grafik-Pfeiler 1-42 plus weitere Module und "
+                        "Grafik-Pfeiler 1-48 plus weitere Module und "
                         "textures_embedded_v2.h-Stand (Texturen v3) und "
                         "Box-Aufruf-Budget (addBox) je Modul und Pfeiler "
                         "(Pfeiler 25 Windmuehle/Saegewerk, 26 Kleingaerten/"
@@ -3789,12 +3841,102 @@ def ps2_modules_info():
                         "40 Kanalanleger/Biergarten/Park/Litfasssaeulen, "
                         "41 Kleingaerten/3,8-m-Laermschutzwand/"
                         "Wegkapelle, 42 GTA-PS2 PostFX "
-                        "Lens-Flare/Vignette/Regentropfen) plus "
+                        "Lens-Flare/Vignette/Regentropfen, "
+                        "43 Dorf-Maibaum (7,8 m)/Dorffest-Pavillon/"
+                        "Hydranten/Wanderkarte, 44 Klinker-Trafoturm "
+                        "(7,2 m)/Busdepot-Carport/Zebrastreifen-"
+                        "Warnmasten, 45 Funkturm (14,5 m) mit "
+                        "Flugwarnlicht/Willkommensportal/"
+                        "Wartehaeuschen, 46 Buecherzellen (2,35 m)/"
+                        "Traktor-Unterstand/Bachdurchlass/"
+                        "Fahrplan-Stelen, 47 Dorfladen-Ausleger/"
+                        "Schwengelpumpe/Streugut-Depot/Wegweiser, "
+                        "48 PS2 50-FPS Spatial Box-Bucket Turbo) plus "
                         "Web-3D-Status je Pfeiler "
                         "(vorhanden/geplant aus src/main.js und "
                         "src/hesepe_world.js). "
                         "Keine Pfade, keine Geheimnisse.")}
 
+
+
+# ---------------- Studio v16: PS2 50-FPS- & Box-Budget ----------------
+SPATIAL_TURBO_DATEI = "gta_ps2_box_spatial_turbo.h"
+
+
+def perf_budget_info(mods=None):
+    """PS2 50-FPS- & Box-Budget frisch von der Platte (nur lesend).
+
+    Studio v16: Liest das echte MAX_CPU_BOXES-Limit aus
+    main_ps2.cpp (24576), erkennt per #include, ob der Spatial
+    Box-Bucket Turbo (gta_ps2_box_spatial_turbo.h, Pfeiler 48)
+    eingebunden ist, zaehlt die PS2-Grafik-Header
+    (gta_ps2_gfx_*.h direkt in poc-ps2/, sicherer glob wie bei
+    der Pfeiler-Matrix) und stellt die statischen addBox-Aufrufe
+    aus der Modul-Matrix gegen das Limit (mit Reserve und
+    Prozentanteil). PAL-Ziel fest: 50 FPS = 20,0 ms je Bild.
+    Keine absoluten Pfade, keine Geheimnisse. Der optionale
+    mods-Parameter erlaubt der Status-API, die bereits gelesene
+    Matrix wiederzuverwenden statt doppelt zu lesen."""
+    try:
+        haupt = PS2_MAIN_FILE.read_text(encoding="utf-8",
+                                        errors="ignore")
+    except Exception:
+        haupt = ""
+    treffer = re.search(r"#define\s+MAX_CPU_BOXES\s+(\d+)", haupt)
+    max_boxes = int(treffer.group(1)) if treffer else None
+    base = POC.resolve()
+    turbo_pfad = (base / SPATIAL_TURBO_DATEI).resolve()
+    turbo_datei = bool(turbo_pfad.parent == base
+                       and turbo_pfad.is_file())
+    turbo_aktiv = SPATIAL_TURBO_DATEI in _ps2_aktiv_namen()
+    gfx_anzahl = 0
+    for roh in glob.glob(str(base / "gta_ps2_gfx_*.h")):
+        try:
+            pfad = Path(roh).resolve()
+            if (pfad.parent == base and pfad.is_file()
+                    and PS2_MODUL_RE.fullmatch(pfad.name)):
+                gfx_anzahl += 1
+        except Exception:
+            continue
+    if mods is None:
+        mods = ps2_modules_info()
+    pfeiler = mods.get("pfeiler") or []
+    pfeiler_live = sum(1 for p in pfeiler
+                       if p.get("status") in ("aktiv", "vorhanden"))
+    boxen = mods.get("boxen_aufrufe_gesamt") or 0
+    reserve = (max_boxes - boxen) if max_boxes is not None else None
+    anteil = (round(boxen * 1000 / max_boxes) / 10
+              if max_boxes else None)
+    return {"ok": True, "studio": "v16", "zeit_utc": _iso(time.time()),
+            "ordner": base.name,
+            "max_cpu_boxes": max_boxes,
+            "max_cpu_boxes_vorhanden": treffer is not None,
+            "spatial_turbo_active": bool(turbo_aktiv),
+            "spatial_turbo_datei": SPATIAL_TURBO_DATEI,
+            "spatial_turbo_datei_vorhanden": turbo_datei,
+            "gfx_header_anzahl": gfx_anzahl,
+            "header_anzahl": mods.get("anzahl"),
+            "aktiv_anzahl": mods.get("aktiv_anzahl"),
+            "boxen_aufrufe_gesamt": boxen,
+            "box_reserve": reserve,
+            "boxen_anteil_prozent": anteil,
+            "box_reserve_prozent": (round(1000 - anteil * 10) / 10
+                                    if anteil is not None else None),
+            "pal_fps_ziel": 50,
+            "pal_frame_budget_ms": 20.0,
+            "pfeiler_gesamt": len(pfeiler),
+            "pfeiler_live_anzahl": pfeiler_live,
+            "pfeiler_bereit_anzahl": len(pfeiler) - pfeiler_live,
+            "hinweis": ("Studio v16 PS2 50-FPS- & Box-Budget: "
+                        "MAX_CPU_BOXES aus main_ps2.cpp (24576), "
+                        "Spatial-Turbo aktiv nur bei #include von "
+                        "gta_ps2_box_spatial_turbo.h (Pfeiler 48, "
+                        "Engine-Beschleuniger fuer ueber 10.000 "
+                        "Boxen bei stabilen 50 FPS PAL), Grafik-"
+                        "Header gta_ps2_gfx_*.h direkt in poc-ps2/, "
+                        "statische addBox-Aufrufe gegen das Limit "
+                        "mit Reserve, PAL-Ziel 50 FPS = 20,0 ms je "
+                        "Bild. Keine Pfade, keine Geheimnisse.")}
 
 
 # ---------------- Studio v15: 1:1-Proportions-Telemetrie (Dual) ----------------
@@ -4716,7 +4858,7 @@ def proportions_info():
     else:
         dual_status = "WARN"
     basis.update({
-        "ok": True, "studio": "v15", "zeit_utc": _iso(time.time()),
+        "ok": True, "studio": "v16", "zeit_utc": _iso(time.time()),
         "player_h_m": PROP_PLAYER_H_M, "bulli_h_m": PROP_BULLI_H_M,
         "scale_landmarks": [dict(e) for e in PROP_SCALE_LANDMARKS],
         "ps2_audit": {
@@ -5143,10 +5285,12 @@ def status():
         szene = {"stand": _iso(SCENE_FILE.stat().st_mtime),
                  "elemente": len(load()["elements"])}
     modus = stream_mode()
-    # Studio v15: kompakte 42-Pfeiler-Paritaetsuebersicht in der
+    # Studio v16: kompakte 48-Pfeiler-Paritaetsuebersicht in der
     # Status-API (gleiche Live-Daten wie /api/pillars, nur Zaehler
     # und Kurzliste ohne Modul-Details; keine Pfade, keine
-    # Geheimnisse). Schlaegt die Live-Erfassung fehl, bleibt die
+    # Geheimnisse) plus kompakter Budget-Stand aus
+    # /api/perf-budget (gleiche Matrix, keine zweite Lesung).
+    # Schlaegt die Live-Erfassung fehl, bleibt die
     # feste Pfeileranzahl aus der Matrix stehen.
     try:
         _mods = ps2_modules_info()
@@ -5166,11 +5310,14 @@ def status():
                          "web_status": p.get("web_status"),
                          "anzahl": p.get("anzahl", 0)}
                         for p in _liste]}
+        perf_stand = perf_budget_info(_mods)
     except Exception:
         pfeiler_stand = {"anzahl": len(PS2_PFEILER)}
+        perf_stand = None
     return {
-        "studio": "v15",
+        "studio": "v16",
         "grafik_pfeiler": pfeiler_stand,
+        "perf_budget": perf_stand,
         "elf": elf,
         "szene": szene,
         "stream_modus": modus,
@@ -5400,7 +5547,7 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_body(500, json.dumps({"ok": False, "error": str(e)}))
             return
         if route == "/api/pillars":
-            # Studio v15 Kurzname: gleiche 42-Pfeiler-Matrix wie
+            # Studio v16 Kurzname: gleiche 48-Pfeiler-Matrix wie
             # /api/ps2-modules, nur lesend (siehe ps2_modules_info).
             try:
                 self.send_body(200, json.dumps(ps2_modules_info(), indent=2,
@@ -5414,6 +5561,17 @@ class Handler(BaseHTTPRequestHandler):
             # proportions_info). Keine Nutzereingabe im Pfad.
             try:
                 self.send_body(200, json.dumps(proportions_info(), indent=2,
+                                               ensure_ascii=False))
+            except Exception as e:
+                self.send_body(500, json.dumps({"ok": False, "error": str(e)}))
+            return
+        if route == "/api/perf-budget":
+            # Studio v16, nur lesend: PS2 50-FPS- & Box-Budget
+            # (MAX_CPU_BOXES-Limit, Spatial-Turbo-Status, Grafik-
+            # Header-Zaehler, PAL-50-FPS-Ziel, siehe
+            # perf_budget_info). Keine Nutzereingabe im Pfad.
+            try:
+                self.send_body(200, json.dumps(perf_budget_info(), indent=2,
                                                ensure_ascii=False))
             except Exception as e:
                 self.send_body(500, json.dumps({"ok": False, "error": str(e)}))
@@ -5516,6 +5674,15 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_HEAD(self):
         route = self.path.split("?")[0]
+        if route == "/api/perf-budget":
+            try:
+                body = json.dumps(perf_budget_info(), indent=2,
+                                  ensure_ascii=False).encode("utf-8")
+                self.send_head_only(200, body)
+            except Exception as e:
+                body = json.dumps({"ok": False, "error": str(e)})
+                self.send_head_only(500, body)
+            return
         if route == "/api/proportions":
             try:
                 body = json.dumps(proportions_info(), indent=2,

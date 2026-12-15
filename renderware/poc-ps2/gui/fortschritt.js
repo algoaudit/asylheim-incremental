@@ -1133,9 +1133,53 @@ const HS15_WAHRZEICHEN = [
 ];
 window.HS15_WAHRZEICHEN = HS15_WAHRZEICHEN;
 
+// ---------------- Studio v16: Maibaum, Trafoturm & Umland II (P43-P48) ----------------
+// Kanonische Tabelle: Dorf-Maibaum (7,8 m) mit Dorffest-Pavillon,
+// Hydranten und Wanderkarte (Pfeiler 43), Klinker-Trafoturm
+// (7,2 m) mit Busdepot-Carport und Zebrastreifen-Warnmasten
+// (Pfeiler 44), Funkturm (14,5 m) mit Flugwarnlicht und
+// Willkommensportal (Pfeiler 45), Bücherzellen (2,35 m) mit
+// Traktor-Unterstand (Pfeiler 46), Dorfladen-Ausleger mit
+// Schwengelpumpe (Pfeiler 47) sowie der Spatial-Turbo-Marker
+// über dem LAB (Pfeiler 48). "boxen" = statisches Box-Budget
+// je Eintrag (Planungsbudget) für die Budget-Zeile der Karte.
+const HS16_UMLAND2 = [
+  {id: "maibaum", name: "Maibaum (7,8 m) & Dorffest", typ: "maibaum",
+   x: 815, y: -235, boxen: 28,
+   beschreibung: "Dorf-Maibaum (7,8 m) am Kirchplatz mit Dorffest-Pavillon, sechs roten Hydranten und Wanderkarte (Pfeiler 43, geplant)"},
+  {id: "festpavillon", name: "Dorffest-Pavillon", typ: "festpavillon",
+   x: 800, y: -258, boxen: 14,
+   beschreibung: "Dorffest-Pavillon am Kirchplatz neben dem Maibaum (Pfeiler 43, geplant)"},
+  {id: "trafo", name: "Klinker-Trafoturm (7,2 m)", typ: "trafo",
+   x: 920, y: 120, boxen: 22,
+   beschreibung: "Klinker-Trafoturm (7,2 m) mit Busdepot-Carport, Regiomaten und Zebrastreifen-Warnmasten (Pfeiler 44, geplant)"},
+  {id: "busdepot", name: "Busdepot-Carport", typ: "busdepot",
+   x: -300, y: 450, boxen: 18,
+   beschreibung: "Busdepot-Carport mit Regiomaten und Zebrastreifen-Warnmasten an der B68 (Pfeiler 44, geplant)"},
+  {id: "funkturm", name: "Funkturm (14,5 m) & Portal", typ: "funkturm",
+   x: 1150, y: 650, boxen: 16,
+   beschreibung: "14,5-m-Funkturm mit Flugwarnlicht, 4,6-m-Willkommensportal, B218-Wartehäuschen und Kanalsteinen (Pfeiler 45, geplant)"},
+  {id: "portal", name: "Willkommensportal B218", typ: "portal",
+   x: 640, y: -480, boxen: 10,
+   beschreibung: "4,6-m-Willkommensportal an der B218 mit Wartehäuschen und Kanalsteinen (Pfeiler 45, geplant)"},
+  {id: "buecherzelle", name: "Bücherzellen (2,35 m)", typ: "buecherzelle",
+   x: 825, y: -205, boxen: 12,
+   beschreibung: "Deutsche Bücherzellen (2,35 m) am Kirchplatz mit Traktor-Unterstand (4,6 m), Bachdurchlass und Fahrplan-Stelen (Pfeiler 46, geplant)"},
+  {id: "unterstand", name: "Traktor-Unterstand (4,6 m)", typ: "unterstand",
+   x: 300, y: 340, boxen: 12,
+   beschreibung: "4,6-m-Traktor-Unterstand auf den Höfen mit Bachdurchlass (Pfeiler 46, geplant)"},
+  {id: "ladenausleger", name: "Dorfladen-Ausleger & Pumpe", typ: "ausleger",
+   x: 790, y: -218, boxen: 10,
+   beschreibung: "Schmiedeeiserne Dorfladen-Ausleger mit Schwengelpumpe, Streugut-Depot und Campus-Wegweiser (Pfeiler 47, geplant)"},
+  {id: "spatialturbo", name: "Spatial-Turbo über dem LAB", typ: "spatialturbo",
+   x: -40, y: 55, boxen: 0,
+   beschreibung: "PS2 50-FPS Spatial Box-Bucket Turbo: Engine-Beschleuniger für über 10.000 Boxen bei stabilen 50 FPS PAL (Pfeiler 48)"}
+];
+window.HS16_UMLAND2 = HS16_UMLAND2;
 
-// ---------------- Studio v15: PS2-Engine-Module & Grafik-Stand (42 Pfeiler, PS2 + Web 3D) ----------------
-let ps2PfeilerFilter = "alle"; // Studio v15: alle | live | geplant
+
+// ---------------- Studio v16: PS2-Engine-Module & Grafik-Stand (48 Pfeiler, PS2 + Web 3D) ----------------
+let ps2PfeilerFilter = "alle"; // Studio v16: alle | live | geplant
 let ps2Cache = [];
 let ps2Daten = null;
 let ps2Versucht = false;
@@ -1240,6 +1284,7 @@ function ps2Rendern() {
 
 function ladePs2Module() {
   ps2Versucht = true;
+  ladePerfBudget();
   fetch("/api/ps2-modules").then((r) => {
     if (!r.ok) throw new Error("PS2-Module " + r.status);
     return r.json();
@@ -1266,6 +1311,115 @@ document.querySelectorAll("[data-pfeiler-filter]").forEach((knopf) => {
     ps2Rendern();
   });
 });
+
+// ---------------- Studio v16: PS2 50-FPS- & Box-Budget-Panel ----------------
+// Live-Daten aus GET /api/perf-budget (nur lesend): echtes
+// MAX_CPU_BOXES-Limit aus main_ps2.cpp gegen die statischen
+// addBox-Aufrufe (Reserve in Prozent als Balken), Spatial-
+// Turbo-Badge (Pfeiler 48), Zähler der aktiven Grafik-Header
+// (gta_ps2_gfx_*.h) und die PAL-50-FPS-Zielgrenze (20,0 ms).
+let perfDaten = null;
+let perfVersucht = false;
+function perfRendern() {
+  const panel = $("perfBudgetPanel");
+  const stand = $("perfStand");
+  const badge = $("perfTurboBadge");
+  if (!panel) return;
+  if (!perfDaten) {
+    panel.innerHTML = `<p class="qa-leer">` +
+      (perfVersucht
+        ? "Budget nicht ladbar (Server prüfen)."
+        : "Budget-Panel wird geladen …") + `</p>`;
+    if (stand) {
+      stand.textContent = perfVersucht
+        ? "50-FPS- & Box-Budget nicht ladbar."
+        : "50-FPS- & Box-Budget wird geladen …";
+    }
+    if (badge) {
+      badge.className = "badge still";
+      badge.textContent = "Spatial-Turbo: unbekannt";
+    }
+    return;
+  }
+  const d = perfDaten;
+  const maxB = d.max_cpu_boxes != null ? d.max_cpu_boxes : 24576;
+  const aufrufe = d.boxen_aufrufe_gesamt || 0;
+  const reserve = d.box_reserve != null ? d.box_reserve : maxB - aufrufe;
+  const anteil = d.boxen_anteil_prozent != null
+    ? d.boxen_anteil_prozent : 0;
+  const reserveProzent = d.box_reserve_prozent != null
+    ? d.box_reserve_prozent : 100;
+  const anteilBreite = Math.min(100, Math.max(1.5, anteil));
+  const turboAktiv = d.spatial_turbo_active === true;
+  if (badge) {
+    badge.className = "badge " + (turboAktiv ? "live" : "still");
+    badge.textContent = turboAktiv
+      ? "Spatial-Turbo: aktiv (P48)"
+      : "Spatial-Turbo: nicht eingebunden (P48 bereit)";
+  }
+  if (stand) {
+    stand.textContent =
+      `Limit ${zahl(maxB)} Boxen · ${zahl(aufrufe)} statische ` +
+      `addBox-Aufrufe (${zahl(anteil)} %) · Reserve ${zahl(reserve)} ` +
+      `Boxen · ${zahl(d.gfx_header_anzahl || 0)} Grafik-Header · ` +
+      `PAL-Ziel ${zahl(d.pal_fps_ziel || 50)} FPS = ` +
+      `${zahl(d.pal_frame_budget_ms || 20)} ms` +
+      (d.zeit_utc ? ` · Stand ${standFmt(d.zeit_utc)}` : "");
+  }
+  panel.innerHTML =
+    `<div class="perf-box"><h4>Box-Pool gegen MAX_CPU_BOXES</h4>` +
+    `<div class="perf-zeile"><span>Limit aus main_ps2.cpp</span>` +
+    `<b>${zahl(maxB)} Boxen</b></div>` +
+    `<div class="perf-zeile"><span>Statische addBox-Aufrufe (Header)</span>` +
+    `<b>${zahl(aufrufe)} (${zahl(anteil)} %)</b></div>` +
+    `<div class="perf-balken" role="img" aria-label="Box-Auslastung: ` +
+    `${zahl(aufrufe)} von ${zahl(maxB)} Boxen, ${zahl(anteil)} Prozent">` +
+    `<span class="perf-balken-fuell" style="width:${anteilBreite}%">` +
+    `</span></div>` +
+    `<div class="perf-zeile"><span>Box-Pool-Reserve</span>` +
+    `<b>${zahl(reserve)} Boxen (${zahl(reserveProzent)} % frei)</b></div>` +
+    `</div>` +
+    `<div class="perf-box"><h4>Spatial-Turbo &amp; Grafik-Header</h4>` +
+    `<div class="perf-zeile"><span>Turbo (Pfeiler 48)</span>` +
+    `<b>${turboAktiv ? "aktiv eingebunden" : "bereit, nicht eingebunden"}</b></div>` +
+    `<div class="perf-zeile"><span>Turbo-Datei</span>` +
+    `<b>${esc(d.spatial_turbo_datei || "gta_ps2_box_spatial_turbo.h")} ` +
+    `(${d.spatial_turbo_datei_vorhanden ? "vorhanden" : "fehlt noch"})</b></div>` +
+    `<div class="perf-zeile"><span>Aktive Grafik-Header (gta_ps2_gfx_*.h)</span>` +
+    `<b>${zahl(d.gfx_header_anzahl || 0)}</b></div>` +
+    `<div class="perf-zeile"><span>Module gesamt / davon aktiv</span>` +
+    `<b>${zahl(d.header_anzahl || 0)} / ${zahl(d.aktiv_anzahl || 0)}</b></div>` +
+    `</div>` +
+    `<div class="perf-box"><h4>PAL-Ziel: 50 FPS = 20,0 ms</h4>` +
+    `<div class="perf-zeile"><span>Frame-Budget (PAL)</span>` +
+    `<b>${zahl(d.pal_frame_budget_ms || 20)} ms bei ` +
+    `${zahl(d.pal_fps_ziel || 50)} FPS</b></div>` +
+    `<div class="perf-balken perf-balken-pal" role="img" ` +
+    `aria-label="PAL-Frame-Budget 20,0 Millisekunden bei 50 FPS">` +
+    `<span class="perf-balken-fuell" style="width:100%"></span></div>` +
+    `<div class="perf-zeile"><span>Pfeiler mit PS2-Header (live)</span>` +
+    `<b>${zahl(d.pfeiler_live_anzahl || 0)} von ` +
+    `${zahl(d.pfeiler_gesamt || 48)}</b></div>` +
+    `<p class="klein">${esc(d.hinweis || "")}</p>` +
+    `</div>`;
+}
+function ladePerfBudget() {
+  perfVersucht = true;
+  fetch("/api/perf-budget").then((r) => {
+    if (!r.ok) throw new Error("Perf-Budget " + r.status);
+    return r.json();
+  }).then((d) => {
+    perfDaten = d || null;
+    perfRendern();
+  }).catch(() => {
+    perfDaten = null;
+    perfRendern();
+  });
+}
+const btnPerfReloadEl = $("btnPerfReload");
+if (btnPerfReloadEl) {
+  btnPerfReloadEl.addEventListener("click", () => ladePerfBudget());
+}
 
 // ---------------- Studio v15: 1:1-Proportions-Ampel (Dual: PS2 + Web 3D) ----------------
 let propDaten = null;

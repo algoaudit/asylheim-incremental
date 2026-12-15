@@ -80,6 +80,18 @@ figure.hauptbild:fullscreen #emu, figure.hauptbild:fullscreen #liveVideo { max-h
 .pfeiler-knopf.an { background: #d9a441; color: #191510; border-color: #d9a441;
   font-weight: 600; }
 @media (max-width: 640px) { .prop-dual { grid-template-columns: 1fr; } }
+/* Studio v16: PS2 50-FPS- & Box-Budget-Panel (Live-Balken) */
+.perf-panel { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin: 10px 0; }
+.perf-box { background: #1a1f1a; border: 1px solid #333d30; border-radius: 8px; padding: 10px 12px; }
+.perf-box h4 { margin: 0 0 8px; font-size: 14px; color: #ece7d9; }
+.perf-zeile { display: flex; justify-content: space-between; gap: 10px; font-size: 13px; padding: 3px 0; }
+.perf-zeile span { color: #b9c4ae; }
+.perf-zeile b { color: #ece7d9; text-align: right; }
+.perf-balken { background: #10140f; border: 1px solid #333d30; border-radius: 4px;
+  height: 12px; overflow: hidden; margin: 6px 0; }
+.perf-balken-fuell { display: block; height: 100%; background: #4da3ff; }
+.perf-balken-pal .perf-balken-fuell { background: #7fae5a; }
+@media (max-width: 900px) { .perf-panel { grid-template-columns: 1fr; } }
 /* Live-Alter-Pill sitzt auf dem Bild und sagt ehrlich, wie alt es ist. */
 .pill { position: absolute; left: 12px; top: 12px; font-size: 13px; font-weight: 600;
   padding: 5px 12px; border-radius: 999px; background: rgba(16,19,17,.86); color: #cfd8c2;

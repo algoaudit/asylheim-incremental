@@ -2370,7 +2370,7 @@ const HS_S = { daten: null, budget: null, sel: null, drag: null,
   view: { cx: 0, cy: -32, scale: 3 }, kamera: { x: 0, y: -32 },
   stunde: 10, wetter: "klar", poiAus: new Set(), poiHover: null,
   release: null, hover9: null, hover10: null, hover11: null, hover12: null,
-  hover13: null, hover14: null, hover15: null };
+  hover13: null, hover14: null, hover15: null, hover16: null };
 function hsW() { return hsCanvasEl ? hsCanvasEl.width : 1200; }
 function hsH() { return hsCanvasEl ? hsCanvasEl.height : 640; }
 function hsPx(x) { return (x - HS_S.view.cx) * HS_S.view.scale + hsW() / 2; }
@@ -2833,6 +2833,54 @@ const HS15_ARTS = ["bahnhof", "schilderbruecke", "ententeich",
   "kanalpark", "kleingaerten", "postfx"];
 function hs15Hover(el) { return HS_S.hover15 === el; }
 function hs15ArtOk(art) { return HS15_ARTS.indexOf(art) >= 0; }
+
+// ---------------- Studio v16: Maibaum, Trafoturm & Umland II ----------------
+// Die Tabelle steht kanonisch in fortschritt.js (window.HS16_UMLAND2).
+// Fallback-Kopie (gleiche Werte): Maibaum mit Dorffest (P43),
+// Trafoturm mit Busdepot (P44), Funkturm mit Willkommensportal
+// (P45), Bücherzellen mit Traktor-Unterstand (P46), Dorfladen-
+// Ausleger mit Schwengelpumpe (P47) sowie der Spatial-Turbo
+// über dem LAB (P48).
+const HS16_FALLBACK_UMLAND2 = [
+  {id: "maibaum", name: "Maibaum (7,8 m) & Dorffest", typ: "maibaum",
+   x: 815, y: -235, boxen: 28,
+   beschreibung: "Dorf-Maibaum (7,8 m) am Kirchplatz mit Dorffest-Pavillon, sechs roten Hydranten und Wanderkarte (Pfeiler 43, geplant)"},
+  {id: "festpavillon", name: "Dorffest-Pavillon", typ: "festpavillon",
+   x: 800, y: -258, boxen: 14,
+   beschreibung: "Dorffest-Pavillon am Kirchplatz neben dem Maibaum (Pfeiler 43, geplant)"},
+  {id: "trafo", name: "Klinker-Trafoturm (7,2 m)", typ: "trafo",
+   x: 920, y: 120, boxen: 22,
+   beschreibung: "Klinker-Trafoturm (7,2 m) mit Busdepot-Carport, Regiomaten und Zebrastreifen-Warnmasten (Pfeiler 44, geplant)"},
+  {id: "busdepot", name: "Busdepot-Carport", typ: "busdepot",
+   x: -300, y: 450, boxen: 18,
+   beschreibung: "Busdepot-Carport mit Regiomaten und Zebrastreifen-Warnmasten an der B68 (Pfeiler 44, geplant)"},
+  {id: "funkturm", name: "Funkturm (14,5 m) & Portal", typ: "funkturm",
+   x: 1150, y: 650, boxen: 16,
+   beschreibung: "14,5-m-Funkturm mit Flugwarnlicht, 4,6-m-Willkommensportal, B218-Wartehäuschen und Kanalsteinen (Pfeiler 45, geplant)"},
+  {id: "portal", name: "Willkommensportal B218", typ: "portal",
+   x: 640, y: -480, boxen: 10,
+   beschreibung: "4,6-m-Willkommensportal an der B218 mit Wartehäuschen und Kanalsteinen (Pfeiler 45, geplant)"},
+  {id: "buecherzelle", name: "Bücherzellen (2,35 m)", typ: "buecherzelle",
+   x: 825, y: -205, boxen: 12,
+   beschreibung: "Deutsche Bücherzellen (2,35 m) am Kirchplatz mit Traktor-Unterstand (4,6 m), Bachdurchlass und Fahrplan-Stelen (Pfeiler 46, geplant)"},
+  {id: "unterstand", name: "Traktor-Unterstand (4,6 m)", typ: "unterstand",
+   x: 300, y: 340, boxen: 12,
+   beschreibung: "4,6-m-Traktor-Unterstand auf den Höfen mit Bachdurchlass (Pfeiler 46, geplant)"},
+  {id: "ladenausleger", name: "Dorfladen-Ausleger & Pumpe", typ: "ausleger",
+   x: 790, y: -218, boxen: 10,
+   beschreibung: "Schmiedeeiserne Dorfladen-Ausleger mit Schwengelpumpe, Streugut-Depot und Campus-Wegweiser (Pfeiler 47, geplant)"},
+  {id: "spatialturbo", name: "Spatial-Turbo über dem LAB", typ: "spatialturbo",
+   x: -40, y: 55, boxen: 0,
+   beschreibung: "PS2 50-FPS Spatial Box-Bucket Turbo: Engine-Beschleuniger für über 10.000 Boxen bei stabilen 50 FPS PAL (Pfeiler 48)"}
+];
+const HS16_UMLAND2_LISTE = (window.HS16_UMLAND2
+  && window.HS16_UMLAND2.length === 10)
+  ? window.HS16_UMLAND2 : HS16_FALLBACK_UMLAND2;
+const HS16_ARTS = ["maibaum", "festpavillon", "trafo", "busdepot",
+  "funkturm", "portal", "buecherzelle", "unterstand", "ausleger",
+  "spatialturbo"];
+function hs16Hover(el) { return HS_S.hover16 === el; }
+function hs16ArtOk(art) { return HS16_ARTS.indexOf(art) >= 0; }
 function hs11BahnPos(daten) {
   const liste = daten && Array.isArray(daten.namedPois) ? daten.namedPois : [];
   const found = liste.find((p) => p && p.kindName === "BAHNUEBERGANG");
@@ -4002,6 +4050,181 @@ function hs15TooltipHtml(el) {
     + zahl(Math.round((+el.y || 0) * 10) / 10) + " m)<br>"
     + "Abstand vom LAB (0, 0): " + zahl(Math.round(hsPoiDist(el) * 10) / 10) + " m";
 }
+function hs16Ring(ctx, el, cx, cy, radius) {
+  const sel = HS_S.sel && HS_S.sel.el === el && hs16ArtOk(HS_S.sel.art);
+  const hover = hs16Hover(el);
+  if (sel || hover) {
+    ctx.strokeStyle = sel ? "#ffd76b" : "#ffffff"; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(cx, cy, radius, 0, Math.PI * 2); ctx.stroke();
+  }
+  return sel || hover;
+}
+function hs16Beschriftung(ctx, el, cx, cy, farbe, scale) {
+  if (scale > 0.35 || hs16Hover(el)
+    || (HS_S.sel && HS_S.sel.el === el)) {
+    hs11LabelZeichne(ctx, el.name || el.id || "", cx, cy, farbe);
+  }
+}
+function hs16Umland2Zeichne(ctx, scale) {
+  for (const el of HS16_UMLAND2_LISTE) {
+    const cx = hsPx(el.x), cy = hsPy(el.y);
+    const gross = el.typ === "maibaum" || el.typ === "trafo"
+      || el.typ === "funkturm";
+    const aktiv = hs16Ring(ctx, el, cx, cy, gross ? 24 : 16);
+    ctx.strokeStyle = "#191510"; ctx.lineWidth = 1.6;
+    if (el.typ === "maibaum") {
+      // Maibaum (P43): 7,8-m-Stamm mit Kranz, Hydrant und Wanderkarte.
+      ctx.fillStyle = aktiv ? "#9a6a42" : "#7a5a35";
+      ctx.beginPath(); ctx.rect(cx - 2, cy - 26, 4, 34); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = "#2e7d46";
+      ctx.beginPath(); ctx.moveTo(cx - 9, cy - 16); ctx.lineTo(cx, cy - 30);
+      ctx.lineTo(cx + 9, cy - 16); ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = "#c0392b";
+      ctx.beginPath(); ctx.rect(cx + 7, cy + 4, 5, 7); ctx.fill(); ctx.stroke();
+      ctx.beginPath(); ctx.arc(cx + 9.5, cy + 3, 3, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = "#e8dcc0";
+      ctx.beginPath(); ctx.rect(cx - 15, cy + 2, 6, 8); ctx.fill(); ctx.stroke();
+      hs16Beschriftung(ctx, el, cx, cy - 36, "#ffe9b8", scale);
+    } else if (el.typ === "festpavillon") {
+      // Dorffest-Pavillon (P43): Zeltdach auf vier Stuecken.
+      ctx.strokeStyle = "#5e4326"; ctx.lineWidth = 1.6;
+      for (const o of [-13, 13]) {
+        ctx.beginPath(); ctx.moveTo(cx + o, cy + 10); ctx.lineTo(cx + o, cy - 8);
+        ctx.stroke();
+      }
+      ctx.strokeStyle = "#191510";
+      ctx.fillStyle = aktiv ? "#f2e3ba" : "#ddc496";
+      ctx.beginPath(); ctx.moveTo(cx - 17, cy - 8); ctx.lineTo(cx, cy - 17);
+      ctx.lineTo(cx + 17, cy - 8); ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.fillRect(cx - 17, cy - 8, 34, 4); ctx.strokeRect(cx - 17, cy - 8, 34, 4);
+      hs16Beschriftung(ctx, el, cx, cy - 23, "#ffe0b3", scale);
+    } else if (el.typ === "trafo") {
+      // Trafoturm (P44): Klinkerturm mit Isolatoren und Warnmast.
+      ctx.fillStyle = aktiv ? "#b98a5e" : "#9c6a4a";
+      ctx.beginPath(); ctx.rect(cx - 9, cy - 6, 18, 20); ctx.fill(); ctx.stroke();
+      ctx.strokeStyle = "#5e4326"; ctx.lineWidth = 1.2;
+      ctx.beginPath(); ctx.moveTo(cx - 9, cy + 1); ctx.lineTo(cx + 9, cy + 1);
+      ctx.moveTo(cx - 9, cy + 8); ctx.lineTo(cx + 9, cy + 8); ctx.stroke();
+      ctx.strokeStyle = "#191510";
+      ctx.fillStyle = "#e8e8e8";
+      for (const o of [-6, 0, 6]) {
+        ctx.beginPath(); ctx.rect(cx + o - 2, cy - 13, 4, 6); ctx.fill(); ctx.stroke();
+      }
+      ctx.fillStyle = "#f8cd24";
+      ctx.beginPath(); ctx.rect(cx + 13, cy - 4, 4, 16); ctx.fill(); ctx.stroke();
+      hs16Beschriftung(ctx, el, cx, cy - 20, "#ffe9b8", scale);
+    } else if (el.typ === "busdepot") {
+      // Busdepot-Carport (P44): Dach mit Bus und Regiomat.
+      ctx.fillStyle = "#8a8578";
+      ctx.beginPath(); ctx.rect(cx - 22, cy - 12, 44, 5); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = aktiv ? "#f2ddba" : "#c9b48a";
+      ctx.beginPath(); ctx.rect(cx - 16, cy - 2, 26, 10); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = "#2e5a8a";
+      ctx.beginPath(); ctx.rect(cx - 14, cy - 6, 22, 5); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = "#c0392b";
+      ctx.beginPath(); ctx.rect(cx + 14, cy - 4, 7, 12); ctx.fill(); ctx.stroke();
+      hs16Beschriftung(ctx, el, cx, cy - 20, "#d7e6ff", scale);
+    } else if (el.typ === "funkturm") {
+      // Funkturm (P45): Gittermast mit Flugwarnlicht.
+      ctx.strokeStyle = "#5a6068"; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(cx - 11, cy + 12); ctx.lineTo(cx - 2, cy - 24);
+      ctx.moveTo(cx + 11, cy + 12); ctx.lineTo(cx + 2, cy - 24); ctx.stroke();
+      ctx.lineWidth = 1.2;
+      for (const o of [-14, -6, 2]) {
+        ctx.beginPath(); ctx.moveTo(cx - 9 - o * 0.18, cy + o);
+        ctx.lineTo(cx + 9 + o * 0.18, cy + o); ctx.stroke();
+      }
+      ctx.strokeStyle = "#191510"; ctx.lineWidth = 1.4;
+      ctx.fillStyle = "#d64541";
+      ctx.beginPath(); ctx.arc(cx, cy - 27, 4, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = aktiv ? "#ffd76b" : "#e8b64c";
+      ctx.beginPath(); ctx.arc(cx, cy - 27, 2, 0, Math.PI * 2); ctx.fill();
+      hs16Beschriftung(ctx, el, cx, cy - 34, "#ffe9b8", scale);
+    } else if (el.typ === "portal") {
+      // Willkommensportal (P45): zwei Stiele mit Querbalken an der B218.
+      ctx.strokeStyle = "#5e4326"; ctx.lineWidth = 2.4;
+      ctx.beginPath(); ctx.moveTo(cx - 16, cy + 10); ctx.lineTo(cx - 16, cy - 14);
+      ctx.moveTo(cx + 16, cy + 10); ctx.lineTo(cx + 16, cy - 14); ctx.stroke();
+      ctx.strokeStyle = "#191510"; ctx.lineWidth = 1.6;
+      ctx.fillStyle = aktiv ? "#a67c52" : "#8a6a42";
+      ctx.beginPath(); ctx.rect(cx - 19, cy - 19, 38, 6); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = "#e8e8e8";
+      ctx.beginPath(); ctx.rect(cx + 20, cy - 2, 7, 12); ctx.fill(); ctx.stroke();
+      hs16Beschriftung(ctx, el, cx, cy - 26, "#e8cfa0", scale);
+    } else if (el.typ === "buecherzelle") {
+      // Buecherzellen (P46): Schrank mit Buecherreihen am Kirchplatz.
+      ctx.fillStyle = aktiv ? "#f2ddba" : "#ddc496";
+      ctx.beginPath(); ctx.rect(cx - 11, cy - 8, 22, 18); ctx.fill(); ctx.stroke();
+      const farben = ["#c0392b", "#2e5a8a", "#2e7d46", "#d9a441"];
+      for (let i = 0; i < farben.length; i++) {
+        ctx.fillStyle = farben[i];
+        ctx.beginPath(); ctx.rect(cx - 9 + i * 5, cy - 4, 3.5, 8); ctx.fill();
+        ctx.beginPath(); ctx.rect(cx - 9 + i * 5, cy + 4, 3.5, 5); ctx.fill();
+      }
+      ctx.strokeStyle = "#191510"; ctx.lineWidth = 1.2;
+      ctx.beginPath(); ctx.moveTo(cx - 11, cy + 2); ctx.lineTo(cx + 11, cy + 2);
+      ctx.stroke();
+      hs16Beschriftung(ctx, el, cx, cy - 15, "#ffe0b3", scale);
+    } else if (el.typ === "unterstand") {
+      // Traktor-Unterstand (P46): Dach mit Traktor darunter.
+      ctx.strokeStyle = "#5e4326"; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(cx - 16, cy + 10); ctx.lineTo(cx - 16, cy - 8);
+      ctx.moveTo(cx + 16, cy + 10); ctx.lineTo(cx + 16, cy - 8); ctx.stroke();
+      ctx.strokeStyle = "#191510"; ctx.lineWidth = 1.6;
+      ctx.fillStyle = "#7d878f";
+      ctx.beginPath(); ctx.rect(cx - 20, cy - 14, 40, 6); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = aktiv ? "#c0392b" : "#a52f26";
+      ctx.beginPath(); ctx.rect(cx - 10, cy + 1, 20, 8); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = "#191510";
+      ctx.beginPath(); ctx.arc(cx - 6, cy + 10, 4, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(cx + 7, cy + 10, 3, 0, Math.PI * 2); ctx.fill();
+      hs16Beschriftung(ctx, el, cx, cy - 21, "#d8ffb8", scale);
+    } else if (el.typ === "ausleger") {
+      // Dorfladen-Ausleger (P47): schmiedeeiserner Ausleger mit Schild und Pumpe.
+      ctx.strokeStyle = "#191510"; ctx.lineWidth = 1.8;
+      ctx.beginPath(); ctx.moveTo(cx - 8, cy + 10); ctx.lineTo(cx - 8, cy - 16);
+      ctx.lineTo(cx + 12, cy - 16); ctx.stroke();
+      ctx.fillStyle = aktiv ? "#ffe9a8" : "#d9c98a";
+      ctx.beginPath(); ctx.rect(cx + 4, cy - 15, 13, 9); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = "#3f7fbf";
+      ctx.beginPath(); ctx.rect(cx - 13, cy + 2, 6, 9); ctx.fill(); ctx.stroke();
+      ctx.strokeStyle = "#191510"; ctx.lineWidth = 1.4;
+      ctx.beginPath(); ctx.moveTo(cx - 13, cy + 2); ctx.lineTo(cx - 6, cy - 3);
+      ctx.stroke();
+      hs16Beschriftung(ctx, el, cx, cy - 22, "#ffe9b8", scale);
+    } else if (el.typ === "spatialturbo") {
+      // Spatial-Turbo (P48): Bucket-Raster ueber dem LAB.
+      ctx.strokeStyle = aktiv ? "#7dd8ff" : "#4da3d8"; ctx.lineWidth = 1.8;
+      for (const o of [-12, -4, 4, 12]) {
+        ctx.strokeRect(cx + o - 3.5, cy - 14, 7, 7);
+        ctx.strokeRect(cx + o - 3.5, cy - 5, 7, 7);
+        ctx.strokeRect(cx + o - 3.5, cy + 4, 7, 7);
+      }
+      ctx.fillStyle = aktiv ? "#ffd76b" : "#e8b64c";
+      ctx.beginPath(); ctx.arc(cx, cy - 1, 3, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      hs16Beschriftung(ctx, el, cx, cy - 20, "#bfe9ff", scale);
+    }
+  }
+}
+function hs16TooltipHtml(el) {
+  const artName = {maibaum: "Dorf-Maibaum (7,8 m)",
+    festpavillon: "Dorffest-Pavillon",
+    trafo: "Klinker-Trafoturm (7,2 m)", busdepot: "Busdepot-Carport",
+    funkturm: "Funkturm (14,5 m) mit Flugwarnlicht",
+    portal: "Willkommensportal B218 (4,6 m)",
+    buecherzelle: "Deutsche Bücherzellen (2,35 m)",
+    unterstand: "Traktor-Unterstand (4,6 m)",
+    ausleger: "Dorfladen-Ausleger & Schwengelpumpe",
+    spatialturbo: "PS2 50-FPS Spatial Box-Bucket Turbo"}
+    [el.typ] || "Studio-v16-Ort";
+  return "<b>" + esc(el.name || el.id || artName) + "</b> · " + esc(artName)
+    + " (Studio v16)<br>"
+    + esc(el.beschreibung || "") + "<br>"
+    + "Box-Budget: " + zahl(el.boxen || 0) + " Boxen<br>"
+    + "X (" + zahl(Math.round((+el.x || 0) * 10) / 10) + " m, Y "
+    + zahl(Math.round((+el.y || 0) * 10) / 10) + " m)<br>"
+    + "Abstand vom LAB (0, 0): " + zahl(Math.round(hsPoiDist(el) * 10) / 10) + " m";
+}
 function hsSegmentZeichne(ctx, s, farbe, breite, strich) {
   ctx.strokeStyle = farbe; ctx.lineWidth = Math.max(1, breite || 1);
   ctx.lineCap = "round"; ctx.lineJoin = "round";
@@ -4136,6 +4359,7 @@ function hsTooltipVerstecke() {
   HS_S.hover13 = null;
   HS_S.hover14 = null;
   HS_S.hover15 = null;
+  HS_S.hover16 = null;
 }
 function hsBytesText(bytes) {
   const b = +bytes;
@@ -4539,6 +4763,8 @@ function hsZeichne() {
   if (hsEbene("chkEbeneSchleuse")) hs14SchleuseZeichne(ctx, v.scale);
   // Studio v15 ueber der v14-Ebene: Bahnhof, Dorfkern & Wahrzeichen.
   if (hsEbene("chkEbeneWahrzeichen")) hs15WahrzeichenZeichne(ctx, v.scale);
+  // Studio v16 ueber der v15-Ebene: Maibaum, Trafoturm & Umland II.
+  if (hsEbene("chkEbeneUmland2")) hs16Umland2Zeichne(ctx, v.scale);
   const camX = hsPx(HS_S.kamera.x), camY = hsPy(HS_S.kamera.y);
   const richtRad = regl.winkel * Math.PI / 180;
   ctx.strokeStyle = "#ffd76b"; ctx.lineWidth = 2;
@@ -4570,6 +4796,8 @@ function hsBudgetZeige() {
       ? HS14_SCHLEUSE_LISTE.reduce((s, e) => s + (+e.boxen || 0), 0) : 0;
   const v15Boxen = hsEbene("chkEbeneWahrzeichen")
       ? HS15_WAHRZEICHEN_LISTE.reduce((s, e) => s + (+e.boxen || 0), 0) : 0;
+  const v16Boxen = hsEbene("chkEbeneUmland2")
+      ? HS16_UMLAND2_LISTE.reduce((s, e) => s + (+e.boxen || 0), 0) : 0;
   const zeile = (klasse, label, farbe) =>
     '<div class="hesepe-budget-zeile"><span><span class="hs-punkt" style="background:'
     + farbe + '"></span>' + label + '</span><b>' + zahl(b[klasse].geb)
@@ -4592,6 +4820,8 @@ function hsBudgetZeige() {
     + zahl(v14Boxen) + " Boxen</b></div>"
     + '<div class="hesepe-budget-zeile"><span>Studio-v15-Layer Bahnhof, Dorfkern &amp; Wahrzeichen (P34-P42) (Boxen aktiv)</span><b>'
     + zahl(v15Boxen) + " Boxen</b></div>"
+    + '<div class="hesepe-budget-zeile"><span>Studio-v16-Layer Maibaum, Trafoturm &amp; Umland II (P43-P48) (Boxen aktiv)</span><b>'
+    + zahl(v16Boxen) + " Boxen</b></div>"
     + '<p style="margin:8px 0 0"><span class="' + stufeKlasse + '">'
     + stufeText + "</span></p>";
 }
@@ -4624,7 +4854,8 @@ function hsInspektorFuellen() {
       + "Scheune/Silo, Strohballen, Anleger/Signal, Biergarten, "
       + "Bolzplatz, Feuerwehr, Spielplatz, Pavillon, Litfaßsäule, "
       + "Windmühle, Sägewerk, Kleingarten, Obstwiese, Gewerbe-Hub, "
-      + "Lärmschutzwand oder Kapelle in der Karte "
+      + "Lärmschutzwand, Kapelle, Maibaum, Trafoturm, Funkturm, "
+      + "Bücherzelle, Dorfladen-Ausleger oder Spatial-Turbo in der Karte "
       + "anklicken – Name, Zone, Koordinate, Größe, Fahrpreis oder "
       + "Routen-Details stehen dann hier.</p>";
     return;
@@ -4980,6 +5211,17 @@ function hsTrefferAn(w, bild) {
       }
     }
   }
+  // Studio v16: Maibaum, Trafoturm & Umland II (P43-P48).
+  if (bild && hsEbene("chkEbeneUmland2")) {
+    for (const el of HS16_UMLAND2_LISTE) {
+      const r = el.typ === "maibaum" || el.typ === "trafo"
+        || el.typ === "funkturm" ? 20
+        : (el.typ === "spatialturbo" ? 16 : 14);
+      if (Math.hypot(bild.x - hsPx(el.x), bild.y - hsPy(el.y)) <= r) {
+        return { art: el.typ, el: el };
+      }
+    }
+  }
   if (bild && Array.isArray(d.namedPois)) {
     for (const p of d.namedPois) {
       if (!hsPoiSichtbar(p)) continue;
@@ -5141,7 +5383,11 @@ if (hsCanvasEl) {
         if (!hs15Hover(t.el)) hsZeichne();
         hsTooltipInfo(p, hs15TooltipHtml(t.el), t.el);
         HS_S.hover15 = t.el;
-      } else if (HS_S.poiHover || HS_S.hover9 || HS_S.hover10 || HS_S.hover11 || HS_S.hover12 || HS_S.hover13 || HS_S.hover14 || HS_S.hover15) {
+      } else if (t && hs16ArtOk(t.art)) {
+        if (!hs16Hover(t.el)) hsZeichne();
+        hsTooltipInfo(p, hs16TooltipHtml(t.el), t.el);
+        HS_S.hover16 = t.el;
+      } else if (HS_S.poiHover || HS_S.hover9 || HS_S.hover10 || HS_S.hover11 || HS_S.hover12 || HS_S.hover13 || HS_S.hover14 || HS_S.hover15 || HS_S.hover16) {
         hsTooltipVerstecke(); hsZeichne();
       }
       return;
@@ -5170,7 +5416,7 @@ if (hsCanvasEl) {
   });
   hsCanvasEl.addEventListener("pointercancel", () => { HS_S.drag = null; });
   hsCanvasEl.addEventListener("pointerleave", () => {
-    if (HS_S.poiHover || HS_S.hover9 || HS_S.hover10 || HS_S.hover11 || HS_S.hover12 || HS_S.hover13 || HS_S.hover14 || HS_S.hover15) { hsTooltipVerstecke(); hsZeichne(); }
+    if (HS_S.poiHover || HS_S.hover9 || HS_S.hover10 || HS_S.hover11 || HS_S.hover12 || HS_S.hover13 || HS_S.hover14 || HS_S.hover15 || HS_S.hover16) { hsTooltipVerstecke(); hsZeichne(); }
   });
   hsCanvasEl.addEventListener("wheel", (ev) => {
     ev.preventDefault();
@@ -5201,7 +5447,7 @@ if (btnHzReload) btnHzReload.addEventListener("click", () => { stLadeHesepe(); }
   "chkEbeneBushaeuschen", "chkEbeneLeitplanken",
   "chkEbeneBahnuebergang", "chkEbeneDorfleben",
   "chkEbeneSportpark", "chkEbeneUmland", "chkEbeneSchleuse",
-  "chkEbeneWahrzeichen"].forEach((id) => {
+  "chkEbeneWahrzeichen", "chkEbeneUmland2"].forEach((id) => {
   const el = $(id); if (!el) return;
   el.addEventListener("change", () => { hsZeichne(); hsBudgetZeige(); });
 });
