@@ -1883,6 +1883,148 @@ export function trophyQueueSnapshot(queue) {
   };
 }
 
+/* ---- Bramsche-Hesepe-Entdeckung (Web-Spiegel von loc-100): 8
+   Wahrzeichen mit 8-Bit-Maske, +25 EUR je Ort und +100 EUR
+   Komplett-Bonus (300 EUR gesamt), dazu der Kirchturm-Glockenschlag
+   zur vollen Stunde nahe der Hesepe Kirche. Reine Funktionen ohne
+   DOM und ohne Meshes (Mesh-Budget +0, 0 neue PointLights); der
+   Spielstand haelt nur hesepeDiscoveryMask als Zahl. Alle Anker
+   (x, z) sind die exakten Web-3D-Positionen der gebauten
+   Wahrzeichen aus HESEPE_WORLD / HESEPE_POIS / HESEPE_WIND_TURBINES
+   (Norden ist -Z). ---- */
+export const DISCOVERY_BONUS_EUR = 25;
+export const DISCOVERY_COMPLETE_BONUS_EUR = 100;
+export const DISCOVERY_TOTAL_EUR = 300;
+export const DISCOVERY_BANNER_MS = 3400;
+export const DISCOVERY_COUNT = 8;
+export const DISCOVERY_MASK_ALL = (1 << DISCOVERY_COUNT) - 1;
+export const HESEPE_DISCOVERY_SITES = [
+  { id: 'lab-tor', label: 'LAB Hesepe Tor', x: HESEPE_WORLD.labStopX, z: HESEPE_WORLD.labStopZ, radius: 55 },
+  { id: 'im-rehhagen', label: 'Im Rehhagen', x: -260, z: -60, radius: 65 },
+  { id: 'sonderposten-b68', label: 'Sonderposten B68', x: HESEPE_WORLD.gewerbeX, z: HESEPE_WORLD.gewerbeZ, radius: 50 },
+  { id: 'b68-b218-bruecke', label: 'B68/B218 Brücke', x: HESEPE_WORLD.b68X, z: HESEPE_WORLD.b218Z, radius: 48 },
+  { id: 'hesepe-kirche', label: 'Hesepe Kirche', x: HESEPE_WORLD.churchX, z: HESEPE_WORLD.churchZ, radius: 48 },
+  { id: 'bahnhof-hesepe', label: 'Bahnhof Hesepe', x: HESEPE_WORLD.railX, z: HESEPE_WORLD.stationZ, radius: 55 },
+  { id: 'stichkanal-ufer', label: 'Stichkanal-Ufer', x: HESEPE_WORLD.canalX, z: HESEPE_WORLD.stationZ, radius: 50 },
+  { id: 'windpark-hesepe', label: 'Windpark Hesepe', x: HESEPE_WIND_TURBINES[0].x, z: HESEPE_WIND_TURBINES[0].z, radius: 60 }
+];
+export function normalizeDiscoveryMask(mask) {
+  const n = Math.floor(Number(mask));
+  return (Number.isFinite(n) && n > 0) ? (n & DISCOVERY_MASK_ALL) : 0;
+}
+export function discoveryCountForMask(mask) {
+  const m = normalizeDiscoveryMask(mask);
+  let count = 0;
+  for (let i = 0; i < DISCOVERY_COUNT; i++) if (m & (1 << i)) count++;
+  return count;
+}
+export function discoverySiteByIndex(idx) {
+  const i = Math.floor(Number(idx));
+  return (Number.isFinite(i) && i >= 0 && i < HESEPE_DISCOVERY_SITES.length) ? HESEPE_DISCOVERY_SITES[i] : null;
+}
+/* Prueft einen Spielerstandort (x, z) gegen alle noch unentdeckten
+   Orte. Drinnen gibt es nie eine Entdeckung; bei Ueberlappung
+   zweier Radien gewinnt der naechste Ort. Rueckgabe null oder
+   { site, index, newMask, count, bonusEur, completedAll } mit
+   25 EUR je Ort und 125 EUR (25 + 100 Komplett) am achten Ort. */
+export function checkDiscoveryAt(mask, x, z, inInterior) {
+  if (inInterior) return null;
+  const px = Number(x);
+  const pz = Number(z);
+  if (!Number.isFinite(px) || !Number.isFinite(pz)) return null;
+  const m = normalizeDiscoveryMask(mask);
+  let best = null;
+  let bestDist = Infinity;
+  HESEPE_DISCOVERY_SITES.forEach((site, idx) => {
+    if (m & (1 << idx)) return;
+    const d = Math.hypot(px - site.x, pz - site.z);
+    if (d <= site.radius && d < bestDist) { best = { site, idx }; bestDist = d; }
+  });
+  if (!best) return null;
+  const newMask = m | (1 << best.idx);
+  const count = discoveryCountForMask(newMask);
+  const completedAll = count === DISCOVERY_COUNT;
+  return {
+    site: best.site, index: best.idx, newMask, count,
+    bonusEur: completedAll ? DISCOVERY_BONUS_EUR + DISCOVERY_COMPLETE_BONUS_EUR : DISCOVERY_BONUS_EUR,
+    completedAll
+  };
+}
+/* Kirchturm-Glocke: laeutet zur vollen Stunde, wenn der Spieler
+   draussen und innerhalb von 260 m um die Hesepe Kirche (250, 58)
+   steht. Der allererste Tick (prevHour null/ungueltig) laeutet nie;
+   der Sprung 23 -> 0 (Mitternacht) zaehlt wie jeder Stundenwechsel. */
+export const CHURCH_BELL_RANGE_M = 260;
+export const CHURCH_BELL_CFG = {
+  rangeM: CHURCH_BELL_RANGE_M,
+  x: HESEPE_WORLD.churchX, z: HESEPE_WORLD.churchZ,
+  strikes: 2, strikeGapSec: 1.3, decaySec: 2.8,
+  partials: [[146.83, 0.10, 'sine'], [293.66, 0.14, 'sine'], [587.33, 0.05, 'triangle'], [880, 0.02, 'sine']]
+};
+export function churchBellDistance(x, z) {
+  const px = Number(x);
+  const pz = Number(z);
+  if (!Number.isFinite(px) || !Number.isFinite(pz)) return Infinity;
+  return Math.hypot(px - CHURCH_BELL_CFG.x, pz - CHURCH_BELL_CFG.z);
+}
+function bellHourFloor(hour) {
+  if (hour === null || hour === undefined || hour === '') return null;
+  const h = Number(hour);
+  if (!Number.isFinite(h)) return null;
+  return Math.floor(((h % 24) + 24) % 24);
+}
+export function shouldRingChurchBell(prevHour, currHour, x, z, inInterior) {
+  if (inInterior) return false;
+  const prev = bellHourFloor(prevHour);
+  const curr = bellHourFloor(currHour);
+  if (prev === null || curr === null || prev === curr) return false;
+  return churchBellDistance(x, z) <= CHURCH_BELL_RANGE_M;
+}
+/* Kurzer, warmer Bronzeglocken-Klang aus vier Partialen (D3-Grundton
+   mit Hum/Quint/Obertonen) durch einen Tiefpass. Stumm, bei SFX 0
+   oder ohne laufenden AudioContext entsteht kein einziger Knoten
+   (0 CPU, keine Autoplay-Fehler). opts: { muted, sfxVol, dist }. */
+export function ringChurchBell(ctx, opts = {}) {
+  const o = opts || {};
+  if (o.muted) return { rang: false, strikes: 0 };
+  if (!ctx || ctx.state !== 'running') return { rang: false, strikes: 0 };
+  const sfx = zoneAudioSfxNorm(o.sfxVol);
+  if (sfx <= 0) return { rang: false, strikes: 0 };
+  const dist = Number(o.dist);
+  const att = Number.isFinite(dist)
+    ? Math.max(0.12, Math.min(1, 1 - dist / (CHURCH_BELL_RANGE_M * 1.15)))
+    : 1;
+  const C = CHURCH_BELL_CFG;
+  const vol = 0.16 * sfx * att;
+  try {
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'lowpass';
+    filter.frequency.value = 2400;
+    const master = ctx.createGain();
+    master.gain.value = 1;
+    filter.connect(master);
+    master.connect(ctx.destination);
+    for (let s = 0; s < C.strikes; s++) {
+      const t0 = ctx.currentTime + 0.03 + s * C.strikeGapSec;
+      for (const [freq, peak, type] of C.partials) {
+        const osc = ctx.createOscillator();
+        const g = ctx.createGain();
+        osc.type = type;
+        osc.frequency.value = freq;
+        g.gain.setValueAtTime(Math.max(0.0001, vol * peak), t0);
+        g.gain.exponentialRampToValueAtTime(0.001, t0 + C.decaySec);
+        osc.connect(g);
+        g.connect(filter);
+        osc.start(t0);
+        osc.stop(t0 + C.decaySec + 0.05);
+      }
+    }
+  } catch {
+    return { rang: false, strikes: 0 };
+  }
+  return { rang: true, strikes: C.strikes };
+}
+
 /* ---- 3D-Bau (nur mit THREE, ohne DOM-Zwang) ---- */
 function stdMat(color, roughness = 0.92, metalness = 0.02) {
   return new THREE.MeshStandardMaterial({ color, roughness, metalness });
@@ -3372,6 +3514,27 @@ export function buildHesepeWorld(opts = {}) {
     label('IM REHHAGEN', -260, -78);
     label('BAHNHOF', W.railX, W.stationZ, 34, -8);
     label('KIRCHE', W.churchX, W.churchZ, 0, 20);
+    /* Entdeckungs-Orte: entdeckte leuchten golden mit gruenem Ring,
+       unentdeckte bleiben dezente Punkte (reine Canvas-Marker). */
+    {
+      const dm = normalizeDiscoveryMask(ctx.discoveryMask);
+      HESEPE_DISCOVERY_SITES.forEach((site, idx) => {
+        const sx = mx(site.x);
+        const sz = mz(site.z);
+        if (dm & (1 << idx)) {
+          g.fillStyle = '#f2c21c';
+          g.beginPath(); g.arc(sx, sz, 5, 0, Math.PI * 2); g.fill();
+          g.strokeStyle = '#39d353';
+          g.lineWidth = 2;
+          g.beginPath(); g.arc(sx, sz, 8.5, 0, Math.PI * 2); g.stroke();
+        } else {
+          g.fillStyle = 'rgba(255,255,255,0.35)';
+          g.beginPath(); g.arc(sx, sz, 3, 0, Math.PI * 2); g.fill();
+        }
+      });
+      const prog = doc.getElementById('discoveryProgress');
+      if (prog) prog.textContent = `Entdeckt: ${discoveryCountForMask(dm)}/8 Orte`;
+    }
     // Bus, Zug, Bulli und Spieler.
     g.fillStyle = '#f2b705';
     g.fillRect(mx(busState.x) - 4, mz(busState.z) - 3, 8, 6);

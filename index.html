@@ -71,6 +71,11 @@
     <span id="radioBannerText">RADIO AUS · STUMM</span>
   </div>
 
+  <div id="discoveryBanner" hidden role="status" aria-live="polite">
+    <span id="discoveryBannerTitle">ORT ENTDECKT</span>
+    <span id="discoveryBannerSub">+25 EUR · 1/8 ORTE</span>
+  </div>
+
   <section id="ledgerCard" hidden aria-label="Tageskonto">
     <div class="lg-head"><b>Tageskonto</b><span id="lgDay">Tag 1</span><button id="ledgerCloseBtn" type="button" aria-label="Tageskonto schließen">×</button></div>
     <div class="lg-rows">
@@ -212,7 +217,7 @@
   <section id="worldMapPanel" hidden aria-label="Große Hesepe-Karte">
     <div class="wm-head"><b>Hesepe · 1,4 km</b><span>Taste M schließt</span></div>
     <canvas id="worldMapCanvas" width="680" height="680"></canvas>
-    <div class="wm-legend"><span class="lg-player">Pfeil Spieler</span><span class="lg-bulli">● Bulli</span><span class="lg-bus">■ Bus</span><span class="lg-train">■ RB18</span><span class="lg-gps">● GPS-Ziel</span></div>
+    <div class="wm-legend"><span class="lg-player">Pfeil Spieler</span><span class="lg-bulli">● Bulli</span><span class="lg-bus">■ Bus</span><span class="lg-train">■ RB18</span><span class="lg-gps">● GPS-Ziel</span><span class="lg-disc" id="discoveryProgress">Entdeckt: 0/8 Orte</span></div>
   </section>
 
   <div id="fadeVeil" aria-hidden="true"></div>

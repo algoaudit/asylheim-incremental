@@ -7,7 +7,9 @@ import {
   normalizeTrophyMask, normalizeZoneVisitMask, trophyCountForMask, collectTrophies,
   zoneVisitWithZone, createTrophyToastQueue, enqueueTrophy, dequeueTrophy, dismissVisibleTrophy,
   GFX_STORAGE_KEY, GFX_VIEW_PRESETS, normalizeGfxSettings, fogRangeForPreset,
-  pixelRatioForCap, applyHesepeGfxSettings, formatPerfHudText
+  pixelRatioForCap, applyHesepeGfxSettings, formatPerfHudText,
+  HESEPE_DISCOVERY_SITES, normalizeDiscoveryMask, discoveryCountForMask, checkDiscoveryAt,
+  shouldRingChurchBell, ringChurchBell, churchBellDistance, DISCOVERY_BANNER_MS
 } from './hesepe_world.js';
 
 const $ = (id) => document.getElementById(id);
@@ -986,6 +988,7 @@ function defaultState() {
     milestoneMask: 0,
     trophyMask: 0,
     zoneVisitMask: 0,
+    hesepeDiscoveryMask: 0,
     incrEarned: 0,
     incrStations: 0,
     incrDeliveries: 0,
@@ -1055,6 +1058,7 @@ function loadState() {
   S.milestoneMask = Math.floor(Number(S.milestoneMask) || 0) & 1023;
   S.trophyMask = normalizeTrophyMask(S.trophyMask);
   S.zoneVisitMask = normalizeZoneVisitMask(S.zoneVisitMask);
+  S.hesepeDiscoveryMask = normalizeDiscoveryMask(S.hesepeDiscoveryMask);
   S.incrEarned = Math.max(0, Math.floor(S.incrEarned || 0));
   S.incrStations = Math.max(0, Math.floor(S.incrStations || 0));
   S.incrDeliveries = Math.max(0, Math.floor(S.incrDeliveries || 0));
@@ -3631,6 +3635,72 @@ function toggleTrophyModal(force) {
   const trophyClose = $('trophyCloseBtn');
   if (trophyClose) trophyClose.addEventListener('click', () => toggleTrophyModal(false));
   updateTrophyChip();
+}
+/* Bramsche-Hesepe-Entdeckung (Web-Spiegel von loc-100): reine Regeln
+   in hesepe_world.js. Hier nur dunkelblau-goldenes Banner (3,4 s,
+   oben mittig unter der Topbar), Geldgutschrift, Erfolgs-Fanfare,
+   der Kirchturm-Glockenschlag zur vollen Stunde und die
+   Verdrahtung auf Spielstand (S.hesepeDiscoveryMask) sowie die
+   Weltkarte (ctx.discoveryMask im Hesepe-Tick). Geprueft wird pro
+   Frame; gespeichert wird nur bei einer Neuentdeckung. */
+let discoveryBannerTimer = null;
+let lastDiscoveryHour = null;
+function showDiscoveryBanner(res) {
+  const el = $('discoveryBanner');
+  if (!el || !res || !res.site) return;
+  const title = $('discoveryBannerTitle');
+  const sub = $('discoveryBannerSub');
+  if (res.completedAll) {
+    if (title) title.textContent = 'GANZ HESEPE ENTDECKT!';
+    if (sub) sub.textContent = `+125 EUR · ${res.site.label} · 8/8 ORTE`;
+  } else {
+    if (title) title.textContent = `ORT ENTDECKT: ${res.site.label.toUpperCase()}`;
+    if (sub) sub.textContent = `+25 EUR · ${res.count}/8 ORTE`;
+  }
+  el.hidden = false;
+  el.classList.remove('show');
+  void el.offsetWidth;
+  el.classList.add('show');
+  if (discoveryBannerTimer) window.clearTimeout(discoveryBannerTimer);
+  discoveryBannerTimer = window.setTimeout(() => {
+    discoveryBannerTimer = null;
+    el.classList.remove('show');
+    el.hidden = true;
+  }, DISCOVERY_BANNER_MS);
+}
+function hideDiscoveryBanner() {
+  const el = $('discoveryBanner');
+  if (discoveryBannerTimer) { window.clearTimeout(discoveryBannerTimer); discoveryBannerTimer = null; }
+  if (!el) return;
+  el.classList.remove('show');
+  el.hidden = true;
+}
+function updateDiscoverySystem() {
+  const fx = B.driving ? B.x : player.position.x;
+  const fz = B.driving ? B.z : player.position.z;
+  const inInterior = !!currentInteriorId;
+  const res = checkDiscoveryAt(S.hesepeDiscoveryMask || 0, fx, fz, inInterior);
+  if (res) {
+    S.hesepeDiscoveryMask = res.newMask;
+    S.geld += res.bonusEur;
+    playTone(res.completedAll ? 'coin' : 'buy');
+    if (res.completedAll && soundOn && !menuOpen) {
+      try { ringChurchBell(ensureAudio(), { muted: false, sfxVol: optSfxVol / 100 }); } catch { /* Glocke ist optional */ }
+    }
+    console.log(`[discovery] idx=${res.index} id=${res.site.id} bonus=${res.bonusEur} count=${res.count}/8`);
+    saveState();
+    updateHUD();
+    showDiscoveryBanner(res);
+  }
+  const currHour = clockHourForPhase((DAY_PHASE + elapsedGlobal / DAY_PERIOD) % 1);
+  if (shouldRingChurchBell(lastDiscoveryHour, currHour, fx, fz, inInterior) && soundOn && !menuOpen) {
+    try {
+      ringChurchBell(ensureAudio(), {
+        muted: false, sfxVol: optSfxVol / 100, dist: churchBellDistance(fx, fz)
+      });
+    } catch { /* Glocke ist optional */ }
+  }
+  lastDiscoveryHour = currHour;
 }
 /* Grafik- & Sichtweiten-Menü + F3-Leistungs-HUD (Web): reine Regeln in
    hesepe_world.js. Hier nur Chip, dunkles Modal wie bei Bus/Trophäen,
@@ -10176,6 +10246,7 @@ function animate() {
       focusZ: B.driving ? B.z : player.position.z,
       focusYaw: B.driving ? B.yaw : viewYaw,
       bulliX: B.x, bulliZ: B.z, driving: B.driving,
+      discoveryMask: S.hesepeDiscoveryMask || 0,
       hour: clockHourForPhase((DAY_PHASE + elapsedGlobal / DAY_PERIOD) % 1),
       dayElev, interior: !!currentInteriorId, elapsed: elapsedGlobal, skyDome,
       /* Regen-Finish + Wetterleuchten: 3D-Regen kippt mit B.speed
@@ -10189,6 +10260,7 @@ function animate() {
     });
     updateBusContractsHud(dt);
     updateTrophySystem();
+    updateDiscoverySystem();
     for (const p of settledPeople) facePlayerTurn(p);
     if (resident && resident.state === 'waiting') facePlayerTurn(resident.obj);
     for (const dm of doorwayMeshes) {

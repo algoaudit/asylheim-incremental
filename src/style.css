@@ -1206,7 +1206,7 @@ button:focus-visible, .chip:focus-visible {
 .wm-head span { color: var(--muted); font-size: 11px; }
 #worldMapCanvas { display: block; width: min(680px, calc(100vw - 40px)); height: auto; margin: 0 auto; border-radius: 10px; background: #39412f; cursor: crosshair; }
 .wm-legend { display: flex; gap: 14px; justify-content: center; margin-top: 8px; font-size: 12px; color: var(--muted); flex-wrap: wrap; }
-.lg-bulli { color: #ff8c42; } .lg-bus { color: #f2b705; } .lg-train { color: #e0655a; } .lg-player { color: #ffffff; } .lg-gps { color: #39d353; }
+.lg-bulli { color: #ff8c42; } .lg-bus { color: #f2b705; } .lg-train { color: #e0655a; } .lg-player { color: #ffffff; } .lg-gps { color: #39d353; } .lg-disc { color: #ffd25a; }
 #gpsHud {
   position: fixed; z-index: 46; left: 50%;
   bottom: calc(14px + env(safe-area-inset-bottom));
@@ -1388,6 +1388,38 @@ button:focus-visible, .chip:focus-visible {
 @media (max-width: 620px) {
   #trophyToast { top: calc(156px + env(safe-area-inset-top)); }
 }
+/* Entdeckungs-Banner: dunkelblau-gold, oben mittig unter der Topbar */
+#discoveryBanner {
+  position: fixed; z-index: 43; left: 50%; top: calc(70px + env(safe-area-inset-top));
+  transform: translateX(-50%);
+  display: flex; flex-direction: column; align-items: center; gap: 1px;
+  padding: 9px 22px 10px; text-align: center;
+  background: linear-gradient(180deg, rgba(13, 24, 52, 0.94), rgba(8, 12, 30, 0.94));
+  -webkit-backdrop-filter: blur(8px) saturate(1.25); backdrop-filter: blur(8px) saturate(1.25);
+  border: 2px solid #f2b705; border-radius: 14px;
+  box-shadow: 0 0 22px rgba(242, 183, 5, 0.45), var(--glass-shadow);
+  pointer-events: none;
+}
+#discoveryBanner[hidden] { display: none; }
+#discoveryBanner.show { animation: discoveryBannerInOut 3.4s ease forwards; }
+#discoveryBannerTitle {
+  font-family: "Red Hat Display", "Red Hat Text", sans-serif;
+  font-size: clamp(16px, 3.4vw, 22px); font-weight: 900; letter-spacing: 0.04em;
+  color: #ffd25a; line-height: 1.15; white-space: nowrap;
+}
+#discoveryBannerSub {
+  font-size: 12px; font-weight: 800; color: #f3e9cf; white-space: nowrap;
+}
+@keyframes discoveryBannerInOut {
+  0% { opacity: 0; transform: translateX(-50%) translateY(-14px); }
+  8% { opacity: 1; transform: translateX(-50%) translateY(0); }
+  84% { opacity: 1; transform: translateX(-50%) translateY(0); }
+  100% { opacity: 0; transform: translateX(-50%) translateY(-8px); }
+}
+@media (max-width: 620px) {
+  #discoveryBanner { top: calc(58px + env(safe-area-inset-top)); padding: 7px 14px 8px; }
+  #discoveryBannerTitle { font-size: 15px; }
+}
 @media (max-width: 620px) {
   #streetTachoHud { width: 186px; }
   #streetPill { font-size: 11px; }
@@ -1454,6 +1486,7 @@ body.photo-mode #objective,
 body.photo-mode #toastLog,
 body.photo-mode #radioToast,
 body.photo-mode #radioBanner,
+body.photo-mode #discoveryBanner,
 body.photo-mode #ledgerCard,
 body.photo-mode #contractCard,
 body.photo-mode #busModal,
