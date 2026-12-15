@@ -43,6 +43,12 @@ const SYN_REWARD_RUF = 3;
 const SYN_TIMEOUT_SEK = 90;
 const SYN_REPEAT_SEK = 120;
 const SYN_SPOT = { x: 9.5, z: -6.4 };
+// Chunk C2: dementer Bewohner Hermann (fester Siedler, kein neuer
+// NPC-Typ/Mesh). Alle 35-55 s verlaeuft er sich; 20-s-Fenster mit
+// E-Interaktion in 2 m (+6 Ruf), sonst Beschwerde + Ruf -4.
+const DEMENZ_LEFT_SEK = 20;
+const DEMENZ_MIN_SEK = 35;
+const DEMENZ_SPREAD_SEK = 20;
 const GOAL_SECONDS = 180; // pinned objective window (mirrors PS2 ziel_dauer_sek)
 const ERR_FIRST_SECONDS = 36;
 const ERR_FIRST_SPREAD = 30;
@@ -937,7 +943,7 @@ function defaultState() {
     tanzResolved: 0,
     tanzIgnored: 0,
     essenceReviews: [
-      { stars10: 35, timeSec: 0, text: 'Omar: Essen warm, Betten sauber' },
+      { stars10: 35, timeSec: 0, text: 'Hermann: Essen warm, Betten sauber' },
       { stars10: 45, timeSec: 45, text: 'Priya: Musikstunden sind toll' },
       { stars10: 30, timeSec: 90, text: 'Sara: Dusche morgens zu voll' },
       { stars10: 40, timeSec: 150, text: 'Arjun: Beratung ruhig und klar' }
@@ -959,6 +965,16 @@ function defaultState() {
     incrStations: 0,
     incrDeliveries: 0,
     incrTaxWeeks: 0,
+    demenzNext: 45,
+    demenzActive: false,
+    demenzLeft: 0,
+    demenzPhase: 0,
+    kotActive: false,
+    kotNextIn: 90,
+    kotSpawnT: 0,
+    kotEmergencyT: 0,
+    kotComplaintDone: false,
+    kotPiles: [],
     bulliFuel: 70,
     bulliCargo: 0,
     bulliCargoLv: 0,
@@ -974,6 +990,10 @@ function defaultState() {
     wantedStars: 0,
     wantedCalmT: 0,
     facilities: { solardach: false, sprachkurs: false, garten: false, wallbox: false },
+    westeActive: false,
+    westeIdx: -1,
+    westeCountdown: 0,
+    westeNextIn: 210
   };
 }
 
@@ -1012,6 +1032,25 @@ function loadState() {
   S.incrStations = Math.max(0, Math.floor(S.incrStations || 0));
   S.incrDeliveries = Math.max(0, Math.floor(S.incrDeliveries || 0));
   S.incrTaxWeeks = Math.max(0, Math.floor(S.incrTaxWeeks || 0));
+  S.kotActive = !!S.kotActive;
+  S.kotNextIn = Number(S.kotNextIn);
+  if (!Number.isFinite(S.kotNextIn) || S.kotNextIn <= 0) S.kotNextIn = S.kotActive ? 0 : 70 + Math.random() * 40;
+  S.kotNextIn = Math.max(0, Math.min(200, S.kotNextIn));
+  S.kotSpawnT = Math.max(0, Math.min(30, Number(S.kotSpawnT) || 0));
+  S.kotEmergencyT = Math.max(0, Math.min(3600, Number(S.kotEmergencyT) || 0));
+  S.kotComplaintDone = !!S.kotComplaintDone;
+  if (!Array.isArray(S.kotPiles)) S.kotPiles = [];
+  S.kotPiles = S.kotPiles.filter((p) => p && Number.isFinite(Number(p.x)) && Number.isFinite(Number(p.z)))
+    .map((p) => ({ x: Math.max(-13.5, Math.min(13.5, Number(p.x))), z: Math.max(-8, Math.min(8, Number(p.z))), age: Math.max(0, Math.min(3600, Number(p.age) || 0)) }))
+    .slice(0, 6);
+  if (!S.kotActive && S.kotPiles.length > 0) S.kotActive = true;
+  if (S.kotActive && S.kotPiles.length === 0) { S.kotActive = false; S.kotNextIn = 70 + Math.random() * 40; }
+  S.demenzNext = Math.max(0, Number(S.demenzNext) || 0);
+  S.demenzActive = !!S.demenzActive;
+  S.demenzLeft = Math.max(0, Math.min(DEMENZ_LEFT_SEK, Number(S.demenzLeft) || 0));
+  S.demenzPhase = Math.max(0, Math.min(2, Math.floor(S.demenzPhase || 0)));
+  if (!S.demenzActive) S.demenzPhase = 0;
+  if (!S.demenzActive && S.demenzNext <= 0) S.demenzNext = 45;
   S.bulliCargoLv = Math.max(0, Math.min(3, Math.floor(S.bulliCargoLv || 0)));
   S.bulliTankLv = Math.max(0, Math.min(3, Math.floor(S.bulliTankLv || 0)));
   S.bulliTurboLv = Math.max(0, Math.min(3, Math.floor(S.bulliTurboLv || 0)));
@@ -1060,7 +1099,7 @@ function loadState() {
   S.schlaeger = !!S.schlaeger;
   S.pistole = !!S.pistole;
   S.ammo = Math.max(0, Math.min(6, Math.floor(S.ammo || 0)));
-  S.weaponSlot = Math.max(0, Math.min(3, Math.floor(S.weaponSlot || 0)));
+  S.weaponSlot = Math.max(0, Math.min(4, Math.floor(S.weaponSlot || 0)));
   if (!weaponOwned(S.weaponSlot)) S.weaponSlot = 0;
   if (!S.inventory || typeof S.inventory !== 'object') S.inventory = defaultState().inventory;
   for (const key of Object.keys(defaultState().inventory)) {
@@ -1106,6 +1145,11 @@ function loadState() {
     if (!S.essenceReviews.length) S.essenceReviews = defaultState().essenceReviews;
   }
   if (!(S.weekLeft > 0)) S.weekLeft = WEEK_SECONDS;
+  S.westeActive = !!S.westeActive;
+  S.westeIdx = Math.max(-1, Math.floor(S.westeIdx || 0));
+  if (!S.westeActive) S.westeIdx = -1;
+  S.westeCountdown = Math.max(0, Math.min(25, Number(S.westeCountdown) || 0));
+  S.westeNextIn = Math.max(5, Math.min(300, Number(S.westeNextIn) || 210));
   const taxParams = new URLSearchParams(window.location.search);
   if (taxParams.has('taxAuditNow')) S.weekLeft = 3;
   else if (taxParams.has('taxTest')) S.weekLeft = 6;
@@ -1190,12 +1234,12 @@ const UPGRADES = [
 
 const upgradeCost = (u) => Math.ceil(u.base * Math.pow(u.growth, S[u.id]));
 
-// 4-Slot-Waffeninventar (Spiegel der PS2-Regeln): 0 Faust immer,
-// 1 Messer und 2 Schläger kauft man im Baumarkt (Shop), 3 Pistole.
-// Die Web-Fassung hat keinen Beamten zum Sichern - der Slot bleibt
-// leer, bis es eine Quelle gibt; Schüsse gibt es in der Web-Fassung
-// keine, Anzeige und Kauf bleiben identisch zur PS2-Fassung.
-const WEAPON_NAMES = ['Faust', 'Messer', 'Schläger', 'Pistole'];
+// 5-Slot-Waffeninventar (Spiegel der PS2-Regeln): 0 Faust immer,
+// 1 Messer und 2 Schläger kauft man im Baumarkt (Shop), 3 Pistole (F schießt),
+// 4 Knoblauch aus der Küche (Taste 5), Stink-Hieb im Nahkampf.
+// Eindringlinge: vertreiben mit Besen/Knoblauch (E halten) oder mit
+// Gewalt (Nahkampf/Schuss) - dann Gegenwehr, Blut und Leiche.
+const WEAPON_NAMES = ['Faust', 'Messer', 'Schläger', 'Pistole', 'Knoblauch'];
 const PREIS_MESSER = 25;
 const PREIS_SCHLAEGER = 40;
 const MAG_SIZE = 6;
@@ -1372,11 +1416,14 @@ function updateInvPickups(dt) {
   }
 }
 let weaponKick = 0;
+let playerHp = 100;
+let playerHurtT = 0;
 // Schuss, Blut, Leichen (Spiegel der PS2-Fassung, Laufzeit-Zustand)
 const bloodMarks = [];
 const corpses = [];
 function weaponOwned(slot) {
-  return slot === 0 || (slot === 1 && !!S.messer) || (slot === 2 && !!S.schlaeger) || (slot === 3 && !!S.pistole);
+  return slot === 0 || (slot === 1 && !!S.messer) || (slot === 2 && !!S.schlaeger)
+    || (slot === 3 && !!S.pistole) || (slot === 4 && !!S.hasGarlic);
 }
 function selectWeaponSlot(slot) {
   if (!weaponOwned(slot)) {
@@ -1384,7 +1431,9 @@ function selectWeaponSlot(slot) {
       ? `Slot leer: Messer im Baumarkt kaufen (${eur(PREIS_MESSER)}, Shop unten).`
       : slot === 2
         ? `Slot leer: Schläger im Baumarkt kaufen (${eur(PREIS_SCHLAEGER)}, Shop unten).`
-        : `Slot leer: Pistole im Baumarkt kaufen (${eur(PREIS_PISTOLE)}, Shop unten).`, 'bad');
+        : slot === 3
+          ? `Slot leer: Pistole im Baumarkt kaufen (${eur(PREIS_PISTOLE)}, Shop unten).`
+          : 'Slot leer: Knoblauch in der Küche aufnehmen (E).', 'bad');
     playTone('bad');
     return;
   }
@@ -1447,7 +1496,7 @@ let weaponBarEl = null;
 let weaponBarSig = '';
 function renderWeaponBar() {
   if (!weaponBarEl) return;
-  const sig = [S.weaponSlot, S.messer ? 1 : 0, S.schlaeger ? 1 : 0, S.pistole ? 1 : 0, S.ammo, S.geld].join('|');
+  const sig = [S.weaponSlot, S.messer ? 1 : 0, S.schlaeger ? 1 : 0, S.pistole ? 1 : 0, S.hasGarlic ? 1 : 0, S.ammo, S.geld, Math.round(playerHp)].join('|');
   if (sig === weaponBarSig) return;
   weaponBarSig = sig;
   weaponBarEl.innerHTML = '';
@@ -1464,7 +1513,7 @@ function renderWeaponBar() {
     weaponBarEl.appendChild(b);
   });
   const cur = document.createElement('span');
-  cur.textContent = `· ${WEAPON_NAMES[S.weaponSlot]}${S.pistole ? ` ${S.ammo}/${MAG_SIZE}` : ''}`;
+  cur.textContent = `· ${WEAPON_NAMES[S.weaponSlot]}${S.weaponSlot === 3 && S.pistole ? ` ${S.ammo}/${MAG_SIZE}` : ''} · HP ${Math.max(0, Math.round(playerHp))}`;
   cur.style.cssText = 'color:#ffd75e;font-weight:700;';
   weaponBarEl.appendChild(cur);
   for (const slot of [1, 2, 3]) {
@@ -3603,7 +3652,7 @@ function updatePedestrians(dt) {
 initTraffic();
 initPedestrians();
 
-// Ego-Haende/Waffe an der Kamera (Web ist immer 1st-Person): vier
+// Ego-Haende/Waffe an der Kamera (Web ist immer 1st-Person): fuenf
 // kleine Gruppen, je Slot eine sichtbar. Dezent unten rechts, mit
 // Lauf-Wippen und kurzem Kick beim Waffenwechsel (updateCamera).
 const weaponView = new THREE.Group();
@@ -3681,6 +3730,16 @@ function vmSleeve(parent, x, y, z, flip) {
   flashCore.visible = false;
   flashCore.name = 'muzzleFlashCore';
   g3.add(flashCore);
+  // Slot 4: Knoblauch - Griffhand und weisse Knolle mit gruenem Stiel
+  const g4 = vmGroup();
+  vmSleeve(g4, 0.10, -0.13, 0.10, false);
+  vmFist(g4, 0.05, -0.03, -0.02, 1.05, skin);
+  const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.075, 12, 10), mat(0xf0ead8));
+  bulb.position.set(0.055, 0.045, -0.20);
+  bulb.scale.set(1.0, 1.15, 0.9);
+  g4.add(bulb);
+  const stem = cyl(g4, 0.016, 0.024, 0.11, 0x96a45c, 0.055, 0.145, -0.20);
+  stem.rotation.x = 0.25;
   for (const g of vmSlots) {
     g.traverse((o) => { o.castShadow = false; o.receiveShadow = false; });
   }
@@ -3761,6 +3820,7 @@ function killWebResident(obj) {
   if (!obj || obj.userData.dead) return;
   obj.userData.dead = true;
   obj.userData.bleed = 0;
+  if (obj === westeObj) westeEndEvent();
   obj.rotation.x = -Math.PI / 2;
   obj.position.y = FLOOR_Y + 0.16;
   for (let i = 0; i < 4; i++) addBloodM(obj.position.x, obj.position.z, 0.22 + Math.random() * 0.14);
@@ -3801,10 +3861,13 @@ function hitResident(obj) {
     toast('Treffer auf Leiche. Die ist schon tot.', '');
     return;
   }
+  u.fighterKind = 'resident';
   if (u.hp === undefined) u.hp = 100;
   u.hp -= 60;
   u.bleed = 18;
   u.bloodAcc = 0.7;
+  u.aggro = 10;
+  u.atkCd = 0.65;
   addBloodM(obj.position.x, obj.position.z, 0.24);
   addBloodM(obj.position.x, obj.position.z, 0.17);
   if (u.hp <= 0) {
@@ -3814,6 +3877,43 @@ function hitResident(obj) {
     console.log(`[shot] resident wound hp=${u.hp}`);
   }
   wantedRaise('schuss');
+}
+
+function hitIntruder(obj, dmg, source) {
+  if (!obj) return;
+  const u = obj.userData;
+  if (!u) return;
+  if (u.dead) {
+    toast('Treffer auf Leiche. Der Eindringling ist schon tot.', '');
+    return;
+  }
+  const intr = synIntruders.find((x) => x.obj === obj);
+  u.fighterKind = 'intruder';
+  if (u.hp === undefined) u.hp = 100;
+  u.hp -= dmg;
+  u.bleed = Math.max(u.bleed || 0, source === 'melee' ? 8 : 18);
+  u.bloodAcc = source === 'melee' ? 0.55 : 0.7;
+  u.aggro = 10;
+  u.atkCd = 0.65;
+  addBloodM(obj.position.x, obj.position.z, 0.22);
+  addBloodM(obj.position.x, obj.position.z, 0.15);
+  if (u.hp <= 0) {
+    u.dead = true;
+    u.bleed = 0;
+    u.aggro = 0;
+    obj.rotation.x = -Math.PI / 2;
+    obj.position.y = FLOOR_Y + 0.16;
+    for (let i = 0; i < 4; i++) addBloodM(obj.position.x, obj.position.z, 0.22 + Math.random() * 0.14);
+    if (intr) intr.state = 'dead';
+    corpses.push({ obj, name: 'Eindringling', t: 0, calling: 0, taken: false });
+    toast(source === 'bleed' ? 'Eindringling verblutet - kein Staatsbürger, keine Buße. Müllabfuhr mit E rufen.' : 'Eindringling tot - kein Staatsbürger, keine Buße. Müllabfuhr mit E rufen.', 'bad');
+    console.log(`[corpse] dead intruder source=${source} corpses=${corpses.length}`);
+    saveState();
+    updateHUD();
+  } else {
+    toast(`${source === 'melee' ? WEAPON_NAMES[S.weaponSlot] : 'Schuss'}: Eindringling getroffen (${u.hp} HP) - wehrt sich!`, 'bad');
+    console.log(`[${source}] intruder wound hp=${u.hp} source=${source}`);
+  }
 }
 
 function hitProtected(obj) {
@@ -3850,6 +3950,7 @@ function shootWeb() {
   }
   console.log(`[shot] fired kind=${hit.kind} dist=${hit.d.toFixed(1)} ammo=${S.ammo}`);
   if (hit.kind === 'resident') hitResident(hit.obj);
+  else if (hit.kind === 'intruder') hitIntruder(hit.obj, 60, 'shot');
   else hitProtected(hit.obj);
   updateHUD();
 }
@@ -3875,41 +3976,76 @@ function aimCandidate(maxDist, minDot) {
   if (taxOfficerActor && taxOfficerActor.visible && S.weekLeft <= 20) consider(taxOfficerActor, 'protected');
   for (const c of caregiverActors) consider(c.obj, 'protected');
   for (const x of synIntruders) {
-    if (x.state === 'enter' || x.state === 'in') consider(x.obj, 'protected');
+    if (x.state === 'enter' || x.state === 'in') consider(x.obj, 'intruder');
   }
   return best;
 }
 
 function meleeWeb() {
   weaponKick = 1.2;
-  const hit = aimCandidate(1.7, 0.35);
+  const slot = S.weaponSlot;
+  const hit = aimCandidate(1.9, 0.25);
   playSwing();
+  const dmgBySlot = [10, 32, 24, 0, 14];
+  const bleedBySlot = [0, 12, 4, 0, 2];
+  const kbBySlot = [0.35, 0.22, 0.95, 0, 0.65];
+  const dmg = dmgBySlot[slot] || 10;
+  const bleedAdd = bleedBySlot[slot] || 0;
+  const kb = kbBySlot[slot] !== undefined ? kbBySlot[slot] : 0.35;
+  const wname = WEAPON_NAMES[slot];
   if (!hit) {
     toast('Ins Leere geschlagen.', '');
-    console.log('[melee] swing hit_kind=-1');
+    console.log(`[melee] swing slot=${slot} hit_kind=-1`);
     return;
   }
-  console.log(`[melee] swing slot=${S.weaponSlot} hit_kind=${hit.kind}`);
+  const obj = hit.obj;
+  const u = obj.userData;
+  const dirx = Math.sin(viewYaw);
+  const dirz = Math.cos(viewYaw);
+  obj.position.x = Math.max(-13.2, Math.min(13.2, obj.position.x + dirx * kb));
+  obj.position.z = Math.max(-7.2, Math.min(7.2, obj.position.z + dirz * kb));
+  const intr = synIntruders.find((x) => x.obj === obj);
   if (hit.kind === 'resident') {
-    const dirx = Math.sin(viewYaw);
-    const dirz = Math.cos(viewYaw);
-    hit.obj.position.x = Math.max(-13.2, Math.min(13.2, hit.obj.position.x + dirx * 0.6));
-    hit.obj.position.z = Math.max(-7.2, Math.min(7.2, hit.obj.position.z + dirz * 0.6));
-    if (hit.obj === (resident && resident.obj) && resident) {
+    if (obj === (resident && resident.obj) && resident) {
       const spot = stationSpotFor(STAGES[resident.stageIdx], resident);
       resident.tx = spot.x;
       resident.tz = spot.z;
       resident.state = 'walking';
     }
-    toast('Die Person weicht zurück.', '');
-  } else {
-    const intr = synIntruders.find((x) => x.obj === hit.obj);
-    if (intr && (intr.state === 'enter' || intr.state === 'in')) {
-      intr.scare = Math.min(100, intr.scare + 18);
-      toast('Eindringling zurückgedrängt.', '');
+    u.fighterKind = 'resident';
+    if (u.hp === undefined) u.hp = 100;
+    u.hp -= dmg;
+    u.bleed = Math.max(u.bleed || 0, bleedAdd);
+    u.bloodAcc = 0.55;
+    u.aggro = 9;
+    u.atkCd = 0.75;
+    addBloodM(obj.position.x, obj.position.z, slot === 1 ? 0.20 : 0.12);
+    if (slot === 1) addBloodM(obj.position.x, obj.position.z, 0.14);
+    if (u.hp <= 0) {
+      killWebResident(obj);
+      console.log(`[melee] hit slot=${slot} kind=resident dmg=${dmg} hp=0 lethal=1 aggro=1`);
     } else {
-      toast('Staatsbürger weicht aus.', '');
+      toast(`${wname}: Bewohner getroffen (${u.hp} HP) - wehrt sich!`, 'bad');
+      console.log(`[melee] hit slot=${slot} kind=resident dmg=${dmg} hp=${u.hp} bleed=${u.bleed} aggro=1`);
     }
+  } else if (intr && (intr.state === 'enter' || intr.state === 'in')) {
+    if (slot === 2) intr.scare = Math.min(100, intr.scare + 30);
+    else if (slot === 1) intr.scare = Math.min(100, intr.scare + 26);
+    else if (slot === 4) intr.scare = Math.min(100, intr.scare + 22);
+    else intr.scare = Math.min(100, intr.scare + 14);
+    hitIntruder(obj, dmg, 'melee');
+    console.log(`[melee] hit slot=${slot} kind=intruder dmg=${dmg} aggro=1`);
+  } else {
+    u.fighterKind = 'protected';
+    if (u.hp === undefined) u.hp = 100;
+    u.hp = Math.max(10, u.hp - dmg);
+    u.bleed = Math.max(u.bleed || 0, bleedAdd);
+    u.bloodAcc = 0.55;
+    u.aggro = 9;
+    u.atkCd = 0.75;
+    if (slot === 1) addBloodM(obj.position.x, obj.position.z, 0.16);
+    toast(`${wname}: Staatsbürger getroffen (${u.hp} HP) - wehrt sich!`, 'bad');
+    console.log(`[melee] hit slot=${slot} kind=protected dmg=${dmg} hp=${u.hp} aggro=1`);
   }
 }
 
@@ -3920,6 +4056,7 @@ function attackWeb() {
 }
 
 function updateCombat(dt) {
+  if (playerHurtT > 0) playerHurtT = Math.max(0, playerHurtT - dt);
   const bleed = (obj) => {
     const u = obj.userData;
     if (!u || !u.bleed || u.dead) return;
@@ -3930,12 +4067,229 @@ function updateCombat(dt) {
       u.bloodAcc = 1.1;
       addBloodM(obj.position.x, obj.position.z, 0.12);
     }
-    if (u.hp <= 0) killWebResident(obj);
+    if (u.hp <= 0) {
+      if (u.fighterKind === 'intruder') {
+        hitIntruder(obj, 1, 'bleed');
+      } else if (u.fighterKind === 'protected') {
+        u.hp = 10;
+        u.bleed = 0;
+      } else {
+        killWebResident(obj);
+      }
+    }
   };
   if (resident) bleed(resident.obj);
   const people = [...settledPeople];
   for (const p of people) bleed(p);
+  for (const c of caregiverActors) if (c.obj) bleed(c.obj);
+  if (taxOfficerActor) bleed(taxOfficerActor);
+  for (const x of synIntruders) {
+    if (x.obj && (x.state === 'enter' || x.state === 'in')) bleed(x.obj);
+  }
+  // Echte Nahkaempfe: Getroffene schlagen zurueck, der Spieler hat Leben.
+  const fighters = [];
+  if (resident) fighters.push(resident.obj);
+  for (const p of settledPeople) fighters.push(p);
+  for (const c of caregiverActors) if (c.obj) fighters.push(c.obj);
+  if (taxOfficerActor) fighters.push(taxOfficerActor);
+  for (const x of synIntruders) {
+    if (x.obj && (x.state === 'enter' || x.state === 'in')) fighters.push(x.obj);
+  }
+  for (const obj of fighters) {
+    const u = obj.userData;
+    if (!u || u.dead) continue;
+    if (u.atkCd > 0) u.atkCd = Math.max(0, u.atkCd - dt);
+    if (!(u.aggro > 0)) continue;
+    if (obj === westeObj) continue; // Kamikaze steht zitternd und kämpft nicht
+    u.aggro = Math.max(0, u.aggro - dt);
+    const dx = player.position.x - obj.position.x;
+    const dz = player.position.z - obj.position.z;
+    const d = Math.hypot(dx, dz);
+    if (d < 0.001 || d > 8) continue;
+    if (d > 1.15) {
+      const step = Math.min(1.85 * dt, d - 1.05);
+      obj.position.x = Math.max(-13.2, Math.min(13.2, obj.position.x + (dx / d) * step));
+      obj.position.z = Math.max(-7.2, Math.min(7.2, obj.position.z + (dz / d) * step));
+    }
+    if (d <= 1.35 && !(u.atkCd > 0) && !(playerHurtT > 0)) {
+      const kind = u.fighterKind || 'resident';
+      const dmg = kind === 'protected' ? 10 : kind === 'intruder' ? 8 : 7;
+      playerHp -= dmg;
+      playerHurtT = 0.45;
+      u.atkCd = 1.15;
+      player.position.x = Math.max(-13.2, Math.min(13.2, player.position.x + (dx / d) * 0.28));
+      player.position.z = Math.max(-7.2, Math.min(7.2, player.position.z + (dz / d) * 0.28));
+      console.log(`[fight] npc hit kind=${kind} dmg=${dmg} player_hp=${Math.max(0, Math.round(playerHp))}`);
+      if (playerHp <= 0) {
+        playerHp = 100;
+        S.geld = Math.max(0, S.geld - 10);
+        player.position.set(0, FLOOR_Y, 5.4);
+        viewYaw = Math.PI;
+        viewPitch = 0;
+        if (channel) channel = null;
+        toast('Zusammengeschlagen: 10 EUR Strafe & zurück zum Eingang.', 'bad');
+        playTone('bad');
+        console.log('[fight] player ko penalty=10 checkpoint=entrance');
+        saveState();
+      }
+      updateHUD();
+      break;
+    }
+  }
   updateBlood(dt);
+}
+
+// ---- Kot-Notstand (Web): WC verstopft, Kot im Flur ------------------
+// Eigene Haufen-Liste in S (reine Daten {x,z,age}, kein Mesh im Save).
+// Meshes haelt kotMeshes getrennt; syncKotMeshes gleicht sie ab.
+const KOT_SPOTS = [
+  [9.7, -0.5], [11, -0.5], [10.5, 1.8], [8.5, 0.8],
+  [0, 2.5], [0, -1], [-4, 3], [4, 4], [0, 6], [12.5, -2.5]
+];
+const kotMeshes = [];
+function kotPileCount() { return (S.kotPiles || []).length; }
+function syncKotMeshes() {
+  const piles = S.kotPiles || [];
+  while (kotMeshes.length > piles.length) {
+    const m = kotMeshes.pop();
+    try { scene.remove(m); } catch { /* schon weg */ }
+    try {
+      m.traverse((o) => {
+        if (o.geometry) o.geometry.dispose();
+        if (o.material) o.material.dispose();
+      });
+    } catch { /* schon weg */ }
+  }
+  for (let i = 0; i < piles.length; i++) {
+    if (!kotMeshes[i]) {
+      const g = new THREE.Group();
+      const flat = new THREE.Mesh(new THREE.CircleGeometry(0.36, 14), new THREE.MeshBasicMaterial({ color: 0x4a2f14 }));
+      flat.rotation.x = -Math.PI / 2;
+      flat.position.y = 0.015;
+      g.add(flat);
+      const ball = new THREE.Mesh(new THREE.SphereGeometry(0.26, 12, 10), new THREE.MeshLambertMaterial({ color: 0x6b4423 }));
+      ball.scale.set(1, 0.5, 1);
+      ball.position.y = 0.10;
+      ball.castShadow = true;
+      g.add(ball);
+      kotMeshes.push(g);
+      scene.add(g);
+    }
+    kotMeshes[i].position.set(piles[i].x, FLOOR_Y, piles[i].z);
+    kotMeshes[i].visible = true;
+  }
+}
+function kotSpawnPile() {
+  if (!Array.isArray(S.kotPiles)) S.kotPiles = [];
+  if (S.kotPiles.length >= 6) return false;
+  const spot = KOT_SPOTS[Math.floor(Math.random() * KOT_SPOTS.length)];
+  const x = Math.max(-13.5, Math.min(13.5, spot[0] + (Math.random() - 0.5) * 1.4));
+  const z = Math.max(-8, Math.min(8, spot[1] + (Math.random() - 0.5) * 1.4));
+  S.kotPiles.push({ x, z, age: 0 });
+  S.hygiene = Math.max(0, (S.hygiene || 0) - 1);
+  S.zufrieden = Math.max(0, Math.min(100, (S.zufrieden || 0) - 1));
+  boostNeeds({ sauberkeit: -1 });
+  syncKotMeshes();
+  console.log('[kot] kot_spawn count=' + S.kotPiles.length + ' x=' + x.toFixed(1) + ' z=' + z.toFixed(1) + ' hygiene=' + S.hygiene + ' zufrieden=' + S.zufrieden);
+  return true;
+}
+function kotTrigger() {
+  S.kotActive = true;
+  S.kotEmergencyT = 0;
+  S.kotComplaintDone = false;
+  toast('TOILETTE VERSTOPFT! KOT IM FLUR - Hygiene sinkt. Wische die Haufen mit E weg (1 EUR Trinkgeld).', 'bad');
+  playTone('bad');
+  console.log('[kot] trigger verstopft');
+  kotSpawnPile();
+  S.kotSpawnT = 7 + Math.random() * 2;
+  saveState();
+  updateHUD();
+}
+function kotEndEvent() {
+  S.kotActive = false;
+  S.kotPiles = [];
+  S.kotEmergencyT = 0;
+  S.kotSpawnT = 0;
+  S.kotComplaintDone = false;
+  S.kotNextIn = 70 + Math.random() * 40;
+  syncKotMeshes();
+  toast('WC WIEDER FREI! Alles weggewischt, nur der Gestank bleibt.', 'ok');
+  playTone('ok');
+  console.log('[kot] end cleaned next_in=' + Math.round(S.kotNextIn));
+  saveState();
+  updateHUD();
+}
+function kotNearIndex() {
+  let best = -1;
+  let bd = 1.5;
+  const piles = S.kotPiles || [];
+  for (let i = 0; i < piles.length; i++) {
+    const d = Math.hypot(player.position.x - piles[i].x, player.position.z - piles[i].z);
+    if (d < bd) { bd = d; best = i; }
+  }
+  return best;
+}
+function tryKotClean() {
+  const idx = kotNearIndex();
+  if (idx < 0) return false;
+  S.kotPiles.splice(idx, 1);
+  syncKotMeshes();
+  S.hygiene = Math.min(S.maxHygiene || 10, (S.hygiene || 0) + 1);
+  S.geld += 1;
+  boostNeeds({ sauberkeit: 1 });
+  clampState();
+  console.log('[kot] cleaned remaining=' + S.kotPiles.length + ' geld=' + S.geld + ' hygiene=' + S.hygiene);
+  if (S.kotPiles.length === 0 && S.kotActive) {
+    toast('WEGGEWISCHT! +1 EUR Trinkgeld.', 'ok');
+    playTone('coin');
+    kotEndEvent();
+    return true;
+  }
+  toast('WEGGEWISCHT! +1 EUR Trinkgeld. Noch ' + S.kotPiles.length + ' KOT im Flur.', 'ok');
+  playTone('coin');
+  saveState();
+  updateHUD();
+  return true;
+}
+function updateKot(dt) {
+  if (!(dt > 0)) return;
+  if (!Array.isArray(S.kotPiles)) S.kotPiles = [];
+  if (!S.kotActive) {
+    S.kotNextIn = (Number(S.kotNextIn) || 0) - dt;
+    if (S.kotNextIn <= 0) {
+      if (taxDialogOpen || eventState.def) { S.kotNextIn = 5; return; }
+      kotTrigger();
+    }
+    return;
+  }
+  S.kotEmergencyT = (Number(S.kotEmergencyT) || 0) + dt;
+  let dried = false;
+  for (let i = S.kotPiles.length - 1; i >= 0; i--) {
+    S.kotPiles[i].age = (Number(S.kotPiles[i].age) || 0) + dt;
+    if (S.kotPiles[i].age > 180) { S.kotPiles.splice(i, 1); dried = true; }
+  }
+  if (dried) syncKotMeshes();
+  if (S.kotPiles.length === 0) { kotEndEvent(); return; }
+  S.kotSpawnT = (Number(S.kotSpawnT) || 0) - dt;
+  if (S.kotSpawnT <= 0) {
+    if (S.kotPiles.length < 6) {
+      kotSpawnPile();
+      S.kotSpawnT = 7 + Math.random() * 2;
+      saveState();
+    } else {
+      S.kotSpawnT = 2;
+    }
+  }
+  if (S.kotEmergencyT >= 45 && !S.kotComplaintDone) {
+    S.kotComplaintDone = true;
+    toast('DIE HALLE STINKT! Keiner wischt weg - Beschwerde im Steuer-Panel.', 'bad');
+    playTone('bad');
+    console.log('[kot] stink complaint emergency=' + Math.round(S.kotEmergencyT) + ' count=' + S.kotPiles.length);
+    const first = allTaxEntries()[0];
+    if (first && first.entry) addComplaintFor(first.entry);
+    saveState();
+    updateHUD();
+  }
 }
 
 function corpseNear() {
@@ -3981,7 +4335,7 @@ function updateCorpses(dt) {
         c.taken = true;
         scene.remove(c.obj);
         corpses.splice(i, 1);
-        toast('Abgeholt: Asylant als Sperrmüll entsorgt.', 'ok');
+        toast(c.name === 'Eindringling' ? 'Abgeholt: Eindringling als Sperrmüll entsorgt.' : 'Abgeholt: Asylant als Sperrmüll entsorgt.', 'ok');
         console.log(`[muellabfuhr] removed name=${c.name}`);
         playTone('ok');
       }
@@ -3999,6 +4353,10 @@ let channel = null;
 let taxResidents = [];
 let paperChannel = null;
 let taxDialogOpen = false;
+let demenzTx = 0;
+let demenzTz = 0;
+let demenzStandT = 0;
+let demenzShoutT = 0;
 const complaints = [];
 const caregiverActors = [];
 let taxOfficerActor = null;
@@ -4034,6 +4392,11 @@ const elWealth = document.createElement('span');
 elWealth.className = 'chip';
 elWealth.id = 'resWealth';
 if (elRuf && elRuf.parentNode) elRuf.parentNode.insertBefore(elWealth, elRuf.nextSibling);
+const elKot = document.createElement('span');
+elKot.className = 'chip';
+elKot.id = 'resKot';
+elKot.style.display = 'none';
+if (elHygiene && elHygiene.parentNode) elHygiene.parentNode.insertBefore(elKot, elHygiene.nextSibling);
 const elObjective = $('objectiveText');
 const elProgressWrap = $('progressWrap');
 const elProgressBar = $('progressBar');
@@ -5518,6 +5881,10 @@ function updateHUD() {
   setText(elMoney, 'money', eur(S.geld));
   setText(elFood, 'food', `Essen ${S.essen}/${S.maxEssen || 10}`);
   setText(elHygiene, 'hygiene', `Hygiene ${S.hygiene}/${S.maxHygiene || 10}`);
+  if (elKot) {
+    elKot.style.display = S.kotActive ? '' : 'none';
+    setText(elKot, 'kot', 'KOT: ' + kotPileCount());
+  }
   setText(elResidents, 'residents', `Bewohner ${settledPeople.length}/${capacity()}`);
   setText(elHappy, 'happy', `Zufrieden ${S.zufrieden}%`);
   setText(elTax, 'tax', `Steuer ${fmtWeekSecs(S.weekLeft)} (W${S.weekNum})`);
@@ -5587,6 +5954,14 @@ function updateHUD() {
     label = 'Abwehr!';
     hint = `${roulette.scuffle.taps}/${roulette.scuffle.need} – E tippen!`;
     cls = 'ready';
+  } else if (S.demenzActive && demenzNearHermann()) {
+    label = 'Hermann zurueckbringen';
+    hint = 'E – innerhalb von 20 s';
+    cls = 'ready';
+  } else if (S.demenzActive) {
+    label = 'Hermann verlaufen';
+    hint = 'HERMANN HAT SICH VERLAUFEN';
+    cls = 'waiting';
   } else if (comicActive) {
     label = 'Codebeutel …';
     hint = 'kurz warten';
@@ -5627,6 +6002,10 @@ function updateHUD() {
     const spot = nearPrivSpot();
     label = spot.kind === 'haus' ? 'Zuhause' : 'Privatauto';
     hint = spot.hint;
+    cls = 'ready';
+  } else if (kotNearIndex() >= 0 && !channel && !paperChannel) {
+    label = 'Wegwischen';
+    hint = 'E - KOT: ' + kotPileCount();
     cls = 'ready';
   } else if (typeof canPlayerAct === 'function' && canPlayerAct()) {
     label = 'Machen';
@@ -5722,6 +6101,9 @@ function makePeopleStinky(n) {
 
 function stinkyObjective() {
   const base = currentObjective();
+  const westePrefix = westeActive && westeObj
+    ? `SPRENGWESTE: ${westeName} - ${Math.max(0, Math.ceil(westeCountdown))}s! Weg oder mit E aus 2 m Nähe entschärfen (50 %). `
+    : '';
   const n = countStinky();
   const dirtyPrefix = S.playerDirtyTimer > 0
     ? `Beschmutzt! Duschen (${Math.ceil(S.playerDirtyTimer)}s) – Arbeit langsamer. `
@@ -5729,6 +6111,9 @@ function stinkyObjective() {
   const rSpot = rouletteSpot();
   const roulettePrefix = roulette.active && rSpot
     ? `Illegales Roulette ${rSpot.label} (${Math.round(rouletteSpotDist())} m) – melden oder spielen. `
+    : '';
+  const kotPrefix = S.kotActive
+    ? 'TOILETTE VERSTOPFT! KOT: ' + kotPileCount() + ' im Flur - mit E wegwischen. '
     : '';
   const taxPrefix = (S.eisencodeActive && synActive)
     ? `Herr Eisencode: ${fmtWeekSecs(S.eisencodeLeft)} – Eindringlinge ohne Gewalt vertreiben (Besen + Knoblauch, E halten). `
@@ -5742,7 +6127,7 @@ function stinkyObjective() {
   const body = n > 0
     ? `Es stinkt! ${n} Bewohner an der Dusche mit dem Gartenschlauch abspritzen (E). ${base}`
     : base;
-  return dirtyPrefix + roulettePrefix + taxPrefix + body;
+  return westePrefix + kotPrefix + dirtyPrefix + roulettePrefix + taxPrefix + body;
 }
 
 function tryHoseClean() {
@@ -5793,6 +6178,7 @@ function tryStartChannel(by, actor, silent = false) {
 }
 
 function playerInteract() {
+  if (westeTryDefuse()) return;
   if (rouletteScuffleTapOnInteract()) return;
   if (currentInteriorId && !B.driving) {
     if (portalFadeBusy) return;
@@ -5823,13 +6209,17 @@ function playerInteract() {
   }
   if (potatoPeeling || comicActive) return;
   if (channel) return;
+  if (tryDemenzInteract()) return;
+  if (tryKotClean()) return;
   if (tryCorpseInteract()) return;
   if (!S.hasGarlic && distTo(player, STATIONS.kitchen.spotX, STATIONS.kitchen.spotZ) <= 2.4) {
     S.hasGarlic = true;
     invSyncTools();
-    toast('Knoblauchzehe aufgenommen (Küche) – Geruch schreckt ab.', 'ok');
+    toast('Knoblauchzehe aufgenommen (Küche) – Taste 5: Stink-Hieb im Nahkampf.', 'ok');
     playTone('ok');
     saveState();
+    updateWeaponView();
+    renderWeaponBar();
     updateHUD();
     return;
   }
@@ -5994,6 +6384,149 @@ function updateResident(dt, elapsed) {
     );
     targetMarker.rotation.y += dt * 1.8;
   }
+}
+
+// ---- Chunk C2: dementer Bewohner Hermann (Web-Spiegel von PS2) ---
+// Hermann ist der erste eingezogene Siedler (settledPeople[0], kein
+// neuer Typ/Mesh). Er verlaeuft sich zu einer falschen Station,
+// laeuft Slalom, bleibt stehen und ruft. E in 2 m bringt ihn in
+// 20 s zurueck (+6 Ruf); sonst Beschwerde + Ruf -4. Keine normale
+// Stationsarbeit in der Phase (er ist settled, laeuft nicht im
+// STAGES-Fluss). Sprengweste (C1) hat Vorrang: optionale Kopplung
+// ueber global gesetzte Flags bzw. den laufenden Synagogen-Einsatz.
+function demenzHermannObj() {
+  const obj = settledPeople.length ? settledPeople[0] : null;
+  if (obj) obj.userData.hermann = true;
+  return obj;
+}
+function demenzNearHermann() {
+  const obj = demenzHermannObj();
+  return !!obj && !(obj.userData && obj.userData.dead)
+    && distTo(player, obj.position.x, obj.position.z) <= 2.0;
+}
+function demenzPickWrongSpot() {
+  const spots = [
+    { x: STATIONS.desk.spotX, z: STATIONS.desk.spotZ },
+    { x: STATIONS.kitchen.spotX, z: STATIONS.kitchen.spotZ },
+    { x: STATIONS.shower.spotX, z: STATIONS.shower.spotZ },
+    { x: STATIONS.office.spotX, z: STATIONS.office.spotZ },
+    { x: STATIONS.workshop.spotX, z: STATIONS.workshop.spotZ },
+    { x: STATIONS.entrance.spotX, z: STATIONS.entrance.spotZ }
+  ];
+  let idx = Math.floor(Math.random() * spots.length);
+  const obj = demenzHermannObj();
+  if (obj) {
+    for (let k = 0; k < spots.length; k++) {
+      const s = spots[idx];
+      if (Math.hypot(s.x - obj.position.x, s.z - obj.position.z) > 2.5) break;
+      idx = (idx + 1) % spots.length;
+    }
+  }
+  demenzTx = spots[idx].x;
+  demenzTz = spots[idx].z;
+}
+function demenzWesteBlockiert() {
+  if (typeof westeAktiv !== 'undefined' && westeAktiv) return true;
+  if (typeof sprengwesteAktiv !== 'undefined' && sprengwesteAktiv) return true;
+  if (typeof westeActive !== 'undefined' && westeActive) return true;
+  if (S && S.westeActive) return true;
+  return !!synActive;
+}
+function demenzEnd(ok) {
+  S.demenzActive = false;
+  S.demenzLeft = 0;
+  S.demenzPhase = 0;
+  demenzStandT = 0;
+  demenzShoutT = 0;
+  S.demenzNext = DEMENZ_MIN_SEK + Math.random() * DEMENZ_SPREAD_SEK;
+  const obj = demenzHermannObj();
+  if (obj && !(obj.userData && obj.userData.dead)) {
+    const slot = BED_SLOTS[0];
+    settledMovers.push({ obj, tx: slot[0], tz: slot[1] + 1.55 });
+  }
+  if (ok) {
+    S.ruf = Math.max(0, Math.min(100, S.ruf + 6));
+    toast('HERMANN WIEDER DA – Hermann ist zurueck an seinem Bett.', 'ok');
+    spawnFloater('+6 Ruf', 'pos');
+    playTone('ok');
+    console.log(`[demenz] demenz_ok ruf=${S.ruf}`);
+    saveState();
+  }
+}
+function demenzFail() {
+  const entry = taxResidents.length ? taxResidents[0] : null;
+  demenzEnd(false);
+  S.ruf = Math.max(0, Math.min(100, S.ruf - 4));
+  toast('HERMANN STEHT IM FLUR UND SINGT – Beschwerde, Ruf \u22124.', 'bad');
+  playTone('bad');
+  console.log(`[demenz] demenz_fail ruf=${S.ruf}`);
+  if (entry && typeof addComplaintFor === 'function') {
+    try { addComplaintFor(entry); } catch { /* Beschwerde optional */ }
+  } else {
+    complaints.push({ entry: entry || null, name: 'Hermann', anzeige: false });
+  }
+  saveState();
+}
+function tryDemenzInteract() {
+  if (!S.demenzActive) return false;
+  const obj = demenzHermannObj();
+  if (!obj || (obj.userData && obj.userData.dead)) return false;
+  if (distTo(player, obj.position.x, obj.position.z) > 2.0) return false;
+  demenzEnd(true);
+  updateHUD();
+  return true;
+}
+function updateDemenz(dt, elapsed) {
+  const obj = demenzHermannObj();
+  if (S.demenzActive) {
+    if (!obj || (obj.userData && obj.userData.dead)) {
+      // Hermann gerade settled/weg: sauber abbrechen, keine Strafe.
+      S.demenzActive = false;
+      S.demenzPhase = 0;
+      S.demenzNext = DEMENZ_MIN_SEK;
+      return;
+    }
+    S.demenzLeft -= dt;
+    if (S.demenzLeft <= 0) { demenzFail(); return; }
+    if (S.demenzPhase === 2) {
+      demenzStandT -= dt;
+      demenzShoutT -= dt;
+      if (demenzShoutT <= 0) {
+        demenzShoutT = 2;
+        toast(Math.random() < 0.5
+          ? 'Hermann: \u201eWO IST DIE K\u00dcCHE?"'
+          : 'Hermann: \u201eBIN ICH HIER RICHTIG?"', 'info');
+      }
+      if (demenzStandT <= 0) {
+        S.demenzPhase = 1;
+        demenzPickWrongSpot();
+      }
+      return;
+    }
+    const wigX = Math.sin(elapsed * 2.1) * 0.7;
+    const wigZ = Math.cos(elapsed * 1.7) * 0.7;
+    if (moveTowards(obj, demenzTx + wigX, demenzTz + wigZ, dt, 2.0)) {
+      S.demenzPhase = 2;
+      demenzStandT = 4;
+      demenzShoutT = 0;
+      toast('Hermann steht ratlos: \u201eWO IST DIE K\u00dcCHE?"', 'info');
+    }
+    return;
+  }
+  if (!obj || (obj.userData && obj.userData.dead)) return;
+  if (settledPeople.length < 2) return; // erst ab 2 eingezogenen Bewohnern
+  S.demenzNext -= dt;
+  if (S.demenzNext > 0) return;
+  if (demenzWesteBlockiert()) { S.demenzNext = 5; return; }
+  S.demenzActive = true;
+  S.demenzLeft = DEMENZ_LEFT_SEK;
+  S.demenzPhase = 1;
+  demenzStandT = 0;
+  demenzShoutT = 0;
+  demenzPickWrongSpot();
+  toast('HERMANN HAT SICH VERLAUFEN – E: Hermann zurueckbringen (20 s).', 'bad');
+  playTone('bad');
+  console.log('[demenz] demenz_start resident=Hermann');
 }
 
 let automations = [];
@@ -6208,7 +6741,10 @@ function updatePotato(dt) {
   }
 }
 function clearSynIntruders() {
-  for (const x of synIntruders) { try { scene.remove(x.obj); } catch { /* schon weg */ } }
+  for (const x of synIntruders) {
+    if (corpses.some((c) => c.obj === x.obj)) continue; // Leiche bleibt fuer die Muellabfuhr sichtbar
+    try { scene.remove(x.obj); } catch { /* schon weg */ }
+  }
   synIntruders = [];
 }
 function synTriggerW() {
@@ -6672,7 +7208,7 @@ function runTaxAudit() {
   pushEssenceReview(Math.round(auditStars * 10),
     auditStars < ESSENCE_STRAFE_UNTER ? 'Landkreis: Bitte sofort nachbessern'
       : auditStars >= ESSENCE_BONUS_AB ? 'Landkreis lobt ruhiges Heim'
-        : 'Omar: Papiere im Griff, weiter so');
+        : 'Hermann: Papiere im Griff, weiter so');
   saveState();
   updateHUD();
 }
@@ -6877,7 +7413,7 @@ function buildShop() {
   const head = document.createElement('button');
   head.type = 'button';
   head.disabled = true;
-  head.innerHTML = '<b>Baumarkt – Waffen</b><span>Für die Slots 2 bis 4 · Tasten 1–4 wechseln, F schlägt zu/schießt</span><span class="lvl"></span><span class="cost"></span>';
+  head.innerHTML = '<b>Baumarkt – Waffen</b><span>Für die Slots 2 bis 5 · Tasten 1–5 wechseln, F schlägt zu/schießt</span><span class="lvl"></span><span class="cost"></span>';
   shop.appendChild(head);
   for (const slot of [1, 2, 3]) {
     const btn = document.createElement('button');
@@ -8179,7 +8715,7 @@ function tanzTrigger() {
     { name: 'Priya', body: 0xc85278, skin: SKIN[2], cap: 0xe08c28 },
     { name: 'Arjun', body: 0x289898, skin: SKIN[2], cap: 0x285a5a },
     { name: 'Sara', body: 0xb23a2e, skin: SKIN[1], cap: 0x8a3b2e },
-    { name: 'Omar', body: 0xb27828, skin: SKIN[2], cap: 0x3d6b7a }
+    { name: 'Hermann', body: 0xb27828, skin: SKIN[2], cap: 0x3d6b7a }
   ];
   tanzActors = defs.map((d, i) => {
     const obj = makePerson(d.body, d.skin, d.cap);
@@ -8293,6 +8829,188 @@ function updateTanzEvent(dt) {
     }
     tanzTrigger();
   }
+}
+// ---- Sprengwesten-Event (Kamikaze, Web-Spiegel der PS2-Regel) ------
+// Alle 180-240 s (Zufall, erst ab Woche 2) wird ein eingezogener
+// Bewohner zum Kamikaze mit blinkender roter Weste: 25 s Countdown,
+// dann Explosion (55 HP im Umkreis von 3,5 m, Leiche per Müllabfuhr
+// für 10 EUR) oder Entschärfung mit E aus 2 m Nähe (50 %: +20 EUR,
+// +2 Ruf; Fehlschlag = sofortige Explosion). Flag, Index und Timer
+// stehen im Save (S.weste*); ein aktives Event wird einmal
+// wiederhergestellt, nie verdoppelt.
+let westeActive = false;
+let westeObj = null;
+let westeIdx = -1;
+let westeName = '';
+let westeCountdown = 0;
+let westeVest = null;
+function westeNextDelay() { return 180 + Math.random() * 60; }
+function westeClearVest() {
+  if (westeVest) {
+    if (westeVest.parent) westeVest.parent.remove(westeVest);
+    westeVest = null;
+  }
+  if (westeObj) westeObj.rotation.z = 0;
+}
+function westeEndEvent() {
+  westeClearVest();
+  westeActive = false;
+  westeObj = null;
+  westeIdx = -1;
+  westeName = '';
+  westeCountdown = 0;
+  S.westeActive = false;
+  S.westeIdx = -1;
+  S.westeCountdown = 0;
+  S.westeNextIn = westeNextDelay();
+}
+function westeAttachVest(obj) {
+  westeClearVest();
+  westeVest = box(obj, 0.74, 0.56, 0.74, 0xd92323, 0, 1.12, 0);
+  westeVest.visible = true;
+}
+function westeTrigger(idx) {
+  const obj = settledPeople[idx];
+  if (!obj || obj.userData.dead) return;
+  westeActive = true;
+  westeObj = obj;
+  westeIdx = idx;
+  const entry = taxResidents[idx];
+  westeName = entry && entry.name ? entry.name : 'Asylant';
+  westeCountdown = 25;
+  for (let i = settledMovers.length - 1; i >= 0; i--) {
+    if (settledMovers[i].obj === obj) settledMovers.splice(i, 1);
+  }
+  westeAttachVest(obj);
+  S.westeActive = true;
+  S.westeIdx = idx;
+  S.westeCountdown = 25;
+  S.westeNextIn = westeNextDelay();
+  toast(`SPRENGWESTE: ${westeName}! 25 SEKUNDEN - WEG ODER SICHERHEITSDIENST. Die Weste blinkt rot, der Asylant steht zitternd da. Mit E aus 2 m Nähe entschärfen (50 %).`, 'bad');
+  console.log(`[weste_countdown] start resident=${westeName} seconds=25 idx=${idx}`);
+  playTone('bad');
+  saveState();
+  updateHUD();
+}
+function westeExplode() {
+  if (!westeActive || !westeObj) return;
+  const obj = westeObj;
+  const name = westeName || 'Asylant';
+  const ex = obj.position.x;
+  const ez = obj.position.z;
+  const px = player.position.x;
+  const pz = player.position.z;
+  westeEndEvent();
+  if (!obj.userData.dead) killWebResident(obj);
+  const splashes = 8 + Math.floor(Math.random() * 5);
+  for (let i = 4; i < splashes; i++) addBloodM(ex, ez, 0.26 + Math.random() * 0.1);
+  const victims = [...settledPeople];
+  if (resident && resident.obj && !resident.obj.userData.dead) victims.push(resident.obj);
+  for (const p of victims) {
+    if (p === obj || p.userData.dead) continue;
+    if (Math.hypot(p.position.x - ex, p.position.z - ez) > 3.5) continue;
+    const u = p.userData;
+    if (u.hp === undefined) u.hp = 100;
+    u.hp -= 55;
+    if (u.hp <= 0) killWebResident(p);
+  }
+  for (const x of synIntruders) {
+    if (!x.obj || x.userData.dead || !(x.state === 'enter' || x.state === 'in')) continue;
+    if (Math.hypot(x.obj.position.x - ex, x.obj.position.z - ez) > 3.5) continue;
+    const iu = x.obj.userData;
+    if (iu.hp === undefined) iu.hp = 100;
+    iu.hp -= 55;
+    if (iu.hp <= 0) hitIntruder(x.obj, 0, 'shot');
+  }
+  if (Math.hypot(px - ex, pz - ez) <= 3.5) playerHp -= 55;
+  toast(`KAMIKAZE HOCHGEGANGEN! ${name} zerlegt - Müllabfuhr holt die Leiche für 10 EUR.`, 'bad');
+  toast(`+${splashes} Blutspritzer. Alle im Umkreis von 3,5 m verlieren 55 HP.`, 'bad');
+  console.log(`[weste_exploded] resident=${name} splashes=${splashes} player_hp=${Math.max(0, Math.round(playerHp))} geld=${S.geld}`);
+  playTone('bad');
+  if (playerHp <= 0) {
+    playerHp = 100;
+    S.geld = Math.max(0, S.geld - 10);
+    player.position.set(0, FLOOR_Y, 5.4);
+    viewYaw = Math.PI;
+    viewPitch = 0;
+    if (channel) channel = null;
+    toast('Von der Explosion zerlegt: 10 EUR Strafe und zurück zum Eingang.', 'bad');
+    console.log('[weste] player ko penalty=10 checkpoint=entrance');
+  }
+  saveState();
+  updateHUD();
+}
+function westeTryDefuse() {
+  if (!westeActive || !westeObj || westeObj.userData.dead) return false;
+  if (distTo(player, westeObj.position.x, westeObj.position.z) > 2.0) return false;
+  const name = westeName || 'Asylant';
+  if (Math.random() < 0.5) {
+    westeEndEvent();
+    S.geld += 20;
+    S.ruf = Math.max(0, Math.min(100, (S.ruf || 0) + 2));
+    clampState();
+    toast(`Weste entschärft! ${name} lebt. +20 € Finderlohn, Ruf +2.`, 'ok');
+    console.log(`[weste_entschaerft] resident=${name} geld=${S.geld} ruf=${S.ruf}`);
+    playTone('coin');
+    saveState();
+    updateHUD();
+    return true;
+  }
+  console.log(`[weste] defuse failed resident=${name} countdown=${Math.max(0, Math.ceil(westeCountdown))}`);
+  westeExplode();
+  return true;
+}
+function updateWeste(dt) {
+  if (westeActive) {
+    if (!westeObj || westeObj.userData.dead) {
+      westeEndEvent();
+      return;
+    }
+    westeCountdown -= dt;
+    S.westeCountdown = Math.max(0, westeCountdown);
+    const liveIdx = settledPeople.indexOf(westeObj);
+    if (liveIdx >= 0) { westeIdx = liveIdx; S.westeIdx = liveIdx; }
+    if (westeVest) westeVest.visible = Math.floor(elapsedGlobal * 3) % 2 === 0;
+    westeObj.rotation.z = Math.sin(elapsedGlobal * 35) * 0.045;
+    westeObj.rotation.y = Math.atan2(player.position.x - westeObj.position.x, player.position.z - westeObj.position.z);
+    if (westeCountdown <= 0) westeExplode();
+    return;
+  }
+  if ((S.weekNum || 1) < 2) return; // erst nach der ersten Woche
+  if (!(S.westeNextIn > 0)) S.westeNextIn = westeNextDelay();
+  S.westeNextIn -= dt;
+  if (S.westeNextIn > 0) return;
+  if (!settledPeople.length) {
+    S.westeNextIn = 10;
+    return;
+  }
+  westeTrigger(Math.floor(Math.random() * settledPeople.length));
+}
+function westeRestore() {
+  if (!S.westeActive) {
+    if (!(S.westeNextIn > 0)) S.westeNextIn = westeNextDelay();
+    return;
+  }
+  const idx = Math.floor(S.westeIdx || 0);
+  const obj = idx >= 0 && idx < settledPeople.length ? settledPeople[idx] : null;
+  if (!obj || obj.userData.dead) {
+    S.westeActive = false;
+    S.westeIdx = -1;
+    S.westeCountdown = 0;
+    S.westeNextIn = westeNextDelay();
+    return;
+  }
+  const entry = taxResidents[idx];
+  westeActive = true;
+  westeObj = obj;
+  westeIdx = idx;
+  westeName = entry && entry.name ? entry.name : 'Asylant';
+  westeCountdown = S.westeCountdown > 0 ? Math.min(25, S.westeCountdown) : 25;
+  westeAttachVest(obj);
+  for (let i = settledMovers.length - 1; i >= 0; i--) {
+    if (settledMovers[i].obj === obj) settledMovers.splice(i, 1);
+  }
+  console.log(`[weste_countdown] restored resident=${westeName} seconds=${Math.ceil(westeCountdown)} idx=${idx}`);
 }
 // Essence-HUD-Chip (dynamisch, ohne HTML-Aenderung) + Essence-App-Panel
 // im Steuer-Panel (einklappbar). Kein Eingriff in style.css noetig.
@@ -8438,7 +9156,7 @@ window.addEventListener('keydown', (e) => {
   }
   if (e.code === 'KeyQ' && !e.repeat && tanzActive && !paperChannel && !channel
     && distTo(player, TANZ_X, TANZ_Z) <= 2.8) tanzAdvance('circle');
-  if (!e.repeat && ['Digit1', 'Digit2', 'Digit3', 'Digit4'].includes(e.code)) {
+  if (!e.repeat && ['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5'].includes(e.code)) {
     selectWeaponSlot(Number(e.code.slice(-1)) - 1);
   }
   if (e.code === 'KeyF' && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) {
@@ -8828,6 +9546,7 @@ function animate() {
   if (!menuOpen) { // Hauptmenü offen: Welt steht, nur Bild bleibt
     updatePlayer(dt);
     updateResident(dt, elapsedGlobal);
+    updateDemenz(dt, elapsedGlobal);
     updateCombat(dt);
     updateCorpses(dt);
     updateAutomations(dt);
@@ -8841,7 +9560,9 @@ function animate() {
     updateEvents(dt);
     updateNeeds(dt);
     updateTanzEvent(dt);
+    updateWeste(dt);
     updateRoulette(dt);
+    updateKot(dt);
     updateWanted(dt);
     updateFacilities(dt);
     updateUltimateSystems(dt);
@@ -8893,6 +9614,8 @@ function animate() {
 
 restoreSettledPeople();
 restoreComplaints();
+syncKotMeshes();
+westeRestore();
 updateBeds();
 syncAutomations();
 syncCaregivers();
@@ -8918,7 +9641,7 @@ document.body.appendChild(crosshairEl);
 const helpBodyEl = $('helpBody');
 if (helpBodyEl) {
   const hp = document.createElement('p');
-  hp.innerHTML = '<b>Waffen:</b> Tasten 1–4 wechseln Faust/Messer/Schläger/Pistole, <b>F</b> schlägt zu oder schießt (Pistole mit Zielkreuz). Pistole (120 EUR, Munition 12 EUR), Messer und Schläger gibt es im Baumarkt. Bewohner bluten aus, die Müllabfuhr holt Leichen mit <b>E</b> (10 EUR). Ein Schuss auf Staatsbürger kostet 25 EUR und setzt euch an den Eingang zurück.';
+  hp.innerHTML = '<b>Waffen:</b> Tasten 1–5 wechseln Faust/Messer/Schläger/Pistole/Knoblauch, <b>F</b> schlägt zu oder schießt (Pistole mit Zielkreuz). Pistole (120 EUR, Munition 12 EUR), Messer und Schläger gibt es im Baumarkt. Bewohner bluten aus, die Müllabfuhr holt Leichen mit <b>E</b> (10 EUR). Ein Schuss auf Staatsbürger kostet 25 EUR und setzt euch an den Eingang zurück.';
   helpBodyEl.appendChild(hp);
   const dp = document.createElement('p');
   dp.innerHTML = '<b>Heim-Bulli und Dorf:</b> Durch den Eingang nach Süden ins Dorf Hesepe laufen. Am Bulli (Parkring) <b>F</b> einsteigen, <b>W/S</b> fahren, <b>A/D</b> lenken, <b>H</b> hupt, <b>E</b> tankt an der Tankstelle (10 EUR) und lädt am Hallenparkplatz ab. Goldene Türringe zu Fuß mit <b>E</b> betreten: Bank, Baumarkt, Nahversorger, Tankstelle und Privathaus als echte Innenräume mit Schalter, Ausgang am grün-goldenen Ring an der Tür.';
@@ -9099,6 +9822,20 @@ window.__asylRoulette = {
   tap: () => rouletteScuffleTapOnInteract(),
   cycleBet: () => { rouletteCycleBet(); return roulette.bet; },
   cycleStake: () => { rouletteCycleStake(); return rouletteStake(); }
+};
+window.__asylKot = {
+  snapshot: () => ({
+    active: !!S.kotActive,
+    count: kotPileCount(),
+    nextIn: Math.max(0, Math.round(S.kotNextIn || 0)),
+    spawnIn: Math.max(0, Math.round(S.kotSpawnT || 0)),
+    emergency: Math.round(S.kotEmergencyT || 0),
+    hygiene: S.hygiene,
+    zufrieden: S.zufrieden,
+    geld: S.geld
+  }),
+  triggerNow: () => { if (!S.kotActive) kotTrigger(); return S.kotActive; },
+  cleanNear: () => tryKotClean()
 };
 window.__asylWanted = {
   cfg: WANTED_CFG,

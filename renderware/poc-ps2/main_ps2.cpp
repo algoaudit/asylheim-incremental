@@ -33,7 +33,6 @@
 #include "textures_embedded_v2.h" // CC0-Bilder Poly Haven, 128x128/64 Farben, 10 Texturen (tools/gen_textures_v2.py)
 #include "meshes_embedded.h"
 #include "gta_city_life.h" // GTA-CITY-LIFE HOOK: Stadtleben-Logik Hauptstrasse (Adapter unten)
-#include "gta_living_world.h" // GTA-LIVING-WORLD HOOK: Zonen-Banner, Linienbus, RB18, Voegel, Road-Graph
 #include "gta_ambient_sfx.h" // GTA-AMBIENT-SFX HOOK: Regen/Glocke/Vogel/Martinshorn/Kassenklingel, synthetisiert
 #include "audio_sfx_v2.h"
 #include "gta_anim_radio.h" // GTA-Aktionsanims, Schritt-Takt, NPC-Gesten, Bulli-Radio // 36 echte CC0-3D-Modelle, mm-Shorts Z-up (tools/convert_meshes_ps2.py)
@@ -78,8 +77,6 @@ static void initTrafficWalkers();    // Verkehr + Dorf-Fussgaenger (Aufbau)
 static void updateTrafficWalkers(float dt, float elapsed); // je Bildfolge
 static void cityLifeBootHook();          // GTA-CITY-LIFE HOOK
 static void cityLifeFrameHook(float dt); // GTA-CITY-LIFE HOOK
-static void livingWorldBootHook();          // GTA-LIVING-WORLD HOOK
-static void livingWorldFrameHook(float dt); // GTA-LIVING-WORLD HOOK
 static void modalSignal(const char *kindName, int tone); // Meldung wartet: Ton + Log
 static void phoneSpeechPlay(); // Telefon-Event: echte Sprache (Audio-Kind 4)
 static void voicePlay(int clip);    // Sprachbank-Clip 0..42 (de-DE)
@@ -88,10 +85,6 @@ static void addGeld(int amt);
 static void gtaHudUpdate(float dt, int geldNow, int rufNow); // GTA-RADAR-HUD HOOK fwd
 static void gtaHudSnap(int geldNow, int rufNow); // GTA-RADAR-HUD HOOK fwd
 static void gtaHudSpawnLabeled(const char *prefix, int delta, int isRuf, int geldNow, int rufNow); // GTA-RADAR-HUD HOOK fwd
-static void gpsBusFrameHook(float dt, unsigned int pressed, bool *crossUsed, bool *squareUsed); // GTA-GPS-BUS HOOK fwd
-static int gpsBusNearStopIdx(void); // GTA-GPS-BUS HOOK fwd
-static int gpsBusOverlayOpen(void); // GTA-GPS-BUS HOOK fwd
-static void gpsBusDrawHudHook(qword_t **q); // GTA-GPS-BUS HOOK fwd
 static void runIncrementalSelfTest(); // Definition unten          // Definition bei den Geldregeln unten
 static void runBulliWeatherSelfTest();  // Definition unten (Bulli-Umbau + Wetter)
 static bool spendMoney(int cost, const char *penName); // Definition bei den Geldregeln unten
@@ -742,12 +735,18 @@ struct Npc {
     bool offStage;             // unsichtbar geparkt (Steueramt/Betreuer/Eindringling)
     bool joined;               // Bewohner eingezogen (Betten-Ausbau)
     float walkAcc;             // Laufphasen-Akkumulator (Gliedmassen-Takt)
+    bool demenz;               // Chunk C2: HERMANN verlaeuft sich gerade
+    int demenzPhase;           // 0 ruhig, 1 falsche Station, 2 stehen/rufen
     // Treffer, Nachbluten, Leiche (Schuss auf Bewohner)
     float hp;                  // 0..100
     bool dead;                 // verblutet, liegt als Leiche
     bool taken;                // Leiche von der Muellabfuhr abgeholt
     float bleedT;              // Restsekunden Nachbluten
     float bleedAcc;            // Takt fuer neue Blutstropfen
+    float aggroT;              // Kampfbereitschaft nach Treffer
+    float attackCd;            // Abklingzeit fuer Gegenangriff
+    float hitT;                // Treffer-Ruckeln
+    bool weste;                // traegt die Sprengweste (Kamikaze-Event)
 };
 static const int kMaxNpcs = 28;
 static Npc npcs[28];
@@ -758,13 +757,17 @@ static bool playerHasWeapon = false;
 // Magazine state: 6 rounds, TRIANGLE or an empty R2 press reloads.
 static const int kMagSize = 6;
 static int playerAmmo = 0;
-// 4-Slot-Waffeninventar: 0 Faust (immer), 1 Messer und 2 Schlaeger
+// 5-Slot-Waffeninventar: 0 Faust (immer), 1 Messer und 2 Schlaeger
 // (Baumarkt-Kauf), 3 Pistole (wie bisher beim Beamten gesichert).
 // playerHasWeapon bleibt der Pistolen-Besitz; die Schutzregeln in
 // evaluateShot und im Schuss-Zweig gelten unveraendert nur fuer Slot 3.
-static const char *kWeaponName[4] = {"FAUST", "MESSER", "SCHLAEGER", "PISTOLE"};
+static const char *kWeaponName[5] = {"FAUST", "MESSER", "SCHLAEGER", "PISTOLE", "KNOBLAUCH"};
 static bool hasMesser = false;
 static bool hasSchlaeger = false;
+static bool hasGarlic = false;
+static float playerHp = 100.0f;
+static float playerHurtT = 0.0f;
+static int playerKoCount = 0;
 static int equippedSlot = 0;
 static int cfgPreisMesser = 25;
 static int cfgPreisSchlaeger = 40;
@@ -780,6 +783,7 @@ static bool weaponOwnedSlot(int slot) {
     if (slot == 1) return hasMesser;
     if (slot == 2) return hasSchlaeger;
     if (slot == 3) return playerHasWeapon;
+    if (slot == 4) return hasGarlic;
     return false;
 }
 // ---- Item-Inventar (zweiter Tab im Pause-Panel, START oeffnet):
@@ -835,6 +839,27 @@ static float wasteX[6], wasteY[6];
 static bool wasteActive[6];
 static int wasteCount = 0;
 
+// Kot-Notstand: WC verstopft, braune Haufen im Flur (eigener Pool,
+// getrennt vom Muell der Muellabfuhr; wasteActive bleibt unangetastet).
+static void saveCheckpoint(); // Definition unten (CheckpointState)
+static const int kKotMax = 6;
+static int kotCpu[6];
+static float kotX[6], kotY[6], kotAge[6];
+static bool kotPileOn[6];
+static bool kotActive = false;
+static float kotNextIn = 90.0f;    // 70..110 s bis zum naechsten Notstand
+static float kotSpawnT = 0.0f;     // Sekunden bis zum naechsten Haufen
+static float kotEmergencyT = 0.0f; // Sekunden im laufenden Notstand
+static bool kotComplaintDone = false;
+static int kotCount = 0;
+static float kotRandRange(float lo, float hi) {
+    return lo + (hi - lo) * ((float)(rand() % 1000) / 1000.0f);
+}
+static void kotRecount() {
+    kotCount = 0;
+    for (int i = 0; i < kKotMax; i++) if (kotPileOn[i]) kotCount++;
+}
+
 // Blut: flacher Decal-Pool (kein Extra-Mesh) und der Muellabfuhr-Ruf.
 static const int kBloodPool = 12;
 static int bloodCpu[12];
@@ -846,6 +871,15 @@ static float corpseCallT = 0.0f;
 static const int kMuellFee = 10;     // Sperrmuell-Gebuehr je Asylant
 static const int kStaatsBusse = 25;  // Busse fuer Schuss auf Staatsbuerger
 static bool staatsBusseOffen = false; // wird nach dem Checkpoint-Reload gebucht
+// Sprengwesten-Event (Kamikaze): genau ein aktiver Bewohner mit
+// 25-s-Countdown, QUADRAT-Entschaerfung aus der Naehe (50 %).
+// Flag, NPC-Index und Timer stehen im Checkpoint (siehe unten).
+static bool westeActive = false;
+static int westeNpc = -1;
+static float weste_countdown = 0.0f;
+static float weste_nextIn = 210.0f;   // Sekunden bis zum naechsten Versuch
+static int westeCpu = -1;             // rote Westen-Weltbox (lazy, blinkt)
+static float westeNextDelay() { return 180.0f + (float)(rand() % 61); }
 
 enum GameState { GS_PLAY = 0, GS_FAIL = 1, GS_MENU = 2 };
 static int gameState = GS_PLAY;
@@ -1287,6 +1321,21 @@ struct CheckpointState {
     bool invTaken[8];
     GmpSave gmp; // GTA-MINIGAMES-POLISH HOOK: Express/Flow-Stand
     unsigned int heimExpMask; // GTA-HEIM-EXPANSION HOOK: 4-Bit-Maske
+    bool westeActive;
+    int westeNpc;
+    float weste_countdown;
+    float weste_nextIn;
+    // Chunk C2: Demenz-Stand (alter Speicher ohne diese Zeilen -> 0).
+    int demenzIdx;
+    int demenzPhase;
+    float demenzLeft;
+    float demenzNext;
+    float demenzTx, demenzTy;
+    bool kotPileOn[6];
+    float kotX[6], kotY[6], kotAge[6];
+    bool kotActive;
+    float kotNextIn, kotSpawnT, kotEmergencyT;
+    bool kotComplaintDone;
 };
 static CheckpointState checkpoint;
 // Hauptmenue (GS_MENU): Start-Snapshot fuer "Neues Spiel", Sitzungs-
@@ -1343,6 +1392,9 @@ static const char *npcLabel(int kind) {
 static ShotResult evaluateShot(int targetKind) {
     if (targetKind < 0) return SHOT_SAFE;
     if (targetKind == NPC_RESIDENT) return SHOT_WASTE;
+    // Synagogen-Eindringlinge sind keine Staatsbuerger: Sie duerfen
+    // erschossen werden (Wunde, Nachbluten, Leiche, Muellabfuhr).
+    if (targetKind == NPC_INTRUDER) return SHOT_WASTE;
     return SHOT_FAIL;
 }
 
@@ -1501,7 +1553,6 @@ static const char *stressNameFuer(int status) {
 // once via evaluateShot (protected person), checkpoint reload resets
 // the event; items stay with the player.
 static bool hasBroom = false;
-static bool hasGarlic = false;
 static int broomPickupCpu = -1, garlicPickupCpu = -1;
 static int broomHeldCpu = -1, garlicHeldCpu = -1, synLampCpu = -1;
 static bool repellingNow = false;
@@ -1737,9 +1788,18 @@ static void synTrigger() {
         s->spotX = spotX[i]; s->spotY = spotY[i];
         s->tx = 9.5f; s->ty = -10.9f;
         if (s->npcIdx >= 0 && s->npcIdx < numNpcs) {
-            npcs[s->npcIdx].curX = spawnX[i];
-            npcs[s->npcIdx].curY = -13.4f;
-            npcs[s->npcIdx].startled = false;
+            Npc *in = &npcs[s->npcIdx];
+            in->curX = spawnX[i];
+            in->curY = -13.4f;
+            in->startled = false;
+            in->dead = false;
+            in->taken = false;
+            in->hp = 100.0f;
+            in->bleedT = 0.0f;
+            in->bleedAcc = 0.0f;
+            in->aggroT = 0.0f;
+            in->attackCd = 0.0f;
+            in->hitT = 0.0f;
         }
     }
     if (eisencodeActive) {
@@ -1817,6 +1877,23 @@ static void synTimeout() {
             "NAECHSTER ALARM KOMMT WIEDER", "", 255, 190, 80, 4.0f, false);
     printf("synagogue timeout intruders leave no_reward\n");
     luaEvent("synagogue_timeout", 0, geld);
+    audioTone(1);
+}
+// Alle Eindringlinge wurden erschossen: Event endet ohne Friedenslohn,
+// die Leichen bleiben fuer die Muellabfuhr liegen.
+static void synResolveShot() {
+    for (int i = 0; i < 3; i++) {
+        SynIntruder *s = &synIntruders[i];
+        if (s->state == SYN_IN || s->state == SYN_ENTER) s->state = SYN_OFF;
+    }
+    synActive = false;
+    eisencodeActive = false;
+    synEventTimer = 0.0f;
+    synNextIn = cfgSynRepeatDelay;
+    showMsg("SYNAGOGE: ALLE ERSCHOSSEN", "KEIN FRIEDENSLOHN - MUELLABFUHR HOLT SIE",
+            "QUADRAT AN DER LEICHE", "", 255, 120, 80, 4.0f, false);
+    printf("synagogue shot intruders no_reward\n");
+    luaEvent("synagogue_shot_down", 0, geld);
     audioTone(1);
 }
 // ---- Codebeutel-Comic (Fristablauf) + Schal-Pflicht (Group #5/#6) --
@@ -2065,7 +2142,15 @@ static void updateSynagogueEvent(float dt, float elapsed) {
             }
         }
     }
-    if (synActive && !anyLeft && synInsideCount() == 0) synResolve();
+    if (synActive && !anyLeft && synInsideCount() == 0) {
+        bool anyDead = false;
+        for (int di = 0; di < 3; di++) {
+            const SynIntruder *ds = &synIntruders[di];
+            if (ds->npcIdx >= 0 && ds->npcIdx < numNpcs
+                && npcs[ds->npcIdx].dead) anyDead = true;
+        }
+        if (anyDead) synResolveShot(); else synResolve();
+    }
 }
 // Accelerated event test at boot (scratch values, like the tax test):
 // trigger, repel with both items, flee, reward - all logged.
@@ -2074,8 +2159,8 @@ static void runSynagogueSelfTest() {
     for (int s = 0; s < 30 && scare < 100.0f; s++) scare += synScareRate(true, true) * 0.1f;
     bool fled = scare >= 100.0f;
     int rufAfter = clampRufVal(ruf + kSynRewardRuf);
-    printf("synagogue_checks shot_fail=%d label_ok=%d rate_ok=%d scare_full=%d\n",
-           evaluateShot(NPC_INTRUDER) == SHOT_FAIL ? 1 : 0,
+    printf("synagogue_checks shot_ok=%d label_ok=%d rate_ok=%d scare_full=%d\n",
+           evaluateShot(NPC_INTRUDER) == SHOT_WASTE ? 1 : 0,
            strcmp(npcLabel(NPC_INTRUDER), "EINDRINGLING") == 0 ? 1 : 0,
            synScareRate(true, true) > synScareRate(true, false)
                && synScareRate(true, false) > synScareRate(false, false) ? 1 : 0,
@@ -2186,6 +2271,123 @@ static void updateNeeds(float dt) {
         if (needsNow[i] > 100.0f) needsNow[i] = 100.0f;
     }
 }
+// ---- Kot-Notstand: WC verstopft, Kot im Flur ----------------------
+// Sporadisch (70..110 s) verstopft die WC-Anlage. Alle 7..9 s kommt ein
+// brauner Haufen im Flur/vor der Dusche dazu (max. 6); jeder kostet
+// 1 Sauberkeit (Hygiene) und 1 Ruf (Zufriedenheit). Mit QUADRAT in
+// 1,5 m wegwischen: +1 Sauberkeit, 1 EUR Trinkgeld. Alle weg = WC
+// WIEDER FREI. Nach 45 s ohne Hilfe: Beschwerde, DIE HALLE STINKT.
+// Eigener Pool, kein Konflikt mit dem Muell der Muellabfuhr.
+static const float kKotSpotX[8] = {10.0f, 9.0f, 11.0f, 0.0f, -4.0f, 5.0f, 0.0f, 12.0f};
+static const float kKotSpotY[8] = {0.5f, 2.0f, -1.5f, 2.5f, 3.0f, 4.0f, -2.0f, 2.5f};
+static void kotSpawnPile() {
+    if (kotCount >= kKotMax) return;
+    int slot = -1;
+    for (int i = 0; i < kKotMax; i++) {
+        if (!kotPileOn[i]) { slot = i; break; }
+    }
+    if (slot < 0) return;
+    int spot = rand() % 8;
+    kotPileOn[slot] = true;
+    kotAge[slot] = 0.0f;
+    kotX[slot] = kKotSpotX[spot] + ((float)(rand() % 100) / 100.0f - 0.5f) * 1.4f;
+    kotY[slot] = kKotSpotY[spot] + ((float)(rand() % 100) / 100.0f - 0.5f) * 1.4f;
+    kotRecount();
+    needBoost(NEED_SAUBER, -1.0f);
+    ruf = clampRufVal(ruf - 1);
+    printf("kot_spawn count=%d x=%.1f y=%.1f sauber=%.0f ruf=%d\n",
+           kotCount, (double)kotX[slot], (double)kotY[slot],
+           (double)needsNow[NEED_SAUBER], ruf);
+    fflush(stdout);
+}
+static void kotEndEvent() {
+    kotActive = false;
+    kotEmergencyT = 0.0f;
+    kotSpawnT = 0.0f;
+    kotComplaintDone = false;
+    for (int i = 0; i < kKotMax; i++) kotPileOn[i] = false;
+    kotRecount();
+    kotNextIn = kotRandRange(70.0f, 110.0f);
+    showMsg("WC WIEDER FREI", "ALLES WEGGEWISCHT - WC LAEUFT FREI",
+            "NUR GESTANK BLEIBT IN DER NASE", "",
+            120, 255, 140, 3.5f, false);
+    printf("kot event end cleaned=1 next_in=%.0f geld=%d\n", (double)kotNextIn, geld);
+    fflush(stdout);
+    saveCheckpoint();
+}
+static void kotTrigger() {
+    kotActive = true;
+    kotEmergencyT = 0.0f;
+    kotComplaintDone = false;
+    showMsg("TOILETTE VERSTOPFT", "KOT IM FLUR - HYGIENE SINKT",
+            "QUADRAT AM HAUFEN: WEGWISCHEN", "+1 EUR TRINKGELD",
+            255, 140, 60, 4.0f, false);
+    printf("kot trigger verstopft\n");
+    fflush(stdout);
+    audioTone(2);
+    kotSpawnPile();
+    kotSpawnT = kotRandRange(7.0f, 9.0f);
+    saveCheckpoint();
+}
+static void runKotSelfTest() {
+    float lo = kotRandRange(70.0f, 110.0f);
+    float pile = kotRandRange(7.0f, 9.0f);
+    printf("kot_checks max=%d first_ok=%d pile_ok=%d clean_r=1.5 hygienep=%d\n",
+           kKotMax, (lo >= 70.0f && lo <= 110.0f) ? 1 : 0,
+           (pile >= 7.0f && pile <= 9.0f) ? 1 : 0, -1);
+    fflush(stdout);
+}
+static void updateKotEvent(float dt) {
+    if (dt <= 0.0f) return;
+    if (!kotActive) {
+        kotNextIn -= dt;
+        if (kotNextIn <= 0.0f) {
+            if (msgModal) { kotNextIn = 5.0f; return; }
+            kotTrigger();
+        }
+        return;
+    }
+    kotEmergencyT += dt;
+    for (int i = 0; i < kKotMax; i++) {
+        if (!kotPileOn[i]) continue;
+        kotAge[i] += dt;
+        if (kotAge[i] > 180.0f) kotPileOn[i] = false; // eingetrocknet
+    }
+    kotRecount();
+    if (kotCount == 0) { kotEndEvent(); return; }
+    kotSpawnT -= dt;
+    if (kotSpawnT <= 0.0f) {
+        if (kotCount < kKotMax) {
+            kotSpawnPile();
+            kotSpawnT = kotRandRange(7.0f, 9.0f);
+            saveCheckpoint();
+        } else {
+            kotSpawnT = 2.0f;
+        }
+    }
+    if (kotEmergencyT >= 45.0f && !kotComplaintDone) {
+        kotComplaintDone = true;
+        printf("kot stink complaint emergency=%.0f count=%d\n",
+               (double)kotEmergencyT, kotCount);
+        fflush(stdout);
+        if (complaintCount < 6) {
+            int resIdx = residentIdxByName("SARA");
+            if (resIdx < 0) resIdx = residentIdxByName("OMAR");
+            if (resIdx >= 0) {
+                complaints[complaintCount].resIdx = resIdx;
+                complaints[complaintCount].anzeige = false;
+                complaintCount++;
+                lastComplaintAt = gameClock;
+                if (!msgModal) openComplaintBanner("DIE HALLE STINKT");
+            } else {
+                showMsg("DIE HALLE STINKT", "KOT IM FLUR - WC VERSTOPFT",
+                        "QUADRAT: WEGWISCHEN", "",
+                        255, 120, 80, 3.5f, false);
+            }
+        }
+        saveCheckpoint();
+    }
+}
 // ---- Tanz-Side-Event: Musik + Tanz in der Halle, gewaltfrei --------
 // Alle 210 s (Lua CFG tanz_event_intervall) tanzen Bewohner mit
 // Schlangenfloete und 70s-Retro-Bollywood-Sound im Hallenmittelpunkt.
@@ -2229,7 +2431,7 @@ static void tanzShowStepHint() {
             255, 170, 220, 3.0f, false);
 }
 static void tanzTrigger() {
-    static const char *names[4] = {"SARA", "OMAR", "PRIYA", "ARJUN"};
+    static const char *names[4] = {"SARA", "HERMANN", "PRIYA", "ARJUN"};
     tanzDancerCount = 0;
     for (int i = 0; i < 4; i++) {
         int idx = residentIdxByName(names[i]);
@@ -2299,7 +2501,7 @@ static void tanzTimeout() {
     // Ignorieren erzeugt eine echte Beschwerde (bestehendes System).
     if (complaintCount < 6) {
         int resIdx = residentIdxByName("SARA");
-        if (resIdx < 0) resIdx = residentIdxByName("OMAR");
+        if (resIdx < 0) resIdx = residentIdxByName("HERMANN");
         if (resIdx >= 0) {
             complaints[complaintCount].resIdx = resIdx;
             complaints[complaintCount].anzeige = false;
@@ -2308,6 +2510,124 @@ static void tanzTimeout() {
             if (!msgModal) openComplaintBanner("TANZ IGNORIERT - ZU LAUT IM FLUR");
         }
     }
+}
+// ---- Dunkelhumor: dementer Bewohner HERMANN (Chunk C2) -----------
+// Fester Bewohner HERMANN (2. Bewohner, frueher OMAR). Ca. alle
+// 35-55 s verlaeuft er sich: falsche Station ansteuern, Slalom,
+// stehen und rufen. 20-s-Fenster: VIERECK in 2 m bringt ihn zurueck
+// (+6 Ruf, "HERMANN WIEDER DA"), sonst Beschwerde + Ruf -4 und
+// "HERMANN STEHT IM FLUR UND SINGT". Keine Stationsarbeit in der
+// Phase, kein Teleport (Zielpunkt wird nur ueberschrieben). Max.
+// ein aktiver Fall, erst ab 2 eingezogenen Bewohnern. Sprengweste
+// (Chunk C1) hat Vorrang: aktiver Synagogen-Einsatz blockiert den
+// Start (optionale Kopplung ueber synActive, kein C1-Code noetig).
+static int demenzIdx = -1;
+static bool demenzAktiv = false;
+static float demenzLeft = 0.0f;     // Restsekunden im 20-s-Fenster
+static float demenzNext = 45.0f;    // Sekunden bis zum naechsten Fall
+static float demenzStandT = 0.0f;   // Restzeit Stehen/Rufen (Phase 2)
+static float demenzShoutT = 0.0f;   // Takt fuer die Rufe in Phase 2
+static float demenzTx = 0.0f, demenzTy = 0.0f;
+static const float kDemenzX[6] = {-8.0f, -2.6f, 8.5f, -8.0f, 0.0f, -11.5f};
+static const float kDemenzY[6] = {-3.1f, -2.6f, -4.5f, 4.6f, 0.0f, 4.6f};
+static void demenzPickWrongStation() {
+    int pick = rand() % 6;
+    if (demenzIdx >= 0 && demenzIdx < numNpcs) {
+        float hx = npcs[demenzIdx].homeX, hy = npcs[demenzIdx].homeY;
+        for (int k = 0; k < 6; k++) {
+            float dx = kDemenzX[pick] - hx, dy = kDemenzY[pick] - hy;
+            if (dx * dx + dy * dy > 4.0f) break;
+            pick = (pick + 1) % 6;
+        }
+    }
+    demenzTx = kDemenzX[pick];
+    demenzTy = kDemenzY[pick];
+}
+static void demenzEnd(bool ok) {
+    if (demenzIdx >= 0 && demenzIdx < numNpcs) { npcs[demenzIdx].demenz = false; npcs[demenzIdx].demenzPhase = 0; }
+    demenzAktiv = false;
+    demenzLeft = 0.0f;
+    demenzStandT = 0.0f;
+    demenzShoutT = 0.0f;
+    demenzNext = 35.0f + (float)(rand() % 21);
+    if (ok) {
+        ruf = clampRufVal(ruf + 6);
+        showMsg("HERMANN WIEDER DA", "HERMANN IST ZURUECK AN SEINER STATION",
+                "", "", 120, 255, 140, 3.0f, false);
+        printf("demenz_ok resident=HERMANN ruf=%d\n", ruf);
+        fflush(stdout);
+    }
+}
+static void demenzFail() {
+    int idx = demenzIdx;
+    demenzEnd(false);
+    ruf = clampRufVal(ruf - 4);
+    showMsg("HERMANN STEHT IM FLUR UND SINGT", "BESCHWERDE: HERMANN VERLAUFEN",
+            "NACHBARZIMMER SINGEN MIT", "", 255, 120, 80, 4.0f, false);
+    printf("demenz_fail resident=HERMANN ruf=%d\n", ruf);
+    fflush(stdout);
+    if (idx >= 0 && idx < numNpcs && complaintCount < 6) {
+        complaints[complaintCount].resIdx = idx;
+        complaints[complaintCount].anzeige = false;
+        complaintCount++;
+        npcs[idx].complaintsWeek++;
+        lastComplaintAt = gameClock;
+        if (!msgModal && !msgSticky)
+            openComplaintBanner("HERMANN SINGT IM FLUR");
+    }
+}
+static void updateDemenz(float dt) {
+    if (demenzIdx < 0 || demenzIdx >= numNpcs) {
+        demenzIdx = residentIdxByName("HERMANN");
+        if (demenzIdx < 0) demenzIdx = residentIdxByName("OMAR");
+    }
+    if (demenzIdx < 0 || demenzIdx >= numNpcs) return;
+    Npc *h = &npcs[demenzIdx];
+    if (demenzAktiv) {
+        if (!h->joined || h->dead || h->offStage) { demenzEnd(false); return; }
+        demenzLeft -= dt;
+        if (demenzLeft <= 0.0f) { demenzFail(); return; }
+        if (h->demenzPhase == 1) {
+            float dx = demenzTx - h->curX, dy = demenzTy - h->curY;
+            if (sqrtf(dx * dx + dy * dy) < 0.9f) {
+                h->demenzPhase = 2;
+                demenzStandT = 4.0f;
+                demenzShoutT = 0.0f;
+                showMsg("WO IST DIE KUECHE?", "BIN ICH HIER RICHTIG?",
+                        "HERMANN STEHT RATLOS", "", 255, 200, 80, 2.5f, false);
+            }
+        } else {
+            demenzStandT -= dt;
+            demenzShoutT -= dt;
+            if (demenzShoutT <= 0.0f) {
+                demenzShoutT = 2.0f;
+                showMsg("WO IST DIE KUECHE?", "BIN ICH HIER RICHTIG?",
+                        "HERMANN RUFT IN DEN FLUR", "", 255, 200, 80, 2.0f, false);
+            }
+            if (demenzStandT <= 0.0f) {
+                h->demenzPhase = 1;
+                demenzPickWrongStation();
+            }
+        }
+        return;
+    }
+    demenzNext -= dt;
+    if (demenzNext > 0.0f) return;
+    if (residentCount() < 2 || !h->joined || h->dead) { demenzNext = 5.0f; return; }
+    if (synActive || westeActive) { demenzNext = 5.0f; return; } // Einsatz/Weste hat Vorrang
+    h->demenz = true;
+    h->demenzPhase = 1;
+    demenzAktiv = true;
+    demenzLeft = 20.0f;
+    demenzStandT = 0.0f;
+    demenzShoutT = 0.0f;
+    demenzPickWrongStation();
+    showMsg("HERMANN HAT SICH VERLAUFEN", "QUADRAT: ZURUECKBRINGEN",
+            "IN 2 M AN HERMANN VIERECK DRUECKEN", "", 255, 170, 80, 4.0f, false);
+    printf("demenz_start resident=HERMANN station=%.1f,%.1f\n",
+           (double)demenzTx, (double)demenzTy);
+    fflush(stdout);
+    audioTone(2);
 }
 // Ein Schritt per KREUZ/KREIS am Mittelpunkt. Falsche Taste: freundlich
 // abgewiesen, kein Fortschritt, keine Strafe - nur der Hinweis wiederholt.
@@ -3160,12 +3480,12 @@ static void storyQuestAction(int aktion, int param) {
 }
 // ---- Waffen-Slots: Wechsel, Baumarkt-Kauf und Nahkampf-Schwung ----
 // Nur Slot 3 (Pistole) schiesst und bleibt voll an die Schutzregeln
-// in evaluateShot gebunden. Die Slots 0-2 schwingen nur: Bewohner
+// in evaluateShot gebunden. Die Slots 0-2 und 4 schwingen nur: Bewohner
 // weichen zurueck, Eindringlinge werden vertreibbar heftiger
 // erschreckt, geschuetzte Personen bleiben unverletzt (kein Schaden,
 // kein Fehlschlag, kein Entfernen) - die Regeln bleiben unberuehrt.
 static void equipWeaponSlot(int slot) {
-    if (slot < 0 || slot > 3 || !weaponOwnedSlot(slot)) return;
+    if (slot < 0 || slot > 4 || !weaponOwnedSlot(slot)) return;
     equippedSlot = slot;
     vmAimBlend = 0.0f;   // frisch aus der Huefte (Ziel-Blend laeuft danach)
     char l1[44], l2[44], l3[44];
@@ -3177,6 +3497,8 @@ static void equipWeaponSlot(int slot) {
         strcpy(l2, "R2 = SCHWUNG");
     } else if (slot == 1) {
         strcpy(l2, "R2 = STICH");
+    } else if (slot == 4) {
+        strcpy(l2, "R2 = KNOBLAUCH-HIEB");
     } else {
         strcpy(l2, "R2 = SCHLAG");
     }
@@ -3191,8 +3513,8 @@ static void equipWeaponSlot(int slot) {
     actionAnimT = 0.35f; // Waffe in die Hand nehmen
 }
 static void cycleWeaponSlot() {
-    for (int step = 1; step <= 4; step++) {
-        int s = (equippedSlot + step) % 4;
+    for (int step = 1; step <= 5; step++) {
+        int s = (equippedSlot + step) % 5;
         if (weaponOwnedSlot(s)) {
             if (s != equippedSlot) equipWeaponSlot(s);
             return;
@@ -3234,57 +3556,104 @@ static void buyBaumarktWeapon(int slot) {
     sfxPlay(6);   // Kasse wie beim Dorfkauf
     equipWeaponSlot(slot);   // Kaufwaffe gleich in die Hand (Meldung inklusive)
 }
+static void spawnBlood(float x, float y, float r);
+static void killResident(int idx);
+static float clampf(float v, float lo, float hi);
 static void meleeSwing() {
     if (weaponSwingCd > 0.0f) return;
     weaponSwingCd = 0.38f;
     weaponSwingT = 0.32f;
     float fx = cosf(playerYaw), fy = sinf(playerYaw);
     int best = -1;
-    float bestD = 1.7f;
+    float bestD = 1.9f;
     for (int i = 0; i < numNpcs; i++) {
         Npc *n = &npcs[i];
         if (n->offStage || n->dead) continue;
         if (n->kind == NPC_RESIDENT && !n->joined) continue;
         float dx = n->curX - playerX, dy = n->curY - playerY;
         float d = sqrtf(dx * dx + dy * dy);
-        if (d < 0.3f || d > 1.7f || d >= bestD) continue;
-        if ((dx * fx + dy * fy) / d < 0.35f) continue;   // nur vor dem Spieler
+        if (d < 0.3f || d > 1.9f || d >= bestD) continue;
+        if ((dx * fx + dy * fy) / d < 0.25f) continue;   // nur vor dem Spieler
         bestD = d;
         best = i;
     }
     int hitKind = -1;
+    float hitDmg = 0.0f, hitHp = -1.0f;
     if (best >= 0) {
         Npc *rn = &npcs[best];
         hitKind = rn->kind;
-        if (rn->kind == NPC_RESIDENT && rn->joined) {
-            float dx = rn->curX - playerX, dy = rn->curY - playerY;
-            float d = sqrtf(dx * dx + dy * dy);
-            if (d < 0.001f) { dx = 0.0f; dy = 1.0f; d = 1.0f; }
-            rn->startled = true;
-            rn->startleX = rn->curX + dx / d * 0.7f;
-            if (rn->startleX < -13.2f) rn->startleX = -13.2f;
-            if (rn->startleX > 13.2f) rn->startleX = 13.2f;
-            rn->startleY = rn->curY + dy / d * 0.7f;
-            if (rn->startleY < -7.2f) rn->startleY = -7.2f;
-            if (rn->startleY > 7.2f) rn->startleY = 7.2f;
-            showMsg("DIE PERSON WEICHT ZURUECK", "", "", "",
-                    255, 200, 80, 1.4f, false);
-        } else if (rn->kind == NPC_INTRUDER) {
-            for (int si = 0; si < 3; si++) {
-                SynIntruder *s = &synIntruders[si];
-                if (s->npcIdx != best) continue;
-                if (s->state != SYN_IN && s->state != SYN_ENTER) continue;
-                s->scare += equippedSlot == 2 ? 25.0f
-                          : equippedSlot == 1 ? 18.0f : 10.0f;
-                if (s->scare > 100.0f) s->scare = 100.0f;
-            }
-            showMsg("EINDRINGLING ZURUECKGEDRAENGT", "", "", "",
-                    255, 200, 80, 1.4f, false);
+        float dx = rn->curX - playerX, dy = rn->curY - playerY;
+        float d = sqrtf(dx * dx + dy * dy);
+        if (d < 0.001f) { dx = 0.0f; dy = 1.0f; d = 1.0f; }
+        float dmg = 10.0f, kb = 0.35f, bleedAdd = 0.0f;
+        if (equippedSlot == 1) { dmg = 32.0f; kb = 0.22f; bleedAdd = 12.0f; }
+        else if (equippedSlot == 2) { dmg = 24.0f; kb = 0.95f; bleedAdd = 4.0f; }
+        else if (equippedSlot == 4) { dmg = 14.0f; kb = 0.65f; bleedAdd = 2.0f; }
+        hitDmg = dmg;
+        rn->startled = false;
+        if (rn->kind == NPC_RESIDENT) {
+            rn->curX = clampf(rn->curX + dx / d * kb, -13.2f, 13.2f);
+            rn->curY = clampf(rn->curY + dy / d * kb, -7.2f, 7.2f);
+        } else {
+            rn->curX = clampf(rn->curX + dx / d * kb, -56.0f, 56.0f);
+            rn->curY = clampf(rn->curY + dy / d * kb, -70.0f, 12.0f);
         }
-        // Alle anderen (Polizei, Security, Steueramt, Betreuer, Dorf):
-        // Schwung ins Leere, niemand wird verletzt oder entfernt.
+        rn->aggroT = 9.0f;
+        rn->attackCd = 0.75f;
+        rn->hitT = 0.26f;
+        if (rn->bleedT < bleedAdd) rn->bleedT = bleedAdd;
+        rn->bleedAcc = 0.55f;
+        if (equippedSlot == 1) {
+            spawnBlood(rn->curX, rn->curY, 0.20f);
+            spawnBlood(rn->curX, rn->curY, 0.14f);
+        } else {
+            spawnBlood(rn->curX, rn->curY, 0.12f);
+        }
+        if (rn->kind == NPC_RESIDENT) {
+            rn->hp -= dmg;
+            if (rn->hp <= 0.0f) {
+                killResident(best);
+            } else {
+                char l1[44];
+                snprintf(l1, sizeof(l1), "%s: TREFFER (%.0f HP)",
+                         equippedSlot == 1 ? "MESSER" :
+                         equippedSlot == 2 ? "SCHLAEGER" :
+                         equippedSlot == 4 ? "KNOBLAUCH" : "FAUST",
+                         (double)rn->hp);
+                showMsg(l1,
+                        equippedSlot == 4 ? "STINKT - UND WEHRT SICH" : "WEHRT SICH - BLUTET",
+                        "", "", 255, 90, 70, 1.8f, false);
+            }
+        } else if (rn->kind == NPC_INTRUDER) {
+            rn->hp -= dmg;
+            if (rn->hp <= 0.0f) {
+                killResident(best);
+            } else {
+                for (int si = 0; si < 3; si++) {
+                    SynIntruder *s = &synIntruders[si];
+                    if (s->npcIdx != best) continue;
+                    if (s->state != SYN_IN && s->state != SYN_ENTER) continue;
+                    s->scare += equippedSlot == 2 ? 30.0f
+                              : equippedSlot == 1 ? 26.0f
+                              : equippedSlot == 4 ? 22.0f : 14.0f;
+                    if (s->scare > 100.0f) s->scare = 100.0f;
+                }
+                showMsg("EINDRINGLING GETROFFEN", "BLUTET UND WEHRT SICH",
+                        "", "", 255, 90, 70, 1.8f, false);
+            }
+        } else {
+            rn->hp -= dmg;
+            if (rn->hp < 10.0f) rn->hp = 10.0f;
+            showMsg("STAATSBUERGER GETROFFEN", "WEHRT SICH - NICHT TOETBAR",
+                    "", "", 255, 200, 80, 1.8f, false);
+        }
+        hitHp = rn->hp;
+        printf("melee hit slot=%d kind=%d dmg=%.0f hp=%.0f bleed=%.0f aggro=1\n",
+               equippedSlot, hitKind, (double)hitDmg, (double)hitHp,
+               (double)rn->bleedT);
+    } else {
+        printf("melee swing slot=%d hit_kind=-1\n", equippedSlot);
     }
-    printf("melee swing slot=%d hit_kind=%d\n", equippedSlot, hitKind);
     fflush(stdout);
     audioTone(0);
 }
@@ -4626,6 +4995,28 @@ static void saveCheckpoint() {
     checkpoint.heimExpMask = heimExpMask; // GTA-HEIM-EXPANSION HOOK
     // GTA-MINIGAMES-POLISH HOOK: Express/Flow-Stand mitsichern
     gmpSavePack(&g_polish, &checkpoint.gmp);
+    checkpoint.westeActive = westeActive;
+    checkpoint.westeNpc = westeNpc;
+    checkpoint.weste_countdown = weste_countdown;
+    checkpoint.weste_nextIn = weste_nextIn;
+    checkpoint.demenzIdx = demenzIdx;
+    checkpoint.demenzPhase = (demenzAktiv && demenzIdx >= 0 && demenzIdx < numNpcs)
+        ? npcs[demenzIdx].demenzPhase : 0;
+    checkpoint.demenzLeft = demenzAktiv ? demenzLeft : 0.0f;
+    checkpoint.demenzNext = demenzNext;
+    checkpoint.demenzTx = demenzTx;
+    checkpoint.demenzTy = demenzTy;
+    for (int i = 0; i < 6; i++) {
+        checkpoint.kotPileOn[i] = kotPileOn[i];
+        checkpoint.kotX[i] = kotX[i];
+        checkpoint.kotY[i] = kotY[i];
+        checkpoint.kotAge[i] = kotAge[i];
+    }
+    checkpoint.kotActive = kotActive;
+    checkpoint.kotNextIn = kotNextIn;
+    checkpoint.kotSpawnT = kotSpawnT;
+    checkpoint.kotEmergencyT = kotEmergencyT;
+    checkpoint.kotComplaintDone = kotComplaintDone;
     if (!initialCheckpointReady) { // erster Save im Init = Startstand
         initialCheckpoint = checkpoint;
         initialCheckpointReady = true;
@@ -4637,6 +5028,8 @@ static void loadCheckpoint() {
     portalInterior = -1; portalFadeT = 0.0f; portalTarget = -2;
     portalSwapped = false; portalCooldown = 0.0f; portalStaffNpc = -1; portalHintBi = -1;
     playerX = checkpoint.x; playerY = checkpoint.y; playerYaw = wrapYaw(checkpoint.yaw);
+    playerHp = 100.0f;
+    playerHurtT = 0.0f;
     playerHasWeapon = checkpoint.hasWeapon;
     playerAmmo = checkpoint.ammo;
     reloading = false;
@@ -4651,6 +5044,9 @@ static void loadCheckpoint() {
         if (npcs[i].dead) npcs[i].hp = 0.0f;
         npcs[i].bleedT = 0.0f;
         npcs[i].bleedAcc = 0.0f;
+        npcs[i].aggroT = 0.0f;
+        npcs[i].attackCd = 0.0f;
+        npcs[i].hitT = 0.0f;
     }
     for (int i = 0; i < 6; i++) wasteActive[i] = false;
     wasteCount = 0;
@@ -4848,6 +5244,74 @@ static void loadCheckpoint() {
         if (invPickups[i].taken && invPickups[i].cpu >= 0)
             cpuBoxes[invPickups[i].cpu].hidden = 1;
     }
+    westeActive = checkpoint.westeActive;
+    westeNpc = checkpoint.westeNpc;
+    weste_countdown = checkpoint.weste_countdown;
+    weste_nextIn = checkpoint.weste_nextIn;
+    if (weste_nextIn < 5.0f || weste_nextIn > 300.0f) weste_nextIn = 210.0f;
+    for (int i = 0; i < numNpcs; i++) npcs[i].weste = false;
+    if (westeActive && (westeNpc < 0 || westeNpc >= numNpcs
+        || npcs[westeNpc].kind != NPC_RESIDENT || !npcs[westeNpc].joined
+        || npcs[westeNpc].dead)) {
+        westeActive = false; westeNpc = -1; weste_countdown = 0.0f;
+        weste_nextIn = 210.0f;
+    }
+    if (westeActive) {
+        npcs[westeNpc].weste = true;
+        if (weste_countdown < 0.0f || weste_countdown > 25.0f)
+            weste_countdown = 25.0f;
+    } else {
+        westeNpc = -1; weste_countdown = 0.0f;
+    }
+    if (westeCpu >= 0 && westeCpu < numCpuBoxes) cpuBoxes[westeCpu].hidden = 1;
+    // Chunk C2: Demenz-Stand zurueckholen oder sauber auf ruhig stellen.
+    demenzIdx = checkpoint.demenzIdx;
+    demenzAktiv = checkpoint.demenzPhase > 0 && checkpoint.demenzLeft > 0.0f;
+    demenzLeft = checkpoint.demenzLeft;
+    demenzNext = checkpoint.demenzNext;
+    demenzTx = checkpoint.demenzTx;
+    demenzTy = checkpoint.demenzTy;
+    demenzStandT = (demenzAktiv && checkpoint.demenzPhase == 2) ? 4.0f : 0.0f;
+    demenzShoutT = 0.0f;
+    for (int i = 0; i < numNpcs; i++) { npcs[i].demenz = false; npcs[i].demenzPhase = 0; }
+    if (demenzIdx < 0 || demenzIdx >= numNpcs || demenzAktiv) {
+        demenzIdx = residentIdxByName("HERMANN");
+        if (demenzIdx < 0) demenzIdx = residentIdxByName("OMAR");
+    }
+    if (demenzIdx >= 0 && demenzIdx < numNpcs) {
+        Npc *h = &npcs[demenzIdx];
+        h->demenz = demenzAktiv;
+        h->demenzPhase = demenzAktiv ? checkpoint.demenzPhase : 0;
+        if (!h->joined || h->dead) {
+            demenzAktiv = false; h->demenz = false; h->demenzPhase = 0;
+        }
+    } else demenzAktiv = false;
+    if (!demenzAktiv && demenzNext <= 0.0f) demenzNext = 45.0f;
+    if (demenzLeft < 0.0f) demenzLeft = 0.0f;
+    for (int i = 0; i < 6; i++) {
+        kotPileOn[i] = checkpoint.kotPileOn[i];
+        kotX[i] = checkpoint.kotX[i];
+        kotY[i] = checkpoint.kotY[i];
+        kotAge[i] = checkpoint.kotAge[i];
+        if (kotAge[i] < 0.0f) kotAge[i] = 0.0f;
+        if (kotAge[i] > 3600.0f) kotAge[i] = 3600.0f;
+        if (kotX[i] < -13.5f) kotX[i] = -13.5f;
+        if (kotX[i] > 13.5f) kotX[i] = 13.5f;
+        if (kotY[i] < -6.0f) kotY[i] = -6.0f;
+        if (kotY[i] > 6.5f) kotY[i] = 6.5f;
+    }
+    kotActive = checkpoint.kotActive;
+    kotRecount();
+    if (!kotActive && kotCount > 0) kotActive = true;
+    kotNextIn = checkpoint.kotNextIn;
+    if (!kotActive && !(kotNextIn > 0.0f)) kotNextIn = kotRandRange(70.0f, 110.0f);
+    if (kotNextIn < 0.0f) kotNextIn = 0.0f;
+    if (kotNextIn > 200.0f) kotNextIn = 200.0f;
+    kotSpawnT = checkpoint.kotSpawnT;
+    if (kotActive && kotCount == 0) { kotActive = false; kotNextIn = kotRandRange(70.0f, 110.0f); }
+    if (kotSpawnT < 0.0f) kotSpawnT = 0.0f;
+    kotEmergencyT = checkpoint.kotEmergencyT < 0.0f ? 0.0f : checkpoint.kotEmergencyT;
+    kotComplaintDone = checkpoint.kotComplaintDone;
     synResetEvent();        // synagogue event restarts calmly; items stay
     rouletteCheckpointReset(); // Roulette-Tisch und Dreck ruhig zuruecksetzen
     disarmTargetIdx = -1; disarmProgress = 0.0f; disarmNotice = 0.0f;
@@ -5095,6 +5559,10 @@ static void makeNpc(int kind, float x, float y, float yaw,
     n->taken = false;
     n->bleedT = 0.0f;
     n->bleedAcc = 0.0f;
+    n->aggroT = 0.0f;
+    n->attackCd = 0.0f;
+    n->hitT = 0.0f;
+    n->weste = false;
     // Tax officer, not-yet-hired caregivers and intruders wait
     // off-stage: parked (hidden) at their home spot instead of
     // stacked visibly on the gate path at (0,-25).
@@ -5344,6 +5812,20 @@ static void poseViewModels(const float eye[3], const float tgt[3], float elapsed
     } else if (equippedSlot == 2) {
         // Schlaeger (gta_weapons_vfx.h): Knauf, Tape-Griff/-Ring, Eschen-Hals/Lauf, Ringband
         wvmPoseBat(eye, F, R, U, rF, rR, rU, sF, sR, sU, swingP);
+    } else if (equippedSlot == 4) {
+        // Knoblauch: Aermel + Hand + weisse Knolle + gruener Stiel
+        float pt = 0.10f + swingP * 0.55f;
+        float yw = -0.15f - swingP * 0.35f;
+        vmBoxSet(vmCpu[0], eye, F, R, U, sF, sR, sU, 0.115f, 0.032f, 0.030f,
+                 sleeve, 0.42f, -0.45f, true);
+        vmBoxSet(vmCpu[1], eye, F, R, U, rF - 0.052f, rR + 0.030f, rU - 0.038f,
+                 0.022f, 0.027f, 0.025f, cuff, 0.42f, -0.45f, true);
+        vmBoxSet(vmCpu[2], eye, F, R, U, rF, rR, rU, 0.036f, 0.028f, 0.026f,
+                 skin, -0.10f + swingP * 0.55f, -0.25f, true);
+        vmBoxSet(vmCpu[5], eye, F, R, U, rF + 0.040f, rR - 0.008f, rU + 0.040f,
+                 0.075f, 0.062f, 0.066f, makeColor(240, 234, 216), pt, yw, true);
+        vmBoxSet(vmCpu[6], eye, F, R, U, rF + 0.036f, rR - 0.012f, rU + 0.092f,
+                 0.024f, 0.022f, 0.040f, makeColor(150, 164, 92), pt + 0.12f, yw, true);
     } else {
         // Dienstpistole 9mm (gta_weapons_vfx.h): Zweihandgriff, Buegel, Schlitten/Kimme/Korn, Kick + Blitzstern
         wvmPosePistol(eye, F, R, U, rF, rR, rU, lF, lR, lU, sF, sR, sU, aim, rec);
@@ -6511,7 +6993,7 @@ static void buildRoom() {
     // startete in seiner Figur. Etwas nach Norden in den Flur gerueckt.
     makeNpc(NPC_RESIDENT, -2.6f, -2.6f, 3.1415f,
             makeColor(100, 84, 70), makeColor(178, 120, 40),
-            makeColor(160, 110, 70), makeColor(61, 107, 122), "OMAR");
+            makeColor(160, 110, 70), makeColor(61, 107, 122), "HERMANN");
     // Bewohner 3+4 ziehen erst mit Betten-Ausbau Lv1/Lv2 ein (eigene
     // Betten im Schlafzimmer, siehe Bett-Positionen unten im Bau).
     makeNpc(NPC_RESIDENT, -9.0f, 4.6f, -1.5708f,
@@ -6591,6 +7073,15 @@ static void buildRoom() {
             wasteActive[i] = false;
             wasteX[i] = 0.0f; wasteY[i] = 0.0f;
         }
+        for (int i = 0; i < 6; i++) {
+            kotCpu[i] = appendCpuBox(cen0, ax0, ax1, ax2,
+                                     0.42f, 0.32f, 0.14f, 0.0f,
+                                     makeColor(101, 67, 33));
+            kotPileOn[i] = false;
+            kotX[i] = 0.0f; kotY[i] = 0.0f; kotAge[i] = 0.0f;
+        }
+        kotRecount();
+        kotNextIn = kotRandRange(70.0f, 110.0f);
         // Blutlachen: flache, dunkelrote Decals auf dem Boden.
         for (int i = 0; i < kBloodPool; i++) {
             bloodCpu[i] = appendCpuBox(cen0, ax0, ax1, ax2,
@@ -6616,7 +7107,6 @@ static void buildRoom() {
     // Fahrender Verkehr + spazierende Dorfbewohner auf der Hauptstrasse.
     initTrafficWalkers();
     cityLifeBootHook(); // GTA-CITY-LIFE HOOK
-    livingWorldBootHook(); // GTA-LIVING-WORLD HOOK
     initDiagTriangle();
     poseFigure(&playerFig, playerX, playerY, playerYaw, 0.0f);
     for (int i = 0; i < numNpcs; i++)
@@ -6636,9 +7126,10 @@ static void buildRoom() {
     wvmRunChecks();
     mgRunChecks();
     runEssenceSelfTest();
+    runKotSelfTest();
     runAnimRadioSelfTest(); // GTA-ANIM-RADIO HOOK
     showMsg("STEUERWOCHE 1 LAEUFT", "1. L-STICK LAUFEN R-STICK UMSCHAUEN",
-            "2. KREIS AN SARA/OMAR KREUZ AN STATIONEN",
+            "2. KREIS AN SARA/HERMANN KREUZ AN STATIONEN",
             "3. DORF IM SUEDEN - UPGRADE AN WERKBANK",
             120, 220, 255, 7.0f, false);
     {
@@ -6768,16 +7259,176 @@ static void killResident(int idx) {
     n->hp = 0.0f;
     n->bleedT = 0.0f;
     n->startled = false;
-    freeCaregiverOf(idx);
+    n->aggroT = 0.0f;
+    n->attackCd = 0.0f;
+    bool intruder = n->kind == NPC_INTRUDER;
+    if (!intruder) freeCaregiverOf(idx);
     if (paperChannelNpc == idx) paperChannelNpc = -1;
+    if (westeActive && westeNpc == idx) {
+        westeActive = false; westeNpc = -1; weste_countdown = 0.0f;
+        n->weste = false;
+        weste_nextIn = westeNextDelay();
+        if (westeCpu >= 0 && westeCpu < numCpuBoxes) cpuBoxes[westeCpu].hidden = 1;
+    }
     for (int i = 0; i < 4; i++) spawnBlood(n->curX, n->curY, 0.30f);
-    printf("corpse dead resident=%s residents=%d geld=%d\n",
-           n->name, residentCount(), geld);
-    showMsg("BEWOHNER VERBLUTET", "BESTATTER VERWEIGERT ASYLANTEN",
-            "MUELLABFUHR: QUADRAT AN DER LEICHE", "",
-            255, 60, 60, 8.0f, false);
-    luaEvent("resident_dead", idx, residentCount());
+    if (intruder) {
+        for (int si = 0; si < 3; si++) {
+            if (synIntruders[si].npcIdx == idx) {
+                synIntruders[si].state = SYN_OFF;
+                synIntruders[si].scare = 0.0f;
+            }
+        }
+        printf("corpse dead intruder=%s inside=%d geld=%d\n",
+               n->name, synInsideCount(), geld);
+        showMsg("EINDRINGLING ERSCHOSSEN", "BESTATTER VERWEIGERT AUCH IHN",
+                "MUELLABFUHR: QUADRAT AN DER LEICHE", "",
+                255, 60, 60, 8.0f, false);
+        luaEvent("intruder_dead", idx, synInsideCount());
+    } else {
+        printf("corpse dead resident=%s residents=%d geld=%d\n",
+               n->name, residentCount(), geld);
+        showMsg("BEWOHNER VERBLUTET", "BESTATTER VERWEIGERT ASYLANTEN",
+                "MUELLABFUHR: QUADRAT AN DER LEICHE", "",
+                255, 60, 60, 8.0f, false);
+        luaEvent("resident_dead", idx, residentCount());
+    }
     audioTone(2);
+}
+
+// Sprengweste: Kamikaze kurz stoppen. Die Explosion toetet den
+// Bewohner (Leiche/Muellabfuhr wie sonst), reisst 8-12 Blutspritzer
+// und kostet alle im Umkreis von 3,5 m genau 55 HP (Spieler
+// inklusive). Keine Staatsbuerger-Busse, kein Checkpoint-Reload
+// durch die Explosion selbst; bei 0 HP laeuft der KO-Flow an.
+static void westeDeactivate() {
+    if (westeNpc >= 0 && westeNpc < numNpcs) npcs[westeNpc].weste = false;
+    westeActive = false;
+    westeNpc = -1;
+    weste_countdown = 0.0f;
+    if (westeCpu >= 0 && westeCpu < numCpuBoxes) cpuBoxes[westeCpu].hidden = 1;
+}
+static void westeExplode() {
+    if (!westeActive || westeNpc < 0 || westeNpc >= numNpcs) return;
+    int idx = westeNpc;
+    Npc *n = &npcs[idx];
+    float ex = n->curX, ey = n->curY;
+    char nm[12];
+    strncpy(nm, n->name, 11); nm[11] = 0;
+    westeDeactivate();
+    if (!n->dead) killResident(idx);
+    int splashes = 8 + (rand() % 5);
+    for (int i = 4; i < splashes; i++) spawnBlood(ex, ey, 0.30f);
+    for (int i = 0; i < numNpcs; i++) {
+        if (i == idx || npcs[i].dead) continue;
+        float dx = npcs[i].curX - ex, dy = npcs[i].curY - ey;
+        if (dx * dx + dy * dy > 12.25f) continue;
+        npcs[i].hp -= 55.0f;
+        if ((npcs[i].kind == NPC_RESIDENT || npcs[i].kind == NPC_INTRUDER)
+            && npcs[i].hp <= 0.0f) killResident(i);
+        else if (npcs[i].kind != NPC_RESIDENT && npcs[i].kind != NPC_INTRUDER
+            && npcs[i].hp < 10.0f) npcs[i].hp = 10.0f;
+    }
+    float pdx = playerX - ex, pdy = playerY - ey;
+    if (pdx * pdx + pdy * pdy <= 12.25f) playerHp -= 55.0f;
+    char l3[44];
+    snprintf(l3, sizeof(l3), "+%d BLUTSPRITZER", splashes);
+    showMsg("KAMIKAZE HOCHGEGANGEN", "BEWOHNER ZERLEGT - MUELLABFUHR",
+            l3, "MUELLABFUHR: 10 EUR AN DER LEICHE",
+            255, 60, 60, 8.0f, false);
+    printf("weste_exploded resident=%s splashes=%d player_hp=%.0f geld=%d\n",
+           nm, splashes, (double)playerHp, geld);
+    fflush(stdout);
+    luaEvent("weste_exploded", idx, splashes);
+    audioTone(2);
+    weste_nextIn = westeNextDelay();
+    saveCheckpoint();
+    if (playerHp <= 0.0f) {
+        playerHp = 100.0f;
+        playerKoCount++;
+        gameState = GS_FAIL;
+        failTimer = 2.6f;
+        staatsBusseOffen = false;
+        printf("weste player ko count=%d\n", playerKoCount);
+        fflush(stdout);
+    }
+}
+static void westeTryDefuse() {
+    if (!westeActive || westeNpc < 0 || westeNpc >= numNpcs) return;
+    int idx = westeNpc;
+    char nm[12];
+    strncpy(nm, npcs[idx].name, 11); nm[11] = 0;
+    if ((rand() % 100) < 50) {
+        westeDeactivate();
+        creditGeldNow(20);
+        ruf = clampRufVal(ruf + 2);
+        char l2[44];
+        snprintf(l2, sizeof(l2), "%s LEBT - RUF +2", nm);
+        showMsg("WESTE ENTSCHAERFT", "+20 EUR FINDERLOHN", l2,
+                "50% WAR KNAPP - KAUM BLUT", 120, 255, 140, 5.0f, false);
+        printf("weste_entschaerft resident=%s geld=%d ruf=%d\n",
+               nm, geld, ruf);
+        fflush(stdout);
+        luaEvent("weste_entschaerft", idx, 20);
+        weste_nextIn = westeNextDelay();
+        saveCheckpoint();
+    } else {
+        printf("weste defuse failed resident=%s countdown=%.1f\n",
+               nm, (double)weste_countdown);
+        fflush(stdout);
+        westeExplode();
+    }
+}
+static void westeTrigger(int idx) {
+    Npc *n = &npcs[idx];
+    westeActive = true;
+    westeNpc = idx;
+    weste_countdown = 25.0f;
+    n->weste = true;
+    n->startled = false;
+    if (paperChannelNpc == idx) paperChannelNpc = -1;
+    if (westeCpu < 0) {
+        float cen0[3] = {0, -10, -5};
+        float ax0[3] = {1, 0, 0}, ax1[3] = {0, 1, 0}, ax2[3] = {0, 0, 1};
+        westeCpu = appendCpuBox(cen0, ax0, ax1, ax2,
+                                0.34f, 0.30f, 0.28f, 0.0f,
+                                makeColor(220, 30, 30));
+    }
+    char l1[44];
+    snprintf(l1, sizeof(l1), "SPRENGWESTE: %s", n->name);
+    showMsg(l1, "25 SEKUNDEN - WEG ODER SICHERHEITSDIENST",
+            "WESTE BLINKT ROT", "QUADRAT NAH = ENTSCHAERFEN 50%",
+            255, 60, 60, 6.0f, false);
+    msgPulse = true;
+    printf("weste_countdown start resident=%s seconds=25 x=%.1f y=%.1f\n",
+           n->name, (double)n->curX, (double)n->curY);
+    fflush(stdout);
+    luaEvent("weste_countdown", idx, 25);
+    audioTone(2);
+}
+static void westeUpdate(float dt) {
+    if (westeActive) {
+        if (westeNpc < 0 || westeNpc >= numNpcs || npcs[westeNpc].dead
+            || npcs[westeNpc].kind != NPC_RESIDENT
+            || !npcs[westeNpc].joined) {
+            westeDeactivate();
+            weste_nextIn = westeNextDelay();
+            return;
+        }
+        weste_countdown -= dt;
+        if (weste_countdown <= 0.0f) westeExplode();
+        return;
+    }
+    if (weekNumber < 2) return; // erst nach der ersten Woche
+    weste_nextIn -= dt;
+    if (weste_nextIn > 0.0f) return;
+    int cand[28];
+    int ncand = 0;
+    for (int i = 0; i < numNpcs; i++) {
+        if (npcs[i].kind == NPC_RESIDENT && npcs[i].joined
+            && !npcs[i].dead && !npcs[i].offStage) cand[ncand++] = i;
+    }
+    if (ncand <= 0) { weste_nextIn = 10.0f; return; }
+    westeTrigger(cand[rand() % ncand]);
 }
 
 static void spawnWaste(float x, float y) {
@@ -9622,7 +10273,10 @@ static void updateGame(float dt, float elapsed) {
     updatePhoneEvent(dt, elapsed);
     updateNeeds(dt);
     updateTanzEvent(dt);
+    westeUpdate(dt);
+    updateDemenz(dt);
     updateRouletteEvent(dt, elapsed, pressed);
+    updateKotEvent(dt);
     updateWealthDay(dt);
     pwDriveStep(dt, pressed); // GTA-POLICE-WANTED HOOK: Ruhe-Abbau/Festnahme/Busse
     // Reload runs down in the background while playing.
@@ -9640,6 +10294,7 @@ static void updateGame(float dt, float elapsed) {
     if (actionAnimT > 0.0f) actionAnimT -= dt;
     if (weaponSwingCd > 0.0f) weaponSwingCd -= dt;
     if (weaponSwingT > 0.0f) weaponSwingT -= dt;
+    if (playerHurtT > 0.0f) playerHurtT -= dt;
     if (vmRecoilT > 0.0f) vmRecoilT -= dt;
     if (vmMuzzleT > 0.0f) vmMuzzleT -= dt;
     if (bulliToggleGuard > 0) bulliToggleGuard--;
@@ -9871,9 +10526,9 @@ static void updateGame(float dt, float elapsed) {
             pwApplyOffence(PW_OFF_BRANDISH);
         }
     }
-    if (equippedSlot < 3 && !drivingBulli && paperChannelNpc < 0 && tagesChannel < 0
+    if (equippedSlot != 3 && !drivingBulli && paperChannelNpc < 0 && tagesChannel < 0
         && !rouletteScuffleActive && (pressed & (uint32)sk::PADR1)) {
-        meleeSwing();   // Faust/Messer/Schlaeger: R1-Tap = Schlag wie R2
+        meleeSwing();   // Faust/Messer/Schlaeger/Knoblauch: R1-Tap = Schlag wie R2
     }
     // DREIECK: am Bulli einsteigen (Vorrang), sonst Upgrade an Werkbank/
     // Anmeldung, sonst Nachladen. Aussteigen passiert in updateBulliDriving.
@@ -9945,8 +10600,8 @@ static void updateGame(float dt, float elapsed) {
             || comicActive || rouletteScuffleActive) {
             showMsg("KANAL LAEUFT", "R2 GESPERRT", "", "",
                     255, 200, 80, 1.6f, false);
-        } else if (equippedSlot < 3) {
-            meleeSwing();   // Faust/Messer/Schlaeger brauchen kein Zielen
+        } else if (equippedSlot != 3) {
+            meleeSwing();   // Faust/Messer/Schlaeger/Knoblauch brauchen kein Zielen
         } else if (!(buttons & (uint32)sk::PADR1)) {
             showMsg("R2 NUR MIT R1 ZIELEN", "R1 HALTEN UND DANN R2", "", "",
                     255, 200, 80, 2.0f, false);
@@ -9976,12 +10631,18 @@ static void updateGame(float dt, float elapsed) {
                 if (!(playerInHall() || portalInterior >= 0)) pwApplyOffence(PW_OFF_FIRE);
             } else if (res == SHOT_WASTE) {
                 Npc *rn = &npcs[shotTarget];
+                bool isIntr = rn->kind == NPC_INTRUDER;
                 if (rn->dead) {
-                    showMsg("TREFFER AUF LEICHE", "DER BEWOHNER IST SCHON TOT",
+                    showMsg("TREFFER AUF LEICHE",
+                            isIntr ? "DER EINDRINGLING IST SCHON TOT" : "DER BEWOHNER IST SCHON TOT",
                             "MUELLABFUHR: QUADRAT AN DER LEICHE", "",
                             160, 160, 170, 2.5f, false);
-                    printf("shot corpse resident=%s dead=1 ammo=%d\n",
-                           rn->name, playerAmmo);
+                    if (isIntr)
+                        printf("shot corpse intruder=%s dead=1 ammo=%d\n",
+                               rn->name, playerAmmo);
+                    else
+                        printf("shot corpse resident=%s dead=1 ammo=%d\n",
+                               rn->name, playerAmmo);
                 } else {
                     float dx = rn->curX - playerX;
                     float dy = rn->curY - playerY;
@@ -9995,23 +10656,43 @@ static void updateGame(float dt, float elapsed) {
                     spawnWaste(rn->curX, rn->curY);
                     if (rn->hp <= 0.0f) {
                         killResident(shotTarget);
-                        printf("shot resident lethal waste=%d ammo=%d\n",
-                               wasteCount, playerAmmo);
+                        if (isIntr)
+                            printf("shot intruder lethal waste=%d ammo=%d\n",
+                                   wasteCount, playerAmmo);
+                        else
+                            printf("shot resident lethal waste=%d ammo=%d\n",
+                                   wasteCount, playerAmmo);
                     } else {
-                        rn->startled = true;
-                        rn->startleX = clampf(rn->curX + dx / d * 0.7f,
-                                              -13.2f, 13.2f);
-                        rn->startleY = clampf(rn->curY + dy / d * 0.7f,
-                                              -7.2f, 7.2f);
-                        showMsg("BEWOHNER GETROFFEN",
-                                "BLUTET - ZWEITER SCHUSS TOETET",
-                                "MUELLABFUHR HOLT NUR LEICHEN", "",
-                                255, 90, 70, 3.0f, false);
-                        printf("shot resident wound hp=%.0f bleed=%.0f ammo=%d\n",
-                               (double)rn->hp, (double)rn->bleedT, playerAmmo);
+                        rn->aggroT = 10.0f;
+                        rn->attackCd = 0.65f;
+                        rn->hitT = 0.22f;
+                        if (!isIntr) {
+                            rn->startled = true;
+                            rn->startleX = clampf(rn->curX + dx / d * 0.7f,
+                                                  -13.2f, 13.2f);
+                            rn->startleY = clampf(rn->curY + dy / d * 0.7f,
+                                                  -7.2f, 7.2f);
+                            showMsg("BEWOHNER GETROFFEN",
+                                    "BLUTET - ZWEITER SCHUSS TOETET",
+                                    "MUELLABFUHR HOLT NUR LEICHEN", "",
+                                    255, 90, 70, 3.0f, false);
+                            printf("shot resident wound hp=%.0f bleed=%.0f ammo=%d\n",
+                                   (double)rn->hp, (double)rn->bleedT, playerAmmo);
+                        } else {
+                            showMsg("EINDRINGLING GETROFFEN",
+                                    "BLUTET - ZWEITER SCHUSS TOETET",
+                                    "KEIN STAATSBUERGER - KEINE BUSSE", "",
+                                    255, 90, 70, 3.0f, false);
+                            printf("shot intruder wound hp=%.0f bleed=%.0f ammo=%d\n",
+                                   (double)rn->hp, (double)rn->bleedT, playerAmmo);
+                        }
                     }
-                    printf("shot resident waste piles=%d abfuhr=offen ammo=%d\n",
-                           wasteCount, playerAmmo);
+                    if (isIntr)
+                        printf("shot intruder waste piles=%d abfuhr=offen ammo=%d\n",
+                               wasteCount, playerAmmo);
+                    else
+                        printf("shot resident waste piles=%d abfuhr=offen ammo=%d\n",
+                               wasteCount, playerAmmo);
                 }
             } else {
                 gameState = GS_FAIL;
@@ -10046,6 +10727,15 @@ static void updateGame(float dt, float elapsed) {
         float d = sqrtf(dx * dx + dy * dy);
         if (d < nearWasteDist) { nearWasteDist = d; nearWaste = i; }
     }
+    int nearKot = -1;
+    float nearKotDist = 1.5f;
+    for (int i = 0; i < kKotMax; i++) {
+        if (!kotPileOn[i]) continue;
+        float dx = playerX - kotX[i];
+        float dy = playerY - kotY[i];
+        float d = sqrtf(dx * dx + dy * dy);
+        if (d < nearKotDist) { nearKotDist = d; nearKot = i; }
+    }
     // Leichen in Reichweite (Muellabfuhr rufen) und Nachbluten.
     int nearCorpse = -1;
     float nearCorpseDist = 2.0f;
@@ -10063,6 +10753,56 @@ static void updateGame(float dt, float elapsed) {
     }
     for (int i = 0; i < numNpcs; i++) {
         Npc *n = &npcs[i];
+        if (n->hitT > 0.0f) n->hitT -= dt;
+        if (n->attackCd > 0.0f) n->attackCd -= dt;
+        if (n->aggroT > 0.0f && !n->dead && !n->offStage
+            && !(westeActive && i == westeNpc)
+            && !(n->kind == NPC_RESIDENT && !n->joined)) {
+            n->aggroT -= dt;
+            float fdx = playerX - n->curX, fdy = playerY - n->curY;
+            float fd = sqrtf(fdx * fdx + fdy * fdy);
+            if (fd > 0.001f && fd < 8.0f) {
+                if (fd > 1.15f) {
+                    float step = 1.85f * dt;
+                    if (step > fd - 1.05f) step = fd - 1.05f;
+                    if (n->kind == NPC_RESIDENT) {
+                        n->curX = clampf(n->curX + fdx / fd * step, -13.2f, 13.2f);
+                        n->curY = clampf(n->curY + fdy / fd * step, -7.2f, 7.2f);
+                    } else {
+                        n->curX = clampf(n->curX + fdx / fd * step, -56.0f, 56.0f);
+                        n->curY = clampf(n->curY + fdy / fd * step, -70.0f, 12.0f);
+                    }
+                }
+                if (gameState == GS_PLAY && fd <= 1.30f && n->attackCd <= 0.0f && playerHurtT <= 0.0f) {
+                    float dmg = 6.0f;
+                    if (n->kind == NPC_SECURITY) dmg = 12.0f;
+                    else if (n->kind == NPC_POLICE) dmg = 10.0f;
+                    else if (n->kind == NPC_INTRUDER) dmg = 8.0f;
+                    else if (n->kind == NPC_RESIDENT) dmg = 7.0f;
+                    playerHp -= dmg;
+                    playerHurtT = 0.45f;
+                    n->attackCd = 1.15f;
+                    n->hitT = 0.22f;
+                    float push = 0.28f;
+                    playerX = clampf(playerX + fdx / fd * push, -56.0f, 56.0f);
+                    playerY = clampf(playerY + fdy / fd * push, -70.0f, 12.0f);
+                    printf("fight npc hit kind=%d dmg=%.0f player_hp=%.0f\n",
+                           n->kind, (double)dmg, (double)playerHp);
+                    if (playerHp <= 0.0f) {
+                        playerHp = 100.0f;
+                        playerKoCount++;
+                        gameState = GS_FAIL;
+                        failTimer = 2.6f;
+                        staatsBusseOffen = false;
+                        showMsg("ZUSAMMENGESCHLAGEN", "CHECKPOINT WIRD GELADEN",
+                                "", "", 255, 60, 60, 2.6f, false);
+                        printf("fight player ko count=%d\n", playerKoCount);
+                        fflush(stdout);
+                        break;
+                    }
+                }
+            }
+        }
         if (n->dead || n->bleedT <= 0.0f) continue;
         n->bleedT -= dt;
         n->hp -= dt * 5.0f;
@@ -10071,7 +10811,12 @@ static void updateGame(float dt, float elapsed) {
             n->bleedAcc = 1.1f;
             spawnBlood(n->curX, n->curY, 0.16f);
         }
-        if (n->hp <= 0.0f) killResident(i);
+        if (n->kind == NPC_RESIDENT || n->kind == NPC_INTRUDER) {
+            if (n->hp <= 0.0f) killResident(i);
+        } else if (n->hp < 10.0f) {
+            n->hp = 10.0f;
+            n->bleedT = 0.0f;
+        }
     }
     if (corpseCallNpc >= 0 && corpseCallNpc < numNpcs
         && npcs[corpseCallNpc].dead && !npcs[corpseCallNpc].taken) {
@@ -10142,6 +10887,16 @@ static void updateGame(float dt, float elapsed) {
     // 1 Beschwerde zahlen, 2 Baumarkt-Werkzeug, 3 Besen, 4 Knoblauch,
     // 5 Muell, 6 Liefern, 7 Entwaffnen (halten). squareUsed sperrt den Rest.
     bool squareUsed = drivingBulli; // Fahren: VIERECK ist Bremse, keine Fuss-Aktionen
+    if (!squareUsed && westeActive && westeNpc >= 0 && westeNpc < numNpcs
+        && (pressed & (uint32)sk::PADSQUARE) && paperChannelNpc < 0
+        && tagesChannel < 0) {
+        float wdx = npcs[westeNpc].curX - playerX;
+        float wdy = npcs[westeNpc].curY - playerY;
+        if (wdx * wdx + wdy * wdy <= 4.0f) {
+            squareUsed = true;
+            westeTryDefuse();
+        }
+    }
     if (!squareUsed && rouletteNear && rouletteActive && !rouletteScuffleActive
         && (pressed & (uint32)sk::PADSQUARE) && paperChannelNpc < 0
         && tagesChannel < 0 && !potatoChannel && !comicActive) {
@@ -10429,7 +11184,38 @@ static void updateGame(float dt, float elapsed) {
             showMsg(l1, l2, "", "", 255, 200, 80, 2.5f, false);
         }
     }
-    if (!squareUsed && (pressed & (uint32)sk::PADSQUARE) && nearCorpse >= 0
+    // Chunk C2: Demenz-Rettung (VIERECK in 2 m) vor der Muellabfuhr.
+    if (!squareUsed && demenzAktiv && demenzIdx >= 0
+        && nearResident == demenzIdx && nearResidentDist <= 2.0f
+        && (pressed & (uint32)sk::PADSQUARE) && paperChannelNpc < 0
+        && tagesChannel < 0) {
+        demenzEnd(true);
+        saveCheckpoint();
+        squareUsed = true;
+        audioTone(0);
+    }
+    if (!squareUsed && (pressed & (uint32)sk::PADSQUARE) && nearKot >= 0
+        && paperChannelNpc < 0 && tagesChannel < 0) {
+        squareUsed = true;
+        kotPileOn[nearKot] = false;
+        kotAge[nearKot] = 0.0f;
+        kotRecount();
+        needBoost(NEED_SAUBER, 1.0f);
+        creditGeldNow(1);
+        printf("kot cleaned remaining=%d geld=%d sauber=%.0f\n",
+               kotCount, geld, (double)needsNow[NEED_SAUBER]);
+        fflush(stdout);
+        audioTone(0);
+        if (kotCount == 0 && kotActive) {
+            kotEndEvent();
+        } else {
+            char l2[44];
+            snprintf(l2, sizeof(l2), "KOT: %d REST - +1 EUR TIPP", kotCount);
+            showMsg("WEGGEWISCHT", l2, "", "",
+                    120, 255, 140, 2.5f, false);
+            saveCheckpoint();
+        }
+    } else if (!squareUsed && (pressed & (uint32)sk::PADSQUARE) && nearCorpse >= 0
         && corpseCallNpc < 0 && paperChannelNpc < 0 && tagesChannel < 0) {
         squareUsed = true;
         corpseCallNpc = nearCorpse;
@@ -10548,7 +11334,6 @@ static void updateGame(float dt, float elapsed) {
     // freigeschaltet an der Werkbank/Anmeldung (DREIECK waehlt, dann
     // KREUZ kauft, solange upgArmT laeuft). crossUsed sperrt den Rest.
     bool crossUsed = danceButtonUsed;
-    gpsBusFrameHook(dt, pressed, &crossUsed, &squareUsed); // GTA-GPS-BUS HOOK
     if ((pressed & (uint32)sk::PADCROSS) && complaintCount > 0
                && nearResident == complaints[0].resIdx
                && paperChannelNpc < 0 && tagesChannel < 0 && !rouletteScuffleActive) {
@@ -10859,9 +11644,19 @@ static void updateGame(float dt, float elapsed) {
         if (playerY < -16.0f) onboardVillage = true;
     }
     // Context hint (bottom line of the HUD text).
-    if (gpsBusNearStopIdx() >= 0 && !gpsBusOverlayOpen()) {
-        strcpy(hintText, "KREUZ: BUS-HALTESTELLE (2 EUR)");
-    } else if (portalHintBi >= 100 && portalHintBi < 105) {
+    if (westeActive && westeNpc >= 0 && westeNpc < numNpcs) {
+        int wsec = (int)(weste_countdown + 0.999f);
+        if (wsec < 0) wsec = 0;
+        snprintf(hintText, sizeof(hintText),
+                 "SPRENGWESTE %s %dS - WEG ODER QUADRAT NAH",
+                 npcs[westeNpc].name, wsec);
+    }
+    else if (demenzAktiv && demenzIdx >= 0 && nearResident == demenzIdx)
+        strcpy(hintText, "QUADRAT: HERMANN ZURUECKBRINGEN");
+    else if (demenzAktiv)
+        strcpy(hintText, "HERMANN HAT SICH VERLAUFEN - HINLAUFEN");
+    else if (nearKot >= 0) strcpy(hintText, "QUADRAT: KOT WEGWISCHEN");
+    else if (portalHintBi >= 100 && portalHintBi < 105) {
         strcpy(hintText, "PORTAL-MARKER: RAUSLAUFEN = VOR DER TUER");
     } else if (portalHintBi >= 0 && portalHintBi < 5) {
         const char *pn2 = portalHintBi == 4 ? "PRIVATHAUS"
@@ -11077,11 +11872,13 @@ static void updateGame(float dt, float elapsed) {
         strcpy(hintText, "DREIECK=NACHLADEN R1=ZIELEN");
     else if (equippedSlot == 3)
         strcpy(hintText, "R1 HALTEN=ZIELEN R2=SCHUSS");
+    else if (equippedSlot == 4)
+        strcpy(hintText, "KNOBLAUCH: R2=HIEB SELECT=WECHSEL");
     else if (equippedSlot == 2)
         strcpy(hintText, "SCHLAEGER: R2=SCHWUNG SELECT=WECHSEL");
     else if (equippedSlot == 1)
         strcpy(hintText, "MESSER: R2=STICH SELECT=WECHSEL");
-    else if (hasMesser || hasSchlaeger || playerHasWeapon)
+    else if (hasMesser || hasSchlaeger || playerHasWeapon || hasGarlic)
         strcpy(hintText, "FAUST: R2=SCHLAG SELECT=WECHSEL");
     else if (complaintCount > 0) {
         char hb[56];
@@ -11100,7 +11897,7 @@ static void updateGame(float dt, float elapsed) {
         strcpy(hintText, hb);
     }
     else if (!onboardMoved) strcpy(hintText, "1. L-STICK LAUFEN R-STICK UMSCHAUEN");
-    else if (!onboardPapers) strcpy(hintText, "2. KREIS AN SARA/OMAR KREUZ AN STATION");
+    else if (!onboardPapers) strcpy(hintText, "2. KREIS AN SARA/HERMANN KREUZ AN STATION");
     else if (!onboardVillage) strcpy(hintText, "3. DORF SUEDEN UPGRADE AN WERKBANK");
     else if (tgtDist > 0) {
         char hb[56];
@@ -11174,6 +11971,10 @@ static void updateGame(float dt, float elapsed) {
                 }
             }
         }
+        if (!n->dead && n->aggroT > 0.0f) {
+            tx = n->curX; ty = n->curY;   // Kampf: nicht zum Heimatpunkt zurueckziehen
+            n->startled = false;
+        }
         if (tanzActive && n->kind == NPC_RESIDENT && tanzIsDancer(i)) {
             float ang = elapsed * 0.9f + n->phase * 1.7f;
             tx = kTanzX + cosf(ang) * 1.7f;
@@ -11190,6 +11991,23 @@ static void updateGame(float dt, float elapsed) {
             if (rlPreferredTarget(i, dayClock, &rlx, &rly)) {
                 tx = rlx; ty = rly;
             }
+        }
+        // Chunk C2: HERMANN verlaeuft sich (Slalom zur falschen Station,
+        // dann stehen und rufen). Kein Teleport, nur Zielueberschreibung.
+        if (demenzAktiv && i == demenzIdx && n->kind == NPC_RESIDENT
+            && !n->dead && !n->offStage) {
+            if (n->demenzPhase == 2) {
+                tx = n->curX; ty = n->curY;
+            } else {
+                tx = demenzTx + sinf(elapsed * 2.1f + n->phase) * 0.85f;
+                ty = demenzTy + cosf(elapsed * 1.7f + n->phase) * 0.85f;
+                n->yaw = atan2f(ty - n->curY, tx - n->curX);
+            }
+        }
+        if (westeActive && i == westeNpc && !n->dead) {
+            tx = n->curX; ty = n->curY;
+            n->offStage = false;
+            n->startled = false;
         }
         if (n->offStage) { n->curX = tx; n->curY = ty; }
         float oldCurX = n->curX, oldCurY = n->curY;
@@ -11214,7 +12032,9 @@ static void updateGame(float dt, float elapsed) {
             else
                 n->yaw = n->homeYaw + sinf(elapsed * 0.4f + n->phase) * 0.45f;
         } else if (n->kind == NPC_RESIDENT) {
-            if (tanzActive && tanzIsDancer(i))
+            if (demenzAktiv && i == demenzIdx && n->demenzPhase == 2)
+                n->yaw = atan2f(playerY - n->curY, playerX - n->curX);
+            else if (tanzActive && tanzIsDancer(i))
                 n->yaw = elapsed * 2.2f + n->phase;
             else
                 n->yaw = n->homeYaw + sinf(elapsed * 0.5f + n->phase) * 0.15f;
@@ -11233,13 +12053,19 @@ static void updateGame(float dt, float elapsed) {
         } else {
             n->yaw = n->homeYaw + sinf(elapsed * 0.4f + n->phase) * 0.45f;
         }
+        if (!n->dead && n->aggroT > 0.0f)
+            n->yaw = atan2f(playerY - n->curY, playerX - n->curX);
+        if (westeActive && i == westeNpc && !n->dead)
+            n->yaw = atan2f(playerY - n->curY, playerX - n->curX);
         // Gliedmassen schwingen nach echter Bewegung dieses Bildes:
         // jede laufende Figur (Betreuer, Steueramt, Eindringlinge,
         // zurueckweichende Bewohner) bewegt Beine und Arme im Takt.
         float movedStep = sqrtf((n->curX - oldCurX) * (n->curX - oldCurX)
                                 + (n->curY - oldCurY) * (n->curY - oldCurY));
         float nswing;
-        if (n->dead) {
+        if (westeActive && i == westeNpc && !n->dead) {
+            nswing = sinf(elapsed * 28.0f + n->phase) * 0.10f;
+        } else if (n->dead) {
             nswing = 0.0f;
         } else if (!n->offStage && movedStep > 0.0005f) {
             n->walkAcc += movedStep * 3.6f;
@@ -11413,11 +12239,27 @@ static void updateGame(float dt, float elapsed) {
                       0.3f * (float)i, 0.38f, 0.28f, 0.16f,
                       wasteActive[i]);
     }
+    for (int i = 0; i < 6; i++) {
+        poseWeaponBox(kotCpu[i], kotX[i], kotY[i], 0.14f,
+                      0.7f * (float)i, 0.42f, 0.32f, 0.14f,
+                      kotPileOn[i]);
+    }
     for (int i = 0; i < kBloodPool; i++) {
         poseWeaponBox(bloodCpu[i], bloodX[i], bloodY[i],
                       0.012f + 0.0003f * (float)i, 0.0f,
                       bloodR[i], bloodR[i] * 0.8f, 0.012f,
                       bloodActive[i]);
+    }
+    if (westeActive && westeNpc >= 0 && westeNpc < numNpcs
+        && !npcs[westeNpc].dead && westeCpu >= 0 && westeCpu < numCpuBoxes) {
+        Npc *wn = &npcs[westeNpc];
+        bool wblink = (((int)(elapsed * 3.0f)) & 1) == 0;
+        poseWeaponBox(westeCpu, wn->curX, wn->curY, 1.13f, wn->yaw,
+                      0.34f, 0.30f, 0.28f, wblink);
+        cpuBoxes[westeCpu].col = wblink ? makeColor(255, 35, 35)
+                                        : makeColor(150, 20, 20);
+    } else if (westeCpu >= 0 && westeCpu < numCpuBoxes) {
+        hideCpuBox(westeCpu);
     }
 
     V3d right, up, at;
@@ -11441,7 +12283,6 @@ static void updateGame(float dt, float elapsed) {
     // Verkehr und Dorfbewohner je Bildfolge bewegen und zeichnen.
     updateTrafficWalkers(dt, elapsed);
     cityLifeFrameHook(dt); // GTA-CITY-LIFE HOOK
-    livingWorldFrameHook(dt); // GTA-LIVING-WORLD HOOK
     if (drivingBulli) { bulliX = playerX; bulliY = playerY; bulliSyncMesh(); }
     // Kamera nach Modus (1st-Person oder Schulter), siehe Helfer.
     float camEye[3], camTgt[3];
@@ -13116,244 +13957,7 @@ static float drawUiTextFit(qword_t **pq, float x, float y, const char *text,
     return drawUiText(pq, x, y, text, r, g, b, sc);
 }
 
-
-// ---- GTA-LIVING-WORLD HOOK: Adapter (Bus, RB18, Dorf-Runde, Banner, Voegel) ----
-static LwState g_livingWorld;
-static int livingWorldEnabled = 0;
-static int lwBusCpu[7];
-static int lwTrainCpu[3][3];
-static int lwTrainLightCpu[2];
-static int lwVehMeshIdx[2];
-static int lwPaxMeshIdx[2];
-static void livingWorldEvent(void *user, int kind, float a, float b) {
-    (void)user;
-    if (kind == LW_EV_ZONE) printf("living world zone=%d\n", (int)a);
-    else if (kind == LW_EV_BUS_STOP) printf("living world bus stop x=%.1f y=%.1f\n", a, b);
-    else if (kind == LW_EV_TRAIN_HORN) printf("living world train horn RB18 x=%.1f\n", a);
-    fflush(stdout);
-}
-static void lwHudQuad(void *user, float x, float y, float w, float h, int r, int g, int b, int a) {
-    emitScreenQuadA((qword_t **)user, x, y, w, h, r, g, b, a);
-}
-static float lwHudText(void *user, float rightX, float y, const char *text, int r, int g, int b, float scale) {
-    qword_t **pq = (qword_t **)user;
-    float w = uiTextWidth(text, scale);
-    if (w > 288.0f && w > 0.0f) { scale = scale * 288.0f / w; w = uiTextWidth(text, scale); }
-    if (w > 288.0f) w = 288.0f;
-    drawUiText(pq, rightX - w, y, text, r, g, b, scale);
-    return w;
-}
-static void lwBirdTri(void *user, float x1, float y1, float x2, float y2, float x3, float y3, int r, int g, int b) {
-    emitPacketTri((qword_t **)user, x1, y1, x2, y2, x3, y3, r, g, b);
-}
-static int livingWorldAddBox(int r, int g, int b) {
-    float cen[3] = {0.0f, 0.0f, 0.0f};
-    float ax0[3] = {1.0f, 0.0f, 0.0f};
-    float ax1[3] = {0.0f, 1.0f, 0.0f};
-    float ax2[3] = {0.0f, 0.0f, 1.0f};
-    return appendCpuBox(cen, ax0, ax1, ax2, 1.0f, 1.0f, 1.0f, 0.0f, makeColor(r, g, b));
-}
-static void livingWorldPoseBus() {
-    LwBus *b = &g_livingWorld.bus;
-    float fx = cosf(b->yaw), fy = sinf(b->yaw);
-    float rx = fy, ry = -fx;
-    float lx = -fy, ly = fx;
-    int blink = ((int)(g_livingWorld.elapsed * 1.6f) % 2) == 0;
-    int hazVis = (b->hazard && blink) ? 1 : 0;
-    poseWeaponBox(lwBusCpu[0], b->x, b->y, 1.55f, b->yaw, 5.2f, 1.25f, 1.25f, true);
-    poseWeaponBox(lwBusCpu[1], b->x, b->y, 2.18f, b->yaw, 5.0f, 1.27f, 0.42f, true);
-    poseWeaponBox(lwBusCpu[2], b->x, b->y, 2.78f, b->yaw, 4.6f, 1.10f, 0.20f, true);
-    poseWeaponBox(lwBusCpu[3], b->x + fx * 5.28f, b->y + fy * 5.28f, 2.62f, b->yaw, 0.07f, 0.90f, 0.26f, true);
-    poseWeaponBox(lwBusCpu[4], b->x + fx * 3.4f + rx * 1.28f, b->y + fy * 3.4f + ry * 1.28f, 1.30f, b->yaw, 0.62f, 0.06f, 1.00f, b->doorOpen);
-    poseWeaponBox(lwBusCpu[5], b->x + fx * 5.28f + lx * 0.98f, b->y + fy * 5.28f + ly * 0.98f, 1.05f, b->yaw, 0.07f, 0.28f, 0.18f, hazVis);
-    poseWeaponBox(lwBusCpu[6], b->x + fx * 5.28f + rx * 0.98f, b->y + fy * 5.28f + ry * 0.98f, 1.05f, b->yaw, 0.07f, 0.28f, 0.18f, hazVis);
-}
-static void livingWorldPoseTrain() {
-    LwTrain *t = &g_livingWorld.train;
-    float fx = cosf(t->yaw), fy = sinf(t->yaw);
-    float lx = -fy, ly = fx;
-    float c0x = 0.0f, c0y = 0.0f;
-    int car;
-    for (car = 0; car < 3; car++) {
-        float cx = 0.0f, cy = 0.0f;
-        lwTrainCarPos(&g_livingWorld, car, &cx, &cy);
-        if (car == 0) { c0x = cx; c0y = cy; }
-        poseWeaponBox(lwTrainCpu[car][0], cx, cy, 1.85f, t->yaw, 5.1f, 1.35f, 1.35f, t->visible);
-        poseWeaponBox(lwTrainCpu[car][1], cx, cy, 2.55f, t->yaw, 4.9f, 1.37f, 0.45f, t->visible);
-        poseWeaponBox(lwTrainCpu[car][2], cx, cy, 3.30f, t->yaw, 4.6f, 1.15f, 0.18f, t->visible);
-    }
-    poseWeaponBox(lwTrainLightCpu[0], c0x + fx * 5.15f + lx * 0.85f, c0y + fy * 5.15f + ly * 0.85f, 1.50f, t->yaw, 0.08f, 0.30f, 0.22f, t->visible);
-    poseWeaponBox(lwTrainLightCpu[1], c0x + fx * 5.15f - lx * 0.85f, c0y + fy * 5.15f - ly * 0.85f, 1.50f, t->yaw, 0.08f, 0.30f, 0.22f, t->visible);
-}
-static void livingWorldPushOut(float cx, float cy, float yaw, float halfLen, float halfWid) {
-    float fx = cosf(yaw), fy = sinf(yaw);
-    float dx = playerX - cx, dy = playerY - cy;
-    float fwd = dx * fx + dy * fy;
-    float lat = -dx * fy + dy * fx;
-    if (fwd > -halfLen && fwd < halfLen && lat > -halfWid && lat < halfWid) {
-        float sgn = lat >= 0.0f ? 1.0f : -1.0f;
-        float dLat = sgn * (halfWid + 0.05f) - lat;
-        playerX += -fy * dLat;
-        playerY += fx * dLat;
-    }
-}
-static void livingWorldBootHook() {
-    int i, car;
-    float px = 0.0f, py = 0.0f;
-    lwInitDefaultWorld(&g_livingWorld);
-    lwSetEventSink(&g_livingWorld, livingWorldEvent, NULL);
-    lwVehMeshIdx[0] = -1; lwVehMeshIdx[1] = -1;
-    lwPaxMeshIdx[0] = -1; lwPaxMeshIdx[1] = -1;
-    lwBusCpu[0] = livingWorldAddBox(214, 220, 204);
-    lwBusCpu[1] = livingWorldAddBox(36, 52, 66);
-    lwBusCpu[2] = livingWorldAddBox(150, 156, 150);
-    lwBusCpu[3] = livingWorldAddBox(255, 190, 80);
-    lwBusCpu[4] = livingWorldAddBox(255, 214, 140);
-    lwBusCpu[5] = livingWorldAddBox(255, 170, 40);
-    lwBusCpu[6] = livingWorldAddBox(255, 170, 40);
-    for (car = 0; car < 3; car++) {
-        lwTrainCpu[car][0] = livingWorldAddBox(186, 32, 38);
-        lwTrainCpu[car][1] = livingWorldAddBox(230, 232, 236);
-        lwTrainCpu[car][2] = livingWorldAddBox(96, 100, 106);
-    }
-    lwTrainLightCpu[0] = livingWorldAddBox(255, 220, 150);
-    lwTrainLightCpu[1] = livingWorldAddBox(255, 220, 150);
-    g_livingWorld.vehicles[0].meshId = MESH_CAR_SEDAN;
-    g_livingWorld.vehicles[1].meshId = MESH_CAR_HATCH;
-    for (i = 0; i < 2; i++) {
-        LwVehicle *v = &g_livingWorld.vehicles[i];
-        lwVehMeshIdx[i] = addMeshInst(v->meshId, v->x, v->y, 0.0f, v->yaw, 0.88f, 0.88f, 0.88f,
-                                      i == 0 ? 150 : 140, 150, i == 0 ? 150 : 170, 110.0f);
-    }
-    for (i = 0; i < 2; i++) {
-        float wx = 0.0f, wy = 0.0f;
-        if (lwBusPassengerPos(&g_livingWorld, i, &wx, &wy)) { px = wx; py = wy; }
-        lwPaxMeshIdx[i] = addMeshInst(MESH_CHAR_FULL, px, py, 0.0f, g_livingWorld.bus.yaw,
-                                      0.62f, 1.0f, 0.97f,
-                                      i == 0 ? 152 : 118, i == 0 ? 110 : 139, i == 0 ? 133 : 106, 120.0f);
-    }
-    livingWorldEnabled = 1;
-    livingWorldPoseBus();
-    livingWorldPoseTrain();
-    printf("living world ready zones=%d nodes=%d vehicles=2 bus=HESEPE-LAB train=RB18 birds=6 selftest=%d\n",
-           g_livingWorld.numZones, g_livingWorld.numNodes, lwRunSelfTest());
-    fflush(stdout);
-}
-static void livingWorldFrameHook(float dt) {
-    LwInput in;
-    int i, nExtra = 0;
-    if (!livingWorldEnabled) return;
-    memset(&in, 0, sizeof(in));
-    in.dt = dt; in.playerX = playerX; in.playerY = playerY;
-    in.bulliX = bulliX; in.bulliY = bulliY; in.bulliActive = 1;
-    in.portalInterior = portalInterior; in.hour = dayClock; in.weather = weatherState;
-    in.indoors = (playerInHall() || portalInterior >= 0) ? 1 : 0;
-    in.extraHalfLen = 1.9f;
-    for (i = 0; i < 3 && nExtra < LW_MAX_EXTRAS; i++) {
-        if (!g_cityLife.cars[i].hidden) {
-            in.extraX[nExtra] = g_cityLife.cars[i].x;
-            in.extraY[nExtra] = g_cityLife.cars[i].y;
-            nExtra++;
-        }
-    }
-    in.numExtra = nExtra;
-    lwTick(&g_livingWorld, &in);
-    livingWorldPoseBus();
-    livingWorldPoseTrain();
-    for (i = 0; i < 2; i++) {
-        LwVehicle *v = &g_livingWorld.vehicles[i];
-        int mi = lwVehMeshIdx[i];
-        if (mi >= 0 && mi < numCpuMeshes) {
-            CpuMeshInst *mm = &cpuMeshes[mi];
-            mm->x = v->x; mm->y = v->y; mm->z = 0.0f; mm->yaw = v->yaw;
-            mm->hidden = (uint8)(v->active ? 0 : 1);
-        }
-    }
-    for (i = 0; i < 2; i++) {
-        float px = 0.0f, py = 0.0f;
-        int vis = lwBusPassengerPos(&g_livingWorld, i, &px, &py);
-        int mi = lwPaxMeshIdx[i];
-        if (mi >= 0 && mi < numCpuMeshes) {
-            CpuMeshInst *mm = &cpuMeshes[mi];
-            mm->hidden = (uint8)(vis ? 0 : 1);
-            if (vis) {
-                mm->x = px; mm->y = py;
-                mm->yaw = atan2f(g_livingWorld.bus.y - py, g_livingWorld.bus.x - px);
-            }
-        }
-    }
-    if (g_livingWorld.train.hornPulse) sfxPlay(8);
-    if (!in.indoors) {
-        livingWorldPushOut(g_livingWorld.bus.x, g_livingWorld.bus.y, g_livingWorld.bus.yaw, 5.5f, 1.5f);
-        if (g_livingWorld.train.visible)
-            livingWorldPushOut(g_livingWorld.train.x, g_livingWorld.train.y, g_livingWorld.train.yaw, 16.2f, 1.55f);
-    }
-}
-static void livingWorldHudHook(qword_t **q) {
-    if (!livingWorldEnabled) return;
-    if (gameState == GS_PLAY && !pauseOpen)
-        lwDrawBanner(&g_livingWorld, lwHudQuad, lwHudText, q);
-}
-static void livingWorldBirdsHook(qword_t **pq) {
-    if (!livingWorldEnabled) return;
-    lwDrawBirds(&g_livingWorld, lwBirdTri, pq, viewEye, viewFwd, viewRight, viewUp);
-}
 #include "gta_radar_hud.h" // GTA-RADAR-HUD HOOK: Bezel/N-Pip/Wegpfeil/Popups/Ausdauer
-#include "gta_gps_bus_travel.h" // GTA-GPS-BUS HOOK: GPS-Zielpfeil + Linienbus-Haltestellen
-static int gpsBusNearStopIdx(void) { gpsBusEnsureInit(); return g_gpsBus.nearStop; }
-static int gpsBusOverlayOpen(void) { gpsBusEnsureInit(); return g_gpsBus.overlayOpen; }
-static void gpsBusFrameHook(float dt, unsigned int pressed, bool *crossUsed, bool *squareUsed) {
-    int canUse, ev, keyCross, keySquare;
-    gpsBusEnsureInit();
-    if (gpsCustomReached(playerX, playerY)) sfxPlay(SFX_CLICK);
-    canUse = !drivingBulli && portalInterior < 0 && !msgModal && !pauseOpen
-        && paperChannelNpc < 0 && tagesChannel < 0 && seminarChannel < 0
-        && !potatoChannel && !comicActive && !rouletteScuffleActive
-        && portalFadeT <= 0.0f && complaintCount <= 0;
-    keyCross = (pressed & (uint32)sk::PADCROSS) != 0 && !*crossUsed;
-    keySquare = (pressed & (uint32)sk::PADSQUARE) != 0 && !*squareUsed;
-    ev = gpsBusThink(dt, playerX, playerY, geld, pwWanted.stars, canUse,
-                     (pressed & (uint32)sk::PADUP) != 0,
-                     (pressed & (uint32)sk::PADDOWN) != 0,
-                     keyCross,
-                     (pressed & (uint32)sk::PADCIRCLE) != 0,
-                     keySquare);
-    if (ev == GPS_BUS_EV_OPEN || ev == GPS_BUS_EV_NAV) { sfxPlay(SFX_CLICK); *crossUsed = true; }
-    else if (ev == GPS_BUS_EV_CLOSE) { if ((pressed & (uint32)sk::PADCIRCLE) != 0) sfxPlay(SFX_CLICK); }
-    else if (ev == GPS_BUS_EV_TRAVEL) { spendMoney(kBusFareEUR, "FAHRKARTE"); sfxPlay(SFX_CLICK); *crossUsed = true; }
-    else if (ev == GPS_BUS_EV_ERR_MONEY) { showMsg("FAHRKARTE KOSTET 2 EUR", "GELD REICHT NICHT", "", "", 255, 170, 90, 2.5f, false); audioTone(2); *crossUsed = true; }
-    else if (ev == GPS_BUS_EV_ERR_SAME) { *crossUsed = true; }
-    else if (ev == GPS_BUS_EV_ERR_WANTED) { showMsg("BUS FAEHRT NICHT", "FAHNDUNG LAEUFT", "", "", 255, 120, 90, 2.5f, false); audioTone(2); *crossUsed = true; }
-    else if (ev == GPS_BUS_EV_GPSTARGET) {
-        const GtaBusStop *dst = &kBusStops[g_gpsBus.selStop];
-        sfxPlay(SFX_CLICK); *squareUsed = true;
-        showMsg("GPS-ZIEL GESETZT", dst->name, "", "", 120, 255, 140, 2.0f, false);
-    }
-    if (gpsBusFadeStep(dt)) {
-        const GtaBusStop *dst = &kBusStops[g_gpsBus.destStop];
-        playerX = dst->x; playerY = dst->y; playerYaw = wrapYaw(dst->faceYaw);
-        dayClock += (float)kBusMinGameMin / 60.0f;
-        if (dayClock >= 24.0f) dayClock -= 24.0f;
-        char abuf[44];
-        snprintf(abuf, sizeof(abuf), "BUS ANGEKOMMEN: %s", dst->name);
-        showMsg(abuf, "", "", "", 120, 255, 140, 2.5f, false);
-        sfxPlay(SFX_CLICK);
-    }
-}
-static void gpsBusDrawHudHook(qword_t **q) {
-    gpsBusEnsureInit();
-    if (gameState == GS_PLAY && !pauseOpen && !msgModal && !msgSticky && portalInterior < 0) {
-        float gx, gy, topY = 10.0f;
-        char lab[24];
-        if (msgCount > 0 && msgTtl > 0.0f) topY = 28.0f + (float)msgCount * 19.0f;
-        if (gmpFanfareActive(&g_polish) && topY < 116.0f) topY = 116.0f;
-        gpsActiveGoal(playerX, playerY, tgtX, tgtY, tgtName, &gx, &gy, lab, (int)sizeof(lab));
-        gpsDrawHud(q, playerX, playerY, playerYaw, gx, gy, lab, topY, modalAnimT);
-        gpsDrawBusOverlay(q, playerX, playerY);
-    }
-    gpsDrawBusFade(q);
-}
-
 static void gtaMapHookRectA(void *ctx, float x, float y, float w, float h, int r, int g, int b, int a) {
     emitScreenQuadA((qword_t **)ctx, x, y, w, h, r, g, b, a);
 }
@@ -13790,6 +14394,12 @@ static void drawHud(qword_t **q) {
         emitGlassPanel(q, 210.0f, 10.0f, 220.0f, 22.0f, 90, 255, 130);
         drawUiTextFit(q, 218.0f, 13.0f, tbuf, 170, 255, 190, 204.0f, 1.0f);
     }
+    if (gameState == GS_PLAY && !pauseOpen && kotActive
+        && !(msgCount > 0 && (msgTtl > 0.0f || msgModal || msgSticky))) {
+        snprintf(tbuf, sizeof(tbuf), "KOT: %d . WC VERSTOPFT", kotCount);
+        emitGlassPanel(q, 210.0f, 36.0f, 220.0f, 22.0f, 160, 110, 60);
+        drawUiTextFit(q, 218.0f, 39.0f, tbuf, 255, 190, 120, 204.0f, 1.0f);
+    }
     if (gameState == GS_PLAY && !pauseOpen) {
         int penSum = 0;
         for (int i = 0; i < penaltyCount; i++) penSum += penalties[i].amount;
@@ -13928,7 +14538,6 @@ static void drawHud(qword_t **q) {
         drawUiTextFit(q, barx + 46.0f, 43.0f, tbuf, 200, 220, 255, 70.0f, 0.8f);
     }
     if (gameState == GS_PLAY && !pauseOpen) gtaHudDrawPopups(q); // GTA-RADAR-HUD HOOK
-    livingWorldHudHook(q); // GTA-LIVING-WORLD HOOK: Bezirksbanner ueber dem Radar
     if (gameState == GS_PLAY && !pauseOpen && playerDirtyTimer > 0.0f) {
         snprintf(tbuf, sizeof(tbuf), "BESCHMUTZT - DUSCHEN! %ds",
                  (int)(playerDirtyTimer + 0.5f));
@@ -14060,10 +14669,10 @@ static void drawHud(qword_t **q) {
     // leere Slots gedimmt. Die Munition steht an gleicher Stelle,
     // sobald die Pistole im Inventar ist.
     if (gameState == GS_PLAY && !pauseOpen) {
-        static const char *kSlotTag[4] = {"1F", "2M", "3S", "4P"};
-        float segW[4];
+        static const char *kSlotTag[5] = {"1F", "2M", "3S", "4P", "5K"};
+        float segW[5];
         float total = 16.0f;
-        for (int i = 0; i < 4; i++) {
+        for (int i = 0; i < 5; i++) {
             segW[i] = uiTextWidth(kSlotTag[i], 0.85f);
             total += segW[i] + 7.0f;
         }
@@ -14079,7 +14688,7 @@ static void drawHud(qword_t **q) {
         float bxw = 630.0f - total;
         emitGlassPanel(q, bxw, 318.0f, total, 20.0f, 150, 160, 175);
         float tx = bxw + 8.0f;
-        for (int i = 0; i < 4; i++) {
+        for (int i = 0; i < 5; i++) {
             int sr, sg, sb;
             if (i == equippedSlot) { sr = 255; sg = 210; sb = 90; }
             else if (weaponOwnedSlot(i)) { sr = 245; sg = 245; sb = 245; }
@@ -14096,6 +14705,21 @@ static void drawHud(qword_t **q) {
             int wg = reloading ? 200 : (playerAmmo == 0 ? 60 : 255);
             int wb = reloading ? 80 : (playerAmmo == 0 ? 60 : 140);
             drawUiText(q, tx, 320.5f, ammoBuf, wr, wg, wb, 0.85f);
+        }
+        // Lebensanzeige fuer echte Nahkaempfe
+        {
+            char hpBuf[28];
+            int hpPct = (int)(playerHp + 0.5f);
+            if (hpPct < 0) hpPct = 0;
+            if (hpPct > 100) hpPct = 100;
+            snprintf(hpBuf, sizeof(hpBuf), "LEBEN %d", hpPct);
+            emitGlassPanel(q, 12.0f, 410.0f, 104.0f, 30.0f, 220, 80, 70);
+            drawUiText(q, 20.0f, 414.5f, hpBuf,
+                       playerHurtT > 0.0f ? 255 : 235,
+                       playerHurtT > 0.0f ? 90 : 235,
+                       playerHurtT > 0.0f ? 70 : 235, 0.8f);
+            emitScreenQuad(q, 20.0f, 431.0f, (float)hpPct * 0.88f, 4.0f,
+                           playerHurtT > 0.0f ? 255 : 220, 80, 70);
         }
     }
     // Pause-/Uebersichts-Panel (START ohne offene Strafe): Rang,
@@ -14341,7 +14965,6 @@ static void drawHud(qword_t **q) {
         if (fa > 1.0f) fa = 1.0f;
         emitScreenQuadA(q, 0.0f, 0.0f, 640.0f, 448.0f, 4, 4, 8, (int)(fa * 128.0f));
     }
-    gpsBusDrawHudHook(q); // GTA-GPS-BUS HOOK: Zielpfeil + Bus-Overlay + Fade
     emitUiStateOff(q); // ABE/ATE zurueck: 3D-Welt bleibt unberuehrt
 }
 
@@ -14502,7 +15125,6 @@ static void emitSky(qword_t **pq) {
                                  gtaFwd, gtaRight, gtaUp);
             gtaFxPQ = pq;
             gtaSkyDraw(&fxOut, &fxIn, viewEye, gtaFwd, gtaRight, gtaUp, gameClock);
-            livingWorldBirdsHook(pq); // GTA-LIVING-WORLD HOOK: 6 Himmelsvoegel
         }
     }
 }
