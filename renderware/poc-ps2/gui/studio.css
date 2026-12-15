@@ -239,3 +239,39 @@
   padding: 8px 14px; font-size: 14px; cursor: pointer; }
 #btnHesepeZoomIn:hover, #btnHesepeZoomOut:hover, #btnHesepeFit:hover,
 #btnHesepeReload:hover { border-color: #d9a441; }
+
+/* Studio v8: Pass-3-Ort-Kacheln, Hover-Hinweis und Artefakt-Karte */
+.hs-canvas-wrap { position: relative; }
+.hs-tooltip { position: absolute; z-index: 5; pointer-events: none;
+  background: rgba(16,14,10,.94); color: #ece7d9; border: 1px solid #d9a441;
+  border-radius: 6px; padding: 7px 10px; font-size: 13px; line-height: 1.45;
+  max-width: 280px; box-shadow: 0 4px 14px rgba(0,0,0,.45); }
+.hs-tooltip b { color: #ffd76b; }
+.poi-chips { display: flex; flex-wrap: wrap; gap: 6px; align-items: center;
+  margin: 6px 0 2px; }
+.poi-chip { display: inline-flex; align-items: center; gap: 6px;
+  background: #232a23; color: #ece7d9; border: 1px solid #45503f;
+  border-radius: 999px; padding: 5px 11px; font-size: 13px; cursor: pointer; }
+.poi-chip:hover { border-color: #d9a441; }
+.poi-chip .poi-punkt { display: inline-block; width: 11px; height: 11px;
+  border-radius: 50%; border: 1px solid #191510; }
+.poi-chip.aus { opacity: .45; }
+.poi-chip.aus .poi-name { text-decoration: line-through; }
+.rel-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 10px; margin: 10px 0; }
+.rel-form { border: 1px solid #45503f; border-radius: 10px; padding: 10px 12px;
+  background: rgba(20,26,20,.92); font-size: 14px; }
+.rel-form .rel-kopf { display: flex; align-items: center; gap: 8px;
+  font-weight: 700; color: #ece7d9; }
+.rel-punkt { display: inline-block; width: 13px; height: 13px; border-radius: 50%;
+  border: 1px solid #191510; flex: none; }
+.rel-punkt.ok { background: #5dff8c; }
+.rel-punkt.fehlt { background: #e0a23c; }
+.rel-form .rel-datei { color: #93a48a; font-size: 12px; margin-top: 2px; }
+.rel-form .rel-wert { color: #ece7d9; font-variant-numeric: tabular-nums; }
+.rel-form .rel-stand { color: #b9c4ae; font-size: 12px; }
+.rel-meilen { margin: 8px 0 0; padding-left: 18px; color: #b9c4ae; font-size: 13px;
+  line-height: 1.5; }
+#btnReleaseReload { background: #232a23; color: #ece7d9; border: 1px solid #45503f;
+  border-radius: 6px; padding: 7px 13px; font-size: 13px; cursor: pointer; }
+#btnReleaseReload:hover { border-color: #d9a441; }

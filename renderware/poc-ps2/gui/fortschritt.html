@@ -418,7 +418,12 @@
       <code>hesepe_1to1</code>, sobald die Datei im Spielordner liegt – ganz ohne
       Umbau am Studio. Der Sichtkegel rechnet live vor, wie viele Gebäude die
       PS2 bei eingestellter Sichtweite sehen würde und ob das 2800-Dreiecke-/
-      50-FPS-Ziel hält.</p>
+      50-FPS-Ziel hält. Studio v8 legt die Pass-3-Schichten darüber: alle elf
+      benannten Orte als schaltbare Kacheln (vier Bus-Haltestellen, Bahnübergang
+      Ostland, Brücken über B68, B218, Bahn und Stichkanal, Bahnhof und
+      Stichkanal selbst), dazu Hecken, Stichkanal-Wasserflächen und
+      Wirtschaftswege als eigene Ebenen. Der Zeiger über einem Ort zeigt
+      Rufname, Meter-Koordinate und Abstand vom LAB (0, 0).</p>
     <p class="zeile"><span id="hesepeQuelle" class="badge still">Karte wird geladen …</span>
       <span id="hesepeStatus" class="klein">…</span></p>
     <div class="livesteuerung" aria-label="Hesepe-Karten-Werkzeuge">
@@ -436,14 +441,26 @@
       <label><input id="chkEbeneBahn" type="checkbox" checked> Bahnlinie &amp; Zug</label>
       <label><input id="chkEbeneHaltestellen" type="checkbox" checked> Bus-Haltestellen</label>
       <label><input id="chkEbeneKegel" type="checkbox" checked> Render-Reichweiten-Kegel</label>
+      <label><input id="chkEbeneHecken" type="checkbox" checked> Hecken (Pass 3)</label>
+      <label><input id="chkEbeneStichkanal" type="checkbox" checked> Stichkanal-Wasser</label>
+      <label><input id="chkEbeneWirtschaftswege" type="checkbox" checked> Wirtschaftswege</label>
+    </div>
+    <div id="poiChips" class="poi-chips" aria-label="Pass-3-Orte ein- und ausblenden">
+      <span class="klein">Pass-3-Orte werden mit der Karte geladen …</span>
     </div>
     <div class="studio-grid">
       <div>
-        <canvas id="hesepeCanvas" width="1200" height="640" tabindex="0"
-                aria-label="1:1-Weltkarte Bramsche-Hesepe: ziehen zum Blättern, Mausrad oder Plus und Minus zum Zoomen, Anklicken zeigt den Inspektor, Kamera-Marker ziehen setzt die Kamera"></canvas>
+        <div class="hs-canvas-wrap">
+          <canvas id="hesepeCanvas" width="1200" height="640" tabindex="0"
+                  aria-label="1:1-Weltkarte Bramsche-Hesepe: ziehen zum Blättern, Mausrad oder Plus und Minus zum Zoomen, Anklicken zeigt den Inspektor, Kamera-Marker ziehen setzt die Kamera"></canvas>
+          <div id="hesepeTooltip" class="hs-tooltip" hidden></div>
+        </div>
         <p class="zeile klein">Ziehen: Plan blättern · Mausrad oder <code>+</code>/<code>−</code>:
-          zoomen · Klick auf Gebäude, Straße, Zone oder Haltestelle: Name, Zone,
-          Koordinate, Größe und Rolle im Inspektor rechts · gelber Kamera-Punkt:
+          zoomen · Klick auf Gebäude, Straße, Zone, Haltestelle oder Pass-3-Ort:
+          Name, Zone, Koordinate, Größe und Rolle im Inspektor rechts · Zeiger
+          über einem Pass-3-Ort: Rufname, Meter-Koordinate und Abstand vom
+          LAB · Kacheln oben: jeden Pass-3-Ort einzeln ein- und ausblenden ·
+          gelber Kamera-Punkt:
           ziehen setzt die Kamera für Sichtweite und Blickrichtung um.
           <span class="sw" style="background:rgba(93,255,140,.55)"></span>Nah ·
           <span class="sw" style="background:rgba(255,213,107,.55)"></span>Mittel ·
@@ -493,11 +510,22 @@
         <p class="klein" id="hesepeKameraKoord">Kamera: –</p>
         <h3 id="hesepeInspTitel">Karten-Inspektor</h3>
         <div id="hesepeInspektor">
-          <p class="zeile klein">Gebäude, Straße, Zone oder Haltestelle in der
-            Karte anklicken – Name, Zone, Koordinate, Größe und Rolle stehen dann
-            hier.</p>
+          <p class="zeile klein">Gebäude, Straße, Zone, Haltestelle oder
+            Pass-3-Ort in der Karte anklicken – Name, Zone, Koordinate, Größe
+            und Rolle stehen dann hier.</p>
         </div>
       </aside>
+    </div>
+
+    <h3 class="zwischen">PS2-Build &amp; Artefakt-Check</h3>
+    <p class="zeile">Kompakte Gesundheitskarte zu den vier Build-Formaten und
+      den zwei Eingabe-Dateien: vorhanden oder fehlend, Größe und Zeitstempel
+      von ELF, ISO, CHD, ZIP, <code>scripts.lua</code> und
+      <code>/api/hesepe-map</code>-Quelle, dazu die letzten Meilensteine aus
+      dem Arbeitsprotokoll. Gelesen über <code>GET /api/release-health</code>
+      – nur lesend, ohne Geheimnisse.</p>
+    <div id="releaseHealth" class="release-karte" aria-live="polite">
+      <p class="zeile klein">Artefakt-Check wird geladen …</p>
     </div>
 
     <h3 class="zwischen">Spielregeln aus scripts.lua</h3>

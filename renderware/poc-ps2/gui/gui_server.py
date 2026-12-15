@@ -2,7 +2,7 @@
 """Werkzeug-Fenster-Server fuer den PS2/RenderWare-Testraum.
 
 Nur stdlib, bindet ausschliesslich an 127.0.0.1 (kein Netz nach aussen).
-GET  /            -> gui/fortschritt.html (Live Studio v7)
+GET  /            -> gui/fortschritt.html (Live Studio v8)
 GET  /index.html  -> Szenen-Editor (Plan + Auswahl + Muster-Vorschau)
 GET  /fortschritt.html -> Dia-Show: Raumplan, Emulator, Texturen, Stand
 GET  /api/scene   -> aktuelle Szene (scene.json neben main_ps2.cpp)
@@ -30,7 +30,17 @@ GET  /api/village -> Dorfwelt Hesepe (village.json, validiert)
 POST /api/village -> schreibt village.json + village_data.h (Backup)
 GET  /api/hesepe-map -> 1:1-Karte Bramsche-Hesepe (hesepe_map_data.json,
                      frisch gelesen, nur lesend; ohne die Datei ein
-                     Fallback aus village.json, Kennung im Feld source)
+                     Fallback aus village.json, Kennung im Feld source).
+                     Studio v8: Pass-3-Schichten namedPois (11 benannte
+                     POIs), hecken, stichkanal, wirtschaftswege und
+                     kanalLinien werden aus den Typ-/Kind-Codes der
+                     1:1-Datei abgeleitet und mitgeliefert.
+GET  /api/release-health -> Build-/Artefakt-Stand (nur lesend):
+                     Existenz, Groesse und Zeitstempel von
+                     poc_ps2.elf/.iso/.chd/.zip, scripts.lua und
+                     hesepe_map_data.json plus die letzten fuenf
+                     Arbeitsprotokoll-Eintraege aus AUFTRAGSSTAND.md.
+                     Keine Geheimnisse, keine absoluten Pfade.
 GET  /api/textures -> CC0-Texturen in textures-cc0/ (nur *.png oben)
 GET  /api/texture?name=... -> eine CC0-Textur (strikt geprueft)
 GET  /api/lua-config -> CFG + MISSIONEN aus scripts.lua geparst
@@ -93,6 +103,16 @@ VILLAGE_FILE = POC / "village.json"
 # Fallback aus der validierten Dorfwelt (village.json).
 HESEPE_MAP_FILE = POC / "hesepe_map_data.json"
 HESEPE_MAP_MAX_BYTES = 2 * 1024 * 1024
+# Studio v8: Release-Gesundheit (nur lesend, feste Dateinamen in poc-ps2/,
+# keine Pfade aus der Anfrage). Je Eintrag: (Dateiname, Anzeige-Name, Kind).
+RELEASE_FILES = [
+    ("poc_ps2.elf", "PS2-Build (ELF)", "elf"),
+    ("poc_ps2.iso", "Disc-Datei (ISO)", "iso"),
+    ("poc_ps2.chd", "CHD-Datei", "chd"),
+    ("poc_ps2.zip", "ZIP-Paket", "zip"),
+    ("scripts.lua", "Spielregeln (scripts.lua)", None),
+    ("hesepe_map_data.json", "1:1-Karte Bramsche-Hesepe", None),
+]
 ARTIFACTS = [
     ("PS2-Build (ELF)", ELF_FILE),
     ("Disc-Datei (ISO)", POC / "poc_ps2.iso"),
@@ -764,8 +784,10 @@ def _hs_liste(roh, schluessel):
 
 def _hs_karte_eintrag(eintrag, art, idx, standard_w=8.0, standard_d=6.0):
     aus = dict(eintrag)
-    eid = str(_hs_wert(eintrag, ("id", "kennung"), "") or "").strip() \
-        or f"{art}{idx + 1}"
+    eid_roh = _hs_wert(eintrag, ("id", "kennung"), "")
+    eid = str(eid_roh).strip() if eid_roh is not None else ""
+    if not eid:
+        eid = f"{art}{idx + 1}"
     name = str(_hs_wert(eintrag, ("name", "titel"), "") or "").strip() \
         or eid
     punkt = _hs_punkt(_hs_wert(
@@ -795,15 +817,19 @@ def _hs_karte_eintrag(eintrag, art, idx, standard_w=8.0, standard_d=6.0):
     return aus
 
 
-def _hs_gebaeude_norm(eintrag, idx):
+def _hs_gebaeude_norm(eintrag, idx, role_labels=None):
     aus = _hs_karte_eintrag(eintrag, "gebaeude", idx)
     typ = str(_hs_wert(eintrag, ("typ", "type", "art"), "haus")
               or "haus").strip().lower() or "haus"
     aus["typ"] = typ
-    aus["zone"] = str(_hs_wert(eintrag, ("zone", "zone_id"), "")
-                      or "").strip()
+    zone_roh = _hs_wert(eintrag, ("zone", "zoneId", "zone_id"))
+    aus["zone"] = str(zone_roh).strip() if zone_roh is not None else ""
     rolle = str(_hs_wert(eintrag, ("rolle", "funktion"), "")
                 or "").strip()
+    if not rolle and isinstance(role_labels, dict):
+        role_id = _hs_wert(eintrag, ("roleId", "rollen_id"))
+        if role_id is not None:
+            rolle = str(role_labels.get(str(role_id), "") or "").strip()
     aus["rolle"] = rolle or typ
     person = str(_hs_wert(eintrag, ("ansprechperson", "npc"), "")
                  or "").strip()
@@ -817,6 +843,22 @@ def _hs_gebaeude_norm(eintrag, idx):
 
 def _hs_zone_norm(eintrag, idx):
     aus = _hs_karte_eintrag(eintrag, "zone", idx, 30.0, 30.0)
+    # Pass-3-Zonen kommen als Box minX/minY/maxX/maxY: Mittelpunkt und
+    # Groesse daraus ableiten (sonst landen alle Zonen in (0, 0)).
+    minx = _hs_wert(eintrag, ("minX", "min_x", "west"))
+    miny = _hs_wert(eintrag, ("minY", "min_y", "sued", "south"))
+    maxx = _hs_wert(eintrag, ("maxX", "max_x", "ost", "east"))
+    maxy = _hs_wert(eintrag, ("maxY", "max_y", "nord", "north"))
+    if None not in (minx, miny, maxx, maxy):
+        x0, x1 = _hs_num(minx), _hs_num(maxx)
+        y0, y1 = _hs_num(miny), _hs_num(maxy)
+        aus.update({
+            "x": round((x0 + x1) / 2, 2), "y": round((y0 + y1) / 2, 2),
+            "w": round(max(0.5, abs(x1 - x0)), 2),
+            "d": round(max(0.5, abs(y1 - y0)), 2),
+            "minX": round(min(x0, x1), 2), "maxX": round(max(x0, x1), 2),
+            "minY": round(min(y0, y1), 2), "maxY": round(max(y0, y1), 2),
+        })
     aus["typ"] = str(_hs_wert(eintrag, ("typ", "type", "art"), "zone")
                      or "zone").strip() or "zone"
     return aus
@@ -834,6 +876,105 @@ def _hs_haltestelle_norm(eintrag, idx):
     if linie:
         aus["linie"] = linie[:40]
     return aus
+
+
+def _hs_strasse_norm(eintrag, idx, art="strasse"):
+    """Strasse vereinheitlichen: Pass-3-Segmente (x1/y1/x2/y2) behalten
+    und Mittelpunkt, Begrenzung und Laenge ergaenzen; Dorf-Strassen
+    (x/y/w/d aus village.json) bleiben unveraendert."""
+    aus = _hs_karte_eintrag(eintrag, art, idx)
+    x1 = _hs_wert(eintrag, ("x1", "startX", "vonX"))
+    y1 = _hs_wert(eintrag, ("y1", "startY", "vonY"))
+    x2 = _hs_wert(eintrag, ("x2", "endeX", "bisX"))
+    y2 = _hs_wert(eintrag, ("y2", "endeY", "bisY"))
+    if None not in (x1, y1, x2, y2):
+        ax, ay, bx, by = _hs_num(x1), _hs_num(y1), _hs_num(x2), _hs_num(y2)
+        aus.update({
+            "x1": round(ax, 2), "y1": round(ay, 2),
+            "x2": round(bx, 2), "y2": round(by, 2),
+            "x": round((ax + bx) / 2, 2), "y": round((ay + by) / 2, 2),
+            "w": round(max(0.5, abs(bx - ax)), 2),
+            "d": round(max(0.5, abs(by - ay)), 2),
+            "laengeM": round(math.hypot(bx - ax, by - ay), 2),
+        })
+        breite = _hs_num(_hs_wert(eintrag, ("width", "breite"), 0), 0)
+        if breite > 0:
+            aus["width"] = round(breite, 2)
+        typ_roh = _hs_wert(eintrag, ("typ", "type"))
+        if typ_roh is not None:
+            aus["typ"] = typ_roh
+    return aus
+
+
+def _hs_named_poi_norm(eintrag, idx):
+    """Benannter Pass-3-POI vereinheitlichen (namedPois der 1:1-Datei).
+
+    Kennung poi1..poiN in Dateireihenfolge; Abstand vom LAB (0, 0) wird
+    hier gleich mitgeliefert (das Studio zeigt ihn im Tooltip)."""
+    aus = dict(eintrag)
+    x = _hs_num(_hs_wert(eintrag, ("x", "ost")))
+    y = _hs_num(_hs_wert(eintrag, ("y", "nord")))
+    name = str(_hs_wert(eintrag, ("name", "titel"), "") or "").strip() \
+        or f"POI {idx + 1}"
+    kind_name = str(_hs_wert(eintrag, ("kindName", "kind_name", "art"),
+                              "") or "").strip()
+    zone_roh = _hs_wert(eintrag, ("zoneId", "zone_id", "zone"))
+    aus.update({
+        "id": f"poi{idx + 1}", "name": name[:80],
+        "x": round(x, 2), "y": round(y, 2), "w": 2.0, "d": 2.0,
+        "distLabM": round(math.hypot(x, y), 1),
+    })
+    if kind_name:
+        aus["kindName"] = kind_name[:40]
+    if zone_roh is not None:
+        aus["zoneId"] = zone_roh
+    return aus
+
+
+def _hs_land_norm(eintrag, idx):
+    aus = _hs_karte_eintrag(eintrag, "flaeche", idx)
+    yaw = _hs_wert(eintrag, ("yawDeg", "yaw", "winkel"))
+    if yaw is not None:
+        aus["yawDeg"] = round(_hs_num(yaw), 1)
+    kind_roh = _hs_wert(eintrag, ("kind", "type", "typ"))
+    if kind_roh is not None:
+        aus["kind"] = kind_roh
+    return aus
+
+
+def _hs_pass3_schichten(strassen_roh, land_roh):
+    """Pass-3-Ebenen aus den Typ-/Kind-Codes der 1:1-Datei ableiten.
+
+    Belegt am Pass-3-Diff gegen die lokale Datei: Wirtschaftswege sind
+    Strassen-Segmente mit typ 8 (SW-Feldwege, Breite 4 m), Kanallinien
+    typ 6 (Stichkanal-Verlauf, Tempo 0), Stichkanal-Wasser Landschafts-
+    Flaechen mit kind 5 und Hecken duenne Landschafts-Flaechen mit
+    kind 4 (schmale Seite hoechstens 15 m; grosse kind-4-Flaechen sind
+    Aecker und bleiben aussen vor)."""
+    wirtschaftswege, kanal_linien = [], []
+    for i, s in enumerate(strassen_roh if isinstance(strassen_roh, list)
+                          else []):
+        if not isinstance(s, dict):
+            continue
+        typ = _hs_num(_hs_wert(s, ("typ", "type"), -1), -1)
+        if typ == 8:
+            wirtschaftswege.append(_hs_strasse_norm(
+                s, len(wirtschaftswege), "wirtschaftsweg"))
+        elif typ == 6:
+            kanal_linien.append(_hs_strasse_norm(
+                s, len(kanal_linien), "kanallinie"))
+    hecken, stichkanal = [], []
+    for i, p in enumerate(land_roh if isinstance(land_roh, list) else []):
+        if not isinstance(p, dict):
+            continue
+        kind = _hs_num(_hs_wert(p, ("kind", "type", "typ"), -1), -1)
+        if kind == 5:
+            stichkanal.append(_hs_land_norm(p, len(stichkanal)))
+        elif kind == 4:
+            aus = _hs_land_norm(p, len(hecken))
+            if min(aus["w"], aus["d"]) <= 15:
+                hecken.append(aus)
+    return hecken, stichkanal, wirtschaftswege, kanal_linien
 
 
 def _hs_bahn_norm(roh):
@@ -871,11 +1012,18 @@ def _hs_bahn_norm(roh):
     return None
 
 
-def _hs_bounds(strassen, gebaeude, zonen, bahn):
+def _hs_bounds(strassen, gebaeude, zonen, bahn, flaechen=(), pois=()):
     xs, ys = [], []
-    for e in list(strassen) + list(gebaeude) + list(zonen):
+    for e in list(strassen) + list(gebaeude) + list(zonen) \
+            + list(flaechen):
+        if "x1" in e and "x2" in e:
+            xs += [e["x1"], e["x2"]]
+            ys += [e["y1"], e["y2"]]
         xs += [e["x"] - e["w"] / 2, e["x"] + e["w"] / 2]
         ys += [e["y"] - e["d"] / 2, e["y"] + e["d"] / 2]
+    for e in pois:
+        xs.append(e["x"])
+        ys.append(e["y"])
     if bahn:
         for p in bahn.get("punkte", []):
             xs.append(p[0])
@@ -887,7 +1035,8 @@ def _hs_bounds(strassen, gebaeude, zonen, bahn):
 
 
 def _hs_meta(name, datei, stand_pfad, bounds, strassen, gebaeude, zonen,
-             haltestellen):
+             haltestellen, named_pois=(), hecken=(), stichkanal=(),
+             wirtschaftswege=(), pass_nr=None):
     stand = None
     try:
         if stand_pfad is not None and stand_pfad.is_file():
@@ -895,11 +1044,15 @@ def _hs_meta(name, datei, stand_pfad, bounds, strassen, gebaeude, zonen,
     except Exception:
         stand = None
     return {"name": name, "datei": datei, "stand": stand,
-            "bounds": bounds,
+            "bounds": bounds, "pass": pass_nr,
             "anzahl_gebaeude": len(gebaeude),
             "anzahl_strassen": len(strassen),
             "anzahl_zonen": len(zonen),
-            "anzahl_haltestellen": len(haltestellen)}
+            "anzahl_haltestellen": len(haltestellen),
+            "anzahl_named_pois": len(named_pois),
+            "anzahl_hecken": len(hecken),
+            "anzahl_stichkanal": len(stichkanal),
+            "anzahl_wirtschaftswege": len(wirtschaftswege)}
 
 
 # Fallback-Rahmen aus village.json (keine neue Vermessung): vier Zonen-
@@ -980,6 +1133,11 @@ def _hs_fallback_payload(village, warnung=None):
         "zonen": zonen,
         "bahnlinie": bahn,
         "haltestellen": haltestellen,
+        "namedPois": [],
+        "hecken": [],
+        "stichkanal": [],
+        "wirtschaftswege": [],
+        "kanalLinien": [],
     }
     if warnung:
         payload["warnung"] = warnung
@@ -1001,11 +1159,14 @@ def hesepe_map_info():
             roh = json.loads(HESEPE_MAP_FILE.read_text(encoding="utf-8"))
             if not isinstance(roh, dict):
                 raise ValueError("1:1-Datei muss ein Objekt sein.")
-            strassen = [_hs_karte_eintrag(s, "strasse", i)
-                        for i, s in enumerate(_hs_liste(
-                            roh, ("strassen", "roads", "strassen_1to1")))
+            strassen_roh = _hs_liste(
+                roh, ("strassen", "roads", "strassen_1to1"))
+            strassen = [_hs_strasse_norm(s, i)
+                        for i, s in enumerate(strassen_roh)
                         if isinstance(s, dict)]
-            gebaeude = [_hs_gebaeude_norm(g, i)
+            role_labels = roh.get("roleLabels") \
+                if isinstance(roh.get("roleLabels"), dict) else None
+            gebaeude = [_hs_gebaeude_norm(g, i, role_labels)
                         for i, g in enumerate(_hs_liste(
                             roh, ("gebaeude", "buildings", "gebaeude_1to1")))
                         if isinstance(g, dict)]
@@ -1020,7 +1181,21 @@ def hesepe_map_info():
                                 roh, ("haltestellen", "stops",
                                       "stationen")))
                             if isinstance(h, dict)]
-            bounds = _hs_bounds(strassen, gebaeude, zonen, bahn)
+            named_pois = [_hs_named_poi_norm(p, i)
+                          for i, p in enumerate(_hs_liste(
+                              roh, ("namedPois", "named_pois",
+                                    "benanntePois")))
+                          if isinstance(p, dict)]
+            land_roh = _hs_liste(
+                roh, ("landPatches", "land_flaechen", "landPatches_1to1"))
+            hecken, stichkanal, wirtschaftswege, kanal_linien = \
+                _hs_pass3_schichten(strassen_roh, land_roh)
+            meta_roh = roh.get("meta") \
+                if isinstance(roh.get("meta"), dict) else {}
+            pass_nr = meta_roh.get("pass")
+            bounds = _hs_bounds(strassen, gebaeude, zonen, bahn,
+                                flaechen=hecken + stichkanal,
+                                pois=named_pois)
             name = str(_hs_wert(roh, ("name", "titel"), "")
                        or "Bramsche-Hesepe 1:1").strip()[:80] \
                 or "Bramsche-Hesepe 1:1"
@@ -1029,15 +1204,27 @@ def hesepe_map_info():
                 "source": "hesepe_1to1",
                 "hinweis": ("Echte 1:1-Karte Bramsche-Hesepe aus "
                             "hesepe_map_data.json (frisch gelesen, nur "
-                            "lesend)."),
+                            "lesend). Pass-3-Schichten namedPois, hecken, "
+                            "stichkanal, wirtschaftswege und kanalLinien "
+                            "sind aus den Typ-/Kind-Codes abgeleitet "
+                            "(siehe _hs_pass3_schichten)."),
                 "meta": _hs_meta(name, "hesepe_map_data.json",
                                  HESEPE_MAP_FILE, bounds, strassen,
-                                 gebaeude, zonen, haltestellen),
+                                 gebaeude, zonen, haltestellen,
+                                 named_pois=named_pois, hecken=hecken,
+                                 stichkanal=stichkanal,
+                                 wirtschaftswege=wirtschaftswege,
+                                 pass_nr=pass_nr),
                 "strassen": strassen,
                 "gebaeude": gebaeude,
                 "zonen": zonen,
                 "bahnlinie": bahn,
                 "haltestellen": haltestellen,
+                "namedPois": named_pois,
+                "hecken": hecken,
+                "stichkanal": stichkanal,
+                "wirtschaftswege": wirtschaftswege,
+                "kanalLinien": kanal_linien,
             }
             if not gebaeude and not strassen:
                 payload["warnung"] = ("1:1-Datei enthaelt keine Gebaeude "
@@ -1048,6 +1235,65 @@ def hesepe_map_info():
                        + "); Dorf-Fallback aktiv.")
             return _hs_fallback_payload(load_village(), warnung)
     return _hs_fallback_payload(load_village())
+
+
+def _letzte_meilensteine(text, anzahl=5):
+    """Die letzten fuenf Eintraege aus dem Arbeitsprotokoll von
+    AUFTRAGSSTAND.md (je hoechstens 400 Zeichen, nur Anzeige-Text)."""
+    for abschnitt, bullets in _blocks(text).items():
+        if abschnitt.lower().startswith("arbeitsprotokoll"):
+            return [b[:400] for b in bullets[-anzahl:]]
+    return []
+
+
+def release_health_info():
+    """Build-/Artefakt-Gesundheit frisch von der Platte (nur lesend).
+
+    Feste Dateinamen direkt in poc-ps2/ (kein Nutzereingriff in den
+    Pfad): je vorhanden, Groesse in Bytes und Zeitstempel. Plus die
+    letzten fuenf Arbeitsprotokoll-Eintraege aus AUFTRAGSSTAND.md.
+    Es werden ausdruecklich keine Geheimnisse, Tokens oder absoluten
+    Pfade geliefert, nur Basis-Dateinamen und Anzeige-Texte."""
+    artefakte = []
+    iso_bytes = None
+    for datei, label, kind in RELEASE_FILES:
+        pfad = POC / datei
+        if pfad.is_file():
+            st = pfad.stat()
+            eintrag = {"datei": datei, "name": label, "vorhanden": True,
+                       "bytes": st.st_size, "stand": _iso(st.st_mtime)}
+            if datei == "poc_ps2.iso":
+                iso_bytes = st.st_size
+            if kind:
+                eintrag["kind"] = kind
+                eintrag["download_url"] = f"/api/download/{kind}"
+        else:
+            eintrag = {"datei": datei, "name": label, "vorhanden": False,
+                       "bytes": None, "stand": None}
+            if kind:
+                eintrag["kind"] = kind
+                eintrag["download_url"] = None
+        artefakte.append(eintrag)
+    vorhanden_as = AUFTRAGSSTAND_FILE.is_file()
+    stand_as = None
+    meilensteine = []
+    if vorhanden_as:
+        try:
+            stand_as = _iso(AUFTRAGSSTAND_FILE.stat().st_mtime)
+            meilensteine = _letzte_meilensteine(
+                AUFTRAGSSTAND_FILE.read_text(encoding="utf-8"))
+        except Exception:
+            meilensteine = []
+    return {"ok": True, "zeit_utc": _iso(time.time()),
+            "iso_bytes": iso_bytes, "artefakte": artefakte,
+            "auftragsstand": {"datei": "AUFTRAGSSTAND.md",
+                              "vorhanden": vorhanden_as,
+                              "stand": stand_as},
+            "meilensteine": meilensteine,
+            "hinweis": ("Nur lesend: Groessen und Zeitstaende der "
+                        "Build-Artefakte in poc-ps2/ plus die letzten "
+                        "fuenf Arbeitsprotokoll-Eintraege. Keine "
+                        "Geheimnisse, keine absoluten Pfade.")}
 
 
 def textures_info():
@@ -3407,6 +3653,16 @@ class Handler(BaseHTTPRequestHandler):
             except Exception as e:
                 self.send_body(500, json.dumps({"ok": False, "error": str(e)}))
             return
+        if route == "/api/release-health":
+            # Nur lesend: feste Dateinamen in poc-ps2/ plus die letzten
+            # Arbeitsprotokoll-Eintraege (siehe release_health_info).
+            try:
+                self.send_body(200, json.dumps(release_health_info(),
+                                               indent=2,
+                                               ensure_ascii=False))
+            except Exception as e:
+                self.send_body(500, json.dumps({"ok": False, "error": str(e)}))
+            return
         if route == "/api/textures":
             self.send_body(200, json.dumps(textures_info(), indent=2))
             return
@@ -3495,6 +3751,15 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_HEAD(self):
         route = self.path.split("?")[0]
+        if route == "/api/release-health":
+            try:
+                body = json.dumps(release_health_info(), indent=2,
+                                  ensure_ascii=False).encode("utf-8")
+                self.send_head_only(200, body)
+            except Exception as e:
+                body = json.dumps({"ok": False, "error": str(e)})
+                self.send_head_only(500, body)
+            return
         if route == "/api/hesepe-map":
             try:
                 body = json.dumps(hesepe_map_info(), indent=2,

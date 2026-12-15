@@ -2368,7 +2368,8 @@ function hsZugStand(minutenJetzt) {
 const hsCanvasEl = $("hesepeCanvas");
 const HS_S = { daten: null, budget: null, sel: null, drag: null,
   view: { cx: 0, cy: -32, scale: 3 }, kamera: { x: 0, y: -32 },
-  stunde: 10, wetter: "klar" };
+  stunde: 10, wetter: "klar", poiAus: new Set(), poiHover: null,
+  release: null };
 function hsW() { return hsCanvasEl ? hsCanvasEl.width : 1200; }
 function hsH() { return hsCanvasEl ? hsCanvasEl.height : 640; }
 function hsPx(x) { return (x - HS_S.view.cx) * HS_S.view.scale + hsW() / 2; }
@@ -2440,6 +2441,215 @@ function hsRgbaCss(farbe, alpha, standard) {
   const rgb = hsRgbVon(farbe) || standard;
   return "rgba(" + rgb[0] + "," + rgb[1] + "," + rgb[2] + "," + alpha + ")";
 }
+// ---------------- Studio v8: Pass-3-Orte, -Ebenen und Artefakt-Karte ----------------
+const HS_POI_ARTEN = {
+  BUS_HALT: { farbe: "#ffd76b", glyph: "H", label: "Bus-Haltestelle" },
+  BAHNHOF: { farbe: "#4da3ff", glyph: "B", label: "Bahnhof" },
+  BAHNUEBERGANG: { farbe: "#e07b39", glyph: "!", label: "Bahnübergang" },
+  BRUECKE: { farbe: "#c8a876", glyph: "Br", label: "Brücke" },
+  GEWAESSER: { farbe: "#5cc8e6", glyph: "~", label: "Gewässer" }
+};
+function hsPoiArt(p) {
+  return HS_POI_ARTEN[(p && p.kindName) || ""]
+    || { farbe: "#ffd76b", glyph: "O", label: "Pass-3-Ort" };
+}
+function hsPoiDist(p) { return Math.hypot(+p.x || 0, +p.y || 0); }
+function hsPoiSichtbar(p) { return !(p && HS_S.poiAus.has(p.id)); }
+function hsSegmentZeichne(ctx, s, farbe, breite, strich) {
+  ctx.strokeStyle = farbe; ctx.lineWidth = Math.max(1, breite || 1);
+  ctx.lineCap = "round"; ctx.lineJoin = "round";
+  if (strich) ctx.setLineDash(strich);
+  ctx.beginPath();
+  ctx.moveTo(hsPx(s.x1), hsPy(s.y1));
+  ctx.lineTo(hsPx(s.x2), hsPy(s.y2));
+  ctx.stroke();
+  ctx.setLineDash([]);
+}
+function hsGedrehteFlaeche(ctx, f, fuellung, linie) {
+  const cx = hsPx(f.x), cy = hsPy(f.y);
+  const yaw = (+f.yawDeg || 0) * Math.PI / 180;
+  const w = Math.max(1, (+f.w || 0) * HS_S.view.scale);
+  const h = Math.max(1, (+f.d || 0) * HS_S.view.scale);
+  ctx.save(); ctx.translate(cx, cy); ctx.rotate(-yaw);
+  if (fuellung) { ctx.fillStyle = fuellung; ctx.fillRect(-w / 2, -h / 2, w, h); }
+  if (linie) {
+    ctx.strokeStyle = linie; ctx.lineWidth = 1;
+    ctx.strokeRect(-w / 2, -h / 2, w, h);
+  }
+  ctx.restore();
+}
+function hsPoiZeichne(ctx, p, scale) {
+  const cx = hsPx(p.x), cy = hsPy(p.y);
+  const art = hsPoiArt(p);
+  const sel = HS_S.sel && HS_S.sel.art === "namedPoi" && HS_S.sel.el === p;
+  const hover = HS_S.poiHover === p;
+  const r = p.kindName === "GEWAESSER" ? 11 : 10;
+  if (sel || hover) {
+    ctx.strokeStyle = "#ffd76b"; ctx.lineWidth = 2.5;
+    ctx.beginPath(); ctx.arc(cx, cy, r + 4, 0, Math.PI * 2); ctx.stroke();
+  }
+  ctx.fillStyle = art.farbe; ctx.strokeStyle = "#191510"; ctx.lineWidth = 1.5;
+  if (p.kindName === "BAHNUEBERGANG") {
+    ctx.beginPath();
+    ctx.moveTo(cx, cy - r); ctx.lineTo(cx + r, cy + r * 0.8);
+    ctx.lineTo(cx - r, cy + r * 0.8); ctx.closePath();
+    ctx.fill(); ctx.stroke();
+  } else {
+    ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+  }
+  ctx.fillStyle = p.kindName === "BAHNHOF" ? "#ffffff" : "#191510";
+  ctx.textAlign = "center";
+  ctx.font = "bold " + (art.glyph.length > 1 ? 9 : 11) + "px system-ui, sans-serif";
+  ctx.fillText(art.glyph, cx, cy + (p.kindName === "BAHNUEBERGANG" ? 6 : 4));
+  if (scale > 1.1 || sel || hover) {
+    ctx.font = "11px system-ui, sans-serif";
+    ctx.strokeStyle = "rgba(16,14,10,0.85)"; ctx.lineWidth = 3;
+    const name = p.name || p.id || "";
+    ctx.strokeText(name, cx, cy - r - 7);
+    ctx.fillStyle = "#ece7d9";
+    ctx.fillText(name, cx, cy - r - 7);
+  }
+  ctx.textAlign = "left";
+}
+function hsPoiChipsBauen() {
+  const box = $("poiChips"); if (!box) return;
+  const d = HS_S.daten;
+  const pois = d && Array.isArray(d.namedPois) ? d.namedPois : [];
+  box.textContent = "";
+  const label = document.createElement("span");
+  label.className = "klein";
+  label.textContent = "Pass-3-Orte (" + pois.length + "):";
+  box.appendChild(label);
+  if (!pois.length) {
+    const hint = document.createElement("span");
+    hint.className = "klein";
+    hint.textContent = d
+      ? "keine in dieser Karte (Dorf-Fallback oder Datei vor Pass 3)"
+      : "werden mit der Karte geladen …";
+    box.appendChild(hint);
+    return;
+  }
+  for (const p of pois) {
+    const chip = document.createElement("button");
+    chip.type = "button";
+    chip.className = "poi-chip" + (hsPoiSichtbar(p) ? "" : " aus");
+    chip.dataset.poiId = p.id || "";
+    chip.title = (hsPoiArt(p).label) + " · X " + zahl(p.x) + " m · Y "
+      + zahl(p.y) + " m · Abstand LAB " + zahl(Math.round(hsPoiDist(p) * 10) / 10) + " m";
+    const punkt = document.createElement("span");
+    punkt.className = "poi-punkt";
+    punkt.style.background = hsPoiArt(p).farbe;
+    const name = document.createElement("span");
+    name.className = "poi-name";
+    name.textContent = p.name || p.id || "Ort";
+    chip.append(punkt, name);
+    chip.addEventListener("click", () => {
+      if (HS_S.poiAus.has(p.id)) HS_S.poiAus.delete(p.id);
+      else HS_S.poiAus.add(p.id);
+      chip.classList.toggle("aus", !hsPoiSichtbar(p));
+      if (!hsPoiSichtbar(p) && HS_S.poiHover === p) hsTooltipVerstecke();
+      hsZeichne();
+    });
+    box.appendChild(chip);
+  }
+}
+function hsTooltipZeige(bild, p) {
+  const el = $("hesepeTooltip");
+  if (!el || !bild || !p || !hsCanvasEl) return;
+  const art = hsPoiArt(p);
+  const dist = p.distLabM != null ? +p.distLabM : hsPoiDist(p);
+  el.innerHTML = "<b>" + esc(p.name || p.id || "Pass-3-Ort") + "</b> · "
+    + esc(art.label) + "<br>X (" + zahl(Math.round((+p.x || 0) * 10) / 10)
+    + " m, Y " + zahl(Math.round((+p.y || 0) * 10) / 10) + " m)"
+    + "<br>Abstand vom LAB (0, 0): "
+    + zahl(Math.round(dist * 10) / 10) + " m";
+  el.hidden = false;
+  HS_S.poiHover = p;
+  const rect = hsCanvasEl.getBoundingClientRect();
+  const cssX = bild.x * rect.width / Math.max(1, hsW());
+  const cssY = bild.y * rect.height / Math.max(1, hsH());
+  const tw = el.offsetWidth || 240;
+  let left = cssX + 14;
+  if (left + tw > rect.width - 4) left = Math.max(4, cssX - tw - 14);
+  let top = cssY + 14;
+  if (top + (el.offsetHeight || 70) > rect.height - 4) {
+    top = Math.max(4, cssY - (el.offsetHeight || 70) - 14);
+  }
+  el.style.left = left + "px";
+  el.style.top = top + "px";
+}
+function hsTooltipVerstecke() {
+  const el = $("hesepeTooltip");
+  if (el) el.hidden = true;
+  HS_S.poiHover = null;
+}
+function hsBytesText(bytes) {
+  const b = +bytes;
+  if (!Number.isFinite(b) || b < 0) return "–";
+  if (b >= 1048576) {
+    return zahl(Math.round(b / 104857.6) / 10) + " MB";
+  }
+  if (b >= 1024) return zahl(Math.round(b / 102.4) / 10) + " KB";
+  return zahl(b) + " B";
+}
+async function stLadeRelease() {
+  const box = $("releaseHealth");
+  try {
+    const d = await stHoleJson("/api/release-health");
+    HS_S.release = d;
+    hsReleaseZeige();
+  } catch (e) {
+    if (box) {
+      box.innerHTML = '<p class="zeile klein">Artefakt-Check nicht ladbar: '
+        + esc(e.message || String(e)) + "</p>";
+    }
+  }
+}
+function hsReleaseZeige() {
+  const box = $("releaseHealth"); if (!box) return;
+  const d = HS_S.release;
+  if (!d) {
+    box.innerHTML = '<p class="zeile klein">Artefakt-Check wird geladen …</p>';
+    return;
+  }
+  const liste = Array.isArray(d.artefakte) ? d.artefakte : [];
+  const form = (a) => {
+    const ok = !!a.vorhanden;
+    const wert = ok ? hsBytesText(a.bytes) : "fehlt (Warnung)";
+    const stand = ok && a.stand
+      ? String(a.stand).replace("T", " ").replace("Z", " UTC")
+      : "kein Zeitstempel";
+    return '<div class="rel-form"><div class="rel-kopf">'
+      + '<span class="rel-punkt ' + (ok ? "ok" : "fehlt") + '"></span>'
+      + esc(a.name || a.datei || "?") + '</div><div class="rel-datei">'
+      + esc(a.datei || "") + '</div><div class="rel-wert">' + esc(wert)
+      + '</div><div class="rel-stand">' + esc(stand) + "</div></div>";
+  };
+  const isoText = d.iso_bytes != null
+    ? "Aktuelle ISO: " + hsBytesText(d.iso_bytes) + " (" + zahl(d.iso_bytes)
+      + " Bytes)"
+    : "Aktuelle ISO: fehlt (Warnung)";
+  const meilen = (Array.isArray(d.meilensteine) ? d.meilensteine : [])
+    .map((m) => "<li>" + esc(String(m).replace(/\*\*/g, "")
+      .replace(/`/g, "").slice(0, 320)) + "</li>").join("");
+  const asStand = d.auftragsstand && d.auftragsstand.stand
+    ? String(d.auftragsstand.stand).replace("T", " ").replace("Z", " UTC")
+    : "";
+  box.innerHTML = '<div class="rel-grid">' + liste.map(form).join("")
+    + "</div>"
+    + '<p class="zeile klein">' + esc(isoText) + " · Stand "
+    + esc(d.zeit_utc ? String(d.zeit_utc).replace("T", " ")
+      .replace("Z", " UTC") : "–")
+    + ' <button type="button" id="btnReleaseReload">Check neu laden</button></p>'
+    + (meilen
+      ? '<p class="zeile klein"><b>Letzte Meilensteine</b> (Arbeitsprotokoll'
+        + (asStand ? ", Stand " + esc(asStand) : "") + ")</p>"
+        + '<ul class="rel-meilen">' + meilen + "</ul>"
+      : "")
+    + '<p class="zeile klein">' + esc(d.hinweis || "") + "</p>";
+  const btn = $("btnReleaseReload");
+  if (btn) btn.addEventListener("click", () => { stLadeRelease(); });
+}
 async function stLadeHesepe() {
   const statusEl = $("hesepeStatus");
   try {
@@ -2461,12 +2671,15 @@ async function stLadeHesepe() {
         + zahl(m.anzahl_gebaeude) + " Gebäude · "
         + zahl(m.anzahl_strassen) + " Straßen · "
         + zahl(m.anzahl_zonen) + " Zonen · "
-        + zahl(m.anzahl_haltestellen) + " Haltestellen"
+        + zahl(m.anzahl_haltestellen) + " Haltestellen · "
+        + zahl(m.anzahl_named_pois) + " Pass-3-Orte"
+        + (m.pass ? " (Pass " + zahl(m.pass) + ")" : "")
         + (d.warnung ? " · Warnhinweis: " + d.warnung : "");
     }
     const b = hsBounds();
     HS_S.kamera = { x: stClamp(0, b[0], b[2]), y: stClamp(-32, b[1], b[3]) };
     HS_S.sel = null;
+    hsPoiChipsBauen();
     hsEinpassen();
     hsInspektorFuellen();
   } catch (e) {
@@ -2557,8 +2770,36 @@ function hsZeichne() {
       }
     }
   }
+  if (hsEbene("chkEbeneHecken") && Array.isArray(d.hecken)) {
+    for (const f of d.hecken) {
+      hsGedrehteFlaeche(ctx, f, "rgba(46,94,42,0.85)", "rgba(140,220,120,0.55)");
+    }
+  }
+  if (hsEbene("chkEbeneStichkanal")) {
+    if (Array.isArray(d.kanalLinien)) {
+      for (const s of d.kanalLinien) {
+        hsSegmentZeichne(ctx, s, "rgba(63,150,200,0.8)",
+          stClamp((+s.width || 14) * v.scale * 0.55, 2, 16));
+      }
+    }
+    if (Array.isArray(d.stichkanal)) {
+      for (const f of d.stichkanal) {
+        hsGedrehteFlaeche(ctx, f, "rgba(72,165,215,0.55)",
+          "rgba(170,225,255,0.65)");
+      }
+    }
+  }
   if (hsEbene("chkEbeneStrassen") && Array.isArray(d.strassen)) {
     for (const s of d.strassen) {
+      if (s.x1 != null && s.x2 != null) {
+        // typ 8 = Wirtschaftswege, typ 6 = Kanallinien: eigene Ebenen.
+        if (+s.typ === 8 || +s.typ === 6) continue;
+        const bundes = +s.typ === 0 || +s.typ === 1;
+        hsSegmentZeichne(ctx, s, bundes ? "#40443f" : "#353a36",
+          stClamp((+s.width || 7) * v.scale * 0.55, 1, bundes ? 14 : 9));
+        hsSegmentZeichne(ctx, s, "rgba(216,210,192,0.35)", 1);
+        continue;
+      }
       const r = hsRechteck(s);
       const gehweg = s.klasse === "gehweg"
         || String(s.id || "").startsWith("gehweg");
@@ -2570,6 +2811,18 @@ function hsZeichne() {
         ctx.fillStyle = "#d8d2c0"; ctx.textAlign = "center";
         ctx.font = "11px system-ui, sans-serif";
         ctx.fillText(s.name, r.x + r.w / 2, r.y + r.h / 2 + 4);
+      }
+    }
+  }
+  if (hsEbene("chkEbeneWirtschaftswege") && Array.isArray(d.wirtschaftswege)) {
+    for (const s of d.wirtschaftswege) {
+      if (s.x1 != null && s.x2 != null) {
+        hsSegmentZeichne(ctx, s, "rgba(196,154,92,0.9)",
+          stClamp((+s.width || 4) * v.scale * 0.55, 1, 7), [6, 4]);
+      } else {
+        const r = hsRechteck(s);
+        ctx.fillStyle = "rgba(196,154,92,0.75)";
+        ctx.fillRect(r.x, r.y, r.w, r.h);
       }
     }
   }
@@ -2677,6 +2930,12 @@ function hsZeichne() {
       ctx.fillText(h.typ === "bahn" ? "B" : "H", cx, cy + 3.5);
     }
   }
+  if (Array.isArray(d.namedPois)) {
+    for (const p of d.namedPois) {
+      if (!hsPoiSichtbar(p)) continue;
+      hsPoiZeichne(ctx, p, v.scale);
+    }
+  }
   if (phase.dunkel > 0) {
     ctx.fillStyle = "rgba(6,10,28," + (phase.dunkel * 0.38).toFixed(2) + ")";
     ctx.fillRect(0, 0, W, H);
@@ -2736,6 +2995,10 @@ function hsBudgetZeige() {
 function hsZonenNameFuer(el, x, y) {
   const d = HS_S.daten;
   if (!d || !Array.isArray(d.zonen)) return "–";
+  if (el && el.zoneId != null) {
+    const z = d.zonen.find((z2) => String(z2.id) === String(el.zoneId));
+    return z ? z.name : String(el.zoneId);
+  }
   if (el && el.zone) {
     const z = d.zonen.find((z2) => z2.id === el.zone);
     return z ? z.name : String(el.zone);
@@ -2751,13 +3014,13 @@ function hsInspektorFuellen() {
   if (!sel) {
     if (titel) titel.textContent = "Karten-Inspektor";
     box.innerHTML = '<p class="zeile klein">Gebäude, Straße, Zone oder '
-      + "Haltestelle in der Karte anklicken – Name, Zone, Koordinate, "
+      + "Haltestelle oder Pass-3-Ort in der Karte anklicken – Name, Zone, Koordinate, "
       + "Größe und Rolle stehen dann hier.</p>";
     return;
   }
   const el = sel.el;
   const artText = { gebaeude: "Gebäude", strasse: "Straße", zone: "Zone",
-    haltestelle: "Haltestelle" }[sel.art] || sel.art;
+    haltestelle: "Haltestelle", namedPoi: "Pass-3-Ort" }[sel.art] || sel.art;
   if (titel) titel.textContent = artText + ": " + (el.name || el.id || "–");
   const zeilen = [];
   const add = (label, wert) => zeilen.push('<div class="hs-zeile">'
@@ -2773,11 +3036,19 @@ function hsInspektorFuellen() {
     if (el.linie) add("Linie", el.linie);
   }
   if (sel.art === "strasse") add("Klasse", el.klasse || el.typ || "Straße");
+  if (sel.art === "namedPoi") {
+    add("Art", hsPoiArt(el).label
+      + (el.kindName ? " (" + el.kindName + ")" : ""));
+    add("Abstand vom LAB (0, 0)",
+      zahl(Math.round(hsPoiDist(el) * 10) / 10) + " m");
+  }
   if (sel.art === "zone") add("Zonen-Typ", el.typ || "Zone");
   add("Zone", hsZonenNameFuer(el, +el.x || 0, +el.y || 0));
   add("Koordinate", "X " + zahl(el.x) + " m · Y " + zahl(el.y) + " m");
-  add("Größe", zahl(el.w) + " × " + zahl(el.d) + " m (Grundfläche "
-    + zahl(Math.round((+el.w || 0) * (+el.d || 0))) + " m²)");
+  if (sel.art !== "namedPoi") {
+    add("Größe", zahl(el.w) + " × " + zahl(el.d) + " m (Grundfläche "
+      + zahl(Math.round((+el.w || 0) * (+el.d || 0))) + " m²)");
+  }
   if (el.ansprechperson) add("Ansprechperson", el.ansprechperson);
   if (sel.art === "gebaeude" && HS_S.budget) {
     const e2 = HS_S.budget.eintraege.find((e3) => e3.id === el.id);
@@ -2857,6 +3128,14 @@ function hsTrefferAn(w, bild) {
   const d = HS_S.daten; if (!d) return null;
   const inRechteck = (e) => Math.abs(w.x - e.x) <= e.w / 2
     && Math.abs(w.y - e.y) <= e.d / 2;
+  if (bild && Array.isArray(d.namedPois)) {
+    for (const p of d.namedPois) {
+      if (!hsPoiSichtbar(p)) continue;
+      if (Math.hypot(bild.x - hsPx(p.x), bild.y - hsPy(p.y)) <= 16) {
+        return { art: "namedPoi", el: p };
+      }
+    }
+  }
   if (bild && Array.isArray(d.haltestellen)) {
     for (const h of d.haltestellen) {
       if (Math.hypot(bild.x - hsPx(h.x), bild.y - hsPy(h.y)) <= 16) {
@@ -2889,6 +3168,7 @@ if (hsCanvasEl) {
       p.y - hsPy(HS_S.kamera.y));
     HS_S.drag = { art: camDist <= 16 ? "kamera" : "pan", sx: p.x, sy: p.y,
       cx: HS_S.view.cx, cy: HS_S.view.cy, moved: false };
+    hsTooltipVerstecke();
     hsCanvasEl.setPointerCapture(ev.pointerId);
   });
   hsCanvasEl.addEventListener("pointermove", (ev) => {
@@ -2898,13 +3178,27 @@ if (hsCanvasEl) {
     if (koord) {
       let name = "";
       if (HS_S.daten) {
-        const treffer = hsTrefferAn(w, null);
+        const treffer = hsTrefferAn(w, p);
         if (treffer && treffer.el.name) name = " · " + treffer.el.name;
+        if (treffer && treffer.art === "namedPoi") {
+          name += " · Abstand LAB "
+            + zahl(Math.round(hsPoiDist(treffer.el) * 10) / 10) + " m";
+        }
       }
       koord.textContent = "X " + zahl(Math.round(w.x * 10) / 10) + " · Y "
         + zahl(Math.round(w.y * 10) / 10) + name;
     }
-    if (!HS_S.drag) return;
+    if (!HS_S.drag) {
+      const t = HS_S.daten ? hsTrefferAn(w, p) : null;
+      if (t && t.art === "namedPoi") {
+        if (HS_S.poiHover !== t.el) hsZeichne();
+        hsTooltipZeige(p, t.el);
+      } else if (HS_S.poiHover) {
+        hsTooltipVerstecke(); hsZeichne();
+      }
+      return;
+    }
+    if (HS_S.poiHover) hsTooltipVerstecke();
     if (HS_S.drag.art === "kamera") {
       HS_S.kamera = { x: Math.round(w.x * 2) / 2, y: Math.round(w.y * 2) / 2 };
       HS_S.drag.moved = true;
@@ -2927,6 +3221,9 @@ if (hsCanvasEl) {
     hsInspektorFuellen(); hsZeichne();
   });
   hsCanvasEl.addEventListener("pointercancel", () => { HS_S.drag = null; });
+  hsCanvasEl.addEventListener("pointerleave", () => {
+    if (HS_S.poiHover) { hsTooltipVerstecke(); hsZeichne(); }
+  });
   hsCanvasEl.addEventListener("wheel", (ev) => {
     ev.preventDefault();
     const p = hsBildPos(ev);
@@ -2950,7 +3247,8 @@ if (btnHzReload) btnHzReload.addEventListener("click", () => { stLadeHesepe(); }
   el.addEventListener("input", () => { hsReglerTexte(); hsAktualisiereAlles(); });
 });
 ["chkEbeneStrassen", "chkEbeneGebaeude", "chkEbeneZonen", "chkEbeneBahn",
-  "chkEbeneHaltestellen", "chkEbeneKegel"].forEach((id) => {
+  "chkEbeneHaltestellen", "chkEbeneKegel", "chkEbeneHecken",
+  "chkEbeneStichkanal", "chkEbeneWirtschaftswege"].forEach((id) => {
   const el = $(id); if (!el) return;
   el.addEventListener("change", () => hsZeichne());
 });
@@ -2968,7 +3266,7 @@ if (hsWetterEl) {
     hsZeichne(); hsTagesZeige();
   });
 }
-hsReglerTexte(); hsEinpassen(); hsZeichne(); hsTagesZeige();
+hsReglerTexte(); hsPoiChipsBauen(); hsEinpassen(); hsZeichne(); hsTagesZeige();
 let stGestartet = false;
 async function stSichereStart() {
   if (stGestartet) return;
@@ -2978,6 +3276,7 @@ async function stSichereStart() {
   await stLadeAssets();
   await stLadeBlocks();
   await stLadeHesepe();
+  await stLadeRelease();
   stStudioDownloads();
   stBuildHole();
 }
