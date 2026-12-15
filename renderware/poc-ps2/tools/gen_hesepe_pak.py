@@ -48,9 +48,11 @@ WORLD_MIN_X, WORLD_MIN_Y = -1740.0, -1707.0
 SR = 22050
 MESH_OAK_HD, MESH_PINE_HD = 40, 41
 MESH_CAR_SEDAN_HD, MESH_CAR_HATCH_HD = 37, 39
+MESH_TRACTOR, MESH_BARN, MESH_SILO = 44, 45, 46
+MESH_TRAILER, MESH_HAY_BALE = 47, 48
 MESH_BUSH, MESH_TRASH_BIN = 6, 26
 TEX_STONE, TEX_ASPHALT, TEX_HEDGE = 0, 2, 8
-MAX_PER_SECTION = 800
+MAX_PER_SECTION = 1100  # R16: Fenster 12288 Boxen (Engine)
 
 
 def sec_of(x, y):
@@ -509,6 +511,103 @@ def render_track(sender, seed, dur_s):
     return np.clip(np.rint(out * 32767.0), -32768, 32767).astype("<i2")
 
 
+def _smooth(x, w):
+    """Moving average via cumsum (O(n)), edge-padded."""
+    if w <= 1:
+        return x
+    pad = w // 2
+    xp = np.pad(x, (pad, pad), mode="edge")
+    cs = np.concatenate([[0.0], np.cumsum(xp)])
+    return (cs[w:] - cs[:-w]) / float(w)
+
+
+def _loop_wrap(x, fade_s=2.0):
+    """Render len+fade, then crossfade the tail into the head so the
+    result loops seamlessly at its own length."""
+    f = int(fade_s * SR)
+    y = x[:-f].copy()
+    w = np.linspace(0.0, 1.0, f)
+    y[:f] = y[:f] * w + x[-f:] * (1.0 - w)
+    return y
+
+
+def render_ambience(kind, seed, dur_s=60.0):
+    """Seamless 60-s ambience loops. kind: 4 rain, 5 wind, 6 birds,
+    7 crickets (night), 8 church bells, 9 stream."""
+    rng = np.random.default_rng(seed)
+    n = int((dur_s + 2.0) * SR)
+    out = np.zeros(n)
+    white = rng.standard_normal(n)
+    if kind == 4:  # rain: dense patter over soft broadband hiss
+        out += _smooth(white, 7) * 0.55
+        out += _smooth(white, 61) * 0.35
+        pos = rng.integers(0, n, size=int(dur_s * 220))
+        out[pos] += rng.standard_normal(len(pos)) * 0.5
+    elif kind == 5:  # wind: slow-swell lowpassed noise
+        tt = np.arange(n) / SR
+        lfo = 0.55 + 0.45 * np.sin(2 * math.pi * 0.07 * tt + 1.3) \
+            + 0.25 * np.sin(2 * math.pi * 0.21 * tt)
+        out += _smooth(white, 801) * 2.6 * lfo
+        out += _smooth(white, 61) * 0.30 * lfo
+    elif kind == 6:  # birds: soft wind bed + chirp phrases
+        out += _smooth(white, 401) * 0.5
+        t = 0.4
+        while t < dur_s + 1.0:
+            base = rng.uniform(2300, 4200)
+            nnotes = int(rng.integers(2, 6))
+            for _k in range(nnotes):
+                dur = rng.uniform(0.07, 0.20)
+                n0, nn = int(t * SR), int(dur * SR)
+                if n0 + nn < n:
+                    tt = np.arange(nn) / SR
+                    f = base * (1.0 + rng.uniform(-0.25, 0.35) * np.sin(
+                        2 * math.pi * tt / dur))
+                    ph = 2 * math.pi * np.cumsum(f) / SR
+                    env = np.sin(math.pi * np.arange(nn) / nn) ** 2
+                    out[n0:n0 + nn] += 0.30 * np.sin(ph) * env * np.exp(-tt * 2)
+                t += dur + rng.uniform(0.03, 0.12)
+            t += rng.uniform(0.3, 1.6)
+    elif kind == 7:  # crickets: pulsed 4.2 kHz over quiet night air
+        tt = np.arange(n) / SR
+        gate = (np.sin(2 * math.pi * 27.0 * tt) > 0.2).astype(float)
+        lfo = 0.6 + 0.4 * np.sin(2 * math.pi * 0.11 * tt)
+        out += 0.16 * np.sin(2 * math.pi * 4200.0 * tt) * gate * lfo
+        out += 0.07 * np.sin(2 * math.pi * 4550.0 * tt + 1.0) * gate * lfo
+        out += _smooth(white, 801) * 0.7
+    elif kind == 8:  # church bells: inharmonic partials, slow tolls
+        out += _smooth(white, 601) * 0.35
+        partials = [(0.5, 0.55, 7.0), (1.0, 1.0, 5.5), (1.19, 0.45, 3.5),
+                    (1.5, 0.35, 2.6), (2.0, 0.30, 2.0), (2.74, 0.18, 1.4)]
+        f0 = 196.0
+        tt = np.arange(n)
+        toll_times = [1.0, 8.5, 16.0, 17.6, 25.0, 32.5, 40.0, 41.6,
+                      49.0, 56.5]
+        for t0 in toll_times:
+            n0 = int(t0 * SR)
+            nn = int(6.0 * SR)
+            if n0 >= n:
+                continue
+            nn = min(nn, n - n0)
+            t = tt[:nn] / SR
+            sig = np.zeros(nn)
+            for mult, amp, dec in partials:
+                sig += amp * np.sin(2 * math.pi * f0 * mult * t) * \
+                    np.exp(-t * dec * 0.35)
+            atk = min(nn, int(0.01 * SR))
+            sig[:atk] *= np.linspace(0.0, 1.0, atk)
+            out[n0:n0 + nn] += 0.5 * sig
+    elif kind == 9:  # stream: bandpassed babble + occasional blips
+        hi = _smooth(white, 13)
+        lo = _smooth(white, 161)
+        out += (hi - lo) * 1.15
+        pos = rng.integers(0, n, size=int(dur_s * 26))
+        out[pos] += rng.standard_normal(len(pos)) * 0.35
+    out = _loop_wrap(out)
+    peak = np.max(np.abs(out)) or 1.0
+    out = out * (0.80 / peak)
+    return np.clip(np.rint(out * 32767.0), -32768, 32767).astype("<i2")
+
+
 def nearest_road_point(houses_xy, roads):
     """For each house, the closest point on any road segment."""
     out = []
@@ -527,6 +626,158 @@ def nearest_road_point(houses_xy, roads):
     return out
 
 
+def _pt_seg_dist(px, py, seg):
+    x1, y1, x2, y2 = seg[0], seg[1], seg[2], seg[3]
+    dx, dy = x2 - x1, y2 - y1
+    L2 = dx * dx + dy * dy
+    tt = 0.0 if L2 <= 0 else max(0.0, min(1.0,
+        ((px - x1) * dx + (py - y1) * dy) / L2))
+    return math.hypot(px - (x1 + dx * tt), py - (y1 + dy * tt))
+
+
+def _clear_of(x, y, houses_xy, roads, d_house, d_road):
+    for (hx, hy) in houses_xy:
+        if (hx - x) ** 2 + (hy - y) ** 2 < d_house * d_house:
+            return False
+    for seg in roads:
+        if _pt_seg_dist(x, y, seg) < d_road:
+            return False
+    return True
+
+
+def farm_records(typ7, road_pts, rng):
+    """Barns, silos, tractors and trailers behind rural houses."""
+    recs = []
+    for h, rp in zip(typ7, road_pts):
+        if abs(h["x"]) < 185.0 and abs(h["y"]) < 185.0:
+            continue  # core village: static detail already dense
+        x, y, w, d, yaw = h["x"], h["y"], h["w"], h["d"], h["yaw"]
+        cy, sy = math.cos(yaw), math.sin(yaw)
+        a0 = (cy, sy)
+        a1 = (-sy, cy)
+        f = 1.0
+        if rp is not None:
+            f = 1.0 if (rp[0] - x) * a1[0] + (rp[1] - y) * a1[1] >= 0 else -1.0
+
+        def pt(o0, o1):
+            return (x + a0[0] * o0 + a1[0] * o1, y + a0[1] * o0 + a1[1] * o1)
+
+        tint = [(128, 128, 128), (150, 150, 150), (140, 140, 140)][
+            int(rng.integers(0, 3))]
+        roll = rng.random()
+        if roll < 0.14:  # barn behind the house
+            bx, by = pt(rng.uniform(-3, 3), -f * (d * 0.5 + 9.5))
+            byaw = yaw + (math.pi * 0.5 if rng.random() < 0.5 else 0.0)
+            recs.append(mesh_rec(MESH_BARN, bx, by, 0.0, byaw, 1.0, 1.0, 1.0,
+                                 tint, max_dist=170.0, prio=2))
+            if rng.random() < 0.7:  # silo beside the barn
+                sx_, sy_ = pt(rng.uniform(-3, 3) + 8.0, -f * (d * 0.5 + 10.5))
+                recs.append(mesh_rec(MESH_SILO, sx_, sy_, 0.0,
+                                     rng.uniform(0, 6.28), 1.0, 1.0, 1.0,
+                                     (128, 128, 128), max_dist=170.0, prio=2))
+        if rng.random() < 0.16:  # tractor parked by the house/barn
+            tx, ty = pt(w * 0.5 + rng.uniform(2.5, 4.5),
+                        -f * rng.uniform(1.0, 4.0))
+            recs.append(mesh_rec(MESH_TRACTOR, tx, ty, 0.0,
+                                 rng.uniform(0, 6.28), 1.0, 1.0, 1.0,
+                                 tint, max_dist=135.0, prio=3))
+            if rng.random() < 0.55:  # trailer hitched nearby at rest
+                gx, gy = pt(w * 0.5 + rng.uniform(3.0, 5.0),
+                            -f * rng.uniform(5.0, 8.0))
+                tyaw = rng.uniform(0, 6.28)
+                recs.append(mesh_rec(MESH_TRAILER, gx, gy, 0.0, tyaw,
+                                     1.0, 1.0, 1.0, (128, 128, 128),
+                                     max_dist=135.0, prio=3))
+                if rng.random() < 0.5:  # bales loaded on the trailer bed
+                    for k in (-1.05, 0.45):
+                        bx = gx + math.cos(tyaw) * k
+                        by = gy + math.sin(tyaw) * k
+                        recs.append(mesh_rec(
+                            MESH_HAY_BALE, bx, by, 0.97, tyaw,
+                            1.0, 1.0, 1.0, (128, 128, 128), prio=3))
+    return recs
+
+
+def field_and_forest_records(houses, roads, rng):
+    """Crop fields with row strips and hedged borders plus tree
+    clusters, placed in clear rural spots per section."""
+    recs = []
+    houses_xy = [(h["x"], h["y"]) for h in houses if h["typ"] == 7]
+    accepted = []
+    for sy in range(SEC_ROWS):
+        for sx in range(SEC_COLS):
+            ox = WORLD_MIN_X + sx * SEC_SIZE
+            oy = WORLD_MIN_Y + sy * SEC_SIZE
+            # --- one crop field attempt per section
+            if rng.random() < 0.75:
+                cx = ox + rng.uniform(24, 104)
+                cy = oy + rng.uniform(24, 104)
+                if not (abs(cx) < 190.0 and abs(cy) < 190.0):
+                    ok = all((cx - ax) ** 2 + (cy - ay) ** 2 > 75.0 ** 2
+                             for (ax, ay) in accepted)
+                    if ok and _clear_of(cx, cy, houses_xy, roads, 30.0, 14.0):
+                        accepted.append((cx, cy))
+                        yaw = float(rng.choice([0.0, math.pi / 2,
+                                                math.pi / 4, -math.pi / 4]))
+                        ln = rng.uniform(38, 75)
+                        wd = rng.uniform(22, 42)
+                        ux, uy = math.cos(yaw), math.sin(yaw)
+                        px, py = -uy, ux
+                        wheat = rng.random() < 0.5
+                        cols = ((178, 150, 84), (148, 126, 64)) if wheat \
+                            else ((96, 128, 58), (122, 144, 72))
+                        nrow = max(3, int(wd / 3.2))
+                        for i in range(nrow):
+                            off = -wd * 0.5 + (i + 0.5) * (wd / nrow)
+                            cen = (cx + px * off, cy + py * off, 0.04)
+                            recs.append(box_rec(
+                                cen, (ux, uy, 0.0), (px, py, 0.0), (0, 0, 1),
+                                (ln * 0.5, 1.55, 0.07), cols[i % 2], prio=2))
+                        # hedge border on the two long sides
+                        for s in (1.0, -1.0):
+                            cen = (cx + px * s * (wd * 0.5 + 1.2),
+                                   cy + py * s * (wd * 0.5 + 1.2), 0.5)
+                            recs.append(box_rec(
+                                cen, (ux, uy, 0.0), (px, py, 0.0), (0, 0, 1),
+                                (ln * 0.5, 0.4, 0.5), (56, 96, 48),
+                                tex_side=TEX_HEDGE, prio=2))
+                        if wheat:
+                            for _b in range(int(rng.integers(2, 7))):
+                                bx = cx + ux * rng.uniform(-ln * 0.42, ln * 0.42) \
+                                    + px * rng.uniform(-wd * 0.4, wd * 0.4)
+                                by = cy + uy * rng.uniform(-ln * 0.42, ln * 0.42) \
+                                    + py * rng.uniform(-wd * 0.4, wd * 0.4)
+                                recs.append(mesh_rec(
+                                    MESH_HAY_BALE, bx, by, 0.02,
+                                    rng.uniform(0, 6.28), 1.0, 1.0, 1.0,
+                                    (128, 128, 128), max_dist=120.0, prio=3))
+            # --- one forest cluster attempt per section
+            if rng.random() < 0.55:
+                cx = ox + rng.uniform(20, 108)
+                cy = oy + rng.uniform(20, 108)
+                if not (abs(cx) < 190.0 and abs(cy) < 190.0):
+                    if _clear_of(cx, cy, houses_xy, roads, 22.0, 11.0):
+                        rad = rng.uniform(16, 30)
+                        ntree = int(rng.integers(14, 27))
+                        for _t in range(ntree):
+                            a = rng.uniform(0, 6.283)
+                            rr = rad * math.sqrt(rng.random())
+                            tx, ty = cx + math.cos(a) * rr, cy + math.sin(a) * rr
+                            if rng.random() < 0.5:
+                                ts = rng.uniform(1.65, 2.05)
+                                recs.append(mesh_rec(
+                                    MESH_PINE_HD, tx, ty, 0.0,
+                                    rng.uniform(0, 6.28), ts * 0.82, ts * 0.82,
+                                    ts, (104, 116, 98), prio=3))
+                            else:
+                                ts = rng.uniform(1.85, 2.35)
+                                recs.append(mesh_rec(
+                                    MESH_OAK_HD, tx, ty, 0.0,
+                                    rng.uniform(0, 6.28), ts * 0.82, ts * 0.82,
+                                    ts, (107, 121, 98), prio=3))
+    return recs
+
+
 def build_geometry(houses, roads):
     sections = {}
     rng = np.random.default_rng(20261215)
@@ -543,6 +794,11 @@ def build_geometry(houses, roads):
     for road in roads:
         for rec in road_records(road, rng):
             sections.setdefault(sec_of(rec.x, rec.y), []).append(rec)
+    # R16: farmyards + fields/forests (disc layer)
+    for rec in farm_records(typ7, road_pts, rng):
+        sections.setdefault(sec_of(rec.x, rec.y), []).append(rec)
+    for rec in field_and_forest_records(houses, roads, rng):
+        sections.setdefault(sec_of(rec.x, rec.y), []).append(rec)
     # priority order + per-section cap (engine window must hold 3x3)
     packed = {}
     total = 0
@@ -560,7 +816,7 @@ def build_geometry(houses, roads):
 def main(argv=None):
     ap = argparse.ArgumentParser()
     ap.add_argument("--out", default=os.path.join(POC, "HESEPE.PAK"))
-    ap.add_argument("--tracks-per-sender", type=int, default=10)
+    ap.add_argument("--tracks-per-sender", type=int, default=24)
     ap.add_argument("--skip-audio", action="store_true",
                     help="geometry only (fast test builds)")
     args = ap.parse_args(argv)
@@ -577,13 +833,19 @@ def main(argv=None):
         for sender in (1, 2, 3):
             for i in range(args.tracks_per_sender):
                 seed += 131
-                dur = 48.0 + (seed % 9)
+                dur = 52.0 + (seed % 9)  # 52..60 s (Engine-Puffer 60 s)
                 pcm = render_track(sender, seed, dur)
                 tracks.append((sender, pcm))
                 peak = int(np.max(np.abs(pcm.astype(np.int32))))
                 rms = float(np.sqrt(np.mean(pcm.astype(np.float64) ** 2)))
                 print(f"track sender={sender} idx={i} dur={dur:.0f}s "
                       f"samples={len(pcm)} peak={peak} rms={rms:.0f}")
+        for kind in (4, 5, 6, 7, 8, 9):
+            seed += 977
+            pcm = render_ambience(kind, seed, 60.0)
+            tracks.append((kind, pcm))
+            rms = float(np.sqrt(np.mean(pcm.astype(np.float64) ** 2)))
+            print(f"ambience kind={kind} samples={len(pcm)} rms={rms:.0f}")
     n_sec = SEC_COLS * SEC_ROWS
     header_len = 28
     index_len = n_sec * 8
