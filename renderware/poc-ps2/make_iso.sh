@@ -39,6 +39,18 @@ if [ -f "$HERE/scripts.lua" ]; then
 else
     echo "[make_iso] scripts.lua fehlt - Spiel nutzt eingebaute Werte"
 fi
+# Disc-Datenpack R15: HESEPE.PAK (Chunk-Geometrie + Radio-Tracks,
+# tools/gen_hesepe_pak.py). Fehlt sie, wird sie hier erzeugt.
+if [ ! -f "$HERE/HESEPE.PAK" ]; then
+    echo "[make_iso] HESEPE.PAK fehlt - erzeuge sie mit gen_hesepe_pak.py ..."
+    python3 "$HERE/tools/gen_hesepe_pak.py"
+fi
+if [ -f "$HERE/HESEPE.PAK" ]; then
+    cp "$HERE/HESEPE.PAK" "$STAGE/HESEPE.PAK"
+    echo "[make_iso] HESEPE.PAK auf die Disc gelegt"
+else
+    echo "[make_iso] WARNUNG: HESEPE.PAK fehlt - Spiel laeuft ohne Disc-Chunks"
+fi
 # Audio-Modul: wird zur Laufzeit echt von der Disc geladen
 # (cdrom0:\AUDSRV.IRX;1) - im Emulator starten Module aus dem
 # Speicher nicht, Disc-Ladungen dagegen schon (belegt).
