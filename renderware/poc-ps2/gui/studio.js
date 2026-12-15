@@ -2370,7 +2370,8 @@ const HS_S = { daten: null, budget: null, sel: null, drag: null,
   view: { cx: 0, cy: -32, scale: 3 }, kamera: { x: 0, y: -32 },
   stunde: 10, wetter: "klar", poiAus: new Set(), poiHover: null,
   release: null, hover9: null, hover10: null, hover11: null, hover12: null,
-  hover13: null, hover14: null, hover15: null, hover16: null };
+  hover13: null, hover14: null, hover15: null, hover16: null,
+  hover17: null, hover18: null };
 function hsW() { return hsCanvasEl ? hsCanvasEl.width : 1200; }
 function hsH() { return hsCanvasEl ? hsCanvasEl.height : 640; }
 function hsPx(x) { return (x - HS_S.view.cx) * HS_S.view.scale + hsW() / 2; }
@@ -2881,6 +2882,111 @@ const HS16_ARTS = ["maibaum", "festpavillon", "trafo", "busdepot",
   "spatialturbo"];
 function hs16Hover(el) { return HS_S.hover16 === el; }
 function hs16ArtOk(art) { return HS16_ARTS.indexOf(art) >= 0; }
+
+// ---------------- Studio v17: Meilenstein 50 (P49-P50) ----------------
+// Die Tabelle steht kanonisch in fortschritt.js
+// (window.HS17_MEILENSTEIN). Fallback-Kopie (gleiche Werte):
+// Brunnenhaus mit Uhrtürmchen, Mosterei-Scheune, E-Bike-
+// Ladestationen und Rankpergolen (P49) sowie Sportheim-
+// Pergola mit Pokalvitrine, E-Auto-Schnellladesäulen,
+// Sandstein-Flurkreuz und Digital-Busstelen (P50).
+const HS17_FALLBACK_MEILENSTEIN = [
+  {id: "brunnenhaus", name: "Brunnenhaus (4,2 m) & Uhrtürmchen", typ: "brunnenhaus",
+   x: 845, y: -225, boxen: 24,
+   beschreibung: "Historisches 4,2-m-Brunnenhaus mit Uhrtürmchen am Kirchplatz (Pfeiler 49)"},
+  {id: "mosterei", name: "Mosterei-Scheune (5,6 m)", typ: "mosterei",
+   x: 320, y: 360, boxen: 18,
+   beschreibung: "5,6-m-Mosterei-Scheune auf den Höfen mit Mosterei-Hof (Pfeiler 49)"},
+  {id: "ebike", name: "2 E-Bike-Ladestationen", typ: "ebike",
+   x: 760, y: -200, boxen: 8,
+   beschreibung: "2 E-Bike-Ladestationen am Ortskern mit Ladepunkten und Rankpergolen-Zugang (Pfeiler 49)"},
+  {id: "rankpergola", name: "Rankpergolen", typ: "pergola",
+   x: 855, y: -190, boxen: 10,
+   beschreibung: "Rankpergolen am Kirchplatz beim Brunnenhaus (Pfeiler 49)"},
+  {id: "sportheim", name: "Sportheim-Pergola (3,5 m)", typ: "sportheim",
+   x: 700, y: -80, boxen: 20,
+   beschreibung: "3,5-m-Sportheim-Pergola mit Pokalvitrine am Sportplatz (Pfeiler 50, Meilenstein 50)"},
+  {id: "schnellladesaeulen", name: "E-Auto-Schnellladesäulen (HPC 150 kW)", typ: "ladesaeulen",
+   x: -280, y: 480, boxen: 16,
+   beschreibung: "3,3-m-E-Auto-Schnellladesäulen (HPC 150 kW) am Busdepot (Pfeiler 50, Meilenstein 50)"},
+  {id: "flurkreuz", name: "Sandstein-Flurkreuz", typ: "flurkreuz",
+   x: 640, y: -460, boxen: 6,
+   beschreibung: "Sandstein-Flurkreuz an der B218 (Pfeiler 50, Meilenstein 50)"},
+  {id: "busstele-1", name: "Digital-Busstele (3,1 m) Nord", typ: "busstele",
+   x: 600, y: -420, boxen: 4,
+   beschreibung: "3,1-m-Digital-Busstele an der B218 (Pfeiler 50, Meilenstein 50)"},
+  {id: "busstele-2", name: "Digital-Busstele (3,1 m) Süd", typ: "busstele",
+   x: -240, y: 520, boxen: 4,
+   beschreibung: "3,1-m-Digital-Busstele am Busdepot (Pfeiler 50, Meilenstein 50)"},
+  {id: "busstele-3", name: "Digital-Busstele (3,1 m) Ost", typ: "busstele",
+   x: 900, y: 280, boxen: 4,
+   beschreibung: "3,1-m-Digital-Busstele an der B68 (Pfeiler 50, Meilenstein 50)"}
+];
+const HS17_MEILENSTEIN_LISTE = (window.HS17_MEILENSTEIN
+  && window.HS17_MEILENSTEIN.length === 10)
+  ? window.HS17_MEILENSTEIN : HS17_FALLBACK_MEILENSTEIN;
+const HS17_ARTS = ["brunnenhaus", "mosterei", "ebike", "pergola",
+  "sportheim", "ladesaeulen", "flurkreuz", "busstele"];
+function hs17Hover(el) { return HS_S.hover17 === el; }
+function hs17ArtOk(art) { return HS17_ARTS.indexOf(art) >= 0; }
+
+// ---------------- Studio v18: Paritaet 54 (P51-P54) ----------------
+// Die Tabelle steht kanonisch in fortschritt.js
+// (window.HS18_PARITAET). Fallback-Kopie (gleiche Werte):
+// St.-Martin-Steinbogen mit Laternenbogen, Heuwagen und
+// P-Schildern (P51), 9,6-m-Aussichtsturm KANALBLICK mit
+// Vogelhuetten, Bluehwiesen-Pavillon und Solar-Pollern (P52),
+// Heseper Wochenmarkt-Staende mit Sandstein-Dorfbrunnen,
+// Schaukasten und Granit-Pollern (P53) sowie Bahnhof-
+// Bahnsteigdach mit Bahnhofsuhr-Portal, Fahrkartenautomat
+// und Fahrradboxen (P54).
+const HS18_FALLBACK_PARITAET = [
+  {id: "steinbogen", name: "St.-Martin-Steinbogen", typ: "steinbogen",
+   x: 820, y: -252, boxen: 14,
+   beschreibung: "St.-Martin-Steinbogen am Kirchhof-Eingang mit P-Schildern beim Kirchplatz (Pfeiler 51)"},
+  {id: "laternenbogen", name: "Laternenbogen", typ: "laternenbogen",
+   x: 858, y: -252, boxen: 10,
+   beschreibung: "Laternenbogen am Kirchhof-Weg (Pfeiler 51)"},
+  {id: "heuwagen", name: "Heuwagen", typ: "heuwagen",
+   x: 798, y: -268, boxen: 8,
+   beschreibung: "Heuwagen auf dem Kirchhof-Vorplatz (Pfeiler 51)"},
+  {id: "aussichtsturm", name: "Aussichtsturm KANALBLICK (9,6 m)", typ: "aussichtsturm",
+   x: 1260, y: -910, boxen: 22,
+   beschreibung: "9,6-m-Aussichtsturm KANALBLICK am Stichkanal mit Solar-Pollern am Aufgang (Pfeiler 52)"},
+  {id: "vogelhuette", name: "Vogelhütten", typ: "vogelhuette",
+   x: 1305, y: -860, boxen: 8,
+   beschreibung: "Vogelhütten am Kanalufer beim KANALBLICK (Pfeiler 52)"},
+  {id: "bluehwiesen-pavillon", name: "Blühwiesen-Pavillon", typ: "bluetepavillon",
+   x: 1240, y: -855, boxen: 12,
+   beschreibung: "Blühwiesen-Pavillon am Stichkanal (Pfeiler 52)"},
+  {id: "wochenmarkt", name: "Heseper Wochenmarkt-Stände", typ: "wochenmarkt",
+   x: 755, y: -195, boxen: 18,
+   beschreibung: "Heseper Wochenmarkt-Stände am Dorfkern mit Schaukasten (Pfeiler 53)"},
+  {id: "dorfbrunnen", name: "Sandstein-Dorfbrunnen", typ: "dorfbrunnen",
+   x: 778, y: -205, boxen: 12,
+   beschreibung: "Sandstein-Dorfbrunnen mit Granit-Pollern am Dorfkern (Pfeiler 53)"},
+  {id: "schaukasten", name: "Schaukasten", typ: "schaukasten",
+   x: 742, y: -215, boxen: 6,
+   beschreibung: "Schaukasten am Marktplatz (Pfeiler 53)"},
+  {id: "bahnsteigdach", name: "Bahnhof-Bahnsteigdach", typ: "bahnsteigdach",
+   x: 1148, y: -462, boxen: 20,
+   beschreibung: "Bahnhof Hesepe Bahnsteigdach am Bahnsteig (Pfeiler 54)"},
+  {id: "bahnhofsuhr", name: "Bahnhofsuhr-Portal", typ: "bahnhofsuhr",
+   x: 1130, y: -425, boxen: 10,
+   beschreibung: "Bahnhofsuhr-Portal mit Fahrkartenautomat am Bahnhof Hesepe (Pfeiler 54)"},
+  {id: "fahrradboxen", name: "Fahrradboxen", typ: "fahrradboxen",
+   x: 1166, y: -470, boxen: 12,
+   beschreibung: "Fahrradboxen am Bahnhof Hesepe (Pfeiler 54)"}
+];
+const HS18_PARITAET_LISTE = (window.HS18_PARITAET
+  && window.HS18_PARITAET.length === 12)
+  ? window.HS18_PARITAET : HS18_FALLBACK_PARITAET;
+const HS18_ARTS = ["steinbogen", "laternenbogen", "heuwagen",
+  "aussichtsturm", "vogelhuette", "bluetepavillon", "wochenmarkt",
+  "dorfbrunnen", "schaukasten", "bahnsteigdach", "bahnhofsuhr",
+  "fahrradboxen"];
+function hs18Hover(el) { return HS_S.hover18 === el; }
+function hs18ArtOk(art) { return HS18_ARTS.indexOf(art) >= 0; }
 function hs11BahnPos(daten) {
   const liste = daten && Array.isArray(daten.namedPois) ? daten.namedPois : [];
   const found = liste.find((p) => p && p.kindName === "BAHNUEBERGANG");
@@ -4225,6 +4331,311 @@ function hs16TooltipHtml(el) {
     + zahl(Math.round((+el.y || 0) * 10) / 10) + " m)<br>"
     + "Abstand vom LAB (0, 0): " + zahl(Math.round(hsPoiDist(el) * 10) / 10) + " m";
 }
+function hs17Ring(ctx, el, cx, cy, radius) {
+  const sel = HS_S.sel && HS_S.sel.el === el && hs17ArtOk(HS_S.sel.art);
+  const hover = hs17Hover(el);
+  if (sel || hover) {
+    ctx.strokeStyle = sel ? "#ffd76b" : "#ffffff"; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(cx, cy, radius, 0, Math.PI * 2); ctx.stroke();
+  }
+  return sel || hover;
+}
+function hs17Beschriftung(ctx, el, cx, cy, farbe, scale) {
+  if (scale > 0.35 || hs17Hover(el)
+    || (HS_S.sel && HS_S.sel.el === el)) {
+    hs11LabelZeichne(ctx, el.name || el.id || "", cx, cy, farbe);
+  }
+}
+function hs17MeilensteinZeichne(ctx, scale) {
+  for (const el of HS17_MEILENSTEIN_LISTE) {
+    const cx = hsPx(el.x), cy = hsPy(el.y);
+    const gross = el.typ === "brunnenhaus" || el.typ === "mosterei"
+      || el.typ === "sportheim";
+    const aktiv = hs17Ring(ctx, el, cx, cy, gross ? 24 : 16);
+    ctx.strokeStyle = "#191510"; ctx.lineWidth = 1.6;
+    if (el.typ === "brunnenhaus") {
+      // Brunnenhaus (P49): Haus mit Uhrtuermchen und Brunnenbecken.
+      ctx.fillStyle = aktiv ? "#f2ddba" : "#ddc496";
+      ctx.beginPath(); ctx.rect(cx - 13, cy - 4, 26, 14); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = "#8a5a3c";
+      ctx.beginPath(); ctx.rect(cx - 4, cy - 16, 8, 12); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = "#ece7d9";
+      ctx.beginPath(); ctx.arc(cx, cy - 10, 3.4, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = "#4da3d8";
+      ctx.beginPath(); ctx.rect(cx - 9, cy + 11, 18, 4); ctx.fill(); ctx.stroke();
+      hs17Beschriftung(ctx, el, cx, cy - 24, "#ffe9b8", scale);
+    } else if (el.typ === "mosterei") {
+      // Mosterei-Scheune (P49): Scheune mit Keltertor.
+      ctx.fillStyle = aktiv ? "#c98a5e" : "#a56f47";
+      ctx.beginPath(); ctx.rect(cx - 16, cy - 6, 32, 16); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = "#6e4a2f";
+      ctx.beginPath(); ctx.moveTo(cx - 19, cy - 6); ctx.lineTo(cx, cy - 15);
+      ctx.lineTo(cx + 19, cy - 6); ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = "#e8dcc0";
+      ctx.beginPath(); ctx.rect(cx - 6, cy - 1, 12, 11); ctx.fill(); ctx.stroke();
+      hs17Beschriftung(ctx, el, cx, cy - 22, "#ffe0b3", scale);
+    } else if (el.typ === "ebike") {
+      // E-Bike-Ladestationen (P49): zwei Saeulen mit Ladebuchsen.
+      for (const o of [-9, 9]) {
+        ctx.fillStyle = aktiv ? "#9fd8a8" : "#7fae7a";
+        ctx.beginPath(); ctx.rect(cx + o - 3, cy - 10, 6, 20); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = "#191510";
+        ctx.beginPath(); ctx.arc(cx + o, cy - 4, 1.8, 0, Math.PI * 2); ctx.fill();
+      }
+      hs17Beschriftung(ctx, el, cx, cy - 17, "#d8ffb8", scale);
+    } else if (el.typ === "pergola") {
+      // Rankpergolen (P49): Lattenwerk mit Gruen.
+      ctx.strokeStyle = "#5e4326"; ctx.lineWidth = 1.8;
+      for (const o of [-12, 0, 12]) {
+        ctx.beginPath(); ctx.moveTo(cx + o, cy + 9); ctx.lineTo(cx + o, cy - 9);
+        ctx.stroke();
+      }
+      ctx.strokeStyle = "#191510"; ctx.lineWidth = 1.4;
+      ctx.beginPath(); ctx.rect(cx - 15, cy - 13, 30, 4); ctx.stroke();
+      ctx.fillStyle = "#2e7d46";
+      ctx.beginPath(); ctx.arc(cx - 6, cy - 11, 4, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.beginPath(); ctx.arc(cx + 7, cy - 11, 4, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      hs17Beschriftung(ctx, el, cx, cy - 20, "#d8ffb8", scale);
+    } else if (el.typ === "sportheim") {
+      // Sportheim-Pergola (P50): Pergola mit Pokalvitrine.
+      ctx.strokeStyle = "#5e4326"; ctx.lineWidth = 2;
+      for (const o of [-15, 15]) {
+        ctx.beginPath(); ctx.moveTo(cx + o, cy + 10); ctx.lineTo(cx + o, cy - 8);
+        ctx.stroke();
+      }
+      ctx.strokeStyle = "#191510"; ctx.lineWidth = 1.6;
+      ctx.fillStyle = aktiv ? "#f2e3ba" : "#ddc496";
+      ctx.beginPath(); ctx.rect(cx - 19, cy - 14, 38, 6); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = "#ffe9a8";
+      ctx.beginPath(); ctx.rect(cx + 2, cy - 2, 10, 10); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = "#d9a441";
+      ctx.beginPath(); ctx.arc(cx + 7, cy + 2, 2.6, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      hs17Beschriftung(ctx, el, cx, cy - 21, "#ffe0b3", scale);
+    } else if (el.typ === "ladesaeulen") {
+      // E-Auto-Schnellladesaeulen (P50): HPC-Saeulen mit Kabel.
+      for (const o of [-10, 0, 10]) {
+        ctx.fillStyle = aktiv ? "#bfe9ff" : "#9fc8dd";
+        ctx.beginPath(); ctx.rect(cx + o - 3, cy - 11, 6, 21); ctx.fill(); ctx.stroke();
+        ctx.strokeStyle = "#191510"; ctx.lineWidth = 1.4;
+        ctx.beginPath(); ctx.moveTo(cx + o + 3, cy - 4);
+        ctx.quadraticCurveTo(cx + o + 7, cy + 2, cx + o + 3, cy + 7); ctx.stroke();
+      }
+      hs17Beschriftung(ctx, el, cx, cy - 18, "#bfe9ff", scale);
+    } else if (el.typ === "flurkreuz") {
+      // Sandstein-Flurkreuz (P50): Kreuz auf Sockel.
+      ctx.fillStyle = aktiv ? "#e8dcc0" : "#cfc0a0";
+      ctx.beginPath(); ctx.rect(cx - 2, cy - 14, 4, 22); ctx.fill(); ctx.stroke();
+      ctx.beginPath(); ctx.rect(cx - 8, cy - 9, 16, 4); ctx.fill(); ctx.stroke();
+      ctx.beginPath(); ctx.rect(cx - 6, cy + 8, 12, 5); ctx.fill(); ctx.stroke();
+      hs17Beschriftung(ctx, el, cx, cy - 21, "#ffe9b8", scale);
+    } else if (el.typ === "busstele") {
+      // Digital-Busstele (P50): schmale Stele mit Anzeige.
+      ctx.fillStyle = aktiv ? "#2a3a2a" : "#1f2a1f";
+      ctx.beginPath(); ctx.rect(cx - 3, cy - 16, 6, 26); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = "#7dd8ff";
+      ctx.beginPath(); ctx.rect(cx - 2, cy - 14, 4, 7); ctx.fill();
+      ctx.fillStyle = "#ffd76b";
+      ctx.beginPath(); ctx.arc(cx, cy - 3, 1.8, 0, Math.PI * 2); ctx.fill();
+      hs17Beschriftung(ctx, el, cx, cy - 22, "#bfe9ff", scale);
+    }
+  }
+}
+function hs17TooltipHtml(el) {
+  const artName = {brunnenhaus: "Historisches Brunnenhaus (4,2 m)",
+    mosterei: "Mosterei-Scheune (5,6 m)",
+    ebike: "2 E-Bike-Ladestationen", pergola: "Rankpergolen",
+    sportheim: "Sportheim-Pergola (3,5 m) mit Pokalvitrine",
+    ladesaeulen: "E-Auto-Schnellladesäulen (HPC 150 kW)",
+    flurkreuz: "Sandstein-Flurkreuz",
+    busstele: "Digital-Busstele (3,1 m)"}
+    [el.typ] || "Studio-v17-Ort";
+  return "<b>" + esc(el.name || el.id || artName) + "</b> · " + esc(artName)
+    + " (Studio v17)<br>"
+    + esc(el.beschreibung || "") + "<br>"
+    + "Box-Budget: " + zahl(el.boxen || 0) + " Boxen<br>"
+    + "X (" + zahl(Math.round((+el.x || 0) * 10) / 10) + " m, Y "
+    + zahl(Math.round((+el.y || 0) * 10) / 10) + " m)<br>"
+    + "Abstand vom LAB (0, 0): " + zahl(Math.round(hsPoiDist(el) * 10) / 10) + " m";
+}
+function hs18Ring(ctx, el, cx, cy, radius) {
+  const sel = HS_S.sel && HS_S.sel.el === el && hs18ArtOk(HS_S.sel.art);
+  const hover = hs18Hover(el);
+  if (sel || hover) {
+    ctx.strokeStyle = sel ? "#ffd76b" : "#ffffff"; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(cx, cy, radius, 0, Math.PI * 2); ctx.stroke();
+  }
+  return sel || hover;
+}
+function hs18Beschriftung(ctx, el, cx, cy, farbe, scale) {
+  if (scale > 0.35 || hs18Hover(el)
+    || (HS_S.sel && HS_S.sel.el === el)) {
+    hs11LabelZeichne(ctx, el.name || el.id || "", cx, cy, farbe);
+  }
+}
+function hs18ParitaetZeichne(ctx, scale) {
+  for (const el of HS18_PARITAET_LISTE) {
+    const cx = hsPx(el.x), cy = hsPy(el.y);
+    const gross = el.typ === "aussichtsturm" || el.typ === "wochenmarkt"
+      || el.typ === "bahnsteigdach";
+    const aktiv = hs18Ring(ctx, el, cx, cy, gross ? 24 : 16);
+    ctx.strokeStyle = "#191510"; ctx.lineWidth = 1.6;
+    if (el.typ === "steinbogen") {
+      // St.-Martin-Steinbogen (P51): Steinpfeiler mit Bogen.
+      ctx.fillStyle = aktiv ? "#e8e0cc" : "#cfc8b8";
+      ctx.beginPath(); ctx.rect(cx - 15, cy - 2, 6, 14); ctx.fill(); ctx.stroke();
+      ctx.beginPath(); ctx.rect(cx + 9, cy - 2, 6, 14); ctx.fill(); ctx.stroke();
+      ctx.strokeStyle = aktiv ? "#e8e0cc" : "#cfc8b8"; ctx.lineWidth = 5;
+      ctx.beginPath(); ctx.arc(cx, cy - 2, 12, Math.PI, 0); ctx.stroke();
+      ctx.strokeStyle = "#191510"; ctx.lineWidth = 1.4;
+      ctx.beginPath(); ctx.moveTo(cx, cy - 18); ctx.lineTo(cx, cy - 22); ctx.stroke();
+      hs18Beschriftung(ctx, el, cx, cy - 26, "#ffe9b8", scale);
+    } else if (el.typ === "laternenbogen") {
+      // Laternenbogen (P51): Bogen mit zwei Laternen.
+      ctx.strokeStyle = "#3a3f3a"; ctx.lineWidth = 2.2;
+      ctx.beginPath(); ctx.moveTo(cx - 12, cy + 10);
+      ctx.quadraticCurveTo(cx, cy - 16, cx + 12, cy + 10); ctx.stroke();
+      ctx.strokeStyle = "#191510"; ctx.lineWidth = 1.4;
+      for (const o of [-12, 12]) {
+        ctx.fillStyle = aktiv ? "#ffd76b" : "#e8b64c";
+        ctx.beginPath(); ctx.arc(cx + o, cy - 3, 3.4, 0, Math.PI * 2);
+        ctx.fill(); ctx.stroke();
+      }
+      hs18Beschriftung(ctx, el, cx, cy - 24, "#ffe9b8", scale);
+    } else if (el.typ === "heuwagen") {
+      // Heuwagen (P51): Wagen mit Heuhaufen.
+      ctx.fillStyle = aktiv ? "#d8b96a" : "#bfa055";
+      ctx.beginPath(); ctx.arc(cx, cy + 2, 11, Math.PI, 0); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = "#8a6a44";
+      ctx.beginPath(); ctx.rect(cx - 14, cy + 2, 28, 5); ctx.fill(); ctx.stroke();
+      for (const o of [-9, 9]) {
+        ctx.beginPath(); ctx.arc(cx + o, cy + 10, 4, 0, Math.PI * 2); ctx.stroke();
+      }
+      hs18Beschriftung(ctx, el, cx, cy - 20, "#ffe0b3", scale);
+    } else if (el.typ === "aussichtsturm") {
+      // Aussichtsturm KANALBLICK (P52): Turm mit Plattform.
+      ctx.fillStyle = aktiv ? "#a8c8e8" : "#7fa8c8";
+      ctx.beginPath(); ctx.moveTo(cx - 8, cy + 14); ctx.lineTo(cx - 5, cy - 10);
+      ctx.lineTo(cx + 5, cy - 10); ctx.lineTo(cx + 8, cy + 14);
+      ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = "#6e4a2f";
+      ctx.beginPath(); ctx.rect(cx - 11, cy - 15, 22, 5); ctx.fill(); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(cx - 13, cy - 15); ctx.lineTo(cx, cy - 24);
+      ctx.lineTo(cx + 13, cy - 15); ctx.closePath(); ctx.fill(); ctx.stroke();
+      hs18Beschriftung(ctx, el, cx, cy - 30, "#bfe9ff", scale);
+    } else if (el.typ === "vogelhuette") {
+      // Vogelhuetten (P52): Haeuschen auf Pfosten.
+      ctx.fillStyle = "#8a6a44";
+      ctx.beginPath(); ctx.rect(cx - 2, cy + 2, 4, 12); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = aktiv ? "#e8b64c" : "#d8a44c";
+      ctx.beginPath(); ctx.rect(cx - 8, cy - 8, 16, 11); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = "#8a3c2a";
+      ctx.beginPath(); ctx.moveTo(cx - 10, cy - 8); ctx.lineTo(cx, cy - 16);
+      ctx.lineTo(cx + 10, cy - 8); ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = "#191510";
+      ctx.beginPath(); ctx.arc(cx, cy - 2, 2.4, 0, Math.PI * 2); ctx.fill();
+      hs18Beschriftung(ctx, el, cx, cy - 22, "#d8ffb8", scale);
+    } else if (el.typ === "bluetepavillon") {
+      // Bluehwiesen-Pavillon (P52): Dach mit Blumenbeet.
+      ctx.strokeStyle = "#5e4326"; ctx.lineWidth = 2;
+      for (const o of [-12, 12]) {
+        ctx.beginPath(); ctx.moveTo(cx + o, cy + 10); ctx.lineTo(cx + o, cy - 6);
+        ctx.stroke();
+      }
+      ctx.strokeStyle = "#191510"; ctx.lineWidth = 1.6;
+      ctx.fillStyle = aktiv ? "#f2c8dd" : "#dd9ec0";
+      ctx.beginPath(); ctx.moveTo(cx - 18, cy - 6); ctx.lineTo(cx, cy - 15);
+      ctx.lineTo(cx + 18, cy - 6); ctx.closePath(); ctx.fill(); ctx.stroke();
+      for (const o of [-12, -4, 4, 12]) {
+        ctx.fillStyle = o % 8 === 0 ? "#ff8fc0" : "#ffd76b";
+        ctx.beginPath(); ctx.arc(cx + o, cy + 10, 2.6, 0, Math.PI * 2);
+        ctx.fill(); ctx.stroke();
+      }
+      hs18Beschriftung(ctx, el, cx, cy - 22, "#ffd8ec", scale);
+    } else if (el.typ === "wochenmarkt") {
+      // Wochenmarkt-Staende (P53): zwei Marktstaende.
+      for (const seite of [-16, 4]) {
+        ctx.fillStyle = aktiv ? "#f2e3ba" : "#ddc496";
+        ctx.beginPath(); ctx.rect(cx + seite, cy - 2, 16, 13); ctx.fill(); ctx.stroke();
+        for (let i = 0; i < 4; i++) {
+          ctx.fillStyle = i % 2 ? "#f2f2f2" : "#c84a3a";
+          ctx.beginPath(); ctx.rect(cx + seite + i * 4, cy - 8, 4, 6);
+          ctx.fill(); ctx.stroke();
+        }
+      }
+      hs18Beschriftung(ctx, el, cx, cy - 18, "#ffe0b3", scale);
+    } else if (el.typ === "dorfbrunnen") {
+      // Sandstein-Dorfbrunnen (P53): Becken mit Mittelsaeule.
+      ctx.fillStyle = aktiv ? "#e8e0cc" : "#cfc8b8";
+      ctx.beginPath(); ctx.arc(cx, cy + 4, 12, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = "#4da3d8";
+      ctx.beginPath(); ctx.arc(cx, cy + 4, 8, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = "#b8ab90";
+      ctx.beginPath(); ctx.rect(cx - 2, cy - 10, 4, 14); ctx.fill(); ctx.stroke();
+      ctx.beginPath(); ctx.arc(cx, cy - 11, 3.4, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      hs18Beschriftung(ctx, el, cx, cy - 20, "#bfe9ff", scale);
+    } else if (el.typ === "schaukasten") {
+      // Schaukasten (P53): Tafel mit Aushang.
+      ctx.fillStyle = "#2a3a2a";
+      ctx.beginPath(); ctx.rect(cx - 11, cy - 12, 22, 17); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = "#f2f2e4";
+      ctx.beginPath(); ctx.rect(cx - 8, cy - 9, 7, 6); ctx.fill(); ctx.stroke();
+      ctx.beginPath(); ctx.rect(cx + 1, cy - 9, 7, 6); ctx.fill(); ctx.stroke();
+      ctx.beginPath(); ctx.rect(cx - 8, cy - 1, 16, 4); ctx.fill(); ctx.stroke();
+      hs18Beschriftung(ctx, el, cx, cy - 20, "#ffffff", scale);
+    } else if (el.typ === "bahnsteigdach") {
+      // Bahnhof-Bahnsteigdach (P54): langes Dach am Bahnsteig.
+      ctx.fillStyle = aktiv ? "#b8c8d8" : "#93a8bc";
+      ctx.beginPath(); ctx.rect(cx - 22, cy - 11, 44, 6); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = "#5e6a72";
+      for (const o of [-18, -6, 6, 18]) {
+        ctx.beginPath(); ctx.rect(cx + o - 1, cy - 5, 2, 13); ctx.fill(); ctx.stroke();
+      }
+      ctx.fillStyle = "#8a6a44";
+      ctx.beginPath(); ctx.rect(cx - 14, cy + 4, 28, 3); ctx.fill(); ctx.stroke();
+      hs18Beschriftung(ctx, el, cx, cy - 20, "#bfe9ff", scale);
+    } else if (el.typ === "bahnhofsuhr") {
+      // Bahnhofsuhr-Portal (P54): Portal mit Bahnhofsuhr.
+      ctx.fillStyle = aktiv ? "#e8e0cc" : "#cfc8b8";
+      ctx.beginPath(); ctx.rect(cx - 14, cy - 8, 5, 17); ctx.fill(); ctx.stroke();
+      ctx.beginPath(); ctx.rect(cx + 9, cy - 8, 5, 17); ctx.fill(); ctx.stroke();
+      ctx.beginPath(); ctx.rect(cx - 14, cy - 13, 28, 5); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = "#f4f6f2";
+      ctx.beginPath(); ctx.arc(cx, cy - 4, 5.4, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.strokeStyle = "#191510"; ctx.lineWidth = 1.2;
+      ctx.beginPath(); ctx.moveTo(cx, cy - 4); ctx.lineTo(cx, cy - 8);
+      ctx.moveTo(cx, cy - 4); ctx.lineTo(cx + 3, cy - 2); ctx.stroke();
+      hs18Beschriftung(ctx, el, cx, cy - 22, "#ffe9b8", scale);
+    } else if (el.typ === "fahrradboxen") {
+      // Fahrradboxen (P54): drei Boxen in Reihe.
+      for (const o of [-16, -5, 6]) {
+        ctx.fillStyle = aktiv ? "#9fd8a8" : "#7fae7a";
+        ctx.beginPath(); ctx.rect(cx + o, cy - 7, 11, 11); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = "#191510";
+        ctx.beginPath(); ctx.arc(cx + o + 5, cy - 1, 1.6, 0, Math.PI * 2); ctx.fill();
+      }
+      hs18Beschriftung(ctx, el, cx, cy - 16, "#d8ffb8", scale);
+    }
+  }
+}
+function hs18TooltipHtml(el) {
+  const artName = {steinbogen: "St.-Martin-Steinbogen",
+    laternenbogen: "Laternenbogen", heuwagen: "Heuwagen",
+    aussichtsturm: "Aussichtsturm KANALBLICK (9,6 m)",
+    vogelhuette: "Vogelhütten", bluetepavillon: "Blühwiesen-Pavillon",
+    wochenmarkt: "Heseper Wochenmarkt-Stände",
+    dorfbrunnen: "Sandstein-Dorfbrunnen", schaukasten: "Schaukasten",
+    bahnsteigdach: "Bahnhof-Bahnsteigdach",
+    bahnhofsuhr: "Bahnhofsuhr-Portal",
+    fahrradboxen: "Fahrradboxen"}
+    [el.typ] || "Studio-v18-Ort";
+  return "<b>" + esc(el.name || el.id || artName) + "</b> · " + esc(artName)
+    + " (Studio v18)<br>"
+    + esc(el.beschreibung || "") + "<br>"
+    + "Box-Budget: " + zahl(el.boxen || 0) + " Boxen<br>"
+    + "X (" + zahl(Math.round((+el.x || 0) * 10) / 10) + " m, Y "
+    + zahl(Math.round((+el.y || 0) * 10) / 10) + " m)<br>"
+    + "Abstand vom LAB (0, 0): " + zahl(Math.round(hsPoiDist(el) * 10) / 10) + " m";
+}
 function hsSegmentZeichne(ctx, s, farbe, breite, strich) {
   ctx.strokeStyle = farbe; ctx.lineWidth = Math.max(1, breite || 1);
   ctx.lineCap = "round"; ctx.lineJoin = "round";
@@ -4360,6 +4771,8 @@ function hsTooltipVerstecke() {
   HS_S.hover14 = null;
   HS_S.hover15 = null;
   HS_S.hover16 = null;
+  HS_S.hover17 = null;
+  HS_S.hover18 = null;
 }
 function hsBytesText(bytes) {
   const b = +bytes;
@@ -4765,6 +5178,11 @@ function hsZeichne() {
   if (hsEbene("chkEbeneWahrzeichen")) hs15WahrzeichenZeichne(ctx, v.scale);
   // Studio v16 ueber der v15-Ebene: Maibaum, Trafoturm & Umland II.
   if (hsEbene("chkEbeneUmland2")) hs16Umland2Zeichne(ctx, v.scale);
+  // Studio v17 ueber der v16-Ebene: Meilenstein 50 (P49-P50).
+  if (hsEbene("chkEbeneMeilenstein")) hs17MeilensteinZeichne(ctx, v.scale);
+  // Studio v18 ueber der v17-Ebene: Kirchhof, Kanalblick,
+  // Wochenmarkt & Bahnhof-Bahnsteig (P51-P54).
+  if (hsEbene("chkEbeneParitaet54")) hs18ParitaetZeichne(ctx, v.scale);
   const camX = hsPx(HS_S.kamera.x), camY = hsPy(HS_S.kamera.y);
   const richtRad = regl.winkel * Math.PI / 180;
   ctx.strokeStyle = "#ffd76b"; ctx.lineWidth = 2;
@@ -4798,6 +5216,10 @@ function hsBudgetZeige() {
       ? HS15_WAHRZEICHEN_LISTE.reduce((s, e) => s + (+e.boxen || 0), 0) : 0;
   const v16Boxen = hsEbene("chkEbeneUmland2")
       ? HS16_UMLAND2_LISTE.reduce((s, e) => s + (+e.boxen || 0), 0) : 0;
+  const v17Boxen = hsEbene("chkEbeneMeilenstein")
+      ? HS17_MEILENSTEIN_LISTE.reduce((s, e) => s + (+e.boxen || 0), 0) : 0;
+  const v18Boxen = hsEbene("chkEbeneParitaet54")
+      ? HS18_PARITAET_LISTE.reduce((s, e) => s + (+e.boxen || 0), 0) : 0;
   const zeile = (klasse, label, farbe) =>
     '<div class="hesepe-budget-zeile"><span><span class="hs-punkt" style="background:'
     + farbe + '"></span>' + label + '</span><b>' + zahl(b[klasse].geb)
@@ -4822,6 +5244,10 @@ function hsBudgetZeige() {
     + zahl(v15Boxen) + " Boxen</b></div>"
     + '<div class="hesepe-budget-zeile"><span>Studio-v16-Layer Maibaum, Trafoturm &amp; Umland II (P43-P48) (Boxen aktiv)</span><b>'
     + zahl(v16Boxen) + " Boxen</b></div>"
+    + '<div class="hesepe-budget-zeile"><span>Studio-v17-Layer Meilenstein 50: Brunnenhaus, E-Ladepark &amp; Sportheim (P49-P50) (Boxen aktiv)</span><b>'
+    + zahl(v17Boxen) + " Boxen</b></div>"
+    + '<div class="hesepe-budget-zeile"><span>Studio-v18-Layer Kirchhof, Kanalblick, Wochenmarkt &amp; Bahnhof-Bahnsteig (P51-P54) (Boxen aktiv)</span><b>'
+    + zahl(v18Boxen) + " Boxen</b></div>"
     + '<p style="margin:8px 0 0"><span class="' + stufeKlasse + '">'
     + stufeText + "</span></p>";
 }
@@ -4855,7 +5281,9 @@ function hsInspektorFuellen() {
       + "Bolzplatz, Feuerwehr, Spielplatz, Pavillon, Litfaßsäule, "
       + "Windmühle, Sägewerk, Kleingarten, Obstwiese, Gewerbe-Hub, "
       + "Lärmschutzwand, Kapelle, Maibaum, Trafoturm, Funkturm, "
-      + "Bücherzelle, Dorfladen-Ausleger oder Spatial-Turbo in der Karte "
+      + "Bücherzelle, Dorfladen-Ausleger, Spatial-Turbo, Brunnenhaus, "
+      + "Mosterei, E-Bike-Ladestation, Rankpergole, Sportheim-Pergola, "
+      + "Schnellladesäule, Flurkreuz oder Digital-Busstele in der Karte "
       + "anklicken – Name, Zone, Koordinate, Größe, Fahrpreis oder "
       + "Routen-Details stehen dann hier.</p>";
     return;
@@ -5222,6 +5650,29 @@ function hsTrefferAn(w, bild) {
       }
     }
   }
+  // Studio v17: Meilenstein 50 (P49-P50).
+  if (bild && hsEbene("chkEbeneMeilenstein")) {
+    for (const el of HS17_MEILENSTEIN_LISTE) {
+      const r = el.typ === "brunnenhaus" || el.typ === "mosterei"
+        || el.typ === "sportheim" ? 20
+        : (el.typ === "busstele" ? 16 : 14);
+      if (Math.hypot(bild.x - hsPx(el.x), bild.y - hsPy(el.y)) <= r) {
+        return { art: el.typ, el: el };
+      }
+    }
+  }
+  // Studio v18: Kirchhof, Kanalblick, Wochenmarkt &
+  // Bahnhof-Bahnsteig (P51-P54).
+  if (bild && hsEbene("chkEbeneParitaet54")) {
+    for (const el of HS18_PARITAET_LISTE) {
+      const r = el.typ === "aussichtsturm" || el.typ === "wochenmarkt"
+        || el.typ === "bahnsteigdach" ? 20
+        : (el.typ === "bahnhofsuhr" ? 16 : 14);
+      if (Math.hypot(bild.x - hsPx(el.x), bild.y - hsPy(el.y)) <= r) {
+        return { art: el.typ, el: el };
+      }
+    }
+  }
   if (bild && Array.isArray(d.namedPois)) {
     for (const p of d.namedPois) {
       if (!hsPoiSichtbar(p)) continue;
@@ -5387,7 +5838,15 @@ if (hsCanvasEl) {
         if (!hs16Hover(t.el)) hsZeichne();
         hsTooltipInfo(p, hs16TooltipHtml(t.el), t.el);
         HS_S.hover16 = t.el;
-      } else if (HS_S.poiHover || HS_S.hover9 || HS_S.hover10 || HS_S.hover11 || HS_S.hover12 || HS_S.hover13 || HS_S.hover14 || HS_S.hover15 || HS_S.hover16) {
+      } else if (t && hs17ArtOk(t.art)) {
+        if (!hs17Hover(t.el)) hsZeichne();
+        hsTooltipInfo(p, hs17TooltipHtml(t.el), t.el);
+        HS_S.hover17 = t.el;
+      } else if (t && hs18ArtOk(t.art)) {
+        if (!hs18Hover(t.el)) hsZeichne();
+        hsTooltipInfo(p, hs18TooltipHtml(t.el), t.el);
+        HS_S.hover18 = t.el;
+      } else if (HS_S.poiHover || HS_S.hover9 || HS_S.hover10 || HS_S.hover11 || HS_S.hover12 || HS_S.hover13 || HS_S.hover14 || HS_S.hover15 || HS_S.hover16 || HS_S.hover17 || HS_S.hover18) {
         hsTooltipVerstecke(); hsZeichne();
       }
       return;
@@ -5416,7 +5875,7 @@ if (hsCanvasEl) {
   });
   hsCanvasEl.addEventListener("pointercancel", () => { HS_S.drag = null; });
   hsCanvasEl.addEventListener("pointerleave", () => {
-    if (HS_S.poiHover || HS_S.hover9 || HS_S.hover10 || HS_S.hover11 || HS_S.hover12 || HS_S.hover13 || HS_S.hover14 || HS_S.hover15 || HS_S.hover16) { hsTooltipVerstecke(); hsZeichne(); }
+    if (HS_S.poiHover || HS_S.hover9 || HS_S.hover10 || HS_S.hover11 || HS_S.hover12 || HS_S.hover13 || HS_S.hover14 || HS_S.hover15 || HS_S.hover16 || HS_S.hover17 || HS_S.hover18) { hsTooltipVerstecke(); hsZeichne(); }
   });
   hsCanvasEl.addEventListener("wheel", (ev) => {
     ev.preventDefault();
@@ -5447,7 +5906,8 @@ if (btnHzReload) btnHzReload.addEventListener("click", () => { stLadeHesepe(); }
   "chkEbeneBushaeuschen", "chkEbeneLeitplanken",
   "chkEbeneBahnuebergang", "chkEbeneDorfleben",
   "chkEbeneSportpark", "chkEbeneUmland", "chkEbeneSchleuse",
-  "chkEbeneWahrzeichen", "chkEbeneUmland2"].forEach((id) => {
+  "chkEbeneWahrzeichen", "chkEbeneUmland2",
+  "chkEbeneMeilenstein", "chkEbeneParitaet54"].forEach((id) => {
   const el = $(id); if (!el) return;
   el.addEventListener("change", () => { hsZeichne(); hsBudgetZeige(); });
 });

@@ -1177,9 +1177,102 @@ const HS16_UMLAND2 = [
 ];
 window.HS16_UMLAND2 = HS16_UMLAND2;
 
+// ---------------- Studio v17: Meilenstein 50 (P49-P50) ----------------
+// Kanonische Tabelle: Historisches 4,2-m-Brunnenhaus mit
+// Uhrtürmchen, 5,6-m-Mosterei-Scheune, 2 E-Bike-Ladestationen
+// und Rankpergolen (Pfeiler 49) sowie Meilenstein 50 mit
+// 3,5-m-Sportheim-Pergola und Pokalvitrine, 3,3-m-E-Auto-
+// Schnellladesäulen (HPC 150 kW), Sandstein-Flurkreuz und
+// 3x 3,1-m-Digital-Busstelen (Pfeiler 50). "boxen" =
+// statisches Box-Budget je Eintrag (Planungsbudget) für die
+// Budget-Zeile der Karte.
+const HS17_MEILENSTEIN = [
+  {id: "brunnenhaus", name: "Brunnenhaus (4,2 m) & Uhrtürmchen", typ: "brunnenhaus",
+   x: 845, y: -225, boxen: 24,
+   beschreibung: "Historisches 4,2-m-Brunnenhaus mit Uhrtürmchen am Kirchplatz (Pfeiler 49)"},
+  {id: "mosterei", name: "Mosterei-Scheune (5,6 m)", typ: "mosterei",
+   x: 320, y: 360, boxen: 18,
+   beschreibung: "5,6-m-Mosterei-Scheune auf den Höfen mit Mosterei-Hof (Pfeiler 49)"},
+  {id: "ebike", name: "2 E-Bike-Ladestationen", typ: "ebike",
+   x: 760, y: -200, boxen: 8,
+   beschreibung: "2 E-Bike-Ladestationen am Ortskern mit Ladepunkten und Rankpergolen-Zugang (Pfeiler 49)"},
+  {id: "rankpergola", name: "Rankpergolen", typ: "pergola",
+   x: 855, y: -190, boxen: 10,
+   beschreibung: "Rankpergolen am Kirchplatz beim Brunnenhaus (Pfeiler 49)"},
+  {id: "sportheim", name: "Sportheim-Pergola (3,5 m)", typ: "sportheim",
+   x: 700, y: -80, boxen: 20,
+   beschreibung: "3,5-m-Sportheim-Pergola mit Pokalvitrine am Sportplatz (Pfeiler 50, Meilenstein 50)"},
+  {id: "schnellladesaeulen", name: "E-Auto-Schnellladesäulen (HPC 150 kW)", typ: "ladesaeulen",
+   x: -280, y: 480, boxen: 16,
+   beschreibung: "3,3-m-E-Auto-Schnellladesäulen (HPC 150 kW) am Busdepot (Pfeiler 50, Meilenstein 50)"},
+  {id: "flurkreuz", name: "Sandstein-Flurkreuz", typ: "flurkreuz",
+   x: 640, y: -460, boxen: 6,
+   beschreibung: "Sandstein-Flurkreuz an der B218 (Pfeiler 50, Meilenstein 50)"},
+  {id: "busstele-1", name: "Digital-Busstele (3,1 m) Nord", typ: "busstele",
+   x: 600, y: -420, boxen: 4,
+   beschreibung: "3,1-m-Digital-Busstele an der B218 (Pfeiler 50, Meilenstein 50)"},
+  {id: "busstele-2", name: "Digital-Busstele (3,1 m) Süd", typ: "busstele",
+   x: -240, y: 520, boxen: 4,
+   beschreibung: "3,1-m-Digital-Busstele am Busdepot (Pfeiler 50, Meilenstein 50)"},
+  {id: "busstele-3", name: "Digital-Busstele (3,1 m) Ost", typ: "busstele",
+   x: 900, y: 280, boxen: 4,
+   beschreibung: "3,1-m-Digital-Busstele an der B68 (Pfeiler 50, Meilenstein 50)"}
+];
+window.HS17_MEILENSTEIN = HS17_MEILENSTEIN;
 
-// ---------------- Studio v16: PS2-Engine-Module & Grafik-Stand (48 Pfeiler, PS2 + Web 3D) ----------------
-let ps2PfeilerFilter = "alle"; // Studio v16: alle | live | geplant
+// ---------------- Studio v18: Paritaet 54 (P51-P54) ----------------
+// Kanonische Tabelle: St.-Martin-Steinbogen mit Laternenbogen,
+// Heuwagen und P-Schildern (Pfeiler 51), 9,6-m-Aussichtsturm
+// KANALBLICK mit Vogelhuetten, Bluehwiesen-Pavillon und
+// Solar-Pollern (Pfeiler 52), Heseper Wochenmarkt-Staende mit
+// Sandstein-Dorfbrunnen, Schaukasten und Granit-Pollern
+// (Pfeiler 53) sowie Bahnhof-Hesepe-Bahnsteigdach mit
+// Bahnhofsuhr-Portal, Fahrkartenautomat und Fahrradboxen
+// (Pfeiler 54). "boxen" = statisches Box-Budget je Eintrag
+// (Planungsbudget) fuer die Budget-Zeile der Karte.
+const HS18_PARITAET = [
+  {id: "steinbogen", name: "St.-Martin-Steinbogen", typ: "steinbogen",
+   x: 820, y: -252, boxen: 14,
+   beschreibung: "St.-Martin-Steinbogen am Kirchhof-Eingang mit P-Schildern beim Kirchplatz (Pfeiler 51)"},
+  {id: "laternenbogen", name: "Laternenbogen", typ: "laternenbogen",
+   x: 858, y: -252, boxen: 10,
+   beschreibung: "Laternenbogen am Kirchhof-Weg (Pfeiler 51)"},
+  {id: "heuwagen", name: "Heuwagen", typ: "heuwagen",
+   x: 798, y: -268, boxen: 8,
+   beschreibung: "Heuwagen auf dem Kirchhof-Vorplatz (Pfeiler 51)"},
+  {id: "aussichtsturm", name: "Aussichtsturm KANALBLICK (9,6 m)", typ: "aussichtsturm",
+   x: 1260, y: -910, boxen: 22,
+   beschreibung: "9,6-m-Aussichtsturm KANALBLICK am Stichkanal mit Solar-Pollern am Aufgang (Pfeiler 52)"},
+  {id: "vogelhuette", name: "Vogelhütten", typ: "vogelhuette",
+   x: 1305, y: -860, boxen: 8,
+   beschreibung: "Vogelhütten am Kanalufer beim KANALBLICK (Pfeiler 52)"},
+  {id: "bluehwiesen-pavillon", name: "Blühwiesen-Pavillon", typ: "bluetepavillon",
+   x: 1240, y: -855, boxen: 12,
+   beschreibung: "Blühwiesen-Pavillon am Stichkanal (Pfeiler 52)"},
+  {id: "wochenmarkt", name: "Heseper Wochenmarkt-Stände", typ: "wochenmarkt",
+   x: 755, y: -195, boxen: 18,
+   beschreibung: "Heseper Wochenmarkt-Stände am Dorfkern mit Schaukasten (Pfeiler 53)"},
+  {id: "dorfbrunnen", name: "Sandstein-Dorfbrunnen", typ: "dorfbrunnen",
+   x: 778, y: -205, boxen: 12,
+   beschreibung: "Sandstein-Dorfbrunnen mit Granit-Pollern am Dorfkern (Pfeiler 53)"},
+  {id: "schaukasten", name: "Schaukasten", typ: "schaukasten",
+   x: 742, y: -215, boxen: 6,
+   beschreibung: "Schaukasten am Marktplatz (Pfeiler 53)"},
+  {id: "bahnsteigdach", name: "Bahnhof-Bahnsteigdach", typ: "bahnsteigdach",
+   x: 1148, y: -462, boxen: 20,
+   beschreibung: "Bahnhof Hesepe Bahnsteigdach am Bahnsteig (Pfeiler 54)"},
+  {id: "bahnhofsuhr", name: "Bahnhofsuhr-Portal", typ: "bahnhofsuhr",
+   x: 1130, y: -425, boxen: 10,
+   beschreibung: "Bahnhofsuhr-Portal mit Fahrkartenautomat am Bahnhof Hesepe (Pfeiler 54)"},
+  {id: "fahrradboxen", name: "Fahrradboxen", typ: "fahrradboxen",
+   x: 1166, y: -470, boxen: 12,
+   beschreibung: "Fahrradboxen am Bahnhof Hesepe (Pfeiler 54)"}
+];
+window.HS18_PARITAET = HS18_PARITAET;
+
+
+// ---------------- Studio v18: PS2-Engine-Module & Grafik-Stand (54 Pfeiler, PS2 + Web 3D) ----------------
+let ps2PfeilerFilter = "alle"; // Studio v18: alle | live | geplant
 let ps2Cache = [];
 let ps2Daten = null;
 let ps2Versucht = false;
@@ -1231,6 +1324,26 @@ function ps2Rendern() {
             bytesFmt(tex.bytes) + ", " + zahl(tex.zeilen) + " Zeilen"
           : "fehlt"}` + pfeilerText +
         (ps2Daten.zeit_utc ? ` · Stand ${standFmt(ps2Daten.zeit_utc)}` : "");
+    }
+  }
+  // Studio v18: 54-Pfeiler-Paritaets-Badge (Live-Zahlen aus
+  // der Matrix, Fallback ehrlich ohne Daten).
+  const meilenBadge = $("pfeilerMeilensteinBadge");
+  if (meilenBadge) {
+    if (ps2Daten) {
+      const liveZahl = ps2Daten.pfeiler_live_anzahl || 0;
+      const gesamtZahl = ps2Daten.pfeiler_anzahl || 54;
+      const prozent = gesamtZahl
+        ? Math.round(liveZahl * 1000 / gesamtZahl) / 10 : 0;
+      meilenBadge.className = "badge live meilenstein-badge";
+      meilenBadge.textContent = "54-Pfeiler-Parität (P1-P54): " +
+        zahl(liveZahl) + " von " + zahl(gesamtZahl) + " Pfeilern live (" +
+        zahl(prozent) + " %)";
+    } else {
+      meilenBadge.className = "badge still meilenstein-badge";
+      meilenBadge.textContent = ps2Versucht
+        ? "54-Pfeiler-Parität (P1-P54): nicht ladbar"
+        : "54-Pfeiler-Parität (P1-P54): wird geladen …";
     }
   }
   if (!ps2Cache.length && !ps2Daten) {
@@ -1312,18 +1425,23 @@ document.querySelectorAll("[data-pfeiler-filter]").forEach((knopf) => {
   });
 });
 
-// ---------------- Studio v16: PS2 50-FPS- & Box-Budget-Panel ----------------
+// ---------------- Studio v18: PS2 50-FPS- & Box-Budget-Panel ----------------
 // Live-Daten aus GET /api/perf-budget (nur lesend): echtes
 // MAX_CPU_BOXES-Limit aus main_ps2.cpp gegen die statischen
 // addBox-Aufrufe (Reserve in Prozent als Balken), Spatial-
-// Turbo-Badge (Pfeiler 48), Zähler der aktiven Grafik-Header
-// (gta_ps2_gfx_*.h) und die PAL-50-FPS-Zielgrenze (20,0 ms).
+// Turbo-Badge mit Version spatial_turbo_version und Label
+// spatial_turbo_label (INAKTIV / TURBO v1 AKTIV / TURBO v2
+// FRUSTUM, Pfeiler 48), Paritaets-Fortschritt als
+// milestone_progress_pct (aktive Pfeiler von 54), Zähler der
+// aktiven Grafik-Header (gta_ps2_gfx_*.h) und die
+// PAL-50-FPS-Zielgrenze (20,0 ms).
 let perfDaten = null;
 let perfVersucht = false;
 function perfRendern() {
   const panel = $("perfBudgetPanel");
   const stand = $("perfStand");
   const badge = $("perfTurboBadge");
+  const meilenBadge = $("perfMeilensteinBadge");
   if (!panel) return;
   if (!perfDaten) {
     panel.innerHTML = `<p class="qa-leer">` +
@@ -1339,6 +1457,10 @@ function perfRendern() {
       badge.className = "badge still";
       badge.textContent = "Spatial-Turbo: unbekannt";
     }
+    if (meilenBadge) {
+      meilenBadge.className = "badge still meilenstein-badge";
+      meilenBadge.textContent = "54-Pfeiler-Parität: unbekannt";
+    }
     return;
   }
   const d = perfDaten;
@@ -1351,11 +1473,25 @@ function perfRendern() {
     ? d.box_reserve_prozent : 100;
   const anteilBreite = Math.min(100, Math.max(1.5, anteil));
   const turboAktiv = d.spatial_turbo_active === true;
+  const turboVersion = d.spatial_turbo_version != null
+    ? d.spatial_turbo_version : (turboAktiv ? 1 : 0);
+  const turboLabel = d.spatial_turbo_label ||
+    (turboVersion === 2 ? "TURBO v2 FRUSTUM"
+      : turboVersion === 1 ? "TURBO v1 AKTIV" : "INAKTIV");
+  const turboDetail = d.spatial_turbo_detail || "";
+  const meilenProzent = d.milestone_progress_pct != null
+    ? d.milestone_progress_pct : null;
   if (badge) {
-    badge.className = "badge " + (turboAktiv ? "live" : "still");
-    badge.textContent = turboAktiv
-      ? "Spatial-Turbo: aktiv (P48)"
-      : "Spatial-Turbo: nicht eingebunden (P48 bereit)";
+    badge.className = "badge " + (turboAktiv ? "live" : "still")
+      + (turboVersion === 2 ? " turbo-v2" : "");
+    badge.textContent = "Spatial-Turbo: " + turboLabel + " (P48)";
+  }
+  if (meilenBadge) {
+    meilenBadge.className = "badge live meilenstein-badge";
+    meilenBadge.textContent = "54-Pfeiler-Parität: " +
+      zahl(d.pfeiler_live_anzahl || 0) + " von " +
+      zahl(d.pfeiler_gesamt || 54) + " Pfeilern live" +
+      (meilenProzent != null ? " (" + zahl(meilenProzent) + " %)" : "");
   }
   if (stand) {
     stand.textContent =
@@ -1364,6 +1500,8 @@ function perfRendern() {
       `Boxen · ${zahl(d.gfx_header_anzahl || 0)} Grafik-Header · ` +
       `PAL-Ziel ${zahl(d.pal_fps_ziel || 50)} FPS = ` +
       `${zahl(d.pal_frame_budget_ms || 20)} ms` +
+      ` · Parität ${zahl(meilenProzent || 0)} % ` +
+      `(${turboLabel})` +
       (d.zeit_utc ? ` · Stand ${standFmt(d.zeit_utc)}` : "");
   }
   panel.innerHTML =
@@ -1381,7 +1519,13 @@ function perfRendern() {
     `</div>` +
     `<div class="perf-box"><h4>Spatial-Turbo &amp; Grafik-Header</h4>` +
     `<div class="perf-zeile"><span>Turbo (Pfeiler 48)</span>` +
-    `<b>${turboAktiv ? "aktiv eingebunden" : "bereit, nicht eingebunden"}</b></div>` +
+    `<b>${esc(turboDetail || (turboAktiv ? "aktiv eingebunden" : "bereit, nicht eingebunden"))}</b></div>` +
+    `<div class="perf-zeile perf-turbo-label${turboVersion === 2 ? " perf-turbo-v2" : ""}"><span>Turbo-Version &amp; Status</span>` +
+    `<b>v${esc(zahl(turboVersion))} · ${esc(turboLabel)}</b></div>` +
+    (d.spatial_turbo_v2_marker_vorhanden
+      ? `<div class="perf-zeile"><span>Turbo-v2-Marker</span>` +
+        `<b>${esc(d.spatial_turbo_v2_marker || "")}${d.spatial_turbo_v2_fundstelle ? " · " + esc(d.spatial_turbo_v2_fundstelle) : ""}</b></div>`
+      : "") +
     `<div class="perf-zeile"><span>Turbo-Datei</span>` +
     `<b>${esc(d.spatial_turbo_datei || "gta_ps2_box_spatial_turbo.h")} ` +
     `(${d.spatial_turbo_datei_vorhanden ? "vorhanden" : "fehlt noch"})</b></div>` +
@@ -1390,7 +1534,7 @@ function perfRendern() {
     `<div class="perf-zeile"><span>Module gesamt / davon aktiv</span>` +
     `<b>${zahl(d.header_anzahl || 0)} / ${zahl(d.aktiv_anzahl || 0)}</b></div>` +
     `</div>` +
-    `<div class="perf-box"><h4>PAL-Ziel: 50 FPS = 20,0 ms</h4>` +
+    `<div class="perf-box perf-box-meilenstein"><h4>PAL-Ziel: 50 FPS = 20,0 ms &amp; Meilenstein</h4>` +
     `<div class="perf-zeile"><span>Frame-Budget (PAL)</span>` +
     `<b>${zahl(d.pal_frame_budget_ms || 20)} ms bei ` +
     `${zahl(d.pal_fps_ziel || 50)} FPS</b></div>` +
@@ -1399,7 +1543,9 @@ function perfRendern() {
     `<span class="perf-balken-fuell" style="width:100%"></span></div>` +
     `<div class="perf-zeile"><span>Pfeiler mit PS2-Header (live)</span>` +
     `<b>${zahl(d.pfeiler_live_anzahl || 0)} von ` +
-    `${zahl(d.pfeiler_gesamt || 48)}</b></div>` +
+    `${zahl(d.pfeiler_gesamt || 54)}</b></div>` +
+    `<div class="perf-zeile perf-meilenstein"><span>Paritäts-Fortschritt (54 Pfeiler)</span>` +
+    `<b>${meilenProzent != null ? zahl(meilenProzent) + " %" : "unbekannt"}</b></div>` +
     `<p class="klein">${esc(d.hinweis || "")}</p>` +
     `</div>`;
 }

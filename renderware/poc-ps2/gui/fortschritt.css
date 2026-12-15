@@ -92,6 +92,13 @@ figure.hauptbild:fullscreen #emu, figure.hauptbild:fullscreen #liveVideo { max-h
 .perf-balken-fuell { display: block; height: 100%; background: #4da3ff; }
 .perf-balken-pal .perf-balken-fuell { background: #7fae5a; }
 @media (max-width: 900px) { .perf-panel { grid-template-columns: 1fr; } }
+/* Studio v17: 50-Pfeiler-Meilenstein-Badge & Fortschritt */
+.meilenstein-badge { border: 1px solid #d9a441; color: #ffd76b; }
+.perf-turbo-label b { color: #7dd8ff; }
+.perf-turbo-v2 b { color: #4da3ff; }
+.badge.turbo-v2 { background: #145374; color: #c9efff; border: 1px solid #4da3ff; }
+.perf-meilenstein b { color: #ffd76b; }
+.perf-box-meilenstein { border-color: #8a6a1f; }
 /* Live-Alter-Pill sitzt auf dem Bild und sagt ehrlich, wie alt es ist. */
 .pill { position: absolute; left: 12px; top: 12px; font-size: 13px; font-weight: 600;
   padding: 5px 12px; border-radius: 999px; background: rgba(16,19,17,.86); color: #cfd8c2;

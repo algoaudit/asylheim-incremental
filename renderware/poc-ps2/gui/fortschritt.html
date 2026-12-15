@@ -482,6 +482,8 @@
       <label><input id="chkEbeneSchleuse" type="checkbox" checked> Schleuse, Torhaus &amp; Dorfhandwerk (P29-P33)</label>
       <label><input id="chkEbeneWahrzeichen" type="checkbox" checked> Bahnhof, Dorfkern &amp; Wahrzeichen (P34–P42)</label>
       <label><input id="chkEbeneUmland2" type="checkbox" checked> Maibaum, Trafoturm &amp; Umland II (P43–P48)</label>
+      <label><input id="chkEbeneMeilenstein" type="checkbox" checked> Meilenstein 50: Brunnenhaus, E-Ladepark &amp; Sportheim (P49–P50)</label>
+      <label><input id="chkEbeneParitaet54" type="checkbox" checked> Kirchhof, Kanalblick, Wochenmarkt &amp; Bahnhof-Bahnsteig (P51–P54)</label>
     </div>
     <div id="poiChips" class="poi-chips" aria-label="Pass-3-Orte ein- und ausblenden">
       <span class="klein">Pass-3-Orte werden mit der Karte geladen …</span>
@@ -665,14 +667,24 @@
       Prozent), den <strong>Spatial-Turbo-Status</strong> als Badge
       (aktiv nur, wenn <code>gta_ps2_box_spatial_turbo.h</code> in
       <code>main_ps2.cpp</code> eingebunden ist – Pfeiler 48, der
-      Engine-Beschleuniger für über 10.000 Boxen), die Zahl der
+      Engine-Beschleuniger für über 10.000 Boxen; Version als
+      <code>spatial_turbo_version</code>: 0 aus, 1 = 16x16-Raumgitter
+      v1, 2 = Frustum-Cell-Culling &amp; Large-Precheck v2, sobald
+      Frustum-Marker/Funktionen im Header oder in
+      <code>main_ps2.cpp</code> stehen; Anzeige als
+      <code>spatial_turbo_label</code>: <strong>INAKTIV</strong>,
+      <strong>TURBO v1 AKTIV</strong> (16x16 Raumgitter) oder
+      <strong>TURBO v2 FRUSTUM</strong>), den Meilenstein-Fortschritt
+      (<code>milestone_progress_pct</code>: Anteil der aktiven
+      Pfeiler von 54 in Prozent), die Zahl der
       aktiven PS2-Grafik-Header (<code>gta_ps2_gfx_*.h</code>) und
       die PAL-Zielgrenze als Balken gegen
       <strong>20,0 ms</strong> je Bild (1000 ms ÷ 50 FPS). Dazu die
-      Live-Zählung der 48-Pfeiler-Matrix darunter.</p>
+      Live-Zählung der 54-Pfeiler-Matrix darunter.</p>
     <div class="livesteuerung">
       <button type="button" id="btnPerfReload">Budget neu laden</button>
       <span id="perfTurboBadge" class="badge still">Spatial-Turbo: wird geladen …</span>
+      <span id="perfMeilensteinBadge" class="badge still meilenstein-badge">54-Pfeiler-Parität: wird geladen …</span>
       <span id="perfStand" class="klein" aria-live="polite">50-FPS- &amp; Box-Budget wird geladen …</span>
     </div>
     <div id="perfBudgetPanel" class="perf-panel" aria-live="polite">
@@ -686,19 +698,20 @@
       <code>GET /api/ps2-modules</code> – nur lesend, sicherer glob über
       <code>gta_*.h</code> und <code>hesepe_*.h</code> direkt im
       Spielordner, keine Unterverzeichnisse und keine Geheimnisse.
-      Studio v12 gruppiert die Module zusätzlich in die 48
+      Studio v12 gruppiert die Module zusätzlich in die 54
       Grafik-Pfeiler (Beleuchtung/Schatten bis Bahnübergang &amp;
-      Kirchturm-Uhr, Studio-v12-Pfeiler 17–24 von Niedersachsen-Dorfcharme bis Spielplatz, Pavillon &amp; Litfaßsäulen, Studio-v13-Pfeiler 25–28: historische Windmühle &amp; Sägewerk, Kleingärten &amp; Obstwiese, Gewerbe-Hub und B68-Lärmschutzwände/Brücken/Kapelle, Studio-v14-Pfeiler 29–33: LAB-Torhaus &amp; Eingangs-Pylon, Stichkanal-Schleuse &amp; Wertstoffhof, 1:1-Obergeschoss-Fassaden &amp; Oberlichter, 6,2-m-LAB-Hallenarchitektur &amp; Empore, Dorf-Bäckerei, Holzbrücke, Hofladen &amp; Kirchenvorplatz, Studio-v15-Pfeiler 34–42: Bahnhof Hesepe RB18, B68/B218-Schilderbrücken &amp; Ententeich, Dorfkern Apotheke/Café/Kiosk &amp; Schilder, 17,8-m-Mühle/7,5-m-Preismast/9,2-m-Feuerwehr, Schulhof/Sportplatztribüne/Altglas, 6,8-m-Scheunen/8,6-m-Silos/Strohballen, Kanalanleger/Biergarten/Park/Litfaßsäulen, Kleingärten/3,8-m-Lärmschutzwand/Wegkapelle, GTA-PS2 PostFX Lens-Flare/Vignette/Regentropfen, Studio-v16-Pfeiler 43–48: Dorf-Maibaum (7,8 m) mit Dorffest-Pavillon, sechs roten Hydranten und Wanderkarte, Klinker-Trafoturm (7,2 m) mit Busdepot-Carport, Regiomaten und Zebrastreifen-Warnmasten, Funkturm (14,5 m) mit Flugwarnlicht, Willkommensportal (4,6 m), B218-Wartehäuschen und Kanalsteinen, Bücherzellen (2,35 m) mit Traktor-Unterstand (4,6 m), Bachdurchlass und Fahrplan-Stelen, Dorfladen-Ausleger mit Schwengelpumpe, Streugut-Depot und Campus-Wegweiser sowie der PS2 50-FPS Spatial Box-Bucket Turbo als Engine-Beschleuniger für über 10.000 Boxen) mit Live-Status aktiv, vorhanden oder bereit
+      Kirchturm-Uhr, Studio-v12-Pfeiler 17–24 von Niedersachsen-Dorfcharme bis Spielplatz, Pavillon &amp; Litfaßsäulen, Studio-v13-Pfeiler 25–28: historische Windmühle &amp; Sägewerk, Kleingärten &amp; Obstwiese, Gewerbe-Hub und B68-Lärmschutzwände/Brücken/Kapelle, Studio-v14-Pfeiler 29–33: LAB-Torhaus &amp; Eingangs-Pylon, Stichkanal-Schleuse &amp; Wertstoffhof, 1:1-Obergeschoss-Fassaden &amp; Oberlichter, 6,2-m-LAB-Hallenarchitektur &amp; Empore, Dorf-Bäckerei, Holzbrücke, Hofladen &amp; Kirchenvorplatz, Studio-v15-Pfeiler 34–42: Bahnhof Hesepe RB18, B68/B218-Schilderbrücken &amp; Ententeich, Dorfkern Apotheke/Café/Kiosk &amp; Schilder, 17,8-m-Mühle/7,5-m-Preismast/9,2-m-Feuerwehr, Schulhof/Sportplatztribüne/Altglas, 6,8-m-Scheunen/8,6-m-Silos/Strohballen, Kanalanleger/Biergarten/Park/Litfaßsäulen, Kleingärten/3,8-m-Lärmschutzwand/Wegkapelle, GTA-PS2 PostFX Lens-Flare/Vignette/Regentropfen, Studio-v16-Pfeiler 43–48: Dorf-Maibaum (7,8 m) mit Dorffest-Pavillon, sechs roten Hydranten und Wanderkarte, Klinker-Trafoturm (7,2 m) mit Busdepot-Carport, Regiomaten und Zebrastreifen-Warnmasten, Funkturm (14,5 m) mit Flugwarnlicht, Willkommensportal (4,6 m), B218-Wartehäuschen und Kanalsteinen, Bücherzellen (2,35 m) mit Traktor-Unterstand (4,6 m), Bachdurchlass und Fahrplan-Stelen, Dorfladen-Ausleger mit Schwengelpumpe, Streugut-Depot und Campus-Wegweiser sowie der PS2 50-FPS Spatial Box-Bucket Turbo als Engine-Beschleuniger für über 10.000 Boxen, Studio-v17-Pfeiler 49–50: Historisches 4,2-m-Brunnenhaus mit Uhrtürmchen, 5,6-m-Mosterei-Scheune, 2 E-Bike-Ladestationen und Rankpergolen (P49) sowie Meilenstein 50 mit 3,5-m-Sportheim-Pergola und Pokalvitrine, 3,3-m-E-Auto-Schnellladesäulen (HPC 150 kW), Sandstein-Flurkreuz und 3× 3,1-m-Digital-Busstelen (P50), Studio-v18-Pfeiler 51–54: St.-Martin-Steinbogen mit Laternenbogen, Heuwagen und P-Schildern (P51), 9,6-m-Aussichtsturm KANALBLICK mit Vogelhütten, Blühwiesen-Pavillon und Solar-Pollern (P52), Heseper Wochenmarkt-Stände mit Sandstein-Dorfbrunnen, Schaukasten und Granit-Pollern (P53), Bahnhof Hesepe Bahnsteigdach mit Bahnhofsuhr-Portal, Fahrkartenautomat und Fahrradboxen (P54)) mit Live-Status aktiv, vorhanden oder bereit
       je Pfeiler plus Web-3D-Status vorhanden oder geplant je Pfeiler für die Paritäts-Spalten PS2 und Web 3D. Die Box-Aufrufe (addBox) je Modul und Pfeiler werden live mitgezählt (Box-Budget-Telemetrie).</p>
     <div class="livesteuerung">
       <label for="ps2ModulSuche">Module filtern
         <input id="ps2ModulSuche" type="search" placeholder="z. B. radar oder gfx">
       </label>
       <span class="pfeiler-filter" role="group" aria-label="Pfeiler-Status filtern">
-        <button type="button" class="pfeiler-knopf an" data-pfeiler-filter="alle">Alle (48)</button>
+        <button type="button" class="pfeiler-knopf an" data-pfeiler-filter="alle">Alle (54)</button>
         <button type="button" class="pfeiler-knopf" data-pfeiler-filter="live">Live</button>
         <button type="button" class="pfeiler-knopf" data-pfeiler-filter="geplant">Geplant</button>
       </span>
+      <span id="pfeilerMeilensteinBadge" class="badge still meilenstein-badge">54-Pfeiler-Parität (P1–P54): wird geladen …</span>
       <button type="button" id="btnPs2Reload">Module neu laden</button>
       <span id="ps2ModulStand" class="klein" aria-live="polite">PS2-Modul-Matrix wird geladen …</span>
     </div>

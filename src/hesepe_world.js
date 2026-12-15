@@ -17252,6 +17252,4401 @@ export function updateTradeTotemsP47(p47, hour) {
   };
 }
 
+/* ---- Grafik-Detail Pfeiler 49 (Web): historisches 4,20-m-Dorf-
+   Brunnenhaus mit Uhrtuermchen, 5,60-m-Obst-Mosterei-Scheune,
+   2 beleuchtete 2,35-m-E-Bike-Ladestationen und 4 bepflanzte
+   2,70-m-Holz-Rankpergolen als EINE Gruppe
+   `hesepe-wellhouse-p49` (userData.isDynamicEffect = true,
+   0 neue PointLights, statisches Welt-Budget unveraendert
+   353/27/3985). Alle Teile stehen exakt auf heightAt (Standard:
+   groundHeightAt). Brunnenhaus (-52, 84) auf der Festwiese
+   westlich des Maibaums (6, 86; Pfeiler 43): Fahrbahnkante der
+   Hauptstrasse (z = 32) >= 45 m, Haeuser >= 55 m, Baeume >= 95 m,
+   Alt-Pfeiler-Anker >= 20 m abseits. Mosterei-Scheune (320, -160)
+   im Nordfeld oestlich der B68 (x = 180): Fahrbahnkante >= 120 m,
+   Haeuser >= 165 m abseits (Vorgabe >= 10 m), 2 Apfel-Fass-
+   Bloecke vor dem grossen Tor (Suedseite, dz = 5,6). E-Bike-
+   Ladestationen graugruen mit Dach (Oberkante 2,35 m) und
+   gruen-weissem Lade-Display (1,05..1,75 m): Hauptstrasse-West
+   (-120, 41; Mitte z = 32, Abstand 9 m) und Bahnhofstrasse-Sued
+   (215, 17; Mitte z = 32, Abstand 15 m) - beide >= 4,5 m von der
+   Fahrbahnmitte. Rankpergolen in einer Reihe im Suedfeld bei
+   z = 180 (x = -90, -60, -30, 0): Mitte der B218 (z = 140) je
+   40 m abseits (Vorgabe >= 5,0 m), Kopffreiheit unter dem
+   Rankbalken 2,70 m, je 2 Holzpfosten, Laub-Bewuchs, Blueten
+   und Blumenkasten. Uhrzifferblatt, Hofleuchte und Lade-
+   Displays folgen in updateWellhouseP49 der Stunde (ueber
+   reines emissive). ---- */
+export const WELLHOUSE_P49_CFG = {
+  reference: { playerH: 1.75 },
+  wellhouse: {
+    totalH: 4.2,
+    apronW: 5.2, apronH: 0.08,
+    basinW: 3.4, basinWallH: 0.85, basinWallThick: 0.35, basinTopY: 0.85,
+    rimH: 0.09, rimThick: 0.45, rimTopY: 0.94,
+    waterTopY: 0.62, waterW: 2.7,
+    postSize: 0.18, postBottomY: 0.08, postTopY: 2.65, postInset: 1.55,
+    postCount: 4,
+    roofEaveY: 2.65, roofRidgeY: 3.55, roofRise: 0.9, roofRun: 2.4,
+    roofW: 4.6, roofThick: 0.1, gableRise: 0.83, gableHalfSpan: 1.75,
+    turretBaseY0: 3.55, turretBaseY1: 3.63, turretBaseW: 1.25,
+    turretBottomY: 3.63, turretTopY: 4.06, turretW: 0.95,
+    clockY0: 3.65, clockY1: 4.03, clockW: 0.66, clockPlateD: 0.05,
+    coneBottomY: 4.06, coneTopY: 4.2, coneBaseR: 0.78,
+    clockColor: 0xffe9b8, clockDayIntensity: 0.35, clockNightIntensity: 2.4,
+    stoneColor: 0x8f897b, stoneDarkColor: 0x7d786a, woodColor: 0x8a6a3d,
+    woodDarkColor: 0x6b4f2a, roofColor: 0xa83c2a, waterColor: 0x2e6b8a,
+    basinFloorColor: 0x4a4238
+  },
+  mosterei: {
+    ridgeY: 5.6, eaveY: 3.6, wallTopY: 3.6, plinthH: 0.6,
+    buildingW: 9.6, buildingD: 7.0,
+    roofW: 10.4, roofThick: 0.12, roofRun: 4.0, roofRise: 2.0,
+    gableRise: 1.9, gableHalfSpan: 3.5,
+    gateW: 3.1, gateH: 3.1, gateBottomY: 0.08, gateTopY: 3.18,
+    yardLightY: 3.3, yardLightDayIntensity: 0.15, yardLightNightIntensity: 2.6,
+    yardLightColor: 0xffc98a,
+    padW: 12, padD: 10.6, padH: 0.08, padCenterZ: 0.9,
+    barrelR: 0.42, barrelH: 1.05, barrelCount: 2,
+    brickColor: 0xa85a44, plasterColor: 0xe8dcc0, timberColor: 0x6b4f2a,
+    woodDarkColor: 0x5f4630, roofColor: 0x9a3b2a, gravelColor: 0x8f897b,
+    ironColor: 0x2e3236, glassColor: 0x33414a, appleRedColor: 0xc23b2a,
+    appleGreenColor: 0x7da05c, minRoadClearM: 10, minHouseClearM: 10
+  }
+,
+  ebike: {
+    totalH: 2.35, canopyBottomY: 2.23, canopyTopY: 2.35, canopyThick: 0.12,
+    canopyW: 2.6, canopyD: 1.9,
+    columnW: 0.42, columnD: 0.3, columnX: -0.85, columnZ: -0.55,
+    plinthW: 2.6, plinthD: 1.9, plinthH: 0.1,
+    displayY0: 1.05, displayY1: 1.75, displayW: 0.34, displayCenterX: -0.85,
+    displayColor: 0xeafff2, displayEmissiveColor: 0x63e6a8,
+    displayDayIntensity: 0.6, displayNightIntensity: 2.8,
+    hoopCount: 2, hoopH: 0.85, hoopHalfSpan: 0.325, hoopCentersX: [0.05, 0.95], hoopZ: 0.45,
+    bodyColor: 0x4a5d57, canopyColor: 0x3d4a45, accentColor: 0x2e7d5b,
+    darkColor: 0x2e3236, minCentreClearM: 4.5
+  },
+  pergola: {
+    count: 4, headroomY: 2.7, beamBottomY: 2.7, beamH: 0.16, beamTopY: 2.86,
+    beamLen: 3.6, beamD: 0.18, beamZ: -0.55,
+    postSize: 0.16, postX: 1.5, postZ: -0.55, postBottomY: 0.06, postTopY: 2.7,
+    postCount: 2,
+    slatTopY: 2.94, slatH: 0.08, slatD: 1.5, slatXs: [-1.2, 0, 1.2],
+    padW: 3.8, padD: 2.3, padH: 0.06,
+    planterW: 3.2, planterH: 0.42, planterD: 0.35, planterZ: 0.72,
+    planterBottomY: 0.06, planterTopY: 0.48,
+    leafBallsOnBeam: 5, flowerCount: 6, planterFlowerCount: 6,
+    woodColor: 0x8a6a3d, woodDarkColor: 0x6b4f2a,
+    leafColor: 0x4d7a3a, leafDarkColor: 0x3d6330, gravelColor: 0x8f897b,
+    soilColor: 0x4a4238,
+    flowerColors: [0xc23b5e, 0xe86a1e, 0xf2c117, 0xe8e2cc],
+    minCentreClearM: 5.0
+  }
+};
+export const WELLHOUSE_P49_LAYOUT = {
+  wellhouse: {
+    id: 'dorf-brunnenhaus', label: 'Historisches Dorf-Brunnenhaus mit Uhrtuermchen',
+    x: -52, z: 84, ry: 0, obstacleR: 2.9,
+    footprint: { hw: 2.7, hd: 2.7 }
+  },
+  mosterei: {
+    id: 'obst-mosterei', label: 'Niedersaechsische Obst-Mosterei-Scheune',
+    x: 320, z: -160, ry: 0,
+    footprint: { hw: 6.0, hd: 6.3 },
+    barrels: [
+      {
+        id: 'apfel-fass-west', label: 'Apfel-Fass-Block West',
+        x: 316.6, z: -154.4, footprintR: 1.15
+      },
+      {
+        id: 'apfel-fass-ost', label: 'Apfel-Fass-Block Ost',
+        x: 323.4, z: -154.4, footprintR: 1.15
+      }
+    ]
+  },
+  ebikeStations: [
+    {
+      id: 'hauptstrasse-west', label: 'E-Bike-Ladestation Hauptstrasse-West',
+      x: -120, z: 41, ry: Math.PI, footprintR: 1.5, roadId: 'hauptstrasse',
+      footprint: { hw: 1.4, hd: 1.1 }
+    },
+    {
+      id: 'bahnhofstrasse-sued', label: 'E-Bike-Ladestation Bahnhofstrasse-Sued',
+      x: 215, z: 17, ry: Math.PI, footprintR: 1.5, roadId: 'bahnhofstrasse',
+      footprint: { hw: 1.4, hd: 1.1 }
+    }
+  ],
+  pergolas: [
+    {
+      id: 'suedfeld-1', label: 'Holz-Rankpergola Suedfeld 1',
+      x: -90, z: 180, ry: 0, footprintR: 1.9,
+      footprint: { hw: 1.9, hd: 1.15 }
+    },
+    {
+      id: 'suedfeld-2', label: 'Holz-Rankpergola Suedfeld 2',
+      x: -60, z: 180, ry: 0, footprintR: 1.9,
+      footprint: { hw: 1.9, hd: 1.15 }
+    },
+    {
+      id: 'suedfeld-3', label: 'Holz-Rankpergola Suedfeld 3',
+      x: -30, z: 180, ry: 0, footprintR: 1.9,
+      footprint: { hw: 1.9, hd: 1.15 }
+    },
+    {
+      id: 'suedfeld-4', label: 'Holz-Rankpergola Suedfeld 4',
+      x: 0, z: 180, ry: 0, footprintR: 1.9,
+      footprint: { hw: 1.9, hd: 1.15 }
+    }
+  ]
+};
+export function wellhouseClockIntensityAt(hour) {
+  return ruralLightOnAt(hour)
+    ? WELLHOUSE_P49_CFG.wellhouse.clockNightIntensity
+    : WELLHOUSE_P49_CFG.wellhouse.clockDayIntensity;
+}
+export function mostereiYardLightIntensityAt(hour) {
+  return ruralLightOnAt(hour)
+    ? WELLHOUSE_P49_CFG.mosterei.yardLightNightIntensity
+    : WELLHOUSE_P49_CFG.mosterei.yardLightDayIntensity;
+}
+export function ebikeDisplayIntensityAt(hour) {
+  return ruralLightOnAt(hour)
+    ? WELLHOUSE_P49_CFG.ebike.displayNightIntensity
+    : WELLHOUSE_P49_CFG.ebike.displayDayIntensity;
+}
+/* Alle Teile als EINE Gruppe `hesepe-wellhouse-p49`
+   (userData.isDynamicEffect = true, 0 neue PointLights) mit
+   8 Untergruppen (Brunnenhaus, Mosterei-Scheune mit 2
+   Apfel-Fass-Bloecken, 2 E-Bike-Ladestationen, 4 Rankpergolen).
+   Jede Untergruppe steht exakt auf heightAt(x, z) (Standard:
+   groundHeightAt) und traegt kind/id/label/x/z/ry/groundY/
+   Fussabdruck in ihren userData; Uhrzifferblatt, Hofleuchte
+   und Lade-Displays werden von updateWellhouseP49 ueber
+   emissiveIntensity geschaltet. */
+export function createWellhouseP49(heightAt = groundHeightAt) {
+  const hAt = typeof heightAt === 'function' ? heightAt : groundHeightAt;
+  const C = WELLHOUSE_P49_CFG;
+  const L = WELLHOUSE_P49_LAYOUT;
+  const root = new THREE.Group();
+  root.name = 'hesepe-wellhouse-p49';
+  root.userData.isDynamicEffect = true;
+  const part = (parent, w, h, d, mat, x, y, z, ry = 0) => {
+    const m = boxMesh(parent, w, h, d, mat, x, y, z, ry);
+    m.castShadow = true;
+    return m;
+  };
+  const cyl = (parent, rTop, rBot, h, mat, x, y, z, seg = 14) => {
+    const m = new THREE.Mesh(new THREE.CylinderGeometry(rTop, rBot, h, seg), mat);
+    m.position.set(x, y, z);
+    m.castShadow = true;
+    m.receiveShadow = true;
+    parent.add(m);
+    return m;
+  };
+  const sub = (parent, name, userData) => {
+    const g = new THREE.Group();
+    g.name = name;
+    g.userData = { isDynamicEffect: true, isWellhouseP49: true, ...userData };
+    parent.add(g);
+    return g;
+  };
+  const gableMesh = (parent, halfSpan, rise, thick, mat, xCenter, baseY, name) => {
+    const shape = new THREE.Shape();
+    shape.moveTo(-halfSpan, 0);
+    shape.lineTo(halfSpan, 0);
+    shape.lineTo(0, rise);
+    shape.closePath();
+    const geo = new THREE.ExtrudeGeometry(shape, { depth: thick, bevelEnabled: false });
+    const m = new THREE.Mesh(geo, mat);
+    m.rotation.y = Math.PI / 2;
+    m.position.set(xCenter, baseY, 0);
+    m.castShadow = true;
+    m.receiveShadow = true;
+    m.name = name;
+    parent.add(m);
+    return m;
+  };
+  const roofSlabs = (parent, ridgeY, eaveY, run, rise, thick, widthX, mat, namePrefix) => {
+    const ang0 = Math.atan2(rise, run);
+    const riseEff = rise - thick * Math.cos(ang0);
+    const ang = Math.atan2(riseEff, run);
+    const len = Math.hypot(run, riseEff);
+    const midY = (ridgeY + eaveY) / 2;
+    const slabSued = part(parent, widthX, thick, len, mat, 0, midY, run / 2);
+    slabSued.name = `${namePrefix}-sued`;
+    slabSued.rotation.x = ang;
+    const slabNord = part(parent, widthX, thick, len, mat, 0, midY, -run / 2);
+    slabNord.name = `${namePrefix}-nord`;
+    slabNord.rotation.x = -ang;
+    return { slabSued, slabNord, angle: ang };
+  };
+  /* ----- (1) Historisches Dorf-Brunnenhaus, 4,20 m ----- */
+  const Wd = C.wellhouse;
+  const wellDef = L.wellhouse;
+  const wellGy = hAt(wellDef.x, wellDef.z);
+  const well = sub(root, 'dorf-brunnenhaus', {
+    kind: 'brunnenhaus', id: wellDef.id, label: wellDef.label,
+    x: wellDef.x, z: wellDef.z, ry: wellDef.ry, groundY: wellGy,
+    footprint: wellDef.footprint, footprintR: wellDef.footprintR,
+    totalH: Wd.totalH, roofTopY: wellGy + Wd.totalH,
+    roofEaveY: wellGy + Wd.roofEaveY, roofRidgeY: wellGy + Wd.roofRidgeY
+  });
+  well.position.set(wellDef.x, wellGy, wellDef.z);
+  well.rotation.y = wellDef.ry || 0;
+  const stoneMat = stdMat(Wd.stoneColor, 0.96, 0);
+  const stoneDarkMat = stdMat(Wd.stoneDarkColor, 0.96, 0);
+  const wellWoodMat = stdMat(Wd.woodColor, 0.88, 0);
+  const wellWoodDarkMat = stdMat(Wd.woodDarkColor, 0.9, 0);
+  const wellRoofMat = stdMat(Wd.roofColor, 0.88, 0.02);
+  const apron = part(well, Wd.apronW, Wd.apronH, Wd.apronW, stoneDarkMat, 0, Wd.apronH / 2, 0);
+  apron.name = 'wellhouse-p49-apron';
+  apron.castShadow = false;
+  const basinFloor = part(well, Wd.waterW, 0.12, Wd.waterW,
+    stdMat(Wd.basinFloorColor, 0.98, 0), 0, 0.14, 0);
+  basinFloor.name = 'wellhouse-p49-beckenboden';
+  basinFloor.castShadow = false;
+  const basinHalf = Wd.basinW / 2;
+  const basinOff = basinHalf - Wd.basinWallThick / 2;
+  const wallSideLen = Wd.basinW - 2 * Wd.basinWallThick;
+  const wallNS = (tag, z) => {
+    const m = part(well, Wd.basinW, Wd.basinWallH, Wd.basinWallThick, stoneMat, 0, Wd.basinWallH / 2, z);
+    m.name = `wellhouse-p49-beckenwand-${tag}`;
+    return m;
+  };
+  const wallEW = (tag, x) => {
+    const m = part(well, Wd.basinWallThick, Wd.basinWallH, wallSideLen, stoneMat, x, Wd.basinWallH / 2, 0);
+    m.name = `wellhouse-p49-beckenwand-${tag}`;
+    return m;
+  };
+  wallNS('sued', basinOff);
+  wallNS('nord', -basinOff);
+  wallEW('ost', basinOff);
+  wallEW('west', -basinOff);
+  const rimOff = basinHalf - Wd.rimThick / 2 + 0.05;
+  const rimY = Wd.basinTopY + Wd.rimH / 2;
+  const rimNS = (tag, z) => {
+    const m = part(well, Wd.basinW + 0.1, Wd.rimH, Wd.rimThick, stoneDarkMat, 0, rimY, z);
+    m.name = `wellhouse-p49-beckenrand-${tag}`;
+    return m;
+  };
+  const rimEW = (tag, x) => {
+    const m = part(well, Wd.rimThick, Wd.rimH, Wd.basinW + 0.1, stoneDarkMat, x, rimY, 0);
+    m.name = `wellhouse-p49-beckenrand-${tag}`;
+    return m;
+  };
+  rimNS('sued', rimOff);
+  rimNS('nord', -rimOff);
+  rimEW('ost', rimOff);
+  rimEW('west', -rimOff);
+  const water = part(well, Wd.waterW, 0.06, Wd.waterW, stdMat(Wd.waterColor, 0.18, 0.2),
+    0, Wd.waterTopY - 0.03, 0);
+  water.name = 'wellhouse-p49-wasser';
+  water.castShadow = false;
+  water.userData = { isWellhouseP49: true, kind: 'brunnenwasser', id: wellDef.id, topY: Wd.waterTopY };
+  const postH = Wd.postTopY - Wd.postBottomY;
+  const postCY = (Wd.postBottomY + Wd.postTopY) / 2;
+  const postTags = [
+    ['nordwest', -Wd.postInset, -Wd.postInset],
+    ['nordost', Wd.postInset, -Wd.postInset],
+    ['suedwest', -Wd.postInset, Wd.postInset],
+    ['suedost', Wd.postInset, Wd.postInset]
+  ];
+  for (const [tag, px, pz] of postTags) {
+    const post = part(well, Wd.postSize, postH, Wd.postSize, wellWoodDarkMat, px, postCY, pz);
+    post.name = `wellhouse-p49-eckpfosten-${tag}`;
+  }
+  const beamLen = 2 * Wd.postInset + Wd.postSize;
+  const beamY = Wd.postTopY - 0.08;
+  const beamFB = (tag, z) => {
+    const m = part(well, beamLen, 0.16, 0.16, wellWoodMat, 0, beamY, z);
+    m.name = `wellhouse-p49-traufbalken-${tag}`;
+    return m;
+  };
+  const beamFB2 = (tag, x) => {
+    const m = part(well, 0.16, 0.16, beamLen, wellWoodMat, x, beamY, 0);
+    m.name = `wellhouse-p49-traufbalken-${tag}`;
+    return m;
+  };
+  beamFB('hinten', -Wd.postInset);
+  beamFB('vorn', Wd.postInset);
+  beamFB2('west', -Wd.postInset);
+  beamFB2('ost', Wd.postInset);
+  roofSlabs(well, Wd.roofRidgeY, Wd.roofEaveY, Wd.roofRun, Wd.roofRise,
+    Wd.roofThick, Wd.roofW, wellRoofMat, 'wellhouse-p49-dach');
+  const wellGableThick = 0.12;
+  gableMesh(well, Wd.gableHalfSpan, Wd.gableRise, wellGableThick, wellWoodDarkMat,
+    Wd.postInset - wellGableThick / 2, Wd.roofEaveY, 'wellhouse-p49-giebel-ost');
+  gableMesh(well, Wd.gableHalfSpan, Wd.gableRise, wellGableThick, wellWoodDarkMat,
+    -Wd.postInset - wellGableThick / 2, Wd.roofEaveY, 'wellhouse-p49-giebel-west');
+  /* Uhrtuermchen auf dem First: Sockel, Schaft, Zifferblatt, Kappe. */
+  const turret = sub(well, 'wellhouse-p49-uhrtuermchen', {
+    kind: 'uhrtuermchen', id: wellDef.id, label: wellDef.label,
+    x: wellDef.x, z: wellDef.z, ry: 0, groundY: wellGy,
+    totalH: Wd.totalH, turretTopY: wellGy + Wd.totalH
+  });
+  turret.position.set(0, 0, 0);
+  const turretBase = part(turret, Wd.turretBaseW, Wd.turretBaseY1 - Wd.turretBaseY0, Wd.turretBaseW,
+    wellWoodDarkMat, 0, (Wd.turretBaseY0 + Wd.turretBaseY1) / 2, 0);
+  turretBase.name = 'wellhouse-p49-turmsockel';
+  const shaftH = Wd.turretTopY - Wd.turretBottomY;
+  const shaft = part(turret, Wd.turretW, shaftH, Wd.turretW, wellWoodMat,
+    0, Wd.turretBottomY + shaftH / 2, 0);
+  shaft.name = 'wellhouse-p49-turmschaft';
+  const clockH = Wd.clockY1 - Wd.clockY0;
+  const clockCY = (Wd.clockY0 + Wd.clockY1) / 2;
+  const clockMat = new THREE.MeshStandardMaterial({
+    color: Wd.clockColor, emissive: new THREE.Color(Wd.clockColor),
+    emissiveIntensity: Wd.clockDayIntensity, roughness: 0.5, metalness: 0
+  });
+  const clockPlate = part(turret, Wd.clockW, clockH, Wd.clockPlateD, clockMat,
+    0, clockCY, Wd.turretW / 2 + 0.025);
+  clockPlate.name = 'wellhouse-p49-uhrblatt-platte';
+  clockPlate.castShadow = false;
+  clockPlate.userData = {
+    isWellhouseP49: true, isWellhouseClock: true, kind: 'uhrzifferblatt',
+    id: wellDef.id, bottomY: Wd.clockY0, topY: Wd.clockY1
+  };
+  const clockFace = canvasPanel(0.6, 0.32, 600, 320, 0xfff6da, (g2, Wp, Hp) => {
+    g2.fillStyle = '#fff6da';
+    g2.fillRect(0, 0, Wp, Hp);
+    g2.strokeStyle = '#2e3236';
+    g2.lineWidth = 10;
+    g2.beginPath();
+    g2.arc(Wp / 2, Hp / 2, 132, 0, Math.PI * 2);
+    g2.stroke();
+    g2.fillStyle = '#2e3236';
+    for (let ti = 0; ti < 12; ti++) {
+      const ta = (ti / 12) * Math.PI * 2;
+      g2.save();
+      g2.translate(Wp / 2 + Math.cos(ta) * 108, Hp / 2 + Math.sin(ta) * 108);
+      g2.rotate(ta);
+      g2.fillRect(-4, -12, 8, 24);
+      g2.restore();
+    }
+    g2.strokeStyle = '#2e3236';
+    g2.lineWidth = 14;
+    g2.lineCap = 'round';
+    g2.beginPath();
+    g2.moveTo(Wp / 2, Hp / 2);
+    g2.lineTo(Wp / 2 - 52, Hp / 2 - 62);
+    g2.stroke();
+    g2.lineWidth = 10;
+    g2.beginPath();
+    g2.moveTo(Wp / 2, Hp / 2);
+    g2.lineTo(Wp / 2 + 74, Hp / 2 - 40);
+    g2.stroke();
+    g2.fillStyle = '#a83c2a';
+    g2.beginPath();
+    g2.arc(Wp / 2, Hp / 2, 13, 0, Math.PI * 2);
+    g2.fill();
+  });
+  clockFace.name = 'wellhouse-p49-uhrblatt';
+  clockFace.position.set(0, clockCY, Wd.turretW / 2 + 0.055);
+  turret.add(clockFace);
+  const coneH = Wd.coneTopY - Wd.coneBottomY;
+  const cone = new THREE.Mesh(new THREE.ConeGeometry(Wd.coneBaseR, coneH, 4), wellRoofMat);
+  cone.name = 'wellhouse-p49-turmdach';
+  cone.rotation.y = Math.PI / 4;
+  cone.position.set(0, Wd.coneBottomY + coneH / 2, 0);
+  cone.castShadow = true;
+  cone.receiveShadow = true;
+  turret.add(cone);
+  const clockMaterials = [clockMat];
+  /* ----- (2) Niedersaechsische Obst-Mosterei-Scheune, 5,60 m ----- */
+  const Mst = C.mosterei;
+  const mostDef = L.mosterei;
+  const mostGy = hAt(mostDef.x, mostDef.z);
+  const barn = sub(root, 'mosterei-p49-scheune', {
+    kind: 'mostereiScheune', id: mostDef.id, label: mostDef.label,
+    x: mostDef.x, z: mostDef.z, ry: mostDef.ry, groundY: mostGy,
+    footprint: mostDef.footprint, ridgeY: Mst.ridgeY,
+    roofTopY: mostGy + Mst.ridgeY, gateH: Mst.gateH, gateW: Mst.gateW
+  });
+  barn.position.set(mostDef.x, mostGy, mostDef.z);
+  barn.rotation.y = mostDef.ry || 0;
+  const brickMat = stdMat(Mst.brickColor, 0.94, 0);
+  const plasterMat = stdMat(Mst.plasterColor, 0.92, 0);
+  const timberMat = stdMat(Mst.timberColor, 0.9, 0);
+  const barnDarkWoodMat = stdMat(Mst.woodDarkColor, 0.92, 0);
+  const barnRoofMat = stdMat(Mst.roofColor, 0.9, 0.02);
+  const ironMat = stdMat(Mst.ironColor, 0.5, 0.6);
+  const windowGlassMat = stdMat(Mst.glassColor, 0.2, 0.3);
+  const padM = part(barn, Mst.padW, Mst.padH, Mst.padD, stdMat(Mst.gravelColor, 1, 0),
+    0, Mst.padH / 2, Mst.padCenterZ);
+  padM.name = 'mosterei-p49-pad';
+  padM.castShadow = false;
+  const plinth = part(barn, Mst.buildingW, Mst.plinthH, Mst.buildingD, brickMat,
+    0, Mst.plinthH / 2 + Mst.padH, 0);
+  plinth.name = 'mosterei-p49-klinkersockel';
+  const wallBottomY = Mst.padH + Mst.plinthH;
+  const wallH = Mst.wallTopY - wallBottomY;
+  const wallBody = part(barn, Mst.buildingW, wallH, Mst.buildingD, plasterMat,
+    0, wallBottomY + wallH / 2, 0);
+  wallBody.name = 'mosterei-p49-mauerwerk';
+  const halfW = Mst.buildingW / 2;
+  const halfD = Mst.buildingD / 2;
+  const wallCY = wallBottomY + wallH / 2;
+  const battenFB = (tag, z, xs) => {
+    xs.forEach((bx, bi) => {
+      const b = part(barn, 0.18, wallH, 0.07, timberMat, bx, wallCY, z);
+      b.name = `mosterei-p49-fachwerk-${tag}-${bi}`;
+    });
+  };
+  battenFB('vorn', halfD + 0.025, [-4.2, -2.4, 2.4, 4.2]);
+  battenFB('hinten', -halfD - 0.025, [-4.2, -2.4, 0, 2.4, 4.2]);
+  const battenSide = (tag, x) => {
+    [-2.3, 0, 2.3].forEach((bz, bi) => {
+      const b = part(barn, 0.07, wallH, 0.18, timberMat, x, wallCY, bz);
+      b.name = `mosterei-p49-fachwerk-${tag}-${bi}`;
+    });
+  };
+  battenSide('west', -halfW - 0.025);
+  battenSide('ost', halfW + 0.025);
+  const railFB = (tag, z, ry2) => {
+    [1.05, 2.15, 3.3].forEach((ryY, ri) => {
+      const r = part(barn, Mst.buildingW, 0.18, 0.07, timberMat, 0, ryY, z);
+      r.name = `mosterei-p49-riegel-${tag}-${ri}`;
+    });
+  };
+  railFB('vorn', halfD + 0.025, 0);
+  railFB('hinten', -halfD - 0.025, 0);
+  const railSide = (tag, x) => {
+    [1.05, 2.15, 3.3].forEach((ryY, ri) => {
+      const r = part(barn, 0.07, 0.18, Mst.buildingD, timberMat, x, ryY, 0);
+      r.name = `mosterei-p49-riegel-${tag}-${ri}`;
+    });
+  };
+  railSide('west', -halfW - 0.025);
+  railSide('ost', halfW + 0.025);
+  for (const side of [-1, 1]) {
+    const brace = part(barn, 0.14, 1.5, 0.07, timberMat, side * 3.35, 1.6, halfD + 0.03);
+    brace.name = side < 0 ? 'mosterei-p49-strebe-vorn-west' : 'mosterei-p49-strebe-vorn-ost';
+    brace.rotation.z = side * 0.62;
+  }
+  /* Grosses Scheunentor (3,10 m hoch) an der Suedseite. */
+  const gateCY = (Mst.gateBottomY + Mst.gateTopY) / 2;
+  const gateLeaf = part(barn, Mst.gateW, Mst.gateH, 0.12, barnDarkWoodMat,
+    0, gateCY, halfD + 0.06);
+  gateLeaf.name = 'mosterei-p49-torblatt';
+  [-1.05, 0, 1.05].forEach((bx, bi) => {
+    const b = part(barn, 0.16, Mst.gateH - 0.3, 0.06, timberMat, bx, gateCY, halfD + 0.15);
+    b.name = `mosterei-p49-torriegel-senk-${bi}`;
+  });
+  [0.75, gateCY, 2.75].forEach((by, bi) => {
+    const ledge = part(barn, Mst.gateW - 0.2, 0.18, 0.06, timberMat, 0, by, halfD + 0.15);
+    ledge.name = `mosterei-p49-torriegel-quer-${bi}`;
+  });
+  const gateBrace = part(barn, 0.16, 3.3, 0.06, timberMat, 0, gateCY, halfD + 0.16);
+  gateBrace.name = 'mosterei-p49-torstrebe';
+  gateBrace.rotation.z = 0.72;
+  [0.55, 2.6].forEach((by, hi) => {
+    const hinge = part(barn, 0.55, 0.14, 0.05, ironMat, -Mst.gateW / 2 + 0.28, by, halfD + 0.19);
+    hinge.name = `mosterei-p49-torband-${hi}`;
+  });
+  const gateHandle = part(barn, 0.08, 0.3, 0.08, ironMat, Mst.gateW / 2 - 0.35, 1.55, halfD + 0.2);
+  gateHandle.name = 'mosterei-p49-torgriff';
+  const lintel = part(barn, Mst.gateW + 0.5, 0.22, 0.18, timberMat, 0, 3.3, halfD + 0.05);
+  lintel.name = 'mosterei-p49-torstroke';
+  const barnSign = canvasPanel(1.9, 0.38, 640, 128, 0x6b4f2a, (g2, Wp, Hp) => {
+    g2.fillStyle = '#6b4f2a';
+    g2.fillRect(0, 0, Wp, Hp);
+    g2.fillStyle = '#f3e9cf';
+    g2.textAlign = 'center';
+    g2.textBaseline = 'middle';
+    g2.font = '900 62px "Red Hat Display", Arial, sans-serif';
+    g2.fillText('MOSTEREI', Wp / 2, Hp / 2 + 2);
+  });
+  barnSign.name = 'mosterei-p49-schild';
+  barnSign.position.set(-3.1, 2.95, halfD + 0.09);
+  barn.add(barnSign);
+  const winDefs = [
+    ['vorn-west', -3.4, halfD + 0.03, 0], ['vorn-ost', 3.4, halfD + 0.03, 0],
+    ['hinten-west', -3.4, -halfD - 0.03, 0], ['hinten-ost', 3.4, -halfD - 0.03, 0],
+    ['west', -halfW - 0.03, 0, 1], ['ost', halfW + 0.03, 0, 1]
+  ];
+  for (const [tag, px, pz, sideFlag] of winDefs) {
+    const win = sideFlag
+      ? part(barn, 0.06, 1.0, 0.9, windowGlassMat, px, 2.0, pz)
+      : part(barn, 0.9, 1.0, 0.06, windowGlassMat, px, 2.0, pz);
+    win.name = `mosterei-p49-fenster-${tag}`;
+    const mullV = sideFlag
+      ? part(barn, 0.08, 1.0, 0.09, timberMat, px, 2.0, pz)
+      : part(barn, 0.09, 1.0, 0.08, timberMat, px, 2.0, pz);
+    mullV.name = `mosterei-p49-fenster-${tag}-kreuz-senk`;
+    const mullH = sideFlag
+      ? part(barn, 0.08, 0.09, 0.9, timberMat, px, 2.0, pz)
+      : part(barn, 0.9, 0.09, 0.08, timberMat, px, 2.0, pz);
+    mullH.name = `mosterei-p49-fenster-${tag}-kreuz-quer`;
+  }
+  /* Hofleuchte neben dem Tor (emissive, 0 PointLights). */
+  const yardHousing = part(barn, 0.24, 0.32, 0.18, ironMat, 2.05, Mst.yardLightY, halfD + 0.12);
+  yardHousing.name = 'mosterei-p49-hofluchte-gehaeuse';
+  const yardMat = new THREE.MeshStandardMaterial({
+    color: Mst.yardLightColor, emissive: new THREE.Color(Mst.yardLightColor),
+    emissiveIntensity: Mst.yardLightDayIntensity, roughness: 0.45, metalness: 0
+  });
+  const yardLens = part(barn, 0.17, 0.21, 0.05, yardMat, 2.05, Mst.yardLightY, halfD + 0.23);
+  yardLens.name = 'mosterei-p49-hofluchte';
+  yardLens.castShadow = false;
+  yardLens.userData = {
+    isWellhouseP49: true, isMostereiYardLight: true, kind: 'hofleuchte',
+    id: mostDef.id, centerY: Mst.yardLightY
+  };
+  const barnGableThick = 0.16;
+  gableMesh(barn, Mst.gableHalfSpan, Mst.gableRise, barnGableThick, plasterMat,
+    halfW - barnGableThick / 2, Mst.wallTopY, 'mosterei-p49-giebel-ost');
+  gableMesh(barn, Mst.gableHalfSpan, Mst.gableRise, barnGableThick, plasterMat,
+    -halfW - barnGableThick / 2, Mst.wallTopY, 'mosterei-p49-giebel-west');
+  roofSlabs(barn, Mst.ridgeY, Mst.eaveY, Mst.roofRun, Mst.roofRise,
+    Mst.roofThick, Mst.roofW, barnRoofMat, 'mosterei-p49-dach');
+  const ridgeBeam = part(barn, Mst.roofW, 0.16, 0.22, barnDarkWoodMat, 0, Mst.ridgeY - 0.12, 0);
+  ridgeBeam.name = 'mosterei-p49-firstbalken';
+  const yardLightMaterials = [yardMat];
+  /* 2 Apfel-Fass-Bloecke vor dem Tor. */
+  const barrelWoodMat = stdMat(0x8a6a3d, 0.88, 0);
+  const barrelTopMat = stdMat(0xa8845a, 0.9, 0);
+  const appleMats = [stdMat(Mst.appleRedColor, 0.55, 0), stdMat(Mst.appleGreenColor, 0.55, 0)];
+  for (const bDef of mostDef.barrels) {
+    const bGy = hAt(bDef.x, bDef.z);
+    const bg = sub(barn, `mosterei-p49-fass-${bDef.id}`, {
+      kind: 'apfelfassBlock', id: bDef.id, label: bDef.label,
+      x: bDef.x, z: bDef.z, ry: 0, groundY: bGy,
+      footprintR: bDef.footprintR, barrelH: Mst.barrelH
+    });
+    bg.position.set(bDef.x - mostDef.x, bGy - mostGy, bDef.z - mostDef.z);
+    const body = cyl(bg, Mst.barrelR * 0.92, Mst.barrelR, Mst.barrelH, barrelWoodMat,
+      0, Mst.padH + Mst.barrelH / 2, 0, 16);
+    body.name = `mosterei-p49-fass-${bDef.id}-koerper`;
+    [0.3, 0.82].forEach((ryOff, ri) => {
+      const hoop = new THREE.Mesh(new THREE.TorusGeometry(Mst.barrelR + 0.015, 0.028, 8, 24), ironMat);
+      hoop.name = `mosterei-p49-fass-${bDef.id}-reifen-${ri}`;
+      hoop.rotation.x = Math.PI / 2;
+      hoop.position.set(0, Mst.padH + ryOff, 0);
+      hoop.castShadow = true;
+      bg.add(hoop);
+    });
+    const topDisc = cyl(bg, Mst.barrelR * 0.92, Mst.barrelR * 0.92, 0.05, barrelTopMat,
+      0, Mst.padH + Mst.barrelH + 0.025, 0, 16);
+    topDisc.name = `mosterei-p49-fass-${bDef.id}-deckel`;
+    const appleOffsets = [[-0.18, 0.1], [0.05, -0.14], [0.2, 0.16], [-0.02, 0.22], [0.14, -0.02]];
+    appleOffsets.forEach(([ax, az], ai) => {
+      const apple = new THREE.Mesh(new THREE.SphereGeometry(0.085, 10, 8), appleMats[ai % 2]);
+      apple.name = `mosterei-p49-fass-${bDef.id}-apfel-${ai}`;
+      apple.position.set(ax, Mst.padH + Mst.barrelH + 0.12, az);
+      apple.castShadow = true;
+      bg.add(apple);
+    });
+  }
+  /* ----- (3) 2 beleuchtete E-Bike-Ladestationen, 2,35 m ----- */
+  const Eb = C.ebike;
+  const ebikeBodyMat = stdMat(Eb.bodyColor, 0.55, 0.45);
+  const ebikeCanopyMat = stdMat(Eb.canopyColor, 0.7, 0.2);
+  const ebikeAccentMat = stdMat(Eb.accentColor, 0.6, 0.1);
+  const ebikeDarkMat = stdMat(Eb.darkColor, 0.55, 0.5);
+  const ebikeSteelMat = stdMat(0xb8bcc2, 0.35, 0.8);
+  const displayMaterials = [];
+  const ebikeGroundY = [];
+  for (const def of L.ebikeStations) {
+    const gy = hAt(def.x, def.z);
+    ebikeGroundY.push(gy);
+    const g = sub(root, `ebike-ladestation-${def.id}`, {
+      kind: 'ebikeLadestation', id: def.id, label: def.label, roadId: def.roadId,
+      x: def.x, z: def.z, ry: def.ry, groundY: gy,
+      footprint: def.footprint, footprintR: def.footprintR,
+      totalH: Eb.totalH, roofTopY: gy + Eb.totalH,
+      displayY0: gy + Eb.displayY0, displayY1: gy + Eb.displayY1
+    });
+    g.position.set(def.x, gy, def.z);
+    g.rotation.y = def.ry || 0;
+    const plinthE = part(g, Eb.plinthW, Eb.plinthH, Eb.plinthD, stoneDarkMat, 0, Eb.plinthH / 2, 0);
+    plinthE.name = `ebike-${def.id}-sockel`;
+    plinthE.castShadow = false;
+    const columnH = Eb.canopyBottomY - Eb.plinthH;
+    const column = part(g, Eb.columnW, columnH, Eb.columnD, ebikeBodyMat,
+      Eb.columnX, Eb.plinthH + columnH / 2, Eb.columnZ);
+    column.name = `ebike-${def.id}-ladesaeule`;
+    const canopy = part(g, Eb.canopyW, Eb.canopyThick, Eb.canopyD, ebikeCanopyMat,
+      0, Eb.canopyBottomY + Eb.canopyThick / 2, 0);
+    canopy.name = `ebike-${def.id}-dach`;
+    const fascia = part(g, Eb.canopyW, 0.1, 0.06, ebikeAccentMat, 0, Eb.canopyBottomY + 0.05, Eb.canopyD / 2 + 0.03);
+    fascia.name = `ebike-${def.id}-dachkante`;
+    const frontPost = part(g, 0.12, columnH, 0.12, ebikeBodyMat,
+      Eb.canopyW / 2 - 0.15, Eb.plinthH + columnH / 2, Eb.canopyD / 2 - 0.2);
+    frontPost.name = `ebike-${def.id}-stuetzpfosten`;
+    const displayCY = (Eb.displayY0 + Eb.displayY1) / 2;
+    const displayH = Eb.displayY1 - Eb.displayY0;
+    const housingZ = Eb.columnZ + Eb.columnD / 2 + 0.08;
+    const dispHousing = part(g, Eb.displayW + 0.16, displayH + 0.24, 0.16, ebikeDarkMat,
+      Eb.displayCenterX, displayCY, housingZ);
+    dispHousing.name = `ebike-${def.id}-display-gehaeuse`;
+    const displayMat = new THREE.MeshStandardMaterial({
+      color: Eb.displayColor, emissive: new THREE.Color(Eb.displayEmissiveColor),
+      emissiveIntensity: Eb.displayDayIntensity, roughness: 0.35, metalness: 0.05
+    });
+    displayMaterials.push(displayMat);
+    const displayLens = part(g, Eb.displayW, displayH, 0.04, displayMat,
+      Eb.displayCenterX, displayCY, housingZ + 0.1);
+    displayLens.name = `ebike-${def.id}-display`;
+    displayLens.castShadow = false;
+    displayLens.userData = {
+      isWellhouseP49: true, isEbikeDisplay: true, kind: 'ladeDisplay',
+      id: def.id, bottomY: Eb.displayY0, topY: Eb.displayY1
+    };
+    const displaySheet = canvasPanel(0.3, 0.62, 300, 620, 0xeafff2, (g2, Wp, Hp) => {
+      g2.fillStyle = '#eafff2';
+      g2.fillRect(0, 0, Wp, Hp);
+      g2.fillStyle = '#2e7d5b';
+      g2.fillRect(0, 0, Wp, 92);
+      g2.fillStyle = '#ffffff';
+      g2.textAlign = 'center';
+      g2.textBaseline = 'middle';
+      g2.font = '900 40px "Red Hat Display", Arial, sans-serif';
+      g2.fillText('E-BIKE', Wp / 2, 34);
+      g2.font = '800 30px "Red Hat Display", Arial, sans-serif';
+      g2.fillText('LADEN', Wp / 2, 70);
+      g2.strokeStyle = '#2e7d5b';
+      g2.lineWidth = 8;
+      g2.strokeRect(48, 150, Wp - 96, 120);
+      g2.fillRect(58, 160, 52, 100);
+      g2.fillRect(118, 160, 52, 100);
+      g2.fillRect(178, 160, 52, 100);
+      g2.fillStyle = '#2e7d5b';
+      g2.font = '800 34px "Red Hat Display", Arial, sans-serif';
+      g2.fillText('AKKU', Wp / 2, 330);
+      g2.fillRect(60, 390, Wp - 120, 16);
+      g2.fillRect(60, 440, Wp - 160, 16);
+      g2.fillRect(60, 490, Wp - 200, 16);
+      g2.fillStyle = '#22303a';
+      g2.font = '700 26px "Red Hat Text", Arial, sans-serif';
+      g2.fillText('2 x ANSCHLUSS', Wp / 2, Hp - 34);
+    });
+    displaySheet.name = `ebike-${def.id}-display-blatt`;
+    displaySheet.position.set(Eb.displayCenterX, displayCY, housingZ + 0.125);
+    g.add(displaySheet);
+    const ebikeSign = canvasPanel(0.42, 0.19, 420, 190, Eb.accentColor, (g2, Wp, Hp) => {
+      g2.fillStyle = '#2e7d5b';
+      g2.fillRect(0, 0, Wp, Hp);
+      g2.fillStyle = '#ffffff';
+      g2.textAlign = 'center';
+      g2.textBaseline = 'middle';
+      g2.font = '900 72px "Red Hat Display", Arial, sans-serif';
+      g2.fillText('E-BIKE', Wp / 2, Hp / 2 + 2);
+    });
+    ebikeSign.name = `ebike-${def.id}-schild`;
+    ebikeSign.position.set(Eb.columnX, 2.02, Eb.columnZ + Eb.columnD / 2 + 0.006);
+    g.add(ebikeSign);
+    for (const hx of [Eb.columnX - 0.32, Eb.columnX + 0.32]) {
+      const hook = part(g, 0.07, 0.07, 0.22, ebikeDarkMat, hx, 0.92, Eb.columnZ + 0.2);
+      hook.name = `ebike-${def.id}-kabelhaken-${hx < Eb.columnX ? 'west' : 'ost'}`;
+    }
+    const cable = new THREE.Mesh(new THREE.TorusGeometry(0.17, 0.03, 8, 20), ebikeDarkMat);
+    cable.name = `ebike-${def.id}-ladekabel`;
+    cable.position.set(Eb.displayCenterX, 0.68, Eb.columnZ + Eb.columnD / 2 + 0.09);
+    cable.castShadow = true;
+    g.add(cable);
+    Eb.hoopCentersX.forEach((hx, hi) => {
+      for (const sideOff of [-Eb.hoopHalfSpan, Eb.hoopHalfSpan]) {
+        const leg = cyl(g, 0.035, 0.035, Eb.hoopH - 0.035, ebikeSteelMat,
+          hx + sideOff, Eb.plinthH + (Eb.hoopH - 0.035) / 2, Eb.hoopZ, 10);
+        leg.name = `ebike-${def.id}-ladebuegel-${hi}-bein-${sideOff < 0 ? 'west' : 'ost'}`;
+      }
+      const topBar = cyl(g, 0.035, 0.035, Eb.hoopHalfSpan * 2, ebikeSteelMat,
+        hx, Eb.plinthH + Eb.hoopH - 0.035, Eb.hoopZ, 10);
+      topBar.name = `ebike-${def.id}-ladebuegel-${hi}-quer`;
+      topBar.rotation.z = Math.PI / 2;
+    });
+  }
+  /* ----- (4) 4 bepflanzte Holz-Rankpergolen, 2,70 m ----- */
+  const Pg = C.pergola;
+  const pergWoodMat = stdMat(Pg.woodColor, 0.88, 0);
+  const pergWoodDarkMat = stdMat(Pg.woodDarkColor, 0.9, 0);
+  const leafMats = [stdMat(Pg.leafColor, 0.92, 0), stdMat(Pg.leafDarkColor, 0.92, 0)];
+  const flowerMats = Pg.flowerColors.map((fc) => stdMat(fc, 0.7, 0));
+  const pergolaGroundY = [];
+  for (const def of L.pergolas) {
+    const gy = hAt(def.x, def.z);
+    pergolaGroundY.push(gy);
+    const g = sub(root, `rankpergola-${def.id}`, {
+      kind: 'rankpergola', id: def.id, label: def.label,
+      x: def.x, z: def.z, ry: def.ry, groundY: gy,
+      footprint: def.footprint, footprintR: def.footprintR,
+      headroomY: Pg.headroomY, beamBottomY: gy + Pg.beamBottomY,
+      postCount: Pg.postCount
+    });
+    g.position.set(def.x, gy, def.z);
+    g.rotation.y = def.ry || 0;
+    const padP = part(g, Pg.padW, Pg.padH, Pg.padD, stdMat(Pg.gravelColor, 1, 0), 0, Pg.padH / 2, 0);
+    padP.name = `pergola-${def.id}-kiespad`;
+    padP.castShadow = false;
+    const postHgt = Pg.postTopY - Pg.postBottomY;
+    for (const px of [-Pg.postX, Pg.postX]) {
+      const tag = px < 0 ? 'west' : 'ost';
+      const post = part(g, Pg.postSize, postHgt, Pg.postSize, pergWoodDarkMat,
+        px, Pg.postBottomY + postHgt / 2, Pg.postZ);
+      post.name = `pergola-${def.id}-pfosten-${tag}`;
+      const brace = part(g, 0.1, 0.9, 0.1, pergWoodMat, px * 0.88, Pg.postTopY - 0.42, Pg.postZ);
+      brace.name = `pergola-${def.id}-strebe-${tag}`;
+      brace.rotation.z = px < 0 ? -0.65 : 0.65;
+      const climber = new THREE.Mesh(new THREE.SphereGeometry(0.3, 10, 8),
+        px < 0 ? leafMats[0] : leafMats[1]);
+      climber.name = `pergola-${def.id}-ranklaub-${tag}`;
+      climber.position.set(px * 1.04, 1.85, Pg.postZ + 0.1);
+      climber.scale.set(1, 1.5, 0.85);
+      climber.castShadow = true;
+      g.add(climber);
+    }
+    const beam = part(g, Pg.beamLen, Pg.beamH, Pg.beamD, pergWoodMat,
+      0, Pg.beamBottomY + Pg.beamH / 2, Pg.beamZ);
+    beam.name = `pergola-${def.id}-rankbalken`;
+    Pg.slatXs.forEach((sx, si) => {
+      const slat = part(g, 0.1, Pg.slatH, Pg.slatD, pergWoodDarkMat,
+        sx, Pg.slatTopY - Pg.slatH / 2, Pg.beamZ + 0.45);
+      slat.name = `pergola-${def.id}-querlatte-${si}`;
+    });
+    for (let li = 0; li < Pg.leafBallsOnBeam; li++) {
+      const lx = -1.5 + li * 0.75;
+      const ball = new THREE.Mesh(new THREE.SphereGeometry(0.32, 10, 8), leafMats[li % 2]);
+      ball.name = `pergola-${def.id}-laub-${li}`;
+      ball.position.set(lx, Pg.beamBottomY + 0.25, Pg.beamZ + 0.12);
+      ball.scale.set(1.15, 0.62, 1);
+      ball.castShadow = true;
+      g.add(ball);
+    }
+    for (let fi = 0; fi < Pg.flowerCount; fi++) {
+      const fx2 = -1.35 + fi * 0.54;
+      const flower = new THREE.Mesh(new THREE.SphereGeometry(0.075, 8, 6),
+        flowerMats[(fi + Math.abs(def.x)) % flowerMats.length]);
+      flower.name = `pergola-${def.id}-bluete-${fi}`;
+      flower.position.set(fx2, Pg.beamBottomY + 0.1, Pg.beamZ + 0.38);
+      flower.castShadow = false;
+      g.add(flower);
+    }
+    const planter = part(g, Pg.planterW, Pg.planterH, Pg.planterD, pergWoodDarkMat,
+      0, Pg.planterBottomY + Pg.planterH / 2, Pg.planterZ);
+    planter.name = `pergola-${def.id}-blumenkasten`;
+    const soil = part(g, Pg.planterW - 0.2, 0.05, Pg.planterD - 0.1,
+      stdMat(Pg.soilColor, 1, 0), 0, Pg.planterTopY + 0.01, Pg.planterZ);
+    soil.name = `pergola-${def.id}-blumenkasten-erde`;
+    soil.castShadow = false;
+    for (let fi = 0; fi < Pg.planterFlowerCount; fi++) {
+      const fx3 = -1.35 + fi * 0.54;
+      const bloom = new THREE.Mesh(new THREE.SphereGeometry(0.085, 8, 6),
+        flowerMats[(fi + 1) % flowerMats.length]);
+      bloom.name = `pergola-${def.id}-kastenbluete-${fi}`;
+      bloom.position.set(fx3, Pg.planterTopY + 0.1, Pg.planterZ);
+      bloom.castShadow = false;
+      g.add(bloom);
+      const tuft = new THREE.Mesh(new THREE.SphereGeometry(0.11, 8, 6), leafMats[fi % 2]);
+      tuft.name = `pergola-${def.id}-kastenlaub-${fi}`;
+      tuft.position.set(fx3, Pg.planterTopY + 0.06, Pg.planterZ);
+      tuft.scale.set(1, 0.7, 1);
+      tuft.castShadow = false;
+      g.add(tuft);
+    }
+  }
+  root.userData.groupCount = root.children.length;
+  root.userData.wellhouseCount = 1;
+  root.userData.mostereiCount = 1;
+  root.userData.appleBarrelCount = Mst.barrelCount;
+  root.userData.ebikeStationCount = L.ebikeStations.length;
+  root.userData.ebikeHoopCount = Eb.hoopCount * L.ebikeStations.length;
+  root.userData.pergolaCount = L.pergolas.length;
+  root.userData.pergolaPostCount = Pg.postCount * L.pergolas.length;
+  root.userData.wellhouseGroundY = wellGy;
+  root.userData.mostereiGroundY = mostGy;
+  root.userData.ebikeGroundY = ebikeGroundY;
+  root.userData.pergolaGroundY = pergolaGroundY;
+  root.userData.clockMaterials = clockMaterials;
+  root.userData.yardLightMaterials = yardLightMaterials;
+  root.userData.displayMaterials = displayMaterials;
+  root.traverse((o) => { o.userData.isDynamicEffect = true; });
+  return root;
+}
+/* Schaltet Brunnenhaus-Uhrzifferblatt (tags 0,35, abends/nachts
+   2,4), Mosterei-Hofleuchte (tags 0,15, abends/nachts 2,6) und
+   die 2 gruen-weissen E-Bike-Lade-Displays (tags 0,6,
+   abends/nachts 2,8) ueber reines emissive um - 0 neue
+   PointLights. Ohne Baum: Zaehler 0, die Intensitaeten trotzdem
+   als reine Regeln zurueckgegeben (NaN-sicher). */
+export function updateWellhouseP49(p49, hour) {
+  const clockIntensity = wellhouseClockIntensityAt(hour);
+  const yardIntensity = mostereiYardLightIntensityAt(hour);
+  const displayIntensity = ebikeDisplayIntensityAt(hour);
+  let clockPanels = 0;
+  let yardLights = 0;
+  let displays = 0;
+  if (p49 && typeof p49.traverse === 'function') {
+    p49.traverse((o) => {
+      if (!o || !o.userData || !o.material || !('emissiveIntensity' in o.material)) return;
+      if (o.userData.isWellhouseClock) {
+        o.material.emissiveIntensity = clockIntensity;
+        clockPanels++;
+      }
+      if (o.userData.isMostereiYardLight) {
+        o.material.emissiveIntensity = yardIntensity;
+        yardLights++;
+      }
+      if (o.userData.isEbikeDisplay) {
+        o.material.emissiveIntensity = displayIntensity;
+        displays++;
+      }
+    });
+  }
+  return { clockPanels, yardLights, displays, clockIntensity, yardIntensity, displayIntensity };
+}
+
+/* Grafik-Detail Pfeiler 50 (Meilenstein): 3,50-m-
+   Sportheim-Terrassenpergola mit beleuchteter Pokal-Vitrine
+   (Glas 0,95..2,05 m im Rahmen 0,85..2,15 m) westlich der
+   P38-Tribuene (105, 65), 2 beleuchtete E-Auto-HPC-
+   Schnellladesaeulen (2,45 m, "HPC 150 kW") mit 3,30-m-
+   Schutzdach am Gewerbe suedlich der Sonderpostenhalle
+   (248, -48), historisches Sandstein-Flurkreuz (2,90 m)
+   suedlich der B218 (-60, 190) und 3 beleuchtete 3,10-m-
+   Digital-Bus-Abfahrtsstelen ("LINIE 610 / BRAMSCHE",
+   bernstein-LED-Zeile 2,35..2,85 m, gruener Kopf 2,85..3,10 m)
+   an LAB (17,5, 17), B68/B218-Anschluss (202,5, 156) und
+   Bahnhof (345,5, 48) als EINE Gruppe
+   `hesepe-milestone-p50` (userData.isDynamicEffect = true,
+   0 neue PointLights, statisches Welt-Mesh-Budget
+   unveraendert 353 / 27 / 3985). Vitrinen-Licht, Bus-LED,
+   Bus-Kopf und Lade-Statusbaender leuchten rein ueber
+   emissiveIntensity (tags dezent, abends/nachts bei
+   hour >= 19 || hour < 6 kraeftig; Ladebaender sanft
+   pulsierend ueber elapsed) und folgen in
+   updateMilestoneP50 der Stunde. Alle Teile stehen exakt
+   auf heightAt (Standard: groundHeightAt), Spieler 1,75 m. ---- */
+export const MILESTONE_P50_CFG = {
+  reference: { playerH: 1.75 },
+  pergola: {
+    totalH: 3.5, roofBottomY: 3.2, roofTopY: 3.5, roofThick: 0.3,
+    roofSlabBottomY: 3.38, roofSlabThick: 0.12,
+    roofW: 8.4, roofD: 5.0, beamH: 0.18, beamCenterY: 3.29,
+    postTopY: 3.2, postH: 3.08, postSize: 0.18, postX: 3.8, postZ: 2.1,
+    deckW: 8.4, deckD: 5.6, deckH: 0.12, deckTopY: 0.12,
+    vitrineBottomY: 0.85, vitrineTopY: 2.15, vitrineH: 1.3,
+    vitrineW: 3.4, vitrineD: 0.55, vitrineZ: -1.55,
+    vitrineGlassBottomY: 0.95, vitrineGlassTopY: 2.05,
+    cabinetTopY: 0.85, shelfY: 0.98, upperShelfY: 1.58,
+    benchLen: 3.2, benchSeatY: 0.45, benchSeatTopY: 0.49, benchBackTopY: 0.9,
+    benchZ: 2.05, trophyCount: 5,
+    lightDayIntensity: 0.35, lightNightIntensity: 2.2, lightEmissive: 0xffd9a0,
+    woodColor: 0x8a6a3d, woodDarkColor: 0x6b4f2a, roofColor: 0x46524c,
+    steelColor: 0x2e3236, cabinetColor: 0x4a3421, goldColor: 0xc9a227,
+    glassColor: 0xbfe3f2, glassOpacity: 0.28,
+    minRoadClearM: 7.0, minTribuneClearM: 7.0
+  },
+  charger: {
+    chargerH: 2.45, chargerBodyBottomY: 0.08,
+    chargerW: 0.55, chargerD: 0.42, chargerX: 1.7, chargerZ: -1.55,
+    bandBottomY: 1.77, bandTopY: 2.07, bandCenterY: 1.92, bandH: 0.3,
+    screenCenterY: 1.48, capBottomY: 2.35, capTopY: 2.45,
+    canopyTopY: 3.3, canopyBottomY: 3.16, canopyThick: 0.14,
+    canopyW: 6.8, canopyD: 4.4, canopyCenterZ: -0.3,
+    postH: 3.08, postSize: 0.12, postX: 3.2, postZ: 1.9, postBottomY: 0.08,
+    beamCenterY: 3.09, beamH: 0.14,
+    padW: 6.8, padD: 6.0, padH: 0.08, padTopY: 0.08,
+    bayW: 2.6, bayLen: 4.6, bayCenterZ: 0.4, stripY: 0.09, stripTopY: 0.1,
+    bandEmissive: 0x2fe8c8, pulseDayBase: 1.35, pulseNightBase: 1.9,
+    pulseAmp: 0.55, pulseSpeed: 2.2, pulsePhaseStep: 1.7,
+    bodyColor: 0x2b3a33, capColor: 0xb9c0c4, canopyColor: 0x3d4a43,
+    postColor: 0x39424e, padColor: 0x8f8a7c, stripColor: 0xe8f5ee,
+    cableColor: 0x17191c,
+    minCentreClearM: 5.0, minBuildingClearM: 4.0
+  },
+  cross: {
+    totalH: 2.9, capTopY: 2.9, capH: 0.24, capBaseY: 2.66,
+    armCenterY: 2.35, armH: 0.38, armW: 1.5, armDepth: 0.42,
+    armBottomY: 2.16, armTopY: 2.54,
+    shaftW: 0.42, shaftBottomY: 0.7, shaftTopY: 2.66, shaftH: 1.96,
+    collarW: 0.62, collarH: 0.18, collarCenterY: 0.79,
+    baseLowerW: 2.4, baseLowerD: 2.4, baseLowerH: 0.35,
+    baseUpperW: 1.7, baseUpperD: 1.7, baseUpperH: 0.35, baseUpperBottomY: 0.35,
+    guardW: 0.55, guardH: 0.55, guardD: 0.5, guardX: 1.45, guardZ: 1.05,
+    stoneColor: 0xcbb68d, stoneDarkColor: 0xa8906a, bronzeColor: 0x8a6a3d,
+    minRoadClearM: 7.0
+  },
+  busStele: {
+    totalH: 3.1, headTopY: 3.1, headBottomY: 2.85, headH: 0.25, headCenterY: 2.975,
+    ledBottomY: 2.35, ledTopY: 2.85, ledH: 0.5, ledCenterY: 2.6,
+    ledPanelBottomY: 2.4, ledPanelTopY: 2.8, ledPanelH: 0.4,
+    panelW: 0.64, housingW: 0.74, housingD: 0.16,
+    postW: 0.3, postD: 0.18, postBottomY: 0.12, postTopY: 2.35,
+    ledDayIntensity: 1.2, ledNightIntensity: 2.8, ledEmissive: 0xffb02e,
+    headDayIntensity: 0.5, headNightIntensity: 1.8, headEmissive: 0x2ea84f,
+    steelColor: 0x39424e, frameColor: 0x23272b,
+    minCentreClearM: 4.5
+  }
+};
+
+export const MILESTONE_P50_LAYOUT = {
+  /* Pergola-Terrasse westlich der P38-Tribuene (128, 70,
+     Fussabdruck hw 9,3 / hd 2,6) und nordwestlich des
+     P23-Bolzplatzes (Mitte 128, 92, Fussabdruck hw 24 / hd 17):
+     Rechteck-Abstand zur Tribuene 9,5 m, zum Bolzplatz 7,2 m,
+     zur naechsten Fahrbahnmitte (Bahnhofstrasse z = 32) 33,0 m.
+     P23-Flutlicht Nordwest (104, 76) bleibt 8,2 m abseits. */
+  pergola: {
+    id: 'sportheim-terrasse', label: 'Sportheim-Terrassenpergola mit Pokalvitrine',
+    x: 105, z: 65, ry: 0, footprint: { hw: 4.2, hd: 2.8 },
+    benches: [
+      { id: 'west', dx: -2.0, dz: 2.05 },
+      { id: 'ost', dx: 2.0, dz: 2.05 }
+    ]
+  },
+  /* HPC-Ladestation suedlich der Sonderpostenhalle
+     (Gebaeude-Rechteck 48 x 26 m bei 248, -28): Abstand der
+     Ladestation zum Hallenrechteck 4,0 m, zur naechsten
+     Fahrbahnmitte (Gewerbe-Ring x = 198) 50,0 m. */
+  charging: {
+    id: 'hpc-ladesaeulen', label: 'E-Auto-HPC-Schnellladestation mit Schutzdach',
+    x: 248, z: -48, ry: 0, footprint: { hw: 3.4, hd: 3.0 },
+    chargers: [
+      { id: 'west', label: 'HPC-Ladesaeule West', dx: -1.7, dz: -1.55, chargeIndex: 0 },
+      { id: 'ost', label: 'HPC-Ladesaeule Ost', dx: 1.7, dz: -1.55, chargeIndex: 1 }
+    ],
+    bays: [
+      { id: 'west', dx: -1.7 },
+      { id: 'ost', dx: 1.7 }
+    ]
+  },
+  /* Flurkreuz suedlich der B218 (z = 140): naechste
+     Fahrbahnmitte 50,0 m entfernt, Front zeigt nach Norden
+     zur Bundesstrasse (ry = PI). */
+  cross: {
+    id: 'flurkreuz', label: 'Historisches Sandstein-Flurkreuz',
+    x: -60, z: 190, ry: Math.PI, footprint: { hw: 1.9, hd: 1.6 },
+    guardStones: [
+      { id: 'west', dx: -1.45, dz: 1.05 },
+      { id: 'ost', dx: 1.45, dz: 1.05 }
+    ]
+  },
+  busSteles: [
+    {
+      id: 'lab', label: 'Digitale Bus-Abfahrtsstele LAB', stopId: 'lab',
+      text: 'LINIE 610 / BRAMSCHE',
+      x: 17.5, z: 17, ry: 0, footprintR: 0.55
+    },
+    {
+      id: 'anschluss', label: 'Digitale Bus-Abfahrtsstele B68/B218-Anschluss',
+      stopId: 'anschluss', text: 'LINIE 610 / BRAMSCHE',
+      x: 202.5, z: 156, ry: Math.PI, footprintR: 0.55
+    },
+    {
+      id: 'bahnhof', label: 'Digitale Bus-Abfahrtsstele Bahnhof Hesepe',
+      stopId: 'bahnhof', text: 'LINIE 610 / BRAMSCHE',
+      x: 345.5, z: 48, ry: -Math.PI / 2, footprintR: 0.55
+    }
+  ]
+};
+/* Reine Regeln fuer Vitrinen-Licht (Tag 0,35 / Nacht 2,2),
+   Bus-LED bernstein (Tag 1,2 / Nacht 2,8), Bus-Kopf gruen
+   (Tag 0,5 / Nacht 1,8) und die beiden Ladebaender
+   (sanft pulsierend: Basis Tag 1,35 / Nacht 1,9, Amplitude
+   0,55, Tempo 2,2, Phasenversatz 1,7 je Saeule). Ohne
+   gueltige Stunde gilt Tag, ohne gueltige Zeit 0 (NaN-sicher). */
+export function milestoneP50GlowAt(hour, elapsed) {
+  const night = ruralLightOnAt(hour);
+  const C = MILESTONE_P50_CFG;
+  const t = Number(elapsed);
+  const tt = Number.isFinite(t) ? t : 0;
+  const base = night ? C.charger.pulseNightBase : C.charger.pulseDayBase;
+  const pulse = (index) => base
+    + C.charger.pulseAmp * Math.sin(tt * C.charger.pulseSpeed + index * C.charger.pulsePhaseStep);
+  return {
+    vitrine: night ? C.pergola.lightNightIntensity : C.pergola.lightDayIntensity,
+    busLed: night ? C.busStele.ledNightIntensity : C.busStele.ledDayIntensity,
+    busHead: night ? C.busStele.headNightIntensity : C.busStele.headDayIntensity,
+    charger0: pulse(0),
+    charger1: pulse(1)
+  };
+}
+/* Alle Teile als EINE Gruppe `hesepe-milestone-p50`
+   (userData.isDynamicEffect = true, 0 neue PointLights):
+   die Terrassenpergola mit 4 Stuetzen, Dachband 3,20..3,50 m,
+   Holzdeck, Glas-Pokalvitrine mit 5 Goldpokalen auf zwei
+   Boeden und 2 Zuschauerbaenken; die HPC-Station mit Platte,
+   4 Stahlpfosten, Schutzdach 3,16..3,30 m, 2 anthrazit-
+   gruenen Ladesaeulen (2,45 m) mit eigenem pulsierenden
+   Statusband und Bildschirm je Saeule, Kabelklaue und 2
+   Ladebuchten mit Bodenstreifen; das Flurkreuz mit 2-
+   stufigem Sandsteinsockel, Schaft, Querbalken, Spitzkappe
+   und 2 Schutzsteinen; die 3 Busstelen mit Fuss, Stahlmast,
+   bernstein-farbener LED-Zeile mit Schriftbild vorn und
+   hinten sowie gruenem Kopf-Signet. Jede Untergruppe steht
+   exakt auf heightAt (Standard: groundHeightAt) und traegt
+   kind/id/label/x/z/groundY in ihren userData; Vitrinen-
+   Rueckwand und Lichtleiste (isMilestoneVitrineLight),
+   Ladebaender und Bildschirme (isChargerBand) sowie Bus-
+   LED-Paneele (isBusLedPanel) und Bus-Koepfe
+   (isBusHeadSign) werden von updateMilestoneP50 gesteuert. */
+export function createMilestoneP50(heightAt = groundHeightAt) {
+  const hAt = typeof heightAt === 'function' ? heightAt : groundHeightAt;
+  const C = MILESTONE_P50_CFG;
+  const L = MILESTONE_P50_LAYOUT;
+  const root = new THREE.Group();
+  root.name = 'hesepe-milestone-p50';
+  root.userData.isDynamicEffect = true;
+  const part = (parent, w, h, d, mat, x, y, z, ry = 0) => {
+    const m = boxMesh(parent, w, h, d, mat, x, y, z, ry);
+    m.castShadow = true;
+    return m;
+  };
+  const cyl = (parent, rTop, rBot, h, mat, x, y, z, seg = 14) => {
+    const m = new THREE.Mesh(new THREE.CylinderGeometry(rTop, rBot, h, seg), mat);
+    m.position.set(x, y, z);
+    m.castShadow = true;
+    m.receiveShadow = true;
+    parent.add(m);
+    return m;
+  };
+  const sub = (name, kind, def, extra) => {
+    const gy = hAt(def.x, def.z);
+    const g = new THREE.Group();
+    g.name = name;
+    g.position.set(def.x, gy, def.z);
+    g.rotation.y = def.ry || 0;
+    g.userData = {
+      isMilestoneP50: true, kind, id: def.id, label: def.label,
+      x: def.x, z: def.z, ry: def.ry || 0, groundY: gy, ...(extra || {})
+    };
+    root.add(g);
+    return g;
+  };
+  /* ----- 1. Sportheim-Terrassenpergola mit Pokalvitrine ----- */
+  const PG = C.pergola;
+  const vitrineLightMat = new THREE.MeshStandardMaterial({
+    color: 0x3a2f18, emissive: new THREE.Color(PG.lightEmissive),
+    emissiveIntensity: PG.lightDayIntensity, roughness: 0.4, metalness: 0.05
+  });
+  {
+    const def = L.pergola;
+    const gy = hAt(def.x, def.z);
+    const g = sub('clubhouse-pergola-p50', 'sportheimPergola', def, {
+      footprintR: 4.2, totalH: PG.totalH,
+      roofBottomY: gy + PG.roofBottomY, roofTopY: gy + PG.roofTopY,
+      vitrineBottomY: gy + PG.vitrineBottomY, vitrineTopY: gy + PG.vitrineTopY
+    });
+    const woodMat = stdMat(PG.woodColor, 0.85, 0);
+    const woodDarkMat = stdMat(PG.woodDarkColor, 0.9, 0);
+    const roofMat = stdMat(PG.roofColor, 0.7, 0.2);
+    const steelMat = stdMat(PG.steelColor, 0.5, 0.55);
+    const cabinetMat = stdMat(PG.cabinetColor, 0.7, 0.05);
+    const goldMat = stdMat(PG.goldColor, 0.35, 0.85);
+    const deck = part(g, PG.deckW, PG.deckH, PG.deckD, woodDarkMat, 0, PG.deckH / 2, 0);
+    deck.name = 'clubhouse-pergola-p50-deck';
+    deck.castShadow = false;
+    for (const px of [-PG.postX, PG.postX]) {
+      for (const pz of [-PG.postZ, PG.postZ]) {
+        const post = part(g, PG.postSize, PG.postH, PG.postSize, woodMat,
+          px, PG.deckTopY + PG.postH / 2, pz);
+        post.name = `clubhouse-pergola-p50-post-${px < 0 ? 'west' : 'ost'}-${pz < 0 ? 'nord' : 'sued'}`;
+        part(g, 0.3, 0.08, 0.3, steelMat, px, PG.deckTopY + 0.04, pz)
+          .name = 'clubhouse-pergola-p50-postfoot';
+      }
+    }
+    for (const pz of [-PG.postZ, PG.postZ]) {
+      part(g, PG.roofW, PG.beamH, 0.16, woodMat, 0, PG.beamCenterY, pz)
+        .name = `clubhouse-pergola-p50-beam-${pz < 0 ? 'nord' : 'sued'}`;
+    }
+    for (const px of [-PG.postX, PG.postX]) {
+      part(g, 0.16, PG.beamH, PG.postZ * 2, woodMat, px, PG.beamCenterY, 0)
+        .name = `clubhouse-pergola-p50-sidebeam-${px < 0 ? 'west' : 'ost'}`;
+    }
+    for (let bi = 0; bi < 7; bi++) {
+      const bx = -3.6 + bi * 1.2;
+      part(g, 0.14, PG.beamH, PG.roofD - 0.24, woodDarkMat, bx, PG.beamCenterY, 0)
+        .name = `clubhouse-pergola-p50-batten-${bi}`;
+    }
+    const roof = part(g, PG.roofW, PG.roofSlabThick, PG.roofD, roofMat,
+      0, PG.roofSlabBottomY + PG.roofSlabThick / 2, 0);
+    roof.name = 'clubhouse-pergola-p50-roof';
+    /* Glas-Pokalvitrine an der Nordseite: Unterschrank bis
+       0,85 m, Glaskasten 0,85..2,15 m mit Lichtrueckwand und
+       Lichtleiste, 5 Goldpokale auf zwei Boeden. */
+    const vz = PG.vitrineZ;
+    const cabinet = part(g, PG.vitrineW, PG.cabinetTopY - PG.deckTopY, PG.vitrineD,
+      cabinetMat, 0, (PG.deckTopY + PG.cabinetTopY) / 2, vz);
+    cabinet.name = 'clubhouse-pergola-p50-vitrine-cabinet';
+    part(g, PG.vitrineW + 0.06, 0.06, PG.vitrineD + 0.06, woodDarkMat, 0, PG.cabinetTopY + 0.03, vz)
+      .name = 'clubhouse-pergola-p50-vitrine-counter';
+    part(g, PG.vitrineW, 0.1, PG.vitrineD, steelMat, 0, PG.vitrineTopY - 0.05, vz)
+      .name = 'clubhouse-pergola-p50-vitrine-top';
+    for (const cx of [-PG.vitrineW / 2 + 0.04, PG.vitrineW / 2 - 0.04]) {
+      for (const cz of [vz - PG.vitrineD / 2 + 0.04, vz + PG.vitrineD / 2 - 0.04]) {
+        part(g, 0.08, PG.vitrineH - 0.1, 0.08, steelMat, cx, PG.vitrineBottomY + (PG.vitrineH - 0.1) / 2 + 0.05, cz)
+          .name = 'clubhouse-pergola-p50-vitrine-frame';
+      }
+    }
+    const backPanel = part(g, PG.vitrineW - 0.16, PG.vitrineGlassTopY - PG.vitrineGlassBottomY, 0.04,
+      vitrineLightMat, 0, (PG.vitrineGlassBottomY + PG.vitrineGlassTopY) / 2, vz - PG.vitrineD / 2 + 0.09);
+    backPanel.name = 'clubhouse-pergola-p50-vitrine-backpanel';
+    backPanel.castShadow = false;
+    backPanel.userData = {
+      isMilestoneVitrineLight: true, kind: 'vitrineBackPanel', id: def.id,
+      x: def.x, z: def.z + vz, groundY: gy
+    };
+    const lightStrip = part(g, PG.vitrineW - 0.4, 0.05, 0.08, vitrineLightMat,
+      0, PG.vitrineGlassTopY + 0.025, vz);
+    lightStrip.name = 'clubhouse-pergola-p50-vitrine-lightstrip';
+    lightStrip.castShadow = false;
+    lightStrip.userData = { ...backPanel.userData, kind: 'vitrineLightStrip' };
+    const glassMat = new THREE.MeshStandardMaterial({
+      color: PG.glassColor, roughness: 0.12, metalness: 0.1,
+      transparent: true, opacity: PG.glassOpacity, side: THREE.DoubleSide
+    });
+    const glass = part(g, PG.vitrineW - 0.16, PG.vitrineGlassTopY - PG.vitrineGlassBottomY, 0.03,
+      glassMat, 0, (PG.vitrineGlassBottomY + PG.vitrineGlassTopY) / 2, vz + PG.vitrineD / 2 - 0.045);
+    glass.name = 'clubhouse-pergola-p50-vitrine-glass';
+    glass.castShadow = false;
+    glass.userData = {
+      isMilestoneVitrineGlass: true, kind: 'vitrineGlass', id: def.id,
+      glassBottomY: PG.vitrineGlassBottomY, glassTopY: PG.vitrineGlassTopY
+    };
+    part(g, PG.vitrineW - 0.2, 0.05, PG.vitrineD - 0.18, woodDarkMat, 0, PG.shelfY, vz)
+      .name = 'clubhouse-pergola-p50-vitrine-shelf';
+    part(g, PG.vitrineW - 0.2, 0.05, PG.vitrineD - 0.18, woodDarkMat, 0, PG.upperShelfY, vz)
+      .name = 'clubhouse-pergola-p50-vitrine-uppershelf';
+    const trophyAt = (tag, tx, baseY, s) => {
+      const tg = new THREE.Group();
+      tg.name = `clubhouse-pergola-p50-trophy-${tag}`;
+      tg.position.set(tx, baseY, vz);
+      tg.userData = {
+        isMilestoneP50: true, kind: 'trophy', id: tag,
+        x: def.x + tx, z: def.z + vz, groundY: gy, baseY
+      };
+      g.add(tg);
+      part(tg, 0.2 * s, 0.05, 0.2 * s, woodDarkMat, 0, 0.025, 0)
+        .name = `clubhouse-pergola-p50-trophy-${tag}-stand`;
+      cyl(tg, 0.035 * s, 0.05 * s, 0.16 * s, goldMat, 0, 0.13 * s, 0, 10)
+        .name = `clubhouse-pergola-p50-trophy-${tag}-stem`;
+      const bowl = cyl(tg, 0.17 * s, 0.07 * s, 0.24 * s, goldMat, 0, 0.33 * s, 0, 14);
+      bowl.name = `clubhouse-pergola-p50-trophy-${tag}-bowl`;
+      bowl.userData = {
+        isMilestoneTrophy: true, kind: 'trophyBowl', id: tag, baseY: baseY + 0.45 * s
+      };
+      return tg;
+    };
+    trophyAt('1', -1.15, PG.shelfY + 0.025, 1);
+    trophyAt('2', 0, PG.shelfY + 0.025, 1.15);
+    trophyAt('3', 1.15, PG.shelfY + 0.025, 1);
+    trophyAt('4', -0.6, PG.upperShelfY + 0.025, 0.8);
+    trophyAt('5', 0.6, PG.upperShelfY + 0.025, 0.8);
+    const vitrineLabel = canvasPanel(1.7, 0.2, 1024, 122, 0x4a3421, (g2, Wp, Hp) => {
+      g2.fillStyle = '#4a3421';
+      g2.fillRect(0, 0, Wp, Hp);
+      g2.strokeStyle = '#e8d9a8';
+      g2.lineWidth = 7;
+      g2.strokeRect(8, 8, Wp - 16, Hp - 16);
+      g2.fillStyle = '#e8d9a8';
+      g2.textAlign = 'center';
+      g2.textBaseline = 'middle';
+      g2.font = '800 58px "Red Hat Display", Arial, sans-serif';
+      g2.fillText('POKALVITRINE', Wp / 2, Hp / 2 + 2);
+    });
+    vitrineLabel.name = 'clubhouse-pergola-p50-vitrine-label';
+    vitrineLabel.position.set(0, PG.vitrineTopY - 0.05, vz + PG.vitrineD / 2 + 0.008);
+    vitrineLabel.userData = {
+      isMilestoneVitrineLabel: true, kind: 'vitrineLabel', id: def.id, text: 'POKALVITRINE'
+    };
+    g.add(vitrineLabel);
+    /* 2 Zuschauerbaenke an der Suedseite, Blick zum Bolzplatz */
+    for (const bdef of def.benches) {
+      const bg = new THREE.Group();
+      bg.name = `clubhouse-bench-p50-${bdef.id}`;
+      bg.position.set(bdef.dx, 0, bdef.dz);
+      bg.userData = {
+        isMilestoneP50: true, kind: 'spectatorBench', id: bdef.id,
+        label: `Zuschauerbank Pergola ${bdef.id}`,
+        x: def.x + bdef.dx, z: def.z + bdef.dz, groundY: gy, seatTopY: PG.benchSeatTopY
+      };
+      g.add(bg);
+      part(bg, PG.benchLen, 0.08, 0.5, woodMat, 0, PG.benchSeatY, 0)
+        .name = `clubhouse-bench-p50-${bdef.id}-seat`;
+      const back = part(bg, PG.benchLen, 0.42, 0.07, woodMat, 0, 0.69, -0.27);
+      back.name = `clubhouse-bench-p50-${bdef.id}-back`;
+      back.rotation.x = -0.12;
+      for (const lx of [-PG.benchLen / 2 + 0.22, PG.benchLen / 2 - 0.22]) {
+        part(bg, 0.12, PG.benchSeatY - 0.04, 0.46, steelMat, lx, PG.deckTopY + (PG.benchSeatY - 0.04) / 2 + 0.02, 0)
+          .name = `clubhouse-bench-p50-${bdef.id}-leg`;
+        part(bg, 0.1, 0.45, 0.08, steelMat, lx, 0.67, -0.27)
+          .name = `clubhouse-bench-p50-${bdef.id}-backpost`;
+      }
+    }
+  }
+  /* ----- 2. HPC-E-Auto-Schnellladestation mit Schutzdach ----- */
+  const CH = C.charger;
+  const chargerBandMaterials = [];
+  {
+    const def = L.charging;
+    const gy = hAt(def.x, def.z);
+    const g = sub('ev-charging-station-p50', 'evChargingStation', def, {
+      footprintR: 3.4, chargerH: CH.chargerH,
+      canopyTopY: gy + CH.canopyTopY, canopyBottomY: gy + CH.canopyBottomY
+    });
+    const bodyMat = stdMat(CH.bodyColor, 0.45, 0.35);
+    const capMat = stdMat(CH.capColor, 0.4, 0.4);
+    const canopyMat = stdMat(CH.canopyColor, 0.55, 0.4);
+    const postMat = stdMat(CH.postColor, 0.45, 0.6);
+    const padMat = stdMat(CH.padColor, 0.95, 0);
+    const stripMat = stdMat(CH.stripColor, 0.8, 0);
+    const cableMat = stdMat(CH.cableColor, 0.6, 0.2);
+    const frameDarkMat = stdMat(0x23272b, 0.55, 0.4);
+    const pad = part(g, CH.padW, CH.padH, CH.padD, padMat, 0, CH.padH / 2, 0);
+    pad.name = 'ev-charging-station-p50-pad';
+    pad.castShadow = false;
+    for (const px of [-CH.postX, CH.postX]) {
+      for (const pz of [-CH.postZ, CH.postZ]) {
+        const post = part(g, CH.postSize, CH.postH, CH.postSize, postMat,
+          px, CH.postBottomY + CH.postH / 2, pz);
+        post.name = `ev-charging-station-p50-post-${px < 0 ? 'west' : 'ost'}-${pz < 0 ? 'nord' : 'sued'}`;
+      }
+    }
+    for (const pz of [-CH.postZ, CH.postZ]) {
+      part(g, CH.postX * 2, CH.beamH, 0.12, postMat, 0, CH.beamCenterY, pz)
+        .name = `ev-charging-station-p50-beam-${pz < 0 ? 'nord' : 'sued'}`;
+    }
+    const steep = part(g, CH.canopyW, CH.canopyThick, CH.canopyD, canopyMat,
+      0, CH.canopyBottomY + CH.canopyThick / 2, CH.canopyCenterZ);
+    steep.name = 'ev-charging-station-p50-canopy';
+    const fascia = part(g, CH.canopyW, CH.canopyThick, 0.06, frameDarkMat,
+      0, CH.canopyBottomY + 0.07, CH.canopyCenterZ + CH.canopyD / 2 - 0.03);
+    fascia.name = 'ev-charging-station-p50-fascia';
+    part(g, 3.4, 0.32, 0.04, frameDarkMat,
+      0, CH.canopyBottomY - 0.16, CH.canopyCenterZ + CH.canopyD / 2 - 0.05)
+      .name = 'ev-charging-station-p50-signboard';
+    const canopySign = canvasPanel(3.4, 0.3, 1024, 92, 0x23272b, (g2, Wp, Hp) => {
+      g2.fillStyle = '#23272b';
+      g2.fillRect(0, 0, Wp, Hp);
+      g2.fillStyle = '#7df0d4';
+      g2.textAlign = 'center';
+      g2.textBaseline = 'middle';
+      g2.font = '800 52px "Red Hat Display", Arial, sans-serif';
+      g2.fillText('E-AUTO LADEN · HPC 150 kW', Wp / 2, Hp / 2 + 2);
+    });
+    canopySign.name = 'ev-charging-station-p50-sign';
+    canopySign.position.set(0, CH.canopyBottomY - 0.16, CH.canopyCenterZ + CH.canopyD / 2 - 0.05 + 0.028);
+    canopySign.userData = {
+      isChargerCanopySign: true, kind: 'chargerCanopySign', id: def.id, text: 'HPC 150 kW'
+    };
+    g.add(canopySign);
+    for (const cdef of def.chargers) {
+      const bandMat = new THREE.MeshStandardMaterial({
+        color: 0x0d2b26, emissive: new THREE.Color(CH.bandEmissive),
+        emissiveIntensity: CH.pulseDayBase, roughness: 0.4, metalness: 0.05
+      });
+      chargerBandMaterials[cdef.chargeIndex] = bandMat;
+      const cosRy = Math.cos(def.ry || 0);
+      const sinRy = Math.sin(def.ry || 0);
+      const cg = new THREE.Group();
+      cg.name = `ev-charger-p50-${cdef.id}`;
+      cg.position.set(cdef.dx, 0, cdef.dz);
+      cg.userData = {
+        isMilestoneP50: true, kind: 'evCharger', id: cdef.id, label: cdef.label,
+        chargeIndex: cdef.chargeIndex, chargerH: CH.chargerH,
+        x: def.x + cdef.dx * cosRy + cdef.dz * sinRy,
+        z: def.z - cdef.dx * sinRy + cdef.dz * cosRy,
+        groundY: gy, bandBottomY: gy + CH.bandBottomY, bandTopY: gy + CH.bandTopY
+      };
+      g.add(cg);
+      const bodyH = CH.chargerH - CH.chargerBodyBottomY;
+      const body = part(cg, CH.chargerW, bodyH, CH.chargerD, bodyMat,
+        0, CH.chargerBodyBottomY + bodyH / 2, 0);
+      body.name = `ev-charger-p50-${cdef.id}-body`;
+      const cap = part(cg, CH.chargerW + 0.06, CH.capTopY - CH.capBottomY, CH.chargerD + 0.06,
+        capMat, 0, (CH.capBottomY + CH.capTopY) / 2, 0);
+      cap.name = `ev-charger-p50-${cdef.id}-cap`;
+      part(cg, CH.chargerW + 0.16, CH.padTopY, CH.chargerD + 0.14, frameDarkMat,
+        0, CH.padTopY + CH.padTopY / 2, 0)
+        .name = `ev-charger-p50-${cdef.id}-plinth`;
+      const band = part(cg, CH.chargerW + 0.03, CH.bandH, CH.chargerD + 0.03, bandMat,
+        0, CH.bandCenterY, 0);
+      band.name = `ev-charger-p50-${cdef.id}-band`;
+      band.castShadow = false;
+      band.userData = {
+        isChargerBand: true, kind: 'chargerBand', id: cdef.id,
+        chargeIndex: cdef.chargeIndex,
+        bandBottomY: CH.bandBottomY, bandTopY: CH.bandTopY
+      };
+      const screen = part(cg, 0.36, 0.42, 0.03, bandMat, 0, CH.screenCenterY, CH.chargerD / 2 + 0.008);
+      screen.name = `ev-charger-p50-${cdef.id}-screen`;
+      screen.castShadow = false;
+      screen.userData = { ...band.userData, kind: 'chargerScreen' };
+      const label = canvasPanel(0.5, 0.2, 640, 256, 0x0d2b26, (g2, Wp, Hp) => {
+        g2.fillStyle = '#0d2b26';
+        g2.fillRect(0, 0, Wp, Hp);
+        g2.strokeStyle = '#2fe8c8';
+        g2.lineWidth = 10;
+        g2.strokeRect(10, 10, Wp - 20, Hp - 20);
+        g2.fillStyle = '#2fe8c8';
+        g2.textAlign = 'center';
+        g2.textBaseline = 'middle';
+        g2.font = '800 72px "Red Hat Display", Arial, sans-serif';
+        g2.fillText('HPC 150 kW', Wp / 2, Hp / 2 + 4);
+      });
+      label.name = `ev-charger-p50-${cdef.id}-label`;
+      label.position.set(0, 1.02, CH.chargerD / 2 + 0.012);
+      label.userData = {
+        isChargerLabel: true, kind: 'chargerLabel', id: cdef.id, text: 'HPC 150 kW'
+      };
+      cg.add(label);
+      const outerSide = cdef.chargeIndex === 0 ? -1 : 1;
+      cyl(cg, 0.035, 0.035, 0.95, cableMat, outerSide * (CH.chargerW / 2 + 0.07), 1.05, 0.02, 8)
+        .name = `ev-charger-p50-${cdef.id}-cable`;
+      part(cg, 0.09, 0.22, 0.12, frameDarkMat, outerSide * (CH.chargerW / 2 + 0.07), 0.52, 0.02)
+        .name = `ev-charger-p50-${cdef.id}-connector`;
+      part(cg, 0.05, 0.3, 0.2, frameDarkMat, outerSide * (CH.chargerW / 2 + 0.03), 1.55, 0.02)
+        .name = `ev-charger-p50-${cdef.id}-holster`;
+    }
+    for (const bdef of def.bays) {
+      const bx = bdef.dx;
+      const stripTag = (tag) => `ev-charging-bay-p50-${bdef.id}-strip-${tag}`;
+      const lineL = part(g, 0.12, 0.02, CH.bayLen, stripMat, bx - CH.bayW / 2, CH.stripY, CH.bayCenterZ);
+      lineL.name = stripTag('west');
+      lineL.castShadow = false;
+      const lineR = part(g, 0.12, 0.02, CH.bayLen, stripMat, bx + CH.bayW / 2, CH.stripY, CH.bayCenterZ);
+      lineR.name = stripTag('ost');
+      lineR.castShadow = false;
+      const lineB = part(g, CH.bayW, 0.02, 0.12, stripMat, bx, CH.stripY, CH.bayCenterZ - CH.bayLen / 2);
+      lineB.name = stripTag('nord');
+      lineB.castShadow = false;
+      for (const stripMesh of [lineL, lineR, lineB]) {
+        stripMesh.userData = {
+          isChargingBayStrip: true, kind: 'chargingBayStrip', id: bdef.id,
+          bayCenterX: bx, stripTopY: CH.stripTopY
+        };
+      }
+      const stop = part(g, 1.8, 0.14, 0.18, frameDarkMat, bx, CH.padTopY + 0.07, CH.chargerZ + 0.45);
+      stop.name = `ev-charging-bay-p50-${bdef.id}-wheelstop`;
+    }
+  }
+  /* ----- 3. Historisches Sandstein-Flurkreuz ----- */
+  const CR = C.cross;
+  {
+    const def = L.cross;
+    const gy = hAt(def.x, def.z);
+    const g = sub('sandstone-cross-p50', 'flurkreuz', def, {
+      footprintR: 1.8, totalH: CR.totalH, capTopY: gy + CR.capTopY,
+      armBottomY: gy + CR.armBottomY, armTopY: gy + CR.armTopY
+    });
+    const stoneMat = stdMat(CR.stoneColor, 0.95, 0);
+    const stoneDarkMat = stdMat(CR.stoneDarkColor, 0.95, 0);
+    const lower = part(g, CR.baseLowerW, CR.baseLowerH, CR.baseLowerD, stoneDarkMat,
+      0, CR.baseLowerH / 2, 0);
+    lower.name = 'sandstone-cross-p50-base-lower';
+    lower.castShadow = false;
+    const upper = part(g, CR.baseUpperW, CR.baseUpperH, CR.baseUpperD, stoneMat,
+      0, CR.baseUpperBottomY + CR.baseUpperH / 2, 0);
+    upper.name = 'sandstone-cross-p50-base-upper';
+    part(g, CR.collarW, CR.collarH, CR.collarW, stoneDarkMat, 0, CR.collarCenterY, 0)
+      .name = 'sandstone-cross-p50-collar';
+    const shaft = part(g, CR.shaftW, CR.shaftH, CR.shaftW, stoneMat,
+      0, CR.shaftBottomY + CR.shaftH / 2, 0);
+    shaft.name = 'sandstone-cross-p50-shaft';
+    const arm = part(g, CR.armW, CR.armH, CR.armDepth, stoneMat, 0, CR.armCenterY, 0);
+    arm.name = 'sandstone-cross-p50-arm';
+    for (const ex of [-CR.armW / 2 + 0.05, CR.armW / 2 - 0.05]) {
+      part(g, 0.1, CR.armH + 0.06, CR.armDepth + 0.04, stoneDarkMat, ex, CR.armCenterY, 0)
+        .name = `sandstone-cross-p50-armend-${ex < 0 ? 'west' : 'ost'}`;
+    }
+    const cap = new THREE.Mesh(new THREE.ConeGeometry(0.34, CR.capH, 4), stoneDarkMat);
+    cap.name = 'sandstone-cross-p50-cap';
+    cap.position.set(0, CR.capBaseY + CR.capH / 2, 0);
+    cap.rotation.y = Math.PI / 4;
+    cap.castShadow = true;
+    cap.receiveShadow = true;
+    g.add(cap);
+    part(g, 0.36, 0.26, 0.03, stdMat(CR.bronzeColor, 0.4, 0.7), 0, 1.35, CR.shaftW / 2 + 0.015)
+      .name = 'sandstone-cross-p50-plaque';
+    const plaqueFace = canvasPanel(0.32, 0.22, 512, 340, CR.bronzeColor, (g2, Wp, Hp) => {
+      g2.fillStyle = '#8a6a3d';
+      g2.fillRect(0, 0, Wp, Hp);
+      g2.strokeStyle = '#2b2118';
+      g2.lineWidth = 10;
+      g2.strokeRect(10, 10, Wp - 20, Hp - 20);
+      g2.fillStyle = '#2b2118';
+      g2.textAlign = 'center';
+      g2.textBaseline = 'middle';
+      g2.font = '900 84px "Red Hat Display", Arial, sans-serif';
+      g2.fillText('ANNO 1902', Wp / 2, Hp / 2 + 4);
+    });
+    plaqueFace.name = 'sandstone-cross-p50-plaque-face';
+    plaqueFace.position.set(0, 1.35, CR.shaftW / 2 + 0.038);
+    plaqueFace.userData = {
+      isMilestoneCrossPlaque: true, kind: 'crossPlaque', id: def.id, text: 'ANNO 1902'
+    };
+    g.add(plaqueFace);
+    for (const sdef of def.guardStones) {
+      const stone = part(g, CR.guardW, CR.guardH, CR.guardD, stoneDarkMat,
+        sdef.dx, CR.guardH / 2, sdef.dz, sdef.dx < 0 ? 0.35 : -0.35);
+      stone.name = `sandstone-cross-p50-guardstone-${sdef.id}`;
+      part(g, CR.guardW + 0.08, 0.09, CR.guardD + 0.08, stoneMat,
+        sdef.dx, CR.guardH + 0.045, sdef.dz, sdef.dx < 0 ? 0.35 : -0.35)
+        .name = `sandstone-cross-p50-guardstone-${sdef.id}-cap`;
+    }
+  }
+
+  /* ----- 4. Digitale Bus-Abfahrtsstelen, 3,10 m ----- */
+  const BS = C.busStele;
+  const busLedMat = new THREE.MeshStandardMaterial({
+    color: 0x3a2a08, emissive: new THREE.Color(BS.ledEmissive),
+    emissiveIntensity: BS.ledDayIntensity, roughness: 0.4, metalness: 0.05
+  });
+  const busHeadMat = new THREE.MeshStandardMaterial({
+    color: 0x0d3319, emissive: new THREE.Color(BS.headEmissive),
+    emissiveIntensity: BS.headDayIntensity, roughness: 0.4, metalness: 0.05
+  });
+  const steleSteelMat = stdMat(BS.steelColor, 0.45, 0.6);
+  const steleFrameMat = stdMat(BS.frameColor, 0.55, 0.4);
+  for (const def of L.busSteles) {
+    const gy = hAt(def.x, def.z);
+    const g = sub(`bus-stele-p50-${def.id}`, 'busDepartureStele', def, {
+      stopId: def.stopId, text: def.text, footprintR: def.footprintR, totalH: BS.totalH,
+      ledBottomY: gy + BS.ledBottomY, ledTopY: gy + BS.ledTopY,
+      headTopY: gy + BS.headTopY
+    });
+    part(g, 0.95, 0.08, 0.95, HM.concreteDark, 0, 0.04, 0)
+      .name = `bus-stele-p50-${def.id}-pad`;
+    cyl(g, 0.3, 0.36, 0.12, steleFrameMat, 0, 0.14, 0, 14)
+      .name = `bus-stele-p50-${def.id}-base`;
+    const postH = BS.postTopY - BS.postBottomY;
+    part(g, BS.postW, postH, BS.postD, steleSteelMat, 0, BS.postBottomY + postH / 2, 0)
+      .name = `bus-stele-p50-${def.id}-post`;
+    part(g, BS.postW + 0.06, 0.1, BS.postD + 0.06, steleFrameMat, 0, 0.45, 0)
+      .name = `bus-stele-p50-${def.id}-collar`;
+    const housing = part(g, BS.housingW, BS.ledH, BS.housingD, steleFrameMat, 0, BS.ledCenterY, 0);
+    housing.name = `bus-stele-p50-${def.id}-housing`;
+    const ledPanel = part(g, BS.panelW, BS.ledPanelH, 0.05, busLedMat, 0, BS.ledCenterY, 0.095);
+    ledPanel.name = `bus-stele-p50-${def.id}-ledpanel`;
+    ledPanel.castShadow = false;
+    ledPanel.userData = {
+      isBusLedPanel: true, kind: 'busLedPanel', id: def.id,
+      x: def.x, z: def.z, groundY: gy,
+      ledBottomY: BS.ledPanelBottomY, ledTopY: BS.ledPanelTopY
+    };
+    const ledFace = canvasPanel(BS.panelW, BS.ledPanelH, 1024, 640, BS.ledEmissive, (g2, Wp, Hp) => {
+      g2.fillStyle = '#ffb02e';
+      g2.fillRect(0, 0, Wp, Hp);
+      g2.fillStyle = '#241806';
+      g2.textAlign = 'center';
+      g2.textBaseline = 'middle';
+      g2.font = '900 150px "Red Hat Display", Arial, sans-serif';
+      g2.fillText('LINIE 610', Wp / 2, Hp / 2 - 82);
+      g2.font = '800 128px "Red Hat Display", Arial, sans-serif';
+      g2.fillText('BRAMSCHE', Wp / 2, Hp / 2 + 92);
+    });
+    ledFace.name = `bus-stele-p50-${def.id}-ledface`;
+    ledFace.position.set(0, BS.ledCenterY, 0.126);
+    ledFace.userData = {
+      isBusLedFace: true, kind: 'busLedFace', id: def.id, text: def.text
+    };
+    g.add(ledFace);
+    const ledBack = part(g, BS.panelW, BS.ledPanelH, 0.04, busLedMat, 0, BS.ledCenterY, -0.095);
+    ledBack.name = `bus-stele-p50-${def.id}-ledpanel-back`;
+    ledBack.castShadow = false;
+    ledBack.userData = { ...ledPanel.userData, isBusLedPanel: false, kind: 'busLedPanelBack' };
+    const headFrame = part(g, BS.housingW, BS.headH, BS.housingD, steleFrameMat, 0, BS.headCenterY, 0);
+    headFrame.name = `bus-stele-p50-${def.id}-headframe`;
+    const headSign = part(g, BS.panelW, 0.19, 0.04, busHeadMat, 0, BS.headCenterY, 0.09);
+    headSign.name = `bus-stele-p50-${def.id}-headsign`;
+    headSign.castShadow = false;
+    headSign.userData = {
+      isBusHeadSign: true, kind: 'busHeadSign', id: def.id,
+      x: def.x, z: def.z, groundY: gy,
+      headBottomY: BS.headBottomY, headTopY: BS.headTopY
+    };
+    const headFace = canvasPanel(BS.panelW, 0.19, 640, 190, BS.headEmissive, (g2, Wp, Hp) => {
+      g2.fillStyle = '#1f7a3d';
+      g2.fillRect(0, 0, Wp, Hp);
+      g2.strokeStyle = '#f5f2e6';
+      g2.lineWidth = 10;
+      g2.strokeRect(10, 10, Wp - 20, Hp - 20);
+      g2.fillStyle = '#f5f2e6';
+      g2.textAlign = 'center';
+      g2.textBaseline = 'middle';
+      g2.font = '900 130px "Red Hat Display", Arial, sans-serif';
+      g2.fillText('H', Wp / 2, Hp / 2 + 5);
+    });
+    headFace.name = `bus-stele-p50-${def.id}-headface`;
+    headFace.position.set(0, BS.headCenterY, 0.116);
+    headFace.userData = {
+      isBusHeadFace: true, kind: 'busHeadFace', id: def.id, text: 'H'
+    };
+    g.add(headFace);
+  }
+  root.userData.pergolaCount = 1;
+  root.userData.pergolaPostCount = 4;
+  root.userData.vitrineCount = 1;
+  root.userData.trophyCount = PG.trophyCount;
+  root.userData.spectatorBenchCount = L.pergola.benches.length;
+  root.userData.chargingStationCount = 1;
+  root.userData.chargerCount = L.charging.chargers.length;
+  root.userData.chargerBandCount = L.charging.chargers.length;
+  root.userData.chargingBayCount = L.charging.bays.length;
+  root.userData.chargingBayStripCount = L.charging.bays.length * 3;
+  root.userData.crossCount = 1;
+  root.userData.guardStoneCount = L.cross.guardStones.length;
+  root.userData.busSteleCount = L.busSteles.length;
+  root.userData.busLedCount = L.busSteles.length;
+  root.userData.busHeadCount = L.busSteles.length;
+  root.userData.pergolaGroundY = hAt(L.pergola.x, L.pergola.z);
+  root.userData.chargingGroundY = hAt(L.charging.x, L.charging.z);
+  root.userData.crossGroundY = hAt(L.cross.x, L.cross.z);
+  root.userData.busSteleGroundY = L.busSteles.map((d) => hAt(d.x, d.z));
+  root.userData.vitrineLightMaterial = vitrineLightMat;
+  root.userData.chargerBandMaterials = chargerBandMaterials;
+  root.userData.busLedMaterial = busLedMat;
+  root.userData.busHeadMaterial = busHeadMat;
+  root.traverse((o) => { if (o.userData) o.userData.isDynamicEffect = true; });
+  return root;
+}
+/* Schaltet das Vitrinen-Licht (Rueckwand und Leiste teilen
+   ein Material; tags 0,35, abends/nachts 2,2), die 3 Bus-
+   LED-Paneele bernstein (tags 1,2, abends/nachts 2,8), die
+   3 Bus-Koepfe gruen (tags 0,5, abends/nachts 1,8) und die
+   2 Ladebaender mit ihren Bildschirmen (je Saeule ein
+   eigenes Material, sanft pulsierend ueber elapsed mit
+   Phasenversatz) ueber reines emissive um - 0 neue
+   PointLights. Ohne Baum: Zaehler 0, die Basis-Regeln
+   trotzdem als reine Werte zurueckgegeben (NaN-sicher). */
+export function updateMilestoneP50(p50, hour, elapsed) {
+  const glow = milestoneP50GlowAt(hour, elapsed);
+  let vitrines = 0;
+  let chargers = 0;
+  let busSteles = 0;
+  if (p50 && typeof p50.traverse === 'function') {
+    p50.traverse((o) => {
+      if (!o || !o.userData || !o.material || !('emissiveIntensity' in o.material)) return;
+      if (o.userData.isMilestoneVitrineLight) {
+        o.material.emissiveIntensity = glow.vitrine;
+        vitrines++;
+      }
+      if (o.userData.isChargerBand) {
+        o.material.emissiveIntensity = o.userData.chargeIndex === 1 ? glow.charger1 : glow.charger0;
+        chargers++;
+      }
+      if (o.userData.isBusLedPanel) {
+        o.material.emissiveIntensity = glow.busLed;
+        busSteles++;
+      }
+      if (o.userData.isBusHeadSign) {
+        o.material.emissiveIntensity = glow.busHead;
+      }
+    });
+  }
+  return {
+    vitrines, chargers, busSteles,
+    vitrineIntensity: glow.vitrine,
+    busLedIntensity: glow.busLed,
+    busHeadIntensity: glow.busHead,
+    charger0Intensity: glow.charger0,
+    charger1Intensity: glow.charger1
+  };
+}
+
+/* ---- Grafik-Detail Pfeiler 51 (Web, 1:1-Massstab): St.-Martin-
+   Kirchhof-Steinbogen (3,15 m) mit 4 warmen Turm-Bodenstrahlern,
+   Gasthof-Laternenbogen (3,40 m Kopffreiheit) mit 3 Kugellaternen,
+   historischer Heuwagen-Unterstand (3,20 m) mit Holz-Heuwagen und
+   4 beleuchtete blaue deutsche "P"-Parkplatzschilder (2,85 m) als
+   EINE Gruppe `hesepe-church-arch-p51`
+   (userData.isDynamicEffect = true, 0 neue PointLights,
+   statisches Welt-Budget unveraendert 353/27/3985). Alle Teile
+   stehen exakt auf heightAt (Standard: groundHeightAt).
+   Steinbogen (256,8, 76,8) im Suedost-Teil des Kirchhofs: Saeulen
+   5,2 m oestlich der Fahrbahnmitte der Ortsstrasse x = 262,
+   Luecke zur Kirche (Schiff bis x = 256, z bis 71) und zur
+   Kirchen-Tuerachse (x = 250) sowie zum Vorplatz aus Pfeiler 33
+   (Stufen (250, 40,9), Poller z = 38,6, Kandelaber) bleibt frei.
+   Die 4 Bodenstrahler stehen an Turm- und Schiff-Ostwegen ausser-
+   halb aller Fahrbahnen, Haeuser und Pfeiler-Anker. Gasthof-
+   Laternenbogen (27, 21,5) am Dorf-Cafe-Vorplatz: 10,5 m ab
+   Fahrbahnmitte der Hauptstrasse (z = 32, Vorgabe >= 5,0 m),
+   Querbalken 3,20..3,40 m, 3 warme Kugellaternen darunter.
+   Heuwagen-Unterstand (-96, 192) am Suedwiesenrand: >= 40 m ab
+   Fahrbahnkante B218 und >= 10 m zu Haeusern (Vorgabe >= 10 m),
+   4 Holzpfosten, rotes Ziegeldach 2,70..3,20 m, Heuwagen mit
+   4 Raedern und goldgelber Heuladung. Die 4 blauen "P"-Schilder
+   (2,15..2,85 m, #164ab2) stehen an freien Parkraendern:
+   Hauptstrasse-West (-90, 39; Mitte z = 32, Abstand 7,0 m),
+   Dorf-LAB (44, 39,5; Abstand 7,5 m), Ortskern Kirche
+   (268, 66; Mitte x = 262, Abstand 6,0 m) und Bahnhof-Ost
+   (330, 39,5; Mitte x = 335 bzw. z = 32, Abstand 5,0 m) -
+   alle >= 4,5 m ab Fahrbahnmitte. Bodenstrahler, Kugellaternen
+   und weisse "P"-Leuchtfelder folgen in updateChurchArchP51
+   der Stunde (ueber reines emissive). ---- */
+export const CHURCH_ARCH_P51_CFG = {
+  reference: { playerH: 1.75 },
+  churchArch: {
+    totalH: 3.15, lintelBottomY: 2.8, lintelTopY: 3.15, lintelH: 0.35,
+    lintelD: 0.85, lintelLen: 5.1,
+    pillarW: 0.62, pillarZ: 1.9, pillarBottomY: 0.47, pillarTopY: 2.8,
+    plinthW: 0.9, plinthH: 0.12, plinthTopY: 0.12,
+    baseW: 0.8, baseH: 0.35, baseTopY: 0.47,
+    capitalW: 0.8, capitalH: 0.18, capitalBottomY: 2.62,
+    keystoneD: 0.12, keystoneW: 0.5,
+    stoneColor: 0x9a9484, stoneDarkColor: 0x7d786a,
+    uplight: {
+      count: 4, canR: 0.14, canH: 0.18, flangeR: 0.2, flangeH: 0.03,
+      lensR: 0.11, lensH: 0.04, lensY0: 0.18, lensY1: 0.22,
+      color: 0xffc98a, dayIntensity: 0.15, nightIntensity: 2.8,
+      bodyColor: 0x2e3236
+    }
+  },
+  gasthofArch: {
+    headroomY: 3.2, beamBottomY: 3.2, beamH: 0.2, beamTopY: 3.4,
+    beamLen: 5.4, beamD: 0.36,
+    postSize: 0.34, postX: 2.2, postBottomY: 0.25, postTopY: 3.2,
+    postCount: 2,
+    plinthW: 0.62, plinthH: 0.25,
+    capW: 0.5, capH: 0.14, capBottomY: 3.06,
+    globeR: 0.14, globeY: 2.95, globeBottomY: 2.81, globeTopY: 3.09,
+    globeXs: [-1.3, 0, 1.3], globeCount: 3,
+    rodR: 0.018, rodBottomY: 3.09, rodTopY: 3.2,
+    color: 0xffd9a0, dayIntensity: 0.25, nightIntensity: 2.6,
+    woodColor: 0x4a3826, ironColor: 0x2e3236, stoneColor: 0x7d786a,
+    minCentreClearM: 5.0
+  },
+  hayShelter: {
+    totalH: 3.2, ridgeY: 3.2, eaveY: 2.7, roofRise: 0.5, roofRun: 2.9,
+    roofW: 7.2, roofThick: 0.09,
+    postSize: 0.18, postX: 3.0, postZ: 2.2, postTopY: 2.7, postCount: 4,
+    beamH: 0.14, beamBottomY: 2.56, beamLenX: 6.4, beamLenZ: 4.8,
+    padW: 7.6, padD: 5.6, padH: 0.06,
+    wagon: {
+      bedLen: 3.4, bedW: 1.7, bedTopY: 0.92, bedThick: 0.08,
+      railTopY: 1.32, stakeCount: 4,
+      wheelR: 0.55, wheelX: 1.15, wheelZ: 0.95, axleY: 0.61, wheelCount: 4,
+      hayTopY: 1.9, shaftLen: 2.0, shaftAngle: 0.38
+    },
+    woodColor: 0x8a6a3d, woodDarkColor: 0x6b4f2a,
+    roofColor: 0x9a3b2a, hayColor: 0xd9a441, hayDarkColor: 0xb5772f,
+    ironColor: 0x2e3236, padColor: 0x8f897b,
+    minRoadClearM: 10, minHouseClearM: 10
+  },
+  parkingSign: {
+    count: 4, totalH: 2.85, panelTopY: 2.85, panelY0: 2.15, panelH: 0.7,
+    panelW: 0.9, panelD: 0.06,
+    postR: 0.05, postTopY: 2.5, baseR: 0.16, baseH: 0.08,
+    fieldW: 0.62, fieldH: 0.5, fieldCentreY: 2.5,
+    blueColor: 0x164ab2, fieldColor: 0xffffff,
+    fieldDayIntensity: 0.35, fieldNightIntensity: 2.2,
+    postColor: 0x8a8d90, minCentreClearM: 4.5
+  }
+};
+export const CHURCH_ARCH_P51_LAYOUT = {
+  churchArch: {
+    id: 'kirchhof-steinbogen', label: 'St.-Martin-Kirchhof-Steinbogen',
+    x: 256.8, z: 76.8, ry: 0, footprintR: 2.4,
+    footprint: { hw: 0.55, hd: 2.25 },
+    uplights: [
+      {
+        id: 'strahler-suedost', label: 'Turm-Bodenstrahler Suedost',
+        x: 254.8, z: 40.6, footprintR: 0.25
+      },
+      {
+        id: 'strahler-suedwest', label: 'Turm-Bodenstrahler Suedwest',
+        x: 245.2, z: 40.6, footprintR: 0.25
+      },
+      {
+        id: 'strahler-ost-nord', label: 'Kirchen-Bodenstrahler Ost Nord',
+        x: 257.3, z: 50, footprintR: 0.25
+      },
+      {
+        id: 'strahler-ost-sued', label: 'Kirchen-Bodenstrahler Ost Sued',
+        x: 257.3, z: 69.5, footprintR: 0.25
+      }
+    ]
+  },
+  gasthofArch: {
+    id: 'gasthof-laternenbogen', label: 'Gasthof-Laternenbogen am Dorf-Cafe',
+    x: 27, z: 21.5, ry: 0, footprintR: 2.6, roadId: 'hauptstrasse',
+    centreDistM: 10.5,
+    footprint: { hw: 2.5, hd: 0.6 }
+  },
+  hayShelter: {
+    id: 'heuwagen-unterstand', label: 'Historischer Heuwagen-Unterstand',
+    x: -96, z: 192, ry: 0, footprintR: 4.2,
+    footprint: { hw: 3.6, hd: 2.8 }
+  },
+  parkingSigns: [
+    {
+      id: 'hauptstrasse-west', label: 'Parkplatzschild Hauptstrasse-West',
+      x: -90, z: 39, ry: Math.PI, footprintR: 0.55, roadId: 'hauptstrasse',
+      centreDistM: 7.0, footprint: { hw: 0.45, hd: 0.3 }
+    },
+    {
+      id: 'dorf-lab', label: 'Parkplatzschild Dorf-LAB',
+      x: 44, z: 39.5, ry: Math.PI, footprintR: 0.55, roadId: 'hauptstrasse',
+      centreDistM: 7.5, footprint: { hw: 0.45, hd: 0.3 }
+    },
+    {
+      id: 'ortskern-kirche', label: 'Parkplatzschild Ortskern Kirche',
+      x: 268, z: 66, ry: -Math.PI / 2, footprintR: 0.55, roadId: 'ort-kirche',
+      centreDistM: 6.0, footprint: { hw: 0.3, hd: 0.45 }
+    },
+    {
+      id: 'bahnhof-ost', label: 'Parkplatzschild Bahnhof-Ost',
+      x: 330, z: 39.5, ry: Math.PI, footprintR: 0.55, roadId: 'ort-bahnhof',
+      centreDistM: 5.0, footprint: { hw: 0.45, hd: 0.3 }
+    }
+  ]
+};
+export function churchUplightIntensityAt(hour) {
+  return ruralLightOnAt(hour)
+    ? CHURCH_ARCH_P51_CFG.churchArch.uplight.nightIntensity
+    : CHURCH_ARCH_P51_CFG.churchArch.uplight.dayIntensity;
+}
+export function gasthofLanternIntensityAt(hour) {
+  return ruralLightOnAt(hour)
+    ? CHURCH_ARCH_P51_CFG.gasthofArch.nightIntensity
+    : CHURCH_ARCH_P51_CFG.gasthofArch.dayIntensity;
+}
+export function parkingSignIntensityAt(hour) {
+  return ruralLightOnAt(hour)
+    ? CHURCH_ARCH_P51_CFG.parkingSign.fieldNightIntensity
+    : CHURCH_ARCH_P51_CFG.parkingSign.fieldDayIntensity;
+}
+/* Alle Teile als EINE Gruppe `hesepe-church-arch-p51`
+   (userData.isDynamicEffect = true, 0 neue PointLights) mit
+   9 Untergruppen (Kirchhof-Steinbogen, 4 Bodenstrahler,
+   Gasthof-Laternenbogen, Heuwagen-Unterstand und 4 "P"-
+   Parkplatzschilder). Jede Untergruppe steht exakt auf
+   heightAt(x, z) (Standard: groundHeightAt) und traegt
+   kind/id/label/x/z/ry/groundY/Fussabdruck in ihren userData;
+   Bodenstrahler-Linsen, Kugellaternen und "P"-Leuchtfelder
+   werden von updateChurchArchP51 ueber emissiveIntensity
+   geschaltet. */
+export function createChurchArchP51(heightAt = groundHeightAt) {
+  const hAt = typeof heightAt === 'function' ? heightAt : groundHeightAt;
+  const C = CHURCH_ARCH_P51_CFG;
+  const L = CHURCH_ARCH_P51_LAYOUT;
+  const root = new THREE.Group();
+  root.name = 'hesepe-church-arch-p51';
+  root.userData.isDynamicEffect = true;
+  const part = (parent, w, h, d, mat, x, y, z, ry = 0) => {
+    const m = boxMesh(parent, w, h, d, mat, x, y, z, ry);
+    m.castShadow = true;
+    return m;
+  };
+  const cyl = (parent, rTop, rBot, h, mat, x, y, z, seg = 14) => {
+    const m = new THREE.Mesh(new THREE.CylinderGeometry(rTop, rBot, h, seg), mat);
+    m.position.set(x, y, z);
+    m.castShadow = true;
+    m.receiveShadow = true;
+    parent.add(m);
+    return m;
+  };
+  const sub = (parent, name, userData) => {
+    const g = new THREE.Group();
+    g.name = name;
+    g.userData = { isDynamicEffect: true, isChurchArchP51: true, ...userData };
+    parent.add(g);
+    return g;
+  };
+  const roofSlabsZ = (parent, ridgeY, eaveY, run, rise, thick, widthX, mat, namePrefix) => {
+    const ang0 = Math.atan2(rise, run);
+    const riseEff = rise - thick * Math.cos(ang0);
+    const ang = Math.atan2(riseEff, run);
+    const len = Math.hypot(run, riseEff);
+    const midY = (ridgeY + eaveY) / 2;
+    const slabSued = part(parent, widthX, thick, len, mat, 0, midY, run / 2);
+    slabSued.name = `${namePrefix}-sued`;
+    slabSued.rotation.x = ang;
+    const slabNord = part(parent, widthX, thick, len, mat, 0, midY, -run / 2);
+    slabNord.name = `${namePrefix}-nord`;
+    slabNord.rotation.x = -ang;
+    return { slabSued, slabNord, angle: ang };
+  };
+  /* ----- (1) St.-Martin-Kirchhof-Steinbogen, 3,15 m ----- */
+  const A = C.churchArch;
+  const archDef = L.churchArch;
+  const archGy = hAt(archDef.x, archDef.z);
+  const arch = sub(root, 'kirchhof-steinbogen-p51', {
+    kind: 'kirchhofSteinbogen', id: archDef.id, label: archDef.label,
+    x: archDef.x, z: archDef.z, ry: archDef.ry, groundY: archGy,
+    footprint: archDef.footprint, footprintR: archDef.footprintR,
+    totalH: A.totalH, roofTopY: archGy + A.totalH,
+    lintelBottomY: archGy + A.lintelBottomY, lintelTopY: archGy + A.lintelTopY,
+    clearW: 2 * (A.pillarZ - A.pillarW / 2)
+  });
+  arch.position.set(archDef.x, archGy, archDef.z);
+  arch.rotation.y = archDef.ry || 0;
+  const stoneMat = stdMat(A.stoneColor, 0.96, 0);
+  const stoneDarkMat = stdMat(A.stoneDarkColor, 0.96, 0);
+  const shaftH = A.pillarTopY - A.pillarBottomY;
+  for (const side of [-1, 1]) {
+    const tag = side < 0 ? 'nord' : 'sued';
+    const pz = side * A.pillarZ;
+    const plinth = part(arch, A.plinthW, A.plinthH, A.plinthW, stoneDarkMat,
+      0, A.plinthH / 2, pz);
+    plinth.name = `church-arch-p51-sockelplatte-${tag}`;
+    const baseHgt = A.baseTopY - A.plinthTopY;
+    const base = part(arch, A.baseW, baseHgt, A.baseW, stoneMat,
+      0, A.plinthTopY + baseHgt / 2, pz);
+    base.name = `church-arch-p51-saeulenfuss-${tag}`;
+    const shaft = part(arch, A.pillarW, shaftH - (A.baseTopY - A.pillarBottomY) - A.capitalH,
+      A.pillarW, stoneMat, 0, (A.baseTopY + A.capitalBottomY) / 2, pz);
+    shaft.name = `church-arch-p51-saeulenschaft-${tag}`;
+    const cap = part(arch, A.capitalW, A.capitalH, A.capitalW, stoneDarkMat,
+      0, A.capitalBottomY + A.capitalH / 2, pz);
+    cap.name = `church-arch-p51-kapitell-${tag}`;
+  }
+  const lintel = part(arch, A.lintelD, A.lintelH, A.lintelLen, stoneMat,
+    0, A.lintelBottomY + A.lintelH / 2, 0);
+  lintel.name = 'church-arch-p51-bogenbalken';
+  for (const side of [-1, 1]) {
+    const tag = side < 0 ? 'west' : 'ost';
+    const key = part(arch, A.keystoneD, A.lintelH, A.keystoneW, stoneDarkMat,
+      side * (A.lintelD / 2 + A.keystoneD / 2 - 0.02),
+      A.lintelBottomY + A.lintelH / 2, 0);
+    key.name = `church-arch-p51-schlussstein-${tag}`;
+  }
+  /* 4 warme Turm-Bodenstrahler (emissive, 0 PointLights). */
+  const U = A.uplight;
+  const uplightBodyMat = stdMat(U.bodyColor, 0.5, 0.6);
+  const uplightMat = new THREE.MeshStandardMaterial({
+    color: U.color, emissive: new THREE.Color(U.color),
+    emissiveIntensity: U.dayIntensity, roughness: 0.4, metalness: 0
+  });
+  const uplightGroundY = [];
+  for (const def of archDef.uplights) {
+    const gy = hAt(def.x, def.z);
+    uplightGroundY.push(gy);
+    const g = sub(root, `kirchen-bodenstrahler-${def.id}`, {
+      kind: 'turmBodenstrahler', id: def.id, label: def.label,
+      x: def.x, z: def.z, ry: 0, groundY: gy,
+      footprintR: def.footprintR, lensY0: gy + U.lensY0, lensY1: gy + U.lensY1
+    });
+    g.position.set(def.x, gy, def.z);
+    const flange = cyl(g, U.flangeR, U.flangeR, U.flangeH, uplightBodyMat,
+      0, U.flangeH / 2, 0, 16);
+    flange.name = `church-arch-p51-strahler-${def.id}-flansch`;
+    flange.castShadow = false;
+    const canHgt = U.canH - U.flangeH;
+    const can = cyl(g, U.canR, U.canR * 1.08, canHgt, uplightBodyMat,
+      0, U.flangeH + canHgt / 2, 0, 16);
+    can.name = `church-arch-p51-strahler-${def.id}-gehaeuse`;
+    const lens = cyl(g, U.lensR, U.lensR, U.lensH, uplightMat,
+      0, U.lensY0 + U.lensH / 2, 0, 16);
+    lens.name = `church-arch-p51-strahler-${def.id}-linse`;
+    lens.castShadow = false;
+    lens.userData = {
+      isChurchArchP51: true, isChurchUplightLens: true, kind: 'bodenstrahlerLinse',
+      id: def.id, bottomY: U.lensY0, topY: U.lensY1
+    };
+  }
+  const uplightMaterials = [uplightMat];
+  /* ----- (2) Gasthof-Laternenbogen, 3,40 m Kopffreiheit ----- */
+  const G = C.gasthofArch;
+  const gastDef = L.gasthofArch;
+  const gastGy = hAt(gastDef.x, gastDef.z);
+  const gast = sub(root, 'gasthof-laternenbogen', {
+    kind: 'gasthofLaternenbogen', id: gastDef.id, label: gastDef.label,
+    x: gastDef.x, z: gastDef.z, ry: gastDef.ry, groundY: gastGy,
+    footprint: gastDef.footprint, footprintR: gastDef.footprintR,
+    roadId: gastDef.roadId, centreDistM: gastDef.centreDistM,
+    headroomY: G.headroomY, beamBottomY: gastGy + G.beamBottomY,
+    beamTopY: gastGy + G.beamTopY, totalH: G.beamTopY, postCount: G.postCount
+  });
+  gast.position.set(gastDef.x, gastGy, gastDef.z);
+  gast.rotation.y = gastDef.ry || 0;
+  const gastWoodMat = stdMat(G.woodColor, 0.9, 0);
+  const gastStoneMat = stdMat(G.stoneColor, 0.96, 0);
+  const gastIronMat = stdMat(G.ironColor, 0.5, 0.6);
+  const gastPostH = G.postTopY - G.postBottomY;
+  for (const side of [-1, 1]) {
+    const tag = side < 0 ? 'west' : 'ost';
+    const px = side * G.postX;
+    const plinth = part(gast, G.plinthW, G.plinthH, G.plinthW, gastStoneMat,
+      px, G.plinthH / 2, 0);
+    plinth.name = `gasthof-p51-sockel-${tag}`;
+    plinth.castShadow = false;
+    const post = part(gast, G.postSize, gastPostH, G.postSize, gastWoodMat,
+      px, G.postBottomY + gastPostH / 2, 0);
+    post.name = `gasthof-p51-pfosten-${tag}`;
+    const cap = part(gast, G.capW, G.capH, G.capW, gastWoodMat,
+      px, G.capBottomY + G.capH / 2, 0);
+    cap.name = `gasthof-p51-pfostenkappe-${tag}`;
+    const brace = part(gast, 0.12, 0.95, 0.12, gastWoodMat,
+      px - side * 0.34, G.postTopY - 0.46, 0);
+    brace.name = `gasthof-p51-strebe-${tag}`;
+    brace.rotation.z = side * 0.65;
+  }
+  const beam = part(gast, G.beamLen, G.beamH, G.beamD, gastWoodMat,
+    0, G.beamBottomY + G.beamH / 2, 0);
+  beam.name = 'gasthof-p51-querbalken';
+  const beamTrim = part(gast, G.beamLen, 0.06, G.beamD + 0.08, gastIronMat,
+    0, G.beamTopY - 0.03, 0);
+  beamTrim.name = 'gasthof-p51-balkenkappe';
+  const globeMat = new THREE.MeshStandardMaterial({
+    color: G.color, emissive: new THREE.Color(G.color),
+    emissiveIntensity: G.dayIntensity, roughness: 0.35, metalness: 0.05
+  });
+  G.globeXs.forEach((gx, gi) => {
+    const rodH = G.rodTopY - G.rodBottomY;
+    const rod = cyl(gast, G.rodR, G.rodR, rodH, gastIronMat,
+      gx, G.rodBottomY + rodH / 2, 0, 8);
+    rod.name = `gasthof-p51-laternenstab-${gi}`;
+    rod.castShadow = false;
+    const capDisc = cyl(gast, 0.055, 0.07, 0.04, gastIronMat, gx, G.globeTopY + 0.02, 0, 10);
+    capDisc.name = `gasthof-p51-laternenkappe-${gi}`;
+    const globe = new THREE.Mesh(new THREE.SphereGeometry(G.globeR, 14, 10), globeMat);
+    globe.name = `gasthof-p51-kugellaterne-${gi}`;
+    globe.position.set(gx, G.globeY, 0);
+    globe.castShadow = false;
+    globe.receiveShadow = true;
+    globe.userData = {
+      isChurchArchP51: true, isGasthofGlobe: true, kind: 'kugellaterne',
+      id: gastDef.id, bottomY: G.globeBottomY, topY: G.globeTopY, centreY: G.globeY
+    };
+    gast.add(globe);
+  });
+  const globeMaterials = [globeMat];
+  /* ----- (3) Historischer Heuwagen-Unterstand, 3,20 m ----- */
+  const S = C.hayShelter;
+  const hayDef = L.hayShelter;
+  const hayGy = hAt(hayDef.x, hayDef.z);
+  const shelter = sub(root, 'heuwagen-unterstand', {
+    kind: 'heuwagenUnterstand', id: hayDef.id, label: hayDef.label,
+    x: hayDef.x, z: hayDef.z, ry: hayDef.ry, groundY: hayGy,
+    footprint: hayDef.footprint, footprintR: hayDef.footprintR,
+    totalH: S.totalH, roofTopY: hayGy + S.totalH,
+    ridgeY: S.ridgeY, eaveY: S.eaveY, postCount: S.postCount,
+    wheelCount: S.wagon.wheelCount, hayTopY: S.wagon.hayTopY
+  });
+  shelter.position.set(hayDef.x, hayGy, hayDef.z);
+  shelter.rotation.y = hayDef.ry || 0;
+  const shelterWoodMat = stdMat(S.woodColor, 0.9, 0);
+  const shelterWoodDarkMat = stdMat(S.woodDarkColor, 0.92, 0);
+  const shelterRoofMat = stdMat(S.roofColor, 0.9, 0.02);
+  const shelterIronMat = stdMat(S.ironColor, 0.5, 0.6);
+  const pad = part(shelter, S.padW, S.padH, S.padD, stdMat(S.padColor, 1, 0),
+    0, S.padH / 2, 0);
+  pad.name = 'hay-shelter-p51-kiespad';
+  pad.castShadow = false;
+  const shelterPostH = S.postTopY - S.padH;
+  for (const px of [-S.postX, S.postX]) {
+    for (const pz of [-S.postZ, S.postZ]) {
+      const tag = `${px < 0 ? 'west' : 'ost'}-${pz < 0 ? 'nord' : 'sued'}`;
+      const post = part(shelter, S.postSize, shelterPostH, S.postSize,
+        shelterWoodDarkMat, px, S.padH + shelterPostH / 2, pz);
+      post.name = `hay-shelter-p51-pfosten-${tag}`;
+      const foot = part(shelter, 0.34, 0.1, 0.34, shelterWoodMat,
+        px, S.padH + 0.05, pz);
+      foot.name = `hay-shelter-p51-pfostenfuss-${tag}`;
+    }
+  }
+  const shelterBeamCY = S.beamBottomY + S.beamH / 2;
+  for (const pz of [-S.postZ, S.postZ]) {
+    const tag = pz < 0 ? 'nord' : 'sued';
+    const sideBeam = part(shelter, S.beamLenX, S.beamH, 0.14, shelterWoodMat,
+      0, shelterBeamCY, pz);
+    sideBeam.name = `hay-shelter-p51-traufbalken-${tag}`;
+  }
+  for (const px of [-S.postX, S.postX]) {
+    const tag = px < 0 ? 'west' : 'ost';
+    const endBeam = part(shelter, 0.14, S.beamH, S.beamLenZ, shelterWoodMat,
+      px, shelterBeamCY, 0);
+    endBeam.name = `hay-shelter-p51-endbalken-${tag}`;
+  }
+  roofSlabsZ(shelter, S.ridgeY, S.eaveY, S.roofRun, S.roofRise,
+    S.roofThick, S.roofW, shelterRoofMat, 'hay-shelter-p51-dach');
+  const ridgeCap = part(shelter, S.roofW, 0.09, 0.24, shelterWoodDarkMat,
+    0, S.ridgeY - 0.06, 0);
+  ridgeCap.name = 'hay-shelter-p51-firstkappe';
+  /* Holz-Heuwagen unter dem Dach: Ladeflaeche, Seitenrunge,
+     4 Raeder mit Speichen, Achsen, Deichsel und Heuladung. */
+  const Wg = S.wagon;
+  const wagon = sub(shelter, 'holz-heuwagen', {
+    kind: 'holzHeuwagen', id: hayDef.id, label: hayDef.label,
+    x: hayDef.x, z: hayDef.z, ry: 0, groundY: hayGy,
+    bedLen: Wg.bedLen, bedW: Wg.bedW, bedTopY: Wg.bedTopY,
+    wheelCount: Wg.wheelCount, hayTopY: Wg.hayTopY
+  });
+  wagon.position.set(0, 0, 0);
+  const bedMat = shelterWoodMat;
+  const bed = part(wagon, Wg.bedLen, Wg.bedThick, Wg.bedW, bedMat,
+    0, Wg.bedTopY - Wg.bedThick / 2, 0);
+  bed.name = 'hay-wagon-p51-ladeboden';
+  for (let bi = 0; bi < 5; bi++) {
+    const bz = -Wg.bedW / 2 + 0.2 + bi * ((Wg.bedW - 0.4) / 4);
+    const plank = part(wagon, Wg.bedLen - 0.1, 0.03, 0.26, shelterWoodDarkMat,
+      0, Wg.bedTopY + 0.015, bz);
+    plank.name = `hay-wagon-p51-ladenbohle-${bi}`;
+    plank.castShadow = false;
+  }
+  for (const side of [-1, 1]) {
+    const tag = side < 0 ? 'nord' : 'sued';
+    const rail = part(wagon, Wg.bedLen, 0.09, 0.09, shelterWoodDarkMat,
+      0, Wg.railTopY, side * (Wg.bedW / 2 - 0.02));
+    rail.name = `hay-wagon-p51-seitenrunge-oben-${tag}`;
+    const sill = part(wagon, Wg.bedLen, 0.1, 0.08, shelterWoodDarkMat,
+      0, Wg.bedTopY - 0.02, side * (Wg.bedW / 2 - 0.02));
+    sill.name = `hay-wagon-p51-seitenrunge-unten-${tag}`;
+    for (let si = 0; si < Wg.stakeCount; si++) {
+      const sx = -Wg.bedLen / 2 + 0.25 + si * ((Wg.bedLen - 0.5) / (Wg.stakeCount - 1));
+      const stake = part(wagon, 0.08, Wg.railTopY - Wg.bedTopY + 0.1, 0.08,
+        bedMat, sx, (Wg.bedTopY + Wg.railTopY) / 2, side * (Wg.bedW / 2 - 0.02));
+      stake.name = `hay-wagon-p51-rungenpfosten-${tag}-${si}`;
+    }
+  }
+  for (const ax of [-Wg.wheelX, Wg.wheelX]) {
+    const axleTag = ax < 0 ? 'hinten' : 'vorn';
+    const axle = cyl(wagon, 0.055, 0.055, Wg.wheelZ * 2 + 0.1, shelterWoodDarkMat,
+      ax, Wg.axleY, 0, 10);
+    axle.name = `hay-wagon-p51-achse-${axleTag}`;
+    axle.rotation.x = Math.PI / 2;
+  }
+  const wheelDefs = [
+    ['west-nord', -Wg.wheelX, -Wg.wheelZ], ['west-sued', -Wg.wheelX, Wg.wheelZ],
+    ['ost-nord', Wg.wheelX, -Wg.wheelZ], ['ost-sued', Wg.wheelX, Wg.wheelZ]
+  ];
+  for (const [tag, wx, wz] of wheelDefs) {
+    const rim = new THREE.Mesh(new THREE.TorusGeometry(Wg.wheelR - 0.075, 0.045, 8, 24),
+      shelterWoodDarkMat);
+    rim.name = `hay-wagon-p51-rad-${tag}`;
+    rim.position.set(wx, Wg.axleY, wz);
+    rim.castShadow = true;
+    rim.receiveShadow = true;
+    wagon.add(rim);
+    const tyre = new THREE.Mesh(new THREE.TorusGeometry(Wg.wheelR - 0.03, 0.03, 8, 24),
+      shelterIronMat);
+    tyre.name = `hay-wagon-p51-radreif-${tag}`;
+    tyre.position.set(wx, Wg.axleY, wz);
+    tyre.castShadow = true;
+    wagon.add(tyre);
+    const hub = cyl(wagon, 0.11, 0.11, 0.16, shelterWoodMat, wx, Wg.axleY, wz, 12);
+    hub.name = `hay-wagon-p51-radnabe-${tag}`;
+    hub.rotation.x = Math.PI / 2;
+    for (let spi = 0; spi < 4; spi++) {
+      const spoke = part(wagon, (Wg.wheelR - 0.08) * 2, 0.06, 0.05, bedMat,
+        wx, Wg.axleY, wz);
+      spoke.name = `hay-wagon-p51-radspeiche-${tag}-${spi}`;
+      spoke.rotation.z = spi * Math.PI / 4;
+    }
+  }
+  for (const side of [-1, 1]) {
+    const tag = side < 0 ? 'nord' : 'sued';
+    const shaftLenEff = Wg.shaftLen;
+    const shaft = part(wagon, shaftLenEff, 0.09, 0.09, shelterWoodDarkMat,
+      Wg.bedLen / 2 + shaftLenEff / 2 - 0.25, Wg.bedTopY - 0.38,
+      side * (Wg.bedW / 2 - 0.35));
+    shaft.name = `hay-wagon-p51-deichsel-${tag}`;
+    shaft.rotation.z = -Wg.shaftAngle;
+  }
+  const hayMat = stdMat(S.hayColor, 1, 0);
+  const hayDarkMat = stdMat(S.hayDarkColor, 1, 0);
+  const hayMain = new THREE.Mesh(new THREE.SphereGeometry(1, 14, 10), hayMat);
+  hayMain.name = 'hay-wagon-p51-heuladung-haupt';
+  hayMain.position.set(0, 1.15, 0);
+  hayMain.scale.set(1.55, 0.6, 0.78);
+  hayMain.castShadow = true;
+  hayMain.receiveShadow = true;
+  wagon.add(hayMain);
+  const hayTopMesh = new THREE.Mesh(new THREE.SphereGeometry(1, 12, 8), hayDarkMat);
+  hayTopMesh.name = 'hay-wagon-p51-heuladung-oben';
+  hayTopMesh.position.set(-0.15, 1.45, 0.05);
+  hayTopMesh.scale.set(1.1, 0.45, 0.6);
+  hayTopMesh.castShadow = true;
+  wagon.add(hayTopMesh);
+  for (let hi = 0; hi < 3; hi++) {
+    const strand = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.5, 8), hayMat);
+    strand.name = `hay-wagon-p51-heubueschel-${hi}`;
+    strand.position.set(-0.9 + hi * 0.9, 1.68, hi === 1 ? -0.2 : 0.22);
+    strand.castShadow = true;
+    wagon.add(strand);
+  }
+  /* ----- (4) 4 beleuchtete blaue "P"-Parkplatzschilder, 2,85 m ----- */
+  const Pk = C.parkingSign;
+  const parkBlueMat = stdMat(Pk.blueColor, 0.5, 0.05);
+  const parkPostMat = stdMat(Pk.postColor, 0.4, 0.7);
+  const parkFieldMat = new THREE.MeshStandardMaterial({
+    color: Pk.fieldColor, emissive: new THREE.Color(Pk.fieldColor),
+    emissiveIntensity: Pk.fieldDayIntensity, roughness: 0.4, metalness: 0
+  });
+  const parkingGroundY = [];
+  for (const def of L.parkingSigns) {
+    const gy = hAt(def.x, def.z);
+    parkingGroundY.push(gy);
+    const g = sub(root, `park-schild-${def.id}`, {
+      kind: 'parkplatzSchild', id: def.id, label: def.label, roadId: def.roadId,
+      x: def.x, z: def.z, ry: def.ry, groundY: gy,
+      footprint: def.footprint, footprintR: def.footprintR,
+      centreDistM: def.centreDistM,
+      totalH: Pk.totalH, panelTopY: gy + Pk.panelTopY,
+      panelY0: gy + Pk.panelY0, panelBottomY: gy + Pk.panelY0
+    });
+    g.position.set(def.x, gy, def.z);
+    g.rotation.y = def.ry || 0;
+    const baseH = Pk.baseH;
+    const base = cyl(g, Pk.baseR, Pk.baseR * 1.15, baseH, parkPostMat, 0, baseH / 2, -0.08, 14);
+    base.name = `park-schild-p51-${def.id}-fuss`;
+    const postH = Pk.postTopY - baseH;
+    const post = cyl(g, Pk.postR, Pk.postR, postH, parkPostMat,
+      0, baseH + postH / 2, -0.08, 10);
+    post.name = `park-schild-p51-${def.id}-pfosten`;
+    const panelCY = (Pk.panelY0 + Pk.panelTopY) / 2;
+    const panel = part(g, Pk.panelW, Pk.panelH, Pk.panelD, parkBlueMat, 0, panelCY, 0);
+    panel.name = `park-schild-p51-${def.id}-tafel`;
+    const fieldLens = part(g, Pk.fieldW, Pk.fieldH, 0.02, parkFieldMat,
+      0, Pk.fieldCentreY, Pk.panelD / 2 + 0.01);
+    fieldLens.name = `park-schild-p51-${def.id}-leuchtfeld`;
+    fieldLens.castShadow = false;
+    fieldLens.userData = {
+      isChurchArchP51: true, isParkingSignField: true, kind: 'parkLeuchtfeld',
+      id: def.id, bottomY: Pk.fieldCentreY - Pk.fieldH / 2,
+      topY: Pk.fieldCentreY + Pk.fieldH / 2
+    };
+    const pSheet = canvasPanel(Pk.fieldW, Pk.fieldH, 512, 412, Pk.blueColor, (g2, Wp, Hp) => {
+      g2.fillStyle = '#164ab2';
+      g2.fillRect(0, 0, Wp, Hp);
+      g2.strokeStyle = '#ffffff';
+      g2.lineWidth = 14;
+      g2.strokeRect(14, 14, Wp - 28, Hp - 28);
+      g2.fillStyle = '#ffffff';
+      g2.textAlign = 'center';
+      g2.textBaseline = 'middle';
+      g2.font = '900 310px "Red Hat Display", Arial, sans-serif';
+      g2.fillText('P', Wp / 2, Hp / 2 + 12);
+    });
+    pSheet.name = `park-schild-p51-${def.id}-p-blatt`;
+    pSheet.position.set(0, Pk.fieldCentreY, Pk.panelD / 2 + 0.025);
+    g.add(pSheet);
+    const backSheet = canvasPanel(Pk.fieldW, Pk.fieldH, 512, 412, Pk.blueColor, (g2, Wp, Hp) => {
+      g2.fillStyle = '#164ab2';
+      g2.fillRect(0, 0, Wp, Hp);
+      g2.strokeStyle = '#ffffff';
+      g2.lineWidth = 14;
+      g2.strokeRect(14, 14, Wp - 28, Hp - 28);
+      g2.fillStyle = '#ffffff';
+      g2.textAlign = 'center';
+      g2.textBaseline = 'middle';
+      g2.font = '900 310px "Red Hat Display", Arial, sans-serif';
+      g2.fillText('P', Wp / 2, Hp / 2 + 12);
+    });
+    backSheet.name = `park-schild-p51-${def.id}-p-blatt-rueck`;
+    backSheet.position.set(0, Pk.fieldCentreY, -Pk.panelD / 2 - 0.025);
+    backSheet.rotation.y = Math.PI;
+    g.add(backSheet);
+  }
+  const parkingFieldMaterials = [parkFieldMat];
+  root.userData.groupCount = root.children.length;
+  root.userData.churchArchCount = 1;
+  root.userData.uplightCount = U.count;
+  root.userData.gasthofArchCount = 1;
+  root.userData.globeCount = G.globeCount;
+  root.userData.hayShelterCount = 1;
+  root.userData.hayWagonWheelCount = Wg.wheelCount;
+  root.userData.parkingSignCount = L.parkingSigns.length;
+  root.userData.churchArchGroundY = archGy;
+  root.userData.uplightGroundY = uplightGroundY;
+  root.userData.gasthofGroundY = gastGy;
+  root.userData.hayGroundY = hayGy;
+  root.userData.parkingGroundY = parkingGroundY;
+  root.userData.uplightMaterials = uplightMaterials;
+  root.userData.globeMaterials = globeMaterials;
+  root.userData.parkingFieldMaterials = parkingFieldMaterials;
+  root.traverse((o) => { o.userData.isDynamicEffect = true; });
+  return root;
+}
+/* Schaltet die 4 Turm-Bodenstrahler-Linsen (tags 0,15, abends/
+   nachts 2,8), die 3 Gasthof-Kugellaternen (tags 0,25, abends/
+   nachts 2,6) und die 4 weissen "P"-Leuchtfelder (tags 0,35,
+   abends/nachts 2,2) ueber reines emissive um - 0 neue
+   PointLights. Ohne Baum: Zaehler 0, die Intensitaeten trotzdem
+   als reine Regeln zurueckgegeben (NaN-sicher). */
+export function updateChurchArchP51(p51, hour) {
+  const uplightIntensity = churchUplightIntensityAt(hour);
+  const lanternIntensity = gasthofLanternIntensityAt(hour);
+  const signIntensity = parkingSignIntensityAt(hour);
+  let uplights = 0;
+  let globes = 0;
+  let signFields = 0;
+  if (p51 && typeof p51.traverse === 'function') {
+    p51.traverse((o) => {
+      if (!o || !o.userData || !o.material || !('emissiveIntensity' in o.material)) return;
+      if (o.userData.isChurchUplightLens) {
+        o.material.emissiveIntensity = uplightIntensity;
+        uplights++;
+      }
+      if (o.userData.isGasthofGlobe) {
+        o.material.emissiveIntensity = lanternIntensity;
+        globes++;
+      }
+      if (o.userData.isParkingSignField) {
+        o.material.emissiveIntensity = signIntensity;
+        signFields++;
+      }
+    });
+  }
+  return { uplights, globes, signFields, uplightIntensity, lanternIntensity, signIntensity };
+}
+
+/* ---- Grafik-Detail Pfeiler 52 (Web): 9,60-m-Holz-Aussichtsturm
+   "KANALBLICK", 2 Holz-Vogelbeobachtungshuetten (2,65 m),
+   Bluhwiesen- und Naturschutz-Info-Pavillon (2,95 m) und
+   4 beleuchtete Solar-Wegpoller (1,15 m) als EINE Gruppe
+   `hesepe-watchtower-p52` (userData.isDynamicEffect = true,
+   0 neue PointLights, statisches Welt-Budget unveraendert
+   353/27/3985). Alle Teile stehen exakt auf heightAt (Standard:
+   groundHeightAt). Turm (505, 260) oestlich des Stichkanals
+   (Achse x = 460): Fahrbahnkante der B218 (z = 140) >= 107 m,
+   Haeuser >= 143 m (Vorgabe >= 12 m), Baeume >= 9,8 m,
+   Alt-Pfeiler-Anker >= 59 m abseits. Vogelhuetten Ostufer-Nord
+   (486, -140, Front westwaerts zum Kanal) und Westufer
+   (435, -200, Front ostwaerts zum Kanal): Fahrbahnkanten
+   >= 207 m (Vorgabe >= 10 m). Pavillon (488, 282) rund 27,8 m
+   vom Turm entfernt: Fahrbahnkante >= 133 m (Vorgabe >= 7 m),
+   2 Insektenhotels neben den Pfosten. Die 4 Solar-Wegpoller
+   stehen entlang des Zugangs vom Turmfuss zum Pavillon,
+   Fahrbahnkanten >= 121 m (Vorgabe >= 5 m). Gipfellicht des
+   Turms, beleuchtete Natur-Schautafel im Pavillon und die
+   LED-Ringe der Wegpoller folgen in updateWatchtowerP52 der
+   Stunde (ueber reines emissive). ---- */
+export const WATCHTOWER_P52_CFG = {
+  reference: { playerH: 1.75 },
+  tower: {
+    totalH: 9.6,
+    apronW: 5.8, apronH: 0.08,
+    postSize: 0.3, postInset: 1.75, postBottomY: 0, postTopY: 8.4, postCount: 4,
+    podestTopY1: 2.8, podestTopY2: 5.6, podestSlabW: 4.4, podestSlabThick: 0.14,
+    platformTopY: 6.8, platformSlabW: 4.4, platformSlabThick: 0.16,
+    beamT: 0.18,
+    railingTopY: 7.85, railingMidY: 7.3, railingPostSize: 0.12, railingPostInset: 2.02,
+    railingBarT: 0.1, railingBarD: 0.12,
+    roofEaveY: 7.9, roofPeakY: 9.6, roofRun: 2.35, roofRise: 1.7,
+    roofWidth: 4.7, roofThick: 0.1,
+    peakCapW: 0.5, peakCapH: 0.18,
+    summitLightY: 8.7, summitLightR: 0.16,
+    summitColor: 0xffc98a, summitDayIntensity: 0.35, summitNightIntensity: 2.6,
+    woodColor: 0x8a6a3d, woodDarkColor: 0x6b4f2a,
+    roofColor: 0x9a3b2a, ironColor: 0x2e3236, gravelColor: 0x8f897b,
+    minRoadClearM: 12, minHouseClearM: 12
+  },
+  hut: {
+    totalH: 2.65, eaveY: 2.35, roofRise: 0.3, roofRun: 3.4, roofThick: 0.1, roofW: 4.4,
+    bodyW: 3.6, bodyD: 2.8, wallBottomY: 0.08, backWallTopY: 2.65,
+    postSize: 0.16, postX: 1.72, postZ: 1.32, postCount: 4,
+    slitY0: 1.35, slitY1: 2.05,
+    benchSeatTopY: 0.62, benchW: 2.8, benchZ: 0.75,
+    padW: 4.4, padD: 3.8, padH: 0.08,
+    count: 2,
+    woodColor: 0x8a6a3d, woodDarkColor: 0x6b4f2a, roofColor: 0x7a4a34,
+    interiorColor: 0x3a332a, gravelColor: 0x8f897b,
+    minRoadClearM: 10
+  }
+,
+  pavilion: {
+    totalH: 2.95, postCount: 4, postSize: 0.18, postInsetX: 2.0, postInsetZ: 1.6,
+    postBottomY: 0.06, postTopY: 2.4,
+    roofEaveY: 2.4, roofRidgeY: 2.95, roofRise: 0.55, roofRun: 1.9,
+    roofW: 5.2, roofThick: 0.1, gableRise: 0.48, gableHalfSpan: 1.6,
+    panelY0: 1.1, panelY1: 2.05, panelW: 2.2, panelBoardW: 2.6,
+    panelColor: 0xfff6da, panelEmissiveColor: 0xffdf9e,
+    panelDayIntensity: 0.5, panelNightIntensity: 2.2,
+    insectHotelCount: 2, insectHotelX: 2.2,
+    insectBodyBottomY: 0.5, insectBodyTopY: 1.55,
+    padW: 6.4, padD: 4.4, padH: 0.06,
+    woodColor: 0x8a6a3d, woodDarkColor: 0x6b4f2a, roofColor: 0xa83c2a,
+    gravelColor: 0x8f897b,
+    minRoadClearM: 7
+  },
+  bollard: {
+    totalH: 1.15, postTopY: 0.95, ledY0: 0.95, ledY1: 1.15,
+    ledR: 0.105, postR: 0.085, baseR: 0.13, baseH: 0.08,
+    count: 4,
+    ledColor: 0xffc98a, ledDayIntensity: 0.25, ledNightIntensity: 2.8,
+    bodyColor: 0x3a4148, bandColor: 0xd8d5cc,
+    minCentreClearM: 5, minRoadClearM: 5
+  }
+};
+export const WATCHTOWER_P52_LAYOUT = {
+  tower: {
+    id: 'kanalblick', label: 'Holz-Aussichtsturm KANALBLICK',
+    x: 505, z: 260, ry: 0, obstacleR: 3.0,
+    footprint: { hw: 3.6, hd: 5.9 }
+  },
+  huts: [
+    {
+      id: 'ostufer-nord', label: 'Vogelbeobachtungshuette Ostufer Nord',
+      x: 486, z: -140, ry: -Math.PI / 2, footprintR: 2.5,
+      footprint: { hw: 2.2, hd: 2.2 }
+    },
+    {
+      id: 'westufer', label: 'Vogelbeobachtungshuette Westufer',
+      x: 435, z: -200, ry: Math.PI / 2, footprintR: 2.5,
+      footprint: { hw: 2.2, hd: 2.2 }
+    }
+  ],
+  pavilion: {
+    id: 'bluhwiesen-pavillon', label: 'Bluhwiesen- und Naturschutz-Info-Pavillon',
+    x: 488, z: 282, ry: 0,
+    footprint: { hw: 3.2, hd: 2.2 },
+    insectHotels: [
+      { id: 'west', label: 'Insektenhotel West', x: 485.8, z: 282 },
+      { id: 'ost', label: 'Insektenhotel Ost', x: 490.2, z: 282 }
+    ]
+  },
+  bollards: [
+    { id: 'zugang-1', label: 'Solar-Wegpoller Zugang 1', x: 503.0, z: 267.9, footprintR: 0.5, footprint: { hw: 0.35, hd: 0.35 } },
+    { id: 'zugang-2', label: 'Solar-Wegpoller Zugang 2', x: 498.5, z: 272.1, footprintR: 0.5, footprint: { hw: 0.35, hd: 0.35 } },
+    { id: 'zugang-3', label: 'Solar-Wegpoller Zugang 3', x: 494.1, z: 276.2, footprintR: 0.5, footprint: { hw: 0.35, hd: 0.35 } },
+    { id: 'zugang-4', label: 'Solar-Wegpoller Zugang 4', x: 491.1, z: 279.1, footprintR: 0.5, footprint: { hw: 0.35, hd: 0.35 } }
+  ]
+};
+export function watchtowerSummitLightIntensityAt(hour) {
+  return ruralLightOnAt(hour)
+    ? WATCHTOWER_P52_CFG.tower.summitNightIntensity
+    : WATCHTOWER_P52_CFG.tower.summitDayIntensity;
+}
+export function naturePanelLightIntensityAt(hour) {
+  return ruralLightOnAt(hour)
+    ? WATCHTOWER_P52_CFG.pavilion.panelNightIntensity
+    : WATCHTOWER_P52_CFG.pavilion.panelDayIntensity;
+}
+export function solarBollardLedIntensityAt(hour) {
+  return ruralLightOnAt(hour)
+    ? WATCHTOWER_P52_CFG.bollard.ledNightIntensity
+    : WATCHTOWER_P52_CFG.bollard.ledDayIntensity;
+}
+/* Alle Teile als EINE Gruppe `hesepe-watchtower-p52`
+   (userData.isDynamicEffect = true, 0 neue PointLights) mit
+   8 Untergruppen (Aussichtsturm, 2 Vogelhuetten, Pavillon,
+   4 Solar-Wegpoller). Jede Untergruppe steht exakt auf
+   heightAt(x, z) (Standard: groundHeightAt) und traegt
+   kind/id/label/x/z/ry/groundY/Fussabdruck in ihren userData;
+   Gipfellicht, Natur-Schautafel und LED-Ringe werden von
+   updateWatchtowerP52 ueber emissiveIntensity geschaltet. */
+export function createWatchtowerP52(heightAt = groundHeightAt) {
+  const hAt = typeof heightAt === 'function' ? heightAt : groundHeightAt;
+  const C = WATCHTOWER_P52_CFG;
+  const L = WATCHTOWER_P52_LAYOUT;
+  const root = new THREE.Group();
+  root.name = 'hesepe-watchtower-p52';
+  root.userData.isDynamicEffect = true;
+  const part = (parent, w, h, d, mat, x, y, z, ry = 0) => {
+    const m = boxMesh(parent, w, h, d, mat, x, y, z, ry);
+    m.castShadow = true;
+    return m;
+  };
+  const cyl = (parent, rTop, rBot, h, mat, x, y, z, seg = 14) => {
+    const m = new THREE.Mesh(new THREE.CylinderGeometry(rTop, rBot, h, seg), mat);
+    m.position.set(x, y, z);
+    m.castShadow = true;
+    m.receiveShadow = true;
+    parent.add(m);
+    return m;
+  };
+  const sub = (parent, name, userData) => {
+    const g = new THREE.Group();
+    g.name = name;
+    g.userData = { isDynamicEffect: true, isWatchtowerP52: true, ...userData };
+    parent.add(g);
+    return g;
+  };
+  const gableMesh = (parent, halfSpan, rise, thick, mat, xCenter, baseY, name) => {
+    const shape = new THREE.Shape();
+    shape.moveTo(-halfSpan, 0);
+    shape.lineTo(halfSpan, 0);
+    shape.lineTo(0, rise);
+    shape.closePath();
+    const geo = new THREE.ExtrudeGeometry(shape, { depth: thick, bevelEnabled: false });
+    const m = new THREE.Mesh(geo, mat);
+    m.rotation.y = Math.PI / 2;
+    m.position.set(xCenter, baseY, 0);
+    m.castShadow = true;
+    m.receiveShadow = true;
+    m.name = name;
+    parent.add(m);
+    return m;
+  };
+  const roofSlabs = (parent, ridgeY, eaveY, run, rise, thick, widthX, mat, namePrefix) => {
+    const ang0 = Math.atan2(rise, run);
+    const riseEff = rise - thick * Math.cos(ang0);
+    const ang = Math.atan2(riseEff, run);
+    const len = Math.hypot(run, riseEff);
+    const midY = (ridgeY + eaveY) / 2;
+    const slabSued = part(parent, widthX, thick, len, mat, 0, midY, run / 2);
+    slabSued.name = `${namePrefix}-sued`;
+    slabSued.rotation.x = ang;
+    const slabNord = part(parent, widthX, thick, len, mat, 0, midY, -run / 2);
+    slabNord.name = `${namePrefix}-nord`;
+    slabNord.rotation.x = -ang;
+    return { slabSued, slabNord, angle: ang };
+  };
+  /* ----- (1) Holz-Aussichtsturm KANALBLICK, 9,60 m ----- */
+  const Tw = C.tower;
+  const towerDef = L.tower;
+  const towerGy = hAt(towerDef.x, towerDef.z);
+  const tower = sub(root, 'kanalblick-aussichtsturm', {
+    kind: 'aussichtsturm', id: towerDef.id, label: towerDef.label,
+    x: towerDef.x, z: towerDef.z, ry: towerDef.ry, groundY: towerGy,
+    footprint: towerDef.footprint, footprintR: towerDef.obstacleR,
+    totalH: Tw.totalH, roofTopY: towerGy + Tw.totalH,
+    platformY: towerGy + Tw.platformTopY, railingTopY: towerGy + Tw.railingTopY
+  });
+  tower.position.set(towerDef.x, towerGy, towerDef.z);
+  tower.rotation.y = towerDef.ry || 0;
+  const towerWoodMat = stdMat(Tw.woodColor, 0.88, 0);
+  const towerWoodDarkMat = stdMat(Tw.woodDarkColor, 0.9, 0);
+  const towerRoofMat = stdMat(Tw.roofColor, 0.88, 0.02);
+  const towerIronMat = stdMat(Tw.ironColor, 0.5, 0.6);
+  const apron = part(tower, Tw.apronW, Tw.apronH, Tw.apronW, stdMat(Tw.gravelColor, 1, 0), 0, Tw.apronH / 2, 0);
+  apron.name = 'watchtower-p52-vorplatz';
+  apron.castShadow = false;
+  const towerPostH = Tw.postTopY - Tw.postBottomY;
+  const towerPostCY = (Tw.postBottomY + Tw.postTopY) / 2;
+  const towerPostTags = [
+    ['nordwest', -Tw.postInset, -Tw.postInset],
+    ['nordost', Tw.postInset, -Tw.postInset],
+    ['suedwest', -Tw.postInset, Tw.postInset],
+    ['suedost', Tw.postInset, Tw.postInset]
+  ];
+  for (const [tag, px, pz] of towerPostTags) {
+    const post = part(tower, Tw.postSize, towerPostH, Tw.postSize, towerWoodDarkMat, px, towerPostCY, pz);
+    post.name = `watchtower-p52-eckstuetze-${tag}`;
+  }
+  const levelDefs = [
+    { tag: 'podest-1', topY: Tw.podestTopY1, thick: Tw.podestSlabThick, slabW: Tw.podestSlabW },
+    { tag: 'podest-2', topY: Tw.podestTopY2, thick: Tw.podestSlabThick, slabW: Tw.podestSlabW },
+    { tag: 'plattform', topY: Tw.platformTopY, thick: Tw.platformSlabThick, slabW: Tw.platformSlabW }
+  ];
+  const beamLenT = 2 * Tw.postInset + Tw.postSize;
+  for (const lv of levelDefs) {
+    const beamY = lv.topY - lv.thick - Tw.beamT / 2;
+    const beamFB = (tag, z) => {
+      const b = part(tower, beamLenT, Tw.beamT, Tw.beamT, towerWoodMat, 0, beamY, z);
+      b.name = `watchtower-p52-balken-${lv.tag}-${tag}`;
+      return b;
+    };
+    const beamSide = (tag, x) => {
+      const b = part(tower, Tw.beamT, Tw.beamT, beamLenT, towerWoodMat, x, beamY, 0);
+      b.name = `watchtower-p52-balken-${lv.tag}-${tag}`;
+      return b;
+    };
+    beamFB('hinten', -Tw.postInset);
+    beamFB('vorn', Tw.postInset);
+    beamSide('west', -Tw.postInset);
+    beamSide('ost', Tw.postInset);
+    const slab = part(tower, lv.slabW, lv.thick, lv.slabW, towerWoodMat, 0, lv.topY - lv.thick / 2, 0);
+    slab.name = `watchtower-p52-${lv.tag}`;
+  }
+  const braceLevels = [
+    { tag: 'ebene-1', y0: 0.3, y1: 2.45 },
+    { tag: 'ebene-2', y0: 2.95, y1: 5.45 },
+    { tag: 'ebene-3', y0: 5.75, y1: 6.45 }
+  ];
+  const braceSpan = 2 * Tw.postInset;
+  for (const bl of braceLevels) {
+    const riseB = bl.y1 - bl.y0;
+    const lenB = Math.hypot(braceSpan, riseB) * 0.94;
+    const angB = Math.atan2(riseB, braceSpan);
+    const midYB = (bl.y0 + bl.y1) / 2;
+    for (const faceTag of ['sued', 'nord']) {
+      const fz = faceTag === 'sued' ? Tw.postInset : -Tw.postInset;
+      [1, -1].forEach((sgn, di) => {
+        const brace = part(tower, lenB, 0.12, 0.08, towerWoodDarkMat, 0, midYB, fz);
+        brace.name = `watchtower-p52-strebe-${bl.tag}-${faceTag}-${di}`;
+        brace.rotation.z = sgn * angB;
+      });
+    }
+    for (const faceTag of ['west', 'ost']) {
+      const fx2 = faceTag === 'west' ? -Tw.postInset : Tw.postInset;
+      [1, -1].forEach((sgn, di) => {
+        const brace = part(tower, 0.08, 0.12, lenB, towerWoodDarkMat, fx2, midYB, 0);
+        brace.name = `watchtower-p52-strebe-${bl.tag}-${faceTag}-${di}`;
+        brace.rotation.x = -sgn * angB;
+      });
+    }
+  }
+  /* Treppen: Flug A suedwaerts vom Boden zum Podest 1, Flug B
+     ostwaerts von Podest 1 zu Podest 2, Flug C nordwaerts von
+     Podest 2 zur Plattform. Jede Stufe ist ein waagerechter
+     Balken; Wangen und Stuetzen tragen die Fluege. */
+  for (let si = 0; si < 8; si++) {
+    const stepTop = 0.35 * (si + 1);
+    const step = part(tower, 1.3, 0.12, 0.5, towerWoodMat, 0, stepTop - 0.06, 5.5 - si * 0.47);
+    step.name = `watchtower-p52-treppe-a-stufe-${si}`;
+  }
+  const wangALen = Math.hypot(3.34, 2.44);
+  const wangAAng = Math.atan2(2.44, 3.34);
+  for (const wx of [-0.62, 0.62]) {
+    const wang = part(tower, 0.08, 0.24, wangALen * 0.96, towerWoodDarkMat, wx, 1.4, 3.95);
+    wang.name = wx < 0 ? 'watchtower-p52-treppe-a-wange-west' : 'watchtower-p52-treppe-a-wange-ost';
+    wang.rotation.x = wangAAng;
+  }
+  for (const wx of [-0.6, 0.6]) {
+    const sup = part(tower, 0.16, 2.62, 0.16, towerWoodDarkMat, wx, 1.31, 2.3);
+    sup.name = wx < 0 ? 'watchtower-p52-treppe-a-stuetze-west' : 'watchtower-p52-treppe-a-stuetze-ost';
+  }
+  for (let si = 0; si < 8; si++) {
+    const stepTop = 3.15 + 0.35 * si;
+    const step = part(tower, 1.1, 0.12, 0.56, towerWoodMat, 2.9, stepTop - 0.06, 1.8 - si * (3.6 / 7));
+    step.name = `watchtower-p52-treppe-b-stufe-${si}`;
+  }
+  const wangBLen = Math.hypot(3.84, 2.24);
+  const wangBAng = Math.atan2(2.24, 3.84);
+  for (const wx of [2.42, 3.38]) {
+    const wang = part(tower, 0.08, 0.24, wangBLen * 0.96, towerWoodDarkMat, wx, 4.36, 0);
+    wang.name = wx < 3 ? 'watchtower-p52-treppe-b-wange-innen' : 'watchtower-p52-treppe-b-wange-aussen';
+    wang.rotation.x = wangBAng;
+  }
+  const supBSued = part(tower, 0.16, 3.03, 0.16, towerWoodDarkMat, 3.4, 1.515, 1.8);
+  supBSued.name = 'watchtower-p52-treppe-b-stuetze-sued';
+  const supBNord = part(tower, 0.16, 5.43, 0.16, towerWoodDarkMat, 3.4, 2.715, -1.8);
+  supBNord.name = 'watchtower-p52-treppe-b-stuetze-nord';
+  for (let si = 0; si < 4; si++) {
+    const stepTop = 5.9 + 0.3 * si;
+    const step = part(tower, 1.24, 0.12, 1.1, towerWoodMat, -1.8 + si * 1.2, stepTop - 0.06, -2.65);
+    step.name = `watchtower-p52-treppe-c-stufe-${si}`;
+  }
+  const wangCLen = Math.hypot(3.84, 0.7);
+  const wangCAng = Math.atan2(0.7, 3.84);
+  for (const wz of [-2.18, -3.12]) {
+    const wang = part(tower, wangCLen * 0.96, 0.24, 0.08, towerWoodDarkMat, 0, 6.33, wz);
+    wang.name = wz > -2.5 ? 'watchtower-p52-treppe-c-wange-innen' : 'watchtower-p52-treppe-c-wange-aussen';
+    wang.rotation.z = wangCAng;
+  }
+  const supCOst = part(tower, 0.16, 5.78, 0.16, towerWoodDarkMat, 1.8, 2.89, -3.1);
+  supCOst.name = 'watchtower-p52-treppe-c-stuetze-ost';
+  const supCWest = part(tower, 0.16, 5.78, 0.16, towerWoodDarkMat, -1.8, 2.89, -3.1);
+  supCWest.name = 'watchtower-p52-treppe-c-stuetze-west';
+  const railPostH = Tw.railingTopY - Tw.platformTopY;
+  const railPostCY = Tw.platformTopY + railPostH / 2;
+  const railPostTags = [
+    ['nordwest', -Tw.railingPostInset, -Tw.railingPostInset],
+    ['nordost', Tw.railingPostInset, -Tw.railingPostInset],
+    ['suedwest', -Tw.railingPostInset, Tw.railingPostInset],
+    ['suedost', Tw.railingPostInset, Tw.railingPostInset],
+    ['vorn-mitte', 0, Tw.railingPostInset],
+    ['hinten-mitte', 0, -Tw.railingPostInset],
+    ['west-mitte', -Tw.railingPostInset, 0],
+    ['ost-mitte', Tw.railingPostInset, 0]
+  ];
+  for (const [tag, px, pz] of railPostTags) {
+    const rp = part(tower, Tw.railingPostSize, railPostH, Tw.railingPostSize, towerWoodDarkMat, px, railPostCY, pz);
+    rp.name = `watchtower-p52-gelaender-pfosten-${tag}`;
+  }
+  const handY = Tw.railingTopY - Tw.railingBarT / 2;
+  const railFBt = (tag, z, cy) => {
+    const r = part(tower, 4.16, Tw.railingBarT, Tw.railingBarD, towerWoodMat, 0, cy, z);
+    r.name = `watchtower-p52-gelaender-${tag}`;
+    return r;
+  };
+  const railSideT = (tag, x, cy) => {
+    const r = part(tower, Tw.railingBarD, Tw.railingBarT, 4.16, towerWoodMat, x, cy, 0);
+    r.name = `watchtower-p52-gelaender-${tag}`;
+    return r;
+  };
+  railFBt('handlauf-vorn', Tw.railingPostInset, handY);
+  railFBt('handlauf-hinten', -Tw.railingPostInset, handY);
+  railSideT('handlauf-west', -Tw.railingPostInset, handY);
+  railSideT('handlauf-ost', Tw.railingPostInset, handY);
+  railFBt('mittel-vorn', Tw.railingPostInset, Tw.railingMidY);
+  railFBt('mittel-hinten', -Tw.railingPostInset, Tw.railingMidY);
+  railSideT('mittel-west', -Tw.railingPostInset, Tw.railingMidY);
+  railSideT('mittel-ost', Tw.railingPostInset, Tw.railingMidY);
+  const roofAng0 = Math.atan2(Tw.roofRise, Tw.roofRun);
+  const roofRiseEff = Tw.roofRise - Tw.roofThick * Math.cos(roofAng0);
+  const roofAng = Math.atan2(roofRiseEff, Tw.roofRun);
+  const roofLen = Math.hypot(Tw.roofRun, roofRiseEff);
+  const roofMidY = (Tw.roofEaveY + Tw.roofPeakY) / 2;
+  const roofHalf = Tw.roofRun / 2;
+  const towerSlabSued = part(tower, Tw.roofWidth, Tw.roofThick, roofLen, towerRoofMat, 0, roofMidY, roofHalf);
+  towerSlabSued.name = 'watchtower-p52-dach-sued';
+  towerSlabSued.rotation.x = roofAng;
+  const towerSlabNord = part(tower, Tw.roofWidth, Tw.roofThick, roofLen, towerRoofMat, 0, roofMidY, -roofHalf);
+  towerSlabNord.name = 'watchtower-p52-dach-nord';
+  towerSlabNord.rotation.x = -roofAng;
+  const towerSlabOst = part(tower, roofLen, Tw.roofThick, Tw.roofWidth, towerRoofMat, roofHalf, roofMidY, 0);
+  towerSlabOst.name = 'watchtower-p52-dach-ost';
+  towerSlabOst.rotation.z = -roofAng;
+  const towerSlabWest = part(tower, roofLen, Tw.roofThick, Tw.roofWidth, towerRoofMat, -roofHalf, roofMidY, 0);
+  towerSlabWest.name = 'watchtower-p52-dach-west';
+  towerSlabWest.rotation.z = roofAng;
+  const peakCap = part(tower, Tw.peakCapW, Tw.peakCapH, Tw.peakCapW, towerWoodDarkMat, 0, Tw.roofPeakY - Tw.peakCapH / 2, 0);
+  peakCap.name = 'watchtower-p52-firstkappe';
+  const summitMat = new THREE.MeshStandardMaterial({
+    color: Tw.summitColor, emissive: new THREE.Color(Tw.summitColor),
+    emissiveIntensity: Tw.summitDayIntensity, roughness: 0.45, metalness: 0
+  });
+  const lampRod = cyl(tower, 0.035, 0.035, 0.62, towerIronMat, 0, 9.11, 0, 8);
+  lampRod.name = 'watchtower-p52-gipfellicht-halter';
+  const lampCap = cyl(tower, 0.08, 0.1, 0.07, towerIronMat, 0, Tw.summitLightY + Tw.summitLightR + 0.035, 0, 12);
+  lampCap.name = 'watchtower-p52-gipfellicht-kappe';
+  const summitLamp = new THREE.Mesh(new THREE.SphereGeometry(Tw.summitLightR, 14, 10), summitMat);
+  summitLamp.name = 'watchtower-p52-gipfellicht';
+  summitLamp.position.set(0, Tw.summitLightY, 0);
+  summitLamp.castShadow = false;
+  summitLamp.receiveShadow = true;
+  summitLamp.userData = {
+    isWatchtowerP52: true, isSummitLight: true, kind: 'gipfellicht',
+    id: towerDef.id, centerY: Tw.summitLightY
+  };
+  tower.add(summitLamp);
+  const summitMaterials = [summitMat];
+  const fascia = part(tower, 2.8, 0.5, 0.08, towerWoodDarkMat, 0, 6.39, 2.16);
+  fascia.name = 'watchtower-p52-schildertafel';
+  const towerSign = canvasPanel(2.6, 0.42, 780, 126, 0x6b4f2a, (g2, Wp, Hp) => {
+    g2.fillStyle = '#6b4f2a';
+    g2.fillRect(0, 0, Wp, Hp);
+    g2.fillStyle = '#f3e9cf';
+    g2.textAlign = 'center';
+    g2.textBaseline = 'middle';
+    g2.font = '900 68px "Red Hat Display", Arial, sans-serif';
+    g2.fillText('KANALBLICK', Wp / 2, Hp / 2 + 2);
+  });
+  towerSign.name = 'watchtower-p52-schild';
+  towerSign.position.set(0, 6.39, 2.21);
+  tower.add(towerSign);
+  /* ----- (2) 2 Holz-Vogelbeobachtungshuetten, 2,65 m ----- */
+  const Hu = C.hut;
+  const hutWoodMat = stdMat(Hu.woodColor, 0.88, 0);
+  const hutWoodDarkMat = stdMat(Hu.woodDarkColor, 0.9, 0);
+  const hutRoofMat = stdMat(Hu.roofColor, 0.9, 0.02);
+  const hutInnerMat = stdMat(Hu.interiorColor, 0.98, 0);
+  const hutSideShape = new THREE.Shape();
+  hutSideShape.moveTo(-Hu.bodyD / 2, Hu.wallBottomY);
+  hutSideShape.lineTo(Hu.bodyD / 2, Hu.wallBottomY);
+  hutSideShape.lineTo(Hu.bodyD / 2, Hu.eaveY);
+  hutSideShape.lineTo(-Hu.bodyD / 2, Hu.backWallTopY);
+  hutSideShape.closePath();
+  const hutSideGeo = new THREE.ExtrudeGeometry(hutSideShape, { depth: 0.12, bevelEnabled: false });
+  const hutGroundY = [];
+  for (const def of L.huts) {
+    const gy = hAt(def.x, def.z);
+    hutGroundY.push(gy);
+    const g = sub(root, `vogelhuette-${def.id}`, {
+      kind: 'vogelbeobachtungshuette', id: def.id, label: def.label,
+      x: def.x, z: def.z, ry: def.ry, groundY: gy,
+      footprint: def.footprint, footprintR: def.footprintR,
+      totalH: Hu.totalH, roofTopY: gy + Hu.totalH, eaveY: gy + Hu.eaveY,
+      slitY0: gy + Hu.slitY0, slitY1: gy + Hu.slitY1
+    });
+    g.position.set(def.x, gy, def.z);
+    g.rotation.y = def.ry || 0;
+    const hutPad = part(g, Hu.padW, Hu.padH, Hu.padD, stdMat(Hu.gravelColor, 1, 0), 0, Hu.padH / 2, 0);
+    hutPad.name = `vogelhuette-${def.id}-kiespad`;
+    hutPad.castShadow = false;
+    const hutWallH = Hu.eaveY - Hu.wallBottomY;
+    const hutWallCY = Hu.wallBottomY + hutWallH / 2;
+    const hutPostTags = [
+      ['nordwest', -Hu.postX, -Hu.postZ],
+      ['nordost', Hu.postX, -Hu.postZ],
+      ['suedwest', -Hu.postX, Hu.postZ],
+      ['suedost', Hu.postX, Hu.postZ]
+    ];
+    for (const [tag, px, pz] of hutPostTags) {
+      const hp = part(g, Hu.postSize, hutWallH, Hu.postSize, hutWoodDarkMat, px, hutWallCY, pz);
+      hp.name = `vogelhuette-${def.id}-pfosten-${tag}`;
+    }
+    const backWallH = Hu.backWallTopY - Hu.wallBottomY;
+    const backWall = part(g, Hu.bodyW, backWallH, 0.12, hutWoodMat, 0, Hu.wallBottomY + backWallH / 2, -Hu.bodyD / 2 + 0.06);
+    backWall.name = `vogelhuette-${def.id}-rueckwand`;
+    for (const sideTag of ['ost', 'west']) {
+      const sideWall = new THREE.Mesh(hutSideGeo, hutWoodMat);
+      sideWall.name = `vogelhuette-${def.id}-seitenwand-${sideTag}`;
+      sideWall.rotation.y = -Math.PI / 2;
+      sideWall.position.set(sideTag === 'ost' ? Hu.bodyW / 2 : -Hu.bodyW / 2 + 0.12, 0, 0);
+      sideWall.castShadow = true;
+      sideWall.receiveShadow = true;
+      g.add(sideWall);
+    }
+    const innerWall = part(g, 3.3, 2.2, 0.06, hutInnerMat, 0, 1.18, -1.2);
+    innerWall.name = `vogelhuette-${def.id}-innenwand`;
+    innerWall.castShadow = false;
+    const sillH = Hu.slitY0 - Hu.wallBottomY;
+    const sill = part(g, 3.44, sillH, 0.12, hutWoodMat, 0, Hu.wallBottomY + sillH / 2, Hu.bodyD / 2 - 0.06);
+    sill.name = `vogelhuette-${def.id}-sehschlitz-bruestung`;
+    const lintelH = Hu.eaveY - Hu.slitY1;
+    const lintel = part(g, 3.44, lintelH, 0.12, hutWoodMat, 0, Hu.slitY1 + lintelH / 2, Hu.bodyD / 2 - 0.06);
+    lintel.name = `vogelhuette-${def.id}-sehschlitz-sturz`;
+    const seat = part(g, Hu.benchW, 0.08, 0.5, hutWoodDarkMat, 0, Hu.benchSeatTopY - 0.04, Hu.benchZ);
+    seat.name = `vogelhuette-${def.id}-bank-sitz`;
+    const legH = Hu.benchSeatTopY - 0.08 - Hu.wallBottomY;
+    for (const lx of [-1.15, 1.15]) {
+      const leg = part(g, 0.14, legH, 0.42, hutWoodDarkMat, lx, Hu.wallBottomY + legH / 2, Hu.benchZ);
+      leg.name = lx < 0 ? `vogelhuette-${def.id}-bank-bein-west` : `vogelhuette-${def.id}-bank-bein-ost`;
+      const bsup = part(g, 0.1, 0.42, 0.08, hutWoodDarkMat, lx, 0.83, 0.48);
+      bsup.name = lx < 0 ? `vogelhuette-${def.id}-bank-stuetze-west` : `vogelhuette-${def.id}-bank-stuetze-ost`;
+    }
+    const backrest = part(g, Hu.benchW, 0.42, 0.08, hutWoodMat, 0, 1.04, 0.48);
+    backrest.name = `vogelhuette-${def.id}-bank-lehne`;
+    const hutAng0 = Math.atan2(Hu.roofRise, Hu.roofRun);
+    const hutRiseEff = Hu.roofRise - Hu.roofThick * Math.cos(hutAng0);
+    const hutAng = Math.atan2(hutRiseEff, Hu.roofRun);
+    const hutRoofLen = Math.hypot(Hu.roofRun, hutRiseEff);
+    const hutRoof = part(g, Hu.roofW, Hu.roofThick, hutRoofLen, hutRoofMat, 0, (Hu.eaveY + Hu.totalH) / 2, 0);
+    hutRoof.name = `vogelhuette-${def.id}-dach`;
+    hutRoof.rotation.x = hutAng;
+    const hutSign = canvasPanel(1.7, 0.24, 680, 96, 0x6b4f2a, (g2, Wp, Hp) => {
+      g2.fillStyle = '#6b4f2a';
+      g2.fillRect(0, 0, Wp, Hp);
+      g2.fillStyle = '#f3e9cf';
+      g2.textAlign = 'center';
+      g2.textBaseline = 'middle';
+      g2.font = '900 52px "Red Hat Display", Arial, sans-serif';
+      g2.fillText('BEOBACHTUNG', Wp / 2, Hp / 2 + 2);
+    });
+    hutSign.name = `vogelhuette-${def.id}-schild`;
+    hutSign.position.set(0, Hu.slitY1 + lintelH / 2, Hu.bodyD / 2 + 0.01);
+    g.add(hutSign);
+  }
+  /* ----- (3) Bluhwiesen-Info-Pavillon, 2,95 m ----- */
+  const Pv = C.pavilion;
+  const pavDef = L.pavilion;
+  const pavGy = hAt(pavDef.x, pavDef.z);
+  const pavilion = sub(root, 'bluhwiesen-pavillon', {
+    kind: 'naturschutzPavillon', id: pavDef.id, label: pavDef.label,
+    x: pavDef.x, z: pavDef.z, ry: pavDef.ry, groundY: pavGy,
+    footprint: pavDef.footprint,
+    totalH: Pv.totalH, roofTopY: pavGy + Pv.totalH, roofEaveY: pavGy + Pv.roofEaveY,
+    panelY0: pavGy + Pv.panelY0, panelY1: pavGy + Pv.panelY1, postCount: Pv.postCount
+  });
+  pavilion.position.set(pavDef.x, pavGy, pavDef.z);
+  pavilion.rotation.y = pavDef.ry || 0;
+  const pavWoodMat = stdMat(Pv.woodColor, 0.88, 0);
+  const pavWoodDarkMat = stdMat(Pv.woodDarkColor, 0.9, 0);
+  const pavRoofMat = stdMat(Pv.roofColor, 0.88, 0.02);
+  const pavPad = part(pavilion, Pv.padW, Pv.padH, Pv.padD, stdMat(Pv.gravelColor, 1, 0), 0, Pv.padH / 2, 0);
+  pavPad.name = 'pavillon-p52-kiespad';
+  pavPad.castShadow = false;
+  const pavPostH = Pv.postTopY - Pv.postBottomY;
+  const pavPostCY = Pv.postBottomY + pavPostH / 2;
+  const pavPostTags = [
+    ['nordwest', -Pv.postInsetX, -Pv.postInsetZ],
+    ['nordost', Pv.postInsetX, -Pv.postInsetZ],
+    ['suedwest', -Pv.postInsetX, Pv.postInsetZ],
+    ['suedost', Pv.postInsetX, Pv.postInsetZ]
+  ];
+  for (const [tag, px, pz] of pavPostTags) {
+    const pp = part(pavilion, Pv.postSize, pavPostH, Pv.postSize, pavWoodDarkMat, px, pavPostCY, pz);
+    pp.name = `pavillon-p52-pfosten-${tag}`;
+  }
+  const pavBeamLenFB = 2 * Pv.postInsetX + Pv.postSize;
+  const pavBeamLenSide = 2 * Pv.postInsetZ + Pv.postSize;
+  const pavBeamY = Pv.postTopY - 0.08;
+  const pavBeamFB = (tag, z) => {
+    const b = part(pavilion, pavBeamLenFB, 0.16, 0.16, pavWoodMat, 0, pavBeamY, z);
+    b.name = `pavillon-p52-traufbalken-${tag}`;
+    return b;
+  };
+  const pavBeamSide = (tag, x) => {
+    const b = part(pavilion, 0.16, 0.16, pavBeamLenSide, pavWoodMat, x, pavBeamY, 0);
+    b.name = `pavillon-p52-traufbalken-${tag}`;
+    return b;
+  };
+  pavBeamFB('hinten', -Pv.postInsetZ);
+  pavBeamFB('vorn', Pv.postInsetZ);
+  pavBeamSide('west', -Pv.postInsetX);
+  pavBeamSide('ost', Pv.postInsetX);
+  roofSlabs(pavilion, Pv.roofRidgeY, Pv.roofEaveY, Pv.roofRun, Pv.roofRise,
+    Pv.roofThick, Pv.roofW, pavRoofMat, 'pavillon-p52-dach');
+  const pavGableThick = 0.12;
+  gableMesh(pavilion, Pv.gableHalfSpan, Pv.gableRise, pavGableThick, pavWoodDarkMat,
+    Pv.postInsetX - pavGableThick / 2, Pv.roofEaveY, 'pavillon-p52-giebel-ost');
+  gableMesh(pavilion, Pv.gableHalfSpan, Pv.gableRise, pavGableThick, pavWoodDarkMat,
+    -Pv.postInsetX - pavGableThick / 2, Pv.roofEaveY, 'pavillon-p52-giebel-west');
+  const panelCY = (Pv.panelY0 + Pv.panelY1) / 2;
+  const panelH = Pv.panelY1 - Pv.panelY0;
+  const panelBoard = part(pavilion, Pv.panelBoardW, panelH + 0.2, 0.08, pavWoodDarkMat, 0, panelCY, -1.52);
+  panelBoard.name = 'pavillon-p52-schautafel-traeger';
+  const panelMat = new THREE.MeshStandardMaterial({
+    color: Pv.panelColor, emissive: new THREE.Color(Pv.panelEmissiveColor),
+    emissiveIntensity: Pv.panelDayIntensity, roughness: 0.5, metalness: 0
+  });
+  const panelLens = part(pavilion, Pv.panelW, panelH, 0.05, panelMat, 0, panelCY, -1.45);
+  panelLens.name = 'pavillon-p52-schautafel';
+  panelLens.castShadow = false;
+  panelLens.userData = {
+    isWatchtowerP52: true, isNaturePanel: true, kind: 'naturSchautafel',
+    id: pavDef.id, bottomY: Pv.panelY0, topY: Pv.panelY1
+  };
+  const panelSheet = canvasPanel(2.05, 0.82, 820, 328, 0xfff6da, (g2, Wp, Hp) => {
+    g2.fillStyle = '#fff6da';
+    g2.fillRect(0, 0, Wp, Hp);
+    g2.fillStyle = '#2e7d4f';
+    g2.fillRect(0, 0, Wp, 86);
+    g2.fillStyle = '#ffffff';
+    g2.textAlign = 'center';
+    g2.textBaseline = 'middle';
+    g2.font = '900 44px "Red Hat Display", Arial, sans-serif';
+    g2.fillText('BLUHWIESE UND NATURSCHUTZ', Wp / 2, 24);
+    g2.font = '800 30px "Red Hat Display", Arial, sans-serif';
+    g2.fillText('BLUMEN · INSEKTEN · VOEGEL', Wp / 2, 62);
+    const blooms = ['#d94f70', '#e8862e', '#e9c21c', '#7d5ba6', '#e8e2cc'];
+    for (let bi = 0; bi < 10; bi++) {
+      const bx2 = 60 + bi * 78;
+      const by2 = 185 + (bi % 2) * 34;
+      g2.strokeStyle = '#3d6330';
+      g2.lineWidth = 6;
+      g2.beginPath();
+      g2.moveTo(bx2, by2 + 52);
+      g2.lineTo(bx2, by2 + 10);
+      g2.stroke();
+      g2.fillStyle = blooms[bi % blooms.length];
+      g2.beginPath();
+      g2.arc(bx2, by2, 19, 0, Math.PI * 2);
+      g2.fill();
+      g2.fillStyle = '#fff3b0';
+      g2.beginPath();
+      g2.arc(bx2, by2, 8, 0, Math.PI * 2);
+      g2.fill();
+    }
+    g2.fillStyle = '#22303a';
+    g2.font = '700 27px "Red Hat Text", Arial, sans-serif';
+    g2.fillText('SCHUTZGEBIET · BITTE AUF DEN WEGEN BLEIBEN', Wp / 2, Hp - 28);
+  });
+  panelSheet.name = 'pavillon-p52-schautafel-blatt';
+  panelSheet.position.set(0, panelCY, -1.415);
+  pavilion.add(panelSheet);
+  const panelMaterials = [panelMat];
+  for (const lx of [-1.1, 1.1]) {
+    const pleg = part(pavilion, 0.12, 0.94, 0.12, pavWoodDarkMat, lx, 0.53, -1.52);
+    pleg.name = lx < 0 ? 'pavillon-p52-schautafel-bein-west' : 'pavillon-p52-schautafel-bein-ost';
+  }
+  const pavSeat = part(pavilion, 2.2, 0.08, 0.45, pavWoodDarkMat, 0, 0.49, -0.85);
+  pavSeat.name = 'pavillon-p52-bank-sitz';
+  for (const lx of [-0.95, 0.95]) {
+    const pleg2 = part(pavilion, 0.12, 0.39, 0.38, pavWoodDarkMat, lx, 0.255, -0.85);
+    pleg2.name = lx < 0 ? 'pavillon-p52-bank-bein-west' : 'pavillon-p52-bank-bein-ost';
+    const psup = part(pavilion, 0.1, 0.68, 0.08, pavWoodDarkMat, lx, 0.79, -0.58);
+    psup.name = lx < 0 ? 'pavillon-p52-bank-stuetze-west' : 'pavillon-p52-bank-stuetze-ost';
+  }
+  const pavBack = part(pavilion, 2.2, 0.4, 0.08, pavWoodMat, 0, 0.93, -0.58);
+  pavBack.name = 'pavillon-p52-bank-lehne';
+  for (const ihDef of pavDef.insectHotels) {
+    const ihGy = hAt(ihDef.x, ihDef.z);
+    const ih = sub(pavilion, `pavillon-p52-insektenhotel-${ihDef.id}`, {
+      kind: 'insektenhotel', id: ihDef.id, label: ihDef.label,
+      x: ihDef.x, z: ihDef.z, ry: 0, groundY: ihGy,
+      bodyBottomY: Pv.insectBodyBottomY, bodyTopY: Pv.insectBodyTopY
+    });
+    ih.position.set(ihDef.x - pavDef.x, ihGy - pavGy, ihDef.z - pavDef.z);
+    for (const lx of [-0.32, 0.32]) {
+      const ileg = part(ih, 0.09, 0.44, 0.09, pavWoodDarkMat, lx, 0.28, 0);
+      ileg.name = `pavillon-p52-insektenhotel-${ihDef.id}-bein-${lx < 0 ? 'west' : 'ost'}`;
+    }
+    const ihBodyH = Pv.insectBodyTopY - Pv.insectBodyBottomY;
+    const ihBody = part(ih, 0.95, ihBodyH, 0.38, pavWoodMat, 0, Pv.insectBodyBottomY + ihBodyH / 2, 0);
+    ihBody.name = `pavillon-p52-insektenhotel-${ihDef.id}-koerper`;
+    const ihRoof = part(ih, 1.15, 0.08, 0.56, pavWoodDarkMat, 0, Pv.insectBodyTopY + 0.04, 0);
+    ihRoof.name = `pavillon-p52-insektenhotel-${ihDef.id}-dach`;
+    const ihSheet = canvasPanel(0.8, 0.88, 320, 352, 0xd9b98a, (g2, Wp, Hp) => {
+      g2.fillStyle = '#d9b98a';
+      g2.fillRect(0, 0, Wp, Hp);
+      g2.fillStyle = '#6b4f2a';
+      g2.fillRect(0, 0, Wp, 52);
+      g2.fillStyle = '#f3e9cf';
+      g2.textAlign = 'center';
+      g2.textBaseline = 'middle';
+      g2.font = '900 30px "Red Hat Display", Arial, sans-serif';
+      g2.fillText('INSEKTENHOTEL', Wp / 2, 27);
+      g2.fillStyle = '#2e2118';
+      for (let hy = 0; hy < 7; hy++) {
+        for (let hx = 0; hx < 6; hx++) {
+          g2.beginPath();
+          g2.arc(34 + hx * 51, 86 + hy * 38, 11, 0, Math.PI * 2);
+          g2.fill();
+        }
+      }
+    });
+    ihSheet.name = `pavillon-p52-insektenhotel-${ihDef.id}-blatt`;
+    ihSheet.position.set(0, 1.02, 0.2);
+    ih.add(ihSheet);
+  }
+  /* ----- (4) 4 beleuchtete Solar-Wegpoller, 1,15 m ----- */
+  const Bo = C.bollard;
+  const bollBodyMat = stdMat(Bo.bodyColor, 0.5, 0.6);
+  const bollBandMat = stdMat(Bo.bandColor, 0.4, 0.3);
+  const ledMat = new THREE.MeshStandardMaterial({
+    color: Bo.ledColor, emissive: new THREE.Color(Bo.ledColor),
+    emissiveIntensity: Bo.ledDayIntensity, roughness: 0.4, metalness: 0
+  });
+  const ledMaterials = [ledMat];
+  const bollardGroundY = [];
+  for (const def of L.bollards) {
+    const gy = hAt(def.x, def.z);
+    bollardGroundY.push(gy);
+    const g = sub(root, `solar-wegpoller-${def.id}`, {
+      kind: 'solarWegpoller', id: def.id, label: def.label,
+      x: def.x, z: def.z, ry: 0, groundY: gy,
+      footprint: def.footprint, footprintR: def.footprintR,
+      totalH: Bo.totalH, roofTopY: gy + Bo.totalH,
+      ledY0: gy + Bo.ledY0, ledY1: gy + Bo.ledY1
+    });
+    g.position.set(def.x, gy, def.z);
+    const base = cyl(g, Bo.baseR, Bo.baseR * 1.12, Bo.baseH, bollBodyMat, 0, Bo.baseH / 2, 0, 14);
+    base.name = `wegpoller-${def.id}-sockel`;
+    const postHgt = Bo.postTopY - Bo.baseH;
+    const post = cyl(g, Bo.postR, Bo.postR, postHgt, bollBodyMat, 0, Bo.baseH + postHgt / 2, 0, 14);
+    post.name = `wegpoller-${def.id}-pfosten`;
+    const band = cyl(g, Bo.postR + 0.01, Bo.postR + 0.01, 0.06, bollBandMat, 0, 0.89, 0, 14);
+    band.name = `wegpoller-${def.id}-reflexband`;
+    const ledH = Bo.ledY1 - Bo.ledY0;
+    const led = cyl(g, Bo.ledR, Bo.ledR, ledH, ledMat, 0, Bo.ledY0 + ledH / 2, 0, 16);
+    led.name = `wegpoller-${def.id}-led-ring`;
+    led.castShadow = false;
+    led.userData = {
+      isWatchtowerP52: true, isSolarBollardLed: true, kind: 'ledRing',
+      id: def.id, bottomY: Bo.ledY0, topY: Bo.ledY1
+    };
+  }
+  root.userData.groupCount = root.children.length;
+  root.userData.towerCount = 1;
+  root.userData.hutCount = L.huts.length;
+  root.userData.pavilionCount = 1;
+  root.userData.insectHotelCount = pavDef.insectHotels.length;
+  root.userData.bollardCount = L.bollards.length;
+  root.userData.summitCount = 1;
+  root.userData.panelCount = 1;
+  root.userData.ledCount = L.bollards.length;
+  root.userData.towerGroundY = towerGy;
+  root.userData.hutGroundY = hutGroundY;
+  root.userData.pavilionGroundY = pavGy;
+  root.userData.bollardGroundY = bollardGroundY;
+  root.userData.summitMaterials = summitMaterials;
+  root.userData.panelMaterials = panelMaterials;
+  root.userData.ledMaterials = ledMaterials;
+  root.traverse((o) => { o.userData.isDynamicEffect = true; });
+  return root;
+}
+/* Schaltet das Gipfellicht des Aussichtsturms (tags 0,35,
+   abends/nachts 2,6), die beleuchtete Natur-Schautafel im
+   Pavillon (tags 0,5, abends/nachts 2,2) und die 4 warmen
+   LED-Ringe der Solar-Wegpoller (tags 0,25, abends/nachts 2,8)
+   ueber reines emissive um - 0 neue PointLights. Ohne Baum:
+   Zaehler 0, die Intensitaeten trotzdem als reine Regeln
+   zurueckgegeben (NaN-sicher). */
+export function updateWatchtowerP52(p52, hour) {
+  const summitIntensity = watchtowerSummitLightIntensityAt(hour);
+  const panelIntensity = naturePanelLightIntensityAt(hour);
+  const ledIntensity = solarBollardLedIntensityAt(hour);
+  let summitLights = 0;
+  let naturePanels = 0;
+  let solarLeds = 0;
+  if (p52 && typeof p52.traverse === 'function') {
+    p52.traverse((o) => {
+      if (!o || !o.userData || !o.material || !('emissiveIntensity' in o.material)) return;
+      if (o.userData.isSummitLight) {
+        o.material.emissiveIntensity = summitIntensity;
+        summitLights++;
+      }
+      if (o.userData.isNaturePanel) {
+        o.material.emissiveIntensity = panelIntensity;
+        naturePanels++;
+      }
+      if (o.userData.isSolarBollardLed) {
+        o.material.emissiveIntensity = ledIntensity;
+        solarLeds++;
+      }
+    });
+  }
+  return { summitLights, naturePanels, solarLeds, summitIntensity, panelIntensity, ledIntensity };
+}
+
+/* ---- Grafik-Detail Pfeiler 53: Wochenmarkt (1:1, Spieler
+   1,75 m, Paritaet zum gleich grossen Schwester-Pfeiler):
+   2 Holz-Marktstaende (Theke 0,92 m, Rueckwand 2,35 m,
+   Pfosten 2,65 m, Markise 2,65..2,95 m) - "OBST & GEMUESE"
+   mit rot-weiss gestreifter Markise und "BAECKER & KAESE"
+   mit blau-weiss gestreifter Markise, je mit Obst- bzw.
+   Brotkisten auf der Theke und kleiner warmer Lichterkette
+   unter der Markise; Sandstein-Dorfbrunnen mit Trog
+   (0,00..0,78 m, Wasserflaeche 0,68 m), 2,45-m-Steinsaeule,
+   2 Messing-Auslaeufen und Bekroenung bei 2,62 m; Gemeinde-
+   Schaukasten-Vitrine (Pfosten 2,55 m, Pultdach 2,65 m,
+   verglaster Kasten 1,05..2,20 m mit warm leuchtender
+   Rueckwand); 6 Granit-Poller (1,05 m) mit Reflexband und
+   3,64 m lichter Durchgangsweite je Luecke. Alles auf dem
+   Marktplatz suedlich der Bahnhofstrasse am Gewerbe
+   (Staende 231/249 bei z = 0, Brunnen 240 bei z = -4,
+   Schaukasten 240 bei z = 8, Pollerreihe z = 12) als EINE
+   Gruppe `hesepe-wochenmarkt-p53`
+   (userData.isDynamicEffect = true, 0 neue PointLights,
+   statisches Welt-Mesh-Budget unveraendert 353 / 27 / 3985).
+   Lichterketten, Schaukasten-Rueckwand und Poller-Reflex-
+   baender leuchten rein ueber emissiveIntensity (tags
+   dezent, abends/nachts bei hour >= 19 || hour < 6 kraeftig);
+   das Brunnenwasser schimmert sanft pulsierend ueber
+   elapsed. Alle Teile stehen exakt auf heightAt
+   (Standard: groundHeightAt), Spieler 1,75 m. ---- */
+export const WOCHENMARKT_P53_CFG = {
+  reference: { playerH: 1.75 },
+  stall: {
+    totalH: 2.95, counterTopY: 0.92, counterBottomY: 0.12, counterTopThick: 0.06,
+    counterW: 4.4, counterD: 0.9, counterZ: 0.75,
+    backWallTopY: 2.35, backWallBottomY: 0.12, backWallW: 4.4, backWallT: 0.08, backWallZ: -1.55,
+    postTopY: 2.65, postSize: 0.12, postX: 2.05, postFrontZ: 1.25, postBackZ: -1.65,
+    awningBottomY: 2.65, awningTopY: 2.95, awningThick: 0.06, awningDepth: 3.2,
+    awningWidth: 4.8, awningRise: 0.24, awningCenterY: 2.8, awningCenterZ: -0.3,
+    stripeCount: 8, valanceBottomY: 2.42, valanceTopY: 2.65,
+    chainWireY: 2.36, bulbY: 2.315, bulbR: 0.035, bulbCount: 9, bulbPitch: 0.5,
+    crateW: 0.62, crateH: 0.26, crateD: 0.44, cratesPerStall: 3,
+    chainDayIntensity: 0.25, chainNightIntensity: 2.2, chainEmissive: 0xffd9a0,
+    woodColor: 0x8a6a3d, woodDarkColor: 0x6b4f2a, crateColor: 0xa87f4f,
+    stripeRed: 0xb23227, stripeBlue: 0x2c5f9e, canvasWhite: 0xf5f0e2,
+    minRoadClearM: 5.0, minBuildingClearM: 5.0
+  },
+  fountain: {
+    totalH: 2.62, crownTopY: 2.62, crownBallR: 0.085, crownBallCenterY: 2.535,
+    troughTopY: 0.78, troughBottomY: 0, troughW: 3.4, troughD: 2.2,
+    wallT: 0.18, floorH: 0.12, rimW: 3.56, rimD: 2.36, rimH: 0.09,
+    waterTopY: 0.68, waterThick: 0.04, waterCenterY: 0.66, waterColor: 0x2e6b9a,
+    waterEmissive: 0x9fd4ff, waterDayBase: 0.35, waterNightBase: 0.6,
+    waterPulseAmp: 0.15, waterPulseSpeed: 1.8, waterBobM: 0.01,
+    columnTopY: 2.45, columnBaseTopY: 0.28, shaftRTop: 0.13, shaftRBot: 0.17,
+    spoutY: 1.95, spoutLen: 0.6, spoutTipX: 0.72,
+    stoneColor: 0xcbb68d, stoneDarkColor: 0xa8906a, brassColor: 0xb08a3e,
+    minBuildingClearM: 5.0
+  },
+  showcase: {
+    totalH: 2.65, postTopY: 2.55, postFrontTopY: 2.49, postSize: 0.09,
+    postX: 1.05, postZ: 0.3,
+    roofTopY: 2.65, roofRise: 0.16, roofThick: 0.05, roofDepth: 1.15,
+    roofWidth: 2.6, roofCenterY: 2.545, roofCenterZ: -0.025,
+    caseBottomY: 1.05, caseTopY: 2.2, caseW: 2.2, caseD: 0.5,
+    cabinetTopY: 1.05, cabinetBottomY: 0.12,
+    lightDayIntensity: 0.35, lightNightIntensity: 2.0, lightEmissive: 0xffd9a0,
+    woodColor: 0x6b4f2a, woodDarkColor: 0x4a3421, frameColor: 0x2e3236,
+    glassColor: 0xbfe3f2, glassOpacity: 0.28, minRoadClearM: 5.0
+  },
+  bollard: {
+    totalH: 1.05, bodyH: 0.95, chamferH: 0.1, rTop: 0.165, rBot: 0.18,
+    chamferRTop: 0.12, bandBottomY: 0.78, bandTopY: 0.9, bandH: 0.12, bandR: 0.178,
+    pitchM: 4.0, bollardD: 0.36, minPassageM: 3.0,
+    reflexDayIntensity: 0.4, reflexNightIntensity: 2.0, reflexEmissive: 0xf5f2e6,
+    graniteColor: 0x8f8a80, graniteDarkColor: 0x6f6a60
+  }
+};
+
+export const WOCHENMARKT_P53_LAYOUT = {
+  /* Marktplatz suedlich der Bahnhofstrasse (z = 32): Staende
+     mit Front (+Z) zur Strasse, Brunnen mittig dahinter,
+     Schaukasten und Pollerreihe davor. Naechste Fahrbahn-
+     mitte 32,0 m (Bahnhofstrasse), Sonderpostenhalle
+     (Rechteck 48 x 26 m bei 248, -28) ab Brunnen 9,4 m,
+     Haltestelle Sonderposten (248, -13,2) ab Brunnen 7,2 m,
+     Kirche ab Pollerreihe 29,2 m. */
+  stalls: [
+    {
+      id: 'obst', label: 'Wochenmarkt-Holzstand OBST & GEMUESE', text: 'OBST & GEMUESE',
+      stripe: 'red', x: 231, z: 0, ry: 0, footprint: { hw: 2.4, hd: 1.9 }
+    },
+    {
+      id: 'baecker', label: 'Wochenmarkt-Holzstand BAECKER & KAESE', text: 'BAECKER & KAESE',
+      stripe: 'blue', x: 249, z: 0, ry: 0, footprint: { hw: 2.4, hd: 1.9 }
+    }
+  ],
+  fountain: {
+    id: 'dorfbrunnen', label: 'Sandstein-Dorfbrunnen mit Trog',
+    x: 240, z: -4, ry: 0, footprint: { hw: 1.8, hd: 1.6 }
+  },
+  showcase: {
+    id: 'gemeinde-schaukasten', label: 'Gemeinde-Schaukasten-Vitrine',
+    x: 240, z: 8, ry: 0, footprint: { hw: 1.3, hd: 0.8 }
+  },
+  bollards: [
+    { id: 'poller-1', label: 'Granit-Poller Marktplatz 1', x: 231, z: 12, ry: 0, footprintR: 0.2 },
+    { id: 'poller-2', label: 'Granit-Poller Marktplatz 2', x: 235, z: 12, ry: 0, footprintR: 0.2 },
+    { id: 'poller-3', label: 'Granit-Poller Marktplatz 3', x: 239, z: 12, ry: 0, footprintR: 0.2 },
+    { id: 'poller-4', label: 'Granit-Poller Marktplatz 4', x: 243, z: 12, ry: 0, footprintR: 0.2 },
+    { id: 'poller-5', label: 'Granit-Poller Marktplatz 5', x: 247, z: 12, ry: 0, footprintR: 0.2 },
+    { id: 'poller-6', label: 'Granit-Poller Marktplatz 6', x: 251, z: 12, ry: 0, footprintR: 0.2 }
+  ]
+};
+/* Reine Regeln fuer die Lichterketten (Tag 0,25 / Nacht 2,2),
+   die Schaukasten-Rueckwand (Tag 0,35 / Nacht 2,0), die
+   Poller-Reflexbaender (Tag 0,4 / Nacht 2,0) und das
+   Brunnenwasser (sanft pulsierend: Basis Tag 0,35 / Nacht
+   0,6, Amplitude 0,15, Tempo 1,8). Ohne gueltige Stunde
+   gilt Tag, ohne gueltige Zeit 0 (NaN-sicher). */
+export function wochenmarktP53GlowAt(hour, elapsed) {
+  const night = ruralLightOnAt(hour);
+  const C = WOCHENMARKT_P53_CFG;
+  const t = Number(elapsed);
+  const tt = Number.isFinite(t) ? t : 0;
+  const base = night ? C.fountain.waterNightBase : C.fountain.waterDayBase;
+  return {
+    chain: night ? C.stall.chainNightIntensity : C.stall.chainDayIntensity,
+    showcase: night ? C.showcase.lightNightIntensity : C.showcase.lightDayIntensity,
+    water: base + C.fountain.waterPulseAmp * Math.sin(tt * C.fountain.waterPulseSpeed),
+    reflex: night ? C.bollard.reflexNightIntensity : C.bollard.reflexDayIntensity
+  };
+}
+/* Alle Teile als EINE Gruppe `hesepe-wochenmarkt-p53`
+   (userData.isDynamicEffect = true, 0 neue PointLights):
+   die 2 Marktstaende mit 4 Pfosten (2,65 m), Rueckwand
+   (2,35 m), Theke (0,92 m), gestreifter Markise im
+   2,65..2,95-m-Band, Schildtafel mit Schriftbild, Kisten
+   mit Obst bzw. Brot und warmer Lichterkette unter der
+   Markise; der Dorfbrunnen mit Sandstein-Trog, schimmernder
+   Wasserflaeche, Steinsaeule, 2 Messing-Auslaeufen mit
+   Wasserstrahlen und Kugel-Bekroenung (2,62 m); der
+   Gemeinde-Schaukasten mit 4 Pfosten, Pultdach (2,65 m),
+   verglastem Kasten, 3 Plakaten und warm leuchtender
+   Rueckwand; die 6 Granit-Poller mit Reflexband. Jede
+   Untergruppe steht exakt auf heightAt (Standard:
+   groundHeightAt) und traegt kind/id/label/x/z/groundY in
+   ihren userData; Kette (isMarketChainBulb), Schaukasten-
+   Licht (isShowcaseLight), Brunnenwasser
+   (isFountainWater) und Reflexbaender (isBollardBand)
+   werden von updateWochenmarktP53 gesteuert. */
+export function createWochenmarktP53(heightAt = groundHeightAt) {
+  const hAt = typeof heightAt === 'function' ? heightAt : groundHeightAt;
+  const C = WOCHENMARKT_P53_CFG;
+  const L = WOCHENMARKT_P53_LAYOUT;
+  const root = new THREE.Group();
+  root.name = 'hesepe-wochenmarkt-p53';
+  root.userData.isDynamicEffect = true;
+  const part = (parent, w, h, d, mat, x, y, z, ry = 0) => {
+    const m = boxMesh(parent, w, h, d, mat, x, y, z, ry);
+    m.castShadow = true;
+    return m;
+  };
+  const cyl = (parent, rTop, rBot, h, mat, x, y, z, seg = 14) => {
+    const m = new THREE.Mesh(new THREE.CylinderGeometry(rTop, rBot, h, seg), mat);
+    m.position.set(x, y, z);
+    m.castShadow = true;
+    m.receiveShadow = true;
+    parent.add(m);
+    return m;
+  };
+  const sub = (name, kind, def, extra) => {
+    const gy = hAt(def.x, def.z);
+    const g = new THREE.Group();
+    g.name = name;
+    g.position.set(def.x, gy, def.z);
+    g.rotation.y = def.ry || 0;
+    g.userData = {
+      isWochenmarktP53: true, kind, id: def.id, label: def.label,
+      x: def.x, z: def.z, ry: def.ry || 0, groundY: gy, ...(extra || {})
+    };
+    root.add(g);
+    return g;
+  };
+  /* ----- 1. Wochenmarkt-Holzstaende mit gestreifter Markise ----- */
+  const S = C.stall;
+  const woodMat = stdMat(S.woodColor, 0.85, 0);
+  const woodDarkMat = stdMat(S.woodDarkColor, 0.9, 0);
+  const crateMat = stdMat(S.crateColor, 0.9, 0);
+  const whiteCanvasMat = stdMat(S.canvasWhite, 0.85, 0);
+  const ironDarkMat = stdMat(0x23272b, 0.55, 0.4);
+  const stoneDarkMatS = stdMat(0x7d786a, 0.95, 0);
+  const chainMat = new THREE.MeshStandardMaterial({
+    color: 0x8a6a3d, emissive: new THREE.Color(S.chainEmissive),
+    emissiveIntensity: S.chainDayIntensity, roughness: 0.4, metalness: 0.05
+  });
+  const awningTilt = Math.atan2(S.awningRise, S.awningDepth);
+  const awningLen = Math.hypot(S.awningDepth, S.awningRise);
+  for (const def of L.stalls) {
+    const gy = hAt(def.x, def.z);
+    const g = sub(`market-stall-p53-${def.id}`, 'marketStall', def, {
+      text: def.text, stripe: def.stripe, footprintR: 2.6, totalH: S.totalH,
+      counterTopY: gy + S.counterTopY, backWallTopY: gy + S.backWallTopY,
+      postTopY: gy + S.postTopY, awningBottomY: gy + S.awningBottomY,
+      awningTopY: gy + S.awningTopY
+    });
+    for (const pxTag of ['west', 'ost']) {
+      const px = pxTag === 'west' ? -S.postX : S.postX;
+      for (const pzTag of ['vorn', 'hinten']) {
+        const pz = pzTag === 'vorn' ? S.postFrontZ : S.postBackZ;
+        const post = part(g, S.postSize, S.postTopY, S.postSize, woodDarkMat,
+          px, S.postTopY / 2, pz);
+        post.name = `market-stall-p53-${def.id}-post-${pzTag}-${pxTag}`;
+        part(g, 0.26, 0.1, 0.26, stoneDarkMatS, px, 0.05, pz)
+          .name = `market-stall-p53-${def.id}-postfoot-${pzTag}-${pxTag}`;
+      }
+    }
+    const backWall = part(g, S.backWallW, S.backWallTopY - S.backWallBottomY, S.backWallT,
+      woodMat, 0, (S.backWallBottomY + S.backWallTopY) / 2, S.backWallZ);
+    backWall.name = `market-stall-p53-${def.id}-backwall`;
+    for (let bi = 0; bi < 6; bi++) {
+      part(g, 0.09, S.backWallTopY - S.backWallBottomY - 0.1, 0.03, woodDarkMat,
+        -1.85 + bi * 0.74, (S.backWallBottomY + S.backWallTopY) / 2, S.backWallZ + S.backWallT / 2 + 0.015)
+        .name = `market-stall-p53-${def.id}-backbatten-${bi}`;
+    }
+    for (const sx of [-1, 1]) {
+      part(g, 0.08, 1.43, 1.35, woodMat, sx * (S.backWallW / 2 - 0.04), 0.835, -0.875)
+        .name = `market-stall-p53-${def.id}-sidewall-${sx < 0 ? 'west' : 'ost'}`;
+    }
+    part(g, S.counterW + 0.1, 0.12, S.counterD + 0.15, stoneDarkMatS,
+      0, 0.06, S.counterZ).name = `market-stall-p53-${def.id}-counter-plinth`;
+    part(g, S.counterW, S.counterTopY - S.counterTopThick - S.counterBottomY, S.counterD,
+      woodMat, 0, (S.counterBottomY + S.counterTopY - S.counterTopThick) / 2, S.counterZ)
+      .name = `market-stall-p53-${def.id}-counter-body`;
+    part(g, S.counterW + 0.15, S.counterTopThick, S.counterD + 0.12, woodDarkMat,
+      0, S.counterTopY - S.counterTopThick / 2, S.counterZ)
+      .name = `market-stall-p53-${def.id}-counter-top`;
+    for (let bi = 0; bi < 6; bi++) {
+      part(g, 0.09, 0.55, 0.03, woodDarkMat, -1.85 + bi * 0.74, 0.52, S.counterZ + S.counterD / 2 + 0.015)
+        .name = `market-stall-p53-${def.id}-counterbatten-${bi}`;
+    }
+    /* Dachbalken unter der Markise: vorn 2,51..2,65 m auf den
+       vorderen Pfosten, hinten 2,65..2,87 m, seitlich geneigt. */
+    part(g, S.counterW, 0.14, 0.12, woodDarkMat, 0, 2.58, S.postFrontZ)
+      .name = `market-stall-p53-${def.id}-beam-front`;
+    part(g, S.counterW, 0.22, 0.12, woodDarkMat, 0, 2.76, S.postBackZ)
+      .name = `market-stall-p53-${def.id}-beam-back`;
+    for (const sx of [-1, 1]) {
+      const sideBeam = part(g, 0.12, 0.14, 3.0, woodDarkMat, sx * S.postX, 2.7, -0.2);
+      sideBeam.name = `market-stall-p53-${def.id}-beam-side-${sx < 0 ? 'west' : 'ost'}`;
+      sideBeam.rotation.x = awningTilt;
+    }
+    /* Gestreifte Markise: 8 Segmente (0,60 m), vorn Unterkante
+       2,65 m, hinten Oberkante 2,95 m (Anstieg 0,24 m). */
+    const stripeMat = stdMat(def.stripe === 'red' ? S.stripeRed : S.stripeBlue, 0.85, 0);
+    const stripeW = S.awningWidth / S.stripeCount - 0.02;
+    for (let si = 0; si < S.stripeCount; si++) {
+      const sxPos = -S.awningWidth / 2 + S.awningWidth / S.stripeCount * (si + 0.5);
+      const stripe = part(g, stripeW, S.awningThick, awningLen,
+        si % 2 === 0 ? stripeMat : whiteCanvasMat, sxPos, S.awningCenterY, S.awningCenterZ);
+      stripe.name = `market-stall-p53-${def.id}-awning-${si}`;
+      stripe.rotation.x = awningTilt;
+      stripe.userData = {
+        isWochenmarktP53: true, kind: 'awningStripe', id: def.id,
+        stripeIndex: si, striped: si % 2 === 0,
+        x: def.x + sxPos, z: def.z + S.awningCenterZ, groundY: gy
+      };
+    }
+    /* Schildtafel am vorderen Markisenrand (2,42..2,65 m). */
+    const signBg = def.stripe === 'red' ? '#b23227' : '#2c5f9e';
+    part(g, S.awningWidth, S.valanceTopY - S.valanceBottomY, 0.05, stripeMat,
+      0, (S.valanceBottomY + S.valanceTopY) / 2, 1.32)
+      .name = `market-stall-p53-${def.id}-valance`;
+    const sign = canvasPanel(4.6, 0.2, 1536, 68, def.stripe === 'red' ? S.stripeRed : S.stripeBlue, (g2, Wp, Hp) => {
+      g2.fillStyle = signBg;
+      g2.fillRect(0, 0, Wp, Hp);
+      g2.fillStyle = '#f5f0e2';
+      g2.textAlign = 'center';
+      g2.textBaseline = 'middle';
+      g2.font = '800 44px "Red Hat Display", Arial, sans-serif';
+      g2.fillText(def.text, Wp / 2, Hp / 2 + 2);
+    });
+    sign.name = `market-stall-p53-${def.id}-sign`;
+    sign.position.set(0, (S.valanceBottomY + S.valanceTopY) / 2, 1.352);
+    sign.userData = {
+      isWochenmarktSign: true, kind: 'stallSign', id: def.id, text: def.text
+    };
+    g.add(sign);
+    /* Kleine warme Lichterkette unter dem vorderen Balken:
+       Draht bei 2,36 m, 9 Kugeln (r 0,035 m) bei 2,315 m. */
+    part(g, 4.1, 0.025, 0.025, ironDarkMat, 0, S.chainWireY, 1.22)
+      .name = `market-stall-p53-${def.id}-chain-wire`;
+    const bulbGeo = new THREE.SphereGeometry(S.bulbR, 10, 8);
+    for (let bi2 = 0; bi2 < S.bulbCount; bi2++) {
+      const bulb = new THREE.Mesh(bulbGeo, chainMat);
+      bulb.name = `market-stall-p53-${def.id}-chain-bulb-${bi2}`;
+      bulb.position.set(-2 + bi2 * S.bulbPitch, S.bulbY, 1.22);
+      bulb.castShadow = false;
+      bulb.userData = {
+        isMarketChainBulb: true, kind: 'chainBulb', id: def.id,
+        bulbIndex: bi2, bulbY: S.bulbY, x: def.x - 2 + bi2 * S.bulbPitch, z: def.z + 1.22
+      };
+      g.add(bulb);
+    }
+    /* Kisten auf der Theke: Obst (rot/orange/gruen) bzw. Brot. */
+    const fruitColors = def.stripe === 'red' ? [0xc23b2a, 0xe8832a, 0x9ab84a] : null;
+    const breadMat = stdMat(0xc98d4e, 0.85, 0);
+    for (let ci = 0; ci < S.cratesPerStall; ci++) {
+      const cxPos = -1.5 + ci * 1.5;
+      const crate = part(g, S.crateW, S.crateH, S.crateD, crateMat,
+        cxPos, S.counterTopY + S.crateH / 2, 0.62);
+      crate.name = `market-stall-p53-${def.id}-crate-${ci}`;
+      part(g, S.crateW + 0.05, 0.04, S.crateD + 0.05, woodDarkMat,
+        cxPos, S.counterTopY + S.crateH + 0.02, 0.62)
+        .name = `market-stall-p53-${def.id}-crate-${ci}-rim`;
+      for (let fi = 0; fi < 3; fi++) {
+        const fxPos = cxPos - 0.18 + fi * 0.18;
+        let content;
+        if (fruitColors) {
+          content = new THREE.Mesh(new THREE.SphereGeometry(0.09, 10, 8),
+            stdMat(fruitColors[ci], 0.6, 0));
+          content.scale.set(1, 0.75, 1);
+          content.position.set(fxPos, S.counterTopY + S.crateH + 0.06, 0.62 + (fi % 2 === 0 ? -0.07 : 0.08));
+        } else {
+          content = new THREE.Mesh(new THREE.SphereGeometry(0.11, 10, 8), breadMat);
+          content.scale.set(1.5, 0.65, 0.85);
+          content.rotation.y = (fi - 1) * 0.3;
+          content.position.set(fxPos, S.counterTopY + S.crateH + 0.055, 0.62);
+        }
+        content.name = `market-stall-p53-${def.id}-crate-${ci}-content-${fi}`;
+        content.castShadow = true;
+        content.receiveShadow = true;
+        content.userData = {
+          isWochenmarktP53: true, kind: 'crateContent', id: def.id,
+          crateIndex: ci, contentIndex: fi, x: def.x + fxPos, z: def.z + 0.62, groundY: gy
+        };
+        g.add(content);
+      }
+    }
+    for (const sx of [-1, 1]) {
+      part(g, S.crateW, S.crateH, S.crateD, crateMat, sx * 1.8, S.crateH / 2, -1.05)
+        .name = `market-stall-p53-${def.id}-floorcrate-${sx < 0 ? 'west' : 'ost'}`;
+      part(g, S.crateW, S.crateH, S.crateD, crateMat, sx * 1.8, S.crateH * 1.5, -1.05)
+        .name = `market-stall-p53-${def.id}-floorcrate-${sx < 0 ? 'west' : 'ost'}-top`;
+    }
+  }
+  /* ----- 2. Sandstein-Dorfbrunnen mit Trog und Messing-Auslaeufen ----- */
+  const F = C.fountain;
+  const waterMat = new THREE.MeshStandardMaterial({
+    color: F.waterColor, emissive: new THREE.Color(F.waterEmissive),
+    emissiveIntensity: F.waterDayBase, roughness: 0.25, metalness: 0.1
+  });
+  {
+    const def = L.fountain;
+    const gy = hAt(def.x, def.z);
+    const g = sub('village-fountain-p53', 'dorfbrunnen', def, {
+      footprintR: 1.9, totalH: F.totalH,
+      troughTopY: gy + F.troughTopY, waterTopY: gy + F.waterTopY,
+      columnTopY: gy + F.columnTopY, crownTopY: gy + F.crownTopY
+    });
+    const stoneMat = stdMat(F.stoneColor, 0.95, 0);
+    const stoneDarkMat = stdMat(F.stoneDarkColor, 0.95, 0);
+    const brassMat = stdMat(F.brassColor, 0.35, 0.85);
+    const wallH = F.troughTopY - F.floorH;
+    const floor = part(g, F.troughW - F.wallT * 2, F.floorH, F.troughD - F.wallT * 2,
+      stoneDarkMat, 0, F.floorH / 2, 0);
+    floor.name = 'village-fountain-p53-trough-floor';
+    floor.castShadow = false;
+    for (const sz of [-1, 1]) {
+      part(g, F.troughW, wallH, F.wallT, stoneMat, 0, F.floorH + wallH / 2, sz * (F.troughD / 2 - F.wallT / 2))
+        .name = `village-fountain-p53-trough-wall-${sz < 0 ? 'nord' : 'sued'}`;
+    }
+    for (const sx of [-1, 1]) {
+      part(g, F.wallT, wallH, F.troughD - F.wallT * 2, stoneMat,
+        sx * (F.troughW / 2 - F.wallT / 2), F.floorH + wallH / 2, 0)
+        .name = `village-fountain-p53-trough-wall-${sx < 0 ? 'west' : 'ost'}`;
+    }
+    for (const sz of [-1, 1]) {
+      part(g, F.rimW, F.rimH, 0.26, stoneDarkMat, 0, F.troughTopY - F.rimH / 2, sz * (F.rimD / 2 - 0.13))
+        .name = `village-fountain-p53-rim-${sz < 0 ? 'nord' : 'sued'}`;
+    }
+    for (const sx of [-1, 1]) {
+      part(g, 0.26, F.rimH, F.rimD - 0.52, stoneDarkMat,
+        sx * (F.rimW / 2 - 0.13), F.troughTopY - F.rimH / 2, 0)
+        .name = `village-fountain-p53-rim-${sx < 0 ? 'west' : 'ost'}`;
+    }
+    part(g, 1.4, 0.09, 0.4, stoneDarkMat, 0, 0.045, 1.35)
+      .name = 'village-fountain-p53-step';
+    const water = part(g, F.troughW - F.wallT * 2, F.waterThick, F.troughD - F.wallT * 2,
+      waterMat, 0, F.waterCenterY, 0);
+    water.name = 'village-fountain-p53-water';
+    water.castShadow = false;
+    water.userData = {
+      isFountainWater: true, kind: 'fountainWater', id: def.id,
+      x: def.x, z: def.z, groundY: gy,
+      waterTopY: F.waterTopY, waterCenterY: F.waterCenterY
+    };
+    cyl(g, 0.3, 0.36, 0.16, stoneDarkMat, 0, F.floorH + 0.08, 0, 16)
+      .name = 'village-fountain-p53-column-base';
+    const shaftH = F.columnTopY - F.columnBaseTopY;
+    cyl(g, F.shaftRTop, F.shaftRBot, shaftH, stoneMat, 0, F.columnBaseTopY + shaftH / 2, 0, 16)
+      .name = 'village-fountain-p53-column';
+    cyl(g, 0.19, 0.19, 0.06, stoneDarkMat, 0, 1.45, 0, 16)
+      .name = 'village-fountain-p53-column-collar';
+    cyl(g, 0.21, 0.21, 0.07, stoneDarkMat, 0, F.columnTopY - 0.035, 0, 16)
+      .name = 'village-fountain-p53-column-topcollar';
+    const crownBall = new THREE.Mesh(new THREE.SphereGeometry(F.crownBallR, 14, 10), brassMat);
+    crownBall.name = 'village-fountain-p53-crown';
+    crownBall.position.set(0, F.crownBallCenterY, 0);
+    crownBall.castShadow = true;
+    crownBall.receiveShadow = true;
+    crownBall.userData = {
+      isWochenmarktP53: true, kind: 'fountainCrown', id: def.id,
+      crownTopY: F.crownTopY, x: def.x, z: def.z, groundY: gy
+    };
+    g.add(crownBall);
+    const streamMat = new THREE.MeshStandardMaterial({
+      color: 0xbfe3f2, emissive: new THREE.Color(F.waterEmissive),
+      emissiveIntensity: 0.5, roughness: 0.2, metalness: 0,
+      transparent: true, opacity: 0.55
+    });
+    for (const sx of [-1, 1]) {
+      const tag = sx < 0 ? 'west' : 'ost';
+      const rosette = cyl(g, 0.09, 0.09, 0.05, brassMat, sx * 0.17, F.spoutY, 0, 12);
+      rosette.name = `village-fountain-p53-spout-${tag}-rosette`;
+      rosette.rotation.z = Math.PI / 2;
+      const spout = cyl(g, 0.04, 0.05, F.spoutLen, brassMat,
+        sx * (0.16 + F.spoutLen / 2 - 0.02), F.spoutY, 0, 12);
+      spout.name = `village-fountain-p53-spout-${tag}`;
+      spout.rotation.z = Math.PI / 2;
+      cyl(g, 0.035, 0.045, 0.16, brassMat, sx * F.spoutTipX, F.spoutY - 0.08, 0, 10)
+        .name = `village-fountain-p53-spout-${tag}-tip`;
+      const stream = cyl(g, 0.016, 0.016, F.spoutY - 0.16 - F.waterTopY, streamMat,
+        sx * F.spoutTipX, (F.spoutY - 0.16 + F.waterTopY) / 2, 0, 8);
+      stream.name = `village-fountain-p53-stream-${tag}`;
+      stream.castShadow = false;
+      stream.userData = {
+        isWochenmarktP53: true, kind: 'waterStream', id: def.id,
+        x: def.x + sx * F.spoutTipX, z: def.z, groundY: gy
+      };
+    }
+  }
+  /* ----- 3. Gemeinde-Schaukasten-Vitrine mit Pultdach ----- */
+  const V = C.showcase;
+  const showcaseLightMat = new THREE.MeshStandardMaterial({
+    color: 0x3a2f18, emissive: new THREE.Color(V.lightEmissive),
+    emissiveIntensity: V.lightDayIntensity, roughness: 0.4, metalness: 0.05
+  });
+  {
+    const def = L.showcase;
+    const gy = hAt(def.x, def.z);
+    const g = sub('notice-case-p53', 'gemeindeSchaukasten', def, {
+      footprintR: 1.4, totalH: V.totalH,
+      postTopY: gy + V.postTopY, roofTopY: gy + V.roofTopY,
+      caseBottomY: gy + V.caseBottomY, caseTopY: gy + V.caseTopY
+    });
+    const caseWoodMat = stdMat(V.woodColor, 0.8, 0);
+    const caseWoodDarkMat = stdMat(V.woodDarkColor, 0.85, 0);
+    const frameMat = stdMat(V.frameColor, 0.5, 0.5);
+    const roofMat = stdMat(0x46524c, 0.7, 0.2);
+    const stoneMatV = stdMat(0x7d786a, 0.95, 0);
+    for (const sx of [-1, 1]) {
+      const tagX = sx < 0 ? 'west' : 'ost';
+      const backPost = part(g, V.postSize, V.postTopY, V.postSize, caseWoodDarkMat,
+        sx * V.postX, V.postTopY / 2, -V.postZ);
+      backPost.name = `notice-case-p53-postback-${tagX}`;
+      const frontPost = part(g, V.postSize, V.postFrontTopY, V.postSize, caseWoodDarkMat,
+        sx * V.postX, V.postFrontTopY / 2, V.postZ);
+      frontPost.name = `notice-case-p53-postfront-${tagX}`;
+      part(g, 0.2, 0.08, 0.2, stoneMatV, sx * V.postX, 0.04, -V.postZ)
+        .name = `notice-case-p53-postfoot-back-${tagX}`;
+      part(g, 0.2, 0.08, 0.2, stoneMatV, sx * V.postX, 0.04, V.postZ)
+        .name = `notice-case-p53-postfoot-front-${tagX}`;
+      const sideBeam = part(g, 0.08, 0.09, 0.68, caseWoodMat, sx * V.postX, 2.51, 0);
+      sideBeam.name = `notice-case-p53-sidebeam-${tagX}`;
+      sideBeam.rotation.x = Math.atan2(V.postTopY - V.postFrontTopY, V.postZ * 2);
+    }
+    part(g, V.caseW + 0.1, 0.12, 0.65, stoneMatV, 0, 0.06, 0)
+      .name = 'notice-case-p53-plinth';
+    part(g, V.caseW, V.cabinetTopY - V.cabinetBottomY, V.caseD + 0.05, caseWoodMat,
+      0, (V.cabinetBottomY + V.cabinetTopY) / 2, 0)
+      .name = 'notice-case-p53-cabinet';
+    for (const sx of [-1, 1]) {
+      part(g, 0.95, 0.7, 0.03, caseWoodDarkMat, sx * 0.53, 0.58, 0.29)
+        .name = `notice-case-p53-cabinetdoor-${sx < 0 ? 'west' : 'ost'}`;
+      const knob = new THREE.Mesh(new THREE.SphereGeometry(0.03, 8, 6), frameMat);
+      knob.name = `notice-case-p53-cabinetknob-${sx < 0 ? 'west' : 'ost'}`;
+      knob.position.set(sx * 0.12, 0.58, 0.325);
+      knob.castShadow = true;
+      g.add(knob);
+    }
+    part(g, V.caseW + 0.1, 0.08, V.caseD, frameMat, 0, V.caseBottomY + 0.04, 0)
+      .name = 'notice-case-p53-case-bottomrail';
+    part(g, V.caseW + 0.1, 0.08, V.caseD, frameMat, 0, V.caseTopY - 0.04, 0)
+      .name = 'notice-case-p53-case-toprail';
+    for (const sx of [-1, 1]) {
+      part(g, 0.08, V.caseTopY - V.caseBottomY, V.caseD, frameMat,
+        sx * (V.caseW / 2 + 0.01), (V.caseBottomY + V.caseTopY) / 2, 0)
+        .name = `notice-case-p53-case-stile-${sx < 0 ? 'west' : 'ost'}`;
+    }
+    const backPanel = part(g, V.caseW - 0.06, 0.99, 0.04, showcaseLightMat, 0, 1.63, -0.16);
+    backPanel.name = 'notice-case-p53-backpanel';
+    backPanel.castShadow = false;
+    backPanel.userData = {
+      isShowcaseLight: true, kind: 'showcaseBackPanel', id: def.id,
+      x: def.x, z: def.z - 0.16, groundY: gy,
+      caseBottomY: V.caseBottomY, caseTopY: V.caseTopY
+    };
+    const lightStrip = part(g, V.caseW - 0.2, 0.04, 0.06, showcaseLightMat, 0, 2.1, 0.18);
+    lightStrip.name = 'notice-case-p53-lightstrip';
+    lightStrip.castShadow = false;
+    lightStrip.userData = { ...backPanel.userData, kind: 'showcaseLightStrip' };
+    const posterDefs = [
+      { id: 'gemeinde', title: 'GEMEINDE', sub: 'HESEPE', bg: '#f3e9cf', fg: '#31456b' },
+      { id: 'wochenmarkt', title: 'WOCHENMARKT', sub: 'SAMSTAG 8-13 UHR', bg: '#b23227', fg: '#f5f0e2' },
+      { id: 'sprechstunde', title: 'SPRECHSTUNDE', sub: 'DIENSTAG 17 UHR', bg: '#2c5f9e', fg: '#f5f0e2' }
+    ];
+    posterDefs.forEach((pdef, pi) => {
+      const poster = canvasPanel(0.62, 0.85, 512, 700, 0xf3e9cf, (g2, Wp, Hp) => {
+        g2.fillStyle = pdef.bg;
+        g2.fillRect(0, 0, Wp, Hp);
+        g2.strokeStyle = pdef.fg;
+        g2.lineWidth = 12;
+        g2.strokeRect(14, 14, Wp - 28, Hp - 28);
+        g2.fillStyle = pdef.fg;
+        g2.textAlign = 'center';
+        g2.textBaseline = 'middle';
+        let size = 92;
+        g2.font = `900 ${size}px "Red Hat Display", Arial, sans-serif`;
+        while (size > 34 && g2.measureText(pdef.title).width > Wp - 72) {
+          size -= 6;
+          g2.font = `900 ${size}px "Red Hat Display", Arial, sans-serif`;
+        }
+        g2.fillText(pdef.title, Wp / 2, Hp / 2 - 46);
+        g2.font = '700 44px "Red Hat Display", Arial, sans-serif';
+        g2.fillText(pdef.sub, Wp / 2, Hp / 2 + 58);
+      });
+      poster.name = `notice-case-p53-poster-${pdef.id}`;
+      poster.position.set(-0.72 + pi * 0.72, 1.63, -0.125);
+      poster.userData = {
+        isShowcasePoster: true, kind: 'showcasePoster', id: pdef.id,
+        text: pdef.title, x: def.x - 0.72 + pi * 0.72, z: def.z - 0.125, groundY: gy
+      };
+      g.add(poster);
+    });
+    const glassMat = new THREE.MeshStandardMaterial({
+      color: V.glassColor, roughness: 0.12, metalness: 0.1,
+      transparent: true, opacity: V.glassOpacity, side: THREE.DoubleSide
+    });
+    const glass = part(g, V.caseW - 0.06, 0.99, 0.02, glassMat, 0, 1.63, 0.24);
+    glass.name = 'notice-case-p53-glass';
+    glass.castShadow = false;
+    glass.userData = {
+      isShowcaseGlass: true, kind: 'showcaseGlass', id: def.id,
+      caseBottomY: V.caseBottomY, caseTopY: V.caseTopY
+    };
+    part(g, V.caseW + 0.1, 0.24, 0.06, caseWoodDarkMat, 0, 2.32, 0.3)
+      .name = 'notice-case-p53-header';
+    const headerSign = canvasPanel(2.2, 0.2, 1024, 92, 0x4a3421, (g2, Wp, Hp) => {
+      g2.fillStyle = '#4a3421';
+      g2.fillRect(0, 0, Wp, Hp);
+      g2.fillStyle = '#e8d9a8';
+      g2.textAlign = 'center';
+      g2.textBaseline = 'middle';
+      g2.font = '800 52px "Red Hat Display", Arial, sans-serif';
+      g2.fillText('GEMEINDE-SCHAUKASTEN', Wp / 2, Hp / 2 + 2);
+    });
+    headerSign.name = 'notice-case-p53-header-sign';
+    headerSign.position.set(0, 2.32, 0.335);
+    headerSign.userData = {
+      isShowcaseHeaderSign: true, kind: 'showcaseHeaderSign', id: def.id,
+      text: 'GEMEINDE-SCHAUKASTEN'
+    };
+    g.add(headerSign);
+    /* Pultdach: waagerechte Tiefe 1,15 m, Anstieg 0,16 m nach
+       hinten, Oberkante hinten exakt 2,65 m. */
+    const roofTilt = Math.atan2(V.roofRise, V.roofDepth);
+    const roofLen = Math.hypot(V.roofDepth, V.roofRise);
+    const roof = part(g, V.roofWidth, V.roofThick, roofLen, roofMat,
+      0, V.roofCenterY, V.roofCenterZ);
+    roof.name = 'notice-case-p53-roof';
+    roof.rotation.x = roofTilt;
+    roof.userData = {
+      isWochenmarktP53: true, kind: 'showcaseRoof', id: def.id,
+      roofTopY: V.roofTopY, x: def.x, z: def.z + V.roofCenterZ, groundY: gy
+    };
+  }
+  /* ----- 4. Heseper Granit-Poller mit Reflexband, 1,05 m ----- */
+  const B = C.bollard;
+  const reflexMat = new THREE.MeshStandardMaterial({
+    color: 0xd8d4c2, emissive: new THREE.Color(B.reflexEmissive),
+    emissiveIntensity: B.reflexDayIntensity, roughness: 0.35, metalness: 0.2
+  });
+  {
+    const graniteMat = stdMat(B.graniteColor, 0.95, 0);
+    const graniteDarkMat = stdMat(B.graniteDarkColor, 0.95, 0);
+    for (const def of L.bollards) {
+      const gy = hAt(def.x, def.z);
+      const g = sub(`market-bollard-p53-${def.id}`, 'granitPoller', def, {
+        footprintR: def.footprintR, totalH: B.totalH,
+        bandBottomY: gy + B.bandBottomY, bandTopY: gy + B.bandTopY,
+        passageClearM: B.pitchM - B.bollardD
+      });
+      cyl(g, B.rTop, B.rBot, B.bodyH, graniteMat, 0, B.bodyH / 2, 0, 16)
+        .name = `market-bollard-p53-${def.id}-body`;
+      cyl(g, B.chamferRTop, B.rTop, B.chamferH, graniteMat, 0, B.bodyH + B.chamferH / 2, 0, 16)
+        .name = `market-bollard-p53-${def.id}-chamfer`;
+      cyl(g, 0.2, 0.22, 0.08, graniteDarkMat, 0, 0.04, 0, 16)
+        .name = `market-bollard-p53-${def.id}-base`;
+      const band = cyl(g, B.bandR, B.bandR + 0.006, B.bandH, reflexMat,
+        0, (B.bandBottomY + B.bandTopY) / 2, 0, 16);
+      band.name = `market-bollard-p53-${def.id}-band`;
+      band.castShadow = false;
+      band.userData = {
+        isBollardBand: true, kind: 'bollardBand', id: def.id,
+        x: def.x, z: def.z, groundY: gy,
+        bandBottomY: B.bandBottomY, bandTopY: B.bandTopY
+      };
+    }
+  }
+  root.userData.stallCount = L.stalls.length;
+  root.userData.stallPostCount = L.stalls.length * 4;
+  root.userData.awningStripeCount = L.stalls.length * S.stripeCount;
+  root.userData.chainBulbCount = L.stalls.length * S.bulbCount;
+  root.userData.counterCrateCount = L.stalls.length * S.cratesPerStall;
+  root.userData.crateContentCount = L.stalls.length * S.cratesPerStall * 3;
+  root.userData.floorCrateCount = L.stalls.length * 4;
+  root.userData.fountainCount = 1;
+  root.userData.fountainSpoutCount = 2;
+  root.userData.streamCount = 2;
+  root.userData.showcaseCount = 1;
+  root.userData.showcasePosterCount = 3;
+  root.userData.bollardCount = L.bollards.length;
+  root.userData.bollardBandCount = L.bollards.length;
+  root.userData.stallGroundY = L.stalls.map((d) => hAt(d.x, d.z));
+  root.userData.fountainGroundY = hAt(L.fountain.x, L.fountain.z);
+  root.userData.showcaseGroundY = hAt(L.showcase.x, L.showcase.z);
+  root.userData.bollardGroundY = L.bollards.map((d) => hAt(d.x, d.z));
+  root.userData.chainMaterial = chainMat;
+  root.userData.showcaseLightMaterial = showcaseLightMat;
+  root.userData.waterMaterial = waterMat;
+  root.userData.reflexMaterial = reflexMat;
+  root.traverse((o) => { if (o.userData) o.userData.isDynamicEffect = true; });
+  return root;
+}
+/* Schaltet die 18 Lichterketten-Kugeln (tags 0,25, abends/
+   nachts 2,2), die Schaukasten-Rueckwand samt Lichtleiste
+   (tags 0,35, abends/nachts 2,0), die 6 Reflexbaender
+   (tags 0,4, abends/nachts 2,0) und das Brunnenwasser
+   (sanft pulsierend: Basis tags 0,35 / nachts 0,6,
+   Amplitude 0,15, plus 0,01-m-Hoehenwiegen ueber elapsed)
+   ueber reines emissive um - 0 neue PointLights. Ohne
+   Baum: Zaehler 0, die Basis-Regeln trotzdem als reine
+   Werte zurueckgegeben (NaN-sicher). */
+export function updateWochenmarktP53(p53, hour, elapsed) {
+  const glow = wochenmarktP53GlowAt(hour, elapsed);
+  const t = Number(elapsed);
+  const tt = Number.isFinite(t) ? t : 0;
+  const bob = WOCHENMARKT_P53_CFG.fountain.waterBobM
+    * Math.sin(tt * WOCHENMARKT_P53_CFG.fountain.waterPulseSpeed);
+  let chains = 0;
+  let showcaseLights = 0;
+  let waterSurfaces = 0;
+  let bollardBands = 0;
+  if (p53 && typeof p53.traverse === 'function') {
+    p53.traverse((o) => {
+      if (!o || !o.userData || !o.material || !('emissiveIntensity' in o.material)) return;
+      if (o.userData.isMarketChainBulb) {
+        o.material.emissiveIntensity = glow.chain;
+        chains++;
+      }
+      if (o.userData.isShowcaseLight) {
+        o.material.emissiveIntensity = glow.showcase;
+        showcaseLights++;
+      }
+      if (o.userData.isFountainWater) {
+        o.material.emissiveIntensity = glow.water;
+        const baseY = Number(o.userData.waterCenterY);
+        if (Number.isFinite(baseY)) o.position.y = baseY + bob;
+        waterSurfaces++;
+      }
+      if (o.userData.isBollardBand) {
+        o.material.emissiveIntensity = glow.reflex;
+        bollardBands++;
+      }
+    });
+  }
+  return {
+    chains, showcaseLights, waterSurfaces, bollardBands,
+    chainIntensity: glow.chain,
+    showcaseIntensity: glow.showcase,
+    waterIntensity: glow.water,
+    reflexIntensity: glow.reflex
+  };
+}
+
+/* ---- Grafik-Detail Pfeiler 54 (Web, 1:1-Massstab, Spieler
+   1,75 m): Heseper Bahnsteig-Wartehalle (Sockel 0,38 m, 4 Stahl-
+   stuetzen bis 3,05 m, Glas-/Stahl-Dach 2,95..3,25 m,
+   Windschutz-Rueckwand 2,45 m hoch ab Sockel, 2 Wartebaenke,
+   leuchtendes Bahnhofsschild HESEPE 2,45..2,85 m), Bahnhofsuhr-
+   Portal mit Zugzielanzeiger (2 Traeger bis 3,65 m, Querbalken
+   3,45..3,75 m, Uhr-Zifferblatt und LED-Anzeige
+   RB 58 OSNABRUECK / BREMEN 2,90..3,40 m) und Fahrkartenautomat-
+   Insel (Schutzdach 2,55 m, Automat 2,05 m mit Touch-Screen
+   1,15..1,65 m, roter Entwerter 1,25 m, Abfallbehaelter 1,02 m)
+   am Westrand des Bahnhofs Hesepe (Gleisachse x = 360, >= 4,5 m
+   Gleis- und Strassenabstand, frei von Haeusern, Baeumen,
+   Feldern und allen Bestands-Pfeilern) plus 4 Pendler-
+   Fahrradboxen (je 1,45 m, Schraeigdach, Fronttuer-Akzent) am
+   Bahnhofsvorplatz. Alle Hoehen exakt ab heightAt(x, z)
+   (Standard: groundHeightAt); Schild, Zifferblatt, LED-Tafel
+   und Touch-Screen laufen nur ueber emissive (0 neue
+   PointLights, Tag/Nacht ueber bahnhofPlatformP54GlowAt,
+   Sekundenzeiger und LED-Puls ueber elapsed). ---- */
+export const BAHNHOF_PLATFORM_P54_CFG = {
+  reference: { playerH: 1.75 },
+  clearance: { minTrackClearM: 4.5, minRoadClearM: 4.5 },
+  hall: {
+    socketH: 0.38, socketTopY: 0.38, socketW: 3.2, socketLen: 8.4,
+    postBottomY: 0.38, postTopY: 3.05, postCount: 4, postSize: 0.14,
+    postX: 1.35, postZ: 3.9,
+    roofBottomY: 2.95, roofTopY: 3.25, roofH: 0.3, roofW: 3.7, roofLen: 8.8,
+    glassThick: 0.08, fasciaW: 0.18,
+    backWallBottomY: 0.38, backWallH: 2.45, backWallTopY: 2.83, backWallLen: 7.6,
+    benchCount: 2, benchSeatY0: 0.8, benchSeatY1: 0.87, benchLen: 2.2,
+    sign: {
+      panelY0: 2.45, panelY1: 2.85, panelH: 0.4, panelW: 2.6,
+      text: 'HESEPE', bg: '#1d4e89', fg: '#ffffff',
+      dayIntensity: 0.35, nightIntensity: 2.2
+    },
+    steelColor: 0x2e3236, concreteColor: 0x9a9484, concreteDarkColor: 0x7d786a,
+    glassColor: 0xbcd8e2, glassOpacity: 0.4, benchColor: 0x8a6a3d
+  },
+  portal: {
+    plinthH: 0.18, plinthW: 0.55,
+    carrierBottomY: 0.18, carrierTopY: 3.65, carrierCount: 2,
+    carrierSize: 0.28, carrierX: 1.9,
+    beamBottomY: 3.45, beamTopY: 3.75, beamH: 0.3, beamLen: 4.4, beamD: 0.36,
+    clock: {
+      centreX: -1.15, centreY: 3.05, faceR: 0.33, rimR: 0.4, rimD: 0.18,
+      dayIntensity: 0.35, nightIntensity: 2.2
+    },
+    board: {
+      centreX: 1.05, panelY0: 2.9, panelY1: 3.4, panelH: 0.5, panelW: 1.9,
+      text: 'RB 58 OSNABRUECK / BREMEN',
+      dayIntensity: 0.35, nightIntensity: 2.2, tickPulse: 0.08
+    },
+    steelColor: 0x2e3236, stoneColor: 0x7d786a
+  },
+  machineIsland: {
+    canopyTopY: 2.55, canopyBottomY: 2.45, canopyH: 0.1,
+    canopyW: 1.9, canopyLen: 3.4, postCount: 4, postSize: 0.1,
+    postX: 0.75, postZ: 1.5, postTopY: 2.45,
+    steelColor: 0x2e3236, canopyColor: 0x3a4046,
+    machine: {
+      heightM: 2.05, totalH: 2.05, widthM: 0.85, depthM: 0.55, dz: -0.9,
+      touchY0: 1.15, touchY1: 1.65, touchH: 0.5, touchW: 0.62,
+      redColor: 0xc1271b, silverColor: 0xb8bcc2, darkColor: 0x2b2f2c,
+      dayIntensity: 0.35, nightIntensity: 2.2
+    },
+    validator: {
+      heightM: 1.25, totalH: 1.25, widthM: 0.45, depthM: 0.55, dz: 0.55,
+      redColor: 0xc1271b, darkColor: 0x2b2f2c
+    },
+    bin: {
+      heightM: 1.02, totalH: 1.02, r: 0.26, dz: 1.35, color: 0x2e4a3a
+    }
+  },
+  bikeBoxes: {
+    count: 4, totalH: 1.45, padH: 0.06, bodyTopY: 1.38,
+    bodyW: 0.95, bodyLen: 1.95, pitchM: 2.2,
+    roofThick: 0.07, roofW: 1.3, roofLen: 2.15, roofAngle: 0.12,
+    doorH: 1.05, doorLen: 1.55,
+    bodyColor: 0x4a5058, roofColor: 0x2e3236, doorColor: 0xb33a2b,
+    padColor: 0x8f897b
+  }
+};
+export const BAHNHOF_PLATFORM_P54_LAYOUT = {
+  hall: {
+    id: 'bahnsteig-wartehalle', label: 'Heseper Bahnsteig-Wartehalle',
+    x: 349, z: 66, ry: 0, footprintR: 4.6, trackDistM: 11,
+    footprint: { hw: 1.85, hd: 4.45 }
+  },
+  portal: {
+    id: 'bahnhofsuhr-portal', label: 'Bahnhofsuhr-Portal und Zugzielanzeiger',
+    x: 349, z: 113, ry: 0, footprintR: 2.5, trackDistM: 11,
+    footprint: { hw: 2.35, hd: 0.35 }
+  },
+  machineIsland: {
+    id: 'fahrkartenautomat-insel', label: 'Fahrkartenautomat und Entwerter-Insel',
+    x: 346.5, z: 92, ry: 0, footprintR: 2.1, trackDistM: 13.5,
+    footprint: { hw: 1.0, hd: 1.85 }
+  },
+  bikeBoxes: [
+    {
+      id: 'fahrradbox-1', label: 'Pendler-Fahrradbox 1',
+      x: 344, z: 66, ry: 0, footprintR: 1.15, trackDistM: 16,
+      footprint: { hw: 0.68, hd: 1.05 }
+    },
+    {
+      id: 'fahrradbox-2', label: 'Pendler-Fahrradbox 2',
+      x: 344, z: 68.2, ry: 0, footprintR: 1.15, trackDistM: 16,
+      footprint: { hw: 0.68, hd: 1.05 }
+    },
+    {
+      id: 'fahrradbox-3', label: 'Pendler-Fahrradbox 3',
+      x: 344, z: 70.4, ry: 0, footprintR: 1.15, trackDistM: 16,
+      footprint: { hw: 0.68, hd: 1.05 }
+    },
+    {
+      id: 'fahrradbox-4', label: 'Pendler-Fahrradbox 4',
+      x: 344, z: 72.6, ry: 0, footprintR: 1.15, trackDistM: 16,
+      footprint: { hw: 0.68, hd: 1.05 }
+    }
+  ]
+};
+export function bahnhofPlatformP54GlowAt(hour) {
+  return ruralLightOnAt(hour)
+    ? BAHNHOF_PLATFORM_P54_CFG.hall.sign.nightIntensity
+    : BAHNHOF_PLATFORM_P54_CFG.hall.sign.dayIntensity;
+}
+/* Alle Teile als EINE Gruppe `hesepe-bahnhof-platform-p54`
+   (userData.isDynamicEffect = true, 0 neue PointLights) mit
+   7 Untergruppen (Wartehalle, Uhr-Portal, Automaten-Insel und
+   4 Fahrradboxen). Jede Untergruppe steht exakt auf
+   heightAt(x, z) (Standard: groundHeightAt) und traegt
+   kind/id/label/x/z/ry/groundY/Fussabdruck in ihren userData;
+   Schild, Zifferblaetter, LED-Tafel und Touch-Screen werden
+   von updateBahnhofPlatformP54 ueber emissiveIntensity und
+   elapsed (Sekundenzeiger, LED-Puls) geschaltet. */
+export function createBahnhofPlatformP54(heightAt = groundHeightAt) {
+  const hAt = typeof heightAt === 'function' ? heightAt : groundHeightAt;
+  const C = BAHNHOF_PLATFORM_P54_CFG;
+  const L = BAHNHOF_PLATFORM_P54_LAYOUT;
+  const root = new THREE.Group();
+  root.name = 'hesepe-bahnhof-platform-p54';
+  root.userData.isDynamicEffect = true;
+  const part = (parent, w, h, d, mat, x, y, z, ry = 0) => {
+    const m = boxMesh(parent, w, h, d, mat, x, y, z, ry);
+    m.castShadow = true;
+    return m;
+  };
+  const cyl = (parent, rTop, rBot, h, mat, x, y, z, seg = 14) => {
+    const m = new THREE.Mesh(new THREE.CylinderGeometry(rTop, rBot, h, seg), mat);
+    m.position.set(x, y, z);
+    m.castShadow = true;
+    m.receiveShadow = true;
+    parent.add(m);
+    return m;
+  };
+  const sub = (parent, name, userData) => {
+    const g = new THREE.Group();
+    g.name = name;
+    g.userData = { isDynamicEffect: true, isBahnhofPlatformP54: true, ...userData };
+    parent.add(g);
+    return g;
+  };
+  const makeGlowFaceMat = (canvasW, canvasH, draw, fallbackColor, emissiveHex) => {
+    if (typeof document !== 'undefined' && document.createElement) {
+      const cv = document.createElement('canvas');
+      cv.width = canvasW;
+      cv.height = canvasH;
+      draw(cv.getContext('2d'), canvasW, canvasH);
+      const tex = new THREE.CanvasTexture(cv);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      tex.anisotropy = 4;
+      return new THREE.MeshStandardMaterial({
+        map: tex, emissive: 0xffffff, emissiveMap: tex,
+        emissiveIntensity: C.hall.sign.dayIntensity, roughness: 0.4, metalness: 0
+      });
+    }
+    return new THREE.MeshStandardMaterial({
+      color: fallbackColor, emissive: emissiveHex,
+      emissiveIntensity: C.hall.sign.dayIntensity, roughness: 0.4, metalness: 0
+    });
+  };
+  /* ----- (1) Bahnsteig-Wartehalle, Dach 2,95..3,25 m ----- */
+  const H = C.hall;
+  const hallDef = L.hall;
+  const hallGy = hAt(hallDef.x, hallDef.z);
+  const hall = sub(root, 'bahnsteig-wartehalle', {
+    kind: 'bahnsteigWartehalle', id: hallDef.id, label: hallDef.label,
+    x: hallDef.x, z: hallDef.z, ry: hallDef.ry, groundY: hallGy,
+    footprint: hallDef.footprint, footprintR: hallDef.footprintR,
+    trackDistM: hallDef.trackDistM,
+    socketTopY: hallGy + H.socketTopY, roofBottomY: hallGy + H.roofBottomY,
+    roofTopY: hallGy + H.roofTopY, postTopY: hallGy + H.postTopY,
+    postCount: H.postCount, benchCount: H.benchCount
+  });
+  hall.position.set(hallDef.x, hallGy, hallDef.z);
+  hall.rotation.y = hallDef.ry || 0;
+  const hallSteelMat = stdMat(H.steelColor, 0.5, 0.6);
+  const hallConcreteMat = stdMat(H.concreteColor, 0.95, 0);
+  const hallConcreteDarkMat = stdMat(H.concreteDarkColor, 0.95, 0);
+  const hallGlassMat = new THREE.MeshStandardMaterial({
+    color: H.glassColor, transparent: true, opacity: H.glassOpacity,
+    roughness: 0.15, metalness: 0.1, side: THREE.DoubleSide
+  });
+  const socket = part(hall, H.socketW, H.socketH, H.socketLen, hallConcreteMat,
+    0, H.socketH / 2, 0);
+  socket.name = 'bahnhof-plattform-p54-hallen-sockel';
+  socket.castShadow = false;
+  const socketEdge = part(hall, 0.1, 0.03, H.socketLen - 0.4, hallConcreteDarkMat,
+    H.socketW / 2 - 0.18, H.socketTopY + 0.015, 0);
+  socketEdge.name = 'bahnhof-plattform-p54-sockel-kante';
+  socketEdge.castShadow = false;
+  const postH = H.postTopY - H.postBottomY;
+  for (const px of [-H.postX, H.postX]) {
+    for (const pz of [-H.postZ, H.postZ]) {
+      const tag = `${px < 0 ? 'west' : 'ost'}-${pz < 0 ? 'nord' : 'sued'}`;
+      const post = part(hall, H.postSize, postH, H.postSize, hallSteelMat,
+        px, H.postBottomY + postH / 2, pz);
+      post.name = `bahnhof-plattform-p54-hallen-stuetze-${tag}`;
+      const foot = part(hall, 0.3, 0.08, 0.3, hallSteelMat,
+        px, H.postBottomY + 0.04, pz);
+      foot.name = `bahnhof-plattform-p54-hallen-fuss-${tag}`;
+    }
+  }
+  const roofCY = (H.roofBottomY + H.roofTopY) / 2;
+  for (const sideX of [-1, 1]) {
+    const tag = sideX < 0 ? 'west' : 'ost';
+    const fascia = part(hall, H.fasciaW, H.roofH, H.roofLen, hallSteelMat,
+      sideX * (H.roofW / 2 - H.fasciaW / 2), roofCY, 0);
+    fascia.name = `bahnhof-plattform-p54-dachtraeger-${tag}`;
+  }
+  for (const pz of [-H.roofLen / 2 + 0.09, 0, H.roofLen / 2 - 0.09]) {
+    const cross = part(hall, H.roofW, 0.14, 0.12, hallSteelMat, 0, roofCY, pz);
+    cross.name = 'bahnhof-plattform-p54-dachquerbalken';
+  }
+  const glassRoof = part(hall, H.roofW - H.fasciaW, H.glassThick, H.roofLen - 0.2,
+    hallGlassMat, 0, roofCY, 0);
+  glassRoof.name = 'bahnhof-plattform-p54-glasdach';
+  glassRoof.castShadow = false;
+  const backWall = part(hall, 0.06, H.backWallH, H.backWallLen, hallGlassMat,
+    -(H.socketW / 2) + 0.12, H.backWallBottomY + H.backWallH / 2, 0);
+  backWall.name = 'bahnhof-plattform-p54-windschutz';
+  backWall.castShadow = false;
+  part(hall, 0.1, 0.1, H.backWallLen, hallSteelMat,
+    -(H.socketW / 2) + 0.12, H.backWallBottomY + 0.05, 0)
+    .name = 'bahnhof-plattform-p54-windschutz-leiste-unten';
+  part(hall, 0.1, 0.1, H.backWallLen, hallSteelMat,
+    -(H.socketW / 2) + 0.12, H.backWallTopY - 0.05, 0)
+    .name = 'bahnhof-plattform-p54-windschutz-leiste-oben';
+  const benchWoodMat = stdMat(H.benchColor, 0.8, 0);
+  const benchLegMat = stdMat(0x3a4046, 0.5, 0.5);
+  [-2.1, 2.1].forEach((bz, bi) => {
+    const bench = sub(hall, `wartebank-${bi}`, {
+      kind: 'wartebank', id: `wartebank-${bi + 1}`, label: hallDef.label,
+      x: hallDef.x - 0.95, z: hallDef.z + bz, ry: 0, groundY: hallGy,
+      seatY0: H.benchSeatY0, seatY1: H.benchSeatY1
+    });
+    bench.position.set(-0.95, 0, bz);
+    const seatH = H.benchSeatY1 - H.benchSeatY0;
+    part(bench, 0.45, seatH, H.benchLen, benchWoodMat,
+      0, H.benchSeatY0 + seatH / 2, 0).name = `bahnhof-plattform-p54-bank-${bi}-sitz`;
+    part(bench, 0.06, 0.45, H.benchLen, benchWoodMat,
+      -0.22, H.benchSeatY1 + 0.24, 0).name = `bahnhof-plattform-p54-bank-${bi}-lehne`;
+    for (const lz of [-0.95, 0.95]) {
+      part(bench, 0.4, H.benchSeatY0 - H.socketTopY, 0.08, benchLegMat,
+        0, H.socketTopY + (H.benchSeatY0 - H.socketTopY) / 2, lz)
+        .name = `bahnhof-plattform-p54-bank-${bi}-bein`;
+    }
+  });
+  const SG = H.sign;
+  const signMat = makeGlowFaceMat(1024, 160, (g, Wp, Hp) => {
+    g.fillStyle = SG.bg;
+    g.fillRect(0, 0, Wp, Hp);
+    g.strokeStyle = SG.fg;
+    g.lineWidth = 8;
+    g.strokeRect(10, 10, Wp - 20, Hp - 20);
+    g.fillStyle = '#ffffff';
+    g.fillRect(36, 28, 150, 104);
+    g.fillStyle = SG.bg;
+    g.font = '900 62px Arial, sans-serif';
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.fillText('DB', 111, 84);
+    g.fillStyle = SG.fg;
+    g.font = '900 92px Arial, sans-serif';
+    g.fillText(SG.text, (Wp + 186) / 2, Hp / 2 + 4, Wp - 290);
+  }, 0x1d4e89, 0x8fb8e8);
+  const signCY = (SG.panelY0 + SG.panelY1) / 2;
+  const signBacking = part(hall, 0.06, SG.panelH, SG.panelW,
+    stdMat(0x1d4e89, 0.5, 0.1), H.roofW / 2 + 0.03, signCY, 0);
+  signBacking.name = 'bahnhof-plattform-p54-hallen-schild-traeger';
+  const signWestBacking = part(hall, 0.06, SG.panelH, SG.panelW,
+    stdMat(0x1d4e89, 0.5, 0.1), -(H.roofW / 2 + 0.03), signCY, 0);
+  signWestBacking.name = 'bahnhof-plattform-p54-hallen-schild-traeger-west';
+  for (const side of [1, -1]) {
+    const face = new THREE.Mesh(new THREE.PlaneGeometry(SG.panelW, SG.panelH), signMat);
+    face.name = `bahnhof-plattform-p54-hallen-schild-${side > 0 ? 'ost' : 'west'}`;
+    face.position.set(side * (H.roofW / 2 + 0.07), signCY, 0);
+    face.rotation.y = side > 0 ? Math.PI / 2 : -Math.PI / 2;
+    face.castShadow = false;
+    face.userData = {
+      isBahnhofPlatformP54: true, isBahnhofPlatformP54Sign: true,
+      kind: 'bahnhofsschild', id: hallDef.id,
+      bottomY: SG.panelY0, topY: SG.panelY1
+    };
+    hall.add(face);
+  }
+  const signMaterials = [signMat];
+  /* ----- (2) Bahnhofsuhr-Portal & Zugzielanzeiger ----- */
+  const PO = C.portal;
+  const portalDef = L.portal;
+  const portalGy = hAt(portalDef.x, portalDef.z);
+  const portal = sub(root, 'bahnhofsuhr-portal', {
+    kind: 'bahnhofsuhrPortal', id: portalDef.id, label: portalDef.label,
+    x: portalDef.x, z: portalDef.z, ry: portalDef.ry, groundY: portalGy,
+    footprint: portalDef.footprint, footprintR: portalDef.footprintR,
+    trackDistM: portalDef.trackDistM,
+    beamBottomY: portalGy + PO.beamBottomY, beamTopY: portalGy + PO.beamTopY,
+    carrierTopY: portalGy + PO.carrierTopY, carrierCount: PO.carrierCount
+  });
+  portal.position.set(portalDef.x, portalGy, portalDef.z);
+  portal.rotation.y = portalDef.ry || 0;
+  const portalSteelMat = stdMat(PO.steelColor, 0.5, 0.6);
+  const portalStoneMat = stdMat(PO.stoneColor, 0.96, 0);
+  const carrierH = PO.carrierTopY - PO.carrierBottomY;
+  for (const side of [-1, 1]) {
+    const tag = side < 0 ? 'west' : 'ost';
+    const plinth = part(portal, PO.plinthW, PO.plinthH, PO.plinthW, portalStoneMat,
+      side * PO.carrierX, PO.plinthH / 2, 0);
+    plinth.name = `bahnhof-plattform-p54-portal-sockel-${tag}`;
+    plinth.castShadow = false;
+    const carrier = part(portal, PO.carrierSize, carrierH, PO.carrierSize, portalSteelMat,
+      side * PO.carrierX, PO.carrierBottomY + carrierH / 2, 0);
+    carrier.name = `bahnhof-plattform-p54-portal-traeger-${tag}`;
+  }
+  const beam = part(portal, PO.beamLen, PO.beamH, PO.beamD, portalSteelMat,
+    0, PO.beamBottomY + PO.beamH / 2, 0);
+  beam.name = 'bahnhof-plattform-p54-portal-querbalken';
+  const CK = PO.clock;
+  const clockFaceMat = makeGlowFaceMat(512, 512, (g, Wp, Hp) => {
+    g.fillStyle = '#f4f1e6';
+    g.fillRect(0, 0, Wp, Hp);
+    g.strokeStyle = '#222222';
+    g.lineWidth = 16;
+    g.beginPath();
+    g.arc(256, 256, 238, 0, Math.PI * 2);
+    g.stroke();
+    g.lineWidth = 10;
+    for (let i = 0; i < 12; i++) {
+      const a = (i / 12) * Math.PI * 2;
+      const major = i % 3 === 0;
+      const r0 = major ? 176 : 198;
+      g.beginPath();
+      g.moveTo(256 + Math.sin(a) * r0, 256 - Math.cos(a) * r0);
+      g.lineTo(256 + Math.sin(a) * 226, 256 - Math.cos(a) * 226);
+      g.stroke();
+    }
+    g.fillStyle = '#222222';
+    g.beginPath();
+    g.arc(256, 256, 18, 0, Math.PI * 2);
+    g.fill();
+  }, 0xf4f1e6, 0xfff6d8);
+  const rim = cyl(portal, CK.rimR, CK.rimR, CK.rimD, portalSteelMat,
+    CK.centreX, CK.centreY, 0, 28);
+  rim.name = 'bahnhof-plattform-p54-uhr-ring';
+  rim.rotation.x = Math.PI / 2;
+  const mount = part(portal, 0.16, PO.beamBottomY - (CK.centreY + CK.rimR) + 0.1, 0.16,
+    portalSteelMat, CK.centreX, (PO.beamBottomY + CK.centreY + CK.rimR) / 2, 0);
+  mount.name = 'bahnhof-plattform-p54-uhr-halter';
+  if (mount.scale.y < 0.01) mount.visible = false;
+  const handMat = stdMat(0x222222, 0.5, 0.2);
+  const secondMat = stdMat(0xc1271b, 0.5, 0.1);
+  for (const side of [1, -1]) {
+    const faceName = side > 0 ? 'sued' : 'nord';
+    const fg = new THREE.Group();
+    fg.name = `bahnhof-plattform-p54-uhr-${faceName}`;
+    fg.position.set(CK.centreX, CK.centreY, 0);
+    fg.rotation.y = side > 0 ? 0 : Math.PI;
+    fg.userData = {
+      isBahnhofPlatformP54: true, kind: 'bahnhofsuhrBlatt', id: portalDef.id,
+      face: faceName, centreY: CK.centreY, faceR: CK.faceR
+    };
+    portal.add(fg);
+    const dial = new THREE.Mesh(new THREE.CircleGeometry(CK.faceR, 36), clockFaceMat);
+    dial.name = `bahnhof-plattform-p54-uhr-zifferblatt-${faceName}`;
+    dial.position.set(0, 0, CK.rimD / 2 + 0.01);
+    dial.castShadow = false;
+    dial.userData = {
+      isBahnhofPlatformP54: true, isBahnhofPlatformP54ClockFace: true,
+      kind: 'uhrZifferblatt', id: portalDef.id, face: faceName,
+      centreY: CK.centreY, faceR: CK.faceR
+    };
+    fg.add(dial);
+    const mkHand = (len, wid, mat, zOff, flag, suffix) => {
+      const pivot = new THREE.Group();
+      pivot.name = `bahnhof-plattform-p54-uhr-${suffix}-${faceName}`;
+      pivot.position.set(0, 0, zOff);
+      pivot.userData = {
+        isBahnhofPlatformP54: true, kind: suffix, id: portalDef.id,
+        face: faceName, [flag]: true
+      };
+      fg.add(pivot);
+      part(pivot, wid, len, 0.02, mat, 0, len / 2 - 0.04, 0)
+        .name = `bahnhof-plattform-p54-uhr-${suffix}zeiger-${faceName}`;
+      return pivot;
+    };
+    mkHand(0.2, 0.045, handMat, CK.rimD / 2 + 0.03,
+      'isBahnhofPlatformP54HourHand', 'stunden');
+    mkHand(0.28, 0.032, handMat, CK.rimD / 2 + 0.045,
+      'isBahnhofPlatformP54MinuteHand', 'minuten');
+    mkHand(0.26, 0.016, secondMat, CK.rimD / 2 + 0.06,
+      'isBahnhofPlatformP54SecondHand', 'sekunden');
+  }
+  const clockFaceMaterials = [clockFaceMat];
+  const BD = PO.board;
+  const boardMat = makeGlowFaceMat(1024, 272, (g, Wp, Hp) => {
+    g.fillStyle = '#141414';
+    g.fillRect(0, 0, Wp, Hp);
+    g.strokeStyle = '#ffb000';
+    g.lineWidth = 6;
+    g.strokeRect(12, 12, Wp - 24, Hp - 24);
+    g.fillStyle = '#ffb000';
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.font = '900 92px Arial, sans-serif';
+    g.fillText('RB 58 OSNABRUECK', Wp / 2, 86);
+    g.font = '700 84px Arial, sans-serif';
+    g.fillText('BREMEN', Wp / 2, 192);
+  }, 0x141414, 0xffb000);
+  const boardCY = (BD.panelY0 + BD.panelY1) / 2;
+  const boardBacking = part(portal, BD.panelW, BD.panelH, 0.1, portalSteelMat,
+    BD.centreX, boardCY, 0);
+  boardBacking.name = 'bahnhof-plattform-p54-leuchtanzeige-gehaeuse';
+  for (const side of [1, -1]) {
+    const face = new THREE.Mesh(new THREE.PlaneGeometry(BD.panelW, BD.panelH), boardMat);
+    face.name = `bahnhof-plattform-p54-leuchtanzeige-${side > 0 ? 'sued' : 'nord'}`;
+    face.position.set(BD.centreX, boardCY, side * 0.06);
+    face.rotation.y = side > 0 ? 0 : Math.PI;
+    face.castShadow = false;
+    face.userData = {
+      isBahnhofPlatformP54: true, isBahnhofPlatformP54Board: true,
+      kind: 'ledAbfahrtsanzeige', id: portalDef.id,
+      bottomY: BD.panelY0, topY: BD.panelY1
+    };
+    portal.add(face);
+  }
+  for (const hx of [BD.centreX - 0.7, BD.centreX + 0.7]) {
+    const hangerH = PO.beamBottomY - BD.panelY1;
+    const hanger = part(portal, 0.08, hangerH, 0.08, portalSteelMat,
+      hx, BD.panelY1 + hangerH / 2, 0);
+    hanger.name = 'bahnhof-plattform-p54-leuchtanzeige-halter';
+  }
+  const boardMaterials = [boardMat];
+  /* ----- (3) Fahrkartenautomat & Entwerter-Insel ----- */
+  const MI = C.machineIsland;
+  const islDef = L.machineIsland;
+  const islGy = hAt(islDef.x, islDef.z);
+  const island = sub(root, 'fahrkartenautomat-insel', {
+    kind: 'fahrkartenautomatInsel', id: islDef.id, label: islDef.label,
+    x: islDef.x, z: islDef.z, ry: islDef.ry, groundY: islGy,
+    footprint: islDef.footprint, footprintR: islDef.footprintR,
+    trackDistM: islDef.trackDistM,
+    canopyTopY: islGy + MI.canopyTopY, machineTopY: islGy + MI.machine.totalH,
+    validatorTopY: islGy + MI.validator.totalH, binTopY: islGy + MI.bin.totalH,
+    postCount: MI.postCount
+  });
+  island.position.set(islDef.x, islGy, islDef.z);
+  island.rotation.y = islDef.ry || 0;
+  const islSteelMat = stdMat(MI.steelColor, 0.5, 0.6);
+  const canopyMat = stdMat(MI.canopyColor, 0.6, 0.3);
+  const postHH = MI.postTopY;
+  for (const px of [-MI.postX, MI.postX]) {
+    for (const pz of [-MI.postZ, MI.postZ]) {
+      const tag = `${px < 0 ? 'west' : 'ost'}-${pz < 0 ? 'nord' : 'sued'}`;
+      const post = part(island, MI.postSize, postHH, MI.postSize, islSteelMat,
+        px, postHH / 2, pz);
+      post.name = `bahnhof-plattform-p54-insel-pfosten-${tag}`;
+    }
+  }
+  const canopy = part(island, MI.canopyW, MI.canopyH, MI.canopyLen, canopyMat,
+    0, MI.canopyBottomY + MI.canopyH / 2, 0);
+  canopy.name = 'bahnhof-plattform-p54-insel-dach';
+  const canopyEdge = part(island, MI.canopyW + 0.08, 0.06, MI.canopyLen + 0.08,
+    islSteelMat, 0, MI.canopyTopY - 0.03, 0);
+  canopyEdge.name = 'bahnhof-plattform-p54-insel-dachkante';
+  const MC = MI.machine;
+  const machine = sub(island, 'fahrkartenautomat', {
+    kind: 'fahrkartenautomat', id: islDef.id, label: islDef.label,
+    x: islDef.x, z: islDef.z + MC.dz, ry: 0, groundY: islGy,
+    heightM: MC.heightM, topY: islGy + MC.totalH
+  });
+  machine.position.set(0, 0, MC.dz);
+  const machSilverMat = stdMat(MC.silverColor, 0.35, 0.65);
+  const machRedMat = stdMat(MC.redColor, 0.45, 0.25);
+  const machDarkMat = stdMat(MC.darkColor, 0.55, 0.4);
+  part(machine, MC.depthM + 0.08, 0.12, MC.widthM + 0.08, machDarkMat, 0, 0.06, 0)
+    .name = 'bahnhof-plattform-p54-automat-sockel';
+  part(machine, MC.depthM, MC.heightM - 0.12, MC.widthM, machSilverMat,
+    0, 0.12 + (MC.heightM - 0.12) / 2, 0)
+    .name = 'bahnhof-plattform-p54-automat-koerper';
+  part(machine, MC.depthM + 0.04, 0.3, MC.widthM + 0.04, machRedMat,
+    0, MC.heightM - 0.15, 0).name = 'bahnhof-plattform-p54-automat-kopfband';
+  part(machine, MC.depthM + 0.03, 0.55, MC.widthM - 0.2, machDarkMat,
+    0, 0.45, 0).name = 'bahnhof-plattform-p54-automat-unterfeld';
+  const touchMat = makeGlowFaceMat(512, 412, (g, Wp, Hp) => {
+    g.fillStyle = '#14406e';
+    g.fillRect(0, 0, Wp, Hp);
+    g.strokeStyle = '#ffffff';
+    g.lineWidth = 10;
+    g.strokeRect(16, 16, Wp - 32, Hp - 32);
+    g.fillStyle = '#ffffff';
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.font = '900 58px Arial, sans-serif';
+    g.fillText('FAHRKARTEN', Wp / 2, 92);
+    g.font = '700 44px Arial, sans-serif';
+    g.fillText('RB 58 HESEPE', Wp / 2, 196);
+    g.fillText('OSNABRUECK', Wp / 2, 262);
+    g.fillStyle = '#ffb000';
+    g.fillText('BREMEN', Wp / 2, 328);
+  }, 0x14406e, 0x8fb8e8);
+  const touch = new THREE.Mesh(new THREE.PlaneGeometry(MC.touchW, MC.touchH), touchMat);
+  touch.name = 'bahnhof-plattform-p54-automat-touchscreen';
+  touch.position.set(-(MC.depthM / 2) - 0.03, (MC.touchY0 + MC.touchY1) / 2, 0);
+  touch.rotation.y = -Math.PI / 2;
+  touch.castShadow = false;
+  touch.userData = {
+    isBahnhofPlatformP54: true, isBahnhofPlatformP54Touch: true,
+    kind: 'touchScreen', id: islDef.id, bottomY: MC.touchY0, topY: MC.touchY1
+  };
+  machine.add(touch);
+  part(machine, 0.04, 0.3, 0.16, machDarkMat, -(MC.depthM / 2) - 0.01, 0.82, 0.22)
+    .name = 'bahnhof-plattform-p54-automat-kartenschlitz';
+  part(machine, 0.04, 0.05, 0.3, machDarkMat, -(MC.depthM / 2) - 0.01, 0.95, -0.15)
+    .name = 'bahnhof-plattform-p54-automat-muenzschlitz';
+  const touchMaterials = [touchMat];
+  const VD = MI.validator;
+  const validator = sub(island, 'entwerter', {
+    kind: 'entwerter', id: islDef.id, label: islDef.label,
+    x: islDef.x, z: islDef.z + VD.dz, ry: 0, groundY: islGy,
+    heightM: VD.heightM, topY: islGy + VD.totalH
+  });
+  validator.position.set(0, 0, VD.dz);
+  const valSilverMat = stdMat(0xb8bcc2, 0.35, 0.65);
+  const valRedMat = stdMat(VD.redColor, 0.45, 0.25);
+  const valDarkMat = stdMat(VD.darkColor, 0.55, 0.4);
+  part(validator, VD.depthM, VD.heightM - 0.22, VD.widthM, valSilverMat,
+    0, (VD.heightM - 0.22) / 2 + 0.1, 0)
+    .name = 'bahnhof-plattform-p54-entwerter-koerper';
+  part(validator, VD.depthM + 0.04, 0.22, VD.widthM + 0.04, valRedMat,
+    0, VD.heightM - 0.11, 0).name = 'bahnhof-plattform-p54-entwerter-kopf';
+  part(validator, VD.depthM + 0.06, 0.1, VD.widthM + 0.06, valDarkMat, 0, 0.05, 0)
+    .name = 'bahnhof-plattform-p54-entwerter-fuss';
+  part(validator, 0.04, 0.08, 0.3, valDarkMat, -(VD.depthM / 2) - 0.01, 1.0, 0)
+    .name = 'bahnhof-plattform-p54-entwerter-schlitz';
+  part(validator, 0.03, 0.18, 0.3, valDarkMat, -(VD.depthM / 2) - 0.01, 0.78, 0)
+    .name = 'bahnhof-plattform-p54-entwerter-tasche';
+  const BN = MI.bin;
+  const islBin = sub(island, 'abfallbehaelter', {
+    kind: 'abfallbehaelter', id: islDef.id, label: islDef.label,
+    x: islDef.x, z: islDef.z + BN.dz, ry: 0, groundY: islGy,
+    heightM: BN.heightM, topY: islGy + BN.totalH
+  });
+  islBin.position.set(0, 0, BN.dz);
+  const binMat = stdMat(BN.color, 0.6, 0.3);
+  const binDarkMat = stdMat(0x222222, 0.8, 0.1);
+  cyl(islBin, BN.r - 0.02, BN.r, BN.heightM - 0.07, binMat, 0, (BN.heightM - 0.07) / 2, 0, 18)
+    .name = 'bahnhof-plattform-p54-behaelter-koerper';
+  cyl(islBin, BN.r + 0.015, BN.r + 0.015, 0.07, binMat, 0, BN.heightM - 0.035, 0, 18)
+    .name = 'bahnhof-plattform-p54-behaelter-rand';
+  cyl(islBin, BN.r - 0.04, BN.r - 0.04, 0.03, binDarkMat, 0, BN.heightM - 0.055, 0, 18)
+    .name = 'bahnhof-plattform-p54-behaelter-oeffnung';
+  /* ----- (4) 4 Pendler-Fahrradboxen (Bike+Ride), 1,45 m ----- */
+  const BB = C.bikeBoxes;
+  const boxBodyMat = stdMat(BB.bodyColor, 0.55, 0.35);
+  const boxRoofMat = stdMat(BB.roofColor, 0.6, 0.3);
+  const boxDoorMat = stdMat(BB.doorColor, 0.5, 0.15);
+  const boxPadMat = stdMat(BB.padColor, 1, 0);
+  const boxDarkMat = stdMat(0x222222, 0.7, 0.2);
+  const roofHalfY = (BB.roofThick * Math.cos(BB.roofAngle)
+    + BB.roofW * Math.sin(BB.roofAngle)) / 2;
+  const bikeGroundY = [];
+  for (const def of L.bikeBoxes) {
+    const gy = hAt(def.x, def.z);
+    bikeGroundY.push(gy);
+    const g = sub(root, `fahrradbox-${def.id}`, {
+      kind: 'pendlerFahrradbox', id: def.id, label: def.label,
+      x: def.x, z: def.z, ry: def.ry, groundY: gy,
+      footprint: def.footprint, footprintR: def.footprintR,
+      trackDistM: def.trackDistM, totalH: BB.totalH, topY: gy + BB.totalH
+    });
+    g.position.set(def.x, gy, def.z);
+    g.rotation.y = def.ry || 0;
+    const pad = part(g, BB.bodyW + 0.3, BB.padH, BB.bodyLen + 0.3, boxPadMat,
+      0, BB.padH / 2, 0);
+    pad.name = `bahnhof-plattform-p54-box-${def.id}-pad`;
+    pad.castShadow = false;
+    const bodyH = BB.bodyTopY - BB.padH;
+    const body = part(g, BB.bodyW, bodyH, BB.bodyLen, boxBodyMat,
+      0, BB.padH + bodyH / 2, 0);
+    body.name = `bahnhof-plattform-p54-box-${def.id}-korpus`;
+    const roof = part(g, BB.roofW, BB.roofThick, BB.roofLen, boxRoofMat,
+      0, BB.totalH - roofHalfY, 0);
+    roof.name = `bahnhof-plattform-p54-box-${def.id}-schraegdach`;
+    roof.rotation.z = BB.roofAngle;
+    const doorCY = BB.padH + BB.doorH / 2 + 0.08;
+    const door = part(g, 0.05, BB.doorH, BB.doorLen, boxDoorMat,
+      BB.bodyW / 2 + 0.025, doorCY, 0);
+    door.name = `bahnhof-plattform-p54-box-${def.id}-fronttuer`;
+    part(g, 0.04, 0.07, 0.3, boxDarkMat, BB.bodyW / 2 + 0.06, doorCY + 0.28, -0.55)
+      .name = `bahnhof-plattform-p54-box-${def.id}-lueftung`;
+    part(g, 0.06, 0.05, 0.22, boxDarkMat, BB.bodyW / 2 + 0.07, doorCY, BB.doorLen / 2 - 0.28)
+      .name = `bahnhof-plattform-p54-box-${def.id}-griff`;
+    part(g, 0.04, 0.28, 0.4, boxDarkMat, BB.bodyW / 2 + 0.02, BB.bodyTopY - 0.2, 0.6)
+      .name = `bahnhof-plattform-p54-box-${def.id}-nummernschild`;
+  }
+  root.userData.groupCount = root.children.length;
+  root.userData.hallCount = 1;
+  root.userData.hallPostCount = H.postCount;
+  root.userData.hallBenchCount = H.benchCount;
+  root.userData.portalCount = 1;
+  root.userData.carrierCount = PO.carrierCount;
+  root.userData.boardCount = 1;
+  root.userData.clockCount = 1;
+  root.userData.machineIslandCount = 1;
+  root.userData.machineCount = 1;
+  root.userData.validatorCount = 1;
+  root.userData.binCount = 1;
+  root.userData.bikeBoxCount = L.bikeBoxes.length;
+  root.userData.hallGroundY = hallGy;
+  root.userData.portalGroundY = portalGy;
+  root.userData.machineIslandGroundY = islGy;
+  root.userData.bikeBoxGroundY = bikeGroundY;
+  root.userData.signMaterials = signMaterials;
+  root.userData.clockFaceMaterials = clockFaceMaterials;
+  root.userData.boardMaterials = boardMaterials;
+  root.userData.touchMaterials = touchMaterials;
+  root.traverse((o) => { o.userData.isDynamicEffect = true; });
+  return root;
+}
+/* Schaltet Hallenschild, Uhr-Zifferblaetter und Touch-Screen
+   ueber bahnhofPlatformP54GlowAt (tags 0,35, abends/nachts 2,2)
+   und die LED-Abfahrtsanzeige zusaetzlich mit einem sanften
+   Laufzeit-Puls (0..0,08 ueber elapsed) - 0 neue PointLights.
+   Stunden- und Minutenzeiger folgen der Stunde, der
+   Sekundenzeiger laeuft ueber elapsed (nicht-finite Werte =
+   12:00 Uhr bzw. 0 s). Ohne Baum: Zaehler 0, die Intensitaeten
+   und Winkel trotzdem als reine Regeln zurueckgegeben. */
+export function updateBahnhofPlatformP54(p54, hour, elapsed) {
+  const glowIntensity = bahnhofPlatformP54GlowAt(hour);
+  const eRaw = Number(elapsed);
+  const eNorm = Number.isFinite(eRaw) ? ((eRaw % 60) + 60) % 60 : 0;
+  const boardPulse = BAHNHOF_PLATFORM_P54_CFG.portal.board.tickPulse
+    * Math.max(0, Math.sin(eNorm * Math.PI));
+  const boardIntensity = glowIntensity + boardPulse;
+  const hRaw = Number(hour);
+  const hNorm = Number.isFinite(hRaw) ? ((hRaw % 24) + 24) % 24 : 12;
+  const hourAngle = ((hNorm % 12) / 12) * Math.PI * 2;
+  const minuteAngle = (hNorm % 1) * Math.PI * 2;
+  const secondAngle = (eNorm / 60) * Math.PI * 2;
+  let signFaces = 0;
+  let clockFaces = 0;
+  let boardFaces = 0;
+  let touchFaces = 0;
+  let hourHands = 0;
+  let minuteHands = 0;
+  let secondHands = 0;
+  if (p54 && typeof p54.traverse === 'function') {
+    p54.traverse((o) => {
+      if (!o || !o.userData) return;
+      if (o.material && ('emissiveIntensity' in o.material)) {
+        if (o.userData.isBahnhofPlatformP54Sign) {
+          o.material.emissiveIntensity = glowIntensity;
+          signFaces++;
+        }
+        if (o.userData.isBahnhofPlatformP54ClockFace) {
+          o.material.emissiveIntensity = glowIntensity;
+          clockFaces++;
+        }
+        if (o.userData.isBahnhofPlatformP54Board) {
+          o.material.emissiveIntensity = boardIntensity;
+          boardFaces++;
+        }
+        if (o.userData.isBahnhofPlatformP54Touch) {
+          o.material.emissiveIntensity = glowIntensity;
+          touchFaces++;
+        }
+      }
+      if (o.userData.isBahnhofPlatformP54HourHand) {
+        o.rotation.z = -hourAngle;
+        hourHands++;
+      }
+      if (o.userData.isBahnhofPlatformP54MinuteHand) {
+        o.rotation.z = -minuteAngle;
+        minuteHands++;
+      }
+      if (o.userData.isBahnhofPlatformP54SecondHand) {
+        o.rotation.z = -secondAngle;
+        secondHands++;
+      }
+    });
+  }
+  return {
+    signFaces, clockFaces, boardFaces, touchFaces,
+    hourHands, minuteHands, secondHands,
+    glowIntensity, boardIntensity, boardPulse,
+    hourAngle, minuteAngle, secondAngle
+  };
+}
+
 export function buildHesepeWorld(opts = {}) {
   const W = HESEPE_WORLD;
   const addObstacle = typeof opts.addObstacle === 'function' ? opts.addObstacle : () => {};
@@ -18858,6 +23253,249 @@ export function buildHesepeWorld(opts = {}) {
     addBulliBlocker(def.x, def.z, def.footprintR + 0.2);
   }
 
+  /* Brunnenhaus, Mosterei-Scheune, E-Bike-Ladestationen und
+     Rankpergolen (Pfeiler 49): historisches 4,20-m-Dorf-
+     Brunnenhaus mit Uhrtuermchen auf der Festwiese, 5,60-m-
+     Mosterei-Scheune im Nordfeld mit 2 Apfel-Fass-Bloecken,
+     2 beleuchtete 2,35-m-E-Bike-Ladestationen an Haupt- und
+     Bahnhofstrasse und 4 bepflanzte 2,70-m-Rankpergolen im
+     Suedfeld als EINE Gruppe ausserhalb des statischen Budgets
+     (isDynamicEffect), 0 PointLights. Uhrzifferblatt,
+     Hofleuchte und Lade-Displays folgen im Tick der Stunde.
+     Becken, Scheunenwand, Fass-Bloecke, Ladesaeulen und
+     Pergola-Pfosten bekommen Hindernis-Kreise; Fahrbahnmitten
+     bleiben frei. */
+  const wellhouseP49 = createWellhouseP49(groundHeightAt);
+  group.add(wellhouseP49);
+  addObstacle(WELLHOUSE_P49_LAYOUT.wellhouse.x, WELLHOUSE_P49_LAYOUT.wellhouse.z, WELLHOUSE_P49_LAYOUT.wellhouse.obstacleR);
+  addBulliBlocker(WELLHOUSE_P49_LAYOUT.wellhouse.x, WELLHOUSE_P49_LAYOUT.wellhouse.z, WELLHOUSE_P49_LAYOUT.wellhouse.obstacleR + 0.2);
+  addObstacle(WELLHOUSE_P49_LAYOUT.mosterei.x, WELLHOUSE_P49_LAYOUT.mosterei.z, 5.4);
+  addBulliBlocker(WELLHOUSE_P49_LAYOUT.mosterei.x, WELLHOUSE_P49_LAYOUT.mosterei.z, 5.6);
+  for (const bDef of WELLHOUSE_P49_LAYOUT.mosterei.barrels) {
+    addObstacle(bDef.x, bDef.z, bDef.footprintR);
+    addBulliBlocker(bDef.x, bDef.z, bDef.footprintR + 0.2);
+  }
+  for (const def of WELLHOUSE_P49_LAYOUT.ebikeStations) {
+    addObstacle(def.x, def.z, def.footprintR + 0.3);
+    addBulliBlocker(def.x, def.z, def.footprintR + 0.5);
+  }
+  for (const def of WELLHOUSE_P49_LAYOUT.pergolas) {
+    for (const px of [-WELLHOUSE_P49_CFG.pergola.postX, WELLHOUSE_P49_CFG.pergola.postX]) {
+      addObstacle(def.x + px, def.z + WELLHOUSE_P49_CFG.pergola.postZ, 0.25);
+    }
+    addObstacle(def.x, def.z + WELLHOUSE_P49_CFG.pergola.planterZ, 1.5);
+  }
+
+  /* Meilenstein-Gruppe Pfeiler 50: Sportheim-Terrassenpergola
+     (3,50 m) mit Pokalvitrine westlich der P38-Tribuene,
+     2 HPC-Ladesaeulen (2,45 m) mit 3,30-m-Schutzdach am
+     Gewerbe, Sandstein-Flurkreuz (2,90 m) suedlich der B218
+     und 3 digitale Bus-Abfahrtsstelen (3,10 m) als EINE
+     Gruppe ausserhalb des statischen Budgets
+     (isDynamicEffect), 0 PointLights. Vitrinen-Licht,
+     Bus-LED und Bus-Koepfe folgen im Tick der Stunde, die
+     Ladebaender pulsieren ueber elapsed. Pergola-Pfosten,
+     Vitrine, Dachpfosten, Ladesaeulen, Kreuzsockel,
+     Schutzsteine und Busstelen bekommen Hindernis-Kreise;
+     Fahrbahnmitten bleiben frei. */
+  const milestoneP50 = createMilestoneP50(groundHeightAt);
+  group.add(milestoneP50);
+  {
+    const pg = MILESTONE_P50_LAYOUT.pergola;
+    const PG = MILESTONE_P50_CFG.pergola;
+    for (const px of [-PG.postX, PG.postX]) {
+      for (const pz of [-PG.postZ, PG.postZ]) {
+        addObstacle(pg.x + px, pg.z + pz, 0.25);
+      }
+    }
+    addObstacle(pg.x, pg.z + PG.vitrineZ, 1.8);
+    addBulliBlocker(pg.x, pg.z + PG.vitrineZ, 2.0);
+    for (const bdef of pg.benches) {
+      addObstacle(pg.x + bdef.dx, pg.z + bdef.dz, 1.2);
+    }
+  }
+  {
+    const ch = MILESTONE_P50_LAYOUT.charging;
+    const CH = MILESTONE_P50_CFG.charger;
+    for (const px of [-CH.postX, CH.postX]) {
+      for (const pz of [-CH.postZ, CH.postZ]) {
+        addObstacle(ch.x + px, ch.z + pz, 0.25);
+      }
+    }
+    for (const cdef of ch.chargers) {
+      addObstacle(ch.x + cdef.dx, ch.z + cdef.dz, 0.45);
+      addBulliBlocker(ch.x + cdef.dx, ch.z + cdef.dz, 0.65);
+    }
+  }
+  {
+    const cr = MILESTONE_P50_LAYOUT.cross;
+    addObstacle(cr.x, cr.z, 1.35);
+    addBulliBlocker(cr.x, cr.z, 1.55);
+    for (const sdef of cr.guardStones) {
+      addObstacle(cr.x - sdef.dx, cr.z - sdef.dz, 0.42);
+    }
+  }
+  for (const def of MILESTONE_P50_LAYOUT.busSteles) {
+    addObstacle(def.x, def.z, def.footprintR);
+    addBulliBlocker(def.x, def.z, def.footprintR + 0.2);
+  }
+
+  /* Grafik-Detail Pfeiler 51 (Web, 1:1-Massstab): St.-Martin-
+     Kirchhof-Steinbogen (3,15 m) mit 4 Turm-Bodenstrahlern,
+     Gasthof-Laternenbogen (3,40 m) mit 3 Kugellaternen,
+     Heuwagen-Unterstand (3,20 m) mit Holz-Heuwagen und 4 blaue
+     "P"-Parkplatzschilder (2,85 m) als EINE Gruppe ausserhalb
+     des statischen Budgets (isDynamicEffect), 0 PointLights.
+     Strahler-Linsen, Kugellaternen und "P"-Leuchtfelder folgen
+     im Tick der Stunde. Saeulen, Pfosten, Wagen und Schild-
+     pfosten bekommen Hindernis-Kreise; Fahrbahnmitten, Kirchen-
+     Tuerachse und Vorplatz bleiben frei. */
+  const churchArchP51 = createChurchArchP51(groundHeightAt);
+  group.add(churchArchP51);
+  for (const side of [-1, 1]) {
+    const px = CHURCH_ARCH_P51_LAYOUT.churchArch.x;
+    const pz = CHURCH_ARCH_P51_LAYOUT.churchArch.z + side * CHURCH_ARCH_P51_CFG.churchArch.pillarZ;
+    addObstacle(px, pz, 0.55);
+    addBulliBlocker(px, pz, 0.75);
+  }
+  for (const def of CHURCH_ARCH_P51_LAYOUT.churchArch.uplights) {
+    addObstacle(def.x, def.z, def.footprintR + 0.1);
+  }
+  for (const side of [-1, 1]) {
+    const px = CHURCH_ARCH_P51_LAYOUT.gasthofArch.x + side * CHURCH_ARCH_P51_CFG.gasthofArch.postX;
+    addObstacle(px, CHURCH_ARCH_P51_LAYOUT.gasthofArch.z, 0.35);
+    addBulliBlocker(px, CHURCH_ARCH_P51_LAYOUT.gasthofArch.z, 0.55);
+  }
+  for (const px of [-CHURCH_ARCH_P51_CFG.hayShelter.postX, CHURCH_ARCH_P51_CFG.hayShelter.postX]) {
+    for (const pz of [-CHURCH_ARCH_P51_CFG.hayShelter.postZ, CHURCH_ARCH_P51_CFG.hayShelter.postZ]) {
+      addObstacle(CHURCH_ARCH_P51_LAYOUT.hayShelter.x + px, CHURCH_ARCH_P51_LAYOUT.hayShelter.z + pz, 0.3);
+    }
+  }
+  addObstacle(CHURCH_ARCH_P51_LAYOUT.hayShelter.x, CHURCH_ARCH_P51_LAYOUT.hayShelter.z, 2.2);
+  addBulliBlocker(CHURCH_ARCH_P51_LAYOUT.hayShelter.x, CHURCH_ARCH_P51_LAYOUT.hayShelter.z, 2.4);
+  for (const def of CHURCH_ARCH_P51_LAYOUT.parkingSigns) {
+    addObstacle(def.x, def.z, def.footprintR + 0.05);
+  }
+
+  /* Aussichtsturm, Vogelhuetten, Naturpavillon und Solar-
+     Wegpoller (Pfeiler 52): 9,60-m-Turm KANALBLICK oestlich des
+     Stichkanals, 2 Vogelbeobachtungshuetten an Ost- und
+     Westufer, Bluhwiesen-Pavillon mit 2 Insektenhotels und
+     4 beleuchtete Wegpoller entlang des Zugangs als EINE
+     Gruppe ausserhalb des statischen Budgets
+     (isDynamicEffect), 0 PointLights. Gipfellicht, Schautafel
+     und LED-Ringe folgen im Tick der Stunde. Turmrahmen,
+     Treppenstuetzen, Huettenbaenke und -pfosten, Pavillonpfosten,
+     Insektenhotels und Wegpoller bekommen Hindernis-Kreise;
+     Fahrbahnmitten bleiben frei. */
+  const watchtowerP52 = createWatchtowerP52(groundHeightAt);
+  group.add(watchtowerP52);
+  addObstacle(WATCHTOWER_P52_LAYOUT.tower.x, WATCHTOWER_P52_LAYOUT.tower.z, WATCHTOWER_P52_LAYOUT.tower.obstacleR);
+  addBulliBlocker(WATCHTOWER_P52_LAYOUT.tower.x, WATCHTOWER_P52_LAYOUT.tower.z, WATCHTOWER_P52_LAYOUT.tower.obstacleR + 0.2);
+  for (const sp of [[-0.6, 2.3], [0.6, 2.3], [3.4, 1.8], [3.4, -1.8], [1.8, -3.1], [-1.8, -3.1]]) {
+    addObstacle(WATCHTOWER_P52_LAYOUT.tower.x + sp[0], WATCHTOWER_P52_LAYOUT.tower.z + sp[1], 0.25);
+  }
+  for (const def of WATCHTOWER_P52_LAYOUT.huts) {
+    const hcs = Math.cos(def.ry);
+    const hsn = Math.sin(def.ry);
+    const hutAt = (dx, dz) => [def.x + dx * hcs + dz * hsn, def.z - dx * hsn + dz * hcs];
+    { const [wx, wz] = hutAt(0, WATCHTOWER_P52_CFG.hut.benchZ); addObstacle(wx, wz, 1.5); }
+    { const [wx, wz] = hutAt(0, -1.2); addObstacle(wx, wz, 1.6); addBulliBlocker(wx, wz, 1.8); }
+    for (const px of [-WATCHTOWER_P52_CFG.hut.postX, WATCHTOWER_P52_CFG.hut.postX]) {
+      for (const pz of [-WATCHTOWER_P52_CFG.hut.postZ, WATCHTOWER_P52_CFG.hut.postZ]) {
+        const [wx, wz] = hutAt(px, pz);
+        addObstacle(wx, wz, 0.25);
+      }
+    }
+  }
+  for (const px of [-WATCHTOWER_P52_CFG.pavilion.postInsetX, WATCHTOWER_P52_CFG.pavilion.postInsetX]) {
+    for (const pz of [-WATCHTOWER_P52_CFG.pavilion.postInsetZ, WATCHTOWER_P52_CFG.pavilion.postInsetZ]) {
+      addObstacle(WATCHTOWER_P52_LAYOUT.pavilion.x + px, WATCHTOWER_P52_LAYOUT.pavilion.z + pz, 0.25);
+      addBulliBlocker(WATCHTOWER_P52_LAYOUT.pavilion.x + px, WATCHTOWER_P52_LAYOUT.pavilion.z + pz, 0.45);
+    }
+  }
+  addObstacle(WATCHTOWER_P52_LAYOUT.pavilion.x, WATCHTOWER_P52_LAYOUT.pavilion.z - 0.85, 1.2);
+  for (const ihDef of WATCHTOWER_P52_LAYOUT.pavilion.insectHotels) {
+    addObstacle(ihDef.x, ihDef.z, 0.7);
+    addBulliBlocker(ihDef.x, ihDef.z, 0.9);
+  }
+  for (const def of WATCHTOWER_P52_LAYOUT.bollards) {
+    addObstacle(def.x, def.z, 0.35);
+    addBulliBlocker(def.x, def.z, 0.55);
+  }
+
+  /* Wochenmarkt-Gruppe Pfeiler 53: 2 Holz-Marktstaende
+     (Markise 2,95 m) mit Lichterketten, Sandstein-Dorfbrunnen
+     (2,62 m) mit pulsierendem Wasser, Gemeinde-Schaukasten
+     (2,65 m) und 6 Granit-Poller (1,05 m) auf dem Marktplatz
+     suedlich der Bahnhofstrasse als EINE Gruppe ausserhalb
+     des statischen Budgets (isDynamicEffect), 0 neue
+     PointLights. Ketten, Schaukasten-Licht und Reflexbaender
+     folgen im Tick der Stunde, das Brunnenwasser pulsiert
+     ueber elapsed. Stand-Pfosten, Theken, Brunnen, Schaukasten
+     und Poller bekommen Hindernis-Kreise; Fahrbahnmitten
+     bleiben frei. */
+  const wochenmarktP53 = createWochenmarktP53(groundHeightAt);
+  group.add(wochenmarktP53);
+  {
+    const ST = WOCHENMARKT_P53_CFG.stall;
+    for (const def of WOCHENMARKT_P53_LAYOUT.stalls) {
+      for (const px of [-ST.postX, ST.postX]) {
+        for (const pz of [ST.postFrontZ, ST.postBackZ]) {
+          addObstacle(def.x + px, def.z + pz, 0.22);
+        }
+      }
+      addObstacle(def.x, def.z + ST.counterZ, 1.4);
+      addBulliBlocker(def.x, def.z + ST.counterZ, 1.6);
+    }
+  }
+  {
+    const fo = WOCHENMARKT_P53_LAYOUT.fountain;
+    addObstacle(fo.x, fo.z, 1.9);
+    addBulliBlocker(fo.x, fo.z, 2.1);
+  }
+  {
+    const sc = WOCHENMARKT_P53_LAYOUT.showcase;
+    addObstacle(sc.x, sc.z, 1.3);
+    addBulliBlocker(sc.x, sc.z, 1.5);
+  }
+  for (const def of WOCHENMARKT_P53_LAYOUT.bollards) {
+    addObstacle(def.x, def.z, 0.25);
+  }
+
+  /* Grafik-Detail Pfeiler 54 (Web, 1:1-Massstab): Bahnsteig-
+     Wartehalle (3,25 m) mit leuchtendem HESEPE-Schild, Bahnhof-
+     suhr-Portal (3,75 m) mit LED-Zugzielanzeiger RB 58, Fahr-
+     kartenautomat-Insel mit Entwerter und 4 Pendler-Fahrrad-
+     boxen (1,45 m) als EINE Gruppe ausserhalb des statischen
+     Budgets (isDynamicEffect), 0 PointLights. Schild, Uhr,
+     Anzeige und Touch-Screen folgen im Tick der Stunde, der
+     Sekundenzeiger und LED-Puls der Laufzeit. Stuetzen,
+     Traeger, Automat und Boxen bekommen Hindernis-Kreise;
+     Gleisachse, Fahrbahnmitten und Bestands-Pfeiler bleiben
+     mit >= 4,5 m Abstand frei. */
+  const bahnhofPlatformP54 = createBahnhofPlatformP54(groundHeightAt);
+  group.add(bahnhofPlatformP54);
+  for (const px of [-BAHNHOF_PLATFORM_P54_CFG.hall.postX, BAHNHOF_PLATFORM_P54_CFG.hall.postX]) {
+    for (const pz of [-BAHNHOF_PLATFORM_P54_CFG.hall.postZ, BAHNHOF_PLATFORM_P54_CFG.hall.postZ]) {
+      addObstacle(BAHNHOF_PLATFORM_P54_LAYOUT.hall.x + px, BAHNHOF_PLATFORM_P54_LAYOUT.hall.z + pz, 0.3);
+      addBulliBlocker(BAHNHOF_PLATFORM_P54_LAYOUT.hall.x + px, BAHNHOF_PLATFORM_P54_LAYOUT.hall.z + pz, 0.5);
+    }
+  }
+  for (const side of [-1, 1]) {
+    const px = BAHNHOF_PLATFORM_P54_LAYOUT.portal.x + side * BAHNHOF_PLATFORM_P54_CFG.portal.carrierX;
+    addObstacle(px, BAHNHOF_PLATFORM_P54_LAYOUT.portal.z, 0.35);
+    addBulliBlocker(px, BAHNHOF_PLATFORM_P54_LAYOUT.portal.z, 0.55);
+  }
+  addObstacle(BAHNHOF_PLATFORM_P54_LAYOUT.machineIsland.x, BAHNHOF_PLATFORM_P54_LAYOUT.machineIsland.z + BAHNHOF_PLATFORM_P54_CFG.machineIsland.machine.dz, 0.6);
+  addBulliBlocker(BAHNHOF_PLATFORM_P54_LAYOUT.machineIsland.x, BAHNHOF_PLATFORM_P54_LAYOUT.machineIsland.z + BAHNHOF_PLATFORM_P54_CFG.machineIsland.machine.dz, 0.8);
+  addObstacle(BAHNHOF_PLATFORM_P54_LAYOUT.machineIsland.x, BAHNHOF_PLATFORM_P54_LAYOUT.machineIsland.z + BAHNHOF_PLATFORM_P54_CFG.machineIsland.validator.dz, 0.45);
+  addObstacle(BAHNHOF_PLATFORM_P54_LAYOUT.machineIsland.x, BAHNHOF_PLATFORM_P54_LAYOUT.machineIsland.z + BAHNHOF_PLATFORM_P54_CFG.machineIsland.bin.dz, 0.4);
+  for (const def of BAHNHOF_PLATFORM_P54_LAYOUT.bikeBoxes) {
+    addObstacle(def.x, def.z, 1.0);
+    addBulliBlocker(def.x, def.z, 1.2);
+  }
+
   // Ziehende Wolken: 14 Cluster (je 3 weiche Puffs) in EINEM
   // InstancedMesh bei 115..160 m. Der Tick driftet sie langsam im Wind
   // und toent sie nach Tageszeit (Abendrot golden/rosa, nachts dunkel).
@@ -19570,6 +24208,18 @@ export function buildHesepeWorld(opts = {}) {
     updateBuecherzelleP46(buecherzelleP46, ctx.hour);
     /* Dorfladen-Ausleger, Pumpen-Laternchen und Campus-Stelen folgen der Stunde. */
     updateTradeTotemsP47(tradeTotemsP47, ctx.hour);
+    /* Brunnenhaus-Uhr, Mosterei-Hofleuchte und E-Bike-Displays folgen der Stunde. */
+    updateWellhouseP49(wellhouseP49, ctx.hour);
+    /* Pokalvitrine, Bus-LED/Koepfe folgen der Stunde, Ladebaender pulsieren ueber elapsed. */
+    updateMilestoneP50(milestoneP50, ctx.hour, elapsed);
+    /* Turm-Bodenstrahler, Gasthof-Kugellaternen und "P"-Leuchtfelder folgen der Stunde. */
+    updateChurchArchP51(churchArchP51, ctx.hour);
+    /* Turm-Gipfellicht, Natur-Schautafel und Wegpoller-LEDs folgen der Stunde. */
+    updateWatchtowerP52(watchtowerP52, ctx.hour);
+    /* Wochenmarkt: Lichterketten, Schaukasten-Licht und Reflexbaender folgen der Stunde, Brunnenwasser pulsiert ueber elapsed. */
+    updateWochenmarktP53(wochenmarktP53, ctx.hour, elapsed);
+    /* Bahnhof-Plattform: Schild/Uhr/Touch folgen der Stunde, Sekundenzeiger und LED-Puls der Laufzeit. */
+    updateBahnhofPlatformP54(bahnhofPlatformP54, ctx.hour, elapsed);
     storkMesh.visible = dayUp;
     /* Wolken driften immer (auch drinnen unsichtbar durchs Dach) und
        tragen die Tagesfarbe; Bahnuebergang blinkt mit dem RB18. */
@@ -20042,7 +24692,64 @@ export function buildHesepeWorld(opts = {}) {
       gritBoxesP47: TRADE_TOTEMS_P47_LAYOUT.depot.gritBoxes.length,
       campusStelesP47: TRADE_TOTEMS_P47_LAYOUT.steles.length,
       steleLightBoxesP47: TRADE_TOTEMS_P47_LAYOUT.steles.length,
-      arrowPanelsP47: TRADE_TOTEMS_P47_LAYOUT.steles.length * 2
+      arrowPanelsP47: TRADE_TOTEMS_P47_LAYOUT.steles.length * 2,
+      wellhouseP49: 1,
+      villageWellhousesP49: 1,
+      ciderBarnsP49: 1,
+      appleBarrelBlocksP49: WELLHOUSE_P49_LAYOUT.mosterei.barrels.length,
+      ebikeStationsP49: WELLHOUSE_P49_LAYOUT.ebikeStations.length,
+      ebikeChargingHoopsP49: WELLHOUSE_P49_CFG.ebike.hoopCount * WELLHOUSE_P49_LAYOUT.ebikeStations.length,
+      gardenPergolasP49: WELLHOUSE_P49_LAYOUT.pergolas.length,
+      pergolaPostsP49: WELLHOUSE_P49_CFG.pergola.postCount * WELLHOUSE_P49_LAYOUT.pergolas.length,
+      milestoneP50: 1,
+      clubhousePergolasP50: 1,
+      trophyVitrinesP50: 1,
+      trophyCupsP50: MILESTONE_P50_CFG.pergola.trophyCount,
+      spectatorBenchesP50: MILESTONE_P50_LAYOUT.pergola.benches.length,
+      evChargingStationsP50: 1,
+      evChargersP50: MILESTONE_P50_LAYOUT.charging.chargers.length,
+      chargingBaysP50: MILESTONE_P50_LAYOUT.charging.bays.length,
+      sandstoneCrossesP50: 1,
+      busDepartureStelesP50: MILESTONE_P50_LAYOUT.busSteles.length,
+      busLedPanelsP50: MILESTONE_P50_LAYOUT.busSteles.length,
+      churchArchP51: 1,
+      churchYardArchesP51: 1,
+      towerUplightsP51: CHURCH_ARCH_P51_CFG.churchArch.uplight.count,
+      gasthofLanternArchesP51: 1,
+      gasthofGlobesP51: CHURCH_ARCH_P51_CFG.gasthofArch.globeCount,
+      hayWagonSheltersP51: 1,
+      hayWagonWheelsP51: CHURCH_ARCH_P51_CFG.hayShelter.wagon.wheelCount,
+      parkingSignsP51: CHURCH_ARCH_P51_LAYOUT.parkingSigns.length,
+      watchtowerP52: 1,
+      observationTowersP52: 1,
+      birdWatchHutsP52: WATCHTOWER_P52_LAYOUT.huts.length,
+      naturePavilionsP52: 1,
+      insectHotelsP52: WATCHTOWER_P52_LAYOUT.pavilion.insectHotels.length,
+      solarBollardsP52: WATCHTOWER_P52_LAYOUT.bollards.length,
+      summitLightsP52: 1,
+      naturePanelsP52: 1,
+      solarLedsP52: WATCHTOWER_P52_LAYOUT.bollards.length,
+      wochenmarktP53: 1,
+      marketStallsP53: WOCHENMARKT_P53_LAYOUT.stalls.length,
+      marketAwningStripesP53: WOCHENMARKT_P53_LAYOUT.stalls.length * WOCHENMARKT_P53_CFG.stall.stripeCount,
+      marketChainBulbsP53: WOCHENMARKT_P53_LAYOUT.stalls.length * WOCHENMARKT_P53_CFG.stall.bulbCount,
+      marketCratesP53: WOCHENMARKT_P53_LAYOUT.stalls.length * WOCHENMARKT_P53_CFG.stall.cratesPerStall,
+      villageFountainsP53: 1,
+      fountainSpoutsP53: 2,
+      noticeCasesP53: 1,
+      showcasePostersP53: 3,
+      marketBollardsP53: WOCHENMARKT_P53_LAYOUT.bollards.length,
+      bahnhofPlatformP54: 1,
+      stationWaitingHallsP54: 1,
+      waitingHallPostsP54: BAHNHOF_PLATFORM_P54_CFG.hall.postCount,
+      waitingHallBenchesP54: BAHNHOF_PLATFORM_P54_CFG.hall.benchCount,
+      stationClockPortalsP54: 1,
+      departureBoardsP54: 1,
+      ticketMachineIslandsP54: 1,
+      ticketMachinesP54: 1,
+      ticketValidatorsP54: 1,
+      machineIslandBinsP54: 1,
+      bikeBoxesP54: BAHNHOF_PLATFORM_P54_LAYOUT.bikeBoxes.length
     },
     cars: hwCars, bus: busState, train: trainState, birds,
     clouds: cloudClusters, lanternPts,
@@ -20107,7 +24814,13 @@ export function buildHesepeWorld(opts = {}) {
     radioMastP45,
     buecherzelleP46,
     tradeTotemsP47,
+    wellhouseP49,
+    milestoneP50,
+    watchtowerP52,
+    wochenmarktP53,
+    churchArchP51,
     lightningGlow: () => lightningState.glow,
+    bahnhofPlatformP54,
     rainVisible: () => rainMesh.visible,
     updateHighwayMeshes, updateBirdMeshes, updateCloudMeshes, updateRainMeshes
   };
