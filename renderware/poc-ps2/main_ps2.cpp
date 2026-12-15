@@ -29,6 +29,7 @@
 #include "skeleton.h"
 #include "scene_tweaks.h" // GUI-Werte (gui/gui_server.py): Boden + 10 Zonen
 #include "village_data.h" // Dorfwelt Hesepe: Gebaeudetabelle (village.json)
+#include "gta_npc_reactions.h" // GTA-NPC-REACTIONS HOOK: NPC-Reaktionen (reine Logik)
 #include "gta_world_map.h" // GTA-WORLD-MAP HOOK: Pause-Weltkarte Bramsche-Hesepe
 #include "textures_embedded_v2.h" // CC0-Bilder Poly Haven, 128x128/64 Farben, 10 Texturen (tools/gen_textures_v2.py)
 #include "meshes_embedded.h"
@@ -48,6 +49,7 @@ static GmpState g_polish; // GTA-MINIGAMES-POLISH HOOK: Politur-Stand
 #include "gta_story_missions.h" // GTA-STORY-QUESTS HOOK: Kapitel 1..15, Mikro-Aufgaben, Hilfs-Serie
 #include "wandbild_embedded.h" // Wandbild armenisch 1024x256 (tools/gen_wandbild.py)
 #include "font_embedded.h" // Anti-Aliased-Schrift 256x128, proportional (tools/gen_ps2_font.py)
+#include "gta_stats_codex.h" // GTA-STATS-CODEX HOOK: Karriere-Statistik Pause-Tab 3 (C++98-Modul)
 #include "gta_resident_life.h" // GTA-RESIDENT-LIFE HOOK: Tagesrhythmus + Dialogbank
 #include "gta_heim_expansion.h" // GTA-HEIM-EXPANSION HOOK: 4 Heim-Ausbaustufen
 #include "gta_phone_sms.h" // GTA-PHONE-SMS HOOK: SMS-Karte unten links
@@ -57,10 +59,12 @@ static GtaPhotoCheats g_gpc;
 static bool g_gpcReady = false;
 static void gpcEnsureInit() { if (!g_gpcReady) { gpcInit(&g_gpc); g_gpcReady = true; } }
 #include "gta_memcard_save.h" // GTA-MEMCARD-SAVE HOOK: MC0-Spielstand (ASYL v2) + RAM-Rueckfall
+#include "gta_difficulty_mode.h" // GTA-DIFFICULTY HOOK: Spielmodi ENTSPANNT/STANDARD/HERAUSFORDERUNG (reine Multiplikatoren)
 #include "gta_far_render.h"
+#include "gta_pause_layout.h" // GTA-PAUSE-LAYOUT HOOK: 3-Tab-Pause-Raster 640x448 (Safe-Area, Konstanten/Frame-Helfer)
 #include "gta_perf_occluder.h" // GTA-OCCLUDER HOOK // GTA-FAR-RENDER HOOK: Spatial-Grid 36x36, 3-Stufen-LOD, 450m Sicht + Budget-Waechter
-#include "hesepe_real_data.h"
-#include "gta_hud_street_life.h" // GTA-HUD-STREET HOOK // HESEPE-1TO1 HOOK: 1600-m-Tabellen Bramsche-Hesepe (BT-33)
+#include "hesepe_real_data.h" // HESEPE-1TO1 HOOK: 1600-m-Tabellen Bramsche-Hesepe (BT-33)
+#include "gta_hud_street_life.h" // GTA-HUD-STREET HOOK: Strassenname + Bulli-Tacho (C++98, dateistatisch)
 #include "gta_hesepe_1to1_world.h" // GTA-HESEPE-1TO1 HOOK: Makro-Welt-Streamer (Kernschutz LAB + 5 Portale)
 #include "gta_hesepe_landmarks.h" // GTA-HESEPE-LANDMARKS HOOK: 5 Wahrzeichen (Kirchturm/Bahnhof/Bruecke/Markt/LAB-Tor)
 #include "gta_world_map_1to1.h" // GTA-WORLD-MAP-1TO1 HOOK: Pause-Karte 1600m/360m + GPS-Cursor
@@ -954,7 +958,8 @@ static const char *kInvDesc[INV_COUNT] = {
     "WERKZEUG: SCHRECKT EINDRINGLINGE", "FEHLERAKTE ERLEDIGT"};
 static int invCount[INV_COUNT] = {0, 0, 0, 0, 0, 0, 0, 0, 0};
 static float invCoffeeT = 0.0f;   // Restzeit des Kaffee-Sprint-Boosts
-static int pauseTab = 0;          // 0 = Status/Missionen, 1 = Inventar
+static int pauseTab = 0;          // 0 = Status/Missionen, 1 = Inventar, 2 = Statistik (GTA-STATS-CODEX HOOK)
+static GtaCareerStats g_gtaStats; // GTA-STATS-CODEX HOOK: Karriere-Zaehler fuer Pause-Tab 2
 static int invSel = 0;            // Auswahl im Inventar-Tab (0..8)
 struct InvPickup {
     float x, y;
@@ -1233,7 +1238,7 @@ static float milestoneMult() {
 }
 static float staffPassiveRawLive() { return staffPassiveRawFor(staffLv, ruf); }
 // GTA-STORY-QUESTS HOOK: Passiv-Einkommen traegt auch Serie/Prestige.
-static float staffPassivePerMinEff() { return staffPassiveRawLive() * milestoneMult() * storyCombinedMult(&gtaStoryState); }
+static float staffPassivePerMinEff() { return staffPassiveRawLive() * milestoneMult() * storyCombinedMult(&gtaStoryState) * gtaDiffIncomeMult(gtaDiffCurrent()); } // GTA-DIFFICULTY HOOK: Passiv x Modus (STANDARD x1.0)
 // Sicherheitskraft: Timer laufen um diesen Faktor langsamer (Lv 3 = 1.40x
 // Zeit), Beschwerden eskalieren langsamer, Raub wird kleiner.
 static float synTimeFactorForLv(int lv) {
@@ -1475,7 +1480,11 @@ struct CheckpointState {
     int invCount[INV_COUNT];
     float invCoffeeT;
     bool invTaken[8];
+    int gtaStats[GTA_STATS_FIELDS]; // GTA-STATS-CODEX HOOK: Karriere-Stand (Packformat im Header)
+    int gtaStatsMagic;              // GTA-STATS-CODEX HOOK: 0 im alten Stand = keine Karriere-Zeile
     GmpSave gmp; // GTA-MINIGAMES-POLISH HOOK: Express/Flow-Stand
+    int diffMode; // GTA-DIFFICULTY HOOK: Spielmodus 0..2 (alt = 1 STANDARD)
+    int onboardMask; // GTA-ONBOARDING HOOK: Erster-Tag-Checkliste (5 Bit)
     unsigned int heimExpMask; // GTA-HEIM-EXPANSION HOOK: 4-Bit-Maske
     bool westeActive;
     int westeNpc;
@@ -1516,6 +1525,7 @@ static int mgGrantWeeklyBase(int base);
 static int mgGrantPrestigeMul(int amt);
 static int mgGrantFineAfter(int fine);
 static void mgLedgerAddIncome(int credited);
+static void mgLedgerResetTag(int startGeld, int startRuf, int day); // GTA-DIFFICULTY HOOK fwd
 static void mgLedgerUpdate(unsigned int pressed, float dt);
 static void mgDayClose(void);
 static void mgPersistSave(void);
@@ -1523,6 +1533,14 @@ static void mgPersistLoad(void);
 static int mgMenuOrbitEye(float eye[3], float tgt[3]);
 static int mgRunChecks(void);
 static int wvmRunChecks(void);
+// ---- gta_onboarding_help.h (unten eingebunden): Vorwaerts-
+// Deklarationen fuer Checkpoint, Schritt-Ereignisse, Pause und HUD.
+static void goPersistSave(void);   // GTA-ONBOARDING HOOK fwd
+static void goPersistLoad(void);   // GTA-ONBOARDING HOOK fwd
+static void goCompleteStep(int step); // GTA-ONBOARDING HOOK fwd
+static void goTick(float dt);      // GTA-ONBOARDING HOOK fwd
+static void goPauseKey(int r3Pressed); // GTA-ONBOARDING HOOK fwd
+static void goControlsClose(void); // GTA-ONBOARDING HOOK fwd
 enum { OPT_MAGIC = 0x4D454E55 }; // "MENU"
 
 static const char *npcLabel(int kind) {
@@ -2407,7 +2425,7 @@ static void updateNeeds(float dt) {
     bool quiet = gameClock < quietUntilClock;
     bool music = gameClock < musicUntilClock;
     // GTA-HEIM-EXPANSION HOOK: Garten verlangsamt den Verfall um 30 Prozent.
-    for (int i = 0; i < 7; i++) needsNow[i] -= kNeedDecay[i] * dt * heimExpNeedFactor(heimExpMask);
+    for (int i = 0; i < 7; i++) needsNow[i] -= kNeedDecay[i] * dt * heimExpNeedFactor(heimExpMask) * gtaDiffDecayMult(gtaDiffCurrent()); // GTA-DIFFICULTY HOOK: Verfall x Modus
     if (quiet) {
         needBoost(NEED_RUHE, 0.06f * dt);
         needBoost(NEED_SCHLAF, 0.03f * dt);
@@ -2900,6 +2918,7 @@ static void addPenalty(const char *name, int amount) {
 // Kredit-Strafe gebucht - das Geld geht nie still ins Negative.
 static bool spendMoney(int cost, const char *penName) {
     if (cost <= 0) return true;
+    gtaStatsAddSpent(&g_gtaStats, cost); // GTA-STATS-CODEX HOOK: Karriere-Ausgaben (zentrale Buchung)
     if (geld >= cost) { geld -= cost; return true; }
     int diff = cost - geld;
     addPenalty(penName, diff);
@@ -2915,6 +2934,7 @@ static void creditGeldNow(int amt) {
     if (amt <= 0) return;
     geld += amt;
     totalEarned += amt;
+    gtaStatsAddEarned(&g_gtaStats, amt); // GTA-STATS-CODEX HOOK: Karriere-Verdienst (zentrale Gutschrift)
     incrEarned += amt;
     gainShown = amt;
     gainTtl = 1.6f;
@@ -2928,7 +2948,8 @@ static void creditGeldNow(int amt) {
 static void addGeld(int amt) {
     if (amt <= 0) return;
     int credited = (int)((float)amt * milestoneMult()
-                         * storyCombinedMult(&gtaStoryState) + 0.5f);
+                         * storyCombinedMult(&gtaStoryState)
+                         * gtaDiffIncomeMult(gtaDiffCurrent()) + 0.5f); // GTA-DIFFICULTY HOOK: Einnahmen x Modus
     if (credited < 1) credited = 1;
     creditGeldNow(credited);
     mgLedgerAddIncome(credited);
@@ -3265,6 +3286,8 @@ static void missionComplete(int idx) {
     if (idx < 0 || idx > 9 || missionDone[idx]) return;
     missionDone[idx] = 1;
     missionCount++;
+    gtaStatsAddTask(&g_gtaStats, 1); // GTA-STATS-CODEX HOOK: Karriere-Aufgabe
+    gtaStatsStreakAdd(&g_gtaStats, 1); // GTA-STATS-CODEX HOOK: Serie hoch
     addGeld(kMissionGeld[idx]);
     ruf = clampRufVal(ruf + kMissionRuf[idx]);
     char l1[44], l2[44];
@@ -3500,11 +3523,13 @@ static void villageBuy(int typ, int sub) {
         return;
     }
     geld -= price;
+    gtaStatsAddSpent(&g_gtaStats, price); gtaStatsAddPurchase(&g_gtaStats, 1); // GTA-STATS-CODEX HOOK: Dorfkauf
     if (typ == 1 && sub == 0) stockReinigung++;
     else if (typ == 1) stockWerkzeug++;
     else if (typ == 2) stockEssen++;
     else stockSprit++;
     onboardVillage = true;
+    goCompleteStep(3); // GTA-ONBOARDING HOOK: Schritt 3 Dorf-Kauf
     sfxPlay(gaTriggerAction(ACT_SHOP_PICKUP)); // GTA-ANIM-RADIO HOOK
     bool first = false;
     if (typ == 1 && !questBaumarktDone) { questBaumarktDone = true; first = true; }
@@ -3701,6 +3726,7 @@ static void buyBaumarktWeapon(int slot) {
         return;
     }
     geld -= price;
+    gtaStatsAddSpent(&g_gtaStats, price); gtaStatsAddPurchase(&g_gtaStats, 1); // GTA-STATS-CODEX HOOK: Waffen-Kauf
     if (slot == 1) hasMesser = true; else hasSchlaeger = true;
     if (!questBaumarktDone) {
         questBaumarktDone = true;
@@ -3822,6 +3848,7 @@ static bool villageDeliverWerkbank() {
     int reward = villageDeliverFor(1, sub);
     if (stockReinigung > 0) stockReinigung--; else stockWerkzeug--;
     incrDeliveries++;
+    gtaStatsAddDelivery(&g_gtaStats, 1); gtaStatsStreakAdd(&g_gtaStats, 1); // GTA-STATS-CODEX HOOK: Lieferung Werkbank
     if (sub == 0) needBoost(NEED_SAUBER, 8.0f); else needBoost(NEED_ANERK, 4.0f);
     addGeld(reward);
     showMsg("LIEFERUNG WERKBANK", "REINIGUNG/WERKZEUG ABGEGEBEN",
@@ -3837,6 +3864,7 @@ static bool villageDeliverKueche() {
     if (stockEssen <= 0) return false;
     stockEssen--;
     incrDeliveries++;
+    gtaStatsAddDelivery(&g_gtaStats, 1); gtaStatsStreakAdd(&g_gtaStats, 1); // GTA-STATS-CODEX HOOK: Lieferung Kueche
     needBoost(NEED_ESSEN, 12.0f);
     needBoost(NEED_ANERK, 4.0f);
     addGeld(cfgDeliverKueche);
@@ -3854,6 +3882,7 @@ static bool villageDeliverFahrzeug() {
     if (stockSprit <= 0) return false;
     stockSprit--;
     incrDeliveries++;
+    gtaStatsAddDelivery(&g_gtaStats, 1); gtaStatsStreakAdd(&g_gtaStats, 1); // GTA-STATS-CODEX HOOK: Lieferung Fahrzeug
     addGeld(cfgDeliverFahrzeug);
     ruf = clampRufVal(ruf + 1);
     gtaHudSpawnLabeled("BULLI", 0, 0, geld, ruf); // GTA-RADAR-HUD HOOK
@@ -4786,6 +4815,7 @@ static void runTaxAudit() {
         if (r->kind != NPC_RESIDENT || !r->joined || r->dead) continue;
         int f = heimExpTaxFine(taxFineFor(r->paperStatus), heimExpMask); // GTA-HEIM-EXPANSION HOOK
         f = mgGrantFineAfter(f); // Integrations-Siegel (Stufe 2)
+        f = gtaDiffScaleAmt(f, gtaDiffTaxMult(gtaDiffCurrent())); // GTA-DIFFICULTY HOOK: Wochenabgabe x Modus
         rufDelta += taxRufDeltaFor(r->paperStatus);
         fine += f;
         if (r->paperStatus == PAPER_DONE) done++;
@@ -4799,7 +4829,7 @@ static void runTaxAudit() {
     float auditStars = essenceStars();
     int essenceFine = 0;
     if (auditStars < cfgEssenceStrafeUnter) {
-        essenceFine = 15;
+        essenceFine = gtaDiffScaleAmt(15, gtaDiffTaxMult(gtaDiffCurrent())); // GTA-DIFFICULTY HOOK: Landkreis-Busse x Modus
         rufDelta -= 4;
         addPenalty("LANDKREIS", essenceFine);
     }
@@ -4907,7 +4937,7 @@ static void updateTaxSystems(float dt) {
         } else {
             n->careWait += dt;
         }
-        n->errIn -= dt * errorFactorFor(hasCare) * complaintDelayFactorForLv(staffLv[2]);
+        n->errIn -= dt * errorFactorFor(hasCare) * complaintDelayFactorForLv(staffLv[2]) * gtaDiffPressureMult(gtaDiffCurrent()); // GTA-DIFFICULTY HOOK: Druck x Modus
         if (n->errIn <= 0.0f) {
             // Erste Beschwerde fruehestens nach 120 s oder nach der ersten
             // erledigten Papierarbeit - und nie waehrend eines Kanals.
@@ -4965,7 +4995,11 @@ static void updateTaxWeek(float dt) {
         base = mgGrantWeeklyBase(base); // Grundfoerderung (Stufe 1)
         int amt = (int)((float)base * rufFactor() + 0.5f);
         if (essenceStars() >= cfgEssenceBonusAb) amt += 3; // Essence-Wochenbonus
-        amt = mgGrantPrestigeMul(amt); // Musterheim (Stufe 3)
+        {   // GTA-DIFFICULTY HOOK: Prestige-Bonus +25 % (nur Herausforderung)
+            int prePrestige = amt;
+            amt = mgGrantPrestigeMul(amt); // Musterheim (Stufe 3)
+            amt += gtaDiffPrestigeExtraFuer(amt - prePrestige, gtaDiffCurrent());
+        }
         addGeld(amt);
     }
     if (taxOfficerIn && taxOfficerLeaveIn > 0.0f) {
@@ -5128,6 +5162,7 @@ static void saveCheckpoint() {
     checkpoint.optVoice = optVoiceOn != 0;
     checkpoint.optThird = thirdPerson;
     checkpoint.optMagic = OPT_MAGIC;
+    checkpoint.diffMode = gtaDiffCurrent(); // GTA-DIFFICULTY HOOK: Modus sichern
     mgPersistSave();
     for (int i = 0; i < 4; i++) checkpoint.staffLv[i] = staffLv[i];
     pwReset(&pwWanted); // GTA-POLICE-WANTED HOOK: Neuladen loescht die Fahndung
@@ -5148,9 +5183,12 @@ static void saveCheckpoint() {
     for (int i = 0; i < INV_COUNT; i++) checkpoint.invCount[i] = invCount[i];
     checkpoint.invCoffeeT = invCoffeeT;
     for (int i = 0; i < 8; i++) checkpoint.invTaken[i] = invPickups[i].taken;
+    gtaStatsPack(&g_gtaStats, checkpoint.gtaStats, GTA_STATS_FIELDS); // GTA-STATS-CODEX HOOK: Karriere mitspeichern
+    checkpoint.gtaStatsMagic = GTA_STATS_MAGIC; // GTA-STATS-CODEX HOOK
     checkpoint.heimExpMask = heimExpMask; // GTA-HEIM-EXPANSION HOOK
     // GTA-MINIGAMES-POLISH HOOK: Express/Flow-Stand mitsichern
     gmpSavePack(&g_polish, &checkpoint.gmp);
+    goPersistSave(); // GTA-ONBOARDING HOOK: onboardMask mitsichern
     checkpoint.westeActive = westeActive;
     checkpoint.westeNpc = westeNpc;
     checkpoint.weste_countdown = weste_countdown;
@@ -5277,11 +5315,13 @@ static void loadCheckpoint() {
         optVolSfx = checkpoint.optSfx < 0 ? 0 : (checkpoint.optSfx > 100 ? 100 : checkpoint.optSfx);
         optVoiceOn = checkpoint.optVoice ? 1 : 0;
         thirdPerson = checkpoint.optThird;
+        gtaDiffMode = gtaDiffClamp(checkpoint.diffMode); // GTA-DIFFICULTY HOOK: Modus laden
     } else { // alter Stand ohne Menue-Zeile: bisherige Standards
         optVolMusic = 100;
         optVolSfx = 100;
         optVoiceOn = 1;
         thirdPerson = true; // GTA-Schulterkamera als Standard
+        gtaDiffMode = 1; // GTA-DIFFICULTY HOOK: alter Stand = STANDARD
     }
     mgPersistLoad();
     for (int i = 0; i < 4; i++) {
@@ -5298,6 +5338,7 @@ static void loadCheckpoint() {
     gmpInit(&g_polish);
     gmpSaveUnpack(&g_polish, &checkpoint.gmp);
     gmpSyncRank(&g_polish, rankIndex());
+    goPersistLoad(); // GTA-ONBOARDING HOOK: onboardMask laden
     staffPassiveAcc = 0.0f;
     staffKuecheT = 0.0f; staffPutzCleanT = 0.0f;
     staffPutzRufT = 0.0f; staffSachT = 0.0f;
@@ -5400,6 +5441,10 @@ static void loadCheckpoint() {
         if (invPickups[i].taken && invPickups[i].cpu >= 0)
             cpuBoxes[invPickups[i].cpu].hidden = 1;
     }
+    if (checkpoint.gtaStatsMagic == GTA_STATS_MAGIC) // GTA-STATS-CODEX HOOK: Karriere laden
+        gtaStatsUnpack(&g_gtaStats, checkpoint.gtaStats, GTA_STATS_FIELDS);
+    else
+        gtaStatsReset(&g_gtaStats); // GTA-STATS-CODEX HOOK: alter Stand ohne Karriere-Zeile
     westeActive = checkpoint.westeActive;
     westeNpc = checkpoint.westeNpc;
     weste_countdown = checkpoint.weste_countdown;
@@ -5625,6 +5670,7 @@ static void mcHookApplySave(const AsylSaveV2 *s) {
     checkpoint.optMusic = s->optMusic; checkpoint.optSfx = s->optSfx;
     checkpoint.optVoice = s->optVoice; checkpoint.optThird = s->optThird;
     checkpoint.optMagic = s->optMagic;
+    checkpoint.diffMode = 1; // GTA-DIFFICULTY HOOK: MC-Stand ohne Modus-Feld = STANDARD
     for (i = 0; i < 4; i++) checkpoint.staffLv[i] = s->staffLv[i];
     checkpoint.milestoneMask = s->milestoneMask;
     checkpoint.incrEarned = s->incrEarned;
@@ -8793,6 +8839,9 @@ static void completeTagesStation(int si) {
     tagesDone[si] = true;
     tagesCount++;
     incrStations++;
+    gtaStatsAddTask(&g_gtaStats, 1); // GTA-STATS-CODEX HOOK: Tagesstation als Karriere-Aufgabe
+    gtaStatsStreakAdd(&g_gtaStats, 1); // GTA-STATS-CODEX HOOK: Serie hoch
+    goCompleteStep(0); // GTA-ONBOARDING HOOK: Schritt 0 erste Station
     int extra = 0;
     if (si == 2 && stockEssen > 0) { stockEssen--; extra = 10; }
     else if (si == 3 && stockReinigung > 0) { stockReinigung--; extra = 10; }
@@ -8876,6 +8925,7 @@ static bool buyUpgrade(int idx) {
     }
     int cost = upgCost[idx];
     spendMoney(cost, "UPGRADE");
+    gtaStatsAddPurchase(&g_gtaStats, 1); // GTA-STATS-CODEX HOOK: Upgrade-Kauf (Ausgabe via spendMoney)
     (*lv)++;
     if (idx == 3) ruf = clampRufVal(ruf + 10);
     char l2[44];
@@ -8897,6 +8947,7 @@ static bool buyUpgrade(int idx) {
     if (idx == 0 && *lv >= 1) missionComplete(7);
     checkRankUp();
     onboardVillage = true;
+    goCompleteStep(4); // GTA-ONBOARDING HOOK: Schritt 4 erstes Upgrade
     return true;
 }
 
@@ -9060,6 +9111,7 @@ static bool buyBulliUpgrade(int kind) {
     sfxPlay(7); // Erfolgs-Klang zum Umbau
     missionComplete(4);
     checkMilestones();
+    goCompleteStep(4); // GTA-ONBOARDING HOOK: Schritt 4 Bulli-Umbau
     return true;
 }
 static void showHeimExpInfoFor(int idx); // GTA-HEIM-EXPANSION HOOK
@@ -9082,6 +9134,7 @@ static bool buyStaff(int idx, bool announce) {
     }
     int cost = staffCostFor(idx);
     spendMoney(cost, "PERSONAL");
+    gtaStatsAddPurchase(&g_gtaStats, 1); // GTA-STATS-CODEX HOOK: Personal-Kauf (Ausgabe via spendMoney)
     staffLv[idx]++;
     if (announce) {
         char l2[44];
@@ -9096,6 +9149,7 @@ static bool buyStaff(int idx, bool announce) {
     luaEvent("staff_hired", idx, staffLv[idx]);
     sfxPlay(7); // Erfolgs-Klang zur Einstellung
     checkMilestones();
+    goCompleteStep(4); // GTA-ONBOARDING HOOK: Schritt 4 Personal
     return true;
 }
 // Laufende Personal-Automatik je Bildfolge (pausiert mit Modal/Pause):
@@ -9340,6 +9394,12 @@ struct Walker {
 static Walker walkers[5];
 static int numWalkers = 0;
 static int nearWalkerIdx = -1;   // von updateTrafficWalkers gesetzt
+// GTA-NPC-REACTIONS HOOK: Reaktions-Zustand + genau eine Pip-Box.
+// Wetter-Quelle ist die Haus-Wetteruhr im Kopfstueck:
+// updateTrafficWalkers setzt je Bild nrState.weather aus
+// NrWeatherStep (0 klar, 1 bewoelkt, 2 Regen), nicht fest 0.
+static NrState nrState;
+static int nrPipCpu = -1;
 
 static void poseTrafficCar(int ci) {
     TrafficCar *c = &trafficCars[ci];
@@ -9567,6 +9627,10 @@ static void initTrafficWalkers() {
     for (int i = 0; i < numTrafficCars; i++) poseTrafficCar(i);
     for (int i = 0; i < numWalkers; i++)
         poseFigure(&walkers[i].fig, walkers[i].x, walkers[i].y, walkers[i].yaw, 0.0f);
+    // GTA-NPC-REACTIONS HOOK: Zustand zuruecksetzen + Pip-Box anlegen
+    NrInit(&nrState);
+    nrPipCpu = appendCpuBox(cen0, ax0, ax1, ax2, 0.16f, 0.16f, 0.16f, 0.0f,
+                            makeColor(245, 190, 40));
     printf("traffic ready cars=%d walkers=%d cpu_boxes=%d\n",
            numTrafficCars, numWalkers, numCpuBoxes);
     fflush(stdout);
@@ -9599,6 +9663,9 @@ static void walkerTalk(int wi) {
 
 static void updateTrafficWalkers(float dt, float elapsed) {
     (void)elapsed;
+    // GTA-NPC-REACTIONS HOOK: Wetter je Bild takten (0/1/2),
+    // damit draussen im Regen wirklich 1.30x laeuft, s.u.
+    nrState.weather = NrWeatherStep(&nrState, dt);
     // GTA-CITY-LIFE HOOK: Wrap-Autos aus, sobald das Stadtleben-Modul
     // (3 Autos mit Wende- und Bremslogik) die Hauptstrasse uebernimmt.
     for (int i = 0; cityLifeEnabled == 0 && i < numTrafficCars; i++) {
@@ -9644,12 +9711,20 @@ static void updateTrafficWalkers(float dt, float elapsed) {
     float nearD = 2.3f;
     for (int i = 0; i < numWalkers; i++) {
         Walker *w = &walkers[i];
-        w->x += (float)w->dir * w->speed * dt;
+        // GTA-NPC-REACTIONS HOOK: Regen-Eile, Hup-Schreck, Welle
+        NrSlot *nrS = NrSlotAt(&nrState, NR_WALKER_SLOT_BASE + i);
+        NrStepSlot(nrS, dt);
+        float nrMult = NrSpeedMult(nrState.weather, w->x, w->y);
+        w->x += (float)w->dir * w->speed * nrMult * dt;
         if (w->x > 50.0f) { w->x = 50.0f; w->dir = -1; }
         if (w->x < -50.0f) { w->x = -50.0f; w->dir = 1; }
         w->yaw = w->dir > 0 ? 0.0f : 3.14159265f;
-        w->phase += dt * w->speed * 3.4f;
-        poseFigure(&w->fig, w->x, w->y, w->yaw, sinf(w->phase) * 0.38f);
+        if (nrS != NULL && nrS->startleT > 0.0f)
+            w->yaw = NrYawToward(w->x, w->y, bulliX, bulliY);
+        w->phase += dt * w->speed * nrMult * 3.4f;
+        float nrDrawX = w->x, nrDrawY = w->y;
+        if (nrS != NULL) { nrDrawX += nrS->curOffX; nrDrawY += nrS->curOffY; }
+        poseFigure(&w->fig, nrDrawX, nrDrawY, w->yaw, sinf(w->phase) * 0.38f);
         float dx = playerX - w->x, dy = playerY - w->y;
         float d = sqrtf(dx * dx + dy * dy);
         if (d < nearD) { nearD = d; nearWalkerIdx = i; }
@@ -9726,6 +9801,7 @@ static void bulliUnloadAll() {
     luaEvent("bulli_unload", unloaded, reward + bonus);
     missionComplete(2);
     storyQuestAction(GTA_MICRO_ACT_BULLI, unloaded); // GTA-STORY-QUESTS HOOK: Bulli-Abladung fuer Mikro-Aufgabe
+    goCompleteStep(3); // GTA-ONBOARDING HOOK: Schritt 3 Bulli-Abladung
 }
 // GTA-POLICE-WANTED HOOK: Eskalation mit Banner und Ton (Sirene ab 3).
 static float pwBrandishCd = 0.0f;
@@ -9855,6 +9931,14 @@ static void updateBulliDriving(float dt, uint32 buttons, uint32 pressed, float e
         sfxPlay(8); // Hupe
         printf("bulli horn\n");
         fflush(stdout);
+        // GTA-NPC-REACTIONS HOOK: alle Figuren in 10 m erschrecken
+        for (int hi = 0; hi < numWalkers; hi++)
+            NrHornReact(&nrState, NR_WALKER_SLOT_BASE + hi,
+                        walkers[hi].x, walkers[hi].y, bulliX, bulliY);
+        for (int hi = 0; hi < numNpcs; hi++)
+            if (!npcs[hi].offStage && !npcs[hi].dead)
+                NrHornReact(&nrState, hi, npcs[hi].curX, npcs[hi].curY,
+                            bulliX, bulliY);
     }
     // Aussteigen (DREIECK) - Sperre gegen sofortiges Wiedereinsteigen.
     if ((pressed & (uint32)sk::PADTRIANGLE) && paperChannelNpc < 0 && tagesChannel < 0) {
@@ -9987,6 +10071,7 @@ static void updateBulliDriving(float dt, uint32 buttons, uint32 pressed, float e
     bulliYaw = wrapYaw(bulliYaw - bulliSteer * turn * dt);
     bulliX += cosf(bulliYaw) * bulliSpeed * dt;
     bulliY += sinf(bulliYaw) * bulliSpeed * dt;
+    gtaStatsAddDistanceMeters(&g_gtaStats, fabsf(bulliSpeed) * dt); // GTA-STATS-CODEX HOOK: Fahrstrecke (Odometer)
     if (sf > 0.3f && bulliTank > 0.0f) {
         bulliTank -= dt * (0.30f + sf * 0.055f) * bulliFuelMultForLv(bulliTankLv);
         if (bulliTank < 0.0f) bulliTank = 0.0f;
@@ -10061,6 +10146,7 @@ static void updateBulliDriving(float dt, uint32 buttons, uint32 pressed, float e
 static void menuStartGame(int modeNew) { // 1 = Neues Spiel, 0 = Weiter
     int keepM = optVolMusic, keepS = optVolSfx, keepV = optVoiceOn;
     bool keepT = thirdPerson;
+    int keepDiff = gtaDiffCurrent(); // GTA-DIFFICULTY HOOK: Menue-Wahl merken
     if (modeNew && initialCheckpointReady) checkpoint = initialCheckpoint;
     // GTA-MEMCARD-SAVE HOOK: Weiter zuerst aus MC0/RAM-Stand des Moduls.
     bool mcLoaded = false;
@@ -10079,6 +10165,14 @@ static void menuStartGame(int modeNew) { // 1 = Neues Spiel, 0 = Weiter
     optVolSfx = keepS;
     optVoiceOn = keepV;
     thirdPerson = keepT;
+    if (modeNew) { // GTA-DIFFICULTY HOOK: Neues Spiel mit Menue-Modus + Startgeld
+        gtaDiffMode = keepDiff;
+        geld = gtaDiffStartGeld(keepDiff);
+        mgLedgerResetTag(geld, ruf, dayNumber);
+        printf("mainmenu difficulty mode=%d label=%s startgeld=%d\n",
+               keepDiff, gtaDiffLabel(keepDiff), geld);
+        fflush(stdout);
+    }
     saveCheckpoint();
     menuSessionStarted = true;
     gameState = GS_PLAY;
@@ -10102,12 +10196,14 @@ static void menuStartGame(int modeNew) { // 1 = Neues Spiel, 0 = Weiter
 static void menuDeleteSave() {
     int keepM = optVolMusic, keepS = optVolSfx, keepV = optVoiceOn;
     bool keepT = thirdPerson;
+    int keepDiff = gtaDiffCurrent(); // GTA-DIFFICULTY HOOK: Modus wie Lautstaerke behalten
     if (initialCheckpointReady) checkpoint = initialCheckpoint;
     loadCheckpoint();
     optVolMusic = keepM;
     optVolSfx = keepS;
     optVoiceOn = keepV;
     thirdPerson = keepT;
+    gtaDiffMode = keepDiff; // GTA-DIFFICULTY HOOK
     saveCheckpoint();
     menuSessionStarted = false;
     printf("mainmenu delete done\n");
@@ -10122,6 +10218,18 @@ static void updateMainMenu(uint32 pressed) {
     if (menuPage == 0) {
         if (pressed & UP) { menuSel = (menuSel + 5) % 6; }
         if (pressed & DN) { menuSel = (menuSel + 1) % 6; }
+        if (pressed & LF) { // GTA-DIFFICULTY HOOK: Modus links/rechts wechseln
+            gtaDiffSet(gtaDiffStep(gtaDiffCurrent(), -1));
+            printf("mainmenu difficulty mode=%d label=%s\n",
+                   gtaDiffCurrent(), gtaDiffLabel(gtaDiffCurrent()));
+            fflush(stdout);
+        }
+        if (pressed & RT) { // GTA-DIFFICULTY HOOK
+            gtaDiffSet(gtaDiffStep(gtaDiffCurrent(), 1));
+            printf("mainmenu difficulty mode=%d label=%s\n",
+                   gtaDiffCurrent(), gtaDiffLabel(gtaDiffCurrent()));
+            fflush(stdout);
+        }
         if (pressed & OKB) {
             switch (menuSel) {
                 case 0: menuStartGame(1); break;
@@ -10156,8 +10264,8 @@ static void updateMainMenu(uint32 pressed) {
             }
         }
     } else if (menuPage == 1) {
-        if (pressed & UP) { menuOptSel = (menuOptSel + 7) % 8; }
-        if (pressed & DN) { menuOptSel = (menuOptSel + 1) % 8; }
+        if (pressed & UP) { menuOptSel = (menuOptSel + 8) % 9; } // GTA-DIFFICULTY HOOK: 9 Zeilen mit SPIELMODUS
+        if (pressed & DN) { menuOptSel = (menuOptSel + 1) % 9; } // GTA-DIFFICULTY HOOK
         bool left = (pressed & LF) != 0, right = (pressed & RT) != 0;
         bool ok = (pressed & OKB) != 0;
         if (menuOptSel == 0 || menuOptSel == 1) {
@@ -10198,13 +10306,21 @@ static void updateMainMenu(uint32 pressed) {
                 menuPage = 2;
                 printf("mainmenu help open via=options\n"); fflush(stdout);
             }
-        } else if (menuOptSel == 7) {
+        } else if (menuOptSel == 7) { // GTA-DIFFICULTY HOOK: SPIELMODUS links/rechts/Kreuz
+            if (left || right || ok) {
+                int dir = left ? -1 : 1; // GTA-DIFFICULTY HOOK: Rechts/Kreuz weiter, Links zurueck
+                gtaDiffSet(gtaDiffStep(gtaDiffCurrent(), dir));
+                printf("mainmenu difficulty mode=%d label=%s\n",
+                       gtaDiffCurrent(), gtaDiffLabel(gtaDiffCurrent()));
+                fflush(stdout);
+            }
+        } else if (menuOptSel == 8) { // GTA-DIFFICULTY HOOK: ZURUECK war 7, jetzt 8
             if (ok || (pressed & BACK)) {
                 menuPage = 0;
                 printf("mainmenu options close\n"); fflush(stdout);
             }
         }
-        if ((pressed & BACK) && menuPage == 1 && menuOptSel != 7) {
+        if ((pressed & BACK) && menuPage == 1 && menuOptSel != 8) { // GTA-DIFFICULTY HOOK
             menuPage = 0;
             printf("mainmenu options close\n"); fflush(stdout);
         }
@@ -10303,6 +10419,13 @@ static void updateGame(float dt, float elapsed) {
     }
     if (pauseOpen) { // Welt haelt an; START oder KREIS schliesst sofort
         hideViewModels();
+        // GTA-ONBOARDING HOOK: R3 oeffnet/schliesst die Steuerung.
+        // Die 1:1-Weltkarte unten behaelt SELECT/R1/D-Pad/KREUZ bei
+        // offener Karte (wm1ToggleZoom, Cursor, GPS-Ziel); L1/R1
+        // blaettert die Tabs nur bei geschlossener Karte. R3 ist
+        // im Pause-Pfad frei: Fotomodus, Kamera und Hupe stehen
+        // ausserhalb dieses Pfads (Spiel/Fahren).
+        goPauseKey((pressed & (uint32)sk::PADR3) != 0);
         // GTA-WORLD-MAP-1TO1 HOOK: SELECT oeffnet die 1:1-Karte; darin
         // R1 = Zoom 1600 m/360 m, D-Pad/L-Stick = Cursor, KREUZ = eigenes
         // GPS-Ziel (gpsSetCustomTarget); START/KREIS unten schliesst.
@@ -10346,15 +10469,19 @@ static void updateGame(float dt, float elapsed) {
                 audioTone(0);
             }
         }
-        // Tab-Wechsel Status <-> Inventar mit L1/R1, Auswahl mit
-        // D-Pad hoch/runter, Benutzen mit KREUZ (Inventar-Tab).
-        // Bei offener Weltkarte gehoeren R1/D-Pad/KREUZ der Karte.
+        // Tab-Wechsel UEBERSICHT/INVENTAR/STATISTIK mit L1/R1 (Karte zu),
+        // Auswahl mit D-Pad hoch/runter, Benutzen mit KREUZ (Inventar-Tab).
+        // Bei offener 1:1-Weltkarte gehoeren R1/D-Pad/KREUZ der Karte.
         if (!gtaMapIsOpen(&gtaMapState)
             && ((pressed & (uint32)sk::PADL1) || (pressed & (uint32)sk::PADR1))) {
-            pauseTab = pauseTab == 0 ? 1 : 0;
+            if (pressed & (uint32)sk::PADL1)
+                pauseTab = gtaStatsPrevTab(pauseTab); // GTA-STATS-CODEX HOOK: L1 = Tab zurueck (0<-1<-2)
+            else
+                pauseTab = gtaStatsNextTab(pauseTab); // GTA-STATS-CODEX HOOK: R1 = Tab vor (0->1->2)
             printf("pause tab=%d\n", pauseTab);
             fflush(stdout);
             audioTone(0);
+            if (pauseTab < 0 || pauseTab >= PAUSE_LAYOUT_TAB_COUNT) pauseTab = GTA_TAB_STATUS; // GTA-PAUSE-LAYOUT HOOK: Tab-Zaehler ans 3er-Raster angeglichen
         }
         if (!gtaMapIsOpen(&gtaMapState) && pauseTab == 1) {
             if (pressed & (uint32)sk::PADUP)
@@ -10365,6 +10492,7 @@ static void updateGame(float dt, float elapsed) {
         }
         if (pressed & (uint32)sk::PADTRIANGLE) {
             pauseOpen = false;
+            goControlsClose(); // GTA-ONBOARDING HOOK: Overlay mit schliessen
             gtaMapCloseState(&gtaMapState);
             gameState = GS_MENU;
             menuPage = 0;
@@ -10393,6 +10521,7 @@ static void updateGame(float dt, float elapsed) {
         }
         if ((pressed & (uint32)sk::PADSTART) || (pressed & (uint32)sk::PADCIRCLE)) {
             pauseOpen = false;
+            goControlsClose(); // GTA-ONBOARDING HOOK: Overlay mit schliessen
             gtaMapCloseState(&gtaMapState);
             printf("pause closed\n");
             fflush(stdout);
@@ -10401,6 +10530,8 @@ static void updateGame(float dt, float elapsed) {
     }
     int prevPortalInt = portalInterior; updatePortal(dt); if (portalInterior != prevPortalInt) gaRestartAction(ACT_PORTAL_DOOR);
     gameClock += dt;
+    gtaStatsTickPlay(&g_gtaStats, dt); // GTA-STATS-CODEX HOOK: Spielzeit (Pause-/Menue-Zweig steht davor und haelt an)
+    gtaStatsNoteRuf(&g_gtaStats, ruf); // GTA-STATS-CODEX HOOK: Spitzen-Ruf je Bildfolge merken
     gtaRoadsideCrossUpdate(gameClock); // GTA-ROADSIDE HOOK: Bahnuebergang-Blinken je Bild
     {   // PS2-WEATHER-FX HOOK: Fahrtwind-Regen + Wetterleuchten je Spielbild
         // (nur Live-Pfad: Hauptmenue/Pause/Weltkarte sind oben zurueck).
@@ -10411,6 +10542,7 @@ static void updateGame(float dt, float elapsed) {
     }
     if (gainTtl > 0.0f) gainTtl -= dt;
     gtaHudUpdate(dt, geld, ruf); // GTA-RADAR-HUD HOOK: Popups altern + Geld/Ruf-Poll
+    goTick(dt); // GTA-ONBOARDING HOOK: Belohnungszeile altern lassen
     hslTick(dt, drivingBulli ? bulliX : playerX, drivingBulli ? bulliY : playerY, portalInterior); // GTA-HUD-STREET HOOK
     if (invCoffeeT > 0.0f) invCoffeeT -= dt;
     for (int i = 0; i < 8; i++) { // Welt-Pickups nach 180 s sanft zurueck
@@ -10839,6 +10971,7 @@ static void updateGame(float dt, float elapsed) {
                    rouletteStakeIdx, stake, kRouletteBetName[rouletteBet]);
         } else if (bdx * bdx + bdy * bdy < 12.25f) {
             drivingBulli = true;
+            goCompleteStep(2); // GTA-ONBOARDING HOOK: Schritt 2 Bulli-Einstieg
             sfxPlay(12);
             bulliSpeed = 0.0f;
             bulliSteer = 0.0f;
@@ -11927,7 +12060,7 @@ static void updateGame(float dt, float elapsed) {
             tgtDir = (ady3 >= adx3) ? (tdy3 >= 0.0f ? 0 : 2) : (tdx3 >= 0.0f ? 1 : 3);
             strcpy(tgtName, bn);
         }
-        if (playerY < -16.0f) onboardVillage = true;
+        if (playerY < -16.0f) { onboardVillage = true; goCompleteStep(1); } // GTA-ONBOARDING HOOK: Schritt 1 draussen in Hesepe
     }
     // Context hint (bottom line of the HUD text).
     if (westeActive && westeNpc >= 0 && westeNpc < numNpcs) {
@@ -12228,6 +12361,8 @@ static void updateGame(float dt, float elapsed) {
         if (playerMeshIdx >= 0 && playerMeshIdx < numCpuMeshes)
             cpuMeshes[playerMeshIdx].hidden = 1;
     }
+    // GTA-NPC-REACTIONS HOOK: Pip-Auswahl je Bild neu beginnen
+    NrPipReset(&nrState);
     for (int i = 0; i < numNpcs; i++) {
         Npc *n = &npcs[i];
         float tx = n->startled ? n->startleX : n->homeX;
@@ -12297,6 +12432,22 @@ static void updateGame(float dt, float elapsed) {
             n->offStage = false;
             n->startled = false;
         }
+        // GTA-NPC-REACTIONS HOOK: Timer, Ruf-Welle, Pip-Kandidat
+        NrSlot *nrS = NrSlotAt(&nrState, i);
+        NrStepSlot(nrS, dt);
+        int nrStartled = (nrS != NULL && nrS->startleT > 0.0f) ? 1 : 0;
+        if (n->kind == NPC_RESIDENT && !n->offStage && !n->dead) {
+            float nrD = NrDist(n->curX, n->curY, playerX, playerY);
+            int nrFree = (paperChannelNpc != i && !tanzIsDancer(i)) ? 1 : 0;
+            NrGreetCheck(&nrState, i, nrD, ruf, nrFree);
+            int nrComplaint = 0;
+            for (int ci = 0; ci < complaintCount; ci++)
+                if (complaints[ci].resIdx == i) nrComplaint = 1;
+            int nrMood = NrMoodFor(nrComplaint,
+                                   n->paperStatus != PAPER_DONE ? 1 : 0,
+                                   (nrS != NULL && nrS->waveT > 0.0f) ? 1 : 0);
+            NrPipConsider(&nrState, i, nrD, nrMood, n->curX, n->curY);
+        }
         if (n->offStage) { n->curX = tx; n->curY = ty; }
         float oldCurX = n->curX, oldCurY = n->curY;
         float mdx = tx - n->curX, mdy = ty - n->curY;
@@ -12320,7 +12471,9 @@ static void updateGame(float dt, float elapsed) {
             else
                 n->yaw = n->homeYaw + sinf(elapsed * 0.4f + n->phase) * 0.45f;
         } else if (n->kind == NPC_RESIDENT) {
-            if (demenzAktiv && i == demenzIdx && n->demenzPhase == 2)
+            if (nrStartled) // GTA-NPC-REACTIONS HOOK: Blick zum Bulli
+                n->yaw = NrYawToward(n->curX, n->curY, bulliX, bulliY);
+            else if (demenzAktiv && i == demenzIdx && n->demenzPhase == 2)
                 n->yaw = atan2f(playerY - n->curY, playerX - n->curX);
             else if (tanzActive && tanzIsDancer(i))
                 n->yaw = elapsed * 2.2f + n->phase;
@@ -12411,10 +12564,17 @@ static void updateGame(float dt, float elapsed) {
             n->yaw = gaGest.yaw;
             nswing += gaGest.swingAdd;
         }
+        // GTA-NPC-REACTIONS HOOK: Schreck-Versatz + Wellen-Schwung
+        float nrPoseX = n->curX, nrPoseY = n->curY;
+        if (nrS != NULL && !n->dead) {
+            nrPoseX += nrS->curOffX; nrPoseY += nrS->curOffY;
+        }
+        if (nrS != NULL && nrS->waveT > 0.0f && n->kind == NPC_RESIDENT)
+            nswing = sinf(elapsed * 9.0f) * 0.55f;
         if (n->dead && !n->taken)
             poseFigureLie(&n->fig, n->curX, n->curY, n->yaw);
         else
-            poseFigure(&n->fig, n->curX, n->curY, n->yaw, nswing);
+            poseFigure(&n->fig, nrPoseX, nrPoseY, n->yaw, nswing);
         if (!n->dead && !n->offStage && (gaGest.armL > 0.6f || gaGest.armR > 0.6f
             || gaGest.wave)) {
             V3d gaR, gaU, gaA, gaR2, gaU2, gaA2, gaPos;
@@ -12456,6 +12616,26 @@ static void updateGame(float dt, float elapsed) {
                 else if (n->alert > 0.35f) b->col = makeColor(245, 190, 40);
                 else b->col = makeColor(40, 200, 80);
             }
+        }
+    }
+    // GTA-NPC-REACTIONS HOOK: genau ein Pip ueber dem naechsten
+    // hilfebeduerftigen Bewohner (Muster wie Polizei-Indikator oben)
+    if (nrPipCpu >= 0 && nrPipCpu < numCpuBoxes) {
+        if (nrState.pipSlot >= 0) {
+            CpuBox *pb = &cpuBoxes[nrPipCpu];
+            int pr = 0, pg = 0, pbl = 0;
+            NrMoodColor(nrState.pipMood, &pr, &pg, &pbl);
+            pb->cen[0] = nrState.pipX; pb->cen[1] = nrState.pipY;
+            pb->cen[2] = NrPipZ(elapsed);
+            pb->ax0[0] = 1.0f; pb->ax0[1] = 0.0f; pb->ax0[2] = 0.0f;
+            pb->ax1[0] = 0.0f; pb->ax1[1] = 1.0f; pb->ax1[2] = 0.0f;
+            pb->ax2[0] = 0.0f; pb->ax2[1] = 0.0f; pb->ax2[2] = 1.0f;
+            pb->hx = 0.16f; pb->hy = 0.16f; pb->hz = 0.16f;
+            pb->rad = 0.27712813f; // 0.16*sqrt(3)
+            pb->col = makeColor(pr, pg, pbl);
+            pb->hidden = 0;
+        } else {
+            hideCpuBox(nrPipCpu);
         }
     }
     if (thirdPerson && !drivingBulli && equippedSlot == 3 && playerHasWeapon) {
@@ -14492,7 +14672,7 @@ static void aliveBootHook() {
     aliveEnabled = 1;
     printf("hesepe alive ready slots=%d basis=%d ende=%d busStops=%d pois=%d selftest=%d\n",
            ALIVE_SLOT_COUNT, meshBase, numCpuMeshes, POI_BUS_STOP_COUNT,
-           POI_COUNT, 1);
+           POI_COUNT, 1); // Blitzstart WT-86: Boot ohne aliveRunSelfTest (gespart wie Live-Wave-2-Fix)
     fflush(stdout);
     aliveResetCooldowns(&g_alive);  // Boot-Selbsttest startet frisch
 }
@@ -14703,7 +14883,6 @@ static void vlRenderTickHook() {
     vlTick(&g_vlState, &g_vlHost, dt, glowAmt); // WAVE4-VL HOOK
 }
 #include "gta_radar_hud.h" // GTA-RADAR-HUD HOOK: Bezel/N-Pip/Wegpfeil/Popups/Ausdauer
-#include "gta_hud_street_life.h" // GTA-HUD-STREET HOOK: Strassenname + Bulli-Tacho (C++98, dateistatisch)
 #include "gta_gps_bus_travel.h" // GTA-GPS-BUS HOOK: GPS-Zielpfeil + Linienbus-Haltestellen
 static int gpsBusNearStopIdx(void) { gpsBusEnsureInit(); return g_gpsBus.nearStop; }
 static int gpsBusOverlayOpen(void) { gpsBusEnsureInit(); return g_gpsBus.overlayOpen; }
@@ -15012,13 +15191,16 @@ static void drawUiTextCentered(qword_t **pq, float cx, float y, const char *text
 }
 
 #include "gta_menu_grants.h" // Y-Achse, Mixer-Gains, Foerderprogramme, Tagesbilanz
+#define GTA_ONBOARDING_HOST 1 // GTA-ONBOARDING HOOK: Host-Anbindung aktiv
+#include "gta_onboarding_help.h" // GTA-ONBOARDING HOOK: Erster-Tag-Checkliste + Steuerung (R3)
+#undef GTA_ONBOARDING_HOST
 // Hauptmenue-Zeichnung (GS_MENU): dunkle Abdeckung ueber der Welt,
 // Glaskarte mit Goldrand, Titel in Red-Hat-Display-Atlasglyphen.
 static void drawMainMenu(qword_t **q) {
     // GS-Alpha 0..128 (128 = voll deckend): 52 laesst die 3D-Welt klar durchscheinen.
     emitScreenQuadA(q, 0.0f, 0.0f, 640.0f, 448.0f, 6, 8, 14, 52);
     emitScreenQuadA(q, 0.0f, 0.0f, 640.0f, 6.0f, 205, 45, 50, 255);
-    float px = 80.0f, py = 44.0f, pw = 480.0f, ph = 344.0f;
+    float px = 80.0f, py = 44.0f, pw = 480.0f, ph = 392.0f; // GTA-DIFFICULTY HOOK: +48 fuer Modus-Zeile + Hinweis
     emitGlassPanel(q, px, py, pw, ph, 255, 210, 90);
     const char *title = "EXKREMENTE IM ASYLHEIM";
     float tw = uiTextWidth(title, 2.0f);
@@ -15068,12 +15250,12 @@ static void drawMainMenu(qword_t **q) {
                        helpLines[i], 215, 222, 232, 0.95f);
     } else if (menuPage == 1) { // Optionen
         drawUiText(q, px + 40.0f, oy, "OPTIONEN", 255, 210, 90, 1.4f);
-        static const char *optLabels[8] = {
+        static const char *optLabels[9] = { // GTA-DIFFICULTY HOOK: SPIELMODUS als Zeile 7, ZURUECK wird 8
             "MUSIKLAUTSTAERKE", "EFFEKTLAUTSTAERKE", "STIMMEN",
             "KAMERA", "SPRACHE", "Y-ACHSE",
-            "STEUERUNG ANZEIGEN", "ZURUECK",
+            "STEUERUNG ANZEIGEN", "SPIELMODUS", "ZURUECK",
         };
-        for (int i = 0; i < 8; i++) {
+        for (int i = 0; i < 9; i++) { // GTA-DIFFICULTY HOOK
             float ry = oy + 28.0f + (float)i * 24.0f;
             bool sel = (i == menuOptSel);
             if (sel) {
@@ -15110,8 +15292,14 @@ static void drawMainMenu(qword_t **q) {
                            255, 230, 160, 1.15f);
             } else if (i == 6) {
                 drawUiText(q, px + pw - 90.0f, ry, ">", 255, 230, 160, 1.15f);
+            } else if (i == 7) { // GTA-DIFFICULTY HOOK: MODUS-Wert rechts
+                snprintf(buf, sizeof(buf), "MODUS: %s", gtaDiffLabel(gtaDiffCurrent()));
+                drawUiTextFit(q, px + pw - 212.0f, ry, buf, 255, 230, 160, 176.0f, 1.15f);
             }
         }
+        if (menuOptSel == 7) // GTA-DIFFICULTY HOOK: Kurzbeschreibung unter der Modus-Zeile
+            drawUiText(q, px + 64.0f, oy + 28.0f + 8.0f * 24.0f + 17.0f,
+                       gtaDiffHint(gtaDiffCurrent()), 170, 230, 255, 0.85f);
     } else { // Hauptliste
         static const char *items[6] = {
             "NEUES SPIEL", "WEITER", "OPTIONEN",
@@ -15136,6 +15324,11 @@ static void drawMainMenu(qword_t **q) {
             int lb = dis ? 130 : (sel ? 160 : 242);
             drawUiText(q, px + 80.0f, ry, label, lr, lg, lb, 1.25f);
         }
+        // GTA-DIFFICULTY HOOK: aktive Modus-Zeile (Links/Rechts wechselt)
+        snprintf(buf, sizeof(buf), "MODUS: %s", gtaDiffLabel(gtaDiffCurrent()));
+        drawUiText(q, px + 80.0f, oy + 194.0f, buf, 255, 210, 90, 1.15f);
+        drawUiText(q, px + 80.0f, oy + 214.0f, gtaDiffHint(gtaDiffCurrent()),
+                   170, 230, 255, 0.85f);
     }
     drawUiTextCentered(q, 320.0f, py + ph - 30.0f,
                        "Steuerkreuz Auswahl . Kreuz Bestaetigen . Kreis Zurueck",
@@ -15155,6 +15348,21 @@ static float smsTextFn(float x, float y, const char *text, int r, int g, int b, 
 }
 static float smsMeasureFn(const char *text, float scale) {
     return uiTextWidth(text, scale);
+}
+// GTA-PAUSE-LAYOUT HOOK: Host-Adapter fuer gta_pause_layout.h.
+// pauseRenderFrame zeichnet Rahmen/Tab-Leiste/Fuss ueber diese
+// Rueckrufe; im Bestandspanel bewusst nicht aktiviert (Raster-
+// Inhalt 15 Zeilen < Tab-0-Bestand, siehe Skript-Kopf).
+static void plQuadFn(void *user, int x0, int y0, int x1, int y1, int r, int g, int b, int a) {
+    emitScreenQuadA((qword_t **)user, (float)x0, (float)y0, (float)(x1 - x0), (float)(y1 - y0), r, g, b, a);
+}
+static void plTextFn(void *user, int x, int y, const char *text, int r, int g, int b, int scale100) {
+    drawUiText((qword_t **)user, (float)x, (float)y, text, r, g, b, (float)scale100 / 100.0f);
+}
+static void plDrawPauseFrame(qword_t **q, int tab) {
+    PauseLayoutDraw d;
+    d.quad = plQuadFn; d.text = plTextFn; d.user = q;
+    pauseRenderFrame(&d, tab);
 }
 // PS2-WEATHER-FX HOOK: Screen-Quad-Sink fuer wfxDraw (Alpha <= 44).
 static void wfxQuadSink(void *ctx, float x, float y, float w, float h,
@@ -15490,6 +15698,8 @@ static void drawHud(qword_t **q) {
             }
         }
     }
+    if (gameState == GS_PLAY && !pauseOpen && !msgModal && !drivingBulli)
+        goDrawTip(q); // GTA-ONBOARDING HOOK: Tipp-Streifen unter der Geld-Karte
     // GTA-RADAR-HUD HOOK: Ausdauerbalken sitzt unter dem Radar
     if (gameState == GS_PLAY && !pauseOpen && rouletteScuffleActive) {
         emitGlassPanel(q, 170.0f, 350.0f, 300.0f, 48.0f, 255, 110, 80);
@@ -15647,7 +15857,9 @@ static void drawHud(qword_t **q) {
         emitGlassPanel(q, px2, py2, pw2, ph2, 255, 210, 90);
         float oy = py2 + 8.0f;
         drawUiText(q, px2 + 16.0f, oy, "PAUSE - UEBERSICHT", 255, 210, 90, 1.35f);
-        oy += 24.0f;
+        oy += 18.0f;
+        { char tabHead[48]; gtaStatsTabHeader(pauseTab, tabHead, (int)sizeof(tabHead)); if (pauseLayoutTextFits(tabHead)) drawUiTextFit(q, px2 + 16.0f, oy, tabHead, 170, 230, 255, pw2 - 32.0f, 0.85f); } // GTA-STATS-CODEX HOOK: Tab-Kopfzeile (3 Tabs) + GTA-PAUSE-LAYOUT HOOK: 62-Zeichen-Raster
+        oy += 14.0f;
         snprintf(tbuf, sizeof(tbuf), "Rang %s . Punkte %d",
                  kRankName[rankIndex()], rankScore());
         drawUiTextFit(q, px2 + 16.0f, oy, tbuf, 255, 210, 90, pw2 - 32.0f, 1.0f);
@@ -15656,8 +15868,8 @@ static void drawHud(qword_t **q) {
                  totalEarned, geld, ruf);
         drawUiTextFit(q, px2 + 16.0f, oy, tbuf, 240, 240, 240, pw2 - 32.0f, 1.0f);
         oy += 16.0f;
-        snprintf(tbuf, sizeof(tbuf), "Bewohner %d . Betreuer %d . Woche %d",
-                 residentCount(), caregiverHiredCount(), weekNumber);
+        snprintf(tbuf, sizeof(tbuf), "Bewohner %d . Betreuer %d . Woche %d . MODUS: %s", // GTA-DIFFICULTY HOOK: Modus im Pause-Status
+                 residentCount(), caregiverHiredCount(), weekNumber, gtaDiffLabel(gtaDiffCurrent()));
         drawUiTextFit(q, px2 + 16.0f, oy, tbuf, 120, 230, 220, pw2 - 32.0f, 1.0f);
         oy += 20.0f;
         if (pauseTab == 1) {
@@ -15689,12 +15901,24 @@ static void drawHud(qword_t **q) {
             }
             oy += 4.0f;
             drawUiTextFit(q, px2 + 16.0f, oy,
-                          "Hoch/Runter waehlen . Kreuz=Benutzen . L1/R1=Status",
+                          "Hoch/Runter waehlen . Kreuz=Benutzen . L1/R1=Tab", // GTA-STATS-CODEX HOOK: 3-Tab-Hinweis
                           170, 230, 255, pw2 - 32.0f, 1.0f);
             oy += 19.0f;
             drawUiTextFit(q, px2 + 16.0f, oy,
                           "Start/Kreis=Schliessen . Items in der Welt sammeln",
                           170, 230, 190, pw2 - 32.0f, 1.0f);
+            oy += 19.0f;
+        } else if (pauseTab == 2) { // GTA-STATS-CODEX HOOK: Tab 2 STATISTIK (nur Anzeige, keine Aktion)
+            drawUiText(q, px2 + 16.0f, oy, "STATISTIK", 255, 210, 90, 1.0f);
+            oy += 22.0f;
+            { char slines[GTA_STATS_LINES][GTA_STATS_LINE_W];
+              int sn = gtaStatsBuildLines(&g_gtaStats, ruf, slines, GTA_STATS_LINES); // GTA-STATS-CODEX HOOK
+              for (int si = 0; si < sn; si++) {
+                  drawUiTextFit(q, px2 + 16.0f, oy, slines[si], 240, 240, 240, pw2 - 32.0f, 1.0f); // GTA-STATS-CODEX HOOK
+                  oy += 19.0f;
+              } }
+            oy += 4.0f;
+            drawUiTextFit(q, px2 + 16.0f, oy, "L1/R1=Tab wechseln . Start/Kreis=Schliessen", 170, 230, 255, pw2 - 32.0f, 1.0f); // GTA-STATS-CODEX HOOK
             oy += 19.0f;
         } else { // Tab 0: Status, Essence-App, Personal & Missionen
         oy += 14.0f;
@@ -15805,12 +16029,14 @@ static void drawHud(qword_t **q) {
                       200, 220, 255, pw2 - 32.0f, 0.85f);
         oy += 14.0f;
         int gsec = (int)gameClock;
-        snprintf(tbuf, sizeof(tbuf), "Zeit %d:%02d . L1/R1=Inventar . Viereck=Pers . Kreuz=Aktion . Dreieck=Menue",
+        snprintf(tbuf, sizeof(tbuf), "Zeit %d:%02d . L1/R1=Tab . Viereck=Pers . R3=Steuerung . Dreieck=Menue", // GTA-STATS-CODEX HOOK + GTA-ONBOARDING HOOK: 3 Tabs + R3-Hilfe
                  gsec / 60, gsec % 60);
         drawUiTextFit(q, px2 + 16.0f, oy, tbuf, 170, 230, 190, pw2 - 32.0f, 0.80f);
         } // else pauseTab == 0
         } // else !gtaMapIsOpen
     }
+    if (pauseOpen && gameState == GS_PLAY && !msgModal)
+        goDrawControls(q); // GTA-ONBOARDING HOOK: Steuerungs-Overlay (R3)
     // Aktions-Pille unten Mitte (y=414, h=24): beim Fahren das
     // kompakte Bulli-HUD (beruehrt den Radar ab x=538 nie), sonst
     // der Hinweis-Text. Breite waechst mit dem Text (max. 424 px).

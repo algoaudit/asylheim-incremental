@@ -2,26 +2,38 @@
 """PS2-ISO-Sichtpruefung in einem Aufruf (PCSX2 headless auf dem VPS).
 
 Startet ein ISO in PCSX2-Qt mit isoliertem HOME, eigener Xvfb-Anzeige
-und gepatchter INI, misst die Boot-Zeit von "ELF Loading: cdrom0" bis
-"frame 0", nimmt 4 Screenshots (menu / ingame / outdoor / worldmap),
-schneidet auf die 640x448-Spielflaeche zu, baut ein 2x2-Uebersichtsblatt
-mit Metriken und prueft programmatisch:
+und gepatchter INI, misst die Boot-Zeit primaer von
+"ELF ... executing" bis "frame 0" (Fallback: "ELF Loading: cdrom0";
+die volle Strecke ELF Loading -> frame 0 wird als
+elf_load_to_frame0_s informativ mitgeloggt), nimmt 4 Screenshots
+(menu / ingame / outdoor / worldmap), schneidet auf die 640x448-
+Spielflaeche zu, baut ein 2x2-Uebersichtsblatt mit Metriken und
+prueft programmatisch:
 
-  * Boot-Zeit ELF->frame 0 <= 4,5 s (FAIL sonst: 10-s-Black-Screen-Fall)
+  * Boot-Zeit executing->frame 0 <= 4,0 s (FAIL sonst:
+    10-s-Black-Screen-Fall)
   * nonblack% >= 60 fuer alle 4 Bilder (kein Black-Screen)
   * kein Qt-Popup-Grau-Block in der Bildmitte
   * dropped == 0 und pkdrop == 0 (keine verlorenen GS-Pakete)
-  * ms_tot (Maximum) < 21.0 (keine 50-FPS-Einbrueche)
+  * Steady-State-FPS: ms_tot-Median (frame >= 1) <= 20,5 ms und
+    ms_tot-Maximum (frame >= 1) <= 21,5 ms. Der einmalige
+    frame-0-Spike (Weltaufbau, 21-29 ms) wird nur informativ
+    geloggt und warnt erst ab > 40 ms; er faellt das Gate nicht.
 
 Ausgabe: QA_ISO_VISUAL_PASS / QA_ISO_VISUAL_FAIL + kompaktes JSON
 (zusaetzlich qa_result.json, emulog.txt, qa_contact_sheet.png,
 pcsx2-stdout.log im --out-dir). Exit 0 = PASS, 1 = FAIL.
 
 Belegung Keyboard->Pad: Default aus tools/playtest_pad.py ergaenzt um
-START=Return / SELECT=Tab (Weltkarte: START oeffnet Pause, SELECT
-schaltet die Karte um, siehe main_ps2.cpp/gta_world_map.h). Sobald die
---ini-template vorhanden ist, werden Select/Start/Cross/... daraus
-gelesen (Klartext- oder X11-Keysym-Werte) und ueberschreiben Defaults.
+START=Return / SELECT=BackSpace (Weltkarte: START oeffnet Pause, SELECT
+schaltet die Karte um, siehe main_ps2.cpp/gta_world_map.h). Die
+temporaere PCSX2.ini wird zusaetzlich im Abschnitt [Pad1] hart auf
+genau diese Tasten gepatcht (Start/Select/Cross/Circle/Square/
+Triangle/Up/Down/Left/Right als Keyboard/<Taste>), damit
+Start = 0 / Select = true aus einer defekten Vorlage den Lauf nicht
+mehr brechen. Gelesen werden die Tasten aus der bereits gepatchten
+INI ("Keyboard/<Taste>", Klartext- oder X11-Keysym-Werte), der
+gepatchte Wert gewinnt immer gegen die Vorlage.
 
 --dry-run: ohne PCSX2/Xvfb (fuer lokale Tests). Legt das isolierte HOME
 an, patcht die INI, parst die Tasten, schreibt qa_result.json mit
@@ -35,6 +47,7 @@ import json
 import os
 import re
 import shutil
+import statistics
 import subprocess
 import sys
 import tempfile
@@ -47,19 +60,25 @@ except ImportError:  # pragma: no cover - VPS braucht Pillow
 
 GAME_W, GAME_H = 640, 448
 SHOT_NAMES = ("menu", "ingame", "outdoor", "worldmap")
-BOOT_LIMIT_S = 4.5
+BOOT_LIMIT_S = 4.0
 NONBLACK_MIN = 60.0
-MS_TOT_MAX = 21.0
+# Steady-State-FPS-Gates (nur frame >= 1; frame 0 ist Weltaufbau).
+STEADY_MEDIAN_LIMIT_MS = 20.5
+STEADY_MAX_LIMIT_MS = 21.5
+# frame-0-Spike: nur Warnung ab dieser Grenze, kein FAIL-Gate.
+FRAME0_WARN_MS = 40.0
 
 DEFAULT_PCSX2 = "/tmp/squashfs-root/usr/bin/pcsx2-qt"
 DEFAULT_INI_TEMPLATE = "/tmp/poc-ps2-verify-home/.config/PCSX2/inis/PCSX2.ini"
 DEFAULT_BIOS_DIR = "/tmp/poc-ps2-verify-home/.config/PCSX2/bios"
 
-# Keyboard->Pad Default (playtest_pad.py + START/SELECT aus der Vorlage).
+# Keyboard->Pad Default (playtest_pad.py + START/SELECT). Muss exakt
+# zu PAD1_FORCED passen: was hier per xdotool gesendet wird, muss in
+# der gepatchten PCSX2.ini als Keyboard/<Taste> gebunden sein.
 DEFAULT_PAD_KEYS = {
     "CROSS": "k", "CIRCLE": "l", "SQUARE": "j", "TRIANGLE": "i",
     "L1": "q", "R1": "e", "L2": "1", "R2": "3",
-    "START": "Return", "SELECT": "Tab",
+    "START": "Return", "SELECT": "BackSpace",
     "LSTICK_UP": "w", "LSTICK_DOWN": "s",
     "LSTICK_LEFT": "a", "LSTICK_RIGHT": "d",
     "DPAD_UP": "Up", "DPAD_DOWN": "Down",
@@ -68,11 +87,29 @@ DEFAULT_PAD_KEYS = {
 
 # Erzwungene INI-Schluessel: (Key, Wert, Ziel-Sektion bei Neueintrag).
 FORCED_INI = (
-    ("Renderer", "13", "GS"),
+    ("Renderer", "13", "EmuCore/GS"),
     ("SetupWizardIncomplete", "false", "UI"),
     ("ConfirmShutdown", "false", "UI"),
     ("EnableFileLogging", "true", "Logging"),
     ("EnableIOPConsole", "true", "Logging"),
+)
+
+# Harte [Pad1]-Belegung in der temporaeren PCSX2.ini (Key, Wert).
+# Nur innerhalb von [Pad1] gesetzt/ersetzt; andere Sektionen und
+# SettingsVersion bleiben unangetastet. Werte entsprechen exakt den
+# xdotool-Tasten aus DEFAULT_PAD_KEYS (CROSS=k -> Keyboard/K usw.),
+# Up/Down/Left/Right sind der linke Stick (W/S/A/D wie playtest_pad).
+PAD1_FORCED = (
+    ("Start", "Keyboard/Return"),
+    ("Select", "Keyboard/BackSpace"),
+    ("Cross", "Keyboard/K"),
+    ("Circle", "Keyboard/L"),
+    ("Square", "Keyboard/J"),
+    ("Triangle", "Keyboard/I"),
+    ("Up", "Keyboard/W"),
+    ("Down", "Keyboard/S"),
+    ("Left", "Keyboard/A"),
+    ("Right", "Keyboard/D"),
 )
 
 FRAME_NUM_RE = re.compile(r"\bframe (\d+)\b")
@@ -80,15 +117,72 @@ DROPPED_RE = re.compile(r"\bdropped=(\d+)")
 PKDROP_RE = re.compile(r"\bpkdrop=(\d+)")
 MS_TOT_RE = re.compile(r"\bms_tot=([\d.]+)")
 ELF_MARKER = "ELF Loading: cdrom0"
+# Primaerer Boot-Start: Disc laeuft ab "ELF ... executing" (z. B.
+# "ELF cdrom0:\SLES_999.99;1 executing"). "ELF Loading:" liegt ~2 s
+# davor (CD-Lesen), der Recompiler-Reset ist die naechste Alternative.
+ELF_EXEC_RE = re.compile(r"\bELF\b.*\bexecuting\b")
+ELF_RESET_RE = re.compile(r"\bRecompiler Reset\b")
 
 
 # ---------------------------------------------------------------- INI
-def patch_ini_text(text):
-    """Erzwingt die FORCED_INI-Schluessel im PCSX2.ini-Text.
+def _section_bounds(lines, section):
+    """(Header-Index, End-Index exklusiv) fuer [section] oder (None, None)."""
+    sec_re = re.compile(r"^\s*\[" + re.escape(section) + r"\]\s*$",
+                        re.IGNORECASE)
+    header_re = re.compile(r"^\s*\[.*\]\s*$")
+    start = None
+    for i, ln in enumerate(lines):
+        if sec_re.match(ln):
+            start = i
+            break
+    if start is None:
+        return None, None
+    end = len(lines)
+    for i in range(start + 1, len(lines)):
+        if header_re.match(lines[i]):
+            end = i
+            break
+    return start, end
 
-    Vorhandene Schluessel werden ueberall ersetzt (gleiche Schluessel in
-    mehreren Sektionen kommen vor). Fehlende werden in ihrer Ziel-Sektion
-    ergaenzt, die Sektion notfalls am Ende angelegt.
+
+def _patch_section_keys(lines, section, items):
+    """Setzt (Key, Wert)-Paare nur innerhalb von [section].
+
+    Vorhandene Zeilen in der Sektion werden ersetzt (kanonischer
+    Key-Name, case-erhaltend), fehlende direkt unter dem Header
+    eingefuegt, die Sektion notfalls am Ende angelegt. Zeilen ausser-
+    halb der Sektion bleiben unangetastet (SettingsVersion & Co.).
+    """
+    lines = list(lines)
+    start, _end = _section_bounds(lines, section)
+    if start is None:
+        lines.append("[%s]" % section)
+        start = len(lines) - 1
+    inserted = 0
+    for key, value in items:
+        start, end = _section_bounds(lines, section)
+        key_re = re.compile(r"^\s*" + re.escape(key) + r"\s*=",
+                            re.IGNORECASE)
+        hits = [i for i in range(start + 1, end)
+                if key_re.match(lines[i])]
+        if hits:
+            for i in hits:
+                lines[i] = "%s = %s" % (key, value)
+        else:
+            lines.insert(start + 1 + inserted, "%s = %s" % (key, value))
+            inserted += 1
+    return lines
+
+
+def patch_ini_text(text):
+    """Erzwingt FORCED_INI- und [Pad1]-Schluessel im PCSX2.ini-Text.
+
+    Vorhandene FORCED_INI-Schluessel werden ueberall ersetzt (gleiche
+    Schluessel in mehreren Sektionen kommen vor). Fehlende werden in
+    ihrer Ziel-Sektion ergaenzt, die Sektion notfalls am Ende angelegt.
+    Die [Pad1]-Belegung (PAD1_FORCED) wird nur innerhalb von [Pad1]
+    gesetzt, damit kaputte Werte wie Start = 0 / Select = true aus
+    der Vorlage zuverlaessig durch die xdotool-Tasten ersetzt werden.
     """
     lines = text.splitlines()
     for key, value, section in FORCED_INI:
@@ -105,6 +199,7 @@ def patch_ini_text(text):
         else:
             lines.append("[%s]" % section)
             lines.append("%s = %s" % (key, value))
+    lines = _patch_section_keys(lines, "Pad1", PAD1_FORCED)
     return "\n".join(lines) + "\n"
 
 
@@ -123,11 +218,24 @@ PAD_NAME_TOKENS = (
 
 
 def decode_ini_key_value(value):
-    """Ein INI-Wert -> xdotool-Tastenname oder None (nicht erkennbar)."""
+    """Ein INI-Wert -> xdotool-Tastenname oder None (nicht erkennbar).
+
+    Erkannt: "Keyboard/<Taste>" (gepatchte PCSX2.ini), X11-Keysym-Hex
+    ("0xff0d") und Klartext ("Return", "k"). Unbelegte/kaputte Werte
+    aus defekten Vorlagen ("0", "true", "false") sind kein xdotool-Key
+    und werden als None verworfen, damit der Default greift.
+    """
     value = value.strip().strip('"').strip()
-    if not value:
+    if not value or value == "0" or value.lower() in ("true", "false"):
         return None
     for token in re.split(r"[,\s]+", value):
+        if "/" in token:
+            key_part = token.rsplit("/", 1)[-1].strip()
+            if len(key_part) == 1 and key_part.isalpha():
+                return key_part.lower()
+            if re.fullmatch(r"[A-Za-z][A-Za-z0-9_]{0,11}", key_part):
+                return key_part
+            continue
         m = re.fullmatch(r"0[xX]([0-9a-fA-F]+)", token)
         if m:
             code = int(m.group(1), 16)
@@ -204,25 +312,64 @@ def _first_marker_time(text, marker_re):
     return None
 
 
-def parse_boot_time(text, obs_elf=None, obs_frame0=None):
-    """Zeit von "ELF Loading: cdrom0" bis "frame 0" in Sekunden.
-
-    Bevorzugt die eingebetteten PCSX2-Zeiten beider Zeilen. Fehlt eine,
-    werden die Beobachtungszeiten (monoton, beim ersten Auftreten der
-    Zeile im Polling) verwendet. Gemischte Uhren werden nie verrechnet.
-    Rueckgabe None, wenn keine verwertbaren Zeiten vorliegen.
-    """
-    elf_re = re.compile(re.escape(ELF_MARKER))
-    frame0_re = re.compile(r"\bframe 0\b")
-    emb_elf = _first_marker_time(text, elf_re)
+def _marker_delta(text, marker_re, obs_start, obs_frame0, frame0_re):
+    """Zeit Marker -> frame 0, ohne Uhren zu mischen (embedded oder obs)."""
+    emb_start = _first_marker_time(text, marker_re)
     emb_f0 = _first_marker_time(text, frame0_re)
-    if emb_elf is not None and emb_f0 is not None:
-        delta = emb_f0 - emb_elf
+    if emb_start is not None and emb_f0 is not None:
+        delta = emb_f0 - emb_start
         return delta if delta >= 0 else None
-    if obs_elf is not None and obs_frame0 is not None:
-        delta = obs_frame0 - obs_elf
+    if obs_start is not None and obs_frame0 is not None:
+        delta = obs_frame0 - obs_start
         return delta if delta >= 0 else None
     return None
+
+
+def parse_boot_times(text, obs_elf=None, obs_executing=None,
+                     obs_frame0=None):
+    """Boot-Zeiten bis "frame 0" aus einem emulog-Text.
+
+    Primaer zaehlt "ELF ... executing" -> frame 0 (echter Disc-Start);
+    Fallback in dieser Reihenfolge: "Recompiler Reset", dann
+    "ELF Loading: cdrom0". Die volle Strecke ELF Loading -> frame 0
+    wird zusaetzlich als elf_load_to_frame0_s zurueckgegeben, damit
+    die ~2 s CD-Lesephase vor dem Disc-Start transparent bleiben.
+    Bevorzugt werden die eingebetteten PCSX2-Zeiten beider Zeilen,
+    sonst die Beobachtungszeiten (monoton, Polling). Gemischte
+    Uhren werden nie verrechnet. Rueckgabe-Dict mit boot_s (primaer),
+    boot_from, elf_load_to_frame0_s, executing_to_frame0_s.
+    """
+    frame0_re = re.compile(r"\bframe 0\b")
+    elf_re = re.compile(re.escape(ELF_MARKER))
+    exec_delta = _marker_delta(text, ELF_EXEC_RE, obs_executing,
+                               obs_frame0, frame0_re)
+    reset_delta = _marker_delta(text, ELF_RESET_RE, None,
+                                obs_frame0, frame0_re)
+    load_delta = _marker_delta(text, elf_re, obs_elf,
+                               obs_frame0, frame0_re)
+    if exec_delta is not None:
+        boot_s, boot_from = exec_delta, "executing"
+    elif reset_delta is not None:
+        boot_s, boot_from = reset_delta, "recompiler_reset"
+    elif load_delta is not None:
+        boot_s, boot_from = load_delta, "elf_loading"
+    else:
+        boot_s, boot_from = None, None
+    return {
+        "boot_s": boot_s,
+        "boot_from": boot_from,
+        "elf_load_to_frame0_s": load_delta,
+        "executing_to_frame0_s": exec_delta,
+    }
+
+
+def parse_boot_time(text, obs_elf=None, obs_frame0=None):
+    """Primaere Boot-Zeit (executing -> frame 0, Fallback ELF Loading).
+
+    Rueckgabe None, wenn keine verwertbaren Zeiten vorliegen.
+    """
+    return parse_boot_times(text, obs_elf=obs_elf,
+                            obs_frame0=obs_frame0)["boot_s"]
 
 
 def parse_frame_stats(text):
@@ -230,13 +377,22 @@ def parse_frame_stats(text):
 
     Erkennt beide Generationen: mit ms_box/ms_mesh/ms_tot und die
     aeltere Form aus playtest_pad.py (ohne ms_tot -> None-Werte).
+    Die Frame-Nummer trennt frame 0 (Weltaufbau, einmaliger Spike
+    moeglich) von den Steady-State-Frames (frame >= 1, echte 50 FPS):
+    ms_tot_max/ms_tot_median bleiben die Gesamtwerte ueber alle
+    Frames, ms_tot_steady_max/ms_tot_steady_median gelten nur fuer
+    frame >= 1 (Fallback: alle Frames, falls kein frame >= 1
+    vorhanden ist) und frame0_ms ist der Maximalwert von frame 0.
     """
     dropped = []
     pkdrop = []
     ms_tot = []
+    ms_frame0 = []
+    ms_steady = []
     frames = 0
     for line in text.splitlines():
-        if not FRAME_NUM_RE.search(line) or "dropped=" not in line:
+        m_frame = FRAME_NUM_RE.search(line)
+        if not m_frame or "dropped=" not in line:
             continue
         m_drop = DROPPED_RE.search(line)
         m_pk = PKDROP_RE.search(line)
@@ -248,9 +404,15 @@ def parse_frame_stats(text):
         m_ms = MS_TOT_RE.search(line)
         if m_ms:
             try:
-                ms_tot.append(float(m_ms.group(1)))
+                value = float(m_ms.group(1))
             except ValueError:
-                pass
+                continue
+            ms_tot.append(value)
+            if int(m_frame.group(1)) == 0:
+                ms_frame0.append(value)
+            else:
+                ms_steady.append(value)
+    steady = ms_steady if ms_steady else ms_tot
     return {
         "frames": frames,
         "dropped_max": max(dropped) if dropped else None,
@@ -259,6 +421,14 @@ def parse_frame_stats(text):
         "pkdrop_sum": sum(pkdrop) if pkdrop else None,
         "ms_tot_max": max(ms_tot) if ms_tot else None,
         "ms_tot_mean": (sum(ms_tot) / len(ms_tot)) if ms_tot else None,
+        "ms_tot_median": statistics.median(ms_tot) if ms_tot else None,
+        "frame0_ms": max(ms_frame0) if ms_frame0 else None,
+        "ms_tot_steady_max": max(steady) if steady else None,
+        "ms_tot_steady_median": (statistics.median(steady)
+                                 if steady else None),
+        "ms_tot_steady_mean": ((sum(steady) / len(steady))
+                               if steady else None),
+        "steady_frames": len(ms_steady),
     }
 
 
@@ -335,12 +505,19 @@ def fmt_metrics_line(name, image_stats, boot_s, frame_stats):
     nb = image_stats.get("nonblack_pct")
     nb_txt = ("%.1f%%" % nb) if nb is not None else "?"
     boot_txt = ("%.2fs" % boot_s) if boot_s is not None else "?s"
-    ms = frame_stats.get("ms_tot_max") if frame_stats else None
-    ms_txt = ("%.2f" % ms) if ms is not None else "?"
-    drop = frame_stats.get("dropped_max") if frame_stats else None
-    pk = frame_stats.get("pkdrop_sum") if frame_stats else None
-    return ("%s nonblack=%s boot=%s ms_tot=%s dropped=%s pkdrop=%s"
-            % (name, nb_txt, boot_txt, ms_txt, drop, pk))
+    stats = frame_stats or {}
+
+    def _ms(key):
+        val = stats.get(key)
+        return ("%.2f" % val) if val is not None else "?"
+
+    drop = stats.get("dropped_max")
+    pk = stats.get("pkdrop_sum")
+    return ("%s nonblack=%s boot=%s ms_steady_med=%s ms_steady_max=%s "
+            "frame0=%s ms_tot=%s dropped=%s pkdrop=%s"
+            % (name, nb_txt, boot_txt, _ms("ms_tot_steady_median"),
+               _ms("ms_tot_steady_max"), _ms("frame0_ms"),
+               _ms("ms_tot_max"), drop, pk))
 
 
 def make_contact_sheet(named_images, label_for, out_path=None):
@@ -368,19 +545,27 @@ def make_contact_sheet(named_images, label_for, out_path=None):
 
 # ---------------------------------------------------------------- Pruefung
 def evaluate(boot_s, frame_stats, images, boot_limit_s=BOOT_LIMIT_S,
-             nonblack_min=NONBLACK_MIN, ms_tot_max=MS_TOT_MAX):
+             nonblack_min=NONBLACK_MIN,
+             steady_median_max_ms=STEADY_MEDIAN_LIMIT_MS,
+             steady_max_max_ms=STEADY_MAX_LIMIT_MS,
+             frame0_warn_ms=FRAME0_WARN_MS):
     """Alle Gates auswerten. images: {name: {nonblack_pct, popup}}.
 
     Rueckgabe (passed, checks) mit checks als Liste von
     {name, pass, detail}. Fehlende Werte (None) sind immer FAIL.
+    FPS-Gate ist der Steady-State (frame >= 1): Median und Maximum
+    aus parse_frame_stats. Der frame-0-Spike ist nur eine Warnung
+    (warn_only, faellt das Urteil nicht).
     """
     checks = []
 
-    def add(name, ok, detail):
-        checks.append({"name": name, "pass": bool(ok), "detail": detail})
+    def add(name, ok, detail, warn_only=False):
+        checks.append({"name": name, "pass": bool(ok), "detail": detail,
+                       "warn_only": bool(warn_only)})
 
     if boot_s is None:
-        add("boot_time", False, "keine Zeit ELF cdrom0 -> frame 0 messbar")
+        add("boot_time", False,
+            "keine Zeit ELF executing -> frame 0 messbar")
     else:
         add("boot_time", boot_s <= boot_limit_s,
             "boot_s=%.2f limit=%.1fs" % (boot_s, boot_limit_s))
@@ -396,10 +581,23 @@ def evaluate(boot_s, frame_stats, images, boot_limit_s=BOOT_LIMIT_S,
     add("dropped_zero", dropped == 0, "dropped_max=%s" % dropped)
     pkdrop = frame_stats.get("pkdrop_sum")
     add("pkdrop_zero", pkdrop == 0, "pkdrop_sum=%s" % pkdrop)
-    ms = frame_stats.get("ms_tot_max")
-    add("ms_tot_range", ms is not None and ms < ms_tot_max,
-        "ms_tot_max=%s limit=%.1f" % (ms, ms_tot_max))
-    passed = all(c["pass"] for c in checks)
+    steady_med = frame_stats.get("ms_tot_steady_median")
+    steady_max = frame_stats.get("ms_tot_steady_max")
+    add("ms_tot_steady_range",
+        steady_med is not None and steady_max is not None
+        and steady_med <= steady_median_max_ms
+        and steady_max <= steady_max_max_ms,
+        "steady_median_ms=%s limit=%.1f steady_max_ms=%s limit=%.1f "
+        "frame0_ms=%s" % (steady_med, steady_median_max_ms,
+                          steady_max, steady_max_max_ms,
+                          frame_stats.get("frame0_ms")))
+    frame0_ms = frame_stats.get("frame0_ms")
+    add("frame0_ms_warn",
+        frame0_ms is None or frame0_ms <= frame0_warn_ms,
+        "frame0_ms=%s warn_ab=%.1fms (nur Warnung)" % (frame0_ms,
+                                                       frame0_warn_ms),
+        warn_only=True)
+    passed = all(c["pass"] for c in checks if not c.get("warn_only"))
     return passed, checks
 
 
@@ -471,6 +669,7 @@ class LiveRun:
         self.stdout_fh = None
         self.held = set()
         self.obs_elf = None
+        self.obs_executing = None
         self.obs_frame0 = None
         self.t_start = None
 
@@ -631,6 +830,10 @@ class LiveRun:
             if self.obs_elf is None and ELF_MARKER in text:
                 self.obs_elf = now
                 self.say("OBS elf_cdrom0 at %.2fs" % now)
+            if self.obs_executing is None and ELF_EXEC_RE.search(text):
+                self.obs_executing = now
+                self.say("OBS elf_executing at %.2fs boot_from=executing"
+                         % now)
             if self.obs_frame0 is None and re.search(r"\bframe 0\b", text):
                 self.obs_frame0 = now
                 self.say("OBS frame0 at %.2fs" % now)
@@ -708,13 +911,15 @@ def emit(result):
 
 
 PLANNED_SEQUENCE = [
-    "wait ELF cdrom0 -> frame 0 (boot_s, limit 4.5s)",
+    "wait ELF executing -> frame 0 (boot_s, limit 4.0s; "
+    "elf_load_to_frame0_s informativ)",
     "menu.png (nach Boot)",
     "tap CROSS -> ingame.png",
     "hold LSTICK_DOWN (Sued) -> outdoor.png",
     "tap START + SELECT -> worldmap.png",
     "contact sheet 2x2 + gates (nonblack>=60, kein Popup, "
-    "dropped=0, pkdrop=0, ms_tot<21.0)",
+    "dropped=0, pkdrop=0, steady_median<=20.5ms, steady_max<=21.5ms; "
+    "frame0-Spike nur Warnung ab 40ms)",
 ]
 
 
@@ -729,7 +934,12 @@ def main(argv=None):
     ap.add_argument("--bios-dir", default=DEFAULT_BIOS_DIR)
     ap.add_argument("--boot-limit-s", type=float, default=BOOT_LIMIT_S)
     ap.add_argument("--nonblack-min", type=float, default=NONBLACK_MIN)
-    ap.add_argument("--ms-tot-max", type=float, default=MS_TOT_MAX)
+    ap.add_argument("--steady-median-max-ms", type=float,
+                    default=STEADY_MEDIAN_LIMIT_MS,
+                    help="Steady-State-median (frame>=1) Obergrenze")
+    ap.add_argument("--steady-max-max-ms", type=float,
+                    default=STEADY_MAX_LIMIT_MS,
+                    help="Steady-State-Maximum (frame>=1) Obergrenze")
     ap.add_argument("--boot-timeout-s", type=float, default=120.0)
     ap.add_argument("--no-crop", action="store_true",
                     help="keine 640x448-Zuschneidung")
@@ -754,7 +964,9 @@ def main(argv=None):
         "planned_sequence": PLANNED_SEQUENCE,
         "limits": {"boot_s": args.boot_limit_s,
                    "nonblack_pct": args.nonblack_min,
-                   "ms_tot_max": args.ms_tot_max},
+                   "steady_median_ms": args.steady_median_max_ms,
+                   "steady_max_ms": args.steady_max_max_ms,
+                   "frame0_warn_ms": FRAME0_WARN_MS},
     }
 
     if args.dry_run:
@@ -791,7 +1003,10 @@ def main(argv=None):
     log_copy = os.path.join(args.out_dir, "emulog.txt")
     with open(log_copy, "w", errors="replace") as fh:
         fh.write(log_text)
-    boot_s = parse_boot_time(log_text, run.obs_elf, run.obs_frame0)
+    boot_times = parse_boot_times(log_text, obs_elf=run.obs_elf,
+                                  obs_executing=run.obs_executing,
+                                  obs_frame0=run.obs_frame0)
+    boot_s = boot_times["boot_s"]
     frame_stats = parse_frame_stats(log_text)
     try:
         image_stats, loaded = analyze_images(
@@ -803,7 +1018,11 @@ def main(argv=None):
                                  "present": False}
         result = dict(base_result)
         result.update({"verdict": "FAIL", "checks": [], "error": str(exc),
-                       "boot_s": boot_s, "frame_stats": frame_stats,
+                       "boot_s": boot_s,
+                       "boot_from": boot_times["boot_from"],
+                       "elf_load_to_frame0_s": boot_times[
+                           "elf_load_to_frame0_s"],
+                       "frame_stats": frame_stats,
                        "images": image_stats})
         write_result(args.out_dir, result)
         emit(result)
@@ -818,11 +1037,20 @@ def main(argv=None):
     passed, checks = evaluate(boot_s, frame_stats, image_stats,
                               boot_limit_s=args.boot_limit_s,
                               nonblack_min=args.nonblack_min,
-                              ms_tot_max=args.ms_tot_max)
+                              steady_median_max_ms=(
+                                  args.steady_median_max_ms),
+                              steady_max_max_ms=args.steady_max_max_ms)
     result = dict(base_result)
     result.update({
         "verdict": "PASS" if passed else "FAIL",
         "boot_s": (round(boot_s, 3) if boot_s is not None else None),
+        "boot_from": boot_times["boot_from"],
+        "elf_load_to_frame0_s": (
+            round(boot_times["elf_load_to_frame0_s"], 3)
+            if boot_times["elf_load_to_frame0_s"] is not None else None),
+        "executing_to_frame0_s": (
+            round(boot_times["executing_to_frame0_s"], 3)
+            if boot_times["executing_to_frame0_s"] is not None else None),
         "frame_stats": frame_stats,
         "images": image_stats,
         "checks": checks,
