@@ -878,6 +878,137 @@ function ruralAngleLerp(a, b, t) {
   return a + d * Math.max(0, Math.min(1, Number(t) || 0));
 }
 
+/* ---- Grafik-Detail Pfeiler 2 & 5 (reine Funktionen, ohne DOM):
+   Deutsche Fahrbahnmarkierungen als EIN InstancedMesh (gestrichelte
+   Mittellinien auf B68, B218, Haupt-/Bahnhofstrasse und der
+   Nordstrasse Im Rehhagen plus 2 Zebrastreifen zu je 5 Streifen),
+   exakt 0,06 m ueber groundHeightAt. Dazu 3 wehende Fahnenmasten
+   (je 2 dt-basierte Segmente, NaN-sicher, Pause im Innenraum) und
+   5 Laden-Leuchtreklamen ueber reines emissive (0 neue PointLights,
+   tags dezent, abends bei hour >= 19 || hour < 6 warm leuchtend). ---- */
+export const ROAD_MARKING_CFG = {
+  liftM: 0.06, dashLen: 2.6, dashW: 0.18, thickness: 0.03, dashStep: 9,
+  /* Nordstrasse Im Rehhagen (RESIDENTIAL_STREETS reh-nord-4, z = -64):
+     ostwaerts vom LAB-Tor Richtung B68 (x = 180). */
+  rehNordZ: -64, rehNordX0: -20, rehNordX1: 150,
+  /* Zebrastreifen: 5 laengs zur Fahrbahn ausgerichtete Balken je
+     Ueberweg (Streifenlaenge 2,8 m, Breite 0,6 m, Raster 1,25 m). */
+  zebraStripes: 5, zebraStripeLen: 2.8, zebraStripeW: 0.6, zebraStripePitch: 1.25,
+  zebras: [
+    /* Vor dem LAB-Haupteingang ueber der Hauptstrasse (z = 32). */
+    { id: 'lab', cx: 6, cz: 32 },
+    /* Am Ortskern vor der Kirche Hesepe (250, 58) ueber der
+       Nordstrasse des Ortskerns (z = 58). */
+    { id: 'kirche', cx: 236, cz: 58 }
+  ]
+};
+export function createRoadMarkings() {
+  const W = HESEPE_WORLD;
+  const C = ROAD_MARKING_CFG;
+  const out = [];
+  const push = (kind, road, x, z, ry, sx, sz) => {
+    out.push({
+      kind, road, x, z,
+      y: groundHeightAt(x, z) + C.liftM,
+      ry, sx, sy: C.thickness, sz
+    });
+  };
+  /* B68 (Nord-Sued, x = 180) inkl. Gewerbe/Sonderposten und Bruecke. */
+  for (let z = -690; z <= 690; z += C.dashStep) push('dash', 'B68', W.b68X, z, Math.PI / 2, C.dashLen, C.dashW);
+  /* B218 (Ost-West, z = 140) wie bisher. */
+  for (let x = -690; x <= 690; x += C.dashStep) push('dash', 'B218', x, W.b218Z, 0, C.dashLen, C.dashW);
+  /* Haupt-/Bahnhofstrasse (z = 32): vom LAB ostwaerts zur B68 und
+     weiter zum Bahnhof, wie bisher. */
+  for (let x = -340; x <= 350; x += 10) push('dash', 'hauptstrasse', x, 32, 0, C.dashLen, C.dashW);
+  /* Im Rehhagen: Nordstrasse vom LAB-Tor ostwaerts Richtung B68. */
+  for (let x = C.rehNordX0; x <= C.rehNordX1; x += C.dashStep) push('dash', 'rehhagen', x, C.rehNordZ, 0, C.dashLen, C.dashW);
+  /* 2 Zebrastreifen zu je 5 weissen Streifen. */
+  for (const zb of C.zebras) {
+    for (let i = 0; i < C.zebraStripes; i++) {
+      const off = (i - (C.zebraStripes - 1) / 2) * C.zebraStripePitch;
+      push('zebra', zb.id, zb.cx, zb.cz + off, 0, C.zebraStripeLen, C.zebraStripeW);
+    }
+  }
+  return out;
+}
+
+export const FLAG_CFG = {
+  poleH: 9, segLen: 1.5, segH: 0.95,
+  poles: [
+    /* 2 Masten vor dem LAB-Tor (Bushaltestelle HESEPE LAB, 6, 17),
+       die LAB-Zufahrt (x = 0) flankierend. */
+    { id: 'lab-rot-weiss', label: 'LAB-Tor rot-weiss', x: -7, z: 13, yaw: 0.35, colors: [0xd92b1f, 0xf3e9cf] },
+    { id: 'lab-gold-blau', label: 'LAB-Tor gold-blau', x: 12, z: 13, yaw: -0.25, colors: [0xe8b400, 0x2456a6] },
+    /* Roter Werbemast vor der Sonderpostenhalle an der B68
+       (Halle 248, -28, Westfassade x = 224). */
+    { id: 'sonderposten-rot', label: 'Sonderposten Werbeflagge', x: 214, z: -16, yaw: 0.9, colors: [0xd92b1f, 0xb23a2e] }
+  ]
+};
+export function createWavingFlags() {
+  return {
+    t: 0,
+    poles: FLAG_CFG.poles.map((p, pi) => ({
+      id: p.id, label: p.label, x: p.x, z: p.z, yaw: p.yaw || 0,
+      colors: [...p.colors],
+      segments: p.colors.map((color, si) => ({
+        si, color,
+        phase: pi * 1.7 + si * 0.9,
+        rotY: 0, tilt: 0
+      }))
+    }))
+  };
+}
+/* Sanftes Wiegen: dt-basiert mit geklemmtem Schritt (ruralClampDt,
+   NaN-sicher), das aeussere Segment schwingt groesser und mit Versatz
+   nach. Im Innenraum pausiert alles (Zustand bleibt unveraendert). */
+export function stepWavingFlags(state, dt, inInterior) {
+  if (!state || !Array.isArray(state.poles)) return state;
+  if (inInterior) return state;
+  const step = ruralClampDt(dt);
+  if (step === 0) return state;
+  state.t = (Number(state.t) || 0) + step;
+  for (const p of state.poles) {
+    for (const s of p.segments) {
+      const amp = s.si === 0 ? 0.16 : 0.3;
+      s.rotY = Math.sin(state.t * 2.1 + s.phase) * amp
+        + Math.sin(state.t * 3.7 + s.phase * 1.3) * amp * 0.35;
+      s.tilt = Math.sin(state.t * 1.6 + s.phase) * 0.06 * (s.si + 1);
+    }
+  }
+  return state;
+}
+
+export const SHOP_NEON_CFG = {
+  dayIntensity: 0.25, eveningIntensity: 2.4,
+  /* Je 1 Leuchtschild-Balken: Sonderposten (Rot, Westfassade der
+     Halle), Bank (Gold), Baumarkt (Orange) und Nahversorger (Gruen)
+     an den Dorf-Hauptstrassen-Fassaden (z = 32, Fronten z ~ 36,5)
+     sowie die Tankstelle (Cyan, Front suedlich z = 28,1). */
+  bars: [
+    { id: 'sonderposten', label: 'Sonderposten', x: 223.6, y: 6.6, z: -28, w: 0.3, h: 0.9, d: 16, color: 0xff2a1e },
+    { id: 'bank', label: 'Sparkasse', x: -19, y: 2.8, z: 36.28, w: 9, h: 0.7, d: 0.3, color: 0xffb400 },
+    { id: 'baumarkt', label: 'Baumarkt', x: -5.5, y: 2.8, z: 36.28, w: 10, h: 0.7, d: 0.3, color: 0xff7300 },
+    { id: 'nahversorger', label: 'Nahversorger', x: 8, y: 2.8, z: 36.28, w: 9, h: 0.7, d: 0.3, color: 0x2bff5e },
+    { id: 'tankstelle', label: 'Tankstelle', x: 20, y: 2.8, z: 28.32, w: 8, h: 0.7, d: 0.3, color: 0x00e5ff }
+  ]
+};
+export function shopNeonIntensityAt(hour) {
+  return ruralLightOnAt(hour) ? SHOP_NEON_CFG.eveningIntensity : SHOP_NEON_CFG.dayIntensity;
+}
+export function createShopNeonBars() {
+  return SHOP_NEON_CFG.bars.map((b) => ({ ...b, intensity: SHOP_NEON_CFG.dayIntensity }));
+}
+/* Setzt nur emissiveIntensity (0 neue PointLights). Traegt ein Eintrag
+   ein THREE-Material (.material), wird es direkt gesteuert. */
+export function updateShopNeonBars(bars, hour) {
+  const intensity = shopNeonIntensityAt(hour);
+  for (const b of bars || []) {
+    b.intensity = intensity;
+    if (b.material) b.material.emissiveIntensity = intensity;
+  }
+  return intensity;
+}
+
 /* Binnenschiff auf dem Stichkanal (x = canalX, Wasser 13 m breit):
    ruhige Fahrt mit ~2.4 m/s zwischen zMin und zMax noerdlich der
    B218-Brücke (z = 140), sanftes Abbremsen und Wenden an den Enden. */
@@ -2368,17 +2499,21 @@ export function buildHesepeWorld(opts = {}) {
     boxMesh(group, 0.3, 0.65, 560, HM.guard, W.b68X + sx * 8.2, 0.5, -420).castShadow = false;
     boxMesh(group, 0.3, 0.65, 500, HM.guard, W.b68X + sx * 8.2, 0.5, 450).castShadow = false;
   }
-  // Mittellinien als ein InstancedMesh, auf der Brücke mit Höhenprofil.
-  const dashXforms = [];
-  const dashYaw = (x0, z0, x1, z1) => Math.atan2(x1 - x0, z1 - z0);
-  for (let z = -690; z <= 690; z += 9) dashXforms.push({ x: W.b68X, z, y: groundHeightAt(W.b68X, z) + 0.1, ry: Math.PI / 2 });
-  for (let x = -690; x <= 690; x += 9) dashXforms.push({ x, z: W.b218Z, y: 0.1, ry: 0 });
-  for (let x = -340; x <= 350; x += 10) dashXforms.push({ x, z: 32, y: 0.09, ry: Math.PI / 2 });
-  const dashMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(2.6, 0.03, 0.18), new THREE.MeshBasicMaterial({ color: 0xe8e2cc }), dashXforms.length);
-  dashMesh.name = 'hesepe-dashes';
-  dashXforms.forEach((d, i) => setInst(dashMesh, i, d.x, d.y, d.z, d.ry));
-  dashMesh.instanceMatrix.needsUpdate = true;
-  group.add(dashMesh);
+  // Fahrbahnmarkierungen: EIN InstancedMesh fuer alle Striche und
+  // Zebrastreifen (B68/B218/Hauptstrasse, Im Rehhagen, LAB- und
+  // Kirchen-Zebrastreifen), exakt +0,06 m ueber groundHeightAt, auf
+  // der B68-Bruecke mit Hoehenprofil.
+  const roadMarkings = createRoadMarkings();
+  const markingMesh = new THREE.InstancedMesh(
+    new THREE.BoxGeometry(1, 1, 1),
+    new THREE.MeshBasicMaterial({ color: 0xe8e2cc }),
+    Math.max(1, roadMarkings.length)
+  );
+  markingMesh.name = 'hesepe-road-markings';
+  markingMesh.receiveShadow = false;
+  roadMarkings.forEach((m, i) => setInst(markingMesh, i, m.x, m.y, m.z, m.ry, m.sx, m.sy, m.sz));
+  markingMesh.instanceMatrix.needsUpdate = true;
+  group.add(markingMesh);
   // Leitplankenpfosten der Bundesstraßen als ein InstancedMesh.
   const postXforms = [];
   for (let z = -690; z <= 690; z += 16) {
@@ -3079,6 +3214,80 @@ export function buildHesepeWorld(opts = {}) {
   }
   syncRuralWorld(0, undefined);
 
+  /* Wehende Fahnenmasten und Laden-Leuchtreklamen: Detail-Gruppen
+     analog zu bargeGroup/tractorGroup (s.u. isDynamicEffect), damit
+     die statischen Mesh-Budget-Zaehler stabil bleiben. Fahnen: je
+     Mast 2 Segmente an Drehpunkten (dt-basiert im Tick). Leuchtreklamen:
+     reines emissive ueber updateShopNeonBars, 0 neue PointLights. */
+  const flagState = createWavingFlags();
+  const flagGroup = new THREE.Group();
+  flagGroup.name = 'hesepe-waving-flags';
+  group.add(flagGroup);
+  const flagPivots = [];
+  for (const p of flagState.poles) {
+    const baseY = groundHeightAt(p.x, p.z);
+    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.11, FLAG_CFG.poleH, 8), HM.guard);
+    pole.name = `hesepe-flag-pole-${p.id}`;
+    pole.position.set(p.x, baseY + FLAG_CFG.poleH / 2, p.z);
+    pole.castShadow = true;
+    flagGroup.add(pole);
+    const finial = new THREE.Mesh(new THREE.SphereGeometry(0.16, 10, 8), stdMat(0xe8b400, 0.35, 0.7));
+    finial.position.set(p.x, baseY + FLAG_CFG.poleH + 0.12, p.z);
+    flagGroup.add(finial);
+    const pivots = [];
+    let parentPivot = new THREE.Group();
+    parentPivot.position.set(p.x, baseY + FLAG_CFG.poleH - 0.75, p.z);
+    parentPivot.rotation.y = p.yaw;
+    flagGroup.add(parentPivot);
+    p.segments.forEach((s, si) => {
+      const pivot = si === 0
+        ? parentPivot
+        : (() => {
+            const inner = new THREE.Group();
+            inner.position.set(FLAG_CFG.segLen, 0, 0);
+            parentPivot.add(inner);
+            return inner;
+          })();
+      const segGeo = new THREE.BoxGeometry(FLAG_CFG.segLen, FLAG_CFG.segH, 0.05);
+      segGeo.translate(FLAG_CFG.segLen / 2, 0, 0);
+      const segMat = new THREE.MeshStandardMaterial({ color: s.color, roughness: 0.85, metalness: 0, side: THREE.DoubleSide });
+      const seg = new THREE.Mesh(segGeo, segMat);
+      seg.name = `hesepe-flag-${p.id}-seg${si}`;
+      seg.castShadow = true;
+      pivot.add(seg);
+      pivots.push(pivot);
+      parentPivot = pivot;
+    });
+    flagPivots.push({ id: p.id, pivots });
+    addObstacle(p.x, p.z, 0.9);
+    addBulliBlocker(p.x, p.z, 1.2);
+  }
+  function syncFlagMeshes() {
+    flagPivots.forEach((fp, pi) => {
+      const poleState = flagState.poles[pi];
+      fp.pivots.forEach((pivot, si) => {
+        const s = poleState.segments[si];
+        pivot.rotation.y = (si === 0 ? poleState.yaw : 0) + s.rotY;
+        pivot.rotation.z = si === 0 ? 0 : s.tilt;
+      });
+    });
+  }
+  syncFlagMeshes();
+  const neonGroup = new THREE.Group();
+  neonGroup.name = 'hesepe-shop-neons';
+  group.add(neonGroup);
+  const shopNeonBars = createShopNeonBars().map((b) => {
+    const mat = new THREE.MeshStandardMaterial({
+      color: 0x2b2b2b, emissive: b.color, emissiveIntensity: SHOP_NEON_CFG.dayIntensity,
+      roughness: 0.4, metalness: 0.05
+    });
+    const mesh = boxMesh(neonGroup, b.w, b.h, b.d, mat, b.x, b.y, b.z);
+    mesh.name = `hesepe-neon-${b.id}`;
+    mesh.castShadow = false;
+    return { ...b, material: mat, mesh };
+  });
+  updateShopNeonBars(shopNeonBars, 12);
+
   // Ziehende Wolken: 14 Cluster (je 3 weiche Puffs) in EINEM
   // InstancedMesh bei 115..160 m. Der Tick driftet sie langsam im Wind
   // und toent sie nach Tageszeit (Abendrot golden/rosa, nachts dunkel).
@@ -3645,6 +3854,12 @@ export function buildHesepeWorld(opts = {}) {
     /* Lebendige laendliche Welt: Schiff, Traktor und Stoerche ruhen im
        Innenraum (kein GPU-Aufwand drinnen), draussen dt-basiert. */
     if (!ctx.interior) syncRuralWorld(step, ctx.hour);
+    /* Fahnen wiegen nur draussen; Leuchtreklamen folgen der Stunde. */
+    if (!ctx.interior) {
+      stepWavingFlags(flagState, step, ctx.interior);
+      syncFlagMeshes();
+    }
+    updateShopNeonBars(shopNeonBars, ctx.hour);
     storkMesh.visible = dayUp;
     /* Wolken driften immer (auch drinnen unsichtbar durchs Dach) und
        tragen die Tagesfarbe; Bahnuebergang blinkt mit dem RB18. */
@@ -3755,6 +3970,12 @@ export function buildHesepeWorld(opts = {}) {
         nextIn: Math.round(lightningState.nextIn * 10) / 10,
         strikes: lightningState.strikes, thunders: lightningState.thunders
       },
+      roadMarkings: roadMarkings.length,
+      flags: flagState.poles.map((p) => ({
+        id: p.id, x: p.x, z: p.z,
+        segments: p.segments.map((s) => Math.round(s.rotY * 1000) / 1000)
+      })),
+      shopNeons: shopNeonBars.map((b) => ({ id: b.id, intensity: b.intensity })),
       contract: contractSnapshot(contractState),
       contractRing: contractRing.visible
         ? { x: contractRing.position.x, z: contractRing.position.z }
@@ -3768,7 +3989,7 @@ export function buildHesepeWorld(opts = {}) {
   const isDynamicEffect = (o) => {
     let n = o;
     while (n) {
-      if (n === rainMesh || n === bargeGroup || n === tractorGroup || n === storkMesh || n === ruralTrackGroup) return true;
+      if (n === rainMesh || n === bargeGroup || n === tractorGroup || n === storkMesh || n === ruralTrackGroup || n === flagGroup || n === neonGroup) return true;
       n = n.parent;
     }
     return false;
@@ -3793,7 +4014,11 @@ export function buildHesepeWorld(opts = {}) {
       townSigns: HESEPE_TOWN_SIGNS.length, directionSigns: HESEPE_DIRECTION_SIGNS.length,
       lanterns: lanternPts.length, crossingLamps: 4,
       windTurbines: windState.length, gantry: 1, eveningWindows: windowXforms.length,
-      rainStreaks: RAIN_CFG.count
+      rainStreaks: RAIN_CFG.count,
+      roadMarkings: roadMarkings.length,
+      flagPoles: flagState.poles.length,
+      flagSegments: flagState.poles.reduce((n, p) => n + p.segments.length, 0),
+      shopNeons: shopNeonBars.length
     },
     cars: hwCars, bus: busState, train: trainState, birds,
     clouds: cloudClusters, lanternPts,
@@ -3818,6 +4043,9 @@ export function buildHesepeWorld(opts = {}) {
     rainMesh, rainDrops, lightningState, cloudMesh,
     canalBarge: bargeState, farmTractor: tractorState, birdFlock: flockState,
     bargeGroup, tractorGroup, storkMesh, bargeLightMat, tractorLampMat, syncRuralWorld,
+    roadMarkingMesh: markingMesh, dashMesh: markingMesh, roadMarkings,
+    wavingFlags: flagState, flagGroup, flagPivots, syncFlagMeshes,
+    shopNeonBars, shopNeonGroup: neonGroup,
     lightningGlow: () => lightningState.glow,
     rainVisible: () => rainMesh.visible,
     updateHighwayMeshes, updateBirdMeshes, updateCloudMeshes, updateRainMeshes
