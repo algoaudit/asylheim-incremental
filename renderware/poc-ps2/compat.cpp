@@ -176,21 +176,29 @@ sceGsSyncV(int channel)
 }
 
 // ------------------------------------------------------------------ PC timer
+// librw starts this counter once each frame. COP0 Count runs continuously
+// at 294912 ticks/ms (500 PAL VSyncs). Unsigned subtraction handles wrap.
+static unsigned int frameStart452;
+
+static inline unsigned int readCount452(void)
+{
+    unsigned int count;
+    __asm__ volatile ("mfc0 %0, $9" : "=r" (count));
+    return count;
+}
+
 void
 scePcStart(int config, int counter, int mode)
 {
     (void)config;
-    (void)counter;
     (void)mode;
+    frameStart452 = readCount452() - (unsigned int)counter;
 }
 
 unsigned int
 scePcGetCounter0(void)
 {
-    unsigned int count;
-    __asm__ volatile ("mfc0 %0, $9" : "=r" (count));
-    // COP0 count runs at half the EE clock; librw expects EE-clock units.
-    return count * 2;
+    return readCount452() - frameStart452;
 }
 
 // ------------------------------------------------------------------ SIF

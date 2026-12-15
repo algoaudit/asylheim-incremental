@@ -2384,8 +2384,20 @@ static const OsmRoadSeg kOsmRoadSegs[] = {
     {504.89f, 88.91f, 494.90f, 140.20f, 4},
     {494.90f, 140.20f, 466.28f, 141.05f, 4},
     {466.28f, 141.05f, 433.56f, 46.05f, 4},
+    // 387-ring: Anschluss Suedring(Hofgasse) <-> OSM-Suedschleife, Klasse 2
+    {-118.00f, -68.00f, -113.69f, -96.57f, 2},
+    {-113.69f, -96.57f, -99.13f, -161.31f, 2},
+    {-99.13f, -161.31f, -95.81f, -185.00f, 2},
+    {-165.01f, -236.91f, -162.91f, -216.33f, 2},
+    {-162.91f, -216.33f, -160.42f, -201.10f, 2},
+    {-160.42f, -201.10f, -150.92f, -156.15f, 2},
+    {-150.92f, -156.15f, -143.78f, -126.14f, 2},
+    {-143.78f, -126.14f, -137.89f, -104.26f, 2},
+    {-137.89f, -104.26f, -133.60f, -91.00f, 2},
+    {-133.60f, -91.00f, -127.47f, -76.90f, 2},
+    {-127.47f, -76.90f, -122.00f, -68.00f, 2},
 };
-static const int kNumOsmRoadSegs = 1115;
+static const int kNumOsmRoadSegs = 1126; // 387-ring: +11 Anschluss-Segmente
 
 // Begebare Weltgrenzen (Spielmeter): Kern + echter OSM-Ring.
 static const float kWorldMinX = -1740.0f, kWorldMaxX = 1764.0f;

@@ -163,16 +163,56 @@ def bevel_grid(base, grout, cell, grout_w, bevel, light, dark, rng, tint_span):
 
 
 def tex_stone():
-    """Kopfsteinpflaster mit dunklem Fugenriss und Steinfarbspiel."""
+    """370-PFLASTER: Gehweg-/Hofplatten mit feinen Sandfugen, Halbverband,
+    gedeckter Fase, Platten-Farbspiel und Abnutzung (Flecken, Haarisse).
+    Massstab: Kachel 2,0 m (texTileWorld in main_ps2.cpp) / 4 Platten =
+    0,50 m je Platte (Gehwegplattenmass); Fuge 5 px @512 ~ 2 cm.
+    Nahtlos kachelbar: Versatz 64 px in ungeraden Reihen (Periode 256 px
+    in y, 128 px in x), Wertgitter/FBM laufen um die Ecke, Speckle und
+    Risse werden auf der 3x3-Flache gezeichnet.
+    """
     rng = rng_for(0)
-    base = np.array([158.0, 148.0, 124.0])
-    grout = np.array([94.0, 86.0, 70.0])
-    arr, plate = bevel_grid(base, grout, 128, 12, 10, 0.16, 0.20, rng, 0.34)
+    base = np.array([156.0, 146.0, 122.0])
+    grout_col = np.array([120.0, 112.0, 95.0])
+    pitch = 128
+    grout_w = 5
+    bevel = 5
+    n = S // pitch
+    tints = grid_tint(rng, n, n)
+    warm = grid_tint(rng, n, n)
+    ys, xs = np.mgrid[0:S, 0:S]
+    row = ys // pitch
+    off = (row % 2) * (pitch // 2)
+    col = ((xs + off) // pitch) % n
+    lx = (xs + off) % pitch
+    ly = ys % pitch
+    plate = (lx >= grout_w) & (ly >= grout_w)
+    tint = tints[row, col]
+    factor = 1.0 + (tint - 0.5) * 0.22
+    top = np.clip(1.0 - (ly - grout_w) / bevel, 0, 1) * (ly >= grout_w)
+    left = np.clip(1.0 - (lx - grout_w) / bevel, 0, 1) * (lx >= grout_w)
+    bot = np.clip(1.0 - (pitch - 1 - ly) / bevel, 0, 1) * (ly < pitch - 1)
+    right = np.clip(1.0 - (pitch - 1 - lx) / bevel, 0, 1) * (lx < pitch - 1)
+    factor = factor + 0.07 * np.maximum(top, left) - 0.09 * np.maximum(bot, right)
+    edge_d = np.minimum(np.minimum(lx - grout_w, pitch - 1 - lx),
+                        np.minimum(ly - grout_w, pitch - 1 - ly))
+    factor = factor * (1.0 - 0.07 * np.clip(1.0 - edge_d / 6.0, 0, 1))
+    arr = np.where(plate[:, :, None],
+                   shade_field(np.broadcast_to(base, (S, S, 3)).copy(), factor),
+                   grout_col)
+    wv = (warm[row, col] - 0.5) * 2.0
+    arr[:, :, 0] = arr[:, :, 0] * np.where(plate, 1.0 + 0.025 * wv, 1.0)
+    arr[:, :, 2] = arr[:, :, 2] * np.where(plate, 1.0 - 0.025 * wv, 1.0)
     grain = fbm(rng, S, S, [(16, 16, 0.5), (48, 48, 0.3), (128, 128, 0.2)])
-    arr = shade_field(arr, 1.0 + (grain - 0.5) * 0.22)
-    img = speckle(to_image(arr), rng, 450, (112, 102, 84), (190, 180, 154), 1, 3)
-    return speckle(img, rng, 110, (94, 88, 74), (130, 122, 104), 2, 4)
-
+    arr = shade_field(arr, 1.0 + (grain - 0.5) * 0.16)
+    stain_n = value_noise(rng, S, S, 5, 5)
+    stain = np.clip((stain_n - 0.60) * 1.6, 0, 0.10)
+    arr = arr * (1 - stain[:, :, None]) + np.array([140.0, 132.0, 112.0]) * stain[:, :, None]
+    img = to_image(arr)
+    img = crack(img, rng, 4, (124, 116, 100), 2)
+    img = crack(img, rng, 3, (120, 112, 96), 1)
+    img = speckle(img, rng, 320, (132, 122, 102), (184, 174, 150), 1, 2)
+    return speckle(img, rng, 45, (122, 114, 96), (148, 140, 120), 2, 3)
 
 def tex_plaster():
     """Warmer Hallenputz mit Wolkengang und Feinrissen."""

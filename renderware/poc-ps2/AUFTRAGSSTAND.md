@@ -968,3 +968,13 @@ Die PS2-Vollversion wird als ISO direkt in der Spielgruppe verteilt. Die kleiner
 PCSX2 hat die DVD gestartet und Menü, Spiel, Außenansicht und Karte angezeigt. Der Bildzeittest verfehlt das Ziel von 20,5 ms mit 33,01 ms im Median.
 
 ISO 979134464 Bytes, SHA-256 ba1e926bee5608ed981421924ccfb1e2506b3ba8c4946f9977f90a3970146356
+
+## PS2 V20 vom 15.12.2026
+
+Die vollständige ISO wird separat verteilt. Die älteren Binärdateien im Repository gehören nicht zu V20. Die Karte behält 84.464 Datensätze. Alle 390 Tonspuren mit 482.035.050 Samples sind verlustfrei als HPC1 enthalten. Der Packer und der Prüfer liegen unter tools/compact415.
+
+Neu sind der 1,12 km lange Südring, Radarstraßen, sechs zusätzliche Dorfbewohner und Leylas Bankbrief nach ihrem Einzug. Das Spiel lädt Gebäudedetails abschnittsweise, korrigiert Baumstandorte und zeichnet texturierte Fernfassaden, Wege und Wiesen. Der Nebel beginnt bei 110 m und läuft bis 210 m weich aus. Die Sichtgrenze beträgt weiter 224 m. Die ersten 25 Abschnitte werden beim Start vorgehalten. Die Karte öffnet sich in der Pause mit SELECT, L2 und R2 regeln den Zoom. Zeitmessung, Analogsteuerung, Gang, Kollisionen, Polizei-Checkpoint und Tonpuffer sind überarbeitet.
+
+PCSX2 startet das Vollspiel. Die Bildzeit schwankt noch. Kein Nachweis auf echter Konsole.
+
+ISO 721192960 Byte, SHA-256 55fde230953f40031b7d6f4769da441fa7f91aebe5e38aed17b0362e0eabef05

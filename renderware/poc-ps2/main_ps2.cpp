@@ -33,8 +33,328 @@
 #include "meshes_embedded.h"
 #include "audio_sfx_v2.h" // 36 echte CC0-3D-Modelle, mm-Shorts Z-up (tools/convert_meshes_ps2.py)
 #include "signs_embedded.h" // 256x256-Atlas mit 16 lesbaren Schildern (tools/gen_signs_atlas.py)
+#include "logos_embedded.h" // 428: KSK/TP-Nahlogos 256x64 (apply_428.py)
 #include "telefon_pcm.h"
 #include "voice_pcm.h" // Deutsche Sprachbank: 43 Clips (Missionen, Story, NPCs), 8-Bit-Packung // Telefon-Sprache PCM 22050/16/1 (audio_src/erzeuge_sprache.sh)
+//397-CODEC-BEGIN (Decoder hpcm.h, Format: FORMAT.md)
+/* 397-CODEC HPC1: verlustfreier blockweiser PCM16-(Mono-)Decoder, C++98.
+   Format (siehe FORMAT.md): Block = 6-B-Header + Payload, hoechstens
+   HPCM_BLOCK Samples. Jeder Block ist unabhaengig dekodierbar
+   (Praediktor-Historie startet je Block bei 0), daher ist Seek auf
+   beliebige Blockgrenzen und Skip einzelner Bloecke sicher.
+   Decoder: kein Heap, fester Zustand (~300 B), Eingabe ueber Callback
+   in 256-B-Haeppchen. Nur Integer-Arithmetik, keine Bibliotheksaufrufe
+   ausser dem vom Aufrufer gelieferten Lese-Callback (hpcmReadFile fuer
+   FILE* liegt bei). Alle Bytes im Strom sind explizit LE zusammengesetzt
+   (keine unalignten Pointer-Casts). */
+#ifndef HPC1_H
+#define HPC1_H
+
+#include <stdio.h>
+
+#define HPCM_BLOCK 2048 /* Samples je Block (4 KB roh) */
+#define HPCM_TAG397 0x31435048u /* 'HPC1' LE im HSPK-Kopf offset 28 */
+
+#define HPC_MODE_RAW 0     /* Payload: nsamp*2 B PCM LE */
+#define HPC_MODE_RICE 1    /* Payload: Rice(zigzag(Residual)); param: k | pred<<5 */
+#define HPC_MODE_SILENCE 2 /* Payload leer; alles 0 */
+#define HPC_MODE_CONST 3   /* Payload: 2 B Sample LE */
+#define HPC_MODE_LPC 5     /* Payload: order*2 B Koeff. (Skala 4096) + Rice; param: k | order<<5 */
+
+/* Lese-Callback: liefert bis zu 'want' Bytes, Rueckgabe = gelieferte Bytes (0 = EOF). */
+typedef int (*HpcmReadFn)(void *ctx, unsigned char *buf, int want);
+
+typedef struct HpcmDec {
+    HpcmReadFn read;
+    void *ctx;
+    unsigned char inbuf[16384]; // Eight disc sectors per decoder read
+    int inLen;
+    int inPos;
+    unsigned int bitAcc; /* naechste Bits linksbuendig */
+    int bitCnt;
+    int payloadLeft;     /* noch zu verbrauchende Payload-Bytes des Blocks */
+    int err;
+} HpcmDec;
+
+static int hpcmReadFile(void *ctx, unsigned char *buf, int want) {
+    FILE *f = (FILE *)ctx;
+    int got = 0;
+    while (got < want) {
+        size_t n = fread(buf + got, 1, (size_t)(want - got), f);
+        if (n == 0) break;
+        got += (int)n;
+    }
+    return got;
+}
+
+static void hpcmInit(HpcmDec *d, HpcmReadFn fn, void *ctx) {
+    d->read = fn;
+    d->ctx = ctx;
+    d->inLen = 0;
+    d->inPos = 0;
+    d->bitAcc = 0;
+    d->bitCnt = 0;
+    d->payloadLeft = 0;
+    d->err = 0;
+}
+
+/* Naechstes Byte aus dem (gepufferten) Strom, -1 = EOF. */
+static int hpcmGetByte(HpcmDec *d) {
+    if (d->inPos >= d->inLen) {
+        int n = d->read(d->ctx, d->inbuf, (int)sizeof(d->inbuf));
+        if (n <= 0) return -1;
+        d->inLen = n;
+        d->inPos = 0;
+    }
+    if (d->payloadLeft > 0) d->payloadLeft--;
+    return d->inbuf[d->inPos++];
+}
+
+static int hpcmGetBit(HpcmDec *d) {
+    /* 446-DECODE: Akkumulator linksbuendig (gueltige Bits oben). */
+    if (d->bitCnt <= 0) {
+        int b = hpcmGetByte(d);
+        if (b < 0) return -1;
+        d->bitAcc = (unsigned int)b << 24;
+        d->bitCnt = 8;
+    }
+    {
+        int bit = (int)(d->bitAcc >> 31);
+        d->bitAcc <<= 1;
+        d->bitCnt--;
+        return bit;
+    }
+}
+
+static unsigned int hpcmGetBits(HpcmDec *d, int k) {
+    /* 446-DECODE: Refill nur bis zur benoetigten Chunk-Groesse
+       (hoechstens 24 Bits), dann ein Shift/Maske pro Chunk statt
+       eines Bit-Loops ueber hpcmGetBit. */
+    unsigned int v = 0;
+    if (k <= 0) return 0;
+    while (k > 0) {
+        int chunk = k > 24 ? 24 : k;
+        while (d->bitCnt < chunk) {
+            int b;
+            if (d->payloadLeft <= 0) { d->err = 1; return 0; }
+            b = hpcmGetByte(d);
+            if (b < 0) { d->err = 1; return 0; }
+            d->bitAcc |= (unsigned int)b << (24 - d->bitCnt);
+            d->bitCnt += 8;
+        }
+        v = (v << chunk) | (d->bitAcc >> (32 - chunk));
+        d->bitAcc <<= chunk;
+        d->bitCnt -= chunk;
+        k -= chunk;
+    }
+    return v;
+}
+
+/* Praediktoren aus Historie h[0]=letzter, h[1], h[2] (Blockstart: alles 0). */
+static int hpcmPredFixed(const int *h, int pred) {
+    if (pred == 0) return 0;
+    if (pred == 1) return h[0];
+    if (pred == 2) return 2 * h[0] - h[1];
+    return 3 * h[0] - 3 * h[1] + h[2];
+}
+
+/* LPC: Koeffizienten Skala 4096, symmetrische Rundung (plattformgleich). */
+static int hpcmPredLpc(const int *h, const int *coef, int order) {
+    int acc = 0;
+    int j;
+    for (j = 0; j < order; j++) acc += coef[j] * h[j];
+    if (acc >= 0) return (acc + 2048) >> 12;
+    return -(((-acc) + 2048) >> 12);
+}
+
+static unsigned int hpcmZigzag(int r) {
+    return r >= 0 ? (unsigned int)(2 * r) : (unsigned int)(-2 * r - 1);
+}
+
+static int hpcmUnzigzag(unsigned int v) {
+    return (v & 1u) ? -(int)(v >> 1) - 1 : (int)(v >> 1);
+}
+
+static int hpcmClamp16(int v) {
+    if (v > 32767) return 32767;
+    if (v < -32768) return -32768;
+    return v;
+}
+
+/* Verwirft den Rest der laufenden Payload (nach gelesenen Symbolen oder
+   bei Skip): Bitpuffer verwerfen, payloadLeft-Bytes ueber getByte ziehen,
+   weil die Pufferbytes sonst im Strom verloren gingen. */
+static int hpcmDiscardPayload(HpcmDec *d) {
+    d->bitCnt = 0;
+    d->bitAcc = 0;
+    while (d->payloadLeft > 0) {
+        if (hpcmGetByte(d) < 0) return -1;
+    }
+    return 0;
+}
+
+/* Liest einen 6-B-Header. Rueckgabe: 1 = Block da, 0 = sauberes EOF am
+   Blockanfang, -1 = Fehler/abgebrochen. Setzt payloadLeft und gibt die
+   Felder ueber Zeiger zurueck. */
+static int hpcmReadHeader(HpcmDec *d, int *mode, int *param, int *nsamp, int *plen) {
+    int b[6];
+    int i;
+    d->bitCnt = 0;
+    d->bitAcc = 0;
+    for (i = 0; i < 6; i++) {
+        b[i] = hpcmGetByte(d);
+        if (b[i] < 0) {
+            if (i == 0) return 0;
+            d->err = 1;
+            return -1;
+        }
+    }
+    *mode = b[0];
+    *param = b[1];
+    *nsamp = b[2] | (b[3] << 8);
+    *plen = b[4] | (b[5] << 8);
+    d->payloadLeft = *plen;
+    if (*nsamp <= 0 || *nsamp > HPCM_BLOCK) { d->err = 1; return -1; }
+    return 1;
+}
+
+/* Dekodiert genau einen Block nach 'out' (Kapazitaet outCap Samples).
+   Rueckgabe: Samples >0, 0 = sauberes EOF (Trackende), -1 = Fehler
+   (abgebrochener Strom, ungueltiger Modus, outCap zu klein, Truncation).
+   Nach einem Fehler ist der Strom nicht mehr synchron (Neustart/Seek
+   noetig); der Loader beendet dann den Track wie beim Lesefehler. */
+static int hpcmDecodeBlock(HpcmDec *d, short *out, int outCap) {
+    int mode, param, nsamp, plen;
+    int hr = hpcmReadHeader(d, &mode, &param, &nsamp, &plen);
+    int hist[4];
+    int i;
+    if (hr <= 0) return hr;
+    if (nsamp > outCap) { d->err = 1; return -1; }
+    hist[0] = hist[1] = hist[2] = hist[3] = 0;
+    if (mode == HPC_MODE_SILENCE) {
+        if (plen != 0) { d->err = 1; return -1; }
+        for (i = 0; i < nsamp; i++) out[i] = 0;
+        return nsamp;
+    }
+    if (mode == HPC_MODE_CONST) {
+        int lo, hi, val;
+        if (plen != 2) { d->err = 1; return -1; }
+        lo = hpcmGetByte(d);
+        hi = hpcmGetByte(d);
+        if (lo < 0 || hi < 0) { d->err = 1; return -1; }
+        val = lo | (hi << 8);
+        if (val >= 32768) val -= 65536;
+        for (i = 0; i < nsamp; i++) out[i] = (short)val;
+        return nsamp;
+    }
+    if (mode == HPC_MODE_RAW) {
+        if (plen != 2 * nsamp) { d->err = 1; return -1; }
+        for (i = 0; i < nsamp; i++) {
+            int lo = hpcmGetByte(d);
+            int hi = hpcmGetByte(d);
+            int val;
+            if (lo < 0 || hi < 0) { d->err = 1; return -1; }
+            val = lo | (hi << 8);
+            if (val >= 32768) val -= 65536;
+            out[i] = (short)val;
+        }
+        return nsamp;
+    }
+    if (mode == HPC_MODE_RICE || mode == HPC_MODE_LPC) {
+        int k = param & 31;
+        int coef[4];
+        int order = 0;
+        if (mode == HPC_MODE_LPC) {
+            order = (param >> 5) & 7;
+            if (order < 1 || order > 4) { d->err = 1; return -1; }
+            if (plen < 2 * order) { d->err = 1; return -1; }
+            for (i = 0; i < order; i++) {
+                int lo = hpcmGetByte(d);
+                int hi = hpcmGetByte(d);
+                int val;
+                if (lo < 0 || hi < 0) { d->err = 1; return -1; }
+                val = lo | (hi << 8);
+                if (val >= 32768) val -= 65536;
+                coef[i] = val;
+            }
+        }
+        for (i = 0; i < nsamp; i++) {
+            unsigned int q = 0;
+            unsigned int rem;
+            int pred, sample;
+            /* 446-DECODE: Unary-Quotient aus fuehrenden Einsen im
+               Akkumulator (Maske + CLZ); Refill nur bei Bedarf und
+               nie ueber payloadLeft hinaus. */
+            for (;;) {
+                int bc, run, term;
+                unsigned int mask;
+                if (d->bitCnt <= 0) {
+                    while (d->bitCnt <= 24 && d->payloadLeft > 0) {
+                        int b = hpcmGetByte(d);
+                        if (b < 0) break;
+                        d->bitAcc |= (unsigned int)b << (24 - d->bitCnt);
+                        d->bitCnt += 8;
+                    }
+                    if (d->bitCnt <= 0) { d->err = 1; return -1; }
+                }
+                bc = d->bitCnt;
+                mask = (bc >= 32) ? 0xFFFFFFFFu : (0xFFFFFFFFu << (32 - bc));
+                if ((d->bitAcc & mask) == mask) {
+                    run = bc;
+                    term = 0;
+                } else {
+                    unsigned int x = ~d->bitAcc;
+                    int lz = 0;
+                    if ((x & 0xFFFF0000u) == 0u) { lz += 16; x <<= 16; }
+                    if ((x & 0xFF000000u) == 0u) { lz += 8; x <<= 8; }
+                    if ((x & 0xF0000000u) == 0u) { lz += 4; x <<= 4; }
+                    if ((x & 0xC0000000u) == 0u) { lz += 2; x <<= 2; }
+                    if ((x & 0x80000000u) == 0u) { lz += 1; }
+                    run = lz;
+                    term = 1;
+                }
+                q += (unsigned int)run;
+                if (q > 1048576u) { d->err = 1; return -1; }
+                if (run >= 32) { d->bitAcc = 0; d->bitCnt = 0; }
+                else { d->bitAcc <<= run; d->bitCnt -= run; }
+                if (term) {
+                    d->bitAcc <<= 1;
+                    d->bitCnt -= 1;
+                    break;
+                }
+            }
+            rem = hpcmGetBits(d, k);
+            if (d->err) return -1;
+            pred = (mode == HPC_MODE_LPC) ? hpcmPredLpc(hist, coef, order)
+                                         : hpcmPredFixed(hist, (param >> 5) & 3);
+            sample = hpcmClamp16(pred + hpcmUnzigzag((q << k) | rem));
+            out[i] = (short)sample;
+            hist[3] = hist[2];
+            hist[2] = hist[1];
+            hist[1] = hist[0];
+            hist[0] = sample;
+            if (d->err) return -1;
+        }
+        if (hpcmDiscardPayload(d) != 0) { d->err = 1; return -1; }
+        return nsamp;
+    }
+    d->err = 1; /* unbekannter/reservierter Modus (4 = reserviert) */
+    return -1;
+}
+
+/* Ueberspringt genau einen Block (Payload verwerfen). Rueckgabe wie
+   hpcmDecodeBlock (1 = uebersprungen, 0 = EOF, -1 = Fehler). Da Bloecke
+   unabhaengig sind, bleibt der folgende Block korrekt dekodierbar. */
+static int hpcmSkipBlock(HpcmDec *d) {
+    int mode, param, nsamp, plen;
+    int hr = hpcmReadHeader(d, &mode, &param, &nsamp, &plen);
+    if (hr <= 0) return hr;
+    if (hpcmDiscardPayload(d) != 0) { d->err = 1; return -1; }
+    return 1;
+}
+
+#endif /* HPC1_H */
+//397-CODEC-END
 #include "wandbild_embedded.h" // Wandbild armenisch 1024x256 (tools/gen_wandbild.py)
 #include "font_embedded.h"
 #include "gta_ps2_gfx_guardrails_posts.h" // PORT-DRESSING
@@ -44,6 +364,7 @@
 #include "gta_ps2_gfx_hero_polish.h" // PORT-DRESSING // Anti-Aliased-Schrift 256x128, proportional (tools/gen_ps2_font.py)
 #include "gta_ps2_gfx_postfx_p42.h" // GTA-PS2-GFX-P42-POSTFX HOOK: GTA sun lens flare, golden-hour / night vignette & lens rain droplets (max. 18 quads)
 #include "gta_ps2_gfx_streetlife_p19.h" // GTA-PS2-GFX-P19-STREETLIFE HOOK: Strassenleben Pfeiler 19 (Adapter unten)
+#include "gta_dorf_alltag.h" // 396-ALLTAG HOOK: Dorfleben an bestehenden Zielen (Adapter unten)
 #include "gta_ps2_gfx_biergarten_park_p40.h" // GTA-PS2-GFX-P40-BIERGARTEN-PARK HOOK: Anleger/Biergarten/Park/Litfasssaeulen Pfeiler 40 (Adapter unten)
 #include "gta_ps2_gfx_rural_farm_p39.h" // GTA-PS2-GFX-P39-RURAL-FARM HOOK: Hof- und Feldlandschaft Pfeiler 39 (Adapter unten)
 #include "gta_ps2_gfx_schoolyard_p38.h" // GTA-PS2-GFX-P38-SCHOOLYARD HOOK: Schulhof & Sportplatz Pfeiler 38 (Adapter unten)
@@ -59,6 +380,10 @@
 #include "gta_ps2_photo_polish.h"
 #include "gta_gambling_den.h" // Illegales Gluecksspiel: ASYLANTEN-CASINO-Den (150 Boxen, TEX_FELT) // GTA-ACTIVE-HUD-PHOTO HOOK: Postkarten-/Sucher-Rahmen + Live-Lichtvorschau
 #include "gta_mob_mentality.h" // GTA-MOB HOOK: Asylanten-Meute Regeln (Adapter unten)
+#include "gta_dorf_mission394.h" // 394-DORFMISSION: erste Nebenmission (reine Logik)
+static Dorf394State dorf394State; // 394-DORFMISSION: fluechtig; Done-Bit in milestoneMask
+static void dorf394ResetVolatile(void); // 394-DORFMISSION: Definition beim Adapter unten
+static int dorf394LeylaPresent(void); // 407-LEBEN: Leyla-Gate (Definition beim Adapter unten)
 static GtaHesepeDiscovery ahpHdState; // GTA-ACTIVE-HUD-PHOTO HOOK: Entdeckungs-Stand (Maske im Checkpoint)
 static int ahpRadioMode = 0;
 static volatile int pakRadioMode = 0; // R15: Disc-Sender 0..3 fuer Audio-Faden // GTA-ACTIVE-HUD-PHOTO HOOK: Bulli-Sender 0..3 (R1 im Bulli)
@@ -137,6 +462,8 @@ static void sfxPlay(int kind);   // 5=Schritt 6=Kasse 7=Erfolg 8=Hupe 9=Stempel 
 static void checkRankUp();       // Rang-Aufstieg aus Umsatz/Missionen/Ruf
 static void initTrafficWalkers();    // Verkehr + Dorf-Fussgaenger (Aufbau)
 static void updateTrafficWalkers(float dt, float elapsed); // je Bildfolge
+static void initDorfAlltag();              // 396-alltag: Dorf-Walker Aufbau
+static void updateDorfAlltag(float dt);     // 396-alltag: je Bildfolge
 static void modalSignal(const char *kindName, int tone); // Meldung wartet: Ton + Log
 static void phoneSpeechPlay(); // Telefon-Event: echte Sprache (Audio-Kind 4)
 static void fxBootHook();          // GTA-ACTIVE-FX-BUNDLE HOOK: FX-Boxen beim Weltbau (Adapter unten)
@@ -145,6 +472,7 @@ static void voicePlay(int clip);    // Sprachbank-Clip 0..72 (de-DE)
 static void spawnBlood(float x, float y, float r); // Blutlache (Definition unten)
 static void killResident(int idx); // Leiche/Verbluten (Definition unten)
 static void parkStolenAtBulli(); // Fahrzeugdiebstahl-Aufraeumen (Definition unten)
+static void ck393ResetPoliceCar393(); // 393-CHECKPOINT: Polizeiauto heim (Definition unten)
 static int stolenCarIdx = -1;    // fremdes Auto in Spielerhand (-1 = keins)
 static void hideCpuBox(int idx); // Definition bei den NPC-Helfern (Vorab-Deklaration)
 static void boxSpatialBootHook(); // GTA-PS2-BOX-SPATIAL-TURBO HOOK fwd (Definition vor cpuBoxVisible)
@@ -267,10 +595,10 @@ struct CpuBox {
 enum { TEX_STONE = 0, TEX_PLASTER = 1, TEX_ASPHALT = 2, TEX_WOOD = 3,
        TEX_ROOF = 4, TEX_BRICK = 5, TEX_GRASS = 6, TEX_FLOOR_TILE = 7,
        TEX_HEDGE = 8, TEX_METAL = 9, TEX_SIGN = 10, TEX_WAND = 11,
-       TEX_FONT = 12, TEX_FELT = 13, TEX_COUNT = 14 };
+       TEX_FONT = 12, TEX_FELT = 13, TEX_GRAVEL = 14, TEX_KSK = 15, TEX_TP = 16, TEX_COUNT = 17 }; // 403-belag + 428-logoqualitaet
 static const float texTileWorld[TEX_COUNT] = {2.0f, 2.6f, 4.0f, 1.6f,
-                                             2.0f, 2.4f, 3.0f, 1.8f,
-                                             2.2f, 2.4f, 1.2f, 4.4f, 1.0f, 1.6f};
+                                             2.0f, 2.4f, 5.0f, 1.8f, // 390-gras: 5 m teilt 30 m und 250 m ganzzahlig
+                                             2.2f, 2.4f, 1.2f, 4.4f, 1.0f, 1.6f, 2.5f, 1.2f, 1.2f}; // 403-belag + 428: TEX_KSK/TEX_TP wie Schildtafel
 static CpuBox cpuBoxes[MAX_CPU_BOXES]; // Kern + OSM-Aussenring (typ 7/Strassen direkt, ohne Atomics)
 static int numCpuBoxes = 0;
 static int lastCpuBoxIdx = -1;
@@ -294,7 +622,66 @@ struct CpuMeshInst {
 };
 static CpuMeshInst cpuMeshes[MAX_CPU_MESHES];
 static int numCpuMeshes = 0;
+static void emitCpuBox(const CpuBox *b); // 357-HAUSBELEG Vorabdeklaration
+// 357-HAUSBELEG: Haus-ID-Nachweis + typ7-Dach-Suppression.
+// s_boxHouse/s_meshHouse: Slot -> Index in kVillageBuildings (-1 = keins).
+// Typ7Slab357 je typ7-Haus: Wand-/Platten-Slot + Zentrum/Groesse/Yaw
+// (PAK-Firstkasten trifft das Zentrum exakt, s. pakStreamSection).
+static short s_boxHouse[MAX_CPU_BOXES];
+static short s_meshHouse[MAX_CPU_MESHES];
+static bool s_hausTablesInit357 = false;
+static int s_curHouse357 = -1;
+struct Typ7Slab357 { int bIdx; int wallIdx; int slabIdx; float x, y, w, d, yaw; };
+static Typ7Slab357 s_typ7Slabs357[2048];
+static int s_numTyp7Slabs357 = 0;
+#if defined(ASYLHEIM_QA_FAHRT)
+static unsigned char s_hausBeleg372[2048]; // 372-BELEG: Bits je (Gebaeude, Quelle) bis 6 Quellen
+#endif
+// 412-AUSSENHAUS: Putz oder Klinker je OSM-Wandfarbe. Klinker ist
+// nur der dunkle Rotbraun-Ton (188,138,108); helle Beige/Gruen-Toene
+// bleiben Putz. PAK-Giebel kommen mit Wandfarbe x70 an: dort *10/7.
+static int wallTex412(int r, int g, int b) {
+    float lum412 = 0.299f * (float)r + 0.587f * (float)g + 0.114f * (float)b;
+    return (lum412 < 178.0f && (r - g) >= 22) ? TEX_BRICK : TEX_PLASTER;
+}
+static int s_pakHiddenSlabs357[512];
+static int s_numPakHiddenSlabs357 = 0;
+static void hausBelegInitTables357(void) {
+    if (s_hausTablesInit357) return;
+    s_hausTablesInit357 = true;
+    for (int i = 0; i < MAX_CPU_BOXES; i++) s_boxHouse[i] = -1;
+    for (int i = 0; i < MAX_CPU_MESHES; i++) s_meshHouse[i] = -1;
+}
+static void hausBelegNote357(int bIdx, const char *src, float x, float y) { // 372-BELEG: Bit je Quelle statt je Gebaeude
+#ifdef ASYLHEIM_QA_FAHRT // 372-BELEG: Nicht-QA bleibt stumm (keine Logflut)
+    if (bIdx < 0 || bIdx >= 2048) return;
+    int srcBit372 = 5; // 372-BELEG: unbekannte Quelle / NULL = Sammelbit
+    if (src) {
+        if (strcmp(src, "static-box") == 0) srcBit372 = 0;
+        else if (strcmp(src, "pak-box") == 0) srcBit372 = 1;
+        else if (strcmp(src, "static-mesh") == 0) srcBit372 = 2;
+        else if (strcmp(src, "pak-mesh") == 0) srcBit372 = 3;
+        else if (strcmp(src, "mesh-proxy") == 0) srcBit372 = 4;
+    }
+    unsigned char bit372 = (unsigned char)(1 << srcBit372);
+    unsigned char *byte372 = &s_hausBeleg372[bIdx];
+    if (*byte372 & bit372) return;
+    *byte372 = (unsigned char)(*byte372 | bit372);
+    if (bIdx < kNumVillageBuildings) {
+        const VillageBuilding *b = &kVillageBuildings[bIdx];
+        printf("hausbeleg id=%s typ=%d src=%s x=%.1f y=%.1f sec=%d,%d\n",
+               b->id, b->typ, src ? src : "?", (double)x, (double)y, secSX(x), secSY(y));
+    } else {
+        printf("hausbeleg idx=%d src=%s x=%.1f y=%.1f\n", bIdx, src ? src : "?", (double)x, (double)y);
+    }
+    fflush(stdout);
+#else // 372-BELEG
+    (void)bIdx; (void)src; (void)x; (void)y;
+#endif // 372-BELEG
+}
 static int playerMeshIdx = -1;
+static float gaitRun388 = 0.0f; // 388-GANG: 0 = gehen, 1 = laufen (aus sprinting, nur Emit-Verformung)
+static float gaitPoseSwing388 = 0.0f; // 388-GANG: poseFigure-swing des Spielers (Kanal-Arme ohne walkPhase)
 static int bulliMeshIdx = -1;
 static int privAutoMeshIdx = -1;
 static bool privCarCollisionAdded = false;
@@ -302,6 +689,9 @@ static bool privCarCollisionAdded = false;
 // Muss vor addMeshInst stehen (gilt dort und bei addBoxP).
 static float gBuildOffX = 0.0f, gBuildOffY = 0.0f;
 static void tree349Relocate(float *px, float *py); // 349-FAHRBAHN
+static void tree383PakFix(int sec, int ord, float *px, float *py); // 383-PAKBAUM
+static void tree383PakColAppend(float x, float y); // 383-PAKBAUM
+static void t383PakReset383(void); // 383-PAKBAUM
 static int addMeshInst(int meshId, float x, float y, float z, float yaw,
                        float sx, float sy, float sz, int tr, int tg, int tb,
                        float maxDist) {
@@ -444,6 +834,7 @@ static Geometry *makeBoxGeometry(float w, float d, float h, RGBA col, float czof
 }
 
 static void setFrameMatrix(Frame *frame, V3d right, V3d up, V3d at, V3d pos) {
+    if (!frame) return; // 454-heap: CPU-only Figur / Frame::create fehlgeschlagen -> CPU-Pose unten laeuft weiter
     Matrix m;
     m.setIdentity();
     m.right = right;
@@ -490,19 +881,33 @@ static Frame *addBox(float x, float y, float z0, float w, float d, float h, RGBA
 struct WallCol { float minX, maxX, minY, maxY; int secSt; int sec; };
 static WallCol wallCols[MAX_WALL_COLS]; // Kernwaende + OSM-Hauskollisionen
 static int numWallCols = 0;
+static int gPakWallBase383 = -1; // 383-PAKBAUM: erstes PAK-Baum-Fenster in wallCols
+static bool gPakWallLoad383 = false; // 383-PAKBAUM: pakStreamSection laeuft
 static int addWallCol(float x, float y, float w, float d) {
     static bool wallWarned = false;
+    int slot383;
     if (numWallCols >= MAX_WALL_COLS) {
         wallOverflow++;
         if (!wallWarned) { wallWarned = true; printf("WARN wallCols voll (%d) verworfen=%d\n", MAX_WALL_COLS, wallOverflow); fflush(stdout); }
         return -1;
     }
-    WallCol *c = &wallCols[numWallCols];
+    if (gPakWallBase383 >= 0 && !gPakWallLoad383) {
+        // 383-PAKBAUM: statischer Add am PAK-Fensterkopf; Fenster um
+        // einen Slot nach hinten schieben (oder leer mitnehmen).
+        if (numWallCols > gPakWallBase383)
+            memmove(&wallCols[gPakWallBase383 + 1], &wallCols[gPakWallBase383],
+                    (numWallCols - gPakWallBase383) * (int)sizeof(WallCol));
+        slot383 = gPakWallBase383++;
+        numWallCols++;
+    } else {
+        slot383 = numWallCols++;
+    }
+    WallCol *c = &wallCols[slot383];
     c->minX = x + gBuildOffX - w * 0.5f; c->maxX = x + gBuildOffX + w * 0.5f;
     c->minY = y + gBuildOffY - d * 0.5f; c->maxY = y + gBuildOffY + d * 0.5f;
     c->secSt = 0;
     c->sec = secIndexOf(x + gBuildOffX, y + gBuildOffY);
-    return numWallCols++;
+    return slot383;
 }
 static void addWallBoxP(float x, float y, float w, float d, float h, RGBA col,
                         int pattern, RGBA colB) {
@@ -566,8 +971,12 @@ struct Figure {
 static void addPart(Figure *fig, Frame **slot, Geometry *geo) {
     Frame *frame = Frame::create();
     Atomic *atomic = Atomic::create();
+    // 454-heap: Heap am Bauende knapp -> Frame/Atomic/Geometry koennen
+    // nil sein. Nie nil dereferenzieren (TLB Miss in setGeometry);
+    // die CPU-Box wird unabhaengig davon gebaut, die Pose laeuft
+    // ueber fillCpuPart + Mesh weiter.
     // Derive the CPU box from the geometry bounds before releasing.
-    {
+    if (geo) {
         MorphTarget *mt = &geo->morphTargets[0];
         float minx = 1e9f, maxx = -1e9f, miny = 1e9f, maxy = -1e9f, minz = 1e9f, maxz = -1e9f;
         for (int i = 0; i < geo->numVertices; i++) {
@@ -585,15 +994,21 @@ static void addPart(Figure *fig, Frame **slot, Geometry *geo) {
                                (maxx - minx) * 0.5f, (maxy - miny) * 0.5f,
                                (maxz - minz) * 0.5f, (maxz + minz) * 0.5f, col);
         if (fig->cpuCount < 7) fig->cpu[fig->cpuCount++] = idx;
+    } else if (fig->cpuCount < 7) {
+        fig->cpu[fig->cpuCount++] = -1; // 454-heap: Platzhalter haelt Teil-Reihenfolge, fillCpuPart ueberspringt -1
     }
-    atomic->setGeometry(geo, 0);
-    geo->destroy();
-    atomic->setFrame(frame);
-    world->addAtomic(atomic);
-    registerAtomic(atomic);
-    if (buildingPlayer && numPlayerAtomics < 16)
-        playerAtomics[numPlayerAtomics++] = atomic;
-    *slot = frame;
+    if (atomic && geo) atomic->setGeometry(geo, 0);
+    if (geo) geo->destroy();
+    if (atomic && frame && geo) {
+        atomic->setFrame(frame);
+        world->addAtomic(atomic);
+        registerAtomic(atomic);
+        if (buildingPlayer && numPlayerAtomics < 16)
+            playerAtomics[numPlayerAtomics++] = atomic;
+        *slot = frame;
+    } else {
+        *slot = 0; // 454-heap: kein RW-Objekt noetig, CPU-Figur bleibt beweglich
+    }
 }
 
 static Figure makeFigure(RGBA legCol, RGBA bodyCol, RGBA skinCol, RGBA capCol) {
@@ -610,6 +1025,44 @@ static Figure makeFigure(RGBA legCol, RGBA bodyCol, RGBA skinCol, RGBA capCol) {
     addPart(&fig, &fig.body, makeBoxGeometry(0.48f, 0.28f, 0.58f, bodyCol));
     addPart(&fig, &fig.head, makeBoxGeometry(0.34f, 0.32f, 0.30f, skinCol));
     addPart(&fig, &fig.cap, makeBoxGeometry(0.40f, 0.38f, 0.09f, capCol));
+    return fig;
+}
+
+// 454-heap: CPU-only-Figur ohne RenderWare-Objekte. Gleiche Masse,
+// Farben, czoff-Werte und CPU-Box-Reihenfolge wie makeFigure, aber
+// kein Frame::create, kein Atomic::create, keine Geometry und kein
+// setGeometry. Die Bounds entsprechen exakt den Box-Ecken aus
+// makeBoxGeometry (x/y/z = +/- halbe Masse, z um czoff versetzt),
+// also sind hx/hy/hz/czoff/col identisch zu den aus der Geometry
+// abgeleiteten Werten in addPart. poseFigure setzt die Frames per
+// setFrameMatrix (nil-sicher) und die CPU-Boxen per fillCpuPart;
+// das sichtbare Bild kommt ohnehin aus dem Char-Mesh bzw. den
+// CPU-Boxen, die RW-Atomics werden nie auf die GS gezeichnet.
+static void addPartCpuOnly(Figure *fig, Frame **slot, float w, float d, float h,
+                           float czoff, RGBA col) {
+    float cen[3] = {0, 0, 0};
+    float ax0[3] = {1, 0, 0}, ax1[3] = {0, 1, 0}, ax2[3] = {0, 0, 1};
+    float minz = czoff - h * 0.5f, maxz = czoff + h * 0.5f;
+    int idx = appendCpuBox(cen, ax0, ax1, ax2, w * 0.5f, d * 0.5f,
+                           (maxz - minz) * 0.5f, (maxz + minz) * 0.5f, col);
+    if (fig->cpuCount < 7) fig->cpu[fig->cpuCount++] = idx;
+    *slot = 0;
+}
+
+static Figure makeFigureCpuOnly(RGBA legCol, RGBA bodyCol, RGBA skinCol, RGBA capCol) {
+    Figure fig;
+    fig.legL = fig.legR = fig.armL = fig.armR = fig.body = fig.head = fig.cap = 0;
+    fig.cpuCount = 0;
+    for (int i = 0; i < 7; i++) fig.cpu[i] = -1;
+    fig.meshIdx = -1;
+    fig.meshOnly = 0;
+    addPartCpuOnly(&fig, &fig.legL, 0.19f, 0.21f, 0.84f, -0.42f, legCol);
+    addPartCpuOnly(&fig, &fig.legR, 0.19f, 0.21f, 0.84f, -0.42f, legCol);
+    addPartCpuOnly(&fig, &fig.armL, 0.16f, 0.18f, 0.70f, -0.35f, bodyCol);
+    addPartCpuOnly(&fig, &fig.armR, 0.16f, 0.18f, 0.70f, -0.35f, bodyCol);
+    addPartCpuOnly(&fig, &fig.body, 0.48f, 0.28f, 0.58f, 0.0f, bodyCol);
+    addPartCpuOnly(&fig, &fig.head, 0.34f, 0.32f, 0.30f, 0.0f, skinCol);
+    addPartCpuOnly(&fig, &fig.cap, 0.40f, 0.38f, 0.09f, 0.0f, capCol);
     return fig;
 }
 
@@ -687,10 +1140,18 @@ static void poseFigure(const Figure *fig, float x, float y, float yaw, float swi
     if (fig->meshIdx >= 0 && fig->meshIdx < numCpuMeshes) {
         CpuMeshInst *mi = &cpuMeshes[fig->meshIdx];
         mi->x = x; mi->y = y;
-        mi->z = fabsf(swing) * 0.07f + zoff;
-        mi->yaw = yaw;
-        mi->pitch = swing * 0.12f;
-        mi->roll = swing * 0.05f;
+        if (fig->meshIdx == playerMeshIdx) { // 388-GANG: Spieler ohne Ganzkoerper-Wippen; Gang in den Gliedern (Emit)
+            mi->z = zoff;
+            mi->yaw = yaw;
+            mi->pitch = 0.0f;
+            mi->roll = 0.0f;
+            gaitPoseSwing388 = swing; // 388-GANG: Armphase auch bei Kanal-Arbeit (swing != sin(walkPhase)*swingAmp)
+        } else {
+            mi->z = fabsf(swing) * 0.07f + zoff;
+            mi->yaw = yaw;
+            mi->pitch = swing * 0.12f;
+            mi->roll = swing * 0.05f;
+        }
         if (fig->meshIdx != playerMeshIdx) mi->hidden = 0;
     }
 }
@@ -739,6 +1200,7 @@ static void poseFigureLie(const Figure *fig, float x, float y, float yaw) {
 }
 
 static void LookAt(Frame *frame, V3d pos, V3d target) {
+    if (!frame) return; // 454-heap: kein Frame -> nichts zu transformieren
     static V3d worldup = {0.0f, 0.0f, 1.0f};
     Matrix m;
     V3d at = normalize(sub(target, pos));
@@ -783,6 +1245,24 @@ static float playerY = -4.8f;
 // aktiviert; die Dauer steht in der section-load-Zeile. Dynamische
 // Boxen (Ego-Waffe, Figuren, Tuerblaetter) folgen dem Spieler und
 // fallen damit immer unter die 48-m-Regel.
+// 398-MESHGRID: Raster-AABBs der Statik-Meshes, einmal je Sektions-
+// wechsel aufgebaut; je Bild nur 100 AABB-Tests statt Einzeltests
+// je secSt-0/1-Slot. Dynamische/spaete Slots: -1 (immer einzeln).
+#define MESH_SEC_R398 2 // 398-MESHGRID: 5x5 Sektionen um die Spieler-Sektion
+#define MESH_SEC_N398 ((2 * MESH_SEC_R398 + 1) * (2 * MESH_SEC_R398 + 1)) // 398-MESHGRID: 25
+#define MESH_SEC_E398 (MESH_SEC_N398 * 4) // 398-MESHGRID: 2x2-Quadranten je Sektion = 100
+struct MeshSecBox398 { float lo[3], hi[3]; float rmax; float maxEff; int n; }; // 398-MESHGRID
+static MeshSecBox398 s_meshSec398[MESH_SEC_E398]; // 398-MESHGRID: Mesh-Kugel-AABBs je Eintrag
+static signed char s_meshSecE398[PAK_MESH_WIN_START]; // 398-MESHGRID: Slot -> Eintrag (-1 = immer testen)
+static signed char s_meshSecX398[PAK_MESH_WIN_START]; // 398-MESHGRID: Boot-Sektion je Slot (Aufbau-Vorfilter ohne Division)
+static signed char s_meshSecY398[PAK_MESH_WIN_START]; // 398-MESHGRID: Boot-Sektion je Slot (Aufbau-Vorfilter ohne Division)
+#define MESH_GRID_MIN398 128 // 398-MESHGRID: ab so vielen Statik-Items im 5x5-Fenster lohnt der Vorcull (Harness-Gate)
+static short s_meshSecCount398[SEC_COLS * SEC_ROWS]; // 398-MESHGRID: eintragsfahige Statik-Slots je Abschnitt (Boot-Zaehlung)
+static bool s_meshGridUse398 = false; // 398-MESHGRID: Gate, je Aufbau aus den Sektionszaehlungen entschieden
+static int s_meshGridBootN398 = 0; // 398-MESHGRID: numCpuMeshes beim Weltbau-Ende (spaetere Slots = dynamisch)
+static void meshGridBuild398(int psx, int psy); // 398-MESHGRID: Impl nach cpuMeshVisibleEx (meshEffMaxDist)
+static void meshGridBoot398(void); // 398-MESHGRID: Boot-Zahl fixieren + Erstaufbau
+static bool meshGridVisible398(int e); // 398-MESHGRID: Impl nach cpuMeshVisibleEx
 static int s_lastSecX = -999, s_lastSecY = -999;
 static int secStateForSec(int sec, float x, float y, int psx, int psy) {
     int dx = secOfX(sec) - psx; if (dx < 0) dx = -dx;
@@ -808,6 +1288,31 @@ static int secStateFor(float x, float y, int psx, int psy) {
 static bool gPakGeoTried = false, gPakGeoOk = false;
 static int gPakBoxHi = PAK_BOX_WIN_START, gPakMeshHi = PAK_MESH_WIN_START;
 static unsigned int gPakTrackCount = 0, gPakAudioDirOff = 0;
+static int s_pakCodec397 = 0; // 397-CODEC: 1 = PAK mit HPC1-Bloecken, 0 = altes Roh-HSPK
+static HpcmDec s_pakDec397R; // 397-CODEC: Radio-Decoderzustand (fest, kein Heap)
+static HpcmDec s_pakDec397A; // 397-CODEC: Ambiente-Decoderzustand
+// 377-STREAM: feste Plaetze statt Oeffnen/Lesen je Sektion (kein Heap-Wachstum).
+#define PAK_SEC_COUNT377 (SEC_COLS * SEC_ROWS)
+#define PAK_BLOB_MAX377 (1100 * 68 + 4) // 377-STREAM: Generator-Obergrenze 1100 Datensaetze x 68 B (Box)
+static unsigned int s_pakSecIdx377[PAK_SEC_COUNT377 * 2]; // 377-STREAM: {off,len} je Sektion, einmal gelesen
+static unsigned char s_pakBlob377[PAK_BLOB_MAX377]; // 377-STREAM: ein Sektions-Blob am Stueck, wiederverwendet
+static FILE *s_pakGeoF377 = nil; // 377-STREAM: Geo-Handle bleibt offen (Audio hat eigenes)
+// 408-STREAM: feste Plaetze fuer schrittweisen Wechsel (kein Heap-Wachstum).
+#define PAK408_STEP_BYTES 32768 // 408-STREAM: Disc-Bytes je Schritt (mindestens 1 Sektion)
+#define PAK408_STEP_SECS 3 // 408-STREAM: Disc-Sektionen je Schritt hoechstens
+#define PAK408_WIN_BOXES (MAX_CPU_BOXES - PAK_BOX_WIN_START) // 408-STREAM: Fenster-Groesse Boxen
+#define PAK408_WIN_MESHES (MAX_CPU_MESHES - PAK_MESH_WIN_START) // 408-STREAM: Fenster-Groesse Meshes
+struct PakSlice408 { int sec; int bOff; int bCnt; int mOff; int mCnt; int st; int full; }; // 408-STREAM: st 0 offen, 1 fertig
+static CpuBox s_pakStageBox408[PAK408_WIN_BOXES]; // 408-STREAM: Staging bis zum konsistenten Wechsel
+static CpuMeshInst s_pakStageMesh408[PAK408_WIN_MESHES]; // 408-STREAM
+static PakSlice408 s_pakLive408[9]; // 408-STREAM: committete Slices (Offsets ab Fensterstart)
+static int s_pakLiveOk408 = 0; // 408-STREAM: 1 = Live-Tabelle gueltig
+static PakSlice408 s_pakStage408[9]; // 408-STREAM: Episoden-Tabelle (kanonisch), Offsets ab Staging
+static int s_pakTgtX408 = -9999, s_pakTgtY408 = -9999; // 408-STREAM: Ziel der laufenden Episode
+static bool s_pakActive408 = false; // 408-STREAM: Episode laeuft (Fenster noch alt)
+static int s_pakStageB408 = 0, s_pakStageM408 = 0; // 408-STREAM: Staging-Anhangzeiger
+static unsigned int s_pakTicks408 = 0; // 408-STREAM: aktive Ladezeit der Episode (Summe der Schritte)
+static int s_pakSteps408 = 0, s_pakDiscSecs408 = 0, s_pakLiveCopies408 = 0; // 408-STREAM: Zaehler je Episode
 static FILE *pakOpenRead(void) {
     static const char *paths[4] = {
         "cdrom0:\\HESEPE.PAK;1", "host:HESEPE.PAK", "HESEPE.PAK", "./HESEPE.PAK"
@@ -833,103 +1338,566 @@ static bool pakReadHeader(FILE *f) {
     fflush(stdout);
     return true;
 }
-static void pakStreamSection(int psx, int psy) {
-    unsigned int t0 = cpu_ticks();
-    int boxSlot = PAK_BOX_WIN_START, meshSlot = PAK_MESH_WIN_START;
-    for (int i = PAK_BOX_WIN_START; i < gPakBoxHi; i++) cpuBoxes[i].hidden = 1;
-    for (int i = PAK_MESH_WIN_START; i < gPakMeshHi; i++) cpuMeshes[i].hidden = 1;
-    if (!gPakGeoTried) {
-        gPakGeoTried = true;
-        FILE *f = pakOpenRead();
-        if (f) {
-            gPakGeoOk = pakReadHeader(f);
-            fclose(f);
+// 381-SEKCULL: Abschnitts-AABBs des PAK-Fensters, einmal je Nachladung
+// aufgebaut; je Bild nur 36 AABB-Tests statt Einzeltests je Slot.
+#define PAK_SEC_N381 9
+#define PAK_SEC_E381 (PAK_SEC_N381 * 4) // 381-SEKCULL: 2x2-Teilquadranten je Abschnitt
+struct PakSecBox381 { float lo[3], hi[3]; float rmax; int n; }; // 381-SEKCULL
+struct PakSecMesh381 { float lo[3], hi[3]; float rmax; float maxEff; int n; }; // 381-SEKCULL
+static PakSecBox381 s_pakSecBox381[PAK_SEC_E381]; // 381-SEKCULL: Box-Kugel-AABBs je Teileintrag
+static PakSecMesh381 s_pakSecMesh381[PAK_SEC_E381]; // 381-SEKCULL: Mesh-Kugel-AABBs je Teileintrag
+static signed char s_pakBoxSecE381[MAX_CPU_BOXES - PAK_BOX_WIN_START]; // 381-SEKCULL: Slot -> Teileintrag (-1 = immer testen)
+static signed char s_pakMeshSecE381[MAX_CPU_MESHES - PAK_MESH_WIN_START]; // 381-SEKCULL
+static void pakSecCullBuild381(int psx, int psy); // 381-SEKCULL: Impl nach cpuMeshVisibleEx (meshEffMaxDist)
+// Keep the initial 5x5 area resident. Read contiguous rows before play.
+// Empty or noncontiguous entries fall back to the regular sector reader.
+static unsigned char coreGeo469[560*1024];
+static const unsigned char *corePtr469[PAK_SEC_COUNT377];
+static void warmCore469(FILE *f, int cx, int cy) {
+    unsigned used=0, rows=0;
+    for(int y=cy-2;y<=cy+2;y++) {
+        if(y<0 || y>=SEC_ROWS || cx<2 || cx+2>=SEC_COLS) continue;
+        int first=y*SEC_COLS+cx-2;
+        unsigned base=0, size=0;
+        for(int i=first;i<first+5;i++) {
+            unsigned off=s_pakSecIdx377[2*i], n=s_pakSecIdx377[2*i+1];
+            if(!n) continue;
+            if(!base) base=off;
+            if(!off || off!=base+size || n>sizeof(coreGeo469)-used-size) {size=0;break;}
+            size+=n;
         }
-        if (!gPakGeoOk) printf("pak missing fallback static only\n");
-        fflush(stdout);
+        if(!size || fseek(f,(long)base,SEEK_SET)!=0 ||
+           fread(coreGeo469+used,1,size,f)!=size) {clearerr(f);continue;}
+        for(int i=first;i<first+5;i++)
+            if(s_pakSecIdx377[2*i+1]) corePtr469[i]=coreGeo469+used+(s_pakSecIdx377[2*i]-base);
+        used+=size; rows++;
     }
-    int nFull = 0;
-    if (gPakGeoOk) {
-        FILE *f = pakOpenRead();
-        if (f) {
-            for (int dy = -1; dy <= 1; dy++) {
+    printf("core469 rows=%u bytes=%u center=%d,%d\n",rows,used,cx,cy);
+}
+static void pakLoadSector408(PakSlice408 *sl) { // 408-STREAM: eine Sektion in Staging (Bulk wie 377, Fix wie 383)
+    sl->bOff = s_pakStageB408; sl->mOff = s_pakStageM408;
+    sl->bCnt = 0; sl->mCnt = 0; sl->full = 0; sl->st = 1;
+    FILE *f = s_pakGeoF377;
+    int sec = sl->sec;
+    unsigned int off = s_pakSecIdx377[sec * 2], len = s_pakSecIdx377[sec * 2 + 1];
+    if (!f || !off || !len) return;
+    if (len <= PAK_BLOB_MAX377) {
+        const unsigned char *blob469=corePtr469[sec];
+        unsigned int got408=len;
+        if(!blob469) {
+            if (fseek(f, (long)off, SEEK_SET) != 0) return;
+            got408 = (unsigned int)fread(s_pakBlob377, 1, len, f);
+            blob469=s_pakBlob377;
+        }
+        if (got408 < 4) return;
+        unsigned int count = 0;
+        memcpy(&count, blob469, 4);
+        sl->full = 1;
+        const unsigned char *p408 = blob469 + 4;
+        const unsigned char *end408 = blob469 + got408;
+        int tOrd408 = 0; // 408-STREAM: Baum-Ordnung in dieser Sektion (wie 383)
+        for (unsigned int r = 0; r < count; r++) {
+            if (p408 >= end408) break;
+            unsigned char kind = *p408++;
+            if (kind == 0) {
+                if (end408 - p408 < 67) break;
+                float cen408[3], ax0_408[3], ax1_408[3], ax2_408[3], half408[3];
+                memcpy(cen408, p408, 12);
+                memcpy(ax0_408, p408 + 12, 12);
+                memcpy(ax1_408, p408 + 24, 12);
+                memcpy(ax2_408, p408 + 36, 12);
+                memcpy(half408, p408 + 48, 12);
+                unsigned char rgb408[3];
+                rgb408[0] = p408[60]; rgb408[1] = p408[61]; rgb408[2] = p408[62];
+                unsigned char pat408 = p408[63], glow408 = p408[64];
+                signed char tt408 = (signed char)p408[65], ts408 = (signed char)p408[66];
+                p408 += 67;
+                if (s_pakStageB408 >= PAK408_WIN_BOXES) continue;
+                CpuBox *b = &s_pakStageBox408[s_pakStageB408++];
+                memcpy(b->cen, cen408, sizeof(b->cen));
+                memcpy(b->ax0, ax0_408, sizeof(b->ax0));
+                memcpy(b->ax1, ax1_408, sizeof(b->ax1));
+                memcpy(b->ax2, ax2_408, sizeof(b->ax2));
+                b->hx = half408[0]; b->hy = half408[1]; b->hz = half408[2];
+                b->czoff = 0.0f;
+                b->col = makeColor(rgb408[0], rgb408[1], rgb408[2]);
+                b->pattern = pat408;
+                b->colB = pat408 ? makeColor(rgb408[0] * 82 / 100, rgb408[1] * 82 / 100, rgb408[2] * 82 / 100) : b->col;
+                b->texTop = tt408; b->texSide = ts408;
+                b->hidden = 0; b->glow = glow408;
+                b->rad = sqrtf(half408[0] * half408[0] + half408[1] * half408[1] + half408[2] * half408[2]);
+                b->sec = secIndexOf(cen408[0], cen408[1]);
+                b->secSt = 0;
+                { // 424-HAEUSER (402-GLAS auf 408): Rahmen+Scheibe nur hier im Disc-Lader; Ueberlapp/Retarget kopieren bitgenau (kein Drift)
+                    int lsx424 = sec % SEC_COLS, lsy424 = sec / SEC_COLS; // 424-HAEUSER: geladene Sektion statt Episoden-Ziel (pfadunabhaengig deterministisch)
+                    float rx0_424 = kWorldMinX + (float)lsx424 * SEC_SIZE, rx1_424 = rx0_424 + SEC_SIZE;
+                    float ry0_424 = kWorldMinY + (float)lsy424 * SEC_SIZE, ry1_424 = ry0_424 + SEC_SIZE;
+                    float ndx424 = cen408[0] < rx0_424 ? rx0_424 - cen408[0] : (cen408[0] > rx1_424 ? cen408[0] - rx1_424 : 0.0f);
+                    float ndy424 = cen408[1] < ry0_424 ? ry0_424 - cen408[1] : (cen408[1] > ry1_424 ? cen408[1] - ry1_424 : 0.0f);
+                    bool nah424 = (secOfX(b->sec) == lsx424 && secOfY(b->sec) == lsy424) ||
+                                  (ndx424 * ndx424 + ndy424 * ndy424 <= 2304.0f); // 424-HAEUSER: Sektions-Rechteck + 48-m-Streifen (402-Regel, sektionslokal)
+                    if (glow408 && pat408 == 0 && tt408 < 0 && ts408 < 0 && rgb408[0] == 255 && rgb408[1] == 196 && rgb408[2] == 105 &&
+                        half408[1] <= 0.09f && half408[0] > 0.30f && half408[0] < 0.80f &&
+                        half408[2] > 0.40f && half408[2] < 0.85f && nah424 && s_pakStageB408 < PAK408_WIN_BOXES) {
+                        CpuBox *fr424 = &s_pakStageBox408[s_pakStageB408++];
+                        *fr424 = *b;
+                        fr424->hx = half408[0] + 0.09f;
+                        fr424->hy = 0.04f;
+                        fr424->hz = half408[2] + 0.09f;
+                        fr424->col = makeColor(84, 72, 58);
+                        fr424->colB = fr424->col;
+                        fr424->glow = 0;
+                        fr424->texSide = -2; // 402-GLAS: Rahmen nur nah emittieren (E4)
+                        fr424->rad = sqrtf(fr424->hx * fr424->hx + fr424->hy * fr424->hy + fr424->hz * fr424->hz);
+                        // 424-HAEUSER: kein s_boxHouse hier (Staging-Index != Live-Index, Fenster noch alt); Zuordnung im Commit
+                        b->hx = half408[0] - 0.08f;
+                        b->hy = 0.065f;
+                        b->hz = half408[2] - 0.08f;
+                        b->rad = sqrtf(b->hx * b->hx + b->hy * b->hy + b->hz * b->hz);
+                    }
+                } // 424-HAEUSER
+            } else if (kind == 1) {
+                if (end408 - p408 < 36) break;
+                unsigned char mid408 = p408[0], tint408[3];
+                float v408[8];
+                tint408[0] = p408[1]; tint408[1] = p408[2]; tint408[2] = p408[3];
+                memcpy(v408, p408 + 4, 32);
+                p408 += 36;
+                float tx408 = v408[0], ty408 = v408[1]; // 408-STREAM
+                if (mid408 == MESH_TREE_OAK_HD || mid408 == MESH_TREE_PINE_HD) { tree383PakFix(sec, tOrd408, &tx408, &ty408); tOrd408++; } // 408-STREAM: genau einmal je Disc-Record
+                if (s_pakStageM408 >= PAK408_WIN_MESHES || mid408 >= MESH_COUNT) continue;
+                CpuMeshInst *m = &s_pakStageMesh408[s_pakStageM408++];
+                memset(m, 0, sizeof(*m));
+                m->meshId = (short)mid408;
+                m->x = tx408; m->y = ty408; m->z = v408[2]; m->yaw = v408[3]; // 408-STREAM: korrigierte Position
+                m->sx = v408[4]; m->sy = v408[5]; m->sz = v408[6];
+                m->tr = tint408[0]; m->tg = tint408[1]; m->tb = tint408[2];
+                m->hidden = 0; m->lodProxy = 0; m->secSt = 0;
+                m->maxDist = v408[7];
+            } else {
+                break;
+            }
+        }
+    } else { // 408-STREAM: Fallback wie 377 fuer uebergrosse Sektionen (Fix wie oben)
+        if (fseek(f, (long)off, SEEK_SET) != 0) return;
+        unsigned int count = 0;
+        if (fread(&count, 4, 1, f) != 1) return;
+        sl->full = 1;
+        int tOrd408 = 0; // 408-STREAM: Baum-Ordnung in dieser Sektion (wie 383)
+        for (unsigned int r = 0; r < count; r++) {
+            unsigned char kind = 0;
+            if (fread(&kind, 1, 1, f) != 1) break;
+            if (kind == 0) {
+                float cen408[3], ax0_408[3], ax1_408[3], ax2_408[3], half408[3];
+                unsigned char rgb408[3], pat408 = 0, glow408 = 0;
+                signed char tt408 = -1, ts408 = -1;
+                if (fread(cen408, 4, 3, f) != 3 || fread(ax0_408, 4, 3, f) != 3 ||
+                    fread(ax1_408, 4, 3, f) != 3 || fread(ax2_408, 4, 3, f) != 3 ||
+                    fread(half408, 4, 3, f) != 3) break;
+                if (fread(rgb408, 1, 3, f) != 3 || fread(&pat408, 1, 1, f) != 1 ||
+                    fread(&glow408, 1, 1, f) != 1 || fread(&tt408, 1, 1, f) != 1 ||
+                    fread(&ts408, 1, 1, f) != 1) break;
+                if (s_pakStageB408 >= PAK408_WIN_BOXES) continue;
+                CpuBox *b = &s_pakStageBox408[s_pakStageB408++];
+                memcpy(b->cen, cen408, sizeof(b->cen));
+                memcpy(b->ax0, ax0_408, sizeof(b->ax0));
+                memcpy(b->ax1, ax1_408, sizeof(b->ax1));
+                memcpy(b->ax2, ax2_408, sizeof(b->ax2));
+                b->hx = half408[0]; b->hy = half408[1]; b->hz = half408[2];
+                b->czoff = 0.0f;
+                b->col = makeColor(rgb408[0], rgb408[1], rgb408[2]);
+                b->pattern = pat408;
+                b->colB = pat408 ? makeColor(rgb408[0] * 82 / 100, rgb408[1] * 82 / 100, rgb408[2] * 82 / 100) : b->col;
+                b->texTop = tt408; b->texSide = ts408;
+                b->hidden = 0; b->glow = glow408;
+                b->rad = sqrtf(half408[0] * half408[0] + half408[1] * half408[1] + half408[2] * half408[2]);
+                b->sec = secIndexOf(cen408[0], cen408[1]);
+                b->secSt = 0;
+                { // 424-HAEUSER (402-GLAS auf 408): Rahmen+Scheibe nur hier im Disc-Lader; Ueberlapp/Retarget kopieren bitgenau (kein Drift)
+                    int lsx424 = sec % SEC_COLS, lsy424 = sec / SEC_COLS; // 424-HAEUSER: geladene Sektion statt Episoden-Ziel (pfadunabhaengig deterministisch)
+                    float rx0_424 = kWorldMinX + (float)lsx424 * SEC_SIZE, rx1_424 = rx0_424 + SEC_SIZE;
+                    float ry0_424 = kWorldMinY + (float)lsy424 * SEC_SIZE, ry1_424 = ry0_424 + SEC_SIZE;
+                    float ndx424 = cen408[0] < rx0_424 ? rx0_424 - cen408[0] : (cen408[0] > rx1_424 ? cen408[0] - rx1_424 : 0.0f);
+                    float ndy424 = cen408[1] < ry0_424 ? ry0_424 - cen408[1] : (cen408[1] > ry1_424 ? cen408[1] - ry1_424 : 0.0f);
+                    bool nah424 = (secOfX(b->sec) == lsx424 && secOfY(b->sec) == lsy424) ||
+                                  (ndx424 * ndx424 + ndy424 * ndy424 <= 2304.0f); // 424-HAEUSER: Sektions-Rechteck + 48-m-Streifen (402-Regel, sektionslokal)
+                    if (glow408 && pat408 == 0 && tt408 < 0 && ts408 < 0 && rgb408[0] == 255 && rgb408[1] == 196 && rgb408[2] == 105 &&
+                        half408[1] <= 0.09f && half408[0] > 0.30f && half408[0] < 0.80f &&
+                        half408[2] > 0.40f && half408[2] < 0.85f && nah424 && s_pakStageB408 < PAK408_WIN_BOXES) {
+                        CpuBox *fr424 = &s_pakStageBox408[s_pakStageB408++];
+                        *fr424 = *b;
+                        fr424->hx = half408[0] + 0.09f;
+                        fr424->hy = 0.04f;
+                        fr424->hz = half408[2] + 0.09f;
+                        fr424->col = makeColor(84, 72, 58);
+                        fr424->colB = fr424->col;
+                        fr424->glow = 0;
+                        fr424->texSide = -2; // 402-GLAS: Rahmen nur nah emittieren (E4)
+                        fr424->rad = sqrtf(fr424->hx * fr424->hx + fr424->hy * fr424->hy + fr424->hz * fr424->hz);
+                        // 424-HAEUSER: kein s_boxHouse hier (Staging-Index != Live-Index, Fenster noch alt); Zuordnung im Commit
+                        b->hx = half408[0] - 0.08f;
+                        b->hy = 0.065f;
+                        b->hz = half408[2] - 0.08f;
+                        b->rad = sqrtf(b->hx * b->hx + b->hy * b->hy + b->hz * b->hz);
+                    }
+                } // 424-HAEUSER
+            } else if (kind == 1) {
+                unsigned char mid408 = 0, tint408[3];
+                float v408[8];
+                if (fread(&mid408, 1, 1, f) != 1 || fread(tint408, 1, 3, f) != 3 ||
+                    fread(v408, 4, 8, f) != 8) break;
+                float tx408 = v408[0], ty408 = v408[1]; // 408-STREAM
+                if (mid408 == MESH_TREE_OAK_HD || mid408 == MESH_TREE_PINE_HD) { tree383PakFix(sec, tOrd408, &tx408, &ty408); tOrd408++; } // 408-STREAM: genau einmal je Disc-Record
+                if (s_pakStageM408 >= PAK408_WIN_MESHES || mid408 >= MESH_COUNT) continue;
+                CpuMeshInst *m = &s_pakStageMesh408[s_pakStageM408++];
+                memset(m, 0, sizeof(*m));
+                m->meshId = (short)mid408;
+                m->x = tx408; m->y = ty408; m->z = v408[2]; m->yaw = v408[3]; // 408-STREAM: korrigierte Position
+                m->sx = v408[4]; m->sy = v408[5]; m->sz = v408[6];
+                m->tr = tint408[0]; m->tg = tint408[1]; m->tb = tint408[2];
+                m->hidden = 0; m->lodProxy = 0; m->secSt = 0;
+                m->maxDist = v408[7];
+            } else {
+                break;
+            }
+        }
+    }
+    sl->bCnt = s_pakStageB408 - sl->bOff;
+    sl->mCnt = s_pakStageM408 - sl->mOff;
+}
+
+static void pakBegin408(int psx, int psy) { // 408-STREAM: Episode aufbauen, Fertiges behalten (kein erneuter Fix)
+    PakSlice408 alt408[9];
+    int altOk408 = s_pakActive408 ? 1 : 0;
+    int nb408 = 0, nm408 = 0;
+    for (int i = 0; i < 9; i++) alt408[i] = s_pakStage408[i];
+    if (altOk408) { // 408-STREAM: behaltene Slices in Staging-Reihenfolge nach vorn (ueberschneidungsfrei)
+        int ord408[9];
+        for (int i = 0; i < 9; i++) ord408[i] = i;
+        for (int i = 0; i < 9; i++) {
+            for (int j = i + 1; j < 9; j++) {
+                if (alt408[ord408[j]].bOff < alt408[ord408[i]].bOff) {
+                    int t408 = ord408[i]; ord408[i] = ord408[j]; ord408[j] = t408;
+                }
+            }
+        }
+        for (int oi = 0; oi < 9; oi++) {
+            PakSlice408 *os408 = &alt408[ord408[oi]];
+            if (!os408->st || os408->sec < 0) continue;
+            int keep408 = 0;
+            for (int dy = -1; dy <= 1 && !keep408; dy++) {
                 for (int dx = -1; dx <= 1; dx++) {
                     int sx = psx + dx, sy = psy + dy;
                     if (sx < 0 || sy < 0 || sx >= SEC_COLS || sy >= SEC_ROWS) continue;
-                    int sec = sx + sy * SEC_COLS;
-                    unsigned int off = 0, len = 0;
-                    if (fseek(f, 28 + sec * 8, SEEK_SET) != 0) continue;
-                    if (fread(&off, 4, 1, f) != 1 || fread(&len, 4, 1, f) != 1) continue;
-                    if (!off || !len) continue;
-                    if (fseek(f, (long)off, SEEK_SET) != 0) continue;
-                    unsigned int count = 0;
-                    if (fread(&count, 4, 1, f) != 1) continue;
-                    nFull++;
-                    for (unsigned int r = 0; r < count; r++) {
-                        unsigned char kind = 0;
-                        if (fread(&kind, 1, 1, f) != 1) break;
-                        if (kind == 0) {
-                            float cen[3], ax0[3], ax1[3], ax2[3], half[3];
-                            unsigned char rgb[3], pat = 0, glow = 0;
-                            signed char tt = -1, ts = -1;
-                            if (fread(cen, 4, 3, f) != 3 || fread(ax0, 4, 3, f) != 3 ||
-                                fread(ax1, 4, 3, f) != 3 || fread(ax2, 4, 3, f) != 3 ||
-                                fread(half, 4, 3, f) != 3) break;
-                            if (fread(rgb, 1, 3, f) != 3 || fread(&pat, 1, 1, f) != 1 ||
-                                fread(&glow, 1, 1, f) != 1 || fread(&tt, 1, 1, f) != 1 ||
-                                fread(&ts, 1, 1, f) != 1) break;
-                            if (boxSlot >= MAX_CPU_BOXES) continue;
-                            CpuBox *b = &cpuBoxes[boxSlot++];
-                            memcpy(b->cen, cen, sizeof(b->cen));
-                            memcpy(b->ax0, ax0, sizeof(b->ax0));
-                            memcpy(b->ax1, ax1, sizeof(b->ax1));
-                            memcpy(b->ax2, ax2, sizeof(b->ax2));
-                            b->hx = half[0]; b->hy = half[1]; b->hz = half[2];
-                            b->czoff = 0.0f;
-                            b->col = makeColor(rgb[0], rgb[1], rgb[2]);
-                            b->pattern = pat;
-                            b->colB = pat ? makeColor(rgb[0] * 82 / 100, rgb[1] * 82 / 100, rgb[2] * 82 / 100) : b->col;
-                            b->texTop = tt; b->texSide = ts;
-                            b->hidden = 0; b->glow = glow;
-                            b->rad = sqrtf(half[0] * half[0] + half[1] * half[1] + half[2] * half[2]);
-                            b->sec = secIndexOf(cen[0], cen[1]);
-                            b->secSt = 0;
-                        } else if (kind == 1) {
-                            unsigned char mid = 0, tint[3];
-                            float v[8];
-                            if (fread(&mid, 1, 1, f) != 1 || fread(tint, 1, 3, f) != 3 ||
-                                fread(v, 4, 8, f) != 8) break;
-                            if (meshSlot >= MAX_CPU_MESHES || mid >= MESH_COUNT) continue;
-                            CpuMeshInst *m = &cpuMeshes[meshSlot++];
-                            memset(m, 0, sizeof(*m));
-                            m->meshId = (short)mid;
-                            m->x = v[0]; m->y = v[1]; m->z = v[2]; m->yaw = v[3];
-                            m->sx = v[4]; m->sy = v[5]; m->sz = v[6];
-                            m->tr = tint[0]; m->tg = tint[1]; m->tb = tint[2];
-                            m->hidden = 0; m->lodProxy = 0; m->secSt = 0;
-                            m->maxDist = v[7];
-                        } else {
-                            break;
-                        }
-                    }
+                    if (sx + sy * SEC_COLS == os408->sec) keep408 = 1;
                 }
             }
-            fclose(f);
+            if (!keep408) continue;
+            int srcB408 = os408->bOff, srcM408 = os408->mOff;
+            if (os408->bCnt > 0) memcpy(&s_pakStageBox408[nb408], &s_pakStageBox408[srcB408], os408->bCnt * sizeof(CpuBox));
+            if (os408->mCnt > 0) memcpy(&s_pakStageMesh408[nm408], &s_pakStageMesh408[srcM408], os408->mCnt * sizeof(CpuMeshInst));
+            os408->bOff = nb408; os408->mOff = nm408;
+            nb408 += os408->bCnt; nm408 += os408->mCnt;
         }
     }
+    s_pakStageB408 = nb408; s_pakStageM408 = nm408;
+    for (int pos = 0; pos < 9; pos++) {
+        int dy = pos / 3 - 1, dx = pos % 3 - 1;
+        int sx = psx + dx, sy = psy + dy;
+        PakSlice408 *sl408 = &s_pakStage408[pos];
+        sl408->sec = -1; sl408->bOff = 0; sl408->bCnt = 0;
+        sl408->mOff = 0; sl408->mCnt = 0; sl408->st = 0; sl408->full = 0;
+        if (sx < 0 || sy < 0 || sx >= SEC_COLS || sy >= SEC_ROWS) { sl408->st = 1; continue; }
+        sl408->sec = sx + sy * SEC_COLS;
+        if (altOk408) {
+            for (int j = 0; j < 9; j++) {
+                if (alt408[j].sec == sl408->sec && alt408[j].st) {
+                    sl408->bOff = alt408[j].bOff; sl408->bCnt = alt408[j].bCnt;
+                    sl408->mOff = alt408[j].mOff; sl408->mCnt = alt408[j].mCnt;
+                    sl408->full = alt408[j].full; sl408->st = 1;
+                    break;
+                }
+            }
+        }
+    }
+}
+
+static void pakCommit408(int psx, int psy) { // 408-STREAM: Staging kanonisch ins Fenster, dann 357, dann 383/381
+    int boxSlot = PAK_BOX_WIN_START, meshSlot = PAK_MESH_WIN_START;
+    for (int i = PAK_BOX_WIN_START; i < gPakBoxHi; i++) cpuBoxes[i].hidden = 1;
+    for (int i = PAK_MESH_WIN_START; i < gPakMeshHi; i++) cpuMeshes[i].hidden = 1;
+    hausBelegInitTables357(); // 357-HAUSBELEG
+    for (int i = 0; i < s_numPakHiddenSlabs357; i++)
+        cpuBoxes[s_pakHiddenSlabs357[i]].hidden = 0; // 357-HAUSBELEG
+    s_numPakHiddenSlabs357 = 0; // 357-HAUSBELEG
+    for (int i = PAK_BOX_WIN_START; i < gPakBoxHi; i++) s_boxHouse[i] = -1; // 357-HAUSBELEG
+    for (int i = PAK_MESH_WIN_START; i < gPakMeshHi; i++) s_meshHouse[i] = -1; // 357-HAUSBELEG
+    int nFull = 0;
+    for (int pos = 0; pos < 9; pos++) {
+        PakSlice408 *sl = &s_pakStage408[pos];
+        PakSlice408 *lv = &s_pakLive408[pos];
+        lv->sec = sl->sec;
+        lv->bOff = boxSlot - PAK_BOX_WIN_START; lv->bCnt = sl->bCnt;
+        lv->mOff = meshSlot - PAK_MESH_WIN_START; lv->mCnt = sl->mCnt;
+        lv->st = 1; lv->full = sl->full;
+        if (sl->full) nFull++;
+        if (sl->bCnt > 0) memcpy(&cpuBoxes[boxSlot], &s_pakStageBox408[sl->bOff], sl->bCnt * sizeof(CpuBox));
+        for (int r = 0; r < sl->bCnt; r++) {
+            cpuBoxes[boxSlot + r].hidden = 0; // 408-STREAM: wie Frischladung
+            cpuBoxes[boxSlot + r].secSt = 0; // 408-STREAM
+        }
+        boxSlot += sl->bCnt;
+        if (sl->mCnt > 0) memcpy(&cpuMeshes[meshSlot], &s_pakStageMesh408[sl->mOff], sl->mCnt * sizeof(CpuMeshInst));
+        for (int r = 0; r < sl->mCnt; r++) {
+            cpuMeshes[meshSlot + r].hidden = 0; // 408-STREAM: wie Frischladung
+            cpuMeshes[meshSlot + r].lodProxy = 0; // 408-STREAM
+            cpuMeshes[meshSlot + r].secSt = 0; // 408-STREAM
+        }
+        meshSlot += sl->mCnt;
+    }
+    if (gPakGeoOk) { // 357-HAUSBELEG
+        hausBelegInitTables357(); // 357-HAUSBELEG
+        static int ridgeSlab357[512];
+        static float ridgeCos357[512], ridgeSin357[512], ridgeLim357[512]; // 377-STREAM: je First einmal statt je Paar
+        int nRidge357 = 0;
+        for (int i = PAK_BOX_WIN_START; i < boxSlot; i++) {
+            CpuBox *pb = &cpuBoxes[i];
+            if (pb->hy != 0.13f || pb->hz != 0.09f) continue;
+            for (int s = 0; s < s_numTyp7Slabs357; s++) {
+                Typ7Slab357 *t7 = &s_typ7Slabs357[s];
+                if (t7->slabIdx < 0) continue;
+                if (pb->cen[0] != t7->x || pb->cen[1] != t7->y) continue;
+                CpuBox *sb = &cpuBoxes[t7->slabIdx];
+                if (fabsf(pb->ax0[0] - sb->ax0[0]) > 0.01f ||
+                    fabsf(pb->ax0[1] - sb->ax0[1]) > 0.01f) continue;
+                sb->hidden = 1; // 357-HAUSBELEG Satteldach ersetzt Platte
+                if (s_numPakHiddenSlabs357 < 512)
+                    s_pakHiddenSlabs357[s_numPakHiddenSlabs357++] = t7->slabIdx; // 357-HAUSBELEG
+                if (nRidge357 < 512) ridgeSlab357[nRidge357++] = s; // 357-HAUSBELEG
+                s_boxHouse[i] = (short)t7->bIdx; // 357-HAUSBELEG
+                break;
+            }
+        }
+        for (int r = 0; r < nRidge357; r++) { // 377-STREAM: je First einmal statt je Paar cosf/sinf
+            Typ7Slab357 *t7 = &s_typ7Slabs357[ridgeSlab357[r]];
+            ridgeCos357[r] = cosf(t7->yaw);
+            ridgeSin357[r] = sinf(t7->yaw);
+            float hw357 = t7->w * 0.5f + 3.0f, hd357 = t7->d * 0.5f + 3.0f;
+            ridgeLim357[r] = (hw357 * hw357 + hd357 * hd357) * 1.001f + 0.01f; // 377-STREAM: Ring + Rundungsmarge
+        }
+        for (int i = PAK_BOX_WIN_START; i < boxSlot; i++) { // 357-HAUSBELEG
+            if (s_boxHouse[i] >= 0) continue;
+            float best357 = 3.0f; int bestB357 = -1;
+            for (int r = 0; r < nRidge357; r++) {
+                Typ7Slab357 *t7 = &s_typ7Slabs357[ridgeSlab357[r]];
+                float dx = cpuBoxes[i].cen[0] - t7->x, dy = cpuBoxes[i].cen[1] - t7->y;
+                if (dx * dx + dy * dy > ridgeLim357[r]) continue; // 377-STREAM: ausserhalb 3-m-Ring
+                float cy7 = ridgeCos357[r], sy7 = ridgeSin357[r]; // 377-STREAM
+                float l0 = fabsf(dx * cy7 + dy * sy7) - t7->w * 0.5f;
+                float l1 = fabsf(-dx * sy7 + dy * cy7) - t7->d * 0.5f;
+                float out7 = l0 > l1 ? l0 : l1;
+                if (out7 < 0.0f) out7 = 0.0f;
+                if (out7 < best357) { best357 = out7; bestB357 = t7->bIdx; }
+            }
+            if (bestB357 >= 0) s_boxHouse[i] = (short)bestB357; // 357-HAUSBELEG
+        }
+        for (int i = PAK_MESH_WIN_START; i < meshSlot; i++) { // 357-HAUSBELEG
+            if (s_meshHouse[i] >= 0) continue;
+            float best357 = 3.0f; int bestB357 = -1;
+            for (int r = 0; r < nRidge357; r++) {
+                Typ7Slab357 *t7 = &s_typ7Slabs357[ridgeSlab357[r]];
+                float dx = cpuMeshes[i].x - t7->x, dy = cpuMeshes[i].y - t7->y;
+                if (dx * dx + dy * dy > ridgeLim357[r]) continue; // 377-STREAM: ausserhalb 3-m-Ring
+                float cy7 = ridgeCos357[r], sy7 = ridgeSin357[r]; // 377-STREAM
+                float l0 = fabsf(dx * cy7 + dy * sy7) - t7->w * 0.5f;
+                float l1 = fabsf(-dx * sy7 + dy * cy7) - t7->d * 0.5f;
+                float out7 = l0 > l1 ? l0 : l1;
+                if (out7 < 0.0f) out7 = 0.0f;
+                if (out7 < best357) { best357 = out7; bestB357 = t7->bIdx; }
+            }
+            if (bestB357 >= 0) s_meshHouse[i] = (short)bestB357; // 357-HAUSBELEG
+        }
+    } // 357-HAUSBELEG Ende Suppression/Zuordnung
+    for (int i = PAK_BOX_WIN_START; i < boxSlot; i++) { // 424-HAEUSER: 412-Altmarken aus Ueberlapp zuruecksetzen (nur Endfenster entscheidet)
+        CpuBox *pb = &cpuBoxes[i];
+        if (pb->pattern == 8) { // 424-HAEUSER: von 412 markierter Giebel (PAK kennt pattern 8 nicht)
+            pb->pattern = 0;
+            pb->texSide = -1; // 424-HAEUSER: PAK-ts aller Giebel = -1 (echte HSPK, 424-Test B3)
+            pb->rad = sqrtf(pb->hx * pb->hx + pb->hy * pb->hy + pb->hz * pb->hz); // 424-HAEUSER: Lader-Radius bitgenau neu (kein -= Drift)
+        } else if (!pb->glow && pb->hy == 0.13f && pb->hz == 0.09f) { // 424-HAEUSER: Firstkasten
+            pb->texTop = -1; pb->texSide = -1; // 424-HAEUSER: PAK-tt/ts aller Firste = -1 (424-Test B3)
+        } else if (!pb->glow && pb->hz == 0.07f && pb->pattern == 4 && fabsf(pb->ax2[2]) < 0.998f) { // 424-HAEUSER: Dachplatte
+            pb->texTop = -1; // 424-HAEUSER: PAK-tt aller Platten = -1 (424-Test B3)
+        }
+    } // 424-HAEUSER Ende 412-Reset (412-E3 markiert frisch aus dem Endfenster)
+    if (gPakGeoOk) { // 412-AUSSENHAUS: PAK-Dachplatten/First texturieren, Giebel als Prisma markieren (Fenster glow=1 nie anfassen)
+        static int rgIdx412[512];
+        int nRg412 = 0;
+        for (int i = PAK_BOX_WIN_START; i < boxSlot; i++) {
+            CpuBox *pb = &cpuBoxes[i];
+            if (pb->hy != 0.13f || pb->hz != 0.09f || pb->glow) continue;
+            pb->texTop = TEX_ROOF;
+            pb->texSide = TEX_ROOF;
+            if (nRg412 < 512) rgIdx412[nRg412++] = i;
+        }
+        for (int i = PAK_BOX_WIN_START; i < boxSlot; i++) {
+            CpuBox *pb = &cpuBoxes[i];
+            if (pb->glow) continue; // 412: Fenster bleiben unveraendert (402)
+            bool slab412 = (pb->hz == 0.07f && pb->pattern == 4 && fabsf(pb->ax2[2]) < 0.998f);
+            bool gab412 = (pb->hx == 0.09f && pb->pattern == 0 && fabsf(pb->ax2[2] - 1.0f) < 0.01f);
+            if (!slab412 && !gab412) continue;
+            int best412 = -1;
+            float bestSc412 = 0.0f;
+            for (int r = 0; r < nRg412; r++) {
+                CpuBox *rb = &cpuBoxes[rgIdx412[r]];
+                float dx412 = pb->cen[0] - rb->cen[0], dy412 = pb->cen[1] - rb->cen[1];
+                float rr412 = rb->hx + 20.0f;
+                if (dx412 * dx412 + dy412 * dy412 > rr412 * rr412) continue;
+                float o0 = dx412 * rb->ax0[0] + dy412 * rb->ax0[1];
+                float o1 = dx412 * rb->ax1[0] + dy412 * rb->ax1[1];
+                float rz412 = rb->cen[2] - 0.04f;
+                if (slab412) {
+                    if (fabsf(o0) > 0.06f || fabsf(o1) > 20.0f) continue;
+                    if (pb->cen[2] < rz412 - 1.75f || pb->cen[2] > rz412 - 0.55f) continue;
+                    float sc = fabsf(o0) * 10.0f + fabsf(o1);
+                    if (best412 < 0 || sc < bestSc412) { best412 = r; bestSc412 = sc; }
+                } else {
+                    if (fabsf(o1) > 0.06f) continue;
+                    if (fabsf(fabsf(o0) - (rb->hx - 0.40f)) > 0.08f) continue;
+                    if (pb->cen[2] < rz412 - 1.92f || pb->cen[2] > rz412 - 0.66f) continue;
+                    float sc = fabsf(fabsf(o0) - (rb->hx - 0.40f));
+                    if (best412 < 0 || sc < bestSc412) { best412 = r; bestSc412 = sc; }
+                }
+            }
+            if (best412 < 0) continue;
+            if (slab412) {
+                pb->texTop = TEX_ROOF; // 412: Dachziegel massstaeblich (Kachel 2,0 m)
+            } else {
+                pb->pattern = 8; // 412-GIEBEL: Dreiecksprisma in emitGable412 statt Rechteckbox
+                pb->texSide = wallTex412((int)pb->col.red * 10 / 7, (int)pb->col.green * 10 / 7, (int)pb->col.blue * 10 / 7);
+                pb->rad += 0.65f;
+            }
+        }
+    } // 412-AUSSENHAUS Ende PAK-Dachnachbereitung
+    for (int i = PAK_BOX_WIN_START + 1; i < boxSlot; i++) { // 424-HAEUSER: Rahmenhaus = Scheibenhaus (kein Staging-Index, kein Alt-Wert)
+        if (cpuBoxes[i].texSide != -2 || cpuBoxes[i].glow) continue; // 424-HAEUSER: nur 402-Rahmen (Scheiben glow=1 nie)
+        if (cpuBoxes[i - 1].glow && cpuBoxes[i - 1].cen[0] == cpuBoxes[i].cen[0] &&
+            cpuBoxes[i - 1].cen[1] == cpuBoxes[i].cen[1] && cpuBoxes[i - 1].cen[2] == cpuBoxes[i].cen[2])
+            s_boxHouse[i] = s_boxHouse[i - 1]; // 424-HAEUSER: Rahmen folgt seiner Scheibe (Lader-Ordnung, memcpy erhaelt sie)
+        else
+            s_boxHouse[i] = -1; // 424-HAEUSER: kein Scheiben-Partner: unzugeordnet statt veraltet
+    } // 424-HAEUSER Ende Rahmen-Hauszuordnung
     gPakBoxHi = boxSlot;
     gPakMeshHi = meshSlot;
+    t383PakReset383(); // 408-STREAM: alte Stammkollisionen am Fensterkopf zurueckspulen
+    for (int i = PAK_MESH_WIN_START; i < meshSlot; i++) { // 408-STREAM: genau 1 Kollision je geladenem Baum, Frischladungs-Reihenfolge
+        CpuMeshInst *m408 = &cpuMeshes[i];
+        if (m408->meshId == MESH_TREE_OAK_HD || m408->meshId == MESH_TREE_PINE_HD) tree383PakColAppend(m408->x, m408->y); // 408-STREAM
+    }
+    gPakWallLoad383 = false; // 408-STREAM: Ladephase beendet (wie Frischladung)
+    pakSecCullBuild381(psx, psy); // 408-STREAM: 381-Quadranten erst aus committetem Fenster (keine veralteten Eintraege)
+    s_pakLiveOk408 = 1; // 408-STREAM
     printf("pak section load sx=%d sy=%d sections=%d boxes=%d meshes=%d ms=%.2f\n",
            psx, psy, nFull, boxSlot - PAK_BOX_WIN_START,
            meshSlot - PAK_MESH_WIN_START,
-           (double)(cpu_ticks() - t0) / 147456.0);
+           (double)s_pakTicks408 / 294912.0);
     fflush(stdout);
 }
 
+static bool pakStep408(int psx, int psy) { // 408-STREAM: hoechstens Budget je Aufruf; true = Fenster passt
+    if (!gPakGeoTried) { // 377-STREAM: einmal oeffnen, Index einmal lesen, Handle behalten
+        gPakGeoTried = true;
+        s_pakGeoF377 = pakOpenRead();
+        if (s_pakGeoF377) {
+            gPakGeoOk = pakReadHeader(s_pakGeoF377);
+            if (gPakGeoOk && fread(s_pakSecIdx377, 4, PAK_SEC_COUNT377 * 2, s_pakGeoF377) != (size_t)(PAK_SEC_COUNT377 * 2)) {
+                fclose(s_pakGeoF377);
+                s_pakGeoF377 = nil;
+                gPakGeoOk = false;
+            }
+        }
+        if (gPakGeoOk) warmCore469(s_pakGeoF377,psx,psy);
+        if (!gPakGeoOk) printf("pak missing fallback static only\n");
+        fflush(stdout);
+    }
+    if (!s_pakActive408 || s_pakTgtX408 != psx || s_pakTgtY408 != psy) {
+        pakBegin408(psx, psy);
+        s_pakActive408 = true; s_pakTgtX408 = psx; s_pakTgtY408 = psy;
+        s_pakTicks408 = 0; s_pakSteps408 = 0; s_pakDiscSecs408 = 0; s_pakLiveCopies408 = 0;
+    }
+    s_pakSteps408++;
+    if (gPakGeoOk && s_pakGeoF377) {
+        static const int prio408[9] = {4, 5, 3, 1, 7, 0, 2, 6, 8}; // 408-STREAM: Zentrum, Raender, Ecken
+        int budSecs408 = 0; unsigned int budBytes408 = 0;
+        for (int pi = 0; pi < 9; pi++) {
+            PakSlice408 *sl = &s_pakStage408[prio408[pi]];
+            if (sl->st || sl->sec < 0) continue;
+            int li408 = -1;
+            if (s_pakLiveOk408) {
+                for (int j = 0; j < 9; j++) {
+                    if (s_pakLive408[j].sec == sl->sec) { li408 = j; break; }
+                }
+            }
+            if (li408 >= 0) { // 408-STREAM: Ueberlapp aus Live-Fenster (RAM, kein Disc-Budget, kein erneuter Baumfix)
+                PakSlice408 *lv = &s_pakLive408[li408];
+                sl->bOff = s_pakStageB408; sl->mOff = s_pakStageM408;
+                sl->bCnt = lv->bCnt; sl->mCnt = lv->mCnt; sl->full = lv->full; sl->st = 1;
+                if (lv->bCnt > 0) memcpy(&s_pakStageBox408[s_pakStageB408], &cpuBoxes[PAK_BOX_WIN_START + lv->bOff], lv->bCnt * sizeof(CpuBox));
+                if (lv->mCnt > 0) memcpy(&s_pakStageMesh408[s_pakStageM408], &cpuMeshes[PAK_MESH_WIN_START + lv->mOff], lv->mCnt * sizeof(CpuMeshInst));
+                s_pakStageB408 += lv->bCnt; s_pakStageM408 += lv->mCnt;
+                s_pakLiveCopies408++;
+                continue;
+            }
+            unsigned int off408 = s_pakSecIdx377[sl->sec * 2], len408 = s_pakSecIdx377[sl->sec * 2 + 1];
+            if (!off408 || !len408) { sl->st = 1; continue; }
+            if (budSecs408 > 0 && (budSecs408 >= PAK408_STEP_SECS || budBytes408 + len408 > (unsigned int)PAK408_STEP_BYTES)) break; // 408-STREAM: Budget (Einzelsektion darf es ueberschreiten)
+            unsigned int tt408 = cpu_ticks();
+            pakLoadSector408(sl);
+            s_pakTicks408 += cpu_ticks() - tt408;
+            budBytes408 += len408; budSecs408++; s_pakDiscSecs408++;
+        }
+    } else {
+        for (int i = 0; i < 9; i++) s_pakStage408[i].st = 1; // 408-STREAM: ohne PAK leeres Fenster
+    }
+    for (int i = 0; i < 9; i++) {
+        if (!s_pakStage408[i].st) return false; // 408-STREAM: Fenster noch alt (konsistent)
+    }
+    pakCommit408(psx, psy); // 408-STREAM: konsistenter Wechsel in einem Schritt
+    s_pakActive408 = false;
+    return true;
+}
+
+static void pakStreamSection(int psx, int psy) { // 408-STREAM: synchron zuende schreiten (nur force-Pfad Start/QA)
+    while (!pakStep408(psx, psy)) {
+    }
+}
+
+static void updateSecStates408(int psx, int psy) { // 408-STREAM: secSt/Kollision je Schritt konsistent halten
+    int nFull = 0, nLod = 0, nOff = 0;
+    for (int i = 0; i < numCpuBoxes; i++) {
+        CpuBox *b = &cpuBoxes[i];
+        int st = secStateForSec(b->sec, b->cen[0], b->cen[1], psx, psy);
+        if (st == 2 && b->rad > SEC_SIZE) st = 1; // Grasplatten nie ganz weg
+        b->secSt = st;
+        if (st == 0) nFull++; else if (st == 1) nLod++; else nOff++;
+    }
+    for (int i = 0; i < numCpuMeshes; i++)
+        cpuMeshes[i].secSt = (uint8)secStateFor(cpuMeshes[i].x, cpuMeshes[i].y, psx, psy);
+    for (int i = 0; i < numWallCols; i++) {
+        WallCol *wc = &wallCols[i];
+        float cx = (wc->minX + wc->maxX) * 0.5f, cy = (wc->minY + wc->maxY) * 0.5f;
+        wc->secSt = secStateForSec(wc->sec, cx, cy, psx, psy);
+    }
+} // 408-STREAM
+
 static void updateSections(bool force) {
     int psx = secSX(playerX), psy = secSY(playerY);
-    if (!force && psx == s_lastSecX && psy == s_lastSecY) return;
-    pakStreamSection(psx, psy); // R15 Disc-Chunks (3x3) nachladen
+    if (!force && psx == s_lastSecX && psy == s_lastSecY && !s_pakActive408) return; // 408-STREAM
+    if (!force) { // 408-STREAM: ein Budget-Schritt je Bild; Live-Fenster bleibt bis zum Commit alt
+        if (!pakStep408(psx, psy)) { updateSecStates408(psx, psy); return; } // 408-STREAM: keine Warteblockade
+    } else {
+        pakStreamSection(psx, psy); // R15 Disc-Chunks (3x3) nachladen (synchron: Start/QA)
+    }
     unsigned int t0 = cpu_ticks();
     int nFull = 0, nLod = 0, nOff = 0;
     for (int i = 0; i < numCpuBoxes; i++) {
@@ -947,9 +1915,10 @@ static void updateSections(bool force) {
         wc->secSt = secStateForSec(wc->sec, cx, cy, psx, psy);
     }
     s_lastSecX = psx; s_lastSecY = psy;
+    meshGridBuild398(psx, psy); // 398-MESHGRID: Eintraege zur neuen Spieler-Sektion (secSt oben unveraendert)
     printf("section load sx=%d sy=%d full=%d lod=%d off=%d boxes=%d meshes=%d walls=%d ms=%.2f\n",
            psx, psy, nFull, nLod, nOff, numCpuBoxes, numCpuMeshes, numWallCols,
-           (double)(cpu_ticks() - t0) / 147456.0);
+           (double)(cpu_ticks() - t0) / 294912.0);
     fflush(stdout);
 }
 // Springen (KREUZ): Hoehe ueber Boden, Vertikalgeschwindigkeit und
@@ -1090,7 +2059,8 @@ enum NpcKind { NPC_RESIDENT = 0, NPC_POLICE = 1, NPC_SECURITY = 2,
 enum ShotResult { SHOT_SAFE = 0, SHOT_WASTE = 1, SHOT_FAIL = 2 };
 enum PaperStatus { PAPER_OPEN = 0, PAPER_FAULTY = 1, PAPER_DONE = 2 };
 enum ModalKind { MODAL_NONE = 0, MODAL_WASTE = 1, MODAL_COMPLAINT = 2,
-                 MODAL_TAX = 3, MODAL_ROBBERY = 4, MODAL_HOME = 5 };
+                 MODAL_TAX = 3, MODAL_ROBBERY = 4, MODAL_HOME = 5,
+                 MODAL_DORF394 = 6 }; // 394-DORFMISSION
 
 struct Npc {
     Figure fig;
@@ -1236,7 +2206,13 @@ static const char *kInvDesc[INV_COUNT] = {
     "WERKZEUG: SCHRECKT EINDRINGLINGE", "FEHLERAKTE ERLEDIGT"};
 static int invCount[INV_COUNT] = {0, 0, 0, 0, 0, 0, 0, 0, 0};
 static float invCoffeeT = 0.0f;   // Restzeit des Kaffee-Sprint-Boosts
-static int pauseTab = 0;          // 0 = Status/Missionen, 1 = Inventar
+static int pauseTab = 0;          // 0 = Status, 1 = Inventar, 2 = Karte (458)
+static int pauseMapZoom = 0;      // 458-KARTE: 0=Gesamt, 1..3 Zoom
+static float pauseMapCX = 0.0f, pauseMapCY = 0.0f; // 458: View-Mitte (Welt)
+static bool pauseMapInit = false; // 458: Mitte einmal auf Spieler setzen
+static bool pauseMapLabels = true; // 458: POI-Namen in der Karte (Viereck)
+static const float kPauseMapViewW458[4] = {3504.0f, 1200.0f, 600.0f, 250.0f}; // [[458-KARTE-VIEW]]
+static const float kPauseMapPlotW458 = 267.0f, kPauseMapPlotH458 = 240.0f; // [[458-KARTE-PLOT]]          // 0 = Status/Missionen, 1 = Inventar
 static int invSel = 0;            // Auswahl im Inventar-Tab (0..8)
 struct InvPickup {
     float x, y;
@@ -1309,6 +2285,7 @@ static float corpseCallT = 0.0f;
 static const int kMuellFee = 10;     // Sperrmuell-Gebuehr je Asylant
 static const int kStaatsBusse = 25;  // Busse fuer Schuss auf Staatsbuerger
 static bool staatsBusseOffen = false; // wird nach dem Checkpoint-Reload gebucht
+static int festnahmeBusseOffen393 = 0; // 393-CHECKPOINT: EUR, wird nach dem Reload gebucht
 
 enum GameState { GS_PLAY = 0, GS_FAIL = 1, GS_MENU = 2 };
 static int gameState = GS_PLAY;
@@ -1887,6 +2864,64 @@ static void addNotoriety(int stars, const char *reason) {
         sfxPlay(SFX_SIREN);
     }
 }
+
+// === 393-CHECKPOINT BEGIN (reine Regeln; _test-Harness extrahiert sie) ===
+// Festnahme-Uebergang konsistent: Die 50-EUR-Strafe wird NICHT live vor
+// dem Reload gebucht (loadCheckpoint wuerde sie mit Geld/Stand aus dem
+// Checkpoint ueberschreiben - Mischzustand), sondern offen gemerkt und
+// erst NACH dem Zurueckstellen aus dem Checkpoint gebucht (wie die
+// Staatsbuesse). Verfolger-Figuren und das Polizeiauto kehren an ihre
+// Posten zurueck, damit kein Sofort-Bust am Spawn entsteht. Gespeichert
+// wird im geklauten Wagen der echte Bulli (savedBulli*), nicht die
+// Position des Fremdwagens; die Spielfigur steht nach dem Laden nie
+// mitten im Bulli (Fahr-Sync). Keine neuen Checkpoint-Felder: alte
+// Staende laden unveraendert (Pending ist reine Sitzungsvariable).
+static const int kFestnahmeBusse393 = 50;
+static int ck393ClampOffen(int offen) { return offen < 0 ? 0 : offen; }
+static int ck393BustPending(int offenAlt, int busse) {
+    return ck393ClampOffen(offenAlt) + ck393ClampOffen(busse);
+}
+static void ck393SaveBulliPos(int stolenIdx,
+                              float bulliX, float bulliY, float bulliYaw,
+                              float bulliTank,
+                              float savedX, float savedY, float savedYaw,
+                              float savedTank,
+                              float *outX, float *outY, float *outYaw,
+                              float *outTank) {
+    if (!outX || !outY || !outYaw || !outTank) return;
+    if (stolenIdx >= 0) {
+        *outX = savedX; *outY = savedY;
+        *outYaw = savedYaw; *outTank = savedTank;
+    } else {
+        *outX = bulliX; *outY = bulliY;
+        *outYaw = bulliYaw; *outTank = bulliTank;
+    }
+}
+static void ck393SeparateFromBulli(float px, float py, float bx, float by,
+                                   float byaw, float *outX, float *outY) {
+    if (!outX || !outY) return;
+    *outX = px; *outY = py;
+    float dx = px - bx, dy = py - by;
+    if (dx * dx + dy * dy < 0.000001f) { // Fahr-Sync: Figur = Bulli-Mitte
+        float rx = -sinf(byaw), ry = cosf(byaw);
+        *outX = bx - rx * 1.6f; *outY = by - ry * 1.6f;
+    }
+}
+static void ck393ResetPursuer393(int kind, int dead,
+                                 float homeX, float homeY, float homeYaw,
+                                 float *curX, float *curY, float *yaw,
+                                 float *startleX, float *startleY,
+                                 float *atkCd, float *shootCd, float *downT) {
+    if (!curX || !curY || !yaw || !startleX || !startleY
+        || !atkCd || !shootCd || !downT) return;
+    if (kind != NPC_POLICE && kind != NPC_SECURITY
+        && kind != NPC_TAXOFFICER) return;
+    if (dead) { *downT = 25.0f; return; } // wie downNpcPerson (25 s)
+    *curX = homeX; *curY = homeY; *yaw = homeYaw;
+    *startleX = homeX; *startleY = homeY;
+    *atkCd = 0.0f; *shootCd = 0.0f;
+}
+// === 393-CHECKPOINT END ===
 // Spieler bekommt Schaden (Nahkampf, Polizeischuss, Fahrzeug, Fall):
 // sichtbarer Rueckstoss weg von der Quelle, Warnton, Protokoll.
 // Bei 0 LP: Krankenhaus -> GS_FAIL -> Checkpoint mit vollen LP.
@@ -4124,6 +5159,61 @@ static bool villageKreditOffen() {
     for (int i = 0; i < penaltyCount; i++)
         if (strcmp(penalties[i].name, "KREDIT") == 0) return true;
     return false;
+}
+// ---- 392-WAND HOOK: Wand-Aufloesung mit Eintrittsseiten-Austritt ----
+// Kreis gegen alle WallCols (Einzelpass in Bau-Reihenfolge, wie bisher).
+// Landet das Zentrum durch einen Schritt IM Kasten, schiebt die
+// Aufloesung durch die Seite hinaus, von der der Schritt kam
+// (prevx/prevy = Position VOR dem Schritt), statt durch die naechste
+// Kante: sonst wirft ein grosser Sprintschritt den Spieler durch
+// 0,35-m-Waende (bei dt=0,05 und CFG-Sprint 9,0 x Bunny 1,48 belegt).
+// mode 0 = Spieler (secSt-Filter), mode 1 = NPC (Abschnittsfenster
+// +-2 um die Figur). Fallback (prev im Kasten: Rueckstoss/Auto)
+// bleibt die bisherige Naechst-Kanten-Wahl.
+static float clampf(float v, float lo, float hi);
+static void resolveWalls392(float *px, float *py, float rad,
+                            float prevx, float prevy, int mode) {
+    int nsx = secSX(*px), nsy = secSY(*py);
+    for (int i = 0; i < numWallCols; i++) {
+        const WallCol *wc = &wallCols[i];
+        if (mode) {
+            float wcx = (wc->minX + wc->maxX) * 0.5f, wcy = (wc->minY + wc->maxY) * 0.5f;
+            int wdx = secSX(wcx) - nsx, wdy = secSY(wcy) - nsy;
+            if (wdx > 2 || wdx < -2 || wdy > 2 || wdy < -2) continue;
+        } else if (wc->secSt == 2) continue; // R12: ferne Abschnitte ueberspringen
+        float cx = clampf(*px, wc->minX, wc->maxX);
+        float cy = clampf(*py, wc->minY, wc->maxY);
+        float dx = *px - cx, dy = *py - cy;
+        float d2 = dx * dx + dy * dy;
+        if (d2 > 0.000001f) {
+            if (d2 < rad * rad) {
+                float d = sqrtf(d2);
+                *px = cx + dx / d * rad;
+                *py = cy + dy / d * rad;
+            }
+        } else {
+            float left = *px - (wc->minX - rad);
+            float right = (wc->maxX + rad) - *px;
+            float down = *py - (wc->minY - rad);
+            float up = (wc->maxY + rad) - *py;
+            int pick = -1; // 0 links, 1 rechts, 2 unten, 3 oben
+            float best = 0.0f;
+            if (prevx < wc->minX) { pick = 0; best = left; }
+            else if (prevx > wc->maxX) { pick = 1; best = right; }
+            if (prevy < wc->minY) { if (pick < 0 || down < best) { pick = 2; best = down; } }
+            else if (prevy > wc->maxY) { if (pick < 0 || up < best) { pick = 3; best = up; } }
+            if (pick < 0) { // prev im Kasten: bisherige Naechst-Kanten-Wahl
+                pick = 0; best = left;
+                if (right < best) { pick = 1; best = right; }
+                if (down < best) { pick = 2; best = down; }
+                if (up < best) { pick = 3; best = up; }
+            }
+            if (pick == 0) *px = wc->minX - rad;
+            else if (pick == 1) *px = wc->maxX + rad;
+            else if (pick == 2) *py = wc->minY - rad;
+            else *py = wc->maxY + rad;
+        }
+    }
 }
 // ---- Physische Tueren: Oeffnen bei Annaeherung, Kollision am Blatt ----
 // Wird je Bild VOR der Wand-Kollision aufgerufen (nach der Bewegung):
@@ -6413,8 +7503,10 @@ static void saveCheckpoint() {
         checkpoint.penalties[i] = penalties[i];
     checkpoint.hasBroom = hasBroom;
     checkpoint.hasGarlic = hasGarlic;
-    checkpoint.bulliX = bulliX; checkpoint.bulliY = bulliY;
-    checkpoint.bulliYaw = bulliYaw; checkpoint.bulliTank = bulliTank;
+    ck393SaveBulliPos(stolenCarIdx, bulliX, bulliY, bulliYaw, bulliTank,
+                      savedBulliX, savedBulliY, savedBulliYaw, savedBulliTank,
+                      &checkpoint.bulliX, &checkpoint.bulliY,
+                      &checkpoint.bulliYaw, &checkpoint.bulliTank); // 393: im Fremdwagen echten Bulli merken
     checkpoint.bulliCargo = bulliCargo;
     checkpoint.bulliCargoLv = bulliCargoLv;
     checkpoint.bulliTankLv = bulliTankLv;
@@ -6540,6 +7632,12 @@ static void loadCheckpoint() {
         npcs[i].stunT = 0.0f;
         npcs[i].boxGuardT = 0.0f;
         npcs[i].boxStam = 100.0f;
+        ck393ResetPursuer393(npcs[i].kind, npcs[i].dead ? 1 : 0,
+                             npcs[i].homeX, npcs[i].homeY, npcs[i].homeYaw,
+                             &npcs[i].curX, &npcs[i].curY, &npcs[i].yaw,
+                             &npcs[i].startleX, &npcs[i].startleY,
+                             &npcs[i].atkCd, &npcs[i].shootCd,
+                             &npcs[i].downT); // 393: Verfolger heim, kein Sofort-Bust
     }
     for (int i = 0; i < 6; i++) wasteActive[i] = false;
     wasteCount = 0;
@@ -6577,6 +7675,13 @@ static void loadCheckpoint() {
         printf("staatsbusse booked=%d penalties=%d geld=%d\n",
                kStaatsBusse, penaltyCount, geld);
     }
+    if (festnahmeBusseOffen393 > 0) { // 393: Festnahme-Strafe ueberlebt den Reload
+        int fb393 = ck393ClampOffen(festnahmeBusseOffen393);
+        addPenalty("FESTNAHME", fb393);
+        festnahmeBusseOffen393 = 0;
+        printf("festnahme booked393 amount=%d penalties=%d geld=%d\n",
+               fb393, penaltyCount, geld);
+    }
     hasBroom = checkpoint.hasBroom;
     hasGarlic = checkpoint.hasGarlic;
     bulliX = checkpoint.bulliX; bulliY = checkpoint.bulliY;
@@ -6589,6 +7694,10 @@ static void loadCheckpoint() {
     if (bulliTank < 0.0f) bulliTank = 0.0f;
     if (bulliCargo > bulliMaxLoad()) bulliCargo = bulliMaxLoad();
     if (bulliCargo < 0) bulliCargo = 0;
+    { float sx393 = playerX, sy393 = playerY;
+      ck393SeparateFromBulli(playerX, playerY, bulliX, bulliY, bulliYaw,
+                             &sx393, &sy393);
+      playerX = sx393; playerY = sy393; } // 393: nicht in der Bulli-Mitte stehen
     goalKind = checkpoint.goalKind;
     goalIdx = checkpoint.goalIdx;
     goalTimeLeft = checkpoint.goalTimeLeft > 0.0f
@@ -6624,7 +7733,8 @@ static void loadCheckpoint() {
         if (staffLv[i] < 0) staffLv[i] = 0;
         if (staffLv[i] > 3) staffLv[i] = 3;
     }
-    milestoneMask = checkpoint.milestoneMask & 0x3FFu;
+    milestoneMask = checkpoint.milestoneMask & 0x7FFu; // 394-DORFMISSION: Bit 10 = Dorfmission fertig (Zaehler nutzt nur Bits 0..9)
+    dorf394ResetVolatile(); // 394-DORFMISSION: fluechtigen Stand beim Laden zuruecksetzen
     incrEarned = checkpoint.incrEarned < 0 ? 0 : checkpoint.incrEarned;
     incrStations = checkpoint.incrStations < 0 ? 0 : checkpoint.incrStations;
     incrDeliveries = checkpoint.incrDeliveries < 0 ? 0 : checkpoint.incrDeliveries;
@@ -6714,6 +7824,7 @@ static void loadCheckpoint() {
     vmAimBlend = 0.0f; vmRecoilT = 0.0f;
     drivingBulli = false;
     bulliSpeed = 0.0f; bulliSteer = 0.0f; bulliLook = 0.0f;
+    ck393ResetPoliceCar393(); // 393: Polizeiauto zurueck an den Spurstart
     if (bulliMeshIdx >= 0 && bulliMeshIdx < numCpuMeshes) {
         cpuMeshes[bulliMeshIdx].x = bulliX;
         cpuMeshes[bulliMeshIdx].y = bulliY;
@@ -6940,6 +8051,12 @@ static const float kPitchMax = 1.25f; // ~72 degrees each way
 // Wandabstand um 0,35 m gestrafft: Boom max. 3,05 m statt 3,4 m und
 // Wand-Aufweitung 0,63 m statt 0,28 m, damit hintere Hallenwaende
 // nie am unteren Bildrand hereinschauen.
+static float ah423Damp(float dt, float rate) { // 423-FAHRGEFUEHL: 1-exp(-rate*dt), dt-unabhaengige Zeitkonstante
+    float a = 1.0f - expf(-rate * dt); // 423-FAHRGEFUEHL
+    if (a < 0.0f) a = 0.0f; // 423-FAHRGEFUEHL
+    if (a > 1.0f) a = 1.0f; // 423-FAHRGEFUEHL
+    return a; // 423-FAHRGEFUEHL
+} // 423-FAHRGEFUEHL
 static void computeCameraPos(float eye[3], float tgt[3]) {
     // 1:1-Skala GTA-PS2-Weitgefuehl: Fuss dist 4,30 Auge 2,02 Ziel 1,68; Bulli dist 8,40 Auge 3,40 Ziel 1,30.
     float bob = sinf(walkPhase) * 0.025f * swingAmp;
@@ -6960,6 +8077,30 @@ static void computeCameraPos(float eye[3], float tgt[3]) {
             if (blocked) break;
             dist = d;
         }
+        {   // 423-FAHRGEFUEHL: Wand-Probe liefert dist in 0,35-m-Stufen;
+            // Ausfahren des Abstands gedrosselt (6 m/s), Einziehen
+            // sofort (Kamera nie in der Wand), Sprung bei Teleport
+            // sofort. Auge und Ziel bleiben starr am Bulli (kein Lag).
+            static float camDist423 = -1.0f; // 423-FAHRGEFUEHL
+            static float camClock423 = -1.0f; // 423-FAHRGEFUEHL
+            static float camLastX423 = 0.0f, camLastY423 = 0.0f; // 423-FAHRGEFUEHL
+            float dtCam = 0.0f; // 423-FAHRGEFUEHL
+            if (camClock423 >= 0.0f) dtCam = gameClock - camClock423; // 423-FAHRGEFUEHL
+            if (dtCam < 0.0f) dtCam = 0.0f; // 423-FAHRGEFUEHL
+            if (dtCam > 0.05f) dtCam = 0.05f; // 423-FAHRGEFUEHL
+            camClock423 = gameClock; // 423-FAHRGEFUEHL
+            float jx423 = bulliX - camLastX423, jy423 = bulliY - camLastY423; // 423-FAHRGEFUEHL
+            camLastX423 = bulliX; camLastY423 = bulliY; // 423-FAHRGEFUEHL
+            if (camDist423 < 0.0f || jx423 * jx423 + jy423 * jy423 > 9.0f) { // 423-FAHRGEFUEHL: Start/Teleport sofort
+                camDist423 = dist; // 423-FAHRGEFUEHL
+            } else if (dist < camDist423) { // 423-FAHRGEFUEHL: Einziehen sofort (nie in die Wand)
+                camDist423 = dist; // 423-FAHRGEFUEHL
+            } else { // 423-FAHRGEFUEHL: Ausfahren gedrosselt (keine 0,35-m-Spruenge)
+                float wd423 = 6.0f * dtCam; // 423-FAHRGEFUEHL
+                if (dist - camDist423 > wd423) camDist423 += wd423; else camDist423 = dist; // 423-FAHRGEFUEHL
+            } // 423-FAHRGEFUEHL
+            dist = camDist423; // 423-FAHRGEFUEHL
+        } // 423-FAHRGEFUEHL
         eye[0] = bulliX - fx2 * dist;
         eye[1] = bulliY - fy2 * dist;
         eye[2] = 3.4f;
@@ -7705,21 +8846,34 @@ static void buildVillageBuilding(const VillageBuilding *b) {
         // Grundriss-Drehung yaw, keine librw-Atomics/Details. Sichtbar
         // erst in der Fog-/Cull-Reichweite (<=224 m // 353-sicht), Kollision als
         // AABB um das gedrehte Rechteck. PS2-tauglich bei 1000+ Haeusern.
+        hausBelegInitTables357(); // 357-HAUSBELEG
         float cy7 = cosf(b->yaw), sy7 = sinf(b->yaw);
         float ax0[3] = {cy7, sy7, 0.0f}, ax1[3] = {-sy7, cy7, 0.0f}, ax2[3] = {0.0f, 0.0f, 1.0f};
         float wallH = b->hoehe > 0.5f ? b->hoehe * 1.35f : 5.8f; // OSM-Massstab angehoben (vorher 3,0-3,8 m)
         float minH7 = (w * d >= 120.0f) ? 6.5f : 5.8f; // Mindesthoehe: Wohnhaus 5,8 m, grosse Grundrisse 6,5 m
         if (wallH < minH7) wallH = minH7;
+        float rise7 = d * 0.32f; if (rise7 < 1.2f) rise7 = 1.2f; if (rise7 > 3.2f) rise7 = 3.2f; // 412-AUSSENHAUS: Dachanstieg wie PAK-Generator
+        float slp7 = sqrtf((d * 0.5f + 0.3f) * (d * 0.5f + 0.3f) + rise7 * rise7); // 412: Sparrenlaenge
+        float band7 = 0.65f + (rise7 * 0.3f - 0.07f * slp7) / (d * 0.5f + 0.3f); // 412: Traufband bis 0,10 m unter die PAK-Dachplatten-Unterseite
         float cenW[3] = {x, y, wallH * 0.5f - 0.10f};
         int wi7 = appendCpuBox(cenW, ax0, ax1, ax2, w * 0.5f, d * 0.5f,
-                               wallH * 0.5f + 0.10f, 0.0f, wall);
+                               wallH * 0.5f + 0.10f + band7, 0.0f, wall); // 412-AUSSENHAUS: Wandkasten bis Traufe (schliesst 0,55-m-Schlitz)
         if (wi7 >= 0) {
             cpuBoxes[wi7].pattern = 7;
+            cpuBoxes[wi7].texSide = wallTex412(b->wr, b->wg, b->wb); // 412-AUSSENHAUS: Putz/Klinker massstaeblich
+            s_boxHouse[wi7] = (short)s_curHouse357; // 357-HAUSBELEG
             cpuBoxes[wi7].colB = makeColor(b->wr * 82 / 100, b->wg * 82 / 100, b->wb * 82 / 100);
         }
         float cenR[3] = {x, y, wallH + 0.35f};
-        appendCpuBox(cenR, ax0, ax1, ax2, w * 0.5f + 0.18f, d * 0.5f + 0.18f,
-                     0.45f, 0.0f, sign);
+        int slab7 = appendCpuBox(cenR, ax0, ax1, ax2, w * 0.5f + 0.18f, d * 0.5f + 0.18f,
+                     0.45f, 0.0f, sign); // 357-HAUSBELEG: Slot fuer Suppression
+        if (slab7 >= 0) s_boxHouse[slab7] = (short)s_curHouse357; // 357-HAUSBELEG
+        if (slab7 >= 0) cpuBoxes[slab7].texTop = TEX_ROOF; // 412-AUSSENHAUS: Fallback-Dachplatte als Ziegel
+        if (s_numTyp7Slabs357 < 2048) { // 357-HAUSBELEG
+            Typ7Slab357 *s7e = &s_typ7Slabs357[s_numTyp7Slabs357++];
+            s7e->bIdx = s_curHouse357; s7e->wallIdx = wi7; s7e->slabIdx = slab7;
+            s7e->x = x; s7e->y = y; s7e->w = w; s7e->d = d; s7e->yaw = b->yaw;
+        }
         float ex7 = fabsf(cy7) * w * 0.5f + fabsf(sy7) * d * 0.5f;
         float ey7 = fabsf(sy7) * w * 0.5f + fabsf(cy7) * d * 0.5f;
         addCollisionBox(x, y, ex7 * 2.0f, ey7 * 2.0f);
@@ -7733,7 +8887,9 @@ static void buildVillageBuilding(const VillageBuilding *b) {
         float hyaw = b->tuerNord ? 0.0f : 3.14159265f;
         int tr = 64 + (b->wr >> 1), tg = 64 + (b->wg >> 1), tb = 64 + (b->wb >> 1);
         float hsz = (hm == MESH_HOUSE_A || hm == MESH_HOUSE_A_HD) ? 1.90f : 2.05f; // Vertikal-Skalierung: Gesamt ~9,7/9,8 m (vorher 4,2 m)
-        addMeshInst(hm, x, y, 0.0f, hyaw, w / mw, d / md, hsz, tr, tg, tb, 100.0f);
+        hausBelegInitTables357(); // 357-HAUSBELEG
+        int hMesh357 = addMeshInst(hm, x, y, 0.0f, hyaw, w / mw, d / md, hsz, tr, tg, tb, 100.0f); // 357-HAUSBELEG
+        if (hMesh357 >= 0) s_meshHouse[hMesh357] = (short)s_curHouse357; // 357-HAUSBELEG
         addCollisionBox(x, y, w, d);
         addHouseDetail(b, hm, mw, md, hsz);
         if (strcmp(b->id, "kirche") && strcmp(b->id, "schule")
@@ -7808,7 +8964,7 @@ static void buildVillageBuilding(const VillageBuilding *b) {
     addWallBoxPTex(x + w * 0.5f, y, wt, d, wh, wall, 7, wallB, TEX_BRICK);
     addBox(x, doorY, wh, gap + 0.2f, wt, 0.35f, sign); // Sturz in Funktionsfarbe
     float outOff = b->tuerNord ? 0.16f : -0.16f;
-    float signZ = b->typ == 0 ? 4.30f : b->typ == 1 ? 4.25f : b->typ == 3 ? 4.10f : 4.15f; // Schildband-Mitte (3,9-4,6 m)
+    float signZ = b->typ == 0 ? 4.45f : b->typ == 1 ? 4.25f : b->typ == 3 ? 4.10f : 4.15f; // Schildband-Mitte (3,9-4,6 m)
     addBoxPTex(x, doorY + outOff, signZ - 0.20f, w * 0.55f, 0.1f, 0.4f, sign, 6,
             makeColor(b->sr * 80 / 100, b->sg * 80 / 100, b->sb * 80 / 100), -1, -1); // Schildband: Farbe (Atlas-Quad folgt)
     addBox(x, doorY + outOff, signZ - 0.27f, w * 0.55f + 0.2f, 0.14f, 0.07f, makeColor(216, 178, 92)); // Goldleiste
@@ -7878,8 +9034,8 @@ static void buildVillageBuilding(const VillageBuilding *b) {
         float sz = signZ; // Schildband-Mitte ueber den 2,50-m-Tueren (Fassaden 5,0-7,2 m)
         // Firmenlogos gross und lesbar: Kreissparkasse Bersenbrueck
         // (zweizeilig), Thomas Philipps rot, Lex-Tankstelle gelb.
-        float sw = b->typ == 0 ? 6.4f : b->typ == 1 ? 6.6f : b->typ == 3 ? 6.0f : 4.2f;
-        float sh = b->typ == 0 ? 1.25f : b->typ == 1 ? 1.1f : b->typ == 3 ? 1.2f : 0.85f;
+        float sw = b->typ == 0 ? 5.5f : b->typ == 1 ? 6.6f : b->typ == 3 ? 6.0f : 4.2f;
+        float sh = b->typ == 0 ? 5.5f * 31.0f / 127.0f : b->typ == 1 ? 1.6110f : b->typ == 3 ? 1.4646f : 1.0252f; // 386: h=w*31/127
         int slot = b->typ == 0 ? SIGN_SPARKASSE
                  : b->typ == 1 ? SIGN_BAUMARKT
                  : b->typ == 2 ? SIGN_MARKT : SIGN_TANKSTELLE;
@@ -7892,7 +9048,7 @@ static void buildVillageBuilding(const VillageBuilding *b) {
         float segW = (w - gap) * 0.5f;
         float plaqX = x - gap * 0.5f - segW * 0.5f;
         float plaqY = doorY + (b->tuerNord ? 0.21f : -0.21f);
-        addBoxTex(plaqX, plaqY, 0.12f, 4.4f, 0.07f, 1.26f,
+        addBoxTex(plaqX, plaqY, 0.12f, 5.0548f, 0.07f, 1.26f, // 386: w=h*1023/255
                   makeColor(255, 255, 255), -1, TEX_WAND);
     }
     {   // Innenraum am Ort: Decke unter dem Dach, Leuchten, Bilder an
@@ -7970,9 +9126,9 @@ static void buildVillageBuilding(const VillageBuilding *b) {
             addCollisionBox(pumpX[pi], -29.0f, 0.9f, 0.8f);
         }
         addBox(14.8f, -29.2f, 0, 0.14f, 0.14f, 3.2f, makeColor(60, 62, 58));
-        addBox(14.8f, -29.2f, 2.6f, 1.6f, 0.14f, 0.9f, sign); // Preisschild-Tafel (Atlas-Quads beidseitig)
-        addSignQuad(SIGN_TANKSTELLE, 14.8f, -29.30f, 3.05f, 1.6f, 0.85f, -1.5708f);
-        addSignQuad(SIGN_TANKSTELLE, 14.8f, -29.10f, 3.05f, 1.6f, 0.85f, 1.5708f);
+        addBox(14.8f, -29.2f, 2.8547f, 1.6f, 0.14f, 0.3906f, sign); // Preisschild-Tafel (Atlas-Quads beidseitig) 386: 1.6x0.3906=127:31
+        addSignQuad(SIGN_TANKSTELLE, 14.8f, -29.30f, 3.05f, 1.6f, 0.3906f, -1.5708f); // 386
+        addSignQuad(SIGN_TANKSTELLE, 14.8f, -29.10f, 3.05f, 1.6f, 0.3906f, 1.5708f); // 386
         // R10: Wagen laengs am Ostende des Vorplatzes (frueher zwischen
         // den Saeulen: Kollisionsbox lag ueber der physischen Tuerlinie
         // und versperrte den einzigen Zugang zur Ladentuer).
@@ -12051,16 +13207,1330 @@ static void tree349Relocate(float *px, float *py) {
 }
 // ===== 349-FAHRBAHN-END =====
 
+// ===== 383-PAKBAUM-BEGIN =====
+// PAK-Baeume (Mesh 40/41) erhalten eine VORBERECHNETE, globale
+// Korrektur statt der 371-Laufzeitspirale je Ladung: 371 haengt vom
+// Ladungs-Register ab (Fensterzusammensetzung/Reihenfolge) und
+// sucht bei jedem Abschnittswechsel auf der Spirale weiter - im
+// Audit (alle 850 Fenster, echter Code) bekam 1 Baum je nach
+// Fenster 2 Positionen (Spread 2,38 m) und der teuerste Wechsel
+// kostete 5350 tree371PakFree-Aufrufe. Hier gilt: Position =
+// PAK-Original + Tabellen-Delta, Schluessel (Sektion, Baum-
+// Ordnung in der Sektion) direkt aus dem geladenen Datensatz.
+// Dieselbe Position in jedem Fenster, keine Suche zur Ladezeit
+// (1 Index + 2 Adds je Baum). Tabelle: 851 u16 Sektionsstarts +
+// 9390 x (2x i16 cm) = 39262 Byte, generiert von
+// gen_383_table.py gegen dieselben 349/371-Regeln (global).
+// Stamm-Kollision wie 371 uebernommen: 0,6x0,6 m je geladenem
+// PAK-Baum in einem Fenster am Ende von wallCols
+// (gPakWallBase383-Schnappschuss, t383PakReset383 spult je Ladung
+// zurueck; statische Spaet-Adds schieben das Fenster in
+// addWallCol um einen Slot, statt verloren zu gehen).
+// 383-PAKBAUM Tabelle (generiert von gen_383_table.py, nicht von Hand aendern).
+// Index je Baum: kPakTreeSecStart383[sec] + Baum-Ordnung in der Sektion.
+// Delta in cm zum PAK-Original; (0,0) = unveraendert.
+static const unsigned short kPakTreeSecStart383[851] = {
+    0, 0, 19, 43, 43, 43, 43, 58, 59, 84,
+    84, 84, 85, 90, 92, 109, 110, 132, 156, 183,
+    183, 183, 198, 198, 198, 221, 221, 238, 255, 277,
+    293, 310, 333, 333, 356, 374, 395, 409, 409, 409,
+    426, 449, 449, 474, 497, 498, 521, 526, 526, 550,
+    551, 566, 566, 595, 599, 603, 621, 621, 621, 621,
+    640, 660, 660, 662, 678, 691, 691, 713, 738, 738,
+    752, 777, 777, 777, 791, 806, 806, 806, 829, 848,
+    870, 887, 913, 933, 952, 952, 956, 974, 974, 997,
+    1000, 1023, 1041, 1041, 1041, 1059, 1059, 1079, 1079, 1079,
+    1096, 1119, 1140, 1140, 1140, 1157, 1157, 1159, 1184, 1184,
+    1202, 1203, 1219, 1235, 1257, 1257, 1276, 1279, 1295, 1296,
+    1318, 1341, 1344, 1360, 1377, 1377, 1377, 1377, 1400, 1419,
+    1434, 1455, 1455, 1455, 1477, 1503, 1526, 1541, 1556, 1580,
+    1600, 1615, 1615, 1616, 1638, 1665, 1665, 1665, 1692, 1718,
+    1718, 1748, 1748, 1749, 1749, 1749, 1765, 1785, 1804, 1804,
+    1822, 1824, 1840, 1854, 1854, 1854, 1854, 1854, 1854, 1854,
+    1854, 1854, 1873, 1873, 1873, 1889, 1909, 1912, 1937, 1957,
+    1978, 1998, 2000, 2019, 2047, 2071, 2090, 2109, 2125, 2151,
+    2169, 2195, 2201, 2201, 2203, 2222, 2249, 2266, 2286, 2309,
+    2309, 2309, 2333, 2333, 2350, 2350, 2374, 2400, 2400, 2400,
+    2423, 2424, 2446, 2472, 2490, 2490, 2495, 2515, 2517, 2540,
+    2563, 2563, 2582, 2608, 2615, 2622, 2629, 2646, 2649, 2674,
+    2708, 2724, 2724, 2724, 2744, 2767, 2784, 2800, 2818, 2818,
+    2818, 2837, 2837, 2837, 2857, 2873, 2891, 2911, 2936, 2936,
+    2956, 2957, 2959, 2978, 2978, 3004, 3008, 3013, 3020, 3030,
+    3051, 3079, 3086, 3096, 3121, 3122, 3147, 3170, 3170, 3170,
+    3189, 3189, 3208, 3223, 3223, 3223, 3223, 3239, 3263, 3293,
+    3293, 3293, 3310, 3329, 3329, 3330, 3345, 3347, 3366, 3368,
+    3371, 3376, 3393, 3411, 3413, 3441, 3450, 3450, 3472, 3495,
+    3495, 3495, 3511, 3536, 3536, 3536, 3536, 3556, 3573, 3599,
+    3599, 3623, 3649, 3666, 3666, 3692, 3692, 3692, 3718, 3721,
+    3721, 3741, 3759, 3769, 3769, 3784, 3794, 3798, 3813, 3842,
+    3868, 3893, 3893, 3914, 3935, 3935, 3951, 3951, 3967, 3967,
+    3984, 3984, 3984, 4001, 4024, 4028, 4030, 4033, 4039, 4039,
+    4041, 4051, 4055, 4079, 4099, 4123, 4141, 4170, 4170, 4174,
+    4177, 4185, 4185, 4189, 4213, 4214, 4218, 4218, 4241, 4241,
+    4242, 4262, 4286, 4286, 4286, 4286, 4288, 4289, 4289, 4311,
+    4329, 4351, 4351, 4353, 4387, 4397, 4411, 4437, 4440, 4455,
+    4469, 4482, 4482, 4487, 4498, 4519, 4538, 4538, 4559, 4582,
+    4596, 4611, 4611, 4611, 4625, 4644, 4664, 4664, 4679, 4704,
+    4704, 4705, 4729, 4729, 4730, 4754, 4778, 4802, 4822, 4831,
+    4848, 4848, 4848, 4849, 4862, 4891, 4905, 4905, 4905, 4931,
+    4931, 4932, 4952, 4958, 4981, 4999, 5025, 5025, 5025, 5041,
+    5041, 5041, 5041, 5061, 5089, 5092, 5092, 5113, 5115, 5115,
+    5133, 5147, 5161, 5170, 5188, 5188, 5188, 5189, 5206, 5216,
+    5218, 5218, 5219, 5219, 5219, 5220, 5220, 5221, 5224, 5245,
+    5269, 5269, 5269, 5289, 5289, 5289, 5313, 5315, 5332, 5359,
+    5360, 5362, 5363, 5363, 5394, 5422, 5444, 5461, 5464, 5465,
+    5476, 5485, 5503, 5511, 5540, 5553, 5581, 5592, 5626, 5644,
+    5651, 5654, 5663, 5665, 5681, 5702, 5702, 5718, 5718, 5718,
+    5744, 5745, 5773, 5789, 5789, 5804, 5809, 5818, 5847, 5852,
+    5870, 5891, 5900, 5900, 5911, 5933, 5948, 5981, 5997, 6026,
+    6043, 6065, 6091, 6095, 6096, 6096, 6121, 6123, 6123, 6123,
+    6141, 6141, 6141, 6159, 6183, 6183, 6183, 6183, 6202, 6202,
+    6205, 6207, 6214, 6229, 6257, 6278, 6293, 6316, 6328, 6351,
+    6353, 6356, 6367, 6373, 6383, 6392, 6394, 6395, 6415, 6415,
+    6433, 6455, 6480, 6501, 6501, 6501, 6501, 6501, 6501, 6516,
+    6541, 6541, 6541, 6556, 6576, 6586, 6592, 6612, 6612, 6640,
+    6660, 6662, 6662, 6670, 6673, 6698, 6698, 6722, 6723, 6723,
+    6723, 6723, 6723, 6747, 6768, 6792, 6812, 6842, 6857, 6871,
+    6885, 6908, 6910, 6910, 6936, 6953, 6979, 6996, 7013, 7039,
+    7039, 7056, 7078, 7104, 7104, 7104, 7104, 7112, 7118, 7135,
+    7135, 7151, 7174, 7174, 7174, 7189, 7204, 7204, 7204, 7205,
+    7205, 7220, 7220, 7220, 7238, 7254, 7254, 7280, 7294, 7311,
+    7329, 7329, 7329, 7354, 7354, 7354, 7354, 7354, 7354, 7378,
+    7378, 7386, 7388, 7411, 7432, 7432, 7432, 7446, 7446, 7470,
+    7470, 7470, 7486, 7509, 7512, 7530, 7553, 7553, 7568, 7570,
+    7570, 7589, 7611, 7636, 7659, 7659, 7684, 7684, 7684, 7710,
+    7727, 7727, 7727, 7747, 7748, 7755, 7757, 7757, 7778, 7778,
+    7778, 7778, 7779, 7802, 7821, 7821, 7835, 7852, 7852, 7875,
+    7894, 7911, 7936, 7949, 7967, 7967, 7967, 7986, 7986, 7986,
+    7986, 8006, 8025, 8039, 8057, 8078, 8078, 8096, 8124, 8150,
+    8151, 8151, 8168, 8168, 8168, 8168, 8195, 8195, 8195, 8216,
+    8241, 8241, 8259, 8275, 8275, 8289, 8306, 8306, 8328, 8354,
+    8354, 8378, 8378, 8392, 8392, 8392, 8415, 8435, 8435, 8457,
+    8457, 8458, 8464, 8468, 8486, 8486, 8506, 8506, 8506, 8529,
+    8529, 8529, 8544, 8546, 8564, 8579, 8599, 8599, 8599, 8615,
+    8615, 8634, 8650, 8665, 8665, 8665, 8665, 8689, 8689, 8706,
+    8706, 8729, 8749, 8766, 8766, 8784, 8806, 8811, 8811, 8838,
+    8854, 8854, 8880, 8880, 8901, 8902, 8902, 8923, 8923, 8923,
+    8948, 8948, 8965, 8981, 8981, 8996, 9021, 9047, 9047, 9047,
+    9068, 9068, 9083, 9083, 9100, 9119, 9142, 9162, 9185, 9189,
+    9204, 9225, 9227, 9247, 9247, 9269, 9293, 9293, 9293, 9293,
+    9293, 9310, 9335, 9335, 9352, 9352, 9352, 9369, 9369, 9369,
+    9390
+};
+struct PakTreeFix383 { short dxCm; short dyCm; };
+static const PakTreeFix383 kPakTreeFix383[9390] = {
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {11,11}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,120}, {60,0}, {0,0},
+    {-17,42}, {0,0}, {101,173}, {55,23}, {0,0}, {0,0}, {11,11}, {-21,21},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,60},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {32,32}, {0,0}, {0,0}, {0,0}, {-11,28}, {-69,29},
+    {0,0}, {0,0}, {270,-75}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {-64,64}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {-42,17}, {-121,159}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,75}, {0,0}, {0,30}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {69,29}, {0,0}, {0,0}, {-133,334}, {-34,278}, {-278,-34}, {0,0},
+    {51,-193}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {159,121},
+    {0,0}, {75,270}, {0,0}, {0,0}, {0,0}, {-64,64}, {0,0}, {0,0},
+    {97,40}, {0,0}, {0,0}, {0,0}, {0,0}, {0,90}, {-105,0}, {0,0},
+    {0,0}, {0,0}, {53,53}, {0,0}, {193,51}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,45}, {0,0}, {0,0}, {0,0}, {0,0}, {53,53}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {15,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {159,121}, {0,0}, {75,270}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {21,21}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {75,270},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,45}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {-42,17}, {0,0}, {0,0}, {0,0}, {0,0}, {159,121}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {-6,14}, {0,105}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {159,121}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {105,0}, {27,198}, {0,0},
+    {-55,23}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,30}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {15,0}, {34,83}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {159,121}, {121,-159}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {6,14}, {0,0}, {0,120},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {11,11},
+    {0,0}, {0,0}, {0,0}, {-83,34}, {0,120}, {0,0}, {0,0}, {69,29},
+    {0,0}, {0,0}, {23,55}, {0,0}, {15,0}, {0,0}, {0,0}, {30,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {-69,29}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {15,0}, {55,23}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {83,34}, {83,34},
+    {30,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {64,64},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {97,40},
+    {0,0}, {-40,97}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {-11,11}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {-46,111}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {75,270}, {159,121}, {-6,14}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {-51,193}, {53,53}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {27,198}, {11,11},
+    {0,0}, {-6,14}, {0,0}, {0,0}, {0,0}, {0,0}, {69,29}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {-1469,1637}, {-183,779}, {159,121}, {0,0},
+    {0,0}, {29,-69}, {40,97}, {0,0}, {0,0}, {11,11}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,90}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {159,121}, {30,0}, {0,0}, {0,0}, {42,42}, {0,0},
+    {0,0}, {105,0}, {-6,14}, {0,0}, {0,0}, {0,0}, {0,0}, {-85,85},
+    {0,0}, {0,0}, {0,0}, {85,85}, {0,0}, {0,0}, {159,121}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {111,46}, {0,0}, {0,0},
+    {0,0}, {0,0}, {-51,193}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {159,121}, {0,0}, {0,0},
+    {-55,23}, {0,0}, {0,0}, {159,121}, {0,0}, {0,0}, {0,0}, {-74,74},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {85,85}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,15}, {6,14}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {69,29}, {0,0}, {0,0}, {0,0},
+    {0,90}, {0,0}, {0,0}, {0,0}, {0,0}, {30,0}, {0,0}, {-42,42},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {-17,42}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {-173,101}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {17,42}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {15,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {120,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {650,-18}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {159,121},
+    {0,0}, {21,21}, {0,0}, {159,121}, {0,0}, {-60,0}, {75,270}, {0,0},
+    {0,0}, {-105,0}, {0,0}, {-278,-34}, {14,6}, {0,0}, {0,0}, {90,0},
+    {0,0}, {0,0}, {-198,27}, {0,0}, {0,0}, {101,173}, {0,0}, {0,0},
+    {0,0}, {85,85}, {0,0}, {0,0}, {0,0}, {0,60}, {120,0}, {0,0},
+    {0,0}, {0,0}, {159,121}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {11,28}, {0,0},
+    {0,0}, {0,0}, {111,46}, {0,0}, {-21,21}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {15,0}, {0,75},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {75,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {75,270}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {27,198}, {0,0}, {0,0},
+    {15,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {75,270},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {30,0}, {0,0}, {0,0}, {0,0}, {-28,11}, {0,0}, {0,0},
+    {29,69}, {0,0}, {0,0}, {0,0}, {-46,111}, {0,0}, {159,121}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {29,69},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {-55,23}, {0,0}, {0,0}, {-32,-32}, {0,0}, {-97,40},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {-17,42},
+    {0,0}, {0,0}, {0,0}, {0,0}, {-270,75}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {-64,64}, {0,0}, {159,121}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {-445,67}, {-121,159}, {-138,244}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {69,29},
+    {0,0}, {0,0}, {159,121}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {29,69}, {0,0}, {0,0}, {278,34}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {-51,193}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {-29,69}, {0,0}, {0,0},
+    {0,0}, {0,0}, {-85,85}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {-6,14}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {159,121}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {1465,323}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {-32,32}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {159,121}, {-51,193}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {159,121}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {159,121}, {0,0}, {0,0}, {-40,97},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {29,69}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {-17,42}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {28,11}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {-121,159}, {0,0}, {0,0}, {0,0}, {11,28}, {0,0},
+    {159,121}, {0,0}, {34,83}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {42,42}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {40,97}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {15,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,15}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {-28,11}, {0,0}, {30,0}, {0,0}, {0,0}, {0,0},
+    {11,11}, {0,0}, {0,0}, {0,0}, {-11,28}, {0,0}, {0,0}, {0,0},
+    {-83,34}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {-23,55}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {-74,74}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {6,14},
+    {0,0}, {0,0}, {11,11}, {0,0}, {-34,83}, {0,0}, {0,0}, {40,97},
+    {0,0}, {0,0}, {69,29}, {0,0}, {0,0}, {75,270}, {97,40}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {607,232}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {46,111}, {0,0}, {0,0},
+    {15,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {75,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {60,0},
+    {0,0}, {0,75}, {120,0}, {0,0}, {0,0}, {-55,23}, {64,64}, {0,0},
+    {159,121}, {0,0}, {0,0}, {0,0}, {159,121}, {0,0}, {0,0}, {270,-75},
+    {105,0}, {45,0}, {0,0}, {0,0}, {-11,11}, {0,30}, {0,0}, {0,0},
+    {0,0}, {0,0}, {159,121}, {-331,142}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {-28,11}, {0,0}, {101,173}, {0,0}, {0,0}, {21,21},
+    {0,0}, {0,0}, {0,0}, {0,0}, {-173,101}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {-64,64}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {97,40}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {17,42}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {159,121}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {-32,32}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {30,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {-11,28}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {159,121}, {0,0},
+    {64,64}, {0,0}, {0,0}, {0,0}, {85,85}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {23,55}, {0,0}, {101,173}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {-64,64}, {74,74}, {0,0}, {0,0}, {0,0},
+    {34,83}, {0,0}, {0,0}, {0,0}, {-437,-109}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {159,121}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {-23,55}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {650,-18}, {0,0},
+    {0,0}, {21,21}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {75,0},
+    {0,0}, {0,0}, {75,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {-69,29}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {32,32},
+    {0,0}, {0,0}, {0,0}, {-23,55}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {-23,55}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {528,-154}, {0,0}, {-11,28}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {101,173}, {0,75}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {159,121},
+    {0,0}, {0,0}, {0,60}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,120}, {0,0}, {90,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,45}, {64,64}, {0,0}, {0,0}, {0,0}, {-11,11}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {-173,101}, {-101,-173},
+    {0,0}, {-547,-60}, {-251,258}, {-142,-331}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {429,-345}, {-360,5}, {-731,2075}, {-173,101}, {0,0}, {-528,154}, {528,-154},
+    {0,0}, {-270,75}, {0,0}, {0,0}, {0,0}, {29,69}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {362,267}, {0,0}, {0,0}, {0,0}, {17,42}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {101,173}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {-83,34}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {-53,53}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {75,270}, {-28,11}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,30}, {0,0}, {0,0}, {0,0}, {0,0},
+    {159,121}, {0,0}, {0,0}, {45,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {21,21}, {0,0}, {0,0}, {0,0}, {0,0}, {-11,28}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {159,121}, {0,0}, {45,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {-51,193}, {-74,74}, {0,0}, {0,0}, {0,0},
+    {30,0}, {-64,64}, {0,0}, {15,0}, {75,270}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {69,29}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {-97,40}, {0,0}, {111,46}, {0,0}, {-29,69},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {74,74}, {0,0}, {0,0}, {101,173}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,75},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {53,53}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {-17,42}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,15}, {0,0}, {0,90}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,120}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {75,270}, {0,0}, {0,0},
+    {0,0}, {15,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {42,42}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {40,97}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {27,198}, {0,0}, {75,270}, {0,0},
+    {0,0}, {0,0}, {0,0}, {334,133}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {-40,97}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {265,594}, {0,0}, {0,0}, {1465,323},
+    {1264,-808}, {-1713,551}, {0,0}, {0,0}, {-21,21}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {27,198}, {0,0}, {0,0}, {159,121},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {-29,69},
+    {0,0}, {0,0}, {0,0}, {0,0}, {-101,-173}, {-172,-221}, {0,0}, {0,0},
+    {0,0}, {0,0}, {270,-75}, {0,0}, {0,0}, {-173,101}, {75,0}, {0,0},
+    {0,0}, {120,0}, {0,0}, {0,0}, {-159,-121}, {0,0}, {0,0}, {0,0},
+    {0,90}, {0,0}, {0,0}, {-159,-121}, {-183,779}, {0,0}, {45,0}, {-258,-251},
+    {0,0}, {0,0}, {0,0}, {0,0}, {-232,-386}, {0,0}, {0,0}, {-34,-83},
+    {0,0}, {0,0}, {0,0}, {0,0}, {101,173}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,15}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,-105}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {120,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {101,173}, {-173,101},
+    {0,90}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {90,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {69,29},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {159,121}, {0,0}, {0,0},
+    {101,173}, {0,0}, {0,0}, {0,0}, {101,173}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {-90,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {-97,40},
+    {40,97}, {-53,53}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {11,28}, {75,270}, {83,-34}, {0,0}, {0,0}, {159,121}, {-42,42},
+    {221,-172}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {-278,-34}, {0,0}, {0,0}, {14,6}, {0,0}, {270,-75}, {0,0},
+    {0,0}, {0,0}, {0,0}, {159,121}, {0,0}, {445,-67}, {-437,-109}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {42,17}, {0,0},
+    {0,0}, {0,0}, {0,60}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {40,97}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {97,40}, {0,0}, {0,0}, {0,0}, {0,0}, {-173,101}, {0,0},
+    {-173,101}, {0,0}, {0,0}, {0,0}, {-193,-51}, {0,0}, {0,0}, {0,-120},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {-64,-64}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {362,267}, {0,0}, {0,0},
+    {101,173}, {101,173}, {0,0}, {467,-650}, {0,0}, {15,0}, {0,0}, {0,0},
+    {0,0}, {0,105}, {0,0}, {101,173}, {270,-75}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {69,-29}, {0,0}, {0,0}, {607,232}, {0,0}, {0,0},
+    {0,0}, {0,0}, {138,-244}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {30,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {-331,142}, {-258,-251}, {0,0}, {0,0}, {-75,-270}, {-360,5}, {0,0},
+    {0,0}, {0,0}, {-159,-121}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {-42,17}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {120,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {-53,53}, {0,0}, {0,0}, {-97,40}, {0,0}, {0,0}, {0,0}, {-173,101},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {23,55}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,90}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {-75,0}, {0,0}, {0,0}, {0,0},
+    {-83,34}, {120,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {-85,85}, {0,30}, {-40,97}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {120,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {-32,32}, {0,0}, {0,0}, {0,0}, {0,0}, {27,198},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {-445,67}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {159,121}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {60,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {-121,159}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {34,83}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {789,-129}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {-83,34}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {-14,-6}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {159,121}, {0,0}, {0,0}, {-60,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {-29,69}, {0,0}, {0,0},
+    {30,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {75,270}, {0,0}, {-221,172}, {-67,-445},
+    {0,0}, {0,0}, {0,0}, {0,0}, {-331,142}, {0,0}, {0,0}, {-429,345},
+    {265,594}, {-75,-270}, {0,0}, {53,53}, {0,0}, {15,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {120,0}, {0,0}, {0,0}, {-21,21},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {101,173}, {0,0},
+    {0,0}, {0,0}, {-69,29}, {0,0}, {-55,23}, {0,0}, {0,0}, {51,-193},
+    {0,0}, {0,0}, {0,0}, {27,198}, {0,0}, {11,11}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {-121,159}, {0,0}, {21,21}, {0,0}, {34,83},
+    {90,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {159,121}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {-17,42}, {0,0}, {159,121},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,45}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {159,121}, {0,0}, {0,120}, {198,-27}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {17,42}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {-64,64}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {83,34}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {75,270},
+    {0,0}, {0,0}, {-90,0}, {17,42}, {0,0}, {0,0}, {0,0}, {-85,85},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {45,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {-34,83}, {0,0}, {97,40}, {0,0}, {0,0},
+    {101,173}, {0,0}, {-121,159}, {0,0}, {0,0}, {0,0}, {0,0}, {528,-154},
+    {0,0}, {0,0}, {0,0}, {0,0}, {159,121}, {0,0}, {-111,46}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {15,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {-17,-42}, {0,0}, {-159,-121}, {-101,-173}, {0,0},
+    {-46,-111}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {129,789}, {-30,0},
+    {0,0}, {0,0}, {0,0}, {-60,0}, {0,0}, {0,0}, {0,0}, {-32,-32},
+    {-17,-42}, {0,-120}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {-331,142}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {159,121}, {27,198}, {0,0}, {0,0},
+    {-956,293}, {331,-142}, {15,0}, {18,650}, {0,0}, {0,0}, {75,270}, {-594,265},
+    {-97,40}, {0,105}, {0,0}, {0,0}, {0,0}, {331,-142}, {0,0}, {0,0},
+    {0,0}, {159,121}, {0,0}, {0,0}, {15,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {75,270},
+    {267,-362}, {183,-779}, {0,0}, {0,0}, {0,0}, {-6,14}, {0,0}, {482,264},
+    {445,-67}, {0,0}, {159,121}, {0,-45}, {-121,159}, {-133,334}, {547,60}, {-198,27},
+    {0,0}, {0,0}, {0,0}, {90,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {6,14}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {159,121}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {101,173},
+    {0,0}, {0,0}, {45,0}, {0,0}, {15,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {15,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {69,29}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {21,21}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {75,270}, {0,0}, {0,0}, {27,198}, {0,0}, {34,83}, {101,173},
+    {0,0}, {101,173}, {0,0}, {0,0}, {0,0}, {0,0}, {0,90}, {17,42},
+    {0,0}, {-67,-445}, {-23,-55}, {0,0}, {0,0}, {0,0}, {0,0}, {101,173},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {46,111}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {27,198}, {0,0}, {0,0}, {46,111},
+    {-67,-445}, {46,111}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {159,121}, {0,0}, {55,23}, {0,0},
+    {14,6}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {-75,-270},
+    {0,0}, {232,386}, {0,0}, {445,-67}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {121,-159}, {-173,101}, {0,0}, {0,0}, {101,173}, {154,528}, {0,0},
+    {-75,-270}, {0,0}, {17,42}, {15,0}, {0,0}, {0,0}, {-345,-429}, {789,-129},
+    {0,0}, {0,0}, {0,0}, {267,-362}, {594,-265}, {680,-422}, {0,45}, {265,594},
+    {0,0}, {101,173}, {0,0}, {-331,142}, {221,-172}, {95,-995}, {0,0}, {547,60},
+    {0,0}, {-331,142}, {-386,232}, {11,28}, {0,0}, {121,-159}, {0,0}, {0,0},
+    {0,0}, {-11,-11}, {11,28}, {0,0}, {0,0}, {-28,11}, {0,0}, {0,0},
+    {-32,-32}, {0,0}, {27,198}, {0,0}, {-42,17}, {-547,-60}, {-95,995}, {105,0},
+    {0,0}, {0,0}, {0,0}, {75,0}, {0,0}, {0,0}, {-27,-198}, {0,-105},
+    {-27,-198}, {-5,-360}, {0,0}, {101,173}, {17,42}, {528,-154}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {105,0}, {-109,437}, {-133,334}, {154,528}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {11,28}, {11,28}, {445,-67}, {528,-154}, {0,0},
+    {0,0}, {0,0}, {0,0}, {270,-75}, {75,270}, {0,0}, {46,111}, {0,0},
+    {0,0}, {0,0}, {0,0}, {-40,97}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {-5,-360}, {5,360},
+    {0,0}, {0,0}, {23,55}, {14,6}, {-360,5}, {0,0}, {0,0}, {362,267},
+    {-789,129}, {-120,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {29,69}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {159,121}, {0,0}, {42,17},
+    {0,0}, {75,0}, {60,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {75,270}, {0,0}, {0,0}, {0,0}, {159,121}, {42,-17},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,45}, {0,0}, {0,0},
+    {0,0}, {198,-27}, {0,0}, {46,111}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {75,270}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {40,97}, {27,198}, {0,0}, {-74,74},
+    {0,0}, {-17,42}, {97,40}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {-198,27}, {0,0}, {-45,0}, {34,83}, {0,0},
+    {0,0}, {-142,-331}, {0,0}, {0,0}, {-650,18}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {21,21}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {-55,23}, {0,0}, {0,0},
+    {75,0}, {101,173}, {0,0}, {0,0}, {0,0}, {159,121}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {293,956}, {0,0},
+    {0,0}, {594,-265}, {-331,142}, {270,-75}, {0,0}, {0,0}, {270,-75}, {0,0},
+    {-528,154}, {0,0}, {0,0}, {0,0}, {0,-105}, {105,0}, {0,0}, {30,0},
+    {0,0}, {0,0}, {-129,-789}, {14,6}, {331,-142}, {0,0}, {159,121}, {422,680},
+    {650,-18}, {15,0}, {0,0}, {-293,-956}, {0,0}, {75,270}, {0,0}, {-29,-69},
+    {607,232}, {0,0}, {0,0}, {-547,-60}, {-472,-447}, {14,6}, {0,0}, {101,173},
+    {0,0}, {27,198}, {0,0}, {0,0}, {-18,-650}, {-55,23}, {0,0}, {334,133},
+    {345,429}, {0,0}, {28,11}, {-173,101}, {0,0}, {0,0}, {0,0}, {789,-129},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {40,97},
+    {0,0}, {0,0}, {0,0}, {0,0}, {159,121}, {0,0}, {0,0}, {159,121},
+    {120,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {40,97}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {-14,6}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,15}, {0,0}, {0,0}, {0,0}, {0,0}, {0,120},
+    {0,0}, {0,0}, {-121,159}, {0,0}, {0,0}, {0,0}, {0,0}, {-120,0},
+    {0,0}, {0,0}, {0,0}, {-51,193}, {-173,101}, {0,0}, {21,21}, {0,0},
+    {75,270}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {53,53},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {27,198}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {27,198}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {21,21}, {0,0}, {0,0}, {0,0}, {0,0}, {-17,42}, {0,0},
+    {27,198}, {0,0}, {0,0}, {0,60}, {0,0}, {0,0}, {0,0}, {-32,32},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {-637,-771}, {1230,859}, {0,0}, {0,0}, {0,0}, {30,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {45,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {-23,55}, {0,0}, {0,75}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {60,0}, {30,0}, {27,198},
+    {101,173}, {0,0}, {0,0}, {0,0}, {0,0}, {32,32}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {-29,69},
+    {0,0}, {101,173}, {0,0}, {0,0}, {0,0}, {0,0}, {42,17}, {23,55},
+    {0,0}, {159,121}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,120}, {0,0},
+    {0,0}, {6,14}, {173,-101}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {15,0}, {0,0}, {0,0}, {29,69}, {0,0}, {0,0}, {0,0}, {42,17},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {-75,-270}, {0,0}, {331,-142}, {0,0}, {270,-75}, {594,-265}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {-547,-60}, {159,121}, {-60,0}, {0,0}, {0,0}, {270,-75}, {-97,40}, {-75,-270},
+    {0,0}, {0,0}, {67,445}, {-138,244}, {0,0}, {594,-265}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {75,270}, {0,0}, {0,0}, {0,0}, {14,6}, {159,121}, {0,0}, {-138,244},
+    {0,0}, {0,0}, {-67,-445}, {159,121}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {6,14}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,75},
+    {0,0}, {53,53}, {0,0}, {0,0}, {159,121}, {0,0}, {0,0}, {0,0},
+    {159,121}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {-55,23}, {0,0}, {0,0}, {0,0}, {0,0}, {53,53}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {11,11}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,120}, {0,0}, {0,0},
+    {30,0}, {0,0}, {0,0}, {0,0}, {0,0}, {-331,142}, {0,0}, {0,0},
+    {0,0}, {75,270}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {75,270}, {0,0}, {0,0}, {0,0}, {0,0}, {53,53}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {159,121}, {55,23}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {42,17}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {15,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {-121,159}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {-11,28}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {-97,40}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {32,32}, {0,0}, {0,0}, {0,60}, {0,0},
+    {0,0}, {0,0}, {120,0}, {0,0}, {0,0}, {0,0}, {0,0}, {-64,64},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,105}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {27,198}, {120,0}, {-173,101}, {0,0}, {-29,-69},
+    {0,0}, {0,0}, {-6,14}, {0,0}, {0,0}, {-173,101}, {-547,-60}, {-594,265},
+    {0,0}, {0,0}, {-101,-173}, {-101,-173}, {0,0}, {60,0}, {-221,172}, {0,0},
+    {198,-27}, {331,-142}, {90,0}, {0,0}, {-331,142}, {101,173}, {-51,193}, {40,97},
+    {0,0}, {-1135,525}, {0,0}, {-779,-183}, {0,0}, {0,0}, {-270,75}, {1249,-51},
+    {198,-27}, {-1135,525}, {0,0}, {28,11}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {23,55}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {-55,23}, {-650,18}, {0,0}, {-101,-173},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {-172,-221}, {40,97},
+    {0,0}, {75,270}, {0,0}, {0,0}, {0,0}, {422,680}, {0,0}, {0,0},
+    {0,-60}, {133,-334}, {0,0}, {0,0}, {0,30}, {360,-5}, {0,0}, {198,-27},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {-6,14}, {0,0}, {429,-345},
+    {0,0}, {0,0}, {0,15}, {0,0}, {0,0}, {0,0}, {159,121}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {101,173},
+    {-101,-173}, {75,270}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {-525,-1135}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {101,173}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {75,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,105},
+    {0,0}, {0,0}, {0,0}, {193,51}, {0,0}, {0,0}, {-198,27}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {-53,53},
+    {0,0}, {0,0}, {-74,74}, {-74,74}, {0,0}, {0,0}, {0,105}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {-67,-445}, {0,0},
+    {159,121}, {0,0}, {0,0}, {14,6}, {15,0}, {0,0}, {0,0}, {0,0},
+    {-64,-64}, {445,-67}, {183,-779}, {129,789}, {0,0}, {0,0}, {51,-193}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {83,34}, {-42,42}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {-154,-528}, {-265,-594}, {386,-232},
+    {-265,-594}, {0,0}, {0,0}, {0,0}, {0,0}, {0,-90}, {386,-232}, {15,0},
+    {0,-15}, {0,75}, {0,-120}, {-32,32}, {-547,-60}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {120,0}, {0,0}, {0,0}, {-34,-83}, {34,-278},
+    {-101,-173}, {0,0}, {64,-64}, {0,0}, {-956,293}, {-265,-594}, {-1264,808}, {0,0},
+    {-680,422}, {528,-154}, {0,0}, {-429,345}, {-270,75}, {-547,-60}, {779,183}, {0,0},
+    {0,0}, {0,0}, {265,594}, {0,0}, {0,0}, {0,0}, {18,650}, {15,0},
+    {-270,75}, {-97,40}, {0,0}, {0,0}, {0,0}, {0,0}, {51,-193}, {0,0},
+    {-60,0}, {0,0}, {0,0}, {105,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {-75,-270}, {0,0}, {-270,75}, {0,0}, {-173,101}, {-183,779}, {0,0},
+    {345,429}, {173,-101}, {0,0}, {0,0}, {0,0}, {0,0}, {0,-105}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {-362,-267}, {0,0}, {75,0}, {-11,-28},
+    {0,0}, {0,0}, {101,173}, {0,0}, {0,0}, {0,0}, {-120,0}, {0,0},
+    {0,0}, {0,0}, {-120,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {-173,101}, {0,0}, {0,0}, {6,14}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {111,46},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {429,-345}, {0,0},
+    {0,0}, {5,360}, {-278,-34}, {0,0}, {-154,-528}, {0,0}, {0,0}, {-956,293},
+    {-21,21}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {-83,34}, {45,0}, {11,28}, {-95,995}, {0,0},
+    {0,0}, {85,-85}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {-90,0},
+    {0,0}, {0,0}, {467,-650}, {386,-232}, {0,0}, {0,0}, {-221,172}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {27,198}, {0,0}, {0,0}, {0,0}, {0,0}, {11,11}, {0,0},
+    {0,0}, {27,198}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {528,-154},
+    {0,0}, {0,0}, {0,0}, {-173,101}, {-121,159}, {0,0}, {-594,265}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,-120}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {14,6}, {29,69}, {101,173}, {0,0}, {331,-142}, {159,121},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {75,270}, {0,0},
+    {-34,278}, {0,0}, {0,0}, {-251,258}, {-29,69}, {-42,17}, {0,0}, {0,0},
+    {-34,-83}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {159,121}, {0,0}, {159,121},
+    {75,270}, {0,0}, {-331,142}, {90,0}, {0,0}, {0,0}, {159,121}, {0,0},
+    {0,0}, {11,11}, {11,11}, {0,0}, {101,173}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {-69,29}, {0,0}, {0,0}, {0,0},
+    {0,0}, {101,173}, {0,0}, {53,53}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {23,55}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {-956,293},
+    {883,469}, {154,528}, {-198,27}, {0,0}, {0,0}, {0,0}, {-594,265}, {0,0},
+    {251,-258}, {-105,0}, {101,173}, {154,528}, {-101,-173}, {-53,53}, {0,0}, {0,0},
+    {85,85}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {101,173}, {0,0},
+    {0,0}, {0,0}, {0,0}, {15,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {-445,67},
+    {0,0}, {360,-5}, {0,0}, {-594,265}, {0,0}, {0,0}, {0,0}, {0,0},
+    {-221,172}, {138,-244}, {0,0}, {198,-27}, {-331,142}, {0,0}, {154,528}, {-11,-28},
+    {232,386}, {0,0}, {0,0}, {0,0}, {-42,17}, {-429,345}, {-11,-28}, {-528,154},
+    {0,0}, {-221,172}, {0,0}, {469,-883}, {594,-265}, {0,0}, {101,173}, {-232,-386},
+    {0,0}, {23,55}, {27,198}, {0,0}, {-27,-198}, {53,-53}, {0,0}, {-14,-6},
+    {0,0}, {0,0}, {105,0}, {-75,-270}, {0,0}, {45,0}, {0,0}, {0,0},
+    {0,0}, {0,-90}, {0,0}, {0,0}, {0,0}, {0,0}, {-142,-331}, {-637,-771},
+    {-21,21}, {0,0}, {0,0}, {0,0}, {-883,-469}, {528,-154}, {-270,75}, {-360,5},
+    {0,0}, {0,0}, {270,-75}, {27,198}, {-650,18}, {-17,-42}, {779,183}, {0,0},
+    {0,0}, {-105,0}, {0,0}, {-90,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {18,650}, {270,-75}, {0,0}, {0,0}, {0,0}, {-198,27}, {0,0}, {0,0},
+    {0,0}, {30,0}, {-142,-331}, {0,0}, {173,-101}, {-27,-198}, {-173,101}, {154,528},
+    {0,0}, {-28,11}, {0,0}, {0,0}, {0,0}, {267,-362}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {11,28}, {0,0}, {-67,-445}, {-34,278},
+    {0,0}, {-120,0}, {0,0}, {0,0}, {0,0}, {-173,101}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {-6,14}, {0,0}, {0,0}, {0,0}, {0,0}, {-360,5}, {-75,-270}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {53,53}, {0,0},
+    {0,0}, {0,105}, {0,0}, {0,0}, {-547,-60}, {594,-265}, {0,0}, {-142,-331},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {45,0}, {15,0}, {60,0}, {159,121}, {0,0},
+    {159,121}, {142,331}, {331,-142}, {0,0}, {-17,42}, {-101,-173}, {0,0}, {-883,-469},
+    {0,0}, {0,0}, {0,0}, {-46,-111}, {0,0}, {-101,-173}, {0,0}, {121,-159},
+    {445,-67}, {0,0}, {-173,101}, {0,75}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {-32,-32}, {-547,-60}, {0,0}, {198,-27}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,-90}, {-445,67}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {53,53}, {0,0}, {0,0},
+    {0,0}, {0,-120}, {0,0}, {90,0}, {0,0}, {0,0}, {5,360}, {-142,-331},
+    {-232,-386}, {-5,-360}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {74,74}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {-21,-21}, {159,121}, {0,0}, {60,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {-69,29}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {-11,28},
+    {0,0}, {-97,40}, {0,0}, {27,198}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {101,173}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {-42,17}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {-956,293}, {0,0},
+    {-262,-1477}, {528,-154}, {0,-120}, {-133,334}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {14,6}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {29,69}, {-17,42}, {0,0},
+    {0,0}, {0,0}, {17,42}, {45,0}, {0,0}, {-29,69}, {0,0}, {0,0},
+    {0,0}, {-467,650}, {-232,-386}, {-101,-173}, {-650,18}, {270,-75}, {27,198}, {-386,232},
+    {90,0}, {0,0}, {-133,334}, {-270,75}, {198,-27}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {-547,-60}, {0,0}, {0,0}, {650,467}, {-83,34}, {-111,46},
+    {0,0}, {0,0}, {0,0}, {142,331}, {0,0}, {29,69}, {-75,0}, {0,0},
+    {-5,-360}, {0,0}, {0,0}, {-680,422}, {1173,431}, {0,0}, {528,-154}, {0,0},
+    {0,0}, {0,0}, {105,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {159,121}, {0,0},
+    {-362,-267}, {-17,42}, {0,0}, {-467,650}, {0,0}, {27,198}, {0,0}, {0,0},
+    {-34,-83}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {-5,-360}, {0,0},
+    {0,0}, {0,0}, {-360,5}, {-75,-270}, {60,-547}, {-5,-360}, {183,-779}, {-919,-847},
+    {-293,-956}, {-808,-1264}, {146,-1794}, {-1637,-1469}, {-950,-1984}, {-551,-1713}, {731,-2075}, {-950,-1984},
+    {-508,-2652}, {-508,-2652}, {224,-3292}, {-270,-3991}, {-467,650}, {0,0}, {270,-75}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {594,-265}, {-75,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {29,69}, {0,0}, {0,0}, {0,0}, {0,0}, {-17,-42}, {0,0},
+    {0,0}, {0,0}, {0,0}, {-40,97}, {0,0}, {0,0}, {331,-142}, {0,0},
+    {0,0}, {0,0}, {0,0}, {40,-97}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {60,0}, {120,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,75}, {0,0}, {0,0},
+    {0,0}, {-11,28}, {0,0}, {32,32}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {34,83}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {-42,17}, {0,0}, {0,0}, {75,270}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {278,34}, {0,0}, {60,-547}, {45,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {29,69}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {27,198}, {0,0}, {0,0},
+    {0,0}, {69,29}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {270,-75}, {0,0}, {-51,193},
+    {-221,172}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,45}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {30,0}, {0,0}, {85,85}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {159,121}, {0,0}, {0,0}, {0,0}, {0,0}, {75,270},
+    {0,0}, {0,0}, {-121,159}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {75,270}, {0,0}, {0,0},
+    {27,198}, {75,270}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {-262,-1477}, {262,1477}, {919,847}, {-1135,525}, {0,0}, {0,0}, {0,0}, {-650,18},
+    {-445,67}, {101,173}, {0,0}, {-360,5}, {-919,-847}, {0,0}, {0,0}, {262,1477},
+    {0,0}, {0,0}, {0,0}, {27,198}, {0,0}, {14,6}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {111,46}, {173,-101}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {75,270}, {0,0}, {0,0}, {0,0}, {0,0}, {-270,75},
+    {-120,0}, {528,-154}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {53,53}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {-21,21}, {0,0}, {0,0},
+    {0,0}, {0,0}, {-74,74}, {74,74}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {-5,-360}, {0,0}, {0,0}, {2652,-508},
+    {0,0}, {0,0}, {-51,-1249}, {-1135,525}, {0,0}, {-154,-528}, {146,-1794}, {-360,5},
+    {0,0}, {0,0}, {0,15}, {0,0}, {0,0}, {0,0}, {97,40}, {0,0},
+    {0,0}, {-111,46}, {0,0}, {27,198}, {159,121}, {-121,159}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {-23,55}, {0,0}, {0,0}, {0,0}, {-83,34},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,15}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {-51,193}, {90,0}, {55,23}, {6,14}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {159,121},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {45,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {-45,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {42,42}, {0,0}, {0,0}, {0,0}, {0,0}, {45,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {159,121}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {53,53}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {-11,28}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {42,42}, {0,0}, {0,0}, {0,0}, {0,105}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {21,21},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {159,121}, {-51,193}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {159,121}, {0,0}, {0,0}, {0,0}, {60,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {-42,42}, {0,0}, {45,0}, {0,0}, {0,0},
+    {60,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,120}, {0,0}, {0,0}, {-51,193}, {0,0},
+    {159,121}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {14,6}, {15,0}, {0,0},
+    {0,60}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {75,270},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,15}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,-30}, {159,121},
+    {0,0}, {173,-101}, {0,0}, {0,0}, {45,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,15}, {0,0}, {0,0}, {0,105},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {21,21}, {0,0}, {0,0}, {0,0}, {0,0}, {-121,159}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {-64,64}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {15,0}, {0,0},
+    {0,0}, {101,173}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {-64,64}, {0,0}, {0,0}, {15,0}, {0,0}, {0,0}, {40,97}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {159,121}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {64,64}, {0,0}, {0,0}, {0,0}, {30,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {101,173},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {30,0}, {0,0}, {14,6},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {101,173}, {0,0}, {159,121}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,-105}, {-154,-528}, {34,83}, {-60,0},
+    {0,0}, {547,60}, {-142,-331}, {60,-547}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {105,0}, {0,0},
+    {0,0}, {0,0}, {11,28}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {-17,42}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {-51,193}, {0,0}, {-28,11}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {-21,21}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {17,42}, {53,53}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {45,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {159,121},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {23,55}, {0,0}, {0,0}, {0,0}, {30,0},
+    {0,0}, {0,0}, {0,0}, {27,198}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {120,0}, {0,0}, {159,121},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {27,198}, {0,0}, {0,0},
+    {45,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {75,270}, {0,0}, {90,0}, {0,0}, {0,0}, {0,0},
+    {159,121}, {0,0}, {0,0}, {-42,42}, {0,0}, {23,55}, {0,0}, {0,0},
+    {83,34}, {0,0}, {0,0}, {15,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,120}, {-46,111}, {-159,-121}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {74,74},
+    {0,0}, {0,0}, {159,121}, {0,0}, {0,0}, {101,173}, {0,0}, {0,0},
+    {-23,55}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {60,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {-17,42}, {64,64}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {-97,40}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {69,29}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {-121,159}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {11,28}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {6,14}, {75,270}, {0,0}, {0,0}, {0,0}, {75,270}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {-101,-173}, {0,0}, {5,360},
+    {11,11}, {198,-27}, {0,0}, {0,0}, {0,0}, {-121,159}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {159,121}, {45,0}, {0,0},
+    {0,0}, {30,0}, {0,0}, {75,270}, {-173,101}, {0,0}, {0,0}, {0,0},
+    {53,53}, {0,0}, {0,0}, {0,0}, {159,121}, {0,0}, {0,0}, {0,0},
+    {0,0}, {105,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {75,270}, {173,-101}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {-51,193}, {0,0}, {-11,28}, {75,270}, {27,198}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {17,42}, {0,0}, {0,0}, {21,21},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {159,121}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {75,270}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {111,46}, {120,0},
+    {0,0}, {0,0}, {0,0}, {75,270}, {105,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {-29,69}, {42,17}, {0,0}, {0,0}, {159,121}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {45,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {40,97}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {28,11}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {-83,34}, {0,0}, {45,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,30}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {42,17}, {0,0}, {-64,64}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {-83,34}, {0,0}, {0,0}, {23,55}, {-40,97}, {0,0}, {159,121}, {0,0},
+    {138,-244}, {0,0}, {0,0}, {-105,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {-28,11}, {0,0}, {0,0}, {-6,14}, {-51,193}, {0,0}, {101,173},
+    {-221,172}, {0,0}, {-547,-60}, {0,0}, {0,0}, {-221,172}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {-18,-650},
+    {0,0}, {0,0}, {21,21}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {159,121}, {0,0}, {0,0}, {-23,55}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {101,173}, {-11,28}, {-90,0},
+    {42,17}, {159,121}, {0,0}, {-21,21}, {0,60}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,90}, {0,0}, {75,270},
+    {0,0}, {11,28}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {159,121}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {21,21},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {32,32}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {60,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {-42,42}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,90}, {0,0}, {0,0}, {0,0},
+    {0,0}, {40,97}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {21,21}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {45,0}, {-46,111}, {0,0}, {0,0}, {-101,-173}, {46,111}, {0,60}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {-46,111}, {0,0}, {0,0}, {75,270},
+    {11,28}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {27,198}, {0,0}, {27,198}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,120}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {-133,334}, {0,0}, {0,0}, {0,0}, {-1249,51},
+    {0,0}, {45,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {101,173}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,90},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {69,29}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {75,270}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {-34,-83}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {75,270},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {45,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {-55,23}, {11,11}, {0,0}, {0,0}, {159,121}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {46,111}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {15,0}, {0,0}, {-121,159}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {27,198},
+    {0,90}, {-193,-51}, {-11,28}, {0,0}, {29,69}, {0,0}, {0,0}, {0,0},
+    {32,32}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {101,173}, {101,173}, {0,0},
+    {0,0}, {0,0}, {0,0}, {15,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {159,121},
+    {75,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {-85,85}, {0,0}, {-51,193}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {-42,42}, {0,0}, {0,0},
+    {0,0}, {-40,97}, {-193,-51}, {101,173}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {27,198}, {0,0}, {15,0}, {159,121}, {101,173}, {0,0},
+    {-90,0}, {-956,293}, {-2652,508}, {0,-75}, {0,0}, {-97,40}, {0,0}, {0,75},
+    {-95,995}, {-1477,262}, {1230,859}, {-362,-267}, {-919,-847}, {0,0}, {0,0}, {-2075,-731},
+    {-1135,525}, {0,0}, {0,0}, {594,-265}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {-1372,1165}, {637,771}, {0,0}, {0,0}, {0,0}, {0,0}, {101,173},
+    {0,0}, {90,0}, {-120,0}, {0,0}, {32,32}, {0,0}, {159,121}, {0,0},
+    {159,121}, {85,85}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {159,121}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,45}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {30,0}, {6,14}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {159,121}, {0,0}, {0,0}, {60,0}, {0,0}, {64,64},
+    {0,0}, {0,0}, {46,111}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {75,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {6,14}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {-85,85},
+    {0,0}, {0,0}, {0,0}, {-40,97}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {55,23}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {45,0}, {0,0}, {0,0}, {0,0}, {-34,83},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {-14,6}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {6,14}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {85,85}, {45,0}, {0,0}, {30,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {45,0}, {0,0}, {0,0},
+    {0,0}, {159,121}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {60,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {129,789}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {29,69}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {-14,-6}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {75,270}, {-51,193}, {0,0}, {0,0}, {159,121}, {0,0}, {0,0},
+    {-23,55}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {159,121}, {0,0}, {0,0},
+    {0,0}, {14,6}, {159,121}, {0,0}, {0,0}, {55,23}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {159,121}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {28,11}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0},
+    {0,0}, {0,0}, {0,0}, {0,0}, {0,0}, {0,0}
+};
+static void tree383PakFix(int sec, int ord, float *px, float *py) {
+    int idx;
+    if (sec < 0 || sec >= 850 || ord < 0) return;
+    idx = (int)kPakTreeSecStart383[sec] + ord;
+    if (idx < 0 || idx >= 9390) return;
+    *px += (float)kPakTreeFix383[idx].dxCm * 0.01f;
+    *py += (float)kPakTreeFix383[idx].dyCm * 0.01f;
+}
+static void t383PakReset383(void) {
+    if (gPakWallBase383 >= 0) numWallCols = gPakWallBase383;
+    gPakWallLoad383 = false;
+}
+static void tree383PakColAppend(float x, float y) {
+    WallCol *c;
+    if (gPakWallBase383 < 0) gPakWallBase383 = numWallCols;
+    if (numWallCols >= MAX_WALL_COLS) return;
+    c = &wallCols[numWallCols++];
+    c->minX = x - 0.3f; c->maxX = x + 0.3f;
+    c->minY = y - 0.3f; c->maxY = y + 0.3f;
+    c->secSt = 0;
+    c->sec = secIndexOf(x, y);
+}
+// ===== 383-PAKBAUM-END =====
+
 static void buildOsmWorld() {
     static const float roadW[6] = {7.5f, 6.0f, 5.5f, 3.5f, 2.5f, 1.8f};
-    static const RGBA roadC[6] = {{95, 95, 98}, {102, 102, 104}, {110, 108, 102},
-                                  {128, 124, 114}, {150, 138, 112}, {168, 160, 140}};
+    // 403-belag: roadC faerbt nur noch die Box-Seiten (Rand ueber Gras);
+    // die Deckflaeche bekommt Asphalt/Kies-Textur (Modulation 128/col).
+    static const RGBA roadC[6] = {{178, 170, 150}, {172, 165, 146}, {166, 160, 140},
+                                  {150, 140, 108}, {140, 132, 100}, {130, 126, 94}};
     float axA[3] = {1, 0, 0}, axB[3] = {0, 1, 0}, axC[3] = {0, 0, 1};
     RGBA grass = makeColor(118, 134, 100);
     for (float gy2 = kWorldMinY; gy2 < kWorldMaxY; gy2 += 250.0f) {
         for (float gx2 = kWorldMinX; gx2 < kWorldMaxX; gx2 += 250.0f) {
             float cenG[3] = {gx2 + 125.0f, gy2 + 125.0f, -0.35f};
-            appendCpuBox(cenG, axA, axB, axC, 125.0f, 125.0f, 0.10f, 0.0f, grass);
+            int gi390 = appendCpuBox(cenG, axA, axB, axC, 125.0f, 125.0f, 0.10f, 0.0f, grass);
+            if (gi390 >= 0) cpuBoxes[gi390].texTop = TEX_GRASS; // 390-gras: Umland statt einfarbiger Platte
         }
     }
     for (int i = 0; i < kNumOsmRoadSegs; i++) {
@@ -12072,8 +14542,9 @@ static void buildOsmWorld() {
         float a0[3] = {ux, uy, 0.0f}, a1[3] = {-uy, ux, 0.0f}, a2[3] = {0.0f, 0.0f, 1.0f};
         int kl = sg->klasse >= 0 && sg->klasse <= 5 ? sg->klasse : 2;
         float cenS[3] = {(sg->x1 + sg->x2) * 0.5f, (sg->y1 + sg->y2) * 0.5f, -0.12f};
-        appendCpuBox(cenS, a0, a1, a2, len * 0.5f + roadW[kl] * 0.5f,
+        int ri403 = appendCpuBox(cenS, a0, a1, a2, len * 0.5f + roadW[kl] * 0.5f,
                      roadW[kl] * 0.5f, 0.04f, 0.0f, roadC[kl]);
+        if (ri403 >= 0) cpuBoxes[ri403].texTop = kl <= 2 ? TEX_ASPHALT : TEX_GRAVEL; // 403-belag
     }
     // R12: Strassenlaternen an jeder 4. OSM-Strasse (Arm zur Strasse)
     // und Baeume an jedem 4. OSM-Haus als echte Meshes. Abschnitts-
@@ -12184,8 +14655,11 @@ static void buildVillage() {
     addCollisionBox(26.0f, -20.0f, 5.0f, 4.0f);
     addCollisionBox(17.0f, 9.5f, 9.0f, 3.0f);
     addCollisionBox(17.0f, 13.3f, 9.0f, 3.0f);
-    for (int i = 0; i < kNumVillageBuildings; i++)
+    for (int i = 0; i < kNumVillageBuildings; i++) { // 357-HAUSBELEG
+        s_curHouse357 = i; // 357-HAUSBELEG
         buildVillageBuilding(&kVillageBuildings[i]);
+        s_curHouse357 = -1; // 357-HAUSBELEG
+    }
     buildOsmWorld(); // echter OSM-Ring: Grasplatten + Strassensegmente
     // Hesepe-Erweiterung: Wege zu Kirche/Schule/Bahnhof, Bahnsteig +
     // Gleise im Suedosten, zwei Bushaltestellen und Strassennamen-
@@ -12581,8 +15055,8 @@ static void buildVillage() {
         addCollisionBox(83.0f, -29.2f, 0.4f, 0.4f);
         for (int fi2 = 0; fi2 < 4; fi2++) {
             float fy4 = -65.2f + (float)fi2 * 1.4f;
-            addBox(-30.0f, fy4, -0.12f, 26.0f, 0.5f, 0.08f, makeColor(110, 128, 72));
-            addBox(10.0f, fy4, -0.12f, 22.0f, 0.5f, 0.08f, makeColor(110, 128, 72));
+            addBox(-30.0f, fy4, -0.12f, 26.0f, 0.5f, 0.08f, makeColor(122, 110, 70)); // 390-gras
+            addBox(10.0f, fy4, -0.12f, 22.0f, 0.5f, 0.08f, makeColor(122, 110, 70)); // 390-gras
         }
         // Strassennamen: Alfhausener Strasse (Bahnhof) + Bramscher Strasse (Ost).
         addBox(52.8f, -35.15f, 0.0f, 0.12f, 0.12f, 2.0f, makeColor(92, 96, 100));
@@ -12629,8 +15103,8 @@ static void buildVillage() {
         addBoxTex(125.0f, -63.0f, -0.18f, 24.0f, 6.0f, 0.06f, makeColor(124, 112, 78), TEX_GRASS, -1);
         for (int fi3 = 0; fi3 < 4; fi3++) {
             float fy5 = -65.2f + (float)fi3 * 1.4f;
-            addBox(-125.0f, fy5, -0.12f, 22.0f, 0.5f, 0.08f, makeColor(110, 128, 72));
-            addBox(125.0f, fy5, -0.12f, 22.0f, 0.5f, 0.08f, makeColor(110, 128, 72));
+            addBox(-125.0f, fy5, -0.12f, 22.0f, 0.5f, 0.08f, makeColor(122, 110, 70)); // 390-gras
+            addBox(125.0f, fy5, -0.12f, 22.0f, 0.5f, 0.08f, makeColor(122, 110, 70)); // 390-gras
         }
         // Laternen Hauptstrasse Ortsenden (10) + Suedring (11) + Ring (4)
         static const float lampX4[10][3] = {
@@ -12864,7 +15338,7 @@ static void buildRoom() {
     // kleinen Boxen) und Schriftzug LAB. Kein behördliches Siegel.
     addBox(0, -8.42f, 2.80f, 4.4f, 0.12f, 1.15f, makeColor(238, 232, 214));
     addBox(-1.55f, -8.52f, 3.03f, 0.66f, 0.06f, 0.78f, makeColor(178, 34, 34));
-    addSignQuad(SIGN_ASYLHEIM_HESEPE, 0.0f, -8.55f, 3.38f, 4.4f, 0.9f, -1.5708f);
+    addSignQuad(SIGN_ASYLHEIM_HESEPE, 0.0f, -8.55f, 3.38f, 4.4f, 1.0740f, -1.5708f); // 386: h=w*31/127
     // Physische Doppeltuer in der Hallen-Suedluecke (x -1,7..1,7):
     // Blaetter an den Angeln, oeffnen bei Annaeherung nach innen.
     registerDoor("heim-halle", -1.7f, -8.15f, 1.0f, 0.0f, 0.0f, 1.0f,
@@ -12918,7 +15392,7 @@ static void buildRoom() {
     addObstacle(-8, -4.5f, 1.7f);
     markerFrame = addBox(-8, -4.5f, 3.0f, 0.45f, 0.45f, 0.45f, goldCol);
     markerCpuIdx = lastCpuBoxIdx;
-    addSignQuad(SIGN_ANMELDUNG, -8.0f, -5.3f, 2.90f, 2.6f, 0.65f, -1.5708f);
+    addSignQuad(SIGN_ANMELDUNG, -8.0f, -5.3f, 2.90f, 2.6f, 0.6346f, -1.5708f); // 386
     // Wartebereich: Bankreihen (3er) als 3D-Modelle + Pflanze + Muelleimer
     for (int bi = 0; bi < 3; bi++) {
         addMeshInst(MESH_BENCH, -3.95f + (float)bi * 0.75f, -6.3f, 0.0f, 0.0f, 1.9f, 1.9f, 1.1f, 165, 140, 105, 30.0f);
@@ -12952,7 +15426,7 @@ static void buildRoom() {
     }
 
     buildBedArsonVisuals(); // Feature d-beds: Feuer-/Rauch-Boxen ans Schlafzimmer
-    addSignQuad(SIGN_BETTEN, -8.5f, 0.60f, 2.60f, 2.8f, 0.7f, -1.5708f);
+    addSignQuad(SIGN_BETTEN, -8.5f, 0.60f, 2.60f, 2.8f, 0.6835f, -1.5708f); // 386
     // Küche: echte 3D-Geraete (Herd, Spuele, Tisch, Toepfe, Kuehlschrank, Kisten)
     addMeshInst(MESH_STOVE, 6.6f, 5.3f, 0.0f, -1.5708f, 1.5f, 1.3f, 1.05f, 170, 170, 170, 30.0f);
     addMeshInst(MESH_SINK, 8.2f, 5.3f, 0.0f, -1.5708f, 1.7f, 1.3f, 1.15f, 180, 185, 185, 30.0f);
@@ -12964,7 +15438,7 @@ static void buildRoom() {
     addMeshInst(MESH_CRATE, 11.1f, 5.7f, 0.0f, 0.3f, 1.7f, 1.7f, 1.5f, 190, 140, 95, 30.0f);
     addMeshInst(MESH_CRATE, 11.1f, 5.7f, 0.82f, 0.7f, 1.5f, 1.5f, 1.3f, 190, 150, 105, 30.0f);
     addObstacle(11.2f, 5.8f, 0.8f);
-    addSignQuad(SIGN_KUECHE, 8.0f, 6.35f, 2.90f, 2.8f, 0.7f, -1.5708f);
+    addSignQuad(SIGN_KUECHE, 8.0f, 6.35f, 2.90f, 2.8f, 0.6835f, -1.5708f); // 386
 
     // Duschen: echte 3D-Duschkabinen + WC + Waschbecken
     addMeshInst(MESH_SHOWER, 12.3f, 2.6f, 0.0f, -1.5708f, 1.6f, 1.6f, 1.0f, 150, 185, 190, 30.0f);
@@ -12973,7 +15447,7 @@ static void buildRoom() {
     addObstacle(12.3f, -1.4f, 1.15f);
     addMeshInst(MESH_TOILET, 13.3f, 4.3f, 0.0f, 3.14159265f, 1.4f, 1.4f, 1.2f, 200, 205, 205, 30.0f);
     addMeshInst(MESH_SINK, 13.5f, 0.6f, 0.0f, 1.5708f, 1.2f, 1.2f, 1.1f, 190, 195, 195, 30.0f);
-    addSignQuad(SIGN_DUSCHEN, 11.0f, 3.62f, 2.90f, 2.6f, 0.65f, -1.5708f);
+    addSignQuad(SIGN_DUSCHEN, 11.0f, 3.62f, 2.90f, 2.6f, 0.6346f, -1.5708f); // 386
 
     // Beratung: Schreibtische, Stuhl, Computer, Stehlampe als 3D-Modelle
     addMeshInst(MESH_DESK, 8.2f, -4.8f, 0.0f, 0.0f, 1.3f, 1.3f, 1.15f, 140, 120, 95, 30.0f);
@@ -12982,7 +15456,7 @@ static void buildRoom() {
     addMeshInst(MESH_COMPUTER, 9.6f, -4.7f, 0.9f, 0.0f, 1.5f, 1.5f, 1.3f, 200, 205, 200, 30.0f);
     addMeshInst(MESH_LAMP_FLOOR, 10.6f, -5.7f, 0.0f, 0.0f, 1.1f, 1.1f, 1.05f, 195, 185, 160, 30.0f);
     addObstacle(9, -4.8f, 1.6f);
-    addSignQuad(SIGN_BERATUNG, 9.0f, -5.45f, 2.90f, 2.6f, 0.65f, 1.5708f);
+    addSignQuad(SIGN_BERATUNG, 9.0f, -5.45f, 2.90f, 2.6f, 0.6346f, 1.5708f); // 386
     // Polizeibüro: Schreibtische, Stuhl, Computer, Stehlampe als 3D-Modelle
     addMeshInst(MESH_DESK, -11.7f, -5.3f, 0.0f, 0.0f, 1.2f, 1.25f, 1.15f, 95, 115, 140, 30.0f);
     addMeshInst(MESH_DESK, -10.3f, -5.3f, 0.0f, 0.0f, 1.2f, 1.25f, 1.15f, 95, 115, 140, 30.0f);
@@ -12990,7 +15464,7 @@ static void buildRoom() {
     addMeshInst(MESH_COMPUTER, -11.4f, -5.35f, 0.9f, 0.0f, 1.4f, 1.4f, 1.25f, 180, 200, 210, 30.0f);
     addMeshInst(MESH_LAMP_FLOOR, -12.6f, -4.5f, 0.0f, 0.0f, 1.1f, 1.1f, 1.05f, 180, 185, 190, 30.0f);
     addObstacle(-11, -5.3f, 1.5f);
-    addSignQuad(SIGN_POLIZEI, -11.0f, -5.95f, 2.90f, 2.6f, 0.65f, 1.5708f);
+    addSignQuad(SIGN_POLIZEI, -11.0f, -5.95f, 2.90f, 2.6f, 0.6346f, 1.5708f); // 386
     // Werkstatt: Regal (3er), Kisten, Werkbank-Tisch, Computer, Mülleimer
     for (int shi = 0; shi < 3; shi++)
         addMeshInst(MESH_SHELF, -1.15f + (float)shi * 1.15f, 6.55f, 0.0f, -1.5708f, 1.25f, 1.25f, 1.05f, 165, 140, 105, 30.0f);
@@ -13002,7 +15476,7 @@ static void buildRoom() {
     addMeshInst(MESH_TRASH_BIN, 2.4f, 6.1f, 0.0f, 0.0f, 1.5f, 1.5f, 1.4f, 150, 150, 140, 30.0f);
     addMeshInst(MESH_CRATE, -1.9f, 5.4f, 0.0f, 0.4f, 1.7f, 1.7f, 1.5f, 185, 150, 110, 30.0f);
     addObstacle(0.8f, 5.3f, 1.3f);
-    addSignQuad(SIGN_WERKSTATT, 0.0f, 6.05f, 2.90f, 2.8f, 0.7f, -1.5708f);
+    addSignQuad(SIGN_WERKSTATT, 0.0f, 6.05f, 2.90f, 2.8f, 0.6835f, -1.5708f); // 386
 
     // Synagoge (suedlich der Halle, eigener Anbau): Waende mit
     // Sued-Tuerluecke, Toraschrein, Bima, Baenke, Lampe ueber der Tuer.
@@ -13023,9 +15497,9 @@ static void buildRoom() {
                      1.6f, 1.45f, 0, makeColor(74, 56, 38), makeColor(255, 214, 140));
         addGlowBox(6.88f, -9.9f, 0.7f, 0.12f, 1.1f, 0.7f, makeColor(255, 214, 140)); // Fenster West
         addGlowBox(12.12f, -9.9f, 0.7f, 0.12f, 1.1f, 0.7f, makeColor(255, 214, 140)); // Fenster Ost
-        addBox(9.5f, -8.35f, 0, 1.6f, 1.1f, 1.35f, woodCol);
-        addBoxP(9.5f, -8.22f, 0.35f, 1.2f, 0.08f, 0.75f, goldCol, 5, makeColor(170, 128, 48));
-        addObstacle(9.5f, -8.45f, 0.85f);
+        addBox(8.0f, -8.35f, 0, 1.6f, 1.1f, 1.35f, woodCol); // 392-WAND HOOK: Schrein westlich der Nordtuer (vorher versiegelte er sie)
+        addBoxP(8.0f, -8.22f, 0.35f, 1.2f, 0.08f, 0.75f, goldCol, 5, makeColor(170, 128, 48));
+        addObstacle(8.0f, -8.65f, 0.85f);
         addBox(9.5f, -10.0f, 0, 1.5f, 1.0f, 0.85f, woodLight);
         for (int srow = 0; srow < 2; srow++) {
             float sby = srow == 0 ? -10.9f : -9.5f;
@@ -13041,7 +15515,7 @@ static void buildRoom() {
         float axI[3] = {1, 0, 0}, axJ[3] = {0, 1, 0}, axK[3] = {0, 0, 1};
         synLampCpu = appendCpuBox(cenL, axI, axJ, axK, 0.22f, 0.22f, 0.22f,
                                   0.0f, makeColor(255, 210, 90));
-        addSignQuad(SIGN_SYNAGOGE, 9.5f, -8.95f, 2.0f, 2.6f, 0.65f, -1.5708f);
+        addSignQuad(SIGN_SYNAGOGE, 9.5f, -8.95f, 2.0f, 2.6f, 0.6346f, -1.5708f); // 386
     }
     // Event-Gegenstaende: Besen/Flock an der Werkbank, Knoblauch in
     // der Kueche (Aufnahme mit QUADRAT, siehe updateGame).
@@ -13215,8 +15689,8 @@ static void buildRoom() {
         // Torbogen: Querbalken mit lesbarem TOR-HESEPE-Schild (beidseitig).
         // Durchfahrtshoehe 3,90 m (Lampe unten 3,63 m), Bulli passt durch.
         addBox(0, -14.5f, 3.90f, 5.0f, 0.34f, 0.85f, makeColor(96, 74, 48));
-        addSignQuad(SIGN_TOR_HESEPE, 0.0f, -14.70f, 4.33f, 3.0f, 0.75f, -1.5708f);
-        addSignQuad(SIGN_TOR_HESEPE, 0.0f, -14.30f, 4.33f, 3.0f, 0.75f, 1.5708f);
+        addSignQuad(SIGN_TOR_HESEPE, 0.0f, -14.70f, 4.33f, 3.0f, 0.7323f, -1.5708f); // 386
+        addSignQuad(SIGN_TOR_HESEPE, 0.0f, -14.30f, 4.33f, 3.0f, 0.7323f, 1.5708f); // 386
         addBox(0, -14.5f, 3.76f, 0.06f, 0.06f, 0.14f, makeColor(60, 62, 58));
         addGlowBox(0, -14.5f, 3.63f, 0.24f, 0.24f, 0.13f, makeColor(255, 214, 130));
         // Aussenleuchten am Vorplatz und am Hauptweg: 3D-Laternen, Arm zum Weg.
@@ -13256,8 +15730,8 @@ static void buildRoom() {
         }
         addBox(-7.4f, -17.5f, 0, 0.1f, 0.1f, 1.3f, darkMetal);
         addBox(-5.6f, -17.5f, 0, 0.1f, 0.1f, 1.3f, darkMetal);
-        addSignQuad(SIGN_HEIM_BULLI, -6.5f, -17.58f, 1.3f, 2.1f, 0.52f, -1.5708f);
-        addSignQuad(SIGN_HEIM_BULLI, -6.5f, -17.42f, 1.3f, 2.1f, 0.52f, 1.5708f);
+        addSignQuad(SIGN_HEIM_BULLI, -6.5f, -17.58f, 1.3f, 2.1f, 0.5126f, -1.5708f); // 386
+        addSignQuad(SIGN_HEIM_BULLI, -6.5f, -17.42f, 1.3f, 2.1f, 0.5126f, 1.5708f); // 386
     // Privatauto auf dem Lot westlich von haus1 (sichtbar erst ab Stufe 1).
     privAutoMeshIdx = addMeshInst(MESH_CAR_HATCH_HD, kPrivAutoX, kPrivAutoY, 0.0f, 1.5708f,
                                   0.928f, 1.154f, 1.045f, 150, 155, 165, 100.0f);
@@ -13267,8 +15741,8 @@ static void buildRoom() {
         // PARKEN-Schild an der Parkplatz-Einfahrt (Pfosten + Atlas-Quad).
         addBox(-15.6f, -13.9f, 0, 0.1f, 0.1f, 1.5f, darkMetal);
         addBox(-14.2f, -13.9f, 0, 0.1f, 0.1f, 1.5f, darkMetal);
-        addSignQuad(SIGN_PARKEN, -14.9f, -13.98f, 1.5f, 1.7f, 0.42f, -1.5708f);
-        addSignQuad(SIGN_PARKEN, -14.9f, -13.82f, 1.5f, 1.7f, 0.42f, 1.5708f);
+        addSignQuad(SIGN_PARKEN, -14.9f, -13.98f, 1.5f, 1.7f, 0.4150f, -1.5708f); // 386
+        addSignQuad(SIGN_PARKEN, -14.9f, -13.82f, 1.5f, 1.7f, 0.4150f, 1.5708f); // 386
         // Buesche an der Eingangsfassade und zwei Tonnen am Vorplatz.
         addMeshInst(MESH_BUSH, -7.5f, -8.9f, 0.0f, 0.3f, 1.7f, 1.0f, 0.9f, 110, 140, 105, 58.0f);
         addMeshInst(MESH_BUSH, -4.2f, -8.9f, 0.0f, 1.1f, 1.7f, 1.0f, 0.9f, 110, 140, 105, 58.0f);
@@ -13358,6 +15832,7 @@ static void buildRoom() {
     buildingPlayer = false;
     playerCpuCount = numCpuBoxes - playerCpuStart;
     boxSpatialBootHook(); // GTA-PS2-BOX-SPATIAL-TURBO HOOK: Raumgitter ueber allen statischen Boxen (0..playerCpuStart-1), vor dynamischen Boxen
+    meshGridBoot398(); // 398-MESHGRID: Raster ueber allen Statik-Meshes bis hierher (Boot-Zahl), vor dynamischen Anhaengungen
     portBulliBoot(); // PORT-BULLI: Anbauteile im dynamischen Bereich
     ccBootHook(); // GTA-ACTIVE-VILLAGE-INTERIOR HOOK: Uebergang/Uhr im dynamischen Bereich
     fxBootHook(); // GTA-ACTIVE-FX-BUNDLE HOOK: FX-Boxen im dynamischen Bereich
@@ -13492,6 +15967,7 @@ static void buildRoom() {
     }
     // Fahrender Verkehr + spazierende Dorfbewohner auf der Hauptstrasse.
     initTrafficWalkers();
+    initDorfAlltag(); // 396-alltag
     initDiagTriangle();
     poseFigure(&playerFig, playerX, playerY, playerYaw, 0.0f);
     for (int i = 0; i < numNpcs; i++)
@@ -13721,6 +16197,7 @@ static bool directPadStarted = false;
 static bool directPadReady = false;
 static bool directPadLogged = false;
 static unsigned int directPadPrevBits = 0xffffffffu;
+static int padModeHold423 = 0; // 423-FAHRGEFUEHL: Digital-Flackern haelt Sticks max. 2 Frames
 
 static void *getGpFast(void) {
     void *gp;
@@ -13772,12 +16249,24 @@ static void enginePadStart(void) {
     (void)directPadThread;
     (void)directPadStack;   // Reserve-Puffer (Fadenweg derzeit ungenutzt)
 }
-static float directPadAnalog(int x) {
-    float f = (x / 255.0f - 0.5f) * 2.0f;
-    if (f > 0.2f) return (f - 0.2f) / 0.8f;
-    if (f < -0.2f) return (f + 0.2f) / 0.8f;
-    return 0.0f;
-}
+// 423-FAHRGEFUEHL: Radiale Totzone je Stick-Paar statt Achsen-Totzone.
+// Achsenwerte (fx, fy) wie bisher aus den Rohbytes; die Totzone 0,2
+// wirkt auf den Betrag, die Richtung bleibt erhalten, der Betrag
+// waechst stetig (Achsenantwort zu frueher identisch, Ecken bei 1
+// gedeckelt). Kein Filter, kein Eingabelag.
+static void directPadPair(int bx, int by, float *ox, float *oy) { // 423-FAHRGEFUEHL
+    float fx = (bx / 255.0f - 0.5f) * 2.0f; // 423-FAHRGEFUEHL
+    float fy = (by / 255.0f - 0.5f) * 2.0f; // 423-FAHRGEFUEHL
+    float mag = sqrtf(fx * fx + fy * fy); // 423-FAHRGEFUEHL
+    if (mag <= 0.2f || mag < 0.000001f) { // 423-FAHRGEFUEHL
+        *ox = 0.0f; *oy = 0.0f; // 423-FAHRGEFUEHL
+        return; // 423-FAHRGEFUEHL
+    } // 423-FAHRGEFUEHL
+    float outMag = (mag - 0.2f) / 0.8f; // 423-FAHRGEFUEHL
+    if (outMag > 1.0f) outMag = 1.0f; // 423-FAHRGEFUEHL: Diagonale Ecken auf Betrag 1
+    float s = outMag / mag; // 423-FAHRGEFUEHL
+    *ox = fx * s; *oy = fy * s; // 423-FAHRGEFUEHL
+} // 423-FAHRGEFUEHL
 static void enginePollPad(void) {
     if (!directPadReady) {
         if (!directPadStarted || directPadSema < 0) return;
@@ -13853,15 +16342,16 @@ static void enginePollPad(void) {
     unsigned int bits = 0xFFFFu ^ (((unsigned int)b[2] << 8) | b[3]);
     sk::pad.connected = 1;
     sk::pad.buttons = bits;
-    if (b[1] == 0x73) { // DUALSHOCK2 analog (wie im Geruest)
-        sk::pad.rightx = directPadAnalog(b[4]);
-        sk::pad.righty = directPadAnalog(b[5]);
-        sk::pad.leftx = directPadAnalog(b[6]);
-        sk::pad.lefty = directPadAnalog(b[7]);
-    } else {
-        sk::pad.rightx = sk::pad.righty = 0.0f;
-        sk::pad.leftx = sk::pad.lefty = 0.0f;
-    }
+    if (b[1] == 0x73 || b[1] == 0x4f) { // 423-FAHRGEFUEHL: analog auch im gesperrten Modus (0x4f) lesen statt nullen
+        directPadPair(b[4], b[5], &sk::pad.rightx, &sk::pad.righty); // 423-FAHRGEFUEHL: rechter Stick radial
+        directPadPair(b[6], b[7], &sk::pad.leftx, &sk::pad.lefty); // 423-FAHRGEFUEHL: linker Stick radial
+        padModeHold423 = 0; // 423-FAHRGEFUEHL
+    } else if (padModeHold423 < 2) { // 423-FAHRGEFUEHL: Digital-Flackern (0x41) haelt letzte Stickwerte kurz
+        padModeHold423++; // 423-FAHRGEFUEHL
+    } else { // 423-FAHRGEFUEHL
+        sk::pad.rightx = sk::pad.righty = 0.0f; // 423-FAHRGEFUEHL
+        sk::pad.leftx = sk::pad.lefty = 0.0f; // 423-FAHRGEFUEHL
+    } // 423-FAHRGEFUEHL
     // Steuerkreuz: ein echtes Kreuz, keine Diagonale. Werden mehrere
     // Richtungen gemeldet (Wippe schaukelt, Gegenrichtung klemmt),
     // gewinnt die zuletzt gedrueckte Richtung; alle anderen bleiben
@@ -13971,9 +16461,9 @@ static bool audioFailLogged = false;  // nur Audio-Faden
 // im Audio-Faden erzeugt, damit im Spiel 0,00 ms CPU fuer Musik/SFX
 // anfallen (kein sinf()-Stottern im Takt der Musik mehr).
 static short bgMusicCache[16][8192] __attribute__((aligned(64)));
-static short pakAudioBuf[1323000] __attribute__((aligned(64))); // R15: max 60 s Disc-Track
-static short pakAmbBuf[1323000] __attribute__((aligned(64))); // R16: 60 s Ambiente-Schleife
-#define PAK_RING_SPL 131072 // 350-audio: Streaming-Fenster (256 KB) in den vorhandenen Track-Puffern
+#define PAK_RING_SPL 131072 // Shared capacity in samples, per stream.
+static short pakAudioBuf[PAK_RING_SPL] __attribute__((aligned(64))); // Radio decode window
+static short pakAmbBuf[PAK_RING_SPL] __attribute__((aligned(64))); // Ambience decode window
 static short sfxCache[16][8192] __attribute__((aligned(64)));
 static int sfxCacheLen[16];
 static bool audioCacheReady = false;
@@ -14119,7 +16609,8 @@ static void audioWorkerMain(void *arg) {
 
     int bgStep = 0, bgPos = 0;
     // R15 Disc-Radio-Zustand (nur dieser Faden)
-    FILE *pakAF = nil;
+    FILE *pakAFR = nil; // 432-AUDIOMIX: Radio-eigenes Disc-Handle
+    FILE *pakAFA = nil; // 432-AUDIOMIX: Ambiente-eigenes Disc-Handle
     unsigned int pakDirOff[512], pakDirSamples[512]; // R17: Disc-Verzeichnis bis 512 Eintraege (vorher 64: Ambiente nie erreichbar)
     int pakDirSender[512], pakTrackCountW = 0;
     int pakPos = 0, pakLen = 0, pakSender = -1, pakPlayIdx = -1, pakOpenCd = 0;
@@ -14240,31 +16731,42 @@ static void audioWorkerMain(void *arg) {
         {
             int want = pakRadioMode;
             if (want >= 1 && want <= 3) {
-                if (!pakAF) {
+                if (!pakAFR) {
                     if (pakOpenCd > 0) pakOpenCd--;
                     else {
-                        pakAF = pakOpenRead();
-                        if (pakAF && gPakTrackCount > 0) {
+                        pakAFR = pakOpenRead();
+                        if (pakAFR && gPakTrackCount > 0 && pakTrackCountW <= 0) { // 432-AUDIOMIX: s.u.
                             pakTrackCountW = (int)gPakTrackCount < 512 ? (int)gPakTrackCount : 512; // R17
-                            if (fseek(pakAF, (long)gPakAudioDirOff, SEEK_SET) == 0) {
-                                for (int ti = 0; ti < pakTrackCountW; ti++) {
-                                    unsigned char sb = 0;
-                                    if (fread(&pakDirOff[ti], 4, 1, pakAF) != 1 ||
-                                        fread(&pakDirSamples[ti], 4, 1, pakAF) != 1 ||
-                                        fread(&sb, 1, 1, pakAF) != 1) { pakTrackCountW = ti; break; }
-                                    pakDirSender[ti] = sb;
-                                    fseek(pakAF, 3, SEEK_CUR);
+                            s_pakCodec397 = 0; // 397-CODEC: Tag @28 lesen (Alt-HSPK: 0)
+                            {
+                                unsigned int tag397 = 0;
+                                if (fseek(pakAFR, 28L, SEEK_SET) == 0 && fread(&tag397, 4, 1, pakAFR) == 1 && tag397 == HPCM_TAG397) s_pakCodec397 = 1;
+                            }
+                            if (fseek(pakAFR, (long)gPakAudioDirOff, SEEK_SET) == 0) {
+                                for (int ti = 0; ti < pakTrackCountW; ) { // 377-STREAM: Verzeichnis in 384-B-Haeppchen statt je Eintrag
+                                    unsigned char rawDir377[32 * 12];
+                                    int chunk377 = pakTrackCountW - ti;
+                                    if (chunk377 > 32) chunk377 = 32;
+                                    if (fread(rawDir377, 12, chunk377, pakAFR) != (size_t)chunk377) { pakTrackCountW = ti; break; }
+                                    for (int ci = 0; ci < chunk377; ci++, ti++) {
+                                        memcpy(&pakDirOff[ti], rawDir377 + ci * 12, 4);
+                                        memcpy(&pakDirSamples[ti], rawDir377 + ci * 12 + 4, 4);
+                                        pakDirSender[ti] = rawDir377[ci * 12 + 8];
+                                    }
                                 }
                                 printf("pak audio ready tracks=%d\n", pakTrackCountW);
                                 fflush(stdout);
-                            } else { fclose(pakAF); pakAF = nil; pakOpenCd = 200; }
+                            } else { fclose(pakAFR); pakAFR = nil; pakPlaying = false; pakFileLeft = 0; pakOpenCd = 200; } // 432-AUDIOMIX
+                        } else if (pakAFR) {
+                            // 432-AUDIOMIX: Verzeichnis+Tag schon geladen (gleiche PAK)
                         } else {
-                            if (pakAF) { fclose(pakAF); pakAF = nil; }
+                            pakPlaying = false; // 432-AUDIOMIX: nil => nicht spielend
+                            pakFileLeft = 0;
                             pakOpenCd = 200;
                         }
                     }
                 }
-                bool needLoad = pakAF && pakTrackCountW > 0 &&
+                bool needLoad = pakAFR && pakTrackCountW > 0 &&
                     (!pakPlaying || pakSender != want || (pakFileLeft <= 0 && pakPos >= pakLen));
                 if (needLoad) {
                     int found = -1;
@@ -14274,9 +16776,21 @@ static void audioWorkerMain(void *arg) {
                     }
                     if (found >= 0 && pakDirSamples[found] > 0 &&
                         pakDirSamples[found] <= 1323000u &&
-                        fseek(pakAF, (long)pakDirOff[found], SEEK_SET) == 0) {
-                        int fillSpl = (int)pakDirSamples[found] < PAK_RING_SPL ? (int)pakDirSamples[found] : PAK_RING_SPL;
-                        pakLen = (int)fread(pakAudioBuf, 2, fillSpl, pakAF);
+                        fseek(pakAFR, (long)pakDirOff[found], SEEK_SET) == 0) {
+                        const int initial448 = s_pakCodec397 ? 2 * HPCM_BLOCK : PAK_RING_SPL;
+                        int fillSpl = (int)pakDirSamples[found] < initial448 ? (int)pakDirSamples[found] : initial448;
+                        pakLen = 0;
+                        if (s_pakCodec397) { // 397-CODEC: HPC1-Bloecke dekodieren statt roh lesen
+                            hpcmInit(&s_pakDec397R, hpcmReadFile, pakAFR);
+                            while (pakLen < fillSpl) {
+                                int ns397 = hpcmDecodeBlock(&s_pakDec397R, pakAudioBuf + pakLen, fillSpl - pakLen);
+                                if (ns397 <= 0) break;
+                                pakLen += ns397;
+                                if (ns397 < HPCM_BLOCK) break;
+                            }
+                        } else {
+                            pakLen = (int)fread(pakAudioBuf, 2, fillSpl, pakAFR);
+                        }
                         pakFileLeft = (int)pakDirSamples[found] - pakLen;
                         pakPos = 0;
                         pakPlayIdx = found;
@@ -14288,20 +16802,20 @@ static void audioWorkerMain(void *arg) {
                             fflush(stdout);
                         } else {
                             pakFileLeft = 0;
-                            fclose(pakAF); pakAF = nil; pakOpenCd = 200;
+                            fclose(pakAFR); pakAFR = nil; pakOpenCd = 200;
                         }
                     } else {
                         pakPlaying = false;
                         pakFileLeft = 0;
-                        fclose(pakAF); pakAF = nil; pakOpenCd = 200;
+                        fclose(pakAFR); pakAFR = nil; pakOpenCd = 200;
                     }
                 }
-                if (pakPlaying && pakFileLeft > 0 && pakAF) {
+                if (pakPlaying && pakFileLeft > 0 && pakAFR) {
                     // 350-audio: Ring in Haeppchen nachfuellen statt 2,65-MB-Vollzugriff
                     // (der den audsrv-Ring leerlaufen liess). Max. 2x16 KB je Block.
                     int chunks = 0;
-                    while (pakFileLeft > 0 && pakLen - pakPos < 65536 && chunks < 2) {
-                        if (pakLen >= PAK_RING_SPL) {
+                    while (pakFileLeft > 0 && pakLen - pakPos < (s_pakCodec397 ? 8192 : 65536) && chunks < (s_pakCodec397 ? 1 : 2)) {
+                        if (pakLen >= PAK_RING_SPL - (s_pakCodec397 ? HPCM_BLOCK : 0)) { // 397-CODEC: Platz fuer ganzen Block
                             if (pakPos <= 0) break;
                             memmove(pakAudioBuf, pakAudioBuf + pakPos, (size_t)(pakLen - pakPos) * 2);
                             pakLen -= pakPos;
@@ -14311,11 +16825,23 @@ static void audioWorkerMain(void *arg) {
                         int room = PAK_RING_SPL - pakLen;
                         if (chunk > room) chunk = room;
                         if (chunk <= 0) break;
-                        int gotSpl = (int)fread(pakAudioBuf + pakLen, 2, chunk, pakAF);
+                        int gotSpl = 0;
+                        if (s_pakCodec397) { // 397-CODEC: je Aufruf einen Block (2048 Samples) dekodieren
+                            while (gotSpl < HPCM_BLOCK) {
+                                int roomSpl397 = PAK_RING_SPL - (pakLen + gotSpl);
+                                if (roomSpl397 < HPCM_BLOCK) break;
+                                int ns397 = hpcmDecodeBlock(&s_pakDec397R, pakAudioBuf + pakLen + gotSpl, roomSpl397);
+                                if (ns397 <= 0) break;
+                                gotSpl += ns397;
+                                if (ns397 < HPCM_BLOCK) break;
+                            }
+                        } else {
+                            gotSpl = (int)fread(pakAudioBuf + pakLen, 2, chunk, pakAFR);
+                        }
                         if (gotSpl <= 0) {
                             pakPlaying = false;
                             pakFileLeft = 0;
-                            fclose(pakAF); pakAF = nil; pakOpenCd = 200;
+                            fclose(pakAFR); pakAFR = nil; pakOpenCd = 200;
                             break;
                         }
                         pakLen += gotSpl;
@@ -14344,31 +16870,42 @@ static void audioWorkerMain(void *arg) {
             if (ambWant == 0) {
                 pakAmbPlaying = false;
             } else {
-                if (!pakAF) {
+                if (!pakAFA) {
                     if (pakAmbCd > 0) pakAmbCd--;
                     else {
-                        pakAF = pakOpenRead();
-                        if (pakAF && gPakTrackCount > 0) {
+                        pakAFA = pakOpenRead();
+                        if (pakAFA && gPakTrackCount > 0 && pakTrackCountW <= 0) { // 432-AUDIOMIX: s.u.
                             pakTrackCountW = (int)gPakTrackCount < 512 ? (int)gPakTrackCount : 512; // R17
-                            if (fseek(pakAF, (long)gPakAudioDirOff, SEEK_SET) == 0) {
-                                for (int ti = 0; ti < pakTrackCountW; ti++) {
-                                    unsigned char sb = 0;
-                                    if (fread(&pakDirOff[ti], 4, 1, pakAF) != 1 ||
-                                        fread(&pakDirSamples[ti], 4, 1, pakAF) != 1 ||
-                                        fread(&sb, 1, 1, pakAF) != 1) { pakTrackCountW = ti; break; }
-                                    pakDirSender[ti] = sb;
-                                    fseek(pakAF, 3, SEEK_CUR);
+                            s_pakCodec397 = 0; // 397-CODEC: Tag @28 lesen (Alt-HSPK: 0)
+                            {
+                                unsigned int tag397 = 0;
+                                if (fseek(pakAFA, 28L, SEEK_SET) == 0 && fread(&tag397, 4, 1, pakAFA) == 1 && tag397 == HPCM_TAG397) s_pakCodec397 = 1;
+                            }
+                            if (fseek(pakAFA, (long)gPakAudioDirOff, SEEK_SET) == 0) {
+                                for (int ti = 0; ti < pakTrackCountW; ) { // 377-STREAM: Verzeichnis in 384-B-Haeppchen statt je Eintrag
+                                    unsigned char rawDir377[32 * 12];
+                                    int chunk377 = pakTrackCountW - ti;
+                                    if (chunk377 > 32) chunk377 = 32;
+                                    if (fread(rawDir377, 12, chunk377, pakAFA) != (size_t)chunk377) { pakTrackCountW = ti; break; }
+                                    for (int ci = 0; ci < chunk377; ci++, ti++) {
+                                        memcpy(&pakDirOff[ti], rawDir377 + ci * 12, 4);
+                                        memcpy(&pakDirSamples[ti], rawDir377 + ci * 12 + 4, 4);
+                                        pakDirSender[ti] = rawDir377[ci * 12 + 8];
+                                    }
                                 }
                                 printf("pak audio ready tracks=%d\n", pakTrackCountW);
                                 fflush(stdout);
-                            } else { fclose(pakAF); pakAF = nil; pakAmbCd = 200; }
+                            } else { fclose(pakAFA); pakAFA = nil; pakAmbPlaying = false; pakAmbFileLeft = 0; pakAmbCd = 200; } // 432-AUDIOMIX
+                        } else if (pakAFA) {
+                            // 432-AUDIOMIX: Verzeichnis+Tag schon geladen (gleiche PAK)
                         } else {
-                            if (pakAF) { fclose(pakAF); pakAF = nil; }
+                            pakAmbPlaying = false; // 432-AUDIOMIX: nil => nicht spielend
+                            pakAmbFileLeft = 0;
                             pakAmbCd = 200;
                         }
                     }
                 }
-                bool ambLoad = pakAF && pakTrackCountW > 0 &&
+                bool ambLoad = pakAFA && pakTrackCountW > 0 &&
                     (!pakAmbPlaying || pakAmbSender != ambWant || (pakAmbFileLeft <= 0 && pakAmbPos >= pakAmbLen));
                 if (ambLoad) {
                     int found = -1;
@@ -14376,9 +16913,21 @@ static void audioWorkerMain(void *arg) {
                         if (pakDirSender[ti] == ambWant) { found = ti; break; }
                     if (found >= 0 && pakDirSamples[found] > 0 &&
                         pakDirSamples[found] <= 1323000u &&
-                        fseek(pakAF, (long)pakDirOff[found], SEEK_SET) == 0) {
-                        int fillSpl = (int)pakDirSamples[found] < PAK_RING_SPL ? (int)pakDirSamples[found] : PAK_RING_SPL;
-                        pakAmbLen = (int)fread(pakAmbBuf, 2, fillSpl, pakAF);
+                        fseek(pakAFA, (long)pakDirOff[found], SEEK_SET) == 0) {
+                        const int initial448 = s_pakCodec397 ? 2 * HPCM_BLOCK : PAK_RING_SPL;
+                        int fillSpl = (int)pakDirSamples[found] < initial448 ? (int)pakDirSamples[found] : initial448;
+                        pakAmbLen = 0;
+                        if (s_pakCodec397) { // 397-CODEC: HPC1-Bloecke dekodieren statt roh lesen
+                            hpcmInit(&s_pakDec397A, hpcmReadFile, pakAFA);
+                            while (pakAmbLen < fillSpl) {
+                                int ns397 = hpcmDecodeBlock(&s_pakDec397A, pakAmbBuf + pakAmbLen, fillSpl - pakAmbLen);
+                                if (ns397 <= 0) break;
+                                pakAmbLen += ns397;
+                                if (ns397 < HPCM_BLOCK) break;
+                            }
+                        } else {
+                            pakAmbLen = (int)fread(pakAmbBuf, 2, fillSpl, pakAFA);
+                        }
                         pakAmbFileLeft = (int)pakDirSamples[found] - pakAmbLen;
                         pakAmbPos = 0;
                         pakAmbSender = ambWant;
@@ -14388,19 +16937,19 @@ static void audioWorkerMain(void *arg) {
                             fflush(stdout);
                         } else {
                             pakAmbFileLeft = 0;
-                            fclose(pakAF); pakAF = nil; pakAmbCd = 200;
+                            fclose(pakAFA); pakAFA = nil; pakAmbCd = 200;
                         }
                     } else {
                         pakAmbPlaying = false;
                         pakAmbFileLeft = 0;
-                        fclose(pakAF); pakAF = nil; pakAmbCd = 200;
+                        fclose(pakAFA); pakAFA = nil; pakAmbCd = 200;
                     }
                 }
-                if (pakAmbPlaying && pakAmbFileLeft > 0 && pakAF) {
+                if (pakAmbPlaying && pakAmbFileLeft > 0 && pakAFA) {
                     // 350-audio: Ambiente wie Radio streamen (Haeppchen statt Vollzugriff)
                     int chunks = 0;
-                    while (pakAmbFileLeft > 0 && pakAmbLen - pakAmbPos < 65536 && chunks < 2) {
-                        if (pakAmbLen >= PAK_RING_SPL) {
+                    while (pakAmbFileLeft > 0 && pakAmbLen - pakAmbPos < (s_pakCodec397 ? 8192 : 65536) && chunks < (s_pakCodec397 ? 1 : 2)) {
+                        if (pakAmbLen >= PAK_RING_SPL - (s_pakCodec397 ? HPCM_BLOCK : 0)) { // 397-CODEC: Platz fuer ganzen Block
                             if (pakAmbPos <= 0) break;
                             memmove(pakAmbBuf, pakAmbBuf + pakAmbPos, (size_t)(pakAmbLen - pakAmbPos) * 2);
                             pakAmbLen -= pakAmbPos;
@@ -14410,11 +16959,23 @@ static void audioWorkerMain(void *arg) {
                         int room = PAK_RING_SPL - pakAmbLen;
                         if (chunk > room) chunk = room;
                         if (chunk <= 0) break;
-                        int gotSpl = (int)fread(pakAmbBuf + pakAmbLen, 2, chunk, pakAF);
+                        int gotSpl = 0;
+                        if (s_pakCodec397) { // 397-CODEC: je Aufruf einen Block (2048 Samples) dekodieren
+                            while (gotSpl < HPCM_BLOCK) {
+                                int roomSpl397 = PAK_RING_SPL - (pakAmbLen + gotSpl);
+                                if (roomSpl397 < HPCM_BLOCK) break;
+                                int ns397 = hpcmDecodeBlock(&s_pakDec397A, pakAmbBuf + pakAmbLen + gotSpl, roomSpl397);
+                                if (ns397 <= 0) break;
+                                gotSpl += ns397;
+                                if (ns397 < HPCM_BLOCK) break;
+                            }
+                        } else {
+                            gotSpl = (int)fread(pakAmbBuf + pakAmbLen, 2, chunk, pakAFA);
+                        }
                         if (gotSpl <= 0) {
                             pakAmbPlaying = false;
                             pakAmbFileLeft = 0;
-                            fclose(pakAF); pakAF = nil; pakAmbCd = 200;
+                            fclose(pakAFA); pakAFA = nil; pakAmbCd = 200;
                             break;
                         }
                         pakAmbLen += gotSpl;
@@ -15766,6 +18327,19 @@ static void walkerTalk(int wi) {
     voicePlay(16 + (wi % 5) * 3 + talkLine); // deutsche NPC-Stimme zu dieser Zeile (Clip 16..30)
 }
 
+// 393-CHECKPOINT: Polizeiauto (Index 3, Spurstart 24/-32,85 ostwaerts)
+// an den Spurstart zurueck, damit es nach einer Festnahme nicht am
+// Spawn steht (Sofort-Bust/-Anstoss). Ein gerade geklautes oder
+// abgestelltes Polizeiauto bleibt unangetastet.
+static void ck393ResetPoliceCar393() {
+    if (numTrafficCars <= 3 || stolenCarIdx == 3) return;
+    TrafficCar *c = &trafficCars[3];
+    if (c->stolen) return;
+    c->x = 24.0f; c->y = -32.85f; c->dir = 1;
+    c->speed = c->maxSpeed * 0.7f; c->honkCd = 0.0f; c->abandonT = 0.0f;
+    poseTrafficCar(3);
+}
+
 static void updateTrafficWalkers(float dt, float elapsed) {
     (void)elapsed;
     for (int i = 0; i < numTrafficCars; i++) {
@@ -15861,7 +18435,8 @@ static void updateTrafficWalkers(float dt, float elapsed) {
             if (pdx * pdx + pdy * pdy < 4.84f) {
                 gameState = GS_FAIL;
                 failTimer = 3.0f;
-                addPenalty("FESTNAHME", 50);
+                festnahmeBusseOffen393 = ck393BustPending(festnahmeBusseOffen393,
+                                                          kFestnahmeBusse393); // 393: nach Reload buchen
                 showMsg("FESTGENOMMEN", "BUNDESWEHR-POLIZEIAUTO HAT DICH",
                         "CHECKPOINT - 50 EUR", "", 255, 170, 80, 3.5f, false);
                 printf("player busted by police car stars=%d\n", notorietyStars);
@@ -15884,6 +18459,81 @@ static void updateTrafficWalkers(float dt, float elapsed) {
         float d = sqrtf(dx * dx + dy * dy);
         if (d < nearD) { nearD = d; nearWalkerIdx = i; }
         if (d > 0.001f && d < 0.55f) {
+            playerX = w->x + dx / d * 0.55f;
+            playerY = w->y + dy / d * 0.55f;
+        }
+    }
+}
+
+// ---- 396-alltag: Dorfleben an bestehenden Zielen (Pausen/Zeit-Ziele) ----
+// Reine Logik in gta_dorf_alltag.h; hier nur Figuren bauen, setzen
+// und je Bildfolge einen O(1)-Schritt je Walker ausfuehren. Keine
+// Story-/Checkpoint-/HUD-Aenderung (kein showMsg, kein Quest-State);
+// der Spieler wird wie bei den Strassen-Walkern nur weich aus der
+// Figur gedrueckt (gleiche 0.55-m-Konstante wie oben).
+static Figure dorfFig[DA_MAX_WALKERS];
+static DaState dorfState;
+static int dorfPrevPhase[DA_MAX_WALKERS];
+static const char *kDorfName[DA_MAX_WALKERS] = {
+    "FEMKE", "GERT", "HILKE", "JAN", "KLARA", "PIET"
+};
+static const char *kDorfDestName[DA_DEST_COUNT] = {
+    "BANK", "BAUMARKT", "NAHVERSORGER", "TANKSTELLE", "SCHULE",
+    "KIRCHE", "BAHNHOF", "DORFPLATZ", "HAUS1", "HAUS4", "HAUS6",
+    "HAUS17", "HAUS18", "HAUS19", "HAUS12", "HAUS13", "HAUS20",
+    "HAUS21", "HAUS22", "HAUS5", "HAUS16", "HAUS14", "HAUS15"
+};
+static void initDorfAlltag() {
+    int boxesBefore454 = numCpuBoxes;
+    int atomicsBefore454 = numAtomics;
+    static const int kDorfCol[DA_MAX_WALKERS][12] = {
+        {70, 84, 70, 196, 150, 70, 214, 196, 168, 120, 130, 170},
+        {96, 84, 70, 108, 150, 84, 180, 130, 84, 52, 58, 66},
+        {58, 64, 78, 150, 110, 170, 224, 172, 105, 84, 70, 96},
+        {76, 76, 80, 120, 130, 170, 120, 84, 52, 44, 46, 54},
+        {96, 84, 70, 220, 120, 60, 198, 140, 90, 224, 172, 105},
+        {44, 46, 54, 84, 150, 84, 214, 196, 168, 176, 92, 138}
+    };
+    daInit(&dorfState, dayClock);
+    for (int i = 0; i < DA_MAX_WALKERS; i++) {
+        DaWalker *w = &dorfState.w[i];
+        const int *c = kDorfCol[i];
+        // 454-heap: CPU-only statt makeFigure -> 0 neue rw::Frame/rw::Atomic
+        // fuer die 6 Dorf-Walker (vorher 42 doppelte RW-Objekte, deren
+        // setGeometry nach "traffic ready" im TLB-Miss endete). Mesh und
+        // CPU-Boxen verhalten sich exakt wie bei makeFigure.
+        dorfFig[i] = makeFigureCpuOnly(makeColor(c[0], c[1], c[2]),
+                                makeColor(c[3], c[4], c[5]),
+                                makeColor(c[6], c[7], c[8]),
+                                makeColor(c[9], c[10], c[11]));
+        addCharMesh(&dorfFig[i], w->x, w->y, w->yaw,
+                    makeColor(c[3], c[4], c[5]));
+        poseFigure(&dorfFig[i], w->x, w->y, w->yaw, 0.0f);
+        dorfPrevPhase[i] = w->phase;
+    }
+    printf("dorf alltag ready walkers=%d\n", DA_MAX_WALKERS);
+    printf("dorf alltag cpu-only boxes_added=%d new_atomics=%d\n",
+           numCpuBoxes - boxesBefore454, numAtomics - atomicsBefore454);
+    fflush(stdout);
+}
+static void updateDorfAlltag(float dt) {
+    if (!dorfState.inited) return;
+    daStep(&dorfState, dt, dayClock);
+    for (int i = 0; i < DA_MAX_WALKERS; i++) {
+        DaWalker *w = &dorfState.w[i];
+        bool walking = (w->phase == DA_PH_WALK_OUT || w->phase == DA_PH_WALK_BACK);
+        poseFigure(&dorfFig[i], w->x, w->y, w->yaw,
+                   walking ? sinf(w->walkPhase) * 0.38f : 0.0f);
+        if (w->phase == DA_PH_PAUSE_DEST && dorfPrevPhase[i] != DA_PH_PAUSE_DEST) {
+            printf("dorf alltag name=%s dest=%s pause=%.0f x=%.1f y=%.1f track=%d\n",
+                   kDorfName[i], kDorfDestName[w->dest], (double)w->pauseT,
+                   (double)w->x, (double)w->y, w->tripCount);
+            fflush(stdout);
+        }
+        dorfPrevPhase[i] = w->phase;
+        float dx = playerX - w->x, dy = playerY - w->y;
+        float d = sqrtf(dx * dx + dy * dy);
+        if (d > 0.001f && d < 0.55f) { // wie Strassen-Walker oben
             playerX = w->x + dx / d * 0.55f;
             playerY = w->y + dy / d * 0.55f;
         }
@@ -16077,7 +18727,7 @@ static void updateBulliDriving(float dt, uint32 buttons, uint32 pressed, float e
     }
     bulliSpeed = clampf(bulliSpeed, -ahKmhToMps(12.0f), bulliTopSpeed()); // 351-tempo: Rueckwaerts 12 statt 18 km/h // ruhigeres Fahrtempo + Motor-Umbau
     float steerIn = clampf(sk::pad.leftx, -1.0f, 1.0f);
-    bulliSteer += (steerIn - bulliSteer) * fminf(1.0f, dt * 7.0f);
+    bulliSteer += (steerIn - bulliSteer) * ah423Damp(dt, 7.0f); // 423-FAHRGEFUEHL: Zeitkonstante 1/7 s bleibt
     float sf = fabsf(bulliSpeed);
     float turnRate = 1.5f * clampf(sf / 5.0f, 0.0f, 1.0f) / (1.0f + sf * 0.06f); // 351-tempo: Lenkrate bei Tempo gedeckelt (vorher fest 1,5 rad/s)
     float turn = turnRate * (bulliSpeed >= 0.0f ? 1.0f : -1.0f);
@@ -16120,11 +18770,10 @@ static void updateBulliDriving(float dt, uint32 buttons, uint32 pressed, float e
         }
     }
     playerX = bulliX; playerY = bulliY; playerYaw = bulliYaw;
-    float lookIn = clampf(sk::pad.rightx, -1.0f, 1.0f);
-    if (fabsf(lookIn) > 0.15f)
-        bulliLook = clampf(bulliLook - lookIn * 1.8f * dt, -1.2f, 1.2f);
-    else
-        bulliLook += (0.0f - bulliLook) * fminf(1.0f, dt * 1.5f);
+    float lookIn = clampf(sk::pad.rightx, -1.0f, 1.0f); // 423-FAHRGEFUEHL
+    bulliLook = clampf(bulliLook - lookIn * 1.8f * dt, -1.2f, 1.2f); // 423-FAHRGEFUEHL: stetig ab Mitte statt 0,15-Sprung (Rate 1,8 rad/s bleibt)
+    if (lookIn == 0.0f) // 423-FAHRGEFUEHL: nur in der Pad-Totzone federt der Blick zur Mitte zurueck
+        bulliLook += (0.0f - bulliLook) * ah423Damp(dt, 1.5f); // 423-FAHRGEFUEHL
     bulliSyncMesh();
     portBulliFrame(dt); // PORT-BULLI
     static float bulliLogAt = -1.0f;
@@ -16145,6 +18794,7 @@ static void menuStartGame(int modeNew) { // 1 = Neues Spiel, 0 = Weiter
     int keepM = optVolMusic, keepS = optVolSfx, keepV = optVoiceOn;
     bool keepT = thirdPerson;
     if (modeNew && initialCheckpointReady) checkpoint = initialCheckpoint;
+    festnahmeBusseOffen393 = 0; // 393: kein Bust-Rest im neuen Stand
     loadCheckpoint();
     optVolMusic = keepM;
     optVolSfx = keepS;
@@ -16174,6 +18824,7 @@ static void menuDeleteSave() {
     int keepM = optVolMusic, keepS = optVolSfx, keepV = optVoiceOn;
     bool keepT = thirdPerson;
     if (initialCheckpointReady) checkpoint = initialCheckpoint;
+    festnahmeBusseOffen393 = 0; // 393: kein Bust-Rest nach dem Loeschen
     loadCheckpoint();
     optVolMusic = keepM;
     optVolSfx = keepS;
@@ -16294,6 +18945,112 @@ static int ahpZoneAt(float px, float py) { // GTA-ACTIVE-HUD-PHOTO HOOK: 6 Ausse
     if (ay > ax * 1.5f) return dy > 0.0f ? 1 : 4; // Nord / Sued
     return (dx > 0.0f && dy > 0.0f) ? 2 : 5; // Nordost / uebrige Diagonale
 }
+// ---- 394-DORFMISSION: Adapter (Regeln in gta_dorf_mission394.h) ------
+// Erste echte Nebenmission: Leyla (Heim-Flur) -> Bankfiliale (BERATER)
+// -> zurueck zu Leyla. Eigener Lohn genau einmal ueber Bit 10 in
+// milestoneMask; die zehn Hauptmissionen und der Storybogen bleiben
+// Hauptstory wird nie aufgehalten (jeder Dialog ist beidseitig offen).
+static int dorf394DoneBit(void) { // 394-DORFMISSION
+    return (milestoneMask & DM394_DONE_BIT) != 0u ? 1 : 0;
+}
+static void dorf394ResetVolatile(void) { // 394-DORFMISSION
+    dorf394StateOnLoad(&dorf394State, dorf394DoneBit());
+}
+static int dorf394LeylaPresent(void) { // 407-LEBEN: Leyla echt da?
+    int i = residentIdxByName("LEYLA");
+    return (i >= 0 && npcs[i].joined) ? 1 : 0;
+}
+static const char *dorf394Prompt(void) { // 394-DORFMISSION
+    return dorf394State.stage == DM394_DIALOG_BANK
+               ? "Kreuz=Sorgfaeltig . Viereck=Schnell . Kreis=Spaeter"
+               : "Kreuz=Annehmen . Kreis=Ablehnen";
+}
+static void dorf394CloseDialog(void) { // 394-DORFMISSION: wie Generik-Modal
+    msgModal = false;
+    msgTtl = 0.0f;
+    modalKind = MODAL_NONE;
+    printf("dorf394 dialog close stage=%d\n", dorf394State.stage);
+    fflush(stdout);
+    if (complaintCount > 0) openComplaintBanner();
+    else flushPending();
+}
+static void dorf394DialogChoose(int choice) { // 394-DORFMISSION
+    int ev = dorf394Choose(&dorf394State, choice);
+    if (ev == DM394_EV_NONE) return; // Taste passte nicht zur Etappe
+    dorf394CloseDialog();
+    if (ev == DM394_EV_ACCEPTED) {
+        showMsg("LEYLA: DANKE! BANK IM DORF", "SUDLICH DER HAUPTSTRASSE",
+                "480S ZEIT", "", 255, 210, 90, 3.5f, false);
+        audioTone(1);
+        printf("dorf394 accepted stage=%d timeLeft=%.0f\n",
+               dorf394State.stage, (double)dorf394State.timeLeft);
+    } else if (ev == DM394_EV_DECLINED) {
+        // 407-LEBEN: freiwilliges Ablehnen ohne Rufstrafe (kein ruf-Eingriff)
+        showMsg("LEYLA SCHAUT WEG", "SIE WARTET NOCH IM FLUR", "", "",
+                255, 170, 80, 3.0f, false);
+        printf("dorf394 declined stage=%d ruf=%d\n", dorf394State.stage, ruf);
+    } else if (ev == DM394_EV_PICKED_CAREFUL) {
+        showMsg("BRIEF SORGFALTIG GEPRUEFT", "ZURUECK ZU LEYLA IM HEIM",
+                "", "", 120, 255, 140, 3.5f, false);
+        printf("dorf394 picked careful stage=%d\n", dorf394State.stage);
+    } else if (ev == DM394_EV_PICKED_QUICK) {
+        showMsg("BRIEF SCHNELL MITGENOMMEN", "ZURUECK ZU LEYLA IM HEIM",
+                "", "", 120, 255, 140, 3.5f, false);
+        printf("dorf394 picked quick stage=%d\n", dorf394State.stage);
+    } else if (ev == DM394_EV_ABORTED_BANK) {
+        showMsg("BERATER: OK - KOMM EINFACH WIEDER", "", "", "",
+                200, 200, 200, 2.5f, false);
+        printf("dorf394 bank aborted stage=%d\n", dorf394State.stage);
+    }
+    fflush(stdout);
+}
+static void dorf394FrameHook(float dt) { // 394-DORFMISSION je Spielbild
+    float px, py;
+    int ev;
+    if (gameState != GS_PLAY || pauseOpen || msgModal || msgSticky
+        || ahpPhotoOn)
+        return; // 394-DORFMISSION: Pause/Modal/Menue/Foto frieren ein
+    if (!dorf394LeylaPresent()) return; // 407-LEBEN: Leyla nicht eingezogen (Betten Lv0) = kein Dialog, keine Wegfuehrung
+    px = drivingBulli ? bulliX : playerX;
+    py = drivingBulli ? bulliY : playerY;
+    ev = dorf394Tick(&dorf394State, dt, px, py, 0, dorf394DoneBit());
+    if (ev == DM394_EV_OPEN_HEIM) {
+        showMsg("LEYLA: BANK-BRIEF FUER MICH?", "DER BERATER HAT DIE KOPIE",
+                "HOLST DU SIE MIR AUS DEM DORF?", "", 255, 210, 90, 0.0f, true);
+        modalKind = MODAL_DORF394;
+        printf("dorf394 open heim dialog stage=%d\n", dorf394State.stage);
+    } else if (ev == DM394_EV_OPEN_BANK) {
+        showMsg("BERATER: LEYLA RIEF SCHON AN", "KOPIE IN 2 MINUTEN FERTIG",
+                "ODER SOFORT UNGEPRUEFT MITNEHMEN?", "", 120, 255, 140, 0.0f, true);
+        modalKind = MODAL_DORF394;
+        printf("dorf394 open bank dialog stage=%d\n", dorf394State.stage);
+    } else if (ev == DM394_EV_PAY) {
+        if (!dorf394DoneBit()) { // letzter Riegel: Bit vor jeder Auszahlung
+            int g394 = dorf394RewardGeld(dorf394State.choice);
+            int r394 = dorf394RewardRuf(dorf394State.choice);
+            milestoneMask |= DM394_DONE_BIT;
+            if (g394 > 0) addGeld(g394);
+            if (r394 != 0) ruf = clampRufVal(ruf + r394);
+            if (dorf394State.choice == DM394_CHOICE_QUICK)
+                showMsg("LEYLA: SCHNELL IST AUCH GUT", "+35 EUR  RUF +3", "", "",
+                        255, 210, 90, 4.0f, false);
+            else
+                showMsg("LEYLA: DU BIST EIN SCHATZ", "+60 EUR  RUF +6", "", "",
+                        255, 210, 90, 4.0f, false);
+            sfxPlay(7);
+            printf("dorf394 paid choice=%d geld=%d ruf=%d mask=%u\n",
+                   dorf394State.choice, g394, r394, milestoneMask);
+        } else {
+            printf("dorf394 pay blocked (bit set) choice=%d\n",
+                   dorf394State.choice);
+        }
+    } else if (ev == DM394_EV_EXPIRED) {
+        showMsg("ZEIT UM - LEYLA WARTET MORGEN", "", "", "",
+                255, 170, 80, 3.0f, false);
+        printf("dorf394 expired stage=%d\n", dorf394State.stage);
+    }
+    fflush(stdout);
+}
 static void ahpTrFrameHook(float dt) { // GTA-ACTIVE-HUD-PHOTO HOOK: 10 Live-Trigger + Toast-Uhr
     int sfxOut;
     float px, py;
@@ -16360,7 +19117,7 @@ static void updateGame(float dt, float elapsed) {
         if (failTimer <= 0.0f) {
             gameState = GS_PLAY;
             loadCheckpoint();
-            showMsg("CHECKPOINT GELADEN", "WEITER AM ANMELDESCHALTER",
+            showMsg("CHECKPOINT GELADEN", "WEITER AM GESPEICHERTEN STAND",
                     "", "", 120, 220, 255, 3.0f, false);
         }
         return; // frozen fail screen, checkpoint reload follows
@@ -16375,8 +19132,14 @@ static void updateGame(float dt, float elapsed) {
         // Tab-Wechsel Status <-> Inventar mit L1/R1, Auswahl mit
         // D-Pad hoch/runter, Benutzen mit KREUZ (Inventar-Tab).
         if ((pressed & (uint32)sk::PADL1) || (pressed & (uint32)sk::PADR1)) {
-            pauseTab = pauseTab == 0 ? 1 : 0;
+            pauseTab = (pauseTab + 1) % 3; // 458: Status -> Inventar -> Karte
             printf("pause tab=%d\n", pauseTab);
+            fflush(stdout);
+            audioTone(0);
+        }
+        if ((pressed & (uint32)sk::PADSELECT) != 0) { // [[458-KARTE-SELECT]]
+            pauseTab = (pauseTab == 2) ? 0 : 2;
+            printf("pause tab=%d via=select\n", pauseTab);
             fflush(stdout);
             audioTone(0);
         }
@@ -16386,6 +19149,42 @@ static void updateGame(float dt, float elapsed) {
             if (pressed & (uint32)sk::PADDOWN)
                 invSel = (invSel + 1) % INV_COUNT;
             if (pressed & (uint32)sk::PADCROSS) invUseItem(invSel);
+        }
+        if (pauseTab == 2) { // [[458-KARTE-KEYS]] Zoom/Pan/Zentrieren/Namen
+            float mapVW = kPauseMapViewW458[pauseMapZoom];
+            float mapVH = mapVW * kPauseMapPlotH458 / kPauseMapPlotW458;
+            if ((pressed & (uint32)sk::PADR2) != 0 && pauseMapZoom < 3) {
+                pauseMapZoom++;
+                printf("pause map zoom=%d\n", pauseMapZoom);
+                fflush(stdout); audioTone(0);
+            }
+            if ((pressed & (uint32)sk::PADL2) != 0 && pauseMapZoom > 0) {
+                pauseMapZoom--;
+                printf("pause map zoom=%d\n", pauseMapZoom);
+                fflush(stdout); audioTone(0);
+            }
+            if (pauseMapZoom > 0) {
+                float mx2 = mapVW * 0.25f, my2 = mapVH * 0.25f;
+                if (pressed & (uint32)sk::PADLEFT) pauseMapCX -= mx2;
+                if (pressed & (uint32)sk::PADRIGHT) pauseMapCX += mx2;
+                if (pressed & (uint32)sk::PADUP) pauseMapCY += my2;
+                if (pressed & (uint32)sk::PADDOWN) pauseMapCY -= my2;
+                pauseMapCX = pauseMapCX < kWorldMinX + mapVW * 0.5f ? kWorldMinX + mapVW * 0.5f
+                    : (pauseMapCX > kWorldMaxX - mapVW * 0.5f ? kWorldMaxX - mapVW * 0.5f : pauseMapCX);
+                pauseMapCY = pauseMapCY < kWorldMinY + mapVH * 0.5f ? kWorldMinY + mapVH * 0.5f
+                    : (pauseMapCY > kWorldMaxY - mapVH * 0.5f ? kWorldMaxY - mapVH * 0.5f : pauseMapCY);
+            }
+            if ((pressed & (uint32)sk::PADCROSS) != 0) {
+                pauseMapCX = drivingBulli ? bulliX : playerX;
+                pauseMapCY = drivingBulli ? bulliY : playerY;
+                printf("pause map center player x=%.1f y=%.1f\n", (double)pauseMapCX, (double)pauseMapCY);
+                fflush(stdout); audioTone(0);
+            }
+            if ((pressed & (uint32)sk::PADSQUARE) != 0) {
+                pauseMapLabels = !pauseMapLabels;
+                printf("pause map labels=%d\n", pauseMapLabels ? 1 : 0);
+                fflush(stdout); audioTone(0);
+            }
         }
         if (pressed & (uint32)sk::PADTRIANGLE) {
             pauseOpen = false;
@@ -16412,6 +19211,7 @@ static void updateGame(float dt, float elapsed) {
         }
         if ((pressed & (uint32)sk::PADSTART) || (pressed & (uint32)sk::PADCIRCLE)) {
             pauseOpen = false;
+            pauseMapInit = false; // [[458-KARTE-CLOSE]]
             printf("pause closed\n");
             fflush(stdout);
         }
@@ -16440,6 +19240,7 @@ static void updateGame(float dt, float elapsed) {
         }
     }
     ahpTrFrameHook(dt); // GTA-ACTIVE-HUD-PHOTO HOOK: Trophaeen je Spielbild (Hauptmenue/Pause oben schon raus)
+    dorf394FrameHook(dt); // 394-DORFMISSION: Nebenmission je Spielbild
     mobAdapterUpdate(dt); // GTA-MOB: Meute-Takt, Beruhigung, Banner
     if (invCoffeeT > 0.0f) invCoffeeT -= dt;
     for (int i = 0; i < 8; i++) { // Welt-Pickups nach 180 s sanft zurueck
@@ -16498,6 +19299,10 @@ static void updateGame(float dt, float elapsed) {
                     audioTone(2);
                 }
             } else if (pressed & (uint32)sk::PADCROSS) confirmTaxAudit();
+        } else if (modalKind == MODAL_DORF394) { // 394-DORFMISSION: Entscheidung
+            if (pressed & (uint32)sk::PADCROSS) dorf394DialogChoose(DM394_CHOICE_CAREFUL);
+            else if (pressed & (uint32)sk::PADSQUARE) dorf394DialogChoose(DM394_CHOICE_QUICK);
+            else if (pressed & (uint32)sk::PADCIRCLE) dorf394DialogChoose(DM394_CHOICE_NO);
         } else if (pressed & (uint32)sk::PADCROSS) {
             msgModal = false;
             msgTtl = 0.0f;
@@ -16676,7 +19481,7 @@ static void updateGame(float dt, float elapsed) {
     // the view, right stick Y tilts it, left stick Y walks, left
     // stick X strafes; the D-pad only scrolls menus/inventory).
     // Stick up gives righty < 0
-    // (down/right is positive, see directPadAnalog), so subtracting
+    // (down/right is positive, see directPadPair), so subtracting // 423-FAHRGEFUEHL
     // righty raises the pitch: stick up looks up, stick down looks
     // down. Centered stick (righty == 0 after the deadzone) holds
     // the pitch calmly; the clamp prevents flipping over.
@@ -16849,6 +19654,7 @@ static void updateGame(float dt, float elapsed) {
         stamina += dt * (moving ? 0.25f : 0.5f);
         if (stamina > 1.0f) stamina = 1.0f;
     }
+    float pStepX = 0.0f, pStepY = 0.0f; // 392-WAND HOOK: Laufschritt fuer Teilschritte unten
     if (moving && !drivingBulli) {
         float c = cosf(playerYaw), s = sinf(playerYaw);
         float spd = sprinting ? cfgSprintTempo : cfgWalkTempo; // ruhiges Tempo zu Fuss (CFG lauf_tempo/sprint_tempo)
@@ -16856,15 +19662,22 @@ static void updateGame(float dt, float elapsed) {
             spd *= 1.0f + 0.12f * (float)playerBunnyChain;
         // forward (c, s), right (s, -c) wie der Renderer (viewRight):
         // Stick rechts (strafe > 0) muss bildschirmrechts laufen.
-        playerX += (c * fwd + s * strafe) * spd * dt;
-        playerY += (s * fwd - c * strafe) * spd * dt;
+        pStepX = (c * fwd + s * strafe) * spd * dt;
+        pStepY = (s * fwd - c * strafe) * spd * dt;
+        playerX += pStepX;
+        playerY += pStepY;
         if (playerGrounded) walkPhase += dt * (sprinting ? 10.5f : 8.0f);
-        swingAmp += (0.55f - swingAmp) * fminf(1.0f, dt * 8.0f);
+        gaitRun388 += ((sprinting ? 1.0f : 0.0f) - gaitRun388) * fminf(1.0f, dt * 6.0f); // 388-GANG: Laufblend folgt sprinting
+        swingAmp += (0.55f - swingAmp) * ah423Damp(dt, 8.0f); // 423-FAHRGEFUEHL: Zeitkonstante 1/8 s bleibt
         // Schritt-Tap im Lauftakt (begrenzt, nur bei echtem Lauf).
         static float stepPrevSin = 0.0f;
         static float stepSfxAt = -1.0f;
-        float ss = sinf(walkPhase);
-        if (swingAmp > 0.2f && stepPrevSin <= 0.0f && ss > 0.0f
+        // 422-GANGFIX: Ton am Fussaufsatz (421-QA: L bei psi~0,49+0,28*Laufblend, R +pi;
+        // vorher 1 Ton je Zyklus ~60-73 ms zu frueh, jeder zweite Aufsatz stumm). Sperre 0,24 s.
+        float stepRun422 = gaitRun388;
+        if (stepRun422 < 0.0f) stepRun422 = 0.0f; else if (stepRun422 > 1.0f) stepRun422 = 1.0f;
+        float ss = sinf(walkPhase - (0.49f + 0.28f * stepRun422));
+        if (swingAmp > 0.2f && ((stepPrevSin <= 0.0f && ss > 0.0f) || (stepPrevSin >= 0.0f && ss < 0.0f))
             && elapsed - stepSfxAt >= 0.24f) {
             stepSfxAt = elapsed;
             int stepKind = 5;
@@ -16891,7 +19704,8 @@ static void updateGame(float dt, float elapsed) {
         }
         stepPrevSin = ss;
     } else {
-        swingAmp += (0.0f - swingAmp) * fminf(1.0f, dt * 8.0f);
+        swingAmp += (0.0f - swingAmp) * ah423Damp(dt, 8.0f); // 423-FAHRGEFUEHL: Zeitkonstante 1/8 s bleibt
+        gaitRun388 += (0.0f - gaitRun388) * fminf(1.0f, dt * 8.0f); // 388-GANG: Stillstand blendet auf Gehen zurueck
     }
     {   // Bewegungsnachweis fuer Pad-Tests (Emulator-Log/Screenshots)
         static float movedLogX = 0.0f, movedLogY = 0.0f;
@@ -16925,44 +19739,37 @@ static void updateGame(float dt, float elapsed) {
     playerX = clampf(playerX, kWorldMinX, kWorldMaxX);
     playerY = clampf(playerY, kWorldMinY, kWorldMaxY); // Kern + echter OSM-Ring
     // Walls block except at door gaps (circle vs AABB push-out).
-    for (int i = 0; i < numWallCols; i++) {
-        const WallCol *wc = &wallCols[i];
-        if (wc->secSt == 2) continue; // R12: ferne Abschnitte ueberspringen
-        float cx = clampf(playerX, wc->minX, wc->maxX);
-        float cy = clampf(playerY, wc->minY, wc->maxY);
-        float dx = playerX - cx, dy = playerY - cy;
-        float d2 = dx * dx + dy * dy;
-        float rad = 0.38f;
-        if (d2 > 0.000001f) {
-            if (d2 < rad * rad) {
-                float d = sqrtf(d2);
-                playerX = cx + dx / d * rad;
-                playerY = cy + dy / d * rad;
+    // 392-WAND HOOK: Teilschritte (max 0,22 m) mit Eintrittsseiten-
+    // Austritt statt Einzelschritt - ein Sprintschritt bei dt=0,05
+    // kann sonst durch 0,35-m-Waende tunneln. Die Tueren oben liefen
+    // schon mit der Endposition (wie bisher unveraendert); hier wird
+    // der Schritt zurueckgedreht und mit Kollision je Teilschritt
+    // erneut gefahren. Ohne Laufschritt: einmalige Aufloesung wie
+    // bisher (Rueckstoss/Auto-Schub am Ort).
+    {
+        float fullLen392 = sqrtf(pStepX * pStepX + pStepY * pStepY);
+        int sub392 = 1;
+        if (fullLen392 > 0.22f) sub392 = (int)(fullLen392 / 0.22f) + 1;
+        if (sub392 > 16) sub392 = 16;
+        float curX392 = playerX - pStepX, curY392 = playerY - pStepY;
+        for (int su392 = 0; su392 < sub392; su392++) {
+            float prevX392 = curX392, prevY392 = curY392;
+            curX392 += pStepX / sub392;
+            curY392 += pStepY / sub392;
+            resolveWalls392(&curX392, &curY392, 0.38f, prevX392, prevY392, 0);
+            for (int oi392 = 0; oi392 < numObstacles; oi392++) {
+                float odx392 = curX392 - obstacles[oi392].x;
+                float ody392 = curY392 - obstacles[oi392].y;
+                float od392 = sqrtf(odx392 * odx392 + ody392 * ody392);
+                float omin392 = obstacles[oi392].r + 0.38f;
+                if (od392 > 0.0001f && od392 < omin392) {
+                    curX392 = obstacles[oi392].x + odx392 / od392 * omin392;
+                    curY392 = obstacles[oi392].y + ody392 / od392 * omin392;
+                }
             }
-        } else {
-            float left = playerX - (wc->minX - rad);
-            float right = (wc->maxX + rad) - playerX;
-            float down = playerY - (wc->minY - rad);
-            float up = (wc->maxY + rad) - playerY;
-            float m = left;
-            if (right < m) m = right;
-            if (down < m) m = down;
-            if (up < m) m = up;
-            if (m == left) playerX = wc->minX - rad;
-            else if (m == right) playerX = wc->maxX + rad;
-            else if (m == down) playerY = wc->minY - rad;
-            else playerY = wc->maxY + rad;
         }
-    }
-    for (int i = 0; i < numObstacles; i++) {
-        float dx = playerX - obstacles[i].x;
-        float dy = playerY - obstacles[i].y;
-        float d = sqrtf(dx * dx + dy * dy);
-        float min = obstacles[i].r + 0.38f;
-        if (d > 0.0001f && d < min) {
-            playerX = obstacles[i].x + dx / d * min;
-            playerY = obstacles[i].y + dy / d * min;
-        }
+        playerX = curX392;
+        playerY = curY392;
     }
 
     // Roulette-Tisch: Naehe fuer Drehen/Melden/Wechseln (nur zu Fuss).
@@ -17652,6 +20459,7 @@ static void updateGame(float dt, float elapsed) {
         && (pressed & (uint32)sk::PADSTART)) {
         if (penaltyCount <= 0) {
             pauseOpen = true;
+            pauseMapInit = false; // [[458-KARTE-OPEN]]
             printf("pause open geld=%d ruf=%d rank=%d\n", geld, ruf, rankIndex());
             fflush(stdout);
             luaEvent("pause_open", rankIndex(), totalEarned);
@@ -18500,7 +21308,8 @@ static void updateGame(float dt, float elapsed) {
             if (notorietyStars >= 1 && pursuer && d < 1.15f) {
                 gameState = GS_FAIL;
                 failTimer = 3.0f;
-                addPenalty("FESTNAHME", 50);
+                festnahmeBusseOffen393 = ck393BustPending(festnahmeBusseOffen393,
+                                                          kFestnahmeBusse393); // 393: nach Reload buchen
                 showMsg("FESTGENOMMEN", "POLIZEI HAT DICH - 50 EUR",
                         "CHECKPOINT - NOTORIETY WEG", "",
                         255, 170, 80, 3.5f, false);
@@ -18670,6 +21479,15 @@ static void updateGame(float dt, float elapsed) {
             }
             n->yaw = atan2f(playerY - n->curY, playerX - n->curX);
         }
+        if (!pursuing && !mobChasing && !n->offStage) { // 392-WAND HOOK: Lerp-Schritt deckeln (kein Tunneln durch Waende)
+            float capStep392 = 4.2f * dt;
+            float sx392 = n->curX - oldCurX, sy392 = n->curY - oldCurY;
+            float sl392 = sqrtf(sx392 * sx392 + sy392 * sy392);
+            if (sl392 > capStep392 && sl392 > 0.0001f) {
+                n->curX = oldCurX + sx392 / sl392 * capStep392;
+                n->curY = oldCurY + sy392 / sl392 * capStep392;
+            }
+        }
         if (n->dead) {
             // Leiche behaelt die Fallrichtung (kein Wippen mehr).
         } else if (n->kind == NPC_INTRUDER) {
@@ -18729,42 +21547,8 @@ static void updateGame(float dt, float elapsed) {
         // of counters and walls; parked figures keep authored spots.
         if (!n->offStage && mDist > 0.35f
             && (pursuing || mobChasing || n->kind == NPC_CAREGIVER || n->kind == NPC_TAXOFFICER
-                || n->kind == NPC_INTRUDER)) {
-            int nsx = secSX(n->curX), nsy = secSY(n->curY);
-            for (int wi = 0; wi < numWallCols; wi++) {
-                const WallCol *wc = &wallCols[wi];
-                // R12: nur Abschnitte um die Figur selbst pruefen
-                // (nicht spieler-relativ, sonst liefen ferne Figuren
-                // durch Waende, wenn der Spieler woanders steht).
-                float wcx = (wc->minX + wc->maxX) * 0.5f, wcy = (wc->minY + wc->maxY) * 0.5f;
-                int wdx = secSX(wcx) - nsx, wdy = secSY(wcy) - nsy;
-                if (wdx > 2 || wdx < -2 || wdy > 2 || wdy < -2) continue;
-                float qx = clampf(n->curX, wc->minX, wc->maxX);
-                float qy = clampf(n->curY, wc->minY, wc->maxY);
-                float dx = n->curX - qx, dy = n->curY - qy;
-                float d2 = dx * dx + dy * dy;
-                float rad = 0.35f;
-                if (d2 > 0.000001f) {
-                    if (d2 < rad * rad) {
-                        float d = sqrtf(d2);
-                        n->curX = qx + dx / d * rad;
-                        n->curY = qy + dy / d * rad;
-                    }
-                } else {
-                    float left = n->curX - (wc->minX - rad);
-                    float right = (wc->maxX + rad) - n->curX;
-                    float down = n->curY - (wc->minY - rad);
-                    float up = (wc->maxY + rad) - n->curY;
-                    float m = left;
-                    if (right < m) m = right;
-                    if (down < m) m = down;
-                    if (up < m) m = up;
-                    if (m == left) n->curX = wc->minX - rad;
-                    else if (m == right) n->curX = wc->maxX + rad;
-                    else if (m == down) n->curY = wc->minY - rad;
-                    else n->curY = wc->maxY + rad;
-                }
-            }
+                || n->kind == NPC_INTRUDER || n->kind == NPC_RESIDENT)) { // 392-WAND HOOK: auch Bewohner beim Laufen an Waenden halten
+            resolveWalls392(&n->curX, &n->curY, 0.35f, oldCurX, oldCurY, 1); // 392-WAND HOOK
         }
         if (n->dead && !n->taken)
             poseFigureLie(&n->fig, n->curX, n->curY, n->yaw);
@@ -19046,6 +21830,7 @@ static void updateGame(float dt, float elapsed) {
     }
     // Verkehr und Dorfbewohner je Bildfolge bewegen und zeichnen.
     updateTrafficWalkers(dt, elapsed);
+    updateDorfAlltag(dt); // 396-alltag: Dorfleute zu bestehenden Zielen
     fxFrameHook(dt); // GTA-ACTIVE-FX-BUNDLE HOOK: dt fuer FX-Ticks im Renderer merken
     if (drivingBulli) { bulliX = playerX; bulliY = playerY; bulliSyncMesh(); portBulliFrame(dt); }
     // Kamera nach Modus (1st-Person oder Schulter), siehe Helfer.
@@ -19212,6 +21997,45 @@ static unsigned long long tex0Value[TEX_COUNT];
 static CpuTri cpuTris[12288];
 static int numCpuTris = 0;
 static int droppedCpuTris = 0; // Dreiecke, die der Puffer je Bild fallen liess
+// 360-sichtbudget: Detail endet kSilhouetteReserve Dreiecke vor dem
+// Pufferende; Gebaeude-Silhouetten duerfen den ganzen Puffer nutzen.
+// Emit-Reihenfolge und Sichtweite (353: Cull 224 m) bleiben - nur die
+// Verteilung bei vollem Puffer aendert sich. Frueher fuellten
+// Box-Detail und nahe Vollmodelle die 12288 Dreiecke, spaete ferne
+// Haeuser fielen als Fragmente heraus oder fehlten ganz.
+static const int kTriBudget = 12288;
+static const int kSilhouetteReserve = 2048;
+static int s_triSoftCap = kTriBudget - kSilhouetteReserve;
+// Gebaeude-Silhouette einer statischen Box: grosse Box (rad>=3.4,
+// folgt in cpuBoxVisible kCullZ) mit Wandhoehe (hz>=1.5, typ7-Wand
+// hz>=3.0) oder als hohes Dach (cen[2]>=4 m, typ7-Dach hz=0.45).
+// Bodenplatten (Strasse/Gras/Fussboden, hz~0, cen[2]~0) schuetzt
+// 365-welt mit (s. Praedikat): sie kommen in der largeList erst
+// nach den Grid-Details und duerfen nicht an der weichen
+// Grenze fallen, waehrend die Reserve noch frei ist.
+static bool boxIsBuildingSilhouette(const CpuBox *b) {
+    if (b->rad < 3.40f) return false;
+    if (b->hz >= 1.5f || b->cen[2] >= 4.0f) return true;
+    // 365-welt: Boden unten schuetzen (kein fehlender Boden).
+    // Echte Bodenebene cen[2]<=0.25 (Fussboden cen=-0.06,
+    // Terrain/Strasse ~0) und grosse tiefe Platten (largeList,
+    // rad>48, cen[2]<2) sind Boden, keine Wand - sie werden in
+    // renderFrame erst nach den Grid-Details emittiert und
+    // faielen sonst an der weichen Grenze weg, obwohl die
+    // 2048er-Reserve noch frei ist.
+    if (b->cen[2] <= 0.25f) return true;
+    if (b->rad > 48.0f && b->cen[2] < 2.0f) return true;
+    return false;
+}
+// Gebaeude-Silhouette eines Meshes: Haeuser, Scheune, Silo - dieselbe
+// Klasse, die meshEffMaxDist auf kCullZ und die LOD-Logik auf
+// fullDist fuehrt. Nur ihr Proxy ist privilegiert, nicht jedes
+// Vollmodell-Dreieck.
+static bool meshIsBuildingSilhouette(int id) {
+    return id == MESH_HOUSE_A || id == MESH_HOUSE_B
+        || id == MESH_HOUSE_A_HD || id == MESH_HOUSE_B_HD
+        || id == MESH_BARN || id == MESH_SILO;
+}
 static float viewEye[3], viewFwd[3], viewRight[3], viewUp[3];
 static const float kNearZ = 0.12f;
 // Fernsicht 246 m (353-sicht, hinter kCullZ 224 m): Die alte 150-m-Kappe
@@ -19226,8 +22050,8 @@ static const float kFocal = 415.0f;
 // 224 m erst hinter der Vollnebelzone: was verschwindet, ist schon
 // voll in der Horizontfarbe. Alt (46->132 m Vollnebel, Cull 142 m)
 // war die Welt ab ~60 m schon sichtbar grau; bei 92 m 53 % Nebel.
-static const float kFogStart = 78.0f;
-static const float kFogSpan = 132.0f; // 78 m -> 210 m
+static const float kFogStart = 110.0f;
+static const float kFogSpan = 100.0f; // 110 m -> 210 m
 static const float kFogMax = 1.0f;
 // Harte Sichtgrenze hinter der Vollnebelzone (siehe oben).
 static const float kCullZ = 224.0f;
@@ -19250,7 +22074,7 @@ static inline unsigned int gsZFromDepth(float depth) {
 static inline float fogFactor(float depth) {
     if (depth <= kFogStart) return 0.0f;
     float f = (depth - kFogStart) * (kFogMax / kFogSpan);
-    return f > kFogMax ? kFogMax : f;
+    return f >= 1.0f ? kFogMax : f*f*(3.0f-2.0f*f);
 }
 // HUD-Text (Steuerpanel + Meldung) erzeugt je Zeichen mehrere
 // Quads; Szene (max. 8192 Dreiecke) plus volles Panel bleiben
@@ -19264,7 +22088,7 @@ static int pktDropped = 0;    // Pakete, die der Puffer je Bild fallen liess (Sc
 static int lastPktUsed = 0;   // Paketwoerter des letzten Bildes vor draw_finish
 static int triNext[12288];    // Verkettete Dreiecklisten je Textur-Bucket (renderFrame)
 
-// EE-Tick-Profiler (cpu_ticks, 147456 Ticks/ms): Summen je Phase
+// EE-Tick-Profiler (cpu_ticks, 294912 Ticks/ms): Summen je Phase
 // ueber das Druckfenster; Ausgabe im frame-Protokoll (IDLE).
 static unsigned int profAccBox = 0, profAccMesh = 0, profAccPkt = 0;
 static unsigned int profAccDma = 0, profAccTot = 0, profMaxTot = 0;
@@ -19309,7 +22133,7 @@ static inline unsigned int viewOutcode(const float p[3]) {
 // 1/vz je Ecke plus Nebel je Ecke in den CpuTri-Puffer.
 static void emitViewTriFlat(const float a[3], const float b[3], const float c[3],
                             int r, int g, int bl) {
-    if (numCpuTris >= 12288) { droppedCpuTris++; return; }
+    if (numCpuTris >= s_triSoftCap) { droppedCpuTris++; return; }
     CpuTri *t = &cpuTris[numCpuTris];
     const float *vs[3] = {a, b, c};
     float dep = 0;
@@ -19381,9 +22205,9 @@ static void pushTriView(const float a[3], const float b[3], const float c[3],
         float (*tmp)[3] = src; src = dst; dst = tmp;
     }
     if (na < 3) return;
-    if (numCpuTris >= 12288) { droppedCpuTris += na - 2; return; }
+    if (numCpuTris >= s_triSoftCap) { droppedCpuTris += na - 2; return; }
     for (int i = 1; i + 1 < na; i++) {
-        if (numCpuTris >= 12288) { droppedCpuTris++; return; }
+        if (numCpuTris >= s_triSoftCap) { droppedCpuTris++; return; }
         CpuTri *t = &cpuTris[numCpuTris];
         const float *vs[3] = {src[0], src[i], src[i + 1]};
         float dep = 0;
@@ -19473,9 +22297,9 @@ static void pushTriViewTex(const float a[3], const float b[3], const float c[3],
     uint8 uFlatR = (uint8)(flatMr < 20 ? 20 : (flatMr > 160 ? 160 : flatMr));
     uint8 uFlatG = (uint8)(flatMg < 20 ? 20 : (flatMg > 160 ? 160 : flatMg));
     uint8 uFlatB = (uint8)(flatMb < 20 ? 20 : (flatMb > 160 ? 160 : flatMb));
-    if (numCpuTris >= 12288) { droppedCpuTris += na - 2; return; }
+    if (numCpuTris >= s_triSoftCap) { droppedCpuTris += na - 2; return; }
     for (int i = 1; i + 1 < na; i++) {
-        if (numCpuTris >= 12288) { droppedCpuTris++; return; }
+        if (numCpuTris >= s_triSoftCap) { droppedCpuTris++; return; }
         CpuTri *t = &cpuTris[numCpuTris];
         const float *vs[3] = {src[0], src[i], src[i + 1]};
         float dep = 0;
@@ -19642,7 +22466,232 @@ static bool cpuBoxVisible(const CpuBox *b) {
     return true;
 }
 
-static void emitCpuBox(const CpuBox *b) {
+// 456-BOX: Eckenprojektion je Box teilen statt je Dreieck wiederholen.
+// 456-BOX: Port von 436-BOX auf die test453-Basis. Dort traegt der
+// untexturierte Langsam-Pfad die 402-GLAS-Lichtkante am 2. Dreieck
+// der Scheibenfront (424-Fenster); emitBoxFlatQuad456 nimmt dessen
+// Farbe (r2,g2,b2) vom Aufrufer, der sie wie bisher als
+// (r*efR402, g*efG402, bl*efB402, oben bei 255 abgeschnitten)
+// bildet. r/g/bl selbst - inkl. nG402-Nachtgruen aus dem
+// 402-Block - bleiben unveraendert; Giebel (pattern==8) und alle
+// Texturwege bleiben bytegleich, nur ihre Projektion wird geteilt.
+// pushTriViewTex/pushTriView projizieren jede Ecke je Dreieck neu
+// (1/vz-Division, GS-Z, Outcode, Nebel/Gold je Ecke); die beiden
+// Dreiecke einer Flaeche und die sichtbaren Nachbarflaechen teilen
+// sich aber dieselben 8 Ecken. emitBoxTexQuad456/emitBoxFlatQuad456
+// schreiben nur Flaechen, deren 4 Ecken sicher im Frustum liegen
+// (Outcode 0, vom Aufrufer geprueft) und deren Sichtbarkeit schon
+// feststeht (Maske aus ps2EmitBoxMask oder Dottest der
+// Flaechenschleife) - die Nachpruefung in pushTriView* laeuft dann
+// ohne Wirkung und wird eingespart. Jede Rechnung (Gold-/Nebelwerte
+// je Flaeche, STQ, GS-Z, Farbclamping, Dreieckskapazitaet je
+// Dreieck) ist wortgleich zum bisherigen Pfad; liegt irgendeine
+// Ecke draussen, bleibt der Aufruf mit Clipping unveraendert.
+// Stempel projMask456: Bit i = Ecke i ist in bsx/bsy/bgz/bq gueltig.
+static inline void boxProjCorner456(float vc[][3], float *bsx, float *bsy,
+                                    unsigned int *bgz, float *bq,
+                                    int *projMask, int i) {
+    if ((*projMask & (1 << i)) != 0) return;
+    *projMask |= (1 << i);
+    float vz = vc[i][2];
+    float invZ = 1.0f / vz;
+    bq[i] = invZ;
+    bsx[i] = 320.0f + kFocal * vc[i][0] * invZ;
+    bsy[i] = 224.0f - kFocal * vc[i][1] * invZ;
+    bgz[i] = gsZFromInvZ(invZ);
+}
+static void emitBoxTexQuad456(const float *c0, const float *c1,
+                              const float *c2, const float *c3,
+                              const float *uv0, const float *uv1,
+                              const float *uv2, const float *uv3,
+                              const float *bsx, const float *bsy,
+                              const unsigned int *bgz, const float *bq,
+                              int ia, int ib, int ic, int id,
+                              int r, int g, int bl, int tex,
+                              int baseR, int baseG, int baseB) {
+    // Golden-Hour-Werte einmal je Flaeche (wie bisher wortgleich
+    // je Dreieck in pushTriViewTex).
+    float gold = glowAmt * (1.0f - nightAmt);
+    float fogMul = gold > 0.02f ? (1.0f - 0.45f * gold) : 1.0f;
+    float lift = 0.35f * gold;
+    float invBaseR = baseR > 0 ? (128.0f / (float)baseR) : 0.0f;
+    float invBaseG = baseG > 0 ? (128.0f / (float)baseG) : 0.0f;
+    float invBaseB = baseB > 0 ? (128.0f / (float)baseB) : 0.0f;
+    int flatMr = baseR > 0 ? (int)((float)r * invBaseR) : 128;
+    int flatMg = baseG > 0 ? (int)((float)g * invBaseG) : 128;
+    int flatMb = baseB > 0 ? (int)((float)bl * invBaseB) : 128;
+    if (gold > 0.02f) {
+        flatMr = (int)(flatMr + (128.0f - (float)flatMr) * lift + 0.5f);
+        flatMg = (int)(flatMg + (128.0f - (float)flatMg) * lift + 0.5f);
+        flatMb = (int)(flatMb + (128.0f - (float)flatMb) * lift + 0.5f);
+    }
+    uint8 uFlatR = (uint8)(flatMr < 20 ? 20 : (flatMr > 160 ? 160 : flatMr));
+    uint8 uFlatG = (uint8)(flatMg < 20 ? 20 : (flatMg > 160 ? 160 : flatMg));
+    uint8 uFlatB = (uint8)(flatMb < 20 ? 20 : (flatMb > 160 ? 160 : flatMb));
+    const float *vs[4] = {c0, c1, c2, c3};
+    const float *suv[4] = {uv0, uv1, uv2, uv3};
+    const int ci4[4] = {ia, ib, ic, id};
+    const int triIdx[2][3] = {{0, 1, 2}, {0, 2, 3}};
+    for (int ti = 0; ti < 2; ti++) {
+        if (numCpuTris >= s_triSoftCap) { droppedCpuTris++; continue; } // je Dreieck wie pushTriViewTex
+        CpuTri *t = &cpuTris[numCpuTris];
+        float dep = 0;
+        for (int k = 0; k < 3; k++) {
+            int ck = triIdx[ti][k];
+            int bi = ci4[ck];
+            float vz = vs[ck][2];
+            t->sx[k] = bsx[bi];
+            t->sy[k] = bsy[bi];
+            t->stv[k][0] = suv[ck][0] * bq[bi];
+            t->stv[k][1] = suv[ck][1] * bq[bi];
+            t->qv[k] = bq[bi];
+            dep += vz;
+            if (vz <= kFogStart) {
+                t->cv[k][0] = uFlatR; t->cv[k][1] = uFlatG; t->cv[k][2] = uFlatB;
+            } else {
+                float hz = fogFactor(vz) * fogMul;
+                float omh = 1.0f - hz;
+                float hr = r * omh + horR * hz;
+                float hg = g * omh + horG * hz;
+                float hb = bl * omh + horB * hz;
+                int mr = baseR > 0 ? (int)(hr * invBaseR) : 128;
+                int mg = baseG > 0 ? (int)(hg * invBaseG) : 128;
+                int mb = baseB > 0 ? (int)(hb * invBaseB) : 128;
+                if (gold > 0.02f) {
+                    mr = (int)(mr + (128.0f - (float)mr) * lift + 0.5f);
+                    mg = (int)(mg + (128.0f - (float)mg) * lift + 0.5f);
+                    mb = (int)(mb + (128.0f - (float)mb) * lift + 0.5f);
+                }
+                t->cv[k][0] = (uint8)(mr < 20 ? 20 : (mr > 160 ? 160 : mr));
+                t->cv[k][1] = (uint8)(mg < 20 ? 20 : (mg > 160 ? 160 : mg));
+                t->cv[k][2] = (uint8)(mb < 20 ? 20 : (mb > 160 ? 160 : mb));
+            }
+            t->gv[k] = bgz[bi];
+        }
+        t->depth = dep * (1.0f / 3.0f);
+        t->r = t->cv[0][0]; t->g = t->cv[0][1]; t->b = t->cv[0][2];
+        t->tex = tex;
+        numCpuTris++;
+    }
+}
+static void emitBoxFlatQuad456(const float *c0, const float *c1,
+                               const float *c2, const float *c3,
+                               const float *bsx, const float *bsy,
+                               const unsigned int *bgz,
+                               int ia, int ib, int ic, int id,
+                               int r, int g, int bl,
+                               int r2, int g2, int b2) {
+    // Wie emitViewTriFlat je Dreieck (Aufrufer: Outcode 0 und
+    // Sichtbarkeit geprueft), Eckenprojektion aus dem Box-Cache.
+    const float *vs[4] = {c0, c1, c2, c3};
+    const int ci4[4] = {ia, ib, ic, id};
+    const int triIdx[2][3] = {{0, 1, 2}, {0, 2, 3}};
+    for (int ti = 0; ti < 2; ti++) {
+        if (numCpuTris >= s_triSoftCap) { droppedCpuTris++; continue; } // je Dreieck wie emitViewTriFlat
+        CpuTri *t = &cpuTris[numCpuTris];
+        int cr456 = ti == 0 ? r : r2;
+        int cg456 = ti == 0 ? g : g2;
+        int cb456 = ti == 0 ? bl : b2;
+        uint8 ur = (uint8)(cr456 < 0 ? 0 : (cr456 > 255 ? 255 : cr456));
+        uint8 ug = (uint8)(cg456 < 0 ? 0 : (cg456 > 255 ? 255 : cg456));
+        uint8 ub = (uint8)(cb456 < 0 ? 0 : (cb456 > 255 ? 255 : cb456));
+        float dep = 0;
+        for (int k = 0; k < 3; k++) {
+            int ck = triIdx[ti][k];
+            int bi = ci4[ck];
+            float vz = vs[ck][2];
+            t->sx[k] = bsx[bi];
+            t->sy[k] = bsy[bi];
+            dep += vz;
+            if (vz <= kFogStart) {
+                t->cv[k][0] = ur; t->cv[k][1] = ug; t->cv[k][2] = ub;
+            } else {
+                float hz = fogFactor(vz);
+                float omh = 1.0f - hz;
+                int fr = (int)(cr456 * omh + horR * hz);
+                int fg = (int)(cg456 * omh + horG * hz);
+                int fb = (int)(cb456 * omh + horB * hz);
+                t->cv[k][0] = (uint8)(fr < 0 ? 0 : (fr > 255 ? 255 : fr));
+                t->cv[k][1] = (uint8)(fg < 0 ? 0 : (fg > 255 ? 255 : fg));
+                t->cv[k][2] = (uint8)(fb < 0 ? 0 : (fb > 255 ? 255 : fb));
+            }
+            t->gv[k] = bgz[bi];
+        }
+        t->depth = dep * (1.0f / 3.0f);
+        t->r = t->cv[0][0]; t->g = t->cv[0][1]; t->b = t->cv[0][2];
+        t->tex = -1;
+        numCpuTris++;
+    }
+}
+static void emitCpuBoxBody(const CpuBox *b); // 357-HAUSBELEG
+static void emitGable412(const CpuBox *b) { // 412-AUSSENHAUS: Giebel-Dreiecksprisma (nur 2 Enddreiecke, keine Boxflaegen)
+    float ex = viewEye[0] - b->cen[0];
+    float ey = viewEye[1] - b->cen[1];
+    float ez = viewEye[2] - b->cen[2];
+    float cvx = -ex * viewRight[0] - ey * viewRight[1] - ez * viewRight[2];
+    float cvy = -ex * viewUp[0]    - ey * viewUp[1]    - ez * viewUp[2];
+    float cvz = -ex * viewFwd[0]   - ey * viewFwd[1]   - ez * viewFwd[2];
+    float a0x = b->ax0[0] * b->hx, a0y = b->ax0[1] * b->hx, a0z = b->ax0[2] * b->hx;
+    float v0x = a0x * viewRight[0] + a0y * viewRight[1] + a0z * viewRight[2];
+    float v0y = a0x * viewUp[0]    + a0y * viewUp[1]    + a0z * viewUp[2];
+    float v0z = a0x * viewFwd[0]   + a0y * viewFwd[1]    + a0z * viewFwd[2];
+    float v1x = b->ax1[0] * viewRight[0] + b->ax1[1] * viewRight[1] + b->ax1[2] * viewRight[2];
+    float v1y = b->ax1[0] * viewUp[0]    + b->ax1[1] * viewUp[1]    + b->ax1[2] * viewUp[2];
+    float v1z = b->ax1[0] * viewFwd[0]   + b->ax1[1] * viewFwd[1]    + b->ax1[2] * viewFwd[2];
+    float v2x = b->ax2[0] * viewRight[0] + b->ax2[1] * viewRight[1] + b->ax2[2] * viewRight[2];
+    float v2y = b->ax2[0] * viewUp[0]    + b->ax2[1] * viewUp[1]    + b->ax2[2] * viewUp[2];
+    float v2z = b->ax2[0] * viewFwd[0]   + b->ax2[1] * viewFwd[1]    + b->ax2[2] * viewFwd[2];
+    float hw412 = b->hy + 0.12f;    // Basis bis an die Wandflaechen (Generator: hy = d/2 - 0,12)
+    float zb412 = -(b->hz + 0.55f); // Basis 0,55 m unter Boxunterkante (im Traufband versenkt)
+    float zt412 = b->hz * 1.2609f;  // Spitze auf Firsthoehe (0,58/0,46 aus den Generator-Massen)
+    int hash412 = (int)(b->cen[0] * 12.9898f + b->cen[1] * 78.233f + b->cen[2] * 37.719f) * 2654435761u;
+    float vary412 = 0.94f + 0.12f * ((hash412 >> 8) & 0xff) / 255.0f;
+    float tile412 = (b->texSide >= 0) ? texTileWorld[b->texSide] : 1.0f;
+    float invTile412 = 1.0f / tile412;
+    for (int e = 0; e < 2; e++) {
+        float sgn412 = (e == 0) ? -1.0f : 1.0f;
+        float bx = cvx + sgn412 * v0x, by = cvy + sgn412 * v0y, bz = cvz + sgn412 * v0z;
+        float pl[3][3];
+        pl[0][0] = bx - hw412 * v1x + zb412 * v2x;
+        pl[0][1] = by - hw412 * v1y + zb412 * v2y;
+        pl[0][2] = bz - hw412 * v1z + zb412 * v2z;
+        pl[1][0] = bx + hw412 * v1x + zb412 * v2x;
+        pl[1][1] = by + hw412 * v1y + zb412 * v2y;
+        pl[1][2] = bz + hw412 * v1z + zb412 * v2z;
+        pl[2][0] = bx + zt412 * v2x;
+        pl[2][1] = by + zt412 * v2y;
+        pl[2][2] = bz + zt412 * v2z;
+        float nv[3] = {sgn412 * v0x / b->hx, sgn412 * v0y / b->hx, sgn412 * v0z / b->hx};
+        float nd412 = (sgn412 * b->ax0[0]) * daySunDir[0] + (sgn412 * b->ax0[1]) * daySunDir[1] + (sgn412 * b->ax0[2]) * daySunDir[2];
+        if (nd412 < 0.0f) nd412 = 0.0f;
+        float shade412 = (dayAmb + daySunI * 0.40f * nd412) * vary412;
+        int r412 = (int)(b->col.red * shade412 * dayLightR);
+        int g412 = (int)(b->col.green * shade412 * dayLightG);
+        int b412 = (int)(b->col.blue * shade412 * dayLightB);
+        float uvL[2] = {0.0f, 0.0f};
+        float uvR[2] = {2.0f * hw412 * invTile412, 0.0f};
+        float uvA[2] = {hw412 * invTile412, (zt412 - zb412) * invTile412};
+        if (b->texSide >= 0) {
+            if (e == 1) pushTriViewTex(pl[0], pl[1], pl[2], uvL, uvR, uvA, nv, r412, g412, b412, b->texSide, b->col.red, b->col.green, b->col.blue);
+            else pushTriViewTex(pl[1], pl[0], pl[2], uvR, uvL, uvA, nv, r412, g412, b412, b->texSide, b->col.red, b->col.green, b->col.blue);
+        } else {
+            if (e == 1) pushTriView(pl[0], pl[1], pl[2], nv, r412, g412, b412);
+            else pushTriView(pl[1], pl[0], pl[2], nv, r412, g412, b412);
+        }
+    }
+}
+static void emitCpuBox(const CpuBox *b) { // 357-HAUSBELEG: nur Erfolg zaehlt
+    int trisVor357 = numCpuTris; // 365-welt: nur emittierte Dreiecke zaehlen
+    emitCpuBoxBody(b);
+    if (numCpuTris <= trisVor357) return; // 365-welt: Verworfenes ist nicht gezeichnet
+    if ((unsigned int)b < (unsigned int)cpuBoxes || (unsigned int)b >= (unsigned int)(cpuBoxes + MAX_CPU_BOXES)) return; // Proxy-Box (Stack): Adressvergleich statt Zeiger-Relation
+    int slot357 = (int)(b - cpuBoxes);
+    hausBelegNote357(s_boxHouse[slot357],
+        slot357 >= PAK_BOX_WIN_START ? "pak-box" : "static-box",
+        b->cen[0], b->cen[1]); // 357-HAUSBELEG
+}
+static void emitCpuBoxBody(const CpuBox *b) { // 357-HAUSBELEG: Original-Impl
+    if (b->pattern == 8) { emitGable412(b); return; } // 412-AUSSENHAUS: Giebelprisma statt Rechteckbox
     // GTA-PS2-EMITBOX-FAST HOOK: sichtbare Flaechen im Box-Raum
     // vorab auswaehlen (gta_ps2_emitbox_fast.h), dann nur Ecken
     // sichtbarer Flaechen transformieren und projizieren.
@@ -19660,6 +22709,7 @@ static void emitCpuBox(const CpuBox *b) {
     if (useMask && faceMask == 0) return;
     int cornerMask = useMask ? ps2EmitBoxCornerMask(faceMask) : 255;
     float vc[8][3];
+    unsigned int ocCorner[8] = {0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u}; // 456-BOX: Outcode je Ecke
     unsigned int ocAll = 0u, ocAnd = 0x3Fu;
     float ax0x = b->ax0[0] * b->hx, ax0y = b->ax0[1] * b->hx, ax0z = b->ax0[2] * b->hx;
     float ax1x = b->ax1[0] * b->hy, ax1y = b->ax1[1] * b->hy, ax1z = b->ax1[2] * b->hy;
@@ -19698,6 +22748,7 @@ static void emitCpuBox(const CpuBox *b) {
         vc[0][1] = cvy - v0y - v1y - v2y;
         vc[0][2] = cvz - v0z - v1z - v2z;
         unsigned int oc = viewOutcode(vc[0]);
+        ocCorner[0] = oc; // 456-BOX
         ocAll |= oc; ocAnd &= oc;
     }
     if (cornerMask & 2) {
@@ -19705,6 +22756,7 @@ static void emitCpuBox(const CpuBox *b) {
         vc[1][1] = cvy + v0y - v1y - v2y;
         vc[1][2] = cvz + v0z - v1z - v2z;
         unsigned int oc = viewOutcode(vc[1]);
+        ocCorner[1] = oc; // 456-BOX
         ocAll |= oc; ocAnd &= oc;
     }
     if (cornerMask & 4) {
@@ -19712,6 +22764,7 @@ static void emitCpuBox(const CpuBox *b) {
         vc[2][1] = cvy - v0y + v1y - v2y;
         vc[2][2] = cvz - v0z + v1z - v2z;
         unsigned int oc = viewOutcode(vc[2]);
+        ocCorner[2] = oc; // 456-BOX
         ocAll |= oc; ocAnd &= oc;
     }
     if (cornerMask & 8) {
@@ -19719,6 +22772,7 @@ static void emitCpuBox(const CpuBox *b) {
         vc[3][1] = cvy + v0y + v1y - v2y;
         vc[3][2] = cvz + v0z + v1z - v2z;
         unsigned int oc = viewOutcode(vc[3]);
+        ocCorner[3] = oc; // 456-BOX
         ocAll |= oc; ocAnd &= oc;
     }
     if (cornerMask & 16) {
@@ -19726,6 +22780,7 @@ static void emitCpuBox(const CpuBox *b) {
         vc[4][1] = cvy - v0y - v1y + v2y;
         vc[4][2] = cvz - v0z - v1z + v2z;
         unsigned int oc = viewOutcode(vc[4]);
+        ocCorner[4] = oc; // 456-BOX
         ocAll |= oc; ocAnd &= oc;
     }
     if (cornerMask & 32) {
@@ -19733,6 +22788,7 @@ static void emitCpuBox(const CpuBox *b) {
         vc[5][1] = cvy + v0y - v1y + v2y;
         vc[5][2] = cvz + v0z - v1z + v2z;
         unsigned int oc = viewOutcode(vc[5]);
+        ocCorner[5] = oc; // 456-BOX
         ocAll |= oc; ocAnd &= oc;
     }
     if (cornerMask & 64) {
@@ -19740,6 +22796,7 @@ static void emitCpuBox(const CpuBox *b) {
         vc[6][1] = cvy - v0y + v1y + v2y;
         vc[6][2] = cvz - v0z + v1z + v2z;
         unsigned int oc = viewOutcode(vc[6]);
+        ocCorner[6] = oc; // 456-BOX
         ocAll |= oc; ocAnd &= oc;
     }
     if (cornerMask & 128) {
@@ -19747,10 +22804,12 @@ static void emitCpuBox(const CpuBox *b) {
         vc[7][1] = cvy + v0y + v1y + v2y;
         vc[7][2] = cvz + v0z + v1z + v2z;
         unsigned int oc = viewOutcode(vc[7]);
+        ocCorner[7] = oc; // 456-BOX
         ocAll |= oc; ocAnd &= oc;
     }
     if (ocAnd != 0u) return;
     float depthMean = cvz;
+    if (b->texSide == -2 && depthMean > 34.0f) return; // 402-GLAS Rahmenplatten nur nah (Volldistanz 34 m)
 
     // Fast-Path wie im Original: alle 8 Ecken im Sichtfeld.
     // Benoetigte Ecken sind schon drin; fehlen noch welche im
@@ -19758,6 +22817,8 @@ static void emitCpuBox(const CpuBox *b) {
     // (Add/Sub + Outcode, keine Projektion). Projiziert wird
     // danach EINMALIG nur, was sichtbare Flaechen brauchen.
     float bsx[8], bsy[8], bfog[8];
+    float bq[8]; // 456-BOX: 1/vz je Ecke (Projektions-Cache)
+    int projMask456 = 0; // 456-BOX: Bit i = Ecke i projiziert
     unsigned int bgz[8];
     bool anyBoxFog = false;
     bool fastBox = (ocAll == 0u);
@@ -19779,6 +22840,17 @@ static void emitCpuBox(const CpuBox *b) {
     static const float faceSign[6] = {1, -1, 1, -1, 1, -1};
     int hash = (int)(b->cen[0] * 12.9898f + b->cen[1] * 78.233f + b->cen[2] * 37.719f) * 2654435761u;
     float objVary = 0.94f + 0.12f * ((hash >> 8) & 0xff) / 255.0f;
+    float thin402 = b->hx; int thinAx402 = 0; // 402-GLAS Scheiben-Erkennung (s. u.)
+    if (b->hy < thin402) { thin402 = b->hy; thinAx402 = 1; }
+    if (b->hz < thin402) { thin402 = b->hz; thinAx402 = 2; }
+    float mid402 = thinAx402 == 0 ? b->hy : b->hx;
+    bool win402 = b->glow && b->pattern == 0 && b->texTop < 0 && b->texSide < 0 &&
+                  b->col.red == 255 && b->col.green == 196 && b->col.blue == 105 &&
+                  thin402 <= 0.30f && mid402 >= 0.30f && mid402 <= 1.05f &&
+                  b->hz >= 0.30f && b->hz <= 1.05f; // 402-GLAS
+    float gm402 = glowAmt < 0.0f ? 0.0f : (glowAmt > 1.0f ? 1.0f : glowAmt); // 402-GLAS
+    bool winLit402 = ((hash >> 16) & 0xff) < 140; // 402-GLAS: ~55 % nachts beleuchtet
+    float winGv402 = 0.82f + 0.36f * (float)((hash >> 24) & 0xff) / 255.0f; // 402-GLAS
     for (int f = 0; f < 6; f++) {
         const int *fq = faces[f];
         if (useMask && (faceMask & (1 << f)) == 0) continue;
@@ -19804,9 +22876,23 @@ static void emitCpuBox(const CpuBox *b) {
             lb += (0.78f - lb) * gm;
             shade += (0.95f - shade) * gm;
         }
-        int r = (int)(b->col.red * shade * lr);
-        int g = (int)(b->col.green * shade * lg);
-        int bl = (int)(b->col.blue * shade * lb);
+        float effR402 = b->col.red, effG402 = b->col.green, effB402 = b->col.blue; // 402-GLAS
+        if (win402) { // Tag: schieferfarbenes Glas; Nacht: warm (beleuchtet) oder dunkel
+            float nR402 = winLit402 ? 252.0f : 40.0f;
+            float nG402 = winLit402 ? 198.0f : 52.0f;
+            float nB402 = winLit402 ? 112.0f : 62.0f;
+            float om402 = 1.0f - gm402;
+            effR402 = 64.0f * winGv402 * om402 + nR402 * gm402;
+            effG402 = 86.0f * winGv402 * om402 + nG402 * gm402;
+            effB402 = 98.0f * winGv402 * om402 + nB402 * gm402;
+        } // 402-GLAS
+        int r = (int)(effR402 * shade * lr);
+        int g = (int)(effG402 * shade * lg);
+        int bl = (int)(effB402 * shade * lb);
+        bool winFront402 = win402 && faceAx[f] == thinAx402; // 402-GLAS: Scheibenfront
+        float efR402 = 1.05f + 0.07f * (1.0f - gm402); // 402-GLAS Lichtkante ums 2. Front-Dreieck
+        float efG402 = 1.08f + 0.14f * (1.0f - gm402);
+        float efB402 = 1.10f + 0.24f * (1.0f - gm402);
         if (f == 0 && b->texTop >= 0) {
             float tile = texTileWorld[b->texTop];
             float ru = 2.0f * b->hx / tile, rv = 2.0f * b->hy / tile;
@@ -19822,8 +22908,18 @@ static void emitCpuBox(const CpuBox *b) {
             if (nx == 1 && ny == 1) {
                 const float uv0[2] = {U[0], V[0]}, uv1[2] = {U[1], V[1]};
                 const float uv2[2] = {U[2], V[2]}, uv3[2] = {U[3], V[3]};
-                pushTriViewTex(c0, c1, c2, uv0, uv1, uv2, nv, r, g, bl, b->texTop, b->col.red, b->col.green, b->col.blue);
-                pushTriViewTex(c0, c2, c3, uv0, uv2, uv3, nv, r, g, bl, b->texTop, b->col.red, b->col.green, b->col.blue);
+                if ((ocCorner[fq[0]] | ocCorner[fq[1]] | ocCorner[fq[2]] | ocCorner[fq[3]]) != 0u) {
+                    pushTriViewTex(c0, c1, c2, uv0, uv1, uv2, nv, r, g, bl, b->texTop, b->col.red, b->col.green, b->col.blue);
+                    pushTriViewTex(c0, c2, c3, uv0, uv2, uv3, nv, r, g, bl, b->texTop, b->col.red, b->col.green, b->col.blue);
+                } else {
+                    boxProjCorner456(vc, bsx, bsy, bgz, bq, &projMask456, fq[0]);
+                    boxProjCorner456(vc, bsx, bsy, bgz, bq, &projMask456, fq[1]);
+                    boxProjCorner456(vc, bsx, bsy, bgz, bq, &projMask456, fq[2]);
+                    boxProjCorner456(vc, bsx, bsy, bgz, bq, &projMask456, fq[3]);
+                    emitBoxTexQuad456(c0, c1, c2, c3, uv0, uv1, uv2, uv3, bsx, bsy, bgz, bq,
+                                      fq[0], fq[1], fq[2], fq[3], r, g, bl, b->texTop,
+                                      b->col.red, b->col.green, b->col.blue);
+                }
             } else {
                 for (int j = 0; j < ny; j++) {
                     for (int i = 0; i < nx; i++) {
@@ -19884,21 +22980,41 @@ static void emitCpuBox(const CpuBox *b) {
             }
         }
         if (f >= 2 && b->texSide == TEX_WAND && f == 4) {
-            const float w00[2] = {1, 1}, w10[2] = {0, 1};
-            const float w11[2] = {0, 0}, w01[2] = {1, 0};
-            pushTriViewTex(vc[fq[0]], vc[fq[1]], vc[fq[2]], w00, w10, w11,
-                           nv, r, g, bl, b->texSide, b->col.red, b->col.green, b->col.blue);
-            pushTriViewTex(vc[fq[0]], vc[fq[2]], vc[fq[3]], w00, w11, w01,
-                           nv, r, g, bl, b->texSide, b->col.red, b->col.green, b->col.blue);
+            const float w00[2] = {0.999512f, 0.998047f}, w10[2] = {0.000488f, 0.998047f};
+            const float w11[2] = {0.000488f, 0.001953f}, w01[2] = {0.999512f, 0.001953f}; // 386: 0,5-Texel-Inset
+            if ((ocCorner[fq[0]] | ocCorner[fq[1]] | ocCorner[fq[2]] | ocCorner[fq[3]]) != 0u) {
+                pushTriViewTex(vc[fq[0]], vc[fq[1]], vc[fq[2]], w00, w10, w11,
+                               nv, r, g, bl, b->texSide, b->col.red, b->col.green, b->col.blue);
+                pushTriViewTex(vc[fq[0]], vc[fq[2]], vc[fq[3]], w00, w11, w01,
+                               nv, r, g, bl, b->texSide, b->col.red, b->col.green, b->col.blue);
+            } else {
+                    boxProjCorner456(vc, bsx, bsy, bgz, bq, &projMask456, fq[0]);
+                    boxProjCorner456(vc, bsx, bsy, bgz, bq, &projMask456, fq[1]);
+                    boxProjCorner456(vc, bsx, bsy, bgz, bq, &projMask456, fq[2]);
+                    boxProjCorner456(vc, bsx, bsy, bgz, bq, &projMask456, fq[3]);
+                emitBoxTexQuad456(vc[fq[0]], vc[fq[1]], vc[fq[2]], vc[fq[3]], w00, w10, w11, w01, bsx, bsy, bgz, bq,
+                                      fq[0], fq[1], fq[2], fq[3], r, g, bl, b->texSide,
+                                  b->col.red, b->col.green, b->col.blue);
+            }
             continue;
         }
         if (f >= 2 && b->texSide == TEX_WAND && f == 5) { // Suedflaeche: wie f==4 behandelt
-            const float w00[2] = {0, 1}, w10[2] = {0, 0};
-            const float w11[2] = {1, 0}, w01[2] = {1, 1};
-            pushTriViewTex(vc[fq[0]], vc[fq[1]], vc[fq[2]], w00, w10, w11,
-                           nv, r, g, bl, b->texSide, b->col.red, b->col.green, b->col.blue);
-            pushTriViewTex(vc[fq[0]], vc[fq[2]], vc[fq[3]], w00, w11, w01,
-                           nv, r, g, bl, b->texSide, b->col.red, b->col.green, b->col.blue);
+            const float w00[2] = {0.000488f, 0.998047f}, w10[2] = {0.000488f, 0.001953f};
+            const float w11[2] = {0.999512f, 0.001953f}, w01[2] = {0.999512f, 0.998047f}; // 386: 0,5-Texel-Inset
+            if ((ocCorner[fq[0]] | ocCorner[fq[1]] | ocCorner[fq[2]] | ocCorner[fq[3]]) != 0u) {
+                pushTriViewTex(vc[fq[0]], vc[fq[1]], vc[fq[2]], w00, w10, w11,
+                               nv, r, g, bl, b->texSide, b->col.red, b->col.green, b->col.blue);
+                pushTriViewTex(vc[fq[0]], vc[fq[2]], vc[fq[3]], w00, w11, w01,
+                               nv, r, g, bl, b->texSide, b->col.red, b->col.green, b->col.blue);
+            } else {
+                    boxProjCorner456(vc, bsx, bsy, bgz, bq, &projMask456, fq[0]);
+                    boxProjCorner456(vc, bsx, bsy, bgz, bq, &projMask456, fq[1]);
+                    boxProjCorner456(vc, bsx, bsy, bgz, bq, &projMask456, fq[2]);
+                    boxProjCorner456(vc, bsx, bsy, bgz, bq, &projMask456, fq[3]);
+                emitBoxTexQuad456(vc[fq[0]], vc[fq[1]], vc[fq[2]], vc[fq[3]], w00, w10, w11, w01, bsx, bsy, bgz, bq,
+                                      fq[0], fq[1], fq[2], fq[3], r, g, bl, b->texSide,
+                                  b->col.red, b->col.green, b->col.blue);
+            }
             continue;
         }
         if (f >= 2 && b->texSide >= 0) {
@@ -19917,8 +23033,18 @@ static void emitCpuBox(const CpuBox *b) {
             }
             const float uv0[2] = {U[0], V[0]}, uv1[2] = {U[1], V[1]};
             const float uv2[2] = {U[2], V[2]}, uv3[2] = {U[3], V[3]};
-            pushTriViewTex(tc0, tc1, tc2, uv0, uv1, uv2, nv, r, g, bl, b->texSide, b->col.red, b->col.green, b->col.blue);
-            pushTriViewTex(tc0, tc2, tc3, uv0, uv2, uv3, nv, r, g, bl, b->texSide, b->col.red, b->col.green, b->col.blue);
+            if ((ocCorner[fq[0]] | ocCorner[fq[1]] | ocCorner[fq[2]] | ocCorner[fq[3]]) != 0u) {
+                pushTriViewTex(tc0, tc1, tc2, uv0, uv1, uv2, nv, r, g, bl, b->texSide, b->col.red, b->col.green, b->col.blue);
+                pushTriViewTex(tc0, tc2, tc3, uv0, uv2, uv3, nv, r, g, bl, b->texSide, b->col.red, b->col.green, b->col.blue);
+            } else {
+                    boxProjCorner456(vc, bsx, bsy, bgz, bq, &projMask456, fq[0]);
+                    boxProjCorner456(vc, bsx, bsy, bgz, bq, &projMask456, fq[1]);
+                    boxProjCorner456(vc, bsx, bsy, bgz, bq, &projMask456, fq[2]);
+                    boxProjCorner456(vc, bsx, bsy, bgz, bq, &projMask456, fq[3]);
+                emitBoxTexQuad456(tc0, tc1, tc2, tc3, uv0, uv1, uv2, uv3, bsx, bsy, bgz, bq,
+                                      fq[0], fq[1], fq[2], fq[3], r, g, bl, b->texSide,
+                                  b->col.red, b->col.green, b->col.blue);
+            }
             continue;
         }
         if (fastBox && !boxProjDone) {
@@ -19984,23 +23110,25 @@ static void emitCpuBox(const CpuBox *b) {
             if (fastBox) {
                 for (int i = 0; i < 8; i++) {
                     if ((cornerMask & (1 << i)) == 0) continue;
+                    boxProjCorner456(vc, bsx, bsy, bgz, bq, &projMask456, i); // 456-BOX: Cache teilen
                     float vz = vc[i][2];
-                    float invZ = 1.0f / vz;
-                    bsx[i] = 320.0f + kFocal * vc[i][0] * invZ;
-                    bsy[i] = 224.0f - kFocal * vc[i][1] * invZ;
-                    bgz[i] = gsZFromInvZ(invZ);
                     if (vz > kFogStart) { bfog[i] = fogFactor(vz); anyBoxFog = true; }
                     else bfog[i] = 0.0f;
                 }
             }
         }
         if (fastBox) {
-            if (numCpuTris + 2 > 12288) { droppedCpuTris += 2; continue; }
+            if (numCpuTris + 2 > s_triSoftCap) { droppedCpuTris += 2; continue; } // 360-sichtbudget
             int cr = r < 0 ? 0 : (r > 255 ? 255 : r);
             int cg = g < 0 ? 0 : (g > 255 ? 255 : g);
             int cb = bl < 0 ? 0 : (bl > 255 ? 255 : bl);
             const int triIdx[2][3] = {{fq[0], fq[1], fq[2]}, {fq[0], fq[2], fq[3]}};
             for (int ti = 0; ti < 2; ti++) {
+                if (winFront402 && ti == 1) { // 402-GLAS Lichtkante
+                    cr = (int)(cr * efR402); if (cr > 255) cr = 255;
+                    cg = (int)(cg * efG402); if (cg > 255) cg = 255;
+                    cb = (int)(cb * efB402); if (cb > 255) cb = 255;
+                } // 402-GLAS
                 CpuTri *ct = &cpuTris[numCpuTris++];
                 int ia = triIdx[ti][0], ib = triIdx[ti][1], ic = triIdx[ti][2];
                 ct->sx[0] = bsx[ia]; ct->sy[0] = bsy[ia]; ct->gv[0] = bgz[ia];
@@ -20027,9 +23155,30 @@ static void emitCpuBox(const CpuBox *b) {
                 }
                 ct->tex = -1;
             }
+        } else if ((ocCorner[fq[0]] | ocCorner[fq[1]] | ocCorner[fq[2]] | ocCorner[fq[3]]) == 0u) { // 456-BOX
+            boxProjCorner456(vc, bsx, bsy, bgz, bq, &projMask456, fq[0]);
+            boxProjCorner456(vc, bsx, bsy, bgz, bq, &projMask456, fq[1]);
+            boxProjCorner456(vc, bsx, bsy, bgz, bq, &projMask456, fq[2]);
+            boxProjCorner456(vc, bsx, bsy, bgz, bq, &projMask456, fq[3]);
+            int er456 = r, eg456 = g, eb456 = bl;
+            if (winFront402) { // 402-GLAS Lichtkante wie im Langsam-Pfad
+                er456 = (int)(r * efR402); if (er456 > 255) er456 = 255;
+                eg456 = (int)(g * efG402); if (eg456 > 255) eg456 = 255;
+                eb456 = (int)(bl * efB402); if (eb456 > 255) eb456 = 255;
+            } // 402-GLAS
+            emitBoxFlatQuad456(vc[fq[0]], vc[fq[1]], vc[fq[2]], vc[fq[3]],
+                               bsx, bsy, bgz, fq[0], fq[1], fq[2], fq[3], r, g, bl,
+                               er456, eg456, eb456);
         } else {
             pushTriView(vc[fq[0]], vc[fq[1]], vc[fq[2]], nv, r, g, bl);
-            pushTriView(vc[fq[0]], vc[fq[2]], vc[fq[3]], nv, r, g, bl);
+            if (winFront402) { // 402-GLAS Lichtkante
+                int er402 = (int)(r * efR402); if (er402 > 255) er402 = 255;
+                int eg402 = (int)(g * efG402); if (eg402 > 255) eg402 = 255;
+                int eb402 = (int)(bl * efB402); if (eb402 > 255) eb402 = 255;
+                pushTriView(vc[fq[0]], vc[fq[2]], vc[fq[3]], nv, er402, eg402, eb402);
+            } else {
+                pushTriView(vc[fq[0]], vc[fq[2]], vc[fq[3]], nv, r, g, bl);
+            } // 402-GLAS
         }
     }
 }
@@ -20081,7 +23230,706 @@ static bool cpuMeshVisibleEx(const CpuMeshInst *m, float *outVz, float *outRad) 
     return true;
 }
 
-static void emitMeshProxyLod(const CpuMeshInst *m) {
+// ---- 398-MESHGRID: Raster-Vorcull vor der Statik-Mesh-Schleife ----
+// Je Eintrag eine AABB um die Item-Kugeln (Sichtzentrum x,y,z+halfZ*sz
+// +- radius*max(sx,sy,sz), exakt wie in cpuMeshVisibleEx). Ein Eintrag
+// faellt nur weg, wenn die AABB eine der 6 Ebenen fuer JEDES Item
+// sicher verfehlt (max. Ebenenabstand der AABB < -Faktor*rmax;
+// Fernweite = Maximum der meshEffMaxDist-Werte, die keine
+// Quality-Stufe kennen). Sichtbare Eintraege laufen unveraendert
+// durch cpuMeshVisibleEx in gleicher Reihenfolge, daher bleiben
+// Klassierung, Sortierung, Hysterese und die emittierten Dreiecke
+// bytegleich. interiorCulled bleibt je Item unveraendert.
+static void meshSecGrow398(float lo[3], float hi[3], int *nPtr,
+                           float cx, float cy, float cz, float r) { // 398-MESHGRID
+    if (*nPtr == 0) {
+        lo[0] = cx - r; lo[1] = cy - r; lo[2] = cz - r;
+        hi[0] = cx + r; hi[1] = cy + r; hi[2] = cz + r;
+    } else {
+        if (cx - r < lo[0]) lo[0] = cx - r;
+        if (cy - r < lo[1]) lo[1] = cy - r;
+        if (cz - r < lo[2]) lo[2] = cz - r;
+        if (cx + r > hi[0]) hi[0] = cx + r;
+        if (cy + r > hi[1]) hi[1] = cy + r;
+        if (cz + r > hi[2]) hi[2] = cz + r;
+    }
+    (*nPtr)++;
+}
+static int meshSecEntry398(int sx, int sy, int psx, int psy, float cx, float cy) { // 398-MESHGRID: -1 ausserhalb 5x5
+    int ex = sx - psx + MESH_SEC_R398, ey = sy - psy + MESH_SEC_R398;
+    if (ex < 0 || ex > 2 * MESH_SEC_R398 || ey < 0 || ey > 2 * MESH_SEC_R398) return -1;
+    float ccx = kWorldMinX + ((float)sx + 0.5f) * SEC_SIZE; // 398-MESHGRID: Zellmitte
+    float ccy = kWorldMinY + ((float)sy + 0.5f) * SEC_SIZE;
+    int q = (cx >= ccx ? 1 : 0) | (cy >= ccy ? 2 : 0);
+    return (ey * (2 * MESH_SEC_R398 + 1) + ex) * 4 + q;
+}
+static void meshGridBuild398(int psx, int psy) { // 398-MESHGRID
+    s_meshGridUse398 = true; // 398-MESHGRID: Vor-Boot-Aufbau (Boot-Zahl 0) baut immer (keine Boot-Zaehlung)
+    if (s_meshGridBootN398 > 0) { // 398-MESHGRID: Gate aus Boot-Sektionszaehlungen (25 Additionen, kein Schleifen-Aufbau)
+        int wsum = 0;
+        for (int dy = -MESH_SEC_R398; dy <= MESH_SEC_R398; dy++) {
+            for (int dx = -MESH_SEC_R398; dx <= MESH_SEC_R398; dx++) {
+                int sx = psx + dx, sy = psy + dy;
+                if (sx >= 0 && sx < SEC_COLS && sy >= 0 && sy < SEC_ROWS) wsum += s_meshSecCount398[sy * SEC_COLS + sx];
+            }
+        }
+        s_meshGridUse398 = wsum >= MESH_GRID_MIN398; // 398-MESHGRID: duenn besiedelt kein Vorcull (alter Durchlauf)
+        if (!s_meshGridUse398) return; // 398-MESHGRID: alte Eintraege werden nie gelesen (Gate aus), kein memset noetig
+    }
+    memset(s_meshSecE398, -1, sizeof(s_meshSecE398)); // 398-MESHGRID: nur bei Aufbau (Gate an oder Vor-Boot)
+    memset(s_meshSec398, 0, sizeof(s_meshSec398));
+    int limit = (s_meshGridBootN398 > 0) ? s_meshGridBootN398 : numCpuMeshes; // 398-MESHGRID: Spaetere Anhaengungen bleiben -1
+    if (limit > PAK_MESH_WIN_START) limit = PAK_MESH_WIN_START; // 398-MESHGRID: Fenster-Slots nie indizieren
+    for (int i = 0; i < limit; i++) {
+        const CpuMeshInst *m = &cpuMeshes[i];
+        if (i == playerMeshIdx || i == bulliMeshIdx || i == privAutoMeshIdx) continue; // 398-MESHGRID: bewegt/umgeschaltet
+        if (m->meshId < 0 || m->meshId >= MESH_COUNT) continue; // 398-MESHGRID
+        if (m->meshId == MESH_CHAR_FULL) continue; // 398-MESHGRID: Figuren animieren x/y/z/yaw/pitch/roll je Bild
+        if (s_meshGridBootN398 > 0) { // 398-MESHGRID: Boot-Sektionsbytes filtern ferne Slots ohne Division vor
+            int bsx = s_meshSecX398[i], bsy = s_meshSecY398[i];
+            if (bsx < 0 || bsy < 0) continue; // 398-MESHGRID: ungueltige Boot-Position immer einzeln
+            if (bsx < psx - MESH_SEC_R398 || bsx > psx + MESH_SEC_R398) continue; // 398-MESHGRID: ausserhalb 5x5
+            if (bsy < psy - MESH_SEC_R398 || bsy > psy + MESH_SEC_R398) continue; // 398-MESHGRID: ausserhalb 5x5
+        }
+        const Ps2MeshDef *d = &g_ps2Meshes[m->meshId];
+        float sc = m->sx > m->sy ? m->sx : m->sy;
+        if (m->sz > sc) sc = m->sz;
+        float r = d->radius * sc;
+        float cz0 = m->z + d->halfZ * m->sz;
+        if (!(r >= 0.0f) || !(cz0 == cz0) || !(m->x == m->x) || !(m->y == m->y)) continue; // 398-MESHGRID: NaN/negativ immer einzeln
+        int e = meshSecEntry398(secSX(m->x), secSY(m->y), psx, psy, m->x, m->y);
+        if (e < 0) continue; // 398-MESHGRID: ausserhalb 5x5 (secSt-1-Rand <300 m) immer einzeln
+        s_meshSecE398[i] = (signed char)e; // 398-MESHGRID
+        MeshSecBox398 *s = &s_meshSec398[e];
+        meshSecGrow398(s->lo, s->hi, &s->n, m->x, m->y, cz0, r);
+        if (r > s->rmax) s->rmax = r;
+        float eff = meshEffMaxDist(m, r);
+        if (eff > s->maxEff) s->maxEff = eff;
+    }
+    // 398-MESHGRID: kleine Aufweitung gegen Float-Rundung (Aufbau vs. Bildtest).
+    for (int e = 0; e < MESH_SEC_E398; e++) {
+        MeshSecBox398 *sm = &s_meshSec398[e];
+        if (sm->n > 0) {
+            for (int k = 0; k < 3; k++) {
+                float pad = 0.05f + (sm->hi[k] - sm->lo[k]) * 0.001f;
+                sm->lo[k] -= pad; sm->hi[k] += pad;
+            }
+        }
+    }
+}
+static void meshGridBoot398(void) { // 398-MESHGRID
+    s_meshGridBootN398 = numCpuMeshes; // 398-MESHGRID: alles danach Angehaengtes bleibt dynamisch (-1)
+    int blimit = s_meshGridBootN398 < PAK_MESH_WIN_START ? s_meshGridBootN398 : PAK_MESH_WIN_START; // 398-MESHGRID
+    for (int i = 0; i < blimit; i++) { // 398-MESHGRID: Sektionsbytes einmalig (Statik-Positionen aendern sich nie)
+        const CpuMeshInst *m = &cpuMeshes[i];
+        float bx = m->x, by = m->y;
+        if (bx == bx && by == by) {
+            s_meshSecX398[i] = (signed char)secSX(bx);
+            s_meshSecY398[i] = (signed char)secSY(by);
+        } else {
+            s_meshSecX398[i] = -1; s_meshSecY398[i] = -1; // 398-MESHGRID: NaN immer einzeln
+        }
+        // 398-MESHGRID: Gate-Zaehlung mit denselben Ausschluessen wie der Aufbau (Heuristik, Sicherheit unberuehrt)
+        if (i != playerMeshIdx && i != bulliMeshIdx && i != privAutoMeshIdx
+            && m->meshId >= 0 && m->meshId < MESH_COUNT && m->meshId != MESH_CHAR_FULL
+            && bx == bx && by == by) {
+            const Ps2MeshDef *d = &g_ps2Meshes[m->meshId];
+            float sc = m->sx > m->sy ? m->sx : m->sy;
+            if (m->sz > sc) sc = m->sz;
+            if (d->radius * sc >= 0.0f) s_meshSecCount398[secSY(by) * SEC_COLS + secSX(bx)]++; // 398-MESHGRID
+        }
+    }
+    meshGridBuild398(secSX(playerX), secSY(playerY)); // 398-MESHGRID
+}
+static bool meshSecAabbOut398(const float lo[3], const float hi[3], float rmax, float maxD) { // 398-MESHGRID: true = sicher draussen
+    float cx = (lo[0] + hi[0]) * 0.5f, cy = (lo[1] + hi[1]) * 0.5f, cz = (lo[2] + hi[2]) * 0.5f;
+    float hx = (hi[0] - lo[0]) * 0.5f, hy = (hi[1] - lo[1]) * 0.5f, hz = (hi[2] - lo[2]) * 0.5f;
+    float dx = cx - viewEye[0], dy = cy - viewEye[1], dz = cz - viewEye[2];
+    float vx0 = dx * viewRight[0] + dy * viewRight[1] + dz * viewRight[2];
+    float vy0 = dx * viewUp[0] + dy * viewUp[1] + dz * viewUp[2];
+    float vz0 = dx * viewFwd[0] + dy * viewFwd[1] + dz * viewFwd[2];
+    float hxv = fabsf(viewRight[0]) * hx + fabsf(viewRight[1]) * hy + fabsf(viewRight[2]) * hz;
+    float hyv = fabsf(viewUp[0]) * hx + fabsf(viewUp[1]) * hy + fabsf(viewUp[2]) * hz;
+    float hvz = fabsf(viewFwd[0]) * hx + fabsf(viewFwd[1]) * hy + fabsf(viewFwd[2]) * hz;
+    if (vz0 + hvz + rmax < kNearZ) return true;
+    if (vz0 - hvz - rmax > maxD) return true;
+    float mx1 = 0.7711f * (vz0 + hvz) - (vx0 - hxv);
+    if (mx1 < -1.27f * rmax - 0.05f) return true;
+    float mx2 = 0.7711f * (vz0 + hvz) + (vx0 + hxv);
+    if (mx2 < -1.27f * rmax - 0.05f) return true;
+    float my1 = 0.5398f * (vz0 + hvz) - (vy0 - hyv);
+    if (my1 < -1.14f * rmax - 0.05f) return true;
+    float my2 = 0.5398f * (vz0 + hvz) + (vy0 + hyv);
+    return my2 < -1.14f * rmax - 0.05f;
+}
+static bool meshGridVisible398(int e) { // 398-MESHGRID
+    const MeshSecBox398 *s = &s_meshSec398[e];
+    if (s->n == 0) return false;
+    return !meshSecAabbOut398(s->lo, s->hi, s->rmax, s->maxEff);
+}
+
+// ---- 381-SEKCULL: Abschnittsculling vor dem PAK-Durchlauf ----
+// Je Teileintrag eine AABB um die Item-Kugeln (Mitte +- Radius, exakt
+// die Zentren/Radien der Einzeltests). Ein Eintrag faellt nur weg,
+// wenn die AABB eine der 6 Ebenen fuer JEDES Item sicher verfehlt
+// (max. Ebenenabstand der AABB < -Faktor*rmax; Fernweite = Maximum
+// der Items). Sichtbare Eintraege laufen unveraendert durch
+// cpuBoxVisible/cpuMeshVisibleEx in gleicher Reihenfolge, daher
+// bleiben die emittierten Dreiecke bytegleich. interiorCulled bleibt
+// je Item unveraendert (nur zusaetzlich sperrend). 381-SEKCULL
+static void pakSecCullGrow381(float lo[3], float hi[3], int *nPtr,
+                              float cx, float cy, float cz, float r) { // 381-SEKCULL
+    if (*nPtr == 0) {
+        lo[0] = cx - r; lo[1] = cy - r; lo[2] = cz - r;
+        hi[0] = cx + r; hi[1] = cy + r; hi[2] = cz + r;
+    } else {
+        if (cx - r < lo[0]) lo[0] = cx - r;
+        if (cy - r < lo[1]) lo[1] = cy - r;
+        if (cz - r < lo[2]) lo[2] = cz - r;
+        if (cx + r > hi[0]) hi[0] = cx + r;
+        if (cy + r > hi[1]) hi[1] = cy + r;
+        if (cz + r > hi[2]) hi[2] = cz + r;
+    }
+    (*nPtr)++;
+}
+static int pakSecEntry381(int sx, int sy, int psx, int psy, float cx, float cy) { // 381-SEKCULL: -1 ausserhalb 3x3
+    int ex = sx - psx + 1, ey = sy - psy + 1;
+    if (ex < 0 || ex > 2 || ey < 0 || ey > 2) return -1;
+    float ccx = kWorldMinX + ((float)sx + 0.5f) * SEC_SIZE; // 381-SEKCULL: Zellmitte
+    float ccy = kWorldMinY + ((float)sy + 0.5f) * SEC_SIZE;
+    int q = (cx >= ccx ? 1 : 0) | (cy >= ccy ? 2 : 0);
+    return (ey * 3 + ex) * 4 + q;
+}
+static void pakSecCullBuild381(int psx, int psy) { // 381-SEKCULL
+    memset(s_pakSecBox381, 0, sizeof(s_pakSecBox381));
+    memset(s_pakSecMesh381, 0, sizeof(s_pakSecMesh381));
+    memset(s_pakBoxSecE381, -1, sizeof(s_pakBoxSecE381));
+    memset(s_pakMeshSecE381, -1, sizeof(s_pakMeshSecE381));
+    for (int i = PAK_BOX_WIN_START; i < gPakBoxHi; i++) {
+        const CpuBox *b = &cpuBoxes[i];
+        int e = pakSecEntry381(secOfX(b->sec), secOfY(b->sec), psx, psy, b->cen[0], b->cen[1]);
+        if (e < 0) continue;
+        s_pakBoxSecE381[i - PAK_BOX_WIN_START] = (signed char)e;
+        PakSecBox381 *s = &s_pakSecBox381[e];
+        pakSecCullGrow381(s->lo, s->hi, &s->n, b->cen[0], b->cen[1], b->cen[2], b->rad);
+        if (b->rad > s->rmax) s->rmax = b->rad;
+    }
+    for (int i = PAK_MESH_WIN_START; i < gPakMeshHi; i++) {
+        const CpuMeshInst *m = &cpuMeshes[i];
+        if (m->meshId < 0 || m->meshId >= MESH_COUNT) continue;
+        const Ps2MeshDef *d = &g_ps2Meshes[m->meshId];
+        float sc = m->sx > m->sy ? m->sx : m->sy;
+        if (m->sz > sc) sc = m->sz;
+        float r = d->radius * sc;
+        float cz0 = m->z + d->halfZ * m->sz;
+        int e = pakSecEntry381(secSX(m->x), secSY(m->y), psx, psy, m->x, m->y);
+        if (e < 0) continue;
+        s_pakMeshSecE381[i - PAK_MESH_WIN_START] = (signed char)e; // 381-SEKCULL
+        PakSecMesh381 *s = &s_pakSecMesh381[e];
+        pakSecCullGrow381(s->lo, s->hi, &s->n, m->x, m->y, cz0, r);
+        if (r > s->rmax) s->rmax = r;
+        float eff = meshEffMaxDist(m, r);
+        if (eff > s->maxEff) s->maxEff = eff;
+    }
+    // 381-SEKCULL: kleine Aufweitung gegen Float-Rundung (Aufbau vs. Bildtest).
+    for (int e = 0; e < PAK_SEC_E381; e++) {
+        PakSecBox381 *sb = &s_pakSecBox381[e];
+        if (sb->n > 0) {
+            for (int k = 0; k < 3; k++) {
+                float pad = 0.05f + (sb->hi[k] - sb->lo[k]) * 0.001f;
+                sb->lo[k] -= pad; sb->hi[k] += pad;
+            }
+        }
+        PakSecMesh381 *sm = &s_pakSecMesh381[e];
+        if (sm->n > 0) {
+            for (int k = 0; k < 3; k++) {
+                float pad = 0.05f + (sm->hi[k] - sm->lo[k]) * 0.001f;
+                sm->lo[k] -= pad; sm->hi[k] += pad;
+            }
+        }
+    }
+}
+static float pakSecBoxMaxD381(float rmax) { // 381-SEKCULL: Klammern wie cpuBoxVisible
+    if (rmax < 0.75f) return (s_qualityLevel >= 2) ? 14.0f : (s_boxBudgetTight ? 20.0f : 32.0f);
+    if (rmax < 1.65f) return (s_qualityLevel >= 2) ? 26.0f : (s_boxBudgetTight ? 36.0f : 54.0f);
+    if (rmax < 3.40f) return (s_qualityLevel >= 2) ? 46.0f : (s_boxBudgetTight ? 64.0f : 88.0f);
+    return kCullZ;
+}
+static bool pakSecAabbOut381(const float lo[3], const float hi[3], float rmax, float maxD) { // 381-SEKCULL: true = sicher draussen
+    float cx = (lo[0] + hi[0]) * 0.5f, cy = (lo[1] + hi[1]) * 0.5f, cz = (lo[2] + hi[2]) * 0.5f;
+    float hx = (hi[0] - lo[0]) * 0.5f, hy = (hi[1] - lo[1]) * 0.5f, hz = (hi[2] - lo[2]) * 0.5f;
+    float dx = cx - viewEye[0], dy = cy - viewEye[1], dz = cz - viewEye[2];
+    float vx0 = dx * viewRight[0] + dy * viewRight[1] + dz * viewRight[2];
+    float vy0 = dx * viewUp[0] + dy * viewUp[1] + dz * viewUp[2];
+    float vz0 = dx * viewFwd[0] + dy * viewFwd[1] + dz * viewFwd[2];
+    float hxv = fabsf(viewRight[0]) * hx + fabsf(viewRight[1]) * hy + fabsf(viewRight[2]) * hz;
+    float hyv = fabsf(viewUp[0]) * hx + fabsf(viewUp[1]) * hy + fabsf(viewUp[2]) * hz;
+    float hvz = fabsf(viewFwd[0]) * hx + fabsf(viewFwd[1]) * hy + fabsf(viewFwd[2]) * hz;
+    if (vz0 + hvz + rmax < kNearZ) return true;
+    if (vz0 - hvz - rmax > maxD) return true;
+    float mx1 = 0.7711f * (vz0 + hvz) - (vx0 - hxv);
+    if (mx1 < -1.27f * rmax - 0.05f) return true;
+    float mx2 = 0.7711f * (vz0 + hvz) + (vx0 + hxv);
+    if (mx2 < -1.27f * rmax - 0.05f) return true;
+    float my1 = 0.5398f * (vz0 + hvz) - (vy0 - hyv);
+    if (my1 < -1.14f * rmax - 0.05f) return true;
+    float my2 = 0.5398f * (vz0 + hvz) + (vy0 + hyv);
+    return my2 < -1.14f * rmax - 0.05f;
+}
+static bool pakSecBoxVisible381(int e) { // 381-SEKCULL
+    const PakSecBox381 *s = &s_pakSecBox381[e];
+    if (s->n == 0) return false;
+    return !pakSecAabbOut381(s->lo, s->hi, s->rmax, pakSecBoxMaxD381(s->rmax));
+}
+static bool pakSecMeshVisible381(int e) { // 381-SEKCULL
+    const PakSecMesh381 *s = &s_pakSecMesh381[e];
+    if (s->n == 0) return false;
+    return !pakSecAabbOut381(s->lo, s->hi, s->rmax, s->maxEff);
+}
+
+// ===== 440-BAUM-BEGIN =====
+// 440-baum: 411-Fernform mit viertem Ring und staerkerem
+// Stammanschluss, ohne die teure 379-Lathe (45..120
+// Dreiecke, viele Wurzeln und View-Trafos je Baum).
+// Befund play431 (proof19/play431_visual-outdoor.png):
+// die Eiche rechts am Tor ist ein spitzer Diamant aus
+// zwei grossen Frontfacetten je Band, ihr unterer Punkt
+// haengt scheinbar frei ueber dem Zaun; die Kiefer in
+// der Bildmitte zeigt nur ihre Spitze ueber dem Zaun.
+// Codegerecht schwebt nichts: das 411-Stammquad laeuft
+// vom Fuss bis Ring 0, die Rockscheibe schliesst die
+// Kronenunterseite. Im Bild verdeckt der Torpfosten
+// genau die Stammachse, der Zaun den Stamm unter der
+// Sichtkante an der Baumtiefe; bei der Kiefer liegt
+// der Stammkopf (1,00 mal sz) ganz unter dieser Kante.
+// Dazu kommt die 411-Kontur selbst: mit nur drei
+// Ringen sind Silhouettenkanten lange Geraden (Eiche:
+// Fuss 2,15/0,85 direkt zum Breitring 3,40/1,92;
+// Kiefer: Oberring 3,15/0,90 direkt zur Spitze 5,95).
+// 440 haelt das 3-Sektoren-Prisma direkt im View-Raum
+// (kein Trig, keine Wurzel, keine Division, eine
+// View-Trafo des Basispunkts je Baum; A=viewRight,
+// B=waagerecht vom Auge weg, Z=Weltup in View), ersetzt
+// aber die Ringe durch die 379-Stufe-1-Profile
+// woertlich: Eiche 2,15/0,85, 2,75/1,60, 3,40/1,92,
+// 4,65/1,28; Kiefer 1,00/1,30, 1,90/1,00, 2,70/1,08,
+// 4,50/0,48. Drei Kronenbaender statt zwei brechen
+// jede Silhouettenkante einmal; die Uebergangsmaasse
+// bleiben die 379er, darum passt die Silhouette am
+// Voll-zu-Fern-Uebergang (48 m, unveraendert) und am
+// Abschnitts-LOD. Stamm: Fuss und Kopf je um etwa
+// 0,04 bis 0,05 staerker als 379/411 (Eiche 0,35->0,22
+// statt 0,30->0,17, Kiefer 0,30->0,20 statt 0,26->0,15)
+// und der Kopf 0,50 ueber Ring 0 in der Krone - der
+// Anschluss liest sich von unten und von der Seite,
+// der Kopf selbst liegt hinter den Frontfacetten und
+// aendert die Aussensilhouette nicht. Zaehlung: 24
+// Aufrufe (Stamm 2, Scheibe 1, drei Baender a 3
+// Facetten x 2 = 18, Spitzenfan 3); sichtbar frontal
+// Kiefer 16, Eiche 17 (Rockscheibe von unten), also
+// hoechstens 411 + 4. Bandfarben von dunkel nach hell
+// wie 379/411, Frontfacetten ueber die Sonnenanteile
+// in A/B/Z, Abbruch am weichen Cap wie 379/411.
+static const float k440SecA[3] = {0.0f, 0.8660254f, -0.8660254f};
+static const float k440SecB[3] = {-1.0f, 0.5f, 0.5f};
+static const float k440FaceA[3] = {0.8660254f, 0.0f, -0.8660254f};
+static const float k440FaceB[3] = {-0.5f, 1.0f, -0.5f};
+
+static void tree440Face(const float a[3], const float b[3], const float c[3],
+                        const float nv[3], float nd,
+                        int br, int bg, int bb,
+                        float scaleR, float scaleG, float scaleB) {
+    if (numCpuTris >= s_triSoftCap) return;
+    if (nd < 0.0f) nd = 0.0f;
+    else if (nd > 1.0f) nd = 1.0f;
+    float shade = dayAmb + daySunI * 0.42f * nd;
+    int r = (int)((float)br * scaleR * shade);
+    int g = (int)((float)bg * scaleG * shade);
+    int bl = (int)((float)bb * scaleB * shade);
+    if (r < 0) r = 0; else if (r > 255) r = 255;
+    if (g < 0) g = 0; else if (g > 255) g = 255;
+    if (bl < 0) bl = 0; else if (bl > 255) bl = 255;
+    pushTriView(a, b, c, nv, r, g, bl);
+}
+
+// Kein Yaw-Parameter (wie 411): die Form folgt dem Blick.
+static void emitTreeFarForm440(const CpuMeshInst *m) {
+    int id = m->meshId;
+    int pine = (id == MESH_TREE_PINE || id == MESH_TREE_PINE_HD) ? 1 : 0;
+    if (m->sx <= 0.001f || m->sy <= 0.001f || m->sz <= 0.001f) return;
+    if (numCpuTris >= s_triSoftCap) return;
+    float ax = viewRight[0], ay = viewRight[1];
+    float bx = -ay, by = ax; // waagerecht, eine Seite zeigt weg
+    if (bx * viewFwd[0] + by * viewFwd[1] < 0.0f) { bx = -bx; by = -by; }
+    float Av[3], Bv[3], Zv[3];
+    Av[0] = ax * viewRight[0] + ay * viewRight[1] + viewRight[2] * viewRight[2];
+    Av[1] = ax * viewUp[0] + ay * viewUp[1] + viewRight[2] * viewUp[2];
+    Av[2] = ax * viewFwd[0] + ay * viewFwd[1] + viewRight[2] * viewFwd[2];
+    Bv[0] = bx * viewRight[0] + by * viewRight[1];
+    Bv[1] = bx * viewUp[0] + by * viewUp[1];
+    Bv[2] = bx * viewFwd[0] + by * viewFwd[1];
+    Zv[0] = viewRight[2]; Zv[1] = viewUp[2]; Zv[2] = viewFwd[2];
+    float sunA = daySunDir[0] * ax + daySunDir[1] * ay
+        + daySunDir[2] * viewRight[2];
+    float sunB = daySunDir[0] * bx + daySunDir[1] * by;
+    float sunZ = daySunDir[2];
+    float baseW[3] = {m->x, m->y, m->z};
+    float baseV[3];
+    toView(baseW, baseV);
+    float tintR = m->tr ? (float)m->tr / 128.0f : 1.0f;
+    float tintG = m->tg ? (float)m->tg / 128.0f : 1.0f;
+    float tintB = m->tb ? (float)m->tb / 128.0f : 1.0f;
+    unsigned int mhash = (unsigned int)((int)(m->x * 12.9898f
+        + m->y * 78.233f + m->z * 37.719f)) * 2654435761u;
+    float objVary = 0.94f + 0.12f * (float)((mhash >> 8) & 0xffu) / 255.0f;
+    float scaleR = tintR * dayLightR * objVary;
+    float scaleG = tintG * dayLightG * objVary;
+    float scaleB = tintB * dayLightB * objVary;
+    // Profile woertlich 379-Stufe 1 (Hoehe, Radius): Eiche
+    // Fuss/Zwischenring/Breitring/Schulter, Kiefer Rock/
+    // Mulde/Knick/Oberring. Spitzen wie 411 aus 379-Stufe
+    // 0 (Eiche 5,48, Kiefer 5,95). Darum keine 411-Fehler
+    // mehr: Kiefernring bei 2,70 mit 1,08 (Stufe 2 lag
+    // 0,14 daneben) und bei 4,50 mit 0,48 statt 0,46.
+    static const float kPineRings[4][2] = {
+        {1.00f, 1.30f}, {1.90f, 1.00f}, {2.70f, 1.08f}, {4.50f, 0.48f}};
+    static const float kOakRings[4][2] = {
+        {2.15f, 0.85f}, {2.75f, 1.60f}, {3.40f, 1.92f}, {4.65f, 1.28f}};
+    // Bandneigung als Z-Anteil der unnormierten Normalen
+    // (minus dr/dz aus den Profilen oben).
+    static const float kPineBandNZ[3] = {0.3333f, -0.10f, 0.3333f};
+    static const float kOakBandNZ[3] = {-1.25f, -0.4923f, 0.512f};
+    static const int kPineBandC[3][3] = {
+        {32, 70, 36}, {36, 78, 40}, {42, 90, 46}};
+    static const int kOakBandC[3][3] = {
+        {48, 92, 40}, {56, 106, 46}, {65, 118, 52}};
+    static const int kPineTipC[3] = {48, 98, 48};
+    static const int kOakTipC[3] = {76, 132, 60};
+    const float (*rings)[2] = pine ? kPineRings : kOakRings;
+    float tipZ = pine ? 5.95f : 5.48f;
+    // Kiefer-Spitzenneigung aus dem Oberring 4,50/0,48:
+    // 0,48/(5,95-4,50) = 0,331. Eiche bewusst flach 0,45
+    // wie 411 (echte Neigung 1,542 cullte die Spitze ab
+    // etwa 18 Grad Untersicht weg; 0,45 haelt sie bis
+    // etwa 48 Grad, die Helligkeit kommt aus der Farbe).
+    float tipNZ = pine ? 0.3310f : 0.45f;
+    float trunkTopZ = rings[0][0] + 0.50f;
+    float trunkTopR = pine ? 0.20f : 0.22f;
+    float trunkFootR = pine ? 0.30f : 0.35f;
+    float jitBase = pine ? 0.86f : 0.84f;
+    float jitSpan = pine ? 0.28f : 0.32f;
+    float zjSpan = pine ? 0.10f : 0.14f;
+    float ringV[4][3][3];
+    for (int i = 0; i < 4; i++) {
+        for (int k = 0; k < 3; k++) {
+            unsigned int h = mhash
+                ^ (unsigned int)((104 + i * 7 + k * 13) * 374761393u)
+                ^ (unsigned int)(k * 668265263u);
+            h ^= h >> 13;
+            h *= 1274126177u;
+            float jit = jitBase + jitSpan
+                * (float)((h >> 16) & 0xffu) / 255.0f;
+            float zj = ((float)((h >> 24) & 0xffu) / 255.0f - 0.5f)
+                * zjSpan;
+            float ca = k440SecA[k] * rings[i][1] * jit * m->sx;
+            float cb = k440SecB[k] * rings[i][1] * jit * m->sy;
+            float cz = (rings[i][0] + zj) * m->sz;
+            ringV[i][k][0] = baseV[0] + Av[0] * ca + Bv[0] * cb + Zv[0] * cz;
+            ringV[i][k][1] = baseV[1] + Av[1] * ca + Bv[1] * cb + Zv[1] * cz;
+            ringV[i][k][2] = baseV[2] + Av[2] * ca + Bv[2] * cb + Zv[2] * cz;
+        }
+    }
+    float leanSpan = pine ? 0.10f : 0.36f;
+    float leanA = ((float)((mhash >> 5) & 0xffu) / 255.0f - 0.5f)
+        * leanSpan * m->sx;
+    float leanB = pine ? 0.0f : ((float)((mhash >> 11) & 0xffu) / 255.0f
+        - 0.5f) * 0.20f * m->sy;
+    float tipV[3];
+    for (int j = 0; j < 3; j++)
+        tipV[j] = baseV[j] + Av[j] * leanA + Bv[j] * leanB
+            + Zv[j] * (tipZ * m->sz);
+    // Stamm: ein Quad in Blickebene (immer sichtbar,
+    // 2 Dreiecke) vom Fuss bis 0,50 ueber Ring 0 in die
+    // Krone hinein. Der Kopf liegt hinter Frontfacetten
+    // und Scheibe; sichtbar bleibt nur der Teil unter
+    // dem Kronenfuss, jetzt etwas breiter als 411.
+    float botL[3], botR[3], topL[3], topR[3];
+    for (int j = 0; j < 3; j++) {
+        botL[j] = baseV[j] - Av[j] * (trunkFootR * m->sx);
+        botR[j] = baseV[j] + Av[j] * (trunkFootR * m->sx);
+        topL[j] = baseV[j] - Av[j] * (trunkTopR * m->sx)
+            + Zv[j] * (trunkTopZ * m->sz);
+        topR[j] = baseV[j] + Av[j] * (trunkTopR * m->sx)
+            + Zv[j] * (trunkTopZ * m->sz);
+    }
+    float trunkNv[3] = {-Bv[0], -Bv[1], -Bv[2]}; // zum Auge hin
+    tree440Face(botL, botR, topR, trunkNv, -sunB, 84, 54, 31,
+                scaleR, scaleG, scaleB);
+    tree440Face(botL, topR, topL, trunkNv, -sunB, 84, 54, 31,
+                scaleR, scaleG, scaleB);
+    // Rockscheibe: EIN waagerechtes Dreieck ueber die drei
+    // Ring-0-Punkte (von unten sichtbar, von oben weg
+    // gecullt), schliesst die Kronenunterseite wie 411.
+    float skirtNv[3] = {-Zv[0], -Zv[1], -Zv[2]}; // nach unten
+    const int *bc0 = pine ? kPineBandC[0] : kOakBandC[0];
+    tree440Face(ringV[0][2], ringV[0][0], ringV[0][1], skirtNv, -sunZ,
+                bc0[0], bc0[1], bc0[2], scaleR, scaleG, scaleB);
+    // Drei Kronenbaender: je Band 3 Facetten als Quads.
+    // Frontfacetten sind die mit FaceB=-0,5 (zum Auge),
+    // die Rueckfacette (FaceB=1) cullt pushTriView weg.
+    for (int band = 0; band < 3; band++) {
+        float nz = pine ? kPineBandNZ[band] : kOakBandNZ[band];
+        const int *bc = pine ? kPineBandC[band] : kOakBandC[band];
+        for (int f = 0; f < 3; f++) {
+            int k = f;
+            int k2 = (f == 2) ? 0 : f + 1;
+            float nv[3];
+            for (int j = 0; j < 3; j++)
+                nv[j] = Av[j] * k440FaceA[f] + Bv[j] * k440FaceB[f]
+                    + Zv[j] * nz;
+            float nd = k440FaceA[f] * sunA + k440FaceB[f] * sunB
+                + nz * sunZ;
+            tree440Face(ringV[band][k], ringV[band][k2],
+                        ringV[band + 1][k2], nv, nd,
+                        bc[0], bc[1], bc[2], scaleR, scaleG, scaleB);
+            tree440Face(ringV[band][k], ringV[band + 1][k2],
+                        ringV[band + 1][k], nv, nd,
+                        bc[0], bc[1], bc[2], scaleR, scaleG, scaleB);
+        }
+    }
+    // Spitzenfan vom obersten Ring zum (leicht geneigten) Tip.
+    const int *tc = pine ? kPineTipC : kOakTipC;
+    for (int f = 0; f < 3; f++) {
+        int k = f;
+        int k2 = (f == 2) ? 0 : f + 1;
+        float nv[3];
+        for (int j = 0; j < 3; j++)
+            nv[j] = Av[j] * k440FaceA[f] + Bv[j] * k440FaceB[f]
+                + Zv[j] * tipNZ;
+        float nd = k440FaceA[f] * sunA + k440FaceB[f] * sunB
+            + tipNZ * sunZ;
+        tree440Face(ringV[3][k], ringV[3][k2], tipV, nv, nd,
+                    tc[0], tc[1], tc[2], scaleR, scaleG, scaleB);
+    }
+}
+// ===== 440-BAUM-END =====
+
+// ===== 389-FERNE-BEGIN =====
+// 389-ferne: Giebelprisma + texturierte Wand + Fenster-/Tuerquads
+// statt der zwei Einfarbboxen fuer Haus/Scheune in
+// emitMeshProxyLodImpl. Befund (echtes Spiel): die Q3-Stufe
+// (s_qualityLevel 3, Volldistanz x0.30) kippt Haeuser ab 13,8 m in
+// Wandkasten + flache Dachplatte ohne Textur und Fenster -
+// sichtbarer Formensprung und blockige Ferne bis zum Nebel
+// (kFogStart 78 m, Vollnebel 210 m, kCullZ 224 m). Die Fernform
+// folgt den echten Meshes (meshes_embedded.h): Haus A 7.60x6.17 m,
+// First 5.09 m, Traufe ~2.5 m; Haus B 7.47x4.99 m, First 4.79 m;
+// Scheune 12.79x7.58 m, First 5.70 m, Traufe ~3.3 m (HD analog).
+// Das Prisma liegt ueberall leicht INSIDE der Mesh-Flaechen, damit
+// die Unterlage (nah: Proxy wird vor dem Vollmesh emittiert,
+// 360-sichtbudget) nie durch das Vollmesh bricht; fern ersetzt sie
+// es lueckenlos bis in den Vollnebel. Emission wie 374-BAUMFORM:
+// pushTriViewTex/pushTriView, Normale aus dem Kreuzprodukt nach
+// aussen geflipt, Schattierung dayAmb + daySunI*0.42*max(0,n.sun)
+// mal Tint mal dayLight mal objVary; Nebel je Ecke in den
+// Emitterpfaden. Kosten je Haus erzeugt: Wandbox 12 + Prisma 6 +
+// 8 Quads 16 = 34 Dreiecke (voll 540..880), Scheune 18+6 (voll
+// 460). Volldistanz, Q-Skalierung und Sichtweiten unveraendert:
+// kein Vollmesh-Plus, kein Sichtverlust, keine neue Textur.
+static void emitPrismTri389(const CpuMeshInst *m, const float a[3],
+                            const float b[3], const float c[3],
+                            const float ua[2], const float ub[2],
+                            const float uc[2], int br, int bg, int bb,
+                            float scaleR, float scaleG, float scaleB,
+                            int tex, int baseR, int baseG, int baseB) {
+    if (numCpuTris >= 12288) return;
+    float ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2];
+    float vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2];
+    float nx = uy * vz - uz * vy;
+    float ny = uz * vx - ux * vz;
+    float nz = ux * vy - uy * vx;
+    float nl = sqrtf(nx * nx + ny * ny + nz * nz);
+    if (nl < 1e-6f) return;
+    nx /= nl; ny /= nl; nz /= nl;
+    float cx = (a[0] + b[0] + c[0]) * (1.0f / 3.0f) - m->x;
+    float cy = (a[1] + b[1] + c[1]) * (1.0f / 3.0f) - m->y;
+    if (nx * cx + ny * cy < 0.0f) { nx = -nx; ny = -ny; nz = -nz; }
+    float nd = nx * daySunDir[0] + ny * daySunDir[1] + nz * daySunDir[2];
+    if (nd < 0.0f) nd = 0.0f;
+    float shade = dayAmb + daySunI * 0.42f * nd;
+    int r = (int)((float)br * scaleR * shade);
+    int g = (int)((float)bg * scaleG * shade);
+    int bl = (int)((float)bb * scaleB * shade);
+    if (r < 0) r = 0; else if (r > 255) r = 255;
+    if (g < 0) g = 0; else if (g > 255) g = 255;
+    if (bl < 0) bl = 0; else if (bl > 255) bl = 255;
+    float av[3], bv[3], cv[3];
+    toView(a, av); toView(b, bv); toView(c, cv);
+    float nv[3];
+    nv[0] = nx * viewRight[0] + ny * viewRight[1] + nz * viewRight[2];
+    nv[1] = nx * viewUp[0] + ny * viewUp[1] + nz * viewUp[2];
+    nv[2] = nx * viewFwd[0] + ny * viewFwd[1] + nz * viewFwd[2];
+    pushTriViewTex(av, bv, cv, ua, ub, uc, nv, r, g, bl, tex, baseR, baseG, baseB);
+}
+
+static void emitQuad389(const CpuMeshInst *m, const float a[3], const float b[3],
+                        const float c[3], const float d[3], int br, int bg, int bb,
+                        float tintR, float tintG, float tintB, int glow, int seed) {
+    const float *tri[2][3] = {{a, b, c}, {a, c, d}};
+    int mhash = (int)(m->x * 12.9898f + m->y * 78.233f + m->z * 37.719f) * 2654435761u;
+    float objVary = 0.94f + 0.12f * (float)((mhash >> 8) & 0xff) / 255.0f;
+    float gm = glowAmt < 0.0f ? 0.0f : (glowAmt > 1.0f ? 1.0f : glowAmt);
+    float gv = 0.82f + 0.36f * (float)((seed >> 24) & 0xff) / 255.0f;
+    int lit = ((seed >> 16) & 0xff) < 140; // 389-ferne: ~55 % nachts warm
+    for (int t = 0; t < 2; t++) {
+        if (numCpuTris >= 12288) return;
+        const float *A = tri[t][0], *B = tri[t][1], *C = tri[t][2];
+        float ux = B[0] - A[0], uy = B[1] - A[1], uz = B[2] - A[2];
+        float vx = C[0] - A[0], vy = C[1] - A[1], vz = C[2] - A[2];
+        float nx = uy * vz - uz * vy;
+        float ny = uz * vx - ux * vz;
+        float nz = ux * vy - uy * vx;
+        float nl = sqrtf(nx * nx + ny * ny + nz * nz);
+        if (nl < 1e-6f) continue;
+        nx /= nl; ny /= nl; nz /= nl;
+        float ccx = (A[0] + B[0] + C[0]) * (1.0f / 3.0f) - m->x;
+        float ccy = (A[1] + B[1] + C[1]) * (1.0f / 3.0f) - m->y;
+        if (nx * ccx + ny * ccy < 0.0f) { nx = -nx; ny = -ny; nz = -nz; }
+        float nd = nx * daySunDir[0] + ny * daySunDir[1] + nz * daySunDir[2];
+        if (nd < 0.0f) nd = 0.0f;
+        float shade = dayAmb + daySunI * 0.42f * nd;
+        float lr = tintR * dayLightR, lg = tintG * dayLightG, lb = tintB * dayLightB;
+        float er = (float)br, eg = (float)bg, eb = (float)bb;
+        if (glow) { // 389-ferne: Tag schiefer, Nacht warm/dunkel (wie 378-E2)
+            float omg = 1.0f - gm;
+            float nR = lit ? 252.0f : 40.0f;
+            float nG = lit ? 198.0f : 52.0f;
+            float nB = lit ? 112.0f : 62.0f;
+            er = (float)br * gv * omg + nR * gm;
+            eg = (float)bg * gv * omg + nG * gm;
+            eb = (float)bb * gv * omg + nB * gm;
+            lr += (1.22f * tintR - lr) * gm;
+            lg += (1.05f * tintG - lg) * gm;
+            lb += (0.78f * tintB - lb) * gm;
+            shade += (0.95f - shade) * gm;
+        }
+        int r = (int)(er * shade * lr * objVary);
+        int g = (int)(eg * shade * lg * objVary);
+        int bl = (int)(eb * shade * lb * objVary);
+        if (r < 0) r = 0; else if (r > 255) r = 255;
+        if (g < 0) g = 0; else if (g > 255) g = 255;
+        if (bl < 0) bl = 0; else if (bl > 255) bl = 255;
+        float av[3], bv[3], cv[3];
+        toView(A, av); toView(B, bv); toView(C, cv);
+        float nv[3];
+        nv[0] = nx * viewRight[0] + ny * viewRight[1] + nz * viewRight[2];
+        nv[1] = nx * viewUp[0] + ny * viewUp[1] + nz * viewUp[2];
+        nv[2] = nx * viewFwd[0] + ny * viewFwd[1] + nz * viewFwd[2];
+        pushTriView(av, bv, cv, nv, r, g, bl);
+    }
+}
+
+static void local389(const CpuMeshInst *m, float cy, float sy, float lx,
+                     float ly, float lz, float out[3]) {
+    out[0] = m->x - sy * lx + cy * ly;
+    out[1] = m->y + cy * lx + sy * ly;
+    out[2] = m->z + lz;
+}
+
+// Rechteck auf einer Wandflaeche: face 0=+Y, 1=-Y (c entlang X),
+// 2=+X, 3=-X (c entlang Y); off ist der Abstand zur Wandmitte.
+static void quadFace389(const CpuMeshInst *m, float cy, float sy, int face,
+                        float c0, float c1, float z0, float z1, float off,
+                        int br, int bg, int bb, float tintR, float tintG,
+                        float tintB, int glow, int seed) {
+    float a[3], b[3], c[3], d[3];
+    float lx0, ly0, lx1, ly1;
+    if (face == 0) { lx0 = c0; lx1 = c1; ly0 = off; ly1 = off; }
+    else if (face == 1) { lx0 = c1; lx1 = c0; ly0 = -off; ly1 = -off; }
+    else if (face == 2) { lx0 = off; lx1 = off; ly0 = c0; ly1 = c1; }
+    else { lx0 = -off; lx1 = -off; ly0 = c1; ly1 = c0; }
+    local389(m, cy, sy, lx0, ly0, z0, a);
+    local389(m, cy, sy, lx1, ly1, z0, b);
+    local389(m, cy, sy, lx1, ly1, z1, c);
+    local389(m, cy, sy, lx0, ly0, z1, d);
+    emitQuad389(m, a, b, c, d, br, bg, bb, tintR, tintG, tintB, glow, seed);
+}
+
+// Giebelprisma: First entlang lokal X (Mesh-Befund). Die Haenge
+// laufen von der Wandoberkante (hyW/wallTop, Fuss 4 cm unter der
+// Oberkante in der Wandflaeche) zum First: kein offener Spalt an
+// den Langwaenden. Giebel 1,5 cm ausserhalb der Stirnwand (kein
+// Z-Fight mit der Wandbox), Basis 6 cm unter der Oberkante.
+// Alle Masse schon skaliert.
+static void emitGable389(const CpuMeshInst *m, float hxE, float hxW,
+                         float hyW, float wallTopZ, float ridgeZ,
+                         int roofR, int roofG, int roofB, int roofTex,
+                         int wallR, int wallG, int wallB, int wallTex) {
+    if (hxE <= 0.001f || hyW <= 0.001f || ridgeZ <= wallTopZ) return;
+    float cy = cosf(m->yaw), sy = sinf(m->yaw);
+    float tintR = m->tr ? (float)m->tr / 128.0f : 1.0f;
+    float tintG = m->tg ? (float)m->tg / 128.0f : 1.0f;
+    float tintB = m->tb ? (float)m->tb / 128.0f : 1.0f;
+    int mhash = (int)(m->x * 12.9898f + m->y * 78.233f + m->z * 37.719f) * 2654435761u;
+    float objVary = 0.94f + 0.12f * (float)((mhash >> 8) & 0xff) / 255.0f;
+    float scaleR = tintR * dayLightR * objVary;
+    float scaleG = tintG * dayLightG * objVary;
+    float scaleB = tintB * dayLightB * objVary;
+    float baseZ = wallTopZ - 0.04f;
+    float p[6][3];
+    local389(m, cy, sy, -hxE, -hyW, baseZ, p[0]);
+    local389(m, cy, sy, hxE, -hyW, baseZ, p[1]);
+    local389(m, cy, sy, hxE, hyW, baseZ, p[2]);
+    local389(m, cy, sy, -hxE, hyW, baseZ, p[3]);
+    local389(m, cy, sy, -hxE, 0.0f, ridgeZ, p[4]);
+    local389(m, cy, sy, hxE, 0.0f, ridgeZ, p[5]);
+    float tileR = texTileWorld[roofTex];
+    float slopeLen = sqrtf(hyW * hyW + (ridgeZ - baseZ) * (ridgeZ - baseZ));
+    float u1r = 2.0f * hxE / tileR, vR = slopeLen / tileR;
+    const float uvE0[2] = {0.0f, 0.0f}, uvE1[2] = {u1r, 0.0f};
+    const float uvR0[2] = {0.0f, vR}, uvR1[2] = {u1r, vR};
+    emitPrismTri389(m, p[0], p[1], p[5], uvE0, uvE1, uvR1, roofR, roofG, roofB, scaleR, scaleG, scaleB, roofTex, 128, 128, 128);
+    emitPrismTri389(m, p[0], p[5], p[4], uvE0, uvR1, uvR0, roofR, roofG, roofB, scaleR, scaleG, scaleB, roofTex, 128, 128, 128);
+    emitPrismTri389(m, p[3], p[2], p[5], uvE0, uvE1, uvR1, roofR, roofG, roofB, scaleR, scaleG, scaleB, roofTex, 128, 128, 128);
+    emitPrismTri389(m, p[3], p[5], p[4], uvE0, uvR1, uvR0, roofR, roofG, roofB, scaleR, scaleG, scaleB, roofTex, 128, 128, 128);
+    float gx = hxW + 0.015f;
+    float gz = wallTopZ - 0.06f;
+    float g0[3], g1[3], g2[3], g3[3], g4[3], g5[3];
+    local389(m, cy, sy, -gx, -hyW, gz, g0);
+    local389(m, cy, sy, gx, -hyW, gz, g1);
+    local389(m, cy, sy, gx, hyW, gz, g2);
+    local389(m, cy, sy, -gx, hyW, gz, g3);
+    local389(m, cy, sy, -gx, 0.0f, ridgeZ - 0.02f, g4);
+    local389(m, cy, sy, gx, 0.0f, ridgeZ - 0.02f, g5);
+    float tileW = texTileWorld[wallTex];
+    const float wuv00[2] = {0.0f, gz / tileW};
+    const float wuv01[2] = {2.0f * hyW / tileW, gz / tileW};
+    const float wuvT[2] = {hyW / tileW, (ridgeZ - 0.02f) / tileW};
+    emitPrismTri389(m, g0, g3, g4, wuv00, wuv01, wuvT, wallR, wallG, wallB, scaleR, scaleG, scaleB, wallTex, wallR, wallG, wallB);
+    emitPrismTri389(m, g1, g2, g5, wuv00, wuv01, wuvT, wallR, wallG, wallB, scaleR, scaleG, scaleB, wallTex, wallR, wallG, wallB);
+}
+
+// Haus-Oeffnungen der Fernform: Tuer + 2 Fenster vorn, 3 Fenster
+// hinten, je 1 Fenster in den Giebelwaenden (8 Quads a 2 Dreiecke).
+static void emitHouseOpenings389(const CpuMeshInst *m, float hx, float hy) {
+    float cy = cosf(m->yaw), sy = sinf(m->yaw);
+    float tintR = m->tr ? (float)m->tr / 128.0f : 1.0f;
+    float tintG = m->tg ? (float)m->tg / 128.0f : 1.0f;
+    float tintB = m->tb ? (float)m->tb / 128.0f : 1.0f;
+    float offY = hy + 0.02f, offX = hx + 0.02f;
+    int seed = (int)(m->x * 3.71f + m->y * 9.13f) * 2654435761u;
+    quadFace389(m, cy, sy, 0, -2.25f * m->sx, -1.35f * m->sx, 0.02f * m->sz, 1.92f * m->sz, offY, 92, 74, 58, tintR, tintG, tintB, 0, seed + 11);
+    quadFace389(m, cy, sy, 0, -0.40f * m->sx, 0.60f * m->sx, 1.05f * m->sz, 2.05f * m->sz, offY, 64, 86, 98, 1.0f, 1.0f, 1.0f, 1, seed + 12);
+    quadFace389(m, cy, sy, 0, 1.35f * m->sx, 2.35f * m->sx, 1.05f * m->sz, 2.05f * m->sz, offY, 64, 86, 98, 1.0f, 1.0f, 1.0f, 1, seed + 13);
+    quadFace389(m, cy, sy, 1, -2.35f * m->sx, -1.35f * m->sx, 1.05f * m->sz, 2.05f * m->sz, offY, 64, 86, 98, 1.0f, 1.0f, 1.0f, 1, seed + 14);
+    quadFace389(m, cy, sy, 1, -0.50f * m->sx, 0.50f * m->sx, 1.05f * m->sz, 2.05f * m->sz, offY, 64, 86, 98, 1.0f, 1.0f, 1.0f, 1, seed + 15);
+    quadFace389(m, cy, sy, 1, 1.35f * m->sx, 2.35f * m->sx, 1.05f * m->sz, 2.05f * m->sz, offY, 64, 86, 98, 1.0f, 1.0f, 1.0f, 1, seed + 16);
+    quadFace389(m, cy, sy, 2, -0.45f * m->sy, 0.45f * m->sy, 1.10f * m->sz, 2.00f * m->sz, offX, 64, 86, 98, 1.0f, 1.0f, 1.0f, 1, seed + 17);
+    quadFace389(m, cy, sy, 3, -0.45f * m->sy, 0.45f * m->sy, 1.10f * m->sz, 2.00f * m->sz, offX, 64, 86, 98, 1.0f, 1.0f, 1.0f, 1, seed + 18);
+}
+// ===== 389-FERNE-END =====
+
+static void emitMeshProxyLodImpl(const CpuMeshInst *m) {
     const Ps2MeshDef *d = &g_ps2Meshes[m->meshId];
     float cy = cosf(m->yaw), sy = sinf(m->yaw);
     CpuBox bx;
@@ -20095,35 +23943,63 @@ static void emitMeshProxyLod(const CpuMeshInst *m) {
     float tintB = m->tb ? (float)m->tb / 128.0f : 1.0f;
     int id = m->meshId;
     if (id == MESH_HOUSE_A || id == MESH_HOUSE_B || id == MESH_HOUSE_A_HD || id == MESH_HOUSE_B_HD) {
-        float hx = 3.2f * m->sx, hy = 2.6f * m->sy, hz = 1.75f * m->sz;
+        // 389-ferne: texturierte Wandbox + Giebelprisma + Fensterquads
+        // (Helfer 389-FERNE oben). Masse aus den echten Meshes,
+        // ueberall leicht INSIDE (Unterlage unter dem Vollmesh).
+        float hxW, hyW, wallTop, eaveX, ridgeZ;
+        int wallTex, roofTex, roofR, roofG, roofB;
+        if (id == MESH_HOUSE_A) {
+            hxW = 3.55f; hyW = 2.75f; wallTop = 2.50f;
+            eaveX = 3.68f; ridgeZ = 4.60f;
+            wallTex = TEX_PLASTER; roofTex = TEX_ROOF; roofR = 96; roofG = 94; roofB = 92;
+        } else if (id == MESH_HOUSE_A_HD) {
+            hxW = 3.55f; hyW = 2.82f; wallTop = 2.65f;
+            eaveX = 3.62f; ridgeZ = 4.40f;
+            wallTex = TEX_PLASTER; roofTex = TEX_ROOF; roofR = 96; roofG = 94; roofB = 92;
+        } else if (id == MESH_HOUSE_B) {
+            hxW = 3.50f; hyW = 2.35f; wallTop = 2.95f;
+            eaveX = 3.62f; ridgeZ = 4.29f;
+            wallTex = TEX_BRICK; roofTex = TEX_METAL; roofR = 92; roofG = 94; roofB = 104;
+        } else {
+            hxW = 3.50f; hyW = 2.25f; wallTop = 3.08f;
+            eaveX = 3.58f; ridgeZ = 4.10f;
+            wallTex = TEX_BRICK; roofTex = TEX_METAL; roofR = 92; roofG = 94; roofB = 104;
+        }
+        float hx = hxW * m->sx, hy = hyW * m->sy, hz = 0.5f * wallTop * m->sz;
         bx.cen[0] = m->x; bx.cen[1] = m->y; bx.cen[2] = m->z + hz;
         bx.hx = hx; bx.hy = hy; bx.hz = hz;
         bx.rad = sqrtf(hx*hx + hy*hy + hz*hz);
         int wr = (int)(206.0f * tintR), wg = (int)(196.0f * tintG), wb = (int)(182.0f * tintB);
         bx.col = makeColor(wr > 255 ? 255 : wr, wg > 255 ? 255 : wg, wb > 255 ? 255 : wb);
         bx.colB = bx.col;
+        bx.texSide = wallTex; // 389-ferne: Putz/Ziegel statt Einfarbe
         emitCpuBox(&bx);
-        bx.cen[2] = m->z + 2.0f * hz + 0.75f * m->sz;
-        bx.hx = hx * 1.04f; bx.hy = hy * 1.04f; bx.hz = 0.75f * m->sz;
-        bx.rad = sqrtf(bx.hx*bx.hx + bx.hy*bx.hy + bx.hz*bx.hz);
-        bx.col = (id == MESH_HOUSE_A) ? makeColor(168, 72, 54) : makeColor(56, 59, 61); // 353-sicht
-        bx.colB = bx.col;
-        emitCpuBox(&bx);
+        emitGable389(m, eaveX * m->sx, hxW * m->sx, hyW * m->sy, wallTop * m->sz, ridgeZ * m->sz,
+                     roofR, roofG, roofB, roofTex, 206, 196, 182, wallTex); // 389-ferne
+        emitHouseOpenings389(m, hx, hy); // 389-ferne
         return;
     }
     if (id == MESH_BARN) { // R16: Scheune 11.8 x 6.8 m, First 5.7 m
-        float hx = 5.9f * m->sx, hy = 3.4f * m->sy, hz = 1.7f * m->sz;
+        // 389-ferne: Bretterwand + Giebelprisma (Mesh 12.79x7.58 m,
+        // First 5.70 m) statt Wandkasten + flacher Dachplatte.
+        float hx = 6.15f * m->sx, hy = 3.45f * m->sy, hz = 1.65f * m->sz;
         bx.cen[0] = m->x; bx.cen[1] = m->y; bx.cen[2] = m->z + hz;
         bx.hx = hx; bx.hy = hy; bx.hz = hz;
         bx.rad = sqrtf(hx * hx + hy * hy + hz * hz);
         bx.col = makeColor((int)(150.0f * tintR), (int)(84.0f * tintG), (int)(62.0f * tintB));
         bx.colB = bx.col;
+        bx.texSide = TEX_WOOD; // 389-ferne
         emitCpuBox(&bx);
-        bx.cen[2] = m->z + 2.0f * hz + 1.0f * m->sz;
-        bx.hx = hx * 1.04f; bx.hy = hy * 1.06f; bx.hz = 1.05f * m->sz;
-        bx.rad = sqrtf(bx.hx * bx.hx + bx.hy * bx.hy + bx.hz * bx.hz);
-        bx.col = makeColor(96, 112, 102); bx.colB = bx.col;
-        emitCpuBox(&bx);
+        emitGable389(m, 6.28f * m->sx, hx, hy, 3.30f * m->sz, 5.42f * m->sz,
+                     88, 102, 94, TEX_METAL, 150, 84, 62, TEX_WOOD); // 389-ferne
+        float cy389 = cosf(m->yaw), sy389 = sinf(m->yaw);
+        int seed389 = (int)(m->x * 3.71f + m->y * 9.13f) * 2654435761u;
+        quadFace389(m, cy389, sy389, 0, -1.70f * m->sx, 1.70f * m->sx, 0.05f * m->sz, 2.70f * m->sz,
+                    hy + 0.02f, 70, 52, 40, tintR, tintG, tintB, 0, seed389 + 21); // 389-ferne Scheunentor
+        quadFace389(m, cy389, sy389, 0, -5.20f * m->sx, -4.40f * m->sx, 1.60f * m->sz, 2.40f * m->sz,
+                    hy + 0.02f, 64, 86, 98, 1.0f, 1.0f, 1.0f, 1, seed389 + 22); // 389-ferne
+        quadFace389(m, cy389, sy389, 0, 4.40f * m->sx, 5.20f * m->sx, 1.60f * m->sz, 2.40f * m->sz,
+                    hy + 0.02f, 64, 86, 98, 1.0f, 1.0f, 1.0f, 1, seed389 + 23); // 389-ferne
         return;
     }
     if (id == MESH_SILO) { // R16: Silo 3.3 m Durchmesser, 9.7 m hoch
@@ -20133,21 +24009,16 @@ static void emitMeshProxyLod(const CpuMeshInst *m) {
         bx.rad = sqrtf(hx * hx + hy * hy + hz * hz);
         bx.col = makeColor((int)(202.0f * tintR), (int)(202.0f * tintG), (int)(194.0f * tintB));
         bx.colB = bx.col;
+        bx.texSide = TEX_METAL; // 389-ferne: Metall statt Einfarbe
         emitCpuBox(&bx);
         return;
     }
     if (id == MESH_TREE_OAK || id == MESH_TREE_PINE || id == MESH_TREE_OAK_HD || id == MESH_TREE_PINE_HD) {
-        bx.cen[0] = m->x; bx.cen[1] = m->y; bx.cen[2] = m->z + 1.1f * m->sz;
-        bx.hx = 0.24f * m->sx; bx.hy = 0.24f * m->sy; bx.hz = 1.1f * m->sz;
-        bx.rad = 1.2f * m->sz;
-        bx.col = makeColor(102, 74, 48); bx.colB = bx.col;
-        emitCpuBox(&bx);
-        bx.cen[2] = m->z + 3.2f * m->sz;
-        bx.hx = 1.35f * m->sx; bx.hy = 1.35f * m->sy; bx.hz = 1.55f * m->sz;
-        bx.rad = 2.4f * m->sz;
-        bx.col = (id == MESH_TREE_OAK) ? makeColor(58, 118, 52) : makeColor(42, 92, 54);
-        bx.colB = bx.col;
-        emitCpuBox(&bx);
+        // 440-baum: 4-Ring-Fernform im View-Raum (Helfer
+        // 440-BAUM oben), 379-Stufe-1-Profile, hoechstens
+        // 17 sichtbare Dreiecke je Baum (411 + 4), keine
+        // Box und kein glatter Kegel wie 379.
+        emitTreeFarForm440(m);
         return;
     }
     float hz = d->halfZ * m->sz;
@@ -20163,9 +24034,252 @@ static void emitMeshProxyLod(const CpuMeshInst *m) {
     emitCpuBox(&bx);
 }
 
+// 360-sichtbudget: Proxy eines Gebaeudes (Haus/Scheune/Silo) darf
+// den vollen Puffer nutzen, jeder andere Proxy bleibt Detail.
+static void emitMeshProxyLod(const CpuMeshInst *m) {
+    int savedTriCap = s_triSoftCap;
+    if (meshIsBuildingSilhouette(m->meshId)) s_triSoftCap = kTriBudget;
+    emitMeshProxyLodImpl(m);
+    s_triSoftCap = savedTriCap;
+}
 static int s_heavyMeshesDrawn = 0;
 
-static void emitCpuMeshFast(const CpuMeshInst *m, float vz) {
+static void emitCpuMeshFastBody(const CpuMeshInst *m, float vz); // 357-HAUSBELEG
+static void emitCpuMeshFast(const CpuMeshInst *m, float vz) { // 357-HAUSBELEG
+    int trisVor357 = numCpuTris; // 365-welt: nur emittierte Dreiecke zaehlen
+    emitCpuMeshFastBody(m, vz);
+    if (numCpuTris <= trisVor357) return; // 365-welt: Verworfenes ist nicht gezeichnet
+    if ((unsigned int)m < (unsigned int)cpuMeshes || (unsigned int)m >= (unsigned int)(cpuMeshes + MAX_CPU_MESHES)) return; // Adressvergleich statt Zeiger-Relation
+    int slot357 = (int)(m - cpuMeshes);
+    hausBelegNote357(s_meshHouse[slot357],
+        m->lodProxy ? "mesh-proxy" : (slot357 >= PAK_MESH_WIN_START ? "pak-mesh" : "static-mesh"),
+        m->x, m->y); // 357-HAUSBELEG
+}
+// 388-GANG: Geh-/Laufzyklus nur im sichtbaren Spieler-Mesh.
+// MESH_CHAR_FULL (283 Vertices) ist starr; die Glieder werden hier je
+// Bild in der Emit-Transformation (MESH_XFORM_VERT) per Vorwaerts-
+// kinematik um die X-Achse gedreht: Hueftwinkel gegenlaeufig, Knie
+// beugt nur in der Schwungphase, der Schuh kompensiert den
+// Unterschenkelwinkel (Ferse beim Aufsatz, flach im Mittelstand, Zehe
+// beim Abstoss), Arme gegenlaeufig zu den Beinen mit Ellbogen-
+// beugung. Der Koerper senkt sich um den Standbein-Drop (weiche
+// Kappung: beim Abstoss steigt der Knoechel, vorn bleibt Landung
+// moeglich); eine Schwungfuss-Wache hebt den Koerper hoechstens 25 mm,
+// falls der Schwungfuss sonst den Boden schnitte. Stillstand:
+// swingAmp -> 0, alle Winkel -> 0, Ruhepose exakt. Aktiv nur fuer die
+// Spieler-Instanz (Zeigervergleich in gait388Begin); NPCs, Kamera und
+// Kollision bleiben unberuehrt. C++98, keine Allokation.
+static const float gait388HipLy = -0.7f, gait388HipLz = 987.1f;
+static const float gait388KneeLy = 3.7f, gait388KneeLz = 512.3f;
+static const float gait388AnkLy = 10.0f, gait388AnkLz = 78.9f;
+static const float gait388ShoLy = -2.7f, gait388ShoLz = 1439.4f;
+static const float gait388ElbLy = 20.0f, gait388ElbLz = 1225.1f;
+static const unsigned char gait388Class[283] = {
+    0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+    0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+    0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+    0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+    0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+    0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+    0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+    0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+    0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+    0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+    0,0,0,0,0,5,5,5,5,5,5,5,5,5,
+    5,5,5,5,5,6,6,6,6,6,6,6,6,6,
+    6,6,6,6,6,6,6,6,6,6,6,6,6,7,
+    7,7,7,7,7,7,7,7,7,7,7,7,7,8,
+    8,8,8,8,8,8,8,8,8,8,8,8,8,8,
+    8,8,8,8,8,8,8,1,1,1,1,1,1,1,
+    1,1,1,1,1,2,2,2,2,2,2,1,2,9,
+    9,9,9,9,9,9,9,9,9,9,9,9,3,3,
+    3,3,3,3,3,3,3,3,3,3,4,4,4,4,
+    4,4,3,4,10,10,10,10,10,10,10,10,10,10,
+    10,10,10};
+static int gait388On = 0; // 388-GANG: 1 = dieser Emit-Aufruf verformt
+static float gait388SinPhiL, gait388CosPhiL, gait388SinPhiR, gait388CosPhiR;
+static float gait388SinKneeL, gait388CosKneeL, gait388SinKneeR, gait388CosKneeR;
+static float gait388SinShoeL, gait388CosShoeL, gait388SinShoeR, gait388CosShoeR;
+static float gait388SinArmL, gait388CosArmL, gait388SinArmR, gait388CosArmR;
+static float gait388SinElbL, gait388CosElbL, gait388SinElbR, gait388CosElbR;
+static float gait388KneeMovLy, gait388KneeMovLz, gait388KneeMovRy, gait388KneeMovRz;
+static float gait388AnkMovLy, gait388AnkMovLz, gait388AnkMovRy, gait388AnkMovRz;
+static float gait388ElbMovLy, gait388ElbMovLz, gait388ElbMovRy, gait388ElbMovRz;
+static float gait388DropMm = 0.0f, gait388LeanTan = 0.0f, gait388SwayMm = 0.0f;
+static void gait388RotYZ(float *y, float *z, float py, float pz, float s, float c) {
+    float dy = *y - py, dz = *z - pz;
+    *y = py + dy * c - dz * s;
+    *z = pz + dy * s + dz * c;
+}
+static void gait388MovePiv(float py, float pz, float by, float bz,
+                           float s, float c, float *oy, float *oz) {
+    float dy = by - py, dz = bz - pz;
+    *oy = py + dy * c - dz * s;
+    *oz = pz + dy * s + dz * c;
+}
+static float gait388KneeFlex(float psi, float run, float ampN) {
+    float base = (0.05f + 0.05f * run) * ampN;
+    float var = (0.55f + 0.35f * run) * ampN;
+    float c = cosf(psi - (0.10f + 0.25f * run));
+    if (c < 0.0f) c = 0.0f;
+    return base + var * c * c;
+}
+static float gait388ShoeFactor(float psiLeg) {
+    float t = (fabsf(sinf(psiLeg)) - 0.75f) * 4.347826f; // /0.23
+    if (t < 0.0f) t = 0.0f; else if (t > 1.0f) t = 1.0f;
+    float s = t * t * (3.0f - 2.0f * t);
+    return 1.0f - 0.22f * s;
+}
+static float gait388Clamp01(float v) {
+    if (v < 0.0f) return 0.0f;
+    if (v > 1.0f) return 1.0f;
+    return v;
+}
+static void gait388Begin(const CpuMeshInst *m, int meshId) {
+    gait388On = 0;
+    gait388DropMm = 0.0f;
+    if (meshId != MESH_CHAR_FULL || playerMeshIdx < 0) return;
+    if (m != &cpuMeshes[playerMeshIdx]) return; // NPCs: identische Ruhepose
+    float ampN = gait388Clamp01(swingAmp * 1.818182f); // swingAmp-Ziel 0.55
+    if (ampN <= 0.003f && fabsf(gaitPoseSwing388) <= 0.003f) return; // Stillstand: exakt Ruhepose
+    const Ps2MeshDef *d = &g_ps2Meshes[meshId];
+    if (d->vCount != 283) return; // Klassentabelle gilt nur fuer Slice 8 (283)
+    float run = gait388Clamp01(gaitRun388);
+    float psi = walkPhase;
+    float psiPi = psi + 3.14159265f;
+    float thLeg = (0.42f + 0.08f * run) * ampN;
+    float phiL = thLeg * sinf(psi);
+    float phiR = thLeg * sinf(psiPi);
+    float flexL = gait388KneeFlex(psi, run, ampN);
+    float flexR = gait388KneeFlex(psiPi, run, ampN);
+    float armScale = 0.62f + 0.43f * run;
+    float aphiL = -armScale * gaitPoseSwing388;
+    float aphiR = armScale * gaitPoseSwing388;
+    float elbBase = (0.20f + 0.75f * run) * ampN;
+    float elbPump = (0.15f + 0.15f * run) * ampN;
+    float fwdL = -gaitPoseSwing388 * 1.818182f;
+    if (fwdL < -1.0f) fwdL = -1.0f; else if (fwdL > 1.0f) fwdL = 1.0f;
+    float fwdR = gaitPoseSwing388 * 1.818182f;
+    if (fwdR < -1.0f) fwdR = -1.0f; else if (fwdR > 1.0f) fwdR = 1.0f;
+    float elbL = elbBase + elbPump * (fwdL > 0.0f ? fwdL : 0.0f);
+    float elbR = elbBase + elbPump * (fwdR > 0.0f ? fwdR : 0.0f);
+    float phiS = (cosf(psi) < 0.0f) ? phiL : phiR;
+    float flexS = (cosf(psi) < 0.0f) ? flexL : flexR;
+    float reach = 474.9f * cosf(phiS) + 433.6f * cosf(phiS - flexS);
+    float drop = 908.5f - reach;
+    float capMm = 52.0f + 14.0f * run;
+    if (drop > capMm) {
+        float t = (drop - capMm) / (0.7f * capMm);
+        if (t > 1.0f) t = 1.0f;
+        float s = t * t * (3.0f - 2.0f * t);
+        drop = drop + (capMm - drop) * s;
+    }
+    float shoeExL = -(phiL - flexL) * gait388ShoeFactor(psi);
+    float shoeExR = -(phiR - flexR) * gait388ShoeFactor(psiPi);
+    gait388SinPhiL = sinf(phiL); gait388CosPhiL = cosf(phiL);
+    gait388SinPhiR = sinf(phiR); gait388CosPhiR = cosf(phiR);
+    gait388SinKneeL = sinf(-flexL); gait388CosKneeL = cosf(-flexL);
+    gait388SinKneeR = sinf(-flexR); gait388CosKneeR = cosf(-flexR);
+    gait388SinShoeL = sinf(shoeExL); gait388CosShoeL = cosf(shoeExL);
+    gait388SinShoeR = sinf(shoeExR); gait388CosShoeR = cosf(shoeExR);
+    gait388SinArmL = sinf(aphiL); gait388CosArmL = cosf(aphiL);
+    gait388SinArmR = sinf(aphiR); gait388CosArmR = cosf(aphiR);
+    gait388SinElbL = sinf(elbL); gait388CosElbL = cosf(elbL);
+    gait388SinElbR = sinf(elbR); gait388CosElbR = cosf(elbR);
+    gait388MovePiv(gait388HipLy, gait388HipLz, gait388KneeLy, gait388KneeLz,
+                   gait388SinPhiL, gait388CosPhiL, &gait388KneeMovLy, &gait388KneeMovLz);
+    gait388MovePiv(gait388HipLy, gait388HipLz, gait388KneeLy, gait388KneeLz,
+                   gait388SinPhiR, gait388CosPhiR, &gait388KneeMovRy, &gait388KneeMovRz);
+    {
+        float ty, tz;
+        gait388MovePiv(gait388HipLy, gait388HipLz, gait388AnkLy, gait388AnkLz,
+                       gait388SinPhiL, gait388CosPhiL, &ty, &tz);
+        gait388MovePiv(gait388KneeMovLy, gait388KneeMovLz, ty, tz,
+                       gait388SinKneeL, gait388CosKneeL, &gait388AnkMovLy, &gait388AnkMovLz);
+        gait388MovePiv(gait388HipLy, gait388HipLz, gait388AnkLy, gait388AnkLz,
+                       gait388SinPhiR, gait388CosPhiR, &ty, &tz);
+        gait388MovePiv(gait388KneeMovRy, gait388KneeMovRz, ty, tz,
+                       gait388SinKneeR, gait388CosKneeR, &gait388AnkMovRy, &gait388AnkMovRz);
+    }
+    gait388MovePiv(gait388ShoLy, gait388ShoLz, gait388ElbLy, gait388ElbLz,
+                   gait388SinArmL, gait388CosArmL, &gait388ElbMovLy, &gait388ElbMovLz);
+    gait388MovePiv(gait388ShoLy, gait388ShoLz, gait388ElbLy, gait388ElbLz,
+                   gait388SinArmR, gait388CosArmR, &gait388ElbMovRy, &gait388ElbMovRz);
+    gait388LeanTan = (0.015f + 0.040f * run) * ampN;
+    gait388SwayMm = (10.0f - 4.0f * run) * ampN * sinf(psi + 0.4f);
+    // Schwungfuss-Wache: tiefster Schwungfuss-Vertex nach FK (vor Drop)
+    {
+        int swingCls = (cosf(psi) > 0.0f) ? 9 : 10;
+        float minZ = 1e9f;
+        for (int i = 0; i < 283; i++) {
+            if (gait388Class[i] != swingCls) continue;
+            const Ps2MeshVert *v = &g_ps2MeshVerts[d->vOff + i];
+            float y = (float)v->y, z = (float)v->z;
+            if (swingCls == 9) {
+                gait388RotYZ(&y, &z, gait388HipLy, gait388HipLz, gait388SinPhiL, gait388CosPhiL);
+                gait388RotYZ(&y, &z, gait388KneeMovLy, gait388KneeMovLz, gait388SinKneeL, gait388CosKneeL);
+                gait388RotYZ(&y, &z, gait388AnkMovLy, gait388AnkMovLz, gait388SinShoeL, gait388CosShoeL);
+            } else {
+                gait388RotYZ(&y, &z, gait388HipLy, gait388HipLz, gait388SinPhiR, gait388CosPhiR);
+                gait388RotYZ(&y, &z, gait388KneeMovRy, gait388KneeMovRz, gait388SinKneeR, gait388CosKneeR);
+                gait388RotYZ(&y, &z, gait388AnkMovRy, gait388AnkMovRz, gait388SinShoeR, gait388CosShoeR);
+            }
+            if (z < minZ) minZ = z;
+        }
+        float lift = -(minZ - drop);
+        if (lift < 0.0f) lift = 0.0f; else if (lift > 25.0f) lift = 25.0f;
+        drop -= lift;
+    }
+    gait388DropMm = drop;
+    gait388On = 1;
+}
+static void gait388DeformVert(int vi, float *lx, float *ly, float *lz) {
+    if (!gait388On || vi < 0 || vi >= 283) return;
+    float y = *ly, z = *lz;
+    switch (gait388Class[vi]) {
+    case 1: gait388RotYZ(&y, &z, gait388HipLy, gait388HipLz, gait388SinPhiL, gait388CosPhiL); break;
+    case 3: gait388RotYZ(&y, &z, gait388HipLy, gait388HipLz, gait388SinPhiR, gait388CosPhiR); break;
+    case 2:
+        gait388RotYZ(&y, &z, gait388HipLy, gait388HipLz, gait388SinPhiL, gait388CosPhiL);
+        gait388RotYZ(&y, &z, gait388KneeMovLy, gait388KneeMovLz, gait388SinKneeL, gait388CosKneeL);
+        break;
+    case 4:
+        gait388RotYZ(&y, &z, gait388HipLy, gait388HipLz, gait388SinPhiR, gait388CosPhiR);
+        gait388RotYZ(&y, &z, gait388KneeMovRy, gait388KneeMovRz, gait388SinKneeR, gait388CosKneeR);
+        break;
+    case 9:
+        gait388RotYZ(&y, &z, gait388HipLy, gait388HipLz, gait388SinPhiL, gait388CosPhiL);
+        gait388RotYZ(&y, &z, gait388KneeMovLy, gait388KneeMovLz, gait388SinKneeL, gait388CosKneeL);
+        gait388RotYZ(&y, &z, gait388AnkMovLy, gait388AnkMovLz, gait388SinShoeL, gait388CosShoeL);
+        break;
+    case 10:
+        gait388RotYZ(&y, &z, gait388HipLy, gait388HipLz, gait388SinPhiR, gait388CosPhiR);
+        gait388RotYZ(&y, &z, gait388KneeMovRy, gait388KneeMovRz, gait388SinKneeR, gait388CosKneeR);
+        gait388RotYZ(&y, &z, gait388AnkMovRy, gait388AnkMovRz, gait388SinShoeR, gait388CosShoeR);
+        break;
+    case 5: gait388RotYZ(&y, &z, gait388ShoLy, gait388ShoLz, gait388SinArmL, gait388CosArmL); break;
+    case 7: gait388RotYZ(&y, &z, gait388ShoLy, gait388ShoLz, gait388SinArmR, gait388CosArmR); break;
+    case 6:
+        gait388RotYZ(&y, &z, gait388ShoLy, gait388ShoLz, gait388SinArmL, gait388CosArmL);
+        gait388RotYZ(&y, &z, gait388ElbMovLy, gait388ElbMovLz, gait388SinElbL, gait388CosElbL);
+        break;
+    case 8:
+        gait388RotYZ(&y, &z, gait388ShoLy, gait388ShoLz, gait388SinArmR, gait388CosArmR);
+        gait388RotYZ(&y, &z, gait388ElbMovRy, gait388ElbMovRz, gait388SinElbR, gait388CosElbR);
+        break;
+    default: break;
+    }
+    if (z > gait388HipLz) y += (z - gait388HipLz) * gait388LeanTan;
+    {
+        float w = (z - 850.0f) * 0.001111111f; // /900
+        if (w < 0.0f) w = 0.0f; else if (w > 1.0f) w = 1.0f;
+        *lx += gait388SwayMm * w;
+    }
+    *ly = y;
+    *lz = z - gait388DropMm;
+}
+
+static void emitCpuMeshFastBody(const CpuMeshInst *m, float vz) { // 357-HAUSBELEG: Original-Impl
     int id = m->meshId;
     // R12: LOD-Abschnitt zeichnet Hauptklassen nur als Proxy (kleine
     // Props behalten ihre Distanzgrenze unten, sie sind nie Proxy).
@@ -20208,6 +24322,11 @@ static void emitCpuMeshFast(const CpuMeshInst *m, float vz) {
             return; // kleine Props: feste Grenze je Stufe statt Budget-Wippe
         }
     }
+    // 360-sichtbudget: Gebaeude-Silhouette zuerst (Proxy, volle
+    // Grenze), Vollmodell danach nur mit Detail-Budget. Bei vollem
+    // Puffer bleibt das Haus als Silhouette stehen statt als
+    // abgeschnittenes Vollmodell-Fragment zu verschwinden.
+    if (meshIsBuildingSilhouette(id)) emitMeshProxyLod(m);
     if (g_ps2Meshes[id].tCount >= 400) s_heavyMeshesDrawn++;
 
     const Ps2MeshDef *d = &g_ps2Meshes[id];
@@ -20236,6 +24355,10 @@ static void emitCpuMeshFast(const CpuMeshInst *m, float vz) {
     float NV[3][3], MV[3][3];
     const float *vrows[3] = {viewRight, viewUp, viewFwd};
     float scl[3] = {0.001f * m->sx, 0.001f * m->sy, 0.001f * m->sz};
+    // 439-FIGUR: Spieler sichtbar entsquashen: sx 0,62 staucht die Breite gegen
+    // Hoehe/Tiefe (sz 0,989 / sy 1,0). Nur scl[0] des Spielers auf sz setzen;
+    // gespeichertes sx (Proxy 0,30*sx) und Gang-Deform (lokal YZ) bleiben original.
+    if (id == MESH_CHAR_FULL && playerMeshIdx >= 0 && m == &cpuMeshes[playerMeshIdx]) scl[0] = 0.001f * m->sz;
     for (int r = 0; r < 3; r++) {
         for (int c = 0; c < 3; c++) {
             NV[r][c] = vrows[r][0] * R[0][c] + vrows[r][1] * R[1][c] + vrows[r][2] * R[2][c];
@@ -20244,28 +24367,28 @@ static void emitCpuMeshFast(const CpuMeshInst *m, float vz) {
     }
     static float s_mSx[2048], s_mSy[2048], s_mFog[2048];
     static unsigned int s_mGz[2048];
+    // 363-frame: Stempel je Vertex ("schon in diesem Aufruf
+    // transformiert"). Die Vertex-Transformation laeuft erst im
+    // Dreieckspfad, nach dem Backface-Test; rueckwaertige Vertices
+    // werden nie transformiert. ++ je Aufruf statt Loeschen.
+    static unsigned int s_meshVertStamp[2048];
+    static unsigned int s_meshVertEpoch = 0;
+    unsigned int vertEpoch = ++s_meshVertEpoch;
+    if (vertEpoch == 0u) {
+        memset(s_meshVertStamp, 0, sizeof(s_meshVertStamp));
+        vertEpoch = ++s_meshVertEpoch;
+    }
     float MT[3];
     { float mp[3] = {m->x, m->y, m->z}; toView(mp, MT); }
     bool anyFog = false;
     const Ps2MeshVert *baseVerts = &g_ps2MeshVerts[d->vOff];
-    for (int i = 0; i < vc; i++) {
-        const Ps2MeshVert *v = &baseVerts[i];
-        float lx = (float)v->x, ly = (float)v->y, lz = (float)v->z;
-        float vx = MT[0] + MV[0][0] * lx + MV[0][1] * ly + MV[0][2] * lz;
-        float vy = MT[1] + MV[1][0] * lx + MV[1][1] * ly + MV[1][2] * lz;
-        float tvz = MT[2] + MV[2][0] * lx + MV[2][1] * ly + MV[2][2] * lz;
-        s_meshView[i][0] = vx; s_meshView[i][1] = vy; s_meshView[i][2] = tvz;
-        uint8 oc = (uint8)viewOutcode(s_meshView[i]);
-        s_meshClip[i] = oc;
-        if (oc == 0) {
-            float invZ = 1.0f / tvz;
-            s_mSx[i] = 320.0f + kFocal * vx * invZ;
-            s_mSy[i] = 224.0f - kFocal * vy * invZ;
-            s_mGz[i] = gsZFromInvZ(invZ);
-            if (tvz > kFogStart) { s_mFog[i] = fogFactor(tvz); anyFog = true; }
-            else s_mFog[i] = 0.0f;
-        }
-    }
+    gait388Begin(m, id); // 388-GANG: nur Spieler-Instanz von MESH_CHAR_FULL wird aktiv
+    // 363-frame: Keine Vorab-Schleife mehr. Transformiert wird unten
+    // im Dreieckspfad bei Bedarf (nach dem Backface-Test, Stempel
+    // oben): je Vertex hoechstens einmal je Aufruf, mit woertlich
+    // der alten Rechnung. Vertices nur rueckwaertiger Dreiecke
+    // (rund 31 % der grossen Meshes) fallen ganz weg - sie wurden
+    // transformiert, projiziert und nie gelesen.
     float dwx = viewEye[0] - m->x, dwy = viewEye[1] - m->y, dwz = viewEye[2] - m->z;
     float eyeLx = (R[0][0] * dwx + R[1][0] * dwy + R[2][0] * dwz) / scl[0];
     float eyeLy = (R[0][1] * dwx + R[1][1] * dwy + R[2][1] * dwz) / scl[1];
@@ -20289,12 +24412,45 @@ static void emitCpuMeshFast(const CpuMeshInst *m, float vz) {
         const Ps2MeshTri *t = &baseTris[ti];
         int ia = (int)t->a - vOff, ib = (int)t->b - vOff, ic = (int)t->c - vOff;
         if ((unsigned int)ia >= (unsigned int)vc || (unsigned int)ib >= (unsigned int)vc || (unsigned int)ic >= (unsigned int)vc) continue;
-        uint8 ca = s_meshClip[ia], cb = s_meshClip[ib], cc = s_meshClip[ic];
-        if ((ca & cb & cc) != 0) continue;
         float nx = (float)t->nx, ny = (float)t->ny, nz = (float)t->nz;
         const Ps2MeshVert *va = &baseVerts[ia];
         if (nx * ((float)va->x - eyeLx) + ny * ((float)va->y - eyeLy) + nz * ((float)va->z - eyeLz) >= 0.0f)
             continue;
+        // 363-frame: erst vordere Dreiecke loesen Transformationen
+        // aus. Stempel oben: jeder Vertex hoechstens einmal je
+        // Aufruf; die drei Pruefungen stehen fest ausgerollt (kein
+        // Index-Array). Gelesen werden die Werte erst darunter,
+        // fuer dieses Dreieck also immer frisch geschrieben; das
+        // anyFog-Flag ist dabei je Dreieck gleichwertig, weil der
+        // Nebel je Vertex gelesen wird (s_mFog) und ein vorderes
+        // Dreieck hier seine drei Ecken gerade gesetzt hat. Die
+        // Rechnung im Makro ist woertlich die alte Vertex-Schleife.
+#define MESH_XFORM_VERT(vi) do { \
+    s_meshVertStamp[(vi)] = vertEpoch; \
+    const Ps2MeshVert *v = &baseVerts[(vi)]; \
+    float lx = (float)v->x, ly = (float)v->y, lz = (float)v->z; \
+    gait388DeformVert((vi), &lx, &ly, &lz); /* 388-GANG: Glieder des Spielers schwingen (Startpose = Ruhepose) */ \
+    float vx = MT[0] + MV[0][0] * lx + MV[0][1] * ly + MV[0][2] * lz; \
+    float vy = MT[1] + MV[1][0] * lx + MV[1][1] * ly + MV[1][2] * lz; \
+    float tvz = MT[2] + MV[2][0] * lx + MV[2][1] * ly + MV[2][2] * lz; \
+    s_meshView[(vi)][0] = vx; s_meshView[(vi)][1] = vy; s_meshView[(vi)][2] = tvz; \
+    uint8 oc = (uint8)viewOutcode(s_meshView[(vi)]); \
+    s_meshClip[(vi)] = oc; \
+    if (oc == 0) { \
+        float invZ = 1.0f / tvz; \
+        s_mSx[(vi)] = 320.0f + kFocal * vx * invZ; \
+        s_mSy[(vi)] = 224.0f - kFocal * vy * invZ; \
+        s_mGz[(vi)] = gsZFromInvZ(invZ); \
+        if (tvz > kFogStart) { s_mFog[(vi)] = fogFactor(tvz); anyFog = true; } \
+        else s_mFog[(vi)] = 0.0f; \
+    } \
+} while (0)
+        if (s_meshVertStamp[ia] != vertEpoch) MESH_XFORM_VERT(ia);
+        if (s_meshVertStamp[ib] != vertEpoch) MESH_XFORM_VERT(ib);
+        if (s_meshVertStamp[ic] != vertEpoch) MESH_XFORM_VERT(ic);
+#undef MESH_XFORM_VERT
+        uint8 ca = s_meshClip[ia], cb = s_meshClip[ib], cc = s_meshClip[ic];
+        if ((ca & cb & cc) != 0) continue;
         float nd = nx * sunLocal[0] + ny * sunLocal[1] + nz * sunLocal[2];
         if (nd < 0.0f) nd = 0.0f;
         float shade = dayAmb + sunK * nd;
@@ -20305,7 +24461,7 @@ static void emitCpuMeshFast(const CpuMeshInst *m, float vz) {
         if (g < 0) g = 0; else if (g > 255) g = 255;
         if (bl < 0) bl = 0; else if (bl > 255) bl = 255;
         if ((ca | cb | cc) == 0) {
-            if (numCpuTris >= 12288) { droppedCpuTris++; continue; }
+            if (numCpuTris >= s_triSoftCap) { droppedCpuTris++; continue; }
             CpuTri *ct = &cpuTris[numCpuTris++];
             ct->sx[0] = s_mSx[ia]; ct->sy[0] = s_mSy[ia]; ct->gv[0] = s_mGz[ia];
             ct->sx[1] = s_mSx[ib]; ct->sy[1] = s_mSy[ib]; ct->gv[1] = s_mGz[ib];
@@ -20360,8 +24516,16 @@ static void emitSignQuads() {
         const float *uv = kSignUv[sq->slot];
         float uvBL[2] = {uv[0], uv[3]}, uvBR[2] = {uv[2], uv[3]};
         float uvTR[2] = {uv[2], uv[1]}, uvTL[2] = {uv[0], uv[1]};
-        pushTriViewTex(vv[0], vv[1], vv[2], uvBL, uvBR, uvTR, nv, 255, 255, 255, TEX_SIGN, 255, 255, 255);
-        pushTriViewTex(vv[0], vv[2], vv[3], uvBL, uvTR, uvTL, nv, 255, 255, 255, TEX_SIGN, 255, 255, 255);
+        int signTex = TEX_SIGN; // 428-logoqualitaet: Bank/Baumarkt eigene 256x64-Texturen
+        if (sq->slot == SIGN_SPARKASSE || sq->slot == SIGN_BAUMARKT) {
+            uvBL[0] = 0.001953f; uvBL[1] = 0.992188f; // 0,5-Texel-Inset (256x64)
+            uvBR[0] = 0.998047f; uvBR[1] = 0.992188f;
+            uvTR[0] = 0.998047f; uvTR[1] = 0.007813f;
+            uvTL[0] = 0.001953f; uvTL[1] = 0.007813f;
+            signTex = sq->slot == SIGN_BAUMARKT ? TEX_TP : TEX_KSK;
+        }
+        pushTriViewTex(vv[0], vv[1], vv[2], uvBL, uvBR, uvTR, nv, 255, 255, 255, signTex, 255, 255, 255);
+        pushTriViewTex(vv[0], vv[2], vv[3], uvBL, uvTR, uvTL, nv, 255, 255, 255, signTex, 255, 255, 255);
     }
 }
 
@@ -20601,6 +24765,13 @@ static void uploadTextures(unsigned int fbAddrWords) {
                                          0, 0, 0, 0, 0);
             continue;
         }
+        if (i == TEX_KSK || i == TEX_TP) { // 428: Nahlogos 256x64 PSMCT32 (32 Pages je Textur)
+            texVramAddr[i] = graph_vram_allocate(256, 64, GS_PSM_32, GRAPH_ALIGN_BLOCK);
+            tex0Value[i] = GIF_SET_TEX0(texVramAddr[i] >> 6, 4, GS_PSM_32,
+                                         draw_log2(256), draw_log2(64), 1, 0,
+                                         0, 0, 0, 0, 0);
+            continue;
+        }
         // CC0-Bilder: 128x128 PSMCT32 (32 Pages = 64 KB je Textur).
         texVramAddr[i] = graph_vram_allocate(128, 128, GS_PSM_32, GRAPH_ALIGN_BLOCK);
         tex0Value[i] = GIF_SET_TEX0(texVramAddr[i] >> 6, 2, GS_PSM_32,
@@ -20632,6 +24803,14 @@ static void uploadTextures(unsigned int fbAddrWords) {
             }
             q = draw_texture_transfer(q, texChain, 256, 128, GS_PSM_32,
                                       texVramAddr[i], 256);
+        } else if (i == TEX_KSK || i == TEX_TP) { // 428: Nahlogos aus logos_embedded.h
+            const unsigned char *lidx = (i == TEX_TP) ? kLogoTpIdx : kLogoKskIdx;
+            for (int p = 0; p < 256 * 64; p++) {
+                const unsigned char *c = kLogoPal[lidx[p]];
+                texChain[p] = texPack(c[0], c[1], c[2]);
+            }
+            q = draw_texture_transfer(q, texChain, 256, 64, GS_PSM_32,
+                                      texVramAddr[i], 256);
         } else if (i == TEX_FELT) {
             // Roulette-Filz (gta_gambling_den.h): prozedural 128x128,
             // gruener Filz mit Zahlenraster und Wettfeldern.
@@ -20647,7 +24826,7 @@ static void uploadTextures(unsigned int fbAddrWords) {
         } else {
             // CC0-Palette + Indizes zu 32-Bit-Pixeln expandieren.
             for (int p = 0; p < 128 * 128; p++) {
-                const unsigned char *c = kCc0Pal[i][kCc0Idx[i][p]];
+                const unsigned char *c = kCc0Pal[i < 10 ? i : i - 4][kCc0Idx[i < 10 ? i : i - 4][p]]; // 403-belag: TEX_GRAVEL(14) -> Zeile 10
                 texChain[p] = texPack(c[0], c[1], c[2]);
             }
             q = draw_texture_transfer(q, texChain, 128, 128, GS_PSM_32,
@@ -20704,10 +24883,11 @@ static void initCpuGif(void) {
     // Echter 16-Bit-GS-Z-Puffer direkt hinter dem Farbpuffer.
     // VRAM-Plan (4 MiB = 2048 Pages a 2048 B): FB 640x448x32 =
     // 1.146.880 B = 560 Pages (einzel, kein Doppelpuffer), Z16 =
-    // 573.440 B = 280 Pages, 11 Texturen 128x128x32 = je 32
-    // Pages (352 gesamt), Schilder-Atlas 256x256 = 128 Pages,
+    // 573.440 B = 280 Pages, 12 Texturen 128x128x32 = je 32
+    // Pages (384 gesamt), Schilder-Atlas 256x256 = 128 Pages,
     // Wandbild 1024x256 = 512 Pages, Schrift-Atlas 256x128 = 64
-    // Pages; Summe 1896 Pages = 3.883.008 B < 4 MiB (152 Pages
+    // Pages, KSK/TP-Nahlogos je 256x64x32 = 32 Pages (64 gesamt);
+    // Summe 1992 Pages = 4.079.616 B < 4 MiB (56 Pages // 428-logoqualitaet
     // Reserve). Reihenfolge: FB, Z, dann Texturen.
     zVramAddr = graph_vram_allocate(640, 448, GS_PSM_16, GRAPH_ALIGN_PAGE);
     if (zVramAddr == 0) printf("WARN zbuffer alloc fehlgeschlagen, Z aus\n");
@@ -21027,14 +25207,100 @@ static void radarDot(qword_t **pq, float wx, float wy, float size,
     if (dx * dx + dy * dy > 42.0f * 42.0f) return;
     emitScreenQuad(pq, sx - size * 0.5f, sy - size * 0.5f, size, size, r, g, b);
 }
+// 444-radar: befahrbare OSM-Strassen (Klasse 0..3 aus kOsmRoadSegs, exakt
+// die 3D-Tabelle aus buildOsmWorld) um den Spieler zeichnen, massstaeblich
+// (kRadarScale) und per Liang-Barsky ans Panel-Innenrechteck 542..626 x
+// 350..434 geclippt (um die halbe Strassenbreite eingezogen). Keine
+// erfundenen Strassen; Feldwege/Pfade (Klasse 4/5) nie. Billig: ein
+// sin/cos je Frame, Weltachsen-Vorab-Ablehnung (70 m), hoechstens 24
+// Segmente (48 Dreiecke), Rueckwaerts-Lauf, damit der 387-Anschlussblock
+// am Tabellenende nie vom Budget verdraengt wird. Aufruf vor Punkten und
+// Spieler-Dreieck: Strassen verdecken nichts (keine Ueberdeckung).
+static int radarOsmRoads444(qword_t **pq) {
+    static const float roadW444[4] = {7.5f, 6.0f, 5.5f, 3.5f};
+    float syaw444 = sinf(playerYaw);
+    float cyaw444 = cosf(playerYaw);
+    int drawn444 = 0;
+    for (int i = kNumOsmRoadSegs - 1; i >= 0 && drawn444 < 24; i--) {
+        const OsmRoadSeg *sg = &kOsmRoadSegs[i];
+        if (sg->klasse < 0 || sg->klasse > 3) continue;
+        if ((sg->x1 < playerX - 70.0f && sg->x2 < playerX - 70.0f) ||
+            (sg->x1 > playerX + 70.0f && sg->x2 > playerX + 70.0f) ||
+            (sg->y1 < playerY - 70.0f && sg->y2 < playerY - 70.0f) ||
+            (sg->y1 > playerY + 70.0f && sg->y2 > playerY + 70.0f))
+            continue;
+        float dxa = sg->x1 - playerX;
+        float dya = sg->y1 - playerY;
+        float dxb = sg->x2 - playerX;
+        float dyb = sg->y2 - playerY;
+        float ax = kRadarCX + (dxa * syaw444 - dya * cyaw444) * kRadarScale;
+        float ay = kRadarCY - (dxa * cyaw444 + dya * syaw444) * kRadarScale;
+        float bx = kRadarCX + (dxb * syaw444 - dyb * cyaw444) * kRadarScale;
+        float by = kRadarCY - (dxb * cyaw444 + dyb * syaw444) * kRadarScale;
+        float hw444 = roadW444[sg->klasse] * 0.5f * kRadarScale;
+        float rx0 = 542.0f + hw444;
+        float ry0 = 350.0f + hw444;
+        float rx1 = 626.0f - hw444;
+        float ry1 = 434.0f - hw444;
+        float ddx = bx - ax;
+        float ddy = by - ay;
+        float p444[4];
+        float q444[4];
+        p444[0] = -ddx; q444[0] = ax - rx0;
+        p444[1] = ddx;  q444[1] = rx1 - ax;
+        p444[2] = -ddy; q444[2] = ay - ry0;
+        p444[3] = ddy;  q444[3] = ry1 - ay;
+        float t0 = 0.0f;
+        float t1 = 1.0f;
+        int ok444 = 1;
+        for (int e444 = 0; e444 < 4 && ok444; e444++) {
+            if (p444[e444] == 0.0f) {
+                if (q444[e444] < 0.0f) ok444 = 0;
+            } else {
+                float tt = q444[e444] / p444[e444];
+                if (p444[e444] < 0.0f) {
+                    if (tt > t1) ok444 = 0;
+                    else if (tt > t0) t0 = tt;
+                } else {
+                    if (tt < t0) ok444 = 0;
+                    else if (tt < t1) t1 = tt;
+                }
+            }
+        }
+        if (!ok444 || t0 > t1) continue;
+        float cx0 = ax + ddx * t0;
+        float cy0 = ay + ddy * t0;
+        float cx1 = ax + ddx * t1;
+        float cy1 = ay + ddy * t1;
+        float exx = cx1 - cx0;
+        float eyy = cy1 - cy0;
+        float len444 = sqrtf(exx * exx + eyy * eyy);
+        if (len444 < 2.0f) continue;
+        float px444 = -eyy / len444 * hw444;
+        float py444 = exx / len444 * hw444;
+        int r444 = 142;
+        int g444 = 148;
+        int b444 = 158;
+        if (sg->klasse == 0) { r444 = 205; g444 = 172; b444 = 76; }
+        emitPacketTri(pq, cx0 + px444, cy0 + py444, cx1 + px444, cy1 + py444,
+                      cx1 - px444, cy1 - py444, r444, g444, b444);
+        emitPacketTri(pq, cx0 + px444, cy0 + py444, cx1 - px444, cy1 - py444,
+                      cx0 - px444, cy0 - py444, r444, g444, b444);
+        drawn444++;
+    }
+    return drawn444;
+}
 static void drawRadar(qword_t **q) {
     emitGlassPanel(q, 538.0f, 346.0f, 92.0f, 92.0f, 150, 160, 175);
     // Mittelkreuz dezent (Lesbarkeit im Dunkelbereich)
     emitScreenQuad(q, 541.0f, kRadarCY, 86.0f, 1.0f, 38, 46, 60);
     emitScreenQuad(q, kRadarCX, 349.0f, 1.0f, 86.0f, 38, 46, 60);
+    radarOsmRoads444(q); // 444-radar: OSM-Strassen (inkl. 387) unter Punkten/Dreieck
     // Strassen: Hauptstrasse und Torweg zur Halle
-    radarQuad(q, -40.0f, -34.5f, 40.0f, -29.5f, 66, 70, 78);
-    radarQuad(q, -1.8f, -32.0f, 1.8f, -8.0f, 80, 80, 74);
+    if (playerX > -85.0f && playerX < 85.0f && playerY > -79.0f && playerY < 37.0f) { // 444-radar: Hallenstrassen nur in Reichweite (kein Klemm-Schmierbild fernsued)
+        radarQuad(q, -40.0f, -34.5f, 40.0f, -29.5f, 66, 70, 78);
+        radarQuad(q, -1.8f, -32.0f, 1.8f, -8.0f, 80, 80, 74);
+    }
     // Hallen-Umriss mit Synagogen-Anbau
     radarLine(q, -14.2f, -8.2f, 14.2f, -8.2f, 168, 176, 188, 2.0f);
     radarLine(q, -14.2f, 8.2f, 14.2f, 8.2f, 168, 176, 188, 2.0f);
@@ -21106,10 +25372,341 @@ static void drawRadar(qword_t **q) {
     }
 }
 
+// ---- 458-KARTE: bedienbare Weltkarte im Pause-Panel (SELECT) ----
+// [[458-KARTE-HELFER]]
+// Norden oben (+Y), Osten rechts (+X). Strassen nur aus kOsmRoadSegs
+// (befahrbar Klasse 0..3, Breiten wie buildOsmWorld), 387-Suedring als
+// Goldlinie ueber der echten Geometrie, Kernstrassen wie im Radar.
+// Reine Anzeige in der Pause; der Weltzustand bleibt unberuehrt.
+static const float kMapRing458[][2] = {
+    {-122.00f, -68.00f}, {-118.00f, -68.00f}, {-113.69f, -96.57f},
+    {-99.13f, -161.31f}, {-95.81f, -185.00f}, {-100.81f, -298.79f},
+    {-103.32f, -365.03f}, {-102.44f, -390.69f}, {-101.92f, -407.09f},
+    {-98.27f, -473.80f}, {-105.37f, -535.84f}, {-115.80f, -565.16f},
+    {-135.15f, -580.97f}, {-165.47f, -586.88f}, {-170.00f, -584.98f},
+    {-183.00f, -579.55f}, {-200.08f, -562.76f}, {-209.44f, -545.62f},
+    {-214.96f, -524.32f}, {-217.40f, -481.14f}, {-206.74f, -395.00f},
+    {-197.04f, -368.66f}, {-200.52f, -367.87f}, {-196.38f, -340.25f},
+    {-188.13f, -308.24f}, {-170.00f, -276.65f}, {-166.79f, -271.06f},
+    {-162.30f, -256.61f}, {-165.01f, -236.91f}, {-162.91f, -216.33f},
+    {-160.42f, -201.10f}, {-150.92f, -156.15f}, {-143.78f, -126.14f},
+    {-137.89f, -104.26f}, {-133.60f, -91.00f}, {-127.47f, -76.90f}};
+static const int kMapRingN458 = 36;
+static float mapClamp458(float v, float lo, float hi) {
+    return v < lo ? lo : (v > hi ? hi : v);
+}
+static bool mapClip458(float *ax, float *ay, float *bx, float *by,
+                       float x0, float y0, float x1, float y1) {
+    float dx = *bx - *ax, dy = *by - *ay;
+    float t0 = 0.0f, t1 = 1.0f;
+    const float pp[4] = {-dx, dx, -dy, dy};
+    const float qq[4] = {*ax - x0, x1 - *ax, *ay - y0, y1 - *ay};
+    for (int i = 0; i < 4; i++) {
+        if (pp[i] == 0.0f) {
+            if (qq[i] < 0.0f) return false;
+        } else {
+            float r = qq[i] / pp[i];
+            if (pp[i] < 0.0f) {
+                if (r > t1) return false;
+                if (r > t0) t0 = r;
+            } else {
+                if (r < t0) return false;
+                if (r < t1) t1 = r;
+            }
+        }
+    }
+    float ox = *ax, oy = *ay;
+    *ax = ox + dx * t0; *ay = oy + dy * t0;
+    *bx = ox + dx * t1; *by = oy + dy * t1;
+    return true;
+}
+static void mapLine458(qword_t **pq, float ax, float ay, float bx, float by,
+                       float w, int r, int g, int b,
+                       float x0, float y0, float x1, float y1) {
+    if (!mapClip458(&ax, &ay, &bx, &by, x0, y0, x1, y1)) return;
+    float dx = bx - ax, dy = by - ay;
+    float len = sqrtf(dx * dx + dy * dy);
+    if (len < 0.5f) return;
+    float px = -dy / len * w * 0.5f, py = dx / len * w * 0.5f;
+    emitPacketTri(pq, ax + px, ay + py, bx + px, by + py, ax - px, ay - py, r, g, b);
+    emitPacketTri(pq, bx + px, by + py, bx - px, by - py, ax - px, ay - py, r, g, b);
+}
+static void mapProj458(float wx, float wy, float cx, float cy, float scale,
+                       float x0, float y0, float *sx, float *sy) {
+    *sx = x0 + kPauseMapPlotW458 * 0.5f + (wx - cx) * scale;
+    *sy = y0 + kPauseMapPlotH458 * 0.5f - (wy - cy) * scale;
+}
+static void mapDot458(qword_t **pq, float sx, float sy, float size,
+                      int r, int g, int b) {
+    emitScreenQuad(pq, sx - size * 0.5f, sy - size * 0.5f, size, size, r, g, b);
+}
+static const char *mapWind458(float yaw) {
+    static const char *kWind458[8] = {"OST", "NORDOST", "NORD", "NORDWEST",
+                                     "WEST", "SUEDWEST", "SUED", "SUEDOST"};
+    float deg = atan2f(sinf(yaw), cosf(yaw)) * 57.2957795f; // 0=Ost, 90=Nord
+    if (deg < 0.0f) deg += 360.0f;
+    return kWind458[(int)((deg + 22.5f) / 45.0f) % 8];
+}
+static void drawPauseKarte458(qword_t **q, float px2, float topY, float pw2) {
+    float spx = drivingBulli ? bulliX : playerX;
+    float spy = drivingBulli ? bulliY : playerY;
+    float syaw = drivingBulli ? bulliYaw : playerYaw;
+    if (!pauseMapInit) {
+        pauseMapCX = spx; pauseMapCY = spy; pauseMapInit = true;
+    }
+    float plotX = px2 + 12.0f, plotY = topY + 26.0f;
+    float plotW = kPauseMapPlotW458, plotH = kPauseMapPlotH458;
+    float x0 = plotX, y0 = plotY, x1 = plotX + plotW, y1 = plotY + plotH;
+    float viewW = pauseMapZoom == 0 ? (kWorldMaxX - kWorldMinX)
+                                    : kPauseMapViewW458[pauseMapZoom];
+    float viewH = viewW * plotH / plotW;
+    float scale = plotW / viewW;
+    float cx = pauseMapCX, cy = pauseMapCY;
+    if (pauseMapZoom == 0) {
+        cx = (kWorldMinX + kWorldMaxX) * 0.5f;
+        cy = (kWorldMinY + kWorldMaxY) * 0.5f;
+    } else {
+        cx = mapClamp458(cx, kWorldMinX + viewW * 0.5f, kWorldMaxX - viewW * 0.5f);
+        cy = mapClamp458(cy, kWorldMinY + viewH * 0.5f, kWorldMaxY - viewH * 0.5f);
+        pauseMapCX = cx; pauseMapCY = cy;
+    }
+    float vx0 = cx - viewW * 0.5f, vx1 = cx + viewW * 0.5f;
+    float vy0 = cy - viewH * 0.5f, vy1 = cy + viewH * 0.5f;
+    emitScreenQuadA(q, x0, y0, plotW, plotH, 20, 26, 36, 210);
+    // Raster je Zoomstufe (Orientierung im Plot)
+    static const float kMapGrid458[4] = {500.0f, 250.0f, 100.0f, 50.0f};
+    float grid = kMapGrid458[pauseMapZoom];
+    float gx = (float)((int)(vx0 / grid)) * grid;
+    if (gx < vx0) gx += grid; // (int) kuerzt zur Null: erste Linie >= vx0
+    for (; gx <= vx1; gx += grid) {
+        float sx, sy;
+        mapProj458(gx, cy, cx, cy, scale, x0, y0, &sx, &sy);
+        if (sx >= x0 && sx <= x1)
+            emitScreenQuad(q, sx, y0, 1.0f, plotH, 34, 42, 56);
+    }
+    float gy = (float)((int)(vy0 / grid)) * grid;
+    if (gy < vy0) gy += grid;
+    for (; gy <= vy1; gy += grid) {
+        float sx, sy;
+        mapProj458(cx, gy, cx, cy, scale, x0, y0, &sx, &sy);
+        if (sy >= y0 && sy <= y1)
+            emitScreenQuad(q, x0, sy, plotW, 1.0f, 34, 42, 56);
+    }
+    // Befahrbare OSM-Strassen Klasse 0..3 wie buildOsmWorld (Feldweg/Pfad
+    // Klasse 4/5 nicht), Breite massstaeblich mit Mindestbreite je Klasse.
+    // Rueckwaerts: der 387-Block am Tabellenende kommt zuerst dran.
+    static const float kMapRoadW458[4] = {7.5f, 6.0f, 5.5f, 3.5f};
+    static const float kMapRoadMin458[4] = {2.0f, 1.5f, 1.5f, 1.0f};
+    static const int kMapRoadC458[4][3] = {{196, 198, 205}, {158, 160, 168},
+                                           {128, 132, 144}, {98, 102, 118}};
+    int mapSegs = 0;
+    for (int i = kNumOsmRoadSegs - 1; i >= 0 && mapSegs < 850; i--) {
+        const OsmRoadSeg *sg = &kOsmRoadSegs[i];
+        int kl = sg->klasse;
+        if (kl < 0 || kl > 3) continue;
+        if ((sg->x1 < vx0 && sg->x2 < vx0) || (sg->x1 > vx1 && sg->x2 > vx1) ||
+            (sg->y1 < vy0 && sg->y2 < vy0) || (sg->y1 > vy1 && sg->y2 > vy1))
+            continue;
+        float ax, ay, bx, by;
+        mapProj458(sg->x1, sg->y1, cx, cy, scale, x0, y0, &ax, &ay);
+        mapProj458(sg->x2, sg->y2, cx, cy, scale, x0, y0, &bx, &by);
+        float w = kMapRoadW458[kl] * scale;
+        if (w < kMapRoadMin458[kl]) w = kMapRoadMin458[kl];
+        if (w > 16.0f) w = 16.0f;
+        mapLine458(q, ax, ay, bx, by, w, kMapRoadC458[kl][0],
+                   kMapRoadC458[kl][1], kMapRoadC458[kl][2], x0, y0, x1, y1);
+        mapSegs++;
+    }
+    // Kernstrassen (Handbau wie im Radar): Hauptstrasse, Torweg, Hofgasse
+    {
+        float hw = 5.0f * scale;
+        if (hw < 2.0f) hw = 2.0f;
+        if (hw > 14.0f) hw = 14.0f;
+        float ax, ay, bx, by;
+        mapProj458(-150.0f, -32.0f, cx, cy, scale, x0, y0, &ax, &ay);
+        mapProj458(150.0f, -32.0f, cx, cy, scale, x0, y0, &bx, &by);
+        mapLine458(q, ax, ay, bx, by, hw, 255, 215, 110, x0, y0, x1, y1);
+        mapProj458(0.0f, -32.0f, cx, cy, scale, x0, y0, &ax, &ay);
+        mapProj458(0.0f, -8.0f, cx, cy, scale, x0, y0, &bx, &by);
+        mapLine458(q, ax, ay, bx, by, hw, 255, 215, 110, x0, y0, x1, y1);
+        mapProj458(-122.0f, -68.0f, cx, cy, scale, x0, y0, &ax, &ay);
+        mapProj458(-118.0f, -68.0f, cx, cy, scale, x0, y0, &bx, &by);
+        mapLine458(q, ax, ay, bx, by, hw, 255, 215, 110, x0, y0, x1, y1);
+    }
+    // 387-Suedring als Goldlinie ueber der echten Geometrie (Zug geschlossen)
+    {
+        float rw = 2.0f + scale * 2.0f;
+        if (rw > 5.0f) rw = 5.0f;
+        for (int i = 0; i < kMapRingN458; i++) {
+            int j = i + 1 < kMapRingN458 ? i + 1 : 0;
+            float ax, ay, bx, by;
+            mapProj458(kMapRing458[i][0], kMapRing458[i][1], cx, cy, scale, x0, y0, &ax, &ay);
+            mapProj458(kMapRing458[j][0], kMapRing458[j][1], cx, cy, scale, x0, y0, &bx, &by);
+            mapLine458(q, ax, ay, bx, by, rw, 255, 170, 40, x0, y0, x1, y1);
+        }
+    }
+    // Plotrand ueber den Strassen
+    emitScreenQuadA(q, x0, y0, plotW, 1.0f, 150, 160, 175, 200);
+    emitScreenQuadA(q, x0, y1 - 1.0f, plotW, 1.0f, 150, 160, 175, 200);
+    emitScreenQuadA(q, x0, y0, 1.0f, plotH, 150, 160, 175, 200);
+    emitScreenQuadA(q, x1 - 1.0f, y0, 1.0f, plotH, 150, 160, 175, 200);
+    // Vorhandene Ziele aus der Gebaeudetabelle (IDs/Farben wie das Radar)
+    for (int i = 0; i < kNumVillageBuildings; i++) {
+        const VillageBuilding *vb = &kVillageBuildings[i];
+        const char *nm = 0;
+        int pr = 220, pg = 220, pb = 220;
+        if (vb->typ == 0) { nm = "Bank"; pr = 70; pg = 120; pb = 255; }
+        else if (vb->typ == 1) { nm = "Baumarkt"; pr = 255; pg = 150; pb = 40; }
+        else if (vb->typ == 2) { nm = "Markt"; pr = 70; pg = 210; pb = 100; }
+        else if (vb->typ == 3) { nm = "Tankstelle"; pr = 255; pg = 215; pb = 60; }
+        else if (vb->typ == 6) nm = "Platz";
+        else if (strcmp(vb->id, "kirche") == 0) nm = "Kirche";
+        else if (strcmp(vb->id, "schule") == 0) nm = "Schule";
+        else if (strcmp(vb->id, "bahnhof") == 0) nm = "Bahnhof";
+        else if (strcmp(vb->id, "haus1") == 0) nm = "Heim";
+        if (!nm) continue;
+        float sx, sy;
+        mapProj458(vb->x, vb->y, cx, cy, scale, x0, y0, &sx, &sy);
+        if (sx < x0 || sx > x1 || sy < y0 || sy > y1) continue;
+        mapDot458(q, sx, sy, 6.0f, pr, pg, pb);
+        if (pauseMapLabels && pauseMapZoom >= 1) {
+            float lx = sx + 6.0f;
+            if (lx > x1 - 54.0f) lx = sx - 58.0f;
+            drawUiText(q, lx, sy - 5.0f, nm, pr, pg, pb, 0.62f);
+        }
+    }
+    // Synagoge (Radar-Ziel, gleiche Koordinate wie in drawRadar)
+    {
+        float sx, sy;
+        mapProj458(9.5f, -9.9f, cx, cy, scale, x0, y0, &sx, &sy);
+        if (sx >= x0 && sx <= x1 && sy >= y0 && sy <= y1) {
+            mapDot458(q, sx, sy, 6.0f, 185, 110, 255);
+            if (pauseMapLabels && pauseMapZoom >= 1)
+                drawUiText(q, sx + 6.0f, sy - 5.0f, "Synagoge", 185, 110, 255, 0.62f);
+        }
+    }
+    if (pauseMapZoom == 0) {
+        float sx, sy;
+        mapProj458(0.0f, -32.0f, cx, cy, scale, x0, y0, &sx, &sy);
+        drawUiText(q, sx + 8.0f, sy - 5.0f, "KERN HESEPE", 255, 215, 110, 0.62f);
+    }
+    // Aktuelles HUD-Ziel (tgtX/tgtY): goldene Raute wie im Radar
+    {
+        float sx, sy;
+        mapProj458(tgtX, tgtY, cx, cy, scale, x0, y0, &sx, &sy);
+        if (sx >= x0 && sx <= x1 && sy >= y0 && sy <= y1) {
+            float s = 7.0f;
+            emitPacketTri(q, sx, sy - s, sx + s * 0.7f, sy, sx, sy + s, 255, 200, 60);
+            emitPacketTri(q, sx, sy - s, sx, sy + s, sx - s * 0.7f, sy, 255, 200, 60);
+            mapDot458(q, sx, sy, 3.0f, 255, 240, 170);
+        }
+    }
+    // Bulli immer (tuerkis wie im Radar), Spieler-Dreieck mit Blickrichtung
+    {
+        float sx, sy;
+        mapProj458(bulliX, bulliY, cx, cy, scale, x0, y0, &sx, &sy);
+        if (sx >= x0 && sx <= x1 && sy >= y0 && sy <= y1)
+            mapDot458(q, sx, sy, 5.0f, 40, 230, 230);
+    }
+    {
+        float sx, sy;
+        mapProj458(spx, spy, cx, cy, scale, x0, y0, &sx, &sy);
+        if (sx >= x0 && sx <= x1 && sy >= y0 && sy <= y1) {
+            float hx = cosf(syaw), hy = sinf(syaw); // Welt: 0=Ost, +90=Nord
+            float rx = -hy, ry = hx;
+            float tip = 11.0f, back = 8.0f, half = 6.0f;
+            float tx2 = sx + hx * tip, ty2 = sy - hy * tip;
+            float lx2 = sx - hx * back + rx * half, ly2 = sy + hy * back - ry * half;
+            float rx2 = sx - hx * back - rx * half, ry2 = sy + hy * back + ry * half;
+            emitPacketTri(q, tx2, ty2, lx2, ly2, rx2, ry2, 13, 17, 26);
+            float it = 7.0f, ib = 5.0f, ih = 3.8f;
+            emitPacketTri(q, sx + hx * it, sy - hy * it,
+                          sx - hx * ib + rx * ih, sy + hy * ib - ry * ih,
+                          sx - hx * ib - rx * ih, sy + hy * ib + ry * ih,
+                          245, 245, 245);
+        } else {
+            mapDot458(q, mapClamp458(sx, x0 + 6.0f, x1 - 6.0f),
+                      mapClamp458(sy, y0 + 6.0f, y1 - 6.0f), 7.0f, 255, 255, 255);
+        }
+    }
+    // Nordpfeil und Massstab im Plot
+    {
+        float nxp = x1 - 15.0f;
+        emitPacketTri(q, nxp, y0 + 6.0f, nxp - 4.0f, y0 + 16.0f, nxp + 4.0f, y0 + 16.0f, 255, 215, 110);
+        emitScreenQuad(q, nxp - 1.0f, y0 + 16.0f, 2.0f, 8.0f, 255, 215, 110);
+        drawUiText(q, nxp - 4.0f, y0 + 25.0f, "N", 255, 215, 110, 0.7f);
+        static const float kMapBarM458[4] = {500.0f, 200.0f, 100.0f, 50.0f};
+        float barM = kMapBarM458[pauseMapZoom];
+        float by3 = y1 - 11.0f;
+        emitScreenQuad(q, x0 + 8.0f, by3, barM * scale, 3.0f, 240, 240, 240);
+        char barBuf[24];
+        snprintf(barBuf, sizeof(barBuf), "%d m", (int)(barM + 0.5f));
+        drawUiText(q, x0 + 8.0f, by3 - 11.0f, barBuf, 240, 240, 240, 0.62f);
+    }
+    // Rechte Spalte: Stand, Legende
+    float rx3 = x0 + plotW + 14.0f;
+    float rw3 = pw2 - (rx3 - px2) - 12.0f;
+    float oy3 = plotY;
+    char lbuf[64];
+    static const char *kMapZoomNm458[4] = {"GESAMT", "ORT", "NAH", "DETAIL"};
+    snprintf(lbuf, sizeof(lbuf), "ZOOM %s . Ansicht %d m breit",
+             kMapZoomNm458[pauseMapZoom], (int)(viewW + 0.5f));
+    drawUiTextFit(q, rx3, oy3, lbuf, 255, 210, 90, rw3, 0.8f);
+    oy3 += 14.0f;
+    snprintf(lbuf, sizeof(lbuf), "Pos X%d Y%d . Blick %s",
+             (int)spx, (int)spy, mapWind458(syaw));
+    drawUiTextFit(q, rx3, oy3, lbuf, 245, 245, 245, rw3, 0.8f);
+    oy3 += 14.0f;
+    {
+        float ddx = tgtX - spx, ddy = tgtY - spy;
+        snprintf(lbuf, sizeof(lbuf), "Ziel (Gold) %d m entfernt",
+                 (int)(sqrtf(ddx * ddx + ddy * ddy) + 0.5f));
+    }
+    drawUiTextFit(q, rx3, oy3, lbuf, 255, 200, 60, rw3, 0.8f);
+    oy3 += 20.0f;
+    drawUiText(q, rx3, oy3, "LEGENDE", 255, 210, 90, 0.8f);
+    oy3 += 15.0f;
+    static const int kMapLegC458[6][3] = {{196, 198, 205}, {158, 160, 168},
+                                          {128, 132, 144}, {98, 102, 118},
+                                          {255, 170, 40}, {255, 215, 110}};
+    static const char *kMapLegT458[6] = {"Hauptstr. Klasse 0", "Ortsstr. Klasse 1",
+                                         "Wohnstr. Klasse 2", "Service Klasse 3",
+                                         "387-Suedring (Gold)", "Kern: Haupt-/Tor-/Hofgasse"};
+    for (int i = 0; i < 6; i++) {
+        emitScreenQuad(q, rx3 + 1.0f, oy3 + 2.0f, 14.0f, 4.0f,
+                       kMapLegC458[i][0], kMapLegC458[i][1], kMapLegC458[i][2]);
+        drawUiTextFit(q, rx3 + 20.0f, oy3, kMapLegT458[i], 230, 230, 230, rw3 - 20.0f, 0.75f);
+        oy3 += 13.0f;
+    }
+    mapDot458(q, rx3 + 8.0f, oy3 + 5.0f, 6.0f, 70, 120, 255);
+    drawUiTextFit(q, rx3 + 20.0f, oy3, "Bank blau . Baumarkt orange", 230, 230, 230, rw3 - 20.0f, 0.75f);
+    oy3 += 13.0f;
+    mapDot458(q, rx3 + 8.0f, oy3 + 5.0f, 6.0f, 70, 210, 100);
+    drawUiTextFit(q, rx3 + 20.0f, oy3, "Markt gruen . Tank gelb", 230, 230, 230, rw3 - 20.0f, 0.75f);
+    oy3 += 13.0f;
+    mapDot458(q, rx3 + 8.0f, oy3 + 5.0f, 6.0f, 220, 220, 220);
+    drawUiTextFit(q, rx3 + 20.0f, oy3, "Weiss: Heim/Kirche/Schule u.a.", 230, 230, 230, rw3 - 20.0f, 0.72f);
+    oy3 += 13.0f;
+    mapDot458(q, rx3 + 8.0f, oy3 + 5.0f, 6.0f, 185, 110, 255);
+    drawUiTextFit(q, rx3 + 20.0f, oy3, "Synagoge violett . Bulli tuerkis", 230, 230, 230, rw3 - 20.0f, 0.72f);
+    oy3 += 13.0f;
+    drawUiTextFit(q, rx3, oy3, "Weisses Dreieck = Du + Blick", 245, 245, 245, rw3, 0.75f);
+    oy3 += 13.0f;
+    drawUiTextFit(q, rx3, oy3, "Nur Klasse 0-3: befahrbar", 170, 200, 220, rw3, 0.75f);
+    oy3 += 13.0f;
+    drawUiTextFit(q, rx3, oy3, "Feldweg/Pfad (4/5) fehlen hier", 150, 165, 185, rw3, 0.72f);
+    // Unterleiste: Bedienung der Karte
+    float uy = y1 + 10.0f;
+    drawUiTextFit(q, px2 + 12.0f, uy, "L2/R2 Zoom . D-Pad Karte schieben . Kreuz=Spieler-Mitte . Viereck=Namen an/aus", 170, 230, 255, pw2 - 24.0f, 0.8f);
+    uy += 15.0f;
+    drawUiTextFit(q, px2 + 12.0f, uy, "SELECT=Statusliste . L1/R1 Tab wechseln . START/Kreis=Zu . Dreieck=Hauptmenue", 170, 230, 190, pw2 - 24.0f, 0.8f);
+}
+
 // HUD: oben links Tageskarte (Tag, Status-Pips, Ziel, Stand), oben
 // rechts Geld-/Ruf-/Uhr-Kapsel, oben Mitte die Meldungskarte (echte
 // Modal-Steuerpruefung mittig), unten Mitte die Aktions-Pille und
 // unten rechts der Glas-Radar. Bildmitte bleibt frei.
+// (395-HUD-Hierarchie: Helfer hud395* direkt vor drawHud.)
 // Zentrierter UI-Text (Hauptmenue).
 static void drawUiTextCentered(qword_t **pq, float cx, float y, const char *text,
                                int r, int g, int b, float scale) {
@@ -21454,6 +26051,51 @@ static void p42PostFxDraw(qword_t **q) {
                   weatherState, inside, blocked,
                   p42QuadSinkFn, (void *)q);
 }
+// ---- 395-HUD: reine Layout-Hilfen (nur Anzeige, kein Spielzustand) ------
+// Neue Hierarchie im normalen Gameplay (640x448):
+//   oben links  Stand + Ziel (ohne Story-Zeile; die steht nur in der
+//               Aktions-Pille unten Mitte, nie doppelt),
+//   oben rechts Geld + Ruf + Uhr + Wetter in EINER Kapsel (kein separates
+//               Wetter-Baettel ueber dem Geld),
+//   unten Mitte aktuelle Interaktion/Aufgabe (Pille, einzige Aufgabenzeile),
+//   unten rechts schlanke Aktiv-Waffen-Anzeige + Radar mit Freiraum.
+// Alle Hilfen lesen nur vorhandene Spielwerte; sie schreiben keinen.
+static float hud395LeftPanelH(bool extra, bool synAndPotato) {
+    if (synAndPotato) return 139.0f;
+    return extra ? 110.0f : 93.0f; // 395-HUD (vorher 114/131/160 mit Story-Zeile)
+}
+static float hud395MoneyMaxW(float weatherX) {
+    float m = weatherX - 468.0f; // 395-HUD: Geld ab x=460, 8 px Abstand zum Wetter
+    if (m > 150.0f) m = 150.0f;
+    if (m < 50.0f) m = 50.0f;
+    return m;
+}
+static bool hud395GainFits(float moneyEndX, float gainW, float weatherX) {
+    return moneyEndX + 8.0f + gainW <= weatherX - 4.0f; // 395-HUD
+}
+// Aktiv-Waffe als EIN Text (Name + Munition/Ladung, Zweige wie bisher).
+// ammoKind: 0 keine, 1 Bout-Ausdauer, 2 Schocker-Ladung, 3 Pistole/Nachladen.
+static void hud395WeaponText(char *dst, int cap, int *ammoKind) {
+    char ammoBuf[20];
+    ammoBuf[0] = 0;
+    int kind = 0;
+    if (cbtBoutActive) {
+        snprintf(ammoBuf, sizeof(ammoBuf), " AUS %d",
+                 (int)(cbtStamina + 0.5f));
+        kind = 1;
+    } else if (equippedSlot == CBT_TASER && hasElektro) {
+        snprintf(ammoBuf, sizeof(ammoBuf), " %d%%", cbtElektroCharge);
+        kind = 2;
+    } else if (playerHasWeapon) {
+        kind = 3;
+        if (reloading) strcpy(ammoBuf, " laedt");
+        else snprintf(ammoBuf, sizeof(ammoBuf), " %d/%d",
+                      playerAmmo, kMagSize);
+    }
+    snprintf(dst, cap, "%s%s", kWeaponName[equippedSlot], ammoBuf);
+    if (ammoKind) *ammoKind = kind;
+}
+// ---- 395-HUD Ende ---------------------------------------------------------
 static void drawHud(qword_t **q) {
     emitUiStateOn(q);
     if (gameState == GS_MENU) { // Hauptmenue ersetzt das Spiel-HUD
@@ -21502,7 +26144,7 @@ static void drawHud(qword_t **q) {
                 drawUiText(q, 320.0f - w * sc * 0.5f, by + 10.0f + (float)i * 20.0f,
                            msgLines[i], msgR, msgG, msgB, sc);
             }
-            const char *prompt = modalKind == MODAL_ROBBERY
+            const char *prompt = modalKind == MODAL_DORF394 ? dorf394Prompt() : modalKind == MODAL_ROBBERY // 394-DORFMISSION
                 ? "Kreuz=Verhandeln . Viereck=Abwehr . Kreis=Flucht"
                 : modalKind == MODAL_HOME
                 ? "Kreuz=OK . Viereck=Weiter . Kreis=Zurueck"
@@ -21558,6 +26200,26 @@ static void drawHud(qword_t **q) {
         emitGlassPanel(q, 210.0f, 36.0f, 220.0f, 22.0f, 160, 110, 60);
         drawUiTextFit(q, 218.0f, 39.0f, tbuf, 255, 190, 120, 204.0f, 1.0f);
     }
+    if (gameState == GS_PLAY && !pauseOpen && !msgModal // 394-DORFMISSION: Etappen-Zeile
+        && dorf394State.stage != DM394_DONE && dorf394LeylaPresent() // 407-LEBEN: ohne Leyla keine Zeile
+        && !(msgCount > 0 && (msgTtl > 0.0f || msgModal || msgSticky)) // 425-SPIEL: Meldungskarte zuerst
+        && !williShopOpen // 425-SPIEL: Waffen-Willi-Overlay ohne Missionszeile
+        && !trIsShowing() // 425-SPIEL: kein Ueberlag mit Trophy-Toast (y54..96)
+        && !hdBannerActive(&ahpHdState) // 425-SPIEL: kein Ueberlag mit Banner (y58..92)
+        && !rebActive()) { // Radio banner takes priority
+        float tx394, ty394;
+        if (dorf394TargetFor(dorf394State.stage, &tx394, &ty394)) {
+            float rdx394 = tx394 - playerX;
+            float rdy394 = ty394 - playerY;
+            const char *tn394 = (dorf394State.stage == DM394_GO_BANK
+                                 || dorf394State.stage == DM394_DIALOG_BANK)
+                                    ? "BANK" : "LEYLA";
+            snprintf(tbuf, sizeof(tbuf), "LEYLA: %s %dM", tn394,
+                     (int)(sqrtf(rdx394 * rdx394 + rdy394 * rdy394) + 0.5f));
+            emitGlassPanel(q, 222.0f, 88.0f, 220.0f, 22.0f, 255, 210, 90); // 425-SPIEL: x=222 frei von 395-Linkskarte (bis x=216)
+            drawUiTextFit(q, 230.0f, 91.0f, tbuf, 255, 240, 180, 204.0f, 1.0f);
+        }
+    }
     if (gameState == GS_PLAY && !pauseOpen && (bedS.xp > 0 || bedArsonBurningCount(&bedS) > 0)
         && !(msgCount > 0 && (msgTtl > 0.0f || msgModal || msgSticky))) { // Feature d-beds
         int blv = bedArsonLevelForXp(bedS.xp);
@@ -21581,8 +26243,7 @@ static void drawHud(qword_t **q) {
         bool potatoLine = potatoActive;
         bool extra = synActive || tanzActive || potatoLine || complaintCount > 0 || penSum > 0
                   || mustHireCaregiver || (rouletteActive && rouletteAggr > 0);
-        float tlh = extra ? 131.0f : 114.0f;
-        if (synActive && potatoLine) tlh = 160.0f;
+        float tlh = hud395LeftPanelH(extra, synActive && potatoLine); // 395-HUD
         emitGlassPanel(q, 10.0f, 10.0f, 206.0f, tlh, 110, 200, 190);
         snprintf(tbuf, sizeof(tbuf), "Tag %d/6", tagesCount);
         float tw = drawUiText(q, 18.0f, 16.0f, tbuf, 235, 240, 245, 1.0f);
@@ -21608,20 +26269,15 @@ static void drawHud(qword_t **q) {
                  papOffen, caregiverHiredCount(),
                  upBettenLv, upTempoLv, upBotLv, upQualLv);
         drawUiTextFit(q, 18.0f, 58.0f, tbuf, 170, 230, 255, 190.0f, 1.0f);
-        if (storyChapter < 6) {
-            snprintf(tbuf, sizeof(tbuf), "Story K%d: %s",
-                     storyChapter + 1, kStoryTitel[storyChapter]);
-        } else {
-            snprintf(tbuf, sizeof(tbuf), "Story fertig - freies Spiel");
-        }
-        drawUiTextFit(q, 18.0f, 79.0f, tbuf, 140, 255, 170, 190.0f, 1.0f);
+        // 395-HUD: keine Story-Zeile hier. Das Kapitel steht nur in der
+        // Aktions-Pille unten Mitte, wenn keine Interaktion vorgeht.
         {   // Essence-Badge: Landkreis-Bewertung aus der Bedarfs-Pyramide.
             float stars = essenceStars();
             snprintf(tbuf, sizeof(tbuf), "Essence %.1f*", (double)stars);
             int er2 = stars < cfgEssenceStrafeUnter ? 255 : 255;
             int eg2 = stars < cfgEssenceStrafeUnter ? 120 : (stars >= cfgEssenceBonusAb ? 230 : 210);
             int eb2 = stars < cfgEssenceStrafeUnter ? 90 : 120;
-            drawUiTextFit(q, 18.0f, 100.0f, tbuf, er2, eg2, eb2, 190.0f, 1.0f);
+            drawUiTextFit(q, 18.0f, 79.0f, tbuf, er2, eg2, eb2, 190.0f, 1.0f); // 395-HUD
         }
         if (extra) {
             if (eisencodeActive) {
@@ -21657,27 +26313,32 @@ static void drawHud(qword_t **q) {
                 bool blink = ((int)(weekTimeLeft * 2.0f) & 1) == 0;
                 er = blink ? 255 : 160; eg = blink ? 80 : 60; eb = 60;
             }
-            drawUiTextFit(q, 18.0f, 121.0f, tbuf, er, eg, eb, 190.0f, 1.0f);
+            drawUiTextFit(q, 18.0f, 100.0f, tbuf, er, eg, eb, 190.0f, 1.0f); // 395-HUD
             if (synActive && potatoLine) {
                 snprintf(tbuf, sizeof(tbuf), "Kartoffeln %d/%d . Lohn 0,%02d EUR",
                          potatoPeeled, potatoTotal, cfgPotatoLohnCent);
-                drawUiTextFit(q, 18.0f, 142.0f, tbuf, 255, 200, 90, 190.0f, 1.0f);
+                drawUiTextFit(q, 18.0f, 121.0f, tbuf, 255, 200, 90, 190.0f, 1.0f); // 395-HUD
             }
         }
         // Geld-/Ruf-/Uhr-Kapsel oben rechts.
         emitGlassPanel(q, 452.0f, 10.0f, 178.0f, 56.0f, 120, 220, 150);
+        const char *wbadge = kWeatherBadge[weatherState]; // 395-HUD
+        float wbX = 622.0f - uiTextWidth(wbadge, 0.85f); // 395-HUD: Wetter in der Geld-Kapsel
+        float moneyMax = hud395MoneyMaxW(wbX); // 395-HUD: Geldbreite haelt Abstand zum Wetter
         snprintf(tbuf, sizeof(tbuf), "%d EUR", geld);
         float msc = 1.5f;
         float mw = uiTextWidth(tbuf, msc);
-        if (mw > 150.0f) { msc = 1.5f * 150.0f / mw; mw = 150.0f; }
+        if (mw > moneyMax) { msc = 1.5f * moneyMax / mw; mw = moneyMax; } // 395-HUD
         bool neg = geld < 0;
         drawUiText(q, 460.0f, 15.0f, tbuf,
                    neg ? 255 : 95, neg ? 90 : 235, neg ? 70 : 140, msc);
         if (gainTtl > 0.0f) {
             char gbuf[16];
             snprintf(gbuf, sizeof(gbuf), "+%d", gainShown);
-            drawUiText(q, 460.0f + mw + 8.0f, 20.0f, gbuf, 170, 255, 150, 1.0f);
+            if (hud395GainFits(460.0f + mw, uiTextWidth(gbuf, 1.0f), wbX)) // 395-HUD
+                drawUiText(q, 460.0f + mw + 8.0f, 20.0f, gbuf, 170, 255, 150, 1.0f);
         }
+        if (!msgModal) drawUiText(q, wbX, 19.0f, wbadge, 200, 225, 245, 0.85f); // 395-HUD: Wetterzeile
         snprintf(tbuf, sizeof(tbuf), "Ruf %d", ruf);
         float rw = drawUiText(q, 460.0f, 43.0f, tbuf, 235, 240, 245, 0.8f);
         float barx = 460.0f + rw + 6.0f;
@@ -21695,7 +26356,9 @@ static void drawHud(qword_t **q) {
             snprintf(tbuf, sizeof(tbuf), " %02d:%02d W%d %d:%02d",
                      dhh, dmm, weekNumber, secs / 60, secs % 60);
         }
-        drawUiTextFit(q, barx + 46.0f, 43.0f, tbuf, 200, 220, 255, 70.0f, 0.8f);
+        float timeMaxW = 622.0f - (barx + 46.0f); // 395-HUD: Uhr-Ende in der Kapsel
+        if (timeMaxW < 30.0f) timeMaxW = 30.0f;
+        drawUiTextFit(q, barx + 46.0f, 43.0f, tbuf, 200, 220, 255, timeMaxW, 0.8f);
     }
     if (gameState == GS_PLAY && !pauseOpen && playerDirtyTimer > 0.0f) {
         snprintf(tbuf, sizeof(tbuf), "BESCHMUTZT - DUSCHEN! %ds",
@@ -21824,58 +26487,38 @@ static void drawHud(qword_t **q) {
         emitScreenQuad(q, 308.0f, 223.0f, 24.0f, 2.0f, cr, cg, cb);
         emitScreenQuad(q, 319.0f, 212.0f, 2.0f, 24.0f, cr, cg, cb);
     }
-    // Waffen-Slots: Glas-Kapsel rechts ueber dem Radar (y=318, endet
-    // bei y=338 wie die alte Munitions-Kapsel, Radar ab y=346 - keine
-    // Beruehrung). Aktiv in Gold (unterstrichen), eigene Slots weiss,
-    // leere Slots gedimmt. Die Munition steht an gleicher Stelle,
-    // sobald die Pistole im Inventar ist.
+    // Aktiv-Waffe: schlanke Kapsel rechts ueber dem Radar (y=312, endet
+    // bei y=332; Radar ab y=346 = 14 px Freiraum). Nur die ausgeruestete
+    // Waffe mit Munition/Ladung - die 8 Kuerzel-Slots (1F..8E) sind weg:
+    // der Wechsel bestaetigt die Modal-Meldung (equipWeaponSlot), den
+    // Besitz zeigt die Pause (Inventar). 395-HUD
     if (gameState == GS_PLAY && !pauseOpen) {
-        static const char *kSlotTag[CBT_SLOT_COUNT] = {"1F", "2M", "3S", "4P", "5K", "6R", "7B", "8E"};
-        float segW[CBT_SLOT_COUNT];
-        float total = 16.0f;
-        for (int i = 0; i < CBT_SLOT_COUNT; i++) {
-            segW[i] = uiTextWidth(kSlotTag[i], 0.85f);
-            total += segW[i] + 7.0f;
+        char wbuf[40];
+        int ammoKind = 0;
+        hud395WeaponText(wbuf, sizeof(wbuf), &ammoKind);
+        char namePart[24];
+        int nl = 0;
+        while (wbuf[nl] && wbuf[nl] != ' ' && nl < 23) {
+            namePart[nl] = wbuf[nl];
+            nl++;
         }
-        char nameBuf[28], ammoBuf[20];
-        snprintf(nameBuf, sizeof(nameBuf), " %s", kWeaponName[equippedSlot]);
-        total += uiTextWidth(nameBuf, 0.85f);
-        ammoBuf[0] = 0;
-        if (cbtBoutActive) {
-            snprintf(ammoBuf, sizeof(ammoBuf), " AUS %d", (int)(cbtStamina + 0.5f));
-            total += uiTextWidth(ammoBuf, 0.85f);
-        } else if (equippedSlot == CBT_TASER && hasElektro) {
-            snprintf(ammoBuf, sizeof(ammoBuf), " %d%%", cbtElektroCharge);
-            total += uiTextWidth(ammoBuf, 0.85f);
-        } else if (playerHasWeapon) {
-            if (reloading) strcpy(ammoBuf, " laedt");
-            else snprintf(ammoBuf, sizeof(ammoBuf), " %d/%d", playerAmmo, kMagSize);
-            total += uiTextWidth(ammoBuf, 0.85f);
-        }
+        namePart[nl] = 0;
+        const char *sp = (wbuf[nl] == ' ') ? (wbuf + nl) : 0;
+        float nameW = uiTextWidth(namePart, 0.85f);
+        float suffW = sp ? uiTextWidth(sp, 0.85f) : 0.0f;
+        float total = 16.0f + nameW + suffW;
         float bxw = 630.0f - total;
-        emitGlassPanel(q, bxw, 318.0f, total, 20.0f, 150, 160, 175);
-        float tx = bxw + 8.0f;
-        for (int i = 0; i < CBT_SLOT_COUNT; i++) {
-            int sr, sg, sb;
-            if (i == equippedSlot) { sr = 255; sg = 210; sb = 90; }
-            else if (weaponOwnedSlot(i)) { sr = 245; sg = 245; sb = 245; }
-            else { sr = 105; sg = 110; sb = 120; }
-            drawUiText(q, tx, 320.5f, kSlotTag[i], sr, sg, sb, 0.85f);
-            if (i == equippedSlot)
-                emitScreenQuad(q, tx, 333.0f, segW[i], 2.0f, 255, 210, 90);
-            tx += segW[i] + 7.0f;
-        }
-        drawUiText(q, tx, 320.5f, nameBuf, 255, 210, 90, 0.85f);
-        tx += uiTextWidth(nameBuf, 0.85f);
-        if (ammoBuf[0]) {
+        emitGlassPanel(q, bxw, 312.0f, total, 20.0f, 150, 160, 175);
+        drawUiText(q, bxw + 8.0f, 314.5f, namePart, 255, 210, 90, 0.85f);
+        if (sp) {
             int wr = 120, wg = 255, wb = 140;
-            if (equippedSlot == CBT_TASER && hasElektro) {
+            if (ammoKind == 2) {
                 bool low = cbtElektroCharge < kCbtTaserCost;
                 wr = low ? 255 : 140; wg = low ? 60 : 230; wb = low ? 60 : 120;
-            } else if (reloading || playerAmmo == 0) {
+            } else if (ammoKind == 3 && (reloading || playerAmmo == 0)) {
                 wr = 255; wg = reloading ? 200 : 60; wb = reloading ? 80 : 60;
             }
-            drawUiText(q, tx, 320.5f, ammoBuf, wr, wg, wb, 0.85f);
+            drawUiText(q, bxw + 8.0f + nameW, 314.5f, sp, wr, wg, wb, 0.85f);
         }
     }
     // COMBAT-EXPANSION: Waffen-Willi-Laden (Overlay ohne Pause:
@@ -21912,11 +26555,11 @@ static void drawHud(qword_t **q) {
     // Umsatz, alle Missionen und Upgrades, Steuerung, Spielzeit.
     // Gleiche Glas-Karte und Schrift wie das HUD.
     if (pauseOpen && gameState == GS_PLAY && !msgModal) { // Modal gewinnt immer
-        float pw2 = 470.0f, ph2 = 436.0f;
+        float pw2 = pauseTab == 2 ? 612.0f : 470.0f, ph2 = 436.0f; // [[458-KARTE-WIDTH]]
         float px2 = 320.0f - pw2 * 0.5f, py2 = 6.0f;
         emitGlassPanel(q, px2, py2, pw2, ph2, 255, 210, 90);
         float oy = py2 + 8.0f;
-        drawUiText(q, px2 + 16.0f, oy, "PAUSE - UEBERSICHT", 255, 210, 90, 1.35f);
+        drawUiText(q, px2 + 16.0f, oy, pauseTab == 2 ? "PAUSE - KARTE" : "PAUSE - UEBERSICHT", 255, 210, 90, 1.35f); // [[458-KARTE-TITEL]]
         oy += 24.0f;
         snprintf(tbuf, sizeof(tbuf), "Rang %s . Punkte %d",
                  kRankName[rankIndex()], rankScore());
@@ -21930,7 +26573,9 @@ static void drawHud(qword_t **q) {
                  residentCount(), caregiverHiredCount(), weekNumber);
         drawUiTextFit(q, px2 + 16.0f, oy, tbuf, 120, 230, 220, pw2 - 32.0f, 1.0f);
         oy += 20.0f;
-        if (pauseTab == 1) {
+        if (pauseTab == 2) { // [[458-KARTE-BRANCH]]
+            drawPauseKarte458(q, px2, oy, pw2);
+        } else if (pauseTab == 1) {
             // Inventar-Tab: Waffen-Uebersicht + 9 Items mit Zaehler.
             // Auswahl mit D-Pad hoch/runter, Benutzen mit KREUZ.
             drawUiText(q, px2 + 16.0f, oy, "INVENTAR", 255, 210, 90, 1.0f);
@@ -21959,7 +26604,7 @@ static void drawHud(qword_t **q) {
             }
             oy += 4.0f;
             drawUiTextFit(q, px2 + 16.0f, oy,
-                          "Hoch/Runter waehlen . Kreuz=Benutzen . L1/R1=Status",
+                          "Hoch/Runter waehlen . Kreuz=Benutzen . L1/R1=Tab . SELECT=Karte",
                           170, 230, 255, pw2 - 32.0f, 1.0f);
             oy += 19.0f;
             drawUiTextFit(q, px2 + 16.0f, oy,
@@ -22062,7 +26707,7 @@ static void drawHud(qword_t **q) {
                       200, 220, 255, pw2 - 32.0f, 0.85f);
         oy += 14.0f;
         int gsec = (int)gameClock;
-        snprintf(tbuf, sizeof(tbuf), "Zeit %d:%02d . L1/R1=Inventar . Viereck=Pers . Kreuz=Aktion . Dreieck=Menue",
+        snprintf(tbuf, sizeof(tbuf), "Zeit %d:%02d . L1/R1=Tab . SELECT=Karte . Viereck=Pers . Kreuz=Aktion . Dreieck=Menue",
                  gsec / 60, gsec % 60);
         drawUiTextFit(q, px2 + 16.0f, oy, tbuf, 170, 230, 190, pw2 - 32.0f, 0.80f);
         } // else pauseTab == 0
@@ -22090,7 +26735,7 @@ static void drawHud(qword_t **q) {
             if (tw > 404.0f) { sc = 404.0f / tw; tw = 404.0f; }
             float bw = tw + 20.0f;
             float bx = 320.0f - bw * 0.5f;
-            if (bx + bw > 532.0f) bx = 532.0f - bw;
+            if (bx + bw > 526.0f) bx = 526.0f - bw; // 395-HUD: 12 px Freiraum zum Radar (ab x=538)
             if (bx < 8.0f) bx = 8.0f;
             emitGlassPanel(q, bx, 414.0f, bw, 24.0f,
                            bulliPill ? 60 : 150, bulliPill ? 220 : 160,
@@ -22100,14 +26745,7 @@ static void drawHud(qword_t **q) {
                        bulliPill ? 250 : 240, sc);
         }
     }
-    // Wetter-Insigne oben rechts (Klar/Wolken/Regen), klein und ruhig.
-    if (gameState == GS_PLAY && !pauseOpen && !msgModal) {
-        const char *wb = kWeatherBadge[weatherState];
-        float tw2 = uiTextWidth(wb, 1.0f);
-        float bw2 = tw2 + 16.0f;
-        emitGlassPanel(q, 632.0f - bw2, 10.0f, bw2, 18.0f, 90, 120, 160);
-        drawUiText(q, 632.0f - bw2 + 8.0f, 13.0f, wb, 200, 225, 245, 1.0f);
-    }
+    // 395-HUD: Wetter steht jetzt in der Geld-Kapsel oben rechts; das separate Baettel ist weg.
     if (gameState == GS_PLAY && !pauseOpen) drawRadar(q); // Pause: Radar aus
     if (ahpPhotoOn && gameState == GS_PLAY && !pauseOpen && !msgModal) // GTA-ACTIVE-HUD-PHOTO HOOK
         ppDraw(ahpQuadA, q, ahpText, q, 0, dayClock); // GTA-ACTIVE-HUD-PHOTO HOOK: Rahmen ueber dem HUD (REIN = 0 Quads wie bisher)
@@ -22540,6 +27178,7 @@ static void renderFrame() {
 
     numCpuTris = 0;
     droppedCpuTris = 0;
+    s_triSoftCap = kTriBudget - kSilhouetteReserve; // 360-sichtbudget
     pktDropped = 0;
     unsigned int profBox0 = cpu_ticks();
     // Figuren zuerst in den 8192er-Puffer: bei Ueberlauf fallen
@@ -22569,22 +27208,59 @@ static void renderFrame() {
                                 viewUp[0], viewUp[1], viewUp[2]);
             for (k2 = 0; k2 < g_bxState.candGridNum; k2++) {
                 int idx = g_bxState.sortedIdx[g_bxState.candGrid[k2]];
-                if (cpuBoxVisible(&cpuBoxes[idx]))
+                if (cpuBoxVisible(&cpuBoxes[idx])) {
+                    // 360-sichtbudget: Gebaeudeboxen volle Grenze, Rest Detail.
+                    s_triSoftCap = boxIsBuildingSilhouette(&cpuBoxes[idx]) ? kTriBudget : (kTriBudget - kSilhouetteReserve);
                     emitCpuBox(&cpuBoxes[idx]);
+                    s_triSoftCap = kTriBudget - kSilhouetteReserve; // 360-sichtbudget
+                }
             }
             for (k2 = 0; k2 < g_bxState.candLargeNum; k2++) {
                 int idx = g_bxState.largeIdx[g_bxState.candLarge[k2]];
-                if (cpuBoxVisible(&cpuBoxes[idx]))
+                if (cpuBoxVisible(&cpuBoxes[idx])) {
+                    // 360-sichtbudget: Gebaeudeboxen volle Grenze, Rest Detail.
+                    s_triSoftCap = boxIsBuildingSilhouette(&cpuBoxes[idx]) ? kTriBudget : (kTriBudget - kSilhouetteReserve);
                     emitCpuBox(&cpuBoxes[idx]);
+                    s_triSoftCap = kTriBudget - kSilhouetteReserve; // 360-sichtbudget
+                }
             }
         } else { // Fallback ready == 0: alte lineare Schleife 1:1
             for (int i = 0; i < playerCpuStart; i++) {
-                if (cpuBoxVisible(&cpuBoxes[i])) emitCpuBox(&cpuBoxes[i]);
+                if (cpuBoxVisible(&cpuBoxes[i])) {
+                    // 360-sichtbudget: Gebaeudeboxen volle Grenze, Rest Detail.
+                    s_triSoftCap = boxIsBuildingSilhouette(&cpuBoxes[i]) ? kTriBudget : (kTriBudget - kSilhouetteReserve);
+                    emitCpuBox(&cpuBoxes[i]);
+                    s_triSoftCap = kTriBudget - kSilhouetteReserve; // 360-sichtbudget
+                }
             }
         } // GTA-PS2-BOX-SPATIAL-TURBO HOOK Ende
     } else {
         for (int i = 0; i < numCpuBoxes; i++) {
-            if (cpuBoxVisible(&cpuBoxes[i])) emitCpuBox(&cpuBoxes[i]);
+            if (cpuBoxVisible(&cpuBoxes[i])) {
+                // 360-sichtbudget: Gebaeudeboxen volle Grenze, Rest Detail.
+                s_triSoftCap = boxIsBuildingSilhouette(&cpuBoxes[i]) ? kTriBudget : (kTriBudget - kSilhouetteReserve);
+                emitCpuBox(&cpuBoxes[i]);
+                s_triSoftCap = kTriBudget - kSilhouetteReserve; // 360-sichtbudget
+            }
+        }
+    }
+    // 357-HAUSBELEG: Disc-Fenster aus HESEPE.PAK zeichnen, NACH allen
+    // statischen Boxen (Tri-Budget-Vorrang fuer die statische Welt,
+    // in beiden playerCpuStart-Zweigen, je Slot genau einmal). Die
+    // Schleife deckt nur das 3x3-Fenster ab; cpuBoxVisible verwirft
+    // Ferne per vz-Test zuerst. Ohne Disc: gPakGeoOk falsch, leer.
+    if (gPakGeoOk) { // 357-HAUSBELEG
+        bool secVis381[PAK_SEC_E381]; // 381-SEKCULL: ein AABB-Test je Teileintrag statt je Box
+        for (int e381 = 0; e381 < PAK_SEC_E381; e381++) secVis381[e381] = pakSecBoxVisible381(e381); // 381-SEKCULL
+        for (int i = PAK_BOX_WIN_START; i < gPakBoxHi; i++) {
+            int se381 = s_pakBoxSecE381[i - PAK_BOX_WIN_START]; // 381-SEKCULL: -1 = immer einzeln testen
+            if ((unsigned int)se381 < (unsigned int)PAK_SEC_E381 && !secVis381[se381]) continue; // 381-SEKCULL: Teileintrag sicher draussen
+            if (cpuBoxVisible(&cpuBoxes[i])) {
+                // 360-sichtbudget: Gebaeudeboxen volle Grenze, Rest Detail.
+                s_triSoftCap = boxIsBuildingSilhouette(&cpuBoxes[i]) ? kTriBudget : (kTriBudget - kSilhouetteReserve);
+                emitCpuBox(&cpuBoxes[i]); // 357-HAUSBELEG
+                s_triSoftCap = kTriBudget - kSilhouetteReserve; // 360-sichtbudget
+            }
         }
     }
     unsigned int profBox1 = cpu_ticks();
@@ -22594,9 +27270,17 @@ static void renderFrame() {
         int nChar = 0, nNear = 0, nFar = 0;
         static int charIdx[128], nearIdx[1024], farIdx[2048]; // R15
         static float charVz[128], nearVz[1024], farVz[2048];
+        bool gridVis398[MESH_SEC_E398]; // 398-MESHGRID: ein AABB-Test je Eintrag statt je Mesh (nur bei Gate an)
+        if (s_meshGridUse398) { // 398-MESHGRID: duenn besiedelt laeuft der alte Durchlauf unveraendert
+            for (int e398 = 0; e398 < MESH_SEC_E398; e398++) gridVis398[e398] = meshGridVisible398(e398); // 398-MESHGRID
+        }
         for (int i = 0; i < numCpuMeshes; i++) {
             if (i == playerMeshIdx && !thirdPerson) continue;
             if (i != playerMeshIdx && cpuMeshes[i].secSt == 2) continue; // R12: ferner Abschnitt aus
+            if (s_meshGridUse398) { // 398-MESHGRID
+                int ge398 = (i < PAK_MESH_WIN_START) ? (int)s_meshSecE398[i] : -1; // 398-MESHGRID: -1 = immer einzeln testen (dynamisch/spaet/ausserhalb)
+                if ((unsigned int)ge398 < (unsigned int)MESH_SEC_E398 && !gridVis398[ge398]) continue; // 398-MESHGRID: Eintrag sicher draussen
+            }
             float mvz = 0.0f, mrad = 0.0f;
             if (!cpuMeshVisibleEx(&cpuMeshes[i], &mvz, &mrad)) continue;
             if (cpuMeshes[i].meshId == MESH_CHAR_FULL && nChar < 128) {
@@ -22619,9 +27303,31 @@ static void renderFrame() {
             while (j >= 0 && nearVz[j] > kv) { nearIdx[j+1] = nearIdx[j]; nearVz[j+1] = nearVz[j]; j--; }
             nearIdx[j+1] = ki; nearVz[j+1] = kv;
         }
+        // 360-sichtbudget: auch die Ferne nach Tiefe sortieren (wie
+        // near oben), damit bei vollem Puffer die naechsten Gebaeude
+        // ihre Silhouette behalten statt der Speicherreihenfolge.
+        for (int i = 1; i < nFar; i++) {
+            int ki = farIdx[i]; float kv = farVz[i]; int j = i - 1;
+            while (j >= 0 && farVz[j] > kv) { farIdx[j+1] = farIdx[j]; farVz[j+1] = farVz[j]; j--; }
+            farIdx[j+1] = ki; farVz[j+1] = kv;
+        }
         for (int i = 0; i < nChar; i++) emitCpuMeshFast(&cpuMeshes[charIdx[i]], charVz[i]);
         for (int i = 0; i < nNear; i++) emitCpuMeshFast(&cpuMeshes[nearIdx[i]], nearVz[i]);
         for (int i = 0; i < nFar; i++)  emitCpuMeshFast(&cpuMeshes[farIdx[i]],  farVz[i]);
+        // 357-HAUSBELEG: Disc-Meshes nach statisch far (char/near/far-
+        // Kappen bleiben unveraendert; Fenster-Meshes haben secSt=0,
+        // Voll<->Proxy entscheidet die Distanz in emitCpuMeshFast.)
+        if (gPakGeoOk) { // 357-HAUSBELEG
+            bool secVisM381[PAK_SEC_E381]; // 381-SEKCULL: ein AABB-Test je Teileintrag statt je Mesh
+            for (int e381 = 0; e381 < PAK_SEC_E381; e381++) secVisM381[e381] = pakSecMeshVisible381(e381); // 381-SEKCULL
+            for (int i = PAK_MESH_WIN_START; i < gPakMeshHi; i++) {
+                int se381 = s_pakMeshSecE381[i - PAK_MESH_WIN_START]; // 381-SEKCULL: -1 = immer einzeln testen
+                if ((unsigned int)se381 < (unsigned int)PAK_SEC_E381 && !secVisM381[se381]) continue; // 381-SEKCULL: Teileintrag sicher draussen
+                float pakVz357 = 0.0f, pakRad357 = 0.0f;
+                if (!cpuMeshVisibleEx(&cpuMeshes[i], &pakVz357, &pakRad357)) continue; // 357-HAUSBELEG
+                emitCpuMeshFast(&cpuMeshes[i], pakVz357); // 357-HAUSBELEG
+            }
+        }
     }
     emitSignQuads();
     unsigned int profMesh1 = cpu_ticks();
@@ -22648,34 +27354,66 @@ static void renderFrame() {
         // Untexturiert: EIN PRIM, dann REGLIST-Chunks mit je einem
         // Tag (RGBAQ+XYZ2 je Ecke = 2 Qwords je Ecke, exakt 16-Byte-
         // ausgerichtet): 3 Qwords/Dreieck statt 8 wie bei emitPacketTriC.
+        // 400-GIF: kein Zaehl-Durchlauf ueber die Kette mehr. Je Chunk
+        // wird spekulativ bis zur Chunkgrenze (1000) bzw. bis zur
+        // Puffergrenze emittiert, t zaehlt dabei mit, und der Tag
+        // bekommt danach seinen NLOOP-Wert (t*3). Steht die Kette
+        // hinter der Puffergrenze noch nicht am Ende, passt der
+        // Chunk als Ganzes nicht: q zurueck auf den Chunkstart,
+        // pktDropped++, Abbruch - exakt das Verhalten der alten
+        // need-Pruefung (n*3+2). Gesendete Woerter und Reihenfolge
+        // bleiben bitidentisch, auch an der Kapazitaetsgrenze.
+        // Ecken ausgerollt (keine k-Schleife, feste Offsets).
         {
             bool primSent = false;
             int idx = texHead[0];
             while (idx >= 0) {
-                int n = 0;
-                for (int j = idx; j >= 0 && n < 1000; j = triNext[j]) n++;
-                int need = n * 3 + 2 + (primSent ? 0 : 2);
-                if (q + need > gifPkt + kGifPktCap - 16) { pktDropped++; break; }
+                qword_t *chunkStart = q;
+                int overhead = primSent ? 1 : 3;
+                int avail = (int)((gifPkt + kGifPktCap - 16) - q);
+                int fit = avail >= overhead + 3 ? (avail - overhead) / 3 : 0;
+                if (fit == 0) { pktDropped++; break; }
+                if (fit > 1000) fit = 1000;
                 if (!primSent) {
                     PACK_GIFTAG(q, GIF_SET_TAG(1, 1, 0, 0, 0, 1), GIF_REG_AD); q++;
                     PACK_GIFTAG(q, GIF_SET_PRIM(3, 1, 0, 0, 0, 0, 0, 0, 0), GS_REG_PRIM); q++;
                     primSent = true;
                 }
-                q->dw[0] = GIF_SET_TAG(n * 3, 1, 0, 0, 1, 2);
-                q->dw[1] = (u64)GIF_REG_RGBAQ | ((u64)GIF_REG_XYZ2 << 4);
+                qword_t *tagPos = q;
+                tagPos->dw[0] = GIF_SET_TAG(0, 1, 0, 0, 1, 2);
+                tagPos->dw[1] = (u64)GIF_REG_RGBAQ | ((u64)GIF_REG_XYZ2 << 4);
                 q++;
+                u64 *dw = (u64 *)q;
+                int t = 0;
                 int j = idx;
-                for (int t = 0; t < n; t++, j = triNext[j]) {
+                while (t < fit && j >= 0) {
                     const CpuTri *tr = &cpuTris[j];
-                    for (int k = 0; k < 3; k++) {
-                        q->dw[0] = GIF_SET_RGBAQ(tr->cv[k][0], tr->cv[k][1], tr->cv[k][2],
-                                                  0x80, 0x3F800000);
-                        q->dw[1] = GIF_SET_XYZ((int)((tr->sx[k] + 2048.0f) * 16.0f),
-                                               (int)((tr->sy[k] + 2048.0f) * 16.0f),
-                                               (int)tr->gv[k]);
-                        q++;
-                    }
+                    dw[0] = GIF_SET_RGBAQ(tr->cv[0][0], tr->cv[0][1], tr->cv[0][2],
+                                          0x80, 0x3F800000);
+                    dw[1] = GIF_SET_XYZ((int)((tr->sx[0] + 2048.0f) * 16.0f),
+                                        (int)((tr->sy[0] + 2048.0f) * 16.0f),
+                                        (int)tr->gv[0]);
+                    dw[2] = GIF_SET_RGBAQ(tr->cv[1][0], tr->cv[1][1], tr->cv[1][2],
+                                          0x80, 0x3F800000);
+                    dw[3] = GIF_SET_XYZ((int)((tr->sx[1] + 2048.0f) * 16.0f),
+                                        (int)((tr->sy[1] + 2048.0f) * 16.0f),
+                                        (int)tr->gv[1]);
+                    dw[4] = GIF_SET_RGBAQ(tr->cv[2][0], tr->cv[2][1], tr->cv[2][2],
+                                          0x80, 0x3F800000);
+                    dw[5] = GIF_SET_XYZ((int)((tr->sx[2] + 2048.0f) * 16.0f),
+                                        (int)((tr->sy[2] + 2048.0f) * 16.0f),
+                                        (int)tr->gv[2]);
+                    dw += 6;
+                    j = triNext[j];
+                    t++;
                 }
+                if (j >= 0 && t < 1000) {
+                    q = chunkStart;
+                    pktDropped++;
+                    break;
+                }
+                tagPos->dw[0] = GIF_SET_TAG(t * 3, 1, 0, 0, 1, 2);
+                q = (qword_t *)dw;
                 idx = j;
             }
         }
@@ -22684,32 +27422,67 @@ static void renderFrame() {
         // in einem REGLIST-Tag: 4.5 Qwords/Dreieck statt 12.
         // draw_prim_end bekommt 3 = Register je Ecke (nicht die
         // Eckenzahl); NLOOP = Ecken wird daraus berechnet.
+        // 400-GIF: wie oben ohne Zaehl-Durchlauf (spekulativ
+        // emittieren, Tag mit t*3 stempeln, bei Nichtpassen auf
+        // den Chunkstart zurueck). Die alte Grenzschaetzung
+        // q + n*5 + 8 bleibt woertlich als Keep-Bedingung stehen,
+        // damit die Kapazitaetsgrenze bitidentisch gleich faellt;
+        // das spekulative Maximum folgt der echten Wortzahl
+        // (3 + ceil(9t/2) Qwords), nie ueber die Puffergrenze.
         for (int tex = 0; tex < TEX_COUNT; tex++) {
             int idx = texHead[tex + 1];
             if (idx < 0) continue;
             if (!emitTex0Switch(&q, tex)) continue;
             while (idx >= 0) {
-                int n = 0;
-                for (int j = idx; j >= 0 && n < 800; j = triNext[j]) n++;
-                if (q + n * 5 + 8 > gifPkt + kGifPktCap - 16) { pktDropped++; break; }
+                qword_t *chunkStart = q;
+                int avail = (int)((gifPkt + kGifPktCap - 16) - q);
+                int fit = avail >= 3 ? (2 * (avail - 3)) / 9 : 0;
+                if (fit == 0) { pktDropped++; break; }
+                if (fit > 800) fit = 800;
                 PACK_GIFTAG(q, GIF_SET_TAG(1, 1, 0, 0, 0, 1), GIF_REG_AD); q++;
                 PACK_GIFTAG(q, GIF_SET_PRIM(3, 1, 1, 0, 0, 0, 0, 0, 0), GS_REG_PRIM); q++;
-                q->dw[0] = GIF_SET_TAG(n * 3, 1, 0, 0, 1, 3);
-                q->dw[1] = (u64)GIF_REG_RGBAQ | ((u64)GIF_REG_ST << 4) | ((u64)GIF_REG_XYZ2 << 8);
+                qword_t *tagPos = q;
+                tagPos->dw[0] = GIF_SET_TAG(0, 1, 0, 0, 1, 3);
+                tagPos->dw[1] = (u64)GIF_REG_RGBAQ | ((u64)GIF_REG_ST << 4) | ((u64)GIF_REG_XYZ2 << 8);
                 q++;
                 u64 *dw = (u64 *)q;
+                int t = 0;
                 int j = idx;
-                for (int t = 0; t < n; t++, j = triNext[j]) {
+                while (t < fit && j >= 0) {
                     const CpuTri *tr = &cpuTris[j];
-                    for (int k = 0; k < 3; k++) {
-                        *dw++ = GIF_SET_RGBAQ(tr->cv[k][0], tr->cv[k][1], tr->cv[k][2],
-                                               0x80, floatBits(tr->qv[k]));
-                        *dw++ = GIF_SET_ST(floatBits(tr->stv[k][0]), floatBits(tr->stv[k][1]));
-                        *dw++ = GIF_SET_XYZ((int)(tr->sx[k] * 16.0f + 32768.0f),
-                                             (int)(tr->sy[k] * 16.0f + 32768.0f),
-                                             (int)tr->gv[k]);
-                    }
+                    dw[0] = GIF_SET_RGBAQ(tr->cv[0][0], tr->cv[0][1], tr->cv[0][2],
+                                          0x80, floatBits(tr->qv[0]));
+                    dw[1] = GIF_SET_ST(floatBits(tr->stv[0][0]), floatBits(tr->stv[0][1]));
+                    dw[2] = GIF_SET_XYZ((int)(tr->sx[0] * 16.0f + 32768.0f),
+                                        (int)(tr->sy[0] * 16.0f + 32768.0f),
+                                        (int)tr->gv[0]);
+                    dw[3] = GIF_SET_RGBAQ(tr->cv[1][0], tr->cv[1][1], tr->cv[1][2],
+                                          0x80, floatBits(tr->qv[1]));
+                    dw[4] = GIF_SET_ST(floatBits(tr->stv[1][0]), floatBits(tr->stv[1][1]));
+                    dw[5] = GIF_SET_XYZ((int)(tr->sx[1] * 16.0f + 32768.0f),
+                                        (int)(tr->sy[1] * 16.0f + 32768.0f),
+                                        (int)tr->gv[1]);
+                    dw[6] = GIF_SET_RGBAQ(tr->cv[2][0], tr->cv[2][1], tr->cv[2][2],
+                                          0x80, floatBits(tr->qv[2]));
+                    dw[7] = GIF_SET_ST(floatBits(tr->stv[2][0]), floatBits(tr->stv[2][1]));
+                    dw[8] = GIF_SET_XYZ((int)(tr->sx[2] * 16.0f + 32768.0f),
+                                        (int)(tr->sy[2] * 16.0f + 32768.0f),
+                                        (int)tr->gv[2]);
+                    dw += 9;
+                    j = triNext[j];
+                    t++;
                 }
+                if (j >= 0 && t < 800) {
+                    q = chunkStart;
+                    pktDropped++;
+                    break;
+                }
+                if (chunkStart + t * 5 + 8 > gifPkt + kGifPktCap - 16) {
+                    q = chunkStart;
+                    pktDropped++;
+                    break;
+                }
+                tagPos->dw[0] = GIF_SET_TAG(t * 3, 1, 0, 0, 1, 3);
                 if ((unsigned int)dw & 15u) *dw++ = 0;
                 q = (qword_t *)dw;
                 idx = j;
@@ -22745,7 +27518,7 @@ static void renderFrame() {
     // >17,5 ms bei 45 Bildern in Folge = eine Stufe runter,
     // <14,5 ms bei 300 Bildern in Folge = eine Stufe hoch.
     {
-        float msTot = (float)(profEnd - profT0) / 147456.0f;
+        float msTot = (float)(profEnd - profT0) / 294912.0f;
         if (msTot > 17.0f) {
             s_qualityUnderFrames = 0;
             if (++s_qualityOverFrames >= 30 && s_qualityLevel < 3) {
@@ -22849,12 +27622,12 @@ AppEventHandler(sk::Event e, void *param)
         renderFrame();
         static int dbgFrames = 0;
         if (dbgFrames < 5 || dbgFrames % 120 == 0) {
-            float inv = profCnt > 0 ? 1.0f / (147456.0f * (float)profCnt) : 0.0f;
+            float inv = profCnt > 0 ? 1.0f / (294912.0f * (float)profCnt) : 0.0f;
             printf("frame %d tris=%d dropped=%d boxes=%d meshes=%d pkt=%d pkdrop=%d ms_box=%.2f ms_mesh=%.2f ms_pkt=%.2f ms_dma=%.2f ms_tot=%.2f max_ms=%.2f ovf=%d/%d/%d sec=%d,%d\n", dbgFrames,
                    numCpuTris, droppedCpuTris, numCpuBoxes, numCpuMeshes, lastPktUsed, pktDropped,
                    profAccBox * inv, profAccMesh * inv, profAccPkt * inv,
                    profAccDma * inv, profAccTot * inv,
-                   (float)profMaxTot * (1.0f / 147456.0f),
+                   (float)profMaxTot * (1.0f / 294912.0f),
                    meshOverflow, boxOverflow, wallOverflow, s_lastSecX, s_lastSecY);
             fflush(stdout);
             profAccBox = profAccMesh = profAccPkt = profAccDma = profAccTot = profMaxTot = 0;

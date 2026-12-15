@@ -58,10 +58,10 @@ $(OBJDIR)/vu1/%.o: $(LIBRW)/src/ps2/vu1/%.dsm
 # _test/verify_ps2_make_deps_311.py prueft die Vollstaendigkeit.
 MAINPS2_HDRS := gta_ps2_photo_polish.h scene_tweaks.h village_data.h \
                 textures_embedded_v2.h meshes_embedded.h audio_sfx_v2.h \
-                signs_embedded.h wandbild_embedded.h font_embedded.h \
+                signs_embedded.h logos_embedded.h wandbild_embedded.h font_embedded.h \
                 telefon_pcm.h voice_pcm.h \
                 gta_bed_arson.h gta_combat_expansion.h gta_gambling_den.h \
-                gta_mob_mentality.h gta_hesepe_discovery.h \
+                gta_mob_mentality.h gta_dorf_mission394.h gta_hesepe_discovery.h \
                 gta_radio_eq_banner.h gta_trophies_toast.h gta_weapons_vfx.h \
                 gta_ps2_box_spatial_turbo.h gta_ps2_emitbox_fast.h \
                 gta_ps2_gfx_guardrails_posts.h gta_ps2_gfx_bus_shelters.h \
@@ -71,7 +71,8 @@ MAINPS2_HDRS := gta_ps2_photo_polish.h scene_tweaks.h village_data.h \
                 gta_ps2_gfx_particles.h gta_ps2_gfx_rain_puddles.h \
                 gta_ps2_gfx_water_flags.h gta_ps2_gfx_sky_celestials.h \
                 gta_ps2_gfx_traffic_lights.h \
-                gta_ps2_gfx_streetlife_p19.h gta_ps2_gfx_campus_gate_p29.h \
+                gta_ps2_gfx_streetlife_p19.h gta_dorf_alltag.h \
+                gta_ps2_gfx_campus_gate_p29.h \
                 gta_ps2_gfx_canal_lock_p30.h gta_ps2_gfx_upper_facades_p31.h \
                 gta_ps2_gfx_hall_arch_p32.h gta_ps2_gfx_village_crafts_p33.h \
                 gta_ps2_gfx_bahnhof_p34.h gta_ps2_gfx_gantry_pond_p35.h \

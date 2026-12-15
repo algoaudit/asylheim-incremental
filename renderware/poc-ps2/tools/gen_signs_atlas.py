@@ -70,6 +70,8 @@ FLAT_ORDER = [
 # "droplet" (Tropfen links), "van" (Kastenwagen links).
 # 354: Slots 1/2/4 sind echte Logos (s. apply_354_schilder.py im Patch 354,
 # NACHWEIS.md). Neu-Generierung mit diesem Skript ueberschreibt sie mit
+# 428: Slots 1/2 (Bank/Baumarkt) laufen ueber logos_embedded.h (apply_428.py);
+# Slot 4 (Tankstelle) bleibt Atlas, Lexi-Maus dort setzt apply_428.py.
 # Schrifttext - danach apply_354_schilder.py erneut laufen lassen.
 LAYOUT16 = [
     ("SIGN_ASYLHEIM_HESEPE", ("ASYLHEIM HESEPE",), "navy", "white", None, None),
@@ -370,9 +372,10 @@ def map_to_palette(atlas: Image.Image, palette):
 def slot_uv(index, slot_w, slot_h):
     col = index % 2
     row = index // 2
-    u0 = col * slot_w / ATLAS
-    v0 = row * slot_h / ATLAS
-    return (u0, v0, u0 + slot_w / ATLAS, v0 + slot_h / ATLAS)
+    eps = 0.5 / ATLAS  # 386: 0,5-Texel-Inset (Texelzentren, kein Slot-Bluten)
+    u0 = col * slot_w / ATLAS + eps
+    v0 = row * slot_h / ATLAS + eps
+    return (u0, v0, u0 + slot_w / ATLAS - 2 * eps, v0 + slot_h / ATLAS - 2 * eps)
 
 
 def f3(value):
@@ -423,7 +426,7 @@ def write_header(path: Path, defs, slot_w, slot_h, palette, indices):
     for i in range(len(defs)):
         u0, v0, u1, v1 = slot_uv(i, slot_w, slot_h)
         lines.append("    {%s, %s, %s, %s},"
-                     % (f3(u0), f3(v0), f3(u1), f3(v1)))
+                     % ("%.6ff" % u0, "%.6ff" % v0, "%.6ff" % u1, "%.6ff" % v1))  # 386
     lines.append("};")
     lines.append("")
     lines.append("#endif // SIGNS_EMBEDDED_H")
