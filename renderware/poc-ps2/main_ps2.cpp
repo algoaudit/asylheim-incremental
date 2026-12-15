@@ -4656,15 +4656,15 @@ static void syncPrivAutoMesh() {
     if (privAutoStufe <= 0) { mi->hidden = 1; return; }
     mi->hidden = 0;
     if (privAutoStufe == 1) {
-        mi->meshId = MESH_CAR_HATCH;
+        mi->meshId = MESH_CAR_HATCH_HD;
         mi->sx = 0.928f; mi->sy = 1.154f; mi->sz = 1.045f;
         mi->tr = 150; mi->tg = 155; mi->tb = 165;
     } else if (privAutoStufe == 2) {
-        mi->meshId = MESH_CAR_SEDAN;
+        mi->meshId = MESH_CAR_SEDAN_HD;
         mi->sx = 0.954f; mi->sy = 1.071f; mi->sz = 1.068f;
         mi->tr = 120; mi->tg = 150; mi->tb = 205;
     } else {
-        mi->meshId = MESH_CAR_SEDAN;
+        mi->meshId = MESH_CAR_SEDAN_HD;
         mi->sx = 0.954f; mi->sy = 1.071f; mi->sz = 1.068f;
         mi->tr = 215; mi->tg = 180; mi->tb = 95;
     }
@@ -5420,6 +5420,12 @@ static void makeCar(float cx, float cy, RGBA bodyCol) {
     static const int carMesh[4] = {MESH_CAR_SEDAN, MESH_CAR_HATCH,
                                    MESH_CAR_VAN, MESH_CAR_POLICE};
     int mm = carMesh[(parkedCarCount++) % 4];
+    if (parkedCarCount <= 3) { // R15: Spawn-Parkplatz in HD (Rest SD = Tempo)
+        if (mm == MESH_CAR_SEDAN) mm = MESH_CAR_SEDAN_HD;
+        else if (mm == MESH_CAR_HATCH) mm = MESH_CAR_HATCH_HD;
+        else if (mm == MESH_CAR_VAN) mm = MESH_CAR_VAN_HD;
+        else if (mm == MESH_CAR_POLICE) mm = MESH_CAR_POLICE_HD;
+    }
     int tr = 64 + (bodyCol.red >> 1), tg = 64 + (bodyCol.green >> 1),
         tb = 64 + (bodyCol.blue >> 1);
     // Mesh-Laenge (Y) auf die Strassenrichtung (X) gedreht: yaw 0.
@@ -5658,10 +5664,10 @@ static void addHouseDetail(const VillageBuilding *b, int hm, float mw, float md,
     float sx = b->w / mw, sy = b->d / md;
     float dir = b->tuerNord ? 1.0f : -1.0f;
     float flip = b->tuerNord ? 1.0f : -1.0f;
-    float doorOffX = hm == MESH_HOUSE_A ? 0.85f : 2.2f;
-    float doorOffY = hm == MESH_HOUSE_A ? 2.60f : 2.05f;
-    float chimOffX = hm == MESH_HOUSE_A ? 2.2f : -2.4f;
-    float chimTopZ = (hm == MESH_HOUSE_A ? 4.81f : 4.51f) * hsz; // Schornstein in neuer Vertikalskalierung
+    float doorOffX = (hm == MESH_HOUSE_A || hm == MESH_HOUSE_A_HD) ? 0.85f : 2.2f;
+    float doorOffY = (hm == MESH_HOUSE_A || hm == MESH_HOUSE_A_HD) ? 2.60f : 2.05f;
+    float chimOffX = (hm == MESH_HOUSE_A || hm == MESH_HOUSE_A_HD) ? 2.2f : -2.4f;
+    float chimTopZ = ((hm == MESH_HOUSE_A || hm == MESH_HOUSE_A_HD) ? 4.81f : 4.51f) * hsz; // Schornstein in neuer Vertikalskalierung
     float dx2 = b->x + flip * doorOffX * sx;
     float fy2 = b->y + dir * doorOffY * sy;
     RGBA roofD = makeColor(120, 74, 58), stone = makeColor(150, 146, 136);
@@ -5797,12 +5803,12 @@ static void buildVillageBuilding(const VillageBuilding *b) {
     }
     if (b->typ == 4) { // Wohnhaus-Kulisse: echtes 3D-Haus (A/B im Wechsel)
         static int houseIdx = 0;
-        int hm = (houseIdx++ % 2 == 0) ? MESH_HOUSE_A : MESH_HOUSE_B;
-        float mw = hm == MESH_HOUSE_A ? 7.5f : 7.19f;
-        float md = hm == MESH_HOUSE_A ? 5.66f : 4.18f;
+        int hm = (houseIdx++ % 2 == 0) ? MESH_HOUSE_A_HD : MESH_HOUSE_B_HD; // R15 HD-Hauser
+        float mw = (hm == MESH_HOUSE_A || hm == MESH_HOUSE_A_HD) ? 7.5f : 7.19f;
+        float md = (hm == MESH_HOUSE_A || hm == MESH_HOUSE_A_HD) ? 5.66f : 4.18f;
         float hyaw = b->tuerNord ? 0.0f : 3.14159265f;
         int tr = 64 + (b->wr >> 1), tg = 64 + (b->wg >> 1), tb = 64 + (b->wb >> 1);
-        float hsz = hm == MESH_HOUSE_A ? 1.90f : 2.05f; // Vertikal-Skalierung: Gesamt ~9,7/9,8 m (vorher 4,2 m)
+        float hsz = (hm == MESH_HOUSE_A || hm == MESH_HOUSE_A_HD) ? 1.90f : 2.05f; // Vertikal-Skalierung: Gesamt ~9,7/9,8 m (vorher 4,2 m)
         addMeshInst(hm, x, y, 0.0f, hyaw, w / mw, d / md, hsz, tr, tg, tb, 100.0f);
         addCollisionBox(x, y, w, d);
         addHouseDetail(b, hm, mw, md, hsz);
@@ -6031,7 +6037,7 @@ static void buildVillageBuilding(const VillageBuilding *b) {
         // R10: Wagen laengs am Ostende des Vorplatzes (frueher zwischen
         // den Saeulen: Kollisionsbox lag ueber der physischen Tuerlinie
         // und versperrte den einzigen Zugang zur Ladentuer).
-        addMeshInst(MESH_CAR_SEDAN, 23.9f, -29.0f, 0.0f, 1.5708f, 0.954f, 1.071f, 1.068f,
+        addMeshInst(MESH_CAR_SEDAN_HD, 23.9f, -29.0f, 0.0f, 1.5708f, 0.954f, 1.071f, 1.068f,
                     116, 121, 131, 100.0f);
         addCollisionBox(23.9f, -29.0f, 1.85f, 4.5f);
     }
@@ -8371,7 +8377,7 @@ static void buildRoom() {
         makeCar(-16.5f, -12.0f, makeColor(142, 104, 84));
         // Fahrbarer Heim-Bulli startklar suedlich des Zauns + Schild daneben.
         // 1:1-Skala: Van nativ 4,20 mal 2,07 mal 2,10 m auf Transporter 4,90 mal 2,00 mal 2,15 m skaliert.
-        bulliMeshIdx = addMeshInst(MESH_CAR_VAN, bulliX, bulliY, 0.0f, bulliYaw,
+        bulliMeshIdx = addMeshInst(MESH_CAR_VAN_HD, bulliX, bulliY, 0.0f, bulliYaw,
                                    0.965f, 1.167f, 1.022f, 150, 175, 195, 100.0f);
         {
             float cenB0[3] = {0, -10, -5};
@@ -8390,7 +8396,7 @@ static void buildRoom() {
         addSignQuad(SIGN_HEIM_BULLI, -6.5f, -17.58f, 1.3f, 2.1f, 0.52f, -1.5708f);
         addSignQuad(SIGN_HEIM_BULLI, -6.5f, -17.42f, 1.3f, 2.1f, 0.52f, 1.5708f);
     // Privatauto auf dem Lot westlich von haus1 (sichtbar erst ab Stufe 1).
-    privAutoMeshIdx = addMeshInst(MESH_CAR_HATCH, kPrivAutoX, kPrivAutoY, 0.0f, 1.5708f,
+    privAutoMeshIdx = addMeshInst(MESH_CAR_HATCH_HD, kPrivAutoX, kPrivAutoY, 0.0f, 1.5708f,
                                   0.928f, 1.154f, 1.045f, 150, 155, 165, 100.0f);
     if (privAutoMeshIdx >= 0) cpuMeshes[privAutoMeshIdx].hidden = 1;
     printf("priv car ready mesh=%d x=%.1f y=%.1f\n", privAutoMeshIdx, (double)kPrivAutoX, (double)kPrivAutoY);
@@ -14239,9 +14245,9 @@ static float meshEffMaxDist(const CpuMeshInst *m, float r) {
     // frueher auslaufen (sie sind im Nebel kaum zu erkennen).
     int id = m->meshId;
     float cap = m->maxDist;
-    if (id == MESH_HOUSE_A || id == MESH_HOUSE_B) return kCullZ;
-    if (id == MESH_TREE_OAK || id == MESH_TREE_PINE) return 138.0f;
-    if (id == MESH_CAR_SEDAN || id == MESH_CAR_VAN || id == MESH_CAR_POLICE || id == MESH_CAR_HATCH) return 132.0f;
+    if (id == MESH_HOUSE_A || id == MESH_HOUSE_B || id == MESH_HOUSE_A_HD || id == MESH_HOUSE_B_HD) return kCullZ;
+    if (id == MESH_TREE_OAK || id == MESH_TREE_PINE || id == MESH_TREE_OAK_HD || id == MESH_TREE_PINE_HD) return 138.0f;
+    if (id == MESH_CAR_SEDAN || id == MESH_CAR_VAN || id == MESH_CAR_POLICE || id == MESH_CAR_HATCH || id == MESH_CAR_SEDAN_HD || id == MESH_CAR_VAN_HD || id == MESH_CAR_POLICE_HD || id == MESH_CAR_HATCH_HD) return 132.0f;
     if (id == MESH_CHAR_FULL) return 110.0f;
     if (id == MESH_STREET_LAMP || id == MESH_STREET_SIGN) return 90.0f;
     (void)r;
@@ -14284,7 +14290,7 @@ static void emitMeshProxyLod(const CpuMeshInst *m) {
     float tintG = m->tg ? (float)m->tg / 128.0f : 1.0f;
     float tintB = m->tb ? (float)m->tb / 128.0f : 1.0f;
     int id = m->meshId;
-    if (id == MESH_HOUSE_A || id == MESH_HOUSE_B) {
+    if (id == MESH_HOUSE_A || id == MESH_HOUSE_B || id == MESH_HOUSE_A_HD || id == MESH_HOUSE_B_HD) {
         float hx = 3.2f * m->sx, hy = 2.6f * m->sy, hz = 1.75f * m->sz;
         bx.cen[0] = m->x; bx.cen[1] = m->y; bx.cen[2] = m->z + hz;
         bx.hx = hx; bx.hy = hy; bx.hz = hz;
@@ -14301,7 +14307,7 @@ static void emitMeshProxyLod(const CpuMeshInst *m) {
         emitCpuBox(&bx);
         return;
     }
-    if (id == MESH_TREE_OAK || id == MESH_TREE_PINE) {
+    if (id == MESH_TREE_OAK || id == MESH_TREE_PINE || id == MESH_TREE_OAK_HD || id == MESH_TREE_PINE_HD) {
         bx.cen[0] = m->x; bx.cen[1] = m->y; bx.cen[2] = m->z + 1.1f * m->sz;
         bx.hx = 0.24f * m->sx; bx.hy = 0.24f * m->sy; bx.hz = 1.1f * m->sz;
         bx.rad = 1.2f * m->sz;
@@ -14334,10 +14340,10 @@ static void emitCpuMeshFast(const CpuMeshInst *m, float vz) {
     int id = m->meshId;
     // R12: LOD-Abschnitt zeichnet Hauptklassen nur als Proxy (kleine
     // Props behalten ihre Distanzgrenze unten, sie sind nie Proxy).
-    if (m->secSt == 1 && (id == MESH_HOUSE_A || id == MESH_HOUSE_B
-        || id == MESH_TREE_OAK || id == MESH_TREE_PINE
+    if (m->secSt == 1 && (id == MESH_HOUSE_A || id == MESH_HOUSE_B || id == MESH_HOUSE_A_HD || id == MESH_HOUSE_B_HD
+        || id == MESH_TREE_OAK || id == MESH_TREE_PINE || id == MESH_TREE_OAK_HD || id == MESH_TREE_PINE_HD
         || id == MESH_CAR_SEDAN || id == MESH_CAR_VAN
-        || id == MESH_CAR_POLICE || id == MESH_CAR_HATCH
+        || id == MESH_CAR_POLICE || id == MESH_CAR_HATCH || id == MESH_CAR_SEDAN_HD || id == MESH_CAR_VAN_HD || id == MESH_CAR_POLICE_HD || id == MESH_CAR_HATCH_HD
         || id == MESH_CHAR_FULL)) { emitMeshProxyLod(m); return; }
     // Stabile Distanz-LOD mit Hysterese (+/- 4 m je Instanz), dazu die
     // rahmenstabile Qualitaetsstufe (oben): Feste Distanz-Schwellen je
@@ -14347,9 +14353,9 @@ static void emitCpuMeshFast(const CpuMeshInst *m, float vz) {
     // das Flackern und Fragmentieren in der Ferne.
     {
         float fullDist = -1.0f;
-        if (id == MESH_HOUSE_A || id == MESH_HOUSE_B) fullDist = 34.0f;
-        else if (id == MESH_TREE_OAK || id == MESH_TREE_PINE) fullDist = 38.0f;
-        else if (id == MESH_CAR_SEDAN || id == MESH_CAR_VAN || id == MESH_CAR_POLICE || id == MESH_CAR_HATCH) fullDist = 42.0f;
+        if (id == MESH_HOUSE_A || id == MESH_HOUSE_B || id == MESH_HOUSE_A_HD || id == MESH_HOUSE_B_HD) fullDist = 34.0f;
+        else if (id == MESH_TREE_OAK || id == MESH_TREE_PINE || id == MESH_TREE_OAK_HD || id == MESH_TREE_PINE_HD) fullDist = 38.0f;
+        else if (id == MESH_CAR_SEDAN || id == MESH_CAR_VAN || id == MESH_CAR_POLICE || id == MESH_CAR_HATCH || id == MESH_CAR_SEDAN_HD || id == MESH_CAR_VAN_HD || id == MESH_CAR_POLICE_HD || id == MESH_CAR_HATCH_HD) fullDist = 42.0f;
         else if (id == MESH_CHAR_FULL) fullDist = 24.0f;
         if (fullDist > 0.0f) {
             if (s_qualityLevel == 1) fullDist *= 0.70f;
@@ -16502,8 +16508,8 @@ static void renderFrame() {
     // Prioritaet zeichnen: Figuren -> nahe Helden (<32 m) -> Ferne/LOD.
     {
         int nChar = 0, nNear = 0, nFar = 0;
-        static int charIdx[128], nearIdx[512], farIdx[896];
-        static float charVz[128], nearVz[512], farVz[896];
+        static int charIdx[128], nearIdx[1024], farIdx[2048]; // R15
+        static float charVz[128], nearVz[1024], farVz[2048];
         for (int i = 0; i < numCpuMeshes; i++) {
             if (i == playerMeshIdx && !thirdPerson) continue;
             if (i != playerMeshIdx && cpuMeshes[i].secSt == 2) continue; // R12: ferner Abschnitt aus
@@ -16511,9 +16517,9 @@ static void renderFrame() {
             if (!cpuMeshVisibleEx(&cpuMeshes[i], &mvz, &mrad)) continue;
             if (cpuMeshes[i].meshId == MESH_CHAR_FULL && nChar < 128) {
                 charIdx[nChar] = i; charVz[nChar] = mvz; nChar++;
-            } else if (mvz < 32.0f && nNear < 512) {
+            } else if (mvz < 32.0f && nNear < 1024) {
                 nearIdx[nNear] = i; nearVz[nNear] = mvz; nNear++;
-            } else if (nFar < 896) {
+            } else if (nFar < 2048) {
                 farIdx[nFar] = i; farVz[nFar] = mvz; nFar++;
             }
         }

@@ -50,6 +50,30 @@
 #ifndef MESH_CAR_HATCH
 #define MESH_CAR_HATCH 3
 #endif
+#ifndef MESH_CAR_VAN_HD
+#define MESH_CAR_VAN_HD 36
+#endif
+#ifndef MESH_CAR_SEDAN_HD
+#define MESH_CAR_SEDAN_HD 37
+#endif
+#ifndef MESH_CAR_POLICE_HD
+#define MESH_CAR_POLICE_HD 38
+#endif
+#ifndef MESH_CAR_HATCH_HD
+#define MESH_CAR_HATCH_HD 39
+#endif
+#ifndef MESH_TREE_OAK_HD
+#define MESH_TREE_OAK_HD 40
+#endif
+#ifndef MESH_TREE_PINE_HD
+#define MESH_TREE_PINE_HD 41
+#endif
+#ifndef MESH_HOUSE_A_HD
+#define MESH_HOUSE_A_HD 42
+#endif
+#ifndef MESH_HOUSE_B_HD
+#define MESH_HOUSE_B_HD 43
+#endif
 #ifndef MESH_TREE_OAK
 #define MESH_TREE_OAK 4
 #endif
@@ -137,9 +161,9 @@ static float lodSilhouetteFullDist(int meshId, int isTight, int isCrit) {
     float base;
     float f;
     if (meshId == MESH_HOUSE_A || meshId == MESH_HOUSE_B) base = 68.0f;
-    else if (meshId == MESH_TREE_OAK || meshId == MESH_TREE_PINE) base = 60.0f;
+    else if (meshId == MESH_TREE_OAK || meshId == MESH_TREE_PINE || meshId == MESH_TREE_OAK_HD || meshId == MESH_TREE_PINE_HD) base = 60.0f;
     else if (meshId == MESH_CAR_SEDAN || meshId == MESH_CAR_VAN ||
-             meshId == MESH_CAR_POLICE || meshId == MESH_CAR_HATCH) base = 52.0f;
+             meshId == MESH_CAR_POLICE || meshId == MESH_CAR_HATCH || meshId == MESH_CAR_SEDAN_HD || meshId == MESH_CAR_VAN_HD || meshId == MESH_CAR_POLICE_HD || meshId == MESH_CAR_HATCH_HD) base = 52.0f;
     else if (meshId == MESH_CHAR_FULL) base = 44.0f;
     else if (meshId == MESH_BUSH || meshId == MESH_ROCK) base = 44.0f;
     else base = 40.0f;
@@ -153,9 +177,9 @@ static float lodSilhouetteFullDist(int meshId, int isTight, int isCrit) {
 // horizon 260; the host cap still applies upstream when integrated).
 static float lodSilhouetteRange(int meshId) {
     if (meshId == MESH_HOUSE_A || meshId == MESH_HOUSE_B) return LOD_SIL_HORIZON;
-    if (meshId == MESH_TREE_OAK || meshId == MESH_TREE_PINE) return 240.0f;
+    if (meshId == MESH_TREE_OAK || meshId == MESH_TREE_PINE || meshId == MESH_TREE_OAK_HD || meshId == MESH_TREE_PINE_HD) return 240.0f;
     if (meshId == MESH_CAR_SEDAN || meshId == MESH_CAR_VAN ||
-        meshId == MESH_CAR_POLICE || meshId == MESH_CAR_HATCH) return 160.0f;
+        meshId == MESH_CAR_POLICE || meshId == MESH_CAR_HATCH || meshId == MESH_CAR_SEDAN_HD || meshId == MESH_CAR_VAN_HD || meshId == MESH_CAR_POLICE_HD || meshId == MESH_CAR_HATCH_HD) return 160.0f;
     if (meshId == MESH_CHAR_FULL) return 130.0f;
     if (meshId == MESH_STREET_LAMP || meshId == MESH_STREET_SIGN) return 120.0f;
     return 70.0f;
@@ -264,10 +288,10 @@ static void lodSilLocalXY(float x, float y, float yaw, float dx, float dy,
 // Boxes this kind emits (0 = unknown id). Hosts can pre-charge the
 // frame budget with this before calling lodSilhouetteEmit.
 static int lodSilhouetteBoxCount(int meshId) {
-    if (meshId == MESH_TREE_PINE || meshId == MESH_CAR_POLICE) return 3;
+    if (meshId == MESH_TREE_PINE || meshId == MESH_TREE_OAK_HD || meshId == MESH_TREE_PINE_HD || meshId == MESH_CAR_POLICE) return 3;
     if (meshId == MESH_HOUSE_A || meshId == MESH_HOUSE_B ||
         meshId == MESH_TREE_OAK || meshId == MESH_CAR_SEDAN ||
-        meshId == MESH_CAR_VAN || meshId == MESH_CAR_HATCH ||
+        meshId == MESH_CAR_VAN || meshId == MESH_CAR_HATCH || meshId == MESH_CAR_SEDAN_HD || meshId == MESH_CAR_VAN_HD || meshId == MESH_CAR_POLICE_HD || meshId == MESH_CAR_HATCH_HD ||
         meshId == MESH_CHAR_FULL || meshId == MESH_STREET_LAMP ||
         meshId == MESH_STREET_SIGN) return 2;
     if (meshId == MESH_BUSH || meshId == MESH_ROCK) return 1;
@@ -283,9 +307,13 @@ static const char *lodSilhouetteName(int meshId) {
         case MESH_TREE_OAK: return "tree_oak";
         case MESH_TREE_PINE: return "tree_pine";
         case MESH_CAR_SEDAN: return "car_sedan";
+        case MESH_CAR_SEDAN_HD: return "car_sedan_hd";
         case MESH_CAR_VAN: return "car_van";
+        case MESH_CAR_VAN_HD: return "car_van_hd";
         case MESH_CAR_POLICE: return "car_police";
+        case MESH_CAR_POLICE_HD: return "car_police_hd";
         case MESH_CAR_HATCH: return "car_hatch";
+        case MESH_CAR_HATCH_HD: return "car_hatch_hd";
         case MESH_CHAR_FULL: return "char_full";
         case MESH_STREET_LAMP: return "street_lamp";
         case MESH_STREET_SIGN: return "street_sign";
@@ -347,7 +375,7 @@ static int lodSilhouetteEmit(int meshId, float x, float y, float z,
                   0.30f * H, 56, 116, 50, 0);
         return c.count;
     }
-    if (meshId == MESH_TREE_PINE) {
+    if (meshId == MESH_TREE_PINE || meshId == MESH_TREE_OAK_HD || meshId == MESH_TREE_PINE_HD) {
         lodSilBox(&c, x, y, z + 0.22f * H, 0.14f * sx, 0.14f * sy,
                   0.22f * H, 88, 62, 40, 0);
         lodSilBox(&c, x, y, z + 0.52f * H, 1.05f * sx, 1.05f * sy,
@@ -356,7 +384,7 @@ static int lodSilhouetteEmit(int meshId, float x, float y, float z,
                   0.18f * H, 44, 96, 54, 0);
         return c.count;
     }
-    if (meshId == MESH_CAR_SEDAN || meshId == MESH_CAR_HATCH ||
+    if (meshId == MESH_CAR_SEDAN || meshId == MESH_CAR_HATCH || meshId == MESH_CAR_SEDAN_HD || meshId == MESH_CAR_VAN_HD || meshId == MESH_CAR_POLICE_HD || meshId == MESH_CAR_HATCH_HD ||
         meshId == MESH_CAR_VAN || meshId == MESH_CAR_POLICE) {
         float cabinHy = 1.02f * sy, cabinOff = 0.12f * sy;
         float cabinHx = 0.78f * sx;
@@ -365,7 +393,7 @@ static int lodSilhouetteEmit(int meshId, float x, float y, float z,
         float bodyHx = 0.92f * sx, bodyHy = 2.0f * sy;
         float bodyHz = 0.30f * H, bodyCz = 0.34f * H;
         float cabHz = 0.19f * H, cabCz = 0.79f * H;
-        if (meshId == MESH_CAR_HATCH) {
+        if (meshId == MESH_CAR_HATCH || meshId == MESH_CAR_SEDAN_HD || meshId == MESH_CAR_VAN_HD || meshId == MESH_CAR_POLICE_HD || meshId == MESH_CAR_HATCH_HD) {
             br = 134; bg = 108; bb = 92;
             cabinHy = 1.16f * sy; cabinOff = 0.04f * sy; cabinHx = 0.80f * sx;
         } else if (meshId == MESH_CAR_VAN) {
