@@ -1208,4 +1208,68 @@ button:focus-visible, .chip:focus-visible {
 .busStopBtn:disabled { opacity: 0.48; cursor: default; }
 .busStopBtn .busFare { color: var(--amber2); white-space: nowrap; }
 #busModalHint { margin: 10px 0 0; color: var(--muted); font-size: 12px; font-weight: 650; line-height: 1.35; }
-#busChip.near, #contractChip.active { border-color: var(--amber2); color: var(--amber2); }
+#busChip.near, #contractChip.active { border-color: var(--amber2); color: var(--amber2); }
+
+/* GTA-Straßenname + Bulli-Digitaltacho unten rechts (Stapel, 74 px hoch).
+   Kollisionsfrei zu den Bestands-Ankern: Unterkante 76 px liegt ueber der
+   Shop-Leiste (8 + 58 = 66 px) und die Oberkante 150 px unter der
+   Bulli-Leiste (158 px); rechts 132 px haelt 14 px Abstand zum
+   Aktionsknopf (right 14 + Breite 104 = 118 px). */
+#streetTachoHud {
+  position: fixed; z-index: 28; right: 132px;
+  bottom: calc(76px + env(safe-area-inset-bottom));
+  width: 200px; height: 74px;
+  display: flex; flex-direction: column; gap: 5px;
+  pointer-events: none;
+  font-family: "Red Hat Display", "Red Hat Text", sans-serif;
+}
+#streetPill {
+  height: 24px; display: flex; align-items: center; justify-content: flex-end;
+  padding: 0 10px; border-radius: 99px;
+  background: var(--glass-bg);
+  -webkit-backdrop-filter: blur(8px) saturate(1.25);
+  backdrop-filter: blur(8px) saturate(1.25);
+  border: 1px solid var(--glass-line); border-left: 4px solid var(--amber2);
+  box-shadow: var(--glass-shadow);
+  font-size: 12px; font-weight: 900; letter-spacing: 0.07em; white-space: nowrap;
+}
+#streetPill.flash { animation: streetFlash 0.9s ease-out; }
+@keyframes streetFlash {
+  0% { background: rgba(242, 183, 5, 0.45); box-shadow: 0 0 16px rgba(242, 183, 5, 0.65); }
+  100% { background: rgba(30, 32, 27, 0.64); box-shadow: var(--glass-shadow); }
+}
+#tachoPill {
+  height: 45px; display: flex; align-items: center; flex-wrap: wrap;
+  gap: 3px 8px; padding: 5px 10px; border-radius: 12px;
+  background: var(--glass-bg);
+  -webkit-backdrop-filter: blur(8px) saturate(1.25);
+  backdrop-filter: blur(8px) saturate(1.25);
+  border: 1px solid var(--glass-line); border-top: 3px solid var(--amber2);
+  box-shadow: var(--glass-shadow);
+}
+#tachoPill[hidden] { display: none; }
+#tachoGear {
+  width: 26px; height: 26px; display: flex; align-items: center; justify-content: center;
+  border: 1px solid var(--glass-line); border-radius: 8px;
+  background: rgba(10, 10, 8, 0.55); color: var(--amber2);
+  font-size: 16px; font-weight: 900; line-height: 1;
+}
+.tachoRead { display: flex; align-items: baseline; gap: 4px; }
+#tachoSpeed {
+  font-size: 25px; font-weight: 900; line-height: 1; min-width: 2ch;
+  text-align: right; font-variant-numeric: tabular-nums;
+}
+.tachoUnit { font-size: 11px; font-weight: 800; color: var(--muted); }
+#tachoBarWrap {
+  flex: 1 1 100%; height: 4px; border-radius: 99px; overflow: hidden;
+  background: rgba(10, 10, 8, 0.55); border: 1px solid rgba(255, 255, 255, 0.18);
+}
+#tachoBarFill { height: 100%; width: 0%; transition: width 0.12s linear, background-color 0.2s ease-out; }
+#tachoBarFill.band-green { background: #3ddc68; }
+#tachoBarFill.band-gold { background: #f2b705; }
+#tachoBarFill.band-orange { background: #ff7a1a; }
+@media (max-width: 620px) {
+  #streetTachoHud { width: 186px; }
+  #streetPill { font-size: 11px; }
+  #tachoSpeed { font-size: 23px; }
+}

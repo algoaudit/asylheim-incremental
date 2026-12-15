@@ -3,7 +3,7 @@ import {
   buildHesepeWorld, zoneAt as hesepeZoneAt, groundHeightAt as hesepeGroundHeightAt,
   HESEPE_WORLD, HESEPE_ZONES, HESEPE_POIS, HESEPE_ROADS, HESEPE_CAMERA_FAR, HESEPE_FOG,
   HESEPE_FASTTRAVEL_STOPS, nearestBusStop, busFareFor, busIsLocked, busQuoteFor,
-  updateHesepeZoneAudio
+  updateHesepeZoneAudio, streetNameAt, tachoForSpeed
 } from './hesepe_world.js';
 
 const $ = (id) => document.getElementById(id);
@@ -2621,7 +2621,44 @@ function updateWeather(dt) {
     if (pill.textContent !== label) pill.textContent = label;
   }
 }
+let lastStreetName = '';
 function updateGtaHud(dt) {
+  /* GTA-Name unten rechts: Wechsel mit sanftem Aufleuchten markieren. */
+  const streetPill = $('streetPill');
+  const streetEl = $('streetName');
+  if (streetPill && streetEl) {
+    const sfx = B.driving ? B.x : player.position.x;
+    const sfz = B.driving ? B.z : player.position.z;
+    const sName = streetNameAt(sfx, sfz, currentInteriorId);
+    if (sName !== lastStreetName) {
+      const firstStreet = !lastStreetName;
+      lastStreetName = sName;
+      streetEl.textContent = sName;
+      if (!firstStreet) {
+        streetPill.classList.remove('flash');
+        void streetPill.offsetWidth;
+        streetPill.classList.add('flash');
+      }
+    }
+  }
+  /* Digitaltacho nur am Steuer: 0..95 km/h, Gang und Farbbalken. */
+  const tachoPill = $('tachoPill');
+  if (tachoPill) {
+    tachoPill.hidden = !B.driving;
+    if (B.driving) {
+      const tacho = tachoForSpeed(B.speed);
+      const tSpeed = $('tachoSpeed');
+      if (tSpeed && tSpeed.textContent !== String(tacho.kmh)) tSpeed.textContent = String(tacho.kmh);
+      const tGear = $('tachoGear');
+      if (tGear && tGear.textContent !== tacho.gear) tGear.textContent = tacho.gear;
+      const tFill = $('tachoBarFill');
+      if (tFill) {
+        tFill.style.width = `${tacho.pct}%`;
+        const tCls = `band-${tacho.band}`;
+        if (tFill.className !== tCls) tFill.className = tCls;
+      }
+    }
+  }
   const panel = $('drivePanel');
   if (panel) {
     panel.hidden = !B.driving;
@@ -9987,6 +10024,8 @@ window.__asylHesepe = {
   pois: HESEPE_POIS,
   roads: HESEPE_ROADS,
   zoneAt: hesepeZoneAt,
+  streetNameAt,
+  tachoForSpeed,
   groundHeightAt: hesepeGroundHeightAt,
   counts: hesepeWorld.counts,
   stats: hesepeWorld.stats,

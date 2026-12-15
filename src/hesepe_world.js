@@ -56,6 +56,79 @@ export function zoneAt(x, z) {
   return best;
 }
 
+/* GTA-Strassenname an einer Position (reine Funktion, ohne DOM).
+   Prioritaet von eng nach weit: Innenraum, Anschlussstelle B68/B218,
+   B68-/B218-Korridor, Stichkanal, Haupt-/Bahnhofstrasse (z = 32),
+   Gewerbe, Ortskern, LAB-Campus, Im Rehhagen, sonst Felder. */
+export const STREET_NAMES = [
+  'LAB CAMPUS', 'IM REHHAGEN', 'B68 BRAMSCHE', 'B218 ANSCHLUSS',
+  'HAUPTSTRASSE', 'BAHNHOFSTRASSE', 'GEWERBE B68', 'ORTSKERN HESEPE',
+  'STICHKANAL-WEG', 'FELDER HESEPE'
+];
+export const INTERIOR_STREET_NAMES = {
+  bank: 'SPARKASSE HESEPE',
+  baumarkt: 'BAUMARKT HESEPE',
+  nahversorger: 'NAHVERSORGER HESEPE',
+  tankstelle: 'TANKSTELLE HESEPE',
+  privathaus: 'PRIVATHAUS HESEPE'
+};
+export function streetNameAt(x, z, interiorId) {
+  if (interiorId) {
+    const named = INTERIOR_STREET_NAMES[String(interiorId).toLowerCase()];
+    return named || 'INNENRAUM HESEPE';
+  }
+  const px = Number(x) || 0;
+  const pz = Number(z) || 0;
+  const W = HESEPE_WORLD;
+  /* Anschlussstelle: die 2-Ohren-Kreuzung selbst (B68-Brücke B218). */
+  if (Math.hypot(px - W.b68X, pz - W.b218Z) <= 48) return 'B218 ANSCHLUSS';
+  if (Math.abs(px - W.b68X) <= 9) return 'B68 BRAMSCHE';
+  if (Math.abs(pz - W.b218Z) <= 8) {
+    /* Der bespielte B218-Abschnitt ist der Anschluss-Korridor. */
+    return (px >= -350 && px <= 450) ? 'B218 ANSCHLUSS' : 'B218';
+  }
+  if (Math.abs(px - W.canalX) <= 12) return 'STICHKANAL-WEG';
+  /* Hauptstrasse durchs Dorf (West), Bahnhofstrasse zum Bahnhof (Ost). */
+  if (Math.abs(pz - 32) <= 5) {
+    if (px >= 70 && px <= 365) return 'BAHNHOFSTRASSE';
+    if (px > -70 && px < 70) return 'HAUPTSTRASSE';
+  }
+  /* Bahnhofsgelaende am Ende der Bahnhofstrasse (vor dem Stichkanal). */
+  if (px >= 348 && px <= 430 && pz >= 18 && pz <= 175) return 'BAHNHOFSTRASSE';
+  if (inRect(px, pz, W.gewerbeRect, 8)) return 'GEWERBE B68';
+  if (inRect(px, pz, W.ortskernRect, 4)) return 'ORTSKERN HESEPE';
+  const lab = HESEPE_ZONES[0];
+  const ldx = (px - lab.cx) / lab.rx;
+  const ldz = (pz - lab.cz) / lab.rz;
+  if (ldx * ldx + ldz * ldz <= 1 || inRect(px, pz, W.campusRect, 12)) return 'LAB CAMPUS';
+  /* Wohngebiet Im Rehhagen: Westen und die Nordstrassen-Reihen. */
+  if (px < -70 && pz > -215 && pz < 70) return 'IM REHHAGEN';
+  if (pz >= -190 && pz <= -55 && px >= -25 && px <= 160) return 'IM REHHAGEN';
+  return 'FELDER HESEPE';
+}
+
+/* Bulli-Digitaltacho (reine Funktion): 0..95 km/h, Gang R/N/1-4 und
+   Balken-Farbe gruen 0-50, gold 51-75, orange 76-95. Die Skala ist auf
+   95 gedeckelt; Orange erreicht der Bulli mit Turbo auf B68/B218. */
+export const TACHO_CFG = {
+  maxKmh: 95, greenMaxKmh: 50, goldMaxKmh: 75,
+  colors: { green: '#3ddc68', gold: '#f2b705', orange: '#ff7a1a' }
+};
+export function tachoForSpeed(speedMs) {
+  const ms = Number(speedMs) || 0;
+  const kmh = Math.round(Math.min(TACHO_CFG.maxKmh, Math.abs(ms) * 3.6));
+  let gear = 'N';
+  if (ms < -0.15) gear = 'R';
+  else if (kmh >= 1) gear = kmh <= 18 ? '1' : kmh <= 38 ? '2' : kmh <= 62 ? '3' : '4';
+  const band = kmh <= TACHO_CFG.greenMaxKmh ? 'green'
+    : kmh <= TACHO_CFG.goldMaxKmh ? 'gold' : 'orange';
+  return {
+    kmh, gear, band,
+    color: TACHO_CFG.colors[band],
+    pct: Math.round((kmh / TACHO_CFG.maxKmh) * 1000) / 10
+  };
+}
+
 /* Orte und Wegweiser der echten Hesepe-Geografie. */
 export const HESEPE_POIS = [
   { id: 'lab', label: 'LAB Bramsche-Hesepe', x: 0, z: 0 },
