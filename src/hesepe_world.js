@@ -1027,6 +1027,140 @@ export function trainStep(state, dt) {
   return state;
 }
 
+/* Grafik-FX Pfeiler 9 (Web): leuchtende Abend-/Nacht-Scheinwerfer
+   (warmweiss) und tiefrote Ruecklichter fuer alle fahrenden Fahrzeuge
+   (Highway-Autos B68/B218, LAB-Linienbus, RB18-Zug). Genau 2 kompakte
+   InstancedMeshes (Front/Rear), 0 neue PointLights, nur emissive.
+   Aktiv nur abends/nachts (hour >= 19 || hour < 6) und draussen;
+   tagsueber oder drinnen unsichtbar (0 GPU-Last). */
+export const TRAFFIC_LIGHT_CFG = {
+  nightStartHour: 19, nightEndHour: 6,
+  frontColor: 0xfff4c8, rearColor: 0xf52a24,
+  frontEmissiveIntensity: 2.4, rearEmissiveIntensity: 2.2,
+  vehicleDims: {
+    car: { halfLength: 2.25, frontOffset: 2.31, rearOffset: 2.31, width: 1.5, height: 0.22, depth: 0.08, frontY: 0.95, rearY: 0.95 },
+    bus: { halfLength: 5.25, frontOffset: 5.31, rearOffset: 5.31, width: 2.0, height: 0.28, depth: 0.1, frontY: 1.25, rearY: 1.25 },
+    train: { halfLength: 21.0, frontOffset: 21.06, rearOffset: 21.06, width: 2.4, height: 0.36, depth: 0.12, frontY: 2.1, rearY: 2.1 }
+  }
+};
+export function trafficNightLightActive(hour, interior) {
+  if (interior) return false;
+  const n = Number(hour);
+  if (!Number.isFinite(n)) return false;
+  const h = ((n % 24) + 24) % 24;
+  return h >= TRAFFIC_LIGHT_CFG.nightStartHour || h < TRAFFIC_LIGHT_CFG.nightEndHour;
+}
+function trafficVehicleKind(v) {
+  const k = String((v && (v.kind || v.type || v.vehicleKind)) || '').toLowerCase();
+  if (k.includes('bus') || k === 'linienbus') return 'bus';
+  if (k.includes('train') || k.includes('rb18') || k.includes('zug')) return 'train';
+  return 'car';
+}
+export function trafficVehicleDims(kind) {
+  return TRAFFIC_LIGHT_CFG.vehicleDims[trafficVehicleKind({ kind })] || TRAFFIC_LIGHT_CFG.vehicleDims.car;
+}
+export function computeVehicleLightTransforms(vehicles) {
+  if (!Array.isArray(vehicles)) return [];
+  const out = [];
+  vehicles.forEach((v, idx) => {
+    if (!v || typeof v !== 'object') return;
+    const kind = trafficVehicleKind(v);
+    const dims = trafficVehicleDims(kind);
+    let x = Number(v.x); let z = Number(v.z); let y = Number(v.y); let yaw = Number(v.yaw);
+    if ((!Number.isFinite(x) || !Number.isFinite(z)) && v.road && Number.isFinite(Number(v.u))) {
+      const p = highwayCarPos(v);
+      x = p.x; z = p.z; y = p.y; yaw = p.yaw;
+    }
+    if (kind === 'train' && !Number.isFinite(x)) x = TRAIN_CFG.x;
+    if (kind === 'train' && Number.isFinite(z) && v.isTrainState) z -= 21.5;
+    if (!Number.isFinite(x)) x = 0;
+    if (!Number.isFinite(z)) z = 0;
+    if (!Number.isFinite(y)) y = kind === 'train' ? 0.35 : 0;
+    if (!Number.isFinite(yaw)) yaw = 0;
+    const frontOffset = Number.isFinite(Number(v.frontOffset)) ? Number(v.frontOffset) : dims.frontOffset;
+    const rearOffset = Number.isFinite(Number(v.rearOffset)) ? Number(v.rearOffset) : dims.rearOffset;
+    const width = Number.isFinite(Number(v.width)) ? Number(v.width) : dims.width;
+    const height = Number.isFinite(Number(v.height)) ? Number(v.height) : dims.height;
+    const depth = Number.isFinite(Number(v.depth)) ? Number(v.depth) : dims.depth;
+    const frontY = Number.isFinite(Number(v.frontY)) ? Number(v.frontY) : dims.frontY;
+    const rearY = Number.isFinite(Number(v.rearY)) ? Number(v.rearY) : dims.rearY;
+    const sy = Math.sin(yaw); const cy = Math.cos(yaw);
+    const front = { x: x + frontOffset * sy, y: y + frontY, z: z + frontOffset * cy, yaw, width, height, depth, offset: frontOffset };
+    const rear = { x: x - rearOffset * sy, y: y + rearY, z: z - rearOffset * cy, yaw, width, height, depth, offset: rearOffset };
+    out.push({
+      id: v.id !== undefined ? v.id : (kind === 'bus' ? 'bus' : kind === 'train' ? 'train' : `car-${idx}`),
+      kind, x, y, z, yaw, width, height, depth,
+      halfLength: Number.isFinite(Number(v.halfLength)) ? Number(v.halfLength) : dims.halfLength,
+      front, rear
+    });
+  });
+  return out;
+}
+export function createTrafficNightLights(totalVehicles) {
+  const count = Math.max(1, Math.floor(Number(totalVehicles) || 0)) || 1;
+  const group = new THREE.Group();
+  group.name = 'hesepe-traffic-night-lights';
+  group.userData.isDynamicEffect = true;
+  const frontMat = new THREE.MeshStandardMaterial({
+    color: TRAFFIC_LIGHT_CFG.frontColor, emissive: TRAFFIC_LIGHT_CFG.frontColor,
+    emissiveIntensity: TRAFFIC_LIGHT_CFG.frontEmissiveIntensity, roughness: 0.4, metalness: 0
+  });
+  const rearMat = new THREE.MeshStandardMaterial({
+    color: TRAFFIC_LIGHT_CFG.rearColor, emissive: TRAFFIC_LIGHT_CFG.rearColor,
+    emissiveIntensity: TRAFFIC_LIGHT_CFG.rearEmissiveIntensity, roughness: 0.4, metalness: 0
+  });
+  const frontMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), frontMat, count);
+  frontMesh.name = 'hesepe-traffic-headlights';
+  const rearMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), rearMat, count);
+  rearMesh.name = 'hesepe-traffic-taillights';
+  for (const m of [frontMesh, rearMesh]) {
+    m.userData.isDynamicEffect = true;
+    m.frustumCulled = false;
+    m.castShadow = false;
+    m.receiveShadow = false;
+    m.visible = false;
+    group.add(m);
+  }
+  group.userData.vehicleCount = count;
+  return { group, frontMesh, headlightMesh: frontMesh, rearMesh, taillightMesh: rearMesh, frontMat, rearMat, headlightMat: frontMat, taillightMat: rearMat, count };
+}
+export function stepTrafficNightLights(hour, interior, vehicles) {
+  const active = trafficNightLightActive(hour, interior);
+  const transforms = computeVehicleLightTransforms(vehicles);
+  return { active, visible: active, transforms, count: transforms.length, frontCount: transforms.length, rearCount: transforms.length };
+}
+export function syncTrafficNightLights(lights, hour, interior, vehicles) {
+  const step = stepTrafficNightLights(hour, interior, vehicles);
+  if (!lights || !lights.frontMesh || !lights.rearMesh) return step;
+  const active = step.active;
+  lights.frontMesh.visible = active;
+  lights.rearMesh.visible = active;
+  if (lights.group) lights.group.visible = active;
+  if (!active) return step;
+  const dummy = new THREE.Object3D();
+  const apply = (mesh, key) => {
+    const n = Math.min(mesh.count, step.transforms.length);
+    for (let i = 0; i < mesh.count; i++) {
+      if (i < n) {
+        const t = step.transforms[i][key];
+        dummy.position.set(t.x, t.y, t.z);
+        dummy.rotation.set(0, t.yaw, 0);
+        dummy.scale.set(t.width, t.height, t.depth);
+      } else {
+        dummy.position.set(0, -10, 0);
+        dummy.rotation.set(0, 0, 0);
+        dummy.scale.set(0.0001, 0.0001, 0.0001);
+      }
+      dummy.updateMatrix();
+      mesh.setMatrixAt(i, dummy.matrix);
+    }
+    mesh.instanceMatrix.needsUpdate = true;
+  };
+  apply(lights.frontMesh, 'front');
+  apply(lights.rearMesh, 'rear');
+  return step;
+}
+
 /* Kreisende Vögel über drei Thermiken, nur am Tageshimmel sichtbar. */
 export const BIRD_CENTERS = [
   { x: 180, z: 30, r: 55, h: 46 },
@@ -3410,6 +3544,25 @@ export function buildHesepeWorld(opts = {}) {
   group.add(trainGroup);
   const trainState = trainInit();
 
+  /* Abend-/Nacht-Lichter fuer den gesamten Verkehr (Pfeiler 9):
+     2 InstancedMeshes (Front warmweiss, Rear tiefrot), 0 PointLights.
+     Positionen folgen exakt den Fahrzeugmitten + yaw; Bus/RB18 mit
+     eigener Breite/Hoehe. Nur abends/nachts draussen sichtbar. */
+  const trafficLights = createTrafficNightLights(hwCars.length + 2);
+  group.add(trafficLights.group);
+  function currentTrafficVehicles() {
+    const vehicles = hwCars.map((c, i) => {
+      const p = highwayCarPos(c);
+      return { id: `car-${i}`, kind: 'car', road: c.road, x: p.x, y: p.y, z: p.z, yaw: p.yaw };
+    });
+    vehicles.push({ id: 'bus', kind: 'bus', x: busState.x, y: 0, z: busState.z, yaw: busState.yaw });
+    vehicles.push({ id: 'train', kind: 'train', x: TRAIN_CFG.x, y: 0.35, z: trainState.z - 21.5, yaw: 0 });
+    return vehicles;
+  }
+  function stepTrafficNightLights(hour, interior, vehicles) {
+    return syncTrafficNightLights(trafficLights, hour, interior, vehicles);
+  }
+
   // Vögel: ein einziges Dreiecks-Netz für alle Tiere.
   const birds = birdsInit();
   const birdPositions = new Float32Array(birds.length * 6 * 3);
@@ -4357,6 +4510,7 @@ export function buildHesepeWorld(opts = {}) {
     busGroup.rotation.y = busState.yaw;
     trainStep(trainState, step);
     trainGroup.position.set(TRAIN_CFG.x, 0.35, trainState.z);
+    stepTrafficNightLights(ctx.hour, ctx.interior, currentTrafficVehicles());
     const dayUp = !ctx.interior && Number(ctx.dayElev || 1) > 0.18;
     birdMesh.visible = dayUp;
     if (dayUp) updateBirdMeshes(elapsed);
@@ -4518,6 +4672,12 @@ export function buildHesepeWorld(opts = {}) {
         wetness: Math.round((rainPuddleState.wetness || 0) * 100) / 100,
         count: RAIN_PUDDLE_CFG.count
       },
+      trafficLights: {
+        visible: trafficLights.frontMesh.visible && trafficLights.rearMesh.visible,
+        active: trafficLights.frontMesh.visible && trafficLights.rearMesh.visible,
+        vehicles: hwCars.length + 2, cars: hwCars.length, bus: 1, train: 1,
+        frontCount: hwCars.length + 2, rearCount: hwCars.length + 2
+      },
       contract: contractSnapshot(contractState),
       contractRing: contractRing.visible
         ? { x: contractRing.position.x, z: contractRing.position.z }
@@ -4570,7 +4730,8 @@ export function buildHesepeWorld(opts = {}) {
       courtyardBenches: COURTYARD_PROP_LAYOUT.benches.length,
       courtyardBoards: COURTYARD_PROP_LAYOUT.infoBoards.length,
       courtyardRacks: COURTYARD_PROP_LAYOUT.bikeRacks.length,
-      courtyardBollards: COURTYARD_PROP_LAYOUT.bollards.length
+      courtyardBollards: COURTYARD_PROP_LAYOUT.bollards.length,
+      trafficLights: hwCars.length + 2
     },
     cars: hwCars, bus: busState, train: trainState, birds,
     clouds: cloudClusters, lanternPts,
@@ -4596,6 +4757,7 @@ export function buildHesepeWorld(opts = {}) {
     bulliParticleMesh, bulliParticles: bulliParticleState,
     fireflyMesh, fireflies: fireflyState, fireflyMat,
     rainPuddleMesh, rainPuddles: rainPuddleState,
+    trafficLights, currentTrafficVehicles, stepTrafficNightLights, syncTrafficNightLights,
     syncBulliParticleMeshes, syncFireflyMeshes, syncRainPuddleMeshes,
     canalBarge: bargeState, farmTractor: tractorState, birdFlock: flockState,
     bargeGroup, tractorGroup, storkMesh, bargeLightMat, tractorLampMat, syncRuralWorld,
