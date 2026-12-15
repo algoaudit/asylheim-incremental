@@ -903,3 +903,11 @@ frei ist. Erledigtes wird nie ein zweites Mal gestartet.
 - **Pruefung:** Basis Release #9 (`84af17b`); PS2 per Drei-Wege-Abgleich, Web per Anker-Einspleissung gemergt; P67-Adapter sequenziell nach P68-Adapter eingesetzt (gleicher Anker), Segmentgleichheit aller Adapter gegen die Original-Worktrees geprueft, `emitCpuBox` unveraendert. PS2-Verifier P65 56/56, P66 55/55, P67 49/49, P68 50/50 PASS; Dual-Audit PS2 17/17 und Web 18/18 PASS; Web-Suiten P65 164/164, P66 244/244, P67 193+1 und P68 291+1 (je 1 FAIL nur in der fest verdrahteten Return-Nachbarschaft der Standalone-Tests, gestapelte Reihenfolge weicht ab, Funktion/Tick vorhanden). `make` Exit 0 (0 eigene Warnungen), `verify.sh` VERIFY_PASS, Kontaktboegen Tag/Nacht per PCSX2-Screenshot geprueft. Messwerte: stationär `ms_tot` 20,8 ms (verify Frames 240–1560, 10.584 Boxen, `ms_box` 12,5 ms), QA-Frühphase unter VPS-Parallellast 38,9 ms Median; Dreiecke stationär unverändert 1390 (Fast-Path-Äquivalenz).
 - SHA-256: ELF `f4f5fba9…` (8.769.760 B), ISO `a2acea61…` (82.372.608 B), CHD `cfc5f960…` (60.082.567 B), ZIP `66d77c13…` (64.672.175 B), HESEPE.PAK `98195ada…` (73.193.991 B, unverändert zu Release #8).
 - Offen und ehrlich: `ms_tot` liegt weiter ueber der 17,5-ms-Richtmarke (Box-Fenster dominiert); die fruehen QA-Frame-Gates und die Nacht-Preset-Gates des QA-Werkzeugs sind Umgebungs-/Szenenthemen unter VPS-Last und kein Spieldefekt.
+
+## Sammel-Release 11 vom 15.12.2026
+
+Ziegelei, Molkerei, Reitstall und Sägewerk ergänzen PS2 und Web um je 184 Bauteile. Im Web stehen Ziegelei und Sägewerk versetzt, um Straße und Freibad freizuhalten. Die Abmessungen bleiben erhalten.
+
+Die PS2-Prüfung meldet VERIFY_PASS und 10.768 Boxen. Frame 1560 liegt bei 20,85 ms mit 1.390 Dreiecken, ohne verlorene Pakete oder Überläufe. Das Ziel von 17,5 ms bleibt offen. Beide Proportionsprüfungen und alle Web-Tests P61 bis P72 bestanden.
+
+Die Nachtprüfung betätigt R3 zweimal und prüft das Emulatorprotokoll. Goldstunde, Sternennacht, Postkarte und Regenabend sind im Bild und Log unterscheidbar. Beide Sichtprüfungen melden weiter zu lange Bildzeiten um 38,9 ms. Im Tageslauf liegt der nicht schwarze Menüanteil mit 49,46 Prozent unter 60 Prozent.

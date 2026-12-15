@@ -30105,6 +30105,1534 @@ export function updateFreibadP68(p68, step, hour, elapsed) {
   return { glowFaces, glowIntensity, baseIntensity, pulse };
 }
 
+/* Grafik-Detail Pfeiler 69 (Web, 1:1-Massstab, Spieler 1,75 m):
+   Ziegelei exakt nach gta_ps2_gfx_ziegelei_p69.h (46 Boxen) als
+   EINE Gruppe `hesepe-ziegelei-p69` (userData.isDynamicEffect =
+   true, 0 PointLights): Ofenhalle 16 x 9,4 m mit Ziegelwaenden
+   bis 4,20 m, offener Front (2 Eckpfeiler, 10 m Oeffnung),
+   Dachtraufe bis 5,20 m und Giebelstufe bis 6,50 m; verjuengter
+   Rundschornstein in 3 Stufen mit Kopfring bis 12,00 m;
+   3 gestufte Ziegelstapel (Basis bis 1,05 m, Oberstufe bis
+   1,65 m); Tongrube mit heller Tonflaeche (0,18 m) und 4
+   Erdwaellen (0,65 m); 2 Trockengestelle mit Pfosten bis
+   2,30 m und Lattenrost bei 1,15..1,30 m; Schmalspurgleis
+   (2 Schienen) mit Kippwagen vor der Hallenfront; Buerohuette
+   5,2 x 3,8 m mit flachem Dach bis 3,05 m und Tuer an der
+   Suedseite; Zaun (1,60 m) auf der Grenze 43,9 x 29,9 m mit
+   Tor in der Suedluecke; 2 Hofleuchten mit emissiven Koepfen
+   (3,40..3,62 m). Alle 46 Boxen stehen mit echten Massen an
+   ihrer PS2-Tabellenposition (gespiegelt: Web-x = PS2-x - 46,
+   Web-z = 6 - PS2-y gegenueber der PS2-Mitte (150,-250)) exakt
+   auf heightAt(x, z) (Standard: groundHeightAt); Leuchtenkoepfe
+   laufen ueber ziegeleiP69GlowAt (Tag/Nacht) mit feinem Puls in
+   updateZiegeleiP69. Web-Lage: freie Wiese bei (104, 256),
+   Fussabdruck-Kante >= 44 m ab der B68-Fahrbahnkante, >= 240 m
+   ab Gleisachse x = 360 und Mitte >= 25 m ab jedem
+   Bestands-Pfeiler-Punkt P19 bis P68 (der PS2-Entwurfspunkt
+   (150,-250) laege in der Web-Welt 0,5 m neben der B68 und wird
+   deshalb wie bei P68 auf diese freie Flaeche verlegt).
+   Statisches Mesh-Budget unveraendert. */
+export const ZIEGELEI_P69_CFG = {
+  reference: { playerH: 1.75 },
+  clearance: { minRoadClearM: 4.5, minRailClearM: 11, minPillarCenterM: 25 },
+  kilnHall: {
+    wallH: 4.2, wallT: 0.4, eaveTopY: 5.2, topY: 6.5,
+    wallNColor: 0x9e5844, wallWColor: 0x9e5844, wallEColor: 0xa25c46,
+    pierColor: 0x96523e, eaveColor: 0x484a52, topColor: 0x52545c
+  },
+  chimney: {
+    topY: 12.0, rimTopY: 12.0,
+    shaftAColor: 0xa65e48, shaftBColor: 0xa05a46, shaftCColor: 0x9a5642,
+    rimColor: 0x787068
+  },
+  brickStack: {
+    baseH: 1.05, topY: 1.65,
+    colorA: 0xac6040, colorATop: 0xb86a48, colorB: 0xa65a3c,
+    colorBTop: 0xb26444, colorC: 0xb06646, colorCTop: 0xba6e4c
+  },
+  clayPit: {
+    surfaceH: 0.18, wallH: 0.65,
+    surfaceColor: 0xd6c6a2, wallColor: 0x967c58, wallSideColor: 0x907652
+  },
+  dryingRack: {
+    postTopY: 2.3, slatBottomY: 1.15, slatTopY: 1.3,
+    postColor: 0x806646, slatColor: 0xa88a60
+  },
+  narrowTrack: {
+    railTopY: 0.24, wagonTopY: 1.05,
+    railColor: 0x606268, wagonBedColor: 0x585a60, wagonSideColor: 0x683e2c
+  },
+  officeHut: {
+    bodyH: 2.6, topY: 3.05, doorBottomY: 0.25, doorTopY: 2.05,
+    bodyColor: 0xb09670, roofColor: 0x4e5058, doorColor: 0x344a3a
+  },
+  fence: {
+    height: 1.6, gateColor: 0x3e6096, panelColor: 0x687076
+  },
+  lamps: {
+    count: 2, totalH: 3.62, headY0: 3.4, headY1: 3.62, shaftTopY: 3.4,
+    postColor: 0x60646a, headColor: 0xffeec8,
+    dayIntensity: 0.35, nightIntensity: 2.2, pulseAmp: 0.15
+  }
+};
+export const ZIEGELEI_P69_LAYOUT = {
+  site: {
+    id: 'ziegelei-hesepe', label: 'Ziegelei Hesepe',
+    x: 104, z: 256, ry: 0, footprintR: 26.53, roadDistM: 76, trackDistM: 256,
+    footprint: { hw: 21.96, hd: 14.9 }
+  },
+  kilnHall: {
+    id: 'ofenhalle', label: 'Ofenhalle der Ziegelei mit offener Front',
+    x: 92, z: 248, ry: 0, footprintR: 10.26, roadDistM: 88, trackDistM: 268,
+    footprint: { hw: 8.6, hd: 5.6 }
+  },
+  chimney: {
+    id: 'schornstein', label: 'Verjuengter Rundschornstein der Ziegelei, 12 m',
+    x: 103, z: 246, ry: 0, footprintR: 2.12, roadDistM: 77, trackDistM: 257,
+    footprint: { hw: 1.5, hd: 1.5 }
+  },
+  stacks: [
+    {
+      id: 'stapel-a', label: 'Ziegelstapel A der Ziegelei',
+      x: 90, z: 258, ry: 0, footprintR: 2.72, roadDistM: 90, trackDistM: 270,
+      footprint: { hw: 2.3, hd: 1.45 }
+    },
+    {
+      id: 'stapel-b', label: 'Ziegelstapel B der Ziegelei',
+      x: 98, z: 259.5, ry: 0, footprintR: 2.72, roadDistM: 82, trackDistM: 262,
+      footprint: { hw: 2.3, hd: 1.45 }
+    },
+    {
+      id: 'stapel-c', label: 'Ziegelstapel C der Ziegelei',
+      x: 106, z: 258, ry: 0, footprintR: 2.72, roadDistM: 74, trackDistM: 254,
+      footprint: { hw: 2.3, hd: 1.45 }
+    }
+  ],
+  clayPit: {
+    id: 'tongrube', label: 'Tongrube der Ziegelei mit Erdwaellen',
+    x: 117, z: 265, ry: 0, footprintR: 7.77, roadDistM: 63, trackDistM: 243,
+    footprint: { hw: 6.6, hd: 4.1 }
+  },
+  dryingRacks: [
+    {
+      id: 'trockengestell-a', label: 'Trockengestell A der Ziegelei',
+      x: 111, z: 245, ry: 0, footprintR: 2.85, roadDistM: 69, trackDistM: 249,
+      footprint: { hw: 2.8, hd: 0.55 }
+    },
+    {
+      id: 'trockengestell-b', label: 'Trockengestell B der Ziegelei',
+      x: 111, z: 249.5, ry: 0, footprintR: 2.85, roadDistM: 69, trackDistM: 249,
+      footprint: { hw: 2.8, hd: 0.55 }
+    }
+  ],
+  narrowTrack: {
+    id: 'schmalspur', label: 'Schmalspurgleis mit Kippwagen vor der Ofenhalle',
+    x: 98.5, z: 262, ry: 0, footprintR: 11.53, roadDistM: 81.5, trackDistM: 261.5,
+    footprint: { hw: 11.5, hd: 0.89 }
+  },
+  officeHut: {
+    id: 'buerohuette', label: 'Buerohuette der Ziegelei',
+    x: 120, z: 247, ry: 0, footprintR: 3.64, roadDistM: 60, trackDistM: 240,
+    footprint: { hw: 2.9, hd: 2.2 }
+  },
+  lamps: [
+    {
+      id: 'hoflampe-1', label: 'Hofleuchte West der Ziegelei',
+      x: 85, z: 268, ry: 0, footprintR: 0.34, roadDistM: 95, trackDistM: 275,
+      footprint: { hw: 0.24, hd: 0.24 }
+    },
+    {
+      id: 'hoflampe-2', label: 'Hofleuchte Ost der Ziegelei',
+      x: 109, z: 269.5, ry: 0, footprintR: 0.34, roadDistM: 71, trackDistM: 251,
+      footprint: { hw: 0.24, hd: 0.24 }
+    }
+  ]
+};
+export function ziegeleiP69GlowAt(hour) {
+  return ruralLightOnAt(hour)
+    ? ZIEGELEI_P69_CFG.lamps.nightIntensity
+    : ZIEGELEI_P69_CFG.lamps.dayIntensity;
+}
+
+/* Ziegelei als EINE Gruppe `hesepe-ziegelei-p69`
+   (userData.isDynamicEffect = true, 0 PointLights) mit
+   13 Untergruppen (Ofenhalle, Schornstein, 3 Stapel,
+   Tongrube, 2 Trockengestelle, Schmalspur mit Wagen,
+   Buerohuette, Zaun mit Tor und 2 Hofleuchten) und exakt
+   46 Boxen der PS2-Tabelle. Jede Untergruppe steht auf
+   heightAt(Anker) (Standard: groundHeightAt) relativ zur
+   Anlagenmitte und traegt kind/id/label/x/z/ry/groundY/
+   Fussabdruck in ihren userData; jede Box wird zusaetzlich
+   exakt auf heightAt(Boxmitte) gesetzt. Leuchtenkoepfe
+   werden von updateZiegeleiP69 ueber ziegeleiP69GlowAt plus
+   feinem elapsed-Puls geschaltet. */
+export function createZiegeleiP69(heightAt = groundHeightAt) {
+  const hAt = typeof heightAt === 'function' ? heightAt : groundHeightAt;
+  const C = ZIEGELEI_P69_CFG;
+  const L = ZIEGELEI_P69_LAYOUT;
+  const root = new THREE.Group();
+  root.name = 'hesepe-ziegelei-p69';
+  root.userData.isDynamicEffect = true;
+  const siteGy = hAt(L.site.x, L.site.z);
+  root.position.set(L.site.x, siteGy, L.site.z);
+  const part = (parent, w, h, d, mat, x, y, z, ry = 0) => {
+    const m = boxMesh(parent, w, h, d, mat, x, y, z, ry);
+    m.castShadow = true;
+    return m;
+  };
+  const sub = (parent, name, def, kind, extra = {}) => {
+    const gy = hAt(def.x, def.z);
+    const g = new THREE.Group();
+    g.name = name;
+    g.userData = {
+      isDynamicEffect: true, isZiegeleiP69: true, kind, id: def.id, label: def.label,
+      x: def.x, z: def.z, ry: def.ry, groundY: gy,
+      footprint: def.footprint, footprintR: def.footprintR,
+      roadDistM: def.roadDistM, trackDistM: def.trackDistM, ...extra
+    };
+    g.position.set(def.x - L.site.x, gy - siteGy, def.z - L.site.z);
+    g.rotation.y = def.ry || 0;
+    parent.add(g);
+    return g;
+  };
+  const glowMat = (colorHex, emissiveHex, dayIntensity) => new THREE.MeshStandardMaterial({
+    color: colorHex, emissive: emissiveHex, emissiveIntensity: dayIntensity,
+    roughness: 0.4, metalness: 0
+  });
+  let boxCount = 0;
+  /* Eine PS2-Tabellenbox an ihrer echten Web-Position:
+     lokal gegen den Untergruppen-Anker, Hoehe exakt auf
+     heightAt(Boxmitte) + cz (Tabellen-Hoehenmitte). */
+  const bx = (g, ax, az, agy, name, w, h, d, mat, wx, wz, cz, glow = false) => {
+    const m = part(g, w, h, d, mat, wx - ax, cz + (hAt(wx, wz) - agy), wz - az);
+    m.name = name;
+    boxCount++;
+    if (glow) {
+      m.castShadow = false;
+      m.userData = {
+        isZiegeleiP69: true, isZiegeleiP69Glow: true,
+        kind: 'hoflampeKopf', bottomY: cz - h / 2, topY: cz + h / 2
+      };
+    }
+    return m;
+  };
+  /* ----- Gruppe A: Ofenhalle, offene Front im Sueden ----- */
+  const KH = C.kilnHall;
+  const kilnGy = hAt(L.kilnHall.x, L.kilnHall.z);
+  const kiln = sub(root, 'ziegelei-ofenhalle-p69', L.kilnHall, 'ofenhalle', {
+    topY: kilnGy + KH.topY, eaveTopY: kilnGy + KH.eaveTopY
+  });
+  const wallNMat = stdMat(KH.wallNColor, 0.92, 0);
+  const wallWMat = stdMat(KH.wallWColor, 0.92, 0);
+  const wallEMat = stdMat(KH.wallEColor, 0.92, 0);
+  const pierMat = stdMat(KH.pierColor, 0.92, 0);
+  const eaveMat = stdMat(KH.eaveColor, 0.45, 0.65);
+  const gableMat = stdMat(KH.topColor, 0.45, 0.65);
+  bx(kiln, 92, 248, kilnGy, 'ziegelei-p69-ofenhalle-nordwand', 16, 4.2, 0.4, wallNMat, 92, 243.2, 2.1);
+  bx(kiln, 92, 248, kilnGy, 'ziegelei-p69-ofenhalle-westwand', 0.4, 4.2, 9.4, wallWMat, 84.2, 248.1, 2.1);
+  bx(kiln, 92, 248, kilnGy, 'ziegelei-p69-ofenhalle-ostwand', 0.4, 4.2, 9.4, wallEMat, 99.8, 248.1, 2.1);
+  bx(kiln, 92, 248, kilnGy, 'ziegelei-p69-ofenhalle-pfeiler-west', 3.0, 4.2, 0.4, pierMat, 85.5, 253, 2.1);
+  bx(kiln, 92, 248, kilnGy, 'ziegelei-p69-ofenhalle-pfeiler-ost', 3.0, 4.2, 0.4, pierMat, 98.5, 253, 2.1);
+  bx(kiln, 92, 248, kilnGy, 'ziegelei-p69-ofenhalle-traufe', 17.2, 1.0, 11.2, eaveMat, 92, 248, 4.7);
+  bx(kiln, 92, 248, kilnGy, 'ziegelei-p69-ofenhalle-giebel', 8.0, 1.3, 5.6, gableMat, 92, 248, 5.85);
+  /* ----- Gruppe B: Schornstein, verjuengt bis 12,00 m ----- */
+  const CH = C.chimney;
+  const chimneyGy = hAt(L.chimney.x, L.chimney.z);
+  const chimney = sub(root, 'ziegelei-schornstein-p69', L.chimney, 'schornstein', {
+    topY: chimneyGy + CH.topY
+  });
+  bx(chimney, 103, 246, chimneyGy, 'ziegelei-p69-schornstein-stufe-a', 3.0, 4.0, 3.0, stdMat(CH.shaftAColor, 0.92, 0), 103, 246, 2.0);
+  bx(chimney, 103, 246, chimneyGy, 'ziegelei-p69-schornstein-stufe-b', 2.5, 4.0, 2.5, stdMat(CH.shaftBColor, 0.92, 0), 103, 246, 6.0);
+  bx(chimney, 103, 246, chimneyGy, 'ziegelei-p69-schornstein-stufe-c', 2.0, 3.4, 2.0, stdMat(CH.shaftCColor, 0.92, 0), 103, 246, 9.7);
+  bx(chimney, 103, 246, chimneyGy, 'ziegelei-p69-schornstein-kopfring', 2.36, 0.6, 2.36, stdMat(CH.rimColor, 0.9, 0), 103, 246, 11.7);
+  /* ----- Gruppe C: 3 gestufte Ziegelstapel ----- */
+  const BS = C.brickStack;
+  const stackColors = [
+    [BS.colorA, BS.colorATop], [BS.colorB, BS.colorBTop], [BS.colorC, BS.colorCTop]
+  ];
+  L.stacks.forEach((def, si) => {
+    const gy = hAt(def.x, def.z);
+    const g = sub(root, `ziegelei-${def.id}-p69`, def, 'ziegelstapel', { topY: gy + BS.topY });
+    const suffix = def.id.replace('stapel-', '');
+    bx(g, def.x, def.z, gy, `ziegelei-p69-stapel-${suffix}-basis`, 4.6, BS.baseH, 2.9, stdMat(stackColors[si][0], 0.92, 0), def.x, def.z, 0.525);
+    bx(g, def.x, def.z, gy, `ziegelei-p69-stapel-${suffix}-oberstufe`, 3.6, 0.6, 2.1, stdMat(stackColors[si][1], 0.92, 0), def.x, def.z, 1.35);
+  });
+  /* ----- Gruppe C: Tongrube mit Tonflaeche und Erdwaellen ----- */
+  const CP = C.clayPit;
+  const pitGy = hAt(L.clayPit.x, L.clayPit.z);
+  const pit = sub(root, 'ziegelei-tongrube-p69', L.clayPit, 'tongrube', {
+    topY: pitGy + CP.wallH, surfaceTopY: pitGy + CP.surfaceH
+  });
+  const pitSurfaceMat = stdMat(CP.surfaceColor, 1.0, 0);
+  const pitWallMat = stdMat(CP.wallColor, 1.0, 0);
+  const pitSideMat = stdMat(CP.wallSideColor, 1.0, 0);
+  bx(pit, 117, 265, pitGy, 'ziegelei-p69-tongrube-flaeche', 12, CP.surfaceH, 7, pitSurfaceMat, 117, 265, 0.09);
+  bx(pit, 117, 265, pitGy, 'ziegelei-p69-tongrube-wall-nord', 13.2, CP.wallH, 0.6, pitWallMat, 117, 261.2, 0.325);
+  bx(pit, 117, 265, pitGy, 'ziegelei-p69-tongrube-wall-sued', 13.2, CP.wallH, 0.6, pitWallMat, 117, 268.8, 0.325);
+  bx(pit, 117, 265, pitGy, 'ziegelei-p69-tongrube-wall-west', 0.6, CP.wallH, 7, pitSideMat, 110.7, 265, 0.325);
+  bx(pit, 117, 265, pitGy, 'ziegelei-p69-tongrube-wall-ost', 0.6, CP.wallH, 7, pitSideMat, 123.3, 265, 0.325);
+  /* ----- Gruppe D: 2 Trockengestelle ----- */
+  const DR = C.dryingRack;
+  const rackPostMat = stdMat(DR.postColor, 0.88, 0);
+  const rackSlatMat = stdMat(DR.slatColor, 0.88, 0);
+  for (const def of L.dryingRacks) {
+    const gy = hAt(def.x, def.z);
+    const g = sub(root, `ziegelei-${def.id}-p69`, def, 'trockengestell', { topY: gy + DR.postTopY });
+    const suffix = def.id.replace('trockengestell-', '');
+    bx(g, def.x, def.z, gy, `ziegelei-p69-gestell-${suffix}-pfosten-west`, 0.18, DR.postTopY, 0.18, rackPostMat, def.x - 2.8, def.z, 1.15);
+    bx(g, def.x, def.z, gy, `ziegelei-p69-gestell-${suffix}-pfosten-ost`, 0.18, DR.postTopY, 0.18, rackPostMat, def.x + 2.8, def.z, 1.15);
+    bx(g, def.x, def.z, gy, `ziegelei-p69-gestell-${suffix}-lattenrost`, 5.42, 0.15, 1.1, rackSlatMat, def.x, def.z, 1.225);
+  }
+  /* ----- Gruppe D: Schmalspurgleis mit Kippwagen ----- */
+  const NT = C.narrowTrack;
+  const trackGy = hAt(L.narrowTrack.x, L.narrowTrack.z);
+  const track = sub(root, 'ziegelei-schmalspur-p69', L.narrowTrack, 'schmalspur', {
+    topY: trackGy + NT.wagonTopY, railTopY: trackGy + NT.railTopY
+  });
+  const railMat = stdMat(NT.railColor, 0.35, 0.85);
+  const wagonBedMat = stdMat(NT.wagonBedColor, 0.45, 0.7);
+  const wagonSideMat = stdMat(NT.wagonSideColor, 0.5, 0.6);
+  bx(track, 98.5, 262, trackGy, 'ziegelei-p69-schiene-nord', 23, 0.12, 0.18, railMat, 98.5, 261.65, 0.18);
+  bx(track, 98.5, 262, trackGy, 'ziegelei-p69-schiene-sued', 23, 0.12, 0.18, railMat, 98.5, 262.35, 0.18);
+  bx(track, 98.5, 262, trackGy, 'ziegelei-p69-kippwagen-wanne', 3.2, 0.35, 1.7, wagonBedMat, 93, 262, 0.425);
+  bx(track, 98.5, 262, trackGy, 'ziegelei-p69-kippwagen-wand-nord', 3.2, 0.45, 0.16, wagonSideMat, 93, 261.19, 0.825);
+  bx(track, 98.5, 262, trackGy, 'ziegelei-p69-kippwagen-wand-sued', 3.2, 0.45, 0.16, wagonSideMat, 93, 262.81, 0.825);
+  /* ----- Gruppe E: Buerohuette mit Dach und Suedtuer ----- */
+  const OH = C.officeHut;
+  const hutGy = hAt(L.officeHut.x, L.officeHut.z);
+  const hut = sub(root, 'ziegelei-buerohuette-p69', L.officeHut, 'buerohuette', {
+    topY: hutGy + OH.topY, doorBottomY: hutGy + OH.doorBottomY, doorTopY: hutGy + OH.doorTopY
+  });
+  bx(hut, 120, 247, hutGy, 'ziegelei-p69-buerohuette-koerper', 5.2, OH.bodyH, 3.8, stdMat(OH.bodyColor, 0.88, 0), 120, 247, 1.3);
+  bx(hut, 120, 247, hutGy, 'ziegelei-p69-buerohuette-dach', 5.8, 0.45, 4.4, stdMat(OH.roofColor, 0.45, 0.65), 120, 247, 2.825);
+  bx(hut, 120, 247, hutGy, 'ziegelei-p69-buerohuette-tuer', 1.0, 1.8, 0.1, stdMat(OH.doorColor, 0.5, 0.5), 120, 248.95, 1.15);
+  /* ----- Gruppe F: Zaun auf der Grenze mit Tor im Suedzaun ----- */
+  const FE = C.fence;
+  const fence = new THREE.Group();
+  fence.name = 'ziegelei-zaun-p69';
+  fence.userData = {
+    isDynamicEffect: true, isZiegeleiP69: true, kind: 'zaun',
+    id: L.site.id, label: L.site.label,
+    x: L.site.x, z: L.site.z, ry: 0, groundY: siteGy,
+    footprint: L.site.footprint, footprintR: L.site.footprintR,
+    roadDistM: L.site.roadDistM, trackDistM: L.site.trackDistM,
+    topY: siteGy + FE.height
+  };
+  root.add(fence);
+  const fenceMat = stdMat(FE.panelColor, 0.5, 0.65);
+  const gateMat = stdMat(FE.gateColor, 0.5, 0.65);
+  bx(fence, 104, 256, siteGy, 'ziegelei-p69-zaun-nord', 43.8, FE.height, 0.12, fenceMat, 104, 241.1, 0.8);
+  bx(fence, 104, 256, siteGy, 'ziegelei-p69-zaun-sued-west', 25.9, FE.height, 0.12, fenceMat, 95.05, 270.9, 0.8);
+  bx(fence, 104, 256, siteGy, 'ziegelei-p69-zaun-sued-ost', 14.9, FE.height, 0.12, fenceMat, 118.45, 270.9, 0.8);
+  bx(fence, 104, 256, siteGy, 'ziegelei-p69-zaun-ost', 0.12, FE.height, 29.68, fenceMat, 125.9, 256, 0.8);
+  bx(fence, 104, 256, siteGy, 'ziegelei-p69-zaun-west', 0.12, FE.height, 29.68, fenceMat, 82.1, 256, 0.8);
+  bx(fence, 104, 256, siteGy, 'ziegelei-p69-tor', 3.0, FE.height, 0.12, gateMat, 109.5, 270.9, 0.8);
+  /* ----- Gruppe G: 2 Hofleuchten, Koepfe 3,40..3,62 m ----- */
+  const LP = C.lamps;
+  const lampPostMat = stdMat(LP.postColor, 0.5, 0.65);
+  const lampHeadMat = glowMat(LP.headColor, 0xffeec8, LP.dayIntensity);
+  const lampGroundY = [];
+  for (const def of L.lamps) {
+    const gy = hAt(def.x, def.z);
+    lampGroundY.push(gy);
+    const g = sub(root, `ziegelei-${def.id}-p69`, def, 'hoflampe', {
+      topY: gy + LP.totalH,
+      headBottomY: gy + LP.headY0, headTopY: gy + LP.headY1
+    });
+    const suffix = def.id.replace('hoflampe-', '');
+    bx(g, def.x, def.z, gy, `ziegelei-p69-hoflampe-${suffix}-mast`, 0.14, LP.shaftTopY, 0.14, lampPostMat, def.x, def.z, 1.7);
+    bx(g, def.x, def.z, gy, `ziegelei-p69-hoflampe-${suffix}-kopf`, 0.48, LP.headY1 - LP.headY0, 0.48, lampHeadMat, def.x, def.z, 3.51, true);
+  }
+  root.userData.groupCount = root.children.length;
+  root.userData.boxCount = boxCount;
+  root.userData.kilnHallCount = 1;
+  root.userData.chimneyCount = 1;
+  root.userData.brickStackCount = L.stacks.length;
+  root.userData.clayPitCount = 1;
+  root.userData.dryingRackCount = L.dryingRacks.length;
+  root.userData.narrowTrackCount = 1;
+  root.userData.wagonCount = 1;
+  root.userData.officeHutCount = 1;
+  root.userData.fenceCount = 1;
+  root.userData.gateCount = 1;
+  root.userData.yardLampCount = L.lamps.length;
+  root.userData.siteGroundY = siteGy;
+  root.userData.kilnGroundY = kilnGy;
+  root.userData.chimneyGroundY = chimneyGy;
+  root.userData.pitGroundY = pitGy;
+  root.userData.trackGroundY = trackGy;
+  root.userData.hutGroundY = hutGy;
+  root.userData.lampGroundY = lampGroundY;
+  root.userData.lampMaterials = [lampHeadMat];
+  root.traverse((o) => { o.userData.isDynamicEffect = true; });
+  return root;
+}
+
+/* Schaltet die Hofleuchten-Koepfe ueber ziegeleiP69GlowAt
+   (tags 0,35, abends/nachts 2,2) mit feinem Puls ueber
+   elapsed (+-0,15, 2,1 rad/s, bei elapsed 0 exakt der
+   Basiswert). step wird wie bei den Nachbar-Pfeilern nur
+   als Takt-Eingabe angenommen und nicht fuer die
+   Intensitaet benoetigt. 0 neue PointLights. Nicht-finite
+   Werte fallen auf Tag (12:00 Uhr) bzw. 0 s zurueck.
+   Ohne Baum: Zaehler 0, die Intensitaeten trotzdem als
+   reine Regeln zurueckgegeben. */
+export function updateZiegeleiP69(p69, step, hour, elapsed) {
+  const baseIntensity = ziegeleiP69GlowAt(hour);
+  const eRaw = Number(elapsed);
+  const eNorm = Number.isFinite(eRaw) ? eRaw : 0;
+  const pulse = ZIEGELEI_P69_CFG.lamps.pulseAmp * Math.sin(eNorm * 2.1);
+  const glowIntensity = Math.max(0, baseIntensity + pulse);
+  let glowFaces = 0;
+  if (p69 && typeof p69.traverse === 'function') {
+    p69.traverse((o) => {
+      if (!o || !o.userData || !o.material || !('emissiveIntensity' in o.material)) return;
+      if (o.userData.isZiegeleiP69Glow) {
+        o.material.emissiveIntensity = glowIntensity;
+        glowFaces++;
+      }
+    });
+  }
+  return { glowFaces, glowIntensity, baseIntensity, pulse };
+}
+
+/* Grafik-Detail Pfeiler 70 (Web, 1:1-Massstab, Spieler 1,75 m):
+   Molkerei als EINE Gruppe `hesepe-molkerei-p70`
+   (userData.isDynamicEffect = true, 0 PointLights): weiss
+   getuente Haupthalle 14,0 x 10,0 m (Sockel bis 0,30 m,
+   Koerper bis 4,50 m, Dachplatte bis 4,80 m) mit Laderampe
+   suedlich (Oberkante 1,00 m), Vordach bei 3,20 m auf
+   2 Stuetzen, Schiebetor (1,00..2,50 m) mit Laufschiene
+   und hellem Fensterband, gestufte Milchkanne-Rampe
+   (Stufen-Oberkanten 0,75 / 0,50 / 0,25 m) mit 6
+   Milchkanne, Tankwagen-Bucht mit Betonplatte und
+   2 gelben Pufferpfosten, Kessel (2,60 m) mit
+   Schornstein bis genau 6,50 m Oberkante, Buero-Anbau
+   (Koerper bis 2,80 m, Dach bis 3,00 m) mit Tuer,
+   leuchtendem Fenster (1,40..2,40 m) und leuchtendem
+   Schild darueber, 3 Kistenstapel zu je 2 Kisten,
+   Zaun 1,70 m auf der Grundstuecksgrenze mit Tor im
+   Suedzaun und 2 Hofleuchten am Tor (Mast bis 3,20 m,
+   leuchtender Kopf 3,20..3,42 m). Genau 46 Boxen
+   (10 Halle, 9 Rampe, 3 Tankbucht, 3 Kessel, 5 Buero,
+   16 Hof einschliesslich Leuchten) zeilengenau nach
+   gta_ps2_gfx_molkerei_p70.h: Web-x = PS2-x,
+   Web-z = -PS2-y (Nord gespiegelt), Hoehe = PS2-z.
+   Alle Teile stehen exakt ab heightAt(x, z) (Standard:
+   groundHeightAt); Buero-Fenster, Buero-Schild und
+   Hofleuchten laufen ueber molkereiP70GlowAt (Tag/Nacht)
+   mit feinem Puls in updateMolkereiP70. Web-Lage: Anlage
+   bei (-300, -200), Fussabdruck-Kante >= 4,5 m ab jeder
+   Fahrbahn-Mittellinie, >= 11 m ab Gleisachse x = 360 und
+   Mitte >= 25 m ab jedem Bestands-Pfeiler-Punkt P19 bis
+   P68. Statisches Mesh-Budget unveraendert. */
+export const MOLKEREI_P70_CFG = {
+  reference: { playerH: 1.75 },
+  clearance: { minRoadClearM: 4.5, minRailClearM: 11, minPillarCenterM: 25 },
+  boxes: { total: 46, hall: 10, ramp: 9, tanker: 3, boiler: 3, office: 5, yard: 16, glow: 4 },
+  hall: {
+    plinthTopY: 0.3, bodyTopY: 4.5, roofTopY: 4.8, dockTopY: 1.0,
+    canopyBottomY: 3.05, canopyTopY: 3.2, doorBottomY: 1.0, doorTopY: 2.5,
+    railCenterY: 2.575, windowBottomY: 1.6, windowTopY: 2.6,
+    plinthColor: 0xa8a69e, bodyColor: 0xeeece4, roofColor: 0x606874,
+    dockColor: 0xc4c6c0, canopyColor: 0x96a896, postColor: 0x5a6066,
+    doorColor: 0x466078, railColor: 0x3c4046, windowColor: 0xb4dce6
+  },
+  ramp: {
+    stepTopYs: [0.75, 0.5, 0.25], canCount: 6, canSize: 0.52, canH: 0.85,
+    stepColorA: 0xbcbeb8, stepColorB: 0xc4c6c0, stepColorC: 0xcccec8,
+    canColorA: 0xbec3c8, canColorB: 0xcdd2d7
+  },
+  tanker: {
+    slabTopY: 0.12, postTopY: 1.12,
+    slabColor: 0xc4c6c0, postColor: 0xe6be28
+  },
+  boiler: {
+    bodyTopY: 2.6, chimneyTopY: 6.2, capTopY: 6.5, totalH: 6.5,
+    bodyColor: 0x966e5a, chimneyColor: 0xaa5a46, capColor: 0x3c3c40
+  },
+  office: {
+    bodyTopY: 2.8, roofTopY: 3.0, doorBottomY: 0.2, doorTopY: 2.0,
+    windowBottomY: 1.4, windowTopY: 2.4, signBottomY: 2.45, signTopY: 2.75,
+    wallColor: 0xe8e0c8, roofColor: 0x50545a, doorColor: 0x785432,
+    windowColor: 0xffdc96, signColor: 0xffc85a
+  },
+  yard: {
+    fenceH: 1.7, fenceTopY: 1.7, crateCount: 6, fencePanelCount: 5,
+    crateLoColor: 0xaa8250, crateHiColor: 0xb8905e,
+    fenceColor: 0x606e68, gateColor: 0x346096, lampPostColor: 0x464a50
+  },
+  lamps: {
+    count: 2, totalH: 3.42, headY0: 3.2, headY1: 3.42, shaftTopY: 3.2,
+    postColor: 0x464a50, headColor: 0xffeec8,
+    dayIntensity: 0.35, nightIntensity: 2.2, pulseAmp: 0.15
+  }
+};
+export const MOLKEREI_P70_LAYOUT = {
+  site: {
+    id: 'molkerei-hofgelaende', label: 'Molkerei-Hofgelaende mit Zaun und Tor',
+    x: -300, z: -200, ry: 0, footprintR: 23.66, roadDistM: 232, trackDistM: 660,
+    footprint: { hw: 19.04, hd: 14.04 }
+  },
+  hall: {
+    id: 'molkerei-haupthalle', label: 'Weiss getuente Haupthalle mit Laderampe',
+    x: -308, z: -206, ry: 0, footprintR: 10.75, roadDistM: 238, trackDistM: 668,
+    footprint: { hw: 7.4, hd: 7.8 }
+  },
+  ramp: {
+    id: 'milchkanne-rampe', label: 'Gestufte Milchkanne-Rampe mit 6 Milchkanne',
+    x: -308, z: -198, ry: 0, footprintR: 3.88, roadDistM: 230, trackDistM: 668,
+    footprint: { hw: 3, hd: 2.46 }
+  },
+  tanker: {
+    id: 'tankwagen-bucht', label: 'Tankwagen-Bucht mit Platte und Pufferpfosten',
+    x: -288, z: -191.5, ry: 0, footprintR: 7.63, roadDistM: 224, trackDistM: 648,
+    footprint: { hw: 6.5, hd: 4 }
+  },
+  boiler: {
+    id: 'molkerei-kessel', label: 'Kessel mit Schornstein',
+    x: -297.5, z: -209, ry: 0, footprintR: 3.05, roadDistM: 241, trackDistM: 658,
+    footprint: { hw: 2, hd: 2.3 }
+  },
+  office: {
+    id: 'molkerei-buero', label: 'Buero-Anbau mit leuchtendem Fenster und Schild',
+    x: -297, z: -198, ry: 0, footprintR: 4, roadDistM: 230, trackDistM: 657,
+    footprint: { hw: 3.2, hd: 2.4 }
+  },
+  lamps: [
+    {
+      id: 'hofleuchte-1', label: 'Hofleuchte am Tor West',
+      x: -302.5, z: -187.5, ry: 0, footprintR: 0.4, roadDistM: 220, trackDistM: 663,
+      footprint: { hw: 0.3, hd: 0.3 }
+    },
+    {
+      id: 'hofleuchte-2', label: 'Hofleuchte am Tor Ost',
+      x: -297.5, z: -187.5, ry: 0, footprintR: 0.4, roadDistM: 220, trackDistM: 658,
+      footprint: { hw: 0.3, hd: 0.3 }
+    }
+  ]
+};
+export function molkereiP70GlowAt(hour) {
+  return ruralLightOnAt(hour)
+    ? MOLKEREI_P70_CFG.lamps.nightIntensity
+    : MOLKEREI_P70_CFG.lamps.dayIntensity;
+}
+
+/* Molkerei als EINE Gruppe `hesepe-molkerei-p70`
+   (userData.isDynamicEffect = true, 0 PointLights) mit
+   8 Untergruppen (Haupthalle, Milchkanne-Rampe,
+   Tankwagen-Bucht, Kessel, Buero-Anbau, Hof mit
+   Kistenstapeln, Zaun und Tor sowie 2 Hofleuchten).
+   Die 46 Boxen folgen zeilengenau der PS2-Tabelle
+   (Ofs. dx = PS2-x minus Gruppen-x, dz gespiegelt:
+   dz = -(PS2-y minus Gruppen-y), Hoehenmitte = PS2-cz,
+   Masse = doppelte PS2-Halbmase). Jede Untergruppe
+   steht exakt auf heightAt(x, z) (Standard:
+   groundHeightAt) relativ zur Anlagenmitte und traegt
+   kind/id/label/x/z/ry/groundY/Fussabdruck in ihren
+   userData. Buero-Fenster, Buero-Schild und
+   Hofleuchtenkoepfe werden von updateMolkereiP70 ueber
+   molkereiP70GlowAt plus feinem elapsed-Puls geschaltet. */
+export function createMolkereiP70(heightAt = groundHeightAt) {
+  const hAt = typeof heightAt === 'function' ? heightAt : groundHeightAt;
+  const C = MOLKEREI_P70_CFG;
+  const L = MOLKEREI_P70_LAYOUT;
+  const root = new THREE.Group();
+  root.name = 'hesepe-molkerei-p70';
+  root.userData.isDynamicEffect = true;
+  const siteGy = hAt(L.site.x, L.site.z);
+  root.position.set(L.site.x, siteGy, L.site.z);
+  const part = (parent, w, h, d, mat, x, y, z, ry = 0) => {
+    const m = boxMesh(parent, w, h, d, mat, x, y, z, ry);
+    m.castShadow = true;
+    return m;
+  };
+  const sub = (parent, name, def, kind, extra = {}) => {
+    const gy = hAt(def.x, def.z);
+    const g = new THREE.Group();
+    g.name = name;
+    g.userData = {
+      isDynamicEffect: true, isMolkereiP70: true, kind, id: def.id, label: def.label,
+      x: def.x, z: def.z, ry: def.ry, groundY: gy,
+      footprint: def.footprint, footprintR: def.footprintR,
+      roadDistM: def.roadDistM, trackDistM: def.trackDistM, ...extra
+    };
+    g.position.set(def.x - L.site.x, gy - siteGy, def.z - L.site.z);
+    g.rotation.y = def.ry || 0;
+    parent.add(g);
+    return g;
+  };
+  const glowMat = (colorHex, emissiveHex, dayIntensity) => new THREE.MeshStandardMaterial({
+    color: colorHex, emissive: emissiveHex, emissiveIntensity: dayIntensity,
+    roughness: 0.4, metalness: 0
+  });
+  /* ----- (1) Haupthalle: Dach bis 4,80 m (10 PS2-Boxen) ----- */
+  const H = C.hall;
+  const hallGy = hAt(L.hall.x, L.hall.z);
+  const hall = sub(root, 'molkerei-haupthalle-p70', L.hall, 'haupthalle', {
+    topY: hallGy + H.roofTopY, roofTopY: hallGy + H.roofTopY,
+    bodyTopY: hallGy + H.bodyTopY, dockTopY: hallGy + H.dockTopY,
+    canopyTopY: hallGy + H.canopyTopY, canopyBottomY: hallGy + H.canopyBottomY,
+    doorBottomY: hallGy + H.doorBottomY, doorTopY: hallGy + H.doorTopY,
+    windowBottomY: hallGy + H.windowBottomY, windowTopY: hallGy + H.windowTopY
+  });
+  const plinthMat = stdMat(H.plinthColor, 0.95, 0);
+  const hallBodyMat = stdMat(H.bodyColor, 0.95, 0);
+  const hallRoofMat = stdMat(H.roofColor, 0.5, 0.6);
+  const dockMat = stdMat(H.dockColor, 0.95, 0);
+  const canopyMat = stdMat(H.canopyColor, 0.5, 0.6);
+  const hallPostMat = stdMat(H.postColor, 0.5, 0.6);
+  const hallDoorMat = stdMat(H.doorColor, 0.5, 0.6);
+  const hallRailMat = stdMat(H.railColor, 0.5, 0.6);
+  const hallWindowMat = stdMat(H.windowColor, 0.35, 0.1);
+  const hallBox = (name, w, h, d, mat, x, cy, z) => {
+    const m = part(hall, w, h, d, mat, x, cy, z);
+    m.name = name;
+    return m;
+  };
+  hallBox('molkerei-p70-sockel', 14.6, 0.3, 10.6, plinthMat, 0, 0.15, 0);
+  hallBox('molkerei-p70-koerper', 14, 4.2, 10, hallBodyMat, 0, 2.4, 0);
+  hallBox('molkerei-p70-dachplatte', 14.8, 0.3, 10.8, hallRoofMat, 0, 4.65, 0);
+  hallBox('molkerei-p70-laderampe', 10, 1.0, 1.7, dockMat, 0, 0.5, 6.15);
+  hallBox('molkerei-p70-vordach', 10.8, 0.15, 2.8, canopyMat, 0, 3.125, 6.4);
+  hallBox('molkerei-p70-vordach-stuetze-west', 0.18, 2.05, 0.18, hallPostMat, -4.6, 2.025, 6.6);
+  hallBox('molkerei-p70-vordach-stuetze-ost', 0.18, 2.05, 0.18, hallPostMat, 4.6, 2.025, 6.6);
+  hallBox('molkerei-p70-schiebetor', 4.4, 1.5, 0.16, hallDoorMat, 0, 1.75, 5.08);
+  hallBox('molkerei-p70-laufschiene', 5.2, 0.15, 0.12, hallRailMat, 0, 2.575, 5.1);
+  hallBox('molkerei-p70-fensterband', 2, 1.0, 0.16, hallWindowMat, 5.5, 2.1, 5.08);
+  /* ----- (2) Milchkanne-Rampe: Stufen und 6 Kannen (9 Boxen) ----- */
+  const R = C.ramp;
+  const rampGy = hAt(L.ramp.x, L.ramp.z);
+  const ramp = sub(root, 'molkerei-milchkanne-rampe-p70', L.ramp, 'milchkanneRampe', {
+    topY: rampGy + 1.85, stepTopY: rampGy + R.stepTopYs[0]
+  });
+  const stepMatA = stdMat(R.stepColorA, 0.95, 0);
+  const stepMatB = stdMat(R.stepColorB, 0.95, 0);
+  const stepMatC = stdMat(R.stepColorC, 0.95, 0);
+  const canMatA = stdMat(R.canColorA, 0.45, 0.65);
+  const canMatB = stdMat(R.canColorB, 0.45, 0.65);
+  const rampBox = (name, w, h, d, mat, x, cy, z) => {
+    const m = part(ramp, w, h, d, mat, x, cy, z);
+    m.name = name;
+    return m;
+  };
+  rampBox('molkerei-p70-stufe-1', 6, 0.75, 1, stepMatA, 0, 0.375, -0.5);
+  rampBox('molkerei-p70-stufe-2', 6, 0.5, 1, stepMatB, 0, 0.25, 0.5);
+  rampBox('molkerei-p70-stufe-3', 6, 0.25, 1, stepMatC, 0, 0.125, 1.5);
+  rampBox('molkerei-p70-milchkanne-1', 0.52, 0.85, 0.52, canMatA, -2, 1.425, -2.2);
+  rampBox('molkerei-p70-milchkanne-2', 0.52, 0.85, 0.52, canMatB, 2, 1.425, -2.2);
+  rampBox('molkerei-p70-milchkanne-3', 0.52, 0.85, 0.52, canMatA, -1.5, 1.175, -0.5);
+  rampBox('molkerei-p70-milchkanne-4', 0.52, 0.85, 0.52, canMatB, 1.5, 1.175, -0.5);
+  rampBox('molkerei-p70-milchkanne-5', 0.52, 0.85, 0.52, canMatA, 0, 0.925, 0.5);
+  rampBox('molkerei-p70-milchkanne-6', 0.52, 0.85, 0.52, canMatB, 0, 0.675, 1.5);
+  /* ----- (3) Tankwagen-Bucht: Platte und Puffer (3 Boxen) ----- */
+  const TK = C.tanker;
+  const tankerGy = hAt(L.tanker.x, L.tanker.z);
+  const tanker = sub(root, 'molkerei-tankwagen-bucht-p70', L.tanker, 'tankwagenBucht', {
+    topY: tankerGy + TK.postTopY, slabTopY: tankerGy + TK.slabTopY
+  });
+  const slabMat = stdMat(TK.slabColor, 0.95, 0);
+  const tankPostMat = stdMat(TK.postColor, 0.5, 0.6);
+  const tankBox = (name, w, h, d, mat, x, cy, z) => {
+    const m = part(tanker, w, h, d, mat, x, cy, z);
+    m.name = name;
+    return m;
+  };
+  tankBox('molkerei-p70-tankplatte', 13, 0.12, 8, slabMat, 0, 0.06, 0);
+  tankBox('molkerei-p70-puffer-west', 0.36, 1.0, 0.36, tankPostMat, -4, 0.62, 3.2);
+  tankBox('molkerei-p70-puffer-ost', 0.36, 1.0, 0.36, tankPostMat, 4, 0.62, 3.2);
+  /* ----- (4) Kessel mit Schornstein, Kappe bis 6,50 m (3 Boxen) ----- */
+  const B = C.boiler;
+  const boilerGy = hAt(L.boiler.x, L.boiler.z);
+  const boiler = sub(root, 'molkerei-kessel-p70', L.boiler, 'kessel', {
+    topY: boilerGy + B.totalH, bodyTopY: boilerGy + B.bodyTopY,
+    chimneyTopY: boilerGy + B.chimneyTopY, capTopY: boilerGy + B.capTopY
+  });
+  const boilerBoxFn = (name, w, h, d, mat, x, cy, z) => {
+    const m = part(boiler, w, h, d, mat, x, cy, z);
+    m.name = name;
+    return m;
+  };
+  boilerBoxFn('molkerei-p70-kesselkoerper', 4, 2.6, 3.6, stdMat(B.bodyColor, 0.5, 0.6), 0, 1.3, 0.5);
+  boilerBoxFn('molkerei-p70-schornstein', 0.9, 3.6, 0.9, stdMat(B.chimneyColor, 0.95, 0), 0, 4.4, -0.5);
+  boilerBoxFn('molkerei-p70-schornstein-kappe', 1.2, 0.3, 1.2, stdMat(B.capColor, 0.5, 0.6), 0, 6.35, -0.5);
+  /* ----- (5) Buero-Anbau: Fenster und Schild leuchten (5 Boxen) ----- */
+  const O = C.office;
+  const officeGy = hAt(L.office.x, L.office.z);
+  const office = sub(root, 'molkerei-buero-p70', L.office, 'bueroAnbau', {
+    topY: officeGy + O.roofTopY,
+    doorBottomY: officeGy + O.doorBottomY, doorTopY: officeGy + O.doorTopY,
+    windowBottomY: officeGy + O.windowBottomY, windowTopY: officeGy + O.windowTopY,
+    signBottomY: officeGy + O.signBottomY, signTopY: officeGy + O.signTopY
+  });
+  const officeBodyMat = stdMat(O.wallColor, 0.95, 0);
+  const officeRoofMat = stdMat(O.roofColor, 0.5, 0.6);
+  const officeDoorMat = stdMat(O.doorColor, 0.85, 0);
+  const officeWindowMat = glowMat(O.windowColor, 0xffdc96, C.lamps.dayIntensity);
+  const officeSignMat = glowMat(O.signColor, 0xffc85a, C.lamps.dayIntensity);
+  const officeBox = (name, w, h, d, mat, x, cy, z, glow) => {
+    const m = part(office, w, h, d, mat, x, cy, z);
+    m.name = name;
+    if (glow) {
+      m.castShadow = false;
+      m.userData = {
+        isMolkereiP70: true, isMolkereiP70Glow: true,
+        kind: glow, id: L.office.id, bottomY: cy - h / 2, topY: cy + h / 2
+      };
+    }
+    return m;
+  };
+  officeBox('molkerei-p70-buero-koerper', 6, 2.8, 4.4, officeBodyMat, 0, 1.4, 0);
+  officeBox('molkerei-p70-buero-dach', 6.4, 0.2, 4.8, officeRoofMat, 0, 2.9, 0);
+  officeBox('molkerei-p70-buero-tuer', 1.1, 1.8, 0.16, officeDoorMat, 1.2, 1.1, 2.28);
+  officeBox('molkerei-p70-buero-fenster', 2.2, 1.0, 0.16, officeWindowMat, -1.6, 1.9, 2.28, 'bueroFenster');
+  officeBox('molkerei-p70-buero-schild', 2.8, 0.3, 0.16, officeSignMat, -1.6, 2.6, 2.28, 'bueroSchild');
+  /* ----- (6) Hof: Kistenstapel, Zaun und Tor (12 Boxen) ----- */
+  const Y = C.yard;
+  const yard = sub(root, 'molkerei-hof-p70', L.site, 'hof', {
+    topY: siteGy + Y.fenceTopY, gateTopY: siteGy + Y.fenceTopY
+  });
+  const crateLoMat = stdMat(Y.crateLoColor, 0.85, 0);
+  const crateHiMat = stdMat(Y.crateHiColor, 0.85, 0);
+  const fenceMat = stdMat(Y.fenceColor, 0.5, 0.6);
+  const gateMat = stdMat(Y.gateColor, 0.5, 0.6);
+  const yardBox = (name, w, h, d, mat, x, cy, z) => {
+    const m = part(yard, w, h, d, mat, x, cy, z);
+    m.name = name;
+    return m;
+  };
+  yardBox('molkerei-p70-kiste-a-unten', 1.8, 0.7, 1.4, crateLoMat, -14, 0.35, 6.5);
+  yardBox('molkerei-p70-kiste-a-oben', 1.6, 0.7, 1.24, crateHiMat, -14, 1.05, 6.5);
+  yardBox('molkerei-p70-kiste-b-unten', 1.8, 0.7, 1.4, crateLoMat, 10, 0.47, 7.5);
+  yardBox('molkerei-p70-kiste-b-oben', 1.6, 0.7, 1.24, crateHiMat, 10, 1.17, 7.5);
+  yardBox('molkerei-p70-kiste-c-unten', 1.8, 0.7, 1.4, crateLoMat, -17, 0.35, -2);
+  yardBox('molkerei-p70-kiste-c-oben', 1.6, 0.7, 1.24, crateHiMat, -17, 1.05, -2);
+  yardBox('molkerei-p70-zaun-nord', 38, Y.fenceH, 0.08, fenceMat, 0, Y.fenceH / 2, -14);
+  yardBox('molkerei-p70-zaun-sued-west', 17, Y.fenceH, 0.08, fenceMat, -10.5, Y.fenceH / 2, 14);
+  yardBox('molkerei-p70-zaun-sued-ost', 17, Y.fenceH, 0.08, fenceMat, 10.5, Y.fenceH / 2, 14);
+  yardBox('molkerei-p70-zaun-ost', 0.08, Y.fenceH, 27.92, fenceMat, 19, Y.fenceH / 2, 0);
+  yardBox('molkerei-p70-zaun-west', 0.08, Y.fenceH, 27.92, fenceMat, -19, Y.fenceH / 2, 0);
+  yardBox('molkerei-p70-tor', 4, Y.fenceH, 0.08, gateMat, 0, Y.fenceH / 2, 14);
+  /* ----- (7) 2 Hofleuchten am Tor, Koepfe 3,20..3,42 m (4 Boxen) ----- */
+  const LP = C.lamps;
+  const lampPostMat = stdMat(LP.postColor, 0.5, 0.65);
+  const lampHeadMat = glowMat(LP.headColor, 0xffeec8, LP.dayIntensity);
+  const lampGroundY = [];
+  for (const def of L.lamps) {
+    const gy = hAt(def.x, def.z);
+    lampGroundY.push(gy);
+    const g = sub(root, `molkerei-${def.id}-p70`, def, 'hofleuchte', {
+      topY: gy + LP.totalH,
+      headBottomY: gy + LP.headY0, headTopY: gy + LP.headY1
+    });
+    const post = part(g, 0.14, LP.shaftTopY, 0.14, lampPostMat, 0, LP.shaftTopY / 2, 0);
+    post.name = `molkerei-p70-${def.id}-mast`;
+    const head = part(g, 0.44, LP.headY1 - LP.headY0, 0.44, lampHeadMat,
+      0, (LP.headY0 + LP.headY1) / 2, 0);
+    head.name = `molkerei-p70-${def.id}-armatur`;
+    head.castShadow = false;
+    head.userData = {
+      isMolkereiP70: true, isMolkereiP70Glow: true,
+      kind: 'leuchtenArmatur', id: def.id, bottomY: LP.headY0, topY: LP.headY1
+    };
+  }
+  root.userData.groupCount = root.children.length;
+  root.userData.boxCount = C.boxes.total;
+  root.userData.hallBoxCount = hall.children.length;
+  root.userData.rampBoxCount = ramp.children.length;
+  root.userData.tankerBoxCount = tanker.children.length;
+  root.userData.boilerBoxCount = boiler.children.length;
+  root.userData.officeBoxCount = office.children.length;
+  root.userData.yardBoxCount = yard.children.length;
+  root.userData.milkCanCount = R.canCount;
+  root.userData.crateCount = Y.crateCount;
+  root.userData.fencePanelCount = Y.fencePanelCount;
+  root.userData.gateCount = 1;
+  root.userData.lampCount = L.lamps.length;
+  root.userData.glowBoxCount = C.boxes.glow;
+  root.userData.siteGroundY = siteGy;
+  root.userData.hallGroundY = hallGy;
+  root.userData.rampGroundY = rampGy;
+  root.userData.tankerGroundY = tankerGy;
+  root.userData.boilerGroundY = boilerGy;
+  root.userData.officeGroundY = officeGy;
+  root.userData.yardGroundY = siteGy;
+  root.userData.lampGroundY = lampGroundY;
+  root.userData.windowMaterials = [officeWindowMat];
+  root.userData.signMaterials = [officeSignMat];
+  root.userData.lampMaterials = [lampHeadMat];
+  root.traverse((o) => { o.userData.isDynamicEffect = true; });
+  return root;
+}
+
+/* Schaltet Buero-Fenster, Buero-Schild und Hofleuchtenkoepfe
+   ueber molkereiP70GlowAt (tags 0,35, abends/nachts 2,2) mit
+   feinem Puls ueber elapsed (+-0,15, 2,1 rad/s, bei
+   elapsed 0 exakt der Basiswert). step wird wie bei
+   den Nachbar-Pfeilern nur als Takt-Eingabe angenommen
+   und nicht fuer die Intensitaet benoetigt. 0 neue
+   PointLights. Nicht-finite Werte fallen auf Tag
+   (12:00 Uhr) bzw. 0 s zurueck. Ohne Baum: Zaehler 0,
+   die Intensitaeten trotzdem als reine Regeln
+   zurueckgegeben. */
+export function updateMolkereiP70(p70, step, hour, elapsed) {
+  const baseIntensity = molkereiP70GlowAt(hour);
+  const eRaw = Number(elapsed);
+  const eNorm = Number.isFinite(eRaw) ? eRaw : 0;
+  const pulse = MOLKEREI_P70_CFG.lamps.pulseAmp * Math.sin(eNorm * 2.1);
+  const glowIntensity = Math.max(0, baseIntensity + pulse);
+  let glowFaces = 0;
+  if (p70 && typeof p70.traverse === 'function') {
+    p70.traverse((o) => {
+      if (!o || !o.userData || !o.material || !('emissiveIntensity' in o.material)) return;
+      if (o.userData.isMolkereiP70Glow) {
+        o.material.emissiveIntensity = glowIntensity;
+        glowFaces++;
+      }
+    });
+  }
+  return { glowFaces, glowIntensity, baseIntensity, pulse };
+}
+
+
+/* Grafik-Detail Pfeiler 71 (Web, 1:1-Massstab, Spieler 1,75 m):
+   Spiegel des PS2-Pfeilers 71
+   (gta_ps2_gfx_reitstall_p71.h, genau 46 Boxen): Stallgebaeude
+   mit Rueckwand Nord, 2 Giebelwaenden und 4 Frontsegmenten Sued
+   (Waende 0,00..3,40 m) mit 3 offenen Boxtoren (je 2,20 m breit),
+   Haupt-Dachplatte (3,40..4,40 m) und Firstplatte (4,40..5,20 m),
+   Heubodenklappe am Westgiebel (2,20..3,20 m), geoeffneter Boxtuer
+   (0,10..2,00 m) und Heuballen (0,00..0,90 m); Paddock-Zaun aus
+   Holzpfosten und 2-lagigen Schienen (oben 1,15..1,29 m, unten
+   0,55..0,69 m, Pfosten bis 1,36 m) mit offener Nordseite zum
+   Stall und quadratischem Corral-Rahmen daneben (Schiene
+   1,00..1,14 m, Westseite offen); Sand-Reitplatz (0,00..0,12 m)
+   mit 4 weissen Randbrettern (0,12..0,32 m) und 2 roten
+   Sprungstaendern (0,12..1,52 m) mit Stangen (1,18..1,30 m und
+   0,62..0,74 m); 2-stufige Aufstiegshilfe (bis 0,44 m und
+   0,44..0,78 m), 2 Traenken (0,00..0,50 m), Sattelkammer-Schuppen
+   (Koerper bis 2,20 m, Dach 2,20..2,40 m, Tuer 0,15..1,85 m),
+   2-stufiger Misthaufen (bis 0,50 m und 0,50..0,96 m) und
+   2 Leuchten (Mast 0,00..3,00 m, emissiver Kopf 3,00..3,22 m)
+   als EINE Gruppe `hesepe-reitstall-p71`
+   (userData.isDynamicEffect = true, 0 PointLights). Die 46 Boxen
+   folgen zeilengenau der PS2-Tabelle: gleiche Halbmase und
+   Hoehen (cz), Web-x = PS2-x, Web-z = -PS2-y (Nord gespiegelt).
+   Web-Lage bei (-140,97; 178,3): Fussabdruck-Kante >= 25 m ab
+   jeder Fahrbahn-Mittellinie, Gleisachse x = 360 ueber 480 m
+   entfernt. Alle Teile stehen exakt ab heightAt(x, z)
+   (Standard: groundHeightAt); die 2 Leuchtenkoepfe laufen
+   ueber reitstallP71GlowAt (Tag/Nacht) mit feinem Puls in
+   updateReitstallP71. Statisches Mesh-Budget unveraendert. */
+export const REITSTALL_P71_CFG = {
+  reference: { playerH: 1.75 },
+  clearance: { minRoadClearM: 4.5, minTrackClearM: 4.5 },
+  boxes: 46,
+  stable: {
+    totalH: 5.2, wallH: 3.4, wallTopY: 3.4,
+    roofMainY0: 3.4, roofMainY1: 4.4, ridgeY0: 4.4, ridgeY1: 5.2,
+    loftDoorY0: 2.2, loftDoorY1: 3.2,
+    stallDoorY0: 0.1, stallDoorY1: 2.0, hayTopY: 0.9, gateOpeningW: 2.2,
+    wallNColor: 0x966c44, wallGableColor: 0x8e643e, frontColor: 0x9e744a,
+    roofMainColor: 0x605448, roofRidgeColor: 0x544a40,
+    loftDoorColor: 0x2e241a, stallDoorColor: 0x785432, hayColor: 0xccac5c
+  },
+  paddock: {
+    railTopY0: 1.15, railTopY1: 1.29, railLowY0: 0.55, railLowY1: 0.69,
+    postTopY: 1.36, railColor: 0x966e48, postColor: 0x825e3c
+  },
+  corral: { railY0: 1.0, railY1: 1.14, railColor: 0x966e48 },
+  arena: {
+    slabTopY: 0.12, borderY0: 0.12, borderY1: 0.32,
+    standY0: 0.12, standY1: 1.52,
+    poleUpY0: 1.18, poleUpY1: 1.3, poleLoY0: 0.62, poleLoY1: 0.74,
+    slabColor: 0xd8c8a0, borderColor: 0xf0f0ee, standColor: 0xb83e2a,
+    poleUpColor: 0xcc5438, poleLoColor: 0xeeeeea
+  },
+  yard: {
+    mountLoTopY: 0.44, mountTopY: 0.78, troughTopY: 0.5,
+    shedBodyTopY: 2.2, shedRoofY0: 2.2, shedRoofY1: 2.4,
+    shedDoorY0: 0.15, shedDoorY1: 1.85,
+    manureLoTopY: 0.5, manureTopY: 0.96,
+    mountLoColor: 0xbcbcb8, mountHiColor: 0xc4c4c0, troughColor: 0x66706a,
+    shedBodyColor: 0x987048, shedRoofColor: 0x5c5044, shedDoorColor: 0x6e4e30,
+    manureLoColor: 0x5c482e, manureHiColor: 0x685436
+  },
+  lamps: {
+    count: 2, totalH: 3.22, headY0: 3.0, headY1: 3.22, shaftTopY: 3.0,
+    postColor: 0x60646a, headColor: 0xffeec8,
+    dayIntensity: 0.35, nightIntensity: 2.2, pulseAmp: 0.15
+  }
+};
+export const REITSTALL_P71_LAYOUT = {
+  site: {
+    id: 'reitstall-hesepe', label: 'Reitstall Hesepe',
+    x: -140.97, z: 178.3, ry: 0, footprintR: 22.05, roadDistM: 38.3, trackDistM: 500.97,
+    footprint: { hw: 18.03, hd: 12.7 }
+  },
+  stable: {
+    id: 'stallgebaeude', label: 'Stallgebaeude mit 3 offenen Boxtoren',
+    x: -140, z: 169, ry: 0, footprintR: 8.14, roadDistM: 29, trackDistM: 500,
+    footprint: { hw: 7.4, hd: 3.4 }
+  },
+  paddock: {
+    id: 'paddock-zaun', label: 'Paddock-Zaun mit Holzschienen',
+    x: -140, z: 176, ry: 0, footprintR: 8.33, roadDistM: 36, trackDistM: 500,
+    footprint: { hw: 7.24, hd: 4.12 }
+  },
+  corral: {
+    id: 'laufstall-corral', label: 'Quadratischer Laufstall-Corral',
+    x: -126, z: 175, ry: 0, footprintR: 4.31, roadDistM: 35, trackDistM: 486,
+    footprint: { hw: 3.03, hd: 3.06 }
+  },
+  arena: {
+    id: 'sand-reitplatz', label: 'Sand-Reitplatz mit Sprungstaendern',
+    x: -154, z: 187, ry: 0, footprintR: 6.4, roadDistM: 47, trackDistM: 514,
+    footprint: { hw: 5, hd: 4 }
+  },
+  mountingBlock: {
+    id: 'aufstiegshilfe', label: '2-stufige Aufstiegshilfe',
+    x: -130.5, z: 182, ry: 0, footprintR: 1.08, roadDistM: 42, trackDistM: 490.5,
+    footprint: { hw: 0.9, hd: 0.6 }
+  },
+  troughs: [
+    {
+      id: 'traenke-1', label: 'Traenke im Paddock',
+      x: -145.5, z: 178.8, ry: 0, footprintR: 1.15, roadDistM: 38.8, trackDistM: 505.5,
+      footprint: { hw: 1.1, hd: 0.35 }
+    },
+    {
+      id: 'traenke-2', label: 'Traenke im Corral',
+      x: -126, z: 176.8, ry: 0, footprintR: 1.15, roadDistM: 36.8, trackDistM: 486,
+      footprint: { hw: 1.1, hd: 0.35 }
+    }
+  ],
+  shed: {
+    id: 'sattelkammer-schuppen', label: 'Sattelkammer-Schuppen am Ostrand',
+    x: -126, z: 182.5, ry: 0, footprintR: 2.92, roadDistM: 42.5, trackDistM: 486,
+    footprint: { hw: 2.3, hd: 1.8 }
+  },
+  manureHeap: {
+    id: 'misthaufen', label: '2-stufiger Misthaufen',
+    x: -150.5, z: 170, ry: 0, footprintR: 2.28, roadDistM: 30, trackDistM: 510.5,
+    footprint: { hw: 1.8, hd: 1.4 }
+  },
+  lamps: [
+    {
+      id: 'hofleuchte-1', label: 'Hofleuchte Paddock-Suedwest',
+      x: -146.4, z: 180.6, ry: 0, footprintR: 0.42, roadDistM: 40.6, trackDistM: 506.4,
+      footprint: { hw: 0.3, hd: 0.3 }
+    },
+    {
+      id: 'hofleuchte-2', label: 'Hofleuchte Reitplatz-Nordost',
+      x: -148.4, z: 182.2, ry: 0, footprintR: 0.42, roadDistM: 42.2, trackDistM: 508.4,
+      footprint: { hw: 0.3, hd: 0.3 }
+    }
+  ]
+};
+export function reitstallP71GlowAt(hour) {
+  return ruralLightOnAt(hour)
+    ? REITSTALL_P71_CFG.lamps.nightIntensity
+    : REITSTALL_P71_CFG.lamps.dayIntensity;
+}
+
+/* Reitstall als EINE Gruppe `hesepe-reitstall-p71`
+   (userData.isDynamicEffect = true, 0 PointLights) mit
+   11 Untergruppen (Stall, Paddock-Zaun, Corral, Reitplatz,
+   Aufstiegshilfe, 2 Traenken, Sattelkammer-Schuppen,
+   Misthaufen und 2 Hofleuchten) und 46 Meshes. Jede
+   Untergruppe steht exakt auf heightAt(x, z) (Standard:
+   groundHeightAt) relativ zur Anlagenmitte und traegt
+   kind/id/label/x/z/ry/groundY/Fussabdruck in ihren
+   userData. Die Leuchtenkoepfe werden von
+   updateReitstallP71 ueber reitstallP71GlowAt plus feinem
+   elapsed-Puls geschaltet. */
+export function createReitstallP71(heightAt = groundHeightAt) {
+  const hAt = typeof heightAt === 'function' ? heightAt : groundHeightAt;
+  const C = REITSTALL_P71_CFG;
+  const L = REITSTALL_P71_LAYOUT;
+  const root = new THREE.Group();
+  root.name = 'hesepe-reitstall-p71';
+  root.userData.isDynamicEffect = true;
+  const siteGy = hAt(L.site.x, L.site.z);
+  root.position.set(L.site.x, siteGy, L.site.z);
+  const part = (parent, w, h, d, mat, x, y, z, ry = 0) => {
+    const m = boxMesh(parent, w, h, d, mat, x, y, z, ry);
+    m.castShadow = true;
+    return m;
+  };
+  const sub = (parent, name, def, kind, extra = {}) => {
+    const gy = hAt(def.x, def.z);
+    const g = new THREE.Group();
+    g.name = name;
+    g.userData = {
+      isDynamicEffect: true, isReitstallP71: true, kind, id: def.id, label: def.label,
+      x: def.x, z: def.z, ry: def.ry, groundY: gy,
+      footprint: def.footprint, footprintR: def.footprintR,
+      roadDistM: def.roadDistM, trackDistM: def.trackDistM, ...extra
+    };
+    g.position.set(def.x - L.site.x, gy - siteGy, def.z - L.site.z);
+    g.rotation.y = def.ry || 0;
+    parent.add(g);
+    return g;
+  };
+  const addBox = (parent, def, name, wx, wz, cz, hx, hy, hz, mat, glow = false) => {
+    const m = part(parent, hx * 2, hz * 2, hy * 2, mat, wx - def.x, cz, wz - def.z);
+    m.name = name;
+    if (glow) {
+      m.castShadow = false;
+      m.userData = {
+        isReitstallP71: true, isReitstallP71Glow: true,
+        kind: 'leuchtenKopf', id: def.id, bottomY: cz - hz, topY: cz + hz
+      };
+    }
+    return m;
+  };
+  const glowMat = (colorHex, emissiveHex, dayIntensity) => new THREE.MeshStandardMaterial({
+    color: colorHex, emissive: emissiveHex, emissiveIntensity: dayIntensity,
+    roughness: 0.4, metalness: 0
+  });
+  /* ----- (1) Stallgebaeude: Waende bis 3,40 m, First 5,20 m ----- */
+  const ST = C.stable;
+  const stableGy = hAt(L.stable.x, L.stable.z);
+  const stable = sub(root, 'reitstall-stall-p71', L.stable, 'stallgebaeude', {
+    topY: stableGy + ST.totalH, wallTopY: stableGy + ST.wallTopY,
+    roofTopY: stableGy + ST.roofMainY1, ridgeTopY: stableGy + ST.ridgeY1
+  });
+  const wallNMat = stdMat(ST.wallNColor, 0.85, 0);
+  const gableMat = stdMat(ST.wallGableColor, 0.85, 0);
+  const frontMat = stdMat(ST.frontColor, 0.85, 0);
+  const roofMainMat = stdMat(ST.roofMainColor, 0.55, 0.6);
+  const roofRidgeMat = stdMat(ST.roofRidgeColor, 0.55, 0.6);
+  const loftMat = stdMat(ST.loftDoorColor, 0.95, 0);
+  const stallDoorMat = stdMat(ST.stallDoorColor, 0.85, 0);
+  const hayMat = stdMat(ST.hayColor, 0.9, 0);
+  addBox(stable, L.stable, 'reitstall-p71-rueckwand-nord', -140, 166.15, 1.7, 7, 0.15, 1.7, wallNMat);
+  addBox(stable, L.stable, 'reitstall-p71-giebel-west', -146.85, 169.15, 1.7, 0.15, 2.85, 1.7, gableMat);
+  addBox(stable, L.stable, 'reitstall-p71-giebel-ost', -133.15, 169.15, 1.7, 0.15, 2.85, 1.7, gableMat);
+  addBox(stable, L.stable, 'reitstall-p71-front-west', -145.7, 171.85, 1.7, 1, 0.15, 1.7, frontMat);
+  addBox(stable, L.stable, 'reitstall-p71-front-mitte-west', -141.8, 171.85, 1.7, 0.7, 0.15, 1.7, frontMat);
+  addBox(stable, L.stable, 'reitstall-p71-front-mitte-ost', -138.2, 171.85, 1.7, 0.7, 0.15, 1.7, frontMat);
+  addBox(stable, L.stable, 'reitstall-p71-front-ost', -134.3, 171.85, 1.7, 1, 0.15, 1.7, frontMat);
+  addBox(stable, L.stable, 'reitstall-p71-dach-haupt', -140, 169, 3.9, 7.4, 3.4, 0.5, roofMainMat);
+  addBox(stable, L.stable, 'reitstall-p71-dach-first', -140, 169, 4.8, 7, 2.2, 0.4, roofRidgeMat);
+  addBox(stable, L.stable, 'reitstall-p71-heubodenklappe', -147.06, 169, 2.7, 0.06, 0.9, 0.5, loftMat);
+  addBox(stable, L.stable, 'reitstall-p71-boxtuer-offen', -145.7, 172.23, 1.05, 1, 0.05, 0.95, stallDoorMat);
+  addBox(stable, L.stable, 'reitstall-p71-heuballen', -143.6, 168.5, 0.45, 0.9, 0.6, 0.45, hayMat);
+  /* ----- (2) Paddock-Zaun + Corral: Schienen und Pfosten ----- */
+  const PD = C.paddock;
+  const paddockGy = hAt(L.paddock.x, L.paddock.z);
+  const paddock = sub(root, 'reitstall-paddock-p71', L.paddock, 'paddockZaun', {
+    topY: paddockGy + PD.postTopY
+  });
+  const railMat = stdMat(PD.railColor, 0.85, 0);
+  const postMat = stdMat(PD.postColor, 0.85, 0);
+  addBox(paddock, L.paddock, 'reitstall-p71-schiene-west-oben', -147, 176, 1.22, 0.06, 4, 0.07, railMat);
+  addBox(paddock, L.paddock, 'reitstall-p71-schiene-west-unten', -147, 176, 0.62, 0.06, 4, 0.07, railMat);
+  addBox(paddock, L.paddock, 'reitstall-p71-schiene-sued-oben', -140, 180, 1.22, 6.94, 0.06, 0.07, railMat);
+  addBox(paddock, L.paddock, 'reitstall-p71-schiene-sued-unten', -140, 180, 0.62, 6.94, 0.06, 0.07, railMat);
+  addBox(paddock, L.paddock, 'reitstall-p71-schiene-ost-oben', -133, 176, 1.22, 0.06, 4, 0.07, railMat);
+  addBox(paddock, L.paddock, 'reitstall-p71-schiene-ost-unten', -133, 176, 0.62, 0.06, 4, 0.07, railMat);
+  addBox(paddock, L.paddock, 'reitstall-p71-pfosten-suedwest', -147.15, 180.15, 0.68, 0.09, 0.09, 0.68, postMat);
+  addBox(paddock, L.paddock, 'reitstall-p71-pfosten-suedmitte', -140, 180.15, 0.68, 0.09, 0.09, 0.68, postMat);
+  addBox(paddock, L.paddock, 'reitstall-p71-pfosten-suedost', -132.85, 180.15, 0.68, 0.09, 0.09, 0.68, postMat);
+  const CO = C.corral;
+  const corralGy = hAt(L.corral.x, L.corral.z);
+  const corral = sub(root, 'reitstall-corral-p71', L.corral, 'corral', {
+    topY: corralGy + CO.railY1
+  });
+  addBox(corral, L.corral, 'reitstall-p71-corral-schiene-sued', -126, 178, 1.07, 2.97, 0.06, 0.07, railMat);
+  addBox(corral, L.corral, 'reitstall-p71-corral-schiene-ost', -123, 174.97, 1.07, 0.06, 2.97, 0.07, railMat);
+  addBox(corral, L.corral, 'reitstall-p71-corral-schiene-nord', -126.03, 172, 1.07, 2.97, 0.06, 0.07, railMat);
+  /* ----- (3) Sand-Reitplatz mit Sprung: Staender bis 1,52 m ----- */
+  const AR = C.arena;
+  const arenaGy = hAt(L.arena.x, L.arena.z);
+  const arena = sub(root, 'reitstall-arena-p71', L.arena, 'reitplatz', {
+    topY: arenaGy + AR.standY1, slabTopY: arenaGy + AR.slabTopY,
+    poleTopY: arenaGy + AR.poleUpY1
+  });
+  const slabMat = stdMat(AR.slabColor, 0.95, 0);
+  const borderMat = stdMat(AR.borderColor, 0.8, 0);
+  const standMat = stdMat(AR.standColor, 0.85, 0);
+  const poleUpMat = stdMat(AR.poleUpColor, 0.85, 0);
+  const poleLoMat = stdMat(AR.poleLoColor, 0.85, 0);
+  addBox(arena, L.arena, 'reitstall-p71-sandplatte', -154, 187, 0.06, 5, 4, 0.06, slabMat);
+  addBox(arena, L.arena, 'reitstall-p71-randbrett-nord', -154, 183.08, 0.22, 5, 0.08, 0.1, borderMat);
+  addBox(arena, L.arena, 'reitstall-p71-randbrett-sued', -154, 190.92, 0.22, 5, 0.08, 0.1, borderMat);
+  addBox(arena, L.arena, 'reitstall-p71-randbrett-west', -158.92, 187, 0.22, 0.08, 3.84, 0.1, borderMat);
+  addBox(arena, L.arena, 'reitstall-p71-randbrett-ost', -149.08, 187, 0.22, 0.08, 3.84, 0.1, borderMat);
+  addBox(arena, L.arena, 'reitstall-p71-sprungstaender-sued', -154, 188.5, 0.82, 0.15, 0.15, 0.7, standMat);
+  addBox(arena, L.arena, 'reitstall-p71-sprungstaender-nord', -154, 185.5, 0.82, 0.15, 0.15, 0.7, standMat);
+  addBox(arena, L.arena, 'reitstall-p71-stange-oben', -154, 187, 1.24, 0.07, 1.35, 0.06, poleUpMat);
+  addBox(arena, L.arena, 'reitstall-p71-stange-unten', -154, 187, 0.68, 0.07, 1.35, 0.06, poleLoMat);
+  /* ----- (4) Hof: Aufstieg, Traenken, Schuppen, Mist ----- */
+  const YD = C.yard;
+  const mountGy = hAt(L.mountingBlock.x, L.mountingBlock.z);
+  const mount = sub(root, 'reitstall-aufstieg-p71', L.mountingBlock, 'aufstiegshilfe', {
+    topY: mountGy + YD.mountTopY
+  });
+  addBox(mount, L.mountingBlock, 'reitstall-p71-aufstieg-unten', -130.5, 182, 0.22, 0.9, 0.6, 0.22,
+    stdMat(YD.mountLoColor, 0.9, 0));
+  addBox(mount, L.mountingBlock, 'reitstall-p71-aufstieg-oben', -130.5, 182, 0.61, 0.6, 0.45, 0.17,
+    stdMat(YD.mountHiColor, 0.9, 0));
+  const troughMat = stdMat(YD.troughColor, 0.5, 0.65);
+  const troughGroundY = [];
+  for (const def of L.troughs) {
+    const gy = hAt(def.x, def.z);
+    troughGroundY.push(gy);
+    const g = sub(root, `reitstall-${def.id}-p71`, def, 'traenke', { topY: gy + YD.troughTopY });
+    addBox(g, def, `reitstall-p71-${def.id}`, def.x, def.z, 0.25, 1.1, 0.35, 0.25, troughMat);
+  }
+  const shedGy = hAt(L.shed.x, L.shed.z);
+  const shed = sub(root, 'reitstall-sattelkammer-p71', L.shed, 'sattelkammerSchuppen', {
+    topY: shedGy + YD.shedRoofY1
+  });
+  addBox(shed, L.shed, 'reitstall-p71-schuppen-koerper', -126, 182.5, 1.1, 2, 1.5, 1.1,
+    stdMat(YD.shedBodyColor, 0.85, 0));
+  addBox(shed, L.shed, 'reitstall-p71-schuppen-dach', -126, 182.5, 2.3, 2.3, 1.8, 0.1,
+    stdMat(YD.shedRoofColor, 0.55, 0.6));
+  addBox(shed, L.shed, 'reitstall-p71-schuppen-tuer', -126, 184.06, 1.0, 0.5, 0.05, 0.85,
+    stdMat(YD.shedDoorColor, 0.85, 0));
+  const manureGy = hAt(L.manureHeap.x, L.manureHeap.z);
+  const manure = sub(root, 'reitstall-misthaufen-p71', L.manureHeap, 'misthaufen', {
+    topY: manureGy + YD.manureTopY
+  });
+  addBox(manure, L.manureHeap, 'reitstall-p71-mist-unten', -150.5, 170, 0.25, 1.8, 1.4, 0.25,
+    stdMat(YD.manureLoColor, 1.0, 0));
+  addBox(manure, L.manureHeap, 'reitstall-p71-mist-oben', -150.5, 170, 0.73, 1.1, 0.9, 0.23,
+    stdMat(YD.manureHiColor, 1.0, 0));
+  /* ----- (5) 2 Hofleuchten, Koepfe 3,00..3,22 m (glow) ----- */
+  const LP = C.lamps;
+  const lampPostMat = stdMat(LP.postColor, 0.5, 0.65);
+  const lampHeadMat = glowMat(LP.headColor, 0xffeec8, LP.dayIntensity);
+  const lampGroundY = [];
+  for (const def of L.lamps) {
+    const gy = hAt(def.x, def.z);
+    lampGroundY.push(gy);
+    const g = sub(root, `reitstall-${def.id}-p71`, def, 'hofleuchte', {
+      topY: gy + LP.totalH,
+      headBottomY: gy + LP.headY0, headTopY: gy + LP.headY1
+    });
+    addBox(g, def, `reitstall-p71-${def.id}-mast`, def.x, def.z, 1.5, 0.07, 0.07, 1.5, lampPostMat);
+    addBox(g, def, `reitstall-p71-${def.id}-kopf`, def.x, def.z, 3.11, 0.22, 0.22, 0.11, lampHeadMat, true);
+  }
+  root.userData.groupCount = root.children.length;
+  root.userData.boxCount = C.boxes;
+  root.userData.stableCount = 1;
+  root.userData.paddockCount = 1;
+  root.userData.corralCount = 1;
+  root.userData.arenaCount = 1;
+  root.userData.mountingBlockCount = 1;
+  root.userData.troughCount = L.troughs.length;
+  root.userData.shedCount = 1;
+  root.userData.manureHeapCount = 1;
+  root.userData.lampCount = L.lamps.length;
+  root.userData.siteGroundY = siteGy;
+  root.userData.stableGroundY = stableGy;
+  root.userData.paddockGroundY = paddockGy;
+  root.userData.corralGroundY = corralGy;
+  root.userData.arenaGroundY = arenaGy;
+  root.userData.mountGroundY = mountGy;
+  root.userData.troughGroundY = troughGroundY;
+  root.userData.shedGroundY = shedGy;
+  root.userData.manureGroundY = manureGy;
+  root.userData.lampGroundY = lampGroundY;
+  root.userData.lampMaterials = [lampHeadMat];
+  root.traverse((o) => { o.userData.isDynamicEffect = true; });
+  return root;
+}
+
+/* Schaltet die 2 Leuchtenkoepfe ueber reitstallP71GlowAt
+   (tags 0,35, abends/nachts 2,2) mit feinem Puls ueber
+   elapsed (+-0,15, 2,1 rad/s, bei elapsed 0 exakt der
+   Basiswert). step wird wie bei den Nachbar-Pfeilern nur
+   als Takt-Eingabe angenommen und nicht fuer die
+   Intensitaet benoetigt. 0 neue PointLights. Nicht-finite
+   Werte fallen auf Tag (12:00 Uhr) bzw. 0 s zurueck. Ohne
+   Baum: Zaehler 0, die Intensitaeten trotzdem als reine
+   Regeln zurueckgegeben. */
+export function updateReitstallP71(p71, step, hour, elapsed) {
+  const baseIntensity = reitstallP71GlowAt(hour);
+  const eRaw = Number(elapsed);
+  const eNorm = Number.isFinite(eRaw) ? eRaw : 0;
+  const pulse = REITSTALL_P71_CFG.lamps.pulseAmp * Math.sin(eNorm * 2.1);
+  const glowIntensity = Math.max(0, baseIntensity + pulse);
+  let glowFaces = 0;
+  if (p71 && typeof p71.traverse === 'function') {
+    p71.traverse((o) => {
+      if (!o || !o.userData || !o.material || !('emissiveIntensity' in o.material)) return;
+      if (o.userData.isReitstallP71Glow) {
+        o.material.emissiveIntensity = glowIntensity;
+        glowFaces++;
+      }
+    });
+  }
+  return { glowFaces, glowIntensity, baseIntensity, pulse };
+}
+
+/* Grafik-Detail Pfeiler 72 (Web, 1:1-Massstab, Spieler 1,75 m):
+   Saegewerk als EINE Gruppe `hesepe-saegewerk-p72`
+   (userData.isDynamicEffect = true, 0 PointLights): offene
+   Saegehalle (Waende 4,00 m, First 6,00 m) mit Bodenplatte,
+   Rueckwand, 2 Seitenwaenden, Dach in 3 Stufen,
+   Traversenbalken und Saegetisch, 3 gestufte Stammstapel
+   (0,00..1,75 m) mit heller Stirnplatte, Bandsaege-Anbau
+   (Koerper 3,00 m) mit Schornstein bis 7,50 m, 2 Bretter-
+   stapel (0,70 m), gestufter Saegemehlhaufen (1,20 m),
+   boxy Stapler mit Mast (3,20 m) und 2 Gabeln, Buerohuette
+   (2,90 m) mit Leuchtschild, Zaun (1,70 m) mit blauem Tor
+   und 2 Hofleuchten (Koepfe 3,20..3,42 m). Alle 46 Boxen
+   exakt nach gta_ps2_gfx_saegewerk_p72.h (Baufolge, Masse
+   und Farben aus dessen Tabelle, glow = Leuchtflaeche).
+   Alle Teile stehen exakt ab heightAt(x, z) (Standard:
+   groundHeightAt); Leuchtschild und Leuchtenkoepfe laufen
+   ueber saegewerkP72GlowAt (Tag/Nacht) mit feinem Puls in
+   updateSaegewerkP72. Web-Lage: Anlage bei (10, 112)
+   suedlich der Halle, Fussabdruck-Kante >= 15,9 m ab der
+   B218-Mittellinie (alle Fahrbahn-Mittellinien >= 4,5 m),
+   >= 330 m ab Gleisachse x = 360 und Mitte >= 25 m ab
+   jedem Bestands-Pfeiler-Punkt. Statisches Mesh-Budget
+   unveraendert. */
+export const SAEGEWERK_P72_CFG = {
+  reference: { playerH: 1.75 },
+  clearance: { minRoadClearM: 4.5, minRailClearM: 11, minPillarCenterM: 25 },
+  hall: { wallH: 4.0, ridgeTopY: 6.0, floorTopY: 0.15, gantryY0: 3.25, gantryY1: 3.85 },
+  logs: { count: 3, topY: 1.75 },
+  annex: { bodyTopY: 3.0, roofTopY: 3.3, chimneyTopY: 7.5 },
+  planks: { count: 2, topY: 0.7 },
+  sawdust: { topY: 1.2 },
+  loader: { bodyTopY: 1.5, cabTopY: 2.5, mastTopY: 3.2 },
+  office: { bodyTopY: 2.6, roofTopY: 2.9, signY0: 1.65, signY1: 2.35 },
+  fence: { height: 1.7 },
+  lamps: {
+    count: 2, totalH: 3.42, headY0: 3.2, headY1: 3.42, shaftTopY: 3.2,
+    dayIntensity: 0.35, nightIntensity: 2.2, pulseAmp: 0.15
+  }
+};
+export const SAEGEWERK_P72_LAYOUT = {
+  site: {
+    id: 'saegewerk-hesepe', label: 'Saegewerk Hesepe',
+    x: 10, z: 112, ry: 0, footprintR: 22.86, roadDistM: 28, trackDistM: 350,
+    footprint: { hw: 19.2, hd: 12.4 }
+  },
+  hall: {
+    id: 'saegewerk-halle', label: 'Offene Saegehalle mit Dach und Saegetisch',
+    x: 2, z: 104, ry: 0, footprintR: 9.41, roadDistM: 36, trackDistM: 358,
+    footprint: { hw: 8.4, hd: 4.25 }
+  },
+  logStacks: [
+    {
+      id: 'stammstapel-1', label: 'Stammstapel 1 am Saegewerk',
+      x: -3, z: 112, ry: 0, footprintR: 3.29, roadDistM: 28, trackDistM: 363,
+      footprint: { hw: 3.1, hd: 1.1 }
+    },
+    {
+      id: 'stammstapel-2', label: 'Stammstapel 2 am Saegewerk',
+      x: 3.5, z: 112, ry: 0, footprintR: 3.29, roadDistM: 28, trackDistM: 356.5,
+      footprint: { hw: 3.1, hd: 1.1 }
+    },
+    {
+      id: 'stammstapel-3', label: 'Stammstapel 3 am Saegewerk',
+      x: 10, z: 112, ry: 0, footprintR: 3.29, roadDistM: 28, trackDistM: 350,
+      footprint: { hw: 3.1, hd: 1.1 }
+    }
+  ],
+  annex: {
+    id: 'bandsaege-anbau', label: 'Bandsaege-Anbau mit Schornstein',
+    x: 15, z: 103.5, ry: 0, footprintR: 4.19, roadDistM: 36.5, trackDistM: 345,
+    footprint: { hw: 3.2, hd: 2.7 }
+  },
+  plankStacks: [
+    {
+      id: 'bretterstapel-1', label: 'Bretterstapel 1 am Saegewerk',
+      x: 23, z: 111, ry: 0, footprintR: 3.61, roadDistM: 29, trackDistM: 337,
+      footprint: { hw: 3, hd: 2 }
+    },
+    {
+      id: 'bretterstapel-2', label: 'Bretterstapel 2 am Saegewerk',
+      x: 23, z: 117, ry: 0, footprintR: 3.61, roadDistM: 23, trackDistM: 337,
+      footprint: { hw: 3, hd: 2 }
+    }
+  ],
+  sawdust: {
+    id: 'saegemehlhaufen', label: 'Saegemehlhaufen am Saegewerk',
+    x: 23, z: 121.5, ry: 0, footprintR: 2.83, roadDistM: 18.5, trackDistM: 337,
+    footprint: { hw: 2, hd: 2 }
+  },
+  loader: {
+    id: 'stapler', label: 'Staplerfahrzeug mit Mast und Gabeln',
+    x: 15.5, z: 116, ry: 0, footprintR: 4.54, roadDistM: 24, trackDistM: 344.5,
+    footprint: { hw: 4.4, hd: 1.1 }
+  },
+  office: {
+    id: 'buerohuette', label: 'Buerohuette mit Leuchtschild',
+    x: -6.5, z: 121.5, ry: 0, footprintR: 3.48, roadDistM: 18.5, trackDistM: 366.5,
+    footprint: { hw: 2.7, hd: 2.2 }
+  },
+  lamps: [
+    {
+      id: 'hofleuchte-1', label: 'Hofleuchte Suedwest am Saegewerk',
+      x: 0, z: 122.5, ry: 0, footprintR: 0.31, roadDistM: 17.5, trackDistM: 360,
+      footprint: { hw: 0.22, hd: 0.22 }
+    },
+    {
+      id: 'hofleuchte-2', label: 'Hofleuchte Nordost am Saegewerk',
+      x: 28, z: 101, ry: 0, footprintR: 0.31, roadDistM: 39, trackDistM: 332,
+      footprint: { hw: 0.22, hd: 0.22 }
+    }
+  ]
+};
+export function saegewerkP72GlowAt(hour) {
+  return ruralLightOnAt(hour)
+    ? SAEGEWERK_P72_CFG.lamps.nightIntensity
+    : SAEGEWERK_P72_CFG.lamps.dayIntensity;
+}
+
+/* Die 46 Saegewerk-Boxen in Baufolge exakt nach
+   gta_ps2_gfx_saegewerk_p72.h: [Gruppe, Name, Breite,
+   Hoehe, Tiefe, dx, cz, dz, Farbe, Tex, Glow]. dx/dz sind
+   der Versatz zur Untergruppen-Mitte in Web-Metern
+   (dz = -PS2-dy, cz = Hoehenmitte ab Untergruppen-Boden),
+   Masse sind die vollen Boxmasse (2 x Halbmass aus dem
+   Header), Farben die Header-RGB-Werte als Hex, Tex wie
+   im Header (0 Stein, 3 Holz, 9 Metall, -1 flach). */
+const SAEGEWERK_P72_BOXES = [
+  ['halle', 'saegewerk-p72-halle-boden', 15.2, 0.15, 7.6, 0, 0.075, 0.2, 0x96928a, 0, 0],
+  ['halle', 'saegewerk-p72-halle-rueckwand', 15.2, 4, 0.4, 0, 2, -3.8, 0x785c3e, 3, 0],
+  ['halle', 'saegewerk-p72-halle-wand-west', 0.4, 4, 8, -7.8, 2, 0, 0x70563a, 3, 0],
+  ['halle', 'saegewerk-p72-halle-wand-ost', 0.4, 4, 8, 7.8, 2, 0, 0x70563a, 3, 0],
+  ['halle', 'saegewerk-p72-halle-dach-1', 16.8, 0.6, 8.8, 0, 4.3, 0, 0x545860, 9, 0],
+  ['halle', 'saegewerk-p72-halle-dach-2', 16.4, 0.7, 5.6, 0, 4.95, 0, 0x4c5058, 9, 0],
+  ['halle', 'saegewerk-p72-halle-dach-first', 16, 0.7, 2.4, 0, 5.65, 0, 0x444850, 9, 0],
+  ['halle', 'saegewerk-p72-halle-traversenbalken', 15.2, 0.6, 0.5, 0, 3.55, 4, 0x604c32, 3, 0],
+  ['halle', 'saegewerk-p72-halle-saegetisch', 6, 0.9, 1.6, 0, 0.6, 0, 0x464a50, 9, 0],
+  ['stammstapel-1', 'saegewerk-p72-stammstapel-1-reihe-unten', 6, 0.7, 2.2, 0, 0.35, 0, 0x684c30, 3, 0],
+  ['stammstapel-1', 'saegewerk-p72-stammstapel-1-reihe-mitte', 6, 0.55, 1.7, 0, 0.975, 0, 0x765838, 3, 0],
+  ['stammstapel-1', 'saegewerk-p72-stammstapel-1-reihe-oben', 6, 0.5, 1.2, 0, 1.5, 0, 0x846440, 3, 0],
+  ['stammstapel-1', 'saegewerk-p72-stammstapel-1-stirnplatte', 0.08, 1.75, 2.2, 3.04, 0.875, 0, 0xdec496, 3, 0],
+  ['stammstapel-2', 'saegewerk-p72-stammstapel-2-reihe-unten', 6, 0.7, 2.2, 0, 0.35, 0, 0x684c30, 3, 0],
+  ['stammstapel-2', 'saegewerk-p72-stammstapel-2-reihe-mitte', 6, 0.55, 1.7, 0, 0.975, 0, 0x765838, 3, 0],
+  ['stammstapel-2', 'saegewerk-p72-stammstapel-2-reihe-oben', 6, 0.5, 1.2, 0, 1.5, 0, 0x846440, 3, 0],
+  ['stammstapel-2', 'saegewerk-p72-stammstapel-2-stirnplatte', 0.08, 1.75, 2.2, 3.04, 0.875, 0, 0xdec496, 3, 0],
+  ['stammstapel-3', 'saegewerk-p72-stammstapel-3-reihe-unten', 6, 0.7, 2.2, 0, 0.35, 0, 0x684c30, 3, 0],
+  ['stammstapel-3', 'saegewerk-p72-stammstapel-3-reihe-mitte', 6, 0.55, 1.7, 0, 0.975, 0, 0x765838, 3, 0],
+  ['stammstapel-3', 'saegewerk-p72-stammstapel-3-reihe-oben', 6, 0.5, 1.2, 0, 1.5, 0, 0x846440, 3, 0],
+  ['stammstapel-3', 'saegewerk-p72-stammstapel-3-stirnplatte', 0.08, 1.75, 2.2, 3.04, 0.875, 0, 0xdec496, 3, 0],
+  ['anbau', 'saegewerk-p72-anbau-koerper', 6, 3, 5, 0, 1.5, 0, 0x806242, 3, 0],
+  ['anbau', 'saegewerk-p72-anbau-dach', 6.4, 0.3, 5.4, 0, 3.15, 0, 0x545860, 9, 0],
+  ['anbau', 'saegewerk-p72-anbau-schornstein', 0.8, 4.2, 0.8, 2, 5.4, -1.5, 0x9e5442, 0, 0],
+  ['bretterstapel-1', 'saegewerk-p72-bretterstapel-1-lage-unten', 6, 0.35, 4, 0, 0.175, 0, 0xc4a470, 3, 0],
+  ['bretterstapel-1', 'saegewerk-p72-bretterstapel-1-lage-oben', 5.6, 0.35, 3.6, 0, 0.525, 0, 0xd4b680, 3, 0],
+  ['bretterstapel-2', 'saegewerk-p72-bretterstapel-2-lage-unten', 6, 0.35, 4, 0, 0.175, 0, 0xba9868, 3, 0],
+  ['bretterstapel-2', 'saegewerk-p72-bretterstapel-2-lage-oben', 5.6, 0.35, 3.6, 0, 0.525, 0, 0xccac76, 3, 0],
+  ['saegemehl', 'saegewerk-p72-saegemehl-stufe-unten', 4, 0.6, 4, 0, 0.3, 0, 0xe4ce9c, 3, 0],
+  ['saegemehl', 'saegewerk-p72-saegemehl-stufe-oben', 2.2, 0.6, 2.2, 0, 0.9, 0, 0xeedcb0, 3, 0],
+  ['stapler', 'saegewerk-p72-stapler-koerper', 4, 1.5, 2.2, 0, 0.75, 0, 0xde9e26, 9, 0],
+  ['stapler', 'saegewerk-p72-stapler-kabine', 2, 1, 1.8, -0.9, 2, 0, 0x2c3e4e, -1, 0],
+  ['stapler', 'saegewerk-p72-stapler-mast', 0.4, 3.2, 2, 2.2, 1.6, 0, 0x60646a, 9, 0],
+  ['stapler', 'saegewerk-p72-stapler-gabel-1', 2, 0.24, 0.36, 3.4, 0.12, -0.6, 0x3e4044, 9, 0],
+  ['stapler', 'saegewerk-p72-stapler-gabel-2', 2, 0.24, 0.36, 3.4, 0.12, 0.6, 0x3e4044, 9, 0],
+  ['buero', 'saegewerk-p72-buero-koerper', 5, 2.6, 4, 0, 1.3, 0, 0xe8e4d6, 3, 0],
+  ['buero', 'saegewerk-p72-buero-dach', 5.4, 0.3, 4.4, 0, 2.75, 0, 0x484c54, 9, 0],
+  ['buero', 'saegewerk-p72-buero-schild', 3.6, 0.7, 0.12, 0, 2, 2.06, 0xffeec8, -1, 1],
+  ['zaun', 'saegewerk-p72-zaun-sued-west', 11, 1.7, 0.1, -13.5, 0.85, 12, 0x60686e, 9, 0],
+  ['zaun', 'saegewerk-p72-zaun-tor', 4, 1.7, 0.1, -6, 0.85, 12, 0x346096, 9, 0],
+  ['zaun', 'saegewerk-p72-zaun-sued-ost', 23, 1.7, 0.1, 7.5, 0.85, 12, 0x60686e, 9, 0],
+  ['zaun', 'saegewerk-p72-zaun-ost', 0.1, 1.7, 11.95, 19, 0.85, 5.975, 0x60686e, 9, 0],
+  ['leuchte-1', 'saegewerk-p72-leuchte-1-mast', 0.14, 3.2, 0.14, 0, 1.6, 0, 0x60646a, 9, 0],
+  ['leuchte-1', 'saegewerk-p72-leuchte-1-kopf', 0.44, 0.22, 0.44, 0, 3.31, 0, 0xffeec8, -1, 1],
+  ['leuchte-2', 'saegewerk-p72-leuchte-2-mast', 0.14, 3.2, 0.14, 0, 1.6, 0, 0x60646a, 9, 0],
+  ['leuchte-2', 'saegewerk-p72-leuchte-2-kopf', 0.44, 0.22, 0.44, 0, 3.31, 0, 0xffeec8, -1, 1]
+];
+
+/* Saegewerk als EINE Gruppe `hesepe-saegewerk-p72`
+   (userData.isDynamicEffect = true, 0 PointLights) mit
+   13 Untergruppen (Saegehalle, 3 Stammstapel, Bandsaege-
+   Anbau, 2 Bretterstapel, Saegemehlhaufen, Stapler,
+   Buerohuette, Zaun und 2 Hofleuchten) und 46 Boxen exakt
+   nach SAEGEWERK_P72_BOXES. Jede Untergruppe steht exakt
+   auf heightAt(x, z) (Standard: groundHeightAt) relativ
+   zur Anlagenmitte und traegt kind/id/label/x/z/ry/
+   groundY/Fussabdruck in ihren userData. Leuchtschild
+   und Leuchtenkoepfe werden von updateSaegewerkP72 ueber
+   saegewerkP72GlowAt plus feinem elapsed-Puls geschaltet. */
+export function createSaegewerkP72(heightAt = groundHeightAt) {
+  const hAt = typeof heightAt === 'function' ? heightAt : groundHeightAt;
+  const C = SAEGEWERK_P72_CFG;
+  const L = SAEGEWERK_P72_LAYOUT;
+  const root = new THREE.Group();
+  root.name = 'hesepe-saegewerk-p72';
+  root.userData.isDynamicEffect = true;
+  const siteGy = hAt(L.site.x, L.site.z);
+  root.position.set(L.site.x, siteGy, L.site.z);
+  const part = (parent, w, h, d, mat, x, y, z, ry = 0) => {
+    const m = boxMesh(parent, w, h, d, mat, x, y, z, ry);
+    m.castShadow = true;
+    return m;
+  };
+  const sub = (parent, name, def, kind, extra = {}) => {
+    const gy = hAt(def.x, def.z);
+    const g = new THREE.Group();
+    g.name = name;
+    g.userData = {
+      isDynamicEffect: true, isSaegewerkP72: true, kind, id: def.id, label: def.label,
+      x: def.x, z: def.z, ry: def.ry, groundY: gy,
+      footprint: def.footprint, footprintR: def.footprintR,
+      roadDistM: def.roadDistM, trackDistM: def.trackDistM, ...extra
+    };
+    g.position.set(def.x - L.site.x, gy - siteGy, def.z - L.site.z);
+    g.rotation.y = def.ry || 0;
+    parent.add(g);
+    return g;
+  };
+  const glowMat = (colorHex, emissiveHex, dayIntensity) => new THREE.MeshStandardMaterial({
+    color: colorHex, emissive: emissiveHex, emissiveIntensity: dayIntensity,
+    roughness: 0.4, metalness: 0
+  });
+  const matCache = new Map();
+  const matFor = (hex, tex, glow) => {
+    const key = hex + '/' + tex + '/' + (glow ? 1 : 0);
+    let mat = matCache.get(key);
+    if (!mat) {
+      if (glow) mat = glowMat(hex, hex, C.lamps.dayIntensity);
+      else if (tex === 0) mat = stdMat(hex, 0.95, 0);
+      else if (tex === 9) mat = stdMat(hex, 0.45, 0.65);
+      else if (tex === -1) mat = stdMat(hex, 0.35, 0.1);
+      else mat = stdMat(hex, 0.85, 0.02);
+      matCache.set(key, mat);
+    }
+    return mat;
+  };
+  const topOf = {};
+  for (const b of SAEGEWERK_P72_BOXES) {
+    const t = b[6] + b[3] / 2;
+    if (!(b[0] in topOf) || t > topOf[b[0]]) topOf[b[0]] = t;
+  }
+  const boxIn = (parent, key, defId) => {
+    let built = 0;
+    let glowBuilt = 0;
+    for (const b of SAEGEWERK_P72_BOXES) {
+      if (b[0] !== key) continue;
+      const name = b[1], w = b[2], h = b[3], d = b[4];
+      const dx = b[5], cz = b[6], dz = b[7], hex = b[8], tex = b[9], glow = b[10];
+      const m = part(parent, w, h, d, matFor(hex, tex, glow), dx, cz, dz);
+      m.name = name;
+      built++;
+      if (glow) {
+        m.castShadow = false;
+        m.userData = {
+          isSaegewerkP72: true, isSaegewerkP72Glow: true,
+          kind: 'leuchtflaeche', id: defId,
+          bottomY: cz - h / 2, topY: cz + h / 2
+        };
+        glowBuilt++;
+      }
+    }
+    return { built, glowBuilt };
+  };
+  const groupSpecs = [
+    { key: 'halle', def: L.hall, kind: 'saegehalle' },
+    ...L.logStacks.map((def, i) => ({ key: 'stammstapel-' + (i + 1), def, kind: 'stammstapel' })),
+    { key: 'anbau', def: L.annex, kind: 'bandsaege-anbau' },
+    ...L.plankStacks.map((def, i) => ({ key: 'bretterstapel-' + (i + 1), def, kind: 'bretterstapel' })),
+    { key: 'saegemehl', def: L.sawdust, kind: 'saegemehlhaufen' },
+    { key: 'stapler', def: L.loader, kind: 'stapler' },
+    { key: 'buero', def: L.office, kind: 'buerohuette' },
+    ...L.lamps.map((def, i) => ({ key: 'leuchte-' + (i + 1), def, kind: 'hofleuchte' }))
+  ];
+  const groundById = {};
+  const logGroundY = [];
+  const plankGroundY = [];
+  const lampGroundY = [];
+  let boxCount = 0;
+  let glowCount = 0;
+  for (const spec of groupSpecs) {
+    const gy = hAt(spec.def.x, spec.def.z);
+    groundById[spec.def.id] = gy;
+    if (spec.kind === 'stammstapel') logGroundY.push(gy);
+    if (spec.kind === 'bretterstapel') plankGroundY.push(gy);
+    if (spec.kind === 'hofleuchte') lampGroundY.push(gy);
+    const g = sub(root, 'saegewerk-' + spec.def.id + '-p72', spec.def, spec.kind, {
+      topY: gy + (topOf[spec.key] || 0)
+    });
+    const r = boxIn(g, spec.key, spec.def.id);
+    boxCount += r.built;
+    glowCount += r.glowBuilt;
+  }
+  /* Zaun als Untergruppe an der Anlagenmitte wie bei P68. */
+  const fence = new THREE.Group();
+  fence.name = 'saegewerk-zaun-p72';
+  fence.userData = {
+    isDynamicEffect: true, isSaegewerkP72: true, kind: 'zaun',
+    id: L.site.id, label: L.site.label,
+    x: L.site.x, z: L.site.z, ry: 0, groundY: siteGy,
+    footprint: L.site.footprint, footprintR: L.site.footprintR,
+    roadDistM: L.site.roadDistM, trackDistM: L.site.trackDistM,
+    topY: siteGy + C.fence.height, gateTopY: siteGy + C.fence.height
+  };
+  root.add(fence);
+  const fenceBuilt = boxIn(fence, 'zaun', L.site.id);
+  boxCount += fenceBuilt.built;
+  glowCount += fenceBuilt.glowBuilt;
+  root.userData.groupCount = root.children.length;
+  root.userData.boxCount = boxCount;
+  root.userData.glowCount = glowCount;
+  root.userData.hallCount = 1;
+  root.userData.logStackCount = L.logStacks.length;
+  root.userData.annexCount = 1;
+  root.userData.plankStackCount = L.plankStacks.length;
+  root.userData.sawdustHeapCount = 1;
+  root.userData.loaderCount = 1;
+  root.userData.officeHutCount = 1;
+  root.userData.fenceCount = 1;
+  root.userData.gateCount = 1;
+  root.userData.lampCount = L.lamps.length;
+  root.userData.siteGroundY = siteGy;
+  root.userData.hallGroundY = groundById[L.hall.id];
+  root.userData.annexGroundY = groundById[L.annex.id];
+  root.userData.sawdustGroundY = groundById[L.sawdust.id];
+  root.userData.loaderGroundY = groundById[L.loader.id];
+  root.userData.officeGroundY = groundById[L.office.id];
+  root.userData.logGroundY = logGroundY;
+  root.userData.plankGroundY = plankGroundY;
+  root.userData.lampGroundY = lampGroundY;
+  const glowSharedMat = matFor(0xffeec8, -1, 1);
+  root.userData.glowMaterials = [glowSharedMat];
+  root.userData.lampMaterials = [glowSharedMat];
+  root.userData.signMaterials = [glowSharedMat];
+  root.traverse((o) => { o.userData.isDynamicEffect = true; });
+  return root;
+}
+
+/* Schaltet Leuchtschild und Hofleuchten ueber
+   saegewerkP72GlowAt (tags 0,35, abends/nachts 2,2) mit
+   feinem Puls ueber elapsed (+-0,15, 2,1 rad/s, bei
+   elapsed 0 exakt der Basiswert). step wird wie bei
+   den Nachbar-Pfeilern nur als Takt-Eingabe angenommen
+   und nicht fuer die Intensitaet benoetigt. 0 neue
+   PointLights. Nicht-finite Werte fallen auf Tag
+   (12:00 Uhr) bzw. 0 s zurueck. Ohne Baum: Zaehler 0,
+   die Intensitaeten trotzdem als reine Regeln
+   zurueckgegeben. */
+export function updateSaegewerkP72(p72, step, hour, elapsed) {
+  const baseIntensity = saegewerkP72GlowAt(hour);
+  const eRaw = Number(elapsed);
+  const eNorm = Number.isFinite(eRaw) ? eRaw : 0;
+  const pulse = SAEGEWERK_P72_CFG.lamps.pulseAmp * Math.sin(eNorm * 2.1);
+  const glowIntensity = Math.max(0, baseIntensity + pulse);
+  let glowFaces = 0;
+  if (p72 && typeof p72.traverse === 'function') {
+    p72.traverse((o) => {
+      if (!o || !o.userData || !o.material || !('emissiveIntensity' in o.material)) return;
+      if (o.userData.isSaegewerkP72Glow) {
+        o.material.emissiveIntensity = glowIntensity;
+        glowFaces++;
+      }
+    });
+  }
+  return { glowFaces, glowIntensity, baseIntensity, pulse };
+}
+
 export function buildHesepeWorld(opts = {}) {
   const W = HESEPE_WORLD;
   const addObstacle = typeof opts.addObstacle === 'function' ? opts.addObstacle : () => {};
@@ -32160,6 +33688,132 @@ export function buildHesepeWorld(opts = {}) {
     addBulliBlocker(def.x, def.z, 0.5);
   }
 
+  /* Grafik-Detail Pfeiler 72 (Web, 1:1-Massstab): Saegewerk
+     mit offener Saegehalle (First 6,00 m), 3 Stammstapeln,
+     Bandsaege-Anbau mit Schornstein (7,50 m), 2 Bretter-
+     stapeln, Saegemehlhaufen, Stapler, Buerohuette mit
+     Leuchtschild, Zaun mit Tor und 2 Hofleuchten bei
+     (10, 112) als EINE Gruppe ausserhalb des statischen
+     Budgets (isDynamicEffect), 0 PointLights. Leuchtschild
+     und Hofleuchten folgen im Tick der Stunde mit feinem
+     elapsed-Puls. Halle, Stapel, Anbau, Haufen, Stapler,
+     Buero und Leuchten bekommen Hindernis-Kreise;
+     Fahrbahnmitten (Kante >= 4,5 m), Gleisachse (>= 11 m)
+     und Bestands-Pfeiler (Mitte >= 25 m) bleiben frei. */
+  const saegewerkP72 = createSaegewerkP72(groundHeightAt);
+  group.add(saegewerkP72);
+  addObstacle(SAEGEWERK_P72_LAYOUT.hall.x, SAEGEWERK_P72_LAYOUT.hall.z, 6.0);
+  addBulliBlocker(SAEGEWERK_P72_LAYOUT.hall.x, SAEGEWERK_P72_LAYOUT.hall.z, 6.2);
+  for (const def of SAEGEWERK_P72_LAYOUT.logStacks) {
+    addObstacle(def.x, def.z, 1.8);
+    addBulliBlocker(def.x, def.z, 2.0);
+  }
+  addObstacle(SAEGEWERK_P72_LAYOUT.annex.x, SAEGEWERK_P72_LAYOUT.annex.z, 2.2);
+  addBulliBlocker(SAEGEWERK_P72_LAYOUT.annex.x, SAEGEWERK_P72_LAYOUT.annex.z, 2.4);
+  for (const def of SAEGEWERK_P72_LAYOUT.plankStacks) {
+    addObstacle(def.x, def.z, 1.8);
+    addBulliBlocker(def.x, def.z, 2.0);
+  }
+  addObstacle(SAEGEWERK_P72_LAYOUT.sawdust.x, SAEGEWERK_P72_LAYOUT.sawdust.z, 1.4);
+  addBulliBlocker(SAEGEWERK_P72_LAYOUT.sawdust.x, SAEGEWERK_P72_LAYOUT.sawdust.z, 1.6);
+  addObstacle(SAEGEWERK_P72_LAYOUT.loader.x, SAEGEWERK_P72_LAYOUT.loader.z, 2.0);
+  addBulliBlocker(SAEGEWERK_P72_LAYOUT.loader.x, SAEGEWERK_P72_LAYOUT.loader.z, 2.2);
+  addObstacle(SAEGEWERK_P72_LAYOUT.office.x, SAEGEWERK_P72_LAYOUT.office.z, 1.6);
+  addBulliBlocker(SAEGEWERK_P72_LAYOUT.office.x, SAEGEWERK_P72_LAYOUT.office.z, 1.8);
+  for (const def of SAEGEWERK_P72_LAYOUT.lamps) {
+    addObstacle(def.x, def.z, 0.3);
+    addBulliBlocker(def.x, def.z, 0.5);
+  }
+
+  /* Grafik-Detail Pfeiler 71 (Web, 1:1-Massstab): Reitstall mit
+     Stallgebaeude (Waende 3,40 m, First 5,20 m, 3 offene Boxtore),
+     Paddock-Zaun und Corral (Schienen bis 1,29 m), Sand-Reitplatz
+     mit Sprungstaendern (bis 1,52 m), Aufstiegshilfe, 2 Traenken,
+     Sattelkammer-Schuppen (2,40 m), Misthaufen und 2 Hofleuchten
+     (3,22 m) bei (-140,97; 178,3) als EINE Gruppe ausserhalb des
+     statischen Budgets (isDynamicEffect), 0 PointLights, genau
+     46 Boxen wie die PS2-Tabelle. Leuchtenkoepfe folgen im Tick
+     der Stunde mit feinem elapsed-Puls. Stall, Schuppen und
+     Leuchten bekommen Hindernis-Kreise; Fahrbahnmitten und
+     Gleisachse (Kante >= 25 m bzw. ueber 480 m) bleiben frei. */
+  const reitstallP71 = createReitstallP71(groundHeightAt);
+  group.add(reitstallP71);
+  addObstacle(REITSTALL_P71_LAYOUT.stable.x, REITSTALL_P71_LAYOUT.stable.z, 3.5);
+  addBulliBlocker(REITSTALL_P71_LAYOUT.stable.x, REITSTALL_P71_LAYOUT.stable.z, 3.7);
+  addObstacle(REITSTALL_P71_LAYOUT.shed.x, REITSTALL_P71_LAYOUT.shed.z, 1.8);
+  addBulliBlocker(REITSTALL_P71_LAYOUT.shed.x, REITSTALL_P71_LAYOUT.shed.z, 2.0);
+  for (const def of REITSTALL_P71_LAYOUT.lamps) {
+    addObstacle(def.x, def.z, 0.3);
+    addBulliBlocker(def.x, def.z, 0.5);
+  }
+
+  /* Grafik-Detail Pfeiler 70 (Web, 1:1-Massstab): Molkerei mit
+     Haupthalle (Dach bis 4,80 m), Milchkanne-Rampe mit 6 Kannen,
+     Tankwagen-Bucht, Kessel (Schornstein bis 6,50 m), Buero-Anbau
+     mit leuchtendem Fenster und Schild, Kistenstapeln, Zaun mit
+     Tor und 2 Hofleuchten bei (-300, -200) als EINE Gruppe
+     ausserhalb des statischen Budgets (isDynamicEffect),
+     0 PointLights. Fenster, Schild und Leuchten folgen im Tick
+     der Stunde mit feinem elapsed-Puls. Halle, Rampe, Tankbucht,
+     Kessel, Buero und Leuchten bekommen Hindernis-Kreise;
+     Fahrbahnmitten, Gleisachse (Kante >= 11 m) und
+     Bestands-Pfeiler (Mitte >= 25 m) bleiben frei. */
+  const molkereiP70 = createMolkereiP70(groundHeightAt);
+  group.add(molkereiP70);
+  addObstacle(MOLKEREI_P70_LAYOUT.hall.x, MOLKEREI_P70_LAYOUT.hall.z, 5.0);
+  addBulliBlocker(MOLKEREI_P70_LAYOUT.hall.x, MOLKEREI_P70_LAYOUT.hall.z, 5.2);
+  addObstacle(MOLKEREI_P70_LAYOUT.ramp.x, MOLKEREI_P70_LAYOUT.ramp.z, 2.0);
+  addBulliBlocker(MOLKEREI_P70_LAYOUT.ramp.x, MOLKEREI_P70_LAYOUT.ramp.z, 2.2);
+  addObstacle(MOLKEREI_P70_LAYOUT.tanker.x, MOLKEREI_P70_LAYOUT.tanker.z, 3.0);
+  addBulliBlocker(MOLKEREI_P70_LAYOUT.tanker.x, MOLKEREI_P70_LAYOUT.tanker.z, 3.2);
+  addObstacle(MOLKEREI_P70_LAYOUT.boiler.x, MOLKEREI_P70_LAYOUT.boiler.z, 2.0);
+  addBulliBlocker(MOLKEREI_P70_LAYOUT.boiler.x, MOLKEREI_P70_LAYOUT.boiler.z, 2.2);
+  addObstacle(MOLKEREI_P70_LAYOUT.office.x, MOLKEREI_P70_LAYOUT.office.z, 2.5);
+  addBulliBlocker(MOLKEREI_P70_LAYOUT.office.x, MOLKEREI_P70_LAYOUT.office.z, 2.7);
+  for (const def of MOLKEREI_P70_LAYOUT.lamps) {
+    addObstacle(def.x, def.z, 0.3);
+    addBulliBlocker(def.x, def.z, 0.5);
+  }
+
+  /* Grafik-Detail Pfeiler 69 (Web, 1:1-Massstab): Ziegelei
+     mit Ofenhalle (Waende bis 4,20 m, Giebel bis 6,50 m),
+     Rundschornstein bis 12,00 m, 3 Ziegelstapeln, Tongrube,
+     2 Trockengestellen, Schmalspur mit Kippwagen,
+     Buerohuette, Zaun mit Tor und 2 Hofleuchten bei
+     (104, 256) als EINE Gruppe ausserhalb des statischen
+     Budgets (isDynamicEffect), 0 PointLights, exakt 46
+     Boxen der PS2-Tabelle P69. Leuchtenkoepfe folgen im
+     Tick der Stunde mit feinem elapsed-Puls. Halle,
+     Schornstein, Stapel, Tongrube, Gestelle, Wagen,
+     Huette und Leuchten bekommen Hindernis-Kreise;
+     Fahrbahnmitte B68 (Kante >= 44 m), Gleisachse
+     x = 360 (>= 240 m) und Bestands-Pfeiler (Mitte
+     >= 25 m) bleiben frei. */
+  const ziegeleiP69 = createZiegeleiP69(groundHeightAt);
+  group.add(ziegeleiP69);
+  addObstacle(ZIEGELEI_P69_LAYOUT.kilnHall.x, ZIEGELEI_P69_LAYOUT.kilnHall.z, 5.5);
+  addBulliBlocker(ZIEGELEI_P69_LAYOUT.kilnHall.x, ZIEGELEI_P69_LAYOUT.kilnHall.z, 5.7);
+  addObstacle(ZIEGELEI_P69_LAYOUT.chimney.x, ZIEGELEI_P69_LAYOUT.chimney.z, 1.8);
+  addBulliBlocker(ZIEGELEI_P69_LAYOUT.chimney.x, ZIEGELEI_P69_LAYOUT.chimney.z, 2.0);
+  for (const def of ZIEGELEI_P69_LAYOUT.stacks) {
+    addObstacle(def.x, def.z, 2.2);
+    addBulliBlocker(def.x, def.z, 2.4);
+  }
+  addObstacle(ZIEGELEI_P69_LAYOUT.clayPit.x, ZIEGELEI_P69_LAYOUT.clayPit.z, 3.0);
+  addBulliBlocker(ZIEGELEI_P69_LAYOUT.clayPit.x, ZIEGELEI_P69_LAYOUT.clayPit.z, 3.2);
+  for (const def of ZIEGELEI_P69_LAYOUT.dryingRacks) {
+    addObstacle(def.x, def.z, 0.8);
+    addBulliBlocker(def.x, def.z, 1.0);
+  }
+  addObstacle(93, 262, 1.6);
+  addBulliBlocker(93, 262, 1.8);
+  addObstacle(ZIEGELEI_P69_LAYOUT.officeHut.x, ZIEGELEI_P69_LAYOUT.officeHut.z, 2.2);
+  addBulliBlocker(ZIEGELEI_P69_LAYOUT.officeHut.x, ZIEGELEI_P69_LAYOUT.officeHut.z, 2.4);
+  for (const def of ZIEGELEI_P69_LAYOUT.lamps) {
+    addObstacle(def.x, def.z, 0.3);
+    addBulliBlocker(def.x, def.z, 0.5);
+  }
+
   /* Grafik-Detail Pfeiler 61 (Web, 1:1-Massstab):
      Fachwerk-Wassermuehlenhaus (4,25 m) mit drehbarem
      Muehlrad (2,40 m) und Gerinne, Bogen-Holzbruecke
@@ -33179,6 +34833,14 @@ export function buildHesepeWorld(opts = {}) {
     updateWindmuehleP67(windmuehleP67, step, ctx.hour, elapsed);
     /* Freibad P68: Badleuchten und Schildstreifen folgen der Stunde, feiner Puls ueber elapsed. */
     updateFreibadP68(freibadP68, step, ctx.hour, elapsed);
+    /* Ziegelei P69: Hofleuchten-Koepfe folgen der Stunde, feiner Puls ueber elapsed. */
+    updateZiegeleiP69(ziegeleiP69, step, ctx.hour, elapsed);
+    /* Molkerei P70: Buero-Fenster/-Schild und Hofleuchten folgen der Stunde, feiner Puls ueber elapsed. */
+    updateMolkereiP70(molkereiP70, step, ctx.hour, elapsed);
+    /* Reitstall P71: Hofleuchten-Koepfe folgen der Stunde, feiner Puls ueber elapsed. */
+    updateReitstallP71(reitstallP71, step, ctx.hour, elapsed);
+    /* Saegewerk P72: Leuchtschild und Hofleuchten folgen der Stunde, feiner Puls ueber elapsed. */
+    updateSaegewerkP72(saegewerkP72, step, ctx.hour, elapsed);
     storkMesh.visible = dayUp;
     /* Wolken driften immer (auch drinnen unsichtbar durchs Dach) und
        tragen die Tagesfarbe; Bahnuebergang blinkt mit dem RB18. */
@@ -33825,6 +35487,55 @@ export function buildHesepeWorld(opts = {}) {
       gatesP68: 1,
       entranceSignsP68: 1,
       bathLampsP68: FREIBAD_P68_LAYOUT.lamps.length,
+      ziegeleiP69: 1,
+      kilnHallsP69: 1,
+      chimneysP69: 1,
+      brickStacksP69: ZIEGELEI_P69_LAYOUT.stacks.length,
+      clayPitsP69: 1,
+      dryingRacksP69: ZIEGELEI_P69_LAYOUT.dryingRacks.length,
+      narrowTracksP69: 1,
+      wagonsP69: 1,
+      officeHutsP69: 1,
+      fencesP69: 1,
+      gatesP69: 1,
+      yardLampsP69: ZIEGELEI_P69_LAYOUT.lamps.length,
+      molkereiP70: 1,
+      dairyHallsP70: 1,
+      milkCanRampsP70: 1,
+      milkCansP70: MOLKEREI_P70_CFG.ramp.canCount,
+      tankerBaysP70: 1,
+      boilersP70: 1,
+      officeAnnexesP70: 1,
+      yardsP70: 1,
+      cratesP70: MOLKEREI_P70_CFG.yard.crateCount,
+      fencesP70: 1,
+      gatesP70: 1,
+      yardLampsP70: MOLKEREI_P70_LAYOUT.lamps.length,
+      molkereiBoxesP70: MOLKEREI_P70_CFG.boxes.total,
+      glowBoxesP70: MOLKEREI_P70_CFG.boxes.glow,
+      reitstallP71: 1,
+      stablesP71: 1,
+      paddockFencesP71: 1,
+      corralsP71: 1,
+      arenasP71: 1,
+      mountingBlocksP71: 1,
+      troughsP71: REITSTALL_P71_LAYOUT.troughs.length,
+      saddleShedsP71: 1,
+      manureHeapsP71: 1,
+      yardLampsP71: REITSTALL_P71_LAYOUT.lamps.length,
+      reitstallBoxesP71: REITSTALL_P71_CFG.boxes,
+      saegewerkP72: 1,
+      sawHallsP72: 1,
+      logStacksP72: SAEGEWERK_P72_LAYOUT.logStacks.length,
+      annexesP72: 1,
+      plankStacksP72: SAEGEWERK_P72_LAYOUT.plankStacks.length,
+      sawdustHeapsP72: 1,
+      loadersP72: 1,
+      officeHutsP72: 1,
+      fencesP72: 1,
+      gatesP72: 1,
+      yardLampsP72: SAEGEWERK_P72_LAYOUT.lamps.length,
+      saegewerkBoxesP72: saegewerkP72.userData.boxCount,
       windmuehleP67: 1,
       towerMillsP67: 1,
       sailsP67: WINDMUEHLE_P67_CFG.sails.sailCount,
@@ -33930,6 +35641,10 @@ export function buildHesepeWorld(opts = {}) {
     wasserturmP65,
     windmuehleP67,
     freibadP68,
+    ziegeleiP69,
+    molkereiP70,
+    reitstallP71,
+    saegewerkP72,
     rainVisible: () => rainMesh.visible,
     updateHighwayMeshes, updateBirdMeshes, updateCloudMeshes, updateRainMeshes
   };

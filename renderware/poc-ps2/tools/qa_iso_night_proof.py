@@ -15,7 +15,8 @@ Spawn (0,-4.8) yaw PI/2, Suedwand y=-8.15, Luecke x -1.7..1.7,
 Tuer oeffnet bei Annaeherung - Beweis
 _test/test_qa_outdoor_and_night.py; Legacy per --walk-sequence
 mit --outdoor-walk-sec bleibt unterstuetzt),
-oeffnet den Fotomodus (R3) und schaltet mit R1 durch die
+oeffnet den Fotomodus (R3 zweimal, Kamera-Paritaet s.u.) und
+schaltet mit R1 durch die
 nicht-cheatenden Licht-Presets aus gta_ps2_photo_polish.h
 (0 LIVE / 1 GOLDSTUNDE 19:15 klar / 2 STERNENNACHT 23:15 klar /
 3 MITTAG 13:00 klar / 4 REGENABEND 19:45 Regen; SQUARE schaltet
@@ -117,6 +118,14 @@ LIGHT_PRESET_LABELS = ("LIVE", "GOLDSTUNDE 19:15 klar",
                        "REGENABEND 19:45 Regen")
 FRAME_MODE_NAMES = ("REIN", "POSTKARTE", "SUCHER")
 
+# Fotomodus-Eintritt braucht in main_ps2.cpp ZWEI R3-Taps: R3 (oder
+# L3-Kurztapp) schaltet thirdPerson um (Spawn/Start true, Z. 1566/
+# 6605) und der Fotomodus laeuft nur, wenn der Umschalt auf true
+# landet (ppOnEnter, Z. 15618-15626). Tap 1 = Erstperson + ppOnExit
+# (Foto AUS), Tap 2 = Schulterkamera + ppOnEnter (Foto AN, LIVE/
+# REIN). Mit nur einem Tap blieben alle Shots auf LIVE stehen.
+PHOTO_ENTER_R3_TAPS = 2
+
 # Die 4 Nacht-Shots in Reihenfolge. "preset" ist der PpLightPreset-
 # Index aus gta_ps2_photo_polish.h, der beim Shot aktiv sein muss.
 # 03 laeuft noch auf Preset 2 (STERNENNACHT) und schaltet nur den
@@ -201,6 +210,7 @@ MS_TOT_RE = re.compile(r"\bms_tot=([\d.]+)")
 ELF_MARKER = "ELF Loading: cdrom0"
 ELF_EXEC_RE = re.compile(r"\bELF\b.*\bexecuting\b")
 ELF_RESET_RE = re.compile(r"\bRecompiler Reset\b")
+PHOTO_POLISH_RE = re.compile(r"\bphoto polish frame=(\S+) light=(\S+)")
 
 
 # ---------------------------------------------------------------- INI
@@ -491,6 +501,31 @@ def parse_frame_stats(text):
         "ms_tot_steady_mean": ((sum(steady) / len(steady))
                                if steady else None),
         "steady_frames": len(ms_steady),
+    }
+
+
+def parse_photo_log(text):
+    """Fotomodus-Nachweise aus dem Emulator-Log (Spiel-printf).
+
+    Das Spiel meldet jeden Preset-/Rahmenwechsel mit
+    "photo polish frame=<NAME> light=<NAME>" (main_ps2.cpp). Fehlt
+    eine Stufe, ist der Fotomodus nie erreicht worden (z.B. nur
+    ein R3-Tap: Kamera-Paritaet s. PHOTO_ENTER_R3_TAPS).
+    """
+    frames = []
+    lights = []
+    for m in PHOTO_POLISH_RE.finditer(text or ""):
+        if m.group(1) not in frames:
+            frames.append(m.group(1))
+        if m.group(2) not in lights:
+            lights.append(m.group(2))
+    return {
+        "frames_seen": frames,
+        "lights_seen": lights,
+        "goldstunde": "GOLDSTUNDE" in lights,
+        "sternennacht": "STERNENNACHT" in lights,
+        "postkarte": "POSTKARTE" in frames,
+        "regenabend": "REGENABEND" in lights,
     }
 
 
@@ -838,13 +873,14 @@ def evaluate_night(boot_s, frame_stats, images,
                    boot_limit_s=BOOT_LIMIT_S, nonblack_min=NONBLACK_MIN,
                    steady_median_max_ms=STEADY_MEDIAN_LIMIT_MS,
                    steady_max_max_ms=STEADY_MAX_LIMIT_MS,
-                   frame0_warn_ms=FRAME0_WARN_MS):
+                   frame0_warn_ms=FRAME0_WARN_MS, photo_log=None):
     """Alle Nacht-Gates auswerten. Rueckgabe (passed, checks).
 
     checks: Liste von {name, pass, detail, warn_only}. Fehlende
     Werte (None) sind immer FAIL. Enthaelt die Vorlage-Gates
     (Boot, nonblack, kein Popup, dropped/pkdrop, Steady-State,
-    frame0 nur Warnung) plus die Nacht-Plausibilitaet.
+    frame0 nur Warnung) plus die Nacht-Plausibilitaet und optional
+    die Foto-Log-Gates (photo_log aus parse_photo_log; None = aus).
     """
     checks = []
     frame_stats = frame_stats or {}
@@ -905,6 +941,13 @@ def evaluate_night(boot_s, frame_stats, images,
     add("no_full_black_frame",
         plaus["no_full_black_frame"] is True,
         "alle Szenen nonblack >= %.1f%%" % nonblack_min)
+    if photo_log is not None:
+        for key in ("goldstunde", "sternennacht", "postkarte",
+                    "regenabend"):
+            add("photo_log_" + key, photo_log.get(key) is True,
+                "lights_seen=%s frames_seen=%s"
+                % (photo_log.get("lights_seen"),
+                   photo_log.get("frames_seen")))
     passed = all(c["pass"] for c in checks if not c.get("warn_only"))
     return passed, checks
 
@@ -968,7 +1011,8 @@ def build_pad_plan(outdoor_walk_sec=DEFAULT_OUTDOOR_WALK_SEC,
     """Xdotool/Pad-Sequenz als Schrittliste (tap/hold/sleep/shot).
 
     Ablauf: CROSS (Hauptmenue -> In-Game), nach draussen laufen,
-    R3 Fotomodus AN (Preset LIVE, Rahmen REIN), R1 -> GOLDSTUNDE
+    R3+R3 Fotomodus AN (Preset LIVE, Rahmen REIN; PHOTO_ENTER_R3_TAPS
+    wegen Kamera-Paritaet), R1 -> GOLDSTUNDE
     (Shot 01), R1 -> STERNENNACHT (Shot 02), SQUARE -> POSTKARTE
     (Shot 03), R1+R1 -> MITTAG -> REGENABEND (Shot 04), R3 aus
     (stellt Uhr/Wetter wieder her). Start/Select sind in der
@@ -989,9 +1033,11 @@ def build_pad_plan(outdoor_walk_sec=DEFAULT_OUTDOOR_WALK_SEC,
     else:
         for pad_name, secs in parse_outdoor_macro(outdoor_macro):
             steps.append(("hold", pad_name, round(secs, 3)))
+    steps += [("sleep", 1.0)]
+    for _ in range(PHOTO_ENTER_R3_TAPS):
+        steps.append(("tap", "R3"))
+        steps.append(("sleep", 0.8))
     steps += [
-        ("sleep", 1.0),
-        ("tap", "R3"), ("sleep", 0.8),
         ("tap", "R1"), ("sleep", 0.8),
         ("shot", "01_goldstunde"),
         ("tap", "R1"), ("sleep", 0.8),
@@ -1025,6 +1071,57 @@ def planned_sequence_lines(outdoor_walk_sec=DEFAULT_OUTDOOR_WALK_SEC,
                  "steady_max<=21.5ms; Sternennacht dunkler als "
                  "Goldstunde, Goldstunde waermer, kein Voll-Schwarz)")
     return lines
+
+
+def validate_pad_plan(plan):
+    """Simuliert die Fotomodus-Paritaet von main_ps2.cpp ueber dem Plan.
+
+    Spawn: thirdPerson=true, Foto aus, Preset LIVE (0), Rahmen REIN
+    (0). R3-Tap schaltet thirdPerson um; landet der Umschalt auf
+    true, ist der Fotomodus AN (ppOnEnter: Preset/Rahmen zurueck auf
+    0), sonst AUS (ppOnExit). R1/L1/SQUARE wirken nur im Fotomodus
+    (ppStepInput, Indizes wie PpLightPreset/PpFrameMode).
+    Rueckgabe: Liste von Problemen; leer = der Plan erreicht an
+    jedem Shot das in SHOT_SPECS vorgesehene Preset/Rahmen-Paar bei
+    eingeschaltetem Fotomodus.
+    """
+    problems = []
+    third_person = True
+    photo_on = False
+    preset = 0
+    frame = 0
+    shot_state = {}
+    for step in plan:
+        if step[0] == "tap":
+            name = step[1]
+            if name == "R3":
+                third_person = not third_person
+                photo_on = third_person
+                preset = 0
+                frame = 0
+            elif photo_on and name == "R1":
+                preset = (preset + 1) % len(LIGHT_PRESET_NAMES)
+            elif photo_on and name == "L1":
+                preset = (preset - 1) % len(LIGHT_PRESET_NAMES)
+            elif photo_on and name == "SQUARE":
+                frame = (frame + 1) % len(FRAME_MODE_NAMES)
+        elif step[0] == "shot":
+            shot_state[step[1]] = (preset, frame, photo_on)
+    for spec in SHOT_SPECS:
+        want_frame = FRAME_MODE_NAMES.index(spec["frame"])
+        got = shot_state.get(spec["file"])
+        if got is None:
+            problems.append("%s: kein shot-Schritt im Plan"
+                            % spec["file"])
+        elif not got[2]:
+            problems.append("%s: Fotomodus aus (R3-Paritaet)"
+                            % spec["file"])
+        elif got[0] != spec["preset"] or got[1] != want_frame:
+            problems.append(
+                "%s: preset=%d frame=%d, erwartet preset=%d frame=%d"
+                % (spec["file"], got[0], got[1], spec["preset"],
+                   want_frame))
+    return problems
 
 
 # ---------------------------------------------------------- isoliertes HOME
@@ -1428,6 +1525,7 @@ def _base_result(args, home, pad_keys, mode):
                             "frame0_ms": None},
         "images": _empty_images(),
         "luminance": luminance_plausibility({}, args.nonblack_min),
+        "photo_log": parse_photo_log(""),
         "checks": [],
         "verdict": "FAIL",
     }
@@ -1477,6 +1575,11 @@ SAMPLE_LOG = (
     "dropped=0 pkdrop=0\n"
     "(6.000) frame 4 ms_box=4.00 ms_mesh=12.10 ms_tot=16.10 "
     "dropped=0 pkdrop=0\n"
+    "(6.300) photo polish frame=REIN light=GOLDSTUNDE\n"
+    "(6.600) photo polish frame=REIN light=STERNENNACHT\n"
+    "(6.900) photo polish frame=POSTKARTE light=STERNENNACHT\n"
+    "(7.500) photo polish frame=POSTKARTE light=MITTAG\n"
+    "(7.900) photo polish frame=POSTKARTE light=REGENABEND\n"
 )
 
 
@@ -1506,17 +1609,24 @@ def run_self_test(args, home, pad_keys):
             loaded, result["iso_name"],
             os.path.join(args.out_dir, CONTACT_SHEET_NAME),
             metrics=image_stats)
+    plan_problems = validate_pad_plan(build_pad_plan(
+        args.outdoor_walk_sec, args.walk_sequence,
+        getattr(args, "outdoor_macro", DEFAULT_OUTDOOR_MACRO)))
     passed, checks = evaluate_night(
         boot_s, result["frame_stats"], image_stats,
         boot_limit_s=args.boot_limit_s,
         nonblack_min=args.nonblack_min,
         steady_median_max_ms=args.steady_median_max_ms,
-        steady_max_max_ms=args.steady_max_max_ms)
+        steady_max_max_ms=args.steady_max_max_ms,
+        photo_log=parse_photo_log(SAMPLE_LOG))
+    result["photo_log"] = parse_photo_log(SAMPLE_LOG)
     result["checks"] = checks
+    passed = passed and not plan_problems
     result["self_test"] = {
         "synthetic_frames": list(SHOT_NAMES),
         "contact_sheet_size": list(contact_sheet_size()),
         "sample_log_boot_from": boot_times.get("boot_from"),
+        "pad_plan_problems": plan_problems,
     }
     print("SELFTEST synthetic lum gold=%.1f stern=%.1f regen=%.1f"
           % (image_stats["01_goldstunde"]["mean_luminance"],
@@ -1621,6 +1731,13 @@ def main(argv=None):
         result0["error"] = "pcsx2_missing: %s" % pcsx2
         return _finish(args, result0, False)
 
+    plan_problems = validate_pad_plan(build_pad_plan(
+        args.outdoor_walk_sec, args.walk_sequence,
+        getattr(args, "outdoor_macro", DEFAULT_OUTDOOR_MACRO)))
+    if plan_problems:
+        result0["error"] = "pad_plan: " + "; ".join(plan_problems)
+        return _finish(args, result0, False)
+
     run = LiveRun(args, home, pad_keys)
     try:
         run.start()
@@ -1658,7 +1775,9 @@ def main(argv=None):
         boot_limit_s=args.boot_limit_s,
         nonblack_min=args.nonblack_min,
         steady_median_max_ms=args.steady_median_max_ms,
-        steady_max_max_ms=args.steady_max_max_ms)
+        steady_max_max_ms=args.steady_max_max_ms,
+        photo_log=parse_photo_log(log_text))
+    result["photo_log"] = parse_photo_log(log_text)
     result["checks"] = checks
     return _finish(args, result, passed)
 

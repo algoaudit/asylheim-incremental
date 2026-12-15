@@ -51,7 +51,7 @@ $(OBJDIR)/vu1/%.o: $(LIBRW)/src/ps2/vu1/%.dsm
 	mkdir -p $(dir $@)
 	$(CPP) -x assembler-with-cpp "$<" | $(DVPAS) -I "$(dir $<)" -o "$@"
 
-$(OBJDIR)/main_ps2.o: main_ps2.cpp scene_tweaks.h village_data.h textures_embedded_v2.h meshes_embedded.h audio_sfx_v2.h signs_embedded.h wandbild_embedded.h font_embedded.h gta_bed_arson.h gta_combat_expansion.h gta_gambling_den.h gta_mob_mentality.h gta_ps2_box_spatial_turbo.h gta_ps2_gfx_sportheim_tennis_p55.h gta_ps2_gfx_canal_boathouse_p56.h gta_ps2_gfx_cemetery_belfry_p57.h gta_ps2_gfx_fire_training_p58.h gta_ps2_gfx_dorfgasthof_hof_p59.h gta_ps2_gfx_milestone_p60.h gta_ps2_emitbox_fast.h gta_ps2_gfx_watermill_p61.h gta_ps2_gfx_farm_shop_p62.h gta_ps2_gfx_blacksmith_p63.h gta_ps2_gfx_stellwerk_p64.h gta_ps2_gfx_wasserturm_p65.h gta_ps2_gfx_bauhof_p66.h gta_ps2_gfx_windmuehle_p67.h gta_ps2_gfx_freibad_p68.h
+$(OBJDIR)/main_ps2.o: main_ps2.cpp scene_tweaks.h village_data.h textures_embedded_v2.h meshes_embedded.h audio_sfx_v2.h signs_embedded.h wandbild_embedded.h font_embedded.h gta_bed_arson.h gta_combat_expansion.h gta_gambling_den.h gta_mob_mentality.h gta_ps2_box_spatial_turbo.h gta_ps2_gfx_sportheim_tennis_p55.h gta_ps2_gfx_canal_boathouse_p56.h gta_ps2_gfx_cemetery_belfry_p57.h gta_ps2_gfx_fire_training_p58.h gta_ps2_gfx_dorfgasthof_hof_p59.h gta_ps2_gfx_milestone_p60.h gta_ps2_emitbox_fast.h gta_ps2_gfx_watermill_p61.h gta_ps2_gfx_farm_shop_p62.h gta_ps2_gfx_blacksmith_p63.h gta_ps2_gfx_stellwerk_p64.h gta_ps2_gfx_wasserturm_p65.h gta_ps2_gfx_bauhof_p66.h gta_ps2_gfx_windmuehle_p67.h gta_ps2_gfx_freibad_p68.h gta_ps2_gfx_ziegelei_p69.h gta_ps2_gfx_molkerei_p70.h gta_ps2_gfx_reitstall_p71.h gta_ps2_gfx_saegewerk_p72.h
 	mkdir -p $(OBJDIR)
 	$(CXX) $(CXXFLAGS) -c $< -o $@
 
