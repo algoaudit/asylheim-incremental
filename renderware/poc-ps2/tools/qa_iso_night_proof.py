@@ -47,6 +47,16 @@ Exit 0 = PASS, 1 = FAIL.
 synthetische Testframes, prueft Kontaktbogen-Layout, Report-JSON,
 Metrik-Pruefung, CLI-Parsing, Pad-Sequenz-Planer und Luminanz-
 Checks und schreibt dieselben Ausgabe-Dateien in Self-Test-Form.
+
+Cleanup (298-qa-clean): Das von diesem Lauf frisch angelegte
+pcsx2-qa-<pid>-HOME wird am Laufende entfernt - nur nach
+nachweislich beendetem eigenen PCSX2-Prozess (poll()), nur mit
+Marker+Token aus diesem Prozess, niemals fuer vorab vorhandene
+oder fremde Verzeichnisse und niemals fuer das --out-dir mit den
+Belegen (qa_result.json, qa_night_report.json, PNGs, emulog.txt,
+pcsx2-stdout.log). --keep-isolated-home haelt das HOME zur
+Inspektion. Der Status steht als isolated_home_cleanup im
+Ergebnis (bzw. als QA_CLEANUP-Zeile im Self-Test).
 """
 import argparse
 import json
@@ -58,6 +68,7 @@ import subprocess
 import sys
 import tempfile
 import time
+import uuid
 
 try:
     from PIL import Image, ImageDraw, ImageFont, ImageStat
@@ -1125,14 +1136,131 @@ def validate_pad_plan(plan):
 
 
 # ---------------------------------------------------------- isoliertes HOME
+# Cleanup-Vertrag (298-qa-clean): prepare_isolated_home() markiert nur
+# ein in diesem Aufruf frisch angelegtes pcsx2-qa-<pid> als eigen
+# (Marker-Datei mit PID + Zufalls-Token plus Prozess-Registry).
+# cleanup_isolated_home() entfernt ausschliesslich ein so markiertes
+# Verzeichnis, nur wenn der eigene Emulator nachweislich beendet ist
+# (proc.poll() is not None; proc=None heisst: in diesem Lauf wurde
+# gar kein Emulator gestartet, z. B. --dry-run/--self-test).
+# Vorab vorhandene/fremde Verzeichnisse, Symlinks und das --out-dir
+# (preserve_dirs) werden niemals entfernt. Belege liegen im
+# --out-dir und werden vor dem Cleanup dorthin kopiert/geschrieben.
+QA_CLEANUP_MARKER = ".asylheim-qa-cleanup.json"
+QA_CLEANUP_TOOL = "qa_iso_night_proof"
+_QA_HOME_OWNERS = {}
+_QA_HOME_RE = re.compile(r"^pcsx2-qa-\d+$")
+
+
+def _qa_home_key(home):
+    return os.path.realpath(os.path.abspath(home))
+
+
+def _write_qa_home_marker(base, pid, token):
+    path = os.path.join(base, QA_CLEANUP_MARKER)
+    tmp_path = path + ".tmp-%d" % os.getpid()
+    with open(tmp_path, "w") as fh:
+        json.dump({"pid": pid, "token": token,
+                   "tool": QA_CLEANUP_TOOL}, fh)
+    os.replace(tmp_path, path)
+
+
+def _read_qa_home_marker(base):
+    try:
+        with open(os.path.join(base, QA_CLEANUP_MARKER)) as fh:
+            data = json.load(fh)
+    except (OSError, ValueError):
+        return None
+    return data if isinstance(data, dict) else None
+
+
+def _proc_has_exited(proc):
+    """True nur bei sicher beenditem eigenen Prozess (fail-closed)."""
+    if proc is None:
+        return True
+    poll = getattr(proc, "poll", None)
+    if not callable(poll):
+        return False
+    try:
+        return poll() is not None
+    except Exception:
+        return False
+
+
+def cleanup_isolated_home(home, proc=None, preserve_dirs=(), keep=False,
+                          temp_root=None):
+    """Entfernt nur das in diesem Prozess frisch angelegte HOME.
+
+    Rueckgabe (fuer qa_result.json/Logs): "removed",
+    "kept:<grund>", "skipped:<grund>" oder "failed:<fehler>".
+    Niemals entfernt werden: fremde/vorab vorhandene Verzeichnisse
+    (kein Registry-Eintrag bzw. owned=False), Verzeichnisse mit
+    laufendem eigenem Emulator, Symlinks, Nicht-pcsx2-qa-Pfade
+    ausserhalb des Temp-Wurzelverzeichnisses und preserve_dirs
+    (das --out-dir mit den Belegen).
+    """
+    if keep:
+        return "kept:keep_requested"
+    if not home:
+        return "skipped:no_home"
+    home_abs = os.path.abspath(home)
+    root = os.path.realpath(temp_root or tempfile.gettempdir())
+    home_real = os.path.realpath(home_abs)
+    if (os.path.dirname(home_real) != root
+            or not _QA_HOME_RE.match(os.path.basename(home_real))):
+        return "skipped:not_isolated_home"
+    for keep_dir in preserve_dirs or ():
+        if keep_dir and home_real == _qa_home_key(keep_dir):
+            return "skipped:evidence_dir"
+    if os.path.islink(home_abs):
+        return "skipped:symlink"
+    record = _QA_HOME_OWNERS.get(_qa_home_key(home_abs))
+    if record is None:
+        return "skipped:not_owned"
+    if not record.get("owned"):
+        return "skipped:pre_existing"
+    if not _proc_has_exited(proc):
+        return "skipped:emulator_running"
+    marker = _read_qa_home_marker(home_abs)
+    if (not marker or marker.get("token") != record.get("token")
+            or marker.get("pid") != record.get("pid")):
+        return "skipped:marker_mismatch"
+    if os.path.islink(home_abs):
+        return "skipped:symlink"
+    try:
+        shutil.rmtree(home_abs)
+    except OSError as exc:
+        return "failed:%s" % exc
+    _QA_HOME_OWNERS.pop(_qa_home_key(home_abs), None)
+    return "removed"
+
+
 def prepare_isolated_home(pid, ini_template, bios_dir):
-    """HOME unter <tmp>/pcsx2-qa-<pid> anlegen (BIOS + gepatchte INI)."""
+    """HOME unter <tmp>/pcsx2-qa-<pid> anlegen (BIOS + gepatchte INI).
+
+    Nur ein in diesem Aufruf frisch angelegtes Verzeichnis wird als
+    eigen markiert (Marker + Registry). Ein bereits vorhandenes
+    Verzeichnis wird wie bisher wiederverwendet, aber nicht als
+    eigen registriert - der spaetere Cleanup entfernt es nicht.
+    """
     base = os.path.join(tempfile.gettempdir(), "pcsx2-qa-%d" % pid)
+    existed_before = os.path.lexists(base)
     ini_dir = os.path.join(base, ".config", "PCSX2", "inis")
     bios_dst = os.path.join(base, ".config", "PCSX2", "bios")
     log_dir = os.path.join(base, ".config", "PCSX2", "logs")
     os.makedirs(ini_dir, exist_ok=True)
     os.makedirs(log_dir, exist_ok=True)
+    if existed_before:
+        _QA_HOME_OWNERS[_qa_home_key(base)] = {
+            "owned": False, "token": "", "pid": pid}
+    else:
+        token = uuid.uuid4().hex
+        try:
+            _write_qa_home_marker(base, pid, token)
+        except OSError:
+            token = ""
+        _QA_HOME_OWNERS[_qa_home_key(base)] = {
+            "owned": bool(token), "token": token, "pid": pid}
     ini_dst = os.path.join(ini_dir, "PCSX2.ini")
     if ini_template and os.path.isfile(ini_template):
         with open(ini_template, errors="replace") as fh:
@@ -1264,7 +1392,13 @@ class LiveRun:
                     os.killpg(self.proc.pid, 9)
                 except (ProcessLookupError, PermissionError, OSError):
                     self.proc.kill()
-                self.proc.wait(timeout=10)
+                try:
+                    self.proc.wait(timeout=10)
+                except subprocess.TimeoutExpired:
+                    # Nicht weiter eskalieren: cleanup_isolated_home()
+                    # prueft poll() erneut und behaelt das HOME im
+                    # Zweifel (fail-closed), statt es zu loeschen.
+                    pass
         if self.stdout_fh is not None:
             try:
                 self.stdout_fh.close()
@@ -1688,6 +1822,9 @@ def build_parser():
                     help="ohne PCSX2: synthetische Frames + Pruefung")
     ap.add_argument("--dry-run", action="store_true",
                     help="Alias fuer --self-test")
+    ap.add_argument("--keep-isolated-home", action="store_true",
+                    help="isoliertes pcsx2-qa-<pid>-HOME nach dem Lauf "
+                         "behalten (Inspektion statt Cleanup)")
     return ap
 
 
@@ -1710,25 +1847,43 @@ def main(argv=None):
     os.makedirs(args.out_dir, exist_ok=True)
     home = prepare_isolated_home(os.getpid(), args.ini_template,
                                  args.bios_dir)
+    _live_holder = []
+
+    def _cleanup_home(proc=None):
+        live_proc = proc
+        if live_proc is None and _live_holder:
+            live_proc = _live_holder[0].proc
+        status = cleanup_isolated_home(
+            home, proc=live_proc, preserve_dirs=(args.out_dir,),
+            keep=bool(getattr(args, "keep_isolated_home", False)))
+        print("QA_CLEANUP isolated_home=%s status=%s" % (home, status),
+              flush=True)
+        return status
+
     pad_keys = load_pad_keys(os.path.join(
         home, ".config", "PCSX2", "inis", "PCSX2.ini"))
 
     if self_test:
         try:
-            return run_self_test(args, home, pad_keys)
+            rc = run_self_test(args, home, pad_keys)
+            _cleanup_home()
+            return rc
         except RuntimeError as exc:
             result = _base_result(args, home, pad_keys, mode="self_test")
             result["synthetic"] = True
             result["error"] = str(exc)
+            result["isolated_home_cleanup"] = _cleanup_home()
             return _finish(args, result, False)
 
     result0 = _base_result(args, home, pad_keys, mode="live")
     if not os.path.isfile(args.iso):
         result0["error"] = "iso_missing: %s" % args.iso
+        result0["isolated_home_cleanup"] = _cleanup_home()
         return _finish(args, result0, False)
     pcsx2 = args.pcsx2_bin
     if not (os.path.isfile(pcsx2) or shutil.which(pcsx2)):
         result0["error"] = "pcsx2_missing: %s" % pcsx2
+        result0["isolated_home_cleanup"] = _cleanup_home()
         return _finish(args, result0, False)
 
     plan_problems = validate_pad_plan(build_pad_plan(
@@ -1736,9 +1891,11 @@ def main(argv=None):
         getattr(args, "outdoor_macro", DEFAULT_OUTDOOR_MACRO)))
     if plan_problems:
         result0["error"] = "pad_plan: " + "; ".join(plan_problems)
+        result0["isolated_home_cleanup"] = _cleanup_home()
         return _finish(args, result0, False)
 
     run = LiveRun(args, home, pad_keys)
+    _live_holder.append(run)
     try:
         run.start()
         run.run_sequence()
@@ -1761,6 +1918,7 @@ def main(argv=None):
             args.out_dir, do_crop=not args.no_crop)
     except RuntimeError as exc:
         result["error"] = str(exc)
+        result["isolated_home_cleanup"] = _cleanup_home()
         return _finish(args, result, False)
     result["images"] = image_stats
     result["luminance"] = luminance_plausibility(
@@ -1779,6 +1937,7 @@ def main(argv=None):
         photo_log=parse_photo_log(log_text))
     result["photo_log"] = parse_photo_log(log_text)
     result["checks"] = checks
+    result["isolated_home_cleanup"] = _cleanup_home()
     return _finish(args, result, passed)
 
 
