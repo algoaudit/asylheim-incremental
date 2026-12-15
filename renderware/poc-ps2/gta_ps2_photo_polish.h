@@ -150,9 +150,13 @@ static inline void ppOnEnter(float realHour, int realWeather) {
 }
 
 // Photo mode switched off: hand the saved pair back unchanged and
-// reset for the next session. Null outputs are skipped.
+// reset for the next session. Null outputs are skipped. An exit
+// without a preceding enter (photo mode inactive, e.g. the first
+// R3 toggle out of the initial third-person camera) is a no-op:
+// nothing was saved, so the host clock must stay untouched.
 static inline void ppOnExit(float *outHour, int *outWeather) {
     ppEnsureStarted();
+    if (!g_ppState.active) return;
     if (outHour != 0) *outHour = g_ppState.realHour;
     if (outWeather != 0) *outWeather = g_ppState.realWeather;
     g_ppState.active = false;

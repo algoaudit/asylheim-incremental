@@ -51,7 +51,55 @@ $(OBJDIR)/vu1/%.o: $(LIBRW)/src/ps2/vu1/%.dsm
 	mkdir -p $(dir $@)
 	$(CPP) -x assembler-with-cpp "$<" | $(DVPAS) -I "$(dir $<)" -o "$@"
 
-$(OBJDIR)/main_ps2.o: main_ps2.cpp scene_tweaks.h village_data.h textures_embedded_v2.h meshes_embedded.h audio_sfx_v2.h signs_embedded.h wandbild_embedded.h font_embedded.h gta_bed_arson.h gta_combat_expansion.h gta_gambling_den.h gta_mob_mentality.h gta_ps2_box_spatial_turbo.h gta_ps2_gfx_sportheim_tennis_p55.h gta_ps2_gfx_canal_boathouse_p56.h gta_ps2_gfx_cemetery_belfry_p57.h gta_ps2_gfx_fire_training_p58.h gta_ps2_gfx_dorfgasthof_hof_p59.h gta_ps2_gfx_milestone_p60.h gta_ps2_emitbox_fast.h gta_ps2_gfx_watermill_p61.h gta_ps2_gfx_farm_shop_p62.h gta_ps2_gfx_blacksmith_p63.h gta_ps2_gfx_stellwerk_p64.h gta_ps2_gfx_wasserturm_p65.h gta_ps2_gfx_bauhof_p66.h gta_ps2_gfx_windmuehle_p67.h gta_ps2_gfx_freibad_p68.h gta_ps2_gfx_ziegelei_p69.h gta_ps2_gfx_molkerei_p70.h gta_ps2_gfx_reitstall_p71.h gta_ps2_gfx_saegewerk_p72.h gta_ps2_gfx_gaertnerei_p73.h gta_ps2_gfx_imkerei_p74.h gta_ps2_gfx_mosterei_p75.h gta_ps2_gfx_toepferei_p76.h
+# Lokale Header von main_ps2.cpp: alle direkten #include "..." plus
+# Lua-Kette (lua.h/lauxlib.h/lualib.h -> luaconf.h). Nur poc-ps2-eigene
+# Dateien; SDK-Header (<...>) fehlen bewusst. P69-P76 stehen unten
+# explizit (Pruefanker, kein Wildcard). Neuer Header: hier eintragen,
+# _test/verify_ps2_make_deps_311.py prueft die Vollstaendigkeit.
+MAINPS2_HDRS := gta_ps2_photo_polish.h scene_tweaks.h village_data.h \
+                textures_embedded_v2.h meshes_embedded.h audio_sfx_v2.h \
+                signs_embedded.h wandbild_embedded.h font_embedded.h \
+                telefon_pcm.h voice_pcm.h \
+                gta_bed_arson.h gta_combat_expansion.h gta_gambling_den.h \
+                gta_mob_mentality.h gta_hesepe_discovery.h \
+                gta_radio_eq_banner.h gta_trophies_toast.h gta_weapons_vfx.h \
+                gta_ps2_box_spatial_turbo.h gta_ps2_emitbox_fast.h \
+                gta_ps2_gfx_guardrails_posts.h gta_ps2_gfx_bus_shelters.h \
+                gta_ps2_gfx_heim_expansions_3d.h gta_ps2_gfx_bulli_upgrades.h \
+                gta_ps2_gfx_hero_polish.h gta_ps2_gfx_crossing_clock.h \
+                gta_ps2_gfx_hall_interior.h gta_ps2_gfx_village_charm.h \
+                gta_ps2_gfx_particles.h gta_ps2_gfx_rain_puddles.h \
+                gta_ps2_gfx_water_flags.h gta_ps2_gfx_sky_celestials.h \
+                gta_ps2_gfx_traffic_lights.h \
+                gta_ps2_gfx_streetlife_p19.h gta_ps2_gfx_campus_gate_p29.h \
+                gta_ps2_gfx_canal_lock_p30.h gta_ps2_gfx_upper_facades_p31.h \
+                gta_ps2_gfx_hall_arch_p32.h gta_ps2_gfx_village_crafts_p33.h \
+                gta_ps2_gfx_bahnhof_p34.h gta_ps2_gfx_gantry_pond_p35.h \
+                gta_ps2_gfx_village_core_p36.h gta_ps2_gfx_landmarks_p37.h \
+                gta_ps2_gfx_schoolyard_p38.h gta_ps2_gfx_rural_farm_p39.h \
+                gta_ps2_gfx_biergarten_park_p40.h gta_ps2_gfx_kleingaerten_p41.h \
+                gta_ps2_gfx_postfx_p42.h gta_ps2_gfx_maibaum_p43.h \
+                gta_ps2_gfx_trafoturm_p44.h gta_ps2_gfx_radio_mast_p45.h \
+                gta_ps2_gfx_buecherzelle_p46.h gta_ps2_gfx_trade_totems_p47.h \
+                gta_ps2_gfx_wellhouse_p49.h gta_ps2_gfx_milestone_p50.h \
+                gta_ps2_gfx_church_arch_p51.h gta_ps2_gfx_watchtower_p52.h \
+                gta_ps2_gfx_wochenmarkt_p53.h gta_ps2_gfx_bahnhof_platform_p54.h \
+                gta_ps2_gfx_sportheim_tennis_p55.h gta_ps2_gfx_canal_boathouse_p56.h \
+                gta_ps2_gfx_cemetery_belfry_p57.h gta_ps2_gfx_fire_training_p58.h \
+                gta_ps2_gfx_dorfgasthof_hof_p59.h gta_ps2_gfx_milestone_p60.h \
+                gta_ps2_gfx_watermill_p61.h gta_ps2_gfx_farm_shop_p62.h \
+                gta_ps2_gfx_blacksmith_p63.h gta_ps2_gfx_stellwerk_p64.h \
+                gta_ps2_gfx_wasserturm_p65.h gta_ps2_gfx_bauhof_p66.h \
+                gta_ps2_gfx_windmuehle_p67.h gta_ps2_gfx_freibad_p68.h \
+                gta_ps2_gfx_ziegelei_p69.h gta_ps2_gfx_molkerei_p70.h \
+                gta_ps2_gfx_reitstall_p71.h gta_ps2_gfx_saegewerk_p72.h \
+                gta_ps2_gfx_gaertnerei_p73.h gta_ps2_gfx_imkerei_p74.h \
+                gta_ps2_gfx_mosterei_p75.h gta_ps2_gfx_toepferei_p76.h \
+                lualib/lua-5.4.7/src/lua.h lualib/lua-5.4.7/src/lauxlib.h \
+                lualib/lua-5.4.7/src/lualib.h lualib/lua-5.4.7/src/luaconf.h \
+                $(LIBRW)/skeleton/skeleton.h
+
+$(OBJDIR)/main_ps2.o: main_ps2.cpp $(MAINPS2_HDRS)
 	mkdir -p $(OBJDIR)
 	$(CXX) $(CXXFLAGS) -c $< -o $@
 
@@ -67,7 +115,7 @@ $(OBJDIR)/ps2skel.o: $(LIBRW)/skeleton/ps2.cpp
 	mkdir -p $(OBJDIR)
 	$(CXX) $(CXXFLAGS) -c $< -o $@
 
-$(OBJDIR)/compat.o: compat.cpp
+$(OBJDIR)/compat.o: compat.cpp compat/libdma.h compat/libgraph.h compat/libpc.h
 	mkdir -p $(OBJDIR)
 	$(CXX) $(CXXFLAGS) -c $< -o $@
 

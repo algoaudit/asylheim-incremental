@@ -921,3 +921,11 @@ Bei gleicher Kamera verwendet der Renderer die Liste der statischen Kandidaten e
 Gärtnerei, Imkerei, offene Mosterei und Töpferei ergänzen die Welt um 182 Bauteile. Die Töpferei steht im Web bei (135, 205), auf PS2 bei (85, -215). Die Mosterei mit Schraubenkelter liegt im Südwesten, getrennt von der bestehenden Scheune im Nordosten.
 
 Alle vier Orte wurden im Emulator vor dem Spielerblock geladen. VERIFY_PASS, 10.950 Boxen, Frame 1560 bei 15,79 ms, 1.390 Dreiecke und keine verlorenen Pakete. 173 PS2-Prüfungen und 404 neue Web-Prüfungen bestanden. Sichtprüfungen weiterhin über dem Zeitlimit mit 33,82 ms am Tag und 33,86 ms bei Nacht. Der Menüausschnitt enthält 49,46 Prozent nicht schwarze Pixel und schneidet den Titel oben an.
+
+## Sammel-Release 13 vom 15.12.2026
+
+Der erste Kamerawechsel lässt die Uhrzeit und das Wetter unverändert. Nach der Regenvorschau stellt das Spiel beide gespeicherten Werte wieder her. Das wurde im Emulator mit drei R3-Wechseln geprüft. Die zusätzliche Protokollierung ist im Spielpaket ausgebaut.
+
+Das Makefile berücksichtigt die verwendeten lokalen Header. Die Tests P69 bis P72 kommen ohne Git-Historie aus. Ein gemeinsamer Test prüft Geometrie, Farben und Abstände der 366 Bauteile aus P69 bis P76.
+
+Der Auslieferungsbau meldet VERIFY_PASS mit 15,79 ms in Frame 1560 und ohne Paketverluste. Die Sichtprüfungen liegen mit 33,83 und 33,86 ms über der Zeitgrenze. Das Menü hat 49,46 Prozent nicht schwarze Pixel. Die zwei getesteten Renderer-Varianten brachten keinen messbaren Vorteil und sind nicht enthalten.

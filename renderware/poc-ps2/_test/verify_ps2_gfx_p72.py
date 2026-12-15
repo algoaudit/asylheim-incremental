@@ -23,6 +23,7 @@ bild und Proportions-Audit (17/17, strict).
 Exit 0 = alles gruen, 1 = mindestens ein Fehler.
 """
 import hashlib
+import importlib.util
 import json
 import math
 import os
@@ -35,7 +36,6 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent          # .../_test
 POC = HERE.parent                               # .../poc-ps2
-WT = POC.parent.parent                          # Worktree-Wurzel
 HEADER = POC / "gta_ps2_gfx_saegewerk_p72.h"
 MAIN = POC / "main_ps2.cpp"
 APPLY = POC / "tools" / "apply_ps2_gfx_p72.py"
@@ -623,22 +623,123 @@ def geometry_checks(rows, roads, buildings, pboxes, ppoints, sweep):
 
 # ---------------------------------------------------------------- Main
 def strip_code(src):
-    src = re.sub(r"/\*.*?\*/", "", src, flags=re.S)
-    src = re.sub(r"//[^\n]*", "", src)
-    src = re.sub(r'"(?:\\.|[^"\\])*"', '""', src)
-    src = re.sub(r"'(?:\\.|[^'\\])'", "''", src)
-    return src
+    # Zaehl-Lexik in einem Durchlauf: Kommentare, Strings, Zeichen-
+    # und Roh-Strings werden leer ersetzt, Klammern darin zaehlen nie.
+    out = []
+    i, n = 0, len(src)
+    while i < n:
+        ch = src[i]
+        nxt = src[i + 1] if i + 1 < n else ""
+        if ch == "R" and nxt == '"':
+            j = i + 2
+            while j < n and src[j] != "(" and src[j] not in ' \t\r\n"':
+                j += 1
+            if j < n and src[j] == "(":
+                end = ")" + src[i + 2:j] + '"'
+                k = src.find(end, j + 1)
+                out.append(" ")
+                i = n if k < 0 else k + len(end)
+                continue
+        if ch == "/" and nxt == "/":
+            i += 2
+            while i < n:
+                c = src[i]
+                if c == "\n":
+                    break
+                if c == "\\" and i + 1 < n and src[i + 1] == "\n":
+                    i += 2
+                    continue
+                if c == "\\" and i + 2 < n and src[
+                        i + 1] == "\r" and src[i + 2] == "\n":
+                    i += 3
+                    continue
+                i += 1
+            out.append(" ")
+            continue
+        if ch == "/" and nxt == "*":
+            j = src.find("*/", i + 2)
+            seg = src[i:] if j < 0 else src[i:j + 2]
+            out.append(" ")
+            out.append("\n" * seg.count("\n"))
+            i = n if j < 0 else j + 2
+            continue
+        if ch == '"':
+            i += 1
+            while i < n:
+                c = src[i]
+                if c == "\\":
+                    i += 2
+                    continue
+                if c == '"':
+                    i += 1
+                    break
+                if c == "\n":
+                    break
+                i += 1
+            out.append(" ")
+            continue
+        if ch == "'":
+            prev = src[i - 1] if i > 0 else ""
+            nxtc = src[i + 1] if i + 1 < n else ""
+            if prev.isdigit() and nxtc.isdigit():
+                out.append(ch)
+                i += 1
+                continue
+            j = i + 1
+            ok = False
+            while j < n:
+                c = src[j]
+                if c == "\\":
+                    j += 2
+                    continue
+                if c == "'":
+                    ok = True
+                    j += 1
+                    break
+                if c == "\n":
+                    break
+                j += 1
+            if ok:
+                out.append(" ")
+                i = j
+                continue
+            out.append(ch)
+            i += 1
+            continue
+        out.append(ch)
+        i += 1
+    return "".join(out)
 
 
-def get_pristine_main():
-    # Feste Basis zuerst: der Live-Stand kann sich bewegen.
-    for ref in ("fe342a0", "origin/main", "HEAD"):
-        p = subprocess.run(["git", "-C", str(WT), "show",
-                            ref + ":renderware/poc-ps2/main_ps2.cpp"],
-                           capture_output=True)
-        if p.returncode == 0 and p.stdout:
-            return p.stdout.decode("latin-1")
-    return None
+def load_apply():
+    spec = importlib.util.spec_from_file_location(
+        "apply_ps2_gfx_p72", str(APPLY))
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def own_segments(app, eol):
+    return (eol + app.INCLUDE_LINE,
+            app.ADAPTER_BLOCK.replace("\n", eol) + eol,
+            app.CALL_BOOT.replace("\n", eol))
+
+
+def derive_base(src):
+    # Basis strikt aus dem Live-Stand: exakt die drei eigenen
+    # Segmente des Apply-Skripts herausloesen (je genau einmal).
+    app = load_apply()
+    n_crlf = src.count("\r\n")
+    eols = ("\r\n", "\n") if n_crlf >= (src.count("\n") - n_crlf) \
+        else ("\n", "\r\n")
+    for eol in eols:
+        segs = own_segments(app, eol)
+        if tuple(src.count(s) for s in segs) == (1, 1, 1):
+            base = src
+            for seg in segs:
+                base = base.replace(seg, "", 1)
+            return base, segs
+    return None, own_segments(app, eols[0])
 
 
 def is_subsequence(needle_lines, hay_lines):
@@ -661,7 +762,11 @@ def main_checks():
         check(code.count(a) == code.count(b),
               "Klammerbilanz %s%s" % (a, b),
               "%d vs %d" % (code.count(a), code.count(b)))
-    pristine = get_pristine_main()
+    pristine, segs = derive_base(src)
+    seg_counts = [src.count(s) for s in segs]
+    check(pristine is not None and seg_counts == [1, 1, 1],
+          "Eigene Segmente exakt je einmal isoliert",
+          "treffer=%s" % seg_counts)
     if pristine is not None:
         pcode = strip_code(pristine)
         bal = code.count("(") - code.count(")")
@@ -675,9 +780,10 @@ def main_checks():
               "basis=%d zeilen, patch=%d zeilen"
               % (len(plines), len(slines)))
     else:
-        check(code.count("(") == code.count(")"),
-              "Klammerbilanz () absolut",
-              "%d vs %d" % (code.count("("), code.count(")")))
+        check(False, "Klammerbilanz () wie Basis (Delta 0)",
+              "Basis-Isolierung fehlgeschlagen")
+        check(False, "Nur additive Einfuegungen (0 geloescht)",
+              "Basis-Isolierung fehlgeschlagen")
     check(src.count('#include "gta_ps2_gfx_saegewerk_p72.h"') == 1,
           "Include saegewerk_p72 genau einmal")
     check("// GTA-PS2-GFX-P72-SAEGEWERK HOOK" in src,
@@ -690,7 +796,7 @@ def main_checks():
                       "Saegewerk (Adapter)", 1)
     blk = parts[1].split("// ---- GTA-PS2-GFX-P67-WINDMUEHLE", 1)[0] \
         if len(parts) > 1 else ""
-    blk_code = re.sub(r"//[^\n]*", "", blk)
+    blk_code = strip_code(blk)
     blk_bal = blk_code.count("(") - blk_code.count(")")
     check("wallCols" not in blk_code and "appendCpuBox" in blk_code
           and "texTop" in blk_code and blk_bal == 0,
@@ -707,21 +813,17 @@ def main_checks():
 def apply_checks(tmpdir):
     if not check(APPLY.is_file(), "Apply-Skript vorhanden"):
         return
-    pristine = None
-    for ref in ("fe342a0", "origin/main", "HEAD"):
-        p = subprocess.run(["git", "-C", str(WT), "show",
-                            ref + ":renderware/poc-ps2/main_ps2.cpp"],
-                           capture_output=True)
-        if p.returncode == 0 and p.stdout:
-            pristine = p.stdout
-            break
+    live_bytes = MAIN.read_bytes()
+    live_text = live_bytes.decode("latin-1")
+    pristine_text, segs = derive_base(live_text)
+    if pristine_text is None:
+        check(False, "Basis aus Live-Stand isoliert (eigene Segmente)",
+              "treffer=%s" % [live_text.count(s) for s in segs])
+        return
+    pristine = pristine_text.encode("latin-1")
     target = Path(tmpdir) / "main_copy.cpp"
-    if pristine is not None:
-        target.write_bytes(pristine)
-        mode = "git-pristine"
-    else:
-        shutil.copyfile(MAIN, target)
-        mode = "current (fallback)"
+    target.write_bytes(pristine)
+    mode = "rekonstruierte Basis"
     def run(*a):
         return subprocess.run([sys.executable, str(APPLY),
                                "--target", str(target)] + list(a),
@@ -742,12 +844,20 @@ def apply_checks(tmpdir):
           and "static void p72BootHook() {" in txt
           and "    p72BootHook();" in txt,
           "Kopie traegt Include, Adapter und Boot-Aufruf")
-    if pristine is not None:
-        plines = pristine.decode("latin-1").split("\n")
-        slines = txt.split("\n")
-        check(is_subsequence(plines, slines),
-              "Apply-Kopie: 0 geloescht, nur Einfuegungen",
-              "basis=%d patch=%d" % (len(plines), len(slines)))
+    plines = pristine.decode("latin-1").split("\n")
+    slines = txt.split("\n")
+    check(is_subsequence(plines, slines),
+          "Apply-Kopie: 0 geloescht, nur Einfuegungen",
+          "basis=%d patch=%d" % (len(plines), len(slines)))
+    applied_base, _asegs = derive_base(txt)
+    check(applied_base is not None and applied_base == pristine_text,
+          "Apply stellt Basis bytegetreu wieder her (Inverse)")
+    app = load_apply()
+    adjacent = (live_text.count(app.ANCHOR_INCLUDE + segs[0]) == 1
+                and live_text.count(segs[1] + app.ANCHOR_BLOCK) == 1
+                and live_text.count(app.ANCHOR_BOOT + segs[2]) == 1)
+    check(not adjacent or target.read_bytes() == live_bytes,
+          "Isoliert ankeradjazent: Apply bytegleich zum Original")
     p2 = run("--apply")
     check(p2.returncode == 0 and digest() == h1,
           "apply idempotent: 2. Lauf = 0 Diff")
