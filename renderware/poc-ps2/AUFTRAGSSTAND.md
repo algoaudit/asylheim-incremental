@@ -808,3 +808,8 @@ frei ist. Erledigtes wird nie ein zweites Mal gestartet.
 
 ### Web 3D GTA-Strassenname & Bulli-Digitaltacho HUD (2026-12-15)
 - **Web 3D (`src/hesepe_world.js`, `src/main.js`, `index.html`, `src/style.css`):** Echte Bramsche-Hesepe Strassennamen-Anzeige unten rechts (`LAB CAMPUS`, `IM REHHAGEN`, `B68 BRAMSCHE`, `B218 ANSCHLUSS`, `HAUPTSTRASSE`, `BAHNHOFSTRASSE`, `GEWERBE B68`, `ORTSKERN HESEPE`, `STICHKANAL-WEG`, `FELDER HESEPE` + Innenraeume) mit sanftem Wechsel-Aufleuchten sowie Bulli-Digitaltacho (`0..95 km/h`, Gang `R/N/1-4`, Farbbalken gruen/gold/orange, `680/680` Tests PASS).
+
+### PS2 Bramsche-Hesepe 1:1 Welle 4: 6 Bulli-Auftraege (L1), animierte Windraeder, B68-Portal, GTA-Strassenname/Tacho & Fahrtwind-Regen (2026-12-15)
+- **6 Open-World Bulli-Auftraege (`gta_hesepe_contracts.h`):** Per freier `L1`-Taste im Bulli nahe LAB-Tor startbar (Bahnhof-Shuttle, Sonderposten-Einkauf, B68-Aktenkurier, Grundschul-Lieferung, B218-Expressfahrt, Rehhagen-Rundfahrt) mit automatischem GPS-Ziel, +50 % Express-Bonus, Serien-Multiplikator x1.0-x1.5 & HUD-Zeile unter der GPS-Pille.
+- **Animierte Skyline (`gta_hesepe_visual_life.h`):** 2 animierte 34-m-Niedersachsen-Windraeder mit nachts blinkendem rotem Flugwarnlicht, B68-Schilderbruecke (5,5 m Durchfahrt) & warmgoldenes Nachtleuchten an Kirche, Bahnhof & Sonderpostenmarkt (22 Boxen, 0 wallCols).
+- **GTA-Strassenname & Bulli-Tacho (`gta_hud_street_life.h`) + Wetter-FX (`gta_weather_fx.h`):** Echte Strassennamen-Anzeige + Digitaltacho `0-95 KMH [Gang]` ueber dem Radar sowie 24 fahrtwindabhaengige Regenstreifen & sanftes Wetterleuchten (0 Quads im Innenraum) -> 0 Warnungen, `VERIFY_PASS`, `17,8-18,5 ms` (50 FPS, `dropped=0`, `pkdrop=0`), visuell per PCSX2-2x2-Contact-Sheet geprueft.

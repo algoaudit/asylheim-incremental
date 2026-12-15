@@ -59,13 +59,17 @@ static void gpcEnsureInit() { if (!g_gpcReady) { gpcInit(&g_gpc); g_gpcReady = t
 #include "gta_memcard_save.h" // GTA-MEMCARD-SAVE HOOK: MC0-Spielstand (ASYL v2) + RAM-Rueckfall
 #include "gta_far_render.h"
 #include "gta_perf_occluder.h" // GTA-OCCLUDER HOOK // GTA-FAR-RENDER HOOK: Spatial-Grid 36x36, 3-Stufen-LOD, 450m Sicht + Budget-Waechter
-#include "hesepe_real_data.h" // HESEPE-1TO1 HOOK: 1600-m-Tabellen Bramsche-Hesepe (BT-33)
+#include "hesepe_real_data.h"
+#include "gta_hud_street_life.h" // GTA-HUD-STREET HOOK // HESEPE-1TO1 HOOK: 1600-m-Tabellen Bramsche-Hesepe (BT-33)
 #include "gta_hesepe_1to1_world.h" // GTA-HESEPE-1TO1 HOOK: Makro-Welt-Streamer (Kernschutz LAB + 5 Portale)
 #include "gta_hesepe_landmarks.h" // GTA-HESEPE-LANDMARKS HOOK: 5 Wahrzeichen (Kirchturm/Bahnhof/Bruecke/Markt/LAB-Tor)
 #include "gta_world_map_1to1.h" // GTA-WORLD-MAP-1TO1 HOOK: Pause-Karte 1600m/360m + GPS-Cursor
 #include "gta_zone_ambience.h" // GTA-ZONE-AMBIENCE HOOK: Zonen-Klanglandschaft (zaInit/zaTick/zaPcm)
 #include "gta_lod_silhouettes.h" // GTA-LOD-SILHOUETTES HOOK: 2/3-Part-Fern-LOD (nach meshes_embedded.h)
 #include "gta_horizon_atmosphere.h" // WAVE2-HORIZON HOOK: 6-Stuetzstellen-Tageskurve, Nebel 140..450 m, 32 Himmelsbaender
+#include "gta_weather_fx.h" // PS2-WEATHER-FX HOOK: Fahrtwind-Regenstreifen + Wetterleuchten (max. 25 Quads, Alpha <= 44, nur draussen)
+#include "gta_hesepe_contracts.h" // WAVE4-HC HOOK: Gross-Hesepe-Bulli-Auftraege (Adapter unten bei gpsBusDrawHudHook)
+#include "gta_hesepe_visual_life.h" // WAVE4-VL HOOK: Windraeder/B68-Portal/Wahrzeichen-Gluehen (Adapter unten)
 
 // Engine-Schicht (diese Runde): direkter PS2SDK-Pad-Weg, Audio ueber
 // audsrv und Lua-Skripte von der Disc. harte Spiellogik bleibt C++.
@@ -94,6 +98,9 @@ static void aliveFrameHook(float dt); // HESEPE-ALIVE HOOK: 1:1-Routen/POIs (Ada
 static void aliveInteractHook(float dt, unsigned int pressed, bool *crossUsed, bool *squareUsed); // HESEPE-ALIVE HOOK
 static void aliveHudHook(qword_t **q); // HESEPE-ALIVE HOOK
 static int aliveCrossingActiveNow(); // WAVE2-HOOK: l1rCrossingActive fuer zaTick (Adapter unten)
+static void vlBootHook();          // WAVE4-VL HOOK: Visual-Life-Boxen beim Weltbau (Adapter unten)
+static void vlFrameHook(float dt); // WAVE4-VL HOOK: dt fuer vlTick im Renderer merken
+static void hcFrameHook(float dt, unsigned int pressed, float elapsed); // WAVE4-HC HOOK fwd
 static void modalSignal(const char *kindName, int tone); // Meldung wartet: Ton + Log
 static void phoneSpeechPlay(); // Telefon-Event: echte Sprache (Audio-Kind 4)
 static void voicePlay(int clip);    // Sprachbank-Clip 0..42 (de-DE)
@@ -1366,6 +1373,9 @@ static float bulliSteer = 0.0f, bulliLook = 0.0f, bulliHornCd = 0.0f;
 static int bulliToggleGuard = 0;
 static int bulliLightCpu[4] = {-1, -1, -1, -1};
 static GtaBulliFeel::BulliFeelState g_bulliFeel;
+// PS2-WEATHER-FX HOOK: Wetter-FX-Stand (Tick in updateGame, Draw in drawHud).
+static GtaWeatherFxState gWfxState;
+static void wfxEnsureInit() { if (!gWfxState.started) wfxInit(&gWfxState); }
 static int bulliBeamCpu[2] = {-1, -1};
 // ---- Heim-Bulli-Umbau (Tankstelle/Werkstatt, je Stufe 0..3) -------
 // Kofferraum: Basis 3/5/7/10 Kisten plus Heim-Upgrades, Deckel 10.
@@ -7261,6 +7271,7 @@ static void buildRoom() {
     cityLifeBootHook(); // GTA-CITY-LIFE HOOK
     livingWorldBootHook(); // GTA-LIVING-WORLD HOOK
     aliveBootHook(); // HESEPE-ALIVE HOOK
+    vlBootHook(); // WAVE4-VL HOOK: nach Spieler-Block -> dynamischer Bereich
     initDiagTriangle();
     poseFigure(&playerFig, playerX, playerY, playerYaw, 0.0f);
     for (int i = 0; i < numNpcs; i++)
@@ -10391,8 +10402,16 @@ static void updateGame(float dt, float elapsed) {
     int prevPortalInt = portalInterior; updatePortal(dt); if (portalInterior != prevPortalInt) gaRestartAction(ACT_PORTAL_DOOR);
     gameClock += dt;
     gtaRoadsideCrossUpdate(gameClock); // GTA-ROADSIDE HOOK: Bahnuebergang-Blinken je Bild
+    {   // PS2-WEATHER-FX HOOK: Fahrtwind-Regen + Wetterleuchten je Spielbild
+        // (nur Live-Pfad: Hauptmenue/Pause/Weltkarte sind oben zurueck).
+        int isIndoorOrPortal = (playerInHall() || portalInterior >= 0) ? 1 : 0;
+        wfxEnsureInit();
+        gWfxState.portalInterior = portalInterior;
+        wfxTick(&gWfxState, dt, weatherState, fabsf(bulliSpeed), isIndoorOrPortal);
+    }
     if (gainTtl > 0.0f) gainTtl -= dt;
     gtaHudUpdate(dt, geld, ruf); // GTA-RADAR-HUD HOOK: Popups altern + Geld/Ruf-Poll
+    hslTick(dt, drivingBulli ? bulliX : playerX, drivingBulli ? bulliY : playerY, portalInterior); // GTA-HUD-STREET HOOK
     if (invCoffeeT > 0.0f) invCoffeeT -= dt;
     for (int i = 0; i < 8; i++) { // Welt-Pickups nach 180 s sanft zurueck
         if (!invPickups[i].taken) continue;
@@ -11599,6 +11618,7 @@ static void updateGame(float dt, float elapsed) {
     // KREUZ kauft, solange upgArmT laeuft). crossUsed sperrt den Rest.
     bool crossUsed = danceButtonUsed;
     gpsBusFrameHook(dt, pressed, &crossUsed, &squareUsed); // GTA-GPS-BUS HOOK
+    hcFrameHook(dt, pressed, elapsed); // WAVE4-HC HOOK: Bulli-Auftraege je Bildfolge
     aliveInteractHook(dt, pressed, &crossUsed, &squareUsed); // HESEPE-ALIVE HOOK: Gross-POIs + 1:1-Bus
     if ((pressed & (uint32)sk::PADCROSS) && complaintCount > 0
                && nearResident == complaints[0].resIdx
@@ -12553,6 +12573,7 @@ static void updateGame(float dt, float elapsed) {
     cityLifeFrameHook(dt); // GTA-CITY-LIFE HOOK
     livingWorldFrameHook(dt); // GTA-LIVING-WORLD HOOK
     aliveFrameHook(dt); // HESEPE-ALIVE HOOK: 1:1-Slots/Zone/Uebergang
+    vlFrameHook(dt); // WAVE4-VL HOOK: dt fuer vlTick im Renderer merken
     if (drivingBulli) { bulliX = playerX; bulliY = playerY; bulliSyncMesh(); }
     // Kamera nach Modus (1st-Person oder Schulter), siehe Helfer.
     float camEye[3], camTgt[3];
@@ -14583,7 +14604,106 @@ static int aliveCrossingActiveNow() {
     return aliveEnabled ? aliveCrossingActive(&g_alive) : 0;
 }
 // === HESEPE-ALIVE ADAPTER END ===
+// ---- WAVE4-VL HOOK: Hesepe Visual Life (Windraeder/B68-Portal) ----
+// Host: addBox -> appendCpuBox (Handle = CpuBox-Index), updateRotBox
+// setzt Mittelpunkt/Achsen/Farbe aus R = Rz(yaw)*Ry(pitch)*Rx(roll)
+// neu (Halbmasse bleiben vom addBox). 0 wallCols: Turmfuesse und
+// Portalpfeiler stehen abseits aller Fahrbahnen.
+// Boot-Reihenfolge: vlBootHook laeuft beim Weltbau NACH aliveBootHook
+// und damit nach dem Spieler-Block (playerCpuStart/playerCpuCount
+// stehen bereits, s. poseFigure-Aufbau oben). Alle 22 Visual-Life-
+// Boxen liegen so im dynamischen Bereich (Index >= playerCpuStart +
+// playerCpuCount) und werden vom Renderer jeden Frame frisch
+// gezeichnet - die 6 rotierenden Rotorblatt-Boxen bleiben mit ihrem
+// aktuellen Mittelpunkt sichtbar, statt in der statischen Grid-Liste
+// (s_frStaticBoxEnd = playerCpuStart) zu veralten. Zusaetzlich zeichnet
+// renderFrame die Animationsboxen explizit, falls ein Index kuenftig
+// unter playerCpuStart faellt. Pool-Wache: ohne VL_MAX_BOXES freie
+// Plaetze in cpuBoxes[3800] bleibt Visual Life aus (kein Ueberlauf).
+static void vlAxesFromRPY(float yaw, float pitch, float roll,
+                          float *ax0, float *ax1, float *ax2) {
+    float cy = cosf(yaw), sy = sinf(yaw);
+    float cp = cosf(pitch), sp = sinf(pitch);
+    float cr = cosf(roll), sr = sinf(roll);
+    ax0[0] = cy * cp;              ax0[1] = sy * cp;              ax0[2] = -sp;
+    ax1[0] = cy * sp * sr - sy * cr; ax1[1] = sy * sp * sr + cy * cr; ax1[2] = cp * sr;
+    ax2[0] = cy * sp * cr + sy * sr; ax2[1] = sy * sp * cr - cy * sr; ax2[2] = cp * cr;
+}
+struct HesepeVlAdapter : public HesepeVlHost {
+    virtual int addBox(float cx, float cy, float cz,
+                       float yaw, float pitch, float roll,
+                       float hx, float hy, float hz,
+                       int texId, int r, int g, int b, int glow) {
+        float ax0[3], ax1[3], ax2[3];
+        float cen[3];
+        int ci;
+        vlAxesFromRPY(yaw, pitch, roll, ax0, ax1, ax2);
+        cen[0] = cx; cen[1] = cy; cen[2] = cz;
+        ci = appendCpuBox(cen, ax0, ax1, ax2, hx, hy, hz, 0.0f,
+                          makeColor(r, g, b));
+        if (ci < 0) return -1;
+        cpuBoxes[ci].texTop = texId;
+        cpuBoxes[ci].texSide = texId;
+        if (glow) cpuBoxes[ci].glow = 1;
+        return ci;
+    }
+    virtual void updateRotBox(int handle,
+                              float cx, float cy, float cz,
+                              float yaw, float pitch, float roll,
+                              int r, int g, int b, int glow) {
+        float ax0[3], ax1[3], ax2[3];
+        CpuBox *box;
+        if (handle < 0 || handle >= numCpuBoxes) return;
+        box = &cpuBoxes[handle];
+        vlAxesFromRPY(yaw, pitch, roll, ax0, ax1, ax2);
+        box->cen[0] = cx; box->cen[1] = cy; box->cen[2] = cz;
+        memcpy(box->ax0, ax0, sizeof(box->ax0));
+        memcpy(box->ax1, ax1, sizeof(box->ax1));
+        memcpy(box->ax2, ax2, sizeof(box->ax2));
+        box->col = makeColor(r, g, b);
+        box->colB = box->col;
+        box->glow = glow ? 1 : 0;
+    }
+};
+static HesepeVlState g_vlState;
+static HesepeVlAdapter g_vlHost;
+static int g_vlEnabled = 0;
+static float g_vlLastDt = 0.0f;
+static void vlBootHook() {
+    int before = numCpuBoxes;
+    int dynStart = (playerCpuStart >= 0) ? playerCpuStart + playerCpuCount : 0;
+    if (numCpuBoxes + VL_MAX_BOXES > 3800) {
+        printf("hesepe visual life AUS: cpuBoxes=%d + %d > 3800\n",
+               numCpuBoxes, VL_MAX_BOXES);
+        fflush(stdout);
+        return;
+    }
+    if (vlBuild(&g_vlState, &g_vlHost) != VL_TOTAL_BOXES) {
+        printf("hesepe visual life AUS: nur %d boxen gebaut\n",
+               g_vlState.boxCount);
+        fflush(stdout);
+        return;
+    }
+    g_vlEnabled = 1;
+    printf("hesepe visual life ready boxes=%d cpu_boxes=%d dyn_start=%d first=%d\n",
+           g_vlState.boxCount, numCpuBoxes, dynStart, before);
+    fflush(stdout);
+}
+static void vlFrameHook(float dt) {
+    // Nur dt merken: vlTick laeuft im Renderer direkt nach
+    // updateDayLighting, damit glowAmt den Stand dieses Bildes hat.
+    if (!g_vlEnabled) return;
+    g_vlLastDt = dt;
+}
+static void vlRenderTickHook() {
+    float dt;
+    if (!g_vlEnabled) return;
+    dt = g_vlLastDt;
+    g_vlLastDt = 0.0f; // verbraucht: Zusatz-Renders rotieren nicht weiter
+    vlTick(&g_vlState, &g_vlHost, dt, glowAmt); // WAVE4-VL HOOK
+}
 #include "gta_radar_hud.h" // GTA-RADAR-HUD HOOK: Bezel/N-Pip/Wegpfeil/Popups/Ausdauer
+#include "gta_hud_street_life.h" // GTA-HUD-STREET HOOK: Strassenname + Bulli-Tacho (C++98, dateistatisch)
 #include "gta_gps_bus_travel.h" // GTA-GPS-BUS HOOK: GPS-Zielpfeil + Linienbus-Haltestellen
 static int gpsBusNearStopIdx(void) { gpsBusEnsureInit(); return g_gpsBus.nearStop; }
 static int gpsBusOverlayOpen(void) { gpsBusEnsureInit(); return g_gpsBus.overlayOpen; }
@@ -14625,6 +14745,80 @@ static void gpsBusFrameHook(float dt, unsigned int pressed, bool *crossUsed, boo
         sfxPlay(SFX_CLICK);
     }
 }
+// ---- WAVE4-HC HOOK: Gross-Hesepe-Bulli-Auftraege -------------------
+// Start: L1-Tipp im Bulli am LAB-Tor (0,-20), 25 m Radius. L1 ist im
+// Bulli frei: zu Fuss sperrt die Betreuer-Weiche !drivingBulli, und
+// updateBulliDriving nutzt L1 nicht. Belegt im Bulli sind R1 (Radio),
+// L3/R3 (Hupe), DREIECK (Aussteigen), KREUZ (Tanken/Laden, gehalten
+// Gas), VIERECK (Abladen/Bremse) sowie R2/L2 (Gas/Bremse) - darum
+// kein R3, L2 oder VIERECK als Starttaste.
+// Je Bildfolge ein hcTick; Zwischenziele setzen das GPS-Ziel neu,
+// Erfolg bucht EUR ueber addGeld plus Ruf, Floating-Popup + Fanfare.
+static float hcLabGateDist(float px, float py) {
+    float dx = px - 0.0f;
+    float dy = py + 20.0f;
+    return sqrtf(dx * dx + dy * dy);
+}
+static void hcFrameHook(float dt, unsigned int pressed, float elapsed) {
+    float tx = 0.0f, ty = 0.0f;
+    char lab[24];
+    int ev, eur = 0, rufGain = 0, started;
+    lab[0] = 0;
+    hcEnsureInit();
+    if (drivingBulli && (pressed & (uint32)sk::PADL1) != 0) {
+        if (hcIsActive()) {
+            if (hcCurrentTarget(&tx, &ty, lab, (int)sizeof(lab)))
+                gpsSetCustomTarget(tx, ty, lab);
+        } else if (hcLabGateDist(bulliX, bulliY) <= 25.0f) {
+            started = hcStartNext(elapsed, &tx, &ty, lab, (int)sizeof(lab));
+            if (started) {
+                gpsSetCustomTarget(tx, ty, lab);
+                showMsg("GROSS-AUFTRAG", lab, "GPS-ZIEL GESETZT", "",
+                        120, 255, 140, 2.5f, false);
+                sfxPlay(SFX_CLICK);
+                printf("hc contract start label=%s x=%.1f y=%.1f\n",
+                       lab, (double)tx, (double)ty);
+                fflush(stdout);
+            }
+        }
+    }
+    ev = hcTick(dt, bulliX, bulliY, drivingBulli ? 1 : 0, &eur, &rufGain, NULL);
+    if (ev == HC_EV_PICKUP || ev == HC_EV_MIDWAY) {
+        if (hcCurrentTarget(&tx, &ty, lab, (int)sizeof(lab))) {
+            gpsSetCustomTarget(tx, ty, lab);
+            sfxPlay(SFX_CLICK);
+            printf("hc contract leg=%d label=%s x=%.1f y=%.1f\n",
+                   ev, lab, (double)tx, (double)ty);
+            fflush(stdout);
+        }
+    } else if (ev == HC_EV_DELIVERED) {
+        int geldBefore = geld;
+        int rufBefore = ruf;
+        int dGeld, dRuf;
+        addGeld(eur);
+        ruf = clampRufVal(ruf + rufGain);
+        dGeld = geld - geldBefore;
+        dRuf = ruf - rufBefore;
+        if (dGeld != 0) gtaHudSpawnLabeled("AUFTRAG", dGeld, 0, geld, ruf);
+        if (dRuf != 0) gtaHudSpawnLabeled("RUF", dRuf, 1, geld, ruf);
+        gpsClearCustomTarget();
+        sfxPlay(SFX_UPGRADE);
+        showMsg("AUFTRAG ERLEDIGT", "GELD UND RUF GUTGESCHRIEBEN",
+                "L1 AM LAB-TOR = NEUER AUFTRAG", "",
+                120, 255, 140, 3.0f, false);
+        printf("hc contract delivered eur=%d ruf=%d geld=%d rufNow=%d\n",
+               eur, rufGain, geld, ruf);
+        fflush(stdout);
+    } else if (ev == HC_EV_TIMEOUT) {
+        gpsClearCustomTarget();
+        audioTone(2);
+        showMsg("AUFTRAG ABGELAUFEN", "SERIE ZURUECKGESETZT",
+                "L1 AM LAB-TOR = NEUER AUFTRAG", "",
+                255, 170, 90, 3.0f, false);
+        printf("hc contract timeout\n");
+        fflush(stdout);
+    }
+}
 static void gpsBusDrawHudHook(qword_t **q) {
     gpsBusEnsureInit();
     if (gameState == GS_PLAY && !pauseOpen && !msgModal && !msgSticky && portalInterior < 0) {
@@ -14633,7 +14827,16 @@ static void gpsBusDrawHudHook(qword_t **q) {
         if (msgCount > 0 && msgTtl > 0.0f) topY = 28.0f + (float)msgCount * 19.0f;
         if (gmpFanfareActive(&g_polish) && topY < 116.0f) topY = 116.0f;
         gpsActiveGoal(playerX, playerY, tgtX, tgtY, tgtName, &gx, &gy, lab, (int)sizeof(lab));
-        gpsDrawHud(q, playerX, playerY, playerYaw, gx, gy, lab, topY, modalAnimT);
+        int gpsPillDrew = gpsDrawHud(q, playerX, playerY, playerYaw, gx, gy, lab, topY, modalAnimT); // WAVE4-HC HOOK: Pillenstand fuer Auftragszeile
+        if (hcIsActive()) { // WAVE4-HC HOOK: Auftragszeile unter der GPS-Pille
+            char hbuf[48];
+            float hy = topY + (gpsPillDrew ? 28.0f : 4.0f); // Pille ist 24 px hoch (kGpsPillH)
+            float tw2;
+            hcFormatHudLine(hbuf, (int)sizeof(hbuf));
+            tw2 = uiTextWidth(hbuf, 0.9f);
+            emitGlassPanel(q, 320.0f - tw2 * 0.5f - 8.0f, hy, tw2 + 16.0f, 20.0f, 120, 220, 255);
+            drawUiText(q, 320.0f - tw2 * 0.5f, hy + 4.0f, hbuf, 170, 230, 255, 0.9f);
+        }
         gpsDrawBusOverlay(q, playerX, playerY);
     }
     gpsDrawBusFade(q);
@@ -14953,6 +15156,11 @@ static float smsTextFn(float x, float y, const char *text, int r, int g, int b, 
 static float smsMeasureFn(const char *text, float scale) {
     return uiTextWidth(text, scale);
 }
+// PS2-WEATHER-FX HOOK: Screen-Quad-Sink fuer wfxDraw (Alpha <= 44).
+static void wfxQuadSink(void *ctx, float x, float y, float w, float h,
+                        int r, int g, int b, int a) {
+    emitScreenQuadA((qword_t **)ctx, x, y, w, h, r, g, b, a);
+}
 static void drawHud(qword_t **q) {
     emitUiStateOn(q);
     if (gameState == GS_MENU) { // Hauptmenue ersetzt das Spiel-HUD
@@ -14990,6 +15198,14 @@ static void drawHud(qword_t **q) {
         }
         emitUiStateOff(q);
         return;
+    }
+    if (gameState == GS_PLAY && !pauseOpen && !msgModal
+        && portalInterior < 0 && !playerInHall() && weatherState == 2) {
+        // PS2-WEATHER-FX HOOK: nur draussen, nie Hauptmenue/Pause/
+        // Weltkarte/Innenraum (Fotomodus kehrt oben schon zurueck).
+        wfxEnsureInit();
+        gWfxState.portalInterior = portalInterior;
+        wfxDraw(&gWfxState, glowAmt, wfxQuadSink, q);
     }
     char tbuf[72];
     // Meldungs-/Beschwerde-/Telefon-Karte bzw. Modal-Dialog.
@@ -15221,6 +15437,13 @@ static void drawHud(qword_t **q) {
     }
     if (gameState == GS_PLAY && !pauseOpen) gtaHudDrawPopups(q); // GTA-RADAR-HUD HOOK
     livingWorldHudHook(q); // GTA-LIVING-WORLD HOOK: Bezirksbanner ueber dem Radar
+    if (gameState == GS_PLAY && !pauseOpen && !gpcPhotoActive(&g_gpc) && !gtaMapIsOpen(&gtaMapState)) {
+        HslDraw hslDraw;
+        hslDraw.ctx = q;
+        hslDraw.quad = gtaMapHookRectA;
+        hslDraw.text = gtaMapHookText;
+        hslDrawHud(&hslDraw, drivingBulli ? 1 : 0, bulliSpeed, g_bulliFeel.gear);
+    } // GTA-HUD-STREET HOOK: Strasse + Bulli-Tacho nur im Spiel-HUD
     aliveHudHook(q); // HESEPE-ALIVE HOOK: POI-Promptzeile
     if (gameState == GS_PLAY && !pauseOpen && playerDirtyTimer > 0.0f) {
         snprintf(tbuf, sizeof(tbuf), "BESCHMUTZT - DUSCHEN! %ds",
@@ -15888,6 +16111,7 @@ static void renderFrame() {
     unsigned int profT0 = cpu_ticks();
     s_frameStartTicks = profT0;
     updateDayLighting(); // Tagesphase fuer Himmel, Nebel und Lichtton
+    vlRenderTickHook(); // WAVE4-VL HOOK: Rotoren/Gluehen mit aktuellem glowAmt, vor Box-Emit
     float camEye[3], camTgt[3];
     computeCameraPos(camEye, camTgt);
     viewEye[0] = camEye[0]; viewEye[1] = camEye[1]; viewEye[2] = camEye[2];
@@ -15958,6 +16182,21 @@ static void renderFrame() {
             for (int li = 0; li < 2; li++) {
                 int bi = bulliBeamCpu[li];
                 if (bi >= 0 && bi < playerCpuStart && cpuBoxVisible(&cpuBoxes[bi])) emitCpuBox(&cpuBoxes[bi]);
+            }
+            if (g_vlEnabled) { // WAVE4-VL HOOK: Animationsboxen frisch zeichnen, falls je statisch (< playerCpuStart)
+                int vti, vk, vbi;
+                for (vti = 0; vti < VL_TURBINE_COUNT; vti++) {
+                    for (vk = 0; vk < 3; vk++) {
+                        vbi = g_vlState.bladeHandle[vti][vk];
+                        if (vbi >= 0 && vbi < playerCpuStart && cpuBoxVisible(&cpuBoxes[vbi])) emitCpuBox(&cpuBoxes[vbi]);
+                    }
+                    vbi = g_vlState.beaconHandle[vti];
+                    if (vbi >= 0 && vbi < playerCpuStart && cpuBoxVisible(&cpuBoxes[vbi])) emitCpuBox(&cpuBoxes[vbi]);
+                }
+                for (vk = 0; vk < 3; vk++) {
+                    vbi = g_vlState.glowHandle[vk];
+                    if (vbi >= 0 && vbi < playerCpuStart && cpuBoxVisible(&cpuBoxes[vbi])) emitCpuBox(&cpuBoxes[vbi]);
+                }
             }
             for (gi = 0; gi < s_frBigCount; gi++) {
                 int bi = s_frBigStatic[gi];
