@@ -936,3 +936,12 @@ Fahrradwerkstatt, Dorfbackhaus, Wetterstation und Freilichtbühne auf PS2 und im
 
 Emulator bei Bild 1560 mit 11.126 Boxen, 15,79 ms, dropped=0, pkdrop=0. Außenansicht weiterhin über Ziel bei 33,84 ms am Tag und 33,89 ms in der Nacht. Der Menüausschnitt ist vollständig, die Flächenprüfung liegt mit 35,46 Prozent unter 60 Prozent.
 
+
+## Version 15 vom 15.12.2026
+
+Die Webwelt hat strukturierte Wiesen, trockene Bodenstellen und Furchen auf den Feldern.
+
+Das PS2-Hauptmenue zeigt die Heseper Abendlandschaft mit Kirchturm, Dorflichtern und gestaffelten Baumreihen. Die Navigation bleibt unveraendert. Die 135 zusaetzlichen Dreiecke werden nur im Hauptmenue gezeichnet.
+
+Hinweis zur Historie: 4c123e0 ist Version 14 mit Fahrradwerkstatt, Dorfbackhaus, Wetterstation und Freilichtbuehne. Der alte Commit-Titel nennt irrtuemlich Version 12.
+

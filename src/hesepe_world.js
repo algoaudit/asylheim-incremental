@@ -6,6 +6,8 @@
    InstancedMesh fuer Haeuser, Baeume, Felder und Highway-Verkehr.
    Reine Daten- und Tick-Funktionen sind ohne DOM pruefbar. */
 import * as THREE from '../vendor/three.module.min.js';
+//[[BODEN328-H-IMPORT]]
+import { addWorldGroundTint, createFieldMaterial, createWorldGroundMaterial } from './boden-surface.js';
 
 export const HESEPE_CAMERA_FAR = 950;
 export const HESEPE_FOG = { near: 220, far: 780, cloudyNear: 150, cloudyFar: 620, rainNear: 60, rainFar: 330 };
@@ -34487,7 +34489,11 @@ export function buildHesepeWorld(opts = {}) {
   const signPostXforms = [];
 
   // Großes Gelände unter der bestehenden LAB-Fläche.
-  const groundMesh = new THREE.Mesh(new THREE.PlaneGeometry(W.size, W.size), HM.ground);
+  //[[BODEN328-GROUND-BEGIN]]
+  const groundGeo = new THREE.PlaneGeometry(W.size, W.size, 64, 64);
+  addWorldGroundTint(groundGeo, THREE);
+  const groundMesh = new THREE.Mesh(groundGeo, createWorldGroundMaterial(THREE, typeof document !== 'undefined' ? document : null));
+  //[[BODEN328-GROUND-END]]
   groundMesh.rotation.x = -Math.PI / 2;
   groundMesh.position.y = -0.06;
   groundMesh.receiveShadow = true;
@@ -34495,7 +34501,7 @@ export function buildHesepeWorld(opts = {}) {
 
   // Felder als ein InstancedMesh mit Farben.
   const fields = generateFields();
-  const fieldMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), stdMat(0xffffff), Math.max(1, fields.length));
+  const fieldMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), createFieldMaterial(THREE, typeof document !== 'undefined' ? document : null), Math.max(1, fields.length)); //[[BODEN328-FIELD]]
   fieldMesh.name = 'hesepe-fields';
   fields.forEach((f, i) => {
     setInst(fieldMesh, i, f.x, 0.0, f.z, 0, f.w, 0.07, f.d);

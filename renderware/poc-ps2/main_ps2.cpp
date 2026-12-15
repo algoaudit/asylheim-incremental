@@ -20837,10 +20837,151 @@ static void drawUiTextCentered(qword_t **pq, float cx, float y, const char *text
     drawUiText(pq, cx - w * 0.5f, y, text, r, g, b, scale);
 }
 
+//[[MENUART-FUNCTION-BEGIN]]
+// ---- MENUART 322: Hesepe-Panorama hinter dem Hauptmenue-Panel ----
+// Originales, dezentes Daemmerungs-Panorama aus zwei statischen
+// Tabellen (Rechtecke + Dreiecke), gezeichnet nur mit den im
+// Hauptmenue bereits genutzten Primitiven emitScreenQuadA und
+// emitPacketTri. Keine neuen Texturen, keine GS-Zustandsaenderung,
+// keine Zeit-Abhaengigkeit (das Panorama steht still; die laufende
+// Vordergrund-Deko von drawMainMenu bleibt unveraendert).
+// Malreihenfolge: Tabellen-Eintraege von hinten nach vorn -
+// Himmel mit Sternen und Mond, ferner Huegelzug mit fernen
+// Dorflichtern, mittlere Stufe, dunkler Vordergrund, Kirche mit
+// Turm links, Haeuser links und rechts, beleuchtete Fenster,
+// Zaun im Vordergrund. Die Funktion laeuft in drawMainMenu
+// direkt nach der vorhandenen dunklen Abdeckung und vor den
+// Rahmenbalken und dem Glas-Panel: Das Panorama liegt also
+// hinter dem Panel (dessen Fuellung Alpha 83 es nur schwach
+// durchscheinen laesst) und in den Panel-Raendern sichtbar.
+// Panel, Titel, Menueeintraege und Bedienung werden nicht
+// beruehrt; Abdeckung, Balken, Fluegel und Panel zeichnen
+// unveraendert darueber bzw. dahinter wie bisher.
+// Alle Koordinaten: 640x448, Ursprung oben links, innerhalb
+// des Bildes. Rechtecke: {x, y, w, h, r, g, b} (Alpha 255).
+// Dreiecke: {x0, y0, x1, y1, x2, y2, r, g, b} (opak, ABE=0).
+static const float kMenuArtRects[][7] = {
+    // Himmel: Daemmerungsbaender, oben tiefes Indigo, zum
+    // Horizont warm. Farben sind die Endfarben an den
+    // Panel-Raendern (hinter der Glasfuellung stark gedaemmt).
+    {0.0f, 0.0f, 640.0f, 44.0f, 26, 30, 58},
+    {0.0f, 44.0f, 640.0f, 44.0f, 40, 42, 78},
+    {0.0f, 88.0f, 640.0f, 44.0f, 62, 52, 88},
+    {0.0f, 132.0f, 640.0f, 42.0f, 88, 60, 84},
+    {0.0f, 174.0f, 640.0f, 42.0f, 116, 66, 74},
+    {0.0f, 216.0f, 640.0f, 42.0f, 146, 76, 66},
+    {0.0f, 258.0f, 640.0f, 42.0f, 172, 92, 62},
+    // Ferner Huegelzug (die Kamm-Dreiecke stehen in der
+    // Dreieck-Tabelle unten), danach ferne Dorflichter auf ihm.
+    {0.0f, 300.0f, 640.0f, 148.0f, 48, 42, 66},
+    {96.0f, 322.0f, 3.0f, 3.0f, 255, 196, 110},
+    {150.0f, 330.0f, 3.0f, 3.0f, 255, 196, 110},
+    {232.0f, 324.0f, 3.0f, 3.0f, 255, 196, 110},
+    {318.0f, 332.0f, 3.0f, 3.0f, 255, 196, 110},
+    {404.0f, 326.0f, 3.0f, 3.0f, 255, 196, 110},
+    {488.0f, 330.0f, 3.0f, 3.0f, 255, 196, 110},
+    {566.0f, 324.0f, 3.0f, 3.0f, 255, 196, 110},
+    {612.0f, 334.0f, 3.0f, 3.0f, 255, 196, 110},
+    // Mittlere Stufe und dunkler Vordergrund (ab y 392 im
+    // Bild, unterhalb des Panels voll sichtbar).
+    {0.0f, 340.0f, 640.0f, 108.0f, 32, 36, 52},
+    {0.0f, 392.0f, 640.0f, 56.0f, 16, 19, 28},
+    // Kirche links: Turm (x 44..62, links neben dem Panel),
+    // Schiff ans Panel heranreichend, Turmspitze mit Goldpunkt,
+    // helle Turmuhr und hohes beleuchtetes Turmfenster.
+    {44.0f, 252.0f, 18.0f, 148.0f, 26, 30, 46},
+    {62.0f, 330.0f, 70.0f, 70.0f, 30, 34, 50},
+    {52.0f, 200.0f, 2.0f, 7.0f, 205, 175, 95},
+    {49.0f, 262.0f, 8.0f, 8.0f, 220, 214, 190},
+    {50.0f, 282.0f, 6.0f, 14.0f, 255, 196, 110},
+    // Haeuser in den Seitenstreifen (Dach-Dreiecke unten),
+    // je zwei warme Fenster.
+    {8.0f, 352.0f, 34.0f, 44.0f, 22, 26, 38},
+    {596.0f, 348.0f, 38.0f, 52.0f, 22, 26, 38},
+    {16.0f, 364.0f, 6.0f, 8.0f, 255, 190, 90},
+    {30.0f, 364.0f, 6.0f, 8.0f, 255, 190, 90},
+    {606.0f, 360.0f, 6.0f, 8.0f, 255, 190, 90},
+    {620.0f, 368.0f, 6.0f, 8.0f, 255, 190, 90},
+    // Mond oben rechts (drei Rechtecke als Scheibe) und Sterne.
+    {592.0f, 14.0f, 10.0f, 4.0f, 232, 226, 196},
+    {588.0f, 18.0f, 18.0f, 10.0f, 232, 226, 196},
+    {592.0f, 28.0f, 10.0f, 4.0f, 232, 226, 196},
+    {24.0f, 18.0f, 2.0f, 2.0f, 232, 228, 205},
+    {78.0f, 54.0f, 2.0f, 2.0f, 232, 228, 205},
+    {150.0f, 26.0f, 2.0f, 2.0f, 232, 228, 205},
+    {214.0f, 70.0f, 2.0f, 2.0f, 232, 228, 205},
+    {286.0f, 16.0f, 2.0f, 2.0f, 232, 228, 205},
+    {352.0f, 48.0f, 2.0f, 2.0f, 232, 228, 205},
+    {418.0f, 24.0f, 2.0f, 2.0f, 232, 228, 205},
+    {486.0f, 62.0f, 2.0f, 2.0f, 232, 228, 205},
+    {556.0f, 20.0f, 2.0f, 2.0f, 232, 228, 205},
+    {604.0f, 74.0f, 2.0f, 2.0f, 232, 228, 205},
+    {44.0f, 108.0f, 2.0f, 2.0f, 232, 228, 205},
+    {172.0f, 126.0f, 2.0f, 2.0f, 232, 228, 205},
+    {328.0f, 96.0f, 2.0f, 2.0f, 232, 228, 205},
+    {452.0f, 118.0f, 2.0f, 2.0f, 232, 228, 205},
+    {540.0f, 110.0f, 2.0f, 2.0f, 232, 228, 205},
+    {612.0f, 140.0f, 2.0f, 2.0f, 232, 228, 205},
+    // Zaun im Vordergrund: Laufschiene und Pfosten (unterhalb
+    // des Panels ueber die volle Breite sichtbar).
+    {0.0f, 404.0f, 640.0f, 2.0f, 44, 42, 40},
+    {24.0f, 398.0f, 4.0f, 12.0f, 52, 48, 44},
+    {88.0f, 398.0f, 4.0f, 12.0f, 52, 48, 44},
+    {152.0f, 398.0f, 4.0f, 12.0f, 52, 48, 44},
+    {216.0f, 398.0f, 4.0f, 12.0f, 52, 48, 44},
+    {280.0f, 398.0f, 4.0f, 12.0f, 52, 48, 44},
+    {344.0f, 398.0f, 4.0f, 12.0f, 52, 48, 44},
+    {408.0f, 398.0f, 4.0f, 12.0f, 52, 48, 44},
+    {472.0f, 398.0f, 4.0f, 12.0f, 52, 48, 44},
+    {536.0f, 398.0f, 4.0f, 12.0f, 52, 48, 44},
+    {600.0f, 398.0f, 4.0f, 12.0f, 52, 48, 44}
+};
+static const float kMenuArtTris[][9] = {
+    // Kamm des fernen Huegelzugs (Basis y 312, Spitzen oben).
+    {0.0f, 312.0f, 90.0f, 288.0f, 190.0f, 312.0f, 48, 42, 66},
+    {190.0f, 312.0f, 280.0f, 296.0f, 380.0f, 312.0f, 48, 42, 66},
+    {380.0f, 312.0f, 470.0f, 290.0f, 560.0f, 312.0f, 48, 42, 66},
+    {560.0f, 312.0f, 640.0f, 300.0f, 640.0f, 312.0f, 48, 42, 66},
+    // Kamm der mittleren Stufe (Basis y 352).
+    {0.0f, 352.0f, 140.0f, 330.0f, 300.0f, 352.0f, 32, 36, 52},
+    {300.0f, 352.0f, 430.0f, 334.0f, 560.0f, 352.0f, 32, 36, 52},
+    {560.0f, 352.0f, 640.0f, 342.0f, 640.0f, 352.0f, 32, 36, 52},
+    // Kirchturm-Spitze und Schiffsdach.
+    {40.0f, 254.0f, 66.0f, 254.0f, 53.0f, 206.0f, 16, 18, 28},
+    {58.0f, 332.0f, 136.0f, 332.0f, 97.0f, 312.0f, 20, 22, 34},
+    // Hausdaecher links und rechts.
+    {4.0f, 354.0f, 46.0f, 354.0f, 25.0f, 338.0f, 30, 34, 46},
+    {592.0f, 350.0f, 638.0f, 350.0f, 615.0f, 332.0f, 30, 34, 46},
+    // Drei dunkle Tannen: links an der Kirche, rechts am
+    // Haus und vorn links als Vordergrund-Baum.
+    {58.0f, 368.0f, 82.0f, 368.0f, 70.0f, 338.0f, 10, 13, 20},
+    {62.0f, 384.0f, 78.0f, 384.0f, 70.0f, 360.0f, 10, 13, 20},
+    {564.0f, 400.0f, 592.0f, 400.0f, 578.0f, 366.0f, 10, 13, 20},
+    {568.0f, 414.0f, 588.0f, 414.0f, 578.0f, 386.0f, 10, 13, 20},
+    {6.0f, 420.0f, 34.0f, 420.0f, 20.0f, 390.0f, 10, 13, 20},
+    {11.0f, 432.0f, 30.0f, 432.0f, 20.0f, 406.0f, 10, 13, 20}
+};
+static void drawMenuHesepePanorama(qword_t **q) {
+    unsigned int i;
+    for (i = 0; i < sizeof(kMenuArtRects) / sizeof(kMenuArtRects[0]); i++) {
+        const float *r = kMenuArtRects[i];
+        emitScreenQuadA(q, r[0], r[1], r[2], r[3],
+                        (int)r[4], (int)r[5], (int)r[6], 255);
+    }
+    for (i = 0; i < sizeof(kMenuArtTris) / sizeof(kMenuArtTris[0]); i++) {
+        const float *t = kMenuArtTris[i];
+        emitPacketTri(q, t[0], t[1], t[2], t[3], t[4], t[5],
+                      (int)t[6], (int)t[7], (int)t[8]);
+    }
+}
+//[[MENUART-FUNCTION-END]]
 // Hauptmenue-Zeichnung (GS_MENU): dunkle Abdeckung ueber der Welt,
 // Glaskarte mit Goldrand, Titel in Red-Hat-Display-Atlasglyphen.
 static void drawMainMenu(qword_t **q) {
     emitScreenQuadA(q, 0.0f, 0.0f, 640.0f, 448.0f, 6, 8, 14, 150);
+//[[MENUART-CALL-BEGIN]]
+    drawMenuHesepePanorama(q); // MENUART 322: Hesepe-Panorama nach der Abdeckung, hinter Rahmenbalken und Panel
+//[[MENUART-CALL-END]]
     emitScreenQuadA(q, 0.0f, 0.0f, 640.0f, 6.0f, 205, 45, 50, 255);
     // Lebhafte Rahmen-Deko: Goldbalken unten, rote Eckfluegel und
     // eine laufende Lichtkante oben (Zeit aus modalAnimT).

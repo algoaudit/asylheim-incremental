@@ -15,6 +15,8 @@ import {
   cyclePhotoFrame, cyclePhotoLight, setPhotoLightPreset, formatPhotoCaption, formatPhotoSnapshotName,
   POSTFX_P21_CFG, computePostFxState
 } from './hesepe_world.js';
+//[[BODEN328-M-IMPORT]]
+import { paintGrassPattern } from './boden-surface.js';
 
 const $ = (id) => document.getElementById(id);
 const SAVE_KEY = 'asylheim-incremental-v1';
@@ -568,11 +570,9 @@ function drawWoodPattern(g, w, h) {
   }
 }
 function drawGrassPattern(g, w, h) {
-  g.fillStyle = '#5d7a44'; g.fillRect(0, 0, w, h);
-  for (let i = 0; i < w * 2.2; i++) {
-    g.fillStyle = i % 3 ? '#6b8a4f' : '#4c6838';
-    g.fillRect((i * 41) % w, (i * 67) % h, 3, 5);
-  }
+  /*[[BODEN328-GRASS]] Mehrskaliges Gras aus boden-surface.js; Farben
+     wie bisher (#5d7a44 Basis, #6b8a4f/#4c6838 Tupfer). */
+  paintGrassPattern(g, w, h);
 }
 function drawSignPattern(g, w, h, text, bg, fg) {
   g.fillStyle = bg || '#3a332a'; g.fillRect(0, 0, w, h);
