@@ -2369,7 +2369,7 @@ const hsCanvasEl = $("hesepeCanvas");
 const HS_S = { daten: null, budget: null, sel: null, drag: null,
   view: { cx: 0, cy: -32, scale: 3 }, kamera: { x: 0, y: -32 },
   stunde: 10, wetter: "klar", poiAus: new Set(), poiHover: null,
-  release: null, hover9: null };
+  release: null, hover9: null, hover10: null };
 function hsW() { return hsCanvasEl ? hsCanvasEl.width : 1200; }
 function hsH() { return hsCanvasEl ? hsCanvasEl.height : 640; }
 function hsPx(x) { return (x - HS_S.view.cx) * HS_S.view.scale + hsW() / 2; }
@@ -2495,6 +2495,81 @@ const HS9_BULLI = (window.HS9_BULLI_JOBS && window.HS9_BULLI_JOBS.length === 6)
 const HS9_FARE = window.HS9_BUS_FARE_EUR != null ? window.HS9_BUS_FARE_EUR : 2;
 const HS9_FREE_RUF = window.HS9_BUS_FREE_RUF != null ? window.HS9_BUS_FREE_RUF : 85;
 const HS9_FREE_DAY = window.HS9_BUS_FREE_DAY != null ? window.HS9_BUS_FREE_DAY : 10;
+// ---------------- Studio v10: Entdeckungsorte, Nachtlaternen, Landleben ----------------
+// Die Tabellen stehen kanonisch in fortschritt.js (window.HS10_*):
+// 8 Entdeckungsorte (je +25 EUR, komplett +100 EUR = 300 EUR),
+// 28 Nachtlaternen aus gta_hesepe_night_lamps.h (Warmgold
+// 255,206,118, Leuchtkopf 5,6 m) und die Routen aus
+// gta_hesepe_rural_life.h (Stichkanal-Binnenschiff 2,4 m/s im
+// Osten, Niedersachsen-Traktor 4,2 m/s auf dem Wirtschaftsring
+// im Westen/Norden). Fallback-Kopien halten die Karte auch ohne
+// fortschritt.js funktionsfaehig (gleiche Werte).
+const HS10_ENTD_EUR = window.HS10_ENTDECKUNG_EUR != null ? window.HS10_ENTDECKUNG_EUR : 25;
+const HS10_ENTD_KOMPLETT_EUR = window.HS10_ENTDECKUNG_KOMPLETT_EUR != null ? window.HS10_ENTDECKUNG_KOMPLETT_EUR : 100;
+const HS10_ENTD_GESAMT_EUR = window.HS10_ENTDECKUNG_GESAMT_EUR != null ? window.HS10_ENTDECKUNG_GESAMT_EUR : 300;
+const HS10_FALLBACK_ORTE = [
+  {id: "entd-lab-tor", name: "LAB HESEPE TOR", x: 8, y: -18, radius: 35},
+  {id: "entd-rehhagen", name: "IM REHHAGEN", x: -203, y: 55, radius: 40},
+  {id: "entd-sonderposten", name: "SONDERPOSTEN B68", x: 1020, y: 260, radius: 45},
+  {id: "entd-b68-b218-bruecke", name: "B68/B218 BRUECKE", x: 765, y: -495, radius: 55},
+  {id: "entd-kirche", name: "HESEPE KIRCHE", x: 1044, y: -175, radius: 35},
+  {id: "entd-bahnhof", name: "BAHNHOF HESEPE", x: 1252, y: -735, radius: 50},
+  {id: "entd-stichkanal-ufer", name: "STICHKANAL-UFER", x: 1292, y: -60, radius: 45},
+  {id: "entd-windpark", name: "WINDPARK HESEPE", x: -380, y: 380, radius: 55},
+];
+const HS10_ORTE = (window.HS10_ENTDECKUNGSORTE && window.HS10_ENTDECKUNGSORTE.length === 8)
+  ? window.HS10_ENTDECKUNGSORTE : HS10_FALLBACK_ORTE;
+const HS10_FALLBACK_LAMPEN = [
+  {id: "lampe-01", x: 57.02, y: -41.88, bereich: "Im Rehhagen"},
+  {id: "lampe-02", x: 165.32, y: -4.09, bereich: "Im Rehhagen"},
+  {id: "lampe-03", x: 273.73, y: 34.64, bereich: "Im Rehhagen"},
+  {id: "lampe-04", x: 382.83, y: 71.0, bereich: "Im Rehhagen"},
+  {id: "lampe-05", x: 492.47, y: 106.05, bereich: "Im Rehhagen"},
+  {id: "lampe-06", x: 602.45, y: 139.66, bereich: "Im Rehhagen"},
+  {id: "lampe-07", x: 715.75, y: 161.97, bereich: "Im Rehhagen"},
+  {id: "lampe-08", x: 825.67, y: 172.37, bereich: "Im Rehhagen"},
+  {id: "lampe-09", x: 934.33, y: 340.07, bereich: "Gewerbe B68"},
+  {id: "lampe-10", x: 933.13, y: 250.08, bereich: "Gewerbe B68"},
+  {id: "lampe-11", x: 930.69, y: 140.16, bereich: "Gewerbe B68"},
+  {id: "lampe-12", x: 930.0, y: 60.05, bereich: "Gewerbe B68"},
+  {id: "lampe-13", x: 1000.14, y: 387.14, bereich: "Gewerbe B68"},
+  {id: "lampe-14", x: 1139.04, y: 383.65, bereich: "Gewerbe B68"},
+  {id: "lampe-15", x: 1183.45, y: 344.3, bereich: "Gewerbe B68"},
+  {id: "lampe-16", x: 1171.28, y: 165.22, bereich: "Gewerbe B68"},
+  {id: "lampe-17", x: 782.74, y: -365.24, bereich: "B68/B218 Anschluss"},
+  {id: "lampe-18", x: 758.77, y: -451.77, bereich: "B68/B218 Anschluss"},
+  {id: "lampe-19", x: 731.99, y: -620.28, bereich: "B68/B218 Anschluss"},
+  {id: "lampe-20", x: 524.74, y: -491.11, bereich: "B68/B218 Anschluss"},
+  {id: "lampe-21", x: 630.81, y: -520.54, bereich: "B68/B218 Anschluss"},
+  {id: "lampe-22", x: 798.28, y: -556.95, bereich: "B68/B218 Anschluss"},
+  {id: "lampe-23", x: 888.79, y: -586.66, bereich: "Ortskern / Bahnhof"},
+  {id: "lampe-24", x: 892.97, y: -520.87, bereich: "Ortskern / Bahnhof"},
+  {id: "lampe-25", x: 941.32, y: -337.06, bereich: "Ortskern / Bahnhof"},
+  {id: "lampe-26", x: 1001.83, y: -145.98, bereich: "Ortskern / Bahnhof"},
+  {id: "lampe-27", x: 1108.08, y: -50.1, bereich: "Ortskern / Bahnhof"},
+  {id: "lampe-28", x: 1130.25, y: -446.62, bereich: "Ortskern / Bahnhof"},
+];
+const HS10_LAMPEN = (window.HS10_NACHTLAMPEN && window.HS10_NACHTLAMPEN.length === 28)
+  ? window.HS10_NACHTLAMPEN : HS10_FALLBACK_LAMPEN;
+const HS10_FALLBACK_KANAL = [
+  [1310, 450], [1300, 200], [1292, -60], [1290, -350],
+  [1300, -650], [1320, -950], [1350, -1150],
+];
+const HS10_KANAL = (window.HS10_KANAL_PUNKTE && window.HS10_KANAL_PUNKTE.length === 7)
+  ? window.HS10_KANAL_PUNKTE : HS10_FALLBACK_KANAL;
+const HS10_KANAL_SPEED = window.HS10_KANAL_SPEED != null ? window.HS10_KANAL_SPEED : 2.4;
+const HS10_FALLBACK_RING = [
+  [0, -60], [-90, -85], [-180, -80], [-215, -10], [-210, 90],
+  [-160, 165], [-60, 195], [50, 195], [140, 160], [195, 95],
+  [200, 10], [160, -55], [80, -85],
+];
+const HS10_RING = (window.HS10_RING_PUNKTE && window.HS10_RING_PUNKTE.length === 13)
+  ? window.HS10_RING_PUNKTE : HS10_FALLBACK_RING;
+const HS10_RING_SPEED = window.HS10_RING_SPEED != null ? window.HS10_RING_SPEED : 4.2;
+const HS10_KANAL_EL = {id: "stichkanal-schiff", name: "Stichkanal-Binnenschiff",
+  x: 1292, y: -60, speed: HS10_KANAL_SPEED, laengeM: 1603.4};
+const HS10_RING_EL = {id: "niedersachsen-traktor", name: "Niedersachsen-Traktor (Wirtschaftsring)",
+  x: -215, y: -10, speed: HS10_RING_SPEED, laengeM: 1178.9};
 function hsJobPunkte9(job) {
   if (!job || !job.pickup || !job.drop) return [];
   return job.mid ? [job.pickup, job.mid, job.drop] : [job.pickup, job.drop];
@@ -2616,6 +2691,166 @@ function hsJobTooltipHtml(job) {
     + "Distanz " + zahl(hsJobDistanz9(job)) + " m · Basis-Lohn "
     + zahl(job.baseEUR) + " EUR<br>"
     + "Zeitlimit " + zahl(job.timeLimitSec) + " s · Ruf +" + zahl(job.baseRuf);
+}
+function hs10Hover10(p) { return HS_S.hover10 === p || HS_S.hover9 === p; }
+function hsEntdeckungZeichne(ctx, p, scale) {
+  const cx = hsPx(p.x), cy = hsPy(p.y);
+  const sel = HS_S.sel && HS_S.sel.art === "entdeckung" && HS_S.sel.el === p;
+  const hover = hs10Hover10(p);
+  const rPx = Math.max(8, (+p.radius || 0) * HS_S.view.scale);
+  ctx.fillStyle = sel || hover ? "rgba(255,205,84,0.30)" : "rgba(255,205,84,0.16)";
+  ctx.strokeStyle = sel ? "#ffd76b" : "rgba(255,205,84,0.85)";
+  ctx.lineWidth = sel || hover ? 2.5 : 1.8;
+  ctx.setLineDash([7, 5]);
+  ctx.beginPath(); ctx.arc(cx, cy, rPx, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.fillStyle = "#ffd76b"; ctx.strokeStyle = "#191510"; ctx.lineWidth = 1.5;
+  ctx.beginPath(); ctx.arc(cx, cy, 5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = "#191510"; ctx.textAlign = "center";
+  ctx.font = "bold 9px system-ui, sans-serif";
+  ctx.fillText("?", cx, cy + 3);
+  if (scale > 0.35 || sel || hover) {
+    const text = (p.name || p.id || "") + " · +" + zahl(HS10_ENTD_EUR) + " EUR";
+    ctx.font = "bold 11px system-ui, sans-serif";
+    ctx.strokeStyle = "rgba(16,14,10,0.88)"; ctx.lineWidth = 3.5;
+    ctx.strokeText(text, cx, cy - rPx - 7);
+    ctx.fillStyle = "#ffd76b";
+    ctx.fillText(text, cx, cy - rPx - 7);
+  }
+  ctx.textAlign = "left";
+}
+function hs10LinieZeichne(ctx, punkte, geschlossen, farbe, breite, strich) {
+  if (!punkte || punkte.length < 2) return;
+  ctx.strokeStyle = farbe; ctx.lineWidth = breite;
+  ctx.lineCap = "round"; ctx.lineJoin = "round";
+  if (strich) ctx.setLineDash(strich);
+  ctx.beginPath();
+  punkte.forEach((p, i) => {
+    if (i === 0) ctx.moveTo(hsPx(p[0]), hsPy(p[1]));
+    else ctx.lineTo(hsPx(p[0]), hsPy(p[1]));
+  });
+  if (geschlossen) ctx.closePath();
+  ctx.stroke(); ctx.setLineDash([]);
+}
+function hs10LinienLaenge(punkte, geschlossen) {
+  let gesamt = 0;
+  const n = punkte.length;
+  const bis = geschlossen ? n : n - 1;
+  for (let i = 0; i < bis; i++) {
+    const a = punkte[i], b = punkte[(i + 1) % n];
+    gesamt += Math.hypot(b[0] - a[0], b[1] - a[1]);
+  }
+  return gesamt;
+}
+function hsRuralZeichne(ctx, scale) {
+  const ringPunkte = HS10_RING.concat([HS10_RING[0]]);
+  const kanalLen = hs10LinienLaenge(HS10_KANAL, false);
+  const ringLen = hs10LinienLaenge(HS10_RING, true);
+  const selKanal = HS_S.sel && HS_S.sel.art === "ruralRoute"
+    && HS_S.sel.el && HS_S.sel.el.id === HS10_KANAL_EL.id;
+  const selRing = HS_S.sel && HS_S.sel.art === "ruralRoute"
+    && HS_S.sel.el && HS_S.sel.el.id === HS10_RING_EL.id;
+  const hovKanal = hs10Hover10(HS10_KANAL_EL);
+  const hovRing = hs10Hover10(HS10_RING_EL);
+  // Stichkanal-Korridor (Osten) mit Binnenschiff bei 2,4 m/s.
+  hs10LinieZeichne(ctx, HS10_KANAL, false, "rgba(9,44,66,0.75)",
+    (selKanal || hovKanal) ? 11 : 8, null);
+  hs10LinieZeichne(ctx, HS10_KANAL, false, "rgba(92,184,235,0.9)",
+    (selKanal || hovKanal) ? 6 : 4, null);
+  const fahrSek = Math.max(0, HS_S.stunde) * 3600 * HS10_KANAL_SPEED;
+  const kanalT = ((fahrSek % (2 * kanalLen)) + 2 * kanalLen) % (2 * kanalLen);
+  const kanalAnteil = kanalLen > 0
+    ? (kanalT <= kanalLen ? kanalT / kanalLen : 2 - kanalT / kanalLen) : 0;
+  const schiff = hsPunktAufLinie(HS10_KANAL, kanalAnteil);
+  if (schiff) {
+    const sx = hsPx(schiff[0]), sy = hsPy(schiff[1]);
+    ctx.fillStyle = "#dff3ff"; ctx.strokeStyle = "#0b2f47"; ctx.lineWidth = 2;
+    ctx.save(); ctx.translate(sx, sy); ctx.rotate(0.12);
+    ctx.fillRect(-11, -4, 22, 8); ctx.strokeRect(-11, -4, 22, 8);
+    ctx.fillStyle = "#b4622d"; ctx.fillRect(-5, -7, 8, 4);
+    ctx.restore();
+    if (scale > 0.35 || selKanal || hovKanal) {
+      const text = "Binnenschiff · " + zahl(HS10_KANAL_SPEED) + " m/s · "
+        + zahl(Math.round(kanalLen)) + " m";
+      ctx.font = "bold 11px system-ui, sans-serif"; ctx.textAlign = "center";
+      ctx.strokeStyle = "rgba(16,14,10,0.88)"; ctx.lineWidth = 3.5;
+      ctx.strokeText(text, sx, sy - 14);
+      ctx.fillStyle = "#9fdcff"; ctx.fillText(text, sx, sy - 14);
+      ctx.textAlign = "left";
+    }
+  }
+  // Wirtschaftsring (Westen/Norden) mit Traktor bei 4,2 m/s.
+  hs10LinieZeichne(ctx, ringPunkte, false, "rgba(24,52,16,0.75)",
+    (selRing || hovRing) ? 9 : 6, [10, 6]);
+  hs10LinieZeichne(ctx, ringPunkte, false, "rgba(110,220,105,0.9)",
+    (selRing || hovRing) ? 4 : 2.5, [10, 6]);
+  const ringT = ((Math.max(0, HS_S.stunde) * 3600 * HS10_RING_SPEED) % ringLen
+    + ringLen) % ringLen;
+  const traktor = hsPunktAufLinie(ringPunkte, ringLen > 0 ? ringT / ringLen : 0);
+  if (traktor) {
+    const tx = hsPx(traktor[0]), ty = hsPy(traktor[1]);
+    ctx.fillStyle = "#2f9e44"; ctx.strokeStyle = "#10160c"; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(tx, ty, 7, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = "#f4f7e8"; ctx.textAlign = "center";
+    ctx.font = "bold 10px system-ui, sans-serif";
+    ctx.fillText("T", tx, ty + 3.5);
+    if (scale > 0.35 || selRing || hovRing) {
+      const text = "Traktor · " + zahl(HS10_RING_SPEED) + " m/s · Ring "
+        + zahl(Math.round(ringLen)) + " m";
+      ctx.font = "bold 11px system-ui, sans-serif";
+      ctx.strokeStyle = "rgba(16,14,10,0.88)"; ctx.lineWidth = 3.5;
+      ctx.strokeText(text, tx, ty - 13);
+      ctx.fillStyle = "#a9f2a0"; ctx.fillText(text, tx, ty - 13);
+    }
+    ctx.textAlign = "left";
+  }
+}
+function hsLampeZeichne(ctx, l, scale) {
+  const cx = hsPx(l.x), cy = hsPy(l.y);
+  const sel = HS_S.sel && HS_S.sel.art === "nachtlampe" && HS_S.sel.el === l;
+  const hover = hs10Hover10(l);
+  ctx.fillStyle = "rgba(255,206,118,0.32)";
+  ctx.beginPath(); ctx.arc(cx, cy, sel || hover ? 9 : 6, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = "#ffce76"; ctx.strokeStyle = "#191510"; ctx.lineWidth = 1.2;
+  ctx.beginPath(); ctx.arc(cx, cy, sel || hover ? 4 : 3, 0, Math.PI * 2);
+  ctx.fill(); ctx.stroke();
+  if (sel || hover) {
+    ctx.strokeStyle = "#ffd76b"; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(cx, cy, 12, 0, Math.PI * 2); ctx.stroke();
+    if (scale > 0.5) {
+      const text = "Nachtlaterne · " + (l.bereich || "");
+      ctx.font = "11px system-ui, sans-serif"; ctx.textAlign = "center";
+      ctx.strokeStyle = "rgba(16,14,10,0.88)"; ctx.lineWidth = 3.5;
+      ctx.strokeText(text, cx, cy - 14);
+      ctx.fillStyle = "#ffce76"; ctx.fillText(text, cx, cy - 14);
+    }
+    ctx.textAlign = "left";
+  }
+}
+function hsEntdeckungTooltipHtml(p) {
+  return "<b>" + esc(p.name || p.id || "Entdeckungsort") + "</b> · Entdeckungsort<br>"
+    + "Entdeckungskreis " + zahl(p.radius) + " m · X "
+    + zahl(Math.round((+p.x || 0) * 10) / 10) + " m, Y "
+    + zahl(Math.round((+p.y || 0) * 10) / 10) + " m<br>"
+    + "Belohnung +" + zahl(HS10_ENTD_EUR) + " EUR · alle 8 Orte komplett +"
+    + zahl(HS10_ENTD_KOMPLETT_EUR) + " EUR (" + zahl(HS10_ENTD_GESAMT_EUR)
+    + " EUR gesamt)<br>"
+    + "Abstand vom LAB (0, 0): " + zahl(Math.round(hsPoiDist(p) * 10) / 10) + " m";
+}
+function hsRuralTooltipHtml(el) {
+  const istKanal = el && el.id === HS10_KANAL_EL.id;
+  return "<b>" + esc(el.name || "Route") + "</b> · "
+    + (istKanal ? "Stichkanal-Binnenschiff" : "Niedersachsen-Traktor") + "<br>"
+    + "Tempo " + zahl(el.speed) + " m/s · Strecke "
+    + zahl(Math.round(el.laengeM)) + " m<br>"
+    + (istKanal ? "Osten: Korridor Nord nach Süd, Schiff pendelt"
+      : "Westen/Norden: geschlossener Wirtschaftsring um die Halle");
+}
+function hsLampeTooltipHtml(l) {
+  return "<b>Nachtlaterne</b> · " + esc(l.bereich || "Bramsche-Hesepe") + "<br>"
+    + "X (" + zahl(Math.round((+l.x || 0) * 10) / 10) + " m, Y "
+    + zahl(Math.round((+l.y || 0) * 10) / 10) + " m)<br>"
+    + "Warmgold 255, 206, 118 · Leuchtkopf 5,6 m · Abend/Nacht";
 }
 function hsSegmentZeichne(ctx, s, farbe, breite, strich) {
   ctx.strokeStyle = farbe; ctx.lineWidth = Math.max(1, breite || 1);
@@ -2745,6 +2980,7 @@ function hsTooltipVerstecke() {
   if (el) el.hidden = true;
   HS_S.poiHover = null;
   HS_S.hover9 = null;
+  HS_S.hover10 = null;
 }
 function hsBytesText(bytes) {
   const b = +bytes;
@@ -3125,6 +3361,14 @@ function hsZeichne() {
     }
     ctx.stroke();
   }
+  // Studio v10 ueber der Daemmerung: Landleben, Entdeckungskreise, Lampen.
+  if (hsEbene("chkEbeneRural")) hsRuralZeichne(ctx, v.scale);
+  if (hsEbene("chkEbeneEntdeckung")) {
+    for (const p of HS10_ORTE) hsEntdeckungZeichne(ctx, p, v.scale);
+  }
+  if (hsEbene("chkEbeneLampen")) {
+    for (const l of HS10_LAMPEN) hsLampeZeichne(ctx, l, v.scale);
+  }
   const camX = hsPx(HS_S.kamera.x), camY = hsPy(HS_S.kamera.y);
   const richtRad = regl.winkel * Math.PI / 180;
   ctx.strokeStyle = "#ffd76b"; ctx.lineWidth = 2;
@@ -3185,14 +3429,16 @@ function hsInspektorFuellen() {
   if (!sel) {
     if (titel) titel.textContent = "Karten-Inspektor";
     box.innerHTML = '<p class="zeile klein">Gebäude, Straße, Zone, '
-      + "Haltestelle, Pass-3-Ort, 1:1-Bus-Haltestelle (6) oder "
-      + "Bulli-Auftragsroute (6) in der Karte anklicken – Name, Zone, "
-      + "Koordinate, Größe, Fahrpreis oder Routen-Details stehen dann hier.</p>";
+      + "Haltestelle, Pass-3-Ort, 1:1-Bus-Haltestelle (6), "
+      + "Bulli-Auftragsroute (6), Entdeckungsort (8), "
+      + "Stichkanal-/Traktor-Route oder Nachtlaterne (28) in der Karte "
+      + "anklicken – Name, Zone, Koordinate, Größe, Fahrpreis oder "
+      + "Routen-Details stehen dann hier.</p>";
     return;
   }
   const el = sel.el;
   const artText = { gebaeude: "Gebäude", strasse: "Straße", zone: "Zone",
-    haltestelle: "Haltestelle", namedPoi: "Pass-3-Ort", busStop: "Bus-Haltestelle (6)", bulliJob: "Bulli-Auftrag (6)" }[sel.art] || sel.art;
+    haltestelle: "Haltestelle", namedPoi: "Pass-3-Ort", busStop: "Bus-Haltestelle (6)", bulliJob: "Bulli-Auftrag (6)", entdeckung: "Entdeckungsort (8)", ruralRoute: "Stichkanal & Traktor", nachtlampe: "Nachtlaterne (28)" }[sel.art] || sel.art;
   if (titel) titel.textContent = artText + ": " + (el.name || el.id || "–");
   const zeilen = [];
   const add = (label, wert) => zeilen.push('<div class="hs-zeile">'
@@ -3236,6 +3482,32 @@ function hsInspektorFuellen() {
       + zahl(el.mid.x) + " m · Y " + zahl(el.mid.y) + " m");
     if (el.drop) add("Ziel", (el.drop.label || "?") + " · X "
       + zahl(el.drop.x) + " m · Y " + zahl(el.drop.y) + " m");
+  }
+  if (sel.art === "entdeckung") {
+    add("Art", "Entdeckungsort (1:1-Welt)");
+    add("Entdeckungskreis", zahl(el.radius) + " m um den Ort");
+    add("Belohnung", "+" + zahl(HS10_ENTD_EUR) + " EUR");
+    add("Komplettbonus", "+" + zahl(HS10_ENTD_KOMPLETT_EUR) + " EUR, wenn alle 8 entdeckt sind ("
+      + zahl(HS10_ENTD_GESAMT_EUR) + " EUR gesamt)");
+    add("Abstand vom LAB (0, 0)",
+      zahl(Math.round(hsPoiDist(el) * 10) / 10) + " m");
+  }
+  if (sel.art === "ruralRoute") {
+    const istKanal = el.id === HS10_KANAL_EL.id;
+    add("Art", istKanal ? "Binnenschiff auf dem Stichkanal (Osten)"
+      : "Niedersachsen-Traktor, Wirtschaftsring (Westen/Norden)");
+    add("Geschwindigkeit", zahl(el.speed) + " m/s");
+    add("Streckenlänge", zahl(Math.round(el.laengeM)) + " m"
+      + (istKanal ? " (Hauptstamm Nord nach Süd, Pendelverkehr)"
+        : " (geschlossene Schleife, 13 Wegpunkte)"));
+  }
+  if (sel.art === "nachtlampe") {
+    add("Art", "Abend-/Nacht-Straßenlaterne (Warmgold)");
+    if (el.bereich) add("Bereich", el.bereich);
+    add("Leuchtfarbe", "255, 206, 118 (Warmgold)");
+    add("Leuchtkopfhöhe", "5,6 m über dem Boden");
+    add("Abstand vom LAB (0, 0)",
+      zahl(Math.round(hsPoiDist(el) * 10) / 10) + " m");
   }
   if (sel.art === "zone") add("Zonen-Typ", el.typ || "Zone");
   add("Zone", hsZonenNameFuer(el, +el.x || 0, +el.y || 0));
@@ -3333,6 +3605,37 @@ function hsTrefferAn(w, bild) {
       }
     }
   }
+  // Studio v10: Entdeckungskreise (Welt-Radius), Landleben-Linien, Lampen.
+  if (hsEbene("chkEbeneEntdeckung")) {
+    for (const p of HS10_ORTE) {
+      if (Math.hypot(w.x - p.x, w.y - p.y) <= (+p.radius || 0)) {
+        return { art: "entdeckung", el: p };
+      }
+    }
+  }
+  if (bild && hsEbene("chkEbeneRural")) {
+    for (let i = 1; i < HS10_KANAL.length; i++) {
+      const a = HS10_KANAL[i - 1], b = HS10_KANAL[i];
+      if (hsPunktSegment9(bild, hsPx(a[0]), hsPy(a[1]),
+          hsPx(b[0]), hsPy(b[1])) <= 10) {
+        return { art: "ruralRoute", el: HS10_KANAL_EL };
+      }
+    }
+    for (let i = 0; i < HS10_RING.length; i++) {
+      const a = HS10_RING[i], b = HS10_RING[(i + 1) % HS10_RING.length];
+      if (hsPunktSegment9(bild, hsPx(a[0]), hsPy(a[1]),
+          hsPx(b[0]), hsPy(b[1])) <= 10) {
+        return { art: "ruralRoute", el: HS10_RING_EL };
+      }
+    }
+  }
+  if (bild && hsEbene("chkEbeneLampen")) {
+    for (const l of HS10_LAMPEN) {
+      if (Math.hypot(bild.x - hsPx(l.x), bild.y - hsPy(l.y)) <= 9) {
+        return { art: "nachtlampe", el: l };
+      }
+    }
+  }
   if (bild && Array.isArray(d.namedPois)) {
     for (const p of d.namedPois) {
       if (!hsPoiSichtbar(p)) continue;
@@ -3409,6 +3712,15 @@ if (hsCanvasEl) {
           name += " · " + zahl(hsJobDistanz9(treffer.el)) + " m · "
             + zahl(treffer.el.baseEUR) + " EUR";
         }
+        if (treffer && treffer.art === "entdeckung") {
+          name += " · +" + zahl(HS10_ENTD_EUR) + " EUR";
+        }
+        if (treffer && treffer.art === "ruralRoute") {
+          name += " · " + zahl(treffer.el.speed) + " m/s";
+        }
+        if (treffer && treffer.art === "nachtlampe") {
+          name += " · Nachtlaterne";
+        }
       }
       koord.textContent = "X " + zahl(Math.round(w.x * 10) / 10) + " · Y "
         + zahl(Math.round(w.y * 10) / 10) + name;
@@ -3425,7 +3737,19 @@ if (hsCanvasEl) {
         const job9 = HS9_BULLI.find((j) => j.id === t.el.id) || t.el;
         if (HS_S.hover9 !== job9) hsZeichne();
         hsTooltipInfo(p, hsJobTooltipHtml(t.el), job9);
-      } else if (HS_S.poiHover || HS_S.hover9) {
+      } else if (t && t.art === "entdeckung") {
+        if (!hs10Hover10(t.el)) hsZeichne();
+        hsTooltipInfo(p, hsEntdeckungTooltipHtml(t.el), t.el);
+        HS_S.hover10 = t.el;
+      } else if (t && t.art === "ruralRoute") {
+        if (!hs10Hover10(t.el)) hsZeichne();
+        hsTooltipInfo(p, hsRuralTooltipHtml(t.el), t.el);
+        HS_S.hover10 = t.el;
+      } else if (t && t.art === "nachtlampe") {
+        if (!hs10Hover10(t.el)) hsZeichne();
+        hsTooltipInfo(p, hsLampeTooltipHtml(t.el), t.el);
+        HS_S.hover10 = t.el;
+      } else if (HS_S.poiHover || HS_S.hover9 || HS_S.hover10) {
         hsTooltipVerstecke(); hsZeichne();
       }
       return;
@@ -3454,7 +3778,7 @@ if (hsCanvasEl) {
   });
   hsCanvasEl.addEventListener("pointercancel", () => { HS_S.drag = null; });
   hsCanvasEl.addEventListener("pointerleave", () => {
-    if (HS_S.poiHover || HS_S.hover9) { hsTooltipVerstecke(); hsZeichne(); }
+    if (HS_S.poiHover || HS_S.hover9 || HS_S.hover10) { hsTooltipVerstecke(); hsZeichne(); }
   });
   hsCanvasEl.addEventListener("wheel", (ev) => {
     ev.preventDefault();
@@ -3480,7 +3804,8 @@ if (btnHzReload) btnHzReload.addEventListener("click", () => { stLadeHesepe(); }
 });
 ["chkEbeneStrassen", "chkEbeneGebaeude", "chkEbeneZonen", "chkEbeneBahn",
   "chkEbeneHaltestellen", "chkEbeneBusStops", "chkEbeneBulli", "chkEbeneKegel",
-  "chkEbeneHecken", "chkEbeneStichkanal", "chkEbeneWirtschaftswege"].forEach((id) => {
+  "chkEbeneHecken", "chkEbeneStichkanal", "chkEbeneWirtschaftswege",
+  "chkEbeneEntdeckung", "chkEbeneRural", "chkEbeneLampen"].forEach((id) => {
   const el = $(id); if (!el) return;
   el.addEventListener("change", () => hsZeichne());
 });

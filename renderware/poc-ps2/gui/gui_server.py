@@ -2,7 +2,7 @@
 """Werkzeug-Fenster-Server fuer den PS2/RenderWare-Testraum.
 
 Nur stdlib, bindet ausschliesslich an 127.0.0.1 (kein Netz nach aussen).
-GET  /            -> gui/fortschritt.html (Live Studio v9)
+GET  /            -> gui/fortschritt.html (Live Studio v10)
 GET  /index.html  -> Szenen-Editor (Plan + Auswahl + Muster-Vorschau)
 GET  /fortschritt.html -> Dia-Show: Raumplan, Emulator, Texturen, Stand
 GET  /api/scene   -> aktuelle Szene (scene.json neben main_ps2.cpp)
@@ -50,6 +50,11 @@ GET  /api/qa-proofs -> Studio v9: QA-Sichtpruefung, nur lesend. Listet
 GET  /api/qa-proof-img?dir=preview|run&name=<datei.png> -> ein QA-Bild
                      (strikt geprueft: 400 bei falschem dir, 403 bei
                      Traversal/Nicht-Whitelist, 404 wenn nicht da).
+GET  /api/ps2-modules -> Studio v10: PS2-Modul- & Grafik-Matrix, nur
+                     lesend. Listet per sicherem glob ausschliesslich
+                     gta_*.h- und hesepe_*.h-Dateien direkt in poc-ps2/
+                     (keine Unterverzeichnisse) mit Groesse und
+                     Zeilenzahl plus den textures_embedded_v2.h-Status.
 GET  /api/textures -> CC0-Texturen in textures-cc0/ (nur *.png oben)
 GET  /api/texture?name=... -> eine CC0-Textur (strikt geprueft)
 GET  /api/lua-config -> CFG + MISSIONEN aus scripts.lua geparst
@@ -68,6 +73,7 @@ GET  /api/studio/build-status -> Laufstand + Log der letzten Build-Runde
 Start:  python3 gui_server.py   (Port 4174, env GUI_PORT)
 Dann:   http://127.0.0.1:4174/  und nach dem Speichern ../build.sh
 """
+import glob
 import hashlib
 import http.client
 import json
@@ -3294,6 +3300,75 @@ def qa_proof_path(dir_schluessel, name):
     return candidate, 200
 
 
+# ---------------- Studio v10: PS2-Modul- & Grafik-Matrix (nur lesend) ----------------
+
+PS2_MODUL_RE = re.compile(r"^(?:gta|hesepe)_[a-z0-9_]+\.h$")
+PS2_TEXTUR_DATEI = "textures_embedded_v2.h"
+
+
+def _ps2_datei_status(pfad):
+    """Groesse und Zeilenzahl einer Header-Datei (nur lesend)."""
+    st = pfad.stat()
+    with pfad.open("rb") as fh:
+        daten = fh.read()
+    zeilen = daten.count(b"\n")
+    if daten and not daten.endswith(b"\n"):
+        zeilen += 1
+    return st.st_size, zeilen
+
+
+def ps2_modules_info():
+    """PS2-Engine-Module und Grafik-Stand frisch von der Platte.
+
+    Sicherer glob: ausschliesslich gta_*.h und hesepe_*.h direkt in
+    poc-ps2/ (kein **, keine Unterverzeichnisse, keine Nutzereingabe
+    im Pfad). Jede Fundstelle muss zusaetzlich die Namens-Regex
+    erfuellen und nach dem Aufloesen direkt in poc-ps2/ liegen.
+    Dazu der Status von textures_embedded_v2.h (GS-Texturen, laut
+    Kopfzeile Stand v3) mit Groesse und Zeilenzahl. Keine absoluten
+    Pfade und keine Geheimnisse in der Antwort."""
+    module = []
+    gesamt_bytes = 0
+    base = POC.resolve()
+    for muster in ("gta_*.h", "hesepe_*.h"):
+        for roh in glob.glob(str(base / muster)):
+            try:
+                pfad = Path(roh).resolve()
+                if pfad.parent != base or not pfad.is_file():
+                    continue
+                if not PS2_MODUL_RE.fullmatch(pfad.name):
+                    continue
+                bytes_zahl, zeilen = _ps2_datei_status(pfad)
+            except Exception:
+                continue
+            module.append({"name": pfad.name, "bytes": bytes_zahl,
+                           "zeilen": zeilen})
+            gesamt_bytes += bytes_zahl
+    module.sort(key=lambda e: e["name"])
+    textur = {"datei": PS2_TEXTUR_DATEI, "vorhanden": False,
+              "bytes": 0, "zeilen": 0, "stand": "fehlt"}
+    try:
+        tpfad = (base / PS2_TEXTUR_DATEI).resolve()
+        if tpfad.parent == base and tpfad.is_file():
+            bytes_zahl, zeilen = _ps2_datei_status(tpfad)
+            with tpfad.open("rb") as fh:
+                kopf = fh.read(4096)
+            textur.update({
+                "vorhanden": True, "bytes": bytes_zahl, "zeilen": zeilen,
+                "stand": "v3 (Kopfzeile)" if b"_v3" in kopf else "v2"})
+    except Exception:
+        pass
+    return {"ok": True, "studio": "v10", "zeit_utc": _iso(time.time()),
+            "ordner": base.name, "anzahl": len(module),
+            "gesamt_bytes": gesamt_bytes, "module": module,
+            "textures_embedded_v2": textur,
+            "hinweis": ("Nur gta_*.h und hesepe_*.h direkt in poc-ps2/ "
+                        "(sicherer glob, keine Unterverzeichnisse), "
+                        "Groesse und Zeilenzahl je Modul plus "
+                        "textures_embedded_v2.h-Status. Keine Pfade, "
+                        "keine Geheimnisse.")}
+
+
 def _file_text(path, limit=None):
     with path.open(encoding="utf-8", errors="replace") as fh:
         return fh.read(limit) if limit else fh.read()
@@ -3877,6 +3952,15 @@ class Handler(BaseHTTPRequestHandler):
                 return
             self.send_body(200, daten, "image/png")
             return
+        if route == "/api/ps2-modules":
+            # Studio v10, nur lesend: sicherer glob ueber gta_*.h und
+            # hesepe_*.h direkt in poc-ps2/ (siehe ps2_modules_info).
+            try:
+                self.send_body(200, json.dumps(ps2_modules_info(), indent=2,
+                                               ensure_ascii=False))
+            except Exception as e:
+                self.send_body(500, json.dumps({"ok": False, "error": str(e)}))
+            return
         if route == "/api/textures":
             self.send_body(200, json.dumps(textures_info(), indent=2))
             return
@@ -3965,6 +4049,15 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_HEAD(self):
         route = self.path.split("?")[0]
+        if route == "/api/ps2-modules":
+            try:
+                body = json.dumps(ps2_modules_info(), indent=2,
+                                  ensure_ascii=False).encode("utf-8")
+                self.send_head_only(200, body)
+            except Exception as e:
+                body = json.dumps({"ok": False, "error": str(e)})
+                self.send_head_only(500, body)
+            return
         if route == "/api/qa-proofs":
             try:
                 body = json.dumps(qa_proofs_info(), indent=2,

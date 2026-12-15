@@ -27,6 +27,7 @@ function zeige(i) {
   if (aktuell === 0) ladeEmulatorBild(true);
   if (aktuell === 7 && !shotCache.length) ladeScreenshots();
   if (aktuell === 9 && !qaVersucht) ladeQaProofs();
+  if (aktuell === 9 && !ps2Versucht) ladePs2Module();
 }
 knöpfe.forEach((b) => b.addEventListener("click", () => zeige(+b.dataset.tab)));
 document.addEventListener("keydown", (ev) => {
@@ -820,6 +821,147 @@ function hs9JobDistanz(job) {
   }
   return Math.round(gesamt);
 }
+
+// ---------------- Studio v10: Entdeckungsorte, Nachtlaternen, Landleben ----------------
+// Die 1:1-Weltkarte in studio.js zeichnet genau diese Tabellen
+// (window.HS10_*). Entdeckungsorte: je Ort +25 EUR, alle 8 komplett
+// gibt +100 EUR Bonus (8 x 25 EUR + 100 EUR = 300 EUR gesamt).
+// Nachtlaternen: die 28 echten Standorte aus gta_hesepe_night_lamps.h
+// (Warmgold 255,206,118, Leuchtkopf 5,6 m hoch). Landleben: der
+// Stichkanal-Binnenschiff-Korridor (2,4 m/s) und der Niedersachsen-
+// Traktor-Wirtschaftsring (4,2 m/s) aus gta_hesepe_rural_life.h.
+const HS10_ENTDECKUNG_EUR = 25;      // je Entdeckungsort
+const HS10_ENTDECKUNG_KOMPLETT_EUR = 100; // Bonus fuer alle 8 Orte
+const HS10_ENTDECKUNG_GESAMT_EUR = 300;   // 8 x 25 EUR + 100 EUR Bonus
+const HS10_ENTDECKUNGSORTE = [
+  {id: "entd-lab-tor", name: "LAB HESEPE TOR", x: 8, y: -18, radius: 35},
+  {id: "entd-rehhagen", name: "IM REHHAGEN", x: -203, y: 55, radius: 40},
+  {id: "entd-sonderposten", name: "SONDERPOSTEN B68", x: 1020, y: 260, radius: 45},
+  {id: "entd-b68-b218-bruecke", name: "B68/B218 BRUECKE", x: 765, y: -495, radius: 55},
+  {id: "entd-kirche", name: "HESEPE KIRCHE", x: 1044, y: -175, radius: 35},
+  {id: "entd-bahnhof", name: "BAHNHOF HESEPE", x: 1252, y: -735, radius: 50},
+  {id: "entd-stichkanal-ufer", name: "STICHKANAL-UFER", x: 1292, y: -60, radius: 45},
+  {id: "entd-windpark", name: "WINDPARK HESEPE", x: -380, y: 380, radius: 55},
+];
+const HS10_NACHTLAMPEN = [
+  {id: "lampe-01", x: 57.02, y: -41.88, bereich: "Im Rehhagen"},
+  {id: "lampe-02", x: 165.32, y: -4.09, bereich: "Im Rehhagen"},
+  {id: "lampe-03", x: 273.73, y: 34.64, bereich: "Im Rehhagen"},
+  {id: "lampe-04", x: 382.83, y: 71.0, bereich: "Im Rehhagen"},
+  {id: "lampe-05", x: 492.47, y: 106.05, bereich: "Im Rehhagen"},
+  {id: "lampe-06", x: 602.45, y: 139.66, bereich: "Im Rehhagen"},
+  {id: "lampe-07", x: 715.75, y: 161.97, bereich: "Im Rehhagen"},
+  {id: "lampe-08", x: 825.67, y: 172.37, bereich: "Im Rehhagen"},
+  {id: "lampe-09", x: 934.33, y: 340.07, bereich: "Gewerbe B68"},
+  {id: "lampe-10", x: 933.13, y: 250.08, bereich: "Gewerbe B68"},
+  {id: "lampe-11", x: 930.69, y: 140.16, bereich: "Gewerbe B68"},
+  {id: "lampe-12", x: 930.0, y: 60.05, bereich: "Gewerbe B68"},
+  {id: "lampe-13", x: 1000.14, y: 387.14, bereich: "Gewerbe B68"},
+  {id: "lampe-14", x: 1139.04, y: 383.65, bereich: "Gewerbe B68"},
+  {id: "lampe-15", x: 1183.45, y: 344.3, bereich: "Gewerbe B68"},
+  {id: "lampe-16", x: 1171.28, y: 165.22, bereich: "Gewerbe B68"},
+  {id: "lampe-17", x: 782.74, y: -365.24, bereich: "B68/B218 Anschluss"},
+  {id: "lampe-18", x: 758.77, y: -451.77, bereich: "B68/B218 Anschluss"},
+  {id: "lampe-19", x: 731.99, y: -620.28, bereich: "B68/B218 Anschluss"},
+  {id: "lampe-20", x: 524.74, y: -491.11, bereich: "B68/B218 Anschluss"},
+  {id: "lampe-21", x: 630.81, y: -520.54, bereich: "B68/B218 Anschluss"},
+  {id: "lampe-22", x: 798.28, y: -556.95, bereich: "B68/B218 Anschluss"},
+  {id: "lampe-23", x: 888.79, y: -586.66, bereich: "Ortskern / Bahnhof"},
+  {id: "lampe-24", x: 892.97, y: -520.87, bereich: "Ortskern / Bahnhof"},
+  {id: "lampe-25", x: 941.32, y: -337.06, bereich: "Ortskern / Bahnhof"},
+  {id: "lampe-26", x: 1001.83, y: -145.98, bereich: "Ortskern / Bahnhof"},
+  {id: "lampe-27", x: 1108.08, y: -50.1, bereich: "Ortskern / Bahnhof"},
+  {id: "lampe-28", x: 1130.25, y: -446.62, bereich: "Ortskern / Bahnhof"},
+];
+const HS10_KANAL_PUNKTE = [
+  [1310, 450], [1300, 200], [1292, -60], [1290, -350],
+  [1300, -650], [1320, -950], [1350, -1150],
+];
+const HS10_KANAL_SPEED = 2.4; // Binnenschiff auf dem Stichkanal, m/s
+const HS10_RING_PUNKTE = [
+  [0, -60], [-90, -85], [-180, -80], [-215, -10], [-210, 90],
+  [-160, 165], [-60, 195], [50, 195], [140, 160], [195, 95],
+  [200, 10], [160, -55], [80, -85],
+];
+const HS10_RING_SPEED = 4.2; // Niedersachsen-Traktor auf dem Ring, m/s
+window.HS10_ENTDECKUNGSORTE = HS10_ENTDECKUNGSORTE;
+window.HS10_NACHTLAMPEN = HS10_NACHTLAMPEN;
+window.HS10_KANAL_PUNKTE = HS10_KANAL_PUNKTE;
+window.HS10_KANAL_SPEED = HS10_KANAL_SPEED;
+window.HS10_RING_PUNKTE = HS10_RING_PUNKTE;
+window.HS10_RING_SPEED = HS10_RING_SPEED;
+window.HS10_ENTDECKUNG_EUR = HS10_ENTDECKUNG_EUR;
+window.HS10_ENTDECKUNG_KOMPLETT_EUR = HS10_ENTDECKUNG_KOMPLETT_EUR;
+window.HS10_ENTDECKUNG_GESAMT_EUR = HS10_ENTDECKUNG_GESAMT_EUR;
+
+// ---------------- Studio v10: PS2-Engine-Module & Grafik-Stand ----------------
+let ps2Cache = [];
+let ps2Daten = null;
+let ps2Versucht = false;
+function ps2ModulKarte(m) {
+  return `<div class="ps2-karte"><div class="ps2-name">${esc(m.name)}</div>` +
+    `<div class="ps2-meta">${esc(bytesFmt(m.bytes))} · ` +
+    `${esc(zahl(m.zeilen))} Zeilen</div></div>`;
+}
+function ps2Rendern() {
+  const grid = $("ps2ModuleGrid");
+  const stand = $("ps2ModulStand");
+  if (!grid) return;
+  const sucheEl = $("ps2ModulSuche");
+  const q = sucheEl ? String(sucheEl.value || "").trim().toLowerCase() : "";
+  const liste = q
+    ? ps2Cache.filter((m) => String(m.name || "").toLowerCase().includes(q))
+    : ps2Cache;
+  if (stand) {
+    if (!ps2Daten) {
+      stand.textContent = ps2Versucht
+        ? "PS2-Modul-Matrix nicht ladbar (Server prüfen)."
+        : "PS2-Modul-Matrix wird geladen …";
+    } else {
+      const tex = ps2Daten.textures_embedded_v2 || {};
+      const groesstes = ps2Cache.reduce((a, b) =>
+        (b.bytes || 0) > (a ? a.bytes || 0 : 0) ? b : a, null);
+      stand.textContent =
+        `${zahl(ps2Daten.anzahl)} Module aktiv · gesamt ` +
+        `${bytesFmt(ps2Daten.gesamt_bytes)}` +
+        (groesstes ? ` · größtes Modul: ${groesstes.name} ` +
+          `(${bytesFmt(groesstes.bytes)})` : "") +
+        ` · textures_embedded_v2.h: ${tex.vorhanden
+          ? "vorhanden, Stand " + (tex.stand || "v2") + ", " +
+            bytesFmt(tex.bytes) + ", " + zahl(tex.zeilen) + " Zeilen"
+          : "fehlt"}` +
+        (ps2Daten.zeit_utc ? ` · Stand ${standFmt(ps2Daten.zeit_utc)}` : "");
+    }
+  }
+  if (!ps2Cache.length) {
+    grid.innerHTML = `<p class="qa-leer">Noch keine PS2-Module geladen. ` +
+      `Die Matrix liest <code>gta_*.h</code> und <code>hesepe_*.h</code> ` +
+      `direkt aus dem Spielordner – ist der Server erreichbar, dann ` +
+      `hier einfach neu laden.</p>`;
+    return;
+  }
+  grid.innerHTML = liste.length ? liste.map(ps2ModulKarte).join("")
+    : `<p class="qa-leer">Keine Module für die Suche gefunden. Filter ` +
+      `leeren oder neu laden.</p>`;
+}
+function ladePs2Module() {
+  ps2Versucht = true;
+  fetch("/api/ps2-modules").then((r) => {
+    if (!r.ok) throw new Error("PS2-Module " + r.status);
+    return r.json();
+  }).then((d) => {
+    ps2Daten = d || null;
+    ps2Cache = (d && Array.isArray(d.module)) ? d.module : [];
+    ps2Rendern();
+  }).catch(() => {
+    ps2Daten = null; ps2Cache = [];
+    ps2Rendern();
+  });
+}
+const btnPs2ReloadEl = $("btnPs2Reload");
+if (btnPs2ReloadEl) btnPs2ReloadEl.addEventListener("click", () => ladePs2Module());
+const ps2SucheEl = $("ps2ModulSuche");
+if (ps2SucheEl) ps2SucheEl.addEventListener("input", () => ps2Rendern());
 
 // ---------------- Studio v9: PS2-QA-Sichtpruefung & Kontaktboegen ----------------
 let qaCache = [];

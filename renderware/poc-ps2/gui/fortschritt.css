@@ -169,6 +169,15 @@ dialog#lichtbox #btnLbClose { float: right; margin-bottom: 10px; }
 .qa-leer { border: 1px dashed #45503f; border-radius: 8px; padding: 14px 16px;
   color: #b9c4ae; font-size: 14px; line-height: 1.55; }
 
+/* Studio v10: PS2-Modul- & Grafik-Matrix */
+.ps2-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+  gap: 10px; margin-top: 12px; }
+.ps2-grid .qa-leer { grid-column: 1 / -1; }
+.ps2-karte { background: #1a1f1a; border: 1px solid #333d30; border-radius: 8px;
+  padding: 10px 12px; }
+.ps2-name { color: #ece7d9; font-weight: 600; font-size: 13px; overflow-wrap: anywhere; }
+.ps2-meta { color: #b9c4ae; font-size: 13px; margin-top: 3px; }
+
 @media (prefers-reduced-motion: reduce) {
   #fortschrittBalken { transition: none; }
 }

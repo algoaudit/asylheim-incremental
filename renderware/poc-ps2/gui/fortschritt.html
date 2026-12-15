@@ -14,7 +14,7 @@
 <header>
   <div class="kopfzeile">
     <div>
-      <h1>Exkremente im Asylheim · Live-Dashboard <span class="badge aktuell">Live Studio v9</span></h1>
+      <h1>Exkremente im Asylheim · Live-Dashboard <span class="badge aktuell">Live Studio v10</span></h1>
       <p id="uhr"> … </p>
     </div>
     <a class="editorlink" href="./index.html">Szenen-Editor öffnen</a>
@@ -434,7 +434,14 @@
       Kirchengemeinde-Hilfe, Rehhagen-Express und Groß-Hesepe-Rundfahrt
       mit Start, Ziel, Distanz und Basis-Lohn). Zeiger oder Klick auf
       Haltestelle oder Route zeigt die Details im Hinweis und im
-      Karten-Inspektor rechts.</p>
+      Karten-Inspektor rechts. Studio v10 legt drei Grafik- und
+      Spiel-Schichten darüber: die acht Entdeckungsorte als goldene
+      Entdeckungskreise (35 bis 55 m, je Ort +25 EUR, alle acht komplett
+      +100 EUR Bonus, gesamt 300 EUR), den Stichkanal-Binnenschiff-
+      Korridor im Osten (2,4 m/s) mit dem Niedersachsen-Traktor-
+      Wirtschaftsring im Westen und Norden (4,2 m/s) und alle 28
+      warmgoldenen Abend- und Nacht-Straßenlaternen als kleine goldene
+      Leuchtpunkte.</p>
     <p class="zeile"><span id="hesepeQuelle" class="badge still">Karte wird geladen …</span>
       <span id="hesepeStatus" class="klein">…</span></p>
     <div class="livesteuerung" aria-label="Hesepe-Karten-Werkzeuge">
@@ -457,6 +464,9 @@
       <label><input id="chkEbeneHecken" type="checkbox" checked> Hecken (Pass 3)</label>
       <label><input id="chkEbeneStichkanal" type="checkbox" checked> Stichkanal-Wasser</label>
       <label><input id="chkEbeneWirtschaftswege" type="checkbox" checked> Wirtschaftswege</label>
+      <label><input id="chkEbeneEntdeckung" type="checkbox" checked> Entdeckungsorte (8)</label>
+      <label><input id="chkEbeneRural" type="checkbox" checked> Stichkanal-Schiff &amp; Traktor</label>
+      <label><input id="chkEbeneLampen" type="checkbox" checked> Nachtlaternen (28)</label>
     </div>
     <div id="poiChips" class="poi-chips" aria-label="Pass-3-Orte ein- und ausblenden">
       <span class="klein">Pass-3-Orte werden mit der Karte geladen …</span>
@@ -563,6 +573,22 @@
     </div>
     <div id="qaReport" class="qa-report" aria-live="polite"></div>
     <div id="qaGrid" class="qa-grid" aria-label="QA-Kontaktbögen und Vorschaubilder"></div>
+
+    <h3 class="zwischen">PS2-Engine-Module &amp; Grafik-Stand</h3>
+    <p class="zeile">Live-Matrix aller PS2-Engine-Module: Anzahl, Dateiname,
+      Größe und Zeilenzahl je Modul plus der Stand der GS-Texturen
+      (<code>textures_embedded_v2.h</code>). Gelesen über
+      <code>GET /api/ps2-modules</code> – nur lesend, sicherer glob über
+      <code>gta_*.h</code> und <code>hesepe_*.h</code> direkt im
+      Spielordner, keine Unterverzeichnisse und keine Geheimnisse.</p>
+    <div class="livesteuerung">
+      <label for="ps2ModulSuche">Module filtern
+        <input id="ps2ModulSuche" type="search" placeholder="z. B. radar oder gfx">
+      </label>
+      <button type="button" id="btnPs2Reload">Module neu laden</button>
+      <span id="ps2ModulStand" class="klein" aria-live="polite">PS2-Modul-Matrix wird geladen …</span>
+    </div>
+    <div id="ps2ModuleGrid" class="ps2-grid" aria-label="PS2-Engine-Module und Grafik-Stand"></div>
 
     <h3 class="zwischen">Spielregeln aus scripts.lua</h3>
     <p class="zeile">Jeder Regler schreibt einen Wert in die CFG-Tabelle von
