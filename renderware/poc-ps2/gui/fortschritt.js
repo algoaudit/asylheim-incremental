@@ -1270,9 +1270,80 @@ const HS18_PARITAET = [
 ];
 window.HS18_PARITAET = HS18_PARITAET;
 
+// ---------------- Studio v19: Paritaet 60 (P55-P60) ----------------
+// Kanonische Tabelle: Sportheim-Kiosk, Tennisplatz, Calisthenics
+// und Wegleuchten (Pfeiler 55), Kanu-Bootshaus mit Einstiegssteg,
+// DLRG-Rettung und Anglerstegen (Pfeiler 56), Friedhofs-
+// Sandsteintor, Holz-Glockenturm, Wasserstelle und Zypressen
+// (Pfeiler 57), Feuerwehr-Steigerturm, E57-Sirenenmast,
+// Hydranten-Insel und Geraeteschuppen (Pfeiler 58),
+// Dorfgasthof-Grillpavillon, Boule-Bahn, Dorf-Backhaus und
+// Fass-Tische (Pfeiler 59) sowie Meilenstein 60 mit
+// Windschopfwerk, Dorf-Uhr-Obelisk, Klinker-Busunterstand und
+// Eichenallee-Kandelabern (Pfeiler 60). "boxen" = statisches
+// Box-Budget je Eintrag (Planungsbudget) fuer die Budget-Zeile
+// der Karte.
+const HS19_PARITAET = [
+  {id: "sportheimkiosk", name: "Sportheim-Kiosk", typ: "sportheimkiosk",
+   x: 718, y: -58, boxen: 8,
+   beschreibung: "Sportheim-Kiosk am Sportplatz mit Wegleuchten beim Sportpark (Pfeiler 55)"},
+  {id: "tennisplatz", name: "Tennisplatz", typ: "tennisplatz",
+   x: 752, y: -38, boxen: 14,
+   beschreibung: "Tennisplatz am Sportheim mit Netz und Wegleuchten (Pfeiler 55)"},
+  {id: "calisthenics", name: "Calisthenics-Anlage", typ: "calisthenics",
+   x: 688, y: -118, boxen: 10,
+   beschreibung: "Calisthenics-Anlage am Sportpark mit Wegleuchten (Pfeiler 55)"},
+  {id: "bootshaus", name: "Kanu-Bootshaus", typ: "bootshaus",
+   x: 1180, y: -760, boxen: 16,
+   beschreibung: "Kanu-Bootshaus am Stichkanal mit Einstiegssteg (Pfeiler 56)"},
+  {id: "einstiegssteg", name: "Einstiegssteg", typ: "einstiegssteg",
+   x: 1215, y: -742, boxen: 8,
+   beschreibung: "Einstiegssteg am Kanu-Bootshaus mit DLRG-Rettung (Pfeiler 56)"},
+  {id: "anglerstege", name: "Anglerstege & DLRG-Rettung", typ: "anglersteg",
+   x: 1150, y: -738, boxen: 8,
+   beschreibung: "Anglerstege am Stichkanal beim Bootshaus mit DLRG-Rettung (Pfeiler 56)"},
+  {id: "friedhoftor", name: "Friedhofs-Sandsteintor", typ: "friedhoftor",
+   x: 885, y: -268, boxen: 12,
+   beschreibung: "Friedhofs-Sandsteintor am Kirchhof-Weg mit Wasserstelle (Pfeiler 57)"},
+  {id: "glockenturm", name: "Holz-Glockenturm", typ: "glockenturm",
+   x: 902, y: -292, boxen: 14,
+   beschreibung: "Holz-Glockenturm auf dem Friedhof mit Wasserstelle (Pfeiler 57)"},
+  {id: "zypressen", name: "Zypressen & Wasserstelle", typ: "zypressen",
+   x: 862, y: -300, boxen: 8,
+   beschreibung: "Zypressen und Wasserstelle auf dem Friedhof (Pfeiler 57)"},
+  {id: "steigerturm", name: "Feuerwehr-Steigerturm", typ: "steigerturm",
+   x: 945, y: -185, boxen: 18,
+   beschreibung: "Feuerwehr-Steigerturm auf dem Uebungshof (Pfeiler 58)"},
+  {id: "sirenenmast", name: "E57-Sirenenmast", typ: "sirenenmast",
+   x: 972, y: -205, boxen: 10,
+   beschreibung: "E57-Sirenenmast auf dem Uebungshof (Pfeiler 58)"},
+  {id: "hydranteninsel", name: "Hydranten-Insel", typ: "hydranteninsel",
+   x: 922, y: -165, boxen: 10,
+   beschreibung: "Hydranten-Insel mit Geraeteschuppen auf dem Uebungshof (Pfeiler 58)"},
+  {id: "grillpavillon", name: "Dorfgasthof-Grillpavillon", typ: "grillpavillon",
+   x: 725, y: -225, boxen: 12,
+   beschreibung: "Dorfgasthof-Grillpavillon am Dorfgasthof (Pfeiler 59)"},
+  {id: "boule", name: "Boule-Bahn", typ: "boule",
+   x: 710, y: -245, boxen: 8,
+   beschreibung: "Boule-Bahn beim Dorfgasthof (Pfeiler 59)"},
+  {id: "backhaus", name: "Dorf-Backhaus & Fass-Tische", typ: "backhaus",
+   x: 742, y: -260, boxen: 12,
+   beschreibung: "Dorf-Backhaus mit Fass-Tischen beim Dorfgasthof (Pfeiler 59)"},
+  {id: "windschopfwerk", name: "Windschöpfwerk", typ: "windschopfwerk",
+   x: 1080, y: -640, boxen: 16,
+   beschreibung: "Windschöpfwerk am Stichkanal (Pfeiler 60, Meilenstein 60)"},
+  {id: "obelisk", name: "Dorf-Uhr-Obelisk", typ: "obelisk",
+   x: 812, y: -172, boxen: 18,
+   beschreibung: "Dorf-Uhr-Obelisk als 60-Pfeiler-Meilenstein im Dorfkern (Pfeiler 60, Meilenstein 60)"},
+  {id: "busunterstand", name: "Klinker-Busunterstand & Kandelaber", typ: "busunterstand",
+   x: 838, y: -150, boxen: 12,
+   beschreibung: "Klinker-Busunterstand mit Eichenallee-Kandelabern (Pfeiler 60, Meilenstein 60)"}
+];
+window.HS19_PARITAET = HS19_PARITAET;
 
-// ---------------- Studio v18: PS2-Engine-Module & Grafik-Stand (54 Pfeiler, PS2 + Web 3D) ----------------
-let ps2PfeilerFilter = "alle"; // Studio v18: alle | live | geplant
+
+// ---------------- Studio v19: PS2-Engine-Module & Grafik-Stand (60 Pfeiler, PS2 + Web 3D) ----------------
+let ps2PfeilerFilter = "alle"; // Studio v19: alle | live | geplant
 let ps2Cache = [];
 let ps2Daten = null;
 let ps2Versucht = false;
@@ -1326,24 +1397,24 @@ function ps2Rendern() {
         (ps2Daten.zeit_utc ? ` · Stand ${standFmt(ps2Daten.zeit_utc)}` : "");
     }
   }
-  // Studio v18: 54-Pfeiler-Paritaets-Badge (Live-Zahlen aus
+  // Studio v19: 60-Pfeiler-Paritaets-Badge (Live-Zahlen aus
   // der Matrix, Fallback ehrlich ohne Daten).
   const meilenBadge = $("pfeilerMeilensteinBadge");
   if (meilenBadge) {
     if (ps2Daten) {
       const liveZahl = ps2Daten.pfeiler_live_anzahl || 0;
-      const gesamtZahl = ps2Daten.pfeiler_anzahl || 54;
+      const gesamtZahl = ps2Daten.pfeiler_anzahl || 60;
       const prozent = gesamtZahl
         ? Math.round(liveZahl * 1000 / gesamtZahl) / 10 : 0;
       meilenBadge.className = "badge live meilenstein-badge";
-      meilenBadge.textContent = "54-Pfeiler-Parität (P1-P54): " +
+      meilenBadge.textContent = "60-Pfeiler-Parität (P1-P60): " +
         zahl(liveZahl) + " von " + zahl(gesamtZahl) + " Pfeilern live (" +
         zahl(prozent) + " %)";
     } else {
       meilenBadge.className = "badge still meilenstein-badge";
       meilenBadge.textContent = ps2Versucht
-        ? "54-Pfeiler-Parität (P1-P54): nicht ladbar"
-        : "54-Pfeiler-Parität (P1-P54): wird geladen …";
+        ? "60-Pfeiler-Parität (P1-P60): nicht ladbar"
+        : "60-Pfeiler-Parität (P1-P60): wird geladen …";
     }
   }
   if (!ps2Cache.length && !ps2Daten) {
@@ -1425,16 +1496,18 @@ document.querySelectorAll("[data-pfeiler-filter]").forEach((knopf) => {
   });
 });
 
-// ---------------- Studio v18: PS2 50-FPS- & Box-Budget-Panel ----------------
+// ---------------- Studio v19: PS2 50-FPS- & Box-Budget-Panel ----------------
 // Live-Daten aus GET /api/perf-budget (nur lesend): echtes
 // MAX_CPU_BOXES-Limit aus main_ps2.cpp gegen die statischen
 // addBox-Aufrufe (Reserve in Prozent als Balken), Spatial-
 // Turbo-Badge mit Version spatial_turbo_version und Label
 // spatial_turbo_label (INAKTIV / TURBO v1 AKTIV / TURBO v2
-// FRUSTUM, Pfeiler 48), Paritaets-Fortschritt als
-// milestone_progress_pct (aktive Pfeiler von 54), Zähler der
-// aktiven Grafik-Header (gta_ps2_gfx_*.h) und die
-// PAL-50-FPS-Zielgrenze (20,0 ms).
+// FRUSTUM, Pfeiler 48), R17-Disc-Pack-Zeilen pak_window_boxes
+// (PAK_BOX_WIN_START) und pak_ambient_ready (pakAmbBuf und
+// pakDirOff[512], ehrlich ja/nein aus main_ps2.cpp),
+// Paritaets-Fortschritt als milestone_progress_pct (aktive
+// Pfeiler von 60), Zähler der aktiven Grafik-Header
+// (gta_ps2_gfx_*.h) und die PAL-50-FPS-Zielgrenze (20,0 ms).
 let perfDaten = null;
 let perfVersucht = false;
 function perfRendern() {
@@ -1459,7 +1532,7 @@ function perfRendern() {
     }
     if (meilenBadge) {
       meilenBadge.className = "badge still meilenstein-badge";
-      meilenBadge.textContent = "54-Pfeiler-Parität: unbekannt";
+      meilenBadge.textContent = "60-Pfeiler-Parität: unbekannt";
     }
     return;
   }
@@ -1479,6 +1552,8 @@ function perfRendern() {
     (turboVersion === 2 ? "TURBO v2 FRUSTUM"
       : turboVersion === 1 ? "TURBO v1 AKTIV" : "INAKTIV");
   const turboDetail = d.spatial_turbo_detail || "";
+  const pakFenster = d.pak_window_boxes === true;
+  const pakAmbient = d.pak_ambient_ready === true;
   const meilenProzent = d.milestone_progress_pct != null
     ? d.milestone_progress_pct : null;
   if (badge) {
@@ -1488,9 +1563,9 @@ function perfRendern() {
   }
   if (meilenBadge) {
     meilenBadge.className = "badge live meilenstein-badge";
-    meilenBadge.textContent = "54-Pfeiler-Parität: " +
+    meilenBadge.textContent = "60-Pfeiler-Parität: " +
       zahl(d.pfeiler_live_anzahl || 0) + " von " +
-      zahl(d.pfeiler_gesamt || 54) + " Pfeilern live" +
+      zahl(d.pfeiler_gesamt || 60) + " Pfeilern live" +
       (meilenProzent != null ? " (" + zahl(meilenProzent) + " %)" : "");
   }
   if (stand) {
@@ -1529,6 +1604,10 @@ function perfRendern() {
     `<div class="perf-zeile"><span>Turbo-Datei</span>` +
     `<b>${esc(d.spatial_turbo_datei || "gta_ps2_box_spatial_turbo.h")} ` +
     `(${d.spatial_turbo_datei_vorhanden ? "vorhanden" : "fehlt noch"})</b></div>` +
+    `<div class="perf-zeile perf-pak${pakFenster ? " perf-pak-aktiv" : ""}"><span>Disc-Pack Fenster-Boxen (pak_window_boxes)</span>` +
+    `<b>${pakFenster ? "aktiv · PAK_BOX_WIN_START in main_ps2.cpp" : "fehlt · kein PAK_BOX_WIN_START"}</b></div>` +
+    `<div class="perf-zeile perf-pak${pakAmbient ? " perf-pak-aktiv" : ""}"><span>Disc-Pack Ambient (pak_ambient_ready)</span>` +
+    `<b>${pakAmbient ? "bereit · pakAmbBuf + pakDirOff[512]" : "nicht bereit · pakAmbBuf/pakDirOff[512] prüfen"}</b></div>` +
     `<div class="perf-zeile"><span>Aktive Grafik-Header (gta_ps2_gfx_*.h)</span>` +
     `<b>${zahl(d.gfx_header_anzahl || 0)}</b></div>` +
     `<div class="perf-zeile"><span>Module gesamt / davon aktiv</span>` +
@@ -1543,8 +1622,8 @@ function perfRendern() {
     `<span class="perf-balken-fuell" style="width:100%"></span></div>` +
     `<div class="perf-zeile"><span>Pfeiler mit PS2-Header (live)</span>` +
     `<b>${zahl(d.pfeiler_live_anzahl || 0)} von ` +
-    `${zahl(d.pfeiler_gesamt || 54)}</b></div>` +
-    `<div class="perf-zeile perf-meilenstein"><span>Paritäts-Fortschritt (54 Pfeiler)</span>` +
+    `${zahl(d.pfeiler_gesamt || 60)}</b></div>` +
+    `<div class="perf-zeile perf-meilenstein"><span>Paritäts-Fortschritt (60 Pfeiler)</span>` +
     `<b>${meilenProzent != null ? zahl(meilenProzent) + " %" : "unbekannt"}</b></div>` +
     `<p class="klein">${esc(d.hinweis || "")}</p>` +
     `</div>`;

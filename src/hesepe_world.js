@@ -21647,6 +21647,4143 @@ export function updateBahnhofPlatformP54(p54, hour, elapsed) {
   };
 }
 
+/* ---- Grafik-Detail Pfeiler 55 (Web, 1:1-Massstab, Spieler
+   1,75 m): Vereins-Verkaufsbude BRATWURST & GETRAENKE neben dem
+   Bolzplatz (Holz-Kiosk, Waende bis 2,65 m, Verkaufstresen
+   0,95 m, hochgeklappte Holzklappe 2,20..2,45 m, Satteldach bis
+   3,05 m, warm beleuchtete Rueckwand, 2 Stehtische 1,08 m) am
+   Westrand des Sportplatzes (128, 92), Heseper Tennisplatz-
+   Anlage suedlich des Bolzplatzes (roetlicher Ziegelmehl-Belag
+   0,04 m, Netzpfosten 1,07 m, Netzband 0,05..0,98 m,
+   Windschutz-Blenden 0,20..2,15 m, Schiedsrichterstuhl 2,25 m
+   mit Sitz 1,75 m), Outdoor-Calisthenics-Geruest oestlich des
+   Sportplatzes (4 Stahlpfosten 2,45 m, Klimmzug-Stange
+   2,25 m, Parallel-Barren 1,28 m, Uebungstafel 0,90..1,85 m auf
+   Fallschutz-Matte 0,04 m) und 4 moderne Sportpark-Wegleuchten
+   (Lichtstelen 3,40 m, LED-Kopf 3,20..3,40 m). Alle Teile
+   >= 4,5 m ab jeder Fahrbahnmitte und frei vom Bolzplatz-
+   Spielfeld, von Haeusern, Baeumen, Feldern und allen
+   Bestands-Pfeilern. Alle Hoehen exakt ab heightAt(x, z)
+   (Standard: groundHeightAt); Rueckwand, Schild und LED-Koepfe
+   laufen nur ueber emissive (0 neue PointLights, Tag/Nacht
+   ueber sportheimTennisP55GlowAt). ---- */
+export const SPORTHEIM_TENNIS_P55_CFG = {
+  reference: { playerH: 1.75 },
+  clearance: { minRoadClearM: 4.5 },
+  glow: { dayIntensity: 0.35, nightIntensity: 2.2 },
+  kiosk: {
+    deckH: 0.08, deckW: 2.8, deckLen: 4.8,
+    wallBottomY: 0.08, wallTopY: 2.65, bodyD: 2.2, bodyW: 4.2, wallThick: 0.12,
+    counterTopY: 0.95, counterBottomY: 0.88, counterCentreX: 1.15, counterDepth: 0.6, counterLen: 4.4,
+    flapBottomY: 2.2, flapTopY: 2.45, flapAngle: 0.24, flapSlopeLen: 0.85, flapThick: 0.05, flapWidth: 3.8,
+    roofEaveY: 2.65, roofRidgeTopY: 3.05, roofAngle: 0.2879, roofSlopeLen: 1.45, roofThick: 0.06, roofLen: 4.7,
+    gableTopY: 3.0,
+    sign: {
+      text: 'BRATWURST & GETRAENKE', panelY0: 2.45, panelY1: 2.65, panelW: 3.9,
+      bg: '#7a2e1d', fg: '#fff3d6'
+    },
+    backWall: { bottomY: 0.95, topY: 2.3, width: 3.6 },
+    standingTable: { count: 2, topY: 1.08, topBottomY: 1.03, topR: 0.38, dx: 2.75, dz: 1.15 },
+    woodColor: 0x8a6a3d, woodDarkColor: 0x6b4f2a, roofColor: 0x4a4238,
+    counterColor: 0x6e5636, deckColor: 0x7d786a
+  },
+  tennis: {
+    slabH: 0.04, slabW: 34, slabD: 17, clayColor: 0x9a5138,
+    lineColor: 0xf2ede0, lineTopY: 0.06, lineW: 0.12,
+    courtLen: 23.77, doublesHalfW: 5.485, singlesHalfW: 4.115,
+    serviceDistM: 6.4, netPostHalfSpan: 6.4,
+    netPostTopY: 1.07, netPostR: 0.06,
+    net: {
+      bandBottomY: 0.1, bandTopY: 0.91, cordBottomY: 0.05,
+      tapeBottomY: 0.91, tapeTopY: 0.98, span: 12.8,
+      color: 0x1c2420, tapeColor: 0xf2ede0
+    },
+    windscreen: { bottomY: 0.2, topY: 2.15, len: 30, zOff: 8.2, color: 0x1f4d2e, postCountPerSide: 5 },
+    umpireChair: { topY: 2.25, seatTopY: 1.75, x: 0, zOff: -7.35 }
+  },
+  calisthenics: {
+    matH: 0.04, matW: 7, matD: 5, matColor: 0x35423a,
+    postTopY: 2.45, postCount: 4, postX: 2.6, postZ: 1.6, postR: 0.06,
+    steelColor: 0xb8bcc2,
+    pullUpBar: { topY: 2.25, centreY: 2.225, r: 0.025, len: 5.2 },
+    parallelBars: { topY: 1.28, centreY: 1.25, r: 0.03, len: 3.4, zOff: 0.55 },
+    exerciseBoard: { bottomY: 0.9, topY: 1.85, w: 3.4 }
+  },
+  lamps: {
+    count: 4, totalH: 3.4, headBottomY: 3.2, headTopY: 3.4,
+    glowBottomY: 3.2, glowTopY: 3.36, mastColor: 0x2e3236,
+    headColor: 0xfff1cf, emissiveHex: 0xffdf9e
+  }
+};
+export const SPORTHEIM_TENNIS_P55_LAYOUT = {
+  kiosk: {
+    id: 'vereins-verkaufsbude', label: 'Vereins-Verkaufsbude BRATWURST & GETRAENKE',
+    x: 95, z: 92, ry: 0, footprintR: 3.6, roadDistM: 48,
+    footprint: { hw: 3.6, hd: 2.8 }
+  },
+  tennisCourt: {
+    id: 'heseper-tennisplatz', label: 'Heseper Tennisplatz (Ziegelmehl)',
+    x: 128, z: 120, ry: 0, footprintR: 17.5, roadDistM: 20,
+    footprint: { hw: 17, hd: 8.5 }
+  },
+  calisthenics: {
+    id: 'outdoor-calisthenics', label: 'Outdoor-Calisthenics-Geruest',
+    x: 162, z: 108, ry: 0, footprintR: 4.3, roadDistM: 18,
+    footprint: { hw: 3.5, hd: 2.5 }
+  },
+  lamps: [
+    {
+      id: 'wegleuchte-bude', label: 'Sportpark-Wegleuchte Verkaufsbude',
+      x: 100, z: 84, ry: 0, footprintR: 0.35, roadDistM: 52,
+      footprint: { hw: 0.35, hd: 0.35 }
+    },
+    {
+      id: 'wegleuchte-tennis-nordwest', label: 'Sportpark-Wegleuchte Tennis Nordwest',
+      x: 108, z: 114, ry: 0, footprintR: 0.35, roadDistM: 26,
+      footprint: { hw: 0.35, hd: 0.35 }
+    },
+    {
+      id: 'wegleuchte-tennis-suedost', label: 'Sportpark-Wegleuchte Tennis Suedost',
+      x: 148, z: 126, ry: 0, footprintR: 0.35, roadDistM: 14,
+      footprint: { hw: 0.35, hd: 0.35 }
+    },
+    {
+      id: 'wegleuchte-calisthenics', label: 'Sportpark-Wegleuchte Calisthenics',
+      x: 168, z: 104, ry: 0, footprintR: 0.35, roadDistM: 12,
+      footprint: { hw: 0.35, hd: 0.35 }
+    }
+  ]
+};
+export function sportheimTennisP55GlowAt(hour) {
+  return ruralLightOnAt(hour)
+    ? SPORTHEIM_TENNIS_P55_CFG.glow.nightIntensity
+    : SPORTHEIM_TENNIS_P55_CFG.glow.dayIntensity;
+}
+/* Alle Teile als EINE Gruppe `hesepe-sportheim-tennis-p55`
+   (userData.isDynamicEffect = true, 0 neue PointLights) mit
+   7 Untergruppen (Verkaufsbude, Tennisplatz, Calisthenics-
+   Geruest und 4 Wegleuchten). Jede Untergruppe steht exakt auf
+   heightAt(x, z) (Standard: groundHeightAt) und traegt
+   kind/id/label/x/z/ry/groundY/Fussabdruck in ihren userData;
+   Rueckwand, Schild und LED-Koepfe werden von
+   updateSportheimTennisP55 ueber emissiveIntensity geschaltet. */
+export function createSportheimTennisP55(heightAt = groundHeightAt) {
+  const hAt = typeof heightAt === 'function' ? heightAt : groundHeightAt;
+  const C = SPORTHEIM_TENNIS_P55_CFG;
+  const L = SPORTHEIM_TENNIS_P55_LAYOUT;
+  const root = new THREE.Group();
+  root.name = 'hesepe-sportheim-tennis-p55';
+  root.userData.isDynamicEffect = true;
+  const part = (parent, w, h, d, mat, x, y, z, ry = 0) => {
+    const m = boxMesh(parent, w, h, d, mat, x, y, z, ry);
+    m.castShadow = true;
+    return m;
+  };
+  const cyl = (parent, rTop, rBot, h, mat, x, y, z, seg = 14) => {
+    const m = new THREE.Mesh(new THREE.CylinderGeometry(rTop, rBot, h, seg), mat);
+    m.position.set(x, y, z);
+    m.castShadow = true;
+    m.receiveShadow = true;
+    parent.add(m);
+    return m;
+  };
+  const sub = (parent, name, userData) => {
+    const g = new THREE.Group();
+    g.name = name;
+    g.userData = { isDynamicEffect: true, isSportheimTennisP55: true, ...userData };
+    parent.add(g);
+    return g;
+  };
+  const makeGlowFaceMat = (canvasW, canvasH, draw, fallbackColor, emissiveHex) => {
+    if (typeof document !== 'undefined' && document.createElement) {
+      const cv = document.createElement('canvas');
+      cv.width = canvasW;
+      cv.height = canvasH;
+      draw(cv.getContext('2d'), canvasW, canvasH);
+      const tex = new THREE.CanvasTexture(cv);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      tex.anisotropy = 4;
+      return new THREE.MeshStandardMaterial({
+        map: tex, emissive: 0xffffff, emissiveMap: tex,
+        emissiveIntensity: C.glow.dayIntensity, roughness: 0.5, metalness: 0
+      });
+    }
+    return new THREE.MeshStandardMaterial({
+      color: fallbackColor, emissive: emissiveHex,
+      emissiveIntensity: C.glow.dayIntensity, roughness: 0.5, metalness: 0
+    });
+  };
+  const makePlainFaceMat = (canvasW, canvasH, draw, fallbackColor) => {
+    if (typeof document !== 'undefined' && document.createElement) {
+      const cv = document.createElement('canvas');
+      cv.width = canvasW;
+      cv.height = canvasH;
+      draw(cv.getContext('2d'), canvasW, canvasH);
+      const tex = new THREE.CanvasTexture(cv);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      tex.anisotropy = 4;
+      return new THREE.MeshStandardMaterial({ map: tex, roughness: 0.6, metalness: 0.1 });
+    }
+    return new THREE.MeshStandardMaterial({ color: fallbackColor, roughness: 0.6, metalness: 0.1 });
+  };
+  /* ----- (1) Vereins-Verkaufsbude, Waende bis 2,65 m ----- */
+  const K = C.kiosk;
+  const kioskDef = L.kiosk;
+  const kioskGy = hAt(kioskDef.x, kioskDef.z);
+  const kiosk = sub(root, 'vereins-verkaufsbude', {
+    kind: 'vereinsVerkaufsbude', id: kioskDef.id, label: kioskDef.label,
+    x: kioskDef.x, z: kioskDef.z, ry: kioskDef.ry, groundY: kioskGy,
+    footprint: kioskDef.footprint, footprintR: kioskDef.footprintR,
+    roadDistM: kioskDef.roadDistM,
+    wallTopY: kioskGy + K.wallTopY, counterTopY: kioskGy + K.counterTopY,
+    flapBottomY: kioskGy + K.flapBottomY, flapTopY: kioskGy + K.flapTopY,
+    roofTopY: kioskGy + K.roofRidgeTopY, standingTableCount: K.standingTable.count
+  });
+  kiosk.position.set(kioskDef.x, kioskGy, kioskDef.z);
+  kiosk.rotation.y = kioskDef.ry || 0;
+  const woodMat = stdMat(K.woodColor, 0.85, 0);
+  const woodDarkMat = stdMat(K.woodDarkColor, 0.9, 0);
+  const roofMat = stdMat(K.roofColor, 0.85, 0.05);
+  const counterMat = stdMat(K.counterColor, 0.7, 0);
+  const deckMat = stdMat(K.deckColor, 0.95, 0);
+  const wallH = K.wallTopY - K.wallBottomY;
+  const wallCY = K.wallBottomY + wallH / 2;
+  const deck = part(kiosk, K.deckW, K.deckH, K.deckLen, deckMat, 0, K.deckH / 2, 0);
+  deck.name = 'sportheim-tennis-p55-bude-deck';
+  deck.castShadow = false;
+  const backWallBoxMesh = part(kiosk, K.wallThick, wallH, K.bodyW, woodMat,
+    -K.bodyD / 2 + K.wallThick / 2, wallCY, 0);
+  backWallBoxMesh.name = 'sportheim-tennis-p55-bude-rueckwand-holz';
+  for (const side of [-1, 1]) {
+    const tag = side < 0 ? 'nord' : 'sued';
+    part(kiosk, K.bodyD, wallH, K.wallThick, woodMat,
+      0, wallCY, side * (K.bodyW / 2 - K.wallThick / 2))
+      .name = `sportheim-tennis-p55-bude-seitenwand-${tag}`;
+    part(kiosk, 0.14, wallH, 0.14, woodDarkMat,
+      K.bodyD / 2 - 0.07, wallCY, side * (K.bodyW / 2 - 0.07))
+      .name = `sportheim-tennis-p55-bude-eckpfosten-${tag}`;
+  }
+  const frontLowerH = K.counterBottomY - K.wallBottomY;
+  part(kiosk, K.wallThick, frontLowerH, K.bodyW, woodMat,
+    K.bodyD / 2 - K.wallThick / 2, K.wallBottomY + frontLowerH / 2, 0)
+    .name = 'sportheim-tennis-p55-bude-frontwand-unten';
+  part(kiosk, K.counterDepth, K.counterTopY - K.counterBottomY, K.counterLen, counterMat,
+    K.counterCentreX, (K.counterBottomY + K.counterTopY) / 2, 0)
+    .name = 'sportheim-tennis-p55-bude-tresen';
+  part(kiosk, K.wallThick, K.wallTopY - K.sign.panelY0, K.bodyW, woodMat,
+    K.bodyD / 2 - K.wallThick / 2, (K.sign.panelY0 + K.wallTopY) / 2, 0)
+    .name = 'sportheim-tennis-p55-bude-stirnband';
+  const backGlowMat = makeGlowFaceMat(1024, 384, (g, Wp, Hp) => {
+    g.fillStyle = '#f7e3b0';
+    g.fillRect(0, 0, Wp, Hp);
+    g.fillStyle = '#e8c67e';
+    for (let y = 0; y < Hp; y += 48) g.fillRect(0, y, Wp, 6);
+    g.fillStyle = '#7a2e1d';
+    g.font = '900 64px Arial, sans-serif';
+    g.textAlign = 'center';
+    g.fillText('WILLKOMMEN', Wp / 2, 110);
+    g.font = '700 52px Arial, sans-serif';
+    g.fillText('BRATWURST  POMMES', Wp / 2, 210);
+    g.fillText('GETRAENKE', Wp / 2, 292);
+  }, 0xf7e3b0, 0xffdf9e);
+  const backGlow = new THREE.Mesh(
+    new THREE.PlaneGeometry(K.backWall.width, K.backWall.topY - K.backWall.bottomY), backGlowMat);
+  backGlow.name = 'sportheim-tennis-p55-bude-rueckwand-glow';
+  backGlow.position.set(-K.bodyD / 2 + K.wallThick + 0.01,
+    (K.backWall.bottomY + K.backWall.topY) / 2, 0);
+  backGlow.rotation.y = Math.PI / 2;
+  backGlow.castShadow = false;
+  backGlow.userData = {
+    isSportheimTennisP55: true, isSportheimTennisP55BackWall: true,
+    kind: 'rueckwandGlow', id: kioskDef.id,
+    bottomY: K.backWall.bottomY, topY: K.backWall.topY
+  };
+  kiosk.add(backGlow);
+  const signMat = makeGlowFaceMat(1024, 128, (g, Wp, Hp) => {
+    g.fillStyle = K.sign.bg;
+    g.fillRect(0, 0, Wp, Hp);
+    g.strokeStyle = K.sign.fg;
+    g.lineWidth = 6;
+    g.strokeRect(10, 10, Wp - 20, Hp - 20);
+    g.fillStyle = K.sign.fg;
+    g.font = '900 62px Arial, sans-serif';
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.fillText(K.sign.text, Wp / 2, Hp / 2 + 2, Wp - 80);
+  }, 0x7a2e1d, 0xffb27a);
+  const signPlane = new THREE.Mesh(
+    new THREE.PlaneGeometry(K.sign.panelW, K.sign.panelY1 - K.sign.panelY0), signMat);
+  signPlane.name = 'sportheim-tennis-p55-bude-schild';
+  signPlane.position.set(K.bodyD / 2 + 0.01, (K.sign.panelY0 + K.sign.panelY1) / 2, 0);
+  signPlane.rotation.y = Math.PI / 2;
+  signPlane.castShadow = false;
+  signPlane.userData = {
+    isSportheimTennisP55: true, isSportheimTennisP55Sign: true,
+    kind: 'budenschild', id: kioskDef.id,
+    bottomY: K.sign.panelY0, topY: K.sign.panelY1
+  };
+  kiosk.add(signPlane);
+  const flapCY = (K.flapBottomY + K.flapTopY) / 2;
+  const flapCX = K.bodyD / 2 + (K.flapSlopeLen / 2) * Math.cos(K.flapAngle);
+  const flap = part(kiosk, K.flapSlopeLen, K.flapThick, K.flapWidth, woodMat, flapCX, flapCY, 0);
+  flap.name = 'sportheim-tennis-p55-bude-klappe';
+  flap.rotation.z = -K.flapAngle;
+  for (const side of [-1, 1]) {
+    const tag = side < 0 ? 'nord' : 'sued';
+    const strut = part(kiosk, 0.82, 0.05, 0.05, woodDarkMat, 1.475, 2.115, side * 1.8);
+    strut.name = `sportheim-tennis-p55-bude-klappen-stuetze-${tag}`;
+    strut.rotation.z = 0.415;
+  }
+  const roofHalfY = (K.roofSlopeLen / 2) * Math.sin(K.roofAngle)
+    + (K.roofThick / 2) * Math.cos(K.roofAngle);
+  const roofHalfX = (K.roofSlopeLen / 2) * Math.cos(K.roofAngle)
+    + (K.roofThick / 2) * Math.sin(K.roofAngle);
+  const roofCY = K.roofRidgeTopY - roofHalfY;
+  const roofFront = part(kiosk, K.roofSlopeLen, K.roofThick, K.roofLen, roofMat, roofHalfX, roofCY, 0);
+  roofFront.name = 'sportheim-tennis-p55-bude-dach-front';
+  roofFront.rotation.z = -K.roofAngle;
+  const roofBack = part(kiosk, K.roofSlopeLen, K.roofThick, K.roofLen, roofMat, -roofHalfX, roofCY, 0);
+  roofBack.name = 'sportheim-tennis-p55-bude-dach-hinten';
+  roofBack.rotation.z = K.roofAngle;
+  part(kiosk, 0.18, K.roofRidgeTopY - (K.roofRidgeTopY - 0.08), K.roofLen, woodDarkMat,
+    0, K.roofRidgeTopY - 0.04, 0).name = 'sportheim-tennis-p55-bude-firstbalken';
+  const gableShape = new THREE.Shape();
+  gableShape.moveTo(-K.bodyD / 2, K.wallTopY);
+  gableShape.lineTo(K.bodyD / 2, K.wallTopY);
+  gableShape.lineTo(0, K.gableTopY);
+  gableShape.closePath();
+  for (const side of [-1, 1]) {
+    const tag = side < 0 ? 'nord' : 'sued';
+    const gableGeo = new THREE.ExtrudeGeometry(gableShape, { depth: 0.08, bevelEnabled: false });
+    const gable = new THREE.Mesh(gableGeo, woodDarkMat);
+    gable.name = `sportheim-tennis-p55-bude-giebel-${tag}`;
+    gable.position.set(0, 0, side < 0 ? -K.bodyW / 2 : K.bodyW / 2 - 0.08);
+    gable.castShadow = true;
+    gable.receiveShadow = true;
+    kiosk.add(gable);
+  }
+  const tableSteelMat = stdMat(0x8a8f94, 0.4, 0.7);
+  const tableTopMat = stdMat(0xe8e2cc, 0.5, 0.1);
+  [-K.standingTable.dz, K.standingTable.dz].forEach((tz, ti) => {
+    const tg = sub(kiosk, `stehtisch-${ti}`, {
+      kind: 'stehtisch', id: `stehtisch-${ti + 1}`, label: kioskDef.label,
+      x: kioskDef.x + K.standingTable.dx, z: kioskDef.z + tz, ry: 0, groundY: kioskGy,
+      topY: K.standingTable.topY
+    });
+    tg.position.set(K.standingTable.dx, 0, tz);
+    cyl(tg, K.standingTable.topR, K.standingTable.topR,
+      K.standingTable.topY - K.standingTable.topBottomY, tableTopMat,
+      0, (K.standingTable.topBottomY + K.standingTable.topY) / 2, 0, 20)
+      .name = `sportheim-tennis-p55-bude-tisch-${ti + 1}-platte`;
+    cyl(tg, 0.035, 0.035, K.standingTable.topBottomY - 0.06, tableSteelMat,
+      0, 0.06 + (K.standingTable.topBottomY - 0.06) / 2, 0, 10)
+      .name = `sportheim-tennis-p55-bude-tisch-${ti + 1}-saeule`;
+    cyl(tg, 0.26, 0.28, 0.06, tableSteelMat, 0, 0.03, 0, 16)
+      .name = `sportheim-tennis-p55-bude-tisch-${ti + 1}-fuss`;
+  });
+  const backWallMaterials = [backGlowMat];
+  const signMaterials = [signMat];
+  /* ----- (2) Heseper Tennisplatz-Anlage, Belag 0,04 m ----- */
+  const T = C.tennis;
+  const courtDef = L.tennisCourt;
+  const courtGy = hAt(courtDef.x, courtDef.z);
+  const court = sub(root, 'heseper-tennisplatz', {
+    kind: 'tennisplatz', id: courtDef.id, label: courtDef.label,
+    x: courtDef.x, z: courtDef.z, ry: courtDef.ry, groundY: courtGy,
+    footprint: courtDef.footprint, footprintR: courtDef.footprintR,
+    roadDistM: courtDef.roadDistM,
+    slabTopY: courtGy + T.slabH, netPostTopY: courtGy + T.netPostTopY,
+    netBottomY: courtGy + T.net.cordBottomY, netTopY: courtGy + T.net.tapeTopY,
+    windscreenBottomY: courtGy + T.windscreen.bottomY,
+    windscreenTopY: courtGy + T.windscreen.topY,
+    umpireChairTopY: courtGy + T.umpireChair.topY,
+    umpireSeatTopY: courtGy + T.umpireChair.seatTopY
+  });
+  court.position.set(courtDef.x, courtGy, courtDef.z);
+  court.rotation.y = courtDef.ry || 0;
+  const clayMat = stdMat(T.clayColor, 1, 0);
+  const lineMat = stdMat(T.lineColor, 0.8, 0);
+  const slab = part(court, T.slabW, T.slabH, T.slabD, clayMat, 0, T.slabH / 2, 0);
+  slab.name = 'sportheim-tennis-p55-tennis-belag';
+  slab.castShadow = false;
+  const lineCY = (T.slabH + T.lineTopY) / 2;
+  const lineH = T.lineTopY - T.slabH;
+  const mkLine = (name, w, d, x, z) => {
+    const m = part(court, w, lineH, d, lineMat, x, lineCY, z);
+    m.name = name;
+    m.castShadow = false;
+    return m;
+  };
+  for (const side of [-1, 1]) {
+    const tag = side < 0 ? 'nord' : 'sued';
+    mkLine(`sportheim-tennis-p55-tennis-linie-doppelt-${tag}`,
+      T.courtLen, T.lineW, 0, side * T.doublesHalfW);
+    mkLine(`sportheim-tennis-p55-tennis-linie-einzel-${tag}`,
+      T.courtLen, T.lineW, 0, side * T.singlesHalfW);
+    mkLine(`sportheim-tennis-p55-tennis-linie-grund-${side < 0 ? 'west' : 'ost'}`,
+      T.lineW, T.doublesHalfW * 2 + T.lineW, side * (T.courtLen / 2), 0);
+    mkLine(`sportheim-tennis-p55-tennis-linie-aufschlag-${side < 0 ? 'west' : 'ost'}`,
+      T.lineW, T.singlesHalfW * 2 + T.lineW, side * T.serviceDistM, 0);
+    mkLine(`sportheim-tennis-p55-tennis-linie-mitte-${side < 0 ? 'west' : 'ost'}`,
+      0.3, T.lineW, side * (T.courtLen / 2 - 0.15), 0);
+  }
+  mkLine('sportheim-tennis-p55-tennis-linie-zentral',
+    T.serviceDistM * 2, 0.08, 0, 0);
+  const netGroup = sub(court, 'tennis-netz', {
+    kind: 'tennisNetz', id: courtDef.id, label: courtDef.label,
+    x: courtDef.x, z: courtDef.z, ry: 0, groundY: courtGy,
+    bottomY: T.net.cordBottomY, topY: T.net.tapeTopY, span: T.net.span
+  });
+  netGroup.position.set(0, 0, 0);
+  const netPostMat = stdMat(0x2e3236, 0.5, 0.6);
+  for (const side of [-1, 1]) {
+    const tag = side < 0 ? 'nord' : 'sued';
+    const postH = T.netPostTopY - T.slabH;
+    cyl(netGroup, T.netPostR, T.netPostR, postH, netPostMat,
+      0, T.slabH + postH / 2, side * T.netPostHalfSpan, 12)
+      .name = `sportheim-tennis-p55-tennis-netzpfosten-${tag}`;
+    cyl(netGroup, 0.12, 0.14, 0.04, netPostMat,
+      0, T.slabH + 0.02, side * T.netPostHalfSpan, 12)
+      .name = `sportheim-tennis-p55-tennis-netzpfosten-fuss-${tag}`;
+  }
+  const netMat = new THREE.MeshStandardMaterial({
+    color: T.net.color, roughness: 0.9, metalness: 0,
+    transparent: true, opacity: 0.88, side: THREE.DoubleSide
+  });
+  const tapeMat = stdMat(T.net.tapeColor, 0.8, 0);
+  part(netGroup, 0.03, T.net.bandTopY - T.net.bandBottomY, T.net.span, netMat,
+    0, (T.net.bandBottomY + T.net.bandTopY) / 2, 0)
+    .name = 'sportheim-tennis-p55-tennis-netzband';
+  part(netGroup, 0.05, T.net.bandBottomY - T.net.cordBottomY, T.net.span, netPostMat,
+    0, (T.net.cordBottomY + T.net.bandBottomY) / 2, 0)
+    .name = 'sportheim-tennis-p55-tennis-netzkordel';
+  part(netGroup, 0.05, T.net.tapeTopY - T.net.tapeBottomY, T.net.span, tapeMat,
+    0, (T.net.tapeBottomY + T.net.tapeTopY) / 2, 0)
+    .name = 'sportheim-tennis-p55-tennis-netzkappe';
+  part(netGroup, 0.06, T.net.tapeTopY - T.net.cordBottomY, 0.08, tapeMat,
+    0.04, (T.net.cordBottomY + T.net.tapeTopY) / 2, 0)
+    .name = 'sportheim-tennis-p55-tennis-netzgurt';
+  const screenMat = stdMat(T.windscreen.color, 0.95, 0);
+  const screenPostMat = stdMat(0x2e3236, 0.5, 0.6);
+  const screenH = T.windscreen.topY - T.windscreen.bottomY;
+  for (const side of [-1, 1]) {
+    const tag = side < 0 ? 'nord' : 'sued';
+    const scr = part(court, T.windscreen.len, screenH, 0.05, screenMat,
+      0, T.windscreen.bottomY + screenH / 2, side * T.windscreen.zOff);
+    scr.name = `sportheim-tennis-p55-tennis-windschutz-${tag}`;
+    for (let pi = 0; pi < T.windscreen.postCountPerSide; pi++) {
+      const px = -T.windscreen.len / 2 + (T.windscreen.len * pi) / (T.windscreen.postCountPerSide - 1);
+      const postH = T.windscreen.topY - T.slabH;
+      cyl(court, 0.04, 0.04, postH, screenPostMat,
+        px, T.slabH + postH / 2, side * T.windscreen.zOff, 10)
+        .name = `sportheim-tennis-p55-tennis-windschutz-pfosten-${tag}-${pi}`;
+    }
+  }
+  const UC = T.umpireChair;
+  const chair = sub(court, 'schiedsrichterstuhl', {
+    kind: 'schiedsrichterstuhl', id: courtDef.id, label: courtDef.label,
+    x: courtDef.x + UC.x, z: courtDef.z + UC.zOff, ry: 0, groundY: courtGy,
+    topY: UC.topY, seatTopY: UC.seatTopY
+  });
+  chair.position.set(UC.x, 0, UC.zOff);
+  const chairMat = stdMat(0x3a4046, 0.5, 0.6);
+  const chairSeatMat = stdMat(0x8a6a3d, 0.8, 0);
+  for (const lx of [-0.38, 0.38]) {
+    for (const lz of [-0.32, 0.32]) {
+      const ltag = `${lx < 0 ? 'west' : 'ost'}-${lz < 0 ? 'nord' : 'sued'}`;
+      part(chair, 0.08, UC.seatTopY - 0.07 - T.slabH, 0.08, chairMat,
+        lx, T.slabH + (UC.seatTopY - 0.07 - T.slabH) / 2, lz)
+        .name = `sportheim-tennis-p55-tennis-stuhl-bein-${ltag}`;
+    }
+  }
+  part(chair, 0.95, 0.07, 0.85, chairSeatMat, 0, UC.seatTopY - 0.035, 0)
+    .name = 'sportheim-tennis-p55-tennis-stuhl-sitz';
+  part(chair, 0.7, UC.topY - UC.seatTopY, 0.06, chairSeatMat, 0, (UC.seatTopY + UC.topY) / 2, -0.36)
+    .name = 'sportheim-tennis-p55-tennis-stuhl-lehne';
+  for (const side of [-1, 1]) {
+    const tag = side < 0 ? 'west' : 'ost';
+    part(chair, 0.05, 0.04, 0.6, chairMat, side * 0.38, UC.seatTopY + 0.22, 0)
+      .name = `sportheim-tennis-p55-tennis-stuhl-armlehne-${tag}`;
+    part(chair, 0.05, 0.22, 0.05, chairMat, side * 0.38, UC.seatTopY + 0.11, 0.26)
+      .name = `sportheim-tennis-p55-tennis-stuhl-armstuetze-${tag}`;
+  }
+  part(chair, 0.7, 0.05, 0.05, chairMat, 0, 0.9, 0.32)
+    .name = 'sportheim-tennis-p55-tennis-stuhl-fussleiste';
+  [0.55, 1.0, 1.45].forEach((sy, si) => {
+    part(chair, 0.6, 0.04, 0.18, chairMat, 0, sy, -0.48)
+      .name = `sportheim-tennis-p55-tennis-stuhl-stufe-${si + 1}`;
+  });
+  /* ----- (3) Outdoor-Calisthenics-Geruest ----- */
+  const CA = C.calisthenics;
+  const calDef = L.calisthenics;
+  const calGy = hAt(calDef.x, calDef.z);
+  const cal = sub(root, 'outdoor-calisthenics', {
+    kind: 'outdoorCalisthenics', id: calDef.id, label: calDef.label,
+    x: calDef.x, z: calDef.z, ry: calDef.ry, groundY: calGy,
+    footprint: calDef.footprint, footprintR: calDef.footprintR,
+    roadDistM: calDef.roadDistM,
+    postTopY: calGy + CA.postTopY, postCount: CA.postCount,
+    pullUpBarTopY: calGy + CA.pullUpBar.topY, parallelBarTopY: calGy + CA.parallelBars.topY,
+    boardBottomY: calGy + CA.exerciseBoard.bottomY, boardTopY: calGy + CA.exerciseBoard.topY
+  });
+  cal.position.set(calDef.x, calGy, calDef.z);
+  cal.rotation.y = calDef.ry || 0;
+  const matMat = stdMat(CA.matColor, 0.95, 0);
+  const galvMat = stdMat(CA.steelColor, 0.35, 0.85);
+  const darkSteelMat = stdMat(0x3a4046, 0.5, 0.6);
+  const matMesh = part(cal, CA.matW, CA.matH, CA.matD, matMat, 0, CA.matH / 2, 0);
+  matMesh.name = 'sportheim-tennis-p55-calisthenics-matte';
+  matMesh.castShadow = false;
+  for (const px of [-CA.postX, CA.postX]) {
+    for (const pz of [-CA.postZ, CA.postZ]) {
+      const tag = `${px < 0 ? 'west' : 'ost'}-${pz < 0 ? 'nord' : 'sued'}`;
+      const postH = CA.postTopY - CA.matH;
+      cyl(cal, CA.postR, CA.postR, postH, galvMat, px, CA.matH + postH / 2, pz, 14)
+        .name = `sportheim-tennis-p55-calisthenics-pfosten-${tag}`;
+      cyl(cal, 0.14, 0.16, 0.03, galvMat, px, CA.matH + 0.015, pz, 14)
+        .name = `sportheim-tennis-p55-calisthenics-pfostenfuss-${tag}`;
+    }
+  }
+  const pullBar = cyl(cal, CA.pullUpBar.r, CA.pullUpBar.r, CA.pullUpBar.len, galvMat,
+    0, CA.pullUpBar.centreY, -CA.postZ, 12);
+  pullBar.name = 'sportheim-tennis-p55-calisthenics-klimmzugstange';
+  pullBar.rotation.z = Math.PI / 2;
+  for (const side of [-1, 1]) {
+    const tag = side < 0 ? 'nord' : 'sued';
+    const bar = cyl(cal, CA.parallelBars.r, CA.parallelBars.r, CA.parallelBars.len, galvMat,
+      0, CA.parallelBars.centreY, side * CA.parallelBars.zOff, 12);
+    bar.name = `sportheim-tennis-p55-calisthenics-barren-${tag}`;
+    bar.rotation.z = Math.PI / 2;
+    for (const sx of [-1.5, 1.5]) {
+      const stag = `${sx < 0 ? 'west' : 'ost'}-${tag}`;
+      const supH = CA.parallelBars.centreY - CA.parallelBars.r - CA.matH;
+      cyl(cal, 0.035, 0.035, supH, darkSteelMat, sx, CA.matH + supH / 2, side * CA.parallelBars.zOff, 10)
+        .name = `sportheim-tennis-p55-calisthenics-barren-stuetze-${stag}`;
+    }
+  }
+  for (const sx of [-1.5, 1.5]) {
+    const tag = sx < 0 ? 'west' : 'ost';
+    part(cal, 0.08, 0.05, CA.parallelBars.zOff * 2 + 0.3, darkSteelMat, sx, CA.matH + 0.025, 0)
+      .name = `sportheim-tennis-p55-calisthenics-barren-fuss-${tag}`;
+  }
+  const boardMat = makePlainFaceMat(1024, 288, (g, Wp, Hp) => {
+    g.fillStyle = '#24352c';
+    g.fillRect(0, 0, Wp, Hp);
+    g.strokeStyle = '#d8e6c8';
+    g.lineWidth = 8;
+    g.strokeRect(14, 14, Wp - 28, Hp - 28);
+    g.fillStyle = '#ffffff';
+    g.textAlign = 'center';
+    g.font = '900 72px Arial, sans-serif';
+    g.fillText('CALISTHENICS', Wp / 2, 92);
+    g.fillStyle = '#ffd34d';
+    g.font = '800 54px Arial, sans-serif';
+    g.fillText('KLIMMZUG  DIPS  LIEGESTUETZ', Wp / 2, 176, Wp - 80);
+    g.fillText('KNIEBEUGE  PLANK', Wp / 2, 240, Wp - 80);
+  }, 0x24352c);
+  const boardH = CA.exerciseBoard.topY - CA.exerciseBoard.bottomY;
+  const boardCY = (CA.exerciseBoard.bottomY + CA.exerciseBoard.topY) / 2;
+  part(cal, CA.exerciseBoard.w, boardH, 0.05, darkSteelMat, 0, boardCY, CA.postZ)
+    .name = 'sportheim-tennis-p55-calisthenics-tafel-traeger';
+  const boardFace = new THREE.Mesh(
+    new THREE.PlaneGeometry(CA.exerciseBoard.w, boardH), boardMat);
+  boardFace.name = 'sportheim-tennis-p55-calisthenics-uebungstafel';
+  boardFace.position.set(0, boardCY, CA.postZ + 0.03);
+  boardFace.castShadow = false;
+  boardFace.userData = {
+    isSportheimTennisP55: true, kind: 'uebungstafel', id: calDef.id,
+    bottomY: CA.exerciseBoard.bottomY, topY: CA.exerciseBoard.topY
+  };
+  cal.add(boardFace);
+  for (const side of [-1, 1]) {
+    const tag = side < 0 ? 'west' : 'ost';
+    const railLen = CA.postX - CA.exerciseBoard.w / 2;
+    part(cal, railLen, 0.06, 0.06, galvMat,
+      side * (CA.exerciseBoard.w / 2 + railLen / 2), boardCY, CA.postZ)
+      .name = `sportheim-tennis-p55-calisthenics-tafel-schiene-${tag}`;
+  }
+  /* ----- (4) 4 moderne Sportpark-Wegleuchten, 3,40 m ----- */
+  const LP = C.lamps;
+  const lampMastMat = stdMat(LP.mastColor, 0.5, 0.5);
+  const lampHeadMat = new THREE.MeshStandardMaterial({
+    color: LP.headColor, emissive: LP.emissiveHex,
+    emissiveIntensity: C.glow.dayIntensity, roughness: 0.4, metalness: 0.1
+  });
+  const lampGroundY = [];
+  for (const def of L.lamps) {
+    const gy = hAt(def.x, def.z);
+    lampGroundY.push(gy);
+    const g = sub(root, `wegleuchte-${def.id}`, {
+      kind: 'sportparkWegleuchte', id: def.id, label: def.label,
+      x: def.x, z: def.z, ry: def.ry, groundY: gy,
+      footprint: def.footprint, footprintR: def.footprintR,
+      roadDistM: def.roadDistM, totalH: LP.totalH, topY: gy + LP.totalH,
+      headBottomY: LP.headBottomY, headTopY: LP.headTopY
+    });
+    g.position.set(def.x, gy, def.z);
+    g.rotation.y = def.ry || 0;
+    cyl(g, 0.22, 0.24, 0.06, lampMastMat, 0, 0.03, 0, 16)
+      .name = `sportheim-tennis-p55-leuchte-${def.id}-fuss`;
+    const mastH = LP.headBottomY - 0.06;
+    part(g, 0.18, mastH, 0.18, lampMastMat, 0, 0.06 + mastH / 2, 0)
+      .name = `sportheim-tennis-p55-leuchte-${def.id}-mast`;
+    const headGlow = part(g, 0.28, LP.glowTopY - LP.glowBottomY, 0.28, lampHeadMat,
+      0, (LP.glowBottomY + LP.glowTopY) / 2, 0);
+    headGlow.name = `sportheim-tennis-p55-leuchte-${def.id}-kopf`;
+    headGlow.castShadow = false;
+    headGlow.userData = {
+      isSportheimTennisP55: true, isSportheimTennisP55Lamp: true,
+      kind: 'ledKopf', id: def.id,
+      bottomY: LP.glowBottomY, topY: LP.glowTopY
+    };
+    part(g, 0.34, LP.headTopY - LP.glowTopY, 0.34, lampMastMat,
+      0, (LP.glowTopY + LP.headTopY) / 2, 0)
+      .name = `sportheim-tennis-p55-leuchte-${def.id}-kappe`;
+  }
+  const lampMaterials = [lampHeadMat];
+  root.userData.groupCount = root.children.length;
+  root.userData.kioskCount = 1;
+  root.userData.standingTableCount = K.standingTable.count;
+  root.userData.tennisCourtCount = 1;
+  root.userData.netPostCount = 2;
+  root.userData.windscreenCount = 2;
+  root.userData.umpireChairCount = 1;
+  root.userData.calisthenicsCount = 1;
+  root.userData.calisthenicsPostCount = CA.postCount;
+  root.userData.lampCount = L.lamps.length;
+  root.userData.wegleuchteCount = L.lamps.length;
+  root.userData.kioskGroundY = kioskGy;
+  root.userData.tennisCourtGroundY = courtGy;
+  root.userData.calisthenicsGroundY = calGy;
+  root.userData.lampGroundY = lampGroundY;
+  root.userData.backWallMaterials = backWallMaterials;
+  root.userData.signMaterials = signMaterials;
+  root.userData.lampMaterials = lampMaterials;
+  root.traverse((o) => { o.userData.isDynamicEffect = true; });
+  return root;
+}
+/* Schaltet Bude-Rueckwand, Budenschild und LED-Leuchtkopfe
+   ueber sportheimTennisP55GlowAt (tags 0,35, abends/nachts 2,2)
+   - 0 neue PointLights. elapsed wird nur als NaN-sichere
+   Laufzeit akzeptiert (kein Puls). Ohne Baum: Zaehler 0, die
+   Intensitaet wird trotzdem als reine Regel zurueckgegeben. */
+export function updateSportheimTennisP55(p55, hour, elapsed) {
+  const glowIntensity = sportheimTennisP55GlowAt(hour);
+  const eRaw = Number(elapsed);
+  const eNorm = Number.isFinite(eRaw) ? eRaw : 0;
+  let backWallFaces = 0;
+  let signFaces = 0;
+  let lampHeads = 0;
+  if (p55 && typeof p55.traverse === 'function') {
+    p55.traverse((o) => {
+      if (!o || !o.userData) return;
+      if (o.material && ('emissiveIntensity' in o.material)) {
+        if (o.userData.isSportheimTennisP55BackWall) {
+          o.material.emissiveIntensity = glowIntensity;
+          backWallFaces++;
+        }
+        if (o.userData.isSportheimTennisP55Sign) {
+          o.material.emissiveIntensity = glowIntensity;
+          signFaces++;
+        }
+        if (o.userData.isSportheimTennisP55Lamp) {
+          o.material.emissiveIntensity = glowIntensity;
+          lampHeads++;
+        }
+      }
+    });
+  }
+  return { backWallFaces, signFaces, lampHeads, glowIntensity, elapsed: eNorm };
+}
+/* ---- Grafik-Detail Pfeiler 56 (Web): Heseper Kanu-Bootshaus am
+   Stichkanal (Holz-Schuppen: Waende 3,10 m, Doppeltor 2,55 m zum
+   Wasser, Satteldach bis 3,95 m, Bootshaken-Regal an der Suedwand,
+   warm leuchtende Bootslaterne 2,70..2,95 m ueber dem Tor),
+   Kanu-Einstiegssteg mit Holzbohlen-Rampe (Deck 0,35 m) und
+   4 Holzpollern (0,95 m), 2 Kanu-Ablageboecke mit rotem und
+   gelbem Kanu-Rumpf (je 4,2 m lang auf 0,85 m Hoehe),
+   DLRG-Rettungsring-Saeule (2,10 m, leuchtender Reflex-Streifen)
+   mit schwarz-weissem Kanal-Pegelstab (2,65 m) am Westufer
+   (canalX = 460) sowie 2 Holz-Anglerstegen mit Sitzbank
+   (0,78 m) und Rutenhalter - zusammen eine Gruppe
+   `hesepe-canal-boathouse-p56` am freien Westufer bei
+   z = -46..-90, weit abseits von B218-Bruecke (z = 140),
+   Schleuse (z = -20), Anleger (z = 78) und den
+   Leinpfad-Kanalsteinen. Alle Hoehen exakt ab heightAt(x, z)
+   (Standard: groundHeightAt); Bootslaterne und Reflex-Streifen
+   laufen nur ueber emissive (0 neue PointLights, Tag/Nacht
+   ueber canalBoathouseP56GlowAt, Laternen-Flackern ueber
+   elapsed). ---- */
+export const CANAL_BOATHOUSE_P56_CFG = {
+  reference: { playerH: 1.75 },
+  clearance: { minRoadClearM: 4.5 },
+  boathouse: {
+    floorH: 0.12, wallH: 3.1, wallT: 0.12, depthM: 4.6, widthM: 6.4,
+    doorH: 2.55, doorW: 2.6, doorLeafW: 1.3,
+    roofEaveY: 3.1, roofTopY: 3.95, roofHalfSpan: 2.75, roofLen: 7.2,
+    roofThick: 0.1, gableApexY: 3.84,
+    lantern: {
+      y0: 2.7, y1: 2.95, h: 0.25, r: 0.1,
+      dayIntensity: 0.35, nightIntensity: 2.2, flicker: 0.05,
+      warmColor: 0xffc37a, glassColor: 0xffd9a0
+    },
+    woodColor: 0x7a5a36, woodDarkColor: 0x59422a, roofColor: 0x4a4238,
+    floorColor: 0x9a9484, steelColor: 0x2e3236
+  },
+  jetty: {
+    deckTopY: 0.35, deckH: 0.12, deckW: 3.4, deckLen: 3.0,
+    bollardH: 0.95, bollardR: 0.11, bollardCount: 4,
+    bollardX: 1.45, bollardZ: 1.25,
+    woodColor: 0x8a6a3d, woodDarkColor: 0x6b4f2a
+  },
+  canoeRack: {
+    trestleH: 0.85, canoeLen: 4.2, canoeW: 0.92, hullDepthM: 0.34,
+    rackCount: 2, trestleZ: 1.4,
+    rotColor: 0xc1271b, gelbColor: 0xf2c117,
+    woodColor: 0x8a6a3d, woodDarkColor: 0x6b4f2a, seatColor: 0xd8c39a
+  },
+  lifebuoyStation: {
+    totalH: 2.1, postW: 0.18, cabinetW: 0.55, cabinetH: 1.2,
+    cabinetBottomY: 0.9, ringR: 0.26, ringTube: 0.07,
+    reflex: { dayIntensity: 0.35, nightIntensity: 2.2 },
+    whiteColor: 0xf2f0e6, redColor: 0xc1271b, steelColor: 0x2e3236
+  },
+  gauge: {
+    totalH: 2.65, baseH: 0.25, staffBottomY: 0.25,
+    segmentH: 0.24, segmentCount: 10,
+    blackColor: 0x222222, whiteColor: 0xf2f0e6, concreteColor: 0x9a9484
+  },
+  fishingJetty: {
+    deckTopY: 0.32, deckH: 0.12, deckW: 2.6, deckLen: 3.4,
+    pileR: 0.09, benchSeatTopY: 0.78, benchSeatH: 0.07, benchLen: 1.8,
+    rodHolderH: 0.85, woodColor: 0x8a6a3d, woodDarkColor: 0x6b4f2a
+  }
+};
+export const CANAL_BOATHOUSE_P56_LAYOUT = {
+  boathouse: {
+    id: 'kanu-bootshaus', label: 'Heseper Kanu-Bootshaus am Stichkanal',
+    x: 442, z: -68, ry: 0, footprintR: 4.4,
+    footprint: { hw: 3.3, hd: 3.7 }
+  },
+  jetty: {
+    id: 'kanu-einstiegssteg', label: 'Kanu-Einstiegssteg mit Holzpollern',
+    x: 449.5, z: -68, ry: 0, footprintR: 2.4,
+    footprint: { hw: 2.0, hd: 1.7 }
+  },
+  canoeRacks: [
+    {
+      id: 'kanu-rot', label: 'Kanu-Ablagebock mit rotem Kanu',
+      x: 440, z: -58, ry: 0, footprintR: 2.6, color: 0xc1271b,
+      footprint: { hw: 1.2, hd: 2.2 }
+    },
+    {
+      id: 'kanu-gelb', label: 'Kanu-Ablagebock mit gelbem Kanu',
+      x: 440, z: -78, ry: 0, footprintR: 2.6, color: 0xf2c117,
+      footprint: { hw: 1.2, hd: 2.2 }
+    }
+  ],
+  lifebuoyStation: {
+    id: 'rettungsring-saeule', label: 'DLRG-Rettungsring-Saeule',
+    x: 448, z: -56, ry: 0, footprintR: 0.9,
+    footprint: { hw: 0.6, hd: 0.6 }
+  },
+  gauge: {
+    id: 'kanal-pegel', label: 'Kanal-Pegelstab Hesepe',
+    x: 452, z: -74, ry: 0, footprintR: 0.6,
+    footprint: { hw: 0.4, hd: 0.4 }
+  },
+  fishingJetties: [
+    {
+      id: 'anglersteg-nord', label: 'Holz-Anglersteg Nord mit Sitzbank',
+      x: 450, z: -46, ry: 0, footprintR: 2.2,
+      footprint: { hw: 1.4, hd: 1.8 }
+    },
+    {
+      id: 'anglersteg-sued', label: 'Holz-Anglersteg Sued mit Sitzbank',
+      x: 450, z: -90, ry: 0, footprintR: 2.2,
+      footprint: { hw: 1.4, hd: 1.8 }
+    }
+  ]
+};
+export function canalBoathouseP56GlowAt(hour) {
+  return ruralLightOnAt(hour)
+    ? CANAL_BOATHOUSE_P56_CFG.boathouse.lantern.nightIntensity
+    : CANAL_BOATHOUSE_P56_CFG.boathouse.lantern.dayIntensity;
+}
+/* Alle Teile als EINE Gruppe `hesepe-canal-boathouse-p56`
+   (userData.isDynamicEffect = true, 0 neue PointLights) mit
+   8 Untergruppen (Bootshaus, Einstiegssteg, 2 Kanu-Ablageboecke,
+   Rettungsring-Saeule, Kanal-Pegel und 2 Anglerstege). Jede
+   Untergruppe steht exakt auf heightAt(x, z) (Standard:
+   groundHeightAt) und traegt kind/id/label/x/z/ry/groundY/
+   Fussabdruck in ihren userData; Bootslaterne und
+   Reflex-Streifen werden von updateCanalBoathouseP56 ueber
+   emissiveIntensity und elapsed (Laternen-Flackern) geschaltet. */
+export function createCanalBoathouseP56(heightAt = groundHeightAt) {
+  const hAt = typeof heightAt === 'function' ? heightAt : groundHeightAt;
+  const C = CANAL_BOATHOUSE_P56_CFG;
+  const L = CANAL_BOATHOUSE_P56_LAYOUT;
+  const root = new THREE.Group();
+  root.name = 'hesepe-canal-boathouse-p56';
+  root.userData.isDynamicEffect = true;
+  const part = (parent, w, h, d, mat, x, y, z, ry = 0) => {
+    const m = boxMesh(parent, w, h, d, mat, x, y, z, ry);
+    m.castShadow = true;
+    return m;
+  };
+  const cyl = (parent, rTop, rBot, h, mat, x, y, z, seg = 14) => {
+    const m = new THREE.Mesh(new THREE.CylinderGeometry(rTop, rBot, h, seg), mat);
+    m.position.set(x, y, z);
+    m.castShadow = true;
+    m.receiveShadow = true;
+    parent.add(m);
+    return m;
+  };
+  const bar = (parent, ax, ay, az, bx, by, bz, r, mat, name) => {
+    const a = new THREE.Vector3(ax, ay, az);
+    const b = new THREE.Vector3(bx, by, bz);
+    const dir = new THREE.Vector3().subVectors(b, a);
+    const len = Math.max(0.001, dir.length());
+    const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, len, 8), mat);
+    m.position.copy(a).addScaledVector(dir, 0.5);
+    m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.normalize());
+    m.castShadow = true;
+    if (name) m.name = name;
+    parent.add(m);
+    return m;
+  };
+  const sub = (parent, name, userData) => {
+    const g = new THREE.Group();
+    g.name = name;
+    g.userData = { isDynamicEffect: true, isCanalBoathouseP56: true, ...userData };
+    parent.add(g);
+    return g;
+  };
+  /* ----- (1) Kanu-Bootshaus: Waende 3,10 m, Tor 2,55 m, Dach 3,95 m ----- */
+  const B = C.boathouse;
+  const bhDef = L.boathouse;
+  const bhGy = hAt(bhDef.x, bhDef.z);
+  const boathouse = sub(root, 'kanu-bootshaus', {
+    kind: 'kanuBootshaus', id: bhDef.id, label: bhDef.label,
+    x: bhDef.x, z: bhDef.z, ry: bhDef.ry, groundY: bhGy,
+    footprint: bhDef.footprint, footprintR: bhDef.footprintR,
+    wallTopY: bhGy + B.wallH, doorTopY: bhGy + B.doorH,
+    roofTopY: bhGy + B.roofTopY,
+    lanternY0: bhGy + B.lantern.y0, lanternY1: bhGy + B.lantern.y1
+  });
+  boathouse.position.set(bhDef.x, bhGy, bhDef.z);
+  boathouse.rotation.y = bhDef.ry || 0;
+  const bhWoodMat = stdMat(B.woodColor, 0.85, 0);
+  const bhWoodDarkMat = stdMat(B.woodDarkColor, 0.88, 0);
+  const bhRoofMat = stdMat(B.roofColor, 0.9, 0.02);
+  const bhFloorMat = stdMat(B.floorColor, 0.95, 0);
+  const bhSteelMat = stdMat(B.steelColor, 0.5, 0.6);
+  const floor = part(boathouse, 4.9, B.floorH, 6.9, bhFloorMat, 0, B.floorH / 2, 0);
+  floor.name = 'kanal-bootshaus-p56-bodenplatte';
+  floor.castShadow = false;
+  const threshold = part(boathouse, 0.8, 0.1, 2.6, bhWoodMat, 2.85, 0.05, 0);
+  threshold.name = 'kanal-bootshaus-p56-torschwelle';
+  const wallCY = B.floorH + (B.wallH - B.floorH) / 2;
+  const wallHH = B.wallH - B.floorH;
+  const westWall = part(boathouse, B.wallT, wallHH, B.widthM, bhWoodMat,
+    -(B.depthM / 2) + B.wallT / 2, wallCY, 0);
+  westWall.name = 'kanal-bootshaus-p56-rueckwand-west';
+  for (const sideZ of [-1, 1]) {
+    const sideWall = part(boathouse, B.depthM, wallHH, B.wallT, bhWoodMat,
+      0, wallCY, sideZ * (B.widthM / 2 - B.wallT / 2));
+    sideWall.name = `kanal-bootshaus-p56-seitenwand-${sideZ < 0 ? 'nord' : 'sued'}`;
+  }
+  const frontX = B.depthM / 2 - B.wallT / 2;
+  const segLen = (B.widthM - B.doorW) / 2;
+  for (const sideZ of [-1, 1]) {
+    const frontSeg = part(boathouse, B.wallT, wallHH, segLen, bhWoodMat,
+      frontX, wallCY, sideZ * (B.doorW / 2 + segLen / 2));
+    frontSeg.name = `kanal-bootshaus-p56-frontwand-${sideZ < 0 ? 'nord' : 'sued'}`;
+  }
+  const lintelH = B.wallH - B.doorH;
+  const lintel = part(boathouse, B.wallT, lintelH, B.doorW, bhWoodMat,
+    frontX, B.doorH + lintelH / 2, 0);
+  lintel.name = 'kanal-bootshaus-p56-torsturz';
+  for (const sx of [-1, 1]) {
+    for (const sz of [-1, 1]) {
+      const corner = part(boathouse, 0.18, wallHH, 0.18, bhWoodDarkMat,
+        sx * (B.depthM / 2 - 0.06), wallCY, sz * (B.widthM / 2 - 0.06));
+      corner.name = `kanal-bootshaus-p56-eckpfosten-${sx < 0 ? 'west' : 'ost'}-${sz < 0 ? 'nord' : 'sued'}`;
+    }
+  }
+  for (const by of [0.85, 1.85, 2.8]) {
+    part(boathouse, 0.05, 0.12, B.widthM - 0.2, bhWoodDarkMat,
+      -(B.depthM / 2) - 0.025, by, 0).name = 'kanal-bootshaus-p56-latten-west';
+    for (const sideZ of [-1, 1]) {
+      part(boathouse, B.depthM - 0.2, 0.12, 0.05, bhWoodDarkMat,
+        0, by, sideZ * (B.widthM / 2 + 0.025))
+        .name = `kanal-bootshaus-p56-latten-${sideZ < 0 ? 'nord' : 'sued'}`;
+    }
+  }
+  for (const sideZ of [-1, 1]) {
+    const leafTag = sideZ < 0 ? 'nord' : 'sued';
+    const leafCZ = sideZ * (B.doorLeafW / 2);
+    const leaf = part(boathouse, 0.08, B.doorH - B.floorH, B.doorLeafW, bhWoodDarkMat,
+      B.depthM / 2 + 0.06, B.floorH + (B.doorH - B.floorH) / 2, leafCZ);
+    leaf.name = `kanal-bootshaus-p56-torfluegel-${leafTag}`;
+    for (const by of [0.55, 1.5, 2.3]) {
+      part(boathouse, 0.05, 0.15, B.doorLeafW - 0.12, bhWoodMat,
+        B.depthM / 2 + 0.125, by, leafCZ).name = `kanal-bootshaus-p56-torlatte-${leafTag}`;
+    }
+    const brace = part(boathouse, 0.05, 0.15, 1.55, bhWoodMat,
+      B.depthM / 2 + 0.125, 1.42, leafCZ);
+    brace.name = `kanal-bootshaus-p56-torstrebe-${leafTag}`;
+    brace.rotation.x = sideZ * 0.72;
+    part(boathouse, 0.07, 0.09, 0.24, bhSteelMat,
+      B.depthM / 2 + 0.16, 1.25, leafCZ - sideZ * (B.doorLeafW / 2 - 0.3))
+      .name = `kanal-bootshaus-p56-torgriff-${leafTag}`;
+  }
+  const riseM = B.roofTopY - B.roofEaveY;
+  const slopeLen = Math.hypot(B.roofHalfSpan, riseM);
+  const slopeAngle = Math.atan2(riseM, B.roofHalfSpan);
+  for (const sideX of [-1, 1]) {
+    const roofTag = sideX < 0 ? 'west' : 'ost';
+    const midX = sideX * (B.roofHalfSpan / 2);
+    const midY = (B.roofEaveY + B.roofTopY) / 2;
+    const slab = part(boathouse, slopeLen, B.roofThick, B.roofLen, bhRoofMat,
+      midX - sideX * (B.roofThick / 2) * Math.sin(slopeAngle),
+      midY - (B.roofThick / 2) * Math.cos(slopeAngle), 0);
+    slab.name = `kanal-bootshaus-p56-dachplatte-${roofTag}`;
+    slab.rotation.z = -sideX * slopeAngle;
+  }
+  const ridge = part(boathouse, 0.18, 0.12, B.roofLen, bhWoodDarkMat,
+    0, B.roofTopY - 0.06, 0);
+  ridge.name = 'kanal-bootshaus-p56-firstbalken';
+  for (const sideZ of [-1, 1]) {
+    const shape = new THREE.Shape();
+    shape.moveTo(-(B.depthM / 2) + 0.06, B.wallH);
+    shape.lineTo(B.depthM / 2 - 0.06, B.wallH);
+    shape.lineTo(0, B.gableApexY);
+    shape.closePath();
+    const gable = new THREE.Mesh(
+      new THREE.ExtrudeGeometry(shape, { depth: B.wallT, bevelEnabled: false }), bhWoodMat);
+    gable.name = `kanal-bootshaus-p56-giebel-${sideZ < 0 ? 'nord' : 'sued'}`;
+    gable.position.set(0, 0, sideZ < 0 ? -(B.widthM / 2) : (B.widthM / 2) - B.wallT);
+    gable.castShadow = true;
+    gable.receiveShadow = true;
+    boathouse.add(gable);
+  }
+  /* Bootshaken-Regal an der Suedwand: Schiene mit 3 lehnenden Haken. */
+  const rackZ = B.widthM / 2 + 0.14;
+  for (const rx of [-1.7, 0.9]) {
+    part(boathouse, 0.09, 1.55, 0.09, bhWoodDarkMat, rx, 0.775, rackZ)
+      .name = 'kanal-bootshaus-p56-regal-stuetze';
+  }
+  part(boathouse, 2.9, 0.09, 0.07, bhWoodDarkMat, -0.4, 1.5, rackZ)
+    .name = 'kanal-bootshaus-p56-regal-schiene';
+  part(boathouse, 2.9, 0.07, 0.06, bhWoodDarkMat, -0.4, 0.32, rackZ)
+    .name = 'kanal-bootshaus-p56-regal-fussleiste';
+  [-1.35, -0.4, 0.55].forEach((hx, hi) => {
+    bar(boathouse, hx, 0.04, rackZ + 0.5, hx, 2.0, B.widthM / 2 + 0.07, 0.024,
+      bhWoodMat, `kanal-bootshaus-p56-bootshaken-${hi + 1}`);
+    const hook = new THREE.Mesh(new THREE.TorusGeometry(0.09, 0.022, 8, 14, Math.PI * 1.3), bhSteelMat);
+    hook.name = `kanal-bootshaus-p56-bootshaken-haken-${hi + 1}`;
+    hook.position.set(hx, 2.06, B.widthM / 2 + 0.09);
+    hook.rotation.set(0, Math.PI / 2, 0.5);
+    hook.castShadow = true;
+    boathouse.add(hook);
+  });
+  /* Bootslaterne ueber dem Tor: Glas exakt 2,70..2,95, warm emissiv. */
+  const LN = B.lantern;
+  const lanternMat = new THREE.MeshStandardMaterial({
+    color: LN.glassColor, emissive: LN.warmColor,
+    emissiveIntensity: LN.dayIntensity, roughness: 0.35, metalness: 0
+  });
+  part(boathouse, 0.06, 0.36, 0.3, bhSteelMat, B.depthM / 2 + 0.09, (LN.y0 + LN.y1) / 2, 0)
+    .name = 'kanal-bootshaus-p56-laterne-rueckenplatte';
+  const lanternGlass = cyl(boathouse, LN.r, LN.r, LN.h, lanternMat,
+    B.depthM / 2 + 0.24, (LN.y0 + LN.y1) / 2, 0, 16);
+  lanternGlass.name = 'kanal-bootshaus-p56-bootslaterne-glas';
+  lanternGlass.castShadow = false;
+  lanternGlass.userData = {
+    isCanalBoathouseP56: true, isCanalBoathouseP56Lantern: true,
+    kind: 'bootslaterne', id: bhDef.id, bottomY: LN.y0, topY: LN.y1
+  };
+  cyl(boathouse, 0.05, 0.14, 0.07, bhSteelMat, B.depthM / 2 + 0.24, LN.y1 + 0.035, 0, 16)
+    .name = 'kanal-bootshaus-p56-laterne-kappe';
+  cyl(boathouse, 0.12, 0.11, 0.05, bhSteelMat, B.depthM / 2 + 0.24, LN.y0 - 0.025, 0, 16)
+    .name = 'kanal-bootshaus-p56-laterne-boden';
+  part(boathouse, 0.3, 0.05, 0.05, bhSteelMat, B.depthM / 2 + 0.18, LN.y1 + 0.07, 0)
+    .name = 'kanal-bootshaus-p56-laterne-arm';
+  /* ----- (2) Kanu-Einstiegssteg: Bohlen-Rampe 0,35 m, 4 Poller 0,95 m ----- */
+  const JT = C.jetty;
+  const jtDef = L.jetty;
+  const jtGy = hAt(jtDef.x, jtDef.z);
+  const jetty = sub(root, 'kanu-einstiegssteg', {
+    kind: 'kanuEinstiegssteg', id: jtDef.id, label: jtDef.label,
+    x: jtDef.x, z: jtDef.z, ry: jtDef.ry, groundY: jtGy,
+    footprint: jtDef.footprint, footprintR: jtDef.footprintR,
+    deckTopY: jtGy + JT.deckTopY, bollardTopY: jtGy + JT.bollardH,
+    bollardCount: JT.bollardCount
+  });
+  jetty.position.set(jtDef.x, jtGy, jtDef.z);
+  jetty.rotation.y = jtDef.ry || 0;
+  const jtWoodMat = stdMat(JT.woodColor, 0.85, 0);
+  const jtWoodDarkMat = stdMat(JT.woodDarkColor, 0.9, 0);
+  const deckBaseY = JT.deckTopY - JT.deckH;
+  const rampDeck = part(jetty, JT.deckW, JT.deckH, JT.deckLen, jtWoodMat,
+    0, deckBaseY + JT.deckH / 2, 0);
+  rampDeck.name = 'kanal-bootshaus-p56-einstiegssteg-deck';
+  for (let pi = 0; pi < 5; pi++) {
+    const plank = part(jetty, JT.deckW - 0.15, 0.03, 0.1, jtWoodDarkMat,
+      0, JT.deckTopY + 0.015, -JT.deckLen / 2 + 0.42 + pi * 0.62);
+    plank.name = 'kanal-bootshaus-p56-einstiegssteg-bohle';
+    plank.castShadow = false;
+  }
+  for (const sideZ of [-1, 1]) {
+    part(jetty, JT.deckW - 0.3, 0.16, 0.12, jtWoodDarkMat, 0, 0.15, sideZ * 1.32)
+      .name = `kanal-bootshaus-p56-einstiegssteg-traeger-${sideZ < 0 ? 'nord' : 'sued'}`;
+  }
+  for (const sx of [-1, 1]) {
+    for (const sz of [-1, 1]) {
+      const leg = part(jetty, 0.14, deckBaseY, 0.14, jtWoodDarkMat,
+        sx * (JT.deckW / 2 - 0.18), deckBaseY / 2, sz * (JT.deckLen / 2 - 0.18));
+      leg.name = `kanal-bootshaus-p56-einstiegssteg-bein-${sx < 0 ? 'west' : 'ost'}-${sz < 0 ? 'nord' : 'sued'}`;
+    }
+  }
+  for (const sx of [-1, 1]) {
+    for (const sz of [-1, 1]) {
+      const tag = `${sx < 0 ? 'west' : 'ost'}-${sz < 0 ? 'nord' : 'sued'}`;
+      cyl(jetty, JT.bollardR, JT.bollardR + 0.015, JT.bollardH - 0.08, jtWoodDarkMat,
+        sx * JT.bollardX, (JT.bollardH - 0.08) / 2, sz * JT.bollardZ)
+        .name = `kanal-bootshaus-p56-poller-${tag}`;
+      cyl(jetty, JT.bollardR + 0.045, JT.bollardR + 0.02, 0.08, jtWoodMat,
+        sx * JT.bollardX, JT.bollardH - 0.04, sz * JT.bollardZ)
+        .name = `kanal-bootshaus-p56-pollerkappe-${tag}`;
+    }
+  }
+  /* ----- (3) Kanu-Ablageboecke: Rumpf 4,2 m auf 0,85 m Hoehe ----- */
+  const RK = C.canoeRack;
+  const rackWoodMat = stdMat(RK.woodColor, 0.85, 0);
+  const rackWoodDarkMat = stdMat(RK.woodDarkColor, 0.9, 0);
+  const seatMat = stdMat(RK.seatColor, 0.8, 0);
+  const rackGroundY = [];
+  for (const def of L.canoeRacks) {
+    const gy = hAt(def.x, def.z);
+    rackGroundY.push(gy);
+    const shortId = def.id === 'kanu-rot' ? 'rot' : 'gelb';
+    const g = sub(root, `kanu-ablage-${shortId}`, {
+      kind: 'kanuAblagebock', id: def.id, label: def.label,
+      x: def.x, z: def.z, ry: def.ry, groundY: gy,
+      footprint: def.footprint, footprintR: def.footprintR,
+      trestleTopY: gy + RK.trestleH, canoeLenM: RK.canoeLen
+    });
+    g.position.set(def.x, gy, def.z);
+    g.rotation.y = def.ry || 0;
+    const hullMat = stdMat(def.color, 0.38, 0.08);
+    const hullDarkMat = stdMat(def.color, 0.5, 0.05);
+    for (const tz of [-RK.trestleZ, RK.trestleZ]) {
+      const tTag = tz < 0 ? 'nord' : 'sued';
+      const legH = RK.trestleH - 0.08;
+      for (const sx of [-1, 1]) {
+        const leg = part(g, 0.09, legH, 0.09, rackWoodDarkMat, sx * 0.34, legH / 2, tz);
+        leg.name = `kanal-bootshaus-p56-${shortId}-bockbein-${tTag}-${sx < 0 ? 'west' : 'ost'}`;
+        leg.rotation.z = sx * 0.1;
+      }
+      part(g, 0.92, 0.08, 0.14, rackWoodMat, 0, RK.trestleH - 0.04, tz)
+        .name = `kanal-bootshaus-p56-${shortId}-bockbalken-${tTag}`;
+      part(g, 0.7, 0.07, 0.07, rackWoodDarkMat, 0, 0.3, tz)
+        .name = `kanal-bootshaus-p56-${shortId}-bockstrebe-${tTag}`;
+    }
+    const canoe = sub(g, `kanu-${shortId}`, {
+      kind: 'kanuRumpf', id: def.id, label: def.label,
+      x: def.x, z: def.z, ry: 0, groundY: gy,
+      hullBottomY: gy + RK.trestleH, canoeLenM: RK.canoeLen
+    });
+    canoe.position.set(0, 0, 0);
+    const hullBase = RK.trestleH;
+    part(canoe, 0.52, 0.06, RK.canoeLen - 0.6, hullDarkMat, 0, hullBase + 0.03, 0)
+      .name = `kanal-bootshaus-p56-${shortId}-rumpfboden`;
+    for (const sx of [-1, 1]) {
+      const side = part(canoe, 0.46, 0.05, RK.canoeLen, hullMat, sx * 0.3, hullBase + 0.21, 0);
+      side.name = `kanal-bootshaus-p56-${shortId}-rumpfseite-${sx < 0 ? 'west' : 'ost'}`;
+      side.rotation.z = -sx * 0.72;
+      part(canoe, 0.07, 0.05, RK.canoeLen, rackWoodDarkMat, sx * 0.45, hullBase + 0.37, 0)
+        .name = `kanal-bootshaus-p56-${shortId}-rand-${sx < 0 ? 'west' : 'ost'}`;
+    }
+    for (const sz of [-1, 1]) {
+      const deckCap = part(canoe, 0.6, 0.04, 0.38, hullMat, 0, hullBase + 0.27, sz * (RK.canoeLen / 2 - 0.19));
+      deckCap.name = `kanal-bootshaus-p56-${shortId}-deck-${sz < 0 ? 'nord' : 'sued'}`;
+      deckCap.rotation.x = -sz * 0.22;
+    }
+    for (const sz of [-0.95, 0.95]) {
+      part(canoe, 0.72, 0.04, 0.3, seatMat, 0, hullBase + 0.19, sz)
+        .name = `kanal-bootshaus-p56-${shortId}-sitz`;
+    }
+    bar(g, 0.55, 0.05, (RK.canoeLen / 2) - 0.3, 0.72, 1.35, (RK.canoeLen / 2) + 0.55,
+      0.022, rackWoodMat, `kanal-bootshaus-p56-${shortId}-paddel-schaft`);
+    const blade = part(g, 0.16, 0.5, 0.04, hullMat, 0.56, 0.32, (RK.canoeLen / 2) - 0.48);
+    blade.name = `kanal-bootshaus-p56-${shortId}-paddel-blatt`;
+    blade.rotation.x = 0.5;
+    blade.rotation.z = -0.12;
+  }
+  /* ----- (4) DLRG-Rettungsring-Saeule: 2,10 m, Reflex-Streifen ----- */
+  const RB = C.lifebuoyStation;
+  const rbDef = L.lifebuoyStation;
+  const rbGy = hAt(rbDef.x, rbDef.z);
+  const ringStation = sub(root, 'rettungsring-saeule', {
+    kind: 'rettungsringSaeule', id: rbDef.id, label: rbDef.label,
+    x: rbDef.x, z: rbDef.z, ry: rbDef.ry, groundY: rbGy,
+    footprint: rbDef.footprint, footprintR: rbDef.footprintR,
+    totalH: RB.totalH, topY: rbGy + RB.totalH
+  });
+  ringStation.position.set(rbDef.x, rbGy, rbDef.z);
+  ringStation.rotation.y = rbDef.ry || 0;
+  const rbWhiteMat = stdMat(RB.whiteColor, 0.6, 0.02);
+  const rbRedMat = stdMat(RB.redColor, 0.5, 0.1);
+  const rbSteelMat = stdMat(RB.steelColor, 0.5, 0.6);
+  const reflexMat = new THREE.MeshStandardMaterial({
+    color: 0xf2f0e6, emissive: 0xffffff,
+    emissiveIntensity: RB.reflex.dayIntensity, roughness: 0.3, metalness: 0.2
+  });
+  const rbBase = part(ringStation, 0.5, 0.08, 0.5, rbSteelMat, 0, 0.04, 0);
+  rbBase.name = 'kanal-bootshaus-p56-rettungssockel';
+  rbBase.castShadow = false;
+  part(ringStation, RB.postW, RB.cabinetBottomY - 0.08, RB.postW, rbWhiteMat,
+    0, 0.08 + (RB.cabinetBottomY - 0.08) / 2, 0)
+    .name = 'kanal-bootshaus-p56-rettungspfosten';
+  const cabinet = part(ringStation, RB.cabinetW, RB.cabinetH, RB.cabinetW, rbWhiteMat,
+    0, RB.cabinetBottomY + RB.cabinetH / 2, 0);
+  cabinet.name = 'kanal-bootshaus-p56-rettungsschrank';
+  for (const bandY of [1.12, 1.88]) {
+    part(ringStation, RB.cabinetW + 0.02, 0.18, RB.cabinetW + 0.02, rbRedMat,
+      0, bandY, 0).name = 'kanal-bootshaus-p56-rettungsband';
+  }
+  part(ringStation, RB.cabinetW + 0.06, 0.07, RB.cabinetW + 0.06, rbSteelMat,
+    0, RB.totalH - 0.035, 0).name = 'kanal-bootshaus-p56-rettungsdach';
+  const ringMesh = new THREE.Mesh(new THREE.TorusGeometry(RB.ringR, RB.ringTube, 12, 28), rbRedMat);
+  ringMesh.name = 'kanal-bootshaus-p56-rettungsring';
+  ringMesh.position.set(RB.cabinetW / 2 + 0.1, 1.5, 0);
+  ringMesh.rotation.y = Math.PI / 2;
+  ringMesh.castShadow = true;
+  ringMesh.receiveShadow = true;
+  ringStation.add(ringMesh);
+  for (const rz of [-0.24, 0.24]) {
+    for (const ry2 of [1.26, 1.74]) {
+      part(ringStation, 0.05, 0.13, 0.13, rbWhiteMat, RB.cabinetW / 2 + 0.1, ry2, rz)
+        .name = 'kanal-bootshaus-p56-ringsegment';
+    }
+  }
+  const reflexStripe = part(ringStation, 0.03, 0.12, 0.42, reflexMat,
+    RB.cabinetW / 2 + 0.015, 2.0, 0);
+  reflexStripe.name = 'kanal-bootshaus-p56-reflexstreifen-ost';
+  reflexStripe.castShadow = false;
+  reflexStripe.userData = {
+    isCanalBoathouseP56: true, isCanalBoathouseP56Reflex: true,
+    kind: 'reflexStreifen', id: rbDef.id, bottomY: 1.94, topY: 2.06
+  };
+  const reflexWest = part(ringStation, 0.03, 0.12, 0.42, reflexMat,
+    -(RB.cabinetW / 2 + 0.015), 2.0, 0);
+  reflexWest.name = 'kanal-bootshaus-p56-reflexstreifen-west';
+  reflexWest.castShadow = false;
+  reflexWest.userData = {
+    isCanalBoathouseP56: true, isCanalBoathouseP56Reflex: true,
+    kind: 'reflexStreifen', id: rbDef.id, bottomY: 1.94, topY: 2.06
+  };
+  /* ----- (5) Kanal-Pegelstab: 2,65 m, schwarz-weiss am Ufer ----- */
+  const PG = C.gauge;
+  const pgDef = L.gauge;
+  const pgGy = hAt(pgDef.x, pgDef.z);
+  const gauge = sub(root, 'kanal-pegel', {
+    kind: 'kanalPegel', id: pgDef.id, label: pgDef.label,
+    x: pgDef.x, z: pgDef.z, ry: pgDef.ry, groundY: pgGy,
+    footprint: pgDef.footprint, footprintR: pgDef.footprintR,
+    totalH: PG.totalH, topY: pgGy + PG.totalH
+  });
+  gauge.position.set(pgDef.x, pgGy, pgDef.z);
+  gauge.rotation.y = pgDef.ry || 0;
+  const pgConcreteMat = stdMat(PG.concreteColor, 0.95, 0);
+  const pgBlackMat = stdMat(PG.blackColor, 0.7, 0.05);
+  const pgWhiteMat = stdMat(PG.whiteColor, 0.6, 0.02);
+  const pgBase = part(gauge, 0.5, PG.baseH, 0.5, pgConcreteMat, 0, PG.baseH / 2, 0);
+  pgBase.name = 'kanal-bootshaus-p56-pegel-sockel';
+  pgBase.castShadow = false;
+  const staffH = PG.totalH - PG.staffBottomY;
+  part(gauge, 0.1, staffH, 0.1, pgBlackMat, 0, PG.staffBottomY + staffH / 2, 0)
+    .name = 'kanal-bootshaus-p56-pegel-ruecken';
+  for (let si = 0; si < PG.segmentCount; si++) {
+    const seg = part(gauge, 0.05, PG.segmentH, 0.17, si % 2 === 0 ? pgWhiteMat : pgBlackMat,
+      0.075, PG.staffBottomY + PG.segmentH * (si + 0.5), 0);
+    seg.name = `kanal-bootshaus-p56-pegel-segment-${si + 1}`;
+  }
+  part(gauge, 0.2, 0.05, 0.2, pgBlackMat, 0, PG.totalH - 0.025, 0)
+    .name = 'kanal-bootshaus-p56-pegel-kappe';
+  /* ----- (6) 2 Holz-Anglerstege mit Sitzbank & Rutenhalter ----- */
+  const FJ = C.fishingJetty;
+  const fjWoodMat = stdMat(FJ.woodColor, 0.85, 0);
+  const fjWoodDarkMat = stdMat(FJ.woodDarkColor, 0.9, 0);
+  const fjGroundY = [];
+  for (const def of L.fishingJetties) {
+    const gy = hAt(def.x, def.z);
+    fjGroundY.push(gy);
+    const shortId = def.id.replace('anglersteg-', '');
+    const g = sub(root, def.id, {
+      kind: 'anglersteg', id: def.id, label: def.label,
+      x: def.x, z: def.z, ry: def.ry, groundY: gy,
+      footprint: def.footprint, footprintR: def.footprintR,
+      deckTopY: gy + FJ.deckTopY, benchTopY: gy + FJ.benchSeatTopY
+    });
+    g.position.set(def.x, gy, def.z);
+    g.rotation.y = def.ry || 0;
+    const deckBaseY2 = FJ.deckTopY - FJ.deckH;
+    for (const sx of [-1, 1]) {
+      for (const sz of [-1, 1]) {
+        cyl(g, FJ.pileR, FJ.pileR, deckBaseY2, fjWoodDarkMat,
+          sx * 1.1, deckBaseY2 / 2, sz * 1.45, 10)
+          .name = `kanal-bootshaus-p56-${shortId}-pfahl-${sx < 0 ? 'west' : 'ost'}-${sz < 0 ? 'nord' : 'sued'}`;
+      }
+    }
+    part(g, FJ.deckW, FJ.deckH, FJ.deckLen, fjWoodMat, 0, deckBaseY2 + FJ.deckH / 2, 0)
+      .name = `kanal-bootshaus-p56-${shortId}-deck`;
+    for (const sx of [-1, 1]) {
+      part(g, 0.12, 0.14, FJ.deckLen - 0.3, fjWoodDarkMat, sx * 1.05, 0.13, 0)
+        .name = `kanal-bootshaus-p56-${shortId}-deckbalken-${sx < 0 ? 'west' : 'ost'}`;
+    }
+    const seatBottomY = FJ.benchSeatTopY - FJ.benchSeatH;
+    const bench = sub(g, `sitzbank-${shortId}`, {
+      kind: 'sitzbank', id: def.id, label: def.label,
+      x: def.x - 0.7, z: def.z, ry: 0, groundY: gy,
+      seatY0: FJ.deckTopY, seatY1: FJ.benchSeatTopY
+    });
+    bench.position.set(-0.7, 0, 0);
+    part(bench, 0.45, FJ.benchSeatH, FJ.benchLen, fjWoodMat,
+      0, seatBottomY + FJ.benchSeatH / 2, 0)
+      .name = `kanal-bootshaus-p56-${shortId}-bank-sitz`;
+    for (const lz of [-0.78, 0.78]) {
+      part(bench, 0.4, seatBottomY - FJ.deckTopY, 0.09, fjWoodDarkMat,
+        0, FJ.deckTopY + (seatBottomY - FJ.deckTopY) / 2, lz)
+        .name = `kanal-bootshaus-p56-${shortId}-bankbein`;
+      part(bench, 0.07, 0.62, 0.07, fjWoodDarkMat, -0.2, FJ.deckTopY + 0.31, lz)
+        .name = `kanal-bootshaus-p56-${shortId}-banklehnenpfosten`;
+    }
+    part(bench, 0.05, 0.15, FJ.benchLen, fjWoodMat, -0.22, FJ.benchSeatTopY + 0.22, 0)
+      .name = `kanal-bootshaus-p56-${shortId}-banklehne`;
+    const holderTopY = FJ.deckTopY + FJ.rodHolderH;
+    cyl(g, 0.035, 0.045, FJ.rodHolderH, fjWoodDarkMat, 1.12, FJ.deckTopY + FJ.rodHolderH / 2, 0.9, 10)
+      .name = `kanal-bootshaus-p56-${shortId}-rutenhalter`;
+    for (const fz of [-0.07, 0.07]) {
+      part(g, 0.04, 0.16, 0.04, fjWoodDarkMat, 1.12, holderTopY + 0.06, 0.9 + fz)
+        .name = `kanal-bootshaus-p56-${shortId}-rutenhalter-gabel`;
+    }
+    bar(g, 1.12, holderTopY + 0.1, 0.9, 2.5, holderTopY + 0.42, 0.78, 0.014,
+      fjWoodDarkMat, `kanal-bootshaus-p56-${shortId}-angelrute`);
+    cyl(g, 0.05, 0.05, 0.09, fjWoodDarkMat, 1.28, holderTopY - 0.12, 0.86, 10)
+      .name = `kanal-bootshaus-p56-${shortId}-angelrolle`;
+  }
+  root.userData.groupCount = root.children.length;
+  root.userData.boathouseCount = 1;
+  root.userData.jettyCount = 1;
+  root.userData.bollardCount = JT.bollardCount;
+  root.userData.canoeRackCount = L.canoeRacks.length;
+  root.userData.canoeCount = L.canoeRacks.length;
+  root.userData.lifebuoyStationCount = 1;
+  root.userData.gaugeCount = 1;
+  root.userData.fishingJettyCount = L.fishingJetties.length;
+  root.userData.fishingBenchCount = L.fishingJetties.length;
+  root.userData.boathouseGroundY = bhGy;
+  root.userData.jettyGroundY = jtGy;
+  root.userData.canoeRackGroundY = rackGroundY;
+  root.userData.lifebuoyStationGroundY = rbGy;
+  root.userData.gaugeGroundY = pgGy;
+  root.userData.fishingJettyGroundY = fjGroundY;
+  root.userData.lanternMaterials = [lanternMat];
+  root.userData.reflexMaterials = [reflexMat];
+  root.traverse((o) => { o.userData.isDynamicEffect = true; });
+  return root;
+}
+/* Schaltet Bootslaterne und Reflex-Streifen ueber
+   canalBoathouseP56GlowAt (tags 0,35, abends/nachts 2,2); die
+   Laterne flackert zusaetzlich sanft ueber elapsed (Faktor
+   1 +/- CFG-Flicker) - 0 neue PointLights. Nicht-finite
+   elapsed-Werte fallen auf Faktor 1 zurueck. Ohne Baum:
+   Zaehler 0, die Intensitaeten trotzdem als reine Regeln
+   zurueckgegeben. */
+export function updateCanalBoathouseP56(p56, hour, elapsed) {
+  const glowIntensity = canalBoathouseP56GlowAt(hour);
+  const eRaw = Number(elapsed);
+  const eNorm = Number.isFinite(eRaw) ? ((eRaw % 60) + 60) % 60 : 0;
+  const flickerAmp = CANAL_BOATHOUSE_P56_CFG.boathouse.lantern.flicker;
+  const flicker = 1 + flickerAmp * Math.sin(eNorm * 7.3)
+    + (flickerAmp * 0.6) * Math.sin(eNorm * 17.1);
+  const lanternIntensity = glowIntensity * flicker;
+  let lanternFaces = 0;
+  let reflexFaces = 0;
+  if (p56 && typeof p56.traverse === 'function') {
+    p56.traverse((o) => {
+      if (!o || !o.userData) return;
+      if (!o.material || !('emissiveIntensity' in o.material)) return;
+      if (o.userData.isCanalBoathouseP56Lantern) {
+        o.material.emissiveIntensity = lanternIntensity;
+        lanternFaces++;
+      }
+      if (o.userData.isCanalBoathouseP56Reflex) {
+        o.material.emissiveIntensity = glowIntensity;
+        reflexFaces++;
+      }
+    });
+  }
+  return { lanternFaces, reflexFaces, glowIntensity, lanternIntensity, flicker };
+}
+/* Grafik-Detail Pfeiler 57 (Web, 1:1-Massstab, Spieler 1,75 m):
+   historisches Friedhofs-Sandsteintor (Pfeiler bis 3,05 m, Kappen
+   bis 3,35 m, leicht geoeffnete Schmiedeeisen-Fluegel bis 2,25 m
+   mit 2,90 m Durchgang, Bogenaufsatz bis 3,45 m und warm
+   leuchtende Torlaterne 2,80..3,05 m), offener Holz-Glockenturm
+   (Naturstein-Sockel 0,65 m, 4 Eichenstaender bis 4,20 m,
+   Bronze-Glocke 3,60..4,35 m mit leichtem Pendeln, Ziegel-
+   Walmdach bis 5,80 m, Kreuzspitze bis 6,10 m, warm
+   beleuchtetes Gedenkfenster 1,40..2,30 m), Friedhofs-
+   Wasserstelle (Steinbecken bis 0,75 m, Wasser bis 0,65 m,
+   Handschwengelpumpe bis 1,42 m, Giesskannen-Staender bis
+   1,85 m mit 2 Kannen) und 4 Zypressen (bis 4,80 m) mit
+   2 Naturstein-Baenken (0,48 m) am Ostrand des Friedhofs
+   Hesepe, >= 4,5 m ab Strassen- und Gleisachse, frei von
+   Kirche St. Martin, Kirchenvorplatz, Kirchhof-Steinbogen,
+   Kapelle und allen Gebaeuden. Alle Hoehen exakt ab
+   heightAt(x, z) (Standard: groundHeightAt); Torlaterne und
+   Gedenkfenster laufen nur ueber emissive (0 neue
+   PointLights, Tag/Nacht ueber cemeteryBelfryP57GlowAt,
+   Glockenpendel ueber elapsed). ---- */
+export const CEMETERY_BELFRY_P57_CFG = {
+  reference: { playerH: 1.75 },
+  clearance: { minRoadClearM: 4.5, minRailClearM: 4.5 },
+  gate: {
+    pillarW: 0.62, pillarD: 0.6, pillarH: 3.05, pillarTopY: 3.05,
+    pillarOffZ: 1.75, passageM: 2.9, pillarCount: 2,
+    capW: 0.82, capD: 0.8, capH: 0.3, capTopY: 3.35,
+    plinthW: 0.78, plinthD: 0.76, plinthH: 0.25,
+    wingTopY: 2.25, wingH: 2.25, wingLen: 1.35, wingCount: 2,
+    wingOpenRad: 0.32, wingBarCount: 5,
+    archBottomY: 3.15, archTopY: 3.45, archH: 0.3, archLen: 4.3, archD: 0.45,
+    lantern: {
+      y0: 2.8, y1: 3.05, h: 0.25, r: 0.13,
+      dayIntensity: 0.35, nightIntensity: 2.2
+    },
+    stoneColor: 0xcbb59a, stoneDarkColor: 0xa8906c, ironColor: 0x2b2f2c,
+    lanternColor: 0xffc06a, lanternEmissive: 0xffa640
+  },
+  belfry: {
+    baseH: 0.65, baseW: 2.4, baseTopY: 0.65,
+    postBottomY: 0.65, postTopY: 4.2, postCount: 4, postSize: 0.22, postOff: 1.05,
+    bell: {
+      bottomY: 3.6, topY: 4.35, bodyBottomY: 3.6, bodyTopY: 4.2,
+      bodyRTop: 0.2, bodyRBot: 0.44, crownTopY: 4.35,
+      swingAmp: 0.06, swingSpeed: 1.6, bronzeColor: 0x8c6a2f, bronzeDarkColor: 0x6e5226
+    },
+    roof: { bottomY: 4.35, topY: 5.8, h: 1.45, side: 3.4, eavesSide: 3.5 },
+    cross: { spikeTopY: 6.1, spikeBottomY: 5.8, spikeH: 0.3, armW: 0.48 },
+    window: {
+      y0: 1.4, y1: 2.3, h: 0.9, w: 1.3,
+      dayIntensity: 0.35, nightIntensity: 2.2
+    },
+    stoneColor: 0xb8a888, stoneDarkColor: 0x8f8570,
+    oakColor: 0x6e4f2a, oakDarkColor: 0x543c1f,
+    roofColor: 0x8a3b2e, roofDarkColor: 0x6e2f24,
+    windowColor: 0xffc06a, windowEmissive: 0xffa640, goldColor: 0xc9a227
+  },
+  water: {
+    basin: { topY: 0.75, h: 0.75, outer: 1.15, wallT: 0.13 },
+    water: { topY: 0.65, thick: 0.05, size: 0.9, color: 0x3d6b6e },
+    pump: {
+      totalH: 1.42, topY: 1.42, headTopY: 1.42,
+      color: 0x37474f, darkColor: 0x263238, handleColor: 0x8a6a3d
+    },
+    stand: { topY: 1.85, h: 1.85, legOffX: 0.72, legOffZ: 0.28, shelfY: 0.9 },
+    can: {
+      count: 2, bodyH: 0.3, bodyTopY: 1.25, shelfTopY: 0.95,
+      color: 0x2e7d32, darkColor: 0x1b5e20
+    },
+    stoneColor: 0xa79c86, stoneDarkColor: 0x857c68, metalColor: 0x37474f
+  },
+  cypresses: {
+    count: 4, totalH: 4.8, coneR: 0.44, coneH: 4.2, trunkH: 0.6,
+    color: 0x243d1e, trunkColor: 0x5d4630
+  },
+  benches: {
+    count: 2, totalH: 0.48, seatH: 0.12, seatTopY: 0.48, len: 1.8, widthM: 0.45,
+    stoneColor: 0xa79c86, stoneDarkColor: 0x857c68
+  }
+};
+export const CEMETERY_BELFRY_P57_LAYOUT = {
+  gate: {
+    id: 'friedhofs-tor', label: 'Historisches Friedhofs-Sandsteintor',
+    x: 353, z: 127.5, ry: 0, footprintR: 2.45, railDistM: 7,
+    footprint: { hw: 0.75, hd: 2.35 }
+  },
+  belfry: {
+    id: 'glockenturm', label: 'Offener Holz-Glockenturm mit Gedaechtnis-Kapelle',
+    x: 352.8, z: 117.5, ry: 0, footprintR: 2.55, railDistM: 7.2,
+    footprint: { hw: 1.8, hd: 1.8 }
+  },
+  water: {
+    id: 'friedhofs-wasserstelle', label: 'Friedhofs-Wasserstelle mit Handschwengelpumpe',
+    x: 353, z: 122.5, ry: 0, footprintR: 2.2, railDistM: 7,
+    footprint: { hw: 1.75, hd: 1.3 }
+  },
+  cypressGroup: {
+    id: 'zypressen-baenke', label: 'Zypressen und Naturstein-Baenke am Friedhof',
+    x: 353, z: 131.8, ry: 0, footprintR: 2.3, railDistM: 7,
+    footprint: { hw: 1.85, hd: 1.35 }
+  },
+  cypresses: [
+    {
+      id: 'zypresse-1', label: 'Zypresse 1', x: 351.65, z: 130.95, ry: 0,
+      footprintR: 0.55, footprint: { hw: 0.5, hd: 0.5 }
+    },
+    {
+      id: 'zypresse-2', label: 'Zypresse 2', x: 354.35, z: 130.95, ry: 0,
+      footprintR: 0.55, footprint: { hw: 0.5, hd: 0.5 }
+    },
+    {
+      id: 'zypresse-3', label: 'Zypresse 3', x: 351.65, z: 132.65, ry: 0,
+      footprintR: 0.55, footprint: { hw: 0.5, hd: 0.5 }
+    },
+    {
+      id: 'zypresse-4', label: 'Zypresse 4', x: 354.35, z: 132.65, ry: 0,
+      footprintR: 0.55, footprint: { hw: 0.5, hd: 0.5 }
+    }
+  ],
+  benches: [
+    {
+      id: 'steinbank-1', label: 'Naturstein-Bank 1', x: 352.45, z: 131.8,
+      ry: Math.PI / 2, footprintR: 1.0, footprint: { hw: 0.3, hd: 0.95 }
+    },
+    {
+      id: 'steinbank-2', label: 'Naturstein-Bank 2', x: 353.55, z: 131.8,
+      ry: Math.PI / 2, footprintR: 1.0, footprint: { hw: 0.3, hd: 0.95 }
+    }
+  ]
+};
+export function cemeteryBelfryP57GlowAt(hour) {
+  return ruralLightOnAt(hour)
+    ? CEMETERY_BELFRY_P57_CFG.gate.lantern.nightIntensity
+    : CEMETERY_BELFRY_P57_CFG.gate.lantern.dayIntensity;
+}
+/* Alle Teile als EINE Gruppe `hesepe-cemetery-belfry-p57`
+   (userData.isDynamicEffect = true, 0 neue PointLights) mit
+   4 Untergruppen (Friedhofstor, Glockenturm, Wasserstelle und
+   Zypressen mit Baenken). Jede Untergruppe steht exakt auf
+   heightAt(x, z) (Standard: groundHeightAt) und traegt
+   kind/id/label/x/z/ry/groundY/Fussabdruck in ihren userData;
+   Torlaterne, Gedenkfenster und Glockenpendel werden von
+   updateCemeteryBelfryP57 ueber emissiveIntensity und
+   elapsed geschaltet. */
+export function createCemeteryBelfryP57(heightAt = groundHeightAt) {
+  const hAt = typeof heightAt === 'function' ? heightAt : groundHeightAt;
+  const C = CEMETERY_BELFRY_P57_CFG;
+  const L = CEMETERY_BELFRY_P57_LAYOUT;
+  const root = new THREE.Group();
+  root.name = 'hesepe-cemetery-belfry-p57';
+  root.userData.isDynamicEffect = true;
+  const part = (parent, w, h, d, mat, x, y, z, ry = 0) => {
+    const m = boxMesh(parent, w, h, d, mat, x, y, z, ry);
+    m.castShadow = true;
+    return m;
+  };
+  const cyl = (parent, rTop, rBot, h, mat, x, y, z, seg = 14) => {
+    const m = new THREE.Mesh(new THREE.CylinderGeometry(rTop, rBot, h, seg), mat);
+    m.position.set(x, y, z);
+    m.castShadow = true;
+    m.receiveShadow = true;
+    parent.add(m);
+    return m;
+  };
+  const sub = (parent, name, userData) => {
+    const g = new THREE.Group();
+    g.name = name;
+    g.userData = { isDynamicEffect: true, isCemeteryBelfryP57: true, ...userData };
+    parent.add(g);
+    return g;
+  };
+  /* ----- (1) Historisches Friedhofs-Sandsteintor ----- */
+  const G = C.gate;
+  const gateDef = L.gate;
+  const gateGy = hAt(gateDef.x, gateDef.z);
+  const gate = sub(root, 'friedhofs-tor', {
+    kind: 'friedhofsTor', id: gateDef.id, label: gateDef.label,
+    x: gateDef.x, z: gateDef.z, ry: gateDef.ry, groundY: gateGy,
+    footprint: gateDef.footprint, footprintR: gateDef.footprintR,
+    railDistM: gateDef.railDistM,
+    pillarTopY: gateGy + G.pillarTopY, capTopY: gateGy + G.capTopY,
+    archTopY: gateGy + G.archTopY, wingTopY: gateGy + G.wingTopY,
+    passageM: G.passageM, pillarCount: G.pillarCount, wingCount: G.wingCount
+  });
+  gate.position.set(gateDef.x, gateGy, gateDef.z);
+  gate.rotation.y = gateDef.ry || 0;
+  const gateStoneMat = stdMat(G.stoneColor, 0.95, 0);
+  const gateStoneDarkMat = stdMat(G.stoneDarkColor, 0.95, 0);
+  const gateIronMat = stdMat(G.ironColor, 0.5, 0.6);
+  const lanternMat = new THREE.MeshStandardMaterial({
+    color: G.lanternColor, emissive: G.lanternEmissive,
+    emissiveIntensity: G.lantern.dayIntensity, roughness: 0.35, metalness: 0
+  });
+  for (const side of [-1, 1]) {
+    const tag = side < 0 ? 'nord' : 'sued';
+    const pz = side * G.pillarOffZ;
+    part(gate, G.plinthW, G.plinthH, G.plinthD, gateStoneDarkMat,
+      0, G.plinthH / 2, pz).name = `friedhof-p57-tor-plinthe-${tag}`;
+    part(gate, G.pillarW, G.pillarH, G.pillarD, gateStoneMat,
+      0, G.pillarH / 2, pz).name = `friedhof-p57-tor-pfeiler-${tag}`;
+    part(gate, G.capW, G.capH, G.capD, gateStoneDarkMat,
+      0, G.pillarTopY + G.capH / 2, pz).name = `friedhof-p57-tor-kappe-${tag}`;
+  }
+  const archCY = (G.archBottomY + G.archTopY) / 2;
+  part(gate, G.archD, G.archH, G.archLen, gateStoneDarkMat, 0, archCY, 0)
+    .name = 'friedhof-p57-tor-bogenaufsatz';
+  const lanternCY = (G.lantern.y0 + G.lantern.y1) / 2;
+  const lanternGlow = cyl(gate, G.lantern.r, G.lantern.r, G.lantern.h,
+    lanternMat, 0, lanternCY, 0, 16);
+  lanternGlow.name = 'friedhof-p57-tor-laterne-glow';
+  lanternGlow.castShadow = false;
+  lanternGlow.userData = {
+    isCemeteryBelfryP57: true, isCemeteryBelfryP57Lantern: true,
+    kind: 'torlaterne', id: gateDef.id,
+    bottomY: G.lantern.y0, topY: G.lantern.y1
+  };
+  const lanternCap = new THREE.Mesh(
+    new THREE.ConeGeometry(0.19, 0.1, 16), gateIronMat);
+  lanternCap.name = 'friedhof-p57-tor-laterne-kappe';
+  lanternCap.position.set(0, G.lantern.y1 + 0.05, 0);
+  lanternCap.castShadow = true;
+  gate.add(lanternCap);
+  for (const side of [-1, 1]) {
+    const tag = side < 0 ? 'nord' : 'sued';
+    const hingeZ = side * (G.pillarOffZ - G.pillarD / 2);
+    const wing = sub(gate, `torfluegel-${tag}`, {
+      kind: 'torfluegel', id: `${gateDef.id}-${tag}`, label: gateDef.label,
+      x: gateDef.x, z: gateDef.z + hingeZ, ry: side < 0 ? G.wingOpenRad : -G.wingOpenRad,
+      groundY: gateGy, wingTopY: G.wingTopY
+    });
+    wing.position.set(0, 0, hingeZ);
+    wing.rotation.y = side < 0 ? G.wingOpenRad : -G.wingOpenRad;
+    const dir = side < 0 ? 1 : -1;
+    for (let i = 0; i < G.wingBarCount; i++) {
+      const lz = dir * (0.12 + i * 0.3);
+      part(wing, 0.05, 1.98, 0.05, gateIronMat, 0, 1.14, lz)
+        .name = `friedhof-p57-tor-fluegel-${tag}-stab-${i}`;
+      const spike = new THREE.Mesh(new THREE.ConeGeometry(0.045, 0.12, 8), gateIronMat);
+      spike.name = `friedhof-p57-tor-fluegel-${tag}-spitze-${i}`;
+      spike.position.set(0, 2.19, lz);
+      spike.castShadow = true;
+      wing.add(spike);
+    }
+    const railZ = dir * (G.wingLen / 2);
+    part(wing, 0.06, 0.09, G.wingLen, gateIronMat, 0, G.wingTopY - 0.045, railZ)
+      .name = `friedhof-p57-tor-fluegel-${tag}-holm-oben`;
+    part(wing, 0.06, 0.09, G.wingLen, gateIronMat, 0, 1.2, railZ)
+      .name = `friedhof-p57-tor-fluegel-${tag}-holm-mitte`;
+    part(wing, 0.06, 0.09, G.wingLen, gateIronMat, 0, 0.195, railZ)
+      .name = `friedhof-p57-tor-fluegel-${tag}-holm-unten`;
+  }
+  const lanternMaterials = [lanternMat];
+  /* ----- (2) Offener Holz-Glockenturm mit Gedaechtnis-Kapelle ----- */
+  const B = C.belfry;
+  const belfryDef = L.belfry;
+  const belfryGy = hAt(belfryDef.x, belfryDef.z);
+  const belfry = sub(root, 'glockenturm', {
+    kind: 'glockenturm', id: belfryDef.id, label: belfryDef.label,
+    x: belfryDef.x, z: belfryDef.z, ry: belfryDef.ry, groundY: belfryGy,
+    footprint: belfryDef.footprint, footprintR: belfryDef.footprintR,
+    railDistM: belfryDef.railDistM,
+    baseTopY: belfryGy + B.baseTopY, postTopY: belfryGy + B.postTopY,
+    bellBottomY: belfryGy + B.bell.bottomY, bellTopY: belfryGy + B.bell.topY,
+    roofTopY: belfryGy + B.roof.topY, crossTopY: belfryGy + B.cross.spikeTopY,
+    postCount: B.postCount
+  });
+  belfry.position.set(belfryDef.x, belfryGy, belfryDef.z);
+  belfry.rotation.y = belfryDef.ry || 0;
+  const belfryStoneMat = stdMat(B.stoneColor, 0.95, 0);
+  const belfryStoneDarkMat = stdMat(B.stoneDarkColor, 0.95, 0);
+  const oakMat = stdMat(B.oakColor, 0.85, 0);
+  const oakDarkMat = stdMat(B.oakDarkColor, 0.88, 0);
+  const bronzeMat = stdMat(B.bell.bronzeColor, 0.35, 0.75);
+  const bronzeDarkMat = stdMat(B.bell.bronzeDarkColor, 0.4, 0.7);
+  const roofMat = stdMat(B.roofColor, 0.85, 0);
+  const roofDarkMat = stdMat(B.roofDarkColor, 0.88, 0);
+  const goldMat = stdMat(B.goldColor, 0.35, 0.7);
+  const windowGlowMat = new THREE.MeshStandardMaterial({
+    color: B.windowColor, emissive: B.windowEmissive,
+    emissiveIntensity: B.window.dayIntensity, roughness: 0.35, metalness: 0
+  });
+  part(belfry, B.baseW, B.baseH, B.baseW, belfryStoneMat, 0, B.baseH / 2, 0)
+    .name = 'friedhof-p57-turm-sockel';
+  part(belfry, B.baseW + 0.24, 0.12, B.baseW + 0.24, belfryStoneDarkMat,
+    0, B.baseTopY - 0.06, 0).name = 'friedhof-p57-turm-sockelplatte';
+  const postH = B.postTopY - B.postBottomY;
+  for (const px of [-B.postOff, B.postOff]) {
+    for (const pz of [-B.postOff, B.postOff]) {
+      const tag = `${px < 0 ? 'west' : 'ost'}-${pz < 0 ? 'nord' : 'sued'}`;
+      part(belfry, B.postSize, postH, B.postSize, oakMat,
+        px, B.postBottomY + postH / 2, pz)
+        .name = `friedhof-p57-turm-staender-${tag}`;
+    }
+  }
+  for (const pz of [-B.postOff, B.postOff]) {
+    const tag = pz < 0 ? 'nord' : 'sued';
+    part(belfry, B.postOff * 2 + B.postSize, 0.18, B.postSize, oakDarkMat,
+      0, B.postTopY - 0.09, pz).name = `friedhof-p57-turm-kopfbalken-${tag}`;
+  }
+  for (const px of [-B.postOff, B.postOff]) {
+    const tag = px < 0 ? 'west' : 'ost';
+    part(belfry, B.postSize, 0.18, B.postOff * 2 + B.postSize, oakDarkMat,
+      px, B.postTopY - 0.09, 0).name = `friedhof-p57-turm-kopfbalken-${tag}`;
+  }
+  const memWallH = B.window.y0 - B.baseTopY;
+  part(belfry, 0.18, memWallH, B.postOff * 2, belfryStoneMat,
+    -B.postOff, B.baseTopY + memWallH / 2, 0)
+    .name = 'friedhof-p57-turm-gedenkwand';
+  const winCY = (B.window.y0 + B.window.y1) / 2;
+  const winGlow = part(belfry, 0.08, B.window.h, B.window.w, windowGlowMat,
+    -B.postOff, winCY, 0);
+  winGlow.name = 'friedhof-p57-turm-gedenkfenster-glow';
+  winGlow.castShadow = false;
+  winGlow.userData = {
+    isCemeteryBelfryP57: true, isCemeteryBelfryP57Window: true,
+    kind: 'gedenkfenster', id: belfryDef.id,
+    bottomY: B.window.y0, topY: B.window.y1
+  };
+  for (const fz of [-B.window.w / 2, 0, B.window.w / 2]) {
+    part(belfry, 0.14, B.window.h + 0.12, 0.09, oakDarkMat,
+      -B.postOff, winCY, fz).name = 'friedhof-p57-turm-gedenkfenster-pfosten';
+  }
+  part(belfry, 0.2, 0.1, B.window.w + 0.24, belfryStoneDarkMat,
+    -B.postOff, B.window.y0 - 0.05, 0)
+    .name = 'friedhof-p57-turm-gedenkfenster-sims';
+  for (const bx of [-0.42, 0.42]) {
+    part(belfry, 0.16, 0.18, B.postOff * 2, oakDarkMat,
+      bx, B.bell.topY - 0.09, 0).name = 'friedhof-p57-turm-glockenbalken';
+  }
+  const bellPivot = sub(belfry, 'glocke-schwung', {
+    kind: 'glocke', id: belfryDef.id, label: belfryDef.label,
+    x: belfryDef.x, z: belfryDef.z, ry: 0, groundY: belfryGy,
+    bottomY: B.bell.bottomY, topY: B.bell.topY
+  });
+  bellPivot.position.set(0, B.bell.topY, 0);
+  bellPivot.userData.isCemeteryBelfryP57Bell = true;
+  const bellBodyH = B.bell.bodyTopY - B.bell.bodyBottomY;
+  const bellBody = cyl(bellPivot, B.bell.bodyRTop, B.bell.bodyRBot, bellBodyH,
+    bronzeMat, 0, B.bell.bodyBottomY - B.bell.topY + bellBodyH / 2, 0, 20);
+  bellBody.name = 'friedhof-p57-turm-glocke-koerper';
+  cyl(bellPivot, 0.13, 0.16, B.bell.crownTopY - B.bell.bodyTopY, bronzeDarkMat,
+    0, B.bell.bodyTopY - B.bell.topY + (B.bell.crownTopY - B.bell.bodyTopY) / 2, 0, 14)
+    .name = 'friedhof-p57-turm-glocke-krone';
+  const bellRim = new THREE.Mesh(new THREE.TorusGeometry(0.42, 0.04, 10, 24), bronzeDarkMat);
+  bellRim.name = 'friedhof-p57-turm-glocke-rand';
+  bellRim.position.set(0, B.bell.bodyBottomY - B.bell.topY + 0.07, 0);
+  bellRim.rotation.x = Math.PI / 2;
+  bellRim.castShadow = true;
+  bellPivot.add(bellRim);
+  const eavesCY = B.roof.bottomY + 0.07;
+  part(belfry, B.roof.eavesSide, 0.14, B.roof.eavesSide, roofDarkMat, 0, eavesCY, 0)
+    .name = 'friedhof-p57-turm-traufe';
+  const roofRadius = B.roof.side / Math.SQRT2;
+  const walmdach = new THREE.Mesh(
+    new THREE.ConeGeometry(roofRadius, B.roof.h, 4).rotateY(Math.PI / 4), roofMat);
+  walmdach.name = 'friedhof-p57-turm-walmdach';
+  walmdach.position.set(0, (B.roof.bottomY + B.roof.topY) / 2, 0);
+  walmdach.castShadow = true;
+  walmdach.receiveShadow = true;
+  belfry.add(walmdach);
+  const cross = sub(belfry, 'kreuzspitze', {
+    kind: 'kreuzspitze', id: belfryDef.id, label: belfryDef.label,
+    x: belfryDef.x, z: belfryDef.z, ry: 0, groundY: belfryGy,
+    spikeBottomY: B.cross.spikeBottomY, spikeTopY: B.cross.spikeTopY
+  });
+  cross.position.set(0, 0, 0);
+  const spikeCY = (B.cross.spikeBottomY + B.cross.spikeTopY) / 2;
+  part(cross, 0.07, B.cross.spikeH, 0.07, goldMat, 0, spikeCY, 0)
+    .name = 'friedhof-p57-turm-kreuz-spitze';
+  part(cross, B.cross.armW, 0.07, 0.07, goldMat, 0, spikeCY, 0)
+    .name = 'friedhof-p57-turm-kreuz-arm';
+  const crossBall = new THREE.Mesh(new THREE.SphereGeometry(0.09, 12, 10), goldMat);
+  crossBall.name = 'friedhof-p57-turm-kreuz-kugel';
+  crossBall.position.set(0, B.roof.topY + 0.04, 0);
+  crossBall.castShadow = true;
+  cross.add(crossBall);
+  const windowMaterials = [windowGlowMat];
+  /* ----- (3) Friedhofs-Wasserstelle, Pumpe und Giesskannen-Staender ----- */
+  const WA = C.water;
+  const waterDef = L.water;
+  const waterGy = hAt(waterDef.x, waterDef.z);
+  const water = sub(root, 'friedhofs-wasserstelle', {
+    kind: 'friedhofsWasserstelle', id: waterDef.id, label: waterDef.label,
+    x: waterDef.x, z: waterDef.z, ry: waterDef.ry, groundY: waterGy,
+    footprint: waterDef.footprint, footprintR: waterDef.footprintR,
+    railDistM: waterDef.railDistM,
+    basinTopY: waterGy + WA.basin.topY, waterTopY: waterGy + WA.water.topY,
+    pumpTopY: waterGy + WA.pump.topY, standTopY: waterGy + WA.stand.topY,
+    canCount: WA.can.count
+  });
+  water.position.set(waterDef.x, waterGy, waterDef.z);
+  water.rotation.y = waterDef.ry || 0;
+  const waterStoneMat = stdMat(WA.stoneColor, 0.95, 0);
+  const waterStoneDarkMat = stdMat(WA.stoneDarkColor, 0.95, 0);
+  const pumpMat = stdMat(WA.pump.color, 0.45, 0.65);
+  const pumpDarkMat = stdMat(WA.pump.darkColor, 0.5, 0.6);
+  const handleMat = stdMat(WA.pump.handleColor, 0.8, 0);
+  const standMat = stdMat(WA.metalColor, 0.5, 0.6);
+  const waterMat = new THREE.MeshStandardMaterial({
+    color: WA.water.color, roughness: 0.15, metalness: 0.1
+  });
+  const basin = sub(water, 'steinbecken', {
+    kind: 'steinbecken', id: waterDef.id, label: waterDef.label,
+    x: waterDef.x - 0.55, z: waterDef.z, ry: 0, groundY: waterGy,
+    topY: WA.basin.topY, waterTopY: WA.water.topY
+  });
+  basin.position.set(-0.55, 0, 0);
+  part(basin, WA.basin.outer, 0.15, WA.basin.outer, waterStoneDarkMat, 0, 0.075, 0)
+    .name = 'friedhof-p57-wasser-becken-boden';
+  const basinWallH = WA.basin.topY - 0.15;
+  const basinWallCY = 0.15 + basinWallH / 2;
+  const basinWallOff = WA.basin.outer / 2 - WA.basin.wallT / 2;
+  for (const sz of [-1, 1]) {
+    part(basin, WA.basin.outer, basinWallH, WA.basin.wallT, waterStoneMat,
+      0, basinWallCY, sz * basinWallOff)
+      .name = `friedhof-p57-wasser-becken-wand-${sz < 0 ? 'nord' : 'sued'}`;
+  }
+  for (const sx of [-1, 1]) {
+    part(basin, WA.basin.wallT, basinWallH, WA.basin.outer - 2 * WA.basin.wallT,
+      waterStoneMat, sx * basinWallOff, basinWallCY, 0)
+      .name = `friedhof-p57-wasser-becken-wand-${sx < 0 ? 'west' : 'ost'}`;
+  }
+  const waterSurf = part(basin, WA.water.size, WA.water.thick, WA.water.size,
+    waterMat, 0, WA.water.topY - WA.water.thick / 2, 0);
+  waterSurf.name = 'friedhof-p57-wasser-oberflaeche';
+  waterSurf.castShadow = false;
+  const pump = sub(water, 'handschwengelpumpe', {
+    kind: 'handschwengelpumpe', id: waterDef.id, label: waterDef.label,
+    x: waterDef.x - 1.45, z: waterDef.z - 0.45, ry: 0, groundY: waterGy,
+    topY: WA.pump.topY, totalH: WA.pump.totalH
+  });
+  pump.position.set(-1.45, 0, -0.45);
+  cyl(pump, 0.13, 0.17, 0.18, pumpDarkMat, 0, 0.09, 0, 14)
+    .name = 'friedhof-p57-wasser-pumpe-fuss';
+  cyl(pump, 0.06, 0.08, 1.02, pumpMat, 0, 0.69, 0, 12)
+    .name = 'friedhof-p57-wasser-pumpe-saeule';
+  cyl(pump, 0.12, 0.12, 0.22, pumpMat, 0, 1.31, 0, 14)
+    .name = 'friedhof-p57-wasser-pumpe-kopf';
+  const spout = cyl(pump, 0.04, 0.04, 0.55, pumpMat, 0.27, 1.02, 0, 10);
+  spout.name = 'friedhof-p57-wasser-pumpe-auslauf';
+  spout.rotation.z = Math.PI / 2;
+  cyl(pump, 0.045, 0.045, 0.18, pumpDarkMat, 0.52, 0.92, 0, 10)
+    .name = 'friedhof-p57-wasser-pumpe-schwenk';
+  const handlePivot = new THREE.Group();
+  handlePivot.name = 'friedhof-p57-wasser-pumpe-hebel';
+  handlePivot.position.set(0, 1.18, 0);
+  handlePivot.rotation.z = -0.55;
+  pump.add(handlePivot);
+  part(handlePivot, 0.62, 0.05, 0.05, handleMat, 0.31, 0, 0)
+    .name = 'friedhof-p57-wasser-pumpe-hebelarm';
+  part(handlePivot, 0.2, 0.05, 0.05, pumpDarkMat, -0.1, 0, 0)
+    .name = 'friedhof-p57-wasser-pumpe-gegenarm';
+  const stand = sub(water, 'giesskannen-staender', {
+    kind: 'giesskannenStaender', id: waterDef.id, label: waterDef.label,
+    x: waterDef.x + 1.05, z: waterDef.z + 0.3, ry: 0, groundY: waterGy,
+    topY: WA.stand.topY, h: WA.stand.h, canCount: WA.can.count
+  });
+  stand.position.set(1.05, 0, 0.3);
+  for (const lx of [-WA.stand.legOffX, WA.stand.legOffX]) {
+    for (const lz of [-WA.stand.legOffZ, WA.stand.legOffZ]) {
+      const tag = `${lx < 0 ? 'west' : 'ost'}-${lz < 0 ? 'nord' : 'sued'}`;
+      part(stand, 0.06, WA.stand.h, 0.06, standMat, lx, WA.stand.h / 2, lz)
+        .name = `friedhof-p57-wasser-staender-bein-${tag}`;
+    }
+  }
+  for (const lz of [-WA.stand.legOffZ, WA.stand.legOffZ]) {
+    part(stand, WA.stand.legOffX * 2 + 0.12, 0.07, 0.06, standMat,
+      0, WA.stand.topY - 0.035, lz)
+      .name = 'friedhof-p57-wasser-staender-holm-oben';
+    part(stand, WA.stand.legOffX * 2 + 0.12, 0.06, 0.06, standMat,
+      0, 0.25, lz).name = 'friedhof-p57-wasser-staender-holm-unten';
+  }
+  for (const sx of [-0.6, -0.3, 0, 0.3, 0.6]) {
+    part(stand, 0.1, 0.05, WA.stand.legOffZ * 2 + 0.06, standMat,
+      sx, WA.stand.shelfY + 0.025, 0)
+      .name = 'friedhof-p57-wasser-staender-ablage';
+  }
+  const canMat = stdMat(WA.can.color, 0.5, 0.35);
+  const canDarkMat = stdMat(WA.can.darkColor, 0.55, 0.3);
+  [-0.38, 0.38].forEach((cx, ci) => {
+    const can = sub(stand, `giesskanne-${ci + 1}`, {
+      kind: 'giesskanne', id: `${waterDef.id}-kanne-${ci + 1}`,
+      label: waterDef.label, x: waterDef.x + 1.05 + cx, z: waterDef.z + 0.3,
+      ry: 0, groundY: waterGy, shelfTopY: WA.can.shelfTopY
+    });
+    can.position.set(cx, 0, 0);
+    const bodyCY = WA.can.shelfTopY + WA.can.bodyH / 2;
+    cyl(can, 0.15, 0.17, WA.can.bodyH, canMat, 0, bodyCY, 0, 16)
+      .name = `friedhof-p57-wasser-kanne-${ci}-koerper`;
+    cyl(can, 0.09, 0.11, 0.05, canDarkMat, 0, WA.can.bodyTopY + 0.025, 0, 12)
+      .name = `friedhof-p57-wasser-kanne-${ci}-oeffnung`;
+    const canSpout = cyl(can, 0.03, 0.035, 0.3, canMat, 0.28, bodyCY + 0.02, 0, 10);
+    canSpout.name = `friedhof-p57-wasser-kanne-${ci}-auslauf`;
+    canSpout.rotation.z = Math.PI / 2;
+    const rose = new THREE.Mesh(new THREE.ConeGeometry(0.07, 0.1, 12), canDarkMat);
+    rose.name = `friedhof-p57-wasser-kanne-${ci}-brause`;
+    rose.position.set(0.46, bodyCY + 0.02, 0);
+    rose.rotation.z = -Math.PI / 2;
+    rose.castShadow = true;
+    can.add(rose);
+    for (const hx of [-0.13, 0.13]) {
+      part(can, 0.04, 0.16, 0.04, canDarkMat, hx, WA.can.bodyTopY + 0.08, 0)
+        .name = `friedhof-p57-wasser-kanne-${ci}-griffpfosten`;
+    }
+    part(can, 0.3, 0.04, 0.04, canDarkMat, 0, WA.can.bodyTopY + 0.16, 0)
+      .name = `friedhof-p57-wasser-kanne-${ci}-griff`;
+  });
+  /* ----- (4) 4 Zypressen und 2 Naturstein-Baenke ----- */
+  const CYP = C.cypresses;
+  const BEN = C.benches;
+  const cgDef = L.cypressGroup;
+  const cgGy = hAt(cgDef.x, cgDef.z);
+  const cypressGroup = sub(root, 'zypressen-baenke', {
+    kind: 'zypressenBaenke', id: cgDef.id, label: cgDef.label,
+    x: cgDef.x, z: cgDef.z, ry: cgDef.ry, groundY: cgGy,
+    footprint: cgDef.footprint, footprintR: cgDef.footprintR,
+    railDistM: cgDef.railDistM,
+    cypressCount: CYP.count, benchCount: BEN.count, cypressTopY: CYP.totalH
+  });
+  cypressGroup.position.set(cgDef.x, cgGy, cgDef.z);
+  cypressGroup.rotation.y = cgDef.ry || 0;
+  const cypressMat = stdMat(CYP.color, 0.95, 0);
+  const trunkMat = stdMat(CYP.trunkColor, 0.9, 0);
+  const benchStoneMat = stdMat(BEN.stoneColor, 0.95, 0);
+  const benchDarkMat = stdMat(BEN.stoneDarkColor, 0.95, 0);
+  for (const def of L.cypresses) {
+    const gy = hAt(def.x, def.z);
+    const g = sub(cypressGroup, `zypresse-${def.id}`, {
+      kind: 'zypresse', id: def.id, label: def.label,
+      x: def.x, z: def.z, ry: def.ry, groundY: gy,
+      footprint: def.footprint, footprintR: def.footprintR,
+      totalH: CYP.totalH, topY: gy + CYP.totalH
+    });
+    g.position.set(def.x - cgDef.x, gy - cgGy, def.z - cgDef.z);
+    g.rotation.y = def.ry || 0;
+    cyl(g, 0.05, 0.07, CYP.trunkH, trunkMat, 0, CYP.trunkH / 2, 0, 10)
+      .name = `friedhof-p57-zypresse-${def.id}-stamm`;
+    const cone = new THREE.Mesh(new THREE.ConeGeometry(CYP.coneR, CYP.coneH, 12), cypressMat);
+    cone.name = `friedhof-p57-zypresse-${def.id}-krone`;
+    cone.position.set(0, CYP.trunkH + CYP.coneH / 2, 0);
+    cone.castShadow = true;
+    cone.receiveShadow = true;
+    g.add(cone);
+  }
+  for (const def of L.benches) {
+    const gy = hAt(def.x, def.z);
+    const g = sub(cypressGroup, `steinbank-${def.id}`, {
+      kind: 'natursteinBank', id: def.id, label: def.label,
+      x: def.x, z: def.z, ry: def.ry, groundY: gy,
+      footprint: def.footprint, footprintR: def.footprintR,
+      totalH: BEN.totalH, topY: gy + BEN.totalH
+    });
+    g.position.set(def.x - cgDef.x, gy - cgGy, def.z - cgDef.z);
+    g.rotation.y = def.ry || 0;
+    const legH = BEN.seatTopY - BEN.seatH;
+    for (const lx of [-0.7, 0.7]) {
+      part(g, 0.12, legH, 0.4, benchDarkMat, lx, legH / 2, 0)
+        .name = `friedhof-p57-bank-${def.id}-fuss`;
+    }
+    part(g, BEN.len, BEN.seatH, BEN.widthM, benchStoneMat,
+      0, legH + BEN.seatH / 2, 0)
+      .name = `friedhof-p57-bank-${def.id}-sitz`;
+  }
+  root.userData.groupCount = root.children.length;
+  root.userData.gateCount = 1;
+  root.userData.pillarCount = G.pillarCount;
+  root.userData.wingCount = G.wingCount;
+  root.userData.archCount = 1;
+  root.userData.lanternCount = 1;
+  root.userData.belfryCount = 1;
+  root.userData.postCount = B.postCount;
+  root.userData.bellCount = 1;
+  root.userData.roofCount = 1;
+  root.userData.crossCount = 1;
+  root.userData.windowCount = 1;
+  root.userData.waterCount = 1;
+  root.userData.basinCount = 1;
+  root.userData.pumpCount = 1;
+  root.userData.standCount = 1;
+  root.userData.canCount = WA.can.count;
+  root.userData.cypressCount = L.cypresses.length;
+  root.userData.benchCount = L.benches.length;
+  root.userData.gateGroundY = gateGy;
+  root.userData.belfryGroundY = belfryGy;
+  root.userData.waterGroundY = waterGy;
+  root.userData.cypressGroundY = cgGy;
+  root.userData.lanternMaterials = lanternMaterials;
+  root.userData.windowMaterials = windowMaterials;
+  root.traverse((o) => { o.userData.isDynamicEffect = true; });
+  return root;
+}
+/* Schaltet Torlaterne und Gedenkfenster ueber
+   cemeteryBelfryP57GlowAt (tags 0,35, abends/nachts 2,2) und
+   laesst die Bronze-Glocke leicht ueber elapsed pendeln
+   (Amplitude 0,06 rad, nicht-finite Werte = Ruhelage 0).
+   Ohne Baum: Zaehler 0, Intensitaet und Winkel trotzdem als
+   reine Regeln zurueckgegeben. */
+export function updateCemeteryBelfryP57(p57, hour, elapsed) {
+  const glowIntensity = cemeteryBelfryP57GlowAt(hour);
+  const eRaw = Number(elapsed);
+  const eNorm = Number.isFinite(eRaw) ? eRaw : 0;
+  const bellAngle = CEMETERY_BELFRY_P57_CFG.belfry.bell.swingAmp
+    * Math.sin(eNorm * CEMETERY_BELFRY_P57_CFG.belfry.bell.swingSpeed);
+  let lanternFaces = 0;
+  let windowFaces = 0;
+  let bells = 0;
+  if (p57 && typeof p57.traverse === 'function') {
+    p57.traverse((o) => {
+      if (!o || !o.userData) return;
+      if (o.material && ('emissiveIntensity' in o.material)) {
+        if (o.userData.isCemeteryBelfryP57Lantern) {
+          o.material.emissiveIntensity = glowIntensity;
+          lanternFaces++;
+        }
+        if (o.userData.isCemeteryBelfryP57Window) {
+          o.material.emissiveIntensity = glowIntensity;
+          windowFaces++;
+        }
+      }
+      if (o.userData.isCemeteryBelfryP57Bell) {
+        o.rotation.z = bellAngle;
+        bells++;
+      }
+    });
+  }
+  return { lanternFaces, windowFaces, bells, glowIntensity, bellAngle };
+}
+/* ---- Grafik-Detail Pfeiler 58 (Web, 1:1-Massstab, Spieler
+   1,75 m): Feuerwehr-Uebungsplatz suedlich des Feuerwehrhauses
+   (P23, -168, 85) mit Steigerturm (3 Balkone, Brustungen exakt
+   2,60 / 5,20 / 7,60 m, Pultdach bis 8,80 m, Steckleiter 6,50 m,
+   Hof-Flutlicht 7,80..8,10 m), Katastrophenschutz-Sirenenmast
+   (Stahlmast 7,00 m, Pilzkappe 7,45 m, Schaltkasten 0,40..1,65 m
+   mit pulsierender Status-LED), Schlauch-Waschbecken mit
+   Hydranten-Insel (Rinne 0,35 m, 2 Hydranten 1,15 m, Trocken-
+   gestell 2,25 m mit 2 Schlauchrollen) und rot-weisser Jugend-
+   feuerwehr-Geraeteschuppen (Waende 2,85 m, Tuer 2,35 m hoch,
+   Pultdach 3,15 m, Schild JUGENDFEUERWEHR 2,40..2,75 m, 2 Pylonen
+   0,75 m) als EINE Gruppe `hesepe-fire-training-p58`
+   (userData.isDynamicEffect = true, 0 neue PointLights, stati-
+   sches Budget unveraendert). Alle Hoehen exakt ab heightAt(x, z)
+   (Standard: groundHeightAt), alle Teile >= 4,5 m ab jeder
+   Fahrbahnmitte und frei von Feuerwehr/Sportplatz (P23/P38),
+   Haeusern, Baeumen, Feldern und allen Bestands-Pfeilern.
+   Flutlicht-Linse und Schild laufen ueber emissive nach
+   fireTrainingP58GlowAt (Tag 0,35 / Nacht 2,2), die Status-LED
+   pulsiert zusaetzlich ueber elapsed. ---- */
+export const FIRE_TRAINING_P58_CFG = {
+  reference: { playerH: 1.75 },
+  clearance: { minRoadClearM: 4.5 },
+  tower: {
+    socketH: 0.45, socketTopY: 0.45, socketW: 3.9, socketD: 4.3,
+    corpusW: 3.2, corpusD: 3.6, corpusBottomY: 0.45, corpusTopY: 8.1,
+    roofTopY: 8.8, roofThick: 0.18, roofW: 3.9, roofLen: 4.3, roofAngle: 0.14,
+    balconies: [
+      { id: 'ebene-1', floorTopY: 1.7, parapetTopY: 2.6 },
+      { id: 'ebene-2', floorTopY: 4.3, parapetTopY: 5.2 },
+      { id: 'ebene-3', floorTopY: 6.7, parapetTopY: 7.6 }
+    ],
+    balconyWidth: 3, balconyDepth: 0.95, balconySlabThick: 0.14,
+    parapetThick: 0.08, railThick: 0.07,
+    ladder: {
+      bottomY: 0, topY: 6.5, lengthM: 6.5, railSep: 0.44,
+      rungStep: 0.325, offsetX: 1.8
+    },
+    floodlight: {
+      bottomY: 7.8, topY: 8.1, headH: 0.3, headW: 0.95, headD: 0.16,
+      dayIntensity: 0.35, nightIntensity: 2.2,
+      lampColor: 0xfff2cf, frameColor: 0x2e3236
+    },
+    wallColor: 0xc9c1ae, roofColor: 0x4a5058,
+    concreteColor: 0x9a9484, concreteDarkColor: 0x7d786a,
+    steelColor: 0x2e3236, aluColor: 0xb8bcc2,
+    glassColor: 0x2e3d46, doorColor: 0x8a3324
+  },
+  siren: {
+    socketH: 0.3, socketR: 0.28,
+    poleBottomY: 0.3, poleTopY: 7, poleRTop: 0.07, poleRBot: 0.11,
+    capBottomY: 7.15, capTopY: 7.45, capH: 0.3,
+    capRTop: 0.38, capRBot: 0.58, rimR: 0.6, rimH: 0.06, rimCentreY: 7.18,
+    box: { bottomY: 0.4, topY: 1.65, heightM: 1.25, widthM: 0.7, depthM: 0.35, offsetX: 0.62 },
+    led: {
+      r: 0.045, centreY: 1.42, dayBase: 0.5, nightBase: 1.4,
+      pulseAmp: 1.6, pulseSpeed: Math.PI, color: 0xff3b30
+    },
+    mastColor: 0x767c82, steelDarkColor: 0x2e3236,
+    capColor: 0xd8d3c4, boxColor: 0xc1271b, boxDarkColor: 0x7a1a12
+  },
+  island: {
+    padW: 7, padD: 4.6, padH: 0.06,
+    rinne: {
+      centreZ: -0.55, widthM: 5.6, depthM: 1.9, wallTopY: 0.35,
+      wallThick: 0.18, floorTopY: 0.18, waterY: 0.2
+    },
+    hydrants: [
+      { id: 'nordwest', dx: -2.55, dz: -1.95 },
+      { id: 'nordost', dx: 2.55, dz: -1.95 }
+    ],
+    hydrant: { totalH: 1.15 },
+    rack: { centreZ: 1.15, postX: 1.7, postZ: 0.38, topY: 2.25, bottomY: 0.06, postSize: 0.09 },
+    rolls: [
+      { id: 'rolle-west', dx: -0.85, dz: 1.15 },
+      { id: 'rolle-ost', dx: 0.85, dz: 1.15 }
+    ],
+    roll: { r: 0.3, widthM: 0.22, centreY: 1.78, hubR: 0.09 },
+    concreteColor: 0x9a9484, concreteDarkColor: 0x7d786a,
+    padColor: 0x8f897b, waterColor: 0x39505a,
+    redColor: 0xc1271b, redDarkColor: 0x8a1f16,
+    yellowColor: 0xe3b505, steelColor: 0x2e3236
+  },
+  shed: {
+    padW: 6.4, padD: 4.4, padH: 0.08,
+    wallW: 5.6, wallD: 3.6, wallBottomY: 0.08, wallTopY: 2.85, wallThick: 0.12,
+    door: { centreX: -1.35, widthM: 0.95, heightM: 2.35 },
+    roofTopY: 3.15, roofThick: 0.12, roofW: 6.2, roofLen: 4.2, roofAngle: 0.12,
+    sign: {
+      panelY0: 2.4, panelY1: 2.75, panelH: 0.35, panelW: 3.4, centreX: 0.45,
+      text: 'JUGENDFEUERWEHR', bg: '#c1271b', fg: '#ffffff',
+      dayIntensity: 0.35, nightIntensity: 2.2
+    },
+    cones: [
+      { id: 'tor-west', dx: -2.35, dz: 2.55 },
+      { id: 'tor-ost', dx: -0.35, dz: 2.55 }
+    ],
+    cone: { totalH: 0.75 },
+    wallColor: 0xe9e3d5, redColor: 0xc1271b, roofColor: 0x4a5058,
+    padColor: 0x8f897b, whiteColor: 0xf5f2e6,
+    darkColor: 0x2e3236, glassColor: 0x2e3d46
+  }
+};
+export const FIRE_TRAINING_P58_LAYOUT = {
+  tower: {
+    id: 'feuerwehr-steigerturm', label: 'Feuerwehr-Steigerturm mit drei Balkonen',
+    x: -182, z: 110, ry: 0, footprintR: 3.6,
+    footprint: { hw: 2.15, hd: 2.85 }
+  },
+  siren: {
+    id: 'sirenenmast-katastrophenschutz', label: 'Katastrophenschutz-Sirenenmast mit Pilzsirene',
+    x: -160, z: 110, ry: 0, footprintR: 1.25,
+    footprint: { hw: 1.05, hd: 0.65 }
+  },
+  island: {
+    id: 'schlauch-hydranten-insel', label: 'Schlauch-Waschbecken und Hydranten-Insel',
+    x: -171, z: 119, ry: 0, footprintR: 4.2,
+    footprint: { hw: 3.5, hd: 2.3 }
+  },
+  shed: {
+    id: 'jugendfeuerwehr-geraeteschuppen', label: 'Jugendfeuerwehr-Geraeteschuppen',
+    x: -150, z: 119, ry: 0, footprintR: 4.4,
+    footprint: { hw: 3.3, hd: 2.9 }
+  }
+};
+export function fireTrainingP58GlowAt(hour) {
+  return ruralLightOnAt(hour)
+    ? FIRE_TRAINING_P58_CFG.tower.floodlight.nightIntensity
+    : FIRE_TRAINING_P58_CFG.tower.floodlight.dayIntensity;
+}
+/* Alle Teile als EINE Gruppe `hesepe-fire-training-p58`
+   (userData.isDynamicEffect = true, 0 neue PointLights) mit
+   4 Untergruppen (Steigerturm, Sirenenmast, Hydranten-Insel
+   und Geraeteschuppen). Jede Untergruppe steht exakt auf
+   heightAt(x, z) (Standard: groundHeightAt) und traegt
+   kind/id/label/x/z/ry/groundY/Fussabdruck in ihren userData;
+   Hof-Flutlicht-Linse, Schuppen-Schild und Status-LED werden
+   von updateFireTrainingP58 ueber emissiveIntensity und
+   elapsed geschaltet. */
+export function createFireTrainingP58(heightAt = groundHeightAt) {
+  const hAt = typeof heightAt === 'function' ? heightAt : groundHeightAt;
+  const C = FIRE_TRAINING_P58_CFG;
+  const L = FIRE_TRAINING_P58_LAYOUT;
+  const root = new THREE.Group();
+  root.name = 'hesepe-fire-training-p58';
+  root.userData.isDynamicEffect = true;
+  const part = (parent, w, h, d, mat, x, y, z, ry = 0) => {
+    const m = boxMesh(parent, w, h, d, mat, x, y, z, ry);
+    m.castShadow = true;
+    return m;
+  };
+  const cyl = (parent, rTop, rBot, h, mat, x, y, z, seg = 14) => {
+    const m = new THREE.Mesh(new THREE.CylinderGeometry(rTop, rBot, h, seg), mat);
+    m.position.set(x, y, z);
+    m.castShadow = true;
+    m.receiveShadow = true;
+    parent.add(m);
+    return m;
+  };
+  const sub = (parent, name, userData) => {
+    const g = new THREE.Group();
+    g.name = name;
+    g.userData = { isDynamicEffect: true, isFireTrainingP58: true, ...userData };
+    parent.add(g);
+    return g;
+  };
+  const makeGlowFaceMat = (canvasW, canvasH, draw, fallbackColor, emissiveHex, dayIntensity) => {
+    if (typeof document !== 'undefined' && document.createElement) {
+      const cv = document.createElement('canvas');
+      cv.width = canvasW;
+      cv.height = canvasH;
+      draw(cv.getContext('2d'), canvasW, canvasH);
+      const tex = new THREE.CanvasTexture(cv);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      tex.anisotropy = 4;
+      return new THREE.MeshStandardMaterial({
+        map: tex, emissive: 0xffffff, emissiveMap: tex,
+        emissiveIntensity: dayIntensity, roughness: 0.4, metalness: 0
+      });
+    }
+    return new THREE.MeshStandardMaterial({
+      color: fallbackColor, emissive: emissiveHex,
+      emissiveIntensity: dayIntensity, roughness: 0.4, metalness: 0
+    });
+  };
+  /* ----- (1) Feuerwehr-Steigerturm, Pultdach bis 8,80 m ----- */
+  const T = C.tower;
+  const towerDef = L.tower;
+  const towerGy = hAt(towerDef.x, towerDef.z);
+  const tower = sub(root, 'feuerwehr-steigerturm', {
+    kind: 'feuerwehrSteigerturm', id: towerDef.id, label: towerDef.label,
+    x: towerDef.x, z: towerDef.z, ry: towerDef.ry, groundY: towerGy,
+    footprint: towerDef.footprint, footprintR: towerDef.footprintR,
+    socketTopY: towerGy + T.socketTopY, corpusTopY: towerGy + T.corpusTopY,
+    roofTopY: towerGy + T.roofTopY,
+    balconyTopYs: T.balconies.map((b) => towerGy + b.parapetTopY),
+    balconyFloorTopYs: T.balconies.map((b) => towerGy + b.floorTopY),
+    balconyCount: T.balconies.length,
+    ladderTopY: towerGy + T.ladder.topY,
+    floodlightBottomY: towerGy + T.floodlight.bottomY,
+    floodlightTopY: towerGy + T.floodlight.topY
+  });
+  tower.position.set(towerDef.x, towerGy, towerDef.z);
+  tower.rotation.y = towerDef.ry || 0;
+  const towerWallMat = stdMat(T.wallColor, 0.92, 0);
+  const towerConcreteMat = stdMat(T.concreteColor, 0.95, 0);
+  const towerConcreteDarkMat = stdMat(T.concreteDarkColor, 0.95, 0);
+  const towerSteelMat = stdMat(T.steelColor, 0.5, 0.6);
+  const towerRoofMat = stdMat(T.roofColor, 0.6, 0.3);
+  const towerAluMat = stdMat(T.aluColor, 0.35, 0.7);
+  const towerGlassMat = stdMat(T.glassColor, 0.25, 0.3);
+  const towerDoorMat = stdMat(T.doorColor, 0.55, 0.2);
+  const socket = part(tower, T.socketW, T.socketH, T.socketD, towerConcreteMat,
+    0, T.socketH / 2, 0);
+  socket.name = 'feuerwehr-uebung-p58-turmsockel';
+  socket.castShadow = false;
+  part(tower, T.socketW - 0.4, 0.03, 0.1, towerConcreteDarkMat,
+    0, T.socketTopY + 0.015, T.socketD / 2 - 0.18)
+    .name = 'feuerwehr-uebung-p58-turmsockel-kante';
+  const corpusH = T.corpusTopY - T.corpusBottomY;
+  const corpusCY = T.corpusBottomY + corpusH / 2;
+  part(tower, T.corpusW, corpusH, T.corpusD, towerWallMat, 0, corpusCY, 0)
+    .name = 'feuerwehr-uebung-p58-turmkorpus';
+  for (const cx of [-1, 1]) {
+    for (const cz of [-1, 1]) {
+      const tag = `${cx < 0 ? 'west' : 'ost'}-${cz < 0 ? 'nord' : 'sued'}`;
+      part(tower, 0.18, corpusH, 0.18, towerConcreteDarkMat,
+        cx * (T.corpusW / 2 - 0.09), corpusCY, cz * (T.corpusD / 2 - 0.09))
+        .name = `feuerwehr-uebung-p58-turmecke-${tag}`;
+    }
+  }
+  const tRoofHalfY = (T.roofThick * Math.cos(T.roofAngle)
+    + T.roofLen * Math.sin(T.roofAngle)) / 2;
+  const tRoofCY = T.roofTopY - tRoofHalfY;
+  const tRoof = part(tower, T.roofW, T.roofThick, T.roofLen, towerRoofMat,
+    0, tRoofCY, 0);
+  tRoof.name = 'feuerwehr-uebung-p58-turmdach';
+  tRoof.rotation.x = T.roofAngle;
+  part(tower, T.roofW, 0.16, 0.08, towerSteelMat,
+    0, tRoofCY - (T.roofLen / 2) * Math.sin(T.roofAngle) - 0.02,
+    (T.roofLen / 2) * Math.cos(T.roofAngle) + 0.02)
+    .name = 'feuerwehr-uebung-p58-turmdach-traufe';
+  /* 3 Balkone an der Suedseite: Boeden exakt 1,70 / 4,30 / 6,70,
+     Brustungen exakt 2,60 / 5,20 / 7,60 (Handlauf-Oberkante). */
+  const balconySlabD = T.balconyDepth + 0.1;
+  const balconySlabCZ = T.corpusD / 2 + T.balconyDepth / 2 - 0.05;
+  const balconyFrontZ = T.corpusD / 2 + T.balconyDepth;
+  T.balconies.forEach((b, bi) => {
+    const lvl = bi + 1;
+    const parapetH = b.parapetTopY - b.floorTopY;
+    const parapetCY = b.floorTopY + parapetH / 2;
+    part(tower, T.balconyWidth, T.balconySlabThick, balconySlabD, towerConcreteMat,
+      0, b.floorTopY - T.balconySlabThick / 2, balconySlabCZ)
+      .name = `feuerwehr-uebung-p58-balkon-${lvl}-boden`;
+    for (const sx of [-1, 1]) {
+      const strebe = part(tower, 0.1, 0.62, 0.1, towerSteelMat,
+        sx * 1.15, b.floorTopY - 0.32, balconyFrontZ - 0.58);
+      strebe.name = `feuerwehr-uebung-p58-balkon-${lvl}-strebe-${sx < 0 ? 'west' : 'ost'}`;
+      strebe.rotation.x = 0.72;
+    }
+    part(tower, T.balconyWidth, parapetH, T.parapetThick, towerSteelMat,
+      0, parapetCY, balconyFrontZ - T.parapetThick / 2)
+      .name = `feuerwehr-uebung-p58-balkon-${lvl}-brustung-vorne`;
+    for (const sx of [-1, 1]) {
+      part(tower, T.parapetThick, parapetH, T.balconyDepth, towerSteelMat,
+        sx * (T.balconyWidth / 2 - T.parapetThick / 2), parapetCY, balconySlabCZ)
+        .name = `feuerwehr-uebung-p58-balkon-${lvl}-brustung-${sx < 0 ? 'west' : 'ost'}`;
+    }
+    part(tower, T.balconyWidth + 0.08, T.railThick, 0.14, towerAluMat,
+      0, b.parapetTopY - T.railThick / 2, balconyFrontZ - T.parapetThick / 2)
+      .name = `feuerwehr-uebung-p58-balkon-${lvl}-handlauf-vorne`;
+    for (const sx of [-1, 1]) {
+      part(tower, 0.14, T.railThick, T.balconyDepth + 0.08, towerAluMat,
+        sx * (T.balconyWidth / 2 - T.parapetThick / 2),
+        b.parapetTopY - T.railThick / 2, balconySlabCZ)
+        .name = `feuerwehr-uebung-p58-balkon-${lvl}-handlauf-${sx < 0 ? 'west' : 'ost'}`;
+    }
+    [-1.2, -0.6, 0, 0.6, 1.2].forEach((gx, gi) => {
+      part(tower, 0.06, parapetH - 0.18, 0.03, towerAluMat,
+        gx, parapetCY, balconyFrontZ + 0.005)
+        .name = `feuerwehr-uebung-p58-balkon-${lvl}-stab-${gi}`;
+    });
+  });
+  /* Tuer an der Ostseite mit Stufe, Fenster je Etage west/ost-nord. */
+  part(tower, 0.08, 2.1, 0.95, towerDoorMat,
+    T.corpusW / 2 + 0.04, T.corpusBottomY + 1.05, 1.0)
+    .name = 'feuerwehr-uebung-p58-turmtuer';
+  part(tower, 0.06, 0.05, 0.22, towerSteelMat,
+    T.corpusW / 2 + 0.1, 1.45, 0.65)
+    .name = 'feuerwehr-uebung-p58-tuertgriff';
+  part(tower, 0.5, 0.18, 1.15, towerConcreteDarkMat,
+    T.corpusW / 2 + 0.25, 0.09, 1.0)
+    .name = 'feuerwehr-uebung-p58-tuerstufe';
+  [2.2, 4.8, 7.1].forEach((wy, wi) => {
+    for (const side of [-1, 1]) {
+      const tag = side < 0 ? 'west' : 'ost';
+      const wz = side < 0 ? -0.6 : -1.0;
+      part(tower, 0.06, 1.0, 0.9, towerGlassMat,
+        side * (T.corpusW / 2 + 0.03), wy, wz)
+        .name = `feuerwehr-uebung-p58-turmfenster-${wi + 1}-${tag}`;
+      part(tower, 0.12, 0.07, 1.02, towerConcreteDarkMat,
+        side * (T.corpusW / 2 + 0.06), wy - 0.535, wz)
+        .name = `feuerwehr-uebung-p58-fensterbank-${wi + 1}-${tag}`;
+    }
+  });
+  /* Alu-Steckleiter an der Ostseite, Schienen exakt 0..6,50 m. */
+  const LD = T.ladder;
+  const ladder = sub(tower, 'steckleiter', {
+    kind: 'steckleiter', id: towerDef.id, label: towerDef.label,
+    x: towerDef.x, z: towerDef.z, ry: 0, groundY: towerGy,
+    bottomY: towerGy + LD.bottomY, topY: towerGy + LD.topY, lengthM: LD.lengthM
+  });
+  ladder.position.set(0, 0, 0);
+  const ladderH = LD.topY - LD.bottomY;
+  for (const sz of [-1, 1]) {
+    part(ladder, 0.07, ladderH, 0.045, towerAluMat,
+      LD.offsetX, LD.bottomY + ladderH / 2, sz * (LD.railSep / 2))
+      .name = `feuerwehr-uebung-p58-leiter-schiene-${sz < 0 ? 'nord' : 'sued'}`;
+  }
+  let rungIdx = 0;
+  for (let ry2 = LD.bottomY + LD.rungStep; ry2 < LD.topY - 1e-9; ry2 += LD.rungStep) {
+    const rung = cyl(ladder, 0.022, 0.022, LD.railSep, towerAluMat,
+      LD.offsetX, ry2, 0, 8);
+    rung.name = `feuerwehr-uebung-p58-leiter-sprosse-${rungIdx}`;
+    rung.rotation.x = Math.PI / 2;
+    rungIdx++;
+  }
+  [1.5, 3.5, 5.5].forEach((hy, hi) => {
+    part(ladder, 0.2, 0.06, 0.5, towerSteelMat, LD.offsetX - 0.1, hy, 0)
+      .name = `feuerwehr-uebung-p58-leiter-halter-${hi}`;
+  });
+  /* Warmes Hof-Flutlicht ueber dem obersten Balkon, 7,80..8,10 m. */
+  const FL = T.floodlight;
+  const floodCY = (FL.bottomY + FL.topY) / 2;
+  part(tower, 0.1, 0.1, 0.26, towerSteelMat,
+    0.9, floodCY, T.corpusD / 2 + 0.13)
+    .name = 'feuerwehr-uebung-p58-hof-flutlicht-arm';
+  part(tower, FL.headW, FL.headH, FL.headD, stdMat(FL.frameColor, 0.5, 0.5),
+    0.9, floodCY, T.corpusD / 2 + 0.34)
+    .name = 'feuerwehr-uebung-p58-hof-flutlicht-gehaeuse';
+  const floodMat = new THREE.MeshStandardMaterial({
+    color: FL.lampColor, emissive: 0xffd9a0,
+    emissiveIntensity: FL.dayIntensity, roughness: 0.4, metalness: 0
+  });
+  const floodLens = new THREE.Mesh(new THREE.PlaneGeometry(0.8, 0.22), floodMat);
+  floodLens.name = 'feuerwehr-uebung-p58-hof-flutlicht-linse';
+  floodLens.position.set(0.9, floodCY, T.corpusD / 2 + 0.34 + FL.headD / 2 + 0.005);
+  floodLens.castShadow = false;
+  floodLens.userData = {
+    isFireTrainingP58: true, isFireTrainingP58FloodlightLens: true,
+    kind: 'hofFlutlichtLinse', id: towerDef.id,
+    bottomY: FL.bottomY, topY: FL.topY
+  };
+  tower.add(floodLens);
+  const floodMaterials = [floodMat];
+  /* ----- (2) Sirenenmast: Stahlmast 7,00 m, Pilzkappe 7,45 m ----- */
+  const SI = C.siren;
+  const sirenDef = L.siren;
+  const sirenGy = hAt(sirenDef.x, sirenDef.z);
+  const siren = sub(root, 'sirenenmast-katastrophenschutz', {
+    kind: 'sirenenmast', id: sirenDef.id, label: sirenDef.label,
+    x: sirenDef.x, z: sirenDef.z, ry: sirenDef.ry, groundY: sirenGy,
+    footprint: sirenDef.footprint, footprintR: sirenDef.footprintR,
+    poleTopY: sirenGy + SI.poleTopY, capTopY: sirenGy + SI.capTopY,
+    boxBottomY: sirenGy + SI.box.bottomY, boxTopY: sirenGy + SI.box.topY
+  });
+  siren.position.set(sirenDef.x, sirenGy, sirenDef.z);
+  siren.rotation.y = sirenDef.ry || 0;
+  const mastMat = stdMat(SI.mastColor, 0.45, 0.65);
+  const sirenDarkMat = stdMat(SI.steelDarkColor, 0.5, 0.6);
+  const capMat = stdMat(SI.capColor, 0.55, 0.25);
+  cyl(siren, SI.socketR, SI.socketR + 0.04, SI.socketH, towerConcreteMat,
+    0, SI.socketH / 2, 0, 18).name = 'feuerwehr-uebung-p58-sirenenmast-sockel';
+  cyl(siren, 0.2, 0.2, 0.06, sirenDarkMat, 0, SI.poleBottomY + 0.03, 0, 18)
+    .name = 'feuerwehr-uebung-p58-sirenenmast-flansch';
+  const poleH = SI.poleTopY - SI.poleBottomY;
+  cyl(siren, SI.poleRTop, SI.poleRBot, poleH, mastMat,
+    0, SI.poleBottomY + poleH / 2, 0, 14)
+    .name = 'feuerwehr-uebung-p58-sirenenmast-stahlmast';
+  for (let pk = 0; pk < 6; pk++) {
+    part(siren, 0.16, 0.04, 0.04, sirenDarkMat, 0, 1.2 + pk * 1.0, 0.13)
+      .name = `feuerwehr-uebung-p58-sirenenmast-sprosse-${pk}`;
+  }
+  part(siren, 0.3, 0.4, 0.03, stdMat(0xe3b505, 0.6, 0.1), 0, 2.3, 0.15)
+    .name = 'feuerwehr-uebung-p58-sirenenmast-warnschild';
+  part(siren, 0.05, 0.22, 0.015, sirenDarkMat, 0, 2.32, 0.17)
+    .name = 'feuerwehr-uebung-p58-sirenenmast-warnzeichen';
+  cyl(siren, 0.09, 0.09, SI.capBottomY - SI.poleTopY, sirenDarkMat,
+    0, (SI.poleTopY + SI.capBottomY) / 2, 0, 12)
+    .name = 'feuerwehr-uebung-p58-sirenenmast-kappenstiel';
+  cyl(siren, SI.capRTop, SI.capRBot, SI.capH, capMat,
+    0, SI.capBottomY + SI.capH / 2, 0, 24)
+    .name = 'feuerwehr-uebung-p58-sirenenmast-pilzkappe';
+  cyl(siren, SI.rimR, SI.rimR, SI.rimH, sirenDarkMat,
+    0, SI.rimCentreY, 0, 24).name = 'feuerwehr-uebung-p58-sirenenmast-kappenrand';
+  for (let sk = 0; sk < 6; sk++) {
+    const sa = (sk / 6) * Math.PI * 2;
+    const slot = part(siren, 0.16, 0.05, 0.1, sirenDarkMat,
+      Math.cos(sa) * 0.52, 7.22, Math.sin(sa) * 0.52);
+    slot.name = `feuerwehr-uebung-p58-sirenenmast-schallschlitz-${sk}`;
+    slot.rotation.y = -sa;
+  }
+  /* Roter Schaltkasten 0,40..1,65 m mit Status-LED. */
+  const BX = SI.box;
+  const switchBox = sub(siren, 'schaltkasten', {
+    kind: 'schaltkasten', id: sirenDef.id, label: sirenDef.label,
+    x: sirenDef.x + BX.offsetX, z: sirenDef.z, ry: 0, groundY: sirenGy,
+    bottomY: sirenGy + BX.bottomY, topY: sirenGy + BX.topY
+  });
+  switchBox.position.set(BX.offsetX, 0, 0);
+  const boxRedMat = stdMat(SI.boxColor, 0.45, 0.25);
+  const boxDarkMat = stdMat(SI.boxDarkColor, 0.5, 0.3);
+  for (const sx of [-1, 1]) {
+    part(switchBox, 0.08, BX.bottomY, 0.08, sirenDarkMat, sx * 0.22, BX.bottomY / 2, 0)
+      .name = `feuerwehr-uebung-p58-schaltkasten-pfosten-${sx < 0 ? 'west' : 'ost'}`;
+  }
+  part(switchBox, BX.widthM, BX.heightM, BX.depthM, boxRedMat,
+    0, BX.bottomY + BX.heightM / 2, 0)
+    .name = 'feuerwehr-uebung-p58-schaltkasten-koerper';
+  part(switchBox, BX.widthM - 0.12, BX.heightM - 0.15, 0.04, boxDarkMat,
+    0, BX.bottomY + BX.heightM / 2, BX.depthM / 2 + 0.02)
+    .name = 'feuerwehr-uebung-p58-schaltkasten-tuer';
+  part(switchBox, BX.widthM + 0.06, 0.07, BX.depthM + 0.06, boxDarkMat,
+    0, BX.topY - 0.035, 0)
+    .name = 'feuerwehr-uebung-p58-schaltkasten-deckel';
+  part(switchBox, 0.05, 0.18, 0.05, sirenDarkMat, 0.24, 1.02, BX.depthM / 2 + 0.06)
+    .name = 'feuerwehr-uebung-p58-schaltkasten-griff';
+  [0.55, 0.65, 0.75].forEach((vy, vi) => {
+    part(switchBox, 0.4, 0.04, 0.02, sirenDarkMat, -0.05, vy, BX.depthM / 2 + 0.045)
+      .name = `feuerwehr-uebung-p58-schaltkasten-lueftung-${vi}`;
+  });
+  const ledBezel = cyl(switchBox, 0.065, 0.065, 0.03, sirenDarkMat,
+    0.18, SI.led.centreY, BX.depthM / 2 + 0.04, 14);
+  ledBezel.name = 'feuerwehr-uebung-p58-status-led-fassung';
+  ledBezel.rotation.x = Math.PI / 2;
+  const ledMat = new THREE.MeshStandardMaterial({
+    color: 0x7a0f0a, emissive: SI.led.color,
+    emissiveIntensity: SI.led.dayBase, roughness: 0.35, metalness: 0
+  });
+  const ledMesh = new THREE.Mesh(new THREE.SphereGeometry(SI.led.r, 12, 8), ledMat);
+  ledMesh.name = 'feuerwehr-uebung-p58-status-led';
+  ledMesh.position.set(0.18, SI.led.centreY, BX.depthM / 2 + 0.055);
+  ledMesh.castShadow = false;
+  ledMesh.userData = {
+    isFireTrainingP58: true, isFireTrainingP58Led: true,
+    kind: 'statusLed', id: sirenDef.id, centreY: SI.led.centreY
+  };
+  switchBox.add(ledMesh);
+  const ledMaterials = [ledMat];
+  /* ----- (3) Schlauch-Waschbecken & Hydranten-Insel ----- */
+  const IS = C.island;
+  const islDef = L.island;
+  const islGy = hAt(islDef.x, islDef.z);
+  const island = sub(root, 'schlauch-hydranten-insel', {
+    kind: 'schlauchHydrantenInsel', id: islDef.id, label: islDef.label,
+    x: islDef.x, z: islDef.z, ry: islDef.ry, groundY: islGy,
+    footprint: islDef.footprint, footprintR: islDef.footprintR,
+    rinneTopY: islGy + IS.rinne.wallTopY, hydrantTopY: islGy + IS.hydrant.totalH,
+    rackTopY: islGy + IS.rack.topY,
+    hydrantCount: IS.hydrants.length, rollCount: IS.rolls.length
+  });
+  island.position.set(islDef.x, islGy, islDef.z);
+  island.rotation.y = islDef.ry || 0;
+  const islPadMat = stdMat(IS.padColor, 1, 0);
+  const islConcreteMat = stdMat(IS.concreteColor, 0.95, 0);
+  const islConcreteDarkMat = stdMat(IS.concreteDarkColor, 0.95, 0);
+  const islSteelMat = stdMat(IS.steelColor, 0.5, 0.6);
+  const islRedMat = stdMat(IS.redColor, 0.45, 0.25);
+  const islRedDarkMat = stdMat(IS.redDarkColor, 0.5, 0.25);
+  const pad = part(island, IS.padW, IS.padH, IS.padD, islPadMat, 0, IS.padH / 2, 0);
+  pad.name = 'feuerwehr-uebung-p58-insel-pad';
+  pad.castShadow = false;
+  const RN = IS.rinne;
+  const rinne = sub(island, 'schlauch-waschbecken', {
+    kind: 'schlauchWaschbecken', id: islDef.id, label: islDef.label,
+    x: islDef.x, z: islDef.z + RN.centreZ, ry: 0, groundY: islGy,
+    topY: islGy + RN.wallTopY, floorTopY: islGy + RN.floorTopY
+  });
+  rinne.position.set(0, 0, RN.centreZ);
+  const rinneWallH = RN.wallTopY - IS.padH;
+  const rinneWallCY = IS.padH + rinneWallH / 2;
+  part(rinne, RN.widthM - RN.wallThick * 2, RN.floorTopY - IS.padH, RN.depthM - RN.wallThick * 2,
+    islConcreteDarkMat, 0, IS.padH + (RN.floorTopY - IS.padH) / 2, 0)
+    .name = 'feuerwehr-uebung-p58-rinne-boden';
+  for (const sz of [-1, 1]) {
+    part(rinne, RN.widthM, rinneWallH, RN.wallThick, islConcreteMat,
+      0, rinneWallCY, sz * (RN.depthM / 2 - RN.wallThick / 2))
+      .name = `feuerwehr-uebung-p58-rinne-wand-${sz < 0 ? 'nord' : 'sued'}`;
+  }
+  for (const sx of [-1, 1]) {
+    part(rinne, RN.wallThick, rinneWallH, RN.depthM - RN.wallThick * 2, islConcreteMat,
+      sx * (RN.widthM / 2 - RN.wallThick / 2), rinneWallCY, 0)
+      .name = `feuerwehr-uebung-p58-rinne-wand-${sx < 0 ? 'west' : 'ost'}`;
+  }
+  const rinneWater = part(rinne, RN.widthM - 0.54, 0.03, RN.depthM - 0.6,
+    stdMat(IS.waterColor, 0.25, 0.1), 0, RN.waterY, 0);
+  rinneWater.name = 'feuerwehr-uebung-p58-rinne-wasser';
+  rinneWater.castShadow = false;
+  part(rinne, 0.5, 0.02, 0.3, islSteelMat, 2.3, RN.floorTopY + 0.01, 0)
+    .name = 'feuerwehr-uebung-p58-rinne-ablauf';
+  /* 2 rote Ueberflur-Hydranten, gesamt exakt 1,15 m ueber Pad. */
+  for (const hd of IS.hydrants) {
+    const hyd = sub(island, `hydrant-${hd.id}`, {
+      kind: 'ueberflurhydrant', id: `hydrant-${hd.id}`, label: islDef.label,
+      x: islDef.x + hd.dx, z: islDef.z + hd.dz, ry: 0, groundY: islGy,
+      totalH: IS.hydrant.totalH, topY: islGy + IS.hydrant.totalH
+    });
+    hyd.position.set(hd.dx, 0, hd.dz);
+    cyl(hyd, 0.23, 0.24, 0.08, islRedDarkMat, 0, IS.padH + 0.04, 0, 18)
+      .name = `feuerwehr-uebung-p58-hydrant-${hd.id}-flansch`;
+    cyl(hyd, 0.145, 0.155, 0.72, islRedMat, 0, 0.14 + 0.36, 0, 18)
+      .name = `feuerwehr-uebung-p58-hydrant-${hd.id}-koerper`;
+    cyl(hyd, 0.1, 0.145, 0.1, islRedMat, 0, 0.91, 0, 18)
+      .name = `feuerwehr-uebung-p58-hydrant-${hd.id}-schulter`;
+    cyl(hyd, 0.055, 0.1, 0.12, islRedDarkMat, 0, 1.02, 0, 14)
+      .name = `feuerwehr-uebung-p58-hydrant-${hd.id}-haube`;
+    cyl(hyd, 0.055, 0.055, 0.07, islSteelMat, 0, 1.115, 0, 6)
+      .name = `feuerwehr-uebung-p58-hydrant-${hd.id}-oberteil`;
+    for (const sx of [-1, 1]) {
+      const capX = cyl(hyd, 0.075, 0.075, 0.12, islRedDarkMat, sx * 0.17, 0.62, 0, 14);
+      capX.name = `feuerwehr-uebung-p58-hydrant-${hd.id}-kappe-${sx < 0 ? 'west' : 'ost'}`;
+      capX.rotation.z = Math.PI / 2;
+    }
+    for (const sz of [-1, 1]) {
+      const capZ = cyl(hyd, 0.085, 0.085, 0.12, islRedDarkMat, 0, 0.62, sz * 0.17, 14);
+      capZ.name = `feuerwehr-uebung-p58-hydrant-${hd.id}-kappe-${sz < 0 ? 'nord' : 'sued'}`;
+      capZ.rotation.x = Math.PI / 2;
+    }
+  }
+  /* Schlauch-Trockengestell 2,25 m mit 2 gelben C-Rollen. */
+  const RK = IS.rack;
+  const rack = sub(island, 'schlauch-trockengestell', {
+    kind: 'schlauchTrockengestell', id: islDef.id, label: islDef.label,
+    x: islDef.x, z: islDef.z + RK.centreZ, ry: 0, groundY: islGy,
+    topY: islGy + RK.topY, bottomY: islGy + RK.bottomY
+  });
+  rack.position.set(0, 0, RK.centreZ);
+  const postH2 = RK.topY - RK.bottomY;
+  for (const px of [-RK.postX, RK.postX]) {
+    for (const pz of [-RK.postZ, RK.postZ]) {
+      const tag = `${px < 0 ? 'west' : 'ost'}-${pz < 0 ? 'nord' : 'sued'}`;
+      part(rack, RK.postSize, postH2, RK.postSize, islSteelMat,
+        px, RK.bottomY + postH2 / 2, pz)
+        .name = `feuerwehr-uebung-p58-gestell-pfosten-${tag}`;
+      part(rack, 0.22, 0.05, 0.22, islSteelMat, px, RK.bottomY + 0.025, pz)
+        .name = `feuerwehr-uebung-p58-gestell-fuss-${tag}`;
+    }
+  }
+  const rackRailCY = RK.topY - 0.045;
+  for (const pz of [-RK.postZ, RK.postZ]) {
+    part(rack, RK.postX * 2 + RK.postSize, 0.09, 0.09, islSteelMat, 0, rackRailCY, pz)
+      .name = `feuerwehr-uebung-p58-gestell-holm-${pz < 0 ? 'nord' : 'sued'}`;
+    part(rack, RK.postX * 2 + RK.postSize, 0.07, 0.07, islSteelMat, 0, 0.55, pz)
+      .name = `feuerwehr-uebung-p58-gestell-strebe-${pz < 0 ? 'nord' : 'sued'}`;
+  }
+  for (const px of [-RK.postX, RK.postX]) {
+    part(rack, 0.09, 0.09, RK.postZ * 2 + RK.postSize, islSteelMat, px, rackRailCY, 0)
+      .name = `feuerwehr-uebung-p58-gestell-querholm-${px < 0 ? 'west' : 'ost'}`;
+  }
+  const rollYellowMat = stdMat(IS.yellowColor, 0.7, 0);
+  for (const rd of IS.rolls) {
+    const rollG = sub(rack, `schlauchrolle-${rd.id}`, {
+      kind: 'schlauchrolle', id: rd.id, label: islDef.label,
+      x: islDef.x + rd.dx, z: islDef.z + rd.dz, ry: 0, groundY: islGy,
+      centreY: islGy + IS.roll.centreY, r: IS.roll.r
+    });
+    rollG.position.set(rd.dx, 0, rd.dz - RK.centreZ);
+    const rollBody = cyl(rollG, IS.roll.r, IS.roll.r, IS.roll.widthM, rollYellowMat,
+      0, IS.roll.centreY, 0, 24);
+    rollBody.name = `feuerwehr-uebung-p58-schlauchrolle-${rd.id}-koerper`;
+    rollBody.rotation.z = Math.PI / 2;
+    const rollHub = cyl(rollG, IS.roll.hubR, IS.roll.hubR, IS.roll.widthM + 0.1,
+      islSteelMat, 0, IS.roll.centreY, 0, 14);
+    rollHub.name = `feuerwehr-uebung-p58-schlauchrolle-${rd.id}-nabe`;
+    rollHub.rotation.z = Math.PI / 2;
+    part(rollG, 0.06, 0.14, 0.04, islSteelMat, 0, IS.roll.centreY + IS.roll.r + 0.07, 0)
+      .name = `feuerwehr-uebung-p58-schlauchrolle-${rd.id}-aufhaengung`;
+  }
+  /* ----- (4) Jugendfeuerwehr-Geraeteschuppen ----- */
+  const SH = C.shed;
+  const shedDef = L.shed;
+  const shedGy = hAt(shedDef.x, shedDef.z);
+  const doorTopRel = SH.wallBottomY + SH.door.heightM;
+  const shed = sub(root, 'jugendfeuerwehr-geraeteschuppen', {
+    kind: 'jugendfeuerwehrSchuppen', id: shedDef.id, label: shedDef.label,
+    x: shedDef.x, z: shedDef.z, ry: shedDef.ry, groundY: shedGy,
+    footprint: shedDef.footprint, footprintR: shedDef.footprintR,
+    wallTopY: shedGy + SH.wallTopY, doorTopY: shedGy + doorTopRel,
+    doorH: SH.door.heightM, roofTopY: shedGy + SH.roofTopY,
+    signBottomY: shedGy + SH.sign.panelY0, signTopY: shedGy + SH.sign.panelY1,
+    coneTopY: shedGy + SH.cone.totalH, coneCount: SH.cones.length
+  });
+  shed.position.set(shedDef.x, shedGy, shedDef.z);
+  shed.rotation.y = shedDef.ry || 0;
+  const shedPadMat = stdMat(SH.padColor, 1, 0);
+  const shedWallMat = stdMat(SH.wallColor, 0.9, 0);
+  const shedRedMat = stdMat(SH.redColor, 0.55, 0.15);
+  const shedRoofMat = stdMat(SH.roofColor, 0.6, 0.3);
+  const shedWhiteMat = stdMat(SH.whiteColor, 0.6, 0);
+  const shedDarkMat = stdMat(SH.darkColor, 0.5, 0.4);
+  const shedGlassMat = stdMat(SH.glassColor, 0.25, 0.3);
+  const shedPad = part(shed, SH.padW, SH.padH, SH.padD, shedPadMat, 0, SH.padH / 2, 0);
+  shedPad.name = 'feuerwehr-uebung-p58-schuppen-pad';
+  shedPad.castShadow = false;
+  const wallH2 = SH.wallTopY - SH.wallBottomY;
+  const wallCY2 = SH.wallBottomY + wallH2 / 2;
+  const frontWallZ = SH.wallD / 2 - SH.wallThick / 2;
+  const backWallZ = -frontWallZ;
+  part(shed, SH.wallW, wallH2, SH.wallThick, shedWallMat, 0, wallCY2, backWallZ)
+    .name = 'feuerwehr-uebung-p58-schuppen-wand-hinten';
+  const doorX0 = SH.door.centreX - SH.door.widthM / 2;
+  const doorX1 = SH.door.centreX + SH.door.widthM / 2;
+  part(shed, doorX0 + SH.wallW / 2, wallH2, SH.wallThick, shedWallMat,
+    (-SH.wallW / 2 + doorX0) / 2, wallCY2, frontWallZ)
+    .name = 'feuerwehr-uebung-p58-schuppen-wand-vorne-west';
+  part(shed, SH.wallW / 2 - doorX1, wallH2, SH.wallThick, shedWallMat,
+    (doorX1 + SH.wallW / 2) / 2, wallCY2, frontWallZ)
+    .name = 'feuerwehr-uebung-p58-schuppen-wand-vorne-ost';
+  part(shed, SH.door.widthM, SH.wallTopY - doorTopRel, SH.wallThick, shedWallMat,
+    SH.door.centreX, doorTopRel + (SH.wallTopY - doorTopRel) / 2, frontWallZ)
+    .name = 'feuerwehr-uebung-p58-schuppen-tuersturz';
+  for (const sx of [-1, 1]) {
+    part(shed, SH.wallThick, wallH2, SH.wallD - SH.wallThick * 2, shedWallMat,
+      sx * (SH.wallW / 2 - SH.wallThick / 2), wallCY2, 0)
+      .name = `feuerwehr-uebung-p58-schuppen-wand-${sx < 0 ? 'west' : 'ost'}`;
+  }
+  for (const cx of [-1, 1]) {
+    for (const cz of [-1, 1]) {
+      const tag = `${cx < 0 ? 'west' : 'ost'}-${cz < 0 ? 'nord' : 'sued'}`;
+      part(shed, 0.16, wallH2, 0.16, shedRedMat,
+        cx * (SH.wallW / 2), wallCY2, cz * (SH.wallD / 2))
+        .name = `feuerwehr-uebung-p58-schuppen-ecke-${tag}`;
+    }
+  }
+  /* Tuer 2,35 m hoch (Oberkante 2,43 ab Boden), Fenster vorn. */
+  part(shed, SH.door.widthM, SH.door.heightM, 0.08, shedRedMat,
+    SH.door.centreX, SH.wallBottomY + SH.door.heightM / 2, frontWallZ + 0.04)
+    .name = 'feuerwehr-uebung-p58-schuppen-tuer';
+  part(shed, 0.5, 0.45, 0.03, shedGlassMat,
+    SH.door.centreX, 1.75, frontWallZ + 0.095)
+    .name = 'feuerwehr-uebung-p58-schuppen-tuerfenster';
+  part(shed, 0.05, 0.22, 0.06, shedDarkMat, doorX1 - 0.12, 1.15, frontWallZ + 0.11)
+    .name = 'feuerwehr-uebung-p58-schuppen-tuergriff';
+  [0.7, 1.9].forEach((hy, hi) => {
+    part(shed, 0.06, 0.14, 0.03, shedDarkMat, doorX0 + 0.05, hy, frontWallZ + 0.095)
+      .name = `feuerwehr-uebung-p58-schuppen-tuerband-${hi}`;
+  });
+  part(shed, 1.3, 0.08, 0.5, shedPadMat, SH.door.centreX, 0.04, SH.wallD / 2 + 0.52)
+    .name = 'feuerwehr-uebung-p58-schuppen-eingangstufe';
+  part(shed, 1.22, 0.92, 0.05, shedRedMat, 1.35, 1.7, frontWallZ + 0.075)
+    .name = 'feuerwehr-uebung-p58-schuppen-fensterrahmen';
+  part(shed, 1.06, 0.76, 0.06, shedGlassMat, 1.35, 1.7, frontWallZ + 0.09)
+    .name = 'feuerwehr-uebung-p58-schuppen-fenster';
+  part(shed, 0.05, 0.76, 0.065, shedWhiteMat, 1.35, 1.7, frontWallZ + 0.095)
+    .name = 'feuerwehr-uebung-p58-schuppen-fenstersteg-senkrecht';
+  part(shed, 1.06, 0.05, 0.065, shedWhiteMat, 1.35, 1.7, frontWallZ + 0.095)
+    .name = 'feuerwehr-uebung-p58-schuppen-fenstersteg-waagerecht';
+  /* Pultdach mit Oberkante exakt 3,15 m. */
+  const sRoofHalfY = (SH.roofThick * Math.cos(SH.roofAngle)
+    + SH.roofLen * Math.sin(SH.roofAngle)) / 2;
+  const sRoofCY = SH.roofTopY - sRoofHalfY;
+  const sRoof = part(shed, SH.roofW, SH.roofThick, SH.roofLen, shedRoofMat,
+    0, sRoofCY, 0);
+  sRoof.name = 'feuerwehr-uebung-p58-schuppen-pultdach';
+  sRoof.rotation.x = SH.roofAngle;
+  part(shed, SH.roofW, 0.14, 0.08, shedDarkMat,
+    0, sRoofCY - (SH.roofLen / 2) * Math.sin(SH.roofAngle) - 0.02,
+    (SH.roofLen / 2) * Math.cos(SH.roofAngle) + 0.02)
+    .name = 'feuerwehr-uebung-p58-schuppen-traufe';
+  /* Leuchtendes Schild JUGENDFEUERWEHR, 2,40..2,75 m. */
+  const SG2 = SH.sign;
+  const signMat2 = makeGlowFaceMat(1024, 112, (g, Wp, Hp) => {
+    g.fillStyle = SG2.bg;
+    g.fillRect(0, 0, Wp, Hp);
+    g.strokeStyle = SG2.fg;
+    g.lineWidth = 6;
+    g.strokeRect(10, 10, Wp - 20, Hp - 20);
+    g.fillStyle = SG2.fg;
+    g.font = '900 68px Arial, sans-serif';
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.fillText(SG2.text, Wp / 2, Hp / 2 + 4, Wp - 70);
+  }, 0xc1271b, 0xff8a7a, SG2.dayIntensity);
+  const signCY2 = (SG2.panelY0 + SG2.panelY1) / 2;
+  part(shed, SG2.panelW, SG2.panelH, 0.06, stdMat(SH.redColor, 0.5, 0.15),
+    SG2.centreX, signCY2, frontWallZ + 0.09)
+    .name = 'feuerwehr-uebung-p58-schuppen-schild-traeger';
+  const signFace2 = new THREE.Mesh(new THREE.PlaneGeometry(SG2.panelW, SG2.panelH), signMat2);
+  signFace2.name = 'feuerwehr-uebung-p58-schuppen-schild';
+  signFace2.position.set(SG2.centreX, signCY2, frontWallZ + 0.125);
+  signFace2.castShadow = false;
+  signFace2.userData = {
+    isFireTrainingP58: true, isFireTrainingP58Sign: true,
+    kind: 'schuppenSchild', id: shedDef.id,
+    bottomY: SG2.panelY0, topY: SG2.panelY1
+  };
+  shed.add(signFace2);
+  const signMaterials = [signMat2];
+  /* 2 rot-weisse Pylonen vor der Tuer, gesamt exakt 0,75 m. */
+  for (const cn of SH.cones) {
+    const coneG = sub(shed, `pylon-${cn.id}`, {
+      kind: 'pylon', id: cn.id, label: shedDef.label,
+      x: shedDef.x + cn.dx, z: shedDef.z + cn.dz, ry: 0, groundY: shedGy,
+      totalH: SH.cone.totalH, topY: shedGy + SH.cone.totalH
+    });
+    coneG.position.set(cn.dx, 0, cn.dz);
+    part(coneG, 0.38, 0.045, 0.38, shedRedMat, 0, 0.0225, 0)
+      .name = `feuerwehr-uebung-p58-pylon-${cn.id}-fuss`;
+    cyl(coneG, 0.035, 0.165, 0.705, shedRedMat, 0, 0.045 + 0.3525, 0, 18)
+      .name = `feuerwehr-uebung-p58-pylon-${cn.id}-kegel`;
+    cyl(coneG, 0.088, 0.118, 0.17, shedWhiteMat, 0, 0.4, 0, 18)
+      .name = `feuerwehr-uebung-p58-pylon-${cn.id}-streifen`;
+  }
+  root.userData.groupCount = root.children.length;
+  root.userData.towerCount = 1;
+  root.userData.balconyCount = T.balconies.length;
+  root.userData.ladderCount = 1;
+  root.userData.floodlightCount = 1;
+  root.userData.sirenCount = 1;
+  root.userData.switchBoxCount = 1;
+  root.userData.islandCount = 1;
+  root.userData.hydrantCount = IS.hydrants.length;
+  root.userData.hoseRackCount = 1;
+  root.userData.rollCount = IS.rolls.length;
+  root.userData.shedCount = 1;
+  root.userData.coneCount = SH.cones.length;
+  root.userData.towerGroundY = towerGy;
+  root.userData.sirenGroundY = sirenGy;
+  root.userData.islandGroundY = islGy;
+  root.userData.shedGroundY = shedGy;
+  root.userData.floodMaterials = floodMaterials;
+  root.userData.signMaterials = signMaterials;
+  root.userData.ledMaterials = ledMaterials;
+  root.traverse((o) => { o.userData.isDynamicEffect = true; });
+  return root;
+}
+/* Schaltet Hof-Flutlicht-Linse und Schuppen-Schild ueber
+   fireTrainingP58GlowAt (tags 0,35, abends/nachts 2,2) und die
+   Status-LED mit Laufzeit-Puls ueber elapsed: Basis Tag 0,5 /
+   Nacht 1,4 plus Puls 1,6 * max(0, sin(elapsed * PI)) - 0 neue
+   PointLights. Nicht-finite Werte fallen auf Tag bzw. 0 s zurueck.
+   Ohne Baum: Zaehler 0, Intensitaeten trotzdem als reine Regeln. */
+export function updateFireTrainingP58(p58, hour, elapsed) {
+  const glowIntensity = fireTrainingP58GlowAt(hour);
+  const ledCfg = FIRE_TRAINING_P58_CFG.siren.led;
+  const ledBase = ruralLightOnAt(hour) ? ledCfg.nightBase : ledCfg.dayBase;
+  const eRaw = Number(elapsed);
+  const eNorm = Number.isFinite(eRaw) ? eRaw : 0;
+  const ledPulse = ledCfg.pulseAmp * Math.max(0, Math.sin(eNorm * ledCfg.pulseSpeed));
+  const ledIntensity = ledBase + ledPulse;
+  let floodFaces = 0;
+  let signFaces = 0;
+  let ledFaces = 0;
+  if (p58 && typeof p58.traverse === 'function') {
+    p58.traverse((o) => {
+      if (!o || !o.userData || !o.material || !('emissiveIntensity' in o.material)) return;
+      if (o.userData.isFireTrainingP58FloodlightLens) {
+        o.material.emissiveIntensity = glowIntensity;
+        floodFaces++;
+      }
+      if (o.userData.isFireTrainingP58Sign) {
+        o.material.emissiveIntensity = glowIntensity;
+        signFaces++;
+      }
+      if (o.userData.isFireTrainingP58Led) {
+        o.material.emissiveIntensity = ledIntensity;
+        ledFaces++;
+      }
+    });
+  }
+  return { floodFaces, signFaces, ledFaces, glowIntensity, ledBase, ledPulse, ledIntensity };
+}
+/* ---- Grafik-Detail Pfeiler 59 (Web, 1:1-Massstab, Spieler
+   1,75 m): Dorfgasthof-Hofgarten suedlich der Hauptstrasse im
+   Dorfkern (Hofmitte 40, -4): Grillpavillon ZUM EICHENKRUG
+   (Klinker-Sockel 0,95 m, 4 Eichenstaender bis 2,75 m, Sattel-
+   dach bis 3,65 m, Grillkamin-Schornstein bis 4,40 m, Holz-
+   tresen 0,95 m, flackernde Glut und Lichterkette), ueber-
+   dachte Dorf-Boule-/Kegelbahn-Laube (Feinkies-Bahn 12 m lang
+   und 0,06 m hoch, Holz-Banden 0,24 m, 2 Spielerschutz-
+   Daecher 2,65 m, Punktetafel 1,20..2,10 m), altes Dorf-Back-
+   haus (Waende 2,45 m, Ziegeldach 3,35 m, Schornstein 3,95 m,
+   gluehende Ofenklappe 0,85..1,35 m, Brennholzstapel) sowie
+   4 Biergarten-Fass-Stehtische (1,06 m) und 2 Hof-Laternen
+   (3,30 m, Leuchtkopf 3,05..3,30 m) als EINE Gruppe
+   `hesepe-dorfgasthof-hof-p59`. Alle Hoehen exakt ab
+   heightAt(x, z) (Standard: groundHeightAt), >= 4,5 m von
+   jeder Fahrbahnmitte, frei von Haeusern, Baeumen, Feldern
+   und allen Bestands-Pfeilern. Schild, Glut, Lichterkette,
+   Ofenklappe und Laternenkoepfe laufen nur ueber emissive
+   (0 neue PointLights, Tag/Nacht ueber
+   dorfgasthofHofP59GlowAt, Flackern ueber elapsed). ---- */
+export const DORFGASSTHOF_HOF_P59_CFG = {
+  reference: { playerH: 1.75 },
+  clearance: { minRoadClearM: 4.5 },
+  pavilion: {
+    socketH: 0.95, socketTopY: 0.95, socketW: 6.0, socketD: 4.6,
+    postBottomY: 0, postTopY: 2.75, postH: 2.75, postCount: 4,
+    postSize: 0.24, postX: 3.11, postZ: 2.41,
+    roofTopY: 3.65, roofRun: 2.9, roofRise: 0.9, roofEaveY: 2.75,
+    roofThick: 0.12, roofW: 7.0, beamY0: 2.57, beamY1: 2.75,
+    fireboxBottomY: 0.95, fireboxH: 1.4, fireboxTopY: 2.35,
+    fireboxX: 1.6, fireboxW: 1.6, fireboxD: 1.5,
+    hoodBottomY: 2.35, hoodTopY: 3.3, hoodH: 0.95,
+    shaftBottomY: 3.3, shaftTopY: 4.32, shaftSize: 0.6,
+    capBottomY: 4.32, capTopY: 4.4, capH: 0.08, capSize: 0.85,
+    counterTopY: 0.95, counterBodyTopY: 0.87, counterLen: 4.4,
+    counterDepth: 0.6, counterX: -0.8, counterZ: 2.75,
+    sign: {
+      panelY0: 2.2, panelY1: 2.7, panelH: 0.5, panelW: 3.2,
+      text: 'ZUM EICHENKRUG', bg: '#4a2f1d', fg: '#f3e9cf',
+      dayIntensity: 0.35, nightIntensity: 2.2
+    },
+    ember: { dayIntensity: 1.4, nightIntensity: 2.6, flickerAmp: 0.3 },
+    chain: { dayIntensity: 0.35, nightIntensity: 2.2, pulse: 0.12, bulbCount: 9 },
+    brickColor: 0x9a5a44, brickDarkColor: 0x7d4a38, woodColor: 0x7a5a34,
+    darkWoodColor: 0x5d4526, roofColor: 0x6e3a2a, ironColor: 0x2b2f2c,
+    stoneColor: 0x8f897b
+  },
+  boule: {
+    laneLen: 12.0, laneW: 2.2, laneH: 0.06, bandH: 0.24, bandThick: 0.12,
+    shelterCount: 2, shelterTopY: 2.65, shelterBottomY: 2.55,
+    shelterThick: 0.1, shelterW: 3.4, shelterD: 2.6,
+    shelterPostTopY: 2.55, shelterPostSize: 0.14,
+    shelterX: 4.5, shelterPostX: 1.55, shelterPostZ: 1.15,
+    score: { panelY0: 1.2, panelY1: 2.1, panelH: 0.9, panelW: 1.6, x: 6.8, postTopY: 1.2 },
+    gravelColor: 0xb8a888, bandColor: 0x7a5a34, shelterRoofColor: 0x6e3a2a,
+    postColor: 0x5d4526, boardColor: 0x2e4a3a
+  },
+  bakehouse: {
+    wallH: 2.45, wallTopY: 2.45, wallW: 5.2, wallD: 3.6, baseH: 0.5,
+    roofTopY: 3.35, roofRun: 2.3, roofRise: 0.9, roofEaveY: 2.45,
+    roofThick: 0.12, roofW: 6.0,
+    chimneyX: -1.5, chimneyBottomY: 2.2, chimneyTopY: 3.95,
+    shaftTopY: 3.87, shaftSize: 0.62, capSize: 0.9, capH: 0.08,
+    oven: {
+      doorY0: 0.85, doorY1: 1.35, doorH: 0.5, doorW: 1.1,
+      dayIntensity: 1.2, nightIntensity: 2.4, flickerAmp: 0.15
+    },
+    plasterColor: 0xe6dcc2, timberColor: 0x5d4526, brickColor: 0x9a5a44,
+    roofColor: 0x8a3b2e, logColor: 0x7a5a34, logEndColor: 0xc8a878
+  },
+  barrelTables: {
+    count: 4, totalH: 1.06, bodyTopY: 0.98,
+    plateY0: 0.98, plateY1: 1.06, plateH: 0.08,
+    bodyRTop: 0.4, bodyRBot: 0.34, plateR: 0.46,
+    oakColor: 0x8a6a3d, darkColor: 0x4a3820
+  },
+  lanterns: {
+    count: 2, totalH: 3.3, headY0: 3.05, headY1: 3.3, headH: 0.25,
+    shaftTopY: 3.05, baseH: 0.25,
+    ironColor: 0x2b2f2c, glassColor: 0xffd9a0,
+    dayIntensity: 0.35, nightIntensity: 2.2
+  }
+};
+export const DORFGASSTHOF_HOF_P59_LAYOUT = {
+  pavilion: {
+    id: 'dorfgasthof-grillpavillon', label: 'Dorfgasthof-Grillpavillon ZUM EICHENKRUG',
+    x: 28, z: 3, ry: 0, footprintR: 4.4,
+    footprint: { hw: 3.7, hd: 3.25 }
+  },
+  boule: {
+    id: 'dorf-boule-kegel-laube', label: 'Ueberdachte Dorf-Boule- und Kegelbahn-Laube',
+    x: 44, z: -11, ry: 0, footprintR: 7.2,
+    footprint: { hw: 7.0, hd: 1.8 }
+  },
+  bakehouse: {
+    id: 'altes-dorf-backhaus', label: 'Altes Dorf-Backhaus mit Steinbackofen',
+    x: 52, z: 3, ry: 0, footprintR: 3.6,
+    footprint: { hw: 3.1, hd: 2.5 }
+  },
+  barrelTables: [
+    {
+      id: 'fass-stehtisch-1', label: 'Biergarten-Fass-Stehtisch 1',
+      x: 35.5, z: 3.5, ry: 0, footprintR: 0.55,
+      footprint: { hw: 0.5, hd: 0.5 }
+    },
+    {
+      id: 'fass-stehtisch-2', label: 'Biergarten-Fass-Stehtisch 2',
+      x: 38, z: 3.5, ry: 0, footprintR: 0.55,
+      footprint: { hw: 0.5, hd: 0.5 }
+    },
+    {
+      id: 'fass-stehtisch-3', label: 'Biergarten-Fass-Stehtisch 3',
+      x: 35.5, z: 0.8, ry: 0, footprintR: 0.55,
+      footprint: { hw: 0.5, hd: 0.5 }
+    },
+    {
+      id: 'fass-stehtisch-4', label: 'Biergarten-Fass-Stehtisch 4',
+      x: 38, z: 0.8, ry: 0, footprintR: 0.55,
+      footprint: { hw: 0.5, hd: 0.5 }
+    }
+  ],
+  lanterns: [
+    {
+      id: 'hof-laterne-1', label: 'Schmiedeeiserne Hof-Laterne West',
+      x: 33.5, z: -4, ry: 0, footprintR: 0.45,
+      footprint: { hw: 0.4, hd: 0.4 }
+    },
+    {
+      id: 'hof-laterne-2', label: 'Schmiedeeiserne Hof-Laterne Ost',
+      x: 56.5, z: -7, ry: 0, footprintR: 0.45,
+      footprint: { hw: 0.4, hd: 0.4 }
+    }
+  ]
+};
+export function dorfgasthofHofP59GlowAt(hour) {
+  return ruralLightOnAt(hour)
+    ? DORFGASSTHOF_HOF_P59_CFG.lanterns.nightIntensity
+    : DORFGASSTHOF_HOF_P59_CFG.lanterns.dayIntensity;
+}
+/* Alle Teile als EINE Gruppe `hesepe-dorfgasthof-hof-p59`
+   (userData.isDynamicEffect = true, 0 neue PointLights) mit
+   9 Untergruppen (Grillpavillon, Boule-Laube, Backhaus,
+   4 Fass-Stehtische und 2 Hof-Laternen). Jede Untergruppe
+   steht exakt auf heightAt(x, z) (Standard: groundHeightAt)
+   und traegt kind/id/label/x/z/ry/groundY/Fussabdruck in ihren
+   userData; Schild, Glut, Lichterkette, Ofenklappe und
+   Laternenkoepfe werden von updateDorfgasthofHofP59 ueber
+   emissiveIntensity und elapsed (Flackern und Puls)
+   geschaltet. */
+export function createDorfgasthofHofP59(heightAt = groundHeightAt) {
+  const hAt = typeof heightAt === 'function' ? heightAt : groundHeightAt;
+  const C = DORFGASSTHOF_HOF_P59_CFG;
+  const L = DORFGASSTHOF_HOF_P59_LAYOUT;
+  const root = new THREE.Group();
+  root.name = 'hesepe-dorfgasthof-hof-p59';
+  root.userData.isDynamicEffect = true;
+  const part = (parent, w, h, d, mat, x, y, z, ry = 0) => {
+    const m = boxMesh(parent, w, h, d, mat, x, y, z, ry);
+    m.castShadow = true;
+    return m;
+  };
+  const cyl = (parent, rTop, rBot, h, mat, x, y, z, seg = 14) => {
+    const m = new THREE.Mesh(new THREE.CylinderGeometry(rTop, rBot, h, seg), mat);
+    m.position.set(x, y, z);
+    m.castShadow = true;
+    m.receiveShadow = true;
+    parent.add(m);
+    return m;
+  };
+  const sub = (parent, name, userData) => {
+    const g = new THREE.Group();
+    g.name = name;
+    g.userData = { isDynamicEffect: true, isDorfgasthofHofP59: true, ...userData };
+    parent.add(g);
+    return g;
+  };
+  const makeFaceMat = (canvasW, canvasH, draw, fallbackColor, emissiveHex, dayIntensity) => {
+    if (typeof document !== 'undefined' && document.createElement) {
+      const cv = document.createElement('canvas');
+      cv.width = canvasW;
+      cv.height = canvasH;
+      draw(cv.getContext('2d'), canvasW, canvasH);
+      const tex = new THREE.CanvasTexture(cv);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      tex.anisotropy = 4;
+      return new THREE.MeshStandardMaterial({
+        map: tex, emissive: 0xffffff, emissiveMap: tex,
+        emissiveIntensity: dayIntensity, roughness: 0.4, metalness: 0
+      });
+    }
+    return new THREE.MeshStandardMaterial({
+      color: fallbackColor, emissive: emissiveHex,
+      emissiveIntensity: dayIntensity, roughness: 0.4, metalness: 0
+    });
+  };
+  const roofSlabs = (parent, ridgeTopY, run, rise, thick, widthX, mat, namePrefix) => {
+    const ang = Math.atan2(rise, run);
+    const len = Math.hypot(run, rise);
+    const halfY = (thick * Math.cos(ang) + len * Math.sin(ang)) / 2;
+    const cy = ridgeTopY - halfY;
+    const slabSued = part(parent, widthX, thick, len, mat, 0, cy, run / 2);
+    slabSued.name = `${namePrefix}-sued`;
+    slabSued.rotation.x = ang;
+    const slabNord = part(parent, widthX, thick, len, mat, 0, cy, -run / 2);
+    slabNord.name = `${namePrefix}-nord`;
+    slabNord.rotation.x = -ang;
+    const ridge = part(parent, widthX, 0.12, 0.34, mat, 0, ridgeTopY - 0.06, 0);
+    ridge.name = `${namePrefix}-firstbalken`;
+    return { slabSued, slabNord, ridge, angle: ang };
+  };
+  /* ----- (1) Dorfgasthof-Grillpavillon ZUM EICHENKRUG ----- */
+  const PV = C.pavilion;
+  const pavDef = L.pavilion;
+  const pavGy = hAt(pavDef.x, pavDef.z);
+  const pavilion = sub(root, 'dorfgasthof-grillpavillon', {
+    kind: 'dorfgasthofGrillpavillon', id: pavDef.id, label: pavDef.label,
+    x: pavDef.x, z: pavDef.z, ry: pavDef.ry, groundY: pavGy,
+    footprint: pavDef.footprint, footprintR: pavDef.footprintR,
+    socketTopY: pavGy + PV.socketTopY, postTopY: pavGy + PV.postTopY,
+    roofTopY: pavGy + PV.roofTopY, chimneyTopY: pavGy + PV.capTopY,
+    counterTopY: pavGy + PV.counterTopY,
+    postCount: PV.postCount, counterCount: 1
+  });
+  pavilion.position.set(pavDef.x, pavGy, pavDef.z);
+  pavilion.rotation.y = pavDef.ry || 0;
+  const brickMat = stdMat(PV.brickColor, 0.95, 0);
+  const brickDarkMat = stdMat(PV.brickDarkColor, 0.95, 0);
+  const oakMat = stdMat(PV.woodColor, 0.85, 0);
+  const darkWoodMat = stdMat(PV.darkWoodColor, 0.85, 0);
+  const pavRoofMat = stdMat(PV.roofColor, 0.9, 0);
+  const pavIronMat = stdMat(PV.ironColor, 0.5, 0.6);
+  const pavStoneMat = stdMat(PV.stoneColor, 0.96, 0);
+  const socket = part(pavilion, PV.socketW, PV.socketH, PV.socketD, brickMat,
+    0, PV.socketH / 2, 0);
+  socket.name = 'dorfgasthof-hof-p59-pavillon-sockel';
+  socket.castShadow = false;
+  part(pavilion, PV.socketW + 0.12, 0.1, PV.socketD + 0.12, brickDarkMat,
+    0, PV.socketTopY - 0.05, 0)
+    .name = 'dorfgasthof-hof-p59-pavillon-sockelkante';
+  for (const px of [-PV.postX, PV.postX]) {
+    for (const pz of [-PV.postZ, PV.postZ]) {
+      const tag = `${px < 0 ? 'west' : 'ost'}-${pz < 0 ? 'nord' : 'sued'}`;
+      const post = part(pavilion, PV.postSize, PV.postH, PV.postSize, oakMat,
+        px, PV.postBottomY + PV.postH / 2, pz);
+      post.name = `dorfgasthof-hof-p59-pavillon-staender-${tag}`;
+      part(pavilion, 0.34, 0.18, 0.34, pavStoneMat,
+        px, PV.postBottomY + 0.09, pz)
+        .name = `dorfgasthof-hof-p59-pavillon-staenderfuss-${tag}`;
+    }
+  }
+  for (const pz of [-PV.postZ, PV.postZ]) {
+    const tag = pz < 0 ? 'nord' : 'sued';
+    const beamH = PV.beamY1 - PV.beamY0;
+    const beam = part(pavilion, PV.postX * 2 + PV.postSize, beamH, 0.18, darkWoodMat,
+      0, PV.beamY0 + beamH / 2, pz);
+    beam.name = `dorfgasthof-hof-p59-pavillon-traegbalken-${tag}`;
+  }
+  for (const px of [-PV.postX, PV.postX]) {
+    const tag = px < 0 ? 'west' : 'ost';
+    part(pavilion, 0.18, PV.beamY1 - PV.beamY0, PV.postZ * 2 + PV.postSize, darkWoodMat,
+      px, PV.beamY0 + (PV.beamY1 - PV.beamY0) / 2, 0)
+      .name = `dorfgasthof-hof-p59-pavillon-seitenbalken-${tag}`;
+  }
+  const pavRoof = roofSlabs(pavilion, PV.roofTopY, PV.roofRun, PV.roofRise,
+    PV.roofThick, PV.roofW, pavRoofMat, 'dorfgasthof-hof-p59-pavillon-dach');
+  pavRoof.ridge.material = darkWoodMat;
+  const grill = sub(pavilion, 'grillkamin', {
+    kind: 'holzkohleGrillkamin', id: pavDef.id, label: pavDef.label,
+    x: pavDef.x + PV.fireboxX, z: pavDef.z, ry: 0, groundY: pavGy,
+    bottomY: pavGy + PV.fireboxBottomY, topY: pavGy + PV.capTopY
+  });
+  grill.position.set(PV.fireboxX, 0, 0);
+  const fireboxH = PV.fireboxTopY - PV.fireboxBottomY;
+  part(grill, PV.fireboxW, fireboxH, PV.fireboxD, brickDarkMat,
+    0, PV.fireboxBottomY + fireboxH / 2, 0)
+    .name = 'dorfgasthof-hof-p59-grillkamin-feuerbox';
+  part(grill, 1.0, 0.72, 0.06, pavIronMat, 0, 1.48, PV.fireboxD / 2 + 0.02)
+    .name = 'dorfgasthof-hof-p59-grillkamin-oeffnung';
+  const emberMat = new THREE.MeshStandardMaterial({
+    color: 0x3a1c08, emissive: 0xff6a1a, emissiveIntensity: PV.ember.dayIntensity,
+    roughness: 0.7, metalness: 0
+  });
+  const ember = part(grill, 1.05, 0.22, 0.55, emberMat, 0, 1.21, 0.58);
+  ember.name = 'dorfgasthof-hof-p59-grillkamin-glut';
+  ember.castShadow = false;
+  ember.userData = {
+    isDorfgasthofHofP59: true, isDorfgasthofHofP59Ember: true,
+    kind: 'gluthaufen', id: pavDef.id, bottomY: 1.1, topY: 1.32
+  };
+  for (let ci = 0; ci < 5; ci++) {
+    const coal = cyl(grill, 0.09, 0.11, 0.14, emberMat,
+      -0.4 + ci * 0.2, 1.39, 0.55 + (ci % 2) * 0.12, 8);
+    coal.name = `dorfgasthof-hof-p59-grillkamin-kohle-${ci}`;
+    coal.castShadow = false;
+    coal.userData = {
+      isDorfgasthofHofP59: true, isDorfgasthofHofP59Ember: true,
+      kind: 'gluthaufen', id: pavDef.id, bottomY: 1.32, topY: 1.46
+    };
+  }
+  const hood = cyl(grill, 0.42, 1.02, PV.hoodH, pavIronMat,
+    0, PV.hoodBottomY + PV.hoodH / 2, 0, 4);
+  hood.name = 'dorfgasthof-hof-p59-grillkamin-haube';
+  hood.rotation.y = Math.PI / 4;
+  const shaftH = PV.shaftTopY - PV.shaftBottomY;
+  part(grill, PV.shaftSize, shaftH, PV.shaftSize, brickMat,
+    0, PV.shaftBottomY + shaftH / 2, 0)
+    .name = 'dorfgasthof-hof-p59-grillkamin-schornstein';
+  part(grill, PV.capSize, PV.capH, PV.capSize, pavStoneMat,
+    0, PV.capBottomY + PV.capH / 2, 0)
+    .name = 'dorfgasthof-hof-p59-grillkamin-schornsteinkappe';
+  const counter = sub(pavilion, 'holztresen', {
+    kind: 'holztresen', id: pavDef.id, label: pavDef.label,
+    x: pavDef.x + PV.counterX, z: pavDef.z + PV.counterZ, ry: 0,
+    groundY: pavGy, topY: pavGy + PV.counterTopY
+  });
+  counter.position.set(PV.counterX, 0, PV.counterZ);
+  part(counter, PV.counterLen, PV.counterBodyTopY, PV.counterDepth - 0.05, darkWoodMat,
+    0, PV.counterBodyTopY / 2, 0)
+    .name = 'dorfgasthof-hof-p59-tresen-koerper';
+  part(counter, PV.counterLen + 0.2, PV.counterTopY - PV.counterBodyTopY, PV.counterDepth,
+    oakMat, 0, PV.counterBodyTopY + (PV.counterTopY - PV.counterBodyTopY) / 2, 0)
+    .name = 'dorfgasthof-hof-p59-tresen-platte';
+  const SG = PV.sign;
+  const signMat = makeFaceMat(1024, 160, (g, Wp, Hp) => {
+    g.fillStyle = SG.bg;
+    g.fillRect(0, 0, Wp, Hp);
+    g.strokeStyle = SG.fg;
+    g.lineWidth = 8;
+    g.strokeRect(10, 10, Wp - 20, Hp - 20);
+    g.fillStyle = SG.fg;
+    g.font = '900 84px Arial, sans-serif';
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.fillText(SG.text, Wp / 2, Hp / 2 + 4, Wp - 80);
+  }, 0x4a2f1d, 0xffe2b0, SG.dayIntensity);
+  const signCY = (SG.panelY0 + SG.panelY1) / 2;
+  part(pavilion, SG.panelW, SG.panelH, 0.06, darkWoodMat, -0.3, signCY, 2.6)
+    .name = 'dorfgasthof-hof-p59-schild-traeger';
+  const signFace = new THREE.Mesh(new THREE.PlaneGeometry(SG.panelW, SG.panelH), signMat);
+  signFace.name = 'dorfgasthof-hof-p59-schild-zum-eichenkrug';
+  signFace.position.set(-0.3, signCY, 2.64);
+  signFace.castShadow = false;
+  signFace.userData = {
+    isDorfgasthofHofP59: true, isDorfgasthofHofP59Sign: true,
+    kind: 'gasthofSchild', id: pavDef.id, bottomY: SG.panelY0, topY: SG.panelY1
+  };
+  pavilion.add(signFace);
+  for (const hx of [-1.6, 1.0]) {
+    part(pavilion, 0.08, 0.16, 0.08, pavIronMat, hx, SG.panelY1 + 0.08, 2.6)
+      .name = 'dorfgasthof-hof-p59-schild-halter';
+  }
+  part(pavilion, 6.2, 0.03, 0.03, pavIronMat, 0, 2.55, PV.postZ)
+    .name = 'dorfgasthof-hof-p59-lichterkette-draht';
+  const chainMat = new THREE.MeshStandardMaterial({
+    color: 0xffd9a0, emissive: 0xffc26e, emissiveIntensity: PV.chain.dayIntensity,
+    roughness: 0.4, metalness: 0
+  });
+  for (let bi = 0; bi < PV.chain.bulbCount; bi++) {
+    const bx = -3.0 + bi * 0.75;
+    const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.055, 10, 8), chainMat);
+    bulb.name = `dorfgasthof-hof-p59-lichterkette-birne-${bi}`;
+    bulb.position.set(bx, 2.48, PV.postZ);
+    bulb.castShadow = false;
+    bulb.userData = {
+      isDorfgasthofHofP59: true, isDorfgasthofHofP59ChainBulb: true,
+      kind: 'lichterketteBirne', id: pavDef.id, index: bi
+    };
+    pavilion.add(bulb);
+  }
+  const signMaterials = [signMat];
+  const emberMaterials = [emberMat];
+  const chainMaterials = [chainMat];
+  /* ----- (2) Dorf-Boule-/Kegelbahn-Laube ----- */
+  const BO = C.boule;
+  const bouleDef = L.boule;
+  const bouleGy = hAt(bouleDef.x, bouleDef.z);
+  const boule = sub(root, 'dorf-boule-kegel-laube', {
+    kind: 'dorfBouleKegelLaube', id: bouleDef.id, label: bouleDef.label,
+    x: bouleDef.x, z: bouleDef.z, ry: bouleDef.ry, groundY: bouleGy,
+    footprint: bouleDef.footprint, footprintR: bouleDef.footprintR,
+    laneTopY: bouleGy + BO.laneH, bandTopY: bouleGy + BO.bandH,
+    shelterTopY: bouleGy + BO.shelterTopY, shelterCount: BO.shelterCount,
+    scoreTopY: bouleGy + BO.score.panelY1
+  });
+  boule.position.set(bouleDef.x, bouleGy, bouleDef.z);
+  boule.rotation.y = bouleDef.ry || 0;
+  const gravelMat = stdMat(BO.gravelColor, 1, 0);
+  const bandMat = stdMat(BO.bandColor, 0.85, 0);
+  const shelterRoofMat = stdMat(BO.shelterRoofColor, 0.9, 0);
+  const boulePostMat = stdMat(BO.postColor, 0.85, 0);
+  const lane = part(boule, BO.laneLen, BO.laneH, BO.laneW, gravelMat, 0, BO.laneH / 2, 0);
+  lane.name = 'dorfgasthof-hof-p59-boule-bahn';
+  lane.castShadow = false;
+  for (const side of [-1, 1]) {
+    const tag = side < 0 ? 'nord' : 'sued';
+    part(boule, BO.laneLen, BO.bandH, BO.bandThick, bandMat,
+      0, BO.bandH / 2, side * (BO.laneW / 2 + BO.bandThick / 2))
+      .name = `dorfgasthof-hof-p59-boule-bande-${tag}`;
+  }
+  part(boule, BO.bandThick, BO.bandH, BO.laneW + BO.bandThick * 2, bandMat,
+    BO.laneLen / 2 + BO.bandThick / 2, BO.bandH / 2, 0)
+    .name = 'dorfgasthof-hof-p59-boule-bande-ost';
+  for (const memX of [-BO.shelterX, BO.shelterX]) {
+    const stag = memX < 0 ? 'west' : 'ost';
+    const shelter = sub(boule, `spielerschutz-dach-${stag}`, {
+      kind: 'spielerschutzDach', id: bouleDef.id, label: bouleDef.label,
+      x: bouleDef.x + memX, z: bouleDef.z, ry: 0, groundY: bouleGy,
+      topY: bouleGy + BO.shelterTopY, bottomY: bouleGy + BO.shelterBottomY
+    });
+    shelter.position.set(memX, 0, 0);
+    for (const px of [-BO.shelterPostX, BO.shelterPostX]) {
+      for (const pz of [-BO.shelterPostZ, BO.shelterPostZ]) {
+        const ptag = `${px < 0 ? 'west' : 'ost'}-${pz < 0 ? 'nord' : 'sued'}`;
+        part(shelter, BO.shelterPostSize, BO.shelterPostTopY, BO.shelterPostSize,
+          boulePostMat, px, BO.shelterPostTopY / 2, pz)
+          .name = `dorfgasthof-hof-p59-spielerschutz-${stag}-pfosten-${ptag}`;
+      }
+    }
+    part(shelter, BO.shelterW, BO.shelterThick, BO.shelterD, shelterRoofMat,
+      0, BO.shelterBottomY + BO.shelterThick / 2, 0)
+      .name = `dorfgasthof-hof-p59-spielerschutz-${stag}-dach`;
+    part(shelter, BO.shelterW + 0.08, 0.05, BO.shelterD + 0.08, boulePostMat,
+      0, BO.shelterTopY - 0.025, 0)
+      .name = `dorfgasthof-hof-p59-spielerschutz-${stag}-dachkante`;
+  }
+  const SC = BO.score;
+  const scoreboard = sub(boule, 'punktetafel', {
+    kind: 'punktetafel', id: bouleDef.id, label: bouleDef.label,
+    x: bouleDef.x + SC.x, z: bouleDef.z, ry: 0, groundY: bouleGy,
+    bottomY: bouleGy + SC.panelY0, topY: bouleGy + SC.panelY1
+  });
+  scoreboard.position.set(SC.x, 0, 0);
+  for (const pz of [-0.65, 0.65]) {
+    part(scoreboard, 0.12, SC.postTopY, 0.12, boulePostMat, 0, SC.postTopY / 2, pz)
+      .name = 'dorfgasthof-hof-p59-punktetafel-pfosten';
+  }
+  const scoreCY = (SC.panelY0 + SC.panelY1) / 2;
+  part(scoreboard, 0.08, SC.panelH, SC.panelW, bandMat, 0, scoreCY, 0)
+    .name = 'dorfgasthof-hof-p59-punktetafel-traeger';
+  const scoreMat = makeFaceMat(512, 288, (g, Wp, Hp) => {
+    g.fillStyle = '#24382c';
+    g.fillRect(0, 0, Wp, Hp);
+    g.strokeStyle = '#f3e9cf';
+    g.lineWidth = 8;
+    g.strokeRect(12, 12, Wp - 24, Hp - 24);
+    g.fillStyle = '#f3e9cf';
+    g.font = '900 72px Arial, sans-serif';
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.fillText('BOULE', Wp / 2, 72);
+    g.font = '700 52px Arial, sans-serif';
+    g.fillText('1   2   3   4', Wp / 2, 168);
+    g.fillText('PUNKTE', Wp / 2, 238);
+  }, BO.boardColor, 0xd8e8c8, 0.25);
+  const scoreFace = new THREE.Mesh(new THREE.PlaneGeometry(SC.panelW, SC.panelH), scoreMat);
+  scoreFace.name = 'dorfgasthof-hof-p59-punktetafel-flaeche';
+  scoreFace.position.set(-0.05, scoreCY, 0);
+  scoreFace.rotation.y = -Math.PI / 2;
+  scoreFace.castShadow = false;
+  scoreFace.userData = {
+    isDorfgasthofHofP59: true, isDorfgasthofHofP59Scoreboard: true,
+    kind: 'punktetafel', id: bouleDef.id, bottomY: SC.panelY0, topY: SC.panelY1
+  };
+  scoreboard.add(scoreFace);
+  /* ----- (3) Altes Dorf-Backhaus ----- */
+  const BH = C.bakehouse;
+  const bhDef = L.bakehouse;
+  const bhGy = hAt(bhDef.x, bhDef.z);
+  const bakehouse = sub(root, 'altes-dorf-backhaus', {
+    kind: 'altesDorfBackhaus', id: bhDef.id, label: bhDef.label,
+    x: bhDef.x, z: bhDef.z, ry: bhDef.ry, groundY: bhGy,
+    footprint: bhDef.footprint, footprintR: bhDef.footprintR,
+    wallTopY: bhGy + BH.wallTopY, roofTopY: bhGy + BH.roofTopY,
+    chimneyTopY: bhGy + BH.chimneyTopY,
+    ovenBottomY: bhGy + BH.oven.doorY0, ovenTopY: bhGy + BH.oven.doorY1
+  });
+  bakehouse.position.set(bhDef.x, bhGy, bhDef.z);
+  bakehouse.rotation.y = bhDef.ry || 0;
+  const plasterMat = stdMat(BH.plasterColor, 0.95, 0);
+  const timberMat = stdMat(BH.timberColor, 0.85, 0);
+  const bhBrickMat = stdMat(BH.brickColor, 0.95, 0);
+  const bhRoofMat = stdMat(BH.roofColor, 0.9, 0);
+  const walls = part(bakehouse, BH.wallW, BH.wallH, BH.wallD, plasterMat,
+    0, BH.wallH / 2, 0);
+  walls.name = 'dorfgasthof-hof-p59-backhaus-waende';
+  part(bakehouse, BH.wallW + 0.12, BH.baseH, BH.wallD + 0.12, bhBrickMat,
+    0, BH.baseH / 2, 0)
+    .name = 'dorfgasthof-hof-p59-backhaus-klinkersockel';
+  for (const sideZ of [-1, 1]) {
+    const ftag = sideZ < 0 ? 'nord' : 'sued';
+    for (const tx of [-2.4, -0.8, 0.8, 2.4]) {
+      part(bakehouse, 0.18, BH.wallH, 0.06, timberMat,
+        tx, BH.wallH / 2, sideZ * (BH.wallD / 2 + 0.03))
+        .name = `dorfgasthof-hof-p59-backhaus-fachwerk-${ftag}`;
+    }
+    for (const ty of [0.42, 1.55, 2.36]) {
+      part(bakehouse, BH.wallW, 0.18, 0.06, timberMat,
+        0, ty, sideZ * (BH.wallD / 2 + 0.03))
+        .name = `dorfgasthof-hof-p59-backhaus-fachwerkbalken-${ftag}`;
+    }
+  }
+  const bhRoof = roofSlabs(bakehouse, BH.roofTopY, BH.roofRun, BH.roofRise,
+    BH.roofThick, BH.roofW, bhRoofMat, 'dorfgasthof-hof-p59-backhaus-dach');
+  bhRoof.ridge.material = timberMat;
+  const bhShaftH = BH.shaftTopY - BH.chimneyBottomY;
+  part(bakehouse, BH.shaftSize, bhShaftH, BH.shaftSize, bhBrickMat,
+    BH.chimneyX, BH.chimneyBottomY + bhShaftH / 2, 0)
+    .name = 'dorfgasthof-hof-p59-backhaus-schornstein';
+  part(bakehouse, BH.capSize, BH.capH, BH.capSize, timberMat,
+    BH.chimneyX, BH.chimneyTopY - BH.capH / 2, 0)
+    .name = 'dorfgasthof-hof-p59-backhaus-schornsteinkappe';
+  const OV = BH.oven;
+  const ovenMat = new THREE.MeshStandardMaterial({
+    color: 0x2b1608, emissive: 0xff7a22, emissiveIntensity: OV.dayIntensity,
+    roughness: 0.6, metalness: 0.1
+  });
+  const ovenDoor = part(bakehouse, OV.doorW, OV.doorH, 0.06, ovenMat,
+    1.55, (OV.doorY0 + OV.doorY1) / 2, BH.wallD / 2 + 0.05);
+  ovenDoor.name = 'dorfgasthof-hof-p59-backhaus-ofenklappe';
+  ovenDoor.castShadow = false;
+  ovenDoor.userData = {
+    isDorfgasthofHofP59: true, isDorfgasthofHofP59OvenDoor: true,
+    kind: 'ofenklappe', id: bhDef.id, bottomY: OV.doorY0, topY: OV.doorY1
+  };
+  part(bakehouse, OV.doorW + 0.24, OV.doorH + 0.24, 0.04, timberMat,
+    1.55, (OV.doorY0 + OV.doorY1) / 2, BH.wallD / 2 + 0.02)
+    .name = 'dorfgasthof-hof-p59-backhaus-ofenrahmen';
+  part(bakehouse, 0.5, 0.7, 0.05, timberMat, -1.55, 0.35, BH.wallD / 2 + 0.03)
+    .name = 'dorfgasthof-hof-p59-backhaus-tuer';
+  const logMat = stdMat(BH.logColor, 0.9, 0);
+  const logEndMat = stdMat(BH.logEndColor, 0.9, 0);
+  const woodpile = sub(bakehouse, 'brennholzstapel', {
+    kind: 'brennholzstapel', id: bhDef.id, label: bhDef.label,
+    x: bhDef.x - 2.0, z: bhDef.z + 2.15, ry: 0, groundY: bhGy, topY: bhGy + 0.5
+  });
+  woodpile.position.set(-2.0, 0, 2.15);
+  const logRows = [
+    { y: 0.09, zs: [-0.19, 0, 0.19] },
+    { y: 0.25, zs: [-0.095, 0.095] },
+    { y: 0.41, zs: [0] }
+  ];
+  let logIdx = 0;
+  for (const row of logRows) {
+    for (const lz of row.zs) {
+      const log = cyl(woodpile, 0.09, 0.09, 1.4, logMat, 0, row.y, lz, 12);
+      log.name = `dorfgasthof-hof-p59-backhaus-brennholz-${logIdx}`;
+      log.rotation.z = Math.PI / 2;
+      const capEnd = cyl(woodpile, 0.075, 0.075, 0.03, logEndMat, 0.71, row.y, lz, 12);
+      capEnd.name = `dorfgasthof-hof-p59-backhaus-brennholzende-${logIdx}`;
+      capEnd.rotation.z = Math.PI / 2;
+      capEnd.castShadow = false;
+      logIdx++;
+    }
+  }
+  const ovenMaterials = [ovenMat];
+  /* ----- (4a) 4 Biergarten-Fass-Stehtische ----- */
+  const BT = C.barrelTables;
+  const barrelMat = stdMat(BT.oakColor, 0.85, 0);
+  const barrelDarkMat = stdMat(BT.darkColor, 0.6, 0.3);
+  const tableGroundY = [];
+  for (const def of L.barrelTables) {
+    const gy = hAt(def.x, def.z);
+    tableGroundY.push(gy);
+    const g = sub(root, def.id, {
+      kind: 'fassStehtisch', id: def.id, label: def.label,
+      x: def.x, z: def.z, ry: def.ry, groundY: gy,
+      footprint: def.footprint, footprintR: def.footprintR,
+      totalH: BT.totalH, topY: gy + BT.totalH
+    });
+    g.position.set(def.x, gy, def.z);
+    g.rotation.y = def.ry || 0;
+    const bodyHgt = BT.bodyTopY;
+    cyl(g, BT.bodyRTop, BT.bodyRBot, bodyHgt, barrelMat, 0, bodyHgt / 2, 0, 18)
+      .name = `dorfgasthof-hof-p59-tisch-${def.id}-fasskoerper`;
+    cyl(g, BT.plateR, BT.plateR, BT.plateH, barrelDarkMat,
+      0, BT.plateY0 + BT.plateH / 2, 0, 18)
+      .name = `dorfgasthof-hof-p59-tisch-${def.id}-deckplatte`;
+    cyl(g, 0.37, 0.37, 0.06, barrelDarkMat, 0, 0.25, 0, 18)
+      .name = `dorfgasthof-hof-p59-tisch-${def.id}-fassband-unten`;
+    cyl(g, 0.405, 0.405, 0.06, barrelDarkMat, 0, 0.75, 0, 18)
+      .name = `dorfgasthof-hof-p59-tisch-${def.id}-fassband-oben`;
+  }
+  /* ----- (4b) 2 schmiedeeiserne Hof-Laternen ----- */
+  const LN = C.lanterns;
+  const ironMat = stdMat(LN.ironColor, 0.5, 0.6);
+  const lanternMat = new THREE.MeshStandardMaterial({
+    color: LN.glassColor, emissive: 0xffc26e, emissiveIntensity: LN.dayIntensity,
+    roughness: 0.4, metalness: 0
+  });
+  const lanternGroundY = [];
+  for (const def of L.lanterns) {
+    const gy = hAt(def.x, def.z);
+    lanternGroundY.push(gy);
+    const g = sub(root, def.id, {
+      kind: 'hofLaterne', id: def.id, label: def.label,
+      x: def.x, z: def.z, ry: def.ry, groundY: gy,
+      footprint: def.footprint, footprintR: def.footprintR,
+      totalH: LN.totalH, topY: gy + LN.totalH,
+      headBottomY: gy + LN.headY0, headTopY: gy + LN.headY1
+    });
+    g.position.set(def.x, gy, def.z);
+    g.rotation.y = def.ry || 0;
+    part(g, 0.5, LN.baseH, 0.5, ironMat, 0, LN.baseH / 2, 0)
+      .name = `dorfgasthof-hof-p59-laterne-${def.id}-sockel`;
+    const shaftHgt = LN.shaftTopY - LN.baseH;
+    cyl(g, 0.055, 0.085, shaftHgt, ironMat, 0, LN.baseH + shaftHgt / 2, 0, 12)
+      .name = `dorfgasthof-hof-p59-laterne-${def.id}-schaft`;
+    cyl(g, 0.11, 0.11, 0.08, ironMat, 0, LN.shaftTopY - 0.04, 0, 12)
+      .name = `dorfgasthof-hof-p59-laterne-${def.id}-kragen`;
+    const head = sub(g, `leuchtkopf-${def.id}`, {
+      kind: 'laternenLeuchtkopf', id: def.id, label: def.label,
+      x: def.x, z: def.z, ry: 0, groundY: gy,
+      bottomY: gy + LN.headY0, topY: gy + LN.headY1
+    });
+    head.position.set(0, 0, 0);
+    cyl(head, 0.24, 0.24, 0.05, ironMat, 0, LN.headY0 + 0.025, 0, 16)
+      .name = `dorfgasthof-hof-p59-laterne-${def.id}-kopfboden`;
+    const glass = cyl(head, 0.19, 0.19, LN.headH, lanternMat,
+      0, LN.headY0 + LN.headH / 2, 0, 16);
+    glass.name = `dorfgasthof-hof-p59-laterne-${def.id}-leuchtkopf`;
+    glass.castShadow = false;
+    glass.userData = {
+      isDorfgasthofHofP59: true, isDorfgasthofHofP59LanternHead: true,
+      kind: 'laternenLeuchtkopf', id: def.id, bottomY: LN.headY0, topY: LN.headY1
+    };
+    for (const fx of [-0.19, 0.19]) {
+      for (const fz of [-0.19, 0.19]) {
+        part(head, 0.05, LN.headH, 0.05, ironMat,
+          fx, LN.headY0 + LN.headH / 2, fz)
+          .name = `dorfgasthof-hof-p59-laterne-${def.id}-kopfstrebe`;
+      }
+    }
+    cyl(head, 0.04, 0.34, 0.1, ironMat, 0, LN.headY1 - 0.05, 0, 16)
+      .name = `dorfgasthof-hof-p59-laterne-${def.id}-kopfkappe`;
+    cyl(head, 0.03, 0.03, 0.06, ironMat, 0, LN.headY1 - 0.03, 0, 10)
+      .name = `dorfgasthof-hof-p59-laterne-${def.id}-kopfspitze`;
+  }
+  const lanternMaterials = [lanternMat];
+  root.userData.groupCount = root.children.length;
+  root.userData.pavilionCount = 1;
+  root.userData.pavilionPostCount = PV.postCount;
+  root.userData.counterCount = 1;
+  root.userData.grillCount = 1;
+  root.userData.bouleGazeboCount = 1;
+  root.userData.shelterCount = BO.shelterCount;
+  root.userData.scoreboardCount = 1;
+  root.userData.bakehouseCount = 1;
+  root.userData.barrelTableCount = L.barrelTables.length;
+  root.userData.lanternCount = L.lanterns.length;
+  root.userData.pavilionGroundY = pavGy;
+  root.userData.bouleGroundY = bouleGy;
+  root.userData.bakehouseGroundY = bhGy;
+  root.userData.barrelTableGroundY = tableGroundY;
+  root.userData.lanternGroundY = lanternGroundY;
+  root.userData.signMaterials = signMaterials;
+  root.userData.emberMaterials = emberMaterials;
+  root.userData.chainMaterials = chainMaterials;
+  root.userData.ovenMaterials = ovenMaterials;
+  root.userData.lanternMaterials = lanternMaterials;
+  root.traverse((o) => { o.userData.isDynamicEffect = true; });
+  return root;
+}
+/* Schaltet Gasthof-Schild, Laternenkoepfe und Lichterkette
+   ueber dorfgasthofHofP59GlowAt (tags 0,35, abends/nachts
+   2,2) und die Holzkohle-Glut sowie die Ofenklappe mit
+   eigenem Feuerpegel plus Flackern ueber elapsed: Glut
+   tags 1,4 / nachts 2,6 mit Puls +-0,30, Kette mit Puls
+   0..0,12, Ofen tags 1,2 / nachts 2,4 mit Puls +-0,15.
+   0 neue PointLights. Nicht-finite Werte fallen auf Tag
+   (12:00 Uhr) bzw. 0 s zurueck. Ohne Baum: Zaehler 0, die
+   Intensitaeten trotzdem als reine Regeln zurueckgegeben. */
+export function updateDorfgasthofHofP59(p59, hour, elapsed) {
+  const glowIntensity = dorfgasthofHofP59GlowAt(hour);
+  const night = ruralLightOnAt(hour);
+  const PV = DORFGASSTHOF_HOF_P59_CFG.pavilion;
+  const BH = DORFGASSTHOF_HOF_P59_CFG.bakehouse;
+  const eRaw = Number(elapsed);
+  const eNorm = Number.isFinite(eRaw) ? eRaw : 0;
+  const emberBase = night ? PV.ember.nightIntensity : PV.ember.dayIntensity;
+  const emberFlicker = PV.ember.flickerAmp
+    * (0.6 * Math.sin(eNorm * 7.3) + 0.4 * Math.sin(eNorm * 13.7 + 1.3));
+  const emberIntensity = Math.max(0, emberBase + emberFlicker);
+  const ovenBase = night ? BH.oven.nightIntensity : BH.oven.dayIntensity;
+  const ovenFlicker = BH.oven.flickerAmp * Math.sin(eNorm * 5.1 + 0.7);
+  const ovenIntensity = Math.max(0, ovenBase + ovenFlicker);
+  const chainPulse = PV.chain.pulse * Math.max(0, Math.sin(eNorm * Math.PI));
+  const chainIntensity = glowIntensity + chainPulse;
+  let signFaces = 0;
+  let emberFaces = 0;
+  let chainBulbs = 0;
+  let ovenFaces = 0;
+  let lanternHeads = 0;
+  let scoreboardFaces = 0;
+  if (p59 && typeof p59.traverse === 'function') {
+    p59.traverse((o) => {
+      if (!o || !o.userData || !o.material || !('emissiveIntensity' in o.material)) return;
+      if (o.userData.isDorfgasthofHofP59Sign) {
+        o.material.emissiveIntensity = glowIntensity;
+        signFaces++;
+      }
+      if (o.userData.isDorfgasthofHofP59Ember) {
+        o.material.emissiveIntensity = emberIntensity;
+        emberFaces++;
+      }
+      if (o.userData.isDorfgasthofHofP59ChainBulb) {
+        o.material.emissiveIntensity = chainIntensity;
+        chainBulbs++;
+      }
+      if (o.userData.isDorfgasthofHofP59OvenDoor) {
+        o.material.emissiveIntensity = ovenIntensity;
+        ovenFaces++;
+      }
+      if (o.userData.isDorfgasthofHofP59LanternHead) {
+        o.material.emissiveIntensity = glowIntensity;
+        lanternHeads++;
+      }
+      if (o.userData.isDorfgasthofHofP59Scoreboard) {
+        o.material.emissiveIntensity = glowIntensity * 0.5;
+        scoreboardFaces++;
+      }
+    });
+  }
+  return {
+    signFaces, emberFaces, chainBulbs, ovenFaces, lanternHeads, scoreboardFaces,
+    glowIntensity, emberIntensity, emberFlicker, ovenIntensity, ovenFlicker,
+    chainIntensity, chainPulse
+  };
+}
+
+/* Grafik-Detail Pfeiler 60 (60-Pfeiler-Meilenstein, 1:1-Massstab,
+   Spieler 1,75 m): Historisches Heseper Windschöpfwerk mit Feldstein-
+   Sockel (1,20 m), Holz-Gitterturm (1,20..5,10 m), drehbarem Windrad
+   mit 4 Blaettern und Windfahne bis 6,40 m ueber hölzernem
+   Auslaufgraben, Dorf-Uhr-Obelisk "60 JAHRE GEMEINDE HESEPE" mit
+   Granit-Sockel (1,10 m), Sandstein-Schaft (1,10..4,35 m),
+   4-seitigem Zifferblatt (3,20..3,75 m) und goldener Kugel bis
+   4,60 m, Klinker-Busunterstand "BRAMSCHE-HESEPE ZENTRUM" mit
+   Rueckwand (2,55 m), auskragendem Holzdach (2,85..3,20 m), Bank
+   (0,48 m) und beleuchteter Fahrplan-Vitrine (1,10..2,05 m) sowie
+   4 Eichenallee-Kandelabern (3,65 m, Laternenkopf 3,35..3,65 m)
+   als EINE Gruppe `hesepe-milestone-p60`
+   (userData.isDynamicEffect = true, 0 neue PointLights). Alle
+   Hoehen stehen exakt ab heightAt(x, z) (Standard: groundHeightAt);
+   Zifferblaetter, Laternen, Vitrine und Schild laufen nur ueber
+   emissive (Tag/Nacht ueber milestoneP60GlowAt), das Windrad
+   dreht NaN-sicher ueber dt in updateMilestoneP60. Das statische
+   Mesh-Budget bleibt unveraendert 353/27/3985. */
+export const MILESTONE_P60_CFG = {
+  reference: { playerH: 1.75 },
+  clearance: { minRoadClearM: 4.5, minTrackClearM: 4.5 },
+  pumpmill: {
+    baseH: 1.2, baseTopY: 1.2, baseW: 2.3, baseD: 2.3,
+    capH: 0.12, capTopY: 1.32, capW: 2.5,
+    towerBottomY: 1.2, towerTopY: 5.1, towerHalf: 0.85, towerPostSize: 0.16,
+    towerOffsetZ: -2.8,
+    ringLevels: [1.2, 2.4, 3.6, 4.75], ringBeamH: 0.12, ringBeamThick: 0.1,
+    platformY0: 5.1, platformY1: 5.24, platformW: 2.1,
+    houseW: 0.9, houseH: 0.55,
+    rotorHubY: 4.55, rotorBladeCount: 4, rotorTipR: 1.85, rotorSpeedRadS: 0.55,
+    topY: 6.4,
+    ditch: { z0: -1.65, z1: 4.9, widthM: 0.78, bottomY0: 0, bottomY1: 0.07, wallTopY: 0.3 },
+    stoneColor: 0x8a8578, capColor: 0x7d7668,
+    woodColor: 0x8a6a3d, woodDarkColor: 0x6b4f2a,
+    galvColor: 0xb8bcc2, galvDarkColor: 0x8f959c, waterColor: 0x3d6b6e
+  },
+  obelisk: {
+    baseH: 1.1, baseTopY: 1.1, plinthH: 0.35, plinthW: 1.5, blockW: 1.1,
+    shaftBottomY: 1.1, shaftTopY: 4.35, shaftH: 3.25,
+    shaftSideBottom: 0.85, shaftSideTop: 0.45,
+    dialFaceCount: 4, dialBottomY: 3.2, dialTopY: 3.75, dialH: 0.55, dialW: 0.55,
+    dialOffsetM: 0.335,
+    dial: { dayIntensity: 0.35, nightIntensity: 2.2 },
+    inscription: {
+      text: '60 JAHRE GEMEINDE HESEPE', panelY0: 0.54, panelY1: 0.86, panelW: 0.92
+    },
+    ballR: 0.125, ballCentreY: 4.475, topY: 4.6,
+    graniteColor: 0x6e6a63, sandstoneColor: 0xcbb59a, goldColor: 0xd8a920
+  },
+  shelter: {
+    padTopY: 0.05, padW: 5.5, padD: 2.7,
+    backWallBottomY: 0.05, backWallH: 2.5, backWallTopY: 2.55,
+    backWallLen: 5.2, backWallThick: 0.24, backWallZ: -0.62,
+    sideWallX: 2.48, sideWallThick: 0.12, sideWallZ0: -0.62, sideWallZ1: 1.05,
+    sideLowerTopY: 0.95, sideWindowTopY: 1.85,
+    roofBeamBottomY: 2.85, roofBeamTopY: 3.02, roofBottomY: 3.02, roofTopY: 3.2,
+    roofH: 0.18, roofW: 5.5, roofD: 2.35, roofCentreZ: 0.275, beamCount: 3,
+    benchSeatY0: 0.4, benchSeatTopY: 0.48, benchLen: 4.4,
+    vitrine: {
+      frameW: 1.3, frameY0: 1.04, frameY1: 2.11, faceY0: 1.1, faceY1: 2.05,
+      faceW: 1.16, x: 1.25, dayIntensity: 0.35, nightIntensity: 2.2
+    },
+    shelterSign: {
+      text: 'BRAMSCHE-HESEPE ZENTRUM', panelY0: 2.3, panelY1: 2.65,
+      panelW: 2.6, panelH: 0.35, z: 1.15,
+      dayIntensity: 0.35, nightIntensity: 2.2
+    },
+    clinkerColor: 0x9a4a34, clinkerDarkColor: 0x7d3a2a,
+    woodColor: 0x8a6a3d, woodDarkColor: 0x6b4f2a,
+    glassColor: 0xbcd8e2, glassOpacity: 0.4, padColor: 0x9a9484
+  },
+  kandelaber: {
+    count: 4, totalH: 3.65, baseH: 0.35,
+    lanternBottomY: 3.35, lanternTopY: 3.65,
+    dayIntensity: 0.35, nightIntensity: 2.2,
+    ironColor: 0x1f3d2b, glassColor: 0xffd98a, glassEmissive: 0xffc26b
+  }
+};
+export const MILESTONE_P60_LAYOUT = {
+  pumpmill: {
+    id: 'windschoepfwerk', label: 'Historisches Heseper Windschöpfwerk',
+    x: 420, z: 120, ry: 0, footprintR: 5.5, roadDistM: 20, trackDistM: 60,
+    footprint: { hw: 2.4, hd: 5.0 }
+  },
+  obelisk: {
+    id: 'dorfuhr-obelisk', label: 'Dorf-Uhr-Obelisk 60 Jahre Gemeinde Hesepe',
+    x: 276, z: 76, ry: 0, footprintR: 1.6, roadDistM: 8, trackDistM: 84,
+    footprint: { hw: 1.1, hd: 1.1 }
+  },
+  shelter: {
+    id: 'busunterstand-zentrum', label: 'Klinker-Busunterstand Bramsche-Hesepe Zentrum',
+    x: 349, z: 52, ry: 0, footprintR: 3.1, roadDistM: 10.82, trackDistM: 11,
+    footprint: { hw: 2.75, hd: 1.5 }
+  },
+  kandelaber: [
+    {
+      id: 'eichenallee-kandelaber-1', label: 'Eichenallee-Kandelaber 1',
+      x: 189, z: 50, ry: 0, footprintR: 0.5, roadDistM: 9, trackDistM: 171,
+      footprint: { hw: 0.35, hd: 0.35 }
+    },
+    {
+      id: 'eichenallee-kandelaber-2', label: 'Eichenallee-Kandelaber 2',
+      x: 189, z: 66, ry: 0, footprintR: 0.5, roadDistM: 9, trackDistM: 171,
+      footprint: { hw: 0.35, hd: 0.35 }
+    },
+    {
+      id: 'eichenallee-kandelaber-3', label: 'Eichenallee-Kandelaber 3',
+      x: 189, z: 82, ry: 0, footprintR: 0.5, roadDistM: 9, trackDistM: 171,
+      footprint: { hw: 0.35, hd: 0.35 }
+    },
+    {
+      id: 'eichenallee-kandelaber-4', label: 'Eichenallee-Kandelaber 4',
+      x: 189, z: 98, ry: 0, footprintR: 0.5, roadDistM: 9, trackDistM: 171,
+      footprint: { hw: 0.35, hd: 0.35 }
+    }
+  ]
+};
+export function milestoneP60GlowAt(hour) {
+  return ruralLightOnAt(hour)
+    ? MILESTONE_P60_CFG.obelisk.dial.nightIntensity
+    : MILESTONE_P60_CFG.obelisk.dial.dayIntensity;
+}
+/* Alle Teile als EINE Gruppe `hesepe-milestone-p60`
+   (userData.isDynamicEffect = true, 0 neue PointLights) mit
+   7 Untergruppen (Windschöpfwerk, Uhr-Obelisk, Busunterstand
+   und 4 Kandelaber). Jede Untergruppe steht exakt auf
+   heightAt(x, z) (Standard: groundHeightAt) und traegt
+   kind/id/label/x/z/ry/groundY/Fussabdruck in ihren userData;
+   Zifferblaetter, Laternenkoepfe, Vitrine und Schild werden
+   von updateMilestoneP60 ueber emissiveIntensity geschaltet,
+   das Windrad dreht ueber dt. */
+export function createMilestoneP60(heightAt = groundHeightAt) {
+  const hAt = typeof heightAt === 'function' ? heightAt : groundHeightAt;
+  const C = MILESTONE_P60_CFG;
+  const L = MILESTONE_P60_LAYOUT;
+  const root = new THREE.Group();
+  root.name = 'hesepe-milestone-p60';
+  root.userData.isDynamicEffect = true;
+  root.userData.rotorAngle = 0;
+  const part = (parent, w, h, d, mat, x, y, z, ry = 0) => {
+    const m = boxMesh(parent, w, h, d, mat, x, y, z, ry);
+    m.castShadow = true;
+    return m;
+  };
+  const cyl = (parent, rTop, rBot, h, mat, x, y, z, seg = 14) => {
+    const m = new THREE.Mesh(new THREE.CylinderGeometry(rTop, rBot, h, seg), mat);
+    m.position.set(x, y, z);
+    m.castShadow = true;
+    m.receiveShadow = true;
+    parent.add(m);
+    return m;
+  };
+  const sph = (parent, r, mat, x, y, z) => {
+    const m = new THREE.Mesh(new THREE.SphereGeometry(r, 18, 12), mat);
+    m.position.set(x, y, z);
+    m.castShadow = true;
+    parent.add(m);
+    return m;
+  };
+  const sub = (parent, name, userData) => {
+    const g = new THREE.Group();
+    g.name = name;
+    g.userData = { isDynamicEffect: true, isMilestoneP60: true, ...userData };
+    parent.add(g);
+    return g;
+  };
+  const makeGlowFaceMat = (canvasW, canvasH, draw, fallbackColor, emissiveHex, dayIntensity) => {
+    if (typeof document !== 'undefined' && document.createElement) {
+      const cv = document.createElement('canvas');
+      cv.width = canvasW;
+      cv.height = canvasH;
+      draw(cv.getContext('2d'), canvasW, canvasH);
+      const tex = new THREE.CanvasTexture(cv);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      tex.anisotropy = 4;
+      return new THREE.MeshStandardMaterial({
+        map: tex, emissive: 0xffffff, emissiveMap: tex,
+        emissiveIntensity: dayIntensity, roughness: 0.4, metalness: 0
+      });
+    }
+    return new THREE.MeshStandardMaterial({
+      color: fallbackColor, emissive: emissiveHex,
+      emissiveIntensity: dayIntensity, roughness: 0.4, metalness: 0
+    });
+  };
+  const makePlainFaceMat = (canvasW, canvasH, draw, fallbackColor) => {
+    if (typeof document !== 'undefined' && document.createElement) {
+      const cv = document.createElement('canvas');
+      cv.width = canvasW;
+      cv.height = canvasH;
+      draw(cv.getContext('2d'), canvasW, canvasH);
+      const tex = new THREE.CanvasTexture(cv);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      tex.anisotropy = 4;
+      return new THREE.MeshStandardMaterial({ map: tex, roughness: 0.9, metalness: 0 });
+    }
+    return new THREE.MeshStandardMaterial({ color: fallbackColor, roughness: 0.9, metalness: 0 });
+  };
+  const clockDraw = (g, Wp, Hp) => {
+    g.fillStyle = '#f4f1e6';
+    g.fillRect(0, 0, Wp, Hp);
+    g.strokeStyle = '#2b2b26';
+    g.lineWidth = 16;
+    g.beginPath();
+    g.arc(256, 256, 238, 0, Math.PI * 2);
+    g.stroke();
+    g.lineWidth = 10;
+    for (let i = 0; i < 12; i++) {
+      const a = (i / 12) * Math.PI * 2;
+      const major = i % 3 === 0;
+      const r0 = major ? 176 : 198;
+      g.beginPath();
+      g.moveTo(256 + Math.sin(a) * r0, 256 - Math.cos(a) * r0);
+      g.lineTo(256 + Math.sin(a) * 226, 256 - Math.cos(a) * 226);
+      g.stroke();
+    }
+    g.strokeStyle = '#2b2b26';
+    g.lineWidth = 18;
+    g.beginPath();
+    g.moveTo(256, 256);
+    g.lineTo(256, 120);
+    g.stroke();
+    g.beginPath();
+    g.moveTo(256, 256);
+    g.lineTo(360, 256);
+    g.stroke();
+    g.fillStyle = '#2b2b26';
+    g.beginPath();
+    g.arc(256, 256, 18, 0, Math.PI * 2);
+    g.fill();
+  };
+  /* ----- (1) Historisches Windschöpfwerk, Spitze 6,40 m ----- */
+  const PM = C.pumpmill;
+  const pumpDef = L.pumpmill;
+  const pumpGy = hAt(pumpDef.x, pumpDef.z);
+  const pump = sub(root, 'windschoepfwerk-p60', {
+    kind: 'windschoepfwerk', id: pumpDef.id, label: pumpDef.label,
+    x: pumpDef.x, z: pumpDef.z, ry: pumpDef.ry, groundY: pumpGy,
+    footprint: pumpDef.footprint, footprintR: pumpDef.footprintR,
+    roadDistM: pumpDef.roadDistM, trackDistM: pumpDef.trackDistM,
+    baseTopY: pumpGy + PM.baseTopY, towerTopY: pumpGy + PM.towerTopY,
+    rotorHubY: pumpGy + PM.rotorHubY, topY: pumpGy + PM.topY,
+    bladeCount: PM.rotorBladeCount
+  });
+  pump.position.set(pumpDef.x, pumpGy, pumpDef.z);
+  pump.rotation.y = pumpDef.ry || 0;
+  const stoneMat = stdMat(PM.stoneColor, 0.95, 0);
+  const capMatP = stdMat(PM.capColor, 0.95, 0);
+  const pumpWoodMat = stdMat(PM.woodColor, 0.85, 0);
+  const pumpWoodDarkMat = stdMat(PM.woodDarkColor, 0.9, 0);
+  const galvMat = stdMat(PM.galvColor, 0.35, 0.7);
+  const galvDarkMat = stdMat(PM.galvDarkColor, 0.45, 0.65);
+  const tOffZ = PM.towerOffsetZ;
+  const tHalf = PM.towerHalf;
+  part(pump, PM.baseW, PM.baseH, PM.baseD, stoneMat, 0, PM.baseH / 2, tOffZ)
+    .name = 'milestone-p60-pumpen-sockel';
+  part(pump, PM.capW, PM.capH, PM.capW, capMatP, 0, PM.baseTopY + PM.capH / 2, tOffZ)
+    .name = 'milestone-p60-pumpen-sockelplatte';
+  const towerH = PM.towerTopY - PM.towerBottomY;
+  for (const [sx, sz, tag] of [[-1, -1, 'nordwest'], [1, -1, 'nordost'], [-1, 1, 'suedwest'], [1, 1, 'suedost']]) {
+    part(pump, PM.towerPostSize, towerH, PM.towerPostSize, pumpWoodDarkMat,
+      sx * tHalf, PM.towerBottomY + towerH / 2, tOffZ + sz * tHalf)
+      .name = `milestone-p60-pumpen-eckpfosten-${tag}`;
+  }
+  const ringTags = ['unten', 'mitte1', 'mitte2', 'oben'];
+  PM.ringLevels.forEach((lvl, li) => {
+    const cy = lvl + PM.ringBeamH / 2;
+    const span = 2 * tHalf + PM.towerPostSize;
+    part(pump, span, PM.ringBeamH, PM.ringBeamThick, pumpWoodMat,
+      0, cy, tOffZ - tHalf).name = `milestone-p60-pumpen-ring-${ringTags[li]}-nord`;
+    part(pump, span, PM.ringBeamH, PM.ringBeamThick, pumpWoodMat,
+      0, cy, tOffZ + tHalf).name = `milestone-p60-pumpen-ring-${ringTags[li]}-sued`;
+    part(pump, PM.ringBeamThick, PM.ringBeamH, span, pumpWoodMat,
+      -tHalf, cy, tOffZ).name = `milestone-p60-pumpen-ring-${ringTags[li]}-west`;
+    part(pump, PM.ringBeamThick, PM.ringBeamH, span, pumpWoodMat,
+      tHalf, cy, tOffZ).name = `milestone-p60-pumpen-ring-${ringTags[li]}-ost`;
+  });
+  for (let bay = 0; bay < 3; bay++) {
+    const y0 = PM.ringLevels[bay] + 0.06;
+    const y1 = PM.ringLevels[bay + 1] + 0.06;
+    const dy = y1 - y0;
+    const run = 2 * (tHalf - PM.towerPostSize / 2);
+    const len = Math.hypot(run, dy);
+    const ang = Math.atan2(dy, run);
+    const cyB = (y0 + y1) / 2;
+    for (const [faceZ, faceTag] of [[tOffZ - tHalf, 'nord'], [tOffZ + tHalf, 'sued']]) {
+      const bra = part(pump, len, 0.07, 0.07, pumpWoodDarkMat, 0, cyB, faceZ);
+      bra.rotation.z = ang;
+      bra.name = `milestone-p60-pumpen-strebe-${faceTag}-${bay}a`;
+      const brb = part(pump, len, 0.07, 0.07, pumpWoodDarkMat, 0, cyB, faceZ);
+      brb.rotation.z = -ang;
+      brb.name = `milestone-p60-pumpen-strebe-${faceTag}-${bay}b`;
+    }
+    for (const [faceX, faceTag] of [[-tHalf, 'west'], [tHalf, 'ost']]) {
+      const bra = part(pump, 0.07, 0.07, len, pumpWoodDarkMat, faceX, cyB, tOffZ);
+      bra.rotation.x = -ang;
+      bra.name = `milestone-p60-pumpen-strebe-${faceTag}-${bay}a`;
+      const brb = part(pump, 0.07, 0.07, len, pumpWoodDarkMat, faceX, cyB, tOffZ);
+      brb.rotation.x = ang;
+      brb.name = `milestone-p60-pumpen-strebe-${faceTag}-${bay}b`;
+    }
+  }
+  part(pump, PM.platformW, PM.platformY1 - PM.platformY0, PM.platformW, pumpWoodDarkMat,
+    0, (PM.platformY0 + PM.platformY1) / 2, tOffZ).name = 'milestone-p60-pumpen-plattform';
+  part(pump, PM.houseW, PM.houseH, PM.houseW, pumpWoodMat,
+    0, PM.platformY1 + PM.houseH / 2, tOffZ).name = 'milestone-p60-pumpen-gehaeuse';
+  part(pump, PM.houseW + 0.16, 0.08, PM.houseW + 0.16, pumpWoodDarkMat,
+    0, PM.platformY1 + PM.houseH + 0.04, tOffZ).name = 'milestone-p60-pumpen-gehaeuse-kappe';
+  const rotorZ = tOffZ + 1.25;
+  const axle = cyl(pump, 0.06, 0.06, 0.85, galvDarkMat, 0, PM.rotorHubY, (tOffZ + rotorZ) / 2 + 0.05, 10);
+  axle.rotation.x = Math.PI / 2;
+  axle.name = 'milestone-p60-pumpen-rad-achse';
+  const rotor = new THREE.Group();
+  rotor.name = 'milestone-p60-pumpen-rad';
+  rotor.position.set(0, PM.rotorHubY, rotorZ);
+  rotor.userData = {
+    isMilestoneP60: true, isMilestoneP60Rotor: true,
+    kind: 'windradRotor', id: pumpDef.id, hubY: PM.rotorHubY
+  };
+  pump.add(rotor);
+  const hub = cyl(rotor, 0.16, 0.16, 0.14, galvDarkMat, 0, 0, 0, 16);
+  hub.rotation.x = Math.PI / 2;
+  hub.name = 'milestone-p60-pumpen-rad-nabe';
+  for (let bi = 0; bi < PM.rotorBladeCount; bi++) {
+    const blade = new THREE.Group();
+    blade.name = `milestone-p60-pumpen-fluegel-${bi + 1}`;
+    blade.rotation.z = bi * Math.PI / 2;
+    blade.userData = { isMilestoneP60: true, kind: 'windradFluegel', id: pumpDef.id, index: bi + 1 };
+    rotor.add(blade);
+    part(blade, 0.09, 1.73, 0.05, galvDarkMat, 0, 0.985, 0)
+      .name = `milestone-p60-pumpen-fluegel-${bi + 1}-holm`;
+    part(blade, 0.52, 1.45, 0.035, galvMat, 0.3, 1.075, 0.045)
+      .name = `milestone-p60-pumpen-fluegel-${bi + 1}-segel`;
+  }
+  const goldMat = stdMat(C.obelisk.goldColor, 0.3, 0.85);
+  const vaneZ = tOffZ - tHalf;
+  cyl(pump, 0.035, 0.045, 1.07, galvDarkMat, 0, PM.platformY1 + 0.535, vaneZ, 8)
+    .name = 'milestone-p60-pumpen-windfahne-mast';
+  sph(pump, 0.09, goldMat, 0, 6.31, vaneZ).name = 'milestone-p60-pumpen-windfahne-kugel';
+  part(pump, 1.1, 0.05, 0.05, galvDarkMat, 0, 6.12, vaneZ)
+    .name = 'milestone-p60-pumpen-windfahne-schaft';
+  part(pump, 0.04, 0.28, 0.34, galvMat, -0.45, 6.12, vaneZ)
+    .name = 'milestone-p60-pumpen-windfahne-blatt';
+  const DT = PM.ditch;
+  const ditchLen = DT.z1 - DT.z0;
+  const ditchCz = (DT.z0 + DT.z1) / 2;
+  part(pump, DT.widthM, DT.bottomY1, ditchLen, pumpWoodDarkMat, 0, DT.bottomY1 / 2, ditchCz)
+    .name = 'milestone-p60-pumpen-auslauf-boden';
+  part(pump, 0.08, DT.wallTopY, ditchLen, pumpWoodDarkMat, -0.43, DT.wallTopY / 2, ditchCz)
+    .name = 'milestone-p60-pumpen-auslauf-seite-west';
+  part(pump, 0.08, DT.wallTopY, ditchLen, pumpWoodDarkMat, 0.43, DT.wallTopY / 2, ditchCz)
+    .name = 'milestone-p60-pumpen-auslauf-seite-ost';
+  const ditchWaterMat = stdMat(PM.waterColor, 0.18, 0.05);
+  part(pump, 0.62, 0.04, ditchLen - 0.15, ditchWaterMat, 0, 0.09, ditchCz)
+    .name = 'milestone-p60-pumpen-auslauf-wasser';
+  part(pump, 0.94, 0.38, 0.1, pumpWoodMat, 0, 0.19, DT.z1 - 0.05)
+    .name = 'milestone-p60-pumpen-auslauf-stauwehr';
+  [0.2, 2.2, 4.2].forEach((sz, si) => {
+    part(pump, 0.09, 0.5, 0.09, pumpWoodDarkMat, -0.58, 0.25, sz)
+      .name = `milestone-p60-pumpen-auslauf-pfosten-${si}-west`;
+    part(pump, 0.09, 0.5, 0.09, pumpWoodDarkMat, 0.58, 0.25, sz)
+      .name = `milestone-p60-pumpen-auslauf-pfosten-${si}-ost`;
+  });
+  /* ----- (2) Dorf-Uhr-Obelisk, Spitze 4,60 m ----- */
+  const OB = C.obelisk;
+  const obDef = L.obelisk;
+  const obGy = hAt(obDef.x, obDef.z);
+  const obelisk = sub(root, 'dorfuhr-obelisk-p60', {
+    kind: 'dorfuhrObelisk', id: obDef.id, label: obDef.label,
+    x: obDef.x, z: obDef.z, ry: obDef.ry, groundY: obGy,
+    footprint: obDef.footprint, footprintR: obDef.footprintR,
+    roadDistM: obDef.roadDistM, trackDistM: obDef.trackDistM,
+    baseTopY: obGy + OB.baseTopY, shaftTopY: obGy + OB.shaftTopY,
+    dialBottomY: obGy + OB.dialBottomY, dialTopY: obGy + OB.dialTopY,
+    topY: obGy + OB.topY, dialFaceCount: OB.dialFaceCount
+  });
+  obelisk.position.set(obDef.x, obGy, obDef.z);
+  obelisk.rotation.y = obDef.ry || 0;
+  const graniteMat = stdMat(OB.graniteColor, 0.92, 0.02);
+  const sandstoneMat = stdMat(OB.sandstoneColor, 0.94, 0);
+  part(obelisk, OB.plinthW, OB.plinthH, OB.plinthW, graniteMat, 0, OB.plinthH / 2, 0)
+    .name = 'milestone-p60-obelisk-sockelplatte';
+  const blockH = OB.baseTopY - OB.plinthH;
+  part(obelisk, OB.blockW, blockH, OB.blockW, graniteMat, 0, OB.plinthH + blockH / 2, 0)
+    .name = 'milestone-p60-obelisk-sockelblock';
+  const inscMat = makePlainFaceMat(1024, 356, (g, Wp, Hp) => {
+    g.fillStyle = '#8a8474';
+    g.fillRect(0, 0, Wp, Hp);
+    g.strokeStyle = '#3a362e';
+    g.lineWidth = 10;
+    g.strokeRect(18, 18, Wp - 36, Hp - 36);
+    g.fillStyle = '#2e2a22';
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.font = '900 104px Arial, sans-serif';
+    g.fillText('60 JAHRE', Wp / 2, 122);
+    g.font = '900 84px Arial, sans-serif';
+    g.fillText('GEMEINDE HESEPE', Wp / 2, 252, Wp - 120);
+  }, OB.graniteColor);
+  const inscH = OB.inscription.panelY1 - OB.inscription.panelY0;
+  const inscCY = (OB.inscription.panelY0 + OB.inscription.panelY1) / 2;
+  for (const [sideZ, sideTag, sideRy] of [[1, 'sued', 0], [-1, 'nord', Math.PI]]) {
+    const face = new THREE.Mesh(
+      new THREE.PlaneGeometry(OB.inscription.panelW, inscH), inscMat);
+    face.name = `milestone-p60-obelisk-inschrift-${sideTag}`;
+    face.position.set(0, inscCY, sideZ * (OB.blockW / 2 + 0.01));
+    face.rotation.y = sideRy;
+    face.castShadow = false;
+    face.userData = {
+      isMilestoneP60: true, kind: 'obeliskInschrift', id: obDef.id, face: sideTag,
+      bottomY: OB.inscription.panelY0, topY: OB.inscription.panelY1
+    };
+    obelisk.add(face);
+  }
+  const shaftRBot = OB.shaftSideBottom / Math.SQRT2;
+  const shaftRTop = OB.shaftSideTop / Math.SQRT2;
+  const shaft = cyl(obelisk, shaftRTop, shaftRBot, OB.shaftH, sandstoneMat,
+    0, OB.shaftBottomY + OB.shaftH / 2, 0, 4);
+  shaft.geometry.rotateY(Math.PI / 4);
+  shaft.name = 'milestone-p60-obelisk-pfeiler';
+  const collar = cyl(obelisk, 0.4, 0.45, OB.dialH, graniteMat,
+    0, (OB.dialBottomY + OB.dialTopY) / 2, 0, 4);
+  collar.geometry.rotateY(Math.PI / 4);
+  collar.name = 'milestone-p60-obelisk-uhrgehaeuse';
+  const dialMat = makeGlowFaceMat(512, 512, clockDraw, 0xf4f1e6, 0xfff6d8, OB.dial.dayIntensity);
+  const dialCY = (OB.dialBottomY + OB.dialTopY) / 2;
+  for (const [dx, dz, faceTag, faceRy] of [
+    [0, 1, 'sued', 0], [1, 0, 'ost', Math.PI / 2],
+    [0, -1, 'nord', Math.PI], [-1, 0, 'west', -Math.PI / 2]
+  ]) {
+    const face = new THREE.Mesh(new THREE.PlaneGeometry(OB.dialW, OB.dialH), dialMat);
+    face.name = `milestone-p60-obelisk-zifferblatt-${faceTag}`;
+    face.position.set(dx * OB.dialOffsetM, dialCY, dz * OB.dialOffsetM);
+    face.rotation.y = faceRy;
+    face.castShadow = false;
+    face.userData = {
+      isMilestoneP60: true, isMilestoneP60Dial: true,
+      kind: 'dorfuhrZifferblatt', id: obDef.id, face: faceTag,
+      bottomY: OB.dialBottomY, topY: OB.dialTopY
+    };
+    obelisk.add(face);
+  }
+  sph(obelisk, OB.ballR, goldMat, 0, OB.ballCentreY, 0)
+    .name = 'milestone-p60-obelisk-kugelspitze';
+  const dialMaterials = [dialMat];
+  /* ----- (3) Klinker-Busunterstand, Dachoberkante 3,20 m ----- */
+  const SH = C.shelter;
+  const shelterDef = L.shelter;
+  const shelterGy = hAt(shelterDef.x, shelterDef.z);
+  const shelter = sub(root, 'busunterstand-p60', {
+    kind: 'busunterstand', id: shelterDef.id, label: shelterDef.label,
+    x: shelterDef.x, z: shelterDef.z, ry: shelterDef.ry, groundY: shelterGy,
+    footprint: shelterDef.footprint, footprintR: shelterDef.footprintR,
+    roadDistM: shelterDef.roadDistM, trackDistM: shelterDef.trackDistM,
+    backWallTopY: shelterGy + SH.backWallTopY,
+    roofBottomY: shelterGy + SH.roofBeamBottomY, roofTopY: shelterGy + SH.roofTopY,
+    benchSeatTopY: shelterGy + SH.benchSeatTopY,
+    vitrineBottomY: shelterGy + SH.vitrine.faceY0,
+    vitrineTopY: shelterGy + SH.vitrine.faceY1
+  });
+  shelter.position.set(shelterDef.x, shelterGy, shelterDef.z);
+  shelter.rotation.y = shelterDef.ry || 0;
+  const clinkerMat = stdMat(SH.clinkerColor, 0.95, 0);
+  const clinkerDarkMat = stdMat(SH.clinkerDarkColor, 0.95, 0);
+  const shelterWoodMat = stdMat(SH.woodColor, 0.85, 0);
+  const shelterWoodDarkMat = stdMat(SH.woodDarkColor, 0.9, 0);
+  const padMat = stdMat(SH.padColor, 1, 0);
+  const shelterGlassMat = new THREE.MeshStandardMaterial({
+    color: SH.glassColor, transparent: true, opacity: SH.glassOpacity,
+    roughness: 0.15, metalness: 0.1, side: THREE.DoubleSide
+  });
+  const frameDarkMat = stdMat(0x2b2f2c, 0.55, 0.4);
+  const signBlueMat = stdMat(0x1d4e89, 0.5, 0.1);
+  part(shelter, SH.padW, SH.padTopY, SH.padD, padMat, 0, SH.padTopY / 2, 0.15)
+    .name = 'milestone-p60-unterstand-pad';
+  part(shelter, SH.backWallLen, SH.backWallH, SH.backWallThick, clinkerMat,
+    0, SH.backWallBottomY + SH.backWallH / 2, SH.backWallZ)
+    .name = 'milestone-p60-unterstand-rueckwand';
+  [0.9, 1.75].forEach((fy, fi) => {
+    part(shelter, SH.backWallLen, 0.06, 0.03, clinkerDarkMat,
+      0, fy, SH.backWallZ + SH.backWallThick / 2 + 0.015)
+      .name = `milestone-p60-unterstand-rueckwand-fuge-${fi}`;
+  });
+  const sideDepth = SH.sideWallZ1 - SH.sideWallZ0;
+  const sideCz = (SH.sideWallZ0 + SH.sideWallZ1) / 2;
+  for (const [sx, sideTag] of [[-1, 'west'], [1, 'ost']]) {
+    const wx = sx * SH.sideWallX;
+    part(shelter, SH.sideWallThick, SH.sideLowerTopY - SH.backWallBottomY, sideDepth,
+      clinkerMat, wx, (SH.backWallBottomY + SH.sideLowerTopY) / 2, sideCz)
+      .name = `milestone-p60-unterstand-seitenwand-${sideTag}-unten`;
+    const win = part(shelter, SH.sideWallThick, SH.sideWindowTopY - SH.sideLowerTopY, sideDepth,
+      shelterGlassMat, wx, (SH.sideLowerTopY + SH.sideWindowTopY) / 2, sideCz);
+    win.name = `milestone-p60-unterstand-seitenwand-${sideTag}-glas`;
+    win.castShadow = false;
+    part(shelter, SH.sideWallThick, SH.backWallTopY - SH.sideWindowTopY, sideDepth,
+      clinkerMat, wx, (SH.sideWindowTopY + SH.backWallTopY) / 2, sideCz)
+      .name = `milestone-p60-unterstand-seitenwand-${sideTag}-oben`;
+    part(shelter, 0.14, SH.roofBeamTopY - SH.backWallTopY, 0.14, shelterWoodDarkMat,
+      wx, (SH.backWallTopY + SH.roofBeamTopY) / 2, SH.backWallZ + 0.12)
+      .name = `milestone-p60-unterstand-eckpfosten-${sideTag}`;
+  }
+  const beamXs = [-2.2, 0, 2.2];
+  const beamTags = ['west', 'mitte', 'ost'];
+  beamXs.forEach((bx, bi) => {
+    part(shelter, 0.16, SH.roofBeamTopY - SH.roofBeamBottomY, SH.roofD, shelterWoodMat,
+      bx, (SH.roofBeamBottomY + SH.roofBeamTopY) / 2, SH.roofCentreZ)
+      .name = `milestone-p60-unterstand-traeger-${beamTags[bi]}`;
+    const braceDy = 0.5;
+    const braceDz = 1.03;
+    const braceLen = Math.hypot(braceDy, braceDz);
+    const brace = part(shelter, 0.1, 0.1, braceLen, shelterWoodDarkMat,
+      bx, 2.55, 0.035);
+    brace.rotation.x = -Math.atan2(braceDy, braceDz);
+    brace.name = `milestone-p60-unterstand-strebe-${beamTags[bi]}`;
+  });
+  part(shelter, SH.roofW, SH.roofH, SH.roofD, shelterWoodDarkMat,
+    0, (SH.roofBottomY + SH.roofTopY) / 2, SH.roofCentreZ)
+    .name = 'milestone-p60-unterstand-dach';
+  const seatH = SH.benchSeatTopY - SH.benchSeatY0;
+  part(shelter, SH.benchLen, seatH, 0.42, shelterWoodMat,
+    0, SH.benchSeatY0 + seatH / 2, -0.18).name = 'milestone-p60-unterstand-bank-sitz';
+  part(shelter, SH.benchLen, 0.14, 0.05, shelterWoodMat, 0, 0.85, -0.44)
+    .name = 'milestone-p60-unterstand-bank-lehne';
+  [-1.9, 0, 1.9].forEach((lx, li) => {
+    part(shelter, 0.12, SH.benchSeatY0 - SH.padTopY, 0.36, frameDarkMat,
+      lx, SH.padTopY + (SH.benchSeatY0 - SH.padTopY) / 2, -0.18)
+      .name = `milestone-p60-unterstand-bank-bein-${beamTags[li]}`;
+  });
+  const VT = SH.vitrine;
+  const vitFrameH = VT.frameY1 - VT.frameY0;
+  const vitCY = (VT.faceY0 + VT.faceY1) / 2;
+  part(shelter, VT.frameW, vitFrameH, 0.08, frameDarkMat, VT.x, vitCY, -0.44)
+    .name = 'milestone-p60-unterstand-fahrplan-vitrine-gehaeuse';
+  const vitMat = makeGlowFaceMat(512, 420, (g, Wp, Hp) => {
+    g.fillStyle = '#f2f0e8';
+    g.fillRect(0, 0, Wp, Hp);
+    g.fillStyle = '#1d4e89';
+    g.fillRect(0, 0, Wp, 92);
+    g.fillStyle = '#ffffff';
+    g.font = '900 34px Arial, sans-serif';
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.fillText('BRAMSCHE-HESEPE ZENTRUM', Wp / 2, 48, Wp - 24);
+    g.fillStyle = '#2b2b26';
+    g.font = '700 40px Arial, sans-serif';
+    g.fillText('RB 58 OSNABRUECK', Wp / 2, 152);
+    g.fillText('RB 58 BREMEN', Wp / 2, 208);
+    g.font = '500 32px Arial, sans-serif';
+    g.fillText('07:12  08:12  09:12', Wp / 2, 282);
+    g.fillText('07:42  08:42  09:42', Wp / 2, 330);
+    g.fillStyle = '#6e6a63';
+    g.fillRect(24, 372, Wp - 48, 6);
+    g.font = '500 26px Arial, sans-serif';
+    g.fillText('WENDEPLATZ HESEPE', Wp / 2, 398);
+  }, 0xf2f0e8, 0xfff6d8, VT.dayIntensity);
+  const vitFace = new THREE.Mesh(
+    new THREE.PlaneGeometry(VT.faceW, VT.faceY1 - VT.faceY0), vitMat);
+  vitFace.name = 'milestone-p60-unterstand-fahrplan-vitrine-tafel';
+  vitFace.position.set(VT.x, vitCY, -0.39);
+  vitFace.castShadow = false;
+  vitFace.userData = {
+    isMilestoneP60: true, isMilestoneP60Vitrine: true,
+    kind: 'fahrplanVitrine', id: shelterDef.id,
+    bottomY: VT.faceY0, topY: VT.faceY1
+  };
+  shelter.add(vitFace);
+  const vitrineMaterials = [vitMat];
+  const SS = SH.shelterSign;
+  const signCY = (SS.panelY0 + SS.panelY1) / 2;
+  part(shelter, SS.panelW, SS.panelH, 0.05, signBlueMat, 0, signCY, SS.z)
+    .name = 'milestone-p60-unterstand-zentrum-schild-gehaeuse';
+  for (const hx of [-1, 1]) {
+    part(shelter, 0.04, SH.roofBeamBottomY - SS.panelY1, 0.04, frameDarkMat,
+      hx, (SS.panelY1 + SH.roofBeamBottomY) / 2, SS.z)
+      .name = `milestone-p60-unterstand-zentrum-schild-halter-${hx < 0 ? 'west' : 'ost'}`;
+  }
+  const shelterSignMat = makeGlowFaceMat(1024, 140, (g, Wp, Hp) => {
+    g.fillStyle = '#1d4e89';
+    g.fillRect(0, 0, Wp, Hp);
+    g.strokeStyle = '#ffffff';
+    g.lineWidth = 6;
+    g.strokeRect(10, 10, Wp - 20, Hp - 20);
+    g.fillStyle = '#ffffff';
+    g.font = '900 62px Arial, sans-serif';
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.fillText(SS.text, Wp / 2, Hp / 2 + 4, Wp - 60);
+  }, 0x1d4e89, 0x8fb8e8, SS.dayIntensity);
+  for (const side of [1, -1]) {
+    const face = new THREE.Mesh(
+      new THREE.PlaneGeometry(SS.panelW, SS.panelH), shelterSignMat);
+    face.name = `milestone-p60-unterstand-zentrum-schild-tafel-${side > 0 ? 'sued' : 'nord'}`;
+    face.position.set(0, signCY, SS.z + side * 0.03);
+    face.rotation.y = side > 0 ? 0 : Math.PI;
+    face.castShadow = false;
+    face.userData = {
+      isMilestoneP60: true, isMilestoneP60ShelterSign: true,
+      kind: 'zentrumsschild', id: shelterDef.id,
+      bottomY: SS.panelY0, topY: SS.panelY1
+    };
+    shelter.add(face);
+  }
+  const shelterSignMaterials = [shelterSignMat];
+  /* ----- (4) 4 Eichenallee-Kandelaber, Oberkante 3,65 m ----- */
+  const KA = C.kandelaber;
+  const ironMat = stdMat(KA.ironColor, 0.45, 0.55);
+  const lanternGlassMat = new THREE.MeshStandardMaterial({
+    color: KA.glassColor, emissive: KA.glassEmissive,
+    emissiveIntensity: KA.dayIntensity, roughness: 0.35, metalness: 0.05
+  });
+  const lanternGroundY = [];
+  for (const def of L.kandelaber) {
+    const n = def.id.slice('eichenallee-'.length);
+    const gy = hAt(def.x, def.z);
+    lanternGroundY.push(gy);
+    const g = sub(root, `kandelaber-${def.id}`, {
+      kind: 'eichenalleeKandelaber', id: def.id, label: def.label,
+      x: def.x, z: def.z, ry: def.ry, groundY: gy,
+      footprint: def.footprint, footprintR: def.footprintR,
+      roadDistM: def.roadDistM, trackDistM: def.trackDistM,
+      topY: gy + KA.totalH,
+      lanternBottomY: gy + KA.lanternBottomY, lanternTopY: gy + KA.lanternTopY
+    });
+    g.position.set(def.x, gy, def.z);
+    g.rotation.y = def.ry || 0;
+    cyl(g, 0.13, 0.19, KA.baseH, ironMat, 0, KA.baseH / 2, 0, 14)
+      .name = `milestone-p60-kandelaber-${n}-fuss`;
+    const mastH = KA.totalH - KA.baseH;
+    cyl(g, 0.045, 0.075, mastH, ironMat, 0, KA.baseH + mastH / 2, 0, 12)
+      .name = `milestone-p60-kandelaber-${n}-mast`;
+    cyl(g, 0.085, 0.085, 0.08, ironMat, 0, 1.8, 0, 12)
+      .name = `milestone-p60-kandelaber-${n}-ring`;
+    const kBase = cyl(g, 0.15, 0.17, 0.06, ironMat, 0, 3.38, 0, 4);
+    kBase.geometry.rotateY(Math.PI / 4);
+    kBase.name = `milestone-p60-kandelaber-${n}-kopf-basis`;
+    const lamp = cyl(g, 0.13, 0.16, 0.17, lanternGlassMat, 0, 3.495, 0, 4);
+    lamp.geometry.rotateY(Math.PI / 4);
+    lamp.name = `milestone-p60-kandelaber-${n}-laterne`;
+    lamp.castShadow = false;
+    lamp.userData = {
+      isMilestoneP60: true, isMilestoneP60Lantern: true,
+      kind: 'kandelaberLaterne', id: def.id,
+      bottomY: 3.41, topY: 3.58
+    };
+    const cap = cyl(g, 0.03, 0.19, 0.07, ironMat, 0, 3.615, 0, 4);
+    cap.geometry.rotateY(Math.PI / 4);
+    cap.name = `milestone-p60-kandelaber-${n}-kopf-kappe`;
+  }
+  const lanternMaterials = [lanternGlassMat];
+  root.userData.groupCount = root.children.length;
+  root.userData.pumpCount = 1;
+  root.userData.rotorCount = 1;
+  root.userData.rotorBladeCount = PM.rotorBladeCount;
+  root.userData.obeliskCount = 1;
+  root.userData.dialFaceCount = OB.dialFaceCount;
+  root.userData.shelterCount = 1;
+  root.userData.lanternCount = L.kandelaber.length;
+  root.userData.lanternHeadCount = L.kandelaber.length;
+  root.userData.pumpGroundY = pumpGy;
+  root.userData.obeliskGroundY = obGy;
+  root.userData.shelterGroundY = shelterGy;
+  root.userData.lanternGroundY = lanternGroundY;
+  root.userData.dialMaterials = dialMaterials;
+  root.userData.lanternMaterials = lanternMaterials;
+  root.userData.vitrineMaterials = vitrineMaterials;
+  root.userData.shelterSignMaterials = shelterSignMaterials;
+  root.traverse((o) => { o.userData.isDynamicEffect = true; });
+  return root;
+}
+
+/* Schaltet Zifferblaetter, Laternenkoepfe, Fahrplan-Vitrine und
+   Zentrumsschild ueber milestoneP60GlowAt (tags 0,35, abends/nachts
+   2,2) und dreht das Windrad sanft ueber dt (0,55 rad/s, dt auf
+   0..0,1 s gekappt, nicht-finite Werte = Stillstand und Tag-Glow).
+   Ohne Baum: Zaehler 0, die Regeln trotzdem als reine Werte
+   zurueckgegeben. elapsed bleibt fuer die Tick-Signatur vertraut
+   und wird nicht ausgewertet. */
+export function updateMilestoneP60(p60, dt, hour, elapsed) {
+  void elapsed;
+  const glowIntensity = milestoneP60GlowAt(hour);
+  const dtRaw = Number(dt);
+  const dtClamped = Number.isFinite(dtRaw) ? Math.max(0, Math.min(0.1, dtRaw)) : 0;
+  const rotorDelta = -MILESTONE_P60_CFG.pumpmill.rotorSpeedRadS * dtClamped;
+  let prevAngle = 0;
+  if (p60 && p60.userData && Number.isFinite(Number(p60.userData.rotorAngle))) {
+    prevAngle = Number(p60.userData.rotorAngle);
+  }
+  const rotorAngle = prevAngle + rotorDelta;
+  let dialFaces = 0;
+  let lanternHeads = 0;
+  let vitrineFaces = 0;
+  let shelterSignFaces = 0;
+  let rotorPivots = 0;
+  if (p60 && typeof p60.traverse === 'function') {
+    if (p60.userData) p60.userData.rotorAngle = rotorAngle;
+    p60.traverse((o) => {
+      if (!o || !o.userData) return;
+      if (o.material && ('emissiveIntensity' in o.material)) {
+        if (o.userData.isMilestoneP60Dial) {
+          o.material.emissiveIntensity = glowIntensity;
+          dialFaces++;
+        }
+        if (o.userData.isMilestoneP60Lantern) {
+          o.material.emissiveIntensity = glowIntensity;
+          lanternHeads++;
+        }
+        if (o.userData.isMilestoneP60Vitrine) {
+          o.material.emissiveIntensity = glowIntensity;
+          vitrineFaces++;
+        }
+        if (o.userData.isMilestoneP60ShelterSign) {
+          o.material.emissiveIntensity = glowIntensity;
+          shelterSignFaces++;
+        }
+      }
+      if (o.userData.isMilestoneP60Rotor) {
+        o.rotation.z = rotorAngle;
+        rotorPivots++;
+      }
+    });
+  }
+  return {
+    dialFaces, lanternHeads, vitrineFaces, shelterSignFaces, rotorPivots,
+    rotorAngle, rotorDelta, glowIntensity
+  };
+}
+
 export function buildHesepeWorld(opts = {}) {
   const W = HESEPE_WORLD;
   const addObstacle = typeof opts.addObstacle === 'function' ? opts.addObstacle : () => {};
@@ -23496,6 +27633,212 @@ export function buildHesepeWorld(opts = {}) {
     addBulliBlocker(def.x, def.z, 1.2);
   }
 
+  /* Grafik-Detail Pfeiler 55 (Web, 1:1-Massstab): Vereins-
+     Verkaufsbude (3,05 m) mit hochgeklappter Klappe und 2
+     Stehtischen (1,08 m), Tennisplatz-Anlage (Ziegelmehl,
+     Netz, Windschutz, Schiedsrichterstuhl) und Calisthenics-
+     Geruest plus 4 Sportpark-Wegleuchten (3,40 m) als EINE
+     Gruppe ausserhalb des statischen Budgets
+     (isDynamicEffect), 0 PointLights. Rueckwand, Schild und
+     LED-Koepfe folgen im Tick der Stunde. Bude, Stehtische,
+     Netzpfosten, Stuhl, Geruestpfosten und Leuchten bekommen
+     Hindernis-Kreise; Bolzplatz-Spielfeld, Fahrbahnmitten und
+     Bestands-Pfeiler bleiben mit >= 4,5 m Abstand frei. */
+  const sportheimTennisP55 = createSportheimTennisP55(groundHeightAt);
+  group.add(sportheimTennisP55);
+  addObstacle(SPORTHEIM_TENNIS_P55_LAYOUT.kiosk.x, SPORTHEIM_TENNIS_P55_LAYOUT.kiosk.z, 2.0);
+  for (const tz of [-SPORTHEIM_TENNIS_P55_CFG.kiosk.standingTable.dz, SPORTHEIM_TENNIS_P55_CFG.kiosk.standingTable.dz]) {
+    const tx = SPORTHEIM_TENNIS_P55_LAYOUT.kiosk.x + SPORTHEIM_TENNIS_P55_CFG.kiosk.standingTable.dx;
+    const tzz = SPORTHEIM_TENNIS_P55_LAYOUT.kiosk.z + tz;
+    addObstacle(tx, tzz, 0.5);
+    addBulliBlocker(tx, tzz, 0.6);
+  }
+  for (const sz of [-1, 1]) {
+    const pz = SPORTHEIM_TENNIS_P55_LAYOUT.tennisCourt.z + sz * SPORTHEIM_TENNIS_P55_CFG.tennis.netPostHalfSpan;
+    addObstacle(SPORTHEIM_TENNIS_P55_LAYOUT.tennisCourt.x, pz, 0.3);
+    addBulliBlocker(SPORTHEIM_TENNIS_P55_LAYOUT.tennisCourt.x, pz, 0.5);
+  }
+  addObstacle(
+    SPORTHEIM_TENNIS_P55_LAYOUT.tennisCourt.x + SPORTHEIM_TENNIS_P55_CFG.tennis.umpireChair.x,
+    SPORTHEIM_TENNIS_P55_LAYOUT.tennisCourt.z + SPORTHEIM_TENNIS_P55_CFG.tennis.umpireChair.zOff, 0.8);
+  for (const sx of [-1, 1]) {
+    for (const sz of [-1, 1]) {
+      addObstacle(
+        SPORTHEIM_TENNIS_P55_LAYOUT.tennisCourt.x + sx * (SPORTHEIM_TENNIS_P55_CFG.tennis.windscreen.len / 2),
+        SPORTHEIM_TENNIS_P55_LAYOUT.tennisCourt.z + sz * SPORTHEIM_TENNIS_P55_CFG.tennis.windscreen.zOff, 0.25);
+    }
+  }
+  for (const px of [-SPORTHEIM_TENNIS_P55_CFG.calisthenics.postX, SPORTHEIM_TENNIS_P55_CFG.calisthenics.postX]) {
+    for (const pz of [-SPORTHEIM_TENNIS_P55_CFG.calisthenics.postZ, SPORTHEIM_TENNIS_P55_CFG.calisthenics.postZ]) {
+      addObstacle(SPORTHEIM_TENNIS_P55_LAYOUT.calisthenics.x + px, SPORTHEIM_TENNIS_P55_LAYOUT.calisthenics.z + pz, 0.3);
+      addBulliBlocker(SPORTHEIM_TENNIS_P55_LAYOUT.calisthenics.x + px, SPORTHEIM_TENNIS_P55_LAYOUT.calisthenics.z + pz, 0.5);
+    }
+  }
+  for (const def of SPORTHEIM_TENNIS_P55_LAYOUT.lamps) {
+    addObstacle(def.x, def.z, 0.35);
+    addBulliBlocker(def.x, def.z, 0.5);
+  }
+
+  /* Kanu-Bootshaus am Stichkanal (Pfeiler 56): Bootshaus,
+     Einstiegssteg, Kanu-Ablageboecke, Rettungsring-Saeule,
+     Pegelstab und Anglerstege als EINE dynamische Effektgruppe
+     (isDynamicEffect), 0 PointLights. Bootslaterne und
+     Reflex-Streifen folgen im Tick der Stunde, das
+     Laternen-Flackern der Laufzeit. Bootshaus, Steg, Boecke
+     und Anglerstege bekommen Hindernis-Kreise; Fahrbahnmitten
+     und Bestands-Pfeiler bleiben mit >= 4,5 m Abstand frei. */
+  const canalBoathouseP56 = createCanalBoathouseP56(groundHeightAt);
+  group.add(canalBoathouseP56);
+  addObstacle(CANAL_BOATHOUSE_P56_LAYOUT.boathouse.x, CANAL_BOATHOUSE_P56_LAYOUT.boathouse.z, 3.2);
+  addBulliBlocker(CANAL_BOATHOUSE_P56_LAYOUT.boathouse.x, CANAL_BOATHOUSE_P56_LAYOUT.boathouse.z, 3.4);
+  addObstacle(CANAL_BOATHOUSE_P56_LAYOUT.jetty.x, CANAL_BOATHOUSE_P56_LAYOUT.jetty.z, 1.8);
+  addBulliBlocker(CANAL_BOATHOUSE_P56_LAYOUT.jetty.x, CANAL_BOATHOUSE_P56_LAYOUT.jetty.z, 2.0);
+  for (const def of CANAL_BOATHOUSE_P56_LAYOUT.canoeRacks) {
+    addObstacle(def.x, def.z, 1.9);
+    addBulliBlocker(def.x, def.z, 2.1);
+  }
+  addObstacle(CANAL_BOATHOUSE_P56_LAYOUT.lifebuoyStation.x, CANAL_BOATHOUSE_P56_LAYOUT.lifebuoyStation.z, 0.55);
+  addObstacle(CANAL_BOATHOUSE_P56_LAYOUT.gauge.x, CANAL_BOATHOUSE_P56_LAYOUT.gauge.z, 0.45);
+  for (const def of CANAL_BOATHOUSE_P56_LAYOUT.fishingJetties) {
+    addObstacle(def.x, def.z, 1.5);
+    addBulliBlocker(def.x, def.z, 1.7);
+  }
+
+  /* Grafik-Detail Pfeiler 57 (Web, 1:1-Massstab): Friedhofs-
+     Sandsteintor (3,45 m) mit Torlaterne, Holz-Glockenturm
+     (6,10 m) mit Bronze-Glocke und Gedenkfenster, Wasserstelle
+     mit Handschwengelpumpe und Giesskannen-Staender sowie
+     4 Zypressen und 2 Steinbaenke als EINE Gruppe ausserhalb
+     des statischen Budgets (isDynamicEffect), 0 PointLights.
+     Torlaterne und Gedenkfenster folgen im Tick der Stunde,
+     das Glockenpendel der Laufzeit. Pfeiler, Staender, Becken,
+     Zypressen und Baenke bekommen Hindernis-Kreise;
+     Fahrbahnmitten, Gleisachse, Kirchenvorplatz und der
+     Bestands-Friedhof bleiben mit >= 4,5 m Abstand frei. */
+  const cemeteryBelfryP57 = createCemeteryBelfryP57(groundHeightAt);
+  group.add(cemeteryBelfryP57);
+  for (const side of [-1, 1]) {
+    const pz = CEMETERY_BELFRY_P57_LAYOUT.gate.z + side * CEMETERY_BELFRY_P57_CFG.gate.pillarOffZ;
+    addObstacle(CEMETERY_BELFRY_P57_LAYOUT.gate.x, pz, 0.45);
+    addBulliBlocker(CEMETERY_BELFRY_P57_LAYOUT.gate.x, pz, 0.65);
+  }
+  for (const px of [-CEMETERY_BELFRY_P57_CFG.belfry.postOff, CEMETERY_BELFRY_P57_CFG.belfry.postOff]) {
+    for (const pz of [-CEMETERY_BELFRY_P57_CFG.belfry.postOff, CEMETERY_BELFRY_P57_CFG.belfry.postOff]) {
+      addObstacle(CEMETERY_BELFRY_P57_LAYOUT.belfry.x + px, CEMETERY_BELFRY_P57_LAYOUT.belfry.z + pz, 0.35);
+      addBulliBlocker(CEMETERY_BELFRY_P57_LAYOUT.belfry.x + px, CEMETERY_BELFRY_P57_LAYOUT.belfry.z + pz, 0.55);
+    }
+  }
+  addObstacle(CEMETERY_BELFRY_P57_LAYOUT.belfry.x, CEMETERY_BELFRY_P57_LAYOUT.belfry.z, 1.1);
+  addObstacle(CEMETERY_BELFRY_P57_LAYOUT.water.x - 0.55, CEMETERY_BELFRY_P57_LAYOUT.water.z, 0.7);
+  addObstacle(CEMETERY_BELFRY_P57_LAYOUT.water.x - 1.45, CEMETERY_BELFRY_P57_LAYOUT.water.z - 0.45, 0.3);
+  addObstacle(CEMETERY_BELFRY_P57_LAYOUT.water.x + 1.05, CEMETERY_BELFRY_P57_LAYOUT.water.z + 0.3, 0.85);
+  addBulliBlocker(CEMETERY_BELFRY_P57_LAYOUT.water.x - 0.55, CEMETERY_BELFRY_P57_LAYOUT.water.z, 0.9);
+  for (const def of CEMETERY_BELFRY_P57_LAYOUT.cypresses) {
+    addObstacle(def.x, def.z, 0.4);
+  }
+  for (const def of CEMETERY_BELFRY_P57_LAYOUT.benches) {
+    addObstacle(def.x, def.z, 0.7);
+    addBulliBlocker(def.x, def.z, 0.9);
+  }
+
+  /* Grafik-Detail Pfeiler 58 (Web, 1:1-Massstab): Feuerwehr-
+     Uebungsplatz suedlich des Feuerwehrhauses mit Steigerturm
+     (3 Balkone, Pultdach 8,80 m, Steckleiter), Sirenenmast mit
+     Pilzsirene und LED-Schaltkasten, Schlauch-Hydranten-Insel
+     und Jugendfeuerwehr-Schuppen als EINE Gruppe ausserhalb
+     des statischen Budgets (isDynamicEffect), 0 PointLights.
+     Flutlicht und Schild folgen im Tick der Stunde, die
+     Status-LED der Laufzeit. Turm, Mast, Hydranten, Gestell
+     und Schuppen bekommen Hindernis-Kreise; Fahrbahnmitten
+     und Bestands-Pfeiler bleiben mit >= 4,5 m Abstand frei. */
+  const fireTrainingP58 = createFireTrainingP58(groundHeightAt);
+  group.add(fireTrainingP58);
+  addObstacle(FIRE_TRAINING_P58_LAYOUT.tower.x, FIRE_TRAINING_P58_LAYOUT.tower.z, 2.2);
+  addBulliBlocker(FIRE_TRAINING_P58_LAYOUT.tower.x, FIRE_TRAINING_P58_LAYOUT.tower.z, 2.4);
+  addObstacle(FIRE_TRAINING_P58_LAYOUT.siren.x, FIRE_TRAINING_P58_LAYOUT.siren.z, 0.4);
+  addObstacle(
+    FIRE_TRAINING_P58_LAYOUT.siren.x + FIRE_TRAINING_P58_CFG.siren.box.offsetX,
+    FIRE_TRAINING_P58_LAYOUT.siren.z, 0.5);
+  for (const hd of FIRE_TRAINING_P58_CFG.island.hydrants) {
+    addObstacle(FIRE_TRAINING_P58_LAYOUT.island.x + hd.dx, FIRE_TRAINING_P58_LAYOUT.island.z + hd.dz, 0.35);
+  }
+  addObstacle(FIRE_TRAINING_P58_LAYOUT.island.x, FIRE_TRAINING_P58_LAYOUT.island.z + FIRE_TRAINING_P58_CFG.island.rack.centreZ, 1.6);
+  addObstacle(FIRE_TRAINING_P58_LAYOUT.shed.x, FIRE_TRAINING_P58_LAYOUT.shed.z, 2.8);
+  addBulliBlocker(FIRE_TRAINING_P58_LAYOUT.shed.x, FIRE_TRAINING_P58_LAYOUT.shed.z, 3.0);
+  for (const cn of FIRE_TRAINING_P58_CFG.shed.cones) {
+    addObstacle(FIRE_TRAINING_P58_LAYOUT.shed.x + cn.dx, FIRE_TRAINING_P58_LAYOUT.shed.z + cn.dz, 0.3);
+  }
+
+  /* Grafik-Detail Pfeiler 59 (Web, 1:1-Massstab): Dorfgasthof-
+     Hofgarten mit Grillpavillon ZUM EICHENKRUG (4,40 m), ueber-
+     dachter Boule-/Kegelbahn-Laube, altem Backhaus (3,95 m),
+     4 Fass-Stehtischen und 2 Hof-Laternen als EINE Gruppe
+     ausserhalb des statischen Budgets (isDynamicEffect),
+     0 PointLights. Schild, Glut, Kette, Ofenklappe und
+     Laternen folgen im Tick der Stunde, das Flackern der
+     Laufzeit. Staender, Pfosten, Tische und Laternen bekommen
+     Hindernis-Kreise; Fahrbahnmitten und Bestands-Pfeiler
+     bleiben mit >= 4,5 m Abstand frei. */
+  const dorfgasthofHofP59 = createDorfgasthofHofP59(groundHeightAt);
+  group.add(dorfgasthofHofP59);
+  for (const px of [-DORFGASSTHOF_HOF_P59_CFG.pavilion.postX, DORFGASSTHOF_HOF_P59_CFG.pavilion.postX]) {
+    for (const pz of [-DORFGASSTHOF_HOF_P59_CFG.pavilion.postZ, DORFGASSTHOF_HOF_P59_CFG.pavilion.postZ]) {
+      addObstacle(DORFGASSTHOF_HOF_P59_LAYOUT.pavilion.x + px, DORFGASSTHOF_HOF_P59_LAYOUT.pavilion.z + pz, 0.3);
+      addBulliBlocker(DORFGASSTHOF_HOF_P59_LAYOUT.pavilion.x + px, DORFGASSTHOF_HOF_P59_LAYOUT.pavilion.z + pz, 0.5);
+    }
+  }
+  addObstacle(DORFGASSTHOF_HOF_P59_LAYOUT.pavilion.x + DORFGASSTHOF_HOF_P59_CFG.pavilion.fireboxX, DORFGASSTHOF_HOF_P59_LAYOUT.pavilion.z, 0.9);
+  addBulliBlocker(DORFGASSTHOF_HOF_P59_LAYOUT.pavilion.x + DORFGASSTHOF_HOF_P59_CFG.pavilion.fireboxX, DORFGASSTHOF_HOF_P59_LAYOUT.pavilion.z, 1.1);
+  addObstacle(DORFGASSTHOF_HOF_P59_LAYOUT.pavilion.x + DORFGASSTHOF_HOF_P59_CFG.pavilion.counterX, DORFGASSTHOF_HOF_P59_LAYOUT.pavilion.z + DORFGASSTHOF_HOF_P59_CFG.pavilion.counterZ, 0.8);
+  for (const memX of [-DORFGASSTHOF_HOF_P59_CFG.boule.shelterX, DORFGASSTHOF_HOF_P59_CFG.boule.shelterX]) {
+    for (const px of [-DORFGASSTHOF_HOF_P59_CFG.boule.shelterPostX, DORFGASSTHOF_HOF_P59_CFG.boule.shelterPostX]) {
+      for (const pz of [-DORFGASSTHOF_HOF_P59_CFG.boule.shelterPostZ, DORFGASSTHOF_HOF_P59_CFG.boule.shelterPostZ]) {
+        addObstacle(DORFGASSTHOF_HOF_P59_LAYOUT.boule.x + memX + px, DORFGASSTHOF_HOF_P59_LAYOUT.boule.z + pz, 0.25);
+        addBulliBlocker(DORFGASSTHOF_HOF_P59_LAYOUT.boule.x + memX + px, DORFGASSTHOF_HOF_P59_LAYOUT.boule.z + pz, 0.4);
+      }
+    }
+  }
+  for (const pz of [-0.65, 0.65]) {
+    addObstacle(DORFGASSTHOF_HOF_P59_LAYOUT.boule.x + DORFGASSTHOF_HOF_P59_CFG.boule.score.x, DORFGASSTHOF_HOF_P59_LAYOUT.boule.z + pz, 0.25);
+  }
+  addObstacle(DORFGASSTHOF_HOF_P59_LAYOUT.bakehouse.x, DORFGASSTHOF_HOF_P59_LAYOUT.bakehouse.z, 2.2);
+  addBulliBlocker(DORFGASSTHOF_HOF_P59_LAYOUT.bakehouse.x, DORFGASSTHOF_HOF_P59_LAYOUT.bakehouse.z, 2.4);
+  for (const def of DORFGASSTHOF_HOF_P59_LAYOUT.barrelTables) {
+    addObstacle(def.x, def.z, 0.55);
+  }
+  for (const def of DORFGASSTHOF_HOF_P59_LAYOUT.lanterns) {
+    addObstacle(def.x, def.z, 0.3);
+    addBulliBlocker(def.x, def.z, 0.45);
+  }
+
+  /* Grafik-Detail Pfeiler 60 (60-Pfeiler-Meilenstein): Historisches
+     Windschöpfwerk (6,40 m) mit drehbarem Windrad, Dorf-Uhr-Obelisk
+     (4,60 m) mit 4-seitigem Zifferblatt, Klinker-Busunterstand
+     (3,20 m) mit Fahrplan-Vitrine und 4 Eichenallee-Kandelabern
+     (3,65 m) als EINE Gruppe ausserhalb des statischen Budgets
+     (isDynamicEffect), 0 PointLights. Zifferblaetter, Laternen,
+     Vitrine und Schild folgen im Tick der Stunde, das Windrad
+     dreht ueber die Schrittweite. Turmfuss, Obelisk, Rueckwand
+     und Kandelaber bekommen Hindernis-Kreise; Fahrbahnmitten,
+     Gleisachse und Bestands-Pfeiler bleiben mit >= 4,5 m Abstand
+     frei. */
+  const milestoneP60 = createMilestoneP60(groundHeightAt);
+  group.add(milestoneP60);
+  addObstacle(MILESTONE_P60_LAYOUT.pumpmill.x,
+    MILESTONE_P60_LAYOUT.pumpmill.z + MILESTONE_P60_CFG.pumpmill.towerOffsetZ, 1.7);
+  addBulliBlocker(MILESTONE_P60_LAYOUT.pumpmill.x,
+    MILESTONE_P60_LAYOUT.pumpmill.z + MILESTONE_P60_CFG.pumpmill.towerOffsetZ, 1.9);
+  addObstacle(MILESTONE_P60_LAYOUT.obelisk.x, MILESTONE_P60_LAYOUT.obelisk.z, 1.2);
+  addBulliBlocker(MILESTONE_P60_LAYOUT.obelisk.x, MILESTONE_P60_LAYOUT.obelisk.z, 1.4);
+  addObstacle(MILESTONE_P60_LAYOUT.shelter.x,
+    MILESTONE_P60_LAYOUT.shelter.z + MILESTONE_P60_CFG.shelter.backWallZ, 2.2);
+  addBulliBlocker(MILESTONE_P60_LAYOUT.shelter.x,
+    MILESTONE_P60_LAYOUT.shelter.z + MILESTONE_P60_CFG.shelter.backWallZ, 2.4);
+  for (const def of MILESTONE_P60_LAYOUT.kandelaber) {
+    addObstacle(def.x, def.z, 0.3);
+    addBulliBlocker(def.x, def.z, 0.5);
+  }
+
   // Ziehende Wolken: 14 Cluster (je 3 weiche Puffs) in EINEM
   // InstancedMesh bei 115..160 m. Der Tick driftet sie langsam im Wind
   // und toent sie nach Tageszeit (Abendrot golden/rosa, nachts dunkel).
@@ -24220,6 +28563,18 @@ export function buildHesepeWorld(opts = {}) {
     updateWochenmarktP53(wochenmarktP53, ctx.hour, elapsed);
     /* Bahnhof-Plattform: Schild/Uhr/Touch folgen der Stunde, Sekundenzeiger und LED-Puls der Laufzeit. */
     updateBahnhofPlatformP54(bahnhofPlatformP54, ctx.hour, elapsed);
+    /* Sportpark: Bude-Rueckwand/-Schild und LED-Koepfe folgen der Stunde. */
+    updateSportheimTennisP55(sportheimTennisP55, ctx.hour, elapsed);
+    /* Kanu-Bootshaus: Bootslaterne/Reflex-Streifen folgen der Stunde, Laternen-Flackern der Laufzeit. */
+    updateCanalBoathouseP56(canalBoathouseP56, ctx.hour, elapsed);
+    /* Friedhofstor/-turm: Torlaterne und Gedenkfenster folgen der Stunde, Glockenpendel der Laufzeit. */
+    updateCemeteryBelfryP57(cemeteryBelfryP57, ctx.hour, elapsed);
+    /* Feuerwehr-Uebungsplatz: Flutlicht/Schild folgen der Stunde, Status-LED pulsiert ueber elapsed. */
+    updateFireTrainingP58(fireTrainingP58, ctx.hour, elapsed);
+    /* Dorfgasthof-Hof: Schild/Laternen folgen der Stunde, Glut/Kette/Ofen flackern mit der Laufzeit. */
+    updateDorfgasthofHofP59(dorfgasthofHofP59, ctx.hour, elapsed);
+    /* Meilenstein P60: Zifferblaetter/Laternen/Vitrine/Schild folgen der Stunde, das Windrad dreht ueber die Schrittweite. */
+    updateMilestoneP60(milestoneP60, step, ctx.hour, elapsed);
     storkMesh.visible = dayUp;
     /* Wolken driften immer (auch drinnen unsichtbar durchs Dach) und
        tragen die Tagesfarbe; Bahnuebergang blinkt mit dem RB18. */
@@ -24749,7 +29104,62 @@ export function buildHesepeWorld(opts = {}) {
       ticketMachinesP54: 1,
       ticketValidatorsP54: 1,
       machineIslandBinsP54: 1,
-      bikeBoxesP54: BAHNHOF_PLATFORM_P54_LAYOUT.bikeBoxes.length
+      bikeBoxesP54: BAHNHOF_PLATFORM_P54_LAYOUT.bikeBoxes.length,
+      sportheimTennisP55: 1,
+      verkaufsbudenP55: 1,
+      standingTablesP55: SPORTHEIM_TENNIS_P55_CFG.kiosk.standingTable.count,
+      tennisCourtsP55: 1,
+      tennisNetPostsP55: 2,
+      windscreensP55: 2,
+      umpireChairsP55: 1,
+      calisthenicsP55: 1,
+      calisthenicsPostsP55: SPORTHEIM_TENNIS_P55_CFG.calisthenics.postCount,
+      sportParkLampsP55: SPORTHEIM_TENNIS_P55_LAYOUT.lamps.length,
+      canalBoathouseP56: 1,
+      canalBoathousesP56: 1,
+      entryJettiesP56: 1,
+      mooringBollardsP56: CANAL_BOATHOUSE_P56_CFG.jetty.bollardCount,
+      canoeRacksP56: CANAL_BOATHOUSE_P56_LAYOUT.canoeRacks.length,
+      canoesP56: CANAL_BOATHOUSE_P56_LAYOUT.canoeRacks.length,
+      lifebuoyStationsP56: 1,
+      canalGaugesP56: 1,
+      fishingJettiesP56: CANAL_BOATHOUSE_P56_LAYOUT.fishingJetties.length,
+      fishingBenchesP56: CANAL_BOATHOUSE_P56_LAYOUT.fishingJetties.length,
+      cemeteryBelfryP57: 1,
+      cemeteryGatesP57: 1,
+      belfryTowersP57: 1,
+      cemeteryWaterPointsP57: 1,
+      cemeteryCypressesP57: CEMETERY_BELFRY_P57_LAYOUT.cypresses.length,
+      cemeteryStoneBenchesP57: CEMETERY_BELFRY_P57_LAYOUT.benches.length,
+      fireTrainingP58: 1,
+      trainingTowersP58: 1,
+      towerBalconiesP58: FIRE_TRAINING_P58_CFG.tower.balconies.length,
+      towerLaddersP58: 1,
+      sirenMastsP58: 1,
+      sirenSwitchBoxesP58: 1,
+      hoseWashBasinsP58: 1,
+      hydrantsP58: FIRE_TRAINING_P58_CFG.island.hydrants.length,
+      hoseDryRacksP58: 1,
+      hoseRollsP58: FIRE_TRAINING_P58_CFG.island.rolls.length,
+      youthFireShedsP58: 1,
+      shedConesP58: FIRE_TRAINING_P58_CFG.shed.cones.length,
+      dorfgasthofHofP59: 1,
+      grillpavillonsP59: 1,
+      pavilionPostsP59: DORFGASSTHOF_HOF_P59_CFG.pavilion.postCount,
+      pavilionCountersP59: 1,
+      bouleGazebosP59: 1,
+      bouleSheltersP59: DORFGASSTHOF_HOF_P59_CFG.boule.shelterCount,
+      scoreboardsP59: 1,
+      bakehousesP59: 1,
+      barrelTablesP59: DORFGASSTHOF_HOF_P59_LAYOUT.barrelTables.length,
+      courtyardLanternsP59: DORFGASSTHOF_HOF_P59_LAYOUT.lanterns.length,
+      milestoneP60: 1,
+      pumpMillsP60: 1,
+      rotorBladesP60: MILESTONE_P60_CFG.pumpmill.rotorBladeCount,
+      villageClockObelisksP60: 1,
+      clockDialFacesP60: MILESTONE_P60_CFG.obelisk.dialFaceCount,
+      busLoopSheltersP60: 1,
+      avenueLanternsP60: MILESTONE_P60_LAYOUT.kandelaber.length
     },
     cars: hwCars, bus: busState, train: trainState, birds,
     clouds: cloudClusters, lanternPts,
@@ -24821,6 +29231,12 @@ export function buildHesepeWorld(opts = {}) {
     churchArchP51,
     lightningGlow: () => lightningState.glow,
     bahnhofPlatformP54,
+    sportheimTennisP55,
+    canalBoathouseP56,
+    cemeteryBelfryP57,
+    fireTrainingP58,
+    dorfgasthofHofP59,
+    milestoneP60,
     rainVisible: () => rainMesh.visible,
     updateHighwayMeshes, updateBirdMeshes, updateCloudMeshes, updateRainMeshes
   };

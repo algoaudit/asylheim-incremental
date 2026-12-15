@@ -72,10 +72,16 @@ static void ahpTrFrameHook(float dt); // GTA-ACTIVE-HUD-PHOTO HOOK fwd (Definiti
 #include "gta_ps2_gfx_village_charm.h" // GTA-ACTIVE-VILLAGE-INTERIOR HOOK // Ortsschilder/Dorfbrunnen/Blumenkaesten/Post (44)
 #include "gta_ps2_gfx_gantry_pond_p35.h" // GTA-PS2-GFX-P35-GANTRY-POND HOOK: Schilderbruecken/Ententeich/Orts-Pylone (46)
 #include "gta_ps2_gfx_buecherzelle_p46.h" // GTA-PS2-GFX-P46-BUECHERZELLE HOOK: Buecherzellen/Unterstand/Bachdurchlass/Fahrplan-Stelen Pfeiler 46 (Adapter unten)
+#include "gta_ps2_gfx_milestone_p60.h" // GTA-PS2-GFX-P60-MILESTONE HOOK: Windschopfwerk/Obelisk/Unterstand/Kandelaber Pfeiler 60 (Adapter unten)
+#include "gta_ps2_gfx_dorfgasthof_hof_p59.h" // GTA-PS2-GFX-P59-DORFGASTHOF-HOF HOOK: Dorfgasthof-Grillpavillon/Hofgarten Pfeiler 59 (Adapter unten)
+#include "gta_ps2_gfx_fire_training_p58.h" // GTA-PS2-GFX-P58-FIRE-TRAINING HOOK: Feuerwehr-Uebungshof Pfeiler 58 (Adapter unten)
+#include "gta_ps2_gfx_cemetery_belfry_p57.h" // GTA-PS2-GFX-P57-CEMETERY-BELFRY HOOK: Friedhofstor/Glockenturm/Wasserstelle/Zypressen Pfeiler 57 (Adapter unten)
 #include "gta_ps2_gfx_radio_mast_p45.h" // GTA-PS2-GFX-P45-RADIO-MAST HOOK: Funkmast/Willkommensportal/Wartehaeuschen/Kanalsteine (46)
 #include "gta_ps2_gfx_trafoturm_p44.h" // GTA-PS2-GFX-P44-TRAFOTURM HOOK: Trafoturm/Carport/Regiomaten/Warnmasten (46)
+#include "gta_ps2_gfx_canal_boathouse_p56.h" // GTA-PS2-GFX-P56-CANAL-BOATHOUSE HOOK: Bootshaus/Steg/Rettungssaeule/Anglersteige Pfeiler 56 (46)
 #include "gta_ps2_gfx_maibaum_p43.h" // GTA-PS2-GFX-P43-MAIBAUM HOOK: Maibaum/Festpavillon/Hydranten/Wanderkarte (46)
 #include "gta_ps2_gfx_kleingaerten_p41.h" // GTA-PS2-GFX-P41-KLEINGAERTEN HOOK: Kleingaerten/Laermschutzwand/Wegkapelle (48 Boxen, Adapter unten)
+#include "gta_ps2_gfx_sportheim_tennis_p55.h" // GTA-PS2-GFX-P55-SPORTHEIM-TENNIS HOOK: Verkaufsbude/Tennisplatz/Fitness/Wegleuchten Pfeiler 55 (Adapter unten)
 #include "gta_ps2_gfx_wochenmarkt_p53.h" // GTA-PS2-GFX-P53-WOCHENMARKT HOOK: Wochenmarkt/Brunnen/Schaukasten/Poller (46 Boxen, Adapter unten)
 #include "gta_ps2_gfx_bahnhof_platform_p54.h" // GTA-PS2-GFX-P54-BAHNHOF-PLATFORM HOOK: Bahnsteig-Wartehalle/Uhr-Portal/Automat/Fahrradboxen Pfeiler 54 (Adapter unten)
 #include "gta_ps2_gfx_milestone_p50.h" // GTA-PS2-GFX-P50-MILESTONE HOOK: Sportheim-Pergola, E-Lader, Flurkreuz & Digital-Stelen (Adapter unten)
@@ -89,7 +95,7 @@ static void ahpTrFrameHook(float dt); // GTA-ACTIVE-HUD-PHOTO HOOK fwd (Definiti
 #include "gta_ps2_gfx_sky_celestials.h" // GTA-ACTIVE-FX-BUNDLE HOOK: Sonnen-/Mond-Halos + Nachtsterne (max. 20 Quads, Adapter unten)
 #include "gta_ps2_gfx_traffic_lights.h" // GTA-ACTIVE-FX-BUNDLE HOOK: Abend-Scheinwerfer + Ruecklichter (28 Boxen, Adapter unten)
 #include "gta_ps2_gfx_upper_facades_p31.h" // GTA-PS2-GFX-P31-UPPER-FACADES HOOK: Oberlichter/Laeden/Gesimse/Balkone/Gauben (48 Boxen, Adapter unten)
-#include "gta_ps2_box_spatial_turbo.h" // GTA-PS2-BOX-SPATIAL-TURBO HOOK: 32x32-Raumgitter v2 ueber statischen CpuBoxes (Adapter unten)
+#include "gta_ps2_box_spatial_turbo.h" // GTA-PS2-BOX-SPATIAL-TURBO HOOK: 64x64-Raumgitter v3 ueber statischen CpuBoxes (Adapter unten)
 #include "gta_combat_expansion.h" // COMBAT-EXPANSION: Box/Messer/8-Waffen/Waffen-Willi (reine Logik)
 
 // Engine-Schicht (diese Runde): direkter PS2SDK-Pad-Weg, Audio ueber
@@ -175,17 +181,11 @@ static Camera *camera = nil;
 #define MAX_CPU_BOXES 24576
 #define MAX_CPU_MESHES 3072 // R15: +HD-Fahrzeuge/Haeuser + Disc-Chunk-Fenster (Basis ~500, Fenster <2000)
 #define MAX_WALL_COLS 8192
-
 // R15 Disc-Fenster: reservierte Endbereiche fuer HESEPE.PAK-Chunks.
-
 // Statische Bauten (Basis ~8000 Boxen / ~1114 Meshes) und Laufzeit-
-
 // Anhaengungen bleiben unterhalb; gestreamte Eintraege werden bei
-
 // Abschnittswechsel an Ort und Stelle ueberschrieben.
-
 #define PAK_BOX_WIN_START (MAX_CPU_BOXES - 12288) // R16 Fenster vergroessert
-
 #define PAK_MESH_WIN_START (MAX_CPU_MESHES - 1024)
 static int atomicOverflow = 0, meshOverflow = 0, boxOverflow = 0, wallOverflow = 0;
 static Atomic *allAtomics[MAX_ATOMICS];
@@ -9240,6 +9240,78 @@ static void gp44BootHook() {
            g_gp44State.builtBoxes, numCpuBoxes, before);
     fflush(stdout);
 }
+// ---- GTA-PS2-GFX-P56-CANAL-BOATHOUSE HOOK: Bootshaus (Adapter) ----
+// 46 statische Boxen aus gta_ps2_gfx_canal_boathouse_p56.h
+// (Holz-Bootshaus am Westufer des Hauptkanals mit
+// Doppeltor zum Wasser, Satteldach bis 3,95 m,
+// Bootslaterne und Hakenregal; Kanu-Einstiegssteg
+// mit Pollern und zwei Kanu-Lagerboecken;
+// DLRG-Rettungsring-Saeule und Pegelstab;
+// zwei Anglersteige mit Bank): je Eintrag genau
+// eine appendCpuBox (kein librw-Atomic), Textur
+// und Leuchtflag wie im Header, 0 Wandkollisionen,
+// kein Tick und keine Updates (0 Laufzeit-CPU).
+// Boot-Reihenfolge: bh56BootHook laeuft am Ende von
+// portBuildDressing beim Weltbau, also VOR dem
+// Spieler-Block (playerCpuStart/playerCpuCount
+// stehen noch nicht) und VOR dem Raumgitter-Aufbau.
+// Alle 46 Boxen liegen damit im statischen Bereich
+// (Index < playerCpuStart) und werden vom
+// gta_far_render-Grid gedistanziert und gecullt.
+// Pool-Wache: ohne 46+2 freie Plaetze in
+// cpuBoxes[MAX_CPU_BOXES] bleibt die Anlage aus
+// (kein Ueberlauf; appendCpuBox waecht mit).
+// Statik-Wache: steht der Spieler-Block schon,
+// bricht der Hook ab, statt doch dynamisch zu
+// landen.
+static int bh56HostAddBox(void *ctx, float cx, float cy, float cz,
+                          float hx, float hy, float hz,
+                          int r, int g, int b, int texId, int glow) {
+    float cen[3];
+    float ax0[3] = {1.0f, 0.0f, 0.0f};
+    float ax1[3] = {0.0f, 1.0f, 0.0f};
+    float ax2[3] = {0.0f, 0.0f, 1.0f};
+    int ci;
+    (void)ctx;
+    cen[0] = cx; cen[1] = cy; cen[2] = cz;
+    ci = appendCpuBox(cen, ax0, ax1, ax2, hx, hy, hz, 0.0f,
+                      makeColor(r, g, b));
+    if (ci < 0) return -1;
+    cpuBoxes[ci].texTop = texId;
+    cpuBoxes[ci].texSide = texId;
+    cpuBoxes[ci].glow = glow ? 1 : 0;
+    return ci;
+}
+static P56State g_bh56State;
+static P56Host g_bh56Host;
+static int g_bh56Enabled = 0;
+static void bh56BootHook() {
+    int before = numCpuBoxes;
+    if (playerCpuStart >= 0) {
+        printf("canal boathouse AUS: spieler-block steht schon (start=%d)\n",
+               playerCpuStart);
+        fflush(stdout);
+        return;
+    }
+    if (numCpuBoxes + P56_BOX_COUNT + 2 > MAX_CPU_BOXES) {
+        printf("canal boathouse AUS: cpuBoxes=%d + %d + 2 > %d\n",
+               numCpuBoxes, P56_BOX_COUNT, MAX_CPU_BOXES);
+        fflush(stdout);
+        return;
+    }
+    g_bh56Host.addBox = bh56HostAddBox;
+    g_bh56Host.ctx = 0;
+    if (p56Build(&g_bh56State, &g_bh56Host) != P56_BOX_COUNT) {
+        printf("canal boathouse AUS: nur %d boxen gebaut\n",
+               g_bh56State.builtBoxes);
+        fflush(stdout);
+        return;
+    }
+    g_bh56Enabled = 1;
+    printf("ps2 gfx canal boathouse ready boxen=%d cpu_boxes=%d first=%d statisch_vor_spieler=1\n",
+           g_bh56State.builtBoxes, numCpuBoxes, before);
+    fflush(stdout);
+}
 // ---- GTA-PS2-GFX-P45-RADIO-MAST HOOK: Funkmast (Adapter) ----
 // 46 statische Boxen aus gta_ps2_gfx_radio_mast_p45.h
 // (14,50-m-Funkmast mit Technik-Container, Antennen-
@@ -9857,6 +9929,354 @@ static void p53BootHook() {
            g_p53State.builtBoxes, numCpuBoxes, before);
     fflush(stdout);
 }
+// ---- GTA-PS2-GFX-P55-SPORTHEIM-TENNIS HOOK: Sportheim (Adapter) ----
+// 46 statische Boxen aus gta_ps2_gfx_sportheim_tennis_p55.h
+// (Holz-Verkaufsbude mit 3,05-m-Satteldach, beleuchteter
+// Tresen-Rueckwand, Vordach-Klappe und 2 Stehtischen,
+// Aschen-Tennisplatz mit Netz, Windschutz-Blenden und
+// Schiedsrichterstuhl mit Sitz bei 1,75 m, Fitness-Geruest
+// mit Klimmzug-/Parallel-Stangen und 4 Wegleuchten mit
+// LED-Kopf bei 3,40 m): je Eintrag genau eine
+// appendCpuBox (kein librw-Atomic), Textur und Leuchtflag
+// wie im Header, 0 Wandkollisionen, kein Tick und keine
+// Updates (0 Laufzeit-CPU-Kosten). Boot-Reihenfolge:
+// p55BootHook laeuft am Ende von portBuildDressing beim
+// Weltbau, also VOR dem Spieler-Block (playerCpuStart
+// steht noch nicht) und vor dem Spatial-Grid
+// (boxSpatialBootHook). Alle 46 Boxen liegen damit im
+// statischen Bereich (Index < playerCpuStart) und werden
+// vom gta_far_render-Grid gedistanziert und gecullt.
+// Pool-Wache: ohne 46+2 freie Plaetze in
+// cpuBoxes[MAX_CPU_BOXES] bleibt die Sportheim-Welt aus
+// (kein Ueberlauf; appendCpuBox waecht mit). Statik-
+// Wache: steht der Spieler-Block schon, bricht der Hook
+// ab, statt doch dynamisch zu landen.
+static int p55HostAddBox(void *ctx, float cx, float cy, float cz,
+                         float hx, float hy, float hz,
+                         int texId, int r, int g, int b, int glow) {
+    float cen[3];
+    float ax0[3] = {1.0f, 0.0f, 0.0f};
+    float ax1[3] = {0.0f, 1.0f, 0.0f};
+    float ax2[3] = {0.0f, 0.0f, 1.0f};
+    int ci;
+    (void)ctx;
+    cen[0] = cx; cen[1] = cy; cen[2] = cz;
+    ci = appendCpuBox(cen, ax0, ax1, ax2, hx, hy, hz, 0.0f,
+                      makeColor(r, g, b));
+    if (ci < 0) return -1;
+    cpuBoxes[ci].texTop = texId;
+    cpuBoxes[ci].texSide = texId;
+    cpuBoxes[ci].glow = glow ? 1 : 0;
+    return ci;
+}
+static P55State g_p55State;
+static P55Host g_p55Host;
+static int g_p55Enabled = 0;
+static void p55BootHook() {
+    int before = numCpuBoxes;
+    if (playerCpuStart >= 0) {
+        printf("p55 sportheim AUS: spieler-block steht schon (start=%d)\n",
+               playerCpuStart);
+        fflush(stdout);
+        return;
+    }
+    if (numCpuBoxes + P55_BOX_COUNT + 2 > MAX_CPU_BOXES) {
+        printf("p55 sportheim AUS: cpuBoxes=%d + %d + 2 > %d\n",
+               numCpuBoxes, P55_BOX_COUNT, MAX_CPU_BOXES);
+        fflush(stdout);
+        return;
+    }
+    g_p55Host.addBox = p55HostAddBox;
+    g_p55Host.ctx = 0;
+    if (p55Build(&g_p55State, &g_p55Host) != P55_BOX_COUNT) {
+        printf("p55 sportheim AUS: nur %d boxen gebaut\n",
+               g_p55State.builtBoxes);
+        fflush(stdout);
+        return;
+    }
+    g_p55Enabled = 1;
+    printf("ps2 gfx p55 sportheim ready boxen=%d cpu_boxes=%d first=%d statisch_vor_spieler=1\n",
+           g_p55State.builtBoxes, numCpuBoxes, before);
+    fflush(stdout);
+}
+// ---- GTA-PS2-GFX-P57-CEMETERY-BELFRY HOOK: Friedhofstor (Adapter) ----
+// 46 statische Boxen aus gta_ps2_gfx_cemetery_belfry_p57.h
+// (historisches Friedhofs-Sandsteintor mit leicht geoeffneten
+// Schmiedeeisen-Fluegeln und Torlaterne, offener Holz-
+// Glockenturm als Gedachtnis-Kapelle mit Bronze-Glocke und
+// warm beleuchtetem Gedenkfenster, alte Friedhofs-Wasserstelle
+// mit Handschwengelpumpe und Giesskannen-Stander, 4 schlanke
+// Friedhofs-Zypressen und 2 Naturstein-Banke): je Eintrag genau
+// eine appendCpuBox (kein librw-Atomic), Textur und Leuchtflag
+// wie im Header, 0 Wandkollisionen, kein Tick und keine Updates
+// (0 Laufzeit-CPU-Kosten). Boot-Reihenfolge: p57BootHook laeuft
+// am Ende von portBuildDressing beim Weltbau, also VOR dem
+// Spieler-Block (playerCpuStart/playerCpuCount stehen noch
+// nicht) und vor dem Raumgitter (boxSpatialBootHook). Alle 46
+// Boxen liegen damit im statischen Bereich
+// (Index < playerCpuStart) und werden vom gta_far_render-
+// Grid gedistanziert und gecullt.
+// Pool-Wache: ohne 46+2 freie Plaetze in
+// cpuBoxes[MAX_CPU_BOXES] bleibt die Friedhofs-Welt aus
+// (kein Ueberlauf; appendCpuBox waecht mit). Statik-Wache:
+// steht der Spieler-Block schon, bricht der Hook ab, statt
+// doch dynamisch zu landen.
+static int p57HostAddBox(void *ctx, float cx, float cy, float cz,
+                         float hx, float hy, float hz,
+                         int r, int g, int b, int texId, int glow) {
+    float cen[3];
+    float ax0[3] = {1.0f, 0.0f, 0.0f};
+    float ax1[3] = {0.0f, 1.0f, 0.0f};
+    float ax2[3] = {0.0f, 0.0f, 1.0f};
+    int ci;
+    (void)ctx;
+    cen[0] = cx; cen[1] = cy; cen[2] = cz;
+    ci = appendCpuBox(cen, ax0, ax1, ax2, hx, hy, hz, 0.0f,
+                      makeColor(r, g, b));
+    if (ci < 0) return -1;
+    cpuBoxes[ci].texTop = texId;
+    cpuBoxes[ci].texSide = texId;
+    cpuBoxes[ci].glow = glow ? 1 : 0;
+    return ci;
+}
+static P57State g_p57State;
+static P57Host g_p57Host;
+static int g_p57Enabled = 0;
+static void p57BootHook() {
+    int before = numCpuBoxes;
+    if (playerCpuStart >= 0) {
+        printf("friedhofstor AUS: spieler-block steht schon (start=%d)\n",
+               playerCpuStart);
+        fflush(stdout);
+        return;
+    }
+    if (numCpuBoxes + P57_BOX_COUNT + 2 > MAX_CPU_BOXES) {
+        printf("friedhofstor AUS: cpuBoxes=%d + %d + 2 > %d\n",
+               numCpuBoxes, P57_BOX_COUNT, MAX_CPU_BOXES);
+        fflush(stdout);
+        return;
+    }
+    g_p57Host.addBox = p57HostAddBox;
+    g_p57Host.ctx = 0;
+    if (p57Build(&g_p57State, &g_p57Host) != P57_BOX_COUNT) {
+        printf("friedhofstor AUS: nur %d boxen gebaut\n",
+               g_p57State.builtBoxes);
+        fflush(stdout);
+        return;
+    }
+    g_p57Enabled = 1;
+    printf("ps2 gfx p57 friedhofstor ready boxen=%d cpu_boxes=%d first=%d statisch_vor_spieler=1\n",
+           g_p57State.builtBoxes, numCpuBoxes, before);
+    fflush(stdout);
+}
+// ---- GTA-PS2-GFX-P58-FIRE-TRAINING HOOK: Feuerwehr-Uebungshof (Adapter) ----
+// 46 statische Boxen aus gta_ps2_gfx_fire_training_p58.h
+// (Steigerturm mit 3 Etagen und Pultdach bis 8,80 m,
+// Katastrophenschutz-Sirenenmast mit Pilzkappe bis 7,45 m,
+// Schlauch-Waschbecken und Hydranten-Insel, rot-weisser
+// Geraeteschuppen mit beleuchtetem Schild): je Eintrag genau
+// eine appendCpuBox (kein librw-Atomic), Textur und
+// Leuchtflag wie im Header, 0 Wandkollisionen, kein Tick
+// und keine Updates (0 Laufzeit-CPU-Kosten). Boot-Reihenfolge:
+// p58BootHook laeuft am Ende von portBuildDressing beim
+// Weltbau, also VOR dem Spieler-Block (playerCpuStart/
+// playerCpuCount stehen noch nicht) und VOR
+// boxSpatialBootHook(). Alle 46 Boxen liegen damit im
+// statischen Bereich (Index < playerCpuStart) und werden
+// vom far_render-Grid gedistanziert und gecullt.
+// Pool-Wache: ohne 46+2 freie Plaetze in
+// cpuBoxes[MAX_CPU_BOXES] bleibt der Uebungshof aus (kein
+// Ueberlauf; appendCpuBox waecht mit). Statik-Wache: steht
+// der Spieler-Block schon, bricht der Hook ab, statt doch
+// dynamisch zu landen.
+static int p58HostAddBox(void *ctx, float cx, float cy, float cz,
+                         float hx, float hy, float hz,
+                         int r, int g, int b, int texId, int glow) {
+    float cen[3];
+    float ax0[3] = {1.0f, 0.0f, 0.0f};
+    float ax1[3] = {0.0f, 1.0f, 0.0f};
+    float ax2[3] = {0.0f, 0.0f, 1.0f};
+    int ci;
+    (void)ctx;
+    cen[0] = cx; cen[1] = cy; cen[2] = cz;
+    ci = appendCpuBox(cen, ax0, ax1, ax2, hx, hy, hz, 0.0f,
+                      makeColor(r, g, b));
+    if (ci < 0) return -1;
+    cpuBoxes[ci].texTop = texId;
+    cpuBoxes[ci].texSide = texId;
+    cpuBoxes[ci].glow = glow ? 1 : 0;
+    return ci;
+}
+static P58State g_p58State;
+static P58Host g_p58Host;
+static int g_p58Enabled = 0;
+static void p58BootHook() {
+    int before = numCpuBoxes;
+    if (playerCpuStart >= 0) {
+        printf("feuer uebungshof AUS: spieler-block steht schon (start=%d)\n",
+               playerCpuStart);
+        fflush(stdout);
+        return;
+    }
+    if (numCpuBoxes + P58_BOX_COUNT + 2 > MAX_CPU_BOXES) {
+        printf("feuer uebungshof AUS: cpuBoxes=%d + %d + 2 > %d\n",
+               numCpuBoxes, P58_BOX_COUNT, MAX_CPU_BOXES);
+        fflush(stdout);
+        return;
+    }
+    g_p58Host.addBox = p58HostAddBox;
+    g_p58Host.ctx = 0;
+    if (p58Build(&g_p58State, &g_p58Host) != P58_BOX_COUNT) {
+        printf("feuer uebungshof AUS: nur %d boxen gebaut\n",
+               g_p58State.builtBoxes);
+        fflush(stdout);
+        return;
+    }
+    g_p58Enabled = 1;
+    printf("ps2 gfx p58 fire training ready boxen=%d cpu_boxes=%d first=%d statisch_vor_spieler=1\n",
+           g_p58State.builtBoxes, numCpuBoxes, before);
+    fflush(stdout);
+}
+
+// ---- GTA-PS2-GFX-P59-DORFGASTHOF-HOF HOOK: Dorfgasthof-Grillpavillon (Adapter) ----
+// 46 statische Boxen aus gta_ps2_gfx_dorfgasthof_hof_p59.h
+// (Dorfgasthof-Grillpavillon ZUM EICHENKRUG mit Klinker-
+// Sockel, Eichenstaendern und gemauertem Grillkamin,
+// ueberdachte Boule-/Kegelbahn-Laube, Dorf-Backhaus mit
+// warm leuchtender Ofenklappe, Biergarten-Fass-Stehtische
+// und Hof-Laternen): je Eintrag genau eine appendCpuBox
+// (kein librw-Atomic), Textur und Leuchtflag wie im
+// Header, 0 Wandkollisionen, kein Tick und keine Updates
+// (0 Laufzeit-CPU-Kosten). Boot-Reihenfolge: p59BootHook
+// laeuft am Ende von portBuildDressing beim Weltbau, also
+// VOR dem Spieler-Block (playerCpuStart/playerCpuCount
+// stehen noch nicht) und VOR boxSpatialBootHook(). Alle
+// 46 Boxen liegen damit im statischen Bereich (Index <
+// playerCpuStart) und werden vom far_render-Grid
+// gedistanziert und gecullt.
+// Pool-Wache: ohne 46+2 freie Plaetze in
+// cpuBoxes[MAX_CPU_BOXES] bleibt der Hofgarten aus (kein
+// Ueberlauf; appendCpuBox waecht mit). Statik-Wache: steht
+// der Spieler-Block schon, bricht der Hook ab, statt doch
+// dynamisch zu landen.
+static int p59HostAddBox(void *ctx, float cx, float cy, float cz,
+                         float hx, float hy, float hz,
+                         int r, int g, int b, int texId, int glow) {
+    float cen[3];
+    float ax0[3] = {1.0f, 0.0f, 0.0f};
+    float ax1[3] = {0.0f, 1.0f, 0.0f};
+    float ax2[3] = {0.0f, 0.0f, 1.0f};
+    int ci;
+    (void)ctx;
+    cen[0] = cx; cen[1] = cy; cen[2] = cz;
+    ci = appendCpuBox(cen, ax0, ax1, ax2, hx, hy, hz, 0.0f,
+                      makeColor(r, g, b));
+    if (ci < 0) return -1;
+    cpuBoxes[ci].texTop = texId;
+    cpuBoxes[ci].texSide = texId;
+    cpuBoxes[ci].glow = glow ? 1 : 0;
+    return ci;
+}
+static P59State g_p59State;
+static P59Host g_p59Host;
+static int g_p59Enabled = 0;
+static void p59BootHook() {
+    int before = numCpuBoxes;
+    if (playerCpuStart >= 0) {
+        printf("dorfgasthof hof AUS: spieler-block steht schon (start=%d)\n",
+               playerCpuStart);
+        fflush(stdout);
+        return;
+    }
+    if (numCpuBoxes + P59_BOX_COUNT + 2 > MAX_CPU_BOXES) {
+        printf("dorfgasthof hof AUS: cpuBoxes=%d + %d + 2 > %d\n",
+               numCpuBoxes, P59_BOX_COUNT, MAX_CPU_BOXES);
+        fflush(stdout);
+        return;
+    }
+    g_p59Host.addBox = p59HostAddBox;
+    g_p59Host.ctx = 0;
+    if (p59Build(&g_p59State, &g_p59Host) != P59_BOX_COUNT) {
+        printf("dorfgasthof hof AUS: nur %d boxen gebaut\n",
+               g_p59State.builtBoxes);
+        fflush(stdout);
+        return;
+    }
+    g_p59Enabled = 1;
+    printf("ps2 gfx p59 dorfgasthof hof ready boxen=%d cpu_boxes=%d first=%d statisch_vor_spieler=1\n",
+           g_p59State.builtBoxes, numCpuBoxes, before);
+    fflush(stdout);
+}
+
+// ---- GTA-PS2-GFX-P60-MILESTONE HOOK: Meilenstein (Adapter) ----
+// 46 statische Boxen aus gta_ps2_gfx_milestone_p60.h
+// (historisches Windschopfwerk mit 6,40-m-Windrad auf freier
+// Wiese, Dorf-Uhr-Obelisk "60 JAHRE GEMEINDE HESEPE" mit vier
+// beleuchteten Zifferblaettern, Klinker-Bus-Unterstand mit
+// beleuchteter Fahrplan-Vitrine an der Buswendeschleife und
+// vier dunkelgrune Eichenallee-Kandelaber): je Eintrag genau
+// eine appendCpuBox (kein librw-Atomic), Textur und
+// Leuchtflag wie im Header, 0 Wandkollisionen, kein Tick
+// und keine Updates (0 Laufzeit-CPU-Kosten).
+// Boot-Reihenfolge: gp60BootHook laeuft in
+// portBuildDressing() beim Weltbau, also VOR dem
+// Spieler-Block (playerCpuStart/playerCpuCount stehen noch
+// nicht) und vor dem Raumgitter-Boot. Alle 46 Boxen liegen
+// damit im statischen Bereich (Index < playerCpuStart) und
+// werden vom gta_far_render-Grid gedistanziert und gecullt.
+// Pool-Wache: ohne 46+2 freie Plaetze in
+// cpuBoxes[MAX_CPU_BOXES] bleibt die Meilenstein-Welt aus
+// (kein Ueberlauf; appendCpuBox waecht mit). Statik-Wache:
+// steht der Spieler-Block schon, bricht der Hook ab, statt
+// doch dynamisch zu landen.
+static int gp60HostAddBox(void *ctx, float cx, float cy, float cz,
+                          float hx, float hy, float hz,
+                          int r, int g, int b, int texId, int glow) {
+    float cen[3];
+    float ax0[3] = {1.0f, 0.0f, 0.0f};
+    float ax1[3] = {0.0f, 1.0f, 0.0f};
+    float ax2[3] = {0.0f, 0.0f, 1.0f};
+    int ci;
+    (void)ctx;
+    cen[0] = cx; cen[1] = cy; cen[2] = cz;
+    ci = appendCpuBox(cen, ax0, ax1, ax2, hx, hy, hz, 0.0f,
+                      makeColor(r, g, b));
+    if (ci < 0) return -1;
+    cpuBoxes[ci].texTop = texId;
+    cpuBoxes[ci].texSide = texId;
+    cpuBoxes[ci].glow = glow ? 1 : 0;
+    return ci;
+}
+static Gp60State g_gp60State;
+static Gp60Host g_gp60Host;
+static int g_gp60Enabled = 0;
+static void gp60BootHook() {
+    int before = numCpuBoxes;
+    if (playerCpuStart >= 0) {
+        printf("milestone AUS: spieler-block steht schon (start=%d)\n",
+               playerCpuStart);
+        fflush(stdout);
+        return;
+    }
+    if (numCpuBoxes + GP60_BOX_COUNT + 2 > MAX_CPU_BOXES) {
+        printf("milestone AUS: cpuBoxes=%d + %d + 2 > %d\n",
+               numCpuBoxes, GP60_BOX_COUNT, MAX_CPU_BOXES);
+        fflush(stdout);
+        return;
+    }
+    g_gp60Host.addBox = gp60HostAddBox;
+    g_gp60Host.ctx = 0;
+    if (gp60Build(&g_gp60State, &g_gp60Host) != GP60_BOX_COUNT) {
+        printf("milestone AUS: nur %d boxen gebaut\n",
+               g_gp60State.builtBoxes);
+        fflush(stdout);
+        return;
+    }
+    g_gp60Enabled = 1;
+    printf("ps2 gfx p60 milestone ready boxen=%d cpu_boxes=%d first=%d statisch_vor_spieler=1\n",
+           g_gp60State.builtBoxes, numCpuBoxes, before);
+    fflush(stdout);
+}
 static void portBuildDressing() {
     int before = numCpuBoxes;
     gfxGuardReset(&g_portGuardState);
@@ -9895,6 +10315,11 @@ static void portBuildDressing() {
     p41BootHook(); // GTA-PS2-GFX-P41-KLEINGAERTEN HOOK: 48 Boxen statisch vor Spieler-Block -> far_render-Grid
     p53BootHook(); // GTA-PS2-GFX-P53-WOCHENMARKT HOOK: 46 Boxen statisch vor Spieler-Block -> far_render-Grid
     p54BootHook(); // GTA-PS2-GFX-P54-BAHNHOF-PLATFORM HOOK: 46 Boxen statisch vor Spieler-Block -> far_render-Grid
+    p59BootHook(); // GTA-PS2-GFX-P59-DORFGASTHOF-HOF HOOK: 46 Boxen statisch vor Spieler-Block -> far_render-Grid
+    p58BootHook(); // GTA-PS2-GFX-P58-FIRE-TRAINING HOOK: 46 Boxen statisch vor Spieler-Block -> far_render-Grid
+    p57BootHook(); // GTA-PS2-GFX-P57-CEMETERY-BELFRY HOOK: 46 Boxen statisch vor Spieler-Block -> far_render-Grid
+    bh56BootHook(); // GTA-PS2-GFX-P56-CANAL-BOATHOUSE HOOK: 46 Boxen statisch vor Spieler-Block -> far_render-Grid
+    p55BootHook(); // GTA-PS2-GFX-P55-SPORTHEIM-TENNIS HOOK: 46 Boxen statisch vor Spieler-Block -> far_render-Grid
     p51BootHook(); // GTA-PS2-GFX-P51-CHURCH-ARCH HOOK: 46 Boxen statisch vor Spieler-Block -> far_render-Grid
     p49BootHook(); // GTA-PS2-GFX-P49-WELLHOUSE HOOK: 46 Boxen statisch vor Spieler-Block -> far_render-Grid
     p47BootHook(); // GTA-PS2-GFX-P47-TRADE-TOTEMS HOOK: 46 Boxen statisch vor Spieler-Block -> far_render-Grid
@@ -9905,6 +10330,7 @@ static void portBuildDressing() {
     p29BootHook(); // GTA-PS2-GFX-P29-CAMPUS-GATE HOOK: 42 Boxen statisch vor Spieler-Block -> far_render-Grid
     gp46BootHook(); // GTA-PS2-GFX-P46-BUECHERZELLE HOOK: 46 Boxen statisch vor Spieler-Block -> far_render-Grid
     gp43BootHook(); // GTA-PS2-GFX-P43-MAIBAUM HOOK: 46 Boxen statisch vor Spieler-Block -> far_render-Grid
+    gp60BootHook(); // GTA-PS2-GFX-P60-MILESTONE HOOK: 46 Boxen statisch vor Spieler-Block -> far_render-Grid
     p50BootHook(); // GTA-PS2-GFX-P50-MILESTONE HOOK: 46 Boxen statisch vor Spieler-Block -> far_render-Grid
     fflush(stdout);
 }
@@ -11849,9 +12275,7 @@ static bool audioFailLogged = false;  // nur Audio-Faden
 // im Audio-Faden erzeugt, damit im Spiel 0,00 ms CPU fuer Musik/SFX
 // anfallen (kein sinf()-Stottern im Takt der Musik mehr).
 static short bgMusicCache[16][8192] __attribute__((aligned(64)));
-
 static short pakAudioBuf[1323000] __attribute__((aligned(64))); // R15: max 60 s Disc-Track
-
 static short pakAmbBuf[1323000] __attribute__((aligned(64))); // R16: 60 s Ambiente-Schleife
 static short sfxCache[16][8192] __attribute__((aligned(64)));
 static int sfxCacheLen[16];
@@ -12003,9 +12427,7 @@ static void audioWorkerMain(void *arg) {
     int pakDirSender[512], pakTrackCountW = 0;
     int pakPos = 0, pakLen = 0, pakSender = -1, pakPlayIdx = -1, pakOpenCd = 0;
     bool pakPlaying = false;
-
     int pakAmbPos = 0, pakAmbLen = 0, pakAmbSender = -1, pakAmbCd = 0, ambGain = 0;
-
     bool pakAmbPlaying = false; // R16
     int engPos = 0;
     int voiceMode = 0; // 0=aus, 1=kTelefonPcm (16-Bit), 2=kVoicePcm (8-Bit)
@@ -17402,7 +17824,7 @@ static void boxSpatialBootHook() {
     int ok = bxBuild(&g_bxState, playerCpuStart, bxGainAdapter, 0);
     printf("box spatial ready=%d static=%d grid=%d large=%d farR=%.0f\n",
            ok, playerCpuStart, g_bxState.numGrid,
-           g_bxState.numLarge, (double)BX_FAR_R);
+           g_bxState.numLarge, BX_FAR_R);
     fflush(stdout);
 }
 
@@ -20039,7 +20461,7 @@ static void renderFrame() {
         for (int i = playerCpuStart + playerCpuCount; i < numCpuBoxes; i++) {
             if (cpuBoxVisible(&cpuBoxes[i])) emitCpuBox(&cpuBoxes[i]);
         }
-        if (g_bxState.ready) { // GTA-PS2-BOX-SPATIAL-TURBO HOOK: Raumgitter v2: nur Zellen nach Grobpruefung (Kreis/Ebenen) plus vorgefilterte largeList, danach unveraendert cpuBoxVisible/emitCpuBox je Box
+        if (g_bxState.ready) { // GTA-PS2-BOX-SPATIAL-TURBO HOOK: Raumgitter v3: nur Zellen nach Grobpruefung (Staffel-Kreis/Ebenen je Zell-Maximalradius), Grid-Boxen nach Sensor-Vortest, largeList nach Vortest, danach unveraendert cpuBoxVisible/emitCpuBox je Box
             int gx0, gx1, gy0, gy1, gy, gx, k;
             bxQueryRange(&g_bxState, viewEye[0], viewEye[1],
                          &gx0, &gx1, &gy0, &gy1);
@@ -20059,7 +20481,18 @@ static void renderFrame() {
                     begin = g_bxState.cellStart[cell];
                     end = begin + g_bxState.cellCount[cell];
                     for (k = begin; k < end; k++) {
-                        int idx = g_bxState.sortedIdx[k];
+                        int idx;
+                        if (!bxProxVisible(&g_bxState, k,
+                                           viewEye[0], viewEye[1],
+                                           viewEye[2],
+                                           viewFwd[0], viewFwd[1],
+                                           viewFwd[2],
+                                           viewRight[0], viewRight[1],
+                                           viewRight[2],
+                                           viewUp[0], viewUp[1],
+                                           viewUp[2]))
+                            continue;
+                        idx = g_bxState.sortedIdx[k];
                         if (cpuBoxVisible(&cpuBoxes[idx]))
                             emitCpuBox(&cpuBoxes[idx]);
                     }
@@ -20069,7 +20502,10 @@ static void renderFrame() {
                 int idx;
                 if (!bxLargeVisible(&g_bxState, k,
                                     viewEye[0], viewEye[1], viewEye[2],
-                                    viewFwd[0], viewFwd[1], viewFwd[2]))
+                                    viewFwd[0], viewFwd[1], viewFwd[2],
+                                    viewRight[0], viewRight[1],
+                                    viewRight[2],
+                                    viewUp[0], viewUp[1], viewUp[2]))
                     continue;
                 idx = g_bxState.largeIdx[k];
                 if (cpuBoxVisible(&cpuBoxes[idx]))

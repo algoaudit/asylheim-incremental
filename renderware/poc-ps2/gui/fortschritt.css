@@ -99,6 +99,10 @@ figure.hauptbild:fullscreen #emu, figure.hauptbild:fullscreen #liveVideo { max-h
 .badge.turbo-v2 { background: #145374; color: #c9efff; border: 1px solid #4da3ff; }
 .perf-meilenstein b { color: #ffd76b; }
 .perf-box-meilenstein { border-color: #8a6a1f; }
+/* Studio v19: R17-Disc-Pack-Zeilen (pak_window_boxes / pak_ambient_ready) */
+.perf-pak b { color: #b9c4ae; }
+.perf-pak-aktiv b { color: #7dd8ff; }
+.badge.pak-aktiv { background: #145374; color: #c9efff; border: 1px solid #4da3ff; }
 /* Live-Alter-Pill sitzt auf dem Bild und sagt ehrlich, wie alt es ist. */
 .pill { position: absolute; left: 12px; top: 12px; font-size: 13px; font-weight: 600;
   padding: 5px 12px; border-radius: 999px; background: rgba(16,19,17,.86); color: #cfd8c2;

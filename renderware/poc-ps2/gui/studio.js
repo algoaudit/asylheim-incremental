@@ -2371,7 +2371,7 @@ const HS_S = { daten: null, budget: null, sel: null, drag: null,
   stunde: 10, wetter: "klar", poiAus: new Set(), poiHover: null,
   release: null, hover9: null, hover10: null, hover11: null, hover12: null,
   hover13: null, hover14: null, hover15: null, hover16: null,
-  hover17: null, hover18: null };
+  hover17: null, hover18: null, hover19: null };
 function hsW() { return hsCanvasEl ? hsCanvasEl.width : 1200; }
 function hsH() { return hsCanvasEl ? hsCanvasEl.height : 640; }
 function hsPx(x) { return (x - HS_S.view.cx) * HS_S.view.scale + hsW() / 2; }
@@ -2987,6 +2987,85 @@ const HS18_ARTS = ["steinbogen", "laternenbogen", "heuwagen",
   "fahrradboxen"];
 function hs18Hover(el) { return HS_S.hover18 === el; }
 function hs18ArtOk(art) { return HS18_ARTS.indexOf(art) >= 0; }
+
+// ---------------- Studio v19: Paritaet 60 (P55-P60) ----------------
+// Die Tabelle steht kanonisch in fortschritt.js
+// (window.HS19_PARITAET). Fallback-Kopie (gleiche Werte):
+// Sportheim-Kiosk, Tennisplatz, Calisthenics und Wegleuchten
+// (P55), Kanu-Bootshaus mit Einstiegssteg, DLRG-Rettung und
+// Anglerstegen (P56), Friedhofs-Sandsteintor, Holz-Glockenturm,
+// Wasserstelle und Zypressen (P57), Feuerwehr-Steigerturm,
+// E57-Sirenenmast, Hydranten-Insel und Geraeteschuppen (P58),
+// Dorfgasthof-Grillpavillon, Boule-Bahn, Dorf-Backhaus und
+// Fass-Tische (P59) sowie Meilenstein 60 mit Windschopfwerk,
+// Dorf-Uhr-Obelisk, Klinker-Busunterstand und
+// Eichenallee-Kandelabern (P60).
+const HS19_FALLBACK_PARITAET = [
+  {id: "sportheimkiosk", name: "Sportheim-Kiosk", typ: "sportheimkiosk",
+   x: 718, y: -58, boxen: 8,
+   beschreibung: "Sportheim-Kiosk am Sportplatz mit Wegleuchten beim Sportpark (Pfeiler 55)"},
+  {id: "tennisplatz", name: "Tennisplatz", typ: "tennisplatz",
+   x: 752, y: -38, boxen: 14,
+   beschreibung: "Tennisplatz am Sportheim mit Netz und Wegleuchten (Pfeiler 55)"},
+  {id: "calisthenics", name: "Calisthenics-Anlage", typ: "calisthenics",
+   x: 688, y: -118, boxen: 10,
+   beschreibung: "Calisthenics-Anlage am Sportpark mit Wegleuchten (Pfeiler 55)"},
+  {id: "bootshaus", name: "Kanu-Bootshaus", typ: "bootshaus",
+   x: 1180, y: -760, boxen: 16,
+   beschreibung: "Kanu-Bootshaus am Stichkanal mit Einstiegssteg (Pfeiler 56)"},
+  {id: "einstiegssteg", name: "Einstiegssteg", typ: "einstiegssteg",
+   x: 1215, y: -742, boxen: 8,
+   beschreibung: "Einstiegssteg am Kanu-Bootshaus mit DLRG-Rettung (Pfeiler 56)"},
+  {id: "anglerstege", name: "Anglerstege & DLRG-Rettung", typ: "anglersteg",
+   x: 1150, y: -738, boxen: 8,
+   beschreibung: "Anglerstege am Stichkanal beim Bootshaus mit DLRG-Rettung (Pfeiler 56)"},
+  {id: "friedhoftor", name: "Friedhofs-Sandsteintor", typ: "friedhoftor",
+   x: 885, y: -268, boxen: 12,
+   beschreibung: "Friedhofs-Sandsteintor am Kirchhof-Weg mit Wasserstelle (Pfeiler 57)"},
+  {id: "glockenturm", name: "Holz-Glockenturm", typ: "glockenturm",
+   x: 902, y: -292, boxen: 14,
+   beschreibung: "Holz-Glockenturm auf dem Friedhof mit Wasserstelle (Pfeiler 57)"},
+  {id: "zypressen", name: "Zypressen & Wasserstelle", typ: "zypressen",
+   x: 862, y: -300, boxen: 8,
+   beschreibung: "Zypressen und Wasserstelle auf dem Friedhof (Pfeiler 57)"},
+  {id: "steigerturm", name: "Feuerwehr-Steigerturm", typ: "steigerturm",
+   x: 945, y: -185, boxen: 18,
+   beschreibung: "Feuerwehr-Steigerturm auf dem Uebungshof (Pfeiler 58)"},
+  {id: "sirenenmast", name: "E57-Sirenenmast", typ: "sirenenmast",
+   x: 972, y: -205, boxen: 10,
+   beschreibung: "E57-Sirenenmast auf dem Uebungshof (Pfeiler 58)"},
+  {id: "hydranteninsel", name: "Hydranten-Insel", typ: "hydranteninsel",
+   x: 922, y: -165, boxen: 10,
+   beschreibung: "Hydranten-Insel mit Geraeteschuppen auf dem Uebungshof (Pfeiler 58)"},
+  {id: "grillpavillon", name: "Dorfgasthof-Grillpavillon", typ: "grillpavillon",
+   x: 725, y: -225, boxen: 12,
+   beschreibung: "Dorfgasthof-Grillpavillon am Dorfgasthof (Pfeiler 59)"},
+  {id: "boule", name: "Boule-Bahn", typ: "boule",
+   x: 710, y: -245, boxen: 8,
+   beschreibung: "Boule-Bahn beim Dorfgasthof (Pfeiler 59)"},
+  {id: "backhaus", name: "Dorf-Backhaus & Fass-Tische", typ: "backhaus",
+   x: 742, y: -260, boxen: 12,
+   beschreibung: "Dorf-Backhaus mit Fass-Tischen beim Dorfgasthof (Pfeiler 59)"},
+  {id: "windschopfwerk", name: "Windschöpfwerk", typ: "windschopfwerk",
+   x: 1080, y: -640, boxen: 16,
+   beschreibung: "Windschöpfwerk am Stichkanal (Pfeiler 60, Meilenstein 60)"},
+  {id: "obelisk", name: "Dorf-Uhr-Obelisk", typ: "obelisk",
+   x: 812, y: -172, boxen: 18,
+   beschreibung: "Dorf-Uhr-Obelisk als 60-Pfeiler-Meilenstein im Dorfkern (Pfeiler 60, Meilenstein 60)"},
+  {id: "busunterstand", name: "Klinker-Busunterstand & Kandelaber", typ: "busunterstand",
+   x: 838, y: -150, boxen: 12,
+   beschreibung: "Klinker-Busunterstand mit Eichenallee-Kandelabern (Pfeiler 60, Meilenstein 60)"}
+];
+const HS19_PARITAET_LISTE = (window.HS19_PARITAET
+  && window.HS19_PARITAET.length === 18)
+  ? window.HS19_PARITAET : HS19_FALLBACK_PARITAET;
+const HS19_ARTS = ["sportheimkiosk", "tennisplatz", "calisthenics",
+  "bootshaus", "einstiegssteg", "anglersteg", "friedhoftor",
+  "glockenturm", "zypressen", "steigerturm", "sirenenmast",
+  "hydranteninsel", "grillpavillon", "boule", "backhaus",
+  "windschopfwerk", "obelisk", "busunterstand"];
+function hs19Hover(el) { return HS_S.hover19 === el; }
+function hs19ArtOk(art) { return HS19_ARTS.indexOf(art) >= 0; }
 function hs11BahnPos(daten) {
   const liste = daten && Array.isArray(daten.namedPois) ? daten.namedPois : [];
   const found = liste.find((p) => p && p.kindName === "BAHNUEBERGANG");
@@ -4636,6 +4715,282 @@ function hs18TooltipHtml(el) {
     + zahl(Math.round((+el.y || 0) * 10) / 10) + " m)<br>"
     + "Abstand vom LAB (0, 0): " + zahl(Math.round(hsPoiDist(el) * 10) / 10) + " m";
 }
+function hs19Ring(ctx, el, cx, cy, radius) {
+  const sel = HS_S.sel && HS_S.sel.el === el && hs19ArtOk(HS_S.sel.art);
+  const hover = hs19Hover(el);
+  if (sel || hover) {
+    ctx.strokeStyle = sel ? "#ffd76b" : "#ffffff"; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(cx, cy, radius, 0, Math.PI * 2); ctx.stroke();
+  }
+  return sel || hover;
+}
+function hs19Beschriftung(ctx, el, cx, cy, farbe, scale) {
+  if (scale > 0.35 || hs19Hover(el)
+    || (HS_S.sel && HS_S.sel.el === el)) {
+    hs11LabelZeichne(ctx, el.name || el.id || "", cx, cy, farbe);
+  }
+}
+function hs19ParitaetZeichne(ctx, scale) {
+  for (const el of HS19_PARITAET_LISTE) {
+    const cx = hsPx(el.x), cy = hsPy(el.y);
+    const gross = el.typ === "bootshaus" || el.typ === "steigerturm"
+      || el.typ === "obelisk";
+    const aktiv = hs19Ring(ctx, el, cx, cy, gross ? 24 : 16);
+    ctx.strokeStyle = "#191510"; ctx.lineWidth = 1.6;
+    if (el.typ === "sportheimkiosk") {
+      // Sportheim-Kiosk (P55): Haeuschen mit Theke und Wegleuchte.
+      ctx.fillStyle = aktiv ? "#f2e3ba" : "#ddc496";
+      ctx.beginPath(); ctx.rect(cx - 13, cy - 4, 26, 14); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = "#8a3c2a";
+      ctx.beginPath(); ctx.moveTo(cx - 16, cy - 4); ctx.lineTo(cx, cy - 13);
+      ctx.lineTo(cx + 16, cy - 4); ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = aktiv ? "#ffd76b" : "#e8b64c";
+      ctx.beginPath(); ctx.arc(cx + 18, cy - 2, 3.2, 0, Math.PI * 2);
+      ctx.fill(); ctx.stroke();
+      hs19Beschriftung(ctx, el, cx, cy - 20, "#ffe0b3", scale);
+    } else if (el.typ === "tennisplatz") {
+      // Tennisplatz (P55): Feld mit Netz und Linien.
+      ctx.fillStyle = aktiv ? "#b8ddae" : "#93bd8a";
+      ctx.beginPath(); ctx.rect(cx - 21, cy - 7, 42, 15); ctx.fill(); ctx.stroke();
+      ctx.strokeStyle = "#f2f2e4"; ctx.lineWidth = 1.4;
+      ctx.beginPath(); ctx.moveTo(cx, cy - 7); ctx.lineTo(cx, cy + 8); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(cx - 21, cy + 1); ctx.lineTo(cx + 21, cy + 1);
+      ctx.stroke();
+      ctx.strokeStyle = "#191510"; ctx.lineWidth = 1.6;
+      hs19Beschriftung(ctx, el, cx, cy - 16, "#d8ffb8", scale);
+    } else if (el.typ === "calisthenics") {
+      // Calisthenics-Anlage (P55): Reckstangen mit Wegleuchten.
+      ctx.strokeStyle = "#5e6a72"; ctx.lineWidth = 2.4;
+      for (const o of [-13, 0, 13]) {
+        ctx.beginPath(); ctx.moveTo(cx + o, cy + 10); ctx.lineTo(cx + o, cy - 8);
+        ctx.stroke();
+      }
+      ctx.beginPath(); ctx.moveTo(cx - 16, cy - 8); ctx.lineTo(cx + 16, cy - 8);
+      ctx.stroke();
+      ctx.strokeStyle = "#191510"; ctx.lineWidth = 1.4;
+      for (const o of [-20, 20]) {
+        ctx.fillStyle = aktiv ? "#ffd76b" : "#e8b64c";
+        ctx.beginPath(); ctx.arc(cx + o, cy + 2, 3, 0, Math.PI * 2);
+        ctx.fill(); ctx.stroke();
+      }
+      hs19Beschriftung(ctx, el, cx, cy - 18, "#d8ffb8", scale);
+    } else if (el.typ === "bootshaus") {
+      // Kanu-Bootshaus (P56): Halle mit Tor am Kanal.
+      ctx.fillStyle = aktiv ? "#d8c8a8" : "#b8a67e";
+      ctx.beginPath(); ctx.rect(cx - 20, cy - 2, 40, 13); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = "#6e4a2f";
+      ctx.beginPath(); ctx.moveTo(cx - 23, cy - 2); ctx.lineTo(cx, cy - 12);
+      ctx.lineTo(cx + 23, cy - 2); ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = "#4da3d8";
+      ctx.beginPath(); ctx.rect(cx - 9, cy + 2, 18, 6); ctx.fill(); ctx.stroke();
+      hs19Beschriftung(ctx, el, cx, cy - 20, "#bfe9ff", scale);
+    } else if (el.typ === "einstiegssteg") {
+      // Einstiegssteg (P56): Stegdielen ins Wasser mit Rettungsring.
+      ctx.fillStyle = aktiv ? "#c8a878" : "#a8895c";
+      ctx.beginPath(); ctx.rect(cx - 16, cy + 2, 32, 5); ctx.fill(); ctx.stroke();
+      ctx.strokeStyle = "#191510"; ctx.lineWidth = 1.4;
+      for (const o of [-12, -4, 4, 12]) {
+        ctx.beginPath(); ctx.moveTo(cx + o, cy + 2); ctx.lineTo(cx + o, cy + 7);
+        ctx.stroke();
+      }
+      ctx.fillStyle = "#e5483c";
+      ctx.beginPath(); ctx.arc(cx + 14, cy - 6, 4.4, 0, Math.PI * 2);
+      ctx.fill(); ctx.stroke();
+      ctx.fillStyle = "#f2f2e4";
+      ctx.beginPath(); ctx.arc(cx + 14, cy - 6, 2, 0, Math.PI * 2); ctx.fill();
+      hs19Beschriftung(ctx, el, cx, cy - 16, "#ffe0b3", scale);
+    } else if (el.typ === "anglersteg") {
+      // Anglerstege & DLRG-Rettung (P56): zwei Stege mit Boje.
+      for (const seite of [-15, 7]) {
+        ctx.fillStyle = aktiv ? "#c8a878" : "#a8895c";
+        ctx.beginPath(); ctx.rect(cx + seite, cy, 13, 9); ctx.fill(); ctx.stroke();
+      }
+      ctx.fillStyle = "#e5483c";
+      ctx.beginPath(); ctx.arc(cx, cy + 4, 4, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = "#f2f2e4";
+      ctx.beginPath(); ctx.arc(cx, cy + 4, 1.8, 0, Math.PI * 2); ctx.fill();
+      hs19Beschriftung(ctx, el, cx, cy - 14, "#bfe9ff", scale);
+    } else if (el.typ === "friedhoftor") {
+      // Friedhofs-Sandsteintor (P57): zwei Pfeiler mit Bogen.
+      ctx.fillStyle = aktiv ? "#e8e0cc" : "#cfc8b8";
+      ctx.beginPath(); ctx.rect(cx - 15, cy - 3, 6, 14); ctx.fill(); ctx.stroke();
+      ctx.beginPath(); ctx.rect(cx + 9, cy - 3, 6, 14); ctx.fill(); ctx.stroke();
+      ctx.strokeStyle = aktiv ? "#e8e0cc" : "#cfc8b8"; ctx.lineWidth = 5;
+      ctx.beginPath(); ctx.arc(cx, cy - 3, 12, Math.PI, 0); ctx.stroke();
+      ctx.strokeStyle = "#191510"; ctx.lineWidth = 1.4;
+      hs19Beschriftung(ctx, el, cx, cy - 24, "#ffe9b8", scale);
+    } else if (el.typ === "glockenturm") {
+      // Holz-Glockenturm (P57): Holzturm mit Glocke.
+      ctx.fillStyle = aktiv ? "#c8a06a" : "#a67c4e";
+      ctx.beginPath(); ctx.moveTo(cx - 9, cy + 13); ctx.lineTo(cx - 6, cy - 8);
+      ctx.lineTo(cx + 6, cy - 8); ctx.lineTo(cx + 9, cy + 13);
+      ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = "#8a6a44";
+      ctx.beginPath(); ctx.moveTo(cx - 10, cy - 8); ctx.lineTo(cx, cy - 16);
+      ctx.lineTo(cx + 10, cy - 8); ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = "#e8c85a";
+      ctx.beginPath(); ctx.arc(cx, cy - 3, 3.6, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      hs19Beschriftung(ctx, el, cx, cy - 24, "#ffe0b3", scale);
+    } else if (el.typ === "zypressen") {
+      // Zypressen & Wasserstelle (P57): schmale Bäume mit Becken.
+      for (const o of [-13, -4, 5, 13]) {
+        ctx.fillStyle = aktiv ? "#5e8a4e" : "#456b3a";
+        ctx.beginPath(); ctx.moveTo(cx + o - 3, cy + 8); ctx.lineTo(cx + o, cy - 12);
+        ctx.lineTo(cx + o + 3, cy + 8); ctx.closePath(); ctx.fill(); ctx.stroke();
+      }
+      ctx.fillStyle = "#4da3d8";
+      ctx.beginPath(); ctx.arc(cx, cy + 11, 5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      hs19Beschriftung(ctx, el, cx, cy - 20, "#d8ffb8", scale);
+    } else if (el.typ === "steigerturm") {
+      // Feuerwehr-Steigerturm (P58): hoher Turm mit Plattform.
+      ctx.fillStyle = aktiv ? "#ded2b8" : "#c4b694";
+      ctx.beginPath(); ctx.rect(cx - 7, cy - 16, 14, 27); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = "#c84a3a";
+      ctx.beginPath(); ctx.rect(cx - 10, cy - 20, 20, 5); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = "#4da3d8";
+      for (const o of [-7, 0, 7]) {
+        ctx.beginPath(); ctx.rect(cx + o - 2, cy - 10, 4, 5); ctx.fill(); ctx.stroke();
+      }
+      hs19Beschriftung(ctx, el, cx, cy - 28, "#ffe0b3", scale);
+    } else if (el.typ === "sirenenmast") {
+      // E57-Sirenenmast (P58): Mast mit Sirenenbox.
+      ctx.strokeStyle = "#5e6a72"; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.moveTo(cx, cy + 12); ctx.lineTo(cx, cy - 12); ctx.stroke();
+      ctx.strokeStyle = "#191510"; ctx.lineWidth = 1.6;
+      ctx.fillStyle = aktiv ? "#e8e0cc" : "#cfc8b8";
+      ctx.beginPath(); ctx.rect(cx - 7, cy - 16, 14, 8); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = "#191510";
+      for (const o of [-3, 3]) {
+        ctx.beginPath(); ctx.arc(cx + o, cy - 12, 1.8, 0, Math.PI * 2); ctx.fill();
+      }
+      hs19Beschriftung(ctx, el, cx, cy - 24, "#ffffff", scale);
+    } else if (el.typ === "hydranteninsel") {
+      // Hydranten-Insel & Geraeteschuppen (P58): rote Hydranten am Schuppen.
+      ctx.fillStyle = aktiv ? "#d8c8a8" : "#b8a67e";
+      ctx.beginPath(); ctx.rect(cx - 6, cy - 5, 20, 13); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = "#8a3c2a";
+      ctx.beginPath(); ctx.moveTo(cx - 8, cy - 5); ctx.lineTo(cx + 4, cy - 11);
+      ctx.lineTo(cx + 16, cy - 5); ctx.closePath(); ctx.fill(); ctx.stroke();
+      for (const o of [-14, -8]) {
+        ctx.fillStyle = "#c84a3a";
+        ctx.beginPath(); ctx.arc(cx + o, cy + 3, 3.6, 0, Math.PI * 2);
+        ctx.fill(); ctx.stroke();
+        ctx.beginPath(); ctx.rect(cx + o - 1.4, cy - 4, 2.8, 7); ctx.fill(); ctx.stroke();
+      }
+      hs19Beschriftung(ctx, el, cx, cy - 18, "#ffb8a8", scale);
+    } else if (el.typ === "grillpavillon") {
+      // Dorfgasthof-Grillpavillon (P59): Pavillon mit Grillrauch.
+      ctx.strokeStyle = "#5e4326"; ctx.lineWidth = 2;
+      for (const o of [-12, 12]) {
+        ctx.beginPath(); ctx.moveTo(cx + o, cy + 10); ctx.lineTo(cx + o, cy - 5);
+        ctx.stroke();
+      }
+      ctx.strokeStyle = "#191510"; ctx.lineWidth = 1.6;
+      ctx.fillStyle = aktiv ? "#dd9ec0" : "#c47aa0";
+      ctx.beginPath(); ctx.moveTo(cx - 17, cy - 5); ctx.lineTo(cx, cy - 14);
+      ctx.lineTo(cx + 17, cy - 5); ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = "#191510";
+      ctx.beginPath(); ctx.rect(cx - 3, cy + 2, 6, 6); ctx.fill(); ctx.stroke();
+      ctx.strokeStyle = "#b9c4ae"; ctx.lineWidth = 1.4;
+      ctx.beginPath(); ctx.moveTo(cx, cy + 2); ctx.lineTo(cx + 4, cy - 8); ctx.stroke();
+      hs19Beschriftung(ctx, el, cx, cy - 22, "#ffd8ec", scale);
+    } else if (el.typ === "boule") {
+      // Boule-Bahn (P59): Sandbahn mit Kugeln.
+      ctx.fillStyle = aktiv ? "#e8d9b0" : "#d0bc86";
+      ctx.beginPath(); ctx.rect(cx - 20, cy - 5, 40, 11); ctx.fill(); ctx.stroke();
+      ctx.strokeStyle = "#8a6a44"; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(cx - 20, cy + 6); ctx.lineTo(cx + 20, cy + 6);
+      ctx.stroke();
+      ctx.strokeStyle = "#191510"; ctx.lineWidth = 1.4;
+      for (const o of [-7, 2, 10]) {
+        ctx.fillStyle = "#8a8f96";
+        ctx.beginPath(); ctx.arc(cx + o, cy + 1, 2.4, 0, Math.PI * 2);
+        ctx.fill(); ctx.stroke();
+      }
+      hs19Beschriftung(ctx, el, cx, cy - 14, "#ffe0b3", scale);
+    } else if (el.typ === "backhaus") {
+      // Dorf-Backhaus & Fass-Tische (P59): Ofenhaus mit Fässern.
+      ctx.fillStyle = aktiv ? "#d8a888" : "#bc8666";
+      ctx.beginPath(); ctx.rect(cx - 14, cy - 3, 20, 13); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = "#8a4a2a";
+      ctx.beginPath(); ctx.moveTo(cx - 16, cy - 3); ctx.lineTo(cx - 4, cy - 11);
+      ctx.lineTo(cx + 8, cy - 3); ctx.closePath(); ctx.fill(); ctx.stroke();
+      for (const o of [10, 16]) {
+        ctx.fillStyle = "#8a6a44";
+        ctx.beginPath(); ctx.rect(cx + o, cy + 3, 5, 7); ctx.fill(); ctx.stroke();
+      }
+      hs19Beschriftung(ctx, el, cx, cy - 18, "#ffd8b8", scale);
+    } else if (el.typ === "windschopfwerk") {
+      // Windschopfwerk (P60): Flügelrad am Kanal.
+      ctx.strokeStyle = "#5e4326"; ctx.lineWidth = 2.4;
+      ctx.beginPath(); ctx.moveTo(cx, cy + 13); ctx.lineTo(cx, cy - 4); ctx.stroke();
+      ctx.strokeStyle = "#191510"; ctx.lineWidth = 1.8;
+      for (let i = 0; i < 4; i++) {
+        const w = i * Math.PI / 2 + Math.PI / 4;
+        ctx.beginPath();
+        ctx.moveTo(cx, cy - 10);
+        ctx.lineTo(cx + Math.cos(w) * 15, cy - 10 + Math.sin(w) * 15);
+        ctx.stroke();
+      }
+      ctx.fillStyle = aktiv ? "#ffd76b" : "#e8b64c";
+      ctx.beginPath(); ctx.arc(cx, cy - 10, 3.6, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      hs19Beschriftung(ctx, el, cx, cy - 30, "#ffe9b8", scale);
+    } else if (el.typ === "obelisk") {
+      // Dorf-Uhr-Obelisk (P60): Obelisk mit Uhrspitze.
+      ctx.fillStyle = aktiv ? "#e8e0cc" : "#cfc8b8";
+      ctx.beginPath(); ctx.moveTo(cx - 7, cy + 13); ctx.lineTo(cx - 3, cy - 12);
+      ctx.lineTo(cx + 3, cy - 12); ctx.lineTo(cx + 7, cy + 13);
+      ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = "#d9a441";
+      ctx.beginPath(); ctx.moveTo(cx - 3, cy - 12); ctx.lineTo(cx, cy - 20);
+      ctx.lineTo(cx + 3, cy - 12); ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = "#f4f6f2";
+      ctx.beginPath(); ctx.arc(cx, cy - 4, 4.4, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.strokeStyle = "#191510"; ctx.lineWidth = 1.2;
+      ctx.beginPath(); ctx.moveTo(cx, cy - 4); ctx.lineTo(cx, cy - 7); ctx.stroke();
+      hs19Beschriftung(ctx, el, cx, cy - 28, "#ffe9b8", scale);
+    } else if (el.typ === "busunterstand") {
+      // Klinker-Busunterstand & Eichenallee-Kandelaber (P60).
+      ctx.fillStyle = aktiv ? "#d8b8a8" : "#bc9784";
+      ctx.beginPath(); ctx.rect(cx - 16, cy - 4, 24, 13); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = "#8a4a3a";
+      ctx.beginPath(); ctx.rect(cx - 18, cy - 9, 28, 5); ctx.fill(); ctx.stroke();
+      for (const o of [-4, 4]) {
+        ctx.fillStyle = aktiv ? "#ffd76b" : "#e8b64c";
+        ctx.beginPath(); ctx.arc(cx + 14 + o, cy - 2, 3, 0, Math.PI * 2);
+        ctx.fill(); ctx.stroke();
+        ctx.strokeStyle = "#191510"; ctx.lineWidth = 1.4;
+        ctx.beginPath(); ctx.moveTo(cx + 14 + o, cy + 1);
+        ctx.lineTo(cx + 14 + o, cy + 9); ctx.stroke();
+      }
+      hs19Beschriftung(ctx, el, cx, cy - 18, "#ffe0b3", scale);
+    }
+  }
+}
+function hs19TooltipHtml(el) {
+  const artName = {sportheimkiosk: "Sportheim-Kiosk",
+    tennisplatz: "Tennisplatz", calisthenics: "Calisthenics-Anlage",
+    bootshaus: "Kanu-Bootshaus", einstiegssteg: "Einstiegssteg",
+    anglersteg: "Anglerstege & DLRG-Rettung",
+    friedhoftor: "Friedhofs-Sandsteintor",
+    glockenturm: "Holz-Glockenturm",
+    zypressen: "Zypressen & Wasserstelle",
+    steigerturm: "Feuerwehr-Steigerturm",
+    sirenenmast: "E57-Sirenenmast",
+    hydranteninsel: "Hydranten-Insel",
+    grillpavillon: "Dorfgasthof-Grillpavillon", boule: "Boule-Bahn",
+    backhaus: "Dorf-Backhaus & Fass-Tische",
+    windschopfwerk: "Windschöpfwerk", obelisk: "Dorf-Uhr-Obelisk",
+    busunterstand: "Klinker-Busunterstand & Kandelaber"}
+    [el.typ] || "Studio-v19-Ort";
+  return "<b>" + esc(el.name || el.id || artName) + "</b> · " + esc(artName)
+    + " (Studio v19)<br>"
+    + esc(el.beschreibung || "") + "<br>"
+    + "Box-Budget: " + zahl(el.boxen || 0) + " Boxen<br>"
+    + "X (" + zahl(Math.round((+el.x || 0) * 10) / 10) + " m, Y "
+    + zahl(Math.round((+el.y || 0) * 10) / 10) + " m)<br>"
+    + "Abstand vom LAB (0, 0): " + zahl(Math.round(hsPoiDist(el) * 10) / 10) + " m";
+}
 function hsSegmentZeichne(ctx, s, farbe, breite, strich) {
   ctx.strokeStyle = farbe; ctx.lineWidth = Math.max(1, breite || 1);
   ctx.lineCap = "round"; ctx.lineJoin = "round";
@@ -4773,6 +5128,7 @@ function hsTooltipVerstecke() {
   HS_S.hover16 = null;
   HS_S.hover17 = null;
   HS_S.hover18 = null;
+  HS_S.hover19 = null;
 }
 function hsBytesText(bytes) {
   const b = +bytes;
@@ -5183,6 +5539,10 @@ function hsZeichne() {
   // Studio v18 ueber der v17-Ebene: Kirchhof, Kanalblick,
   // Wochenmarkt & Bahnhof-Bahnsteig (P51-P54).
   if (hsEbene("chkEbeneParitaet54")) hs18ParitaetZeichne(ctx, v.scale);
+  // Studio v19 ueber der v18-Ebene: Sportpark, Bootshaus,
+  // Friedhof, Uebungshof, Dorfgasthof & 60-Pfeiler-Obelisk
+  // (P55-P60).
+  if (hsEbene("chkEbeneParitaet60")) hs19ParitaetZeichne(ctx, v.scale);
   const camX = hsPx(HS_S.kamera.x), camY = hsPy(HS_S.kamera.y);
   const richtRad = regl.winkel * Math.PI / 180;
   ctx.strokeStyle = "#ffd76b"; ctx.lineWidth = 2;
@@ -5220,6 +5580,8 @@ function hsBudgetZeige() {
       ? HS17_MEILENSTEIN_LISTE.reduce((s, e) => s + (+e.boxen || 0), 0) : 0;
   const v18Boxen = hsEbene("chkEbeneParitaet54")
       ? HS18_PARITAET_LISTE.reduce((s, e) => s + (+e.boxen || 0), 0) : 0;
+  const v19Boxen = hsEbene("chkEbeneParitaet60")
+      ? HS19_PARITAET_LISTE.reduce((s, e) => s + (+e.boxen || 0), 0) : 0;
   const zeile = (klasse, label, farbe) =>
     '<div class="hesepe-budget-zeile"><span><span class="hs-punkt" style="background:'
     + farbe + '"></span>' + label + '</span><b>' + zahl(b[klasse].geb)
@@ -5248,6 +5610,8 @@ function hsBudgetZeige() {
     + zahl(v17Boxen) + " Boxen</b></div>"
     + '<div class="hesepe-budget-zeile"><span>Studio-v18-Layer Kirchhof, Kanalblick, Wochenmarkt &amp; Bahnhof-Bahnsteig (P51-P54) (Boxen aktiv)</span><b>'
     + zahl(v18Boxen) + " Boxen</b></div>"
+    + '<div class="hesepe-budget-zeile"><span>Studio-v19-Layer Sportpark, Bootshaus, Friedhof, Übungshof, Dorfgasthof &amp; 60-Pfeiler-Obelisk (P55-P60) (Boxen aktiv)</span><b>'
+    + zahl(v19Boxen) + " Boxen</b></div>"
     + '<p style="margin:8px 0 0"><span class="' + stufeKlasse + '">'
     + stufeText + "</span></p>";
 }
@@ -5283,7 +5647,13 @@ function hsInspektorFuellen() {
       + "Lärmschutzwand, Kapelle, Maibaum, Trafoturm, Funkturm, "
       + "Bücherzelle, Dorfladen-Ausleger, Spatial-Turbo, Brunnenhaus, "
       + "Mosterei, E-Bike-Ladestation, Rankpergole, Sportheim-Pergola, "
-      + "Schnellladesäule, Flurkreuz oder Digital-Busstele in der Karte "
+      + "Schnellladesäule, Flurkreuz, Digital-Busstele, Sportheim-Kiosk, "
+      + "Tennisplatz, Calisthenics, Kanu-Bootshaus, Einstiegssteg, "
+      + "Anglersteg, Friedhofs-Sandsteintor, Holz-Glockenturm, Zypressen, "
+      + "Feuerwehr-Steigerturm, Sirenenmast, Hydranten-Insel, "
+      + "Dorfgasthof-Grillpavillon, Boule-Bahn, Dorf-Backhaus, "
+      + "Windschöpfwerk, Dorf-Uhr-Obelisk (60-Pfeiler-Meilenstein) oder "
+      + "Klinker-Busunterstand in der Karte "
       + "anklicken – Name, Zone, Koordinate, Größe, Fahrpreis oder "
       + "Routen-Details stehen dann hier.</p>";
     return;
@@ -5673,6 +6043,18 @@ function hsTrefferAn(w, bild) {
       }
     }
   }
+  // Studio v19: Sportpark, Bootshaus, Friedhof, Uebungshof,
+  // Dorfgasthof & 60-Pfeiler-Obelisk (P55-P60).
+  if (bild && hsEbene("chkEbeneParitaet60")) {
+    for (const el of HS19_PARITAET_LISTE) {
+      const r = el.typ === "bootshaus" || el.typ === "steigerturm"
+        || el.typ === "obelisk" ? 20
+        : (el.typ === "glockenturm" ? 16 : 14);
+      if (Math.hypot(bild.x - hsPx(el.x), bild.y - hsPy(el.y)) <= r) {
+        return { art: el.typ, el: el };
+      }
+    }
+  }
   if (bild && Array.isArray(d.namedPois)) {
     for (const p of d.namedPois) {
       if (!hsPoiSichtbar(p)) continue;
@@ -5846,7 +6228,11 @@ if (hsCanvasEl) {
         if (!hs18Hover(t.el)) hsZeichne();
         hsTooltipInfo(p, hs18TooltipHtml(t.el), t.el);
         HS_S.hover18 = t.el;
-      } else if (HS_S.poiHover || HS_S.hover9 || HS_S.hover10 || HS_S.hover11 || HS_S.hover12 || HS_S.hover13 || HS_S.hover14 || HS_S.hover15 || HS_S.hover16 || HS_S.hover17 || HS_S.hover18) {
+      } else if (t && hs19ArtOk(t.art)) {
+        if (!hs19Hover(t.el)) hsZeichne();
+        hsTooltipInfo(p, hs19TooltipHtml(t.el), t.el);
+        HS_S.hover19 = t.el;
+      } else if (HS_S.poiHover || HS_S.hover9 || HS_S.hover10 || HS_S.hover11 || HS_S.hover12 || HS_S.hover13 || HS_S.hover14 || HS_S.hover15 || HS_S.hover16 || HS_S.hover17 || HS_S.hover18 || HS_S.hover19) {
         hsTooltipVerstecke(); hsZeichne();
       }
       return;
@@ -5875,7 +6261,7 @@ if (hsCanvasEl) {
   });
   hsCanvasEl.addEventListener("pointercancel", () => { HS_S.drag = null; });
   hsCanvasEl.addEventListener("pointerleave", () => {
-    if (HS_S.poiHover || HS_S.hover9 || HS_S.hover10 || HS_S.hover11 || HS_S.hover12 || HS_S.hover13 || HS_S.hover14 || HS_S.hover15 || HS_S.hover16 || HS_S.hover17 || HS_S.hover18) { hsTooltipVerstecke(); hsZeichne(); }
+    if (HS_S.poiHover || HS_S.hover9 || HS_S.hover10 || HS_S.hover11 || HS_S.hover12 || HS_S.hover13 || HS_S.hover14 || HS_S.hover15 || HS_S.hover16 || HS_S.hover17 || HS_S.hover18 || HS_S.hover19) { hsTooltipVerstecke(); hsZeichne(); }
   });
   hsCanvasEl.addEventListener("wheel", (ev) => {
     ev.preventDefault();
@@ -5907,7 +6293,8 @@ if (btnHzReload) btnHzReload.addEventListener("click", () => { stLadeHesepe(); }
   "chkEbeneBahnuebergang", "chkEbeneDorfleben",
   "chkEbeneSportpark", "chkEbeneUmland", "chkEbeneSchleuse",
   "chkEbeneWahrzeichen", "chkEbeneUmland2",
-  "chkEbeneMeilenstein", "chkEbeneParitaet54"].forEach((id) => {
+  "chkEbeneMeilenstein", "chkEbeneParitaet54",
+  "chkEbeneParitaet60"].forEach((id) => {
   const el = $(id); if (!el) return;
   el.addEventListener("change", () => { hsZeichne(); hsBudgetZeige(); });
 });
