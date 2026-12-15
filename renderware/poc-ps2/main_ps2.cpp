@@ -84,11 +84,15 @@ static void ahpTrFrameHook(float dt); // GTA-ACTIVE-HUD-PHOTO HOOK fwd (Definiti
 #include "gta_ps2_gfx_sportheim_tennis_p55.h" // GTA-PS2-GFX-P55-SPORTHEIM-TENNIS HOOK: Verkaufsbude/Tennisplatz/Fitness/Wegleuchten Pfeiler 55 (Adapter unten)
 #include "gta_ps2_gfx_wochenmarkt_p53.h" // GTA-PS2-GFX-P53-WOCHENMARKT HOOK: Wochenmarkt/Brunnen/Schaukasten/Poller (46 Boxen, Adapter unten)
 #include "gta_ps2_gfx_bahnhof_platform_p54.h" // GTA-PS2-GFX-P54-BAHNHOF-PLATFORM HOOK: Bahnsteig-Wartehalle/Uhr-Portal/Automat/Fahrradboxen Pfeiler 54 (Adapter unten)
+#include "gta_ps2_gfx_blacksmith_p63.h" // GTA-PS2-GFX-P63-BLACKSMITH HOOK: Klinker-Schmiede/Amboss-Vorplatz/Tor/Laternen (46 Boxen, Adapter unten)
+#include "gta_ps2_gfx_stellwerk_p64.h" // GTA-PS2-GFX-P64-STELLWERK-WATERCRANE HOOK: Stellwerk/Wasserkran/Prellbock/Leuchten Pfeiler 64 (Adapter unten)
 #include "gta_ps2_gfx_milestone_p50.h" // GTA-PS2-GFX-P50-MILESTONE HOOK: Sportheim-Pergola, E-Lader, Flurkreuz & Digital-Stelen (Adapter unten)
 #include "gta_ps2_gfx_church_arch_p51.h" // GTA-PS2-GFX-P51-CHURCH-ARCH HOOK: Kirchhof-Steinbogen/Gasthof-Laternenbogen/Heuwagen-Unterstand/P-Parkschilder (46 Boxen, Adapter unten)
 #include "gta_ps2_gfx_wellhouse_p49.h" // GTA-PS2-GFX-P49-WELLHOUSE HOOK: Brunnenhaus/Mosterei/E-Bike/Pergolen Pfeiler 49 (Adapter unten)
 #include "gta_ps2_gfx_trade_totems_p47.h" // GTA-PS2-GFX-P47-TRADE-TOTEMS HOOK: Dorfladen-Ausleger/Schwengelpumpe/Streugut-Depot/Wegweiser-Stelen (46 Boxen, Adapter unten)
 #include "gta_ps2_gfx_watchtower_p52.h" // GTA-PS2-GFX-P52-WATCHTOWER HOOK: Aussichtsturm/Vogelhuetten/Info-Pavillon/Solar-Wegpoller (46 Boxen, Adapter unten)
+#include "gta_ps2_gfx_watermill_p61.h" // GTA-PS2-GFX-P61-WATERMILL HOOK: Wassermuehle/Bruecke/Milchbank/Meilensteine Pfeiler 61 (Adapter unten)
+#include "gta_ps2_gfx_farm_shop_p62.h" // GTA-PS2-GFX-P62-FARM-SHOP HOOK: Bio-Hofladen/Brueckenwaage/Selbstbedienungshuetten/Hofleuchten Pfeiler 62 (Adapter unten)
 #include "gta_ps2_gfx_particles.h" // GTA-ACTIVE-FX-BUNDLE HOOK: Bulli-Auspuff/Staub + Abend-Gluehwuermchen (16 Boxen, Adapter unten)
 #include "gta_ps2_gfx_rain_puddles.h" // GTA-ACTIVE-FX-BUNDLE HOOK: Glanz-Pfuetzen + Tropfenringe (20 Boxen, Adapter unten)
 #include "gta_ps2_gfx_water_flags.h" // GTA-ACTIVE-FX-BUNDLE HOOK: Stichkanal-Glanz/Fahnen/Leuchtschilder (20 Boxen, Adapter unten)
@@ -96,6 +100,7 @@ static void ahpTrFrameHook(float dt); // GTA-ACTIVE-HUD-PHOTO HOOK fwd (Definiti
 #include "gta_ps2_gfx_traffic_lights.h" // GTA-ACTIVE-FX-BUNDLE HOOK: Abend-Scheinwerfer + Ruecklichter (28 Boxen, Adapter unten)
 #include "gta_ps2_gfx_upper_facades_p31.h" // GTA-PS2-GFX-P31-UPPER-FACADES HOOK: Oberlichter/Laeden/Gesimse/Balkone/Gauben (48 Boxen, Adapter unten)
 #include "gta_ps2_box_spatial_turbo.h" // GTA-PS2-BOX-SPATIAL-TURBO HOOK: 64x64-Raumgitter v3 ueber statischen CpuBoxes (Adapter unten)
+#include "gta_ps2_emitbox_fast.h" // GTA-PS2-EMITBOX-FAST HOOK: Backface-Vorabauswahl + Ecken-Fast-Path (Adapter in emitCpuBox unten)
 #include "gta_combat_expansion.h" // COMBAT-EXPANSION: Box/Messer/8-Waffen/Waffen-Willi (reine Logik)
 
 // Engine-Schicht (diese Runde): direkter PS2SDK-Pad-Weg, Audio ueber
@@ -10277,6 +10282,307 @@ static void gp60BootHook() {
            g_gp60State.builtBoxes, numCpuBoxes, before);
     fflush(stdout);
 }
+// ---- GTA-PS2-GFX-P61-WATERMILL HOOK: Wassermuehle, Bruecke, Milchbank, Meilensteine (Adapter) ----
+// 46 statische Boxen aus gta_ps2_gfx_watermill_p61.h
+// (18 Teile Fachwerk-Wassermuehlenhaus mit Muehlrad und
+// Gerinne, 12 Teile Bogen-Holzbruecke ueber den
+// Muehlenbach, 8 Teile Milchbanken-Rampe mit
+// Milchkannen und 8 Teile fuer vier Radwanderweg-
+// Meilensteine): je Eintrag genau eine appendCpuBox
+// (kein librw-Atomic), Textur und Leuchtflag wie im
+// Header, 0 Wandkollisionen, kein Tick und keine
+// Updates (0 Laufzeit-CPU-Kosten).
+// Boot-Reihenfolge: p61BootHook laeuft in
+// portBuildDressing beim Weltbau, also VOR dem
+// Spieler-Block (playerCpuStart/playerCpuCount
+// stehen noch nicht) und VOR dem Raumgitter-Aufbau
+// (boxSpatialBootHook). Alle 46 Boxen liegen damit
+// im statischen Bereich (Index < playerCpuStart)
+// und werden vom gta_far_render-Grid gedistanziert
+// und gecullt.
+// Pool-Wache: ohne 46+2 freie Plaetze in
+// cpuBoxes[MAX_CPU_BOXES] bleibt die Anlage aus
+// (kein Ueberlauf; appendCpuBox waecht mit).
+// Statik-Wache: steht der Spieler-Block schon,
+// bricht der Hook ab, statt doch dynamisch zu landen.
+static int p61HostAddBox(void *ctx, float cx, float cy, float cz,
+                         float hx, float hy, float hz,
+                         int r, int g, int b, int texId, int glow) {
+    float cen[3];
+    float ax0[3] = {1.0f, 0.0f, 0.0f};
+    float ax1[3] = {0.0f, 1.0f, 0.0f};
+    float ax2[3] = {0.0f, 0.0f, 1.0f};
+    int ci;
+    (void)ctx;
+    cen[0] = cx; cen[1] = cy; cen[2] = cz;
+    ci = appendCpuBox(cen, ax0, ax1, ax2, hx, hy, hz, 0.0f,
+                      makeColor(r, g, b));
+    if (ci < 0) return -1;
+    cpuBoxes[ci].texTop = texId;
+    cpuBoxes[ci].texSide = texId;
+    cpuBoxes[ci].glow = glow ? 1 : 0;
+    return ci;
+}
+static P61State g_p61State;
+static P61Host g_p61Host;
+static int g_p61Enabled = 0;
+static void p61BootHook() {
+    int before = numCpuBoxes;
+    if (playerCpuStart >= 0) {
+        printf("p61 watermill AUS: spieler-block steht schon (start=%d)\n",
+               playerCpuStart);
+        fflush(stdout);
+        return;
+    }
+    if (numCpuBoxes + P61_BOX_COUNT + 2 > MAX_CPU_BOXES) {
+        printf("p61 watermill AUS: cpuBoxes=%d + %d + 2 > %d\n",
+               numCpuBoxes, P61_BOX_COUNT, MAX_CPU_BOXES);
+        fflush(stdout);
+        return;
+    }
+    g_p61Host.addBox = p61HostAddBox;
+    g_p61Host.ctx = 0;
+    if (p61Build(&g_p61State, &g_p61Host) != P61_BOX_COUNT) {
+        printf("p61 watermill AUS: nur %d boxen gebaut\n",
+               g_p61State.builtBoxes);
+        fflush(stdout);
+        return;
+    }
+    g_p61Enabled = 1;
+    printf("ps2 gfx p61 watermill ready boxen=%d cpu_boxes=%d first=%d statisch_vor_spieler=1\n",
+           g_p61State.builtBoxes, numCpuBoxes, before);
+    fflush(stdout);
+}
+// ---- GTA-PS2-GFX-P62-FARM-SHOP HOOK: Bio-Hofladen (Adapter) ----
+// 46 statische Boxen aus gta_ps2_gfx_farm_shop_p62.h
+// (Bio-Hofladen mit Obstscheune und leuchtendem Schild,
+// Traktor-Brueckenwaage mit Wiegehaeuschen,
+// Selbstbedienungs-Honig- und Kartoffelhuette und vier
+// Hofleuchten): je Eintrag genau eine appendCpuBox
+// (kein librw-Atomic), Textur und Leuchtflag wie im
+// Header, 0 Wandkollisionen, kein Tick und keine
+// Updates (0 Laufzeit-CPU-Kosten).
+// Boot-Reihenfolge: p62BootHook laeuft in
+// portBuildDressing beim Weltbau, also VOR dem
+// Spieler-Block (playerCpuStart/playerCpuCount stehen
+// noch nicht) und VOR dem Raumgitter-Boot
+// (boxSpatialBootHook wird erst danach aufgerufen).
+// Alle 46 Boxen liegen damit im statischen Bereich
+// (Index < playerCpuStart) und werden vom
+// gta_far_render-Grid gedistanziert und gecullt.
+// Pool-Wache: ohne 46+2 freie Plaetze in
+// cpuBoxes[MAX_CPU_BOXES] bleiben Hofladen, Waage,
+// Huette und Leuchten aus (kein Ueberlauf;
+// appendCpuBox waecht mit). Statik-Wache: steht der
+// Spieler-Block schon, bricht der Hook ab, statt doch
+// dynamisch zu landen.
+static int p62HostAddBox(void *ctx, float cx, float cy, float cz,
+                         float hx, float hy, float hz,
+                         int r, int g, int b, int texId, int glow) {
+    float cen[3];
+    float ax0[3] = {1.0f, 0.0f, 0.0f};
+    float ax1[3] = {0.0f, 1.0f, 0.0f};
+    float ax2[3] = {0.0f, 0.0f, 1.0f};
+    int ci;
+    (void)ctx;
+    cen[0] = cx; cen[1] = cy; cen[2] = cz;
+    ci = appendCpuBox(cen, ax0, ax1, ax2, hx, hy, hz, 0.0f,
+                      makeColor(r, g, b));
+    if (ci < 0) return -1;
+    cpuBoxes[ci].texTop = texId;
+    cpuBoxes[ci].texSide = texId;
+    cpuBoxes[ci].glow = glow ? 1 : 0;
+    return ci;
+}
+static P62State g_p62State;
+static P62Host g_p62Host;
+static int g_p62Enabled = 0;
+static void p62BootHook() {
+    int before = numCpuBoxes;
+    if (playerCpuStart >= 0) {
+        printf("bio-hofladen AUS: spieler-block steht schon (start=%d)\n",
+               playerCpuStart);
+        fflush(stdout);
+        return;
+    }
+    if (numCpuBoxes + P62_BOX_COUNT + 2 > MAX_CPU_BOXES) {
+        printf("bio-hofladen AUS: cpuBoxes=%d + %d + 2 > %d\n",
+               numCpuBoxes, P62_BOX_COUNT, MAX_CPU_BOXES);
+        fflush(stdout);
+        return;
+    }
+    g_p62Host.addBox = p62HostAddBox;
+    g_p62Host.ctx = 0;
+    if (p62Build(&g_p62State, &g_p62Host) != P62_BOX_COUNT) {
+        printf("bio-hofladen AUS: nur %d boxen gebaut\n",
+               g_p62State.builtBoxes);
+        fflush(stdout);
+        return;
+    }
+    g_p62Enabled = 1;
+    printf("ps2 gfx bio-hofladen ready boxen=%d cpu_boxes=%d first=%d statisch_vor_spieler=1\n",
+           g_p62State.builtBoxes, numCpuBoxes, before);
+    fflush(stdout);
+}
+// ---- GTA-PS2-GFX-P63-BLACKSMITH HOOK: Schmiede (Adapter) ----
+// 46 statische Boxen aus gta_ps2_gfx_blacksmith_p63.h
+// (Klinker-Schmiede mit Torbogen, Satteldach bis 4,40 m und
+// Schornstein bis 5,60 m, gluthendem Schmiedefeuer und
+// leuchtendem Schmiedeschild; ueberdachter Amboss-Vorplatz
+// mit Ambossklotz, Stahl-Amboss, Loeschtrog und Werkzeug-
+// Staender; Klinker-Torpfeiler mit Schmiedeeisen-Fluegel
+// und Kohlenbunker; vier Hof-Laternen mit warmem Kopf):
+// je Eintrag genau eine appendCpuBox (kein librw-Atomic),
+// Textur und Leuchtflag wie im Header, 0 Wandkollisionen,
+// kein Tick und keine Updates (0 Laufzeit-CPU-Kosten).
+// Boot-Reihenfolge: p63BootHook laeuft in
+// portBuildDressing beim Weltbau, also VOR dem Spieler-
+// Block (playerCpuStart/playerCpuCount stehen noch nicht)
+// und VOR boxSpatialBootHook. Alle 46 Boxen liegen damit
+// im statischen Bereich (Index < playerCpuStart) und
+// werden vom gta_far_render-Grid gedistanziert und gecullt.
+
+// ---- GTA-PS2-GFX-P64-STELLWERK-WATERCRANE HOOK: Stellwerk (Adapter) ----
+// 46 statische Boxen aus gta_ps2_gfx_stellwerk_p64.h
+// (Klinker-Stellwerk HF mit verglastem Obergeschoss und
+// Walmdach bis 6,20 m, Eisenbahn-Wasserkran mit
+// Warnlaterne, Prellbock mit Sh0-Haltesignal und 4
+// Peitschenleuchten): je Eintrag genau eine appendCpuBox
+// (kein librw-Atomic), Textur und Leuchtflag wie im
+// Header, 0 Wandkollisionen, kein Tick und keine
+// Updates (0 Laufzeit-CPU-Kosten). Boot-Reihenfolge:
+// p64BootHook laeuft in portBuildDressing beim Weltbau,
+// also VOR dem Spieler-Block (playerCpuStart/
+// playerCpuCount stehen noch nicht) und vor dem
+// Raumgitter (boxSpatialBootHook). Alle 46 Boxen liegen
+// damit im statischen Bereich (Index < playerCpuStart)
+// und werden vom gta_far_render-Grid gedistanziert und
+// gecullt.
+// Pool-Wache: ohne 46+2 freie Plaetze in
+// cpuBoxes[MAX_CPU_BOXES] bleibt die Anlage aus (kein
+// Ueberlauf; appendCpuBox waecht mit). Statik-Wache:
+// steht der Spieler-Block schon, bricht der Hook ab,
+// statt doch dynamisch zu landen.
+static int p64HostAddBox(void *ctx, float cx, float cy, float cz,
+                         float hx, float hy, float hz,
+                         int texId, int r, int g, int b, int glow) {
+    float cen[3];
+    float ax0[3] = {1.0f, 0.0f, 0.0f};
+    float ax1[3] = {0.0f, 1.0f, 0.0f};
+    float ax2[3] = {0.0f, 0.0f, 1.0f};
+    int ci;
+    (void)ctx;
+    cen[0] = cx; cen[1] = cy; cen[2] = cz;
+    ci = appendCpuBox(cen, ax0, ax1, ax2, hx, hy, hz, 0.0f,
+                      makeColor(r, g, b));
+    if (ci < 0) return -1;
+    cpuBoxes[ci].texTop = texId;
+    cpuBoxes[ci].texSide = texId;
+    cpuBoxes[ci].glow = glow ? 1 : 0;
+    return ci;
+}
+static P64State g_p64State;
+static P64Host g_p64Host;
+static int g_p64Enabled = 0;
+static void p64BootHook() {
+    int before = numCpuBoxes;
+    if (playerCpuStart >= 0) {
+        printf("stellwerk AUS: spieler-block steht schon (start=%d)\n",
+               playerCpuStart);
+        fflush(stdout);
+        return;
+    }
+    if (numCpuBoxes + P64_BOX_COUNT + 2 > MAX_CPU_BOXES) {
+        printf("stellwerk AUS: cpuBoxes=%d + %d + 2 > %d\n",
+               numCpuBoxes, P64_BOX_COUNT, MAX_CPU_BOXES);
+        fflush(stdout);
+        return;
+    }
+    g_p64Host.addBox = p64HostAddBox;
+    g_p64Host.ctx = 0;
+    if (p64Build(&g_p64State, &g_p64Host) != P64_BOX_COUNT) {
+        printf("stellwerk AUS: nur %d boxen gebaut\n",
+               g_p64State.builtBoxes);
+        fflush(stdout);
+        return;
+    }
+    g_p64Enabled = 1;
+    printf("ps2 gfx stellwerk ready boxen=%d cpu_boxes=%d first=%d statisch_vor_spieler=1\n",
+           g_p64State.builtBoxes, numCpuBoxes, before);
+    fflush(stdout);
+}
+
+// ---- GTA-PS2-GFX-P53-WOCHENMARKT HOOK: Wochenmarkt (Adapter) ----
+// 46 statische Boxen aus gta_ps2_gfx_wochenmarkt_p53.h
+// (zwei Holz-Marktstaende mit gestuftem Markisendach und
+// Kisten auf der 0,92-m-Theke; gefasster Naturstein-
+// Brunnentrog mit Wasserspiegel bei z = 0,68 m, Sandstein-
+// Saeule mit Messing-Auslaeufen und Bekroenung bis 2,62 m;
+// verglaster Gemeinde-Schaukasten mit leuchtender Info-
+// Rueckwand und Pultdach; sechs Granit-Poller am
+// Marktplatz-Rand): je Eintrag genau eine appendCpuBox
+// (kein librw-Atomic), Textur und Leuchtflag wie im Header,
+// 0 Wandkollisionen, kein Tick und keine Updates
+// (0 Laufzeit-CPU-Kosten). Boot-Reihenfolge: p53BootHook
+// laeuft in portBuildDressing beim Weltbau, also VOR dem
+// Spieler-Block (playerCpuStart/playerCpuCount stehen noch
+// nicht). Alle 46 Boxen liegen damit im statischen Bereich
+// (Index < playerCpuStart) und werden vom
+// gta_far_render-Grid gedistanziert und gecullt.
+// Pool-Wache: ohne 46+2 freie Plaetze in
+// cpuBoxes[MAX_CPU_BOXES] bleibt die Schmiede aus (kein
+// Ueberlauf; appendCpuBox waecht mit). Statik-Wache:
+// steht der Spieler-Block schon, bricht der Hook ab,
+// statt doch dynamisch zu landen.
+static int p63HostAddBox(void *ctx, float cx, float cy, float cz,
+                         float hx, float hy, float hz,
+                         int texId, int r, int g, int b, int glow) {
+    float cen[3];
+    float ax0[3] = {1.0f, 0.0f, 0.0f};
+    float ax1[3] = {0.0f, 1.0f, 0.0f};
+    float ax2[3] = {0.0f, 0.0f, 1.0f};
+    int ci;
+    (void)ctx;
+    cen[0] = cx; cen[1] = cy; cen[2] = cz;
+    ci = appendCpuBox(cen, ax0, ax1, ax2, hx, hy, hz, 0.0f,
+                      makeColor(r, g, b));
+    if (ci < 0) return -1;
+    cpuBoxes[ci].texTop = texId;
+    cpuBoxes[ci].texSide = texId;
+    cpuBoxes[ci].glow = glow ? 1 : 0;
+    return ci;
+}
+static P63State g_p63State;
+static P63Host g_p63Host;
+static int g_p63Enabled = 0;
+static void p63BootHook() {
+    int before = numCpuBoxes;
+    if (playerCpuStart >= 0) {
+        printf("schmiede AUS: spieler-block steht schon (start=%d)\n",
+               playerCpuStart);
+        fflush(stdout);
+        return;
+    }
+    if (numCpuBoxes + P63_BOX_COUNT + 2 > MAX_CPU_BOXES) {
+        printf("schmiede AUS: cpuBoxes=%d + %d + 2 > %d\n",
+               numCpuBoxes, P63_BOX_COUNT, MAX_CPU_BOXES);
+        fflush(stdout);
+        return;
+    }
+    g_p63Host.addBox = p63HostAddBox;
+    g_p63Host.ctx = 0;
+    if (p63Build(&g_p63State, &g_p63Host) != P63_BOX_COUNT) {
+        printf("schmiede AUS: nur %d boxen gebaut\n",
+               g_p63State.builtBoxes);
+        fflush(stdout);
+        return;
+    }
+    g_p63Enabled = 1;
+    printf("ps2 gfx schmiede ready boxen=%d cpu_boxes=%d first=%d statisch_vor_spieler=1\n",
+           g_p63State.builtBoxes, numCpuBoxes, before);
+    fflush(stdout);
+}
+
 static void portBuildDressing() {
     int before = numCpuBoxes;
     gfxGuardReset(&g_portGuardState);
@@ -10320,10 +10626,13 @@ static void portBuildDressing() {
     p57BootHook(); // GTA-PS2-GFX-P57-CEMETERY-BELFRY HOOK: 46 Boxen statisch vor Spieler-Block -> far_render-Grid
     bh56BootHook(); // GTA-PS2-GFX-P56-CANAL-BOATHOUSE HOOK: 46 Boxen statisch vor Spieler-Block -> far_render-Grid
     p55BootHook(); // GTA-PS2-GFX-P55-SPORTHEIM-TENNIS HOOK: 46 Boxen statisch vor Spieler-Block -> far_render-Grid
+    p63BootHook(); // GTA-PS2-GFX-P63-BLACKSMITH HOOK: 46 Boxen statisch vor Spieler-Block -> far_render-Grid
+    p64BootHook(); // GTA-PS2-GFX-P64-STELLWERK-WATERCRANE HOOK: 46 Boxen statisch vor Spieler-Block -> far_render-Grid
     p51BootHook(); // GTA-PS2-GFX-P51-CHURCH-ARCH HOOK: 46 Boxen statisch vor Spieler-Block -> far_render-Grid
     p49BootHook(); // GTA-PS2-GFX-P49-WELLHOUSE HOOK: 46 Boxen statisch vor Spieler-Block -> far_render-Grid
     p47BootHook(); // GTA-PS2-GFX-P47-TRADE-TOTEMS HOOK: 46 Boxen statisch vor Spieler-Block -> far_render-Grid
     p52BootHook(); // GTA-PS2-GFX-P52-WATCHTOWER HOOK: 46 Boxen statisch vor Spieler-Block -> far_render-Grid
+    p62BootHook(); // GTA-PS2-GFX-P62-FARM-SHOP HOOK: 46 Boxen statisch vor Spieler-Block -> far_render-Grid
     p34BootHook(); // GTA-PS2-GFX-P34-BAHNHOF HOOK: 46 Boxen statisch vor Spieler-Block -> far_render-Grid
     p33BootHook(); // GTA-PS2-GFX-P33-VILLAGE-CRAFTS HOOK: 46 Boxen statisch vor Spieler-Block -> far_render-Grid
     p30BootHook(); // GTA-PS2-GFX-P30-CANAL-LOCK HOOK: 44 Boxen statisch vor Spieler-Block -> far_render-Grid
@@ -10332,6 +10641,7 @@ static void portBuildDressing() {
     gp43BootHook(); // GTA-PS2-GFX-P43-MAIBAUM HOOK: 46 Boxen statisch vor Spieler-Block -> far_render-Grid
     gp60BootHook(); // GTA-PS2-GFX-P60-MILESTONE HOOK: 46 Boxen statisch vor Spieler-Block -> far_render-Grid
     p50BootHook(); // GTA-PS2-GFX-P50-MILESTONE HOOK: 46 Boxen statisch vor Spieler-Block -> far_render-Grid
+    p61BootHook(); // GTA-PS2-GFX-P61-WATERMILL HOOK: 46 Boxen statisch vor Spieler-Block -> far_render-Grid
     fflush(stdout);
 }
 static void portBulliBoot() {
@@ -17856,12 +18166,28 @@ static bool cpuBoxVisible(const CpuBox *b) {
 }
 
 static void emitCpuBox(const CpuBox *b) {
+    // GTA-PS2-EMITBOX-FAST HOOK: sichtbare Flaechen im Box-Raum
+    // vorab auswaehlen (gta_ps2_emitbox_fast.h), dann nur Ecken
+    // sichtbarer Flaechen transformieren und projizieren.
+    // Grenzfaelle (Auge nahe einer Flaechenebene) laufen wie
+    // bisher ueber alle 8 Ecken und den Dottest je Flaeche.
+    float ex = viewEye[0] - b->cen[0];
+    float ey = viewEye[1] - b->cen[1];
+    float ez = viewEye[2] - b->cen[2];
+    float camL0 = ex * b->ax0[0] + ey * b->ax0[1] + ez * b->ax0[2];
+    float camL1 = ex * b->ax1[0] + ey * b->ax1[1] + ez * b->ax1[2];
+    float camL2 = ex * b->ax2[0] + ey * b->ax2[1] + ez * b->ax2[2];
+    int maskAmb = ps2EmitBoxMask(camL0, camL1, camL2, b->hx, b->hy, b->hz);
+    int faceMask = maskAmb & 63;
+    bool useMask = (maskAmb & 64) == 0;
+    if (useMask && faceMask == 0) return;
+    int cornerMask = useMask ? ps2EmitBoxCornerMask(faceMask) : 255;
     float vc[8][3];
     unsigned int ocAll = 0u, ocAnd = 0x3Fu;
     float ax0x = b->ax0[0] * b->hx, ax0y = b->ax0[1] * b->hx, ax0z = b->ax0[2] * b->hx;
     float ax1x = b->ax1[0] * b->hy, ax1y = b->ax1[1] * b->hy, ax1z = b->ax1[2] * b->hy;
     float ax2x = b->ax2[0] * b->hz, ax2y = b->ax2[1] * b->hz, ax2z = b->ax2[2] * b->hz;
-    float cx = b->cen[0] - viewEye[0], cy = b->cen[1] - viewEye[1], cz = b->cen[2] - viewEye[2];
+    float cx = -ex, cy = -ey, cz = -ez;
     // Zentrum + 3 Halbachsen direkt in View-Space (4 statt 8 Mat-Vec!)
     float cvx = cx * viewRight[0] + cy * viewRight[1] + cz * viewRight[2];
     float cvy = cx * viewUp[0]    + cy * viewUp[1]    + cz * viewUp[2];
@@ -17875,37 +18201,97 @@ static void emitCpuBox(const CpuBox *b) {
     float v2x = ax2x * viewRight[0] + ax2y * viewRight[1] + ax2z * viewRight[2];
     float v2y = ax2x * viewUp[0]    + ax2y * viewUp[1]    + ax2z * viewUp[2];
     float v2z = ax2x * viewFwd[0]   + ax2y * viewFwd[1]   + ax2z * viewFwd[2];
-    for (int i = 0; i < 8; i++) {
-        float sx = (i & 1) ? 1.0f : -1.0f;
-        float sy = (i & 2) ? 1.0f : -1.0f;
-        float sz = (i & 4) ? 1.0f : -1.0f;
-        vc[i][0] = cvx + v0x * sx + v1x * sy + v2x * sz;
-        vc[i][1] = cvy + v0y * sx + v1y * sy + v2y * sz;
-        vc[i][2] = cvz + v0z * sx + v1z * sy + v2z * sz;
-        unsigned int oc = viewOutcode(vc[i]);
-        ocAll |= oc;
-        ocAnd &= oc;
+    // Nur benoetigte Ecken: Vorzeichen per Add/Sub statt Mul
+    // mit +-1.0f. Mul mit +-1.0f ist exakt und die Reihenfolge
+    // cv plus/minus v0 plus/minus v1 plus/minus v2 bleibt die
+    // des Originals, die Ecken sind bitgenau dieselben.
+    // ocAll/ocAnd laufen hier nur ueber benoetigte Ecken. Der
+    // Fruehausstieg unten ist sicher: Eine Ebene, die alle
+    // benoetigten Ecken ausschliesst, verwirft in pushTriView
+    // jedes emittierte Dreieck einzeln per Trivial-Reject, die
+    // Box zeichnet dann auch im Original 0 Dreiecke. Fuer die
+    // Fast-Path-Entscheidung wird ocAll unten auf alle 8 Ecken
+    // vervollstaendigt, weil das Original den Direktpfad (mit
+    // eigener Nebelrundung) nur bei ocAll ueber alle Ecken
+    // waehlt; projiziert wird danach nur, was Flaechen brauchen.
+    // Ausgerollt statt Schleife: Vorzeichen je Ecke stehen zur
+    // Uebersetzungszeit fest, je Ecke nur der Maskentest.
+    if (cornerMask & 1) {
+        vc[0][0] = cvx - v0x - v1x - v2x;
+        vc[0][1] = cvy - v0y - v1y - v2y;
+        vc[0][2] = cvz - v0z - v1z - v2z;
+        unsigned int oc = viewOutcode(vc[0]);
+        ocAll |= oc; ocAnd &= oc;
+    }
+    if (cornerMask & 2) {
+        vc[1][0] = cvx + v0x - v1x - v2x;
+        vc[1][1] = cvy + v0y - v1y - v2y;
+        vc[1][2] = cvz + v0z - v1z - v2z;
+        unsigned int oc = viewOutcode(vc[1]);
+        ocAll |= oc; ocAnd &= oc;
+    }
+    if (cornerMask & 4) {
+        vc[2][0] = cvx - v0x + v1x - v2x;
+        vc[2][1] = cvy - v0y + v1y - v2y;
+        vc[2][2] = cvz - v0z + v1z - v2z;
+        unsigned int oc = viewOutcode(vc[2]);
+        ocAll |= oc; ocAnd &= oc;
+    }
+    if (cornerMask & 8) {
+        vc[3][0] = cvx + v0x + v1x - v2x;
+        vc[3][1] = cvy + v0y + v1y - v2y;
+        vc[3][2] = cvz + v0z + v1z - v2z;
+        unsigned int oc = viewOutcode(vc[3]);
+        ocAll |= oc; ocAnd &= oc;
+    }
+    if (cornerMask & 16) {
+        vc[4][0] = cvx - v0x - v1x + v2x;
+        vc[4][1] = cvy - v0y - v1y + v2y;
+        vc[4][2] = cvz - v0z - v1z + v2z;
+        unsigned int oc = viewOutcode(vc[4]);
+        ocAll |= oc; ocAnd &= oc;
+    }
+    if (cornerMask & 32) {
+        vc[5][0] = cvx + v0x - v1x + v2x;
+        vc[5][1] = cvy + v0y - v1y + v2y;
+        vc[5][2] = cvz + v0z - v1z + v2z;
+        unsigned int oc = viewOutcode(vc[5]);
+        ocAll |= oc; ocAnd &= oc;
+    }
+    if (cornerMask & 64) {
+        vc[6][0] = cvx - v0x + v1x + v2x;
+        vc[6][1] = cvy - v0y + v1y + v2y;
+        vc[6][2] = cvz - v0z + v1z + v2z;
+        unsigned int oc = viewOutcode(vc[6]);
+        ocAll |= oc; ocAnd &= oc;
+    }
+    if (cornerMask & 128) {
+        vc[7][0] = cvx + v0x + v1x + v2x;
+        vc[7][1] = cvy + v0y + v1y + v2y;
+        vc[7][2] = cvz + v0z + v1z + v2z;
+        unsigned int oc = viewOutcode(vc[7]);
+        ocAll |= oc; ocAnd &= oc;
     }
     if (ocAnd != 0u) return;
     float depthMean = cvz;
 
-    // Fast-Path: liegen alle 8 Ecken im Sichtfeld (~85% der sichtbaren Boxen),
-    // projizieren wir sie EINMALIG (spart 3x 1/vz, Outcode & Clipping!).
+    // Fast-Path wie im Original: alle 8 Ecken im Sichtfeld.
+    // Benoetigte Ecken sind schon drin; fehlen noch welche im
+    // OR, werden sie nur fuer diese Entscheidung nachgeholt
+    // (Add/Sub + Outcode, keine Projektion). Projiziert wird
+    // danach EINMALIG nur, was sichtbare Flaechen brauchen.
     float bsx[8], bsy[8], bfog[8];
     unsigned int bgz[8];
     bool anyBoxFog = false;
     bool fastBox = (ocAll == 0u);
-    if (fastBox) {
-        for (int i = 0; i < 8; i++) {
-            float vz = vc[i][2];
-            float invZ = 1.0f / vz;
-            bsx[i] = 320.0f + kFocal * vc[i][0] * invZ;
-            bsy[i] = 224.0f - kFocal * vc[i][1] * invZ;
-            bgz[i] = gsZFromInvZ(invZ);
-            if (vz > kFogStart) { bfog[i] = fogFactor(vz); anyBoxFog = true; }
-            else bfog[i] = 0.0f;
-        }
-    }
+    // Die Vervollstaendigung von ocAll auf alle 8 Ecken
+    // (Fast-Path-Entscheidung wie im Original) laeuft erst
+    // im Lazy-Block der Schleife mit, siehe unten.
+    // Die Projektion selbst laeuft erst in der Flaechenschleife,
+    // beim ersten untexturierten Fast-Path-Dreieck (Schritt unten
+    // in der Schleife): Boxen nur mit Textur-/Musterflaechen
+    // zahlen im Original 8 Divisionen fuer nie benutzte Werte.
+    bool boxProjDone = false;
 
     const float *sun = daySunDir;
     static const int faces[6][4] = {
@@ -17917,6 +18303,8 @@ static void emitCpuBox(const CpuBox *b) {
     int hash = (int)(b->cen[0] * 12.9898f + b->cen[1] * 78.233f + b->cen[2] * 37.719f) * 2654435761u;
     float objVary = 0.94f + 0.12f * ((hash >> 8) & 0xff) / 255.0f;
     for (int f = 0; f < 6; f++) {
+        const int *fq = faces[f];
+        if (useMask && (faceMask & (1 << f)) == 0) continue;
         const float *ax = faceAx[f] == 0 ? b->ax0 : (faceAx[f] == 1 ? b->ax1 : b->ax2);
         float s = faceSign[f];
         float nw[3] = {ax[0] * s, ax[1] * s, ax[2] * s};
@@ -17924,8 +18312,7 @@ static void emitCpuBox(const CpuBox *b) {
             nw[0] * viewRight[0] + nw[1] * viewRight[1] + nw[2] * viewRight[2],
             nw[0] * viewUp[0]    + nw[1] * viewUp[1]    + nw[2] * viewUp[2],
             nw[0] * viewFwd[0]   + nw[1] * viewFwd[1]   + nw[2] * viewFwd[2]};
-        const int *fq = faces[f];
-        if (nv[0] * vc[fq[0]][0] + nv[1] * vc[fq[0]][1] + nv[2] * vc[fq[0]][2] >= 0)
+        if (!useMask && nv[0] * vc[fq[0]][0] + nv[1] * vc[fq[0]][1] + nv[2] * vc[fq[0]][2] >= 0)
             continue;
         float nd = nw[0] * sun[0] + nw[1] * sun[1] + nw[2] * sun[2];
         if (nd < 0) nd = 0;
@@ -18047,6 +18434,79 @@ static void emitCpuBox(const CpuBox *b) {
             pushTriViewTex(tc0, tc1, tc2, uv0, uv1, uv2, nv, r, g, bl, b->texSide, b->col.red, b->col.green, b->col.blue);
             pushTriViewTex(tc0, tc2, tc3, uv0, uv2, uv3, nv, r, g, bl, b->texSide, b->col.red, b->col.green, b->col.blue);
             continue;
+        }
+        if (fastBox && !boxProjDone) {
+            boxProjDone = true;
+            if (cornerMask != 255) {
+                if (fastBox && !(cornerMask & 1)) {
+                    vc[0][0] = cvx - v0x - v1x - v2x;
+                    vc[0][1] = cvy - v0y - v1y - v2y;
+                    vc[0][2] = cvz - v0z - v1z - v2z;
+                    ocAll |= viewOutcode(vc[0]);
+                    if (ocAll != 0u) fastBox = false;
+                }
+                if (fastBox && !(cornerMask & 2)) {
+                vc[1][0] = cvx + v0x - v1x - v2x;
+                vc[1][1] = cvy + v0y - v1y - v2y;
+                vc[1][2] = cvz + v0z - v1z - v2z;
+                ocAll |= viewOutcode(vc[1]);
+                if (ocAll != 0u) fastBox = false;
+                }
+                if (fastBox && !(cornerMask & 4)) {
+                vc[2][0] = cvx - v0x + v1x - v2x;
+                vc[2][1] = cvy - v0y + v1y - v2y;
+                vc[2][2] = cvz - v0z + v1z - v2z;
+                ocAll |= viewOutcode(vc[2]);
+                if (ocAll != 0u) fastBox = false;
+                }
+                if (fastBox && !(cornerMask & 8)) {
+                vc[3][0] = cvx + v0x + v1x - v2x;
+                vc[3][1] = cvy + v0y + v1y - v2y;
+                vc[3][2] = cvz + v0z + v1z - v2z;
+                ocAll |= viewOutcode(vc[3]);
+                if (ocAll != 0u) fastBox = false;
+                }
+                if (fastBox && !(cornerMask & 16)) {
+                vc[4][0] = cvx - v0x - v1x + v2x;
+                vc[4][1] = cvy - v0y - v1y + v2y;
+                vc[4][2] = cvz - v0z - v1z + v2z;
+                ocAll |= viewOutcode(vc[4]);
+                if (ocAll != 0u) fastBox = false;
+                }
+                if (fastBox && !(cornerMask & 32)) {
+                vc[5][0] = cvx + v0x - v1x + v2x;
+                vc[5][1] = cvy + v0y - v1y + v2y;
+                vc[5][2] = cvz + v0z - v1z + v2z;
+                ocAll |= viewOutcode(vc[5]);
+                if (ocAll != 0u) fastBox = false;
+                }
+                if (fastBox && !(cornerMask & 64)) {
+                vc[6][0] = cvx - v0x + v1x + v2x;
+                vc[6][1] = cvy - v0y + v1y + v2y;
+                vc[6][2] = cvz - v0z + v1z + v2z;
+                ocAll |= viewOutcode(vc[6]);
+                if (ocAll != 0u) fastBox = false;
+                }
+                if (fastBox && !(cornerMask & 128)) {
+                vc[7][0] = cvx + v0x + v1x + v2x;
+                vc[7][1] = cvy + v0y + v1y + v2y;
+                vc[7][2] = cvz + v0z + v1z + v2z;
+                ocAll |= viewOutcode(vc[7]);
+                if (ocAll != 0u) fastBox = false;
+                }
+            }
+            if (fastBox) {
+                for (int i = 0; i < 8; i++) {
+                    if ((cornerMask & (1 << i)) == 0) continue;
+                    float vz = vc[i][2];
+                    float invZ = 1.0f / vz;
+                    bsx[i] = 320.0f + kFocal * vc[i][0] * invZ;
+                    bsy[i] = 224.0f - kFocal * vc[i][1] * invZ;
+                    bgz[i] = gsZFromInvZ(invZ);
+                    if (vz > kFogStart) { bfog[i] = fogFactor(vz); anyBoxFog = true; }
+                    else bfog[i] = 0.0f;
+                }
+            }
         }
         if (fastBox) {
             if (numCpuTris + 2 > 12288) { droppedCpuTris += 2; continue; }

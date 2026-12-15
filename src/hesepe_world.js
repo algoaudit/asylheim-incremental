@@ -25784,6 +25784,2057 @@ export function updateMilestoneP60(p60, dt, hour, elapsed) {
   };
 }
 
+/* ---- Grafik-Detail Pfeiler 61 (Web, 1:1-Massstab, Spieler
+   1,75 m): Historisches Heseper Fachwerk-Wassermuehlenhaus
+   suedlich der B218 im freien Feldrand (Muehle 80, 180):
+   Feldstein-Sockel 0,95 m, Fachwerk-Waende 3,15 m, Ziegel-
+   Satteldach bis 4,25 m, seitliches hoelzernes Muehlrad mit
+   2,40 m Durchmesser und Gerinne, warm beleuchtetes
+   Muehlenfenster 1,45..2,25 m; Bogen-Holzbruecke ueber den
+   Muehlenbach (Feldstein-Widerlager 0,60 m, Bohlen-Laufsteg
+   0,55..0,75 m mit 2,40 m Breite, beidseitiges Holzgelander
+   bis 1,75 m mit 4 Eckpfosten); Niedersaechsische Milchbank
+   auf Stuetzen mit Schutzvordach 2,20..2,55 m (Podest 1,05 m,
+   3 silberne Milchkannen 1,05..1,62 m) sowie 4 Radwanderweg-
+   Meilensteine (Sandstein-Stehlen 1,35 m mit leuchtendem
+   Solar-Reflektor 1,05..1,28 m) als EINE Gruppe
+   `hesepe-watermill-p61`. Alle Hoehen exakt ab
+   heightAt(x, z) (Standard: groundHeightAt), >= 4,5 m von
+   jeder Fahrbahnmitte, frei von Haeusern, Baeumen, Feldern
+   und allen Bestands-Pfeilern. Fenster und Reflektoren laufen
+   nur ueber emissive (0 neue PointLights, Tag/Nacht ueber
+   watermillP61GlowAt), das Muehlrad dreht NaN-sicher in
+   updateWatermillP61 ueber dt. ---- */
+export const WATERMILL_P61_CFG = {
+  reference: { playerH: 1.75 },
+  clearance: { minRoadClearM: 4.5 },
+  mill: {
+    socketH: 0.95, socketTopY: 0.95, socketW: 6.8, socketD: 4.6,
+    wallH: 3.15, wallTopY: 3.15, wallW: 6.4, wallD: 4.2,
+    roofTopY: 4.25, roofEaveY: 3.15, roofRun: 2.7, roofRise: 1.1,
+    roofThick: 0.12, roofW: 7.4,
+    wheel: {
+      diameter: 2.4, radius: 1.2, centreY: 1.35, centreX: 3.95,
+      speed: 0.35, phase: 0, rimRadius: 1.08, rimTube: 0.12,
+      rimOffsetX: 0.22, hubR: 0.18, hubLen: 0.56,
+      spokeLen: 2.04, paddleRadius: 1.02, paddleCount: 8
+    },
+    window: {
+      y0: 1.45, y1: 2.25, h: 0.8, w: 1.2, x: 1.4,
+      dayIntensity: 0.35, nightIntensity: 2.2
+    },
+    gerinne: {
+      bottomY: 2.35, topY: 2.5, sideTopY: 2.75, len: 2.05,
+      centreZ: -2.375, width: 0.7, postTopY: 2.35, postZ: -3.05
+    },
+    door: { w: 0.95, h: 1.95, topY: 1.95, x: -1.9 },
+    stoneColor: 0x8f897b, plasterColor: 0xe6dcc2,
+    timberColor: 0x5d4526, roofColor: 0x8a3b2e,
+    wheelWoodColor: 0x6e5636, gerinneColor: 0x7a5a34
+  },
+  bridge: {
+    abutmentH: 0.6, abutmentTopY: 0.6, abutmentX: 2.6,
+    abutmentW: 0.8, abutmentD: 2.8, capH: 0.08, capTopY: 0.6,
+    deckBottomY: 0.55, deckTopY: 0.75, deckH: 0.2,
+    deckLen: 6.0, deckW: 2.4, plankCount: 10,
+    plankLen: 0.6, plankStep: 0.6,
+    railTopY: 1.75, railY0: 1.65, midRailY0: 1.16, midRailY1: 1.24,
+    cornerPostCount: 4, cornerPostX: 2.85, cornerPostZ: 1.15,
+    cornerPostSize: 0.16, cornerPostTopY: 1.75,
+    archBeamCount: 6, archSideZ: 1.02,
+    stoneColor: 0x8f897b, woodColor: 0x7a5a34,
+    darkWoodColor: 0x5d4526
+  },
+  milkBank: {
+    platformW: 3.2, platformD: 1.4, platformBottomY: 0.95,
+    platformTopY: 1.05, platformH: 0.1, postCount: 4,
+    postTopY: 0.95, postSize: 0.14, postX: 1.45, postZ: 0.55,
+    canopyW: 3.6, canopyD: 1.9, canopyBottomY: 2.2,
+    canopyTopY: 2.55, canopyH: 0.35, canopyPostCount: 4,
+    canopyPostTopY: 2.2, canopyPostX: 1.65, canopyPostZ: 0.8,
+    canopyPostSize: 0.12, canCount: 3, canBottomY: 1.05,
+    canTopY: 1.62, canBodyTopY: 1.5, canShoulderTopY: 1.58,
+    canBodyRBot: 0.17, canBodyRTop: 0.15,
+    woodColor: 0x7a5a34, darkWoodColor: 0x5d4526,
+    silverColor: 0xc8ccd2, lidColor: 0x9aa0a8
+  },
+  milestones: {
+    count: 4, steleH: 1.35, steleTopY: 1.35, bodyTopY: 1.27,
+    capBottomY: 1.27, capTopY: 1.35, steleW: 0.45, steleD: 0.3,
+    reflectorY0: 1.05, reflectorY1: 1.28, reflectorH: 0.23,
+    reflectorW: 0.3, dayIntensity: 0.35, nightIntensity: 2.2,
+    sandstoneColor: 0xcbb894, solarColor: 0x24384f,
+    reflectorColor: 0xffd9a0
+  }
+};
+export const WATERMILL_P61_LAYOUT = {
+  mill: {
+    id: 'heseper-fachwerk-wassermuehle',
+    label: 'Historisches Heseper Fachwerk-Wassermuehlenhaus mit Muehlrad',
+    x: 80, z: 180, ry: 0, footprintR: 5.2,
+    footprint: { hw: 4.8, hd: 3.5 }
+  },
+  bridge: {
+    id: 'bogen-holzbruecke-muehlenbach',
+    label: 'Bogen-Holzbruecke ueber den Muehlenbach',
+    x: 91, z: 181, ry: 0, footprintR: 3.6,
+    footprint: { hw: 3.2, hd: 1.5 }
+  },
+  milkBank: {
+    id: 'niedersaechsische-milchbank',
+    label: 'Niedersaechsische Milchbank mit Milchkannen-Rampe',
+    x: 72, z: 187, ry: 0, footprintR: 2.2,
+    footprint: { hw: 1.9, hd: 1.1 }
+  },
+  milestones: [
+    {
+      id: 'radwanderweg-meilenstein-1',
+      label: 'Radwanderweg-Meilenstein 1 mit Solar-Reflektor',
+      x: 74, z: 174, ry: 0, footprintR: 0.5,
+      footprint: { hw: 0.4, hd: 0.35 }
+    },
+    {
+      id: 'radwanderweg-meilenstein-2',
+      label: 'Radwanderweg-Meilenstein 2 mit Solar-Reflektor',
+      x: 86, z: 172, ry: 0, footprintR: 0.5,
+      footprint: { hw: 0.4, hd: 0.35 }
+    },
+    {
+      id: 'radwanderweg-meilenstein-3',
+      label: 'Radwanderweg-Meilenstein 3 mit Solar-Reflektor',
+      x: 94, z: 175, ry: 0, footprintR: 0.5,
+      footprint: { hw: 0.4, hd: 0.35 }
+    },
+    {
+      id: 'radwanderweg-meilenstein-4',
+      label: 'Radwanderweg-Meilenstein 4 mit Solar-Reflektor',
+      x: 94, z: 187, ry: 0, footprintR: 0.5,
+      footprint: { hw: 0.4, hd: 0.35 }
+    }
+  ]
+};
+export function watermillP61GlowAt(hour) {
+  return ruralLightOnAt(hour)
+    ? WATERMILL_P61_CFG.mill.window.nightIntensity
+    : WATERMILL_P61_CFG.mill.window.dayIntensity;
+}
+/* Alle Teile als EINE Gruppe `hesepe-watermill-p61`
+   (userData.isDynamicEffect = true, 0 neue PointLights) mit
+   7 Untergruppen (Muehlenhaus, Bruecke, Milchbank und 4
+   Meilensteine). Jede Untergruppe steht exakt auf
+   heightAt(x, z) (Standard: groundHeightAt) und traegt
+   kind/id/label/x/z/ry/groundY/Fussabdruck in ihren
+   userData; Muehlenfenster und Meilenstein-Reflektoren
+   werden von updateWatermillP61 ueber emissiveIntensity
+   und watermillP61GlowAt geschaltet, das Muehlrad dreht
+   sich dort NaN-sicher ueber dt um seine X-Achse. */
+export function createWatermillP61(heightAt = groundHeightAt) {
+  const hAt = typeof heightAt === 'function' ? heightAt : groundHeightAt;
+  const C = WATERMILL_P61_CFG;
+  const L = WATERMILL_P61_LAYOUT;
+  const root = new THREE.Group();
+  root.name = 'hesepe-watermill-p61';
+  root.userData.isDynamicEffect = true;
+  const part = (parent, w, h, d, mat, x, y, z, ry = 0) => {
+    const m = boxMesh(parent, w, h, d, mat, x, y, z, ry);
+    m.castShadow = true;
+    return m;
+  };
+  const cyl = (parent, rTop, rBot, h, mat, x, y, z, seg = 14) => {
+    const m = new THREE.Mesh(new THREE.CylinderGeometry(rTop, rBot, h, seg), mat);
+    m.position.set(x, y, z);
+    m.castShadow = true;
+    m.receiveShadow = true;
+    parent.add(m);
+    return m;
+  };
+  const sub = (parent, name, userData) => {
+    const g = new THREE.Group();
+    g.name = name;
+    g.userData = { isDynamicEffect: true, isWatermillP61: true, ...userData };
+    parent.add(g);
+    return g;
+  };
+  const roofSlabs = (parent, ridgeTopY, run, rise, thick, widthX, mat, namePrefix) => {
+    const ang = Math.atan2(rise, run);
+    const len = Math.hypot(run, rise);
+    const halfY = (thick * Math.cos(ang) + len * Math.sin(ang)) / 2;
+    const cy = ridgeTopY - halfY;
+    const slabSued = part(parent, widthX, thick, len, mat, 0, cy, run / 2);
+    slabSued.name = `${namePrefix}-sued`;
+    slabSued.rotation.x = ang;
+    const slabNord = part(parent, widthX, thick, len, mat, 0, cy, -run / 2);
+    slabNord.name = `${namePrefix}-nord`;
+    slabNord.rotation.x = -ang;
+    const ridge = part(parent, widthX, 0.12, 0.34, mat, 0, ridgeTopY - 0.06, 0);
+    ridge.name = `${namePrefix}-firstbalken`;
+    return { slabSued, slabNord, ridge, angle: ang };
+  };
+  /* ----- (1) Fachwerk-Wassermuehlenhaus ohne Rad ----- */
+  const ML = C.mill;
+  const millDef = L.mill;
+  const millGy = hAt(millDef.x, millDef.z);
+  const mill = sub(root, 'fachwerk-wassermuehlenhaus', {
+    kind: 'fachwerkWassermuehlenhaus', id: millDef.id,
+    label: millDef.label, x: millDef.x, z: millDef.z, ry: millDef.ry,
+    groundY: millGy, footprint: millDef.footprint,
+    footprintR: millDef.footprintR,
+    socketTopY: millGy + ML.socketTopY, wallTopY: millGy + ML.wallTopY,
+    roofTopY: millGy + ML.roofTopY, wheelCount: 1,
+    windowBottomY: millGy + ML.window.y0, windowTopY: millGy + ML.window.y1
+  });
+  mill.position.set(millDef.x, millGy, millDef.z);
+  mill.rotation.y = millDef.ry || 0;
+  const stoneMat = stdMat(ML.stoneColor, 0.96, 0);
+  const plasterMat = stdMat(ML.plasterColor, 0.95, 0);
+  const timberMat = stdMat(ML.timberColor, 0.85, 0);
+  const roofMat = stdMat(ML.roofColor, 0.9, 0);
+  const wheelWoodMat = stdMat(ML.wheelWoodColor, 0.85, 0);
+  const gerinneMat = stdMat(ML.gerinneColor, 0.85, 0);
+  const socket = part(mill, ML.socketW, ML.socketH, ML.socketD, stoneMat,
+    0, ML.socketH / 2, 0);
+  socket.name = 'watermill-p61-muehle-feldsteinsockel';
+  socket.castShadow = false;
+  part(mill, ML.socketW + 0.12, 0.1, ML.socketD + 0.12, stoneMat,
+    0, ML.socketTopY - 0.05, 0)
+    .name = 'watermill-p61-muehle-sockelkante';
+  const walls = part(mill, ML.wallW, ML.wallH, ML.wallD, plasterMat,
+    0, ML.wallH / 2, 0);
+  walls.name = 'watermill-p61-muehle-waende';
+  for (const sideZ of [-1, 1]) {
+    const ftag = sideZ < 0 ? 'nord' : 'sued';
+    const studXs = sideZ < 0
+      ? [-3.0, -2.0, -1.0, 0, 1.0, 2.2, 3.0]
+      : [-3.0, -2.0, -1.0, 0, 2.2, 3.0];
+    for (const tx of studXs) {
+      part(mill, 0.18, ML.wallH, 0.06, timberMat,
+        tx, ML.wallH / 2, sideZ * (ML.wallD / 2 + 0.03))
+        .name = `watermill-p61-muehle-fachwerk-${ftag}`;
+    }
+    for (const ty of [0.42, 2.35, 3.06]) {
+      part(mill, ML.wallW, 0.18, 0.06, timberMat,
+        0, ty, sideZ * (ML.wallD / 2 + 0.03))
+        .name = `watermill-p61-muehle-fachwerkbalken-${ftag}`;
+    }
+  }
+  const millRoof = roofSlabs(mill, ML.roofTopY, ML.roofRun, ML.roofRise,
+    ML.roofThick, ML.roofW, roofMat, 'watermill-p61-muehle-dach');
+  millRoof.ridge.material = timberMat;
+  part(mill, ML.door.w, ML.door.h, 0.06, timberMat,
+    ML.door.x, ML.door.h / 2, ML.wallD / 2 + 0.03)
+    .name = 'watermill-p61-muehle-tuer';
+  part(mill, 1.3, 0.18, 0.5, stoneMat,
+    ML.door.x, 0.09, ML.wallD / 2 + 0.35)
+    .name = 'watermill-p61-muehle-tuerstufe';
+  const WD = ML.window;
+  const windowMat = new THREE.MeshStandardMaterial({
+    color: 0xffd9a0, emissive: 0xffc26e, emissiveIntensity: WD.dayIntensity,
+    roughness: 0.4, metalness: 0
+  });
+  part(mill, WD.w + 0.24, WD.h + 0.24, 0.06, timberMat,
+    WD.x, (WD.y0 + WD.y1) / 2, ML.wallD / 2 + 0.03)
+    .name = 'watermill-p61-muehle-fensterrahmen';
+  const winGlass = part(mill, WD.w, WD.h, 0.05, windowMat,
+    WD.x, (WD.y0 + WD.y1) / 2, ML.wallD / 2 + 0.07);
+  winGlass.name = 'watermill-p61-muehle-fenster';
+  winGlass.castShadow = false;
+  winGlass.userData = {
+    isWatermillP61: true, isWatermillP61Window: true,
+    kind: 'muehlenfenster', id: millDef.id, bottomY: WD.y0, topY: WD.y1
+  };
+  part(mill, 0.06, WD.h, 0.02, timberMat,
+    WD.x, (WD.y0 + WD.y1) / 2, ML.wallD / 2 + 0.1)
+    .name = 'watermill-p61-muehle-fensterkreuz-senkrecht';
+  part(mill, WD.w, 0.06, 0.02, timberMat,
+    WD.x, (WD.y0 + WD.y1) / 2, ML.wallD / 2 + 0.1)
+    .name = 'watermill-p61-muehle-fensterkreuz-waagerecht';
+  /* ----- (1b) Drehbares Muehlrad an der Ostseite ----- */
+  const WH = ML.wheel;
+  const wheel = sub(mill, 'muehlrad', {
+    kind: 'muehlrad', id: millDef.id, label: millDef.label,
+    x: millDef.x + WH.centreX, z: millDef.z, ry: 0, groundY: millGy,
+    centreY: millGy + WH.centreY, diameter: WH.diameter,
+    bottomY: millGy + WH.centreY - WH.radius,
+    topY: millGy + WH.centreY + WH.radius
+  });
+  wheel.userData.isWatermillP61Wheel = true;
+  wheel.position.set(WH.centreX, WH.centreY, 0);
+  for (const rimTag of ['innen', 'aussen']) {
+    const rimOff = rimTag === 'innen' ? -WH.rimOffsetX : WH.rimOffsetX;
+    const rim = new THREE.Mesh(
+      new THREE.TorusGeometry(WH.rimRadius, WH.rimTube, 10, 28), wheelWoodMat);
+    rim.name = `watermill-p61-muehle-muehlrad-reif-${rimTag}`;
+    rim.position.set(rimOff, 0, 0);
+    rim.rotation.y = Math.PI / 2;
+    rim.castShadow = true;
+    rim.receiveShadow = true;
+    wheel.add(rim);
+  }
+  for (let si = 0; si < 4; si++) {
+    const spoke = part(wheel, 0.36, WH.spokeLen, 0.12, wheelWoodMat, 0, 0, 0);
+    spoke.name = `watermill-p61-muehle-muehlrad-speiche-${si}`;
+    spoke.rotation.x = si * Math.PI / 4;
+  }
+  for (let pi = 0; pi < WH.paddleCount; pi++) {
+    const ang = pi * Math.PI / 4;
+    const paddle = part(wheel, 0.44, 0.24, 0.28, wheelWoodMat,
+      0, WH.paddleRadius * Math.cos(ang), WH.paddleRadius * Math.sin(ang));
+    paddle.name = `watermill-p61-muehle-muehlrad-schaufel-${pi}`;
+    paddle.rotation.x = ang;
+  }
+  const hub = cyl(wheel, WH.hubR, WH.hubR, WH.hubLen, timberMat, 0, 0, 0, 14);
+  hub.name = 'watermill-p61-muehle-muehlrad-nabe';
+  hub.rotation.z = Math.PI / 2;
+  const axle = cyl(wheel, 0.09, 0.09, 1.1, timberMat, -0.35, 0, 0, 12);
+  axle.name = 'watermill-p61-muehle-muehlrad-achse';
+  axle.rotation.z = Math.PI / 2;
+  part(mill, 0.3, 0.3, 0.3, timberMat,
+    ML.wallW / 2 + 0.15, WH.centreY, 0)
+    .name = 'watermill-p61-muehle-achslager';
+  /* ----- (1c) Gerinne (Muehlrinne) von Norden zum Rad ----- */
+  const GR = ML.gerinne;
+  const gerBotH = GR.topY - GR.bottomY;
+  part(mill, GR.width, gerBotH, GR.len, gerinneMat,
+    WH.centreX, GR.bottomY + gerBotH / 2, GR.centreZ)
+    .name = 'watermill-p61-muehle-gerinne-boden';
+  for (const sideX of [-1, 1]) {
+    const gtag = sideX < 0 ? 'west' : 'ost';
+    const sideH = GR.sideTopY - GR.topY;
+    part(mill, 0.06, sideH, GR.len, gerinneMat,
+      WH.centreX + sideX * (GR.width / 2 - 0.03),
+      GR.topY + sideH / 2, GR.centreZ)
+      .name = `watermill-p61-muehle-gerinne-seitenwand-${gtag}`;
+    part(mill, 0.14, GR.postTopY, 0.14, timberMat,
+      WH.centreX + sideX * 0.28, GR.postTopY / 2, GR.postZ)
+      .name = `watermill-p61-muehle-gerinne-stuetzpfosten-${gtag}`;
+  }
+  part(mill, GR.width, GR.sideTopY - GR.topY, 0.06, gerinneMat,
+    WH.centreX, GR.topY + (GR.sideTopY - GR.topY) / 2,
+    GR.centreZ - GR.len / 2 + 0.03)
+    .name = 'watermill-p61-muehle-gerinne-endwand';
+  part(mill, 0.9, 0.14, 0.14, timberMat,
+    WH.centreX, GR.bottomY - 0.07, GR.postZ)
+    .name = 'watermill-p61-muehle-gerinne-querbalken';
+  const windowMaterials = [windowMat];
+  /* ----- (2) Bogen-Holzbruecke ueber den Muehlenbach ----- */
+  const BR = C.bridge;
+  const bridgeDef = L.bridge;
+  const bridgeGy = hAt(bridgeDef.x, bridgeDef.z);
+  const bridge = sub(root, 'bogen-holzbruecke', {
+    kind: 'bogenHolzbruecke', id: bridgeDef.id, label: bridgeDef.label,
+    x: bridgeDef.x, z: bridgeDef.z, ry: bridgeDef.ry, groundY: bridgeGy,
+    footprint: bridgeDef.footprint, footprintR: bridgeDef.footprintR,
+    abutmentTopY: bridgeGy + BR.abutmentTopY,
+    deckBottomY: bridgeGy + BR.deckBottomY, deckTopY: bridgeGy + BR.deckTopY,
+    railTopY: bridgeGy + BR.railTopY, cornerPostCount: BR.cornerPostCount,
+    archBeamCount: BR.archBeamCount, plankCount: BR.plankCount
+  });
+  bridge.position.set(bridgeDef.x, bridgeGy, bridgeDef.z);
+  bridge.rotation.y = bridgeDef.ry || 0;
+  const bridgeStoneMat = stdMat(BR.stoneColor, 0.96, 0);
+  const bridgeWoodMat = stdMat(BR.woodColor, 0.85, 0);
+  const bridgeDarkMat = stdMat(BR.darkWoodColor, 0.85, 0);
+  for (const sideX of [-1, 1]) {
+    const atag = sideX < 0 ? 'west' : 'ost';
+    part(bridge, BR.abutmentW, BR.abutmentH, BR.abutmentD, bridgeStoneMat,
+      sideX * BR.abutmentX, BR.abutmentH / 2, 0)
+      .name = `watermill-p61-bruecke-widerlager-${atag}`;
+    part(bridge, BR.abutmentW + 0.15, BR.capH, BR.abutmentD + 0.15,
+      bridgeStoneMat, sideX * BR.abutmentX, BR.capTopY - BR.capH / 2, 0)
+      .name = `watermill-p61-bruecke-widerlagerkappe-${atag}`;
+  }
+  for (let pli = 0; pli < BR.plankCount; pli++) {
+    const px = -BR.deckLen / 2 + BR.plankLen / 2 + pli * BR.plankStep;
+    part(bridge, BR.plankLen, BR.deckH, BR.deckW, bridgeWoodMat,
+      px, BR.deckBottomY + BR.deckH / 2, 0)
+      .name = `watermill-p61-bruecke-bohle-${pli}`;
+  }
+  for (const sideZ of [-1, 1]) {
+    const rtag = sideZ < 0 ? 'nord' : 'sued';
+    part(bridge, BR.deckLen, 0.18, 0.18, bridgeDarkMat,
+      0, BR.deckBottomY - 0.09, sideZ * BR.archSideZ)
+      .name = `watermill-p61-bruecke-laengstraeger-${rtag}`;
+    const midArch = part(bridge, 2.0, 0.16, 0.18, bridgeDarkMat,
+      0, 0.47, sideZ * BR.archSideZ);
+    midArch.name = `watermill-p61-bruecke-bogenbalken-mitte-${rtag}`;
+    const westArch = part(bridge, 2.2, 0.16, 0.18, bridgeDarkMat,
+      -2.0, 0.28, sideZ * BR.archSideZ);
+    westArch.name = `watermill-p61-bruecke-bogenbalken-west-${rtag}`;
+    westArch.rotation.z = 0.16;
+    const ostArch = part(bridge, 2.2, 0.16, 0.18, bridgeDarkMat,
+      2.0, 0.28, sideZ * BR.archSideZ);
+    ostArch.name = `watermill-p61-bruecke-bogenbalken-ost-${rtag}`;
+    ostArch.rotation.z = -0.16;
+  }
+  for (const px of [-BR.cornerPostX, BR.cornerPostX]) {
+    for (const pz of [-BR.cornerPostZ, BR.cornerPostZ]) {
+      const ptag = `${px < 0 ? 'west' : 'ost'}-${pz < 0 ? 'nord' : 'sued'}`;
+      part(bridge, BR.cornerPostSize, BR.cornerPostTopY, BR.cornerPostSize,
+        bridgeDarkMat, px, BR.cornerPostTopY / 2, pz)
+        .name = `watermill-p61-bruecke-eckpfosten-${ptag}`;
+    }
+  }
+  for (const sideZ of [-1, 1]) {
+    const rtag = sideZ < 0 ? 'nord' : 'sued';
+    const railH = BR.railTopY - BR.railY0;
+    part(bridge, 5.86, railH, 0.08, bridgeWoodMat,
+      0, BR.railY0 + railH / 2, sideZ * BR.cornerPostZ)
+      .name = `watermill-p61-bruecke-gelanderholm-${rtag}`;
+    const midH = BR.midRailY1 - BR.midRailY0;
+    part(bridge, 5.7, midH, 0.06, bridgeWoodMat,
+      0, BR.midRailY0 + midH / 2, sideZ * BR.cornerPostZ)
+      .name = `watermill-p61-bruecke-mittelholm-${rtag}`;
+    for (let bi = 0; bi < 3; bi++) {
+      const bx = -1.425 + bi * 1.425;
+      const stabH = BR.railY0 - BR.deckTopY;
+      part(bridge, 0.1, stabH, 0.1, bridgeDarkMat,
+        bx, BR.deckTopY + stabH / 2, sideZ * BR.cornerPostZ)
+        .name = `watermill-p61-bruecke-gelanderstab-${rtag}-${bi}`;
+    }
+  }
+  /* ----- (3) Niedersaechsische Milchbank ----- */
+  const MB = C.milkBank;
+  const milkDef = L.milkBank;
+  const milkGy = hAt(milkDef.x, milkDef.z);
+  const milkBank = sub(root, 'niedersaechsische-milchbank', {
+    kind: 'niedersaechsischeMilchbank', id: milkDef.id,
+    label: milkDef.label, x: milkDef.x, z: milkDef.z, ry: milkDef.ry,
+    groundY: milkGy, footprint: milkDef.footprint,
+    footprintR: milkDef.footprintR,
+    platformTopY: milkGy + MB.platformTopY,
+    canopyBottomY: milkGy + MB.canopyBottomY,
+    canopyTopY: milkGy + MB.canopyTopY,
+    postCount: MB.postCount, canopyPostCount: MB.canopyPostCount,
+    canCount: MB.canCount
+  });
+  milkBank.position.set(milkDef.x, milkGy, milkDef.z);
+  milkBank.rotation.y = milkDef.ry || 0;
+  const milkWoodMat = stdMat(MB.woodColor, 0.85, 0);
+  const milkDarkMat = stdMat(MB.darkWoodColor, 0.85, 0);
+  const silverMat = stdMat(MB.silverColor, 0.35, 0.85);
+  const lidMat = stdMat(MB.lidColor, 0.4, 0.8);
+  part(milkBank, MB.platformW, MB.platformH, MB.platformD, milkWoodMat,
+    0, MB.platformBottomY + MB.platformH / 2, 0)
+    .name = 'watermill-p61-milchbank-podest';
+  for (const sideZ of [-1, 1]) {
+    const btag = sideZ < 0 ? 'nord' : 'sued';
+    part(milkBank, MB.platformW, 0.14, 0.08, milkDarkMat,
+      0, MB.platformBottomY - 0.07, sideZ * (MB.platformD / 2 - 0.04))
+      .name = `watermill-p61-milchbank-podestbalken-${btag}`;
+  }
+  for (const px of [-MB.postX, MB.postX]) {
+    for (const pz of [-MB.postZ, MB.postZ]) {
+      const ptag = `${px < 0 ? 'west' : 'ost'}-${pz < 0 ? 'nord' : 'sued'}`;
+      part(milkBank, MB.postSize, MB.postTopY, MB.postSize, milkDarkMat,
+        px, MB.postTopY / 2, pz)
+        .name = `watermill-p61-milchbank-stuetzpfosten-${ptag}`;
+    }
+  }
+  for (const px of [-MB.canopyPostX, MB.canopyPostX]) {
+    for (const pz of [-MB.canopyPostZ, MB.canopyPostZ]) {
+      const ptag = `${px < 0 ? 'west' : 'ost'}-${pz < 0 ? 'nord' : 'sued'}`;
+      part(milkBank, MB.canopyPostSize, MB.canopyPostTopY, MB.canopyPostSize,
+        milkDarkMat, px, MB.canopyPostTopY / 2, pz)
+        .name = `watermill-p61-milchbank-vordachpfosten-${ptag}`;
+    }
+  }
+  part(milkBank, MB.canopyW, MB.canopyH, MB.canopyD, milkWoodMat,
+    0, MB.canopyBottomY + MB.canopyH / 2, 0)
+    .name = 'watermill-p61-milchbank-schutzvordach';
+  for (let ci = 0; ci < MB.canCount; ci++) {
+    const cx = -1.0 + ci * 1.0;
+    const ctag = ci + 1;
+    const bodyH = MB.canBodyTopY - MB.canBottomY;
+    cyl(milkBank, MB.canBodyRTop, MB.canBodyRBot, bodyH, silverMat,
+      cx, MB.canBottomY + bodyH / 2, 0, 18)
+      .name = `watermill-p61-milchbank-kanne-${ctag}-koerper`;
+    const shH = MB.canShoulderTopY - MB.canBodyTopY;
+    cyl(milkBank, 0.1, MB.canBodyRTop, shH, silverMat,
+      cx, MB.canBodyTopY + shH / 2, 0, 18)
+      .name = `watermill-p61-milchbank-kanne-${ctag}-schulter`;
+    const lidH = MB.canTopY - MB.canShoulderTopY;
+    cyl(milkBank, 0.11, 0.11, lidH, lidMat,
+      cx, MB.canShoulderTopY + lidH / 2, 0, 18)
+      .name = `watermill-p61-milchbank-kanne-${ctag}-deckel`;
+    part(milkBank, 0.04, 0.18, 0.04, lidMat, cx + 0.17, 1.35, 0)
+      .name = `watermill-p61-milchbank-kanne-${ctag}-griff`;
+  }
+  /* ----- (4) 4 Radwanderweg-Meilensteine ----- */
+  const MS = C.milestones;
+  const sandMat = stdMat(MS.sandstoneColor, 0.95, 0);
+  const solarMat = stdMat(MS.solarColor, 0.5, 0.2);
+  const reflectorMat = new THREE.MeshStandardMaterial({
+    color: MS.reflectorColor, emissive: 0xffc26e,
+    emissiveIntensity: MS.dayIntensity, roughness: 0.4, metalness: 0
+  });
+  const milestoneGroundY = [];
+  for (const def of L.milestones) {
+    const gy = hAt(def.x, def.z);
+    milestoneGroundY.push(gy);
+    const g = sub(root, def.id, {
+      kind: 'radwanderwegMeilenstein', id: def.id, label: def.label,
+      x: def.x, z: def.z, ry: def.ry, groundY: gy,
+      footprint: def.footprint, footprintR: def.footprintR,
+      topY: gy + MS.steleTopY, reflectorBottomY: gy + MS.reflectorY0,
+      reflectorTopY: gy + MS.reflectorY1
+    });
+    g.position.set(def.x, gy, def.z);
+    g.rotation.y = def.ry || 0;
+    const num = def.id.slice(def.id.lastIndexOf('-') + 1);
+    part(g, MS.steleW, MS.bodyTopY, MS.steleD, sandMat, 0, MS.bodyTopY / 2, 0)
+      .name = `watermill-p61-meilenstein-${num}-stele`;
+    const capH = MS.capTopY - MS.capBottomY;
+    part(g, 0.55, capH, 0.38, sandMat, 0, MS.capBottomY + capH / 2, 0)
+      .name = `watermill-p61-meilenstein-${num}-kappe`;
+    part(g, 0.6, 0.15, 0.45, sandMat, 0, 0.075, 0)
+      .name = `watermill-p61-meilenstein-${num}-sockel`;
+    part(g, 0.36, 0.29, 0.02, solarMat,
+      0, (MS.reflectorY0 + MS.reflectorY1) / 2, MS.steleD / 2 + 0.01)
+      .name = `watermill-p61-meilenstein-${num}-reflektorrahmen`;
+    const refl = part(g, MS.reflectorW, MS.reflectorH, 0.04, reflectorMat,
+      0, (MS.reflectorY0 + MS.reflectorY1) / 2, MS.steleD / 2 + 0.02);
+    refl.name = `watermill-p61-meilenstein-${num}-reflektor`;
+    refl.castShadow = false;
+    refl.userData = {
+      isWatermillP61: true, isWatermillP61Reflector: true,
+      kind: 'solarReflektor', id: def.id,
+      bottomY: MS.reflectorY0, topY: MS.reflectorY1
+    };
+    part(g, 0.3, 0.1, 0.03, solarMat, 0, 0.92, MS.steleD / 2 + 0.015)
+      .name = `watermill-p61-meilenstein-${num}-solarfeld`;
+  }
+  const reflectorMaterials = [reflectorMat];
+  root.userData.groupCount = root.children.length;
+  root.userData.millCount = 1;
+  root.userData.wheelCount = 1;
+  root.userData.bridgeCount = 1;
+  root.userData.milkBankCount = 1;
+  root.userData.milkCanCount = MB.canCount;
+  root.userData.milestoneCount = L.milestones.length;
+  root.userData.millGroundY = millGy;
+  root.userData.bridgeGroundY = bridgeGy;
+  root.userData.milkBankGroundY = milkGy;
+  root.userData.milestoneGroundY = milestoneGroundY;
+  root.userData.wheelGroup = wheel;
+  root.userData.wheelAngle = WH.phase;
+  root.userData.wheelSpeed = WH.speed;
+  root.userData.windowMaterials = windowMaterials;
+  root.userData.reflectorMaterials = reflectorMaterials;
+  root.traverse((o) => { o.userData.isDynamicEffect = true; });
+  return root;
+}
+/* Dreht das Muehlrad sanft um seine X-Achse (0,35 rad/s,
+   Zielwinkel wird in userData.wheelAngle akkumuliert) und
+   schaltet Muehlenfenster und Meilenstein-Reflektoren
+   ueber watermillP61GlowAt (tags 0,35, abends/nachts 2,2).
+   0 neue PointLights. Nicht-finite dt/hour/elapsed fallen
+   auf Schritt 0, Tag (12:00 Uhr) bzw. 0 s zurueck; negative
+   dt-Werte drehen nicht. Ohne Baum: Zaehler 0, Winkel- und
+   Glow-Regeln trotzdem als reine Werte zurueckgegeben. */
+export function updateWatermillP61(p61, dt, hour, elapsed) {
+  const glowIntensity = watermillP61GlowAt(hour);
+  const WH = WATERMILL_P61_CFG.mill.wheel;
+  const dtRaw = Number(dt);
+  const dtStep = Number.isFinite(dtRaw) ? Math.max(0, dtRaw) : 0;
+  const eRaw = Number(elapsed);
+  const elapsedNorm = Number.isFinite(eRaw) ? Math.max(0, eRaw) : 0;
+  let windowFaces = 0;
+  let reflectorFaces = 0;
+  let wheel = null;
+  if (p61 && typeof p61.traverse === 'function') {
+    if (p61.userData && p61.userData.wheelGroup
+      && typeof p61.userData.wheelGroup.traverse === 'function') {
+      wheel = p61.userData.wheelGroup;
+    }
+    p61.traverse((o) => {
+      if (!o || !o.userData || !o.material || !('emissiveIntensity' in o.material)) {
+        if (o && o.userData && o.userData.isWatermillP61Wheel && !wheel) wheel = o;
+        return;
+      }
+      if (o.userData.isWatermillP61Window) {
+        o.material.emissiveIntensity = glowIntensity;
+        windowFaces++;
+      }
+      if (o.userData.isWatermillP61Reflector) {
+        o.material.emissiveIntensity = glowIntensity;
+        reflectorFaces++;
+      }
+      if (o.userData.isWatermillP61Wheel && !wheel) wheel = o;
+    });
+  }
+  let baseAngle = WH.phase;
+  const storedAngle = p61 && p61.userData ? Number(p61.userData.wheelAngle) : NaN;
+  if (Number.isFinite(storedAngle)) baseAngle = storedAngle;
+  else if (wheel) {
+    const rotX = Number(wheel.rotation ? wheel.rotation.x : NaN);
+    if (Number.isFinite(rotX)) baseAngle = rotX;
+  }
+  const wheelAngle = baseAngle + WH.speed * dtStep;
+  let wheels = 0;
+  if (wheel) {
+    wheel.rotation.x = wheelAngle;
+    wheels = 1;
+  }
+  if (p61 && p61.userData) p61.userData.wheelAngle = wheelAngle;
+  return {
+    wheelAngle, angle: wheelAngle, wheelSpeed: WH.speed,
+    dtStep, elapsedNorm, glowIntensity,
+    windowIntensity: glowIntensity, reflectorIntensity: glowIntensity,
+    windowFaces, reflectorFaces, wheels
+  };
+}
+/* ---- Grafik-Detail Pfeiler 62 (Web, 1:1-Massstab, Spieler
+   1,75 m): Bio-Hofladen und Obstscheune suedlich der
+   Bahnhofstrasse im westlichen Ackerland (Scheunenmitte
+   -148, -30): Klinker-/Holz-Scheune BIO-HOF HESEPE (Waende
+   3,40 m, Holztor 2,60 m, Satteldach bis 5,20 m, Vordach
+   2,70 m ueber der Obstkisten-Auslage, warm beleuchtetes
+   Hofladen-Schild 2,85..3,25 m), Traktor-Brueckenwaage
+   (Stahlplattform 0,12 m, 7,5 x 3,2 m, gelb-schwarze
+   Randmarkierungen) mit Klinker-Wiegehaeuschen (Waende
+   2,85 m, Pultdach bis 3,15 m, warm beleuchtetes
+   Ablesefenster 1,10..1,95 m), SB-Honig- und
+   Kartoffelhuette (Waende 2,25 m, Satteldach bis 2,65 m,
+   Auslagebrett 0,92 m mit 3 Kisten und roter Kasse des
+   Vertrauens) sowie 4 Obstwiesen-Hofleuchten (3,35 m,
+   Leuchtkopf 3,10..3,35 m) als EINE Gruppe
+   `hesepe-farm-shop-p62`. Alle Hoehen exakt ab
+   heightAt(x, z) (Standard: groundHeightAt), >= 4,5 m von
+   jeder Fahrbahnmitte, frei von Haeusern, Baeumen, Feldern
+   und allen Bestands-Pfeilern. Schild, Ablesefenster und
+   Laternenkoepfe laufen nur ueber emissive (0 neue
+   PointLights, Tag/Nacht ueber farmShopP62GlowAt) ---- */
+export const FARM_SHOP_P62_CFG = {
+  reference: { playerH: 1.75 },
+  clearance: { minRoadClearM: 4.5 },
+  barn: {
+    wallH: 3.4, wallTopY: 3.4, wallW: 9.0, wallD: 6.0, baseH: 0.5,
+    gateH: 2.6, gateTopY: 2.6, gateBottomY: 0, gateW: 3.2, gateX: -1.4,
+    roofTopY: 5.2, roofRun: 3.6, roofRise: 1.8, roofEaveY: 3.4,
+    roofThick: 0.12, roofW: 10.2,
+    canopy: {
+      topY: 2.7, bottomY: 2.58, thick: 0.12, width: 7.0, depth: 2.2,
+      frontZ: 5.2, postTopY: 2.58, postSize: 0.16, postX: 3.3
+    },
+    crates: {
+      count: 3, shelfTopY: 0.9, shelfY0: 0.82, shelfThick: 0.08,
+      shelfW: 6.0, shelfD: 0.8, crateW: 1.1, crateH: 0.34, crateD: 0.62
+    },
+    sign: {
+      panelY0: 2.85, panelY1: 3.25, panelH: 0.4, panelW: 4.6,
+      text: 'BIO-HOF HESEPE', bg: '#2e4a22', fg: '#f3e9cf',
+      dayIntensity: 0.35, nightIntensity: 2.2
+    },
+    brickColor: 0x9a5a44, brickDarkColor: 0x7d4a38, woodColor: 0x7a5a34,
+    gateColor: 0x6e4f2a, darkWoodColor: 0x5d4526, roofColor: 0x6e3a2a,
+    ironColor: 0x2b2f2c, stoneColor: 0x8f897b, crateColor: 0xc8a878,
+    fruitColors: [0xb23a2e, 0xa8b84a, 0x5a2e5e]
+  },
+  weighbridge: {
+    platformH: 0.12, platformTopY: 0.12, platformLen: 7.5, platformW: 3.2,
+    plateLen: 1.4, plateTopY: 0.12,
+    markY0: 0.12, markTopY: 0.14, markH: 0.02, markW: 0.28, markLen: 0.92,
+    markCountPerSide: 8,
+    steelColor: 0x4a5058, steelDarkColor: 0x353a40,
+    yellowColor: 0xf2c230, blackColor: 0x1e2124
+  },
+  weighCabin: {
+    wallH: 2.85, wallTopY: 2.85, wallW: 3.2, wallD: 2.6, baseH: 0.3,
+    roofTopY: 3.15, roofRise: 0.3, roofRun: 3.0,
+    roofThick: 0.12, roofW: 3.8,
+    window: {
+      winY0: 1.1, winY1: 1.95, winH: 0.85, winW: 1.6,
+      dayIntensity: 0.35, nightIntensity: 2.2, flickerAmp: 0.06
+    },
+    doorH: 2.1, doorW: 0.95,
+    brickColor: 0x9a5a44, brickDarkColor: 0x7d4a38, timberColor: 0x5d4526,
+    roofColor: 0x3f4448, stoneColor: 0x8f897b, ironColor: 0x2b2f2c
+  },
+  selfServiceHut: {
+    wallH: 2.25, wallTopY: 2.25, wallW: 2.6, wallD: 2.0,
+    roofTopY: 2.65, roofRun: 1.3, roofRise: 0.4, roofEaveY: 2.25,
+    roofThick: 0.1, roofW: 3.2,
+    board: { topY: 0.92, y0: 0.84, thick: 0.08, width: 2.2, depth: 0.5 },
+    crates: {
+      count: 3, honeyCount: 2, potatoCount: 1,
+      crateW: 0.55, crateH: 0.22, crateD: 0.4
+    },
+    cashBox: { w: 0.45, h: 0.35, d: 0.35, color: 0xb02828 },
+    sign: {
+      panelY0: 1.55, panelY1: 1.9, panelH: 0.35, panelW: 1.8,
+      text: 'SB-HONIG KARTOFFEL', bg: '#5d3a1a', fg: '#f3e9cf'
+    },
+    woodColor: 0x8a6a3d, darkWoodColor: 0x5d4526, roofColor: 0x6e3a2a,
+    crateColor: 0xc8a878, honeyColor: 0xe8a81c, potatoColor: 0x9a7a48,
+    lidColor: 0x4a3820, slotColor: 0x1e2124
+  },
+  lanterns: {
+    count: 4, totalH: 3.35, headY0: 3.1, headY1: 3.35, headH: 0.25,
+    shaftTopY: 3.1, baseH: 0.25,
+    ironColor: 0x2b2f2c, glassColor: 0xffd9a0,
+    dayIntensity: 0.35, nightIntensity: 2.2
+  }
+};
+export const FARM_SHOP_P62_LAYOUT = {
+  barn: {
+    id: 'bio-hofladen-obstscheune', label: 'Bio-Hofladen und Obstscheune BIO-HOF HESEPE',
+    x: -148, z: -30, ry: 0, footprintR: 7.5,
+    footprint: { hw: 5.15, hd: 5.35 }
+  },
+  weighbridge: {
+    id: 'traktor-brueckenwaage', label: 'Traktor-Brueckenwaage mit Zufahrtsplatten',
+    x: -132, z: -28, ry: 0, footprintR: 5.5,
+    footprint: { hw: 5.2, hd: 1.65 }
+  },
+  weighCabin: {
+    id: 'wiegehaeuschen', label: 'Wiegehaeuschen mit Ablesefenster',
+    x: -132, z: -32.2, ry: 0, footprintR: 2.8,
+    footprint: { hw: 2.2, hd: 1.65 }
+  },
+  selfServiceHut: {
+    id: 'sb-honig-kartoffelhuette', label: 'SB-Honig- und Kartoffelhuette',
+    x: -159, z: -24, ry: 0, footprintR: 2.4,
+    footprint: { hw: 1.65, hd: 1.65 }
+  },
+  lanterns: [
+    {
+      id: 'obstwiesen-leuchte-1', label: 'Obstwiesen-Hofleuchte West an der Obstscheune',
+      x: -152.5, z: -23.5, ry: 0, footprintR: 0.45,
+      footprint: { hw: 0.4, hd: 0.4 }
+    },
+    {
+      id: 'obstwiesen-leuchte-2', label: 'Obstwiesen-Hofleuchte Ost an der Obstscheune',
+      x: -143.5, z: -23.5, ry: 0, footprintR: 0.45,
+      footprint: { hw: 0.4, hd: 0.4 }
+    },
+    {
+      id: 'obstwiesen-leuchte-3', label: 'Obstwiesen-Hofleuchte am Wiegehaeuschen',
+      x: -128, z: -32, ry: 0, footprintR: 0.45,
+      footprint: { hw: 0.4, hd: 0.4 }
+    },
+    {
+      id: 'obstwiesen-leuchte-4', label: 'Obstwiesen-Hofleuchte an der SB-Huette',
+      x: -157, z: -20.5, ry: 0, footprintR: 0.45,
+      footprint: { hw: 0.4, hd: 0.4 }
+    }
+  ]
+};
+export function farmShopP62GlowAt(hour) {
+  return ruralLightOnAt(hour)
+    ? FARM_SHOP_P62_CFG.lanterns.nightIntensity
+    : FARM_SHOP_P62_CFG.lanterns.dayIntensity;
+}
+/* Alle Teile als EINE Gruppe `hesepe-farm-shop-p62`
+   (userData.isDynamicEffect = true, 0 neue PointLights) mit
+   8 Untergruppen (Obstscheune, Brueckenwaage, Wiegehaeuschen,
+   SB-Huette und 4 Obstwiesen-Leuchten). Jede Untergruppe
+   steht exakt auf heightAt(x, z) (Standard: groundHeightAt)
+   und traegt kind/id/label/x/z/ry/groundY/Fussabdruck in
+   ihren userData; Schild, Ablesefenster und Laternenkoepfe
+   werden von updateFarmShopP62 ueber emissiveIntensity
+   geschaltet (Fenster mit feinem Laufzeit-Flackern). */
+export function createFarmShopP62(heightAt = groundHeightAt) {
+  const hAt = typeof heightAt === 'function' ? heightAt : groundHeightAt;
+  const C = FARM_SHOP_P62_CFG;
+  const L = FARM_SHOP_P62_LAYOUT;
+  const root = new THREE.Group();
+  root.name = 'hesepe-farm-shop-p62';
+  root.userData.isDynamicEffect = true;
+  const part = (parent, w, h, d, mat, x, y, z, ry = 0) => {
+    const m = boxMesh(parent, w, h, d, mat, x, y, z, ry);
+    m.castShadow = true;
+    return m;
+  };
+  const cyl = (parent, rTop, rBot, h, mat, x, y, z, seg = 14) => {
+    const m = new THREE.Mesh(new THREE.CylinderGeometry(rTop, rBot, h, seg), mat);
+    m.position.set(x, y, z);
+    m.castShadow = true;
+    m.receiveShadow = true;
+    parent.add(m);
+    return m;
+  };
+  const ball = (parent, r, mat, x, y, z) => {
+    const m = new THREE.Mesh(new THREE.SphereGeometry(r, 12, 10), mat);
+    m.position.set(x, y, z);
+    m.castShadow = true;
+    m.receiveShadow = true;
+    parent.add(m);
+    return m;
+  };
+  const sub = (parent, name, userData) => {
+    const g = new THREE.Group();
+    g.name = name;
+    g.userData = { isDynamicEffect: true, isFarmShopP62: true, ...userData };
+    parent.add(g);
+    return g;
+  };
+  const makeFaceMat = (canvasW, canvasH, draw, fallbackColor, emissiveHex, dayIntensity) => {
+    if (typeof document !== 'undefined' && document.createElement) {
+      const cv = document.createElement('canvas');
+      cv.width = canvasW;
+      cv.height = canvasH;
+      draw(cv.getContext('2d'), canvasW, canvasH);
+      const tex = new THREE.CanvasTexture(cv);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      tex.anisotropy = 4;
+      return new THREE.MeshStandardMaterial({
+        map: tex, emissive: 0xffffff, emissiveMap: tex,
+        emissiveIntensity: dayIntensity, roughness: 0.4, metalness: 0
+      });
+    }
+    return new THREE.MeshStandardMaterial({
+      color: fallbackColor, emissive: emissiveHex,
+      emissiveIntensity: dayIntensity, roughness: 0.4, metalness: 0
+    });
+  };
+  const makePlainFaceMat = (canvasW, canvasH, draw, fallbackColor) => {
+    if (typeof document !== 'undefined' && document.createElement) {
+      const cv = document.createElement('canvas');
+      cv.width = canvasW;
+      cv.height = canvasH;
+      draw(cv.getContext('2d'), canvasW, canvasH);
+      const tex = new THREE.CanvasTexture(cv);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      tex.anisotropy = 4;
+      return new THREE.MeshStandardMaterial({ map: tex, roughness: 0.7, metalness: 0 });
+    }
+    return new THREE.MeshStandardMaterial({ color: fallbackColor, roughness: 0.7, metalness: 0 });
+  };
+  const roofSlabs = (parent, ridgeTopY, run, rise, thick, widthX, mat, namePrefix) => {
+    const ang = Math.atan2(rise, run);
+    const len = Math.hypot(run, rise);
+    const halfY = (thick * Math.cos(ang) + len * Math.sin(ang)) / 2;
+    const cy = ridgeTopY - halfY;
+    const slabSued = part(parent, widthX, thick, len, mat, 0, cy, run / 2);
+    slabSued.name = `${namePrefix}-sued`;
+    slabSued.rotation.x = ang;
+    const slabNord = part(parent, widthX, thick, len, mat, 0, cy, -run / 2);
+    slabNord.name = `${namePrefix}-nord`;
+    slabNord.rotation.x = -ang;
+    const ridge = part(parent, widthX, 0.12, 0.34, mat, 0, ridgeTopY - 0.06, 0);
+    ridge.name = `${namePrefix}-firstbalken`;
+    return { slabSued, slabNord, ridge, angle: ang };
+  };
+  /* ----- (1) Bio-Hofladen und Obstscheune BIO-HOF HESEPE ----- */
+  const BA = C.barn;
+  const barnDef = L.barn;
+  const barnGy = hAt(barnDef.x, barnDef.z);
+  const barn = sub(root, 'bio-hofladen-obstscheune', {
+    kind: 'bioHofladenObstscheune', id: barnDef.id, label: barnDef.label,
+    x: barnDef.x, z: barnDef.z, ry: barnDef.ry, groundY: barnGy,
+    footprint: barnDef.footprint, footprintR: barnDef.footprintR,
+    wallTopY: barnGy + BA.wallTopY, roofTopY: barnGy + BA.roofTopY,
+    gateTopY: barnGy + BA.gateTopY, canopyTopY: barnGy + BA.canopy.topY,
+    signBottomY: barnGy + BA.sign.panelY0, signTopY: barnGy + BA.sign.panelY1,
+    crateCount: BA.crates.count
+  });
+  barn.position.set(barnDef.x, barnGy, barnDef.z);
+  barn.rotation.y = barnDef.ry || 0;
+  const barnBrickMat = stdMat(BA.brickColor, 0.95, 0);
+  const barnBrickDarkMat = stdMat(BA.brickDarkColor, 0.95, 0);
+  const barnTimberMat = stdMat(BA.darkWoodColor, 0.85, 0);
+  const barnWoodMat = stdMat(BA.woodColor, 0.85, 0);
+  const gateMat = stdMat(BA.gateColor, 0.85, 0);
+  const barnRoofMat = stdMat(BA.roofColor, 0.9, 0);
+  const barnIronMat = stdMat(BA.ironColor, 0.5, 0.6);
+  const barnStoneMat = stdMat(BA.stoneColor, 0.96, 0);
+  const barnCrateMat = stdMat(BA.crateColor, 0.9, 0);
+  const barnBase = part(barn, BA.wallW + 0.24, BA.baseH, BA.wallD + 0.24,
+    barnBrickDarkMat, 0, BA.baseH / 2, 0);
+  barnBase.name = 'farm-shop-p62-scheune-klinkersockel';
+  barnBase.castShadow = false;
+  part(barn, BA.wallW, BA.wallH, BA.wallD, barnBrickMat, 0, BA.wallH / 2, 0)
+    .name = 'farm-shop-p62-scheune-waende';
+  for (const sideZ of [-1, 1]) {
+    const ftag = sideZ < 0 ? 'nord' : 'sued';
+    for (const tx of [-4.2, -2.8, 2.8, 4.2]) {
+      part(barn, 0.2, BA.wallH, 0.06, barnTimberMat,
+        tx, BA.wallH / 2, sideZ * (BA.wallD / 2 + 0.03))
+        .name = `farm-shop-p62-scheune-fachwerk-${ftag}`;
+    }
+    part(barn, BA.wallW, 0.22, 0.06, barnTimberMat,
+      0, BA.wallH - 0.11, sideZ * (BA.wallD / 2 + 0.03))
+      .name = `farm-shop-p62-scheune-traufbalken-${ftag}`;
+  }
+  const gateGroup = sub(barn, 'scheunentor', {
+    kind: 'scheunentor', id: barnDef.id, label: barnDef.label,
+    x: barnDef.x + BA.gateX, z: barnDef.z + BA.wallD / 2, ry: 0,
+    groundY: barnGy, bottomY: barnGy + BA.gateBottomY, topY: barnGy + BA.gateTopY
+  });
+  gateGroup.position.set(BA.gateX, 0, BA.wallD / 2);
+  part(gateGroup, BA.gateW, BA.gateH, 0.08, gateMat, 0, BA.gateH / 2, 0.04)
+    .name = 'farm-shop-p62-scheune-tor';
+  part(gateGroup, BA.gateW + 0.24, 0.18, 0.06, barnTimberMat,
+    0, BA.gateH + 0.09, 0.03)
+    .name = 'farm-shop-p62-scheune-tor-sturz';
+  for (const jambSide of [-1, 1]) {
+    const jtag = jambSide < 0 ? 'west' : 'ost';
+    part(gateGroup, 0.18, BA.gateH + 0.18, 0.06, barnTimberMat,
+      jambSide * (BA.gateW / 2 + 0.09), (BA.gateH + 0.18) / 2, 0.03)
+      .name = `farm-shop-p62-scheune-tor-pfosten-${jtag}`;
+  }
+  for (let bi = 0; bi < 3; bi++) {
+    part(gateGroup, BA.gateW - 0.1, 0.16, 0.03, barnTimberMat,
+      0, 0.5 + bi * 0.8, 0.095)
+      .name = `farm-shop-p62-scheune-torbalken-${bi}`;
+  }
+  for (let hi = 0; hi < 2; hi++) {
+    part(gateGroup, 0.5, 0.09, 0.03, barnIronMat,
+      -BA.gateW / 2 + 0.35, 0.5 + hi * 1.6, 0.11)
+      .name = `farm-shop-p62-scheune-torbeschlag-${hi}`;
+  }
+  const gateHandle = cyl(gateGroup, 0.07, 0.07, 0.04, barnIronMat,
+    BA.gateW / 2 - 0.3, 1.3, 0.12, 12);
+  gateHandle.name = 'farm-shop-p62-scheune-torgriff';
+  gateHandle.rotation.x = Math.PI / 2;
+  const barnRoof = roofSlabs(barn, BA.roofTopY, BA.roofRun, BA.roofRise,
+    BA.roofThick, BA.roofW, barnRoofMat, 'farm-shop-p62-scheune-dach');
+  barnRoof.ridge.material = barnTimberMat;
+  const CN = BA.canopy;
+  const canopySlab = part(barn, CN.width, CN.thick, CN.depth, barnRoofMat,
+    0, CN.bottomY + CN.thick / 2, BA.wallD / 2 + CN.depth / 2);
+  canopySlab.name = 'farm-shop-p62-scheune-vordach';
+  part(barn, CN.width, 0.14, 0.05, barnTimberMat,
+    0, CN.bottomY - 0.07, CN.frontZ - 0.025)
+    .name = 'farm-shop-p62-scheune-vordach-kante';
+  for (const px of [-CN.postX, CN.postX]) {
+    const ptag = px < 0 ? 'west' : 'ost';
+    part(barn, CN.postSize, CN.postTopY, CN.postSize, barnTimberMat,
+      px, CN.postTopY / 2, CN.frontZ - 0.12)
+      .name = `farm-shop-p62-scheune-vordach-pfosten-${ptag}`;
+    part(barn, 0.3, 0.16, 0.3, barnStoneMat,
+      px, 0.08, CN.frontZ - 0.12)
+      .name = `farm-shop-p62-scheune-vordach-pfostenfuss-${ptag}`;
+  }
+  const CR = BA.crates;
+  const auslage = sub(barn, 'obstkisten-auslage', {
+    kind: 'obstkistenAuslage', id: barnDef.id, label: barnDef.label,
+    x: barnDef.x, z: barnDef.z + BA.wallD / 2 + CN.depth / 2, ry: 0,
+    groundY: barnGy, topY: barnGy + CR.shelfTopY, crateCount: CR.count
+  });
+  auslage.position.set(0, 0, BA.wallD / 2 + CN.depth / 2);
+  for (const lx of [-CR.shelfW / 2 + 0.15, CR.shelfW / 2 - 0.15]) {
+    for (const lz of [-CR.shelfD / 2 + 0.12, CR.shelfD / 2 - 0.12]) {
+      const ltag = `${lx < 0 ? 'west' : 'ost'}-${lz < 0 ? 'nord' : 'sued'}`;
+      part(auslage, 0.1, CR.shelfY0, 0.1, barnTimberMat,
+        lx, CR.shelfY0 / 2, lz)
+        .name = `farm-shop-p62-auslage-bein-${ltag}`;
+    }
+  }
+  part(auslage, CR.shelfW, CR.shelfThick, CR.shelfD, barnWoodMat,
+    0, CR.shelfY0 + CR.shelfThick / 2, 0)
+    .name = 'farm-shop-p62-auslage-brett';
+  const fruitMats = BA.fruitColors.map((fc) => stdMat(fc, 0.55, 0));
+  for (let ci = 0; ci < CR.count; ci++) {
+    const crateX = -1.9 + ci * 1.9;
+    part(auslage, CR.crateW, CR.crateH, CR.crateD, barnCrateMat,
+      crateX, CR.shelfTopY + CR.crateH / 2, 0)
+      .name = `farm-shop-p62-obstkiste-${ci}`;
+    part(auslage, CR.crateW + 0.08, 0.06, CR.crateD + 0.08, barnTimberMat,
+      crateX, CR.shelfTopY + CR.crateH - 0.03, 0)
+      .name = `farm-shop-p62-obstkiste-${ci}-rand`;
+    for (let fi = 0; fi < 6; fi++) {
+      const fx = crateX - 0.32 + (fi % 3) * 0.32;
+      const fz = -0.14 + Math.floor(fi / 3) * 0.28;
+      ball(auslage, 0.115, fruitMats[ci], fx, CR.shelfTopY + CR.crateH + 0.06, fz)
+        .name = `farm-shop-p62-obst-${ci}-frucht-${fi}`;
+    }
+  }
+  const SG = BA.sign;
+  const signMat = makeFaceMat(1024, 160, (g, Wp, Hp) => {
+    g.fillStyle = SG.bg;
+    g.fillRect(0, 0, Wp, Hp);
+    g.strokeStyle = SG.fg;
+    g.lineWidth = 8;
+    g.strokeRect(10, 10, Wp - 20, Hp - 20);
+    g.fillStyle = SG.fg;
+    g.font = '900 92px Arial, sans-serif';
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.fillText(SG.text, Wp / 2, Hp / 2 + 4, Wp - 80);
+  }, 0x2e4a22, 0xffe2b0, SG.dayIntensity);
+  const signCY = (SG.panelY0 + SG.panelY1) / 2;
+  part(barn, SG.panelW, SG.panelH, 0.06, barnTimberMat,
+    0, signCY, BA.wallD / 2 + 0.03)
+    .name = 'farm-shop-p62-scheune-schild-traeger';
+  const signFace = new THREE.Mesh(new THREE.PlaneGeometry(SG.panelW, SG.panelH), signMat);
+  signFace.name = 'farm-shop-p62-scheune-schild-bio-hof-hesepe';
+  signFace.position.set(0, signCY, BA.wallD / 2 + 0.07);
+  signFace.castShadow = false;
+  signFace.userData = {
+    isFarmShopP62: true, isFarmShopP62Sign: true,
+    kind: 'hofladenSchild', id: barnDef.id, bottomY: SG.panelY0, topY: SG.panelY1
+  };
+  barn.add(signFace);
+  for (const hx of [-1.9, 1.9]) {
+    part(barn, 0.08, 0.1, 0.08, barnIronMat, hx, SG.panelY1 + 0.05, BA.wallD / 2 + 0.03)
+      .name = 'farm-shop-p62-scheune-schild-halter';
+  }
+  const signMaterials = [signMat];
+  /* ----- (2) Traktor-Brueckenwaage mit Wiegehaeuschen ----- */
+  const WB = C.weighbridge;
+  const weighDef = L.weighbridge;
+  const weighGy = hAt(weighDef.x, weighDef.z);
+  const weigh = sub(root, 'traktor-brueckenwaage', {
+    kind: 'traktorBrueckenwaage', id: weighDef.id, label: weighDef.label,
+    x: weighDef.x, z: weighDef.z, ry: weighDef.ry, groundY: weighGy,
+    footprint: weighDef.footprint, footprintR: weighDef.footprintR,
+    platformTopY: weighGy + WB.platformTopY, markTopY: weighGy + WB.markTopY,
+    platformLen: WB.platformLen, platformW: WB.platformW,
+    markCount: WB.markCountPerSide * 2
+  });
+  weigh.position.set(weighDef.x, weighGy, weighDef.z);
+  weigh.rotation.y = weighDef.ry || 0;
+  const steelMat = stdMat(WB.steelColor, 0.45, 0.85);
+  const steelDarkMat = stdMat(WB.steelDarkColor, 0.5, 0.8);
+  const yellowMat = stdMat(WB.yellowColor, 0.6, 0.1);
+  const blackMarkMat = stdMat(WB.blackColor, 0.6, 0.1);
+  const platform = part(weigh, WB.platformLen, WB.platformH, WB.platformW,
+    steelMat, 0, WB.platformH / 2, 0);
+  platform.name = 'farm-shop-p62-waage-plattform';
+  platform.castShadow = false;
+  for (const plateSide of [-1, 1]) {
+    const ptag = plateSide < 0 ? 'west' : 'ost';
+    const plate = part(weigh, WB.plateLen, WB.platformH, WB.platformW,
+      steelDarkMat, plateSide * (WB.platformLen / 2 + WB.plateLen / 2),
+      WB.platformH / 2, 0);
+    plate.name = `farm-shop-p62-waage-zufahrt-${ptag}`;
+    plate.castShadow = false;
+  }
+  for (const sideZ of [-1, 1]) {
+    const mtag = sideZ < 0 ? 'nord' : 'sued';
+    for (let mi = 0; mi < WB.markCountPerSide; mi++) {
+      const mx = -WB.platformLen / 2
+        + (WB.platformLen / WB.markCountPerSide) * (mi + 0.5);
+      part(weigh, WB.markLen, WB.markH, WB.markW,
+        mi % 2 === 0 ? yellowMat : blackMarkMat,
+        mx, WB.markY0 + WB.markH / 2, sideZ * (WB.platformW / 2 - WB.markW / 2))
+        .name = `farm-shop-p62-waage-markierung-${mtag}-${mi}`;
+    }
+  }
+  for (let bi = 0; bi < 4; bi++) {
+    const bx = bi % 2 === 0 ? -3.55 : 3.55;
+    const bz = bi < 2 ? -1.35 : 1.35;
+    cyl(weigh, 0.06, 0.06, 0.06, steelDarkMat, bx, WB.platformTopY + 0.03, bz, 10)
+      .name = `farm-shop-p62-waage-bolzen-${bi}`;
+  }
+  const WC = C.weighCabin;
+  const cabinDef = L.weighCabin;
+  const cabinGy = hAt(cabinDef.x, cabinDef.z);
+  const cabin = sub(root, 'wiegehaeuschen', {
+    kind: 'wiegehaeuschen', id: cabinDef.id, label: cabinDef.label,
+    x: cabinDef.x, z: cabinDef.z, ry: cabinDef.ry, groundY: cabinGy,
+    footprint: cabinDef.footprint, footprintR: cabinDef.footprintR,
+    wallTopY: cabinGy + WC.wallTopY, roofTopY: cabinGy + WC.roofTopY,
+    windowBottomY: cabinGy + WC.window.winY0, windowTopY: cabinGy + WC.window.winY1
+  });
+  cabin.position.set(cabinDef.x, cabinGy, cabinDef.z);
+  cabin.rotation.y = cabinDef.ry || 0;
+  const cabinBrickMat = stdMat(WC.brickColor, 0.95, 0);
+  const cabinBrickDarkMat = stdMat(WC.brickDarkColor, 0.95, 0);
+  const cabinTimberMat = stdMat(WC.timberColor, 0.85, 0);
+  const cabinRoofMat = stdMat(WC.roofColor, 0.7, 0.3);
+  const cabinStoneMat = stdMat(WC.stoneColor, 0.96, 0);
+  const cabinIronMat = stdMat(WC.ironColor, 0.5, 0.6);
+  part(cabin, WC.wallW + 0.2, WC.baseH, WC.wallD + 0.2, cabinBrickDarkMat,
+    0, WC.baseH / 2, 0)
+    .name = 'farm-shop-p62-wiegehaeuschen-sockel';
+  part(cabin, WC.wallW, WC.wallH, WC.wallD, cabinBrickMat, 0, WC.wallH / 2, 0)
+    .name = 'farm-shop-p62-wiegehaeuschen-waende';
+  for (const cx2 of [-WC.wallW / 2 + 0.2, WC.wallW / 2 - 0.2]) {
+    const ctag = cx2 < 0 ? 'west' : 'ost';
+    part(cabin, 0.16, WC.wallH, 0.06, cabinTimberMat,
+      cx2, WC.wallH / 2, WC.wallD / 2 + 0.03)
+      .name = `farm-shop-p62-wiegehaeuschen-eckpfosten-${ctag}`;
+  }
+  const monoAng = Math.atan2(WC.roofRise, WC.roofRun);
+  const monoLen = Math.hypot(WC.roofRun, WC.roofRise);
+  const monoHalfY = (WC.roofThick * Math.cos(monoAng) + monoLen * Math.sin(monoAng)) / 2;
+  const monoSlab = part(cabin, WC.roofW, WC.roofThick, monoLen, cabinRoofMat,
+    0, WC.roofTopY - monoHalfY, 0);
+  monoSlab.name = 'farm-shop-p62-wiegehaeuschen-dach';
+  monoSlab.rotation.x = -monoAng;
+  const WIN = WC.window;
+  const winCY = (WIN.winY0 + WIN.winY1) / 2;
+  const windowGroup = sub(cabin, 'ablesefenster', {
+    kind: 'ablesefenster', id: cabinDef.id, label: cabinDef.label,
+    x: cabinDef.x, z: cabinDef.z + WC.wallD / 2, ry: 0,
+    groundY: cabinGy, bottomY: cabinGy + WIN.winY0, topY: cabinGy + WIN.winY1
+  });
+  windowGroup.position.set(0, 0, WC.wallD / 2);
+  part(windowGroup, WIN.winW + 0.16, WIN.winH + 0.16, 0.06, cabinTimberMat,
+    0, winCY, 0.03)
+    .name = 'farm-shop-p62-wiegehaeuschen-fensterrahmen';
+  const windowMat = new THREE.MeshStandardMaterial({
+    color: 0xffd9a0, emissive: 0xffc26e, emissiveIntensity: WIN.dayIntensity,
+    roughness: 0.35, metalness: 0
+  });
+  const windowGlass = part(windowGroup, WIN.winW, WIN.winH, 0.04, windowMat,
+    0, winCY, 0.06);
+  windowGlass.name = 'farm-shop-p62-wiegehaeuschen-fenster';
+  windowGlass.castShadow = false;
+  windowGlass.userData = {
+    isFarmShopP62: true, isFarmShopP62Window: true,
+    kind: 'ablesefenster', id: cabinDef.id, bottomY: WIN.winY0, topY: WIN.winY1
+  };
+  part(windowGroup, 0.06, WIN.winH, 0.03, cabinTimberMat, 0, winCY, 0.09)
+    .name = 'farm-shop-p62-wiegehaeuschen-fenstersteg';
+  part(windowGroup, WIN.winW + 0.24, 0.07, 0.1, cabinStoneMat,
+    0, WIN.winY0 - 0.115, 0.05)
+    .name = 'farm-shop-p62-wiegehaeuschen-fensterbank';
+  const windowMaterials = [windowMat];
+  part(cabin, 0.06, WC.doorH, WC.doorW, cabinTimberMat,
+    WC.wallW / 2 + 0.03, WC.doorH / 2, 0.3)
+    .name = 'farm-shop-p62-wiegehaeuschen-tuer';
+  part(cabin, 0.05, 0.08, 0.18, cabinIronMat,
+    WC.wallW / 2 + 0.07, 1.05, 0.62)
+    .name = 'farm-shop-p62-wiegehaeuschen-tuergriff';
+  part(cabin, 0.5, 0.14, 1.1, cabinStoneMat,
+    WC.wallW / 2 + 0.28, 0.07, 0.3)
+    .name = 'farm-shop-p62-wiegehaeuschen-tuerstufe';
+  /* ----- (3) SB-Honig- und Kartoffelhuette ----- */
+  const SB = C.selfServiceHut;
+  const hutDef = L.selfServiceHut;
+  const hutGy = hAt(hutDef.x, hutDef.z);
+  const hut = sub(root, 'sb-honig-kartoffelhuette', {
+    kind: 'sbHonigKartoffelHuette', id: hutDef.id, label: hutDef.label,
+    x: hutDef.x, z: hutDef.z, ry: hutDef.ry, groundY: hutGy,
+    footprint: hutDef.footprint, footprintR: hutDef.footprintR,
+    wallTopY: hutGy + SB.wallTopY, roofTopY: hutGy + SB.roofTopY,
+    boardTopY: hutGy + SB.board.topY,
+    crateCount: SB.crates.count, honeyCrateCount: SB.crates.honeyCount,
+    potatoCrateCount: SB.crates.potatoCount,
+    cashTopY: hutGy + SB.board.topY + SB.cashBox.h
+  });
+  hut.position.set(hutDef.x, hutGy, hutDef.z);
+  hut.rotation.y = hutDef.ry || 0;
+  const hutWoodMat = stdMat(SB.woodColor, 0.85, 0);
+  const hutDarkWoodMat = stdMat(SB.darkWoodColor, 0.85, 0);
+  const hutRoofMat = stdMat(SB.roofColor, 0.9, 0);
+  const hutCrateMat = stdMat(SB.crateColor, 0.9, 0);
+  const hutHoneyMat = stdMat(SB.honeyColor, 0.35, 0);
+  const hutPotatoMat = stdMat(SB.potatoColor, 0.9, 0);
+  const hutLidMat = stdMat(SB.lidColor, 0.6, 0.3);
+  const hutSlotMat = stdMat(SB.slotColor, 0.6, 0.2);
+  const hutCashMat = stdMat(SB.cashBox.color, 0.5, 0.15);
+  part(hut, SB.wallW, SB.wallH, SB.wallD, hutWoodMat, 0, SB.wallH / 2, 0)
+    .name = 'farm-shop-p62-sb-huette-waende';
+  for (const px of [-SB.wallW / 2 + 0.08, SB.wallW / 2 - 0.08]) {
+    for (const pz of [-SB.wallD / 2 + 0.08, SB.wallD / 2 - 0.08]) {
+      const ptag = `${px < 0 ? 'west' : 'ost'}-${pz < 0 ? 'nord' : 'sued'}`;
+      part(hut, 0.16, SB.wallH, 0.16, hutDarkWoodMat, px, SB.wallH / 2, pz)
+        .name = `farm-shop-p62-sb-huette-eckpfosten-${ptag}`;
+    }
+  }
+  part(hut, SB.wallW, 0.18, 0.06, hutDarkWoodMat,
+    0, SB.wallH - 0.09, SB.wallD / 2 + 0.03)
+    .name = 'farm-shop-p62-sb-huette-traufbalken';
+  const hutRoof = roofSlabs(hut, SB.roofTopY, SB.roofRun, SB.roofRise,
+    SB.roofThick, SB.roofW, hutRoofMat, 'farm-shop-p62-sb-huette-dach');
+  hutRoof.ridge.material = hutDarkWoodMat;
+  const BD = SB.board;
+  const boardGroup = sub(hut, 'sb-auslagebrett', {
+    kind: 'sbAuslagebrett', id: hutDef.id, label: hutDef.label,
+    x: hutDef.x, z: hutDef.z + SB.wallD / 2 + BD.depth / 2, ry: 0,
+    groundY: hutGy, topY: hutGy + BD.topY, crateCount: SB.crates.count
+  });
+  boardGroup.position.set(0, 0, SB.wallD / 2 + BD.depth / 2);
+  for (const bx of [-BD.width / 2 + 0.12, BD.width / 2 - 0.12]) {
+    const btag = bx < 0 ? 'west' : 'ost';
+    part(boardGroup, 0.09, BD.y0, 0.09, hutDarkWoodMat,
+      bx, BD.y0 / 2, BD.depth / 2 - 0.06)
+      .name = `farm-shop-p62-sb-auslage-bein-${btag}`;
+  }
+  part(boardGroup, BD.width, BD.thick, BD.depth, hutWoodMat,
+    0, BD.y0 + BD.thick / 2, 0)
+    .name = 'farm-shop-p62-sb-auslagebrett';
+  const SC = SB.crates;
+  const crateTopY = BD.topY + SC.crateH;
+  const sbCrates = [
+    { tag: 'honig-1', x: -0.78, type: 'honig' },
+    { tag: 'honig-2', x: -0.18, type: 'honig' },
+    { tag: 'kartoffel-1', x: 0.32, type: 'kartoffel' }
+  ];
+  for (const crateDef of sbCrates) {
+    part(boardGroup, SC.crateW, SC.crateH, SC.crateD, hutCrateMat,
+      crateDef.x, BD.topY + SC.crateH / 2, 0)
+      .name = `farm-shop-p62-sb-kiste-${crateDef.tag}`;
+    part(boardGroup, SC.crateW, 0.07, 0.03, hutDarkWoodMat,
+      crateDef.x, BD.topY + SC.crateH - 0.06, SC.crateD / 2 + 0.015)
+      .name = `farm-shop-p62-sb-kiste-${crateDef.tag}-latte`;
+    if (crateDef.type === 'honig') {
+      for (let ji = 0; ji < 4; ji++) {
+        const jx = crateDef.x - 0.14 + (ji % 2) * 0.28;
+        const jz = -0.1 + Math.floor(ji / 2) * 0.2;
+        cyl(boardGroup, 0.07, 0.07, 0.16, hutHoneyMat, jx, crateTopY + 0.08, jz, 12)
+          .name = `farm-shop-p62-sb-honigglas-${crateDef.tag}-${ji}`;
+        cyl(boardGroup, 0.075, 0.075, 0.03, hutLidMat, jx, crateTopY + 0.175, jz, 12)
+          .name = `farm-shop-p62-sb-honigglas-${crateDef.tag}-${ji}-deckel`;
+      }
+    } else {
+      const potatoOffs = [
+        [-0.15, -0.08], [0, -0.1], [0.15, -0.08], [-0.08, 0.09], [0.09, 0.1]
+      ];
+      for (let pi = 0; pi < potatoOffs.length; pi++) {
+        ball(boardGroup, 0.085, hutPotatoMat,
+          crateDef.x + potatoOffs[pi][0], crateTopY + 0.06, potatoOffs[pi][1])
+          .name = `farm-shop-p62-sb-kartoffel-${pi}`;
+      }
+    }
+  }
+  const cashCentreY = BD.topY + SB.cashBox.h / 2;
+  part(boardGroup, SB.cashBox.w, SB.cashBox.h, SB.cashBox.d, hutCashMat,
+    0.85, cashCentreY, 0)
+    .name = 'farm-shop-p62-sb-kasse';
+  part(boardGroup, 0.22, 0.025, 0.06, hutSlotMat,
+    0.85, BD.topY + SB.cashBox.h + 0.0125, 0)
+    .name = 'farm-shop-p62-sb-kasse-schlitz';
+  part(boardGroup, 0.3, 0.14, 0.02, stdMat(0xf3e9cf, 0.7, 0),
+    0.85, BD.topY + 0.2, SB.cashBox.d / 2 + 0.01)
+    .name = 'farm-shop-p62-sb-kasse-schild';
+  const hutSignMat = makePlainFaceMat(1024, 160, (g, Wp, Hp) => {
+    g.fillStyle = SB.sign.bg;
+    g.fillRect(0, 0, Wp, Hp);
+    g.strokeStyle = SB.sign.fg;
+    g.lineWidth = 8;
+    g.strokeRect(10, 10, Wp - 20, Hp - 20);
+    g.fillStyle = SB.sign.fg;
+    g.font = '900 84px Arial, sans-serif';
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.fillText(SB.sign.text, Wp / 2, Hp / 2 + 4, Wp - 80);
+  }, 0x5d3a1a);
+  const hutSignCY = (SB.sign.panelY0 + SB.sign.panelY1) / 2;
+  part(hut, SB.sign.panelW, SB.sign.panelH, 0.06, hutDarkWoodMat,
+    0, hutSignCY, SB.wallD / 2 + 0.03)
+    .name = 'farm-shop-p62-sb-huette-schild-traeger';
+  const hutSignFace = new THREE.Mesh(
+    new THREE.PlaneGeometry(SB.sign.panelW, SB.sign.panelH), hutSignMat);
+  hutSignFace.name = 'farm-shop-p62-sb-huette-schild-sb-honig';
+  hutSignFace.position.set(0, hutSignCY, SB.wallD / 2 + 0.07);
+  hutSignFace.castShadow = false;
+  hutSignFace.userData = {
+    isFarmShopP62: true,
+    kind: 'sbSchild', id: hutDef.id,
+    bottomY: SB.sign.panelY0, topY: SB.sign.panelY1
+  };
+  hut.add(hutSignFace);
+  /* ----- (4) 4 Obstwiesen-Hofleuchten ----- */
+  const LN = C.lanterns;
+  const lanternIronMat = stdMat(LN.ironColor, 0.5, 0.6);
+  const lanternMat = new THREE.MeshStandardMaterial({
+    color: LN.glassColor, emissive: 0xffc26e, emissiveIntensity: LN.dayIntensity,
+    roughness: 0.4, metalness: 0
+  });
+  const lanternGroundY = [];
+  for (const def of L.lanterns) {
+    const gy = hAt(def.x, def.z);
+    lanternGroundY.push(gy);
+    const g = sub(root, def.id, {
+      kind: 'obstwiesenLeuchte', id: def.id, label: def.label,
+      x: def.x, z: def.z, ry: def.ry, groundY: gy,
+      footprint: def.footprint, footprintR: def.footprintR,
+      totalH: LN.totalH, topY: gy + LN.totalH,
+      headBottomY: gy + LN.headY0, headTopY: gy + LN.headY1
+    });
+    g.position.set(def.x, gy, def.z);
+    g.rotation.y = def.ry || 0;
+    part(g, 0.5, LN.baseH, 0.5, lanternIronMat, 0, LN.baseH / 2, 0)
+      .name = `farm-shop-p62-laterne-${def.id}-sockel`;
+    const shaftHgt = LN.shaftTopY - LN.baseH;
+    cyl(g, 0.055, 0.085, shaftHgt, lanternIronMat, 0, LN.baseH + shaftHgt / 2, 0, 12)
+      .name = `farm-shop-p62-laterne-${def.id}-schaft`;
+    cyl(g, 0.11, 0.11, 0.08, lanternIronMat, 0, LN.shaftTopY - 0.04, 0, 12)
+      .name = `farm-shop-p62-laterne-${def.id}-kragen`;
+    const head = sub(g, `leuchtkopf-${def.id}`, {
+      kind: 'leuchtkopf', id: def.id, label: def.label,
+      x: def.x, z: def.z, ry: 0, groundY: gy,
+      bottomY: gy + LN.headY0, topY: gy + LN.headY1
+    });
+    head.position.set(0, 0, 0);
+    cyl(head, 0.24, 0.24, 0.05, lanternIronMat, 0, LN.headY0 + 0.025, 0, 16)
+      .name = `farm-shop-p62-laterne-${def.id}-kopfboden`;
+    const glass = cyl(head, 0.19, 0.19, LN.headH, lanternMat,
+      0, LN.headY0 + LN.headH / 2, 0, 16);
+    glass.name = `farm-shop-p62-laterne-${def.id}-leuchtkopf`;
+    glass.castShadow = false;
+    glass.userData = {
+      isFarmShopP62: true, isFarmShopP62LanternHead: true,
+      kind: 'leuchtkopf', id: def.id, bottomY: LN.headY0, topY: LN.headY1
+    };
+    for (const fx of [-0.19, 0.19]) {
+      for (const fz of [-0.19, 0.19]) {
+        part(head, 0.05, LN.headH, 0.05, lanternIronMat,
+          fx, LN.headY0 + LN.headH / 2, fz)
+          .name = `farm-shop-p62-laterne-${def.id}-kopfstrebe`;
+      }
+    }
+    cyl(head, 0.04, 0.34, 0.1, lanternIronMat, 0, LN.headY1 - 0.05, 0, 16)
+      .name = `farm-shop-p62-laterne-${def.id}-kopfkappe`;
+    cyl(head, 0.03, 0.03, 0.06, lanternIronMat, 0, LN.headY1 - 0.03, 0, 10)
+      .name = `farm-shop-p62-laterne-${def.id}-kopfspitze`;
+  }
+  const lanternMaterials = [lanternMat];
+  root.userData.groupCount = root.children.length;
+  root.userData.barnCount = 1;
+  root.userData.fruitStallCount = 1;
+  root.userData.fruitCrateCount = BA.crates.count;
+  root.userData.weighbridgeCount = 1;
+  root.userData.weighCabinCount = 1;
+  root.userData.selfServiceHutCount = 1;
+  root.userData.honeyCrateCount = SB.crates.honeyCount;
+  root.userData.potatoCrateCount = SB.crates.potatoCount;
+  root.userData.sbCrateCount = SB.crates.count;
+  root.userData.lanternCount = L.lanterns.length;
+  root.userData.barnGroundY = barnGy;
+  root.userData.weighGroundY = weighGy;
+  root.userData.cabinGroundY = cabinGy;
+  root.userData.hutGroundY = hutGy;
+  root.userData.lanternGroundY = lanternGroundY;
+  root.userData.signMaterials = signMaterials;
+  root.userData.windowMaterials = windowMaterials;
+  root.userData.lanternMaterials = lanternMaterials;
+  root.traverse((o) => { o.userData.isDynamicEffect = true; });
+  return root;
+}
+/* Schaltet Hofladen-Schild und Obstwiesen-Laternen ueber
+   farmShopP62GlowAt (tags 0,35, abends/nachts 2,2) und das
+   Ablesefenster ueber denselben Tag/Nacht-Pegel plus feines
+   Flackern ueber elapsed (Amplitude 0,06). 0 neue
+   PointLights. Nicht-finite Werte fallen auf Tag
+   (12:00 Uhr) bzw. 0 s zurueck. Ohne Baum: Zaehler 0, die
+   Intensitaeten trotzdem als reine Regeln zurueckgegeben. */
+export function updateFarmShopP62(p62, hour, elapsed) {
+  const glowIntensity = farmShopP62GlowAt(hour);
+  const night = ruralLightOnAt(hour);
+  const WIN = FARM_SHOP_P62_CFG.weighCabin.window;
+  const eRaw = Number(elapsed);
+  const eNorm = Number.isFinite(eRaw) ? eRaw : 0;
+  const windowBase = night ? WIN.nightIntensity : WIN.dayIntensity;
+  const windowFlicker = WIN.flickerAmp * Math.sin(eNorm * 9.3 + 0.4);
+  const windowIntensity = Math.max(0, windowBase + windowFlicker);
+  let signFaces = 0;
+  let windowFaces = 0;
+  let lanternHeads = 0;
+  if (p62 && typeof p62.traverse === 'function') {
+    p62.traverse((o) => {
+      if (!o || !o.userData || !o.material || !('emissiveIntensity' in o.material)) return;
+      if (o.userData.isFarmShopP62Sign) {
+        o.material.emissiveIntensity = glowIntensity;
+        signFaces++;
+      }
+      if (o.userData.isFarmShopP62Window) {
+        o.material.emissiveIntensity = windowIntensity;
+        windowFaces++;
+      }
+      if (o.userData.isFarmShopP62LanternHead) {
+        o.material.emissiveIntensity = glowIntensity;
+        lanternHeads++;
+      }
+    });
+  }
+  return {
+    signFaces, windowFaces, lanternHeads,
+    glowIntensity, windowIntensity, windowFlicker
+  };
+}
+/* Grafik-Detail Pfeiler 63 (1:1-Massstab, Spieler 1,75 m):
+   Historische Klinker-Dorfschmiede "ALTE SCHMIEDE HESEPE" mit
+   roten Klinker-Waenden (3,25 m), offenem Torbogen (2,55 m),
+   Satteldach bis 4,40 m, hohem Schmiede-Schornstein bis 5,60 m,
+   flackernd gluehendem Schmiedefeuer (0,85..1,45 m) und
+   Schmiedeschild (2,65..3,05 m), ueberdachtem Amboss- und
+   Beschlag-Vorplatz (Holzvordach 2,85 m auf 4 Pfosten,
+   Eichen-Ambossklotz mit Stahl-Amboss 0,95 m, Wasser-Loeschtrog
+   0,72 m, Werkzeug-Staender 1,55 m), schmiedeeisernem
+   Einfahrtstor (2 Klinker-Pfeiler 2,35 m, Torfluegel 1,85 m)
+   mit ueberdachtem Kohlenbunker (1,45 m) und 4 schmiedeeisernen
+   Hof-Laternen (3,20 m, Laternenkopf 2,95..3,20 m) als EINE
+   Gruppe `hesepe-blacksmith-p63`
+   (userData.isDynamicEffect = true, 0 neue PointLights). Alle
+   Hoehen stehen exakt ab heightAt(x, z) (Standard: groundHeightAt);
+   Schmiedeschild und Laternenkoepfe laufen ueber
+   blacksmithP63GlowAt (Tag/Nacht), das Schmiedefeuer flackert
+   ueber elapsed in updateBlacksmithP63. Das statische
+   Mesh-Budget bleibt unveraendert 353/27/3985. */
+export const BLACKSMITH_P63_CFG = {
+  reference: { playerH: 1.75 },
+  clearance: { minRoadClearM: 4.5, minTrackClearM: 4.5 },
+  forge: {
+    wallH: 3.25, wallTopY: 3.25, wallW: 8.6, wallD: 5.2, wallT: 0.24,
+    archH: 2.55, archW: 2.6,
+    roofTopY: 4.4, roofRun: 3.15, roofRise: 1.15, roofEaveY: 3.25,
+    roofThick: 0.12, roofW: 9.3,
+    gableBaseY: 3.25, gableH: 1.15,
+    chimneyX: 2.6, chimneyBottomY: 2.2, chimneyTopY: 5.6,
+    shaftTopY: 5.52, shaftSize: 0.7, capSize: 1.0, capH: 0.08,
+    fire: {
+      y0: 0.85, y1: 1.45, w: 1.4,
+      dayIntensity: 1.4, nightIntensity: 2.6, flickerAmp: 0.3
+    },
+    sign: {
+      text: 'ALTE SCHMIEDE HESEPE', panelY0: 2.65, panelY1: 3.05,
+      panelW: 3.4, panelH: 0.4, dayIntensity: 0.35, nightIntensity: 2.2
+    },
+    clinkerColor: 0x9a4a34, clinkerDarkColor: 0x7d3a2a,
+    roofColor: 0x8a3b2e, timberColor: 0x5d4526, stoneColor: 0x8a8578,
+    ironColor: 0x2b2f2c, coalColor: 0x1f1f22, glassDarkColor: 0x24382c
+  },
+  yard: {
+    canopyPostTopY: 2.73, canopyTopY: 2.85, canopyThick: 0.12,
+    canopyW: 6.8, canopyD: 3.8, postX: 2.9, postZ: 1.5, postSize: 0.16,
+    beamY0: 2.55, beamY1: 2.73, beamThick: 0.14,
+    roofColor: 0x6e3a2a, postColor: 0x5d4526, oakColor: 0x8a6a3d,
+    steelColor: 0x8f959c, ironColor: 0x2b2f2c, waterColor: 0x3d6b6e,
+    anvil: { topY: 0.95, stumpH: 0.55, stumpX: -1.6, stumpZ: 0.4 },
+    trough: { topY: 0.72, x: 1.3, z: 0.6 },
+    toolStand: { topY: 1.55, x: 2.35, z: -0.9, postX: 0.55, hammerCount: 3 }
+  },
+  gate: {
+    pillarH: 2.35, pillarX: 2.1, pillarSize: 0.55, pillarShaftTopY: 2.15,
+    capSize: 0.7, capH: 0.2, clearW: 3.65,
+    wingTopY: 1.85, wingLen: 1.72, wingCount: 2,
+    clinkerColor: 0x9a4a34, clinkerDarkColor: 0x7d3a2a,
+    stoneColor: 0x8a8578, ironColor: 0x2b2f2c
+  },
+  bunker: {
+    topY: 1.45, wallTopY: 1.33, roofThick: 0.12,
+    w: 3.4, d: 2.6, frontWallTopY: 0.55,
+    clinkerDarkColor: 0x7d3a2a, timberColor: 0x5d4526,
+    roofColor: 0x6e3a2a, coalColor: 0x1f1f22
+  },
+  lanterns: {
+    count: 4, totalH: 3.2, headY0: 2.95, headY1: 3.2, headH: 0.25,
+    shaftTopY: 2.95, baseH: 0.25,
+    ironColor: 0x2b2f2c, glassColor: 0xffd9a0,
+    dayIntensity: 0.35, nightIntensity: 2.2
+  }
+};
+export const BLACKSMITH_P63_LAYOUT = {
+  forge: {
+    id: 'alte-schmiede-hesepe', label: 'Historische Klinker-Dorfschmiede ALTE SCHMIEDE HESEPE',
+    x: 120, z: 56, ry: 0, footprintR: 5.9, roadDistM: 24, trackDistM: 240,
+    footprint: { hw: 4.8, hd: 3.3 }
+  },
+  yard: {
+    id: 'amboss-beschlag-vorplatz', label: 'Überdachter Amboss- und Beschlag-Vorplatz',
+    x: 120, z: 61.8, ry: 0, footprintR: 4.3, roadDistM: 29.8, trackDistM: 240,
+    footprint: { hw: 3.6, hd: 2.2 }
+  },
+  gate: {
+    id: 'schmiedeeisen-einfahrtstor', label: 'Schmiedeeisernes Einfahrtstor mit Kohlenbunker',
+    x: 120, z: 67, ry: 0, footprintR: 2.9, roadDistM: 35, trackDistM: 240,
+    footprint: { hw: 2.7, hd: 0.8 }
+  },
+  bunker: {
+    id: 'kohlenbunker', label: 'Überdachter Kohlenbunker',
+    x: 127, z: 61.8, ry: 0, footprintR: 2.5, roadDistM: 29.8, trackDistM: 233,
+    footprint: { hw: 1.9, hd: 1.5 }
+  },
+  lanterns: [
+    {
+      id: 'schmiede-laterne-1', label: 'Schmiedeeiserne Hof-Laterne Nordwest',
+      x: 114, z: 54, ry: 0, footprintR: 0.65, roadDistM: 22, trackDistM: 246,
+      footprint: { hw: 0.45, hd: 0.45 }
+    },
+    {
+      id: 'schmiede-laterne-2', label: 'Schmiedeeiserne Hof-Laterne Nordost',
+      x: 126, z: 54, ry: 0, footprintR: 0.65, roadDistM: 22, trackDistM: 234,
+      footprint: { hw: 0.45, hd: 0.45 }
+    },
+    {
+      id: 'schmiede-laterne-3', label: 'Schmiedeeiserne Hof-Laterne Südwest',
+      x: 114, z: 66, ry: 0, footprintR: 0.65, roadDistM: 34, trackDistM: 246,
+      footprint: { hw: 0.45, hd: 0.45 }
+    },
+    {
+      id: 'schmiede-laterne-4', label: 'Schmiedeeiserne Hof-Laterne Südost',
+      x: 126, z: 66, ry: 0, footprintR: 0.65, roadDistM: 34, trackDistM: 234,
+      footprint: { hw: 0.45, hd: 0.45 }
+    }
+  ]
+};
+export function blacksmithP63GlowAt(hour) {
+  return ruralLightOnAt(hour)
+    ? BLACKSMITH_P63_CFG.lanterns.nightIntensity
+    : BLACKSMITH_P63_CFG.lanterns.dayIntensity;
+}
+/* Alle Teile als EINE Gruppe `hesepe-blacksmith-p63`
+   (userData.isDynamicEffect = true, 0 neue PointLights) mit
+   7 Untergruppen (Dorfschmiede, Amboss-Vorplatz, Einfahrtstor
+   mit Kohlenbunker und 4 Hof-Laternen). Jede Untergruppe
+   steht exakt auf heightAt(x, z) (Standard: groundHeightAt)
+   und traegt kind/id/label/x/z/ry/groundY/Fussabdruck in ihren
+   userData; Schmiedeschild und Laternenkoepfe werden von
+   updateBlacksmithP63 ueber blacksmithP63GlowAt, das
+   Schmiedefeuer ueber elapsed (Flackern) geschaltet. */
+export function createBlacksmithP63(heightAt = groundHeightAt) {
+  const hAt = typeof heightAt === 'function' ? heightAt : groundHeightAt;
+  const C = BLACKSMITH_P63_CFG;
+  const L = BLACKSMITH_P63_LAYOUT;
+  const root = new THREE.Group();
+  root.name = 'hesepe-blacksmith-p63';
+  root.userData.isDynamicEffect = true;
+  const part = (parent, w, h, d, mat, x, y, z, ry = 0) => {
+    const m = boxMesh(parent, w, h, d, mat, x, y, z, ry);
+    m.castShadow = true;
+    return m;
+  };
+  const cyl = (parent, rTop, rBot, h, mat, x, y, z, seg = 14) => {
+    const m = new THREE.Mesh(new THREE.CylinderGeometry(rTop, rBot, h, seg), mat);
+    m.position.set(x, y, z);
+    m.castShadow = true;
+    m.receiveShadow = true;
+    parent.add(m);
+    return m;
+  };
+  const sub = (parent, name, userData) => {
+    const g = new THREE.Group();
+    g.name = name;
+    g.userData = { isDynamicEffect: true, isBlacksmithP63: true, ...userData };
+    parent.add(g);
+    return g;
+  };
+  const makeFaceMat = (canvasW, canvasH, draw, fallbackColor, emissiveHex, dayIntensity) => {
+    if (typeof document !== 'undefined' && document.createElement) {
+      const cv = document.createElement('canvas');
+      cv.width = canvasW;
+      cv.height = canvasH;
+      draw(cv.getContext('2d'), canvasW, canvasH);
+      const tex = new THREE.CanvasTexture(cv);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      tex.anisotropy = 4;
+      return new THREE.MeshStandardMaterial({
+        map: tex, emissive: 0xffffff, emissiveMap: tex,
+        emissiveIntensity: dayIntensity, roughness: 0.4, metalness: 0
+      });
+    }
+    return new THREE.MeshStandardMaterial({
+      color: fallbackColor, emissive: emissiveHex,
+      emissiveIntensity: dayIntensity, roughness: 0.4, metalness: 0
+    });
+  };
+  const roofSlabs = (parent, ridgeTopY, run, rise, thick, widthX, mat, namePrefix) => {
+    const ang = Math.atan2(rise, run);
+    const len = Math.hypot(run, rise);
+    const halfY = (thick * Math.cos(ang) + len * Math.sin(ang)) / 2;
+    const cy = ridgeTopY - halfY;
+    const slabSued = part(parent, widthX, thick, len, mat, 0, cy, run / 2);
+    slabSued.name = `${namePrefix}-sued`;
+    slabSued.rotation.x = ang;
+    const slabNord = part(parent, widthX, thick, len, mat, 0, cy, -run / 2);
+    slabNord.name = `${namePrefix}-nord`;
+    slabNord.rotation.x = -ang;
+    const ridge = part(parent, widthX, 0.12, 0.34, mat, 0, ridgeTopY - 0.06, 0);
+    ridge.name = `${namePrefix}-firstbalken`;
+    return { slabSued, slabNord, ridge, angle: ang };
+  };
+  /* ----- (1) Historische Klinker-Dorfschmiede, Dach 4,40 m ----- */
+  const FG = C.forge;
+  const forgeDef = L.forge;
+  const forgeGy = hAt(forgeDef.x, forgeDef.z);
+  const forge = sub(root, 'alte-schmiede-p63', {
+    kind: 'dorfschmiede', id: forgeDef.id, label: forgeDef.label,
+    x: forgeDef.x, z: forgeDef.z, ry: forgeDef.ry, groundY: forgeGy,
+    footprint: forgeDef.footprint, footprintR: forgeDef.footprintR,
+    roadDistM: forgeDef.roadDistM, trackDistM: forgeDef.trackDistM,
+    wallTopY: forgeGy + FG.wallTopY, archTopY: forgeGy + FG.archH,
+    roofTopY: forgeGy + FG.roofTopY, chimneyTopY: forgeGy + FG.chimneyTopY,
+    fireBottomY: forgeGy + FG.fire.y0, fireTopY: forgeGy + FG.fire.y1,
+    signBottomY: forgeGy + FG.sign.panelY0, signTopY: forgeGy + FG.sign.panelY1
+  });
+  forge.position.set(forgeDef.x, forgeGy, forgeDef.z);
+  forge.rotation.y = forgeDef.ry || 0;
+  const clinkerMat = stdMat(FG.clinkerColor, 0.95, 0);
+  const clinkerDarkMat = stdMat(FG.clinkerDarkColor, 0.95, 0);
+  const forgeRoofMat = stdMat(FG.roofColor, 0.9, 0);
+  const forgeTimberMat = stdMat(FG.timberColor, 0.85, 0);
+  const forgeStoneMat = stdMat(FG.stoneColor, 0.96, 0);
+  const forgeIronMat = stdMat(FG.ironColor, 0.5, 0.6);
+  const forgeGlassMat = stdMat(FG.glassDarkColor, 0.25, 0.25);
+  const floor = part(forge, FG.wallW, 0.12, FG.wallD, forgeStoneMat, 0, 0.06, 0);
+  floor.name = 'blacksmith-p63-forge-boden';
+  floor.castShadow = false;
+  part(forge, FG.wallW, FG.wallH, FG.wallT, clinkerMat, 0, FG.wallH / 2, -2.48)
+    .name = 'blacksmith-p63-forge-wand-back';
+  for (const [sx, stag] of [[-1, 'west'], [1, 'ost']]) {
+    part(forge, FG.wallT, FG.wallH, FG.wallD, clinkerMat, sx * 4.18, FG.wallH / 2, 0)
+      .name = `blacksmith-p63-forge-wand-${stag}`;
+  }
+  for (const [sx, stag] of [[-1, 'west'], [1, 'ost']]) {
+    part(forge, 3.0, FG.wallH, FG.wallT, clinkerMat, sx * 2.8, FG.wallH / 2, 2.48)
+      .name = `blacksmith-p63-forge-wand-front-${stag}`;
+    part(forge, 3.0, 0.5, 0.3, clinkerDarkMat, sx * 2.8, 0.25, 2.48)
+      .name = `blacksmith-p63-forge-sockel-front-${stag}`;
+    part(forge, 0.9, 1.1, 0.06, forgeGlassMat, sx * 2.8, 1.7, 2.62)
+      .name = `blacksmith-p63-forge-fenster-front-${stag}`;
+    part(forge, 0.98, 0.08, 0.04, forgeTimberMat, sx * 2.8, 1.7, 2.66)
+      .name = `blacksmith-p63-forge-fensterkreuz-${stag}-waagerecht`;
+    part(forge, 0.08, 1.18, 0.04, forgeTimberMat, sx * 2.8, 1.7, 2.66)
+      .name = `blacksmith-p63-forge-fensterkreuz-${stag}-senkrecht`;
+  }
+  part(forge, FG.wallW, 0.5, 0.3, clinkerDarkMat, 0, 0.25, -2.48)
+    .name = 'blacksmith-p63-forge-sockel-back';
+  for (const [sx, stag] of [[-1, 'west'], [1, 'ost']]) {
+    part(forge, 0.3, 0.5, FG.wallD, clinkerDarkMat, sx * 4.18, 0.25, 0)
+      .name = `blacksmith-p63-forge-sockel-${stag}`;
+    part(forge, 0.06, 1.1, 0.9, forgeGlassMat, sx * 4.32, 1.7, 0)
+      .name = `blacksmith-p63-forge-fenster-${stag}`;
+  }
+  part(forge, FG.archW, FG.wallTopY - FG.archH, FG.wallT, clinkerMat,
+    0, (FG.archH + FG.wallTopY) / 2, 2.48)
+    .name = 'blacksmith-p63-forge-torbogen-sturz';
+  for (const [sx, stag] of [[-1, 'west'], [1, 'ost']]) {
+    part(forge, 0.16, FG.archH, 0.1, forgeTimberMat, sx * 1.38, FG.archH / 2, 2.62)
+      .name = `blacksmith-p63-forge-torbogen-pfosten-${stag}`;
+  }
+  part(forge, 2.92, 0.18, 0.1, forgeTimberMat, 0, FG.archH + 0.09, 2.62)
+    .name = 'blacksmith-p63-forge-torbogen-balken';
+  const gableShape = new THREE.Shape();
+  gableShape.moveTo(-2.6, 0);
+  gableShape.lineTo(2.6, 0);
+  gableShape.lineTo(0, FG.gableH);
+  gableShape.closePath();
+  const gable = new THREE.Mesh(
+    new THREE.ExtrudeGeometry(gableShape, { depth: FG.wallW, bevelEnabled: false }),
+    clinkerMat);
+  gable.name = 'blacksmith-p63-forge-giebel';
+  gable.rotation.y = Math.PI / 2;
+  gable.position.set(-FG.wallW / 2, FG.gableBaseY, 0);
+  gable.castShadow = true;
+  gable.receiveShadow = true;
+  forge.add(gable);
+  const forgeRoof = roofSlabs(forge, FG.roofTopY, FG.roofRun, FG.roofRise,
+    FG.roofThick, FG.roofW, forgeRoofMat, 'blacksmith-p63-forge-dach');
+  forgeRoof.ridge.material = forgeTimberMat;
+  const fShaftH = FG.shaftTopY - FG.chimneyBottomY;
+  part(forge, FG.shaftSize, fShaftH, FG.shaftSize, clinkerMat,
+    FG.chimneyX, FG.chimneyBottomY + fShaftH / 2, 0)
+    .name = 'blacksmith-p63-forge-schornstein';
+  part(forge, FG.capSize, FG.capH, FG.capSize, forgeStoneMat,
+    FG.chimneyX, FG.chimneyTopY - FG.capH / 2, 0)
+    .name = 'blacksmith-p63-forge-schornsteinkappe';
+  const hearth = sub(forge, 'schmiedeherd', {
+    kind: 'schmiedeherd', id: forgeDef.id, label: forgeDef.label,
+    x: forgeDef.x, z: forgeDef.z + 1.55, ry: 0, groundY: forgeGy,
+    fireBottomY: forgeGy + FG.fire.y0, fireTopY: forgeGy + FG.fire.y1
+  });
+  hearth.position.set(0, 0, 1.55);
+  part(hearth, 1.8, 1.3, 0.9, clinkerDarkMat, 0, 0.77, 0)
+    .name = 'blacksmith-p63-forge-herd-block';
+  part(hearth, 1.95, 0.1, 1.0, forgeStoneMat, 0, 1.47, 0)
+    .name = 'blacksmith-p63-forge-herd-platte';
+  const fireMat = new THREE.MeshStandardMaterial({
+    color: 0x3a1c08, emissive: 0xff6a1a, emissiveIntensity: FG.fire.dayIntensity,
+    roughness: 0.7, metalness: 0
+  });
+  const coalMatF = stdMat(FG.coalColor, 0.9, 0.05);
+  const coalBed = part(hearth, 1.3, 0.08, 0.5, coalMatF, 0, 0.81, 0.3);
+  coalBed.name = 'blacksmith-p63-forge-feuer-kohlebett';
+  coalBed.castShadow = false;
+  coalBed.userData = {
+    isBlacksmithP63: true, isBlacksmithP63ForgeFire: true,
+    kind: 'schmiedefeuer', id: forgeDef.id, bottomY: 0.77, topY: 0.85
+  };
+  const fireGlowH = FG.fire.y1 - FG.fire.y0;
+  const fireGlow = part(hearth, FG.fire.w, fireGlowH, 0.08, fireMat,
+    0, (FG.fire.y0 + FG.fire.y1) / 2, 0.49);
+  fireGlow.name = 'blacksmith-p63-forge-feuer-glut';
+  fireGlow.castShadow = false;
+  fireGlow.userData = {
+    isBlacksmithP63: true, isBlacksmithP63ForgeFire: true,
+    kind: 'schmiedefeuer', id: forgeDef.id, bottomY: FG.fire.y0, topY: FG.fire.y1
+  };
+  for (let ci = 0; ci < 3; ci++) {
+    const lump = cyl(hearth, 0.08, 0.1, 0.14, fireMat, -0.4 + ci * 0.4, 0.92, 0.42, 8);
+    lump.name = `blacksmith-p63-forge-feuer-kohle-${ci}`;
+    lump.castShadow = false;
+    lump.userData = {
+      isBlacksmithP63: true, isBlacksmithP63ForgeFire: true,
+      kind: 'schmiedefeuer', id: forgeDef.id, bottomY: 0.85, topY: 0.99
+    };
+  }
+  const hoodF = cyl(hearth, 0.35, 1.05, 0.7, forgeIronMat, 0, 1.77, 0, 4);
+  hoodF.name = 'blacksmith-p63-forge-herd-haube';
+  hoodF.rotation.y = Math.PI / 4;
+  part(hearth, 0.5, 1.0, 0.5, clinkerMat, 0, 2.62, 0)
+    .name = 'blacksmith-p63-forge-herd-abzug';
+  const bellows = sub(hearth, 'blasebalg', {
+    kind: 'blasebalg', id: forgeDef.id, label: forgeDef.label,
+    x: forgeDef.x + 1.35, z: forgeDef.z + 1.55, ry: 0, groundY: forgeGy, topY: forgeGy + 1.1
+  });
+  bellows.position.set(1.35, 0, 0.1);
+  part(bellows, 0.62, 0.08, 0.45, forgeTimberMat, 0, 0.62, 0)
+    .name = 'blacksmith-p63-forge-blasebalg-brett-unten';
+  part(bellows, 0.62, 0.08, 0.45, forgeTimberMat, 0, 0.98, 0)
+    .name = 'blacksmith-p63-forge-blasebalg-brett-oben';
+  part(bellows, 0.5, 0.3, 0.36, coalMatF, 0, 0.8, 0)
+    .name = 'blacksmith-p63-forge-blasebalg-leder';
+  part(bellows, 0.12, 0.62, 0.12, forgeTimberMat, -0.2, 0.31, 0.12)
+    .name = 'blacksmith-p63-forge-blasebalg-bein-west';
+  part(bellows, 0.12, 0.62, 0.12, forgeTimberMat, 0.2, 0.31, -0.12)
+    .name = 'blacksmith-p63-forge-blasebalg-bein-ost';
+  const SG = FG.sign;
+  const signMat = makeFaceMat(1024, 144, (g, Wp, Hp) => {
+    g.fillStyle = '#2e1c10';
+    g.fillRect(0, 0, Wp, Hp);
+    g.strokeStyle = '#f3e9cf';
+    g.lineWidth = 8;
+    g.strokeRect(10, 10, Wp - 20, Hp - 20);
+    g.fillStyle = '#f3e9cf';
+    g.font = '900 76px Arial, sans-serif';
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.fillText(SG.text, Wp / 2, Hp / 2 + 4, Wp - 80);
+  }, 0x4a2f1d, 0xffe2b0, SG.dayIntensity);
+  const signCY = (SG.panelY0 + SG.panelY1) / 2;
+  part(forge, SG.panelW, SG.panelH, 0.06, forgeTimberMat, 0, signCY, 2.66)
+    .name = 'blacksmith-p63-forge-schild-traeger';
+  const signFace = new THREE.Mesh(new THREE.PlaneGeometry(SG.panelW, SG.panelH), signMat);
+  signFace.name = 'blacksmith-p63-forge-schild-alte-schmiede';
+  signFace.position.set(0, signCY, 2.7);
+  signFace.castShadow = false;
+  signFace.userData = {
+    isBlacksmithP63: true, isBlacksmithP63Sign: true,
+    kind: 'schmiedeschild', id: forgeDef.id, bottomY: SG.panelY0, topY: SG.panelY1
+  };
+  forge.add(signFace);
+  for (const hx of [-1.4, 1.4]) {
+    part(forge, 0.08, 0.2, 0.08, forgeIronMat, hx, SG.panelY1 + 0.1, 2.66)
+      .name = 'blacksmith-p63-forge-schild-halter';
+  }
+  const signMaterials = [signMat];
+  const fireMaterials = [fireMat];
+  /* ----- (2) Ueberdachter Amboss- und Beschlag-Vorplatz ----- */
+  const YD = C.yard;
+  const yardDef = L.yard;
+  const yardGy = hAt(yardDef.x, yardDef.z);
+  const yard = sub(root, 'amboss-vorplatz-p63', {
+    kind: 'ambossBeschlagVorplatz', id: yardDef.id, label: yardDef.label,
+    x: yardDef.x, z: yardDef.z, ry: yardDef.ry, groundY: yardGy,
+    footprint: yardDef.footprint, footprintR: yardDef.footprintR,
+    roadDistM: yardDef.roadDistM, trackDistM: yardDef.trackDistM,
+    canopyTopY: yardGy + YD.canopyTopY, postTopY: yardGy + YD.canopyPostTopY,
+    anvilTopY: yardGy + YD.anvil.topY, troughTopY: yardGy + YD.trough.topY,
+    toolStandTopY: yardGy + YD.toolStand.topY, postCount: 4
+  });
+  yard.position.set(yardDef.x, yardGy, yardDef.z);
+  yard.rotation.y = yardDef.ry || 0;
+  const yardPostMat = stdMat(YD.postColor, 0.85, 0);
+  const yardRoofMat = stdMat(YD.roofColor, 0.9, 0);
+  const oakMat = stdMat(YD.oakColor, 0.9, 0);
+  const steelMat = stdMat(YD.steelColor, 0.35, 0.75);
+  const yardIronMat = stdMat(YD.ironColor, 0.5, 0.6);
+  const yardStoneMat = stdMat(FG.stoneColor, 0.96, 0);
+  for (const [px, pz, ptag] of [[-YD.postX, -YD.postZ, 'nordwest'], [YD.postX, -YD.postZ, 'nordost'], [-YD.postX, YD.postZ, 'suedwest'], [YD.postX, YD.postZ, 'suedost']]) {
+    part(yard, YD.postSize, YD.canopyPostTopY, YD.postSize, yardPostMat,
+      px, YD.canopyPostTopY / 2, pz)
+      .name = `blacksmith-p63-vorplatz-pfosten-${ptag}`;
+    part(yard, 0.34, 0.18, 0.34, yardStoneMat, px, 0.09, pz)
+      .name = `blacksmith-p63-vorplatz-pfostenfuss-${ptag}`;
+  }
+  const yardBeamH = YD.beamY1 - YD.beamY0;
+  for (const [pz, btag] of [[-YD.postZ, 'nord'], [YD.postZ, 'sued']]) {
+    part(yard, YD.postX * 2 + YD.postSize, yardBeamH, YD.beamThick, yardPostMat,
+      0, YD.beamY0 + yardBeamH / 2, pz)
+      .name = `blacksmith-p63-vorplatz-balken-${btag}`;
+  }
+  for (const [px, btag] of [[-YD.postX, 'west'], [YD.postX, 'ost']]) {
+    part(yard, YD.beamThick, yardBeamH, YD.postZ * 2 + YD.postSize, yardPostMat,
+      px, YD.beamY0 + yardBeamH / 2, 0)
+      .name = `blacksmith-p63-vorplatz-balken-${btag}`;
+  }
+  part(yard, YD.canopyW, YD.canopyThick, YD.canopyD, yardRoofMat,
+    0, YD.canopyPostTopY + YD.canopyThick / 2, 0)
+    .name = 'blacksmith-p63-vorplatz-dach';
+  const anvilSt = sub(yard, 'amboss-station', {
+    kind: 'ambossStation', id: yardDef.id, label: yardDef.label,
+    x: yardDef.x + YD.anvil.stumpX, z: yardDef.z + YD.anvil.stumpZ, ry: 0,
+    groundY: yardGy, topY: yardGy + YD.anvil.topY
+  });
+  anvilSt.position.set(YD.anvil.stumpX, 0, YD.anvil.stumpZ);
+  cyl(anvilSt, 0.24, 0.28, YD.anvil.stumpH, oakMat, 0, YD.anvil.stumpH / 2, 0, 14)
+    .name = 'blacksmith-p63-amboss-klotz';
+  cyl(anvilSt, 0.29, 0.29, 0.08, yardIronMat, 0, 0.12, 0, 14)
+    .name = 'blacksmith-p63-amboss-klotz-band';
+  part(anvilSt, 0.52, 0.12, 0.3, steelMat, 0, 0.61, 0)
+    .name = 'blacksmith-p63-amboss-fuss';
+  part(anvilSt, 0.3, 0.13, 0.22, steelMat, 0, 0.735, 0)
+    .name = 'blacksmith-p63-amboss-taillenstueck';
+  part(anvilSt, 0.66, 0.15, 0.26, steelMat, 0, 0.875, 0)
+    .name = 'blacksmith-p63-amboss-platte';
+  const horn = cyl(anvilSt, 0.035, 0.075, 0.34, steelMat, 0.48, 0.875, 0, 10);
+  horn.rotation.z = -Math.PI / 2;
+  horn.name = 'blacksmith-p63-amboss-horn';
+  part(anvilSt, 0.14, 0.12, 0.24, steelMat, -0.38, 0.89, 0)
+    .name = 'blacksmith-p63-amboss-ambossende';
+  const troughSt = sub(yard, 'loeschtrog-station', {
+    kind: 'wasserLoeschtrog', id: yardDef.id, label: yardDef.label,
+    x: yardDef.x + YD.trough.x, z: yardDef.z + YD.trough.z, ry: 0,
+    groundY: yardGy, topY: yardGy + YD.trough.topY
+  });
+  troughSt.position.set(YD.trough.x, 0, YD.trough.z);
+  const troughWoodMat = stdMat(0x6b4f2a, 0.85, 0);
+  for (const [lx, lz, ltag] of [[-0.45, -0.18, 'nordwest'], [0.45, -0.18, 'nordost'], [-0.45, 0.18, 'suedwest'], [0.45, 0.18, 'suedost']]) {
+    part(troughSt, 0.09, 0.45, 0.09, troughWoodMat, lx, 0.225, lz)
+      .name = `blacksmith-p63-loeschtrog-bein-${ltag}`;
+  }
+  part(troughSt, 1.1, 0.27, 0.06, troughWoodMat, 0, 0.585, -0.245)
+    .name = 'blacksmith-p63-loeschtrog-wanne-nord';
+  part(troughSt, 1.1, 0.27, 0.06, troughWoodMat, 0, 0.585, 0.245)
+    .name = 'blacksmith-p63-loeschtrog-wanne-sued';
+  for (const [sx, stag] of [[-1, 'west'], [1, 'ost']]) {
+    part(troughSt, 0.06, 0.27, 0.43, troughWoodMat, sx * 0.52, 0.585, 0)
+      .name = `blacksmith-p63-loeschtrog-wanne-${stag}`;
+  }
+  part(troughSt, 1.0, 0.06, 0.45, troughWoodMat, 0, 0.48, 0)
+    .name = 'blacksmith-p63-loeschtrog-boden';
+  const troughWater = part(troughSt, 0.98, 0.03, 0.43, stdMat(YD.waterColor, 0.15, 0.05), 0, 0.645, 0);
+  troughWater.name = 'blacksmith-p63-loeschtrog-wasser';
+  troughWater.castShadow = false;
+  const standSt = sub(yard, 'werkzeug-staender', {
+    kind: 'werkzeugStaender', id: yardDef.id, label: yardDef.label,
+    x: yardDef.x + YD.toolStand.x, z: yardDef.z + YD.toolStand.z, ry: 0,
+    groundY: yardGy, topY: yardGy + YD.toolStand.topY
+  });
+  standSt.position.set(YD.toolStand.x, 0, YD.toolStand.z);
+  for (const [sx, stag] of [[-1, 'west'], [1, 'ost']]) {
+    part(standSt, 0.1, YD.toolStand.topY, 0.1, yardPostMat, sx * YD.toolStand.postX, YD.toolStand.topY / 2, 0)
+      .name = `blacksmith-p63-werkzeugstaender-pfosten-${stag}`;
+    part(standSt, 0.24, 0.08, 0.3, yardIronMat, sx * YD.toolStand.postX, 0.04, 0)
+      .name = `blacksmith-p63-werkzeugstaender-fuss-${stag}`;
+  }
+  part(standSt, 1.25, 0.12, 0.1, yardPostMat, 0, YD.toolStand.topY - 0.06, 0)
+    .name = 'blacksmith-p63-werkzeugstaender-querbalken-oben';
+  part(standSt, 1.25, 0.12, 0.08, yardPostMat, 0, 0.81, 0)
+    .name = 'blacksmith-p63-werkzeugstaender-querbalken-mitte';
+  for (let hi = 0; hi < YD.toolStand.hammerCount; hi++) {
+    const hx = -0.35 + hi * 0.35;
+    cyl(standSt, 0.025, 0.03, 0.5, oakMat, hx, 1.18, 0.09, 8)
+      .name = `blacksmith-p63-werkzeug-${hi}-stiel`;
+    part(standSt, 0.17, 0.1, 0.1, steelMat, hx, 0.98, 0.09)
+      .name = `blacksmith-p63-werkzeug-${hi}-kopf`;
+  }
+  for (let ti = 0; ti < 2; ti++) {
+    const tx = -0.2 + ti * 0.4;
+    part(standSt, 0.05, 0.42, 0.03, yardIronMat, tx - 0.04, 0.56, 0.08)
+      .name = `blacksmith-p63-werkzeug-zange-${ti}-links`;
+    part(standSt, 0.05, 0.42, 0.03, yardIronMat, tx + 0.04, 0.56, 0.08)
+      .name = `blacksmith-p63-werkzeug-zange-${ti}-rechts`;
+  }
+  /* ----- (3) Schmiedeeisernes Einfahrtstor und Kohlenbunker ----- */
+  const GT = C.gate;
+  const gateDef = L.gate;
+  const gateGy = hAt(gateDef.x, gateDef.z);
+  const gate = sub(root, 'einfahrtstor-p63', {
+    kind: 'einfahrtstor', id: gateDef.id, label: gateDef.label,
+    x: gateDef.x, z: gateDef.z, ry: gateDef.ry, groundY: gateGy,
+    footprint: gateDef.footprint, footprintR: gateDef.footprintR,
+    roadDistM: gateDef.roadDistM, trackDistM: gateDef.trackDistM,
+    pillarTopY: gateGy + GT.pillarH, wingTopY: gateGy + GT.wingTopY,
+    pillarCount: 2, wingCount: GT.wingCount, clearW: GT.clearW
+  });
+  gate.position.set(gateDef.x, gateGy, gateDef.z);
+  gate.rotation.y = gateDef.ry || 0;
+  const gateClinkerMat = stdMat(GT.clinkerColor, 0.95, 0);
+  const gateClinkerDarkMat = stdMat(GT.clinkerDarkColor, 0.95, 0);
+  const gateStoneMat = stdMat(GT.stoneColor, 0.96, 0);
+  const gateIronMat = stdMat(GT.ironColor, 0.5, 0.65);
+  for (const [sx, stag] of [[-1, 'west'], [1, 'ost']]) {
+    const px = sx * GT.pillarX;
+    part(gate, GT.pillarSize + 0.1, 0.25, GT.pillarSize + 0.1, gateClinkerDarkMat, px, 0.125, 0)
+      .name = `blacksmith-p63-torpfeiler-${stag}-sockel`;
+    part(gate, GT.pillarSize, GT.pillarShaftTopY, GT.pillarSize, gateClinkerMat, px, GT.pillarShaftTopY / 2, 0)
+      .name = `blacksmith-p63-torpfeiler-${stag}`;
+    part(gate, GT.capSize, GT.capH, GT.capSize, gateStoneMat, px, GT.pillarShaftTopY + GT.capH / 2, 0)
+      .name = `blacksmith-p63-torpfeiler-${stag}-kappe`;
+  }
+  const wingInnerX = GT.pillarX - GT.pillarSize / 2;
+  for (const [sx, wtag] of [[-1, 'west'], [1, 'ost']]) {
+    const wing = sub(gate, `torfluegel-${wtag}`, {
+      kind: 'schmiedeeisenTorfluegel', id: gateDef.id, label: gateDef.label,
+      x: gateDef.x + sx * wingInnerX, z: gateDef.z, ry: 0,
+      groundY: gateGy, topY: gateGy + GT.wingTopY
+    });
+    wing.position.set(sx * wingInnerX, 0, 0);
+    const dir = -sx;
+    part(wing, 0.07, GT.wingTopY, 0.07, gateIronMat, 0, GT.wingTopY / 2, 0)
+      .name = `blacksmith-p63-torfluegel-${wtag}-pfosten`;
+    part(wing, GT.wingLen, 0.09, 0.05, gateIronMat, dir * GT.wingLen / 2, GT.wingTopY - 0.045, 0)
+      .name = `blacksmith-p63-torfluegel-${wtag}-schiene-oben`;
+    part(wing, GT.wingLen, 0.09, 0.05, gateIronMat, dir * GT.wingLen / 2, 0.95, 0)
+      .name = `blacksmith-p63-torfluegel-${wtag}-schiene-mitte`;
+    part(wing, GT.wingLen, 0.09, 0.05, gateIronMat, dir * GT.wingLen / 2, 0.12, 0)
+      .name = `blacksmith-p63-torfluegel-${wtag}-schiene-unten`;
+    part(wing, 0.06, 1.7, 0.06, gateIronMat, dir * GT.wingLen, 0.925, 0)
+      .name = `blacksmith-p63-torfluegel-${wtag}-endpfosten`;
+    for (let pi = 0; pi < 6; pi++) {
+      const lx = dir * (0.24 + pi * 0.24);
+      part(wing, 0.04, 1.62, 0.04, gateIronMat, lx, 0.93, 0)
+        .name = `blacksmith-p63-torfluegel-${wtag}-stab-${pi}`;
+    }
+  }
+  const BK = C.bunker;
+  const bunkerDef = L.bunker;
+  const bunkerGy = hAt(bunkerDef.x, bunkerDef.z);
+  const bunker = sub(gate, 'kohlenbunker-p63', {
+    kind: 'kohlenbunker', id: bunkerDef.id, label: bunkerDef.label,
+    x: bunkerDef.x, z: bunkerDef.z, ry: 0, groundY: bunkerGy,
+    footprint: bunkerDef.footprint, footprintR: bunkerDef.footprintR,
+    roadDistM: bunkerDef.roadDistM, trackDistM: bunkerDef.trackDistM,
+    topY: bunkerGy + BK.topY, wallTopY: bunkerGy + BK.wallTopY
+  });
+  bunker.position.set(bunkerDef.x - gateDef.x, 0, bunkerDef.z - gateDef.z);
+  const bunkerMat = stdMat(BK.clinkerDarkColor, 0.95, 0);
+  const bunkerTimberMat = stdMat(BK.timberColor, 0.85, 0);
+  const bunkerRoofMat = stdMat(BK.roofColor, 0.9, 0);
+  const bunkerCoalMat = stdMat(BK.coalColor, 0.95, 0.05);
+  part(bunker, BK.w, BK.wallTopY, 0.18, bunkerMat, 0, BK.wallTopY / 2, -1.21)
+    .name = 'blacksmith-p63-kohlenbunker-wand-back';
+  for (const [sx, stag] of [[-1, 'west'], [1, 'ost']]) {
+    part(bunker, 0.18, BK.wallTopY, BK.d, bunkerMat, sx * 1.61, BK.wallTopY / 2, 0)
+      .name = `blacksmith-p63-kohlenbunker-wand-${stag}`;
+    part(bunker, 0.14, BK.wallTopY, 0.14, bunkerTimberMat, sx * 1.61, BK.wallTopY / 2, 1.21)
+      .name = `blacksmith-p63-kohlenbunker-pfosten-${stag}`;
+  }
+  part(bunker, BK.w, BK.frontWallTopY, 0.18, bunkerMat, 0, BK.frontWallTopY / 2, 1.21)
+    .name = 'blacksmith-p63-kohlenbunker-wand-front-niedrig';
+  part(bunker, BK.w + 0.3, BK.roofThick, BK.d + 0.3, bunkerRoofMat,
+    0, BK.wallTopY + BK.roofThick / 2, 0)
+    .name = 'blacksmith-p63-kohlenbunker-dach';
+  for (const [cx2, cz2, ctag] of [[-0.8, 0.3, 'west'], [0.8, 0.3, 'ost'], [0, -0.4, 'mitte']]) {
+    cyl(bunker, 0.06, 0.55, 0.7, bunkerCoalMat, cx2, 0.35, cz2, 12)
+      .name = `blacksmith-p63-kohlenbunker-kohle-${ctag}`;
+  }
+  part(bunker, 2.6, 0.3, 1.4, bunkerCoalMat, 0, 0.15, 0.2)
+    .name = 'blacksmith-p63-kohlenbunker-kohlebett';
+  /* ----- (4) 4 schmiedeeiserne Hof-Laternen, Oberkante 3,20 m ----- */
+  const LN = C.lanterns;
+  const lanternIronMat = stdMat(LN.ironColor, 0.5, 0.6);
+  const lanternGlassMat = new THREE.MeshStandardMaterial({
+    color: LN.glassColor, emissive: 0xffc26e, emissiveIntensity: LN.dayIntensity,
+    roughness: 0.4, metalness: 0
+  });
+  const lanternGroundY = [];
+  for (const def of L.lanterns) {
+    const gy = hAt(def.x, def.z);
+    lanternGroundY.push(gy);
+    const g = sub(root, `hoflaterne-${def.id}`, {
+      kind: 'hofLaterne', id: def.id, label: def.label,
+      x: def.x, z: def.z, ry: def.ry, groundY: gy,
+      footprint: def.footprint, footprintR: def.footprintR,
+      roadDistM: def.roadDistM, trackDistM: def.trackDistM,
+      totalH: LN.totalH, topY: gy + LN.totalH,
+      headBottomY: gy + LN.headY0, headTopY: gy + LN.headY1
+    });
+    g.position.set(def.x, gy, def.z);
+    g.rotation.y = def.ry || 0;
+    part(g, 0.5, LN.baseH, 0.5, lanternIronMat, 0, LN.baseH / 2, 0)
+      .name = `blacksmith-p63-laterne-${def.id}-sockel`;
+    const shaftHgt = LN.shaftTopY - LN.baseH;
+    cyl(g, 0.055, 0.085, shaftHgt, lanternIronMat, 0, LN.baseH + shaftHgt / 2, 0, 12)
+      .name = `blacksmith-p63-laterne-${def.id}-schaft`;
+    cyl(g, 0.11, 0.11, 0.08, lanternIronMat, 0, LN.shaftTopY - 0.04, 0, 12)
+      .name = `blacksmith-p63-laterne-${def.id}-kragen`;
+    const head = sub(g, `leuchtkopf-${def.id}`, {
+      kind: 'laternenLeuchtkopf', id: def.id, label: def.label,
+      x: def.x, z: def.z, ry: 0, groundY: gy,
+      bottomY: gy + LN.headY0, topY: gy + LN.headY1
+    });
+    head.position.set(0, 0, 0);
+    cyl(head, 0.24, 0.24, 0.05, lanternIronMat, 0, LN.headY0 + 0.025, 0, 16)
+      .name = `blacksmith-p63-laterne-${def.id}-kopfboden`;
+    const glass = cyl(head, 0.19, 0.19, LN.headH, lanternGlassMat,
+      0, LN.headY0 + LN.headH / 2, 0, 16);
+    glass.name = `blacksmith-p63-laterne-${def.id}-leuchtkopf`;
+    glass.castShadow = false;
+    glass.userData = {
+      isBlacksmithP63: true, isBlacksmithP63LanternHead: true,
+      kind: 'laternenLeuchtkopf', id: def.id, bottomY: LN.headY0, topY: LN.headY1
+    };
+    for (const fx of [-0.19, 0.19]) {
+      for (const fz of [-0.19, 0.19]) {
+        part(head, 0.05, LN.headH, 0.05, lanternIronMat,
+          fx, LN.headY0 + LN.headH / 2, fz)
+          .name = `blacksmith-p63-laterne-${def.id}-kopfstrebe`;
+      }
+    }
+    cyl(head, 0.04, 0.34, 0.1, lanternIronMat, 0, LN.headY1 - 0.05, 0, 16)
+      .name = `blacksmith-p63-laterne-${def.id}-kopfkappe`;
+    cyl(head, 0.03, 0.03, 0.06, lanternIronMat, 0, LN.headY1 - 0.03, 0, 10)
+      .name = `blacksmith-p63-laterne-${def.id}-kopfspitze`;
+  }
+  const lanternMaterials = [lanternGlassMat];
+  root.userData.groupCount = root.children.length;
+  root.userData.forgeCount = 1;
+  root.userData.forgeFireCount = 1;
+  root.userData.smithSignCount = 1;
+  root.userData.yardCount = 1;
+  root.userData.anvilCount = 1;
+  root.userData.troughCount = 1;
+  root.userData.toolStandCount = 1;
+  root.userData.canopyPostCount = 4;
+  root.userData.gateCount = 1;
+  root.userData.gatePillarCount = 2;
+  root.userData.gateWingCount = GT.wingCount;
+  root.userData.bunkerCount = 1;
+  root.userData.lanternCount = L.lanterns.length;
+  root.userData.forgeGroundY = forgeGy;
+  root.userData.yardGroundY = yardGy;
+  root.userData.gateGroundY = gateGy;
+  root.userData.bunkerGroundY = bunkerGy;
+  root.userData.lanternGroundY = lanternGroundY;
+  root.userData.signMaterials = signMaterials;
+  root.userData.fireMaterials = fireMaterials;
+  root.userData.lanternMaterials = lanternMaterials;
+  root.traverse((o) => { o.userData.isDynamicEffect = true; });
+  return root;
+}
+
+/* Schaltet Schmiedeschild und Laternenkoepfe ueber
+   blacksmithP63GlowAt (tags 0,35, abends/nachts 2,2) und das
+   Schmiedefeuer mit eigenem Feuerpegel plus Flackern ueber
+   elapsed: tags 1,4 / nachts 2,6 mit Puls +-0,30 (Mischung aus
+   7,3 und 13,7 rad/s). 0 neue PointLights. Nicht-finite Werte
+   fallen auf Tag (12:00 Uhr) bzw. 0 s zurueck. Ohne Baum:
+   Zaehler 0, die Intensitaeten trotzdem als reine Regeln
+   zurueckgegeben. */
+export function updateBlacksmithP63(p63, hour, elapsed) {
+  const glowIntensity = blacksmithP63GlowAt(hour);
+  const night = ruralLightOnAt(hour);
+  const FR = BLACKSMITH_P63_CFG.forge.fire;
+  const eRaw = Number(elapsed);
+  const eNorm = Number.isFinite(eRaw) ? eRaw : 0;
+  const fireBase = night ? FR.nightIntensity : FR.dayIntensity;
+  const fireFlicker = FR.flickerAmp
+    * (0.6 * Math.sin(eNorm * 7.3) + 0.4 * Math.sin(eNorm * 13.7 + 1.3));
+  const fireIntensity = Math.max(0, fireBase + fireFlicker);
+  let signFaces = 0;
+  let lanternHeads = 0;
+  let fireFaces = 0;
+  if (p63 && typeof p63.traverse === 'function') {
+    p63.traverse((o) => {
+      if (!o || !o.userData || !o.material || !('emissiveIntensity' in o.material)) return;
+      if (o.userData.isBlacksmithP63Sign) {
+        o.material.emissiveIntensity = glowIntensity;
+        signFaces++;
+      }
+      if (o.userData.isBlacksmithP63LanternHead) {
+        o.material.emissiveIntensity = glowIntensity;
+        lanternHeads++;
+      }
+      if (o.userData.isBlacksmithP63ForgeFire) {
+        o.material.emissiveIntensity = fireIntensity;
+        fireFaces++;
+      }
+    });
+  }
+  return {
+    signFaces, lanternHeads, fireFaces,
+    glowIntensity, fireIntensity, fireFlicker
+  };
+}
+
 export function buildHesepeWorld(opts = {}) {
   const W = HESEPE_WORLD;
   const addObstacle = typeof opts.addObstacle === 'function' ? opts.addObstacle : () => {};
@@ -27839,6 +29890,123 @@ export function buildHesepeWorld(opts = {}) {
     addBulliBlocker(def.x, def.z, 0.5);
   }
 
+  /* Grafik-Detail Pfeiler 61 (Web, 1:1-Massstab):
+     Fachwerk-Wassermuehlenhaus (4,25 m) mit drehbarem
+     Muehlrad (2,40 m) und Gerinne, Bogen-Holzbruecke
+     (Gelaender 1,75 m), Milchbank (Vordach 2,55 m) und
+     4 Meilensteine (1,35 m) als EINE Gruppe ausserhalb
+     des statischen Budgets (isDynamicEffect), 0 neue
+     PointLights. Muehlrad, Fenster und Reflektoren
+     folgen im Tick dt und Stunde. Muehlenhaus, Rad,
+     Gerinne-Pfosten, Bruecken-Eckpfosten, Milchbank-
+     Pfosten und Meilensteine bekommen Hindernis-Kreise;
+     Fahrbahnmitten und Bestands-Pfeiler bleiben mit
+     >= 4,5 m Abstand frei. */
+  const watermillP61 = createWatermillP61(groundHeightAt);
+  group.add(watermillP61);
+  addObstacle(WATERMILL_P61_LAYOUT.mill.x, WATERMILL_P61_LAYOUT.mill.z, 2.4);
+  addBulliBlocker(WATERMILL_P61_LAYOUT.mill.x, WATERMILL_P61_LAYOUT.mill.z, 2.6);
+  addObstacle(
+    WATERMILL_P61_LAYOUT.mill.x + WATERMILL_P61_CFG.mill.wheel.centreX,
+    WATERMILL_P61_LAYOUT.mill.z, 0.9);
+  addObstacle(
+    WATERMILL_P61_LAYOUT.mill.x + WATERMILL_P61_CFG.mill.wheel.centreX - 0.28,
+    WATERMILL_P61_LAYOUT.mill.z + WATERMILL_P61_CFG.mill.gerinne.postZ, 0.35);
+  addObstacle(
+    WATERMILL_P61_LAYOUT.mill.x + WATERMILL_P61_CFG.mill.wheel.centreX + 0.28,
+    WATERMILL_P61_LAYOUT.mill.z + WATERMILL_P61_CFG.mill.gerinne.postZ, 0.35);
+  for (const px of [-WATERMILL_P61_CFG.bridge.cornerPostX, WATERMILL_P61_CFG.bridge.cornerPostX]) {
+    for (const pz of [-WATERMILL_P61_CFG.bridge.cornerPostZ, WATERMILL_P61_CFG.bridge.cornerPostZ]) {
+      addObstacle(WATERMILL_P61_LAYOUT.bridge.x + px, WATERMILL_P61_LAYOUT.bridge.z + pz, 0.3);
+      addBulliBlocker(WATERMILL_P61_LAYOUT.bridge.x + px, WATERMILL_P61_LAYOUT.bridge.z + pz, 0.45);
+    }
+  }
+  for (const px of [-WATERMILL_P61_CFG.milkBank.postX, WATERMILL_P61_CFG.milkBank.postX]) {
+    for (const pz of [-WATERMILL_P61_CFG.milkBank.postZ, WATERMILL_P61_CFG.milkBank.postZ]) {
+      addObstacle(WATERMILL_P61_LAYOUT.milkBank.x + px, WATERMILL_P61_LAYOUT.milkBank.z + pz, 0.25);
+    }
+  }
+  for (const px of [-WATERMILL_P61_CFG.milkBank.canopyPostX, WATERMILL_P61_CFG.milkBank.canopyPostX]) {
+    for (const pz of [-WATERMILL_P61_CFG.milkBank.canopyPostZ, WATERMILL_P61_CFG.milkBank.canopyPostZ]) {
+      addObstacle(WATERMILL_P61_LAYOUT.milkBank.x + px, WATERMILL_P61_LAYOUT.milkBank.z + pz, 0.25);
+      addBulliBlocker(WATERMILL_P61_LAYOUT.milkBank.x + px, WATERMILL_P61_LAYOUT.milkBank.z + pz, 0.4);
+    }
+  }
+  for (const def of WATERMILL_P61_LAYOUT.milestones) {
+    addObstacle(def.x, def.z, 0.35);
+    addBulliBlocker(def.x, def.z, 0.45);
+  }
+
+  /* Grafik-Detail Pfeiler 62 (Web, 1:1-Massstab): Bio-Hofladen
+     und Obstscheune BIO-HOF HESEPE (5,20 m) mit Vordach-
+     Auslage, Traktor-Brueckenwaage und Wiegehaeuschen
+     (3,15 m), SB-Honig- und Kartoffelhuette (2,65 m) und
+     4 Obstwiesen-Leuchten als EINE Gruppe ausserhalb des
+     statischen Budgets (isDynamicEffect), 0 PointLights.
+     Schild und Laternen folgen im Tick der Stunde, das
+     Ablesefenster der Stunde plus feinem Laufzeit-Flackern.
+     Scheune, Vordach-Pfosten, Auslage, Wiegehaeuschen,
+     SB-Huette und Leuchten bekommen Hindernis-Kreise; die
+     Waageplattform bleibt befahrbar. Fahrbahnmitten und
+     Bestands-Pfeiler bleiben mit >= 4,5 m Abstand frei. */
+  const farmShopP62 = createFarmShopP62(groundHeightAt);
+  group.add(farmShopP62);
+  addObstacle(FARM_SHOP_P62_LAYOUT.barn.x, FARM_SHOP_P62_LAYOUT.barn.z, 4.4);
+  addBulliBlocker(FARM_SHOP_P62_LAYOUT.barn.x, FARM_SHOP_P62_LAYOUT.barn.z, 4.6);
+  for (const px of [-FARM_SHOP_P62_CFG.barn.canopy.postX, FARM_SHOP_P62_CFG.barn.canopy.postX]) {
+    const postZ = FARM_SHOP_P62_LAYOUT.barn.z + FARM_SHOP_P62_CFG.barn.canopy.frontZ - 0.12;
+    addObstacle(FARM_SHOP_P62_LAYOUT.barn.x + px, postZ, 0.3);
+    addBulliBlocker(FARM_SHOP_P62_LAYOUT.barn.x + px, postZ, 0.45);
+  }
+  addObstacle(FARM_SHOP_P62_LAYOUT.barn.x, FARM_SHOP_P62_LAYOUT.barn.z + FARM_SHOP_P62_CFG.barn.wallD / 2 + FARM_SHOP_P62_CFG.barn.canopy.depth / 2, 1.8);
+  addObstacle(FARM_SHOP_P62_LAYOUT.weighCabin.x, FARM_SHOP_P62_LAYOUT.weighCabin.z, 2.0);
+  addBulliBlocker(FARM_SHOP_P62_LAYOUT.weighCabin.x, FARM_SHOP_P62_LAYOUT.weighCabin.z, 2.2);
+  addObstacle(FARM_SHOP_P62_LAYOUT.selfServiceHut.x, FARM_SHOP_P62_LAYOUT.selfServiceHut.z, 1.5);
+  addBulliBlocker(FARM_SHOP_P62_LAYOUT.selfServiceHut.x, FARM_SHOP_P62_LAYOUT.selfServiceHut.z, 1.7);
+  for (const def of FARM_SHOP_P62_LAYOUT.lanterns) {
+    addObstacle(def.x, def.z, 0.3);
+    addBulliBlocker(def.x, def.z, 0.45);
+  }
+
+  /* Grafik-Detail Pfeiler 63 (Web, 1:1-Massstab): Historische
+     Klinker-Dorfschmiede ALTE SCHMIEDE HESEPE (Waende 3,25 m,
+     Torbogen 2,55 m, Satteldach 4,40 m, Schornstein 5,60 m,
+     Schmiedefeuer 0,85..1,45 m, Schild 2,65..3,05 m),
+     ueberdachter Amboss-Vorplatz (Vordach 2,85 m, Amboss 0,95 m,
+     Loeschtrog 0,72 m, Werkzeug-Staender 1,55 m), schmiedeeisernes
+     Einfahrtstor (Pfeiler 2,35 m, Fluegel 1,85 m) mit
+     Kohlenbunker (1,45 m) und 4 Hof-Laternen (3,20 m) als EINE
+     Gruppe ausserhalb des statischen Budgets
+     (isDynamicEffect), 0 PointLights. Schild und Laternen
+     folgen im Tick der Stunde, das Schmiedefeuer flackert mit
+     der Laufzeit. Schmiede, Vorplatz-Pfosten, Amboss, Trog,
+     Torpfeiler, Bunker und Laternen bekommen Hindernis-Kreise;
+     Einfahrt, Fahrbahnmitten und Bestands-Pfeiler bleiben mit
+     >= 4,5 m Abstand frei. */
+  const blacksmithP63 = createBlacksmithP63(groundHeightAt);
+  group.add(blacksmithP63);
+  addObstacle(BLACKSMITH_P63_LAYOUT.forge.x, BLACKSMITH_P63_LAYOUT.forge.z, 3.0);
+  addBulliBlocker(BLACKSMITH_P63_LAYOUT.forge.x, BLACKSMITH_P63_LAYOUT.forge.z, 3.2);
+  for (const px of [-BLACKSMITH_P63_CFG.yard.postX, BLACKSMITH_P63_CFG.yard.postX]) {
+    for (const pz of [-BLACKSMITH_P63_CFG.yard.postZ, BLACKSMITH_P63_CFG.yard.postZ]) {
+      addObstacle(BLACKSMITH_P63_LAYOUT.yard.x + px, BLACKSMITH_P63_LAYOUT.yard.z + pz, 0.25);
+      addBulliBlocker(BLACKSMITH_P63_LAYOUT.yard.x + px, BLACKSMITH_P63_LAYOUT.yard.z + pz, 0.4);
+    }
+  }
+  addObstacle(BLACKSMITH_P63_LAYOUT.yard.x + BLACKSMITH_P63_CFG.yard.anvil.stumpX, BLACKSMITH_P63_LAYOUT.yard.z + BLACKSMITH_P63_CFG.yard.anvil.stumpZ, 0.5);
+  addObstacle(BLACKSMITH_P63_LAYOUT.yard.x + BLACKSMITH_P63_CFG.yard.trough.x, BLACKSMITH_P63_LAYOUT.yard.z + BLACKSMITH_P63_CFG.yard.trough.z, 0.65);
+  for (const side of [-1, 1]) {
+    const px = BLACKSMITH_P63_LAYOUT.gate.x + side * BLACKSMITH_P63_CFG.gate.pillarX;
+    addObstacle(px, BLACKSMITH_P63_LAYOUT.gate.z, 0.45);
+    addBulliBlocker(px, BLACKSMITH_P63_LAYOUT.gate.z, 0.65);
+  }
+  addObstacle(BLACKSMITH_P63_LAYOUT.bunker.x, BLACKSMITH_P63_LAYOUT.bunker.z, 1.7);
+  addBulliBlocker(BLACKSMITH_P63_LAYOUT.bunker.x, BLACKSMITH_P63_LAYOUT.bunker.z, 1.9);
+  for (const def of BLACKSMITH_P63_LAYOUT.lanterns) {
+    addObstacle(def.x, def.z, 0.3);
+    addBulliBlocker(def.x, def.z, 0.5);
+  }
+
   // Ziehende Wolken: 14 Cluster (je 3 weiche Puffs) in EINEM
   // InstancedMesh bei 115..160 m. Der Tick driftet sie langsam im Wind
   // und toent sie nach Tageszeit (Abendrot golden/rosa, nachts dunkel).
@@ -28575,6 +30743,12 @@ export function buildHesepeWorld(opts = {}) {
     updateDorfgasthofHofP59(dorfgasthofHofP59, ctx.hour, elapsed);
     /* Meilenstein P60: Zifferblaetter/Laternen/Vitrine/Schild folgen der Stunde, das Windrad dreht ueber die Schrittweite. */
     updateMilestoneP60(milestoneP60, step, ctx.hour, elapsed);
+    /* Wassermuehle: Muehlrad dreht ueber dt, Fenster/Reflektoren folgen der Stunde. */
+    updateWatermillP61(watermillP61, step, ctx.hour, elapsed);
+    /* Hofladen & Waage: Schild/Laternen folgen der Stunde, Ablesefenster mit feinem Laufzeit-Flackern. */
+    updateFarmShopP62(farmShopP62, ctx.hour, elapsed);
+    /* Dorfschmiede P63: Schild/Laternen folgen der Stunde, das Schmiedefeuer flackert mit der Laufzeit. */
+    updateBlacksmithP63(blacksmithP63, ctx.hour, elapsed);
     storkMesh.visible = dayUp;
     /* Wolken driften immer (auch drinnen unsichtbar durchs Dach) und
        tragen die Tagesfarbe; Bahnuebergang blinkt mit dem RB18. */
@@ -29153,13 +31327,42 @@ export function buildHesepeWorld(opts = {}) {
       bakehousesP59: 1,
       barrelTablesP59: DORFGASSTHOF_HOF_P59_LAYOUT.barrelTables.length,
       courtyardLanternsP59: DORFGASSTHOF_HOF_P59_LAYOUT.lanterns.length,
+      farmShopP62: 1,
+      farmBarnsP62: 1,
+      fruitStallsP62: 1,
+      fruitCratesP62: FARM_SHOP_P62_CFG.barn.crates.count,
+      weighbridgesP62: 1,
+      weighCabinsP62: 1,
+      selfServiceHutsP62: 1,
+      honeyCratesP62: FARM_SHOP_P62_CFG.selfServiceHut.crates.honeyCount,
+      potatoCratesP62: FARM_SHOP_P62_CFG.selfServiceHut.crates.potatoCount,
+      orchardLanternsP62: FARM_SHOP_P62_LAYOUT.lanterns.length,
+      watermillP61: 1,
+      watermillsP61: 1,
+      millWheelsP61: 1,
+      bridgesP61: 1,
+      milkBanksP61: 1,
+      milkCansP61: WATERMILL_P61_CFG.milkBank.canCount,
+      milestonesP61: WATERMILL_P61_LAYOUT.milestones.length,
       milestoneP60: 1,
       pumpMillsP60: 1,
       rotorBladesP60: MILESTONE_P60_CFG.pumpmill.rotorBladeCount,
       villageClockObelisksP60: 1,
       clockDialFacesP60: MILESTONE_P60_CFG.obelisk.dialFaceCount,
       busLoopSheltersP60: 1,
-      avenueLanternsP60: MILESTONE_P60_LAYOUT.kandelaber.length
+      avenueLanternsP60: MILESTONE_P60_LAYOUT.kandelaber.length,
+      blacksmithP63: 1,
+      blacksmithForgesP63: 1,
+      forgeFiresP63: 1,
+      smithSignsP63: 1,
+      anvilStationsP63: 1,
+      quenchTroughsP63: 1,
+      toolStandsP63: 1,
+      canopyPostsP63: 4,
+      gatePillarsP63: 2,
+      gateWingsP63: BLACKSMITH_P63_CFG.gate.wingCount,
+      coalBunkersP63: 1,
+      smithLanternsP63: BLACKSMITH_P63_LAYOUT.lanterns.length
     },
     cars: hwCars, bus: busState, train: trainState, birds,
     clouds: cloudClusters, lanternPts,
@@ -29237,6 +31440,9 @@ export function buildHesepeWorld(opts = {}) {
     fireTrainingP58,
     dorfgasthofHofP59,
     milestoneP60,
+    watermillP61,
+    farmShopP62,
+    blacksmithP63,
     rainVisible: () => rainMesh.visible,
     updateHighwayMeshes, updateBirdMeshes, updateCloudMeshes, updateRainMeshes
   };
