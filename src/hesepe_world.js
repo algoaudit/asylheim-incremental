@@ -27835,6 +27835,377 @@ export function updateBlacksmithP63(p63, hour, elapsed) {
   };
 }
 
+/* Grafik-Detail Pfeiler 64 (Web, 1:1-Massstab, Spieler 1,75 m):
+   Spiegel des ausgelieferten PS2-Pfeilers 64
+   (renderware/poc-ps2/gta_ps2_gfx_stellwerk_p64.h, 46 Boxen):
+   2-geschossiges Klinker-Stellwerk HF (Plinthe/Klinker-Unterbau
+   bis 3,00 m, verglastes Obergeschoss mit warmem Fensterband
+   3,55..4,65 m an allen 4 Seiten, Gesims 5,05..5,20 m,
+   Walmdach bis 6,20 m, Eisentreppe mit Podest an der Westseite,
+   beleuchtetes Bahnhofsschild HF an der Ostseite), Gusseisen-
+   Wasserkran (Sockel/Flansch/Standrohr bis 3,60 m, Drehkranz,
+   Kopf mit Auslegerarm nach Osten, Fuellschlauch, Ventilhandrad
+   und rote Warnlaterne 4,15..4,45 m, Gesamt 4,45 m),
+   schwerer Prellbock am Gleisstumpf (Schwellenbett, Bockstuetzen,
+   rot-weiss-rote Pufferbohle 0,95..1,35 m, Sh0-Signal mit
+   leuchtendem Kopf 1,45..1,85 m) und 4 hohe Bahngelande-Leuchten
+   (4,60 m, Armatur 4,40..4,60 m) als EINE Gruppe
+   `hesepe-stellwerk-p64` (userData.isDynamicEffect = true,
+   0 neue PointLights). Web-Lage in eigenen (x, z)-Koordinaten:
+   westlich der Gleisachse x = 360 am suedlichen Bahndamm, mit
+   denselben Relativabstaenden zur Gleisachse wie im PS2-Plan
+   (Stellwerk-Mitte 15,3 m, Wasserkran 8,3 m, Armspitze 5,49 m,
+   Leuchten 20,3 m westlich). Alle Teile stehen exakt ab
+   heightAt(x, z) (Standard: groundHeightAt); Fensterbaender,
+   Schilder, Laternen, Signalkopf und Leuchten laufen ueber
+   stellwerkP64GlowAt (Tag/Nacht) mit feinem Puls ueber elapsed
+   in updateStellwerkP64. Statisches Mesh-Budget unveraendert. */
+export const STELLWERK_P64_CFG = {
+  reference: { playerH: 1.75 },
+  clearance: { minRoadClearM: 4.5, minTrackClearM: 4.5 },
+  stellwerk: {
+    totalH: 6.2, baseTopY: 3.0, plinthTopY: 0.3,
+    bandY0: 3.55, bandY1: 4.65, bandH: 1.1,
+    corniceY0: 5.05, corniceY1: 5.2, roofTopY: 6.2,
+    signY0: 2.27, signY1: 2.83,
+    plinthColor: 0x5c5854, clinkerColor: 0x9a5442, coreColor: 0x4a3e32,
+    doorColor: 0x344a3a, corniceColor: 0x78746e, roofColor: 0x40444e,
+    roofTopColor: 0x484c56, steelColor: 0x464a50, railColor: 0x3a3e44,
+    signPanelColor: 0x16347e,
+    bandColor: 0xffc46e, signBandColor: 0xeef2fa,
+    dayIntensity: 0.35, nightIntensity: 2.2, pulseAmp: 0.15
+  },
+  watercrane: {
+    totalH: 4.45, riserTopY: 3.6, lanternY0: 4.15, lanternY1: 4.45,
+    pedestalColor: 0x3a3c42, flangeColor: 0x484a50, riserColor: 0x7a7e84,
+    slewColor: 0x54585e, headColor: 0x6e7278, counterColor: 0x60646a,
+    hoseColor: 0x262422, valveColor: 0xa82c28, lanternColor: 0xff2c26,
+    dayIntensity: 0.35, nightIntensity: 2.2, pulseAmp: 0.15
+  },
+  buffer: {
+    totalH: 1.85, beamY0: 0.95, beamY1: 1.35,
+    signalY0: 1.45, signalY1: 1.85, bedTopY: 0.25,
+    bedColor: 0x604e3a, supportColor: 0x42464c, beamRedColor: 0xc62026,
+    beamWhiteColor: 0xeeeeeb, postColor: 0x34363a, signalColor: 0xff2823,
+    dayIntensity: 0.35, nightIntensity: 2.2, pulseAmp: 0.15
+  },
+  lamps: {
+    count: 4, totalH: 4.6, headY0: 4.4, headY1: 4.6, shaftTopY: 4.4,
+    postColor: 0x60646a, headColor: 0xffeec8,
+    dayIntensity: 0.35, nightIntensity: 2.2, pulseAmp: 0.15
+  }
+};
+export const STELLWERK_P64_LAYOUT = {
+  stellwerk: {
+    id: 'stellwerk-hf-hesepe', label: 'Klinker-Stellwerk HF Hesepe',
+    x: 344.7, z: 165, ry: 0, footprintR: 5.9, roadDistM: 25, trackDistM: 15.3,
+    footprint: { hw: 4.8, hd: 3.4 }
+  },
+  watercrane: {
+    id: 'eisenbahn-wasserkran', label: 'Eisenbahn-Wasserkran am suedlichen Bahndamm',
+    x: 351.7, z: 190, ry: 0, footprintR: 3.0, roadDistM: 50, trackDistM: 8.3,
+    footprint: { hw: 2.9, hd: 0.65 }
+  },
+  buffer: {
+    id: 'prellbock-gleisstumpf', label: 'Prellbock mit Sh0-Haltesignal',
+    x: 351.7, z: 217, ry: 0, footprintR: 3.2, roadDistM: 77, trackDistM: 8.3,
+    footprint: { hw: 1.8, hd: 2.6 }
+  },
+  lamps: [
+    {
+      id: 'bahnleuchte-1', label: 'Bahngelande-Leuchte Nord 1',
+      x: 339.7, z: 149, ry: 0, footprintR: 0.4, roadDistM: 9, trackDistM: 20.3,
+      footprint: { hw: 0.28, hd: 0.28 }
+    },
+    {
+      id: 'bahnleuchte-2', label: 'Bahngelande-Leuchte Nord 2',
+      x: 339.7, z: 180, ry: 0, footprintR: 0.4, roadDistM: 40, trackDistM: 20.3,
+      footprint: { hw: 0.28, hd: 0.28 }
+    },
+    {
+      id: 'bahnleuchte-3', label: 'Bahngelande-Leuchte Sued 1',
+      x: 339.7, z: 211, ry: 0, footprintR: 0.4, roadDistM: 71, trackDistM: 20.3,
+      footprint: { hw: 0.28, hd: 0.28 }
+    },
+    {
+      id: 'bahnleuchte-4', label: 'Bahngelande-Leuchte Sued 2',
+      x: 339.7, z: 242, ry: 0, footprintR: 0.4, roadDistM: 102, trackDistM: 20.3,
+      footprint: { hw: 0.28, hd: 0.28 }
+    }
+  ]
+};
+export function stellwerkP64GlowAt(hour) {
+  return ruralLightOnAt(hour)
+    ? STELLWERK_P64_CFG.stellwerk.nightIntensity
+    : STELLWERK_P64_CFG.stellwerk.dayIntensity;
+}
+
+/* Alle Teile als EINE Gruppe `hesepe-stellwerk-p64`
+   (userData.isDynamicEffect = true, 0 neue PointLights) mit
+   7 Untergruppen (Stellwerk, Wasserkran, Prellbock und
+   4 Bahngelande-Leuchten). Jede Untergruppe steht exakt auf
+   heightAt(x, z) (Standard: groundHeightAt) und traegt
+   kind/id/label/x/z/ry/groundY/Fussabdruck in ihren userData;
+   die 46 Boxen folgen zeilengenau der PS2-Tabelle
+   (Ofs. dx = PS2-x minus Gruppen-x, dz gespiegelt). Fenster-
+   baender, HF-Leuchtband, Warnlaterne, Sh0-Kopf und Leuchten-
+   armaturen werden von updateStellwerkP64 ueber
+   stellwerkP64GlowAt plus feinem elapsed-Puls geschaltet. */
+export function createStellwerkP64(heightAt = groundHeightAt) {
+  const hAt = typeof heightAt === 'function' ? heightAt : groundHeightAt;
+  const C = STELLWERK_P64_CFG;
+  const L = STELLWERK_P64_LAYOUT;
+  const root = new THREE.Group();
+  root.name = 'hesepe-stellwerk-p64';
+  root.userData.isDynamicEffect = true;
+  const part = (parent, w, h, d, mat, x, y, z, ry = 0) => {
+    const m = boxMesh(parent, w, h, d, mat, x, y, z, ry);
+    m.castShadow = true;
+    return m;
+  };
+  const sub = (parent, name, userData) => {
+    const g = new THREE.Group();
+    g.name = name;
+    g.userData = { isDynamicEffect: true, isStellwerkP64: true, ...userData };
+    parent.add(g);
+    return g;
+  };
+  const glowMat = (colorHex, emissiveHex, dayIntensity) => new THREE.MeshStandardMaterial({
+    color: colorHex, emissive: emissiveHex, emissiveIntensity: dayIntensity,
+    roughness: 0.4, metalness: 0
+  });
+  /* ----- (1) Stellwerk HF, Walmdach bis 6,20 m (20 PS2-Boxen) ----- */
+  const SW = C.stellwerk;
+  const swDef = L.stellwerk;
+  const swGy = hAt(swDef.x, swDef.z);
+  const stellwerk = sub(root, 'stellwerk-hf-p64', {
+    kind: 'stellwerkHF', id: swDef.id, label: swDef.label,
+    x: swDef.x, z: swDef.z, ry: swDef.ry, groundY: swGy,
+    footprint: swDef.footprint, footprintR: swDef.footprintR,
+    roadDistM: swDef.roadDistM, trackDistM: swDef.trackDistM,
+    topY: swGy + SW.totalH, roofTopY: swGy + SW.roofTopY,
+    baseTopY: swGy + SW.baseTopY,
+    bandBottomY: swGy + SW.bandY0, bandTopY: swGy + SW.bandY1,
+    signBottomY: swGy + SW.signY0, signTopY: swGy + SW.signY1
+  });
+  stellwerk.position.set(swDef.x, swGy, swDef.z);
+  stellwerk.rotation.y = swDef.ry || 0;
+  const plinthMat = stdMat(SW.plinthColor, 0.96, 0);
+  const clinkerMat = stdMat(SW.clinkerColor, 0.95, 0);
+  const coreMat = stdMat(SW.coreColor, 0.9, 0);
+  const doorMat = stdMat(SW.doorColor, 0.85, 0);
+  const corniceMat = stdMat(SW.corniceColor, 0.95, 0);
+  const roofMat = stdMat(SW.roofColor, 0.6, 0.4);
+  const roofTopMat = stdMat(SW.roofTopColor, 0.6, 0.4);
+  const swSteelMat = stdMat(SW.steelColor, 0.5, 0.6);
+  const swRailMat = stdMat(SW.railColor, 0.5, 0.6);
+  const signPanelMat = stdMat(SW.signPanelColor, 0.5, 0.5);
+  const bandMat = glowMat(SW.bandColor, 0xffc46e, SW.dayIntensity);
+  const signBandMat = glowMat(SW.signBandColor, 0xeef2fa, SW.dayIntensity);
+  const swBox = (name, w, h, d, mat, x, cy, z, glow) => {
+    const m = part(stellwerk, w, h, d, mat, x, cy, z);
+    m.name = name;
+    if (glow) {
+      m.castShadow = false;
+      m.userData = {
+        isStellwerkP64: true, isStellwerkP64Glow: true,
+        kind: 'fensterband', id: swDef.id, bottomY: cy - h / 2, topY: cy + h / 2
+      };
+    }
+    return m;
+  };
+  swBox('stellwerk-p64-plinthe', 7.2, 0.3, 5.2, plinthMat, 0.1, 0.15, 0);
+  swBox('stellwerk-p64-unterbau', 7.0, 2.7, 5.0, clinkerMat, 0, 1.65, 0);
+  swBox('stellwerk-p64-tuer-erdgeschoss', 1.0, 1.8, 0.12, doorMat, 0.5, 1.2, -2.56);
+  swBox('stellwerk-p64-oberkern', 6.6, 2.05, 4.6, coreMat, 0, 4.025, 0);
+  swBox('stellwerk-p64-fensterband-ost', 0.12, 1.1, 4.2, bandMat, 3.36, 4.1, 0, true);
+  swBox('stellwerk-p64-fensterband-west', 0.12, 1.1, 3.0, bandMat, -3.36, 4.1, -0.4, true);
+  swBox('stellwerk-p64-fensterband-nord', 5.8, 1.1, 0.12, bandMat, 0, 4.1, -2.36, true);
+  swBox('stellwerk-p64-fensterband-sued', 5.8, 1.1, 0.12, bandMat, 0, 4.1, 2.36, true);
+  swBox('stellwerk-p64-gesims', 7.1, 0.15, 5.1, corniceMat, 0, 5.125, 0);
+  swBox('stellwerk-p64-dachtraufe', 7.5, 0.5, 5.5, roofMat, 0, 5.45, 0);
+  swBox('stellwerk-p64-dachfirst', 4.8, 0.5, 3.2, roofTopMat, 0, 5.95, 0);
+  swBox('stellwerk-p64-treppe-a', 1.3, 1.0, 1.1, swSteelMat, -4.15, 0.5, -1.7);
+  swBox('stellwerk-p64-treppe-b', 1.3, 2.0, 1.1, swSteelMat, -4.15, 1.0, -0.6);
+  swBox('stellwerk-p64-treppe-c', 1.3, 3.0, 1.1, swSteelMat, -4.15, 1.5, 0.5);
+  swBox('stellwerk-p64-podest', 1.3, 0.15, 2.35, swSteelMat, -4.15, 2.925, 2.225);
+  swBox('stellwerk-p64-gelaenderplatte', 0.08, 0.95, 2.35, swRailMat, -4.76, 3.475, 2.225);
+  swBox('stellwerk-p64-handlauf', 0.1, 0.08, 2.35, swRailMat, -4.76, 3.99, 2.225);
+  swBox('stellwerk-p64-tuer-obergeschoss', 0.12, 2.0, 0.9, doorMat, -3.36, 4.0, 2.2);
+  swBox('stellwerk-p64-schild-panel', 0.12, 0.56, 2.4, signPanelMat, 3.56, 2.55, 0);
+  const signBand = swBox('stellwerk-p64-schild-leuchtband', 0.06, 0.32, 2.1, signBandMat, 3.66, 2.55, 0, true);
+  signBand.userData.kind = 'schildLeuchtband';
+  /* ----- (2) Wasserkran, Laterne bis 4,45 m (10 PS2-Boxen) ----- */
+  const WC = C.watercrane;
+  const wcDef = L.watercrane;
+  const wcGy = hAt(wcDef.x, wcDef.z);
+  const watercrane = sub(root, 'wasserkran-p64', {
+    kind: 'wasserkran', id: wcDef.id, label: wcDef.label,
+    x: wcDef.x, z: wcDef.z, ry: wcDef.ry, groundY: wcGy,
+    footprint: wcDef.footprint, footprintR: wcDef.footprintR,
+    roadDistM: wcDef.roadDistM, trackDistM: wcDef.trackDistM,
+    topY: wcGy + WC.totalH, riserTopY: wcGy + WC.riserTopY,
+    lanternBottomY: wcGy + WC.lanternY0, lanternTopY: wcGy + WC.lanternY1,
+    armTipX: wcDef.x + 2.81, armTipTrackDistM: 5.49
+  });
+  watercrane.position.set(wcDef.x, wcGy, wcDef.z);
+  watercrane.rotation.y = wcDef.ry || 0;
+  const wcBox = (name, w, h, d, mat, x, cy, z, redGlow) => {
+    const m = part(watercrane, w, h, d, mat, x, cy, z);
+    m.name = name;
+    if (redGlow) {
+      m.castShadow = false;
+      m.userData = {
+        isStellwerkP64: true, isStellwerkP64RedGlow: true,
+        kind: 'warnlaterne', id: wcDef.id, bottomY: cy - h / 2, topY: cy + h / 2
+      };
+    }
+    return m;
+  };
+  const pedestalMat = stdMat(WC.pedestalColor, 0.5, 0.65);
+  const flangeMat = stdMat(WC.flangeColor, 0.5, 0.65);
+  const riserMat = stdMat(WC.riserColor, 0.45, 0.7);
+  const slewMat = stdMat(WC.slewColor, 0.5, 0.65);
+  const wcHeadMat = stdMat(WC.headColor, 0.45, 0.7);
+  const counterMat = stdMat(WC.counterColor, 0.5, 0.65);
+  const hoseMat = stdMat(WC.hoseColor, 0.9, 0.05);
+  const valveMat = stdMat(WC.valveColor, 0.45, 0.6);
+  const lanternMat = glowMat(WC.lanternColor, 0xff2c26, WC.dayIntensity);
+  wcBox('wasserkran-p64-sockel', 1.1, 0.75, 1.1, pedestalMat, 0, 0.375, 0);
+  wcBox('wasserkran-p64-flansch', 0.84, 0.1, 0.84, flangeMat, 0, 0.8, 0);
+  wcBox('wasserkran-p64-standrohr', 0.6, 2.75, 0.6, riserMat, 0, 2.225, 0);
+  wcBox('wasserkran-p64-drehkranz', 0.8, 0.15, 0.8, slewMat, 0, 3.675, 0);
+  wcBox('wasserkran-p64-kopfstueck', 0.68, 0.4, 0.68, wcHeadMat, 0, 3.95, 0);
+  wcBox('wasserkran-p64-auslegerarm', 2.46, 0.3, 0.32, riserMat, 1.58, 3.9, 0);
+  wcBox('wasserkran-p64-gegenarm', 0.6, 0.3, 0.4, counterMat, -0.64, 3.9, 0);
+  wcBox('wasserkran-p64-fuellschlauch', 0.18, 1.3, 0.18, hoseMat, 2.55, 3.1, 0);
+  wcBox('wasserkran-p64-warnlaterne', 0.26, 0.3, 0.26, lanternMat, 0, 4.3, 0, true);
+  wcBox('wasserkran-p64-ventilhandrad', 0.44, 0.4, 0.12, valveMat, 0, 0.55, -0.61);
+  /* ----- (3) Prellbock mit Sh0-Signal, Kopf bis 1,85 m (8 Boxen) ----- */
+  const BF = C.buffer;
+  const bfDef = L.buffer;
+  const bfGy = hAt(bfDef.x, bfDef.z);
+  const buffer = sub(root, 'prellbock-p64', {
+    kind: 'prellbock', id: bfDef.id, label: bfDef.label,
+    x: bfDef.x, z: bfDef.z, ry: bfDef.ry, groundY: bfGy,
+    footprint: bfDef.footprint, footprintR: bfDef.footprintR,
+    roadDistM: bfDef.roadDistM, trackDistM: bfDef.trackDistM,
+    topY: bfGy + BF.totalH, beamBottomY: bfGy + BF.beamY0,
+    beamTopY: bfGy + BF.beamY1,
+    signalBottomY: bfGy + BF.signalY0, signalTopY: bfGy + BF.signalY1
+  });
+  buffer.position.set(bfDef.x, bfGy, bfDef.z);
+  buffer.rotation.y = bfDef.ry || 0;
+  const bfBox = (name, w, h, d, mat, x, cy, z, redGlow) => {
+    const m = part(buffer, w, h, d, mat, x, cy, z);
+    m.name = name;
+    if (redGlow) {
+      m.castShadow = false;
+      m.userData = {
+        isStellwerkP64: true, isStellwerkP64RedGlow: true,
+        kind: 'sh0Signalkopf', id: bfDef.id, bottomY: cy - h / 2, topY: cy + h / 2
+      };
+    }
+    return m;
+  };
+  const bedMat = stdMat(BF.bedColor, 0.95, 0);
+  const supportMat = stdMat(BF.supportColor, 0.5, 0.65);
+  const beamRedMat = stdMat(BF.beamRedColor, 0.5, 0.4);
+  const beamWhiteMat = stdMat(BF.beamWhiteColor, 0.6, 0.2);
+  const bfPostMat = stdMat(BF.postColor, 0.5, 0.65);
+  const signalMat = glowMat(BF.signalColor, 0xff2823, BF.dayIntensity);
+  bfBox('prellbock-p64-schwellenbett', 2.8, 0.25, 5.2, bedMat, 0, 0.125, 0);
+  bfBox('prellbock-p64-bockstuetze-west', 0.24, 1.0, 0.8, supportMat, -0.72, 0.75, 1.9);
+  bfBox('prellbock-p64-bockstuetze-ost', 0.24, 1.0, 0.8, supportMat, 0.72, 0.75, 1.9);
+  bfBox('prellbock-p64-pufferbohle-west', 0.8, 0.4, 0.36, beamRedMat, -1.05, 1.15, 1.3);
+  bfBox('prellbock-p64-pufferbohle-mitte', 1.3, 0.4, 0.36, beamWhiteMat, 0, 1.15, 1.3);
+  bfBox('prellbock-p64-pufferbohle-ost', 0.8, 0.4, 0.36, beamRedMat, 1.05, 1.15, 1.3);
+  bfBox('prellbock-p64-sh0-mast', 0.14, 1.45, 0.14, bfPostMat, 1.95, 0.725, 1.3);
+  bfBox('prellbock-p64-sh0-kopf', 0.32, 0.4, 0.32, signalMat, 1.95, 1.65, 1.3, true);
+  /* ----- (4) 4 Bahngelande-Leuchten, Armatur bis 4,60 m (8 Boxen) ----- */
+  const LP = C.lamps;
+  const lampPostMat = stdMat(LP.postColor, 0.5, 0.65);
+  const lampHeadMat = glowMat(LP.headColor, 0xffeec8, LP.dayIntensity);
+  const lampGroundY = [];
+  for (const def of L.lamps) {
+    const gy = hAt(def.x, def.z);
+    lampGroundY.push(gy);
+    const g = sub(root, `bahnleuchte-${def.id}`, {
+      kind: 'bahngelandeLeuchte', id: def.id, label: def.label,
+      x: def.x, z: def.z, ry: def.ry, groundY: gy,
+      footprint: def.footprint, footprintR: def.footprintR,
+      roadDistM: def.roadDistM, trackDistM: def.trackDistM,
+      totalH: LP.totalH, topY: gy + LP.totalH,
+      headBottomY: gy + LP.headY0, headTopY: gy + LP.headY1
+    });
+    g.position.set(def.x, gy, def.z);
+    g.rotation.y = def.ry || 0;
+    const post = part(g, 0.18, LP.shaftTopY, 0.18, lampPostMat, 0, LP.shaftTopY / 2, 0);
+    post.name = `stellwerk-p64-leuchte-${def.id}-mast`;
+    const head = part(g, 0.56, LP.headY1 - LP.headY0, 0.56, lampHeadMat,
+      0, (LP.headY0 + LP.headY1) / 2, 0);
+    head.name = `stellwerk-p64-leuchte-${def.id}-armatur`;
+    head.castShadow = false;
+    head.userData = {
+      isStellwerkP64: true, isStellwerkP64Glow: true,
+      kind: 'leuchtenArmatur', id: def.id, bottomY: LP.headY0, topY: LP.headY1
+    };
+  }
+  root.userData.groupCount = root.children.length;
+  root.userData.stellwerkCount = 1;
+  root.userData.windowBandCount = 4;
+  root.userData.signCount = 1;
+  root.userData.watercraneCount = 1;
+  root.userData.craneLanternCount = 1;
+  root.userData.bufferStopCount = 1;
+  root.userData.signalHeadCount = 1;
+  root.userData.lampCount = L.lamps.length;
+  root.userData.stellwerkGroundY = swGy;
+  root.userData.watercraneGroundY = wcGy;
+  root.userData.bufferGroundY = bfGy;
+  root.userData.lampGroundY = lampGroundY;
+  root.userData.windowMaterials = [bandMat];
+  root.userData.signMaterials = [signBandMat];
+  root.userData.lampMaterials = [lampHeadMat];
+  root.userData.lanternMaterials = [lanternMat];
+  root.userData.signalMaterials = [signalMat];
+  root.traverse((o) => { o.userData.isDynamicEffect = true; });
+  return root;
+}
+
+/* Schaltet Fensterbaender, HF-Leuchtband, Leuchtenarmaturen,
+   Warnlaterne und Sh0-Kopf ueber stellwerkP64GlowAt (tags 0,35,
+   abends/nachts 2,2) mit feinem Puls ueber elapsed
+   (+-0,15, 2,1 rad/s, bei elapsed 0 exakt der Basiswert).
+   step wird wie bei den Nachbar-Pfeilern nur als Takt-
+   Eingabe entgegengenommen und nicht fuer die Intensitaet
+   benoetigt. 0 neue PointLights. Nicht-finite Werte fallen
+   auf Tag (12:00 Uhr) bzw. 0 s zurueck. Ohne Baum: Zaehler 0,
+   die Intensitaeten trotzdem als reine Regeln zurueckgegeben. */
+export function updateStellwerkP64(p64, step, hour, elapsed) {
+  const baseIntensity = stellwerkP64GlowAt(hour);
+  const eRaw = Number(elapsed);
+  const eNorm = Number.isFinite(eRaw) ? eRaw : 0;
+  const pulse = STELLWERK_P64_CFG.stellwerk.pulseAmp * Math.sin(eNorm * 2.1);
+  const glowIntensity = Math.max(0, baseIntensity + pulse);
+  let glowFaces = 0;
+  let redFaces = 0;
+  if (p64 && typeof p64.traverse === 'function') {
+    p64.traverse((o) => {
+      if (!o || !o.userData || !o.material || !('emissiveIntensity' in o.material)) return;
+      if (o.userData.isStellwerkP64Glow) {
+        o.material.emissiveIntensity = glowIntensity;
+        glowFaces++;
+      }
+      if (o.userData.isStellwerkP64RedGlow) {
+        o.material.emissiveIntensity = glowIntensity;
+        redFaces++;
+      }
+    });
+  }
+  return { glowFaces, redFaces, glowIntensity, baseIntensity, pulse };
+}
+
 export function buildHesepeWorld(opts = {}) {
   const W = HESEPE_WORLD;
   const addObstacle = typeof opts.addObstacle === 'function' ? opts.addObstacle : () => {};
@@ -30007,6 +30378,30 @@ export function buildHesepeWorld(opts = {}) {
     addBulliBlocker(def.x, def.z, 0.5);
   }
 
+  /* Grafik-Detail Pfeiler 64 (Web, 1:1-Massstab): Stellwerk HF
+     (Walmdach 6,20 m, Fensterband 3,55..4,65 m), Wasserkran
+     (4,45 m) und Prellbock mit Sh0-Signal (1,85 m) sowie
+     4 Bahngelande-Leuchten (4,60 m) westlich der Gleisachse
+     am suedlichen Bahndamm als EINE Gruppe ausserhalb des
+     statischen Budgets (isDynamicEffect), 0 PointLights.
+     Fenster, Schilder, Laternen und Leuchten folgen im Tick
+     der Stunde mit feinem elapsed-Puls. Stellwerk, Wasserkran,
+     Prellbock und Leuchten bekommen Hindernis-Kreise; Gleisachse
+     und Fahrbahnmitten bleiben mit >= 4,5 m Abstand frei
+     (Armspitze des Wasserkran-Auslegers 5,49 m ab Gleisachse). */
+  const stellwerkP64 = createStellwerkP64(groundHeightAt);
+  group.add(stellwerkP64);
+  addObstacle(STELLWERK_P64_LAYOUT.stellwerk.x, STELLWERK_P64_LAYOUT.stellwerk.z, 3.5);
+  addBulliBlocker(STELLWERK_P64_LAYOUT.stellwerk.x, STELLWERK_P64_LAYOUT.stellwerk.z, 3.7);
+  addObstacle(STELLWERK_P64_LAYOUT.watercrane.x, STELLWERK_P64_LAYOUT.watercrane.z, 0.8);
+  addBulliBlocker(STELLWERK_P64_LAYOUT.watercrane.x, STELLWERK_P64_LAYOUT.watercrane.z, 1.0);
+  addObstacle(STELLWERK_P64_LAYOUT.buffer.x, STELLWERK_P64_LAYOUT.buffer.z, 1.8);
+  addBulliBlocker(STELLWERK_P64_LAYOUT.buffer.x, STELLWERK_P64_LAYOUT.buffer.z, 2.0);
+  for (const def of STELLWERK_P64_LAYOUT.lamps) {
+    addObstacle(def.x, def.z, 0.3);
+    addBulliBlocker(def.x, def.z, 0.5);
+  }
+
   // Ziehende Wolken: 14 Cluster (je 3 weiche Puffs) in EINEM
   // InstancedMesh bei 115..160 m. Der Tick driftet sie langsam im Wind
   // und toent sie nach Tageszeit (Abendrot golden/rosa, nachts dunkel).
@@ -30749,6 +31144,8 @@ export function buildHesepeWorld(opts = {}) {
     updateFarmShopP62(farmShopP62, ctx.hour, elapsed);
     /* Dorfschmiede P63: Schild/Laternen folgen der Stunde, das Schmiedefeuer flackert mit der Laufzeit. */
     updateBlacksmithP63(blacksmithP63, ctx.hour, elapsed);
+    /* Stellwerk P64: Fenster/Schild/Laternen/Leuchten folgen der Stunde, feiner Puls ueber elapsed. */
+    updateStellwerkP64(stellwerkP64, step, ctx.hour, elapsed);
     storkMesh.visible = dayUp;
     /* Wolken driften immer (auch drinnen unsichtbar durchs Dach) und
        tragen die Tagesfarbe; Bahnuebergang blinkt mit dem RB18. */
@@ -31362,7 +31759,16 @@ export function buildHesepeWorld(opts = {}) {
       gatePillarsP63: 2,
       gateWingsP63: BLACKSMITH_P63_CFG.gate.wingCount,
       coalBunkersP63: 1,
-      smithLanternsP63: BLACKSMITH_P63_LAYOUT.lanterns.length
+      smithLanternsP63: BLACKSMITH_P63_LAYOUT.lanterns.length,
+      stellwerkP64: 1,
+      signalBoxesP64: 1,
+      windowBandsP64: 4,
+      hfSignsP64: 1,
+      waterCranesP64: 1,
+      craneLanternsP64: 1,
+      bufferStopsP64: 1,
+      sh0SignalsP64: 1,
+      trackLampsP64: STELLWERK_P64_LAYOUT.lamps.length
     },
     cars: hwCars, bus: busState, train: trainState, birds,
     clouds: cloudClusters, lanternPts,
@@ -31443,6 +31849,7 @@ export function buildHesepeWorld(opts = {}) {
     watermillP61,
     farmShopP62,
     blacksmithP63,
+    stellwerkP64,
     rainVisible: () => rainMesh.visible,
     updateHighwayMeshes, updateBirdMeshes, updateCloudMeshes, updateRainMeshes
   };
