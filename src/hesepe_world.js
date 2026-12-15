@@ -1541,6 +1541,307 @@ export function createCourtyardProps(heightAt = groundHeightAt) {
   return root;
 }
 
+/* Grafik-Detail Pfeiler 10+11 (Web): rustikale Niedersachsen-Weidezaeune
+   und Wallhecken auf den Ackerfluren (Nord/Sued neben Im Rehhagen und
+   dem LAB-Campus) plus liebevolle LAB-Hallen-Innenraum-Details (Decken-
+   Lichtbaender, Wand-Aushangtafeln, Bodenlaeufer, Zimmerpflanzen).
+   Draussen genau 2 kompakte InstancedMeshes (Holzpfosten/Querbalken,
+   Heckenbloecke); jede Gruppe traegt userData.isDynamicEffect = true,
+   damit das statische Mesh-Budget unveraendert bleibt. 0 neue
+   PointLights — die Deckenbaender leuchten nur ueber emissive #fff6dc.
+   Die Hallen-Masse stammen aus main.js (buildWorld: Boden 28,4 x 16,4 m,
+   FLOOR_Y 0,12, Fliesen 0,172, Waende x +-14,15 / z -8,15, Spawn 0/5,4). */
+export const RURAL_FENCE_CFG = {
+  fenceCount: 24, hedgeCount: 12,
+  segLen: 12, postsPerSeg: 4, postH: 1.25, postSinkM: 0.15,
+  railHeights: [0.55, 0.95],
+  hedgeLen: 26, hedgeH: 1.15, hedgeW: 1.5, hedgeSinkM: 0.15,
+  hedgeCrownH: 0.5, hedgeCrownW: 1.05,
+  minRoadClearM: 6, minBuildingClearM: 6
+};
+/* 24 rustikale Holz-Weidezaun-Segmente (je 12 m): Nordflur z = -215
+   noerdlich der Rehhagen-Nordstrassen (12), Suedwest-Flur z = 64 (6)
+   und Sued-Flur z = 95 (6) — alle exakt auf groundHeightAt und mit
+   >= 6 m Abstand zu Fahrbahnen und Gebaeuden. */
+export const PASTURE_FENCE_SEGMENTS = [
+  ...[-165, -135, -105, -75, -45, -15, 15, 45, 75, 105, 135, 155].map((x, i) => ({
+    id: `nord-${i + 1}`, label: `Weidezaun Nordflur ${i + 1}`, x, z: -215, ry: 0, len: RURAL_FENCE_CFG.segLen
+  })),
+  ...[-315, -285, -255, -225, -195, -165].map((x, i) => ({
+    id: `suedwest-${i + 1}`, label: `Weidezaun Suedwest-Flur ${i + 1}`, x, z: 64, ry: 0, len: RURAL_FENCE_CFG.segLen
+  })),
+  ...[-120, -90, -60, -30, 0, 30].map((x, i) => ({
+    id: `sued-${i + 1}`, label: `Weidezaun Suedflur ${i + 1}`, x, z: 95, ry: 0, len: RURAL_FENCE_CFG.segLen
+  }))
+];
+/* 12 niedersaechsische Wallhecken-Abschnitte (je 26 m) entlang der
+   Feld- und Grundstuecksgrenzen: Nordflur z = -250 (5), Westgrenze
+   x = -360 (3), Suedgrenze z = 185 (3) und Ostflur x = 420 (1). */
+export const WALL_HEDGE_SECTIONS = [
+  { id: 'nord-1', label: 'Wallhecke Nordflur West', x: -200, z: -250, ry: 0, len: RURAL_FENCE_CFG.hedgeLen },
+  { id: 'nord-2', label: 'Wallhecke Nordflur -120', x: -120, z: -250, ry: 0, len: RURAL_FENCE_CFG.hedgeLen },
+  { id: 'nord-3', label: 'Wallhecke Nordflur -40', x: -40, z: -250, ry: 0, len: RURAL_FENCE_CFG.hedgeLen },
+  { id: 'nord-4', label: 'Wallhecke Nordflur 40', x: 40, z: -250, ry: 0, len: RURAL_FENCE_CFG.hedgeLen },
+  { id: 'nord-5', label: 'Wallhecke Nordflur Ost', x: 120, z: -250, ry: 0, len: RURAL_FENCE_CFG.hedgeLen },
+  { id: 'west-1', label: 'Wallhecke Westgrenze Nord', x: -360, z: -100, ry: Math.PI / 2, len: RURAL_FENCE_CFG.hedgeLen },
+  { id: 'west-2', label: 'Wallhecke Westgrenze Mitte', x: -360, z: -20, ry: Math.PI / 2, len: RURAL_FENCE_CFG.hedgeLen },
+  { id: 'west-3', label: 'Wallhecke Westgrenze Sued', x: -360, z: 60, ry: Math.PI / 2, len: RURAL_FENCE_CFG.hedgeLen },
+  { id: 'sued-1', label: 'Wallhecke Suedgrenze West', x: -200, z: 185, ry: 0, len: RURAL_FENCE_CFG.hedgeLen },
+  { id: 'sued-2', label: 'Wallhecke Suedgrenze Mitte', x: -80, z: 185, ry: 0, len: RURAL_FENCE_CFG.hedgeLen },
+  { id: 'sued-3', label: 'Wallhecke Suedgrenze Ost', x: 40, z: 185, ry: 0, len: RURAL_FENCE_CFG.hedgeLen },
+  { id: 'ost-1', label: 'Wallhecke Ostflur', x: 420, z: -40, ry: Math.PI / 2, len: RURAL_FENCE_CFG.hedgeLen }
+];
+/* Zaun-Holz und Heckenbloecke als genau 2 kompakte InstancedMeshes in
+   EINER Gruppe `hesepe-rural-fences-hedges` (isDynamicEffect): je
+   Weidezaun-Segment 4 Pfosten + 2 Querbalken (6 Instanzen), je
+   Wallhecke Wallbank + Heckenkrone (2 Instanzen). Jedes Teil steht
+   exakt auf heightAt (Standard: groundHeightAt). */
+export function createRuralFencesAndHedges(heightAt = groundHeightAt) {
+  const hAt = typeof heightAt === 'function' ? heightAt : groundHeightAt;
+  const C = RURAL_FENCE_CFG;
+  const root = new THREE.Group();
+  root.name = 'hesepe-rural-fences-hedges';
+  root.userData.isDynamicEffect = true;
+  const dummy = new THREE.Object3D();
+  const woodMesh = new THREE.InstancedMesh(
+    new THREE.BoxGeometry(1, 1, 1),
+    stdMat(0x7a5a38, 0.95, 0),
+    PASTURE_FENCE_SEGMENTS.length * (C.postsPerSeg + C.railHeights.length)
+  );
+  woodMesh.name = 'hesepe-pasture-fences';
+  woodMesh.userData.isDynamicEffect = true;
+  woodMesh.frustumCulled = false;
+  woodMesh.castShadow = true;
+  woodMesh.receiveShadow = true;
+  let idx = 0;
+  const fenceGroundY = [];
+  for (const seg of PASTURE_FENCE_SEGMENTS) {
+    const gy = hAt(seg.x, seg.z);
+    fenceGroundY.push(gy);
+    const ux = Math.cos(seg.ry);
+    const uz = -Math.sin(seg.ry);
+    for (let p = 0; p < C.postsPerSeg; p++) {
+      const lx = -seg.len / 2 + (seg.len * p) / (C.postsPerSeg - 1);
+      dummy.position.set(seg.x + ux * lx, gy + C.postH / 2 - C.postSinkM, seg.z + uz * lx);
+      dummy.rotation.set(0, seg.ry, 0);
+      dummy.scale.set(0.14, C.postH, 0.14);
+      dummy.updateMatrix();
+      woodMesh.setMatrixAt(idx++, dummy.matrix);
+    }
+    for (const rh of C.railHeights) {
+      dummy.position.set(seg.x, gy + rh, seg.z);
+      dummy.rotation.set(0, seg.ry, 0);
+      dummy.scale.set(seg.len + 0.3, 0.09, 0.05);
+      dummy.updateMatrix();
+      woodMesh.setMatrixAt(idx++, dummy.matrix);
+    }
+  }
+  woodMesh.instanceMatrix.needsUpdate = true;
+  const hedgeMesh = new THREE.InstancedMesh(
+    new THREE.BoxGeometry(1, 1, 1),
+    stdMat(0xffffff, 0.95, 0),
+    WALL_HEDGE_SECTIONS.length * 2
+  );
+  hedgeMesh.name = 'hesepe-wall-hedges';
+  hedgeMesh.userData.isDynamicEffect = true;
+  hedgeMesh.frustumCulled = false;
+  hedgeMesh.castShadow = true;
+  hedgeMesh.receiveShadow = true;
+  const bankGreens = [0x3f5a2e, 0x496636, 0x35502a, 0x52703c].map((c) => new THREE.Color(c));
+  const crownGreens = [0x527a3a, 0x5d8342, 0x496636, 0x638c46].map((c) => new THREE.Color(c));
+  const hedgeGroundY = [];
+  WALL_HEDGE_SECTIONS.forEach((sec, i) => {
+    const gy = hAt(sec.x, sec.z);
+    hedgeGroundY.push(gy);
+    dummy.position.set(sec.x, gy + C.hedgeH / 2 - C.hedgeSinkM, sec.z);
+    dummy.rotation.set(0, sec.ry, 0);
+    dummy.scale.set(sec.len, C.hedgeH, C.hedgeW);
+    dummy.updateMatrix();
+    hedgeMesh.setMatrixAt(i * 2, dummy.matrix);
+    hedgeMesh.setColorAt(i * 2, bankGreens[i % bankGreens.length]);
+    dummy.position.set(sec.x, gy + (C.hedgeH - C.hedgeSinkM) + C.hedgeCrownH / 2 - 0.08, sec.z);
+    dummy.rotation.set(0, sec.ry, 0);
+    dummy.scale.set(sec.len * 0.94, C.hedgeCrownH, C.hedgeCrownW);
+    dummy.updateMatrix();
+    hedgeMesh.setMatrixAt(i * 2 + 1, dummy.matrix);
+    hedgeMesh.setColorAt(i * 2 + 1, crownGreens[i % crownGreens.length]);
+  });
+  hedgeMesh.instanceMatrix.needsUpdate = true;
+  if (hedgeMesh.instanceColor) hedgeMesh.instanceColor.needsUpdate = true;
+  root.add(woodMesh);
+  root.add(hedgeMesh);
+  root.userData.fenceSegments = PASTURE_FENCE_SEGMENTS.length;
+  root.userData.hedgeSections = WALL_HEDGE_SECTIONS.length;
+  root.userData.woodInstances = woodMesh.count;
+  root.userData.hedgeInstances = hedgeMesh.count;
+  root.userData.fenceGroundY = fenceGroundY;
+  root.userData.hedgeGroundY = hedgeGroundY;
+  return root;
+}
+
+/* LAB-Haupthalle (Masse aus main.js buildWorld): Boden 28,4 x 16,4 m
+   bei (0, 0), FLOOR_Y 0,12, Fliesenebene 0,172; Innenwaende x +-13,975
+   und z -7,975 (Wandstaerke 0,35 bei x +-14,15 / z -8,15). Spieler-Spawn
+   (0, 5,4) und die acht Stationen bleiben vollstaendig frei. */
+export const LAB_HALL_LAYOUT = {
+  floorY: 0.12, tileY: 0.172,
+  innerX: 13.975, innerZ: 7.975, outerX: 14.2, outerZ: 8.2,
+  ceilingY: 3.2, lightBandY: 3.05, lightBandColor: 0xfff6dc,
+  runnerYOffset: 0.025, runnerH: 0.04,
+  spawn: { x: 0, z: 5.4 },
+  stations: {
+    desk: { x: -8, z: 4.5 }, beds: { x: -8, z: -4 }, kitchen: { x: 8, z: -4.5 },
+    shower: { x: 11, z: -0.5 }, office: { x: 9, z: 4.5 }, police: { x: -11, z: 5 },
+    workshop: { x: 0, z: -6 }, entrance: { x: 0, z: 7.5 }
+  },
+  lightBands: [
+    { id: 'nw', x: -9, z: -4.2 }, { id: 'n', x: 0, z: -4.2 }, { id: 'ne', x: 9, z: -4.2 },
+    { id: 'sw', x: -9, z: 4.2 }, { id: 's', x: 0, z: 4.2 }, { id: 'se', x: 9, z: 4.2 }
+  ],
+  wallBoards: [
+    { id: 'hausordnung', title: 'Hausordnung', sub: 'Ruhe · Sauberkeit · Respekt', x: -13.94, z: -1.5, ry: Math.PI / 2 },
+    { id: 'essensplan', title: 'Essensplan', sub: 'Kueche · Ausgabezeiten an der Tafel', x: 8, z: -7.94, ry: 0 },
+    { id: 'deutschkurs', title: 'Deutschkurs', sub: 'Kurse im Beratungstrakt · Anmeldung', x: 13.94, z: -1.5, ry: -Math.PI / 2 }
+  ],
+  runners: [
+    { id: 'desk', label: 'Leitmatte Anmeldung', x: -8, z: 1.9, w: 1.5, d: 2.6, color: 0x7a4a3a, innerColor: 0x9a6a54 },
+    { id: 'kitchen', label: 'Leitmatte Kueche', x: 8, z: -1.7, w: 1.5, d: 2.6, color: 0x3f6b6b, innerColor: 0x63908c },
+    { id: 'beds', label: 'Leitmatte Schlafraum', x: -8, z: -1.9, w: 1.5, d: 2.6, color: 0x4a5a8a, innerColor: 0x7183b3 },
+    { id: 'office', label: 'Leitmatte Beratung', x: 9, z: 1.9, w: 1.5, d: 2.6, color: 0x5a6b3f, innerColor: 0x7d9160 }
+  ],
+  plants: [
+    { id: 'nw', label: 'Zimmerpflanze Ecke Nordwest', x: -13, z: -7.25, footprintR: 0.55 },
+    { id: 'ne', label: 'Zimmerpflanze Ecke Nordost', x: 13, z: -7.25, footprintR: 0.55 },
+    { id: 'sw', label: 'Zimmerpflanze Ecke Suedwest', x: -13, z: 7.25, footprintR: 0.55 },
+    { id: 'se', label: 'Zimmerpflanze Ecke Suedost', x: 13, z: 7.25, footprintR: 0.55 }
+  ]
+};
+/* Alle Hallen-Details als EINE Gruppe `lab-hall-interior-details`
+   (userData.isDynamicEffect = true, 0 neue PointLights): 6 emissive
+   Decken-Lichtbaender #fff6dc unter der Decke (y 3,05, Decke 3,2),
+   3 gerahmte Wandtafeln buendig an den Innenwaenden, 4 flache
+   Bodenlaeufer (Mitte 0,025 ueber der Fliesenebene) und 4
+   Terrakotta-Zimmerpflanzen in den freien Hallenecken. */
+export function createHallInteriorDetails(opts = {}) {
+  const o = opts || {};
+  const L = LAB_HALL_LAYOUT;
+  const tileY = Number.isFinite(Number(o.tileY)) ? Number(o.tileY) : L.tileY;
+  const root = new THREE.Group();
+  root.name = 'lab-hall-interior-details';
+  root.userData.isDynamicEffect = true;
+  const housingMat = stdMat(0x3a3d40, 0.5, 0.4);
+  const lightMat = new THREE.MeshStandardMaterial({
+    color: L.lightBandColor, emissive: L.lightBandColor,
+    emissiveIntensity: 1.7, roughness: 0.4, metalness: 0
+  });
+  const frameMat = stdMat(0x5a4630, 0.7, 0);
+  const terraMat = stdMat(0xb0603c, 0.85, 0);
+  const soilMat = stdMat(0x4a3826, 1, 0);
+  const leafMats = [stdMat(0x3f6b2e), stdMat(0x527a3a), stdMat(0x2f5a28)].map((m) => { m.roughness = 0.95; return m; });
+  const cyl = (parent, rTop, rBot, h, mat, x, y, z, seg = 12) => {
+    const m = new THREE.Mesh(new THREE.CylinderGeometry(rTop, rBot, h, seg), mat);
+    m.position.set(x, y, z);
+    m.castShadow = true;
+    parent.add(m);
+    return m;
+  };
+  for (const def of L.lightBands) {
+    const g = new THREE.Group();
+    g.name = `hall-light-${def.id}`;
+    g.position.set(def.x, L.lightBandY, def.z);
+    g.userData = { isHallDetail: true, kind: 'ceilingLight', id: def.id, x: def.x, z: def.z, y: L.lightBandY };
+    boxMesh(g, 2.6, 0.08, 0.38, housingMat, 0, 0, 0).name = `hall-light-${def.id}-housing`;
+    const diffuser = boxMesh(g, 2.45, 0.05, 0.28, lightMat, 0, -0.055, 0);
+    diffuser.name = `hall-light-${def.id}-diffuser`;
+    diffuser.castShadow = false;
+    for (const rx of [-0.9, 0.9]) {
+      cyl(g, 0.02, 0.02, 0.22, housingMat, rx, 0.14, 0, 6).name = `hall-light-${def.id}-rod`;
+    }
+    root.add(g);
+  }
+  for (const def of L.wallBoards) {
+    const g = new THREE.Group();
+    g.name = `hall-board-${def.id}`;
+    g.position.set(def.x, L.floorY + 0.62, def.z);
+    g.rotation.y = def.ry;
+    g.userData = { isHallDetail: true, kind: 'wallBoard', id: def.id, title: def.title, x: def.x, z: def.z, ry: def.ry };
+    boxMesh(g, 1.56, 0.84, 0.06, frameMat, 0, 0, 0).name = `hall-board-${def.id}-frame`;
+    const sheet = canvasPanel(1.38, 0.66, 512, 256, 0xf3ecd8, (ctx, Wp, Hp) => {
+      ctx.fillStyle = '#f3ecd8';
+      ctx.fillRect(0, 0, Wp, Hp);
+      ctx.fillStyle = '#1f4630';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.font = '900 54px "Red Hat Display", Arial, sans-serif';
+      ctx.fillText(def.title, Wp / 2, 52);
+      ctx.fillStyle = '#c9a227';
+      ctx.fillRect(48, 92, Wp - 96, 7);
+      ctx.fillStyle = '#6b5a33';
+      ctx.font = '700 30px "Red Hat Text", Arial, sans-serif';
+      ctx.fillText(def.sub, Wp / 2, 132);
+      ctx.fillStyle = '#b8ab84';
+      for (let li = 0; li < 3; li++) ctx.fillRect(56, 176 + li * 24, Wp - 112 - li * 70, 10);
+    });
+    sheet.name = `hall-board-${def.id}-sheet`;
+    sheet.position.set(0, 0, 0.04);
+    g.add(sheet);
+    root.add(g);
+  }
+  for (const def of L.runners) {
+    const g = new THREE.Group();
+    g.name = `hall-runner-${def.id}`;
+    g.position.set(def.x, tileY, def.z);
+    g.userData = {
+      isHallDetail: true, kind: 'floorRunner', id: def.id,
+      x: def.x, z: def.z, w: def.w, d: def.d, yOffset: L.runnerYOffset, groundY: tileY
+    };
+    const base = boxMesh(g, def.w, L.runnerH, def.d, stdMat(def.color, 0.95, 0), 0, L.runnerYOffset, 0);
+    base.name = `hall-runner-${def.id}-base`;
+    base.castShadow = false;
+    const inset = boxMesh(g, def.w - 0.26, 0.014, def.d - 0.26, stdMat(def.innerColor, 0.95, 0), 0, L.runnerYOffset + L.runnerH / 2 + 0.007, 0);
+    inset.name = `hall-runner-${def.id}-inset`;
+    inset.castShadow = false;
+    root.add(g);
+  }
+  const leafGeo = new THREE.IcosahedronGeometry(0.34, 1);
+  L.plants.forEach((def, i) => {
+    const g = new THREE.Group();
+    g.name = `hall-plant-${def.id}`;
+    g.position.set(def.x, tileY, def.z);
+    g.rotation.y = i * 0.7;
+    g.userData = {
+      isHallDetail: true, kind: 'hallPlant', id: def.id,
+      x: def.x, z: def.z, footprintR: def.footprintR, groundY: tileY
+    };
+    cyl(g, 0.27, 0.2, 0.44, terraMat, 0, 0.22, 0).name = `hall-plant-${def.id}-pot`;
+    cyl(g, 0.29, 0.29, 0.09, terraMat, 0, 0.45, 0).name = `hall-plant-${def.id}-rim`;
+    cyl(g, 0.24, 0.24, 0.04, soilMat, 0, 0.49, 0).name = `hall-plant-${def.id}-soil`;
+    cyl(g, 0.035, 0.05, 0.5, HM.trunk, 0, 0.72, 0, 8).name = `hall-plant-${def.id}-trunk`;
+    [[0, 1.08, 0], [0.22, 0.9, 0.1], [-0.2, 0.94, -0.08]].forEach((p, pi) => {
+      const leaf = new THREE.Mesh(leafGeo, leafMats[(i + pi) % leafMats.length]);
+      leaf.name = `hall-plant-${def.id}-leaf${pi}`;
+      leaf.position.set(p[0], p[1], p[2]);
+      leaf.scale.set(1, 0.85, 1);
+      leaf.castShadow = true;
+      g.add(leaf);
+    });
+    root.add(g);
+  });
+  root.userData.lightBandCount = L.lightBands.length;
+  root.userData.wallBoardCount = L.wallBoards.length;
+  root.userData.runnerCount = L.runners.length;
+  root.userData.plantCount = L.plants.length;
+  return root;
+}
+/* Haengt die Hallen-Details sauber in eine vorhandene Szene ein
+   (main.js ruft dies nach dem Hallenbau auf). Ohne Szene: kein Effekt. */
+export function addHallInteriorDetails(scene) {
+  if (!scene || typeof scene.add !== 'function') return null;
+  const g = createHallInteriorDetails();
+  scene.add(g);
+  return g;
+}
+
 /* Binnenschiff auf dem Stichkanal (x = canalX, Wasser 13 m breit):
    ruhige Fahrt mit ~2.4 m/s zwischen zMin und zMax noerdlich der
    B218-Brücke (z = 140), sanftes Abbremsen und Wenden an den Enden. */
@@ -4153,6 +4454,14 @@ export function buildHesepeWorld(opts = {}) {
     addObstacle(def.x, def.z, 0.32);
   }
 
+  /* Weidezaeune & Wallhecken (Pfeiler 10): 24 rustikale Holz-Zaun-Segmente
+     und 12 Wallhecken als genau 2 kompakte InstancedMeshes ausserhalb
+     des statischen Budgets (isDynamicEffect), 0 PointLights. Alle Teile
+     stehen exakt auf groundHeightAt und >= 6 m abseits von Fahrbahnen
+     und Gebaeuden; als reine Feld-Dekoration ohne Hindernis-Kreise. */
+  const ruralFences = createRuralFencesAndHedges(groundHeightAt);
+  group.add(ruralFences);
+
   // Ziehende Wolken: 14 Cluster (je 3 weiche Puffs) in EINEM
   // InstancedMesh bei 115..160 m. Der Tick driftet sie langsam im Wind
   // und toent sie nach Tageszeit (Abendrot golden/rosa, nachts dunkel).
@@ -5050,6 +5359,8 @@ export function buildHesepeWorld(opts = {}) {
       courtyardBoards: COURTYARD_PROP_LAYOUT.infoBoards.length,
       courtyardRacks: COURTYARD_PROP_LAYOUT.bikeRacks.length,
       courtyardBollards: COURTYARD_PROP_LAYOUT.bollards.length,
+      pastureFences: PASTURE_FENCE_SEGMENTS.length,
+      wallHedges: WALL_HEDGE_SECTIONS.length,
       trafficLights: hwCars.length + 2,
       canalShimmerStrips: CANAL_WATER_SHIMMER_CFG.count,
       nightStars: NIGHT_STARFIELD_CFG.count,
@@ -5088,6 +5399,7 @@ export function buildHesepeWorld(opts = {}) {
     wavingFlags: flagState, flagGroup, flagPivots, syncFlagMeshes,
     shopNeonBars, shopNeonGroup: neonGroup,
     courtyardProps,
+    ruralFences,
     lightningGlow: () => lightningState.glow,
     rainVisible: () => rainMesh.visible,
     updateHighwayMeshes, updateBirdMeshes, updateCloudMeshes, updateRainMeshes

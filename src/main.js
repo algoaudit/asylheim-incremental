@@ -9,7 +9,8 @@ import {
   GFX_STORAGE_KEY, GFX_VIEW_PRESETS, normalizeGfxSettings, fogRangeForPreset,
   pixelRatioForCap, applyHesepeGfxSettings, formatPerfHudText,
   HESEPE_DISCOVERY_SITES, normalizeDiscoveryMask, discoveryCountForMask, checkDiscoveryAt,
-  shouldRingChurchBell, ringChurchBell, churchBellDistance, DISCOVERY_BANNER_MS
+  shouldRingChurchBell, ringChurchBell, churchBellDistance, DISCOVERY_BANNER_MS,
+  addHallInteriorDetails
 } from './hesepe_world.js';
 
 const $ = (id) => document.getElementById(id);
@@ -2271,6 +2272,10 @@ const hesepeWorld = buildHesepeWorld({
   addObstacle,
   addBulliBlocker: (x, z, r) => bulliBlockers.push({ x, z, r })
 });
+/* LAB-Hallen-Innenraum-Details (Pfeiler 11, 0 PointLights): 6 emissive
+   Decken-Lichtbaender, 3 Wand-Aushangtafeln, 4 Bodenlaeufer und 4
+   Terrakotta-Zimmerpflanzen — gebaut in hesepe_world.js. */
+addHallInteriorDetails(scene);
 const doorwayMeshes = [];
 for (const def of DOORWAY_DEFS) {
   const ring = new THREE.Mesh(
