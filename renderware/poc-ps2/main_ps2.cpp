@@ -58,7 +58,8 @@
 #include "gta_radio_eq_banner.h" // GTA-ACTIVE-HUD-PHOTO HOOK: Bulli-Radio-EQ-Banner 280 px (C++98)
 #include "gta_ps2_photo_polish.h" // GTA-ACTIVE-HUD-PHOTO HOOK: Postkarten-/Sucher-Rahmen + Live-Lichtvorschau
 static GtaHesepeDiscovery ahpHdState; // GTA-ACTIVE-HUD-PHOTO HOOK: Entdeckungs-Stand (Maske im Checkpoint)
-static int ahpRadioMode = 0; // GTA-ACTIVE-HUD-PHOTO HOOK: Bulli-Sender 0..3 (R1 im Bulli)
+static int ahpRadioMode = 0;
+static volatile int pakRadioMode = 0; // R15: Disc-Sender 0..3 fuer Audio-Faden // GTA-ACTIVE-HUD-PHOTO HOOK: Bulli-Sender 0..3 (R1 im Bulli)
 static bool ahpPhotoOn = false; // GTA-ACTIVE-HUD-PHOTO HOOK: Fotomodus ueber R3 (Kamera-Schalter)
 static int ahpLastDeliveries = 0; // GTA-ACTIVE-HUD-PHOTO HOOK: Adapter fuer AUFTRAGS-SERIE X3
 static int ahpDeliveryStreak = 0; // GTA-ACTIVE-HUD-PHOTO HOOK: Lieferungen in Folge (Adapter)
@@ -149,7 +150,13 @@ static Camera *camera = nil;
 #define MAX_ATOMICS 8192
 #define MAX_CPU_BOXES 24576
 #define MAX_CPU_MESHES 3072 // R15: +HD-Fahrzeuge/Haeuser + Disc-Chunk-Fenster (Basis ~500, Fenster <2000)
-#define MAX_WALL_COLS 8192
+#define MAX_WALL_COLS 8192
+// R15 Disc-Fenster: reservierte Endbereiche fuer HESEPE.PAK-Chunks.
+// Statische Bauten (Basis ~8000 Boxen / ~1114 Meshes) und Laufzeit-
+// Anhaengungen bleiben unterhalb; gestreamte Eintraege werden bei
+// Abschnittswechsel an Ort und Stelle ueberschrieben.
+#define PAK_BOX_WIN_START (MAX_CPU_BOXES - 8192)
+#define PAK_MESH_WIN_START (MAX_CPU_MESHES - 1024)
 static int atomicOverflow = 0, meshOverflow = 0, boxOverflow = 0, wallOverflow = 0;
 static Atomic *allAtomics[MAX_ATOMICS];
 static int numAtomics = 0;
@@ -246,6 +253,12 @@ static float gBuildOffX = 0.0f, gBuildOffY = 0.0f;
 static int addMeshInst(int meshId, float x, float y, float z, float yaw,
                        float sx, float sy, float sz, int tr, int tg, int tb,
                        float maxDist) {
+    if (numCpuMeshes >= PAK_MESH_WIN_START) { // R15: Fenster fuer Disc-Meshes freihalten
+        meshOverflow++;
+        static bool meshWinWarned = false;
+        if (!meshWinWarned) { meshWinWarned = true; printf("WARN cpuMeshes Fenster-Grenze (%d)\n", PAK_MESH_WIN_START); fflush(stdout); }
+        return -1;
+    }
     if (numCpuMeshes >= MAX_CPU_MESHES) {
         meshOverflow++;
         static bool meshWarned = false;
@@ -282,6 +295,12 @@ static void addSignQuad(int slot, float x, float y, float z,
 static int appendCpuBox(const float *cen, const float *ax0, const float *ax1,
                         const float *ax2, float hx, float hy, float hz,
                         float czoff, RGBA col) {
+    if (numCpuBoxes >= PAK_BOX_WIN_START) { // R15: Fenster fuer Disc-Boxen freihalten
+        boxOverflow++;
+        static bool boxesWinWarned = false;
+        if (!boxesWinWarned) { boxesWinWarned = true; printf("WARN cpuBoxes Fenster-Grenze (%d)\n", PAK_BOX_WIN_START); fflush(stdout); }
+        return -1;
+    }
     if (numCpuBoxes >= MAX_CPU_BOXES) {
         boxOverflow++;
         static bool boxesWarned = false;
@@ -727,9 +746,138 @@ static int secStateForSec(int sec, float x, float y, int psx, int psy) {
 static int secStateFor(float x, float y, int psx, int psy) {
     return secStateForSec(secIndexOf(x, y), x, y, psx, psy);
 }
+
+// ---- R15: HESEPE.PAK Disc-Chunks (tools/gen_hesepe_pak.py) ----
+// Pro Abschnittswechsel werden die 3x3 Nachbar-Abschnitte aus der
+// Disc-Datei in das reservierte Fenster am Array-Ende geschrieben
+// (Positions-Indizes statischer Bauten bleiben unveraendert).
+// Fehlt die Datei (ELF-Modus ohne Disc), bleibt die statische Welt
+// allein aktiv - Spiel laeuft unveraendert weiter.
+static bool gPakGeoTried = false, gPakGeoOk = false;
+static int gPakBoxHi = PAK_BOX_WIN_START, gPakMeshHi = PAK_MESH_WIN_START;
+static unsigned int gPakTrackCount = 0, gPakAudioDirOff = 0;
+static FILE *pakOpenRead(void) {
+    static const char *paths[4] = {
+        "cdrom0:\\HESEPE.PAK;1", "host:HESEPE.PAK", "HESEPE.PAK", "./HESEPE.PAK"
+    };
+    for (int i = 0; i < 4; i++) {
+        FILE *f = fopen(paths[i], "rb");
+        if (f) return f;
+    }
+    return nil;
+}
+static bool pakReadHeader(FILE *f) {
+    char magic[4];
+    unsigned int ver = 0, cols = 0, rows = 0, tracks = 0, adir = 0, tot = 0;
+    if (fread(magic, 1, 4, f) != 4) return false;
+    if (magic[0] != 'H' || magic[1] != 'S' || magic[2] != 'P' || magic[3] != 'K') return false;
+    if (fread(&ver, 4, 1, f) != 1 || fread(&cols, 4, 1, f) != 1 ||
+        fread(&rows, 4, 1, f) != 1 || fread(&tracks, 4, 1, f) != 1 ||
+        fread(&adir, 4, 1, f) != 1 || fread(&tot, 4, 1, f) != 1) return false;
+    if (ver != 1 || cols != (unsigned int)SEC_COLS || rows != (unsigned int)SEC_ROWS) return false;
+    gPakTrackCount = tracks;
+    gPakAudioDirOff = adir;
+    printf("pak header ok tracks=%d records=%d audioDir=%u\n", (int)tracks, (int)tot, adir);
+    fflush(stdout);
+    return true;
+}
+static void pakStreamSection(int psx, int psy) {
+    unsigned int t0 = cpu_ticks();
+    int boxSlot = PAK_BOX_WIN_START, meshSlot = PAK_MESH_WIN_START;
+    for (int i = PAK_BOX_WIN_START; i < gPakBoxHi; i++) cpuBoxes[i].hidden = 1;
+    for (int i = PAK_MESH_WIN_START; i < gPakMeshHi; i++) cpuMeshes[i].hidden = 1;
+    if (!gPakGeoTried) {
+        gPakGeoTried = true;
+        FILE *f = pakOpenRead();
+        if (f) {
+            gPakGeoOk = pakReadHeader(f);
+            fclose(f);
+        }
+        if (!gPakGeoOk) printf("pak missing fallback static only\n");
+        fflush(stdout);
+    }
+    int nFull = 0;
+    if (gPakGeoOk) {
+        FILE *f = pakOpenRead();
+        if (f) {
+            for (int dy = -1; dy <= 1; dy++) {
+                for (int dx = -1; dx <= 1; dx++) {
+                    int sx = psx + dx, sy = psy + dy;
+                    if (sx < 0 || sy < 0 || sx >= SEC_COLS || sy >= SEC_ROWS) continue;
+                    int sec = sx + sy * SEC_COLS;
+                    unsigned int off = 0, len = 0;
+                    if (fseek(f, 28 + sec * 8, SEEK_SET) != 0) continue;
+                    if (fread(&off, 4, 1, f) != 1 || fread(&len, 4, 1, f) != 1) continue;
+                    if (!off || !len) continue;
+                    if (fseek(f, (long)off, SEEK_SET) != 0) continue;
+                    unsigned int count = 0;
+                    if (fread(&count, 4, 1, f) != 1) continue;
+                    nFull++;
+                    for (unsigned int r = 0; r < count; r++) {
+                        unsigned char kind = 0;
+                        if (fread(&kind, 1, 1, f) != 1) break;
+                        if (kind == 0) {
+                            float cen[3], ax0[3], ax1[3], ax2[3], half[3];
+                            unsigned char rgb[3], pat = 0, glow = 0;
+                            signed char tt = -1, ts = -1;
+                            if (fread(cen, 4, 3, f) != 3 || fread(ax0, 4, 3, f) != 3 ||
+                                fread(ax1, 4, 3, f) != 3 || fread(ax2, 4, 3, f) != 3 ||
+                                fread(half, 4, 3, f) != 3) break;
+                            if (fread(rgb, 1, 3, f) != 3 || fread(&pat, 1, 1, f) != 1 ||
+                                fread(&glow, 1, 1, f) != 1 || fread(&tt, 1, 1, f) != 1 ||
+                                fread(&ts, 1, 1, f) != 1) break;
+                            if (boxSlot >= MAX_CPU_BOXES) continue;
+                            CpuBox *b = &cpuBoxes[boxSlot++];
+                            memcpy(b->cen, cen, sizeof(b->cen));
+                            memcpy(b->ax0, ax0, sizeof(b->ax0));
+                            memcpy(b->ax1, ax1, sizeof(b->ax1));
+                            memcpy(b->ax2, ax2, sizeof(b->ax2));
+                            b->hx = half[0]; b->hy = half[1]; b->hz = half[2];
+                            b->czoff = 0.0f;
+                            b->col = makeColor(rgb[0], rgb[1], rgb[2]);
+                            b->pattern = pat;
+                            b->colB = pat ? makeColor(rgb[0] * 82 / 100, rgb[1] * 82 / 100, rgb[2] * 82 / 100) : b->col;
+                            b->texTop = tt; b->texSide = ts;
+                            b->hidden = 0; b->glow = glow;
+                            b->rad = sqrtf(half[0] * half[0] + half[1] * half[1] + half[2] * half[2]);
+                            b->sec = secIndexOf(cen[0], cen[1]);
+                            b->secSt = 0;
+                        } else if (kind == 1) {
+                            unsigned char mid = 0, tint[3];
+                            float v[8];
+                            if (fread(&mid, 1, 1, f) != 1 || fread(tint, 1, 3, f) != 3 ||
+                                fread(v, 4, 8, f) != 8) break;
+                            if (meshSlot >= MAX_CPU_MESHES || mid >= MESH_COUNT) continue;
+                            CpuMeshInst *m = &cpuMeshes[meshSlot++];
+                            memset(m, 0, sizeof(*m));
+                            m->meshId = (short)mid;
+                            m->x = v[0]; m->y = v[1]; m->z = v[2]; m->yaw = v[3];
+                            m->sx = v[4]; m->sy = v[5]; m->sz = v[6];
+                            m->tr = tint[0]; m->tg = tint[1]; m->tb = tint[2];
+                            m->hidden = 0; m->lodProxy = 0; m->secSt = 0;
+                            m->maxDist = v[7];
+                        } else {
+                            break;
+                        }
+                    }
+                }
+            }
+            fclose(f);
+        }
+    }
+    gPakBoxHi = boxSlot;
+    gPakMeshHi = meshSlot;
+    printf("pak section load sx=%d sy=%d sections=%d boxes=%d meshes=%d ms=%.2f\n",
+           psx, psy, nFull, boxSlot - PAK_BOX_WIN_START,
+           meshSlot - PAK_MESH_WIN_START,
+           (double)(cpu_ticks() - t0) / 147456.0);
+    fflush(stdout);
+}
+
 static void updateSections(bool force) {
     int psx = secSX(playerX), psy = secSY(playerY);
     if (!force && psx == s_lastSecX && psy == s_lastSecY) return;
+    pakStreamSection(psx, psy); // R15 Disc-Chunks (3x3) nachladen
     unsigned int t0 = cpu_ticks();
     int nFull = 0, nLod = 0, nOff = 0;
     for (int i = 0; i < numCpuBoxes; i++) {
@@ -4968,7 +5116,7 @@ static void loadCheckpoint() {
     hdInit(&ahpHdState); // GTA-ACTIVE-HUD-PHOTO HOOK: Neustart/Init (Banner/Uhr ruhig)
     hdSetMask(&ahpHdState, checkpoint.hdMask); // GTA-ACTIVE-HUD-PHOTO HOOK: Entdeckungen laden
     trSetMask(checkpoint.trTrophyMask); // GTA-ACTIVE-HUD-PHOTO HOOK: Trophaeen laden (Queue bleibt Sitzung)
-    ahpRadioMode = 0; rebReset(); // GTA-ACTIVE-HUD-PHOTO HOOK: Radio-Banner ruhig nach Laden
+    ahpRadioMode = 0; pakRadioMode = 0; rebReset(); // GTA-ACTIVE-HUD-PHOTO HOOK: Radio-Banner ruhig nach Laden
     ahpLastDeliveries = incrDeliveries; ahpDeliveryStreak = 0; // GTA-ACTIVE-HUD-PHOTO HOOK
     synResetEvent();        // synagogue event restarts calmly; items stay
     rouletteCheckpointReset(); // Roulette-Tisch und Dreck ruhig zuruecksetzen
@@ -8671,6 +8819,8 @@ static void buildRoom() {
            numWallCols, MAX_WALL_COLS, wallOverflow,
            numAtomics, MAX_ATOMICS, atomicOverflow);
     fflush(stdout);
+    printf("meshdefs count=%d vanhd=%d sedanhd=%d househd=%d treeoakhd=%d\n", MESH_COUNT, MESH_CAR_VAN_HD, MESH_CAR_SEDAN_HD, MESH_HOUSE_A_HD, MESH_TREE_OAK_HD);
+    fflush(stdout);
     updateSections(true);
 }
 
@@ -9078,7 +9228,8 @@ static bool audioFailLogged = false;  // nur Audio-Faden
 // Vorberechnete PCM-Bank im EE-RAM (~460 KB): einmalig beim Start
 // im Audio-Faden erzeugt, damit im Spiel 0,00 ms CPU fuer Musik/SFX
 // anfallen (kein sinf()-Stottern im Takt der Musik mehr).
-static short bgMusicCache[16][8192] __attribute__((aligned(64)));
+static short bgMusicCache[16][8192] __attribute__((aligned(64)));
+static short pakAudioBuf[1323000] __attribute__((aligned(64))); // R15: max 60 s Disc-Track
 static short sfxCache[16][8192] __attribute__((aligned(64)));
 static int sfxCacheLen[16];
 static bool audioCacheReady = false;
@@ -9223,6 +9374,12 @@ static void audioWorkerMain(void *arg) {
     if (audioSema >= 0) SignalSema(audioSema);
 
     int bgStep = 0, bgPos = 0;
+    // R15 Disc-Radio-Zustand (nur dieser Faden)
+    FILE *pakAF = nil;
+    unsigned int pakDirOff[64], pakDirSamples[64];
+    int pakDirSender[64], pakTrackCountW = 0;
+    int pakPos = 0, pakLen = 0, pakSender = -1, pakPlayIdx = -1, pakOpenCd = 0;
+    bool pakPlaying = false;
     int engPos = 0;
     int voiceMode = 0; // 0=aus, 1=kTelefonPcm (16-Bit), 2=kVoicePcm (8-Bit)
     int voicePos = 0, voiceLen = 0;
@@ -9321,6 +9478,64 @@ static void audioWorkerMain(void *arg) {
 
         // 2. 512 Samples (23,2 ms) in Ganzzahl-Arithmetik mischen (~0,02 ms EE-CPU!)
         // Bei aktiver Sprache wird die Hintergrundmusik sanft auf 38% heruntergeregelt.
+        // R15 Disc-Radio: Senderwechsel/Trackende -> naechsten Track laden
+        {
+            int want = pakRadioMode;
+            if (want >= 1 && want <= 3) {
+                if (!pakAF) {
+                    if (pakOpenCd > 0) pakOpenCd--;
+                    else {
+                        pakAF = pakOpenRead();
+                        if (pakAF && gPakTrackCount > 0) {
+                            pakTrackCountW = (int)gPakTrackCount < 64 ? (int)gPakTrackCount : 64;
+                            if (fseek(pakAF, (long)gPakAudioDirOff, SEEK_SET) == 0) {
+                                for (int ti = 0; ti < pakTrackCountW; ti++) {
+                                    unsigned char sb = 0;
+                                    if (fread(&pakDirOff[ti], 4, 1, pakAF) != 1 ||
+                                        fread(&pakDirSamples[ti], 4, 1, pakAF) != 1 ||
+                                        fread(&sb, 1, 1, pakAF) != 1) { pakTrackCountW = ti; break; }
+                                    pakDirSender[ti] = sb;
+                                    fseek(pakAF, 3, SEEK_CUR);
+                                }
+                                printf("pak audio ready tracks=%d\n", pakTrackCountW);
+                                fflush(stdout);
+                            } else { fclose(pakAF); pakAF = nil; pakOpenCd = 200; }
+                        } else {
+                            if (pakAF) { fclose(pakAF); pakAF = nil; }
+                            pakOpenCd = 200;
+                        }
+                    }
+                }
+                bool needLoad = pakAF && pakTrackCountW > 0 &&
+                    (!pakPlaying || pakSender != want || pakPos + 512 >= pakLen);
+                if (needLoad) {
+                    int found = -1;
+                    for (int step = 1; step <= pakTrackCountW; step++) {
+                        int cand = (pakPlayIdx + step) % pakTrackCountW;
+                        if (pakDirSender[cand] == want) { found = cand; break; }
+                    }
+                    if (found >= 0 && pakDirSamples[found] > 0 &&
+                        pakDirSamples[found] <= 1323000u &&
+                        fseek(pakAF, (long)pakDirOff[found], SEEK_SET) == 0) {
+                        size_t wantBytes = (size_t)pakDirSamples[found] * 2;
+                        size_t got = fread(pakAudioBuf, 1, wantBytes, pakAF);
+                        pakLen = (int)(got / 2);
+                        pakPos = 0;
+                        pakPlayIdx = found;
+                        pakSender = want;
+                        pakPlaying = pakLen > 0;
+                        printf("pak audio track sender=%d idx=%d samples=%d\n",
+                               want, found, pakLen);
+                        fflush(stdout);
+                    } else {
+                        pakPlaying = false;
+                        fclose(pakAF); pakAF = nil; pakOpenCd = 200;
+                    }
+                }
+            } else {
+                pakPlaying = false;
+            }
+        }
         const int bgGain = ((voiceMode != 0) ? 72 : 165) * optVolMusic / 100;
         const bool engOn = drivingBulli && sfxCacheLen[SFX_ENGINE] > 0;
         const int engLen = sfxCacheLen[SFX_ENGINE];
@@ -9329,18 +9544,23 @@ static void audioWorkerMain(void *arg) {
         const unsigned char *vpBase = (voiceMode == 2) ? (kVoicePcm + voiceOff) : NULL;
 
         for (int i = 0; i < 512; i++) {
-            int acc = ((int)bgPtr[bgPos] * bgGain) >> 8;
-            if (++bgPos >= 8192) {
-                bgPos = 0;
-                bgStep = (bgStep + 1) & 15;
-                bgPtr = bgMusicCache[bgStep];
+            int acc;
+            if (pakPlaying) {
+                acc = ((int)pakAudioBuf[pakPos++] * bgGain) >> 8;
+            } else {
+                acc = ((int)bgPtr[bgPos] * bgGain) >> 8;
+                if (++bgPos >= 8192) {
+                    bgPos = 0;
+                    bgStep = (bgStep + 1) & 15;
+                    bgPtr = bgMusicCache[bgStep];
+                }
             }
             if (engOn) {
                 acc += ((int)engPtr[engPos] * (140 * optVolSfx / 100)) >> 8;
                 if (++engPos >= engLen) engPos = 0;
             }
             if (voiceMode == 1) {
-                { int tp = voicePos * 2; acc += (int)(short)(kTelefonPcm[tp] | (kTelefonPcm[tp + 1] << 8)); voicePos++; } // telefon16le decode: kTelefonPcm ist 16-Bit-LE-PCM, keine Bytes
+                if (voicePos < voiceLen) { int tp = voicePos * 2; acc += (int)(short)(kTelefonPcm[tp] | (kTelefonPcm[tp + 1] << 8)); voicePos++; } // telefon16le decode: kTelefonPcm ist 16-Bit-LE-PCM, keine Bytes
                 else if (pendCount > 0) {
                     voiceMode = pendModes[pendTail]; voicePos = 0;
                     voiceLen = pendLens[pendTail]; voiceOff = pendOffs[pendTail];
@@ -10799,7 +11019,8 @@ static void updateBulliDriving(float dt, uint32 buttons, uint32 pressed, float e
     (void)elapsed;
     if (bulliHornCd > 0.0f) bulliHornCd -= dt;
     if (pressed & (uint32)sk::PADR1) { // GTA-ACTIVE-HUD-PHOTO HOOK: R1 = naechster Bulli-Sender
-        ahpRadioMode = (ahpRadioMode + 1) % 4;
+        ahpRadioMode = (ahpRadioMode + 1) % 4;
+        pakRadioMode = ahpRadioMode; // R15 Disc-Sender folgt
         rebTrigger(ahpRadioMode); // GTA-ACTIVE-HUD-PHOTO HOOK: EQ-Banner zum Senderwechsel
         showMsg("BULLI-RADIO", rebStationName(ahpRadioMode), "R1 = NAECHSTER SENDER",
                 "", 255, 190, 90, 2.5f, false);
