@@ -2039,6 +2039,209 @@ export function addHallInteriorDetails(scene) {
   return g;
 }
 
+/* Grafik-Detail Pfeiler 13 (Web-Spiegelung des PS2-Bulli-Ausbaus):
+   sichtbare 3D-Upgrades am Heim-Bulli aus main.js (Breite 1,9 m,
+   Laenge 4,25 m, Front +Z, Dachoberkante y 2,14). Alle Teile haengen
+   als EINE Kindgruppe direkt an der bulliGroup und tragen
+   userData.isDynamicEffect = true (statisches Welt-Budget bleibt
+   unveraendert). 0 neue PointLights: der Amber-Warnbalken leuchtet
+   nur ueber 2 getrennte emissive-Materialien (#ffb022). */
+export const BULLI_UPGRADE_CFG = {
+  bulliWidth: 1.9, bulliLength: 4.25, roofTopY: 2.14,
+  amberColor: 0xffb022, blinkPeriodSec: 0.45, blinkPeriodDrivingSec: 0.3,
+  amberOnIntensity: 2.6, amberOffIntensity: 0.22
+};
+export const BULLI_UPGRADE_PARTS = [
+  { id: 'roofRack', label: 'Dachgepaecktraeger', upgrade: 'cargo' },
+  { id: 'supplyCrateA', label: 'Vorratskiste A', upgrade: 'cargo' },
+  { id: 'supplyCrateB', label: 'Vorratskiste B', upgrade: 'cargo' },
+  { id: 'bullbar', label: 'Chrom-Frontrammschutz', upgrade: 'motor' },
+  { id: 'twinExhaust', label: 'Twin-Auspuff', upgrade: 'motor' },
+  { id: 'sideTank', label: 'Zusatz-Reservetank', upgrade: 'tank' },
+  { id: 'amberBeaconLeft', label: 'Amber-Warnbalken links', upgrade: 'beacon' },
+  { id: 'amberBeaconRight', label: 'Amber-Warnbalken rechts', upgrade: 'beacon' }
+];
+function bulliUpgradeLv(raw) {
+  const n = Number(raw);
+  if (!Number.isFinite(n)) return 0;
+  return Math.max(0, Math.min(3, Math.floor(n)));
+}
+function bulliCargoN(raw) {
+  const n = Number(raw);
+  if (!Number.isFinite(n)) return 0;
+  return Math.max(0, Math.floor(n));
+}
+/* Reine Sichtbarkeit der 8 Anbauteile. levels akzeptiert die
+   main.js-Feldnamen (motor/turbo/bulliTurboLv, tank/bulliTankLv,
+   cargo/bulliCargoLv) und klemmt jeden Wert NaN-sicher auf 0..3. */
+export function bulliUpgradeVisibility(levels, cargoCount, contractActive) {
+  const L = levels && typeof levels === 'object' ? levels : {};
+  const motor = bulliUpgradeLv(L.motor !== undefined ? L.motor : (L.turbo !== undefined ? L.turbo : L.bulliTurboLv));
+  const tank = bulliUpgradeLv(L.tank !== undefined ? L.tank : L.bulliTankLv);
+  const cargo = bulliUpgradeLv(L.cargo !== undefined ? L.cargo : L.bulliCargoLv);
+  const cargoN = bulliCargoN(cargoCount);
+  const rack = cargo >= 1 || cargoN >= 1;
+  const beacon = motor >= 2 || tank >= 2 || !!contractActive;
+  return {
+    roofRack: rack,
+    supplyCrateA: rack,
+    supplyCrateB: cargo >= 2 || cargoN >= 2,
+    bullbar: motor >= 1,
+    twinExhaust: motor >= 1,
+    sideTank: tank >= 1,
+    amberBeaconLeft: beacon,
+    amberBeaconRight: beacon
+  };
+}
+/* Alle 8 Anbauteile als eine Gruppe in Bulli-Lokalachsen (Front +Z):
+   Dachgepaecktraeger auf der Dachoberkante (y 2,14) mit 2 Vorrats-
+   kisten am vorderen Dachabschnitt (z 0,85, frei vor den Ladekisten
+   aus main.js), Chrom-Bullbar vor der Front (z > 2,14), Twin-Auspuff
+   am Heck (z < -2,14), Reservetank tief an der rechten Seite
+   (x 1,13, y 0,58, unter dem HEIM-BULLI-Schriftzug und zwischen den
+   Raedern) und Amber-Warnbalken ueber der Windschutzscheibe
+   (z 1,98, auf der Creme-Dachkante y 1,8). Start: alles unsichtbar. */
+export function createBulliUpgradeParts() {
+  const C = BULLI_UPGRADE_CFG;
+  const root = new THREE.Group();
+  root.name = 'bulli-upgrade-parts';
+  root.userData.isDynamicEffect = true;
+  const chromeMat = stdMat(0xd8dee6, 0.28, 0.9);
+  const steelMat = stdMat(0x3c4148, 0.5, 0.6);
+  const darkMat = stdMat(0x1c1e22, 0.6, 0.3);
+  const crateMat = stdMat(0x8a6a3d, 0.9, 0);
+  const crateLidMat = stdMat(0x6e5636, 0.9, 0);
+  const tankMat = stdMat(0xb8bcc2, 0.35, 0.85);
+  const capMat = stdMat(0xa83c2a, 0.6, 0.1);
+  const amberMats = {};
+  const partOf = (id) => {
+    const def = BULLI_UPGRADE_PARTS.find((p) => p.id === id) || { id, label: id, upgrade: '' };
+    const g = new THREE.Group();
+    g.name = `bulli-upgrade-${id}`;
+    g.userData = { isDynamicEffect: true, isBulliUpgradePart: true, partId: id, label: def.label, upgrade: def.upgrade };
+    g.visible = false;
+    root.add(g);
+    return g;
+  };
+  const mkBox = (parent, w, h, d, mat, x, y, z, name) => {
+    const m = boxMesh(parent, w, h, d, mat, x, y, z);
+    m.name = name;
+    m.castShadow = true;
+    m.userData.isDynamicEffect = true;
+    return m;
+  };
+  const mkCyl = (parent, rTop, rBot, h, mat, x, y, z, name, seg = 14) => {
+    const m = new THREE.Mesh(new THREE.CylinderGeometry(rTop, rBot, h, seg), mat);
+    m.name = name;
+    m.position.set(x, y, z);
+    m.castShadow = true;
+    m.userData.isDynamicEffect = true;
+    parent.add(m);
+    return m;
+  };
+  /* Dachgepaecktraeger: 2 Laengsschienen, 5 Querstaebe, 4 Fuesse. */
+  const rack = partOf('roofRack');
+  for (const sx of [-1, 1]) {
+    mkBox(rack, 0.07, 0.06, 2.9, steelMat, sx * 0.68, C.roofTopY + 0.18, -0.2, `bulli-upgrade-roofRack-rail${sx < 0 ? 'L' : 'R'}`);
+    for (const lz of [-1.55, 1.15]) {
+      mkBox(rack, 0.07, 0.16, 0.07, steelMat, sx * 0.68, C.roofTopY + 0.08, lz, `bulli-upgrade-roofRack-leg${sx < 0 ? 'L' : 'R'}${lz < 0 ? 'Rear' : 'Front'}`);
+    }
+  }
+  for (const cz of [-1.55, -0.85, -0.15, 0.55, 1.15]) {
+    mkBox(rack, 1.42, 0.05, 0.08, steelMat, 0, C.roofTopY + 0.16, cz, `bulli-upgrade-roofRack-cross${cz}`);
+  }
+  /* 2 Vorratskisten nebeneinander auf dem vorderen Dachabschnitt. */
+  const mkCrate = (id, cx) => {
+    const g = partOf(id);
+    mkBox(g, 0.72, 0.44, 0.52, crateMat, cx, C.roofTopY + 0.43, 0.85, `bulli-upgrade-${id}-body`);
+    mkBox(g, 0.78, 0.07, 0.58, crateLidMat, cx, C.roofTopY + 0.68, 0.85, `bulli-upgrade-${id}-lid`);
+    for (const sx of [-0.22, 0.22]) {
+      mkBox(g, 0.06, 0.46, 0.54, steelMat, cx + sx, C.roofTopY + 0.43, 0.85, `bulli-upgrade-${id}-strap${sx < 0 ? 'L' : 'R'}`);
+    }
+    return g;
+  };
+  mkCrate('supplyCrateA', -0.4);
+  mkCrate('supplyCrateB', 0.4);
+  /* Chrom-Bullbar: 2 Querrohre, 2 Senkrechte, 2 Halter zur Front. */
+  const bullbar = partOf('bullbar');
+  for (const [by, nm] of [[0.72, 'quer-unten'], [1.08, 'quer-oben']]) {
+    const tube = mkCyl(bullbar, 0.055, 0.055, 1.7, chromeMat, 0, by, 2.38, `bulli-upgrade-bullbar-${nm}`, 12);
+    tube.rotation.z = Math.PI / 2;
+  }
+  for (const sx of [-1, 1]) {
+    mkCyl(bullbar, 0.05, 0.05, 0.94, chromeMat, sx * 0.62, 0.9, 2.38, `bulli-upgrade-bullbar-senkr${sx < 0 ? 'L' : 'R'}`, 12);
+    mkBox(bullbar, 0.09, 0.09, 0.32, chromeMat, sx * 0.62, 0.72, 2.24, `bulli-upgrade-bullbar-halter${sx < 0 ? 'L' : 'R'}`);
+  }
+  /* Twin-Auspuff: 2 Chrom-Endrohre mit dunkler Innenhuelse am Heck. */
+  const exhaust = partOf('twinExhaust');
+  for (const [ex, side] of [[0.42, 'L'], [0.66, 'R']]) {
+    const pipe = mkCyl(exhaust, 0.07, 0.07, 0.52, chromeMat, ex, 0.38, -2.34, `bulli-upgrade-twinExhaust-rohr${side}`, 12);
+    pipe.rotation.x = Math.PI / 2;
+    const tip = mkCyl(exhaust, 0.052, 0.052, 0.08, darkMat, ex, 0.38, -2.58, `bulli-upgrade-twinExhaust-spitze${side}`, 12);
+    tip.rotation.x = Math.PI / 2;
+  }
+  /* Zusatz-Reservetank: Laengszylinder mit 2 Baendern und Fuelleinsatz. */
+  const sideTank = partOf('sideTank');
+  const tankBody = mkCyl(sideTank, 0.23, 0.23, 1.3, tankMat, 1.13, 0.58, -0.35, 'bulli-upgrade-sideTank-koerper', 18);
+  tankBody.rotation.x = Math.PI / 2;
+  for (const bz of [-0.85, 0.15]) {
+    const band = mkCyl(sideTank, 0.245, 0.245, 0.09, steelMat, 1.13, 0.58, bz, `bulli-upgrade-sideTank-band${bz}`, 18);
+    band.rotation.x = Math.PI / 2;
+  }
+  mkCyl(sideTank, 0.06, 0.06, 0.1, capMat, 1.13, 0.82, -0.85, 'bulli-upgrade-sideTank-einsatz', 10);
+  mkBox(sideTank, 0.24, 0.1, 0.5, steelMat, 1.02, 0.58, -0.35, 'bulli-upgrade-sideTank-halter');
+  /* Amber-Warnbalken ueber der Scheibe: je Haelfte Gehaeuse-Teil,
+     Fuss, eigenes emissive-Modul (#ffb022) und Kappe. 0 PointLights. */
+  for (const [id, mx, side] of [['amberBeaconLeft', -0.32, 'L'], ['amberBeaconRight', 0.32, 'R']]) {
+    const g = partOf(id);
+    mkBox(g, 0.48, 0.07, 0.22, steelMat, mx * 0.75, 1.835, 1.98, `bulli-upgrade-${id}-gehaeuse`);
+    mkBox(g, 0.1, 0.08, 0.12, steelMat, mx, 1.89, 1.98, `bulli-upgrade-${id}-fuss`);
+    const lensMat = new THREE.MeshStandardMaterial({
+      color: C.amberColor, emissive: C.amberColor,
+      emissiveIntensity: C.amberOffIntensity, roughness: 0.35, metalness: 0
+    });
+    const lens = mkBox(g, 0.3, 0.13, 0.16, lensMat, mx, 1.995, 1.98, `bulli-upgrade-${id}-modul`);
+    lens.castShadow = false;
+    lens.userData.amberLens = true;
+    amberMats[side] = lensMat;
+    mkBox(g, 0.32, 0.04, 0.18, steelMat, mx, 2.08, 1.98, `bulli-upgrade-${id}-kappe`);
+  }
+  const parts = {};
+  for (const def of BULLI_UPGRADE_PARTS) {
+    parts[def.id] = root.children.find((k) => k.userData && k.userData.partId === def.id) || null;
+  }
+  root.userData.partCount = BULLI_UPGRADE_PARTS.length;
+  root.userData.parts = parts;
+  root.userData.amberMats = amberMats;
+  root.traverse((o) => { o.userData.isDynamicEffect = true; });
+  return root;
+}
+/* Haengt die 8 Anbauteile je nach Ausbaustufe ein oder aus und
+   laesst die 2 Amber-Module abwechselnd blinken (nur emissive,
+   0 neue PointLights). Blinkperiode 0,45 s, fahrend 0,3 s.
+   NaN bei elapsed/Levels faellt auf Phase 0 bzw. Stufe 0 zurueck.
+   Gibt die reine Sichtbarkeits-Map zurueck (auch ohne parts). */
+export function syncBulliUpgradeParts(parts, levels, cargoCount, contractActive, elapsed, driving) {
+  const C = BULLI_UPGRADE_CFG;
+  const vis = bulliUpgradeVisibility(levels, cargoCount, contractActive);
+  const t = Number(elapsed);
+  const period = driving ? C.blinkPeriodDrivingSec : C.blinkPeriodSec;
+  const phase = Number.isFinite(t) ? Math.floor(Math.abs(t) / period) % 2 : 0;
+  const mats = parts && parts.userData ? parts.userData.amberMats : null;
+  if (mats) {
+    const beaconOn = vis.amberBeaconLeft;
+    if (mats.L) mats.L.emissiveIntensity = beaconOn ? (phase === 0 ? C.amberOnIntensity : C.amberOffIntensity) : C.amberOffIntensity;
+    if (mats.R) mats.R.emissiveIntensity = beaconOn ? (phase === 1 ? C.amberOnIntensity : C.amberOffIntensity) : C.amberOffIntensity;
+  }
+  if (!parts || typeof parts.getObjectByName !== 'function') return vis;
+  const map = parts.userData && parts.userData.parts ? parts.userData.parts : {};
+  for (const def of BULLI_UPGRADE_PARTS) {
+    const node = map[def.id] || parts.getObjectByName(`bulli-upgrade-${def.id}`);
+    if (node) node.visible = !!vis[def.id];
+  }
+  return vis;
+}
+
 /* Binnenschiff auf dem Stichkanal (x = canalX, Wasser 13 m breit):
    ruhige Fahrt mit ~2.4 m/s zwischen zMin und zMax noerdlich der
    B218-Brücke (z = 140), sanftes Abbremsen und Wenden an den Enden. */

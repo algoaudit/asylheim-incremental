@@ -10,7 +10,7 @@ import {
   pixelRatioForCap, applyHesepeGfxSettings, formatPerfHudText,
   HESEPE_DISCOVERY_SITES, normalizeDiscoveryMask, discoveryCountForMask, checkDiscoveryAt,
   shouldRingChurchBell, ringChurchBell, churchBellDistance, DISCOVERY_BANNER_MS,
-  addHallInteriorDetails,
+  addHallInteriorDetails, createBulliUpgradeParts, syncBulliUpgradeParts,
   PHOTO_LIGHT_PRESETS, createPhotoPolishState, enterPhotoPolish, exitPhotoPolish,
   cyclePhotoFrame, cyclePhotoLight, setPhotoLightPreset, formatPhotoCaption, formatPhotoSnapshotName
 } from './hesepe_world.js';
@@ -2315,6 +2315,7 @@ bulliGroup.position.set(B.x, 0, B.z);
 const bulliWheels = [];
 let bulliCargoCrates = null;
 let bulliBeam = null;
+let bulliUpgradeParts = null;
 {
   const cream = mat(0xe8e0c8);
   const twoTone = mat(0xa83c2a);
@@ -2370,6 +2371,8 @@ let bulliBeam = null;
   bulliBeam.target.position.set(0, 0.2, 10);
   bulliGroup.add(bulliBeam);
   bulliGroup.add(bulliBeam.target);
+  bulliUpgradeParts = createBulliUpgradeParts();
+  bulliGroup.add(bulliUpgradeParts);
   scene.add(bulliGroup);
 }
 function syncBulliMesh() {
@@ -3509,6 +3512,7 @@ function updateBusContractsHud(dt) {
     if (txt !== contractChipText) { contractChipText = txt; contractChip.textContent = txt; }
     contractChip.classList.toggle('active', !!snap.active);
   }
+  syncBulliUpgradeParts(bulliUpgradeParts, { motor: S.bulliTurboLv, tank: S.bulliTankLv, cargo: S.bulliCargoLv }, B.cargo, !!snap.active, elapsedGlobal, B.driving);
 }
 {
   const busChip = $('busChip');
