@@ -130,6 +130,20 @@ static int gtaRoadsideBlinkOn(float tsec, int phase) {
     return (f < 0.5f) ? 1 : 0;
 }
 
+// Externer Bahnuebergang-Takt (Welle 2): Der Host (Alive-Fassade,
+// l1rCrossingActive) setzt je Bild aktiv + Lampe (0 = A, 1 = B).
+// -1 heisst "kein externer Takt": gtaRoadsideCrossUpdate faellt auf
+// das eigene 80-s-Zugfenster zurueck (Altverhalten unveraendert).
+static int gtaRoadCrossExtActive = -1;
+static int gtaRoadCrossExtLamp = 0;
+static void gtaRoadsideCrossSetExternal(int active, int lamp) {
+    gtaRoadCrossExtActive = active ? 1 : 0;
+    gtaRoadCrossExtLamp = lamp ? 1 : 0;
+}
+static int gtaRoadsideCrossExternalActive(void) {
+    return gtaRoadCrossExtActive;
+}
+
 struct GtaRoadCloudIn {
     float hour;   // Spielstunde 0..24
     float cloud;  // 0 klar .. 1 bedeckt (Wetter-Schicht des Wirtes)
@@ -299,11 +313,16 @@ static void gtaRoadsideBuild(void) {
 // Warnleuchten je Bildfolge schalten: im Zugfenster gegenphasig
 // blinkend (1,2 Hz), sonst beide Leuchten aus (hidden).
 static void gtaRoadsideCrossUpdate(float tsec) {
-    int active = gtaRoadsideTrainActive(tsec);
+    int active = gtaRoadCrossExtActive >= 0 ? gtaRoadCrossExtActive
+                                            : gtaRoadsideTrainActive(tsec);
     for (int i = 0; i < 2; i++) {
         int idx = gtaRoadLampCpu[i];
+        int on;
         if (idx < 0 || idx >= numCpuBoxes) continue;
-        cpuBoxes[idx].hidden = active ? (gtaRoadsideBlinkOn(tsec, i) ? 0 : 1) : 1;
+        if (!active) on = 0;
+        else if (gtaRoadCrossExtActive >= 0) on = (i == gtaRoadCrossExtLamp);
+        else on = gtaRoadsideBlinkOn(tsec, i) != 0;
+        cpuBoxes[idx].hidden = on ? 0 : 1;
     }
 }
 

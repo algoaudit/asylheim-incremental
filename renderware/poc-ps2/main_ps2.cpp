@@ -34,6 +34,7 @@
 #include "meshes_embedded.h"
 #include "gta_city_life.h" // GTA-CITY-LIFE HOOK: Stadtleben-Logik Hauptstrasse (Adapter unten)
 #include "gta_living_world.h" // GTA-LIVING-WORLD HOOK: Zonen-Banner, Linienbus, RB18, Voegel, Road-Graph
+#include "gta_hesepe_1to1_alive.h" // HESEPE-ALIVE HOOK: 1:1-Routen/POIs/Bus/Uebergang (Adapter unten)
 #include "gta_ambient_sfx.h" // GTA-AMBIENT-SFX HOOK: Regen/Glocke/Vogel/Martinshorn/Kassenklingel, synthetisiert
 #include "audio_sfx_v2.h"
 #include "gta_anim_radio.h" // GTA-Aktionsanims, Schritt-Takt, NPC-Gesten, Bulli-Radio // 36 echte CC0-3D-Modelle, mm-Shorts Z-up (tools/convert_meshes_ps2.py)
@@ -64,6 +65,7 @@ static void gpcEnsureInit() { if (!g_gpcReady) { gpcInit(&g_gpc); g_gpcReady = t
 #include "gta_world_map_1to1.h" // GTA-WORLD-MAP-1TO1 HOOK: Pause-Karte 1600m/360m + GPS-Cursor
 #include "gta_zone_ambience.h" // GTA-ZONE-AMBIENCE HOOK: Zonen-Klanglandschaft (zaInit/zaTick/zaPcm)
 #include "gta_lod_silhouettes.h" // GTA-LOD-SILHOUETTES HOOK: 2/3-Part-Fern-LOD (nach meshes_embedded.h)
+#include "gta_horizon_atmosphere.h" // WAVE2-HORIZON HOOK: 6-Stuetzstellen-Tageskurve, Nebel 140..450 m, 32 Himmelsbaender
 
 // Engine-Schicht (diese Runde): direkter PS2SDK-Pad-Weg, Audio ueber
 // audsrv und Lua-Skripte von der Disc. harte Spiellogik bleibt C++.
@@ -87,6 +89,11 @@ static void cityLifeBootHook();          // GTA-CITY-LIFE HOOK
 static void cityLifeFrameHook(float dt); // GTA-CITY-LIFE HOOK
 static void livingWorldBootHook();          // GTA-LIVING-WORLD HOOK
 static void livingWorldFrameHook(float dt); // GTA-LIVING-WORLD HOOK
+static void aliveBootHook();          // HESEPE-ALIVE HOOK
+static void aliveFrameHook(float dt); // HESEPE-ALIVE HOOK: 1:1-Routen/POIs (Adapter unten)
+static void aliveInteractHook(float dt, unsigned int pressed, bool *crossUsed, bool *squareUsed); // HESEPE-ALIVE HOOK
+static void aliveHudHook(qword_t **q); // HESEPE-ALIVE HOOK
+static int aliveCrossingActiveNow(); // WAVE2-HOOK: l1rCrossingActive fuer zaTick (Adapter unten)
 static void modalSignal(const char *kindName, int tone); // Meldung wartet: Ton + Log
 static void phoneSpeechPlay(); // Telefon-Event: echte Sprache (Audio-Kind 4)
 static void voicePlay(int clip);    // Sprachbank-Clip 0..42 (de-DE)
@@ -7253,6 +7260,7 @@ static void buildRoom() {
     initTrafficWalkers();
     cityLifeBootHook(); // GTA-CITY-LIFE HOOK
     livingWorldBootHook(); // GTA-LIVING-WORLD HOOK
+    aliveBootHook(); // HESEPE-ALIVE HOOK
     initDiagTriangle();
     poseFigure(&playerFig, playerX, playerY, playerYaw, 0.0f);
     for (int i = 0; i < numNpcs; i++)
@@ -10235,7 +10243,7 @@ static void ambFrameTick(float dt, float elapsed) {
     {   // GTA-ZONE-AMBIENCE HOOK: Zonen-Klanglandschaft je Bild (zaTick)
         static int zaPrevSpeech = 0, zaPrevVoice = 0;
         int zoneId = wm1ZoneAtIndex(playerX, playerY);
-        int trainNear = gtaRoadsideTrainActive(elapsed) ? 1 : 0;
+        int trainNear = (gtaRoadsideTrainActive(elapsed) || aliveCrossingActiveNow()) ? 1 : 0; // WAVE2-HOOK: RB18-Routen-Uebergang (l1rCrossingActive) speist zaTick-Glocke
         int carNear = 0;
         for (int ci = 0; ci < numTrafficCars; ci++) {
             float cdx = trafficCars[ci].x - playerX;
@@ -11591,6 +11599,7 @@ static void updateGame(float dt, float elapsed) {
     // KREUZ kauft, solange upgArmT laeuft). crossUsed sperrt den Rest.
     bool crossUsed = danceButtonUsed;
     gpsBusFrameHook(dt, pressed, &crossUsed, &squareUsed); // GTA-GPS-BUS HOOK
+    aliveInteractHook(dt, pressed, &crossUsed, &squareUsed); // HESEPE-ALIVE HOOK: Gross-POIs + 1:1-Bus
     if ((pressed & (uint32)sk::PADCROSS) && complaintCount > 0
                && nearResident == complaints[0].resIdx
                && paperChannelNpc < 0 && tagesChannel < 0 && !rouletteScuffleActive) {
@@ -12543,6 +12552,7 @@ static void updateGame(float dt, float elapsed) {
     updateTrafficWalkers(dt, elapsed);
     cityLifeFrameHook(dt); // GTA-CITY-LIFE HOOK
     livingWorldFrameHook(dt); // GTA-LIVING-WORLD HOOK
+    aliveFrameHook(dt); // HESEPE-ALIVE HOOK: 1:1-Slots/Zone/Uebergang
     if (drivingBulli) { bulliX = playerX; bulliY = playerY; bulliSyncMesh(); }
     // Kamera nach Modus (1st-Person oder Schulter), siehe Helfer.
     float camEye[3], camTgt[3];
@@ -12560,26 +12570,7 @@ static RGBA clearColor = {176, 205, 226, 255}; // Horizontfarbe (Nebel/Himmel)
 // cfgDaySeconds Echtzeit (Standard 1440 s = 24 Minuten, 60 s je Spielstunde, Fortschreibung
 // im IDLE-Schritt unten). Vier
 // nahtlos interpolierte Phasen: Morgen, Mittag, Golden Hour und Nacht.
-struct DayKey {
-    float h;
-    int zenR, zenG, zenB;      // Zenit des Himmels
-    int horR, horG, horB;      // Horizont (gleichzeitig Nebelfarbe)
-    int sunR, sunG, sunB;      // Sonnenfarbe
-    float amb, sunI, glow, warm;
-};
-static const DayKey kDayKeys[] = {
-    { 0.0f,   8,  12,  28,   18,  24,  44,  120, 140, 180, 0.34f, 0.04f, 1.00f, 0.0f},
-    { 5.0f,   8,  12,  28,   18,  24,  44,  120, 140, 180, 0.34f, 0.04f, 1.00f, 0.0f},
-    { 6.0f,  40,  60, 105,  215, 150, 110,  255, 170, 100, 0.42f, 0.35f, 0.80f, 0.3f},
-    { 7.5f,  70, 120, 190,  200, 205, 200,  255, 220, 170, 0.55f, 0.80f, 0.15f, 0.1f},
-    { 9.0f,  60, 115, 205,  176, 205, 226,  255, 245, 210, 0.62f, 1.00f, 0.00f, 0.0f},
-    {16.0f,  60, 115, 205,  176, 205, 226,  255, 245, 210, 0.62f, 1.00f, 0.00f, 0.0f},
-    {17.5f,  55,  80, 160,  240, 165,  90,  255, 180,  90, 0.52f, 0.95f, 0.35f, 0.7f},
-    {19.0f,  38,  45,  95,  250, 120,  55,  255, 140,  60, 0.40f, 0.55f, 0.80f, 1.0f},
-    {20.0f,  16,  20,  45,   90,  55,  70,  200, 110,  70, 0.34f, 0.12f, 1.00f, 0.2f},
-    {21.0f,   8,  12,  28,   18,  24,  44,  120, 140, 180, 0.34f, 0.04f, 1.00f, 0.0f},
-    {24.0f,   8,  12,  28,   18,  24,  44,  120, 140, 180, 0.34f, 0.04f, 1.00f, 0.0f},
-};
+// DayKey-Tabelle durch gta_horizon_atmosphere.h ersetzt (WAVE2-HORIZON HOOK).
 // dayClock: Definition oben bei den Vermoegens-Werten (frueh noetig).            // Spielstunde (HUD: HH:MM)
 static float dayAmb = 0.62f;              // Umgebungslicht der Phase
 static float daySunI = 1.0f;              // Sonnenanteil der Phase
@@ -12590,8 +12581,42 @@ static float daySunDir[3] = {0.42f, -0.32f, 0.85f};
 static int horR = 176, horG = 205, horB = 226;       // Nebel-/Horizontfarbe
 static int skyZenR = 76, skyZenG = 132, skyZenB = 194;
 static int sunColR = 255, sunColG = 245, sunColB = 210;
-static float dayLerpF(float a, float b, float t) { return a + (b - a) * t; }
-static int dayLerpI(int a, int b, float t) { return (int)(a + (float)(b - a) * t + 0.5f); }
+// WAVE2-HORIZON HOOK: Atmosphaeren-Stand je Bild (updateDayLighting),
+// dynamischer Nebel 140..450 m; kFogStart/kFogSpan hier variabel
+// deklariert (alte const-Zeilen unten werden zum Kommentar).
+static GtaAtmosState g_atmos;
+static int g_atmosReady = 0;
+static float dynFogStart = 247.0f;
+static float dynFogEnd = 450.0f;
+static float kFogStart = 247.0f;
+static float kFogSpan = 203.0f;
+static int atmosBlendI(int a, int b, float t) {
+    return (int)((float)a + ((float)b - (float)a) * t + 0.5f);
+}
+static float atmosBlendF(float a, float b, float t) { return a + (b - a) * t; }
+static void atmosBlendState(const GtaAtmosState *a, const GtaAtmosState *b,
+                            float t, GtaAtmosState *o) {
+    if (o == NULL) return;
+    o->zenR = atmosBlendI(a->zenR, b->zenR, t);
+    o->zenG = atmosBlendI(a->zenG, b->zenG, t);
+    o->zenB = atmosBlendI(a->zenB, b->zenB, t);
+    o->horR = atmosBlendI(a->horR, b->horR, t);
+    o->horG = atmosBlendI(a->horG, b->horG, t);
+    o->horB = atmosBlendI(a->horB, b->horB, t);
+    o->sunR = atmosBlendI(a->sunR, b->sunR, t);
+    o->sunG = atmosBlendI(a->sunG, b->sunG, t);
+    o->sunB = atmosBlendI(a->sunB, b->sunB, t);
+    o->lightR = atmosBlendF(a->lightR, b->lightR, t);
+    o->lightG = atmosBlendF(a->lightG, b->lightG, t);
+    o->lightB = atmosBlendF(a->lightB, b->lightB, t);
+    o->amb = atmosBlendF(a->amb, b->amb, t);
+    o->sunI = atmosBlendF(a->sunI, b->sunI, t);
+    o->fogStart = atmosBlendF(a->fogStart, b->fogStart, t);
+    o->fogEnd = atmosBlendF(a->fogEnd, b->fogEnd, t);
+    o->nightGlow = atmosBlendF(a->nightGlow, b->nightGlow, t);
+    o->warm = atmosBlendF(a->warm, b->warm, t);
+}
+// dayLerpF/dayLerpI entfallen mit DayKey (WAVE2-HORIZON HOOK).
 // Wetter-Takt (IDLE, dt-basiert): Zielzustand je cfgWetterWechselSek,
 // Faktoren laufen weich zu (Dim/Kuehle/Leuchten je Zustand).
 static void updateWeather(float dt) {
@@ -12612,29 +12637,34 @@ static void updateWeather(float dt) {
     weatherGlowZusatz += (kGlow[weatherState] - weatherGlowZusatz) * k;
 }
 static void updateDayLighting() {
-    const int nk = (int)(sizeof(kDayKeys) / sizeof(kDayKeys[0]));
-    int i = 0;
-    while (i + 1 < nk && dayClock >= kDayKeys[i + 1].h) i++;
-    if (i + 1 >= nk) i = nk - 2;
-    const DayKey *a = &kDayKeys[i];
-    const DayKey *b = &kDayKeys[i + 1];
-    float span = b->h - a->h;
-    float t = span > 0.001f ? (dayClock - a->h) / span : 0.0f;
-    if (t < 0.0f) t = 0.0f;
-    if (t > 1.0f) t = 1.0f;
-    skyZenR = dayLerpI(a->zenR, b->zenR, t);
-    skyZenG = dayLerpI(a->zenG, b->zenG, t);
-    skyZenB = dayLerpI(a->zenB, b->zenB, t);
-    horR = dayLerpI(a->horR, b->horR, t);
-    horG = dayLerpI(a->horG, b->horG, t);
-    horB = dayLerpI(a->horB, b->horB, t);
-    sunColR = dayLerpI(a->sunR, b->sunR, t);
-    sunColG = dayLerpI(a->sunG, b->sunG, t);
-    sunColB = dayLerpI(a->sunB, b->sunB, t);
-    dayAmb = dayLerpF(a->amb, b->amb, t);
-    daySunI = dayLerpF(a->sunI, b->sunI, t);
-    glowAmt = dayLerpF(a->glow, b->glow, t);
-    float warm = dayLerpF(a->warm, b->warm, t);
+    // WAVE2-HORIZON HOOK: Tageskurve, Wetter und Nebel kommen aus
+    // gta_horizon_atmosphere.h (6 Stuetzstellen, smoothstep) statt
+    // DayKey. Die geglaetteten Wetter-Faktoren aus updateWeather
+    // (weatherCool 0..1) blenden klar -> bewoelkt -> Regen weich;
+    // weatherDim/weatherGlowZusatz bleiben als Takt-Zielwerte stehen.
+    // horR/horG/horB hier ist exakt die Nebelfarbe (fogFactor) UND
+    // die Horizontfarbe des Himmels (emitSky Band 0): keine Kante.
+    GtaAtmosState atmosClear, atmosCloud, atmosRain;
+    float wc = weatherCool;
+    if (wc < 0.0f) wc = 0.0f;
+    if (wc > 1.0f) wc = 1.0f;
+    atmosEval(dayClock, 0, &atmosClear);
+    atmosEval(dayClock, 1, &atmosCloud);
+    atmosEval(dayClock, 2, &atmosRain);
+    if (wc < 0.5f) atmosBlendState(&atmosClear, &atmosCloud, wc * 2.0f, &g_atmos);
+    else atmosBlendState(&atmosCloud, &atmosRain, (wc - 0.5f) * 2.0f, &g_atmos);
+    g_atmosReady = 1;
+    (void)weatherDim;
+    (void)weatherGlowZusatz;
+    skyZenR = g_atmos.zenR; skyZenG = g_atmos.zenG; skyZenB = g_atmos.zenB;
+    horR = g_atmos.horR; horG = g_atmos.horG; horB = g_atmos.horB;
+    sunColR = g_atmos.sunR; sunColG = g_atmos.sunG; sunColB = g_atmos.sunB;
+    dayAmb = g_atmos.amb; daySunI = g_atmos.sunI; glowAmt = g_atmos.nightGlow;
+    dynFogStart = g_atmos.fogStart;
+    dynFogEnd = g_atmos.fogEnd;
+    kFogStart = dynFogStart;
+    kFogSpan = dynFogEnd - dynFogStart;
+    if (kFogSpan < 1.0f) kFogSpan = 1.0f;
     clearColor.red = (uint8)horR;
     clearColor.green = (uint8)horG;
     clearColor.blue = (uint8)horB;
@@ -12649,39 +12679,10 @@ static void updateDayLighting() {
     if (sl < 1e-6f) { sx = 0.42f; sy = -0.32f; sz = 0.85f; sl = 1.0f; }
     daySunDir[0] = sx / sl; daySunDir[1] = sy / sl; daySunDir[2] = sz / sl;
     nightAmt = clampf((0.08f - daySunDir[2]) * 2.2f, 0.0f, 1.0f);
-    // Lichtton je Kanal: Sonnenfarbe, Golden-Hour-Waerme, Nachtblau.
-    dayLightR = 0.86f + 0.26f * ((float)sunColR / 255.0f) + warm * 0.28f - nightAmt * 0.10f;
-    dayLightG = 0.86f + 0.20f * ((float)sunColG / 255.0f) - warm * 0.04f + nightAmt * 0.04f;
-    dayLightB = 0.84f + 0.22f * ((float)sunColB / 255.0f) - warm * 0.30f + nightAmt * 0.18f;
-    dayLightR = clampf(dayLightR, 0.30f, 1.30f);
-    dayLightG = clampf(dayLightG, 0.30f, 1.30f);
-    dayLightB = clampf(dayLightB, 0.30f, 1.30f);
-    // Wetter ueber der Tagesphase: BEWOELKT/REGEN kuehler und dunkler,
-    // Laternen und Fenster leuchten im Regen staerker (glowAmt).
-    if (weatherCool > 0.001f) {
-        int hm = (horR + horG + horB) / 3;
-        float cw = weatherCool * 0.55f;
-        horR = (int)(horR + (hm * 0.92f - (float)horR) * cw + 0.5f);
-        horG = (int)(horG + (hm * 0.97f - (float)horG) * cw + 0.5f);
-        horB = (int)(horB + (hm * 1.04f - (float)horB) * cw + 0.5f);
-        float zw = weatherCool * 0.45f;
-        skyZenR = (int)(skyZenR + (hm * 0.55f - (float)skyZenR) * zw + 0.5f);
-        skyZenG = (int)(skyZenG + (hm * 0.62f - (float)skyZenG) * zw + 0.5f);
-        skyZenB = (int)(skyZenB + (hm * 0.72f - (float)skyZenB) * zw + 0.5f);
-        if (horR < 0) horR = 0; else if (horR > 255) horR = 255;
-        if (horG < 0) horG = 0; else if (horG > 255) horG = 255;
-        if (horB < 0) horB = 0; else if (horB > 255) horB = 255;
-        if (skyZenR < 0) skyZenR = 0; else if (skyZenR > 255) skyZenR = 255;
-        if (skyZenG < 0) skyZenG = 0; else if (skyZenG > 255) skyZenG = 255;
-        if (skyZenB < 0) skyZenB = 0; else if (skyZenB > 255) skyZenB = 255;
-    }
-    dayLightR = clampf(dayLightR * weatherDim, 0.22f, 1.30f);
-    dayLightG = clampf(dayLightG * weatherDim, 0.22f, 1.30f);
-    dayLightB = clampf(dayLightB * weatherDim, 0.22f, 1.30f);
-    glowAmt = clampf(glowAmt + weatherGlowZusatz, 0.0f, 1.0f);
-    clearColor.red = (uint8)horR;
-    clearColor.green = (uint8)horG;
-    clearColor.blue = (uint8)horB;
+    // Lichtton je Kanal aus der Atmosphaeren-Kurve (Wetter eingerechnet).
+    dayLightR = g_atmos.lightR;
+    dayLightG = g_atmos.lightG;
+    dayLightB = g_atmos.lightB;
 }
 
 // ---- CPU renderer over direct GIF DMA (PATH1) -------------------
@@ -12713,8 +12714,9 @@ static const float kNearZ = 0.12f;
 static const float kFarZ = 450.0f; // GTA-FAR-RENDER HOOK: Fernsicht 450 m statt 84 m
 static const float kFocal = 415.0f;
 // Atmosphaerischer Nebel: Start bei ~55 % (247 m), Horizontfarbe bei 450 m (95 % Blend).
-static const float kFogStart = 247.0f;
-static const float kFogSpan = 203.0f; // 247 m -> 450 m
+// WAVE2-HORIZON HOOK: kFogStart/kFogSpan sind dynamische Variablen
+// oben (Start 247 m / Spanne 203 m); updateDayLighting setzt
+// sie je Bild aus g_atmos.fogStart/fogEnd (140..450 m).
 static const float kFogMax = 0.95f;
 // Horizontfarbe: horR/horG/horB oben (Tag-/Nacht-Zyklus je Bild).
 // GS-Z (XYZ2, 32 Bit): PSMZ16 liest die untersten 16 Bit Z[15:0]
@@ -14388,6 +14390,199 @@ static void livingWorldBirdsHook(qword_t **pq) {
     if (!livingWorldEnabled) return;
     lwDrawBirds(&g_livingWorld, lwBirdTri, pq, viewEye, viewFwd, viewRight, viewUp);
 }
+// === HESEPE-ALIVE ADAPTER BEGIN (apply_hesepe_alive.py, idempotent) ===
+// 1:1-Hesepe-Lebendigkeit an die Engine: Routen-Pool (14 CpuMeshInst-
+// Slots, 260-m-Cull ueber aliveRefreshSlots), Zonen-Banner ueber
+// lwDrawBanner mit 1:1-Tabelle aus l1rZoneAt, Bahnuebergang-Blinken
+// und Glocke aus l1rCrossingActive (crossingLamp/crossingBellPulse;
+// die Lampenphase steht fuer die Warnlampen-Boxen der Roadside-/
+// Ambience-Module, sobald sie im Baum sind), Gross-POIs und die
+// 6 Bus-Haltestellen der 1:1-Karte. Tastendrucke reicht der
+// Eingabe-Hook als Pending-Flag in den naechsten Frame-Hook
+// (hoechstens 1 Frame Latenz, kein Doppel-Tick): Kreuz/Quadrat
+// bleiben "genau eine Aktion je Druck".
+static AliveState g_alive;
+static int aliveEnabled = 0;
+static int aliveSlotCpu[ALIVE_SLOT_COUNT];
+static int aliveVorrat = 0;
+static float aliveSimTime = 0.0f;
+static int alivePendingInteract = 0;
+static int alivePendingBus = 0;
+
+static void alivePoiNotify(const char *msg) {
+    if (msg != NULL) showMsg(msg, "", "", "", 255, 214, 140, 2.5f, false);
+}
+static void alivePoiSfx(int id) {
+    if (id == POI_SFX_ERR) audioTone(2);
+    else sfxPlay(SFX_CLICK);
+}
+
+// 1:1-Zonen fuer lwDrawBanner: Rechtecke exakt wie l1rZoneAt() in
+// dieser Reihenfolge (eng vor weit), Namen = aliveZoneBannerName().
+static const LwZoneDef kAliveLwZones[12] = {
+    {ALIVE_LW_ZONE_BAHNHOF, "BAHNHOF & FELDER",
+     1040.0f, 1130.0f, -500.0f, -380.0f, 0, 0, 0, 0, 0},
+    {ALIVE_LW_ZONE_GEWERBE, "GEWERBE B68",
+     930.0f, 1350.0f, 0.0f, 450.0f, 0, 0, 0, 0, 0},
+    {ALIVE_LW_ZONE_ORTSKERN, "ORTSKERN HESEPE",
+     820.0f, 1180.0f, -620.0f, 70.0f, 0, 0, 0, 0, 0},
+    {ALIVE_LW_ZONE_BAHNHOF, "BAHNHOF & FELDER",
+     1020.0f, 1350.0f, -1150.0f, -60.0f, 0, 0, 0, 0, 0},
+    {ALIVE_LW_ZONE_ANSCHLUSS, "B68 / B218 ANSCHLUSS",
+     600.0f, 900.0f, -720.0f, -420.0f, 0, 0, 0, 0, 0},
+    {ALIVE_LW_ZONE_LAB, "LAB IM REHHAGEN",
+     -250.0f, 300.0f, -200.0f, 340.0f, 0, 0, 0, 0, 0},
+    {ALIVE_LW_ZONE_REHHAGEN, "WOHNGEBIET WEST",
+     -250.0f, 880.0f, -320.0f, 340.0f, 0, 0, 0, 0, 0},
+    {6, "SPARKASSE HESEPE", 0, 0, 0, 0, 0, 0, 0, 0, 0},
+    {7, "BAUMARKT", 0, 0, 0, 0, 0, 0, 0, 0, 0},
+    {8, "NAHVERSORGER", 0, 0, 0, 0, 0, 0, 0, 0, 0},
+    {9, "TANKSTELLE", 0, 0, 0, 0, 0, 0, 0, 0, 0},
+    {10, "PRIVATHAUS", 0, 0, 0, 0, 0, 0, 0, 0, 0}
+};
+
+static void aliveBootHook() {
+    int i;
+    int meshBase = numCpuMeshes;
+    aliveInit(&g_alive);
+    for (i = 0; i < ALIVE_SLOT_COUNT; i++) aliveSlotCpu[i] = -1;
+    if (meshBase < 0 || meshBase + ALIVE_SLOT_COUNT > 512) {
+        aliveEnabled = 0;
+        printf("hesepe alive AUS: cpuMeshes basis=%d +14 > 512\n", meshBase);
+        fflush(stdout);
+        return;
+    }
+    for (i = 0; i < ALIVE_MAX_VEHICLE_SLOTS; i++) {
+        aliveSlotCpu[i] = addMeshInst(
+            i % 2 ? MESH_CAR_HATCH : MESH_CAR_SEDAN,
+            0.0f, 0.0f, 0.0f, 0.0f, 0.88f, 0.88f, 0.88f,
+            140 + (i % 3) * 15, 150, 150, 280.0f);
+    }
+    aliveSlotCpu[ALIVE_BUS_SLOT] = addMeshInst(
+        MESH_CAR_HATCH, 0.0f, 0.0f, 0.0f, 0.0f, 1.5f, 1.5f, 1.5f,
+        214, 190, 80, 280.0f);
+    for (i = 0; i < ALIVE_TRAIN_CAR_COUNT; i++) {
+        aliveSlotCpu[ALIVE_TRAIN_FIRST_SLOT + i] = addMeshInst(
+            MESH_CAR_SEDAN, 0.0f, 0.0f, 0.0f, 0.0f, 1.35f, 1.35f, 1.35f,
+            186, 32, 38, 280.0f);
+    }
+    lwSetZoneTable(&g_livingWorld, kAliveLwZones, 12,
+                   ALIVE_LW_ZONE_BAHNHOF);
+    aliveEnabled = 1;
+    printf("hesepe alive ready slots=%d basis=%d ende=%d busStops=%d pois=%d selftest=%d\n",
+           ALIVE_SLOT_COUNT, meshBase, numCpuMeshes, POI_BUS_STOP_COUNT,
+           POI_COUNT, 1);
+    fflush(stdout);
+    aliveResetCooldowns(&g_alive);  // Boot-Selbsttest startet frisch
+}
+
+static void aliveFrameHook(float dt) {
+    AliveInput in;
+    HesepePoiHost host;
+    int i, flags;
+    if (!aliveEnabled) return;
+    aliveSimTime += dt;
+    aliveInputInit(&in);
+    in.dt = dt;
+    in.playerX = playerX;
+    in.playerY = playerY;
+    in.bulliX = bulliX;
+    in.bulliY = bulliY;
+    in.bulliActive = drivingBulli ? 1 : 0;
+    in.inBulli = drivingBulli ? 1 : 0;
+    in.portalInterior = portalInterior;
+    in.camX = playerX;
+    in.camY = playerY;
+    in.wantedStars = pwWanted.stars;
+    in.interactPressed = alivePendingInteract;
+    in.busPressed = alivePendingBus;
+    alivePendingInteract = 0;
+    alivePendingBus = 0;
+    memset(&host, 0, sizeof(host));
+    host.geld = geld;
+    host.ruf = ruf;
+    host.bulliFuel = bulliTank;
+    host.bulliFuelMax = bulliTankMax();
+    host.inBulli = drivingBulli ? 1 : 0;
+    host.simTime = aliveSimTime;
+    host.day = (weekNumber - 1) * 7 + 1;  // Engine-Uhr: Woche = 7 Tage
+    host.vorrat = aliveVorrat;
+    host.notify = alivePoiNotify;
+    host.sfx = alivePoiSfx;
+    flags = aliveTickAndInteract(&g_alive, &in, &host);
+    geld = host.geld;
+    ruf = host.ruf;
+    bulliTank = host.bulliFuel;
+    aliveVorrat = host.vorrat;
+    for (i = 0; i < ALIVE_SLOT_COUNT; i++) {
+        int mi = aliveSlotCpu[i];
+        if (mi < 0 || mi >= numCpuMeshes) continue;
+        cpuMeshes[mi].x = g_alive.slots[i].x;
+        cpuMeshes[mi].y = g_alive.slots[i].y;
+        cpuMeshes[mi].z = g_alive.slots[i].z;
+        cpuMeshes[mi].yaw = g_alive.slots[i].yaw;
+        cpuMeshes[mi].hidden = (uint8)(g_alive.slots[i].hidden ? 1 : 0);
+    }
+    if (flags & ALIVE_EV_ZONE_CHANGED)
+        printf("hesepe alive zone=%d lw=%d %s\n", g_alive.zone,
+               g_alive.lwZone, aliveZoneBannerName(g_alive.zone));
+    if (flags & ALIVE_EV_HORN) sfxPlay(8);
+    if (g_alive.crossingBellPulse) sfxPlay(6);  // Glocke je Lampenwechsel
+    gtaRoadsideCrossSetExternal(g_alive.crossingActive,
+        g_alive.crossingLamp > 0 ? g_alive.crossingLamp - 1 : 0); // WAVE2-HOOK: RB18-Lampe A/B aus l1rCrossingActive
+    if ((flags & ALIVE_EV_BUS_OK) && g_alive.busTravelTarget >= 0 &&
+        g_alive.busTravelTarget < POI_BUS_STOP_COUNT) {
+        const HesepeBusStop *dst =
+            &kHesepe1to1BusStops[g_alive.busTravelTarget];
+        playerX = dst->x;
+        playerY = dst->y;
+        playerYaw = wrapYaw(dst->faceYaw);
+        showMsg("BUS ANGEKOMMEN", dst->name, "", "",
+                120, 255, 140, 2.5f, false);
+        sfxPlay(7);
+    }
+    if (flags & (ALIVE_EV_ZONE_CHANGED | ALIVE_EV_HORN |
+                 ALIVE_EV_BUS_OK)) {
+        fflush(stdout);
+    }
+}
+
+static void aliveInteractHook(float dt, unsigned int pressed,
+                              bool *crossUsed, bool *squareUsed) {
+    (void)dt;
+    if (!aliveEnabled) return;
+    if (gameState != GS_PLAY || pauseOpen || msgModal) return;
+    if ((pressed & (uint32)sk::PADCROSS) != 0 && !*crossUsed &&
+        g_alive.promptLen > 0) {
+        alivePendingInteract = 1;
+        *crossUsed = true;
+    } else if ((pressed & (uint32)sk::PADSQUARE) != 0 && !*squareUsed &&
+               g_alive.nearBusStop >= 0) {
+        alivePendingBus = 1;
+        *squareUsed = true;
+    }
+}
+
+static void aliveHudHook(qword_t **q) {
+    const char *txt = NULL;
+    float w;
+    if (!aliveEnabled) return;
+    if (gameState != GS_PLAY || pauseOpen || msgModal || msgSticky) return;
+    if (g_alive.promptLen > 0) txt = g_alive.prompt;
+    else if (g_alive.nearBusStop >= 0) txt = "BUS: QUADRAT = FAHREN";
+    if (txt == NULL) return;
+    w = uiTextWidth(txt, 0.8f);
+    if (w <= 0.0f) return;
+    if (w > 288.0f) w = 288.0f;
+    emitGlassPanel(q, 320.0f - w * 0.5f - 8.0f, 408.0f, w + 16.0f, 20.0f,
+                   255, 214, 140);
+    drawUiText(q, 320.0f - w * 0.5f, 412.0f, txt, 255, 220, 150, 0.8f);
+}
+static int aliveCrossingActiveNow() {
+    // WAVE2-HOOK: 1 = RB18 naht (l1rCrossingActive), speist zaTick.
+    return aliveEnabled ? aliveCrossingActive(&g_alive) : 0;
+}
+// === HESEPE-ALIVE ADAPTER END ===
 #include "gta_radar_hud.h" // GTA-RADAR-HUD HOOK: Bezel/N-Pip/Wegpfeil/Popups/Ausdauer
 #include "gta_gps_bus_travel.h" // GTA-GPS-BUS HOOK: GPS-Zielpfeil + Linienbus-Haltestellen
 static int gpsBusNearStopIdx(void) { gpsBusEnsureInit(); return g_gpsBus.nearStop; }
@@ -15026,6 +15221,7 @@ static void drawHud(qword_t **q) {
     }
     if (gameState == GS_PLAY && !pauseOpen) gtaHudDrawPopups(q); // GTA-RADAR-HUD HOOK
     livingWorldHudHook(q); // GTA-LIVING-WORLD HOOK: Bezirksbanner ueber dem Radar
+    aliveHudHook(q); // HESEPE-ALIVE HOOK: POI-Promptzeile
     if (gameState == GS_PLAY && !pauseOpen && playerDirtyTimer > 0.0f) {
         snprintf(tbuf, sizeof(tbuf), "BESCHMUTZT - DUSCHEN! %ds",
                  (int)(playerDirtyTimer + 0.5f));
@@ -15500,17 +15696,20 @@ static void gtaFxDiscSinkFn(float cx, float cy, float rad, int r, int g, int b) 
     emitSkyDisc(gtaFxPQ, cx, cy, rad, r, g, b);
 }
 static void emitSky(qword_t **pq) {
+    if (!g_atmosReady) { atmosEval(dayClock, weatherState, &g_atmos); g_atmosReady = 1; } // WAVE2-HORIZON HOOK
     float hy = 224.0f + kFocal * tanf(viewPitch);
-    const int bands = 32;
+    const int bands = GTA_ATMOS_SKY_BANDS; // WAVE2-HORIZON HOOK: 32 weiche Baender
     float bh = 448.0f / (float)bands;
     for (int i = 0; i < bands; i++) {
         float yb = ((float)i + 0.5f) * bh;
         float t = hy > 1.0f ? yb / hy : 1.0f;
         if (t < 0.0f) t = 0.0f;
         if (t > 1.0f) t = 1.0f;
-        int r = (int)(skyZenR + (horR - skyZenR) * t);
-        int g = (int)(skyZenG + (horG - skyZenG) * t);
-        int b = (int)(skyZenB + (horB - skyZenB) * t);
+        unsigned char ar, ag, ab; // WAVE2-HORIZON HOOK: Bandfarbe aus Atmosphaere (elev 0 = Horizont == Nebelfarbe exakt)
+        atmosSkyBandRgb(&g_atmos, 1.0f - t, &ar, &ag, &ab);
+        int r = (int)ar;
+        int g = (int)ag;
+        int b = (int)ab;
         emitScreenQuad(pq, 0.0f, (float)i * bh, 640.0f, bh + 0.5f, r, g, b);
     }
     // Sterne: feste Kuppelrichtungen (deterministisch gestreut),
