@@ -579,7 +579,8 @@ static FILE *gtaMcOpenRead(void) {
 extern "C" {
 int SifLoadModule(const char *path, int arg_len, const char *args);
 int mcInit(int type);
-int mcGetInfo(int port, int slot, void *info);
+int mcGetInfo(int port, int slot, int *type, int *free, int *format);
+int mcSync(int mode, int *cmd, int *result);
 }
 // Einmalige, zwischengespeicherte Vorbereitung. force=1 erlaubt einen
 // neuen Versuch nach Kartenwechsel; Module werden nie doppelt geladen.
@@ -601,9 +602,14 @@ static int gtaMcEnsureReady(int force) {
         if (gtaMcInitRc != 0) { gtaMcState = GTA_MC_ST_FAILED; return 0; }
         gtaMcInitDone = 1;
     }
-    for (i = 0; i < 64; i++) info[i] = 0;
-    gtaMcInfoRc = mcGetInfo(0, 0, info);
-    if (gtaMcInfoRc != 0) { gtaMcState = GTA_MC_ST_NO_CARD; return 0; }
+    (void)info; (void)i;
+    {
+        int mcType = 0, mcFree = 0, mcFmt = 0, mcSyncRet = -1;
+        gtaMcInfoRc = mcGetInfo(0, 0, &mcType, &mcFree, &mcFmt);
+        if (gtaMcInfoRc != 0) { gtaMcState = GTA_MC_ST_NO_CARD; return 0; }
+        mcSync(0, NULL, &mcSyncRet);
+        if (mcSyncRet < -2 || mcType == 0) { gtaMcState = GTA_MC_ST_NO_CARD; return 0; }
+    }
     gtaMcState = GTA_MC_ST_READY;
     return 1;
 }

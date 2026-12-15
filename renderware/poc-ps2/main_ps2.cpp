@@ -7861,7 +7861,9 @@ static void audioWorkerMain(void *arg) {
         return;
     }
     if (sifLockSema >= 0) SignalSema(sifLockSema);
+    ChangeThreadPriority(GetThreadId(), 0x48);
     buildAudioCache();
+    ChangeThreadPriority(GetThreadId(), 0x18);
     audioReady = true;
     printf("audio ready freq=22050 bits=16 ch=1 cache=prebaked mixer=8ch\n");
     fflush(stdout);
@@ -8564,9 +8566,11 @@ static void luaOpenScript(void) {
     luaEvent("boot", (int)kWeekSeconds, geld);
 }
 static void engineInit(void) {
-    engineAudioStart();
+    // Pad und Disc-Lua zuerst (sofort bereit, kein 10-s-CDVD/SIF-Stau),
+    // Audio-Faden startet direkt danach asynchron im Hintergrund.
     enginePadStart();
     luaOpenScript();
+    engineAudioStart();
     printf("engine ready pad=direct audio=audsrv lua=5.4.7\n");
     fflush(stdout);
 }
@@ -12821,9 +12825,9 @@ static bool cpuBoxVisible(const CpuBox *b) {
     float vz = dx * viewFwd[0] + dy * viewFwd[1] + dz * viewFwd[2];
     if (vz + r < kNearZ) return false;
     float maxD;
-    if (r < 0.75f)      maxD = s_boxBudgetTight ? 24.0f : 60.0f;
-    else if (r < 1.65f) maxD = s_boxBudgetTight ? 44.0f : 110.0f;
-    else if (r < 3.40f) maxD = s_boxBudgetTight ? 110.0f : 220.0f;
+    if (r < 0.75f)      maxD = s_boxBudgetTight ? 38.0f : 72.0f;
+    else if (r < 1.65f) maxD = s_boxBudgetTight ? 72.0f : 135.0f;
+    else if (r < 3.40f) maxD = s_boxBudgetTight ? 150.0f : 260.0f;
     else                maxD = kFarZ;
     maxD *= s_frTierScale;
     if (vz - r > maxD) return false;
@@ -13169,10 +13173,44 @@ static void emitMeshProxyLod(const CpuMeshInst *m) {
         emitCpuBox(&bx);
         return;
     }
+    if (id == MESH_CAR_SEDAN || id == MESH_CAR_VAN || id == MESH_CAR_POLICE || id == MESH_CAR_HATCH) {
+        float hx = 0.92f * m->sx, hy = 2.02f * m->sy;
+        float bodyHz = (id == MESH_CAR_VAN) ? 0.62f * m->sz : 0.44f * m->sz;
+        bx.cen[0] = m->x; bx.cen[1] = m->y; bx.cen[2] = m->z + 0.18f * m->sz + bodyHz;
+        bx.hx = hx; bx.hy = hy; bx.hz = bodyHz;
+        bx.rad = sqrtf(hx*hx + hy*hy + bodyHz*bodyHz);
+        int cr = (int)(168.0f * tintR), cg = (int)(172.0f * tintG), cb = (int)(182.0f * tintB);
+        bx.col = makeColor(cr > 255 ? 255 : cr, cg > 255 ? 255 : cg, cb > 255 ? 255 : cb);
+        bx.colB = bx.col;
+        emitCpuBox(&bx);
+        /* Kabine / Fensterzone oben drauf */
+        float cabHz = (id == MESH_CAR_VAN) ? 0.42f * m->sz : 0.34f * m->sz;
+        bx.cen[2] = m->z + 0.18f * m->sz + 2.0f * bodyHz + cabHz * 0.85f;
+        bx.hx = hx * 0.84f; bx.hy = (id == MESH_CAR_VAN) ? hy * 0.82f : hy * 0.56f; bx.hz = cabHz;
+        bx.rad = sqrtf(bx.hx*bx.hx + bx.hy*bx.hy + cabHz*cabHz);
+        bx.col = makeColor(54, 68, 86); bx.colB = bx.col;
+        emitCpuBox(&bx);
+        return;
+    }
+    if (id == MESH_CHAR_FULL) {
+        bx.cen[0] = m->x; bx.cen[1] = m->y; bx.cen[2] = m->z + 0.72f * m->sz;
+        bx.hx = 0.24f * m->sx; bx.hy = 0.18f * m->sy; bx.hz = 0.68f * m->sz;
+        bx.rad = 0.78f * m->sz;
+        int cr = (int)(110.0f * tintR), cg = (int)(126.0f * tintG), cb = (int)(152.0f * tintB);
+        bx.col = makeColor(cr > 255 ? 255 : cr, cg > 255 ? 255 : cg, cb > 255 ? 255 : cb);
+        bx.colB = bx.col;
+        emitCpuBox(&bx);
+        bx.cen[2] = m->z + 1.56f * m->sz;
+        bx.hx = 0.14f * m->sx; bx.hy = 0.14f * m->sy; bx.hz = 0.16f * m->sz;
+        bx.rad = 0.26f * m->sz;
+        bx.col = makeColor(214, 174, 146); bx.colB = bx.col;
+        emitCpuBox(&bx);
+        return;
+    }
     float hz = d->halfZ * m->sz;
     if (hz < 0.45f) hz = 0.45f;
-    float hx = (id == MESH_CHAR_FULL) ? 0.30f * m->sx : 0.95f * m->sx;
-    float hy = (id == MESH_CHAR_FULL) ? 0.25f * m->sy : 2.05f * m->sy;
+    float hx = 0.65f * m->sx;
+    float hy = 0.65f * m->sy;
     bx.cen[0] = m->x; bx.cen[1] = m->y; bx.cen[2] = m->z + hz;
     bx.hx = hx; bx.hy = hy; bx.hz = hz;
     bx.rad = sqrtf(hx*hx + hy*hy + hz*hz);
@@ -13190,28 +13228,28 @@ static void emitCpuMeshFast(const CpuMeshInst *m, float vz) {
     // Echtzeit-EE-Taktbudget (294.912 MHz): gesamt Geometrie (Box+Mesh)
     // bleibt sicher unter ~10.8 ms -> gesamt Frame < 16 ms (50 FPS gelockt)!
     unsigned int elapsedTicks = cpu_ticks() - s_frameStartTicks;
-    if (elapsedTicks > 1740000u) { // ~11.8 ms @ 147456 ticks/ms
-        // Hartes Not-Budget (~11.0 ms): nur noch ultraleichte 1-Box-Proxies fuer nahe Gebaeude/Figuren
-        if (vz < 45.0f && (id == MESH_HOUSE_A || id == MESH_HOUSE_B || id == MESH_CHAR_FULL
+    if (elapsedTicks > 2060000u && (vz > 20.0f || elapsedTicks > 2260000u)) { // ~14.0-15.3 ms Not-Budget
+        if (vz < 140.0f && (id == MESH_HOUSE_A || id == MESH_HOUSE_B || id == MESH_CHAR_FULL
+            || id == MESH_TREE_OAK || id == MESH_TREE_PINE
             || id == MESH_CAR_SEDAN || id == MESH_CAR_VAN || id == MESH_CAR_POLICE || id == MESH_CAR_HATCH)) {
             emitMeshProxyLod(m);
         }
         return;
     }
-    bool budgetTight = (elapsedTicks > 1210000u) || (numCpuTris > 1500) || (s_heavyMeshesDrawn >= 4);
-    bool budgetCrit  = (elapsedTicks > 1500000u) || (numCpuTris > 2100) || (s_heavyMeshesDrawn >= 6);
+    // Volle 3D-Modelle im gesamten Sichtbereich 0-48/68 m; erst darueber 2-teilige Silhouetten.
+    bool budgetTight = (elapsedTicks > 1620000u) || (numCpuTris > 4200) || (s_heavyMeshesDrawn >= 14);
+    bool budgetCrit  = (elapsedTicks > 1880000u) || (numCpuTris > 5600) || (s_heavyMeshesDrawn >= 20);
     if (id == MESH_HOUSE_A || id == MESH_HOUSE_B) {
-        if (budgetCrit || vz > (budgetTight ? 16.0f : 26.0f)) { emitMeshProxyLod(m); return; }
+        if (vz > (budgetCrit ? 34.0f : (budgetTight ? 52.0f : 72.0f))) { emitMeshProxyLod(m); return; }
     } else if (id == MESH_TREE_OAK || id == MESH_TREE_PINE) {
-        if (budgetCrit || vz > (budgetTight ? 16.0f : 28.0f)) { emitMeshProxyLod(m); return; }
+        if (vz > (budgetCrit ? 28.0f : (budgetTight ? 44.0f : 60.0f))) { emitMeshProxyLod(m); return; }
     } else if (id == MESH_CAR_SEDAN || id == MESH_CAR_VAN || id == MESH_CAR_POLICE || id == MESH_CAR_HATCH) {
-        if (budgetCrit && vz > 12.0f) { emitMeshProxyLod(m); return; }
-        if (vz > (budgetTight ? 20.0f : 30.0f)) { emitMeshProxyLod(m); return; }
+        if (vz > (budgetCrit ? 32.0f : (budgetTight ? 48.0f : 66.0f))) { emitMeshProxyLod(m); return; }
     } else if (id == MESH_CHAR_FULL) {
-        if (vz > (budgetCrit ? 10.0f : (budgetTight ? 15.0f : 22.0f))) { emitMeshProxyLod(m); return; }
+        if (vz > (budgetCrit ? 22.0f : (budgetTight ? 32.0f : 44.0f))) { emitMeshProxyLod(m); return; }
     } else {
-        if (budgetCrit && vz > 9.0f) return;
-        if (budgetTight && vz > 14.0f) return;
+        if (budgetCrit && vz > 22.0f) return;
+        if (budgetTight && vz > 32.0f) return;
     }
     if (g_ps2Meshes[id].tCount >= 400) s_heavyMeshesDrawn++;
 
@@ -14380,7 +14418,8 @@ static void drawUiTextCentered(qword_t **pq, float cx, float y, const char *text
 // Hauptmenue-Zeichnung (GS_MENU): dunkle Abdeckung ueber der Welt,
 // Glaskarte mit Goldrand, Titel in Red-Hat-Display-Atlasglyphen.
 static void drawMainMenu(qword_t **q) {
-    emitScreenQuadA(q, 0.0f, 0.0f, 640.0f, 448.0f, 6, 8, 14, 150);
+    // GS-Alpha 0..128 (128 = voll deckend): 52 laesst die 3D-Welt klar durchscheinen.
+    emitScreenQuadA(q, 0.0f, 0.0f, 640.0f, 448.0f, 6, 8, 14, 52);
     emitScreenQuadA(q, 0.0f, 0.0f, 640.0f, 6.0f, 205, 45, 50, 255);
     float px = 80.0f, py = 44.0f, pw = 480.0f, ph = 344.0f;
     emitGlassPanel(q, px, py, pw, ph, 255, 210, 90);
@@ -15388,7 +15427,7 @@ static void emitSky(qword_t **pq) {
 static int s_frGridBuilt = 0;
 static int s_frStaticBoxEnd = 0;
 static int s_frMeshBuiltCount = 0;
-static int s_frBigStatic[64];
+static int s_frBigStatic[256];
 static int s_frBigCount = 0;
 
 static int frIsStaticMeshKind(int id) {
@@ -15418,11 +15457,10 @@ static void frBuildStaticGrid(void) {
         const CpuBox *b = &cpuBoxes[i];
         float r2 = sqrtf(b->hx * b->hx + b->hy * b->hy);
         if (frBoxIsGridExcluded(i)) continue;
-        if (r2 > 60.0f) {
-            if (s_frBigCount < 64) s_frBigStatic[s_frBigCount++] = i;
+        if (r2 > 28.0f) {
+            if (s_frBigCount < 256) s_frBigStatic[s_frBigCount++] = i;
             continue;
         }
-        if (r2 > 30.0f) r2 = 30.0f;
         frInsertDefault(FR_KIND_BOX, i, b->cen[0], b->cen[1], r2);
     }
     for (i = 0; i < numCpuMeshes; i++) {
@@ -15484,7 +15522,7 @@ static void renderFrame() {
                 if (cpuBoxVisible(&cpuBoxes[i])) emitCpuBox(&cpuBoxes[i]);
         }
         for (int i = playerCpuStart + playerCpuCount; i < numCpuBoxes; i++) {
-            if ((i & 31) == 0 && !s_boxBudgetTight && (cpu_ticks() - profT0) > 620000u)
+            if ((i & 31) == 0 && !s_boxBudgetTight && (cpu_ticks() - profT0) > 980000u)
                 s_boxBudgetTight = true;
             if (cpuBoxVisible(&cpuBoxes[i])) emitCpuBox(&cpuBoxes[i]);
         }
@@ -15493,7 +15531,7 @@ static void renderFrame() {
             while ((fi = frQueryNextItem()) >= 0) {
                 const FrItem *fit = frGetItem(fi);
                 int bi;
-                if ((gn++ & 31) == 0 && !s_boxBudgetTight && (cpu_ticks() - profT0) > 620000u)
+                if ((gn++ & 31) == 0 && !s_boxBudgetTight && (cpu_ticks() - profT0) > 980000u)
                     s_boxBudgetTight = true;
                 if (fit == NULL || fit->kind != FR_KIND_BOX) continue;
                 bi = fit->refIdx;
@@ -15521,14 +15559,14 @@ static void renderFrame() {
             }
         } else {
             for (int i = 0; i < playerCpuStart; i++) {
-                if ((i & 31) == 0 && !s_boxBudgetTight && (cpu_ticks() - profT0) > 620000u)
+                if ((i & 31) == 0 && !s_boxBudgetTight && (cpu_ticks() - profT0) > 980000u)
                     s_boxBudgetTight = true;
                 if (cpuBoxVisible(&cpuBoxes[i])) emitCpuBox(&cpuBoxes[i]);
             }
         }
     } else {
         for (int i = 0; i < numCpuBoxes; i++) {
-            if ((i & 31) == 0 && !s_boxBudgetTight && (cpu_ticks() - profT0) > 620000u)
+            if ((i & 31) == 0 && !s_boxBudgetTight && (cpu_ticks() - profT0) > 980000u)
                 s_boxBudgetTight = true;
             if (cpuBoxVisible(&cpuBoxes[i])) emitCpuBox(&cpuBoxes[i]);
         }
@@ -15545,9 +15583,9 @@ static void renderFrame() {
             if (s_frGridBuilt && i < s_frMeshBuiltCount && frIsStaticMeshKind(cpuMeshes[i].meshId)) continue;
             float mvz = 0.0f, mrad = 0.0f;
             if (!cpuMeshVisibleEx(&cpuMeshes[i], &mvz, &mrad)) continue;
-            if (cpuMeshes[i].meshId == MESH_CHAR_FULL && nChar < 64) {
+            if (cpuMeshes[i].meshId == MESH_CHAR_FULL && mvz < 26.0f && nChar < 64) {
                 charIdx[nChar] = i; charVz[nChar] = mvz; nChar++;
-            } else if (mvz < 32.0f && nNear < 256) {
+            } else if (mvz < 48.0f && nNear < 256) {
                 nearIdx[nNear] = i; nearVz[nNear] = mvz; nNear++;
             } else if (nFar < 320) {
                 farIdx[nFar] = i; farVz[nFar] = mvz; nFar++;
@@ -15566,9 +15604,9 @@ static void renderFrame() {
                 if (i < 0 || i >= s_frMeshBuiltCount || i >= numCpuMeshes) continue;
                 if (i == playerMeshIdx && !thirdPerson) continue;
                 if (!cpuMeshVisibleEx(&cpuMeshes[i], &mvz, &mrad)) continue;
-                if (cpuMeshes[i].meshId == MESH_CHAR_FULL && nChar < 64) {
+                if (cpuMeshes[i].meshId == MESH_CHAR_FULL && mvz < 26.0f && nChar < 64) {
                     charIdx[nChar] = i; charVz[nChar] = mvz; nChar++;
-                } else if (mvz < 32.0f && nNear < 256) {
+                } else if (mvz < 48.0f && nNear < 256) {
                     nearIdx[nNear] = i; nearVz[nNear] = mvz; nNear++;
                 } else if (nFar < 320) {
                     farIdx[nFar] = i; farVz[nFar] = mvz; nFar++;

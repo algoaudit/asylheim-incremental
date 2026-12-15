@@ -77,7 +77,7 @@
 // and tan(halfV)=0.5398, diagonal half angle cos is about 0.728.
 // 0.70 keeps a small safety margin for pitched views.
 #define FR_TAN_HHALF 0.7711f
-#define FR_COS_CONE 0.70f
+#define FR_COS_CONE 0.20f
 
 typedef struct FrItem {
     float x, y;
@@ -329,18 +329,18 @@ static void frBudgetCharge(int tris, int items) {
 static void frBudgetEndFrame(int drawnTris, int drawnBoxes) {
     frLastFrameTris = drawnTris;
     frLastFrameBoxes = drawnBoxes;
-    if (drawnTris > 2400) {
-        frNearDistNow = frClampf(frNearDistNow - 5.0f, FR_NEAR_MIN, FR_NEAR_BASE);
-        frMidDistNow = frClampf(frMidDistNow - 8.0f, FR_MID_MIN, FR_MID_BASE);
-        frTierScaleNow = frClampf(frTierScaleNow - 0.10f, 0.55f, 1.0f);
-    } else if (drawnTris > 1800) {
-        frNearDistNow = frClampf(frNearDistNow - 2.0f, FR_NEAR_MIN, FR_NEAR_BASE);
-        frMidDistNow = frClampf(frMidDistNow - 3.0f, FR_MID_MIN, FR_MID_BASE);
-        frTierScaleNow = frClampf(frTierScaleNow - 0.05f, 0.55f, 1.0f);
+    if (drawnTris > 5400) {
+        frNearDistNow = frClampf(frNearDistNow - 4.0f, FR_NEAR_MIN, FR_NEAR_BASE);
+        frMidDistNow = frClampf(frMidDistNow - 6.0f, FR_MID_MIN, FR_MID_BASE);
+        frTierScaleNow = frClampf(frTierScaleNow - 0.04f, 0.82f, 1.0f);
+    } else if (drawnTris > 4200) {
+        frNearDistNow = frClampf(frNearDistNow - 1.5f, FR_NEAR_MIN, FR_NEAR_BASE);
+        frMidDistNow = frClampf(frMidDistNow - 2.5f, FR_MID_MIN, FR_MID_BASE);
+        frTierScaleNow = frClampf(frTierScaleNow - 0.02f, 0.82f, 1.0f);
     } else {
-        frNearDistNow = frClampf(frNearDistNow + 1.0f, FR_NEAR_MIN, FR_NEAR_BASE);
-        frMidDistNow = frClampf(frMidDistNow + 2.0f, FR_MID_MIN, FR_MID_BASE);
-        frTierScaleNow = frClampf(frTierScaleNow + 0.05f, 0.55f, 1.0f);
+        frNearDistNow = frClampf(frNearDistNow + 2.0f, FR_NEAR_MIN, FR_NEAR_BASE);
+        frMidDistNow = frClampf(frMidDistNow + 3.0f, FR_MID_MIN, FR_MID_BASE);
+        frTierScaleNow = frClampf(frTierScaleNow + 0.04f, 0.82f, 1.0f);
     }
 }
 
@@ -401,7 +401,7 @@ static int frQueryAdvanceCell(void) {
             frQCurCx++;
             frStatScanned++;
             if (d2 > reach2) continue;
-            if (d2 > FR_CELL_PAD * FR_CELL_PAD) {
+            if (d2 > 55.0f * 55.0f) {
                 float d = sqrtf(d2);
                 float dot = (dx * frQFwdX + dy * frQFwdY) / d;
                 if (dot < frQCosHalf - FR_CELL_PAD / d) continue;
@@ -443,7 +443,7 @@ static int frQueryNextItem(void) {
         dx = it->x - frQCamX; dy = it->y - frQCamY;
         dist = sqrtf(dx * dx + dy * dy);
         if (dist - it->radius > frQMaxDist) continue;
-        if (dist > it->radius && dist > 1e-6f) {
+        if (dist > 42.0f && dist > it->radius) {
             float dot = (dx * frQFwdX + dy * frQFwdY) / dist;
             if (dot < frQCosHalf - it->radius / dist) continue;
         }

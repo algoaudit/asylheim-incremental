@@ -157,6 +157,26 @@ static void gtaAmbBuildRain(void)
  * fallendem Abklang (hoehere Teiltoene klingen schneller ab), zwei
  * Schlaege (voll bei 0, weicher bei 1,5 s). Normiert auf Peak 13000.
  */
+/* Schnelle 256-Eintraege-Sinus-LUT fuer blitzschnellen PS2-EE-Start (<30 ms) */
+static float gtaAmbSinLut[256];
+static int gtaAmbSinReady = 0;
+static void gtaAmbSinInit(void)
+{
+    int i;
+    if (gtaAmbSinReady) return;
+    for (i = 0; i < 256; i++) {
+        gtaAmbSinLut[i] = sinf((float)i * (6.283185307f / 256.0f));
+    }
+    gtaAmbSinReady = 1;
+}
+static inline float gtaAmbSin(float ph)
+{
+    float idx = ph * 40.74366543f;
+    int k = (int)idx;
+    if (idx < 0.0f) k--;
+    return gtaAmbSinLut[k & 255];
+}
+
 static void gtaAmbBuildBell(void)
 {
     const float twoPi = 6.283185307f;
@@ -174,14 +194,14 @@ static void gtaAmbBuildBell(void)
         float v, atk, env;
         ph1 += i1; ph2 += i2; ph24 += i24; ph3 += i3;
         a1 *= 0.999965f; a2 *= 0.999945f; a24 *= 0.999930f; a3 *= 0.999910f;
-        v = 1.00f * a1 * sinf(ph1) + 0.55f * a2 * sinf(ph2)
-          + 0.42f * a24 * sinf(ph24) + 0.26f * a3 * sinf(ph3);
+        v = 1.00f * a1 * gtaAmbSin(ph1) + 0.55f * a2 * gtaAmbSin(ph2)
+          + 0.42f * a24 * gtaAmbSin(ph24) + 0.26f * a3 * gtaAmbSin(ph3);
         if (i == 33075) { b1 = 0.55f; b2 = 0.55f; b24 = 0.55f; b3 = 0.55f; }
         if (i >= 33075) {
             q1 += i1; q2 += i2; q24 += i24; q3 += i3;
             b1 *= 0.999965f; b2 *= 0.999945f; b24 *= 0.999930f; b3 *= 0.999910f;
-            v += b1 * sinf(q1) + 0.55f * b2 * sinf(q2)
-               + 0.42f * b24 * sinf(q24) + 0.26f * b3 * sinf(q3);
+            v += b1 * gtaAmbSin(q1) + 0.55f * b2 * gtaAmbSin(q2)
+               + 0.42f * b24 * gtaAmbSin(q24) + 0.26f * b3 * gtaAmbSin(q3);
         }
         atk = i < 110 ? (float)i / 110.0f : 1.0f;
         env = gtaAmbSmooth((float)(AMB_BELL_LEN - 1 - i) / 2205.0f);
@@ -220,11 +240,11 @@ static void gtaAmbBuildBird(void)
             float sweep = (active % 2 == 0) ? (1.0f - glide) : glide;
             vib += twoPi * 38.0f / fs;
             f = chirpHz[active] * (0.82f + 0.36f * sweep)
-              + 260.0f * sinf(vib);
+              + 260.0f * gtaAmbSin(vib);
             ph += twoPi * f / fs;
             g = gtaAmbSmooth((float)li / 220.0f)
               * gtaAmbSmooth((float)(1984 - li) / 220.0f);
-            v = g * (sinf(ph) + 0.16f * sinf(2.0f * ph));
+            v = g * (gtaAmbSin(ph) + 0.16f * gtaAmbSin(2.0f * ph));
             gtaAmbBird[i] = gtaAmbClamp(v * 9500.0f, 28000.0f);
         }
     }
@@ -252,8 +272,8 @@ static void gtaAmbBuildSiren(void)
         }
         phLo += twoPi * 440.0f / fs;
         phHi += twoPi * 587.33f / fs;
-        vLo = sinf(phLo) + 0.35f * sinf(2.0f * phLo) + 0.12f * sinf(3.0f * phLo);
-        vHi = sinf(phHi) + 0.35f * sinf(2.0f * phHi) + 0.12f * sinf(3.0f * phHi);
+        vLo = gtaAmbSin(phLo) + 0.35f * gtaAmbSin(2.0f * phLo) + 0.12f * gtaAmbSin(3.0f * phLo);
+        vHi = gtaAmbSin(phHi) + 0.35f * gtaAmbSin(2.0f * phHi) + 0.12f * gtaAmbSin(3.0f * phHi);
         /* Blendfenster am Segmentanfang (ausser bei 0): vom anderen Ton herueber. */
         w = 1.0f;
         if (seg > 0 && i >= segEnd[seg - 1] && i < segEnd[seg - 1] + 265)
@@ -291,13 +311,13 @@ static void gtaAmbBuildShop(void)
         p1b += twoPi * 2637.0f / fs;
         p1c += twoPi * 3520.0f / fs;
         a1 *= 0.9976f; a1b *= 0.9968f; a1c *= 0.9955f;
-        v = a1 * sinf(p1) + 0.45f * a1b * sinf(p1b) + 0.20f * a1c * sinf(p1c);
+        v = a1 * gtaAmbSin(p1) + 0.45f * a1b * gtaAmbSin(p1b) + 0.20f * a1c * gtaAmbSin(p1c);
         if (i == 1985) { b1 = 0.6f; b1b = 0.6f; }
         if (i >= 1985) {
             q1 += twoPi * 2093.0f / fs;
             q1b += twoPi * 3136.0f / fs;
             b1 *= 0.9976f; b1b *= 0.9968f;
-            v += b1 * sinf(q1) + 0.4f * b1b * sinf(q1b);
+            v += b1 * gtaAmbSin(q1) + 0.4f * b1b * gtaAmbSin(q1b);
         }
         lp += 0.5f * (nz - lp);
         hp = nz - lp;
@@ -311,6 +331,7 @@ static void gtaAmbBuildShop(void)
 static void gtaAmbInit(void)
 {
     if (gtaAmbInitDone) return;
+    gtaAmbSinInit();
     gtaAmbBuildRain();
     gtaAmbBuildBell();
     gtaAmbBuildBird();
