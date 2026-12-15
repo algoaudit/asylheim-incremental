@@ -1576,6 +1576,281 @@ export function stepCanalBarge(state, dt, hour) {
   return state;
 }
 
+/* Grafik-FX Pfeiler 5 & 8 (Web-Spiegel der PS2-Wasser-/Himmelspfeiler):
+   Animierter Stichkanal-Wasserglanz: 8 flache Glanzstreifen exakt auf
+   der Wasserflaeche (x = canalX = 460, y = waterY + 0,05, z-Band
+   -540..+85), ruhige Drift 1,3 m/s + sanftes Flimmern. Tagsueber
+   kuehles Silberblau, abends/nachts (hour >= 19 || hour < 6)
+   warmgoldener Mond-Reflex. Dazu funkelnder Nachthimmel: 48 Sterne
+   in y = 260..340 m Kuppelhoehe + 1 Mond-Halo, nur draussen, bei
+   Nacht (hour >= 20 || hour < 5,5) und ohne Regen sichtbar.
+   Alles userData.isDynamicEffect = true, 0 neue PointLights;
+   unsichtbar = 0 GPU-Last (visible = false aufs ganze System). */
+export const CANAL_WATER_SHIMMER_CFG = {
+  count: 8, x: HESEPE_WORLD.canalX, waterY: 0.03, yOffset: 0.05,
+  zMin: -540, zMax: 85, driftSpeed: 1.3,
+  dayColor: 0xa8d4f0, nightColor: 0xffd98a,
+  dayOpacity: 0.45, nightOpacity: 0.62
+};
+/* Die Stichkanal-Wasserbox ist 0,06 m hoch bei y = 0: Oberflaeche bei
+   0,03 m, die Glanzstreifen liegen 0,05 m darueber (y = 0,08). */
+export function canalShimmerYAt() {
+  return CANAL_WATER_SHIMMER_CFG.waterY + CANAL_WATER_SHIMMER_CFG.yOffset;
+}
+export function canalShimmerColorAt(hour) {
+  return ruralLightOnAt(hour)
+    ? CANAL_WATER_SHIMMER_CFG.nightColor
+    : CANAL_WATER_SHIMMER_CFG.dayColor;
+}
+function canalShimmerStateOf(target) {
+  if (!target || typeof target !== 'object') return null;
+  if (target.state && Array.isArray(target.state.slots)) return target.state;
+  if (Array.isArray(target.slots)) return target;
+  return null;
+}
+function syncCanalWaterShimmerMesh(shimmer) {
+  const dummy = new THREE.Object3D();
+  shimmer.state.slots.forEach((s, i) => {
+    dummy.position.set(s.x, s.y, s.z);
+    dummy.rotation.set(0, 0, 0);
+    dummy.scale.set(
+      s.w * s.flicker, 1,
+      s.len * (0.9 + 0.15 * Math.sin(shimmer.state.time * 1.3 + s.phase))
+    );
+    dummy.updateMatrix();
+    shimmer.mesh.setMatrixAt(i, dummy.matrix);
+  });
+  shimmer.mesh.instanceMatrix.needsUpdate = true;
+}
+export function createCanalWaterShimmer() {
+  const C = CANAL_WATER_SHIMMER_CFG;
+  const range = C.zMax - C.zMin;
+  const slots = Array.from({ length: C.count }, (_, i) => ({
+    i, x: C.x, y: canalShimmerYAt(),
+    z: C.zMin + ((i + 0.5) * range) / C.count,
+    w: 3.5 + fxJitter(i + 101) * 3.5,
+    len: 6 + fxJitter(i + 211) * 8,
+    phase: fxJitter(i + 307) * Math.PI * 2,
+    flicker: 1
+  }));
+  const state = { slots, time: 0, color: C.dayColor, night: false, visible: true };
+  const group = new THREE.Group();
+  group.name = 'hesepe-canal-water-shimmer';
+  group.userData.isDynamicEffect = true;
+  const mat = new THREE.MeshBasicMaterial({
+    color: C.dayColor, transparent: true, opacity: C.dayOpacity, depthWrite: false
+  });
+  const geo = new THREE.PlaneGeometry(1, 1);
+  geo.rotateX(-Math.PI / 2);
+  const mesh = new THREE.InstancedMesh(geo, mat, C.count);
+  mesh.name = 'hesepe-canal-shimmer-strips';
+  mesh.userData.isDynamicEffect = true;
+  mesh.frustumCulled = false;
+  mesh.castShadow = false;
+  mesh.receiveShadow = false;
+  mesh.visible = false;
+  group.add(mesh);
+  const shimmer = { group, mesh, mat, material: mat, slots, state, count: C.count };
+  syncCanalWaterShimmerMesh(shimmer);
+  return shimmer;
+}
+/* Reine Drift-/Flimmer-Simulation (dt via fxStepSec geschuetzt:
+   dt = 0 / NaN = Stillstand, Innenraum pausiert komplett). Wird das
+   Gesamtobjekt aus createCanalWaterShimmer uebergeben, werden Mesh,
+   Farbe und Sichtbarkeit gleich mit synchronisiert; ein reiner
+   Zustand ({ slots }) laeuft ohne THREE aus. */
+export function stepCanalWaterShimmer(target, dt, env) {
+  const C = CANAL_WATER_SHIMMER_CFG;
+  const e = env || {};
+  let bundle = target && target.mesh && target.mat ? target : null;
+  let state = canalShimmerStateOf(target);
+  if (!state) {
+    const fresh = createCanalWaterShimmer();
+    bundle = fresh;
+    state = fresh.state;
+  }
+  const stepSec = fxStepSec(dt);
+  const interior = !!e.interior;
+  if (!interior) {
+    state.time = (Number(state.time) || 0) + stepSec;
+    const range = C.zMax - C.zMin;
+    for (const s of state.slots) {
+      s.x = C.x;
+      s.y = canalShimmerYAt();
+      const z = (Number(s.z) || C.zMin) + C.driftSpeed * stepSec;
+      s.z = C.zMin + (((z - C.zMin) % range) + range) % range;
+      s.flicker = 0.82 + 0.28 * Math.sin(state.time * 1.9 + s.phase);
+    }
+  } else {
+    for (const s of state.slots) { s.x = C.x; s.y = canalShimmerYAt(); }
+  }
+  state.night = ruralLightOnAt(e.hour);
+  state.color = canalShimmerColorAt(e.hour);
+  state.visible = !interior;
+  if (bundle) {
+    bundle.mesh.visible = state.visible;
+    if (bundle.group) bundle.group.visible = state.visible;
+    bundle.mat.color.setHex(state.color);
+    bundle.mat.opacity = state.night ? C.nightOpacity : C.dayOpacity;
+    if (state.visible) syncCanalWaterShimmerMesh(bundle);
+  }
+  return {
+    visible: state.visible, active: state.visible, night: state.night,
+    color: state.color, count: state.slots.length, time: state.time,
+    slots: state.slots, strips: state.slots, shimmer: bundle || target
+  };
+}
+
+export const NIGHT_STARFIELD_CFG = {
+  count: 48, nightStartHour: 20, nightEndHour: 5.5,
+  minY: 260, maxY: 340, distMin: 430, distMax: 680,
+  starSizeMin: 1.1, starSizeMax: 2.9,
+  haloOffset: { x: -340, y: 302, z: -500 }, haloRadius: 24,
+  haloColor: 0xfff2c8, starColors: [0xffffff, 0xdfeaff, 0xfff3d6]
+};
+export function nightStarsVisible(hour, interior, raining) {
+  if (interior || raining) return false;
+  const n = Number(hour);
+  if (!Number.isFinite(n)) return false;
+  const h = ((n % 24) + 24) % 24;
+  return h >= NIGHT_STARFIELD_CFG.nightStartHour || h < NIGHT_STARFIELD_CFG.nightEndHour;
+}
+function nightStarfieldStateOf(target) {
+  if (!target || typeof target !== 'object') return null;
+  if (target.state && Array.isArray(target.state.stars)) return target.state;
+  if (Array.isArray(target.stars)) return target;
+  return null;
+}
+function syncNightStarfieldMesh(field) {
+  const dummy = new THREE.Object3D();
+  field.state.stars.forEach((s, i) => {
+    dummy.position.set(s.x, s.y, s.z);
+    dummy.rotation.set(0, 0, 0);
+    dummy.scale.setScalar(Math.max(0.05, s.scale));
+    dummy.updateMatrix();
+    field.starMesh.setMatrixAt(i, dummy.matrix);
+  });
+  field.starMesh.instanceMatrix.needsUpdate = true;
+  const h = field.state.halo;
+  field.haloMesh.position.set(h.x, h.y, h.z);
+  field.haloMesh.lookAt(
+    h.x - NIGHT_STARFIELD_CFG.haloOffset.x, h.y,
+    h.z - NIGHT_STARFIELD_CFG.haloOffset.z
+  );
+}
+export function createNightStarfield() {
+  const C = NIGHT_STARFIELD_CFG;
+  const stars = Array.from({ length: C.count }, (_, i) => {
+    const az = i * 2.399963 + (fxJitter(i + 401) - 0.5) * 0.6;
+    const dist = C.distMin + fxJitter(i + 503) * (C.distMax - C.distMin);
+    const phase = fxJitter(i + 809) * Math.PI * 2;
+    const size = C.starSizeMin + fxJitter(i + 701) * (C.starSizeMax - C.starSizeMin);
+    return {
+      i, dx: Math.cos(az) * dist, dz: Math.sin(az) * dist,
+      alt: C.minY + 2 + fxJitter(i + 607) * (C.maxY - C.minY - 4),
+      size, phase, freq: 0.7 + fxJitter(i + 907) * 1.7,
+      tint: C.starColors[i % C.starColors.length],
+      x: 0, y: 0, z: 0, twinkle: 1, scale: size
+    };
+  });
+  for (const s of stars) {
+    s.x = s.dx; s.y = s.alt; s.z = s.dz;
+    s.twinkle = 0.72 + 0.38 * Math.sin(s.phase);
+    s.scale = s.size * Math.max(0.35, s.twinkle);
+  }
+  const state = {
+    stars, time: 0, elapsed: 0, visible: false,
+    halo: { x: C.haloOffset.x, y: C.haloOffset.y, z: C.haloOffset.z },
+    haloVisible: false
+  };
+  const group = new THREE.Group();
+  group.name = 'hesepe-night-starfield';
+  group.userData.isDynamicEffect = true;
+  const mat = new THREE.MeshBasicMaterial({
+    color: 0xffffff, fog: false, transparent: true, opacity: 0.95, depthWrite: false
+  });
+  const starMesh = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 6, 5), mat, C.count);
+  starMesh.name = 'hesepe-night-stars';
+  starMesh.userData.isDynamicEffect = true;
+  starMesh.frustumCulled = false;
+  starMesh.castShadow = false;
+  starMesh.receiveShadow = false;
+  starMesh.visible = false;
+  const col = new THREE.Color();
+  stars.forEach((s, i) => starMesh.setColorAt(i, col.setHex(s.tint)));
+  if (starMesh.instanceColor) starMesh.instanceColor.needsUpdate = true;
+  const haloMat = new THREE.MeshBasicMaterial({
+    color: C.haloColor, fog: false, transparent: true, opacity: 0.22,
+    depthWrite: false, side: THREE.DoubleSide
+  });
+  const haloMesh = new THREE.Mesh(new THREE.CircleGeometry(C.haloRadius, 28), haloMat);
+  haloMesh.name = 'hesepe-moon-halo';
+  haloMesh.userData.isDynamicEffect = true;
+  haloMesh.frustumCulled = false;
+  haloMesh.castShadow = false;
+  haloMesh.receiveShadow = false;
+  haloMesh.visible = false;
+  group.add(starMesh);
+  group.add(haloMesh);
+  const field = {
+    group, starMesh, mesh: starMesh, mat, material: mat,
+    haloMesh, haloMat, stars, state, count: C.count
+  };
+  syncNightStarfieldMesh(field);
+  return field;
+}
+/* Funkeln deterministisch ueber elapsed (env.elapsed, sonst die
+   akkumulierte Zeit): twinkle = 0,72 + 0,38 * sin(elapsed * freq +
+   phase). Die Sterne haengen an der Kuppel um (focusX, focusZ) wie
+   der Himmelsdom in tick(); draussen/nachts/trocken sichtbar, sonst
+   visible = false. Wird das Gesamtobjekt aus createNightStarfield
+   uebergeben, werden Meshes und Halo gleich mit synchronisiert. */
+export function stepNightStarfield(target, dt, env) {
+  const C = NIGHT_STARFIELD_CFG;
+  const e = env || {};
+  let bundle = target && target.starMesh ? target : null;
+  let state = nightStarfieldStateOf(target);
+  if (!state) {
+    const fresh = createNightStarfield();
+    bundle = fresh;
+    state = fresh.state;
+  }
+  state.time = (Number(state.time) || 0) + fxStepSec(dt);
+  const rawElapsed = Number(e.elapsed);
+  const elapsed = e.elapsed !== undefined && Number.isFinite(rawElapsed)
+    ? rawElapsed
+    : state.time;
+  state.elapsed = elapsed;
+  const fx = Number(e.focusX) || 0;
+  const fz = Number(e.focusZ) || 0;
+  for (const s of state.stars) {
+    s.twinkle = 0.72 + 0.38 * Math.sin(elapsed * s.freq + s.phase);
+    s.scale = s.size * Math.max(0.35, s.twinkle);
+    s.x = fx + s.dx;
+    s.y = s.alt;
+    s.z = fz + s.dz;
+  }
+  state.halo = { x: fx + C.haloOffset.x, y: C.haloOffset.y, z: fz + C.haloOffset.z };
+  state.visible = nightStarsVisible(e.hour, e.interior, e.raining);
+  state.haloVisible = state.visible;
+  if (bundle) {
+    bundle.starMesh.visible = state.visible;
+    bundle.haloMesh.visible = state.visible;
+    if (bundle.group) bundle.group.visible = state.visible;
+    if (state.visible) {
+      syncNightStarfieldMesh(bundle);
+    } else {
+      bundle.haloMesh.position.set(state.halo.x, state.halo.y, state.halo.z);
+    }
+  }
+  return {
+    visible: state.visible, active: state.visible, count: state.stars.length,
+    stars: state.stars, positions: state.stars,
+    halo: state.halo, haloVisible: state.haloVisible,
+    elapsed, time: state.time, field: bundle || target
+  };
+}
+
 /* Niedersachsen-Traktor auf geschlossener Feldschleife im Norden:
    Rechteck (-30,-244)-(120,-244)-(120,-214)-(-30,-214) mit Catmull-Rom-
    Rundung (Kanten woelben ~5 m aus), abseits B68, LAB-Zaun, Haeusern
@@ -3550,6 +3825,18 @@ export function buildHesepeWorld(opts = {}) {
      eigener Breite/Hoehe. Nur abends/nachts draussen sichtbar. */
   const trafficLights = createTrafficNightLights(hwCars.length + 2);
   group.add(trafficLights.group);
+
+  /* Grafik-FX Pfeiler 5 & 8: animierter Stichkanal-Wasserglanz (8
+     Glanzstreifen auf x = 460, Drift 1,3 m/s) und funkelnder
+     Nachthimmel (48 Sterne + Mond-Halo). Je ein dynamisches Effekt-
+     system (userData.isDynamicEffect), 0 neue PointLights. */
+  const canalWaterShimmer = createCanalWaterShimmer();
+  group.add(canalWaterShimmer.group);
+  const canalShimmerMesh = canalWaterShimmer.mesh;
+  const nightStarfield = createNightStarfield();
+  group.add(nightStarfield.group);
+  const nightStarMesh = nightStarfield.starMesh;
+  const moonHaloMesh = nightStarfield.haloMesh;
   function currentTrafficVehicles() {
     const vehicles = hwCars.map((c, i) => {
       const p = highwayCarPos(c);
@@ -4586,6 +4873,17 @@ export function buildHesepeWorld(opts = {}) {
     });
     rainPuddleMesh.visible = rpNow.visible;
     if (rpNow.visible) syncRainPuddleMeshes();
+    /* Grafik-FX Pfeiler 5 & 8: Stichkanal-Wasserglanz driftet immer
+       draussen (Farbe Tag/Nacht ueber ctx.hour), Nachthimmel nur
+       nachts, draussen und ohne Regen (ctx.raining); drinnen/beides
+       unsichtbar bei 0 GPU-Last. */
+    stepCanalWaterShimmer(canalWaterShimmer, step, {
+      hour: ctx.hour, interior: !!ctx.interior
+    });
+    stepNightStarfield(nightStarfield, step, {
+      hour: ctx.hour, interior: !!ctx.interior, raining: ctx.raining,
+      elapsed, focusX: fx, focusZ: fz
+    });
     const zone = zoneAt(fx, fz);
     if (bannerT > 0) {
       bannerT -= step;
@@ -4678,6 +4976,26 @@ export function buildHesepeWorld(opts = {}) {
         vehicles: hwCars.length + 2, cars: hwCars.length, bus: 1, train: 1,
         frontCount: hwCars.length + 2, rearCount: hwCars.length + 2
       },
+      canalShimmer: {
+        visible: canalWaterShimmer.mesh.visible,
+        count: CANAL_WATER_SHIMMER_CFG.count,
+        color: canalWaterShimmer.state.color,
+        night: canalWaterShimmer.state.night,
+        waterY: CANAL_WATER_SHIMMER_CFG.waterY,
+        strips: canalWaterShimmer.state.slots.map((s) => ({
+          x: Math.round(s.x * 10) / 10, z: Math.round(s.z * 10) / 10
+        }))
+      },
+      nightSky: {
+        visible: nightStarfield.starMesh.visible,
+        stars: NIGHT_STARFIELD_CFG.count,
+        haloVisible: nightStarfield.haloMesh.visible,
+        halo: {
+          x: Math.round(nightStarfield.state.halo.x * 10) / 10,
+          y: Math.round(nightStarfield.state.halo.y * 10) / 10,
+          z: Math.round(nightStarfield.state.halo.z * 10) / 10
+        }
+      },
       contract: contractSnapshot(contractState),
       contractRing: contractRing.visible
         ? { x: contractRing.position.x, z: contractRing.position.z }
@@ -4693,6 +5011,7 @@ export function buildHesepeWorld(opts = {}) {
     while (n) {
       if (n === rainMesh || n === bargeGroup || n === tractorGroup || n === storkMesh || n === ruralTrackGroup || n === flagGroup || n === neonGroup) return true;
       if (n === bulliParticleMesh || n === fireflyMesh || n === rainPuddleMesh) return true;
+      if (n === canalShimmerMesh || n === nightStarMesh || n === moonHaloMesh) return true;
       if (n.userData && n.userData.isDynamicEffect === true) return true;
       n = n.parent;
     }
@@ -4731,7 +5050,10 @@ export function buildHesepeWorld(opts = {}) {
       courtyardBoards: COURTYARD_PROP_LAYOUT.infoBoards.length,
       courtyardRacks: COURTYARD_PROP_LAYOUT.bikeRacks.length,
       courtyardBollards: COURTYARD_PROP_LAYOUT.bollards.length,
-      trafficLights: hwCars.length + 2
+      trafficLights: hwCars.length + 2,
+      canalShimmerStrips: CANAL_WATER_SHIMMER_CFG.count,
+      nightStars: NIGHT_STARFIELD_CFG.count,
+      moonHalos: 1
     },
     cars: hwCars, bus: busState, train: trainState, birds,
     clouds: cloudClusters, lanternPts,
@@ -4758,6 +5080,7 @@ export function buildHesepeWorld(opts = {}) {
     fireflyMesh, fireflies: fireflyState, fireflyMat,
     rainPuddleMesh, rainPuddles: rainPuddleState,
     trafficLights, currentTrafficVehicles, stepTrafficNightLights, syncTrafficNightLights,
+    canalWaterShimmer, canalShimmerMesh, nightStarfield, nightStarMesh, moonHaloMesh,
     syncBulliParticleMeshes, syncFireflyMeshes, syncRainPuddleMeshes,
     canalBarge: bargeState, farmTractor: tractorState, birdFlock: flockState,
     bargeGroup, tractorGroup, storkMesh, bargeLightMat, tractorLampMat, syncRuralWorld,
