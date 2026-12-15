@@ -915,3 +915,9 @@ Die Nachtprüfung betätigt R3 zweimal und prüft das Emulatorprotokoll. Goldstu
 ### Nachtrag am 15.12.2026 zur PS2-Bildzeit
 
 Bei gleicher Kamera verwendet der Renderer die Liste der statischen Kandidaten erneut. Die endgültige Sichtprüfung läuft pro Bild. Im gleichen stationären Test sank die Bildzeit in Frame 1560 von 20,85 auf 15,79 ms, davon 7,42 ms für die Boxen. Der Emulator zeigte 1.390 Dreiecke und keine verlorenen Pakete. Die Tages- und Nachtprüfungen liegen mit 33,82 und 33,88 ms weiterhin über ihrem Grenzwert. Das Menü bleibt bei 49,46 Prozent nicht schwarzen Pixeln. Die Prüfwerkzeuge räumen ihre eigenen temporären Emulator-Verzeichnisse nach dem Beenden auf.
+
+## Sammel-Release 12 vom 15.12.2026
+
+Gärtnerei, Imkerei, offene Mosterei und Töpferei ergänzen die Welt um 182 Bauteile. Die Töpferei steht im Web bei (135, 205), auf PS2 bei (85, -215). Die Mosterei mit Schraubenkelter liegt im Südwesten, getrennt von der bestehenden Scheune im Nordosten.
+
+Alle vier Orte wurden im Emulator vor dem Spielerblock geladen. VERIFY_PASS, 10.950 Boxen, Frame 1560 bei 15,79 ms, 1.390 Dreiecke und keine verlorenen Pakete. 173 PS2-Prüfungen und 404 neue Web-Prüfungen bestanden. Sichtprüfungen weiterhin über dem Zeitlimit mit 33,82 ms am Tag und 33,86 ms bei Nacht. Der Menüausschnitt enthält 49,46 Prozent nicht schwarze Pixel und schneidet den Titel oben an.

@@ -92,6 +92,10 @@ static void ahpTrFrameHook(float dt); // GTA-ACTIVE-HUD-PHOTO HOOK fwd (Definiti
 #include "gta_ps2_gfx_molkerei_p70.h" // GTA-PS2-GFX-P70-MOLKEREI HOOK: Molkerei/Halle/Rampe/Tankbucht/Kessel/Buero/Hof Pfeiler 70 (Adapter unten)
 #include "gta_ps2_gfx_reitstall_p71.h" // GTA-PS2-GFX-P71-REITSTALL HOOK: Stall/Paddock/Corral/Reitplatz/Sprung/Hof/Leuchten Pfeiler 71 (Adapter unten)
 #include "gta_ps2_gfx_saegewerk_p72.h" // GTA-PS2-GFX-P72-SAEGEWERK HOOK: Saegewerk/Holzplatz/Anbau/Stapler/Buero Pfeiler 72 (Adapter unten)
+#include "gta_ps2_gfx_mosterei_p75.h" // GTA-PS2-GFX-P75-MOSTEREI HOOK: Mosterei/Kelterhaus/Kelter/Annahme/Kisten/Faesser/Lager/Zaun/Hoflicht Pfeiler 75 (Adapter unten)
+#include "gta_ps2_gfx_toepferei_p76.h" // GTA-PS2-GFX-P76-TOEPFEREI HOOK: Brennofen/Drehscheibe/Trockengestelle/Marktstand/Werkhuette/Zaun/Leuchten Pfeiler 76 (Adapter unten)
+#include "gta_ps2_gfx_imkerei_p74.h" // GTA-PS2-GFX-P74-IMKEREI HOOK: Imkerei/Schleuderhaus/Bienenstoecke/Wabenregal/Tranke/Schleuder Pfeiler 74 (Adapter unten)
+#include "gta_ps2_gfx_gaertnerei_p73.h" // GTA-PS2-GFX-P73-GAERTNEREI HOOK: Gaertnerei/Gewaechshaus/Pflanztische/Anzucht/Schuppen/Tank/Zaun/Leuchten Pfeiler 73 (Adapter unten)
 #include "gta_ps2_gfx_wasserturm_p65.h" // GTA-PS2-GFX-P65-WASSERTURM HOOK: Wasserturm/Behaelter/Pumpenhaus/Zaun/Hofleuchten Pfeiler 65 (Adapter unten)
 #include "gta_ps2_gfx_windmuehle_p67.h" // GTA-PS2-GFX-P67-WINDMUEHLE HOOK: Turm/Kappe/Segel-X/Schwanz Pfeiler 67 (Adapter unten)
 #include "gta_ps2_gfx_milestone_p50.h" // GTA-PS2-GFX-P50-MILESTONE HOOK: Sportheim-Pergola, E-Lader, Flurkreuz & Digital-Stelen (Adapter unten)
@@ -10740,6 +10744,152 @@ static void p72BootHook() {
     fflush(stdout);
 }
 
+// ---- GTA-PS2-GFX-P73-GAERTNEREI HOOK: Gaertnerei (Adapter) ----
+// 45 statische Boxen aus gta_ps2_gfx_gaertnerei_p73.h
+// (Gewaechshaus 16 x 8 m mit Grundmauern, Glaswaenden
+// bis 2,70 m, First 3,35 m und Tuer im Suedglas, 2
+// Pflanztische mit Beinen und Platten, Anzucht-Schalen
+// mit Setzlingsreihen auf den Tischen, 2 Anzuchtbeete,
+// Geraeteschuppen, IBC-Wassertank, Komposthaufen,
+// Wegeplatten, Topfstapel, Zaun mit Tor und 2 Leuchten):
+// je Eintrag genau eine appendCpuBox (kein librw-Atomic),
+// Textur und Leuchtflag wie im Header, 0 Wandkollisionen,
+// kein Tick und keine Updates (0 Laufzeit-CPU-Kosten).
+// Glow nur an den 2 Leuchtenkoepfen (emissiv, keine neuen
+// PointLights). Boot-Reihenfolge: p73BootHook laeuft in
+// portBuildDressing beim Weltbau, also VOR dem
+// Spieler-Block (playerCpuStart/playerCpuCount stehen
+// noch nicht) und vor dem Raumgitter
+// (boxSpatialBootHook). Alle 45 Boxen liegen damit im
+// statischen Bereich (Index < playerCpuStart) und
+// werden vom gta_far_render-Grid gedistanziert und
+// gecullt.
+// Pool-Wache: ohne 45+2 freie Plaetze in
+// cpuBoxes[MAX_CPU_BOXES] bleibt die Anlage aus (kein
+// Ueberlauf; appendCpuBox waecht mit). Statik-Wache:
+// steht der Spieler-Block schon, bricht der Hook ab,
+// statt doch dynamisch zu landen.
+static int p73HostAddBox(void *ctx, float cx, float cy, float cz,
+                         float hx, float hy, float hz,
+                         int texId, int r, int g, int b, int glow) {
+    float cen[3];
+    float ax0[3] = {1.0f, 0.0f, 0.0f};
+    float ax1[3] = {0.0f, 1.0f, 0.0f};
+    float ax2[3] = {0.0f, 0.0f, 1.0f};
+    int ci;
+    (void)ctx;
+    cen[0] = cx; cen[1] = cy; cen[2] = cz;
+    ci = appendCpuBox(cen, ax0, ax1, ax2, hx, hy, hz, 0.0f,
+                      makeColor(r, g, b));
+    if (ci < 0) return -1;
+    cpuBoxes[ci].texTop = texId;
+    cpuBoxes[ci].texSide = texId;
+    cpuBoxes[ci].glow = glow ? 1 : 0;
+    return ci;
+}
+static P73State g_p73State;
+static P73Host g_p73Host;
+static int g_p73Enabled = 0;
+static void p73BootHook() {
+    int before = numCpuBoxes;
+    if (playerCpuStart >= 0) {
+        printf("gaertnerei AUS: spieler-block steht schon (start=%d)\n",
+               playerCpuStart);
+        fflush(stdout);
+        return;
+    }
+    if (numCpuBoxes + P73_BOX_COUNT + 2 > MAX_CPU_BOXES) {
+        printf("gaertnerei AUS: cpuBoxes=%d + %d + 2 > %d\n",
+               numCpuBoxes, P73_BOX_COUNT, MAX_CPU_BOXES);
+        fflush(stdout);
+        return;
+    }
+    g_p73Host.addBox = p73HostAddBox;
+    g_p73Host.ctx = 0;
+    if (p73Build(&g_p73State, &g_p73Host) != P73_BOX_COUNT) {
+        printf("gaertnerei AUS: nur %d boxen gebaut\n",
+               g_p73State.builtBoxes);
+        fflush(stdout);
+        return;
+    }
+    g_p73Enabled = 1;
+    printf("ps2 gfx gaertnerei ready boxen=%d cpu_boxes=%d first=%d statisch_vor_spieler=1\n",
+           g_p73State.builtBoxes, numCpuBoxes, before);
+    fflush(stdout);
+}
+
+// ---- GTA-PS2-GFX-P75-MOSTEREI HOOK: Mosterei (Adapter) ----
+// 45 statische Boxen aus gta_ps2_gfx_mosterei_p75.h
+// (offenes Kelter-Presshaus mit Schraubenkelter,
+// Apfelannahme mit Vordach/Theke/Leuchtschild,
+// 3 Obstkistenstapel mit Aepfel-Oberlagen, 3 gedeckelte
+// Faesser, Lageranbau, Holz-Zaun mit Tor und 2
+// Hofleuchten): je Eintrag genau eine appendCpuBox
+// (kein librw-Atomic), Textur und Leuchtflag wie im
+// Header, 0 Wandkollisionen, kein Tick und keine
+// Updates (0 Laufzeit-CPU-Kosten).
+// Boot-Reihenfolge: p75BootHook laeuft in
+// portBuildDressing beim Weltbau, also VOR dem
+// Spieler-Block (playerCpuStart/playerCpuCount stehen
+// noch nicht) und vor dem Raumgitter
+// (boxSpatialBootHook). Alle 45 Boxen liegen damit im
+// statischen Bereich (Index < playerCpuStart) und
+// werden vom gta_far_render-Grid gedistanziert und
+// gecullt.
+// Pool-Wache: ohne 45+2 freie Plaetze in
+// cpuBoxes[MAX_CPU_BOXES] bleibt die Anlage aus (kein
+// Ueberlauf; appendCpuBox waecht mit). Statik-Wache:
+// steht der Spieler-Block schon, bricht der Hook ab,
+// statt doch dynamisch zu landen.
+static int p75HostAddBox(void *ctx, float cx, float cy, float cz,
+                         float hx, float hy, float hz,
+                         int texId, int r, int g, int b, int glow) {
+    float cen[3];
+    float ax0[3] = {1.0f, 0.0f, 0.0f};
+    float ax1[3] = {0.0f, 1.0f, 0.0f};
+    float ax2[3] = {0.0f, 0.0f, 1.0f};
+    int ci;
+    (void)ctx;
+    cen[0] = cx; cen[1] = cy; cen[2] = cz;
+    ci = appendCpuBox(cen, ax0, ax1, ax2, hx, hy, hz, 0.0f,
+                      makeColor(r, g, b));
+    if (ci < 0) return -1;
+    cpuBoxes[ci].texTop = texId;
+    cpuBoxes[ci].texSide = texId;
+    cpuBoxes[ci].glow = glow ? 1 : 0;
+    return ci;
+}
+static P75State g_p75State;
+static P75Host g_p75Host;
+static int g_p75Enabled = 0;
+static void p75BootHook() {
+    int before = numCpuBoxes;
+    if (playerCpuStart >= 0) {
+        printf("mosterei AUS: spieler-block steht schon (start=%d)\n",
+               playerCpuStart);
+        fflush(stdout);
+        return;
+    }
+    if (numCpuBoxes + P75_BOX_COUNT + 2 > MAX_CPU_BOXES) {
+        printf("mosterei AUS: cpuBoxes=%d + %d + 2 > %d\n",
+               numCpuBoxes, P75_BOX_COUNT, MAX_CPU_BOXES);
+        fflush(stdout);
+        return;
+    }
+    g_p75Host.addBox = p75HostAddBox;
+    g_p75Host.ctx = 0;
+    if (p75Build(&g_p75State, &g_p75Host) != P75_BOX_COUNT) {
+        printf("mosterei AUS: nur %d boxen gebaut\n",
+               g_p75State.builtBoxes);
+        fflush(stdout);
+        return;
+    }
+    g_p75Enabled = 1;
+    printf("ps2 gfx mosterei ready boxen=%d cpu_boxes=%d first=%d statisch_vor_spieler=1\n",
+           g_p75State.builtBoxes, numCpuBoxes, before);
+    fflush(stdout);
+}
+
 // ---- GTA-PS2-GFX-P71-REITSTALL HOOK: Reitstall (Adapter) ----
 // 46 statische Boxen aus gta_ps2_gfx_reitstall_p71.h
 // (Stallgebaeude mit 3 offenen Boxtoren, Waenden
@@ -10815,6 +10965,154 @@ static void p71BootHook() {
     g_p71Enabled = 1;
     printf("ps2 gfx reitstall ready boxen=%d cpu_boxes=%d first=%d statisch_vor_spieler=1\n",
            g_p71State.builtBoxes, numCpuBoxes, before);
+    fflush(stdout);
+}
+
+// ---- GTA-PS2-GFX-P74-IMKEREI HOOK: Imkerei (Adapter) ----
+// 46 statische Boxen aus gta_ps2_gfx_imkerei_p74.h
+// (Schleuderhaus mit offener Front und Leuchtschild,
+// 4 farbige Bienenstoecke auf eigenen Staendern mit
+// Deckeln und Flugbrettern, Wabenregal mit bern-
+// steinernen Wabenplatten, lange Bienen-Tranke mit
+// blauer Wasserflaeche, Honigschleuder mit Deckel und
+// Kurbel, Zaun mit blauem Tor und 2 Leuchten): je
+// Eintrag genau eine appendCpuBox (kein
+// librw-Atomic), Textur und Leuchtflag wie im Header,
+// 0 Wandkollisionen, kein Tick und keine Updates
+// (0 Laufzeit-CPU-Kosten).
+// Boot-Reihenfolge: p74BootHook laeuft in
+// portBuildDressing beim Weltbau, also VOR dem
+// Spieler-Block (playerCpuStart/playerCpuCount stehen
+// noch nicht) und vor dem Raumgitter
+// (boxSpatialBootHook). Alle 46 Boxen liegen damit im
+// statischen Bereich (Index < playerCpuStart) und
+// werden vom gta_far_render-Grid gedistanziert und
+// gecullt.
+// Pool-Wache: ohne 46+2 freie Plaetze in
+// cpuBoxes[MAX_CPU_BOXES] bleibt die Anlage aus (kein
+// Ueberlauf; appendCpuBox waecht mit). Statik-Wache:
+// steht der Spieler-Block schon, bricht der Hook ab,
+// statt doch dynamisch zu landen.
+static int p74HostAddBox(void *ctx, float cx, float cy, float cz,
+                         float hx, float hy, float hz,
+                         int texId, int r, int g, int b, int glow) {
+    float cen[3];
+    float ax0[3] = {1.0f, 0.0f, 0.0f};
+    float ax1[3] = {0.0f, 1.0f, 0.0f};
+    float ax2[3] = {0.0f, 0.0f, 1.0f};
+    int ci;
+    (void)ctx;
+    cen[0] = cx; cen[1] = cy; cen[2] = cz;
+    ci = appendCpuBox(cen, ax0, ax1, ax2, hx, hy, hz, 0.0f,
+                      makeColor(r, g, b));
+    if (ci < 0) return -1;
+    cpuBoxes[ci].texTop = texId;
+    cpuBoxes[ci].texSide = texId;
+    cpuBoxes[ci].glow = glow ? 1 : 0;
+    return ci;
+}
+static P74State g_p74State;
+static P74Host g_p74Host;
+static int g_p74Enabled = 0;
+static void p74BootHook() {
+    int before = numCpuBoxes;
+    if (playerCpuStart >= 0) {
+        printf("imkerei AUS: spieler-block steht schon (start=%d)\n",
+               playerCpuStart);
+        fflush(stdout);
+        return;
+    }
+    if (numCpuBoxes + P74_BOX_COUNT + 2 > MAX_CPU_BOXES) {
+        printf("imkerei AUS: cpuBoxes=%d + %d + 2 > %d\n",
+               numCpuBoxes, P74_BOX_COUNT, MAX_CPU_BOXES);
+        fflush(stdout);
+        return;
+    }
+    g_p74Host.addBox = p74HostAddBox;
+    g_p74Host.ctx = 0;
+    if (p74Build(&g_p74State, &g_p74Host) != P74_BOX_COUNT) {
+        printf("imkerei AUS: nur %d boxen gebaut\n",
+               g_p74State.builtBoxes);
+        fflush(stdout);
+        return;
+    }
+    g_p74Enabled = 1;
+    printf("ps2 gfx imkerei ready boxen=%d cpu_boxes=%d first=%d statisch_vor_spieler=1\n",
+           g_p74State.builtBoxes, numCpuBoxes, before);
+    fflush(stdout);
+}
+
+// ---- GTA-PS2-GFX-P76-TOEPFEREI HOOK: Toepferei (Adapter) ----
+// 46 statische Boxen aus gta_ps2_gfx_toepferei_p76.h
+// (gestufter Brennofen mit Kuppelkappe, kurzem Abzug
+// bis 4,95 m und leuchtendem Feuerloch, Drehscheibe
+// mit Topf, 2 Trockengestellen, Marktstand mit
+// Vordach und Haengeschild, Tonhaufen, Brennholz,
+// Werkhuette mit Leuchtfenster, Zaun mit Tor und
+// 2 Hofleuchten): je Eintrag genau eine appendCpuBox
+// (kein librw-Atomic), Textur und Leuchtflag wie im
+// Header, 0 Wandkollisionen, kein Tick und keine
+// Updates (0 Laufzeit-CPU-Kosten). Nur emissives
+// Licht (5 glow-Flaechen), keine neuen PointLights.
+// Boot-Reihenfolge: p76BootHook laeuft in
+// portBuildDressing beim Weltbau, also VOR dem
+// Spieler-Block (playerCpuStart/playerCpuCount stehen
+// noch nicht) und vor dem Raumgitter
+// (boxSpatialBootHook). Alle 46 Boxen liegen damit im
+// statischen Bereich (Index < playerCpuStart) und
+// werden vom gta_far_render-Grid gedistanziert und
+// gecullt.
+// Pool-Wache: ohne 46+2 freie Plaetze in
+// cpuBoxes[MAX_CPU_BOXES] bleibt die Anlage aus (kein
+// Ueberlauf; appendCpuBox waecht mit). Statik-Wache:
+// steht der Spieler-Block schon, bricht der Hook ab,
+// statt doch dynamisch zu landen.
+static int p76HostAddBox(void *ctx, float cx, float cy, float cz,
+                         float hx, float hy, float hz,
+                         int texId, int r, int g, int b, int glow) {
+    float cen[3];
+    float ax0[3] = {1.0f, 0.0f, 0.0f};
+    float ax1[3] = {0.0f, 1.0f, 0.0f};
+    float ax2[3] = {0.0f, 0.0f, 1.0f};
+    int ci;
+    (void)ctx;
+    cen[0] = cx; cen[1] = cy; cen[2] = cz;
+    ci = appendCpuBox(cen, ax0, ax1, ax2, hx, hy, hz, 0.0f,
+                      makeColor(r, g, b));
+    if (ci < 0) return -1;
+    cpuBoxes[ci].texTop = texId;
+    cpuBoxes[ci].texSide = texId;
+    cpuBoxes[ci].glow = glow ? 1 : 0;
+    return ci;
+}
+static P76State g_p76State;
+static P76Host g_p76Host;
+static int g_p76Enabled = 0;
+static void p76BootHook() {
+    int before = numCpuBoxes;
+    if (playerCpuStart >= 0) {
+        printf("toepferei AUS: spieler-block steht schon (start=%d)\n",
+               playerCpuStart);
+        fflush(stdout);
+        return;
+    }
+    if (numCpuBoxes + P76_BOX_COUNT + 2 > MAX_CPU_BOXES) {
+        printf("toepferei AUS: cpuBoxes=%d + %d + 2 > %d\n",
+               numCpuBoxes, P76_BOX_COUNT, MAX_CPU_BOXES);
+        fflush(stdout);
+        return;
+    }
+    g_p76Host.addBox = p76HostAddBox;
+    g_p76Host.ctx = 0;
+    if (p76Build(&g_p76State, &g_p76Host) != P76_BOX_COUNT) {
+        printf("toepferei AUS: nur %d boxen gebaut\n",
+               g_p76State.builtBoxes);
+        fflush(stdout);
+        return;
+    }
+    g_p76Enabled = 1;
+    printf("ps2 gfx toepferei ready boxen=%d cpu_boxes=%d first=%d statisch_vor_spieler=1\n",
+           g_p76State.builtBoxes, numCpuBoxes, before);
     fflush(stdout);
 }
 
@@ -11224,6 +11522,10 @@ static void portBuildDressing() {
     p70BootHook(); // GTA-PS2-GFX-P70-MOLKEREI HOOK: 46 Boxen statisch vor Spieler-Block -> far_render-Grid
     p71BootHook(); // GTA-PS2-GFX-P71-REITSTALL HOOK: 46 Boxen statisch vor Spieler-Block -> far_render-Grid
     p72BootHook(); // GTA-PS2-GFX-P72-SAEGEWERK HOOK: 46 Boxen statisch vor Spieler-Block -> far_render-Grid
+    p73BootHook(); // GTA-PS2-GFX-P73-GAERTNEREI HOOK: 45 Boxen statisch vor Spieler-Block -> far_render-Grid
+    p74BootHook(); // GTA-PS2-GFX-P74-IMKEREI HOOK: 46 Boxen statisch vor Spieler-Block -> far_render-Grid
+    p75BootHook(); // GTA-PS2-GFX-P75-MOSTEREI HOOK: 45 Boxen statisch vor Spieler-Block -> far_render-Grid
+    p76BootHook(); // GTA-PS2-GFX-P76-TOEPFEREI HOOK: 46 Boxen statisch vor Spieler-Block -> far_render-Grid
     p65BootHook(); // GTA-PS2-GFX-P65-WASSERTURM HOOK: 46 Boxen statisch vor Spieler-Block -> far_render-Grid
     p67BootHook(); // GTA-PS2-GFX-P67-WINDMUEHLE HOOK: 46 Boxen statisch vor Spieler-Block -> far_render-Grid
     p51BootHook(); // GTA-PS2-GFX-P51-CHURCH-ARCH HOOK: 46 Boxen statisch vor Spieler-Block -> far_render-Grid

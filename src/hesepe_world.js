@@ -31633,6 +31633,1429 @@ export function updateSaegewerkP72(p72, step, hour, elapsed) {
   return { glowFaces, glowIntensity, baseIntensity, pulse };
 }
 
+/* Grafik-Detail Pfeiler 73 (Web, 1:1-Massstab, Spieler 1,75 m):
+   Gaertnerei als EINE Gruppe `hesepe-gaertnerei-p73`
+   (userData.isDynamicEffect = true, 0 PointLights):
+   Gewaechshaus (16 x 8 m, Grundmauern bis 0,90 m,
+   Glaswaende bis 2,70 m, Firstbalken 3,35 m) mit
+   Tuer, 2 Pflanztischen (Platte 0,90 m) mit je einer
+   Anzucht-Schale und gruener Setzlingsreihe (1,32 m),
+   2 Anzuchtbeeten (0,68 m), Geraeteschuppen (2,65 m),
+   IBC-Wassertank (1,95 m), gestuftem Komposthaufen
+   (1,05 m), 2 Kiesweg-Platten, Topfstapel (1,10 m),
+   Zaun (1,70 m) mit blauem Tor und 2 Hofleuchten
+   (Koepfe 3,20..3,42 m). Alle 45 Boxen exakt nach
+   gta_ps2_gfx_gaertnerei_p73.h (Baufolge, Masse und
+   Farben aus dessen Tabelle, glow = Leuchtflaeche).
+   Alle Teile stehen exakt ab heightAt(x, z) (Standard:
+   groundHeightAt); Leuchtenkoepfe laufen ueber
+   gaertnereiP73GlowAt (Tag/Nacht) mit feinem Puls in
+   updateGaertnereiP73. Web-Lage: Anlage bei (-240,-205)
+   nordwestlich, Fussabdruck-Kante weit ab jeder
+   Fahrbahn-Mittellinie (alle >= 4,5 m), fern ab der
+   Gleisachse x = 360 und Mitte >= 25 m ab jedem
+   Bestands-Pfeiler-Punkt. Statisches Mesh-Budget
+   unveraendert. */
+export const GAERTNEREI_P73_CFG = {
+  reference: { playerH: 1.75 },
+  clearance: { minRoadClearM: 4.5, minRailClearM: 11, minPillarCenterM: 25 },
+  greenhouse: { baseTopY: 0.9, glassTopY: 2.7, ridgeTopY: 3.35, floorTopY: 0.15 },
+  tables: { count: 2, topY: 0.9, trayTopY: 1.32 },
+  coldFrames: { count: 2, topY: 0.68 },
+  shed: { bodyTopY: 2.4, roofTopY: 2.65 },
+  tank: { topY: 1.95 },
+  compost: { topY: 1.05 },
+  fence: { height: 1.7 },
+  lamps: {
+    count: 2, totalH: 3.42, headY0: 3.2, headY1: 3.42, shaftTopY: 3.2,
+    dayIntensity: 0.35, nightIntensity: 2.2, pulseAmp: 0.15
+  }
+};
+export const GAERTNEREI_P73_LAYOUT = {
+  site: {
+    id: 'gaertnerei-hesepe', label: 'Gaertnerei Hesepe',
+    x: -240, z: -205, ry: 0, footprintR: 22.472, roadDistM: 85, trackDistM: 600,
+    footprint: { hw: 19, hd: 12 }
+  },
+  greenhouse: {
+    id: 'gewaechshaus-hesepe', label: 'Gewaechshaus mit Glaswaenden und Firstbalken',
+    x: -246, z: -209, ry: 0, footprintR: 9.48, roadDistM: 89, trackDistM: 606,
+    footprint: { hw: 8.4, hd: 4.4 }
+  },
+  plantingTables: [
+    {
+      id: 'pflanztisch-1', label: 'Pflanztisch 1 mit Beinen und Platte',
+      x: -251, z: -200, ry: 0, footprintR: 3.12, roadDistM: 80, trackDistM: 611,
+      footprint: { hw: 3, hd: 0.85 }
+    },
+    {
+      id: 'pflanztisch-2', label: 'Pflanztisch 2 mit Beinen und Platte',
+      x: -243, z: -200, ry: 0, footprintR: 3.12, roadDistM: 80, trackDistM: 603,
+      footprint: { hw: 3, hd: 0.85 }
+    },
+  ],
+  seedlingTrays: [
+    {
+      id: 'anzucht-schale-1', label: 'Anzucht-Schale mit Setzlingen auf Tisch 1',
+      x: -251, z: -200, ry: 0, footprintR: 2.57, roadDistM: 80, trackDistM: 611,
+      footprint: { hw: 2.5, hd: 0.6 }
+    },
+    {
+      id: 'anzucht-schale-2', label: 'Anzucht-Schale mit Setzlingen auf Tisch 2',
+      x: -243, z: -200, ry: 0, footprintR: 2.57, roadDistM: 80, trackDistM: 603,
+      footprint: { hw: 2.5, hd: 0.6 }
+    },
+  ],
+  coldFrames: [
+    {
+      id: 'anzuchtbeet-1', label: 'Anzuchtbeet 1 mit Gruenreihe',
+      x: -233, z: -202, ry: 0, footprintR: 2.6, roadDistM: 82, trackDistM: 593,
+      footprint: { hw: 2.5, hd: 0.7 }
+    },
+    {
+      id: 'anzuchtbeet-2', label: 'Anzuchtbeet 2 mit Gruenreihe',
+      x: -233, z: -207, ry: 0, footprintR: 2.6, roadDistM: 87, trackDistM: 593,
+      footprint: { hw: 2.5, hd: 0.7 }
+    },
+  ],
+  shed: {
+    id: 'geraete-schuppen', label: 'Geraeteschuppen mit Dach und Tuer',
+    x: -229, z: -212, ry: 0, footprintR: 3.33, roadDistM: 92, trackDistM: 589,
+    footprint: { hw: 2.7, hd: 1.95 }
+  },
+  tank: {
+    id: 'wasser-tank', label: 'IBC-Wassertank auf Stahlrahmen',
+    x: -227, z: -199, ry: 0, footprintR: 1.77, roadDistM: 79, trackDistM: 587,
+    footprint: { hw: 1.25, hd: 1.25 }
+  },
+  compost: {
+    id: 'komposthaufen', label: 'Gestufter Komposthaufen',
+    x: -257, z: -214, ry: 0, footprintR: 2.15, roadDistM: 94, trackDistM: 617,
+    footprint: { hw: 1.75, hd: 1.25 }
+  },
+  ways: {
+    id: 'wegeplatten', label: 'Kiesweg-Platten vor den Pflanztischen',
+    x: -244, z: -195.5, ry: 0, footprintR: 7.55, roadDistM: 75.5, trackDistM: 604,
+    footprint: { hw: 7.5, hd: 0.9 }
+  },
+  potStack: {
+    id: 'topfstapel', label: 'Topfstapel aus Terrakotta',
+    x: -226, z: -196.5, ry: 0, footprintR: 0.99, roadDistM: 76.5, trackDistM: 586,
+    footprint: { hw: 0.7, hd: 0.7 }
+  },
+  lamps: [
+    {
+      id: 'hofleuchte-1', label: 'Hofleuchte Suedwest an der Gaertnerei',
+      x: -258.4, z: -197, ry: 0, footprintR: 0.31, roadDistM: 77, trackDistM: 618.4,
+      footprint: { hw: 0.22, hd: 0.22 }
+    },
+    {
+      id: 'hofleuchte-2', label: 'Hofleuchte Nordost an der Gaertnerei',
+      x: -222, z: -215, ry: 0, footprintR: 0.31, roadDistM: 95, trackDistM: 582,
+      footprint: { hw: 0.22, hd: 0.22 }
+    },
+  ],
+};
+export function gaertnereiP73GlowAt(hour) {
+  return ruralLightOnAt(hour)
+    ? GAERTNEREI_P73_CFG.lamps.nightIntensity
+    : GAERTNEREI_P73_CFG.lamps.dayIntensity;
+}
+
+/* Die 45 Gaertnerei-Boxen in Baufolge exakt nach
+   gta_ps2_gfx_gaertnerei_p73.h: [Gruppe, Name, Breite,
+   Hoehe, Tiefe, dx, cz, dz, Farbe, Tex, Glow]. dx/dz sind
+   der Versatz zur Untergruppen-Mitte in Web-Metern
+   (dz = -PS2-dy, cz = Hoehenmitte ab Untergruppen-Boden),
+   Masse sind die vollen Boxmasse (2 x Halbmass aus dem
+   Header), Farben die Header-RGB-Werte als Hex, Tex wie
+   im Header (0 Stein, 3 Holz, 9 Metall, -1 flach). */
+const GAERTNEREI_P73_BOXES = [
+  ['gewaechshaus', 'gaertnerei-p73-gewaechshaus-boden', 16.4, 0.15, 8.4, 0, 0.075, 0, 0x96928a, 0, 0],
+  ['gewaechshaus', 'gaertnerei-p73-gewaechshaus-grundmauer-nord', 16, 0.75, 0.4, 0, 0.525, -3.8, 0xceccbe, 0, 0],
+  ['gewaechshaus', 'gaertnerei-p73-gewaechshaus-grundmauer-sued', 16, 0.75, 0.4, 0, 0.525, 3.8, 0xceccbe, 0, 0],
+  ['gewaechshaus', 'gaertnerei-p73-gewaechshaus-grundmauer-west', 0.4, 0.75, 7.2, -7.8, 0.525, 0, 0xceccbe, 0, 0],
+  ['gewaechshaus', 'gaertnerei-p73-gewaechshaus-grundmauer-ost', 0.4, 0.75, 7.2, 7.8, 0.525, 0, 0xceccbe, 0, 0],
+  ['gewaechshaus', 'gaertnerei-p73-gewaechshaus-glaswand-nord', 16, 1.8, 0.4, 0, 1.8, -3.8, 0xa8d6d0, -1, 0],
+  ['gewaechshaus', 'gaertnerei-p73-gewaechshaus-glaswand-sued-west', 7.3, 1.8, 0.4, -4.35, 1.8, 3.8, 0xa8d6d0, -1, 0],
+  ['gewaechshaus', 'gaertnerei-p73-gewaechshaus-glaswand-sued-ost', 7.3, 1.8, 0.4, 4.35, 1.8, 3.8, 0xa8d6d0, -1, 0],
+  ['gewaechshaus', 'gaertnerei-p73-gewaechshaus-glaswand-west', 0.4, 1.8, 7.2, -7.8, 1.8, 0, 0xa8d6d0, -1, 0],
+  ['gewaechshaus', 'gaertnerei-p73-gewaechshaus-glaswand-ost', 0.4, 1.8, 7.2, 7.8, 1.8, 0, 0xa8d6d0, -1, 0],
+  ['gewaechshaus', 'gaertnerei-p73-gewaechshaus-tuer', 1.4, 2.55, 0.08, 0, 1.425, 4.04, 0x54786e, 9, 0],
+  ['gewaechshaus', 'gaertnerei-p73-gewaechshaus-dach', 16.8, 0.3, 8.8, 0, 2.85, 0, 0x96c4c0, -1, 0],
+  ['gewaechshaus', 'gaertnerei-p73-gewaechshaus-firstbalken', 16.4, 0.35, 3, 0, 3.175, 0, 0x5a6e68, 9, 0],
+  ['pflanztisch-1', 'gaertnerei-p73-pflanztisch-1-bein-west', 0.15, 0.75, 1.5, -2.7, 0.375, 0, 0x6e5436, 3, 0],
+  ['pflanztisch-1', 'gaertnerei-p73-pflanztisch-1-bein-ost', 0.15, 0.75, 1.5, 2.7, 0.375, 0, 0x6e5436, 3, 0],
+  ['pflanztisch-1', 'gaertnerei-p73-pflanztisch-1-platte', 6, 0.15, 1.7, 0, 0.825, 0, 0x96744a, 3, 0],
+  ['pflanztisch-2', 'gaertnerei-p73-pflanztisch-2-bein-west', 0.15, 0.75, 1.5, -2.7, 0.375, 0, 0x6e5436, 3, 0],
+  ['pflanztisch-2', 'gaertnerei-p73-pflanztisch-2-bein-ost', 0.15, 0.75, 1.5, 2.7, 0.375, 0, 0x6e5436, 3, 0],
+  ['pflanztisch-2', 'gaertnerei-p73-pflanztisch-2-platte', 6, 0.15, 1.7, 0, 0.825, 0, 0x96744a, 3, 0],
+  ['anzucht-1', 'gaertnerei-p73-anzucht-1-erdschale', 5, 0.14, 1.2, 0, 0.97, 0, 0x4a3a28, 3, 0],
+  ['anzucht-1', 'gaertnerei-p73-anzucht-1-setzlinge', 4.6, 0.28, 0.95, 0, 1.18, 0, 0x56a848, -1, 0],
+  ['anzucht-2', 'gaertnerei-p73-anzucht-2-erdschale', 5, 0.14, 1.2, 0, 0.97, 0, 0x4a3a28, 3, 0],
+  ['anzucht-2', 'gaertnerei-p73-anzucht-2-setzlinge', 4.6, 0.28, 0.95, 0, 1.18, 0, 0x56a848, -1, 0],
+  ['beet-1', 'gaertnerei-p73-beet-1-rahmen', 5, 0.45, 1.4, 0, 0.225, 0, 0x80603c, 3, 0],
+  ['beet-1', 'gaertnerei-p73-beet-1-gruenreihe', 4.6, 0.23, 1.1, 0, 0.565, 0, 0x609646, -1, 0],
+  ['beet-2', 'gaertnerei-p73-beet-2-rahmen', 5, 0.45, 1.4, 0, 0.225, 0, 0x80603c, 3, 0],
+  ['beet-2', 'gaertnerei-p73-beet-2-gruenreihe', 4.6, 0.23, 1.1, 0, 0.565, 0, 0x609646, -1, 0],
+  ['schuppen', 'gaertnerei-p73-schuppen-koerper', 5, 2.4, 3.5, 0, 1.2, 0, 0x968460, 3, 0],
+  ['schuppen', 'gaertnerei-p73-schuppen-dach', 5.4, 0.25, 3.9, 0, 2.525, 0, 0x545860, 9, 0],
+  ['schuppen', 'gaertnerei-p73-schuppen-tuer', 1.2, 1.9, 0.08, 0, 1.05, 1.79, 0x60482e, 3, 0],
+  ['tank', 'gaertnerei-p73-tank-rahmen', 2.5, 0.5, 2.5, 0, 0.25, 0, 0x60646a, 9, 0],
+  ['tank', 'gaertnerei-p73-tank-koerper', 2.1, 1.45, 2.1, 0, 1.225, 0, 0xd2e0e8, -1, 0],
+  ['kompost', 'gaertnerei-p73-kompost-stufe-unten', 3.5, 0.6, 2.5, 0, 0.3, 0, 0x5c5434, 3, 0],
+  ['kompost', 'gaertnerei-p73-kompost-stufe-oben', 2.3, 0.45, 1.7, 0, 0.825, 0, 0x68603a, 3, 0],
+  ['wege', 'gaertnerei-p73-wege-platte-west', 7, 0.08, 1.8, -4, 0.04, 0, 0xa8a08e, 0, 0],
+  ['wege', 'gaertnerei-p73-wege-platte-ost', 7, 0.08, 1.8, 4, 0.04, 0, 0xa8a08e, 0, 0],
+  ['topf', 'gaertnerei-p73-topfstapel-stapel', 1.4, 1.1, 1.4, 0, 0.55, 0, 0xb06648, -1, 0],
+  ['zaun', 'gaertnerei-p73-zaun-sued-west', 16, 1.7, 0.1, -11, 0.85, 11.95, 0x60686e, 9, 0],
+  ['zaun', 'gaertnerei-p73-zaun-tor', 4, 1.7, 0.1, -1, 0.85, 11.95, 0x346096, 9, 0],
+  ['zaun', 'gaertnerei-p73-zaun-sued-ost', 18, 1.7, 0.1, 10, 0.85, 11.95, 0x60686e, 9, 0],
+  ['zaun', 'gaertnerei-p73-zaun-ost', 0.1, 1.7, 23.9, 18.95, 0.85, -0.05, 0x60686e, 9, 0],
+  ['leuchte-1', 'gaertnerei-p73-leuchte-1-mast', 0.14, 3.2, 0.14, 0, 1.6, 0, 0x60646a, 9, 0],
+  ['leuchte-1', 'gaertnerei-p73-leuchte-1-kopf', 0.44, 0.22, 0.44, 0, 3.31, 0, 0xffeec8, -1, 1],
+  ['leuchte-2', 'gaertnerei-p73-leuchte-2-mast', 0.14, 3.2, 0.14, 0, 1.6, 0, 0x60646a, 9, 0],
+  ['leuchte-2', 'gaertnerei-p73-leuchte-2-kopf', 0.44, 0.22, 0.44, 0, 3.31, 0, 0xffeec8, -1, 1],
+];
+
+/* Gaertnerei als EINE Gruppe `hesepe-gaertnerei-p73`
+   (userData.isDynamicEffect = true, 0 PointLights) mit
+   15 Untergruppen (Gewaechshaus, 2 Pflanztische, 2
+   Anzucht-Schalen, 2 Anzuchtbeete, Geraeteschuppen,
+   Wassertank, Komposthaufen, Wegeplatten, Topfstapel,
+   Zaun und 2 Hofleuchten) und 45 Boxen exakt nach
+   GAERTNEREI_P73_BOXES. Jede Untergruppe steht exakt
+   auf heightAt(x, z) (Standard: groundHeightAt) relativ
+   zur Anlagenmitte und traegt kind/id/label/x/z/ry/
+   groundY/Fussabdruck in ihren userData. Leuchtenkoepfe
+   werden von updateGaertnereiP73 ueber
+   gaertnereiP73GlowAt plus feinem elapsed-Puls geschaltet. */
+export function createGaertnereiP73(heightAt = groundHeightAt) {
+  const hAt = typeof heightAt === 'function' ? heightAt : groundHeightAt;
+  const C = GAERTNEREI_P73_CFG;
+  const L = GAERTNEREI_P73_LAYOUT;
+  const root = new THREE.Group();
+  root.name = 'hesepe-gaertnerei-p73';
+  root.userData.isDynamicEffect = true;
+  const siteGy = hAt(L.site.x, L.site.z);
+  root.position.set(L.site.x, siteGy, L.site.z);
+  const part = (parent, w, h, d, mat, x, y, z, ry = 0) => {
+    const m = boxMesh(parent, w, h, d, mat, x, y, z, ry);
+    m.castShadow = true;
+    return m;
+  };
+  const sub = (parent, name, def, kind, extra = {}) => {
+    const gy = hAt(def.x, def.z);
+    const g = new THREE.Group();
+    g.name = name;
+    g.userData = {
+      isDynamicEffect: true, isGaertnereiP73: true, kind, id: def.id, label: def.label,
+      x: def.x, z: def.z, ry: def.ry, groundY: gy,
+      footprint: def.footprint, footprintR: def.footprintR,
+      roadDistM: def.roadDistM, trackDistM: def.trackDistM, ...extra
+    };
+    g.position.set(def.x - L.site.x, gy - siteGy, def.z - L.site.z);
+    g.rotation.y = def.ry || 0;
+    parent.add(g);
+    return g;
+  };
+  const glowMat = (colorHex, emissiveHex, dayIntensity) => new THREE.MeshStandardMaterial({
+    color: colorHex, emissive: emissiveHex, emissiveIntensity: dayIntensity,
+    roughness: 0.4, metalness: 0
+  });
+  const matCache = new Map();
+  const matFor = (hex, tex, glow) => {
+    const key = hex + '/' + tex + '/' + (glow ? 1 : 0);
+    let mat = matCache.get(key);
+    if (!mat) {
+      if (glow) mat = glowMat(hex, hex, C.lamps.dayIntensity);
+      else if (tex === 0) mat = stdMat(hex, 0.95, 0);
+      else if (tex === 9) mat = stdMat(hex, 0.45, 0.65);
+      else if (tex === -1) mat = stdMat(hex, 0.35, 0.1);
+      else mat = stdMat(hex, 0.85, 0.02);
+      matCache.set(key, mat);
+    }
+    return mat;
+  };
+  const topOf = {};
+  for (const b of GAERTNEREI_P73_BOXES) {
+    const t = b[6] + b[3] / 2;
+    if (!(b[0] in topOf) || t > topOf[b[0]]) topOf[b[0]] = t;
+  }
+  const boxIn = (parent, key, defId) => {
+    let built = 0;
+    let glowBuilt = 0;
+    for (const b of GAERTNEREI_P73_BOXES) {
+      if (b[0] !== key) continue;
+      const name = b[1], w = b[2], h = b[3], d = b[4];
+      const dx = b[5], cz = b[6], dz = b[7], hex = b[8], tex = b[9], glow = b[10];
+      const m = part(parent, w, h, d, matFor(hex, tex, glow), dx, cz, dz);
+      m.name = name;
+      built++;
+      if (glow) {
+        m.castShadow = false;
+        m.userData = {
+          isGaertnereiP73: true, isGaertnereiP73Glow: true,
+          kind: 'leuchtflaeche', id: defId,
+          bottomY: cz - h / 2, topY: cz + h / 2
+        };
+        glowBuilt++;
+      }
+    }
+    return { built, glowBuilt };
+  };
+  const groupSpecs = [
+    { key: 'gewaechshaus', def: L.greenhouse, kind: 'gewaechshaus' },
+    ...L.plantingTables.map((def, i) => ({ key: 'pflanztisch-' + (i + 1), def, kind: 'pflanztisch' })),
+    ...L.seedlingTrays.map((def, i) => ({ key: 'anzucht-' + (i + 1), def, kind: 'anzuchtschale' })),
+    ...L.coldFrames.map((def, i) => ({ key: 'beet-' + (i + 1), def, kind: 'anzuchtbeet' })),
+    { key: 'schuppen', def: L.shed, kind: 'geraeteschuppen' },
+    { key: 'tank', def: L.tank, kind: 'wassertank' },
+    { key: 'kompost', def: L.compost, kind: 'komposthaufen' },
+    { key: 'wege', def: L.ways, kind: 'wegeplatten' },
+    { key: 'topf', def: L.potStack, kind: 'topfstapel' },
+    ...L.lamps.map((def, i) => ({ key: 'leuchte-' + (i + 1), def, kind: 'hofleuchte' }))
+  ];
+  const groundById = {};
+  const tableGroundY = [];
+  const trayGroundY = [];
+  const coldFrameGroundY = [];
+  const lampGroundY = [];
+  let boxCount = 0;
+  let glowCount = 0;
+  for (const spec of groupSpecs) {
+    const gy = hAt(spec.def.x, spec.def.z);
+    groundById[spec.def.id] = gy;
+    if (spec.kind === 'pflanztisch') tableGroundY.push(gy);
+    if (spec.kind === 'anzuchtschale') trayGroundY.push(gy);
+    if (spec.kind === 'anzuchtbeet') coldFrameGroundY.push(gy);
+    if (spec.kind === 'hofleuchte') lampGroundY.push(gy);
+    const g = sub(root, 'gaertnerei-' + spec.def.id + '-p73', spec.def, spec.kind, {
+      topY: gy + (topOf[spec.key] || 0)
+    });
+    const r = boxIn(g, spec.key, spec.def.id);
+    boxCount += r.built;
+    glowCount += r.glowBuilt;
+  }
+  /* Zaun als Untergruppe an der Anlagenmitte wie bei P72. */
+  const fence = new THREE.Group();
+  fence.name = 'gaertnerei-zaun-p73';
+  fence.userData = {
+    isDynamicEffect: true, isGaertnereiP73: true, kind: 'zaun',
+    id: L.site.id, label: L.site.label,
+    x: L.site.x, z: L.site.z, ry: 0, groundY: siteGy,
+    footprint: L.site.footprint, footprintR: L.site.footprintR,
+    roadDistM: L.site.roadDistM, trackDistM: L.site.trackDistM,
+    topY: siteGy + C.fence.height, gateTopY: siteGy + C.fence.height
+  };
+  root.add(fence);
+  const fenceBuilt = boxIn(fence, 'zaun', L.site.id);
+  boxCount += fenceBuilt.built;
+  glowCount += fenceBuilt.glowBuilt;
+  root.userData.groupCount = root.children.length;
+  root.userData.boxCount = boxCount;
+  root.userData.glowCount = glowCount;
+  root.userData.greenhouseCount = 1;
+  root.userData.plantingTableCount = L.plantingTables.length;
+  root.userData.seedlingTrayCount = L.seedlingTrays.length;
+  root.userData.coldFrameCount = L.coldFrames.length;
+  root.userData.shedCount = 1;
+  root.userData.tankCount = 1;
+  root.userData.compostCount = 1;
+  root.userData.potStackCount = 1;
+  root.userData.fenceCount = 1;
+  root.userData.gateCount = 1;
+  root.userData.lampCount = L.lamps.length;
+  root.userData.siteGroundY = siteGy;
+  root.userData.greenhouseGroundY = groundById[L.greenhouse.id];
+  root.userData.shedGroundY = groundById[L.shed.id];
+  root.userData.tankGroundY = groundById[L.tank.id];
+  root.userData.compostGroundY = groundById[L.compost.id];
+  root.userData.potStackGroundY = groundById[L.potStack.id];
+  root.userData.waysGroundY = groundById[L.ways.id];
+  root.userData.tableGroundY = tableGroundY;
+  root.userData.trayGroundY = trayGroundY;
+  root.userData.coldFrameGroundY = coldFrameGroundY;
+  root.userData.lampGroundY = lampGroundY;
+  const glowSharedMat = matFor(0xffeec8, -1, 1);
+  root.userData.glowMaterials = [glowSharedMat];
+  root.userData.lampMaterials = [glowSharedMat];
+  root.traverse((o) => { o.userData.isDynamicEffect = true; });
+  return root;
+}
+
+/* Schaltet die Hofleuchten ueber gaertnereiP73GlowAt
+   (tags 0,35, abends/nachts 2,2) mit feinem Puls ueber
+   elapsed (+-0,15, 2,1 rad/s, bei elapsed 0 exakt der
+   Basiswert). step wird wie bei den Nachbar-Pfeilern
+   nur als Takt-Eingabe angenommen und nicht fuer die
+   Intensitaet benoetigt. 0 neue PointLights.
+   Nicht-finite Werte fallen auf Tag (12:00 Uhr) bzw.
+   0 s zurueck. Ohne Baum: Zaehler 0, die Intensitaeten
+   trotzdem als reine Regeln zurueckgegeben. */
+export function updateGaertnereiP73(p73, step, hour, elapsed) {
+  const baseIntensity = gaertnereiP73GlowAt(hour);
+  const eRaw = Number(elapsed);
+  const eNorm = Number.isFinite(eRaw) ? eRaw : 0;
+  const pulse = GAERTNEREI_P73_CFG.lamps.pulseAmp * Math.sin(eNorm * 2.1);
+  const glowIntensity = Math.max(0, baseIntensity + pulse);
+  let glowFaces = 0;
+  if (p73 && typeof p73.traverse === 'function') {
+    p73.traverse((o) => {
+      if (!o || !o.userData || !o.material || !('emissiveIntensity' in o.material)) return;
+      if (o.userData.isGaertnereiP73Glow) {
+        o.material.emissiveIntensity = glowIntensity;
+        glowFaces++;
+      }
+    });
+  }
+  return { glowFaces, glowIntensity, baseIntensity, pulse };
+}
+
+
+/* Grafik-Detail Pfeiler 74 (Web, 1:1-Massstab, Spieler 1,75 m):
+   Imkerei als EINE Gruppe `hesepe-imkerei-p74`
+   (userData.isDynamicEffect = true, 0 PointLights):
+   Schleuderhaus mit offener Front (Waende 3,00 m, First
+   4,30 m), Bodenplatte, Rueckwand, 2 Seitenwaenden,
+   Dach in 2 Stufen und Leuchtschild, 4 farbige
+   Bienenstoecke (blau/weiss/gruen/gelb, je 1,66 m) auf
+   eigenen Staendern mit Deckeln und Flugbrettern,
+   Wabenregal (2,00 m) mit bernsteinernen Wabenplatten
+   an der Ostgrenze, lange Bienen-Tranke (0,74 m) mit
+   blauer Wasserflaeche vor dem Suedzaun, boxy
+   Honigschleuder (1,50 m) mit Deckel und Kurbel vor
+   dem Hauseingang, Zaun (1,60 m) mit blauem Tor und
+   2 Hofleuchten (Koepfe 3,20..3,42 m). Alle 46 Boxen
+   exakt nach gta_ps2_gfx_imkerei_p74.h (Baufolge,
+   Masse und Farben aus dessen Tabelle, glow =
+   Leuchtflaeche). Alle Teile stehen exakt ab
+   heightAt(x, z) (Standard: groundHeightAt);
+   Leuchtschild und Leuchtenkoepfe laufen ueber
+   imkereiP74GlowAt (Tag/Nacht) mit feinem Puls in
+   updateImkereiP74. Web-Lage: Anlage bei (420, -250)
+   nordostlich, Fussabdruck-Kante >= 41 m ab der
+   Gleisachse x = 360 und zu allen Fahrbahn-
+   Mittellinien >= 4,5 m, Mitte >= 25 m ab
+   jedem Bestands-Pfeiler-Punkt. Statisches
+   Mesh-Budget unveraendert. */
+export const IMKEREI_P74_CFG = {
+  reference: { playerH: 1.75 },
+  clearance: { minRoadClearM: 4.5, minRailClearM: 11, minPillarCenterM: 25 },
+  house: { wallH: 3.0, ridgeTopY: 4.3, floorTopY: 0.15, signY0: 2.35, signY1: 3.05 },
+  hives: { count: 4, topY: 1.66 },
+  shelf: { topY: 2.0 },
+  trough: { topY: 0.74, waterTopY: 0.74 },
+  extractor: { drumTopY: 1.2, crankTopY: 1.5 },
+  fence: { height: 1.6 },
+  lamps: {
+    count: 2, totalH: 3.42, headY0: 3.2, headY1: 3.42, shaftTopY: 3.2,
+    dayIntensity: 0.35, nightIntensity: 2.2, pulseAmp: 0.15
+  },
+  boxes: { total: 46, glow: 3 }
+};
+export const IMKEREI_P74_LAYOUT = {
+  site: {
+    id: 'imkerei-hesepe', label: 'Imkerei Hesepe',
+    x: 420, z: -250, ry: 0, footprintR: 21.63, roadDistM: 240, trackDistM: 60,
+    footprint: { hw: 18, hd: 12 }
+  },
+  house: {
+    id: 'schleuderhaus', label: 'Schleuderhaus mit offener Front und Leuchtschild',
+    x: 411, z: -255, ry: 0, footprintR: 6.55, roadDistM: 231, trackDistM: 51,
+    footprint: { hw: 5.6, hd: 3.4 }
+  },
+  hives: [
+    {
+      id: 'stock-1', label: 'Farbiger Bienenstock 1 (blau)',
+      x: 405.5, z: -245, ry: 0, footprintR: 1.57, roadDistM: 225.5, trackDistM: 45.5,
+      footprint: { hw: 0.88, hd: 1.3 }
+    },
+    {
+      id: 'stock-2', label: 'Farbiger Bienenstock 2 (weiss)',
+      x: 414, z: -245, ry: 0, footprintR: 1.57, roadDistM: 234, trackDistM: 54,
+      footprint: { hw: 0.88, hd: 1.3 }
+    },
+    {
+      id: 'stock-3', label: 'Farbiger Bienenstock 3 (gruen)',
+      x: 422.5, z: -245, ry: 0, footprintR: 1.57, roadDistM: 242.5, trackDistM: 62.5,
+      footprint: { hw: 0.88, hd: 1.3 }
+    },
+    {
+      id: 'stock-4', label: 'Farbiger Bienenstock 4 (gelb)',
+      x: 431, z: -245, ry: 0, footprintR: 1.57, roadDistM: 251, trackDistM: 71,
+      footprint: { hw: 0.88, hd: 1.3 }
+    }
+  ],
+  shelf: {
+    id: 'wabenregal', label: 'Wabenregal mit bernsteinernen Wabenplatten',
+    x: 434.5, z: -255, ry: 0, footprintR: 2.54, roadDistM: 254.5, trackDistM: 74.5,
+    footprint: { hw: 0.45, hd: 2.5 }
+  },
+  trough: {
+    id: 'bienen-traenke', label: 'Bienen-Tranke mit blauer Wasserflaeche',
+    x: 420, z: -240.5, ry: 0, footprintR: 3.04, roadDistM: 240, trackDistM: 60,
+    footprint: { hw: 3, hd: 0.5 }
+  },
+  extractor: {
+    id: 'honig-schleuder', label: 'Honigschleuder mit Trommel, Deckel und Kurbel',
+    x: 411, z: -248.5, ry: 0, footprintR: 1.18, roadDistM: 231, trackDistM: 51,
+    footprint: { hw: 1, hd: 0.62 }
+  },
+  lamps: [
+    {
+      id: 'hofleuchte-1', label: 'Hofleuchte am Tor',
+      x: 404, z: -241, ry: 0, footprintR: 0.31, roadDistM: 224, trackDistM: 44,
+      footprint: { hw: 0.22, hd: 0.22 }
+    },
+    {
+      id: 'hofleuchte-2', label: 'Hofleuchte an der Nordostecke',
+      x: 436, z: -259, ry: 0, footprintR: 0.31, roadDistM: 256, trackDistM: 76,
+      footprint: { hw: 0.22, hd: 0.22 }
+    }
+  ]
+};
+export function imkereiP74GlowAt(hour) {
+  return ruralLightOnAt(hour)
+    ? IMKEREI_P74_CFG.lamps.nightIntensity
+    : IMKEREI_P74_CFG.lamps.dayIntensity;
+}
+
+/* Die 46 Imkerei-Boxen in Baufolge exakt nach
+   gta_ps2_gfx_imkerei_p74.h: [Gruppe, Name, Breite,
+   Hoehe, Tiefe, dx, cz, dz, Farbe, Tex, Glow]. dx/dz
+   sind der Versatz zur Untergruppen-Mitte in
+   Web-Metern (dz = -PS2-dy, cz = Hoehenmitte ab
+   Untergruppen-Boden), Masse sind die vollen Boxmasse
+   (2 x Halbmass aus dem Header), Farben die
+   Header-RGB-Werte als Hex, Tex wie im Header
+   (0 Stein, 3 Holz, 9 Metall, -1 flach). */
+const IMKEREI_P74_BOXES = [
+  ['haus', 'imkerei-p74-haus-boden', 10, 0.15, 6, 0, 0.075, 0, 0x96928a, 0, 0],
+  ['haus', 'imkerei-p74-haus-rueckwand', 9.2, 2.85, 0.4, 0, 1.575, -2.8, 0xd6b678, 3, 0],
+  ['haus', 'imkerei-p74-haus-wand-west', 0.4, 2.85, 6, -4.8, 1.575, 0, 0xccac6e, 3, 0],
+  ['haus', 'imkerei-p74-haus-wand-ost', 0.4, 2.85, 6, 4.8, 1.575, 0, 0xccac6e, 3, 0],
+  ['haus', 'imkerei-p74-haus-dach-1', 11.2, 0.6, 6.8, 0, 3.3, 0, 0x4e545e, 9, 0],
+  ['haus', 'imkerei-p74-haus-dach-first', 10.8, 0.7, 3.2, 0, 3.95, 0, 0x444a54, 9, 0],
+  ['haus', 'imkerei-p74-haus-schild', 4.8, 0.7, 0.1, 0, 2.7, 3.45, 0xffeec8, -1, 1],
+  ['stock-1', 'imkerei-p74-stock-1-stand', 1.7, 0.5, 1.3, 0, 0.25, 0, 0x6e5234, 3, 0],
+  ['stock-1', 'imkerei-p74-stock-1-koerper-unten', 1.6, 0.52, 1.2, 0, 0.76, 0, 0x3e6cb6, 3, 0],
+  ['stock-1', 'imkerei-p74-stock-1-koerper-oben', 1.48, 0.44, 1.1, 0, 1.24, 0, 0x5080c8, 3, 0],
+  ['stock-1', 'imkerei-p74-stock-1-deckel', 1.76, 0.2, 1.32, 0, 1.56, 0, 0xc4ccd2, 9, 0],
+  ['stock-1', 'imkerei-p74-stock-1-flugbrett', 1.4, 0.12, 0.7, 0, 0.56, 0.95, 0xc4a470, 3, 0],
+  ['stock-2', 'imkerei-p74-stock-2-stand', 1.7, 0.5, 1.3, 0, 0.25, 0, 0x6e5234, 3, 0],
+  ['stock-2', 'imkerei-p74-stock-2-koerper-unten', 1.6, 0.52, 1.2, 0, 0.76, 0, 0xeeece4, 3, 0],
+  ['stock-2', 'imkerei-p74-stock-2-koerper-oben', 1.48, 0.44, 1.1, 0, 1.24, 0, 0xf6f4ee, 3, 0],
+  ['stock-2', 'imkerei-p74-stock-2-deckel', 1.76, 0.2, 1.32, 0, 1.56, 0, 0x969ca2, 9, 0],
+  ['stock-2', 'imkerei-p74-stock-2-flugbrett', 1.4, 0.12, 0.7, 0, 0.56, 0.95, 0xc4a470, 3, 0],
+  ['stock-3', 'imkerei-p74-stock-3-stand', 1.7, 0.5, 1.3, 0, 0.25, 0, 0x6e5234, 3, 0],
+  ['stock-3', 'imkerei-p74-stock-3-koerper-unten', 1.6, 0.52, 1.2, 0, 0.76, 0, 0x4e9252, 3, 0],
+  ['stock-3', 'imkerei-p74-stock-3-koerper-oben', 1.48, 0.44, 1.1, 0, 1.24, 0, 0x5ea260, 3, 0],
+  ['stock-3', 'imkerei-p74-stock-3-deckel', 1.76, 0.2, 1.32, 0, 1.56, 0, 0xc4ccd2, 9, 0],
+  ['stock-3', 'imkerei-p74-stock-3-flugbrett', 1.4, 0.12, 0.7, 0, 0.56, 0.95, 0xc4a470, 3, 0],
+  ['stock-4', 'imkerei-p74-stock-4-stand', 1.7, 0.5, 1.3, 0, 0.25, 0, 0x6e5234, 3, 0],
+  ['stock-4', 'imkerei-p74-stock-4-koerper-unten', 1.6, 0.52, 1.2, 0, 0.76, 0, 0xe6b834, 3, 0],
+  ['stock-4', 'imkerei-p74-stock-4-koerper-oben', 1.48, 0.44, 1.1, 0, 1.24, 0, 0xf2c848, 3, 0],
+  ['stock-4', 'imkerei-p74-stock-4-deckel', 1.76, 0.2, 1.32, 0, 1.56, 0, 0xbe962c, 9, 0],
+  ['stock-4', 'imkerei-p74-stock-4-flugbrett', 1.4, 0.12, 0.7, 0, 0.56, 0.95, 0xc4a470, 3, 0],
+  ['wabenregal', 'imkerei-p74-wabenregal-seitenwand-sued', 0.8, 2, 0.16, 0, 1, 2.4, 0x6e5234, 3, 0],
+  ['wabenregal', 'imkerei-p74-wabenregal-seitenwand-nord', 0.8, 2, 0.16, 0, 1, -2.4, 0x6e5234, 3, 0],
+  ['wabenregal', 'imkerei-p74-wabenregal-platte-unten', 0.9, 0.2, 4.64, 0, 0.5, 0, 0xc4a470, 3, 0],
+  ['wabenregal', 'imkerei-p74-wabenregal-platte-oben', 0.9, 0.2, 4.64, 0, 1.3, 0, 0xc4a470, 3, 0],
+  ['wabenregal', 'imkerei-p74-wabenregal-waben-unten', 0.56, 0.6, 4.6, 0, 0.9, 0, 0xf0b43c, 3, 0],
+  ['wabenregal', 'imkerei-p74-wabenregal-waben-oben', 0.56, 0.6, 4.6, 0, 1.7, 0, 0xf8c454, 3, 0],
+  ['traenke', 'imkerei-p74-traenke-koerper', 6, 0.37, 0.9, 0, 0.435, 0, 0x78684e, 3, 0],
+  ['traenke', 'imkerei-p74-traenke-wasser', 5.6, 0.12, 0.64, 0, 0.68, 0, 0x78bee6, -1, 0],
+  ['traenke', 'imkerei-p74-traenke-stuetze', 0.5, 0.25, 1, 0, 0.125, 0, 0x6e5234, 3, 0],
+  ['schleuder', 'imkerei-p74-schleuder-trommel', 1.1, 1.2, 1.1, 0, 0.6, 0, 0xb0b6bc, 9, 0],
+  ['schleuder', 'imkerei-p74-schleuder-deckel', 1.24, 0.16, 1.24, 0, 1.28, 0, 0x60646a, 9, 0],
+  ['schleuder', 'imkerei-p74-schleuder-kurbel', 1, 0.14, 0.14, 0.45, 1.43, 0, 0x3e4044, 9, 0],
+  ['zaun', 'imkerei-p74-zaun-sued-west', 12, 1.6, 0.1, -12, 0.8, 11, 0x60686e, 9, 0],
+  ['zaun', 'imkerei-p74-zaun-tor', 4, 1.6, 0.1, -4, 0.8, 11, 0x346096, 9, 0],
+  ['zaun', 'imkerei-p74-zaun-sued-ost', 20, 1.6, 0.1, 8, 0.8, 11, 0x60686e, 9, 0],
+  ['leuchte-1', 'imkerei-p74-leuchte-1-mast', 0.14, 3.2, 0.14, 0, 1.6, 0, 0x60646a, 9, 0],
+  ['leuchte-1', 'imkerei-p74-leuchte-1-kopf', 0.44, 0.22, 0.44, 0, 3.31, 0, 0xffeec8, -1, 1],
+  ['leuchte-2', 'imkerei-p74-leuchte-2-mast', 0.14, 3.2, 0.14, 0, 1.6, 0, 0x60646a, 9, 0],
+  ['leuchte-2', 'imkerei-p74-leuchte-2-kopf', 0.44, 0.22, 0.44, 0, 3.31, 0, 0xffeec8, -1, 1],
+];
+
+/* Imkerei als EINE Gruppe `hesepe-imkerei-p74`
+   (userData.isDynamicEffect = true, 0 PointLights) mit
+   11 Untergruppen (Schleuderhaus, 4 farbige
+   Bienenstoecke, Wabenregal, Bienen-Tranke,
+   Honigschleuder, Zaun und 2 Hofleuchten) und 46
+   Boxen exakt nach IMKEREI_P74_BOXES. Jede
+   Untergruppe steht exakt auf heightAt(x, z)
+   (Standard: groundHeightAt) relativ zur
+   Anlagenmitte und traegt kind/id/label/x/z/ry/
+   groundY/Fussabdruck in ihren userData.
+   Leuchtschild und Leuchtenkoepfe werden von
+   updateImkereiP74 ueber imkereiP74GlowAt plus
+   feinem elapsed-Puls geschaltet. */
+export function createImkereiP74(heightAt = groundHeightAt) {
+  const hAt = typeof heightAt === 'function' ? heightAt : groundHeightAt;
+  const C = IMKEREI_P74_CFG;
+  const L = IMKEREI_P74_LAYOUT;
+  const root = new THREE.Group();
+  root.name = 'hesepe-imkerei-p74';
+  root.userData.isDynamicEffect = true;
+  const siteGy = hAt(L.site.x, L.site.z);
+  root.position.set(L.site.x, siteGy, L.site.z);
+  const part = (parent, w, h, d, mat, x, y, z, ry = 0) => {
+    const m = boxMesh(parent, w, h, d, mat, x, y, z, ry);
+    m.castShadow = true;
+    return m;
+  };
+  const sub = (parent, name, def, kind, extra = {}) => {
+    const gy = hAt(def.x, def.z);
+    const g = new THREE.Group();
+    g.name = name;
+    g.userData = {
+      isDynamicEffect: true, isImkereiP74: true, kind, id: def.id, label: def.label,
+      x: def.x, z: def.z, ry: def.ry, groundY: gy,
+      footprint: def.footprint, footprintR: def.footprintR,
+      roadDistM: def.roadDistM, trackDistM: def.trackDistM, ...extra
+    };
+    g.position.set(def.x - L.site.x, gy - siteGy, def.z - L.site.z);
+    g.rotation.y = def.ry || 0;
+    parent.add(g);
+    return g;
+  };
+  const glowMat = (colorHex, emissiveHex, dayIntensity) => new THREE.MeshStandardMaterial({
+    color: colorHex, emissive: emissiveHex, emissiveIntensity: dayIntensity,
+    roughness: 0.4, metalness: 0
+  });
+  const matCache = new Map();
+  const matFor = (hex, tex, glow) => {
+    const key = hex + '/' + tex + '/' + (glow ? 1 : 0);
+    let mat = matCache.get(key);
+    if (!mat) {
+      if (glow) mat = glowMat(hex, hex, C.lamps.dayIntensity);
+      else if (tex === 0) mat = stdMat(hex, 0.95, 0);
+      else if (tex === 9) mat = stdMat(hex, 0.45, 0.65);
+      else if (tex === -1) mat = stdMat(hex, 0.35, 0.1);
+      else mat = stdMat(hex, 0.85, 0.02);
+      matCache.set(key, mat);
+    }
+    return mat;
+  };
+  const topOf = {};
+  for (const b of IMKEREI_P74_BOXES) {
+    const t = b[6] + b[3] / 2;
+    if (!(b[0] in topOf) || t > topOf[b[0]]) topOf[b[0]] = t;
+  }
+  const boxIn = (parent, key, defId) => {
+    let built = 0;
+    let glowBuilt = 0;
+    for (const b of IMKEREI_P74_BOXES) {
+      if (b[0] !== key) continue;
+      const name = b[1], w = b[2], h = b[3], d = b[4];
+      const dx = b[5], cz = b[6], dz = b[7], hex = b[8], tex = b[9], glow = b[10];
+      const m = part(parent, w, h, d, matFor(hex, tex, glow), dx, cz, dz);
+      m.name = name;
+      built++;
+      if (glow) {
+        m.castShadow = false;
+        m.userData = {
+          isImkereiP74: true, isImkereiP74Glow: true,
+          kind: 'leuchtflaeche', id: defId,
+          bottomY: cz - h / 2, topY: cz + h / 2
+        };
+        glowBuilt++;
+      }
+    }
+    return { built, glowBuilt };
+  };
+  const groupSpecs = [
+    { key: 'haus', def: L.house, kind: 'schleuderhaus' },
+    ...L.hives.map((def, i) => ({ key: 'stock-' + (i + 1), def, kind: 'bienenstock' })),
+    { key: 'wabenregal', def: L.shelf, kind: 'wabenregal' },
+    { key: 'traenke', def: L.trough, kind: 'bienen-traenke' },
+    { key: 'schleuder', def: L.extractor, kind: 'honig-schleuder' },
+    ...L.lamps.map((def, i) => ({ key: 'leuchte-' + (i + 1), def, kind: 'hofleuchte' }))
+  ];
+  const groundById = {};
+  const hiveGroundY = [];
+  const lampGroundY = [];
+  let boxCount = 0;
+  let glowCount = 0;
+  for (const spec of groupSpecs) {
+    const gy = hAt(spec.def.x, spec.def.z);
+    groundById[spec.def.id] = gy;
+    if (spec.kind === 'bienenstock') hiveGroundY.push(gy);
+    if (spec.kind === 'hofleuchte') lampGroundY.push(gy);
+    const g = sub(root, 'imkerei-' + spec.def.id + '-p74', spec.def, spec.kind, {
+      topY: gy + (topOf[spec.key] || 0)
+    });
+    const r = boxIn(g, spec.key, spec.def.id);
+    boxCount += r.built;
+    glowCount += r.glowBuilt;
+  }
+  /* Zaun als Untergruppe an der Anlagenmitte wie bei P68. */
+  const fence = new THREE.Group();
+  fence.name = 'imkerei-zaun-p74';
+  fence.userData = {
+    isDynamicEffect: true, isImkereiP74: true, kind: 'zaun',
+    id: L.site.id, label: L.site.label,
+    x: L.site.x, z: L.site.z, ry: 0, groundY: siteGy,
+    footprint: L.site.footprint, footprintR: L.site.footprintR,
+    roadDistM: L.site.roadDistM, trackDistM: L.site.trackDistM,
+    topY: siteGy + C.fence.height, gateTopY: siteGy + C.fence.height
+  };
+  root.add(fence);
+  const fenceBuilt = boxIn(fence, 'zaun', L.site.id);
+  boxCount += fenceBuilt.built;
+  glowCount += fenceBuilt.glowBuilt;
+  root.userData.groupCount = root.children.length;
+  root.userData.boxCount = boxCount;
+  root.userData.glowCount = glowCount;
+  root.userData.houseCount = 1;
+  root.userData.hiveCount = L.hives.length;
+  root.userData.shelfCount = 1;
+  root.userData.troughCount = 1;
+  root.userData.extractorCount = 1;
+  root.userData.fenceCount = 1;
+  root.userData.gateCount = 1;
+  root.userData.lampCount = L.lamps.length;
+  root.userData.siteGroundY = siteGy;
+  root.userData.houseGroundY = groundById[L.house.id];
+  root.userData.shelfGroundY = groundById[L.shelf.id];
+  root.userData.troughGroundY = groundById[L.trough.id];
+  root.userData.extractorGroundY = groundById[L.extractor.id];
+  root.userData.hiveGroundY = hiveGroundY;
+  root.userData.lampGroundY = lampGroundY;
+  const glowSharedMat = matFor(0xffeec8, -1, 1);
+  root.userData.glowMaterials = [glowSharedMat];
+  root.userData.lampMaterials = [glowSharedMat];
+  root.userData.signMaterials = [glowSharedMat];
+  root.traverse((o) => { o.userData.isDynamicEffect = true; });
+  return root;
+}
+
+/* Schaltet Leuchtschild und Hofleuchten ueber
+   imkereiP74GlowAt (tags 0,35, abends/nachts 2,2) mit
+   feinem Puls ueber elapsed (+-0,15, 2,1 rad/s, bei
+   elapsed 0 exakt der Basiswert). step wird wie bei
+   den Nachbar-Pfeilern nur als Takt-Eingabe angenommen
+   und nicht fuer die Intensitaet benoetigt. 0 neue
+   PointLights. Nicht-finite Werte fallen auf Tag
+   (12:00 Uhr) bzw. 0 s zurueck. Ohne Baum: Zaehler 0,
+   die Intensitaeten trotzdem als reine Regeln
+   zurueckgegeben. */
+export function updateImkereiP74(p74, step, hour, elapsed) {
+  const baseIntensity = imkereiP74GlowAt(hour);
+  const eRaw = Number(elapsed);
+  const eNorm = Number.isFinite(eRaw) ? eRaw : 0;
+  const pulse = IMKEREI_P74_CFG.lamps.pulseAmp * Math.sin(eNorm * 2.1);
+  const glowIntensity = Math.max(0, baseIntensity + pulse);
+  let glowFaces = 0;
+  if (p74 && typeof p74.traverse === 'function') {
+    p74.traverse((o) => {
+      if (!o || !o.userData || !o.material || !('emissiveIntensity' in o.material)) return;
+      if (o.userData.isImkereiP74Glow) {
+        o.material.emissiveIntensity = glowIntensity;
+        glowFaces++;
+      }
+    });
+  }
+  return { glowFaces, glowIntensity, baseIntensity, pulse };
+}
+
+/* Grafik-Detail Pfeiler 75 (Web, 1:1-Massstab): Mosterei mit
+   offenem Kelter-Presshaus (Waende 3,60 m, First 5,40 m,
+   Sturzbalken suedlich offen) und sichtbarer Schraubenkelter
+   (Sockel 0,95 m, Presskorb bis 2,15 m, Spindel und Druck-
+   balken bis 3,45 m), Apfelannahme-Buehne (0,35 m) mit
+   Vordach (3,30 m), 2 Pfosten, Theke und Leuchtschild,
+   3 Obstkistenstapeln mit Aepfel-Oberlagen (rot/gelb/
+   rotgelb, bis 1,45 m), 3 Faessern mit Deckeln (1,37 m),
+   Lageranbau (3,05 m) mit Tuer/Fenster, Holz-Zaun (1,50 m)
+   mit gruenen Tor und 2 Hofleuchten (Koepfe 3,20..3,42 m).
+   Alle 45 Boxen exakt nach gta_ps2_gfx_mosterei_p75.h
+   (Baufolge, Masse und Farben aus dessen Tabelle,
+   glow = Leuchtflaeche: Annahmeschild + 2 Leuchtenkoepfe).
+   Alle Teile stehen exakt ab heightAt(x, z) (Standard:
+   groundHeightAt); Annahmeschild und Leuchtenkoepfe laufen
+   ueber mostereiP75GlowAt (Tag/Nacht) mit feinem Puls in
+   updateMostereiP75. Web-Lage: Anlage bei (-235, 235)
+   suedwestlich, Fussabdruck-Kante >= 70 m ab der
+   B218-Mittellinie (alle Fahrbahn-Mittellinien >= 4,5 m),
+   >= 570 m ab Gleisachse x = 360 und Mitte >= 25 m ab
+   jedem Bestands-Pfeiler-Punkt. Abgrenzung zu P49 (dort
+   geschlossene Obst-Mosterei-Scheune im Nordosten): P75
+   ist das offene Kelter-Presshaus mit Presse, Annahme-
+   Vordach und Einzelfaessern im Suedwesten. Statisches
+   Mesh-Budget unveraendert, 0 PointLights. */
+export const MOSTEREI_P75_CFG = {
+  reference: { playerH: 1.75 },
+  clearance: { minRoadClearM: 4.5, minRailClearM: 11, minPillarCenterM: 25 },
+  presshaus: { wallH: 3.6, ridgeTopY: 5.4, floorTopY: 0.15, lintelY0: 2.8, lintelY1: 3.6 },
+  press: { baseTopY: 0.95, basketTopY: 2.15, spindleTopY: 3.05, beamTopY: 3.45 },
+  annahme: { platformTopY: 0.35, canopyY0: 3.0, canopyTopY: 3.3, counterTopY: 1.35 },
+  crates: { count: 3, topY: 1.45 },
+  barrels: { count: 3, bodyTopY: 1.25, lidTopY: 1.37 },
+  storage: { bodyTopY: 2.8, roofTopY: 3.05, doorTopY: 2.0 },
+  fence: { height: 1.5 },
+  lamps: {
+    count: 2, totalH: 3.42, headY0: 3.2, headY1: 3.42, shaftTopY: 3.2,
+    dayIntensity: 0.35, nightIntensity: 2.2, pulseAmp: 0.15
+  }
+};
+export const MOSTEREI_P75_LAYOUT = {
+  site: {
+    id: 'mosterei-hesepe', label: 'Mosterei Hesepe',
+    x: -235, z: 235, ry: 0, footprintR: 24.13, roadDistM: 95, trackDistM: 595,
+    footprint: { hw: 20.2, hd: 13.2 }
+  },
+  presshaus: {
+    id: 'kelter-presshaus', label: 'Offenes Kelter-Presshaus mit Schraubenkelter',
+    x: -245, z: 228, ry: 0, footprintR: 8.78, roadDistM: 88, trackDistM: 605,
+    footprint: { hw: 7.6, hd: 4.4 }
+  },
+  annahme: {
+    id: 'apfelannahme', label: 'Apfelannahme mit Vordach und Theke',
+    x: -226, z: 240, ry: 0, footprintR: 4.93, roadDistM: 100, trackDistM: 586,
+    footprint: { hw: 4.3, hd: 2.42 }
+  },
+  crateStacks: [
+    {
+      id: 'obstkisten-1', label: 'Obstkistenstapel 1 auf der Annahmebuehne',
+      x: -228, z: 239, ry: 0, footprintR: 1.44, roadDistM: 99, trackDistM: 588,
+      footprint: { hw: 1.2, hd: 0.8 }
+    },
+    {
+      id: 'obstkisten-2', label: 'Obstkistenstapel 2 am Kelterhaus',
+      x: -233, z: 236, ry: 0, footprintR: 1.44, roadDistM: 96, trackDistM: 593,
+      footprint: { hw: 1.2, hd: 0.8 }
+    },
+    {
+      id: 'obstkisten-3', label: 'Obstkistenstapel 3 am Lageranbau',
+      x: -220, z: 234, ry: 0, footprintR: 1.44, roadDistM: 94, trackDistM: 580,
+      footprint: { hw: 1.2, hd: 0.8 }
+    }
+  ],
+  barrels: {
+    id: 'fassreihe', label: 'Fassreihe vor dem Kelterhaus',
+    x: -241.8, z: 235, ry: 0, footprintR: 1.8, roadDistM: 95, trackDistM: 601.8,
+    footprint: { hw: 1.72, hd: 0.52 }
+  },
+  storage: {
+    id: 'lageranbau', label: 'Lageranbau an der Mosterei',
+    x: -222, z: 227, ry: 0, footprintR: 5.28, roadDistM: 87, trackDistM: 582,
+    footprint: { hw: 4.2, hd: 3.2 }
+  },
+  lamps: [
+    {
+      id: 'hoflicht-1', label: 'Hofleuchte Suedwest an der Mosterei',
+      x: -253, z: 246, ry: 0, footprintR: 0.31, roadDistM: 106, trackDistM: 613,
+      footprint: { hw: 0.22, hd: 0.22 }
+    },
+    {
+      id: 'hoflicht-2', label: 'Hofleuchte Nordost an der Mosterei',
+      x: -217, z: 224, ry: 0, footprintR: 0.31, roadDistM: 84, trackDistM: 577,
+      footprint: { hw: 0.22, hd: 0.22 }
+    }
+  ]
+};
+export function mostereiP75GlowAt(hour) {
+  return ruralLightOnAt(hour)
+    ? MOSTEREI_P75_CFG.lamps.nightIntensity
+    : MOSTEREI_P75_CFG.lamps.dayIntensity;
+}
+
+/* Die 45 Mosterei-Boxen in Baufolge exakt nach
+   gta_ps2_gfx_mosterei_p75.h: [Gruppe, Name, Breite,
+   Hoehe, Tiefe, dx, cz, dz, Farbe, Tex, Glow]. dx/dz sind
+   der Versatz zur Untergruppen-Mitte in Web-Metern
+   (dz = -PS2-dy, cz = Hoehenmitte ab Untergruppen-Boden),
+   Masse sind die vollen Boxmasse (2 x Halbmass aus dem
+   Header), Farben die Header-RGB-Werte als Hex, Tex wie
+   im Header (0 Stein, 3 Holz, 9 Metall, -1 flach).
+   Web-Abbildung: Web-x = PS2-x, Web-z = -PS2-y. */
+const MOSTEREI_P75_BOXES = [
+  ['presshaus', 'mosterei-p75-presshaus-boden', 13.2, 0.15, 7.6, 0, 0.075, 0.2, 0x96928a, 0, 0],
+  ['presshaus', 'mosterei-p75-presshaus-rueckwand', 13.2, 3.6, 0.4, 0, 1.8, -3.8, 0x785c3e, 3, 0],
+  ['presshaus', 'mosterei-p75-presshaus-wand-west', 0.4, 3.6, 8, -6.8, 1.8, 0, 0x70563a, 3, 0],
+  ['presshaus', 'mosterei-p75-presshaus-wand-ost', 0.4, 3.6, 8, 6.8, 1.8, 0, 0x70563a, 3, 0],
+  ['presshaus', 'mosterei-p75-presshaus-dach-1', 15.2, 0.35, 8.8, 0, 3.775, 0, 0x545860, 9, 0],
+  ['presshaus', 'mosterei-p75-presshaus-dach-2', 14.8, 0.7, 5.6, 0, 4.3, 0, 0x4c5058, 9, 0],
+  ['presshaus', 'mosterei-p75-presshaus-dach-first', 14.4, 0.75, 2.4, 0, 5.025, 0, 0x444850, 9, 0],
+  ['presshaus', 'mosterei-p75-presshaus-sturzbalken', 13.2, 0.8, 0.4, 0, 3.2, 3.8, 0x604c32, 3, 0],
+  ['presshaus', 'mosterei-p75-kelter-sockel', 3, 0.8, 3, -2, 0.55, 2, 0x96928a, 0, 0],
+  ['presshaus', 'mosterei-p75-kelter-korb', 2, 1.2, 2, -2, 1.55, 2, 0x966e42, 3, 0],
+  ['presshaus', 'mosterei-p75-kelter-spindel', 0.4, 0.9, 0.4, -2, 2.6, 2, 0x3e4044, 9, 0],
+  ['presshaus', 'mosterei-p75-kelter-druckbalken', 3.4, 0.4, 0.6, -2, 3.25, 2, 0x604c32, 3, 0],
+  ['annahme', 'mosterei-p75-annahme-buehne', 8, 0.35, 4, 0, 0.175, 0, 0xaaa498, 0, 0],
+  ['annahme', 'mosterei-p75-annahme-dach', 8.6, 0.3, 4.6, 0, 3.15, 0, 0x545860, 9, 0],
+  ['annahme', 'mosterei-p75-annahme-pfosten-1', 0.24, 2.65, 0.24, -3.5, 1.675, 1.5, 0x60646a, 9, 0],
+  ['annahme', 'mosterei-p75-annahme-pfosten-2', 0.24, 2.65, 0.24, 3.5, 1.675, 1.5, 0x60646a, 9, 0],
+  ['annahme', 'mosterei-p75-annahme-theke', 3.6, 1, 0.9, 0, 0.85, 1, 0xb49664, 3, 0],
+  ['annahme', 'mosterei-p75-annahme-schild', 3.6, 0.7, 0.12, 0, 2.65, 2.36, 0xffeec8, -1, 1],
+  ['kistenstapel-1', 'mosterei-p75-obstkisten-1-kiste-unten', 2.4, 0.45, 1.6, 0, 0.575, 0, 0xceb074, 3, 0],
+  ['kistenstapel-1', 'mosterei-p75-obstkisten-1-kiste-oben', 2.1, 0.45, 1.4, 0, 1.025, 0, 0xdabc80, 3, 0],
+  ['kistenstapel-1', 'mosterei-p75-obstkisten-1-aepfel', 2.2, 0.2, 1.5, 0, 1.35, 0, 0xc03e2c, -1, 0],
+  ['kistenstapel-2', 'mosterei-p75-obstkisten-2-kiste-unten', 2.4, 0.45, 1.6, 0, 0.225, 0, 0xc6a86c, 3, 0],
+  ['kistenstapel-2', 'mosterei-p75-obstkisten-2-kiste-oben', 2.1, 0.45, 1.4, 0, 0.675, 0, 0xd2b478, 3, 0],
+  ['kistenstapel-2', 'mosterei-p75-obstkisten-2-aepfel', 2.2, 0.2, 1.5, 0, 1.0, 0, 0xceb648, -1, 0],
+  ['kistenstapel-3', 'mosterei-p75-obstkisten-3-kiste-unten', 2.4, 0.45, 1.6, 0, 0.225, 0, 0xbea064, 3, 0],
+  ['kistenstapel-3', 'mosterei-p75-obstkisten-3-kiste-oben', 2.1, 0.45, 1.4, 0, 0.675, 0, 0xcaac70, 3, 0],
+  ['kistenstapel-3', 'mosterei-p75-obstkisten-3-aepfel', 2.2, 0.2, 1.5, 0, 1.0, 0, 0xc6783c, -1, 0],
+  ['faesser', 'mosterei-p75-fass-1-koerper', 0.96, 1.25, 0.96, -1.2, 0.625, 0, 0x8c663e, 3, 0],
+  ['faesser', 'mosterei-p75-fass-1-deckel', 1.04, 0.12, 1.04, -1.2, 1.31, 0, 0xb48c5c, 3, 0],
+  ['faesser', 'mosterei-p75-fass-2-koerper', 0.96, 1.25, 0.96, 0, 0.625, 0, 0x8c663e, 3, 0],
+  ['faesser', 'mosterei-p75-fass-2-deckel', 1.04, 0.12, 1.04, 0, 1.31, 0, 0xb48c5c, 3, 0],
+  ['faesser', 'mosterei-p75-fass-3-koerper', 0.96, 1.25, 0.96, 1.2, 0.625, 0, 0x8c663e, 3, 0],
+  ['faesser', 'mosterei-p75-fass-3-deckel', 1.04, 0.12, 1.04, 1.2, 1.31, 0, 0xb48c5c, 3, 0],
+  ['lager', 'mosterei-p75-lager-koerper', 8, 2.8, 6, 0, 1.4, 0, 0xe8e4d6, 0, 0],
+  ['lager', 'mosterei-p75-lager-dach', 8.4, 0.25, 6.4, 0, 2.925, 0, 0x484c54, 9, 0],
+  ['lager', 'mosterei-p75-lager-tuer', 1.2, 2, 0.12, 0, 1.0, 3.06, 0x4a3a2c, -1, 0],
+  ['lager', 'mosterei-p75-lager-fenster', 1, 0.9, 0.12, -2, 1.7, 3.06, 0x2c3e4e, -1, 0],
+  ['zaun', 'mosterei-p75-zaun-sued-west', 14, 1.5, 0.1, -8, 0.75, 13, 0x6e583a, 3, 0],
+  ['zaun', 'mosterei-p75-zaun-tor', 4, 1.5, 0.1, 3, 0.75, 13, 0x346e50, 9, 0],
+  ['zaun', 'mosterei-p75-zaun-sued-ost', 15, 1.5, 0.1, 12.5, 0.75, 13, 0x6e583a, 3, 0],
+  ['zaun', 'mosterei-p75-zaun-ost', 0.1, 1.5, 11.95, 20, 0.75, 6.975, 0x6e583a, 3, 0],
+  ['leuchte-1', 'mosterei-p75-leuchte-1-mast', 0.14, 3.2, 0.14, 0, 1.6, 0, 0x60646a, 9, 0],
+  ['leuchte-1', 'mosterei-p75-leuchte-1-kopf', 0.44, 0.22, 0.44, 0, 3.31, 0, 0xffeec8, -1, 1],
+  ['leuchte-2', 'mosterei-p75-leuchte-2-mast', 0.14, 3.2, 0.14, 0, 1.6, 0, 0x60646a, 9, 0],
+  ['leuchte-2', 'mosterei-p75-leuchte-2-kopf', 0.44, 0.22, 0.44, 0, 3.31, 0, 0xffeec8, -1, 1]
+];
+
+/* Mosterei als EINE Gruppe `hesepe-mosterei-p75`
+   (userData.isDynamicEffect = true, 0 PointLights) mit
+   10 Untergruppen (Kelter-Presshaus, Apfelannahme,
+   3 Obstkistenstapel, Fassreihe, Lageranbau, Zaun und
+   2 Hofleuchten) und 45 Boxen exakt nach
+   MOSTEREI_P75_BOXES. Jede Untergruppe steht exakt
+   auf heightAt(x, z) (Standard: groundHeightAt) relativ
+   zur Anlagenmitte und traegt kind/id/label/x/z/ry/
+   groundY/Fussabdruck in ihren userData. Annahmeschild
+   und Leuchtenkoepfe werden von updateMostereiP75 ueber
+   mostereiP75GlowAt plus feinem elapsed-Puls geschaltet. */
+export function createMostereiP75(heightAt = groundHeightAt) {
+  const hAt = typeof heightAt === 'function' ? heightAt : groundHeightAt;
+  const C = MOSTEREI_P75_CFG;
+  const L = MOSTEREI_P75_LAYOUT;
+  const root = new THREE.Group();
+  root.name = 'hesepe-mosterei-p75';
+  root.userData.isDynamicEffect = true;
+  const siteGy = hAt(L.site.x, L.site.z);
+  root.position.set(L.site.x, siteGy, L.site.z);
+  const part = (parent, w, h, d, mat, x, y, z, ry = 0) => {
+    const m = boxMesh(parent, w, h, d, mat, x, y, z, ry);
+    m.castShadow = true;
+    return m;
+  };
+  const sub = (parent, name, def, kind, extra = {}) => {
+    const gy = hAt(def.x, def.z);
+    const g = new THREE.Group();
+    g.name = name;
+    g.userData = {
+      isDynamicEffect: true, isMostereiP75: true, kind, id: def.id, label: def.label,
+      x: def.x, z: def.z, ry: def.ry, groundY: gy,
+      footprint: def.footprint, footprintR: def.footprintR,
+      roadDistM: def.roadDistM, trackDistM: def.trackDistM, ...extra
+    };
+    g.position.set(def.x - L.site.x, gy - siteGy, def.z - L.site.z);
+    g.rotation.y = def.ry || 0;
+    parent.add(g);
+    return g;
+  };
+  const glowMat = (colorHex, emissiveHex, dayIntensity) => new THREE.MeshStandardMaterial({
+    color: colorHex, emissive: emissiveHex, emissiveIntensity: dayIntensity,
+    roughness: 0.4, metalness: 0
+  });
+  const matCache = new Map();
+  const matFor = (hex, tex, glow) => {
+    const key = hex + '/' + tex + '/' + (glow ? 1 : 0);
+    let mat = matCache.get(key);
+    if (!mat) {
+      if (glow) mat = glowMat(hex, hex, C.lamps.dayIntensity);
+      else if (tex === 0) mat = stdMat(hex, 0.95, 0);
+      else if (tex === 9) mat = stdMat(hex, 0.45, 0.65);
+      else if (tex === -1) mat = stdMat(hex, 0.35, 0.1);
+      else mat = stdMat(hex, 0.85, 0.02);
+      matCache.set(key, mat);
+    }
+    return mat;
+  };
+  const topOf = {};
+  for (const b of MOSTEREI_P75_BOXES) {
+    const t = b[6] + b[3] / 2;
+    if (!(b[0] in topOf) || t > topOf[b[0]]) topOf[b[0]] = t;
+  }
+  const boxIn = (parent, key, defId) => {
+    let built = 0;
+    let glowBuilt = 0;
+    for (const b of MOSTEREI_P75_BOXES) {
+      if (b[0] !== key) continue;
+      const name = b[1], w = b[2], h = b[3], d = b[4];
+      const dx = b[5], cz = b[6], dz = b[7], hex = b[8], tex = b[9], glow = b[10];
+      const m = part(parent, w, h, d, matFor(hex, tex, glow), dx, cz, dz);
+      m.name = name;
+      built++;
+      if (glow) {
+        m.castShadow = false;
+        m.userData = {
+          isMostereiP75: true, isMostereiP75Glow: true,
+          kind: 'leuchtflaeche', id: defId,
+          bottomY: cz - h / 2, topY: cz + h / 2
+        };
+        glowBuilt++;
+      }
+    }
+    return { built, glowBuilt };
+  };
+  const groupSpecs = [
+    { key: 'presshaus', def: L.presshaus, kind: 'kelter-presshaus' },
+    { key: 'annahme', def: L.annahme, kind: 'apfelannahme' },
+    ...L.crateStacks.map((def, i) => ({ key: 'kistenstapel-' + (i + 1), def, kind: 'obstkistenstapel' })),
+    { key: 'faesser', def: L.barrels, kind: 'fassreihe' },
+    { key: 'lager', def: L.storage, kind: 'lageranbau' },
+    ...L.lamps.map((def, i) => ({ key: 'leuchte-' + (i + 1), def, kind: 'hofleuchte' }))
+  ];
+  const groundById = {};
+  const crateGroundY = [];
+  const lampGroundY = [];
+  let boxCount = 0;
+  let glowCount = 0;
+  for (const spec of groupSpecs) {
+    const gy = hAt(spec.def.x, spec.def.z);
+    groundById[spec.def.id] = gy;
+    if (spec.kind === 'obstkistenstapel') crateGroundY.push(gy);
+    if (spec.kind === 'hofleuchte') lampGroundY.push(gy);
+    const g = sub(root, 'mosterei-' + spec.def.id + '-p75', spec.def, spec.kind, {
+      topY: gy + (topOf[spec.key] || 0)
+    });
+    const r = boxIn(g, spec.key, spec.def.id);
+    boxCount += r.built;
+    glowCount += r.glowBuilt;
+  }
+  /* Zaun als Untergruppe an der Anlagenmitte wie bei P72. */
+  const fence = new THREE.Group();
+  fence.name = 'mosterei-zaun-p75';
+  fence.userData = {
+    isDynamicEffect: true, isMostereiP75: true, kind: 'zaun',
+    id: L.site.id, label: L.site.label,
+    x: L.site.x, z: L.site.z, ry: 0, groundY: siteGy,
+    footprint: L.site.footprint, footprintR: L.site.footprintR,
+    roadDistM: L.site.roadDistM, trackDistM: L.site.trackDistM,
+    topY: siteGy + C.fence.height, gateTopY: siteGy + C.fence.height
+  };
+  root.add(fence);
+  const fenceBuilt = boxIn(fence, 'zaun', L.site.id);
+  boxCount += fenceBuilt.built;
+  glowCount += fenceBuilt.glowBuilt;
+  root.userData.groupCount = root.children.length;
+  root.userData.boxCount = boxCount;
+  root.userData.glowCount = glowCount;
+  root.userData.pressHouseCount = 1;
+  root.userData.receptionCount = 1;
+  root.userData.crateStackCount = L.crateStacks.length;
+  root.userData.barrelRowCount = 1;
+  root.userData.storageCount = 1;
+  root.userData.fenceCount = 1;
+  root.userData.gateCount = 1;
+  root.userData.lampCount = L.lamps.length;
+  root.userData.siteGroundY = siteGy;
+  root.userData.pressHouseGroundY = groundById[L.presshaus.id];
+  root.userData.receptionGroundY = groundById[L.annahme.id];
+  root.userData.barrelGroundY = groundById[L.barrels.id];
+  root.userData.storageGroundY = groundById[L.storage.id];
+  root.userData.crateGroundY = crateGroundY;
+  root.userData.lampGroundY = lampGroundY;
+  const glowSharedMat = matFor(0xffeec8, -1, 1);
+  root.userData.glowMaterials = [glowSharedMat];
+  root.userData.lampMaterials = [glowSharedMat];
+  root.userData.signMaterials = [glowSharedMat];
+  root.traverse((o) => { o.userData.isDynamicEffect = true; });
+  return root;
+}
+
+/* Schaltet Annahmeschild und Hofleuchten ueber
+   mostereiP75GlowAt (tags 0,35, abends/nachts 2,2) mit
+   feinem Puls ueber elapsed (+-0,15, 2,1 rad/s, bei
+   elapsed 0 exakt der Basiswert). step wird wie bei
+   den Nachbar-Pfeilern nur als Takt-Eingabe angenommen
+   und nicht fuer die Intensitaet benoetigt. 0 neue
+   PointLights. Nicht-finite Werte fallen auf Tag
+   (12:00 Uhr) bzw. 0 s zurueck. Ohne Baum: Zaehler 0,
+   die Intensitaeten trotzdem als reine Regeln
+   zuruegegeben. */
+export function updateMostereiP75(p75, step, hour, elapsed) {
+  const baseIntensity = mostereiP75GlowAt(hour);
+  const eRaw = Number(elapsed);
+  const eNorm = Number.isFinite(eRaw) ? eRaw : 0;
+  const pulse = MOSTEREI_P75_CFG.lamps.pulseAmp * Math.sin(eNorm * 2.1);
+  const glowIntensity = Math.max(0, baseIntensity + pulse);
+  let glowFaces = 0;
+  if (p75 && typeof p75.traverse === 'function') {
+    p75.traverse((o) => {
+      if (!o || !o.userData || !o.material || !('emissiveIntensity' in o.material)) return;
+      if (o.userData.isMostereiP75Glow) {
+        o.material.emissiveIntensity = glowIntensity;
+        glowFaces++;
+      }
+    });
+  }
+  return { glowFaces, glowIntensity, baseIntensity, pulse };
+}
+
+/* Grafik-Detail Pfeiler 76 (Web, 1:1-Massstab): Toepferei
+   mit gestuftem Brennofen (Plinthe und 3 Koerperstufen,
+   Eisenring, Kuppelkappe, kurzer Abzug bis 4,95 m,
+   leuchtendem Feuerloch an der Suedseite), Drehscheibe
+   mit Arbeitstisch, Scheibe, Topf und Hocker,
+   2 Trockengestellen mit je 2 Boeden und Topfreihe,
+   kleinem Marktstand mit Theke, Rueckwand, Vorder-
+   pfosten, 2-stufigem Vordach (2,85 m) und Haenge-
+   schild, gestuftem Tonhaufen, Brennholzstapel,
+   Werkhuette mit Leuchtfenster, Zaun (1,60 m) mit
+   blauem Tor und 2 Hofleuchten (Koepfe 3,20..3,42 m).
+   Alle 46 Boxen exakt nach
+   gta_ps2_gfx_toepferei_p76.h (Baufolge, Masse und
+   Farben aus dessen Tabelle, glow = Leuchtflaeche:
+   Feuerloch, Haengeschild, Fenster, Leuchtenkoepfe).
+   Alle Teile stehen exakt ab heightAt(x, z) (Standard:
+   groundHeightAt); die 5 Leuchtflaechen laufen ueber
+   toepfereiP76GlowAt (Tag/Nacht) mit feinem Puls in
+   updateToepfereiP76. Web-Lage: Anlage bei (135, 205)
+   suedostlich der Halle, Fussabdruck-Kante >= 25 m ab
+   der B68-Mittellinie (alle Fahrbahn-Mittellinien
+   >= 4,5 m), >= 205 m ab Gleisachse x = 360 und Mitte
+   >= 25 m ab jedem Bestands-Pfeiler-Punkt. Statisches
+   Mesh-Budget unveraendert. */
+export const TOEPFEREI_P76_CFG = {
+  reference: { playerH: 1.75 },
+  clearance: { minRoadClearM: 4.5, minRailClearM: 11, minPillarCenterM: 25 },
+  kiln: { plinthTopY: 0.2, bodyTopY: 3.6, capTopY: 4.05, flueTopY: 4.95, mouthY0: 0.4, mouthY1: 1.5 },
+  wheel: { tableTopY: 0.9, discTopY: 1.05, potTopY: 1.65 },
+  racks: { count: 2, topY: 2.0, shelfLowTopY: 0.7, shelfHighTopY: 1.6 },
+  stall: { counterTopY: 1.1, canopyTopY: 2.85, signY0: 1.75, signY1: 2.15 },
+  clay: { topY: 1.1 },
+  wood: { topY: 0.9 },
+  hut: { bodyTopY: 2.6, roofTopY: 2.9, windowY0: 1.25, windowY1: 2.15 },
+  fence: { height: 1.6 },
+  lamps: {
+    count: 2, totalH: 3.42, headY0: 3.2, headY1: 3.42, shaftTopY: 3.2,
+    dayIntensity: 0.35, nightIntensity: 2.2, pulseAmp: 0.15
+  },
+  boxes: { total: 46, glow: 5 }
+};
+export const TOEPFEREI_P76_LAYOUT = {
+  site: {
+    id: 'toepferei-hesepe', label: 'Toepferei Hesepe',
+    x: 135, z: 205, ry: 0, footprintR: 24.41, roadDistM: 45, trackDistM: 225,
+    footprint: { hw: 20, hd: 14 }
+  },
+  kiln: {
+    id: 'brennofen', label: 'Brennofen mit Feuerloch',
+    x: 122, z: 198, ry: 0, footprintR: 6.55, roadDistM: 58, trackDistM: 238,
+    footprint: { hw: 3.4, hd: 5.6 }
+  },
+  wheel: {
+    id: 'drehscheibe', label: 'Drehscheibe mit Topf',
+    x: 134, z: 200, ry: 0, footprintR: 3.22, roadDistM: 46, trackDistM: 226,
+    footprint: { hw: 1.6, hd: 2.8 }
+  },
+  dryingRacks: [
+    {
+      id: 'trockengestell-1', label: 'Trockengestell 1 mit Topfreihen',
+      x: 142, z: 193, ry: 0, footprintR: 2.17, roadDistM: 38, trackDistM: 218,
+      footprint: { hw: 1.98, hd: 0.9 }
+    },
+    {
+      id: 'trockengestell-2', label: 'Trockengestell 2 mit Topfreihen',
+      x: 152, z: 193, ry: 0, footprintR: 2.17, roadDistM: 28, trackDistM: 208,
+      footprint: { hw: 1.98, hd: 0.9 }
+    }
+  ],
+  stall: {
+    id: 'marktstand', label: 'Marktstand mit Vordach',
+    x: 146, z: 208, ry: 0, footprintR: 3.98, roadDistM: 34, trackDistM: 214,
+    footprint: { hw: 3.6, hd: 1.7 }
+  },
+  clay: {
+    id: 'tonhaufen', label: 'Tonhaufen an der Toepferei',
+    x: 132, z: 213, ry: 0, footprintR: 2.72, roadDistM: 48, trackDistM: 228,
+    footprint: { hw: 2.2, hd: 1.6 }
+  },
+  wood: {
+    id: 'brennholzstapel', label: 'Brennholzstapel am Brennofen',
+    x: 129, z: 204.5, ry: 0, footprintR: 1.97, roadDistM: 51, trackDistM: 231,
+    footprint: { hw: 1.8, hd: 0.8 }
+  },
+  hut: {
+    id: 'werkhuette', label: 'Werkhuette mit Leuchtfenster',
+    x: 120, z: 212, ry: 0, footprintR: 3.62, roadDistM: 60, trackDistM: 240,
+    footprint: { hw: 2.8, hd: 2.3 }
+  },
+  lamps: [
+    {
+      id: 'hofleuchte-1', label: 'Hofleuchte Suedwest an der Toepferei',
+      x: 116.5, z: 218, ry: 0, footprintR: 0.31, roadDistM: 63.5, trackDistM: 243.5,
+      footprint: { hw: 0.22, hd: 0.22 }
+    },
+    {
+      id: 'hofleuchte-2', label: 'Hofleuchte Nordost an der Toepferei',
+      x: 154, z: 192, ry: 0, footprintR: 0.31, roadDistM: 26, trackDistM: 206,
+      footprint: { hw: 0.22, hd: 0.22 }
+    }
+  ]
+};
+export function toepfereiP76GlowAt(hour) {
+  return ruralLightOnAt(hour)
+    ? TOEPFEREI_P76_CFG.lamps.nightIntensity
+    : TOEPFEREI_P76_CFG.lamps.dayIntensity;
+}
+
+/* Die 46 Toepferei-Boxen in Baufolge exakt nach
+   gta_ps2_gfx_toepferei_p76.h: [Gruppe, Name, Breite,
+   Hoehe, Tiefe, dx, cz, dz, Farbe, Tex, Glow]. dx/dz sind
+   der Versatz zur Untergruppen-Mitte in Web-Metern
+   (dz = -PS2-dy, cz = Hoehenmitte ab Untergruppen-Boden),
+   Masse sind die vollen Boxmasse (2 x Halbmass aus dem
+   Header), Farben die Header-RGB-Werte als Hex, Tex wie
+   im Header (0 Stein, 3 Holz, 9 Metall, -1 flach). */
+const TOEPFEREI_P76_BOXES = [
+  ['kiln', 'toepferei-p76-brennofen-plinthe', 6.8, 0.2, 6.8, 0, 0.1, 0, 0x96928a, 0, 0],
+  ['kiln', 'toepferei-p76-brennofen-koerper-unten', 5.2, 1.5, 5.2, 0, 0.95, 0, 0xa86048, 0, 0],
+  ['kiln', 'toepferei-p76-brennofen-koerper-mitte', 4.2, 1, 4.2, 0, 2.2, 0, 0xba7054, 0, 0],
+  ['kiln', 'toepferei-p76-brennofen-eisenring', 4.32, 0.1, 4.32, 0, 2.75, 0, 0x3e4044, 9, 0],
+  ['kiln', 'toepferei-p76-brennofen-koerper-oben', 3.2, 0.8, 3.2, 0, 3.2, 0, 0xc67c5c, 0, 0],
+  ['kiln', 'toepferei-p76-brennofen-kuppelkappe', 2.4, 0.45, 2.4, 0, 3.825, 0, 0x60544c, 0, 0],
+  ['kiln', 'toepferei-p76-brennofen-abzug', 0.7, 0.9, 0.7, 0.6, 4.5, -0.6, 0x9e5442, 0, 0],
+  ['kiln', 'toepferei-p76-brennofen-feuerloch', 1.8, 1.1, 0.12, 0, 0.95, 2.66, 0xff8c28, -1, 1],
+  ['kiln', 'toepferei-p76-brennofen-vortritt', 3.6, 0.3, 2.2, 0, 0.15, 4.5, 0x96928a, 0, 0],
+  ['wheel', 'toepferei-p76-drehscheibe-arbeitstisch', 3.2, 0.9, 2, 0, 0.45, 0, 0x96744e, 3, 0],
+  ['wheel', 'toepferei-p76-drehscheibe-scheibe', 1.1, 0.15, 1.1, 0, 0.975, 0, 0x8c9096, 9, 0],
+  ['wheel', 'toepferei-p76-drehscheibe-topf-unten', 0.7, 0.3, 0.7, 0, 1.2, 0, 0xbe6846, 0, 0],
+  ['wheel', 'toepferei-p76-drehscheibe-topf-oben', 0.54, 0.3, 0.54, 0, 1.5, 0, 0xd28058, 0, 0],
+  ['wheel', 'toepferei-p76-drehscheibe-hocker', 1, 0.55, 1, 0, 0.275, 2.3, 0x6e5236, 3, 0],
+  ['rack-1', 'toepferei-p76-trockengestell-1-seitenwand-west', 0.16, 2, 1.8, -1.9, 1, 0, 0x785c3e, 3, 0],
+  ['rack-1', 'toepferei-p76-trockengestell-1-seitenwand-ost', 0.16, 2, 1.8, 1.9, 1, 0, 0x785c3e, 3, 0],
+  ['rack-1', 'toepferei-p76-trockengestell-1-boden-unten', 3.48, 0.15, 1.7, 0, 0.625, 0, 0xc4a470, 3, 0],
+  ['rack-1', 'toepferei-p76-trockengestell-1-boden-oben', 3.48, 0.15, 1.7, 0, 1.525, 0, 0xd0b27e, 3, 0],
+  ['rack-1', 'toepferei-p76-trockengestell-1-topfreihe', 3.4, 0.35, 1.2, 0, 1.775, 0, 0xc46e4c, 0, 0],
+  ['rack-2', 'toepferei-p76-trockengestell-2-seitenwand-west', 0.16, 2, 1.8, -1.9, 1, 0, 0x785c3e, 3, 0],
+  ['rack-2', 'toepferei-p76-trockengestell-2-seitenwand-ost', 0.16, 2, 1.8, 1.9, 1, 0, 0x785c3e, 3, 0],
+  ['rack-2', 'toepferei-p76-trockengestell-2-boden-unten', 3.48, 0.15, 1.7, 0, 0.625, 0, 0xc4a470, 3, 0],
+  ['rack-2', 'toepferei-p76-trockengestell-2-boden-oben', 3.48, 0.15, 1.7, 0, 1.525, 0, 0xd0b27e, 3, 0],
+  ['rack-2', 'toepferei-p76-trockengestell-2-topfreihe', 3.4, 0.35, 1.2, 0, 1.775, 0, 0xc46e4c, 0, 0],
+  ['stall', 'toepferei-p76-marktstand-theke', 6.4, 1.1, 2.2, 0, 0.55, 0, 0x96744e, 3, 0],
+  ['stall', 'toepferei-p76-marktstand-rueckwand', 6.4, 2.4, 0.16, 0, 1.2, -1.18, 0x785c3e, 3, 0],
+  ['stall', 'toepferei-p76-marktstand-pfosten-west', 0.18, 2.5, 0.18, -3.1, 1.25, 1.25, 0x604a32, 3, 0],
+  ['stall', 'toepferei-p76-marktstand-pfosten-ost', 0.18, 2.5, 0.18, 3.1, 1.25, 1.25, 0x604a32, 3, 0],
+  ['stall', 'toepferei-p76-marktstand-vordach-unten', 7.2, 0.15, 3.4, 0, 2.575, 0, 0xa84036, 3, 0],
+  ['stall', 'toepferei-p76-marktstand-vordach-oben', 6.4, 0.2, 2.6, 0, 2.75, 0, 0xbc5446, 3, 0],
+  ['stall', 'toepferei-p76-marktstand-ware', 5.6, 0.4, 1.4, 0, 1.3, 0, 0xca7652, 0, 0],
+  ['stall', 'toepferei-p76-marktstand-haengeschild', 3.6, 0.4, 0.1, 0, 1.95, 1.2, 0xffeec8, -1, 1],
+  ['clay', 'toepferei-p76-tonhaufen-stufe-unten', 4.4, 0.6, 3.2, 0, 0.3, 0, 0x948068, 0, 0],
+  ['clay', 'toepferei-p76-tonhaufen-stufe-oben', 2.8, 0.5, 2, 0, 0.85, 0, 0xac987c, 0, 0],
+  ['wood', 'toepferei-p76-brennholzstapel', 3.6, 0.9, 1.6, 0, 0.45, 0, 0x805e3a, 3, 0],
+  ['hut', 'toepferei-p76-werkhuette-koerper', 5, 2.6, 4, 0, 1.3, 0, 0xe8dcc6, 0, 0],
+  ['hut', 'toepferei-p76-werkhuette-dach', 5.6, 0.3, 4.6, 0, 2.75, 0, 0x484c54, 9, 0],
+  ['hut', 'toepferei-p76-werkhuette-fenster', 1.6, 0.9, 0.12, 0, 1.7, 2.06, 0xffeec8, -1, 1],
+  ['fence', 'toepferei-p76-zaun-sued-west', 16, 1.6, 0.1, -12, 0.8, 13.95, 0x60686e, 9, 0],
+  ['fence', 'toepferei-p76-zaun-tor', 4, 1.6, 0.1, -2, 0.8, 13.95, 0x346096, 9, 0],
+  ['fence', 'toepferei-p76-zaun-sued-ost', 20, 1.6, 0.1, 10, 0.8, 13.95, 0x60686e, 9, 0],
+  ['fence', 'toepferei-p76-zaun-ost', 0.1, 1.6, 27.9, 19.95, 0.8, -0.05, 0x60686e, 9, 0],
+  ['lamp-1', 'toepferei-p76-leuchte-1-mast', 0.14, 3.2, 0.14, 0, 1.6, 0, 0x60646a, 9, 0],
+  ['lamp-1', 'toepferei-p76-leuchte-1-kopf', 0.44, 0.22, 0.44, 0, 3.31, 0, 0xffeec8, -1, 1],
+  ['lamp-2', 'toepferei-p76-leuchte-2-mast', 0.14, 3.2, 0.14, 0, 1.6, 0, 0x60646a, 9, 0],
+  ['lamp-2', 'toepferei-p76-leuchte-2-kopf', 0.44, 0.22, 0.44, 0, 3.31, 0, 0xffeec8, -1, 1],
+];
+
+/* Toepferei als EINE Gruppe `hesepe-toepferei-p76`
+   (userData.isDynamicEffect = true, 0 PointLights) mit
+   11 Untergruppen (Brennofen, Drehscheibe, 2 Trocken-
+   gestelle, Marktstand, Tonhaufen, Brennholzstapel,
+   Werkhuette, Zaun und 2 Hofleuchten) und 46 Boxen
+   exakt nach TOEPFEREI_P76_BOXES. Jede Untergruppe
+   steht exakt auf heightAt(x, z) (Standard:
+   groundHeightAt) relativ zur Anlagenmitte und traegt
+   kind/id/label/x/z/ry/groundY/Fussabdruck in ihren
+   userData. Feuerloch, Haengeschild, Fenster und
+   Leuchtenkoepfe werden von updateToepfereiP76 ueber
+   toepfereiP76GlowAt plus feinem elapsed-Puls
+   geschaltet (nur emissive Materialien, 2 Farben). */
+export function createToepfereiP76(heightAt = groundHeightAt) {
+  const hAt = typeof heightAt === 'function' ? heightAt : groundHeightAt;
+  const C = TOEPFEREI_P76_CFG;
+  const L = TOEPFEREI_P76_LAYOUT;
+  const root = new THREE.Group();
+  root.name = 'hesepe-toepferei-p76';
+  root.userData.isDynamicEffect = true;
+  const siteGy = hAt(L.site.x, L.site.z);
+  root.position.set(L.site.x, siteGy, L.site.z);
+  const part = (parent, w, h, d, mat, x, y, z, ry = 0) => {
+    const m = boxMesh(parent, w, h, d, mat, x, y, z, ry);
+    m.castShadow = true;
+    return m;
+  };
+  const sub = (parent, name, def, kind, extra = {}) => {
+    const gy = hAt(def.x, def.z);
+    const g = new THREE.Group();
+    g.name = name;
+    g.userData = {
+      isDynamicEffect: true, isToepfereiP76: true, kind, id: def.id, label: def.label,
+      x: def.x, z: def.z, ry: def.ry, groundY: gy,
+      footprint: def.footprint, footprintR: def.footprintR,
+      roadDistM: def.roadDistM, trackDistM: def.trackDistM, ...extra
+    };
+    g.position.set(def.x - L.site.x, gy - siteGy, def.z - L.site.z);
+    g.rotation.y = def.ry || 0;
+    parent.add(g);
+    return g;
+  };
+  const glowMat = (colorHex, emissiveHex, dayIntensity) => new THREE.MeshStandardMaterial({
+    color: colorHex, emissive: emissiveHex, emissiveIntensity: dayIntensity,
+    roughness: 0.4, metalness: 0
+  });
+  const matCache = new Map();
+  const matFor = (hex, tex, glow) => {
+    const key = hex + '/' + tex + '/' + (glow ? 1 : 0);
+    let mat = matCache.get(key);
+    if (!mat) {
+      if (glow) mat = glowMat(hex, hex, C.lamps.dayIntensity);
+      else if (tex === 0) mat = stdMat(hex, 0.95, 0);
+      else if (tex === 9) mat = stdMat(hex, 0.45, 0.65);
+      else if (tex === -1) mat = stdMat(hex, 0.35, 0.1);
+      else mat = stdMat(hex, 0.85, 0.02);
+      matCache.set(key, mat);
+    }
+    return mat;
+  };
+  const topOf = {};
+  for (const b of TOEPFEREI_P76_BOXES) {
+    const t = b[6] + b[3] / 2;
+    if (!(b[0] in topOf) || t > topOf[b[0]]) topOf[b[0]] = t;
+  }
+  const boxIn = (parent, key, defId) => {
+    let built = 0;
+    let glowBuilt = 0;
+    for (const b of TOEPFEREI_P76_BOXES) {
+      if (b[0] !== key) continue;
+      const name = b[1], w = b[2], h = b[3], d = b[4];
+      const dx = b[5], cz = b[6], dz = b[7], hex = b[8], tex = b[9], glow = b[10];
+      const m = part(parent, w, h, d, matFor(hex, tex, glow), dx, cz, dz);
+      m.name = name;
+      built++;
+      if (glow) {
+        m.castShadow = false;
+        m.userData = {
+          isToepfereiP76: true, isToepfereiP76Glow: true,
+          kind: 'leuchtflaeche', id: defId,
+          bottomY: cz - h / 2, topY: cz + h / 2
+        };
+        glowBuilt++;
+      }
+    }
+    return { built, glowBuilt };
+  };
+  const groupSpecs = [
+    { key: 'kiln', def: L.kiln, kind: 'brennofen' },
+    { key: 'wheel', def: L.wheel, kind: 'drehscheibe' },
+    ...L.dryingRacks.map((def, i) => ({ key: 'rack-' + (i + 1), def, kind: 'trockengestell' })),
+    { key: 'stall', def: L.stall, kind: 'marktstand' },
+    { key: 'clay', def: L.clay, kind: 'tonhaufen' },
+    { key: 'wood', def: L.wood, kind: 'holzstapel' },
+    { key: 'hut', def: L.hut, kind: 'werkhuette' },
+    ...L.lamps.map((def, i) => ({ key: 'lamp-' + (i + 1), def, kind: 'hofleuchte' }))
+  ];
+  const groundById = {};
+  const rackGroundY = [];
+  const lampGroundY = [];
+  let boxCount = 0;
+  let glowCount = 0;
+  for (const spec of groupSpecs) {
+    const gy = hAt(spec.def.x, spec.def.z);
+    groundById[spec.def.id] = gy;
+    if (spec.kind === 'trockengestell') rackGroundY.push(gy);
+    if (spec.kind === 'hofleuchte') lampGroundY.push(gy);
+    const g = sub(root, 'toepferei-' + spec.def.id + '-p76', spec.def, spec.kind, {
+      topY: gy + (topOf[spec.key] || 0)
+    });
+    const r = boxIn(g, spec.key, spec.def.id);
+    boxCount += r.built;
+    glowCount += r.glowBuilt;
+  }
+  /* Zaun als Untergruppe an der Anlagenmitte wie bei P72. */
+  const fence = new THREE.Group();
+  fence.name = 'toepferei-zaun-p76';
+  fence.userData = {
+    isDynamicEffect: true, isToepfereiP76: true, kind: 'zaun',
+    id: L.site.id, label: L.site.label,
+    x: L.site.x, z: L.site.z, ry: 0, groundY: siteGy,
+    footprint: L.site.footprint, footprintR: L.site.footprintR,
+    roadDistM: L.site.roadDistM, trackDistM: L.site.trackDistM,
+    topY: siteGy + C.fence.height, gateTopY: siteGy + C.fence.height
+  };
+  root.add(fence);
+  const fenceBuilt = boxIn(fence, 'fence', L.site.id);
+  boxCount += fenceBuilt.built;
+  glowCount += fenceBuilt.glowBuilt;
+  root.userData.groupCount = root.children.length;
+  root.userData.boxCount = boxCount;
+  root.userData.glowCount = glowCount;
+  root.userData.kilnCount = 1;
+  root.userData.wheelStationCount = 1;
+  root.userData.dryingRackCount = L.dryingRacks.length;
+  root.userData.marketStallCount = 1;
+  root.userData.clayHeapCount = 1;
+  root.userData.woodStackCount = 1;
+  root.userData.workHutCount = 1;
+  root.userData.fenceCount = 1;
+  root.userData.gateCount = 1;
+  root.userData.lampCount = L.lamps.length;
+  root.userData.siteGroundY = siteGy;
+  root.userData.kilnGroundY = groundById[L.kiln.id];
+  root.userData.wheelGroundY = groundById[L.wheel.id];
+  root.userData.hutGroundY = groundById[L.hut.id];
+  root.userData.clayGroundY = groundById[L.clay.id];
+  root.userData.woodGroundY = groundById[L.wood.id];
+  root.userData.rackGroundY = rackGroundY;
+  root.userData.lampGroundY = lampGroundY;
+  const warmGlowMat = matFor(0xffeec8, -1, 1);
+  const mouthGlowMat = matFor(0xff8c28, -1, 1);
+  root.userData.glowMaterials = [warmGlowMat, mouthGlowMat];
+  root.userData.lampMaterials = [warmGlowMat];
+  root.userData.signMaterials = [warmGlowMat];
+  root.userData.windowMaterials = [warmGlowMat];
+  root.userData.mouthMaterials = [mouthGlowMat];
+  root.traverse((o) => { o.userData.isDynamicEffect = true; });
+  return root;
+}
+
+/* Schaltet Feuerloch, Haengeschild, Fenster und
+   Hofleuchten ueber toepfereiP76GlowAt (tags 0,35,
+   abends/nachts 2,2) mit feinem Puls ueber elapsed
+   (+-0,15, 2,1 rad/s, bei elapsed 0 exakt der
+   Basiswert). step wird wie bei den Nachbar-Pfeilern
+   nur als Takt-Eingabe angenommen und nicht fuer die
+   Intensitaet benoetigt. 0 neue PointLights, nur
+   emissive Materialien. Nicht-finite Werte fallen
+   auf Tag (12:00 Uhr) bzw. 0 s zurueck. Ohne Baum:
+   Zaehler 0, die Intensitaeten trotzdem als reine
+   Regeln zurueckgegeben. */
+export function updateToepfereiP76(p76, step, hour, elapsed) {
+  const baseIntensity = toepfereiP76GlowAt(hour);
+  const eRaw = Number(elapsed);
+  const eNorm = Number.isFinite(eRaw) ? eRaw : 0;
+  const pulse = TOEPFEREI_P76_CFG.lamps.pulseAmp * Math.sin(eNorm * 2.1);
+  const glowIntensity = Math.max(0, baseIntensity + pulse);
+  let glowFaces = 0;
+  if (p76 && typeof p76.traverse === 'function') {
+    p76.traverse((o) => {
+      if (!o || !o.userData || !o.material || !('emissiveIntensity' in o.material)) return;
+      if (o.userData.isToepfereiP76Glow) {
+        o.material.emissiveIntensity = glowIntensity;
+        glowFaces++;
+      }
+    });
+  }
+  return { glowFaces, glowIntensity, baseIntensity, pulse };
+}
+
 export function buildHesepeWorld(opts = {}) {
   const W = HESEPE_WORLD;
   const addObstacle = typeof opts.addObstacle === 'function' ? opts.addObstacle : () => {};
@@ -33688,6 +35111,43 @@ export function buildHesepeWorld(opts = {}) {
     addBulliBlocker(def.x, def.z, 0.5);
   }
 
+  /* Grafik-Detail Pfeiler 76 (Web, 1:1-Massstab): Toepferei
+     mit gestuftem Brennofen (Abzug 4,95 m, Feuerloch),
+     Drehscheibe mit Topf, 2 Trockengestellen,
+     Marktstand mit Vordach, Tonhaufen, Brennholz,
+     Werkhuette mit Leuchtfenster, Zaun mit Tor und
+     2 Hofleuchten bei (135, 205) als EINE Gruppe
+     ausserhalb des statischen Budgets (isDynamicEffect),
+     0 PointLights. Feuerloch, Haengeschild, Fenster und
+     Hofleuchten folgen im Tick der Stunde mit feinem
+     elapsed-Puls. Ofen, Drehscheibe, Gestelle, Stand,
+     Haufen, Holz, Huette und Leuchten bekommen
+     Hindernis-Kreise; Fahrbahnmitten (Kante >= 4,5 m),
+     Gleisachse (>= 11 m) und Bestands-Pfeiler
+     (Mitte >= 25 m) bleiben frei. */
+  const toepfereiP76 = createToepfereiP76(groundHeightAt);
+  group.add(toepfereiP76);
+  addObstacle(TOEPFEREI_P76_LAYOUT.kiln.x, TOEPFEREI_P76_LAYOUT.kiln.z, 3.0);
+  addBulliBlocker(TOEPFEREI_P76_LAYOUT.kiln.x, TOEPFEREI_P76_LAYOUT.kiln.z, 3.2);
+  addObstacle(TOEPFEREI_P76_LAYOUT.wheel.x, TOEPFEREI_P76_LAYOUT.wheel.z, 1.2);
+  addBulliBlocker(TOEPFEREI_P76_LAYOUT.wheel.x, TOEPFEREI_P76_LAYOUT.wheel.z, 1.4);
+  for (const def of TOEPFEREI_P76_LAYOUT.dryingRacks) {
+    addObstacle(def.x, def.z, 1.4);
+    addBulliBlocker(def.x, def.z, 1.6);
+  }
+  addObstacle(TOEPFEREI_P76_LAYOUT.stall.x, TOEPFEREI_P76_LAYOUT.stall.z, 2.0);
+  addBulliBlocker(TOEPFEREI_P76_LAYOUT.stall.x, TOEPFEREI_P76_LAYOUT.stall.z, 2.2);
+  addObstacle(TOEPFEREI_P76_LAYOUT.clay.x, TOEPFEREI_P76_LAYOUT.clay.z, 1.4);
+  addBulliBlocker(TOEPFEREI_P76_LAYOUT.clay.x, TOEPFEREI_P76_LAYOUT.clay.z, 1.6);
+  addObstacle(TOEPFEREI_P76_LAYOUT.wood.x, TOEPFEREI_P76_LAYOUT.wood.z, 1.2);
+  addBulliBlocker(TOEPFEREI_P76_LAYOUT.wood.x, TOEPFEREI_P76_LAYOUT.wood.z, 1.4);
+  addObstacle(TOEPFEREI_P76_LAYOUT.hut.x, TOEPFEREI_P76_LAYOUT.hut.z, 1.8);
+  addBulliBlocker(TOEPFEREI_P76_LAYOUT.hut.x, TOEPFEREI_P76_LAYOUT.hut.z, 2.0);
+  for (const def of TOEPFEREI_P76_LAYOUT.lamps) {
+    addObstacle(def.x, def.z, 0.3);
+    addBulliBlocker(def.x, def.z, 0.5);
+  }
+
   /* Grafik-Detail Pfeiler 72 (Web, 1:1-Massstab): Saegewerk
      mit offener Saegehalle (First 6,00 m), 3 Stammstapeln,
      Bandsaege-Anbau mit Schornstein (7,50 m), 2 Bretter-
@@ -33721,6 +35181,109 @@ export function buildHesepeWorld(opts = {}) {
   addObstacle(SAEGEWERK_P72_LAYOUT.office.x, SAEGEWERK_P72_LAYOUT.office.z, 1.6);
   addBulliBlocker(SAEGEWERK_P72_LAYOUT.office.x, SAEGEWERK_P72_LAYOUT.office.z, 1.8);
   for (const def of SAEGEWERK_P72_LAYOUT.lamps) {
+    addObstacle(def.x, def.z, 0.3);
+    addBulliBlocker(def.x, def.z, 0.5);
+  }
+
+  /* Grafik-Detail Pfeiler 73 (Web, 1:1-Massstab): Gaertnerei
+     mit Gewaechshaus (First 3,35 m), 2 Pflanztischen mit
+     Anzucht-Schalen, 2 Anzuchtbeeten, Geraeteschuppen,
+     Wassertank, Komposthaufen, Wegeplatten, Topfstapel,
+     Zaun mit Tor und 2 Hofleuchten bei (-240, -205) als
+     EINE Gruppe ausserhalb des statischen Budgets
+     (isDynamicEffect), 0 PointLights. Leuchtenkoepfe
+     folgen im Tick der Stunde mit feinem elapsed-Puls.
+     Gewaechshaus, Tische, Beete, Schuppen, Tank,
+     Kompost, Topfstapel und Leuchten bekommen
+     Hindernis-Kreise; Fahrbahnmitten (Kante >= 4,5 m),
+     Gleisachse (>= 11 m) und Bestands-Pfeiler
+     (Mitte >= 25 m) bleiben frei. */
+  const gaertnereiP73 = createGaertnereiP73(groundHeightAt);
+  group.add(gaertnereiP73);
+  addObstacle(GAERTNEREI_P73_LAYOUT.greenhouse.x, GAERTNEREI_P73_LAYOUT.greenhouse.z, 6.0);
+  addBulliBlocker(GAERTNEREI_P73_LAYOUT.greenhouse.x, GAERTNEREI_P73_LAYOUT.greenhouse.z, 6.2);
+  for (const def of GAERTNEREI_P73_LAYOUT.plantingTables) {
+    addObstacle(def.x, def.z, 1.8);
+    addBulliBlocker(def.x, def.z, 2.0);
+  }
+  for (const def of GAERTNEREI_P73_LAYOUT.coldFrames) {
+    addObstacle(def.x, def.z, 1.4);
+    addBulliBlocker(def.x, def.z, 1.6);
+  }
+  addObstacle(GAERTNEREI_P73_LAYOUT.shed.x, GAERTNEREI_P73_LAYOUT.shed.z, 1.6);
+  addBulliBlocker(GAERTNEREI_P73_LAYOUT.shed.x, GAERTNEREI_P73_LAYOUT.shed.z, 1.8);
+  addObstacle(GAERTNEREI_P73_LAYOUT.tank.x, GAERTNEREI_P73_LAYOUT.tank.z, 0.9);
+  addBulliBlocker(GAERTNEREI_P73_LAYOUT.tank.x, GAERTNEREI_P73_LAYOUT.tank.z, 1.1);
+  addObstacle(GAERTNEREI_P73_LAYOUT.compost.x, GAERTNEREI_P73_LAYOUT.compost.z, 1.4);
+  addBulliBlocker(GAERTNEREI_P73_LAYOUT.compost.x, GAERTNEREI_P73_LAYOUT.compost.z, 1.6);
+  addObstacle(GAERTNEREI_P73_LAYOUT.potStack.x, GAERTNEREI_P73_LAYOUT.potStack.z, 0.6);
+  addBulliBlocker(GAERTNEREI_P73_LAYOUT.potStack.x, GAERTNEREI_P73_LAYOUT.potStack.z, 0.8);
+  for (const def of GAERTNEREI_P73_LAYOUT.lamps) {
+    addObstacle(def.x, def.z, 0.3);
+    addBulliBlocker(def.x, def.z, 0.5);
+  }
+
+  /* Grafik-Detail Pfeiler 74 (Web, 1:1-Massstab): Imkerei
+     mit Schleuderhaus (First 4,30 m), 4 farbigen
+     Bienenstoecken (1,66 m), Wabenregal (2,00 m),
+     Bienen-Tranke (0,74 m), Honigschleuder (1,50 m),
+     Zaun mit Tor und 2 Hofleuchten bei (420, -250) als
+     EINE Gruppe ausserhalb des statischen Budgets
+     (isDynamicEffect), 0 PointLights, genau 46 Boxen
+     wie die PS2-Tabelle. Leuchtschild und Hofleuchten
+     folgen im Tick der Stunde mit feinem elapsed-Puls.
+     Haus, Stoecke, Regal, Tranke, Schleuder und
+     Leuchten bekommen Hindernis-Kreise;
+     Fahrbahnmitten (Kante >= 4,5 m), Gleisachse
+     (>= 11 m) und Bestands-Pfeiler (Mitte >= 25 m)
+     bleiben frei. */
+  const imkereiP74 = createImkereiP74(groundHeightAt);
+  group.add(imkereiP74);
+  addObstacle(IMKEREI_P74_LAYOUT.house.x, IMKEREI_P74_LAYOUT.house.z, 3.0);
+  addBulliBlocker(IMKEREI_P74_LAYOUT.house.x, IMKEREI_P74_LAYOUT.house.z, 3.2);
+  for (const def of IMKEREI_P74_LAYOUT.hives) {
+    addObstacle(def.x, def.z, 0.9);
+    addBulliBlocker(def.x, def.z, 1.1);
+  }
+  addObstacle(IMKEREI_P74_LAYOUT.shelf.x, IMKEREI_P74_LAYOUT.shelf.z, 1.6);
+  addBulliBlocker(IMKEREI_P74_LAYOUT.shelf.x, IMKEREI_P74_LAYOUT.shelf.z, 1.8);
+  addObstacle(IMKEREI_P74_LAYOUT.trough.x, IMKEREI_P74_LAYOUT.trough.z, 1.8);
+  addBulliBlocker(IMKEREI_P74_LAYOUT.trough.x, IMKEREI_P74_LAYOUT.trough.z, 2.0);
+  addObstacle(IMKEREI_P74_LAYOUT.extractor.x, IMKEREI_P74_LAYOUT.extractor.z, 0.9);
+  addBulliBlocker(IMKEREI_P74_LAYOUT.extractor.x, IMKEREI_P74_LAYOUT.extractor.z, 1.1);
+  for (const def of IMKEREI_P74_LAYOUT.lamps) {
+    addObstacle(def.x, def.z, 0.3);
+    addBulliBlocker(def.x, def.z, 0.5);
+  }
+
+  /* Grafik-Detail Pfeiler 75 (Web, 1:1-Massstab): Mosterei mit
+     offenem Kelter-Presshaus (First 5,40 m) und Schraubenkelter,
+     Apfelannahme mit Vordach/Theke/Leuchtschild, 3 Obstkisten-
+     stapeln mit Aepfel-Oberlagen, 3 gedeckelten Faessern,
+     Lageranbau, Holz-Zaun mit Tor und 2 Hofleuchten bei
+     (-235, 235) als EINE Gruppe ausserhalb des statischen
+     Budgets (isDynamicEffect), 0 PointLights, genau 45 Boxen
+     wie die PS2-Tabelle. Annahmeschild und Hofleuchten
+     folgen im Tick der Stunde mit feinem elapsed-Puls.
+     Presshaus, Annahme, Kisten, Faesser, Lager und Leuchten
+     bekommen Hindernis-Kreise; Fahrbahnmitten (Kante >= 4,5 m),
+     Gleisachse (>= 11 m) und Bestands-Pfeiler (Mitte >= 25 m)
+     bleiben frei. */
+  const mostereiP75 = createMostereiP75(groundHeightAt);
+  group.add(mostereiP75);
+  addObstacle(MOSTEREI_P75_LAYOUT.presshaus.x, MOSTEREI_P75_LAYOUT.presshaus.z, 5.5);
+  addBulliBlocker(MOSTEREI_P75_LAYOUT.presshaus.x, MOSTEREI_P75_LAYOUT.presshaus.z, 5.7);
+  addObstacle(MOSTEREI_P75_LAYOUT.annahme.x, MOSTEREI_P75_LAYOUT.annahme.z, 2.2);
+  addBulliBlocker(MOSTEREI_P75_LAYOUT.annahme.x, MOSTEREI_P75_LAYOUT.annahme.z, 2.4);
+  for (const def of MOSTEREI_P75_LAYOUT.crateStacks) {
+    addObstacle(def.x, def.z, 1.4);
+    addBulliBlocker(def.x, def.z, 1.6);
+  }
+  addObstacle(MOSTEREI_P75_LAYOUT.barrels.x, MOSTEREI_P75_LAYOUT.barrels.z, 1.4);
+  addBulliBlocker(MOSTEREI_P75_LAYOUT.barrels.x, MOSTEREI_P75_LAYOUT.barrels.z, 1.6);
+  addObstacle(MOSTEREI_P75_LAYOUT.storage.x, MOSTEREI_P75_LAYOUT.storage.z, 2.2);
+  addBulliBlocker(MOSTEREI_P75_LAYOUT.storage.x, MOSTEREI_P75_LAYOUT.storage.z, 2.4);
+  for (const def of MOSTEREI_P75_LAYOUT.lamps) {
     addObstacle(def.x, def.z, 0.3);
     addBulliBlocker(def.x, def.z, 0.5);
   }
@@ -34841,6 +36404,14 @@ export function buildHesepeWorld(opts = {}) {
     updateReitstallP71(reitstallP71, step, ctx.hour, elapsed);
     /* Saegewerk P72: Leuchtschild und Hofleuchten folgen der Stunde, feiner Puls ueber elapsed. */
     updateSaegewerkP72(saegewerkP72, step, ctx.hour, elapsed);
+    /* Gaertnerei P73: Hofleuchten folgen der Stunde, feiner Puls ueber elapsed. */
+    updateGaertnereiP73(gaertnereiP73, step, ctx.hour, elapsed);
+    /* Imkerei P74: Leuchtschild und Hofleuchten folgen der Stunde, feiner Puls ueber elapsed. */
+    updateImkereiP74(imkereiP74, step, ctx.hour, elapsed);
+    /* Mosterei P75: Annahmeschild und Hofleuchten folgen der Stunde, feiner Puls ueber elapsed. */
+    updateMostereiP75(mostereiP75, step, ctx.hour, elapsed);
+    /* Toepferei P76: Feuerloch, Haengeschild, Fenster und Hofleuchten folgen der Stunde, feiner Puls ueber elapsed. */
+    updateToepfereiP76(toepfereiP76, step, ctx.hour, elapsed);
     storkMesh.visible = dayUp;
     /* Wolken driften immer (auch drinnen unsichtbar durchs Dach) und
        tragen die Tagesfarbe; Bahnuebergang blinkt mit dem RB18. */
@@ -35536,6 +37107,52 @@ export function buildHesepeWorld(opts = {}) {
       gatesP72: 1,
       yardLampsP72: SAEGEWERK_P72_LAYOUT.lamps.length,
       saegewerkBoxesP72: saegewerkP72.userData.boxCount,
+      gaertnereiP73: 1,
+      greenhousesP73: 1,
+      plantingTablesP73: GAERTNEREI_P73_LAYOUT.plantingTables.length,
+      seedlingTraysP73: GAERTNEREI_P73_LAYOUT.seedlingTrays.length,
+      coldFramesP73: GAERTNEREI_P73_LAYOUT.coldFrames.length,
+      shedsP73: 1,
+      tanksP73: 1,
+      compostHeapsP73: 1,
+      potStacksP73: 1,
+      fencesP73: 1,
+      gatesP73: 1,
+      yardLampsP73: GAERTNEREI_P73_LAYOUT.lamps.length,
+      gaertnereiBoxesP73: gaertnereiP73.userData.boxCount,
+      imkereiP74: 1,
+      beeHousesP74: 1,
+      hivesP74: IMKEREI_P74_LAYOUT.hives.length,
+      combShelvesP74: 1,
+      troughsP74: 1,
+      extractorsP74: 1,
+      fencesP74: 1,
+      gatesP74: 1,
+      yardLampsP74: IMKEREI_P74_LAYOUT.lamps.length,
+      imkereiBoxesP74: imkereiP74.userData.boxCount,
+      mostereiP75: 1,
+      pressHousesP75: 1,
+      receptionCanopiesP75: 1,
+      crateStacksP75: MOSTEREI_P75_LAYOUT.crateStacks.length,
+      barrelRowsP75: 1,
+      storageAnnexesP75: 1,
+      fencesP75: 1,
+      gatesP75: 1,
+      yardLampsP75: MOSTEREI_P75_LAYOUT.lamps.length,
+      mostereiBoxesP75: mostereiP75.userData.boxCount,
+      toepfereiP76: 1,
+      kilnsP76: 1,
+      wheelStationsP76: 1,
+      dryingRacksP76: TOEPFEREI_P76_LAYOUT.dryingRacks.length,
+      marketStallsP76: 1,
+      clayHeapsP76: 1,
+      woodStacksP76: 1,
+      workHutsP76: 1,
+      fencesP76: 1,
+      gatesP76: 1,
+      yardLampsP76: TOEPFEREI_P76_LAYOUT.lamps.length,
+      toepfereiBoxesP76: toepfereiP76.userData.boxCount,
+      glowBoxesP76: toepfereiP76.userData.glowCount,
       windmuehleP67: 1,
       towerMillsP67: 1,
       sailsP67: WINDMUEHLE_P67_CFG.sails.sailCount,
@@ -35645,6 +37262,10 @@ export function buildHesepeWorld(opts = {}) {
     molkereiP70,
     reitstallP71,
     saegewerkP72,
+    gaertnereiP73,
+    imkereiP74,
+    mostereiP75,
+    toepfereiP76,
     rainVisible: () => rainMesh.visible,
     updateHighwayMeshes, updateBirdMeshes, updateCloudMeshes, updateRainMeshes
   };
