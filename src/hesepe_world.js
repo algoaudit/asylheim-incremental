@@ -341,6 +341,212 @@ export function playHesepeThunder(ctx, sfxVol, state) {
   return true;
 }
 
+/* Grafik-FX Pfeiler 4+7 (reine Regeln, ohne DOM/THREE): Bulli-Auspuff
+   und Brems-/Reifenstaub, warmgoldene Abend-Gluehwuermchen und
+   glaenzende Regen-Pfuetzen. Jedes System ist EIN InstancedMesh
+   (12/12/14 Slots), laeuft ueber eine reine Schritt-Funktion und
+   kostet 0 neue PointLights. dt wird immer geschuetzt (NaN/0 = Stillstand). */
+function fxStepSec(dt) {
+  const n = Number(dt);
+  return Number.isFinite(n) ? Math.max(0, Math.min(0.5, n)) : 0;
+}
+function fxJitter(seed) {
+  const v = Math.sin(Number(seed || 0) * 127.1 + 311.7) * 43758.5453;
+  return v - Math.floor(v);
+}
+export const BULLI_PARTICLE_CFG = {
+  count: 12, spawnSec: 0.14, lifeSec: 0.75,
+  minSpeedMs: 1.2, dustSpeedMs: 7.0, rearOffsetM: 2.2,
+  exhaustY: 0.35, dustY: 0.16, exhaustRise: 0.85, dustRise: 0.35,
+  exhaustSize0: 0.22, exhaustSize1: 0.72, dustSize0: 0.16, dustSize1: 0.5
+};
+export function createBulliParticles() {
+  const C = BULLI_PARTICLE_CFG;
+  return {
+    slots: Array.from({ length: C.count }, () => ({
+      active: false, kind: 'exhaust', x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, age: 0, life: C.lifeSec, size: 0
+    })),
+    spawnAcc: 0, cursor: 0, seed: 1, spawned: 0, time: 0
+  };
+}
+export function stepBulliParticles(state, dt, env) {
+  const C = BULLI_PARTICLE_CFG;
+  const e = env || {};
+  const step = fxStepSec(dt);
+  if (!state || !Array.isArray(state.slots)) state = createBulliParticles();
+  state.time = (Number(state.time) || 0) + step;
+  for (const s of state.slots) {
+    if (!s.active) continue;
+    s.age += step;
+    if (s.age >= s.life) { s.active = false; s.size = 0; continue; }
+    s.x += s.vx * step; s.y += s.vy * step; s.z += s.vz * step;
+    const t = s.age / s.life;
+    const isDust = s.kind === 'dust';
+    s.size = (isDust ? C.dustSize0 : C.exhaustSize0)
+      + ((isDust ? C.dustSize1 : C.exhaustSize1) - (isDust ? C.dustSize0 : C.exhaustSize0)) * t;
+  }
+  const driving = e.drivingBulli !== undefined ? !!e.drivingBulli : !!e.driving;
+  const interior = !!e.interior;
+  const speed = Math.abs(Number(e.bulliSpeed) || 0);
+  const canSpawn = driving && !interior && speed > C.minSpeedMs;
+  let spawnedExhaust = 0;
+  let spawnedDust = 0;
+  if (canSpawn) {
+    state.spawnAcc = (Number(state.spawnAcc) || 0) + step;
+    const bx = Number(e.bulliX) || 0;
+    const bz = Number(e.bulliZ) || 0;
+    const yaw = Number(e.bulliYaw !== undefined ? e.bulliYaw : e.focusYaw) || 0;
+    const fwdX = Math.sin(yaw);
+    const fwdZ = Math.cos(yaw);
+    const groundY = groundHeightAt(bx, bz);
+    const spawnOne = (kind) => {
+      for (let tries = 0; tries < C.count; tries++) {
+        const idx = state.cursor % C.count;
+        state.cursor++;
+        const s = state.slots[idx];
+        if (s.active) continue;
+        const j1 = fxJitter(state.seed * 3 + idx + 1) - 0.5;
+        const j2 = fxJitter(state.seed * 5 + idx + 7) - 0.5;
+        const isDust = kind === 'dust';
+        s.active = true; s.kind = kind; s.age = 0; s.life = C.lifeSec;
+        s.x = bx - fwdX * C.rearOffsetM + (-fwdZ) * j1 * 0.5;
+        s.z = bz - fwdZ * C.rearOffsetM + fwdX * j1 * 0.5;
+        s.y = groundY + (isDust ? C.dustY : C.exhaustY) + Math.abs(j2) * 0.08;
+        s.vx = -fwdX * 0.45 + j1 * 0.25;
+        s.vz = -fwdZ * 0.45 + j2 * 0.25;
+        s.vy = (isDust ? C.dustRise : C.exhaustRise) * (0.8 + fxJitter(state.seed + idx) * 0.4);
+        s.size = isDust ? C.dustSize0 : C.exhaustSize0;
+        state.seed++;
+        state.spawned++;
+        if (isDust) spawnedDust++; else spawnedExhaust++;
+        return true;
+      }
+      return false;
+    };
+    let guard = 0;
+    while (state.spawnAcc >= C.spawnSec && guard++ < C.count) {
+      state.spawnAcc -= C.spawnSec;
+      spawnOne('exhaust');
+      if (speed > C.dustSpeedMs) spawnOne('dust');
+    }
+  } else {
+    state.spawnAcc = 0;
+  }
+  let active = 0;
+  let exhaust = 0;
+  let dust = 0;
+  for (const s of state.slots) {
+    if (!s.active) continue;
+    active++;
+    if (s.kind === 'dust') dust++; else exhaust++;
+  }
+  return {
+    visible: driving && !interior && active > 0,
+    activeCount: active, exhaustCount: exhaust, dustCount: dust,
+    spawnedExhaust, spawnedDust, slots: state.slots
+  };
+}
+export const FIREFLY_CFG = {
+  count: 12, nightStartHour: 19, nightEndHour: 6,
+  minHeight: 1.2, maxHeight: 2.8
+};
+export function isFireflyHour(hour) {
+  const n = Number(hour);
+  if (!Number.isFinite(n)) return false;
+  const h = ((n % 24) + 24) % 24;
+  return h >= FIREFLY_CFG.nightStartHour || h < FIREFLY_CFG.nightEndHour;
+}
+export function createFireflies() {
+  const flies = [];
+  for (let i = 0; i < FIREFLY_CFG.count; i++) {
+    flies.push({
+      phase: i * 0.83 + fxJitter(i + 3) * 0.6,
+      speed: 0.35 + fxJitter(i + 1) * 0.3,
+      rx: 3 + fxJitter(i + 11) * 4,
+      rz: 2 + fxJitter(i + 23) * 3,
+      baseY: 1.5 + fxJitter(i + 37) * 0.8,
+      amp: 0.35 + fxJitter(i + 53) * 0.4
+    });
+  }
+  return {
+    flies, time: 0,
+    positions: flies.map((f) => fireflyPosAt(f, 0, 0, 0))
+  };
+}
+export function fireflyPosAt(fly, time, focusX, focusZ) {
+  const C = FIREFLY_CFG;
+  const f = fly || {};
+  const t = (Number(time) || 0) * (Number(f.speed) || 0.4) + (Number(f.phase) || 0);
+  const fx = Number(focusX) || 0;
+  const fz = Number(focusZ) || 0;
+  const x = fx + Math.sin(t) * (Number(f.rx) || 4);
+  const z = fz + Math.sin(2 * t) * (Number(f.rz) || 3) * 0.6;
+  let y = (Number(f.baseY) || 2) + Math.sin(t * 1.7 + (Number(f.phase) || 0)) * (Number(f.amp) || 0.4);
+  y = Math.max(C.minHeight, Math.min(C.maxHeight, y));
+  return { x, y, z };
+}
+export function stepFireflies(state, dt, env) {
+  const e = env || {};
+  const step = fxStepSec(dt);
+  if (!state || !Array.isArray(state.flies)) state = createFireflies();
+  state.time = (Number(state.time) || 0) + step;
+  const fx = Number(e.focusX) || 0;
+  const fz = Number(e.focusZ) || 0;
+  state.positions = state.flies.map((f) => fireflyPosAt(f, state.time, fx, fz));
+  const visible = !e.interior && isFireflyHour(e.hour);
+  return { visible, count: state.flies.length, time: state.time, positions: state.positions };
+}
+/* 14 glaenzende Regen-Pfuetzen auf Hof, Im Rehhagen und der B68.
+   Sie liegen flach auf groundHeightAt + 0.055 und trocknen nach
+   Regenende in 12 s ab (wetness 1 -> 0). */
+export const RAIN_PUDDLE_CFG = { count: 14, drySec: 12, yOffset: 0.055 };
+export const RAIN_PUDDLE_SPOTS = [
+  { id: 'hof-1', area: 'hof', x: 2, z: 14, sx: 3.2, sz: 2.1, ry: 0.4 },
+  { id: 'hof-2', area: 'hof', x: -5, z: 20, sx: 2.6, sz: 1.8, ry: 1.1 },
+  { id: 'hof-3', area: 'hof', x: 7, z: 22, sx: 2.2, sz: 1.6, ry: 2.0 },
+  { id: 'hof-4', area: 'hof', x: -2, z: 8, sx: 1.9, sz: 1.4, ry: 0.8 },
+  { id: 'reh-1', area: 'rehhagen', x: -140, z: -120, sx: 3.6, sz: 2.2, ry: 0.2 },
+  { id: 'reh-2', area: 'rehhagen', x: -260, z: -78, sx: 3.0, sz: 2.0, ry: 1.4 },
+  { id: 'reh-3', area: 'rehhagen', x: -200, z: 6, sx: 2.8, sz: 1.9, ry: 2.6 },
+  { id: 'reh-4', area: 'rehhagen', x: 60, z: -138, sx: 3.3, sz: 2.1, ry: 0.9 },
+  { id: 'reh-5', area: 'rehhagen', x: 130, z: -101, sx: 2.7, sz: 1.8, ry: 1.9 },
+  { id: 'b68-1', area: 'b68', x: HESEPE_WORLD.b68X, z: -40, sx: 4.2, sz: 2.6, ry: 0 },
+  { id: 'b68-2', area: 'b68', x: HESEPE_WORLD.b68X, z: 140, sx: 4.6, sz: 2.8, ry: 0 },
+  { id: 'b68-3', area: 'b68', x: HESEPE_WORLD.b68X, z: 240, sx: 4.0, sz: 2.5, ry: 0 },
+  { id: 'b68-4', area: 'b68', x: HESEPE_WORLD.b68X, z: 32, sx: 3.8, sz: 2.4, ry: 0 },
+  { id: 'b68-5', area: 'b68', x: HESEPE_WORLD.b68X, z: 90, sx: 3.9, sz: 2.4, ry: 0 }
+];
+export function rainPuddleYAt(x, z) {
+  return groundHeightAt(x, z) + RAIN_PUDDLE_CFG.yOffset;
+}
+export function createRainPuddles() {
+  return {
+    wetness: 0, time: 0,
+    spots: RAIN_PUDDLE_SPOTS.map((s) => ({ ...s }))
+  };
+}
+export function stepRainPuddles(state, dt, env) {
+  const e = env || {};
+  const step = fxStepSec(dt);
+  if (!state || !Array.isArray(state.spots)) state = createRainPuddles();
+  state.time = (Number(state.time) || 0) + step;
+  const raining = !!e.raining;
+  const fxOn = e.rainFxOn !== false;
+  const interior = !!e.interior;
+  if (raining && fxOn && !interior) {
+    state.wetness = 1;
+  } else if (!interior) {
+    state.wetness = Math.max(0, (Number(state.wetness) || 0) - step / RAIN_PUDDLE_CFG.drySec);
+  }
+  const rawWetness = Math.max(0, Math.min(1, Number(state.wetness) || 0));
+  const wetness = rawWetness < 0.001 ? 0 : rawWetness;
+  state.wetness = wetness;
+  return {
+    visible: !interior && fxOn && wetness > 0,
+    wetness, scale: wetness, count: state.spots.length
+  };
+}
+
 /* Orte und Wegweiser der echten Hesepe-Geografie. */
 export const HESEPE_POIS = [
   { id: 'lab', label: 'LAB Bramsche-Hesepe', x: 0, z: 0 },
@@ -3372,6 +3578,90 @@ export function buildHesepeWorld(opts = {}) {
   }
   updateRainMeshes(0, 0, 0, 0, 0);
 
+  /* Grafik-FX Pfeiler 4+7 als Meshes: je EIN InstancedMesh (12/12/14),
+     alle dynamische Effekte (nicht im statischen Budget), 0 PointLights.
+     Unsichtbar = 0 GPU-Last: Tick zeigt sie nur bei Bedarf. */
+  const bulliParticleState = createBulliParticles();
+  const bulliParticleMesh = new THREE.InstancedMesh(
+    new THREE.SphereGeometry(1, 8, 6),
+    new THREE.MeshBasicMaterial({ color: 0xe9e5da, transparent: true, opacity: 0.32, depthWrite: false }),
+    BULLI_PARTICLE_CFG.count
+  );
+  bulliParticleMesh.name = 'hesepe-bulli-particles';
+  bulliParticleMesh.frustumCulled = false;
+  bulliParticleMesh.castShadow = false;
+  bulliParticleMesh.receiveShadow = false;
+  bulliParticleMesh.visible = false;
+  group.add(bulliParticleMesh);
+  const bulliFxDummy = new THREE.Object3D();
+  const bulliFxCol = new THREE.Color();
+  function syncBulliParticleMeshes() {
+    for (let i = 0; i < bulliParticleState.slots.length; i++) {
+      const s = bulliParticleState.slots[i];
+      if (s.active) {
+        bulliFxDummy.position.set(s.x, s.y, s.z);
+        bulliFxDummy.scale.setScalar(Math.max(0.01, s.size));
+        bulliFxDummy.rotation.set(0, 0, 0);
+        bulliParticleMesh.setColorAt(i, bulliFxCol.setHex(s.kind === 'dust' ? 0xcbb894 : 0xe9e5da));
+      } else {
+        bulliFxDummy.position.set(0, -10, 0);
+        bulliFxDummy.scale.setScalar(0.0001);
+        bulliFxDummy.rotation.set(0, 0, 0);
+      }
+      bulliFxDummy.updateMatrix();
+      bulliParticleMesh.setMatrixAt(i, bulliFxDummy.matrix);
+    }
+    bulliParticleMesh.instanceMatrix.needsUpdate = true;
+    if (bulliParticleMesh.instanceColor) bulliParticleMesh.instanceColor.needsUpdate = true;
+  }
+  syncBulliParticleMeshes();
+
+  const fireflyState = createFireflies();
+  const fireflyMat = new THREE.MeshStandardMaterial({
+    color: 0x8a6a2a, emissive: 0xffc65c, emissiveIntensity: 2.4, roughness: 0.4, metalness: 0
+  });
+  const fireflyMesh = new THREE.InstancedMesh(
+    new THREE.SphereGeometry(0.07, 8, 6), fireflyMat, FIREFLY_CFG.count
+  );
+  fireflyMesh.name = 'hesepe-fireflies';
+  fireflyMesh.frustumCulled = false;
+  fireflyMesh.castShadow = false;
+  fireflyMesh.receiveShadow = false;
+  fireflyMesh.visible = false;
+  group.add(fireflyMesh);
+  function syncFireflyMeshes() {
+    for (let i = 0; i < fireflyState.positions.length; i++) {
+      const p = fireflyState.positions[i];
+      const pulse = 1 + Math.sin(fireflyState.time * 3 + i * 1.7) * 0.25;
+      setInst(fireflyMesh, i, p.x, p.y, p.z, 0, pulse, pulse, pulse);
+    }
+    fireflyMesh.instanceMatrix.needsUpdate = true;
+  }
+  syncFireflyMeshes();
+
+  const rainPuddleState = createRainPuddles();
+  const puddleGeo = new THREE.CircleGeometry(1, 20);
+  puddleGeo.rotateX(-Math.PI / 2);
+  const rainPuddleMesh = new THREE.InstancedMesh(
+    puddleGeo,
+    new THREE.MeshStandardMaterial({ color: 0x9fc4d8, roughness: 0.12, metalness: 0.6, transparent: true, opacity: 0.7 }),
+    RAIN_PUDDLE_CFG.count
+  );
+  rainPuddleMesh.name = 'hesepe-rain-puddles';
+  rainPuddleMesh.frustumCulled = false;
+  rainPuddleMesh.castShadow = false;
+  rainPuddleMesh.receiveShadow = true;
+  rainPuddleMesh.visible = false;
+  group.add(rainPuddleMesh);
+  function syncRainPuddleMeshes() {
+    const scale = Math.max(0.0001, rainPuddleState.wetness);
+    rainPuddleState.spots.forEach((spot, i) => {
+      setInst(rainPuddleMesh, i, spot.x, rainPuddleYAt(spot.x, spot.z), spot.z, spot.ry, spot.sx * scale, 1, spot.sz * scale);
+    });
+    rainPuddleMesh.instanceMatrix.needsUpdate = true;
+  }
+  syncRainPuddleMeshes();
+
   /* Pass: 2 Windraeder auf den Suedwest-Feldern, B68-Schilderbruecke
      noerdlich der Anschlussstelle und warmgoldene Abendfenster an
      Kirche, Bahnhof und Sonderpostenmarkt. Ultrakompakt: Tuerme,
@@ -3901,6 +4191,28 @@ export function buildHesepeWorld(opts = {}) {
       try { playHesepeThunder(ctx.audioCtx, ctx.sfxVol === undefined ? 1 : ctx.sfxVol, lightningState); }
       catch { /* Donner ist optional */ }
     }
+    /* Grafik-FX Pfeiler 4+7: Bulli-Partikel, Gluehwuermchen und
+       Regen-Pfuetzen laufen rein ueber ctx (drivingBulli/driving,
+       bulliX/Z, bulliYaw/focusYaw, bulliSpeed, hour, raining,
+       rainFxOn, interior) und bleiben unsichtbar bei 0 GPU-Last. */
+    const drivingBulliNow = ctx.drivingBulli !== undefined ? !!ctx.drivingBulli : !!ctx.driving;
+    const bulliYawNow = ctx.bulliYaw !== undefined ? (Number(ctx.bulliYaw) || 0) : (Number(ctx.focusYaw) || 0);
+    const bpNow = stepBulliParticles(bulliParticleState, step, {
+      drivingBulli: drivingBulliNow, interior: !!ctx.interior,
+      bulliX: ctx.bulliX, bulliZ: ctx.bulliZ, bulliYaw: bulliYawNow, bulliSpeed: ctx.bulliSpeed
+    });
+    bulliParticleMesh.visible = bpNow.visible;
+    if (bpNow.visible) syncBulliParticleMeshes();
+    const ffNow = stepFireflies(fireflyState, step, {
+      hour: ctx.hour, interior: !!ctx.interior, focusX: fx, focusZ: fz
+    });
+    fireflyMesh.visible = ffNow.visible;
+    if (ffNow.visible) syncFireflyMeshes();
+    const rpNow = stepRainPuddles(rainPuddleState, step, {
+      raining: ctx.raining, rainFxOn: ctx.rainFxOn, interior: !!ctx.interior
+    });
+    rainPuddleMesh.visible = rpNow.visible;
+    if (rpNow.visible) syncRainPuddleMeshes();
     const zone = zoneAt(fx, fz);
     if (bannerT > 0) {
       bannerT -= step;
@@ -3976,6 +4288,17 @@ export function buildHesepeWorld(opts = {}) {
         segments: p.segments.map((s) => Math.round(s.rotY * 1000) / 1000)
       })),
       shopNeons: shopNeonBars.map((b) => ({ id: b.id, intensity: b.intensity })),
+      bulliParticles: {
+        visible: bulliParticleMesh.visible,
+        active: bulliParticleState.slots.filter((s) => s.active).length,
+        dust: bulliParticleState.slots.filter((s) => s.active && s.kind === 'dust').length
+      },
+      fireflies: { visible: fireflyMesh.visible, count: FIREFLY_CFG.count },
+      rainPuddles: {
+        visible: rainPuddleMesh.visible,
+        wetness: Math.round((rainPuddleState.wetness || 0) * 100) / 100,
+        count: RAIN_PUDDLE_CFG.count
+      },
       contract: contractSnapshot(contractState),
       contractRing: contractRing.visible
         ? { x: contractRing.position.x, z: contractRing.position.z }
@@ -3990,6 +4313,7 @@ export function buildHesepeWorld(opts = {}) {
     let n = o;
     while (n) {
       if (n === rainMesh || n === bargeGroup || n === tractorGroup || n === storkMesh || n === ruralTrackGroup || n === flagGroup || n === neonGroup) return true;
+      if (n === bulliParticleMesh || n === fireflyMesh || n === rainPuddleMesh) return true;
       n = n.parent;
     }
     return false;
@@ -4018,7 +4342,9 @@ export function buildHesepeWorld(opts = {}) {
       roadMarkings: roadMarkings.length,
       flagPoles: flagState.poles.length,
       flagSegments: flagState.poles.reduce((n, p) => n + p.segments.length, 0),
-      shopNeons: shopNeonBars.length
+      shopNeons: shopNeonBars.length,
+      bulliParticles: BULLI_PARTICLE_CFG.count, fireflies: FIREFLY_CFG.count,
+      rainPuddles: RAIN_PUDDLE_CFG.count
     },
     cars: hwCars, bus: busState, train: trainState, birds,
     clouds: cloudClusters, lanternPts,
@@ -4041,6 +4367,10 @@ export function buildHesepeWorld(opts = {}) {
     gantry: gantryGroup, gantryBoard,
     eveningWindows: eveningWindowMesh, eveningWindowMat,
     rainMesh, rainDrops, lightningState, cloudMesh,
+    bulliParticleMesh, bulliParticles: bulliParticleState,
+    fireflyMesh, fireflies: fireflyState, fireflyMat,
+    rainPuddleMesh, rainPuddles: rainPuddleState,
+    syncBulliParticleMeshes, syncFireflyMeshes, syncRainPuddleMeshes,
     canalBarge: bargeState, farmTractor: tractorState, birdFlock: flockState,
     bargeGroup, tractorGroup, storkMesh, bargeLightMat, tractorLampMat, syncRuralWorld,
     roadMarkingMesh: markingMesh, dashMesh: markingMesh, roadMarkings,

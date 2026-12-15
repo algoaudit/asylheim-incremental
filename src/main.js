@@ -10245,7 +10245,7 @@ function animate() {
       focusX: B.driving ? B.x : player.position.x,
       focusZ: B.driving ? B.z : player.position.z,
       focusYaw: B.driving ? B.yaw : viewYaw,
-      bulliX: B.x, bulliZ: B.z, driving: B.driving,
+      bulliX: B.x, bulliZ: B.z, driving: B.driving, drivingBulli: B.driving, bulliYaw: B.yaw,
       discoveryMask: S.hesepeDiscoveryMask || 0,
       hour: clockHourForPhase((DAY_PHASE + elapsedGlobal / DAY_PERIOD) % 1),
       dayElev, interior: !!currentInteriorId, elapsed: elapsedGlobal, skyDome,
