@@ -342,7 +342,7 @@ def _tone(out, t0, dur, freq, amp, harmonics, decay=4.0, attack=0.01):
     n = min(n, len(out) - n0)
     t = np.arange(n) / SR
     env = (1.0 - np.exp(-decay * t)) * np.exp(-decay * 0.55 * t)
-    a = max(1, int(attack * SR))
+    a = min(n, max(1, int(attack * SR)))
     if a > 1:
         env[:a] *= np.linspace(0.0, 1.0, a)
     sig = np.zeros(n)
