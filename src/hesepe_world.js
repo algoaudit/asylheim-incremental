@@ -730,6 +730,184 @@ export function birdsStep(birds, t) {
   return birds;
 }
 
+/* ---- Lebendige laendliche Welt: Stichkanal-Binnenschiff, Feld-Traktor
+   mit Anhaenger und kreisende Stoerche. Reine, dt-basierte Simulationen
+   (dt geclampt [0, 0.1], NaN-sicher, deterministisch ohne DOM); die
+   3D-Bauten in buildHesepeWorld spiegeln nur den Zustand. 0 neue
+   PointLights: Positions- und Scheinwerferlicht laufen nur ueber
+   emissiveIntensity, abends bei hour >= 19 || hour < 6. ---- */
+function ruralClampDt(dt) {
+  const d = Number(dt);
+  return Number.isFinite(d) ? Math.max(0, Math.min(0.1, d)) : 0;
+}
+export function ruralLightOnAt(hour) {
+  const h = Number(hour);
+  if (!Number.isFinite(h)) return false;
+  const hh = ((h % 24) + 24) % 24;
+  return hh >= 19 || hh < 6;
+}
+function ruralAngleLerp(a, b, t) {
+  let d = (Number(b) - Number(a)) % (Math.PI * 2);
+  if (!Number.isFinite(d)) return Number(a) || 0;
+  if (d > Math.PI) d -= Math.PI * 2;
+  if (d < -Math.PI) d += Math.PI * 2;
+  return a + d * Math.max(0, Math.min(1, Number(t) || 0));
+}
+
+/* Binnenschiff auf dem Stichkanal (x = canalX, Wasser 13 m breit):
+   ruhige Fahrt mit ~2.4 m/s zwischen zMin und zMax noerdlich der
+   B218-Brücke (z = 140), sanftes Abbremsen und Wenden an den Enden. */
+export const CANAL_BARGE_CFG = {
+  x: HESEPE_WORLD.canalX, zMin: -560, zMax: 92, cruise: 2.4,
+  hullW: 5.6, hullL: 28, turnZone: 52
+};
+export function createCanalBarge() {
+  return {
+    x: CANAL_BARGE_CFG.x, z: -420, dir: 1, speed: 0, yaw: 0,
+    turns: 0, lightOn: false, wake: 0
+  };
+}
+export function canalBargeLightAt(hour) { return ruralLightOnAt(hour); }
+export function stepCanalBarge(state, dt, hour) {
+  const step = ruralClampDt(dt);
+  const C = CANAL_BARGE_CFG;
+  if (hour !== undefined) state.lightOn = ruralLightOnAt(hour);
+  const distToEnd = state.dir > 0 ? C.zMax - state.z : state.z - C.zMin;
+  const zone = Math.max(0, Math.min(1, distToEnd / C.turnZone));
+  const ease = 0.22 + 0.78 * (zone * zone * (3 - 2 * zone));
+  const target = C.cruise * ease;
+  state.speed += (target - state.speed) * Math.min(1, step * 0.8);
+  state.z += state.dir * state.speed * step;
+  if (state.dir > 0 && state.z >= C.zMax) {
+    state.z = C.zMax; state.dir = -1; state.turns++;
+  } else if (state.dir < 0 && state.z <= C.zMin) {
+    state.z = C.zMin; state.dir = 1; state.turns++;
+  }
+  state.yaw = ruralAngleLerp(state.yaw, state.dir > 0 ? 0 : Math.PI, Math.min(1, step * 2.2));
+  state.x = C.x;
+  state.wake = Math.max(0, Math.min(1, state.speed / C.cruise));
+  return state;
+}
+
+/* Niedersachsen-Traktor auf geschlossener Feldschleife im Norden:
+   Rechteck (-30,-244)-(120,-244)-(120,-214)-(-30,-214) mit Catmull-Rom-
+   Rundung (Kanten woelben ~5 m aus), abseits B68, LAB-Zaun, Haeusern
+   und Heckenbaeumen, exakt auf groundHeightAt. */
+export const FARM_TRACTOR_LOOP = [
+  { x: -30, z: -244 }, { x: 120, z: -244 }, { x: 120, z: -214 }, { x: -30, z: -214 }
+];
+export const FARM_TRACTOR_CFG = { speed: 4.2 };
+let farmTractorPathCache = null;
+function farmTractorPath() {
+  if (farmTractorPathCache) return farmTractorPathCache;
+  const pts = FARM_TRACTOR_LOOP;
+  const n = pts.length;
+  const dense = [];
+  const per = 24;
+  for (let i = 0; i < n; i++) {
+    const p0 = pts[(i - 1 + n) % n];
+    const p1 = pts[i];
+    const p2 = pts[(i + 1) % n];
+    const p3 = pts[(i + 2) % n];
+    for (let j = 0; j < per; j++) {
+      const t = j / per;
+      const t2 = t * t;
+      const t3 = t2 * t;
+      dense.push({
+        x: 0.5 * (2 * p1.x + (-p0.x + p2.x) * t + (2 * p0.x - 5 * p1.x + 4 * p2.x - p3.x) * t2 + (-p0.x + 3 * p1.x - 3 * p2.x + p3.x) * t3),
+        z: 0.5 * (2 * p1.z + (-p0.z + p2.z) * t + (2 * p0.z - 5 * p1.z + 4 * p2.z - p3.z) * t2 + (-p0.z + 3 * p1.z - 3 * p2.z + p3.z) * t3)
+      });
+    }
+  }
+  const cum = [0];
+  for (let i = 0; i < dense.length; i++) {
+    const a = dense[i];
+    const b = dense[(i + 1) % dense.length];
+    cum.push(cum[i] + Math.hypot(b.x - a.x, b.z - a.z));
+  }
+  farmTractorPathCache = { pts: dense, cum, total: cum[cum.length - 1] };
+  return farmTractorPathCache;
+}
+export function farmTractorLoopLength() {
+  return Math.round(farmTractorPath().total * 100) / 100;
+}
+export function farmTractorPosAt(s) {
+  const path = farmTractorPath();
+  const total = path.total;
+  let d = Number(s) || 0;
+  d = ((d % total) + total) % total;
+  let i = 0;
+  while (i < path.cum.length - 2 && path.cum[i + 1] <= d) i++;
+  const a = path.pts[i % path.pts.length];
+  const b = path.pts[(i + 1) % path.pts.length];
+  const segLen = Math.max(0.001, path.cum[i + 1] - path.cum[i]);
+  const t = Math.max(0, Math.min(1, (d - path.cum[i]) / segLen));
+  return {
+    x: a.x + (b.x - a.x) * t, z: a.z + (b.z - a.z) * t,
+    yaw: Math.atan2(b.x - a.x, b.z - a.z), total
+  };
+}
+export function createFarmTractor() {
+  const p = farmTractorPosAt(0);
+  return {
+    s: 0, x: p.x, z: p.z, yaw: p.yaw, y: groundHeightAt(p.x, p.z),
+    wheelSpin: 0, lightOn: false
+  };
+}
+export function farmTractorLightAt(hour) { return ruralLightOnAt(hour); }
+export function stepFarmTractor(state, dt, hour) {
+  const step = ruralClampDt(dt);
+  if (hour !== undefined) state.lightOn = ruralLightOnAt(hour);
+  const path = farmTractorPath();
+  state.s = (((Number(state.s) || 0) + FARM_TRACTOR_CFG.speed * step) % path.total + path.total) % path.total;
+  const p = farmTractorPosAt(state.s);
+  state.x = p.x;
+  state.z = p.z;
+  state.yaw = ruralAngleLerp(state.yaw, p.yaw, Math.min(1, step * 3.5));
+  state.y = groundHeightAt(p.x, p.z);
+  state.wheelSpin = (state.wheelSpin || 0) + FARM_TRACTOR_CFG.speed * step / 0.55;
+  return state;
+}
+
+/* Sechs kreisende Stoerche ueber Hesepe-Ackerfluren und Stichkanal:
+   weite Ellipse (x 60..570 kreuzt den Kanal bei 460), 26..38 m hoch,
+   leichter Fluegelschlag. Die Ellipsenmitte kreuzt Kanal und Felder. */
+export const STORK_FLOCK_CFG = {
+  count: 6, cx: 315, cz: -95, rx: 255, rz: 148, omega: 0.055, minY: 26, maxY: 38
+};
+export function createBirdFlock() {
+  const C = STORK_FLOCK_CFG;
+  const birds = [];
+  for (let i = 0; i < C.count; i++) {
+    birds.push({
+      phase: i * 0.42, rScale: 0.9 + i * 0.035, hBase: 29.5 + (i % 3) * 2.2,
+      flapPhase: i * 1.7, flapFreq: 3.4 + (i % 3) * 0.5,
+      x: C.cx, y: 30, z: C.cz, heading: 0, flap: 0
+    });
+  }
+  const state = { birds, elapsed: 0 };
+  stepBirdFlock(state, 0);
+  return state;
+}
+export function stepBirdFlock(state, dt) {
+  const step = ruralClampDt(dt);
+  const C = STORK_FLOCK_CFG;
+  state.elapsed = (Number(state.elapsed) || 0) + step;
+  const t = state.elapsed;
+  for (const b of state.birds || []) {
+    const a = b.phase + t * C.omega;
+    const rx = C.rx * b.rScale;
+    const rz = C.rz * b.rScale;
+    b.x = C.cx + Math.cos(a) * rx;
+    b.z = C.cz + Math.sin(a) * rz;
+    b.y = b.hBase + Math.sin(t * 0.55 + b.phase * 3) * 1.7;
+    b.heading = Math.atan2(-Math.sin(a) * rx, Math.cos(a) * rz);
+    b.flapPhase += step * b.flapFreq;
+    b.flap = Math.sin(b.flapPhase) * 0.8;
+  }
+  return state;
+}
+
 /* ---- Lebendige Welt: Wolken, deutsche Schilder, Bahnuebergang,
    Laternen-Gluehen und GPS-Wegpunkt. Alle Funktionen rein und ohne
    DOM pruefbar; die 3D-Bauten unten nutzen InstancedMesh. ---- */
@@ -2461,6 +2639,180 @@ export function buildHesepeWorld(opts = {}) {
   }
   updateBirdMeshes(0);
 
+  /* Lebendige laendliche Welt (wt-94): Stichkanal-Binnenschiff, Feld-
+     Traktor mit rotem Anhaenger und sechs kreisende Stoerche. Reine
+     Fahrzeuggruppen plus EIN Dreiecksnetz fuer die Stoerche; Licht nur
+     ueber emissiveIntensity (0 neue PointLights). Wie der Regen sind
+     diese bewegten Effekte im statischen Mesh-Budget ausgenommen. */
+  const ruralTrackGroup = new THREE.Group();
+  ruralTrackGroup.name = 'hesepe-rural-tracks';
+  group.add(ruralTrackGroup);
+  {
+    /* Feldweg folgt der gerundeten Catmull-Rom-Schleife des Traktors. */
+    const dirtMat = stdMat(0x8a7350, 1, 0);
+    const dense = farmTractorPath().pts;
+    for (let i = 0; i < dense.length; i += 3) {
+      const a = dense[i];
+      const b = dense[(i + 3) % dense.length];
+      roadStrip(ruralTrackGroup, a.x, a.z, b.x, b.z, 4.5, 0.02, dirtMat);
+    }
+  }
+  const bargeState = createCanalBarge();
+  const bargeGroup = new THREE.Group();
+  bargeGroup.name = 'hesepe-canal-barge';
+  const bargeLightMat = new THREE.MeshStandardMaterial({
+    color: 0x8a7a5a, emissive: 0xffc26b, emissiveIntensity: 0, roughness: 0.4, metalness: 0.05
+  });
+  let wakeMesh = null;
+  {
+    const hullMat = stdMat(0x3d4348, 0.6, 0.35);
+    const rustMat = stdMat(0x7a3b2a, 0.8, 0.1);
+    const cargoMat = stdMat(0xc2a35a, 1, 0);
+    boxMesh(bargeGroup, 5.6, 0.7, 28, rustMat, 0, 0.35, 0).castShadow = true;
+    boxMesh(bargeGroup, 5.6, 0.8, 28, hullMat, 0, 1.1, 0).castShadow = true;
+    const bow = boxMesh(bargeGroup, 4.0, 1.5, 4.0, rustMat, 0, 0.72, 15.2);
+    bow.rotation.y = Math.PI / 4;
+    bow.castShadow = true;
+    boxMesh(bargeGroup, 4.4, 0.85, 15, cargoMat, 0, 1.85, 2).castShadow = true;
+    boxMesh(bargeGroup, 3.4, 0.5, 12, cargoMat, 0, 2.4, 2).castShadow = true;
+    boxMesh(bargeGroup, 4.2, 2.3, 4.6, HM.white, 0, 2.6, -10.8).castShadow = true;
+    boxMesh(bargeGroup, 4.3, 0.7, 4.7, HM.dark, 0, 3.15, -10.8);
+    boxMesh(bargeGroup, 4.5, 0.25, 4.9, rustMat, 0, 3.85, -10.8).castShadow = true;
+    const funnel = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.38, 1.2, 10), HM.dark);
+    funnel.position.set(0, 4.4, -12.2);
+    funnel.castShadow = true;
+    bargeGroup.add(funnel);
+    const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 1.0, 6), HM.guard);
+    mast.position.set(0, 4.35, -9.6);
+    bargeGroup.add(mast);
+    const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.17, 10, 8), bargeLightMat);
+    lamp.name = 'hesepe-barge-light';
+    lamp.position.set(0, 4.9, -9.6);
+    bargeGroup.add(lamp);
+    wakeMesh = new THREE.Mesh(
+      new THREE.BoxGeometry(3.4, 0.04, 5),
+      new THREE.MeshBasicMaterial({ color: 0xe8f2f2, transparent: true, opacity: 0.3, depthWrite: false })
+    );
+    wakeMesh.name = 'hesepe-barge-wake';
+    wakeMesh.position.set(0, 0.08, 17.5);
+    wakeMesh.castShadow = false;
+    wakeMesh.receiveShadow = false;
+    bargeGroup.add(wakeMesh);
+  }
+  group.add(bargeGroup);
+  const tractorState = createFarmTractor();
+  const tractorGroup = new THREE.Group();
+  tractorGroup.name = 'hesepe-farm-tractor';
+  const tractorLampMat = new THREE.MeshStandardMaterial({
+    color: 0x9a917a, emissive: 0xffe9a8, emissiveIntensity: 0, roughness: 0.35, metalness: 0.05
+  });
+  const tractorWheels = [];
+  {
+    const greenMat = stdMat(0x2f7a34, 0.55, 0.25);
+    const redMat = stdMat(0xb23a2e, 0.6, 0.15);
+    const cargoMat = stdMat(0xc2a35a, 1, 0);
+    boxMesh(tractorGroup, 1.7, 0.5, 4.6, HM.dark, 0, 0.85, 0).castShadow = true;
+    boxMesh(tractorGroup, 1.8, 0.95, 2.4, greenMat, 0, 1.35, 1.35).castShadow = true;
+    boxMesh(tractorGroup, 1.5, 0.7, 0.15, HM.dark, 0, 1.25, 2.58);
+    boxMesh(tractorGroup, 1.9, 0.7, 1.8, greenMat, 0, 1.35, -1.1).castShadow = true;
+    boxMesh(tractorGroup, 1.85, 1.35, 1.7, HM.dark, 0, 2.15, -1.1).castShadow = true;
+    boxMesh(tractorGroup, 2.0, 0.18, 1.9, greenMat, 0, 2.9, -1.1).castShadow = true;
+    for (const sx of [-1, 1]) boxMesh(tractorGroup, 0.5, 0.15, 2.2, greenMat, sx * 1.05, 1.78, -1.5);
+    const exhaust = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 1.6, 8), HM.guard);
+    exhaust.position.set(0.75, 2.2, 0.6);
+    tractorGroup.add(exhaust);
+    const wheelGeo = (r, w) => {
+      const g = new THREE.CylinderGeometry(r, r, w, 14);
+      g.rotateZ(Math.PI / 2);
+      return g;
+    };
+    const addWheel = (parent, r, w, x, y, z) => {
+      const m = new THREE.Mesh(wheelGeo(r, w), HM.dark);
+      m.position.set(x, y, z);
+      m.castShadow = true;
+      parent.add(m);
+      tractorWheels.push({ mesh: m, r });
+      return m;
+    };
+    addWheel(tractorGroup, 0.55, 0.4, -1.02, 0.55, 1.7);
+    addWheel(tractorGroup, 0.55, 0.4, 1.02, 0.55, 1.7);
+    addWheel(tractorGroup, 0.88, 0.5, -1.08, 0.88, -1.55);
+    addWheel(tractorGroup, 0.88, 0.5, 1.08, 0.88, -1.55);
+    for (const sx of [-1, 1]) {
+      const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.13, 10, 8), tractorLampMat);
+      lamp.name = 'hesepe-tractor-headlight';
+      lamp.position.set(sx * 0.62, 1.45, 2.6);
+      tractorGroup.add(lamp);
+    }
+    boxMesh(tractorGroup, 0.18, 0.18, 1.8, HM.dark, 0, 0.8, -3.4);
+    const trailer = new THREE.Group();
+    trailer.name = 'hesepe-farm-trailer';
+    trailer.position.set(0, 0, -4.9);
+    tractorGroup.add(trailer);
+    boxMesh(trailer, 2.1, 0.25, 3.4, redMat, 0, 1.05, 0).castShadow = true;
+    boxMesh(trailer, 0.12, 0.75, 3.4, redMat, -1.0, 1.5, 0);
+    boxMesh(trailer, 0.12, 0.75, 3.4, redMat, 1.0, 1.5, 0);
+    boxMesh(trailer, 2.1, 0.75, 0.12, redMat, 0, 1.5, 1.65);
+    boxMesh(trailer, 2.1, 0.75, 0.12, redMat, 0, 1.5, -1.65);
+    boxMesh(trailer, 1.7, 0.55, 2.9, cargoMat, 0, 1.65, 0).castShadow = true;
+    addWheel(trailer, 0.52, 0.38, -1.08, 0.52, -0.4);
+    addWheel(trailer, 0.52, 0.38, 1.08, 0.52, -0.4);
+  }
+  group.add(tractorGroup);
+  const flockState = createBirdFlock();
+  const storkPositions = new Float32Array(flockState.birds.length * 6 * 3);
+  const storkColors = new Float32Array(flockState.birds.length * 6 * 3);
+  const storkGeo = new THREE.BufferGeometry();
+  storkGeo.setAttribute('position', new THREE.BufferAttribute(storkPositions, 3));
+  storkGeo.setAttribute('color', new THREE.BufferAttribute(storkColors, 3));
+  const storkMesh = new THREE.Mesh(
+    storkGeo,
+    new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide })
+  );
+  storkMesh.name = 'hesepe-storks';
+  storkMesh.frustumCulled = false;
+  group.add(storkMesh);
+  function updateStorkMeshes() {
+    const arr = storkGeo.attributes.position.array;
+    const col = storkGeo.attributes.color.array;
+    flockState.birds.forEach((b, i) => {
+      const o = i * 18;
+      const hx = Math.sin(b.heading);
+      const hz = Math.cos(b.heading);
+      const px = Math.cos(b.heading);
+      const pz = -Math.sin(b.heading);
+      const wing = 2.7;
+      const tipLift = b.flap * 1.4;
+      const lx = b.x - px * wing;
+      const lz = b.z - pz * wing;
+      const rx2 = b.x + px * wing;
+      const rz2 = b.z + pz * wing;
+      arr.set([lx, b.y + tipLift, lz, rx2, b.y + tipLift, rz2, b.x + hx * 1.3, b.y, b.z + hz * 1.3], o);
+      arr.set([lx, b.y + tipLift, lz, b.x - hx * 1.0, b.y, b.z - hz * 1.0, rx2, b.y + tipLift, rz2], o + 9);
+      col.set([0.16, 0.16, 0.16, 0.16, 0.16, 0.16, 0.95, 0.94, 0.9], o);
+      col.set([0.16, 0.16, 0.16, 0.95, 0.94, 0.9, 0.16, 0.16, 0.16], o + 9);
+    });
+    storkGeo.attributes.position.needsUpdate = true;
+    storkGeo.attributes.color.needsUpdate = true;
+  }
+  function syncRuralWorld(step, hour) {
+    stepCanalBarge(bargeState, step, hour);
+    bargeGroup.position.set(bargeState.x, Math.sin(bargeState.z * 0.12) * 0.045, bargeState.z);
+    bargeGroup.rotation.y = bargeState.yaw;
+    bargeLightMat.emissiveIntensity = bargeState.lightOn ? 2.6 : 0.05;
+    wakeMesh.material.opacity = 0.1 + bargeState.wake * 0.4;
+    wakeMesh.scale.set(1, 1, 0.6 + bargeState.wake * 0.9);
+    wakeMesh.visible = bargeState.wake > 0.05;
+    stepFarmTractor(tractorState, step, hour);
+    tractorGroup.position.set(tractorState.x, tractorState.y, tractorState.z);
+    tractorGroup.rotation.y = tractorState.yaw;
+    for (const w of tractorWheels) w.mesh.rotation.x = tractorState.wheelSpin * (0.55 / w.r);
+    tractorLampMat.emissiveIntensity = tractorState.lightOn ? 2.8 : 0.07;
+    stepBirdFlock(flockState, step);
+    updateStorkMeshes();
+  }
+  syncRuralWorld(0, undefined);
+
   // Ziehende Wolken: 14 Cluster (je 3 weiche Puffs) in EINEM
   // InstancedMesh bei 115..160 m. Der Tick driftet sie langsam im Wind
   // und toent sie nach Tageszeit (Abendrot golden/rosa, nachts dunkel).
@@ -2901,6 +3253,18 @@ export function buildHesepeWorld(opts = {}) {
     g.fillRect(mx(busState.x) - 4, mz(busState.z) - 3, 8, 6);
     g.fillStyle = '#c23b2a';
     g.fillRect(mx(W.railX) - 2, mz(trainState.z - 21) - 1, 4, (42 / 1400) * Hpx);
+    /* Binnenschiff als hellblaues Symbol auf dem Stichkanal, Traktor gruen. */
+    g.save();
+    g.translate(mx(bargeState.x), mz(bargeState.z));
+    g.rotate(bargeState.yaw);
+    g.fillStyle = '#7fd4ff';
+    g.fillRect(-2, -7, 4, 14);
+    g.strokeStyle = '#ffffff';
+    g.lineWidth = 1;
+    g.strokeRect(-2, -7, 4, 14);
+    g.restore();
+    g.fillStyle = '#3ddc68';
+    g.fillRect(mx(tractorState.x) - 3, mz(tractorState.z) - 3, 6, 6);
     if (ctx.bulliX !== undefined) {
       g.fillStyle = '#ff8c42';
       g.beginPath(); g.arc(mx(ctx.bulliX), mz(ctx.bulliZ), 4, 0, Math.PI * 2); g.fill();
@@ -2991,6 +3355,10 @@ export function buildHesepeWorld(opts = {}) {
     const dayUp = !ctx.interior && Number(ctx.dayElev || 1) > 0.18;
     birdMesh.visible = dayUp;
     if (dayUp) updateBirdMeshes(elapsed);
+    /* Lebendige laendliche Welt: Schiff, Traktor und Stoerche ruhen im
+       Innenraum (kein GPU-Aufwand drinnen), draussen dt-basiert. */
+    if (!ctx.interior) syncRuralWorld(step, ctx.hour);
+    storkMesh.visible = dayUp;
     /* Wolken driften immer (auch drinnen unsichtbar durchs Dach) und
        tragen die Tagesfarbe; Bahnuebergang blinkt mit dem RB18. */
     updateCloudMeshes(step, ctx.dayElev === undefined ? 1 : ctx.dayElev, ctx.hour);
@@ -3062,6 +3430,19 @@ export function buildHesepeWorld(opts = {}) {
       cars: hwCars.map((c) => ({ road: c.road, ...highwayCarPos(c), kmh: Math.round(c.speed * 3.6) })),
       bus: { x: busState.x, z: busState.z, dwellAt: busState.dwellT > 0 ? busState.dwellAt : null, dwellLeft: Math.round(busState.dwellT * 10) / 10 },
       train: { z: Math.round(trainState.z), mode: trainState.mode, kmh: Math.round(trainState.speed * 3.6), dwellLeft: Math.round((trainState.dwellT || 0) * 10) / 10 },
+      barge: {
+        x: Math.round(bargeState.x * 10) / 10, z: Math.round(bargeState.z * 10) / 10,
+        dir: bargeState.dir, kmh: Math.round(bargeState.speed * 3.6 * 10) / 10,
+        lightOn: bargeState.lightOn, turns: bargeState.turns
+      },
+      tractor: {
+        x: Math.round(tractorState.x * 10) / 10, z: Math.round(tractorState.z * 10) / 10,
+        kmh: Math.round(FARM_TRACTOR_CFG.speed * 3.6), lightOn: tractorState.lightOn
+      },
+      storks: flockState.birds.map((b) => ({
+        x: Math.round(b.x), y: Math.round(b.y * 10) / 10, z: Math.round(b.z),
+        flap: Math.round(b.flap * 100) / 100
+      })),
       clouds: cloudClusters.length,
       crossing: crossingLampColorsAt(trainState.z, trainState.mode, Number(lastCtx.elapsed) || 0),
       lanternGlow: Math.round(currentLanternGlow * 100) / 100,
@@ -3096,10 +3477,19 @@ export function buildHesepeWorld(opts = {}) {
   let meshCount = 0;
   let instancedCount = 0;
   let instanceTotal = 0;
+  const isDynamicEffect = (o) => {
+    let n = o;
+    while (n) {
+      if (n === rainMesh || n === bargeGroup || n === tractorGroup || n === storkMesh || n === ruralTrackGroup) return true;
+      n = n.parent;
+    }
+    return false;
+  };
   group.traverse((o) => {
-    /* Der dynamische Regen-Effekt (160 Streifen) ist kein statischer
-       Welt-Bestand und bleibt im Budget unberuecksichtigt. */
-    if (o === rainMesh) return;
+    /* Dynamische Effekte (Regen, Binnenschiff, Traktor, Stoerche und
+       Feldweg) sind kein statischer Welt-Bestand und bleiben im
+       statischen Mesh-Budget unberuecksichtigt. */
+    if (isDynamicEffect(o)) return;
     if (o.isMesh) meshCount++;
     if (o.isInstancedMesh) { instancedCount++; instanceTotal += o.count; }
   });
@@ -3138,6 +3528,8 @@ export function buildHesepeWorld(opts = {}) {
     gantry: gantryGroup, gantryBoard,
     eveningWindows: eveningWindowMesh, eveningWindowMat,
     rainMesh, rainDrops, lightningState,
+    canalBarge: bargeState, farmTractor: tractorState, birdFlock: flockState,
+    bargeGroup, tractorGroup, storkMesh, bargeLightMat, tractorLampMat, syncRuralWorld,
     lightningGlow: () => lightningState.glow,
     rainVisible: () => rainMesh.visible,
     updateHighwayMeshes, updateBirdMeshes, updateCloudMeshes, updateRainMeshes

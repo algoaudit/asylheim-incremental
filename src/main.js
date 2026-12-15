@@ -10055,7 +10055,9 @@ function animate() {
       hour: clockHourForPhase((DAY_PHASE + elapsedGlobal / DAY_PERIOD) % 1),
       dayElev, interior: !!currentInteriorId, elapsed: elapsedGlobal, skyDome,
       /* Regen-Finish + Wetterleuchten: 3D-Regen kippt mit B.speed
-         (0..95 km/h), Donner nur mit Ton (soundOn) und SFX-Pegel. */
+         (0..95 km/h), Donner nur mit Ton (soundOn) und SFX-Pegel.
+         Tick-Hook lebendige Welt: Binnenschiff, Traktor und Stoerche
+         synchronisieren in hesepeWorld.tick aus hour/interior oben. */
       raining: weatherState.kind === 'Regen',
       bulliSpeed: B.driving ? B.speed : 0,
       audioCtx, soundOn: soundOn && !menuOpen, sfxVol: optSfxVol / 100
