@@ -2,7 +2,7 @@
 """Werkzeug-Fenster-Server fuer den PS2/RenderWare-Testraum.
 
 Nur stdlib, bindet ausschliesslich an 127.0.0.1 (kein Netz nach aussen).
-GET  /            -> gui/fortschritt.html (Live Studio v6)
+GET  /            -> gui/fortschritt.html (Live Studio v7)
 GET  /index.html  -> Szenen-Editor (Plan + Auswahl + Muster-Vorschau)
 GET  /fortschritt.html -> Dia-Show: Raumplan, Emulator, Texturen, Stand
 GET  /api/scene   -> aktuelle Szene (scene.json neben main_ps2.cpp)
@@ -28,6 +28,9 @@ POST /api/scene   -> validiert, schreibt scene.json und erzeugt daraus
 Studio (Ansicht in fortschritt.html, Datei studio.js):
 GET  /api/village -> Dorfwelt Hesepe (village.json, validiert)
 POST /api/village -> schreibt village.json + village_data.h (Backup)
+GET  /api/hesepe-map -> 1:1-Karte Bramsche-Hesepe (hesepe_map_data.json,
+                     frisch gelesen, nur lesend; ohne die Datei ein
+                     Fallback aus village.json, Kennung im Feld source)
 GET  /api/textures -> CC0-Texturen in textures-cc0/ (nur *.png oben)
 GET  /api/texture?name=... -> eine CC0-Textur (strikt geprueft)
 GET  /api/lua-config -> CFG + MISSIONEN aus scripts.lua geparst
@@ -85,6 +88,11 @@ _live_cookie = []  # Cookie des Medien-Servers (einmalige Pruefung)
 # Dashboard-Quellen (alle nur gelesen, bei jedem Abruf frisch).
 AUFTRAGSSTAND_FILE = POC / "AUFTRAGSSTAND.md"
 VILLAGE_FILE = POC / "village.json"
+# Studio v7: echte 1:1-Karte Bramsche-Hesepe (nur lesend, bei jedem Abruf
+# frisch von der Platte). Fehlt die Datei, liefert /api/hesepe-map einen
+# Fallback aus der validierten Dorfwelt (village.json).
+HESEPE_MAP_FILE = POC / "hesepe_map_data.json"
+HESEPE_MAP_MAX_BYTES = 2 * 1024 * 1024
 ARTIFACTS = [
     ("PS2-Build (ELF)", ELF_FILE),
     ("Disc-Datei (ISO)", POC / "poc_ps2.iso"),
@@ -695,6 +703,351 @@ def load_village():
         except Exception:
             pass
     return validate_village(VILLAGE_DEFAULT)
+
+
+# ---------------- Studio v7: 1:1-Karte Bramsche-Hesepe (nur lesend) ----------------
+# Die 1:1-Datei darf ihre Eintraege in eigenen Feldnamen fuehren
+# (breite/tiefe statt w/d, roads/buildings statt strassen/gebaeude,
+# Punkte als [x, y] oder {x, y}); der Endpunkt vereinheitlicht alles auf
+# die Studio-Felder id/name/x/y/w/d/farbe und behaelt Zusatzfelder bei.
+# Ohne (oder mit defekter) 1:1-Datei kommt ein Fallback aus der
+# validierten village.json: Gebaeude und Strassen sind dann echt, Zonen,
+# Bahnlinie und Haltestellen daraus abgeleitete Rahmen (im Text gesagt).
+
+def _hs_num(wert, standard=0.0):
+    if isinstance(wert, bool):
+        return float(standard)
+    try:
+        v = float(wert)
+    except (TypeError, ValueError):
+        return float(standard)
+    return v if math.isfinite(v) else float(standard)
+
+
+def _hs_wert(eintrag, schluessel, standard=None):
+    for s in schluessel:
+        if isinstance(eintrag, dict) and s in eintrag \
+                and eintrag[s] is not None:
+            return eintrag[s]
+    return standard
+
+
+def _hs_punkt(wert):
+    if isinstance(wert, (list, tuple)) and len(wert) >= 2:
+        return [_hs_num(wert[0]), _hs_num(wert[1])]
+    if isinstance(wert, dict):
+        x = _hs_wert(wert, ("x", "ost", "X"))
+        y = _hs_wert(wert, ("y", "nord", "Y"))
+        if x is not None and y is not None:
+            return [_hs_num(x), _hs_num(y)]
+    return None
+
+
+def _hs_farbe(wert):
+    if isinstance(wert, (list, tuple)) and len(wert) >= 3:
+        try:
+            return [max(0, min(255, int(round(float(v)))))
+                    for v in wert[:3]]
+        except (TypeError, ValueError):
+            return None
+    if isinstance(wert, str) \
+            and re.fullmatch(r"#[0-9a-fA-F]{6}", wert.strip()):
+        h = wert.strip()[1:]
+        return [int(h[i:i + 2], 16) for i in (0, 2, 4)]
+    return None
+
+
+def _hs_liste(roh, schluessel):
+    wert = _hs_wert(roh, schluessel, [])
+    return wert if isinstance(wert, list) else []
+
+
+def _hs_karte_eintrag(eintrag, art, idx, standard_w=8.0, standard_d=6.0):
+    aus = dict(eintrag)
+    eid = str(_hs_wert(eintrag, ("id", "kennung"), "") or "").strip() \
+        or f"{art}{idx + 1}"
+    name = str(_hs_wert(eintrag, ("name", "titel"), "") or "").strip() \
+        or eid
+    punkt = _hs_punkt(_hs_wert(
+        eintrag, ("mittelpunkt", "zentrum", "position", "pos",
+                  "koordinate")))
+    if punkt is None:
+        punkt = _hs_punkt(eintrag)
+    x_r = _hs_wert(eintrag, ("x", "ost"))
+    y_r = _hs_wert(eintrag, ("y", "nord"))
+    if punkt is None and (isinstance(x_r, (list, tuple, dict))
+                          or isinstance(y_r, (list, tuple, dict))):
+        punkt = _hs_punkt(x_r) or _hs_punkt(y_r)
+    x = _hs_num(x_r, punkt[0] if punkt else 0.0)
+    y = _hs_num(y_r, punkt[1] if punkt else 0.0)
+    w = _hs_num(_hs_wert(eintrag, ("w", "breite", "width"), standard_w),
+                standard_w)
+    d = _hs_num(_hs_wert(eintrag, ("d", "tiefe", "depth", "laenge"),
+                         standard_d), standard_d)
+    aus.update({"id": eid, "name": name[:80],
+                "x": round(x, 2), "y": round(y, 2),
+                "w": round(max(0.5, w), 2), "d": round(max(0.5, d), 2)})
+    farbe = _hs_farbe(_hs_wert(eintrag, ("farbe", "color", "colour")))
+    if farbe is not None:
+        aus["farbe"] = farbe
+    elif "farbe" in aus:
+        aus.pop("farbe", None)
+    return aus
+
+
+def _hs_gebaeude_norm(eintrag, idx):
+    aus = _hs_karte_eintrag(eintrag, "gebaeude", idx)
+    typ = str(_hs_wert(eintrag, ("typ", "type", "art"), "haus")
+              or "haus").strip().lower() or "haus"
+    aus["typ"] = typ
+    aus["zone"] = str(_hs_wert(eintrag, ("zone", "zone_id"), "")
+                      or "").strip()
+    rolle = str(_hs_wert(eintrag, ("rolle", "funktion"), "")
+                or "").strip()
+    aus["rolle"] = rolle or typ
+    person = str(_hs_wert(eintrag, ("ansprechperson", "npc"), "")
+                 or "").strip()
+    if person:
+        aus["ansprechperson"] = person
+    tuer = str(_hs_wert(eintrag, ("tuer",), "") or "").strip().lower()
+    if tuer in ("nord", "sued"):
+        aus["tuer"] = tuer
+    return aus
+
+
+def _hs_zone_norm(eintrag, idx):
+    aus = _hs_karte_eintrag(eintrag, "zone", idx, 30.0, 30.0)
+    aus["typ"] = str(_hs_wert(eintrag, ("typ", "type", "art"), "zone")
+                     or "zone").strip() or "zone"
+    return aus
+
+
+def _hs_haltestelle_norm(eintrag, idx):
+    aus = _hs_karte_eintrag(eintrag, "haltestelle", idx, 2.0, 2.0)
+    typ = str(_hs_wert(eintrag, ("typ", "type", "art"), "")
+              or "").strip().lower()
+    if typ not in ("bus", "bahn"):
+        text = (aus["id"] + " " + aus["name"]).lower()
+        typ = "bahn" if "bahn" in text else "bus"
+    aus["typ"] = typ
+    linie = str(_hs_wert(eintrag, ("linie", "route"), "") or "").strip()
+    if linie:
+        aus["linie"] = linie[:40]
+    return aus
+
+
+def _hs_bahn_norm(roh):
+    if roh is None:
+        return None
+    if isinstance(roh, list):
+        punkte = []
+        for item in roh:
+            if isinstance(item, dict) and _hs_wert(
+                    item, ("punkte", "verlauf", "koordinaten")) is not None:
+                inner = _hs_bahn_norm(item)
+                if inner and inner.get("punkte"):
+                    punkte.extend(inner["punkte"])
+                continue
+            p = _hs_punkt(item)
+            if p is not None:
+                punkte.append([round(p[0], 2), round(p[1], 2)])
+        if len(punkte) < 2:
+            return None
+        return {"name": "Bahnstrecke", "punkte": punkte}
+    if isinstance(roh, dict):
+        aus = dict(roh)
+        quelle = _hs_wert(roh, ("punkte", "verlauf", "koordinaten",
+                                "pts", "linie"))
+        punkte = []
+        if isinstance(quelle, list):
+            for item in quelle:
+                p = _hs_punkt(item)
+                if p is not None:
+                    punkte.append([round(p[0], 2), round(p[1], 2)])
+        aus["punkte"] = punkte
+        aus["name"] = str(_hs_wert(roh, ("name", "titel"), "")
+                          or "Bahnstrecke")[:80]
+        return aus
+    return None
+
+
+def _hs_bounds(strassen, gebaeude, zonen, bahn):
+    xs, ys = [], []
+    for e in list(strassen) + list(gebaeude) + list(zonen):
+        xs += [e["x"] - e["w"] / 2, e["x"] + e["w"] / 2]
+        ys += [e["y"] - e["d"] / 2, e["y"] + e["d"] / 2]
+    if bahn:
+        for p in bahn.get("punkte", []):
+            xs.append(p[0])
+            ys.append(p[1])
+    if not xs:
+        return [-70.0, -75.0, 70.0, 15.0]
+    return [round(min(xs) - 5, 1), round(min(ys) - 5, 1),
+            round(max(xs) + 5, 1), round(max(ys) + 5, 1)]
+
+
+def _hs_meta(name, datei, stand_pfad, bounds, strassen, gebaeude, zonen,
+             haltestellen):
+    stand = None
+    try:
+        if stand_pfad is not None and stand_pfad.is_file():
+            stand = _iso(stand_pfad.stat().st_mtime)
+    except Exception:
+        stand = None
+    return {"name": name, "datei": datei, "stand": stand,
+            "bounds": bounds,
+            "anzahl_gebaeude": len(gebaeude),
+            "anzahl_strassen": len(strassen),
+            "anzahl_zonen": len(zonen),
+            "anzahl_haltestellen": len(haltestellen)}
+
+
+# Fallback-Rahmen aus village.json (keine neue Vermessung): vier Zonen-
+# Boxen ueber dem Dorfgebiet, die Bahnlinie als Linie suedlich des
+# Bahnhofs und drei naheliegende Haltestellen aus vorhandenen Marken.
+_HS_FALLBACK_ZONEN = [
+    {"id": "bahnhofsumfeld", "name": "Bahnhofsumfeld", "x": 47.5,
+     "y": -59, "w": 35, "d": 18, "typ": "bahn", "farbe": [154, 127, 212]},
+    {"id": "hesepe_west", "name": "Hesepe-West", "x": -45, "y": -32.5,
+     "w": 50, "d": 55, "typ": "dorf", "farbe": [93, 168, 93]},
+    {"id": "dorfzentrum", "name": "Dorfzentrum", "x": 0, "y": -32.5,
+     "w": 40, "d": 55, "typ": "dorf", "farbe": [217, 164, 65]},
+    {"id": "hesepe_ost", "name": "Hesepe-Ost", "x": 45, "y": -32.5,
+     "w": 50, "d": 55, "typ": "dorf", "farbe": [77, 163, 181]},
+]
+_HS_ROLLE = {"bank": "Bank", "baumarkt": "Baumarkt", "markt": "Nahversorger",
+             "tankstelle": "Tankstelle", "haus": "Wohnhaus"}
+_HS_SONDER_ROLLE = {"kirche": "Kirche", "schule": "Schule",
+                    "bahnhof": "Bahnhof", "platz": "Dorfplatz"}
+
+
+def _hs_zone_fuer(x, y):
+    for z in _HS_FALLBACK_ZONEN:
+        if abs(x - z["x"]) <= z["w"] / 2 and abs(y - z["y"]) <= z["d"] / 2:
+            return z["id"]
+    return ""
+
+
+def _hs_fallback_payload(village, warnung=None):
+    strassen = []
+    for i, s in enumerate(village.get("strassen") or []):
+        aus = _hs_karte_eintrag(s, "strasse", i)
+        aus["klasse"] = "gehweg" if str(s.get("id", "")).startswith(
+            "gehweg") else "strasse"
+        strassen.append(aus)
+    gebaeude = []
+    for i, g in enumerate(village.get("gebaeude") or []):
+        aus = _hs_gebaeude_norm(g, i)
+        aus["zone"] = _hs_zone_fuer(aus["x"], aus["y"])
+        aus["rolle"] = _HS_SONDER_ROLLE.get(
+            aus["id"], _HS_ROLLE.get(aus.get("typ", "haus"), "Gebaeude"))
+        gebaeude.append(aus)
+    zonen = [dict(z) for z in _HS_FALLBACK_ZONEN]
+    bh = next((g for g in gebaeude if g["id"] == "bahnhof"), None)
+    bahn_y = round(bh["y"] - bh["d"] / 2 - 4, 2) if bh else -65.0
+    bahn = {"name": "Bahnstrecke (Fallback: suedlich Bahnhof Hesepe)",
+            "punkte": [[-70.0, bahn_y], [70.0, bahn_y]]}
+    haltestellen = []
+    if bh:
+        haltestellen.append({
+            "id": "bahnhof_hesepe", "name": "Bahnhof Hesepe",
+            "typ": "bahn", "linie": "Bahn",
+            "x": bh["x"], "y": bh["y"], "w": 2.0, "d": 2.0})
+    haltestellen += [
+        {"id": "bus_hauptstrasse_west", "name": "Hauptstrasse West",
+         "typ": "bus", "linie": "Bus", "x": -30.0, "y": -32.0,
+         "w": 2.0, "d": 2.0},
+        {"id": "bus_hauptstrasse_ost", "name": "Hauptstrasse Ost",
+         "typ": "bus", "linie": "Bus", "x": 30.0, "y": -32.0,
+         "w": 2.0, "d": 2.0},
+        {"id": "bus_torweg", "name": "Torweg / Rehhagen",
+         "typ": "bus", "linie": "Bus", "x": 0.0, "y": -27.0,
+         "w": 2.0, "d": 2.0},
+    ]
+    bounds = _hs_bounds(strassen, gebaeude, zonen, bahn)
+    payload = {
+        "ok": True,
+        "source": "village_fallback",
+        "hinweis": ("Noch keine hesepe_map_data.json: Gebaeude und "
+                    "Strassen stammen echt aus village.json (die "
+                    "validierte Dorfwelt); Zonen, Bahnlinie und "
+                    "Haltestellen sind daraus abgeleitete Rahmen."),
+        "meta": _hs_meta("Bramsche-Hesepe (Dorf-Fallback)", "village.json",
+                         VILLAGE_FILE, bounds, strassen, gebaeude, zonen,
+                         haltestellen),
+        "strassen": strassen,
+        "gebaeude": gebaeude,
+        "zonen": zonen,
+        "bahnlinie": bahn,
+        "haltestellen": haltestellen,
+    }
+    if warnung:
+        payload["warnung"] = warnung
+    return payload
+
+
+def hesepe_map_info():
+    """1:1-Karte Bramsche-Hesepe frisch von der Platte (nur lesend).
+
+    Fester Dateiname direkt in poc-ps2/ (kein Nutzereingriff in den Pfad),
+    Groessen-Grenze und JSON-Pruefung; bei jedem Fehler sauberer Fallback
+    aus der Dorfwelt statt eines Fehlers im Studio."""
+    if HESEPE_MAP_FILE.is_file():
+        try:
+            if HESEPE_MAP_FILE.resolve().parent != POC.resolve():
+                raise ValueError("Dateipfad ausserhalb von poc-ps2/")
+            if HESEPE_MAP_FILE.stat().st_size > HESEPE_MAP_MAX_BYTES:
+                raise ValueError("1:1-Datei zu gross.")
+            roh = json.loads(HESEPE_MAP_FILE.read_text(encoding="utf-8"))
+            if not isinstance(roh, dict):
+                raise ValueError("1:1-Datei muss ein Objekt sein.")
+            strassen = [_hs_karte_eintrag(s, "strasse", i)
+                        for i, s in enumerate(_hs_liste(
+                            roh, ("strassen", "roads", "strassen_1to1")))
+                        if isinstance(s, dict)]
+            gebaeude = [_hs_gebaeude_norm(g, i)
+                        for i, g in enumerate(_hs_liste(
+                            roh, ("gebaeude", "buildings", "gebaeude_1to1")))
+                        if isinstance(g, dict)]
+            zonen = [_hs_zone_norm(z, i)
+                     for i, z in enumerate(_hs_liste(
+                         roh, ("zonen", "zones", "zonen_1to1")))
+                     if isinstance(z, dict)]
+            bahn = _hs_bahn_norm(_hs_wert(
+                roh, ("bahnlinie", "railway", "schienen", "bahn")))
+            haltestellen = [_hs_haltestelle_norm(h, i)
+                            for i, h in enumerate(_hs_liste(
+                                roh, ("haltestellen", "stops",
+                                      "stationen")))
+                            if isinstance(h, dict)]
+            bounds = _hs_bounds(strassen, gebaeude, zonen, bahn)
+            name = str(_hs_wert(roh, ("name", "titel"), "")
+                       or "Bramsche-Hesepe 1:1").strip()[:80] \
+                or "Bramsche-Hesepe 1:1"
+            payload = {
+                "ok": True,
+                "source": "hesepe_1to1",
+                "hinweis": ("Echte 1:1-Karte Bramsche-Hesepe aus "
+                            "hesepe_map_data.json (frisch gelesen, nur "
+                            "lesend)."),
+                "meta": _hs_meta(name, "hesepe_map_data.json",
+                                 HESEPE_MAP_FILE, bounds, strassen,
+                                 gebaeude, zonen, haltestellen),
+                "strassen": strassen,
+                "gebaeude": gebaeude,
+                "zonen": zonen,
+                "bahnlinie": bahn,
+                "haltestellen": haltestellen,
+            }
+            if not gebaeude and not strassen:
+                payload["warnung"] = ("1:1-Datei enthaelt keine Gebaeude "
+                                      "oder Strassen.")
+            return payload
+        except Exception as e:
+            warnung = ("1:1-Datei nicht lesbar (" + str(e)[:120]
+                       + "); Dorf-Fallback aktiv.")
+            return _hs_fallback_payload(load_village(), warnung)
+    return _hs_fallback_payload(load_village())
 
 
 def textures_info():
@@ -3045,6 +3398,15 @@ class Handler(BaseHTTPRequestHandler):
             except Exception as e:
                 self.send_body(500, json.dumps({"ok": False, "error": str(e)}))
             return
+        if route == "/api/hesepe-map":
+            # Nur lesend: fester Dateiname in poc-ps2/ (siehe
+            # hesepe_map_info); ohne 1:1-Datei Dorf-Fallback (source).
+            try:
+                self.send_body(200, json.dumps(hesepe_map_info(), indent=2,
+                                               ensure_ascii=False))
+            except Exception as e:
+                self.send_body(500, json.dumps({"ok": False, "error": str(e)}))
+            return
         if route == "/api/textures":
             self.send_body(200, json.dumps(textures_info(), indent=2))
             return
@@ -3133,6 +3495,15 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_HEAD(self):
         route = self.path.split("?")[0]
+        if route == "/api/hesepe-map":
+            try:
+                body = json.dumps(hesepe_map_info(), indent=2,
+                                  ensure_ascii=False).encode("utf-8")
+                self.send_head_only(200, body)
+            except Exception as e:
+                body = json.dumps({"ok": False, "error": str(e)})
+                self.send_head_only(500, body)
+            return
         if route == "/api/dashboard":
             # Wie GET /api/dashboard, aber ohne Koerper ausliefern:
             # 200 mit Content-Length fuer Gesundheits-Pruefungen.

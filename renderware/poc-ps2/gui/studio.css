@@ -192,3 +192,50 @@
   border-radius: 6px; padding: 9px 14px; font-size: 14px; font-weight: 600; cursor: pointer; }
 #btnModExport:hover { border-color: #ece7d9; }
 #btnModAbbrechen { background: #232a23; color: #ece7d9; border: 1px solid #45503f; }
+
+/* Studio v7: 1:1-Weltkarte Bramsche-Hesepe + Sichtweiten-Labor */
+#hesepeCanvas { width: 100%; height: auto; display: block; background: #20291f;
+  border: 1px solid #3c4636; border-radius: 8px; cursor: grab; touch-action: none; }
+#hesepeCanvas:active { cursor: grabbing; }
+#hesepeCanvas:focus-visible { outline: 2px solid #d9a441; outline-offset: 2px; }
+.hesepe-ebenen { display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 8px 0 2px; }
+.hesepe-ebenen label { display: inline-flex; align-items: center; gap: 6px;
+  font-size: 14px; color: #b9c4ae; cursor: pointer; }
+.hesepe-ebenen input[type="checkbox"] { width: 18px; height: 18px; accent-color: #d9a441; }
+.hesepe-regler { display: flex; flex-direction: column; gap: 10px; }
+.hesepe-regler label { font-size: 14px; color: #b9c4ae; display: flex;
+  flex-direction: column; gap: 4px; }
+.hesepe-regler label span { color: #ece7d9; font-weight: 700; font-variant-numeric: tabular-nums; }
+.hesepe-regler input[type="range"] { width: 100%; accent-color: #4da3d9; }
+#hesepeBudget { font-variant-numeric: tabular-nums; }
+.hesepe-budget-zeile { display: flex; justify-content: space-between; gap: 10px;
+  border-top: 1px solid rgba(255,255,255,.07); padding: 4px 0; }
+.hesepe-budget-zeile .hs-punkt { display: inline-block; width: 12px; height: 12px;
+  border-radius: 3px; margin-right: 6px; vertical-align: -1px; }
+.hs-zeile { display: flex; justify-content: space-between; gap: 10px;
+  border-top: 1px solid rgba(255,255,255,.07); padding: 5px 0; font-size: 14px; }
+.hs-zeile .hs-label { color: #93a48a; }
+.hs-zeile b { color: #ece7d9; font-weight: 600; text-align: right; }
+.hesepe-tagesbox { border: 1px solid #333d30; border-radius: 12px; padding: 12px 14px;
+  margin-top: 14px; background: rgba(20,26,20,.92); }
+.hesepe-tagesbox h4 { margin: 0 0 8px; font-size: 16px; color: #ece7d9;
+  font-family: "Red Hat Display", "Red Hat Text", system-ui, sans-serif; }
+.hesepe-tageszeile { display: flex; gap: 14px; flex-wrap: wrap; align-items: end; }
+.hesepe-tageszeile label { font-size: 14px; color: #b9c4ae; display: flex;
+  flex-direction: column; gap: 4px; }
+.hesepe-tageszeile label span { color: #ece7d9; font-weight: 700; font-variant-numeric: tabular-nums; }
+#hesepeUhrzeit { width: 240px; max-width: 100%; accent-color: #ffd76b; }
+#hesepeWetter { background: #101312; color: #ece7d9; border: 1px solid #45503f;
+  border-radius: 6px; padding: 7px 8px; font-size: 14px; }
+.hesepe-balken { position: relative; height: 26px; border: 1px solid #45503f;
+  border-radius: 6px; margin-top: 12px;
+  background: linear-gradient(90deg, #0d1226 0%, #1d2440 18%, #6e4f36 28%, #93a8c8 38%,
+    #bcd6ea 52%, #9fb8d8 64%, #e8c88a 74%, #7a4a52 84%, #0d1226 100%); }
+.hesepe-marker { position: absolute; top: -5px; left: 41.6%; width: 3px; height: 34px;
+  background: #ffd76b; border-radius: 2px; box-shadow: 0 0 6px rgba(255,215,107,.9); }
+#hesepeKoord { font-variant-numeric: tabular-nums; white-space: nowrap; }
+#btnHesepeZoomIn, #btnHesepeZoomOut, #btnHesepeFit, #btnHesepeReload {
+  background: #232a23; color: #ece7d9; border: 1px solid #45503f; border-radius: 6px;
+  padding: 8px 14px; font-size: 14px; cursor: pointer; }
+#btnHesepeZoomIn:hover, #btnHesepeZoomOut:hover, #btnHesepeFit:hover,
+#btnHesepeReload:hover { border-color: #d9a441; }

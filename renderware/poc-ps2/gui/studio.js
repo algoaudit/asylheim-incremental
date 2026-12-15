@@ -2269,6 +2269,706 @@ if (btnMeshCloseEl) btnMeshCloseEl.addEventListener("click", () => {
 });
 
 // ---------------- Start: erst beim Klick auf „Studio“ ----------------
+// === v7-LOGIK-START (reine Funktionen ohne DOM, per Node testbar) ===
+const HS_TRI_ZIEL = 2800;
+const HS_LOD_FAKTOR = { nahe: 1.0, mittel: 0.45, fern: 0.18 };
+const HS_TRI_BASIS = { bank: 420, baumarkt: 420, markt: 380, tankstelle: 260,
+  kirche: 340, schule: 360, bahnhof: 300, platz: 40, haus: 180 };
+function hsNorm360(w) { const x = (+w || 0) % 360; return x < 0 ? x + 360 : x; }
+function hsWinkelDiff(a, b) {
+  let d = hsNorm360(a) - hsNorm360(b);
+  if (d > 180) d -= 360; else if (d < -180) d += 360;
+  return d;
+}
+function hsHeadingVonNach(kx, ky, x, y) {
+  return hsNorm360(Math.atan2((+x || 0) - (+kx || 0),
+    (+y || 0) - (+ky || 0)) * 180 / Math.PI);
+}
+function hsTriBasis(g) {
+  if (!g) return 220;
+  const id = String(g.id || "").toLowerCase();
+  for (const k of ["kirche", "schule", "bahnhof", "platz"]) {
+    if (id.indexOf(k) >= 0) return HS_TRI_BASIS[k];
+  }
+  return HS_TRI_BASIS[String(g.typ || "").toLowerCase()] || 220;
+}
+function hsLodGrenzen(sichtweite, lodGrenze) {
+  const fern = Math.max(0, +sichtweite || 0);
+  const nahe = Math.max(0, Math.min(+lodGrenze || 0, fern));
+  return { nahe: nahe, mittel: nahe + (fern - nahe) * 0.55, fern: fern };
+}
+function hsBudgetRechne(liste, kamera, sichtweite, winkel, fov, lodGrenze) {
+  const grenzen = hsLodGrenzen(sichtweite, lodGrenze);
+  const halb = Math.max(0, Math.min(180, (+fov || 0) / 2));
+  const kx = +(kamera && kamera.x) || 0;
+  const ky = +(kamera && kamera.y) || 0;
+  const erg = { nahe: { geb: 0, tri: 0 }, mittel: { geb: 0, tri: 0 },
+    fern: { geb: 0, tri: 0 }, gesamtTri: 0, sichtbar: 0, eintraege: [],
+    grenzen: grenzen };
+  (liste || []).forEach((g) => {
+    const dist = Math.hypot((+g.x || 0) - kx, (+g.y || 0) - ky);
+    let klasse = "raus";
+    if (dist <= grenzen.fern) {
+      const diff = dist < 0.001 ? 0
+        : Math.abs(hsWinkelDiff(hsHeadingVonNach(kx, ky, g.x, g.y), winkel));
+      if (diff <= halb) {
+        klasse = dist <= grenzen.nahe ? "nahe"
+          : (dist <= grenzen.mittel ? "mittel" : "fern");
+      }
+    }
+    const tri = klasse === "raus" ? 0
+      : Math.round(hsTriBasis(g) * HS_LOD_FAKTOR[klasse]);
+    erg.eintraege.push({ id: String(g.id || ""), klasse: klasse, tri: tri,
+      dist: Math.round(dist * 10) / 10 });
+    if (klasse !== "raus") {
+      erg[klasse].geb += 1; erg[klasse].tri += tri;
+      erg.gesamtTri += tri; erg.sichtbar += 1;
+    }
+  });
+  erg.auslastung = Math.round(erg.gesamtTri / HS_TRI_ZIEL * 1000) / 10;
+  erg.stufe = erg.gesamtTri <= HS_TRI_ZIEL ? "im-ziel"
+    : (erg.gesamtTri <= 3800 ? "teuer" : "drueber");
+  erg.fps = erg.gesamtTri <= 0 ? 50
+    : Math.max(6, Math.min(50, Math.round(50 * HS_TRI_ZIEL / erg.gesamtTri)));
+  return erg;
+}
+function hsTagesPhase(stunde) {
+  const h = ((+stunde || 0) % 24 + 24) % 24;
+  if (h < 5) return { phase: "Nacht", dunkel: 1 };
+  if (h < 7) return { phase: "Morgengrauen", dunkel: 0.55 };
+  if (h < 12) return { phase: "Morgen", dunkel: 0.15 };
+  if (h < 17) return { phase: "Tag", dunkel: 0 };
+  if (h < 19) return { phase: "Abend", dunkel: 0.3 };
+  if (h < 21) return { phase: "Dämmerung", dunkel: 0.6 };
+  return { phase: "Nacht", dunkel: 1 };
+}
+function hsNaechsteAbfahrt(minutenJetzt, taktMinuten) {
+  const takt = Math.max(1, Math.round(+taktMinuten || 15));
+  const jetzt = ((Math.round(+minutenJetzt || 0) % 1440) + 1440) % 1440;
+  const bis = (takt - (jetzt % takt)) % takt;
+  return { minutenBis: bis, zielMinuten: (jetzt + bis) % 1440 };
+}
+function hsZugStand(minutenJetzt) {
+  const m = ((+minutenJetzt || 0) % 1440 + 1440) % 1440;
+  const z = m % 24;
+  if (z < 12) {
+    const f = z / 12;
+    return { anteil: f, richtung: "hin",
+      richtungText: "Hesepe nach Bramsche",
+      minutenBisEndstation: Math.round((1 - f) * 12) };
+  }
+  const f = (z - 12) / 12;
+  return { anteil: 1 - f, richtung: "zurueck",
+    richtungText: "Bramsche nach Hesepe",
+    minutenBisEndstation: Math.round((1 - f) * 12) };
+}
+// === v7-LOGIK-ENDE ===
+
+// ---------------- Studio v7: 1:1-Weltkarte & Sichtweiten-Labor ----------------
+const hsCanvasEl = $("hesepeCanvas");
+const HS_S = { daten: null, budget: null, sel: null, drag: null,
+  view: { cx: 0, cy: -32, scale: 3 }, kamera: { x: 0, y: -32 },
+  stunde: 10, wetter: "klar" };
+function hsW() { return hsCanvasEl ? hsCanvasEl.width : 1200; }
+function hsH() { return hsCanvasEl ? hsCanvasEl.height : 640; }
+function hsPx(x) { return (x - HS_S.view.cx) * HS_S.view.scale + hsW() / 2; }
+function hsPy(y) { return (HS_S.view.cy - y) * HS_S.view.scale + hsH() / 2; }
+function hsBildZuWelt(px, py) {
+  const v = HS_S.view;
+  return { x: v.cx + (px - hsW() / 2) / v.scale,
+           y: v.cy - (py - hsH() / 2) / v.scale };
+}
+function hsBildPos(ev) {
+  const r = hsCanvasEl.getBoundingClientRect();
+  return { x: (ev.clientX - r.left) * hsW() / Math.max(1, r.width),
+           y: (ev.clientY - r.top) * hsH() / Math.max(1, r.height) };
+}
+function hsRead(id, standard) {
+  const el = $(id);
+  const v = el ? parseFloat(el.value) : NaN;
+  return Number.isFinite(v) ? v : standard;
+}
+function hsRegler() {
+  return { sicht: hsRead("hesepeSichtweite", 220),
+    winkel: hsRead("hesepeWinkel", 0), fov: hsRead("hesepeFov", 70),
+    lod: hsRead("hesepeLod", 90) };
+}
+function hsEbene(id) { const el = $(id); return !el || el.checked; }
+function hsZoomText() {
+  const el = $("hesepeZoom");
+  if (el) el.textContent = "Zoom "
+    + zahl(Math.round(HS_S.view.scale * 10) / 10) + " px/m";
+}
+function hsBounds() {
+  const d = HS_S.daten;
+  if (d && d.meta && Array.isArray(d.meta.bounds)) return d.meta.bounds;
+  return [-75, -73, 75, 0];
+}
+function hsEinpassen() {
+  const b = hsBounds(); const v = HS_S.view;
+  v.cx = (b[0] + b[2]) / 2; v.cy = (b[1] + b[3]) / 2;
+  v.scale = stClamp(Math.min(hsW() / Math.max(1, b[2] - b[0]),
+    hsH() / Math.max(1, b[3] - b[1])), 0.5, 60);
+  hsZoomText();
+}
+function hsZoomUm(faktor, mitx, mity) {
+  const v = HS_S.view;
+  const px = mitx == null ? hsW() / 2 : mitx;
+  const py = mity == null ? hsH() / 2 : mity;
+  const w0 = hsBildZuWelt(px, py);
+  v.scale = stClamp(v.scale * faktor, 0.5, 60);
+  const w1 = hsBildZuWelt(px, py);
+  v.cx += w0.x - w1.x; v.cy += w0.y - w1.y;
+  hsZoomText(); hsZeichne();
+}
+function hsRgbVon(farbe) {
+  if (Array.isArray(farbe) && farbe.length >= 3) {
+    return [stClamp(Math.round(+farbe[0] || 0), 0, 255),
+      stClamp(Math.round(+farbe[1] || 0), 0, 255),
+      stClamp(Math.round(+farbe[2] || 0), 0, 255)];
+  }
+  if (typeof farbe === "string" && /^#[0-9a-fA-F]{6}$/.test(farbe.trim())) {
+    return stUnhex(farbe.trim());
+  }
+  return null;
+}
+function hsFarbeCss(farbe, standard) {
+  const rgb = hsRgbVon(farbe);
+  return rgb ? stRgb(rgb[0], rgb[1], rgb[2]) : standard;
+}
+function hsRgbaCss(farbe, alpha, standard) {
+  const rgb = hsRgbVon(farbe) || standard;
+  return "rgba(" + rgb[0] + "," + rgb[1] + "," + rgb[2] + "," + alpha + ")";
+}
+async function stLadeHesepe() {
+  const statusEl = $("hesepeStatus");
+  try {
+    const d = await stHoleJson("/api/hesepe-map");
+    HS_S.daten = d;
+    const q = $("hesepeQuelle");
+    if (q) {
+      if (d.source === "hesepe_1to1") {
+        q.textContent = "Quelle: Hesepe 1:1 (hesepe_1to1)";
+        q.className = "badge live";
+      } else {
+        q.textContent = "Quelle: Dorf-Fallback (village_fallback)";
+        q.className = "badge still";
+      }
+    }
+    if (statusEl) {
+      const m = d.meta || {};
+      statusEl.textContent = (m.name || "Bramsche-Hesepe") + ": "
+        + zahl(m.anzahl_gebaeude) + " Gebäude · "
+        + zahl(m.anzahl_strassen) + " Straßen · "
+        + zahl(m.anzahl_zonen) + " Zonen · "
+        + zahl(m.anzahl_haltestellen) + " Haltestellen"
+        + (d.warnung ? " · Warnhinweis: " + d.warnung : "");
+    }
+    const b = hsBounds();
+    HS_S.kamera = { x: stClamp(0, b[0], b[2]), y: stClamp(-32, b[1], b[3]) };
+    HS_S.sel = null;
+    hsEinpassen();
+    hsInspektorFuellen();
+  } catch (e) {
+    if (statusEl) statusEl.textContent = "Karte nicht ladbar: " + e.message;
+  }
+  hsZeichne(); hsBudgetZeige(); hsTagesZeige();
+}
+function hsRechteck(e) {
+  const x = hsPx(e.x - e.w / 2), y = hsPy(e.y + e.d / 2);
+  return { x: x, y: y, w: Math.max(1, hsPx(e.x + e.w / 2) - x),
+    h: Math.max(1, hsPy(e.y - e.d / 2) - y) };
+}
+function hsSektor(ctx, radiusM, fovGrad, winkelGrad, fuellung, linie) {
+  if (radiusM <= 0) return;
+  const cx = hsPx(HS_S.kamera.x), cy = hsPy(HS_S.kamera.y);
+  const r = radiusM * HS_S.view.scale;
+  const mitte = winkelGrad * Math.PI / 180 - Math.PI / 2;
+  const halb = fovGrad * Math.PI / 180 / 2;
+  ctx.beginPath(); ctx.moveTo(cx, cy);
+  ctx.arc(cx, cy, r, mitte - halb, mitte + halb);
+  ctx.closePath();
+  if (fuellung) { ctx.fillStyle = fuellung; ctx.fill(); }
+  if (linie) { ctx.strokeStyle = linie; ctx.lineWidth = 1.2; ctx.stroke(); }
+}
+function hsPunktAufLinie(punkte, anteil) {
+  if (!punkte || punkte.length < 2) return null;
+  let gesamt = 0; const laengen = [];
+  for (let i = 1; i < punkte.length; i++) {
+    const l = Math.hypot(punkte[i][0] - punkte[i - 1][0],
+      punkte[i][1] - punkte[i - 1][1]);
+    laengen.push(l); gesamt += l;
+  }
+  if (gesamt <= 0) return punkte[0];
+  let ziel = stClamp(+anteil || 0, 0, 1) * gesamt;
+  for (let i = 1; i < punkte.length; i++) {
+    if (ziel <= laengen[i - 1]) {
+      const t = laengen[i - 1] > 0 ? ziel / laengen[i - 1] : 0;
+      return [punkte[i - 1][0] + (punkte[i][0] - punkte[i - 1][0]) * t,
+        punkte[i - 1][1] + (punkte[i][1] - punkte[i - 1][1]) * t];
+    }
+    ziel -= laengen[i - 1];
+  }
+  return punkte[punkte.length - 1];
+}
+function hsZeichne() {
+  if (!hsCanvasEl) return;
+  const ctx = hsCanvasEl.getContext("2d");
+  const W = hsW(), H = hsH(); const v = HS_S.view;
+  const regl = hsRegler();
+  const d = HS_S.daten;
+  const gebaeude = (d && d.gebaeude) || [];
+  HS_S.budget = hsBudgetRechne(gebaeude, HS_S.kamera, regl.sicht,
+    regl.winkel, regl.fov, regl.lod);
+  const klasseNachId = new Map(HS_S.budget.eintraege.map((e) => [e.id, e.klasse]));
+  const phase = hsTagesPhase(HS_S.stunde);
+  ctx.fillStyle = HS_S.wetter === "regen" ? "#1d2830"
+    : (phase.phase === "Nacht" ? "#18202c"
+      : (phase.phase === "Tag" ? "#26351f" : "#22301f"));
+  ctx.fillRect(0, 0, W, H);
+  const b = hsBounds();
+  ctx.strokeStyle = "rgba(255,255,255,0.06)"; ctx.lineWidth = 1;
+  ctx.beginPath();
+  for (let gx = Math.ceil(b[0] / 10) * 10; gx <= b[2]; gx += 10) {
+    ctx.moveTo(hsPx(gx), 0); ctx.lineTo(hsPx(gx), H);
+  }
+  for (let gy = Math.ceil(b[1] / 10) * 10; gy <= b[3]; gy += 10) {
+    ctx.moveTo(0, hsPy(gy)); ctx.lineTo(W, hsPy(gy));
+  }
+  ctx.stroke();
+  if (!d) {
+    ctx.fillStyle = "#cfd8c2"; ctx.textAlign = "center";
+    ctx.font = "16px system-ui, sans-serif";
+    ctx.fillText("Karte wird geladen … (Studio-Knopf oben)", W / 2, H / 2);
+    ctx.textAlign = "left";
+    return;
+  }
+  if (hsEbene("chkEbeneZonen") && Array.isArray(d.zonen)) {
+    for (const z of d.zonen) {
+      const r = hsRechteck(z);
+      ctx.fillStyle = hsRgbaCss(z.farbe, 0.13, [147, 164, 138]);
+      ctx.fillRect(r.x, r.y, r.w, r.h);
+      ctx.strokeStyle = hsRgbaCss(z.farbe, 0.6, [147, 164, 138]);
+      ctx.lineWidth = 1.5; ctx.strokeRect(r.x, r.y, r.w, r.h);
+      if (v.scale > 1.2 && z.name) {
+        ctx.fillStyle = "rgba(236,231,217,0.9)";
+        ctx.font = "bold 12px system-ui, sans-serif"; ctx.textAlign = "left";
+        ctx.fillText(z.name, r.x + 6, r.y + 16);
+      }
+    }
+  }
+  if (hsEbene("chkEbeneStrassen") && Array.isArray(d.strassen)) {
+    for (const s of d.strassen) {
+      const r = hsRechteck(s);
+      const gehweg = s.klasse === "gehweg"
+        || String(s.id || "").startsWith("gehweg");
+      ctx.fillStyle = gehweg ? "#454b42" : "#30342f";
+      ctx.fillRect(r.x, r.y, r.w, r.h);
+      ctx.strokeStyle = "#596058"; ctx.lineWidth = 1;
+      ctx.strokeRect(r.x, r.y, r.w, r.h);
+      if (v.scale > 3 && r.w > 84 && s.name && !gehweg) {
+        ctx.fillStyle = "#d8d2c0"; ctx.textAlign = "center";
+        ctx.font = "11px system-ui, sans-serif";
+        ctx.fillText(s.name, r.x + r.w / 2, r.y + r.h / 2 + 4);
+      }
+    }
+  }
+  const bahn = d.bahnlinie;
+  if (hsEbene("chkEbeneBahn") && bahn && Array.isArray(bahn.punkte)
+      && bahn.punkte.length >= 2) {
+    const pts = bahn.punkte;
+    const linienBreite = Math.max(2, Math.min(10, 1.6 * v.scale));
+    ctx.lineJoin = "round"; ctx.lineCap = "round";
+    ctx.beginPath();
+    pts.forEach((p, i) => {
+      if (i === 0) ctx.moveTo(hsPx(p[0]), hsPy(p[1]));
+      else ctx.lineTo(hsPx(p[0]), hsPy(p[1]));
+    });
+    ctx.strokeStyle = "#151310"; ctx.lineWidth = linienBreite; ctx.stroke();
+    ctx.strokeStyle = "rgba(210,200,180,0.5)"; ctx.lineWidth = 1;
+    for (let i = 1; i < pts.length; i++) {
+      const ax = hsPx(pts[i - 1][0]), ay = hsPy(pts[i - 1][1]);
+      const bx = hsPx(pts[i][0]), by = hsPy(pts[i][1]);
+      const segLen = Math.hypot(bx - ax, by - ay);
+      if (segLen < 2) continue;
+      const dxn = (bx - ax) / segLen, dyn = (by - ay) / segLen;
+      const quer = Math.max(3, linienBreite * 0.75);
+      for (let s = 5; s < segLen; s += Math.max(7, 5 * v.scale)) {
+        const qx = ax + dxn * s, qy = ay + dyn * s;
+        ctx.beginPath();
+        ctx.moveTo(qx - dyn * quer / 2, qy + dxn * quer / 2);
+        ctx.lineTo(qx + dyn * quer / 2, qy - dxn * quer / 2);
+        ctx.stroke();
+      }
+    }
+    ctx.beginPath();
+    pts.forEach((p, i) => {
+      if (i === 0) ctx.moveTo(hsPx(p[0]), hsPy(p[1]));
+      else ctx.lineTo(hsPx(p[0]), hsPy(p[1]));
+    });
+    ctx.setLineDash([6, 6]);
+    ctx.strokeStyle = "rgba(255,255,255,0.35)"; ctx.lineWidth = 1; ctx.stroke();
+    ctx.setLineDash([]);
+    const zug = hsZugStand(Math.round(HS_S.stunde * 60));
+    const pz = hsPunktAufLinie(pts, zug.anteil);
+    if (pz) {
+      const zx = hsPx(pz[0]), zy = hsPy(pz[1]);
+      ctx.fillStyle = "#ffd76b"; ctx.strokeStyle = "#191510"; ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.arc(zx, zy, 7, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = "#ffd76b"; ctx.textAlign = "center";
+      ctx.font = "bold 11px system-ui, sans-serif";
+      ctx.fillText("Zug", zx, zy - 12);
+    }
+    if (bahn.name && v.scale > 1) {
+      const mid = pts[Math.floor(pts.length / 2)];
+      ctx.fillStyle = "rgba(236,231,217,0.85)"; ctx.textAlign = "center";
+      ctx.font = "11px system-ui, sans-serif";
+      ctx.fillText(bahn.name, hsPx(mid[0]), hsPy(mid[1]) - 10);
+    }
+  }
+  if (hsEbene("chkEbeneKegel")) {
+    const gr = HS_S.budget.grenzen;
+    hsSektor(ctx, gr.fern, regl.fov, regl.winkel,
+      "rgba(77,163,255,0.13)", "rgba(77,163,255,0.55)");
+    hsSektor(ctx, gr.mittel, regl.fov, regl.winkel,
+      "rgba(255,213,107,0.16)", "rgba(255,213,107,0.5)");
+    hsSektor(ctx, gr.nahe, regl.fov, regl.winkel,
+      "rgba(93,255,140,0.20)", "rgba(93,255,140,0.6)");
+  }
+  if (hsEbene("chkEbeneGebaeude")) {
+    const lodRahmen = { nahe: "#5dff8c", mittel: "#ffd76b", fern: "#4da3ff" };
+    for (const g of gebaeude) {
+      const r = hsRechteck(g);
+      ctx.fillStyle = hsFarbeCss(g.farbe, "#c8bfa5");
+      ctx.fillRect(r.x, r.y, r.w, r.h);
+      const sel = HS_S.sel && HS_S.sel.art === "gebaeude"
+        && HS_S.sel.el === g;
+      if (sel) {
+        ctx.strokeStyle = "#ffd76b"; ctx.lineWidth = 3;
+      } else if (hsEbene("chkEbeneKegel")
+          && lodRahmen[klasseNachId.get(g.id)]) {
+        ctx.strokeStyle = lodRahmen[klasseNachId.get(g.id)]; ctx.lineWidth = 2;
+      } else {
+        ctx.strokeStyle = "rgba(0,0,0,0.4)"; ctx.lineWidth = 1;
+      }
+      ctx.strokeRect(r.x, r.y, r.w, r.h);
+      if ((v.scale >= 3 || sel) && g.name) {
+        ctx.fillStyle = "rgba(20,18,12,0.88)"; ctx.textAlign = "center";
+        ctx.font = "11px system-ui, sans-serif";
+        ctx.fillText(g.name, r.x + r.w / 2, r.y + r.h / 2 + 4);
+      }
+    }
+  }
+  if (hsEbene("chkEbeneHaltestellen") && Array.isArray(d.haltestellen)) {
+    for (const h of d.haltestellen) {
+      const cx = hsPx(h.x), cy = hsPy(h.y);
+      const sel = HS_S.sel && HS_S.sel.art === "haltestelle"
+        && HS_S.sel.el === h;
+      if (sel) {
+        ctx.strokeStyle = "#ffd76b"; ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.arc(cx, cy, 13, 0, Math.PI * 2); ctx.stroke();
+      }
+      ctx.fillStyle = h.typ === "bahn" ? "#4da3ff" : "#ffd76b";
+      ctx.strokeStyle = "#191510"; ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.arc(cx, cy, 9, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = h.typ === "bahn" ? "#ffffff" : "#191510";
+      ctx.textAlign = "center";
+      ctx.font = "bold 10px system-ui, sans-serif";
+      ctx.fillText(h.typ === "bahn" ? "B" : "H", cx, cy + 3.5);
+    }
+  }
+  if (phase.dunkel > 0) {
+    ctx.fillStyle = "rgba(6,10,28," + (phase.dunkel * 0.38).toFixed(2) + ")";
+    ctx.fillRect(0, 0, W, H);
+  }
+  if (HS_S.wetter === "bewoelkt") {
+    ctx.fillStyle = "rgba(120,130,140,0.10)"; ctx.fillRect(0, 0, W, H);
+  }
+  if (HS_S.wetter === "regen") {
+    ctx.strokeStyle = "rgba(170,205,255,0.45)"; ctx.lineWidth = 1;
+    ctx.beginPath();
+    for (let i = 0; i < 70; i++) {
+      const f1 = Math.abs(Math.sin(i * 127.1 + 311.7) * 43758.5453) % 1;
+      const f2 = Math.abs(Math.sin(i * 269.5 + 183.3) * 28001.8384) % 1;
+      const rx = f1 * W, ry = f2 * H;
+      ctx.moveTo(rx, ry); ctx.lineTo(rx - 4, ry + 13);
+    }
+    ctx.stroke();
+  }
+  const camX = hsPx(HS_S.kamera.x), camY = hsPy(HS_S.kamera.y);
+  const richtRad = regl.winkel * Math.PI / 180;
+  ctx.strokeStyle = "#ffd76b"; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.moveTo(camX, camY);
+  ctx.lineTo(camX + Math.sin(richtRad) * 26, camY - Math.cos(richtRad) * 26);
+  ctx.stroke();
+  ctx.fillStyle = "#ffd76b"; ctx.strokeStyle = "#191510"; ctx.lineWidth = 1.5;
+  ctx.beginPath(); ctx.arc(camX, camY, 7, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = "#ffd76b"; ctx.textAlign = "center";
+  ctx.font = "bold 11px system-ui, sans-serif";
+  ctx.fillText("Kamera", camX, camY - 12);
+  ctx.textAlign = "left";
+}
+function hsBudgetZeige() {
+  const el = $("hesepeBudget"); if (!el) return;
+  const b = HS_S.budget;
+  if (!b) { el.textContent = "Karte laden, dann rechnet das Labor …"; return; }
+  const stufeText = b.stufe === "im-ziel" ? "Im Ziel: 2800 Tri / 50 FPS"
+    : b.stufe === "teuer" ? "Teuer: über 2800 Tri" : "Drüber: deutlich über 2800 Tri";
+  const stufeKlasse = b.stufe === "im-ziel" ? "badge live"
+    : b.stufe === "teuer" ? "badge still" : "badge fehlt";
+  const zeile = (klasse, label, farbe) =>
+    '<div class="hesepe-budget-zeile"><span><span class="hs-punkt" style="background:'
+    + farbe + '"></span>' + label + '</span><b>' + zahl(b[klasse].geb)
+    + " Geb. · " + zahl(b[klasse].tri) + " Tri</b></div>";
+  el.innerHTML =
+    zeile("nahe", "Nah (grün)", "#5dff8c")
+    + zeile("mittel", "Mittel (gelb)", "#ffd76b")
+    + zeile("fern", "Fern (blau)", "#4da3ff")
+    + '<div class="hesepe-budget-zeile"><span>Gesamt sichtbar</span><b>'
+    + zahl(b.sichtbar) + " Geb. · " + zahl(b.gesamtTri) + " Tri</b></div>"
+    + '<div class="hesepe-budget-zeile"><span>Auslastung von 2800 Tri</span><b>'
+    + zahl(b.auslastung) + " %</b></div>"
+    + '<div class="hesepe-budget-zeile"><span>FPS-Schätzung (Ziel 50)</span><b>ca. '
+    + zahl(b.fps) + " FPS</b></div>"
+    + '<p style="margin:8px 0 0"><span class="' + stufeKlasse + '">'
+    + stufeText + "</span></p>";
+}
+function hsZonenNameFuer(el, x, y) {
+  const d = HS_S.daten;
+  if (!d || !Array.isArray(d.zonen)) return "–";
+  if (el && el.zone) {
+    const z = d.zonen.find((z2) => z2.id === el.zone);
+    return z ? z.name : String(el.zone);
+  }
+  const z = d.zonen.find((z2) => Math.abs(x - z2.x) <= z2.w / 2
+    && Math.abs(y - z2.y) <= z2.d / 2);
+  return z ? z.name : "–";
+}
+function hsInspektorFuellen() {
+  const box = $("hesepeInspektor"); const titel = $("hesepeInspTitel");
+  if (!box) return;
+  const sel = HS_S.sel;
+  if (!sel) {
+    if (titel) titel.textContent = "Karten-Inspektor";
+    box.innerHTML = '<p class="zeile klein">Gebäude, Straße, Zone oder '
+      + "Haltestelle in der Karte anklicken – Name, Zone, Koordinate, "
+      + "Größe und Rolle stehen dann hier.</p>";
+    return;
+  }
+  const el = sel.el;
+  const artText = { gebaeude: "Gebäude", strasse: "Straße", zone: "Zone",
+    haltestelle: "Haltestelle" }[sel.art] || sel.art;
+  if (titel) titel.textContent = artText + ": " + (el.name || el.id || "–");
+  const zeilen = [];
+  const add = (label, wert) => zeilen.push('<div class="hs-zeile">'
+    + '<span class="hs-label">' + label + "</span><b>"
+    + esc(wert == null || wert === "" ? "–" : wert) + "</b></div>");
+  add("Name", el.name);
+  add("Kennung", el.id);
+  if (sel.art === "gebaeude") {
+    add("Typ / Rolle", [el.typ, el.rolle].filter(Boolean).join(" · "));
+  }
+  if (sel.art === "haltestelle") {
+    add("Art", el.typ === "bahn" ? "Bahn-Haltestelle" : "Bus-Haltestelle");
+    if (el.linie) add("Linie", el.linie);
+  }
+  if (sel.art === "strasse") add("Klasse", el.klasse || el.typ || "Straße");
+  if (sel.art === "zone") add("Zonen-Typ", el.typ || "Zone");
+  add("Zone", hsZonenNameFuer(el, +el.x || 0, +el.y || 0));
+  add("Koordinate", "X " + zahl(el.x) + " m · Y " + zahl(el.y) + " m");
+  add("Größe", zahl(el.w) + " × " + zahl(el.d) + " m (Grundfläche "
+    + zahl(Math.round((+el.w || 0) * (+el.d || 0))) + " m²)");
+  if (el.ansprechperson) add("Ansprechperson", el.ansprechperson);
+  if (sel.art === "gebaeude" && HS_S.budget) {
+    const e2 = HS_S.budget.eintraege.find((e3) => e3.id === el.id);
+    if (e2) {
+      const lodName = { nahe: "Nah", mittel: "Mittel", fern: "Fern" }[e2.klasse];
+      add("Sichtkegel", e2.klasse === "raus"
+        ? "außerhalb (Sichtweite oder Kegel)"
+        : lodName + " · " + zahl(e2.dist) + " m · " + zahl(e2.tri) + " Tri");
+    }
+  }
+  box.innerHTML = zeilen.join("");
+}
+function hsUhrzeitText(minuten) {
+  const m = ((Math.round(+minuten || 0) % 1440) + 1440) % 1440;
+  return String(Math.floor(m / 60)).padStart(2, "0") + ":"
+    + String(m % 60).padStart(2, "0");
+}
+const HS_STIMMUNG = {
+  "Nacht": "Die Nacht liegt still über Bramsche-Hesepe: nur Hof- und "
+    + "Straßenlicht, die Zonen wirken dunkel und leer.",
+  "Morgengrauen": "Morgengrauen: Der Tag beginnt, erste Fenster leuchten "
+    + "und die Bahnstrecke wacht auf.",
+  "Morgen": "Morgenstimmung: Hesepe ist wach – Nahversorger und Bank "
+    + "öffnen, an den Haltestellen wartet man auf den Bus.",
+  "Tag": "Am Tag ist volles Leben in Dorfzentrum und an der Hauptstraße, "
+    + "Schulhof und Bahnhof sind belebt.",
+  "Abend": "Am Abend klingt das Dorf ab: Tankstelle und Nahversorger "
+    + "laufen noch, die Wohnhäuser leuchten.",
+  "Dämmerung": "Dämmerung: letztes Tageslicht im Westen, die Nacht "
+    + "legt sich langsam über die Zonen."
+};
+function hsTagesZeige() {
+  const phase = hsTagesPhase(HS_S.stunde);
+  const uhrText = hsUhrzeitText(HS_S.stunde * 60);
+  const uhr = $("hesepeUhrzeitWert");
+  if (uhr) uhr.textContent = uhrText;
+  const marker = $("hesepeTagesMarker");
+  if (marker) marker.style.left = (HS_S.stunde / 24 * 100) + "%";
+  const stEl = $("hesepeStimmung");
+  if (stEl) {
+    const wetterText = HS_S.wetter === "regen"
+      ? " Regen: nasse Straßen, dichte Wolken, die Zonen wirken grau und gedämpft."
+      : HS_S.wetter === "bewoelkt"
+        ? " Bewölkt: weiches, flaches Licht ohne harte Schatten."
+        : " Klar: Luft und Farben sind frisch.";
+    stEl.textContent = phase.phase + " um " + uhrText + " Uhr. "
+      + (HS_STIMMUNG[phase.phase] || "") + wetterText;
+  }
+  const vk = $("hesepeVerkehr");
+  if (vk) {
+    const minuten = Math.round(HS_S.stunde * 60);
+    const bus = hsNaechsteAbfahrt(minuten, 15);
+    const zug = hsZugStand(minuten);
+    const d = HS_S.daten;
+    const busNamen = d && Array.isArray(d.haltestellen)
+      ? d.haltestellen.filter((h) => h.typ !== "bahn")
+          .map((h) => h.name).join(", ") : "";
+    vk.textContent = "Verkehr: Bus alle 15 min – nächste Abfahrt "
+      + hsUhrzeitText(bus.zielMinuten) + " Uhr (in " + zahl(bus.minutenBis)
+      + " min)" + (busNamen ? " ab " + busNamen : "")
+      + ". Zug " + zug.richtungText + ": "
+      + zahl(Math.round(zug.anteil * 100)) + " % der Strecke, Endbahnhof in ca. "
+      + zahl(zug.minutenBisEndstation) + " min.";
+  }
+  const kk = $("hesepeKameraKoord");
+  if (kk) {
+    kk.textContent = "Kamera: X "
+      + zahl(Math.round(HS_S.kamera.x * 10) / 10) + " m · Y "
+      + zahl(Math.round(HS_S.kamera.y * 10) / 10) + " m";
+  }
+}
+function hsAktualisiereAlles() {
+  hsZeichne(); hsBudgetZeige(); hsTagesZeige();
+  if (HS_S.sel) hsInspektorFuellen();
+}
+function hsTrefferAn(w, bild) {
+  const d = HS_S.daten; if (!d) return null;
+  const inRechteck = (e) => Math.abs(w.x - e.x) <= e.w / 2
+    && Math.abs(w.y - e.y) <= e.d / 2;
+  if (bild && Array.isArray(d.haltestellen)) {
+    for (const h of d.haltestellen) {
+      if (Math.hypot(bild.x - hsPx(h.x), bild.y - hsPy(h.y)) <= 16) {
+        return { art: "haltestelle", el: h };
+      }
+    }
+  }
+  if (Array.isArray(d.gebaeude)) {
+    for (const g of d.gebaeude) if (inRechteck(g)) return { art: "gebaeude", el: g };
+  }
+  if (Array.isArray(d.strassen)) {
+    for (const s of d.strassen) if (inRechteck(s)) return { art: "strasse", el: s };
+  }
+  if (Array.isArray(d.zonen)) {
+    for (const z of d.zonen) if (inRechteck(z)) return { art: "zone", el: z };
+  }
+  return null;
+}
+function hsReglerTexte() {
+  const setze = (id, text) => { const el = $(id); if (el) el.textContent = text; };
+  setze("hesepeSichtweiteWert", zahl(hsRead("hesepeSichtweite", 220)) + " m");
+  setze("hesepeWinkelWert", zahl(hsRead("hesepeWinkel", 0)) + "°");
+  setze("hesepeFovWert", zahl(hsRead("hesepeFov", 70)) + "°");
+  setze("hesepeLodWert", zahl(hsRead("hesepeLod", 90)) + " m");
+}
+if (hsCanvasEl) {
+  hsCanvasEl.addEventListener("pointerdown", (ev) => {
+    const p = hsBildPos(ev);
+    const camDist = Math.hypot(p.x - hsPx(HS_S.kamera.x),
+      p.y - hsPy(HS_S.kamera.y));
+    HS_S.drag = { art: camDist <= 16 ? "kamera" : "pan", sx: p.x, sy: p.y,
+      cx: HS_S.view.cx, cy: HS_S.view.cy, moved: false };
+    hsCanvasEl.setPointerCapture(ev.pointerId);
+  });
+  hsCanvasEl.addEventListener("pointermove", (ev) => {
+    const p = hsBildPos(ev);
+    const w = hsBildZuWelt(p.x, p.y);
+    const koord = $("hesepeKoord");
+    if (koord) {
+      let name = "";
+      if (HS_S.daten) {
+        const treffer = hsTrefferAn(w, null);
+        if (treffer && treffer.el.name) name = " · " + treffer.el.name;
+      }
+      koord.textContent = "X " + zahl(Math.round(w.x * 10) / 10) + " · Y "
+        + zahl(Math.round(w.y * 10) / 10) + name;
+    }
+    if (!HS_S.drag) return;
+    if (HS_S.drag.art === "kamera") {
+      HS_S.kamera = { x: Math.round(w.x * 2) / 2, y: Math.round(w.y * 2) / 2 };
+      HS_S.drag.moved = true;
+      hsAktualisiereAlles();
+      return;
+    }
+    const dx = p.x - HS_S.drag.sx, dy = p.y - HS_S.drag.sy;
+    if (Math.abs(dx) + Math.abs(dy) > 4) HS_S.drag.moved = true;
+    if (HS_S.drag.moved) {
+      HS_S.view.cx = HS_S.drag.cx - dx / HS_S.view.scale;
+      HS_S.view.cy = HS_S.drag.cy + dy / HS_S.view.scale;
+      hsZeichne();
+    }
+  });
+  hsCanvasEl.addEventListener("pointerup", (ev) => {
+    const drag = HS_S.drag; HS_S.drag = null;
+    if (!drag || drag.moved || drag.art !== "pan") return;
+    const p = hsBildPos(ev);
+    HS_S.sel = hsTrefferAn(hsBildZuWelt(p.x, p.y), p);
+    hsInspektorFuellen(); hsZeichne();
+  });
+  hsCanvasEl.addEventListener("pointercancel", () => { HS_S.drag = null; });
+  hsCanvasEl.addEventListener("wheel", (ev) => {
+    ev.preventDefault();
+    const p = hsBildPos(ev);
+    hsZoomUm(ev.deltaY > 0 ? 1 / 1.15 : 1.15, p.x, p.y);
+  }, { passive: false });
+  hsCanvasEl.addEventListener("keydown", (ev) => {
+    if (ev.key === "+" || ev.key === "=") { hsZoomUm(1.25); ev.preventDefault(); }
+    else if (ev.key === "-" || ev.key === "_") { hsZoomUm(1 / 1.25); ev.preventDefault(); }
+  });
+}
+const btnHzIn = $("btnHesepeZoomIn");
+if (btnHzIn) btnHzIn.addEventListener("click", () => hsZoomUm(1.25));
+const btnHzOut = $("btnHesepeZoomOut");
+if (btnHzOut) btnHzOut.addEventListener("click", () => hsZoomUm(1 / 1.25));
+const btnHzFit = $("btnHesepeFit");
+if (btnHzFit) btnHzFit.addEventListener("click", () => { hsEinpassen(); hsZeichne(); });
+const btnHzReload = $("btnHesepeReload");
+if (btnHzReload) btnHzReload.addEventListener("click", () => { stLadeHesepe(); });
+["hesepeSichtweite", "hesepeWinkel", "hesepeFov", "hesepeLod"].forEach((id) => {
+  const el = $(id); if (!el) return;
+  el.addEventListener("input", () => { hsReglerTexte(); hsAktualisiereAlles(); });
+});
+["chkEbeneStrassen", "chkEbeneGebaeude", "chkEbeneZonen", "chkEbeneBahn",
+  "chkEbeneHaltestellen", "chkEbeneKegel"].forEach((id) => {
+  const el = $(id); if (!el) return;
+  el.addEventListener("change", () => hsZeichne());
+});
+const hsUhrEl = $("hesepeUhrzeit");
+if (hsUhrEl) {
+  hsUhrEl.addEventListener("input", (ev) => {
+    HS_S.stunde = parseFloat(ev.target.value) || 0;
+    hsZeichne(); hsTagesZeige();
+  });
+}
+const hsWetterEl = $("hesepeWetter");
+if (hsWetterEl) {
+  hsWetterEl.addEventListener("change", (ev) => {
+    HS_S.wetter = ev.target.value;
+    hsZeichne(); hsTagesZeige();
+  });
+}
+hsReglerTexte(); hsEinpassen(); hsZeichne(); hsTagesZeige();
 let stGestartet = false;
 async function stSichereStart() {
   if (stGestartet) return;
@@ -2277,6 +2977,7 @@ async function stSichereStart() {
   await stLadeLua();
   await stLadeAssets();
   await stLadeBlocks();
+  await stLadeHesepe();
   stStudioDownloads();
   stBuildHole();
 }

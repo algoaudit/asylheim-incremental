@@ -1,0 +1,1431 @@
+/* Bramsche-Hesepe 1:1 — Makro-Landschaft rund um das LAB.
+   Das LAB-Asylheim bleibt am Ursprung (0,0). Daran schliesst sich die
+   echte Geografie an: Wohngebiet Im Rehhagen, B68/B218 mit
+   Anschlussstelle, Gewerbegebiet, Hesepe-Ortskern, Bahnhof Hesepe,
+   Stichkanal und Felder/Waelder. Alles auf 1400 m x 1400 m,
+   InstancedMesh fuer Haeuser, Baeume, Felder und Highway-Verkehr.
+   Reine Daten- und Tick-Funktionen sind ohne DOM pruefbar. */
+import * as THREE from '../vendor/three.module.min.js';
+
+export const HESEPE_CAMERA_FAR = 950;
+export const HESEPE_FOG = { near: 220, far: 780, cloudyNear: 150, cloudyFar: 620, rainNear: 60, rainFar: 330 };
+export const HESEPE_WORLD = {
+  size: 1400, half: 700,
+  b68X: 180, b218Z: 140,
+  bridgeH: 2.4, bridgeDeckHalfZ: 18, bridgeRampZ: 34,
+  railX: 360, stationZ: 90, canalX: 460,
+  churchX: 250, churchZ: 58, schoolX: 285, schoolZ: 128,
+  gewerbeX: 248, gewerbeZ: -28,
+  labStopX: 6, labStopZ: 17,
+  coreRect: { x0: -68, x1: 68, z0: -18, z1: 68 },
+  campusRect: { x0: -168, x1: -34, z0: -138, z1: -22 },
+  gewerbeRect: { x0: 203, x1: 338, z0: -98, z1: 18 },
+  /* Echter Hesepe-Ortskern: oestlich der B68, zwischen B218 (Sued) und
+     Gewerbegebiet (Nord), westlich vom Bahnhof Hesepe. */
+  ortskernRect: { x0: 192, x1: 348, z0: 24, z1: 132 }
+};
+
+/* Zonen fuer das Bezirks-Banner, von eng nach weit priorisiert. */
+export const HESEPE_ZONES = [
+  { id: 'lab', label: 'LAB BRAMSCHE-HESEPE', cx: -8, cz: -6, rx: 72, rz: 48 },
+  { id: 'bahnhof', label: 'BAHNHOF HESEPE', cx: 360, cz: 92, r: 88 },
+  { id: 'anschluss', label: 'B68/B218 ANSCHLUSSSTELLE', cx: 180, cz: 140, r: 102 },
+  /* Ortskern-Ellipse: vom spielbaren Dorf am LAB bis zum echten Kern
+     oestlich der B68 (Kirche/Grundschule), vor dem Gewerbe prueft. */
+  { id: 'ortskern', label: 'HESEPE ORTSKERN', cx: 118, cz: 52, rx: 158, rz: 92 },
+  { id: 'gewerbe', label: 'B68 GEWERBEGEBIET', cx: 248, cz: -40, r: 85 },
+  { id: 'rehhagen', label: 'IM REHHAGEN', cx: -80, cz: -50, r: 210 }
+];
+export function zoneAt(x, z) {
+  const px = Number(x) || 0;
+  const pz = Number(z) || 0;
+  for (const zn of HESEPE_ZONES) {
+    if (zn.rx) {
+      const dx = (px - zn.cx) / zn.rx;
+      const dz = (pz - zn.cz) / zn.rz;
+      if (dx * dx + dz * dz <= 1) return zn;
+    } else if (Math.hypot(px - zn.cx, pz - zn.cz) <= zn.r) return zn;
+  }
+  let best = HESEPE_ZONES[0];
+  let bestRatio = Infinity;
+  for (const zn of HESEPE_ZONES) {
+    const r = zn.rx ? Math.max(zn.rx, zn.rz) : zn.r;
+    const ratio = Math.hypot(px - zn.cx, pz - zn.cz) / r;
+    if (ratio < bestRatio) { bestRatio = ratio; best = zn; }
+  }
+  return best;
+}
+
+/* Orte und Wegweiser der echten Hesepe-Geografie. */
+export const HESEPE_POIS = [
+  { id: 'lab', label: 'LAB Bramsche-Hesepe', x: 0, z: 0 },
+  { id: 'lab-stop', label: 'Bushaltestelle HESEPE LAB', x: HESEPE_WORLD.labStopX, z: HESEPE_WORLD.labStopZ },
+  { id: 'kirche', label: 'Kirche Hesepe', x: HESEPE_WORLD.churchX, z: HESEPE_WORLD.churchZ },
+  { id: 'grundschule', label: 'Grundschule Hesepe', x: HESEPE_WORLD.schoolX, z: HESEPE_WORLD.schoolZ },
+  { id: 'bahnhof', label: 'Bahnhof Hesepe', x: HESEPE_WORLD.railX, z: HESEPE_WORLD.stationZ },
+  { id: 'sonderposten', label: 'Sonderpostenhalle (rotes Dach)', x: HESEPE_WORLD.gewerbeX, z: HESEPE_WORLD.gewerbeZ },
+  { id: 'anschlussstelle', label: 'Anschlussstelle B68/B218', x: 180, z: 140 },
+  { id: 'rehhagen', label: 'Wohngebiet Im Rehhagen', x: -260, z: -60 }
+];
+export const HESEPE_ROAD_SIGNS = [
+  { text: 'B68 BRAMSCHE', x: 168, z: 196, ry: Math.PI },
+  { text: 'B68 OSNABRÜCK', x: 192, z: 84, ry: 0 },
+  { text: 'B218 FÜRSTENAU', x: 104, z: 151, ry: -Math.PI / 2 },
+  { text: 'B218 / B68', x: 258, z: 152, ry: Math.PI / 2 },
+  { text: 'HESEPE', x: -64, z: 24, ry: Math.PI / 2 },
+  { text: 'HESEPE', x: 74, z: 41, ry: -Math.PI / 2 },
+  { text: 'BAHNHOF HESEPE', x: 330, z: 24, ry: -Math.PI / 2 }
+];
+export const HESEPE_ROADS = [
+  { id: 'B68', name: 'Bundesstraße B68', x0: 180, z0: -700, x1: 180, z1: 700, width: 15 },
+  { id: 'B218', name: 'Bundesstraße B218', x0: -700, z0: 140, x1: 700, z1: 140, width: 13 },
+  { id: 'bahnhofstrasse', name: 'Bahnhofstraße Hesepe', x0: -345, z0: 32, x1: 358, z1: 32, width: 8 },
+  { id: 'lab-zufahrt', name: 'LAB-Zufahrt', x0: 0, z0: 32, x1: 0, z1: 10, width: 7 },
+  { id: 'gewerbe-ring', name: 'Gewerbe-Ringstraße', x0: 198, z0: -92, x1: 198, z1: 32, width: 8 }
+];
+/* Echte 2-Ohren-Anschlussstelle B68/B218 wie auf dem Satellitenbild:
+   eine Schleife im Suedwesten, eine im Nordosten, die B68 faehrt auf der
+   Bruecke darueber. Jede Schleife haengt mit zwei Verbindungsrampen an
+   B68 und B218. */
+export const HESEPE_EARS = [
+  {
+    id: 'ear-sw', cx: 154, cz: 166,
+    links: [
+      { x0: 166, z0: 158, x1: 179, z1: 150 },
+      { x0: 158, z0: 154, x1: 158, z1: 141 }
+    ]
+  },
+  {
+    id: 'ear-ne', cx: 206, cz: 114,
+    links: [
+      { x0: 194, z0: 122, x1: 181, z1: 130 },
+      { x0: 202, z0: 126, x1: 202, z1: 139 }
+    ]
+  }
+];
+export const HESEPE_RAMPS = HESEPE_EARS;
+export const RESIDENTIAL_STREETS = [
+  { id: 'reh-west-1', x0: -345, z0: -120, x1: -185, z1: -120 },
+  { id: 'reh-west-2', x0: -345, z0: -78, x1: -185, z1: -78 },
+  { id: 'reh-west-3', x0: -345, z0: -36, x1: -185, z1: -36 },
+  { id: 'reh-west-4', x0: -345, z0: 6, x1: -185, z1: 6 },
+  { id: 'reh-nord-1', x0: -25, z0: -175, x1: 150, z1: -175 },
+  { id: 'reh-nord-2', x0: -25, z0: -138, x1: 150, z1: -138 },
+  { id: 'reh-nord-3', x0: -25, z0: -101, x1: 150, z1: -101 },
+  { id: 'reh-nord-4', x0: -25, z0: -64, x1: 150, z1: -64 },
+  { id: 'bahnhofstr', x0: 72, z0: 32, x1: 340, z1: 32 },
+  { id: 'b218-nord', x0: -320, z0: 140, x1: -90, z1: 140 },
+  { id: 'b218-sued', x0: 230, z0: 140, x1: 408, z1: 140 },
+  /* Echter Ortskern oestlich der B68: Hauptstrasse (Bahnhofstrasse, oben),
+     drei Ost-West-Nebenstrassen und vier Nord-Sued-Strassen rund um
+     Kirche (250,58) und Grundschule (285,128). */
+  { id: 'ort-nord', x0: 198, z0: 58, x1: 340, z1: 58, step: 11 },
+  { id: 'ort-mitte', x0: 198, z0: 84, x1: 340, z1: 84, step: 11 },
+  { id: 'ort-sued', x0: 198, z0: 110, x1: 340, z1: 110, step: 11 },
+  { id: 'ort-west', x0: 214, z0: 32, x1: 214, z1: 128, step: 11 },
+  { id: 'ort-kirche', x0: 262, z0: 32, x1: 262, z1: 128, step: 11 },
+  { id: 'ort-schule', x0: 308, z0: 32, x1: 308, z1: 128, step: 11 },
+  { id: 'ort-bahnhof', x0: 335, z0: 32, x1: 335, z1: 100, step: 11 },
+  { id: 'ort-zwischen-1', x0: 198, z0: 45, x1: 340, z1: 45, step: 11 },
+  { id: 'ort-zwischen-2', x0: 198, z0: 97, x1: 340, z1: 97, step: 11 },
+  { id: 'ort-dorfmitte', x0: 286, z0: 32, x1: 286, z1: 128, step: 11 }
+];
+
+/* Deterministischer Zufall, damit Layout und Test identisch bleiben. */
+export function mulberry32(seed) {
+  let a = seed >>> 0;
+  return function next() {
+    a = (a + 0x6D2B79F5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+function inRect(x, z, r, pad = 0) {
+  return x >= r.x0 - pad && x <= r.x1 + pad && z >= r.z0 - pad && z <= r.z1 + pad;
+}
+function housePlotOk(x, z) {
+  const W = HESEPE_WORLD;
+  if (Math.abs(x) > 660 || Math.abs(z) > 660) return false;
+  if (inRect(x, z, W.coreRect, 4)) return false;
+  if (inRect(x, z, W.campusRect, 6)) return false;
+  if (inRect(x, z, W.gewerbeRect, 2)) return false;
+  if (Math.abs(x - W.b68X) < 16) return false;
+  if (Math.abs(z - W.b218Z) < 10.5) return false;
+  if (Math.abs(x - W.railX) < 15) return false;
+  if (Math.abs(x - W.canalX) < 19) return false;
+  if (Math.hypot(x - W.churchX, z - W.churchZ) < 24) return false;
+  if (Math.hypot(x - W.schoolX, z - W.schoolZ) < 25) return false;
+  if (Math.abs(x - W.railX) < 22 && z > 18 && z < 175) return false;
+  for (const ear of HESEPE_EARS) {
+    if (Math.hypot(x - ear.cx, z - ear.cz) < 25) return false;
+  }
+  return true;
+}
+
+/* Einfamilienhäuser mit Satteldach entlang der Wohnstraßen.
+   Jedes Haus bekommt eine Hecke an der Straßenseite. */
+export function generateHouses() {
+  const rnd = mulberry32(20261215);
+  const houses = [];
+  const wallTones = [0xe8e0cc, 0xdcc7a8, 0xcbb59a, 0xe3d5bd, 0xd8c2ae, 0xe6e2d4];
+  const roofTones = [0x8a3b2e, 0x74402e, 0x5d4a3a, 0x9a4a34, 0x6e3a30];
+  for (const st of RESIDENTIAL_STREETS) {
+    const dx = st.x1 - st.x0;
+    const dz = st.z1 - st.z0;
+    const len = Math.hypot(dx, dz);
+    const ux = dx / len;
+    const uz = dz / len;
+    const align = Math.atan2(-uz, ux);
+    for (let d = 9; d < len - 6; d += (st.step || 15) + rnd() * 3) {
+      for (const side of [-1, 1]) {
+        const along = d + (side > 0 ? 2.5 : -1) + (rnd() - 0.5) * 2;
+        const off = (11.5 + rnd() * 1.5) * side;
+        const x = st.x0 + ux * along - uz * off;
+        const z = st.z0 + uz * along + ux * off;
+        if (!housePlotOk(x, z)) continue;
+        /* An Strassenkreuzungen im Ortskern keine Doppelhaeuser stapeln. */
+        const rx0 = Math.round(x * 10) / 10;
+        const rz0 = Math.round(z * 10) / 10;
+        if (houses.some((h) => Math.hypot(h.x - rx0, h.z - rz0) < 6.5)) continue;
+        const ry = align + (side > 0 ? Math.PI : 0) + (rnd() - 0.5) * 0.05;
+        const fx = Math.sin(ry);
+        const fz = Math.cos(ry);
+        houses.push({
+          x: Math.round(x * 10) / 10, z: Math.round(z * 10) / 10, ry,
+          s: 0.9 + rnd() * 0.25,
+          wall: wallTones[Math.floor(rnd() * wallTones.length)],
+          roof: roofTones[Math.floor(rnd() * roofTones.length)],
+          hedge: { x: Math.round((x + fx * 4.6) * 10) / 10, z: Math.round((z + fz * 4.6) * 10) / 10, ry }
+        });
+      }
+    }
+  }
+  return houses;
+}
+
+/* Windschutz-Hecken und Waldstücke entlang der Felder (Pass 2):
+   organische Linien an Feldrändern statt eines eckigen Baumpakets. */
+export const HEDGE_LINES = [
+  [-60, -262, 150, -262],
+  [-196, 26, -196, 122],
+  [58, 196, 58, 430],
+  [238, 214, 238, 436],
+  [432, -170, 432, 40],
+  [-430, 186, -180, 186],
+  [-330, -296, -120, -296],
+  [130, -296, 330, -296],
+  [-560, -120, -430, -120],
+  [96, -60, 96, 90],
+  [492, -300, 492, -60],
+  [-120, 300, 140, 300]
+];
+/* Bäume (Pass 2): dichter Waldgürtel rund um den LAB-Campus (NW/N/W),
+   organische Waldblöcke mit Ellipsen-Abfall und Hecken an den Feldern.
+   Werden als zwei InstancedMeshes gezeichnet (Stämme + Kronen). */
+export function generateTrees(houses) {
+  const W = HESEPE_WORLD;
+  const rnd = mulberry32(987654321);
+  const trees = [];
+  const nearHouse = (x, z) => (houses || []).some((h) => Math.hypot(h.x - x, h.z - z) < 8.5);
+  const plotOk = (x, z) => {
+    if (Math.abs(x) > 665 || Math.abs(z) > 665) return false;
+    if (inRect(x, z, W.coreRect, 3)) return false;
+    if (inRect(x, z, W.campusRect, 4)) return false;
+    if (Math.abs(x - W.b68X) < 13 || Math.abs(z - W.b218Z) < 11) return false;
+    if (Math.abs(x - W.railX) < 10 || Math.abs(x - W.canalX) < 9.5) return false;
+    if (Math.abs(z - 32) < 9 && x > 55) return false;
+    if (inRect(x, z, W.gewerbeRect, 6)) return false;
+    if (Math.hypot(x - W.churchX, z - W.churchZ) < 21) return false;
+    if (Math.hypot(x - W.schoolX, z - W.schoolZ) < 19) return false;
+    if (Math.abs(x - W.railX) < 20 && z > 15 && z < 178) return false;
+    if (Math.hypot(x - 180, z - 140) < 42) return false;
+    for (const ear of HESEPE_EARS) {
+      if (Math.hypot(x - ear.cx, z - ear.cz) < 22) return false;
+    }
+    if (nearHouse(x, z)) return false;
+    return true;
+  };
+  const push = (x, z, pine) => {
+    trees.push({
+      x: Math.round(x * 10) / 10, z: Math.round(z * 10) / 10,
+      s: 0.85 + rnd() * 0.65, ry: rnd() * Math.PI * 2, pine: !!pine,
+      tint: 0.82 + rnd() * 0.36
+    });
+  };
+  // 1) Waldgürtel um den LAB-Campus: Ringband mit Abfall nach außen,
+  //    im Osten zum LAB-Gelände hin dünner. Überwiegend Kiefern.
+  {
+    const C = W.campusRect;
+    let placed = 0;
+    for (let i = 0; i < 1400 && placed < 175; i++) {
+      const x = C.x0 - 62 + rnd() * (C.x1 - C.x0 + 96);
+      const z = C.z0 - 62 + rnd() * (C.z1 - C.z0 + 82);
+      if (inRect(x, z, C, 5)) continue;
+      const dx = Math.max(C.x0 - x, 0, x - C.x1);
+      const dz = Math.max(C.z0 - z, 0, z - C.z1);
+      const dist = Math.hypot(dx, dz);
+      let accept = 1 - (dist / 96) * 0.5;
+      if (x > C.x1 && z > C.z0) accept *= 0.35;
+      if (rnd() > accept) continue;
+      if (plotOk(x, z)) { push(x, z, rnd() < 0.72); placed++; }
+    }
+  }
+  // 2) Windschutz-Hecken: Bäume in lockeren Reihen entlang der Feldränder.
+  for (const [x0, z0, x1, z1] of HEDGE_LINES) {
+    const len = Math.hypot(x1 - x0, z1 - z0);
+    const ux = (x1 - x0) / len;
+    const uz = (z1 - z0) / len;
+    for (let d = 4; d < len - 3; d += 6.5 + rnd() * 3.5) {
+      const jx = -uz * (rnd() - 0.5) * 5;
+      const jz = ux * (rnd() - 0.5) * 5;
+      const x = x0 + ux * d + jx;
+      const z = z0 + uz * d + jz;
+      if (plotOk(x, z)) push(x, z, rnd() < 0.38);
+    }
+  }
+  // 3) Organische Waldblöcke: Ellipsen mit Dichte-Abfall zum Rand,
+  //    keine Rechtecke. NW-Block schließt an den Campus-Gürtel an.
+  const blobs = [
+    { cx: -315, cz: -205, rx: 250, rz: 155, cap: 110, pine: 0.45 },
+    { cx: 40, cz: -405, rx: 430, rz: 135, cap: 90, pine: 0.3 },
+    { cx: -520, cz: -40, rx: 120, rz: 200, cap: 45, pine: 0.4 },
+    { cx: 565, cz: -240, rx: 105, rz: 290, cap: 60, pine: 0.35 },
+    { cx: 500, cz: 400, rx: 170, rz: 165, cap: 55, pine: 0.32 },
+    { cx: -470, cz: 405, rx: 205, rz: 165, cap: 55, pine: 0.3 }
+  ];
+  for (const b of blobs) {
+    let placed = 0;
+    for (let i = 0; i < 2200 && placed < b.cap && trees.length < 790; i++) {
+      const x = b.cx + (rnd() * 2 - 1) * b.rx;
+      const z = b.cz + (rnd() * 2 - 1) * b.rz;
+      const d2 = ((x - b.cx) / b.rx) ** 2 + ((z - b.cz) / b.rz) ** 2;
+      if (d2 > 1 || rnd() > 1 - d2 * 0.62) continue;
+      if (plotOk(x, z)) { push(x, z, rnd() < b.pine); placed++; }
+    }
+  }
+  // 4) Streu-Bäume als Auffüllung, aber nicht mitten auf den Äckern:
+  //    Punkte im Feldinneren werden fast immer verworfen.
+  const fields = generateFields();
+  const insideField = (x, z) => fields.some(
+    (f) => Math.abs(x - f.x) < f.w / 2 - 4 && Math.abs(z - f.z) < f.d / 2 - 4
+  );
+  let guard = 0;
+  while (trees.length < 725 && guard < 12000) {
+    guard++;
+    const x = -665 + rnd() * 1330;
+    const z = -665 + rnd() * 1330;
+    if (!plotOk(x, z)) continue;
+    if (insideField(x, z) && rnd() < 0.88) continue;
+    push(x, z, rnd() < 0.3);
+  }
+  return trees;
+}
+
+/* Niedersachsen-Äcker: grüne und braune Fluren im Raster. */
+export function generateFields() {
+  const W = HESEPE_WORLD;
+  const rnd = mulberry32(13579);
+  const palette = [0x6b8a4f, 0x7da05c, 0x5d7a44, 0x8aa864, 0x8a6f4d, 0x77603f, 0xa08b62, 0xa9b36a, 0x74945a];
+  const fields = [];
+  const blocked = (x, z) => {
+    if (inRect(x, z, W.coreRect, 26)) return true;
+    if (inRect(x, z, W.campusRect, 14)) return true;
+    if (inRect(x, z, W.gewerbeRect, 14)) return true;
+    if (Math.abs(x - W.b68X) < 26 || Math.abs(z - W.b218Z) < 24) return true;
+    if (Math.abs(x - W.railX) < 24 || Math.abs(x - W.canalX) < 28) return true;
+    if (Math.abs(z - 32) < 20 && x > 40) return true;
+    if (x > -370 && x < -160 && z > -155 && z < 35) return true;
+    if (x > -55 && x < 180 && z > -210 && z < -40) return true;
+    if (Math.hypot(x - W.churchX, z - W.churchZ) < 42) return true;
+    if (Math.hypot(x - W.schoolX, z - W.schoolZ) < 40) return true;
+    return false;
+  };
+  for (let gx = -700; gx < 700; gx += 92) {
+    for (let gz = -700; gz < 700; gz += 74) {
+      const cx = gx + 46 + (rnd() - 0.5) * 10;
+      const cz = gz + 37 + (rnd() - 0.5) * 10;
+      if (rnd() < 0.16 || blocked(cx, cz)) continue;
+      fields.push({
+        x: Math.round(cx * 10) / 10, z: Math.round(cz * 10) / 10,
+        w: Math.round((68 + rnd() * 20) * 10) / 10,
+        d: Math.round((52 + rnd() * 16) * 10) / 10,
+        color: palette[Math.floor(rnd() * palette.length)]
+      });
+    }
+  }
+  return fields;
+}
+
+/* Brückenhöhe der B68 über die B218: Rampe, Deck, Rampe. */
+export function groundHeightAt(x, z) {
+  const W = HESEPE_WORLD;
+  if (Math.abs(Number(x) - W.b68X) > 9) return 0;
+  const d = Math.abs(Number(z) - W.b218Z);
+  if (d >= W.bridgeRampZ) return 0;
+  if (d <= W.bridgeDeckHalfZ) return W.bridgeH;
+  return W.bridgeH * (W.bridgeRampZ - d) / (W.bridgeRampZ - W.bridgeDeckHalfZ);
+}
+
+/* Highway-Verkehr auf B68 und B218: 55–80 km/h, endlose Schleife. */
+export function highwayCarsInit() {
+  const cars = [];
+  const b68 = [
+    { u: -620, dir: 1, cruise: 21.5 }, { u: -260, dir: 1, cruise: 17.5 },
+    { u: 90, dir: 1, cruise: 19.8 }, { u: 430, dir: 1, cruise: 15.5 },
+    { u: -450, dir: -1, cruise: 20.4 }, { u: -60, dir: -1, cruise: 16.8 }
+  ];
+  const b218 = [
+    { u: -560, dir: 1, cruise: 18.4 }, { u: -120, dir: 1, cruise: 15.8 },
+    { u: 180, dir: -1, cruise: 20.8 }, { u: 520, dir: -1, cruise: 17.2 }
+  ];
+  const colors = [0xc8ccd2, 0x8a3324, 0x33526b, 0x7a7f6a, 0xe8e2cc, 0x4a5d23, 0x96406e, 0x5a6b7a, 0xb23a2e, 0x2e5a3a];
+  let i = 0;
+  for (const s of b68) cars.push({ road: 'B68', u: s.u, dir: s.dir, speed: s.cruise * 0.8, cruise: s.cruise, color: colors[i++ % colors.length], wheelSpin: 0, braking: false });
+  for (const s of b218) cars.push({ road: 'B218', u: s.u, dir: s.dir, speed: s.cruise * 0.8, cruise: s.cruise, color: colors[i++ % colors.length], wheelSpin: 0, braking: false });
+  return cars;
+}
+export function highwayCarPos(car) {
+  const W = HESEPE_WORLD;
+  if (car.road === 'B68') {
+    return { x: W.b68X - car.dir * 3.4, z: car.u, y: groundHeightAt(W.b68X - car.dir * 3.4, car.u), yaw: car.dir > 0 ? 0 : Math.PI };
+  }
+  return { x: car.u, z: W.b218Z + car.dir * 3.4, y: 0, yaw: car.dir > 0 ? Math.PI / 2 : -Math.PI / 2 };
+}
+export function highwayCarStep(car, dt, blockers) {
+  const step = Math.max(0, Number(dt) || 0);
+  let target = car.cruise;
+  for (const b of blockers || []) {
+    const p = highwayCarPos(car);
+    const dx = Number(b.x) - p.x;
+    const dz = Number(b.z) - p.z;
+    const hx = Math.sin(p.yaw);
+    const hz = Math.cos(p.yaw);
+    const fwd = dx * hx + dz * hz;
+    const lat = Math.abs(dx * hz - dz * hx);
+    if (fwd > 0 && fwd < 26 && lat < 3.2) {
+      const f = Math.max(0, Math.min(1, (fwd - 3) / 18));
+      target = Math.min(target, car.cruise * f * f);
+    }
+  }
+  car.braking = target < car.cruise * 0.99;
+  car.speed += (target - car.speed) * Math.min(1, step * (target < car.speed ? 2.2 : 0.9));
+  car.u += car.dir * car.speed * step;
+  car.wheelSpin = (car.wheelSpin || 0) + car.speed * step / 0.34;
+  if (car.u > 692) car.u = -692;
+  if (car.u < -692) car.u = 692;
+  return car;
+}
+
+/* LAB-Linienbus: Bahnhof Hesepe (Halt 10 s) zum LAB-Tor (Halt 10 s). */
+export const BUS_ROUTE = [
+  { x: 338, z: 52 }, { x: 338, z: 32 }, { x: 8, z: 32 }, { x: 4, z: 19 }, { x: HESEPE_WORLD.labStopX, z: HESEPE_WORLD.labStopZ }
+];
+export const BUS_DWELL_SEC = 10;
+export const BUS_SPEED = 11;
+function busRouteLengths() {
+  const cum = [0];
+  for (let i = 1; i < BUS_ROUTE.length; i++) {
+    cum.push(cum[i - 1] + Math.hypot(BUS_ROUTE[i].x - BUS_ROUTE[i - 1].x, BUS_ROUTE[i].z - BUS_ROUTE[i - 1].z));
+  }
+  return cum;
+}
+export function busPosAt(s) {
+  const cum = busRouteLengths();
+  const total = cum[cum.length - 1];
+  const clamped = Math.max(0, Math.min(total, Number(s) || 0));
+  let i = 1;
+  while (i < cum.length - 1 && cum[i] < clamped) i++;
+  const segLen = Math.max(0.001, cum[i] - cum[i - 1]);
+  const t = (clamped - cum[i - 1]) / segLen;
+  const a = BUS_ROUTE[i - 1];
+  const b = BUS_ROUTE[i];
+  return {
+    x: a.x + (b.x - a.x) * t, z: a.z + (b.z - a.z) * t,
+    yaw: Math.atan2(b.x - a.x, b.z - a.z), total
+  };
+}
+export function busInit() {
+  const total = busRouteLengths().pop();
+  return { s: 0, dir: 1, x: BUS_ROUTE[0].x, z: BUS_ROUTE[0].z, yaw: 0, dwellT: BUS_DWELL_SEC, dwellAt: 'bahnhof', total, speed: BUS_SPEED, moving: false };
+}
+export function busStep(state, dt) {
+  const step = Math.max(0, Number(dt) || 0);
+  if (state.dwellT > 0) {
+    state.dwellT = Math.max(0, state.dwellT - step);
+    state.moving = false;
+    if (state.dwellT <= 0) state.dir = state.s >= state.total - 0.01 ? -1 : 1;
+    return state;
+  }
+  state.moving = true;
+  state.s += state.dir * state.speed * step;
+  if (state.s >= state.total) {
+    state.s = state.total;
+    state.dwellT = BUS_DWELL_SEC;
+    state.dwellAt = 'lab';
+  } else if (state.s <= 0) {
+    state.s = 0;
+    state.dwellT = BUS_DWELL_SEC;
+    state.dwellAt = 'bahnhof';
+  }
+  const p = busPosAt(state.s);
+  state.x = p.x;
+  state.z = p.z;
+  state.yaw = state.dir > 0 ? p.yaw : p.yaw + Math.PI;
+  return state;
+}
+
+/* Regionalzug RB18: Nord–Süd am Bahnhof Hesepe, Halt 8 s. */
+export const TRAIN_CFG = { x: HESEPE_WORLD.railX, stopZ: 102, dwellSec: 8, cruise: 24, minZ: -700, maxZ: 730 };
+export function trainInit() {
+  return { z: -640, speed: TRAIN_CFG.cruise * 0.6, mode: 'run', dwellT: 0, passedStop: false, wheelSpin: 0 };
+}
+export function trainStep(state, dt) {
+  const step = Math.max(0, Number(dt) || 0);
+  if (state.mode === 'dwell') {
+    state.speed = 0;
+    state.dwellT = Math.max(0, state.dwellT - step);
+    if (state.dwellT <= 0) { state.mode = 'run'; state.passedStop = true; }
+    return state;
+  }
+  const dist = TRAIN_CFG.stopZ - state.z;
+  let target = TRAIN_CFG.cruise;
+  if (!state.passedStop) {
+    if (dist > 240) target = TRAIN_CFG.cruise;
+    else if (dist > 70) target = 13;
+    else if (dist > 16) target = 5.5;
+    else if (dist > 0.8) target = 2;
+    else target = 0;
+  }
+  const rate = target < state.speed ? 1.4 : 0.55;
+  state.speed += (target - state.speed) * Math.min(1, step * rate);
+  if (!state.passedStop && dist <= 0.8 && state.z <= TRAIN_CFG.stopZ + 1) {
+    state.z = TRAIN_CFG.stopZ;
+    state.speed = 0;
+    state.mode = 'dwell';
+    state.dwellT = TRAIN_CFG.dwellSec;
+    return state;
+  }
+  state.z += state.speed * step;
+  state.wheelSpin = (state.wheelSpin || 0) + state.speed * step / 0.45;
+  if (state.z > TRAIN_CFG.maxZ) {
+    state.z = TRAIN_CFG.minZ;
+    state.passedStop = false;
+    state.speed = TRAIN_CFG.cruise * 0.6;
+  }
+  return state;
+}
+
+/* Kreisende Vögel über drei Thermiken, nur am Tageshimmel sichtbar. */
+export const BIRD_CENTERS = [
+  { x: 180, z: 30, r: 55, h: 46 },
+  { x: -40, z: -30, r: 38, h: 38 },
+  { x: 330, z: 90, r: 48, h: 42 },
+  { x: -240, z: -60, r: 62, h: 52 }
+];
+export function birdsInit() {
+  const rnd = mulberry32(424242);
+  const birds = [];
+  for (let i = 0; i < 14; i++) {
+    const c = BIRD_CENTERS[i % BIRD_CENTERS.length];
+    birds.push({
+      cx: c.x, cz: c.z, r: c.r * (0.55 + rnd() * 0.7), h: c.h + (rnd() - 0.5) * 10,
+      phase: rnd() * Math.PI * 2, speed: (0.11 + rnd() * 0.1) * (i % 2 ? 1 : -1),
+      wing: 2.2 + rnd() * 1.1, x: c.x, y: c.h, z: c.z, heading: 0, flap: 0
+    });
+  }
+  return birds;
+}
+export function birdsStep(birds, t) {
+  const time = Number(t) || 0;
+  for (const b of birds) {
+    const a = b.phase + time * b.speed;
+    b.x = b.cx + Math.cos(a) * b.r;
+    b.z = b.cz + Math.sin(a) * b.r;
+    b.y = b.h + Math.sin(time * 0.8 + b.phase * 3) * 1.7;
+    b.heading = Math.atan2(Math.cos(a) * Math.sign(b.speed), -Math.sin(a) * Math.sign(b.speed));
+    b.flap = Math.sin(time * 6.5 + b.phase * 5) * 0.85;
+  }
+  return birds;
+}
+
+/* ---- 3D-Bau (nur mit THREE, ohne DOM-Zwang) ---- */
+function stdMat(color, roughness = 0.92, metalness = 0.02) {
+  return new THREE.MeshStandardMaterial({ color, roughness, metalness });
+}
+const HM = {
+  ground: stdMat(0x66784c), asphalt: stdMat(0x3d4043, 0.96), asphaltLight: stdMat(0x4a4d4f, 0.96),
+  concrete: stdMat(0x9a9484), concreteDark: stdMat(0x7d786a), ballast: stdMat(0x6e675e),
+  railMetal: stdMat(0xb8bcc2, 0.35, 0.85), guard: stdMat(0xa8adb5, 0.45, 0.6),
+  water: new THREE.MeshStandardMaterial({ color: 0x3d6b6e, roughness: 0.18, metalness: 0.15 }),
+  bank: stdMat(0x5d7a44), white: stdMat(0xf0ead8), redRoof: stdMat(0xa83c2a),
+  roofDark: stdMat(0x4a4238), roofGrey: stdMat(0x6b7280), wallPlaster: stdMat(0xe3d5bd),
+  wallBrick: stdMat(0xa86a52), wallBlue: stdMat(0x8fa3b8), dark: stdMat(0x2b2f2c),
+  wood: stdMat(0x8a6a3d), hedge: stdMat(0x3f5a2e), trunk: stdMat(0x6b4f2a)
+};
+function boxMesh(parent, w, h, d, material, x, y, z, ry = 0) {
+  const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), material);
+  m.position.set(x, y, z);
+  m.rotation.y = ry;
+  m.receiveShadow = true;
+  parent.add(m);
+  return m;
+}
+function roadStrip(parent, x0, z0, x1, z1, width, y = 0.045, material = HM.asphalt) {
+  const len = Math.hypot(x1 - x0, z1 - z0);
+  const m = boxMesh(parent, width, 0.09, len, material, (x0 + x1) / 2, y, (z0 + z1) / 2, Math.atan2(x1 - x0, z1 - z0));
+  m.castShadow = false;
+  return m;
+}
+function signPanel(text, w, h, bg = '#262822', fg = '#f3e9cf') {
+  let material;
+  if (typeof document !== 'undefined' && document.createElement) {
+    const c = document.createElement('canvas');
+    c.width = 512;
+    c.height = Math.max(64, Math.round(512 * h / w));
+    const g = c.getContext('2d');
+    g.fillStyle = bg;
+    g.fillRect(0, 0, c.width, c.height);
+    g.strokeStyle = fg;
+    g.lineWidth = 7;
+    g.strokeRect(9, 9, c.width - 18, c.height - 18);
+    g.fillStyle = fg;
+    g.font = `800 ${Math.round(c.height * 0.4)}px "Red Hat Display", Arial, sans-serif`;
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.fillText(text, c.width / 2, c.height / 2 + 2, c.width - 36);
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.anisotropy = 4;
+    material = new THREE.MeshBasicMaterial({ map: tex, side: THREE.DoubleSide });
+  } else {
+    material = new THREE.MeshBasicMaterial({ color: new THREE.Color(bg), side: THREE.DoubleSide });
+  }
+  return new THREE.Mesh(new THREE.PlaneGeometry(w, h), material);
+}
+function roadSign(parent, text, x, z, ry, w = 6.4) {
+  const g = new THREE.Group();
+  g.position.set(x, 0, z);
+  g.rotation.y = ry;
+  const post = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 3.4, 8), HM.guard);
+  post.position.y = 1.7;
+  g.add(post);
+  const panel = signPanel(text, w, w * 0.26, '#23406b', '#ffffff');
+  panel.position.y = 3.3;
+  panel.rotation.y = Math.PI / 2;
+  g.add(panel);
+  parent.add(g);
+  return g;
+}
+/* Flache Dreiecks-Helfer fuer das gemischte Haus-Modell (1 Draw-Call). */
+function pushTri(pos, nor, col, a, b, c, color) {
+  const ux = b[0] - a[0]; const uy = b[1] - a[1]; const uz = b[2] - a[2];
+  const vx = c[0] - a[0]; const vy = c[1] - a[1]; const vz = c[2] - a[2];
+  let nx = uy * vz - uz * vy; let ny = uz * vx - ux * vz; let nz = ux * vy - uy * vx;
+  const l = Math.hypot(nx, ny, nz) || 1;
+  nx /= l; ny /= l; nz /= l;
+  for (const p of [a, b, c]) {
+    pos.push(p[0], p[1], p[2]);
+    nor.push(nx, ny, nz);
+    col.push(color.r, color.g, color.b);
+  }
+}
+function pushQuad(pos, nor, col, a, b, c, d, color) {
+  pushTri(pos, nor, col, a, b, c, color);
+  pushTri(pos, nor, col, a, c, d, color);
+}
+function houseGeometry() {
+  const pos = []; const nor = []; const col = [];
+  const wall = new THREE.Color(0xffffff);
+  const roof = new THREE.Color(0x7a3a2c);
+  const door = new THREE.Color(0x5a4630);
+  const chim = new THREE.Color(0x9a6a52);
+  const W2 = 4.6; const D2 = 3.6; const eaveY = 3.3; const ridgeY = 5.5; const ov = 0.45;
+  // Wände
+  pushQuad(pos, nor, col, [-W2, 0, D2], [W2, 0, D2], [W2, eaveY, D2], [-W2, eaveY, D2], wall);
+  pushQuad(pos, nor, col, [W2, 0, -D2], [-W2, 0, -D2], [-W2, eaveY, -D2], [W2, eaveY, -D2], wall);
+  pushQuad(pos, nor, col, [W2, 0, D2], [W2, 0, -D2], [W2, eaveY, -D2], [W2, eaveY, D2], wall);
+  pushQuad(pos, nor, col, [-W2, 0, -D2], [-W2, 0, D2], [-W2, eaveY, D2], [-W2, eaveY, -D2], wall);
+  // Giebel an den Stirnseiten (First läuft entlang X)
+  pushTri(pos, nor, col, [W2, eaveY, -D2], [W2, eaveY, D2], [W2, ridgeY, 0], wall);
+  pushTri(pos, nor, col, [-W2, eaveY, D2], [-W2, eaveY, -D2], [-W2, ridgeY, 0], wall);
+  // Dachflächen mit Überstand (First entlang X bei Z=0)
+  pushQuad(pos, nor, col, [-W2 - ov, eaveY - 0.12, D2 + ov], [W2 + ov, eaveY - 0.12, D2 + ov], [W2 + ov, ridgeY, 0], [-W2 - ov, ridgeY, 0], roof);
+  pushQuad(pos, nor, col, [W2 + ov, eaveY - 0.12, -D2 - ov], [-W2 - ov, eaveY - 0.12, -D2 - ov], [-W2 - ov, ridgeY, 0], [W2 + ov, ridgeY, 0], roof);
+  // Türfeld vorn (+Z)
+  pushQuad(pos, nor, col, [1.1, 0.02, D2 + 0.03], [2.2, 0.02, D2 + 0.03], [2.2, 2.2, D2 + 0.03], [1.1, 2.2, D2 + 0.03], door);
+  // Schornstein
+  pushQuad(pos, nor, col, [-0.35, ridgeY - 0.4, -0.9], [0.35, ridgeY - 0.4, -0.9], [0.35, ridgeY + 0.9, -0.9], [-0.35, ridgeY + 0.9, -0.9], chim);
+  pushQuad(pos, nor, col, [0.35, ridgeY - 0.4, -0.9], [0.35, ridgeY - 0.4, -0.2], [0.35, ridgeY + 0.9, -0.2], [0.35, ridgeY + 0.9, -0.9], chim);
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  geo.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+  geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  return geo;
+}
+
+/* 16 schräge Kasernen-/Unterkunftsblocks im LAB-Campus (Pass 2).
+   Alle liegen im Campus-Rechteck nordwestlich vom LAB, sodass Vorplatz
+   und die fuenf Portal-Tueren im Dorf unberuehrt bleiben. */
+export const CAMPUS_BARRACKS = [
+  { x: -68, z: -52, ry: 0.5, len: 27 }, { x: -98, z: -78, ry: 0.5, len: 27 },
+  { x: -58, z: -94, ry: 0.5, len: 24 }, { x: -124, z: -50, ry: 0.5, len: 24 },
+  { x: -45, z: -68, ry: 0.5, len: 21 }, { x: -90, z: -114, ry: 0.5, len: 27 },
+  { x: -138, z: -84, ry: 0.47, len: 24 }, { x: -154, z: -116, ry: 0.52, len: 21 },
+  { x: -150, z: -38, ry: 0.5, len: 21 }, { x: -76, z: -130, ry: 0.48, len: 24 },
+  { x: -116, z: -130, ry: 0.52, len: 24 }, { x: -58, z: -34, ry: 0.46, len: 21 },
+  { x: -104, z: -32, ry: 0.5, len: 24 }, { x: -140, z: -60, ry: 0.5, len: 21 },
+  { x: -40, z: -110, ry: 0.5, len: 21 }, { x: -118, z: -98, ry: 0.47, len: 21 }
+];
+
+export function buildHesepeWorld(opts = {}) {
+  const W = HESEPE_WORLD;
+  const addObstacle = typeof opts.addObstacle === 'function' ? opts.addObstacle : () => {};
+  const addBulliBlocker = typeof opts.addBulliBlocker === 'function' ? opts.addBulliBlocker : () => {};
+  const group = new THREE.Group();
+  group.name = 'hesepe-world';
+  const m4 = new THREE.Matrix4();
+  const quat = new THREE.Quaternion();
+  const euler = new THREE.Euler();
+  const vec = new THREE.Vector3();
+  const scl = new THREE.Vector3();
+  const col3 = new THREE.Color();
+  const setInst = (mesh, idx, x, y, z, ry, sx = 1, sy = 1, sz = 1) => {
+    euler.set(0, ry, 0);
+    quat.setFromEuler(euler);
+    vec.set(x, y, z);
+    scl.set(sx, sy, sz);
+    m4.compose(vec, quat, scl);
+    mesh.setMatrixAt(idx, m4);
+  };
+
+  // Großes Gelände unter der bestehenden LAB-Fläche.
+  const groundMesh = new THREE.Mesh(new THREE.PlaneGeometry(W.size, W.size), HM.ground);
+  groundMesh.rotation.x = -Math.PI / 2;
+  groundMesh.position.y = -0.06;
+  groundMesh.receiveShadow = true;
+  group.add(groundMesh);
+
+  // Felder als ein InstancedMesh mit Farben.
+  const fields = generateFields();
+  const fieldMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), stdMat(0xffffff), Math.max(1, fields.length));
+  fieldMesh.name = 'hesepe-fields';
+  fields.forEach((f, i) => {
+    setInst(fieldMesh, i, f.x, 0.0, f.z, 0, f.w, 0.07, f.d);
+    fieldMesh.setColorAt(i, col3.setHex(f.color));
+  });
+  fieldMesh.instanceMatrix.needsUpdate = true;
+  if (fieldMesh.instanceColor) fieldMesh.instanceColor.needsUpdate = true;
+  group.add(fieldMesh);
+
+  // Stichkanal mit Ufern, Brücke führt die B218 darüber.
+  boxMesh(group, 13, 0.06, W.size, HM.water, W.canalX, 0.0, 0).castShadow = false;
+  boxMesh(group, 3.2, 0.35, W.size, HM.bank, W.canalX - 8.2, 0.08, 0).castShadow = false;
+  boxMesh(group, 3.2, 0.35, W.size, HM.bank, W.canalX + 8.2, 0.08, 0).castShadow = false;
+  boxMesh(group, 0.5, 0.9, 26, HM.concreteDark, W.canalX - 7.4, 0.45, W.b218Z).castShadow = false;
+  boxMesh(group, 0.5, 0.9, 26, HM.concreteDark, W.canalX + 7.4, 0.45, W.b218Z).castShadow = false;
+
+  // Straßennetz. Die B68 fährt über die Brücke, Rampen verbinden.
+  roadStrip(group, W.b68X, -700, W.b68X, W.b218Z - W.bridgeRampZ, 15);
+  roadStrip(group, W.b68X, W.b218Z + W.bridgeRampZ, W.b68X, 700, 15);
+  roadStrip(group, -700, W.b218Z, 700, W.b218Z, 13);
+  roadStrip(group, -345, 32, 358, 32, 8, 0.04, HM.asphaltLight);
+  roadStrip(group, 0, 32, 0, 9.5, 7, 0.04, HM.asphaltLight);
+  roadStrip(group, 198, -92, 198, 32, 8, 0.04, HM.asphaltLight);
+  roadStrip(group, 198, -28, 258, -28, 8, 0.04, HM.asphaltLight);
+  roadStrip(group, 338, 52, 338, 32, 9, 0.04, HM.concrete);
+  for (const st of RESIDENTIAL_STREETS) {
+    if (st.id.startsWith('reh') || st.id.startsWith('ort-') || st.id === 'bahnhofstr') {
+      roadStrip(group, st.x0, st.z0, st.x1, st.z1, 7, 0.035, HM.asphaltLight);
+    }
+  }
+  // Brückendeck, Rampen, Pfeiler und Schleifenrampen an den Ecken.
+  const deck = boxMesh(group, 15, 0.55, W.bridgeDeckHalfZ * 2 + 4, HM.concrete, W.b68X, W.bridgeH - 0.28, W.b218Z);
+  deck.castShadow = false;
+  boxMesh(group, 15, 0.5, 4, HM.concreteDark, W.b68X, W.bridgeH / 2, W.b218Z - 10).castShadow = false;
+  boxMesh(group, 15, 0.5, 4, HM.concreteDark, W.b68X, W.bridgeH / 2, W.b218Z + 10).castShadow = false;
+  const rampLen = Math.hypot(16, W.bridgeH);
+  const rampAng = Math.atan2(W.bridgeH, 16);
+  for (const sgn of [-1, 1]) {
+    const ramp = boxMesh(group, 15, 0.35, rampLen + 2, HM.asphalt, W.b68X, W.bridgeH / 2, W.b218Z + sgn * (W.bridgeDeckHalfZ + 8));
+    ramp.rotation.x = sgn * rampAng;
+    ramp.castShadow = false;
+    const skirt = boxMesh(group, 17, W.bridgeH * 0.55, 17, HM.bank, W.b68X, W.bridgeH * 0.22, W.b218Z + sgn * (W.bridgeDeckHalfZ + 8));
+    skirt.castShadow = false;
+  }
+  /* 2-Ohren-Schleifen: grosse Boegen mit Oeffnung zur Anschlussstelle,
+     dazu je zwei Verbindungsrampen zu B68 und B218. */
+  for (const ear of HESEPE_EARS) {
+    for (const lk of ear.links) roadStrip(group, lk.x0, lk.z0, lk.x1, lk.z1, 7, 0.055);
+    const loop = new THREE.Mesh(
+      new THREE.RingGeometry(9.5, 17, 28, 1, 0, Math.PI * 1.45),
+      new THREE.MeshStandardMaterial({ color: 0x3d4043, roughness: 0.96, side: THREE.DoubleSide })
+    );
+    loop.rotation.x = -Math.PI / 2;
+    loop.rotation.z = Math.atan2(W.b218Z - ear.cz, W.b68X - ear.cx) + Math.PI * 0.78;
+    loop.position.set(ear.cx, 0.06, ear.cz);
+    loop.receiveShadow = true;
+    group.add(loop);
+  }
+  // Leitplanken auf Deck und an den Zufahrten.
+  for (const sx of [-1, 1]) {
+    boxMesh(group, 0.35, 0.75, W.bridgeDeckHalfZ * 2 + 2, HM.guard, W.b68X + sx * 7.3, W.bridgeH + 0.4, W.b218Z).castShadow = false;
+    boxMesh(group, 0.3, 0.65, 560, HM.guard, W.b68X + sx * 8.2, 0.5, -420).castShadow = false;
+    boxMesh(group, 0.3, 0.65, 500, HM.guard, W.b68X + sx * 8.2, 0.5, 450).castShadow = false;
+  }
+  // Mittellinien als ein InstancedMesh, auf der Brücke mit Höhenprofil.
+  const dashXforms = [];
+  const dashYaw = (x0, z0, x1, z1) => Math.atan2(x1 - x0, z1 - z0);
+  for (let z = -690; z <= 690; z += 9) dashXforms.push({ x: W.b68X, z, y: groundHeightAt(W.b68X, z) + 0.1, ry: Math.PI / 2 });
+  for (let x = -690; x <= 690; x += 9) dashXforms.push({ x, z: W.b218Z, y: 0.1, ry: 0 });
+  for (let x = -340; x <= 350; x += 10) dashXforms.push({ x, z: 32, y: 0.09, ry: Math.PI / 2 });
+  const dashMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(2.6, 0.03, 0.18), new THREE.MeshBasicMaterial({ color: 0xe8e2cc }), dashXforms.length);
+  dashMesh.name = 'hesepe-dashes';
+  dashXforms.forEach((d, i) => setInst(dashMesh, i, d.x, d.y, d.z, d.ry));
+  dashMesh.instanceMatrix.needsUpdate = true;
+  group.add(dashMesh);
+  // Leitplankenpfosten der Bundesstraßen als ein InstancedMesh.
+  const postXforms = [];
+  for (let z = -690; z <= 690; z += 16) {
+    if (Math.abs(z - W.b218Z) < 40) continue;
+    postXforms.push({ x: W.b68X - 8.2, z }, { x: W.b68X + 8.2, z });
+  }
+  for (let x = -690; x <= 690; x += 16) {
+    if (Math.abs(x - W.b68X) < 40) continue;
+    postXforms.push({ x, z: W.b218Z - 7.2 }, { x, z: W.b218Z + 7.2 });
+  }
+  const postMesh = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.07, 0.07, 0.8, 6), HM.guard, postXforms.length);
+  postMesh.name = 'hesepe-guard-posts';
+  postXforms.forEach((p, i) => setInst(postMesh, i, p.x, 0.4, p.z, 0));
+  postMesh.instanceMatrix.needsUpdate = true;
+  group.add(postMesh);
+  // Wegweiser an Knoten und Ortseingängen.
+  for (const s of HESEPE_ROAD_SIGNS) roadSign(group, s.text, s.x, s.z, s.ry);
+  // Gleisbett, Schwellen und Schienen der Bahnstrecke.
+  boxMesh(group, 5.4, 0.22, W.size, HM.ballast, W.railX, 0.08, 0).castShadow = false;
+  const sleeperCount = Math.floor(W.size / 2.6);
+  const sleeperMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(2.6, 0.12, 0.5), HM.trunk, sleeperCount);
+  sleeperMesh.name = 'hesepe-sleepers';
+  for (let i = 0; i < sleeperCount; i++) setInst(sleeperMesh, i, W.railX, 0.22, -698 + i * 2.6, 0);
+  sleeperMesh.instanceMatrix.needsUpdate = true;
+  group.add(sleeperMesh);
+  boxMesh(group, 0.09, 0.14, W.size, HM.railMetal, W.railX - 0.75, 0.34, 0).castShadow = false;
+  boxMesh(group, 0.09, 0.14, W.size, HM.railMetal, W.railX + 0.75, 0.34, 0).castShadow = false;
+
+  // Wohnhäuser: ein gemischtes Modell, ein InstancedMesh für alle.
+  const houses = generateHouses();
+  const houseMesh = new THREE.InstancedMesh(
+    houseGeometry(),
+    new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.92, metalness: 0.02 }),
+    Math.max(1, houses.length)
+  );
+  houseMesh.name = 'hesepe-houses';
+  const whiteCol = new THREE.Color(0xffffff);
+  houses.forEach((h, i) => {
+    setInst(houseMesh, i, h.x, 0, h.z, h.ry, h.s, h.s, h.s);
+    houseMesh.setColorAt(i, col3.copy(whiteCol).lerp(new THREE.Color(h.wall), 0.55));
+    addObstacle(h.x, h.z, 4.9 * h.s);
+  });
+  houseMesh.instanceMatrix.needsUpdate = true;
+  if (houseMesh.instanceColor) houseMesh.instanceColor.needsUpdate = true;
+  group.add(houseMesh);
+  // Hecken vor jedem Haus, ebenfalls ein InstancedMesh.
+  const hedgeMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(7.6, 0.95, 0.7), HM.hedge, Math.max(1, houses.length));
+  hedgeMesh.name = 'hesepe-hedges';
+  houses.forEach((h, i) => setInst(hedgeMesh, i, h.hedge.x, 0.48, h.hedge.z, h.hedge.ry));
+  hedgeMesh.instanceMatrix.needsUpdate = true;
+  group.add(hedgeMesh);
+
+  // Bäume: nur zwei InstancedMeshes (Stämme und Kronen) für 600+.
+  const trees = generateTrees(houses);
+  const trunkGeo = new THREE.CylinderGeometry(0.16, 0.28, 2.8, 6);
+  trunkGeo.translate(0, 1.4, 0);
+  const crownGeo = new THREE.IcosahedronGeometry(1.75, 1);
+  crownGeo.translate(0, 3.7, 0);
+  const trunkMesh = new THREE.InstancedMesh(trunkGeo, HM.trunk, Math.max(1, trees.length));
+  trunkMesh.name = 'hesepe-trunks';
+  const crownMesh = new THREE.InstancedMesh(crownGeo, stdMat(0xffffff), Math.max(1, trees.length));
+  crownMesh.name = 'hesepe-crowns';
+  trees.forEach((t, i) => {
+    setInst(trunkMesh, i, t.x, 0, t.z, t.ry, t.s, t.s * (t.pine ? 1.4 : 1), t.s);
+    if (t.pine) setInst(crownMesh, i, t.x, 0, t.z, t.ry, t.s * 0.66, t.s * 1.6, t.s * 0.66);
+    else setInst(crownMesh, i, t.x, 0, t.z, t.ry, t.s * 1.18, t.s, t.s * 1.18);
+    crownMesh.setColorAt(i, col3.setHex(t.pine ? 0x39502e : 0x527a3a).multiplyScalar(t.tint));
+  });
+  trunkMesh.instanceMatrix.needsUpdate = true;
+  crownMesh.instanceMatrix.needsUpdate = true;
+  if (crownMesh.instanceColor) crownMesh.instanceColor.needsUpdate = true;
+  group.add(trunkMesh);
+  group.add(crownMesh);
+
+  // Kirche Hesepe mit hohem Turm, von weitem über der B68 sichtbar.
+  {
+    const ch = new THREE.Group();
+    ch.position.set(W.churchX, 0, W.churchZ);
+    group.add(ch);
+    boxMesh(ch, 12, 9, 26, HM.wallPlaster, 0, 4.5, 0);
+    for (const sx of [-1, 1]) {
+      const slope = boxMesh(ch, 8.2, 0.35, 27.5, HM.roofDark, sx * 3.1, 10.1, 0);
+      slope.rotation.z = -sx * 0.62;
+      for (let i = 0; i < 4; i++) boxMesh(ch, 0.12, 2.6, 1.6, HM.dark, sx * 6.05, 5.2, -8.5 + i * 5.7);
+    }
+    boxMesh(ch, 4.6, 26, 4.6, HM.wallPlaster, 0, 13, -14.5);
+    const spire = new THREE.Mesh(new THREE.ConeGeometry(3.5, 9, 4), HM.roofDark);
+    spire.position.set(0, 30.5, -14.5);
+    spire.rotation.y = Math.PI / 4;
+    ch.add(spire);
+    boxMesh(ch, 0.18, 2.2, 0.18, HM.guard, 0, 36, -14.5);
+    boxMesh(ch, 1.3, 0.18, 0.18, HM.guard, 0, 36.3, -14.5);
+    const clock = new THREE.Mesh(new THREE.CircleGeometry(1.25, 20), new THREE.MeshBasicMaterial({ color: 0xf3e9cf }));
+    clock.position.set(-2.32, 21, -14.5);
+    clock.rotation.y = -Math.PI / 2;
+    ch.add(clock);
+    const sign = signPanel('KIRCHE HESEPE', 7.5, 1.7, '#4a4238', '#f3e9cf');
+    sign.position.set(0, 5.6, -13.05);
+    sign.rotation.y = Math.PI;
+    ch.add(sign);
+    addObstacle(W.churchX, W.churchZ, 12.5);
+    addBulliBlocker(W.churchX, W.churchZ, 14);
+  }
+  // Grundschule am Südrand des Ortskerns.
+  {
+    boxMesh(group, 34, 6.5, 11, HM.wallBlue, W.schoolX, 3.25, W.schoolZ);
+    boxMesh(group, 35, 0.5, 12, HM.roofGrey, W.schoolX, 6.7, W.schoolZ);
+    for (let i = 0; i < 6; i++) boxMesh(group, 3.4, 2.2, 0.14, HM.dark, W.schoolX - 13 + i * 5.2, 3.4, W.schoolZ - 5.56);
+    const sign = signPanel('GRUNDSCHULE HESEPE', 11, 2.1, '#33526b', '#f3e9cf');
+    sign.position.set(W.schoolX, 5.4, W.schoolZ - 5.62);
+    sign.rotation.y = Math.PI;
+    group.add(sign);
+    addObstacle(W.schoolX, W.schoolZ, 15);
+    addBulliBlocker(W.schoolX, W.schoolZ, 17);
+  }
+  // Gewerbegebiet: Sonderpostenhalle mit rotem Dach und weitere Hallen.
+  {
+    const hall = (x, z, w, d, hgt, wallMat, roofMat, sign, signBg) => {
+      const g = new THREE.Group();
+      g.position.set(x, 0, z);
+      group.add(g);
+      boxMesh(g, w, hgt, d, wallMat, 0, hgt / 2, 0);
+      if (roofMat === HM.redRoof) {
+        for (const sx of [-1, 1]) {
+          const slope = boxMesh(g, w * 0.34, 0.35, d + 1.6, roofMat, sx * w * 0.14, hgt + 1.7, 0);
+          slope.rotation.z = -sx * 0.52;
+        }
+        boxMesh(g, w, hgt * 0.34, d, wallMat, 0, hgt + hgt * 0.1, 0);
+      } else {
+        boxMesh(g, w + 0.8, 0.5, d + 0.8, roofMat, 0, hgt + 0.25, 0);
+      }
+      const panel = signPanel(sign, Math.min(w * 0.7, 17), 2.6, signBg, '#ffffff');
+      panel.position.set(-w / 2 - 0.06, hgt * 0.62, 0);
+      panel.rotation.y = -Math.PI / 2;
+      g.add(panel);
+      addObstacle(x, z, Math.max(w, d) * 0.42);
+      addBulliBlocker(x, z, Math.max(w, d) * 0.46);
+      return g;
+    };
+    hall(W.gewerbeX, W.gewerbeZ, 48, 26, 8, HM.wallBrick, HM.redRoof, 'SONDERPOSTEN-MARKT', '#8a2a1e');
+    hall(305, -62, 36, 20, 7, HM.wallPlaster, HM.roofGrey, 'GROSSHANDEL', '#3d4a55');
+    hall(218, -72, 30, 18, 6, HM.wallBlue, HM.roofGrey, 'BAUMATERIAL', '#33526b');
+    hall(308, -4, 34, 18, 6.5, HM.wallPlaster, HM.roofDark, 'LOGISTIK HESEPE', '#4a4238');
+    boxMesh(group, 12, 0.1, 52, HM.asphaltLight, 218, 0.05, -28).castShadow = false;
+    boxMesh(group, 30, 0.1, 10, HM.asphaltLight, 268, 0.05, -52).castShadow = false;
+    boxMesh(group, 20, 0.1, 12, HM.concrete, 338, 0.05, 58).castShadow = false;
+  }
+  // Geparkte Autos auf den Gewerbe- und Bahnhofsparkplätzen.
+  {
+    const rnd = mulberry32(777);
+    const spots = [];
+    for (let gx = 0; gx < 4; gx++) for (let gz = 0; gz < 8; gz++) {
+      if (rnd() < 0.55) spots.push({ x: 214 + gx * 2.8, z: -48 + gz * 6.2, ry: 0 });
+    }
+    for (let i = 0; i < 7; i++) spots.push({ x: 330 + (i % 3) * 6, z: 50 + Math.floor(i / 3) * 9, ry: Math.PI / 2 });
+    const bodyMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(1.85, 1.0, 4.3), stdMat(0xffffff), Math.max(1, spots.length));
+    bodyMesh.name = 'hesepe-parked-bodies';
+    const cabinMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(1.65, 0.68, 2.1), HM.dark, Math.max(1, spots.length));
+    cabinMesh.name = 'hesepe-parked-cabins';
+    const carColors = [0xc8ccd2, 0x8a3324, 0x33526b, 0xe8e2cc, 0x5a6b7a, 0x7a7f6a];
+    spots.forEach((s, i) => {
+      setInst(bodyMesh, i, s.x, 0.72, s.z, s.ry);
+      bodyMesh.setColorAt(i, col3.setHex(carColors[i % carColors.length]));
+      setInst(cabinMesh, i, s.x - Math.sin(s.ry) * -0.2, 1.5, s.z - Math.cos(s.ry) * -0.2, s.ry);
+    });
+    bodyMesh.instanceMatrix.needsUpdate = true;
+    cabinMesh.instanceMatrix.needsUpdate = true;
+    if (bodyMesh.instanceColor) bodyMesh.instanceColor.needsUpdate = true;
+    group.add(bodyMesh);
+    group.add(cabinMesh);
+  }
+  // Bahnhof Hesepe: Gebäude, Bahnsteig und Streckengleis.
+  {
+    boxMesh(group, 9, 5.2, 20, HM.wallBrick, W.railX + 11, 2.6, W.stationZ);
+    boxMesh(group, 10, 0.5, 21, HM.roofDark, W.railX + 11, 5.4, W.stationZ);
+    for (let i = 0; i < 4; i++) boxMesh(group, 0.14, 1.8, 2.6, HM.dark, W.railX + 6.45, 2.9, W.stationZ - 7 + i * 4.6);
+    const sign = signPanel('BAHNHOF HESEPE', 11, 2.2, '#3d3d3d', '#ffffff');
+    sign.position.set(W.railX + 6.4, 4.4, W.stationZ);
+    sign.rotation.y = -Math.PI / 2;
+    group.add(sign);
+    boxMesh(group, 3.4, 0.85, 92, HM.concrete, W.railX + 4.6, 0.42, W.stationZ).castShadow = false;
+    boxMesh(group, 0.3, 1.1, 92, HM.concreteDark, W.railX + 6.2, 1.1, W.stationZ).castShadow = false;
+    const lampRnd = mulberry32(31);
+    for (let i = 0; i < 5; i++) {
+      const lz = W.stationZ - 36 + i * 18;
+      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.09, 4.4, 8), HM.guard);
+      pole.position.set(W.railX + 5.6, 2.2, lz + (lampRnd() - 0.5));
+      group.add(pole);
+    }
+    addObstacle(W.railX + 11, W.stationZ, 9);
+    addBulliBlocker(W.railX + 11, W.stationZ, 10.5);
+    addBulliBlocker(W.railX + 4.6, W.stationZ - 40, 3);
+    addBulliBlocker(W.railX + 4.6, W.stationZ + 40, 3);
+  }
+  // LAB-Campus NW: schräge Unterkunftsblocks, Zaun und Tor.
+  {
+    CAMPUS_BARRACKS.forEach((b, i) => {
+      const g = new THREE.Group();
+      g.position.set(b.x, 0, b.z);
+      g.rotation.y = b.ry;
+      group.add(g);
+      boxMesh(g, b.len, 4.3, 8.4, i % 2 ? HM.wallPlaster : HM.concrete, 0, 2.15, 0);
+      boxMesh(g, b.len + 0.7, 0.45, 9.1, HM.roofGrey, 0, 4.5, 0);
+      for (let wx = -b.len / 2 + 2.4; wx < b.len / 2 - 1; wx += 3.4) {
+        boxMesh(g, 1.5, 1.3, 0.12, HM.dark, wx, 2.5, 4.26);
+      }
+      addObstacle(b.x, b.z, b.len * 0.34);
+      addBulliBlocker(b.x, b.z, b.len * 0.38);
+    });
+    const fencePts = [];
+    for (let x = -172; x <= -30; x += 6) { fencePts.push({ x, z: -142 }); fencePts.push({ x, z: -18 }); }
+    for (let z = -142; z <= -18; z += 6) { fencePts.push({ x: -172, z }); fencePts.push({ x: -30, z }); }
+    const fenceMesh = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.06, 0.06, 2.1, 6), HM.guard, fencePts.length);
+    fenceMesh.name = 'hesepe-campus-fence';
+    fencePts.forEach((p, i) => setInst(fenceMesh, i, p.x, 1.05, p.z, 0));
+    fenceMesh.instanceMatrix.needsUpdate = true;
+    group.add(fenceMesh);
+    boxMesh(group, 142, 0.08, 0.08, HM.guard, -101, 1.75, -142).castShadow = false;
+    boxMesh(group, 142, 0.08, 0.08, HM.guard, -101, 1.75, -18).castShadow = false;
+    boxMesh(group, 0.08, 0.08, 124, HM.guard, -172, 1.75, -80).castShadow = false;
+    roadStrip(group, -14, -4, -46, -40, 4.5, 0.03, HM.concreteDark);
+    const gateSign = signPanel('LAB AUSSENSTELLE', 6.4, 1.5, '#26343d', '#bfe8ff');
+    gateSign.position.set(-37, 2.6, -17.4);
+    group.add(gateSign);
+  }
+  // Bushaltestelle HESEPE LAB direkt vor dem LAB-Tor.
+  {
+    const stop = new THREE.Group();
+    stop.position.set(W.labStopX + 0.6, 0, W.labStopZ);
+    stop.rotation.y = -Math.PI / 2;
+    group.add(stop);
+    boxMesh(stop, 4.6, 0.14, 1.7, HM.roofGrey, 0, 2.65, 0);
+    boxMesh(stop, 0.14, 2.6, 0.14, HM.guard, -2.1, 1.3, 0.6);
+    boxMesh(stop, 0.14, 2.6, 0.14, HM.guard, 2.1, 1.3, 0.6);
+    boxMesh(stop, 3.6, 0.12, 0.55, HM.wood, 0, 0.75, 0.35);
+    boxMesh(stop, 3.6, 0.5, 0.1, HM.guard, 0, 1.5, 0.78);
+    const hSign = signPanel('H', 0.95, 0.95, '#1d7a52', '#ffffff');
+    hSign.position.set(-3.1, 2.7, 0.8);
+    hSign.rotation.y = -Math.PI / 2;
+    stop.add(hSign);
+    const nameSign = signPanel('HESEPE LAB', 3.6, 1.0, '#23406b', '#ffffff');
+    nameSign.position.set(-3.1, 1.8, 0.8);
+    nameSign.rotation.y = -Math.PI / 2;
+    stop.add(nameSign);
+    addObstacle(W.labStopX + 0.6, W.labStopZ, 1.6);
+  }
+  // Laternen an Bahnhofstraße, Gewerbe, Anschlussstelle und Rehhagen.
+  const lanternHeadMat = new THREE.MeshBasicMaterial({ color: 0xbfb89a });
+  {
+    const pts = [];
+    for (let x = 82; x <= 338; x += 46) pts.push({ x, z: 32 + ((x / 46) % 2 ? 5.4 : -5.4) });
+    for (let z = -82; z <= 22; z += 38) pts.push({ x: 192, z });
+    for (const c of [{ x: 160, z: 120 }, { x: 200, z: 120 }, { x: 160, z: 160 }, { x: 200, z: 160 }]) pts.push(c);
+    for (let x = -330; x <= -195; x += 55) pts.push({ x, z: -30 });
+    for (const c of [{ x: 334, z: 46 }, { x: 342, z: 62 }, { x: 334, z: 70 }]) pts.push(c);
+    const poleMesh = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.08, 0.12, 5.4, 8), HM.guard, pts.length);
+    poleMesh.name = 'hesepe-lantern-poles';
+    const headMesh = new THREE.InstancedMesh(new THREE.SphereGeometry(0.24, 10, 8), lanternHeadMat, pts.length);
+    headMesh.name = 'hesepe-lantern-heads';
+    pts.forEach((p, i) => {
+      setInst(poleMesh, i, p.x, 2.7, p.z, 0);
+      setInst(headMesh, i, p.x, 5.5, p.z, 0);
+    });
+    poleMesh.instanceMatrix.needsUpdate = true;
+    headMesh.instanceMatrix.needsUpdate = true;
+    group.add(poleMesh);
+    group.add(headMesh);
+  }
+  // Brücken-Geländer als Fahr- und Lauf-Hindernis.
+  const railHalf = W.bridgeDeckHalfZ + 4;
+  for (let z = W.b218Z - railHalf; z <= W.b218Z + railHalf; z += 5) {
+    addBulliBlocker(W.b68X - 8.4, z, 1.5);
+    addBulliBlocker(W.b68X + 8.4, z, 1.5);
+    addObstacle(W.b68X - 7.9, z, 0.9);
+    addObstacle(W.b68X + 7.9, z, 0.9);
+  }
+
+  // Highway-Verkehr: Körper, Kabinen, Räder und Lampen als InstancedMesh.
+  const hwCars = highwayCarsInit();
+  const hwBodyGeo = new THREE.BoxGeometry(1.9, 1.05, 4.5);
+  hwBodyGeo.translate(0, 0.88, 0);
+  const hwBodyMesh = new THREE.InstancedMesh(hwBodyGeo, stdMat(0xffffff, 0.5, 0.35), hwCars.length);
+  hwBodyMesh.name = 'hesepe-highway-bodies';
+  const hwCabinGeo = new THREE.BoxGeometry(1.7, 0.72, 2.2);
+  hwCabinGeo.translate(0, 1.72, -0.25);
+  const hwCabinMesh = new THREE.InstancedMesh(hwCabinGeo, HM.dark, hwCars.length);
+  hwCabinMesh.name = 'hesepe-highway-cabins';
+  const hwWheelGeo = new THREE.CylinderGeometry(0.34, 0.34, 0.26, 10);
+  hwWheelGeo.rotateZ(Math.PI / 2);
+  const hwWheelMesh = new THREE.InstancedMesh(hwWheelGeo, HM.dark, hwCars.length * 4);
+  hwWheelMesh.name = 'hesepe-highway-wheels';
+  const hwLampMat = new THREE.MeshBasicMaterial({ color: 0xd8d4c2 });
+  const hwLampMesh = new THREE.InstancedMesh(new THREE.SphereGeometry(0.11, 8, 6), hwLampMat, hwCars.length * 2);
+  hwLampMesh.name = 'hesepe-highway-lamps';
+  hwCars.forEach((c, i) => hwBodyMesh.setColorAt(i, col3.setHex(c.color)));
+  if (hwBodyMesh.instanceColor) hwBodyMesh.instanceColor.needsUpdate = true;
+  group.add(hwBodyMesh);
+  group.add(hwCabinMesh);
+  group.add(hwWheelMesh);
+  group.add(hwLampMesh);
+  const wheelOffsets = [[-0.95, 1.35], [0.95, 1.35], [-0.95, -1.35], [0.95, -1.35]];
+  function updateHighwayMeshes() {
+    hwCars.forEach((car, i) => {
+      const p = highwayCarPos(car);
+      setInst(hwBodyMesh, i, p.x, p.y, p.z, p.yaw);
+      setInst(hwCabinMesh, i, p.x, p.y, p.z, p.yaw);
+      const sy = Math.sin(p.yaw); const cy = Math.cos(p.yaw);
+      wheelOffsets.forEach(([ox, oz], wi) => {
+        const wx = p.x + ox * cy + oz * sy;
+        const wz = p.z - ox * sy + oz * cy;
+        euler.set(car.wheelSpin, p.yaw, 0, 'YXZ');
+        quat.setFromEuler(euler);
+        vec.set(wx, p.y + 0.34, wz);
+        scl.set(1, 1, 1);
+        m4.compose(vec, quat, scl);
+        hwWheelMesh.setMatrixAt(i * 4 + wi, m4);
+      });
+      for (const li of [0, 1]) {
+        const ox = li === 0 ? -0.58 : 0.58;
+        const wx = p.x + ox * cy + 2.28 * sy;
+        const wz = p.z - ox * sy + 2.28 * cy;
+        setInst(hwLampMesh, i * 2 + li, wx, p.y + 0.95, wz, 0);
+      }
+    });
+    hwBodyMesh.instanceMatrix.needsUpdate = true;
+    hwCabinMesh.instanceMatrix.needsUpdate = true;
+    hwWheelMesh.instanceMatrix.needsUpdate = true;
+    hwLampMesh.instanceMatrix.needsUpdate = true;
+  }
+  updateHighwayMeshes();
+
+  // LAB-Linienbus als Fahrzeuggruppe.
+  const busGroup = new THREE.Group();
+  busGroup.name = 'hesepe-linienbus';
+  {
+    const body = stdMat(0xd9a441, 0.55, 0.15);
+    boxMesh(busGroup, 2.5, 1.9, 10.5, body, 0, 1.75, 0);
+    boxMesh(busGroup, 2.54, 0.85, 9.6, HM.dark, 0, 2.25, 0.2);
+    boxMesh(busGroup, 2.3, 0.65, 0.14, HM.dark, 0, 2.0, 5.32);
+    boxMesh(busGroup, 2.52, 0.5, 10.52, stdMat(0x2e5a3a), 0, 0.95, 0);
+    for (const [wx, wz] of [[-1.28, 3.2], [1.28, 3.2], [-1.28, -3.2], [1.28, -3.2]]) {
+      const wheel = new THREE.Mesh(new THREE.CylinderGeometry(0.48, 0.48, 0.3, 12), HM.dark);
+      wheel.rotation.z = Math.PI / 2;
+      wheel.position.set(wx, 0.48, wz);
+      busGroup.add(wheel);
+    }
+    const front = signPanel('LINIENBUS HESEPE', 2.1, 0.5, '#23406b', '#ffffff');
+    front.position.set(0, 2.85, 5.28);
+    busGroup.add(front);
+    for (const sx of [-1, 1]) {
+      const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.14, 10, 8), new THREE.MeshBasicMaterial({ color: 0xfff2b8 }));
+      lamp.position.set(sx * 0.85, 1.25, 5.3);
+      busGroup.add(lamp);
+    }
+  }
+  group.add(busGroup);
+  const busState = busInit();
+
+  // Regionalzug RB18: Lokomotive plus zwei Wagen.
+  const trainGroup = new THREE.Group();
+  trainGroup.name = 'hesepe-rb18';
+  {
+    const carBody = stdMat(0xdfe3e6, 0.45, 0.3);
+    const stripe = stdMat(0xc23b2a, 0.5, 0.2);
+    const buildCar = (tag) => {
+      const car = new THREE.Group();
+      boxMesh(car, 2.9, 2.5, 13, carBody, 0, 2.15, 0);
+      boxMesh(car, 2.94, 0.8, 12.7, HM.dark, 0, 2.75, 0);
+      boxMesh(car, 2.94, 0.45, 12.7, stripe, 0, 1.55, 0);
+      boxMesh(car, 2.6, 0.35, 12.2, HM.roofGrey, 0, 3.55, 0);
+      boxMesh(car, 2.4, 0.8, 0.4, HM.dark, 0, 0.75, 4.4);
+      boxMesh(car, 2.4, 0.8, 0.4, HM.dark, 0, 0.75, -4.4);
+      const label = signPanel(tag, 3.6, 0.8, '#c23b2a', '#ffffff');
+      label.position.set(0, 2.75, 6.53);
+      car.add(label);
+      return car;
+    };
+    const loco = buildCar('RB18');
+    loco.position.z = -7;
+    trainGroup.add(loco);
+    for (const sx of [-1, 1]) {
+      const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.16, 10, 8), new THREE.MeshBasicMaterial({ color: 0xfff6d8 }));
+      lamp.position.set(sx * 0.9, 2.1, 6.55);
+      loco.add(lamp);
+    }
+    const coach1 = buildCar('REGIONAL');
+    coach1.position.z = -21.5;
+    trainGroup.add(coach1);
+    const coach2 = buildCar('REGIONAL');
+    coach2.position.z = -36;
+    trainGroup.add(coach2);
+  }
+  group.add(trainGroup);
+  const trainState = trainInit();
+
+  // Vögel: ein einziges Dreiecks-Netz für alle Tiere.
+  const birds = birdsInit();
+  const birdPositions = new Float32Array(birds.length * 6 * 3);
+  const birdGeo = new THREE.BufferGeometry();
+  birdGeo.setAttribute('position', new THREE.BufferAttribute(birdPositions, 3));
+  const birdMesh = new THREE.Mesh(birdGeo, new THREE.MeshBasicMaterial({ color: 0x25282a, side: THREE.DoubleSide }));
+  birdMesh.name = 'hesepe-birds';
+  birdMesh.frustumCulled = false;
+  group.add(birdMesh);
+  function updateBirdMeshes(t) {
+    birdsStep(birds, t);
+    const arr = birdGeo.attributes.position.array;
+    birds.forEach((b, i) => {
+      const o = i * 18;
+      const hx = Math.sin(b.heading); const hz = Math.cos(b.heading);
+      const px = Math.cos(b.heading); const pz = -Math.sin(b.heading);
+      const tipLift = Math.sin(b.flap) * 0.9;
+      const lx = b.x - px * b.wing; const lz = b.z - pz * b.wing;
+      const rx2 = b.x + px * b.wing; const rz2 = b.z + pz * b.wing;
+      const fx2 = b.x + hx * 1.1; const fz2 = b.z + hz * 1.1;
+      const bx2 = b.x - hx * 0.9; const bz2 = b.z - hz * 0.9;
+      arr.set([lx, b.y + tipLift, lz, rx2, b.y + tipLift, rz2, fx2, b.y, fz2], o);
+      arr.set([lx, b.y + tipLift, lz, bx2, b.y, bz2, rx2, b.y + tipLift, rz2], o + 9);
+    });
+    birdGeo.attributes.position.needsUpdate = true;
+  }
+  updateBirdMeshes(0);
+
+  // Bezirks-Banner und Weltkarte (DOM nur im Browser).
+  const doc = typeof document !== 'undefined' ? document : null;
+  let lastZoneId = null;
+  let bannerT = 0;
+  let lastDusk = null;
+  let mapOpen = false;
+  let mapTimer = 0;
+  function showBanner(label) {
+    if (!doc) return;
+    const banner = doc.getElementById('hesepeBanner');
+    const name = doc.getElementById('hesepeBannerName');
+    if (!banner || !name) return;
+    name.textContent = label;
+    banner.hidden = false;
+    banner.classList.remove('show');
+    void banner.offsetWidth;
+    banner.classList.add('show');
+    bannerT = 3.8;
+  }
+  function drawMap(ctx) {
+    const fx = ctx.focusX; const fz = ctx.focusZ; const fyaw = ctx.focusYaw || 0;
+    const cv = doc.getElementById('worldMapCanvas');
+    if (!cv || !cv.getContext) return;
+    const g = cv.getContext('2d');
+    const Wpx = cv.width; const Hpx = cv.height;
+    const mx = (x) => ((x + 700) / 1400) * Wpx;
+    const mz = (z) => ((z + 700) / 1400) * Hpx;
+    g.fillStyle = '#46523a';
+    g.fillRect(0, 0, Wpx, Hpx);
+    g.fillStyle = '#5d7a44';
+    for (const f of fields) g.fillRect(mx(f.x - f.w / 2), mz(f.z - f.d / 2), (f.w / 1400) * Wpx, (f.d / 1400) * Hpx);
+    g.strokeStyle = '#3d6b6e';
+    g.lineWidth = 5;
+    g.beginPath(); g.moveTo(mx(W.canalX), 0); g.lineTo(mx(W.canalX), Hpx); g.stroke();
+    g.strokeStyle = '#8a8578';
+    g.lineWidth = 1.6;
+    g.beginPath(); g.moveTo(mx(W.railX), 0); g.lineTo(mx(W.railX), Hpx); g.stroke();
+    const roadLine = (x0, z0, x1, z1, wpx, color) => {
+      g.strokeStyle = color;
+      g.lineWidth = wpx;
+      g.beginPath(); g.moveTo(mx(x0), mz(z0)); g.lineTo(mx(x1), mz(z1)); g.stroke();
+    };
+    roadLine(W.b68X, -700, W.b68X, 700, 5, '#d8c26a');
+    roadLine(-700, W.b218Z, 700, W.b218Z, 5, '#d8c26a');
+    roadLine(-345, 32, 358, 32, 3, '#c9bd9a');
+    roadLine(0, 32, 0, 9, 3, '#c9bd9a');
+    for (const st of RESIDENTIAL_STREETS) {
+      if (st.id.startsWith('reh')) roadLine(st.x0, st.z0, st.x1, st.z1, 2, '#a99f83');
+    }
+    for (const st of RESIDENTIAL_STREETS) {
+      if (st.id.startsWith('ort-')) roadLine(st.x0, st.z0, st.x1, st.z1, 2.4, '#c9bd9a');
+    }
+    /* 2-Ohren-Anschlussstelle als Boegen an den Diagonal-Ecken. */
+    g.strokeStyle = '#d8c26a';
+    g.lineWidth = 3;
+    for (const ear of HESEPE_EARS) {
+      g.beginPath();
+      g.arc(mx(ear.cx), mz(ear.cz), (13.25 / 1400) * Wpx, 0, Math.PI * 1.45);
+      g.stroke();
+      for (const lk of ear.links) roadLine(lk.x0, lk.z0, lk.x1, lk.z1, 2.4, '#d8c26a');
+    }
+    /* Ortskern-Hauser oestlich der B68 als helle Punkte. */
+    g.fillStyle = 'rgba(243,233,207,0.95)';
+    for (const h of houses) {
+      if (h.x > W.b68X - 20) g.fillRect(mx(h.x) - 1, mz(h.z) - 1, 2.2, 2.2);
+    }
+    /* Waldguertel um den LAB-Campus als dunkelgruene Punkte. */
+    g.fillStyle = 'rgba(46,84,40,0.9)';
+    for (const t of trees) {
+      if (t.x > W.campusRect.x0 - 70 && t.x < W.campusRect.x1 + 40
+        && t.z > W.campusRect.z0 - 70 && t.z < W.campusRect.z1 + 28) {
+        g.fillRect(mx(t.x) - 1, mz(t.z) - 1, 2, 2);
+      }
+    }
+    /* Campus-Baracken als schraeg gestrichelte Bloecke. */
+    g.fillStyle = '#d8d2bd';
+    for (const b of CAMPUS_BARRACKS) {
+      g.save();
+      g.translate(mx(b.x), mz(b.z));
+      g.rotate(-b.ry);
+      g.fillRect(-(b.len / 1400) * Wpx / 2, -2, (b.len / 1400) * Wpx, 4);
+      g.restore();
+    }
+    g.strokeStyle = '#f3e9cf';
+    g.lineWidth = 2;
+    g.strokeRect(mx(W.campusRect.x0), mz(W.campusRect.z0), mx(W.campusRect.x1) - mx(W.campusRect.x0), mz(W.campusRect.z1) - mz(W.campusRect.z0));
+    g.fillStyle = 'rgba(200,59,42,0.35)';
+    g.fillRect(mx(210), mz(-92), mx(335) - mx(210), mz(14) - mz(-92));
+    g.fillStyle = '#f3e9cf';
+    g.font = '800 13px "Red Hat Display", Arial, sans-serif';
+    g.textAlign = 'center';
+    const label = (t, x, z, dx = 0, dy = 0) => g.fillText(t, mx(x) + dx, mz(z) + dy);
+    label('LAB', 0, 0, 0, -10);
+    label('B68', W.b68X, -320);
+    label('B218', -420, W.b218Z - 12);
+    label('ANSCHLUSSSTELLE', W.b68X, W.b218Z, 0, 26);
+    label('GEWERBE', 268, -60);
+    label('HESEPE', 268, 78, 0, -12);
+    label('IM REHHAGEN', -260, -78);
+    label('BAHNHOF', W.railX, W.stationZ, 34, -8);
+    label('KIRCHE', W.churchX, W.churchZ, 0, 20);
+    // Bus, Zug, Bulli und Spieler.
+    g.fillStyle = '#f2b705';
+    g.fillRect(mx(busState.x) - 4, mz(busState.z) - 3, 8, 6);
+    g.fillStyle = '#c23b2a';
+    g.fillRect(mx(W.railX) - 2, mz(trainState.z - 21) - 1, 4, (42 / 1400) * Hpx);
+    if (ctx.bulliX !== undefined) {
+      g.fillStyle = '#ff8c42';
+      g.beginPath(); g.arc(mx(ctx.bulliX), mz(ctx.bulliZ), 4, 0, Math.PI * 2); g.fill();
+    }
+    g.save();
+    g.translate(mx(fx), mz(fz));
+    g.rotate(Math.atan2(Math.cos(fyaw), Math.sin(fyaw)));
+    g.fillStyle = '#ffffff';
+    g.beginPath();
+    g.moveTo(0, -8); g.lineTo(5, 6); g.lineTo(-5, 6); g.closePath();
+    g.fill();
+    g.restore();
+    g.strokeStyle = '#ffffff';
+    g.lineWidth = 1.4;
+    g.strokeRect(mx(-700) + 4, mz(-700) + 4, Wpx - 8, Hpx - 8);
+    g.fillStyle = '#f3e9cf';
+    g.font = '700 12px "Red Hat Text", Arial, sans-serif';
+    g.textAlign = 'left';
+    g.fillText('1 km ⇒', 14, Hpx - 14);
+    g.fillText('N ↑', Wpx - 44, 22);
+  }
+  function toggleMap(force) {
+    if (!doc) return false;
+    const panel = doc.getElementById('worldMapPanel');
+    if (!panel) return false;
+    mapOpen = force !== undefined ? !!force : !mapOpen;
+    panel.hidden = !mapOpen;
+    if (mapOpen) drawMap(lastCtx);
+    return mapOpen;
+  }
+  let lastCtx = { focusX: 0, focusZ: 0, focusYaw: 0 };
+  function tick(dt, ctx = {}) {
+    const step = Math.max(0, Math.min(0.1, Number(dt) || 0));
+    lastCtx = ctx;
+    const elapsed = Number(ctx.elapsed) || 0;
+    const dusk = (Number(ctx.dayElev) === undefined ? 1 : Number(ctx.dayElev)) < 0.18;
+    if (dusk !== lastDusk) {
+      lastDusk = dusk;
+      hwLampMat.color.setHex(dusk ? 0xfff3b8 : 0xd8d4c2);
+      lanternHeadMat.color.setHex(dusk ? 0xffdf8a : 0xbfb89a);
+    }
+    const blockers = [];
+    if (ctx.bulliX !== undefined) blockers.push({ x: ctx.bulliX, z: ctx.bulliZ });
+    if (ctx.focusX !== undefined && !ctx.driving) blockers.push({ x: ctx.focusX, z: ctx.focusZ });
+    for (const c of hwCars) highwayCarStep(c, step, blockers);
+    updateHighwayMeshes();
+    busStep(busState, step);
+    busGroup.position.set(busState.x, 0, busState.z);
+    busGroup.rotation.y = busState.yaw;
+    trainStep(trainState, step);
+    trainGroup.position.set(TRAIN_CFG.x, 0.35, trainState.z);
+    const dayUp = !ctx.interior && Number(ctx.dayElev || 1) > 0.18;
+    birdMesh.visible = dayUp;
+    if (dayUp) updateBirdMeshes(elapsed);
+    /* Himmel wandert mit dem Fokus mit (Sonne/Mond/Sterne haengen an der
+       Kuppel): auch 600 m weit die B68 entlang bleibt alles am Himmel. */
+    if (ctx.skyDome && !ctx.interior && ctx.focusX !== undefined) {
+      ctx.skyDome.position.set(ctx.focusX, groundHeightAt(ctx.focusX, ctx.focusZ), ctx.focusZ);
+    }
+    const fx = ctx.focusX === undefined ? 0 : ctx.focusX;
+    const fz = ctx.focusZ === undefined ? 0 : ctx.focusZ;
+    const zone = zoneAt(fx, fz);
+    if (bannerT > 0) {
+      bannerT -= step;
+      if (bannerT <= 0 && doc) {
+        const banner = doc.getElementById('hesepeBanner');
+        if (banner) { banner.hidden = true; banner.classList.remove('show'); }
+      }
+    }
+    if (!ctx.interior && zone.id !== lastZoneId) {
+      const first = lastZoneId === null;
+      lastZoneId = zone.id;
+      if (doc) {
+        const cap = doc.getElementById('mapCaption');
+        if (cap) cap.textContent = zone.label;
+      }
+      if (!first && elapsed > 1.2) showBanner(zone.label);
+    }
+    if (mapOpen) {
+      mapTimer -= step;
+      if (mapTimer <= 0) { mapTimer = 0.2; drawMap(ctx); }
+    }
+    return snapshot();
+  }
+  function snapshot() {
+    return {
+      zone: zoneAt(lastCtx.focusX || 0, lastCtx.focusZ || 0).label,
+      houses: houses.length,
+      trees: trees.length,
+      fields: fields.length,
+      cars: hwCars.map((c) => ({ road: c.road, ...highwayCarPos(c), kmh: Math.round(c.speed * 3.6) })),
+      bus: { x: busState.x, z: busState.z, dwellAt: busState.dwellT > 0 ? busState.dwellAt : null, dwellLeft: Math.round(busState.dwellT * 10) / 10 },
+      train: { z: Math.round(trainState.z), mode: trainState.mode, kmh: Math.round(trainState.speed * 3.6), dwellLeft: Math.round((trainState.dwellT || 0) * 10) / 10 },
+      mapOpen
+    };
+  }
+  let meshCount = 0;
+  let instancedCount = 0;
+  let instanceTotal = 0;
+  group.traverse((o) => {
+    if (o.isMesh) meshCount++;
+    if (o.isInstancedMesh) { instancedCount++; instanceTotal += o.count; }
+  });
+  const stats = { meshes: meshCount, instancedMeshes: instancedCount, instances: instanceTotal };
+  if (opts.scene) opts.scene.add(group);
+  return {
+    group, tick, snapshot, toggleMap, stats,
+    counts: {
+      houses: houses.length, trees: trees.length, fields: fields.length, cars: hwCars.length,
+      barracks: CAMPUS_BARRACKS.length, ears: HESEPE_EARS.length
+    },
+    cars: hwCars, bus: busState, train: trainState, birds,
+    updateHighwayMeshes, updateBirdMeshes
+  };
+}

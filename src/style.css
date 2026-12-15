@@ -1113,4 +1113,47 @@ button:focus-visible, .chip:focus-visible {
 }
 #wantedPayBtn:active { transform: translateY(1px); }
 #wantedPayBtn:disabled { opacity: 0.45; cursor: not-allowed; background: #8a8578; }
-#shop button.ownedFacility { border-top-color: var(--green); }
+#shop button.ownedFacility { border-top-color: var(--green); }
+
+/* Bezirks-Banner und große Hesepe-Weltkarte (M) */
+#hesepeBanner {
+  position: fixed; z-index: 30; left: 14px;
+  bottom: calc(120px + env(safe-area-inset-bottom));
+  display: flex; flex-direction: column; gap: 0;
+  pointer-events: none; opacity: 0;
+}
+#hesepeBanner[hidden] { display: none; }
+#hesepeBanner.show { animation: hesepeBannerIn 3.8s ease-out forwards; }
+.hb-kicker {
+  font-size: 11px; font-weight: 800; letter-spacing: 0.22em; text-transform: uppercase;
+  color: var(--amber2); text-shadow: 0 2px 8px rgba(0, 0, 0, 0.75);
+}
+#hesepeBannerName {
+  font-family: "Red Hat Display", "Red Hat Text", sans-serif;
+  font-size: clamp(26px, 5.2vw, 46px); font-weight: 900; letter-spacing: 0.02em; line-height: 1.05;
+  color: #ffffff; text-shadow: 0 3px 14px rgba(0, 0, 0, 0.8), 0 0 2px rgba(0, 0, 0, 0.9);
+}
+@keyframes hesepeBannerIn {
+  0% { opacity: 0; transform: translateX(-18px); }
+  10% { opacity: 1; transform: translateX(0); }
+  82% { opacity: 1; }
+  100% { opacity: 0; transform: translateX(8px); }
+}
+#worldMapPanel {
+  position: fixed; z-index: 45;
+  left: 50%; top: calc(64px + env(safe-area-inset-top));
+  transform: translateX(-50%);
+  width: min(720px, calc(100vw - 16px));
+  background: var(--glass-bg);
+  -webkit-backdrop-filter: blur(10px) saturate(1.25);
+  backdrop-filter: blur(10px) saturate(1.25);
+  border: 1px solid var(--glass-line); border-top: 4px solid var(--amber);
+  border-radius: var(--radius); box-shadow: var(--glass-shadow);
+  padding: 10px 12px 12px; text-align: center;
+}
+#worldMapPanel[hidden] { display: none; }
+.wm-head { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 8px; font-size: 13px; }
+.wm-head span { color: var(--muted); font-size: 11px; }
+#worldMapCanvas { display: block; width: min(680px, calc(100vw - 40px)); height: auto; margin: 0 auto; border-radius: 10px; background: #39412f; }
+.wm-legend { display: flex; gap: 14px; justify-content: center; margin-top: 8px; font-size: 12px; color: var(--muted); flex-wrap: wrap; }
+.lg-bulli { color: #ff8c42; } .lg-bus { color: #f2b705; } .lg-train { color: #e0655a; } .lg-player { color: #ffffff; }

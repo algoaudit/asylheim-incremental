@@ -14,7 +14,7 @@
 <header>
   <div class="kopfzeile">
     <div>
-      <h1>Exkremente im Asylheim · Live-Dashboard <span class="badge aktuell">Live Studio v6</span></h1>
+      <h1>Exkremente im Asylheim · Live-Dashboard <span class="badge aktuell">Live Studio v7</span></h1>
       <p id="uhr"> … </p>
     </div>
     <a class="editorlink" href="./index.html">Szenen-Editor öffnen</a>
@@ -405,6 +405,98 @@
           Speichern sichert die alten Dateien automatisch nach
           <code>/tmp/gui-studio-backups/</code> (Dorf und Regeln).</p>
         <p class="zeile" id="studioStatus"></p>
+      </aside>
+    </div>
+
+    <h3 class="zwischen">Bramsche-Hesepe 1:1 Weltkarte &amp; Sichtweiten-Labor</h3>
+    <p class="zeile">Interaktive Karte des Gebiets Bramsche-Hesepe im Maßstab 1:1
+      (Meter): Zonen, Straßen (B68/B218 und Ortsstraßen), Gebäude, Bahnlinie und
+      Haltestellen aus <code>/api/hesepe-map</code> – frisch gelesen, nur lesend.
+      Solange die echte 1:1-Datei (<code>hesepe_map_data.json</code>) noch nicht
+      vorliegt, zeigt die Karte die aktuelle Dorfwelt als Fallback und sagt das
+      oben auf der Quelle: <code>village_fallback</code> wird automatisch zu
+      <code>hesepe_1to1</code>, sobald die Datei im Spielordner liegt – ganz ohne
+      Umbau am Studio. Der Sichtkegel rechnet live vor, wie viele Gebäude die
+      PS2 bei eingestellter Sichtweite sehen würde und ob das 2800-Dreiecke-/
+      50-FPS-Ziel hält.</p>
+    <p class="zeile"><span id="hesepeQuelle" class="badge still">Karte wird geladen …</span>
+      <span id="hesepeStatus" class="klein">…</span></p>
+    <div class="livesteuerung" aria-label="Hesepe-Karten-Werkzeuge">
+      <button type="button" id="btnHesepeZoomOut">– Zoomen</button>
+      <button type="button" id="btnHesepeZoomIn">+ Zoomen</button>
+      <button type="button" id="btnHesepeFit">Ganz anzeigen</button>
+      <button type="button" id="btnHesepeReload">Karte neu laden</button>
+      <span id="hesepeZoom" class="klein"></span>
+      <span id="hesepeKoord" class="klein">X – · Y –</span>
+    </div>
+    <div class="hesepe-ebenen" role="group" aria-label="Karten-Ebenen">
+      <label><input id="chkEbeneStrassen" type="checkbox" checked> Straßen / B68 / B218</label>
+      <label><input id="chkEbeneGebaeude" type="checkbox" checked> Gebäude</label>
+      <label><input id="chkEbeneZonen" type="checkbox" checked> Zonen-Boxen</label>
+      <label><input id="chkEbeneBahn" type="checkbox" checked> Bahnlinie &amp; Zug</label>
+      <label><input id="chkEbeneHaltestellen" type="checkbox" checked> Bus-Haltestellen</label>
+      <label><input id="chkEbeneKegel" type="checkbox" checked> Render-Reichweiten-Kegel</label>
+    </div>
+    <div class="studio-grid">
+      <div>
+        <canvas id="hesepeCanvas" width="1200" height="640" tabindex="0"
+                aria-label="1:1-Weltkarte Bramsche-Hesepe: ziehen zum Blättern, Mausrad oder Plus und Minus zum Zoomen, Anklicken zeigt den Inspektor, Kamera-Marker ziehen setzt die Kamera"></canvas>
+        <p class="zeile klein">Ziehen: Plan blättern · Mausrad oder <code>+</code>/<code>−</code>:
+          zoomen · Klick auf Gebäude, Straße, Zone oder Haltestelle: Name, Zone,
+          Koordinate, Größe und Rolle im Inspektor rechts · gelber Kamera-Punkt:
+          ziehen setzt die Kamera für Sichtweite und Blickrichtung um.
+          <span class="sw" style="background:rgba(93,255,140,.55)"></span>Nah ·
+          <span class="sw" style="background:rgba(255,213,107,.55)"></span>Mittel ·
+          <span class="sw" style="background:rgba(77,163,255,.55)"></span>Fern (Sichtkegel).</p>
+        <div class="hesepe-tagesbox" aria-label="Tageszeit und Wetter">
+          <h4>Tageszeit &amp; Wetter – Zonen-Stimmung</h4>
+          <div class="hesepe-tageszeile">
+            <label for="hesepeUhrzeit">Uhrzeit <span id="hesepeUhrzeitWert">10:00</span>
+              <input id="hesepeUhrzeit" type="range" min="0" max="24" step="0.25" value="10">
+            </label>
+            <label for="hesepeWetter">Wetter
+              <select id="hesepeWetter">
+                <option value="klar" selected>Klar</option>
+                <option value="bewoelkt">Bewölkt</option>
+                <option value="regen">Regen</option>
+              </select>
+            </label>
+          </div>
+          <div class="hesepe-balken" role="img" aria-label="Tagesverlauf von Nacht über Morgen und Tag zum Abend">
+            <div class="hesepe-marker" id="hesepeTagesMarker"></div>
+          </div>
+          <p class="zeile klein" id="hesepeStimmung">…</p>
+          <p class="zeile klein" id="hesepeVerkehr">…</p>
+        </div>
+      </div>
+      <aside class="inspektor" aria-label="Sichtweiten-Labor und Karten-Inspektor">
+        <h3>Sichtweiten- &amp; 50-FPS-Budget</h3>
+        <div class="hesepe-regler">
+          <label for="hesepeSichtweite">Sichtweite <span id="hesepeSichtweiteWert">220 m</span>
+            <input id="hesepeSichtweite" type="range" min="80" max="500" step="5" value="220">
+          </label>
+          <label for="hesepeWinkel">Kamera-Winkel (Blickrichtung, 0° = Nord) <span id="hesepeWinkelWert">0°</span>
+            <input id="hesepeWinkel" type="range" min="0" max="360" step="1" value="0">
+          </label>
+          <label for="hesepeFov">Blickfeld (Kegel-Öffnung) <span id="hesepeFovWert">70°</span>
+            <input id="hesepeFov" type="range" min="40" max="120" step="1" value="70">
+          </label>
+          <label for="hesepeLod">Near/Mid-LOD-Grenze <span id="hesepeLodWert">90 m</span>
+            <input id="hesepeLod" type="range" min="20" max="300" step="5" value="90">
+          </label>
+        </div>
+        <div id="hesepeBudget" class="simergebnis" aria-live="polite">…</div>
+        <p class="klein">Rechnung: Dreiecke je Gebäudetyp × LOD-Faktor
+          (Nah 1,0 · Mittel 0,45 · Fern 0,18). Nah bis zur LOD-Grenze, Mittel bis
+          gut zur Hälfte der Sichtweite, Fern bis zur Sichtweite. Ziel:
+          2800 Dreiecke für 50 FPS auf der PS2.</p>
+        <p class="klein" id="hesepeKameraKoord">Kamera: –</p>
+        <h3 id="hesepeInspTitel">Karten-Inspektor</h3>
+        <div id="hesepeInspektor">
+          <p class="zeile klein">Gebäude, Straße, Zone oder Haltestelle in der
+            Karte anklicken – Name, Zone, Koordinate, Größe und Rolle stehen dann
+            hier.</p>
+        </div>
       </aside>
     </div>
 

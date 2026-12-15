@@ -1,4 +1,8 @@
 import * as THREE from 'three';
+import {
+  buildHesepeWorld, zoneAt as hesepeZoneAt, groundHeightAt as hesepeGroundHeightAt,
+  HESEPE_WORLD, HESEPE_ZONES, HESEPE_POIS, HESEPE_ROADS, HESEPE_CAMERA_FAR, HESEPE_FOG
+} from './hesepe_world.js';
 
 const $ = (id) => document.getElementById(id);
 const SAVE_KEY = 'asylheim-incremental-v1';
@@ -337,7 +341,7 @@ const GTA_BULLI = {
   refuelCost: 10,
   cargoMax: 6,
   cargoValue: 15,
-  maxSpeed: 13,
+  maxSpeed: 18.5,
   maxReverse: -4.5,
   enterDist: 3.6,
   wheelR: 0.34
@@ -397,7 +401,8 @@ function bulliStep(st, input, dt) {
   }
   if (st.speed > maxSpeed) st.speed = maxSpeed;
   if (st.speed < maxReverse) st.speed = maxReverse;
-  const targetSteer = steerIn * 0.55;
+  const steerAuthority = 1 / (1 + Math.max(0, Math.abs(st.speed) - 8) * 0.03);
+  const targetSteer = steerIn * 0.55 * steerAuthority;
   st.steer += (targetSteer - st.steer) * Math.min(1, step * 10 + 0.001);
   const grip = Math.min(1, Math.abs(st.speed) / 3);
   st.yaw += st.steer * st.speed * 0.24 * grip * step * 3.2;
@@ -443,9 +448,9 @@ function weatherAdvance(current, roll) {
   return r < 0.58 ? 'Klar' : r < 0.85 ? 'Bewölkt' : 'Regen';
 }
 function weatherLook(kind) {
-  if (kind === 'Regen') return { fogNear: 26, fogFar: 78, sunScale: 0.52, rain: 650 };
-  if (kind === 'Bewölkt') return { fogNear: 42, fogFar: 105, sunScale: 0.78, rain: 0 };
-  return { fogNear: 55, fogFar: 135, sunScale: 1, rain: 0 };
+  if (kind === 'Regen') return { fogNear: 60, fogFar: 330, sunScale: 0.52, rain: 650 };
+  if (kind === 'Bewölkt') return { fogNear: 150, fogFar: 620, sunScale: 0.78, rain: 0 };
+  return { fogNear: 220, fogFar: 780, sunScale: 1, rain: 0 };
 }
 function npcSwing(phase, moving) {
   const p = Number(phase) || 0;
@@ -598,7 +603,7 @@ function footSurfaceAt(z) {
 const BULLI_UPGRADE_DEFS = {
   cargo: { name: 'Kofferraum', field: 'bulliCargoLv', costs: [90, 180, 320], caps: [3, 5, 7, 10] },
   tank: { name: 'Großer Tank', field: 'bulliTankLv', costs: [75, 150, 280], caps: [100, 130, 170, 220], savePct: [0, 25, 45, 60] },
-  turbo: { name: 'Motor-Turbo', field: 'bulliTurboLv', costs: [110, 220, 380], speedPct: [0, 18, 35, 52] }
+  turbo: { name: 'Motor-Turbo', field: 'bulliTurboLv', costs: [110, 220, 380], speedPct: [0, 8, 16, 25] }
 };
 function bulliLvOf(kind, stateLike) {
   const def = BULLI_UPGRADE_DEFS[kind];
@@ -1646,9 +1651,9 @@ try {
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x9fb4a4);
-scene.fog = new THREE.Fog(0x9fb4a4, 55, 130);
+scene.fog = new THREE.Fog(0x9fb4a4, 220, 780);
 
-const camera = new THREE.PerspectiveCamera(68, window.innerWidth / window.innerHeight, 0.1, 260);
+const camera = new THREE.PerspectiveCamera(68, window.innerWidth / window.innerHeight, 0.1, 950);
 camera.position.set(0, 15, 12);
 
 // Himmelskuppel mit weichem Verlauf und Sonnenglanz (gunstig, ein Draw-Call).
@@ -2221,6 +2226,12 @@ bench(10, 35.9, Math.PI);
 bench(-16, 35.9, Math.PI);
 for (let wx = -13; wx <= -2; wx += 1.4) addObstacle(wx, 8.15, 0.85);
 for (let wx = 2; wx <= 13; wx += 1.4) addObstacle(wx, 8.15, 0.85);
+/* Echte Bramsche-Hesepe-Geografie um das LAB (1400 m, InstancedMesh). */
+const hesepeWorld = buildHesepeWorld({
+  scene,
+  addObstacle,
+  addBulliBlocker: (x, z, r) => bulliBlockers.push({ x, z, r })
+});
 const doorwayMeshes = [];
 for (const def of DOORWAY_DEFS) {
   const ring = new THREE.Mesh(
@@ -2316,7 +2327,7 @@ let bulliBeam = null;
   scene.add(bulliGroup);
 }
 function syncBulliMesh() {
-  bulliGroup.position.set(B.x, 0, B.z);
+  bulliGroup.position.set(B.x, hesepeGroundHeightAt(B.x, B.z), B.z);
   bulliGroup.rotation.y = B.yaw;
   for (const w of bulliWheels) {
     w.spin.rotation.x = B.wheelSpin;
@@ -2337,7 +2348,7 @@ function tryBulliToggle() {
     syncBulliMesh();
     const rx = Math.cos(B.yaw);
     const rz = -Math.sin(B.yaw);
-    player.position.set(B.x + rx * 2.0, FLOOR_Y, B.z + rz * 2.0);
+    player.position.set(B.x + rx * 2.0, hesepeGroundHeightAt(B.x + rx * 2.0, B.z + rz * 2.0) + FLOOR_Y, B.z + rz * 2.0);
     viewYaw = B.yaw;
     toast(`Heim-Bulli: Sprit ${Math.round(B.fuel)}/${bulliFuelCapForLv(S.bulliTankLv)}, Ladung ${B.cargo}/${bulliCargoCapForLv(S.bulliCargoLv)}. F wieder einsteigen.`, 'ok');
     playTone('click');
@@ -2498,8 +2509,20 @@ function updateBulliDrive(dt) {
     throttle += -joy.y;
   }
   bulliStep(B, { throttle, steer, fuelMax: bulliFuelCapForLv(S.bulliTankLv), cargoMax: bulliCargoCapForLv(S.bulliCargoLv), speedFactor: bulliSpeedFactorForLv(S.bulliTurboLv), fuelFactor: bulliFuelUseFactorForLv(S.bulliTankLv) }, dt);
-  B.x = Math.max(-56, Math.min(60, B.x));
-  B.z = Math.max(10.2, Math.min(62, B.z));
+  B.x = Math.max(-696, Math.min(696, B.x));
+  B.z = Math.max(-696, Math.min(696, B.z));
+  // Hallen-Rechteck: der Bulli fährt nicht durch die LAB-Halle.
+  if (Math.abs(B.x) < 15.9 && B.z > -9.9 && B.z < 9.9) {
+    const pushL = B.x + 15.9;
+    const pushR = 15.9 - B.x;
+    const pushN = B.z + 9.9;
+    const pushS = 9.9 - B.z;
+    const minPush = Math.min(pushL, pushR, pushN, pushS);
+    if (minPush === pushL) B.x = -15.9;
+    else if (minPush === pushR) B.x = 15.9;
+    else if (minPush === pushN) B.z = -9.9;
+    else B.z = 9.9;
+  }
   let recklessHitNow = false;
   for (const bl of bulliBlockers) {
     const dx = B.x - bl.x;
@@ -2524,7 +2547,7 @@ function updateBulliDrive(dt) {
   }
   if (recklessHitNow) recklessNotice();
   syncBulliMesh();
-  player.position.set(B.x, FLOOR_Y + 0.4, B.z);
+  player.position.set(B.x, hesepeGroundHeightAt(B.x, B.z) + 0.4, B.z);
   player.rotation.y = B.yaw;
   viewYaw = B.yaw;
   if (B.fuel <= 0 && !B.emptyWarned) {
@@ -2535,8 +2558,8 @@ function updateBulliDrive(dt) {
 }
 /* Wetter über Hesepe: Klar, Bewölkt oder Regen mit Strichregen. */
 const weatherState = { kind: 'Klar', t: 55 };
-let weatherFogNear = 55;
-let weatherFogFar = 135;
+let weatherFogNear = 220;
+let weatherFogFar = 780;
 let weatherSunScale = 1;
 const RAIN_COUNT = 650;
 let rainGeo = null;
@@ -9167,6 +9190,7 @@ window.addEventListener('keydown', (e) => {
     console.log('[bulli] horn');
   }
   if (!e.repeat && e.code === 'KeyI') toggleInventoryPanel();
+  if (!e.repeat && e.code === 'KeyM') hesepeWorld.toggleMap();
 });
 window.addEventListener('keyup', (e) => keys.delete(e.code));
 window.addEventListener('blur', () => keys.clear());
@@ -9422,10 +9446,10 @@ function updatePlayer(dt) {
     const iDef = interiorDefFor(currentInteriorId);
     player.position.x = Math.max(iDef.ox - ROOM_CFG.boundX, Math.min(iDef.ox + ROOM_CFG.boundX, player.position.x));
     player.position.z = Math.max(iDef.oz + ROOM_CFG.boundMinZ, Math.min(iDef.oz + ROOM_CFG.boundMaxZ, player.position.z));
-  } else if (player.position.z > 8.0) {
-    const minZ = Math.abs(player.position.x) < 2.1 ? 7.6 : 8.0;
-    player.position.x = Math.max(-55, Math.min(60, player.position.x));
-    player.position.z = Math.max(minZ, Math.min(62, player.position.z));
+  } else if (player.position.z > 8.0 || Math.abs(player.position.x) > 14.5) {
+    const minZ = player.position.z > 8.0 ? (Math.abs(player.position.x) < 2.1 ? 7.6 : 8.0) : -696;
+    player.position.x = Math.max(-696, Math.min(696, player.position.x));
+    player.position.z = Math.max(minZ, Math.min(696, player.position.z));
   } else {
     const maxZ = Math.abs(player.position.x) < 2.1 ? 12 : 7.5;
     player.position.x = Math.max(-13.4, Math.min(13.4, player.position.x));
@@ -9433,6 +9457,7 @@ function updatePlayer(dt) {
   }
   animateActor(player, dt, moving);
   if (currentInteriorId) player.position.y = 0.02 + Math.abs(Math.sin(bobPhase)) * 0.045 * bobAmp;
+  else player.position.y = hesepeGroundHeightAt(player.position.x, player.position.z);
 }
 // Camera, main loop and init. First person: eye at the player head.
 let driveCamYaw = null;
@@ -9441,7 +9466,7 @@ function updateCamera(dt) {
   if (B.driving) {
     driveCamYaw = lerpAngle(driveCamYaw === null ? B.yaw : driveCamYaw, B.yaw + driveCamOffset, Math.min(1, dt * 4.5));
     const dist = 8.2;
-    const height = 3.4;
+    const height = 3.4 + hesepeGroundHeightAt(B.x, B.z);
     camera.position.set(
       B.x - Math.sin(driveCamYaw) * dist,
       height,
@@ -9456,7 +9481,7 @@ function updateCamera(dt) {
   const ex = withdrawalActive() ? Math.cos(elapsedGlobal * 11.3) * 0.014 : 0;
   const bobBlocked = menuOpen || taxDialogOpen || B.driving || channel || paperChannel || potatoPeeling || comicActive || seminarChannel;
   const bobScale = bobBlocked ? 0 : (S.weaponSlot === 3 ? 0.3 : 1);
-  const eyeY = FLOOR_Y + 1.62 + Math.sin(bobPhase) * 0.045 * bobAmp * bobScale + ej;
+  const eyeY = FLOOR_Y + 1.62 + (currentInteriorId ? 0 : hesepeGroundHeightAt(player.position.x, player.position.z)) + Math.sin(bobPhase) * 0.045 * bobAmp * bobScale + ej;
   const cp = Math.cos(viewPitch);
   if (optThirdPerson) {
     const dist = 4.5;
@@ -9571,6 +9596,13 @@ function animate() {
     updateWeather(dt);
     if (!currentInteriorId) { updateTraffic(dt); updatePedestrians(dt); }
     else updateInteriorIdle(dt);
+    hesepeWorld.tick(dt, {
+      focusX: B.driving ? B.x : player.position.x,
+      focusZ: B.driving ? B.z : player.position.z,
+      focusYaw: B.driving ? B.yaw : viewYaw,
+      bulliX: B.x, bulliZ: B.z, driving: B.driving,
+      dayElev, interior: !!currentInteriorId, elapsed: elapsedGlobal, skyDome
+    });
     for (const p of settledPeople) facePlayerTurn(p);
     if (resident && resident.state === 'waiting') facePlayerTurn(resident.obj);
     for (const dm of doorwayMeshes) {
@@ -9646,6 +9678,9 @@ if (helpBodyEl) {
   const dp = document.createElement('p');
   dp.innerHTML = '<b>Heim-Bulli und Dorf:</b> Durch den Eingang nach Süden ins Dorf Hesepe laufen. Am Bulli (Parkring) <b>F</b> einsteigen, <b>W/S</b> fahren, <b>A/D</b> lenken, <b>H</b> hupt, <b>E</b> tankt an der Tankstelle (10 EUR) und lädt am Hallenparkplatz ab. Goldene Türringe zu Fuß mit <b>E</b> betreten: Bank, Baumarkt, Nahversorger, Tankstelle und Privathaus als echte Innenräume mit Schalter, Ausgang am grün-goldenen Ring an der Tür.';
   helpBodyEl.appendChild(dp);
+  const hp2 = document.createElement('p');
+  hp2.innerHTML = '<b>Bramsche-Hesepe (1,4 km):</b> Das LAB bleibt euer Zuhause, rundum liegt die echte Gegend: Wohngebiet Im Rehhagen im Westen und Norden, B68 und B218 mit 2-Ohren-Anschlussstelle und Brücke im Osten und Süden, Gewerbegebiet mit roter Sonderposten-Halle, Kirche, Grundschule und Bahnhof Hesepe mit RB18 im Osten. Der Bulli schafft jetzt 67–83 km/h. Auf B68/B218 fahren Autos, der Linienbus pendelt zum Bahnhof und hält am LAB-Tor (<b>HESEPE LAB</b>). <b>M</b> öffnet die große Hesepe-Karte. Der Himmel (Sonne, Mond, Sterne) wandert mit euch, auch weit die B68 entlang.';
+  helpBodyEl.appendChild(hp2);
 }
 const gtaApi = {
   cfg: GTA_BULLI,
@@ -9729,6 +9764,35 @@ window.__asylCityLife = {
     player.position.set(x, player.position.y, z);
     return citySnapshot();
   }
+};
+window.__asylHesepe = {
+  world: HESEPE_WORLD,
+  zones: HESEPE_ZONES,
+  pois: HESEPE_POIS,
+  roads: HESEPE_ROADS,
+  zoneAt: hesepeZoneAt,
+  groundHeightAt: hesepeGroundHeightAt,
+  counts: hesepeWorld.counts,
+  stats: hesepeWorld.stats,
+  config: {
+    far: HESEPE_CAMERA_FAR,
+    fog: HESEPE_FOG,
+    bulliMaxSpeed: GTA_BULLI.maxSpeed,
+    bulliMaxKmh: Math.round(GTA_BULLI.maxSpeed * 3.6),
+    bulliTurboMaxKmh: Math.round(GTA_BULLI.maxSpeed * bulliSpeedFactorForLv(3) * 3.6)
+  },
+  snapshot: () => hesepeWorld.snapshot(),
+  tick: (dt, ctx) => hesepeWorld.tick(dt, ctx || {
+    focusX: B.driving ? B.x : player.position.x,
+    focusZ: B.driving ? B.z : player.position.z,
+    focusYaw: B.driving ? B.yaw : viewYaw,
+    bulliX: B.x, bulliZ: B.z, driving: B.driving,
+    dayElev, interior: !!currentInteriorId, elapsed: elapsedGlobal, skyDome
+  }),
+  toggleMap: (force) => hesepeWorld.toggleMap(force),
+  cars: () => hesepeWorld.cars.map((c) => ({ ...c })),
+  bus: () => ({ ...hesepeWorld.bus }),
+  train: () => ({ ...hesepeWorld.train })
 };
 updateWeaponView();
 buildShop();
