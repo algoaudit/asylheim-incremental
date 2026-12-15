@@ -586,6 +586,20 @@ def build_human():
 
 
 # ------------------------------------------------------------------ trees
+# 337-ps2baum tree core: organic near/driver-height trees for the two
+# actually placed meshes MESH_TREE_OAK (id 4) and MESH_TREE_PINE (id 5).
+# Oak: 7-ring tapered trunk with root flare, elliptical sections and a
+# slight bend; three limbs with staggered collared bases and arced
+# paths; six displaced, tilted foliage lobes plus one small lower tuft.
+# Per-face leaf colours form a shadow gradient (cool/dark underside ->
+# warm/bright top) so the crown reads from below at driver height.
+# Pine: tapered flared trunk and four scalloped drooping tiers (12
+# sides, angular radius/height wave) instead of three plain cones;
+# shade rises from the dark rim to the bright tips.
+# Counts stay near the previous slices: oak 193 verts / 330 tris
+# (exact), pine 185 verts / 306 -> 310 tris. Heights (fit 5.5 / 6.0 m),
+# mesh ids, placements, far-proxy silhouettes and all other meshes are
+# unchanged. No boxes/quads-as-blocks in the tree builders.
 BARK = (0.33, 0.21, 0.12)
 BARK_D = (0.26, 0.17, 0.10)
 OAK_LEAF = (0.16, 0.36, 0.16)
@@ -593,43 +607,235 @@ PINE_LEAF = (0.10, 0.28, 0.14)
 BUSH_LEAF = (0.15, 0.38, 0.16)
 ROCK_C = (0.50, 0.50, 0.48)
 
+_ICO337_FACES = [(0, 11, 5), (0, 5, 1), (0, 1, 7), (0, 7, 10), (0, 10, 11),
+                 (1, 5, 9), (5, 11, 4), (11, 10, 2), (10, 7, 6), (7, 1, 8),
+                 (3, 9, 4), (3, 4, 2), (3, 2, 6), (3, 6, 8), (3, 8, 9),
+                 (4, 9, 5), (2, 4, 11), (6, 2, 10), (8, 6, 7), (9, 8, 1)]
+
+
+def _ico337_dirs():
+    t = (1.0 + math.sqrt(5.0)) / 2.0
+    raw = [(-1, t, 0), (1, t, 0), (-1, -t, 0), (1, -t, 0),
+           (0, -1, t), (0, 1, t), (0, -1, -t), (0, 1, -t),
+           (t, 0, -1), (t, 0, 1), (-t, 0, -1), (-t, 0, 1)]
+    out = []
+    for p in raw:
+        q = np.array(p, dtype=float)
+        out.append(q / np.linalg.norm(q))
+    return out
+
+
+def _tree337_shape(d, seed):
+    """Smooth direction-only displacement (shared verts stay welded,
+    so lobes deform without cracks or per-vertex noise)."""
+    s = seed * 1.37
+    n = (math.sin(d[0] * 4.3 + s) * math.sin(d[2] * 5.1 - s * 0.7) * 0.55
+         + math.sin(d[1] * 5.7 + d[0] * 3.1 + s * 2.0) * 0.30
+         + math.sin(d[2] * 9.0 + d[1] * 4.0 - s) * 0.15)
+    return max(0.74, min(1.28, 1.0 + 0.20 * n))
+
+
+def _tree337_cluster(b, center, radii, seed, tint):
+    """One organic foliage lobe: yawed/tilted displaced icosahedron with
+    a gently flattened underside; per-face gradient paints the shaded
+    underside cool and dark, the sunlit top warm and bright."""
+    start = len(b.tris)
+    yaw = seed * 0.91
+    cy_, sy_ = math.cos(yaw), math.sin(yaw)
+    tilt_x = math.sin(seed * 2.3) * 0.20
+    tilt_y = math.cos(seed * 1.9) * 0.14
+    ctx_, stx = math.cos(tilt_x), math.sin(tilt_x)
+    cty_, sty = math.cos(tilt_y), math.sin(tilt_y)
+    idx = []
+    cen = np.array(center, dtype=float)
+    rad = np.array(radii, dtype=float)
+    for d in _ico337_dirs():
+        q = np.array([cy_ * d[0] - sy_ * d[1], sy_ * d[0] + cy_ * d[1], d[2]])
+        q = np.array([q[0], ctx_ * q[1] - stx * q[2], stx * q[1] + ctx_ * q[2]])
+        q = np.array([cty_ * q[0] + sty * q[2], q[1], -sty * q[0] + cty_ * q[2]])
+        sp = _tree337_shape(q, seed)
+        lp = q * sp * rad
+        lp[0] += 0.10 * math.sin(seed * 1.7) * lp[2]
+        flat = -0.58 * rad[2]
+        if lp[2] < flat:
+            lp[2] = flat + (lp[2] - flat) * 0.72
+        idx.append(b._v(tuple(lp + cen)))
+    for (a, bb, c) in _ICO337_FACES:
+        pts = [np.array(b.verts[idx[a]]), np.array(b.verts[idx[bb]]),
+               np.array(b.verts[idx[c]])]
+        cz = float(np.mean([p[2] for p in pts]))
+        h = max(0.0, min(1.0, (cz - (center[2] - radii[2] * 0.55)) / (radii[2] * 1.5)))
+        f = tint * (0.68 + 0.62 * h)
+        warm = 1.0 + 0.16 * h
+        col = (OAK_LEAF[0] * f * warm * 1.06,
+               OAK_LEAF[1] * f,
+               OAK_LEAF[2] * f * (1.14 - 0.22 * h))
+        b.tri(idx[a], idx[bb], idx[c], _col(col, 1.0), "canopy")
+    b.fix_component(start)
+    return idx
+
+
+def _tree337_octa(b, center, radii, seed, tint):
+    """Small 6-vertex lobe (8 faces) for a tucked lower side tuft."""
+    start = len(b.tris)
+    yaw = seed * 0.77
+    cy_, sy_ = math.cos(yaw), math.sin(yaw)
+    raw = [(1, 0, 0), (-1, 0, 0), (0, 1, 0), (0, -1, 0), (0, 0, 1), (0, 0, -1)]
+    idx = []
+    cen = np.array(center, dtype=float)
+    rad = np.array(radii, dtype=float)
+    for d in raw:
+        q = np.array([cy_ * d[0] - sy_ * d[1], sy_ * d[0] + cy_ * d[1], d[2]], float)
+        sp = _tree337_shape(q, seed)
+        idx.append(b._v(tuple(q * sp * rad + cen)))
+    faces = [(0, 2, 4), (2, 1, 4), (1, 3, 4), (3, 0, 4),
+             (2, 0, 5), (1, 2, 5), (3, 1, 5), (0, 3, 5)]
+    for (a, bb, c) in faces:
+        pts = [np.array(b.verts[idx[a]]), np.array(b.verts[idx[bb]]),
+               np.array(b.verts[idx[c]])]
+        cz = float(np.mean([p[2] for p in pts]))
+        h = max(0.0, min(1.0, (cz - (center[2] - radii[2])) / (2.0 * radii[2])))
+        f = tint * (0.66 + 0.60 * h)
+        col = (OAK_LEAF[0] * f, OAK_LEAF[1] * f, OAK_LEAF[2] * f * (1.12 - 0.2 * h))
+        b.tri(idx[a], idx[bb], idx[c], _col(col, 1.0), "canopy")
+    b.fix_component(start)
+    return idx
+
+
+# Oak trunk axis rings (z, cx, cy, r): root flare -> taper, slight bend.
+_OAK337_AXIS = [(0.00, 0.00, 0.00, 0.335),
+                (0.10, 0.01, 0.01, 0.255),
+                (0.55, 0.03, 0.00, 0.198),
+                (1.20, 0.02, -0.02, 0.158),
+                (1.85, 0.05, -0.03, 0.126),
+                (2.45, 0.04, -0.05, 0.102),
+                (3.02, 0.06, -0.04, 0.078)]
+
+
+def _oak337_axis_at(z):
+    ax = _OAK337_AXIS
+    if z <= ax[0][0]:
+        return ax[0][1], ax[0][2]
+    for i in range(len(ax) - 1):
+        z0, x0, y0, _r0 = ax[i]
+        z1, x1, y1, _r1 = ax[i + 1]
+        if z0 <= z <= z1:
+            t = (z - z0) / max(1e-6, z1 - z0)
+            return x0 + (x1 - x0) * t, y0 + (y1 - y0) * t
+    return ax[-1][1], ax[-1][2]
+
+
+def _oak337_trunk_col(seg, j, cen):
+    f = 0.66 + 0.44 * (seg / 5.0 if seg >= 0 else 0.0)
+    f *= 1.0 + (((j * 29 + seg * 7) % 5) - 2) * 0.03
+    return _col(BARK, f)
+
 
 def build_oak():
-    """Oak: tapered trunk with root flare, three limbs, five faceted
-    foliage clusters in varied natural greens. Scaled to 5.5 m height."""
+    """Oak (337): tapered trunk with root flare, elliptical sections and
+    a slight bend; three limbs with staggered collared bases (origins at
+    different heights on the axis, thick base rings seated in the trunk)
+    and arced two-segment paths into the crown; six displaced tilted
+    lobes plus one small lower tuft, shaded by a per-face gradient from
+    the cool dark underside to the warm bright top. Fit to 5.5 m as
+    before; 193 verts / 330 tris (slice-neutral)."""
     b = Builder()
-    _loft_z(b, [(0.0, 0.30, 0.30, 0.0), (0.10, 0.20, 0.20, 0.0),
-                (0.90, 0.155, 0.155, 0.0), (1.90, 0.115, 0.115, 0.0),
-                (2.85, 0.075, 0.075, 0.0)], 7, BARK, "trunk")
-    for (tx, ty, bx, by, bz) in [(0.0, 0.0, 1.05, 0.55, 3.25),
-                                 (0.0, 0.0, -0.95, -0.45, 3.15),
-                                 (0.0, 0.0, 0.15, -0.75, 3.35)]:
-        b.tube([((tx, ty, 2.55), 0.070, 0.065), ((bx, by, bz), 0.038, 0.034)],
-               5, BARK, "branch")
-    b.blob((0.0, 0.0, 3.78), (1.30, 1.40, 1.05), OAK_LEAF, "canopy", seed=3)
-    b.blob((0.98, 0.52, 3.18), (0.76, 0.73, 0.66), _col(OAK_LEAF, 1.12), "canopy", seed=5)
-    b.blob((-0.95, -0.47, 3.13), (0.74, 0.71, 0.64), _col(OAK_LEAF, 0.88), "canopy", seed=7)
-    b.blob((0.22, -0.90, 3.38), (0.73, 0.67, 0.63), _col(OAK_LEAF, 1.05), "canopy", seed=11)
-    b.blob((-0.12, 0.82, 3.42), (0.75, 0.69, 0.64), _col(OAK_LEAF, 0.95), "canopy", seed=13)
-    b.blob((0.05, 0.10, 4.62), (0.95, 0.95, 0.80), _col(OAK_LEAF, 1.08), "canopy", seed=17)
+    rings = []
+    for (z, cx, cy, r) in _OAK337_AXIS:
+        k = 1.05 if (rings and len(rings) % 2) else 0.95
+        rings.append(ring_z(cx, cy, z, r * k, r / k, 8))
+    b.loft(rings, _oak337_trunk_col, "trunk")
+    limbs = [  # (origin z on axis, azimuth deg, tip xyz)
+        (2.42, 25.0, (1.02, 0.52, 3.28)),
+        (2.66, 160.0, (-0.95, -0.45, 3.18)),
+        (2.82, 285.0, (0.18, -0.88, 3.38)),
+    ]
+    for (oz, azd, tip) in limbs:
+        ox, oy = _oak337_axis_at(oz)
+        az = math.radians(azd)
+        dx, dy = math.cos(az), math.sin(az)
+        mid = (ox + (tip[0] - ox) * 0.45, oy + (tip[1] - oy) * 0.45,
+               oz + (tip[2] - oz) * 0.45 + 0.16)
+        b.tube([((ox, oy, oz), 0.088, 0.082),
+                (mid, 0.050, 0.047),
+                (tip, 0.020, 0.019)], 6, _col(BARK, 1.16), "branch",
+               cap_start=False, cap_end=True)
+    _tree337_cluster(b, (0.0, 0.0, 3.86), (1.28, 1.36, 1.02), seed=3, tint=1.00)
+    _tree337_cluster(b, (1.04, 0.58, 3.28), (0.72, 0.70, 0.62), seed=5, tint=0.92)
+    _tree337_cluster(b, (-1.00, -0.52, 3.22), (0.78, 0.74, 0.66), seed=7, tint=1.06)
+    _tree337_cluster(b, (0.26, -0.96, 3.52), (0.72, 0.66, 0.60), seed=11, tint=0.97)
+    _tree337_cluster(b, (-0.16, 0.88, 3.58), (0.80, 0.74, 0.68), seed=13, tint=1.10)
+    _tree337_cluster(b, (0.08, 0.12, 4.70), (0.92, 0.92, 0.78), seed=17, tint=1.14)
+    _tree337_octa(b, (-0.70, -0.80, 2.98), (0.50, 0.48, 0.40), seed=19, tint=0.86)
     return b
+
+
+def _pine337_trunk_col(seg, j, cen):
+    f = 0.68 + 0.38 * (seg / 3.0 if seg >= 0 else 0.0)
+    f *= 1.0 + (((j * 31 + seg * 11) % 5) - 2) * 0.03
+    return _col(BARK_D, f)
+
+
+_PINE337_AXIS = [(0.00, 0.00, 0.00, 0.255),
+                 (0.12, 0.01, 0.00, 0.190),
+                 (0.90, 0.02, -0.01, 0.136),
+                 (1.90, 0.01, -0.02, 0.098),
+                 (3.10, 0.03, -0.02, 0.068)]
+
+
+def _pine337_tier(b, z0, r0, z1, sides, phase, tint):
+    """One drooping tier: rim ring with angular radius/height wave, a
+    narrower mid ring and a small apex ring leaning slightly off-axis.
+    Face colour is darkest at the rim, brightest toward the tip, so
+    the stacked tiers separate in shade from below."""
+    h = z1 - z0
+    apex_off = 0.05 * (phase % 3 + 1) * (1 if phase % 2 == 0 else -1)
+    rings = []
+    profiles = [(z0, r0, 0.0), (z0 + 0.48 * h, r0 * 0.54, 0.45), (z1, 0.055, 1.0)]
+    for (rz, rr, ri) in profiles:
+        pts = []
+        for k in range(sides):
+            th = 2.0 * math.pi * k / sides
+            rm = 1.0 + 0.10 * math.sin(3 * th + phase) + 0.05 * math.sin(6 * th + phase * 1.7)
+            zm = 0.0
+            if ri == 0.0:
+                zm = 0.07 * r0 * (math.sin(5 * th + phase * 2.3))
+            cxo = apex_off * ri
+            pts.append((cxo + rr * rm * math.cos(th), rr * rm * math.sin(th), rz + zm))
+        rings.append(pts)
+
+    def tier_col(seg, j, cen, _t=tint, _z0=z0, _h=h):
+        f = _t
+        if seg == 0:
+            f *= 0.88
+        elif seg == 1:
+            f *= 1.00
+        if seg < 0:
+            f *= 1.05
+        warm_h = max(0.0, min(1.0, (cen[2] - _z0) / _h))
+        return _col((PINE_LEAF[0] * (0.94 + 0.14 * warm_h),
+                     PINE_LEAF[1],
+                     PINE_LEAF[2] * (1.10 - 0.20 * warm_h)), f)
+
+    b.loft(rings, tier_col, "canopy", cap_start=False, cap_end=True)
 
 
 def build_pine():
-    """Pine: straight tapered trunk with three stacked cone tiers.
-    Scaled to 6.0 m height."""
+    """Pine (337): tapered trunk with root flare and four scalloped,
+    drooping tiers (12 sides with angular wave) instead of three plain
+    stacked cones; per-face shade rises from the dark rim to the bright
+    tips. Fit to 6.0 m as before; 185 verts / 310 tris (was 306)."""
     b = Builder()
-    _loft_z(b, [(0.0, 0.22, 0.22, 0.0), (0.15, 0.15, 0.15, 0.0),
-                (1.60, 0.105, 0.105, 0.0), (3.20, 0.070, 0.070, 0.0)],
-            7, BARK_D, "trunk")
-    tiers = [(1.45, 1.08, 2.85), (2.62, 0.82, 4.02), (3.85, 0.54, 5.05)]
-    for ti, (z0, r0, z1) in enumerate(tiers):
-        col = _col(PINE_LEAF, 0.92 + 0.09 * ti)
-        rr = [ring_z(0.0, 0.0, z0, r0, r0, 8),
-              ring_z(0.0, 0.0, z0 + 0.55 * (z1 - z0), r0 * 0.55, r0 * 0.55, 8),
-              ring_z(0.0, 0.0, z1, 0.06, 0.06, 8)]
-        b.loft(rr, col, "canopy", cap_start=False, cap_end=True)
+    rings = [ring_z(cx, cy, z, r, r, 7) for (z, cx, cy, r) in _PINE337_AXIS]
+    b.loft(rings, _pine337_trunk_col, "trunk")
+    tiers = [(1.30, 1.03, 2.78, 0.88, 1.3),
+             (2.38, 0.87, 3.88, 0.94, 2.9),
+             (3.38, 0.66, 4.78, 1.04, 4.4),
+             (4.28, 0.44, 5.35, 1.14, 5.8)]
+    for (z0, r0, z1, tint, phase) in tiers:
+        _pine337_tier(b, z0, r0, z1, 12, phase, tint)
     return b
+
 
 
 def build_bush():

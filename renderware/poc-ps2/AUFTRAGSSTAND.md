@@ -952,3 +952,9 @@ Auf PS2 haben die beiden Wohnhaustypen jetzt modellierte Fensterlaibungen, tiefe
 
 Die Disc startet im Emulator. Bild 1560 erreichte 15,96 ms ohne Paketverluste. Die ZIP-Datei enthaelt die gepruefte ISO, die CHD-Pruefung bestand.
 
+
+## Version 18 vom 15.12.2026
+
+Auf PS2 haben Eichen nun verzweigte Staemme und gestaffelte Kronen. Kiefern bekommen unregelmaessige Astetagen. Das kostet bei der Eiche keine zusaetzlichen Dreiecke, bei der Kiefer vier. Hausmodelle und Baumstandorte bleiben gleich.
+
+Emulator bei Bild 1560 mit 15,96 ms ohne Paketverluste. Aussenansicht 33,75 ms am Tag und 33,78 ms bei Nacht, weiterhin ueber Ziel.
