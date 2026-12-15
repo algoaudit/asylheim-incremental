@@ -945,3 +945,10 @@ Das PS2-Hauptmenue zeigt die Heseper Abendlandschaft mit Kirchturm, Dorflichtern
 
 Hinweis zur Historie: 4c123e0 ist Version 14 mit Fahrradwerkstatt, Dorfbackhaus, Wetterstation und Freilichtbuehne. Der alte Commit-Titel nennt irrtuemlich Version 12.
 
+
+## Version 16 vom 15.12.2026
+
+Auf PS2 haben die beiden Wohnhaustypen jetzt modellierte Fensterlaibungen, tiefer liegende Fenster und Tueren sowie neue Traufen und Ortgaenge. Das Licht sitzt am Fenster. Die Strassen erhalten eine neue Asphaltstruktur ohne zusaetzlichen Texturspeicher. Im Web orientieren sich Fahrspuren, Reparaturstellen und Kiesraender an der Strassenbreite. Die 407 Markierungsdatensaetze bleiben unveraendert.
+
+Die Disc startet im Emulator. Bild 1560 erreichte 15,96 ms ohne Paketverluste. Die ZIP-Datei enthaelt die gepruefte ISO, die CHD-Pruefung bestand.
+

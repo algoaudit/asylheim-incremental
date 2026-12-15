@@ -1,4 +1,7 @@
 import * as THREE from 'three';
+/* 325-asphalt:start import */
+import { createAsphaltSurfaceSet, applyCrossUVs, applyFillUVs, FILL_TILE_M, CROSS_TILE_LEN_M } from './asphalt-surface.js';
+/* 325-asphalt:end import */
 import {
   buildHesepeWorld, zoneAt as hesepeZoneAt, groundHeightAt as hesepeGroundHeightAt,
   HESEPE_WORLD, HESEPE_ZONES, HESEPE_POIS, HESEPE_ROADS, HESEPE_CAMERA_FAR, HESEPE_FOG,
@@ -2607,8 +2610,18 @@ const GTA_MAT = {};
 function buildGtaTextures() {
   GTA_TEX.brick = gtaCanvas(256, 256, (g, w, h) => drawBrickPattern(g, w, h));
   GTA_TEX.brick.repeat.set(3, 2);
-  GTA_TEX.asphalt = gtaCanvas(256, 256, (g, w, h) => drawAsphaltPattern(g, w, h, false));
-  GTA_TEX.road = gtaCanvas(256, 128, (g, w, h) => drawAsphaltPattern(g, w, h, true));
+  /* 325-asphalt:start textures */
+  const asphaltSet325 = (() => {
+    try { return createAsphaltSurfaceSet(THREE, document); } catch { return null; }
+  })();
+  if (asphaltSet325) {
+    GTA_TEX.asphalt = asphaltSet325.fillTextures.map;
+    GTA_TEX.road = asphaltSet325.crossTextures(5).map;
+  } else {
+    GTA_TEX.asphalt = gtaCanvas(256, 256, (g, w, h) => drawAsphaltPattern(g, w, h, false));
+    GTA_TEX.road = gtaCanvas(256, 128, (g, w, h) => drawAsphaltPattern(g, w, h, true));
+  }
+  /* 325-asphalt:end textures */
   GTA_TEX.tiles = gtaCanvas(256, 256, (g, w, h) => drawTilesPattern(g, w, h));
   GTA_TEX.tiles.repeat.set(10, 6);
   GTA_TEX.plaster = gtaCanvas(256, 256, (g, w, h) => drawPlasterPattern(g, w, h, '#d6c9ac'));
@@ -2621,8 +2634,10 @@ function buildGtaTextures() {
   GTA_MAT.brick = std(GTA_TEX.brick);
   GTA_MAT.plaster = std(GTA_TEX.plaster);
   GTA_MAT.plasterWarm = std(GTA_TEX.plasterWarm);
-  GTA_MAT.asphalt = std(GTA_TEX.asphalt, 0.95);
-  GTA_MAT.road = std(GTA_TEX.road, 0.95);
+  /* 325-asphalt:start materials */
+  GTA_MAT.asphalt = asphaltSet325 ? asphaltSet325.fillMaterial() : std(GTA_TEX.asphalt, 0.95);
+  GTA_MAT.road = asphaltSet325 ? asphaltSet325.crossMaterial(5) : std(GTA_TEX.road, 0.95);
+  /* 325-asphalt:end materials */
   GTA_MAT.tiles = std(GTA_TEX.tiles, 0.7);
   GTA_MAT.glass = new THREE.MeshStandardMaterial({ map: GTA_TEX.glass, roughness: 0.25, metalness: 0.15 });
   GTA_MAT.wood = std(GTA_TEX.wood);
@@ -2660,15 +2675,19 @@ ground.position.z = 16;
   hallTiles.receiveShadow = true;
   scene.add(hallTiles);
 }
-function flatPlane(w, d, material, x, z, y = 0.02) {
+/* 325-asphalt:start flatplane */
+function flatPlane(w, d, material, x, z, y = 0.02, kind = 'fill') {
   const m = new THREE.Mesh(new THREE.PlaneGeometry(w, d), material);
+  if (kind === 'road') applyCrossUVs(m.geometry, w, CROSS_TILE_LEN_M, 'u');
+  else applyFillUVs(m.geometry, w, d, FILL_TILE_M);
   m.rotation.x = -Math.PI / 2;
   m.position.set(x, y, z);
   m.receiveShadow = true;
   scene.add(m);
   return m;
 }
-flatPlane(76, 5, GTA_MAT.road, 0, 32, 0.03);
+/* 325-asphalt:end flatplane */
+flatPlane(76, 5, GTA_MAT.road, 0, 32, 0.03, 'road'); /* 325-asphalt:road-call */
 flatPlane(76, 1.3, GTA_MAT.asphalt, 0, 29.1, 0.04);
 flatPlane(76, 1.3, GTA_MAT.asphalt, 0, 34.9, 0.04);
 flatPlane(3.8, 18, GTA_MAT.asphalt, 0, 22.5, 0.035);

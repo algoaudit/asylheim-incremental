@@ -6,6 +6,9 @@
    InstancedMesh fuer Haeuser, Baeume, Felder und Highway-Verkehr.
    Reine Daten- und Tick-Funktionen sind ohne DOM pruefbar. */
 import * as THREE from '../vendor/three.module.min.js';
+/* 325-asphalt:start import */
+import { createAsphaltSurfaceSet, applyCrossUVs, applyBoxTopUVs, applyPlanarUVs, FILL_TILE_M, CROSS_TILE_LEN_M } from './asphalt-surface.js';
+/* 325-asphalt:end import */
 //[[BODEN328-H-IMPORT]]
 import { addWorldGroundTint, createFieldMaterial, createWorldGroundMaterial } from './boden-surface.js';
 
@@ -7131,12 +7134,35 @@ function boxMesh(parent, w, h, d, material, x, y, z, ry = 0) {
   parent.add(m);
   return m;
 }
+/* 325-asphalt:start roadstrip */
+let asphaltSetCache325 = null;
+let asphaltSetTried325 = false;
+function asphaltSurfaceSet325() {
+  if (asphaltSetCache325 || asphaltSetTried325) return asphaltSetCache325;
+  asphaltSetTried325 = true;
+  if (typeof document === 'undefined' || !document.createElement) return null;
+  try { asphaltSetCache325 = createAsphaltSurfaceSet(THREE, document); } catch { return null; }
+  return asphaltSetCache325;
+}
 function roadStrip(parent, x0, z0, x1, z1, width, y = 0.045, material = HM.asphalt) {
   const len = Math.hypot(x1 - x0, z1 - z0);
-  const m = boxMesh(parent, width, 0.09, len, material, (x0 + x1) / 2, y, (z0 + z1) / 2, Math.atan2(x1 - x0, z1 - z0));
+  const set = asphaltSurfaceSet325();
+  /* Nur die flachen Asphalt-Materialien werden ersetzt; ausdruecklich
+     andere Flaechen (z. B. Beton am Bahnhof) bleiben unveraendert. */
+  const textured = !!(set && (material === HM.asphalt || material === HM.asphaltLight));
+  const geo = new THREE.PlaneGeometry(width, len);
+  geo.rotateX(-Math.PI / 2);
+  if (textured) applyCrossUVs(geo, len, CROSS_TILE_LEN_M, 'v');
+  const m = new THREE.Mesh(geo, textured ? set.crossMaterial(width) : material);
+  m.name = 'hesepe-road';
+  m.position.set((x0 + x1) / 2, y + 0.045, (z0 + z1) / 2);
+  m.rotation.y = Math.atan2(x1 - x0, z1 - z0);
+  m.receiveShadow = true;
   m.castShadow = false;
+  parent.add(m);
   return m;
 }
+/* 325-asphalt:end roadstrip */
 function signPanel(text, w, h, bg = '#262822', fg = '#f3e9cf') {
   let material;
   if (typeof document !== 'undefined' && document.createElement) {
@@ -34540,9 +34566,13 @@ export function buildHesepeWorld(opts = {}) {
   const rampLen = Math.hypot(16, W.bridgeH);
   const rampAng = Math.atan2(W.bridgeH, 16);
   for (const sgn of [-1, 1]) {
-    const ramp = boxMesh(group, 15, 0.35, rampLen + 2, HM.asphalt, W.b68X, W.bridgeH / 2, W.b218Z + sgn * (W.bridgeDeckHalfZ + 8));
+    /* 325-asphalt:start ramp */
+    const rampSet325 = asphaltSurfaceSet325();
+    const ramp = boxMesh(group, 15, 0.35, rampLen + 2, rampSet325 ? rampSet325.fillMaterial() : HM.asphalt, W.b68X, W.bridgeH / 2, W.b218Z + sgn * (W.bridgeDeckHalfZ + 8));
     ramp.rotation.x = sgn * rampAng;
     ramp.castShadow = false;
+    if (rampSet325) applyBoxTopUVs(ramp.geometry, 15, rampLen + 2, FILL_TILE_M);
+    /* 325-asphalt:end ramp */
     const skirt = boxMesh(group, 17, W.bridgeH * 0.55, 17, HM.bank, W.b68X, W.bridgeH * 0.22, W.b218Z + sgn * (W.bridgeDeckHalfZ + 8));
     skirt.castShadow = false;
   }
@@ -34550,10 +34580,15 @@ export function buildHesepeWorld(opts = {}) {
      dazu je zwei Verbindungsrampen zu B68 und B218. */
   for (const ear of HESEPE_EARS) {
     for (const lk of ear.links) roadStrip(group, lk.x0, lk.z0, lk.x1, lk.z1, 7, 0.055);
+    /* 325-asphalt:start ear */
+    const earSet325 = asphaltSurfaceSet325();
+    const loopGeo325 = new THREE.RingGeometry(9.5, 17, 28, 1, 0, Math.PI * 1.45);
+    if (earSet325) applyPlanarUVs(loopGeo325, (17 * 2) / FILL_TILE_M);
     const loop = new THREE.Mesh(
-      new THREE.RingGeometry(9.5, 17, 28, 1, 0, Math.PI * 1.45),
-      new THREE.MeshStandardMaterial({ color: 0x3d4043, roughness: 0.96, side: THREE.DoubleSide })
+      loopGeo325,
+      earSet325 ? earSet325.fillMaterial() : new THREE.MeshStandardMaterial({ color: 0x3d4043, roughness: 0.96, side: THREE.DoubleSide })
     );
+    /* 325-asphalt:end ear */
     loop.rotation.x = -Math.PI / 2;
     loop.rotation.z = Math.atan2(W.b218Z - ear.cz, W.b68X - ear.cx) + Math.PI * 0.78;
     loop.position.set(ear.cx, 0.06, ear.cz);

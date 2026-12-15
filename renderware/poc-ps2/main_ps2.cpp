@@ -7735,12 +7735,25 @@ static void buildVillageBuilding(const VillageBuilding *b) {
         addHouseDetail(b, hm, mw, md, hsz);
         if (strcmp(b->id, "kirche") && strcmp(b->id, "schule")
             && strcmp(b->id, "bahnhof")) { // warme Fenster zur Strasse (GTA-Abendlook)
-            float fy3 = y + (b->tuerNord ? d * 0.5f + 0.07f : -d * 0.5f - 0.07f);
-            float gwz = 1.08f * hsz, gwh = 0.95f * hsz; // Erdgeschoss-Fenster in Mesh-Skalierung
-            addGlowBox(x - w * 0.28f, fy3, gwz, 0.95f, 0.08f, gwh, makeColor(255, 196, 105));
-            addGlowBox(x + w * 0.28f, fy3, gwz, 0.95f, 0.08f, gwh, makeColor(255, 196, 105));
-            addGlowBox(x - w * 0.28f, fy3, 4.30f, 0.95f, 0.08f, 1.00f, makeColor(255, 196, 105)); // Obergeschoss-Reihe
-            addGlowBox(x + w * 0.28f, fy3, 4.30f, 0.95f, 0.08f, 1.00f, makeColor(255, 196, 105));
+            // 326-haus: glow panes aligned to the recessed mesh windows
+            // (glass plane native wy/2-0.15, scaled like the mesh; window
+            // centres/sizes mirror build_house_a_hd/build_house_b_hd).
+            {
+                static const float kWinA[3][2] = {{-2.4f, 1.55f}, {-0.9f, 1.55f}, {2.3f, 1.55f}};
+                static const float kWinB[5][2] = {{-2.2f, 1.05f}, {-2.2f, 2.35f}, {0.4f, 2.35f}, {2.2f, 2.35f}, {0.4f, 1.05f}};
+                bool hA = (hm == MESH_HOUSE_A || hm == MESH_HOUSE_A_HD);
+                float sxG = w / (hA ? 7.5f : 7.19f), syG = d / (hA ? 5.66f : 4.18f);
+                float fyG = y + (b->tuerNord ? 1.0f : -1.0f) *
+                            (((hA ? 2.60f : 2.05f) - 0.11f) * syG);
+                int nWin = hA ? 3 : 5;
+                for (int wi = 0; wi < nWin; wi++) {
+                    float lx = hA ? kWinA[wi][0] : kWinB[wi][0];
+                    float lz = hA ? kWinA[wi][1] : kWinB[wi][1];
+                    float wxG = x + (b->tuerNord ? lx : -lx) * sxG;
+                    addGlowBox(wxG, fyG, lz * hsz, 0.72f * sxG, 0.08f,
+                               0.87f * hsz, makeColor(255, 196, 105));
+                }
+            }
         }
         return;
     }

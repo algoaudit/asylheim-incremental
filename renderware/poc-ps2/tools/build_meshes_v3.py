@@ -654,7 +654,14 @@ def build_rock():
 
 
 # ----------------------------------------------------------------- houses
-WALL_A = (0.90, 0.86, 0.78)
+# 326-haus house core: modeled wall panels with real window/door
+# openings, recessed reveals (Fensterlaibung), thin-shell roof with
+# eave break (Traufe), fascia + soffit bands, recessed gables with
+# Ortgang verge boards. House A = red clinker (Klinker), house B =
+# plaster (Putz). Outer extents (roof_x, roof_half_y, ridge_z, height)
+# stay as passed in, so placement scaling, AABB collision and the
+# mesh radius/halfZ culling envelope are unchanged.
+WALL_A = (0.58, 0.32, 0.22)
 ROOF_A = (0.50, 0.19, 0.12)
 WALL_B = (0.84, 0.81, 0.75)
 ROOF_B = (0.38, 0.42, 0.52)
@@ -662,95 +669,324 @@ WIN_GLASS = (0.10, 0.14, 0.20)
 FRAME_C = (0.92, 0.92, 0.90)
 DOOR_C = (0.32, 0.22, 0.16)
 FOUND_C = (0.46, 0.46, 0.44)
+HOUSE_FOUND_C = (0.32, 0.31, 0.30)
+REVEAL_A = (0.88, 0.83, 0.72)
+REVEAL_B = (0.80, 0.77, 0.69)
+SOFFIT_C = (0.80, 0.76, 0.68)
+ROOF_T = 0.16
 
 
-def _window(b, x, y, z, axis):
-    """Frame box + glass quad on a wall. axis=+y/-y front/back, +-x sides."""
-    if axis in ("+y", "-y"):
-        s = 1 if axis == "+y" else -1
-        b.box((x, y + s * 0.015, z), (0.95, 0.07, 0.95), FRAME_C, "winframe")
-        b.flat_quad((x - 0.39, y + s * 0.055, z - 0.39), (x + 0.39, y + s * 0.055, z - 0.39),
-                    (x + 0.39, y + s * 0.055, z + 0.39), (x - 0.39, y + s * 0.055, z + 0.39),
-                    WIN_GLASS, "winglass", hint=(0, s, 0))
-        # cross muntin bars (dark frame color reads as window divisions)
-        b.flat_quad((x - 0.035, y + s * 0.057, z - 0.39), (x + 0.035, y + s * 0.057, z - 0.39),
-                    (x + 0.035, y + s * 0.057, z + 0.39), (x - 0.035, y + s * 0.057, z + 0.39),
-                    FRAME_C, "winframe", hint=(0, s, 0))
+def _vcache(b, cache, p):
+    key = (round(float(p[0]), 4), round(float(p[1]), 4), round(float(p[2]), 4))
+    i = cache.get(key)
+    if i is None:
+        i = b._v(p)
+        cache[key] = i
+    return i
+
+
+def _quad_hint(b, cache, pts, col, group, hint):
+    """Shared-vertex quad pts[0..3] around, wound so normal matches hint."""
+    idx = [_vcache(b, cache, p) for p in pts]
+    n = np.cross(np.array(pts[1], float) - np.array(pts[0], float),
+                 np.array(pts[2], float) - np.array(pts[0], float))
+    if float(np.dot(n, np.array(hint, float))) < 0.0:
+        idx = [idx[0], idx[3], idx[2], idx[1]]
+    b.quad(idx[0], idx[1], idx[2], idx[3], col, group)
+    return idx
+
+
+def _tri_hint(b, cache, pts, col, group, hint):
+    idx = [_vcache(b, cache, p) for p in pts]
+    n = np.cross(np.array(pts[1], float) - np.array(pts[0], float),
+                 np.array(pts[2], float) - np.array(pts[0], float))
+    if float(np.dot(n, np.array(hint, float))) < 0.0:
+        idx = [idx[0], idx[2], idx[1]]
+    b.tri(idx[0], idx[1], idx[2], col, group)
+    return idx
+
+
+def _fan_hint(b, cache, pts, col, group, hint):
+    """Flat fan over a planar polygon pts (3D), normal along hint."""
+    cen = tuple(np.mean(np.array(pts, float), axis=0))
+    ci = _vcache(b, cache, cen)
+    idx = [_vcache(b, cache, p) for p in pts]
+    n = np.cross(np.array(pts[1], float) - np.array(cen, float),
+                 np.array(pts[2], float) - np.array(cen, float))
+    if float(np.dot(n, np.array(hint, float))) < 0.0:
+        idx.reverse()
+    for i in range(len(idx)):
+        b.tri(ci, idx[i], idx[(i + 1) % len(idx)], col, group)
+
+
+def _wall_panel(b, cache, axis, fixed, u0, u1, z0, z1, openings, col,
+                group, vary=0.03):
+    """Wall face grid with rectangular holes, shared vertices.
+
+    axis 'y': plane y=fixed, u=x. axis 'x': plane x=fixed, u=y.
+    Cells whose centre falls in an opening are skipped; grid lines
+    align with every opening edge, so holes are exact rectangles.
+    The top cell row is darkened slightly (eave shadow band)."""
+    s = 1.0 if fixed >= 0 else -1.0
+    us = sorted(set([u0, u1] + [o[0] for o in openings] + [o[1] for o in openings]))
+    zs = sorted(set([z0, z1] + [o[2] for o in openings] + [o[3] for o in openings]))
+    for ci in range(len(us) - 1):
+        for ri in range(len(zs) - 1):
+            cu0, cu1, zr0, zr1 = us[ci], us[ci + 1], zs[ri], zs[ri + 1]
+            if cu1 - cu0 < 1e-6 or zr1 - zr0 < 1e-6:
+                continue
+            mu, mz = (cu0 + cu1) / 2.0, (zr0 + zr1) / 2.0
+            if any(o[0] + 1e-9 < mu < o[1] - 1e-9 and
+                   o[2] + 1e-9 < mz < o[3] - 1e-9 for o in openings):
+                continue
+            f = 1.0 + vary * (((ci * 7 + ri * 13) % 3) - 1)
+            if zr1 >= z1 - 1e-9:
+                f *= 0.94
+            cc = _col(col, f)
+            if axis == "y":
+                pts = [(cu0, fixed, zr0), (cu1, fixed, zr0),
+                       (cu1, fixed, zr1), (cu0, fixed, zr1)]
+                hint = (0.0, s, 0.0)
+            else:
+                pts = [(fixed, cu0, zr0), (fixed, cu1, zr0),
+                       (fixed, cu1, zr1), (fixed, cu0, zr1)]
+                hint = (s, 0.0, 0.0)
+            _quad_hint(b, cache, pts, cc, group, hint)
+
+
+def _opening_finish(b, cache, axis, fixed, rect, depth, reveal_c,
+                    frame_c, glass_c, kind="window", inset_m=0.09,
+                    inset_g=0.06, sill_rise_v=0.045):
+    """Recessed opening: reveal jambs (Laibung) from the wall face to
+    an inner frame plane at `depth`, frame strips, glass (window) or
+    door leaf + door glass. Bottom reveal slopes up inward (sill)."""
+    u0, u1, z0, z1 = rect
+    s = 1.0 if fixed >= 0 else -1.0
+
+    def P(u, z, inward):
+        off = fixed - s * inward
+        return (u, off, z) if axis == "y" else (off, u, z)
+
+    if axis == "y":
+        h_left, h_right, h_out = (1.0, 0.0, 0.0), (-1.0, 0.0, 0.0), (0.0, s, 0.0)
     else:
-        s = 1 if axis == "+x" else -1
-        b.box((x + s * 0.015, y, z), (0.07, 0.95, 0.95), FRAME_C, "winframe")
-        b.flat_quad((x + s * 0.055, y - 0.39, z - 0.39), (x + s * 0.055, y + 0.39, z - 0.39),
-                    (x + s * 0.055, y + 0.39, z + 0.39), (x + s * 0.055, y - 0.39, z + 0.39),
-                    WIN_GLASS, "winglass", hint=(s, 0, 0))
+        h_left, h_right, h_out = (0.0, 1.0, 0.0), (0.0, -1.0, 0.0), (s, 0.0, 0.0)
+    m = inset_m
+    iu0, iu1, iz1 = u0 + m, u1 - m, z1 - m
+    iz0 = z0 if kind == "door" else z0 + m
+    sill_rise = sill_rise_v if (kind != "door" and z0 > 0.001) else 0.0
+    o00, o10, o11, o01 = P(u0, z0, 0.0), P(u1, z0, 0.0), P(u1, z1, 0.0), P(u0, z1, 0.0)
+    i00 = P(iu0, iz0 + sill_rise, depth)
+    i10 = P(iu1, iz0 + sill_rise, depth)
+    i11 = P(iu1, iz1, depth)
+    i01 = P(iu0, iz1, depth)
+    _quad_hint(b, cache, [o00, o01, i01, i00], reveal_c, "reveal", h_left)
+    _quad_hint(b, cache, [o10, i10, i11, o11], reveal_c, "reveal", h_right)
+    _quad_hint(b, cache, [o01, o11, i11, i01], reveal_c, "reveal", (0.0, 0.0, -1.0))
+    if z0 > 0.001:
+        _quad_hint(b, cache, [o00, i00, i10, o10], reveal_c, "reveal", (0.0, 0.0, 1.0))
+    if kind == "door":
+        _quad_hint(b, cache, [i00, i10, i11, i01], DOOR_C, "door", h_out)
+        uc = (u0 + u1) / 2.0
+        gz0, gz1 = z0 + 1.42, z0 + 1.82
+        _quad_hint(b, cache,
+                   [P(uc - 0.24, gz0, depth - 0.004), P(uc + 0.24, gz0, depth - 0.004),
+                    P(uc + 0.24, gz1, depth - 0.004), P(uc - 0.24, gz1, depth - 0.004)],
+                   glass_c, "doorglass", h_out)
+        return
+    g = inset_g
+    gu0, gu1 = iu0 + g, iu1 - g
+    gz0, gz1 = iz0 + sill_rise + g, iz1 - g
+    f00 = P(iu0, iz0 + sill_rise, depth)
+    f10 = P(iu1, iz0 + sill_rise, depth)
+    f11 = P(iu1, iz1, depth)
+    f01 = P(iu0, iz1, depth)
+    g00 = P(gu0, gz0, depth)
+    g10 = P(gu1, gz0, depth)
+    g11 = P(gu1, gz1, depth)
+    g01 = P(gu0, gz1, depth)
+    _quad_hint(b, cache, [f00, f10, g10, g00], frame_c, "winframe", h_out)
+    _quad_hint(b, cache, [g00, g10, g11, g01], glass_c, "winglass", h_out)
+    _quad_hint(b, cache, [g01, g11, f11, f01], frame_c, "winframe", h_out)
+    _quad_hint(b, cache, [f00, g00, g01, f01], frame_c, "winframe", h_out)
+    _quad_hint(b, cache, [g10, f10, f11, g11], frame_c, "winframe", h_out)
+    dd = depth - 0.004
+    uc, zc = (gu0 + gu1) / 2.0, (gz0 + gz1) / 2.0
+    _quad_hint(b, cache,
+               [P(uc - 0.035, gz0, dd), P(uc + 0.035, gz0, dd),
+                P(uc + 0.035, gz1, dd), P(uc - 0.035, gz1, dd)],
+               frame_c, "winframe", h_out)
+    _quad_hint(b, cache,
+               [P(gu0, zc - 0.035, dd), P(gu1, zc - 0.035, dd),
+                P(gu1, zc + 0.035, dd), P(gu0, zc + 0.035, dd)],
+               frame_c, "winframe", h_out)
 
 
-def _house(walls, roof_half_y, roof_x, eave_z, ridge_z, under_z, wall_c, roof_c,
-           front_wins, back_wins, side_wins, door_x, door_y, chimney_x,
-           height, dormer=False):
+def _slope_z(y, rh, yb, eave, ridge):
+    """Outer roof slope height at |y| (eave break at yb)."""
+    ay = abs(y)
+    zb = eave + 0.22 * (ridge - eave)
+    if ay <= yb:
+        return zb + (ridge - zb) * (yb - ay) / max(yb, 1e-6)
+    return eave + (zb - eave) * (rh - ay) / max(rh - yb, 1e-6)
+
+
+def _win_rect(u, z):
+    return (u - 0.45, u + 0.45, z - 0.525, z + 0.525)
+
+
+def _house(walls, roof_half_y, roof_x, eave_z, ridge_z, under_z, wall_c,
+           roof_c, front_wins, back_wins, side_wins, door_x, door_y,
+           chimney_x, height, dormer=False, reveal_c=(0.85, 0.81, 0.71)):
+    # under_z is kept for call compatibility; the roof underside now
+    # follows the outer profile at ROOF_T below it (thin shell).
     b = Builder()
+    cache = {}
     wx, wy, wz = walls
-    b.box((0, 0, 0.11), (wx + 0.10, wy + 0.10, 0.22), FOUND_C, "foundation")
-    b.box((0, 0, wz / 2.0), (wx, wy, wz), wall_c, "walls")
-    # pitched roof prism lofted along X, hexagon section with underside
-    # order around: back eave -> ridge -> front eave -> underside -> back underside
-    sec = [(-roof_half_y, eave_z), (0.0, ridge_z), (roof_half_y, eave_z),
-           (roof_half_y - 0.32, under_z), (0.0, under_z),
-           (-(roof_half_y - 0.32), under_z)]
-    rings = [[(x, yy, zz) for (yy, zz) in sec] for x in (-roof_x, roof_x)]
+    rh = roof_half_y
+    yb = rh * 0.72
+    zb = eave_z + 0.22 * (ridge_z - eave_z)
+    b.box((0, 0, 0.11), (wx + 0.10, wy + 0.10, 0.22), HOUSE_FOUND_C,
+          "foundation")
+    door_rect = (door_x - 0.49, door_x + 0.49, 0.0, 1.96)
+    front_rects = [_win_rect(x, z) for (x, z) in front_wins]
+    back_rects = [_win_rect(x, z) for (x, z) in back_wins]
+    z_top_fb = _slope_z(wy / 2.0, rh, yb, eave_z, ridge_z) - ROOF_T
+    _wall_panel(b, cache, "y", wy / 2.0, -wx / 2.0, wx / 2.0, 0.0, z_top_fb,
+                front_rects + [door_rect], wall_c, "walls")
+    _wall_panel(b, cache, "y", -wy / 2.0, -wx / 2.0, wx / 2.0, 0.0, z_top_fb,
+                back_rects, wall_c, "walls")
+    for (x, z) in front_wins:
+        _opening_finish(b, cache, "y", wy / 2.0, _win_rect(x, z), 0.15,
+                        reveal_c, FRAME_C, WIN_GLASS)
+    _opening_finish(b, cache, "y", wy / 2.0, door_rect, 0.12, reveal_c,
+                    FRAME_C, WIN_GLASS, kind="door")
+    for (x, z) in back_wins:
+        _opening_finish(b, cache, "y", -wy / 2.0, _win_rect(x, z), 0.15,
+                        reveal_c, FRAME_C, WIN_GLASS)
+    for s in (1, -1):
+        if s > 0:
+            rects = [_win_rect(y, z) for (ss, y, z) in side_wins if ss > 0]
+        else:
+            rects = [_win_rect(y, z) for (ss, y, z) in side_wins if ss < 0]
+        _wall_panel(b, cache, "x", s * wx / 2.0, -wy / 2.0, wy / 2.0, 0.0,
+                    wz, rects, wall_c, "walls")
+        for r in rects:
+            _opening_finish(b, cache, "x", s * wx / 2.0, r, 0.15,
+                            reveal_c, FRAME_C, WIN_GLASS)
+    # recessed gable walls (in the wx/2 plane, under the roof shell)
+    zu = _slope_z(wy / 2.0, rh, yb, eave_z, ridge_z) - ROOF_T
+    gpts = [(-wy / 2.0, wz), (-wy / 2.0, zu)]
+    if yb < wy / 2.0:
+        gpts.append((-yb, zb - ROOF_T))
+    gpts.append((0.0, ridge_z - ROOF_T))
+    if yb < wy / 2.0:
+        gpts.append((yb, zb - ROOF_T))
+    gpts += [(wy / 2.0, zu), (wy / 2.0, wz)]
+    for s in (1, -1):
+        pts = [(s * wx / 2.0, y, z) for (y, z) in gpts]
+        _fan_hint(b, cache, pts, _col(wall_c, 0.94), "gable", (float(s), 0.0, 0.0))
+    # thin-shell roof: outer profile with eave break, underside offset
+    outer = [(-rh, eave_z), (-yb, zb), (0.0, ridge_z), (yb, zb), (rh, eave_z)]
+    under = [(-(rh - 0.02), eave_z - ROOF_T), (-yb, zb - ROOF_T),
+             (0.0, ridge_z - ROOF_T), (yb, zb - ROOF_T),
+             (rh - 0.02, eave_z - ROOF_T)]
+    loop_yz = outer + list(reversed(under))
+    rings = [[(x, yy, zz) for (yy, zz) in loop_yz]
+             for x in (-roof_x, -wx / 2.0, wx / 2.0, roof_x)]
+    fascia_c = _col(roof_c, 0.50)
+    traufe_c = _col(roof_c, 0.80)
 
     def roof_col(seg, j, cen):
-        if seg < 0:
-            return wall_c  # gable ends read as wall
-        return roof_c if j in (0, 1) else FOUND_C
-    b.loft(rings, roof_col, "roof")
+        if j in (0, 3):
+            return traufe_c
+        if j in (1, 2):
+            return roof_c
+        if j in (4, 9):
+            return fascia_c
+        return SOFFIT_C
+
+    start = len(b.tris)
+    b.loft(rings, roof_col, "roof", cap_start=False, cap_end=False)
+    b.fix_component(start)
+    # Ortgang verge boards close the shell ends along the profile
+    verge_c = _col(roof_c, 0.55)
+    for s in (1, -1):
+        xe = s * roof_x
+        for i in range(4):
+            (y0o, z0o), (y1o, z1o) = outer[i], outer[i + 1]
+            (y0u, z0u), (y1u, z1u) = under[i], under[i + 1]
+            _quad_hint(b, cache,
+                       [(xe, y0o, z0o), (xe, y1o, z1o),
+                        (xe, y1u, z1u), (xe, y0u, z0u)],
+                       verge_c, "verge", (float(s), 0.0, 0.0))
     # chimney (top flush with overall height)
-    b.box((chimney_x, 0, height - 0.55), (0.55, 0.55, 1.05), (0.55, 0.30, 0.22), "chimney")
-    b.box((chimney_x, 0, height - 0.045), (0.66, 0.66, 0.09), FOUND_C, "chimney")
-    for (x, z) in front_wins:
-        _window(b, x, wy / 2.0, z, "+y")
-    for (x, z) in back_wins:
-        _window(b, x, -wy / 2.0, z, "-y")
-    for (s, y, z) in side_wins:
-        _window(b, s * wx / 2.0, y, z, "+x" if s > 0 else "-x")
-    # door + step + door window
-    b.box((door_x, door_y * 1.0 + 0.03, 0.98), (0.98, 0.09, 1.96), DOOR_C, "door")
-    b.flat_quad((door_x - 0.24, door_y + 0.082, 1.42), (door_x + 0.24, door_y + 0.082, 1.42),
-                (door_x + 0.24, door_y + 0.082, 1.82), (door_x - 0.24, door_y + 0.082, 1.82),
-                WIN_GLASS, "door", hint=(0, 1, 0))
-    b.box((door_x, door_y + 0.28, 0.09), (1.20, 0.55, 0.18), FOUND_C, "step")
+    b.box((chimney_x, 0, height - 0.55), (0.55, 0.55, 1.05),
+          (0.55, 0.30, 0.22), "chimney")
+    b.box((chimney_x, 0, height - 0.045), (0.66, 0.66, 0.09),
+          HOUSE_FOUND_C, "chimney")
+    # door step
+    b.box((door_x, door_y + 0.28, 0.09), (1.20, 0.55, 0.18), HOUSE_FOUND_C,
+          "step")
     if dormer:
-        dx = -1.6
-        b.box((dx, wy / 2.0 - 1.45, 3.30), (0.95, 1.30, 0.85), wall_c, "dormer")
-        b.flat_quad((dx - 0.30, wy / 2.0 - 0.79, 3.18), (dx + 0.30, wy / 2.0 - 0.79, 3.18),
-                    (dx + 0.30, wy / 2.0 - 0.79, 3.62), (dx - 0.30, wy / 2.0 - 0.79, 3.62),
-                    WIN_GLASS, "dormer", hint=(0, 1, 0))
-        dsec = [(-0.60, 3.68), (0.0, 4.02), (0.60, 3.68), (0.48, 3.60), (-0.48, 3.60)]
-        drings = [[(dx + xx, yy, zz) for (xx, zz) in dsec]
-                  for yy in (wy / 2.0 - 2.05, wy / 2.0 - 0.72)]
-        b.loft(drings, roof_c, "dormerroof")
+        _dormer(b, cache, wall_c, roof_c, reveal_c, rh, yb, eave_z, ridge_z)
     return b
+
+
+def _dormer(b, cache, wall_c, roof_c, reveal_c, rh, yb, eave, ridge):
+    """Gabled dormer on the front slope (house A): front panel with a
+    real recessed window, side cheeks, two roof planes."""
+    dx = -1.6
+    yf = rh * 0.69
+    zf0 = _slope_z(yf, rh, yb, eave, ridge) - 0.02
+    zt = zf0 + 0.74
+    zr = zt + 0.17
+    yback = yf - 1.05
+    win = (dx - 0.35, dx + 0.35, zf0 + 0.10, zf0 + 0.66)
+    _wall_panel(b, cache, "y", yf, dx - 0.48, dx + 0.48, zf0, zt, [win],
+                wall_c, "dormer", vary=0.0)
+    _opening_finish(b, cache, "y", yf, win, 0.10, reveal_c, FRAME_C,
+                    WIN_GLASS, inset_m=0.05, inset_g=0.04, sill_rise_v=0.02)
+    for s in (1, -1):
+        _quad_hint(b, cache,
+                   [(dx + s * 0.48, yf, zf0 + 0.02), (dx + s * 0.48, yf, zt),
+                    (dx + s * 0.48, yback, zt - 0.16),
+                    (dx + s * 0.48, yback, zf0 + 0.02)],
+                   _col(wall_c, 0.97), "dormer", (float(s), 0.0, 0.0))
+    roofdc = _col(roof_c, 0.85)
+    for s in (1, -1):
+        _quad_hint(b, cache,
+                   [(dx, yf, zr), (dx + s * 0.57, yf, zt - 0.03),
+                    (dx + s * 0.57, yback - 0.10, zt - 0.03),
+                    (dx, yback - 0.10, zr)],
+                   roofdc, "dormerroof", (float(s) * 0.7, 0.0, 0.7))
+    front = [(dx - 0.48, yf, zt), (dx + 0.48, yf, zt),
+             (dx + 0.57, yf, zt - 0.03), (dx, yf, zr),
+             (dx - 0.57, yf, zt - 0.03)]
+    _fan_hint(b, cache, front, _col(wall_c, 0.94), "dormer", (0.0, 1.0, 0.0))
 
 
 def build_house_a():
     return _house(walls=(6.9, 5.2, 2.60), roof_half_y=2.92, roof_x=3.75,
-                  eave_z=2.45, ridge_z=4.62, under_z=2.28, wall_c=WALL_A,
+                  eave_z=2.75, ridge_z=4.62, under_z=2.62, wall_c=WALL_A,
                   roof_c=ROOF_A,
                   front_wins=[(-2.4, 1.55), (-0.9, 1.55), (2.3, 1.55)],
                   back_wins=[(-1.8, 1.55), (1.4, 1.55)],
                   side_wins=[(1, 0.0, 1.55), (-1, 0.0, 1.55)],
                   door_x=0.85, door_y=2.60, chimney_x=2.2, height=4.81,
-                  dormer=True)
+                  dormer=True, reveal_c=REVEAL_A)
 
 
 def build_house_b():
     return _house(walls=(6.8, 4.1, 3.05), roof_half_y=2.285, roof_x=3.685,
-                  eave_z=2.95, ridge_z=4.30, under_z=2.78, wall_c=WALL_B,
+                  eave_z=3.20, ridge_z=4.30, under_z=3.07, wall_c=WALL_B,
                   roof_c=ROOF_B,
-                  front_wins=[(-2.2, 1.05), (-2.2, 2.35), (0.4, 2.35), (2.2, 1.05)],
-                  back_wins=[(-1.4, 1.35), (1.2, 1.35)],
+                  front_wins=[(-2.2, 1.05), (-2.2, 2.35), (0.4, 2.35),
+                              (2.2, 2.35), (0.4, 1.05)],
+                  back_wins=[(-1.4, 1.35), (1.4, 1.35)],
                   side_wins=[(1, 0.0, 2.35), (-1, 0.0, 2.35)],
                   door_x=2.2, door_y=2.05, chimney_x=-2.4, height=4.51,
-                  dormer=False)
+                  dormer=False, reveal_c=REVEAL_B)
 
 
 # -------------------------------------------------------------- street props

@@ -522,10 +522,13 @@ def _house_hd_details(b, walls, roof_half_y, roof_x, eave_z, wall_c, roof_c,
     b.box((door_x + 0.95, door_y + 0.18, 0.95), (0.38, 0.24, 0.06), dark,
           "mailboxlid")
     for s in (-1, 1):
-        gx = s * (roof_x + 0.015)
-        b.disc((gx, 0.0, eave_z + 1.05), 0.36, (s, 0, 0), v3.FRAME_C,
+        # 326-haus: round gable window on the recessed gable wall
+        # plane (wx/2), centred in the gable triangle (apex ridge-0.16).
+        gx = s * (wx / 2.0 + 0.015)
+        gz = wz + (ridge_z - 0.16 - wz) * 0.42
+        b.disc((gx, 0.0, gz), 0.36, (s, 0, 0), v3.FRAME_C,
                "gableframe", sides=14)
-        b.disc((gx + s * 0.012, 0.0, eave_z + 1.05), 0.29, (s, 0, 0),
+        b.disc((gx + s * 0.012, 0.0, gz), 0.29, (s, 0, 0),
                v3.WIN_GLASS, "gableglass", sides=14)
     return b
 
@@ -534,27 +537,26 @@ def build_house_a_hd():
     fw = [(-2.4, 1.55), (-0.9, 1.55), (2.3, 1.55)]
     bw = [(-1.8, 1.55), (1.4, 1.55)]
     b = v3._house(walls=(6.9, 5.2, 2.60), roof_half_y=2.92, roof_x=3.75,
-                  eave_z=2.45, ridge_z=4.62, under_z=2.28, wall_c=v3.WALL_A,
+                  eave_z=2.75, ridge_z=4.62, under_z=2.62, wall_c=v3.WALL_A,
                   roof_c=v3.ROOF_A, front_wins=fw, back_wins=bw,
                   side_wins=[(1, 0.0, 1.55), (-1, 0.0, 1.55)],
                   door_x=0.85, door_y=2.60, chimney_x=2.2, height=4.81,
-                  dormer=True)
-    _house_hd_details(b, (6.9, 5.2, 2.60), 2.92, 3.75, 2.45, v3.WALL_A,
+                  dormer=True, reveal_c=v3.REVEAL_A)
+    _house_hd_details(b, (6.9, 5.2, 2.60), 2.92, 3.75, 2.75, v3.WALL_A,
                       v3.ROOF_A, 4.62, fw, bw, 0.85, 2.60)
     return b
 
 
 def build_house_b_hd():
-    fw = [(-2.2, 1.05), (-2.2, 2.35), (0.4, 2.35), (2.2, 1.05), (2.2, 2.35),
-          (0.4, 1.05)]
+    fw = [(-2.2, 1.05), (-2.2, 2.35), (0.4, 2.35), (2.2, 2.35), (0.4, 1.05)]
     bw = [(-1.4, 1.35), (1.4, 1.35)]
     b = v3._house(walls=(6.8, 4.1, 3.05), roof_half_y=2.285, roof_x=3.685,
-                  eave_z=2.95, ridge_z=4.30, under_z=2.78, wall_c=v3.WALL_B,
+                  eave_z=3.20, ridge_z=4.30, under_z=3.07, wall_c=v3.WALL_B,
                   roof_c=v3.ROOF_B, front_wins=fw, back_wins=bw,
                   side_wins=[(1, 0.0, 2.35), (-1, 0.0, 2.35)],
                   door_x=2.2, door_y=2.05, chimney_x=-2.4, height=4.51,
-                  dormer=False)
-    _house_hd_details(b, (6.8, 4.1, 3.05), 2.285, 3.685, 2.95, v3.WALL_B,
+                  dormer=False, reveal_c=v3.REVEAL_B)
+    _house_hd_details(b, (6.8, 4.1, 3.05), 2.285, 3.685, 3.20, v3.WALL_B,
                       v3.ROOF_B, 4.30, fw, bw, 2.2, 2.05)
     return b
 
