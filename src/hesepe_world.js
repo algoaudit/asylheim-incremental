@@ -1679,6 +1679,203 @@ export function createRuralFencesAndHedges(heightAt = groundHeightAt) {
   return root;
 }
 
+/* Grafik-Detail Pfeiler 12 (Web): 6 deutsche Glasdach-Bushaltestellen-
+   Haeuschen an den 6 Schnellreise-Haltestellen
+   (HESEPE_FASTTRAVEL_STOPS) als EINE Gruppe `hesepe-bus-shelters`
+   (userData.isDynamicEffect = true, 0 neue PointLights): leicht
+   blaeulich getoentes Glasdach (y = ground + 2,55 m) und
+   Glas-Rueckwand, 3 Anthrazit-Stahlpfosten, warme Holz-Sitzbank,
+   gelb-gruener H-Haltestellenmast mit weissem Fahrplan-Kasten und
+   gelbem H-Schild. Das Schild leuchtet nur ueber emissive (tags
+   dezent 0,25, abends bei hour >= 19 || hour < 6 kraeftig 2,2) und
+   strahlt nachts aus der Ferne sichtbarer als jede Tafel.
+   5 Haeuschen stehen 4,5..5,2 m abseits ihres Stop-Punktes, frei von
+   Fahrbahn, LAB-Zufahrt und Bulli-Parkzone (4,5 / 13,5, r = 4,2).
+   Ausnahme sonderposten: der Stop-Punkt (248, -24) liegt in der
+   48 x 26 m grossen Sonderpostenhalle (248, -28), in deren
+   8-m-Umkreis kein freier Platz existiert — das Haeuschen steht
+   deshalb an der freien Nordseite der Halle (248, -13,2), 10,8 m
+   vom Stop-Punkt und 1 m vor der Hallenwand. */
+export const BUS_SHELTER_CFG = {
+  roofY: 2.55, width: 4.4, depth: 1.6,
+  postColor: 0x2e3236, glassColor: 0x9fc4d8, glassOpacity: 0.42,
+  benchColor: 0x9a6a3d, mastColor: 0xb7c93a, signColor: 0xffd800,
+  dayIntensity: 0.25, nightIntensity: 2.2,
+  bulliPark: { x: 4.5, z: 13.5, r: 4.2 }
+};
+export const BUS_SHELTER_LAYOUT = [
+  { id: 'lab', stopId: 'lab', label: 'HESEPE LAB', x: 14.5, z: 21, ry: 0, offsetM: 4.5, roadLabel: 'Bahnhofstrasse z = 32' },
+  { id: 'rehhagen', stopId: 'rehhagen', label: 'IM REHHAGEN', x: -260, z: -83.2, ry: 0, offsetM: 5.2, roadLabel: 'Rehhagen-Weststrasse z = -78' },
+  { id: 'sonderposten', stopId: 'sonderposten', label: 'B68 SONDERPOSTEN', x: 248, z: -13.2, ry: Math.PI, offsetM: 10.8, roadLabel: 'Sonderpostenhalle Nordseite' },
+  { id: 'anschluss', stopId: 'anschluss', label: 'B68/B218 ANSCHLUSS', x: 202.5, z: 152, ry: Math.PI, offsetM: 4.5, roadLabel: 'B218 z = 140' },
+  { id: 'kirche', stopId: 'kirche', label: 'HESEPE KIRCHE', x: 239.5, z: 51.5, ry: -Math.PI / 2, offsetM: 4.53, roadLabel: 'Ortskern Weststrasse x = 214' },
+  { id: 'bahnhof', stopId: 'bahnhof', label: 'BAHNHOF HESEPE', x: 345.5, z: 44, ry: -Math.PI / 2, offsetM: 4.5, roadLabel: 'Bahnhofstrasse x = 335' }
+];
+export function busShelterSignIntensityAt(hour) {
+  return ruralLightOnAt(hour) ? BUS_SHELTER_CFG.nightIntensity : BUS_SHELTER_CFG.dayIntensity;
+}
+/* Alle 6 Haeuschen als EINE Gruppe `hesepe-bus-shelters`
+   (userData.isDynamicEffect = true, 0 neue PointLights): jedes
+   Haeuschen steht exakt auf heightAt(x, z) (Standard:
+   groundHeightAt), das Glasdach liegt bei groundY + 2,55 m, die
+   Untergruppe traegt id/stopId/x/z/ry/groundY/roofY/offsetM in
+   ihren userData. Das gelbe H-Schild ist ein MeshStandardMaterial
+   mit emissive (Canvas-H-Textur, wenn DOM vorhanden) — die
+   Intensitaet setzt updateBusShelterSigns. */
+export function createGermanBusShelters(heightAt = groundHeightAt) {
+  const hAt = typeof heightAt === 'function' ? heightAt : groundHeightAt;
+  const C = BUS_SHELTER_CFG;
+  const root = new THREE.Group();
+  root.name = 'hesepe-bus-shelters';
+  root.userData.isDynamicEffect = true;
+  const steel = stdMat(C.postColor, 0.45, 0.6);
+  const benchWood = stdMat(C.benchColor, 0.8, 0);
+  const mastMat = stdMat(C.mastColor, 0.5, 0.25);
+  const whiteMat = stdMat(0xf4f1e6, 0.6, 0);
+  const glassMat = new THREE.MeshStandardMaterial({
+    color: C.glassColor, roughness: 0.12, metalness: 0.1,
+    transparent: true, opacity: C.glassOpacity, side: THREE.DoubleSide
+  });
+  const makeSignMat = () => {
+    let map = null;
+    if (typeof document !== 'undefined' && document.createElement) {
+      const c = document.createElement('canvas');
+      c.width = 256;
+      c.height = 256;
+      const g2 = c.getContext('2d');
+      g2.fillStyle = '#ffd800';
+      g2.fillRect(0, 0, 256, 256);
+      g2.strokeStyle = '#111111';
+      g2.lineWidth = 10;
+      g2.strokeRect(8, 8, 240, 240);
+      g2.fillStyle = '#111111';
+      g2.font = '900 185px "Red Hat Display", Arial, sans-serif';
+      g2.textAlign = 'center';
+      g2.textBaseline = 'middle';
+      g2.fillText('H', 128, 140);
+      map = new THREE.CanvasTexture(c);
+      map.colorSpace = THREE.SRGBColorSpace;
+      map.anisotropy = 4;
+    }
+    const params = {
+      color: map ? 0xffffff : C.signColor,
+      emissive: new THREE.Color(C.signColor),
+      emissiveIntensity: C.dayIntensity, roughness: 0.4, metalness: 0
+    };
+    if (map) { params.map = map; params.emissiveMap = map; }
+    return new THREE.MeshStandardMaterial(params);
+  };
+  const signMats = [];
+  for (const def of BUS_SHELTER_LAYOUT) {
+    const gy = hAt(def.x, def.z);
+    const g = new THREE.Group();
+    g.name = `bus-shelter-${def.id}`;
+    g.position.set(def.x, gy, def.z);
+    g.rotation.y = def.ry;
+    const signMat = makeSignMat();
+    signMats.push(signMat);
+    g.userData = {
+      isBusShelter: true, kind: 'busShelter', id: def.id, stopId: def.stopId,
+      label: def.label, x: def.x, z: def.z, ry: def.ry, groundY: gy,
+      roofY: gy + C.roofY, offsetM: def.offsetM, signMaterial: signMat
+    };
+    /* 3 Anthrazit-Stahlpfosten an der Rueckwand + Dachbalken. */
+    [-2.05, 0, 2.05].forEach((px, pi) => {
+      boxMesh(g, 0.12, C.roofY, 0.12, steel, px, C.roofY / 2, -0.7)
+        .name = `bus-shelter-${def.id}-post${pi}`;
+    });
+    for (const sx of [-2.05, 2.05]) {
+      boxMesh(g, 0.1, 0.1, 1.75, steel, sx, C.roofY - 0.05, 0.05)
+        .name = `bus-shelter-${def.id}-beam`;
+    }
+    boxMesh(g, 4.6, 0.09, 0.12, steel, 0, C.roofY - 0.08, 0.85)
+      .name = `bus-shelter-${def.id}-rail-front`;
+    boxMesh(g, 4.6, 0.09, 0.12, steel, 0, C.roofY - 0.08, -0.7)
+      .name = `bus-shelter-${def.id}-rail-back`;
+    /* Leicht blaeulich getoentes Glasdach (Mitte y = ground + 2,55)
+       und Glas-Rueckwand. */
+    const roof = boxMesh(g, 4.6, 0.06, 1.9, glassMat, 0, C.roofY, 0.05);
+    roof.name = `bus-shelter-${def.id}-roof`;
+    roof.castShadow = false;
+    const backGlass = boxMesh(g, 4.3, 1.9, 0.05, glassMat, 0, 1.3, -0.75);
+    backGlass.name = `bus-shelter-${def.id}-backglass`;
+    backGlass.castShadow = false;
+    /* Warme Holz-Sitzbank an der Rueckwand. */
+    boxMesh(g, 3.4, 0.07, 0.52, benchWood, 0, 0.45, -0.38)
+      .name = `bus-shelter-${def.id}-bench-seat`;
+    const benchBack = boxMesh(g, 3.4, 0.42, 0.05, benchWood, 0, 0.84, -0.64);
+    benchBack.rotation.x = -0.12;
+    benchBack.name = `bus-shelter-${def.id}-bench-back`;
+    for (const lx of [-1.5, 1.5]) {
+      boxMesh(g, 0.09, 0.45, 0.5, steel, lx, 0.225, -0.38)
+        .name = `bus-shelter-${def.id}-bench-leg`;
+    }
+    /* Weisser Fahrplan-Kasten an der Rueckwand (rechte Seite). */
+    boxMesh(g, 0.66, 0.94, 0.07, whiteMat, 1.55, 1.55, -0.66)
+      .name = `bus-shelter-${def.id}-timetable-case`;
+    const sheet = canvasPanel(0.54, 0.82, 256, 384, 0xf4f1e6, (ctx, Wp, Hp) => {
+      ctx.fillStyle = '#f4f1e6';
+      ctx.fillRect(0, 0, Wp, Hp);
+      ctx.fillStyle = '#1d7a52';
+      ctx.fillRect(0, 0, Wp, 64);
+      ctx.fillStyle = '#ffffff';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.font = '900 34px "Red Hat Display", Arial, sans-serif';
+      ctx.fillText('FAHRPLAN', Wp / 2, 34);
+      ctx.fillStyle = '#111111';
+      ctx.font = '800 30px "Red Hat Display", Arial, sans-serif';
+      ctx.fillText(def.label, Wp / 2, 102);
+      ctx.fillStyle = '#b8ab84';
+      for (let li = 0; li < 6; li++) ctx.fillRect(28, 150 + li * 34, Wp - 56 - (li % 3) * 36, 10);
+      ctx.fillStyle = '#1d7a52';
+      ctx.font = '700 22px "Red Hat Text", Arial, sans-serif';
+      ctx.fillText('B · Schnellreise', Wp / 2, Hp - 24);
+    });
+    sheet.name = `bus-shelter-${def.id}-timetable-sheet`;
+    sheet.position.set(1.55, 1.55, -0.615);
+    g.add(sheet);
+    /* Gelb-gruener H-Haltestellenmast vorn rechts am Haeuschen. */
+    boxMesh(g, 0.3, 0.12, 0.3, steel, 2.75, 0.06, 0.55)
+      .name = `bus-shelter-${def.id}-mast-base`;
+    const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.06, 3.1, 10), mastMat);
+    mast.name = `bus-shelter-${def.id}-mast`;
+    mast.position.set(2.75, 1.55, 0.55);
+    mast.castShadow = true;
+    g.add(mast);
+    /* Gelbes H-Schild (emissive) oben auf dem Mast. */
+    const sign = boxMesh(g, 0.85, 0.85, 0.05, signMat, 2.75, 2.55, 0.55);
+    sign.name = `bus-shelter-${def.id}-hsign`;
+    sign.castShadow = false;
+    sign.userData = { isBusShelterSign: true, kind: 'hsign', id: def.id, stopId: def.stopId };
+    root.add(g);
+  }
+  root.userData.shelterCount = BUS_SHELTER_LAYOUT.length;
+  root.userData.signCount = signMats.length;
+  root.userData.signMaterials = signMats;
+  return root;
+}
+/* Schaltet alle H-Schilder eines Haeuschen-Baums (Gruppe, Array oder
+   Einzel-Haeuschen) auf Tag (0,25) oder Abend/Nacht (2,2) um.
+   Rueckgabe: Anzahl umgeschalteter Schilder. Ohne Baum: 0. */
+export function updateBusShelterSigns(shelters, hour) {
+  const intensity = busShelterSignIntensityAt(hour);
+  let updated = 0;
+  const apply = (o) => {
+    if (o && o.userData && o.userData.isBusShelterSign && o.material
+      && 'emissiveIntensity' in o.material) {
+      o.material.emissiveIntensity = intensity;
+      updated++;
+    }
+  };
+  if (Array.isArray(shelters)) {
+    for (const s of shelters) if (s && typeof s.traverse === 'function') s.traverse(apply);
+  } else if (shelters && typeof shelters.traverse === 'function') {
+    shelters.traverse(apply);
+  }
+  return updated;
+}
+
 /* LAB-Haupthalle (Masse aus main.js buildWorld): Boden 28,4 x 16,4 m
    bei (0, 0), FLOOR_Y 0,12, Fliesenebene 0,172; Innenwaende x +-13,975
    und z -7,975 (Wandstaerke 0,35 bei x +-14,15 / z -8,15). Spieler-Spawn
@@ -4462,6 +4659,19 @@ export function buildHesepeWorld(opts = {}) {
   const ruralFences = createRuralFencesAndHedges(groundHeightAt);
   group.add(ruralFences);
 
+  /* Glasdach-Bushaltestellen-Haeuschen (Pfeiler 12): 6 Haeuschen an
+     den Schnellreise-Haltestellen als EINE Gruppe ausserhalb des
+     statischen Budgets (isDynamicEffect), 0 PointLights. Jedes
+     Haeuschen steht exakt auf groundHeightAt und abseits von
+     Fahrbahn, LAB-Zufahrt und Bulli-Parkzone; die H-Schilder folgen
+     im Tick der Stunde (0,25 tags, 2,2 abends/nachts). */
+  const busShelters = createGermanBusShelters(groundHeightAt);
+  group.add(busShelters);
+  for (const def of BUS_SHELTER_LAYOUT) {
+    addObstacle(def.x, def.z, 2.6);
+    addBulliBlocker(def.x, def.z, 2.8);
+  }
+
   // Ziehende Wolken: 14 Cluster (je 3 weiche Puffs) in EINEM
   // InstancedMesh bei 115..160 m. Der Tick driftet sie langsam im Wind
   // und toent sie nach Tageszeit (Abendrot golden/rosa, nachts dunkel).
@@ -5119,6 +5329,8 @@ export function buildHesepeWorld(opts = {}) {
       syncFlagMeshes();
     }
     updateShopNeonBars(shopNeonBars, ctx.hour);
+    /* H-Schilder der Bushaltestellen: tags 0,25, abends/nachts 2,2. */
+    updateBusShelterSigns(busShelters, ctx.hour);
     storkMesh.visible = dayUp;
     /* Wolken driften immer (auch drinnen unsichtbar durchs Dach) und
        tragen die Tagesfarbe; Bahnuebergang blinkt mit dem RB18. */
@@ -5364,7 +5576,9 @@ export function buildHesepeWorld(opts = {}) {
       trafficLights: hwCars.length + 2,
       canalShimmerStrips: CANAL_WATER_SHIMMER_CFG.count,
       nightStars: NIGHT_STARFIELD_CFG.count,
-      moonHalos: 1
+      moonHalos: 1,
+      busShelters: BUS_SHELTER_LAYOUT.length,
+      busShelterSigns: BUS_SHELTER_LAYOUT.length
     },
     cars: hwCars, bus: busState, train: trainState, birds,
     clouds: cloudClusters, lanternPts,
@@ -5400,6 +5614,7 @@ export function buildHesepeWorld(opts = {}) {
     shopNeonBars, shopNeonGroup: neonGroup,
     courtyardProps,
     ruralFences,
+    busShelters,
     lightningGlow: () => lightningState.glow,
     rainVisible: () => rainMesh.visible,
     updateHighwayMeshes, updateBirdMeshes, updateCloudMeshes, updateRainMeshes
