@@ -2,7 +2,8 @@ import * as THREE from 'three';
 import {
   buildHesepeWorld, zoneAt as hesepeZoneAt, groundHeightAt as hesepeGroundHeightAt,
   HESEPE_WORLD, HESEPE_ZONES, HESEPE_POIS, HESEPE_ROADS, HESEPE_CAMERA_FAR, HESEPE_FOG,
-  HESEPE_FASTTRAVEL_STOPS, nearestBusStop, busFareFor, busIsLocked, busQuoteFor
+  HESEPE_FASTTRAVEL_STOPS, nearestBusStop, busFareFor, busIsLocked, busQuoteFor,
+  updateHesepeZoneAudio
 } from './hesepe_world.js';
 
 const $ = (id) => document.getElementById(id);
@@ -9831,6 +9832,17 @@ function animate() {
       stinkAcc = 0;
     }
   }
+  /* Zonen-Klanglandschaft: Waldwind, Schnellstrassen, Bahnuebergang und
+     RB18-Abfahrtshupe aus hesepe_world.js. Stumm im Menue, drinnen und
+     bei ausgeschaltetem Ton (0 CPU, keine Autoplay-Fehler). */
+  try {
+    updateHesepeZoneAudio(dt,
+      B.driving ? B.x : player.position.x, B.driving ? B.z : player.position.z,
+      !!currentInteriorId, !soundOn || menuOpen, optSfxVol / 100, audioCtx, {
+        crossingActive: hesepeWorld.crossing().active,
+        trainMode: hesepeWorld.train.mode
+      });
+  } catch { /* Zone-Audio ist optional */ }
   updateCamera(dt);
   updateAtmosphere();
   updateSparkles(dt);

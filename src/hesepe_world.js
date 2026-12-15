@@ -681,6 +681,251 @@ export function crossingLampColorsAt(trainZ, mode, elapsed) {
   };
 }
 
+/* ---- Zonen-Klanglandschaft (reiner WebAudio-Synthesizer, Spiegel der
+   PS2-Zonenambience): Kiefernwald-Wind am LAB-Campus / Westwald,
+   Schnellstrassen-Rauschen an B68/B218, Bahnuebergangs-Glocke
+   (ding-ding, 1,4 Hz) und ferne RB18-Abfahrtshupe. Alle Kurven sind
+   reine Funktionen ohne DOM und ohne AudioContext testbar; echte
+   Knoten entstehen erst bei hoerbarem Pegel mit entsperrtem Kontext.
+   Stumm, drinnen oder noch gesperrt ist die Zone-Audio komplett still
+   und kostet 0 CPU: keine laufenden Oszillatoren, keine neuen Knoten,
+   keine Autoplay-Fehler in der Konsole. ---- */
+export const ZONE_AUDIO_CFG = {
+  windMax: 0.045, highwayMax: 0.085, bellMax: 0.11, hornMax: 0.14,
+  highwayRangeM: 140, highwayFullM: 18,
+  bellRangeM: 220, bellFullM: 30, bellHz: 1.4, bellFreq: 1318.51,
+  hornRangeM: 550, hornFreqs: [311.13, 369.99],
+  forestFullM: 8, forestFadeM: 170
+};
+const zoneAudioSmooth = (t) => {
+  const c = Math.max(0, Math.min(1, t));
+  return c * c * (3 - 2 * c);
+};
+const zoneAudioRectDist = (x, z, r) => {
+  const dx = Math.max(r.x0 - x, 0, x - r.x1);
+  const dz = Math.max(r.z0 - z, 0, z - r.z1);
+  return Math.hypot(dx, dz);
+};
+/* Waldwind: 1 im Campus-Rechteck, weich ausklingend bis 170 m davor
+   (LAB ~37 m ostnordost vom Campus haert noch deutlich, Osten auf
+   der B68 ist still). */
+export function zoneAudioWindCurveAt(x, z) {
+  const C = ZONE_AUDIO_CFG;
+  const d = zoneAudioRectDist(Number(x) || 0, Number(z) || 0, HESEPE_WORLD.campusRect);
+  if (d <= C.forestFullM) return 1;
+  if (d >= C.forestFadeM) return 0;
+  return zoneAudioSmooth(1 - (d - C.forestFullM) / (C.forestFadeM - C.forestFullM));
+}
+/* Schnellstrasse: 1 bis 18 m an B68 (x=180) oder B218 (z=140),
+   weich eingeblendet bis 140 m Abstand. */
+export function zoneAudioHighwayCurveAt(x, z) {
+  const C = ZONE_AUDIO_CFG;
+  const d = Math.min(
+    Math.abs((Number(x) || 0) - HESEPE_WORLD.b68X),
+    Math.abs((Number(z) || 0) - HESEPE_WORLD.b218Z)
+  );
+  if (d >= C.highwayRangeM) return 0;
+  if (d <= C.highwayFullM) return 1;
+  return zoneAudioSmooth((C.highwayRangeM - d) / (C.highwayRangeM - C.highwayFullM));
+}
+/* Uebergangs-Glocke: nur bei aktivem Bahnuebergang, 1 bis 30 m am
+   Andreaskreuz (360, 32), weich ausklingend bis 220 m. */
+export function zoneAudioBellCurveAt(x, z, crossingActive) {
+  if (!crossingActive) return 0;
+  const C = ZONE_AUDIO_CFG;
+  const d = Math.hypot((Number(x) || 0) - CROSSING_CFG.x, (Number(z) || 0) - CROSSING_CFG.roadZ);
+  if (d >= C.bellRangeM) return 0;
+  if (d <= C.bellFullM) return 1;
+  return zoneAudioSmooth((C.bellRangeM - d) / (C.bellRangeM - C.bellFullM));
+}
+/* SFX-Pegel: 0..1 ist die Norm aus main.js (optSfxVol/100), 0..100
+   wird als Prozent gelesen; fehlt der Wert, gilt volle Lautstaerke. */
+export function zoneAudioSfxNorm(sfxVol) {
+  let v = Number(sfxVol);
+  if (!Number.isFinite(v)) return 1;
+  if (v > 1) v /= 100;
+  return Math.max(0, Math.min(1, v));
+}
+/* Reine Ziel-Pegel (Gain-Einheiten) fuer eine Spielerposition. */
+export function zoneAudioGainsAt(x, z, opts = {}) {
+  const C = ZONE_AUDIO_CFG;
+  if (opts.muted || opts.inInterior) return { wind: 0, highway: 0, bell: 0 };
+  const sfx = zoneAudioSfxNorm(opts.sfxVol);
+  return {
+    wind: C.windMax * zoneAudioWindCurveAt(x, z) * sfx,
+    highway: C.highwayMax * zoneAudioHighwayCurveAt(x, z) * sfx,
+    bell: C.bellMax * zoneAudioBellCurveAt(x, z, !!opts.crossingActive) * sfx
+  };
+}
+export function createHesepeZoneAudioState() {
+  return {
+    nodes: null, time: 0, bellIn: 0,
+    prevTrainMode: null, prevDeparted: false, atStation: false,
+    horns: 0, strikes: 0
+  };
+}
+/* Zwei gefilterte Rosa-Rausch-Schleifen (Wind 420 Hz, Strasse 1100 Hz),
+   einmalig gebaut und bis zum Stummschalten wiederverwendet. */
+function zoneAudioBuildNodes(ctx) {
+  const len = Math.max(1, Math.floor(ctx.sampleRate * 2));
+  const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+  const data = buf.getChannelData(0);
+  let lp = 0;
+  let seed = 22222;
+  for (let i = 0; i < len; i++) {
+    seed = (seed * 1103515245 + 12345) & 0x7fffffff;
+    const white = seed / 0x3fffffff - 1;
+    lp += 0.04 * (white - lp);
+    data[i] = white * 0.3 + lp * 0.7;
+  }
+  const mk = (freq) => {
+    const src = ctx.createBufferSource();
+    src.buffer = buf;
+    src.loop = true;
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'lowpass';
+    filter.frequency.value = freq;
+    const gain = ctx.createGain();
+    gain.gain.value = 0;
+    src.connect(filter);
+    filter.connect(gain);
+    gain.connect(ctx.destination);
+    src.start();
+    return { src, filter, gain };
+  };
+  return { wind: mk(420), highway: mk(1100) };
+}
+/* Stummschalten: Pegel in ~100 ms auf 0, Schleifen stoppen (0 CPU),
+   dann loslassen; der naechste hoerbare Tick baut frisch auf. */
+function zoneAudioStopNodes(state, now) {
+  const nodes = state.nodes;
+  if (!nodes) return;
+  state.nodes = null;
+  for (const n of [nodes.wind, nodes.highway]) {
+    try { n.gain.gain.setTargetAtTime(0, now, 0.03); } catch { /* optional */ }
+    try {
+      n.src.onended = () => { try { n.gain.disconnect(); } catch { /* optional */ } };
+    } catch { /* optional */ }
+    try { n.src.stop(now + 0.12); } catch { try { n.src.stop(); } catch { /* optional */ } }
+  }
+}
+/* Ein Glockenschlag (ding): kurzer Sinus mit exponentiellem Abklang. */
+function zoneAudioStrike(state, ctx, peak) {
+  const osc = ctx.createOscillator();
+  const gain = ctx.createGain();
+  osc.type = 'sine';
+  osc.frequency.value = ZONE_AUDIO_CFG.bellFreq;
+  const t = ctx.currentTime;
+  gain.gain.setValueAtTime(peak, t);
+  gain.gain.exponentialRampToValueAtTime(0.001, t + 0.22);
+  osc.connect(gain);
+  gain.connect(ctx.destination);
+  osc.start(t);
+  osc.stop(t + 0.24);
+  state.strikes++;
+}
+/* Ferne RB18-Hupe: Zweiklang-Saege (311/370 Hz) durch Tiefpass,
+   distanzgedaempft; jenseits von 550 m zum Bahnhof still. */
+function zoneAudioHorn(state, ctx, x, z, sfx) {
+  const C = ZONE_AUDIO_CFG;
+  const d = Math.hypot(x - TRAIN_CFG.x, z - TRAIN_CFG.stopZ);
+  const att = Math.max(0, 1 - d / C.hornRangeM);
+  if (att <= 0.01) return false;
+  const t = ctx.currentTime;
+  const peak = Math.max(0.001, C.hornMax * att * sfx);
+  const gain = ctx.createGain();
+  const filter = ctx.createBiquadFilter();
+  filter.type = 'lowpass';
+  filter.frequency.value = 1200;
+  gain.gain.setValueAtTime(0.0001, t);
+  gain.gain.exponentialRampToValueAtTime(peak, t + 0.06);
+  gain.gain.setValueAtTime(peak, t + 0.85);
+  gain.gain.exponentialRampToValueAtTime(0.001, t + 1.25);
+  filter.connect(gain);
+  gain.connect(ctx.destination);
+  for (const f of C.hornFreqs) {
+    const osc = ctx.createOscillator();
+    osc.type = 'sawtooth';
+    osc.frequency.value = f;
+    osc.connect(filter);
+    osc.start(t);
+    osc.stop(t + 1.3);
+  }
+  state.horns++;
+  return true;
+}
+const defaultZoneAudioState = createHesepeZoneAudioState();
+export const hesepeZoneAudioState = defaultZoneAudioState;
+/* Zonen-Tick fuer main.js: dt in Sekunden, Spielerposition (focusX/Z),
+   Innenraum (inInterior, Portal), Stummschalter (muted), SFX-Pegel
+   (sfxVol, 0..1 oder 0..100) und der laufende AudioContext (ctx, darf
+   null oder gesperrt sein). opts: { crossingActive, trainMode,
+   trainDeparted, state }. Rueckgabe: Ziel-Pegel des Ticks. */
+export function updateHesepeZoneAudio(dt, focusX, focusZ, inInterior, muted, sfxVol, ctx, opts = {}) {
+  const state = (opts && opts.state) || defaultZoneAudioState;
+  const step = Math.max(0, Math.min(0.25, Number(dt) || 0));
+  state.time += step;
+  const x = Number(focusX) || 0;
+  const z = Number(focusZ) || 0;
+  const sfx = zoneAudioSfxNorm(sfxVol);
+  const silent = !!muted || !!inInterior || !ctx
+    || ctx.state === 'suspended' || ctx.state === 'interrupted';
+  const gains = zoneAudioGainsAt(x, z, {
+    muted: silent, inInterior: false, sfxVol,
+    crossingActive: !!(opts && opts.crossingActive)
+  });
+  /* RB18-Abfahrt: Halt (dwell) scharf schalten, Abfahrt einmal hupen.
+     Der Ruf trainDeparted loest nur an der steigenden Flanke aus, so
+     bleibt die Hupe einmalig, auch wenn der Aufrufer keinen Flanken-
+     zustand pflegt. */
+  const mode = opts && typeof opts.trainMode === 'string' ? opts.trainMode : null;
+  if (mode === 'dwell') state.atStation = true;
+  const departedFlag = !!(opts && opts.trainDeparted);
+  const departed = (departedFlag && !state.prevDeparted)
+    || (state.atStation && state.prevTrainMode === 'dwell' && mode === 'run');
+  if (departed) state.atStation = false;
+  state.prevDeparted = departedFlag;
+  if (mode) state.prevTrainMode = mode;
+  let hornFired = false;
+  if (departed && !silent) {
+    try { hornFired = zoneAudioHorn(state, ctx, x, z, sfx); } catch { hornFired = false; }
+  }
+  if (silent) {
+    if (state.nodes) {
+      const now = ctx && Number.isFinite(ctx.currentTime) ? ctx.currentTime : 0;
+      zoneAudioStopNodes(state, now);
+    }
+    state.bellIn = 0;
+    return { wind: 0, highway: 0, bell: 0, horn: false, active: false, time: state.time };
+  }
+  try {
+    if ((gains.wind > 0.0005 || gains.highway > 0.0005) && !state.nodes) {
+      state.nodes = zoneAudioBuildNodes(ctx);
+    }
+    if (state.nodes) {
+      const now = ctx.currentTime;
+      const swell = 0.85 + 0.15 * Math.sin(state.time * 0.37);
+      const swell2 = 0.9 + 0.1 * Math.sin(state.time * 0.53 + 1.7);
+      state.nodes.wind.gain.gain.setTargetAtTime(gains.wind * swell, now, 0.25);
+      state.nodes.highway.gain.gain.setTargetAtTime(gains.highway * swell2, now, 0.25);
+    }
+    if (gains.bell > 0.0005) {
+      state.bellIn -= step;
+      let guard = 0;
+      while (state.bellIn <= 0 && guard++ < 4) {
+        zoneAudioStrike(state, ctx, gains.bell);
+        state.bellIn += 1 / ZONE_AUDIO_CFG.bellHz;
+      }
+    } else {
+      state.bellIn = 0;
+    }
+  } catch {
+    state.nodes = null;
+    return { wind: 0, highway: 0, bell: 0, horn: hornFired, active: false, time: state.time };
+  }
+  return { wind: gains.wind, highway: gains.highway, bell: gains.bell, horn: hornFired, active: true, time: state.time };
+}
+
 /* Strassenlaternen: Bahnhofstrasse, B68-Gewerbe, Anschlussstelle,
    Im Rehhagen, Ortskern und Bahnhofsvorplatz. Das Gluehen startet
    um 17:30 Uhr (Rampe bis 18:30, nachts an, morgens aus) und wird

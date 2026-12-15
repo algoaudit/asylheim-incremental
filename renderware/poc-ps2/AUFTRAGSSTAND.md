@@ -798,3 +798,6 @@ frei ist. Erledigtes wird nie ein zweites Mal gestartet.
 
 ### Web 3D Niedersachsen-Windraeder, B68-Schilderbruecke & Abend-Fenster (2026-12-15)
 - **Web 3D (`src/hesepe_world.js`):** 2 animierte 34-m-Windraeder auf den Suedwest-Feldern mit drehenden Rotorblaettern & nachts blinkendem rotem Flugwarnlicht, B68-Schilderbruecke noerdlich der Anschlussstelle (5,65 m Durchfahrtshoehe, 1024-px-Canvas-Tafel) und 36 warmgoldene Abendfenster an Kirche, Bahnhof & Sonderpostenmarkt (InstancedMesh, 0 Extra-PointLights, 233/233 + 185/185 Checks PASS).
+
+### Web 3D Hesepe Zonen-Klanglandschaft (Waldwind, B68-Rauschen, Uebergangsglocke & RB18-Hupe, 2026-12-15)
+- **Web 3D (`src/hesepe_world.js`, `src/main.js`):** Reiner WebAudio-Zonen-Synthesizer: Kiefernwald-Wind rund ums LAB, B68/B218-Schnellstrassen-Rauschen (<140 m), 1,4-Hz-Bahnuebergangs-Glocke bei nahendem RB18 (<220 m) & Zweiklang-RB18-Abfahrts-Hupe am Bahnhof Hesepe; 0 CPU-Last und sofortige Stille bei Mute/Innenraum (`96/96 + 185/185 + 233/233` Checks PASS).
