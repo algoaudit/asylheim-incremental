@@ -28206,6 +28206,1905 @@ export function updateStellwerkP64(p64, step, hour, elapsed) {
   return { glowFaces, redFaces, glowIntensity, baseIntensity, pulse };
 }
 
+/* Grafik-Detail Pfeiler 66 (Web, 1:1-Massstab, Spieler 1,75 m):
+   Kommunaler Bauhof als EINE Gruppe `hesepe-bauhof-p66`
+   (userData.isDynamicEffect = true, 0 PointLights): Lagerhalle
+   14 x 8 m (Waende bis 4,20 m, Dachfirst 5,80 m, Rolltor
+   3,4 m breit und 3,2 m hoch an der Suedseite), Buero-Anbau
+   4 x 3 m (Waende 3,00 m, Tuer und leuchtendes Fenster),
+   Silo Zylinder r 1,6 m mit Kegeldach (Gesamt 7,50 m),
+   Salzhaufen Kegel r 2,2 m und h 1,6 m (blass), 2 Dumper
+   (3,4 m lang, Kabine, Kippmulde und 4 Raeder je Fahrzeug
+   als einfache Boxen), 2 Container 6,0 x 2,4 x 2,6 m
+   (Rost und Rot), 2 Rohrstapel, Maschendrahtzaun als
+   Umfang 30 x 22 m mit 4-m-Tor in der Suedseite und
+   2 Hofleuchten (4,60 m, emissive). Alle Teile stehen
+   exakt ab heightAt(x, z) (Standard: groundHeightAt);
+   Fenster und Leuchten laufen ueber bauhofP66GlowAt
+   (Tag/Nacht) mit feinem Puls in updateBauhofP66.
+   Web-Lage: Depotmitte (120, -10), Fussabdruck-Kante
+   >= 4,5 m ab jeder Fahrbahn-Mittellinie, >= 11 m ab
+   Gleisachse x = 360 und Mitte >= 25 m ab jedem
+   Bestands-Pfeiler-Punkt P19 bis P64. Statisches
+   Mesh-Budget unveraendert. */
+export const BAUHOF_P66_CFG = {
+  reference: { playerH: 1.75 },
+  clearance: { minRoadClearM: 4.5, minRailClearM: 11, minPillarCenterM: 25 },
+  hall: {
+    w: 14, d: 8, wallTopY: 4.2, ridgeY: 5.8, roofTopY: 5.8, eavesY: 4.2,
+    rollerDoorW: 3.4, rollerDoorH: 3.2, rollerDoorTopY: 3.2,
+    plinthColor: 0x6e6a62, wallColor: 0x9aa0a2, roofColor: 0x4a4e54,
+    roofTopColor: 0x565a60, rollerColor: 0x7e858a, slatColor: 0x3c4044,
+    glassColor: 0x2c3a42
+  },
+  office: {
+    w: 4, d: 3, wallTopY: 3.0, roofTopY: 3.2,
+    doorW: 0.9, doorH: 2.0, windowW: 1.3, windowH: 0.9,
+    windowY0: 1.4, windowY1: 2.3,
+    wallColor: 0xd8cdb4, roofColor: 0x6a4a38, doorColor: 0x4a3a2a,
+    windowColor: 0xffd9a0,
+    dayIntensity: 0.35, nightIntensity: 2.2, pulseAmp: 0.15
+  },
+  silo: {
+    radius: 1.6, bodyH: 6.0, coneH: 1.5, totalH: 7.5, coneRadius: 1.8,
+    bodyColor: 0xb8bcc0, coneColor: 0x8a8e94, baseColor: 0x7d7a72,
+    ladderColor: 0x4a4e54
+  },
+  saltHeap: {
+    radius: 2.2, height: 1.6, color: 0xe9e3d3, baseColor: 0xd8d2c2
+  },
+  dumper: {
+    count: 2, length: 3.4, width: 1.6,
+    chassisColor: 0x3a3c40, cabColor: 0xd88a24, bedColor: 0x5a5e62,
+    glassColor: 0x2c3a42, wheelColor: 0x222222, stackColor: 0x3a3c40
+  },
+  container: {
+    count: 2, length: 6.0, width: 2.4, height: 2.6,
+    rustColor: 0x8a4a2c, redColor: 0xa12722, doorColor: 0x3a2e26
+  },
+  pipeStacks: {
+    count: 2, pipesPerStack: 3, pipeLength: 4.0, pipeRadius: 0.28,
+    pipeColor: 0x9a9488, beamColor: 0x6b4f2a
+  },
+  fence: {
+    hw: 15, hd: 11, height: 1.8, gateW: 4.0,
+    postColor: 0x7a7e84, meshColor: 0xa8adb2, gateColor: 0x8a8e94
+  },
+  lamps: {
+    count: 2, totalH: 4.6, headY0: 4.4, headY1: 4.6, shaftTopY: 4.4,
+    postColor: 0x60646a, headColor: 0xffeec8,
+    dayIntensity: 0.35, nightIntensity: 2.2, pulseAmp: 0.15
+  }
+};
+export const BAUHOF_P66_LAYOUT = {
+  depot: {
+    id: 'bauhof-hesepe', label: 'Kommunaler Bauhof Hesepe',
+    x: 120, z: -10, ry: 0, footprintR: 18.6, roadDistM: 42, trackDistM: 240,
+    footprint: { hw: 15, hd: 11 }
+  },
+  hall: {
+    id: 'bauhof-lagerhalle', label: 'Bauhof-Lagerhalle mit Rolltor',
+    x: 114, z: -14, ry: 0, footprintR: 8.4, roadDistM: 46, trackDistM: 246,
+    footprint: { hw: 7.2, hd: 4.2 }
+  },
+  office: {
+    id: 'bauhof-bueroanbau', label: 'Buero-Anbau am Bauhof',
+    x: 123.4, z: -15.5, ry: 0, footprintR: 2.9, roadDistM: 47.5, trackDistM: 236.6,
+    footprint: { hw: 2.2, hd: 1.8 }
+  },
+  silo: {
+    id: 'bauhof-silo', label: 'Silo am Bauhof',
+    x: 130, z: -16, ry: 0, footprintR: 1.9, roadDistM: 48, trackDistM: 230,
+    footprint: { hw: 1.9, hd: 1.9 }
+  },
+  saltHeap: {
+    id: 'bauhof-salzhaufen', label: 'Salzhaufen am Bauhof',
+    x: 132, z: -4, ry: 0, footprintR: 2.5, roadDistM: 36, trackDistM: 228,
+    footprint: { hw: 2.5, hd: 2.5 }
+  },
+  dumpers: [
+    {
+      id: 'dumper-1', label: 'Dumper 1 am Bauhof',
+      x: 116, z: -7, ry: 0, footprintR: 2.2, roadDistM: 39, trackDistM: 244,
+      footprint: { hw: 1.9, hd: 1.1 }
+    },
+    {
+      id: 'dumper-2', label: 'Dumper 2 am Bauhof',
+      x: 123, z: -7, ry: 0, footprintR: 2.2, roadDistM: 39, trackDistM: 237,
+      footprint: { hw: 1.9, hd: 1.1 }
+    }
+  ],
+  containers: [
+    {
+      id: 'container-rost', label: 'Rostcontainer am Bauhof',
+      x: 112, z: -1.5, ry: 0, footprintR: 3.5, roadDistM: 33.5, trackDistM: 248,
+      footprint: { hw: 3.2, hd: 1.4 }
+    },
+    {
+      id: 'container-rot', label: 'Roter Container am Bauhof',
+      x: 119, z: -1.5, ry: 0, footprintR: 3.5, roadDistM: 33.5, trackDistM: 241,
+      footprint: { hw: 3.2, hd: 1.4 }
+    }
+  ],
+  pipeStacks: [
+    {
+      id: 'rohrstapel-1', label: 'Rohrstapel 1 am Bauhof',
+      x: 128, z: -10, ry: 0, footprintR: 2.4, roadDistM: 42, trackDistM: 232,
+      footprint: { hw: 2.2, hd: 1.0 }
+    },
+    {
+      id: 'rohrstapel-2', label: 'Rohrstapel 2 am Bauhof',
+      x: 128, z: -7.5, ry: 0, footprintR: 2.4, roadDistM: 39.5, trackDistM: 232,
+      footprint: { hw: 2.2, hd: 1.0 }
+    }
+  ],
+  lamps: [
+    {
+      id: 'hofleuchte-1', label: 'Hofleuchte Suedwest',
+      x: 107, z: -1, ry: 0, footprintR: 0.4, roadDistM: 33, trackDistM: 253,
+      footprint: { hw: 0.28, hd: 0.28 }
+    },
+    {
+      id: 'hofleuchte-2', label: 'Hofleuchte Nordost',
+      x: 133, z: -19, ry: 0, footprintR: 0.4, roadDistM: 45, trackDistM: 227,
+      footprint: { hw: 0.28, hd: 0.28 }
+    }
+  ]
+};
+export function bauhofP66GlowAt(hour) {
+  return ruralLightOnAt(hour)
+    ? BAUHOF_P66_CFG.lamps.nightIntensity
+    : BAUHOF_P66_CFG.lamps.dayIntensity;
+}
+
+/* Bauhof als EINE Gruppe `hesepe-bauhof-p66`
+   (userData.isDynamicEffect = true, 0 PointLights) mit
+   13 Untergruppen (Halle, Buero, Silo, Salzhaufen,
+   2 Dumper, 2 Container, 2 Rohrstapel, Zaun und
+   2 Hofleuchten). Jede Untergruppe steht exakt auf
+   heightAt(x, z) (Standard: groundHeightAt) relativ
+   zur Depotmitte und traegt kind/id/label/x/z/ry/
+   groundY/Fussabdruck in ihren userData. Buero-Fenster
+   und Leuchtenarmaturen werden von updateBauhofP66
+   ueber bauhofP66GlowAt plus feinem elapsed-Puls
+   geschaltet. */
+export function createBauhofP66(heightAt = groundHeightAt) {
+  const hAt = typeof heightAt === 'function' ? heightAt : groundHeightAt;
+  const C = BAUHOF_P66_CFG;
+  const L = BAUHOF_P66_LAYOUT;
+  const root = new THREE.Group();
+  root.name = 'hesepe-bauhof-p66';
+  root.userData.isDynamicEffect = true;
+  const depotGy = hAt(L.depot.x, L.depot.z);
+  root.position.set(L.depot.x, depotGy, L.depot.z);
+  const part = (parent, w, h, d, mat, x, y, z, ry = 0) => {
+    const m = boxMesh(parent, w, h, d, mat, x, y, z, ry);
+    m.castShadow = true;
+    return m;
+  };
+  const sub = (parent, name, def, kind, extra = {}) => {
+    const gy = hAt(def.x, def.z);
+    const g = new THREE.Group();
+    g.name = name;
+    g.userData = {
+      isDynamicEffect: true, isBauhofP66: true, kind, id: def.id, label: def.label,
+      x: def.x, z: def.z, ry: def.ry, groundY: gy,
+      footprint: def.footprint, footprintR: def.footprintR,
+      roadDistM: def.roadDistM, trackDistM: def.trackDistM, ...extra
+    };
+    g.position.set(def.x - L.depot.x, gy - depotGy, def.z - L.depot.z);
+    g.rotation.y = def.ry || 0;
+    parent.add(g);
+    return g;
+  };
+  const cyl = (parent, name, rTop, rBot, h, mat, x, y, z, seg = 20) => {
+    const m = new THREE.Mesh(new THREE.CylinderGeometry(rTop, rBot, h, seg), mat);
+    m.name = name;
+    m.position.set(x, y, z);
+    m.castShadow = true;
+    m.receiveShadow = true;
+    parent.add(m);
+    return m;
+  };
+  const cone = (parent, name, r, h, mat, x, y, z, seg = 20) => {
+    const m = new THREE.Mesh(new THREE.ConeGeometry(r, h, seg), mat);
+    m.name = name;
+    m.position.set(x, y, z);
+    m.castShadow = true;
+    m.receiveShadow = true;
+    parent.add(m);
+    return m;
+  };
+  const glowMat = (colorHex, emissiveHex, dayIntensity) => new THREE.MeshStandardMaterial({
+    color: colorHex, emissive: emissiveHex, emissiveIntensity: dayIntensity,
+    roughness: 0.4, metalness: 0
+  });
+  /* ----- (1) Lagerhalle 14 x 8 m, First 5,80 m, Rolltor 3,2 m ----- */
+  const H = C.hall;
+  const hallGy = hAt(L.hall.x, L.hall.z);
+  const hall = sub(root, 'bauhof-halle-p66', L.hall, 'lagerhalle', {
+    topY: hallGy + H.roofTopY, wallTopY: hallGy + H.wallTopY,
+    ridgeY: hallGy + H.ridgeY,
+    rollerDoorBottomY: hallGy, rollerDoorTopY: hallGy + H.rollerDoorTopY
+  });
+  const hallPlinthMat = stdMat(H.plinthColor, 0.96, 0);
+  const hallWallMat = stdMat(H.wallColor, 0.85, 0.05);
+  const hallRoofMat = stdMat(H.roofColor, 0.6, 0.4);
+  const hallRoofTopMat = stdMat(H.roofTopColor, 0.6, 0.4);
+  const rollerMat = stdMat(H.rollerColor, 0.45, 0.65);
+  const slatMat = stdMat(H.slatColor, 0.5, 0.6);
+  const hallGlassMat = stdMat(H.glassColor, 0.25, 0.4);
+  const hallBox = (name, w, h, d, mat, x, cy, z) => {
+    const m = part(hall, w, h, d, mat, x, cy, z);
+    m.name = name;
+    return m;
+  };
+  hallBox('bauhof-p66-halle-plinthe', 14.4, 0.3, 8.4, hallPlinthMat, 0, 0.15, 0);
+  hallBox('bauhof-p66-halle-waende', 14, H.wallTopY, 8, hallWallMat, 0, H.wallTopY / 2, 0);
+  hallBox('bauhof-p66-halle-dachtraufe', 14.6, 0.3, 8.6, hallRoofMat, 0, 4.35, 0);
+  hallBox('bauhof-p66-halle-dachfirst', 8.0, 1.3, 3.0, hallRoofTopMat, 0, 5.15, 0);
+  hallBox('bauhof-p66-halle-rolltor', H.rollerDoorW, H.rollerDoorH, 0.12, rollerMat, 0, H.rollerDoorH / 2, 4.06);
+  hallBox('bauhof-p66-halle-rolltor-lamelle-1', H.rollerDoorW, 0.08, 0.04, slatMat, 0, 1.07, 4.14);
+  hallBox('bauhof-p66-halle-rolltor-lamelle-2', H.rollerDoorW, 0.08, 0.04, slatMat, 0, 2.13, 4.14);
+  hallBox('bauhof-p66-halle-rolltor-lamelle-3', H.rollerDoorW, 0.08, 0.04, slatMat, 0, 3.19, 4.14);
+  hallBox('bauhof-p66-halle-fenster-nord-1', 1.4, 1.0, 0.08, hallGlassMat, -3.5, 2.6, -4.05);
+  hallBox('bauhof-p66-halle-fenster-nord-2', 1.4, 1.0, 0.08, hallGlassMat, 3.5, 2.6, -4.05);
+  /* ----- (2) Buero-Anbau 4 x 3 m, Waende 3,00 m, Tuer + Fenster ----- */
+  const O = C.office;
+  const officeGy = hAt(L.office.x, L.office.z);
+  const office = sub(root, 'bauhof-buero-p66', L.office, 'bueroAnbau', {
+    topY: officeGy + O.roofTopY, wallTopY: officeGy + O.wallTopY,
+    windowBottomY: officeGy + O.windowY0, windowTopY: officeGy + O.windowY1
+  });
+  const officeWallMat = stdMat(O.wallColor, 0.9, 0);
+  const officeRoofMat = stdMat(O.roofColor, 0.7, 0.1);
+  const officeDoorMat = stdMat(O.doorColor, 0.85, 0);
+  const officeWindowMat = glowMat(O.windowColor, 0xffd9a0, O.dayIntensity);
+  const officeBox = (name, w, h, d, mat, x, cy, z, glow) => {
+    const m = part(office, w, h, d, mat, x, cy, z);
+    m.name = name;
+    if (glow) {
+      m.castShadow = false;
+      m.userData = {
+        isBauhofP66: true, isBauhofP66Glow: true,
+        kind: 'bueroFenster', id: L.office.id,
+        bottomY: cy - h / 2, topY: cy + h / 2
+      };
+    }
+    return m;
+  };
+  officeBox('bauhof-p66-buero-waende', O.w, O.wallTopY, O.d, officeWallMat, 0, O.wallTopY / 2, 0);
+  officeBox('bauhof-p66-buero-dach', 4.5, 0.2, 3.5, officeRoofMat, 0, 3.1, 0);
+  officeBox('bauhof-p66-buero-tuer', O.doorW, O.doorH, 0.08, officeDoorMat, -1.0, O.doorH / 2, 1.54);
+  officeBox('bauhof-p66-buero-fenster', O.windowW, O.windowH, 0.08, officeWindowMat, 0.9, (O.windowY0 + O.windowY1) / 2, 1.54, true);
+  /* ----- (3) Silo r 1,6 m, Kegeldach, Gesamt 7,50 m ----- */
+  const S = C.silo;
+  const siloGy = hAt(L.silo.x, L.silo.z);
+  const silo = sub(root, 'bauhof-silo-p66', L.silo, 'silo', {
+    topY: siloGy + S.totalH, bodyTopY: siloGy + S.bodyH
+  });
+  const siloBodyMat = stdMat(S.bodyColor, 0.4, 0.6);
+  const siloConeMat = stdMat(S.coneColor, 0.5, 0.55);
+  const siloBaseMat = stdMat(S.baseColor, 0.95, 0);
+  const siloLadderMat = stdMat(S.ladderColor, 0.5, 0.65);
+  cyl(silo, 'bauhof-p66-silo-sockel', 1.9, 1.9, 0.3, siloBaseMat, 0, 0.15, 0);
+  cyl(silo, 'bauhof-p66-silo-koerper', S.radius, S.radius, S.bodyH, siloBodyMat, 0, S.bodyH / 2, 0);
+  cone(silo, 'bauhof-p66-silo-kegel', S.coneRadius, S.coneH, siloConeMat, 0, S.bodyH + S.coneH / 2, 0);
+  part(silo, 0.08, S.bodyH, 0.45, siloLadderMat, S.radius + 0.08, S.bodyH / 2, 0)
+    .name = 'bauhof-p66-silo-leiter';
+  /* ----- (4) Salzhaufen Kegel r 2,2 m, h 1,6 m ----- */
+  const SH = C.saltHeap;
+  const saltGy = hAt(L.saltHeap.x, L.saltHeap.z);
+  const saltHeap = sub(root, 'bauhof-salz-p66', L.saltHeap, 'salzhaufen', {
+    topY: saltGy + SH.height
+  });
+  cyl(saltHeap, 'bauhof-p66-salz-sockel', 2.3, 2.3, 0.15, stdMat(SH.baseColor, 0.95, 0), 0, 0.075, 0);
+  cone(saltHeap, 'bauhof-p66-salzhaufen', SH.radius, SH.height, stdMat(SH.color, 0.95, 0), 0, SH.height / 2, 0);
+  /* ----- (5) 2 Dumper, 3,4 m lang, Kabine + Mulde + Raeder ----- */
+  const D = C.dumper;
+  const dumperMats = {
+    chassis: stdMat(D.chassisColor, 0.55, 0.6),
+    cab: stdMat(D.cabColor, 0.5, 0.35),
+    bed: stdMat(D.bedColor, 0.55, 0.6),
+    glass: stdMat(D.glassColor, 0.25, 0.4),
+    wheel: stdMat(D.wheelColor, 0.9, 0.05),
+    stack: stdMat(D.stackColor, 0.5, 0.65)
+  };
+  for (const def of L.dumpers) {
+    const gy = hAt(def.x, def.z);
+    const g = sub(root, `bauhof-${def.id}-p66`, def, 'dumper', { topY: gy + 1.85 });
+    const dBox = (name, w, h, d, mat, x, cy, z) => {
+      const m = part(g, w, h, d, mat, x, cy, z);
+      m.name = name;
+      return m;
+    };
+    dBox(`bauhof-p66-${def.id}-fahrgestell`, D.length, 0.35, 1.5, dumperMats.chassis, 0, 0.475, 0);
+    dBox(`bauhof-p66-${def.id}-kabine`, 1.25, 1.2, 1.5, dumperMats.cab, 1.0, 1.25, 0);
+    dBox(`bauhof-p66-${def.id}-kabinenfenster`, 1.27, 0.45, 1.52, dumperMats.glass, 1.0, 1.55, 0);
+    dBox(`bauhof-p66-${def.id}-mulde`, 1.9, 0.85, 1.65, dumperMats.bed, -0.75, 1.075, 0);
+    dBox(`bauhof-p66-${def.id}-auspuffrohr`, 0.12, 0.9, 0.12, dumperMats.stack, 0.32, 1.7, -0.6);
+    let wi = 0;
+    for (const wx of [-1.15, 1.15]) for (const wz of [-0.85, 0.85]) {
+      wi++;
+      dBox(`bauhof-p66-${def.id}-rad-${wi}`, 0.6, 0.6, 0.28, dumperMats.wheel, wx, 0.3, wz);
+    }
+  }
+  /* ----- (6) 2 Container 6,0 x 2,4 x 2,6 m (Rost und Rot) ----- */
+  const CT = C.container;
+  const containerMats = [
+    stdMat(CT.rustColor, 0.75, 0.3),
+    stdMat(CT.redColor, 0.65, 0.25)
+  ];
+  const containerDoorMat = stdMat(CT.doorColor, 0.7, 0.3);
+  L.containers.forEach((def, idx) => {
+    const gy = hAt(def.x, def.z);
+    const g = sub(root, `bauhof-${def.id}-p66`, def, 'container', { topY: gy + CT.height });
+    const cBox = (name, w, h, d, mat, x, cy, z) => {
+      const m = part(g, w, h, d, mat, x, cy, z);
+      m.name = name;
+      return m;
+    };
+    cBox(`bauhof-p66-${def.id}-koerper`, CT.length, CT.height, CT.width, containerMats[idx], 0, CT.height / 2, 0);
+    cBox(`bauhof-p66-${def.id}-tuer`, 0.08, 2.2, 2.0, containerDoorMat, CT.length / 2 + 0.04, 1.3, 0);
+    cBox(`bauhof-p66-${def.id}-deckschiene`, CT.length, 0.12, CT.width, containerMats[idx], 0, CT.height - 0.06, 0);
+  });
+  /* ----- (7) 2 Rohrstapel, je 3 Rohre auf Traeger ----- */
+  const PS = C.pipeStacks;
+  const pipeMat = stdMat(PS.pipeColor, 0.6, 0.4);
+  const beamMat = stdMat(PS.beamColor, 0.95, 0);
+  for (const def of L.pipeStacks) {
+    const gy = hAt(def.x, def.z);
+    const g = sub(root, `bauhof-${def.id}-p66`, def, 'rohrstapel', { topY: gy + 1.13 });
+    const beam = part(g, PS.pipeLength + 0.2, 0.18, 0.3, beamMat, 0, 0.09, 0);
+    beam.name = `bauhof-p66-${def.id}-traeger`;
+    const pipePos = [[0, 0.46, -0.3], [0, 0.46, 0.3], [0, 0.94, 0]];
+    pipePos.forEach(([px, py, pz], pi) => {
+      const p = cyl(g, `bauhof-p66-${def.id}-rohr-${pi + 1}`,
+        PS.pipeRadius, PS.pipeRadius, PS.pipeLength, pipeMat, px, py, pz, 14);
+      p.rotation.z = Math.PI / 2;
+    });
+  }
+  /* ----- (8) Maschendrahtzaun 30 x 22 m mit Tor an der Suedseite ----- */
+  const F = C.fence;
+  const fence = new THREE.Group();
+  fence.name = 'bauhof-zaun-p66';
+  fence.userData = {
+    isDynamicEffect: true, isBauhofP66: true, kind: 'zaun',
+    id: L.depot.id, label: L.depot.label,
+    x: L.depot.x, z: L.depot.z, ry: 0, groundY: depotGy,
+    footprint: L.depot.footprint, footprintR: L.depot.footprintR,
+    roadDistM: L.depot.roadDistM, trackDistM: L.depot.trackDistM,
+    topY: depotGy + F.height, gateTopY: depotGy + 1.7
+  };
+  root.add(fence);
+  const fencePostMat = stdMat(F.postColor, 0.45, 0.7);
+  const fenceMeshMat = stdMat(F.meshColor, 0.5, 0.65);
+  const gateMat = stdMat(F.gateColor, 0.5, 0.65);
+  const fBox = (name, w, h, d, mat, x, cy, z, ry = 0) => {
+    const m = part(fence, w, h, d, mat, x, cy, z, ry);
+    m.name = name;
+    return m;
+  };
+  fBox('bauhof-p66-zaun-nord', 30, F.height, 0.05, fenceMeshMat, 0, F.height / 2, -F.hd);
+  fBox('bauhof-p66-zaun-west', 0.05, F.height, 22, fenceMeshMat, -F.hw, F.height / 2, 0);
+  fBox('bauhof-p66-zaun-ost', 0.05, F.height, 22, fenceMeshMat, F.hw, F.height / 2, 0);
+  fBox('bauhof-p66-zaun-sued-west', 13, F.height, 0.05, fenceMeshMat, -8.5, F.height / 2, F.hd);
+  fBox('bauhof-p66-zaun-sued-ost', 13, F.height, 0.05, fenceMeshMat, 8.5, F.height / 2, F.hd);
+  fBox('bauhof-p66-zaun-tor', F.gateW, 1.7, 0.06, gateMat, 0.8, 0.85, F.hd + 0.9, 0.8);
+  const postPts = [];
+  for (const px of [-15, -10, -5, 0, 5, 10, 15]) postPts.push([px, -F.hd]);
+  for (const px of [-15, -10, -5, -2, 2, 5, 10, 15]) postPts.push([px, F.hd]);
+  for (const pz of [-5, 0, 5]) { postPts.push([-F.hw, pz]); postPts.push([F.hw, pz]); }
+  postPts.forEach(([px, pz], pi) => {
+    fBox(`bauhof-p66-zaun-pfosten-${pi + 1}`, 0.09, F.height, 0.09, fencePostMat, px, F.height / 2, pz);
+  });
+  /* ----- (9) 2 Hofleuchten, Armatur 4,40..4,60 m ----- */
+  const LP = C.lamps;
+  const lampPostMat = stdMat(LP.postColor, 0.5, 0.65);
+  const lampHeadMat = glowMat(LP.headColor, 0xffeec8, LP.dayIntensity);
+  const lampGroundY = [];
+  for (const def of L.lamps) {
+    const gy = hAt(def.x, def.z);
+    lampGroundY.push(gy);
+    const g = sub(root, `bauhof-${def.id}-p66`, def, 'hofleuchte', {
+      topY: gy + LP.totalH,
+      headBottomY: gy + LP.headY0, headTopY: gy + LP.headY1
+    });
+    const post = part(g, 0.18, LP.shaftTopY, 0.18, lampPostMat, 0, LP.shaftTopY / 2, 0);
+    post.name = `bauhof-p66-${def.id}-mast`;
+    const head = part(g, 0.56, LP.headY1 - LP.headY0, 0.56, lampHeadMat,
+      0, (LP.headY0 + LP.headY1) / 2, 0);
+    head.name = `bauhof-p66-${def.id}-armatur`;
+    head.castShadow = false;
+    head.userData = {
+      isBauhofP66: true, isBauhofP66Glow: true,
+      kind: 'leuchtenArmatur', id: def.id, bottomY: LP.headY0, topY: LP.headY1
+    };
+  }
+  root.userData.groupCount = root.children.length;
+  root.userData.hallCount = 1;
+  root.userData.officeCount = 1;
+  root.userData.siloCount = 1;
+  root.userData.saltHeapCount = 1;
+  root.userData.dumperCount = L.dumpers.length;
+  root.userData.containerCount = L.containers.length;
+  root.userData.pipeStackCount = L.pipeStacks.length;
+  root.userData.fenceCount = 1;
+  root.userData.gateCount = 1;
+  root.userData.lampCount = L.lamps.length;
+  root.userData.depotGroundY = depotGy;
+  root.userData.hallGroundY = hallGy;
+  root.userData.officeGroundY = officeGy;
+  root.userData.siloGroundY = siloGy;
+  root.userData.saltHeapGroundY = saltGy;
+  root.userData.lampGroundY = lampGroundY;
+  root.userData.windowMaterials = [officeWindowMat];
+  root.userData.lampMaterials = [lampHeadMat];
+  root.traverse((o) => { o.userData.isDynamicEffect = true; });
+  return root;
+}
+
+/* Schaltet Buero-Fenster und Hofleuchten ueber
+   bauhofP66GlowAt (tags 0,35, abends/nachts 2,2) mit
+   feinem Puls ueber elapsed (+-0,15, 2,1 rad/s, bei
+   elapsed 0 exakt der Basiswert). step wird wie bei
+   den Nachbar-Pfeilern nur als Takt-Eingabe angenommen
+   und nicht fuer die Intensitaet benoetigt. 0 neue
+   PointLights. Nicht-finite Werte fallen auf Tag
+   (12:00 Uhr) bzw. 0 s zurueck. Ohne Baum: Zaehler 0,
+   die Intensitaeten trotzdem als reine Regeln
+   zurueckgegeben. */
+export function updateBauhofP66(p66, step, hour, elapsed) {
+  const baseIntensity = bauhofP66GlowAt(hour);
+  const eRaw = Number(elapsed);
+  const eNorm = Number.isFinite(eRaw) ? eRaw : 0;
+  const pulse = BAUHOF_P66_CFG.lamps.pulseAmp * Math.sin(eNorm * 2.1);
+  const glowIntensity = Math.max(0, baseIntensity + pulse);
+  let glowFaces = 0;
+  if (p66 && typeof p66.traverse === 'function') {
+    p66.traverse((o) => {
+      if (!o || !o.userData || !o.material || !('emissiveIntensity' in o.material)) return;
+      if (o.userData.isBauhofP66Glow) {
+        o.material.emissiveIntensity = glowIntensity;
+        glowFaces++;
+      }
+    });
+  }
+  return { glowFaces, glowIntensity, baseIntensity, pulse };
+}
+
+/* Grafik-Detail Pfeiler 65 (Web, 1:1-Massstab): Wasserturm
+   mit 4 geneigten Gitterbeinen bis zur Tankplattform bei
+   13,50 m, Kreuzverbaenden auf 2 Ebenen (3,50..6,50 m und
+   8,00..11,00 m), Tankzylinder r 3,20 m (14,50 bis 18,60 m),
+   Kegeldach bis 20,20 m, zentralem Steigrohr r 0,35 m,
+   Leiter mit Schutzkorb an einem Bein, Ventilhaeuschen
+   3,0 x 2,0 m (Waende 2,80 m, Tuer an der Suedseite),
+   Spiel-Schildtafel und 2 Hofleuchten (Koepfe 3,00 m,
+   nur emissive) als EINE Gruppe `hesepe-wasserturm-p65`
+   (userData.isDynamicEffect = true, 0 PointLights).
+   Alle Teile stehen exakt ab heightAt(x, z) (Standard:
+   groundHeightAt); Hofleuchten laufen ueber
+   wasserturmP65GlowAt (Tag/Nacht) mit feinem Puls in
+   updateWasserturmP65. Web-Lage: Turmmitte (80, -40),
+   Fussabdruck-Kante >= 4,5 m ab jeder Fahrbahn-Mittellinie,
+   >= 11 m ab Gleisachse x = 360 und Mitte >= 25 m ab jedem
+   Bestands-Pfeiler-Punkt P19 bis P66. Statisches
+   Mesh-Budget unveraendert. */
+export const WASSERTURM_P65_CFG = {
+  reference: { playerH: 1.75 },
+  clearance: { minRoadClearM: 4.5, minRailClearM: 11, minPillarCenterM: 25 },
+  tower: {
+    legBottomHalf: 2.8, legTopHalf: 1.9, legThickness: 0.28,
+    platformY: 13.5, platformHalf: 3.5,
+    braceLevels: [{ y0: 3.5, y1: 6.5 }, { y0: 8.0, y1: 11.0 }],
+    braceThickness: 0.12,
+    tankRadius: 3.2, tankBottomY: 14.5, tankTopY: 18.6,
+    coneRadius: 3.6, coneH: 1.6, roofTopY: 20.2,
+    riserRadius: 0.35, riserTopY: 14.5,
+    legColor: 0x5a6068, braceColor: 0x6a7076, deckColor: 0x7d7a72,
+    tankColor: 0xa8adb2, tankBandColor: 0x6a7076, coneColor: 0x4a4e54,
+    riserColor: 0x8a8e94, footingColor: 0x9a968c,
+    ladderColor: 0x3c4044, cageColor: 0x7a7e84
+  },
+  valveHouse: {
+    w: 3.0, d: 2.0, wallTopY: 2.8, roofTopY: 2.98,
+    doorW: 0.9, doorH: 2.0, plinthColor: 0x8a867c,
+    wallColor: 0xd8cdb4, roofColor: 0x6a4a38, doorColor: 0x4a3a2a,
+    handleColor: 0x2c2c2c, glassColor: 0x2c3a42
+  },
+  sign: {
+    panelW: 1.8, panelH: 1.0, panelCenterY: 1.9, postH: 2.4,
+    boardColor: 0x2e4a3a, boardBackColor: 0x3a3a3a, postColor: 0x6b4f2a,
+    text: 'Wasserturm Hesepe', fallbackColor: 0xffd800
+  },
+  lamps: {
+    count: 2, totalH: 3.0, headY0: 2.8, headY1: 3.0, shaftTopY: 2.8,
+    postColor: 0x60646a, headColor: 0xffeec8,
+    dayIntensity: 0.35, nightIntensity: 2.2, pulseAmp: 0.15
+  }
+};
+export const WASSERTURM_P65_LAYOUT = {
+  yard: {
+    id: 'wasserturm-hofgelaende', label: 'Wasserturm-Hofgelaende',
+    x: 80, z: -40, ry: 0, footprintR: 9.5, roadDistM: 24, trackDistM: 280,
+    footprint: { hw: 7.2, hd: 6.2 }
+  },
+  tower: {
+    id: 'wasserturm', label: 'Wasserturm Hesepe',
+    x: 80, z: -40, ry: 0, footprintR: 4.4, roadDistM: 24, trackDistM: 280,
+    footprint: { hw: 3.1, hd: 3.1 }
+  },
+  valveHouse: {
+    id: 'wasserturm-ventilhaus', label: 'Ventilhaeuschen am Wasserturm',
+    x: 85, z: -39.5, ry: 0, footprintR: 2.1, roadDistM: 24.5, trackDistM: 275,
+    footprint: { hw: 1.7, hd: 1.2 }
+  },
+  sign: {
+    id: 'wasserturm-schild', label: 'Schildtafel am Wasserturm',
+    x: 75.4, z: -36.2, ry: 0, footprintR: 1.0, roadDistM: 27.8, trackDistM: 284.6,
+    footprint: { hw: 0.95, hd: 0.3 }
+  },
+  lamps: [
+    {
+      id: 'hofleuchte-1', label: 'Hofleuchte am Wasserturm Suedwest',
+      x: 74.5, z: -45, ry: 0, footprintR: 0.4, roadDistM: 19, trackDistM: 285.5,
+      footprint: { hw: 0.3, hd: 0.3 }
+    },
+    {
+      id: 'hofleuchte-2', label: 'Hofleuchte am Wasserturm Suedoest',
+      x: 86.8, z: -44.5, ry: 0, footprintR: 0.4, roadDistM: 19.5, trackDistM: 273.2,
+      footprint: { hw: 0.3, hd: 0.3 }
+    }
+  ]
+};
+export function wasserturmP65GlowAt(hour) {
+  return ruralLightOnAt(hour)
+    ? WASSERTURM_P65_CFG.lamps.nightIntensity
+    : WASSERTURM_P65_CFG.lamps.dayIntensity;
+}
+
+/* Wasserturm als EINE Gruppe `hesepe-wasserturm-p65`
+   (userData.isDynamicEffect = true, 0 PointLights) mit
+   5 Untergruppen (Turm, Ventilhaeuschen, Schildtafel und
+   2 Hofleuchten). Jede Untergruppe steht exakt auf
+   heightAt(x, z) (Standard: groundHeightAt) relativ
+   zur Turmmitte und traegt kind/id/label/x/z/ry/
+   groundY/Fussabdruck in ihren userData. Hofleuchten-
+   armaturen werden von updateWasserturmP65 ueber
+   wasserturmP65GlowAt plus feinem elapsed-Puls
+   geschaltet. */
+export function createWasserturmP65(heightAt = groundHeightAt) {
+  const hAt = typeof heightAt === 'function' ? heightAt : groundHeightAt;
+  const C = WASSERTURM_P65_CFG;
+  const L = WASSERTURM_P65_LAYOUT;
+  const root = new THREE.Group();
+  root.name = 'hesepe-wasserturm-p65';
+  root.userData.isDynamicEffect = true;
+  const yardGy = hAt(L.yard.x, L.yard.z);
+  root.position.set(L.yard.x, yardGy, L.yard.z);
+  const part = (parent, w, h, d, mat, x, y, z, ry = 0) => {
+    const m = boxMesh(parent, w, h, d, mat, x, y, z, ry);
+    m.castShadow = true;
+    return m;
+  };
+  const sub = (parent, name, def, kind, extra = {}) => {
+    const gy = hAt(def.x, def.z);
+    const g = new THREE.Group();
+    g.name = name;
+    g.userData = {
+      isDynamicEffect: true, isWasserturmP65: true, kind, id: def.id, label: def.label,
+      x: def.x, z: def.z, ry: def.ry, groundY: gy,
+      footprint: def.footprint, footprintR: def.footprintR,
+      roadDistM: def.roadDistM, trackDistM: def.trackDistM, ...extra
+    };
+    g.position.set(def.x - L.yard.x, gy - yardGy, def.z - L.yard.z);
+    g.rotation.y = def.ry || 0;
+    parent.add(g);
+    return g;
+  };
+  const cyl = (parent, name, rTop, rBot, h, mat, x, y, z, seg = 20) => {
+    const m = new THREE.Mesh(new THREE.CylinderGeometry(rTop, rBot, h, seg), mat);
+    m.name = name;
+    m.position.set(x, y, z);
+    m.castShadow = true;
+    m.receiveShadow = true;
+    parent.add(m);
+    return m;
+  };
+  const cone = (parent, name, r, h, mat, x, y, z, seg = 24) => {
+    const m = new THREE.Mesh(new THREE.ConeGeometry(r, h, seg), mat);
+    m.name = name;
+    m.position.set(x, y, z);
+    m.castShadow = true;
+    m.receiveShadow = true;
+    parent.add(m);
+    return m;
+  };
+  const beamBetween = (parent, ax, ay, az, bx, by, bz, thick, mat, name) => {
+    const a = new THREE.Vector3(ax, ay, az);
+    const b = new THREE.Vector3(bx, by, bz);
+    const len = a.distanceTo(b);
+    const m = new THREE.Mesh(new THREE.BoxGeometry(thick, len, thick), mat);
+    m.position.copy(a).add(b).multiplyScalar(0.5);
+    m.quaternion.setFromUnitVectors(
+      new THREE.Vector3(0, 1, 0), b.clone().sub(a).normalize());
+    m.castShadow = true;
+    if (name) m.name = name;
+    parent.add(m);
+    return m;
+  };
+  const glowMat = (colorHex, emissiveHex, dayIntensity) => new THREE.MeshStandardMaterial({
+    color: colorHex, emissive: emissiveHex, emissiveIntensity: dayIntensity,
+    roughness: 0.4, metalness: 0
+  });
+  /* ----- (1) Turm: Beine, Verbaende, Plattform, Tank, Rohr ----- */
+  const T = C.tower;
+  const towerGy = hAt(L.tower.x, L.tower.z);
+  const tower = sub(root, 'wasserturm-turm-p65', L.tower, 'wasserturm', {
+    topY: towerGy + T.roofTopY, platformY: towerGy + T.platformY,
+    tankBottomY: towerGy + T.tankBottomY, tankTopY: towerGy + T.tankTopY,
+    roofTopY: towerGy + T.roofTopY, riserTopY: towerGy + T.riserTopY
+  });
+  const legMat = stdMat(T.legColor, 0.5, 0.65);
+  const braceMat = stdMat(T.braceColor, 0.5, 0.6);
+  const deckMat = stdMat(T.deckColor, 0.95, 0);
+  const tankMat = stdMat(T.tankColor, 0.42, 0.6);
+  const tankBandMat = stdMat(T.tankBandColor, 0.5, 0.6);
+  const coneMat = stdMat(T.coneColor, 0.6, 0.4);
+  const riserMat = stdMat(T.riserColor, 0.45, 0.65);
+  const footingMat = stdMat(T.footingColor, 0.95, 0);
+  const ladderMat = stdMat(T.ladderColor, 0.5, 0.65);
+  const cageMat = stdMat(T.cageColor, 0.5, 0.65);
+  const legHalfAt = (y) => T.legBottomHalf
+    + (T.legTopHalf - T.legBottomHalf) * (y / T.platformY);
+  const corners = [[-1, -1], [1, -1], [1, 1], [-1, 1]];
+  corners.forEach(([sx, sz], i) => {
+    const foot = part(tower, 0.85, 0.4, 0.85, footingMat,
+      sx * T.legBottomHalf, 0.2, sz * T.legBottomHalf);
+    foot.name = `wasserturm-p65-bein-fundament-${i + 1}`;
+    beamBetween(tower, sx * T.legBottomHalf, 0.3, sz * T.legBottomHalf,
+      sx * T.legTopHalf, T.platformY, sz * T.legTopHalf,
+      T.legThickness, legMat, `wasserturm-p65-bein-${i + 1}`);
+  });
+  let braceIdx = 0;
+  for (const lvl of T.braceLevels) {
+    const h0 = legHalfAt(lvl.y0);
+    const h1 = legHalfAt(lvl.y1);
+    for (let f = 0; f < 4; f++) {
+      const [ax, az] = corners[f];
+      const [bx, bz] = corners[(f + 1) % 4];
+      braceIdx++;
+      beamBetween(tower, ax * h0, lvl.y0, az * h0, bx * h1, lvl.y1, bz * h1,
+        T.braceThickness, braceMat, `wasserturm-p65-verband-${braceIdx}-a`);
+      braceIdx++;
+      beamBetween(tower, bx * h0, lvl.y0, bz * h0, ax * h1, lvl.y1, az * h1,
+        T.braceThickness, braceMat, `wasserturm-p65-verband-${braceIdx}-b`);
+    }
+  }
+
+  const deck = part(tower, T.platformHalf * 2, 0.3, T.platformHalf * 2,
+    deckMat, 0, T.platformY - 0.15, 0);
+  deck.name = 'wasserturm-p65-tankplattform';
+  const tankH = T.tankTopY - T.tankBottomY;
+  cyl(tower, 'wasserturm-p65-tank', T.tankRadius, T.tankRadius, tankH,
+    tankMat, 0, (T.tankBottomY + T.tankTopY) / 2, 0, 28);
+  cyl(tower, 'wasserturm-p65-tankband-1', T.tankRadius + 0.08,
+    T.tankRadius + 0.08, 0.18, tankBandMat, 0, T.tankBottomY + 1.0, 0, 28);
+  cyl(tower, 'wasserturm-p65-tankband-2', T.tankRadius + 0.08,
+    T.tankRadius + 0.08, 0.18, tankBandMat, 0, T.tankTopY - 1.0, 0, 28);
+  cone(tower, 'wasserturm-p65-kegeldach', T.coneRadius, T.coneH,
+    coneMat, 0, T.tankTopY + T.coneH / 2, 0, 28);
+  cyl(tower, 'wasserturm-p65-steigrohr', T.riserRadius, T.riserRadius,
+    T.riserTopY, riserMat, 0, T.riserTopY / 2, 0, 16);
+  cyl(tower, 'wasserturm-p65-steigrohr-flansch', 0.55, 0.55, 0.2,
+    tankBandMat, 0, 0.1, 0, 16);
+  const feedPipe = cyl(tower, 'wasserturm-p65-zuleitung', 0.18, 0.18, 3.4,
+    riserMat, 1.95, 0.35, 0.5, 12);
+  feedPipe.rotation.z = Math.PI / 2;
+  /* Leiter mit Schutzkorb entlang des Suedost-Beins (Index 2):
+     Holme folgen der Bein-Neigung aussen, Sprossen und
+     3 Korbboegen verbinden die beiden Holme. */
+  const radial = { x: Math.SQRT1_2, z: Math.SQRT1_2 };
+  const tangential = { x: Math.SQRT1_2, z: -Math.SQRT1_2 };
+  const ladderPoint = (y, side) => {
+    const hh = legHalfAt(y);
+    return [
+      hh + radial.x * 0.45 + tangential.x * side * 0.22,
+      y,
+      hh + radial.z * 0.45 + tangential.z * side * 0.22
+    ];
+  };
+  const railLoA = ladderPoint(0.3, 1);
+  const railHiA = ladderPoint(13.4, 1);
+  const railLoB = ladderPoint(0.3, -1);
+  const railHiB = ladderPoint(13.4, -1);
+  beamBetween(tower, ...railLoA, ...railHiA, 0.07, ladderMat,
+    'wasserturm-p65-leiter-holm-1');
+  beamBetween(tower, ...railLoB, ...railHiB, 0.07, ladderMat,
+    'wasserturm-p65-leiter-holm-2');
+  let rungIdx = 0;
+  for (let ry = 0.9; ry < 13.2; ry += 1.3) {
+    rungIdx++;
+    beamBetween(tower, ...ladderPoint(ry, 1), ...ladderPoint(ry, -1),
+      0.05, ladderMat, `wasserturm-p65-leiter-sprosse-${rungIdx}`);
+  }
+  [5, 9, 12.5].forEach((cy, ci) => {
+    const pa = ladderPoint(cy, 1);
+    const pb = ladderPoint(cy, -1);
+    const mid = [(pa[0] + pb[0]) / 2 + radial.x * 0.55, cy,
+      (pa[2] + pb[2]) / 2 + radial.z * 0.55];
+    beamBetween(tower, ...pa, ...mid, 0.05, cageMat,
+      `wasserturm-p65-leiter-korb-${ci + 1}-a`);
+    beamBetween(tower, ...mid, ...pb, 0.05, cageMat,
+      `wasserturm-p65-leiter-korb-${ci + 1}-b`);
+  });
+  /* ----- (2) Ventilhaeuschen 3,0 x 2,0 m, Waende 2,80 m ----- */
+  const V = C.valveHouse;
+  const valveGy = hAt(L.valveHouse.x, L.valveHouse.z);
+  const valveHouse = sub(root, 'wasserturm-ventilhaus-p65', L.valveHouse, 'ventilhaus', {
+    topY: valveGy + V.roofTopY, wallTopY: valveGy + V.wallTopY,
+    doorTopY: valveGy + V.doorH
+  });
+  const vBox = (name, w, h, d, mat, x, cy, z) => {
+    const m = part(valveHouse, w, h, d, mat, x, cy, z);
+    m.name = name;
+    return m;
+  };
+  vBox('wasserturm-p65-ventilhaus-plinthe', 3.3, 0.2, 2.3,
+    stdMat(V.plinthColor, 0.95, 0), 0, 0.1, 0);
+  vBox('wasserturm-p65-ventilhaus-waende', V.w, V.wallTopY, V.d,
+    stdMat(V.wallColor, 0.9, 0), 0, V.wallTopY / 2, 0);
+  vBox('wasserturm-p65-ventilhaus-dach', 3.4, 0.18, 2.4,
+    stdMat(V.roofColor, 0.7, 0.1), 0, V.wallTopY + 0.09, 0);
+  vBox('wasserturm-p65-ventilhaus-tuer', V.doorW, V.doorH, 0.08,
+    stdMat(V.doorColor, 0.85, 0), -0.7, V.doorH / 2, V.d / 2 + 0.04);
+  vBox('wasserturm-p65-ventilhaus-tuergriff', 0.16, 0.06, 0.06,
+    stdMat(V.handleColor, 0.4, 0.7), -0.38, 1.0, V.d / 2 + 0.1);
+  vBox('wasserturm-p65-ventilhaus-fenster', 0.8, 0.8, 0.08,
+    stdMat(V.glassColor, 0.25, 0.4), 0.8, 1.8, V.d / 2 + 0.04);
+
+  /* ----- (3) Spiel-Schildtafel an 2 Pfosten, Suedseite ----- */
+  const SG = C.sign;
+  const signGy = hAt(L.sign.x, L.sign.z);
+  const signGroup = sub(root, 'wasserturm-schild-p65', L.sign, 'schildtafel', {
+    topY: signGy + SG.panelCenterY + SG.panelH / 2,
+    panelCenterY: signGy + SG.panelCenterY
+  });
+  const signPostMat = stdMat(SG.postColor, 0.95, 0);
+  for (const px of [-0.65, 0.65]) {
+    cyl(signGroup, `wasserturm-p65-schild-pfosten-${px < 0 ? 1 : 2}`,
+      0.06, 0.07, SG.postH, signPostMat, px, SG.postH / 2, 0, 10);
+  }
+  const signBack = part(signGroup, SG.panelW + 0.12, SG.panelH + 0.12, 0.06,
+    stdMat(SG.boardBackColor, 0.8, 0.2), 0, SG.panelCenterY, 0);
+  signBack.name = 'wasserturm-p65-schild-ruecken';
+  const signPanel = canvasPanel(SG.panelW, SG.panelH, 1024, 560,
+    SG.fallbackColor, (g, Wp, Hp) => {
+      g.fillStyle = '#2e4a3a';
+      g.fillRect(0, 0, Wp, Hp);
+      g.strokeStyle = '#ffd800';
+      g.lineWidth = 18;
+      g.strokeRect(16, 16, Wp - 32, Hp - 32);
+      g.fillStyle = '#ffffff';
+      g.textAlign = 'center';
+      g.textBaseline = 'middle';
+      g.font = '900 120px "Red Hat Display", Arial, sans-serif';
+      g.fillText(SG.text, Wp / 2, Hp / 2 - 30);
+      g.font = '700 64px "Red Hat Text", Arial, sans-serif';
+      g.fillStyle = '#ffd800';
+      g.fillText('Trinkwasser', Wp / 2, Hp / 2 + 110);
+    });
+  signPanel.name = 'wasserturm-p65-schild-tafel';
+  signPanel.position.set(0, SG.panelCenterY, 0.05);
+  signGroup.add(signPanel);
+  /* ----- (4) 2 Hofleuchten, Armatur 2,80..3,00 m ----- */
+  const LP = C.lamps;
+  const lampPostMat = stdMat(LP.postColor, 0.5, 0.65);
+  const lampHeadMat = glowMat(LP.headColor, 0xffeec8, LP.dayIntensity);
+  const lampGroundY = [];
+  for (const def of L.lamps) {
+    const gy = hAt(def.x, def.z);
+    lampGroundY.push(gy);
+    const g = sub(root, `wasserturm-${def.id}-p65`, def, 'hofleuchte', {
+      topY: gy + LP.totalH,
+      headBottomY: gy + LP.headY0, headTopY: gy + LP.headY1
+    });
+    const base = part(g, 0.32, 0.25, 0.32, lampPostMat, 0, 0.125, 0);
+    base.name = `wasserturm-p65-${def.id}-sockel`;
+    const post = part(g, 0.16, LP.shaftTopY, 0.16, lampPostMat, 0, LP.shaftTopY / 2, 0);
+    post.name = `wasserturm-p65-${def.id}-mast`;
+    const head = part(g, 0.5, LP.headY1 - LP.headY0, 0.5, lampHeadMat,
+      0, (LP.headY0 + LP.headY1) / 2, 0);
+    head.name = `wasserturm-p65-${def.id}-armatur`;
+    head.castShadow = false;
+    head.userData = {
+      isWasserturmP65: true, isWasserturmP65Glow: true,
+      kind: 'leuchtenArmatur', id: def.id, bottomY: LP.headY0, topY: LP.headY1
+    };
+  }
+  root.userData.groupCount = root.children.length;
+  root.userData.towerCount = 1;
+  root.userData.legCount = 4;
+  root.userData.braceCount = braceIdx;
+  root.userData.ladderRungCount = rungIdx;
+  root.userData.valveHouseCount = 1;
+  root.userData.signCount = 1;
+  root.userData.lampCount = L.lamps.length;
+  root.userData.yardGroundY = yardGy;
+  root.userData.towerGroundY = towerGy;
+  root.userData.valveHouseGroundY = valveGy;
+  root.userData.signGroundY = signGy;
+  root.userData.lampGroundY = lampGroundY;
+  root.userData.lampMaterials = [lampHeadMat];
+  root.traverse((o) => { o.userData.isDynamicEffect = true; });
+  return root;
+}
+
+/* Schaltet die Hofleuchten ueber wasserturmP65GlowAt
+   (tags 0,35, abends/nachts 2,2) mit feinem Puls ueber
+   elapsed (+-0,15, 2,1 rad/s, bei elapsed 0 exakt der
+   Basiswert). step wird wie bei den Nachbar-Pfeilern nur
+   als Takt-Eingabe angenommen und nicht fuer die
+   Intensitaet benoetigt. 0 neue PointLights. Nicht-finite
+   Werte fallen auf Tag (12:00 Uhr) bzw. 0 s zurueck.
+   Ohne Baum: Zaehler 0, die Intensitaeten trotzdem als
+   reine Regeln zurueckgegeben. */
+export function updateWasserturmP65(p65, step, hour, elapsed) {
+  const baseIntensity = wasserturmP65GlowAt(hour);
+  const eRaw = Number(elapsed);
+  const eNorm = Number.isFinite(eRaw) ? eRaw : 0;
+  const pulse = WASSERTURM_P65_CFG.lamps.pulseAmp * Math.sin(eNorm * 2.1);
+  const glowIntensity = Math.max(0, baseIntensity + pulse);
+  let glowFaces = 0;
+  if (p65 && typeof p65.traverse === 'function') {
+    p65.traverse((o) => {
+      if (!o || !o.userData || !o.material || !('emissiveIntensity' in o.material)) return;
+      if (o.userData.isWasserturmP65Glow) {
+        o.material.emissiveIntensity = glowIntensity;
+        glowFaces++;
+      }
+    });
+  }
+  return { glowFaces, glowIntensity, baseIntensity, pulse };
+}
+
+/* Grafik-Detail Pfeiler 67 (Web, 1:1-Massstab, Spieler 1,75 m):
+   Turmwindmuehle als EINE Gruppe `hesepe-windmuehle-p67`
+   (userData.isDynamicEffect = true, 0 PointLights): konischer
+   Backsteinturm (Zylinder r oben 2,6 / r unten 4,2, h 11,00 m,
+   Plinthe r 4,45 m), Bootkappe als Kugelkalotte (Dachrand
+   r 2,95 m bei 11,00 m, Oberkante exakt 13,20 m), achtspeichiger
+   Schwanzbalken mit Windrose (6 Blaetter, r 1,35 m) an der
+   Nordseite, Buehnengalerie als runde Plattform (r 5,20 m bei
+   6,50 m) mit 16 Gelaenderpfosten, oberem Handlauf und
+   8 Tragebalken, Suedtuer 1,05 x 2,10 m mit Stufe, 2 leuchtende
+   Fenster (0,90 x 1,20 m, Mitte 7,80 m) an der Suedseite,
+   4 Segelfluegel als Gitterahmen (Stocklaenge 6,50 m,
+   Gesamtspanne 13,00 m) am kreuzfoermigen Segelkreuz vor der
+   Suedseite (Nabe 9,50 m hoch, 5,70 m suedlich der Turmachse,
+   damit die Fluegel vor der Galerie vorbeistreichen); das
+   Segelkreuz dreht sich im Tick langsam (0,15 rad/s, Referenz
+   in root.userData.sailsGroup). Dazu Muehlstein-Anbau als
+   Pultdach-Lehnbau mit 3 Muehlsteinen an der Ostseite,
+   Getreidekarren (2,60 m) mit Korngut, 4 Mehlsaecke,
+   Zaunstueck (16,40 m) an der Suedseite des Hofes und
+   2 Hofleuchten (3,40 m, emissive). Alle Teile stehen exakt
+   ab heightAt(x, z) (Standard: groundHeightAt); Fenster und
+   Leuchten laufen ueber windmuehleP67GlowAt (Tag/Nacht) mit
+   feinem Puls in updateWindmuehleP67.
+   Web-Lage: Muehlenmitte (160, -10), Fussabdruck-Kante
+   >= 4,5 m ab jeder Fahrbahn-Mittellinie, >= 11 m ab
+   Gleisachse x = 360 und Mitte >= 25 m ab jedem
+   Bestands-Pfeiler-Punkt P19 bis P66; die Segelspitzen
+   (Radius 6,50 m um die Nabe) bleiben zusaetzlich
+   >= 4,5 m ab jeder Fahrbahn-Mittellinie (13,50 m zur B68).
+   Statisches Mesh-Budget unveraendert. */
+export const WINDMUEHLE_P67_CFG = {
+  reference: { playerH: 1.75 },
+  clearance: { minRoadClearM: 4.5, minRailClearM: 11, minPillarCenterM: 25, minSailSweepRoadM: 4.5 },
+  tower: {
+    rTop: 2.6, rBottom: 4.2, height: 11, plinthR: 4.45, plinthH: 0.4,
+    brickColor: 0x96543e, plinthColor: 0x7d7a72, trimColor: 0xe3d9c2,
+    doorW: 1.05, doorH: 2.1, doorColor: 0x4a3520,
+    windowW: 0.9, windowH: 1.2, windowCenterY: 7.8, windowAngle: 0.55,
+    windowColor: 0xffd9a0, dayIntensity: 0.35, nightIntensity: 2.2, pulseAmp: 0.15
+  },
+  cap: {
+    rimR: 2.95, rimH: 0.5, domeR: 2.9, domeScaleY: 0.7586, topY: 13.2,
+    rimColor: 0x6b4f2a, domeColor: 0x4a4e54, knobR: 0.14
+  },
+  gallery: {
+    y: 6.5, radius: 5.2, deckH: 0.18, postCount: 16, postH: 1.0,
+    railTopY: 7.55, beamCount: 8,
+    woodColor: 0x6b4f2a, railColor: 0x4a3520
+  },
+  sails: {
+    hubY: 9.5, hubForwardZ: 5.7, sailLength: 6.5, span: 13.0, sailCount: 4,
+    speed: 0.15, phase: Math.PI / 4,
+    stockW: 0.18, panelColor: 0xe8dcc0, woodColor: 0x5d4126, latticeColor: 0x7a5c38
+  },
+  fantail: {
+    beamY: 10.4, rotorR: 1.35, bladeCount: 6,
+    woodColor: 0x5d4126, bladeColor: 0xd8cdb4, hubColor: 0x3a3c40
+  },
+  annex: {
+    w: 3.6, d: 3.0, wallTopY: 2.5, roofY: 2.85, roofSlope: -0.3,
+    wallColor: 0x8a6a52, roofColor: 0x5a4632, doorColor: 0x4a3520,
+    stoneColor: 0x9a958a, stonePropColor: 0x6b4f2a
+  },
+  cart: {
+    length: 2.6, width: 1.4, bedY: 0.95,
+    woodColor: 0x7a5c38, darkWoodColor: 0x5d4126, grainColor: 0xd8b464,
+    wheelR: 0.62, wheelColor: 0x3a2c1c
+  },
+  sacks: { count: 4, sackR: 0.38, color: 0xc8b088, tieColor: 0x8a6f4a },
+  fence: { length: 16.4, height: 1.1, postCount: 9, postColor: 0x6b4f2a, railColor: 0x7a5c38 },
+  lamps: {
+    count: 2, totalH: 3.4, headY0: 3.2, headY1: 3.4, shaftTopY: 3.2,
+    postColor: 0x60646a, headColor: 0xffeec8,
+    dayIntensity: 0.35, nightIntensity: 2.2, pulseAmp: 0.15
+  }
+};
+export const WINDMUEHLE_P67_LAYOUT = {
+  yard: {
+    id: 'windmuehle-hof-hesepe', label: 'Hof der Turmwindmuehle Hesepe',
+    x: 160, z: -10, ry: 0, footprintR: 13.5, roadDistM: 20, trackDistM: 200,
+    footprint: { hw: 10, hd: 9 }
+  },
+  tower: {
+    id: 'turmwindmuehle', label: 'Turmwindmuehle mit Segeln und Galerie',
+    x: 160, z: -10, ry: 0, footprintR: 6.5, roadDistM: 20, trackDistM: 200,
+    footprint: { hw: 5.2, hd: 6.4 }
+  },
+  annex: {
+    id: 'muehlstein-anbau', label: 'Muehlstein-Anbau an der Windmuehle',
+    x: 167, z: -12, ry: 0, footprintR: 2.4, roadDistM: 13, trackDistM: 193,
+    footprint: { hw: 1.8, hd: 1.6 }
+  },
+  cart: {
+    id: 'getreidekarren', label: 'Getreidekarren an der Windmuehle',
+    x: 152.6, z: -2.6, ry: 0, footprintR: 3.1, roadDistM: 27.4, trackDistM: 207.4,
+    footprint: { hw: 2.9, hd: 0.95 }
+  },
+  sacks: {
+    id: 'mehlsack-stapel', label: 'Mehlsaecke an der Windmuehle',
+    x: 166.9, z: -2.9, ry: 0, footprintR: 1.5, roadDistM: 13.1, trackDistM: 193.1,
+    footprint: { hw: 1.0, hd: 1.0 }
+  },
+  fence: {
+    id: 'windmuehle-zaunstueck', label: 'Zaunstueck am Windmuehlenhof',
+    x: 160, z: -1.2, ry: 0, footprintR: 8.2, roadDistM: 20, trackDistM: 200,
+    footprint: { hw: 8.2, hd: 0.35 }
+  },
+  lamps: [
+    {
+      id: 'hofleuchte-west', label: 'Hofleuchte West an der Windmuehle',
+      x: 151.8, z: -6, ry: 0, footprintR: 0.4, roadDistM: 28.2, trackDistM: 208.2,
+      footprint: { hw: 0.3, hd: 0.3 }
+    },
+    {
+      id: 'hofleuchte-ost', label: 'Hofleuchte Ost an der Windmuehle',
+      x: 168.3, z: -17.5, ry: 0, footprintR: 0.4, roadDistM: 11.7, trackDistM: 191.7,
+      footprint: { hw: 0.3, hd: 0.3 }
+    }
+  ]
+};
+export function windmuehleP67GlowAt(hour) {
+  return ruralLightOnAt(hour)
+    ? WINDMUEHLE_P67_CFG.lamps.nightIntensity
+    : WINDMUEHLE_P67_CFG.lamps.dayIntensity;
+}
+/* Turmwindmuehle als EINE Gruppe `hesepe-windmuehle-p67`
+   (userData.isDynamicEffect = true, 0 PointLights) mit
+   7 Untergruppen (Turm mit Segelkreuz und Windrose, Anbau,
+   Karren, Sackstapel, Zaun und 2 Hofleuchten). Jede
+   Untergruppe steht exakt auf heightAt(x, z) (Standard:
+   groundHeightAt) relativ zur Hofmitte und traegt
+   kind/id/label/x/z/ry/groundY/Fussabdruck in ihren
+   userData. Das Segelkreuz haengt als sailsGroup in
+   root.userData und wird von updateWindmuehleP67 ueber
+   dt gedreht; Fenster und Leuchten laufen ueber
+   windmuehleP67GlowAt plus feinem elapsed-Puls. */
+export function createWindmuehleP67(heightAt = groundHeightAt) {
+  const hAt = typeof heightAt === 'function' ? heightAt : groundHeightAt;
+  const C = WINDMUEHLE_P67_CFG;
+  const L = WINDMUEHLE_P67_LAYOUT;
+  const root = new THREE.Group();
+  root.name = 'hesepe-windmuehle-p67';
+  root.userData.isDynamicEffect = true;
+  const yardGy = hAt(L.yard.x, L.yard.z);
+  root.position.set(L.yard.x, yardGy, L.yard.z);
+  const part = (parent, w, h, d, mat, x, y, z, ry = 0) => {
+    const m = boxMesh(parent, w, h, d, mat, x, y, z, ry);
+    m.castShadow = true;
+    return m;
+  };
+  const sub = (parent, name, def, kind, extra = {}) => {
+    const gy = hAt(def.x, def.z);
+    const g = new THREE.Group();
+    g.name = name;
+    g.userData = {
+      isDynamicEffect: true, isWindmuehleP67: true, kind, id: def.id, label: def.label,
+      x: def.x, z: def.z, ry: def.ry, groundY: gy,
+      footprint: def.footprint, footprintR: def.footprintR,
+      roadDistM: def.roadDistM, trackDistM: def.trackDistM, ...extra
+    };
+    g.position.set(def.x - L.yard.x, gy - yardGy, def.z - L.yard.z);
+    g.rotation.y = def.ry || 0;
+    parent.add(g);
+    return g;
+  };
+  const cyl = (parent, name, rTop, rBot, h, mat, x, y, z, seg = 20) => {
+    const m = new THREE.Mesh(new THREE.CylinderGeometry(rTop, rBot, h, seg), mat);
+    m.name = name;
+    m.position.set(x, y, z);
+    m.castShadow = true;
+    m.receiveShadow = true;
+    parent.add(m);
+    return m;
+  };
+  const glowMat = (colorHex, emissiveHex, dayIntensity) => new THREE.MeshStandardMaterial({
+    color: colorHex, emissive: emissiveHex, emissiveIntensity: dayIntensity,
+    roughness: 0.4, metalness: 0
+  });
+  /* ----- (1) Turmwindmuehle: Plinthe, Turm, Kappe, Tuer, Fenster ----- */
+  const T = C.tower;
+  const towerGy = hAt(L.tower.x, L.tower.z);
+  const tower = sub(root, 'windmuehle-turm-p67', L.tower, 'turmwindmuehle', {
+    topY: towerGy + C.cap.topY, capTopY: towerGy + C.cap.topY,
+    towerTopY: towerGy + T.height,
+    galleryY: towerGy + C.gallery.y, hubY: towerGy + C.sails.hubY,
+    doorTopY: towerGy + T.doorH,
+    windowBottomY: towerGy + T.windowCenterY - T.windowH / 2,
+    windowTopY: towerGy + T.windowCenterY + T.windowH / 2
+  });
+  const brickMat = stdMat(T.brickColor, 0.92, 0);
+  const plinthMat = stdMat(T.plinthColor, 0.95, 0);
+  const trimMat = stdMat(T.trimColor, 0.85, 0);
+  const doorMat = stdMat(T.doorColor, 0.85, 0);
+  const windowMat = glowMat(T.windowColor, 0xffd9a0, T.dayIntensity);
+  const tBox = (name, w, h, d, mat, x, cy, z, ry = 0) => {
+    const m = part(tower, w, h, d, mat, x, cy, z, ry);
+    m.name = name;
+    return m;
+  };
+  cyl(tower, 'windmuehle-p67-plinthe', T.plinthR, T.plinthR + 0.15, T.plinthH, plinthMat, 0, T.plinthH / 2, 0, 24);
+  cyl(tower, 'windmuehle-p67-turm', T.rTop, T.rBottom, T.height, brickMat, 0, T.height / 2, 0, 24);
+  cyl(tower, 'windmuehle-p67-turm-band', 3.55, 3.85, 0.35, trimMat, 0, 3.6, 0, 24);
+  const CP = C.cap;
+  cyl(tower, 'windmuehle-p67-kappenrand', CP.rimR, CP.rimR, CP.rimH, stdMat(CP.rimColor, 0.7, 0.1), 0, T.height, 0, 24);
+  const dome = new THREE.Mesh(
+    new THREE.SphereGeometry(CP.domeR, 24, 12, 0, Math.PI * 2, 0, Math.PI / 2),
+    stdMat(CP.domeColor, 0.6, 0.35)
+  );
+  dome.name = 'windmuehle-p67-bootkappe';
+  dome.position.set(0, T.height, 0);
+  dome.scale.set(1, CP.domeScaleY, 1);
+  dome.castShadow = true;
+  dome.receiveShadow = true;
+  tower.add(dome);
+  const knob = new THREE.Mesh(new THREE.SphereGeometry(CP.knobR, 12, 8), stdMat(CP.rimColor, 0.6, 0.3));
+  knob.name = 'windmuehle-p67-kappenknausel';
+  knob.position.set(0, CP.topY - CP.knobR, 0);
+  tower.add(knob);
+  tBox('windmuehle-p67-tuer', T.doorW, T.doorH, 0.14, doorMat, 0, T.doorH / 2, T.rBottom - 0.02);
+  tBox('windmuehle-p67-tuerstufe', 1.5, 0.18, 0.85, plinthMat, 0, 0.09, T.rBottom + 0.35);
+  const radiusAt = (y) => T.rBottom + (T.rTop - T.rBottom) * (y / T.height);
+  [-1, 1].forEach((sgn, wi) => {
+    const a = sgn * T.windowAngle;
+    const rr = radiusAt(T.windowCenterY) + 0.05;
+    const win = part(tower, T.windowW, T.windowH, 0.1, windowMat,
+      rr * Math.sin(a), T.windowCenterY, rr * Math.cos(a), a);
+    win.name = `windmuehle-p67-fenster-${wi + 1}`;
+    win.castShadow = false;
+    win.userData = {
+      isWindmuehleP67: true, isWindmuehleP67Glow: true,
+      kind: 'turmFenster', id: `${L.tower.id}-fenster-${wi + 1}`,
+      bottomY: T.windowCenterY - T.windowH / 2, topY: T.windowCenterY + T.windowH / 2
+    };
+  });
+  /* ----- (2) Buehnengalerie bei 6,50 m, r 5,20 m, 16 Pfosten ----- */
+  const G = C.gallery;
+  const galWoodMat = stdMat(G.woodColor, 0.9, 0);
+  const galRailMat = stdMat(G.railColor, 0.6, 0.4);
+  cyl(tower, 'windmuehle-p67-galerie-plattform', G.radius, G.radius, G.deckH, galWoodMat, 0, G.y, 0, 28);
+  const railRing = new THREE.Mesh(new THREE.TorusGeometry(G.radius - 0.2, 0.045, 8, 40), galRailMat);
+  railRing.name = 'windmuehle-p67-galerie-handlauf';
+  railRing.position.set(0, G.railTopY, 0);
+  railRing.rotation.x = Math.PI / 2;
+  railRing.castShadow = true;
+  tower.add(railRing);
+  for (let i = 0; i < G.postCount; i++) {
+    const a = (i / G.postCount) * Math.PI * 2;
+    const px = (G.radius - 0.2) * Math.cos(a);
+    const pz = (G.radius - 0.2) * Math.sin(a);
+    tBox(`windmuehle-p67-galerie-pfosten-${i + 1}`, 0.08, G.postH, 0.08, galRailMat,
+      px, G.y + G.deckH / 2 + G.postH / 2, pz, -a);
+  }
+  for (let i = 0; i < G.beamCount; i++) {
+    const a = (i / G.beamCount) * Math.PI * 2 + Math.PI / G.beamCount;
+    tBox(`windmuehle-p67-galerie-traeger-${i + 1}`, 2.1, 0.14, 0.14, galWoodMat,
+      4.05 * Math.cos(a), G.y - 0.22, 4.05 * Math.sin(a), -a);
+  }
+  /* ----- (3) Segelkreuz: Nabe 9,50 m, 5,70 m vor der Achse ----- */
+  const SL = C.sails;
+  const shaftLen = SL.hubForwardZ - radiusAt(SL.hubY) + 0.4;
+  const shaft = cyl(tower, 'windmuehle-p67-nabenwelle',
+    0.17, 0.2, shaftLen, stdMat(0x3a3c40, 0.5, 0.65),
+    0, SL.hubY, radiusAt(SL.hubY) + shaftLen / 2 - 0.2, 12);
+  shaft.rotation.x = Math.PI / 2;
+  const sailsGroup = new THREE.Group();
+  sailsGroup.name = 'windmuehle-segelkreuz-p67';
+  sailsGroup.userData = {
+    isWindmuehleP67Sails: true, kind: 'segelkreuz', id: L.tower.id,
+    hubY: SL.hubY, hubForwardZ: SL.hubForwardZ,
+    sailLength: SL.sailLength, span: SL.span, sailCount: SL.sailCount,
+    speed: SL.speed, phase: SL.phase, angle: 0
+  };
+  sailsGroup.position.set(0, SL.hubY, SL.hubForwardZ);
+  sailsGroup.rotation.z = SL.phase;
+  tower.add(sailsGroup);
+  const sailWoodMat = stdMat(SL.woodColor, 0.85, 0);
+  const sailLatticeMat = stdMat(SL.latticeColor, 0.85, 0);
+  const sailPanelMat = stdMat(SL.panelColor, 0.9, 0);
+  const hub = cyl(sailsGroup, 'windmuehle-p67-nabe', 0.42, 0.42, 0.8,
+    stdMat(0x3a3c40, 0.5, 0.65), 0, 0, 0, 16);
+  hub.rotation.x = Math.PI / 2;
+  const hubCap = new THREE.Mesh(new THREE.SphereGeometry(0.3, 14, 10), galRailMat);
+  hubCap.name = 'windmuehle-p67-nabenkapp';
+  hubCap.position.set(0, 0, 0.45);
+  hubCap.castShadow = true;
+  sailsGroup.add(hubCap);
+  const rungYs = [1.6, 2.7, 3.8, 4.9, 6.0];
+  for (let si = 0; si < SL.sailCount; si++) {
+    const sail = new THREE.Group();
+    sail.name = `windmuehle-segel-${si + 1}-p67`;
+    sail.rotation.z = (si * Math.PI) / 2;
+    sailsGroup.add(sail);
+    const sBox = (name, w, h, d, mat, x, y, z) => {
+      const m = part(sail, w, h, d, mat, x, y, z);
+      m.name = name;
+      return m;
+    };
+    sBox(`windmuehle-p67-segel-${si + 1}-stock`, SL.stockW, SL.sailLength, SL.stockW,
+      sailWoodMat, 0, SL.sailLength / 2, 0);
+    sBox(`windmuehle-p67-segel-${si + 1}-gitter-aussen`, 0.08, 5.1, 0.08,
+      sailLatticeMat, 0.8, 3.85, 0.08);
+    sBox(`windmuehle-p67-segel-${si + 1}-segeltuch`, 0.72, 4.6, 0.04,
+      sailPanelMat, 0.44, 3.8, -0.04);
+    rungYs.forEach((ry2, ri) => {
+      sBox(`windmuehle-p67-segel-${si + 1}-sprosse-${ri + 1}`, 0.88, 0.07, 0.07,
+        sailLatticeMat, 0.44, ry2, 0.08);
+    });
+  }
+  tower.userData.sailsGroup = sailsGroup;
+  tower.userData.sailCount = SL.sailCount;
+  tower.userData.sailLength = SL.sailLength;
+  tower.userData.sailSpan = SL.span;
+  /* ----- (4) Windrose am Schwanzbalken (Nordseite) ----- */
+  const FT = C.fantail;
+  const ftWoodMat = stdMat(FT.woodColor, 0.85, 0);
+  const ftBladeMat = stdMat(FT.bladeColor, 0.85, 0);
+  tBox('windmuehle-p67-schwanzbalken', 0.16, 0.16, 3.6, ftWoodMat, 0, FT.beamY, -4.3);
+  tBox('windmuehle-p67-schwanzpfosten', 0.13, 3.8, 0.13, ftWoodMat, 0, 8.5, -5.2);
+  const fantail = new THREE.Group();
+  fantail.name = 'windmuehle-windrose-p67';
+  fantail.position.set(0, FT.beamY, -6.15);
+  tower.add(fantail);
+  const ftHub = cyl(fantail, 'windmuehle-p67-windrose-nabe', 0.17, 0.17, 0.42,
+    stdMat(FT.hubColor, 0.5, 0.65), 0, 0, 0, 12);
+  ftHub.rotation.x = Math.PI / 2;
+  const ftRing = new THREE.Mesh(new THREE.TorusGeometry(FT.rotorR, 0.05, 8, 28), ftWoodMat);
+  ftRing.name = 'windmuehle-p67-windrose-ring';
+  ftRing.castShadow = true;
+  fantail.add(ftRing);
+  for (let bi = 0; bi < FT.bladeCount; bi++) {
+    const bladeG = new THREE.Group();
+    bladeG.name = `windmuehle-windrose-blatt-${bi + 1}-p67`;
+    bladeG.rotation.z = (bi * Math.PI * 2) / FT.bladeCount;
+    fantail.add(bladeG);
+    const blade = part(bladeG, 0.3, 1.15, 0.04, ftBladeMat, 0, 0.68, 0);
+    blade.name = `windmuehle-p67-windrose-blatt-${bi + 1}`;
+  }
+  /* ----- (5) Muehlstein-Anbau, Pultdach-Lehnbau Ostseite ----- */
+  const AN = C.annex;
+  const annexGy = hAt(L.annex.x, L.annex.z);
+  const annex = sub(root, 'windmuehle-anbau-p67', L.annex, 'muehlsteinAnbau', {
+    topY: annexGy + AN.roofY + 0.6
+  });
+  const annexWallMat = stdMat(AN.wallColor, 0.9, 0);
+  const annexRoofMat = stdMat(AN.roofColor, 0.75, 0.1);
+  const annexDoorMat = stdMat(AN.doorColor, 0.85, 0);
+  const stoneMat = stdMat(AN.stoneColor, 0.95, 0);
+  const propMat = stdMat(AN.stonePropColor, 0.9, 0);
+  const aBox = (name, w, h, d, mat, x, cy, z, ry = 0) => {
+    const m = part(annex, w, h, d, mat, x, cy, z, ry);
+    m.name = name;
+    return m;
+  };
+  aBox('windmuehle-p67-anbau-koerper', AN.w, AN.wallTopY, AN.d, annexWallMat, 0, AN.wallTopY / 2, 0);
+  const annexRoof = aBox('windmuehle-p67-anbau-pultdach', AN.w + 0.5, 0.14, AN.d + 0.5, annexRoofMat, 0, AN.roofY, 0);
+  annexRoof.rotation.z = AN.roofSlope;
+  aBox('windmuehle-p67-anbau-tuer', 0.9, 1.9, 0.08, annexDoorMat, -0.8, 0.95, AN.d / 2 + 0.04);
+  const stoneFlat = cyl(annex, 'windmuehle-p67-muehlstein-liegend', 0.65, 0.65, 0.16, stoneMat, -1.1, 0.08, 2.0, 18);
+  stoneFlat.castShadow = true;
+  [[0.7, 'stehend-1'], [1.45, 'stehend-2']].forEach(([sx, sname]) => {
+    const st = cyl(annex, `windmuehle-p67-muehlstein-${sname}`, 0.75, 0.75, 0.16, stoneMat, sx, 0.74, 2.0, 18);
+    st.rotation.x = Math.PI / 2 - 0.22;
+  });
+  aBox('windmuehle-p67-muehlstein-stuetze-1', 0.1, 0.8, 0.1, propMat, 0.7, 0.4, 2.35);
+  aBox('windmuehle-p67-muehlstein-stuetze-2', 0.1, 0.8, 0.1, propMat, 1.45, 0.4, 2.35);
+  /* ----- (6) Getreidekarren mit Korngut und Deichsel ----- */
+  const CT = C.cart;
+  const cartGy = hAt(L.cart.x, L.cart.z);
+  const cart = sub(root, 'windmuehle-karren-p67', L.cart, 'getreidekarren', {
+    topY: cartGy + 1.9
+  });
+  const cartWoodMat = stdMat(CT.woodColor, 0.9, 0);
+  const cartDarkMat = stdMat(CT.darkWoodColor, 0.9, 0);
+  const cBox = (name, w, h, d, mat, x, cy, z, ry = 0) => {
+    const m = part(cart, w, h, d, mat, x, cy, z, ry);
+    m.name = name;
+    return m;
+  };
+  cBox('windmuehle-p67-karren-boden', CT.length, 0.16, CT.width, cartWoodMat, 0, CT.bedY, 0);
+  cBox('windmuehle-p67-karren-seite-nord', CT.length, 0.45, 0.08, cartWoodMat, 0, CT.bedY + 0.3, -CT.width / 2);
+  cBox('windmuehle-p67-karren-seite-sued', CT.length, 0.45, 0.08, cartWoodMat, 0, CT.bedY + 0.3, CT.width / 2);
+  cBox('windmuehle-p67-karren-stirn-west', 0.08, 0.45, CT.width, cartDarkMat, -CT.length / 2, CT.bedY + 0.3, 0);
+  cBox('windmuehle-p67-karren-stirn-ost', 0.08, 0.45, CT.width, cartDarkMat, CT.length / 2, CT.bedY + 0.3, 0);
+  const wheelMat = stdMat(CT.wheelColor, 0.9, 0.05);
+  [-1, 1].forEach((sgn, wi) => {
+    const wh = cyl(cart, `windmuehle-p67-karren-rad-${wi + 1}`, CT.wheelR, CT.wheelR, 0.13,
+      wheelMat, -0.2, CT.wheelR, sgn * (CT.width / 2 + 0.12), 18);
+    wh.rotation.x = Math.PI / 2;
+  });
+  const axle = cyl(cart, 'windmuehle-p67-karren-achse', 0.06, 0.06, 1.9, cartDarkMat, -0.2, CT.wheelR, 0, 10);
+  axle.rotation.x = Math.PI / 2;
+  [-1, 1].forEach((sgn, si2) => {
+    cBox(`windmuehle-p67-karren-deichsel-${si2 + 1}`, 1.7, 0.09, 0.09, cartDarkMat, 2.0, 0.78, sgn * 0.42);
+    cBox(`windmuehle-p67-karren-stuetzbein-${si2 + 1}`, 0.09, 0.78, 0.09, cartDarkMat, 2.7, 0.39, sgn * 0.42);
+  });
+  const grain = new THREE.Mesh(new THREE.SphereGeometry(0.85, 16, 10), stdMat(CT.grainColor, 0.98, 0));
+  grain.name = 'windmuehle-p67-karren-korngut';
+  grain.position.set(0, CT.bedY + 0.42, 0);
+  grain.scale.set(1.35, 0.45, 0.72);
+  grain.castShadow = true;
+  cart.add(grain);
+  /* ----- (7) 4 Mehlsaecke am Sackstapel ----- */
+  const SK = C.sacks;
+  const sacksGy = hAt(L.sacks.x, L.sacks.z);
+  const sackGroup = sub(root, 'windmuehle-saecke-p67', L.sacks, 'mehlsackStapel', {
+    topY: sacksGy + 1.05
+  });
+  const sackMat = stdMat(SK.color, 0.98, 0);
+  const sackTieMat = stdMat(SK.tieColor, 0.95, 0);
+  const sackPos = [[-0.5, -0.35], [0.45, -0.3], [-0.15, 0.42], [0.55, 0.48]];
+  sackPos.forEach(([px, pz], si3) => {
+    const sack = new THREE.Mesh(new THREE.SphereGeometry(SK.sackR, 14, 10), sackMat);
+    sack.name = `windmuehle-p67-mehlsack-${si3 + 1}`;
+    sack.position.set(px, 0.46, pz);
+    sack.scale.set(1, 1.22, 1);
+    sack.castShadow = true;
+    sack.receiveShadow = true;
+    sackGroup.add(sack);
+    cyl(sackGroup, `windmuehle-p67-mehlsack-${si3 + 1}-bund`, 0.1, 0.13, 0.18,
+      sackTieMat, px, 0.96, pz, 10);
+  });
+  /* ----- (8) Zaunstueck an der Suedseite, 16,40 m ----- */
+  const F = C.fence;
+  const fenceGy = hAt(L.fence.x, L.fence.z);
+  const fence = sub(root, 'windmuehle-zaun-p67', L.fence, 'zaunstueck', {
+    topY: fenceGy + F.height
+  });
+  const fencePostMat = stdMat(F.postColor, 0.9, 0);
+  const fenceRailMat = stdMat(F.railColor, 0.9, 0);
+  for (let pi = 0; pi < F.postCount; pi++) {
+    const px = -F.length / 2 + (pi * F.length) / (F.postCount - 1);
+    const post = part(fence, 0.1, F.height, 0.1, fencePostMat, px, F.height / 2, 0);
+    post.name = `windmuehle-p67-zaunpfosten-${pi + 1}`;
+  }
+  [0.55, 0.95].forEach((ry3, ri2) => {
+    const rail = part(fence, F.length + 0.2, 0.07, 0.05, fenceRailMat, 0, ry3, 0.06);
+    rail.name = `windmuehle-p67-zaunschiene-${ri2 + 1}`;
+  });
+  /* ----- (9) 2 Hofleuchten, Armatur 3,20..3,40 m ----- */
+  const LP = C.lamps;
+  const lampPostMat = stdMat(LP.postColor, 0.5, 0.65);
+  const lampHeadMat = glowMat(LP.headColor, 0xffeec8, LP.dayIntensity);
+  const lampGroundY = [];
+  for (const def of L.lamps) {
+    const gy = hAt(def.x, def.z);
+    lampGroundY.push(gy);
+    const g = sub(root, `windmuehle-${def.id}-p67`, def, 'hofleuchte', {
+      topY: gy + LP.totalH,
+      headBottomY: gy + LP.headY0, headTopY: gy + LP.headY1
+    });
+    const post = part(g, 0.15, LP.shaftTopY, 0.15, lampPostMat, 0, LP.shaftTopY / 2, 0);
+    post.name = `windmuehle-p67-${def.id}-mast`;
+    const head = part(g, 0.44, LP.headY1 - LP.headY0, 0.44, lampHeadMat,
+      0, (LP.headY0 + LP.headY1) / 2, 0);
+    head.name = `windmuehle-p67-${def.id}-armatur`;
+    head.castShadow = false;
+    head.userData = {
+      isWindmuehleP67: true, isWindmuehleP67Glow: true,
+      kind: 'leuchtenArmatur', id: def.id, bottomY: LP.headY0, topY: LP.headY1
+    };
+  }
+  root.userData.groupCount = root.children.length;
+  root.userData.towerCount = 1;
+  root.userData.sailCount = SL.sailCount;
+  root.userData.sailSpan = SL.span;
+  root.userData.sailSpeed = SL.speed;
+  root.userData.galleryPostCount = G.postCount;
+  root.userData.windowCount = 2;
+  root.userData.fantailCount = 1;
+  root.userData.annexCount = 1;
+  root.userData.millstoneCount = 3;
+  root.userData.cartCount = 1;
+  root.userData.sackCount = SK.count;
+  root.userData.fenceCount = 1;
+  root.userData.lampCount = L.lamps.length;
+  root.userData.sailsGroup = sailsGroup;
+  root.userData.sailAngle = SL.phase;
+  root.userData.yardGroundY = yardGy;
+  root.userData.towerGroundY = towerGy;
+  root.userData.annexGroundY = annexGy;
+  root.userData.cartGroundY = cartGy;
+  root.userData.sacksGroundY = sacksGy;
+  root.userData.fenceGroundY = fenceGy;
+  root.userData.lampGroundY = lampGroundY;
+  root.userData.windowMaterials = [windowMat];
+  root.userData.lampMaterials = [lampHeadMat];
+  root.traverse((o) => { o.userData.isDynamicEffect = true; });
+  return root;
+}
+
+/* Dreht das Segelkreuz langsam um seine Z-Achse (0,15 rad/s
+   ueber dt in updateWindmuehleP67) und schaltet Turmfenster
+   und Hofleuchten ueber windmuehleP67GlowAt (tags 0,35,
+   abends/nachts 2,2) mit feinem Puls ueber elapsed
+   (+-0,15, 2,1 rad/s, bei elapsed 0 exakt der Basiswert).
+   0 neue PointLights. Nicht-finite Werte fallen auf
+   Schritt 0, Tag (12:00 Uhr) bzw. 0 s zurueck; negative
+   dt-Werte drehen nicht. Ohne Baum: Zaehler 0, Winkel-
+   und Glow-Regeln trotzdem als reine Werte zurueckgegeben. */
+export function updateWindmuehleP67(p67, dt, hour, elapsed) {
+  const baseIntensity = windmuehleP67GlowAt(hour);
+  const dtRaw = Number(dt);
+  const dtStep = Number.isFinite(dtRaw) ? Math.max(0, dtRaw) : 0;
+  const eRaw = Number(elapsed);
+  const eNorm = Number.isFinite(eRaw) ? Math.max(0, eRaw) : 0;
+  const pulse = WINDMUEHLE_P67_CFG.lamps.pulseAmp * Math.sin(eNorm * 2.1);
+  const glowIntensity = Math.max(0, baseIntensity + pulse);
+  const sailSpeed = WINDMUEHLE_P67_CFG.sails.speed;
+  let glowFaces = 0;
+  let sails = null;
+  if (p67 && typeof p67.traverse === 'function') {
+    if (p67.userData && p67.userData.sailsGroup
+      && typeof p67.userData.sailsGroup.traverse === 'function') {
+      sails = p67.userData.sailsGroup;
+    }
+    p67.traverse((o) => {
+      if (o && o.userData && o.userData.isWindmuehleP67Sails && !sails) sails = o;
+      if (!o || !o.userData || !o.material || !('emissiveIntensity' in o.material)) return;
+      if (o.userData.isWindmuehleP67Glow) {
+        o.material.emissiveIntensity = glowIntensity;
+        glowFaces++;
+      }
+    });
+  }
+  let baseAngle = WINDMUEHLE_P67_CFG.sails.phase;
+  const storedAngle = p67 && p67.userData ? Number(p67.userData.sailAngle) : NaN;
+  if (Number.isFinite(storedAngle)) baseAngle = storedAngle;
+  else if (sails) {
+    const rotZ = Number(sails.rotation ? sails.rotation.z : NaN);
+    if (Number.isFinite(rotZ)) baseAngle = rotZ;
+  }
+  const sailAngle = baseAngle + sailSpeed * dtStep;
+  let sailsRotated = 0;
+  if (sails) {
+    sails.rotation.z = sailAngle;
+    sails.userData.angle = sailAngle;
+    sailsRotated = 1;
+  }
+  if (p67 && p67.userData) p67.userData.sailAngle = sailAngle;
+  return {
+    sailAngle, angle: sailAngle, sailSpeed, dtStep, elapsedNorm: eNorm,
+    glowIntensity, baseIntensity, pulse, glowFaces, sailsRotated
+  };
+}
+/* Grafik-Detail Pfeiler 68 (Web, 1:1-Massstab, Spieler 1,75 m):
+   Freibad als EINE Gruppe `hesepe-freibad-p68`
+   (userData.isDynamicEffect = true, 0 PointLights): Becken
+   20 x 10 m mit blassem Betonrand (0,45 m hoch, 0,40 m stark),
+   Wasserflaeche 19,2 x 9,2 m bei 0,32 m Hoehe und 4 dunklen
+   Bahnenlinien, 3 Startbloecken (0,5 x 0,6 m, 0,75 m hoch),
+   Sprungturm mit Plattform bei 3,00 m, Brett 2,50 m lang und
+   Leiter mit 5 Stufen, Rettungsschwimmerstuhl mit Sitz bei
+   2,20 m und Beinen, 3 Umkleidekabinen 1,2 x 1,2 m und 2,30 m
+   hoch in einer Reihe mit Tueren, Dusche als Rohrbogen,
+   Beachvolleyball auf Sandplatz (Pfosten 2,24 m, Netzband),
+   Sonnendeck-Platten, Zaun 1,80 m als Umfang 34 x 28 m mit
+   Torluecke, Eingangsschild und 3 Badleuchten mit emissiven
+   Koepfen bis 3,00 m. Alle Teile stehen exakt ab
+   heightAt(x, z) (Standard: groundHeightAt); Leuchten und
+   Schildstreifen laufen ueber freibadP68GlowAt (Tag/Nacht)
+   mit feinem Puls in updateFreibadP68. Web-Lage: Anlage
+   bei (55, 105), Fussabdruck-Kante >= 4,5 m ab jeder
+   Fahrbahn-Mittellinie, >= 11 m ab Gleisachse x = 360 und
+   Mitte >= 25 m ab jedem Bestands-Pfeiler-Punkt P19 bis
+   P66. Statisches Mesh-Budget unveraendert. */
+export const FREIBAD_P68_CFG = {
+  reference: { playerH: 1.75 },
+  clearance: { minRoadClearM: 4.5, minRailClearM: 11, minPillarCenterM: 25 },
+  pool: {
+    w: 20, d: 10, rimH: 0.45, rimT: 0.4, rimTopY: 0.45,
+    waterW: 19.2, waterD: 9.2, waterTopY: 0.32, waterBottomY: 0.26,
+    laneCount: 4, laneLength: 18, laneWidth: 0.18, laneTopY: 0.35,
+    rimColor: 0xd8d2c2, waterColor: 0x2e7fb8, laneColor: 0x1e3a4a,
+    deckColor: 0xcfc8b4, deckH: 0.08
+  },
+  startingBlock: {
+    count: 3, sizeX: 0.5, sizeZ: 0.6, height: 0.75,
+    bodyColor: 0xe8e2d2, topColor: 0x2e7fb8
+  },
+  divingTower: {
+    platformY: 3.0, platformSize: 1.8, boardLength: 2.5, boardWidth: 0.5,
+    boardBottomY: 3.0, boardTopY: 3.08, stepCount: 5,
+    legColor: 0x8a8e94, platformColor: 0xb8bcc0, boardColor: 0xd8d2c2,
+    stepColor: 0x4a4e54
+  },
+  lifeguardChair: {
+    seatY: 2.2, seatW: 1.2, seatD: 0.8,
+    legColor: 0xf0ead8, seatColor: 0xd8d2c2, backColor: 0xc1272d
+  },
+  cabin: {
+    count: 3, size: 1.2, height: 2.3, bodyH: 2.2, roofTopY: 2.3,
+    doorW: 0.7, doorH: 1.9,
+    wallColor: 0xe3d5bd, roofColor: 0x6a4a38, doorColor: 0x2e7fb8
+  },
+  shower: {
+    height: 2.2, span: 1.6, pipeRadius: 0.05, pipeColor: 0xb8bcc0,
+    headColor: 0x8a8e94, baseColor: 0x9a9484
+  },
+  volleyball: {
+    postH: 2.24, postSpacing: 9, netTopY: 2.24, netBottomY: 1.39, netH: 0.85,
+    sandW: 14, sandD: 7, sandH: 0.1,
+    postColor: 0x6b4f2a, netColor: 0x2b2f2c, sandColor: 0xe0cfa0
+  },
+  fence: {
+    hw: 17, hd: 14, height: 1.8, gateW: 3.0, gateX0: -13.5, gateX1: -10.5,
+    postColor: 0x7a7e84, meshColor: 0xa8adb2, gateColor: 0x8a8e94
+  },
+  entranceSign: {
+    panelW: 3.0, panelBottomY: 1.6, panelTopY: 2.5, panelH: 0.9, postH: 2.5,
+    panelColor: 0x2e7fb8, postColor: 0x6b4f2a, stripeColor: 0xfff2d8,
+    dayIntensity: 0.35, nightIntensity: 2.2, pulseAmp: 0.15
+  },
+  lamps: {
+    count: 3, totalH: 3.0, headY0: 2.8, headY1: 3.0, shaftTopY: 2.8,
+    postColor: 0x60646a, headColor: 0xffeec8,
+    dayIntensity: 0.35, nightIntensity: 2.2, pulseAmp: 0.15
+  }
+};
+export const FREIBAD_P68_LAYOUT = {
+  site: {
+    id: 'freibad-hesepe', label: 'Freibad Hesepe',
+    x: 55, z: 105, ry: 0, footprintR: 22.02, roadDistM: 35, trackDistM: 305,
+    footprint: { hw: 17, hd: 14 }
+  },
+  pool: {
+    id: 'freibad-becken', label: 'Freibad-Becken 20 x 10 m mit Wasser und Bahnen',
+    x: 53, z: 102, ry: 0, footprintR: 11.18, roadDistM: 38, trackDistM: 307,
+    footprint: { hw: 10, hd: 5 }
+  },
+  startingBlocks: [
+    {
+      id: 'startblock-1', label: 'Startblock 1 am Freibad',
+      x: 42.1, z: 99, ry: 0, footprintR: 0.6, roadDistM: 41, trackDistM: 317.9,
+      footprint: { hw: 0.45, hd: 0.4 }
+    },
+    {
+      id: 'startblock-2', label: 'Startblock 2 am Freibad',
+      x: 42.1, z: 102, ry: 0, footprintR: 0.6, roadDistM: 38, trackDistM: 317.9,
+      footprint: { hw: 0.45, hd: 0.4 }
+    },
+    {
+      id: 'startblock-3', label: 'Startblock 3 am Freibad',
+      x: 42.1, z: 105, ry: 0, footprintR: 0.6, roadDistM: 35, trackDistM: 317.9,
+      footprint: { hw: 0.45, hd: 0.4 }
+    }
+  ],
+  divingTower: {
+    id: 'sprungturm', label: 'Sprungturm mit Brett am Freibad',
+    x: 65.5, z: 102, ry: 0, footprintR: 1.5, roadDistM: 38, trackDistM: 294.5,
+    footprint: { hw: 1.1, hd: 1.0 }
+  },
+  lifeguardChair: {
+    id: 'rettungsschwimmerstuhl', label: 'Rettungsschwimmerstuhl am Freibad',
+    x: 48, z: 110, ry: 0, footprintR: 1.2, roadDistM: 30, trackDistM: 312,
+    footprint: { hw: 0.9, hd: 0.7 }
+  },
+  cabins: [
+    {
+      id: 'umkleidekabine-1', label: 'Umkleidekabine 1 am Freibad',
+      x: 47, z: 93.5, ry: 0, footprintR: 1.1, roadDistM: 46.5, trackDistM: 313,
+      footprint: { hw: 0.75, hd: 0.75 }
+    },
+    {
+      id: 'umkleidekabine-2', label: 'Umkleidekabine 2 am Freibad',
+      x: 48.6, z: 93.5, ry: 0, footprintR: 1.1, roadDistM: 46.5, trackDistM: 311.4,
+      footprint: { hw: 0.75, hd: 0.75 }
+    },
+    {
+      id: 'umkleidekabine-3', label: 'Umkleidekabine 3 am Freibad',
+      x: 50.2, z: 93.5, ry: 0, footprintR: 1.1, roadDistM: 46.5, trackDistM: 309.8,
+      footprint: { hw: 0.75, hd: 0.75 }
+    }
+  ],
+  shower: {
+    id: 'dusche', label: 'Dusche als Rohrbogen am Freibad',
+    x: 43.5, z: 94.5, ry: 0, footprintR: 1.1, roadDistM: 45.5, trackDistM: 316.5,
+    footprint: { hw: 0.9, hd: 0.5 }
+  },
+  volleyball: {
+    id: 'beachvolleyball', label: 'Beachvolleyball auf Sandplatz am Freibad',
+    x: 59, z: 113.5, ry: 0, footprintR: 7.83, roadDistM: 26.5, trackDistM: 301,
+    footprint: { hw: 7, hd: 3.5 }
+  },
+  entranceSign: {
+    id: 'eingangsschild', label: 'Eingangsschild am Freibad',
+    x: 43, z: 117.5, ry: 0, footprintR: 1.7, roadDistM: 22.5, trackDistM: 317,
+    footprint: { hw: 1.6, hd: 0.5 }
+  },
+  lamps: [
+    {
+      id: 'badleuchte-1', label: 'Badleuchte Nordwest',
+      x: 40, z: 93, ry: 0, footprintR: 0.4, roadDistM: 47, trackDistM: 320,
+      footprint: { hw: 0.3, hd: 0.3 }
+    },
+    {
+      id: 'badleuchte-2', label: 'Badleuchte Nordost',
+      x: 70, z: 93, ry: 0, footprintR: 0.4, roadDistM: 47, trackDistM: 290,
+      footprint: { hw: 0.3, hd: 0.3 }
+    },
+    {
+      id: 'badleuchte-3', label: 'Badleuchte Suedost',
+      x: 70, z: 117, ry: 0, footprintR: 0.4, roadDistM: 23, trackDistM: 290,
+      footprint: { hw: 0.3, hd: 0.3 }
+    }
+  ]
+};
+export function freibadP68GlowAt(hour) {
+  return ruralLightOnAt(hour)
+    ? FREIBAD_P68_CFG.lamps.nightIntensity
+    : FREIBAD_P68_CFG.lamps.dayIntensity;
+}
+
+/* Freibad als EINE Gruppe `hesepe-freibad-p68`
+   (userData.isDynamicEffect = true, 0 PointLights) mit
+   16 Untergruppen (Becken, 3 Startbloecke, Sprungturm,
+   Rettungsschwimmerstuhl, 3 Kabinen, Dusche, Volleyball,
+   Zaun, Eingangsschild und 3 Badleuchten). Jede
+   Untergruppe steht exakt auf heightAt(x, z) (Standard:
+   groundHeightAt) relativ zur Anlagenmitte und traegt
+   kind/id/label/x/z/ry/groundY/Fussabdruck in ihren
+   userData. Leuchtenkoepfe und Schildstreifen werden von
+   updateFreibadP68 ueber freibadP68GlowAt plus feinem
+   elapsed-Puls geschaltet. */
+export function createFreibadP68(heightAt = groundHeightAt) {
+  const hAt = typeof heightAt === 'function' ? heightAt : groundHeightAt;
+  const C = FREIBAD_P68_CFG;
+  const L = FREIBAD_P68_LAYOUT;
+  const root = new THREE.Group();
+  root.name = 'hesepe-freibad-p68';
+  root.userData.isDynamicEffect = true;
+  const siteGy = hAt(L.site.x, L.site.z);
+  root.position.set(L.site.x, siteGy, L.site.z);
+  const part = (parent, w, h, d, mat, x, y, z, ry = 0) => {
+    const m = boxMesh(parent, w, h, d, mat, x, y, z, ry);
+    m.castShadow = true;
+    return m;
+  };
+  const sub = (parent, name, def, kind, extra = {}) => {
+    const gy = hAt(def.x, def.z);
+    const g = new THREE.Group();
+    g.name = name;
+    g.userData = {
+      isDynamicEffect: true, isFreibadP68: true, kind, id: def.id, label: def.label,
+      x: def.x, z: def.z, ry: def.ry, groundY: gy,
+      footprint: def.footprint, footprintR: def.footprintR,
+      roadDistM: def.roadDistM, trackDistM: def.trackDistM, ...extra
+    };
+    g.position.set(def.x - L.site.x, gy - siteGy, def.z - L.site.z);
+    g.rotation.y = def.ry || 0;
+    parent.add(g);
+    return g;
+  };
+  const cyl = (parent, name, rTop, rBot, h, mat, x, y, z, seg = 14) => {
+    const m = new THREE.Mesh(new THREE.CylinderGeometry(rTop, rBot, h, seg), mat);
+    m.name = name;
+    m.position.set(x, y, z);
+    m.castShadow = true;
+    m.receiveShadow = true;
+    parent.add(m);
+    return m;
+  };
+  const glowMat = (colorHex, emissiveHex, dayIntensity) => new THREE.MeshStandardMaterial({
+    color: colorHex, emissive: emissiveHex, emissiveIntensity: dayIntensity,
+    roughness: 0.4, metalness: 0
+  });
+  /* ----- (1) Becken 20 x 10 m, Rand 0,45 m, Wasser 0,32 m ----- */
+  const P = C.pool;
+  const poolGy = hAt(L.pool.x, L.pool.z);
+  const pool = sub(root, 'freibad-becken-p68', L.pool, 'becken', {
+    topY: poolGy + P.rimTopY, rimTopY: poolGy + P.rimTopY,
+    waterTopY: poolGy + P.waterTopY, waterBottomY: poolGy + P.waterBottomY,
+    laneTopY: poolGy + P.laneTopY
+  });
+  const rimMat = stdMat(P.rimColor, 0.9, 0);
+  const waterMat = stdMat(P.waterColor, 0.18, 0.15);
+  const laneMat = stdMat(P.laneColor, 0.7, 0);
+  const deckMat = stdMat(P.deckColor, 0.95, 0);
+  const poolBox = (name, w, h, d, mat, x, cy, z) => {
+    const m = part(pool, w, h, d, mat, x, cy, z);
+    m.name = name;
+    return m;
+  };
+  poolBox('freibad-p68-beckenrand-nord', P.w, P.rimH, P.rimT, rimMat, 0, P.rimH / 2, -(P.d / 2 - P.rimT / 2));
+  poolBox('freibad-p68-beckenrand-sued', P.w, P.rimH, P.rimT, rimMat, 0, P.rimH / 2, P.d / 2 - P.rimT / 2);
+  poolBox('freibad-p68-beckenrand-west', P.rimT, P.rimH, P.waterD, rimMat, -(P.w / 2 - P.rimT / 2), P.rimH / 2, 0);
+  poolBox('freibad-p68-beckenrand-ost', P.rimT, P.rimH, P.waterD, rimMat, P.w / 2 - P.rimT / 2, P.rimH / 2, 0);
+  poolBox('freibad-p68-wasser', P.waterW, P.waterTopY - P.waterBottomY, P.waterD, waterMat, 0, (P.waterTopY + P.waterBottomY) / 2, 0);
+  [-4.5, -1.5, 1.5, 4.5].forEach((lz, li) => {
+    poolBox(`freibad-p68-bahnlinie-${li + 1}`, P.laneLength, 0.03, P.laneWidth, laneMat, 0, P.waterTopY + 0.015, lz);
+  });
+  poolBox('freibad-p68-sonnendeck-sued', 19, P.deckH, 1.8, deckMat, 0, P.deckH / 2, 6.0);
+  poolBox('freibad-p68-sonnendeck-nord', 19, P.deckH, 1.2, deckMat, 0, P.deckH / 2, -5.7);
+  poolBox('freibad-p68-sonnendeck-ost', 1.4, P.deckH, 9, deckMat, 10.7, P.deckH / 2, 0);
+  /* ----- (2) 3 Startbloecke 0,5 x 0,6 m, 0,75 m hoch ----- */
+  const SB = C.startingBlock;
+  const blockBodyMat = stdMat(SB.bodyColor, 0.85, 0);
+  const blockTopMat = stdMat(SB.topColor, 0.6, 0.05);
+  for (const def of L.startingBlocks) {
+    const gy = hAt(def.x, def.z);
+    const g = sub(root, `freibad-${def.id}-p68`, def, 'startblock', { topY: gy + SB.height });
+    const bBody = part(g, SB.sizeX, 0.67, SB.sizeZ, blockBodyMat, 0, 0.335, 0);
+    bBody.name = `freibad-p68-${def.id}-koerper`;
+    const bTop = part(g, 0.65, 0.08, 0.7, blockTopMat, 0, 0.71, 0);
+    bTop.name = `freibad-p68-${def.id}-platte`;
+  }
+  /* ----- (3) Sprungturm: Plattform 3,00 m, Brett 2,50 m ----- */
+  const T = C.divingTower;
+  const towerGy = hAt(L.divingTower.x, L.divingTower.z);
+  const tower = sub(root, 'freibad-sprungturm-p68', L.divingTower, 'sprungturm', {
+    topY: towerGy + T.boardTopY, platformY: towerGy + T.platformY,
+    boardTopY: towerGy + T.boardTopY, boardBottomY: towerGy + T.boardBottomY
+  });
+  const towerLegMat = stdMat(T.legColor, 0.5, 0.65);
+  const towerPlatformMat = stdMat(T.platformColor, 0.7, 0.3);
+  const towerBoardMat = stdMat(T.boardColor, 0.7, 0.1);
+  const towerStepMat = stdMat(T.stepColor, 0.5, 0.65);
+  const towerBox = (name, w, h, d, mat, x, cy, z) => {
+    const m = part(tower, w, h, d, mat, x, cy, z);
+    m.name = name;
+    return m;
+  };
+  [[-0.7, -0.7], [0.7, -0.7], [-0.7, 0.7], [0.7, 0.7]].forEach(([lx, lz], li) => {
+    towerBox(`freibad-p68-sprungturm-bein-${li + 1}`, 0.18, T.platformY, 0.18, towerLegMat, lx, T.platformY / 2, lz);
+  });
+  towerBox('freibad-p68-sprungturm-plattform', T.platformSize, 0.15, T.platformSize, towerPlatformMat, 0, T.platformY - 0.075, 0);
+  towerBox('freibad-p68-sprungturm-brett', T.boardLength, 0.08, T.boardWidth, towerBoardMat, -1.85, T.platformY + 0.04, 0);
+  towerBox('freibad-p68-sprungturm-leiter-schiene-1', 0.06, T.platformY, 0.06, towerStepMat, 1.18, T.platformY / 2, -0.25);
+  towerBox('freibad-p68-sprungturm-leiter-schiene-2', 0.06, T.platformY, 0.06, towerStepMat, 1.18, T.platformY / 2, 0.25);
+  for (let si = 0; si < T.stepCount; si++) {
+    towerBox(`freibad-p68-sprungturm-leiter-stufe-${si + 1}`, 0.45, 0.06, 0.5, towerStepMat, 1.18, 0.5 + si * 0.5, 0);
+  }
+  /* ----- (4) Rettungsschwimmerstuhl: Sitz 2,20 m ----- */
+  const LG = C.lifeguardChair;
+  const guardGy = hAt(L.lifeguardChair.x, L.lifeguardChair.z);
+  const guard = sub(root, 'freibad-rettungsschwimmerstuhl-p68', L.lifeguardChair, 'rettungsschwimmerstuhl', {
+    topY: guardGy + 2.9, seatY: guardGy + LG.seatY
+  });
+  const guardLegMat = stdMat(LG.legColor, 0.8, 0.05);
+  const guardSeatMat = stdMat(LG.seatColor, 0.8, 0.05);
+  const guardBackMat = stdMat(LG.backColor, 0.75, 0.05);
+  const guardBox = (name, w, h, d, mat, x, cy, z) => {
+    const m = part(guard, w, h, d, mat, x, cy, z);
+    m.name = name;
+    return m;
+  };
+  [[-0.5, -0.3], [0.5, -0.3], [-0.5, 0.3], [0.5, 0.3]].forEach(([lx, lz], li) => {
+    guardBox(`freibad-p68-rettungsstuhl-bein-${li + 1}`, 0.09, LG.seatY, 0.09, guardLegMat, lx, LG.seatY / 2, lz);
+  });
+  guardBox('freibad-p68-rettungsstuhl-sitz', LG.seatW, 0.08, LG.seatD, guardSeatMat, 0, LG.seatY - 0.04, 0);
+  guardBox('freibad-p68-rettungsstuhl-lehne', LG.seatW, 0.7, 0.08, guardBackMat, 0, LG.seatY + 0.35, 0.36);
+  guardBox('freibad-p68-rettungsstuhl-fussauflage', 1.0, 0.06, 0.3, guardSeatMat, 0, 0.9, -0.5);
+  [0.6, 1.2, 1.8].forEach((ry, ri) => {
+    guardBox(`freibad-p68-rettungsstuhl-sprosse-${ri + 1}`, 1.0, 0.06, 0.18, guardLegMat, 0, ry, -0.45);
+  });
+  /* ----- (5) 3 Umkleidekabinen 1,2 x 1,2 m, 2,30 m ----- */
+  const CB = C.cabin;
+  const cabinWallMat = stdMat(CB.wallColor, 0.9, 0);
+  const cabinRoofMat = stdMat(CB.roofColor, 0.7, 0.1);
+  const cabinDoorMat = stdMat(CB.doorColor, 0.7, 0.05);
+  for (const def of L.cabins) {
+    const gy = hAt(def.x, def.z);
+    const g = sub(root, `freibad-${def.id}-p68`, def, 'umkleidekabine', { topY: gy + CB.height });
+    const cBody = part(g, CB.size, CB.bodyH, CB.size, cabinWallMat, 0, CB.bodyH / 2, 0);
+    cBody.name = `freibad-p68-${def.id}-koerper`;
+    const cRoof = part(g, 1.4, 0.1, 1.4, cabinRoofMat, 0, CB.bodyH + 0.05, 0);
+    cRoof.name = `freibad-p68-${def.id}-dach`;
+    const cDoor = part(g, CB.doorW, CB.doorH, 0.06, cabinDoorMat, 0, CB.doorH / 2, CB.size / 2 + 0.03);
+    cDoor.name = `freibad-p68-${def.id}-tuer`;
+  }
+  /* ----- (6) Dusche als Rohrbogen ----- */
+  const SH = C.shower;
+  const showerGy = hAt(L.shower.x, L.shower.z);
+  const shower = sub(root, 'freibad-dusche-p68', L.shower, 'dusche', { topY: showerGy + SH.height + SH.pipeRadius + 0.025 });
+  const showerPipeMat = stdMat(SH.pipeColor, 0.35, 0.8);
+  const showerHeadMat = stdMat(SH.headColor, 0.4, 0.8);
+  const showerBase = part(shower, 1.8, 0.06, 0.8, stdMat(SH.baseColor, 0.95, 0), 0, 0.03, 0);
+  showerBase.name = 'freibad-p68-dusche-sockel';
+  cyl(shower, 'freibad-p68-dusche-rohr-links', SH.pipeRadius, SH.pipeRadius, SH.height, showerPipeMat, -SH.span / 2, SH.height / 2, 0);
+  cyl(shower, 'freibad-p68-dusche-rohr-rechts', SH.pipeRadius, SH.pipeRadius, SH.height, showerPipeMat, SH.span / 2, SH.height / 2, 0);
+  const showerTop = cyl(shower, 'freibad-p68-dusche-rohr-quer', SH.pipeRadius, SH.pipeRadius, SH.span, showerPipeMat, 0, SH.height, 0);
+  showerTop.rotation.z = Math.PI / 2;
+  cyl(shower, 'freibad-p68-dusche-kopf', 0.18, 0.18, 0.05, showerHeadMat, 0, SH.height - 0.075, 0);
+  /* ----- (7) Beachvolleyball: Sand, Pfosten 2,24 m, Netz ----- */
+  const V = C.volleyball;
+  const volleyGy = hAt(L.volleyball.x, L.volleyball.z);
+  const volleyball = sub(root, 'freibad-beachvolleyball-p68', L.volleyball, 'beachvolleyball', {
+    topY: volleyGy + V.postH, netTopY: volleyGy + V.netTopY, netBottomY: volleyGy + V.netBottomY
+  });
+  const sandBox = part(volleyball, V.sandW, V.sandH, V.sandD, stdMat(V.sandColor, 1.0, 0), 0, V.sandH / 2, 0);
+  sandBox.name = 'freibad-p68-volleyball-sandplatz';
+  const volleyPostMat = stdMat(V.postColor, 0.85, 0);
+  [-V.postSpacing / 2, V.postSpacing / 2].forEach((px, pi) => {
+    cyl(volleyball, `freibad-p68-volleyball-pfosten-${pi + 1}`, 0.06, 0.06, V.postH, volleyPostMat, px, V.postH / 2, 0);
+  });
+  const netMesh = part(volleyball, V.postSpacing, V.netH, 0.04, stdMat(V.netColor, 0.9, 0), 0, (V.netTopY + V.netBottomY) / 2, 0);
+  netMesh.name = 'freibad-p68-volleyball-netzband';
+  /* ----- (8) Zaun 34 x 28 m, Hoehe 1,80 m, Torluecke 3,0 m ----- */
+  const F = C.fence;
+  const fence = new THREE.Group();
+  fence.name = 'freibad-zaun-p68';
+  fence.userData = {
+    isDynamicEffect: true, isFreibadP68: true, kind: 'zaun',
+    id: L.site.id, label: L.site.label,
+    x: L.site.x, z: L.site.z, ry: 0, groundY: siteGy,
+    footprint: L.site.footprint, footprintR: L.site.footprintR,
+    roadDistM: L.site.roadDistM, trackDistM: L.site.trackDistM,
+    topY: siteGy + F.height, gateTopY: siteGy + 1.6
+  };
+  root.add(fence);
+  const fencePostMat = stdMat(F.postColor, 0.45, 0.7);
+  const fenceMeshMat = stdMat(F.meshColor, 0.5, 0.65);
+  const fenceGateMat = stdMat(F.gateColor, 0.5, 0.65);
+  const fBox = (name, w, h, d, mat, x, cy, z, ry = 0) => {
+    const m = part(fence, w, h, d, mat, x, cy, z, ry);
+    m.name = name;
+    return m;
+  };
+  fBox('freibad-p68-zaun-nord', F.hw * 2, F.height, 0.05, fenceMeshMat, 0, F.height / 2, -F.hd);
+  fBox('freibad-p68-zaun-west', 0.05, F.height, F.hd * 2, fenceMeshMat, -F.hw, F.height / 2, 0);
+  fBox('freibad-p68-zaun-ost', 0.05, F.height, F.hd * 2, fenceMeshMat, F.hw, F.height / 2, 0);
+  fBox('freibad-p68-zaun-sued-west', F.gateX0 + F.hw, F.height, 0.05, fenceMeshMat, (-F.hw + F.gateX0) / 2, F.height / 2, F.hd);
+  fBox('freibad-p68-zaun-sued-ost', F.hw - F.gateX1, F.height, 0.05, fenceMeshMat, (F.gateX1 + F.hw) / 2, F.height / 2, F.hd);
+  fBox('freibad-p68-zaun-tor', F.gateW, 1.6, 0.06, fenceGateMat, F.gateX1 + 0.9, 0.8, F.hd + 0.9, 0.8);
+  const postPts = [];
+  for (const px of [-17, -12, -7, -2, 3, 8, 13, 17]) postPts.push([px, -F.hd]);
+  for (const px of [-17, -13.5, -10.5, -5, 0, 5, 10, 15, 17]) postPts.push([px, F.hd]);
+  for (const pz of [-9, -4, 1, 6, 11]) { postPts.push([-F.hw, pz]); postPts.push([F.hw, pz]); }
+  postPts.forEach(([px, pz], pi) => {
+    fBox(`freibad-p68-zaun-pfosten-${pi + 1}`, 0.09, F.height, 0.09, fencePostMat, px, F.height / 2, pz);
+  });
+  /* ----- (9) Eingangsschild mit leuchtendem Streifen ----- */
+  const SG = C.entranceSign;
+  const signGy = hAt(L.entranceSign.x, L.entranceSign.z);
+  const sign = sub(root, 'freibad-eingangsschild-p68', L.entranceSign, 'eingangsschild', {
+    topY: signGy + SG.postH, panelBottomY: signGy + SG.panelBottomY, panelTopY: signGy + SG.panelTopY
+  });
+  const signPostMat = stdMat(SG.postColor, 0.85, 0);
+  const signPanelMat = stdMat(SG.panelColor, 0.6, 0.1);
+  const signStripeMat = glowMat(SG.stripeColor, 0xfff2d8, SG.dayIntensity);
+  const signBox = (name, w, h, d, mat, x, cy, z, glow) => {
+    const m = part(sign, w, h, d, mat, x, cy, z);
+    m.name = name;
+    if (glow) {
+      m.castShadow = false;
+      m.userData = {
+        isFreibadP68: true, isFreibadP68Glow: true,
+        kind: 'schildStreifen', id: L.entranceSign.id,
+        bottomY: cy - h / 2, topY: cy + h / 2
+      };
+    }
+    return m;
+  };
+  signBox('freibad-p68-schild-pfosten-1', 0.12, SG.postH, 0.12, signPostMat, -1.2, SG.postH / 2, 0);
+  signBox('freibad-p68-schild-pfosten-2', 0.12, SG.postH, 0.12, signPostMat, 1.2, SG.postH / 2, 0);
+  signBox('freibad-p68-schild-tafel', SG.panelW, SG.panelH, 0.08, signPanelMat, 0, (SG.panelBottomY + SG.panelTopY) / 2, 0);
+  signBox('freibad-p68-schild-leuchtstreifen', 2.6, 0.18, 0.04, signStripeMat, 0, SG.panelTopY - 0.2, 0.06, true);
+  /* ----- (10) 3 Badleuchten, Koepfe 2,80..3,00 m ----- */
+  const LP = C.lamps;
+  const lampPostMat = stdMat(LP.postColor, 0.5, 0.65);
+  const lampHeadMat = glowMat(LP.headColor, 0xffeec8, LP.dayIntensity);
+  const lampGroundY = [];
+  for (const def of L.lamps) {
+    const gy = hAt(def.x, def.z);
+    lampGroundY.push(gy);
+    const g = sub(root, `freibad-${def.id}-p68`, def, 'badleuchte', {
+      topY: gy + LP.totalH,
+      headBottomY: gy + LP.headY0, headTopY: gy + LP.headY1
+    });
+    const post = part(g, 0.16, LP.shaftTopY, 0.16, lampPostMat, 0, LP.shaftTopY / 2, 0);
+    post.name = `freibad-p68-${def.id}-mast`;
+    const head = part(g, 0.5, LP.headY1 - LP.headY0, 0.5, lampHeadMat,
+      0, (LP.headY0 + LP.headY1) / 2, 0);
+    head.name = `freibad-p68-${def.id}-armatur`;
+    head.castShadow = false;
+    head.userData = {
+      isFreibadP68: true, isFreibadP68Glow: true,
+      kind: 'leuchtenArmatur', id: def.id, bottomY: LP.headY0, topY: LP.headY1
+    };
+  }
+  root.userData.groupCount = root.children.length;
+  root.userData.poolCount = 1;
+  root.userData.startingBlockCount = L.startingBlocks.length;
+  root.userData.laneLineCount = P.laneCount;
+  root.userData.divingTowerCount = 1;
+  root.userData.lifeguardChairCount = 1;
+  root.userData.cabinCount = L.cabins.length;
+  root.userData.showerCount = 1;
+  root.userData.volleyballCount = 1;
+  root.userData.fenceCount = 1;
+  root.userData.gateCount = 1;
+  root.userData.entranceSignCount = 1;
+  root.userData.lampCount = L.lamps.length;
+  root.userData.siteGroundY = siteGy;
+  root.userData.poolGroundY = poolGy;
+  root.userData.towerGroundY = towerGy;
+  root.userData.guardGroundY = guardGy;
+  root.userData.showerGroundY = showerGy;
+  root.userData.volleyGroundY = volleyGy;
+  root.userData.signGroundY = signGy;
+  root.userData.lampGroundY = lampGroundY;
+  root.userData.signMaterials = [signStripeMat];
+  root.userData.lampMaterials = [lampHeadMat];
+  root.traverse((o) => { o.userData.isDynamicEffect = true; });
+  return root;
+}
+
+/* Schaltet Badleuchten und Schildstreifen ueber
+   freibadP68GlowAt (tags 0,35, abends/nachts 2,2) mit
+   feinem Puls ueber elapsed (+-0,15, 2,1 rad/s, bei
+   elapsed 0 exakt der Basiswert). step wird wie bei
+   den Nachbar-Pfeilern nur als Takt-Eingabe angenommen
+   und nicht fuer die Intensitaet benoetigt. 0 neue
+   PointLights. Nicht-finite Werte fallen auf Tag
+   (12:00 Uhr) bzw. 0 s zurueck. Ohne Baum: Zaehler 0,
+   die Intensitaeten trotzdem als reine Regeln
+   zurueckgegeben. */
+export function updateFreibadP68(p68, step, hour, elapsed) {
+  const baseIntensity = freibadP68GlowAt(hour);
+  const eRaw = Number(elapsed);
+  const eNorm = Number.isFinite(eRaw) ? eRaw : 0;
+  const pulse = FREIBAD_P68_CFG.lamps.pulseAmp * Math.sin(eNorm * 2.1);
+  const glowIntensity = Math.max(0, baseIntensity + pulse);
+  let glowFaces = 0;
+  if (p68 && typeof p68.traverse === 'function') {
+    p68.traverse((o) => {
+      if (!o || !o.userData || !o.material || !('emissiveIntensity' in o.material)) return;
+      if (o.userData.isFreibadP68Glow) {
+        o.material.emissiveIntensity = glowIntensity;
+        glowFaces++;
+      }
+    });
+  }
+  return { glowFaces, glowIntensity, baseIntensity, pulse };
+}
+
 export function buildHesepeWorld(opts = {}) {
   const W = HESEPE_WORLD;
   const addObstacle = typeof opts.addObstacle === 'function' ? opts.addObstacle : () => {};
@@ -30402,6 +32301,132 @@ export function buildHesepeWorld(opts = {}) {
     addBulliBlocker(def.x, def.z, 0.5);
   }
 
+  /* Grafik-Detail Pfeiler 66 (Web, 1:1-Massstab): Bauhof mit
+     Lagerhalle (14 x 8 m, Rolltor 3,4 x 3,2 m, First 5,80 m),
+     Buero-Anbau, Silo (7,50 m), Salzhaufen, 2 Dumpern,
+     2 Containern, 2 Rohrstapeln, Zaun mit Tor und 2 Hofleuchten
+     bei (120, -10) als EINE Gruppe ausserhalb des statischen
+     Budgets (isDynamicEffect), 0 PointLights. Fenster und
+     Leuchten folgen im Tick der Stunde mit feinem elapsed-Puls.
+     Halle, Silo, Salz, Dumper, Container, Rohrstapel und
+     Leuchten bekommen Hindernis-Kreise; Fahrbahnmitten, Gleisachse
+     (Kante >= 11 m) und Bestands-Pfeiler (Mitte >= 25 m) bleiben frei. */
+  const bauhofP66 = createBauhofP66(groundHeightAt);
+  group.add(bauhofP66);
+  addObstacle(BAUHOF_P66_LAYOUT.hall.x, BAUHOF_P66_LAYOUT.hall.z, 4.0);
+  addBulliBlocker(BAUHOF_P66_LAYOUT.hall.x, BAUHOF_P66_LAYOUT.hall.z, 4.2);
+  addObstacle(BAUHOF_P66_LAYOUT.office.x, BAUHOF_P66_LAYOUT.office.z, 1.7);
+  addBulliBlocker(BAUHOF_P66_LAYOUT.office.x, BAUHOF_P66_LAYOUT.office.z, 1.9);
+  addObstacle(BAUHOF_P66_LAYOUT.silo.x, BAUHOF_P66_LAYOUT.silo.z, 1.9);
+  addBulliBlocker(BAUHOF_P66_LAYOUT.silo.x, BAUHOF_P66_LAYOUT.silo.z, 2.1);
+  addObstacle(BAUHOF_P66_LAYOUT.saltHeap.x, BAUHOF_P66_LAYOUT.saltHeap.z, 2.4);
+  addBulliBlocker(BAUHOF_P66_LAYOUT.saltHeap.x, BAUHOF_P66_LAYOUT.saltHeap.z, 2.6);
+  for (const def of BAUHOF_P66_LAYOUT.dumpers) {
+    addObstacle(def.x, def.z, 1.8);
+    addBulliBlocker(def.x, def.z, 2.0);
+  }
+  for (const def of BAUHOF_P66_LAYOUT.containers) {
+    addObstacle(def.x, def.z, 3.0);
+    addBulliBlocker(def.x, def.z, 3.2);
+  }
+  for (const def of BAUHOF_P66_LAYOUT.pipeStacks) {
+    addObstacle(def.x, def.z, 2.0);
+    addBulliBlocker(def.x, def.z, 2.2);
+  }
+  for (const def of BAUHOF_P66_LAYOUT.lamps) {
+    addObstacle(def.x, def.z, 0.3);
+    addBulliBlocker(def.x, def.z, 0.5);
+  }
+
+  /* Grafik-Detail Pfeiler 65 (Web, 1:1-Massstab): Wasserturm
+     mit 4 Beinen, Tank (r 3,20 m, 14,50 bis 18,60 m) und
+     Kegeldach bis 20,20 m, Ventilhaeuschen, Schildtafel und
+     2 Hofleuchten bei (80, -40) als EINE Gruppe ausserhalb
+     des statischen Budgets (isDynamicEffect), 0 PointLights.
+     Hofleuchten folgen im Tick der Stunde mit feinem
+     elapsed-Puls. Turm, Ventilhaeuschen, Schild und Leuchten
+     bekommen Hindernis-Kreise; Fahrbahnmitten, Gleisachse
+     (Kante >= 11 m) und Bestands-Pfeiler (Mitte >= 25 m)
+     bleiben frei. */
+  const wasserturmP65 = createWasserturmP65(groundHeightAt);
+  group.add(wasserturmP65);
+  addObstacle(WASSERTURM_P65_LAYOUT.tower.x, WASSERTURM_P65_LAYOUT.tower.z, 3.2);
+  addBulliBlocker(WASSERTURM_P65_LAYOUT.tower.x, WASSERTURM_P65_LAYOUT.tower.z, 3.4);
+  addObstacle(WASSERTURM_P65_LAYOUT.valveHouse.x, WASSERTURM_P65_LAYOUT.valveHouse.z, 1.8);
+  addBulliBlocker(WASSERTURM_P65_LAYOUT.valveHouse.x, WASSERTURM_P65_LAYOUT.valveHouse.z, 2.0);
+  addObstacle(WASSERTURM_P65_LAYOUT.sign.x, WASSERTURM_P65_LAYOUT.sign.z, 0.9);
+  addBulliBlocker(WASSERTURM_P65_LAYOUT.sign.x, WASSERTURM_P65_LAYOUT.sign.z, 1.1);
+  for (const def of WASSERTURM_P65_LAYOUT.lamps) {
+    addObstacle(def.x, def.z, 0.3);
+    addBulliBlocker(def.x, def.z, 0.5);
+  }
+
+  /* Grafik-Detail Pfeiler 67 (Web, 1:1-Massstab): Turmwindmuehle
+     (Turm 11,00 m, Kappe bis 13,20 m, Galerie bei 6,50 m r 5,20 m,
+     4 Segel mit 13,00 m Spanne an der Nabe bei 9,50 m) mit
+     Muehlstein-Anbau, Getreidekarren, Mehlsaecken, Zaunstueck und
+     2 Hofleuchten bei (160, -10) als EINE Gruppe ausserhalb des
+     statischen Budgets (isDynamicEffect), 0 PointLights. Fenster
+     und Leuchten folgen im Tick der Stunde mit feinem Puls, das
+     Segelkreuz dreht langsam ueber dt. Turm, Anbau, Karren, Saecke
+     und Leuchten bekommen Hindernis-Kreise; Fahrbahnmitten
+     (Segelspitzen mit 6,50 m Radius eingeschlossen), Gleisachse
+     (Kante >= 11 m) und Bestands-Pfeiler (Mitte >= 25 m) bleiben frei. */
+  const windmuehleP67 = createWindmuehleP67(groundHeightAt);
+  group.add(windmuehleP67);
+  addObstacle(WINDMUEHLE_P67_LAYOUT.tower.x, WINDMUEHLE_P67_LAYOUT.tower.z, 4.4);
+  addBulliBlocker(WINDMUEHLE_P67_LAYOUT.tower.x, WINDMUEHLE_P67_LAYOUT.tower.z, 4.6);
+  addObstacle(WINDMUEHLE_P67_LAYOUT.annex.x, WINDMUEHLE_P67_LAYOUT.annex.z, 2.2);
+  addBulliBlocker(WINDMUEHLE_P67_LAYOUT.annex.x, WINDMUEHLE_P67_LAYOUT.annex.z, 2.4);
+  addObstacle(WINDMUEHLE_P67_LAYOUT.cart.x, WINDMUEHLE_P67_LAYOUT.cart.z, 2.4);
+  addBulliBlocker(WINDMUEHLE_P67_LAYOUT.cart.x, WINDMUEHLE_P67_LAYOUT.cart.z, 2.6);
+  addObstacle(WINDMUEHLE_P67_LAYOUT.sacks.x, WINDMUEHLE_P67_LAYOUT.sacks.z, 1.3);
+  addBulliBlocker(WINDMUEHLE_P67_LAYOUT.sacks.x, WINDMUEHLE_P67_LAYOUT.sacks.z, 1.5);
+  for (const def of WINDMUEHLE_P67_LAYOUT.lamps) {
+    addObstacle(def.x, def.z, 0.3);
+    addBulliBlocker(def.x, def.z, 0.5);
+  }
+
+  /* Grafik-Detail Pfeiler 68 (Web, 1:1-Massstab): Freibad mit
+     Beckenrand (0,45 m), Wasser (0,32 m), 3 Startbloecken,
+     Sprungturm (Plattform 3,00 m, Brett 2,50 m), Rettungsstuhl
+     (Sitz 2,20 m), 3 Umkleidekabinen (2,30 m), Dusche,
+     Volleyball-Sandplatz, Zaun mit Tor, Eingangsschild und
+     3 Badleuchten bei (55, 105) als EINE Gruppe ausserhalb
+     des statischen Budgets (isDynamicEffect), 0 PointLights.
+     Leuchten und Schildstreifen folgen im Tick der Stunde
+     mit feinem elapsed-Puls. Becken, Bloecke, Turm, Stuhl,
+     Kabinen, Dusche, Volleyball, Schild und Leuchten
+     bekommen Hindernis-Kreise; Fahrbahnmitten, Gleisachse
+     (Kante >= 11 m) und Bestands-Pfeiler (Mitte >= 25 m)
+     bleiben frei. */
+  const freibadP68 = createFreibadP68(groundHeightAt);
+  group.add(freibadP68);
+  addObstacle(FREIBAD_P68_LAYOUT.pool.x, FREIBAD_P68_LAYOUT.pool.z, 6.0);
+  addBulliBlocker(FREIBAD_P68_LAYOUT.pool.x, FREIBAD_P68_LAYOUT.pool.z, 6.2);
+  for (const def of FREIBAD_P68_LAYOUT.startingBlocks) {
+    addObstacle(def.x, def.z, 0.5);
+    addBulliBlocker(def.x, def.z, 0.7);
+  }
+  addObstacle(FREIBAD_P68_LAYOUT.divingTower.x, FREIBAD_P68_LAYOUT.divingTower.z, 1.2);
+  addBulliBlocker(FREIBAD_P68_LAYOUT.divingTower.x, FREIBAD_P68_LAYOUT.divingTower.z, 1.4);
+  addObstacle(FREIBAD_P68_LAYOUT.lifeguardChair.x, FREIBAD_P68_LAYOUT.lifeguardChair.z, 0.8);
+  addBulliBlocker(FREIBAD_P68_LAYOUT.lifeguardChair.x, FREIBAD_P68_LAYOUT.lifeguardChair.z, 1.0);
+  for (const def of FREIBAD_P68_LAYOUT.cabins) {
+    addObstacle(def.x, def.z, 1.0);
+    addBulliBlocker(def.x, def.z, 1.2);
+  }
+  addObstacle(FREIBAD_P68_LAYOUT.shower.x, FREIBAD_P68_LAYOUT.shower.z, 0.6);
+  addBulliBlocker(FREIBAD_P68_LAYOUT.shower.x, FREIBAD_P68_LAYOUT.shower.z, 0.8);
+  addObstacle(FREIBAD_P68_LAYOUT.volleyball.x, FREIBAD_P68_LAYOUT.volleyball.z, 2.0);
+  addBulliBlocker(FREIBAD_P68_LAYOUT.volleyball.x, FREIBAD_P68_LAYOUT.volleyball.z, 2.2);
+  addObstacle(FREIBAD_P68_LAYOUT.entranceSign.x, FREIBAD_P68_LAYOUT.entranceSign.z, 1.0);
+  addBulliBlocker(FREIBAD_P68_LAYOUT.entranceSign.x, FREIBAD_P68_LAYOUT.entranceSign.z, 1.2);
+  for (const def of FREIBAD_P68_LAYOUT.lamps) {
+    addObstacle(def.x, def.z, 0.3);
+    addBulliBlocker(def.x, def.z, 0.5);
+  }
+
   // Ziehende Wolken: 14 Cluster (je 3 weiche Puffs) in EINEM
   // InstancedMesh bei 115..160 m. Der Tick driftet sie langsam im Wind
   // und toent sie nach Tageszeit (Abendrot golden/rosa, nachts dunkel).
@@ -31146,6 +33171,14 @@ export function buildHesepeWorld(opts = {}) {
     updateBlacksmithP63(blacksmithP63, ctx.hour, elapsed);
     /* Stellwerk P64: Fenster/Schild/Laternen/Leuchten folgen der Stunde, feiner Puls ueber elapsed. */
     updateStellwerkP64(stellwerkP64, step, ctx.hour, elapsed);
+    /* Bauhof P66: Buero-Fenster und Hofleuchten folgen der Stunde, feiner Puls ueber elapsed. */
+    updateBauhofP66(bauhofP66, step, ctx.hour, elapsed);
+    /* Wasserturm P65: Hofleuchten folgen der Stunde, feiner Puls ueber elapsed. */
+    updateWasserturmP65(wasserturmP65, step, ctx.hour, elapsed);
+    /* Turmwindmuehle P67: Segelkreuz dreht ueber dt, Fenster/Leuchten folgen der Stunde mit Puls. */
+    updateWindmuehleP67(windmuehleP67, step, ctx.hour, elapsed);
+    /* Freibad P68: Badleuchten und Schildstreifen folgen der Stunde, feiner Puls ueber elapsed. */
+    updateFreibadP68(freibadP68, step, ctx.hour, elapsed);
     storkMesh.visible = dayUp;
     /* Wolken driften immer (auch drinnen unsichtbar durchs Dach) und
        tragen die Tagesfarbe; Bahnuebergang blinkt mit dem RB18. */
@@ -31768,7 +33801,50 @@ export function buildHesepeWorld(opts = {}) {
       craneLanternsP64: 1,
       bufferStopsP64: 1,
       sh0SignalsP64: 1,
-      trackLampsP64: STELLWERK_P64_LAYOUT.lamps.length
+      trackLampsP64: STELLWERK_P64_LAYOUT.lamps.length,
+      bauhofP66: 1,
+      depotHallsP66: 1,
+      officeAnnexesP66: 1,
+      silosP66: 1,
+      saltHeapsP66: 1,
+      dumpersP66: BAUHOF_P66_LAYOUT.dumpers.length,
+      containersP66: BAUHOF_P66_LAYOUT.containers.length,
+      pipeStacksP66: BAUHOF_P66_LAYOUT.pipeStacks.length,
+      fencesP66: 1,
+      gatesP66: 1,
+      yardLampsP66: BAUHOF_P66_LAYOUT.lamps.length,
+      freibadP68: 1,
+      poolsP68: 1,
+      startingBlocksP68: FREIBAD_P68_LAYOUT.startingBlocks.length,
+      divingTowersP68: 1,
+      lifeguardChairsP68: 1,
+      cabinsP68: FREIBAD_P68_LAYOUT.cabins.length,
+      showersP68: 1,
+      volleyballCourtsP68: 1,
+      fencesP68: 1,
+      gatesP68: 1,
+      entranceSignsP68: 1,
+      bathLampsP68: FREIBAD_P68_LAYOUT.lamps.length,
+      windmuehleP67: 1,
+      towerMillsP67: 1,
+      sailsP67: WINDMUEHLE_P67_CFG.sails.sailCount,
+      sailSpanP67: WINDMUEHLE_P67_CFG.sails.span,
+      galleryPostsP67: WINDMUEHLE_P67_CFG.gallery.postCount,
+      windowsP67: 2,
+      fantailsP67: 1,
+      annexesP67: 1,
+      millstonesP67: 3,
+      grainCartsP67: 1,
+      sacksP67: WINDMUEHLE_P67_CFG.sacks.count,
+      fencesP67: 1,
+      yardLampsP67: WINDMUEHLE_P67_LAYOUT.lamps.length,
+      wasserturmP65: 1,
+      waterTowersP65: 1,
+      towerLegsP65: 4,
+      crossBracesP65: 16,
+      valveHousesP65: 1,
+      signBoardsP65: 1,
+      yardLampsP65: WASSERTURM_P65_LAYOUT.lamps.length
     },
     cars: hwCars, bus: busState, train: trainState, birds,
     clouds: cloudClusters, lanternPts,
@@ -31850,6 +33926,10 @@ export function buildHesepeWorld(opts = {}) {
     farmShopP62,
     blacksmithP63,
     stellwerkP64,
+    bauhofP66,
+    wasserturmP65,
+    windmuehleP67,
+    freibadP68,
     rainVisible: () => rainMesh.visible,
     updateHighwayMeshes, updateBirdMeshes, updateCloudMeshes, updateRainMeshes
   };
