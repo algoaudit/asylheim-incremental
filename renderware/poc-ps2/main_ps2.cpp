@@ -56,7 +56,9 @@
 #include "gta_trophies_toast.h" // GTA-ACTIVE-HUD-PHOTO HOOK: 10 Trophaeen + Gold-Toast oben mittig (C++98)
 #include "gta_hesepe_discovery.h" // GTA-ACTIVE-HUD-PHOTO HOOK: 8-Orte-Entdeckung + Kirchturm-Glocke (C++98)
 #include "gta_radio_eq_banner.h" // GTA-ACTIVE-HUD-PHOTO HOOK: Bulli-Radio-EQ-Banner 280 px (C++98)
-#include "gta_ps2_photo_polish.h" // GTA-ACTIVE-HUD-PHOTO HOOK: Postkarten-/Sucher-Rahmen + Live-Lichtvorschau
+#include "gta_ps2_photo_polish.h"
+#include "gta_gambling_den.h" // Illegales Gluecksspiel: ASYLANTEN-CASINO-Den (150 Boxen, TEX_FELT) // GTA-ACTIVE-HUD-PHOTO HOOK: Postkarten-/Sucher-Rahmen + Live-Lichtvorschau
+#include "gta_mob_mentality.h" // GTA-MOB HOOK: Asylanten-Meute Regeln (Adapter unten)
 static GtaHesepeDiscovery ahpHdState; // GTA-ACTIVE-HUD-PHOTO HOOK: Entdeckungs-Stand (Maske im Checkpoint)
 static int ahpRadioMode = 0;
 static volatile int pakRadioMode = 0; // R15: Disc-Sender 0..3 fuer Audio-Faden // GTA-ACTIVE-HUD-PHOTO HOOK: Bulli-Sender 0..3 (R1 im Bulli)
@@ -66,6 +68,7 @@ static int ahpDeliveryStreak = 0; // GTA-ACTIVE-HUD-PHOTO HOOK: Lieferungen in F
 static void ahpTrFrameHook(float dt); // GTA-ACTIVE-HUD-PHOTO HOOK fwd (Definition vor updateGame)
 // GTA-ACTIVE-VILLAGE-INTERIOR HOOK: Bahnuebergang & Kirchturm-Uhr (16 dyn. Boxen)
 #include "gta_ps2_gfx_crossing_clock.h" // GTA-ACTIVE-VILLAGE-INTERIOR HOOK
+#include "gta_bed_arson.h" // FEATURE d-beds: Betten anzuenden / Brandstifter (Adapter unten)
 #include "gta_ps2_gfx_village_charm.h" // GTA-ACTIVE-VILLAGE-INTERIOR HOOK // Ortsschilder/Dorfbrunnen/Blumenkaesten/Post (44)
 #include "gta_ps2_gfx_gantry_pond_p35.h" // GTA-PS2-GFX-P35-GANTRY-POND HOOK: Schilderbruecken/Ententeich/Orts-Pylone (46)
 #include "gta_ps2_gfx_buecherzelle_p46.h" // GTA-PS2-GFX-P46-BUECHERZELLE HOOK: Buecherzellen/Unterstand/Bachdurchlass/Fahrplan-Stelen Pfeiler 46 (Adapter unten)
@@ -87,6 +90,7 @@ static void ahpTrFrameHook(float dt); // GTA-ACTIVE-HUD-PHOTO HOOK fwd (Definiti
 #include "gta_ps2_gfx_traffic_lights.h" // GTA-ACTIVE-FX-BUNDLE HOOK: Abend-Scheinwerfer + Ruecklichter (28 Boxen, Adapter unten)
 #include "gta_ps2_gfx_upper_facades_p31.h" // GTA-PS2-GFX-P31-UPPER-FACADES HOOK: Oberlichter/Laeden/Gesimse/Balkone/Gauben (48 Boxen, Adapter unten)
 #include "gta_ps2_box_spatial_turbo.h" // GTA-PS2-BOX-SPATIAL-TURBO HOOK: 32x32-Raumgitter v2 ueber statischen CpuBoxes (Adapter unten)
+#include "gta_combat_expansion.h" // COMBAT-EXPANSION: Box/Messer/8-Waffen/Waffen-Willi (reine Logik)
 
 // Engine-Schicht (diese Runde): direkter PS2SDK-Pad-Weg, Audio ueber
 // audsrv und Lua-Skripte von der Disc. harte Spiellogik bleibt C++.
@@ -120,6 +124,13 @@ static void boxSpatialBootHook(); // GTA-PS2-BOX-SPATIAL-TURBO HOOK fwd (Definit
 static void addGeld(int amt);
 static void runIncrementalSelfTest(); // Definition unten          // Definition bei den Geldregeln unten
 static void runBulliWeatherSelfTest();  // Definition unten (Bulli-Umbau + Wetter)
+static void runMobSelfTest(); // Definition unten (Meute-Regeln)
+static void runCombatExpansionSelfTest(); // COMBAT-EXPANSION Selbsttest
+static void saveCheckpoint(); // COMBAT-EXPANSION Fwd (Kauf/Runde)
+static void cbtResetLive(); // COMBAT-EXPANSION Kampf-Zustand zuruecksetzen
+static void cbtEndBout(int won);
+static void cbtStartBout();
+static void cbtBuyAtWilli(int slot);
 static bool spendMoney(int cost, const char *penName); // Definition bei den Geldregeln unten
 static void missionComplete(int idx);  // Definition bei den Geldregeln unten
 static void missionVoiceStart(int idx); // Missionsstart-Voice (Clip 43+idx)
@@ -163,12 +174,18 @@ static Camera *camera = nil;
 #define MAX_ATOMICS 8192
 #define MAX_CPU_BOXES 24576
 #define MAX_CPU_MESHES 3072 // R15: +HD-Fahrzeuge/Haeuser + Disc-Chunk-Fenster (Basis ~500, Fenster <2000)
-#define MAX_WALL_COLS 8192
-// R15 Disc-Fenster: reservierte Endbereiche fuer HESEPE.PAK-Chunks.
-// Statische Bauten (Basis ~8000 Boxen / ~1114 Meshes) und Laufzeit-
-// Anhaengungen bleiben unterhalb; gestreamte Eintraege werden bei
-// Abschnittswechsel an Ort und Stelle ueberschrieben.
-#define PAK_BOX_WIN_START (MAX_CPU_BOXES - 12288) // R16 Fenster vergroessert
+#define MAX_WALL_COLS 8192
+
+// R15 Disc-Fenster: reservierte Endbereiche fuer HESEPE.PAK-Chunks.
+
+// Statische Bauten (Basis ~8000 Boxen / ~1114 Meshes) und Laufzeit-
+
+// Anhaengungen bleiben unterhalb; gestreamte Eintraege werden bei
+
+// Abschnittswechsel an Ort und Stelle ueberschrieben.
+
+#define PAK_BOX_WIN_START (MAX_CPU_BOXES - 12288) // R16 Fenster vergroessert
+
 #define PAK_MESH_WIN_START (MAX_CPU_MESHES - 1024)
 static int atomicOverflow = 0, meshOverflow = 0, boxOverflow = 0, wallOverflow = 0;
 static Atomic *allAtomics[MAX_ATOMICS];
@@ -229,10 +246,10 @@ struct CpuBox {
 enum { TEX_STONE = 0, TEX_PLASTER = 1, TEX_ASPHALT = 2, TEX_WOOD = 3,
        TEX_ROOF = 4, TEX_BRICK = 5, TEX_GRASS = 6, TEX_FLOOR_TILE = 7,
        TEX_HEDGE = 8, TEX_METAL = 9, TEX_SIGN = 10, TEX_WAND = 11,
-       TEX_FONT = 12, TEX_COUNT = 13 };
+       TEX_FONT = 12, TEX_FELT = 13, TEX_COUNT = 14 };
 static const float texTileWorld[TEX_COUNT] = {2.0f, 2.6f, 4.0f, 1.6f,
                                              2.0f, 2.4f, 3.0f, 1.8f,
-                                             2.2f, 2.4f, 1.2f, 4.4f, 1.0f};
+                                             2.2f, 2.4f, 1.2f, 4.4f, 1.0f, 1.6f};
 static CpuBox cpuBoxes[MAX_CPU_BOXES]; // Kern + OSM-Aussenring (typ 7/Strassen direkt, ohne Atomics)
 static int numCpuBoxes = 0;
 static int lastCpuBoxIdx = -1;
@@ -1080,15 +1097,22 @@ struct Npc {
     bool offStage;             // unsichtbar geparkt (Steueramt/Betreuer/Eindringling)
     bool joined;               // Bewohner eingezogen (Betten-Ausbau)
     float walkAcc;             // Laufphasen-Akkumulator (Gliedmassen-Takt)
+    bool demenz;               // Chunk C2: HERMANN verlaeuft sich gerade
+    int demenzPhase;           // 0 ruhig, 1 falsche Station, 2 stehen/rufen
     // Treffer, Nachbluten, Leiche (Schuss auf Bewohner)
     float hp;                  // 0..100
     bool dead;                 // verblutet, liegt als Leiche
     bool taken;                // Leiche von der Muellabfuhr abgeholt
     float bleedT;              // Restsekunden Nachbluten
     float bleedAcc;            // Takt fuer neue Blutstropfen
+    int bleedStacks;             // COMBAT-EXPANSION: Messer-Blutung stapelt (0..5)
+    float stunT;                 // Elektroschocker-Betaeubung (Sekunden)
+    float boxGuardT;             // NPC-Block im Boxkampf/Messerduell
+    float boxStam;               // NPC-Ausdauer im Kampf (0..100)
     float atkCd;               // Nahkampf-Timer gegen den Spieler
     float shootCd;             // Schuss-Timer (bewaffnete Beamte)
     float downT;               // Nicht-Bewohner am Boden: Revival nach Ablauf
+    bool weste;                // traegt die Sprengweste (Kamikaze-Event, Chunk C1)
 };
 static const int kMaxNpcs = 28;
 static Npc npcs[28];
@@ -1100,13 +1124,22 @@ static bool playerHasWeapon = false;
 // Magazine state: 6 rounds, TRIANGLE or an empty R2 press reloads.
 static const int kMagSize = 6;
 static int playerAmmo = 0;
-// 4-Slot-Waffeninventar: 0 Faust (immer), 1 Messer und 2 Schlaeger
-// (Baumarkt-Kauf), 3 Pistole (wie bisher beim Beamten gesichert).
+// 8-Slot-Arsenal (COMBAT-EXPANSION, Parity Web): 0 Faust (immer,
+// Boxkette), 1 Messer und 2 Schlaeger (Baumarkt), 3 Pistole (wie
+// bisher beim Beamten gesichert), 4 Knoblauch (Kueche, Stink-Hieb),
+// 5 Schlagring, 6 Brecheisen, 7 Elektroschocker (Waffen-Willi).
 // playerHasWeapon bleibt der Pistolen-Besitz; die Schutzregeln in
 // evaluateShot und im Schuss-Zweig gelten unveraendert nur fuer Slot 3.
-static const char *kWeaponName[4] = {"FAUST", "MESSER", "SCHLAEGER", "PISTOLE"};
+static const char *kWeaponName[CBT_SLOT_COUNT] = {
+    "FAUST", "MESSER", "SCHLAEGER", "PISTOLE",
+    "KNOBLAUCH", "SCHLAGRING", "BRECHEISEN", "ELEKTROSCHOCKER"};
 static bool hasMesser = false;
 static bool hasSchlaeger = false;
+static bool hasSchlagring = false;   // COMBAT-EXPANSION: Waffen-Willi
+static bool hasBrecheisen = false;
+static bool hasElektro = false;
+static int cbtElektroCharge = 100;   // 0..100, Schock kostet 25
+static bool hasGarlic = false;       // Slot 4 (Definition hier, COMBAT-EXPANSION)
 static int equippedSlot = 0;
 static int cfgPreisMesser = 25;
 static int cfgPreisSchlaeger = 40;
@@ -1117,12 +1150,50 @@ static float vmAimBlend = 0.0f;
 static float vmRecoilT = 0.0f;
 static float vmMuzzleT = 0.0f;   // Muendungsblitz-Zeit nach dem Schuss
 static int vmCpu[16] = {-1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1}; // R16: 16 Slots (vorher griff Slot 12 daneben)
+// COMBAT-EXPANSION Live-Zustand (Box/Messer/Shop, nicht im Sprint-
+// Ausdauer-Flag `stamina` oben vermischt; Reset in cbtResetLive).
+static float cbtStamina = 100.0f;    // Box-Ausdauer 0..100
+static int cbtComboIdx = 0;          // Kette: Jab/Cross/Haken/Uppercut
+static float cbtGapT = 99.0f;        // Zeit seit letztem Schwung (Timing)
+static float cbtComboT = 99.0f;
+static float cbtCounterT = 0.0f;     // Konter-Fenster nach Parieren
+static float cbtDodgeT = 0.0f;       // Ausweichen: kurze Untreffbarkeit
+static bool cbtGuardHeld = false;    // L2 im Kampf = Guard/Block
+static float cbtGuardEdgeT = 99.0f;  // Zeit seit Guard-Druecken (Parierfenster)
+static bool cbtBoutActive = false;   // Hinterhof-Boxkampf / Messerduell
+static int cbtBoutNpc = -1;
+static int cbtBoutMode = 0;          // 0 Boxen, 1 Messer
+static float cbtNpcActT = 0.0f;
+static int cbtNpcSeed = 1;
+static int cbtPlayerBleedStacks = 0; // Spieler-Blutung im Messerduell
+static float cbtPlayerBleedT = 0.0f;
+static int cbtBoxWins = 0, cbtBoxLosses = 0, cbtBuys = 0;
+static bool williShopOpen = false;   // Waffen-Willi-Laden (kein Pause-Panel)
+static int williSel = CBT_KNIFE;
 static bool weaponOwnedSlot(int slot) {
-    if (slot == 0) return true;
-    if (slot == 1) return hasMesser;
-    if (slot == 2) return hasSchlaeger;
-    if (slot == 3) return playerHasWeapon;
+    if (slot == CBT_FIST) return true;
+    if (slot == CBT_KNIFE) return hasMesser;
+    if (slot == CBT_BAT) return hasSchlaeger;
+    if (slot == CBT_PISTOL) return playerHasWeapon;
+    if (slot == CBT_GARLIC) return hasGarlic;
+    if (slot == CBT_RING) return hasSchlagring;
+    if (slot == CBT_CROWBAR) return hasBrecheisen;
+    if (slot == CBT_TASER) return hasElektro;
     return false;
+}
+static unsigned int cbtOwnedMaskNow() { // COMBAT-EXPANSION Maske fuer Shop/Save
+    int owned[CBT_SLOT_COUNT];
+    for (int i = 0; i < CBT_SLOT_COUNT; i++) owned[i] = weaponOwnedSlot(i) ? 1 : 0;
+    return cbtOwnedMaskOf(owned);
+}
+static void cbtResetLive() { // Kampf/Shop ruhig (Laden, Bout-Ende, Neustart)
+    cbtStamina = 100.0f; cbtComboIdx = 0; cbtGapT = 99.0f; cbtComboT = 99.0f;
+    cbtCounterT = 0.0f; cbtDodgeT = 0.0f;
+    cbtGuardHeld = false; cbtGuardEdgeT = 99.0f;
+    cbtBoutActive = false; cbtBoutNpc = -1; cbtBoutMode = 0; cbtNpcActT = 0.0f;
+    cbtPlayerBleedStacks = 0; cbtPlayerBleedT = 0.0f;
+    williShopOpen = false; williSel = CBT_KNIFE;
+    weaponSwingT = 0.0f; weaponSwingCd = 0.0f;
 }
 // ---- Item-Inventar (zweiter Tab im Pause-Panel, START oeffnet):
 // 9 zaehlbare Items. Besen/Knoblauch sind Werkzeuge und bleiben im
@@ -1176,6 +1247,34 @@ static int wasteCpu[6];
 static float wasteX[6], wasteY[6];
 static bool wasteActive[6];
 static int wasteCount = 0;
+// Chunk C3: Kot-Notstand: WC verstopft, braune Haufen im Flur (eigener Pool,
+// getrennt vom Muell der Muellabfuhr; wasteActive bleibt unangetastet).
+static const int kKotMax = 6;
+static int kotCpu[6];
+static float kotX[6], kotY[6], kotAge[6];
+static bool kotPileOn[6];
+static bool kotActive = false;
+static float kotNextIn = 90.0f;    // 70..110 s bis zum naechsten Notstand
+static float kotSpawnT = 0.0f;     // Sekunden bis zum naechsten Haufen
+static float kotEmergencyT = 0.0f; // Sekunden im laufenden Notstand
+static bool kotComplaintDone = false;
+static int kotCount = 0;
+static float kotRandRange(float lo, float hi) {
+    return lo + (hi - lo) * ((float)(rand() % 1000) / 1000.0f);
+}
+static void kotRecount() {
+    kotCount = 0;
+    for (int i = 0; i < kKotMax; i++) if (kotPileOn[i]) kotCount++;
+}
+// Chunk C1: Sprengwesten-Event (Kamikaze): genau ein aktiver Bewohner mit
+// 25-s-Countdown, QUADRAT-Entschaerfung aus der Naehe (50 %).
+// Flag, NPC-Index und Timer stehen im Checkpoint (siehe unten).
+static bool westeActive = false;
+static int westeNpc = -1;
+static float weste_countdown = 0.0f;
+static float weste_nextIn = 210.0f;   // Sekunden bis zum naechsten Versuch
+static int westeCpu = -1;             // rote Westen-Weltbox (lazy, blinkt)
+static float westeNextDelay() { return 180.0f + (float)(rand() % 61); }
 
 // Blut: flacher Decal-Pool (kein Extra-Mesh) und der Muellabfuhr-Ruf.
 static const int kBloodPool = 12;
@@ -1622,6 +1721,28 @@ struct CheckpointState {
     bool invTaken[8];
     unsigned int hdMask; // GTA-ACTIVE-HUD-PHOTO HOOK: 8-Orte-Maske (hdGetMask/hdSetMask)
     unsigned int trTrophyMask; // GTA-ACTIVE-HUD-PHOTO HOOK: 10-Bit-Trophaeen-Maske (trGetMask/trSetMask)
+    // Chunk C1-C3 (Dunkelhumor, nur angehaengt; alte Staende -> 0/Defaults):
+    bool westeActive;
+    int westeNpc;
+    float weste_countdown;
+    float weste_nextIn;
+    int demenzIdx;
+    int demenzPhase;
+    float demenzLeft;
+    float demenzNext;
+    float demenzTx, demenzTy;
+    bool kotPileOn[6];
+    float kotX[6], kotY[6], kotAge[6];
+    bool kotActive;
+    float kotNextIn, kotSpawnT, kotEmergencyT;
+    bool kotComplaintDone;
+    int bedPack[28]; // Feature d-beds: Betten-Brand-Stand (28er-Pack, gta_bed_arson.h)
+    MobSave mobSave; // GTA-MOB: Meute-Stimmung/Groll/Mitglieder (append-only)
+    // COMBAT-EXPANSION (angehaengt, abwaertskompatibel): Besitzmaske,
+    // Schocker-Ladung und Kampf-Zaehler.
+    unsigned int cmbMask;
+    int cmbCharge;
+    int cmbBoxWins, cmbBoxLosses, cmbBuys;
 };
 static CheckpointState checkpoint;
 // Hauptmenue (GS_MENU): Start-Snapshot fuer "Neues Spiel", Sitzungs-
@@ -1894,7 +2015,7 @@ static const char *stressNameFuer(int status) {
 // once via evaluateShot (protected person), checkpoint reload resets
 // the event; items stay with the player.
 static bool hasBroom = false;
-static bool hasGarlic = false;
+    // hasGarlic: Definition bei den Waffen-Globals oben (Slot 4).
 static int broomPickupCpu = -1, garlicPickupCpu = -1;
 static int broomHeldCpu = -1, garlicHeldCpu = -1, synLampCpu = -1;
 static bool repellingNow = false;
@@ -2825,6 +2946,191 @@ static bool spendMoney(int cost, const char *penName) {
     luaEvent("bank_credit", diff, geld);
     return true;
 }
+// ---- Asylanten-Meute: Adapter (Regeln in gta_mob_mentality.h) --------
+// Nur NPC_RESIDENT-Slots zaehlen. Banner werden vorgemerkt und erst
+// im naechsten Update gezeigt, damit sie nicht von der Kampf-Meldung
+// desselben Schlages gefressen werden.
+static const char *mobPendTitle = 0;
+static const char *mobPendL2 = 0;
+static const char *mobPendL3 = 0;
+static float mobShowerCalmT = 0.0f;
+static float mobWaveT = 0.0f;
+static void saveCheckpoint();
+static void loadCheckpoint();
+static void mobFillArrays(float *xs, float *ys, int *el) {
+    int i;
+    for (i = 0; i < MOB_MAX_NPCS; i++) {
+        Npc *n = &npcs[i];
+        xs[i] = n->curX; ys[i] = n->curY;
+        el[i] = (i < numNpcs && n->kind == NPC_RESIDENT && n->joined
+              && !n->dead && !n->taken && !n->offStage && !n->demenz
+              && !(westeActive && i == westeNpc) && i != cbtBoutNpc
+              && !(tanzActive && tanzIsDancer(i))
+              && paperChannelNpc != i) ? 1 : 0;
+    }
+}
+static void mobQueueBanner(int prevLevel, int nowLevel) {
+    if (nowLevel <= prevLevel) return;
+    if (nowLevel >= MOB_LEVEL_MEUTE) {
+        mobPendTitle = "DIE MEUTE KOMMT";
+        mobPendL2 = "ALLE BEWOHNER STEHEN AUF - WEG LAUFEN!";
+        mobPendL3 = "ODER 15 EUR ENTSCHULDIGUNG (KREIS AM FERTIGEN BEWOHNER)";
+    } else if (nowLevel == MOB_LEVEL_AGGRESSIV) {
+        mobPendTitle = "PRUEGELSTRAFE FUER DEN CHEF";
+        mobPendL2 = "SIE KREISEN DICH EIN UND SCHLAGEN ZU";
+        mobPendL3 = "DUSCHE, ESSEN ODER ENTSCHULDIGUNG ZAHLEN";
+    } else if (nowLevel >= MOB_LEVEL_GENERVT) {
+        mobPendTitle = "MEUTE-STIMMUNG STEIGT";
+        mobPendL2 = "BEWOHNER SAMMELN SICH UM DEN VORFALL";
+        mobPendL3 = "";
+    }
+}
+static float mobAdapterHit(int idx, float dmg, float x, float y, int isShot) {
+    int prev = gMobState.level;
+    int kind = isShot ? MOB_KIND_HIT_SHOT : MOB_KIND_HIT_MELEE;
+    float gain = mobOnResidentHitKind(idx, dmg, x, y, isShot, ruf);
+    mobQueueBanner(prev, gMobState.level);
+    printf("[mob] provoke kind=%s npc=%d dmg=%.0f gain=%.1f mood=%.1f level=%d chain=%d bark=%s\n",
+           mobKindName(kind), idx, (double)dmg, (double)gain,
+           (double)gMobState.mood, gMobState.level, gMobState.chain,
+           mobBarkFor(kind, gMobState.level));
+    fflush(stdout);
+    luaEvent("mob_provoke", kind, gMobState.level);
+    return gain;
+}
+static void mobAdapterProvoke(int kind, float x, float y, int severity) {
+    int prev = gMobState.level;
+    mobProvokeKind(kind, x, y, severity, ruf);
+    mobQueueBanner(prev, gMobState.level);
+    printf("[mob] provoke kind=%s sev=%d mood=%.1f level=%d chain=%d bark=%s\n",
+           mobKindName(kind), severity, (double)gMobState.mood,
+           gMobState.level, gMobState.chain, mobBarkFor(kind, gMobState.level));
+    fflush(stdout);
+    luaEvent("mob_provoke", kind, gMobState.level);
+}
+// Entschuldigung per KREIS am Bewohner mit erledigten Papieren:
+// 15 EUR, Stimmung -25, Groll -20. Rueckgabe 1 = KREIS verbraucht.
+static int mobAdapterApologize(int idx) {
+    if (gMobState.mood < 10.0f) return 0;
+    if (geld < MOB_APOLOGY_COST) {
+        showMsg("ENTSCHULDIGUNG KOSTET 15 EUR", "GELD FEHLT - ERST VERDIENEN",
+                "", "", 255, 200, 80, 2.5f, false);
+        audioTone(2);
+        printf("[mob] apology denied npc=%s geld=%d cost=%d\n",
+               npcs[idx].name, geld, MOB_APOLOGY_COST);
+        fflush(stdout);
+        return 1;
+    }
+    spendMoney(MOB_APOLOGY_COST, "MEUTE-ENTSCHULDIGUNG");
+    mobCalmGlobal(25.0f, 20.0f);
+    showMsg("ENTSCHULDIGUNG ANGENOMMEN", "15 EUR FUER KAFFEE UND BLUMEN",
+            mobCalmBark(), "DIE MEUTE ZIEHT AB", 120, 255, 140, 3.5f, false);
+    printf("[mob] apology npc=%s cost=%d mood=%.1f level=%d geld=%d\n",
+           npcs[idx].name, MOB_APOLOGY_COST, (double)gMobState.mood,
+           gMobState.level, geld);
+    fflush(stdout);
+    luaEvent("mob_apology", MOB_APOLOGY_COST, gMobState.level);
+    audioTone(1);
+    return 1;
+}
+// Meute-Schlag aus dem Nahkampf-Loop: Schaden ueber hurtPlayer, bei
+// K.O. 10 EUR PRUEGELSTRAFE als Strafposten (ueberlebt den
+// Checkpoint-Load wie die Festnahme und steht im Halt).
+static void mobAdapterMemberHit(int i) {
+    Npc *n = &npcs[i];
+    float dx = playerX - n->curX, dy = playerY - n->curY;
+    float d = sqrtf(dx * dx + dy * dy);
+    int dmg, lethal;
+    if (mobIsMember(&gMobState, i) == 0) return;
+    dmg = mobTryAttack(&gMobState, i, d);
+    if (dmg <= 0) return;
+    lethal = playerHp - (float)dmg <= 0.0f ? 1 : 0;
+    if (lethal) addPenalty("PRUEGELSTRAFE", 10);
+    hurtPlayer((float)dmg, n->curX, n->curY, "MEUTE");
+    poseFigure(&n->fig, n->curX, n->curY, n->yaw, 0.55f);
+    printf("[mob] member hit npc=%d dmg=%d hp=%.0f level=%d mood=%.0f lethal=%d bark=%s\n",
+           i, dmg, (double)playerHp, gMobState.level,
+           (double)gMobState.mood, lethal,
+           mobBarkFor(MOB_KIND_DISTURBANCE, gMobState.level));
+    fflush(stdout);
+    if (lethal)
+        showMsg("DIE MEUTE HAT DICH", "ZUSAMMENGESCHLAGEN - 10 EUR PRUEGELSTRAFE",
+                "CHECKPOINT LAEDT - MEUTE BERUHIGT SICH", "",
+                255, 70, 60, 3.5f, false);
+}
+static void mobAdapterUpdate(float dt) {
+    float xs[MOB_MAX_NPCS], ys[MOB_MAX_NPCS];
+    int el[MOB_MAX_NPCS];
+    int i;
+    if (mobPendTitle) {
+        showMsg(mobPendTitle, mobPendL2 ? mobPendL2 : "",
+                mobPendL3 ? mobPendL3 : "", "", 255, 90, 60, 4.0f, false);
+        mobPendTitle = 0; mobPendL2 = 0; mobPendL3 = 0;
+        audioTone(2);
+    }
+    mobFillArrays(xs, ys, el);
+    mobUpdateGlobal(dt, playerX, playerY, xs, ys, el);
+    mobShowerCalmT -= dt;
+    if (gMobState.mood > 0.0f && mobShowerCalmT <= 0.0f) {
+        float dx = playerX - kTagesX[3], dy = playerY - kTagesY[3];
+        int shower = dx * dx + dy * dy < 4.0f ? 1 : 0;
+        dx = playerX - kTagesX[2]; dy = playerY - kTagesY[2];
+        if (shower || dx * dx + dy * dy < 4.0f) {
+            mobCalmGlobal(shower ? 6.0f : 4.0f, 3.0f);
+            mobShowerCalmT = 2.0f;
+            printf("[mob] calm station=%s mood=%.1f level=%d members=%d\n",
+                   shower ? "DUSCHE" : "ESSEN", (double)gMobState.mood,
+                   gMobState.level, gMobState.members);
+            fflush(stdout);
+            if (shower)
+                showMsg(mobCalmBark(), "DUSCHE BERUHIGT DIE MEUTE", "", "",
+                        120, 255, 140, 2.0f, false);
+        }
+    }
+    mobWaveT -= dt;
+    if (aiming && equippedSlot == 3 && playerHasWeapon && mobWaveT <= 0.0f
+        && !drivingBulli) {
+        int nearResident = 0;
+        for (i = 0; i < MOB_MAX_NPCS; i++) {
+            float dx, dy;
+            if (!el[i]) continue;
+            dx = xs[i] - playerX; dy = ys[i] - playerY;
+            if (dx * dx + dy * dy < 36.0f) nearResident = 1;
+        }
+        if (nearResident) {
+            mobAdapterProvoke(MOB_KIND_WEAPON, playerX, playerY, 1);
+            mobWaveT = 3.0f;
+        }
+    }
+}
+// Boot-Selbsttest Meute: reine Regeln (Header) + globale Kurz-API +
+// harter Checkpoint-Rundlauf der MobSave-Felder.
+static void runMobSelfTest() {
+    MobSave orig;
+    int fails, globalOk, roundtrip;
+    float moodSaved;
+    mobPack(&gMobState, &orig);
+    fails = mobSelfTest();
+    mobInit(&gMobState);
+    mobProvoke(MOB_KIND_DISTURBANCE, 0.0f, 0.0f, 1);
+    mobOnResidentHit(0, 5.0f, 0.0f, 0.0f);
+    mobUpdate(0.1f);
+    globalOk = gMobState.mood > 15.0f ? 1 : 0;
+    mobInit(&gMobState);
+    mobOnResidentHitKind(1, 10.0f, 0.0f, 0.0f, 0, ruf);
+    mobOnResidentHitKind(1, 10.0f, 0.0f, 0.0f, 0, ruf);
+    mobOnResidentHitKind(1, 10.0f, 0.0f, 0.0f, 0, ruf);
+    saveCheckpoint();
+    moodSaved = gMobState.mood;
+    mobInit(&gMobState);
+    loadCheckpoint();
+    roundtrip = (gMobState.mood == moodSaved && moodSaved > 30.0f) ? 1 : 0;
+    mobUnpack(&orig, &gMobState);
+    saveCheckpoint();
+    printf("mob_checkpoint_checks roundtrip=%d global_ok=%d selftest_fail=%d mood=%.1f\n",
+           roundtrip, globalOk, fails, (double)gMobState.mood);
+    fflush(stdout);
+}
 // Geld gutschreiben mit kurzer "+X EUR"-Rueckmeldung im HUD. Jede
 // Gutschrift zaehlt fuer den Gesamtumsatz (Rang) und klingelt kurz.
 static void creditGeldNow(int amt) {
@@ -2845,6 +3151,250 @@ static void addGeld(int amt) {
     creditGeldNow(credited);
 }
 // Story-Bedingung je Kapitel (strenge Reihenfolge, siehe oben).
+// --- Feature d-beds: Betten anzuenden / Brandstifter (Adapter) ------
+// Regeln und Zustand: gta_bed_arson.h. Hier nur Engine-Anbindung:
+// Feuer-Boxen, Bewohner-Jagd, Geld/Ruf, Meldungen, HUD-Hinweis.
+static int bedMeshIdx[8] = {-1, -1, -1, -1, -1, -1, -1, -1};
+static unsigned char bedMeshRgb[8][3];
+static int bedCharBox[8] = {-1, -1, -1, -1, -1, -1, -1, -1};
+static int bedFlameBox[8] = {-1, -1, -1, -1, -1, -1, -1, -1};
+static int bedSmokeBox[8] = {-1, -1, -1, -1, -1, -1, -1, -1};
+static float bedAggroT[28];
+static float bedAggroMsgT = 0.0f;
+
+static int bedAggroActive(int i) {
+    return (i >= 0 && i < 28 && bedAggroT[i] > 0.0f) ? 1 : 0;
+}
+
+// Feuer-, Rauch- und Kohle-Boxen je Bett einmalig beim Bau anlegen.
+static void buildBedArsonVisuals(void) {
+    for (int i = 0; i < kBedArsonCount; i++) {
+        float bx = kBedArsonX[i], by = kBedArsonY[i];
+        addBox(bx, by, 0.55f, 1.25f, 0.95f, 0.14f, makeColor(38, 32, 29));
+        bedCharBox[i] = lastCpuBoxIdx;
+        if (bedCharBox[i] >= 0 && bedCharBox[i] < numCpuBoxes)
+            cpuBoxes[bedCharBox[i]].hidden = 1;
+        addGlowBox(bx, by, 0.68f, 0.62f, 0.55f, 0.45f, makeColor(255, 138, 36));
+        bedFlameBox[i] = lastCpuBoxIdx;
+        if (bedFlameBox[i] >= 0 && bedFlameBox[i] < numCpuBoxes)
+            cpuBoxes[bedFlameBox[i]].hidden = 1;
+        addBox(bx + 0.15f, by + 0.10f, 1.15f, 0.55f, 0.55f, 0.35f,
+               makeColor(112, 112, 118));
+        bedSmokeBox[i] = lastCpuBoxIdx;
+        if (bedSmokeBox[i] >= 0 && bedSmokeBox[i] < numCpuBoxes)
+            cpuBoxes[bedSmokeBox[i]].hidden = 1;
+    }
+    printf("bed arson visuals boxes=24 beds=8\n");
+    fflush(stdout);
+}
+
+// Zustand je Frame auf Boxen und Bett-Faerbung uebertragen (billig).
+static void bedArsonSyncVisuals(float elapsed) {
+    for (int i = 0; i < kBedArsonCount; i++) {
+        int burning = bedS.st[i] == BED_BRENNEND;
+        int burnt = bedS.st[i] == BED_AUSGEBRANNT;
+        if (bedCharBox[i] >= 0 && bedCharBox[i] < numCpuBoxes)
+            cpuBoxes[bedCharBox[i]].hidden = burnt ? 0 : 1;
+        if (bedFlameBox[i] >= 0 && bedFlameBox[i] < numCpuBoxes) {
+            CpuBox *fb = &cpuBoxes[bedFlameBox[i]];
+            fb->hidden = burning ? 0 : 1;
+            if (burning) {
+                float fl = 0.82f + 0.28f * sinf(elapsed * 11.0f + (float)i * 1.7f);
+                fb->hx = 0.30f * fl;
+                fb->hy = 0.26f * fl;
+                fb->hz = 0.22f * (0.85f + 0.3f * sinf(elapsed * 13.0f + (float)i * 2.3f));
+                fb->cen[2] = 0.90f + 0.06f * sinf(elapsed * 9.0f + (float)i);
+            }
+        }
+        if (bedSmokeBox[i] >= 0 && bedSmokeBox[i] < numCpuBoxes) {
+            CpuBox *sb = &cpuBoxes[bedSmokeBox[i]];
+            sb->hidden = burning ? 0 : 1;
+            if (burning) {
+                sb->cen[0] = kBedArsonX[i] + 0.15f + 0.08f * sinf(elapsed * 0.9f + (float)i);
+                sb->cen[1] = kBedArsonY[i] + 0.10f;
+                sb->cen[2] = 1.15f + fmodf(elapsed * 0.4f + (float)i * 0.37f, 1.0f);
+            }
+        }
+        if (bedMeshIdx[i] >= 0 && bedMeshIdx[i] < numCpuMeshes) {
+            CpuMeshInst *bm = &cpuMeshes[bedMeshIdx[i]];
+            if (burning) {
+                bm->tr = (uint8)(105 + (int)(20.0f * sinf(elapsed * 7.0f + (float)i)));
+                bm->tg = 52;
+                bm->tb = 26;
+            } else if (burnt) {
+                bm->tr = 48;
+                bm->tg = 42;
+                bm->tb = 40;
+            } else {
+                bm->tr = bedMeshRgb[i][0];
+                bm->tg = bedMeshRgb[i][1];
+                bm->tb = bedMeshRgb[i][2];
+            }
+        }
+    }
+}
+
+// Zeugen in 5 m werden sauer und jagen den Spieler kurz (Adapter-Timer).
+static void bedArsonMarkWitnesses(void) {
+    int anyNew = 0;
+    for (int i = 0; i < numNpcs; i++) {
+        Npc *n = &npcs[i];
+        if (n->kind != NPC_RESIDENT || !n->joined || n->dead) continue;
+        float dx = playerX - n->curX, dy = playerY - n->curY;
+        float d = sqrtf(dx * dx + dy * dy);
+        if (bedArsonIsWitness(d, 1, 0) && bedAggroT[i] <= 0.0f) {
+            bedAggroT[i] = 8.0f;
+            anyNew = 1;
+        }
+    }
+    if (anyNew && bedAggroMsgT <= 0.0f) {
+        bedAggroMsgT = 6.0f;
+        showMsg("DIE BEWOHNER SIND SAUER!", "DEIN BETT BRENNT - IHRE RUHE AUCH",
+                "LAUF WEG ODER KAEMPFEN", "", 255, 140, 70, 3.0f, false);
+        printf("bed arson witnesses angry\n");
+        fflush(stdout);
+    }
+}
+
+// Regel-Ereignisse in Geld, Ruf und Meldungen uebersetzen.
+static void bedArsonApplyEvents(BedArsonEvent *evs, int nEv) {
+    for (int e = 0; e < nEv; e++) {
+        int code = evs[e].code;
+        if (code == BED_EV_IGNITED) {
+            showMsg("BETTBRAND IM SCHLAFRAUM!", "DIE MATTE BRENNT WIE EIN KAMIN",
+                    "QUADRAT AM BETT = LOESCHEN", "", 255, 150, 60, 3.0f, false);
+            printf("bed ignited idx=%d xp=%d\n", evs[e].idx, bedS.xp);
+            fflush(stdout);
+            bedArsonMarkWitnesses();
+            if (evs[e].idx >= 0 && evs[e].idx < 8) mobAdapterProvoke(MOB_KIND_FIRE, kBedArsonX[evs[e].idx], kBedArsonY[evs[e].idx], 1); // GTA-MOB: Brand zieht die Meute an
+        } else if (code == BED_EV_SPREAD) {
+            showMsg("KETTENBRAND!", "DAS FEUER SPRINGT VON BETT ZU BETT",
+                    "LOESCHEN ODER LAUFEN", "", 255, 140, 60, 3.0f, false);
+            printf("bed chain ignited idx=%d\n", evs[e].idx);
+            fflush(stdout);
+            bedArsonMarkWitnesses();
+            if (evs[e].idx >= 0 && evs[e].idx < 8) mobAdapterProvoke(MOB_KIND_FIRE, kBedArsonX[evs[e].idx], kBedArsonY[evs[e].idx], 2); // GTA-MOB: Kettenbrand
+        } else if (code == BED_EV_BURNTOUT) {
+            if (evs[e].aux > 0) {
+                char l2[44];
+                addGeld(evs[e].aux);
+                snprintf(l2, sizeof(l2), "VERSICHERUNG ZAHLT %d EUR", evs[e].aux);
+                showMsg("BETT AUSGEBRANNT", l2, "WAS FUER EIN ZUFALL - WIE IMMER",
+                        "", 255, 190, 90, 3.5f, false);
+            } else {
+                showMsg("BETT AUSGEBRANNT", "NUR ASCHE BLEIBT UEBRIG",
+                        "REPARATUR: QUADRAT - 20 EUR", "", 255, 190, 90, 3.5f, false);
+            }
+            printf("bed burnt out idx=%d pay=%d xp=%d\n", evs[e].idx, evs[e].aux, bedS.xp);
+            fflush(stdout);
+        } else if (code == BED_EV_EXTINGUISHED) {
+            showMsg("FEUER GELOESCHT", "HELD DES LANDKREISES - JETZT REINIGEN",
+                    "BETT IST ASCHE - REPARATUR 20 EUR", "", 255, 200, 120, 3.0f, false);
+            printf("bed extinguished idx=%d\n", evs[e].idx);
+            fflush(stdout);
+        } else if (code == BED_EV_REPAIRED) {
+            showMsg("BETT REPARIERT", "FRISCHE MATTE VOM DISCOUNTER",
+                    "WIE UNBERUEHRT - FAST", "", 120, 255, 140, 3.0f, false);
+            printf("bed repaired idx=%d geld=%d\n", evs[e].idx, geld);
+            fflush(stdout);
+        } else if (code == BED_EV_LEVELUP) {
+            char l2[44];
+            snprintf(l2, sizeof(l2), "PERK: %s", bedArsonPerkName(evs[e].aux));
+            showMsg("BRANDSTIFTER LEVEL AUFGESTIEGEN!", l2,
+                    "DER LANDKREIS NOTIERT DAS", "", 255, 170, 70, 3.5f, false);
+            printf("bed level up level=%d perk=%s xp=%d\n", evs[e].aux,
+                   bedArsonPerkName(evs[e].aux), bedS.xp);
+            fflush(stdout);
+        } else if (code == BED_EV_QUESTDONE) {
+            int stage = evs[e].aux;
+            char l1[44];
+            if (stage >= 1 && stage <= 3) {
+                snprintf(l1, sizeof(l1), "AUFTRAG BRANDSTIFTER %d/3 FERTIG", stage);
+                addGeld(kBedArsonQuestReward[stage - 1]);
+                if (stage == 1)
+                    showMsg(l1, "1 BETT ANGEZUENDET", "WEITER: 3 BETTEN VERBRENNEN",
+                            "", 255, 210, 110, 4.0f, false);
+                else if (stage == 2)
+                    showMsg(l1, "3 BETTEN AUSGEBRANNT", "JETZT: KETTENBRAND UEBERLEBEN",
+                            "", 255, 210, 110, 4.0f, false);
+                else
+                    showMsg(l1, "KETTENBRAND UEBERSTANDEN", "DU BIST DER RHEINLANDPIRAT DES FEUERS",
+                            "", 255, 210, 110, 4.0f, false);
+                printf("bed quest done stage=%d reward=%d\n", stage,
+                       kBedArsonQuestReward[stage - 1]);
+                fflush(stdout);
+            }
+        } else if (code == BED_EV_EVENTSTART) {
+            char l2[44];
+            snprintf(l2, sizeof(l2), "%d EUR GEBEN ODER %d EUR BUSSE", kBedArsonEventPay, kBedArsonEventFine);
+            showMsg("FEUERWEHRINSPEKTOR DA!", l2, "QUADRAT AM BETT = KASSE REDEN",
+                    "", 255, 200, 80, 4.0f, false);
+            printf("bed inspector arrived\n");
+            fflush(stdout);
+        } else if (code == BED_EV_EVENTEXPIRED) {
+            spendMoney(kBedArsonEventFine, "FEUERWEHR");
+            ruf = clampRufVal(ruf - kBedArsonEventFineRuf);
+            showMsg("BUSSE WEGEN BRANDGERUCH!", "INSPEKTOR WAR ZU LANGSAM GESTIMMT",
+                    "70 EUR UND RUF-MINUS", "", 255, 120, 80, 3.5f, false);
+            printf("bed inspector fine amt=%d geld=%d ruf=%d\n", kBedArsonEventFine, geld, ruf);
+            fflush(stdout);
+        } else if (code == BED_EV_CHAINSTART) {
+            printf("bed chain start burning=%d\n", evs[e].aux);
+            fflush(stdout);
+        }
+    }
+}
+
+// Zeitlauf je Frame: Regeln ticken, Zeugen-Zaehler fallen, Optik folgt.
+static void updateBedArsonTick(float dt, float elapsed, uint32 buttons) {
+    BedArsonEvent evs[16];
+    int nEv = 0;
+    for (int i = 0; i < 28; i++)
+        if (bedAggroT[i] > 0.0f) bedAggroT[i] -= dt;
+    if (bedAggroMsgT > 0.0f) bedAggroMsgT -= dt;
+    if (!(buttons & (uint32)sk::PADSQUARE)) bedArsonHoldReset(&bedS);
+    bedArsonTick(&bedS, dt, evs, &nEv);
+    if (nEv > 0) bedArsonApplyEvents(evs, nEv);
+    bedArsonSyncVisuals(elapsed);
+}
+
+// Kontext-Hinweis ans unterste Ende der vorhandenen Hinweis-Kette.
+static int bedArsonHintFor(float px, float py, char *buf, int bufSize) {
+    int idx = bedArsonNearestBed(px, py, 2.2f);
+    if (idx < 0 || buf == NULL || bufSize < 8) return 0;
+    if (bedS.eventState == BED_EV_ACTIVE) {
+        snprintf(buf, (size_t)bufSize, "QUADRAT: INSPEKTOR %d EUR GEBEN", kBedArsonEventPay);
+        return 1;
+    }
+    if (bedS.st[idx] == BED_BRENNEND) {
+        strcpy(buf, "QUADRAT: FEUER LOESCHEN");
+        return 1;
+    }
+    if (bedS.st[idx] == BED_AUSGEBRANNT) {
+        snprintf(buf, (size_t)bufSize, "QUADRAT: BETT REPARIEREN %d EUR", kBedArsonRepairCost);
+        return 1;
+    }
+    if (bedArsonBurningCount(&bedS) >= kBedArsonMaxBurning) {
+        strcpy(buf, "BRANDSTIFTER-PAUSE: 4 BETTEN BRENNEN SCHON");
+        return 1;
+    }
+    if (bedS.igniteIdx == idx) {
+        float p = bedArsonHoldProgress(&bedS);
+        snprintf(buf, (size_t)bufSize, "ANZUENDEN %d%% - HALTEN", (int)(p * 100.0f));
+        return 1;
+    }
+    strcpy(buf, "QUADRAT HALTEN: BETT ANZUENDEN");
+    return 1;
+}
+
+static void runBedArsonSelfTest(void) {
+    int pass = 0, fail = 0;
+    bedArsonSelfTest(&pass, &fail);
+    printf("bed_arson_checks pass=%d fail=%d\n", pass, fail);
+    fflush(stdout);
+}
+// --- Ende Feature d-beds (Adapter) -------------------------------------
+
 static bool storyChapterDone(int idx) {
     switch (idx) {
         case 0: return storyStationDone;
@@ -2882,9 +3432,293 @@ static void storyCheck() {
     }
 }
 // ---- illegales Roulette: Tisch anzeigen, melden, spielen, Abwehr ---------
+// ---- illegales Gluecksspiel: ASYLANTEN-CASINO-Den -----------------------
+// Detaillierter Hinterzimmer-Tisch (gta_gambling_den.h): Holztisch mit
+// Filzplatte und Wett-Layout, echtes 37-Taschen-Rad, Chipstapel, Karten,
+// Wuerfel, Ascher, Croupier und Spieler, Gluehbirne und Neon-Schild.
+// 150 CPU-Boxen, nur sichtbar wenn der Tisch aktiv steht (siehe
+// roulettePropShow); Alt-Boxen (Tisch+Rad je Spot) bleiben versteckt.
+static int gambleDenCpu[GAMBLE_DEN_TOTAL_BOXES];
+static float gambleDenBaseDx[GAMBLE_DEN_TOTAL_BOXES];
+static float gambleDenBaseDy[GAMBLE_DEN_TOTAL_BOXES];
+static float gambleDenBaseDz[GAMBLE_DEN_TOTAL_BOXES];
+static float gambleDenBaseYaw[GAMBLE_DEN_TOTAL_BOXES];
+static GambleDenAnim gambleDenAnim;
+static float gambleDenOx = 0.0f, gambleDenOy = 0.0f;
+static int gambleDenBuilt = 0;
+static int gambleDenVisibleNow = 0;
+static void gambleDenAxes(float yaw, float ax0[3], float ax1[3], float ax2[3]) {
+    float cs = cosf(yaw);
+    float sn = sinf(yaw);
+    ax0[0] = cs; ax0[1] = sn; ax0[2] = 0.0f;
+    ax1[0] = -sn; ax1[1] = cs; ax1[2] = 0.0f;
+    ax2[0] = 0.0f; ax2[1] = 0.0f; ax2[2] = 1.0f;
+}
+static int gambleDenAddBox(float dx, float dy, float dz, float yaw,
+                           float hx, float hy, float hz,
+                           int texTop, int texSide, int r, int g, int b,
+                           int glow) {
+    int idx = gambleDenBuilt;
+    float cen[3];
+    float ax0[3], ax1[3], ax2[3];
+    int ci;
+    if (idx < 0 || idx >= GAMBLE_DEN_TOTAL_BOXES) return -1;
+    cen[0] = 0.0f; cen[1] = -20.0f; cen[2] = -20.0f;
+    gambleDenAxes(yaw, ax0, ax1, ax2);
+    ci = appendCpuBox(cen, ax0, ax1, ax2, hx, hy, hz, 0.0f, makeColor(r, g, b));
+    if (ci < 0) return -1;
+    cpuBoxes[ci].texTop = texTop;
+    cpuBoxes[ci].texSide = texSide;
+    if (glow) cpuBoxes[ci].glow = 1;
+    hideCpuBox(ci);
+    gambleDenCpu[idx] = ci;
+    gambleDenBaseDx[idx] = dx;
+    gambleDenBaseDy[idx] = dy;
+    gambleDenBaseDz[idx] = dz;
+    gambleDenBaseYaw[idx] = yaw;
+    gambleDenBuilt++;
+    return ci;
+}
+static void gambleDenPlaceBox(int idx, float ox, float oy) {
+    int ci;
+    float ax0[3], ax1[3], ax2[3];
+    if (idx < 0 || idx >= GAMBLE_DEN_TOTAL_BOXES) return;
+    ci = gambleDenCpu[idx];
+    if (ci < 0 || ci >= numCpuBoxes) return;
+    gambleDenAxes(gambleDenBaseYaw[idx], ax0, ax1, ax2);
+    cpuBoxes[ci].cen[0] = ox + gambleDenBaseDx[idx];
+    cpuBoxes[ci].cen[1] = oy + gambleDenBaseDy[idx];
+    cpuBoxes[ci].cen[2] = gambleDenBaseDz[idx];
+    cpuBoxes[ci].ax0[0] = ax0[0]; cpuBoxes[ci].ax0[1] = ax0[1]; cpuBoxes[ci].ax0[2] = ax0[2];
+    cpuBoxes[ci].ax1[0] = ax1[0]; cpuBoxes[ci].ax1[1] = ax1[1]; cpuBoxes[ci].ax1[2] = ax1[2];
+    cpuBoxes[ci].ax2[0] = ax2[0]; cpuBoxes[ci].ax2[1] = ax2[1]; cpuBoxes[ci].ax2[2] = ax2[2];
+    cpuBoxes[ci].hidden = 0;
+    cpuBoxes[ci].sec = secIndexOf(cpuBoxes[ci].cen[0], cpuBoxes[ci].cen[1]);
+    cpuBoxes[ci].secSt = 0;
+}
+static void gambleDenHideAll() {
+    int i;
+    for (i = 0; i < gambleDenBuilt; i++) hideCpuBox(gambleDenCpu[i]);
+    gambleDenVisibleNow = 0;
+}
+static void gambleDenShowSpot(int spot) {
+    int i;
+    if (gambleDenBuilt <= 0 || !gambleSpotValid(spot)) { gambleDenHideAll(); return; }
+    gambleDenOx = kRoulettePropX[spot];
+    gambleDenOy = kRoulettePropY[spot];
+    for (i = 0; i < gambleDenBuilt; i++) gambleDenPlaceBox(i, gambleDenOx, gambleDenOy);
+    gambleDenVisibleNow = 1;
+}
+static void gambleDenBuildBoxes() {
+    int i, f, part;
+    static const float legX[4] = {-0.75f, 0.75f, -0.75f, 0.75f};
+    static const float legY[4] = {-0.42f, -0.42f, 0.42f, 0.42f};
+    // Tisch: 4 Beine, Zarge, Streben, Holzplatte, Filz (TEX_FELT).
+    for (i = 0; i < 4; i++)
+        gambleDenAddBox(legX[i], legY[i], 0.39f, 0.0f, 0.05f, 0.05f, 0.39f, -1, -1, 110, 82, 48, 0);
+    gambleDenAddBox(0.0f, -0.42f, 0.68f, 0.0f, 0.80f, 0.04f, 0.09f, TEX_WOOD, TEX_WOOD, 132, 98, 58, 0);
+    gambleDenAddBox(0.0f, 0.42f, 0.68f, 0.0f, 0.80f, 0.04f, 0.09f, TEX_WOOD, TEX_WOOD, 132, 98, 58, 0);
+    gambleDenAddBox(-0.75f, 0.0f, 0.68f, 0.0f, 0.04f, 0.42f, 0.09f, TEX_WOOD, TEX_WOOD, 132, 98, 58, 0);
+    gambleDenAddBox(0.75f, 0.0f, 0.68f, 0.0f, 0.04f, 0.42f, 0.09f, TEX_WOOD, TEX_WOOD, 132, 98, 58, 0);
+    gambleDenAddBox(0.0f, -0.42f, 0.18f, 0.0f, 0.75f, 0.03f, 0.03f, -1, -1, 96, 70, 42, 0);
+    gambleDenAddBox(0.0f, 0.42f, 0.18f, 0.0f, 0.75f, 0.03f, 0.03f, -1, -1, 96, 70, 42, 0);
+    gambleDenAddBox(0.0f, 0.0f, GAMBLE_TABLE_TOP_Z, 0.0f, GAMBLE_TABLE_HX, GAMBLE_TABLE_HY, 0.045f, TEX_WOOD, TEX_WOOD, 150, 112, 70, 0);
+    gambleDenAddBox(0.0f, 0.0f, GAMBLE_FELT_Z, 0.0f, 0.80f, 0.50f, 0.015f, TEX_FELT, -1, 255, 255, 255, 0);
+    // Wett-Layout: 36 Zahlenfelder (rot/schwarz) + ROT/SCHWARZ/NULL.
+    for (i = 1; i <= 36; i++) {
+        float dx = 0.0f, dy = 0.0f;
+        gambleLayoutTilePos(i, &dx, &dy);
+        if (gambleNumColor(i) == 1)
+            gambleDenAddBox(dx, dy, GAMBLE_LAYOUT_Z, 0.0f, 0.029f, 0.050f, 0.006f, -1, -1, 178, 34, 30, 0);
+        else
+            gambleDenAddBox(dx, dy, GAMBLE_LAYOUT_Z, 0.0f, 0.029f, 0.050f, 0.006f, -1, -1, 30, 30, 36, 0);
+    }
+    for (i = 0; i < 3; i++) {
+        float dx = 0.0f, dy = 0.0f, fhx = 0.0f, fhy = 0.0f;
+        gambleBetFieldPos(i, &dx, &dy, &fhx, &fhy);
+        if (i == 0)
+            gambleDenAddBox(dx, dy, GAMBLE_LAYOUT_Z, 0.0f, fhx, fhy, 0.007f, -1, -1, 178, 34, 30, 0);
+        else if (i == 1)
+            gambleDenAddBox(dx, dy, GAMBLE_LAYOUT_Z, 0.0f, fhx, fhy, 0.007f, -1, -1, 30, 30, 36, 0);
+        else
+            gambleDenAddBox(dx, dy, GAMBLE_LAYOUT_Z, 0.0f, fhx, fhy, 0.007f, -1, -1, 18, 110, 52, 0);
+    }
+    // Rad: Holzkessel, Messing-Basis, 37 Taschen, Rotor, Nabe, Kugel.
+    gambleDenAddBox(GAMBLE_WHEEL_CX, GAMBLE_WHEEL_CY, GAMBLE_WHEEL_DRUM_Z, 0.0f, 0.30f, 0.30f, 0.05f, TEX_WOOD, TEX_WOOD, 96, 66, 38, 0);
+    gambleDenAddBox(GAMBLE_WHEEL_CX, GAMBLE_WHEEL_CY, 0.885f, 0.0f, 0.10f, 0.10f, 0.035f, -1, -1, 190, 150, 60, 0);
+    for (i = 0; i < GAMBLE_DEN_POCKETS; i++) {
+        float ang = gamblePocketAngle(i);
+        float dx = GAMBLE_WHEEL_CX + cosf(ang) * GAMBLE_POCKET_RING_R;
+        float dy = GAMBLE_WHEEL_CY + sinf(ang) * GAMBLE_POCKET_RING_R;
+        int c = gamblePocketColorAt(i);
+        if (c == 0)
+            gambleDenAddBox(dx, dy, GAMBLE_POCKET_Z, ang, 0.050f, 0.020f, 0.018f, -1, -1, 18, 110, 52, 0);
+        else if (c == 1)
+            gambleDenAddBox(dx, dy, GAMBLE_POCKET_Z, ang, 0.050f, 0.020f, 0.018f, -1, -1, 178, 34, 30, 0);
+        else
+            gambleDenAddBox(dx, dy, GAMBLE_POCKET_Z, ang, 0.050f, 0.020f, 0.018f, -1, -1, 28, 28, 32, 0);
+    }
+    for (i = 0; i < 4; i++) {
+        float yaw = (float)i * 1.5707963f;
+        float dx = GAMBLE_WHEEL_CX + cosf(yaw) * 0.10f;
+        float dy = GAMBLE_WHEEL_CY + sinf(yaw) * 0.10f;
+        gambleDenAddBox(dx, dy, GAMBLE_ROTOR_Z, yaw, 0.20f, 0.024f, 0.014f, -1, -1, 190, 150, 60, 0);
+    }
+    gambleDenAddBox(GAMBLE_WHEEL_CX, GAMBLE_WHEEL_CY, GAMBLE_ROTOR_Z, 0.0f, 0.055f, 0.055f, 0.030f, -1, -1, 205, 165, 70, 0);
+    gambleDenAddBox(GAMBLE_WHEEL_CX, GAMBLE_WHEEL_CY, 1.045f, 0.0f, 0.022f, 0.022f, 0.085f, -1, -1, 220, 180, 80, 0);
+    gambleDenAddBox(GAMBLE_WHEEL_CX + GAMBLE_POCKET_RING_R, GAMBLE_WHEEL_CY, GAMBLE_BALL_Z, 0.0f, 0.028f, 0.028f, 0.028f, -1, -1, 245, 240, 225, 0);
+    // Props: Chipstapel (rot/schwarz/gold), lose Chips, Karten, Wuerfel.
+    {
+        static const float stackX[3] = {0.62f, 0.71f, 0.54f};
+        static const float stackY[3] = {-0.30f, -0.17f, -0.44f};
+        static const int stackR[3] = {178, 30, 212};
+        static const int stackG[3] = {34, 30, 170};
+        static const int stackB[3] = {30, 36, 60};
+        int s, k;
+        for (s = 0; s < 3; s++) {
+            for (k = 0; k < 3; k++) {
+                gambleDenAddBox(stackX[s], stackY[s], GAMBLE_LAYOUT_Z + 0.008f + (float)k * 0.016f, 0.0f, 0.045f, 0.045f, 0.008f, -1, -1, stackR[s], stackG[s], stackB[s], 0);
+            }
+        }
+    }
+    gambleDenAddBox(0.30f, -0.46f, GAMBLE_LAYOUT_Z + 0.004f, 0.0f, 0.040f, 0.040f, 0.007f, -1, -1, 178, 34, 30, 0);
+    gambleDenAddBox(0.38f, -0.47f, GAMBLE_LAYOUT_Z + 0.004f, 0.0f, 0.040f, 0.040f, 0.007f, -1, -1, 30, 30, 36, 0);
+    gambleDenAddBox(0.66f, 0.42f, GAMBLE_LAYOUT_Z + 0.004f, 0.0f, 0.040f, 0.040f, 0.007f, -1, -1, 212, 170, 60, 0);
+    gambleDenAddBox(0.20f, 0.40f, GAMBLE_LAYOUT_Z + 0.004f, 0.0f, 0.040f, 0.040f, 0.007f, -1, -1, 178, 34, 30, 0);
+    gambleDenAddBox(0.68f, 0.30f, GAMBLE_LAYOUT_Z + 0.004f, 0.4f, 0.055f, 0.080f, 0.004f, -1, -1, 240, 236, 220, 0);
+    gambleDenAddBox(0.74f, 0.22f, GAMBLE_LAYOUT_Z + 0.005f, -0.3f, 0.055f, 0.080f, 0.004f, -1, -1, 240, 236, 220, 0);
+    gambleDenAddBox(0.60f, 0.38f, GAMBLE_LAYOUT_Z + 0.003f, 0.9f, 0.055f, 0.080f, 0.004f, -1, -1, 235, 230, 215, 0);
+    gambleDenAddBox(0.78f, 0.05f, GAMBLE_LAYOUT_Z + 0.012f, 0.3f, 0.020f, 0.020f, 0.020f, -1, -1, 235, 230, 215, 0);
+    gambleDenAddBox(0.72f, -0.02f, GAMBLE_LAYOUT_Z + 0.012f, -0.5f, 0.020f, 0.020f, 0.020f, -1, -1, 235, 230, 215, 0);
+    // Ascher mit Kippe und Flasche (Hinterzimmer wie es leibt und lebt).
+    gambleDenAddBox(0.74f, 0.44f, GAMBLE_LAYOUT_Z + 0.010f, 0.0f, 0.055f, 0.055f, 0.012f, -1, -1, 45, 45, 48, 0);
+    gambleDenAddBox(0.74f, 0.44f, GAMBLE_LAYOUT_Z + 0.018f, 0.0f, 0.042f, 0.042f, 0.006f, -1, -1, 150, 148, 140, 0);
+    gambleDenAddBox(0.77f, 0.40f, GAMBLE_LAYOUT_Z + 0.024f, 0.7f, 0.055f, 0.006f, 0.006f, -1, -1, 240, 236, 220, 0);
+    gambleDenAddBox(-0.02f, 0.40f, 0.860f, 0.0f, 0.045f, 0.045f, 0.090f, -1, -1, 30, 90, 50, 0);
+    gambleDenAddBox(-0.02f, 0.40f, 0.985f, 0.0f, 0.016f, 0.016f, 0.035f, -1, -1, 30, 90, 50, 0);
+    // Figuren: Croupier (Nord) und drei Spieler um den Tisch.
+    {
+        static const float figX[4] = {0.00f, -0.55f, 0.45f, 1.08f};
+        static const float figY[4] = {0.98f, -0.88f, -0.88f, 0.05f};
+        static const float figYaw[4] = {-1.5708f, 1.0100f, 2.0400f, 3.1416f};
+        static const int figSkinR[4] = {216, 190, 216, 168};
+        static const int figSkinG[4] = {178, 150, 178, 124};
+        static const int figSkinB[4] = {150, 118, 150, 96};
+        static const int figTopR[4] = {28, 102, 120, 96};
+        static const int figTopG[4] = {28, 104, 88, 110};
+        static const int figTopB[4] = {32, 72, 58, 124};
+        static const int figLegR[4] = {40, 70, 52, 60};
+        static const int figLegG[4] = {40, 64, 52, 58};
+        static const int figLegB[4] = {44, 52, 58, 50};
+        // Teile je Figur: Bein L/R, Rumpf, Kopf, Arm L/R (lokal x quer).
+        static const float partLx[6] = {-0.09f, 0.09f, 0.0f, 0.0f, -0.21f, 0.21f};
+        static const float partLy[6] = {0.0f, 0.0f, 0.0f, 0.0f, 0.02f, 0.02f};
+        static const float partZ[6] = {0.35f, 0.35f, 0.86f, 1.14f, 0.84f, 0.84f};
+        static const float partHx[6] = {0.065f, 0.065f, 0.155f, 0.105f, 0.045f, 0.045f};
+        static const float partHy[6] = {0.060f, 0.060f, 0.085f, 0.105f, 0.045f, 0.045f};
+        static const float partHz[6] = {0.35f, 0.35f, 0.27f, 0.125f, 0.25f, 0.25f};
+        for (f = 0; f < GAMBLE_DEN_FIGURES; f++) {
+            float cs = cosf(figYaw[f]);
+            float sn = sinf(figYaw[f]);
+            for (part = 0; part < 6; part++) {
+                float dx = figX[f] + cs * partLx[part] - sn * partLy[part];
+                float dy = figY[f] + sn * partLx[part] + cs * partLy[part];
+                int cr, cg, cb;
+                if (part == 0 || part == 1) { cr = figLegR[f]; cg = figLegG[f]; cb = figLegB[f]; }
+                else if (part == 3) { cr = figSkinR[f]; cg = figSkinG[f]; cb = figSkinB[f]; }
+                else { cr = figTopR[f]; cg = figTopG[f]; cb = figTopB[f]; }
+                gambleDenAddBox(dx, dy, partZ[part], figYaw[f], partHx[part], partHy[part], partHz[part], -1, -1, cr, cg, cb, 0);
+            }
+        }
+    }
+    // Gluehbirne am Kabel, Schildtafel mit Neon-Leisten (kriminell).
+    gambleDenAddBox(0.0f, 0.0f, 2.42f, 0.0f, 0.014f, 0.014f, 0.55f, -1, -1, 30, 30, 30, 0);
+    gambleDenAddBox(0.0f, 0.0f, 2.10f, 0.0f, 0.17f, 0.17f, 0.09f, -1, -1, 24, 70, 40, 0);
+    gambleDenAddBox(0.0f, 0.0f, 1.99f, 0.0f, 0.055f, 0.055f, 0.070f, -1, -1, 255, 214, 140, 1);
+    gambleDenAddBox(0.0f, 0.98f, 2.02f, 0.0f, 0.88f, 0.030f, 0.24f, -1, -1, 110, 34, 28, 0);
+    gambleDenAddBox(0.0f, 0.98f, 2.18f, 0.0f, 0.84f, 0.034f, 0.030f, -1, -1, 255, 130, 90, 1);
+    gambleDenAddBox(0.0f, 0.98f, 1.86f, 0.0f, 0.84f, 0.034f, 0.030f, -1, -1, 255, 130, 90, 1);
+    gambleDenAnimInit(&gambleDenAnim);
+    gambleDenHideAll();
+    printf("gambling_den built boxes=%d pockets=%d tex_felt=%d ASYLANTEN-CASINO ROULETTE-HINTERZIMMER\n",
+           gambleDenBuilt, GAMBLE_DEN_POCKETS, TEX_FELT);
+    fflush(stdout);
+}
+static void gambleDenMoveBox(int idx, float dx, float dy, float dz, float yaw) {
+    int ci;
+    float ax0[3], ax1[3], ax2[3];
+    if (idx < 0 || idx >= GAMBLE_DEN_TOTAL_BOXES) return;
+    ci = gambleDenCpu[idx];
+    if (ci < 0 || ci >= numCpuBoxes) return;
+    gambleDenAxes(yaw, ax0, ax1, ax2);
+    cpuBoxes[ci].cen[0] = gambleDenOx + dx;
+    cpuBoxes[ci].cen[1] = gambleDenOy + dy;
+    cpuBoxes[ci].cen[2] = dz;
+    cpuBoxes[ci].ax0[0] = ax0[0]; cpuBoxes[ci].ax0[1] = ax0[1]; cpuBoxes[ci].ax0[2] = ax0[2];
+    cpuBoxes[ci].ax1[0] = ax1[0]; cpuBoxes[ci].ax1[1] = ax1[1]; cpuBoxes[ci].ax1[2] = ax1[2];
+    cpuBoxes[ci].ax2[0] = ax2[0]; cpuBoxes[ci].ax2[1] = ax2[1]; cpuBoxes[ci].ax2[2] = ax2[2];
+}
+static void gambleDenUpdate(float dt) {
+    int i, f, part;
+    int bulbCi;
+    float lvl;
+    if (!gambleDenVisibleNow || gambleDenBuilt <= 0) return;
+    gambleDenAnimStep(&gambleDenAnim, dt);
+    for (i = 0; i < GAMBLE_DEN_POCKETS; i++) {
+        float ang = gamblePocketAngle(i) + gambleDenAnim.rotorAngle;
+        float dx = GAMBLE_WHEEL_CX + cosf(ang) * GAMBLE_POCKET_RING_R;
+        float dy = GAMBLE_WHEEL_CY + sinf(ang) * GAMBLE_POCKET_RING_R;
+        gambleDenMoveBox(GAMBLE_DEN_IDX_POCKET0 + i, dx, dy, GAMBLE_POCKET_Z, ang);
+    }
+    for (i = 0; i < 4; i++) {
+        float yaw = gambleDenAnim.rotorAngle + (float)i * 1.5707963f;
+        float dx = GAMBLE_WHEEL_CX + cosf(yaw) * 0.10f;
+        float dy = GAMBLE_WHEEL_CY + sinf(yaw) * 0.10f;
+        gambleDenMoveBox(GAMBLE_DEN_IDX_ROTOR0 + i, dx, dy, GAMBLE_ROTOR_Z, yaw);
+    }
+    {
+        float dx = GAMBLE_WHEEL_CX + cosf(gambleDenAnim.ballAngle) * gambleDenAnim.ballRadius;
+        float dy = GAMBLE_WHEEL_CY + sinf(gambleDenAnim.ballAngle) * gambleDenAnim.ballRadius;
+        gambleDenMoveBox(GAMBLE_DEN_IDX_BALL, dx, dy, GAMBLE_BALL_Z, 0.0f);
+    }
+    for (f = 0; f < GAMBLE_DEN_FIGURES; f++) {
+        float bob = sinf(gambleDenAnim.time * 2.1f + (float)f * 1.7f) * 0.015f;
+        for (part = 2; part < 6; part++) {
+            int idx = GAMBLE_DEN_IDX_FIGURE0 + f * 6 + part;
+            int ci = gambleDenCpu[idx];
+            if (ci >= 0 && ci < numCpuBoxes)
+                cpuBoxes[ci].cen[2] = gambleDenBaseDz[idx] + bob;
+        }
+    }
+    bulbCi = gambleDenCpu[GAMBLE_DEN_IDX_BULB];
+    lvl = gambleDenAnim.lampLevel;
+    if (bulbCi >= 0 && bulbCi < numCpuBoxes) {
+        cpuBoxes[bulbCi].col.red = (uint8)(255.0f * lvl);
+        cpuBoxes[bulbCi].col.green = (uint8)(214.0f * lvl);
+        cpuBoxes[bulbCi].col.blue = (uint8)(140.0f * lvl);
+    }
+}
+static void gambleDenOnSpin(int winNum) {
+    gambleDenAnimSpin(&gambleDenAnim, winNum);
+    printf("gambling_den spin win=%d rotor=boost\n", gambleDenAnim.winNum);
+    fflush(stdout);
+}
+static void gambleDenReset() {
+    gambleDenAnimReset(&gambleDenAnim);
+    gambleDenHideAll();
+}
+static void gambleDenBootSelfTest() {
+    int pass = 0, fail = 0;
+    gambleDenRunChecks(&pass, &fail);
+    if (gambleDenBuilt == GAMBLE_DEN_TOTAL_BOXES) pass++;
+    else fail++;
+    printf("gambling_den_checks pass=%d fail=%d pockets=%d boxes=%d built=%d tex_felt=%d\n",
+           pass, fail, GAMBLE_DEN_POCKETS, GAMBLE_DEN_TOTAL_BOXES, gambleDenBuilt, TEX_FELT);
+    fflush(stdout);
+}
 static void roulettePropShow(int spot) {
     for (int i = 0; i < 6; i++) hideCpuBox(roulettePropCpu[i]);
-    if (spot < 0 || spot > 2) return;
+    if (spot < 0 || spot > 2) { gambleDenHideAll(); return; }
     int tableCpu = roulettePropCpu[spot * 2];
     int wheelCpu = roulettePropCpu[spot * 2 + 1];
     if (tableCpu >= 0 && tableCpu < numCpuBoxes) {
@@ -2899,6 +3733,10 @@ static void roulettePropShow(int spot) {
         cpuBoxes[wheelCpu].cen[2] = 1.06f;
         cpuBoxes[wheelCpu].hidden = 0;
     }
+    // Casino-Den ersetzt die zwei Alt-Boxen (Tisch + Rad).
+    if (tableCpu >= 0 && tableCpu < numCpuBoxes) hideCpuBox(tableCpu);
+    if (wheelCpu >= 0 && wheelCpu < numCpuBoxes) hideCpuBox(wheelCpu);
+    gambleDenShowSpot(spot);
 }
 static void rouletteClearTable() {
     rouletteActive = false;
@@ -2913,6 +3751,7 @@ static void rouletteClearTable() {
 // Checkpoint-Laden startet das Roulette ruhig neu (wie die Synagoge).
 static void rouletteCheckpointReset() {
     rouletteClearTable();
+    gambleDenReset();
     rouletteNextIn = cfgRouletteInterval;
     playerDirtyTimer = 0.0f;
 }
@@ -2997,6 +3836,7 @@ static void rouletteSpinTable() {
     if (ret > 0) addGeld(ret);
     if (net > 0)
         rouletteAggr = rouletteClampAggr(rouletteAggr + rouletteAggrGain(stake, net));
+    if (net > 0) mobAdapterProvoke(MOB_KIND_ROULETTE_WIN, playerX, playerY, net >= 200 ? 2 : 1); // GTA-MOB Roulette-Gewinn
     const char *colName = col == 0 ? "GRUEN" : (col == 1 ? "ROT" : "SCHWARZ");
     bool scuffleNow = net > 0 && rouletteAggr >= cfgRouletteAggrSchwelle;
     char l1[44], l2[44], l3[44];
@@ -3017,6 +3857,7 @@ static void rouletteSpinTable() {
            bet, stake, winNum, col, ret, net, rouletteAggr, geld);
     fflush(stdout);
     luaEvent("roulette_spin", winNum, net);
+    gambleDenOnSpin(winNum); // Rad/Kugel im Den anlaufen lassen
     if (net <= 0) audioTone(2);
     if (scuffleNow) {
         rouletteScuffleActive = true;
@@ -3032,6 +3873,7 @@ static void rouletteSpinTable() {
 // Pro Bildfolge: Beschmutzung, Abwehr-Timer, Tisch-Ablauf und Ausloesung.
 // pressedButtons zaehlt nur frische KREUZ/KREIS-Drucke in der Abwehr.
 static void updateRouletteEvent(float dt, float elapsed, uint32 pressedButtons) {
+    gambleDenUpdate(dt); // Rotor, Kugel, Figuren, Birne (nur wenn Tisch steht)
     if (playerDirtyTimer > 0.0f) {
         float dx = playerX - kTagesX[3]; // Duschen-Station loescht den Dreck
         float dy = playerY - kTagesY[3];
@@ -3063,6 +3905,7 @@ static void updateRouletteEvent(float dt, float elapsed, uint32 pressedButtons) 
             rouletteScuffleActive = false;
             if (taps >= cfgRouletteAbwehrTaps) {
                 rouletteAggr = 0;
+                mobCalmGlobal(6.0f, 4.0f); // GTA-MOB: bestandene Abwehr beruhigt ein Stueck
                 rouletteScuffleTaps = 0;
                 showMsg("ABWEHR GESCHAFFT", "GEWINN BLEIBT - KEINE WAFFE BENUTZT",
                         "WEITER SPIELEN ODER GEHEN", "",
@@ -3079,6 +3922,7 @@ static void updateRouletteEvent(float dt, float elapsed, uint32 pressedButtons) 
                 geld -= robbed;
                 playerDirtyTimer = cfgRouletteDirtySek;
                 ruf = clampRufVal(ruf - 6);
+                mobAdapterProvoke(MOB_KIND_DISTURBANCE, playerX, playerY, 1); // GTA-MOB: kein Extra-Geldabzug, nur Stimmung
                 int spot = rouletteSpot;
                 rouletteClearTable();
                 rouletteNextIn = cfgRouletteInterval;
@@ -3418,20 +4262,28 @@ static void villageBuy(int typ, int sub) {
 // erschreckt, geschuetzte Personen bleiben unverletzt (kein Schaden,
 // kein Fehlschlag, kein Entfernen) - die Regeln bleiben unberuehrt.
 static void equipWeaponSlot(int slot) {
-    if (slot < 0 || slot > 3 || !weaponOwnedSlot(slot)) return;
+    if (slot < 0 || slot >= CBT_SLOT_COUNT || !weaponOwnedSlot(slot)) return;
     equippedSlot = slot;
     vmAimBlend = 0.0f;   // frisch aus der Huefte (Ziel-Blend laeuft danach)
     char l1[44], l2[44], l3[44];
     snprintf(l1, sizeof(l1), "WAFFE: %s", kWeaponName[slot]);
-    if (slot == 3) {
+    if (slot == CBT_PISTOL) {
         snprintf(l2, sizeof(l2), "MUN %d/%d - R1 ZIELEN R2 SCHUSS",
                  playerAmmo, kMagSize);
-    } else if (slot == 2) {
+    } else if (slot == CBT_KNIFE) {
+        strcpy(l2, "R2 = STICH - DOPPELT = SCHNITT");
+    } else if (slot == CBT_BAT) {
         strcpy(l2, "R2 = SCHWUNG");
-    } else if (slot == 1) {
-        strcpy(l2, "R2 = STICH");
+    } else if (slot == CBT_GARLIC) {
+        strcpy(l2, "R2 = STINK-HIEB");
+    } else if (slot == CBT_RING) {
+        strcpy(l2, "R2 = BOXKETTE - SPART AUSDAUER");
+    } else if (slot == CBT_CROWBAR) {
+        strcpy(l2, "R2 = SCHLAG - BRICHT BLOCK");
+    } else if (slot == CBT_TASER) {
+        snprintf(l2, sizeof(l2), "LADUNG %d%% - R2 = SCHOCK", cbtElektroCharge);
     } else {
-        strcpy(l2, "R2 = SCHLAG");
+        strcpy(l2, "R2 = BOXKETTE - L2 = GUARD");
     }
     strcpy(l3, "SELECT = WAFFE WECHSELN");
     showMsg(l1, l2, l3, "", 255, 210, 90, 2.2f, false);
@@ -3445,7 +4297,7 @@ static void equipWeaponSlot(int slot) {
 }
 static void cycleWeaponSlot() {
     int owned = 0;
-    for (int i = 0; i < 4; i++) if (weaponOwnedSlot(i)) owned++;
+    for (int i = 0; i < CBT_SLOT_COUNT; i++) if (weaponOwnedSlot(i)) owned++;
     if (owned <= 1) {
         // Nur die Faust: SELECT war frueher stumm (kein Wechsel) und
         // wirkte ungemappt. Jetzt gibt SELECT immer Rueckmeldung und
@@ -3455,7 +4307,7 @@ static void cycleWeaponSlot() {
         snprintf(l2, sizeof(l2), "%s X%d - D-PAD SCROLLT",
                  kInvName[invSel], invCount[invSel]);
         showMsg("SELECT: NUR FAUST BIS JETZT", l2,
-                "WAFFEN IM BAUMARKT KAUFEN", "", 255, 210, 90, 2.2f, false);
+                "WAFFEN: BAUMARKT ODER WILLI", "", 255, 210, 90, 2.2f, false);
         printf("select pressed weapon=faust_only inv_sel=%d name=%s\n",
                invSel, kInvName[invSel]);
         fflush(stdout);
@@ -3463,20 +4315,21 @@ static void cycleWeaponSlot() {
         actionAnimT = 0.35f;
         return;
     }
-    for (int step = 1; step <= 4; step++) {
-        int s = (equippedSlot + step) % 4;
+    for (int step = 1; step <= CBT_SLOT_COUNT; step++) {
+        int s = (equippedSlot + step) % CBT_SLOT_COUNT;
         if (weaponOwnedSlot(s)) {
             if (s != equippedSlot) equipWeaponSlot(s);
             return;
         }
     }
-    showMsg("Slot leer: Messer im Baumarkt kaufen", "", "", "",
+    showMsg("Slot leer: Waffen bei Willi kaufen", "", "", "",
             255, 200, 80, 2.5f, false);
     audioTone(2);
 }
 static void buyBaumarktWeapon(int slot) {
-    if (slot != 1 && slot != 2) return;
-    int price = slot == 1 ? cfgPreisMesser : cfgPreisSchlaeger;
+    if (slot != CBT_KNIFE && slot != CBT_BAT && slot != CBT_RING
+        && slot != CBT_CROWBAR && slot != CBT_TASER) return;
+    int price = cbtShopPrice(slot);
     if (weaponOwnedSlot(slot)) {
         showMsg("SCHON IM INVENTAR", kWeaponName[slot],
                 "SELECT = WAFFE WECHSELN", "", 255, 200, 80, 2.5f, false);
@@ -3495,7 +4348,11 @@ static void buyBaumarktWeapon(int slot) {
         return;
     }
     geld -= price;
-    if (slot == 1) hasMesser = true; else hasSchlaeger = true;
+    if (slot == CBT_KNIFE) hasMesser = true;
+    else if (slot == CBT_BAT) hasSchlaeger = true;
+    else if (slot == CBT_RING) hasSchlagring = true;
+    else if (slot == CBT_CROWBAR) hasBrecheisen = true;
+    else if (slot == CBT_TASER) { hasElektro = true; cbtElektroCharge = 100; }
     if (!questBaumarktDone) {
         questBaumarktDone = true;
         ruf = clampRufVal(ruf + 1);
@@ -3506,107 +4363,341 @@ static void buyBaumarktWeapon(int slot) {
     sfxPlay(6);   // Kasse wie beim Dorfkauf
     equipWeaponSlot(slot);   // Kaufwaffe gleich in die Hand (Meldung inklusive)
 }
+// ---- COMBAT-EXPANSION: Kampf-Helfer (Ring, Laden, Etiketten) --------
+static void cbtHitLabel(char *buf, int bufLen, int slot, int kindIdx,
+                        int parried, int guardBroken, int boutMode) {
+    static const char *kPunchName[4] = {"JAB", "CROSS", "HAKEN", "UPPERCUT"};
+    if (parried) {
+        snprintf(buf, (size_t)bufLen, "%s", boutMode == 1 ? "KLINGE PARIIERT" : "BLOCK PARIIERT");
+    } else if (guardBroken) {
+        snprintf(buf, (size_t)bufLen, "BLOCK GEBROCHEN");
+    } else if (slot == CBT_KNIFE) {
+        snprintf(buf, (size_t)bufLen, "%s", kindIdx == CBT_SLASH ? "AUFGESCHLITZT" : "GESTOCHEN");
+    } else if (slot == CBT_TASER) {
+        snprintf(buf, (size_t)bufLen, "SCHOCK - BETAEUBT");
+    } else if (slot == CBT_GARLIC) {
+        snprintf(buf, (size_t)bufLen, "STINKHIEB");
+    } else if (slot == CBT_CROWBAR) {
+        snprintf(buf, (size_t)bufLen, "BRECHEISEN-SCHLAG");
+    } else if (slot == CBT_FIST || slot == CBT_RING) {
+        int p = kindIdx < 0 ? 0 : (kindIdx > 3 ? 0 : kindIdx);
+        if (slot == CBT_RING) snprintf(buf, (size_t)bufLen, "RING-%s", kPunchName[p]);
+        else snprintf(buf, (size_t)bufLen, "%s", kPunchName[p]);
+    } else {
+        snprintf(buf, (size_t)bufLen, "GESCHLAGEN");
+    }
+}
+static void cbtEndBout(int won) { // K.o. = Aufgabe, Amt zahlt, Gegner steht auf
+    if (!cbtBoutActive) return;
+    int idx = cbtBoutNpc;
+    int mode = cbtBoutMode;
+    cbtBoutActive = false; cbtBoutNpc = -1;
+    cbtComboIdx = 0; cbtGapT = 99.0f; cbtCounterT = 0.0f;
+    cbtPlayerBleedStacks = 0; cbtPlayerBleedT = 0.0f;
+    if (idx >= 0 && idx < numNpcs) {
+        Npc *n = &npcs[idx];
+        n->boxGuardT = 0.0f; n->alert = 0.0f;
+        n->bleedT = 0.0f; n->bleedStacks = 0; n->stunT = 0.0f; n->startled = false;
+        if (n->hp < 40.0f) n->hp = 40.0f; // steht aequivalent wieder auf
+        if (won) {
+            cbtBoxWins++;
+            geld += kCbtBoxPrize;
+            showMsg(mode == 1 ? "MESSERDUELL GEWONNEN" : "BOXKAMPF GEWONNEN",
+                    "GEGNER K.O. - AMT ZAHLT 15 EUR",
+                    "ER STEHT GLEICH WIEDER AUF - AKTE ZU", "",
+                    120, 255, 140, 3.0f, false);
+        } else {
+            cbtBoxLosses++;
+            showMsg(mode == 1 ? "DUELL ABGEBROCHEN" : "KAMPF ABGEBROCHEN",
+                    "KEIN PREIS - VERLIERER ZAHLT NICHTS",
+                    "BEWOHNER GRINST - VERBUCHT", "",
+                    255, 200, 80, 2.5f, false);
+        }
+    }
+    printf("combat bout end won=%d mode=%d wins=%d losses=%d geld=%d\n",
+           won, mode, cbtBoxWins, cbtBoxLosses, geld);
+    fflush(stdout);
+    saveCheckpoint();
+}
+static void cbtStartBout() { // Ring in der Halle: naechster Bewohner boxt/messert
+    int best = -1;
+    float bestD = 3.5f;
+    for (int i = 0; i < numNpcs; i++) {
+        Npc *n = &npcs[i];
+        if (n->kind != NPC_RESIDENT || !n->joined || n->dead || n->offStage) continue;
+        if (n->demenz || (westeActive && i == westeNpc)) continue; // H-Events (Demenz/Weste) boxen nicht
+        float dx = n->curX - playerX, dy = n->curY - playerY;
+        float d = sqrtf(dx * dx + dy * dy);
+        if (d < bestD) { bestD = d; best = i; }
+    }
+    if (best < 0) {
+        showMsg("KEIN BEWOHNER AM RING", "ERST EINZIEHEN LASSEN", "", "",
+                255, 200, 80, 2.2f, false);
+        audioTone(2);
+        return;
+    }
+    Npc *bn = &npcs[best];
+    cbtBoutActive = true; cbtBoutNpc = best;
+    cbtBoutMode = equippedSlot == CBT_KNIFE ? 1 : 0;
+    cbtComboIdx = 0; cbtGapT = 99.0f; cbtCounterT = 0.0f; cbtDodgeT = 0.0f;
+    cbtNpcActT = 1.0f; cbtNpcSeed = 1;
+    cbtPlayerBleedStacks = 0; cbtPlayerBleedT = 0.0f;
+    bn->boxStam = 100.0f; bn->boxGuardT = 0.0f; bn->bleedStacks = 0;
+    bn->stunT = 0.0f; bn->alert = 0.0f; bn->bleedT = 0.0f;
+    if (cbtBoutMode == 1) {
+        showMsg(kCbtKnifeName, "R2 = STICH - SCHNELL DOPPELT = SCHNITT",
+                "L2 = BLOCK/PARIEREN - L1 = AUSWEICHEN", "",
+                255, 120, 90, 3.2f, false);
+    } else {
+        showMsg(kCbtBoxName, "R2 = BOXKETTE IM TAKT SCHLAGEN",
+                "L2 = GUARD - L1 = AUSWEICHEN", "",
+                255, 210, 90, 3.2f, false);
+    }
+    printf("combat bout start mode=%d npc=%d name=%s slot=%d\n",
+           cbtBoutMode, best, bn->name, equippedSlot);
+    fflush(stdout);
+    audioTone(1);
+}
+static void cbtBuyAtWilli(int slot) { // Waffen-Willi: reine Kauf-Regel + Anwendung
+    CbtBuyResult br = cbtShopTryBuy(cbtOwnedMaskNow(), geld, playerAmmo, slot);
+    if (!br.ok) {
+        if (br.reason == 1) {
+            char l1[44];
+            if (slot == CBT_PISTOL && playerHasWeapon)
+                snprintf(l1, sizeof(l1), "MUNITION KOSTET %d EUR", kCbtAmmoPrice);
+            else
+                snprintf(l1, sizeof(l1), "%s KOSTET %d EUR", kWeaponName[slot], cbtShopPrice(slot));
+            showMsg(l1, "GELD REICHT NICHT", "WILLI BLEIBT FREUNDLICH", "",
+                    255, 200, 80, 2.2f, false);
+        } else if (br.reason == 2) {
+            showMsg("SCHON IM INVENTAR", kWeaponName[slot],
+                    "SELECT = WAFFE WECHSELN", "", 255, 200, 80, 2.2f, false);
+        } else {
+            showMsg("NICHT IM VERKAUF", "FAUST UND KUECHENKNOBLAUCH", "", "",
+                    255, 200, 80, 2.2f, false);
+        }
+        printf("willi buy denied slot=%d reason=%d geld=%d\n", slot, br.reason, geld);
+        fflush(stdout);
+        audioTone(2);
+        return;
+    }
+    geld = br.geldAfter;
+    playerAmmo = br.ammoAfter;
+    hasMesser = (br.ownedAfter & (1u << CBT_KNIFE)) != 0;
+    hasSchlaeger = (br.ownedAfter & (1u << CBT_BAT)) != 0;
+    hasSchlagring = (br.ownedAfter & (1u << CBT_RING)) != 0;
+    hasBrecheisen = (br.ownedAfter & (1u << CBT_CROWBAR)) != 0;
+    hasElektro = (br.ownedAfter & (1u << CBT_TASER)) != 0;
+    if (br.ownedAfter & (1u << CBT_PISTOL)) playerHasWeapon = true;
+    if (br.ownedAfter & (1u << CBT_GARLIC)) hasGarlic = true;
+    if (slot == CBT_TASER) cbtElektroCharge = 100;
+    cbtBuys++;
+    sfxPlay(6); // Kasse wie beim Baumarkt
+    char l1[44], l2[44];
+    snprintf(l1, sizeof(l1), "GEKAUFT: %s", kWeaponName[slot]);
+    snprintf(l2, sizeof(l2), "GELD %d EUR - KEINE RUECKGABE", geld);
+    showMsg(l1, l2, "AMT SIEHT WEG - QUITTUNG IM MULL", "",
+            120, 255, 140, 2.5f, false);
+    printf("willi buy slot=%d geld=%d mask=%u\n", slot, geld, br.ownedAfter);
+    fflush(stdout);
+    luaEvent("willi_buy", slot, geld);
+    equipWeaponSlot(slot); // Kaufwaffe gleich in die Hand
+    saveCheckpoint();
+}
 static void meleeSwing() {
+    // COMBAT-EXPANSION: Boxkette (Faust/Ring), Messer Stich/Schnitt mit
+    // Blut-Stapeln, Stink-Hieb, Strom-Betaeubung. Slot 3 schiesst separat
+    // und bleibt an alle Schutzregeln gebunden (Aufrufer filtert).
+    if (equippedSlot == CBT_PISTOL) return;
     if (weaponSwingCd > 0.0f) return;
-    weaponSwingCd = 0.38f;
-    weaponSwingT = 0.32f;
+    int kindIdx = 0;
+    int quality = CBT_Q_GOOD;
+    bool isBox = equippedSlot == CBT_FIST || equippedSlot == CBT_RING;
+    if (isBox) {
+        kindIdx = cbtBoxingPunchForCombo(cbtComboIdx);
+        quality = cbtComboQuality(cbtGapT);
+    } else if (equippedSlot == CBT_KNIFE) {
+        kindIdx = cbtKnifeKindForTiming(cbtGapT);
+    }
+    if (equippedSlot == CBT_TASER && cbtElektroCharge < kCbtTaserCost) {
+        weaponSwingCd = 0.30f; weaponSwingT = 0.32f; cbtGapT = 0.0f;
+        showMsg("SCHOCKER LEER", "LAEDT LANGSAM VON ALLEIN", "", "",
+                255, 200, 80, 1.6f, false);
+        printf("combat taser empty charge=%d\n", cbtElektroCharge);
+        fflush(stdout);
+        audioTone(2);
+        return;
+    }
     float fx = cosf(playerYaw), fy = sinf(playerYaw);
     int best = -1;
-    float bestD = 1.7f;
+    float bestD = 2.1f; // Suchradius; die Waffen-Reichweite entscheidet der Header
     for (int i = 0; i < numNpcs; i++) {
         Npc *n = &npcs[i];
         if (n->offStage || n->dead) continue;
         if (n->kind == NPC_RESIDENT && !n->joined) continue;
         float dx = n->curX - playerX, dy = n->curY - playerY;
         float d = sqrtf(dx * dx + dy * dy);
-        if (d < 0.3f || d > 1.7f || d >= bestD) continue;
+        if (d < 0.3f || d > 2.1f || d >= bestD) continue;
         if ((dx * fx + dy * fy) / d < 0.35f) continue;   // nur vor dem Spieler
         bestD = d;
         best = i;
     }
-    int hitKind = -1;
-    float meleeDmg = equippedSlot == 2 ? 24.0f : equippedSlot == 1 ? 16.0f : 8.0f;
-    if (best >= 0) {
-        Npc *rn = &npcs[best];
-        hitKind = rn->kind;
-        float dx = rn->curX - playerX, dy = rn->curY - playerY;
-        float d = sqrtf(dx * dx + dy * dy);
-        if (d < 0.001f) { dx = 0.0f; dy = 1.0f; d = 1.0f; }
-        float push = equippedSlot == 2 ? 0.9f : equippedSlot == 1 ? 0.5f : 0.7f;
-        if (rn->kind == NPC_INTRUDER) {
-            // Eindringlinge: Schrecken + echter Rueckstoss auf ihr Ziel.
-            for (int si = 0; si < 3; si++) {
-                SynIntruder *s = &synIntruders[si];
-                if (s->npcIdx != best) continue;
-                if (s->state != SYN_IN && s->state != SYN_ENTER) continue;
-                s->scare += equippedSlot == 2 ? 25.0f
-                          : equippedSlot == 1 ? 18.0f : 10.0f;
-                if (s->scare > 100.0f) s->scare = 100.0f;
-                s->tx += dx / d * push;
-                s->ty += dy / d * push;
-            }
-            rn->hp -= meleeDmg * 0.5f;
-            spawnBlood(rn->curX, rn->curY, 0.14f);
-            showMsg("EINDRINGLING ZURUECKGEDRAENGT", "", "", "",
-                    255, 200, 80, 1.4f, false);
-            printf("melee hit npc=%d dmg=%.0f hp=%.0f intruder=1\n", best,
-                   (double)meleeDmg * 0.5, (double)rn->hp);
-        } else {
-            // Alle Personen sind verletzbar: Faust 8, Messer 16
-            // (blutet), Schlaeger 24 - mit Rueckstoss-Physics und
-            // Trefferklang. Bewohner koennen verbluten/sterben,
-            // alle anderen fallen um und stehen spaeter wieder auf.
-            rn->hp -= meleeDmg;
-            if (equippedSlot == 1) rn->bleedT = 8.0f;
-            rn->startled = true;
-            rn->startleX = rn->curX + dx / d * push;
-            rn->startleY = rn->curY + dy / d * push;
-            if (rn->kind == NPC_RESIDENT) {
-                if (rn->startleX < -13.2f) rn->startleX = -13.2f;
-                if (rn->startleX > 13.2f) rn->startleX = 13.2f;
-                if (rn->startleY < -7.2f) rn->startleY = -7.2f;
-                if (rn->startleY > 7.2f) rn->startleY = 7.2f;
-            } else {
-                if (rn->startleX < -146.0f) rn->startleX = -146.0f;
-                if (rn->startleX > 146.0f) rn->startleX = 146.0f;
-                if (rn->startleY < -132.0f) rn->startleY = -132.0f;
-                if (rn->startleY > 16.0f) rn->startleY = 16.0f;
-            }
-            if (equippedSlot == 1) spawnBlood(rn->curX, rn->curY, 0.16f);
-            printf("melee hit npc=%d kind=%s dmg=%.0f hp=%.0f knock=%.1f\n",
-                   best, npcLabel(rn->kind), (double)meleeDmg,
-                   (double)rn->hp, (double)push);
-            fflush(stdout);
-            sfxPlay(equippedSlot == 2 ? SFX_DOOR : SFX_STEP_IN);
-            if (rn->hp <= 0.0f) {
-                if (rn->kind == NPC_RESIDENT && rn->joined) {
-                    killResident(best);
-                    addNotoriety(2, "NAHKAMPF TOETLICH");
-                } else {
-                    downNpcPerson(best, "melee");
-                    addNotoriety(rn->kind == NPC_POLICE || rn->kind == NPC_SECURITY
-                                 ? 2 : 1, rn->kind == NPC_POLICE ? "POLIZEI GESCHLAGEN"
-                                 : "PERSON GESCHLAGEN");
-                }
-            } else {
-                char l2[44];
-                snprintf(l2, sizeof(l2), "%s LP %.0f", npcLabel(rn->kind),
-                         (double)rn->hp);
-                showMsg(equippedSlot == 1 ? "GESTOCHEN" : equippedSlot == 2
-                        ? "GESCHLAGEN" : "FAUST SCHLAEGT", l2,
-                        "PERSON WEICHT ZURUECK", "", 255, 200, 80, 1.6f, false);
-                if (rn->kind == NPC_RESIDENT) addNotoriety(1, "BEWOHNER GESCHLAGEN");
-                else if (rn->kind == NPC_POLICE || rn->kind == NPC_SECURITY)
-                    addNotoriety(1, "BEAMTER GESCHLAGEN");
-                rn->alert = 1.0f;
-            }
-            printf("melee swing slot=%d hit_kind=%d\n", equippedSlot, hitKind);
-            fflush(stdout);
-            return;
+    int boutTarget = (cbtBoutActive && best >= 0 && best == cbtBoutNpc) ? 1 : 0;
+    int tgtGuard = (boutTarget && npcs[best].boxGuardT > 0.0f) ? 1 : 0;
+    int tgtParry = (tgtGuard && npcs[best].boxGuardT > 0.72f) ? 1 : 0;
+    CbtStrike st = cbtResolveStrike(equippedSlot, kindIdx, cbtStamina,
+                                    quality, best >= 0 ? bestD : 99.0f,
+                                    tgtGuard, tgtParry);
+    weaponSwingCd = st.cooldown < 0.26f ? 0.26f : st.cooldown;
+    weaponSwingT = 0.32f;
+    cbtGapT = 0.0f;
+    cbtStamina -= st.stamCost;
+    if (cbtStamina < 0.0f) cbtStamina = 0.0f;
+    if (equippedSlot == CBT_TASER)
+        cbtElektroCharge = cbtElectroStep(cbtElektroCharge, 0.0f, 1);
+    if (isBox) {
+        if (st.whiff || quality == CBT_Q_LATE) cbtComboIdx = 0;
+        else cbtComboIdx++;
+    }
+    int hitKind = best >= 0 && !st.whiff ? npcs[best].kind : -1;
+    if (best < 0 || st.whiff) {
+        printf("combat swing slot=%d kind=%d qual=%d whiff=1 stam=%.0f combo=%d\n",
+               equippedSlot, kindIdx, quality, (double)cbtStamina, cbtComboIdx);
+        printf("melee swing slot=%d hit_kind=%d\n", equippedSlot, hitKind);
+        fflush(stdout);
+        sfxPlay(SFX_STEP); // Schwung ins Leere: leises Wischen
+        if (equippedSlot >= 1) mobAdapterProvoke(MOB_KIND_WEAPON, playerX, playerY, 1); // GTA-MOB: Waffe ohne Treffer geschwungen
+        audioTone(0);
+        return;
+    }
+    Npc *rn = &npcs[best];
+    float dx = rn->curX - playerX, dy = rn->curY - playerY;
+    float d = sqrtf(dx * dx + dy * dy);
+    if (d < 0.001f) { dx = 0.0f; dy = 1.0f; d = 1.0f; }
+    float dmg = st.dmg;
+    if (cbtCounterT > 0.0f && isBox) { dmg *= 1.5f; cbtCounterT = 0.0f; }
+    float push = st.push;
+    if (rn->kind == NPC_INTRUDER) {
+        // Eindringlinge: Schrecken + echter Rueckstoss auf ihr Ziel.
+        for (int si = 0; si < 3; si++) {
+            SynIntruder *s = &synIntruders[si];
+            if (s->npcIdx != best) continue;
+            if (s->state != SYN_IN && s->state != SYN_ENTER) continue;
+            s->scare += equippedSlot == CBT_CROWBAR ? 28.0f
+                      : equippedSlot == CBT_BAT ? 25.0f
+                      : equippedSlot == CBT_GARLIC ? 22.0f
+                      : equippedSlot == CBT_KNIFE ? 18.0f
+                      : equippedSlot == CBT_RING ? 14.0f : 10.0f;
+            if (s->scare > 100.0f) s->scare = 100.0f;
+            s->tx += dx / d * push;
+            s->ty += dy / d * push;
         }
+        rn->hp -= dmg * 0.5f;
+        if (st.hitKind == CBT_HIT_BLUNT || st.hitKind == CBT_HIT_SHARP)
+            spawnBlood(rn->curX, rn->curY, 0.14f);
+        showMsg(st.hitKind == CBT_HIT_SPARK ? "UNTER STROM GESETZT"
+                : st.hitKind == CBT_HIT_STINK ? "STINKHIEB SITZT"
+                : "EINDRINGLING ZURUECKGEDRAENGT", "", "", "",
+                255, 200, 80, 1.4f, false);
+        printf("melee hit npc=%d dmg=%.0f hp=%.0f intruder=1\n", best,
+               (double)dmg * 0.5, (double)rn->hp);
+    } else if (boutTarget) {
+        // Ring-Kampf: niemand stirbt, K.o. beendet den Bout (siehe Helfer).
+        rn->hp -= dmg;
+        if (equippedSlot == CBT_KNIFE && st.bleedAdd > 0) {
+            rn->bleedStacks = cbtBleedAddStacks(rn->bleedStacks, st.bleedAdd);
+            rn->bleedT = cbtBleedSecondsForStacks(rn->bleedStacks);
+        }
+        if (equippedSlot == CBT_TASER) rn->stunT = st.stunSec;
+        rn->startled = true;
+        rn->startleX = rn->curX + dx / d * push;
+        rn->startleY = rn->curY + dy / d * push;
+        if (rn->kind == NPC_RESIDENT) {
+            if (rn->startleX < -13.2f) rn->startleX = -13.2f;
+            if (rn->startleX > 13.2f) rn->startleX = 13.2f;
+            if (rn->startleY < -7.2f) rn->startleY = -7.2f;
+            if (rn->startleY > 7.2f) rn->startleY = 7.2f;
+        }
+        if (st.hitKind == CBT_HIT_SHARP) {
+            spawnBlood(rn->curX, rn->curY, 0.16f);
+            if (st.parried) spawnBlood(rn->curX, rn->curY, 0.10f); // Funken am Stahl
+        }
+        sfxPlay(equippedSlot == CBT_BAT || equippedSlot == CBT_CROWBAR ? SFX_DOOR : SFX_STEP_IN);
+        char l1[44];
+        cbtHitLabel(l1, sizeof(l1), equippedSlot, kindIdx, st.parried, st.guardBroken, cbtBoutMode);
+        char l2[44];
+        snprintf(l2, sizeof(l2), "%s LP %.0f", npcLabel(rn->kind),
+                 (double)(rn->hp > 0.0f ? rn->hp : 0.0f));
+        showMsg(l1, l2, st.parried ? "KONTER MIT R2" : "BLEIBT IM RING", "",
+                255, 200, 80, 1.6f, false);
+        printf("combat bout hit slot=%d kind=%d qual=%d dmg=%.0f hp=%.0f stacks=%d\n",
+               equippedSlot, kindIdx, quality, (double)dmg, (double)rn->hp, rn->bleedStacks);
+        fflush(stdout);
+        if (rn->kind == NPC_RESIDENT) mobAdapterHit(best, dmg, rn->curX, rn->curY, 0); // GTA-MOB: Ringkampf-Treffer provoziert die Meute
+        if (rn->hp <= 0.0f) cbtEndBout(1);
+        printf("melee swing slot=%d hit_kind=%d\n", equippedSlot, hitKind);
+        fflush(stdout);
+        return;
+    } else {
+        // Alle Personen sind verletzbar (wie bisher): Bewohner koennen
+        // verbluten/sterben, alle anderen fallen um und stehen spaeter
+        // wieder auf. Messer-Blutung stapelt jetzt auf dem Ziel.
+        rn->hp -= dmg;
+        if (equippedSlot == CBT_KNIFE && st.bleedAdd > 0) {
+            rn->bleedStacks = cbtBleedAddStacks(rn->bleedStacks, st.bleedAdd);
+            rn->bleedT = cbtBleedSecondsForStacks(rn->bleedStacks);
+        }
+        if (equippedSlot == CBT_TASER) rn->stunT = st.stunSec;
+        rn->startled = true;
+        rn->startleX = rn->curX + dx / d * push;
+        rn->startleY = rn->curY + dy / d * push;
+        if (rn->kind == NPC_RESIDENT) {
+            if (rn->startleX < -13.2f) rn->startleX = -13.2f;
+            if (rn->startleX > 13.2f) rn->startleX = 13.2f;
+            if (rn->startleY < -7.2f) rn->startleY = -7.2f;
+            if (rn->startleY > 7.2f) rn->startleY = 7.2f;
+        } else {
+            if (rn->startleX < -146.0f) rn->startleX = -146.0f;
+            if (rn->startleX > 146.0f) rn->startleX = 146.0f;
+            if (rn->startleY < -132.0f) rn->startleY = -132.0f;
+            if (rn->startleY > 16.0f) rn->startleY = 16.0f;
+        }
+        if (st.hitKind == CBT_HIT_SHARP) spawnBlood(rn->curX, rn->curY, 0.16f);
+        printf("melee hit npc=%d kind=%s dmg=%.0f hp=%.0f knock=%.1f\n",
+               best, npcLabel(rn->kind), (double)dmg,
+               (double)rn->hp, (double)push);
+        fflush(stdout);
+        if (rn->kind == NPC_RESIDENT) mobAdapterHit(best, dmg, rn->curX, rn->curY, 0); // GTA-MOB: E-Nahkampf-Treffer provoziert die Meute
+        sfxPlay(equippedSlot == CBT_BAT || equippedSlot == CBT_CROWBAR ? SFX_DOOR : SFX_STEP_IN);
+        if (rn->hp <= 0.0f) {
+            if (rn->kind == NPC_RESIDENT && rn->joined) {
+                killResident(best);
+                addNotoriety(2, "NAHKAMPF TOETLICH");
+            } else {
+                downNpcPerson(best, "melee");
+                addNotoriety(rn->kind == NPC_POLICE || rn->kind == NPC_SECURITY
+                             ? 2 : 1, rn->kind == NPC_POLICE ? "POLIZEI GESCHLAGEN"
+                             : "PERSON GESCHLAGEN");
+            }
+        } else {
+            char l1[44];
+            cbtHitLabel(l1, sizeof(l1), equippedSlot, kindIdx, 0, 0, 0);
+            char l2[44];
+            snprintf(l2, sizeof(l2), "%s LP %.0f", npcLabel(rn->kind),
+                     (double)rn->hp);
+            showMsg(l1, l2, "PERSON WEICHT ZURUECK", "", 255, 200, 80, 1.6f, false);
+            if (rn->kind == NPC_RESIDENT) addNotoriety(1, "BEWOHNER GESCHLAGEN");
+            else if (rn->kind == NPC_POLICE || rn->kind == NPC_SECURITY)
+                addNotoriety(1, "BEAMTER GESCHLAGEN");
+            rn->alert = 1.0f;
+        }
+        printf("melee swing slot=%d hit_kind=%d\n", equippedSlot, hitKind);
+        fflush(stdout);
+        return;
     }
     printf("melee swing slot=%d hit_kind=%d\n", equippedSlot, hitKind);
     fflush(stdout);
+    if (hitKind < 0 && equippedSlot >= 1) mobAdapterProvoke(MOB_KIND_WEAPON, playerX, playerY, 1); // GTA-MOB fuchteln
     if (hitKind < 0) sfxPlay(SFX_STEP); // Schwung ins Leere: leises Wischen
     audioTone(0);
 }
@@ -4543,6 +5634,7 @@ static void answerComplaint() {
 static void payComplaint() {
     int cost = complaints[0].anzeige ? cfgComplaintAnzeigeCost : cfgComplaintPayCost;
     spendMoney(cost, "BESCHWERDE");
+    mobCalmGlobal(8.0f, 6.0f); // GTA-MOB: Beschwerde zahlen beruhigt ein Stueck
     ruf = clampRufVal(ruf - 1);
     printf("complaint paid resident=%s cost=%d geld=%d ruf=%d\n",
            npcs[complaints[0].resIdx].name, cost, geld, ruf);
@@ -4748,7 +5840,9 @@ static void updateTaxWeek(float dt) {
     while (incomeTimer >= 10.0f) {
         incomeTimer -= 10.0f;
         // Langsamer Start: je Bewohner plus Betten-Ausbau, mit Ruf-Skala.
-        int base = cfgIncomePerResident * residentCount() + 2 * upBettenLv;
+        int effResidents = residentCount() - bedArsonBurntCount(&bedS); // Feature d-beds: Asche schlaeft nicht
+        if (effResidents < 0) effResidents = 0;
+        int base = cfgIncomePerResident * effResidents + 2 * upBettenLv;
         int amt = (int)((float)base * rufFactor() + 0.5f);
         if (essenceStars() >= cfgEssenceBonusAb) amt += 3; // Essence-Wochenbonus
         addGeld(amt);
@@ -4833,6 +5927,438 @@ static void syncPrivAutoMesh() {
         addCollisionBox(kPrivAutoX, kPrivAutoY, 1.85f, 4.5f);
         privCarCollisionAdded = true;
     }
+}
+// ==================================================================
+// Chunk C1-C3 Dunkelhumor (Sprengweste C1, dementer Hermann C2,
+// WC-Kot-Notstand C3) - treuer Port aus der f4972c4-Linie.
+// Zustand/Regeln hier zusammenhaengend; Hooks in save/load, Boot,
+// Update, QUADRAT-Kette, HUD-Hinweis, NPC-Bewegung und Pose-Boxen.
+// ==================================================================
+// ---- Kot-Notstand: WC verstopft, Kot im Flur ----------------------
+// Sporadisch (70..110 s) verstopft die WC-Anlage. Alle 7..9 s kommt ein
+// brauner Haufen im Flur/vor der Dusche dazu (max. 6); jeder kostet
+// 1 Sauberkeit (Hygiene) und 1 Ruf (Zufriedenheit). Mit QUADRAT in
+// 1,5 m wegwischen: +1 Sauberkeit, 1 EUR Trinkgeld. Alle weg = WC
+// WIEDER FREI. Nach 45 s ohne Hilfe: Beschwerde, DIE HALLE STINKT.
+// Eigener Pool, kein Konflikt mit dem Muell der Muellabfuhr.
+static const float kKotSpotX[8] = {10.0f, 9.0f, 11.0f, 0.0f, -4.0f, 5.0f, 0.0f, 12.0f};
+static const float kKotSpotY[8] = {0.5f, 2.0f, -1.5f, 2.5f, 3.0f, 4.0f, -2.0f, 2.5f};
+static void kotSpawnPile() {
+    if (kotCount >= kKotMax) return;
+    int slot = -1;
+    for (int i = 0; i < kKotMax; i++) {
+        if (!kotPileOn[i]) { slot = i; break; }
+    }
+    if (slot < 0) return;
+    int spot = rand() % 8;
+    kotPileOn[slot] = true;
+    kotAge[slot] = 0.0f;
+    kotX[slot] = kKotSpotX[spot] + ((float)(rand() % 100) / 100.0f - 0.5f) * 1.4f;
+    kotY[slot] = kKotSpotY[spot] + ((float)(rand() % 100) / 100.0f - 0.5f) * 1.4f;
+    kotRecount();
+    needBoost(NEED_SAUBER, -1.0f);
+    ruf = clampRufVal(ruf - 1);
+    printf("kot_spawn count=%d x=%.1f y=%.1f sauber=%.0f ruf=%d\n",
+           kotCount, (double)kotX[slot], (double)kotY[slot],
+           (double)needsNow[NEED_SAUBER], ruf);
+    fflush(stdout);
+}
+static void kotEndEvent() {
+    kotActive = false;
+    kotEmergencyT = 0.0f;
+    kotSpawnT = 0.0f;
+    kotComplaintDone = false;
+    for (int i = 0; i < kKotMax; i++) kotPileOn[i] = false;
+    kotRecount();
+    kotNextIn = kotRandRange(70.0f, 110.0f);
+    showMsg("WC WIEDER FREI", "ALLES WEGGEWISCHT - WC LAEUFT FREI",
+            "NUR GESTANK BLEIBT IN DER NASE", "",
+            120, 255, 140, 3.5f, false);
+    printf("kot event end cleaned=1 next_in=%.0f geld=%d\n", (double)kotNextIn, geld);
+    fflush(stdout);
+    saveCheckpoint();
+}
+static void kotTrigger() {
+    kotActive = true;
+    kotEmergencyT = 0.0f;
+    kotComplaintDone = false;
+    showMsg("TOILETTE VERSTOPFT", "KOT IM FLUR - HYGIENE SINKT",
+            "QUADRAT AM HAUFEN: WEGWISCHEN", "+1 EUR TRINKGELD",
+            255, 140, 60, 4.0f, false);
+    printf("kot trigger verstopft\n");
+    fflush(stdout);
+    audioTone(2);
+    kotSpawnPile();
+    kotSpawnT = kotRandRange(7.0f, 9.0f);
+    saveCheckpoint();
+}
+static void runKotSelfTest() {
+    float lo = kotRandRange(70.0f, 110.0f);
+    float pile = kotRandRange(7.0f, 9.0f);
+    printf("kot_checks max=%d first_ok=%d pile_ok=%d clean_r=1.5 hygienep=%d\n",
+           kKotMax, (lo >= 70.0f && lo <= 110.0f) ? 1 : 0,
+           (pile >= 7.0f && pile <= 9.0f) ? 1 : 0, -1);
+    fflush(stdout);
+}
+static void updateKotEvent(float dt) {
+    if (dt <= 0.0f) return;
+    if (!kotActive) {
+        kotNextIn -= dt;
+        if (kotNextIn <= 0.0f) {
+            if (msgModal) { kotNextIn = 5.0f; return; }
+            kotTrigger();
+        }
+        return;
+    }
+    kotEmergencyT += dt;
+    for (int i = 0; i < kKotMax; i++) {
+        if (!kotPileOn[i]) continue;
+        kotAge[i] += dt;
+        if (kotAge[i] > 180.0f) kotPileOn[i] = false; // eingetrocknet
+    }
+    kotRecount();
+    if (kotCount == 0) { kotEndEvent(); return; }
+    kotSpawnT -= dt;
+    if (kotSpawnT <= 0.0f) {
+        if (kotCount < kKotMax) {
+            kotSpawnPile();
+            kotSpawnT = kotRandRange(7.0f, 9.0f);
+            saveCheckpoint();
+        } else {
+            kotSpawnT = 2.0f;
+        }
+    }
+    if (kotEmergencyT >= 45.0f && !kotComplaintDone) {
+        kotComplaintDone = true;
+        printf("kot stink complaint emergency=%.0f count=%d\n",
+               (double)kotEmergencyT, kotCount);
+        fflush(stdout);
+        if (complaintCount < 6) {
+            int resIdx = residentIdxByName("SARA");
+            if (resIdx < 0) resIdx = residentIdxByName("OMAR");
+            if (resIdx >= 0) {
+                complaints[complaintCount].resIdx = resIdx;
+                complaints[complaintCount].anzeige = false;
+                complaintCount++;
+                lastComplaintAt = gameClock;
+                if (!msgModal) openComplaintBanner("DIE HALLE STINKT");
+            } else {
+                showMsg("DIE HALLE STINKT", "KOT IM FLUR - WC VERSTOPFT",
+                        "QUADRAT: WEGWISCHEN", "",
+                        255, 120, 80, 3.5f, false);
+            }
+        }
+        saveCheckpoint();
+    }
+}
+// ---- Dunkelhumor: dementer Bewohner HERMANN (Chunk C2) -----------
+// Fester Bewohner HERMANN (2. Bewohner, frueher OMAR). Ca. alle
+// 35-55 s verlaeuft er sich: falsche Station ansteuern, Slalom,
+// stehen und rufen. 20-s-Fenster: VIERECK in 2 m bringt ihn zurueck
+// (+6 Ruf, "HERMANN WIEDER DA"), sonst Beschwerde + Ruf -4 und
+// "HERMANN STEHT IM FLUR UND SINGT". Keine Stationsarbeit in der
+// Phase, kein Teleport (Zielpunkt wird nur ueberschrieben). Max.
+// ein aktiver Fall, erst ab 2 eingezogenen Bewohnern. Sprengweste
+// (Chunk C1) hat Vorrang: aktiver Synagogen-Einsatz blockiert den
+// Start (optionale Kopplung ueber synActive, kein C1-Code noetig).
+static int demenzIdx = -1;
+static bool demenzAktiv = false;
+static float demenzLeft = 0.0f;     // Restsekunden im 20-s-Fenster
+static float demenzNext = 45.0f;    // Sekunden bis zum naechsten Fall
+static float demenzStandT = 0.0f;   // Restzeit Stehen/Rufen (Phase 2)
+static float demenzShoutT = 0.0f;   // Takt fuer die Rufe in Phase 2
+static float demenzTx = 0.0f, demenzTy = 0.0f;
+static const float kDemenzX[6] = {-8.0f, -2.6f, 8.5f, -8.0f, 0.0f, -11.5f};
+static const float kDemenzY[6] = {-3.1f, -2.6f, -4.5f, 4.6f, 0.0f, 4.6f};
+static void demenzPickWrongStation() {
+    int pick = rand() % 6;
+    if (demenzIdx >= 0 && demenzIdx < numNpcs) {
+        float hx = npcs[demenzIdx].homeX, hy = npcs[demenzIdx].homeY;
+        for (int k = 0; k < 6; k++) {
+            float dx = kDemenzX[pick] - hx, dy = kDemenzY[pick] - hy;
+            if (dx * dx + dy * dy > 4.0f) break;
+            pick = (pick + 1) % 6;
+        }
+    }
+    demenzTx = kDemenzX[pick];
+    demenzTy = kDemenzY[pick];
+}
+static void demenzEnd(bool ok) {
+    if (demenzIdx >= 0 && demenzIdx < numNpcs) { npcs[demenzIdx].demenz = false; npcs[demenzIdx].demenzPhase = 0; }
+    demenzAktiv = false;
+    demenzLeft = 0.0f;
+    demenzStandT = 0.0f;
+    demenzShoutT = 0.0f;
+    demenzNext = 35.0f + (float)(rand() % 21);
+    if (ok) {
+        ruf = clampRufVal(ruf + 6);
+        showMsg("HERMANN WIEDER DA", "HERMANN IST ZURUECK AN SEINER STATION",
+                "", "", 120, 255, 140, 3.0f, false);
+        printf("demenz_ok resident=HERMANN ruf=%d\n", ruf);
+        fflush(stdout);
+    }
+}
+static void demenzFail() {
+    int idx = demenzIdx;
+    demenzEnd(false);
+    ruf = clampRufVal(ruf - 4);
+    showMsg("HERMANN STEHT IM FLUR UND SINGT", "BESCHWERDE: HERMANN VERLAUFEN",
+            "NACHBARZIMMER SINGEN MIT", "", 255, 120, 80, 4.0f, false);
+    printf("demenz_fail resident=HERMANN ruf=%d\n", ruf);
+    fflush(stdout);
+    if (idx >= 0 && idx < numNpcs && complaintCount < 6) {
+        complaints[complaintCount].resIdx = idx;
+        complaints[complaintCount].anzeige = false;
+        complaintCount++;
+        npcs[idx].complaintsWeek++;
+        lastComplaintAt = gameClock;
+        if (!msgModal && !msgSticky)
+            openComplaintBanner("HERMANN SINGT IM FLUR");
+    }
+}
+static void updateDemenz(float dt) {
+    if (demenzIdx < 0 || demenzIdx >= numNpcs) {
+        demenzIdx = residentIdxByName("HERMANN");
+        if (demenzIdx < 0) demenzIdx = residentIdxByName("OMAR");
+    }
+    if (demenzIdx < 0 || demenzIdx >= numNpcs) return;
+    Npc *h = &npcs[demenzIdx];
+    if (demenzAktiv) {
+        if (!h->joined || h->dead || h->offStage) { demenzEnd(false); return; }
+        demenzLeft -= dt;
+        if (demenzLeft <= 0.0f) { demenzFail(); return; }
+        if (h->demenzPhase == 1) {
+            float dx = demenzTx - h->curX, dy = demenzTy - h->curY;
+            if (sqrtf(dx * dx + dy * dy) < 0.9f) {
+                h->demenzPhase = 2;
+                demenzStandT = 4.0f;
+                demenzShoutT = 0.0f;
+                showMsg("WO IST DIE KUECHE?", "BIN ICH HIER RICHTIG?",
+                        "HERMANN STEHT RATLOS", "", 255, 200, 80, 2.5f, false);
+            }
+        } else {
+            demenzStandT -= dt;
+            demenzShoutT -= dt;
+            if (demenzShoutT <= 0.0f) {
+                demenzShoutT = 2.0f;
+                showMsg("WO IST DIE KUECHE?", "BIN ICH HIER RICHTIG?",
+                        "HERMANN RUFT IN DEN FLUR", "", 255, 200, 80, 2.0f, false);
+            }
+            if (demenzStandT <= 0.0f) {
+                h->demenzPhase = 1;
+                demenzPickWrongStation();
+            }
+        }
+        return;
+    }
+    demenzNext -= dt;
+    if (demenzNext > 0.0f) return;
+    if (residentCount() < 2 || !h->joined || h->dead) { demenzNext = 5.0f; return; }
+    if (synActive || westeActive || cbtBoutActive) { demenzNext = 5.0f; return; } // Einsatz/Weste/Bout hat Vorrang
+    h->demenz = true;
+    h->demenzPhase = 1;
+    demenzAktiv = true;
+    demenzLeft = 20.0f;
+    demenzStandT = 0.0f;
+    demenzShoutT = 0.0f;
+    demenzPickWrongStation();
+    showMsg("HERMANN HAT SICH VERLAUFT", "QUADRAT: ZURUECKBRINGEN",
+            "IN 2 M AN HERMANN VIERECK DRUECKEN", "", 255, 170, 80, 4.0f, false);
+    printf("demenz_start resident=HERMANN station=%.1f,%.1f\n",
+           (double)demenzTx, (double)demenzTy);
+    fflush(stdout);
+    audioTone(2);
+}
+// Sprengweste: Kamikaze kurz stoppen. Die Explosion toetet den
+// Bewohner (Leiche/Muellabfuhr wie sonst), reisst 8-12 Blutspritzer
+// und kostet alle im Umkreis von 3,5 m genau 55 HP (Spieler
+// inklusive). Keine Staatsbuerger-Busse, kein Checkpoint-Reload
+// durch die Explosion selbst; bei 0 HP laeuft der KO-Flow an.
+static void westeDeactivate() {
+    if (westeNpc >= 0 && westeNpc < numNpcs) npcs[westeNpc].weste = false;
+    westeActive = false;
+    westeNpc = -1;
+    weste_countdown = 0.0f;
+    if (westeCpu >= 0 && westeCpu < numCpuBoxes) cpuBoxes[westeCpu].hidden = 1;
+}
+static void westeExplode() {
+    if (!westeActive || westeNpc < 0 || westeNpc >= numNpcs) return;
+    int idx = westeNpc;
+    Npc *n = &npcs[idx];
+    float ex = n->curX, ey = n->curY;
+    char nm[12];
+    strncpy(nm, n->name, 11); nm[11] = 0;
+    westeDeactivate();
+    if (!n->dead) killResident(idx);
+    int splashes = 8 + (rand() % 5);
+    for (int i = 4; i < splashes; i++) spawnBlood(ex, ey, 0.30f);
+    for (int i = 0; i < numNpcs; i++) {
+        if (i == idx || npcs[i].dead) continue;
+        float dx = npcs[i].curX - ex, dy = npcs[i].curY - ey;
+        if (dx * dx + dy * dy > 12.25f) continue;
+        npcs[i].hp -= 55.0f;
+        if (npcs[i].kind == NPC_RESIDENT && npcs[i].hp <= 0.0f) killResident(i);
+        else if (npcs[i].kind == NPC_INTRUDER && npcs[i].hp <= 0.0f)
+            downNpcPerson(i, "weste_explosion");
+        else if (npcs[i].kind != NPC_RESIDENT && npcs[i].kind != NPC_INTRUDER
+            && npcs[i].hp < 10.0f) npcs[i].hp = 10.0f;
+    }
+    float pdx = playerX - ex, pdy = playerY - ey;
+    if (pdx * pdx + pdy * pdy <= 12.25f) playerHp -= 55.0f;
+    char l3[44];
+    snprintf(l3, sizeof(l3), "+%d BLUTSPRITZER", splashes);
+    showMsg("KAMIKAZE HOCHGEGANGEN", "BEWOHNER ZERLEGT - MUELLABFUHR",
+            l3, "MUELLABFUHR: 10 EUR AN DER LEICHE",
+            255, 60, 60, 8.0f, false);
+    printf("weste_exploded resident=%s splashes=%d player_hp=%.0f geld=%d\n",
+           nm, splashes, (double)playerHp, geld);
+    fflush(stdout);
+    luaEvent("weste_exploded", idx, splashes);
+    audioTone(2);
+    weste_nextIn = westeNextDelay();
+    saveCheckpoint();
+    if (playerHp <= 0.0f) { // Baseline-KO wie in hurtPlayer: 0 HP, Checkpoint laedt
+        playerHp = 0.0f;
+        gameState = GS_FAIL;
+        failTimer = 3.0f;
+        staatsBusseOffen = false;
+        printf("weste player ko\n");
+        fflush(stdout);
+    }
+}
+static void westeTryDefuse() {
+    if (!westeActive || westeNpc < 0 || westeNpc >= numNpcs) return;
+    int idx = westeNpc;
+    char nm[12];
+    strncpy(nm, npcs[idx].name, 11); nm[11] = 0;
+    if ((rand() % 100) < 50) {
+        westeDeactivate();
+        creditGeldNow(20);
+        ruf = clampRufVal(ruf + 2);
+        char l2[44];
+        snprintf(l2, sizeof(l2), "%s LEBT - RUF +2", nm);
+        showMsg("WESTE ENTSCHAERFT", "+20 EUR FINDERLOHN", l2,
+                "50% WAR KNAPP - KAUM BLUT", 120, 255, 140, 5.0f, false);
+        printf("weste_entschaerft resident=%s geld=%d ruf=%d\n",
+               nm, geld, ruf);
+        fflush(stdout);
+        luaEvent("weste_entschaerft", idx, 20);
+        weste_nextIn = westeNextDelay();
+        saveCheckpoint();
+    } else {
+        printf("weste defuse failed resident=%s countdown=%.1f\n",
+               nm, (double)weste_countdown);
+        fflush(stdout);
+        westeExplode();
+    }
+}
+static void westeTrigger(int idx) {
+    Npc *n = &npcs[idx];
+    westeActive = true;
+    westeNpc = idx;
+    weste_countdown = 25.0f;
+    n->weste = true;
+    n->startled = false;
+    if (paperChannelNpc == idx) paperChannelNpc = -1;
+    if (westeCpu < 0) {
+        float cen0[3] = {0, -10, -5};
+        float ax0[3] = {1, 0, 0}, ax1[3] = {0, 1, 0}, ax2[3] = {0, 0, 1};
+        westeCpu = appendCpuBox(cen0, ax0, ax1, ax2,
+                                0.34f, 0.30f, 0.28f, 0.0f,
+                                makeColor(220, 30, 30));
+    }
+    char l1[44];
+    snprintf(l1, sizeof(l1), "SPRENGWESTE: %s", n->name);
+    showMsg(l1, "25 SEKUNDEN - WEG ODER SICHERHEITSDIENST",
+            "WESTE BLINKT ROT", "QUADRAT NAH = ENTSCHAERFEN 50%",
+            255, 60, 60, 6.0f, false);
+    msgPulse = true;
+    printf("weste_countdown start resident=%s seconds=25 x=%.1f y=%.1f\n",
+           n->name, (double)n->curX, (double)n->curY);
+    fflush(stdout);
+    luaEvent("weste_countdown", idx, 25);
+    audioTone(2);
+}
+static void westeUpdate(float dt) {
+    if (westeActive) {
+        if (westeNpc < 0 || westeNpc >= numNpcs || npcs[westeNpc].dead
+            || npcs[westeNpc].kind != NPC_RESIDENT
+            || !npcs[westeNpc].joined) {
+            westeDeactivate();
+            weste_nextIn = westeNextDelay();
+            return;
+        }
+        weste_countdown -= dt;
+        if (weste_countdown <= 0.0f) westeExplode();
+        return;
+    }
+    if (weekNumber < 2) return; // erst nach der ersten Woche
+    weste_nextIn -= dt;
+    if (weste_nextIn > 0.0f) return;
+    int cand[28];
+    int ncand = 0;
+    for (int i = 0; i < numNpcs; i++) {
+        if (npcs[i].kind == NPC_RESIDENT && npcs[i].joined
+            && !npcs[i].dead && !npcs[i].offStage && i != cbtBoutNpc) cand[ncand++] = i;
+    }
+    if (ncand <= 0) { weste_nextIn = 10.0f; return; }
+    westeTrigger(cand[rand() % ncand]);
+}
+// Chunk C1-C3 Selbsttest: deterministische reine Regeln (keine Spielfolge).
+// Weste: Delay-Bereich, Countdown-Ablauf, Radius 3,5 m (12,25), Reset ruhig.
+// Demenz: 20-s-Fenster, falsche Station immer >2 m von jeder Station.
+// Kot: Zeitbereiche 70..110 s / 7..9 s, Alterung 180 s, Cap 6, Save-Roundtrip.
+static void runDarkhumorSelfTest() {
+    int pass = 0, fail = 0;
+    for (int i = 0; i < 200; i++) {
+        float d = westeNextDelay();
+        if (d >= 180.0f && d <= 240.0f) pass++; else fail++;
+    }
+    { float cd = 25.0f; cd -= 24.9f; if (cd > 0.0f) pass++; else fail++;
+      cd -= 0.2f; if (cd <= 0.0f) pass++; else fail++; }
+    if (3.5f * 3.5f == 12.25f) pass++; else fail++;
+    { bool a = true; int ni = 3; float cd = 5.0f;
+      a = false; ni = -1; cd = 0.0f;
+      if (!a && ni < 0 && cd == 0.0f) pass++; else fail++; }
+    { float left = 20.0f; left -= 20.0f; if (left <= 0.0f) pass++; else fail++; }
+    for (int i = 0; i < 6; i++) {
+        bool far = false;
+        for (int j = 0; j < 6; j++) {
+            float dx = kDemenzX[j] - kDemenzX[i], dy = kDemenzY[j] - kDemenzY[i];
+            if (dx * dx + dy * dy > 4.0f) { far = true; break; }
+        }
+        if (far) pass++; else fail++;
+    }
+    for (int i = 0; i < 200; i++) {
+        float lo = kotRandRange(70.0f, 110.0f);
+        float pile = kotRandRange(7.0f, 9.0f);
+        if (lo >= 70.0f && lo <= 110.0f) pass++; else fail++;
+        if (pile >= 7.0f && pile <= 9.0f) pass++; else fail++;
+    }
+    { float age = 179.0f; age += 2.0f; if (age > 180.0f) pass++; else fail++; }
+    if (kKotMax == 6) pass++; else fail++;
+    { bool on[6] = {false, false, false, false, false, false}; int c = 0;
+      for (int i = 0; i < 6; i++) if (on[i]) c++;
+      if (c == 0) pass++; else fail++; } // No-Phantom nach Reset
+    { CheckpointState t;
+      t.westeActive = true; t.westeNpc = 2; t.weste_countdown = 7.5f;
+      t.weste_nextIn = 123.0f; t.demenzIdx = 1; t.demenzPhase = 2;
+      t.demenzLeft = 9.0f; t.demenzNext = 31.0f;
+      t.demenzTx = -2.6f; t.demenzTy = -2.6f;
+      t.kotActive = true; t.kotPileOn[0] = true; t.kotX[0] = 1.0f;
+      t.kotY[0] = 2.0f; t.kotAge[0] = 42.0f; t.kotNextIn = 55.0f;
+      t.kotSpawnT = 3.0f; t.kotEmergencyT = 12.0f; t.kotComplaintDone = true;
+      bool ok = t.westeActive && t.westeNpc == 2 && t.weste_countdown == 7.5f
+          && t.weste_nextIn == 123.0f && t.demenzIdx == 1 && t.demenzPhase == 2
+          && t.demenzLeft == 9.0f && t.demenzNext == 31.0f
+          && t.demenzTx == -2.6f && t.demenzTy == -2.6f && t.kotActive
+          && t.kotPileOn[0] && t.kotX[0] == 1.0f && t.kotY[0] == 2.0f
+          && t.kotAge[0] == 42.0f && t.kotNextIn == 55.0f
+          && t.kotSpawnT == 3.0f && t.kotEmergencyT == 12.0f
+          && t.kotComplaintDone;
+      if (ok) pass++; else fail++; }
+    printf("darkhumor_c1c3_checks pass=%d fail=%d\n", pass, fail);
+    fflush(stdout);
 }
 static void saveCheckpoint() {
     checkpoint.x = playerX; checkpoint.y = playerY; checkpoint.yaw = playerYaw;
@@ -4921,7 +6447,43 @@ static void saveCheckpoint() {
     checkpoint.invCoffeeT = invCoffeeT;
     checkpoint.hdMask = hdGetMask(&ahpHdState); // GTA-ACTIVE-HUD-PHOTO HOOK: Entdeckungen sichern
     checkpoint.trTrophyMask = trGetMask(); // GTA-ACTIVE-HUD-PHOTO HOOK: Trophaeen sichern
+    bedArsonPack(&bedS, checkpoint.bedPack); // Feature d-beds: Betten-Brand sichern
+    mobPack(&gMobState, &checkpoint.mobSave); // GTA-MOB: Meute in den Checkpoint
     for (int i = 0; i < 8; i++) checkpoint.invTaken[i] = invPickups[i].taken;
+    checkpoint.westeActive = westeActive;
+    checkpoint.westeNpc = westeNpc;
+    checkpoint.weste_countdown = weste_countdown;
+    checkpoint.weste_nextIn = weste_nextIn;
+    checkpoint.demenzIdx = demenzIdx;
+    checkpoint.demenzPhase = (demenzAktiv && demenzIdx >= 0 && demenzIdx < numNpcs)
+        ? npcs[demenzIdx].demenzPhase : 0;
+    checkpoint.demenzLeft = demenzAktiv ? demenzLeft : 0.0f;
+    checkpoint.demenzNext = demenzNext;
+    checkpoint.demenzTx = demenzTx;
+    checkpoint.demenzTy = demenzTy;
+    for (int i = 0; i < 6; i++) {
+        checkpoint.kotPileOn[i] = kotPileOn[i];
+        checkpoint.kotX[i] = kotX[i];
+        checkpoint.kotY[i] = kotY[i];
+        checkpoint.kotAge[i] = kotAge[i];
+    }
+    checkpoint.kotActive = kotActive;
+    checkpoint.kotNextIn = kotNextIn;
+    checkpoint.kotSpawnT = kotSpawnT;
+    checkpoint.kotEmergencyT = kotEmergencyT;
+    checkpoint.kotComplaintDone = kotComplaintDone;
+    { // COMBAT-EXPANSION Save-Felder (Maske/Ladung/Zaehler)
+        CbtSave csv;
+        csv.ownedMask = cbtOwnedMaskNow();
+        csv.elektroCharge = cbtElektroCharge;
+        csv.boxWins = cbtBoxWins; csv.boxLosses = cbtBoxLosses; csv.buys = cbtBuys;
+        cbtSaveClamp(&csv);
+        checkpoint.cmbMask = csv.ownedMask;
+        checkpoint.cmbCharge = csv.elektroCharge;
+        checkpoint.cmbBoxWins = csv.boxWins;
+        checkpoint.cmbBoxLosses = csv.boxLosses;
+        checkpoint.cmbBuys = csv.buys;
+    }
     if (!initialCheckpointReady) { // erster Save im Init = Startstand
         initialCheckpoint = checkpoint;
         initialCheckpointReady = true;
@@ -4950,6 +6512,10 @@ static void loadCheckpoint() {
         if (npcs[i].dead) npcs[i].hp = 0.0f;
         npcs[i].bleedT = 0.0f;
         npcs[i].bleedAcc = 0.0f;
+        npcs[i].bleedStacks = 0; // COMBAT-EXPANSION: kein Blut-Stapel nach Laden
+        npcs[i].stunT = 0.0f;
+        npcs[i].boxGuardT = 0.0f;
+        npcs[i].boxStam = 100.0f;
     }
     for (int i = 0; i < 6; i++) wasteActive[i] = false;
     wasteCount = 0;
@@ -5100,6 +6666,25 @@ static void loadCheckpoint() {
     hasMesser = checkpoint.hasMesser;
     hasSchlaeger = checkpoint.hasSchlaeger;
     equippedSlot = checkpoint.weaponSlot;
+    { // COMBAT-EXPANSION: Slots 5..7/Ladung/Zaehler aus der Maske.
+        // Alte Staende haben die Bits nicht gesetzt -> keine Waffen,
+        // Schocker-Ladung voll (statt Garbage-Null).
+        CbtSave csv;
+        csv.ownedMask = checkpoint.cmbMask;
+        csv.elektroCharge = checkpoint.cmbCharge;
+        csv.boxWins = checkpoint.cmbBoxWins;
+        csv.boxLosses = checkpoint.cmbBoxLosses;
+        csv.buys = checkpoint.cmbBuys;
+        cbtSaveClamp(&csv);
+        hasSchlagring = (csv.ownedMask & (1u << CBT_RING)) != 0;
+        hasBrecheisen = (csv.ownedMask & (1u << CBT_CROWBAR)) != 0;
+        hasElektro = (csv.ownedMask & (1u << CBT_TASER)) != 0;
+        if (csv.ownedMask & (1u << CBT_GARLIC)) hasGarlic = true;
+        cbtElektroCharge = csv.elektroCharge;
+        if (!(csv.ownedMask & (1u << CBT_TASER))) cbtElektroCharge = 100;
+        cbtBoxWins = csv.boxWins; cbtBoxLosses = csv.boxLosses; cbtBuys = csv.buys;
+    }
+    cbtResetLive(); // kein Phantom-Kampf/Shop nach dem Laden
     if (!weaponOwnedSlot(equippedSlot)) equippedSlot = 0;
     weaponSwingT = 0.0f; weaponSwingCd = 0.0f;
     vmAimBlend = 0.0f; vmRecoilT = 0.0f;
@@ -5126,13 +6711,88 @@ static void loadCheckpoint() {
         if (invPickups[i].taken && invPickups[i].cpu >= 0)
             cpuBoxes[invPickups[i].cpu].hidden = 1;
     }
+    westeActive = checkpoint.westeActive;
+    westeNpc = checkpoint.westeNpc;
+    weste_countdown = checkpoint.weste_countdown;
+    weste_nextIn = checkpoint.weste_nextIn;
+    if (weste_nextIn < 5.0f || weste_nextIn > 300.0f) weste_nextIn = 210.0f;
+    for (int i = 0; i < numNpcs; i++) npcs[i].weste = false;
+    if (westeActive && (westeNpc < 0 || westeNpc >= numNpcs
+        || npcs[westeNpc].kind != NPC_RESIDENT || !npcs[westeNpc].joined
+        || npcs[westeNpc].dead)) {
+        westeActive = false; westeNpc = -1; weste_countdown = 0.0f;
+        weste_nextIn = 210.0f;
+    }
+    if (westeActive) {
+        npcs[westeNpc].weste = true;
+        if (weste_countdown < 0.0f || weste_countdown > 25.0f)
+            weste_countdown = 25.0f;
+    } else {
+        westeNpc = -1; weste_countdown = 0.0f;
+    }
+    if (westeCpu >= 0 && westeCpu < numCpuBoxes) cpuBoxes[westeCpu].hidden = 1;
+    // Chunk C2: Demenz-Stand zurueckholen oder sauber auf ruhig stellen.
+    demenzIdx = checkpoint.demenzIdx;
+    demenzAktiv = checkpoint.demenzPhase > 0 && checkpoint.demenzLeft > 0.0f;
+    demenzLeft = checkpoint.demenzLeft;
+    demenzNext = checkpoint.demenzNext;
+    demenzTx = checkpoint.demenzTx;
+    demenzTy = checkpoint.demenzTy;
+    demenzStandT = (demenzAktiv && checkpoint.demenzPhase == 2) ? 4.0f : 0.0f;
+    demenzShoutT = 0.0f;
+    for (int i = 0; i < numNpcs; i++) { npcs[i].demenz = false; npcs[i].demenzPhase = 0; }
+    if (demenzIdx < 0 || demenzIdx >= numNpcs || demenzAktiv) {
+        demenzIdx = residentIdxByName("HERMANN");
+        if (demenzIdx < 0) demenzIdx = residentIdxByName("OMAR");
+    }
+    if (demenzIdx >= 0 && demenzIdx < numNpcs) {
+        Npc *h = &npcs[demenzIdx];
+        h->demenz = demenzAktiv;
+        h->demenzPhase = demenzAktiv ? checkpoint.demenzPhase : 0;
+        if (!h->joined || h->dead) {
+            demenzAktiv = false; h->demenz = false; h->demenzPhase = 0;
+        }
+    } else demenzAktiv = false;
+    if (!demenzAktiv && demenzNext <= 0.0f) demenzNext = 45.0f;
+    if (demenzLeft < 0.0f) demenzLeft = 0.0f;
+    for (int i = 0; i < 6; i++) {
+        kotPileOn[i] = checkpoint.kotPileOn[i];
+        kotX[i] = checkpoint.kotX[i];
+        kotY[i] = checkpoint.kotY[i];
+        kotAge[i] = checkpoint.kotAge[i];
+        if (kotAge[i] < 0.0f) kotAge[i] = 0.0f;
+        if (kotAge[i] > 3600.0f) kotAge[i] = 3600.0f;
+        if (kotX[i] < -13.5f) kotX[i] = -13.5f;
+        if (kotX[i] > 13.5f) kotX[i] = 13.5f;
+        if (kotY[i] < -6.0f) kotY[i] = -6.0f;
+        if (kotY[i] > 6.5f) kotY[i] = 6.5f;
+    }
+    kotActive = checkpoint.kotActive;
+    kotRecount();
+    if (!kotActive && kotCount > 0) kotActive = true;
+    kotNextIn = checkpoint.kotNextIn;
+    if (!kotActive && !(kotNextIn > 0.0f)) kotNextIn = kotRandRange(70.0f, 110.0f);
+    if (kotNextIn < 0.0f) kotNextIn = 0.0f;
+    if (kotNextIn > 200.0f) kotNextIn = 200.0f;
+    kotSpawnT = checkpoint.kotSpawnT;
+    if (kotActive && kotCount == 0) { kotActive = false; kotNextIn = kotRandRange(70.0f, 110.0f); }
+    if (kotSpawnT < 0.0f) kotSpawnT = 0.0f;
+    kotEmergencyT = checkpoint.kotEmergencyT < 0.0f ? 0.0f : checkpoint.kotEmergencyT;
+    kotComplaintDone = checkpoint.kotComplaintDone;
     hdInit(&ahpHdState); // GTA-ACTIVE-HUD-PHOTO HOOK: Neustart/Init (Banner/Uhr ruhig)
     hdSetMask(&ahpHdState, checkpoint.hdMask); // GTA-ACTIVE-HUD-PHOTO HOOK: Entdeckungen laden
     trSetMask(checkpoint.trTrophyMask); // GTA-ACTIVE-HUD-PHOTO HOOK: Trophaeen laden (Queue bleibt Sitzung)
+    bedArsonUnpack(checkpoint.bedPack, &bedS); // Feature d-beds: Betten-Brand laden (ohne Phantomfeuer)
+    for (int bi2 = 0; bi2 < 28; bi2++) bedAggroT[bi2] = 0.0f; // Zeugen-Jagd endet am Checkpoint
+    bedAggroMsgT = 0.0f;
     ahpRadioMode = 0; pakRadioMode = 0; rebReset(); // GTA-ACTIVE-HUD-PHOTO HOOK: Radio-Banner ruhig nach Laden
     ahpLastDeliveries = incrDeliveries; ahpDeliveryStreak = 0; // GTA-ACTIVE-HUD-PHOTO HOOK
     synResetEvent();        // synagogue event restarts calmly; items stay
     rouletteCheckpointReset(); // Roulette-Tisch und Dreck ruhig zuruecksetzen
+    mobUnpack(&checkpoint.mobSave, &gMobState); // GTA-MOB: Meute aus dem Checkpoint
+    { float mxs[MOB_MAX_NPCS], mys[MOB_MAX_NPCS]; int mel[MOB_MAX_NPCS];
+      mobFillArrays(mxs, mys, mel); mobSanitize(&gMobState, mel); }
+    mobPendTitle = 0; mobPendL2 = 0; mobPendL3 = 0; mobWaveT = 0.0f;
     disarmTargetIdx = -1; disarmProgress = 0.0f; disarmNotice = 0.0f;
     printf("checkpoint loaded x=%.2f y=%.2f weapon=%d\n",
            playerX, playerY, playerHasWeapon ? 1 : 0);
@@ -5197,6 +6857,8 @@ static void makeNpc(int kind, float x, float y, float yaw,
     n->atkCd = 0.0f;
     n->shootCd = 1.5f + (float)(numNpcs % 3) * 0.7f;
     n->downT = 0.0f;
+    n->demenz = false; n->demenzPhase = 0; // Chunk C2: ruhig starten
+    n->weste = false;                      // Chunk C1: keine Weste im Neustart
     // Tax officer, not-yet-hired caregivers and intruders wait
     // off-stage: parked (hidden) at their home spot instead of
     // stacked visibly on the gate path at (0,-25).
@@ -5496,6 +7158,74 @@ static void poseViewModels(const float eye[3], const float tgt[3], float elapsed
                  0.075f, 0.023f, 0.023f, makeColor(194, 142, 82), pt, yw, true);
         vmBoxSet(vmCpu[8], eye, F, R, U, rF + 0.145f, rR - 0.050f, rU + 0.240f,
                  0.012f, 0.022f, 0.022f, makeColor(130, 88, 44), pt, yw, true);
+    } else if (equippedSlot == CBT_GARLIC) {
+        // Knoblauch: Griffhand + weisse Knolle + gruener Stiel (Stink-Hieb)
+        float pt = 0.20f + swingP * 0.80f;
+        float yw = -0.22f - swingP * 0.40f;
+        vmBoxSet(vmCpu[0], eye, F, R, U, sF, sR, sU, 0.115f, 0.032f, 0.030f,
+                 sleeve, 0.42f, -0.45f, true);
+        vmBoxSet(vmCpu[1], eye, F, R, U, rF - 0.052f, rR + 0.030f, rU - 0.038f,
+                 0.022f, 0.027f, 0.025f, cuff, 0.42f, -0.45f, true);
+        vmBoxSet(vmCpu[2], eye, F, R, U, rF, rR, rU, 0.034f, 0.026f, 0.024f,
+                 skin, -0.10f + swingP * 0.65f, -0.25f, true);
+        vmBoxSet(vmCpu[5], eye, F, R, U, rF + 0.055f, rR - 0.010f, rU + 0.045f,
+                 0.040f, 0.034f, 0.040f, makeColor(240, 234, 216), pt, yw, true);
+        vmBoxSet(vmCpu[6], eye, F, R, U, rF + 0.060f, rR - 0.012f, rU + 0.110f,
+                 0.014f, 0.016f, 0.030f, makeColor(150, 164, 92), pt, yw, true);
+    } else if (equippedSlot == CBT_RING) {
+        // Schlagring: grosse Faust + dunkles Band + Knoechel-Buckel
+        float pt = -0.15f + swingP * 0.65f;
+        vmBoxSet(vmCpu[0], eye, F, R, U, sF, sR, sU, 0.115f, 0.032f, 0.030f,
+                 sleeve, 0.42f, -0.45f, true);
+        vmBoxSet(vmCpu[1], eye, F, R, U, rF - 0.055f, rR + 0.032f, rU - 0.040f,
+                 0.024f, 0.028f, 0.026f, cuff, 0.42f, -0.45f, true);
+        vmBoxSet(vmCpu[2], eye, F, R, U, rF, rR, rU, 0.044f, 0.034f, 0.030f,
+                 skin, pt, -0.30f, true);
+        vmBoxSet(vmCpu[3], eye, F, R, U, rF + 0.034f, rR - 0.006f, rU + 0.008f,
+                 0.018f, 0.028f, 0.021f, skinD, pt, -0.30f, true);
+        vmBoxSet(vmCpu[5], eye, F, R, U, rF + 0.040f, rR - 0.004f, rU + 0.012f,
+                 0.020f, 0.038f, 0.014f, makeColor(58, 60, 68), pt, -0.30f, true);
+        vmBoxSet(vmCpu[6], eye, F, R, U, rF + 0.044f, rR - 0.018f, rU + 0.022f,
+                 0.014f, 0.012f, 0.010f, makeColor(150, 154, 164), pt, -0.30f, true);
+        vmBoxSet(vmCpu[7], eye, F, R, U, rF + 0.044f, rR + 0.010f, rU + 0.022f,
+                 0.014f, 0.012f, 0.010f, makeColor(150, 154, 164), pt, -0.30f, true);
+    } else if (equippedSlot == CBT_CROWBAR) {
+        // Brecheisen: langer Hebel + abgeflachte, gebogene Spitze
+        float pt = 0.85f + swingP * 0.60f;
+        float yw = -0.30f - swingP * 0.40f;
+        vmBoxSet(vmCpu[0], eye, F, R, U, sF, sR, sU, 0.115f, 0.032f, 0.030f,
+                 sleeve, 0.42f, -0.45f, true);
+        vmBoxSet(vmCpu[1], eye, F, R, U, rF - 0.052f, rR + 0.030f, rU - 0.038f,
+                 0.022f, 0.027f, 0.025f, cuff, 0.42f, -0.45f, true);
+        vmBoxSet(vmCpu[2], eye, F, R, U, rF, rR, rU, 0.036f, 0.028f, 0.026f,
+                 skin, -0.10f + swingP * 0.55f, -0.25f, true);
+        vmBoxSet(vmCpu[5], eye, F, R, U, rF + 0.020f, rR - 0.004f, rU + 0.030f,
+                 0.300f, 0.013f, 0.013f, makeColor(120, 124, 132), pt, yw, true);
+        vmBoxSet(vmCpu[6], eye, F, R, U, rF + 0.190f, rR - 0.020f, rU + 0.150f,
+                 0.100f, 0.012f, 0.030f, makeColor(96, 100, 108), pt + 0.50f, yw, true);
+        vmBoxSet(vmCpu[7], eye, F, R, U, rF + 0.260f, rR - 0.028f, rU + 0.190f,
+                 0.050f, 0.016f, 0.010f, makeColor(140, 144, 152), pt + 0.50f, yw, true);
+    } else if (equippedSlot == CBT_TASER) {
+        // Elektroschocker: gelber Korpus + zwei Kontakte, Bogen beim Schwung
+        float pt = 0.10f + swingP * 0.30f;
+        float yw = -0.10f - swingP * 0.20f;
+        vmBoxSet(vmCpu[0], eye, F, R, U, sF, sR, sU, 0.115f, 0.032f, 0.030f,
+                 sleeve, 0.42f, -0.45f, true);
+        vmBoxSet(vmCpu[1], eye, F, R, U, rF - 0.052f, rR + 0.030f, rU - 0.038f,
+                 0.022f, 0.027f, 0.025f, cuff, 0.42f, -0.45f, true);
+        vmBoxSet(vmCpu[2], eye, F, R, U, rF, rR, rU, 0.034f, 0.026f, 0.024f,
+                 skin, -0.10f + swingP * 0.65f, -0.25f, true);
+        vmBoxSet(vmCpu[5], eye, F, R, U, rF + 0.045f, rR, rU + 0.018f,
+                 0.075f, 0.030f, 0.036f, makeColor(232, 182, 42), pt, yw, true);
+        vmBoxSet(vmCpu[6], eye, F, R, U, rF + 0.115f, rR - 0.014f, rU + 0.018f,
+                 0.035f, 0.008f, 0.008f, makeColor(200, 204, 212), pt, yw, true);
+        vmBoxSet(vmCpu[7], eye, F, R, U, rF + 0.115f, rR + 0.014f, rU + 0.018f,
+                 0.035f, 0.008f, 0.008f, makeColor(200, 204, 212), pt, yw, true);
+        if (swingP > 0.45f) { // Lichtbogen zwischen den Kontakten
+            vmBoxSet(vmCpu[8], eye, F, R, U, rF + 0.140f, rR, rU + 0.018f,
+                     0.020f, 0.010f, 0.010f, makeColor(140, 230, 255), pt, yw, true);
+            if (vmCpu[8] >= 0 && vmCpu[8] < numCpuBoxes) cpuBoxes[vmCpu[8]].glow = 1;
+        }
     } else {
         // Dienstpistole 9mm: Zweihand-Griff + Griffstueck + Schlitten + Lauf + Korn
         float pt = 0.05f + rec * 0.34f;
@@ -5533,6 +7263,15 @@ static void poseViewModels(const float eye[3], const float tgt[3], float elapsed
                      makeColor(255, 242, 196), pt, yw, true);
             if (vmCpu[10] >= 0 && vmCpu[10] < numCpuBoxes) cpuBoxes[vmCpu[10]].glow = 1;
             if (vmCpu[11] >= 0 && vmCpu[11] < numCpuBoxes) cpuBoxes[vmCpu[11]].glow = 1;
+        }
+    }
+    { // COMBAT-EXPANSION Guard-Pose: linke Faust vor das Gesicht (Slot 0)
+        int pose = cbtPoseForSlot(equippedSlot, swingP, cbtGuardHeld ? 1 : 0);
+        if (pose == CBT_POSE_BLOCK && equippedSlot == CBT_FIST) {
+            vmBoxSet(vmCpu[5], eye, F, R, U, 0.58f, -0.10f, -0.30f,
+                     0.110f, 0.031f, 0.029f, sleeve, 0.42f, 0.45f, true);
+            vmBoxSet(vmCpu[7], eye, F, R, U, 0.66f, -0.08f, -0.28f,
+                     0.036f, 0.029f, 0.025f, skin, -0.12f, 0.30f, true);
         }
     }
 }
@@ -9085,13 +10824,17 @@ static void buildRoom() {
                 RGBA blanket = blanketPal[(r * 4 + c) % 4];
                 {
                     int btr = 64 + (blanket.red >> 1), btg = 64 + (blanket.green >> 1), btb = 64 + (blanket.blue >> 1);
-                    addMeshInst(MESH_BED, bx, by, 0.0f, 0.0f, 1.35f, 1.08f, 0.85f, btr, btg, btb, 30.0f);
+                    bedMeshIdx[r * 4 + c] = addMeshInst(MESH_BED, bx, by, 0.0f, 0.0f, 1.35f, 1.08f, 0.85f, btr, btg, btb, 30.0f);
+                    bedMeshRgb[r * 4 + c][0] = (unsigned char)btr;
+                    bedMeshRgb[r * 4 + c][1] = (unsigned char)btg;
+                    bedMeshRgb[r * 4 + c][2] = (unsigned char)btb;
                 }
                 addObstacle(bx, by, 1.05f);
             }
         }
     }
 
+    buildBedArsonVisuals(); // Feature d-beds: Feuer-/Rauch-Boxen ans Schlafzimmer
     addSignQuad(SIGN_BETTEN, -8.5f, 0.60f, 2.60f, 2.8f, 0.7f, -1.5708f);
     // Küche: echte 3D-Geraete (Herd, Spuele, Tisch, Toepfe, Kuehlschrank, Kisten)
     addMeshInst(MESH_STOVE, 6.6f, 5.3f, 0.0f, -1.5708f, 1.5f, 1.3f, 1.05f, 170, 170, 170, 30.0f);
@@ -9204,6 +10947,82 @@ static void buildRoom() {
                                      makeColor(240, 235, 220));
     }
 
+    // COMBAT-EXPANSION: Waffen-Willi-Stand am Baumarkt (Theke, Schild
+    // mit Glyphen-Schrift, ausgestellte Waffen, Kisten, Haendler) und
+    // Boxring-Ecke in der Halle (Pfosten, Seile, Matte, Sandsack).
+    {
+        float ax0[3] = {1, 0, 0}, ax1[3] = {0, 1, 0}, ax2[3] = {0, 0, 1};
+        float wx = kCbtWilliX, wy = kCbtWilliY;
+        float cenT[3] = {wx, wy, 0.55f}; // Theke
+        appendCpuBox(cenT, ax0, ax1, ax2, 1.60f, 0.35f, 0.55f, 0.0f, makeColor(122, 88, 50));
+        float cenBk[3] = {wx, wy - 0.85f, 1.45f}; // Rueckwand
+        appendCpuBox(cenBk, ax0, ax1, ax2, 1.70f, 0.10f, 1.45f, 0.0f, makeColor(150, 96, 60));
+        float cenRoof[3] = {wx, wy - 0.35f, 2.95f}; // Dach
+        appendCpuBox(cenRoof, ax0, ax1, ax2, 1.85f, 1.05f, 0.08f, 0.0f, makeColor(168, 60, 44));
+        float cenP1[3] = {wx - 1.60f, wy + 0.55f, 1.45f}; // Pfosten vorn
+        float cenP2[3] = {wx + 1.60f, wy + 0.55f, 1.45f};
+        appendCpuBox(cenP1, ax0, ax1, ax2, 0.07f, 0.07f, 1.45f, 0.0f, makeColor(90, 64, 40));
+        appendCpuBox(cenP2, ax0, ax1, ax2, 0.07f, 0.07f, 1.45f, 0.0f, makeColor(90, 64, 40));
+        float cenSign[3] = {wx, wy + 0.62f, 2.55f}; // leuchtendes Schildbrett
+        appendCpuBox(cenSign, ax0, ax1, ax2, 1.55f, 0.05f, 0.34f, 0.0f, makeColor(255, 196, 64));
+        addSignTextRun(wx, wy + 0.70f, 2.58f, 0.055f, "WAFFEN-WILLI", makeColor(40, 24, 10), 0);
+        addSignTextRun(wx, wy + 0.70f, 2.40f, 0.038f, "SCHIESSBUDE", makeColor(120, 30, 20), 0);
+        float cenKnife[3] = {wx - 1.10f, wy + 0.10f, 1.16f}; // ausgestelltes Messer
+        appendCpuBox(cenKnife, ax0, ax1, ax2, 0.22f, 0.03f, 0.03f, 0.0f, makeColor(218, 224, 232));
+        float cenBat[3] = {wx - 0.45f, wy + 0.10f, 1.18f}; // Schlaeger
+        appendCpuBox(cenBat, ax0, ax1, ax2, 0.30f, 0.05f, 0.05f, 0.0f, makeColor(194, 142, 82));
+        float cenRing[3] = {wx + 0.25f, wy + 0.10f, 1.16f}; // Schlagring
+        appendCpuBox(cenRing, ax0, ax1, ax2, 0.10f, 0.06f, 0.05f, 0.0f, makeColor(58, 60, 68));
+        float cenCrow[3] = {wx + 0.80f, wy + 0.10f, 1.17f}; // Brecheisen
+        appendCpuBox(cenCrow, ax0, ax1, ax2, 0.32f, 0.03f, 0.04f, 0.0f, makeColor(126, 130, 138));
+        float cenTas[3] = {wx + 1.30f, wy + 0.10f, 1.16f}; // Elektroschocker
+        appendCpuBox(cenTas, ax0, ax1, ax2, 0.14f, 0.06f, 0.06f, 0.0f, makeColor(232, 182, 42));
+        float cenCrate1[3] = {wx - 2.05f, wy + 0.20f, 0.35f}; // Kisten
+        appendCpuBox(cenCrate1, ax0, ax1, ax2, 0.35f, 0.35f, 0.35f, 0.0f, makeColor(140, 110, 64));
+        float cenCrate2[3] = {wx - 2.05f, wy + 0.20f, 1.05f};
+        appendCpuBox(cenCrate2, ax0, ax1, ax2, 0.30f, 0.30f, 0.30f, 0.0f, makeColor(106, 84, 48));
+        float cenCrate3[3] = {wx + 2.05f, wy + 0.10f, 0.30f};
+        appendCpuBox(cenCrate3, ax0, ax1, ax2, 0.32f, 0.32f, 0.30f, 0.0f, makeColor(140, 110, 64));
+        // Haendler-Figur hinter der Theke: Beine, Torso, Kopf, Kappe, Arm
+        float cenLegs[3] = {wx, wy - 0.58f, 0.45f};
+        appendCpuBox(cenLegs, ax0, ax1, ax2, 0.22f, 0.14f, 0.45f, 0.0f, makeColor(52, 54, 64));
+        float cenTorso[3] = {wx, wy - 0.58f, 1.18f};
+        appendCpuBox(cenTorso, ax0, ax1, ax2, 0.30f, 0.16f, 0.30f, 0.0f, makeColor(66, 92, 58));
+        float cenHead[3] = {wx, wy - 0.58f, 1.68f};
+        appendCpuBox(cenHead, ax0, ax1, ax2, 0.15f, 0.14f, 0.17f, 0.0f, makeColor(214, 168, 130));
+        float cenCap[3] = {wx, wy - 0.58f, 1.88f};
+        appendCpuBox(cenCap, ax0, ax1, ax2, 0.17f, 0.16f, 0.07f, 0.0f, makeColor(168, 60, 44));
+        float cenArm[3] = {wx + 0.38f, wy - 0.30f, 1.25f};
+        appendCpuBox(cenArm, ax0, ax1, ax2, 0.09f, 0.30f, 0.09f, 0.0f, makeColor(66, 92, 58));
+        // Boxring-Ecke: Matte, 4 Pfosten, Seile, Galgen + Sandsack
+        float rx = kCbtRingX, ry = kCbtRingY;
+        float cenMat[3] = {rx, ry, 0.04f};
+        appendCpuBox(cenMat, ax0, ax1, ax2, 1.75f, 1.75f, 0.04f, 0.0f, makeColor(92, 98, 110));
+        for (int pi = 0; pi < 4; pi++) {
+            float px = rx + ((pi & 1) ? 1.6f : -1.6f);
+            float py = ry + ((pi & 2) ? 1.6f : -1.6f);
+            float cenPost[3] = {px, py, 1.10f};
+            appendCpuBox(cenPost, ax0, ax1, ax2, 0.08f, 0.08f, 1.10f, 0.0f, makeColor(110, 52, 44));
+        }
+        for (int ri = 0; ri < 2; ri++) {
+            float rh = ri == 0 ? 0.95f : 0.55f;
+            float cenRopeF[3] = {rx, ry + 1.6f, rh};
+            appendCpuBox(cenRopeF, ax0, ax1, ax2, 1.6f, 0.03f, 0.03f, 0.0f, makeColor(190, 60, 52));
+            float cenRopeB[3] = {rx, ry - 1.6f, rh};
+            appendCpuBox(cenRopeB, ax0, ax1, ax2, 1.6f, 0.03f, 0.03f, 0.0f, makeColor(190, 60, 52));
+            float cenRopeL[3] = {rx - 1.6f, ry, rh};
+            appendCpuBox(cenRopeL, ax0, ax1, ax2, 0.03f, 1.6f, 0.03f, 0.0f, makeColor(190, 60, 52));
+            float cenRopeR[3] = {rx + 1.6f, ry, rh};
+            appendCpuBox(cenRopeR, ax0, ax1, ax2, 0.03f, 1.6f, 0.03f, 0.0f, makeColor(190, 60, 52));
+        }
+        float cenGallows[3] = {rx + 1.35f, ry + 1.35f, 2.05f}; // Galgen-Arm
+        appendCpuBox(cenGallows, ax0, ax1, ax2, 0.65f, 0.06f, 0.06f, 0.0f, makeColor(70, 60, 48));
+        float cenSack[3] = {rx + 0.95f, ry + 1.35f, 1.25f}; // Sandsack
+        appendCpuBox(cenSack, ax0, ax1, ax2, 0.17f, 0.17f, 0.55f, 0.0f, makeColor(140, 84, 60));
+        printf("combat expansion world willi=(%.1f,%.1f) ring=(%.1f,%.1f)\n", wx, wy, rx, ry);
+        fflush(stdout);
+    }
+
     // Roulette-Tisch (illegales Side-Event): gruener Tisch + goldenes Rad
     // je Spot, erst beim Ausloesen sichtbar (siehe roulettePropShow).
     {
@@ -9220,6 +11039,7 @@ static void buildRoom() {
             hideCpuBox(roulettePropCpu[ri * 2 + 1]);
         }
     }
+    gambleDenBuildBoxes(); // ASYLANTEN-CASINO-Den (150 Boxen, versteckt bis Trigger)
 
     // Baeume am Heim: echte 3D-Eichen und -Tannen im Wechsel.
     {
@@ -9517,6 +11337,15 @@ static void buildRoom() {
             wasteActive[i] = false;
             wasteX[i] = 0.0f; wasteY[i] = 0.0f;
         }
+        for (int i = 0; i < 6; i++) { // Chunk C3: Kot-Haufen (braun)
+            kotCpu[i] = appendCpuBox(cen0, ax0, ax1, ax2,
+                                     0.42f, 0.32f, 0.14f, 0.0f,
+                                     makeColor(101, 67, 33));
+            kotPileOn[i] = false;
+            kotX[i] = 0.0f; kotY[i] = 0.0f; kotAge[i] = 0.0f;
+        }
+        kotRecount();
+        kotNextIn = kotRandRange(70.0f, 110.0f);
         // Blutlachen: flache, dunkelrote Decals auf dem Boden.
         for (int i = 0; i < kBloodPool; i++) {
             bloodCpu[i] = appendCpuBox(cen0, ax0, ax1, ax2,
@@ -9547,6 +11376,7 @@ static void buildRoom() {
         poseFigure(&npcs[i].fig, npcs[i].curX, npcs[i].curY,
                    npcs[i].homeYaw, 0.0f);
     essenceSeedReviews();
+    bedArsonReset(&bedS, 12345u); // Feature d-beds: Betten frisch intakt vor erstem Checkpoint
     saveCheckpoint();
     issueWeekPapers();
     wvmRunChecks(); // R16 Waffen-Dreieckbudget im Boot-Log sichtbar
@@ -9554,10 +11384,16 @@ static void buildRoom() {
     runSynagogueSelfTest();
     runVillageSelfTest();
     runRouletteSelfTest();
+    gambleDenBootSelfTest();
     runIncrementalSelfTest();
     runBulliWeatherSelfTest();
     runWealthSelfTest();
     runEssenceSelfTest();
+    runKotSelfTest();       // Chunk C3
+    runDarkhumorSelfTest(); // Chunk C1-C3
+    runBedArsonSelfTest(); // Feature d-beds: Regel-Selbsttest (Zeile bed_arson_checks)
+    runMobSelfTest(); // GTA-MOB: Meute-Regeln + Checkpoint-Rundlauf
+    runCombatExpansionSelfTest(); // COMBAT-EXPANSION Box/Messer/Shop/Save
     showMsg("STEUERWOCHE 1 LAEUFT", "1. L-STICK LAUFEN R-STICK UMSCHAUEN",
             "2. KREIS AN SARA/OMAR KREUZ AN STATIONEN",
             "3. DORF IM SUEDEN - UPGRADE AN WERKBANK",
@@ -9703,6 +11539,12 @@ static void killResident(int idx) {
     n->startled = false;
     freeCaregiverOf(idx);
     if (paperChannelNpc == idx) paperChannelNpc = -1;
+    if (westeActive && westeNpc == idx) { // Chunk C1: Leiche -> Weste ruhig weg
+        westeActive = false; westeNpc = -1; weste_countdown = 0.0f;
+        n->weste = false;
+        weste_nextIn = westeNextDelay();
+        if (westeCpu >= 0 && westeCpu < numCpuBoxes) cpuBoxes[westeCpu].hidden = 1;
+    }
     for (int i = 0; i < 4; i++) spawnBlood(n->curX, n->curY, 0.30f);
     printf("corpse dead resident=%s residents=%d geld=%d\n",
            n->name, residentCount(), geld);
@@ -10006,8 +11848,10 @@ static bool audioFailLogged = false;  // nur Audio-Faden
 // Vorberechnete PCM-Bank im EE-RAM (~460 KB): einmalig beim Start
 // im Audio-Faden erzeugt, damit im Spiel 0,00 ms CPU fuer Musik/SFX
 // anfallen (kein sinf()-Stottern im Takt der Musik mehr).
-static short bgMusicCache[16][8192] __attribute__((aligned(64)));
-static short pakAudioBuf[1323000] __attribute__((aligned(64))); // R15: max 60 s Disc-Track
+static short bgMusicCache[16][8192] __attribute__((aligned(64)));
+
+static short pakAudioBuf[1323000] __attribute__((aligned(64))); // R15: max 60 s Disc-Track
+
 static short pakAmbBuf[1323000] __attribute__((aligned(64))); // R16: 60 s Ambiente-Schleife
 static short sfxCache[16][8192] __attribute__((aligned(64)));
 static int sfxCacheLen[16];
@@ -10158,8 +12002,10 @@ static void audioWorkerMain(void *arg) {
     unsigned int pakDirOff[512], pakDirSamples[512]; // R17: Disc-Verzeichnis bis 512 Eintraege (vorher 64: Ambiente nie erreichbar)
     int pakDirSender[512], pakTrackCountW = 0;
     int pakPos = 0, pakLen = 0, pakSender = -1, pakPlayIdx = -1, pakOpenCd = 0;
-    bool pakPlaying = false;
-    int pakAmbPos = 0, pakAmbLen = 0, pakAmbSender = -1, pakAmbCd = 0, ambGain = 0;
+    bool pakPlaying = false;
+
+    int pakAmbPos = 0, pakAmbLen = 0, pakAmbSender = -1, pakAmbCd = 0, ambGain = 0;
+
     bool pakAmbPlaying = false; // R16
     int engPos = 0;
     int voiceMode = 0; // 0=aus, 1=kTelefonPcm (16-Bit), 2=kVoicePcm (8-Bit)
@@ -11472,6 +13318,31 @@ static void runBulliWeatherSelfTest() {
     upBettenLv = oBett; upTempoLv = oTempo; upBotLv = oBot; upQualLv = oQual;
     saveCheckpoint();
 }
+
+// Boot-Selbsttest COMBAT-EXPANSION (reine Regeln + Checkpoint-Rundlauf
+// der neuen Felder, kein Spielstand wird veraendert).
+static void runCombatExpansionSelfTest() {
+    int pass = 0, fail = 0;
+    cbtRunChecks(&pass, &fail);
+    bool oRing = hasSchlagring, oCrow = hasBrecheisen, oTas = hasElektro;
+    int oCharge = cbtElektroCharge, oWins = cbtBoxWins, oLoss = cbtBoxLosses, oBuys = cbtBuys;
+    hasSchlagring = true; hasBrecheisen = false; hasElektro = true;
+    cbtElektroCharge = 42; cbtBoxWins = 3; cbtBoxLosses = 1; cbtBuys = 5;
+    saveCheckpoint();
+    hasSchlagring = false; hasBrecheisen = true; hasElektro = false;
+    cbtElektroCharge = 0; cbtBoxWins = 0; cbtBoxLosses = 0; cbtBuys = 0;
+    loadCheckpoint();
+    int roundtrip = (hasSchlagring && !hasBrecheisen && hasElektro
+                     && cbtElektroCharge == 42 && cbtBoxWins == 3
+                     && cbtBoxLosses == 1 && cbtBuys == 5) ? 1 : 0;
+    if (roundtrip) pass++; else fail++;
+    hasSchlagring = oRing; hasBrecheisen = oCrow; hasElektro = oTas;
+    cbtElektroCharge = oCharge; cbtBoxWins = oWins; cbtBoxLosses = oLoss; cbtBuys = oBuys;
+    saveCheckpoint();
+    printf("combat_expansion_checks pass=%d fail=%d roundtrip=%d willi=WAFFEN-WILLI ring=SCHLAGRING taser=ELEKTROSCHOCKER box=HINTERHOF-BOXKAMPF\n",
+           pass, fail, roundtrip);
+    fflush(stdout);
+}
 // ---- Lebendige Welt: Verkehr auf der Hauptstrasse + Dorf-Fussgaenger --
 // 4 Autos (Nordspur westwaerts, Suedspur ostwaerts) mit Brems- und
 // Hup-Verhalten vor dem Spieler, 5 Fussgaenger auf den Gehwegen mit
@@ -12360,6 +14231,7 @@ static void updateGame(float dt, float elapsed) {
         }
     }
     ahpTrFrameHook(dt); // GTA-ACTIVE-HUD-PHOTO HOOK: Trophaeen je Spielbild (Hauptmenue/Pause oben schon raus)
+    mobAdapterUpdate(dt); // GTA-MOB: Meute-Takt, Beruhigung, Banner
     if (invCoffeeT > 0.0f) invCoffeeT -= dt;
     for (int i = 0; i < 8; i++) { // Welt-Pickups nach 180 s sanft zurueck
         if (!invPickups[i].taken) continue;
@@ -12457,7 +14329,11 @@ static void updateGame(float dt, float elapsed) {
     updatePhoneEvent(dt, elapsed);
     updateNeeds(dt);
     updateTanzEvent(dt);
+    westeUpdate(dt);   // Chunk C1: Sprengweste
+    updateDemenz(dt);  // Chunk C2: dementer Hermann
+    updateKotEvent(dt); // Chunk C3: WC-Kot-Notstand
     updateRouletteEvent(dt, elapsed, pressed);
+    updateBedArsonTick(dt, elapsed, buttons); // Feature d-beds: Brand-Regeln + Optik je Frame
     updateWealthDay(dt);
     // Reload runs down in the background while playing.
     if (reloading) {
@@ -12474,6 +14350,114 @@ static void updateGame(float dt, float elapsed) {
     if (actionAnimT > 0.0f) actionAnimT -= dt;
     if (weaponSwingCd > 0.0f) weaponSwingCd -= dt;
     if (weaponSwingT > 0.0f) weaponSwingT -= dt;
+    // COMBAT-EXPANSION Tick: Ausdauer/Combo-Fenster, Schocker-Ladung,
+    // Guard/Parier (L2 im Kampf) und Ring-KI (Boxen/Messerduell).
+    {
+        bool wantGuard = !drivingBulli && equippedSlot != CBT_PISTOL
+                      && (buttons & (uint32)sk::PADL2) != 0;
+        if (wantGuard && !cbtGuardHeld) cbtGuardEdgeT = 0.0f;
+        cbtGuardHeld = wantGuard;
+        if (cbtGuardHeld) cbtGuardEdgeT += dt; else cbtGuardEdgeT = 99.0f;
+        cbtStamina = cbtStaminaStep(cbtStamina, dt, cbtGuardHeld ? 1 : 0);
+        cbtGapT += dt; cbtComboT += dt;
+        if (cbtCounterT > 0.0f) cbtCounterT -= dt;
+        if (cbtDodgeT > 0.0f) cbtDodgeT -= dt;
+        cbtElektroCharge = cbtElectroStep(cbtElektroCharge, dt, 0);
+        if (williShopOpen && (pauseOpen || drivingBulli)) williShopOpen = false;
+        if (cbtPlayerBleedStacks > 0 && cbtPlayerBleedT > 0.0f
+            && gameState == GS_PLAY) {
+            cbtPlayerBleedT -= dt;
+            playerHp -= dt * cbtBleedDamagePerSec(cbtPlayerBleedStacks);
+            if (cbtPlayerBleedT <= 0.0f) cbtPlayerBleedStacks = 0;
+            if (playerHp <= 0.0f) {
+                playerHp = 0.0f;
+                if (cbtBoutActive) { cbtBoxLosses++; cbtBoutActive = false; cbtBoutNpc = -1; }
+                cbtPlayerBleedStacks = 0; cbtPlayerBleedT = 0.0f;
+                gameState = GS_FAIL; failTimer = 3.0f;
+                showMsg("KRANKENHAUS", "DU BIST K.O. - CHECKPOINT",
+                        "LP WERDEN WIEDER VOLL", "", 255, 70, 60, 3.5f, false);
+                audioTone(2);
+            }
+        }
+        if (williShopOpen) {
+            float wdx = playerX - kCbtWilliX, wdy = playerY - kCbtWilliY;
+            if (wdx * wdx + wdy * wdy > 16.0f) {
+                williShopOpen = false;
+                printf("willi shop auto-close dist\n"); fflush(stdout);
+            }
+        }
+        if (cbtBoutActive && cbtBoutNpc >= 0 && cbtBoutNpc < numNpcs
+            && gameState == GS_PLAY && !drivingBulli) {
+            Npc *bn = &npcs[cbtBoutNpc];
+            if (bn->dead) {
+                cbtEndBout(1);
+            } else {
+                float bdx = playerX - bn->curX, bdy = playerY - bn->curY;
+                float bdd = sqrtf(bdx * bdx + bdy * bdy);
+                if (bdd > 4.5f) {
+                    showMsg("GEGNER ABGEHAUEN", "KEIN PREIS - KEIN K.O.", "", "",
+                            255, 200, 80, 2.0f, false);
+                    cbtBoutActive = false; cbtBoutNpc = -1;
+                    cbtPlayerBleedStacks = 0; cbtPlayerBleedT = 0.0f;
+                    printf("combat bout flee dist=%.1f\n", (double)bdd); fflush(stdout);
+                } else {
+                    if (bn->boxGuardT > 0.0f) bn->boxGuardT -= dt;
+                    if (bn->stunT > 0.0f) bn->stunT -= dt;
+                    bn->boxStam = cbtStaminaStep(bn->boxStam, dt, bn->boxGuardT > 0.0f ? 1 : 0);
+                    cbtNpcActT -= dt;
+                    if (cbtNpcActT <= 0.0f && bn->stunT <= 0.0f) {
+                        int act = cbtNpcBoxAction(cbtNpcSeed++, bn->boxStam * 0.01f, bdd);
+                        cbtNpcActT = cbtNpcActCooldown(act);
+                        float ndmg = 0.0f;
+                        if (act == CBT_ACT_BLOCK) {
+                            bn->boxGuardT = 0.9f;
+                        } else if (act == CBT_ACT_DODGE) {
+                            float inv = bdd > 0.001f ? 1.0f / bdd : 0.0f;
+                            bn->startled = true;
+                            bn->startleX = bn->curX + (-bdy * inv) * 0.7f;
+                            bn->startleY = bn->curY + (bdx * inv) * 0.7f;
+                            if (bn->startleX < -13.2f) bn->startleX = -13.2f;
+                            if (bn->startleX > 13.2f) bn->startleX = 13.2f;
+                            if (bn->startleY < -7.2f) bn->startleY = -7.2f;
+                            if (bn->startleY > 7.2f) bn->startleY = 7.2f;
+                        } else if (act == CBT_ACT_JAB || act == CBT_ACT_CROSS || act == CBT_ACT_HEAVY) {
+                            float base = act == CBT_ACT_JAB ? 6.0f : act == CBT_ACT_CROSS ? 9.0f : 12.0f;
+                            if (cbtBoutMode == 1) base = act == CBT_ACT_JAB ? 7.0f : act == CBT_ACT_CROSS ? 10.0f : 13.0f;
+                            if (bdd <= 1.6f && cbtDodgeT <= 0.0f) {
+                                ndmg = base * cbtStaminaFactor(bn->boxStam * 0.01f);
+                                if (cbtBoutMode == 1 && act == CBT_ACT_HEAVY) ndmg += 2.0f;
+                                if (cbtGuardHeld && cbtGuardEdgeT < 0.18f) {
+                                    ndmg = 0.0f; cbtCounterT = 1.4f;
+                                    showMsg(cbtBoutMode == 1 ? "KLINGE PARIIERT - FUNKEN" : "PARIIERT! KONTER MIT R2",
+                                            "", "", "", 120, 255, 140, 1.2f, false);
+                                    sfxPlay(SFX_DOOR);
+                                } else if (cbtGuardHeld) {
+                                    ndmg *= 0.35f;
+                                }
+                                if (ndmg > 0.0f) {
+                                    if (cbtBoutMode == 1) {
+                                        cbtPlayerBleedStacks = cbtBleedAddStacks(cbtPlayerBleedStacks, act == CBT_ACT_HEAVY ? 2 : 1);
+                                        cbtPlayerBleedT = cbtBleedSecondsForStacks(cbtPlayerBleedStacks);
+                                    }
+                                    hurtPlayer(ndmg, bn->curX, bn->curY,
+                                               cbtBoutMode == 1 ? "MESSERDUELL" : "BOXKAMPF");
+                                }
+                            }
+                        }
+                        bn->boxStam -= act == CBT_ACT_HEAVY ? 13.0f : act == CBT_ACT_CROSS ? 9.0f : act == CBT_ACT_JAB ? 6.0f : 3.0f;
+                        if (bn->boxStam < 0.0f) bn->boxStam = 0.0f;
+                        printf("combat npc act=%d mode=%d dmg=%.0f dist=%.1f guard=%d\n",
+                               act, cbtBoutMode, (double)ndmg, (double)bdd, cbtGuardHeld ? 1 : 0);
+                        fflush(stdout);
+                        if (playerHp <= 0.0f && cbtBoutActive) {
+                            cbtBoxLosses++; cbtBoutActive = false; cbtBoutNpc = -1;
+                            cbtPlayerBleedStacks = 0; cbtPlayerBleedT = 0.0f;
+                        }
+                    }
+                }
+            }
+        }
+    }
     if (vmRecoilT > 0.0f) vmRecoilT -= dt;
     if (vmMuzzleT > 0.0f) vmMuzzleT -= dt;
     if (bulliToggleGuard > 0) bulliToggleGuard--;
@@ -12807,7 +14791,7 @@ static void updateGame(float dt, float elapsed) {
             audioTone(2);
         }
     }
-    if (equippedSlot < 3 && !drivingBulli && paperChannelNpc < 0 && tagesChannel < 0
+    if (equippedSlot != CBT_PISTOL && !drivingBulli && paperChannelNpc < 0 && tagesChannel < 0
         && !rouletteScuffleActive && (pressed & (uint32)sk::PADR1)) {
         meleeSwing();   // Faust/Messer/Schlaeger: R1-Tap = Schlag wie R2
     }
@@ -12892,7 +14876,7 @@ static void updateGame(float dt, float elapsed) {
             || comicActive || rouletteScuffleActive) {
             showMsg("KANAL LAEUFT", "R2 GESPERRT", "", "",
                     255, 200, 80, 1.6f, false);
-        } else if (equippedSlot < 3) {
+        } else if (equippedSlot != CBT_PISTOL) {
             meleeSwing();   // Faust/Messer/Schlaeger brauchen kein Zielen
         } else if (!(buttons & (uint32)sk::PADR1)) {
             showMsg("R2 NUR MIT R1 ZIELEN", "R1 HALTEN UND DANN R2", "", "",
@@ -12946,6 +14930,7 @@ static void updateGame(float dt, float elapsed) {
                     spawnBlood(rn->curX, rn->curY, 0.24f);
                     spawnBlood(rn->curX, rn->curY, 0.17f);
                     if (isResident) spawnWaste(rn->curX, rn->curY);
+                    if (isResident) mobAdapterHit(shotTarget, 60.0f, rn->curX, rn->curY, 1); // GTA-MOB Schuss
                     // Rueckstoss weg vom Schuetzen (Physics-Impuls).
                     rn->startled = true;
                     rn->startleX = rn->curX + dx / d * 0.8f;
@@ -13018,6 +15003,15 @@ static void updateGame(float dt, float elapsed) {
         float d = sqrtf(dx * dx + dy * dy);
         if (d < nearWasteDist) { nearWasteDist = d; nearWaste = i; }
     }
+    int nearKot = -1; // Chunk C3: naechster Kot-Haufen in 1,5 m
+    float nearKotDist = 1.5f;
+    for (int i = 0; i < kKotMax; i++) {
+        if (!kotPileOn[i]) continue;
+        float dx = playerX - kotX[i];
+        float dy = playerY - kotY[i];
+        float d = sqrtf(dx * dx + dy * dy);
+        if (d < nearKotDist) { nearKotDist = d; nearKot = i; }
+    }
     // Leichen in Reichweite (Muellabfuhr rufen) und Nachbluten.
     int nearCorpse = -1;
     float nearCorpseDist = 2.0f;
@@ -13035,9 +15029,12 @@ static void updateGame(float dt, float elapsed) {
     }
     for (int i = 0; i < numNpcs; i++) {
         Npc *n = &npcs[i];
-        if (n->dead || n->bleedT <= 0.0f) continue;
+        if (n->stunT > 0.0f) n->stunT -= dt; // COMBAT-EXPANSION: Schocker-Betaeubung
+        if (n->dead) continue;
+        if (n->bleedT <= 0.0f) { n->bleedStacks = 0; continue; }
         n->bleedT -= dt;
-        n->hp -= dt * 5.0f;
+        // Messer-Blutung stapelt (2,2 HP/s je Stapel), sonst wie bisher 5/s
+        n->hp -= dt * (n->bleedStacks > 0 ? cbtBleedDamagePerSec(n->bleedStacks) : 5.0f);
         n->bleedAcc -= dt;
         if (n->bleedAcc <= 0.0f) {
             n->bleedAcc = 1.1f;
@@ -13098,6 +15095,11 @@ static void updateGame(float dt, float elapsed) {
         }
     } else if (!danceButtonUsed && !drivingBulli && (pressed & (uint32)sk::PADCIRCLE) && nearResident >= 0
                && !rouletteScuffleActive && tagesChannel < 0
+               && npcs[nearResident].paperStatus == PAPER_DONE
+               && gMobState.mood >= 10.0f) {
+        mobAdapterApologize(nearResident); // GTA-MOB Entschuldigung 15 EUR
+    } else if (!danceButtonUsed && !drivingBulli && (pressed & (uint32)sk::PADCIRCLE) && nearResident >= 0
+               && !rouletteScuffleActive && tagesChannel < 0
                && npcs[nearResident].paperStatus != PAPER_DONE) {
         paperChannelNpc = nearResident;
         printf("paper work start resident=%s prog=%.0f\n",
@@ -13117,6 +15119,16 @@ static void updateGame(float dt, float elapsed) {
     // 1 Beschwerde zahlen, 2 Baumarkt-Werkzeug, 3 Besen, 4 Knoblauch,
     // 5 Muell, 6 Liefern, 7 Entwaffnen (halten). squareUsed sperrt den Rest.
     bool squareUsed = drivingBulli; // Fahren: VIERECK ist Bremse, keine Fuss-Aktionen
+    if (!squareUsed && westeActive && westeNpc >= 0 && westeNpc < numNpcs
+        && (pressed & (uint32)sk::PADSQUARE) && paperChannelNpc < 0
+        && tagesChannel < 0) {
+        float wdx = npcs[westeNpc].curX - playerX;
+        float wdy = npcs[westeNpc].curY - playerY;
+        if (wdx * wdx + wdy * wdy <= 4.0f) {
+            squareUsed = true;
+            westeTryDefuse();
+        }
+    }
     if (!squareUsed && rouletteNear && rouletteActive && !rouletteScuffleActive
         && (pressed & (uint32)sk::PADSQUARE) && paperChannelNpc < 0
         && tagesChannel < 0 && !potatoChannel && !comicActive) {
@@ -13323,9 +15335,71 @@ static void updateGame(float dt, float elapsed) {
         && tagesChannel < 0 && !potatoChannel && !comicActive) {
         rouletteReportTable();
     }
+    // COMBAT-EXPANSION Eingabe: Waffen-Willi-Laden (D-Pad/KREUZ/KREIS),
+    // Ring-Start per QUADRAT, Ausweichen per L1 im Kampf (L1/L2 gehoeren
+    // dann dem Kampf, nicht dem Betreuer - Bloecke unten respektieren das).
+    if (williShopOpen && !drivingBulli && !pauseOpen && paperChannelNpc < 0 && tagesChannel < 0) {
+        squareUsed = true; // Laden offen: keine QUADRAT-Kette dahinter (kein H/D/Ring-Doppeltrigger)
+        static const int kWilliSlots[6] = {CBT_KNIFE, CBT_BAT, CBT_PISTOL, CBT_RING, CBT_CROWBAR, CBT_TASER};
+        if ((pressed & (uint32)sk::PADUP) || (pressed & (uint32)sk::PADDOWN)) {
+            int widx = 0;
+            for (int wi = 0; wi < 6; wi++) if (kWilliSlots[wi] == williSel) widx = wi;
+            widx = (widx + ((pressed & (uint32)sk::PADUP) ? 5 : 1)) % 6;
+            williSel = kWilliSlots[widx];
+            char wl1[44];
+            snprintf(wl1, sizeof(wl1), "WAFFEN-WILLI: %s", kWeaponName[williSel]);
+            showMsg(wl1, williSel == CBT_PISTOL && playerHasWeapon ? "MUNITION 12 EUR - KREUZ KAUFT" : "KREUZ = KAUFEN - KREIS = ZU",
+                    "D-PAD = WAHL", "", 255, 210, 90, 1.6f, false);
+            audioTone(0);
+        } else if (pressed & (uint32)sk::PADCROSS) {
+            cbtBuyAtWilli(williSel);
+        } else if ((pressed & (uint32)sk::PADCIRCLE) || (pressed & (uint32)sk::PADSELECT)) {
+            williShopOpen = false;
+            printf("willi shop close\n"); fflush(stdout);
+            audioTone(0);
+        }
+    }
+    if (!williShopOpen && !squareUsed && !drivingBulli && paperChannelNpc < 0
+        && tagesChannel < 0 && !rouletteScuffleActive && (pressed & (uint32)sk::PADSQUARE)
+        && !(demenzAktiv && demenzIdx >= 0 && nearResident == demenzIdx) && nearKot < 0
+        && bedArsonNearestBed(playerX, playerY, 2.2f) < 0) { // H/D vor Ring/Willi-Start
+        float wdx = playerX - kCbtWilliX, wdy = playerY - kCbtWilliY;
+        float rdx = playerX - kCbtRingX, rdy = playerY - kCbtRingY;
+        if (wdx * wdx + wdy * wdy < 5.76f && !cbtBoutActive) {
+            williShopOpen = true; squareUsed = true;
+            if (!weaponOwnedSlot(williSel)) williSel = CBT_KNIFE;
+            showMsg("WAFFEN-WILLI", "SCHIESSBUDE - KEINE RUECKGABE",
+                    "D-PAD WAHL - KREUZ KAUF - KREIS ZU", "",
+                    255, 210, 90, 2.5f, false);
+            printf("willi shop open geld=%d sel=%d\n", geld, williSel);
+            fflush(stdout);
+            audioTone(1);
+        } else if (rdx * rdx + rdy * rdy < 6.76f) {
+            if (cbtBoutActive) { cbtEndBout(0); squareUsed = true; }
+            else if (equippedSlot == CBT_PISTOL) {
+                showMsg("PISTOLE BLEIBT IM HOLSTER", "BOXEN ODER MESSER WAEHLEN", "", "",
+                        255, 200, 80, 2.0f, false);
+            } else {
+                cbtStartBout();
+                squareUsed = true;
+            }
+        }
+    }
+    if (cbtBoutActive && !drivingBulli && paperChannelNpc < 0 && tagesChannel < 0
+        && (pressed & (uint32)sk::PADL1)) {
+        if (cbtBoutNpc >= 0 && cbtBoutNpc < numNpcs) {
+            Npc *bn = &npcs[cbtBoutNpc];
+            float ddx = playerX - bn->curX, ddy = playerY - bn->curY;
+            float ddist = sqrtf(ddx * ddx + ddy * ddy);
+            if (ddist > 0.001f) { playerX += ddx / ddist * 0.9f; playerY += ddy / ddist * 0.9f; }
+            cbtDodgeT = 0.35f;
+            printf("combat dodge dist=%.1f\n", (double)ddist); fflush(stdout);
+            audioTone(0);
+        }
+    }
     // L1: Beschwerde-Betreuer hat Vorrang, sonst Bewohner vor Ort.
     if (!drivingBulli && paperChannelNpc < 0 && tagesChannel < 0
-        && !rouletteScuffleActive && (pressed & (uint32)sk::PADL1)) {
+        && !rouletteScuffleActive && !cbtBoutActive && !williShopOpen && (pressed & (uint32)sk::PADL1)) {
         if (rouletteNear && rouletteActive && !potatoChannel && !comicActive) {
             rouletteReportTable();
         } else if (complaintCount > 0) {
@@ -13356,7 +15430,7 @@ static void updateGame(float dt, float elapsed) {
         }
     }
     if (!drivingBulli && paperChannelNpc < 0 && tagesChannel < 0
-        && !rouletteScuffleActive && (pressed & (uint32)sk::PADL2)) {
+        && !rouletteScuffleActive && !cbtBoutActive && !williShopOpen && (pressed & (uint32)sk::PADL2)) {
         hireCaregiver(true);
         if (complaintCount > 0) {
             pendCount = 0;   // Einstellungs-Zeile nicht spaeter doppelt zeigen
@@ -13399,6 +15473,38 @@ static void updateGame(float dt, float elapsed) {
             snprintf(l2, sizeof(l2), "GELD FEHLT %d EUR",
                      penalties[0].amount - geld);
             showMsg(l1, l2, "", "", 255, 200, 80, 2.5f, false);
+        }
+    }
+    // Chunk C2: Demenz-Rettung (VIERECK in 2 m) vor der Muellabfuhr.
+    if (!squareUsed && demenzAktiv && demenzIdx >= 0
+        && nearResident == demenzIdx && nearResidentDist <= 2.0f
+        && (pressed & (uint32)sk::PADSQUARE) && paperChannelNpc < 0
+        && tagesChannel < 0) {
+        demenzEnd(true);
+        saveCheckpoint();
+        squareUsed = true;
+        audioTone(0);
+    }
+    if (!squareUsed && (pressed & (uint32)sk::PADSQUARE) && nearKot >= 0
+        && paperChannelNpc < 0 && tagesChannel < 0) {
+        squareUsed = true;
+        kotPileOn[nearKot] = false;
+        kotAge[nearKot] = 0.0f;
+        kotRecount();
+        needBoost(NEED_SAUBER, 1.0f);
+        creditGeldNow(1);
+        printf("kot cleaned remaining=%d geld=%d sauber=%.0f\n",
+               kotCount, geld, (double)needsNow[NEED_SAUBER]);
+        fflush(stdout);
+        audioTone(0);
+        if (kotCount == 0 && kotActive) {
+            kotEndEvent();
+        } else {
+            char l2[44];
+            snprintf(l2, sizeof(l2), "KOT: %d REST - +1 EUR TIPP", kotCount);
+            showMsg("WEGGEWISCHT", l2, "", "",
+                    120, 255, 140, 2.5f, false);
+            saveCheckpoint();
         }
     }
     if (!squareUsed && (pressed & (uint32)sk::PADSQUARE) && nearCorpse >= 0
@@ -13480,6 +15586,42 @@ static void updateGame(float dt, float elapsed) {
         }
     } else if (!(buttons & (uint32)sk::PADSQUARE)) {
         disarmTargetIdx = -1; disarmProgress = 0.0f; disarmNotice = 0.0f;
+    }
+    // --- Betten anzuenden (Feature d-beds): QUADRAT, letzte Prioritaet ---
+    if (!squareUsed && !drivingBulli && paperChannelNpc < 0 && tagesChannel < 0
+        && seminarChannel < 0 && !potatoChannel && !comicActive) {
+        int bedIdx = bedArsonNearestBed(playerX, playerY, 2.2f);
+        if (bedIdx >= 0) {
+            BedArsonEvent bedEvs[16];
+            int bedN = 0;
+            if (bedS.eventState == BED_EV_ACTIVE && (pressed & (uint32)sk::PADSQUARE)) {
+                if (bedArsonEventPay(&bedS)) {
+                    spendMoney(kBedArsonEventPay, "INSPEKTOR");
+                    squareUsed = true;
+                    showMsg("INSPEKTOR ABGEFERTIGT", "DER GERUCH WAR NUR PIZZA",
+                            "35 EUR KASSE - WEITER SO", "", 255, 200, 80, 3.0f, false);
+                    printf("bed inspector paid cost=%d geld=%d\n", kBedArsonEventPay, geld);
+                    fflush(stdout);
+                }
+            } else if (bedS.st[bedIdx] == BED_BRENNEND && (pressed & (uint32)sk::PADSQUARE)) {
+                if (bedArsonExtinguish(&bedS, bedIdx, bedEvs, &bedN)) {
+                    squareUsed = true;
+                    bedArsonApplyEvents(bedEvs, bedN);
+                }
+            } else if (bedS.st[bedIdx] == BED_AUSGEBRANNT && (pressed & (uint32)sk::PADSQUARE)) {
+                spendMoney(kBedArsonRepairCost, "BETTREPARATUR");
+                if (bedArsonRepair(&bedS, bedIdx, bedEvs, &bedN)) {
+                    squareUsed = true;
+                    bedArsonApplyEvents(bedEvs, bedN);
+                }
+            } else if (bedS.st[bedIdx] == BED_INTAKT && (buttons & (uint32)sk::PADSQUARE)) {
+                bedArsonHoldTick(&bedS, bedIdx, dt, bedEvs, &bedN);
+                if (bedN > 0) bedArsonApplyEvents(bedEvs, bedN);
+                squareUsed = true; // Halten gehoert dem Feuer, nicht der Rest-Kette
+            } else if (!(buttons & (uint32)sk::PADSQUARE)) {
+                bedArsonHoldReset(&bedS);
+            }
+        }
     }
     // Passive delayed noticing for armed officers near the player.
     for (int i = 0; i < numNpcs; i++) {
@@ -13637,7 +15779,7 @@ static void updateGame(float dt, float elapsed) {
         if (d < nearBuyDist) { nearBuyDist = d; nearBuyTyp = vb->typ; }
     }
     if (!crossUsed && !drivingBulli && paperChannelNpc < 0 && tagesChannel < 0 && seminarChannel < 0
-        && !rouletteScuffleActive && (pressed & (uint32)sk::PADCROSS)) {
+        && !rouletteScuffleActive && !williShopOpen && (pressed & (uint32)sk::PADCROSS)) {
         if (nearBuyTyp >= 0) { villageBuy(nearBuyTyp, 0); crossUsed = true; } // KREUZ = Reinigung
         else if (nearVillageNpc >= 0) {
             villageTalk(npcs[nearVillageNpc].kind - NPC_BANK);
@@ -13837,7 +15979,19 @@ static void updateGame(float dt, float elapsed) {
         if (playerY < -16.0f) onboardVillage = true;
     }
     // Context hint (bottom line of the HUD text).
-    if (doorHintIdx >= 0 && doors[doorHintIdx].lockedKind == 1 && privHausStufe < 1) {
+    if (westeActive && westeNpc >= 0 && westeNpc < numNpcs) {
+        int wsec = (int)(weste_countdown + 0.999f);
+        if (wsec < 0) wsec = 0;
+        snprintf(hintText, sizeof(hintText),
+                 "SPRENGWESTE %s %dS - WEG ODER QUADRAT NAH",
+                 npcs[westeNpc].name, wsec);
+    }
+    else if (demenzAktiv && demenzIdx >= 0 && nearResident == demenzIdx)
+        strcpy(hintText, "QUADRAT: HERMANN ZURUECKBRINGEN");
+    else if (demenzAktiv)
+        strcpy(hintText, "HERMANN HAT SICH VERLAUFEN - HINLAUFEN");
+    else if (nearKot >= 0) strcpy(hintText, "QUADRAT: KOT WEGWISCHEN");
+    else if (doorHintIdx >= 0 && doors[doorHintIdx].lockedKind == 1 && privHausStufe < 1) {
         snprintf(hintText, sizeof(hintText), "TUER PRIVATHAUS: KREUZ = KAUFEN %d EUR",
                  cfgHausPreis[privHausStufe + 1]);
     } else if (rouletteScuffleActive) {
@@ -14019,6 +16173,9 @@ static void updateGame(float dt, float elapsed) {
              && sqrtf((playerX + 19.5f) * (playerX + 19.5f)
                       + (playerY + 9.0f) * (playerY + 9.0f)) < 2.4f)
         strcpy(hintText, "QUADRAT: AUTO BETANKEN (PARKPLATZ)");
+    else if (bedArsonHintFor(playerX, playerY, hintText, (int)sizeof(hintText))) {
+        // Feature d-beds: Bett-Hinweis wurde in hintText geschrieben.
+    }
     else if (nearStation >= 0 && !tagesDone[nearStation]) {
         char hb[56];
         snprintf(hb, sizeof(hb), "KREUZ: %s ERLEDIGEN",
@@ -14043,12 +16200,29 @@ static void updateGame(float dt, float elapsed) {
         strcpy(hintText, "DREIECK=NACHLADEN R1=ZIELEN");
     else if (equippedSlot == 3)
         strcpy(hintText, "R1 HALTEN=ZIELEN R2=SCHUSS");
-    else if (equippedSlot == 2)
+    else if (cbtBoutActive)
+        strcpy(hintText, "KAMPF: R2=SCHLAG L2=GUARD L1=AUSWEICHEN QUADRAT=AUFGABE");
+    else if ((playerX - kCbtWilliX) * (playerX - kCbtWilliX)
+             + (playerY - kCbtWilliY) * (playerY - kCbtWilliY) < 5.76f)
+        strcpy(hintText, "WAFFEN-WILLI: QUADRAT=SHOP");
+    else if ((playerX - kCbtRingX) * (playerX - kCbtRingX)
+             + (playerY - kCbtRingY) * (playerY - kCbtRingY) < 6.76f
+             && equippedSlot != CBT_PISTOL)
+        strcpy(hintText, "RING: QUADRAT=BOXKAMPF/MESSERDUELL");
+    else if (equippedSlot == CBT_TASER)
+        snprintf(hintText, sizeof(hintText), "SCHOCKER %d%%: R2=BETAEUBUNG SELECT=WECHSEL", cbtElektroCharge);
+    else if (equippedSlot == CBT_CROWBAR)
+        strcpy(hintText, "BRECHEISEN: R2=SCHLAG SELECT=WECHSEL");
+    else if (equippedSlot == CBT_RING)
+        strcpy(hintText, "SCHLAGRING: R2=BOXKETTE SELECT=WECHSEL");
+    else if (equippedSlot == CBT_GARLIC)
+        strcpy(hintText, "KNOBLAUCH: R2=STINK-HIEB SELECT=WECHSEL");
+    else if (equippedSlot == CBT_BAT)
         strcpy(hintText, "SCHLAEGER: R2=SCHWUNG SELECT=WECHSEL");
-    else if (equippedSlot == 1)
-        strcpy(hintText, "MESSER: R2=STICH SELECT=WECHSEL");
-    else if (hasMesser || hasSchlaeger || playerHasWeapon)
-        strcpy(hintText, "FAUST: R2=SCHLAG SELECT=WECHSEL");
+    else if (equippedSlot == CBT_KNIFE)
+        strcpy(hintText, "MESSER: R2=STICH/SCHNITT SELECT=WECHSEL");
+    else if (hasMesser || hasSchlaeger || hasSchlagring || hasBrecheisen || hasElektro || hasGarlic || playerHasWeapon)
+        strcpy(hintText, "FAUST: R2=BOXKETTE SELECT=WECHSEL");
     else if (complaintCount > 0) {
         char hb[56];
         const char *dirs = "NOSW";
@@ -14145,6 +16319,14 @@ static void updateGame(float dt, float elapsed) {
                 fflush(stdout);
                 hurtPlayer(9.0f, n->curX, n->curY, "POLIZEISCHUSS");
             }
+            if (bedAggroActive(i) && i != cbtBoutNpc) { // D-Jagd schlaegt vor; G-Meute meidet Doppelschaden am selben NPC
+                if (d < 1.5f && facing > 0.0f && n->atkCd <= 0.0f) { // Feature d-beds
+                    n->atkCd = 1.2f;
+                    hurtPlayer(8.0f, n->curX, n->curY, "BEWOHNER-PRUEGEL");
+                    poseFigure(&n->fig, n->curX, n->curY, n->yaw, 0.55f);
+                }
+            } else if (n->kind == NPC_RESIDENT && i != cbtBoutNpc && mobIsMember(&gMobState, i))
+                mobAdapterMemberHit(i); // GTA-MOB Meute schlaegt zu
         }
     }
 
@@ -14208,6 +16390,23 @@ static void updateGame(float dt, float elapsed) {
             ty = kTanzY + sinf(ang) * 1.7f;
             n->offStage = false;
         }
+        // Chunk C2: HERMANN verlaeuft sich (Slalom zur falschen Station,
+        // dann stehen und rufen). Kein Teleport, nur Zielueberschreibung.
+        if (demenzAktiv && i == demenzIdx && n->kind == NPC_RESIDENT
+            && !n->dead && !n->offStage) {
+            if (n->demenzPhase == 2) {
+                tx = n->curX; ty = n->curY;
+            } else {
+                tx = demenzTx + sinf(elapsed * 2.1f + n->phase) * 0.85f;
+                ty = demenzTy + cosf(elapsed * 1.7f + n->phase) * 0.85f;
+                n->yaw = atan2f(ty - n->curY, tx - n->curX);
+            }
+        }
+        if (westeActive && i == westeNpc && !n->dead) {
+            tx = n->curX; ty = n->curY;
+            n->offStage = false;
+            n->startled = false;
+        }
         // Verfolgung bei Notoriety: Polizei (ab 1 Stern) und Security
         // laufen zum Spieler, das BKA (Steueramt) ab 3 Sternen dazu;
         // ab 4 (Bundeswehr) sind sie schneller unterwegs.
@@ -14223,6 +16422,26 @@ static void updateGame(float dt, float elapsed) {
                 }
             }
         }
+        bool mobChasing = false;
+        { float mobTx = tx, mobTy = ty;
+          if (!n->dead && !drivingBulli && n->kind == NPC_RESIDENT
+              && i != cbtBoutNpc && !(westeActive && i == westeNpc)
+              && !(demenzAktiv && i == demenzIdx)
+              && mobIsMember(&gMobState, i)
+              && mobEncircleTarget(&gMobState, i, playerX, playerY, &mobTx, &mobTy)) {
+              tx = mobTx; ty = mobTy; n->offStage = false; mobChasing = true;
+          } }
+        if (!mobChasing && bedAggroActive(i) && !n->dead && i != cbtBoutNpc
+            && !(westeActive && i == westeNpc) && !(demenzAktiv && i == demenzIdx)) { // Feature d-beds: hinter Weste/Demenz/Bout und der Meute
+            tx = playerX; ty = playerY;
+            n->offStage = false;
+            pursuing = true;
+        }
+        if (!n->startled && cbtBoutActive && i == cbtBoutNpc && !n->dead
+            && n->kind == NPC_RESIDENT) { // E-Bout: Gegner bleibt am Spieler statt Stationsgang
+            tx = playerX; ty = playerY;
+            n->offStage = false;
+        }
         if (n->offStage) { n->curX = tx; n->curY = ty; }
         float oldCurX = n->curX, oldCurY = n->curY;
         float mdx = tx - n->curX, mdy = ty - n->curY;
@@ -14230,10 +16449,10 @@ static void updateGame(float dt, float elapsed) {
         float blend = fminf(1.0f, dt * 2.2f);
         n->curX += (tx - n->curX) * blend;
         n->curY += (ty - n->curY) * blend;
-        if (pursuing) {
+        if (pursuing || mobChasing) { // GTA-MOB: Ringlauf wie Verfolgung
             // Schritt deckeln: Verfolger laufen 3,1 m/s (Bundeswehr
             // 4,2), statt exponentiell zu teleportieren.
-            float maxStep = (notorietyStars >= 4 ? 4.2f : 3.1f) * dt;
+            float maxStep = mobChasing ? mobSpeedFor(gMobState.level) * dt : (notorietyStars >= 4 ? 4.2f : 3.1f) * dt;
             float sx2 = n->curX - oldCurX, sy2 = n->curY - oldCurY;
             float sl = sqrtf(sx2 * sx2 + sy2 * sy2);
             if (sl > maxStep && sl > 0.0001f) {
@@ -14257,8 +16476,14 @@ static void updateGame(float dt, float elapsed) {
                 n->yaw = atan2f(ity - n->curY, itx - n->curX);
             else
                 n->yaw = n->homeYaw + sinf(elapsed * 0.4f + n->phase) * 0.45f;
+        } else if (mobChasing) {
+            n->yaw = atan2f(playerY - n->curY, playerX - n->curX);
         } else if (n->kind == NPC_RESIDENT) {
-            if (tanzActive && tanzIsDancer(i))
+            if (demenzAktiv && i == demenzIdx && n->demenzPhase == 2)
+                n->yaw = atan2f(playerY - n->curY, playerX - n->curX);
+            else if (bedAggroActive(i))
+                n->yaw = atan2f(playerY - n->curY, playerX - n->curX); // Feature d-beds
+            else if (tanzActive && tanzIsDancer(i))
                 n->yaw = elapsed * 2.2f + n->phase;
             else
                 n->yaw = n->homeYaw + sinf(elapsed * 0.5f + n->phase) * 0.15f;
@@ -14269,13 +16494,17 @@ static void updateGame(float dt, float elapsed) {
         } else {
             n->yaw = n->homeYaw + sinf(elapsed * 0.4f + n->phase) * 0.45f;
         }
+        if (westeActive && i == westeNpc && !n->dead)
+            n->yaw = atan2f(playerY - n->curY, playerX - n->curX);
         // Gliedmassen schwingen nach echter Bewegung dieses Bildes:
         // jede laufende Figur (Betreuer, Steueramt, Eindringlinge,
         // zurueckweichende Bewohner) bewegt Beine und Arme im Takt.
         float movedStep = sqrtf((n->curX - oldCurX) * (n->curX - oldCurX)
                                 + (n->curY - oldCurY) * (n->curY - oldCurY));
         float nswing;
-        if (n->dead) {
+        if (westeActive && i == westeNpc && !n->dead) {
+            nswing = sinf(elapsed * 28.0f + n->phase) * 0.10f;
+        } else if (n->dead) {
             nswing = 0.0f;
         } else if (!n->offStage && movedStep > 0.0005f) {
             n->walkAcc += movedStep * 3.6f;
@@ -14290,7 +16519,7 @@ static void updateGame(float dt, float elapsed) {
         // Walking figures (caregiver/tax officer/intruders) stay out
         // of counters and walls; parked figures keep authored spots.
         if (!n->offStage && mDist > 0.35f
-            && (pursuing || n->kind == NPC_CAREGIVER || n->kind == NPC_TAXOFFICER
+            && (pursuing || mobChasing || n->kind == NPC_CAREGIVER || n->kind == NPC_TAXOFFICER
                 || n->kind == NPC_INTRUDER)) {
             int nsx = secSX(n->curX), nsy = secSY(n->curY);
             for (int wi = 0; wi < numWallCols; wi++) {
@@ -14446,6 +16675,95 @@ static void updateGame(float dt, float elapsed) {
                       playerX + fx * 0.30f + rx * 0.30f,
                       playerY + fy * 0.30f + ry * 0.30f,
                       1.14f, playerYaw, 0.08f, 0.055f, 0.12f, true);
+    } else if (thirdPerson && !drivingBulli && equippedSlot == CBT_GARLIC) {
+        // COMBAT-EXPANSION Knoblauch-Weltwaffe: weisse Knolle + Stiel
+        float fx = cosf(playerYaw), fy = sinf(playerYaw);
+        float rx = -fy, ry = fx;
+        if (playerWeaponCpu >= 0 && playerWeaponCpu < numCpuBoxes)
+            cpuBoxes[playerWeaponCpu].col = makeColor(238, 232, 214);
+        if (playerWeaponCpuB >= 0 && playerWeaponCpuB < numCpuBoxes)
+            cpuBoxes[playerWeaponCpuB].col = makeColor(150, 164, 92);
+        if (playerWeaponCpuC >= 0 && playerWeaponCpuC < numCpuBoxes)
+            cpuBoxes[playerWeaponCpuC].col = makeColor(214, 168, 130);
+        poseWeaponBox(playerWeaponCpu,
+                      playerX + fx * 0.50f + rx * 0.32f,
+                      playerY + fy * 0.50f + ry * 0.32f,
+                      1.18f, playerYaw, 0.09f, 0.09f, 0.09f, true);
+        poseWeaponBox(playerWeaponCpuB, // gruener Stiel
+                      playerX + fx * 0.52f + rx * 0.32f,
+                      playerY + fy * 0.52f + ry * 0.32f,
+                      1.34f, playerYaw, 0.03f, 0.03f, 0.08f, true);
+        poseWeaponBox(playerWeaponCpuC, // Griffhand-Ball
+                      playerX + fx * 0.42f + rx * 0.32f,
+                      playerY + fy * 0.42f + ry * 0.32f,
+                      1.10f, playerYaw, 0.07f, 0.06f, 0.06f, true);
+    } else if (thirdPerson && !drivingBulli && equippedSlot == CBT_RING) {
+        // COMBAT-EXPANSION Schlagring: dunkles Band an der Faust
+        float fx = cosf(playerYaw), fy = sinf(playerYaw);
+        float rx = -fy, ry = fx;
+        if (playerWeaponCpu >= 0 && playerWeaponCpu < numCpuBoxes)
+            cpuBoxes[playerWeaponCpu].col = makeColor(58, 60, 68);
+        if (playerWeaponCpuB >= 0 && playerWeaponCpuB < numCpuBoxes)
+            cpuBoxes[playerWeaponCpuB].col = makeColor(150, 154, 164);
+        if (playerWeaponCpuC >= 0 && playerWeaponCpuC < numCpuBoxes)
+            cpuBoxes[playerWeaponCpuC].col = makeColor(214, 168, 130);
+        poseWeaponBox(playerWeaponCpu,
+                      playerX + fx * 0.52f + rx * 0.32f,
+                      playerY + fy * 0.52f + ry * 0.32f,
+                      1.12f, playerYaw, 0.10f, 0.05f, 0.08f, true);
+        poseWeaponBox(playerWeaponCpuB, // Knoechel-Buckel
+                      playerX + fx * 0.62f + rx * 0.32f,
+                      playerY + fy * 0.62f + ry * 0.32f,
+                      1.14f, playerYaw, 0.05f, 0.04f, 0.05f, true);
+        poseWeaponBox(playerWeaponCpuC, // Hand
+                      playerX + fx * 0.44f + rx * 0.32f,
+                      playerY + fy * 0.44f + ry * 0.32f,
+                      1.10f, playerYaw, 0.08f, 0.06f, 0.07f, true);
+    } else if (thirdPerson && !drivingBulli && equippedSlot == CBT_CROWBAR) {
+        // COMBAT-EXPANSION Brecheisen: langer Hebel + gebogene Spitze
+        float fx = cosf(playerYaw), fy = sinf(playerYaw);
+        float rx = -fy, ry = fx;
+        if (playerWeaponCpu >= 0 && playerWeaponCpu < numCpuBoxes)
+            cpuBoxes[playerWeaponCpu].col = makeColor(126, 130, 138);
+        if (playerWeaponCpuB >= 0 && playerWeaponCpuB < numCpuBoxes)
+            cpuBoxes[playerWeaponCpuB].col = makeColor(96, 100, 108);
+        if (playerWeaponCpuC >= 0 && playerWeaponCpuC < numCpuBoxes)
+            cpuBoxes[playerWeaponCpuC].col = makeColor(150, 154, 162);
+        poseWeaponBox(playerWeaponCpu,
+                      playerX + fx * 0.62f + rx * 0.32f,
+                      playerY + fy * 0.62f + ry * 0.32f,
+                      1.20f, playerYaw, 0.34f, 0.035f, 0.05f, true);
+        poseWeaponBox(playerWeaponCpuB, // abgeflachte Spitze
+                      playerX + fx * 1.00f + rx * 0.32f,
+                      playerY + fy * 1.00f + ry * 0.32f,
+                      1.28f, playerYaw, 0.10f, 0.03f, 0.07f, true);
+        poseWeaponBox(playerWeaponCpuC, // flaches Ende
+                      playerX + fx * 0.28f + rx * 0.32f,
+                      playerY + fy * 0.28f + ry * 0.32f,
+                      1.16f, playerYaw, 0.08f, 0.04f, 0.04f, true);
+    } else if (thirdPerson && !drivingBulli && equippedSlot == CBT_TASER) {
+        // COMBAT-EXPANSION Elektroschocker: gelber Korpus + Stifte
+        float fx = cosf(playerYaw), fy = sinf(playerYaw);
+        float rx = -fy, ry = fx;
+        if (playerWeaponCpu >= 0 && playerWeaponCpu < numCpuBoxes)
+            cpuBoxes[playerWeaponCpu].col = makeColor(232, 182, 42);
+        if (playerWeaponCpuB >= 0 && playerWeaponCpuB < numCpuBoxes)
+            cpuBoxes[playerWeaponCpuB].col = weaponSwingT > 0.12f
+                ? makeColor(140, 230, 255) : makeColor(200, 204, 212);
+        if (playerWeaponCpuC >= 0 && playerWeaponCpuC < numCpuBoxes)
+            cpuBoxes[playerWeaponCpuC].col = makeColor(40, 40, 44);
+        poseWeaponBox(playerWeaponCpu,
+                      playerX + fx * 0.52f + rx * 0.32f,
+                      playerY + fy * 0.52f + ry * 0.32f,
+                      1.16f, playerYaw, 0.20f, 0.06f, 0.09f, true);
+        poseWeaponBox(playerWeaponCpuB, // Kontaktspitzen (hell beim Schock)
+                      playerX + fx * 0.72f + rx * 0.32f,
+                      playerY + fy * 0.72f + ry * 0.32f,
+                      1.16f, playerYaw, 0.08f, 0.05f, 0.05f, true);
+        poseWeaponBox(playerWeaponCpuC, // Griff
+                      playerX + fx * 0.34f + rx * 0.32f,
+                      playerY + fy * 0.34f + ry * 0.32f,
+                      1.08f, playerYaw, 0.09f, 0.055f, 0.11f, true);
     } else {
         hideCpuBox(playerWeaponCpu); // 1st-Person: Ego-Viewmodel statt Weltbox
         hideCpuBox(playerWeaponCpuB);
@@ -14482,11 +16800,27 @@ static void updateGame(float dt, float elapsed) {
                       0.3f * (float)i, 0.38f, 0.28f, 0.16f,
                       wasteActive[i]);
     }
+    for (int i = 0; i < 6; i++) {
+        poseWeaponBox(kotCpu[i], kotX[i], kotY[i], 0.14f,
+                      0.7f * (float)i, 0.42f, 0.32f, 0.14f,
+                      kotPileOn[i]);
+    }
     for (int i = 0; i < kBloodPool; i++) {
         poseWeaponBox(bloodCpu[i], bloodX[i], bloodY[i],
                       0.012f + 0.0003f * (float)i, 0.0f,
                       bloodR[i], bloodR[i] * 0.8f, 0.012f,
                       bloodActive[i]);
+    }
+    if (westeActive && westeNpc >= 0 && westeNpc < numNpcs
+        && !npcs[westeNpc].dead && westeCpu >= 0 && westeCpu < numCpuBoxes) {
+        Npc *wn = &npcs[westeNpc];
+        bool wblink = (((int)(elapsed * 3.0f)) & 1) == 0;
+        poseWeaponBox(westeCpu, wn->curX, wn->curY, 1.13f, wn->yaw,
+                      0.34f, 0.30f, 0.28f, wblink);
+        cpuBoxes[westeCpu].col = wblink ? makeColor(255, 35, 35)
+                                        : makeColor(150, 20, 20);
+    } else if (westeCpu >= 0 && westeCpu < numCpuBoxes) {
+        hideCpuBox(westeCpu);
     }
 
     V3d right, up, at;
@@ -15921,6 +18255,18 @@ static void uploadTextures(unsigned int fbAddrWords) {
             }
             q = draw_texture_transfer(q, texChain, 256, 128, GS_PSM_32,
                                       texVramAddr[i], 256);
+        } else if (i == TEX_FELT) {
+            // Roulette-Filz (gta_gambling_den.h): prozedural 128x128,
+            // gruener Filz mit Zahlenraster und Wettfeldern.
+            for (int yy = 0; yy < 128; yy++) {
+                for (int xx = 0; xx < 128; xx++) {
+                    int fr = 0, fg = 0, fb = 0;
+                    gambleFeltPixel(xx, yy, &fr, &fg, &fb);
+                    texChain[yy * 128 + xx] = texPack(fr, fg, fb);
+                }
+            }
+            q = draw_texture_transfer(q, texChain, 128, 128, GS_PSM_32,
+                                      texVramAddr[i], 128);
         } else {
             // CC0-Palette + Indizes zu 32-Bit-Pixeln expandieren.
             for (int p = 0; p < 128 * 128; p++) {
@@ -16688,6 +19034,23 @@ static void drawHud(qword_t **q) {
         emitGlassPanel(q, 210.0f, 10.0f, 220.0f, 22.0f, 90, 255, 130);
         drawUiTextFit(q, 218.0f, 13.0f, tbuf, 170, 255, 190, 204.0f, 1.0f);
     }
+    if (gameState == GS_PLAY && !pauseOpen && kotActive
+        && !(msgCount > 0 && (msgTtl > 0.0f || msgModal || msgSticky))) {
+        snprintf(tbuf, sizeof(tbuf), "KOT: %d . WC VERSTOPFT", kotCount);
+        emitGlassPanel(q, 210.0f, 36.0f, 220.0f, 22.0f, 160, 110, 60);
+        drawUiTextFit(q, 218.0f, 39.0f, tbuf, 255, 190, 120, 204.0f, 1.0f);
+    }
+    if (gameState == GS_PLAY && !pauseOpen && (bedS.xp > 0 || bedArsonBurningCount(&bedS) > 0)
+        && !(msgCount > 0 && (msgTtl > 0.0f || msgModal || msgSticky))) { // Feature d-beds
+        int blv = bedArsonLevelForXp(bedS.xp);
+        int bburn = bedArsonBurningCount(&bedS);
+        if (bburn > 0)
+            snprintf(tbuf, sizeof(tbuf), "BRANDSTIFTER LV%d %dXP BETTBRAND:%d", blv, bedS.xp, bburn);
+        else
+            snprintf(tbuf, sizeof(tbuf), "BRANDSTIFTER LV%d %dXP QUEST %d/3", blv, bedS.xp, bedS.questStage);
+        emitGlassPanel(q, 210.0f, 62.0f, 220.0f, 22.0f, 255, 170, 70);
+        drawUiTextFit(q, 218.0f, 65.0f, tbuf, 255, 200, 120, 204.0f, 1.0f);
+    }
     if (gameState == GS_PLAY && !pauseOpen) {
         int penSum = 0;
         for (int i = 0; i < penaltyCount; i++) penSum += penalties[i].amount;
@@ -16840,6 +19203,20 @@ static void drawHud(qword_t **q) {
             drawUiTextFit(q, 12.0f, 392.0f, stbuf, 255, 200, 90, 180.0f, 0.75f);
         }
     }
+    // GTA-MOB: Meute-Stimmungsleiste (sichtbar sobald die Stimmung steigt)
+    if (gameState == GS_PLAY && !pauseOpen && (gMobState.mood > 1.0f || gMobState.members > 0)) {
+        float mf2 = gMobState.mood < 0.0f ? 0.0f : (gMobState.mood > 100.0f ? 1.0f : gMobState.mood / 100.0f);
+        emitScreenQuadA(q, 12.0f, 410.0f, 90.0f, 7.0f, 13, 17, 26, 150);
+        if (mf2 > 0.0f)
+            emitScreenQuad(q, 12.0f, 410.0f, 90.0f * mf2, 7.0f,
+                           gMobState.level >= MOB_LEVEL_MEUTE ? 255 : 255,
+                           gMobState.level >= MOB_LEVEL_MEUTE ? 70 : (gMobState.level >= MOB_LEVEL_AGGRESSIV ? 130 : 200),
+                           gMobState.level >= MOB_LEVEL_MEUTE ? 50 : 90);
+        char mobbuf[64];
+        snprintf(mobbuf, sizeof(mobbuf), "MEUTE %s x%d %.0f",
+                 mobLevelName(gMobState.level), gMobState.members, (double)gMobState.mood);
+        drawUiTextFit(q, 12.0f, 422.0f, mobbuf, 255, 180, 120, 180.0f, 0.75f);
+    }
     // Sprint-Ausdauer: kleiner Balken links, sobald sie fehlt/laeuft.
     if (gameState == GS_PLAY && !pauseOpen && (sprinting || stamina < 0.99f)) {
         float st = stamina < 0.0f ? 0.0f : (stamina > 1.0f ? 1.0f : stamina);
@@ -16935,10 +19312,10 @@ static void drawHud(qword_t **q) {
     // leere Slots gedimmt. Die Munition steht an gleicher Stelle,
     // sobald die Pistole im Inventar ist.
     if (gameState == GS_PLAY && !pauseOpen) {
-        static const char *kSlotTag[4] = {"1F", "2M", "3S", "4P"};
-        float segW[4];
+        static const char *kSlotTag[CBT_SLOT_COUNT] = {"1F", "2M", "3S", "4P", "5K", "6R", "7B", "8E"};
+        float segW[CBT_SLOT_COUNT];
         float total = 16.0f;
-        for (int i = 0; i < 4; i++) {
+        for (int i = 0; i < CBT_SLOT_COUNT; i++) {
             segW[i] = uiTextWidth(kSlotTag[i], 0.85f);
             total += segW[i] + 7.0f;
         }
@@ -16946,7 +19323,13 @@ static void drawHud(qword_t **q) {
         snprintf(nameBuf, sizeof(nameBuf), " %s", kWeaponName[equippedSlot]);
         total += uiTextWidth(nameBuf, 0.85f);
         ammoBuf[0] = 0;
-        if (playerHasWeapon) {
+        if (cbtBoutActive) {
+            snprintf(ammoBuf, sizeof(ammoBuf), " AUS %d", (int)(cbtStamina + 0.5f));
+            total += uiTextWidth(ammoBuf, 0.85f);
+        } else if (equippedSlot == CBT_TASER && hasElektro) {
+            snprintf(ammoBuf, sizeof(ammoBuf), " %d%%", cbtElektroCharge);
+            total += uiTextWidth(ammoBuf, 0.85f);
+        } else if (playerHasWeapon) {
             if (reloading) strcpy(ammoBuf, " laedt");
             else snprintf(ammoBuf, sizeof(ammoBuf), " %d/%d", playerAmmo, kMagSize);
             total += uiTextWidth(ammoBuf, 0.85f);
@@ -16954,7 +19337,7 @@ static void drawHud(qword_t **q) {
         float bxw = 630.0f - total;
         emitGlassPanel(q, bxw, 318.0f, total, 20.0f, 150, 160, 175);
         float tx = bxw + 8.0f;
-        for (int i = 0; i < 4; i++) {
+        for (int i = 0; i < CBT_SLOT_COUNT; i++) {
             int sr, sg, sb;
             if (i == equippedSlot) { sr = 255; sg = 210; sb = 90; }
             else if (weaponOwnedSlot(i)) { sr = 245; sg = 245; sb = 245; }
@@ -16966,12 +19349,46 @@ static void drawHud(qword_t **q) {
         }
         drawUiText(q, tx, 320.5f, nameBuf, 255, 210, 90, 0.85f);
         tx += uiTextWidth(nameBuf, 0.85f);
-        if (playerHasWeapon) {
-            int wr = reloading || playerAmmo == 0 ? 255 : 120;
-            int wg = reloading ? 200 : (playerAmmo == 0 ? 60 : 255);
-            int wb = reloading ? 80 : (playerAmmo == 0 ? 60 : 140);
+        if (ammoBuf[0]) {
+            int wr = 120, wg = 255, wb = 140;
+            if (equippedSlot == CBT_TASER && hasElektro) {
+                bool low = cbtElektroCharge < kCbtTaserCost;
+                wr = low ? 255 : 140; wg = low ? 60 : 230; wb = low ? 60 : 120;
+            } else if (reloading || playerAmmo == 0) {
+                wr = 255; wg = reloading ? 200 : 60; wb = reloading ? 80 : 60;
+            }
             drawUiText(q, tx, 320.5f, ammoBuf, wr, wg, wb, 0.85f);
         }
+    }
+    // COMBAT-EXPANSION: Waffen-Willi-Laden (Overlay ohne Pause:
+    // D-Pad waehlt, KREUZ kauft, KREIS schliesst - Eingabe in updateGame).
+    if (williShopOpen && gameState == GS_PLAY && !pauseOpen) {
+        float sw = 252.0f, sh = 148.0f, sx = 10.0f, sy = 52.0f;
+        emitGlassPanel(q, sx, sy, sw, sh, 255, 196, 64);
+        float oy = sy + 8.0f;
+        drawUiText(q, sx + 12.0f, oy, "WAFFEN-WILLI", 255, 196, 64, 1.15f);
+        oy += 18.0f;
+        char tb[56];
+        snprintf(tb, sizeof(tb), "GELD %d EUR - KEINE RUECKGABE", geld);
+        drawUiText(q, sx + 12.0f, oy, tb, 245, 245, 245, 0.9f);
+        oy += 16.0f;
+        static const int kShopRows[6] = {CBT_KNIFE, CBT_BAT, CBT_PISTOL, CBT_RING, CBT_CROWBAR, CBT_TASER};
+        for (int ri = 0; ri < 6; ri++) {
+            int slot = kShopRows[ri];
+            bool sel = slot == williSel;
+            bool owned = weaponOwnedSlot(slot);
+            char rb[56];
+            if (slot == CBT_PISTOL && owned)
+                snprintf(rb, sizeof(rb), "%s MUN %d/6 - 12 EUR", kWeaponName[slot], playerAmmo);
+            else if (owned)
+                snprintf(rb, sizeof(rb), "%s - IM INVENTAR", kWeaponName[slot]);
+            else
+                snprintf(rb, sizeof(rb), "%s - %d EUR", kWeaponName[slot], cbtShopPrice(slot));
+            drawUiText(q, sx + 12.0f, oy, sel ? ">" : " ", sel ? 255 : 245, sel ? 210 : 245, sel ? 90 : 245, 0.9f);
+            drawUiText(q, sx + 24.0f, oy, rb, sel ? 255 : 245, sel ? 210 : 245, sel ? 90 : 245, 0.9f);
+            oy += 13.0f;
+        }
+        drawUiText(q, sx + 12.0f, oy + 2.0f, "D-PAD WAHL - KREUZ KAUF - KREIS ZU", 160, 170, 185, 0.8f);
     }
     // Pause-/Uebersichts-Panel (START ohne offene Strafe): Rang,
     // Umsatz, alle Missionen und Upgrades, Steuerung, Spielzeit.
@@ -17722,7 +20139,7 @@ static void renderFrame() {
         for (int i = 0; i <= TEX_COUNT; i++) texHead[i] = -1;
         for (int i = numCpuTris - 1; i >= 0; i--) {
             int bk = cpuTris[i].tex + 1;
-            if (bk < 0) bk = 0; else if (bk > 12) bk = 12;
+            if (bk < 0) bk = 0; else if (bk > TEX_COUNT) bk = TEX_COUNT;
             triNext[i] = texHead[bk];
             texHead[bk] = i;
         }

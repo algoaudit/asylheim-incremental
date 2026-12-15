@@ -109,6 +109,11 @@ const ROULETTE_SPOTS = [
   { id: 'schlafraum', label: 'Schlafraum', x: -8.5, z: -4.5, propX: -8.5, propZ: -4.5 },
   { id: 'wc', label: 'WC/Duschen', x: 10, z: -0.5, propX: 10, propZ: -0.5 }
 ];
+// Europaeische Taschenfolge am Rad (0 gruen, dann rot/schwarz im Wechsel).
+const ROULETTE_POCKET_ORDER = [
+  0, 32, 15, 19, 4, 21, 2, 25, 17, 34, 6, 27, 13, 36, 11, 30, 8, 23,
+  10, 5, 24, 16, 33, 1, 20, 14, 31, 9, 22, 18, 29, 7, 28, 12, 35, 3, 26
+];
 
 // Incremental-Kern (Spiegel der PS2-Fassung): 4 Personalrollen (je
 // Stufe Lv 0..3) und 10 Heim-Meilensteine (je +5 % dauerhaftes
@@ -982,6 +987,13 @@ function defaultState() {
     pistole: false,
     ammo: 0,
     weaponSlot: 0,
+    schlagring: false,
+    brecheisen: false,
+    elektro: false,
+    elektroCharge: 100,
+    boxWins: 0,
+    boxLosses: 0,
+    combatBuys: 0,
     inventory: {
       kaffee: 0, verband: 0, benzin: 0, putz: 0, werkzeugset: 0,
       essenskiste: 0, besen: 0, knoblauch: 0, aktenordner: 0
@@ -1025,7 +1037,30 @@ function defaultState() {
     westeActive: false,
     westeIdx: -1,
     westeCountdown: 0,
-    westeNextIn: 210
+    westeNextIn: 210,
+    bedSt: [0, 0, 0, 0, 0, 0, 0, 0],
+    bedTm: [0, 0, 0, 0, 0, 0, 0, 0],
+    bedXp: 0,
+    bedIgnTotal: 0,
+    bedBurnTotal: 0,
+    bedQuest: 0,
+    bedQuestIgn: 0,
+    bedQuestBurnt: 0,
+    bedQuestFlags: 0,
+    bedEvent: 0,
+    bedEventT: 0,
+    bedSpreadT: 0,
+    bedRng: 12345,
+    mobMood: 0,
+    mobGrudge: {},
+    mobMembers: [],
+    mobHotT: 999,
+    mobChain: 0,
+    mobLastX: 0,
+    mobLastZ: 0,
+    mobLastKind: -1,
+    mobAtkCd: {},
+    mobNextId: 1
   };
 }
 
@@ -1080,6 +1115,7 @@ function loadState() {
     .slice(0, 6);
   if (!S.kotActive && S.kotPiles.length > 0) S.kotActive = true;
   if (S.kotActive && S.kotPiles.length === 0) { S.kotActive = false; S.kotNextIn = 70 + Math.random() * 40; }
+  normalizeBedArsonState(); // Feature d-beds: Bett-Brand-Stand laden und klemmen
   S.demenzNext = Math.max(0, Number(S.demenzNext) || 0);
   S.demenzActive = !!S.demenzActive;
   S.demenzLeft = Math.max(0, Math.min(DEMENZ_LEFT_SEK, Number(S.demenzLeft) || 0));
@@ -1134,8 +1170,16 @@ function loadState() {
   S.schlaeger = !!S.schlaeger;
   S.pistole = !!S.pistole;
   S.ammo = Math.max(0, Math.min(6, Math.floor(S.ammo || 0)));
-  S.weaponSlot = Math.max(0, Math.min(4, Math.floor(S.weaponSlot || 0)));
+  S.weaponSlot = Math.max(0, Math.min(7, Math.floor(S.weaponSlot || 0)));
   if (!weaponOwned(S.weaponSlot)) S.weaponSlot = 0;
+  S.schlagring = !!S.schlagring; // COMBAT-EXPANSION: Slots 5..7 + Ladung/Zaehler
+  S.brecheisen = !!S.brecheisen;
+  S.elektro = !!S.elektro;
+  S.elektroCharge = Math.max(0, Math.min(100, Math.floor(Number(S.elektroCharge) || 0)));
+  if (!S.elektro && S.elektroCharge === 0) S.elektroCharge = 100;
+  S.boxWins = Math.max(0, Math.floor(S.boxWins || 0));
+  S.boxLosses = Math.max(0, Math.floor(S.boxLosses || 0));
+  S.combatBuys = Math.max(0, Math.floor(S.combatBuys || 0));
   if (!S.inventory || typeof S.inventory !== 'object') S.inventory = defaultState().inventory;
   for (const key of Object.keys(defaultState().inventory)) {
     S.inventory[key] = Math.max(0, Math.min(99, Math.floor(S.inventory[key] || 0)));
@@ -1185,6 +1229,20 @@ function loadState() {
   if (!S.westeActive) S.westeIdx = -1;
   S.westeCountdown = Math.max(0, Math.min(25, Number(S.westeCountdown) || 0));
   S.westeNextIn = Math.max(5, Math.min(300, Number(S.westeNextIn) || 210));
+  S.mobMood = Number.isFinite(Number(S.mobMood)) ? Math.max(0, Math.min(100, Number(S.mobMood))) : 0;
+  if (!S.mobGrudge || typeof S.mobGrudge !== 'object' || Array.isArray(S.mobGrudge)) S.mobGrudge = {};
+  for (const key of Object.keys(S.mobGrudge)) { const v = Number(S.mobGrudge[key]); S.mobGrudge[key] = Number.isFinite(v) ? Math.max(0, Math.min(100, v)) : 0; }
+  if (!Array.isArray(S.mobMembers)) S.mobMembers = [];
+  S.mobMembers = [...new Set(S.mobMembers.map((v) => Math.floor(Number(v))).filter((v) => Number.isFinite(v) && v >= 0))].slice(0, 10);
+  if (S.mobMood < 25) S.mobMembers = []; // Stufe RUHIG traegt keine Phantom-Meute
+  S.mobHotT = Number.isFinite(Number(S.mobHotT)) ? Math.max(0, Math.min(999, Number(S.mobHotT))) : 999;
+  S.mobChain = Math.max(0, Math.min(12, Math.floor(Number(S.mobChain) || 0)));
+  S.mobLastX = Number.isFinite(Number(S.mobLastX)) ? Math.max(-60, Math.min(60, Number(S.mobLastX))) : 0;
+  S.mobLastZ = Number.isFinite(Number(S.mobLastZ)) ? Math.max(-60, Math.min(60, Number(S.mobLastZ))) : 0;
+  S.mobLastKind = Math.max(-1, Math.min(6, Math.floor(Number(S.mobLastKind ?? -1))));
+  if (!S.mobAtkCd || typeof S.mobAtkCd !== 'object' || Array.isArray(S.mobAtkCd)) S.mobAtkCd = {};
+  for (const key of Object.keys(S.mobAtkCd)) { const v = Number(S.mobAtkCd[key]); S.mobAtkCd[key] = Number.isFinite(v) ? Math.max(0, Math.min(3, v)) : 0; }
+  S.mobNextId = Math.max(1, Math.floor(Number(S.mobNextId) || 1));
   const taxParams = new URLSearchParams(window.location.search);
   if (taxParams.has('taxAuditNow')) S.weekLeft = 3;
   else if (taxParams.has('taxTest')) S.weekLeft = 6;
@@ -1269,17 +1327,21 @@ const UPGRADES = [
 
 const upgradeCost = (u) => Math.ceil(u.base * Math.pow(u.growth, S[u.id]));
 
-// 5-Slot-Waffeninventar (Spiegel der PS2-Regeln): 0 Faust immer,
-// 1 Messer und 2 Schläger kauft man im Baumarkt (Shop), 3 Pistole (F schießt),
-// 4 Knoblauch aus der Küche (Taste 5), Stink-Hieb im Nahkampf.
+// 8-Slot-Arsenal (Spiegel der PS2-Regeln + COMBAT-EXPANSION): 0 Faust immer,
+// 1 Messer und 2 Schläger im Baumarkt, 3 Pistole (F schießt, 6 Schuss),
+// 4 Knoblauch aus der Küche (Stink-Hieb), 5 Schlagring, 6 Brecheisen und
+// 7 Elektroschocker bei Waffen-Willi (Ostwand) oder im Baumarkt-Shop.
 // Eindringlinge: vertreiben mit Besen/Knoblauch (E halten) oder mit
 // Gewalt (Nahkampf/Schuss) - dann Gegenwehr, Blut und Leiche.
-const WEAPON_NAMES = ['Faust', 'Messer', 'Schläger', 'Pistole', 'Knoblauch'];
+const WEAPON_NAMES = ['Faust', 'Messer', 'Schläger', 'Pistole', 'Knoblauch', 'Schlagring', 'Brecheisen', 'Elektroschocker'];
 const PREIS_MESSER = 25;
 const PREIS_SCHLAEGER = 40;
 const MAG_SIZE = 6;
 const PREIS_PISTOLE = 120;
 const PREIS_MUNITION = 12;
+const PREIS_SCHLAGRING = 35;
+const PREIS_BRECHEISEN = 55;
+const PREIS_ELEKTRO = 80;
 
 // Item-Inventar (Spiegel der PS2-Fassung): 9 zaehlbare Items.
 // Besen/Knoblauch sind Werkzeuge (kein Verbrauch); uebrige werden
@@ -1365,7 +1427,7 @@ function useInvItem(id) {
 let invPanelSig = '';
 function invSignature() {
   return INV_ITEMS.map((it) => `${it.id}:${invCountOf(it.id)}`).join('|')
-    + `|boost:${Math.ceil(S.invBoostLeft || 0)}|w:${S.messer ? 1 : 0}${S.schlaeger ? 1 : 0}${S.pistole ? 1 : 0}|a:${S.ammo || 0}|s:${S.weaponSlot || 0}`;
+    + `|boost:${Math.ceil(S.invBoostLeft || 0)}|w:${S.messer ? 1 : 0}${S.schlaeger ? 1 : 0}${S.pistole ? 1 : 0}${S.schlagring ? 1 : 0}${S.brecheisen ? 1 : 0}${S.elektro ? 1 : 0}${S.elektroCharge || 0}|a:${S.ammo || 0}|s:${S.weaponSlot || 0}`;
 }
 function renderInventory() {
   const rows = $('invRows');
@@ -1374,7 +1436,7 @@ function renderInventory() {
   rows.innerHTML = '';
   const wLine = document.createElement('div');
   wLine.className = 'invweapons';
-  wLine.textContent = `Waffen: Faust ja · Messer ${S.messer ? 'ja' : 'nein'} · Schläger ${S.schlaeger ? 'ja' : 'nein'} · Pistole ${S.pistole ? 'ja' : 'nein'} · Munition ${S.ammo || 0}/${MAG_SIZE} · Waffe: ${WEAPON_NAMES[S.weaponSlot || 0]}`
+  wLine.textContent = `Waffen: Faust ja · Messer ${S.messer ? 'ja' : 'nein'} · Schläger ${S.schlaeger ? 'ja' : 'nein'} · Pistole ${S.pistole ? 'ja' : 'nein'} · Schlagring ${S.schlagring ? 'ja' : 'nein'} · Brecheisen ${S.brecheisen ? 'ja' : 'nein'} · Schocker ${S.elektro ? 'ja' : 'nein'} (${S.elektroCharge || 0}%) · Munition ${S.ammo || 0}/${MAG_SIZE} · Waffe: ${WEAPON_NAMES[S.weaponSlot || 0]}`
     + ((S.invBoostLeft || 0) > 0 ? ` · Kaffee-Boost ${Math.ceil(S.invBoostLeft)} s` : '');
   rows.appendChild(wLine);
   for (const def of INV_ITEMS) {
@@ -1408,6 +1470,169 @@ const INV_PICKUP_SPOTS = [
   { id: 'knoblauch', x: 6.8, z: -3.0 }
 ];
 const invPickups = [];
+// COMBAT-EXPANSION: Waffen-Willi-Stand (Nordwand) + Boxring (Westwand).
+// COMBAT-EXPANSION: Waffen-Willi-Shop-Panel (dynamisches DOM).
+function buildWaffenPanel() {
+  if (williPanelEl) return williPanelEl;
+  const el = document.createElement('div');
+  el.id = 'combatShopPanel';
+  el.style.cssText = 'position:fixed;right:12px;top:120px;z-index:60;width:270px;max-width:86vw;background:rgba(18,16,12,0.96);color:#f5ead2;border:2px solid #c9a227;border-radius:10px;padding:10px 12px;box-shadow:0 8px 30px rgba(0,0,0,0.5);font:14px system-ui,sans-serif;display:none;';
+  document.body.appendChild(el);
+  williPanelEl = el;
+  return el;
+}
+function toggleWaffenPanel(force) {
+  const el = buildWaffenPanel();
+  const show = force !== undefined ? force : el.style.display === 'none';
+  el.style.display = show ? 'block' : 'none';
+  if (show) refreshWaffenPanel();
+  console.log(`[combat] willi panel ${show ? 'open' : 'close'}`);
+  return show;
+}
+function williPanelIsOpen() { return !!williPanelEl && williPanelEl.style.display === 'block'; } // INTEGRATION: die E-Kette respektiert den offenen Laden
+function refreshWaffenPanel() {
+  if (!williPanelEl) return;
+  const el = williPanelEl;
+  el.innerHTML = '';
+  const h = document.createElement('div');
+  h.innerHTML = '<b style="color:#ffd75e">Waffen-Willi – Schießbude</b><div>Keine Rückgabe. Amt sieht weg.</div>';
+  el.appendChild(h);
+  const xBtn = document.createElement('button'); // INTEGRATION: Schliessen per Button (ausser X-Taste)
+  xBtn.type = 'button';
+  xBtn.textContent = '✕ Schließen (X)';
+  xBtn.style.cssText = 'float:right;font:inherit;font-weight:700;padding:2px 8px;border-radius:6px;border:2px solid #c9a227;background:#3a2c10;color:#ffd75e;cursor:pointer;';
+  xBtn.addEventListener('click', () => toggleWaffenPanel(false));
+  el.appendChild(xBtn);
+  const g = document.createElement('div');
+  g.textContent = `Geld: ${eur(S.geld)} · ${WEAPON_NAMES[S.weaponSlot]} in der Hand · Ladung ${S.elektroCharge || 0}%`;
+  g.style.margin = '6px 0';
+  el.appendChild(g);
+  for (const slot of [1, 2, 3, 5, 6, 7]) {
+    const owned = weaponOwned(slot);
+    const isAmmo = slot === 3 && owned;
+    const price = isAmmo ? PREIS_MUNITION : combatPriceFor(slot);
+    const row = document.createElement('div');
+    row.style.cssText = 'display:flex;justify-content:space-between;align-items:center;gap:8px;margin:6px 0;';
+    const lab = document.createElement('span');
+    lab.textContent = isAmmo ? `Munition ${S.ammo}/${MAG_SIZE}` : WEAPON_NAMES[slot];
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.textContent = owned && !isAmmo ? 'Im Inventar' : eur(price);
+    btn.disabled = (owned && !isAmmo) || (isAmmo && S.ammo >= MAG_SIZE) || S.geld < price;
+    btn.addEventListener('click', () => buyCombatWeapon(slot));
+    row.appendChild(lab);
+    row.appendChild(btn);
+    el.appendChild(row);
+  }
+  const f = document.createElement('div');
+  f.textContent = 'Schließen: E an Willi oder X';
+  f.style.color = '#b8ab8a';
+  f.style.fontSize = '12px';
+  el.appendChild(f);
+}
+function buyCombatWeapon(slot) {
+  const r = shopTryBuy({ geld: S.geld, ammo: S.ammo, ownedMask: combatMaskFromS() }, slot);
+  if (!r.ok) {
+    toast(r.reason === 1 ? 'Geld reicht nicht – Willi bleibt freundlich.'
+      : r.reason === 2 ? `${WEAPON_NAMES[slot]} ist schon im Inventar.`
+        : 'Nicht im Verkauf.', 'bad');
+    playTone('bad');
+    console.log(`[combat] willi buy denied slot=${slot} reason=${r.reason}`);
+    return;
+  }
+  S.geld = r.geldAfter;
+  S.ammo = r.ammoAfter;
+  combatApplyMask(r.ownedAfter);
+  if (slot === 7) S.elektroCharge = 100;
+  S.combatBuys = (S.combatBuys || 0) + 1;
+  S.weaponSlot = slot;
+  toast(`${WEAPON_NAMES[slot]} gekauft – gleich in der Hand. Quittung kommt im Müll an.`, 'gold');
+  playTone('buy');
+  console.log(`[combat] willi buy slot=${slot} geld=${S.geld} buys=${S.combatBuys}`);
+  saveState();
+  updateWeaponView();
+  updateHUD();
+  renderWeaponBar();
+  refreshWaffenPanel();
+}
+
+function buildWaffenStand() {
+  const g = new THREE.Group();
+  g.position.set(WILLI_POS.x, FLOOR_Y, WILLI_POS.z);
+  g.rotation.y = Math.PI; // INTEGRATION: Theke zeigt von der Nordwand in den Hof (-z)
+  box(g, 3.2, 1.1, 0.7, 0x7a5832, 0, 0.55, 0); // Theke
+  box(g, 3.4, 2.9, 0.2, 0x96603c, 0, 1.45, -0.85); // Rueckwand
+  box(g, 3.7, 0.16, 2.1, 0xa83c2c, 0, 2.95, -0.35); // Dach
+  cyl(g, 0.07, 0.07, 2.9, 0x5a4028, -1.6, 1.45, 0.55);
+  cyl(g, 0.07, 0.07, 2.9, 0x5a4028, 1.6, 1.45, 0.55);
+  const cv = document.createElement('canvas');
+  cv.width = 512; cv.height = 128;
+  const cx2 = cv.getContext('2d');
+  cx2.fillStyle = '#ffc425';
+  cx2.fillRect(0, 0, 512, 128);
+  cx2.fillStyle = '#2a180a';
+  cx2.font = 'bold 58px system-ui, sans-serif';
+  cx2.textAlign = 'center';
+  cx2.fillText('WAFFEN-WILLI', 256, 62);
+  cx2.font = 'bold 32px system-ui, sans-serif';
+  cx2.fillStyle = '#781e14';
+  cx2.fillText('SCHIESSBUDE · KEINE RÜCKGABE', 256, 108);
+  const tex = new THREE.CanvasTexture(cv);
+  const sign = new THREE.Mesh(new THREE.PlaneGeometry(3.1, 0.78), new THREE.MeshBasicMaterial({ map: tex }));
+  sign.position.set(0, 2.55, 0.68);
+  g.add(sign);
+  const neon = new THREE.Mesh(new THREE.BoxGeometry(3.3, 0.06, 0.06), new THREE.MeshBasicMaterial({ color: 0xff5a3c }));
+  neon.position.set(0, 2.18, 0.62);
+  g.add(neon);
+  // Ausgestellte Waffen auf der Theke: Messer, Schlaeger, Ring, Hebel, Schocker
+  box(g, 0.44, 0.05, 0.07, 0xd6dce4, -1.1, 1.16, 0.1);
+  const bat = cyl(g, 0.035, 0.05, 0.6, 0xba864a, -0.45, 1.18, 0.1);
+  bat.rotation.z = Math.PI / 2;
+  box(g, 0.2, 0.1, 0.12, 0x3a3c44, 0.25, 1.16, 0.1);
+  box(g, 0.64, 0.05, 0.06, 0x7e828a, 0.8, 1.17, 0.1);
+  box(g, 0.28, 0.12, 0.14, 0xe8b62a, 1.3, 1.16, 0.1);
+  box(g, 0.7, 0.7, 0.7, 0x8c6e40, -2.05, 0.35, 0.2); // Kisten
+  box(g, 0.6, 0.6, 0.6, 0x6a5430, -2.05, 1.05, 0.2);
+  box(g, 0.64, 0.6, 0.64, 0x8c6e40, 2.05, 0.3, 0.1);
+  // Haendler hinter der Theke
+  const h = new THREE.Group();
+  h.position.set(0.3, 0, -0.58);
+  cyl(h, 0.16, 0.19, 0.9, 0x343640, -0.14, 0.45, 0);
+  cyl(h, 0.16, 0.19, 0.9, 0x343640, 0.16, 0.45, 0);
+  box(h, 0.62, 0.72, 0.34, 0x425c3a, 0, 1.24, 0);
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.21, 14, 12), mat(0xd8aa80));
+  head.position.set(0, 1.78, 0);
+  h.add(head);
+  cyl(h, 0.22, 0.23, 0.12, 0xa83c2c, 0, 1.95, 0);
+  const armR = cyl(h, 0.07, 0.08, 0.62, 0x425c3a, 0.45, 1.32, 0.28);
+  armR.rotation.x = 1.1;
+  const armL = cyl(h, 0.07, 0.08, 0.62, 0x425c3a, -0.45, 1.25, 0.05);
+  armL.rotation.z = 0.25;
+  g.add(h);
+  g.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+  scene.add(g);
+  // Boxring-Ecke: Matte, Pfosten, Seile, Galgen + Sandsack
+  const r = new THREE.Group();
+  r.position.set(RING_POS.x, FLOOR_Y, RING_POS.z);
+  const mat1 = new THREE.Mesh(new THREE.BoxGeometry(3.6, 0.08, 3.6), mat(0x5c626e));
+  mat1.position.y = 0.04;
+  mat1.receiveShadow = true;
+  r.add(mat1);
+  for (const [px, pz] of [[-1.6, -1.6], [1.6, -1.6], [-1.6, 1.6], [1.6, 1.6]]) {
+    cyl(r, 0.08, 0.08, 2.2, 0x6e342c, px, 1.1, pz);
+  }
+  for (const rh of [0.95, 1.55]) {
+    box(r, 3.3, 0.06, 0.06, 0xbe3c34, 0, rh, 1.6);
+    box(r, 3.3, 0.06, 0.06, 0xbe3c34, 0, rh, -1.6);
+    box(r, 0.06, 0.06, 3.3, 0xbe3c34, -1.6, rh, 0);
+    box(r, 0.06, 0.06, 3.3, 0xbe3c34, 1.6, rh, 0);
+  }
+  cyl(r, 0.06, 0.06, 1.3, 0x463c30, 1.35, 2.05, 1.35).rotation.z = Math.PI / 2;
+  cyl(r, 0.26, 0.30, 1.1, 0x8c543c, 0.95, 1.25, 1.35);
+  scene.add(r);
+  console.log(`[combat] stand built willi=${WILLI_POS.x},${WILLI_POS.z} ring=${RING_POS.x},${RING_POS.z}`);
+}
+
 function buildInvPickups() {
   for (const spot of INV_PICKUP_SPOTS) {
     const def = INV_ITEMS.find((it) => it.id === spot.id);
@@ -1453,13 +1678,307 @@ function updateInvPickups(dt) {
 let weaponKick = 0;
 let playerHp = 100;
 let playerHurtT = 0;
+
+// COMBAT-EXPANSION Live-Zustand (Box/Messer/Shop; Spiegel PS2).
+const combatLive = {
+  stamina: 100, comboIdx: 0, gapT: 99, guard: false, guardEdgeT: 99,
+  dodgeT: 0, counterT: 0, swingT: 0, lastKind: 0,
+  playerBleedStacks: 0, playerBleedT: 0,
+  bout: { active: false, mode: 'box', obj: null, actT: 0, seed: 1 }
+};
+let mouseGuard = false; // Rechtsklick halten = Guard (neben Shift)
+let williPanelEl = null;
+const WILLI_POS = { x: 5.2, z: 6.3 }; // INTEGRATION: Nordwand Ost (Ostwand bei (12.2,2.0) lag in der Dusche (12.3,1.4)); Theke zeigt in den Hof
+const RING_POS = { x: -11.3, z: 1.25 }; // INTEGRATION: Westwand Mitte (NW-Ecke (-11.8,5.8) lag auf der Polizeitheke (-11,5.3) und klaute den Polizeipunkt; Betten z=-5.8/-2.6 bleiben frei)
+function combatMaskFromS() { return combatOwnedMask(S); }
+function combatApplyMask(mask) {
+  S.messer = !!(mask & (1 << 1));
+  S.schlaeger = !!(mask & (1 << 2));
+  if (mask & (1 << 3)) S.pistole = true;
+  if (mask & (1 << 4)) S.hasGarlic = true;
+  S.schlagring = !!(mask & (1 << 5));
+  S.brecheisen = !!(mask & (1 << 6));
+  S.elektro = !!(mask & (1 << 7));
+}
+function combatHitLabel(slot, kindIdx, parried, guardBroken, mode) {
+  const punches = ['Jab', 'Cross', 'Haken', 'Uppercut'];
+  if (parried) return mode === 'knife' ? 'Klinge pariert – Funken!' : 'Block pariert!';
+  if (guardBroken) return 'Block gebrochen!';
+  if (slot === 1) return kindIdx === 1 ? 'Aufgeschlitzt' : 'Gestochen';
+  if (slot === 7) return 'Schock – betäubt';
+  if (slot === 4) return 'Stink-Hieb';
+  if (slot === 6) return 'Brecheisen-Schlag';
+  if (slot === 5) return `Ring-${punches[kindIdx] || 'Jab'}`;
+  if (slot === 0) return punches[kindIdx] || 'Jab';
+  return 'Geschlagen';
+}
+function combatPlayerKo() {
+  playerHp = 100;
+  if (combatLive.bout.active) {
+    combatLive.bout.active = false;
+    combatLive.bout.obj = null;
+    S.boxLosses = (S.boxLosses || 0) + 1;
+  }
+  combatLive.playerBleedStacks = 0;
+  combatLive.playerBleedT = 0;
+  S.geld = Math.max(0, S.geld - 10);
+  player.position.set(0, FLOOR_Y, 5.4);
+  viewYaw = Math.PI;
+  viewPitch = 0;
+  if (channel) channel = null;
+  try { mobCalmWeb(40, 25, 'KO'); } catch { /* Meute folgt spaeter */ } // INTEGRATION: KO beruhigt auch die Meute (wie mobPlayerKoWeb)
+  toast('Zusammengeschlagen: 10 EUR Strafe & zurück zum Eingang.', 'bad');
+  playTone('bad');
+  console.log('[combat] player ko penalty=10 checkpoint=entrance');
+  saveState();
+}
+function endCombatBout(won) {
+  const b = combatLive.bout;
+  if (!b.active) return;
+  const obj = b.obj;
+  const mode = b.mode;
+  b.active = false;
+  b.obj = null;
+  combatLive.playerBleedStacks = 0;
+  combatLive.playerBleedT = 0;
+  combatLive.comboIdx = 0;
+  combatLive.gapT = 99;
+  combatLive.counterT = 0;
+  if (obj && obj.userData) {
+    const u = obj.userData;
+    u.boxGuardT = 0;
+    u.bleedStacks = 0;
+    u.bleed = 0;
+    u.stunT = 0;
+    u.aggro = 0;
+    if ((u.hp || 0) < 40) u.hp = 40; // steht aequivalent wieder auf
+  }
+  if (won) {
+    S.boxWins = (S.boxWins || 0) + 1;
+    S.geld += 15;
+    toast(mode === 'knife'
+      ? 'Messerduell gewonnen: Amt zahlt 15 €. Er steht gleich wieder auf.'
+      : 'Boxkampf gewonnen: Gegner k.o., Amt zahlt 15 €. Er steht gleich wieder auf.', 'gold');
+  } else {
+    S.boxLosses = (S.boxLosses || 0) + 1;
+    toast('Kampf abgebrochen: kein Preis, Akte bleibt offen.', 'bad');
+  }
+  playTone(won ? 'buy' : 'bad');
+  console.log(`[combat] bout end won=${won ? 1 : 0} mode=${mode} wins=${S.boxWins} losses=${S.boxLosses} geld=${S.geld}`);
+  saveState();
+  updateHUD();
+}
+function startCombatBout() {
+  let best = null;
+  let bestD = 4.5;
+  const considerBout = (obj) => {
+    if (!obj || !obj.userData || obj.userData.dead) return;
+    if (obj === westeObj) return; // INTEGRATION: Traeger der Sprengweste boxt nicht
+    const d = distTo(player, obj.position.x, obj.position.z);
+    if (d < bestD) { bestD = d; best = obj; }
+  };
+  if (resident) considerBout(resident.obj);
+  for (const p of settledPeople) considerBout(p);
+  if (!best) {
+    toast('Kein Bewohner am Ring. Erst jemanden einziehen lassen.', 'bad');
+    playTone('bad');
+    return;
+  }
+  const u = best.userData;
+  if (u.hp === undefined) u.hp = 100;
+  u.fighterKind = 'resident';
+  u.boxStam = 100;
+  u.boxGuardT = 0;
+  u.bleedStacks = 0;
+  u.stunT = 0;
+  u.aggro = 0;
+  combatLive.bout.active = true;
+  combatLive.bout.mode = S.weaponSlot === 1 ? 'knife' : 'box';
+  combatLive.bout.obj = best;
+  combatLive.bout.actT = 1.0;
+  combatLive.bout.seed = 1;
+  combatLive.comboIdx = 0;
+  combatLive.gapT = 99;
+  combatLive.counterT = 0;
+  combatLive.dodgeT = 0;
+  combatLive.playerBleedStacks = 0;
+  combatLive.playerBleedT = 0;
+  toast(combatLive.bout.mode === 'knife'
+    ? 'Messerstecherei im Hof! F = Stich, schnell doppelt = Schnitt. Shift = Block/parieren.'
+    : 'Hinterhof-Boxkampf! F = Schlagkette im Takt. Shift = Guard, Alt = Ausweichen.', 'gold');
+  console.log(`[combat] bout start mode=${combatLive.bout.mode} dist=${bestD.toFixed(1)}`);
+  playTone('ok');
+}
+function tryWaffenStandInteract() {
+  if (distTo(player, WILLI_POS.x, WILLI_POS.z) > 2.6) return false;
+  toggleWaffenPanel();
+  return true;
+}
+function tryCombatRingInteract() {
+  if (distTo(player, RING_POS.x, RING_POS.z) > 2.4) return false;
+  if (combatLive.bout.active) { endCombatBout(false); return true; }
+  if (S.weaponSlot === 3) {
+    toast('Pistole bleibt im Holster. Faust (1), Messer (2) oder Schlagring (6) wählen.', 'bad');
+    playTone('bad');
+    return true;
+  }
+  startCombatBout();
+  return true;
+}
 // Schuss, Blut, Leichen (Spiegel der PS2-Fassung, Laufzeit-Zustand)
 const bloodMarks = [];
 const corpses = [];
 function weaponOwned(slot) {
   return slot === 0 || (slot === 1 && !!S.messer) || (slot === 2 && !!S.schlaeger)
-    || (slot === 3 && !!S.pistole) || (slot === 4 && !!S.hasGarlic);
+    || (slot === 3 && !!S.pistole) || (slot === 4 && !!S.hasGarlic)
+    || (slot === 5 && !!S.schlagring) || (slot === 6 && !!S.brecheisen)
+    || (slot === 7 && !!S.elektro);
 }
+
+// === COMBAT-EXPANSION BEGIN (reine Logik, Spiegel zu gta_combat_expansion.h) ===
+// Keine THREE-/DOM-/S-Referenzen: nur Parameter, damit Node-Tests die
+// Regeln isoliert pruefen koennen. Trefferarten: blunt/scharf/Stink/Strom.
+const COMBAT_DEFS = [
+  { name: 'Faust', price: 0, hitKind: 'blunt', scareAdd: 14 },
+  { name: 'Messer', price: 25, hitKind: 'sharp', scareAdd: 26 },
+  { name: 'Schläger', price: 40, hitKind: 'blunt', scareAdd: 30 },
+  { name: 'Pistole', price: 120, hitKind: 'blunt', scareAdd: 0 },
+  { name: 'Knoblauch', price: 0, hitKind: 'stink', scareAdd: 22 },
+  { name: 'Schlagring', price: 35, hitKind: 'blunt', scareAdd: 16 },
+  { name: 'Brecheisen', price: 55, hitKind: 'blunt', scareAdd: 34 },
+  { name: 'Elektroschocker', price: 80, hitKind: 'spark', scareAdd: 10 }
+];
+function combatPriceFor(slot) {
+  const d = COMBAT_DEFS[slot];
+  return d ? d.price : 0;
+}
+function boxingPunchFor(comboIdx) {
+  const chain = [0, 1, 2, 3, 1, 2]; // Jab, Cross, Hook, Uppercut, Cross, Hook
+  const i = ((comboIdx % 6) + 6) % 6;
+  return chain[i];
+}
+function comboQuality(dtSinceLast) {
+  if (dtSinceLast <= 0.55) return 2; // perfekt
+  if (dtSinceLast <= 1.10) return 1; // gut
+  return 0; // zu spaet: Kette reisst
+}
+function staminaFactor(stam01) {
+  const v = Math.max(0, Math.min(1, stam01));
+  return 0.55 + 0.45 * v;
+}
+function staminaStep(stamina, dt, blocking) {
+  const s = stamina + (blocking ? 6 : 14) * Math.max(0, dt);
+  return Math.max(0, Math.min(100, s));
+}
+function boxingDamage(punch, stam01, quality, ring) {
+  const base = [7, 10, 14, 18][punch] || 7;
+  let d = base * staminaFactor(stam01); // Web-Skalierung im Resolve (x1.6)
+  if (quality === 2) d *= 1.35;
+  else if (quality === 0) d *= 0.70;
+  if (ring) d *= 1.30;
+  return d * 1.6;
+}
+function knifeKindFor(dtSinceLastSwing) {
+  return dtSinceLastSwing < 0.50 ? 1 : 0; // 0 Stich, 1 Schnitt
+}
+function bleedAddStacks(stacks, add) {
+  return Math.max(0, Math.min(5, (stacks || 0) + add));
+}
+function bleedDps(stacks) {
+  return stacks > 0 ? 2.2 * stacks : 2.0;
+}
+function bleedSeconds(stacks) {
+  return stacks > 0 ? 6 + 2 * stacks : 0;
+}
+function elektroStep(charge, dt, fired) {
+  let c = charge || 0;
+  if (fired) c -= 25;
+  else c += Math.floor(4 * Math.max(0, dt));
+  return Math.max(0, Math.min(100, c));
+}
+function npcBoxAction(seed, stam01, dist) {
+  if (dist > 1.9) return 'idle';
+  const s = ((seed % 10) + 10) % 10;
+  const st = Math.max(0, Math.min(1, stam01));
+  if (st < 0.20) return s < 6 ? 'block' : 'dodge';
+  if (s < 3) return 'jab';
+  if (s < 5) return 'cross';
+  if (s < 7) return 'block';
+  if (s < 8) return 'dodge';
+  return st > 0.50 ? 'heavy' : 'cross';
+}
+function npcActCooldown(act) {
+  if (act === 'jab') return 0.80;
+  if (act === 'cross') return 1.05;
+  if (act === 'heavy') return 1.30;
+  if (act === 'block') return 0.90;
+  if (act === 'dodge') return 0.70;
+  return 0.40;
+}
+function combatResolve(slot, kindIdx, stamina, quality, dist, targetGuarding, parryWindow) {
+  const def = COMBAT_DEFS[slot];
+  const r = { dmg: 0, push: 0, stamCost: 0, cooldown: 0.3, range: 1.9, bleedAdd: 0, stunSec: 0, hitKind: def ? def.hitKind : 'blunt', scareAdd: def ? def.scareAdd : 14, whiff: true, parried: false, guardBroken: false };
+  if (!def || slot === 3) return r;
+  const stam01 = stamina / 100;
+  if (slot === 0 || slot === 5) {
+    const punch = Math.max(0, Math.min(3, kindIdx || 0));
+    const ring = slot === 5;
+    r.dmg = boxingDamage(punch, stam01, quality, ring);
+    r.range = [2.0, 1.9, 1.8, 1.7][punch];
+    r.stamCost = (punch === 0 ? 6 : punch === 1 ? 9 : punch === 2 ? 13 : 17) * (ring ? 0.7 : 1);
+    r.cooldown = [0.30, 0.38, 0.48, 0.62][punch] * (stam01 < 0.15 ? 1.35 : 1);
+    r.push = punch === 3 ? 0.95 : punch === 2 ? 0.75 : 0.45;
+  } else if (slot === 1) {
+    if (kindIdx === 1) { r.dmg = 34 * staminaFactor(stam01); r.range = 2.0; r.stamCost = 9; r.cooldown = 0.48; r.bleedAdd = 2; r.push = 0.3; }
+    else { r.dmg = 26 * staminaFactor(stam01); r.range = 1.95; r.stamCost = 5; r.cooldown = 0.30; r.bleedAdd = 1; r.push = 0.18; }
+  } else if (slot === 2) {
+    r.dmg = 30 * staminaFactor(stam01); r.range = 2.0; r.stamCost = 11; r.cooldown = 0.55; r.push = 0.95;
+  } else if (slot === 4) {
+    r.dmg = 10; r.range = 1.95; r.stamCost = 4; r.cooldown = 0.50; r.push = 0.65;
+  } else if (slot === 6) {
+    r.dmg = 42 * staminaFactor(stam01); r.range = 2.0; r.stamCost = 15; r.cooldown = 0.68; r.push = 1.1;
+  } else if (slot === 7) {
+    r.dmg = 8; r.range = 1.95; r.stamCost = 3; r.cooldown = 0.45; r.push = 0.15; r.stunSec = 1.3;
+  }
+  if (dist > r.range) return r;
+  r.whiff = false;
+  if (targetGuarding && slot !== 7) {
+    if (parryWindow) { r.dmg = 0; r.push = 0.1; r.parried = true; }
+    else if (slot === 6) { r.dmg *= 0.70; r.push *= 1.3; r.guardBroken = true; }
+    else { r.dmg *= 0.35; r.push *= 0.5; if (slot === 1) r.bleedAdd = 0; }
+  }
+  return r;
+}
+function shopTryBuy(state, slot) {
+  const r = { ok: false, reason: 3, geldAfter: state.geld, ammoAfter: state.ammo, ownedAfter: state.ownedMask };
+  if (slot < 0 || slot > 7 || slot === 0 || slot === 4) return r;
+  const owned = (state.ownedMask & (1 << slot)) !== 0;
+  if (slot === 3 && owned) {
+    if (state.ammo >= 6) { r.reason = 2; return r; }
+    if (state.geld < 12) { r.reason = 1; return r; }
+    r.ok = true; r.reason = 0; r.geldAfter = state.geld - 12; r.ammoAfter = 6;
+    return r;
+  }
+  if (owned) { r.reason = 2; return r; }
+  const price = combatPriceFor(slot);
+  if (state.geld < price) { r.reason = 1; return r; }
+  r.ok = true; r.reason = 0; r.geldAfter = state.geld - price;
+  r.ownedAfter = state.ownedMask | (1 << slot);
+  if (slot === 3) r.ammoAfter = 6;
+  return r;
+}
+function combatOwnedMask(s) {
+  let m = 1;
+  if (s.messer) m |= 1 << 1;
+  if (s.schlaeger) m |= 1 << 2;
+  if (s.pistole) m |= 1 << 3;
+  if (s.hasGarlic) m |= 1 << 4;
+  if (s.schlagring) m |= 1 << 5;
+  if (s.brecheisen) m |= 1 << 6;
+  if (s.elektro) m |= 1 << 7;
+  return m;
+}
+// === COMBAT-EXPANSION END ===
 function selectWeaponSlot(slot) {
   if (!weaponOwned(slot)) {
     toast(slot === 1
@@ -1467,8 +1986,14 @@ function selectWeaponSlot(slot) {
       : slot === 2
         ? `Slot leer: Schläger im Baumarkt kaufen (${eur(PREIS_SCHLAEGER)}, Shop unten).`
         : slot === 3
-          ? `Slot leer: Pistole im Baumarkt kaufen (${eur(PREIS_PISTOLE)}, Shop unten).`
-          : 'Slot leer: Knoblauch in der Küche aufnehmen (E).', 'bad');
+        ? `Slot leer: Pistole im Baumarkt kaufen (${eur(PREIS_PISTOLE)}, Shop unten).`
+          : slot === 4
+            ? 'Slot leer: Knoblauch in der Küche aufnehmen (E).'
+            : slot === 5
+              ? `Slot leer: Schlagring bei Waffen-Willi kaufen (${eur(PREIS_SCHLAGRING)}, Ostwand).`
+              : slot === 6
+                ? `Slot leer: Brecheisen bei Waffen-Willi kaufen (${eur(PREIS_BRECHEISEN)}, Ostwand).`
+                : `Slot leer: Elektroschocker bei Waffen-Willi kaufen (${eur(PREIS_ELEKTRO)}, Ostwand).`, 'bad');
     playTone('bad');
     return;
   }
@@ -1503,7 +2028,7 @@ function buyBaumarktWeapon(slot) {
     updateHUD();
     return;
   }
-  const price = slot === 1 ? PREIS_MESSER : slot === 2 ? PREIS_SCHLAEGER : PREIS_PISTOLE;
+  const price = combatPriceFor(slot); // COMBAT-EXPANSION: eine Preistabelle
   if (weaponOwned(slot)) {
     toast(`${name} ist schon im Inventar.`, 'bad');
     playTone('bad');
@@ -1517,9 +2042,14 @@ function buyBaumarktWeapon(slot) {
   S.geld -= price;
   if (slot === 1) S.messer = true;
   else if (slot === 2) S.schlaeger = true;
+  else if (slot === 5) S.schlagring = true;
+  else if (slot === 6) S.brecheisen = true;
+  else if (slot === 7) { S.elektro = true; S.elektroCharge = 100; }
   else { S.pistole = true; S.ammo = MAG_SIZE; }
+  S.combatBuys = (S.combatBuys || 0) + 1;
   S.weaponSlot = slot;
-  toast(`${name} im Baumarkt gekauft – gleich in der Hand.`, 'gold');
+  toast(`${name} im Laden gekauft – gleich in der Hand. Quittung kommt im Müll an.`, 'gold');
+  console.log(`[combat] buy slot=${slot} geld=${S.geld} buys=${S.combatBuys}`);
   playTone('buy');
   saveState();
   updateWeaponView();
@@ -1531,7 +2061,7 @@ let weaponBarEl = null;
 let weaponBarSig = '';
 function renderWeaponBar() {
   if (!weaponBarEl) return;
-  const sig = [S.weaponSlot, S.messer ? 1 : 0, S.schlaeger ? 1 : 0, S.pistole ? 1 : 0, S.hasGarlic ? 1 : 0, S.ammo, S.geld, Math.round(playerHp)].join('|');
+  const sig = [S.weaponSlot, S.messer ? 1 : 0, S.schlaeger ? 1 : 0, S.pistole ? 1 : 0, S.hasGarlic ? 1 : 0, S.schlagring ? 1 : 0, S.brecheisen ? 1 : 0, S.elektro ? 1 : 0, S.elektroCharge || 0, S.ammo, S.geld, Math.round(playerHp), Math.round(combatLive.stamina), combatLive.bout.active ? 1 : 0].join('|'); // COMBAT-EXPANSION
   if (sig === weaponBarSig) return;
   weaponBarSig = sig;
   weaponBarEl.innerHTML = '';
@@ -1548,9 +2078,15 @@ function renderWeaponBar() {
     weaponBarEl.appendChild(b);
   });
   const cur = document.createElement('span');
-  cur.textContent = `· ${WEAPON_NAMES[S.weaponSlot]}${S.weaponSlot === 3 && S.pistole ? ` ${S.ammo}/${MAG_SIZE}` : ''} · HP ${Math.max(0, Math.round(playerHp))}`;
+  cur.textContent = `· ${WEAPON_NAMES[S.weaponSlot]}${S.weaponSlot === 3 && S.pistole ? ` ${S.ammo}/${MAG_SIZE}` : S.weaponSlot === 7 && S.elektro ? ` ${S.elektroCharge || 0}%` : ''} · HP ${Math.max(0, Math.round(playerHp))}${combatLive.bout.active || S.weaponSlot === 0 || S.weaponSlot === 5 ? ` · Ausdauer ${Math.round(combatLive.stamina)}` : ''}${combatLive.bout.active ? ' · KAMPF!' : ''}`; // COMBAT-EXPANSION
   cur.style.cssText = 'color:#ffd75e;font-weight:700;';
   weaponBarEl.appendChild(cur);
+  const williBtn = document.createElement('button'); // COMBAT-EXPANSION
+  williBtn.type = 'button';
+  williBtn.textContent = '· Willi-Shop';
+  williBtn.style.cssText = 'background:none;border:none;cursor:pointer;padding:2px 3px;font:inherit;color:#ffd75e;font-weight:700;';
+  williBtn.addEventListener('click', () => toggleWaffenPanel());
+  weaponBarEl.appendChild(williBtn);
   for (const slot of [1, 2, 3]) {
     const btn = baumarktBtns[slot];
     if (!btn) continue;
@@ -2970,6 +3506,7 @@ const BED_SLOTS = [
   [-11.5, -2.6], [-9.0, -2.6], [-6.5, -2.6], [-4.0, -2.6]
 ];
 const bedMeshes = [];
+const bedFx = []; // Feature d-beds: Brand-Overlays je Bett (Mesh, kein Speicher)
 for (const [bx, bz] of BED_SLOTS) {
   const g = new THREE.Group();
   g.position.set(bx, FLOOR_Y, bz);
@@ -2980,6 +3517,15 @@ for (const [bx, bz] of BED_SLOTS) {
   box(g, 1.5, 0.75, 0.14, 0x6b4f2a, 0, 0.65, -1.1);
   scene.add(g);
   bedMeshes.push(g);
+  const bedFlameMat = new THREE.MeshBasicMaterial({ color: 0xff8a24 });
+  const bedFlameMat2 = new THREE.MeshBasicMaterial({ color: 0xffc93c });
+  const bedSmokeMat = new THREE.MeshBasicMaterial({ color: 0x8a8a90, transparent: true, opacity: 0.35 });
+  const bedCharMesh = box(g, 1.3, 0.1, 2.0, 0x241f1c, 0, 0.70, 0.1); bedCharMesh.visible = false;
+  const bedFlame1 = box(g, 0.5, 0.7, 0.5, bedFlameMat, -0.3, 1.05, -0.4); bedFlame1.visible = false;
+  const bedFlame2 = box(g, 0.4, 0.55, 0.4, bedFlameMat2, 0.3, 0.98, 0.45); bedFlame2.visible = false;
+  const bedSmoke1 = box(g, 0.55, 0.4, 0.55, bedSmokeMat, 0.15, 1.5, 0.1); bedSmoke1.visible = false;
+  const bedSmoke2 = box(g, 0.45, 0.35, 0.45, bedSmokeMat, -0.1, 1.85, -0.2); bedSmoke2.visible = false;
+  bedFx.push({ char: bedCharMesh, flame1: bedFlame1, flame2: bedFlame2, smoke1: bedSmoke1, smoke2: bedSmoke2 });
   addObstacle(bx, bz, 1.05);
 }
 function updateBeds() {
@@ -4432,6 +4978,7 @@ function updatePedestrians(dt) {
 }
 initTraffic();
 initPedestrians();
+buildWaffenStand(); // COMBAT-EXPANSION: Willi + Ring (einmalig)
 
 // Ego-Haende/Waffe an der Kamera (Web ist immer 1st-Person): fuenf
 // kleine Gruppen, je Slot eine sichtbar. Dezent unten rechts, mit
@@ -4521,6 +5068,36 @@ function vmSleeve(parent, x, y, z, flip) {
   g4.add(bulb);
   const stem = cyl(g4, 0.016, 0.024, 0.11, 0x96a45c, 0.055, 0.145, -0.20);
   stem.rotation.x = 0.25;
+  // Slot 5: Schlagring - Griffhand + dunkles Band mit Knoechel-Buckeln
+  const g5 = vmGroup();
+  vmSleeve(g5, 0.10, -0.13, 0.10, false);
+  vmFist(g5, 0.05, -0.03, -0.02, 1.2, skin);
+  box(g5, 0.09, 0.05, 0.04, 0x3a3c44, 0.05, 0.005, -0.10);
+  box(g5, 0.025, 0.03, 0.03, 0x969aa4, 0.02, 0.03, -0.12);
+  box(g5, 0.025, 0.03, 0.03, 0x969aa4, 0.08, 0.03, -0.12);
+  // Slot 6: Brecheisen - lange Stange mit abgeflachter Spitze
+  const g6 = vmGroup();
+  vmSleeve(g6, 0.10, -0.13, 0.10, false);
+  vmFist(g6, 0.05, -0.03, -0.02, 1.05, skin);
+  const crowBar = cyl(g6, 0.016, 0.016, 0.34, 0x7e828a, 0.05, 0.03, -0.16);
+  crowBar.rotation.x = Math.PI / 2 + 0.35;
+  const crowTip = box(g6, 0.035, 0.05, 0.10, 0x60646c, 0.05, 0.11, -0.31);
+  crowTip.rotation.x = 0.7;
+  // Slot 7: Elektroschocker - gelber Korpus + Stifte + Bogen-Plane
+  const g7 = vmGroup();
+  vmSleeve(g7, 0.10, -0.13, 0.10, false);
+  vmFist(g7, 0.05, -0.03, -0.02, 1.05, skin);
+  box(g7, 0.055, 0.07, 0.15, 0xe8b62a, 0.05, 0.0, -0.11);
+  box(g7, 0.012, 0.012, 0.05, 0xc8ccd4, 0.035, 0.015, -0.21);
+  box(g7, 0.012, 0.012, 0.05, 0xc8ccd4, 0.065, 0.015, -0.21);
+  const arc = new THREE.Mesh(
+    new THREE.PlaneGeometry(0.09, 0.09),
+    new THREE.MeshBasicMaterial({ color: 0x8ce6ff, transparent: true, opacity: 0.9, depthWrite: false })
+  );
+  arc.position.set(0.05, 0.015, -0.26);
+  arc.visible = false;
+  arc.name = 'taserArc';
+  g7.add(arc);
   for (const g of vmSlots) {
     g.traverse((o) => { o.castShadow = false; o.receiveShadow = false; });
   }
@@ -4649,6 +5226,7 @@ function hitResident(obj) {
   u.bloodAcc = 0.7;
   u.aggro = 10;
   u.atkCd = 0.65;
+  mobOnResidentHitWeb(obj, 60, true); // GTA-MOB: Schuss auf Bewohner
   addBloodM(obj.position.x, obj.position.z, 0.24);
   addBloodM(obj.position.x, obj.position.z, 0.17);
   if (u.hp <= 0) {
@@ -4704,6 +5282,7 @@ function hitProtected(obj) {
   viewYaw = Math.PI;
   viewPitch = 0;
   if (channel) channel = null;
+  try { mobCalmWeb(40, 25, 'KO'); } catch { /* Meute folgt spaeter */ } // INTEGRATION: Zwangs-Checkpoint beruhigt die Meute wie ein KO
   toast('Staatsbürger erschossen: 25 EUR Buße, zurück zum Checkpoint.', 'bad');
   wantedRaise('schuss');
   playTone('bad');
@@ -4725,6 +5304,7 @@ function shootWeb() {
   playShot();
   const hit = aimCandidate(14, 0.992);
   if (!hit) {
+    mobProvokeWeb(MOB_KIND_WEAPON, player.position.x, player.position.z, 1); // GTA-MOB: Luftschuss stoert die Ruhe
     toast('Schuss in sichere Richtung.', '');
     updateHUD();
     return;
@@ -4763,19 +5343,44 @@ function aimCandidate(maxDist, minDot) {
 }
 
 function meleeWeb() {
-  weaponKick = 1.2;
+  // COMBAT-EXPANSION: Boxkette (Faust/Ring), Messer Stich/Schnitt mit
+  // Blut-Stapeln, Stink-Hieb, Strom-Betaeubung. Slot 3 schiesst separat.
   const slot = S.weaponSlot;
+  if (slot === 3) { shootWeb(); return; }
+  const live = combatLive;
+  let kindIdx = 0;
+  let quality = 1;
+  const isBox = slot === 0 || slot === 5;
+  if (isBox) { kindIdx = boxingPunchFor(live.comboIdx); quality = comboQuality(live.gapT); }
+  else if (slot === 1) { kindIdx = knifeKindFor(live.gapT); }
+  if (slot === 7 && (S.elektroCharge || 0) < 25) {
+    weaponKick = 0.7;
+    live.gapT = 0;
+    toast(`Schocker leer (${S.elektroCharge || 0}%). Lädt von allein – Geduld, Amt wartet.`, 'bad');
+    playTone('bad');
+    console.log(`[combat] taser empty charge=${S.elektroCharge || 0}`);
+    return;
+  }
+  weaponKick = 1.2;
+  live.swingT = 0.22;
+  live.lastKind = kindIdx;
+  live.gapT = 0;
   const hit = aimCandidate(1.9, 0.25);
   playSwing();
-  const dmgBySlot = [10, 32, 24, 0, 14];
-  const bleedBySlot = [0, 12, 4, 0, 2];
-  const kbBySlot = [0.35, 0.22, 0.95, 0, 0.65];
-  const dmg = dmgBySlot[slot] || 10;
-  const bleedAdd = bleedBySlot[slot] || 0;
-  const kb = kbBySlot[slot] !== undefined ? kbBySlot[slot] : 0.35;
-  const wname = WEAPON_NAMES[slot];
-  if (!hit) {
-    toast('Ins Leere geschlagen.', '');
+  const boutTarget = !!(live.bout.active && hit && hit.obj === live.bout.obj);
+  const tgtGuard = !!(boutTarget && (hit.obj.userData.boxGuardT || 0) > 0);
+  const tgtParry = !!(tgtGuard && (hit.obj.userData.boxGuardT || 0) > 0.72);
+  const st = combatResolve(slot, kindIdx, live.stamina, quality, hit ? hit.d : 99, tgtGuard, tgtParry);
+  live.stamina = Math.max(0, live.stamina - st.stamCost);
+  if (slot === 7) S.elektroCharge = elektroStep(S.elektroCharge || 0, 0, true);
+  if (isBox) {
+    if (st.whiff || quality === 0) live.comboIdx = 0;
+    else live.comboIdx += 1;
+  }
+  if (!hit || st.whiff) {
+    if (slot >= 1) mobProvokeWeb(MOB_KIND_WEAPON, player.position.x, player.position.z, 1); // GTA-MOB: Fuchteln (Integration im E-Whiff)
+    toast(slot === 4 ? 'Stink-Hieb ins Leere. Der Knoblauch riecht trotzdem.' : 'Ins Leere geschlagen.', '');
+    console.log(`[combat] swing slot=${slot} kind=${kindIdx} qual=${quality} whiff=1 stam=${Math.round(live.stamina)}`);
     console.log(`[melee] swing slot=${slot} hit_kind=-1`);
     return;
   }
@@ -4783,9 +5388,21 @@ function meleeWeb() {
   const u = obj.userData;
   const dirx = Math.sin(viewYaw);
   const dirz = Math.cos(viewYaw);
-  obj.position.x = Math.max(-13.2, Math.min(13.2, obj.position.x + dirx * kb));
-  obj.position.z = Math.max(-7.2, Math.min(7.2, obj.position.z + dirz * kb));
+  obj.position.x = Math.max(-13.2, Math.min(13.2, obj.position.x + dirx * st.push));
+  obj.position.z = Math.max(-7.2, Math.min(7.2, obj.position.z + dirz * st.push));
+  let dmg = st.dmg;
+  if (live.counterT > 0 && isBox) { dmg *= 1.5; live.counterT = 0; }
   const intr = synIntruders.find((x) => x.obj === obj);
+  const applyBleed = () => {
+    if (slot === 1 && st.bleedAdd > 0) {
+      u.bleedStacks = bleedAddStacks(u.bleedStacks || 0, st.bleedAdd);
+      u.bleed = Math.max(u.bleed || 0, bleedSeconds(u.bleedStacks));
+      u.bloodAcc = 0.55;
+    } else if (slot === 2) {
+      u.bleed = Math.max(u.bleed || 0, 4);
+      u.bloodAcc = 0.55;
+    }
+  };
   if (hit.kind === 'resident') {
     if (obj === (resident && resident.obj) && resident) {
       const spot = stationSpotFor(STAGES[resident.stageIdx], resident);
@@ -4796,38 +5413,47 @@ function meleeWeb() {
     u.fighterKind = 'resident';
     if (u.hp === undefined) u.hp = 100;
     u.hp -= dmg;
-    u.bleed = Math.max(u.bleed || 0, bleedAdd);
-    u.bloodAcc = 0.55;
+    applyBleed();
+    if (slot === 7) u.stunT = Math.max(u.stunT || 0, st.stunSec);
     u.aggro = 9;
     u.atkCd = 0.75;
-    addBloodM(obj.position.x, obj.position.z, slot === 1 ? 0.20 : 0.12);
-    if (slot === 1) addBloodM(obj.position.x, obj.position.z, 0.14);
+    mobOnResidentHitWeb(obj, dmg, false); // GTA-MOB: Bewohner angegriffen (Integration: gilt auch fuer Bout-Treffer)
+    if (st.hitKind === 'sharp') addBloodM(obj.position.x, obj.position.z, boutTarget && st.parried ? 0.10 : 0.20);
+    else if (slot === 2) addBloodM(obj.position.x, obj.position.z, 0.12);
+    if (boutTarget) {
+      const lbl = combatHitLabel(slot, kindIdx, st.parried, st.guardBroken, live.bout.mode);
+      toast(`${lbl}: Gegner ${Math.max(0, Math.round(u.hp))} HP${st.parried ? ' – Konter mit F!' : ''}`, st.parried ? 'gold' : 'bad');
+      console.log(`[combat] bout hit slot=${slot} kind=${kindIdx} qual=${quality} dmg=${Math.round(dmg)} hp=${Math.round(u.hp)} stacks=${u.bleedStacks || 0}`);
+      if (u.hp <= 0) endCombatBout(true);
+      updateHUD();
+      return;
+    }
     if (u.hp <= 0) {
       killWebResident(obj);
-      console.log(`[melee] hit slot=${slot} kind=resident dmg=${dmg} hp=0 lethal=1 aggro=1`);
+      console.log(`[melee] hit slot=${slot} kind=resident dmg=${Math.round(dmg)} hp=0 lethal=1 aggro=1`);
     } else {
-      toast(`${wname}: Bewohner getroffen (${u.hp} HP) - wehrt sich!`, 'bad');
-      console.log(`[melee] hit slot=${slot} kind=resident dmg=${dmg} hp=${u.hp} bleed=${u.bleed} aggro=1`);
+      toast(`${WEAPON_NAMES[slot]}: Bewohner getroffen (${Math.round(u.hp)} HP) - wehrt sich!`, 'bad');
+      console.log(`[melee] hit slot=${slot} kind=resident dmg=${Math.round(dmg)} hp=${Math.round(u.hp)} bleed=${u.bleed || 0} aggro=1`);
     }
   } else if (intr && (intr.state === 'enter' || intr.state === 'in')) {
-    if (slot === 2) intr.scare = Math.min(100, intr.scare + 30);
-    else if (slot === 1) intr.scare = Math.min(100, intr.scare + 26);
-    else if (slot === 4) intr.scare = Math.min(100, intr.scare + 22);
-    else intr.scare = Math.min(100, intr.scare + 14);
+    intr.scare = Math.min(100, intr.scare + st.scareAdd);
     hitIntruder(obj, dmg, 'melee');
-    console.log(`[melee] hit slot=${slot} kind=intruder dmg=${dmg} aggro=1`);
+    if (slot === 7) u.stunT = Math.max(u.stunT || 0, st.stunSec);
+    console.log(`[combat] hit slot=${slot} kind=intruder dmg=${Math.round(dmg)} scare=${Math.round(intr.scare)}`);
+    console.log(`[melee] hit slot=${slot} kind=intruder dmg=${Math.round(dmg)} aggro=1`);
   } else {
     u.fighterKind = 'protected';
     if (u.hp === undefined) u.hp = 100;
     u.hp = Math.max(10, u.hp - dmg);
-    u.bleed = Math.max(u.bleed || 0, bleedAdd);
-    u.bloodAcc = 0.55;
+    applyBleed();
+    if (slot === 7) u.stunT = Math.max(u.stunT || 0, st.stunSec);
     u.aggro = 9;
     u.atkCd = 0.75;
     if (slot === 1) addBloodM(obj.position.x, obj.position.z, 0.16);
-    toast(`${wname}: Staatsbürger getroffen (${u.hp} HP) - wehrt sich!`, 'bad');
-    console.log(`[melee] hit slot=${slot} kind=protected dmg=${dmg} hp=${u.hp} aggro=1`);
+    toast(`${WEAPON_NAMES[slot]}: Staatsbürger getroffen (${Math.round(u.hp)} HP) - wehrt sich!`, 'bad');
+    console.log(`[melee] hit slot=${slot} kind=protected dmg=${Math.round(dmg)} hp=${Math.round(u.hp)} aggro=1`);
   }
+  console.log(`[combat] hit slot=${slot} kind=${kindIdx} qual=${quality} dmg=${Math.round(dmg)} whiff=0`);
 }
 
 function attackWeb() {
@@ -4838,11 +5464,35 @@ function attackWeb() {
 
 function updateCombat(dt) {
   if (playerHurtT > 0) playerHurtT = Math.max(0, playerHurtT - dt);
+  { // COMBAT-EXPANSION Tick: Ausdauer, Guard (Shift/Rechtsklick), Ladung, Spielerblutung
+    const live = combatLive;
+    const wantGuard = S.weaponSlot !== 3 && !B.driving
+      && (keys.has('ShiftLeft') || keys.has('ShiftRight') || mouseGuard);
+    if (wantGuard && !live.guard) live.guardEdgeT = 0;
+    live.guard = wantGuard;
+    if (live.guard) live.guardEdgeT += dt; else live.guardEdgeT = 99;
+    live.stamina = staminaStep(live.stamina, dt, live.guard);
+    live.gapT += dt;
+    if (live.counterT > 0) live.counterT = Math.max(0, live.counterT - dt);
+    if (live.dodgeT > 0) live.dodgeT = Math.max(0, live.dodgeT - dt);
+    if (live.swingT > 0) live.swingT = Math.max(0, live.swingT - dt);
+    if (S.elektro) S.elektroCharge = elektroStep(S.elektroCharge || 0, dt, false);
+    const arc7 = vmSlots[7] && vmSlots[7].getObjectByName('taserArc');
+    if (arc7) arc7.visible = S.weaponSlot === 7 && live.swingT > 0.05;
+    if (live.playerBleedStacks > 0 && live.playerBleedT > 0) {
+      live.playerBleedT -= dt;
+      playerHp -= dt * bleedDps(live.playerBleedStacks);
+      if (live.playerBleedT <= 0) live.playerBleedStacks = 0;
+      if (playerHp <= 0) combatPlayerKo();
+    }
+    if (live.bout.active && distTo(player, RING_POS.x, RING_POS.z) > 6) endCombatBout(false);
+  }
   const bleed = (obj) => {
     const u = obj.userData;
     if (!u || !u.bleed || u.dead) return;
     u.bleed -= dt;
-    u.hp -= dt * 5;
+    u.hp -= dt * ((u.bleedStacks || 0) > 0 ? bleedDps(u.bleedStacks) : 5);
+    if (u.bleed <= 0) u.bleedStacks = 0; // COMBAT-EXPANSION: Stapel fallen mit der Blutung
     u.bloodAcc = (u.bloodAcc || 0) - dt;
     if (u.bloodAcc <= 0) {
       u.bloodAcc = 1.1;
@@ -4880,9 +5530,11 @@ function updateCombat(dt) {
     const u = obj.userData;
     if (!u || u.dead) continue;
     if (u.atkCd > 0) u.atkCd = Math.max(0, u.atkCd - dt);
+    if ((u.stunT || 0) > 0) { u.stunT = Math.max(0, (u.stunT || 0) - dt); continue; } // COMBAT-EXPANSION Strom-Betaeubung
     if (!(u.aggro > 0)) continue;
     if (obj === westeObj) continue; // Kamikaze steht zitternd und kämpft nicht
     u.aggro = Math.max(0, u.aggro - dt);
+    if (u.mobMember && !(combatLive.bout.active && combatLive.bout.obj === obj)) continue; // INTEGRATION: Meute-Mitglieder bewegt/schlaegt mobUpdateWeb allein (kein Doppel-Lauf/-Schaden); D-Zeugen ohne Meute jagen hier weiter
     const dx = player.position.x - obj.position.x;
     const dz = player.position.z - obj.position.z;
     const d = Math.hypot(dx, dz);
@@ -4894,30 +5546,548 @@ function updateCombat(dt) {
     }
     if (d <= 1.35 && !(u.atkCd > 0) && !(playerHurtT > 0)) {
       const kind = u.fighterKind || 'resident';
-      const dmg = kind === 'protected' ? 10 : kind === 'intruder' ? 8 : 7;
-      playerHp -= dmg;
+      let dmg = kind === 'protected' ? 10 : kind === 'intruder' ? 8 : 7;
+      if (combatLive.guard && !combatLive.bout.active) {
+        if (combatLive.guardEdgeT < 0.18) {
+          dmg = 0;
+          combatLive.counterT = 1.4;
+          toast('Pariert! Konter mit F!', 'gold');
+          console.log('[combat] parry npc hit dmg=0 counter=1');
+        } else dmg = Math.round(dmg * 0.35);
+      } else if (combatLive.dodgeT > 0 && !combatLive.bout.active) {
+        dmg = 0;
+      }
+      if (dmg > 0) playerHp -= dmg;
       playerHurtT = 0.45;
       u.atkCd = 1.15;
       player.position.x = Math.max(-13.2, Math.min(13.2, player.position.x + (dx / d) * 0.28));
       player.position.z = Math.max(-7.2, Math.min(7.2, player.position.z + (dz / d) * 0.28));
       console.log(`[fight] npc hit kind=${kind} dmg=${dmg} player_hp=${Math.max(0, Math.round(playerHp))}`);
-      if (playerHp <= 0) {
-        playerHp = 100;
-        S.geld = Math.max(0, S.geld - 10);
-        player.position.set(0, FLOOR_Y, 5.4);
-        viewYaw = Math.PI;
-        viewPitch = 0;
-        if (channel) channel = null;
-        toast('Zusammengeschlagen: 10 EUR Strafe & zurück zum Eingang.', 'bad');
-        playTone('bad');
-        console.log('[fight] player ko penalty=10 checkpoint=entrance');
-        saveState();
-      }
+      if (playerHp <= 0) combatPlayerKo(); // COMBAT-EXPANSION: gemeinsamer K.o.-Pfad
       updateHUD();
       break;
     }
   }
+  { // COMBAT-EXPANSION: Ring-KI (Boxen/Messerduell gegen Bewohner)
+    const b = combatLive.bout;
+    if (b.active && b.obj && b.obj.userData && b.obj.userData.dead) {
+      endCombatBout(true);
+    } else if (b.active && b.obj && b.obj.userData) {
+      const u2 = b.obj.userData;
+      const dx = player.position.x - b.obj.position.x;
+      const dz = player.position.z - b.obj.position.z;
+      const dist = Math.hypot(dx, dz);
+      if (dist > 4.5) {
+        console.log(`[combat] bout flee dist=${dist.toFixed(1)}`);
+        endCombatBout(false);
+      } else {
+        if ((u2.boxGuardT || 0) > 0) u2.boxGuardT = Math.max(0, u2.boxGuardT - dt);
+        u2.boxStam = staminaStep(u2.boxStam || 100, dt, (u2.boxGuardT || 0) > 0);
+        b.actT -= dt;
+        if (b.actT <= 0 && !((u2.stunT || 0) > 0)) {
+          const act = npcBoxAction(b.seed++, (u2.boxStam || 0) / 100, dist);
+          b.actT = npcActCooldown(act);
+          let ndmg = 0;
+          if (act === 'block') {
+            u2.boxGuardT = 0.9;
+          } else if (act === 'dodge') {
+            const inv = dist > 0.001 ? 1 / dist : 0;
+            b.obj.position.x = Math.max(-13.2, Math.min(13.2, b.obj.position.x + (-dz * inv) * 0.7));
+            b.obj.position.z = Math.max(-7.2, Math.min(7.2, b.obj.position.z + (dx * inv) * 0.7));
+          } else if (act !== 'idle') {
+            const base = b.mode === 'knife'
+              ? (act === 'jab' ? 10 : act === 'cross' ? 14 : 18)
+              : (act === 'jab' ? 8 : act === 'cross' ? 12 : 16);
+            if (dist <= 1.6 && combatLive.dodgeT <= 0) {
+              ndmg = base * staminaFactor((u2.boxStam || 0) / 100);
+              if (b.mode === 'knife' && act === 'heavy') ndmg += 2;
+              if (combatLive.guard && combatLive.guardEdgeT < 0.18) {
+                ndmg = 0;
+                combatLive.counterT = 1.4;
+                toast(b.mode === 'knife' ? 'Klinge pariert – Funken!' : 'Pariert! Konter mit F!', 'gold');
+                playTone('bad');
+                console.log(`[combat] bout parry act=${act} mode=${b.mode}`);
+              } else if (combatLive.guard) {
+                ndmg = Math.round(ndmg * 0.35);
+              }
+              if (ndmg > 0) {
+                playerHp -= ndmg;
+                playerHurtT = 0.45;
+                if (b.mode === 'knife') {
+                  combatLive.playerBleedStacks = bleedAddStacks(combatLive.playerBleedStacks, act === 'heavy' ? 2 : 1);
+                  combatLive.playerBleedT = bleedSeconds(combatLive.playerBleedStacks);
+                }
+                if (dist > 0.001) {
+                  player.position.x = Math.max(-13.2, Math.min(13.2, player.position.x + (dx / dist) * 0.28));
+                  player.position.z = Math.max(-7.2, Math.min(7.2, player.position.z + (dz / dist) * 0.28));
+                }
+                console.log(`[combat] npc act=${act} mode=${b.mode} dmg=${Math.round(ndmg)} hp=${Math.max(0, Math.round(playerHp))}`);
+                if (playerHp <= 0) combatPlayerKo();
+              }
+            }
+          }
+          u2.boxStam = Math.max(0, (u2.boxStam || 0) - (act === 'heavy' ? 13 : act === 'cross' ? 9 : act === 'jab' ? 6 : 3));
+        }
+      }
+    }
+  }
   updateBlood(dt);
+}
+
+// ---- Asylanten-Meute (Web-Spiegel der PS2-Regeln aus
+// renderware/poc-ps2/gta_mob_mentality.h) --------------------------
+// MOB-LOGIC-BEGIN: reine Regeln auf einem flachen Zustandsobjekt
+// {mood, grudge:{}, members:[], hotT, chain, lastX, lastZ, atkCd:{}}.
+// Dieser Block kennt kein THREE/DOM/S und laeuft im Node-Test pur.
+const MOB_KIND_HIT_MELEE = 0;
+const MOB_KIND_HIT_SHOT = 1;
+const MOB_KIND_WEAPON = 2;
+const MOB_KIND_ROULETTE_WIN = 3;
+const MOB_KIND_EXPLOSION = 4;
+const MOB_KIND_FIRE = 5;
+const MOB_KIND_DISTURBANCE = 6;
+function mobLevelForMood(mood) {
+  if (mood >= 85) return 4;
+  if (mood >= 70) return 3;
+  if (mood >= 50) return 2;
+  if (mood >= 25) return 1;
+  return 0;
+}
+function mobLevelName(level) {
+  if (level >= 4) return 'MEUTE';
+  if (level === 3) return 'AGGRESSIV';
+  if (level === 2) return 'SAUER';
+  if (level === 1) return 'GENERVT';
+  return 'RUHIG';
+}
+function mobKindName(kind) {
+  if (kind === MOB_KIND_HIT_MELEE) return 'SCHLAEGEREI';
+  if (kind === MOB_KIND_HIT_SHOT) return 'SCHUSS';
+  if (kind === MOB_KIND_WEAPON) return 'WAFFE';
+  if (kind === MOB_KIND_ROULETTE_WIN) return 'ROULETTE-GEWINN';
+  if (kind === MOB_KIND_EXPLOSION) return 'SPRENGUNG';
+  if (kind === MOB_KIND_FIRE) return 'BRAND';
+  if (kind === MOB_KIND_DISTURBANCE) return 'STOERUNG';
+  return 'VORFALL';
+}
+function mobBaseGain(kind) {
+  if (kind === MOB_KIND_HIT_MELEE) return 16;
+  if (kind === MOB_KIND_HIT_SHOT) return 26;
+  if (kind === MOB_KIND_WEAPON) return 9;
+  if (kind === MOB_KIND_ROULETTE_WIN) return 11;
+  if (kind === MOB_KIND_EXPLOSION) return 20;
+  if (kind === MOB_KIND_FIRE) return 28;
+  if (kind === MOB_KIND_DISTURBANCE) return 6;
+  return 8;
+}
+function mobRespectFactor(ruf) {
+  if (ruf >= 80) return 0.7;
+  if (ruf >= 60) return 0.85;
+  return 1;
+}
+function mobGainFor(kind, severity, chain, ruf) {
+  const sev = severity <= 1 ? 1 : severity === 2 ? 1.4 : severity === 3 ? 1.9 : 1 + 0.3 * severity;
+  const c = Math.max(0, Math.min(4, (chain || 1) - 1));
+  return mobBaseGain(kind) * sev * (1 + 0.25 * c) * mobRespectFactor(ruf || 0);
+}
+function mobSolidRadius(level) { return 5 + 2.5 * Math.max(0, Math.min(4, level || 0)); }
+function mobMaxMembers(level) { return [0, 2, 4, 7, 10][Math.max(0, Math.min(4, level || 0))]; }
+function mobBarkFor(kind, level) {
+  if (level >= 4 && kind !== MOB_KIND_FIRE) return 'Alle da! Das ist jetzt unsere Runde!';
+  if (kind === MOB_KIND_HIT_MELEE) return 'Hey! Hand weg von unseren Leuten!';
+  if (kind === MOB_KIND_HIT_SHOT) return 'Schuss! Das war zu viel!';
+  if (kind === MOB_KIND_WEAPON) return 'Waffe runter, Chef!';
+  if (kind === MOB_KIND_ROULETTE_WIN) return 'Der sahnt schon wieder ab!';
+  if (kind === MOB_KIND_EXPLOSION) return 'Knallt es jetzt überall?';
+  if (kind === MOB_KIND_FIRE) return 'Es brennt! Feuer! Ausrücken!';
+  if (kind === MOB_KIND_DISTURBANCE) return 'Ruhe hier! Kein Spielplatz!';
+  return 'Wir haben dich im Auge!';
+}
+function mobCalmBarkText() { return 'Na gut – Hausverbot vorbei. Benimm dich.'; }
+function mobCoreProvoke(m, kind, x, z, severity, ruf) {
+  const prevLevel = mobLevelForMood(m.mood || 0);
+  if ((m.hotT ?? 999) <= 20) m.chain = Math.min(12, (m.chain || 0) + 1);
+  else m.chain = 1;
+  const gain = mobGainFor(kind, severity, m.chain, ruf);
+  m.mood = Math.max(0, Math.min(100, (m.mood || 0) + gain));
+  m.hotT = 0;
+  m.lastX = x; m.lastZ = z; m.lastKind = kind;
+  return { gain, prevLevel, level: mobLevelForMood(m.mood) };
+}
+function mobCoreHit(m, id, dmg, x, z, isShot, ruf) {
+  const sev = dmg >= 50 ? 3 : dmg >= 15 ? 2 : 1;
+  const res = mobCoreProvoke(m, isShot ? MOB_KIND_HIT_SHOT : MOB_KIND_HIT_MELEE, x, z, sev, ruf);
+  if (!m.grudge || typeof m.grudge !== 'object') m.grudge = {};
+  const key = String(id);
+  m.grudge[key] = Math.max(0, Math.min(100, (m.grudge[key] || 0) + 12 + dmg * 0.25));
+  res.id = id;
+  return res;
+}
+function mobCoreDamage(level, grudge) {
+  if (level >= 4) return Math.min(18, 10 + Math.floor((grudge || 0) * 0.06) + ((grudge || 0) > 60 ? 3 : 0));
+  if (level === 3) return Math.min(18, 7 + Math.floor((grudge || 0) * 0.06));
+  if (level === 2) return Math.min(18, 5 + Math.floor((grudge || 0) * 0.06));
+  if (level === 1) return Math.min(18, 3 + Math.floor((grudge || 0) * 0.06));
+  return 0;
+}
+function mobCoreAttackCd(level, grudge) {
+  let cd = level >= 4 ? 0.72 : level === 3 ? 1.0 : level === 2 ? 1.3 : 1.6;
+  cd -= (grudge || 0) * 0.004;
+  return Math.max(0.45, cd);
+}
+function mobCoreRing(level, rank, total, px, pz) {
+  const n = Math.max(1, total || 1);
+  const ang = rank * 6.2831853 / n + 0.6 * (level || 0);
+  return { x: px + Math.cos(ang) * 1.3, z: pz + Math.sin(ang) * 1.3 };
+}
+function mobCoreDecay(m, dt, farAway, nearMember) {
+  const step = Math.max(0, Math.min(1, Number(dt) || 0));
+  m.hotT = (m.hotT ?? 999) + step;
+  if (m.hotT > 25) m.chain = 0;
+  let rate = farAway ? 1.6 : 0.45;
+  if (nearMember && mobLevelForMood(m.mood || 0) >= 3) rate = 0.15;
+  const grate = farAway ? 0.8 : 0.35;
+  m.mood = Math.max(0, Math.min(100, (m.mood || 0) - rate * step));
+  if (m.grudge && typeof m.grudge === 'object') {
+    for (const key of Object.keys(m.grudge)) {
+      m.grudge[key] = Math.max(0, Math.min(100, (Number(m.grudge[key]) || 0) - grate * step));
+    }
+  }
+  if (mobLevelForMood(m.mood) <= 0 && Array.isArray(m.members)) m.members.length = 0;
+  return mobLevelForMood(m.mood);
+}
+function mobCoreRecruit(m, roster, px, pz) {
+  if (!Array.isArray(m.members)) m.members = [];
+  if (!m.grudge || typeof m.grudge !== 'object') m.grudge = {};
+  const level = mobLevelForMood(m.mood || 0);
+  const cap = mobMaxMembers(level);
+  if (cap <= 0) { m.members.length = 0; return 0; }
+  const ring = mobSolidRadius(level);
+  const byId = new Map();
+  for (const r of roster) byId.set(r.id, r);
+  const scored = [];
+  for (const r of roster) {
+    if (!r.eligible || m.members.includes(r.id)) continue;
+    const g = Number(m.grudge[String(r.id)]) || 0;
+    let d = Math.hypot(r.x - (m.lastX || 0), r.z - (m.lastZ || 0));
+    const dp = Math.hypot(r.x - px, r.z - pz) * 0.7;
+    if (dp < d) d = dp;
+    if (g >= 40) d -= 1000;
+    if (d <= ring || g >= 40) scored.push({ id: r.id, d, g });
+  }
+  scored.sort((a, b) => a.d - b.d);
+  let added = 0;
+  for (const s of scored) {
+    if (m.members.length >= cap) break;
+    m.members.push(s.id);
+    added++;
+  }
+  if (m.members.length > cap) {
+    const withDist = m.members.map((id) => {
+      const r = byId.get(id);
+      return { id, d: r ? Math.hypot(r.x - px, r.z - pz) : 9999, g: Number(m.grudge[String(id)]) || 0 };
+    });
+    withDist.sort((a, b) => a.d - b.d);
+    const keep = withDist.slice(0, cap).map((w) => w.id);
+    let victim = null;
+    for (const w of withDist) if (!victim || w.g > victim.g) victim = w;
+    if (victim && victim.g >= 40 && !keep.includes(victim.id) && keep.length) keep[keep.length - 1] = victim.id;
+    m.members.length = 0;
+    m.members.push(...keep);
+  }
+  return added;
+}
+function mobCoreCalm(m, moodDrop, grudgeDrop) {
+  m.mood = Math.max(0, Math.min(100, (m.mood || 0) - Math.max(0, moodDrop || 0)));
+  if (m.grudge && typeof m.grudge === 'object') {
+    for (const key of Object.keys(m.grudge)) {
+      m.grudge[key] = Math.max(0, Math.min(100, (Number(m.grudge[key]) || 0) - Math.max(0, grudgeDrop || 0)));
+    }
+  }
+  if ((moodDrop || 0) >= 10) m.chain = 0;
+  if (mobLevelForMood(m.mood) <= 0 && Array.isArray(m.members)) m.members.length = 0;
+  return mobLevelForMood(m.mood);
+}
+function mobCoreClampSave(m) {
+  m.mood = Number.isFinite(Number(m.mood)) ? Math.max(0, Math.min(100, Number(m.mood))) : 0;
+  if (!m.grudge || typeof m.grudge !== 'object' || Array.isArray(m.grudge)) m.grudge = {};
+  for (const key of Object.keys(m.grudge)) {
+    const v = Number(m.grudge[key]);
+    m.grudge[key] = Number.isFinite(v) ? Math.max(0, Math.min(100, v)) : 0;
+  }
+  if (!Array.isArray(m.members)) m.members = [];
+  m.members = [...new Set(m.members.map((v) => Math.floor(Number(v))).filter((v) => Number.isFinite(v) && v >= 0))].slice(0, 10);
+  if (mobLevelForMood(m.mood) <= 0) m.members = [];
+  if (!m.atkCd || typeof m.atkCd !== 'object' || Array.isArray(m.atkCd)) m.atkCd = {};
+  for (const key of Object.keys(m.atkCd)) {
+    const v = Number(m.atkCd[key]);
+    m.atkCd[key] = Number.isFinite(v) ? Math.max(0, Math.min(3, v)) : 0;
+  }
+  m.hotT = Number.isFinite(Number(m.hotT)) ? Math.max(0, Math.min(999, Number(m.hotT))) : 999;
+  m.chain = Math.max(0, Math.min(12, Math.floor(Number(m.chain) || 0)));
+  m.lastX = Number.isFinite(Number(m.lastX)) ? Number(m.lastX) : 0;
+  m.lastZ = Number.isFinite(Number(m.lastZ)) ? Number(m.lastZ) : 0;
+  return m;
+}
+// MOB-LOGIC-END
+
+// Adapter: 3D-Bewohner, HUD-Panel, Beruhigung, KO (Web-Runtime).
+let mobPendBanner = null;
+let mobShowerCalmT = 0;
+let mobBarkCd = 0;
+function mobEnsureState() {
+  if (!S.mobGrudge || typeof S.mobGrudge !== 'object' || Array.isArray(S.mobGrudge)) S.mobGrudge = {};
+  if (!Array.isArray(S.mobMembers)) S.mobMembers = [];
+  if (!S.mobAtkCd || typeof S.mobAtkCd !== 'object' || Array.isArray(S.mobAtkCd)) S.mobAtkCd = {};
+  if (!(S.mobNextId >= 1)) S.mobNextId = 1;
+  return {
+    mood: Number(S.mobMood) || 0, grudge: S.mobGrudge, members: S.mobMembers,
+    hotT: S.mobHotT ?? 999, chain: S.mobChain || 0,
+    lastX: S.mobLastX || 0, lastZ: S.mobLastZ || 0, lastKind: S.mobLastKind ?? -1,
+    atkCd: S.mobAtkCd
+  };
+}
+function mobSyncState(m) {
+  S.mobMood = m.mood; S.mobHotT = m.hotT; S.mobChain = m.chain;
+  S.mobLastX = m.lastX; S.mobLastZ = m.lastZ; S.mobLastKind = m.lastKind;
+  S.mobGrudge = m.grudge; S.mobMembers = m.members; S.mobAtkCd = m.atkCd;
+}
+function mobRoster() {
+  const roster = [];
+  const seen = new Set();
+  const busy = new Set();
+  try { for (const mv of settledMovers) busy.add(mv.obj); } catch { /* Runtime folgt */ }
+  const add = (obj, isBusy) => {
+    if (!obj || !obj.userData || obj.userData.dead) return;
+    const u = obj.userData;
+    if (u.mobId === undefined) { u.mobId = Math.floor(S.mobNextId || 1); S.mobNextId = u.mobId + 1; }
+    if (seen.has(u.mobId)) return;
+    seen.add(u.mobId);
+    roster.push({
+      id: u.mobId, obj, x: obj.position.x, z: obj.position.z,
+      eligible: !isBusy && obj !== westeObj && !!obj.visible
+    });
+  };
+  if (resident && resident.obj) add(resident.obj, resident.state === 'walking');
+  for (const p of settledPeople) add(p, busy.has(p));
+  return roster;
+}
+function mobQueueBannerWeb(prevLevel, nowLevel) {
+  if (nowLevel <= prevLevel) return;
+  if (nowLevel >= 4) mobPendBanner = { title: 'DIE MEUTE KOMMT', l2: 'Alle Bewohner stehen auf – weglaufen oder entschuldigen!', l3: '' };
+  else if (nowLevel === 3) mobPendBanner = { title: 'PRÜGELSTRAFE FÜR DEN CHEF', l2: 'Sie kreisen dich ein und schlagen zu.', l3: 'Dusche, Essen oder Entschuldigung zahlen.' };
+  else if (nowLevel >= 1) mobPendBanner = { title: 'MEUTE-STIMMUNG STEIGT', l2: 'Bewohner sammeln sich um den Vorfall.', l3: '' };
+}
+function mobProvokeWeb(kind, x, z, severity) {
+  const m = mobEnsureState();
+  const prev = mobLevelForMood(m.mood);
+  const res = mobCoreProvoke(m, kind, x, z, severity, S.ruf || 0);
+  mobSyncState(m);
+  mobQueueBannerWeb(prev, res.level);
+  console.log(`[mob] provoke kind=${mobKindName(kind)} sev=${severity} gain=${res.gain.toFixed(1)} mood=${Math.round(m.mood)} level=${res.level} chain=${m.chain} bark=${mobBarkFor(kind, res.level)}`);
+  if (res.level >= 2) toast(mobBarkFor(kind, res.level), 'bad');
+  updateMobPanel();
+  return res;
+}
+function mobOnResidentHitWeb(obj, dmg, isShot) {
+  if (!obj || !obj.userData) return null;
+  let entry = null;
+  try { entry = mobRoster().find((r) => r.obj === obj) || null; } catch { entry = null; }
+  if (!entry) {
+    const u = obj.userData;
+    if (u.mobId === undefined) { u.mobId = Math.floor(S.mobNextId || 1); S.mobNextId = u.mobId + 1; }
+    entry = { id: u.mobId, x: obj.position.x, z: obj.position.z };
+  }
+  const m = mobEnsureState();
+  const prev = mobLevelForMood(m.mood);
+  const res = mobCoreHit(m, entry.id, dmg, entry.x, entry.z, isShot, S.ruf || 0);
+  mobSyncState(m);
+  mobQueueBannerWeb(prev, res.level);
+  console.log(`[mob] provoke kind=${mobKindName(isShot ? MOB_KIND_HIT_SHOT : MOB_KIND_HIT_MELEE)} mob=${entry.id} dmg=${dmg} gain=${res.gain.toFixed(1)} mood=${Math.round(m.mood)} level=${res.level} grudge=${Math.round(m.grudge[String(entry.id)] || 0)}`);
+  if (res.level >= 2) toast(mobBarkFor(isShot ? MOB_KIND_HIT_SHOT : MOB_KIND_HIT_MELEE, res.level), 'bad');
+  updateMobPanel();
+  return res;
+}
+function mobCalmWeb(moodDrop, grudgeDrop, label) {
+  const m = mobEnsureState();
+  const before = Math.round(m.mood);
+  mobCoreCalm(m, moodDrop, grudgeDrop);
+  mobSyncState(m);
+  console.log(`[mob] calm via=${label || 'MANUELL'} drop=${moodDrop} mood=${before}->${Math.round(m.mood)} level=${mobLevelForMood(m.mood)} members=${m.members.length}`);
+  updateMobPanel();
+  return m.mood;
+}
+function mobApologizeWeb() {
+  const m = mobEnsureState();
+  if (m.mood < 10) return false;
+  if (S.geld < 15) {
+    toast('Entschuldigung kostet 15 EUR – Geld fehlt.', 'bad');
+    playTone('bad');
+    console.log(`[mob] apology denied geld=${S.geld} cost=15 mood=${Math.round(m.mood)}`);
+    return true;
+  }
+  S.geld -= 15;
+  mobCalmWeb(25, 20, 'ENTSCHULDIGUNG');
+  toast(`Entschuldigung angenommen: 15 EUR für Kaffee und Blumen. ${mobCalmBarkText()}`, 'ok');
+  playTone('ok');
+  console.log(`[mob] apology cost=15 mood=${Math.round(S.mobMood)} geld=${S.geld}`);
+  saveState();
+  updateHUD();
+  return true;
+}
+function mobPlayerKoWeb() {
+  playerHp = 100;
+  try { // INTEGRATION: E-Kampfzustand mit zuruecksetzen (kein Phantom-Bout, kein Doppel-KO durch Spielerblutung)
+    if (combatLive.bout.active) endCombatBout(false);
+    combatLive.playerBleedStacks = 0;
+    combatLive.playerBleedT = 0;
+  } catch { /* Kampfzustand folgt spaeter */ }
+  S.geld = Math.max(0, S.geld - 10);
+  player.position.set(0, FLOOR_Y, 5.4);
+  viewYaw = Math.PI;
+  viewPitch = 0;
+  if (channel) channel = null;
+  const m = mobEnsureState();
+  mobCoreCalm(m, 40, 25);
+  mobSyncState(m);
+  toast('Die Meute hat dich zusammengeschlagen: 10 EUR Prügelstrafe, zurück zum Eingang. ' + mobCalmBarkText(), 'bad');
+  playTone('bad');
+  console.log('[mob] player ko penalty=10 checkpoint=entrance calm=40');
+  saveState();
+  updateHUD();
+}
+let mobPanelEl = null;
+let mobPanelSig = '';
+function ensureMobPanel() {
+  if (mobPanelEl) return mobPanelEl;
+  const el = document.createElement('section');
+  el.id = 'mobPanel';
+  el.setAttribute('aria-live', 'assertive');
+  el.style.cssText = 'position:fixed;z-index:38;left:10px;bottom:calc(64px + env(safe-area-inset-bottom));width:min(300px,calc(100vw - 20px));background:rgba(46,18,12,0.92);border:1px solid rgba(255,140,90,0.55);border-top:5px solid #e4572e;color:#f3f0e6;padding:10px 12px;border-radius:10px;box-shadow:0 8px 28px rgba(0,0,0,0.45);';
+  document.body.appendChild(el);
+  mobPanelEl = el;
+  return el;
+}
+function updateMobPanel() {
+  const m = mobEnsureState();
+  const level = mobLevelForMood(m.mood);
+  const el = ensureMobPanel();
+  if (level <= 0 && m.members.length === 0) { el.style.display = 'none'; mobPanelSig = ''; return; }
+  const sig = [Math.round(m.mood), level, m.members.length, m.lastKind ?? -1, S.geld >= 15 ? 1 : 0].join('|');
+  if (sig === mobPanelSig) return;
+  mobPanelSig = sig;
+  el.style.display = '';
+  el.innerHTML = '';
+  const title = document.createElement('h2');
+  title.style.cssText = 'margin:0 0 6px;font-size:16px;line-height:1.15;color:#ffb59d;';
+  title.textContent = level >= 4 ? 'DIE MEUTE KOMMT – MEUTE' : `Meute: ${mobLevelName(level)}`;
+  el.appendChild(title);
+  const wrap = document.createElement('div');
+  wrap.style.cssText = 'height:8px;background:rgba(0,0,0,0.45);border-radius:99px;overflow:hidden;margin:3px 0 8px;';
+  const bar = document.createElement('div');
+  bar.style.cssText = `height:100%;background:${level >= 4 ? '#ff4632' : level >= 3 ? '#ff7a3c' : '#ffc94d'};width:${Math.max(0, Math.min(100, m.mood))}%;`;
+  wrap.appendChild(bar);
+  el.appendChild(wrap);
+  const info = document.createElement('p');
+  info.style.cssText = 'margin:0 0 6px;font-size:12px;color:#f6d9c8;';
+  info.textContent = `Stimmung ${Math.round(m.mood)}/100 · ${m.members.length} Bewohner unterwegs · ${mobBarkFor(m.lastKind ?? -1, level)}`;
+  el.appendChild(info);
+  const hint = document.createElement('p');
+  hint.style.cssText = 'margin:0 0 8px;font-size:12px;color:#d8bfae;';
+  hint.textContent = 'Weg laufen, duschen/essen – oder entschuldigen.';
+  el.appendChild(hint);
+  const btn = document.createElement('button');
+  btn.type = 'button';
+  btn.textContent = S.geld >= 15 ? 'Entschuldigen (15 EUR)' : 'Entschuldigen (15 EUR fehlen)';
+  btn.style.cssText = 'font:inherit;font-weight:700;padding:8px 10px;border-radius:8px;border:2px solid #10231a;background:#ffd166;color:#1d2b20;cursor:pointer;width:100%;';
+  btn.addEventListener('click', () => { mobApologizeWeb(); });
+  el.appendChild(btn);
+}
+function mobUpdateWeb(dt) {
+  if (!(dt > 0)) return;
+  const m = mobEnsureState();
+  const roster = mobRoster();
+  for (const key of Object.keys(m.atkCd)) m.atkCd[key] = Math.max(0, (Number(m.atkCd[key]) || 0) - dt);
+  if (roster.length) {
+    const elig = new Set(roster.filter((r) => r.eligible).map((r) => r.id));
+    for (let i = m.members.length - 1; i >= 0; i--) {
+      if (!elig.has(m.members[i])) m.members.splice(i, 1);
+    }
+  }
+  const byId = new Map(roster.map((r) => [r.id, r]));
+  let nearMember = false;
+  for (const id of m.members) {
+    const r = byId.get(id);
+    if (r && Math.hypot(r.x - player.position.x, r.z - player.position.z) < 3) nearMember = true;
+  }
+  const farAway = Math.hypot(player.position.x - (m.lastX || 0), player.position.z - (m.lastZ || 0)) > 12 && !nearMember;
+  mobCoreDecay(m, dt, farAway, nearMember);
+  if (mobLevelForMood(m.mood) >= 1 && roster.length) mobCoreRecruit(m, roster, player.position.x, player.position.z);
+  mobSyncState(m);
+  mobShowerCalmT -= dt;
+  if (m.mood > 0 && mobShowerCalmT <= 0 && !B.driving) {
+    const dShower = Math.hypot(player.position.x - STATIONS.shower.x, player.position.z - STATIONS.shower.z);
+    const dKitchen = Math.hypot(player.position.x - STATIONS.kitchen.x, player.position.z - STATIONS.kitchen.z);
+    if (dShower <= 2.2 || dKitchen <= 2.2) {
+      const shower = dShower <= 2.2;
+      mobCalmWeb(shower ? 6 : 4, 3, shower ? 'DUSCHE' : 'ESSEN');
+      mobShowerCalmT = 2;
+      if (shower) toast(mobCalmBarkText() + ' Dusche beruhigt die Meute.', 'ok');
+    }
+  }
+  if (mobPendBanner) {
+    toast(`${mobPendBanner.title} – ${mobPendBanner.l2}`, 'bad');
+    if (mobPendBanner.l3) toast(mobPendBanner.l3, 'bad');
+    console.log(`[mob] banner level=${mobLevelForMood(S.mobMood || 0)} title=${mobPendBanner.title}`);
+    playTone('bad');
+    mobPendBanner = null;
+  }
+  const level = mobLevelForMood(m.mood);
+  for (const r of roster) r.obj.userData.mobMember = m.members.includes(r.id);
+  try { if (roulette.scuffle) { /* Abwehr läuft: Meute wartet, kein Doppel-Schaden */ } } catch { /* Roulette folgt */ }
+  const scuffleRunning = (() => { try { return !!roulette.scuffle; } catch { return false; } })();
+  if (level >= 1 && !B.driving && !scuffleRunning && !currentInteriorId) {
+    m.members.forEach((id, rank) => {
+      const r = byId.get(id);
+      if (!r || !r.eligible) return;
+      const obj = r.obj;
+      if (combatLive.bout.active && combatLive.bout.obj === obj) return; // INTEGRATION: Bout-Gegner gehoert der Ring-KI, nicht der Meute
+      const ring = mobCoreRing(level, rank, m.members.length, player.position.x, player.position.z);
+      const dx = ring.x - obj.position.x;
+      const dz = ring.z - obj.position.z;
+      const d = Math.hypot(dx, dz);
+      const speed = 2.3 + 0.35 * level;
+      if (d > 0.25) {
+        const step = Math.min(speed * dt, d);
+        obj.position.x = Math.max(-13.2, Math.min(13.2, obj.position.x + (dx / d) * step));
+        obj.position.z = Math.max(-7.2, Math.min(7.2, obj.position.z + (dz / d) * step));
+        obj.rotation.y = Math.atan2(dx, dz);
+      }
+      if (level >= 3) {
+        const pd = Math.hypot(player.position.x - obj.position.x, player.position.z - obj.position.z);
+        const cd = Number(m.atkCd[String(id)]) || 0;
+        if (pd <= 1.35 && cd <= 0 && !(playerHurtT > 0)) {
+          const grudge = Number(m.grudge[String(id)]) || 0;
+          const dmg = mobCoreDamage(level, grudge);
+          m.atkCd[String(id)] = mobCoreAttackCd(level, grudge);
+          playerHp -= dmg;
+          playerHurtT = 0.45;
+          const kx = player.position.x - obj.position.x;
+          const kz = player.position.z - obj.position.z;
+          const kd = Math.hypot(kx, kz) || 1;
+          player.position.x = Math.max(-13.2, Math.min(13.2, player.position.x + (kx / kd) * 0.28));
+          player.position.z = Math.max(-7.2, Math.min(7.2, player.position.z + (kz / kd) * 0.28));
+          console.log(`[mob] member hit mob=${id} dmg=${dmg} player_hp=${Math.max(0, Math.round(playerHp))} level=${level} mood=${Math.round(m.mood)} bark=${mobBarkFor(MOB_KIND_DISTURBANCE, level)}`);
+          if (playerHp <= 0) mobPlayerKoWeb();
+          else if (mobBarkCd <= 0) { toast(mobBarkFor(MOB_KIND_DISTURBANCE, level), 'bad'); mobBarkCd = 4; }
+          updateHUD();
+        }
+      }
+    });
+  }
+  if (mobBarkCd > 0) mobBarkCd -= dt;
+  mobSyncState(m);
+  updateMobPanel();
 }
 
 // ---- Kot-Notstand (Web): WC verstopft, Kot im Flur ------------------
@@ -5072,6 +6242,415 @@ function updateKot(dt) {
     updateHUD();
   }
 }
+
+// === BEDARSON-LOGIK BEGIN (rein: kein THREE/DOM; Node-Test liest diesen Block) ===
+// Betten anzuenden / Brandstifter (Web-Spiegel der PS2-Regeln in gta_bed_arson.h):
+// 8 Betten, Halte-Anzuenden, Kettenbrand (Deckel 4), Loeschen, Reparatur 20 EUR,
+// XP/Level 1-5 mit Perks, Sidequest 3 Stufen, Inspektor-Event. Geld/Ruf/3D macht
+// der Adapter darunter. Zustand liegt nur in S (JSON-sicher, speicherbar).
+const BED_GEOM = [[-11.5, -5.8], [-9, -5.8], [-6.5, -5.8], [-4, -5.8], [-11.5, -2.6], [-9, -2.6], [-6.5, -2.6], [-4, -2.6]];
+const BED_LV_XP = [0, 20, 70, 150, 260];
+const BED_PERK_NAMES = ['Kleinzündler', 'Schnellzünder', 'Versicherungs-Hai', 'Glutwächter', 'Feuerteufel'];
+const BED_QUEST_REWARD = [25, 60, 150];
+const BED_REPAIR_COST = 20;
+const BED_EVENT_PAY = 35;
+const BED_EVENT_FINE = 70;
+const BED_MAX_BURNING = 4;
+let bedEvents = [];
+let bedIgniteIdx = -1;
+let bedIgniteProg = 0;
+function bedLevelForXp(xp) {
+  let lv = 1;
+  for (let i = 0; i < 5; i++) if (xp >= BED_LV_XP[i]) lv = i + 1;
+  return lv;
+}
+function bedIgniteSeconds(lv) { return lv >= 2 ? 0.5 : 0.8; }
+function bedSpreadSeconds(lv) { return lv >= 2 ? 9 : 14; }
+function bedBurnSeconds(lv) { return lv >= 4 ? 33 : 25; }
+function bedXpIgnite(lv) { return lv >= 5 ? 20 : lv >= 2 ? 12 : 10; }
+function bedXpBurnout(lv) { return lv >= 5 ? 40 : lv >= 4 ? 25 : 15; }
+function bedInsurance(lv) { return lv >= 5 ? 60 : lv >= 3 ? 30 : 0; }
+function bedPerkName(lv) { return BED_PERK_NAMES[Math.max(0, Math.min(4, (lv | 0) - 1))]; }
+function bedBurningCount() { return (S.bedSt || []).filter((v) => v === 1).length; }
+function bedBurntCount() { return (S.bedSt || []).filter((v) => v === 2).length; }
+function bedNearestBed(x, z, maxD) {
+  let best = -1, bestD = maxD * maxD;
+  for (let i = 0; i < 8; i++) {
+    const dx = x - BED_GEOM[i][0], dz = z - BED_GEOM[i][1];
+    const d = dx * dx + dz * dz;
+    if (d < bestD) { bestD = d; best = i; }
+  }
+  return best;
+}
+function normalizeBedArsonState() {
+  if (!Array.isArray(S.bedSt) || S.bedSt.length !== 8) S.bedSt = [0, 0, 0, 0, 0, 0, 0, 0];
+  if (!Array.isArray(S.bedTm) || S.bedTm.length !== 8) S.bedTm = [0, 0, 0, 0, 0, 0, 0, 0];
+  for (let i = 0; i < 8; i++) {
+    let st = Math.floor(Number(S.bedSt[i]) || 0);
+    if (st < 0 || st > 2) st = 0;
+    let tm = Number(S.bedTm[i]) || 0;
+    if (!Number.isFinite(tm)) tm = 0;
+    if (st === 1) {
+      if (tm <= 0) { st = 2; tm = 0; }
+      else if (tm > 40) tm = 40;
+    } else tm = 0;
+    S.bedSt[i] = st;
+    S.bedTm[i] = tm;
+  }
+  S.bedXp = Math.max(0, Math.floor(Number(S.bedXp) || 0));
+  S.bedIgnTotal = Math.max(0, Math.floor(Number(S.bedIgnTotal) || 0));
+  S.bedBurnTotal = Math.max(0, Math.floor(Number(S.bedBurnTotal) || 0));
+  S.bedQuestIgn = Math.max(0, Math.floor(Number(S.bedQuestIgn) || 0));
+  S.bedQuestBurnt = Math.max(0, Math.floor(Number(S.bedQuestBurnt) || 0));
+  S.bedQuest = Math.max(0, Math.min(3, Math.floor(Number(S.bedQuest) || 0)));
+  S.bedQuestFlags = Math.floor(Number(S.bedQuestFlags) || 0) & 1;
+  S.bedEvent = Math.max(0, Math.min(2, Math.floor(Number(S.bedEvent) || 0)));
+  S.bedEventT = Math.max(0, Math.min(90, Number(S.bedEventT) || 0));
+  if (S.bedEvent === 0) S.bedEventT = 0;
+  S.bedSpreadT = Math.max(0, Math.min(30, Number(S.bedSpreadT) || 0));
+  const rng = Math.floor(Number(S.bedRng) || 0);
+  S.bedRng = rng > 0 ? rng : 12345;
+}
+function bedRoll() {
+  S.bedRng = ((Math.floor(Number(S.bedRng) || 0) * 1664525) + 1013904223) >>> 0;
+  return (S.bedRng >>> 16) % 100;
+}
+function bedPushEv(code, idx, aux) {
+  if (bedEvents.length < 16) bedEvents.push({ code, idx, aux });
+}
+function bedGainXp(amt) {
+  const before = bedLevelForXp(S.bedXp || 0);
+  S.bedXp = Math.max(0, (S.bedXp || 0) + amt);
+  const now = bedLevelForXp(S.bedXp);
+  if (now > before) bedPushEv(6, -1, now);
+}
+function bedQuestCheck() {
+  if (S.bedQuest === 0 && S.bedQuestIgn >= 1) { S.bedQuest = 1; bedPushEv(7, -1, 1); }
+  if (S.bedQuest === 1 && S.bedBurnTotal >= 3) { S.bedQuest = 2; bedPushEv(7, -1, 2); }
+  if (S.bedQuest === 2 && (S.bedQuestFlags & 1) && bedBurningCount() === 0 && S.bedBurnTotal >= 3) {
+    S.bedQuest = 3; bedPushEv(7, -1, 3);
+  }
+}
+function bedIgniteNow(idx, spread) {
+  if (idx < 0 || idx > 7 || S.bedSt[idx] !== 0) return false;
+  if (bedBurningCount() >= BED_MAX_BURNING) return false;
+  const lv = bedLevelForXp(S.bedXp || 0);
+  S.bedSt[idx] = 1;
+  S.bedTm[idx] = bedBurnSeconds(lv);
+  S.bedIgnTotal = (S.bedIgnTotal || 0) + 1;
+  S.bedQuestIgn = (S.bedQuestIgn || 0) + 1;
+  bedPushEv(spread ? 2 : 1, idx, 0);
+  bedGainXp(bedXpIgnite(lv));
+  if (bedBurningCount() >= 2 && !(S.bedQuestFlags & 1)) {
+    S.bedQuestFlags = (S.bedQuestFlags || 0) | 1;
+    bedPushEv(10, idx, bedBurningCount());
+  }
+  bedQuestCheck();
+  return true;
+}
+function bedHoldReset() { bedIgniteIdx = -1; bedIgniteProg = 0; }
+function bedHoldTick(idx, dt) {
+  if (!(dt > 0)) return false;
+  if (idx < 0 || idx > 7 || S.bedSt[idx] !== 0) { bedHoldReset(); return false; }
+  if (bedBurningCount() >= BED_MAX_BURNING) { bedHoldReset(); return false; }
+  if (bedIgniteIdx !== idx) { bedIgniteIdx = idx; bedIgniteProg = 0; }
+  bedIgniteProg += dt;
+  if (bedIgniteProg < bedIgniteSeconds(bedLevelForXp(S.bedXp || 0))) return false;
+  const ok = bedIgniteNow(idx, false);
+  bedHoldReset();
+  return ok;
+}
+function bedHoldProgress() {
+  if (bedIgniteIdx < 0) return 0;
+  const need = bedIgniteSeconds(bedLevelForXp(S.bedXp || 0));
+  return need > 0 ? Math.max(0, Math.min(1, bedIgniteProg / need)) : 1;
+}
+function bedExtinguish(idx) {
+  if (idx < 0 || idx > 7 || S.bedSt[idx] !== 1) return false;
+  S.bedSt[idx] = 2;
+  S.bedTm[idx] = 0;
+  if (bedIgniteIdx === idx) bedHoldReset();
+  bedPushEv(4, idx, 0);
+  bedQuestCheck();
+  return true;
+}
+function bedRepair(idx) {
+  if (idx < 0 || idx > 7 || S.bedSt[idx] !== 2) return false;
+  S.bedSt[idx] = 0;
+  S.bedTm[idx] = 0;
+  bedPushEv(5, idx, 0);
+  return true;
+}
+function bedTryEventPay() {
+  if (S.bedEvent !== 1) return false;
+  S.bedEvent = 2;
+  S.bedEventT = 60;
+  return true;
+}
+function bedBurnOut(idx) {
+  const lv = bedLevelForXp(S.bedXp || 0);
+  const pay = bedInsurance(lv);
+  S.bedSt[idx] = 2;
+  S.bedTm[idx] = 0;
+  S.bedBurnTotal = (S.bedBurnTotal || 0) + 1;
+  S.bedQuestBurnt = (S.bedQuestBurnt || 0) + 1;
+  bedPushEv(3, idx, pay);
+  bedGainXp(bedXpBurnout(lv));
+  if (S.bedEvent === 0 && bedRoll() < 45) {
+    S.bedEvent = 1;
+    S.bedEventT = 45;
+    bedPushEv(8, -1, 0);
+  }
+  bedQuestCheck();
+}
+function bedTick(dt) {
+  if (!(dt > 0)) return;
+  for (let i = 0; i < 8; i++) {
+    if (S.bedSt[i] !== 1) continue;
+    S.bedTm[i] -= dt;
+    if (S.bedTm[i] <= 0) bedBurnOut(i);
+  }
+  if (bedBurningCount() > 0) {
+    S.bedSpreadT = (S.bedSpreadT || 0) + dt;
+    const step = bedSpreadSeconds(bedLevelForXp(S.bedXp || 0));
+    while (S.bedSpreadT >= step) {
+      S.bedSpreadT -= step;
+      let done = false;
+      for (let i = 0; i < 8 && !done; i++) {
+        if (S.bedSt[i] !== 1) continue;
+        let best = -1, bestD = 2.6 * 2.6;
+        for (let j = 0; j < 8; j++) {
+          if (S.bedSt[j] !== 0) continue;
+          const dx = BED_GEOM[j][0] - BED_GEOM[i][0];
+          const dz = BED_GEOM[j][1] - BED_GEOM[i][1];
+          const d = dx * dx + dz * dz;
+          if (d < bestD) { bestD = d; best = j; }
+        }
+        if (best >= 0 && bedIgniteNow(best, true)) done = true;
+      }
+      if (bedBurningCount() >= BED_MAX_BURNING) { S.bedSpreadT = 0; break; }
+    }
+  } else {
+    S.bedSpreadT = 0;
+  }
+  if (S.bedEvent === 1) {
+    S.bedEventT -= dt;
+    if (S.bedEventT <= 0) {
+      S.bedEvent = 2;
+      S.bedEventT = 60;
+      bedPushEv(9, -1, 0);
+    }
+  } else if (S.bedEvent === 2) {
+    S.bedEventT -= dt;
+    if (S.bedEventT <= 0) { S.bedEvent = 0; S.bedEventT = 0; }
+  }
+}
+// === BEDARSON-LOGIK END ===
+
+// ---- Betten anzuenden / Brandstifter (Web-Adapter: 3D, Zeugen, HUD) ----
+let bedWitnessMsgT = 0;
+function bedMarkWitnesses() {
+  let anyNew = false;
+  for (const obj of settledPeople) {
+    const u = obj && obj.userData;
+    if (!u || u.dead) continue;
+    const d = Math.hypot(player.position.x - obj.position.x, player.position.z - obj.position.z);
+    if (d < 5 && !(u.aggro > 0)) {
+      u.aggro = 6;
+      anyNew = true;
+    } else if (d < 5) {
+      u.aggro = Math.max(u.aggro || 0, 6);
+    }
+  }
+  if (anyNew && bedWitnessMsgT <= 0) {
+    bedWitnessMsgT = 6;
+    toast('Die Bewohner sind sauer! Dein Bett brennt – ihre Nachtruhe auch.', 'bad');
+    playTone('bad');
+    console.log('[bedarson] witnesses angry');
+  }
+}
+function applyBedEvents() {
+  if (!bedEvents.length) return;
+  const evs = bedEvents;
+  bedEvents = [];
+  for (const ev of evs) {
+    if (ev.code === 1) {
+      toast('Bettbrand im Schlafraum! Die Matte brennt wie ein Kamin. E am Bett löscht.', 'bad');
+      playTone('bad');
+      console.log('[bedarson] ignited idx=' + ev.idx + ' xp=' + (S.bedXp || 0));
+      bedMarkWitnesses();
+      if (typeof mobProvokeWeb === 'function') mobProvokeWeb(MOB_KIND_FIRE, BED_GEOM[ev.idx][0], BED_GEOM[ev.idx][1], 1); // INTEGRATION D->G: Anzuenden heizt die Meute auf
+    } else if (ev.code === 2) {
+      toast('Kettenbrand! Das Feuer springt von Bett zu Bett.', 'bad');
+      playTone('bad');
+      console.log('[bedarson] chain ignited idx=' + ev.idx);
+      bedMarkWitnesses();
+      if (typeof mobProvokeWeb === 'function') mobProvokeWeb(MOB_KIND_FIRE, BED_GEOM[ev.idx][0], BED_GEOM[ev.idx][1], 2); // INTEGRATION D->G: Kettenbrand heizt die Meute staerker auf
+    } else if (ev.code === 3) {
+      if (ev.aux > 0) {
+        applyEffects({ geld: ev.aux });
+        toast('Bett ausgebrannt. Versicherung zahlt ' + ev.aux + ' EUR. Was für ein Zufall.', 'gold');
+        playTone('coin');
+      } else {
+        toast('Bett ausgebrannt. Nur Asche bleibt übrig – Reparatur 20 EUR mit E am Bett.', 'bad');
+        playTone('bad');
+      }
+      console.log('[bedarson] burnt out idx=' + ev.idx + ' pay=' + ev.aux + ' xp=' + (S.bedXp || 0));
+    } else if (ev.code === 4) {
+      toast('Feuer gelöscht. Held des Landkreises – jetzt kostet die Matte 20 EUR Reparatur.', 'ok');
+      playTone('ok');
+      console.log('[bedarson] extinguished idx=' + ev.idx);
+    } else if (ev.code === 5) {
+      toast('Bett repariert: frische Matte vom Discounter. Wie unberührt – fast.', 'ok');
+      playTone('ok');
+      console.log('[bedarson] repaired idx=' + ev.idx + ' geld=' + S.geld);
+    } else if (ev.code === 6) {
+      toast('Brandstifter Level ' + ev.aux + ': Perk ' + bedPerkName(ev.aux) + ' freigeschaltet. Der Landkreis notiert das.', 'gold');
+      playTone('coin');
+      console.log('[bedarson] level up level=' + ev.aux + ' perk=' + bedPerkName(ev.aux) + ' xp=' + (S.bedXp || 0));
+    } else if (ev.code === 7) {
+      const stage = ev.aux;
+      if (stage >= 1 && stage <= 3) {
+        applyEffects({ geld: BED_QUEST_REWARD[stage - 1] });
+        if (stage === 1) toast('Auftrag Brandstifter 1/3 fertig: 1 Bett angezündet. Weiter: 3 Betten ausbrennen lassen.', 'gold');
+        else if (stage === 2) toast('Auftrag Brandstifter 2/3 fertig: 3 Betten Asche. Jetzt: Kettenbrand überleben.', 'gold');
+        else toast('Auftrag Brandstifter 3/3 fertig: Kettenbrand überstanden. Du bist der Pirat des Feuers.', 'gold');
+        playTone('coin');
+        console.log('[bedarson] quest done stage=' + stage + ' reward=' + BED_QUEST_REWARD[stage - 1]);
+      }
+    } else if (ev.code === 8) {
+      toast('Feuerwehrinspektor da! ' + BED_EVENT_PAY + ' EUR Kasse am Bett oder ' + BED_EVENT_FINE + ' EUR Busse in 45 Sekunden.', 'bad');
+      playTone('bad');
+      console.log('[bedarson] inspector arrived');
+    } else if (ev.code === 9) {
+      applyEffects({ geld: -BED_EVENT_FINE });
+      S.ruf = Math.max(0, Math.min(100, (S.ruf || 0) - 6));
+      toast('Busse wegen Brandgeruch: ' + BED_EVENT_FINE + ' EUR und Ruf-Minus. Der Inspektor war schneller als du.', 'bad');
+      playTone('bad');
+      console.log('[bedarson] inspector fine geld=' + S.geld + ' ruf=' + S.ruf);
+    } else if (ev.code === 10) {
+      console.log('[bedarson] chain start burning=' + ev.aux);
+    }
+  }
+  saveState();
+  updateHUD();
+}
+function syncBedArsonVisuals() {
+  const t = elapsedGlobal || 0;
+  for (let i = 0; i < 8; i++) {
+    const fx = bedFx[i];
+    if (!fx) continue;
+    const st = (S.bedSt || [])[i] || 0;
+    fx.char.visible = st === 2;
+    const burning = st === 1;
+    fx.flame1.visible = burning;
+    fx.flame2.visible = burning;
+    fx.smoke1.visible = burning;
+    fx.smoke2.visible = burning;
+    if (burning) {
+      const f1 = 0.85 + 0.3 * Math.sin(t * 11 + i * 1.7);
+      const f2 = 0.85 + 0.3 * Math.sin(t * 13 + i * 2.3 + 1);
+      fx.flame1.scale.set(f1, 0.9 + 0.35 * Math.sin(t * 12 + i), f1);
+      fx.flame2.scale.set(f2, 0.9 + 0.35 * Math.sin(t * 10 + i * 2), f2);
+      fx.smoke1.position.y = 1.45 + ((t * 0.35 + i * 0.31) % 1.1);
+      fx.smoke1.position.x = 0.15 + 0.1 * Math.sin(t * 0.9 + i);
+      fx.smoke2.position.y = 1.7 + ((t * 0.28 + i * 0.53) % 1.1);
+      fx.smoke2.position.x = -0.1 + 0.1 * Math.cos(t * 0.7 + i);
+    }
+  }
+}
+function bedContextHint() {
+  if (!player || B.driving) return null;
+  if (combatLive.bout.active || williPanelIsOpen()) return null; // INTEGRATION: Bout/Laden haben Vorrang in der Hinweiszeile
+  const idx = bedNearestBed(player.position.x, player.position.z, 2.2);
+  if (idx < 0) return null;
+  if (S.bedEvent === 1) return { label: 'Inspektor', hint: 'E: ' + BED_EVENT_PAY + ' EUR Kasse geben' };
+  const st = S.bedSt[idx];
+  if (st === 1) return { label: 'Löschen', hint: 'E: Feuer löschen' };
+  if (st === 2) return { label: 'Reparieren', hint: 'E: Bett reparieren ' + BED_REPAIR_COST + ' EUR' };
+  if (bedBurningCount() >= BED_MAX_BURNING) return { label: 'Brandstifter-Pause', hint: '4 Betten brennen schon – genug für heute' };
+  if (bedIgniteIdx === idx) return { label: 'Anzünden', hint: 'E halten · ' + Math.round(bedHoldProgress() * 100) + '%' };
+  return { label: 'Anzünden', hint: 'E halten: Bett anzünden' };
+}
+function tryBedArsonInteract() {
+  if (B.driving) return false;
+  if (combatLive.bout.active) return false; // INTEGRATION: im Boxkampf gehoert E dem Ring, nicht den Betten
+  const idx = bedNearestBed(player.position.x, player.position.z, 2.2);
+  if (idx < 0) return false;
+  if (S.bedEvent === 1) {
+    if (S.geld >= BED_EVENT_PAY) {
+      S.geld -= BED_EVENT_PAY;
+      bedTryEventPay();
+      toast('Inspektor abgefertigt: Der Geruch war nur Pizza. ' + BED_EVENT_PAY + ' EUR Kasse.', 'gold');
+      playTone('coin');
+      console.log('[bedarson] inspector paid geld=' + S.geld);
+    } else {
+      toast('Inspektor will ' + BED_EVENT_PAY + ' EUR – Geld reicht nicht. Die Busse droht.', 'bad');
+      playTone('bad');
+    }
+    saveState();
+    updateHUD();
+    return true;
+  }
+  const st = S.bedSt[idx];
+  if (st === 1) {
+    if (bedExtinguish(idx)) {
+      applyBedEvents();
+      saveState();
+      updateHUD();
+    }
+    return true;
+  }
+  if (st === 2) {
+    if (S.geld < BED_REPAIR_COST) {
+      toast('Reparatur kostet ' + BED_REPAIR_COST + ' EUR. Geld reicht nicht – Asche bleibt Asche.', 'bad');
+      playTone('bad');
+      return true;
+    }
+    S.geld -= BED_REPAIR_COST;
+    if (bedRepair(idx)) {
+      applyBedEvents();
+      saveState();
+      updateHUD();
+    }
+    return true;
+  }
+  if (bedBurningCount() >= BED_MAX_BURNING) {
+    toast('Brandstifter-Pause: Vier Betten brennen schon. Der Landkreis dankt.', 'bad');
+    playTone('bad');
+    return true;
+  }
+  bedIgniteIdx = idx;
+  bedIgniteProg = 0;
+  toast('Anzünden läuft – E halten. Zeugen finden das gar nicht komisch.', '');
+  return true;
+}
+function updateBedArson(dt) {
+  if (!(dt > 0)) return;
+  if (bedWitnessMsgT > 0) bedWitnessMsgT -= dt;
+  if (bedIgniteIdx >= 0) {
+    const bp = BED_GEOM[bedIgniteIdx];
+    const nearHeld = bp && keys.has('KeyE') && !B.driving && !combatLive.bout.active && !williPanelIsOpen() // INTEGRATION: kein Halte-Anzuenden im Bout/offenen Laden
+      && Math.hypot(player.position.x - bp[0], player.position.z - bp[1]) <= 2.2;
+    if (nearHeld) bedHoldTick(bedIgniteIdx, dt);
+    else bedHoldReset();
+  }
+  bedTick(dt);
+  applyBedEvents();
+  syncBedArsonVisuals();
+}
+function ensureBedArsonChip() {
+  if ($('resBedArson')) return;
+  const rufEl = $('resRuf');
+  if (!rufEl || !rufEl.parentNode) return;
+  const chip = document.createElement('span');
+  chip.className = 'chip';
+  chip.id = 'resBedArson';
+  chip.style.borderLeft = '4px solid #e07b24';
+  chip.textContent = 'Brandstifter';
+  rufEl.parentNode.insertBefore(chip, rufEl.nextSibling);
+}
+// ---- Ende Betten anzuenden (Web-Adapter) ----
 
 function corpseNear() {
   let best = null;
@@ -5953,6 +7532,28 @@ window.__asylUltimate = {
   checkStory: () => checkStory()
 };
 
+// COMBAT-EXPANSION Test-Hook (Spiegel PS2-Selbsttest).
+window.__asylCombat = {
+  snapshot: () => ({
+    slot: S.weaponSlot, weapon: WEAPON_NAMES[S.weaponSlot],
+    owned: WEAPON_NAMES.map((n, idx) => weaponOwned(idx)),
+    stamina: Math.round(combatLive.stamina), combo: combatLive.comboIdx,
+    guard: combatLive.guard, elektroCharge: S.elektroCharge || 0, ammo: S.ammo,
+    boxWins: S.boxWins || 0, boxLosses: S.boxLosses || 0, buys: S.combatBuys || 0,
+    geld: S.geld, hp: Math.round(playerHp),
+    bout: { active: combatLive.bout.active, mode: combatLive.bout.mode,
+      target: combatLive.bout.obj ? (combatLive.bout.obj.userData.fighterKind || 'bewohner') : null }
+  }),
+  punch: () => { attackWeb(); return window.__asylCombat.snapshot(); },
+  guard: (on) => { mouseGuard = !!on; return window.__asylCombat.snapshot(); },
+  tick: (dt) => { updateCombat(Math.max(0, Number(dt) || 0)); return window.__asylCombat.snapshot(); },
+  startBout: () => { startCombatBout(); return window.__asylCombat.snapshot(); },
+  endBout: (won) => { endCombatBout(!!won); return window.__asylCombat.snapshot(); },
+  buy: (slot) => { buyCombatWeapon(Number(slot)); return window.__asylCombat.snapshot(); },
+  select: (slot) => { selectWeaponSlot(Number(slot)); return window.__asylCombat.snapshot(); }
+};
+console.log('[combat] hook __asylCombat ready');
+
 // Landkreis-Förderung: drei Stufen mit Antrag im Shop. Sobald eine
 // Stufe läuft, wirkt sie sofort auf Einkommen und Steuerlast.
 function grantMult() { return grantMultFor(S.grants); }
@@ -6555,12 +8156,23 @@ function clampState() {
   S.seminarCheckins = Math.max(0, Math.floor(S.seminarCheckins || 0));
   S.dayNum = Math.max(1, Math.floor(S.dayNum || 1));
   S.ammo = Math.max(0, Math.min(MAG_SIZE, Math.floor(S.ammo || 0)));
+  S.elektroCharge = Math.max(0, Math.min(100, Math.floor(Number(S.elektroCharge) || 0))); // COMBAT-EXPANSION
+  S.boxWins = Math.max(0, Math.floor(S.boxWins || 0));
+  S.boxLosses = Math.max(0, Math.floor(S.boxLosses || 0));
+  S.combatBuys = Math.max(0, Math.floor(S.combatBuys || 0));
+  S.weaponSlot = Math.max(0, Math.min(7, Math.floor(S.weaponSlot || 0)));
+  if (!weaponOwned(S.weaponSlot)) S.weaponSlot = 0;
   S.bulliCargoLv = Math.max(0, Math.min(3, Math.floor(S.bulliCargoLv || 0)));
   S.bulliTankLv = Math.max(0, Math.min(3, Math.floor(S.bulliTankLv || 0)));
   S.bulliTurboLv = Math.max(0, Math.min(3, Math.floor(S.bulliTurboLv || 0)));
   if (!S.grants || typeof S.grants !== 'object') S.grants = { g1: false, g2: false, g3: false };
   S.wantedStars = wantedClampStars(S.wantedStars);
   S.wantedCalmT = Math.max(0, Number(S.wantedCalmT) || 0);
+  S.mobMood = Number.isFinite(Number(S.mobMood)) ? Math.max(0, Math.min(100, Number(S.mobMood))) : 0;
+  if (!S.mobGrudge || typeof S.mobGrudge !== 'object' || Array.isArray(S.mobGrudge)) S.mobGrudge = {};
+  if (!Array.isArray(S.mobMembers)) S.mobMembers = [];
+  S.mobChain = Math.max(0, Math.min(12, Math.floor(Number(S.mobChain) || 0)));
+  S.mobHotT = Number.isFinite(Number(S.mobHotT)) ? Math.max(0, Math.min(999, Number(S.mobHotT))) : 999;
   if (!S.facilities || typeof S.facilities !== 'object') S.facilities = { solardach: false, sprachkurs: false, garten: false, wallbox: false };
   for (const d of FACILITY_DEFS) S.facilities[d.id] = !!S.facilities[d.id];
   S.bulliFuel = Math.max(0, Math.min(bulliFuelCapForLv(S.bulliTankLv), Number(S.bulliFuel ?? 70)));
@@ -6572,6 +8184,7 @@ function clampState() {
   }
   const eb = Number(S.essenceBonus) || 0;
   S.essenceBonus = Math.max(-0.9, Math.min(0.6, eb));
+  normalizeBedArsonState(); // Feature d-beds: Bett-Brand immer gueltig
 }
 
 function applyEffects(origFx) {
@@ -6689,6 +8302,19 @@ function updateHUD() {
     elKot.style.display = S.kotActive ? '' : 'none';
     setText(elKot, 'kot', 'KOT: ' + kotPileCount());
   }
+  ensureBedArsonChip(); // Feature d-beds
+  const elBed = $('resBedArson');
+  if (elBed) {
+    const burningNow = bedBurningCount();
+    const showBed = (S.bedXp || 0) > 0 || burningNow > 0;
+    elBed.style.display = showBed ? '' : 'none';
+    if (showBed) {
+      setText(elBed, 'bedArson', burningNow > 0
+        ? 'Brandstifter Lv' + bedLevelForXp(S.bedXp || 0) + ' · Bettbrand: ' + burningNow
+        : 'Brandstifter Lv' + bedLevelForXp(S.bedXp || 0) + ' · ' + (S.bedXp || 0) + ' XP · Auftrag ' + (S.bedQuest || 0) + '/3');
+      elBed.title = 'Betten anzünden: E halten am Bett. Ausgebrannt = Reparatur 20 EUR und weniger Einnahmen.';
+    }
+  }
   setText(elResidents, 'residents', `Bewohner ${settledPeople.length}/${capacity()}`);
   setText(elHappy, 'happy', `Zufrieden ${S.zufrieden}%`);
   setText(elTax, 'tax', `Steuer ${fmtWeekSecs(S.weekLeft)} (W${S.weekNum})`);
@@ -6705,6 +8331,7 @@ function updateHUD() {
   const elPassive = $('resPassive');
   if (elPassive) setText(elPassive, 'passive', `Passiv +${Math.round(staffPassivePerMin())} €/min · x${milestoneMult().toFixed(2)}`);
   ensureEssenceChip();
+  updateMobPanel(); // GTA-MOB HUD-Leiste (dynamisch, versteckt bei Ruhe)
   const elEssenceChip = $('resEssence');
   if (elEssenceChip) {
     setText(elEssenceChip, 'essenceChip', `Essence ${essenceStars().toFixed(1)}*`);
@@ -6806,6 +8433,27 @@ function updateHUD() {
     const spot = nearPrivSpot();
     label = spot.kind === 'haus' ? 'Zuhause' : 'Privatauto';
     hint = spot.hint;
+    cls = 'ready';
+  } else if (williPanelIsOpen()) { // INTEGRATION: Laden/Bout/Willi-Hinweise vor dem Bett-Hinweis
+    label = 'Waffenladen';
+    hint = 'X oder E an Willi = schließen · Kauf über Buttons';
+    cls = 'ready';
+  } else if (combatLive.bout.active) {
+    label = combatLive.bout.mode === 'knife' ? 'Messerduell' : 'Boxkampf';
+    hint = 'F schlägt · Shift Guard · Alt ausweichen · E am Ring = aufgeben';
+    cls = 'ready';
+  } else if (!channel && !paperChannel && distTo(player, WILLI_POS.x, WILLI_POS.z) <= 2.6) {
+    label = 'Waffen-Willi';
+    hint = 'E = Laden öffnen/schließen (X schließt)';
+    cls = 'ready';
+  } else if (!channel && !paperChannel && bedContextHint()) { // Feature d-beds: Bett-Kontext
+    const bh = bedContextHint();
+    label = bh.label;
+    hint = bh.hint;
+    cls = 'ready';
+  } else if (!channel && !paperChannel && distTo(player, RING_POS.x, RING_POS.z) <= 2.4) { // INTEGRATION: Ring-Hinweis hinter dem Bett-Hinweis (Ueberlappungsstreifen am Westbett tut Betten)
+    label = 'Boxring';
+    hint = 'E = Kampf starten (Waffe 1, 2 oder 6)';
     cls = 'ready';
   } else if (kotNearIndex() >= 0 && !channel && !paperChannel) {
     label = 'Wegwischen';
@@ -6984,6 +8632,11 @@ function tryStartChannel(by, actor, silent = false) {
 function playerInteract() {
   if (westeTryDefuse()) return;
   if (rouletteScuffleTapOnInteract()) return;
+  if (williPanelIsOpen()) { // INTEGRATION: offener Waffenladen blockiert Welt-E (kein Doppeltrigger)
+    if (tryWaffenStandInteract()) return; // E an Willi schliesst den Laden wieder
+    toast('Waffenladen ist offen: X oder E an Willi schliesst ihn. Kaufen über die Buttons im Panel.', '');
+    return;
+  }
   if (currentInteriorId && !B.driving) {
     if (portalFadeBusy) return;
     if (nearInteriorExit()) { fadePortal(() => exitInteriorNow()); return; }
@@ -7015,6 +8668,9 @@ function playerInteract() {
   if (channel) return;
   if (tryDemenzInteract()) return;
   if (tryKotClean()) return;
+  if (tryBedArsonInteract()) return; // Feature d-beds: Betten anzuenden/loeschen/reparieren
+  if (tryWaffenStandInteract()) return; // COMBAT-EXPANSION: Waffen-Willi (E) (INTEGRATION: hinter Betten/Tueren, vor Leichen)
+  if (tryCombatRingInteract()) return; // COMBAT-EXPANSION: Boxring (E)
   if (tryCorpseInteract()) return;
   if (!S.hasGarlic && distTo(player, STATIONS.kitchen.spotX, STATIONS.kitchen.spotZ) <= 2.4) {
     S.hasGarlic = true;
@@ -7081,7 +8737,7 @@ function completeCurrentStage() {
 const settledMovers = [];
 
 function settleResident() {
-  const pay = payoutForResident();
+  const pay = Math.max(0, payoutForResident() - 2 * bedBurntCount()); // Feature d-beds: ausgebrannte Betten zahlen nicht voll
   S.geld += pay;
   S.residentsDone += 1;
   S.incrDeliveries = (S.incrDeliveries || 0) + 1;
@@ -8217,7 +9873,7 @@ function buildShop() {
   const head = document.createElement('button');
   head.type = 'button';
   head.disabled = true;
-  head.innerHTML = '<b>Baumarkt – Waffen</b><span>Für die Slots 2 bis 5 · Tasten 1–5 wechseln, F schlägt zu/schießt</span><span class="lvl"></span><span class="cost"></span>';
+  head.innerHTML = '<b>Baumarkt – Waffen</b><span>Slots 2–8 · Tasten 1–8 wechseln, F schlägt/schießt · Neu: Waffen-Willi-Shop an der Ostwand (E)</span><span class="lvl"></span><span class="cost"></span>';
   shop.appendChild(head);
   for (const slot of [1, 2, 3]) {
     const btn = document.createElement('button');
@@ -8421,9 +10077,207 @@ const roulette = {
   scuffle: null,
   lastResult: ''
 };
+// Casino-Den (Spiegel von gta_gambling_den.h auf der PS2): detaillierter
+// Hinterzimmer-Tisch mit Filz-Textur samt Zahlenraster, 37-Taschen-Rad,
+// Rotor und Kugel, Chipstapeln, Karten, Croupier und Spielern, nackter
+// Gluehbirne mit Licht und Neon-Schild. Nur sichtbar, wenn der Tisch
+// aktiv steht; Ergebnis und Regeln bleiben in rouletteSpin unveraendert.
+const rouletteDen = {
+  rotor: null, ball: null, figures: [], bulbMat: null, lampLight: null,
+  textures: [], pockets: 0, spinBoost: 0, ballAngle: 0, ballRadius: 0.305, rotorAngle: 0
+};
+function rouletteFeltTexture() {
+  return gtaCanvas(512, 256, (g, w, h) => {
+    g.fillStyle = '#136b36'; g.fillRect(0, 0, w, h);
+    for (let i = 0; i < 900; i++) {
+      g.fillStyle = i % 3 ? 'rgba(255,255,240,0.05)' : 'rgba(0,0,0,0.10)';
+      g.fillRect((i * 53) % w, (i * 97) % h, 3, 2);
+    }
+    const cols = 12, rows = 3, cw = w / cols, ch = 46, y0 = 10;
+    for (let col = 0; col < cols; col++) {
+      for (let row = 0; row < rows; row++) {
+        const num = col * 3 + row + 1;
+        const c = rouletteColorOf(num);
+        g.fillStyle = c === 'rot' ? '#a8231e' : '#1d1d22';
+        g.fillRect(col * cw + 2, y0 + row * ch + 2, cw - 4, ch - 4);
+        g.strokeStyle = '#e8e0c6'; g.lineWidth = 2;
+        g.strokeRect(col * cw + 2, y0 + row * ch + 2, cw - 4, ch - 4);
+        g.fillStyle = '#f5efdc';
+        g.font = '800 21px "Red Hat Display", Arial, sans-serif';
+        g.textAlign = 'center'; g.textBaseline = 'middle';
+        g.fillText(String(num), col * cw + cw / 2, y0 + row * ch + ch / 2 + 1);
+      }
+    }
+    const fy = 168, fh = 64, fw = w / 3;
+    const fields = [
+      ['#10703c', '0 - NULL 35:1'], ['#a8231e', 'ROT 1:1'], ['#1d1d22', 'SCHWARZ 1:1']
+    ];
+    fields.forEach(([farbe, text], k) => {
+      g.fillStyle = farbe; g.fillRect(k * fw + 3, fy, fw - 6, fh);
+      g.strokeStyle = '#e8e0c6'; g.lineWidth = 3;
+      g.strokeRect(k * fw + 3, fy, fw - 6, fh);
+      g.fillStyle = '#f5efdc';
+      g.font = '800 23px "Red Hat Display", Arial, sans-serif';
+      g.textAlign = 'center'; g.textBaseline = 'middle';
+      g.fillText(text, k * fw + fw / 2, fy + fh / 2 + 1);
+    });
+  });
+}
+function rouletteSignTexture() {
+  return gtaCanvas(512, 128, (g, w, h) => {
+    g.fillStyle = '#2a0f0c'; g.fillRect(0, 0, w, h);
+    g.strokeStyle = '#ff8a5c'; g.lineWidth = 6; g.strokeRect(10, 10, w - 20, h - 20);
+    g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillStyle = '#ffd9a8';
+    g.font = '800 42px "Red Hat Display", Arial, sans-serif';
+    g.fillText('ASYLANTEN-CASINO', w / 2, 46);
+    g.fillStyle = '#ff9d7a';
+    g.font = '700 21px "Red Hat Display", Arial, sans-serif';
+    g.fillText('ROULETTE - ROT/SCHWARZ 1:1 - NULL 35:1', w / 2, 94);
+  });
+}
+function rouletteFigure({ skin, torso, legs, hair = 0x2e2419 }) {
+  const grp = new THREE.Group();
+  box(grp, 0.13, 0.70, 0.14, mat(legs), -0.10, 0.35, 0);
+  box(grp, 0.13, 0.70, 0.14, mat(legs), 0.10, 0.35, 0);
+  box(grp, 0.34, 0.56, 0.20, mat(torso), 0, 0.98, 0);
+  box(grp, 0.24, 0.26, 0.24, mat(skin), 0, 1.42, 0);
+  box(grp, 0.26, 0.09, 0.26, mat(hair), 0, 1.58, 0);
+  const armL = box(grp, 0.09, 0.52, 0.10, mat(torso), -0.24, 0.98, 0.03);
+  const armR = box(grp, 0.09, 0.52, 0.10, mat(torso), 0.24, 0.98, 0.03);
+  grp.userData.armL = armL;
+  grp.userData.armR = armR;
+  return grp;
+}
+function rouletteMeshCount(root) {
+  let n = 0;
+  root.traverse((o) => { if (o.isMesh) n++; });
+  return n;
+}
+function buildRouletteDen() {
+  const woodTex = gtaCanvas(256, 256, (g, w, h) => drawWoodPattern(g, w, h));
+  const feltTex = rouletteFeltTexture();
+  const signTex = rouletteSignTexture();
+  rouletteDen.textures.push(woodTex, feltTex, signTex);
+  const woodMat = new THREE.MeshStandardMaterial({ map: woodTex, roughness: 0.8 });
+  const brassMat = new THREE.MeshStandardMaterial({ color: 0xc9a227, roughness: 0.32, metalness: 0.78 });
+  const feltMat = new THREE.MeshStandardMaterial({ map: feltTex, roughness: 0.95 });
+  const darkWood = mat(0x60422a);
+  const matRot = mat(0xb2221e), matSchwarz = mat(0x1d1d22), matGruen = mat(0x126b34);
+  // Tisch: Beine, Zarge, Holzplatte und gruene Filzplatte mit Layout.
+  [[-0.75, -0.42], [0.75, -0.42], [-0.75, 0.42], [0.75, 0.42]].forEach(([x, z]) =>
+    box(rouletteProp, 0.10, 0.78, 0.10, darkWood, x, 0.39, z));
+  box(rouletteProp, 1.6, 0.16, 0.07, woodMat, 0, 0.66, -0.42);
+  box(rouletteProp, 1.6, 0.16, 0.07, woodMat, 0, 0.66, 0.42);
+  box(rouletteProp, 0.07, 0.16, 0.9, woodMat, -0.75, 0.66, 0);
+  box(rouletteProp, 0.07, 0.16, 0.9, woodMat, 0.75, 0.66, 0);
+  box(rouletteProp, 1.7, 0.07, 1.1, woodMat, 0, 0.775, 0);
+  const felt = new THREE.Mesh(new THREE.PlaneGeometry(1.6, 1.0), feltMat);
+  felt.rotation.x = -Math.PI / 2;
+  felt.position.y = 0.815;
+  felt.receiveShadow = true;
+  rouletteProp.add(felt);
+  // Zahlenfelder und Wettfelder als glanzende Plaketten auf dem Filz.
+  for (let num = 1; num <= 36; num++) {
+    const col = Math.floor((num - 1) / 3), row = (num - 1) % 3;
+    const m = rouletteColorOf(num) === 'rot' ? matRot : matSchwarz;
+    box(rouletteProp, 0.055, 0.012, 0.095, m, 0.03 + col * 0.065, 0.828, -0.14 + row * 0.115);
+  }
+  box(rouletteProp, 0.20, 0.014, 0.12, matGruen, 0.07, 0.830, 0.375);
+  box(rouletteProp, 0.20, 0.014, 0.12, matRot, 0.30, 0.830, 0.375);
+  box(rouletteProp, 0.20, 0.014, 0.12, matSchwarz, 0.53, 0.830, 0.375);
+  // Rad: Holzkessel, Messingring, 37 Taschen, Rotor mit Spindel, Kugel.
+  const wheelG = new THREE.Group();
+  wheelG.position.set(-0.42, 0.81, 0);
+  rouletteProp.add(wheelG);
+  cyl(wheelG, 0.32, 0.34, 0.10, woodMat, 0, 0.05, 0);
+  const rim = new THREE.Mesh(new THREE.TorusGeometry(0.285, 0.022, 10, 40), brassMat);
+  rim.rotation.x = Math.PI / 2;
+  rim.position.y = 0.11;
+  rim.castShadow = true;
+  wheelG.add(rim);
+  for (let idx = 0; idx < ROULETTE_POCKET_ORDER.length; idx++) {
+    const a = idx * Math.PI * 2 / ROULETTE_POCKET_ORDER.length;
+    const c = rouletteColorOf(ROULETTE_POCKET_ORDER[idx]);
+    const m = c === 'gruen' ? matGruen : c === 'rot' ? matRot : matSchwarz;
+    box(wheelG, 0.095, 0.035, 0.040, m, Math.cos(a) * 0.235, 0.115, Math.sin(a) * 0.235, -a);
+    rouletteDen.pockets++;
+  }
+  const rotor = new THREE.Group();
+  rotor.position.y = 0.17;
+  wheelG.add(rotor);
+  rouletteDen.rotor = rotor;
+  for (let k = 0; k < 4; k++) {
+    const a = k * Math.PI / 2;
+    box(rotor, 0.42, 0.030, 0.055, brassMat, Math.cos(a) * 0.11, 0, Math.sin(a) * 0.11, -a);
+  }
+  cyl(rotor, 0.055, 0.065, 0.05, brassMat, 0, 0.01, 0);
+  cyl(rotor, 0.020, 0.020, 0.13, brassMat, 0, 0.08, 0);
+  const knob = new THREE.Mesh(new THREE.SphereGeometry(0.035, 14, 10), brassMat);
+  knob.position.y = 0.165;
+  knob.castShadow = true;
+  rotor.add(knob);
+  const ball = new THREE.Mesh(new THREE.SphereGeometry(0.030, 14, 10), mat(0xf5f0e1));
+  ball.position.set(0.305, 0.16, 0);
+  ball.castShadow = true;
+  wheelG.add(ball);
+  rouletteDen.ball = ball;
+  // Chips, Karten, Wuerfel, Ascher und Flasche (Landkreis-Charme).
+  const chipStacks = [[0.62, -0.30, 0xb2221e], [0.71, -0.17, 0x22242a], [0.54, -0.44, 0xd4aa3c]];
+  for (const [sx, sz, farbe] of chipStacks) {
+    for (let k = 0; k < 3; k++) cyl(rouletteProp, 0.045, 0.045, 0.016, mat(farbe), sx, 0.832 + k * 0.017, sz);
+  }
+  cyl(rouletteProp, 0.040, 0.040, 0.014, matRot, 0.30, 0.826, -0.46);
+  cyl(rouletteProp, 0.040, 0.040, 0.014, matSchwarz, 0.38, 0.826, -0.47);
+  cyl(rouletteProp, 0.040, 0.040, 0.014, mat(0xd4aa3c), 0.66, 0.826, 0.42);
+  box(rouletteProp, 0.11, 0.008, 0.16, mat(0xf0ece0), 0.68, 0.824, 0.30, 0.4);
+  box(rouletteProp, 0.11, 0.008, 0.16, mat(0xf0ece0), 0.74, 0.825, 0.22, -0.3);
+  box(rouletteProp, 0.11, 0.008, 0.16, mat(0xebe6d7), 0.60, 0.823, 0.38, 0.9);
+  box(rouletteProp, 0.040, 0.040, 0.040, mat(0xebe6d7), 0.78, 0.845, 0.05, 0.3);
+  box(rouletteProp, 0.040, 0.040, 0.040, mat(0xebe6d7), 0.72, 0.845, -0.02, -0.5);
+  cyl(rouletteProp, 0.055, 0.065, 0.024, mat(0x2d2d30), 0.74, 0.832, 0.44);
+  box(rouletteProp, 0.11, 0.012, 0.012, mat(0xf0ece0), 0.77, 0.850, 0.40, 0.7);
+  cyl(rouletteProp, 0.045, 0.050, 0.18, mat(0x1e5a32), -0.02, 0.905, 0.40);
+  cyl(rouletteProp, 0.016, 0.030, 0.07, mat(0x1e5a32), -0.02, 1.02, 0.40);
+  // Croupier und drei Spieler um den Tisch (wippen und wedeln mit).
+  const figDefs = [
+    { x: 0.05, z: -1.02, skin: 0xd8b296, torso: 0x1c1c20, legs: 0x28282c },
+    { x: -0.58, z: 0.92, skin: 0xbe9676, torso: 0x666848, legs: 0x464034 },
+    { x: 0.48, z: 0.92, skin: 0xd8b296, torso: 0x78583a, legs: 0x34343a },
+    { x: 1.12, z: 0.02, skin: 0xa87c60, torso: 0x606e7c, legs: 0x3c3a32 }
+  ];
+  figDefs.forEach((def, i) => {
+    const fig = rouletteFigure(def);
+    fig.position.set(def.x, 0, def.z);
+    fig.rotation.y = Math.atan2(-def.x, -def.z);
+    rouletteProp.add(fig);
+    rouletteDen.figures.push({
+      group: fig, armL: fig.userData.armL, armR: fig.userData.armR, phase: i * 1.7
+    });
+  });
+  // Haengende Gluehbirne mit Lichtkegel und Neon-Schild (Hinterzimmer).
+  cyl(rouletteProp, 0.016, 0.016, 0.95, mat(0x1e1e1e), 0, 2.62, 0);
+  cyl(rouletteProp, 0.07, 0.21, 0.17, mat(0x18452a), 0, 2.12, 0);
+  const bulbMat = new THREE.MeshBasicMaterial({ color: 0xffd98a });
+  const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.060, 14, 10), bulbMat);
+  bulb.position.set(0, 2.00, 0);
+  rouletteProp.add(bulb);
+  rouletteDen.bulbMat = bulbMat;
+  const lampLight = new THREE.PointLight(0xffc98a, 8, 6.5, 1.8);
+  lampLight.position.set(0, 2.00, 0);
+  rouletteProp.add(lampLight);
+  rouletteDen.lampLight = lampLight;
+  box(rouletteProp, 1.78, 0.46, 0.05, mat(0x2a0f0c), 0, 2.02, -1.28);
+  const sign = new THREE.Mesh(
+    new THREE.PlaneGeometry(1.7, 0.42),
+    new THREE.MeshBasicMaterial({ map: signTex })
+  );
+  sign.position.set(0, 2.02, -1.25);
+  rouletteProp.add(sign);
+  console.log(`[roulette-den] built meshes=${rouletteMeshCount(rouletteProp)} pockets=${rouletteDen.pockets} textures=${rouletteDen.textures.length}`);
+}
 const rouletteProp = new THREE.Group();
-box(rouletteProp, 1.7, 1.0, 1.1, 0x136b36, 0, 0.5, 0);
-cyl(rouletteProp, 0.38, 0.44, 0.16, 0xc9a227, 0, 1.08, 0);
+buildRouletteDen();
 const rouletteMarker = new THREE.Mesh(
   new THREE.RingGeometry(0.55, 0.74, 32),
   new THREE.MeshBasicMaterial({ color: 0x7dff9a, transparent: true, opacity: 0.9, side: THREE.DoubleSide })
@@ -8466,6 +10320,7 @@ function rouletteCycleStake() {
 }
 function rouletteEndTable() {
   roulette.active = false;
+  rouletteDen.spinBoost = 0;
   roulette.spotIdx = -1;
   roulette.scuffle = null;
   roulette.aggr = 0;
@@ -8562,6 +10417,7 @@ function rouletteSpin(forcedNum) {
   if (ret > 0) S.geld += Math.round(ret * milestoneMult());
   if (net > 0) {
     roulette.aggr = Math.max(0, Math.min(100, roulette.aggr + rouletteAggrGain(stake, net)));
+    mobProvokeWeb(MOB_KIND_ROULETTE_WIN, player.position.x, player.position.z, net >= 200 ? 2 : 1); // GTA-MOB Roulette-Gewinn
   }
   const colName = col === 'gruen' ? 'Grün' : col === 'rot' ? 'Rot' : 'Schwarz';
   const betName = rouletteBetLabel(bet);
@@ -8584,6 +10440,9 @@ function rouletteSpin(forcedNum) {
     playTone('bad');
     console.log(`[roulette] scuffle start aggr=${roulette.aggr} need=${ROULETTE_CFG.abwehrTaps}`);
   }
+  rouletteDen.spinBoost = 2.4;
+  rouletteDen.ballRadius = 0.305;
+  console.log(`[roulette-den] spin boost num=${num} pockets=${rouletteDen.pockets}`);
   roulettePanelSig = '';
   renderRoulettePanel();
   saveState();
@@ -8609,6 +10468,7 @@ function rouletteResolveScuffle() {
   roulette.scuffle = null;
   if (taps >= need) {
     roulette.aggr = 0;
+    mobCalmWeb(6, 4, 'ROULETTE-ABWEHR');
     roulette.lastResult = 'Abwehr geschafft – Gewinn bleibt! Weiter spielen oder gehen.';
     toast(roulette.lastResult, 'ok');
     playTone('ok');
@@ -8623,6 +10483,7 @@ function rouletteResolveScuffle() {
   S.geld -= robbed;
   S.playerDirtyTimer = ROULETTE_CFG.beschmutztSek;
   S.ruf = Math.max(0, Math.min(100, S.ruf - 6));
+  mobProvokeWeb(MOB_KIND_DISTURBANCE, player.position.x, player.position.z, 1); // GTA-MOB: kein Extra-Geld, nur Stimmung
   const spot = rouletteSpot();
   toast(`Beraubt und beschmutzt! −${eur(robbed)}, Ruf −6. Duschen machen sauber (Arbeit langsamer).`, 'bad');
   playTone('bad');
@@ -8650,6 +10511,36 @@ function updateRoulette(dt) {
   if (roulette.active) {
     rouletteMarker.rotation.z += dt * 2.4;
     rouletteMarker.position.y = 1.55 + Math.sin(elapsedGlobal * 4) * 0.12;
+    if (rouletteDen.rotor) {
+      const boosting = rouletteDen.spinBoost > 0;
+      if (boosting) rouletteDen.spinBoost = Math.max(0, rouletteDen.spinBoost - dt);
+      const speed = boosting ? 6.5 : 1.1;
+      rouletteDen.rotorAngle += dt * speed;
+      rouletteDen.rotor.rotation.y = -rouletteDen.rotorAngle;
+      rouletteDen.ballAngle -= dt * (speed * 1.6 + 1.2);
+      if (!boosting) {
+        rouletteDen.ballRadius += (0.235 - rouletteDen.ballRadius) * Math.min(1, dt * 0.6);
+      }
+      if (rouletteDen.ball) {
+        rouletteDen.ball.position.set(
+          Math.cos(rouletteDen.ballAngle) * rouletteDen.ballRadius,
+          0.16,
+          Math.sin(rouletteDen.ballAngle) * rouletteDen.ballRadius);
+      }
+      for (const fig of rouletteDen.figures) {
+        fig.group.position.y = Math.abs(Math.sin(elapsedGlobal * 2.2 + fig.phase)) * 0.03;
+        if (fig.armL) fig.armL.rotation.x = Math.sin(elapsedGlobal * 3.1 + fig.phase) * 0.18;
+        if (fig.armR) fig.armR.rotation.x = Math.sin(elapsedGlobal * 2.7 + fig.phase + 1.3) * 0.18;
+      }
+      if (rouletteDen.lampLight) {
+        const dip = Math.sin(elapsedGlobal * 23.7) > 0.985 ? 3.5 : 0;
+        rouletteDen.lampLight.intensity = 8 + Math.sin(elapsedGlobal * 31) * 1.2 - dip;
+      }
+      if (rouletteDen.bulbMat) {
+        const lvl = 0.85 + 0.15 * Math.sin(elapsedGlobal * 27.3);
+        rouletteDen.bulbMat.color.setRGB(lvl, 0.85 * lvl, 0.54 * lvl);
+      }
+    }
     if (roulette.scuffle) {
       if (elapsedGlobal >= roulette.scuffle.endsAt) rouletteResolveScuffle();
     } else if (elapsedGlobal >= roulette.activeUntil) {
@@ -9727,6 +11618,7 @@ function westeExplode() {
     if (iu.hp <= 0) hitIntruder(x.obj, 0, 'shot');
   }
   if (Math.hypot(px - ex, pz - ez) <= 3.5) playerHp -= 55;
+  mobProvokeWeb(MOB_KIND_EXPLOSION, ex, ez, 2); // GTA-MOB: Sprengung/Weste
   toast(`KAMIKAZE HOCHGEGANGEN! ${name} zerlegt - Müllabfuhr holt die Leiche für 10 EUR.`, 'bad');
   toast(`+${splashes} Blutspritzer. Alle im Umkreis von 3,5 m verlieren 55 HP.`, 'bad');
   console.log(`[weste_exploded] resident=${name} splashes=${splashes} player_hp=${Math.max(0, Math.round(playerHp))} geld=${S.geld}`);
@@ -9738,6 +11630,7 @@ function westeExplode() {
     viewYaw = Math.PI;
     viewPitch = 0;
     if (channel) channel = null;
+    try { mobCalmWeb(40, 25, 'KO'); } catch { /* Meute folgt spaeter */ } // INTEGRATION: Explosions-KO beruhigt die Meute wie ein KO
     toast('Von der Explosion zerlegt: 10 EUR Strafe und zurück zum Eingang.', 'bad');
     console.log('[weste] player ko penalty=10 checkpoint=entrance');
   }
@@ -10116,11 +12009,19 @@ window.addEventListener('keydown', (e) => {
   }
   if (e.code === 'KeyQ' && !e.repeat && tanzActive && !paperChannel && !channel
     && distTo(player, TANZ_X, TANZ_Z) <= 2.8) tanzAdvance('circle');
-  if (!photoMode && !e.repeat && ['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5'].includes(e.code)) {
+  if (!photoMode && !e.repeat && ['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5', 'Digit6', 'Digit7', 'Digit8'].includes(e.code)) {
     selectWeaponSlot(Number(e.code.slice(-1)) - 1);
   }
   if (e.code === 'KeyF' && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) {
     if (!tryBulliToggle()) attackWeb();
+  }
+  if (e.code === 'AltLeft' && !e.repeat && !B.driving) {
+    e.preventDefault();
+    combatLive.dodgeT = 0.35; // COMBAT-EXPANSION: Ausweichen (Alt)
+    console.log('[combat] dodge alt');
+  }
+  if (e.code === 'KeyX' && !e.repeat && williPanelEl && williPanelEl.style.display !== 'none') {
+    toggleWaffenPanel(false); // COMBAT-EXPANSION: Willi-Panel zu
   }
   if (e.code === 'KeyH' && !e.repeat && B.driving) {
     playHorn();
@@ -10205,6 +12106,13 @@ container.addEventListener('pointermove', (e) => {
 });
 const lookEnd = (e) => { if (look.id === e.pointerId) look.id = null; };
 container.addEventListener('pointerup', lookEnd);
+// COMBAT-EXPANSION Maus: Rechtsklick halten = Guard, Linksklick im Kampf = Schlag.
+container.addEventListener('contextmenu', (e) => e.preventDefault());
+container.addEventListener('pointerdown', (e) => {
+  if (e.button === 2) mouseGuard = true;
+  else if (e.button === 0 && combatLive.bout.active && !B.driving) attackWeb();
+});
+window.addEventListener('pointerup', (e) => { if (e.button === 2) mouseGuard = false; });
 container.addEventListener('pointercancel', lookEnd);
 
 elInteractBtn.addEventListener('pointerdown', (e) => {
@@ -10455,6 +12363,21 @@ function updateCamera(dt) {
     -0.55 + weaponKick * 0.07
   );
   weaponView.rotation.x = weaponKick * 0.35;
+  // COMBAT-EXPANSION: Guard hebt die Waffe, Stoss/Klinge faehrt vor (Schnitt seitlich).
+  if (combatLive.guard && S.weaponSlot !== 3) {
+    weaponView.position.y += 0.055;
+    weaponView.rotation.z = 0.10;
+  } else {
+    weaponView.rotation.z = 0;
+  }
+  if (combatLive.swingT > 0) {
+    const sw = Math.sin((1 - combatLive.swingT / 0.22) * Math.PI);
+    const isSlash = S.weaponSlot === 1 && combatLive.lastKind === 1;
+    weaponView.position.z -= sw * (isSlash ? 0.10 : 0.06);
+    weaponView.rotation.y = isSlash ? -sw * 0.35 : 0;
+  } else {
+    weaponView.rotation.y = 0;
+  }
 }
 
 window.addEventListener('resize', () => {
@@ -10520,6 +12443,7 @@ function animate() {
     updateResident(dt, elapsedGlobal);
     updateDemenz(dt, elapsedGlobal);
     updateCombat(dt);
+    mobUpdateWeb(dt); // GTA-MOB: Meute-Verfolgung, Ring, Schlaege, Beruhigung
     updateCorpses(dt);
     updateAutomations(dt);
     updateChannel(dt);
@@ -10535,6 +12459,7 @@ function animate() {
     updateWeste(dt);
     updateRoulette(dt);
     updateKot(dt);
+    updateBedArson(dt); // Feature d-beds: Brand-Regeln + Flammen je Frame
     updateWanted(dt);
     updateFacilities(dt);
     updateUltimateSystems(dt);
@@ -10882,7 +12807,24 @@ window.__asylRoulette = {
     dirty: Math.ceil(S.playerDirtyTimer || 0),
     geld: S.geld,
     ruf: S.ruf,
-    complaints: complaints.length
+    complaints: complaints.length,
+    denKind: 'detail-den',
+    denVisible: rouletteProp.visible,
+    denPockets: rouletteDen.pockets,
+    denTextures: rouletteDen.textures.length,
+    denMeshes: rouletteMeshCount(rouletteProp),
+    denFigures: rouletteDen.figures.length,
+    denRotorAngle: Math.round(rouletteDen.rotorAngle * 1000) / 1000,
+    denBallRadius: Math.round(rouletteDen.ballRadius * 1000) / 1000
+  }),
+  den: () => ({
+    kind: 'detail-den',
+    visible: rouletteProp.visible,
+    pockets: rouletteDen.pockets,
+    textures: rouletteDen.textures.length,
+    meshes: rouletteMeshCount(rouletteProp),
+    figures: rouletteDen.figures.length,
+    spinBoost: rouletteDen.spinBoost
   }),
   triggerNow: () => { if (!roulette.active) rouletteTrigger(); return roulette.active; },
   spin: (forcedNum) => rouletteSpin(forcedNum),
@@ -10904,6 +12846,27 @@ window.__asylKot = {
   }),
   triggerNow: () => { if (!S.kotActive) kotTrigger(); return S.kotActive; },
   cleanNear: () => tryKotClean()
+};
+window.__asylBeds = {
+  snapshot: () => ({
+    xp: S.bedXp || 0,
+    level: bedLevelForXp(S.bedXp || 0),
+    perk: bedPerkName(bedLevelForXp(S.bedXp || 0)),
+    burning: bedBurningCount(),
+    burnt: bedBurntCount(),
+    states: [...(S.bedSt || [])],
+    quest: S.bedQuest || 0,
+    ignitions: S.bedIgnTotal || 0,
+    burnouts: S.bedBurnTotal || 0,
+    event: S.bedEvent || 0,
+    eventT: Math.round((S.bedEventT || 0) * 10) / 10,
+    geld: S.geld,
+    ruf: S.ruf
+  }),
+  tick: (dt) => { updateBedArson(Math.max(0, Number(dt) || 0)); return window.__asylBeds.snapshot(); },
+  igniteNow: (idx) => { const ok = bedIgniteNow(Math.floor(Number(idx)) || 0, false); applyBedEvents(); saveState(); updateHUD(); return ok; },
+  extinguish: (idx) => { const ok = bedExtinguish(Math.floor(Number(idx)) || 0); applyBedEvents(); saveState(); updateHUD(); return ok; },
+  repair: (idx) => { const ok = bedRepair(Math.floor(Number(idx)) || 0); applyBedEvents(); saveState(); updateHUD(); return ok; }
 };
 window.__asylWanted = {
   cfg: WANTED_CFG,
@@ -11024,6 +12987,27 @@ window.__asylWealth = {
 };
 updateHUD();
 saveState();
+window.__asylMob = {
+  kinds: { hitMelee: MOB_KIND_HIT_MELEE, hitShot: MOB_KIND_HIT_SHOT, weapon: MOB_KIND_WEAPON, rouletteWin: MOB_KIND_ROULETTE_WIN, explosion: MOB_KIND_EXPLOSION, fire: MOB_KIND_FIRE, disturbance: MOB_KIND_DISTURBANCE },
+  snapshot: () => {
+    const m = mobEnsureState();
+    const level = mobLevelForMood(m.mood);
+    return {
+      mood: Math.round((m.mood || 0) * 10) / 10, level, levelName: mobLevelName(level),
+      members: [...m.members], memberCount: m.members.length, grudge: { ...m.grudge },
+      chain: m.chain, hotT: Math.round(m.hotT || 0), lastKind: m.lastKind,
+      bark: mobBarkFor(m.lastKind, level), geld: S.geld, ruf: S.ruf, playerHp: Math.round(playerHp)
+    };
+  },
+  provoke: (kind, x, z, sev) => { mobProvokeWeb(Math.floor(Number(kind) || 0), Number(x) || player.position.x, Number(z) || player.position.z, Math.max(1, Math.floor(Number(sev) || 1))); return window.__asylMob.snapshot(); },
+  hitResident: (idx, dmg, isShot) => { const roster = mobRoster(); const r = roster[Math.max(0, Math.floor(Number(idx) || 0))]; if (r) mobOnResidentHitWeb(r.obj, Math.max(1, Number(dmg) || 10), !!isShot); return window.__asylMob.snapshot(); },
+  calm: (n) => { mobCalmWeb(Math.max(0, Number(n) || 0), Math.max(0, Number(n) || 0) / 2, 'HOOK'); return window.__asylMob.snapshot(); },
+  apologize: () => { mobApologizeWeb(); return window.__asylMob.snapshot(); },
+  tick: (dt) => { mobUpdateWeb(Math.max(0, Number(dt) || 0)); return window.__asylMob.snapshot(); },
+  reset: () => { const m = mobEnsureState(); m.mood = 0; m.chain = 0; m.hotT = 999; m.members.length = 0; m.lastKind = -1; for (const k of Object.keys(m.grudge)) delete m.grudge[k]; for (const k of Object.keys(m.atkCd)) delete m.atkCd[k]; mobSyncState(m); mobPendBanner = null; updateMobPanel(); console.log('[mob] reset'); return window.__asylMob.snapshot(); }
+};
+console.log('[mob] hook ready window.__asylMob');
+
 toast('Willkommen im Asylheim. Gleich kommt ein Bewohner am Eingang an.', 'gold');
 if (!webglAvailable) {
   toast('Hinweis: 3D-Grafik fehlt in diesem Browser (WebGL). Steuerung und Spiel laufen trotzdem.', 'bad');
