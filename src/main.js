@@ -775,6 +775,111 @@ function storyMultForChapter(chapter) {
 }
 /* ultimate-core-end */
 
+/* r23-core-start:
+   Gesucht-System, Heim-Ausbau und Himmelsklang als reine Regeln.
+   Nur Zahlen und Listen, damit sie auch ohne Spielfenster geprüft
+   werden können. Die Verdrahtung am Spiel steht weiter unten. */
+const WANTED_CFG = {
+  fine: [0, 15, 25, 40],
+  decaySec: [0, 35, 45, 0],
+  caughtFine: 40,
+  caughtRuf: -6,
+  recklessSpeed: 3.5,
+  recklessDist: 2.6
+};
+function wantedClampStars(v) {
+  return Math.max(0, Math.min(3, Math.floor(Number(v) || 0)));
+}
+function wantedFineForStars(stars) {
+  return WANTED_CFG.fine[wantedClampStars(stars)] || 0;
+}
+function wantedDecayNeedSec(stars) {
+  return WANTED_CFG.decaySec[wantedClampStars(stars)] || 0;
+}
+function wantedDecayStep(stars, calmT, dt) {
+  const s = wantedClampStars(stars);
+  const step = Math.max(0, Number(dt) || 0);
+  if (s <= 0 || s >= 3) return { stars: s, calmT: 0 };
+  const need = wantedDecayNeedSec(s);
+  const calm = Math.max(0, Number(calmT) || 0) + step;
+  if (need > 0 && calm >= need) return { stars: s - 1, calmT: 0 };
+  return { stars: s, calmT: calm };
+}
+function wantedStarsText(stars) {
+  const s = wantedClampStars(stars);
+  const parts = [];
+  for (let i = 0; i < 3; i++) parts.push(i < s ? '★' : '☆');
+  return parts.join(' ');
+}
+const FACILITY_DEFS = [
+  { id: 'solardach', name: 'Solardach', cost: 450, passivePerMin: 8, taxFactor: 0.75, desc: '−25 % Steuerlast · +8 €/min' },
+  { id: 'sprachkurs', name: 'Sprachkurs-Raum', cost: 650, passivePerMin: 10, rufCap: 85, desc: '+10 €/min · Ruf erholt sich bis 85' },
+  { id: 'garten', name: 'Gemeinschaftsgarten', cost: 520, passivePerMin: 6, needFactor: 0.7, desc: '−30 % Bedarfs-Verfall · +6 €/min' },
+  { id: 'wallbox', name: 'Heim-Wallbox', cost: 780, passivePerMin: 5, desc: 'Bulli tankt an der Halle · +5 €/min' }
+];
+const FACILITY_ALIASES = {
+  solardach: 'solardach', solar: 'solardach',
+  sprachkurs: 'sprachkurs', 'sprachkurs-raum': 'sprachkurs', sprachraum: 'sprachkurs',
+  garten: 'garten', gemeinschaftsgarten: 'garten',
+  wallbox: 'wallbox', 'heim-wallbox': 'wallbox'
+};
+const WALLBOX_RATE = 4;
+function facilityIdFor(id) {
+  const key = String(id || '').toLowerCase();
+  return FACILITY_ALIASES[key] || key;
+}
+function facilityDefFor(id) {
+  const fid = facilityIdFor(id);
+  return FACILITY_DEFS.find((d) => d.id === fid) || null;
+}
+function facilityOwnedFor(facilities, id) {
+  return !!(facilities && facilities[facilityIdFor(id)]);
+}
+function facilityPassivePerMinFor(facilities) {
+  let sum = 0;
+  for (const d of FACILITY_DEFS) if (facilityOwnedFor(facilities, d.id)) sum += d.passivePerMin;
+  return sum;
+}
+function facilityTaxFactorFor(facilities) {
+  return facilityOwnedFor(facilities, 'solardach') ? 0.75 : 1;
+}
+function facilityNeedFactorFor(facilities) {
+  return facilityOwnedFor(facilities, 'garten') ? 0.7 : 1;
+}
+function facilityRufCapFor(facilities) {
+  return facilityOwnedFor(facilities, 'sprachkurs') ? 85 : 100;
+}
+function wallboxFuelStep(fuel, fuelCap, owned, parked, dt) {
+  const cur = Math.max(0, Number(fuel) || 0);
+  const cap = Math.max(cur, Number(fuelCap) || 0);
+  if (!owned || !parked) return cur;
+  return Math.min(cap, cur + WALLBOX_RATE * Math.max(0, Number(dt) || 0));
+}
+function isRecklessHit(speedAbs, dist) {
+  return Math.abs(Number(speedAbs) || 0) >= WANTED_CFG.recklessSpeed
+    && Math.abs(Number(dist) || 0) <= WANTED_CFG.recklessDist;
+}
+function clockHourForPhase(phase) {
+  const p = ((Number(phase) || 0) % 1 + 1) % 1;
+  return (p * 24 + 6) % 24;
+}
+function isBellHour(hour) {
+  const h = Math.floor(Number(hour) || 0);
+  return h === 12 || h === 18;
+}
+function sirenFreqForT(t) {
+  const tt = Math.max(0, Number(t) || 0);
+  return (tt % 0.76) < 0.38 ? 880 : 660;
+}
+function rainAudibleFor(kind, indoors) {
+  return kind === 'Regen' && !indoors;
+}
+function celestialElevForPhase(phase) {
+  const p = ((Number(phase) || 0) % 1 + 1) % 1;
+  return Math.sin(p * Math.PI * 2);
+}
+/* r23-core-end */
+
 
 function defaultState() {
   return {
@@ -866,6 +971,9 @@ function defaultState() {
     microDone: 0,
     radioHeard: false,
     storyChapter: 0,
+    wantedStars: 0,
+    wantedCalmT: 0,
+    facilities: { solardach: false, sprachkurs: false, garten: false, wallbox: false },
   };
 }
 
@@ -915,6 +1023,10 @@ function loadState() {
   S.microDone = Math.max(0, Math.floor(S.microDone || 0));
   S.radioHeard = !!S.radioHeard;
   S.storyChapter = Math.max(0, Math.min(15, Math.floor(S.storyChapter || 0)));
+  S.wantedStars = wantedClampStars(S.wantedStars);
+  S.wantedCalmT = Math.max(0, Number(S.wantedCalmT) || 0);
+  if (!S.facilities || typeof S.facilities !== 'object') S.facilities = { solardach: false, sprachkurs: false, garten: false, wallbox: false };
+  for (const d of FACILITY_DEFS) S.facilities[d.id] = !!S.facilities[d.id];
   if (!Array.isArray(S.penalties)) S.penalties = [];
   if (!Array.isArray(S.taxPapers)) S.taxPapers = [];
   if (!S.skills || typeof S.skills !== 'object') S.skills = {};
@@ -1023,7 +1135,7 @@ function staffPassiveRawLive() {
   return staffPassiveRawFor(S.staff, S.ruf);
 }
 function staffPassivePerMin() {
-  return staffPassiveRawLive() * milestoneMult() * grantMult() * storyMult();
+  return staffPassiveRawLive() * milestoneMult() * grantMult() * storyMult() + facilityPassivePerMin();
 }
 function incrCtx() {
   return {
@@ -1521,6 +1633,94 @@ const skyDome = new THREE.Mesh(
 skyDome.renderOrder = -1;
 scene.add(skyDome);
 
+// Sichtbare Himmelskörper: Sonnenscheibe mit Hof, Mondscheibe mit
+// Kratern und ein feines Sternenfeld. Sie folgen der Kuppelposition
+// (auch drinnen an der fremden Szenenstelle) und ziehen mit dem
+// Tagesbogen über Hesepe.
+const sunDiscMat = new THREE.MeshBasicMaterial({ color: 0xffe9a8, transparent: true, opacity: 0, fog: false, depthWrite: false });
+const sunDisc = new THREE.Mesh(new THREE.CircleGeometry(5, 32), sunDiscMat);
+const sunHaloMat = new THREE.MeshBasicMaterial({ color: 0xffd97a, transparent: true, opacity: 0, fog: false, depthWrite: false });
+const sunHalo = new THREE.Mesh(new THREE.CircleGeometry(9.5, 32), sunHaloMat);
+sunDisc.renderOrder = 1;
+sunHalo.renderOrder = 0;
+scene.add(sunHalo);
+scene.add(sunDisc);
+const moonDiscMat = new THREE.MeshBasicMaterial({ color: 0xe9edf5, transparent: true, opacity: 0, fog: false, depthWrite: false });
+const moonDisc = new THREE.Mesh(new THREE.CircleGeometry(3.6, 32), moonDiscMat);
+const moonHaloMat = new THREE.MeshBasicMaterial({ color: 0xbcc8e8, transparent: true, opacity: 0, fog: false, depthWrite: false });
+const moonHalo = new THREE.Mesh(new THREE.CircleGeometry(6.5, 32), moonHaloMat);
+for (const [cx, cy, cr] of [[-1.1, 0.7, 0.75], [1.2, -0.9, 0.55], [0.4, 1.4, 0.45]]) {
+  const crater = new THREE.Mesh(
+    new THREE.CircleGeometry(cr, 16),
+    new THREE.MeshBasicMaterial({ color: 0xc6d0df, transparent: true, opacity: 0.85, fog: false, depthWrite: false })
+  );
+  crater.position.set(cx, cy, 0.02);
+  moonDisc.add(crater);
+}
+moonDisc.renderOrder = 1;
+moonHalo.renderOrder = 0;
+scene.add(moonHalo);
+scene.add(moonDisc);
+const starGeo = new THREE.BufferGeometry();
+{
+  const STAR_COUNT = 420;
+  const sp = new Float32Array(STAR_COUNT * 3);
+  for (let i = 0; i < STAR_COUNT; i++) {
+    const az = Math.random() * Math.PI * 2;
+    const el = Math.asin(Math.random() * 0.98 + 0.02);
+    const r = 118;
+    sp[i * 3] = Math.cos(az) * Math.cos(el) * r;
+    sp[i * 3 + 1] = Math.sin(el) * r;
+    sp[i * 3 + 2] = Math.sin(az) * Math.cos(el) * r;
+  }
+  starGeo.setAttribute('position', new THREE.BufferAttribute(sp, 3));
+}
+const starMat = new THREE.PointsMaterial({ color: 0xffffff, size: 1.6, sizeAttenuation: false, transparent: true, opacity: 0, fog: false, depthWrite: false });
+const starPoints = new THREE.Points(starGeo, starMat);
+starPoints.frustumCulled = false;
+starPoints.renderOrder = 0;
+scene.add(starPoints);
+let lastClockHour = -1;
+function updateCelestial(phase, elev) {
+  const ang = phase * Math.PI * 2;
+  const origin = skyDome.position;
+  const clamp01 = (v) => Math.max(0, Math.min(1, v));
+  const weatherDimSun = weatherState.kind === 'Regen' ? 0.25 : weatherState.kind === 'Bewölkt' ? 0.7 : 1;
+  const weatherDimMoon = weatherState.kind === 'Regen' ? 0.15 : weatherState.kind === 'Bewölkt' ? 0.55 : 1;
+  const weatherDimStars = weatherState.kind === 'Regen' ? 0 : weatherState.kind === 'Bewölkt' ? 0.3 : 0.9;
+  const sunDir = new THREE.Vector3(Math.cos(ang), elev, 0.38).normalize();
+  const sunPos = origin.clone().add(sunDir.multiplyScalar(112));
+  sunDisc.position.copy(sunPos);
+  sunDisc.lookAt(origin);
+  sunHalo.position.copy(sunPos);
+  sunHalo.lookAt(origin);
+  const sunOp = clamp01((elev + 0.18) / 0.25) * weatherDimSun;
+  sunDiscMat.opacity = sunOp;
+  sunHaloMat.opacity = sunOp * 0.35;
+  sunDisc.visible = sunOp > 0.01;
+  sunHalo.visible = sunOp > 0.01;
+  const moonDir = new THREE.Vector3(-Math.cos(ang), -elev, -0.38).normalize();
+  const moonPos = origin.clone().add(moonDir.multiplyScalar(112));
+  moonDisc.position.copy(moonPos);
+  moonDisc.lookAt(origin);
+  moonHalo.position.copy(moonPos);
+  moonHalo.lookAt(origin);
+  const moonOp = clamp01((0.12 - elev) / 0.3) * weatherDimMoon;
+  moonDiscMat.opacity = moonOp;
+  moonHaloMat.opacity = moonOp * 0.3;
+  moonDisc.visible = moonOp > 0.01;
+  moonHalo.visible = moonOp > 0.01;
+  starPoints.position.copy(origin);
+  starPoints.rotation.z = -ang * 0.25;
+  starMat.opacity = clamp01(-elev / 0.35) * weatherDimStars;
+  starPoints.visible = starMat.opacity > 0.01;
+  const hourNow = Math.floor(clockHourForPhase(phase));
+  if (hourNow !== lastClockHour) {
+    if (isBellHour(hourNow) && !menuOpen) playBell(hourNow);
+    lastClockHour = hourNow;
+  }
+}
+
 const hemiLight = new THREE.HemisphereLight(0xfff6dd, 0x5a6650, 1.1);
 scene.add(hemiLight);
 const sun = new THREE.DirectionalLight(0xffffff, 1.55);
@@ -1587,6 +1787,7 @@ function updateAtmosphere() {
   }
   scene.fog.color.copy(skyUniforms.bottomColor.value);
   scene.background.copy(skyUniforms.bottomColor.value);
+  updateCelestial(phase, elev);
 }
 
 const obstacles = [];
@@ -2229,6 +2430,7 @@ function parkInteract() {
   expressLoadAt = -1;
   syncBulliMesh();
   toast(`Hallenparkplatz: ${res.units} Kisten abgeladen, +${eur(res.bonus + expressBonus)}.${expressText}`, 'gold');
+  rewardSparkles(18);
   spawnFloater(`+${eur(res.bonus + expressBonus)}`, 'pos');
   playTone('coin');
   saveState();
@@ -2249,16 +2451,29 @@ function updateBulliDrive(dt) {
   bulliStep(B, { throttle, steer, fuelMax: bulliFuelCapForLv(S.bulliTankLv), cargoMax: bulliCargoCapForLv(S.bulliCargoLv), speedFactor: bulliSpeedFactorForLv(S.bulliTurboLv), fuelFactor: bulliFuelUseFactorForLv(S.bulliTankLv) }, dt);
   B.x = Math.max(-56, Math.min(60, B.x));
   B.z = Math.max(10.2, Math.min(62, B.z));
+  let recklessHitNow = false;
   for (const bl of bulliBlockers) {
     const dx = B.x - bl.x;
     const dz = B.z - bl.z;
     const d = Math.hypot(dx, dz);
     const min = bl.r + 1.7;
     if (d > 0.001 && d < min) {
+      if (Math.abs(B.speed) >= WANTED_CFG.recklessSpeed) recklessHitNow = true;
       B.x = bl.x + (dx / d) * min;
       B.z = bl.z + (dz / d) * min;
     }
   }
+  if (!recklessHitNow && Math.abs(B.speed) >= WANTED_CFG.recklessSpeed) {
+    for (const c of trafficCars) {
+      if (isRecklessHit(B.speed, Math.hypot(B.x - c.state.x, B.z - c.state.z))) { recklessHitNow = true; break; }
+    }
+    if (!recklessHitNow) {
+      for (const p of streetPeds) {
+        if (isRecklessHit(B.speed, Math.hypot(B.x - p.state.x, B.z - p.state.z) * 1.4)) { recklessHitNow = true; break; }
+      }
+    }
+  }
+  if (recklessHitNow) recklessNotice();
   syncBulliMesh();
   player.position.set(B.x, FLOOR_Y + 0.4, B.z);
   player.rotation.y = B.yaw;
@@ -2304,6 +2519,7 @@ function updateWeather(dt) {
   weatherFogFar += (look.fogFar - weatherFogFar) * Math.min(1, dt * 0.7);
   weatherSunScale += (look.sunScale - weatherSunScale) * Math.min(1, dt * 0.7);
   const raining = rainingNow(weatherState.kind, !!currentInteriorId) && look.rain > 0;
+  updateRainAudio();
   if (rainLines) {
     rainLines.visible = raining;
     if (raining) {
@@ -2367,6 +2583,8 @@ function updateGtaHud(dt) {
       else html = `<span class="key">E</span>${idef.label}: Schalter vorn · Ausgang am Ring an der Tür`;
     } else if (B.driving && bulliNearPark(B) && B.cargo > 0) {
       html = `<span class="key">E</span>Abladen am Hallenparkplatz: ${B.cargo} Kisten für ${eur(B.cargo * bulliCargoValueForLv(S.bulliCargoLv))}`;
+    } else if (!B.driving && wantedStarsNow() > 0 && wantedNearOffice()) {
+      html = `<span class="key">E</span>Buße zahlen: ${eur(wantedFineNow())} (${wantedStarsText(wantedStarsNow())}) – sauber ohne Festnahme`;
     } else {
       const focusX = B.driving ? B.x : player.position.x;
       const focusZ = B.driving ? B.z : player.position.z;
@@ -3595,6 +3813,7 @@ function hitResident(obj) {
     toast('Bewohner getroffen – blutet. Zweiter Schuss tötet.', 'bad');
     console.log(`[shot] resident wound hp=${u.hp}`);
   }
+  wantedRaise('schuss');
 }
 
 function hitProtected(obj) {
@@ -3605,6 +3824,7 @@ function hitProtected(obj) {
   viewPitch = 0;
   if (channel) channel = null;
   toast('Staatsbürger erschossen: 25 EUR Buße, zurück zum Checkpoint.', 'bad');
+  wantedRaise('schuss');
   playTone('bad');
   saveState();
   updateHUD();
@@ -3866,6 +4086,80 @@ function spawnFloater(text, kind = 'info') {
   div.style.top = `${yPct}%`;
   layer.appendChild(div);
   window.setTimeout(() => { if (div.parentNode) div.remove(); }, 1900);
+}
+
+// Goldene Belohnungs-Funken: kleiner Punkte-Pool über dem Spieler,
+// bei Auszahlungen und Käufen. Fällt nach etwa einer Sekunde weg.
+const SPARK_MAX = 260;
+const sparkData = [];
+let sparkCursor = 0;
+let sparkGeo = null;
+let sparkPoints = null;
+{
+  const pos = new Float32Array(SPARK_MAX * 3);
+  const col = new Float32Array(SPARK_MAX * 3);
+  for (let i = 0; i < SPARK_MAX; i++) {
+    pos[i * 3 + 1] = -999;
+    sparkData.push({ life: 0, max: 1, vx: 0, vy: 0, vz: 0 });
+  }
+  sparkGeo = new THREE.BufferGeometry();
+  sparkGeo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  sparkGeo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  sparkPoints = new THREE.Points(sparkGeo, new THREE.PointsMaterial({
+    size: 0.17, vertexColors: true, transparent: true, opacity: 0.95,
+    depthWrite: false, sizeAttenuation: true
+  }));
+  sparkPoints.frustumCulled = false;
+  sparkPoints.renderOrder = 5;
+  scene.add(sparkPoints);
+}
+function spawnSparkles(x, y, z, count = 18) {
+  if (!sparkGeo) return;
+  const n = Math.max(1, Math.min(SPARK_MAX, Math.floor(count) || 1));
+  const posAttr = sparkGeo.attributes.position;
+  const colAttr = sparkGeo.attributes.color;
+  const golds = [[1.0, 0.84, 0.25], [1.0, 0.72, 0.15], [1.0, 0.92, 0.5], [0.95, 0.65, 0.18]];
+  for (let k = 0; k < n; k++) {
+    const i = sparkCursor;
+    sparkCursor = (sparkCursor + 1) % SPARK_MAX;
+    const p = sparkData[i];
+    const ang = Math.random() * Math.PI * 2;
+    const rad = Math.random() * 0.7;
+    p.life = 0.85 + Math.random() * 0.35;
+    p.max = p.life;
+    p.vx = Math.cos(ang) * rad * 1.4;
+    p.vy = 1.1 + Math.random() * 1.3;
+    p.vz = Math.sin(ang) * rad * 1.4;
+    posAttr.setXYZ(i, x + Math.cos(ang) * rad, y + Math.random() * 0.4, z + Math.sin(ang) * rad);
+    const g = golds[Math.floor(Math.random() * golds.length)];
+    colAttr.setXYZ(i, g[0], g[1], g[2]);
+  }
+  posAttr.needsUpdate = true;
+  colAttr.needsUpdate = true;
+}
+function rewardSparkles(count = 18) {
+  try { spawnSparkles(player.position.x, FLOOR_Y + 1.7, player.position.z, count); } catch { /* Funken sind optional */ }
+}
+function updateSparkles(dt) {
+  if (!sparkGeo || !(dt > 0)) return;
+  const posAttr = sparkGeo.attributes.position;
+  let dirty = false;
+  for (let i = 0; i < SPARK_MAX; i++) {
+    const p = sparkData[i];
+    if (p.life <= 0) continue;
+    p.life -= dt;
+    if (p.life <= 0) {
+      posAttr.setY(i, -999);
+    } else {
+      p.vy -= 0.55 * dt;
+      posAttr.setXYZ(i,
+        posAttr.getX(i) + p.vx * dt,
+        posAttr.getY(i) + p.vy * dt,
+        posAttr.getZ(i) + p.vz * dt);
+    }
+    dirty = true;
+  }
+  if (dirty) posAttr.needsUpdate = true;
 }
 
 // Leise WebAudio-Klange mit Stummschalter (spaetestens nach erster Beruhrung).
@@ -4231,6 +4525,97 @@ function playFootstepFromSurface(surface, sprint) {
   }
 }
 
+// Umgebungsklang: Regenprasseln draußen (drinnen stumm), warme
+// Kirchenglocke um 12 und 18 Uhr und das zweitönige Martinshorn
+// ab 2 Sternen. Alles folgt dem Ton-Schalter und der Effektlautstärke.
+let rainNodes = null;
+let sirenNodes = null;
+let sirenT = 0;
+function rainGainTarget() {
+  if (!soundOn || menuOpen) return 0;
+  if (!rainAudibleFor(weatherState.kind, !!currentInteriorId)) return 0;
+  return 0.055 * (Math.max(0, Math.min(1, optSfxVol / 100)));
+}
+function rainEnsure() {
+  if (rainNodes) return rainNodes;
+  const ctx = ensureAudio();
+  if (!ctx) return null;
+  try {
+    const src = ctx.createBufferSource();
+    src.buffer = noiseBufferFor(ctx);
+    src.loop = true;
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'lowpass';
+    filter.frequency.value = 1200;
+    const gain = ctx.createGain();
+    gain.gain.value = 0;
+    src.connect(filter);
+    filter.connect(gain);
+    gain.connect(ctx.destination);
+    src.start();
+    rainNodes = { ctx, src, gain, filter };
+    return rainNodes;
+  } catch { rainNodes = null; return null; }
+}
+function refreshRainGain() {
+  const rn = rainEnsure();
+  if (!rn) return;
+  try { rn.gain.gain.setTargetAtTime(rainGainTarget(), rn.ctx.currentTime, 0.12); } catch { /* optional */ }
+}
+function updateRainAudio() { refreshRainGain(); }
+function playBell(hour) {
+  if (!soundOn) return;
+  const ctx = ensureAudio();
+  if (!ctx) return;
+  const v = Math.max(0, Math.min(1, optSfxVol / 100));
+  if (v <= 0) return;
+  const strikes = hour === 12 ? [0, 1.4, 2.8] : [0, 1.4];
+  const partials = [[196, 0.15, 'sine'], [392, 0.08, 'sine'], [587, 0.045, 'triangle'], [784, 0.02, 'sine']];
+  for (const off of strikes) {
+    const t0 = ctx.currentTime + 0.02 + off;
+    for (const [freq, peak, type] of partials) {
+      sfxTone(ctx, freq, t0, 2.6, type, peak * v);
+    }
+  }
+  console.log(`[bell] hour=${hour} strikes=${strikes.length}`);
+}
+function sirenEnsure() {
+  if (sirenNodes) return sirenNodes;
+  const ctx = ensureAudio();
+  if (!ctx) return null;
+  try {
+    const osc = ctx.createOscillator();
+    osc.type = 'triangle';
+    osc.frequency.value = 880;
+    const gain = ctx.createGain();
+    gain.gain.value = 0;
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start();
+    sirenNodes = { ctx, osc, gain };
+    return sirenNodes;
+  } catch { sirenNodes = null; return null; }
+}
+function updateSirenAudio(dt) {
+  const sn = sirenEnsure();
+  if (!sn) return;
+  const active = soundOn && !menuOpen && wantedClampStars(S.wantedStars) >= 2;
+  try {
+    if (active) {
+      sirenT += Math.max(0, Number(dt) || 0);
+      sn.osc.frequency.setTargetAtTime(sirenFreqForT(sirenT), sn.ctx.currentTime, 0.03);
+      const v = 0.028 * Math.max(0, Math.min(1, optSfxVol / 100));
+      sn.gain.gain.setTargetAtTime(v, sn.ctx.currentTime, 0.09);
+    } else {
+      sn.gain.gain.setTargetAtTime(0, sn.ctx.currentTime, 0.09);
+    }
+  } catch { /* optional */ }
+}
+function refreshSoundscapeGains() {
+  refreshRainGain();
+  updateSirenAudio(0);
+}
+
 
 // Arbeits-Fluss, Bulli-Express, Bewohner-Wünsche und Heim-Story live
 // am Spiel verdrahtet. Der Fluss zählt Stations-Abschlüsse in Folge,
@@ -4432,6 +4817,7 @@ function tryClaimGrant(id) {
   }
   S.grants[id] = true;
   toast(`Landkreis: ${def.name} bewilligt (${def.effectText}).`, 'gold');
+  rewardSparkles(16);
   spawnFloater(def.short, 'pos');
   playActionSfx('shop');
   console.log(`[grant] claimed id=${id} mult=${grantMult().toFixed(3)} tax=${grantTaxFactor().toFixed(2)} ruf=${S.ruf}`);
@@ -4488,6 +4874,7 @@ function buyBulliUpgrade(kind) {
   else if (kind === 'tank') detail = `Jetzt ${bulliFuelCapForLv(lv + 1)} Tank, Verbrauch -${def.savePct[lv + 1]} %.`;
   else detail = `Jetzt +${def.speedPct[lv + 1]} % Tempo.`;
   toast(`${def.name} Stufe ${lv + 1}/3 gekauft. ${detail}`, 'gold');
+  rewardSparkles(14);
   spawnFloater(`-${eur(cost)}`, 'neg');
   playActionSfx('shop');
   console.log(`[bulli-upgrade] kind=${kind} lv=${lv + 1} cost=${cost} geld=${S.geld}`);
@@ -4534,6 +4921,340 @@ function renderBulliShopButtons() {
     if (costEl) setText(costEl, `bcost-${kind}`, cost === null ? 'MAX' : eur(cost));
   }
 }
+// Heim-Ausbau im Shop: vier einmalige Bauten mit Dauerwirkung und
+// sichtbaren Props. Dazu das Gesucht-System der Polizei weiter unten.
+function facilityPassivePerMin() { return facilityPassivePerMinFor(S.facilities); }
+function facilityTaxFactor() { return facilityTaxFactorFor(S.facilities); }
+function facilityNeedFactor() { return facilityNeedFactorFor(S.facilities); }
+function facilityRufCap() { return facilityRufCapFor(S.facilities); }
+function facilityOwned(id) { return facilityOwnedFor(S.facilities, id); }
+const facilityTimers = { ruf: 0, wallboxFullToasted: false };
+function buildFacilityProps() {
+  const props = {};
+  { // Solardach: geneigte Platten über der Halle mit Schild an der Südwand
+    const g = new THREE.Group();
+    for (const dx of [-3.6, 0, 3.6]) {
+      const panel = box(g, 3.1, 0.09, 2.1, 0x1d3f6e, dx, 2.9, -2.0);
+      panel.rotation.x = -0.32;
+      const sheen = box(g, 2.8, 0.03, 0.7, 0x4a7fc9, dx, 3.02, -1.55);
+      sheen.rotation.x = -0.32;
+      sheen.castShadow = false;
+    }
+    box(g, 0.16, 1.4, 0.16, 0x6b4f2a, -3.4, 2.05, -0.9);
+    box(g, 0.16, 1.4, 0.16, 0x6b4f2a, 3.4, 2.05, -0.9);
+    const sign = makeSign('SOLARDACH', 2.6, 0.65);
+    sign.position.set(0, FLOOR_Y + 2.0, 8.36);
+    g.add(sign);
+    g.visible = false;
+    scene.add(g);
+    props.solardach = g;
+  }
+  { // Sprachkurs-Raum: Lerninsel in der Beratungszone mit Schultafel
+    const g = new THREE.Group();
+    box(g, 2.4, 0.09, 1.1, 0x8a6a3d, 9, FLOOR_Y + 0.78, 2.7);
+    box(g, 0.12, 0.75, 0.12, 0x6b4f2a, 8.0, FLOOR_Y + 0.38, 2.3);
+    box(g, 0.12, 0.75, 0.12, 0x6b4f2a, 10.0, FLOOR_Y + 0.38, 3.1);
+    box(g, 2.2, 1.1, 0.06, 0xf2f0e4, 9, FLOOR_Y + 1.55, 1.95);
+    for (const [sx, sz] of [[8.3, 3.6], [9.7, 3.6], [8.3, 1.9], [9.7, 1.9]]) {
+      cyl(g, 0.24, 0.24, 0.5, 0xb23a2e, sx, FLOOR_Y + 0.25, sz);
+    }
+    const sign = makeSign('SPRACHKURS', 2.6, 0.65);
+    sign.position.set(9, FLOOR_Y + 2.35, 2.2);
+    g.add(sign);
+    g.visible = false;
+    scene.add(g);
+    props.sprachkurs = g;
+  }
+  { // Gemeinschaftsgarten: Hochbeete mit Jungpflanzen vor der Halle
+    const g = new THREE.Group();
+    for (const bx of [-8.5, -5.5, -2.5]) {
+      box(g, 2.6, 0.28, 1.1, 0x5a4632, bx, 0.14, 11.8);
+      box(g, 2.7, 0.09, 1.2, 0x7a5a35, bx, 0.03, 11.8);
+      for (const off of [-0.8, 0, 0.8]) {
+        const sprout = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.5, 8), mat(0x5d8a3c));
+        sprout.position.set(bx + off, 0.5, 11.8);
+        sprout.castShadow = true;
+        g.add(sprout);
+        cyl(g, 0.06, 0.08, 0.3, 0x4d6b3c, bx + off, 0.3, 11.55);
+      }
+    }
+    const sign = makeSign('GARTEN', 2.2, 0.55);
+    sign.position.set(-5.5, 1.05, 12.55);
+    g.add(sign);
+    box(g, 0.1, 0.8, 0.1, 0x6b4f2a, -6.6, 0.55, 12.55);
+    box(g, 0.1, 0.8, 0.1, 0x6b4f2a, -4.4, 0.55, 12.55);
+    g.visible = false;
+    scene.add(g);
+    props.garten = g;
+  }
+  { // Heim-Wallbox: Ladesäule am Hallenparkplatz mit Leuchte und Kabelring
+    const g = new THREE.Group();
+    box(g, 0.5, 1.2, 0.38, 0x3c4148, 8.4, 0.6, 12.4);
+    box(g, 0.56, 0.12, 0.44, 0x2a9d8f, 8.4, 1.24, 12.4);
+    const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.09, 12, 10), new THREE.MeshBasicMaterial({ color: 0x7dff9a }));
+    lamp.position.set(8.4, 1.42, 12.4);
+    g.add(lamp);
+    const cable = new THREE.Mesh(new THREE.TorusGeometry(0.27, 0.05, 10, 24), mat(0x22242a));
+    cable.position.set(8.4, 0.75, 12.62);
+    g.add(cable);
+    const sign = makeSign('WALLBOX', 1.7, 0.42);
+    sign.position.set(8.4, 1.75, 12.45);
+    sign.rotation.y = 0.3;
+    g.add(sign);
+    g.visible = false;
+    scene.add(g);
+    props.wallbox = g;
+  }
+  return props;
+}
+const facilityProps = buildFacilityProps();
+function syncFacilityProps() {
+  for (const d of FACILITY_DEFS) {
+    if (facilityProps[d.id]) facilityProps[d.id].visible = facilityOwned(d.id);
+  }
+}
+function buyFacility(id) {
+  const def = facilityDefFor(id);
+  if (!def) { toast('Unbekannter Ausbau.', 'bad'); return false; }
+  if (!S.facilities) S.facilities = { solardach: false, sprachkurs: false, garten: false, wallbox: false };
+  if (S.facilities[def.id]) { toast(`${def.name} ist schon gebaut.`, 'bad'); return false; }
+  if (S.geld < def.cost) { toast(`Nicht genug Geld für ${def.name} (${eur(def.cost)}).`, 'bad'); playTone('bad'); return false; }
+  S.geld -= def.cost;
+  S.facilities[def.id] = true;
+  clampState();
+  syncFacilityProps();
+  toast(`${def.name} gebaut: ${def.desc}.`, 'gold');
+  spawnFloater(def.name, 'pos');
+  rewardSparkles(22);
+  playActionSfx('shop');
+  playTone('buy');
+  console.log(`[facility] bought id=${def.id} cost=${def.cost} geld=${S.geld} passive=${facilityPassivePerMin()}/min`);
+  saveState();
+  updateHUD();
+  return true;
+}
+const facilityButtons = new Map();
+function buildFacilityButtons(shop) {
+  const head = document.createElement('button');
+  head.type = 'button';
+  head.disabled = true;
+  head.innerHTML = '<b>Heim-Ausbau</b><span>Vier Bauten am Heim · einmal kaufen, Wirkung läuft weiter</span><span class="lvl"></span><span class="cost"></span>';
+  shop.appendChild(head);
+  for (const def of FACILITY_DEFS) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.innerHTML = `<b>${def.name}</b><span>${def.desc}</span><span class="lvl"></span><span class="cost"></span>`;
+    btn.addEventListener('click', () => buyFacility(def.id));
+    shop.appendChild(btn);
+    facilityButtons.set(def.id, btn);
+  }
+}
+function renderFacilityButtons() {
+  for (const def of FACILITY_DEFS) {
+    const btn = facilityButtons.get(def.id);
+    if (!btn) continue;
+    const owned = facilityOwned(def.id);
+    btn.disabled = owned || S.geld < def.cost;
+    btn.classList.toggle('ownedFacility', owned);
+    const lvlEl = btn.querySelector('.lvl');
+    if (lvlEl) setText(lvlEl, `flvl-${def.id}`, owned ? 'gebaut' : 'einmalig');
+    const costEl = btn.querySelector('.cost');
+    if (costEl) setText(costEl, `fcost-${def.id}`, owned ? `läuft · +${def.passivePerMin} €/min` : eur(def.cost));
+  }
+}
+function updateFacilities(dt) {
+  const step = Math.max(0, Number(dt) || 0);
+  if (step <= 0) return;
+  if (facilityOwned('sprachkurs')) {
+    facilityTimers.ruf += step;
+    const cap = facilityRufCap();
+    while (facilityTimers.ruf >= 20) {
+      facilityTimers.ruf -= 20;
+      if (S.ruf < cap) {
+        S.ruf = Math.min(cap, S.ruf + 1);
+        console.log(`[facility] sprachkurs ruf tick ruf=${S.ruf} cap=${cap}`);
+      }
+    }
+  }
+  if (facilityOwned('wallbox')) {
+    const cap = bulliFuelCapForLv(S.bulliTankLv);
+    const parked = !B.driving && Math.abs(B.speed || 0) < 0.1 && bulliNearPark(B);
+    const before = B.fuel;
+    const after = wallboxFuelStep(B.fuel, cap, true, parked, step);
+    if (after !== before) {
+      B.fuel = after;
+      S.bulliFuel = after;
+      if (after >= cap && !facilityTimers.wallboxFullToasted) {
+        facilityTimers.wallboxFullToasted = true;
+        toast('Heim-Wallbox: Bulli ist wieder vollgetankt.', 'gold');
+      }
+    }
+    if (after < cap - 0.5) facilityTimers.wallboxFullToasted = false;
+  }
+}
+syncFacilityProps();
+// Gesucht-System: drei Stufen, die bei Fehlverhalten steigen und
+// in Ruhe wieder fallen. Zahlen und sauber zahlen am Amt, sonst droht
+// bei drei Sternen die Festnahme mit Rücksetzung zur Anmeldung.
+let wantedGraceUntil = 0;
+let recklessCoolUntil = 0;
+const WANTED_REASON_LABEL = {
+  schuss: 'Schuss mit Treffer',
+  raserei: 'Raserei mit Kollision',
+  roulette: 'Roulette-Raufelei',
+  polizei: 'Festnahme',
+  hook: 'Polizeimeldung'
+};
+function wantedStarsNow() { return wantedClampStars(S.wantedStars); }
+function wantedFineNow() { return wantedFineForStars(S.wantedStars); }
+function wantedNearOffice() {
+  if (currentInteriorId) return false;
+  const px = B.driving ? B.x : player.position.x;
+  const pz = B.driving ? B.z : player.position.z;
+  const desk = STATIONS.desk;
+  const pol = STATIONS.police;
+  return Math.hypot(px - desk.spotX, pz - desk.spotZ) <= 2.8
+    || Math.hypot(px - pol.spotX, pz - pol.spotZ) <= 2.8;
+}
+function wantedRaise(reason) {
+  const label = WANTED_REASON_LABEL[reason] || 'Fehlverhalten';
+  if (wantedStarsNow() >= 3) {
+    caughtByPolice(reason);
+    return wantedStarsNow();
+  }
+  S.wantedStars = wantedStarsNow() + 1;
+  S.wantedCalmT = 0;
+  if (S.wantedStars >= 3) wantedGraceUntil = elapsedGlobal + 5;
+  const fine = wantedFineNow();
+  toast(`${label}! Ordnungsamt/Polizei: gesucht ${wantedStarsText(S.wantedStars)} – Buße ${eur(fine)} an der Anmeldung zahlen oder ruhig bleiben (1 Stern verfällt nach 35 s, 2 Sterne sinken nach 45 s auf 1).${S.wantedStars >= 3 ? ' Bei 3 Sternen droht die Festnahme!' : ''}`, 'bad');
+  playTone('bad');
+  console.log(`[wanted] raise reason=${reason} stars=${S.wantedStars} fine=${fine} geld=${S.geld}`);
+  saveState();
+  updateHUD();
+  updateSirenAudio(0);
+  return S.wantedStars;
+}
+function recklessNotice() {
+  if (elapsedGlobal < recklessCoolUntil) return false;
+  recklessCoolUntil = elapsedGlobal + 4;
+  wantedRaise('raserei');
+  return true;
+}
+function payWantedFine(source) {
+  const stars = wantedStarsNow();
+  if (stars <= 0) {
+    toast('Du bist nicht gesucht. Keine offene Buße.', '');
+    return false;
+  }
+  if (source !== 'hook' && !wantedNearOffice()) {
+    toast('Buße zahlen geht an der Anmeldung oder im Polizeibüro in der Halle.', 'bad');
+    playTone('bad');
+    return false;
+  }
+  const fine = wantedFineForStars(stars);
+  if (S.geld < fine) {
+    toast(`Buße ${eur(fine)} – Geld reicht nicht (${eur(S.geld)}).`, 'bad');
+    playTone('bad');
+    return false;
+  }
+  S.geld -= fine;
+  S.wantedStars = 0;
+  S.wantedCalmT = 0;
+  toast(`Buße ${eur(fine)} sauber gezahlt. Wieder ohne Stern unterwegs.`, 'gold');
+  spawnFloater(`−${eur(fine)}`, 'neg');
+  rewardSparkles(14);
+  playTone('ok');
+  console.log(`[wanted] fine paid source=${source || 'amt'} stars_was=${stars} fine=${fine} geld=${S.geld}`);
+  saveState();
+  updateHUD();
+  updateSirenAudio(0);
+  return true;
+}
+function caughtByPolice(reason) {
+  if (wantedStarsNow() <= 0) return false;
+  const fine = WANTED_CFG.caughtFine;
+  const rest = Math.max(0, fine - Math.max(0, S.geld));
+  S.geld = Math.max(0, S.geld - fine);
+  if (rest > 0) {
+    if (!Array.isArray(S.penalties)) S.penalties = [];
+    S.penalties.push({ name: 'Polizei-Buße', amount: rest, kind: 'wanted' });
+  }
+  S.ruf = Math.max(0, Math.min(100, S.ruf + WANTED_CFG.caughtRuf));
+  S.wantedStars = 0;
+  S.wantedCalmT = 0;
+  if (channel) channel = null;
+  if (paperChannel) paperChannel = null;
+  potatoPeeling = false;
+  player.position.set(STATIONS.desk.spotX, FLOOR_Y, STATIONS.desk.spotZ);
+  viewYaw = Math.PI;
+  viewPitch = 0;
+  toast(`Erwischt! Polizei: ${eur(fine)} Buße, Ruf ${WANTED_CFG.caughtRuf}, zurück an der Anmeldung.`, 'bad');
+  spawnFloater(`−${eur(fine)}`, 'neg');
+  playTone('bad');
+  rewardSparkles(10);
+  console.log(`[wanted] caught reason=${reason || 'polizei'} fine=${fine} rest=${rest} ruf=${S.ruf} geld=${S.geld}`);
+  saveState();
+  updateHUD();
+  updateSirenAudio(0);
+  return true;
+}
+function checkWantedCaught() {
+  if (wantedStarsNow() < 3) return false;
+  if (elapsedGlobal < wantedGraceUntil) return false;
+  const px = B.driving ? B.x : player.position.x;
+  const pz = B.driving ? B.z : player.position.z;
+  for (const c of trafficCars) {
+    if (c.state.kind === 'police' && Math.hypot(px - c.state.x, pz - c.state.z) < 6) {
+      return caughtByPolice('polizei');
+    }
+  }
+  if (taxOfficerActor && taxOfficerActor.visible
+    && Math.hypot(px - taxOfficerActor.position.x, pz - taxOfficerActor.position.z) < 5) {
+    return caughtByPolice('polizei');
+  }
+  return false;
+}
+function updateWantedHud() {
+  const pill = $('wantedPill');
+  if (!pill) return;
+  const stars = wantedStarsNow();
+  pill.hidden = stars <= 0;
+  if (stars <= 0) return;
+  pill.className = `chip wanted w${stars}`;
+  const starEl = $('wantedStars');
+  if (starEl) setText(starEl, 'wantedStars', wantedStarsText(stars));
+  const fineEl = $('wantedFine');
+  const fine = wantedFineForStars(stars);
+  if (fineEl) setText(fineEl, 'wantedFine', `Buße ${eur(fine)}`);
+  const btn = $('wantedPayBtn');
+  if (btn) {
+    btn.disabled = !wantedNearOffice();
+    const label = `Buße zahlen ${eur(fine)}`;
+    if (btn.textContent !== label) btn.textContent = label;
+    btn.title = btn.disabled ? 'An der Anmeldung oder im Polizeibüro zahlen' : 'Buße jetzt sauber zahlen';
+  }
+}
+function updateWanted(dt) {
+  const before = wantedStarsNow();
+  if (before > 0) {
+    const nx = wantedDecayStep(before, S.wantedCalmT || 0, dt);
+    S.wantedCalmT = nx.calmT;
+    if (nx.stars !== before) {
+      S.wantedStars = nx.stars;
+      if (nx.stars > 0) toast(`Ruhig geblieben: nur noch ${wantedStarsText(nx.stars)} gesucht.`, '');
+      else toast('Gesucht erledigt – keine offene Buße mehr.', 'ok');
+      console.log(`[wanted] decay stars=${before}->${nx.stars}`);
+    }
+  }
+  checkWantedCaught();
+  updateSirenAudio(dt);
+  updateWantedHud();
+}
+{
+  const payBtn = $('wantedPayBtn');
+  if (payBtn) payBtn.addEventListener('click', () => payWantedFine('button'));
+}
+
 // Tageskonto: Einnahmen und Ausgaben je Spieltag, Abschlusskarte am
 // Tagesende. Verlauf (letzte 7 Tage) bleibt im Browser gespeichert.
 const LEDGER_KEY = 'asylheim-ledger-v1';
@@ -4671,6 +5392,10 @@ function clampState() {
   S.bulliTankLv = Math.max(0, Math.min(3, Math.floor(S.bulliTankLv || 0)));
   S.bulliTurboLv = Math.max(0, Math.min(3, Math.floor(S.bulliTurboLv || 0)));
   if (!S.grants || typeof S.grants !== 'object') S.grants = { g1: false, g2: false, g3: false };
+  S.wantedStars = wantedClampStars(S.wantedStars);
+  S.wantedCalmT = Math.max(0, Number(S.wantedCalmT) || 0);
+  if (!S.facilities || typeof S.facilities !== 'object') S.facilities = { solardach: false, sprachkurs: false, garten: false, wallbox: false };
+  for (const d of FACILITY_DEFS) S.facilities[d.id] = !!S.facilities[d.id];
   S.bulliFuel = Math.max(0, Math.min(bulliFuelCapForLv(S.bulliTankLv), Number(S.bulliFuel ?? 70)));
   S.bulliCargo = Math.max(0, Math.min(bulliCargoCapForLv(S.bulliCargoLv), Math.floor(S.bulliCargo || 0)));
   if (!S.needs || typeof S.needs !== 'object') S.needs = defaultNeeds();
@@ -4937,6 +5662,8 @@ function updateHUD() {
   renderStaffPanel();
   renderBulliShopButtons();
   renderGrantButtons();
+  renderFacilityButtons();
+  updateWantedHud();
   renderWeaponBar();
   renderRoulettePanel();
   renderRouletteBadge();
@@ -5118,6 +5845,7 @@ function playerInteract() {
   if (S.potatoActive && nearKitchen()) { potatoPeeling = true; return; }
   if (tryHoseClean()) return;
   if (privHausInteract()) return;
+  if (wantedStarsNow() > 0 && wantedNearOffice()) { payWantedFine('amt'); return; }
   if (canPlayerAct()) { tryStartChannel('player', player); return; }
   const entry = typeof nearestPaperEntry === 'function' ? nearestPaperEntry() : null;
   if (entry) startPlayerPaperWork(entry);
@@ -5177,6 +5905,7 @@ function settleResident() {
   resident = null;
   spawnTimer = 3.0;
   toast(`Beratung fertig: +${eur(pay)} für ${done.name}.`, 'gold');
+  rewardSparkles(20);
   spawnFloater(`+${eur(pay)}`, 'pos');
   playTone('coin');
   saveState();
@@ -5906,7 +6635,7 @@ function runTaxAudit() {
   for (const { entry } of entries) {
     const fRaw = taxFineForPaper(entry.paper);
     const fBase = hasSkill('p4') && fRaw > 0 ? Math.ceil(fRaw * 0.8) : fRaw;
-    const f = Math.ceil(fBase * grantTaxFactor());
+    const f = Math.ceil(fBase * grantTaxFactor() * facilityTaxFactor());
     fine += f;
     rufDelta += taxRufForPaper(entry.paper);
     if (entry.paper === 'erledigt') done += 1;
@@ -6122,6 +6851,7 @@ function buyUpgrade(u) {
   clampState();
   if (u.apply) u.apply();
   toast(`${u.name} gekauft.`, 'gold');
+  rewardSparkles(14);
   playActionSfx('shop');
   spawnFloater(`−${eur(cost)}`, 'neg');
   playTone('buy');
@@ -6176,6 +6906,7 @@ function buildShop() {
   }
   buildBulliShopButtons(shop);
   buildGrantButtons(shop);
+  buildFacilityButtons(shop);
 }
 
 
@@ -6213,6 +6944,7 @@ function buyStaff(id) {
   S.staff[id] = lv + 1;
   clampState();
   toast(`${STAFF_NAMES[id]} eingestellt (Stufe ${lv + 1}/3).`, 'gold');
+  rewardSparkles(14);
   playActionSfx('shop');
   spawnFloater(`−${eur(cost)}`, 'neg');
   playTone('buy');
@@ -6224,8 +6956,9 @@ function buyStaff(id) {
 }
 function updateStaffSystems(dt) {
   const raw = staffPassiveRawLive();
-  if (raw > 0) {
-    staffTimers.passiveAcc += (raw * milestoneMult() * grantMult() * dt) / 60;
+  const facRate = facilityPassivePerMin();
+  if (raw > 0 || facRate > 0) {
+    staffTimers.passiveAcc += (raw * milestoneMult() * grantMult() * dt) / 60 + (facRate * dt) / 60;
     let credited = 0;
     while (staffTimers.passiveAcc >= 1) {
       const amt = Math.floor(staffTimers.passiveAcc);
@@ -6495,6 +7228,7 @@ function rouletteSpin(forcedNum) {
   roulette.lastResult = `${num} ${colName} – Einsatz ${eur(stake)} auf ${betName}: ${net > 0 ? '+' : ''}${eur(net)} · Aggression ${roulette.aggr}/${ROULETTE_CFG.aggrSchwelle}`;
   toast(roulette.lastResult, net > 0 ? 'gold' : 'bad');
   if (net > 0) {
+    rewardSparkles(16);
     spawnFloater(`+${eur(net)}`, 'pos');
     playTone('coin');
   } else {
@@ -6506,6 +7240,7 @@ function rouletteSpin(forcedNum) {
     roulette.scuffle = { taps: 0, need: ROULETTE_CFG.abwehrTaps, endsAt: elapsedGlobal + ROULETTE_CFG.abwehrSek };
     roulette.lastResult += ` · Bewohner wütend! Abwehr: schnell E tippen (${ROULETTE_CFG.abwehrTaps}× in ${ROULETTE_CFG.abwehrSek}s, keine Waffe).`;
     toast('Abwehr! Schnell E tippen – ohne Waffe!', 'bad');
+    wantedRaise('roulette');
     playTone('bad');
     console.log(`[roulette] scuffle start aggr=${roulette.aggr} need=${ROULETTE_CFG.abwehrTaps}`);
   }
@@ -7414,7 +8149,8 @@ function updateNeeds(dt) {
   if (!S.needs) S.needs = defaultNeeds();
   const quiet = elapsedGlobal < quietUntilT;
   const music = elapsedGlobal < musicUntilT;
-  for (const d of NEED_DEFS) S.needs[d.id] -= d.decay * dt;
+  const needFactorNow = facilityNeedFactor();
+  for (const d of NEED_DEFS) S.needs[d.id] -= d.decay * dt * needFactorNow;
   if (tanzActive) boostNeeds({ ruhe: -0.20 * dt, musik: 0.12 * dt });
   if (quiet) boostNeeds({ ruhe: 0.06 * dt, schlaf: 0.03 * dt, privat: 0.03 * dt });
   if (music) boostNeeds({ musik: 0.08 * dt, anerkennung: 0.02 * dt, ruhe: -0.01 * dt });
@@ -7808,6 +8544,7 @@ if (soundBtnEl) {
     refreshSoundBtn();
     refreshAmbientGain();
     refreshRadioGain();
+    refreshSoundscapeGains();
     if (soundOn) playTone('ok');
   });
 }
@@ -8105,6 +8842,8 @@ function animate() {
     updateNeeds(dt);
     updateTanzEvent(dt);
     updateRoulette(dt);
+    updateWanted(dt);
+    updateFacilities(dt);
     updateUltimateSystems(dt);
 
     updateWealth(dt);
@@ -8137,6 +8876,7 @@ function animate() {
   }
   updateCamera(dt);
   updateAtmosphere();
+  updateSparkles(dt);
   if (!menuOpen) { updateHUD(); updateGtaHud(dt); }
 
   saveTimer += dt;
@@ -8202,6 +8942,11 @@ const gtaApi = {
     texturesBuilt: GTA_TEXTURE_NAMES.filter((n) => !!GTA_TEX[n]).length,
     doorwayCount: DOORWAY_DEFS.length,
     buildingCount: VILLAGE_BUILDINGS.length,
+    wantedStars: wantedStarsNow(),
+    wantedFine: wantedFineNow(),
+    facilities: { ...(S.facilities || {}) },
+    facilityPassive: facilityPassivePerMin(),
+    celestialHour: Math.round(clockHourForPhase((DAY_PHASE + elapsedGlobal / DAY_PERIOD) % 1) * 10) / 10,
     nearDoorway: (nearestDoorway(B.driving ? B.x : player.position.x, B.driving ? B.z : player.position.z, B.driving ? 3.4 : 2.6) || {}).id || null,
     nearPark: bulliNearPark(B)
   }),
@@ -8354,6 +9099,62 @@ window.__asylRoulette = {
   tap: () => rouletteScuffleTapOnInteract(),
   cycleBet: () => { rouletteCycleBet(); return roulette.bet; },
   cycleStake: () => { rouletteCycleStake(); return rouletteStake(); }
+};
+window.__asylWanted = {
+  cfg: WANTED_CFG,
+  snapshot: () => ({
+    stars: wantedStarsNow(),
+    fine: wantedFineNow(),
+    calmT: Math.round((S.wantedCalmT || 0) * 10) / 10,
+    starsText: wantedStarsText(S.wantedStars),
+    nearOffice: wantedNearOffice(),
+    soundOn,
+    geld: S.geld,
+    ruf: S.ruf
+  }),
+  raise: (reason) => wantedRaise(reason || 'schuss'),
+  pay: () => payWantedFine('hook'),
+  caught: () => caughtByPolice('hook'),
+  tick: (dt) => { updateWanted(Math.max(0, Number(dt) || 0)); return window.__asylWanted.snapshot(); }
+};
+window.__asylFacilities = {
+  defs: FACILITY_DEFS,
+  snapshot: () => ({
+    facilities: { ...(S.facilities || {}) },
+    owned: FACILITY_DEFS.filter((d) => facilityOwned(d.id)).map((d) => d.id),
+    passivePerMin: facilityPassivePerMin(),
+    taxFactor: facilityTaxFactor(),
+    needFactor: facilityNeedFactor(),
+    rufCap: facilityRufCap(),
+    geld: S.geld,
+    ruf: S.ruf,
+    fuel: Math.round(B.fuel),
+    fuelCap: bulliFuelCapForLv(S.bulliTankLv),
+    nearPark: bulliNearPark(B),
+    driving: B.driving
+  }),
+  buy: (id) => buyFacility(id),
+  tick: (dt) => { updateFacilities(Math.max(0, Number(dt) || 0)); updateHUD(); return window.__asylFacilities.snapshot(); }
+};
+window.__asylCelestial = {
+  snapshot: () => {
+    const phase = (DAY_PHASE + elapsedGlobal / DAY_PERIOD) % 1;
+    return {
+      phase: Math.round(phase * 1000) / 1000,
+      hour: Math.round(clockHourForPhase(phase) * 10) / 10,
+      elev: Math.round(dayElev * 100) / 100,
+      sunVisible: sunDisc.visible,
+      moonVisible: moonDisc.visible,
+      starsVisible: starPoints.visible,
+      starOpacity: Math.round(starMat.opacity * 100) / 100,
+      rainAudible: rainAudibleFor(weatherState.kind, !!currentInteriorId),
+      sirenFreq: sirenFreqForT(sirenT),
+      wantedStars: wantedStarsNow(),
+      soundOn
+    };
+  },
+  bellHour: (h) => isBellHour(h),
+  ringBell: (h) => { playBell(h === 12 || h === 18 ? h : 12); return true; }
 };
 window.__asylIncremental = {
   cfg: INCR_CFG,

@@ -1076,4 +1076,41 @@ button:focus-visible, .chip:focus-visible {
 #microCard p { margin: 0; color: var(--muted); font-weight: 650; }
 #microTimer { color: var(--amber2); font-weight: 800; }
 #microCloseBtn { margin-left: auto; font: inherit; font-size: 13px; font-weight: 800; width: 24px; height: 24px; border-radius: 50%; border: 1px solid var(--glass-line); background: rgba(255,255,255,0.10); color: var(--ink); cursor: pointer; padding: 0; line-height: 1; }
-@media (max-width: 620px) { #microCard { bottom: calc(252px + env(safe-area-inset-bottom)); } }
+@media (max-width: 620px) { #microCard { bottom: calc(252px + env(safe-area-inset-bottom)); } }
+
+/* Gesucht-Pille oben rechts: Gold bei 1 Stern, Blau-Rot-Puls bei 2 bis 3 Sternen */
+.chip.wanted {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  border-left: 4px solid #8a8578;
+  pointer-events: auto;
+}
+.chip.wanted[hidden] { display: none; }
+#wantedStars { font-size: 15px; letter-spacing: 2px; color: #6f6a5c; line-height: 1; }
+#wantedPill.w1 { border-left-color: var(--amber2); }
+#wantedPill.w1 #wantedStars { color: #ffd25a; text-shadow: 0 0 8px rgba(255, 210, 90, 0.9); }
+#wantedPill.w2 { border-left-color: #3d7bff; animation: wantedPulse 1s ease-in-out infinite; }
+#wantedPill.w2 #wantedStars { color: #9fc6ff; text-shadow: 0 0 10px rgba(61, 123, 255, 0.95); }
+#wantedPill.w3 { border-left-color: #e03a2e; animation: wantedPulse 0.55s ease-in-out infinite; }
+#wantedPill.w3 #wantedStars { color: #ff7a5c; text-shadow: 0 0 12px rgba(255, 60, 40, 0.95); }
+@keyframes wantedPulse {
+  0%, 100% { box-shadow: var(--glass-shadow); }
+  50% { box-shadow: 0 0 18px rgba(255, 70, 50, 0.65), 0 0 10px rgba(61, 123, 255, 0.5); }
+}
+#wantedFine { color: var(--amber2); font-weight: 800; }
+#wantedPayBtn {
+  font: inherit;
+  font-size: 11px;
+  font-weight: 800;
+  background: var(--amber);
+  color: #211a05;
+  border: 1px solid #171310;
+  border-radius: 99px;
+  padding: 3px 9px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+#wantedPayBtn:active { transform: translateY(1px); }
+#wantedPayBtn:disabled { opacity: 0.45; cursor: not-allowed; background: #8a8578; }
+#shop button.ownedFacility { border-top-color: var(--green); }

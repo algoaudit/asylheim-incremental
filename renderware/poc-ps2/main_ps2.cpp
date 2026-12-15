@@ -45,6 +45,8 @@ static GmpState g_polish; // GTA-MINIGAMES-POLISH HOOK: Politur-Stand
 #include "gta_story_missions.h" // GTA-STORY-QUESTS HOOK: Kapitel 1..15, Mikro-Aufgaben, Hilfs-Serie
 #include "wandbild_embedded.h" // Wandbild armenisch 1024x256 (tools/gen_wandbild.py)
 #include "font_embedded.h" // Anti-Aliased-Schrift 256x128, proportional (tools/gen_ps2_font.py)
+#include "gta_resident_life.h" // GTA-RESIDENT-LIFE HOOK: Tagesrhythmus + Dialogbank
+#include "gta_heim_expansion.h" // GTA-HEIM-EXPANSION HOOK: 4 Heim-Ausbaustufen
 #include "gta_memcard_save.h" // GTA-MEMCARD-SAVE HOOK: MC0-Spielstand (ASYL v2) + RAM-Rueckfall
 
 // Engine-Schicht (diese Runde): direkter PS2SDK-Pad-Weg, Audio ueber
@@ -1258,6 +1260,7 @@ struct CheckpointState {
     float invCoffeeT;
     bool invTaken[8];
     GmpSave gmp; // GTA-MINIGAMES-POLISH HOOK: Express/Flow-Stand
+    unsigned int heimExpMask; // GTA-HEIM-EXPANSION HOOK: 4-Bit-Maske
 };
 static CheckpointState checkpoint;
 // Hauptmenue (GS_MENU): Start-Snapshot fuer "Neues Spiel", Sitzungs-
@@ -2134,7 +2137,8 @@ static void updateNeeds(float dt) {
     if (dt <= 0.0f) return;
     bool quiet = gameClock < quietUntilClock;
     bool music = gameClock < musicUntilClock;
-    for (int i = 0; i < 7; i++) needsNow[i] -= kNeedDecay[i] * dt;
+    // GTA-HEIM-EXPANSION HOOK: Garten verlangsamt den Verfall um 30 Prozent.
+    for (int i = 0; i < 7; i++) needsNow[i] -= kNeedDecay[i] * dt * heimExpNeedFactor(heimExpMask);
     if (quiet) {
         needBoost(NEED_RUHE, 0.06f * dt);
         needBoost(NEED_SCHLAF, 0.03f * dt);
@@ -2811,16 +2815,7 @@ static int cfgDeliverReinigung = 20, cfgDeliverWerkzeug = 28;
 static int cfgDeliverKueche = 16, cfgDeliverFahrzeug = 24;
 static const char *kVillageName[4] = {"BANKFILIALE", "BAUMARKT",
                                      "NAHVERSORGER", "TANKSTELLE"};
-static const char *kVillageLines[4][3] = {
-    {"KREDIT FUER DAS HEIM MOEGLICH", "KREDIT FUER BETREUER MOEGLICH",
-     "SCHULD SPAETER MIT START ZAHLEN"},
-    {"REINIGUNG UND WERKZEUG DA", "ERST REINIGUNG DANN WERKZEUG",
-     "WERKBANK IM HEIM LIEFERT"},
-    {"FRISCHES ESSEN IM REGAL", "ESSEN AN DER KASSE KAUFEN",
-     "KUECHE IM HEIM LIEFERT"},
-    {"SPRIT FUER DAS HEIM-AUTO", "AN DER ZAPFSAEULE TANKEN",
-     "PARKPLATZ WEST: BETANKEN"},
-};
+// GTA-RESIDENT-LIFE HOOK: shop lines come from gta_resident_life.h
 static int villagePriceFor(int typ, int sub) {
     if (typ == 1) return sub == 0 ? cfgBaumarktReinigung : cfgBaumarktWerkzeug;
     if (typ == 2) return cfgMarktEssen;
@@ -2939,7 +2934,7 @@ static void portalTriggers() { // nach Bewegung+Kollision, vor den Interaktionen
 static void villageTalk(int typ) {
     if (typ < 0 || typ > 3) return;
     int talkLine = villageTalkIdx[typ] % 3;
-    const char *line = kVillageLines[typ][talkLine];
+    const char *line = rlShopLine(typ, ruf, dayClock); // GTA-RESIDENT-LIFE HOOK
     villageTalkIdx[typ]++;
     const char *hint = typ == 0 ? "KREUZ AN THEKE: KREDIT NEHMEN"
                        : typ == 1 ? "KREUZ AN THEKE: KAUFEN"
@@ -4235,7 +4230,7 @@ static void runTaxAudit() {
     for (int i = 0; i < numNpcs; i++) {
         Npc *r = &npcs[i];
         if (r->kind != NPC_RESIDENT || !r->joined || r->dead) continue;
-        int f = taxFineFor(r->paperStatus);
+        int f = heimExpTaxFine(taxFineFor(r->paperStatus), heimExpMask); // GTA-HEIM-EXPANSION HOOK
         f = mgGrantFineAfter(f); // Integrations-Siegel (Stufe 2)
         rufDelta += taxRufDeltaFor(r->paperStatus);
         fine += f;
@@ -4597,6 +4592,7 @@ static void saveCheckpoint() {
     for (int i = 0; i < INV_COUNT; i++) checkpoint.invCount[i] = invCount[i];
     checkpoint.invCoffeeT = invCoffeeT;
     for (int i = 0; i < 8; i++) checkpoint.invTaken[i] = invPickups[i].taken;
+    checkpoint.heimExpMask = heimExpMask; // GTA-HEIM-EXPANSION HOOK
     // GTA-MINIGAMES-POLISH HOOK: Express/Flow-Stand mitsichern
     gmpSavePack(&g_polish, &checkpoint.gmp);
     if (!initialCheckpointReady) { // erster Save im Init = Startstand
@@ -4722,6 +4718,8 @@ static void loadCheckpoint() {
     staffPassiveAcc = 0.0f;
     staffKuecheT = 0.0f; staffPutzCleanT = 0.0f;
     staffPutzRufT = 0.0f; staffSachT = 0.0f;
+    heimExpMask = heimExpMaskClean(checkpoint.heimExpMask); // GTA-HEIM-EXPANSION HOOK
+    heimExpResetCounter(); // GTA-HEIM-EXPANSION HOOK
     storyChapter = checkpoint.storyChapter;
     if (storyChapter < 0) storyChapter = 0;
     if (storyChapter > 6) storyChapter = 6;
@@ -8153,10 +8151,12 @@ static bool buyBulliUpgrade(int kind) {
     checkMilestones();
     return true;
 }
+static void showHeimExpInfoFor(int idx); // GTA-HEIM-EXPANSION HOOK
 static void showSelectionInfo() {
     if (upgSel < 4) showUpgradeInfo();
     else if (upgSel < 8) showStaffInfoFor(upgSel - 4);
-    else showBulliInfoFor(upgSel - 8);
+    else if (upgSel < 11) showBulliInfoFor(upgSel - 8);
+    else showHeimExpInfoFor(upgSel - 11); // GTA-HEIM-EXPANSION HOOK: 11..14
 }
 static bool buyStaff(int idx, bool announce) {
     if (idx < 0 || idx > 3) return false;
@@ -8190,6 +8190,55 @@ static bool buyStaff(int idx, bool announce) {
 // Laufende Personal-Automatik je Bildfolge (pausiert mit Modal/Pause):
 // Passiv-Geld je Minute (Meilenstein-skaliert), Essen-Nachschub, Muell-
 // und Ruf-Takte der Putzkraft, Papier-Automatik des Sachbearbeiters.
+
+// ---- Heim-Ausbaustufen: Anzeige, Kauf, Dauerlauf --------------------
+static void showHeimExpInfoFor(int idx) {
+    if (idx < 0 || idx >= HEIM_EXP_COUNT) idx = 0;
+    char l1[44], l3[44];
+    snprintf(l1, sizeof(l1), "AUSBAU: %s", kHeimExpName[idx]);
+    if (heimExpHas(heimExpMask, idx)) snprintf(l3, sizeof(l3), "SCHON GEBAUT");
+    else snprintf(l3, sizeof(l3), "KOSTET %d EUR", heimExpCostFor(idx));
+    showMsg(l1, kHeimExpInfo[idx], l3, "KREUZ=BAUEN DREIECK=WEITER",
+            170, 230, 255, 3.0f, false);
+}
+static bool buyHeimExp(int idx) {
+    if (idx < 0 || idx >= HEIM_EXP_COUNT) return false;
+    char l1[44], l2[44];
+    int result = heimExpTryBuy(&heimExpMask, &geld, idx);
+    if (result == 0) {
+        snprintf(l1, sizeof(l1), "%s SCHON DA", kHeimExpName[idx]);
+        showMsg(l1, "", "", "", 255, 200, 80, 2.5f, false);
+        audioTone(2);
+        return false;
+    }
+    if (result < 0) {
+        snprintf(l1, sizeof(l1), "%s KOSTET %d EUR", kHeimExpName[idx],
+                 heimExpCostFor(idx));
+        showMsg(l1, "GELD REICHT NICHT", "", "", 255, 200, 80, 2.5f, false);
+        audioTone(2);
+        return false;
+    }
+    snprintf(l1, sizeof(l1), "AUSBAU FERTIG: %s", kHeimExpName[idx]);
+    snprintf(l2, sizeof(l2), "+%d EUR/MIN JETZT %d/4", kHeimExpPassive[idx],
+             heimExpCount(heimExpMask));
+    showMsg(l1, l2, kHeimExpInfo[idx], "", 120, 255, 140, 3.0f, false);
+    printf("heim expansion bought idx=%d name=%s geld=%d mask=%u passive=%d\n",
+           idx, kHeimExpName[idx], geld, heimExpMask,
+           heimExpPassivePerMin(heimExpMask));
+    fflush(stdout);
+    luaEvent("heim_expansion", idx, heimExpCount(heimExpMask));
+    sfxPlay(SFX_UPGRADE);
+    saveCheckpoint();
+    return true;
+}
+static void updateHeimExpansions(float dt) {
+    int eur = heimExpPassiveTick(heimExpMask, dt, &heimExpPassiveAcc);
+    if (eur > 0) creditGeldNow(eur);
+    ruf = clampRufVal(heimExpRufTick(heimExpMask, ruf, dt, &heimExpRufT));
+    int parked = heimExpParkedAtHome(bulliX, bulliY, drivingBulli ? 1 : 0);
+    bulliTank = heimExpTankTick(heimExpMask, bulliTank, dt, parked,
+                                &heimExpTankT, bulliTankMax());
+}
 static void updateIncrementalSystems(float dt) {
     float raw = staffPassiveRawLive();
     if (raw > 0.0f) {
@@ -9335,6 +9384,14 @@ static void updateGame(float dt, float elapsed) {
             audioTone(0);
         } else if (pauseTab == 0 && (pressed & (uint32)sk::PADCROSS) != 0) {
             buyStaff(pauseStaffSel, false);
+        } else if (pauseTab == 0 && (pressed & (uint32)sk::PADUP) != 0) {
+            pauseHeimSel = (pauseHeimSel + HEIM_EXP_COUNT - 1) % HEIM_EXP_COUNT;
+            audioTone(0);
+        } else if (pauseTab == 0 && (pressed & (uint32)sk::PADDOWN) != 0) {
+            pauseHeimSel = (pauseHeimSel + 1) % HEIM_EXP_COUNT;
+            audioTone(0);
+        } else if (pauseTab == 0 && (pressed & (uint32)sk::PADR2) != 0) {
+            buyHeimExp(pauseHeimSel);
         }
         if ((pressed & (uint32)sk::PADSTART) || (pressed & (uint32)sk::PADCIRCLE)) {
             pauseOpen = false;
@@ -9444,6 +9501,7 @@ static void updateGame(float dt, float elapsed) {
     updateTaxWeek(dt);
     if (!msgModal) updateTaxSystems(dt);
     if (!msgModal) updateIncrementalSystems(dt);
+    if (!msgModal) updateHeimExpansions(dt); // GTA-HEIM-EXPANSION HOOK
     storyQuestTick(dt); // GTA-STORY-QUESTS HOOK: Mikro-Aufgaben + Kapitel 1..15 je Bildfolge
     updateSynagogueEvent(dt, elapsed);
     updateCodebeutel(dt);
@@ -9749,7 +9807,7 @@ static void updateGame(float dt, float elapsed) {
             bulliArmT = 5.0f;
             showBulliInfoFor(bulliSel);
         } else if (atUpgSpot) {
-            upgSel = (upgSel + 1) % 11;
+            upgSel = (upgSel + 1) % 15; // GTA-HEIM-EXPANSION HOOK: 11..14 = Heim-Ausbau
             upgArmT = 5.0f;
             showSelectionInfo();
         } else if (nearKitchenSpot()) {
@@ -10393,7 +10451,8 @@ static void updateGame(float dt, float elapsed) {
         if (ux * ux + uy * uy < 7.8f || vx * vx + vy * vy < 7.8f) {
             if (upgSel < 4) buyUpgrade(upgSel);
             else if (upgSel < 8) buyStaff(upgSel - 4, true);
-            else buyBulliUpgrade(upgSel - 8);
+            else if (upgSel < 11) buyBulliUpgrade(upgSel - 8);
+            else buyHeimExp(upgSel - 11); // GTA-HEIM-EXPANSION HOOK
             crossUsed = true;
         }
     }
@@ -10495,6 +10554,12 @@ static void updateGame(float dt, float elapsed) {
             crossUsed = true;
         } else if (nearWalkerIdx >= 0) {
             walkerTalk(nearWalkerIdx);
+            crossUsed = true;
+        } else if (nearResident >= 0) {
+            // GTA-RESIDENT-LIFE HOOK: resident talk (Ruf + time ring)
+            const char *rlTalkText = rlResidentLine(nearResident, ruf, dayClock);
+            showMsg(npcs[nearResident].name, rlTalkText, "KREUZ = REDEN", "",
+                    180, 220, 255, 3.5f, false);
             crossUsed = true;
         }
     }
@@ -10735,12 +10800,17 @@ static void updateGame(float dt, float elapsed) {
         else if (upgSel < 8)
             snprintf(hb, sizeof(hb), "KREUZ: %s %dEUR EINSTELLEN",
                      kStaffName[upgSel - 4], staffCostFor(upgSel - 4));
-        else if (*bulliLvPtrFor(upgSel - 8) >= 3)
-            snprintf(hb, sizeof(hb), "BULLI: %s MAX LV3",
-                     kBulliUpgName[upgSel - 8]);
+        else if (upgSel < 11) {
+            if (*bulliLvPtrFor(upgSel - 8) >= 3)
+                snprintf(hb, sizeof(hb), "BULLI: %s MAX LV3", kBulliUpgName[upgSel - 8]);
+            else
+                snprintf(hb, sizeof(hb), "KREUZ: %s %dEUR KAUFEN",
+                         kBulliUpgName[upgSel - 8], bulliCostFor(upgSel - 8));
+        } else if (heimExpHas(heimExpMask, upgSel - 11))
+            snprintf(hb, sizeof(hb), "KREUZ: %s SCHON GEBAUT", kHeimExpName[upgSel - 11]);
         else
-            snprintf(hb, sizeof(hb), "KREUZ: %s %dEUR KAUFEN",
-                     kBulliUpgName[upgSel - 8], bulliCostFor(upgSel - 8));
+            snprintf(hb, sizeof(hb), "KREUZ: %s %dEUR BAUEN",
+                     kHeimExpName[upgSel - 11], heimExpCostFor(upgSel - 11));
         strcpy(hintText, hb);
     }
     else if (bulliArmT > 0.0f && nearTankstelleShop()) {
@@ -10992,6 +11062,17 @@ static void updateGame(float dt, float elapsed) {
             tx = kTanzX + cosf(ang) * 1.7f;
             ty = kTanzY + sinf(ang) * 1.7f;
             n->offStage = false;
+        }
+        // GTA-RESIDENT-LIFE HOOK: idle residents follow 4-phase daily schedule
+        if (n->kind == NPC_RESIDENT && n->joined && !n->dead
+            && !n->startled && !n->offStage && paperChannelNpc != i
+            && tagesChannel < 0 && seminarChannel < 0 && !potatoChannel
+            && !(complaintCount > 0 && complaints[0].resIdx == i)
+            && !(tanzActive && tanzIsDancer(i))) {
+            float rlx = tx, rly = ty;
+            if (rlPreferredTarget(i, dayClock, &rlx, &rly)) {
+                tx = rlx; ty = rly;
+            }
         }
         if (n->offStage) { n->curX = tx; n->curY = ty; }
         float oldCurX = n->curX, oldCurY = n->curY;
@@ -13758,6 +13839,18 @@ static void drawHud(qword_t **q) {
                  milestoneCountForMask(milestoneMask), (double)milestoneMult());
         drawUiTextFit(q, px2 + 16.0f, oy, tbuf, 120, 255, 170, pw2 - 32.0f, 0.85f);
         oy += 13.0f;
+        {   // GTA-HEIM-EXPANSION HOOK: Ausbau-Stand + Wahl (Hoch/Runter, R2 kauft)
+            if (heimExpHas(heimExpMask, pauseHeimSel))
+                snprintf(tbuf, sizeof(tbuf), "AUSBAU %d/4 +%d EUR/M %s OK . Hoch/Runter+R2",
+                         heimExpCount(heimExpMask), heimExpPassivePerMin(heimExpMask),
+                         kHeimExpName[pauseHeimSel]);
+            else
+                snprintf(tbuf, sizeof(tbuf), "AUSBAU %d/4 +%d EUR/M %s %dEUR . Hoch/Runter+R2",
+                         heimExpCount(heimExpMask), heimExpPassivePerMin(heimExpMask),
+                         kHeimExpName[pauseHeimSel], heimExpCostFor(pauseHeimSel));
+            drawUiTextFit(q, px2 + 16.0f, oy, tbuf, 255, 210, 90, pw2 - 32.0f, 0.85f);
+            oy += 13.0f;
+        }
         snprintf(tbuf, sizeof(tbuf), "Waffen Faust ja . Messer %s . Schlaeger %s . Pistole %s . Besen %s Knob %s",
                  hasMesser ? "ja" : "nein", hasSchlaeger ? "ja" : "nein",
                  playerHasWeapon ? "ja" : "nein",
