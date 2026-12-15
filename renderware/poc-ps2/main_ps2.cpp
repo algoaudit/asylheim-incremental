@@ -65,6 +65,8 @@ static void gpcEnsureInit() { if (!g_gpcReady) { gpcInit(&g_gpc); g_gpcReady = t
 #include "gta_perf_occluder.h" // GTA-OCCLUDER HOOK // GTA-FAR-RENDER HOOK: Spatial-Grid 36x36, 3-Stufen-LOD, 450m Sicht + Budget-Waechter
 #include "hesepe_real_data.h" // HESEPE-1TO1 HOOK: 1600-m-Tabellen Bramsche-Hesepe (BT-33)
 #include "gta_hud_street_life.h" // GTA-HUD-STREET HOOK: Strassenname + Bulli-Tacho (C++98, dateistatisch)
+#include "gta_radio_eq_banner.h" // GTA-RADIO-EQ HOOK: Bulli-Radio-EQ-Banner (C++98, dateistatisch)
+#include "gta_trophies_toast.h" // GTA-TROPHIES HOOK: 10 Bramsche-Hesepe-Trophaeen + goldene Toast-Karte (tools/apply_ps2_trophies.py)
 #include "gta_hesepe_1to1_world.h" // GTA-HESEPE-1TO1 HOOK: Makro-Welt-Streamer (Kernschutz LAB + 5 Portale)
 #include "gta_hesepe_landmarks.h" // GTA-HESEPE-LANDMARKS HOOK: 5 Wahrzeichen (Kirchturm/Bahnhof/Bruecke/Markt/LAB-Tor)
 #include "gta_world_map_1to1.h" // GTA-WORLD-MAP-1TO1 HOOK: Pause-Karte 1600m/360m + GPS-Cursor
@@ -74,6 +76,7 @@ static void gpcEnsureInit() { if (!g_gpcReady) { gpcInit(&g_gpc); g_gpcReady = t
 #include "gta_weather_fx.h" // PS2-WEATHER-FX HOOK: Fahrtwind-Regenstreifen + Wetterleuchten (max. 25 Quads, Alpha <= 44, nur draussen)
 #include "gta_hesepe_contracts.h" // WAVE4-HC HOOK: Gross-Hesepe-Bulli-Auftraege (Adapter unten bei gpsBusDrawHudHook)
 #include "gta_hesepe_visual_life.h" // WAVE4-VL HOOK: Windraeder/B68-Portal/Wahrzeichen-Gluehen (Adapter unten)
+#include "gta_hesepe_night_lamps.h" // WAVE5-NL HOOK: 28 Abend-/Nacht-Laternen (Adapter unten)
 
 // Engine-Schicht (diese Runde): direkter PS2SDK-Pad-Weg, Audio ueber
 // audsrv und Lua-Skripte von der Disc. harte Spiellogik bleibt C++.
@@ -104,7 +107,9 @@ static void aliveHudHook(qword_t **q); // HESEPE-ALIVE HOOK
 static int aliveCrossingActiveNow(); // WAVE2-HOOK: l1rCrossingActive fuer zaTick (Adapter unten)
 static void vlBootHook();          // WAVE4-VL HOOK: Visual-Life-Boxen beim Weltbau (Adapter unten)
 static void vlFrameHook(float dt); // WAVE4-VL HOOK: dt fuer vlTick im Renderer merken
+static void nlBootHook();          // WAVE5-NL HOOK: Nachtlaternen-Boxen beim Weltbau (Adapter unten)
 static void hcFrameHook(float dt, unsigned int pressed, float elapsed); // WAVE4-HC HOOK fwd
+static void trFrameHook(float dt); // GTA-TROPHIES HOOK fwd: 10 Live-Trigger + trTick (Def. bei hcFrameHook)
 static void modalSignal(const char *kindName, int tone); // Meldung wartet: Ton + Log
 static void phoneSpeechPlay(); // Telefon-Event: echte Sprache (Audio-Kind 4)
 static void voicePlay(int clip);    // Sprachbank-Clip 0..42 (de-DE)
@@ -1501,6 +1506,7 @@ struct CheckpointState {
     bool kotActive;
     float kotNextIn, kotSpawnT, kotEmergencyT;
     bool kotComplaintDone;
+    unsigned int trTrophyMask; // GTA-TROPHIES HOOK: 10-Bit-Maske (trGetMask/trSetMask)
 };
 static CheckpointState checkpoint;
 // Hauptmenue (GS_MENU): Start-Snapshot fuer "Neues Spiel", Sitzungs-
@@ -5186,6 +5192,7 @@ static void saveCheckpoint() {
     gtaStatsPack(&g_gtaStats, checkpoint.gtaStats, GTA_STATS_FIELDS); // GTA-STATS-CODEX HOOK: Karriere mitspeichern
     checkpoint.gtaStatsMagic = GTA_STATS_MAGIC; // GTA-STATS-CODEX HOOK
     checkpoint.heimExpMask = heimExpMask; // GTA-HEIM-EXPANSION HOOK
+    checkpoint.trTrophyMask = trGetMask(); // GTA-TROPHIES HOOK
     // GTA-MINIGAMES-POLISH HOOK: Express/Flow-Stand mitsichern
     gmpSavePack(&g_polish, &checkpoint.gmp);
     goPersistSave(); // GTA-ONBOARDING HOOK: onboardMask mitsichern
@@ -5343,6 +5350,7 @@ static void loadCheckpoint() {
     staffKuecheT = 0.0f; staffPutzCleanT = 0.0f;
     staffPutzRufT = 0.0f; staffSachT = 0.0f;
     heimExpMask = heimExpMaskClean(checkpoint.heimExpMask); // GTA-HEIM-EXPANSION HOOK
+    trSetMask(checkpoint.trTrophyMask); // GTA-TROPHIES HOOK: Maske laden (Zonen/Queue bleiben Sitzung)
     heimExpResetCounter(); // GTA-HEIM-EXPANSION HOOK
     storyChapter = checkpoint.storyChapter;
     if (storyChapter < 0) storyChapter = 0;
@@ -7318,6 +7326,7 @@ static void buildRoom() {
     livingWorldBootHook(); // GTA-LIVING-WORLD HOOK
     aliveBootHook(); // HESEPE-ALIVE HOOK
     vlBootHook(); // WAVE4-VL HOOK: nach Spieler-Block -> dynamischer Bereich
+    nlBootHook(); // WAVE5-NL HOOK: direkt nach vlBootHook -> dynamischer Bereich
     initDiagTriangle();
     poseFigure(&playerFig, playerX, playerY, playerYaw, 0.0f);
     for (int i = 0; i < numNpcs; i++)
@@ -9919,6 +9928,7 @@ static void updateBulliDriving(float dt, uint32 buttons, uint32 pressed, float e
         gaStrideUpdate(dt, 0.0f, 1);
         if (pressed & (uint32)sk::PADR1) {
             int gaMode = gaRadioCycle();
+            rebTrigger(gaMode); // GTA-RADIO-EQ HOOK: EQ-Banner zum Senderwechsel
             showMsg("BULLI-RADIO", gaRadioName(gaMode), "R1 = NAECHSTER SENDER",
                     "", 255, 190, 90, 2.5f, false);
             audioTone(0);
@@ -10544,6 +10554,7 @@ static void updateGame(float dt, float elapsed) {
     gtaHudUpdate(dt, geld, ruf); // GTA-RADAR-HUD HOOK: Popups altern + Geld/Ruf-Poll
     goTick(dt); // GTA-ONBOARDING HOOK: Belohnungszeile altern lassen
     hslTick(dt, drivingBulli ? bulliX : playerX, drivingBulli ? bulliY : playerY, portalInterior); // GTA-HUD-STREET HOOK
+    trFrameHook(dt); // GTA-TROPHIES HOOK: je Spielbild (Live-Pfad; Hauptmenue/Pause oben schon raus)
     if (invCoffeeT > 0.0f) invCoffeeT -= dt;
     for (int i = 0; i < 8; i++) { // Welt-Pickups nach 180 s sanft zurueck
         if (!invPickups[i].taken) continue;
@@ -10714,6 +10725,7 @@ static void updateGame(float dt, float elapsed) {
     if (vmMuzzleT > 0.0f) vmMuzzleT -= dt;
     if (bulliToggleGuard > 0) bulliToggleGuard--;
     if (drivingBulli) updateBulliDriving(dt, buttons, pressed, elapsed);
+    rebTick(dt, drivingBulli); // GTA-RADIO-EQ HOOK: !drivingBulli beendet das Banner sofort
     // First person: right stick X and D-pad left/right turn the view,
     // right stick Y tilts the view up/down, left stick Y and D-pad
     // up/down walk, left stick X strafes. Stick up gives righty < 0
@@ -10973,6 +10985,7 @@ static void updateGame(float dt, float elapsed) {
             drivingBulli = true;
             goCompleteStep(2); // GTA-ONBOARDING HOOK: Schritt 2 Bulli-Einstieg
             sfxPlay(12);
+            if (gaRadioMode > 0) rebTrigger(gaRadioMode); // GTA-RADIO-EQ HOOK: Banner beim Einsteigen mit aktivem Radio (nach sfxPlay: Polish-Anker ONBOARD-BULLIENTER bleibt zusammenhaengend)
             bulliSpeed = 0.0f;
             bulliSteer = 0.0f;
             GtaBulliFeel::bulliFeelReset(&g_bulliFeel);
@@ -14875,12 +14888,90 @@ static void vlFrameHook(float dt) {
     if (!g_vlEnabled) return;
     g_vlLastDt = dt;
 }
+// ---- WAVE5-NL HOOK: Abend-/Nacht-Strassenlaternen (Adapter) ----
+// 28 warmgoldene Leuchtkoepfe aus gta_hesepe_night_lamps.h ueber
+// ganz Bramsche-Hesepe: je Laterne genau eine appendCpuBox (kein
+// librw-Atomic, keine Textur), 0 wallCols (Masten sind Bestand),
+// im Beharrungszustand 0 Host-Aufrufe (nlTick vergleicht nur die
+// quantisierte Farbe; bei konstantem glowAmt kein updateGlowBox).
+// Boot-Reihenfolge: nlBootHook laeuft beim Weltbau direkt nach
+// vlBootHook, also nach dem Spieler-Block (playerCpuStart/
+// playerCpuCount stehen bereits). Alle 28 Boxen liegen damit im
+// dynamischen Bereich (Index >= playerCpuStart + playerCpuCount)
+// und werden vom Renderer jeden Frame frisch gezeichnet.
+// Pool-Wache: ohne 30 freie Plaetze in cpuBoxes[3800] bleibt die
+// Nachtbeleuchtung aus (kein Ueberlauf; appendCpuBox waecht mit).
+// Tick: nlTick laeuft im vlRenderTickHook direkt nach vlTick mit
+// dem glowAmt dieses Bildes (nach updateDayLighting, vor Emit).
+static int nlHostAddBox(void *ctx, float cx, float cy, float cz,
+                        float hx, float hy, float hz,
+                        int r, int g, int b, int glow) {
+    float cen[3];
+    float ax0[3] = {1.0f, 0.0f, 0.0f};
+    float ax1[3] = {0.0f, 1.0f, 0.0f};
+    float ax2[3] = {0.0f, 0.0f, 1.0f};
+    int ci;
+    (void)ctx;
+    cen[0] = cx; cen[1] = cy; cen[2] = cz;
+    ci = appendCpuBox(cen, ax0, ax1, ax2, hx, hy, hz, 0.0f,
+                      makeColor(r, g, b));
+    if (ci < 0) return -1;
+    cpuBoxes[ci].texTop = -1;
+    cpuBoxes[ci].texSide = -1;
+    cpuBoxes[ci].glow = glow ? 1 : 0;
+    return ci;
+}
+static int nlHostUpdateGlowBox(void *ctx, int idx, int r, int g, int b,
+                               int glow) {
+    CpuBox *box;
+    (void)ctx;
+    if (idx < 0 || idx >= numCpuBoxes) return 0;
+    box = &cpuBoxes[idx];
+    box->col = makeColor(r, g, b);
+    box->colB = box->col;
+    box->glow = glow ? 1 : 0;
+    return 1;
+}
+static NlState g_nlState;
+static NlHost g_nlHost;
+static int g_nlEnabled = 0;
+static void nlBootHook() {
+    int before = numCpuBoxes;
+    int dynStart = (playerCpuStart >= 0) ? playerCpuStart + playerCpuCount : 0;
+    if (numCpuBoxes + 30 > 3800) {
+        printf("hesepe night lamps AUS: cpuBoxes=%d + 30 > 3800\n",
+               numCpuBoxes);
+        fflush(stdout);
+        return;
+    }
+    if (before < dynStart) {
+        printf("hesepe night lamps AUS: start=%d < dyn_start=%d\n",
+               before, dynStart);
+        fflush(stdout);
+        return;
+    }
+    g_nlHost.addBox = nlHostAddBox;
+    g_nlHost.updateGlowBox = nlHostUpdateGlowBox;
+    g_nlHost.ctx = 0;
+    if (nlBuild(&g_nlState, &g_nlHost) != NL_LAMP_COUNT) {
+        printf("hesepe night lamps AUS: nur %d boxen gebaut\n",
+               g_nlState.builtBoxes);
+        fflush(stdout);
+        return;
+    }
+    g_nlEnabled = 1;
+    printf("hesepe night lamps ready boxes=%d cpu_boxes=%d dyn_start=%d first=%d\n",
+           g_nlState.builtBoxes, numCpuBoxes, dynStart, before);
+    fflush(stdout);
+}
+
 static void vlRenderTickHook() {
     float dt;
     if (!g_vlEnabled) return;
     dt = g_vlLastDt;
     g_vlLastDt = 0.0f; // verbraucht: Zusatz-Renders rotieren nicht weiter
     vlTick(&g_vlState, &g_vlHost, dt, glowAmt); // WAVE4-VL HOOK
+    if (g_nlEnabled) nlTick(&g_nlState, &g_nlHost, glowAmt); // WAVE5-NL HOOK: 0 Host-Calls bei konstantem glowAmt
 }
 #include "gta_radar_hud.h" // GTA-RADAR-HUD HOOK: Bezel/N-Pip/Wegpfeil/Popups/Ausdauer
 #include "gta_gps_bus_travel.h" // GTA-GPS-BUS HOOK: GPS-Zielpfeil + Linienbus-Haltestellen
@@ -14938,6 +15029,61 @@ static float hcLabGateDist(float px, float py) {
     float dy = py + 20.0f;
     return sqrtf(dx * dx + dy * dy);
 }
+// GTA-TROPHIES HOOK: 10 Live-Trigger je Spielbild + Toast-Uhr.
+// Live-Pfad in updateGame (Hauptmenue/Pause/Modal schon raus; im
+// Fotomodus steht die Uhr still). Jede Freischaltung spielt genau
+// einmal die Fanfare SFX_UPGRADE (sfxOut==1 aus trUnlock).
+static void trFrameHook(float dt) {
+    int sfxOut;
+    float px;
+    float py;
+    int zoneDone;
+    if (msgModal || gpcPhotoActive(&g_gpc)) return; // Modal/Foto: Stand haelt
+    px = drivingBulli ? bulliX : playerX;
+    py = drivingBulli ? bulliY : playerY;
+    // TR_ERSTER_TAG: Tag >= 1 erreicht.
+    sfxOut = 0;
+    if (dayNumber >= 1) trUnlock(TR_ERSTER_TAG, &sfxOut);
+    if (sfxOut == 1) sfxPlay(SFX_UPGRADE);
+    // TR_B68_SCHNELLFAHRER: Bulli >= 80 km/h (B68/B218, hslKmh 0..95).
+    sfxOut = 0;
+    if (drivingBulli && hslKmh(bulliSpeed) >= 80) trUnlock(TR_B68_SCHNELLFAHRER, &sfxOut);
+    if (sfxOut == 1) sfxPlay(SFX_UPGRADE);
+    // TR_WELTENTDECKER: alle 6 Aussenzonen (wm1ZoneAtIndex 0..5).
+    zoneDone = 0;
+    if (portalInterior < 0) zoneDone = trRecordZone(wm1ZoneAtIndex(px, py));
+    if (zoneDone == 1) sfxPlay(SFX_UPGRADE);
+    // TR_MUSTERHEIM_RUF90: Ruf >= 90.
+    sfxOut = 0;
+    if (ruf >= 90) trUnlock(TR_MUSTERHEIM_RUF90, &sfxOut);
+    if (sfxOut == 1) sfxPlay(SFX_UPGRADE);
+    // TR_EIGENHEIM: Privathaus ab Stufe 1.
+    sfxOut = 0;
+    if (privHausStufe >= 1) trUnlock(TR_EIGENHEIM, &sfxOut);
+    if (sfxOut == 1) sfxPlay(SFX_UPGRADE);
+    // TR_VOLL_AUSBAU: alle 4 Heim-Ausbaustufen (heimExpMask == 0xF).
+    sfxOut = 0;
+    if (heimExpMask == 0xFu) trUnlock(TR_VOLL_AUSBAU, &sfxOut);
+    if (sfxOut == 1) sfxPlay(SFX_UPGRADE);
+    // TR_BAHNHOF_KURIER: erster Hesepe-Auftrag erledigt (Bahnhof-POI).
+    sfxOut = 0;
+    if (hcDoneCount() >= 1) trUnlock(TR_BAHNHOF_KURIER, &sfxOut);
+    if (sfxOut == 1) sfxPlay(SFX_UPGRADE);
+    // TR_AUFTRAGS_SERIE_X3: 3 Bulli-Auftraege in Folge (Serie >= 3).
+    sfxOut = 0;
+    if (hcStreakCount() >= 3) trUnlock(TR_AUFTRAGS_SERIE_X3, &sfxOut);
+    if (sfxOut == 1) sfxPlay(SFX_UPGRADE);
+    // TR_NACHTSCHICHT: nachts im Bulli (nightAmt > 0.5, ca. 20-6 Uhr).
+    sfxOut = 0;
+    if (drivingBulli && nightAmt > 0.5f) trUnlock(TR_NACHTSCHICHT, &sfxOut);
+    if (sfxOut == 1) sfxPlay(SFX_UPGRADE);
+    // TR_KASSENKROESUS: Geld >= 2500 EUR.
+    sfxOut = 0;
+    if (geld >= 2500) trUnlock(TR_KASSENKROESUS, &sfxOut);
+    if (sfxOut == 1) sfxPlay(SFX_UPGRADE);
+    trTick(dt);
+}
+
 static void hcFrameHook(float dt, unsigned int pressed, float elapsed) {
     float tx = 0.0f, ty = 0.0f;
     char lab[24];
@@ -15369,6 +15515,15 @@ static void wfxQuadSink(void *ctx, float x, float y, float w, float h,
                         int r, int g, int b, int a) {
     emitScreenQuadA((qword_t **)ctx, x, y, w, h, r, g, b, a);
 }
+// Host-Adapter fuer rebDraw: Quad opak (Blende im Modul), Text linkbuendig. // GTA-RADIO-EQ HOOK
+static void rebQuadSink(void *ctx, float x, float y, float w, float h, // GTA-RADIO-EQ HOOK
+                        int r, int g, int b) { // GTA-RADIO-EQ HOOK
+    emitScreenQuad((qword_t **)ctx, x, y, w, h, r, g, b); // GTA-RADIO-EQ HOOK
+} // GTA-RADIO-EQ HOOK
+static void rebTextSink(void *ctx, float x, float y, const char *text, // GTA-RADIO-EQ HOOK
+                        int r, int g, int b, float scale) { // GTA-RADIO-EQ HOOK
+    drawUiText((qword_t **)ctx, x, y, text, r, g, b, scale); // GTA-RADIO-EQ HOOK
+} // GTA-RADIO-EQ HOOK
 static void drawHud(qword_t **q) {
     emitUiStateOn(q);
     if (gameState == GS_MENU) { // Hauptmenue ersetzt das Spiel-HUD
@@ -15489,6 +15644,10 @@ static void drawHud(qword_t **q) {
         drawUiText(q, 320.0f - gmpSubW * gmpSubSc * 0.5f, 92.0f,
                    g_polish.fanfareSub, 245, 240, 220, gmpSubSc);
     }
+    if (gameState == GS_PLAY && !pauseOpen && !gpcPhotoActive(&g_gpc) // GTA-RADIO-EQ HOOK
+        && !gtaMapIsOpen(&gtaMapState) && !gmpFanfareActive(&g_polish) && !trIsShowing()) { // GTA-RADIO-EQ HOOK
+        rebDraw(rebQuadSink, rebTextSink, q); // GTA-RADIO-EQ HOOK: Fanfare/Toast haben Vorrang, nichts ueberlappt
+    } // GTA-RADIO-EQ HOOK: nie im Foto-/Pause-/Karten-/Menue-HUD
     if (gameState == GS_PLAY && !pauseOpen && rouletteActive && !rouletteScuffleActive
         && rouletteSpot >= 0
         && !(msgCount > 0 && (msgTtl > 0.0f || msgModal || msgSticky))) {
@@ -15652,6 +15811,9 @@ static void drawHud(qword_t **q) {
         hslDraw.text = gtaMapHookText;
         hslDrawHud(&hslDraw, drivingBulli ? 1 : 0, bulliSpeed, g_bulliFeel.gear);
     } // GTA-HUD-STREET HOOK: Strasse + Bulli-Tacho nur im Spiel-HUD
+    if (gameState == GS_PLAY && !pauseOpen && !msgModal && !gpcPhotoActive(&g_gpc) && !gtaMapIsOpen(&gtaMapState)) {
+        trDrawToast(gtaMapHookRectA, gtaMapHookText, q); // GTA-TROPHIES HOOK: nur Spiel-HUD (nie Menue/Foto/Pause/Weltkarte)
+    }
     aliveHudHook(q); // HESEPE-ALIVE HOOK: POI-Promptzeile
     if (gameState == GS_PLAY && !pauseOpen && playerDirtyTimer > 0.0f) {
         snprintf(tbuf, sizeof(tbuf), "BESCHMUTZT - DUSCHEN! %ds",

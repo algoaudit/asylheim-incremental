@@ -50,13 +50,16 @@ struct GtaOnboardState {
 static GtaOnboardState gtaOnboardState;
 
 // ---- Texte (volle ASCII-Sauberkeit, nur Grossbuchstaben) ------------
-static const char *kGoStepText[5] = {
-    "ANMELDUNG ODER KUECHE ERLEDIGEN",
-    "HOF VERLASSEN & HESEPE ERKUNDEN",
-    "IN DEN HEIM-BULLI EINSTEIGEN (DREIECK)",
-    "IM DORF EINKAUFEN ODER LIEFERN",
-    "ERSTES UPGRADE AN WERKBANK KAUFEN"
-};
+static inline const char* goStepTextAt(int i) {
+    switch (i) {
+    case 0: return "ANMELDUNG ODER KUECHE ERLEDIGEN";
+    case 1: return "HOF VERLASSEN & HESEPE ERKUNDEN";
+    case 2: return "IN DEN HEIM-BULLI EINSTEIGEN (DREIECK)";
+    case 3: return "IM DORF EINKAUFEN ODER LIEFERN";
+    case 4: return "ERSTES UPGRADE AN WERKBANK KAUFEN";
+    default: return NULL;
+    }
+}
 // Kurze Form fuer den einzeiligen Tipp-Streifen.
 static const char *kGoTipText[5] = {
     "ANMELDUNG ERLEDIGEN",
@@ -90,7 +93,6 @@ static const char *kGoControlsRight[8] = {
 
 // ---- Reine Logik (mit Zustand als Parameter, testbar) ----------------
 static void goReset(GtaOnboardState *s) {
-    (void)kGoStepText;
     if (!s) return;
     s->mask = 0u;
     s->controlsOpen = 0;
