@@ -21519,53 +21519,23 @@ static void renderFrame() {
         for (int i = playerCpuStart + playerCpuCount; i < numCpuBoxes; i++) {
             if (cpuBoxVisible(&cpuBoxes[i])) emitCpuBox(&cpuBoxes[i]);
         }
-        if (g_bxState.ready) { // GTA-PS2-BOX-SPATIAL-TURBO HOOK: Raumgitter v3: nur Zellen nach Grobpruefung (Staffel-Kreis/Ebenen je Zell-Maximalradius), Grid-Boxen nach Sensor-Vortest, largeList nach Vortest, danach unveraendert cpuBoxVisible/emitCpuBox je Box
-            int gx0, gx1, gy0, gy1, gy, gx, k;
-            bxQueryRange(&g_bxState, viewEye[0], viewEye[1],
-                         &gx0, &gx1, &gy0, &gy1);
-            for (gy = gy0; gy <= gy1; gy++) {
-                for (gx = gx0; gx <= gx1; gx++) {
-                    int cell = gy * BX_COLS + gx;
-                    int begin, end;
-                    if (g_bxState.cellCount[cell] == 0) continue;
-                    if (bxCellCulled(&g_bxState, cell,
-                                     viewEye[0], viewEye[1],
-                                     viewEye[2],
-                                     viewFwd[0], viewFwd[1], viewFwd[2],
-                                     viewRight[0], viewRight[1],
-                                     viewRight[2],
-                                     viewUp[0], viewUp[1], viewUp[2]))
-                        continue;
-                    begin = g_bxState.cellStart[cell];
-                    end = begin + g_bxState.cellCount[cell];
-                    for (k = begin; k < end; k++) {
-                        int idx;
-                        if (!bxProxVisible(&g_bxState, k,
-                                           viewEye[0], viewEye[1],
-                                           viewEye[2],
-                                           viewFwd[0], viewFwd[1],
-                                           viewFwd[2],
-                                           viewRight[0], viewRight[1],
-                                           viewRight[2],
-                                           viewUp[0], viewUp[1],
-                                           viewUp[2]))
-                            continue;
-                        idx = g_bxState.sortedIdx[k];
-                        if (cpuBoxVisible(&cpuBoxes[idx]))
-                            emitCpuBox(&cpuBoxes[idx]);
-                    }
-                }
+        if (g_bxState.ready) { // GTA-PS2-BOX-SPATIAL-TURBO HOOK: Raumgitter v3 plus Kandidaten-Cache (bxCollectCandidates/bxCacheMatches): bei identischer Kamera (stationaerer Messfall) Zell-/Prox-/Large-Tests aus der Liste spielen statt wiederholen; danach unveraendert cpuBoxVisible/emitCpuBox je Kandidat in gleicher Reihenfolge
+            int k2;
+            if (!bxCacheMatches(&g_bxState, viewEye[0], viewEye[1], viewEye[2],
+                                viewFwd[0], viewFwd[1], viewFwd[2],
+                                viewRight[0], viewRight[1], viewRight[2],
+                                viewUp[0], viewUp[1], viewUp[2]))
+                bxCollectCandidates(&g_bxState, viewEye[0], viewEye[1], viewEye[2],
+                                viewFwd[0], viewFwd[1], viewFwd[2],
+                                viewRight[0], viewRight[1], viewRight[2],
+                                viewUp[0], viewUp[1], viewUp[2]);
+            for (k2 = 0; k2 < g_bxState.candGridNum; k2++) {
+                int idx = g_bxState.sortedIdx[g_bxState.candGrid[k2]];
+                if (cpuBoxVisible(&cpuBoxes[idx]))
+                    emitCpuBox(&cpuBoxes[idx]);
             }
-            for (k = 0; k < g_bxState.numLarge; k++) {
-                int idx;
-                if (!bxLargeVisible(&g_bxState, k,
-                                    viewEye[0], viewEye[1], viewEye[2],
-                                    viewFwd[0], viewFwd[1], viewFwd[2],
-                                    viewRight[0], viewRight[1],
-                                    viewRight[2],
-                                    viewUp[0], viewUp[1], viewUp[2]))
-                    continue;
-                idx = g_bxState.largeIdx[k];
+            for (k2 = 0; k2 < g_bxState.candLargeNum; k2++) {
+                int idx = g_bxState.largeIdx[g_bxState.candLarge[k2]];
                 if (cpuBoxVisible(&cpuBoxes[idx]))
                     emitCpuBox(&cpuBoxes[idx]);
             }

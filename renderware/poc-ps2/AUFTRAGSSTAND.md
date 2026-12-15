@@ -911,3 +911,7 @@ Ziegelei, Molkerei, Reitstall und Sägewerk ergänzen PS2 und Web um je 184 Baut
 Die PS2-Prüfung meldet VERIFY_PASS und 10.768 Boxen. Frame 1560 liegt bei 20,85 ms mit 1.390 Dreiecken, ohne verlorene Pakete oder Überläufe. Das Ziel von 17,5 ms bleibt offen. Beide Proportionsprüfungen und alle Web-Tests P61 bis P72 bestanden.
 
 Die Nachtprüfung betätigt R3 zweimal und prüft das Emulatorprotokoll. Goldstunde, Sternennacht, Postkarte und Regenabend sind im Bild und Log unterscheidbar. Beide Sichtprüfungen melden weiter zu lange Bildzeiten um 38,9 ms. Im Tageslauf liegt der nicht schwarze Menüanteil mit 49,46 Prozent unter 60 Prozent.
+
+### Nachtrag am 15.12.2026 zur PS2-Bildzeit
+
+Bei gleicher Kamera verwendet der Renderer die Liste der statischen Kandidaten erneut. Die endgültige Sichtprüfung läuft pro Bild. Im gleichen stationären Test sank die Bildzeit in Frame 1560 von 20,85 auf 15,79 ms, davon 7,42 ms für die Boxen. Der Emulator zeigte 1.390 Dreiecke und keine verlorenen Pakete. Die Tages- und Nachtprüfungen liegen mit 33,82 und 33,88 ms weiterhin über ihrem Grenzwert. Das Menü bleibt bei 49,46 Prozent nicht schwarzen Pixeln. Die Prüfwerkzeuge räumen ihre eigenen temporären Emulator-Verzeichnisse nach dem Beenden auf.

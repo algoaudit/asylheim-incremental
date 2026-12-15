@@ -113,11 +113,28 @@
 // alle Literale tragen das f-Suffix, Zellindizes laufen ueber
 // Zweierpotenz-Schritte statt Divisionen.
 //
+// Kandidaten-Cache (bxCollectCandidates/bxCacheMatches):
+// Zell-Grobtest und Sensor-Vortest sind reine Funktionen der
+// 12 Kamera-Floats (Auge plus f/r/u-Achsen) ueber den nach
+// bxBuild unveraenderlichen Feldern. Bei bitidentischer
+// (== je Wert; NaN trifft nie) Kamera in Folgebildern - der
+// stationaere Messfall und jede stehende/idle Kameraposition -
+// wird die Kandidatenliste (Grid-Sensorstellen in Zellreihen-
+// folge, danach largeList-Stellen) aus dem Cache gespielt
+// statt Zell- und Prox-Tests zu wiederholen. Gezeichnet wird
+// danach unveraendert je Kandidat exakt cpuBoxVisible/
+// emitCpuBox in derselben Reihenfolge wie bisher; Qualitaets-
+// stufe, hidden, secSt und interiorCulled bleiben exakt je
+// Bild geprueft. Jeder Kamerawechsel sammelt frisch (gleiche
+// Tests plus sequentielle Listenschreibe je Kandidat).
+//
 // Speicher (BSS, fest): sortedIdx 49152 B, Sensorfelder
 // 3x49152 B plus 24576 B, largeIdx 8192 B, largeQx/Qy/Qz je
 // 8192 B, largeQr 4096 B, largeR2 16384 B, Zellfelder je
 // 8192 B (Start, Zahl, zMin, zMax) plus cellMaxQ 4096 B,
-// 4 Zaehler 16 B: zusammen 311312 B, plus Bau-Hilfsfeld
+// 4 Zaehler 16 B, Kandidatenliste candGrid 49152 B plus
+// candLarge 8192 B plus Cache-Schluessel/Zaehler 60 B:
+// zusammen 368716 B, plus Bau-Hilfsfeld
 // cursor (8192 B). Der Box-Arbeitsspeicher der Engine haelt
 // 24576 Boxen zu gut 104 Byte (~2,5 MB); das Raster bleibt
 // weit darunter und weit unter dem EE-RAM von 32 MB.
@@ -185,6 +202,12 @@ struct BxState {
     short cellZMax[BX_CELLS];
     unsigned char cellMaxQ[BX_CELLS];
     unsigned char largeQr[BX_MAX_LARGE];
+    unsigned short candGrid[BX_MAX_BOXES];
+    unsigned short candLarge[BX_MAX_LARGE];
+    int candGridNum;
+    int candLargeNum;
+    int candValid;
+    float candCam[12];
 };
 
 // Groesste Sichtweite (maxD) der Engine-Staffel zu einem Radius.
@@ -287,6 +310,9 @@ static inline void bxReset(BxState *st) {
     st->numLarge = 0;
     st->numStatic = 0;
     st->ready = 0;
+    st->candGridNum = 0;
+    st->candLargeNum = 0;
+    st->candValid = 0;
     for (i = 0; i < BX_CELLS; i++) {
         st->cellStart[i] = 0;
         st->cellCount[i] = 0;
@@ -665,6 +691,81 @@ static inline int bxVisitedAt(const BxState *st, float camX,
         visitIdx--;
     }
     return -1;
+}
+
+// 1 = Kandidatenliste gilt fuer exakt diese Kamera (Auge plus
+// Achsen f/r/u, je Wert ==; NaN-Schluessel trifft nie, dann
+// sammelt der Aufrufer frisch). Die Liste haengt nur von
+// diesen 12 Werten und den nach bxBuild unveraenderlichen
+// Feldern ab; bxReset (in bxBuild) loescht die Gueltigkeit.
+static inline int bxCacheMatches(const BxState *st,
+                                 float camX, float camY, float camZ,
+                                 float fx, float fy, float fz,
+                                 float rx, float ry, float rz,
+                                 float ux, float uy, float uz) {
+    if (!st || !st->ready || !st->candValid) return 0;
+    return st->candCam[0] == camX && st->candCam[1] == camY &&
+           st->candCam[2] == camZ && st->candCam[3] == fx &&
+           st->candCam[4] == fy && st->candCam[5] == fz &&
+           st->candCam[6] == rx && st->candCam[7] == ry &&
+           st->candCam[8] == rz && st->candCam[9] == ux &&
+           st->candCam[10] == uy && st->candCam[11] == uz;
+}
+
+// Kandidatenliste fuer eine Kamera sammeln: exakt die
+// Renderer-Reihenfolge (Zellenzeilen aufsteigend nach
+// Grobpruefung und Sensor-Vortest, danach largeList nach
+// Vortest) als Sensorstellen in candGrid/candLarge ablegen
+// und als Cache-Schluessel merken. 1 = gesammelt (st bereit),
+// 0 = kein Index (Aufrufer faellt auf die lineare Schleife).
+// Die Schranke je Liste folgt aus bxBuild (jede Sensorstelle
+// hoechstens einmal, numLarge <= BX_MAX_LARGE); die
+// Schreibe-Schranke haelt die Felder auch bei fremd
+// gefuelltem Zustand im Rahmen.
+static inline int bxCollectCandidates(BxState *st,
+                                      float camX, float camY, float camZ,
+                                      float fx, float fy, float fz,
+                                      float rx, float ry, float rz,
+                                      float ux, float uy, float uz) {
+    int gx0, gx1, gy0, gy1, gx, gy, k, begin, end;
+    if (!st || !st->ready) return 0;
+    st->candGridNum = 0;
+    st->candLargeNum = 0;
+    bxQueryRange(st, camX, camY, &gx0, &gx1, &gy0, &gy1);
+    for (gy = gy0; gy <= gy1; gy++) {
+        for (gx = gx0; gx <= gx1; gx++) {
+            int cell = gy * BX_COLS + gx;
+            if (st->cellCount[cell] == 0) continue;
+            if (bxCellCulled(st, cell, camX, camY, camZ,
+                             fx, fy, fz, rx, ry, rz, ux, uy, uz))
+                continue;
+            begin = st->cellStart[cell];
+            end = begin + st->cellCount[cell];
+            for (k = begin; k < end; k++) {
+                if (!bxProxVisible(st, k, camX, camY, camZ,
+                                   fx, fy, fz, rx, ry, rz,
+                                   ux, uy, uz))
+                    continue;
+                if (st->candGridNum < BX_MAX_BOXES)
+                    st->candGrid[st->candGridNum++] = (unsigned short)k;
+            }
+        }
+    }
+    for (k = 0; k < st->numLarge; k++) {
+        if (!bxLargeVisible(st, k, camX, camY, camZ,
+                            fx, fy, fz, rx, ry, rz, ux, uy, uz))
+            continue;
+        if (st->candLargeNum < BX_MAX_LARGE)
+            st->candLarge[st->candLargeNum++] = (unsigned short)k;
+    }
+    st->candCam[0] = camX; st->candCam[1] = camY;
+    st->candCam[2] = camZ; st->candCam[3] = fx;
+    st->candCam[4] = fy; st->candCam[5] = fz;
+    st->candCam[6] = rx; st->candCam[7] = ry;
+    st->candCam[8] = rz; st->candCam[9] = ux;
+    st->candCam[10] = uy; st->candCam[11] = uz;
+    st->candValid = 1;
+    return 1;
 }
 
 #endif
