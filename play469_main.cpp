@@ -17614,7 +17614,7 @@ static void buildPickup508(int slot, int item, float px, float py) {
         first = lastCpuBoxIdx; if (first < 0 || first >= numCpuBoxes) first = -1; else cpuBoxes[first].glow = 1; // 508 A2
         addBoxTex(px + 0.02f, py, 0.105f, 0.34f, 0.26f, 0.045f, makeColor(195, 70, 60), TEX_PLASTER, TEX_PLASTER);
         addBoxTex(px - 0.02f, py, 0.15f, 0.34f, 0.26f, 0.045f, makeColor(90, 120, 180), TEX_PLASTER, TEX_PLASTER);
-} else if (item == INV_RASIER) { // 529: liegendes Rasiermesser im WC
+    } else if (item == INV_RASIER) { // 529: liegendes Rasiermesser im WC
         addBoxTex(px, py, 0.06f, 0.24f, 0.06f, 0.05f, makeColor(196, 202, 212), TEX_METAL, TEX_METAL);
         first = lastCpuBoxIdx; if (first < 0 || first >= numCpuBoxes) first = -1; else cpuBoxes[first].glow = 1; // 508 A2
         addBoxTex(px - 0.16f, py, 0.06f, 0.10f, 0.07f, 0.06f, makeColor(52, 52, 56), TEX_METAL, TEX_METAL);
