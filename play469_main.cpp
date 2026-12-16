@@ -2605,7 +2605,7 @@ struct InvPickup {
     bool taken;
     float respawnT;
 };
-static int invPickupParts508[8]; // 508: Teilboxen je Pickup (Verstecken als Bereich)
+static int invPickupParts508[9]; // 508: Teilboxen je Pickup (Verstecken als Bereich)
 static InvPickup invPickups[9] = {
     {-11.5f, -28.55f, INV_KAFFEE,       -1, false, 0.0f},
     {-22.8f, -35.65f, INV_VERBAND,      -1, false, 0.0f},
@@ -2743,8 +2743,8 @@ static int ruf = 70;                        // reputation 0..100
 // durch Ruhe-/Musikzeiten nach dem gewaltfreien Tanz-Event. Die
 // Essence-Bewertung (Landkreis-Feedback, siehe Essence-App unten) leitet
 // sich aus dieser Pyramide, geloesten Events und der Sauberkeit ab.
-// Harte Schutzregeln bleiben unveraendert: Gewalt gegen Bewohner wird
-// nie belohnt (evaluateShot), der Tanz wird nur beruhigt, nie vertrieben.
+// Alle Personen sind verletzbar (evaluateShot: SAFE/WASTE); der
+// Tanz wird nur beruhigt, nie vertrieben.
 enum NeedIdx { NEED_RUHE = 0, NEED_ESSEN = 1, NEED_SCHLAF = 2,
                NEED_SAUBER = 3, NEED_PRIVAT = 4, NEED_MUSIK = 5,
                NEED_ANERK = 6 };
@@ -3198,20 +3198,6 @@ struct CheckpointState {
     unsigned int cmbMask;
     int cmbCharge;
     int cmbBoxWins, cmbBoxLosses, cmbBuys;
-    // SUBSTANCE (Chunk 1, nur angehaengt; alte Staende -> 0):
-    float subAlkPeg;
-    int subAlkToday, subZigToday, subZigStock;
-    float subSmokeT;
-    int subChain;
-    float subHangoverT;
-    // RAZOR (Chunk 2, nur angehaengt; alte Staende -> 0):
-    int razorCuts;
-    int razorSession;
-    float razorBleedT;
-    int razorBleedStacks;
-    float razorTremor;
-    int razorScar;
-    int razorBlood;
     // 499-NEBENAKTIVITAETEN (append-only; alter Stand ohne Magic -> 0)
     int nb499Magic;
     unsigned int nb499Mask;
@@ -3228,6 +3214,20 @@ struct CheckpointState {
     int tag479, route479;
     float left479;
     Dorf394State bank479;
+    // SUBSTANCE (Chunk 1, nur angehaengt; alte Staende -> 0):
+    float subAlkPeg;
+    int subAlkToday, subZigToday, subZigStock;
+    float subSmokeT;
+    int subChain;
+    float subHangoverT;
+    // RAZOR (Chunk 2, nur angehaengt; alte Staende -> 0):
+    int razorCuts;
+    int razorSession;
+    float razorBleedT;
+    int razorBleedStacks;
+    float razorTremor;
+    int razorScar;
+    int razorBlood;
 
 };
 static CheckpointState checkpoint;
@@ -8681,22 +8681,6 @@ static void saveCheckpoint() {
         checkpoint.cmbBoxWins = csv.boxWins;
         checkpoint.cmbBoxLosses = csv.boxLosses;
         checkpoint.cmbBuys = csv.buys;
-    subClampState(&subSt); // SUBSTANCE: nur geklemmte Werte sichern
-    checkpoint.subAlkPeg = subSt.alkPeg;
-    checkpoint.subAlkToday = subSt.alkToday;
-    checkpoint.subZigToday = subSt.zigToday;
-    checkpoint.subZigStock = subSt.zigStock;
-    checkpoint.subSmokeT = subSt.smokeT;
-    checkpoint.subChain = subSt.chain;
-    checkpoint.subHangoverT = subSt.hangoverT;
-    razorClampState(&razorSt); // RAZOR: nur geklemmte Werte sichern
-    checkpoint.razorCuts = razorSt.cuts;
-    checkpoint.razorSession = razorSessionNow(&razorSt);
-    checkpoint.razorBleedT = razorSt.bleedT;
-    checkpoint.razorBleedStacks = razorSt.bleedStacks;
-    checkpoint.razorTremor = razorSt.tremor;
-    checkpoint.razorScar = razorSt.scar;
-    checkpoint.razorBlood = razorSt.bloodDirty;
     }
     checkpoint.version482=482;
     checkpoint.dayClock482=dayClock; checkpoint.gameClock482=gameClock;
@@ -8721,6 +8705,22 @@ static void saveCheckpoint() {
     checkpoint.nb499KleidLv = nb499KleidLv;
     checkpoint.nb499Buys = nb499Buys;
     checkpoint.nb499AtmOut = nb499AtmOut;
+    subClampState(&subSt); // SUBSTANCE: nur geklemmte Werte sichern
+    checkpoint.subAlkPeg = subSt.alkPeg;
+    checkpoint.subAlkToday = subSt.alkToday;
+    checkpoint.subZigToday = subSt.zigToday;
+    checkpoint.subZigStock = subSt.zigStock;
+    checkpoint.subSmokeT = subSt.smokeT;
+    checkpoint.subChain = subSt.chain;
+    checkpoint.subHangoverT = subSt.hangoverT;
+    razorClampState(&razorSt); // RAZOR: nur geklemmte Werte sichern
+    checkpoint.razorCuts = razorSt.cuts;
+    checkpoint.razorSession = razorSessionNow(&razorSt);
+    checkpoint.razorBleedT = razorSt.bleedT;
+    checkpoint.razorBleedStacks = razorSt.bleedStacks;
+    checkpoint.razorTremor = razorSt.tremor;
+    checkpoint.razorScar = razorSt.scar;
+    checkpoint.razorBlood = razorSt.bloodDirty;
     if (!initialCheckpointReady) { // erster Save im Init = Startstand
         initialCheckpoint = checkpoint;
         initialCheckpointReady = true;
@@ -9100,12 +9100,17 @@ static void loadCheckpoint() {
             }
         }
     }
-    // Chunk 2: invTaken bleibt [8] im Checkpoint (kein Feld mitten im
-    // Struct aendern); das WC-Rasiermesser (Index 8) steht nach dem
-    // Laden wieder sichtbar da (Respawn 240 s danach wie ueblich).
+    // 529: invTaken/respawn482 bleiben [8] im Checkpoint; WC-Rasiermesser (Index 8)
+    // nach Laden sichtbar (508-Teile synchron, cen wie nach hideCpuBox zurueck).
     invPickups[8].taken = false;
     invPickups[8].respawnT = 0.0f;
-    if (invPickups[8].cpu >= 0) cpuBoxes[invPickups[8].cpu].hidden = 0;
+    if (invPickups[8].cpu >= 0 && invPickups[8].cpu < numCpuBoxes) {
+        for (int pk508 = 0; pk508 < invPickupParts508[8] && invPickups[8].cpu + pk508 < numCpuBoxes; pk508++)
+            cpuBoxes[invPickups[8].cpu + pk508].hidden = 0;
+        cpuBoxes[invPickups[8].cpu].cen[0] = invPickups[8].x;
+        cpuBoxes[invPickups[8].cpu].cen[1] = invPickups[8].y;
+        cpuBoxes[invPickups[8].cpu].cen[2] = 0.27f;
+    }
     westeActive = checkpoint.westeActive;
     westeNpc = checkpoint.westeNpc;
     weste_countdown = checkpoint.weste_countdown;
@@ -19462,7 +19467,7 @@ static Trace488 trace488(float a,float range) {
 }
 static float assist488() {
     float viewYaw518r2 = (thirdPerson && aiming) ? h518CamYaw(playerYaw) : playerYaw; // 518a-r2 A1: Schussachse folgt dem Bild, sobald gezielt wird
-    float u=cosf(viewYaw518r2),v=sinf(viewYaw518r2),best=.990f,a=viewYaw518r2;
+    float u=cosf(viewYaw518r2),v=sinf(viewYaw518r2),best=subAimCosThr(),a=viewYaw518r2;
     float range=shotgun488?11.f:18.f;
     for (int i=-2;i<numNpcs;i++) {
         if (i>=0 && !live488(npcs[i])) continue;
@@ -25330,7 +25335,7 @@ static void updateGame(float dt, float elapsed) {
     }
     // Stations-Kanal (1,2 s, Tempo-Upgrade wirkt) laeuft vor der Bewegung.
     if (tagesChannel >= 0) {
-        tagesProg += dt * speedFactor() * withdrawalFactor() / 1.6f;
+        tagesProg += dt * speedFactor() * withdrawalFactor() * subCoughFactor() / 1.6f; // SUBSTANCE: Husten pausiert kurz
         static float tagesTickT = 0.0f; // Arbeits-Tick beim Kanal (Hand-Sound)
         tagesTickT -= dt;
         if (tagesTickT <= 0.0f) { tagesTickT = 0.3f; audioTone(0); }
@@ -26017,6 +26022,7 @@ static void updateGame(float dt, float elapsed) {
             int shotTarget=shoot488(damage488);
             ShotResult res = evaluateShot(shotTarget >= 0
                 ? npcs[shotTarget].kind : -1);
+            if (res != SHOT_SAFE) { safeShotStreak = 0; safeShotT = 0.0f; airStarGiven = 0; } // 529: Treffer bricht die Luftschuss-Serie
             if (shotTarget == -2) { /* Explosion meldet Schaden selbst. */ } else
             if (shotTarget == -3) { // 525: Einsatz-Figur getroffen; hunt490Damage meldet HP/Down
                 showMsg("EINHEIT GETROFFEN", "EINSATZKRAFT VERLETZT", "", "", 255, 90, 70, 2.5f, false);
@@ -26028,7 +26034,7 @@ static void updateGame(float dt, float elapsed) {
                 // Luftschuesse allein). Treffer/30 s Ruhe resetten.
                 safeShotStreak++;
                 safeShotT = 30.0f;
-                if (airShotNotoriety(safeShotStreak) == 1 && !airStarGiven) {
+                if (airShotNotoriety(safeShotStreak) == 1 && !airStarGiven && notorietyStars < 1) { // 529: Stern nur sternlos (525-Deckel)
                     airStarGiven = 1;
                     addNotoriety(1, "LUFTSCHUSS");
                 }
@@ -26040,7 +26046,6 @@ static void updateGame(float dt, float elapsed) {
                        playerAmmo, safeShotStreak, notorietyStars,
                        airShotNotoriety(safeShotStreak));
             } else if (res == SHOT_WASTE) {
-                safeShotStreak = 0; safeShotT = 0.0f; airStarGiven = 0; // Treffer bricht die Serie
                 // Jeder Mensch ist verletzbar: Bewohner verbluten und
                 // sterben (Leiche/Muellabfuhr), Polizei/Personal/Dorf
                 // fallen um und stehen wieder auf. Staatsbuerger-
@@ -26795,6 +26800,7 @@ static void updateGame(float dt, float elapsed) {
         printf("razor channel start mode=hold cuts=%d tremor=%.2f\n",
                razorSt.cuts, (double)razorSt.tremor);
         fflush(stdout);
+    }
     // Passive delayed noticing for armed officers near the player.
     for (int i = 0; i < numNpcs; i++) {
         Npc *n = &npcs[i];
