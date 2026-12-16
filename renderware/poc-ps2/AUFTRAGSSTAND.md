@@ -978,3 +978,19 @@ Neu sind der 1,12 km lange Südring, Radarstraßen, sechs zusätzliche Dorfbewoh
 PCSX2 startet das Vollspiel. Die Bildzeit schwankt noch. Kein Nachweis auf echter Konsole.
 
 ISO 721192960 Byte, SHA-256 55fde230953f40031b7d6f4769da441fa7f91aebe5e38aed17b0362e0eabef05
+
+## Dunkelhumor-Welle 2 vom 16.12.2026 (auf dem V20-Stand aufgesetzt, PS2 + Web)
+
+Die Welle ist auf `d0c3687` (V20) portiert; alle V20-Merkmale (Südring, Dorfleben, gestreamte Fassaden, HPC1-Lader, Sichtweite und Kamera) bleiben erhalten. Neu sind die Rausch-, Rasier- und Geist-Systeme aus den Chunks 1 bis 3 samt Zynismus-Nachschärfung, spiegeltreu in beiden Fassungen.
+
+Alkohol und Kippen: Bier (3 EUR) an Nahversorger und Tankstelle, Wodka (12 EUR) nur Tankstelle, Schachtel (5 EUR) nur Nahversorger; Pegel 0 bis 100 mit den Stufen nüchtern bis Filmriss, Blackout ab 5 s Filmriss (Aufwachen in Küche oder Beratung, −10 HP, danach Kater 120 s), Kotzen ab Stufe 3, Kettenrauchen mit Husten ab Kette 4, gelben Fingern ab Kette 8 und Eigenbrand am Bett (25 %, ab Stufe 2 50 %); Bulli-Sperre ab Stufe 3. Selbsttests: `substance_checks pass=64 fail=0`, Web `pass=39 fail=0`.
+
+Rasiermesser-Ritzen: QUADRAT halten (0,9 s) oder über das Pause-Inventar, nur mit Rasiermesser (15 EUR, Baumarkt oder WC-Fund). Je Schnitt −6 HP, Blutung 8 s mit 1,5 HP/s bis 3 Stapel, Tremor aus der Session, Narbenzähler, Verband stoppt die Blutung sofort, Zeugen können eine Blutspur-Beschwerde auslösen; Ritzen allein lässt nie unter 8 HP fallen. `razor_checks pass=38 fail=0`, Web `pass=31 fail=0`.
+
+Schamanengeister: jeder 3. Session-Schnitt ruft einen Geist (Cooldown 45 s, max. 2 aktiv, 30 s oder 5 Treffer, 9 Schaden je 1,1 s). Zielwahl nach Groll und Distanz mit Ausschlüssen Weste (nur kreisen), Demenz-Hermann (einmal vorbeischwingen) und Bout-Gegner (warten am Ringrand); ohne Ziel 8 s Inspektion. Geist allein tötet nie (KO-Klemmung 1 HP, 20 s am Boden), keine Sterne für Geister. `ghost_checks pass=35 fail=0`, Web `pass=35 fail=0`.
+
+Zynismus-Fixes: Luftschuss-Staffel (ab 4 in 30 s genau 1 Stern, nie Bundeswehr durch Luftschüsse), Messer-Stich 14 (Schnitt bleibt 17), Steuer 25/50 EUR bei Ruf −5/−10, Essence 40 EUR und Ruf −6, Roulette dritter Großgewinn mit Severity 3 plus 20 s Beschmutzung, Betten-Versicherung hängt 60 s und fällt bei Neubrand (Inspektor 70 + 20 EUR je Bett, Deckel 150), Demenz- und Kot-Staffeln, Weste-Explosion +1 Stern und die Amtssprache-Barks. Dazu aus der Baseline: 512-Meldungswarteschlange, 518b-Sprint (5,9 m/s mit neuer Ausdauer) und 518c weicher Steuerdialog; die V20-Sichtweiten-, LOD- und Streaming-Regeln bleiben unverändert.
+
+Bau und Prüfung auf dem gemergten Baum: `build.sh` Exit 0 mit 0 eigenen Warnungen; `verify.sh` VERIFY_PASS (RESULT=PASS, `dropped=0 pkdrop=0`, `ms_tot` ca. 15,6 ms, Overflow 0/0/0, ISO-Boot-ELF hashgleich). Disc-Prüfung `tools/compact415/disc_verify_415.py` RESULT OK (27 Tracks, 84.464 Datensätze; die `HESEPE.PAK` wurde unverändert aus der bisherigen Repo-ISO übernommen). ISO-Boot in PCSX2 bis Frame 240 ohne Exception (`pak header ok tracks=27 records=84464`, `pak section load`, alle Selbsttests `fail=0`). Web: `node --check src/main.js` und die Logiktests unter `tools/` (39/31/35 `fail=0`).
+
+SHA-256 der Artefakte: ELF `70daaffb…` (9.098.437 B), ISO `0ecd16c0…` (82.700.288 B), CHD `9249c99d…` (60.213.003 B), ZIP `1338d9e5…` (64.829.739 B, nur ISO wie bisher). Offen: Padtest-Lauf der neuen Kernaktionen am Gerät (Kauf/Trinken, Ritzen, 3 Schnitte bis Geist, Geist verprügelt Bewohner) und Sichtprüfung von Ego-Pose und Geistform.

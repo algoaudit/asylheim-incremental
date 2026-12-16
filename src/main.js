@@ -104,7 +104,7 @@ const ROULETTE_CFG = {
   meldeRuf: -8,
   aggrSchwelle: 60,
   raubProzent: 35,
-  beschmutztSek: 45,
+  beschmutztSek: 20, // Chunk 3: Tap-Verlust-Beschmutzung (Dusche loescht)
   abwehrTaps: 12,
   abwehrSek: 5,
   beschwerdeChance: 30
@@ -249,7 +249,7 @@ const RAUB_VERHANDELN_PCT = 55, RAUB_ABWEHR_BASIS = 45, RAUB_ABWEHR_SKILL = 5;
 const RAUB_FLUCHT_PCT = 65, RAUB_TEIL_PCT = 10;
 const RAUB_DIEBSTAHL_PCT = 25, RAUB_SCHADEN_PCT = 20;
 const SEMINAR_KOSTEN = 1500, SEMINAR_TAGE = 3, GUTACHTEN_PCT = 60;
-const ENTZUG_SEK = 180, ZIG_KOSTEN = 5, ALK_KOSTEN = 8;
+const ENTZUG_SEK = 180, ZIG_KOSTEN = 5, ALK_KOSTEN = 3, BIER_KOSTEN = 3, WODKA_KOSTEN = 12, RASIER_KOSTEN = 15; // ALK_KOSTEN = Bier-Alias (Chunk 1)
 const WEB_TAG_SEK = 240; // ein Spieltag im Web-Takt (4 Echtminuten)
 const STRESS_NAME = { 1: 'Raucher', 2: 'Alkoholiker', 3: 'Psychische Belastung' };
 function privHausWertFuer(stufe) {
@@ -291,15 +291,15 @@ function complaintErrIn(first) {
     ? ERR_FIRST_SECONDS + Math.random() * ERR_FIRST_SPREAD
     : ERR_REPEAT_SECONDS + Math.random() * ERR_REPEAT_SPREAD;
 }
-function taxFineForPaper(paper) {
+function taxFineForPaper(paper) { // Chunk 3 (P1-4): 25/50 EUR wie PS2
   if (paper === 'erledigt') return 0;
-  if (paper === 'fehlerhaft') return 10;
-  return 20;
+  if (paper === 'fehlerhaft') return 25;
+  return 50;
 }
-function taxRufForPaper(paper) {
+function taxRufForPaper(paper) { // Chunk 3 (P1-4): -5/-10 wie PS2
   if (paper === 'erledigt') return 0;
-  if (paper === 'fehlerhaft') return -3;
-  return -6;
+  if (paper === 'fehlerhaft') return -5;
+  return -10;
 }
 function hasSkill(id) {
   return !!(S && S.skills && S.skills[id]);
@@ -966,6 +966,13 @@ function defaultState() {
     privSchaden: 0,
     stressStatus: 0,
     entzugTimer: 0,
+    alkPeg: 0,
+    alkToday: 0,
+    zigToday: 0,
+    zigStock: 0,
+    smokeT: 0,
+    smokeChain: 0,
+    hangoverT: 0,
     seminarActive: false,
     seminarCheckins: 0,
     seminarLastDay: 0,
@@ -1000,8 +1007,10 @@ function defaultState() {
     combatBuys: 0,
     inventory: {
       kaffee: 0, verband: 0, benzin: 0, putz: 0, werkzeugset: 0,
-      essenskiste: 0, besen: 0, knoblauch: 0, aktenordner: 0
+      essenskiste: 0, besen: 0, knoblauch: 0, aktenordner: 0,
+      bier: 0, wodka: 0, zig: 0, rasier: 0
     },
+    razorCuts: 0, razorSession: 0, razorBleedT: 0, razorBleedStacks: 0, razorTremor: 0, razorScar: 0, razorBlood: 0,
     invBoostLeft: 0,
     playerDirtyTimer: 0,
     staff: { kueche: 0, putz: 0, sicherheit: 0, sach: 0 },
@@ -1151,6 +1160,8 @@ function loadState() {
   S.bankLoan = Math.max(0, Math.floor(Number(S.bankLoan) || 0));
   S.stressStatus = Math.max(0, Math.min(3, Math.floor(S.stressStatus || 0)));
   S.entzugTimer = Math.max(0, Number(S.entzugTimer) || 0);
+  subClampState(); // Substanz (Chunk 1): Pegel/Vorrat klemmen, Altstand -> 0
+  razorClampState(); // Razor (Chunk 2): Schnitte/Blutung klemmen, Altstand -> 0
   S.seminarActive = !!S.seminarActive;
   S.seminarCheckins = Math.max(0, Math.floor(S.seminarCheckins || 0));
   S.seminarLastDay = Math.max(0, Math.floor(S.seminarLastDay || 0));
@@ -1314,7 +1325,7 @@ function trackEarned() {
 const capacity = () => 2 + S.bedsUp;
 const foodInterval = () => Math.max(3, 12 / (1 + S.kitchenLvl * 0.7) / (hasSkill('b1') ? 1.2 : 1) / (hasSkill('b3') ? 1.2 : 1));
 const hygieneInterval = () => Math.max(3.5, 15 / (1 + S.showerLvl * 0.7) / (hasSkill('b2') ? 1.2 : 1));
-const playerSpeed = () => 5.4 * (1 + S.speedLvl * 0.12) * (hasSkill('b4') ? 1.15 : 1) * ((S.invBoostLeft || 0) > 0 ? 1.35 : 1);
+const playerSpeed = () => 5.4 * (1 + S.speedLvl * 0.12) * (hasSkill('b4') ? 1.15 : 1) * ((S.invBoostLeft || 0) > 0 ? 1.35 : 1) * subSpeedFactorWeb(); // Substanz: Kippe/Kater
 const rufFactor = () => 0.6 + (Math.max(0, Math.min(100, S.ruf ?? 70)) / 100) * 0.8;
 const payoutForResident = () => Math.round((45 + S.settled * 6) * (0.8 + S.zufrieden / 200) * rufFactor() * (hasSkill('w3') ? 1.15 : 1) * (hasSkill('w4') ? 1.1 : 1) * (hasSkill('b5') ? 1.2 : 1) * milestoneMult() * grantMult() * storyMult() * flowMultNow());
 const eur = (n) => `${Math.round(n).toLocaleString('de-DE')} €`;
@@ -1359,7 +1370,11 @@ const INV_ITEMS = [
   { id: 'essenskiste', name: 'Essenskiste', desc: 'Essen +3', color: 0x50a05a },
   { id: 'besen', name: 'Besen', desc: 'Werkzeug: fegt sauber (Hygiene +1)', tool: true, color: 0xbfa05a },
   { id: 'knoblauch', name: 'Knoblauch', desc: 'Werkzeug: schreckt Eindringlinge ab', tool: true, color: 0xf0ebd8 },
-  { id: 'aktenordner', name: 'Aktenordner', desc: 'Erledigt eine fehlerhafte Akte', color: 0xd6b25c }
+  { id: 'aktenordner', name: 'Aktenordner', desc: 'Erledigt eine fehlerhafte Akte', color: 0xd6b25c },
+  { id: 'bier', name: 'Bier trinken', desc: 'Kanal 1,2 s: Pegel +18', color: 0xd8a028 },
+  { id: 'wodka', name: 'Wodka trinken', desc: 'Kanal 2,0 s: Pegel +45', color: 0xcfd8dc },
+  { id: 'zig', name: 'Kippe rauchen', desc: 'Schachtel öffnen oder Kippe rauchen (Kanal 1,6 s)', color: 0xb8b0a0 },
+  { id: 'rasier', name: 'Ritzen (halten)', desc: 'Werkzeug: X halten = 0,9-s-Kanal, −6 HP, Blutung – kein Verbrauch', tool: true, color: 0xc8ccd4 }
 ];
 const invCountOf = (id) => Math.max(0, Math.floor((S.inventory && S.inventory[id]) || 0));
 const invTotal = () => INV_ITEMS.reduce((sum, it) => sum + invCountOf(it.id), 0);
@@ -1372,6 +1387,8 @@ function useInvItem(id) {
   const def = INV_ITEMS.find((it) => it.id === id);
   if (!def) return;
   invSyncTools();
+  if (id === 'bier' || id === 'wodka' || id === 'zig') { useSubstanceItem(id); return; }
+  if (id === 'rasier') { useRazorItem(); return; }
   if (invCountOf(id) <= 0) {
     toast(`${def.name} ist nicht im Inventar. Sammle Würfel in der Halle.`, 'bad');
     playTone('bad');
@@ -1385,6 +1402,7 @@ function useInvItem(id) {
     msg = 'Kaffee getrunken: 15 s schneller. ';
   } else if (id === 'verband') {
     S.inventory[id] -= 1;
+    razorStopBleed(); // Razor: Verband stoppt die Blutung sofort
     S.ruf = Math.max(0, Math.min(100, S.ruf + 8));
     if (complaints.length > 0) complaints.splice(0, 1);
     msg = 'Verband angelegt: +8 Ruf, Beschwerde beruhigt. ';
@@ -1431,7 +1449,7 @@ function useInvItem(id) {
 let invPanelSig = '';
 function invSignature() {
   return INV_ITEMS.map((it) => `${it.id}:${invCountOf(it.id)}`).join('|')
-    + `|boost:${Math.ceil(S.invBoostLeft || 0)}|w:${S.messer ? 1 : 0}${S.schlaeger ? 1 : 0}${S.pistole ? 1 : 0}${S.schlagring ? 1 : 0}${S.brecheisen ? 1 : 0}${S.elektro ? 1 : 0}${S.elektroCharge || 0}|a:${S.ammo || 0}|s:${S.weaponSlot || 0}`;
+    + `|boost:${Math.ceil(S.invBoostLeft || 0)}|w:${S.messer ? 1 : 0}${S.schlaeger ? 1 : 0}${S.pistole ? 1 : 0}${S.schlagring ? 1 : 0}${S.brecheisen ? 1 : 0}${S.elektro ? 1 : 0}${S.elektroCharge || 0}|a:${S.ammo || 0}|s:${S.weaponSlot || 0}|sub:${Math.round(S.alkPeg || 0)}:${S.zigStock || 0}:${Math.ceil(S.smokeT || 0)}:${Math.ceil(S.hangoverT || 0)}:${S.smokeChain || 0}|raz:${S.razorCuts || 0}:${S.razorSession || 0}:${Math.ceil(S.razorTremor || 0)}:${S.razorBlood || 0}:${Math.ceil(S.razorBleedT || 0)}`;
 }
 function renderInventory() {
   const rows = $('invRows');
@@ -1448,13 +1466,23 @@ function renderInventory() {
     const btn = document.createElement('button');
     btn.type = 'button';
     btn.className = 'invitem';
-    btn.disabled = n <= 0;
+    btn.disabled = def.id === 'zig' ? (n <= 0 && (S.zigStock || 0) <= 0) : n <= 0;
     btn.title = def.desc;
     const hex = `#${def.color.toString(16).padStart(6, '0')}`;
     btn.style.borderLeftColor = hex;
-    btn.innerHTML = `<b>${def.name} <span class="count">×${n}</span></b><span>${def.desc}${def.tool ? ' · Werkzeug, bleibt' : ''}</span>`;
+    const label = def.id === 'zig' ? ((S.zigStock || 0) > 0 ? 'Kippe rauchen' : 'Zigaretten öffnen') : def.name;
+    const countTxt = def.id === 'zig' ? `×${n} · Vorrat ${S.zigStock || 0}` : `×${n}`;
+    btn.innerHTML = `<b>${label} <span class="count">${countTxt}</span></b><span>${def.desc}${def.tool ? ' · Werkzeug, bleibt' : ''}</span>`;
     btn.setAttribute('aria-label', `${def.name} benutzen, ${n} vorhanden`);
-    btn.addEventListener('click', () => useInvItem(def.id));
+    if (def.id === 'rasier') { // Razor: Halte-Button (X-Taste geht auch) statt Klick
+      btn.addEventListener('pointerdown', (e) => { e.preventDefault(); razorBtnHeld = true; razorTryStart(true); });
+      const rel = () => { razorBtnHeld = false; };
+      btn.addEventListener('pointerup', rel);
+      btn.addEventListener('pointerleave', rel);
+      btn.addEventListener('pointercancel', rel);
+    } else {
+      btn.addEventListener('click', () => useInvItem(def.id));
+    }
     rows.appendChild(btn);
   }
   const info = $('invHeadInfo');
@@ -1471,7 +1499,8 @@ const INV_PICKUP_SPOTS = [
   { id: 'werkzeugset', x: -1.3, z: -4.5 },
   { id: 'essenskiste', x: 0.0, z: 5.2 },
   { id: 'aktenordner', x: -8.0, z: 2.0 },
-  { id: 'knoblauch', x: 6.8, z: -3.0 }
+  { id: 'knoblauch', x: 6.8, z: -3.0 },
+  { id: 'rasier', x: 12.2, z: 1.8, respawn: 240 }
 ];
 const invPickups = [];
 // COMBAT-EXPANSION: Waffen-Willi-Stand (Nordwand) + Boxring (Westwand).
@@ -1647,7 +1676,7 @@ function buildInvPickups() {
     mesh.position.set(spot.x, FLOOR_Y + 0.42, spot.z);
     mesh.rotation.y = 0.6;
     scene.add(mesh);
-    invPickups.push({ id: spot.id, x: spot.x, z: spot.z, mesh, taken: false, respawnT: 0 });
+    invPickups.push({ id: spot.id, x: spot.x, z: spot.z, respawn: spot.respawn || 120, mesh, taken: false, respawnT: 0 });
   }
 }
 function updateInvPickups(dt) {
@@ -1665,7 +1694,7 @@ function updateInvPickups(dt) {
     p.mesh.position.y = FLOOR_Y + 0.42 + Math.sin(elapsedGlobal * 2.4 + p.x) * 0.07;
     if (distTo(player, p.x, p.z) <= 1.45) {
       p.taken = true;
-      p.respawnT = 120;
+      p.respawnT = p.respawn || 120;
       p.mesh.visible = false;
       if (!S.inventory) S.inventory = defaultState().inventory;
       S.inventory[p.id] = Math.min(99, invCountOf(p.id) + 1);
@@ -1934,7 +1963,7 @@ function combatResolve(slot, kindIdx, stamina, quality, dist, targetGuarding, pa
     r.push = punch === 3 ? 0.95 : punch === 2 ? 0.75 : 0.45;
   } else if (slot === 1) {
     if (kindIdx === 1) { r.dmg = 34 * staminaFactor(stam01); r.range = 2.0; r.stamCost = 9; r.cooldown = 0.48; r.bleedAdd = 2; r.push = 0.3; }
-    else { r.dmg = 26 * staminaFactor(stam01); r.range = 1.95; r.stamCost = 5; r.cooldown = 0.30; r.bleedAdd = 1; r.push = 0.18; }
+    else { r.dmg = 28 * staminaFactor(stam01); r.range = 1.95; r.stamCost = 5; r.cooldown = 0.30; r.bleedAdd = 1; r.push = 0.18; } // Chunk 3: Stich-Basis 14 (Web x2 wie Schnitt 34=17x2; PS2 12->14)
   } else if (slot === 2) {
     r.dmg = 30 * staminaFactor(stam01); r.range = 2.0; r.stamCost = 11; r.cooldown = 0.55; r.push = 0.95;
   } else if (slot === 4) {
@@ -3041,11 +3070,18 @@ function tryBulliToggle() {
     return true;
   }
   if (!bulliCanEnter(B, player.position.x, player.position.z)) return false;
+  if (subStageForPeg(S.alkPeg || 0) >= 3) {
+    toast(`Zu besoffen fürs Fahren: Pegel ${Math.round(S.alkPeg || 0)} – Bulli bleibt stehen. Erst nüchtern werden.`, 'bad');
+    console.log(`[substance] drive denied stage=${subStageForPeg(S.alkPeg || 0)} peg=${Math.round(S.alkPeg || 0)}`);
+    playTone('bad');
+    return true;
+  }
   bulliEnter(B, player.position.x, player.position.z);
   syncBulliMesh();
   if (radioMode > 0) showRadioBanner();
   viewYaw = B.yaw;
   toast('Heim-Bulli läuft. W/S Gas · A/D Lenkung · H Hupe · E an Tanke und Parkplatz · F aussteigen.', 'gold');
+  if (subStageForPeg(S.alkPeg || 0) >= 2) toast('Hermann fährt mit – er kennt den Weg.', '');
   playTone('ok');
   saveState();
   return true;
@@ -3190,6 +3226,7 @@ function updateBulliDrive(dt) {
   if (keys.has('KeyS') || keys.has('ArrowDown')) throttle -= 1;
   if (keys.has('KeyA')) steer += 1;
   if (keys.has('KeyD')) steer -= 1;
+  if (subStageForPeg(S.alkPeg || 0) === 2) steer += Math.sin(elapsedGlobal * 0.9) * 0.18; // Substanz: Lenkdrift Stufe 2
   if (Math.abs(joy.x) > 0.15 || Math.abs(joy.y) > 0.15) {
     steer += -joy.x;
     throttle += -joy.y;
@@ -3823,7 +3860,7 @@ const ROOM_CFG = { w: 14, d: 10, h: 4.5, wallT: 0.35, boundX: 6.4, boundMinZ: -4
 const INTERIOR_LIST = [
   { id: 'bank', name: 'Sparkasse Hesepe', label: 'Bankfiliale', ox: 320, oz: -320, service: { x: 0, z: -2.4, label: 'Schalter: Zinsen · Kredit · Rückzahlung' }, npcShirt: 0x2a6b7a },
   { id: 'baumarkt', name: 'Baumarkt', label: 'Baumarkt', ox: 376, oz: -320, service: { x: 3.2, z: -2.2, label: 'Werkzeug · Reinigung · Waffen' }, npcShirt: 0xd96a1e },
-  { id: 'nahversorger', name: 'Nahversorger', label: 'Nahversorger', ox: 432, oz: -320, service: { x: -3.2, z: -2.2, label: 'Kasse: Essen · Kaffee · Zigaretten' }, npcShirt: 0x3f7a4a },
+  { id: 'nahversorger', name: 'Nahversorger', label: 'Nahversorger', ox: 432, oz: -320, service: { x: -3.2, z: -2.2, label: 'Kasse: Essen · Kaffee · Zigaretten · Rasiermesser' }, npcShirt: 0x3f7a4a },
   { id: 'tankstelle', name: 'Tankstelle', label: 'Tankstelle', ox: 488, oz: -320, service: { x: 0, z: -2.4, label: 'Säule · Öl · Bulli-Service' }, npcShirt: 0xb23a2e },
   { id: 'privathaus', name: 'Privathaus', label: 'Privathaus', ox: 544, oz: -320, service: { x: 3.6, z: -3.2, label: 'Zuhause: Schlafen · Essen · Duschen · Reparieren' }, npcShirt: 0x6a5a8a }
 ];
@@ -4618,7 +4655,7 @@ function groceryService() {
   S.geld -= 5;
   if (S.essen < (S.maxEssen || 10)) S.essen += 1;
   S.zufrieden = Math.min(100, (S.zufrieden || 0) + 1);
-  toast('Nahversorger: Essen und Kaffee für 5 EUR. Zigaretten nur bei Entzug an der Kasse.', 'ok');
+  toast('Nahversorger: Essen und Kaffee für 5 EUR. Zigaretten und Bier im Shop unten.', 'ok');
   playTone('buy');
   saveState();
   updateHUD();
@@ -4626,7 +4663,7 @@ function groceryService() {
 function tankService() {
   if ((S.stressStatus || 0) === 2) { buyWealthSupply(2); return; }
   if (B.fuel >= bulliFuelCapForLv(S.bulliTankLv)) {
-    toast('Tankstelle: Bulli-Service. Tank ist voll. Alkohol nur bei Entzug (Stress).', '');
+    toast('Tankstelle: Bulli-Service. Tank ist voll. Bier und Wodka im Shop unten.', '');
     playTone('click');
     return;
   }
@@ -5143,6 +5180,37 @@ function vmSleeve(parent, x, y, z, flip) {
     g.traverse((o) => { o.castShadow = false; o.receiveShadow = false; });
   }
 }
+// Razor-Viewmodel (Chunk 2): Gruppe an der Kamera wie die Waffen.
+// Zwei Handschuh-Boxen (Hautfarbe), duenne Metall-Klinge, rote
+// Linie am linken Unterarm (waechst mit dem Zug, bleibt als Spur
+// bis zur Dusche). Phasen/Pose stellt der Razor-Adapter unten.
+const razorVm = new THREE.Group();
+razorVm.visible = false;
+weaponView.add(razorVm);
+const razorVmParts = {};
+{
+  const skin = 0xd6a882, sleeve = 0x2c3442;
+  const lSleeve = box(razorVm, 0.20, 0.055, 0.055, sleeve, -0.31, -0.105, -0.13);
+  lSleeve.rotation.set(0, -0.35, 0.30);
+  const lHand = box(razorVm, 0.17, 0.028, 0.075, skin, -0.195, -0.088, -0.20);
+  lHand.rotation.set(0.05, 0.38, 0.05);
+  razorVmParts.line = box(razorVm, 0.14, 0.005, 0.005, 0x74100f, -0.175, -0.070, -0.205);
+  razorVmParts.line.rotation.set(0, 0.38, 0.05);
+  razorVmParts.line.scale.x = 0.05;
+  const rSleeve = box(razorVm, 0.20, 0.055, 0.055, sleeve, 0.15, -0.075, -0.04);
+  rSleeve.rotation.set(0, 0.45, -0.25);
+  razorVmParts.rHand = new THREE.Group();
+  razorVmParts.rHand.position.set(0.06, -0.04, -0.03);
+  razorVm.add(razorVmParts.rHand);
+  box(razorVmParts.rHand, 0.075, 0.052, 0.085, skin, 0, 0, 0);
+  const fing = box(razorVmParts.rHand, 0.05, 0.03, 0.05, 0xb98a64, -0.03, 0.005, -0.045);
+  fing.rotation.set(0.2, 0.3, 0);
+  const blade = box(razorVmParts.rHand, 0.09, 0.015, 0.03, 0xc8ccd4, -0.055, 0.012, -0.055);
+  blade.rotation.set(0, 0.55, 0.15);
+  razorVmParts.lHand = lHand;
+  razorVmParts.lSleeve = lSleeve;
+  razorVmParts.rSleeve = rSleeve;
+}
 let muzzleT = 0;
 function setMuzzleFlash(on) {
   const g3 = vmSlots[3];
@@ -5332,6 +5400,22 @@ function hitProtected(obj) {
   console.log(`[shot] protected fine=25 dist=checkpoint`);
 }
 
+// Luftschuss-Staffel (Chunk 3, P1-1, Web-Spiegel von PS2): ab 4
+// Luftschuessen ohne Treffer in 30 s genau 1 Stern je Serie.
+let airShotStreakWeb = 0;
+let airShotTWeb = 0;
+let airStarGivenWeb = false;
+function airShotNotorietyWeb(streak) { return streak >= 4 ? 1 : 0; }
+function airShotResetWeb() { airShotStreakWeb = 0; airShotTWeb = 0; airStarGivenWeb = false; }
+function airShotTickWeb(dt) {
+  if (airShotTWeb > 0) {
+    airShotTWeb -= dt;
+    if (airShotTWeb <= 0) {
+      if (airShotStreakWeb > 0) console.log(`[shot] safe streak reset streak=${airShotStreakWeb}`);
+      airShotResetWeb();
+    }
+  }
+}
 function shootWeb() {
   if (S.ammo <= 0) {
     toast('Magazin leer – im Baumarkt Munition kaufen (12 EUR).', 'bad');
@@ -5343,13 +5427,21 @@ function shootWeb() {
   muzzleT = 0.08;
   setMuzzleFlash(true);
   playShot();
-  const hit = aimCandidate(14, 0.992);
+  const hit = aimCandidate(14, Math.min(0.999, 0.992 + (1 - subAimConeFactor(subStageForPeg(S.alkPeg || 0)) * razorAimFactor()) * 0.018));
   if (!hit) {
+    airShotStreakWeb += 1; // Chunk 3: Staffel zaehlt Luftschuesse in 30 s
+    airShotTWeb = 30;
+    if (airShotNotorietyWeb(airShotStreakWeb) === 1 && !airStarGivenWeb) {
+      airStarGivenWeb = true;
+      wantedRaise('luftschuss');
+    }
+    console.log(`[shot] safe no person streak=${airShotStreakWeb} air_stars=${airShotNotorietyWeb(airShotStreakWeb)}`);
     mobProvokeWeb(MOB_KIND_WEAPON, player.position.x, player.position.z, 1); // GTA-MOB: Luftschuss stoert die Ruhe
     toast('Schuss in sichere Richtung.', '');
     updateHUD();
     return;
   }
+  airShotResetWeb(); // Treffer bricht die Serie
   console.log(`[shot] fired kind=${hit.kind} dist=${hit.d.toFixed(1)} ammo=${S.ammo}`);
   if (hit.kind === 'resident') hitResident(hit.obj);
   else if (hit.kind === 'intruder') hitIntruder(hit.obj, 60, 'shot');
@@ -5412,6 +5504,9 @@ function meleeWeb() {
   const tgtGuard = !!(boutTarget && (hit.obj.userData.boxGuardT || 0) > 0);
   const tgtParry = !!(tgtGuard && (hit.obj.userData.boxGuardT || 0) > 0.72);
   const st = combatResolve(slot, kindIdx, live.stamina, quality, hit ? hit.d : 99, tgtGuard, tgtParry);
+  { const whiffP = subWhiffChance(subStageForPeg(S.alkPeg || 0)); // Substanz: Stufe 3 taumelt
+    if (whiffP > 0 && !st.whiff && subRollPct() < whiffP * 100) st.whiff = true;
+    if (!st.whiff) { st.dmg *= subMeleeFactor(); if (slot === 0 || slot === 1) st.dmg *= razorMeleeFactor(); } }
   live.stamina = Math.max(0, live.stamina - st.stamCost);
   if (slot === 7) S.elektroCharge = elektroStep(S.elektroCharge || 0, 0, true);
   if (isBox) {
@@ -5512,7 +5607,8 @@ function updateCombat(dt) {
     if (wantGuard && !live.guard) live.guardEdgeT = 0;
     live.guard = wantGuard;
     if (live.guard) live.guardEdgeT += dt; else live.guardEdgeT = 99;
-    live.stamina = staminaStep(live.stamina, dt, live.guard);
+    { const stamBefore = live.stamina; live.stamina = staminaStep(live.stamina, dt, live.guard);
+      if (!live.guard && live.stamina > stamBefore) { const subRegenF = (subLive && subLive.fatigueT > 0) ? 0.65 : ((S.smokeT || 0) > 0 ? 0.8 : 1); live.stamina = stamBefore + (live.stamina - stamBefore) * subRegenF; } }
     live.gapT += dt;
     if (live.counterT > 0) live.counterT = Math.max(0, live.counterT - dt);
     if (live.dodgeT > 0) live.dodgeT = Math.max(0, live.dodgeT - dt);
@@ -5531,6 +5627,7 @@ function updateCombat(dt) {
   const bleed = (obj) => {
     const u = obj.userData;
     if (!u || !u.bleed || u.dead) return;
+    if (u.ghostDownT > 0) { u.bleed = 0; u.bleedStacks = 0; return; } // GHOST-KO: keine Nachblutung (Geist allein toetet nie)
     u.bleed -= dt;
     u.hp -= dt * ((u.bleedStacks || 0) > 0 ? bleedDps(u.bleedStacks) : 5);
     if (u.bleed <= 0) u.bleedStacks = 0; // COMBAT-EXPANSION: Stapel fallen mit der Blutung
@@ -5924,6 +6021,7 @@ function mobProvokeWeb(kind, x, z, severity) {
   const prev = mobLevelForMood(m.mood);
   const res = mobCoreProvoke(m, kind, x, z, severity, S.ruf || 0);
   mobSyncState(m);
+  if (subStageForPeg(S.alkPeg || 0) === 2 && res.gain > 0) { const cut = res.gain * 0.2; mobCalmWeb(cut, 0, 'SUBSTANCE'); console.log(`[substance] mob gain cut stage=2 cut=${cut.toFixed(1)}`); }
   mobQueueBannerWeb(prev, res.level);
   console.log(`[mob] provoke kind=${mobKindName(kind)} sev=${severity} gain=${res.gain.toFixed(1)} mood=${Math.round(m.mood)} level=${res.level} chain=${m.chain} bark=${mobBarkFor(kind, res.level)}`);
   if (res.level >= 2) toast(mobBarkFor(kind, res.level), 'bad');
@@ -5943,6 +6041,7 @@ function mobOnResidentHitWeb(obj, dmg, isShot) {
   const prev = mobLevelForMood(m.mood);
   const res = mobCoreHit(m, entry.id, dmg, entry.x, entry.z, isShot, S.ruf || 0);
   mobSyncState(m);
+  if (subStageForPeg(S.alkPeg || 0) === 2 && res.gain > 0) { const cut = res.gain * 0.2; mobCalmWeb(cut, 0, 'SUBSTANCE'); console.log(`[substance] mob gain cut stage=2 cut=${cut.toFixed(1)}`); }
   mobQueueBannerWeb(prev, res.level);
   console.log(`[mob] provoke kind=${mobKindName(isShot ? MOB_KIND_HIT_SHOT : MOB_KIND_HIT_MELEE)} mob=${entry.id} dmg=${dmg} gain=${res.gain.toFixed(1)} mood=${Math.round(m.mood)} level=${res.level} grudge=${Math.round(m.grudge[String(entry.id)] || 0)}`);
   if (res.level >= 2) toast(mobBarkFor(isShot ? MOB_KIND_HIT_SHOT : MOB_KIND_HIT_MELEE, res.level), 'bad');
@@ -5959,19 +6058,20 @@ function mobCalmWeb(moodDrop, grudgeDrop, label) {
   return m.mood;
 }
 function mobApologizeWeb() {
+  const apologyCost = subStageForPeg(S.alkPeg || 0) >= 2 ? 5 : 15; // Substanz: betrunken billiger
   const m = mobEnsureState();
   if (m.mood < 10) return false;
-  if (S.geld < 15) {
-    toast('Entschuldigung kostet 15 EUR – Geld fehlt.', 'bad');
+  if (S.geld < apologyCost) {
+    toast(`Entschuldigung kostet ${apologyCost} EUR – Geld fehlt.`, 'bad');
     playTone('bad');
-    console.log(`[mob] apology denied geld=${S.geld} cost=15 mood=${Math.round(m.mood)}`);
+    console.log(`[mob] apology denied geld=${S.geld} cost=${apologyCost} mood=${Math.round(m.mood)}`);
     return true;
   }
-  S.geld -= 15;
+  S.geld -= apologyCost;
   mobCalmWeb(25, 20, 'ENTSCHULDIGUNG');
-  toast(`Entschuldigung angenommen: 15 EUR für Kaffee und Blumen. ${mobCalmBarkText()}`, 'ok');
+  toast(`Entschuldigung angenommen: ${apologyCost} EUR für Kaffee und Blumen. ${mobCalmBarkText()}`, 'ok');
   playTone('ok');
-  console.log(`[mob] apology cost=15 mood=${Math.round(S.mobMood)} geld=${S.geld}`);
+  console.log(`[mob] apology cost=${apologyCost} mood=${Math.round(S.mobMood)} geld=${S.geld}`);
   saveState();
   updateHUD();
   return true;
@@ -6179,7 +6279,9 @@ function kotSpawnPile() {
   const z = Math.max(-8, Math.min(8, spot[1] + (Math.random() - 0.5) * 1.4));
   S.kotPiles.push({ x, z, age: 0 });
   S.hygiene = Math.max(0, (S.hygiene || 0) - 1);
-  S.zufrieden = Math.max(0, Math.min(100, (S.zufrieden || 0) - 1));
+  // Chunk 3 (P1-7): ein Zaehler wie PS2 - Sauberkeit -1 + Ruf -1 (ab 4. Haufen Ruf -3),
+  // Zufriedenheit wird nicht mehr doppelt bestraft.
+  S.ruf = Math.max(0, Math.min(100, (S.ruf || 0) - (S.kotPiles.length >= 4 ? 3 : 1)));
   boostNeeds({ sauberkeit: -1 });
   syncKotMeshes();
   console.log('[kot] kot_spawn count=' + S.kotPiles.length + ' x=' + x.toFixed(1) + ' z=' + z.toFixed(1) + ' hygiene=' + S.hygiene + ' zufrieden=' + S.zufrieden);
@@ -6298,6 +6400,9 @@ const BED_EVENT_PAY = 35;
 const BED_EVENT_FINE = 70;
 const BED_MAX_BURNING = 4;
 let bedEvents = [];
+let bedInsCash = 0; // Chunk 3: haengende Versicherungs-Summe (transient, nie in S)
+let bedInsT = 0;    // Chunk 3: Ruhe-Fenster bis zur Auszahlung (60 s)
+const BED_INS_WAIT_SEK = 60;
 let bedIgniteIdx = -1;
 let bedIgniteProg = 0;
 function bedLevelForXp(xp) {
@@ -6311,6 +6416,9 @@ function bedBurnSeconds(lv) { return lv >= 4 ? 33 : 25; }
 function bedXpIgnite(lv) { return lv >= 5 ? 20 : lv >= 2 ? 12 : 10; }
 function bedXpBurnout(lv) { return lv >= 5 ? 40 : lv >= 4 ? 25 : 15; }
 function bedInsurance(lv) { return lv >= 5 ? 60 : lv >= 3 ? 30 : 0; }
+function bedInspectorFine(burnt) { // Chunk 3: 70 + 20 je Ausbrand, Deckel 150
+  return Math.min(150, BED_EVENT_FINE + 20 * Math.max(0, Math.floor(Number(burnt) || 0)));
+}
 function bedPerkName(lv) { return BED_PERK_NAMES[Math.max(0, Math.min(4, (lv | 0) - 1))]; }
 function bedBurningCount() { return (S.bedSt || []).filter((v) => v === 1).length; }
 function bedBurntCount() { return (S.bedSt || []).filter((v) => v === 2).length; }
@@ -6378,6 +6486,11 @@ function bedIgniteNow(idx, spread) {
   const lv = bedLevelForXp(S.bedXp || 0);
   S.bedSt[idx] = 1;
   S.bedTm[idx] = bedBurnSeconds(lv);
+  if (bedInsCash > 0) { // Chunk 3: Neubrand verfaellt die haengende Zahlung
+    bedPushEv(12, idx, bedInsCash);
+    bedInsCash = 0;
+    bedInsT = 0;
+  }
   S.bedIgnTotal = (S.bedIgnTotal || 0) + 1;
   S.bedQuestIgn = (S.bedQuestIgn || 0) + 1;
   bedPushEv(spread ? 2 : 1, idx, 0);
@@ -6430,11 +6543,12 @@ function bedTryEventPay() {
 }
 function bedBurnOut(idx) {
   const lv = bedLevelForXp(S.bedXp || 0);
-  const pay = bedInsurance(lv);
+  const pay = bedInsurance(lv); // Chunk 3: erst haengen, nach 60 s Ruhe zahlen
   S.bedSt[idx] = 2;
   S.bedTm[idx] = 0;
   S.bedBurnTotal = (S.bedBurnTotal || 0) + 1;
   S.bedQuestBurnt = (S.bedQuestBurnt || 0) + 1;
+  if (pay > 0) { bedInsCash += pay; bedInsT = BED_INS_WAIT_SEK; }
   bedPushEv(3, idx, pay);
   bedGainXp(bedXpBurnout(lv));
   if (S.bedEvent === 0 && bedRoll() < 45) {
@@ -6450,6 +6564,14 @@ function bedTick(dt) {
     if (S.bedSt[i] !== 1) continue;
     S.bedTm[i] -= dt;
     if (S.bedTm[i] <= 0) bedBurnOut(i);
+  }
+  if (bedInsCash > 0) { // Chunk 3: 60 s ohne Neubrand -> Auszahlung
+    bedInsT -= dt;
+    if (bedInsT <= 0) {
+      bedPushEv(11, -1, bedInsCash);
+      bedInsCash = 0;
+      bedInsT = 0;
+    }
   }
   if (bedBurningCount() > 0) {
     S.bedSpreadT = (S.bedSpreadT || 0) + dt;
@@ -6488,8 +6610,1146 @@ function bedTick(dt) {
 }
 // === BEDARSON-LOGIK END ===
 
+// === SUBSTANCE-LOGIK BEGIN (rein: kein THREE/DOM; Node-Test liest diesen Block) ===
+// Alkohol und Kippen (Web-Spiegel der PS2-Regeln in gta_substance.h):
+// Pegel 0..100, Abbau 2,5/s, Stufen 0..4, Blackout ab Stufe 4 (5 s),
+// Kotz-Chance je Minute, Kater/Uebelkeit, Kettenrauchen mit Husten und
+// gelben Fingern, Eigenbrand-Chance am Bett, Sucht-Folgen 10x/Tag.
+// Zustand nur in S (JSON-sicher); Kanal-/Fenster-Zeit laeuft transient
+// in subLive (wie Ps2-Laufzeitfelder, nicht gespeichert).
+const SUB_PEG_MAX = 100, SUB_DECAY = 2.5, SUB_BIER_PEG = 18, SUB_WODKA_PEG = 45;
+const SUB_STOCK_MAX = 40, SUB_PACK_SIZE = 20, SUB_SMOKE_SEK = 20, SUB_CHAIN_SEK = 120;
+const SUB_HANGOVER_SEK = 120, SUB_NAUSEA_SEK = 10, SUB_BLACKOUT_SEK = 5;
+const SUB_STAGE_NAMES = ['Nüchtern', 'Angeheitert', 'Betrunken', 'Sternvolls', 'Filmriss'];
+let subLive = null;
+function subClampState() {
+  const peg = Number(S.alkPeg);
+  S.alkPeg = Number.isFinite(peg) ? Math.max(0, Math.min(SUB_PEG_MAX, peg)) : 0;
+  const smoke = Number(S.smokeT);
+  S.smokeT = Number.isFinite(smoke) ? Math.max(0, Math.min(SUB_SMOKE_SEK, smoke)) : 0;
+  const hang = Number(S.hangoverT);
+  S.hangoverT = Number.isFinite(hang) ? Math.max(0, Math.min(SUB_HANGOVER_SEK, hang)) : 0;
+  S.alkToday = Math.max(0, Math.floor(Number(S.alkToday) || 0));
+  S.zigToday = Math.max(0, Math.floor(Number(S.zigToday) || 0));
+  S.zigStock = Math.max(0, Math.min(SUB_STOCK_MAX, Math.floor(Number(S.zigStock) || 0)));
+  S.smokeChain = Math.max(0, Math.min(99, Math.floor(Number(S.smokeChain) || 0)));
+}
+function subResetLive(seed) {
+  subLive = {
+    rng: (Math.floor(Number(seed) || 0) >>> 0) || 12345,
+    chainT: (S.smokeChain || 0) > 0 ? SUB_CHAIN_SEK : 0,
+    coughAcc: 0, vomitAcc: 0, blackoutAcc: 0, fatigueT: 0,
+    maxStage: subStageForPeg(S.alkPeg || 0), lastStage: subStageForPeg(S.alkPeg || 0),
+    blackoutDone: false, nauseaT: 0
+  };
+  return subLive;
+}
+function subEnsureLive() { if (!subLive) subResetLive(12345); return subLive; }
+function subStageForPeg(peg) {
+  const p = Number(peg) || 0;
+  if (p <= 0) return 0;
+  if (p <= 30) return 1;
+  if (p <= 65) return 2;
+  if (p <= 89) return 3;
+  return 4;
+}
+function subStageName(stage) { return SUB_STAGE_NAMES[Math.max(0, Math.min(4, Math.floor(stage || 0)))]; }
+function subSwayFactor(stage) {
+  if (stage === 1) return 0.3;
+  if (stage === 2) return 0.8;
+  if (stage >= 3) return 1.4;
+  return 0;
+}
+function subAimConeFactor(stage) { return stage >= 2 ? 0.8 : 1; }
+function subStageChannelFactor(stage) {
+  if (stage === 1) return 0.95;
+  if (stage === 2) return 0.85;
+  if (stage >= 3) return 0.7;
+  return 1;
+}
+function subNauseaLeft() { return (subLive && subLive.nauseaT) || 0; }
+function subChannelFactor() {
+  let f = subStageChannelFactor(subStageForPeg(S.alkPeg || 0));
+  if ((S.hangoverT || 0) > 0) f *= 0.8;
+  if (subNauseaLeft() > 0) f *= 0.8;
+  return f;
+}
+function subMeleeFactor() {
+  const st = subStageForPeg(S.alkPeg || 0);
+  let alc = 1;
+  if (st === 1) alc = 1.10;
+  else if (st === 2) alc = 1.15;
+  else if (st === 3) alc = 1.10;
+  const smoke = (S.smokeT || 0) > 0 ? 1.10 : 1;
+  return Math.max(alc, smoke);
+}
+function subWhiffChance(stage) { return stage === 3 ? 0.20 : 0; }
+function subRollPct() {
+  const live = subEnsureLive();
+  live.rng = (Math.imul(live.rng, 1664525) + 1013904223) >>> 0;
+  return (live.rng >>> 16) % 100;
+}
+function subDrink(kind) {
+  subClampState();
+  const add = kind === 2 ? SUB_WODKA_PEG : SUB_BIER_PEG;
+  S.alkPeg = Math.max(0, Math.min(SUB_PEG_MAX, (S.alkPeg || 0) + add));
+  S.alkToday = (S.alkToday || 0) + 1;
+  const live = subEnsureLive();
+  const st = subStageForPeg(S.alkPeg);
+  if (st > live.maxStage) live.maxStage = st;
+  return S.alkToday === 10 ? 1 : 0;
+}
+function subSmoke() {
+  if ((S.zigStock || 0) <= 0) return -1;
+  const live = subEnsureLive();
+  S.zigStock -= 1;
+  S.zigToday = (S.zigToday || 0) + 1;
+  S.smokeT = SUB_SMOKE_SEK;
+  S.smokeChain = (S.smokeChain || 0) + 1;
+  live.chainT = SUB_CHAIN_SEK;
+  live.coughAcc = 0;
+  if (S.smokeChain >= 8) live.fatigueT = SUB_CHAIN_SEK;
+  return S.zigToday === 10 ? 1 : 0;
+}
+function subAddStock(n) {
+  if (!(n > 0)) return 0;
+  const before = S.zigStock || 0;
+  S.zigStock = Math.max(0, Math.min(SUB_STOCK_MAX, before + Math.floor(n)));
+  return S.zigStock - before;
+}
+function subApplyVomit() {
+  const live = subEnsureLive();
+  S.alkPeg = Math.max(0, Math.min(SUB_PEG_MAX, (S.alkPeg || 0) - 8));
+  live.nauseaT = SUB_NAUSEA_SEK;
+}
+function subBlackoutWake() {
+  const live = subEnsureLive();
+  S.alkPeg = 0;
+  S.hangoverT = SUB_HANGOVER_SEK;
+  S.smokeT = 0;
+  live.nauseaT = 0;
+  live.blackoutAcc = 0;
+  live.blackoutDone = false;
+  live.maxStage = 0;
+  live.vomitAcc = 0;
+}
+function subEigenbrandPct() {
+  if (!((S.smokeT || 0) > 0)) return 0;
+  return subStageForPeg(S.alkPeg || 0) >= 2 ? 50 : 25;
+}
+function subNewDay() { S.alkToday = 0; S.zigToday = 0; }
+function withdrawalFactorWeb() {
+  if (!withdrawalActive()) return 1;
+  if ((S.stressStatus || 0) === 1 && (S.smokeT || 0) > 0) return 0.85;
+  return 0.7;
+}
+function subSpeedFactorWeb() {
+  let f = 1;
+  if ((S.smokeT || 0) > 0) f *= 0.9;
+  if ((S.hangoverT || 0) > 0) f *= 0.82; // Web-Skalierung des Ps2-Kater-Deckels 4,4 m/s
+  return f;
+}
+function subTick(dt) {
+  const live = subEnsureLive();
+  const fl = { stage: subStageForPeg(S.alkPeg || 0), stageChanged: 0, hangoverStarted: 0, blackoutReady: 0, vomitReady: 0, coughReady: 0 };
+  if (!(dt > 0)) return fl;
+  if ((S.smokeT || 0) > 0) S.smokeT = Math.max(0, S.smokeT - dt);
+  if ((S.hangoverT || 0) > 0) S.hangoverT = Math.max(0, S.hangoverT - dt);
+  if (live.nauseaT > 0) live.nauseaT = Math.max(0, live.nauseaT - dt);
+  if (live.fatigueT > 0) live.fatigueT = Math.max(0, live.fatigueT - dt);
+  if (live.chainT > 0) {
+    live.chainT -= dt;
+    if (live.chainT <= 0) { live.chainT = 0; S.smokeChain = 0; live.coughAcc = 0; }
+  }
+  if ((S.alkPeg || 0) > 0) {
+    S.alkPeg = Math.max(0, S.alkPeg - SUB_DECAY * dt);
+    if (S.alkPeg === 0) {
+      if (live.maxStage >= 2) { S.hangoverT = SUB_HANGOVER_SEK; fl.hangoverStarted = 1; }
+      live.maxStage = 0;
+    }
+  }
+  const stage = subStageForPeg(S.alkPeg || 0);
+  fl.stage = stage;
+  if (stage > live.maxStage && (S.alkPeg || 0) > 0) live.maxStage = stage;
+  if (stage !== live.lastStage) fl.stageChanged = 1;
+  live.lastStage = stage;
+  if (stage >= 4) {
+    if (!live.blackoutDone) {
+      live.blackoutAcc += dt;
+      if (live.blackoutAcc >= SUB_BLACKOUT_SEK) { fl.blackoutReady = 1; live.blackoutDone = true; }
+    }
+  } else { live.blackoutAcc = 0; live.blackoutDone = false; }
+  if (stage >= 3) {
+    live.vomitAcc += dt;
+    if (live.vomitAcc >= 60) {
+      live.vomitAcc = 0;
+      if (subRollPct() < (stage >= 4 ? 60 : 30)) fl.vomitReady = 1;
+    }
+  } else live.vomitAcc = 0;
+  if ((S.smokeChain || 0) >= 4 && live.chainT > 0) {
+    live.coughAcc += dt;
+    if (live.coughAcc >= 25) { live.coughAcc = 0; fl.coughReady = 1; }
+  } else live.coughAcc = 0;
+  return fl;
+}
+// === SUBSTANCE-LOGIK END ===
+
+// === RAZOR-LOGIK BEGIN (rein: kein THREE/DOM; Node-Test liest diesen Block) ===
+// Chunk 2, Teil 2A ohne Geister; gespiegelt in ps2/gta_razor.h.
+// Schnitte zaehlen (gesamt + Session 120 s), Blutung stapelt bis 3,
+// Tremor waechst mit der Session und klingt in Ruhe ab, Narben
+// entstehen beim Fallen aus dem Fenster. 8-HP-Deckel: Ritzen allein
+// nie unter 8 HP. Der Adapter unten macht Kanal (0,9 s), HP-Abzug,
+// Toasts, Zeugen in 4 m, Dusche und Save; Andockpunkte fuer Geister:
+// Schnitte + Session-Fenster.
+const RAZOR_KANAL_SEK = 0.9;
+const RAZOR_SCHNITT_DMG = 6;
+const RAZOR_BLUT_SEK = 8;
+const RAZOR_BLUT_DPS = 1.5;
+const RAZOR_BLUT_MAX = 3;
+const RAZOR_HP_MINDEST = 8;
+const RAZOR_CD_SEK = 1.2;
+const RAZOR_SESSION_SEK = 120;
+const RAZOR_TREMOR_ABBAU = 0.01;
+const RAZOR_RING = 24;
+const razorLive = {
+  rng: 12345, now: 0, cdT: 0,
+  cutAt: Array.from({ length: RAZOR_RING }, () => -1e9),
+  cutScarred: Array.from({ length: RAZOR_RING }, () => 0),
+  cutN: 0, cutHead: 0, tremorNoted: 0, doctorNoted: 0,
+};
+function razorClamp01(v) { return Math.max(0, Math.min(1, Number(v) || 0)); }
+function razorSessionNow() {
+  let n = 0;
+  for (let i = 0; i < RAZOR_RING; i++) {
+    const ts = razorLive.cutAt[i];
+    if (ts > -1e8 && razorLive.now - ts <= RAZOR_SESSION_SEK) n++;
+  }
+  return n;
+}
+function razorRollPct() {
+  razorLive.rng = ((razorLive.rng * 1664525 + 1013904223) >>> 0);
+  return (razorLive.rng >>> 16) % 100;
+}
+function razorClampState() {
+  S.razorCuts = Math.max(0, Math.min(999999, Math.floor(Number(S.razorCuts) || 0)));
+  S.razorScar = Math.max(0, Math.min(999999, Math.floor(Number(S.razorScar) || 0)));
+  S.razorBleedT = Math.max(0, Math.min(RAZOR_BLUT_SEK, Number(S.razorBleedT) || 0));
+  S.razorBleedStacks = Math.max(0, Math.min(RAZOR_BLUT_MAX, Math.floor(Number(S.razorBleedStacks) || 0)));
+  if (S.razorBleedT <= 0) S.razorBleedStacks = 0;
+  S.razorTremor = razorClamp01(S.razorTremor);
+  S.razorSession = Math.max(0, Math.min(RAZOR_RING, Math.floor(Number(S.razorSession) || 0)));
+  S.razorBlood = S.razorBlood === 1 ? 1 : 0;
+  razorLive.cdT = Math.max(0, Math.min(RAZOR_CD_SEK, Number(razorLive.cdT) || 0));
+  if (!(razorLive.now > 0)) razorLive.now = 0;
+  razorLive.cutN = Math.max(0, Math.min(RAZOR_RING, Math.floor(Number(razorLive.cutN) || 0)));
+  if (!(razorLive.cutHead >= 0 && razorLive.cutHead < RAZOR_RING)) razorLive.cutHead = 0;
+  for (let i = 0; i < RAZOR_RING; i++) {
+    if (razorLive.cutAt[i] > razorLive.now + RAZOR_SESSION_SEK) razorLive.cutAt[i] = razorLive.now;
+    if (razorLive.cutScarred[i] !== 0 && razorLive.cutScarred[i] !== 1) razorLive.cutScarred[i] = 0;
+  }
+  if (razorLive.tremorNoted !== 0 && razorLive.tremorNoted !== 1) razorLive.tremorNoted = 0;
+  if (razorLive.doctorNoted !== 0 && razorLive.doctorNoted !== 1) razorLive.doctorNoted = 0;
+  if (!razorLive.rng) razorLive.rng = 0x2545F491;
+}
+function razorCut(hp) {
+  const fl = { dmg: 0, session: razorSessionNow(), bleedDps: 0, cdBlocked: 0, tremorWarn: 0, doctorNote: 0 };
+  if (razorLive.cdT > 0) { fl.cdBlocked = 1; return fl; }
+  const room = Math.max(0, (Number(hp) || 0) - RAZOR_HP_MINDEST);
+  fl.dmg = Math.min(RAZOR_SCHNITT_DMG, room);
+  S.razorCuts = (S.razorCuts || 0) + 1;
+  razorLive.cutAt[razorLive.cutHead] = razorLive.now;
+  razorLive.cutScarred[razorLive.cutHead] = 0;
+  razorLive.cutHead = (razorLive.cutHead + 1) % RAZOR_RING;
+  if (razorLive.cutN < RAZOR_RING) razorLive.cutN++;
+  S.razorBleedStacks = Math.min(RAZOR_BLUT_MAX, (S.razorBleedStacks || 0) + 1);
+  S.razorBleedT = RAZOR_BLUT_SEK;
+  razorLive.cdT = RAZOR_CD_SEK;
+  fl.session = razorSessionNow();
+  S.razorSession = fl.session;
+  S.razorTremor = Math.min(1, fl.session * 0.25);
+  if (S.razorTremor > 0.5 && !razorLive.tremorNoted) { fl.tremorWarn = 1; razorLive.tremorNoted = 1; }
+  if (S.razorCuts >= 8 && !razorLive.doctorNote) { fl.doctorNote = 1; razorLive.doctorNoted = 1; }
+  fl.bleedDps = S.razorBleedStacks * RAZOR_BLUT_DPS;
+  return fl;
+}
+function razorStopBleed() { S.razorBleedStacks = 0; S.razorBleedT = 0; }
+function razorWash() { const was = S.razorBlood === 1 ? 1 : 0; S.razorBlood = 0; return was; }
+function razorTryWitness() {
+  if (razorRollPct() < 25) { S.razorBlood = 1; return 1; }
+  return 0;
+}
+function razorTick(dt) {
+  const fl = { session: razorSessionNow(), bleedDps: 0, tremorWarn: 0, doctorNote: 0 };
+  if (!(dt > 0)) return fl;
+  razorLive.now += dt;
+  if (razorLive.cdT > 0) razorLive.cdT = Math.max(0, razorLive.cdT - dt);
+  if (S.razorBleedT > 0) {
+    S.razorBleedT -= dt;
+    if (S.razorBleedT <= 0) { S.razorBleedT = 0; S.razorBleedStacks = 0; }
+  }
+  for (let i = 0; i < RAZOR_RING; i++) {
+    const ts = razorLive.cutAt[i];
+    if (ts > -1e8 && !razorLive.cutScarred[i] && razorLive.now - ts > RAZOR_SESSION_SEK) {
+      razorLive.cutScarred[i] = 1;
+      S.razorScar = (S.razorScar || 0) + 1;
+    }
+  }
+  fl.session = razorSessionNow();
+  S.razorSession = fl.session;
+  if (fl.session > 0) S.razorTremor = Math.min(1, fl.session * 0.25);
+  else S.razorTremor = Math.max(0, (S.razorTremor || 0) - RAZOR_TREMOR_ABBAU * dt);
+  if (S.razorTremor > 0.5 && !razorLive.tremorNoted) { fl.tremorWarn = 1; razorLive.tremorNoted = 1; }
+  if (S.razorTremor <= 0.5) razorLive.tremorNoted = 0;
+  if (S.razorCuts >= 8 && !razorLive.doctorNoted) { fl.doctorNote = 1; razorLive.doctorNoted = 1; }
+  if ((S.razorCuts || 0) < 8) razorLive.doctorNoted = 0;
+  fl.bleedDps = (S.razorBleedStacks > 0 && S.razorBleedT > 0) ? S.razorBleedStacks * RAZOR_BLUT_DPS : 0;
+  return fl;
+}
+function razorMeleeFactor() { return (S.razorCuts || 0) >= 3 ? 1.10 : 1; }
+function razorRouletteDelta() { return (S.razorCuts || 0) >= 8 ? -10 : 0; }
+function razorChannelFactor() { return 1 - razorClamp01(S.razorTremor) * 0.15; }
+function razorAimFactor() { return 1 - razorClamp01(S.razorTremor) * 0.25; }
+function razorJitterFactor() { return 1 + razorClamp01(S.razorTremor) * 0.6; }
+// === RAZOR-LOGIK END ===
+
+// === GHOST-LOGIK BEGIN (rein: kein THREE/DOM; Node-Test liest diesen Block) ===
+// Chunk 3, Teil 2A A5/A6; gespiegelt in ps2/gta_shaman_ghost.h.
+// Ausloeser (jeder 3. Session-Schnitt), Cooldown 45 s, max. 2 aktive
+// Geister, Zielwahl in 25 m (Praeferenz Groll/Distanz) mit Ausschluessen
+// (Weste kreist, Demenz schwingt vorbei, Bout wartet, schon verfolgt
+// wird nicht doppelt), Leben 30 s oder 5 Treffer, Schaden 9 alle 1,1 s
+// mit 1-HP-Deckel (Geist allein toetet nie). Zustand nur in ghostLive
+// (transient, nie in S/saveState): Laden = kein Geist aus dem Nichts.
+const GHOST_CD_SEK = 45;
+const GHOST_MAX_ACTIVE = 2;
+const GHOST_LIFE_SEK = 30;
+const GHOST_MAX_HITS = 5;
+const GHOST_HIT_DMG = 9;
+const GHOST_HIT_CD_SEK = 1.1;
+const GHOST_SPEED = 3.0;
+const GHOST_RANGE_M = 25;
+const GHOST_INSPECT_SEK = 8;
+const GHOST_DOWN_SEK = 20;
+const GHOST_MODE_ATTACK = 1;
+const GHOST_MODE_CIRCLE = 2;
+const GHOST_MODE_SWING = 3;
+const GHOST_MODE_WAIT = 4;
+const GHOST_MODE_INSPECT = 5;
+function ghostMkUnit() {
+  return { active: 0, target: -1, mode: GHOST_MODE_INSPECT, age: 0, hitCd: 0, hits: 0, inspectT: 0, complained: 0 };
+}
+const ghostLive = { cdT: 0, rng: 777, units: [ghostMkUnit(), ghostMkUnit()] };
+function ghostResetGhosts(seed) {
+  ghostLive.cdT = 0;
+  ghostLive.rng = (seed !== undefined && seed !== null && Number(seed) !== 0) ? (Number(seed) >>> 0) : 0x2545F491;
+  ghostLive.units = [ghostMkUnit(), ghostMkUnit()];
+}
+function ghostRollPct() {
+  ghostLive.rng = ((ghostLive.rng * 1664525 + 1013904223) >>> 0);
+  return (ghostLive.rng >>> 16) % 100;
+}
+function ghostActiveCount() {
+  let n = 0;
+  for (const u of ghostLive.units) if (u.active) n++;
+  return n;
+}
+function ghostClaimedBy(idx, selfSlot) {
+  if (!(idx >= 0)) return 0;
+  for (let s = 0; s < GHOST_MAX_ACTIVE; s++) {
+    if (s === selfSlot) continue;
+    const u = ghostLive.units[s];
+    if (u.active && u.mode === GHOST_MODE_ATTACK && u.target === idx) return 1;
+  }
+  return 0;
+}
+function ghostScore(c) {
+  if (!c) return -1e9;
+  return (Number(c.grudge) || 0) - 2 * (Number(c.dist) || 0);
+}
+function ghostPickTarget(cands) {
+  const none = { idx: -1, mode: GHOST_MODE_INSPECT };
+  if (!Array.isArray(cands) || !cands.length) return none;
+  let bestScore = -1e30, bestIdx = -1;
+  for (const c of cands) {
+    if (!c || !c.eligible) continue;
+    if (!(Number(c.dist) <= GHOST_RANGE_M)) continue;
+    if (c.isWeste || c.isDemenz || c.isBout || c.claimed) continue;
+    const sc = ghostScore(c);
+    if (sc > bestScore) { bestScore = sc; bestIdx = c.idx; }
+  }
+  if (bestIdx >= 0) return { idx: bestIdx, mode: GHOST_MODE_ATTACK };
+  for (let kind = 0; kind < 3; kind++) {
+    let bs = -1e30, bi = -1;
+    for (const c of cands) {
+      if (!c || !c.eligible) continue;
+      if (!(Number(c.dist) <= GHOST_RANGE_M)) continue;
+      const hit = (kind === 0 && c.isWeste) || (kind === 1 && c.isDemenz) || (kind === 2 && c.isBout);
+      if (!hit) continue;
+      const sc = ghostScore(c);
+      if (sc > bs) { bs = sc; bi = c.idx; }
+    }
+    if (bi >= 0) {
+      return { idx: bi, mode: kind === 0 ? GHOST_MODE_CIRCLE : kind === 1 ? GHOST_MODE_SWING : GHOST_MODE_WAIT };
+    }
+  }
+  return none;
+}
+function ghostTrySpawn(sessionCuts) {
+  const sess = Math.floor(Number(sessionCuts) || 0);
+  if (sess <= 0 || sess % 3 !== 0) return -1;
+  if (ghostLive.cdT > 0) return -1;
+  if (ghostActiveCount() >= GHOST_MAX_ACTIVE) return -1;
+  const slot = ghostLive.units.findIndex((u) => !u.active);
+  if (slot < 0) return -1;
+  ghostLive.units[slot] = ghostMkUnit();
+  ghostLive.units[slot].active = 1;
+  ghostLive.cdT = GHOST_CD_SEK;
+  return slot;
+}
+function ghostClipDamage(hp, dmg) {
+  const h = Number(hp) || 0;
+  const d = Math.max(0, Number(dmg) || 0);
+  if (!(d > 0)) return { applied: 0, ko: 0 };
+  if (!(h > 1)) return { applied: 0, ko: 1 };
+  if (h - d <= 1) return { applied: h - 1, ko: 1 };
+  return { applied: d, ko: 0 };
+}
+function ghostRegisterHit(u) {
+  if (!u || !u.active) return;
+  u.hits += 1;
+  u.hitCd = GHOST_HIT_CD_SEK;
+}
+function ghostTick(dt) {
+  const expired = [];
+  if (!(dt > 0)) return expired;
+  if (ghostLive.cdT > 0) ghostLive.cdT = Math.max(0, ghostLive.cdT - dt);
+  for (let s = 0; s < GHOST_MAX_ACTIVE; s++) {
+    const u = ghostLive.units[s];
+    if (!u.active) continue;
+    u.age += dt;
+    if (u.hitCd > 0) u.hitCd = Math.max(0, u.hitCd - dt);
+    if (u.mode === GHOST_MODE_INSPECT) u.inspectT += dt;
+    const gone = u.age >= GHOST_LIFE_SEK || u.hits >= GHOST_MAX_HITS
+      || (u.mode === GHOST_MODE_INSPECT && u.inspectT >= GHOST_INSPECT_SEK);
+    if (gone) {
+      u.active = 0; u.target = -1; u.mode = 0;
+      expired.push(s);
+    }
+  }
+  return expired;
+}
+// === GHOST-LOGIK END ===
+
+// ---- Substanz (Web-Adapter: Kanaele, Blackout, HUD) ----
+let subChan = null; // {kind: 1 Bier | 2 Wodka | 3 Kippe | 4 Kotzen, prog, dur}
+let subDrinkCdT = 0;
+let subCoughPauseT = 0;
+let subVomitPending = false;
+function subCoughFactorWeb() { return subCoughPauseT > 0 ? 0 : 1; }
+function subStartChannel(kind, dur) {
+  subChan = { kind, prog: 0, dur };
+  console.log(`[substance] channel start kind=${kind} dur=${dur}`);
+}
+function subFinishChannelWeb() {
+  if (!subChan) return;
+  const kind = subChan.kind;
+  subChan = null;
+  if (kind === 1 || kind === 2) {
+    const id = kind === 2 ? 'wodka' : 'bier';
+    if (invCountOf(id) <= 0) { console.log(`[substance] drink aborted empty kind=${kind}`); return; }
+    S.inventory[id] -= 1;
+    const became = subDrink(kind);
+    subDrinkCdT = 0.8;
+    if ((S.stressStatus || 0) === 2) S.entzugTimer = ENTZUG_SEK;
+    const stg = subStageForPeg(S.alkPeg || 0);
+    const txt = stg >= 4 ? 'Letzter Zug vor Filmriss.' : stg === 3 ? 'Alles dreht sich.' : stg === 2 ? 'Schon besser.' : 'Zug sitzt.';
+    toast(`${txt} Pegel ${Math.round(S.alkPeg || 0)} (${subStageName(stg)}).`, 'ok');
+    console.log(`[substance] drink kind=${kind} peg=${Math.round(S.alkPeg || 0)} stage=${stg} today=${S.alkToday} geld=${S.geld}`);
+    if (became && (S.stressStatus || 0) !== 2 && (S.stressStatus || 0) !== 3) {
+      S.stressStatus = 2;
+      S.entzugTimer = ENTZUG_SEK;
+      toast('Folgestörung: Alkoholiker. Seminar an der Beratung.', 'bad');
+      console.log(`[substance] stress started status=2 name=Alkoholiker today=${S.alkToday}`);
+    }
+    playTone('ok');
+    saveState();
+    updateHUD();
+  } else if (kind === 3) {
+    const became = subSmoke();
+    if (became < 0) { console.log('[substance] smoke aborted empty stock=0'); return; }
+    subDrinkCdT = 0.8;
+    if ((S.stressStatus || 0) === 1) S.entzugTimer = ENTZUG_SEK;
+    if ((S.smokeChain || 0) >= 8) toast('Finger gelb – Kettenrauchen, der Landkreis gratuliert.', 'bad');
+    else if ((S.smokeChain || 0) === 4) toast('Kettenrauchen: 4 Kippen in 2 Minuten.', 'bad');
+    else toast('Kippe an. Nerven ruhig.', 'ok');
+    console.log(`[substance] smoke stock=${S.zigStock} chain=${S.smokeChain} today=${S.zigToday} smokeT=${Math.round(S.smokeT || 0)}`);
+    if (became === 1 && !(S.stressStatus || 0)) {
+      S.stressStatus = 1;
+      S.entzugTimer = ENTZUG_SEK;
+      toast('Folgestörung: Raucher. Seminar an der Beratung.', 'bad');
+      console.log(`[substance] stress started status=1 name=Raucher today=${S.zigToday}`);
+    }
+    playTone('ok');
+    saveState();
+    updateHUD();
+  } else if (kind === 4) {
+    subApplyVomit();
+    playerHp = Math.max(0, playerHp - 4);
+    toast('Gekotzt. Pegel −8, die Halle sagt Danke.', 'bad');
+    console.log(`[substance] vomit peg=${Math.round(S.alkPeg || 0)} hp=${Math.round(playerHp)} nausea=${Math.round(subNauseaLeft())}`);
+    playTone('bad');
+    if (playerHp <= 0) combatPlayerKo();
+    if (Math.random() * 100 < 30) {
+      const near = settledPeople.filter((o) => o && o.userData && !o.userData.dead)
+        .sort((a, b) => Math.hypot(a.position.x - player.position.x, a.position.z - player.position.z)
+          - Math.hypot(b.position.x - player.position.x, b.position.z - player.position.z))[0];
+      if (near && complaints.length < 6) {
+        complaints.push({ entry: null, name: near.userData.name || 'Bewohner', anzeige: false });
+        toast('Kotz-Fleck entdeckt – Beschwerde droht.', 'bad');
+        console.log(`[substance] vomit spot complaint resident=${near.userData.name || '?'}`);
+      }
+    }
+    saveState();
+    updateHUD();
+  }
+}
+function subDoBlackoutWeb() {
+  subChan = null;
+  subVomitPending = false;
+  const kitchen = Math.random() < 0.5;
+  const spot = kitchen ? STATIONS.kitchen : STATIONS.office;
+  player.position.set(spot.spotX, FLOOR_Y, spot.spotZ);
+  if (B.driving) { B.driving = false; B.speed = 0; syncBulliMesh(); }
+  S.dayT = (S.dayT || 0) + 60;
+  playerHp = Math.max(1, playerHp - 10);
+  subBlackoutWake();
+  channel = null; paperChannel = null; seminarChannel = null;
+  toast(`Filmriss. Aufwachen ${kitchen ? 'an der Küche' : 'an der Beratung'} – 60 Sekunden fehlen im Protokoll. Kater.`, 'bad');
+  console.log(`[substance] blackout wake=${kitchen ? 'kueche' : 'beratung'} dayT=${Math.round(S.dayT || 0)} hp=${Math.round(playerHp)}`);
+  playTone('bad');
+  saveState();
+  updateHUD();
+}
+function updateSubstanceWeb(dt) {
+  if (!(dt > 0)) return;
+  subEnsureLive();
+  if (subDrinkCdT > 0) subDrinkCdT = Math.max(0, subDrinkCdT - dt);
+  if (subCoughPauseT > 0) subCoughPauseT = Math.max(0, subCoughPauseT - dt);
+  const fl = subTick(dt);
+  if (fl.stageChanged && fl.stage > 0) {
+    toast(`${subStageName(fl.stage)}: Pegel ${Math.round(S.alkPeg || 0)}.`, fl.stage >= 3 ? 'bad' : 'ok');
+    console.log(`[substance] stage=${fl.stage} peg=${Math.round(S.alkPeg || 0)}`);
+  }
+  if (fl.hangoverStarted) toast('Kater: Kopf wie Baukran. 120 Sekunden langsamer.', 'bad');
+  if (fl.coughReady) {
+    subCoughPauseT = 1;
+    toast('Hustenanfall – Kanal kurz gestört.', 'bad');
+    console.log(`[substance] cough chain=${S.smokeChain}`);
+  }
+  if (fl.blackoutReady) subDoBlackoutWeb();
+  if (fl.vomitReady) subVomitPending = true;
+  if ((S.smokeT || 0) > 0) {
+    let wet = weatherState.kind === 'Regen' && !currentInteriorId;
+    if (!wet && Math.hypot(player.position.x - STATIONS.shower.x, player.position.z - STATIONS.shower.z) <= 2.0) wet = true;
+    if (wet) {
+      S.smokeT = 0;
+      console.log('[substance] smoke extinguished wet');
+    }
+  }
+  if (!subChan && subVomitPending && !menuOpen && !taxDialogOpen && !channel && !paperChannel && !seminarChannel && !B.driving) {
+    subVomitPending = false;
+    subStartChannel(4, 2.5);
+    toast('Übel! Es kommt hoch.', 'bad');
+  }
+  if (subChan) {
+    const movingNow = keys.has('KeyW') || keys.has('KeyA') || keys.has('KeyS') || keys.has('KeyD')
+      || keys.has('ArrowUp') || keys.has('ArrowDown') || keys.has('ArrowLeft') || keys.has('ArrowRight');
+    if (subChan.kind !== 4 && movingNow) {
+      console.log(`[substance] channel cancelled kind=${subChan.kind} prog=${(subChan.prog / subChan.dur).toFixed(2)}`);
+      subChan = null;
+      subDrinkCdT = 0.8;
+      playTone('bad');
+    } else {
+      if (subCoughPauseT <= 0) subChan.prog += (dt * withdrawalFactorWeb() * subChannelFactor() * razorChannelFactor()) / subChan.dur;
+      if (subChan.prog >= 1) subFinishChannelWeb();
+    }
+  }
+}
+function useSubstanceItem(id) {
+  invSyncTools();
+  if (subChan) { toast('Ein Kanal läuft schon – kurz warten oder bewegen bricht ab.', 'bad'); playTone('bad'); return; }
+  if (subDrinkCdT > 0) { toast(`Kurz warten (${subDrinkCdT.toFixed(1)} s).`, 'bad'); playTone('bad'); return; }
+  if (id === 'bier' || id === 'wodka') {
+    if (invCountOf(id) <= 0) { toast(`${id === 'wodka' ? 'Wodka' : 'Bier'} ist nicht im Inventar. An der Tankstelle kaufen.`, 'bad'); playTone('bad'); return; }
+    subStartChannel(id === 'wodka' ? 2 : 1, id === 'wodka' ? 2.0 : 1.2);
+    toast(id === 'wodka' ? 'Wodka läuft – Bewegen bricht ab.' : 'Bier läuft – Bewegen bricht ab.', '');
+    updateHUD();
+    return;
+  }
+  if (id === 'zig') {
+    if ((S.zigStock || 0) <= 0) {
+      if (invCountOf('zig') <= 0) { toast('Keine Schachtel und kein Vorrat. Im Shop kaufen.', 'bad'); playTone('bad'); return; }
+      S.inventory.zig -= 1;
+      subAddStock(SUB_PACK_SIZE);
+      if ((S.stressStatus || 0) === 1) S.entzugTimer = ENTZUG_SEK;
+      toast(`Schachtel offen: ${S.zigStock} Kippen auf Vorrat.`, 'ok');
+      playTone('ok');
+      console.log(`[substance] pack opened stock=${S.zigStock} packs=${invCountOf('zig')}`);
+      saveState();
+      updateHUD();
+      return;
+    }
+    subStartChannel(3, 1.6);
+    toast('Kippe läuft – Bewegen bricht ab.', '');
+    updateHUD();
+  }
+}
+function ensureSubstanceChip() {
+  if ($('resSubstance')) return;
+  const rufEl = $('resRuf');
+  if (!rufEl || !rufEl.parentNode) return;
+  const chip = document.createElement('span');
+  chip.className = 'chip';
+  chip.id = 'resSubstance';
+  chip.style.borderLeft = '4px solid #c9a227';
+  chip.style.display = 'none';
+  rufEl.parentNode.insertBefore(chip, rufEl.nextSibling);
+}
+
+// ---- Razor (Web-Adapter: X-Halten-Kanal, Viewmodel, HUD) ----
+// Taste: X halten (R ist belegt: Roulette-Wette/Radio; X schliesst
+// nur das Willi-Panel, das Ritzen bei offenem Panel sperrt). Der
+// Inventar-Button haelt denselben Kanal per Zeiger. Harte Sperren:
+// Menues/Dialoge, Stations-/Seminar-/Substanz-Kanaele, Fahren,
+// Bout/Kampf, Roulette-Kaempfe, offenes Willi-Panel, Weste in 2 m,
+// Schnitt-Cooldown. Laufen bricht ab, Loslassen im Halte-Modus auch.
+let razorChan = null; // {prog, holdMode}
+let razorBtnHeld = false;
+let razorPulseT = 0;
+let razorShakeT = 0;
+let razorClock = 0;
+let razorSfxStage = 0;
+let razorDropDone = false;
+let razorVmWas = false;
+const razorDrops = [];
+function razorHasItem() { return invCountOf('rasier') > 0; }
+function razorMovingKeys() {
+  return keys.has('KeyW') || keys.has('KeyA') || keys.has('KeyS') || keys.has('KeyD')
+    || keys.has('ArrowUp') || keys.has('ArrowDown') || keys.has('ArrowLeft') || keys.has('ArrowRight');
+}
+function razorBlockedWeb(ignorePanel) {
+  if (menuOpen || taxDialogOpen) return true;
+  if (!ignorePanel && panelState.inv) return true;
+  if (channel || paperChannel || seminarChannel || subChan || potatoPeeling || comicActive) return true;
+  if (B.driving || combatLive.bout.active || williPanelIsOpen()) return true;
+  if (roulette && roulette.scuffle) return true;
+  if (razorLive.cdT > 0) return true;
+  if (westeActive && westeObj && distTo(player, westeObj.position.x, westeObj.position.z) <= 2.0) return true;
+  return false;
+}
+function razorTryStart(fromButton) {
+  if (razorChan) return false;
+  if (!razorHasItem()) {
+    if (fromButton) toast('Kein Rasiermesser im Inventar. Im Shop oder als Würfel in der Halle.', 'bad');
+    return false;
+  }
+  if (razorBlockedWeb(fromButton)) return false;
+  if (!fromButton && razorMovingKeys()) return false;
+  razorChan = { prog: 0, holdMode: true };
+  razorSfxStage = 0; razorDropDone = false;
+  if (panelState.inv) toggleInventoryPanel();
+  console.log(`[razor] channel start button=${fromButton ? 1 : 0} cuts=${S.razorCuts || 0} tremor=${(S.razorTremor || 0).toFixed(2)}`);
+  return true;
+}
+function useRazorItem() { // Inventar-Aufruf (API/Klick-Fallback): Lauf-Kanal
+  if (invCountOf('rasier') <= 0) {
+    toast('Rasiermesser ist nicht im Inventar. Sammle Würfel in der Halle.', 'bad');
+    playTone('bad');
+    return;
+  }
+  if (razorChan || subChan) { toast('Kanal läuft schon.', 'bad'); playTone('bad'); return; }
+  if (razorBlockedWeb(true)) { toast('Geht gerade nicht.', 'bad'); playTone('bad'); return; }
+  razorChan = { prog: 0, holdMode: false };
+  razorSfxStage = 0; razorDropDone = false;
+  if (panelState.inv) toggleInventoryPanel();
+  toast('Ritzen läuft – Laufen oder Kreis bricht ab.', 'ok');
+  console.log('[razor] channel start mode=inventory');
+}
+function buyRazorWeb() {
+  if (S.geld < RASIER_KOSTEN) {
+    toast(`Rasiermesser kostet ${RASIER_KOSTEN} €. Geld reicht nicht.`, 'bad');
+    playTone('bad');
+    return;
+  }
+  S.geld -= RASIER_KOSTEN;
+  if (!S.inventory) S.inventory = defaultState().inventory;
+  S.inventory.rasier = Math.min(99, invCountOf('rasier') + 1);
+  toast(`Rasiermesser gekauft (−${RASIER_KOSTEN} €). Werkzeug: X halten = Ritzen.`, 'ok');
+  playTone('buy');
+  console.log(`[razor] buy price=${RASIER_KOSTEN} geld=${S.geld} count=${invCountOf('rasier')}`);
+  saveState();
+  updateHUD();
+}
+function razorSpawnDrops() {
+  const fx = Math.sin(viewYaw || 0), fz = Math.cos(viewYaw || 0);
+  for (let i = 0; i < 3; i++) {
+    const m = new THREE.Mesh(new THREE.SphereGeometry(0.016, 8, 6), new THREE.MeshBasicMaterial({ color: 0xa01818 }));
+    m.position.set(
+      player.position.x + fx * 0.35 + (i - 1) * 0.08,
+      FLOOR_Y + 1.05,
+      player.position.z + fz * 0.35 + (i % 2 ? 0.06 : -0.04)
+    );
+    scene.add(m);
+    razorDrops.push({ m, vx: (i - 1) * 0.25, vy: -0.4 - i * 0.15, vz: (i % 2 ? 0.2 : -0.1), life: 1.5 });
+  }
+}
+function razorFinishWeb() {
+  razorChan = null;
+  let witness = false;
+  for (const p of settledPeople) {
+    if (p.userData && p.userData.dead) continue;
+    if (distTo(player, p.position.x, p.position.z) <= 4.0) { witness = true; break; }
+  }
+  if (witness) razorTryWitness();
+  const fl = razorCut(playerHp);
+  if (fl.cdBlocked) { console.log('[razor] cut blocked cd'); return; }
+  ghostOnCutWeb(fl.session); // GHOST: jeder 3. Session-Schnitt ruft ggf. einen Geist
+  playerHp -= fl.dmg;
+  if (playerHp < 0) playerHp = 0;
+  playerHurtT = Math.max(playerHurtT, 0.3);
+  addBloodM(player.position.x, player.position.z, 0.06);
+  let msg = `Schnitt sitzt! Blutung ${RAZOR_BLUT_SEK} Sekunden – Verband hilft. Narbe Nummer ${S.razorCuts}.`;
+  if (fl.doctorNote) msg += ' Arzt notiert: viele kleine Schnitte.';
+  else if (fl.tremorWarn) msg += ' Hand zittert – genauer hinsehen!';
+  toast(msg, 'bad');
+  playTone('bad');
+  razorPulseT = 0.9;
+  razorShakeT = 0.25;
+  console.log(`[razor] cut cuts=${S.razorCuts} dmg=${fl.dmg} session=${fl.session} tremor=${(S.razorTremor || 0).toFixed(2)} stacks=${S.razorBleedStacks} hp=${playerHp} blood=${S.razorBlood} witness=${witness ? 1 : 0}`);
+  saveState();
+  updateHUD();
+}
+function razorPoseVm() {
+  const showChan = !!razorChan;
+  const showTrace = !showChan && S.razorBlood === 1 && !optThirdPerson;
+  razorVm.visible = showChan || showTrace;
+  if (showChan) { for (const s of vmSlots) s.visible = false; razorVmWas = true; }
+  else if (razorVmWas) { razorVmWas = false; updateWeaponView(); }
+  if (!razorVm.visible) return;
+  const p = razorChan ? razorChan.prog : 1;
+  const t = p * RAZOR_KANAL_SEK;
+  const clamp01 = (v) => Math.max(0, Math.min(1, v));
+  const approach = clamp01(t / 0.3);
+  const draw = clamp01((t - 0.3) / 0.35);
+  const settle = clamp01((t - 0.65) / 0.25);
+  const trem = S.razorTremor || 0;
+  const shY = Math.sin(razorClock * 23) * 0.004 * trem;
+  const shX = Math.cos(razorClock * 19) * 0.003 * trem;
+  const lerp = (a, b, k) => a + (b - a) * k;
+  razorVmParts.rHand.position.set(
+    lerp(0.06, -0.115, approach) + draw * 0.06 + shX,
+    lerp(-0.04, -0.055, approach) - settle * 0.03 + shY,
+    lerp(-0.03, -0.16, approach) - Math.sin(p * Math.PI) * 0.03
+  );
+  razorVmParts.rHand.visible = showChan;
+  if (razorVmParts.rSleeve) razorVmParts.rSleeve.visible = showChan;
+  razorVmParts.line.visible = true;
+  razorVmParts.line.scale.x = Math.max(0.05, draw);
+  razorVmParts.line.material.color.setHex(draw > 0.3 ? 0xc4181c : 0x746060);
+  razorVmParts.lHand.visible = showChan || showTrace;
+  razorVmParts.lSleeve.visible = showChan || showTrace;
+}
+function updateRazorWeb(dt) {
+  razorClock += dt;
+  if (razorPulseT > 0) razorPulseT -= dt;
+  if (razorShakeT > 0) razorShakeT -= dt;
+  const fl = razorTick(dt);
+  if (fl.bleedDps > 0) { // Blutung ueber den 8-HP-Deckel (kein KO allein)
+    const room = Math.max(0, playerHp - RAZOR_HP_MINDEST);
+    const dmg = Math.min(fl.bleedDps * dt, room);
+    if (dmg > 0) playerHp -= dmg;
+    if (playerHp < 0) playerHp = 0;
+  }
+  if (fl.tremorWarn) toast('Hand zittert – genauer hinsehen! Zielkonus und Kanäle lahmer.', 'bad');
+  if (fl.doctorNote) toast('Arzt notiert: viele kleine Schnitte. Verband hilft gegen Blutung.', 'bad');
+  { // Dusche waescht die Blutspur
+    const sh = STATIONS.shower;
+    if (distTo(player, sh.x, sh.z) <= 2.0 && razorWash()) {
+      toast('Blutspur weggewaschen.', 'ok');
+      console.log('[razor] wash shower blood cleared');
+    }
+  }
+  if (!razorChan && razorHasItem() && !razorMovingKeys() && (keys.has('KeyX') || razorBtnHeld)) razorTryStart(razorBtnHeld);
+  if (razorChan) {
+    const holdOk = !razorChan.holdMode || keys.has('KeyX') || razorBtnHeld;
+    if (!holdOk || razorBlockedWeb(true) || razorMovingKeys()) { // kein halber Schnitt
+      console.log(`[razor] channel cancelled prog=${razorChan.prog.toFixed(2)}`);
+      razorChan = null;
+      playTone('bad');
+    } else {
+      if (subCoughFactorWeb() > 0) razorChan.prog += dt * razorChannelFactor() * subCoughFactorWeb() / RAZOR_KANAL_SEK;
+      const tt = razorChan.prog * RAZOR_KANAL_SEK;
+      if (razorSfxStage < 1 && tt >= 0.3) { razorSfxStage = 1; noiseBurst(0.07, 0.10, 2600); }
+      if (razorSfxStage < 2 && tt >= 0.65) { razorSfxStage = 2; noiseBurst(0.09, 0.14, 3200); }
+      if (!razorDropDone && razorChan.prog >= 0.72) { razorDropDone = true; razorSpawnDrops(); }
+      if (razorChan.prog >= 1) razorFinishWeb();
+    }
+  }
+  for (let i = razorDrops.length - 1; i >= 0; i--) {
+    const d = razorDrops[i];
+    d.life -= dt;
+    d.vy -= 5.5 * dt;
+    d.m.position.x += d.vx * dt;
+    d.m.position.y += d.vy * dt;
+    d.m.position.z += d.vz * dt;
+    if (d.m.position.y < FLOOR_Y + 0.02) { d.m.position.y = FLOOR_Y + 0.02; d.vy = 0; }
+    if (d.life <= 0) {
+      scene.remove(d.m);
+      d.m.geometry.dispose();
+      d.m.material.dispose();
+      razorDrops.splice(i, 1);
+    }
+  }
+  razorPoseVm();
+}
+function ensureRazorChip() {
+  if ($('resRazor')) return;
+  const anchor = $('resSubstance') || $('resRuf');
+  if (!anchor || !anchor.parentNode) return;
+  const chip = document.createElement('span');
+  chip.className = 'chip';
+  chip.id = 'resRazor';
+  chip.style.borderLeft = '4px solid #c4181c';
+  chip.style.display = 'none';
+  anchor.parentNode.insertBefore(chip, anchor.nextSibling);
+}
+
+// ---- Schamanengeister (Web-Adapter: Three-Gruppen, Flug, Kaempfe) ----
+// Regeln in GHOST-LOGIK oben; hier nur Form (Zylinder-Kopf mit
+// Kegel-Schnabel, 5 Feder-Kaemme, Koerper-Zylinder, Partikel),
+// Flug mit 3,0 m/s, Treffer ueber userData.hp wie Nahkampf,
+// Flucht ueber settledMovers, Mob-Hook DISTURBANCE Sev 1.
+let ghostGroups = [null, null];
+let ghostPos = [{ x: 0, z: 0 }, { x: 0, z: 0 }];
+let ghostTargetObj = [null, null];
+let ghostModeNotedWeb = [false, false];
+let ghostWitnessDoneWeb = [false, false];
+let ghostInitWeb = false;
+function ghostEnsureWeb() {
+  if (ghostInitWeb) return;
+  ghostInitWeb = true;
+  ghostResetGhosts(777);
+  try {
+    if (player && player.position) {
+      ghostPos[0] = { x: player.position.x, z: player.position.z };
+      ghostPos[1] = { x: player.position.x, z: player.position.z };
+    }
+  } catch { /* Position setzt der Spawn spaeter */ }
+}
+function ghostBuildGroup(slot) {
+  if (ghostGroups[slot]) return ghostGroups[slot];
+  const g = new THREE.Group();
+  const mat = new THREE.MeshLambertMaterial({ color: 0x86bfa5, transparent: true, opacity: 0.78 });
+  const body = new THREE.Mesh(new THREE.CylinderGeometry(0.20, 0.30, 0.85, 10), mat);
+  g.add(body);
+  const head = new THREE.Mesh(new THREE.CylinderGeometry(0.19, 0.22, 0.34, 10), mat);
+  head.position.set(0, 0.62, 0.24);
+  g.add(head);
+  const beak = new THREE.Mesh(new THREE.ConeGeometry(0.09, 0.38, 8),
+    new THREE.MeshLambertMaterial({ color: 0xd8b25a, transparent: true, opacity: 0.9 }));
+  beak.rotation.x = Math.PI / 2;
+  beak.position.set(0, 0.60, 0.55);
+  g.add(beak);
+  const feathers = [];
+  for (let i = 0; i < 5; i++) {
+    const f = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.42, 0.12), mat);
+    f.position.set((i - 2) * 0.09, 0.98, 0.14);
+    feathers.push(f);
+    g.add(f);
+  }
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(0.55, 0.035, 8, 20),
+    new THREE.MeshLambertMaterial({ color: 0x54cc9a, transparent: true, opacity: 0.8 }));
+  ring.rotation.x = Math.PI / 2;
+  ring.position.y = -0.28;
+  g.add(ring);
+  const parts = [];
+  const pmat = new THREE.MeshBasicMaterial({ color: 0xbfffe0, transparent: true, opacity: 0.85 });
+  for (let i = 0; i < 6; i++) {
+    const p = new THREE.Mesh(new THREE.SphereGeometry(0.045, 6, 5), pmat);
+    parts.push(p);
+    g.add(p);
+  }
+  g.userData.feathers = feathers;
+  g.userData.parts = parts;
+  g.visible = false;
+  scene.add(g);
+  ghostGroups[slot] = g;
+  return g;
+}
+function ghostBuildCandsWeb(selfSlot) {
+  const out = [];
+  let m = null;
+  try { m = mobEnsureState(); } catch { m = null; }
+  const hermann = demenzHermannObj();
+  const boutObj = combatLive.bout.active ? combatLive.bout.obj : null;
+  settledPeople.forEach((obj, idx) => {
+    const u = obj && obj.userData;
+    if (!u) return;
+    const key = u.mobId !== undefined ? String(u.mobId) : null;
+    const grudge = (m && m.grudge && key !== null) ? (Number(m.grudge[key]) || 0) : 0;
+    let claimed = 0;
+    for (let s = 0; s < GHOST_MAX_ACTIVE; s++) {
+      if (s === selfSlot) continue;
+      const ou = ghostLive.units[s];
+      if (ou.active && ou.mode === GHOST_MODE_ATTACK && ghostTargetObj[s] === obj) claimed = 1;
+    }
+    out.push({
+      idx,
+      dist: distTo(player, obj.position.x, obj.position.z),
+      grudge,
+      eligible: !(u.dead || (u.ghostDownT > 0)),
+      isWeste: !!(westeActive && obj === westeObj),
+      isDemenz: !!(S.demenzActive && hermann && obj === hermann),
+      isBout: !!(boutObj && obj === boutObj),
+      claimed,
+    });
+  });
+  return out;
+}
+function ghostAssignPickWeb(slot, pk) {
+  const u = ghostLive.units[slot];
+  u.target = pk.idx;
+  u.mode = pk.mode;
+  ghostTargetObj[slot] = (pk.idx >= 0 && settledPeople[pk.idx]) ? settledPeople[pk.idx] : null;
+  if (pk.mode === GHOST_MODE_INSPECT) u.inspectT = 0;
+  if (pk.mode === GHOST_MODE_WAIT && !ghostModeNotedWeb[slot]) {
+    ghostModeNotedWeb[slot] = true;
+    toast('GEIST AM RINGRAND – wartet, bis du fertig bist.', 'info');
+  }
+}
+function ghostOnCutWeb(session) {
+  ghostEnsureWeb();
+  const slot = ghostTrySpawn(session);
+  if (slot < 0) return;
+  ghostPos[slot] = { x: player.position.x, z: player.position.z };
+  ghostWitnessDoneWeb[slot] = false;
+  ghostModeNotedWeb[slot] = false;
+  ghostBuildGroup(slot);
+  const pk = ghostPickTarget(ghostBuildCandsWeb(slot));
+  ghostAssignPickWeb(slot, pk);
+  let l2 = 'Er sucht sich einen Bewohner.';
+  if (pk.mode === GHOST_MODE_WAIT) l2 = 'Wartet, bis du fertig bist.';
+  else if (pk.mode === GHOST_MODE_CIRCLE) l2 = 'Kreist nur – die Weste gilt mehr.';
+  else if (pk.mode === GHOST_MODE_SWING) l2 = 'Schwingt vorbei – er singt schon.';
+  else if (pk.mode === GHOST_MODE_INSPECT) l2 = 'Keiner da – er schaut sich um.';
+  let l3 = 'Das wird laut.';
+  if (roulette.active && rouletteSpotDist() <= 6) l3 = 'GEIST ZÄHLT NICHT MIT.'; // Den-Gag: kein Chip-Klau
+  toast(`SCHAMANENGEIST DA! ${l2} ${l3}`, 'info');
+  console.log(`[ghost] spawn slot=${slot} mode=${pk.mode} target=${pk.idx} session=${session}`);
+  playTone('bad');
+}
+function ghostNameOf(idx) {
+  const entry = taxResidents[idx];
+  return entry && entry.name ? entry.name : 'Bewohner';
+}
+function ghostHitWeb(slot, idx) {
+  const u = ghostLive.units[slot];
+  const obj = settledPeople[idx];
+  if (!obj || !obj.userData) return;
+  const ud = obj.userData;
+  const first = u.hits === 0;
+  if (ud.hp === undefined) ud.hp = 100;
+  const clip = ghostClipDamage(ud.hp, GHOST_HIT_DMG);
+  ud.hp -= clip.applied;
+  ud.bleedStacks = bleedAddStacks(ud.bleedStacks || 0, 1);
+  ud.bleed = Math.max(ud.bleed || 0, bleedSeconds(ud.bleedStacks));
+  ud.bloodAcc = 0.55;
+  ud.aggro = Math.max(ud.aggro || 0, 6);
+  addBloodM(obj.position.x, obj.position.z, 0.16);
+  addBloodM(obj.position.x, obj.position.z, 0.12);
+  ghostRegisterHit(u);
+  mobProvokeWeb(MOB_KIND_DISTURBANCE, obj.position.x, obj.position.z, 1); // Groll: Stoerung Sev 1
+  try {
+    const m = mobEnsureState();
+    const key = String(ud.mobId !== undefined ? ud.mobId : idx);
+    if (m.grudge) {
+      m.grudge[key] = Math.max(0, Math.min(100, (Number(m.grudge[key]) || 0) + 12 + GHOST_HIT_DMG * 0.25));
+      mobSyncState(m);
+    }
+  } catch { /* Meute-Groll optional */ }
+  const nm = ghostNameOf(idx);
+  if (!clip.ko) { // Flucht: Startle-Vektor vom Spieler weg
+    let dx = obj.position.x - player.position.x;
+    let dz = obj.position.z - player.position.z;
+    let d = Math.hypot(dx, dz);
+    if (!(d > 0.001)) { dx = 0; dz = 1; d = 1; }
+    settledMovers.push({
+      obj,
+      tx: Math.max(-13, Math.min(13, obj.position.x + (dx / d) * 2.2)),
+      tz: Math.max(-7.4, Math.min(7.4, obj.position.z + (dz / d) * 2.2)),
+    });
+  }
+  if (first) {
+    toast(`GEIST HAT IHN GEFUNDEN! ${nm} flieht – Knüppel aus Licht.`, 'bad');
+    if (!u.complained) {
+      u.complained = 1;
+      if (ghostRollPct() < 40) { // Beschwerde 'Geister im Schlafraum'
+        const entry = taxResidents[idx] || null;
+        try {
+          if (entry && typeof addComplaintFor === 'function') addComplaintFor(entry);
+          else complaints.push({ entry, name: nm, anzeige: false });
+        } catch { complaints.push({ entry, name: nm, anzeige: false }); }
+        console.log(`[ghost] complaint resident=${nm}`);
+      }
+    }
+    if (!ghostWitnessDoneWeb[slot]) { // Zeuge wirft sich zu Boden (Optik)
+      ghostWitnessDoneWeb[slot] = true;
+      let best = null, bestD = 64;
+      for (const p of settledPeople) {
+        if (p === obj || !p.userData || p.userData.dead) continue;
+        const d = Math.hypot(p.position.x - obj.position.x, p.position.z - obj.position.z);
+        if (d < bestD) { bestD = d; best = p; }
+      }
+      if (best && ghostRollPct() < 50) {
+        let dx = best.position.x - ghostPos[slot].x;
+        let dz = best.position.z - ghostPos[slot].z;
+        let d = Math.hypot(dx, dz);
+        if (!(d > 0.001)) { dx = 0; dz = 1; d = 1; }
+        settledMovers.push({
+          obj: best,
+          tx: Math.max(-13, Math.min(13, best.position.x + (dx / d) * 1.8)),
+          tz: Math.max(-7.4, Math.min(7.4, best.position.z + (dz / d) * 1.8)),
+        });
+        console.log('[ghost] witness drops');
+      }
+    }
+  }
+  if (clip.ko) { // Geist allein toetet nie: 1 HP, 20 s am Boden
+    ud.hp = 1;
+    ud.bleed = 0;
+    ud.bleedStacks = 0;
+    ud.ghostDownT = GHOST_DOWN_SEK;
+    obj.rotation.x = -Math.PI / 2;
+    obj.position.y = FLOOR_Y + 0.16;
+    toast(`${nm} GIBT AUF – erschöpft, steht in 20 Sekunden wieder.`, 'bad');
+    console.log(`[ghost] ko resident=${nm} hp=1 down=${GHOST_DOWN_SEK}`);
+    u.target = -1;
+    u.mode = GHOST_MODE_INSPECT;
+    u.inspectT = 0;
+    ghostTargetObj[slot] = null;
+  }
+  console.log(`[ghost] hit slot=${slot} idx=${idx} applied=${clip.applied} hp=${Math.round(ud.hp)} hits=${u.hits} ko=${clip.ko}`);
+}
+function ghostMoveWeb(slot, tx, tz, dt, speed) {
+  const p = ghostPos[slot];
+  const dx = tx - p.x, dz = tz - p.z;
+  let d = Math.hypot(dx, dz);
+  if (d > 0.001) {
+    const step = Math.min(d, speed * dt);
+    p.x += (dx / d) * step;
+    p.z += (dz / d) * step;
+    d -= step;
+  }
+  return d;
+}
+function updateGhostWeb(dt) {
+  ghostEnsureWeb();
+  const preModes = ghostLive.units.map((u) => u.mode);
+  const expired = ghostTick(dt);
+  for (const s of expired) {
+    if (ghostGroups[s]) ghostGroups[s].visible = false;
+    toast('GEIST WEG – er war nie da, nur Blau im Kopf.', 'info');
+    console.log(`[ghost] gone slot=${s} was_mode=${preModes[s]}`);
+  }
+  for (const obj of settledPeople) { // KO-Bewohner stehen nach 20 s wieder (60 HP)
+    const u = obj && obj.userData;
+    if (!u || !(u.ghostDownT > 0)) continue;
+    u.ghostDownT -= dt;
+    if (u.ghostDownT <= 0) {
+      u.ghostDownT = 0;
+      u.hp = 60;
+      obj.rotation.x = 0;
+      obj.position.y = FLOOR_Y;
+      console.log('[ghost] down stand hp=60');
+    }
+  }
+  for (let s = 0; s < GHOST_MAX_ACTIVE; s++) {
+    const u = ghostLive.units[s];
+    const grp = ghostBuildGroup(s);
+    if (!u.active) { grp.visible = false; continue; }
+    const hermann = demenzHermannObj();
+    let tn = ghostTargetObj[s];
+    if (tn && (!settledPeople.includes(tn) || tn.userData.dead)) tn = null;
+    let valid = true;
+    if (u.mode === GHOST_MODE_ATTACK) {
+      if (!tn || tn.userData.dead || (tn.userData.ghostDownT > 0) || tn === westeObj && westeActive
+        || (S.demenzActive && tn === hermann)
+        || (combatLive.bout.active && tn === combatLive.bout.obj)) valid = false;
+    } else if (u.mode === GHOST_MODE_CIRCLE) {
+      if (!tn || !westeActive || tn !== westeObj) valid = false;
+    } else if (u.mode === GHOST_MODE_SWING) {
+      if (!tn || !(S.demenzActive && tn === hermann)) valid = false;
+    } else if (u.mode === GHOST_MODE_WAIT) {
+      if (!tn || !combatLive.bout.active || tn !== combatLive.bout.obj) valid = false;
+    }
+    if (!valid && u.mode !== GHOST_MODE_INSPECT && u.mode !== 0) {
+      ghostAssignPickWeb(s, ghostPickTarget(ghostBuildCandsWeb(s)));
+      tn = ghostTargetObj[s];
+    }
+    let lookX = player.position.x, lookZ = player.position.z;
+    if (u.mode === GHOST_MODE_ATTACK && tn) {
+      const d = ghostMoveWeb(s, tn.position.x, tn.position.z, dt, GHOST_SPEED);
+      lookX = tn.position.x; lookZ = tn.position.z;
+      if (d < 1.3 && u.hitCd <= 0) {
+        const idx = settledPeople.indexOf(tn);
+        if (idx >= 0) ghostHitWeb(s, idx);
+      }
+    } else if (u.mode === GHOST_MODE_CIRCLE && tn) {
+      const ang = elapsedGlobal * 1.5 + s * 2.1;
+      ghostMoveWeb(s, tn.position.x + Math.cos(ang) * 1.8, tn.position.z + Math.sin(ang) * 1.8, dt, GHOST_SPEED + 0.6);
+      lookX = tn.position.x; lookZ = tn.position.z;
+    } else if (u.mode === GHOST_MODE_SWING && tn) {
+      const d = ghostMoveWeb(s, tn.position.x, tn.position.z, dt, GHOST_SPEED);
+      lookX = tn.position.x; lookZ = tn.position.z;
+      if (d < 1.0) { // schwingt vorbei, kein Schaden
+        console.log('[ghost] swingby demenz');
+        u.mode = GHOST_MODE_INSPECT;
+        u.inspectT = 0;
+        u.target = -1;
+        ghostTargetObj[s] = null;
+      }
+    } else if (u.mode === GHOST_MODE_WAIT) {
+      ghostMoveWeb(s, RING_POS.x + 2.2, RING_POS.z, dt, GHOST_SPEED);
+      lookX = RING_POS.x; lookZ = RING_POS.z;
+    } else {
+      const ang = elapsedGlobal * 0.7 + s * 2.4;
+      ghostMoveWeb(s, player.position.x + Math.cos(ang) * 1.5, player.position.z + Math.sin(ang) * 1.5, dt, GHOST_SPEED * 0.6);
+    }
+    const p = ghostPos[s];
+    grp.position.set(p.x, FLOOR_Y + 1.6 + 0.12 * Math.sin(elapsedGlobal * 2.2 + s * 1.9), p.z);
+    grp.rotation.y = Math.atan2(lookX - p.x, lookZ - p.z);
+    const feathers = grp.userData.feathers || [];
+    feathers.forEach((f, i) => { f.rotation.z = Math.sin(elapsedGlobal * 5 + i) * 0.22; });
+    const parts = grp.userData.parts || [];
+    parts.forEach((pt, i) => {
+      const a = elapsedGlobal * 2.4 + i * 1.05;
+      pt.position.set(Math.cos(a) * 0.5, -0.3 + 0.1 * Math.sin(elapsedGlobal * 3 + i), Math.sin(a) * 0.5);
+    });
+    grp.visible = true;
+  }
+}
+
 // ---- Betten anzuenden / Brandstifter (Web-Adapter: 3D, Zeugen, HUD) ----
 let bedWitnessMsgT = 0;
+let fireDrinkDayWeb = 0; // Chunk 3: Feuerwehr-Alkohol-Bark hoechstens einmal je Spieltag (transient)
+function bedFireDrinkBarkWeb() {
+  if (fireDrinkDayWeb === (S.dayNum || 1)) return;
+  if (!((S.alkPeg || 0) > 0 || (S.smokeT || 0) > 0)) return;
+  fireDrinkDayWeb = S.dayNum || 1;
+  toast('FEUERWEHR NOTIERT: ALKOHOL IM SPIEL – Brandgeruch plus Kippe, Akte notiert.', 'bad');
+  console.log('[bedarson] fire drink bark day=' + fireDrinkDayWeb);
+}
 function bedMarkWitnesses() {
   let anyNew = false;
   for (const obj of settledPeople) {
@@ -6519,24 +7779,34 @@ function applyBedEvents() {
       toast('Bettbrand im Schlafraum! Die Matte brennt wie ein Kamin. E am Bett löscht.', 'bad');
       playTone('bad');
       console.log('[bedarson] ignited idx=' + ev.idx + ' xp=' + (S.bedXp || 0));
+      bedFireDrinkBarkWeb(); // Chunk 3: Brand + Alkohol/Kippe, einmal je Tag
       bedMarkWitnesses();
       if (typeof mobProvokeWeb === 'function') mobProvokeWeb(MOB_KIND_FIRE, BED_GEOM[ev.idx][0], BED_GEOM[ev.idx][1], 1); // INTEGRATION D->G: Anzuenden heizt die Meute auf
     } else if (ev.code === 2) {
       toast('Kettenbrand! Das Feuer springt von Bett zu Bett.', 'bad');
       playTone('bad');
       console.log('[bedarson] chain ignited idx=' + ev.idx);
+      bedFireDrinkBarkWeb(); // Chunk 3: Brand + Alkohol/Kippe, einmal je Tag
       bedMarkWitnesses();
       if (typeof mobProvokeWeb === 'function') mobProvokeWeb(MOB_KIND_FIRE, BED_GEOM[ev.idx][0], BED_GEOM[ev.idx][1], 2); // INTEGRATION D->G: Kettenbrand heizt die Meute staerker auf
     } else if (ev.code === 3) {
-      if (ev.aux > 0) {
-        applyEffects({ geld: ev.aux });
-        toast('Bett ausgebrannt. Versicherung zahlt ' + ev.aux + ' EUR. Was für ein Zufall.', 'gold');
+      if (ev.aux > 0) { // Chunk 3: Summe haengt erst (60 s Ruhe, dann Code 11)
+        toast('Bett ausgebrannt. Versicherung prüft ' + ev.aux + ' EUR – 60 Sekunden Ruhe, dann zahlt sie.', 'gold');
         playTone('coin');
       } else {
         toast('Bett ausgebrannt. Nur Asche bleibt übrig – Reparatur 20 EUR mit E am Bett.', 'bad');
         playTone('bad');
       }
-      console.log('[bedarson] burnt out idx=' + ev.idx + ' pay=' + ev.aux + ' xp=' + (S.bedXp || 0));
+      console.log('[bedarson] burnt out idx=' + ev.idx + ' pay=' + ev.aux + ' pending=' + bedInsCash + ' xp=' + (S.bedXp || 0));
+    } else if (ev.code === 11) { // Chunk 3: Auszahlung nach Ruhe-Fenster
+      applyEffects({ geld: ev.aux });
+      toast('Versicherung zahlt ' + ev.aux + ' EUR. Was für ein Zufall – 60 Sekunden Ruhe gehalten.', 'gold');
+      playTone('coin');
+      console.log('[bedarson] insurance paid amt=' + ev.aux);
+    } else if (ev.code === 12) { // Chunk 3: Neubrand verfaellt die Zahlung
+      toast('Neubrand in der Halle: Versicherung wurde stutzig – ' + ev.aux + ' EUR verfallen.', 'bad');
+      playTone('bad');
+      console.log('[bedarson] insurance forfeit amt=' + ev.aux + ' idx=' + ev.idx);
     } else if (ev.code === 4) {
       toast('Feuer gelöscht. Held des Landkreises – jetzt kostet die Matte 20 EUR Reparatur.', 'ok');
       playTone('ok');
@@ -6560,13 +7830,14 @@ function applyBedEvents() {
         console.log('[bedarson] quest done stage=' + stage + ' reward=' + BED_QUEST_REWARD[stage - 1]);
       }
     } else if (ev.code === 8) {
-      toast('Feuerwehrinspektor da! ' + BED_EVENT_PAY + ' EUR Kasse am Bett oder ' + BED_EVENT_FINE + ' EUR Busse in 45 Sekunden.', 'bad');
+      toast('Feuerwehrinspektor da! ' + BED_EVENT_PAY + ' EUR Kasse am Bett oder ' + bedInspectorFine(bedBurntCount()) + ' EUR Busse in 45 Sekunden.', 'bad'); // Chunk 3: Busse skaliert
       playTone('bad');
       console.log('[bedarson] inspector arrived');
     } else if (ev.code === 9) {
-      applyEffects({ geld: -BED_EVENT_FINE });
+      const fineAmt = bedInspectorFine(bedBurntCount()); // Chunk 3: 70+20 je Ausbrand, Deckel 150
+      applyEffects({ geld: -fineAmt });
       S.ruf = Math.max(0, Math.min(100, (S.ruf || 0) - 6));
-      toast('Busse wegen Brandgeruch: ' + BED_EVENT_FINE + ' EUR und Ruf-Minus. Der Inspektor war schneller als du.', 'bad');
+      toast('Busse wegen Brandgeruch: ' + fineAmt + ' EUR und Ruf-Minus. Der Inspektor war schneller als du.', 'bad');
       playTone('bad');
       console.log('[bedarson] inspector fine geld=' + S.geld + ' ruf=' + S.ruf);
     } else if (ev.code === 10) {
@@ -6673,7 +7944,20 @@ function updateBedArson(dt) {
     const bp = BED_GEOM[bedIgniteIdx];
     const nearHeld = bp && keys.has('KeyE') && !B.driving && !combatLive.bout.active && !williPanelIsOpen() // INTEGRATION: kein Halte-Anzuenden im Bout/offenen Laden
       && Math.hypot(player.position.x - bp[0], player.position.z - bp[1]) <= 2.2;
-    if (nearHeld) bedHoldTick(bedIgniteIdx, dt);
+    if (nearHeld) {
+      const ebPct = subEigenbrandPct(); // Substanz: Kippe Haltezeit x0,6 (Adapter-dt)
+      const ignited = bedHoldTick(bedIgniteIdx, dt * (ebPct > 0 ? (1 / 0.6) : 1));
+      if (ignited && ebPct > 0 && subRollPct() < ebPct) {
+        S.smokeT = 0;
+        playerHp = Math.max(0, playerHp - 5);
+        toast('Kippe im Ärmel – Matte bleibt kalt, du auch bald.', 'bad');
+        console.log(`[substance] eigenbrand pct=${ebPct} hp=${Math.round(playerHp)}`);
+        playTone('bad');
+        if (playerHp <= 0) combatPlayerKo();
+        saveState();
+        updateHUD();
+      }
+    }
     else bedHoldReset();
   }
   bedTick(dt);
@@ -6736,7 +8020,7 @@ function updateCorpses(dt) {
         c.taken = true;
         scene.remove(c.obj);
         corpses.splice(i, 1);
-        toast(c.name === 'Eindringling' ? 'Abgeholt: Eindringling als Sperrmüll entsorgt.' : 'Abgeholt: Asylant als Sperrmüll entsorgt.', 'ok');
+        toast(c.name === 'Eindringling' ? 'Abgeholt: Eindringling als Sperrmüll entsorgt. Sperrmüll wie bestellt.' : 'Abgeholt: Asylant als Sperrmüll entsorgt. Sperrmüll wie bestellt.', 'ok'); // Chunk 3: Zweitzeile (Gebuehr bleibt 10 EUR)
         console.log(`[muellabfuhr] removed name=${c.name}`);
         playTone('ok');
       }
@@ -7908,6 +9192,8 @@ let wantedGraceUntil = 0;
 let recklessCoolUntil = 0;
 const WANTED_REASON_LABEL = {
   schuss: 'Schuss mit Treffer',
+  luftschuss: 'Luftschuss-Serie (4 in 30 Sekunden)',
+  sprengung: 'Sprengung',
   raserei: 'Raserei mit Kollision',
   roulette: 'Roulette-Raufelei',
   polizei: 'Festnahme',
@@ -8193,6 +9479,8 @@ function clampState() {
   S.privSchaden = Math.max(0, Math.floor(S.privSchaden || 0));
   S.stressStatus = Math.max(0, Math.min(3, Math.floor(S.stressStatus || 0)));
   S.entzugTimer = Math.max(0, Number(S.entzugTimer) || 0);
+  subClampState(); // Substanz (Chunk 1)
+  razorClampState(); // Razor (Chunk 2)
   S.seminarActive = !!S.seminarActive;
   S.seminarCheckins = Math.max(0, Math.floor(S.seminarCheckins || 0));
   S.dayNum = Math.max(1, Math.floor(S.dayNum || 1));
@@ -8354,6 +9642,34 @@ function updateHUD() {
         ? 'Brandstifter Lv' + bedLevelForXp(S.bedXp || 0) + ' · Bettbrand: ' + burningNow
         : 'Brandstifter Lv' + bedLevelForXp(S.bedXp || 0) + ' · ' + (S.bedXp || 0) + ' XP · Auftrag ' + (S.bedQuest || 0) + '/3');
       elBed.title = 'Betten anzünden: E halten am Bett. Ausgebrannt = Reparatur 20 EUR und weniger Einnahmen.';
+    }
+  }
+  ensureSubstanceChip(); // Substanz (Chunk 1): Pegel/Kippen-Chip
+  const elSub = $('resSubstance');
+  if (elSub) {
+    const peg = Math.round(S.alkPeg || 0);
+    const showSub = peg > 0 || (S.hangoverT || 0) > 0 || (S.smokeT || 0) > 0 || (S.zigStock || 0) > 0;
+    elSub.style.display = showSub ? '' : 'none';
+    if (showSub) {
+      const stgSub = subStageForPeg(peg);
+      const extra = (S.smokeChain || 0) >= 8 ? ' · Finger gelb' : (subCoughPauseT > 0 ? ' · Hustenanfall' : '');
+      setText(elSub, 'substance', peg > 0
+        ? `Pegel ${peg}% ${subStageName(stgSub)} · Kippen ×${S.zigStock || 0}${extra}`
+        : `Kater ${Math.ceil(S.hangoverT || 0)} s · Kippen ×${S.zigStock || 0}${extra}`);
+      elSub.style.borderLeftColor = stgSub >= 3 ? '#e0483c' : stgSub === 2 ? '#e08a24' : '#c9a227';
+      elSub.title = 'Alkoholpegel (Abbau 2,5/s) und Kippen-Vorrat. Trinken/Rauchen im Inventar.';
+    }
+  }
+  ensureRazorChip(); // Razor (Chunk 2): Schnitte/Blutung/Zittern-Chip
+  const elRaz = $('resRazor');
+  if (elRaz) {
+    const showRaz = (S.razorCuts || 0) > 0 || (S.razorBleedStacks || 0) > 0 || (S.razorTremor || 0) > 0;
+    elRaz.style.display = showRaz ? '' : 'none';
+    if (showRaz) {
+      setText(elRaz, 'razor', (S.razorBleedStacks || 0) > 0
+        ? `Schnitte ×${S.razorCuts} · Blut ${Math.ceil(S.razorBleedT || 0)} s · Zittern ${Math.round((S.razorTremor || 0) * 100)}%`
+        : `Schnitte ×${S.razorCuts} · Zittern ${Math.round((S.razorTremor || 0) * 100)}% · Narben ${S.razorScar || 0}`);
+      elRaz.title = 'Rasiermesser (X halten): −6 HP, Blutung 8 s. Verband stoppt, Dusche wäscht die Spur.';
     }
   }
   setText(elResidents, 'residents', `Bewohner ${settledPeople.length}/${capacity()}`);
@@ -8824,7 +10140,7 @@ function updateChannel(dt) {
       return;
     }
   }
-  channel.progress += dt;
+  channel.progress += dt * withdrawalFactorWeb() * subChannelFactor() * razorChannelFactor() * subCoughFactorWeb();
   if (channel.progress >= channel.duration) completeCurrentStage();
 }
 function spawnResident() {
@@ -8933,6 +10249,8 @@ function demenzWesteBlockiert() {
   if (S && S.westeActive) return true;
   return !!synActive;
 }
+let demenzFailStreakWeb = 0; // Chunk 3 (P1-7): Fehlschlaege ohne Hilfe in Folge (Erfolg loescht)
+let demenzKotDelayDoneWeb = false; // Chunk 3: Kot-Verkoettung je Fall einmal
 function demenzEnd(ok) {
   S.demenzActive = false;
   S.demenzLeft = 0;
@@ -8946,6 +10264,7 @@ function demenzEnd(ok) {
     settledMovers.push({ obj, tx: slot[0], tz: slot[1] + 1.55 });
   }
   if (ok) {
+    demenzFailStreakWeb = 0; // Hilfe loescht die Kette
     S.ruf = Math.max(0, Math.min(100, S.ruf + 6));
     toast('HERMANN WIEDER DA – Hermann ist zurueck an seinem Bett.', 'ok');
     spawnFloater('+6 Ruf', 'pos');
@@ -8957,10 +10276,11 @@ function demenzEnd(ok) {
 function demenzFail() {
   const entry = taxResidents.length ? taxResidents[0] : null;
   demenzEnd(false);
-  S.ruf = Math.max(0, Math.min(100, S.ruf - 4));
+  demenzFailStreakWeb += 1; // Chunk 3 (P1-7): -4 Basis, je weiterem Fenster -2 extra
+  S.ruf = Math.max(0, Math.min(100, S.ruf - (4 + 2 * (demenzFailStreakWeb - 1))));
   toast('HERMANN STEHT IM FLUR UND SINGT – Beschwerde, Ruf \u22124.', 'bad');
   playTone('bad');
-  console.log(`[demenz] demenz_fail ruf=${S.ruf}`);
+  console.log(`[demenz] demenz_fail ruf=${S.ruf} streak=${demenzFailStreakWeb}`);
   if (entry && typeof addComplaintFor === 'function') {
     try { addComplaintFor(entry); } catch { /* Beschwerde optional */ }
   } else {
@@ -9019,12 +10339,30 @@ function updateDemenz(dt, elapsed) {
   S.demenzNext -= dt;
   if (S.demenzNext > 0) return;
   if (demenzWesteBlockiert()) { S.demenzNext = 5; return; }
+  // Chunk 3: Kot im Flur - Hermann zeigt erst auf den Haufen, Start +10 s.
+  let kotPileWeb = null;
+  if (S.kotActive && Array.isArray(S.kotPiles) && S.kotPiles.length) {
+    let bd = Infinity;
+    for (const p of S.kotPiles) {
+      const d = Math.hypot(p.x - obj.position.x, p.z - obj.position.z);
+      if (d < bd) { bd = d; kotPileWeb = p; }
+    }
+  }
+  if (kotPileWeb && !demenzKotDelayDoneWeb) {
+    demenzKotDelayDoneWeb = true;
+    toast('Hermann: \u201eWO IST DIE KÜCHE?“ – zeigt auf den Haufen. Demenz-Start +10 Sekunden.', 'info');
+    console.log('[demenz] kot delay pile x=' + kotPileWeb.x.toFixed(1) + ' z=' + kotPileWeb.z.toFixed(1));
+    S.demenzNext = 10;
+    return;
+  }
   S.demenzActive = true;
   S.demenzLeft = DEMENZ_LEFT_SEK;
   S.demenzPhase = 1;
   demenzStandT = 0;
   demenzShoutT = 0;
+  demenzKotDelayDoneWeb = false;
   demenzPickWrongSpot();
+  if (kotPileWeb) { demenzTx = kotPileWeb.x; demenzTz = kotPileWeb.z; }
   toast('HERMANN HAT SICH VERLAUFEN – E: Hermann zurueckbringen (20 s).', 'bad');
   playTone('bad');
   console.log('[demenz] demenz_start resident=Hermann');
@@ -9230,7 +10568,7 @@ function updatePotato(dt) {
   }
   potatoPeeling = keys.has('KeyE') && nearKitchen();
   if (potatoPeeling) {
-    potatoProg += dt / potatoSecondsForLv(S.peelerLv);
+    potatoProg += (dt * subChannelFactor() * razorChannelFactor() * withdrawalFactorWeb() * subCoughFactorWeb()) / potatoSecondsForLv(S.peelerLv);
     if (potatoProg >= 1) {
       potatoProg = 0;
       S.potatoPeeled += 1;
@@ -9685,8 +11023,8 @@ function runTaxAudit() {
   const auditStars = essenceStars();
   let essenceFine = 0;
   if (auditStars < ESSENCE_STRAFE_UNTER) {
-    essenceFine = 15;
-    rufDelta -= 4;
+    essenceFine = 40; // Chunk 3 (P1-4): 40 statt 15 EUR wie PS2
+    rufDelta -= 6;    // Chunk 3 (P1-4): Ruf -6 statt -4
     S.penalties.push({ name: 'Landkreis', amount: essenceFine, kind: 'essence' });
   }
   if (hasSkill('p5') && rufDelta < 0) rufDelta = Math.ceil(rufDelta * 0.5);
@@ -9702,6 +11040,7 @@ function runTaxAudit() {
     + `Buße ${eur(fine)} (als offene Strafen im Panel), Ruf ${rufDelta > 0 ? '+' : ''}${rufDelta}. `
     + ` Essence ${auditStars.toFixed(1)}*.`
     + (essenceFine > 0 ? ` Landkreis-Strafe ${eur(essenceFine)}.` : auditStars >= ESSENCE_BONUS_AB ? ' Landkreis-Bonus läuft.' : '')
+    + (fine > 0 ? ' Landkreis sagt Danke für die Mitarbeit.' : '') // Chunk 3: Amtssprache-Bark
     + (S.potatoPending ? ' Pflicht: Kartoffeln in der Küche schälen (Lohn 0,03 €).' : S.mustHireCare ? ' Pflicht: Stelle danach einen Betreuer ein.' : fine > 0 ? ' Zahle die Strafen im Steuer-Panel.' : ' Alles erledigt, gut gemacht.');
   $('taxCreditBtn').hidden = !S.mustHireCare;
   $('taxCard').hidden = false;
@@ -9744,7 +11083,7 @@ function updateTaxSystems(dt) {
     const e = paperChannel.entry;
     if (e.paper === 'erledigt') paperChannel = null;
     else {
-      e.prog += dt * 25 * (hasSkill('p2') ? 1.25 : 1) * (withdrawalActive() ? 0.7 : 1);
+      e.prog += dt * 25 * (hasSkill('p2') ? 1.25 : 1) * withdrawalFactorWeb() * subChannelFactor() * razorChannelFactor() * subCoughFactorWeb();
       if (e.prog >= 100) completePaperEntry(e, 'du selbst');
     }
   }
@@ -10430,6 +11769,7 @@ function rouletteReport() {
   saveState();
   updateHUD();
 }
+let roulBigWinTimes = []; // Chunk 3: Grossgewinn-Zeiten (>30 netto, 120-s-Fenster, transient)
 function rouletteSpin(forcedNum) {
   if (!roulette.active || roulette.scuffle) return false;
   if (!rouletteNearTable()) {
@@ -10457,8 +11797,17 @@ function rouletteSpin(forcedNum) {
   const net = ret - stake;
   if (ret > 0) S.geld += Math.round(ret * milestoneMult());
   if (net > 0) {
-    roulette.aggr = Math.max(0, Math.min(100, roulette.aggr + rouletteAggrGain(stake, net)));
+    roulette.aggr = Math.max(0, Math.min(100, roulette.aggr + Math.max(0, rouletteAggrGain(stake, net) + razorRouletteDelta())));
     mobProvokeWeb(MOB_KIND_ROULETTE_WIN, player.position.x, player.position.z, net >= 200 ? 2 : 1); // GTA-MOB Roulette-Gewinn
+    if (net > 30) { // Chunk 3 (P1-5): dritter Grossgewinn in 120 s -> Sev 3 zusaetzlich
+      roulBigWinTimes = roulBigWinTimes.filter((t) => elapsedGlobal - t <= 120);
+      roulBigWinTimes.push(elapsedGlobal);
+      if (roulBigWinTimes.length >= 3) {
+        mobProvokeWeb(MOB_KIND_ROULETTE_WIN, player.position.x, player.position.z, 3);
+        toast('Der sahnt schon wieder ab! Drei Großgewinne – die Meute merkt sich das.', 'bad');
+        console.log(`[roulette] bigwin third net=${net} aggr=${roulette.aggr}`);
+      }
+    }
   }
   const colName = col === 'gruen' ? 'Grün' : col === 'rot' ? 'Rot' : 'Schwarz';
   const betName = rouletteBetLabel(bet);
@@ -10829,14 +12178,29 @@ function privHausInteract() {
   return true;
 }
 function buyWealthSupply(kind) {
-  const cost = kind === 1 ? ZIG_KOSTEN : ALK_KOSTEN;
-  const was = kind === 1 ? 'Zigaretten' : 'Alkohol';
-  if ((S.stressStatus || 0) !== kind) { toast(`${was} gerade nicht nötig.`, 'bad'); return; }
-  if (S.geld < cost) { toast(`Geld fehlt für ${was} (${eur(cost)}).`, 'bad'); return; }
+  // Substanz (Chunk 1): Gate gefallen – nur Geld zaehlt. 1 = Schachtel, 2 = Bier, 3 = Wodka.
+  const cost = kind === 1 ? ZIG_KOSTEN : kind === 3 ? WODKA_KOSTEN : BIER_KOSTEN;
+  const was = kind === 1 ? 'Schachtel' : kind === 3 ? 'Wodka' : 'Bier';
+  if (S.geld < cost) { toast(`Geld fehlt für ${was} (${eur(cost)}).`, 'bad'); playTone('bad'); return; }
   S.geld -= cost;
-  S.entzugTimer = ENTZUG_SEK;
-  toast(`Entzug gestoppt: ${was} gekauft (-${eur(cost)}).`, 'ok');
+  if (kind === 1) {
+    if (!S.inventory) S.inventory = defaultState().inventory;
+    S.inventory.zig = (S.inventory.zig || 0) + 1;
+    while ((S.inventory.zig || 0) > 0 && (S.zigStock || 0) <= SUB_PACK_SIZE - 1) {
+      S.inventory.zig -= 1;
+      subAddStock(SUB_PACK_SIZE);
+    }
+    if ((S.stressStatus || 0) === 1) S.entzugTimer = ENTZUG_SEK;
+    toast(`Schachtel gekauft (-${eur(cost)}). Kippen-Vorrat: ${S.zigStock || 0}.`, 'ok');
+  } else {
+    if (!S.inventory) S.inventory = defaultState().inventory;
+    const id = kind === 3 ? 'wodka' : 'bier';
+    S.inventory[id] = (S.inventory[id] || 0) + 1;
+    if ((S.stressStatus || 0) === 2) S.entzugTimer = ENTZUG_SEK;
+    toast(`${was} gekauft (-${eur(cost)}). Im Inventar trinken.`, 'ok');
+  }
   console.log(`[wealth] supply bought kind=${kind} kosten=${cost} timer=${S.entzugTimer} geld=${S.geld}`);
+  console.log(`[substance] buy kind=${kind} kosten=${cost} geld=${S.geld} stock=${S.zigStock || 0} peg=${Math.round(S.alkPeg || 0)}`);
   playTone('buy');
   saveState();
   updateHUD();
@@ -10975,6 +12339,21 @@ function updateWealth(dt) {
   if (S.dayT >= WEB_TAG_SEK) {
     S.dayT -= WEB_TAG_SEK;
     S.dayNum = (S.dayNum || 1) + 1;
+    subNewDay(); // Substanz: Tageszaehler fuer Sucht-Folgen
+    if (S.razorBlood === 1) { // Razor: Blutspur am Morgen als Beschwerde
+      S.razorBlood = 0;
+      let bestP = null, bestD = Infinity;
+      for (const p of settledPeople) {
+        if (p.userData && p.userData.dead) continue;
+        const dd = distTo(player, p.position.x, p.position.z);
+        if (dd < bestD) { bestD = dd; bestP = p; }
+      }
+      if (bestP) {
+        complaints.push({ entry: null, name: bestP.name || 'Bewohner', anzeige: false });
+        toast('Blut im Flur – Beschwerde am Morgen!', 'bad');
+        console.log(`[razor] blood complaint name=${bestP.name}`);
+      }
+    }
     finalizeLedgerDay();
     console.log(`[wealth] day=${S.dayNum} wohlstand=${privWohlstand()} stress=${S.stressStatus || 0}`);
   }
@@ -11002,7 +12381,7 @@ function updateWealth(dt) {
     if (hit) triggerRobbery();
   }
   if (seminarChannel) {
-    seminarChannel.progress += dt * (withdrawalActive() ? 0.7 : 1);
+    seminarChannel.progress += dt * withdrawalFactorWeb() * subChannelFactor() * razorChannelFactor() * subCoughFactorWeb();
     if (seminarChannel.progress >= seminarChannel.duration) {
       seminarChannel = null;
       completeSeminarCheckin();
@@ -11027,7 +12406,9 @@ function buildWealthShopButtons() {
   wealthBtn('essen', 'Zuhause essen', () => homeEat());
   wealthBtn('duschen', 'Zuhause duschen', () => homeShower());
   wealthBtn('zig', 'Zigaretten kaufen', () => buyWealthSupply(1));
-  wealthBtn('alk', 'Alkohol kaufen', () => buyWealthSupply(2));
+  wealthBtn('alk', 'Bier kaufen', () => buyWealthSupply(2));
+  wealthBtn('wodka', 'Wodka kaufen', () => buyWealthSupply(3));
+  wealthBtn('rasier', 'Rasiermesser kaufen', () => buyRazorWeb());
   wealthBtn('seminar', 'Reha-Seminar buchen', () => enrollSeminar());
   wealthBtn('checkin', 'Seminar Check-in', () => startSeminarCheckin());
 }
@@ -11052,8 +12433,10 @@ function refreshWealthButtons() {
   set('schlafen', 'Zuhause schlafen', 'Energie + Ruf', 'Zuhause', h >= 1 ? 'inkl.' : '-', h < 1);
   set('essen', 'Zuhause essen', 'Energie + Ruf', 'Zuhause', h >= 1 ? 'inkl.' : '-', h < 1);
   set('duschen', 'Zuhause duschen', 'Frisch + Ruf', 'Zuhause', h >= 1 ? 'inkl.' : '-', h < 1);
-  set('zig', 'Zigaretten kaufen', 'Markt: Entzug stoppen', 'Markt', eur(ZIG_KOSTEN), !(S.stressStatus === 1) || S.geld < ZIG_KOSTEN);
-  set('alk', 'Alkohol kaufen', 'Tankstelle: Entzug stoppen', 'Tankstelle', eur(ALK_KOSTEN), !(S.stressStatus === 2) || S.geld < ALK_KOSTEN);
+  set('zig', 'Zigaretten kaufen', 'Schachtel: 20 Kippen Vorrat', 'Markt', eur(ZIG_KOSTEN), S.geld < ZIG_KOSTEN);
+  set('alk', 'Bier kaufen', 'Tankstelle: Pegel +18', 'Tankstelle', eur(BIER_KOSTEN), S.geld < BIER_KOSTEN);
+  set('wodka', 'Wodka kaufen', 'Tankstelle: Pegel +45', 'Tankstelle', eur(WODKA_KOSTEN), S.geld < WODKA_KOSTEN);
+  set('rasier', 'Rasiermesser kaufen', 'Werkzeug: X halten = Ritzen, kein Verbrauch', 'Nahversorger', eur(RASIER_KOSTEN), S.geld < RASIER_KOSTEN);
   if (S.seminarActive) set('seminar', 'Reha-Seminar läuft', `${SEMINAR_TAGE} Tage · Gutachten ${GUTACHTEN_PCT}%`, `${S.seminarCheckins || 0}/${SEMINAR_TAGE}`, eur(SEMINAR_KOSTEN), true);
   else set('seminar', 'Reha-Seminar buchen', `${SEMINAR_TAGE} Tage · Gutachten ${GUTACHTEN_PCT}%`, 'Beratung', S.stressStatus ? eur(SEMINAR_KOSTEN) : 'gesund', !S.stressStatus || S.geld < SEMINAR_KOSTEN);
   set('checkin', 'Seminar Check-in', 'An Beratung machen', 'Beratung', `${S.seminarCheckins || 0}/${SEMINAR_TAGE}`, !(S.seminarActive && (S.seminarLastDay || 0) < (S.dayNum || 1)));
@@ -11659,8 +13042,12 @@ function westeExplode() {
     if (iu.hp <= 0) hitIntruder(x.obj, 0, 'shot');
   }
   if (Math.hypot(px - ex, pz - ez) <= 3.5) playerHp -= 55;
+  for (let i = 0; i < 8; i++) { // Chunk 3: Druckwelle loescht brennende Betten in 3,5 m
+    if ((S.bedSt || [])[i] === 1 && Math.hypot(BED_GEOM[i][0] - ex, BED_GEOM[i][1] - ez) <= 3.5) bedExtinguish(i);
+  }
+  wantedRaise('sprengung'); // Chunk 3 (P1-7): Explosion gibt +1 Stern wie PS2
   mobProvokeWeb(MOB_KIND_EXPLOSION, ex, ez, 2); // GTA-MOB: Sprengung/Weste
-  toast(`KAMIKAZE HOCHGEGANGEN! ${name} zerlegt - Müllabfuhr holt die Leiche für 10 EUR.`, 'bad');
+  toast(`KAMIKAZE HOCHGEGANGEN! ${name} zerlegt - Müllabfuhr holt die Leiche für 10 EUR. Das war kein verbotenes Feuerwerk.`, 'bad'); // Chunk 3: Behoerden-Deutung
   toast(`+${splashes} Blutspritzer. Alle im Umkreis von 3,5 m verlieren 55 HP.`, 'bad');
   console.log(`[weste_exploded] resident=${name} splashes=${splashes} player_hp=${Math.max(0, Math.round(playerHp))} geld=${S.geld}`);
   playTone('bad');
@@ -11709,6 +13096,22 @@ function updateWeste(dt) {
     const liveIdx = settledPeople.indexOf(westeObj);
     if (liveIdx >= 0) { westeIdx = liveIdx; S.westeIdx = liveIdx; }
     if (westeVest) westeVest.visible = Math.floor(elapsedGlobal * 3) % 2 === 0;
+    { // Chunk 3: Traeger flieht vom brennenden Bett weg (6 m)
+      let fb = -1, bd = 36;
+      for (let i = 0; i < 8; i++) {
+        if ((S.bedSt || [])[i] !== 1) continue;
+        const d = Math.hypot(westeObj.position.x - BED_GEOM[i][0], westeObj.position.z - BED_GEOM[i][1]);
+        if (d * d < bd) { bd = d * d; fb = i; }
+      }
+      if (fb >= 0 && westeCountdown > 0) {
+        let dx = westeObj.position.x - BED_GEOM[fb][0];
+        let dz = westeObj.position.z - BED_GEOM[fb][1];
+        let d = Math.hypot(dx, dz);
+        if (!(d > 0.001)) { dx = 1; dz = 0; d = 1; }
+        westeObj.position.x = Math.max(-13, Math.min(13, westeObj.position.x + (dx / d) * 2.2 * dt));
+        westeObj.position.z = Math.max(-7.4, Math.min(7.4, westeObj.position.z + (dz / d) * 2.2 * dt));
+      }
+    }
     westeObj.rotation.z = Math.sin(elapsedGlobal * 35) * 0.045;
     westeObj.rotation.y = Math.atan2(player.position.x - westeObj.position.x, player.position.z - westeObj.position.z);
     if (westeCountdown <= 0) westeExplode();
@@ -12312,6 +13715,7 @@ function updatePlayer(dt) {
     strafe += joy.x;
     fwd += -joy.y;
   }
+  if (subStageForPeg(S.alkPeg || 0) >= 3) { fwd += Math.sin(elapsedGlobal * 11) * 0.12; strafe += Math.cos(elapsedGlobal * 9) * 0.12; } // Substanz: Steuerungsrauschen
   const len = Math.hypot(fwd, strafe);
   const moving = len > 0.05;
   if (moving) {
@@ -12323,6 +13727,7 @@ function updatePlayer(dt) {
     const rz = Math.sin(viewYaw);
     player.position.x += (fx * f + rx * s) * playerSpeed() * dt;
     player.position.z += (fz * f + rz * s) * playerSpeed() * dt;
+    if (subStageForPeg(S.alkPeg || 0) >= 2) { const lat = Math.sin(elapsedGlobal * 0.8) * 0.3 * dt; player.position.x += rx * lat; player.position.z += rz * lat; } // Substanz: Laufdrift
     bobPhase += dt * 9.5 * (playerSpeed() / 5.4);
     strideAcc += playerSpeed() * dt;
     if (strideAcc >= strideLengthForSpeed(playerSpeed())) {
@@ -12372,8 +13777,9 @@ function updateCamera(dt) {
     if (muzzleT > 0) { muzzleT -= dt; if (muzzleT <= 0) setMuzzleFlash(false); }
     return;
   }
-  const ej = withdrawalActive() ? Math.sin(elapsedGlobal * 13.7) * 0.018 : 0;
-  const ex = withdrawalActive() ? Math.cos(elapsedGlobal * 11.3) * 0.014 : 0;
+  const subJitOn = withdrawalActive() && !(((S.stressStatus || 0) === 1) && (S.smokeT || 0) > 0); // Substanz: Kippe nimmt Entzug-Jitter
+  const ej = ((subJitOn ? Math.sin(elapsedGlobal * 13.7) * 0.018 : 0) * razorJitterFactor() + Math.sin(elapsedGlobal * 17.0) * 0.008 * (S.razorTremor || 0) + (razorShakeT > 0 ? Math.sin(elapsedGlobal * 31.0) * 0.004 * Math.min(1, razorShakeT * 4) : 0)) + Math.sin(elapsedGlobal * 1.7) * 0.02 * subSwayFactor(subStageForPeg(S.alkPeg || 0));
+  const ex = (subJitOn ? Math.cos(elapsedGlobal * 11.3) * 0.014 : 0) * razorJitterFactor() + Math.cos(elapsedGlobal * 19.0) * 0.005 * (S.razorTremor || 0);
   const bobBlocked = menuOpen || taxDialogOpen || B.driving || channel || paperChannel || potatoPeeling || comicActive || seminarChannel;
   const bobScale = bobBlocked ? 0 : (S.weaponSlot === 3 ? 0.3 : 1);
   const eyeY = FLOOR_Y + 1.62 + (currentInteriorId ? 0 : hesepeGroundHeightAt(player.position.x, player.position.z)) + Math.sin(bobPhase) * 0.045 * bobAmp * bobScale + ej;
@@ -12501,6 +13907,10 @@ function animate() {
     updateRoulette(dt);
     updateKot(dt);
     updateBedArson(dt); // Feature d-beds: Brand-Regeln + Flammen je Frame
+    updateSubstanceWeb(dt); // Substanz (Chunk 1): Pegel/Rauchen/Kanaele je Frame
+    updateRazorWeb(dt); // Razor (Chunk 2): Ritz-Kanal/Blutung/Tremor je Frame
+    updateGhostWeb(dt); // Ghost (Chunk 3): Geist-Flug/Kampf/Gruppen je Frame (transient)
+    airShotTickWeb(dt); // Chunk 3: Luftschuss-Fenster (30 s Ruhe resetten die Serie)
     updateWanted(dt);
     updateFacilities(dt);
     updateUltimateSystems(dt);

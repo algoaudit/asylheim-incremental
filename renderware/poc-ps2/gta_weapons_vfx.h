@@ -201,6 +201,66 @@ static void wvmPosePistol(const float eye[3], const float F[3], const float R[3]
     }
 }
 
+// Chunk 2 (Rasierer-Hand): Ritz-Pose in Ego, ohne neue vmCpu-Slots.
+// Rechte Hand (0..3) faehrt zum flach ausgestreckten linken Unterarm
+// (5,7,8); die Klinge nutzt eine Messer-Box (Slot 6, auf
+// 0,09 x 0,015 x 0,03 m gestaucht = halbe Ausdehnung unten) und die
+// rote Schnitt-Linie eine zweite Box (Slot 4). Neu: 2 Boxen = 24
+// Dreiecke, Budget bleibt unter 48. Phasen (prog 0..1 ueber 0,9 s):
+// 0,0-0,3 Annaehern, 0,3-0,65 Ziehen (Klinge 6 cm ueber die Linie,
+// Linie waechst und wird rot), 0,65-0,9 Absetzen. Kamera-Vorstoss
+// als vm-Offset -3 cm in der Mitte; Tremor-Zittern auf der Hand.
+static const int kWvmRazorBoxes = 2; // Klinge + Schnitt-Linie
+static int wvmRazorTris(void) { return kWvmRazorBoxes * kWvmTriPerBox; }
+static float wvmRazorClamp01(float v) {
+    return v < 0.0f ? 0.0f : (v > 1.0f ? 1.0f : v);
+}
+static void wvmPoseRazor(const float eye[3], const float F[3], const float R[3],
+                         const float U[3], float rF, float rR, float rU,
+                         float lF, float lR, float lU, float sF, float sR,
+                         float sU, float prog01, float tremor, float elapsed) {
+    float p = wvmRazorClamp01(prog01);
+    float t = p * 0.9f;
+    float approach = wvmRazorClamp01(t / 0.3f);
+    float draw = wvmRazorClamp01((t - 0.3f) / 0.35f);
+    float settle = wvmRazorClamp01((t - 0.65f) / 0.25f);
+    float pushF = -0.03f * sinf(p * 3.14159265f); // leichter Kamera-Vorstoss
+    float shakeU = sinf(elapsed * 23.0f) * 0.004f * tremor;
+    float shakeR = cosf(elapsed * 19.0f) * 0.003f * tremor;
+    // Linker Unterarm flach vor der Brust (Ruhe-Anker im Sichtraum).
+    float aF = lF + 0.02f, aR = -0.175f, aU = -0.245f;
+    // Rechte Hand: Start (Rechtshand-Anker) -> Unterarm -> Zug -> Absetzen.
+    float hF = rF + (aF + 0.035f - rF) * approach - settle * 0.02f;
+    float hR = rR + (aR + 0.105f - rR) * approach + draw * 0.06f + shakeR;
+    float hU = rU + (aU + 0.055f - rU) * approach - settle * 0.025f + shakeU;
+    RGBA skin = makeColor(214, 168, 130);
+    RGBA skinD = makeColor(184, 138, 102);
+    // Rechte Hand halb offen: Aermel, Manschette, Faust, Finger.
+    vmBoxSet(vmCpu[0], eye, F, R, U, sF + pushF, sR, sU, 0.115f, 0.032f, 0.030f,
+             makeColor(44, 52, 68), 0.42f, -0.45f, true);
+    vmBoxSet(vmCpu[1], eye, F, R, U, hF + pushF - 0.052f, hR + 0.030f, hU - 0.038f,
+             0.022f, 0.027f, 0.025f, makeColor(218, 222, 228), 0.42f, -0.45f, true);
+    vmBoxSet(vmCpu[2], eye, F, R, U, hF + pushF, hR, hU, 0.034f, 0.026f, 0.024f,
+             skin, -0.35f, -0.35f, true);
+    vmBoxSet(vmCpu[3], eye, F, R, U, hF + pushF + 0.030f, hR - 0.018f, hU + 0.010f,
+             0.020f, 0.020f, 0.012f, skinD, -0.35f, -0.35f, true);
+    // Klinge aus dem Messer-Set (Slot 6), gestaucht, silber.
+    vmBoxSet(vmCpu[6], eye, F, R, U, hF + pushF + 0.045f, hR - 0.006f, hU - 0.010f,
+             0.045f, 0.0075f, 0.015f, makeColor(218, 224, 232), 0.45f, -0.40f, true);
+    // Linke Hand flach ausgestreckt: Aermel, Manschette, flache Hand.
+    vmBoxSet(vmCpu[5], eye, F, R, U, aF + pushF - 0.105f, aR - 0.135f, aU - 0.055f,
+             0.110f, 0.031f, 0.029f, makeColor(44, 52, 68), 0.15f, 0.35f, true);
+    vmBoxSet(vmCpu[7], eye, F, R, U, aF + pushF - 0.055f, aR - 0.030f, aU - 0.035f,
+             0.022f, 0.027f, 0.025f, makeColor(218, 222, 228), 0.15f, 0.35f, true);
+    vmBoxSet(vmCpu[8], eye, F, R, U, aF + pushF, aR, aU, 0.048f, 0.032f, 0.012f,
+             skin, 0.05f, 0.30f, true);
+    // Rote Schnitt-Linie auf dem Unterarm: waechst mit dem Zug.
+    float lineHalf = 0.004f + 0.031f * draw;
+    RGBA lineCol = draw > 0.3f ? makeColor(196, 24, 28) : makeColor(116, 64, 60);
+    vmBoxSet(vmCpu[4], eye, F, R, U, aF + pushF + 0.010f, aR + 0.004f, aU + 0.016f,
+             lineHalf, 0.002f, 0.002f, lineCol, 0.05f, 0.30f, true);
+}
+
 // Boots-Selbsttest: Dreieck-Budget, Kick-Endpunkte und Flash-Frames
 // auf festen Werten, ohne Seiteneffekte (wie die anderen Tests).
 static int wvmRunChecks(void) {
@@ -215,10 +275,13 @@ static int wvmRunChecks(void) {
     ok += (wvmFlashScale(0) > wvmFlashScale(1)
            && wvmFlashScale(1) > wvmFlashScale(2)
            && wvmFlashScale(2) > 0.0f) ? 1 : 0;
-    printf("wvm_checks knife_tris=%d bat_tris=%d pistol_tris=%d kick_mid=%.2f flash=%d/%d/%d ok=%d/7\n",
+    int razorOk = (wvmRazorTris() == 24 && wvmRazorTris() <= 48) ? 1 : 0; // Chunk 2: Ritz-Pose 2 Boxen = 24 Dreiecke
+    ok += razorOk ? 1 : 0;
+    printf("wvm_checks knife_tris=%d bat_tris=%d pistol_tris=%d kick_mid=%.2f flash=%d/%d/%d razor_tris=%d ok=%d/8\n",
            wvmKnifeTris(), wvmBatTris(), wvmPistolTris(),
            (double)wvmRecoilKick(0.5f),
-           wvmFlashFrame(0.07f), wvmFlashFrame(0.04f), wvmFlashFrame(0.01f), ok);
+           wvmFlashFrame(0.07f), wvmFlashFrame(0.04f), wvmFlashFrame(0.01f),
+           wvmRazorTris(), ok);
     fflush(stdout);
     return ok;
 }

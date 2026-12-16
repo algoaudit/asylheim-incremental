@@ -198,6 +198,10 @@ if [ -x "$READELF" ] && [ -f "$ELF" ]; then
     strings "$ELF" | grep -q "\[mob\] member hit" || fail "mob member hit missing"
     strings "$ELF" | grep -q "mob_checkpoint_checks" || fail "mob checkpoint roundtrip missing"
     strings "$ELF" | grep -q "combat_expansion_checks" || fail "combat expansion self-test missing"
+    strings "$ELF" | grep -q "substance_checks" || fail "substance self-test missing"
+    strings "$ELF" | grep -q "razor_checks" || fail "razor self-test missing"
+    strings "$ELF" | grep -q "ghost_checks" || fail "ghost self-test missing"
+    strings "$ELF" | grep -q "air_checks" || fail "air-shot staffel self-test missing"
     strings "$ELF" | grep -q "WAFFEN-WILLI" || fail "weapon dealer Willi missing"
     strings "$ELF" | grep -q "SCHLAGRING" || fail "brass-ring slot missing"
     strings "$ELF" | grep -q "ELEKTROSCHOCKER" || fail "taser slot missing"
@@ -370,7 +374,19 @@ try:
         result = 'PASS'
     if not result:
         result = 'FAIL'
+    if result == 'PASS':  # Dunkelhumor-Welle 2: Boot-Selbsttests muessen fail=0 melden
+        import re
+        for name in ('substance_checks', 'razor_checks', 'ghost_checks'):
+            m = re.search(name + r' pass=(\d+) fail=(\d+)', log_text())
+            print(name.upper() + '=' + (m.group(0) if m else 'MISSING'), flush=True)
+            if not m or m.group(2) != '0':
+                result = 'FAIL'
+        if 'air_checks ok=1' not in log_text():
+            print('AIR_CHECKS=MISSING', flush=True)
+            result = 'FAIL'
     print('RESULT=' + result, flush=True)
+    if result == 'FAIL':
+        sys.exit(1)
     print('--- decisive log lines ---', flush=True)
     for ln in log_text().splitlines():
         if any(k in ln for k in ('ELF Loading', 'entry point', 'frame ',
@@ -380,6 +396,10 @@ finally:
     xvfb.terminate()
 PYEOF
 PYRC=$?
+if [ "$PYRC" != "0" ]; then
+    echo "VERIFY_FAIL (emulator/selftest failed, see RESULT above)"
+    exit 1
+fi
 
 # ---------------------------------------------------------- ISO-Gleichheit
 # Die Boot-ELF auf der Disc (SLES_999.99) muss hashgleich zur gebauten

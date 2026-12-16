@@ -21,7 +21,9 @@ enum BedArsonEv {
     BED_EV_IGNITED = 1, BED_EV_SPREAD = 2, BED_EV_BURNTOUT = 3,
     BED_EV_EXTINGUISHED = 4, BED_EV_REPAIRED = 5, BED_EV_LEVELUP = 6,
     BED_EV_QUESTDONE = 7, BED_EV_EVENTSTART = 8, BED_EV_EVENTEXPIRED = 9,
-    BED_EV_CHAINSTART = 10
+    BED_EV_CHAINSTART = 10,
+    BED_EV_INSPAID = 11,     // Chunk 3: Versicherung nach 60 s Ruhe ausgezahlt (aux = EUR)
+    BED_EV_INSFORFEIT = 12   // Chunk 3: Neubrand verfaellt die Zahlung (aux = verlorene EUR)
 };
 enum BedArsonEventState { BED_EV_IDLE = 0, BED_EV_ACTIVE = 1, BED_EV_COOLDOWN = 2 };
 
@@ -35,8 +37,11 @@ static const float kBedArsonSpreadDist = 2.6f;
 static const float kBedArsonWitnessDist = 5.0f;
 static const int kBedArsonRepairCost = 20;
 static const int kBedArsonEventPay = 35;
-static const int kBedArsonEventFine = 70;
+static const int kBedArsonEventFine = 70;      // Basis (0 ausgebrannte Betten)
+static const int kBedArsonEventFinePer = 20;   // Chunk 3: +20 je ausgebranntem Bett
+static const int kBedArsonEventFineCap = 150;  // Chunk 3: Deckel
 static const int kBedArsonEventFineRuf = 6;
+static const float kBedArsonInsWaitSek = 60.0f; // Chunk 3: Versicherung erst nach 60 s ohne Neubrand
 static const float kBedArsonEventSeconds = 45.0f;
 static const float kBedArsonEventCooldown = 60.0f;
 static const int kBedArsonQuestReward[3] = {25, 60, 150};
@@ -62,6 +67,8 @@ struct BedArsonState {
     unsigned int rng;
     int igniteIdx;       // Laufzeit (nicht gespeichert): Halte-Ziel
     float igniteProg;    // Laufzeit (nicht gespeichert): Halte-Fortschritt
+    int insCash;         // Laufzeit (nicht gespeichert): haengende Versicherungs-Summe
+    float insT;          // Laufzeit (nicht gespeichert): Ruhe-Fenster bis zur Zahlung
 };
 
 struct BedArsonEvent {
@@ -110,10 +117,16 @@ static int bedArsonXpBurnout(int level) {
     return 15;
 }
 static int bedArsonInsurance(int level) {
-    // Lv3 Versicherungsbetrug, Lv5 doppelt.
+    // Lv3 Versicherungsbetrug, Lv5 doppelt. Auszahlung erst nach
+    // 60 s ohne Neubrand (Chunk 3, s. bedArsonBurnOut/Tick).
     if (level >= 5) return 60;
     if (level >= 3) return 30;
     return 0;
+}
+// Chunk 3: Inspektor-Busse skaliert mit den ausgebrannten Betten.
+static int bedArsonInspectorFine(int burntCount) {
+    int f = kBedArsonEventFine + kBedArsonEventFinePer * (burntCount > 0 ? burntCount : 0);
+    return f > kBedArsonEventFineCap ? kBedArsonEventFineCap : f;
 }
 static const char *bedArsonPerkName(int level) {
     if (level < 1) level = 1;
@@ -152,6 +165,7 @@ static void bedArsonClampState(BedArsonState *s) {
     if (s->rng == 0u) s->rng = 0x2545F491u;
     s->igniteIdx = -1;
     s->igniteProg = 0.0f;
+    s->insCash = 0; s->insT = 0.0f; // Chunk 3: haengende Versicherung ist Laufzeit, nie aus dem Save
     for (int i = 0; i < kBedArsonCount; i++) {
         if (s->st[i] > BED_AUSGEBRANNT) s->st[i] = BED_INTAKT;
         if (s->st[i] == BED_BRENNEND) {
@@ -258,6 +272,11 @@ static int bedArsonIgniteNow(BedArsonState *s, int idx, int spread,
     int level = bedArsonLevelForXp(s->xp);
     s->st[idx] = BED_BRENNEND;
     s->tm[idx] = bedArsonBurnSeconds(level);
+    if (s->insCash > 0) { // Chunk 3: Neubrand in der Halle verfaellt die haengende Zahlung
+        bedArsonPushEv(evs, nEv, BED_EV_INSFORFEIT, idx, s->insCash);
+        s->insCash = 0;
+        s->insT = 0.0f;
+    }
     s->ignTotal++;
     s->questIgn++;
     if (s->spreadT == 0.0f && bedArsonBurningCount(s) >= 2)
@@ -352,6 +371,10 @@ static void bedArsonBurnOut(BedArsonState *s, int idx, BedArsonEvent *evs,
     s->tm[idx] = 0.0f;
     s->burnTotal++;
     s->questBurnt++;
+    if (pay > 0) { // Chunk 3: erst haengen, nach 60 s Ruhe zahlen (Neubrand = Verfall)
+        s->insCash += pay;
+        s->insT = kBedArsonInsWaitSek;
+    }
     bedArsonPushEv(evs, nEv, BED_EV_BURNTOUT, idx, pay);
     bedArsonGainXp(s, bedArsonXpBurnout(level), evs, nEv);
     if (s->eventState == BED_EV_IDLE && bedArsonRoll(s) < 45u) {
@@ -370,6 +393,14 @@ static void bedArsonTick(BedArsonState *s, float dt, BedArsonEvent *evs,
         if (s->st[i] != BED_BRENNEND) continue;
         s->tm[i] -= dt;
         if (s->tm[i] <= 0.0f) bedArsonBurnOut(s, i, evs, nEv);
+    }
+    if (s->insCash > 0) { // Chunk 3: 60 s ohne Neubrand -> Auszahlung
+        s->insT -= dt;
+        if (s->insT <= 0.0f) {
+            bedArsonPushEv(evs, nEv, BED_EV_INSPAID, -1, s->insCash);
+            s->insCash = 0;
+            s->insT = 0.0f;
+        }
     }
     // Kettenbrand: je Intervall springt hoechstens ein Feuer ueber.
     if (bedArsonBurningCount(s) > 0) {
@@ -569,10 +600,11 @@ static void bedArsonSelfTest(int *passOut, int *failOut) {
     if (t.burnTotal >= 3) pass++; else fail++;
     if (t.questStage >= 2) pass++; else fail++;
     if (bedArsonBurningCount(&t) == 0) pass++; else fail++;
-    // Versicherung: Lv3 zahlt 30 EUR je Ausbrand (aux im Ereignis).
+    // Versicherung: Lv3 haengt 30 EUR je Ausbrand an (aux im Ereignis),
+    // Auszahlung erst nach 60 s ohne Neubrand (Chunk 3).
     {
         BedArsonState v;
-        int paySeen = 0;
+        int paySeen = 0, paidSeen = 0;
         bedArsonReset(&v, 42u);
         v.xp = 100; // Level 3 (70..149)
         n = 0;
@@ -581,7 +613,40 @@ static void bedArsonSelfTest(int *passOut, int *failOut) {
         for (i = 0; i < n; i++)
             if (evs[i].code == BED_EV_BURNTOUT && evs[i].aux == 30) paySeen = 1;
         if (paySeen) pass++; else fail++;
+        if (v.insCash == 30) pass++; else fail++; // haengt, noch nicht gezahlt
+        n = 0;
+        bedArsonTick(&v, 61.0f, evs, &n);
+        for (i = 0; i < n; i++)
+            if (evs[i].code == BED_EV_INSPAID && evs[i].aux == 30) paidSeen = 1;
+        if (paidSeen) pass++; else fail++;
+        if (v.insCash == 0) pass++; else fail++;
     }
+    // Neubrand im Ruhe-Fenster verfaellt die Zahlung (Chunk 3).
+    {
+        BedArsonState v;
+        int forfeitSeen = 0, paidSeen = 0;
+        bedArsonReset(&v, 43u);
+        v.xp = 100;
+        bedArsonHoldTick(&v, 5, 2.0f, evs, &n);
+        bedArsonTick(&v, 40.0f, evs, &n); // Ausbrand, 30 haengt
+        n = 0;
+        bedArsonHoldTick(&v, 6, 2.0f, evs, &n); // Neubrand -> Verfall
+        for (i = 0; i < n; i++)
+            if (evs[i].code == BED_EV_INSFORFEIT && evs[i].aux == 30) forfeitSeen = 1;
+        if (forfeitSeen) pass++; else fail++;
+        if (v.insCash == 0) pass++; else fail++;
+        bedArsonExtinguish(&v, 6, evs, &n); // kein neuer Ausbrand -> keine neue Haengung
+        n = 0;
+        bedArsonTick(&v, 80.0f, evs, &n);
+        for (i = 0; i < n; i++)
+            if (evs[i].code == BED_EV_INSPAID) paidSeen = 1;
+        if (!paidSeen) pass++; else fail++;
+    }
+    // Inspektor-Busse: 70 + 20 je Ausbrand, Deckel 150 (Chunk 3).
+    if (bedArsonInspectorFine(0) == 70) pass++; else fail++;
+    if (bedArsonInspectorFine(1) == 90) pass++; else fail++;
+    if (bedArsonInspectorFine(4) == 150) pass++; else fail++;
+    if (bedArsonInspectorFine(8) == 150) pass++; else fail++;
     // Sidequest Stufe 3: Kettenbrand + alles aus + 3 ausgebrannt.
     {
         BedArsonState w;

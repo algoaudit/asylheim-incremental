@@ -206,7 +206,7 @@ static CbtStrike cbtResolveStrike(int slot, int kindIdx, float stamina,
             r.range = 1.55f; r.stamCost = 9.0f; r.cooldown = 0.48f;
             r.bleedAdd = 2; r.push = 0.45f;
         } else {
-            r.dmg = 12.0f * cbtStaminaFactor(stam01);
+            r.dmg = 14.0f * cbtStaminaFactor(stam01); // Chunk 3: Stich-Basis 12->14 = Tabellenwert (Schnitt 17 bleibt staerker)
             r.range = 1.5f; r.stamCost = 5.0f; r.cooldown = 0.30f;
             r.bleedAdd = 1; r.push = 0.3f;
         }
