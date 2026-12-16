@@ -28562,6 +28562,7 @@ static float meshEffMaxDist(const CpuMeshInst *m, float r) {
     float cap = m->maxDist;
     if (id == MESH_HOUSE_A || id == MESH_HOUSE_B || id == MESH_HOUSE_A_HD || id == MESH_HOUSE_B_HD || id == MESH_BARN || id == MESH_SILO) return s_cull510;
     if (id == MESH_TREE_OAK || id == MESH_TREE_PINE || id == MESH_TREE_OAK_HD || id == MESH_TREE_PINE_HD) return s_cull510; // 510: Kronen bis Tages-Cull
+    if (id == MESH_TREE_OAK519 || id == MESH_TREE_BIRCH519 || id == MESH_TREE_PINE519) return s_cull510; // 519a: wie 440-Baeume
     if (id == MESH_CAR_SEDAN || id == MESH_CAR_VAN || id == MESH_CAR_POLICE || id == MESH_CAR_HATCH || id == MESH_CAR_SEDAN_HD || id == MESH_CAR_VAN_HD || id == MESH_CAR_POLICE_HD || id == MESH_CAR_HATCH_HD || id == MESH_TRACTOR || id == MESH_TRAILER) return s_cull510 > 210.0f ? 210.0f : s_cull510; // 510: Nacht-Cull deckelt
     if (id >= MESH_CAR2_KLEIN && id <= MESH_DOOR2_BW_R) return s_cull510 > 210.0f ? 210.0f : s_cull510; // 510: CAR2 wie Bestand
     if (id == MESH_CHAR_FULL) return 210.0f; // 510
