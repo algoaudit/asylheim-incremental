@@ -9444,13 +9444,13 @@ static int addBoxK522d2(float u, float v, float z0, float wu, float dv, float h,
 }
 static void addWallK522d2(float u, float v, float wu, float dv, float h, RGBA col, RGBA colB, int texSide) {
     float wx, wy, ex, ey;
-    int col;
+    int colW;
     addBoxK522d2(u, v, 0.0f, wu, dv, h, col, 7, colB, -1, texSide, 0);
     kircheWelt522d2(u, v, &wx, &wy);
     ex = fabsf(s_kircheCos522d2) * wu * 0.5f + fabsf(s_kircheSin522d2) * dv * 0.5f;
     ey = fabsf(s_kircheSin522d2) * wu * 0.5f + fabsf(s_kircheCos522d2) * dv * 0.5f;
-    col = addWallCol(wx, wy, ex * 2.0f, ey * 2.0f);
-    if (col >= 0 && col < MAX_WALL_COLS) oriented482[col] = 1; // Muster oriented482 (Typ7/476)
+    colW = addWallCol(wx, wy, ex * 2.0f, ey * 2.0f);
+    if (colW >= 0 && colW < MAX_WALL_COLS) oriented482[colW] = 1; // Muster oriented482 (Typ7/476)
 }
 static void addTileColK522d2(float u, float v, float wu, float dv) {
     int nu = (int)(wu / 0.9f) + 1, nv = (int)(dv / 0.9f) + 1;
