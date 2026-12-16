@@ -9974,7 +9974,7 @@ static void buildVillageBuilding(const VillageBuilding *b) {
         float hsz523 = (hm == MESH_HOUSE_A || hm == MESH_HOUSE_A_HD) ? (w / mw) : 1.82f;
         if (hsz523 < 1.0f) hsz523 = 1.0f;
         if ((hm == MESH_HOUSE_A || hm == MESH_HOUSE_A_HD) && hsz523 > 1.20f) hsz523 = 1.20f;
-        float hsz = hsz523; // Vertikal-Skalierung: Gesamt ~9,7/9,8 m (vorher 4,2 m)
+        float hsz = hsz523; // 523 MASSSTAB: A uniform w/mw, B 1,82 (Kit folgt ueber hOverride in emitCpuMeshFast)
         hausBelegInitTables357(); // 357-HAUSBELEG
         int hMesh357 = addMeshInst(hm, x, y, 0.0f, hyaw, w / mw, d / md, hsz, tr, tg, tb, 100.0f); // 357-HAUSBELEG
         if (hMesh357 >= 0) s_meshHouse[hMesh357] = (short)s_curHouse357; // 357-HAUSBELEG
@@ -27822,7 +27822,7 @@ struct House493 {
         }
         panel(a-.07f,b+.07f,z-.075f,z,f+.065f,0xc0b29c);
     }
-    void draw(const VillageBuilding *b,int seed,int code=-1,const float *axis=0){
+    void draw(const VillageBuilding *b,int seed,int code=-1,const float *axis=0,float hOverride=0.0f){ // 523-A1: hOverride>0 = Wandhoehe vom Aufrufer
         x=b->x;y=b->y;
         if(axis){cs=axis[0];sn=axis[1];}
         else {cs=1;sn=0;} // core aligned with world axes
@@ -27838,7 +27838,7 @@ struct House493 {
         Kind493 kind=code<0?kind493(b):(Kind493)(code%5);
         bool home=kind==HOME493,open=kind==CARPORT493;
         bool timber=home && seed%5==1,hip=code<0?(home && seed%3==0):(code/5==1);
-        float H=b->hoehe>.5f?b->hoehe:5.95f;
+        float H=hOverride>0.0f?hOverride:(b->hoehe>.5f?b->hoehe:5.95f); // 523-A1
         float rise=clampf(D*(home?.77f:kind==HALL493?.21f:.42f),.5f,home?4.8f:3.2f);
         if(code>=10)rise=.08f;
         if(code>=0 && code<10 && b->sg>0 && b->sg<=192)rise=b->sg*.025f; // 477 roof height in 25 mm steps (505 guard)
@@ -30027,7 +30027,7 @@ static void emitCpuMeshFast(const CpuMeshInst *m, float vz) { // 357-HAUSBELEG
         if(numCpuTris>=s_triSoftCap){
             emitCpuMeshFastBody(m, vz);
         }else{
-            House493 kit; kit.draw(&kVillageBuildings[core493],core493);
+            House493 kit; kit.draw(&kVillageBuildings[core493],core493,-1,0,((m->meshId==MESH_HOUSE_A||m->meshId==MESH_HOUSE_A_HD)?2.65f:3.08f)*m->sz); // 523-A1: Kit-Wandhoehe wie Mesh/Proxy
             if(droppedCpuTris!=lost505m){ numCpuTris=begin505m; droppedCpuTris=lost505m; emitCpuMeshFastBody(m, vz); } // 475: keine Teilfassade (V22 505-F3)
         }
     }else if((unsigned int)m>=(unsigned int)(cpuMeshes+PAK_MESH_WIN_START) && s_meshHouse[m-cpuMeshes]>=0 &&
