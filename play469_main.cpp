@@ -557,6 +557,9 @@ static void ahpTrFrameHook(float dt); // GTA-ACTIVE-HUD-PHOTO HOOK fwd (Definiti
 #include "gta_ps2_box_spatial_turbo.h" // GTA-PS2-BOX-SPATIAL-TURBO HOOK: 64x64-Raumgitter v3 ueber statischen CpuBoxes (Adapter unten)
 #include "gta_ps2_emitbox_fast.h" // GTA-PS2-EMITBOX-FAST HOOK: Backface-Vorabauswahl + Ecken-Fast-Path (Adapter in emitCpuBox unten)
 #include "gta_combat_expansion.h" // COMBAT-EXPANSION: Box/Messer/8-Waffen/Waffen-Willi (reine Logik)
+#include "gta_substance.h" // SUBSTANCE: Alkohol/Kippen-Regeln (reine Logik, Adapter unten)
+#include "gta_razor.h" // RAZOR: Rasiermesser-Ritzen-Regeln (reine Logik, Adapter unten)
+#include "gta_shaman_ghost.h" // GHOST: Schamanengeister-Regeln (reine Logik, Adapter unten)
 
 // Engine-Schicht (diese Runde): direkter PS2SDK-Pad-Weg, Audio ueber
 // audsrv und Lua-Skripte von der Disc. harte Spiellogik bleibt C++.
@@ -2495,8 +2498,8 @@ static int playerAmmo = 0;
 // Boxkette), 1 Messer und 2 Schlaeger (Baumarkt), 3 Pistole (wie
 // bisher beim Beamten gesichert), 4 Knoblauch (Kueche, Stink-Hieb),
 // 5 Schlagring, 6 Brecheisen, 7 Elektroschocker (Waffen-Willi).
-// playerHasWeapon bleibt der Pistolen-Besitz; die Schutzregeln in
-// evaluateShot und im Schuss-Zweig gelten unveraendert nur fuer Slot 3.
+// playerHasWeapon bleibt der Pistolen-Besitz. Alle Personen sind
+// verletzbar: evaluateShot unterscheidet nur SAFE/WASTE (s. u.).
 static const char *kWeaponName[CBT_SLOT_COUNT] = {
     "FAUST", "MESSER", "SCHLAEGER", "PISTOLE",
     "KNOBLAUCH", "SCHLAGRING", "BRECHEISEN", "ELEKTROSCHOCKER"};
@@ -2563,23 +2566,29 @@ static void cbtResetLive() { // Kampf/Shop ruhig (Laden, Bout-Ende, Neustart)
     weaponSwingT = 0.0f; weaponSwingCd = 0.0f;
 }
 // ---- Item-Inventar (zweiter Tab im Pause-Panel, START oeffnet):
-// 9 zaehlbare Items. Besen/Knoblauch sind Werkzeuge und bleiben im
+// 13 zaehlbare Items. Besen/Knoblauch sind Werkzeuge und bleiben im
 // Besitz (kein Verbrauch); die uebrigen Items werden beim Benutzen
 // verbraucht. Zaehler, Kaffee-Restzeit und Pickup-Zustaende stehen
-// im Checkpoint (siehe CheckpointState unten).
+// im Checkpoint (siehe CheckpointState unten). Chunk 1 haengt ans
+// Ende an: BIER, WODKA, ZIGARETTEN (Schachteln; Kippen-Vorrat separat),
+// Chunk 2: RASIERMESSER.
 enum InvItem {
     INV_KAFFEE = 0, INV_VERBAND, INV_BENZIN, INV_PUTZ, INV_WERKZEUGSET,
-    INV_ESSENSKISTE, INV_BESEN, INV_KNOBLAUCH, INV_AKTENORDNER, INV_COUNT
+    INV_ESSENSKISTE, INV_BESEN, INV_KNOBLAUCH, INV_AKTENORDNER,
+    INV_BIER, INV_WODKA, INV_ZIG, INV_RASIER, INV_COUNT
 };
 static const char *kInvName[INV_COUNT] = {
     "KAFFEE", "VERBANDSKASTEN", "BENZINKANISTER", "PUTZMITTEL",
-    "WERKZEUGSET", "ESSENSKISTE", "BESEN", "KNOBLAUCH", "AKTENORDNER"};
+    "WERKZEUGSET", "ESSENSKISTE", "BESEN", "KNOBLAUCH", "AKTENORDNER",
+    "BIER", "WODKA", "ZIGARETTEN", "RASIERMESSER"};
 static const char *kInvDesc[INV_COUNT] = {
     "15S SPRINT OHNE AUSDAUER", "+8 RUF, BESCHWERDE RUHIG",
     "BULLI-TANK +50", "MUELL IM HAUS WEG", "VORRAT WERKZEUG +1",
     "VORRAT ESSEN +1", "WERKZEUG: MUELL FEGEN",
-    "WERKZEUG: SCHRECKT EINDRINGLINGE", "FEHLERAKTE ERLEDIGT"};
-static int invCount[INV_COUNT] = {0, 0, 0, 0, 0, 0, 0, 0, 0};
+    "WERKZEUG: SCHRECKT EINDRINGLINGE", "FEHLERAKTE ERLEDIGT",
+    "TRINKEN: PEGEL +18", "TRINKEN: PEGEL +45",
+    "SCHACHTEL OEFFNEN / KIPPE RAUCHEN", "WERKZEUG: QUADRAT HALTEN = RITZEN"};
+static int invCount[INV_COUNT] = {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
 static float invCoffeeT = 0.0f;   // Restzeit des Kaffee-Sprint-Boosts
 static int pauseTab = 0;          // 0 = Status, 1 = Inventar, 2 = Karte (458)
 static int pauseMapZoom = 0;      // 458-KARTE: 0=Gesamt, 1..3 Zoom
@@ -2597,7 +2606,7 @@ struct InvPickup {
     float respawnT;
 };
 static int invPickupParts508[8]; // 508: Teilboxen je Pickup (Verstecken als Bereich)
-static InvPickup invPickups[8] = {
+static InvPickup invPickups[9] = {
     {-11.5f, -28.55f, INV_KAFFEE,       -1, false, 0.0f},
     {-22.8f, -35.65f, INV_VERBAND,      -1, false, 0.0f},
     { 13.2f, -28.20f, INV_BENZIN,       -1, false, 0.0f},
@@ -2606,6 +2615,7 @@ static InvPickup invPickups[8] = {
     { 11.0f, -35.85f, INV_ESSENSKISTE,  -1, false, 0.0f},
     { 29.5f, -27.55f, INV_KNOBLAUCH,    -1, false, 0.0f},
     { -34.0f, -28.40f, INV_AKTENORDNER,  -1, false, 0.0f},
+    { 12.0f,   2.50f,   INV_RASIER,       -1, false, 0.0f},
 };
 static bool reloading = false;
 static float reloadTimer = 0.0f;
@@ -2987,6 +2997,28 @@ static int privSchaden = 0;
 static int stressStatus = 0;
 static float entzugTimer = 0.0f;          // s bis zum Entzug (nur Status 1/2)
 static float entzugToastT = 0.0f;
+// ---- Substanz (Chunk 1): Pegel/Rauchen, reine Regeln gta_substance.h ----
+static SubState subSt;
+static int subChanKind = -1; // 1 Bier 2 Wodka 3 Kippe 4 Kotzen (Adapter-Kanal)
+static float subChanProg = 0.0f, subChanDur = 0.0f, subDrinkCdT = 0.0f, subCoughT = 0.0f;
+static int subVomitPending = 0, subNahSel = 0, subTankSel = 0; // Nah: 0 Schachtel 1 Bier 2 Verband / Tank: 0 Bier 1 Wodka
+static int subStageNow() { return subStageForPeg(subSt.alkPeg); }
+static float subCoughFactor() { return subCoughT > 0.0f ? 0.0f : 1.0f; } // Husten: 1 s Kanalpause ohne Fortschrittsverlust
+// ---- Rasierer-Hand (Chunk 2, Teil 2A): reine Regeln gta_razor.h,
+// Adapter hier (Kanal, Pose, HP, Toasts). Save-Felder razor* am Ende
+// von CheckpointState; Andockpunkte fuer Geister: cuts + Session.
+static RazorState razorSt;
+static int razorChanActive = 0;
+static float razorChanProg = 0.0f;
+static int razorHoldMode = 1;      // 1 = QUADRAT halten, 0 = Inventar-Start
+static int razorSfxStage = 0;      // 0 aus, 1 Annaehern gespielt, 2 Zug gespielt
+static int razorDropDone = 0;      // Blutstropfen dieser Kanal-Fahrt schon da
+static float razorPulseT = 0.0f;   // Vignetten-Puls nach dem Schnitt (s)
+static int razorTpCpu[4] = {-1, -1, -1, -1}; // TP: linker Arm, rechte Hand, Klinge, rote Linie
+static bool razorHasItem() { return invCount[INV_RASIER] > 0; }
+static int razorBlockedNow(); // Definition beim Razor-Adapter (unter updateSubstanceTick)
+static void ghostResetTransient(void); // GHOST: Laden setzt Geister zurueck (Definition beim Ghost-Adapter)
+static float subAimCosThr() { float f = subAimConeFactor(subStageNow()) * razorAimFactor(&razorSt); float thr = 0.990f + (1.0f - f) * 0.018f; return thr > 0.999f ? 0.999f : thr; } // Substanz x Razor: Basis 0,990, Stufe>=2 allein 0,9936
 static bool seminarActive = false;
 static int seminarCheckins = 0;
 static int seminarLastDay = 0;
@@ -3009,7 +3041,9 @@ static int cfgRaubVerhandeln = 55, cfgRaubAbwehrBasis = 45, cfgRaubAbwehrStamina
 static int cfgRaubFlucht = 65, cfgRaubTeilPct = 10, cfgRaubDiebstahlPct = 25, cfgRaubSchadenPct = 20;
 static int cfgSeminarKosten = 1500, cfgSeminarTage = 3, cfgGutachtenPct = 60;
 static float cfgEntzugSek = 180.0f;
-static int cfgZigKosten = 5, cfgAlkKosten = 8;
+static int cfgZigKosten = 5, cfgAlkKosten = 3; // alkohol_kosten bleibt Bier-Alias
+static int cfgBierKosten = 3, cfgWodkaKosten = 12;
+static int cfgRasierKosten = 15;
 static int cfgHausSchlafRuf = 2, cfgHausEssenRuf = 1, cfgHausDuscheRuf = 1;
 static bool sprinting = false;
 static const char *kTagesCode[6] __attribute__((unused)) = {"ANM", "BET", "KUE", "DUS", "REI", "BER"};
@@ -3164,6 +3198,20 @@ struct CheckpointState {
     unsigned int cmbMask;
     int cmbCharge;
     int cmbBoxWins, cmbBoxLosses, cmbBuys;
+    // SUBSTANCE (Chunk 1, nur angehaengt; alte Staende -> 0):
+    float subAlkPeg;
+    int subAlkToday, subZigToday, subZigStock;
+    float subSmokeT;
+    int subChain;
+    float subHangoverT;
+    // RAZOR (Chunk 2, nur angehaengt; alte Staende -> 0):
+    int razorCuts;
+    int razorSession;
+    float razorBleedT;
+    int razorBleedStacks;
+    float razorTremor;
+    int razorScar;
+    int razorBlood;
     // 499-NEBENAKTIVITAETEN (append-only; alter Stand ohne Magic -> 0)
     int nb499Magic;
     unsigned int nb499Mask;
@@ -3218,6 +3266,38 @@ static ShotResult evaluateShot(int targetKind) {
 }
 
 // One round spent, or -1 when the magazine is already empty.
+// Luftschuss-Staffel (Chunk 3, P1-1): ab 4 Luftschuessen ohne
+// Treffer innerhalb von 30 s gibt es 1 Stern (Deckel: Luftschuesse
+// allein nie ueber 1 Stern, nie Bundeswehr). Treffer oder 30 s
+// Ruhe setzen die Serie zurueck (s. Schuss-Zweig + safeShotT-Tick).
+// Der 3D-Aim-Kegel (aimConeCos) bleibt die Fairness-Basis: nur
+// echte Luftschuesse zaehlen, Himmelsschusse ueber Bodenpersonen
+// treffen niemanden und sind damit Luftschuesse.
+static int safeShotStreak = 0;
+static float safeShotT = 0.0f;      // Restfenster der Luftschuss-Serie (s)
+static int airStarGiven = 0;        // der eine Stern dieser Serie schon vergeben
+static int airShotNotoriety(int streak) {
+    return streak >= 4 ? 1 : 0;
+}
+// 3D-Aim-Kegel: Kosinus zwischen Blickrichtung (yaw+pitch) und der
+// Richtung zum Zielpunkt (dx,dy,dz ab Spieler). Geteilt von
+// findAimTarget (reine Funktion, Selbsttest).
+static float aimConeCos(float yaw, float pitch, float dx, float dy, float dz) {
+    float cp = cosf(pitch);
+    float dist = sqrtf(dx * dx + dy * dy + dz * dz);
+    if (dist < 0.001f) return 1.0f;
+    return (dx * cosf(yaw) * cp + dy * sinf(yaw) * cp + dz * sinf(pitch)) / dist;
+}
+// Boot-Selbsttest Luftschuss-Staffel + 3D-Kegel (reine Regeln).
+static void runAirStaffelSelfTest() {
+    int ok = (airShotNotoriety(6) == 1 && airShotNotoriety(3) == 0
+              && evaluateShot(-1) == SHOT_SAFE
+              && aimConeCos(0.0f, 0.0f, 5.0f, 0.0f, -0.6f) > 0.990f
+              && aimConeCos(0.0f, 1.1f, 5.0f, 0.0f, -0.6f) < 0.990f) ? 1 : 0;
+    printf("air_checks ok=%d streak6=1 streak3=0 cone_ok=%d\n", ok, ok);
+    fflush(stdout);
+}
+
 static int consumeRound(int ammo) {
     return ammo > 0 ? ammo - 1 : -1;
 }
@@ -3466,22 +3546,22 @@ static void flushPending() {
 }
 
 // ---- tax audit / caregiver / complaint rules (pure + game) -----
-static int taxFineFor(int paperStatus) {
+static int taxFineFor(int paperStatus) { // Chunk 3 (P1-4): 25/50 statt 10/20 EUR
     if (paperStatus == PAPER_DONE) return 0;
-    if (paperStatus == PAPER_FAULTY) return 10;
-    return 20;
+    if (paperStatus == PAPER_FAULTY) return 25;
+    return 50;
 }
-static int taxRufDeltaFor(int paperStatus) {
+static int taxRufDeltaFor(int paperStatus) { // Chunk 3 (P1-4): -5/-10 statt -3/-6
     if (paperStatus == PAPER_DONE) return 0;
-    if (paperStatus == PAPER_FAULTY) return -3;
-    return -6;
+    if (paperStatus == PAPER_FAULTY) return -5;
+    return -10;
 }
 static float playerDirtyTimer = 0.0f; // Roulette-Beschmutzung (Restsekunden, 0 = sauber)
 static float paperWorkRate(bool byCaregiver) {
     float base = byCaregiver ? 18.0f : 25.0f;
     // Tempo-Upgrade wirkt mit; beschmutzt arbeitet der Spieler langsamer.
     float dirtyF = (!byCaregiver && playerDirtyTimer > 0.0f) ? 0.6f : 1.0f;
-    return base * (1.0f + 0.35f * (float)upTempoLv) * dirtyF;
+    return base * (1.0f + 0.35f * (float)upTempoLv) * dirtyF * (byCaregiver ? 1.0f : subChannelFactor(&subSt) * razorChannelFactor(&razorSt)); // SUBSTANCE+RAZOR: nur Spieler-Papiere
 }
 // Good care lowers the error rate: neglected residents tick 6x faster.
 static float errorFactorFor(bool hasCare) { return hasCare ? 0.15f : 1.0f; }
@@ -3489,7 +3569,7 @@ static int clampRufVal(int v) { return v < 0 ? 0 : (v > 100 ? 100 : v); }
 // Ruf wirkt auf Einkommen und Tagesbonus: 0.6x (Ruf 0) bis 1.4x (Ruf 100).
 static float rufFactor() { return 0.6f + 0.008f * (float)ruf; }
 // Tempo-Upgrade: je Stufe 35 % schnellere Kanaele und Papiere.
-static float speedFactor() { return (1.0f + 0.35f * (float)upTempoLv) * (playerDirtyTimer > 0.0f ? 0.6f : 1.0f); }
+static float speedFactor() { return (1.0f + 0.35f * (float)upTempoLv) * (playerDirtyTimer > 0.0f ? 0.6f : 1.0f) * subChannelFactor(&subSt) * razorChannelFactor(&razorSt); } // SUBSTANCE+RAZOR: Pegel/Kater/Tremor bremsen Stations-/Seminar-Kanaele
 // Privates Vermoegen: reine Regeln (auch vom Boots-Selbsttest genutzt).
 static int privHausWertFuer(int stufe) {
     if (stufe < 0) stufe = 0;
@@ -3535,7 +3615,9 @@ static bool withdrawalActive() {
     return entzugAktivFuer(stressStatus, entzugTimer);
 }
 static float withdrawalFactor() {
-    return withdrawalActive() ? 0.7f : 1.0f; // Entzug: 30% langsamere Kanaele
+    if (!withdrawalActive()) return 1.0f;
+    if (stressStatus == 1 && subSt.smokeT > 0.0f) return 0.85f; // SUBSTANCE: Kippe halbiert den Raucher-Entzug-Block
+    return 0.7f; // Entzug: 30% langsamere Kanaele
 }
 static bool gutachtenBestandenFuer(int rollPct) {
     return rollPct < cfgGutachtenPct;
@@ -3648,7 +3730,7 @@ static int cfgRouletteMeldeStrafe = 25;      // Lua: roulette_melde_strafe (EUR)
 static int cfgRouletteMeldeRuf = -8;         // Lua: roulette_melde_ruf
 static int cfgRouletteAggrSchwelle = 60;     // Lua: roulette_aggr_schwelle
 static int cfgRouletteRaubProzent = 35;      // Lua: roulette_raub_prozent
-static float cfgRouletteDirtySek = 45.0f;    // Lua: roulette_beschmutzt_sek
+static float cfgRouletteDirtySek = 20.0f;    // Lua: roulette_beschmutzt_sek (Chunk 3: Tap-Verlust 20 s statt 45 s)
 static int cfgRouletteAbwehrTaps = 12;       // Lua: roulette_abwehr_taps (in 5 s)
 static int cfgRouletteBeschwerdeChance = 30; // Lua: roulette_beschwerde_chance (%)
 static int rouletteStakes[3] = {5, 10, 20};  // Lua: roulette_einsatz1/2/3
@@ -3708,6 +3790,24 @@ static int rouletteRobberyAmount(int geldNow, int percent) {
     if (percent > 100) percent = 100;
     int amt = geldNow * percent / 100;
     return amt > geldNow ? geldNow : amt;
+}
+// Duschen loescht die Beschmutzung sofort (Naehe zur Dusch-Station).
+// Dritt-Grossgewinn-Fenster (Chunk 3, P1-5): >30 EUR netto zaehlt,
+// 120 s Fenster. Reine Zaehler-Funktion ueber einen Zeit-Ring.
+static float roulBigWinT[8] = {-1.0e9f, -1.0e9f, -1.0e9f, -1.0e9f,
+                              -1.0e9f, -1.0e9f, -1.0e9f, -1.0e9f};
+static int roulBigWinHead = 0;
+static int rouletteBigWinCount(float now) {
+    int n = 0;
+    for (int i = 0; i < 8; i++)
+        if (roulBigWinT[i] > -1.0e8f && now - roulBigWinT[i] <= 120.0f) n++;
+    return n;
+}
+static int rouletteNoteBigWin(float now, int net) {
+    if (net <= 30) return 0;
+    roulBigWinT[roulBigWinHead] = now;
+    roulBigWinHead = (roulBigWinHead + 1) % 8;
+    return rouletteBigWinCount(now) >= 3 ? 1 : 0;
 }
 // Duschen loescht die Beschmutzung sofort (Naehe zur Dusch-Station).
 static float rouletteDirtyAfterShower(float timer, float distToShower) {
@@ -4531,6 +4631,7 @@ static float mobAdapterHit(int idx, float dmg, float x, float y, int isShot) {
     int prev = gMobState.level;
     int kind = isShot ? MOB_KIND_HIT_SHOT : MOB_KIND_HIT_MELEE;
     float gain = mobOnResidentHitKind(idx, dmg, x, y, isShot, ruf);
+    if (subStageNow() == 2 && gain > 0.0f) { float cut = gain * 0.2f; mobCalmGlobal(cut, 0.0f); printf("[substance] mob gain cut stage=2 cut=%.1f\n", (double)cut); fflush(stdout); } // SUBSTANCE: betrunken wirkt harmlos (Gain x0,8)
     mobQueueBanner(prev, gMobState.level);
     printf("[mob] provoke kind=%s npc=%d dmg=%.0f gain=%.1f mood=%.1f level=%d chain=%d bark=%s\n",
            mobKindName(kind), idx, (double)dmg, (double)gain,
@@ -4543,6 +4644,7 @@ static float mobAdapterHit(int idx, float dmg, float x, float y, int isShot) {
 static void mobAdapterProvoke(int kind, float x, float y, int severity) {
     int prev = gMobState.level;
     mobProvokeKind(kind, x, y, severity, ruf);
+    if (subStageNow() == 2) { float cut = mobBaseGain(kind) * mobSeverityMult(severity) * 0.2f; if (cut > 0.0f) mobCalmGlobal(cut, 0.0f); } // SUBSTANCE: Gain x0,8 (Adapter-Schaetzung Basis x Severity)
     mobQueueBanner(prev, gMobState.level);
     printf("[mob] provoke kind=%s sev=%d mood=%.1f level=%d chain=%d bark=%s\n",
            mobKindName(kind), severity, (double)gMobState.mood,
@@ -4553,25 +4655,30 @@ static void mobAdapterProvoke(int kind, float x, float y, int severity) {
 // Entschuldigung per KREIS am Bewohner mit erledigten Papieren:
 // 15 EUR, Stimmung -25, Groll -20. Rueckgabe 1 = KREIS verbraucht.
 static int mobAdapterApologize(int idx) {
+    int apologyCost = subStageNow() >= 2 ? 5 : MOB_APOLOGY_COST; // SUBSTANCE: betrunken billiger (5 statt 15 EUR)
     if (gMobState.mood < 10.0f) return 0;
-    if (geld < MOB_APOLOGY_COST) {
-        showMsg("ENTSCHULDIGUNG KOSTET 15 EUR", "GELD FEHLT - ERST VERDIENEN",
+    if (geld < apologyCost) {
+        char al1[44];
+        snprintf(al1, sizeof(al1), "ENTSCHULDIGUNG KOSTET %d EUR", apologyCost);
+        showMsg(al1, "GELD FEHLT - ERST VERDIENEN",
                 "", "", 255, 200, 80, 2.5f, false);
         audioTone(2);
         printf("[mob] apology denied npc=%s geld=%d cost=%d\n",
-               npcs[idx].name, geld, MOB_APOLOGY_COST);
+               npcs[idx].name, geld, apologyCost);
         fflush(stdout);
         return 1;
     }
-    spendMoney(MOB_APOLOGY_COST, "MEUTE-ENTSCHULDIGUNG");
+    spendMoney(apologyCost, "MEUTE-ENTSCHULDIGUNG");
     mobCalmGlobal(25.0f, 20.0f);
-    showMsg("ENTSCHULDIGUNG ANGENOMMEN", "15 EUR FUER KAFFEE UND BLUMEN",
+    char al2[44];
+    snprintf(al2, sizeof(al2), "%d EUR FUER KAFFEE UND BLUMEN", apologyCost);
+    showMsg("ENTSCHULDIGUNG ANGENOMMEN", al2,
             mobCalmBark(), "DIE MEUTE ZIEHT AB", 120, 255, 140, 3.5f, false);
     printf("[mob] apology npc=%s cost=%d mood=%.1f level=%d geld=%d\n",
-           npcs[idx].name, MOB_APOLOGY_COST, (double)gMobState.mood,
+           npcs[idx].name, apologyCost, (double)gMobState.mood,
            gMobState.level, geld);
     fflush(stdout);
-    luaEvent("mob_apology", MOB_APOLOGY_COST, gMobState.level);
+    luaEvent("mob_apology", apologyCost, gMobState.level);
     audioTone(1);
     return 1;
 }
@@ -4703,6 +4810,17 @@ static int bedFlameBox[8] = {-1, -1, -1, -1, -1, -1, -1, -1};
 static int bedSmokeBox[8] = {-1, -1, -1, -1, -1, -1, -1, -1};
 static float bedAggroT[28];
 static float bedAggroMsgT = 0.0f;
+static int fireDrinkDay = 0; // Chunk 3: Feuerwehr-Alkohol-Bark hoechstens einmal je Spieltag
+static void bedFireDrinkBark(void) {
+    if (fireDrinkDay == dayNumber) return;
+    if (!(subSt.alkPeg > 0.0f || subSt.smokeT > 0.0f)) return;
+    fireDrinkDay = dayNumber;
+    showMsg("FEUERWEHR NOTIERT: ALKOHOL IM SPIEL", "BRANDGERUCH PLUS KIPPE - AKTE NOTIERT",
+            "", "", 255, 200, 120, 3.0f, false);
+    printf("bed fire drink bark day=%d peg=%.0f smoke=%.0f\n", dayNumber,
+           (double)subSt.alkPeg, (double)subSt.smokeT);
+    fflush(stdout);
+}
 
 static int bedAggroActive(int i) {
     return (i >= 0 && i < 28 && bedAggroT[i] > 0.0f) ? 1 : 0;
@@ -4807,6 +4925,7 @@ static void bedArsonApplyEvents(BedArsonEvent *evs, int nEv) {
                     "QUADRAT AM BETT = LOESCHEN", "", 255, 150, 60, 3.0f, false);
             printf("bed ignited idx=%d xp=%d\n", evs[e].idx, bedS.xp);
             fflush(stdout);
+            bedFireDrinkBark(); // Chunk 3: Brand + Alkohol/Kippe, einmal je Tag
             bedArsonMarkWitnesses();
             if (evs[e].idx >= 0 && evs[e].idx < 8) mobAdapterProvoke(MOB_KIND_FIRE, kBedArsonX[evs[e].idx], kBedArsonY[evs[e].idx], 1); // GTA-MOB: Brand zieht die Meute an
         } else if (code == BED_EV_SPREAD) {
@@ -4814,20 +4933,35 @@ static void bedArsonApplyEvents(BedArsonEvent *evs, int nEv) {
                     "LOESCHEN ODER LAUFEN", "", 255, 140, 60, 3.0f, false);
             printf("bed chain ignited idx=%d\n", evs[e].idx);
             fflush(stdout);
+            bedFireDrinkBark(); // Chunk 3: Brand + Alkohol/Kippe, einmal je Tag
             bedArsonMarkWitnesses();
             if (evs[e].idx >= 0 && evs[e].idx < 8) mobAdapterProvoke(MOB_KIND_FIRE, kBedArsonX[evs[e].idx], kBedArsonY[evs[e].idx], 2); // GTA-MOB: Kettenbrand
         } else if (code == BED_EV_BURNTOUT) {
-            if (evs[e].aux > 0) {
+            if (evs[e].aux > 0) { // Chunk 3: Summe haengt erst (60 s Ruhe, s. INSPAID)
                 char l2[44];
-                addGeld(evs[e].aux);
-                snprintf(l2, sizeof(l2), "VERSICHERUNG ZAHLT %d EUR", evs[e].aux);
-                showMsg("BETT AUSGEBRANNT", l2, "WAS FUER EIN ZUFALL - WIE IMMER",
+                snprintf(l2, sizeof(l2), "VERSICHERUNG PRUEFT %d EUR", evs[e].aux);
+                showMsg("BETT AUSGEBRANNT", l2, "60 SEKUNDEN RUHE - DANN ZAHLT SIE",
                         "", 255, 190, 90, 3.5f, false);
             } else {
                 showMsg("BETT AUSGEBRANNT", "NUR ASCHE BLEIBT UEBRIG",
                         "REPARATUR: QUADRAT - 20 EUR", "", 255, 190, 90, 3.5f, false);
             }
-            printf("bed burnt out idx=%d pay=%d xp=%d\n", evs[e].idx, evs[e].aux, bedS.xp);
+            printf("bed burnt out idx=%d pay=%d xp=%d pending=%d\n", evs[e].idx, evs[e].aux, bedS.xp, bedS.insCash);
+            fflush(stdout);
+        } else if (code == BED_EV_INSPAID) {
+            char l2[44];
+            addGeld(evs[e].aux);
+            snprintf(l2, sizeof(l2), "VERSICHERUNG ZAHLT %d EUR", evs[e].aux);
+            showMsg("BETT AUSGEBRANNT", l2, "WAS FUER EIN ZUFALL - WIE IMMER",
+                    "60 SEKUNDEN RUHE GEHALTEN", 255, 190, 90, 3.5f, false);
+            printf("bed insurance paid amt=%d geld=%d\n", evs[e].aux, geld);
+            fflush(stdout);
+        } else if (code == BED_EV_INSFORFEIT) {
+            char l2[44];
+            snprintf(l2, sizeof(l2), "VERSICHERUNG WURDE STUTZIG - %d EUR VERFALLEN", evs[e].aux);
+            showMsg("NEUBRAND IN DER HALLE", l2, "ZAHLUNG VERFAELLT",
+                    "", 255, 120, 80, 3.5f, false);
+            printf("bed insurance forfeit amt=%d idx=%d\n", evs[e].aux, evs[e].idx);
             fflush(stdout);
         } else if (code == BED_EV_EXTINGUISHED) {
             showMsg("FEUER GELOESCHT", "HELD DES LANDKREISES - JETZT REINIGEN",
@@ -4868,17 +5002,21 @@ static void bedArsonApplyEvents(BedArsonEvent *evs, int nEv) {
             }
         } else if (code == BED_EV_EVENTSTART) {
             char l2[44];
-            snprintf(l2, sizeof(l2), "%d EUR GEBEN ODER %d EUR BUSSE", kBedArsonEventPay, kBedArsonEventFine);
+            snprintf(l2, sizeof(l2), "%d EUR GEBEN ODER %d EUR BUSSE", kBedArsonEventPay,
+                     bedArsonInspectorFine(bedArsonBurntCount(&bedS))); // Chunk 3: Busse skaliert
             showMsg("FEUERWEHRINSPEKTOR DA!", l2, "QUADRAT AM BETT = KASSE REDEN",
                     "", 255, 200, 80, 4.0f, false);
             printf("bed inspector arrived\n");
             fflush(stdout);
         } else if (code == BED_EV_EVENTEXPIRED) {
-            spendMoney(kBedArsonEventFine, "FEUERWEHR");
+            int fineAmt = bedArsonInspectorFine(bedArsonBurntCount(&bedS)); // Chunk 3: 70+20 je Ausbrand, Deckel 150
+            spendMoney(fineAmt, "FEUERWEHR");
             ruf = clampRufVal(ruf - kBedArsonEventFineRuf);
+            char l3[44];
+            snprintf(l3, sizeof(l3), "%d EUR UND RUF-MINUS", fineAmt);
             showMsg("BUSSE WEGEN BRANDGERUCH!", "INSPEKTOR WAR ZU LANGSAM GESTIMMT",
-                    "70 EUR UND RUF-MINUS", "", 255, 120, 80, 3.5f, false);
-            printf("bed inspector fine amt=%d geld=%d ruf=%d\n", kBedArsonEventFine, geld, ruf);
+                    l3, "", 255, 120, 80, 3.5f, false);
+            printf("bed inspector fine amt=%d geld=%d ruf=%d\n", fineAmt, geld, ruf);
             fflush(stdout);
         } else if (code == BED_EV_CHAINSTART) {
             printf("bed chain start burning=%d\n", evs[e].aux);
@@ -4935,6 +5073,25 @@ static void runBedArsonSelfTest(void) {
     printf("bed_arson_checks pass=%d fail=%d\n", pass, fail);
     fflush(stdout);
 }
+static void runSubstanceSelfTest(void) {
+    int pass = 0, fail = 0;
+    subSelfTest(&pass, &fail);
+    printf("substance_checks pass=%d fail=%d\n", pass, fail);
+    fflush(stdout);
+}
+static void runRazorSelfTest(void) {
+    int pass = 0, fail = 0;
+    razorSelfTest(&pass, &fail);
+    printf("razor_checks pass=%d fail=%d\n", pass, fail);
+    fflush(stdout);
+}
+static void runGhostSelfTest(void) {
+    int pass = 0, fail = 0;
+    ghostSelfTest(&pass, &fail);
+    printf("ghost_checks pass=%d fail=%d boxes_per=%d\n", pass, fail, kGhostBoxesPer);
+    fflush(stdout);
+}
+
 // --- Ende Feature d-beds (Adapter) -------------------------------------
 
 static bool storyChapterDone(int idx) {
@@ -5376,9 +5533,19 @@ static void rouletteSpinTable() {
     int ret = rouletteReturnTotal(bet, stake, winNum);
     int net = ret - stake;
     if (ret > 0) addGeld(ret);
-    if (net > 0)
-        rouletteAggr = rouletteClampAggr(rouletteAggr + rouletteAggrGain(stake, net));
+    if (net > 0) {
+        int aggrGain = rouletteAggrGain(stake, net) + razorRouletteDelta(&razorSt); // RAZOR: ab 8 Schnitten -10
+        if (aggrGain < 0) aggrGain = 0;
+        rouletteAggr = rouletteClampAggr(rouletteAggr + aggrGain);
+    }
     if (net > 0) mobAdapterProvoke(MOB_KIND_ROULETTE_WIN, playerX, playerY, net >= 200 ? 2 : 1); // GTA-MOB Roulette-Gewinn
+    if (rouletteNoteBigWin(gameClock, net)) { // Chunk 3 (P1-5): dritter Grossgewinn in 120 s
+        mobAdapterProvoke(MOB_KIND_ROULETTE_WIN, playerX, playerY, 3);
+        showMsg("DER SAHNT WIEDER AB!", "DREI GROSSE GEWINNE - DIE MEUTE MERKT SICH DAS",
+                "", "", 255, 170, 80, 3.0f, false);
+        printf("roulette bigwin third net=%d aggr=%d\n", net, rouletteAggr);
+        fflush(stdout);
+    }
     const char *colName = col == 0 ? "GRUEN" : (col == 1 ? "ROT" : "SCHWARZ");
     bool scuffleNow = net > 0 && rouletteAggr >= cfgRouletteAggrSchwelle;
     char l1[44], l2[44], l3[44];
@@ -5544,10 +5711,27 @@ static void runRouletteSelfTest() {
     int scuffleLossOk = robbedFrom100 == 35 && cfgRouletteRaubProzent == 35
         && rouletteDirtyAfterShower(cfgRouletteDirtySek, 1.0f) == 0.0f
         && rouletteDirtyAfterShower(cfgRouletteDirtySek, 9.0f) > 0.0f
-        && cfgRouletteDirtySek == 45.0f;
-    printf("roulette_checks colors_ok=%d red=%d black=%d green=%d payouts_ok=%d aggr_ok=%d wins_to_threshold=%d report_ok=%d scuffle_win_ok=%d scuffle_loss_ok=%d\n",
+        && cfgRouletteDirtySek == 20.0f; // Chunk 3: Beschmutzung 20 s (Dusche loescht)
+    int bigWinOk = 0; // Chunk 3 (P1-5): Dritt-Grossgewinn im 120-s-Fenster
+    {
+        float saveT[8];
+        int saveHead = roulBigWinHead;
+        int saveNet = rouletteNoteBigWin(1000.0f, 20); // klein zaehlt nicht
+        int c0 = rouletteBigWinCount(1000.0f);
+        for (int i = 0; i < 8; i++) saveT[i] = roulBigWinT[i];
+        int third = rouletteNoteBigWin(1000.0f, 40);
+        third = rouletteNoteBigWin(1010.0f, 40) || third;
+        third = rouletteNoteBigWin(1110.0f, 40) || third; // dritter 110 s spaeter, noch im Fenster
+        int c3 = rouletteBigWinCount(1110.0f);
+        int late = rouletteNoteBigWin(1400.0f, 40);
+        bigWinOk = (saveNet == 0 && c0 == 0 && third == 1 && c3 == 3 && late == 0) ? 1 : 0;
+        for (int i = 0; i < 8; i++) roulBigWinT[i] = saveT[i];
+        roulBigWinHead = saveHead;
+    }
+    printf("roulette_checks colors_ok=%d red=%d black=%d green=%d payouts_ok=%d aggr_ok=%d wins_to_threshold=%d report_ok=%d scuffle_win_ok=%d scuffle_loss_ok=%d bigwin_ok=%d\n",
            colorsOk ? 1 : 0, red, black, green, payOk ? 1 : 0, aggrOk ? 1 : 0,
-           wins, reportOk ? 1 : 0, scuffleWinOk ? 1 : 0, scuffleLossOk ? 1 : 0);
+           wins, reportOk ? 1 : 0, scuffleWinOk ? 1 : 0, scuffleLossOk ? 1 : 0,
+           bigWinOk);
     printf("roulette_event_test fine=%d ruf_delta=%d scratch_after_fine=%d scratch_ruf=%d robbed_from100=%d dirty_sek=%.0f shower_clears=%d cpu_boxes=%d\n",
            cfgRouletteMeldeStrafe, cfgRouletteMeldeRuf,
            100 - cfgRouletteMeldeStrafe, clampRufVal(70 + cfgRouletteMeldeRuf),
@@ -5626,9 +5810,10 @@ static const char *kVillageLines[4][3] = {
     {"SPRIT FUER DAS HEIM-AUTO", "AN DER ZAPFSAEULE TANKEN",
      "PARKPLATZ WEST: BETANKEN"},
 };
+static int cfgMarktVerband = 20; // Verbandskasten im Nahversorger (fuer RAZOR-Blutung)
 static int villagePriceFor(int typ, int sub) {
     if (typ == 1) return sub == 0 ? cfgBaumarktReinigung : cfgBaumarktWerkzeug;
-    if (typ == 2) return cfgMarktEssen;
+    if (typ == 2) return sub == 1 ? cfgMarktVerband : cfgMarktEssen;
     if (typ == 3) return cfgTankSprit;
     return 0; // Bank: Kredit statt Kaufpreis
 }
@@ -5882,7 +6067,7 @@ static void villageTalk(int typ) {
     villageTalkIdx[typ]++;
     const char *hint = typ == 0 ? "R3 AN THEKE: KREDIT NEHMEN"
                        : typ == 1 ? "R3 AN THEKE: KAUFEN"
-                       : typ == 2 ? "R3 AN KASSE: ESSEN KAUFEN"
+                       : typ == 2 ? "R3=ESSEN VIERECK=VERBAND"
                                   : "R3 AN ZAPFSAEULE: SPRIT KAUFEN";
     showMsg(((const char *[]){"BERATER", "VERKAEUFER", "KASSIERER",
              "TANKWART"})[typ], line, hint, "", 180, 220, 255, 3.5f, false);
@@ -5923,7 +6108,37 @@ static void villageBuy(int typ, int sub) {
         actionAnimT = 0.35f; // Hand zum Kassieren heben
         return;
     }
-    if (typ != 1) sub = 0;
+    if (typ == 2 && sub == 1) { // Verbandskasten im Nahversorger (VIERECK)
+        int vprice = cfgMarktVerband;
+        if (geld < vprice) {
+            showMsg("VERBANDSKASTEN KOSTET 20 EUR", "GELD REICHT NICHT",
+                    "ATM AN DER BANKFRONT", "", 255, 200, 80, 2.5f, false);
+            printf("village buy denied building=NAHVERSORGER item=verbandkasten price=%d geld=%d\n",
+                   vprice, geld);
+            fflush(stdout);
+            audioTone(2);
+            return;
+        }
+        geld -= vprice;
+        invCount[INV_VERBAND]++;
+        bool first = !questMarktDone;
+        questMarktDone = true;
+        if (first) ruf = clampRufVal(ruf + 1);
+        char vl2[44];
+        snprintf(vl2, sizeof(vl2), "VERBANDSKASTEN -%dEUR X%d", vprice,
+                 invCount[INV_VERBAND]);
+        showMsg("KAUF ERLEDIGT", vl2, "INVENTAR: START", "",
+                120, 255, 140, 3.0f, false);
+        printf("village buy building=NAHVERSORGER item=verbandkasten price=%d geld=%d count=%d first=%d\n",
+               vprice, geld, invCount[INV_VERBAND], first ? 1 : 0);
+        fflush(stdout);
+        luaEvent("village_buy", 2, vprice);
+        audioTone(1);
+        actionAnimT = 0.35f;
+        return;
+    }
+    if (typ == 2) sub = 0;
+    else if (typ != 1) sub = 0;
     int price = villagePriceFor(typ, sub);
     int deliver = villageDeliverFor(typ, sub);
     const char *item = typ == 1 ? (sub == 0 ? "reinigung" : "werkzeug")
@@ -5967,11 +6182,12 @@ static void villageBuy(int typ, int sub) {
     actionAnimT = 0.35f; // Hand zum Bezahlen heben
 }
 // ---- Waffen-Slots: Wechsel, Baumarkt-Kauf und Nahkampf-Schwung ----
-// Nur Slot 3 (Pistole) schiesst und bleibt voll an die Schutzregeln
-// in evaluateShot gebunden. Die Slots 0-2 schwingen nur: Bewohner
-// weichen zurueck, Eindringlinge werden vertreibbar heftiger
-// erschreckt, geschuetzte Personen bleiben unverletzt (kein Schaden,
-// kein Fehlschlag, kein Entfernen) - die Regeln bleiben unberuehrt.
+// Ist-Stand (Chunk 3, Kommentar-Fix): ALLE Personen sind verletzbar.
+// evaluateShot kennt nur SAFE (kein Treffer) und WASTE (Treffer auf
+// jede Person). Bewohner koennen verbluten/sterben (Leiche,
+// Muellabfuhr, Checkpoint-Fail kind=4); Polizei/Security fallen nur
+// um und stehen wieder auf (V31). Keine Schutzregeln, keine
+// unverletzten Personen - Zahlen dazu unveraendert lassen.
 static void equipWeaponSlot(int slot) {
     if (slot < 0 || slot >= CBT_SLOT_COUNT || !weaponOwnedSlot(slot)) return;
     equippedSlot = slot;
@@ -6073,6 +6289,31 @@ static void buyBaumarktWeapon(int slot) {
     luaEvent("weapon_buy", slot, geld);
     sfxPlay(6);   // Kasse wie beim Dorfkauf
     equipWeaponSlot(slot);   // Kaufwaffe gleich in die Hand (Meldung inklusive)
+}
+// RAZOR: Rasiermesser an der Baumarkt-Theke neben Messer/Schlaeger
+// (15 EUR, Werkzeug ohne Verbrauch; Besitz = invCount[INV_RASIER]>0).
+static void buyRazorBaumarkt() {
+    int price = cfgRasierKosten;
+    if (geld < price) {
+        showMsg("RASIERMESSER KOSTET 15 EUR", "GELD REICHT NICHT", "BANK GIBT KREDIT", "",
+                255, 200, 80, 2.5f, false);
+        printf("razor buy denied price=%d geld=%d\n", price, geld);
+        fflush(stdout);
+        audioTone(2);
+        return;
+    }
+    geld -= price;
+    invCount[INV_RASIER]++;
+    if (!questBaumarktDone) {
+        questBaumarktDone = true;
+        ruf = clampRufVal(ruf + 1);
+    }
+    printf("razor buy price=%d geld=%d count=%d\n", price, geld, invCount[INV_RASIER]);
+    fflush(stdout);
+    luaEvent("razor_buy", INV_RASIER, geld);
+    sfxPlay(6);   // Kasse wie beim Dorfkauf
+    showMsg("RASIERMESSER GEKAUFT", "WERKZEUG - KEIN VERBRAUCH",
+            "QUADRAT HALTEN = RITZEN", "", 255, 210, 90, 2.5f, false);
 }
 // ---- COMBAT-EXPANSION: Kampf-Helfer (Ring, Laden, Etiketten) --------
 static void cbtHitLabel(char *buf, int bufLen, int slot, int kindIdx,
@@ -6221,7 +6462,7 @@ static void sound488(int id,float x,float y,int fallback) {
 static void meleeSwing() {
     // COMBAT-EXPANSION: Boxkette (Faust/Ring), Messer Stich/Schnitt mit
     // Blut-Stapeln, Stink-Hieb, Strom-Betaeubung. Slot 3 schiesst separat
-    // und bleibt an alle Schutzregeln gebunden (Aufrufer filtert).
+    // Jeder Treffer zaehlt: alle Personen sind verletzbar.
     if (equippedSlot == CBT_PISTOL) return;
     if (weaponSwingCd > 0.0f) return;
     int kindIdx = 0;
@@ -6283,6 +6524,10 @@ static void meleeSwing() {
     CbtStrike st = cbtResolveStrike(equippedSlot, kindIdx, cbtStamina,
                                     quality, (best >= 0 || meleeHunt525 >= 0) ? bestD : 99.0f,
                                     tgtGuard, tgtParry);
+    { float whiffP = subWhiffChance(subStageNow()); // SUBSTANCE: Stufe 3 taumelt (20% Whiff), Mut steckt im Schaden
+      if (whiffP > 0.0f && !st.whiff && subRollPct(&subSt) < (int)(whiffP * 100.0f)) st.whiff = 1;
+      if (!st.whiff) { st.dmg *= subMeleeFactor(&subSt); // RAZOR: ab 3 Schnitten Mut +10% nur Faust/Messer
+        if (equippedSlot == CBT_FIST || equippedSlot == CBT_KNIFE) st.dmg *= razorMeleeFactor(&razorSt); } }
     weaponSwingCd = st.cooldown < 0.26f ? 0.26f : st.cooldown;
     weaponSwingT = 0.32f;
     cbtGapT = 0.0f;
@@ -6805,38 +7050,77 @@ static void resolveRobbery(int choice) {
     audioTone(win ? 1 : 2);
     if (win && choice == 1) sfxPlay(7);
 }
-static void buySupply(int kind) {
-    int cost = kind == 1 ? cfgZigKosten : cfgAlkKosten;
-    const char *was = kind == 1 ? "ZIGARETTEN" : "ALKOHOL";
-    if (stressStatus != kind) {
-        char l1[44];
-        snprintf(l1, sizeof(l1), "%s NICHT NOETIG", was);
-        showMsg(l1, "SEMINAR AN BERATUNG MOEGLICH", "", "",
-                255, 200, 80, 2.5f, false);
+// SUBSTANCE-Kauf (Chunk 1): Gate gefallen - jeder kauft, nur Geld zaehlt.
+// Schachtel: Pack ins Inventar, oeffnet sofort in den Vorrat, solange
+// +20 unter den Deckel 40 passt (Rest bleibt als Pack liegen).
+static void subBuyPack() {
+    int cost = cfgZigKosten;
+    if (geld < cost) {
+        char l1[44], l2[44];
+        snprintf(l1, sizeof(l1), "SCHACHTEL %d EUR", cost);
+        snprintf(l2, sizeof(l2), "GELD FEHLT %d EUR", cost - geld);
+        showMsg("NACHSCHUB", l1, l2, "", 255, 200, 80, 2.5f, false);
+        printf("substance buy denied kind=1 kosten=%d geld=%d\n", cost, geld);
+        fflush(stdout);
         audioTone(2);
         return;
     }
+    geld -= cost;
+    invCount[INV_ZIG]++;
+    while (invCount[INV_ZIG] > 0 && subSt.zigStock <= kSubPackSize - 1) {
+        invCount[INV_ZIG]--;
+        subAddStock(&subSt, kSubPackSize);
+    }
+    if (stressStatus == 1) { entzugTimer = cfgEntzugSek; entzugToastT = 0.0f; }
+    char l2[44];
+    snprintf(l2, sizeof(l2), "SCHACHTEL -%d EUR", cost);
+    showMsg("KAUF ERLEDIGT", l2, "START = INVENTAR - OEFFNEN/RAUCHEN", "",
+            120, 255, 140, 3.0f, false);
+    printf("substance buy kind=1 kosten=%d geld=%d stock=%d packs=%d\n",
+           cost, geld, subSt.zigStock, invCount[INV_ZIG]);
+    printf("supply bought kind=1 kosten=%d timer=%.0f geld=%d\n",
+           cost, (double)entzugTimer, geld);
+    fflush(stdout);
+    luaEvent("substance_buy", 1, geld);
+    audioTone(1);
+    actionAnimT = 0.35f; // Packung entgegennehmen
+}
+// SUBSTANCE: Bier (kind 2) und Wodka (kind 3) als Inventar-Flaschen.
+static void subBuyDrink(int kind) {
+    int cost = kind == 3 ? cfgWodkaKosten : cfgBierKosten;
+    const char *was = kind == 3 ? "WODKA" : "BIER";
+    int item = kind == 3 ? INV_WODKA : INV_BIER;
     if (geld < cost) {
         char l1[44], l2[44];
         snprintf(l1, sizeof(l1), "%s %d EUR", was, cost);
         snprintf(l2, sizeof(l2), "GELD FEHLT %d EUR", cost - geld);
         showMsg("NACHSCHUB", l1, l2, "", 255, 200, 80, 2.5f, false);
-        printf("supply denied kind=%d kosten=%d geld=%d\n", kind, cost, geld);
+        printf("substance buy denied kind=%d kosten=%d geld=%d\n", kind, cost, geld);
+        fflush(stdout);
         audioTone(2);
         return;
     }
     geld -= cost;
-    entzugTimer = cfgEntzugSek;
-    entzugToastT = 0.0f;
+    invCount[item]++;
+    if (stressStatus == 2) { entzugTimer = cfgEntzugSek; entzugToastT = 0.0f; }
     char l2[44];
     snprintf(l2, sizeof(l2), "%s -%d EUR", was, cost);
-    showMsg("ENTZUG GESTOPPT", l2, "ZEIT NEU GESTARTET", "",
+    showMsg("KAUF ERLEDIGT", l2, "START = INVENTAR - TRINKEN", "",
             120, 255, 140, 3.0f, false);
-    printf("supply bought kind=%d kosten=%d timer=%.0f geld=%d\n",
-           kind, cost, (double)entzugTimer, geld);
-    luaEvent("supply_buy", kind, geld);
+    printf("substance buy kind=%d kosten=%d geld=%d count=%d\n",
+           kind, cost, geld, invCount[item]);
+    if (kind == 2)
+        printf("supply bought kind=2 kosten=%d timer=%.0f geld=%d\n",
+               cost, (double)entzugTimer, geld);
+    fflush(stdout);
+    luaEvent("substance_buy", kind, geld);
     audioTone(1);
-    actionAnimT = 0.35f; // Packung entgegennehmen
+    actionAnimT = 0.35f;
+}
+// Entzugs-Kaufweg (Bestandsgesicht): 1 = Schachtel, 2 = Bier.
+static void buySupply(int kind) {
+    if (kind == 1) subBuyPack();
+    else subBuyDrink(2);
 }
 static void seminarEnroll() {
     if (stressStatus <= 0) {
@@ -6953,7 +7237,7 @@ static void updateSeminarChannel(float dt, int circlePressed) {
         seminarProg = 0.0f;
         return;
     }
-    seminarProg += dt * speedFactor() * withdrawalFactor() / 1.6f;
+    seminarProg += dt * speedFactor() * withdrawalFactor() * subCoughFactor() / 1.6f; // SUBSTANCE: Husten pausiert kurz
     static float seminarTickT = 0.0f;
     seminarTickT -= dt;
     if (seminarTickT <= 0.0f) { seminarTickT = 0.3f; audioTone(0); }
@@ -6967,6 +7251,26 @@ static void updateSeminarChannel(float dt, int circlePressed) {
 static void updateWealthDay(float dt) {
     if (dayClock < prevDayClock - 0.001f) {
         dayNumber++;
+        subNewDay(&subSt); // SUBSTANCE: Tageszaehler fuer Sucht-Folgen zurueck
+        if (razorSt.bloodDirty) { // RAZOR: Blutspur am Morgen als Beschwerde
+            razorSt.bloodDirty = 0;
+            int bestIdx = -1;
+            float bestD2 = 1.0e9f;
+            for (int i = 0; i < numNpcs; i++) {
+                if (npcs[i].kind != NPC_RESIDENT || !npcs[i].joined || npcs[i].dead) continue;
+                float ddx = npcs[i].curX - playerX, ddy = npcs[i].curY - playerY;
+                float dd = ddx * ddx + ddy * ddy;
+                if (dd < bestD2) { bestD2 = dd; bestIdx = i; }
+            }
+            if (bestIdx >= 0 && complaintCount < 6) {
+                complaints[complaintCount].resIdx = bestIdx;
+                complaints[complaintCount].anzeige = false;
+                complaintCount++;
+                openComplaintBanner("BLUT IM FLUR");
+                printf("razor blood complaint resident=%s\n", npcs[bestIdx].name);
+                fflush(stdout);
+            }
+        }
         h518dfTagesSavedStation = -1; h518dfTagesSavedProg = 0.0f; // 518df r2 (A5)
         if (tagesCount < 6) missionVoiceFail(0); // Tag ohne vollen Kreis
         printf("wealth day=%d wohlstand=%d stress=%d\n",
@@ -7106,7 +7410,7 @@ static void runVillageSelfTest() {
     printf("inv_checks items=%d pickups=%d kaffee_ok=%d verband_ok=%d "
            "benzin_ok=%d putz_ok=%d werkzeug_ok=%d essen_ok=%d besen_ok=%d "
            "knoblauch_ok=%d akten_ok=%d\n",
-           INV_COUNT, 8,
+           INV_COUNT, 9,
            INV_KAFFEE == 0 && invCount[0] >= 0 ? 1 : 0,
            clampRufVal(97 + 8) == 100 ? 1 : 0,
            75.0f + 50.0f > 100.0f ? 1 : 0,
@@ -7265,7 +7569,7 @@ static void saveCheckpoint(); // Definition unten (CheckpointState)
 static void invUseItem(int idx) {
     if (idx < 0 || idx >= INV_COUNT) return;
     invSyncTools();
-    if (invCount[idx] <= 0) {
+    if (invCount[idx] <= 0 && !(idx == INV_ZIG && subSt.zigStock > 0)) { // SUBSTANCE: Rauchen aus dem Vorrat auch ohne Pack
         showMsg("NICHT IM INVENTAR", kInvName[idx], "ERST IN DER WELT SAMMELN",
                 "", 255, 180, 120, 2.5f, false);
         printf("inventory use empty item=%d name=%s\n", idx, kInvName[idx]);
@@ -7283,6 +7587,7 @@ static void invUseItem(int idx) {
         break;
     case INV_VERBAND:
         invCount[idx]--;
+        razorStopBleed(&razorSt); // RAZOR: Verband stoppt die Blutung sofort
         ruf = clampRufVal(ruf + 8);
         playerHp += 40.0f; // echte Heilung: LP des Protagonisten
         if (playerHp > 100.0f) playerHp = 100.0f;
@@ -7353,6 +7658,67 @@ static void invUseItem(int idx) {
             npcs[fixedNpc].paperStatus = PAPER_DONE;
             snprintf(l2, sizeof(l2), "AKTE %s ERLEDIGT - NOCH %d",
                      npcs[fixedNpc].name, invCount[idx]);
+        }
+        break;
+    }
+    case INV_BIER:
+    case INV_WODKA: { // SUBSTANCE: Trink-Kanal in der Welt (Pause schliesst)
+        int dkind = idx == INV_WODKA ? 2 : 1;
+        if (subChanKind >= 0) {
+            used = false;
+            snprintf(l2, sizeof(l2), "KANAL LAEUFT SCHON");
+        } else if (subDrinkCdT > 0.0f) {
+            used = false;
+            snprintf(l2, sizeof(l2), "KURZ WARTEN - %.1fS", (double)subDrinkCdT);
+        } else {
+            subChanKind = dkind;
+            subChanProg = 0.0f;
+            subChanDur = dkind == 2 ? kSubWodkaChanSek : kSubBierChanSek;
+            pauseOpen = false;
+            snprintf(l2, sizeof(l2), dkind == 2 ? "WODKA LAEUFT - KREIS BRICHT AB"
+                                               : "BIER LAEUFT - KREIS BRICHT AB");
+        }
+        break;
+    }
+    case INV_ZIG: { // SUBSTANCE: Vorrat 0 = Schachtel oeffnen, sonst Rauch-Kanal
+        if (subChanKind >= 0) {
+            used = false;
+            snprintf(l2, sizeof(l2), "KANAL LAEUFT SCHON");
+        } else if (subSt.zigStock <= 0) {
+            invCount[idx]--;
+            subAddStock(&subSt, kSubPackSize);
+            if (stressStatus == 1) { entzugTimer = cfgEntzugSek; entzugToastT = 0.0f; }
+            snprintf(l2, sizeof(l2), "SCHACHTEL OFFEN - VORRAT %d", subSt.zigStock);
+        } else if (subDrinkCdT > 0.0f) {
+            used = false;
+            snprintf(l2, sizeof(l2), "KURZ WARTEN - %.1fS", (double)subDrinkCdT);
+        } else {
+            subChanKind = 3;
+            subChanProg = 0.0f;
+            subChanDur = kSubSmokeChanSek;
+            pauseOpen = false;
+            snprintf(l2, sizeof(l2), "KIPPE LAEUFT - KREIS BRICHT AB");
+        }
+        break;
+    }
+    case INV_RASIER: { // RAZOR: Werkzeug, kein Verbrauch; Kanal in der Welt
+        if (razorChanActive || subChanKind >= 0) {
+            used = false;
+            snprintf(l2, sizeof(l2), "KANAL LAEUFT SCHON");
+        } else if (razorSt.cdT > 0.0f) {
+            used = false;
+            snprintf(l2, sizeof(l2), "KURZ WARTEN - %.1fS", (double)razorSt.cdT);
+        } else if (razorBlockedNow()) {
+            used = false;
+            snprintf(l2, sizeof(l2), "GEHT GERADE NICHT");
+        } else {
+            razorChanActive = 1;
+            razorChanProg = 0.0f;
+            razorHoldMode = 0; // Inventar-Start laeuft ohne Halten weiter
+            razorSfxStage = 0;
+            razorDropDone = 0;
+            pauseOpen = false;
+            snprintf(l2, sizeof(l2), "RITZEN LAEUFT - KREIS BRICHT AB");
         }
         break;
     }
@@ -7429,8 +7795,8 @@ static void runTaxAudit() {
     float auditStars = essenceStars();
     int essenceFine = 0;
     if (auditStars < cfgEssenceStrafeUnter) {
-        essenceFine = 15;
-        rufDelta -= 4;
+        essenceFine = 40; // Chunk 3 (P1-4): 40 statt 15 EUR
+        rufDelta -= 6;    // Chunk 3 (P1-4): Ruf -6 statt -4
         addPenalty("LANDKREIS", essenceFine);
     }
     ruf = clampRufVal(ruf + rufDelta);
@@ -7451,7 +7817,7 @@ static void runTaxAudit() {
     showMsg(l1, l2, l3,
             pendingPotato ? "PFLICHT: KARTOFFELN SCHAELEN (KUECHE)"
             : (mustHireCaregiver ? "PFLICHT: BETREUER EINSTELLEN (L2)"
-            : (fine > 0 ? "STRAFEN MIT START ZAHLEN"
+            : (fine > 0 ? "LANDKREIS SAGT DANKE FUER DIE MITARBEIT" // Chunk 3: Amtssprache-Bark bei Busse
                         : "ALLES ERLEDIGT - GUT")),
             fine > 0 ? 255 : 120, fine > 0 ? 120 : 255, 80, 0.0f, true);
     modalKind = MODAL_TAX;
@@ -7515,7 +7881,7 @@ static void updateTaxSystems(float dt) {
         Npc *r = &npcs[paperChannelNpc];
         if (r->paperStatus == PAPER_DONE) paperChannelNpc = -1;
         else {
-            r->paperProg += dt * paperWorkRate(false) * withdrawalFactor();
+            r->paperProg += dt * paperWorkRate(false) * withdrawalFactor() * subCoughFactor(); // SUBSTANCE: Husten pausiert kurz
             static float paperTickT = 0.0f; // Papier-Tick, nur fuer den Spieler-Kanal
             paperTickT -= dt;
             if (paperTickT <= 0.0f) { paperTickT = 0.28f; audioTone(0); }
@@ -7637,10 +8003,10 @@ static void updateTaxWeek(float dt) {
 // Accelerated simulated week (scratch values, booted once): proves the
 // audit math without waiting a real game week.
 static void runTaxSelfTest() {
-    int fineOk = taxFineFor(PAPER_DONE) == 0 && taxFineFor(PAPER_FAULTY) == 10
-              && taxFineFor(PAPER_OPEN) == 20;
-    int rufOk = taxRufDeltaFor(PAPER_OPEN) == -6 && taxRufDeltaFor(PAPER_FAULTY) == -3
-             && taxRufDeltaFor(PAPER_DONE) == 0;
+    int fineOk = taxFineFor(PAPER_DONE) == 0 && taxFineFor(PAPER_FAULTY) == 25
+              && taxFineFor(PAPER_OPEN) == 50; // Chunk 3 (P1-4)
+    int rufOk = taxRufDeltaFor(PAPER_OPEN) == -10 && taxRufDeltaFor(PAPER_FAULTY) == -5
+              && taxRufDeltaFor(PAPER_DONE) == 0; // Chunk 3 (P1-4)
     float progA = 0.0f;
     for (int s = 0; s < 30 && progA < 100.0f; s++) progA += paperWorkRate(true);
     int statusA = progA >= 100.0f ? PAPER_DONE : PAPER_OPEN;
@@ -7718,7 +8084,8 @@ static void kotSpawnPile() {
     kotY[slot] = kKotSpotY[spot] + ((float)(rand() % 100) / 100.0f - 0.5f) * 1.4f;
     kotRecount();
     needBoost(NEED_SAUBER, -1.0f);
-    ruf = clampRufVal(ruf - 1);
+    // Chunk 3 (P1-7): ab dem 4. Haufen zusaetzlich Ruf -2 je weiterem Haufen.
+    ruf = clampRufVal(ruf - (kotCount >= 4 ? 3 : 1));
     printf("kot_spawn count=%d x=%.1f y=%.1f sauber=%.0f ruf=%d\n",
            kotCount, (double)kotX[slot], (double)kotY[slot],
            (double)needsNow[NEED_SAUBER], ruf);
@@ -7828,6 +8195,8 @@ static float demenzLeft = 0.0f;     // Restsekunden im 20-s-Fenster
 static float demenzNext = 45.0f;    // Sekunden bis zum naechsten Fall
 static float demenzStandT = 0.0f;   // Restzeit Stehen/Rufen (Phase 2)
 static float demenzShoutT = 0.0f;   // Takt fuer die Rufe in Phase 2
+static int demenzFailStreak = 0;    // Chunk 3 (P1-7): Fehlschlaege ohne Hilfe in Folge (Erfolg loescht)
+static int demenzKotDelayDone = 0;  // Chunk 3: Kot-Verkoettung (Haufen zeigen) je Fall einmal
 static float demenzTx = 0.0f, demenzTy = 0.0f;
 static const float kDemenzX[6] = {-8.0f, -2.6f, 8.5f, -8.0f, 0.0f, -11.5f};
 static const float kDemenzY[6] = {-3.1f, -2.6f, -4.5f, 4.6f, 0.0f, 4.6f};
@@ -7852,6 +8221,7 @@ static void demenzEnd(bool ok) {
     demenzShoutT = 0.0f;
     demenzNext = 35.0f + (float)(rand() % 21);
     if (ok) {
+        demenzFailStreak = 0; // Hilfe loescht die Fehlschlag-Kette
         ruf = clampRufVal(ruf + 6);
         showMsg("HERMANN WIEDER DA", "HERMANN IST ZURUECK AN SEINER STATION",
                 "", "", 120, 255, 140, 3.0f, false);
@@ -7862,10 +8232,12 @@ static void demenzEnd(bool ok) {
 static void demenzFail() {
     int idx = demenzIdx;
     demenzEnd(false);
-    ruf = clampRufVal(ruf - 4);
+    demenzFailStreak++;
+    // Chunk 3 (P1-7): -4 Basis, je weiterem stehendem Fenster ohne Hilfe -2 extra.
+    ruf = clampRufVal(ruf - (4 + 2 * (demenzFailStreak - 1)));
     showMsg("HERMANN STEHT IM FLUR UND SINGT", "BESCHWERDE: HERMANN VERLAUFEN",
             "NACHBARZIMMER SINGEN MIT", "", 255, 120, 80, 4.0f, false);
-    printf("demenz_fail resident=HERMANN ruf=%d\n", ruf);
+    printf("demenz_fail resident=HERMANN ruf=%d streak=%d\n", ruf, demenzFailStreak);
     fflush(stdout);
     if (idx >= 0 && idx < numNpcs && complaintCount < 6) {
         complaints[complaintCount].resIdx = idx;
@@ -7916,13 +8288,37 @@ static void updateDemenz(float dt) {
     if (demenzNext > 0.0f) return;
     if (residentCount() < 2 || !h->joined || h->dead) { demenzNext = 5.0f; return; }
     if (synActive || westeActive || cbtBoutActive) { demenzNext = 5.0f; return; } // Einsatz/Weste/Bout hat Vorrang
+    // Chunk 3: Kot im Flur + Demenz - Hermann zeigt erst auf den Haufen,
+    // der Start verzoegert sich um 10 s, dann gilt der Haufen als Ziel.
+    int kotPile = -1;
+    if (kotActive && kotCount > 0) {
+        float bd = 1.0e18f;
+        for (int i = 0; i < kKotMax; i++) {
+            if (!kotPileOn[i]) continue;
+            float dx = kotX[i] - h->curX, dy = kotY[i] - h->curY;
+            float d2 = dx * dx + dy * dy;
+            if (d2 < bd) { bd = d2; kotPile = i; }
+        }
+    }
+    if (kotPile >= 0 && !demenzKotDelayDone) {
+        demenzKotDelayDone = 1;
+        showMsg("WO IST DIE KUECHE?", "HERMANN ZEIGT AUF DEN HAUFEN",
+                "DEMENZ-START +10 SEKUNDEN", "", 255, 200, 80, 3.0f, false);
+        printf("demenz kot delay pile=%d x=%.1f y=%.1f\n", kotPile,
+               (double)kotX[kotPile], (double)kotY[kotPile]);
+        fflush(stdout);
+        demenzNext = 10.0f;
+        return;
+    }
     h->demenz = true;
     h->demenzPhase = 1;
     demenzAktiv = true;
     demenzLeft = 20.0f;
     demenzStandT = 0.0f;
     demenzShoutT = 0.0f;
-    demenzPickWrongStation();
+    demenzKotDelayDone = 0;
+    if (kotPile >= 0) { demenzTx = kotX[kotPile]; demenzTy = kotY[kotPile]; }
+    else demenzPickWrongStation();
     showMsg("HERMANN HAT SICH VERLAUFT", "QUADRAT: ZURUECKBRINGEN",
             "IN 2 M AN HERMANN VIERECK DRUECKEN", "", 255, 170, 80, 4.0f, false);
     printf("demenz_start resident=HERMANN station=%.1f,%.1f\n",
@@ -7966,13 +8362,25 @@ static void westeExplode() {
     }
     float pdx = playerX - ex, pdy = playerY - ey;
     if (pdx * pdx + pdy * pdy <= 12.25f) playerHp -= 55.0f;
+    { // Chunk 3: Druckwelle loescht brennende Betten in 3,5 m (kein Extra-Schaden)
+        BedArsonEvent bev[16];
+        int bn = 0;
+        for (int i = 0; i < kBedArsonCount; i++) {
+            if (bedS.st[i] != BED_BRENNEND) continue;
+            float bdx = kBedArsonX[i] - ex, bdy = kBedArsonY[i] - ey;
+            if (bdx * bdx + bdy * bdy <= 12.25f)
+                bedArsonExtinguish(&bedS, i, bev, &bn);
+        }
+        if (bn > 0) bedArsonApplyEvents(bev, bn);
+    }
+    addNotoriety(1, "SPRENGUNG"); // Chunk 3 (P1-7): Explosion gibt +1 Stern
     char l3[44];
     snprintf(l3, sizeof(l3), "+%d BLUTSPRITZER", splashes);
     showMsg("KAMIKAZE HOCHGEGANGEN", "BEWOHNER ZERLEGT - MUELLABFUHR",
-            l3, "MUELLABFUHR: 10 EUR AN DER LEICHE",
+            l3, "DAS WAR KEIN VERBOTENES FEUERWERK", // Chunk 3: Behoerden-Deutung
             255, 60, 60, 8.0f, false);
-    printf("weste_exploded resident=%s splashes=%d player_hp=%.0f geld=%d\n",
-           nm, splashes, (double)playerHp, geld);
+    printf("weste_exploded resident=%s splashes=%d player_hp=%.0f geld=%d stars=%d\n",
+           nm, splashes, (double)playerHp, geld, notorietyStars);
     fflush(stdout);
     luaEvent("weste_exploded", idx, splashes);
     audioTone(2);
@@ -8050,6 +8458,29 @@ static void westeUpdate(float dt) {
         }
         weste_countdown -= dt;
         if (weste_countdown <= 0.0f) westeExplode();
+        if (!westeActive) return; // Explosion hat deaktiviert (westeNpc = -1)
+        { // Chunk 3: Traeger flieht vom brennenden Bett weg (6 m).
+            Npc *cn = &npcs[westeNpc];
+            int fb = -1;
+            float bd = 36.0f;
+            for (int i = 0; i < kBedArsonCount; i++) {
+                if (bedS.st[i] != BED_BRENNEND) continue;
+                float dx = cn->curX - kBedArsonX[i], dy = cn->curY - kBedArsonY[i];
+                if (dx * dx + dy * dy < bd) { bd = dx * dx + dy * dy; fb = i; }
+            }
+            if (fb >= 0) {
+                float dx = cn->curX - kBedArsonX[fb], dy = cn->curY - kBedArsonY[fb];
+                float d = sqrtf(dx * dx + dy * dy);
+                if (d < 0.001f) { dx = 1.0f; dy = 0.0f; d = 1.0f; }
+                cn->startled = true;
+                cn->startleX = cn->curX + dx / d * 3.0f;
+                cn->startleY = cn->curY + dy / d * 3.0f;
+                if (cn->startleX < -13.2f) cn->startleX = -13.2f;
+                if (cn->startleX > 13.2f) cn->startleX = 13.2f;
+                if (cn->startleY < -7.2f) cn->startleY = -7.2f;
+                if (cn->startleY > 7.2f) cn->startleY = 7.2f;
+            }
+        }
         return;
     }
     if (weekNumber < 2) return; // erst nach der ersten Woche
@@ -8250,6 +8681,22 @@ static void saveCheckpoint() {
         checkpoint.cmbBoxWins = csv.boxWins;
         checkpoint.cmbBoxLosses = csv.boxLosses;
         checkpoint.cmbBuys = csv.buys;
+    subClampState(&subSt); // SUBSTANCE: nur geklemmte Werte sichern
+    checkpoint.subAlkPeg = subSt.alkPeg;
+    checkpoint.subAlkToday = subSt.alkToday;
+    checkpoint.subZigToday = subSt.zigToday;
+    checkpoint.subZigStock = subSt.zigStock;
+    checkpoint.subSmokeT = subSt.smokeT;
+    checkpoint.subChain = subSt.chain;
+    checkpoint.subHangoverT = subSt.hangoverT;
+    razorClampState(&razorSt); // RAZOR: nur geklemmte Werte sichern
+    checkpoint.razorCuts = razorSt.cuts;
+    checkpoint.razorSession = razorSessionNow(&razorSt);
+    checkpoint.razorBleedT = razorSt.bleedT;
+    checkpoint.razorBleedStacks = razorSt.bleedStacks;
+    checkpoint.razorTremor = razorSt.tremor;
+    checkpoint.razorScar = razorSt.scar;
+    checkpoint.razorBlood = razorSt.bloodDirty;
     }
     checkpoint.version482=482;
     checkpoint.dayClock482=dayClock; checkpoint.gameClock482=gameClock;
@@ -8366,6 +8813,7 @@ static void loadCheckpoint() {
                              &npcs[i].atkCd, &npcs[i].shootCd,
                              &npcs[i].downT); // 393: Verfolger heim, kein Sofort-Bust
     }
+    ghostResetTransient(); // GHOST: keine Geister nach dem Laden (transient, kein Save-Feld)
     for (int i = 0; i < 6; i++) wasteActive[i] = false;
     wasteCount = 0;
     for (int i = 0; i < kBloodPool; i++) bloodActive[i] = false;
@@ -8555,6 +9003,51 @@ static void loadCheckpoint() {
         if (!(csv.ownedMask & (1u << CBT_TASER))) cbtElektroCharge = 100;
         cbtBoxWins = csv.boxWins; cbtBoxLosses = csv.boxLosses; cbtBuys = csv.buys;
     }
+    // SUBSTANCE: angehaengte Felder laden, Altstand -> 0, Klemmen 0..100/0..40
+    subSt.alkPeg = checkpoint.subAlkPeg;
+    subSt.alkToday = checkpoint.subAlkToday;
+    subSt.zigToday = checkpoint.subZigToday;
+    subSt.zigStock = checkpoint.subZigStock;
+    subSt.smokeT = checkpoint.subSmokeT;
+    subSt.chain = checkpoint.subChain;
+    subSt.hangoverT = checkpoint.subHangoverT;
+    subSt.nauseaT = 0.0f; subSt.fatigueT = 0.0f; subSt.coughAcc = 0.0f;
+    subSt.vomitAcc = 0.0f; subSt.blackoutAcc = 0.0f; subSt.blackoutDone = 0;
+    subSt.chainT = subSt.chain > 0 ? kSubChainSek : 0.0f;
+    subSt.maxStage = subStageForPeg(subSt.alkPeg);
+    subSt.lastStage = subSt.maxStage;
+    subClampState(&subSt);
+    subChanKind = -1; subChanProg = 0.0f; subChanDur = 0.0f;
+    subDrinkCdT = 0.0f; subCoughT = 0.0f; subVomitPending = 0;
+    // RAZOR: angehaengte Felder laden, Altstand -> 0, Session-Ring
+    // aus der gespeicherten Session-Zahl neu fuellen (Zeitstempel
+    // rueckdatiert, Narben-Zaehler bleibt aus dem Save).
+    razorSt.cuts = checkpoint.razorCuts;
+    razorSt.scar = checkpoint.razorScar;
+    razorSt.bleedT = checkpoint.razorBleedT;
+    razorSt.bleedStacks = checkpoint.razorBleedStacks;
+    razorSt.tremor = checkpoint.razorTremor;
+    razorSt.bloodDirty = checkpoint.razorBlood;
+    razorSt.now = 0.0f; razorSt.cdT = 0.0f;
+    razorSt.cutN = 0; razorSt.cutHead = 0;
+    razorSt.tremorNoted = razorSt.tremor > 0.5f ? 1 : 0;
+    razorSt.doctorNoted = razorSt.cuts >= 8 ? 1 : 0;
+    for (int ri = 0; ri < kRazorRingSize; ri++) {
+        razorSt.cutAt[ri] = -1.0e9f; razorSt.cutScarred[ri] = 0;
+    }
+    {
+        int rn = checkpoint.razorSession;
+        if (rn < 0) rn = 0;
+        if (rn > kRazorRingSize) rn = kRazorRingSize;
+        for (int ri = 0; ri < rn; ri++) {
+            razorSt.cutAt[razorSt.cutHead] = -1.0f * (float)(rn - ri);
+            razorSt.cutHead = (razorSt.cutHead + 1) % kRazorRingSize;
+            razorSt.cutN++;
+        }
+    }
+    razorClampState(&razorSt);
+    razorChanActive = 0; razorChanProg = 0.0f; razorSfxStage = 0;
+    razorDropDone = 0; razorPulseT = 0.0f;
     cbtResetLive(); // kein Phantom-Kampf/Shop nach dem Laden
     memset(reactions488,0,sizeof(reactions488));
     memset(impact488,0,sizeof(impact488));
@@ -8607,6 +9100,12 @@ static void loadCheckpoint() {
             }
         }
     }
+    // Chunk 2: invTaken bleibt [8] im Checkpoint (kein Feld mitten im
+    // Struct aendern); das WC-Rasiermesser (Index 8) steht nach dem
+    // Laden wieder sichtbar da (Respawn 240 s danach wie ueblich).
+    invPickups[8].taken = false;
+    invPickups[8].respawnT = 0.0f;
+    if (invPickups[8].cpu >= 0) cpuBoxes[invPickups[8].cpu].hidden = 0;
     westeActive = checkpoint.westeActive;
     westeNpc = checkpoint.westeNpc;
     weste_countdown = checkpoint.weste_countdown;
@@ -8957,10 +9456,14 @@ static void computeCameraPos(float eye[3], float tgt[3]) {
         return;
     }
     if (!thirdPerson) {
-        eye[0] = playerX; eye[1] = playerY; eye[2] = 1.62f + playerJumpZ + bob + (withdrawalActive() ? sinf(gameClock * 15.0f) * 0.012f : 0.0f);
+        float subJit = (withdrawalActive() && !(stressStatus == 1 && subSt.smokeT > 0.0f)) ? sinf(gameClock * 15.0f) * 0.012f : 0.0f; // SUBSTANCE: Kippe nimmt Entzug-Jitter
+        float razorJit = sinf(gameClock * 17.0f) * 0.006f * razorSt.tremor; // RAZOR: Tremor-Jitter
+        subJit *= razorJitterFactor(&razorSt); // RAZOR: Entzug-Jitter x(1+tremor*0,6)
+        float subSway = sinf(gameClock * 1.7f) * 0.02f * subSwayFactor(subStageNow()); // SUBSTANCE: Pegel-Sway
+        eye[0] = playerX; eye[1] = playerY; eye[2] = 1.62f + playerJumpZ + bob + subJit + subSway + razorJit;
         tgt[0] = playerX + cosf(playerYaw) * cp;
         tgt[1] = playerY + sinf(playerYaw) * cp;
-        tgt[2] = eye[2] + sinf(viewPitch) + (withdrawalActive() ? sinf(gameClock * 15.0f) * 0.012f : 0.0f);
+        tgt[2] = eye[2] + sinf(viewPitch) + subJit - subSway * 0.5f;
         return;
     }
     float camYaw518 = h518CamYaw(playerYaw); // 518a: freie Schulterkamera statt Figur-Yaw
@@ -9040,6 +9543,9 @@ static void vmBoxSet(int idx, const float eye[3], const float F[3],
     b->pattern = 0; b->glow = 0;
     b->rad = sqrtf(hf * hf + hr * hr + hu * hu);
 }
+// Waffen-VFX-Posen (gta_weapons_vfx.h): die Ritz-Pose wird unten in
+// poseViewModels aufgerufen; die Pistolenpose bleibt die Inline-Kopie.
+#include "gta_weapons_vfx.h"
 static void poseViewModels(const float eye[3], const float tgt[3], float elapsed) {
     if (thirdPerson || drivingBulli || gameState != GS_PLAY || pauseOpen || msgModal) {
         hideViewModels();
@@ -9114,7 +9620,10 @@ static void poseViewModels(const float eye[3], const float tgt[3], float elapsed
     float sR = 0.335f - aim * 0.12f + bobR * 0.8f;
     float sU = -0.345f + aim * 0.06f + bobU * 0.8f;
 
-    if (equippedSlot == 0) {
+    if (razorChanActive) { // RAZOR: Ritz-Pose ueber der Waffe (gta_weapons_vfx.h)
+        wvmPoseRazor(eye, F, R, U, rF, rR, rU, lF, lR, lU, sF, sR, sU,
+                     razorChanProg, razorSt.tremor, elapsed);
+    } else if (equippedSlot == 0) {
         // Rechte Hand: Jackenaermel + weisse Manschette + schlanke Faust + Finger + Daumen
         vmBoxSet(vmCpu[0], eye, F, R, U, sF, sR, sU, 0.115f, 0.032f, 0.030f,
                  sleeve, 0.42f, -0.45f, true);
@@ -10243,7 +10752,7 @@ static void buildVillageBuilding(const VillageBuilding *b) {
     }
     gBuildOffX = 0.0f; gBuildOffY = 0.0f;
 }
-// ---- PORT-DRESSING (Muse, 2026-12-15): fehlende Module der
+// ---- PORT-DRESSING: fehlende Module der
 // Repo-Linie auf der aktiven VPS-Linie nachruesten: B68-
 // Leitplanken/Pfosten/Tafeln (guardrails), 6 Glasdach-
 // Bushaltestellen (bus), sichtbare Heim-Bulli-Anbauteile
@@ -17323,9 +17832,9 @@ static void buildVillage() {
     }
     // 508: Item-Pickups als geformte Gegenstaende (siehe buildPickup508).
     {
-        for (int i = 0; i < 8; i++)
+        for (int i = 0; i < 9; i++)
             buildPickup508(i, invPickups[i].item, invPickups[i].x, invPickups[i].y);
-        printf("inventory pickups built count=8\n");
+        printf("inventory pickups built count=9\n");
         fflush(stdout);
     }
     {   // Dichte-Runde: Ringstrassen "Im Rehhagen" West/Ost mit
@@ -17771,7 +18280,8 @@ static void buildVillage() {
 // nach addBox/addGlowBox/makeColor und vor buildRoom() einbinden
 #include "gta_ps2_gfx_hall_interior.h" // GTA-ACTIVE-VILLAGE-INTERIOR HOOK
 #include "gta_ps2_gfx_hall_arch_p32.h" // GTA-PS2-GFX-P32-HALL-ARCH HOOK: LAB-Hallen-Architektur (Pilaster, Empore, Tuerzargen & hohe Einrichtung, 48 Boxen, 0 wallCols; tools/apply_ps2_gfx_hall_arch_p32.py)
-#include "gta_weapons_vfx.h" // R17: Waffen-Selbsttest (wvmRunChecks) im Boot-Log; Posen ungenutzt, aktiv ist poseViewModels oben
+// gta_weapons_vfx.h wird vor poseViewModels eingebunden
+// (Ritz-Pose aktiv + wvmRunChecks im Boot-Log).
 static void buildRoom() {
     BBox bb;
     bb.inf.x = bb.inf.y = bb.inf.z = -1000.0f;
@@ -18381,7 +18891,7 @@ static void buildRoom() {
         }
     }
 
-    // PORT-DRESSING (Muse): Leitplanken, Bushaltestellen, Heim-
+    // PORT-DRESSING: Leitplanken, Bushaltestellen, Heim-
     // Ausbauten und Hof-Details vor dem Dorf (statisch, 0 wallCols).
     dressFirst482=numCpuBoxes;
     portBuildDressing();
@@ -18551,6 +19061,8 @@ static void buildRoom() {
         poseFigure(&npcs[i].fig, npcs[i].curX, npcs[i].curY,
                    npcs[i].homeYaw, 0.0f);
     essenceSeedReviews();
+    subReset(&subSt, 12345u); // SUBSTANCE: Pegel/Rauchen frisch vor erstem Checkpoint
+    razorReset(&razorSt, 12345u); // RAZOR: Schnitte/Blutung frisch vor erstem Checkpoint
     bedArsonReset(&bedS, 12345u); // Feature d-beds: Betten frisch intakt vor erstem Checkpoint
     saveCheckpoint();
     issueWeekPapers();
@@ -18567,6 +19079,10 @@ static void buildRoom() {
     runKotSelfTest();       // Chunk C3
     runDarkhumorSelfTest(); // Chunk C1-C3
     runBedArsonSelfTest(); // Feature d-beds: Regel-Selbsttest (Zeile bed_arson_checks)
+    runSubstanceSelfTest(); // SUBSTANCE: Alkohol/Kippen-Regeln (Zeile substance_checks)
+    runRazorSelfTest(); // RAZOR: Schnitt-/Blutungs-/Tremor-Regeln (Zeile razor_checks)
+    runGhostSelfTest(); // GHOST: Zielwahl/Cooldown/Lebensdauer (Zeile ghost_checks)
+    runAirStaffelSelfTest(); // Chunk 3: Luftschuss-Staffel + 3D-Kegel (Zeile air_checks)
     runMobSelfTest(); // GTA-MOB: Meute-Regeln + Checkpoint-Rundlauf
     runCombatExpansionSelfTest(); // COMBAT-EXPANSION Box/Messer/Shop/Save
     showMsg("STEUERWOCHE 1 LAEUFT", "1. L-STICK LAUFEN R-STICK UMSCHAUEN",
@@ -20158,7 +20674,7 @@ static const char *kLuaBuiltin =
     "eisencode_strafe_ruf=10,"
     "roulette_intervall_sek=210,roulette_erster_sek=120,roulette_melde_strafe=25,"
     "roulette_melde_ruf=-8,roulette_aggr_schwelle=60,roulette_raub_prozent=35,"
-    "roulette_beschmutzt_sek=45,roulette_zeit_sek=120,roulette_abwehr_taps=12,"
+    "roulette_beschmutzt_sek=20,roulette_zeit_sek=120,roulette_abwehr_taps=12,"
     "roulette_beschwerde_chance=30,roulette_einsatz1=5,roulette_einsatz2=10,"
     "roulette_einsatz3=20,"
     "personal_kueche=120,personal_putz=140,personal_sicherheit=180,personal_sach=220,"
@@ -20178,7 +20694,7 @@ static const char *kLuaBuiltin =
     "raub_abwehr_stamina_pct=30,raub_flucht_pct=65,raub_teil_pct=10,"
     "raub_diebstahl_pct=25,raub_schaden_pct=20,seminar_kosten=1500,"
     "seminar_tage=3,gutachten_erfolg_pct=60,entzug_dauer_sek=180,"
-    "zig_kosten=5,alkohol_kosten=8,haus_schlaf_ruf=2,"
+    "zig_kosten=5,bier_kosten=3,wodka_kosten=12,rasier_kosten=15,alkohol_kosten=3,haus_schlaf_ruf=2,"
     "haus_essen_ruf=1,haus_dusche_ruf=1,tanz_event_intervall=270,"
     "tanz_belohnung_geld=12,tanz_belohnung_ruf=3,essence_bonus_ab=4.2,"
     "essence_strafe_unter=2.5,"
@@ -20328,7 +20844,11 @@ static void luaReadCfg(void) {
     cfgGutachtenPct = (int)luaCfgNum("gutachten_erfolg_pct", 0, 100, cfgGutachtenPct);
     cfgEntzugSek = (float)luaCfgNum("entzug_dauer_sek", 5, 3600, cfgEntzugSek);
     cfgZigKosten = (int)luaCfgNum("zig_kosten", 0, 100000, cfgZigKosten);
-    cfgAlkKosten = (int)luaCfgNum("alkohol_kosten", 0, 100000, cfgAlkKosten);
+    cfgRasierKosten = (int)luaCfgNum("rasier_kosten", 0, 100000, cfgRasierKosten);
+    cfgBierKosten = (int)luaCfgNum("bier_kosten", 0, 100000, cfgBierKosten);
+    cfgWodkaKosten = (int)luaCfgNum("wodka_kosten", 0, 100000, cfgWodkaKosten);
+    cfgAlkKosten = (int)luaCfgNum("alkohol_kosten", 0, 100000, cfgBierKosten);
+    cfgBierKosten = cfgAlkKosten; // Alias: alkohol_kosten bleibt kompatibel (bzw. Bier-Preis)
     cfgHausSchlafRuf = (int)luaCfgNum("haus_schlaf_ruf", 0, 100, cfgHausSchlafRuf);
     cfgHausEssenRuf = (int)luaCfgNum("haus_essen_ruf", 0, 100, cfgHausEssenRuf);
     cfgHausDuscheRuf = (int)luaCfgNum("haus_dusche_ruf", 0, 100, cfgHausDuscheRuf);
@@ -22766,6 +23286,7 @@ static void updateBulliDriving(float dt, uint32 buttons, uint32 pressed, float e
     else bulliSpeed=fminf(0,bulliSpeed+1.8f*dt);
     bulliSpeed=clampf(bulliSpeed,-ahKmhToMps(12),top);
     float steerIn = clampf(sk::pad.leftx, -1.0f, 1.0f);
+    if (subStageNow() == 2) steerIn += sinf(gameClock * 0.9f) * 0.18f; // SUBSTANCE: Lenkdrift Stufe 2
     bulliSteer += (steerIn - bulliSteer) * ah423Damp(dt, 7.0f); // 423-FAHRGEFUEHL: Zeitkonstante 1/7 s bleibt
     float sf = fabsf(bulliSpeed);
     float turnRate = (tune?tune[3]:1.5f) * clampf(sf / 5.0f, 0.0f, 1.0f) / (1.0f + sf * 0.06f); // 351-tempo: Lenkrate bei Tempo gedeckelt (vorher fest 1,5 rad/s)
@@ -23816,6 +24337,720 @@ static void neben499HintOverride(void) {
         if (ax * ax + ay * ay <= 144.0f) strcpy(hintText, "KREUZ: SUEDRING-RENNEN STARTEN");
     }
 }
+// ---- SUBSTANCE-Adapter (Chunk 1): Kanal-Ende, Kotzen, Blackout, Tick ----
+static void subFinishChannel() {
+    int kind = subChanKind;
+    subChanKind = -1; subChanProg = 0.0f; subChanDur = 0.0f;
+    if (kind == 1 || kind == 2) {
+        int item = kind == 2 ? INV_WODKA : INV_BIER;
+        if (invCount[item] <= 0) {
+            printf("substance drink aborted empty kind=%d\n", kind);
+            fflush(stdout);
+            return;
+        }
+        invCount[item]--;
+        int became = subDrink(&subSt, kind);
+        subDrinkCdT = kSubDrinkCdSek;
+        if (stressStatus == 2) { entzugTimer = cfgEntzugSek; entzugToastT = 0.0f; }
+        int stg = subStageNow();
+        const char *txt = stg >= 4 ? "LETZTER ZUG VOR FILMRISS" : stg == 3 ? "ALLES DREHT SICH"
+                        : stg == 2 ? "SCHON BESSER" : "ZUG SITZT";
+        char dl2[48];
+        snprintf(dl2, sizeof(dl2), "PEGEL %.0f - %s", (double)subSt.alkPeg, subStageName(stg));
+        showMsg(txt, dl2, "", "", 255, 200, 120, 2.2f, false);
+        printf("substance drink kind=%d peg=%.0f stage=%d today=%d geld=%d\n",
+               kind, (double)subSt.alkPeg, stg, subSt.alkToday, geld);
+        fflush(stdout);
+        if (became && stressStatus != 2 && stressStatus != 3) {
+            startStress(2);
+            showMsg("FOLGESTOERUNG: ALKOHOLIKER", "10 ZUEGE HEUTE", "SEMINAR AN BERATUNG",
+                    "", 255, 160, 80, 3.5f, false);
+        }
+        audioTone(1);
+        actionAnimT = 0.35f;
+        saveCheckpoint();
+    } else if (kind == 3) {
+        int became = subSmoke(&subSt);
+        if (became < 0) {
+            printf("substance smoke aborted empty stock=0\n");
+            fflush(stdout);
+            return;
+        }
+        subDrinkCdT = kSubDrinkCdSek;
+        if (stressStatus == 1) { entzugTimer = cfgEntzugSek; entzugToastT = 0.0f; }
+        if (subSt.chain >= 8)
+            showMsg("FINGER GELB", "KETTENRAUCHEN - LANDKREIS GRATULIERT", "", "",
+                    255, 210, 90, 2.5f, false);
+        else if (subSt.chain == 4)
+            showMsg("KETTENRAUCHEN", "4 KIPPEN IN 2 MINUTEN", "", "",
+                    255, 210, 90, 2.5f, false);
+        else
+            showMsg("KIPPE AN", "NERVEN RUHIG", "", "", 150, 230, 160, 1.8f, false);
+        printf("substance smoke stock=%d chain=%d today=%d smokeT=%.0f\n",
+               subSt.zigStock, subSt.chain, subSt.zigToday, (double)subSt.smokeT);
+        fflush(stdout);
+        if (became && stressStatus == 0) {
+            startStress(1);
+            showMsg("FOLGESTOERUNG: RAUCHER", "10 KIPPEN HEUTE", "SEMINAR AN BERATUNG",
+                    "", 255, 160, 80, 3.5f, false);
+        }
+        audioTone(0);
+        actionAnimT = 0.35f;
+        saveCheckpoint();
+    } else if (kind == 4) {
+        subApplyVomit(&subSt);
+        hurtPlayer(4.0f, playerX, playerY, "KOTZEN");
+        showMsg("GEKOTZT", "PEGEL -8", "HALLE SAGT DANKE", "", 200, 255, 150, 2.5f, false);
+        printf("substance vomit peg=%.0f hp=%.0f nausea=%.0f\n",
+               (double)subSt.alkPeg, (double)playerHp, (double)subSt.nauseaT);
+        fflush(stdout);
+        if ((rand() % 100) < 30 && complaintCount < 6) { // Fleck: Beschwerde-Chance, kein C3-Abzug
+            int bestR = -1;
+            float bestRD = 1.0e9f;
+            for (int ri = 0; ri < numNpcs; ri++) {
+                if (npcs[ri].kind != NPC_RESIDENT || !npcs[ri].joined || npcs[ri].dead) continue;
+                float rdx = npcs[ri].curX - playerX, rdy = npcs[ri].curY - playerY;
+                float rd = rdx * rdx + rdy * rdy;
+                if (rd < bestRD) { bestRD = rd; bestR = ri; }
+            }
+            if (bestR >= 0) {
+                complaints[complaintCount].resIdx = bestR;
+                complaints[complaintCount].anzeige = false;
+                complaintCount++;
+                lastComplaintAt = gameClock;
+                if (!msgModal) openComplaintBanner("KOTZ-FLECK IN DER HALLE");
+                printf("substance vomit spot complaint resident=%s\n", npcs[bestR].name);
+                fflush(stdout);
+            }
+        }
+    }
+}
+static void subStartVomit() {
+    subChanKind = 4;
+    subChanProg = 0.0f;
+    subChanDur = kSubVomitChanSek;
+    showMsg("UEBEL!", "ES KOMMT HOCH", "", "", 200, 255, 150, 1.6f, false);
+    printf("substance vomit channel start peg=%.0f\n", (double)subSt.alkPeg);
+    fflush(stdout);
+}
+static void subDoBlackout() {
+    subChanKind = -1; subChanProg = 0.0f; subChanDur = 0.0f;
+    int kitchen = (rand() % 2) == 0 ? 1 : 0;
+    playerX = kitchen ? kTagesX[2] : kTagesX[5];
+    playerY = kitchen ? kTagesY[2] : kTagesY[5];
+    if (drivingBulli) { drivingBulli = false; bulliSpeed = 0.0f; }
+    dayClock += 60.0f * (24.0f / cfgDaySeconds);
+    if (dayClock >= 24.0f) dayClock -= 24.0f;
+    playerHp -= 10.0f;
+    if (playerHp < 1.0f) playerHp = 1.0f; // kein Tod durch Pegel allein
+    subBlackoutWake(&subSt);
+    showMsg("FILMRISS", kitchen ? "AUFWACHEN AN DER KUECHE" : "AUFWACHEN AN DER BERATUNG",
+            "60 SEKUNDEN FEHLEN IM PROTOKOLL", "KATER - LANGSAMER",
+            255, 160, 120, 4.0f, false);
+    printf("substance blackout wake=%s dayClock=%.2f hp=%.0f\n",
+           kitchen ? "kueche" : "beratung", (double)dayClock, (double)playerHp);
+    fflush(stdout);
+    audioTone(2);
+}
+static void updateSubstanceTick(float dt, uint32 pressed) {
+    if (subDrinkCdT > 0.0f) subDrinkCdT -= dt;
+    if (subCoughT > 0.0f) subCoughT -= dt;
+    SubFlags fl;
+    subTick(&subSt, dt, &fl);
+    if (fl.stageChanged && fl.stage > 0) {
+        char sl2[44];
+        snprintf(sl2, sizeof(sl2), "PEGEL %.0f", (double)subSt.alkPeg);
+        showMsg(subStageName(fl.stage), sl2, "", "", 255, 200, 120, 2.2f, false);
+        printf("substance stage=%d peg=%.0f\n", fl.stage, (double)subSt.alkPeg);
+        fflush(stdout);
+    }
+    if (fl.hangoverStarted)
+        showMsg("KATER", "KOPF WIE BAUKRAN", "120 SEKUNDEN LANGSAMER", "",
+                255, 180, 110, 3.0f, false);
+    if (fl.coughReady) {
+        subCoughT = 1.0f;
+        showMsg("HUSTENANFALL", "KANAL KURZ GESTOERT", "", "", 255, 200, 120, 1.8f, false);
+        printf("substance cough chain=%d\n", subSt.chain);
+        fflush(stdout);
+    }
+    if (fl.blackoutReady) subDoBlackout();
+    if (fl.vomitReady) subVomitPending = 1;
+    if (subSt.smokeT > 0.0f) { // Regen/Dusche loescht die Kippe
+        bool wet = (weatherState == 2 && !playerInHall() && !checkpointInside);
+        if (!wet) {
+            float wdx = playerX - kTagesX[3], wdy = playerY - kTagesY[3];
+            wet = wdx * wdx + wdy * wdy < 4.0f;
+        }
+        if (wet) {
+            subSt.smokeT = 0.0f;
+            printf("substance smoke extinguished wet\n");
+            fflush(stdout);
+        }
+    }
+    if (subChanKind < 0 && subVomitPending && !pauseOpen && !msgModal
+        && tagesChannel < 0 && paperChannelNpc < 0 && seminarChannel < 0 && !drivingBulli) {
+        subVomitPending = 0;
+        subStartVomit();
+    }
+    if (subChanKind >= 0) {
+        if (subChanKind != 4 && ((pressed & (uint32)sk::PADCIRCLE) != 0 || h518dfMove518())) {
+            printf("substance channel cancelled kind=%d prog=%.2f\n", subChanKind,
+                   (double)(subChanDur > 0.0f ? subChanProg / subChanDur : 0.0f));
+            fflush(stdout);
+            subChanKind = -1; subChanProg = 0.0f; subChanDur = 0.0f;
+            subDrinkCdT = kSubDrinkCdSek;
+            audioTone(2);
+        } else {
+            if (subCoughFactor() > 0.0f && subChanDur > 0.0f)
+                subChanProg += dt * withdrawalFactor() * subChannelFactor(&subSt) * razorChannelFactor(&razorSt) / subChanDur;
+            actionAnimT = 0.2f;
+            if (subChanProg >= 1.0f) subFinishChannel();
+        }
+    }
+}
+// ---- Rasierer-Hand Adapter (Chunk 2): harte Sperren fuer
+// Start/Abbruch des 0,9-s-Kanals. Kontext-Aktionen (Bett, Besen,
+// Synagogen-Abwehr, Kartoffel, Weste in 2 m) haben Vorrang und
+// sperren das Ritzen, solange sie greifen; Modal (Steuer in
+// updateGame), Bout, Bulli-Fahren, Seminar und die Substanz-
+// Kanaele sind eigene Kanaele/Sperren. Geister kaemen spaeter
+// dazu (Chunk 3), hier bewusst noch kein Geist-Check.
+static int razorBlockedNow() {
+    if (drivingBulli || cbtBoutActive || seminarChannel >= 0) return 1;
+    if (subChanKind >= 0 || tagesChannel >= 0 || paperChannelNpc >= 0) return 1;
+    if (potatoChannel || comicActive || rouletteScuffleActive || williShopOpen) return 1;
+    if (razorSt.cdT > 0.0f) return 1;
+    if (synActive) {
+        for (int i = 0; i < 3; i++) {
+            if (synIntruders[i].state != SYN_IN || synIntruders[i].npcIdx < 0
+                || synIntruders[i].npcIdx >= numNpcs) continue;
+            float dx = playerX - npcs[synIntruders[i].npcIdx].curX;
+            float dy = playerY - npcs[synIntruders[i].npcIdx].curY;
+            if (dx * dx + dy * dy <= 5.76f) return 1; // Abwehr-Kontext (2,4 m)
+        }
+    }
+    if (westeActive && westeNpc >= 0 && westeNpc < numNpcs) {
+        float dx = playerX - npcs[westeNpc].curX;
+        float dy = playerY - npcs[westeNpc].curY;
+        if (dx * dx + dy * dy <= 4.0f) return 1; // Entschaerfungs-Reichweite
+    }
+    if (bedArsonNearestBed(playerX, playerY, 2.2f) >= 0) return 1; // Bett-Kontext
+    for (int i = 0; i < numNpcs; i++) { // Entwaffnen-Kontext (bewaffneter Offizier nah)
+        if ((npcs[i].kind != NPC_POLICE && npcs[i].kind != NPC_SECURITY)
+            || !npcs[i].armed || npcs[i].dead) continue;
+        float dx = playerX - npcs[i].curX, dy = playerY - npcs[i].curY;
+        if (dx * dx + dy * dy <= 4.0f) return 1;
+    }
+    return 0;
+}
+static void razorTpEnsure() {
+    if (razorTpCpu[0] >= 0) return;
+    float cen0[3] = {0, -10, -5};
+    float ax0[3] = {1, 0, 0}, ax1[3] = {0, 1, 0}, ax2[3] = {0, 0, 1};
+    razorTpCpu[0] = appendCpuBox(cen0, ax0, ax1, ax2, 0.35f, 0.17f, 0.35f, 0.0f,
+                                 makeColor(58, 62, 72));
+    razorTpCpu[1] = appendCpuBox(cen0, ax0, ax1, ax2, 0.45f, 0.50f, 0.30f, 0.0f,
+                                 makeColor(214, 168, 130));
+    razorTpCpu[2] = appendCpuBox(cen0, ax0, ax1, ax2, 0.45f, 0.08f, 0.15f, 0.0f,
+                                 makeColor(196, 202, 212));
+    razorTpCpu[3] = appendCpuBox(cen0, ax0, ax1, ax2, 0.35f, 0.02f, 0.02f, 0.0f,
+                                 makeColor(196, 24, 28));
+    for (int i = 0; i < 4; i++)
+        if (razorTpCpu[i] >= 0) cpuBoxes[razorTpCpu[i]].hidden = 1;
+}
+// Third-Person: grobe Arm-Pose am Spielermodell (wie Weste-Box:
+// lazy Weltboxen je Bild neu gestellt). Im Kanal linke Hand flach
+// ausgestreckt, rechte Hand mit Klinge zieht; sonst nur die rote
+// Spur am linken Arm, solange sie nicht gewaschen ist.
+static void razorPoseThirdPerson() {
+    bool showChan = razorChanActive && thirdPerson;
+    bool showTrace = razorSt.bloodDirty != 0 && thirdPerson;
+    if (!showChan && !showTrace) {
+        for (int i = 0; i < 4; i++)
+            if (razorTpCpu[i] >= 0 && razorTpCpu[i] < numCpuBoxes)
+                cpuBoxes[razorTpCpu[i]].hidden = 1;
+        return;
+    }
+    razorTpEnsure();
+    V3d right, up, at;
+    yawBasis(playerYaw, &right, &up, &at);
+    float p = razorChanProg;
+    float draw = p <= 0.3f ? 0.0f : (p >= 0.65f ? 1.0f : (p - 0.3f) / 0.35f);
+    float flat = showChan ? 1.0f : 0.0f;
+    // Linker Unterarm: Schulter links, flach nach vorn oder haengend.
+    float lcx = playerX - right.x * 0.27f + at.x * (0.05f + 0.18f * flat);
+    float lcy = playerY - right.y * 0.27f + at.y * (0.05f + 0.18f * flat);
+    float lcz = 0.98f + 0.14f * flat;
+    // Rechte Hand: in der Kanal-Annaeherung zum Unterarm, im Zug +6 cm.
+    float rcx = playerX + right.x * 0.27f - right.x * 0.54f * p;
+    float rcy = playerY + right.y * 0.27f - right.y * 0.54f * p;
+    float rcz = lcz + 0.07f;
+    float bladeOff = (draw - 0.5f) * 0.06f;
+    float bcx = rcx + at.x * 0.06f + at.x * bladeOff;
+    float bcy = rcy + at.y * 0.06f + at.y * bladeOff;
+    float bcz = rcz + 0.02f;
+    struct { int idx; float cx, cy, cz, hx, hy, hz; } parts[4] = {
+        {razorTpCpu[0], lcx, lcy, lcz, 0.035f, 0.17f, 0.035f},
+        {razorTpCpu[1], rcx, rcy, rcz, 0.045f, 0.050f, 0.030f},
+        {razorTpCpu[2], bcx, bcy, bcz, 0.045f, 0.008f, 0.015f},
+        {razorTpCpu[3], lcx + right.x * 0.01f, lcy + right.y * 0.01f,
+         lcz + 0.038f, 0.035f, 0.002f, 0.002f},
+    };
+    float axR[3] = {right.x, right.y, right.z};
+    float axU[3] = {up.x, up.y, up.z};
+    float axA[3] = {at.x, at.y, at.z};
+    for (int i = 0; i < 4; i++) {
+        int idx = parts[i].idx;
+        if (idx < 0 || idx >= numCpuBoxes) continue;
+        if (i > 0 && !showChan) { cpuBoxes[idx].hidden = 1; continue; }
+        CpuBox *b = &cpuBoxes[idx];
+        b->cen[0] = parts[i].cx; b->cen[1] = parts[i].cy; b->cen[2] = parts[i].cz;
+        for (int a = 0; a < 3; a++) {
+            b->ax0[a] = axR[a]; b->ax1[a] = axA[a]; b->ax2[a] = axU[a];
+        }
+        b->hx = parts[i].hx; b->hy = parts[i].hy; b->hz = parts[i].hz;
+        b->hidden = 0;
+    }
+}
+// ---- Schamanengeister (Chunk 3, Adapter zu gta_shaman_ghost.h) ----
+// Regeln rein im Header; hier nur Flug, Box-Form (5 je Geist),
+// Schaden ueber denselben hp-Pfad wie Nahkampf, Flucht, Mob-Hook
+// und Toasts. Geister sind transient (kein Save-Feld): Laden
+// setzt sie ueber ghostResetTransient ruhig zurueck.
+static GhostMgr ghostMgr;
+static float ghostX[2] = {0.0f, 0.0f};
+static float ghostY[2] = {0.0f, 0.0f};
+static int ghostCpu[2][5] = {{-1, -1, -1, -1, -1}, {-1, -1, -1, -1, -1}};
+static int ghostInitDone = 0;
+static int ghostWitnessDone[2] = {0, 0};
+static int ghostModeNoted[2] = {0, 0};
+static void ghostHideBoxes(int slot) {
+    for (int i = 0; i < 5; i++) {
+        int idx = ghostCpu[slot][i];
+        if (idx >= 0 && idx < numCpuBoxes) cpuBoxes[idx].hidden = 1;
+    }
+}
+static void ghostResetTransient(void) {
+    ghostReset(&ghostMgr, 777u);
+    ghostInitDone = 1;
+    ghostX[0] = playerX; ghostY[0] = playerY;
+    ghostX[1] = playerX; ghostY[1] = playerY;
+    ghostWitnessDone[0] = ghostWitnessDone[1] = 0;
+    ghostModeNoted[0] = ghostModeNoted[1] = 0;
+    ghostHideBoxes(0); ghostHideBoxes(1);
+}
+static void ghostEnsure(void) {
+    if (!ghostInitDone) ghostResetTransient();
+}
+static void ghostEnsureBoxes(int slot) {
+    if (ghostCpu[slot][0] >= 0) return;
+    float cen0[3] = {0, -10, -5};
+    float ax0[3] = {1, 0, 0}, ax1[3] = {0, 1, 0}, ax2[3] = {0, 0, 1};
+    // 0 Koerper, 1 Kopf, 2 Kamm (Schwanzfedern), 3+4 Aura-Ring.
+    ghostCpu[slot][0] = appendCpuBox(cen0, ax0, ax1, ax2, 0.22f, 0.22f, 0.45f, 0.0f,
+                                     makeColor(110, 162, 142));
+    ghostCpu[slot][1] = appendCpuBox(cen0, ax0, ax1, ax2, 0.20f, 0.20f, 0.22f, 0.0f,
+                                     makeColor(132, 192, 162));
+    ghostCpu[slot][2] = appendCpuBox(cen0, ax0, ax1, ax2, 0.26f, 0.05f, 0.20f, 0.0f,
+                                     makeColor(88, 140, 118));
+    ghostCpu[slot][3] = appendCpuBox(cen0, ax0, ax1, ax2, 0.55f, 0.07f, 0.03f, 0.0f,
+                                     makeColor(84, 204, 164));
+    ghostCpu[slot][4] = appendCpuBox(cen0, ax0, ax1, ax2, 0.07f, 0.55f, 0.03f, 0.0f,
+                                     makeColor(84, 204, 164));
+    for (int i = 0; i < 5; i++) {
+        int idx = ghostCpu[slot][i];
+        if (idx < 0 || idx >= numCpuBoxes) continue;
+        if (i >= 3) cpuBoxes[idx].glow = 1; // Aura leuchtet
+        cpuBoxes[idx].hidden = 1;
+    }
+}
+// Kandidaten je Frame aus den Bewohnern (25 m um den Spieler).
+static int ghostBuildCands(int selfSlot, GhostCand *cands, int maxN) {
+    int n = 0;
+    for (int i = 0; i < numNpcs && n < maxN; i++) {
+        Npc *r = &npcs[i];
+        GhostCand *c = &cands[n];
+        memset(c, 0, sizeof(*c));
+        c->idx = i;
+        float dx = r->curX - playerX, dy = r->curY - playerY;
+        c->dist = sqrtf(dx * dx + dy * dy);
+        c->grudge = (i >= 0 && i < MOB_MAX_NPCS) ? gMobState.grudge[i] : 0.0f;
+        c->eligible = (r->kind == NPC_RESIDENT && r->joined && !r->dead
+                       && !r->taken && r->hp > 0.0f && !(r->downT > 0.0f)) ? 1 : 0;
+        c->isWeste = (westeActive && i == westeNpc) ? 1 : 0;
+        c->isDemenz = (r->demenz || (demenzAktiv && i == demenzIdx)) ? 1 : 0;
+        c->isBout = (cbtBoutActive && i == cbtBoutNpc) ? 1 : 0;
+        c->claimed = ghostClaimedBy(&ghostMgr, i, selfSlot);
+        n++;
+    }
+    return n;
+}
+static GhostPick ghostRepICk(int slot) {
+    GhostCand cands[28];
+    int n = ghostBuildCands(slot, cands, 28);
+    return ghostPickTarget(cands, n);
+}
+static void ghostAssignPick(int slot, const GhostPick *pk) {
+    GhostUnit *u = &ghostMgr.u[slot];
+    u->target = pk->idx;
+    u->mode = pk->mode;
+    if (pk->mode == GHOST_MODE_INSPECT) u->inspectT = 0.0f;
+    if (pk->mode == GHOST_MODE_WAIT && !ghostModeNoted[slot]) {
+        ghostModeNoted[slot] = 1;
+        showMsg("GEIST AM RINGRAND", "WARTET, BIS DU FERTIG BIST", "", "",
+                140, 230, 190, 2.6f, false);
+    }
+}
+// Spawn-Hook aus razorFinishCut: Session-Schnitt kam herein.
+static void ghostOnCut(int sessionCuts) {
+    ghostEnsure();
+    int slot = ghostTrySpawn(&ghostMgr, sessionCuts);
+    if (slot < 0) return;
+    ghostX[slot] = playerX; ghostY[slot] = playerY;
+    ghostWitnessDone[slot] = 0;
+    ghostModeNoted[slot] = 0;
+    ghostEnsureBoxes(slot);
+    GhostPick pk = ghostRepICk(slot);
+    ghostAssignPick(slot, &pk);
+    const char *l2 = "ER SUCHT SICH EINEN BEWOHNER";
+    if (pk.mode == GHOST_MODE_WAIT) l2 = "WARTET, BIS DU FERTIG BIST";
+    else if (pk.mode == GHOST_MODE_CIRCLE) l2 = "KREIST NUR - WESTE GILT MEHR";
+    else if (pk.mode == GHOST_MODE_SWING) l2 = "SCHWINGT VORBEI - ER SINGT SCHON";
+    else if (pk.mode == GHOST_MODE_INSPECT) l2 = "KEINER DA - ER SCHAUT SICH UM";
+    const char *l3 = "DAS WIRD LAUT";
+    if (rouletteActive) { // Den-Gag: Geist ignoriert den Tisch (kein Chip-Klau)
+        float dx = playerX - kRouletteX[rouletteSpot];
+        float dy = playerY - kRouletteY[rouletteSpot];
+        if (dx * dx + dy * dy < 36.0f) l3 = "GEIST ZAEHLT NICHT MIT";
+    }
+    showMsg("SCHAMANENGEIST DA!", l2, l3, "", 140, 230, 190, 3.2f, false);
+    printf("ghost spawn slot=%d mode=%d target=%d session=%d x=%.1f y=%.1f\n",
+           slot, pk.mode, pk.idx, sessionCuts, (double)ghostX[slot],
+           (double)ghostY[slot]);
+    fflush(stdout);
+    audioTone(2);
+}
+static void ghostPoseBoxes(int slot, float elapsed, float yaw) {
+    float bob = kGhostSpawnH + 0.12f * sinf(elapsed * 2.2f + (float)slot * 1.9f);
+    float cy = cosf(yaw), sy = sinf(yaw);
+    float fx = ghostX[slot] + cy * 0.28f, fy = ghostY[slot] + sy * 0.28f;
+    float crest = 0.20f * (0.9f + 0.2f * sinf(elapsed * 5.0f + (float)slot));
+    struct { float x, y, z, hx, hy, hz; } parts[5] = {
+        {ghostX[slot], ghostY[slot], bob, 0.22f, 0.22f, 0.45f},
+        {fx, fy, bob + 0.62f, 0.20f, 0.20f, 0.22f},
+        {fx, fy, bob + 0.92f, 0.26f, 0.05f, crest},
+        {ghostX[slot], ghostY[slot], bob - 0.28f, 0.55f, 0.07f, 0.03f},
+        {ghostX[slot], ghostY[slot], bob - 0.28f, 0.07f, 0.55f, 0.03f},
+    };
+    float axR[3] = {cy, sy, 0.0f};
+    float axL[3] = {-sy, cy, 0.0f};
+    float axU[3] = {0.0f, 0.0f, 1.0f};
+    for (int i = 0; i < 5; i++) {
+        int idx = ghostCpu[slot][i];
+        if (idx < 0 || idx >= numCpuBoxes) continue;
+        CpuBox *b = &cpuBoxes[idx];
+        b->cen[0] = parts[i].x; b->cen[1] = parts[i].y; b->cen[2] = parts[i].z;
+        for (int a = 0; a < 3; a++) {
+            b->ax0[a] = axR[a]; b->ax1[a] = axL[a]; b->ax2[a] = axU[a];
+        }
+        b->hx = parts[i].hx; b->hy = parts[i].hy; b->hz = parts[i].hz;
+        b->hidden = 0;
+    }
+}
+static float ghostMoveToward(int slot, float tx, float ty, float dt, float speed) {
+    float dx = tx - ghostX[slot], dy = ty - ghostY[slot];
+    float d = sqrtf(dx * dx + dy * dy);
+    if (d > 0.001f) {
+        float step = speed * dt;
+        if (step > d) step = d;
+        ghostX[slot] += dx / d * step;
+        ghostY[slot] += dy / d * step;
+        d -= step;
+    }
+    return d;
+}
+static void ghostHitResident(int slot, int idx) {
+    GhostUnit *u = &ghostMgr.u[slot];
+    Npc *rn = &npcs[idx];
+    int first = (u->hits == 0) ? 1 : 0;
+    int ko = 0;
+    float applied = ghostClipDamage(rn->hp, kGhostHitDmg, &ko);
+    if (applied > 0.0f) rn->hp -= applied;
+    rn->bleedStacks = cbtBleedAddStacks(rn->bleedStacks, 1);
+    rn->bleedT = cbtBleedSecondsForStacks(rn->bleedStacks);
+    rn->alert = 1.0f;
+    spawnBlood(rn->curX, rn->curY, 0.16f);
+    spawnBlood(rn->curX, rn->curY, 0.12f);
+    // Flucht: Startle-Vektor vom Spieler weg (wie Nahkampf).
+    float dx = rn->curX - playerX, dy = rn->curY - playerY;
+    float d = sqrtf(dx * dx + dy * dy);
+    if (d < 0.001f) { dx = 0.0f; dy = 1.0f; d = 1.0f; }
+    rn->startled = true;
+    rn->startleX = rn->curX + dx / d * 2.2f;
+    rn->startleY = rn->curY + dy / d * 2.2f;
+    if (rn->startleX < -13.2f) rn->startleX = -13.2f;
+    if (rn->startleX > 13.2f) rn->startleX = 13.2f;
+    if (rn->startleY < -7.2f) rn->startleY = -7.2f;
+    if (rn->startleY > 7.2f) rn->startleY = 7.2f;
+    // Groll gegen den Spieler: STOERUNG Sev 1 (+6 Stimmung) je Treffer.
+    mobAdapterProvoke(MOB_KIND_DISTURBANCE, rn->curX, rn->curY, 1);
+    if (idx >= 0 && idx < MOB_MAX_NPCS) {
+        float g = gMobState.grudge[idx] + 12.0f + kGhostHitDmg * 0.25f;
+        gMobState.grudge[idx] = g > 100.0f ? 100.0f : g;
+    }
+    ghostRegisterHit(u);
+    if (first) {
+        char l2[44];
+        snprintf(l2, sizeof(l2), "%s FLIEHT - KNUEPPEL AUS LICHT", rn->name);
+        showMsg("GEIST HAT IHN GEFUNDEN", l2, "", "",
+                255, 170, 80, 2.6f, false);
+        if (!u->complained) { // 40 %: Beschwerde "Geister im Schlafraum"
+            u->complained = 1;
+            if (ghostRollPct(&ghostMgr) < 40 && complaintCount < 6) {
+                complaints[complaintCount].resIdx = idx;
+                complaints[complaintCount].anzeige = false;
+                complaintCount++;
+                rn->complaintsWeek++;
+                lastComplaintAt = gameClock;
+                printf("ghost complaint resident=%s\n", rn->name);
+                fflush(stdout);
+            }
+        }
+        if (!ghostWitnessDone[slot]) { // Zeuge wirft sich zu Boden (Optik)
+            ghostWitnessDone[slot] = 1;
+            int bestW = -1;
+            float bestWD = 64.0f;
+            for (int i = 0; i < numNpcs; i++) {
+                Npc *w = &npcs[i];
+                if (i == idx || w->kind != NPC_RESIDENT || !w->joined
+                    || w->dead || w->hp <= 0.0f) continue;
+                float wx = w->curX - rn->curX, wy = w->curY - rn->curY;
+                float wd = wx * wx + wy * wy;
+                if (wd < bestWD) { bestWD = wd; bestW = i; }
+            }
+            if (bestW >= 0 && ghostRollPct(&ghostMgr) < 50) {
+                Npc *w = &npcs[bestW];
+                float wx = w->curX - ghostX[slot], wy = w->curY - ghostY[slot];
+                float wd = sqrtf(wx * wx + wy * wy);
+                if (wd < 0.001f) { wx = 0.0f; wy = 1.0f; wd = 1.0f; }
+                w->startled = true;
+                w->startleX = w->curX + wx / wd * 1.8f;
+                w->startleY = w->curY + wy / wd * 1.8f;
+                if (w->startleX < -13.2f) w->startleX = -13.2f;
+                if (w->startleX > 13.2f) w->startleX = 13.2f;
+                if (w->startleY < -7.2f) w->startleY = -7.2f;
+                if (w->startleY > 7.2f) w->startleY = 7.2f;
+                printf("ghost witness drops resident=%s\n", w->name);
+                fflush(stdout);
+            }
+        }
+    }
+    if (ko) {
+        // Geist allein toetet nie: 1 HP, Blutung aus, 20 s am Boden.
+        rn->hp = 1.0f;
+        rn->bleedStacks = 0;
+        rn->bleedT = 0.0f;
+        rn->downT = kGhostDownSek;
+        rn->startled = false;
+        char l1[44];
+        snprintf(l1, sizeof(l1), "%s GIBT AUF", rn->name);
+        showMsg(l1, "ERSCHOPFT - STEHT IN 20 SEKUNDEN WIEDER", "", "",
+                255, 200, 120, 2.8f, false);
+        printf("ghost ko resident=%s hp=1 down=%.0f\n", rn->name,
+               (double)kGhostDownSek);
+        fflush(stdout);
+        u->target = -1;
+        u->mode = GHOST_MODE_INSPECT;
+        u->inspectT = 0.0f;
+    }
+    printf("ghost hit slot=%d npc=%d dmg=%.0f applied=%.0f hp=%.0f hits=%d ko=%d\n",
+           slot, idx, (double)kGhostHitDmg, (double)applied, (double)rn->hp,
+           u->hits, ko);
+    fflush(stdout);
+    sfxPlay(SFX_STEP_IN);
+}
+static void updateGhostTick(float dt, float elapsed) {
+    ghostEnsure();
+    int preMode[2] = {ghostMgr.u[0].mode, ghostMgr.u[1].mode};
+    int mask = 0;
+    ghostTick(&ghostMgr, dt, &mask);
+    for (int s = 0; s < 2; s++) {
+        if (!(mask & (1 << s))) continue;
+        ghostHideBoxes(s);
+        showMsg("GEIST WEG", "ER WAR NIE DA - NUR BLAU IM KOPF", "", "",
+                140, 230, 190, 2.6f, false);
+        printf("ghost gone slot=%d was_mode=%d inspect=%d\n", s, preMode[s],
+               preMode[s] == GHOST_MODE_INSPECT ? 1 : 0);
+        fflush(stdout);
+    }
+    // KO-Bewohner stehen nach 20 s wieder (wie downNpcPerson, 60 HP).
+    for (int i = 0; i < numNpcs; i++) {
+        Npc *r = &npcs[i];
+        if (r->kind != NPC_RESIDENT || r->dead || !(r->downT > 0.0f)) continue;
+        r->downT -= dt;
+        if (r->downT <= 0.0f) {
+            r->downT = 0.0f;
+            r->hp = 60.0f;
+            printf("ghost down stand resident=%s hp=60\n", r->name);
+            fflush(stdout);
+        }
+    }
+    for (int s = 0; s < 2; s++) {
+        GhostUnit *u = &ghostMgr.u[s];
+        if (!u->active) { ghostHideBoxes(s); continue; }
+        ghostEnsureBoxes(s);
+        // Ziel-Validity je Modus; ungueltig -> neu waehlen.
+        int valid = 1;
+        Npc *tn = NULL;
+        if (u->target >= 0 && u->target < numNpcs) tn = &npcs[u->target];
+        if (u->mode == GHOST_MODE_ATTACK) {
+            if (tn == NULL || tn->kind != NPC_RESIDENT || !tn->joined
+                || tn->dead || tn->hp <= 0.0f || tn->downT > 0.0f
+                || (westeActive && u->target == westeNpc)
+                || tn->demenz || (cbtBoutActive && u->target == cbtBoutNpc)
+                || ghostClaimedBy(&ghostMgr, u->target, s)) valid = 0;
+        } else if (u->mode == GHOST_MODE_CIRCLE) {
+            if (tn == NULL || !westeActive || u->target != westeNpc) valid = 0;
+        } else if (u->mode == GHOST_MODE_SWING) {
+            if (tn == NULL || !tn->demenz) valid = 0;
+        } else if (u->mode == GHOST_MODE_WAIT) {
+            if (tn == NULL || !cbtBoutActive || u->target != cbtBoutNpc) valid = 0;
+        }
+        if (!valid && (u->mode == GHOST_MODE_ATTACK || u->mode == GHOST_MODE_CIRCLE
+                       || u->mode == GHOST_MODE_SWING || u->mode == GHOST_MODE_WAIT)) {
+            GhostPick pk = ghostRepICk(s);
+            ghostAssignPick(s, &pk);
+            tn = (u->target >= 0 && u->target < numNpcs) ? &npcs[u->target] : NULL;
+        }
+        float yaw = playerYaw;
+        if (u->mode == GHOST_MODE_ATTACK && tn != NULL) {
+            float d = ghostMoveToward(s, tn->curX, tn->curY, dt, kGhostSpeed);
+            yaw = atan2f(tn->curY - ghostY[s], tn->curX - ghostX[s]);
+            if (d < 1.3f && u->hitCd <= 0.0f) ghostHitResident(s, u->target);
+        } else if (u->mode == GHOST_MODE_CIRCLE && tn != NULL) {
+            float ang = elapsed * 1.5f + (float)s * 2.1f;
+            float tx = tn->curX + cosf(ang) * 1.8f;
+            float ty = tn->curY + sinf(ang) * 1.8f;
+            ghostMoveToward(s, tx, ty, dt, kGhostSpeed + 0.6f);
+            yaw = atan2f(tn->curY - ghostY[s], tn->curX - ghostX[s]);
+        } else if (u->mode == GHOST_MODE_SWING && tn != NULL) {
+            float d = ghostMoveToward(s, tn->curX, tn->curY, dt, kGhostSpeed);
+            yaw = atan2f(tn->curY - ghostY[s], tn->curX - ghostX[s]);
+            if (d < 1.0f) { // schwingt vorbei, kein Schaden
+                printf("ghost swingby demenz npc=%d\n", u->target);
+                fflush(stdout);
+                u->mode = GHOST_MODE_INSPECT;
+                u->inspectT = 0.0f;
+                u->target = -1;
+            }
+        } else if (u->mode == GHOST_MODE_WAIT) {
+            // Ringrand: 2,2 m neben dem Ringmittelpunkt, zum Ring zeigend.
+            float tx = kCbtRingX + 2.2f, ty = kCbtRingY;
+            ghostMoveToward(s, tx, ty, dt, kGhostSpeed);
+            yaw = atan2f(kCbtRingY - ghostY[s], kCbtRingX - ghostX[s]);
+        } else { // INSPECT: langsam um den Spieler kreisen (Szene ansehen)
+            float ang = elapsed * 0.7f + (float)s * 2.4f;
+            float tx = playerX + cosf(ang) * 1.5f;
+            float ty = playerY + sinf(ang) * 1.5f;
+            ghostMoveToward(s, tx, ty, dt, kGhostSpeed * 0.6f);
+            yaw = atan2f(playerY - ghostY[s], playerX - ghostX[s]);
+        }
+        ghostPoseBoxes(s, elapsed, yaw);
+    }
+}
+static void razorFinishCut() {
+    razorChanActive = 0; razorChanProg = 0.0f; razorSfxStage = 0; razorDropDone = 0;
+    int witness = 0;
+    for (int i = 0; i < numNpcs; i++) {
+        if (npcs[i].dead) continue;
+        float dx = playerX - npcs[i].curX, dy = playerY - npcs[i].curY;
+        if (dx * dx + dy * dy <= 16.0f) { witness = 1; break; }
+    }
+    if (witness) razorTryWitness(&razorSt);
+    RazorFlags cf;
+    if (!razorCut(&razorSt, playerHp, &cf)) {
+        printf("razor cut blocked cd cuts=%d\n", razorSt.cuts);
+        fflush(stdout);
+        return;
+    }
+    hurtPlayer(cf.cutDmg, playerX, playerY, "RITZEN"); // kein Fremd-Schaden/Notoriety
+    char l3[44];
+    snprintf(l3, sizeof(l3), "NARBE NUMMER %d", razorSt.cuts);
+    const char *l4 = "";
+    if (cf.doctorNote) l4 = "ARZT NOTIERT: VIELE KLEINE SCHNITTE";
+    else if (cf.tremorWarn) l4 = "HAND ZITTERT - ZIEL GENAUER HINSEHEN";
+    showMsg("SCHNITT SITZT", "BLUTUNG 8 SEKUNDEN - VERBAND HILFT", l3, l4,
+            255, 90, 90, 2.6f, false);
+    audioTone(2);
+    razorPulseT = 0.9f;
+    printf("razor cut cuts=%d dmg=%.0f session=%d tremor=%.2f stacks=%d hp=%.0f blood=%d witness=%d\n",
+           razorSt.cuts, (double)cf.cutDmg, cf.session, (double)razorSt.tremor,
+           razorSt.bleedStacks, (double)playerHp, razorSt.bloodDirty, witness);
+    fflush(stdout);
+    ghostOnCut(cf.session); // GHOST: jeder 3. Session-Schnitt ruft ggf. einen Geist
+    saveCheckpoint();
+}
+static void updateRazorTick(float dt, uint32 pressed, uint32 buttons) {
+    RazorFlags fl;
+    razorTick(&razorSt, dt, &fl);
+    if (fl.bleedDps > 0.0f) { // Blutung ueber den 8-HP-Deckel (kein KO allein)
+        float room = playerHp - kRazorFloorHp;
+        if (room < 0.0f) room = 0.0f;
+        float dmg = fl.bleedDps * dt;
+        if (dmg > room) dmg = room;
+        if (dmg > 0.0f) { playerHp -= dmg; playerLastHurtAt = gameClock; }
+    }
+    if (fl.tremorWarn)
+        showMsg("HAND ZITTERT - ZIEL GENAUER HINSEHEN", "ZIELRUNDE UND KANAL LAAHMER",
+                "", "", 255, 200, 120, 2.2f, false);
+    if (fl.doctorNote)
+        showMsg("ARZT NOTIERT: VIELE KLEINE SCHNITTE", "VERBAND HILFT GEGEN BLUTUNG",
+                "", "", 255, 200, 120, 2.2f, false);
+    {   // Dusche (Tagesstation) waescht die Blutspur wie bei Roulette
+        float dx = playerX - kTagesX[3], dy = playerY - kTagesY[3];
+        if (dx * dx + dy * dy < 4.0f && razorWash(&razorSt)) {
+            printf("razor wash shower blood cleared\n");
+            fflush(stdout);
+        }
+    }
+    if (razorPulseT > 0.0f) razorPulseT -= dt;
+    if (razorChanActive) {
+        int cancel = razorBlockedNow() || (pressed & (uint32)sk::PADCIRCLE) != 0
+                     || h518dfMove518();
+        if (razorHoldMode && !(buttons & (uint32)sk::PADSQUARE)) cancel = 1;
+        if (cancel) { // kein halber Schnitt: Fortschritt verfaellt
+            float lostProg = razorChanProg;
+            razorChanActive = 0; razorChanProg = 0.0f; razorSfxStage = 0;
+            razorDropDone = 0;
+            printf("razor channel cancelled prog=%.2f\n", (double)lostProg);
+            fflush(stdout);
+            audioTone(2);
+        } else {
+            if (subCoughFactor() > 0.0f)
+                razorChanProg += dt * razorChannelFactor(&razorSt) / kRazorChanSek;
+            actionAnimT = 0.2f;
+            float tt = razorChanProg * kRazorChanSek;
+            if (razorSfxStage < 1 && tt >= 0.3f) {
+                razorSfxStage = 1; sfxPlay(SFX_STEP);
+            }
+            if (razorSfxStage < 2 && tt >= 0.65f) {
+                razorSfxStage = 2; sfxPlay(SFX_STEP_IN);
+            }
+            if (!razorDropDone && razorChanProg >= 0.72f) {
+                razorDropDone = 1;
+                V3d right, up, at;
+                yawBasis(playerYaw, &right, &up, &at);
+                spawnBlood(playerX + at.x * 0.45f, playerY + at.y * 0.45f, 0.06f);
+                spawnBlood(playerX + at.x * 0.30f + right.x * 0.20f,
+                           playerY + at.y * 0.30f + right.y * 0.20f, 0.05f);
+                spawnBlood(playerX + at.x * 0.30f - right.x * 0.20f,
+                           playerY + at.y * 0.30f - right.y * 0.20f, 0.05f);
+            }
+            if (razorChanProg >= 1.0f) razorFinishCut();
+        }
+    }
+    razorPoseThirdPerson();
+}
 static void updateGame(float dt, float elapsed) {
     p504FrameBegin(dt); // 504-AKTEURE: Budget + Akteur-Gitter je Bild
 
@@ -23993,7 +25228,7 @@ static void updateGame(float dt, float elapsed) {
     neben499FrameHook(dt, pressed); // 499-NEBENAKTIVITAETEN
     mobAdapterUpdate(dt); // GTA-MOB: Meute-Takt, Beruhigung, Banner
     if (invCoffeeT > 0.0f) invCoffeeT -= dt;
-    for (int i = 0; i < 8; i++) { // Welt-Pickups nach 180 s sanft zurueck
+    for (int i = 0; i < 9; i++) { // Welt-Pickups nach 180 s sanft zurueck (Rasier 240 s)
         if (!invPickups[i].taken) continue;
         invPickups[i].respawnT -= dt;
         if (invPickups[i].respawnT <= 0.0f) {
@@ -24129,6 +25364,18 @@ static void updateGame(float dt, float elapsed) {
     updateRouletteEvent(dt, elapsed, pressed);
     updateBedArsonTick(dt, elapsed, buttons); // Feature d-beds: Brand-Regeln + Optik je Frame
     updateWealthDay(dt);
+    updateSubstanceTick(dt, pressed); // SUBSTANCE: Pegel/Rauch/Kanaele je Frame
+    updateRazorTick(dt, pressed, buttons); // RAZOR: Ritz-Kanal/Blutung/Tremor je Frame
+    updateGhostTick(dt, elapsed); // GHOST: Geist-Flug/Kampf/Boxen je Frame (transient)
+    if (safeShotT > 0.0f) { // Luftschuss-Fenster: 30 s Ruhe setzt die Serie zurueck
+        safeShotT -= dt;
+        if (safeShotT <= 0.0f) {
+            safeShotT = 0.0f;
+            if (safeShotStreak > 0) printf("shot safe streak reset streak=%d\n", safeShotStreak);
+            safeShotStreak = 0;
+            airStarGiven = 0;
+        }
+    }
     // Reload runs down in the background while playing.
     if (reloading) {
         reloadTimer -= dt;
@@ -24354,6 +25601,38 @@ static void updateGame(float dt, float elapsed) {
         playerBunnyBoostT -= dt;
         if (playerBunnyBoostT <= 0.0f) playerBunnyChain = 0;
     }
+    // SUBSTANCE-Shopwahl: LINKS/RECHTS waehlt an Markt/Tank die Ware.
+    // Nur am Kaufpunkt; sonst scrollt D-Pad wie bisher das Inventar.
+    if (!drivingBulli && !jumpBound && ((pressed & (uint32)sk::PADLEFT) != 0 || (pressed & (uint32)sk::PADRIGHT) != 0)) {
+        int subDir518 = (pressed & (uint32)sk::PADRIGHT) != 0 ? 1 : -1;
+        float mdx518 = playerX - 11.0f, mdy518 = playerY + 41.4f;
+        float tdx518 = playerX - 20.0f, tdy518 = playerY + 25.2f;
+        if (mdx518 * mdx518 + mdy518 * mdy518 < 3.61f) {
+            subNahSel = (subNahSel + subDir518 + 3) % 3;
+            const char *wn518 = subNahSel == 0 ? "SCHACHTEL" : subNahSel == 1 ? "BIER" : "VERBANDSKASTEN";
+            int wp518 = subNahSel == 0 ? cfgZigKosten : subNahSel == 1 ? cfgBierKosten : cfgMarktVerband;
+            char wl518[44];
+            snprintf(wl518, sizeof(wl518), "%s %d EUR - VIERECK KAUFT", wn518, wp518);
+            showMsg("NAHVERSORGER WAHL", wl518, "LINKS/RECHTS WAEHLT - R3 ESSEN", "",
+                    180, 220, 255, 2.0f, false);
+            printf("substance shop select nah sel=%d\n", subNahSel);
+            fflush(stdout);
+            audioTone(0);
+            pressed &= ~((uint32)sk::PADLEFT | (uint32)sk::PADRIGHT);
+        } else if (tdx518 * tdx518 + tdy518 * tdy518 < 3.61f) {
+            subTankSel = (subTankSel + subDir518 + 2) % 2;
+            const char *wn518 = subTankSel == 0 ? "BIER" : "WODKA";
+            int wp518 = subTankSel == 0 ? cfgBierKosten : cfgWodkaKosten;
+            char wl518[44];
+            snprintf(wl518, sizeof(wl518), "%s %d EUR - VIERECK KAUFT", wn518, wp518);
+            showMsg("TANKSTELLE WAHL", wl518, "LINKS/RECHTS WAEHLT - R3 SPRIT", "",
+                    180, 220, 255, 2.0f, false);
+            printf("substance shop select tank sel=%d\n", subTankSel);
+            fflush(stdout);
+            audioTone(0);
+            pressed &= ~((uint32)sk::PADLEFT | (uint32)sk::PADRIGHT);
+        }
+    }
     // D-Pad scrollt im Spiel durchs Inventar (unten weiter,
     // oben zurueck) statt zu laufen; Auswahl + Anzahl als
     // Meldung, Benutzen weiter im Pause-Inventar (START).
@@ -24444,19 +25723,25 @@ static void updateGame(float dt, float elapsed) {
     // Kaffee-Boost: 15 s Sprint ohne Ausdauer-Verbrauch.
     bool coffeeBoost = invCoffeeT > 0.0f;
     sprinting = moving && (((buttons & (uint32)sk::PADL3) != 0 && stamina > 0.02f) || coffeeBoost);
+    float stamBefore518 = stamina;
     stamina = h518bcStaminaStep(stamina, sprinting ? 1 : 0, coffeeBoost ? 1 : 0, moving ? 1 : 0, dt); // 518b: 6,5 s Vorrat, Regen 0,38/0,5
+    if (!sprinting && stamina > stamBefore518) { float subRegenF = subSt.fatigueT > 0.0f ? 0.65f : (subSt.smokeT > 0.0f ? 0.8f : 1.0f); stamina = stamBefore518 + (stamina - stamBefore518) * subRegenF; } // SUBSTANCE: Kippe/Kette daempft Ausdauer-Regen
     float pStepX = 0.0f, pStepY = 0.0f;
     float startX481 = playerX, startY481 = playerY; // 392-WAND HOOK: Laufschritt fuer Teilschritte unten
     if (moving && !drivingBulli && entering489<0) {
         float mvYaw518 = thirdPerson ? h518CamYaw(playerYaw) : playerYaw; // 518a: kamerarelativ laufen
         float c = cosf(mvYaw518), s = sinf(mvYaw518);
         float spd = sprinting ? cfgSprintTempo : cfgWalkTempo; // ruhiges Tempo zu Fuss (CFG lauf_tempo/sprint_tempo)
+        if (sprinting && subSt.smokeT > 0.0f) spd *= 0.9f; // SUBSTANCE: Kippe -10% Sprint
+        if (sprinting && subSt.hangoverT > 0.0f && spd > 4.4f) spd = 4.4f; // SUBSTANCE: Kater-Sprintdeckel 4,4
         if (playerBunnyBoostT > 0.0f) // Bunny-Hop-Kette: Tempo faellt nicht auf dem Boden ein
             spd *= 1.0f + 0.12f * (float)playerBunnyChain;
         // forward (c, s), right (s, -c) wie der Renderer (viewRight):
         // Stick rechts (strafe > 0) muss bildschirmrechts laufen.
         pStepX = (c * fwd + s * strafe) * spd * dt;
         pStepY = (s * fwd - c * strafe) * spd * dt;
+        if (subStageNow() >= 3) { pStepX += sinf(gameClock * 11.0f) * 0.12f * spd * dt; pStepY += cosf(gameClock * 9.0f) * 0.12f * spd * dt; } // SUBSTANCE: Steuerungsrauschen Stufe 3+
+        if (subStageNow() >= 2) { float lat518 = sinf(gameClock * 0.8f) * 0.3f * dt; pStepX += s * lat518; pStepY += -c * lat518; } // SUBSTANCE: Laufdrift 0,3 m/s
         if (pStepX * pStepX + pStepY * pStepY > 0.00000001f) // 518a: Figur dreht weich zur Laufrichtung
             playerYaw = h518TurnToward(playerYaw, atan2f(pStepY, pStepX), dt, 9.0f);
         playerX += pStepX;
@@ -24638,6 +25923,14 @@ static void updateGame(float dt, float elapsed) {
                     170, 230, 255, 3.0f, false);
             printf("roulette stake cycled idx=%d stake=%d auf=%s\n",
                    rouletteStakeIdx, stake, kRouletteBetName[rouletteBet]);
+        } else if (bdx * bdx + bdy * bdy < 12.25f && subStageNow() >= 3) {
+            char bl1[44];
+            snprintf(bl1, sizeof(bl1), "PEGEL %.0f - BULLI BLEIBT", (double)subSt.alkPeg);
+            showMsg("ZU BESOFFEN FUERS FAHREN", bl1, "ERST NUECHTERN WERDEN", "",
+                    255, 140, 80, 2.5f, false);
+            printf("substance drive denied stage=%d peg=%.0f\n", subStageNow(), (double)subSt.alkPeg);
+            fflush(stdout);
+            audioTone(2);
         } else if (bdx * bdx + bdy * bdy < 12.25f) {
             drivingBulli = true; bulliLook=0; pakRadioMode=ahpRadioMode;
             bulliDoorT509 = 0.55f; // 509: Einstiegstuer (links) schwenkt
@@ -24651,6 +25944,7 @@ static void updateGame(float dt, float elapsed) {
             playerX = bulliX; playerY = bulliY; playerYaw = bulliYaw;
             showMsg("BULLI GESTARTET", "R2/KREUZ GAS - L2/VIERECK BREMSE",
                     "DREIECK=AUSSTEIGEN", "", 120, 255, 140, 3.0f, false);
+            if (subStageNow() >= 2) showMsg("HERMANN FAEHRT MIT", "ER KENNT DEN WEG", "", "", 255, 210, 120, 2.5f, false); // SUBSTANCE: Beifahrer-Gag ab Stufe 2
             printf("bulli enter tank=%.0f cargo=%d/%d\n", bulliTank, bulliCargo, bulliMaxLoad());
             if (bulliCargo > 0) missionVoiceMid(2); // Ware geladen: Zwischenstand
             fflush(stdout);
@@ -24729,12 +26023,24 @@ static void updateGame(float dt, float elapsed) {
                 printf("shot huntunit ammo=%d\n", playerAmmo); fflush(stdout);
             } else
             if (res == SHOT_SAFE) {
+                // Luftschuss-Staffel (Chunk 3, P1-1): ab 4 in 30 s
+                // genau 1 Stern je Serie (Deckel nie ueber 1 durch
+                // Luftschuesse allein). Treffer/30 s Ruhe resetten.
+                safeShotStreak++;
+                safeShotT = 30.0f;
+                if (airShotNotoriety(safeShotStreak) == 1 && !airStarGiven) {
+                    airStarGiven = 1;
+                    addNotoriety(1, "LUFTSCHUSS");
+                }
                 wanted490Event(W490_SHOT,playerX,playerY);
                 showMsg("SCHUSS IN SICHERE RICHTUNG",
                         "KEINE PERSON GETROFFEN", "", "",
                         120, 220, 255, 2.5f, false);
-                printf("shot safe no person ammo=%d\n", playerAmmo);
+                printf("shot safe no person ammo=%d streak=%d stars=%d air_stars=%d\n",
+                       playerAmmo, safeShotStreak, notorietyStars,
+                       airShotNotoriety(safeShotStreak));
             } else if (res == SHOT_WASTE) {
+                safeShotStreak = 0; safeShotT = 0.0f; airStarGiven = 0; // Treffer bricht die Serie
                 // Jeder Mensch ist verletzbar: Bewohner verbluten und
                 // sterben (Leiche/Muellabfuhr), Polizei/Personal/Dorf
                 // fallen um und stehen wieder auf. Staatsbuerger-
@@ -24859,6 +26165,7 @@ static void updateGame(float dt, float elapsed) {
         Npc *n = &npcs[i];
         if (n->stunT > 0.0f) n->stunT -= dt; // COMBAT-EXPANSION: Schocker-Betaeubung
         if (n->dead) continue;
+        if (n->kind == NPC_RESIDENT && n->downT > 0.0f) { n->bleedStacks = 0; n->bleedT = 0.0f; continue; } // GHOST: KO-Bewohner blutet nicht weiter (Geist allein toetet nie)
         if (n->bleedT <= 0.0f) { n->bleedStacks = 0; continue; }
         n->bleedT -= dt;
         // Messer-Blutung stapelt (2,2 HP/s je Stapel), sonst wie bisher 5/s
@@ -24882,8 +26189,8 @@ static void updateGame(float dt, float elapsed) {
             for (int i = 0; i < 6; i++) wasteActive[i] = false;
             wasteCount = 0;
             printf("corpse removed resident=%s waste=0\n", c->name);
-            showMsg("ABGEHOLT", "ASYLANT ALS SPERRMUEL ENTSORGT", "", "",
-                    120, 255, 140, 3.0f, false);
+            showMsg("ABGEHOLT", "ASYLANT ALS SPERRMUEL ENTSORGT", "SPERRMUELL WIE BESTELLT", "",
+                    120, 255, 140, 3.0f, false); // Chunk 3: Zweitzeile (Gebuehr bleibt 10 EUR)
             luaEvent("muellabfuhr_done", corpseCallNpc, kMuellFee);
             audioTone(1);
             corpseCallNpc = -1;
@@ -24940,8 +26247,10 @@ static void updateGame(float dt, float elapsed) {
     if (!drivingBulli && paperChannelNpc < 0 && tagesChannel < 0
         && (pressed & (uint32)sk::PADCIRCLE)) {
         float bx = playerX + 2.5f, by = playerY + 39.8f; // Baumarkt-Theke
-        if (sqrtf(bx * bx + by * by) < 1.9f)
-            buyBaumarktWeapon(baumarktWaffSel ? 2 : 1);
+        if (sqrtf(bx * bx + by * by) < 1.9f) {
+            if (baumarktWaffSel == 2) buyRazorBaumarkt(); // Chunk 2: Rasiermesser
+            else buyBaumarktWeapon(baumarktWaffSel ? 2 : 1);
+        }
     }
     // --- SQUARE-Prioritaetskette: genau EINE Aktion je Druck ---------
     // 1 Beschwerde zahlen, 2 Baumarkt-Werkzeug, 3 Besen, 4 Knoblauch,
@@ -24994,21 +26303,22 @@ static void updateGame(float dt, float elapsed) {
     }
     if (!squareUsed && (pressed & (uint32)sk::PADSQUARE)
         && paperChannelNpc < 0 && tagesChannel < 0 && seminarChannel < 0) {
-        float sdx, sdy;
-        if (stressStatus == 1) {
-            sdx = playerX - 11.0f; sdy = playerY + 41.4f; // Markt-Kasse
-            if (sqrtf(sdx * sdx + sdy * sdy) < 1.9f) {
-                buySupply(1);
-                squareUsed = true;
-            }
-        } else if (stressStatus == 2) {
-            sdx = playerX - 20.0f; sdy = playerY + 25.2f; // Tank-Zapfsaeule im Shop
-            if (sqrtf(sdx * sdx + sdy * sdy) < 1.9f) {
-                buySupply(2);
-                squareUsed = true;
-            }
+        float mdx2 = playerX - 11.0f, mdy2 = playerY + 41.4f; // Markt-Kasse
+        float sdx2 = playerX - 20.0f, sdy2 = playerY + 25.2f; // Tank-Zapfsaeule im Shop
+        if (sqrtf(mdx2 * mdx2 + mdy2 * mdy2) < 1.9f) {
+            if (subNahSel == 0) buySupply(1); // Schachtel ueber den Entzugs-Kaufweg
+            else if (subNahSel == 1) buySupply(2); // Bier (Nahversorger)
+            else villageBuy(2, 1); // Verbandskasten wie bisher
+            squareUsed = true;
+        } else if (sqrtf(sdx2 * sdx2 + sdy2 * sdy2) < 1.9f) {
+            if (subTankSel == 0) buySupply(2); // Bier (Tankstelle)
+            else subBuyDrink(3); // Wodka (Tankstelle)
+            squareUsed = true;
         }
     }
+    // SUBSTANCE-Kauf (Chunk 1): VIERECK kauft die D-Pad-Wahl, ohne Gate.
+    // Nahversorger: Schachtel/Bier/Verband (R3 bleibt Essen).
+    // Tankstelle: Bier/Wodka (R3 bleibt Sprit). Bier an beiden Orten.
     if (!squareUsed && !hasBroom && (pressed & (uint32)sk::PADSQUARE)) {
         float dx = playerX + 0.4f, dy = playerY - 4.9f;
         if (sqrtf(dx * dx + dy * dy) < 1.9f) {
@@ -25039,13 +26349,14 @@ static void updateGame(float dt, float elapsed) {
     // der Zaehler steigt, die Stelle ist 180 s leer (Respawn oben).
     if (!squareUsed && (pressed & (uint32)sk::PADSQUARE)
         && paperChannelNpc < 0 && tagesChannel < 0 && !drivingBulli) {
-        for (int i = 0; i < 8; i++) {
+        for (int i = 0; i < 9; i++) {
             if (invPickups[i].taken) continue;
             float dx = playerX - invPickups[i].x;
             float dy = playerY - invPickups[i].y;
             if (dx * dx + dy * dy > 1.69f) continue;
             invPickups[i].taken = true;
-            invPickups[i].respawnT = 180.0f;
+            invPickups[i].respawnT = invPickups[i].item == INV_RASIER
+                ? kRazorPickupRespawnSek : 180.0f;
             if (invPickups[i].cpu >= 0) { hideCpuBox(invPickups[i].cpu); for (int pk508 = 1; pk508 < invPickupParts508[i] && invPickups[i].cpu + pk508 < numCpuBoxes; pk508++) cpuBoxes[invPickups[i].cpu + pk508].hidden = 1; } // 508 A1: Teil 0 per hideCpuBox (cen), Teile>=1 nur hidden
             int item = invPickups[i].item;
             invCount[item]++;
@@ -25142,12 +26453,16 @@ static void updateGame(float dt, float elapsed) {
         && (!williShopOpen && (pressed & ((uint32)sk::PADLEFT | (uint32)sk::PADRIGHT)))) {
         float bx = playerX + 2.5f, by = playerY + 39.8f; // Baumarkt-Theke
         if (sqrtf(bx * bx + by * by) < 1.9f) {
-            baumarktWaffSel = baumarktWaffSel ? 0 : 1;
-            int slot = baumarktWaffSel ? 2 : 1;
-            int price = slot == 1 ? cfgPreisMesser : cfgPreisSchlaeger;
+            baumarktWaffSel = (baumarktWaffSel + 1) % 3; // 0 Messer, 1 Schlaeger, 2 Rasier
+            int slot = baumarktWaffSel == 2 ? 0 : (baumarktWaffSel ? 2 : 1);
+            int price = baumarktWaffSel == 2 ? cfgRasierKosten
+                        : (slot == 1 ? cfgPreisMesser : cfgPreisSchlaeger);
             char l1[44], l2[44];
-            snprintf(l1, sizeof(l1), "BAUMARKT WAFFE: %s", kWeaponName[slot]);
-            if (weaponOwnedSlot(slot)) strcpy(l2, "SCHON IM INVENTAR");
+            snprintf(l1, sizeof(l1), "BAUMARKT WAFFE: %s",
+                     baumarktWaffSel == 2 ? "RASIERMESSER" : kWeaponName[slot]);
+            if (baumarktWaffSel == 2 && invCount[INV_RASIER] > 0)
+                snprintf(l2, sizeof(l2), "SCHON IM INVENTAR X%d", invCount[INV_RASIER]);
+            else if (baumarktWaffSel != 2 && weaponOwnedSlot(slot)) strcpy(l2, "SCHON IM INVENTAR");
             else snprintf(l2, sizeof(l2), "PREIS %d EUR - KREIS = KAUFEN", price);
             showMsg(l1, l2, "L/R = WECHSELN", "", 255, 210, 90, 2.2f, false);
             printf("baumarkt weapon select slot=%d price=%d\n", slot, price);
@@ -25445,14 +26760,41 @@ static void updateGame(float dt, float elapsed) {
                     bedArsonApplyEvents(bedEvs, bedN);
                 }
             } else if (bedS.st[bedIdx] == BED_INTAKT && (buttons & (uint32)sk::PADSQUARE)) {
-                bedArsonHoldTick(&bedS, bedIdx, dt, bedEvs, &bedN);
+                float bedDt = dt * (subSt.smokeT > 0.0f ? (1.0f / 0.6f) : 1.0f); // SUBSTANCE: Kippe Haltezeit x0,6 (Adapter-Dt)
+                int ebPct = subEigenbrandPct(&subSt);
+                int bedIgn = bedArsonHoldTick(&bedS, bedIdx, bedDt, bedEvs, &bedN);
                 if (bedN > 0) bedArsonApplyEvents(bedEvs, bedN);
+                if (bedIgn && ebPct > 0 && subRollPct(&subSt) < ebPct) { // SUBSTANCE: Eigenbrand
+                    subSt.smokeT = 0.0f;
+                    hurtPlayer(5.0f, playerX, playerY, "KIPPE");
+                    showMsg("KIPPE IM AERMEL", "MATTE BLEIBT KALT - DU AUCH BALD", "", "",
+                            255, 150, 60, 3.0f, false);
+                    printf("substance eigenbrand pct=%d hp=%.0f\n", ebPct, (double)playerHp);
+                    fflush(stdout);
+                }
                 squareUsed = true; // Halten gehoert dem Feuer, nicht der Rest-Kette
             } else if (!(buttons & (uint32)sk::PADSQUARE)) {
                 bedArsonHoldReset(&bedS);
             }
         }
     }
+    // --- Ritzen (Chunk 2): QUADRAT halten, letzte Prioritaet der Kette ---
+    // Alle Kontext-Aktionen oben (Beschwerde, Besen/Pickups, Bett,
+    // Entwaffnen, Synagogen-Abwehr, Kartoffel, Weste) haben squareUsed
+    // gesetzt oder sperren ueber razorBlockedNow; sonst startet hier
+    // der 0,9-s-Haltekanal (Loslassen/Laufen bricht im Razor-Tick ab).
+    if (!squareUsed && !razorChanActive && razorHasItem()
+        && (buttons & (uint32)sk::PADSQUARE) && !razorBlockedNow()
+        && !repellingNow && !potatoHeld) {
+        razorChanActive = 1;
+        razorChanProg = 0.0f;
+        razorHoldMode = 1;
+        razorSfxStage = 0;
+        razorDropDone = 0;
+        squareUsed = true;
+        printf("razor channel start mode=hold cuts=%d tremor=%.2f\n",
+               razorSt.cuts, (double)razorSt.tremor);
+        fflush(stdout);
     // Passive delayed noticing for armed officers near the player.
     for (int i = 0; i < numNpcs; i++) {
         Npc *n = &npcs[i];
@@ -25954,7 +27296,10 @@ static void updateGame(float dt, float elapsed) {
     }
     else if (nearBuyTyp >= 0 && nearBuyTyp == 1) {
         char hb[56];
-        if ((!hasMesser || !hasSchlaeger) && ((int)(elapsed / 4.0f) % 2) == 1) {
+        if (baumarktWaffSel == 2) {
+            snprintf(hb, sizeof(hb), "WAFFE SEL=RASIERMESSER %dEUR KREIS=KAUFEN",
+                     cfgRasierKosten);
+        } else if ((!hasMesser || !hasSchlaeger) && ((int)(elapsed / 4.0f) % 2) == 1) {
             snprintf(hb, sizeof(hb), "WAFFE SEL=%s %dEUR KREIS=KAUFEN",
                      baumarktWaffSel ? "SCHLAEGER" : "MESSER",
                      baumarktWaffSel ? cfgPreisSchlaeger : cfgPreisMesser);
@@ -25967,13 +27312,27 @@ static void updateGame(float dt, float elapsed) {
         }
         strcpy(hintText, hb);
     }
-    else if (nearTankstelleShop() && nearBuyTyp == 3)
-        strcpy(hintText, "DREIECK: BULLI-UMBAU WAHLEN - R3: SPRIT");
+    else if (nearTankstelleShop() && nearBuyTyp == 3) {
+        char hb[56];
+        snprintf(hb, sizeof(hb), "R3 SPRIT - VIERECK %s %dEUR (D-PAD WAHL)",
+                 subTankSel == 0 ? "BIER" : "WODKA",
+                 subTankSel == 0 ? cfgBierKosten : cfgWodkaKosten);
+        strcpy(hintText, hb);
+    }
     else if (nearBuyTyp >= 0) {
-        const char *buyHint = nearBuyTyp == 0 ? "R3: KREDIT NEHMEN (BANK)"
-            : nearBuyTyp == 2 ? (stressStatus == 1 ? "R3: ESSEN - VIERECK: ZIGARETTEN" : "R3: ESSEN KAUFEN (MARKT)")
-                              : (stressStatus == 2 ? "R3: SPRIT - VIERECK: ALKOHOL" : "R3: SPRIT KAUFEN (ZAPFSAEULE)");
-        strcpy(hintText, buyHint);
+        char hb[56];
+        if (nearBuyTyp == 2) {
+            const char *subWn = subNahSel == 0 ? "SCHACHTEL" : subNahSel == 1 ? "BIER" : "VERBAND";
+            int subWp = subNahSel == 0 ? cfgZigKosten : subNahSel == 1 ? cfgBierKosten : cfgMarktVerband;
+            snprintf(hb, sizeof(hb), "R3 ESSEN - VIERECK %s %dEUR", subWn, subWp);
+        } else if (nearBuyTyp == 3) {
+            snprintf(hb, sizeof(hb), "R3 SPRIT - VIERECK %s %dEUR",
+                     subTankSel == 0 ? "BIER" : "WODKA",
+                     subTankSel == 0 ? cfgBierKosten : cfgWodkaKosten);
+        } else {
+            snprintf(hb, sizeof(hb), "%s", nearBuyTyp == 0 ? "R3: KREDIT NEHMEN (BANK)" : "R3: KAUFEN");
+        }
+        strcpy(hintText, hb);
     }
     else if (nearVillageNpc >= 0) {
         char hb[56];
@@ -26204,6 +27563,8 @@ static void updateGame(float dt, float elapsed) {
             } else { tx = n->homeX; ty = n->homeY; }
         } else if (n->kind == NPC_TAXOFFICER) {
             if (!taxOfficerIn) { n->offStage = true; tx = n->homeX; ty = n->homeY; }
+        } else if (n->kind == NPC_RESIDENT && n->downT > 0.0f) {
+            tx = n->curX; ty = n->curY; // GHOST-KO: liegt, bis downT abgelaufen ist
         } else if (n->kind == NPC_RESIDENT && !n->joined) {
             n->offStage = true; tx = n->homeX; ty = n->homeY;
         } else if (n->kind == NPC_INTRUDER) {
@@ -33644,7 +35005,7 @@ static bool hud395GainFits(float moneyEndX, float gainW, float weatherX) {
 // Aktiv-Waffe als EIN Text (Name + Munition/Ladung, Zweige wie bisher).
 // ammoKind: 0 keine, 1 Bout-Ausdauer, 2 Schocker-Ladung, 3 Pistole/Nachladen.
 static void hud395WeaponText(char *dst, int cap, int *ammoKind) {
-    char ammoBuf[20];
+    char ammoBuf[36];
     ammoBuf[0] = 0;
     int kind = 0;
     if (cbtBoutActive) {
@@ -33659,6 +35020,11 @@ static void hud395WeaponText(char *dst, int cap, int *ammoKind) {
         if (reloading) strcpy(ammoBuf, " laedt");
         else snprintf(ammoBuf, sizeof(ammoBuf), " %d/%d",
                       playerAmmo, kMagSize);
+    }
+    if (subSt.zigStock > 0 || subSt.smokeT > 0.0f) { // SUBSTANCE: Kippen-Zaehler am Waffen-Text
+        char kipBuf[16];
+        snprintf(kipBuf, sizeof(kipBuf), " KIPPEN x%d", subSt.zigStock);
+        strncat(ammoBuf, kipBuf, sizeof(ammoBuf) - strlen(ammoBuf) - 1);
     }
     snprintf(dst, cap, "%s%s", (equippedSlot==CBT_BAT && spade488?"SPATEN":equippedSlot==CBT_PISTOL && shotgun488?"SCHROTFLINTE":kWeaponName[equippedSlot]), ammoBuf);
     if (ammoKind) *ammoKind = kind;
@@ -33836,6 +35202,21 @@ static void drawHud(qword_t **q) {
         return;
     }
     p42PostFxDraw(q); // GTA-PS2-GFX-P42-POSTFX HOOK: Post-FX nach der 3D-Welt, vor HUD-Elementen (max. 18 Quads)
+    if (gameState == GS_PLAY && (razorChanActive || razorPulseT > 0.0f)) { // RAZOR: Vignetten-Puls wie P42-Randstreifen
+        float pulse = razorPulseT > 0.0f ? razorPulseT / 0.9f : 0.0f;
+        if (razorChanActive) {
+            float cp = sinf(razorChanProg * 3.14159265f) * 0.45f;
+            if (cp > pulse) pulse = cp;
+        }
+        int va = (int)(pulse * 110.0f);
+        if (va > 110) va = 110;
+        if (va > 0) {
+            emitScreenQuadA(q, 0.0f, 0.0f, 640.0f, 26.0f, 60, 0, 0, va);
+            emitScreenQuadA(q, 0.0f, 422.0f, 640.0f, 26.0f, 60, 0, 0, va);
+            emitScreenQuadA(q, 0.0f, 0.0f, 26.0f, 448.0f, 60, 0, 0, va);
+            emitScreenQuadA(q, 614.0f, 0.0f, 26.0f, 448.0f, 60, 0, 0, va);
+        }
+    }
     int h512TopMid = 0; // 512: Toast oder Entdeckungs-Banner oben mittig (x180..460, y54..96) gerade sichtbar?
     if (gameState == GS_PLAY && !pauseOpen && !msgModal && !ahpPhotoOn && msgTtl<=0 && !msgSticky && !williShopOpen && !nb499ShopOpen) { // GTA-ACTIVE-HUD-PHOTO HOOK // 512 A2: 499-Laden verdeckt Toast/Banner nicht
         if (!trIsShowing()) h512TopMid = hdDrawBanner(&ahpHdState, ahpQuadA, ahpText, q) > 0; // GTA-ACTIVE-HUD-PHOTO HOOK: Entdeckungs-Banner nur im Spiel-HUD
@@ -34030,6 +35411,18 @@ static void drawHud(qword_t **q) {
         emitGlassPanel(q, 444.0f, 134.0f, 180.0f, 20.0f, 255, 110, 80); // 480-HUD: unter der Kapsel
         drawUiTextFitSh(q, 452.0f, 137.0f, tbuf, 255, 170, 130, 164.0f, 0.85f); // 480-HUD
     }
+    if (gameState == GS_PLAY && !pauseOpen
+        && (razorSt.cuts > 0 || razorSt.bleedStacks > 0 || razorSt.tremor > 0.0f)) {
+        if (razorSt.bleedStacks > 0)
+            snprintf(tbuf, sizeof(tbuf), "SCHNITTE x%d BLUT %ds ZITTER %.0f%%",
+                     razorSt.cuts, (int)(razorSt.bleedT + 0.5f),
+                     (double)(razorSt.tremor * 100.0f));
+        else
+            snprintf(tbuf, sizeof(tbuf), "SCHNITTE x%d ZITTER %.0f%% NARBE %d",
+                     razorSt.cuts, (double)(razorSt.tremor * 100.0f), razorSt.scar);
+        emitGlassPanel(q, 452.0f, 92.0f, 178.0f, 20.0f, 200, 60, 60);
+        drawUiTextFit(q, 460.0f, 95.0f, tbuf, 255, 160, 150, 162.0f, 0.85f);
+    }
     // 480-HUD: LP-Balken + Notoriety-Sterne stehen jetzt in der Statuszeile
     // der Kapsel oben rechts (vorher hier unten links ueber dem Radar).
     // GTA-MOB: Meute-Stimmungsleiste (480-HUD: direkt ueber dem Radar
@@ -34058,6 +35451,24 @@ static void drawHud(qword_t **q) {
                            st > 0.35f ? 140 : 60);
         drawUiTextSh(q, 112.0f, 328.0f, "Sprint", 170, 230, 255, 0.75f); // 480-HUD
     }
+    // SUBSTANCE: Pegel-Balken + Kater/Kippen (sichtbar bei Pegel/Kater/Rauch)
+    if (gameState == GS_PLAY && !pauseOpen && (subSt.alkPeg > 0.01f || subSt.hangoverT > 0.0f || subSt.smokeT > 0.0f)) {
+        float pf2 = subSt.alkPeg <= 0.0f ? 0.0f : (subSt.alkPeg > 100.0f ? 1.0f : subSt.alkPeg / 100.0f);
+        int sstg = subStageNow();
+        emitScreenQuadA(q, 12.0f, 438.0f, 90.0f, 7.0f, 13, 17, 26, 150);
+        if (pf2 > 0.0f)
+            emitScreenQuad(q, 12.0f, 438.0f, 90.0f * pf2, 7.0f,
+                           sstg >= 3 ? 255 : 255, sstg >= 3 ? 90 : 190,
+                           sstg >= 3 ? 60 : 110);
+        char pbuf[72];
+        const char *subExtra = subSt.chain >= 8 ? " FINGER GELB" : (subCoughT > 0.0f ? " HUSTEN" : "");
+        if (subSt.alkPeg > 0.01f)
+            snprintf(pbuf, sizeof(pbuf), "PEGEL %s %.0f KIPPEN x%d%s", subStageName(sstg),
+                     (double)subSt.alkPeg, subSt.zigStock, subExtra);
+        else
+            snprintf(pbuf, sizeof(pbuf), "KATER %.0fS KIPPEN x%d%s", (double)subSt.hangoverT, subSt.zigStock, subExtra);
+        drawUiTextFit(q, 108.0f, 435.0f, pbuf, 255, 210, 150, 220.0f, 0.75f);
+    }
     if (gameState == GS_PLAY && !pauseOpen && rouletteScuffleActive) {
         emitGlassPanel(q, 170.0f, 332.0f, 300.0f, 48.0f, 255, 110, 80); // 480-HUD: y332 (Pille y408 frei)
         float sw = uiTextWidth("ABWEHR! SCHNELL TAPPEN", 1.0f);
@@ -34076,11 +35487,12 @@ static void drawHud(qword_t **q) {
         if (tf > 0.0f)
             emitScreenQuad(q, 180.0f, 370.0f, 280.0f * tf, 6.0f, 255, 140, 90);
     }
-    // Kanal-Fortschrittsbalken (Station/Papiere), ueber der Pille (480-HUD: y=392).
-    if (gameState == GS_PLAY && !pauseOpen && (tagesChannel >= 0 || paperChannelNpc >= 0 || potatoChannel)) {
-        float prog = potatoChannel ? potatoProg
-                     : (tagesChannel >= 0 ? tagesProg
-                        : npcs[paperChannelNpc].paperProg / 100.0f);
+    // Kanal-Fortschrittsbalken (Station/Papiere/Ritzen), ueber der Pille (480-HUD: y=392).
+    if (gameState == GS_PLAY && !pauseOpen && (tagesChannel >= 0 || paperChannelNpc >= 0 || potatoChannel || razorChanActive)) {
+        float prog = razorChanActive ? razorChanProg
+                     : (potatoChannel ? potatoProg
+                        : (tagesChannel >= 0 ? tagesProg
+                           : npcs[paperChannelNpc].paperProg / 100.0f));
         if (prog < 0.0f) prog = 0.0f;
         if (prog > 1.0f) prog = 1.0f;
         float bw2 = 220.0f;
@@ -34184,7 +35596,7 @@ static void drawHud(qword_t **q) {
                  kRankName[rankIndex()], rankScore());
         drawUiTextFit(q, px2 + 16.0f, oy, tbuf, 255, 210, 90, pw2 - 32.0f, 1.0f);
         oy += 20.0f;
-        snprintf(tbuf, sizeof(tbuf), "Umsatz %d EUR . Geld %d . Ruf %d",
+        snprintf(tbuf, sizeof(tbuf), "Einnahmen %d EUR . Geld %d . Ruf %d",
                  totalEarned, geld, ruf);
         drawUiTextFit(q, px2 + 16.0f, oy, tbuf, 240, 240, 240, pw2 - 32.0f, 1.0f);
         oy += 16.0f;
