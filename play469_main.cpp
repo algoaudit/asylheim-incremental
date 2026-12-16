@@ -27797,7 +27797,7 @@ struct House493 {
                         panel(m-hw,m+hw,j?base:lower,z,F,tint,mat);
                         panel(m-hw,m+hw,t,top,F,tint,mat);
                     }
-                    if(dist<12100.0f||door) opening(m-hw,m+hw,z,t,F,door?(home?2:3):((seed+i+j+side)%3&&nightAmt>.4f?1:0),details,details&&dist<225.0f&&numCpuTris<budgetCap505-64); // 517: Fensterzellen ab 110 m aus (505-Stufe), Tuer bleibt
+                    opening(m-hw,m+hw,z,t,F,door?(home?2:3):((seed+i+j+side)%3&&nightAmt>.4f?1:0),details,details&&dist<225.0f&&numCpuTris<budgetCap505-64);
                     if(timberNear)panel(a,a+.14f,base,top,F+.035f,0x503629);
                 }
                 if(timberNear)panel(-A,A,top-.18f,top,F+.04f,0x503629);
@@ -30247,7 +30247,7 @@ static void emitCpuMeshFastBody(const CpuMeshInst *m, float vz) { // 357-HAUSBEL
     }
     // Feste, disjunkte Bereiche. Die Reihenfolge darf sich jederzeit
     // aendern, da der Vergleich alle Eingaben der Projektion umfasst.
-    enum { small474=128, mid474=32, big474=12, total474=small474*320+mid474*704+big474*2048 }; // 506: mehr 474-Slots; 517: 64/12/6 -> 128/32/12 (Hauptstrasse ~195 sichtbare Meshes + Disc-Meshes)
+    enum { small474=64, mid474=12, big474=6, total474=small474*320+mid474*704+big474*2048 }; // 506: mehr 474-Slots
     static MeshSlot474 slots474[small474+mid474+big474];
     static float pos474[total474][3], sx474[total474], sy474[total474], fog474[total474];
 static int px474[total474], py474[total474]; // 497-PKTINT: je Vertex einmal
