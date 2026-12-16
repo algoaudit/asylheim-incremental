@@ -9954,7 +9954,7 @@ static void buildSchule522d3(const VillageBuilding *b) {
 static void buildSport522d3(const VillageBuilding *b) {
     // Spielfeld HES-12: 61,4x43,1 m @-33,7 Grad, Mitte (-75,5,-181,1).
     Frame522d3 fp(-75.5f, -181.1f, -0.588f);
-    fp.box(0, 0, 0.30f, 61.4f, 43.1f, 0.10f, makeColor(96, 124, 78), TEX_GRASS, -1, 0, 0); // 522d3fix: Oberkante 0,40 m ueber PAK-Terrainplatten
+    fp.box(0, 0, 0.30f, 61.4f, 43.1f, 0.10f, makeColor(72, 150, 62), -1, -1, 0, 0); // 522d3fix2: sattes Gruen ohne Textur-Multiplikation, Oberkante 0,40 m
     RGBA wht = makeColor(240, 240, 238);
     fp.box(0, 0, 0.40f, 0.3f, 43.1f, 0.02f, wht, -1, -1, 0, 0); // Mittellinie
     fp.box(0, 0, 0.40f, 0.6f, 0.6f, 0.02f, wht, -1, -1, 0, 0); // Mittelpunkt
