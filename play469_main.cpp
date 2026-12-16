@@ -6209,6 +6209,9 @@ static void cbtBuyAtWilli(int slot) { // Waffen-Willi: reine Kauf-Regel + Anwend
 static void sound488(int id,float x,float y,int fallback) {
     sfxAt485(id,x,y);
 }
+// 526b: ausstehender Nahkampf-Schwung (Treffer erst in der Schwungmitte).
+static float meleePendT526 = 0.0f;
+static int meleePendSlot526 = 0, meleePendKind526 = 0, meleePendQual526 = 1;
 static void meleeSwing() {
     // COMBAT-EXPANSION: Boxkette (Faust/Ring), Messer Stich/Schnitt mit
     // Blut-Stapeln, Stink-Hieb, Strom-Betaeubung. Slot 3 schiesst separat
@@ -6233,6 +6236,34 @@ static void meleeSwing() {
         audioTone(2);
         return;
     }
+    // 526b (Ronnie-Vorlage geprueft, ohne dessen printf): Schwung buchen,
+    // Treffer erst in der Schwungmitte (meleeResolve526/Tick) statt im
+    // Druckframe. Cooldown mindestens 0,26 s.
+    {
+        CbtStrike preview526 = cbtResolveStrike(equippedSlot, kindIdx, cbtStamina, quality, 0.0f, 0, 0);
+        weaponSwingCd = preview526.cooldown < 0.26f ? 0.26f : preview526.cooldown;
+        weaponSwingT = 0.32f;
+        cbtGapT = 0.0f;
+        cbtStamina -= preview526.stamCost;
+        if (cbtStamina < 0.0f) cbtStamina = 0.0f;
+        if (equippedSlot == CBT_TASER)
+            cbtElektroCharge = cbtElectroStep(cbtElektroCharge, 0.0f, 1);
+        float delay526 = 0.12f;
+        if (equippedSlot == CBT_KNIFE) delay526 = kindIdx == CBT_SLASH ? 0.14f : 0.08f;
+        else if (isBox) delay526 = kindIdx == CBT_JAB ? 0.10f : kindIdx == CBT_CROSS ? 0.12f : kindIdx == CBT_HOOK ? 0.15f : 0.18f;
+        else if (equippedSlot == CBT_BAT) delay526 = 0.16f;
+        else if (equippedSlot == CBT_CROWBAR) delay526 = 0.18f;
+        else if (equippedSlot == CBT_TASER) delay526 = 0.06f;
+        meleePendT526 = delay526;
+        meleePendSlot526 = equippedSlot; meleePendKind526 = kindIdx; meleePendQual526 = quality;
+    }
+    return;
+}
+static void meleeResolve526() {
+    int equippedSlot = meleePendSlot526;
+    int kindIdx = meleePendKind526;
+    int quality = meleePendQual526;
+    bool isBox = equippedSlot == CBT_FIST || equippedSlot == CBT_RING;
     // 526b: Trefferkugel um die Faust statt Kamera-Kegel (518-Kamera-Yaw
     // wich von der Figuren-/Schlagrichtung ab) und ohne 504-Budget-Defer
     // (leeres LOS-Budget markierte Ziele als blockiert = Schlag ins Leere).
@@ -6270,16 +6301,10 @@ static void meleeSwing() {
     int boutTarget = (cbtBoutActive && best >= 0 && best == cbtBoutNpc) ? 1 : 0;
     int tgtGuard = (boutTarget && npcs[best].boxGuardT > 0.0f) ? 1 : 0;
     int tgtParry = (tgtGuard && npcs[best].boxGuardT > 0.72f) ? 1 : 0;
+    // 526b: 10 cm Bewegungs-Gnade (Ziel trat im Schwung einen Schritt).
     CbtStrike st = cbtResolveStrike(equippedSlot, kindIdx, cbtStamina,
-                                    quality, best >= 0 ? bestD : 99.0f,
+                                    quality, best >= 0 ? (bestD > 0.10f ? bestD - 0.10f : 0.0f) : 99.0f,
                                     tgtGuard, tgtParry);
-    weaponSwingCd = st.cooldown < 0.26f ? 0.26f : st.cooldown;
-    weaponSwingT = 0.32f;
-    cbtGapT = 0.0f;
-    cbtStamina -= st.stamCost;
-    if (cbtStamina < 0.0f) cbtStamina = 0.0f;
-    if (equippedSlot == CBT_TASER)
-        cbtElektroCharge = cbtElectroStep(cbtElektroCharge, 0.0f, 1);
     if (isBox) {
         if (st.whiff || quality == CBT_Q_LATE) cbtComboIdx = 0;
         else cbtComboIdx++;
@@ -6333,6 +6358,7 @@ static void meleeSwing() {
             s->ty += dy / d * push;
         }
         rn->hp -= dmg * 0.5f;
+        rn->atkCd = 0.8f; // 526b: kein sofortiger Gegenschlag im selben Moment
         if (st.hitKind == CBT_HIT_BLUNT || st.hitKind == CBT_HIT_SHARP)
             spawnBlood(rn->curX, rn->curY, 0.14f);
         showMsg(st.hitKind == CBT_HIT_SPARK ? "UNTER STROM GESETZT"
@@ -6383,6 +6409,7 @@ static void meleeSwing() {
         // verbluten/sterben, alle anderen fallen um und stehen spaeter
         // wieder auf. Messer-Blutung stapelt jetzt auf dem Ziel.
         rn->hp -= dmg;
+        rn->atkCd = 0.8f; rn->boxGuardT = 0.0f; // 526b: kein Sofort-Konter, Block gebrochen
         if (equippedSlot == CBT_KNIFE && st.bleedAdd > 0) {
             rn->bleedStacks = cbtBleedAddStacks(rn->bleedStacks, st.bleedAdd);
             rn->bleedT = cbtBleedSecondsForStacks(rn->bleedStacks);
@@ -6438,6 +6465,14 @@ static void meleeSwing() {
     if (hitKind < 0 && equippedSlot >= 1) mobAdapterProvoke(MOB_KIND_WEAPON, playerX, playerY, 1); // GTA-MOB fuchteln
     if (hitKind < 0) sfxPlay(SFX_STEP); // Schwung ins Leere: leises Wischen
     audioTone(0);
+}
+// 526b: Schwungmitten-Tick (einmal je Frame aus updateGame).
+static void meleePendTick526(float dt) {
+    if (meleePendT526 <= 0.0f) return;
+    meleePendT526 -= dt;
+    if (meleePendT526 > 0.0f) return;
+    meleePendT526 = 0.0f;
+    meleeResolve526();
 }
 // Delivery points in the home (SQUARE): workshop bench, kitchen
 // counter, parking car west. Returns true when something delivered.
@@ -24022,6 +24057,7 @@ static void updateGame(float dt, float elapsed) {
     if (actionAnimT > 0.0f) actionAnimT -= dt;
     if (weaponSwingCd > 0.0f) weaponSwingCd -= dt;
     if (weaponSwingT > 0.0f) weaponSwingT -= dt;
+    meleePendTick526(dt); // 526b: Nahkampf-Treffer in der Schwungmitte
     if (hurt488>0) hurt488-=dt;
     if (cool488>0) cool488-=dt;
     for (int p=0;p<2;p++) if (burn488[p]>=0 && burn488[p]<4) burn488[p]+=dt;
