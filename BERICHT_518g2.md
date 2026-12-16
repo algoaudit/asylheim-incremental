@@ -46,8 +46,11 @@ bleiben unverändert (Review-Befund 5).
 - F3 `!(cbtBoutActive && i == cbtBoutNpc)` in `canDodge`
   (:27661).
 - F4 Ausweichanker wird mit `blocked482(..., 0,35)` geprobt
-  (:27661-27664): blockiert → Gegenseite; beide blockiert →
-  kein Ausweichen (`h518g2Cancel518`, normales Ziel).
+  (:27661-27664): blockiert → kein Ausweichen
+  (`h518g2Cancel518`, normales Ziel). Nachtrag W1 aus der
+  Gegenprüfung (Commit 2f2754d): kein Spiegelziel mehr je
+  Frame (das wanderte mit der NPC-Position weg) — blockiert
+  heißt stehen bleiben.
 - F5 Umfangsklarstellung „nur Stations-NPCs" (oben).
 - F6 Größe 28 per Typedef-Check an `kMaxNpcs` gebunden
   (:2473) plus Querkommentar in `feat_518g2.h`; der
@@ -63,14 +66,15 @@ bleiben unverändert (Review-Befund 5).
 
 ## Tests
 
-- `test_518g2.py` (Applier auf V35-Basis): ALL PASS
-  (15 Prüfungen inkl. Idempotenz und Bruch-Abbruch;
-  Paketordner `518g2-fussgaenger`).
-- `test518g2_host.cpp` (Host, g++): ALL PASS (17 Prüfungen:
+- `test_518g2.py` (Applier auf V37-Basis): ALL PASS
+  (22 Prüfungen inkl. F1/F2/F3/F4/F6-Anker, Idempotenz und
+  Bruch-Abbruch; Paketordner `518g2-fussgaenger`).
+- `test518g2_host.cpp` (Host, g++): ALL PASS (24 Prüfungen:
   Korridor links/rechts, Anker-Stabilität, kein Auslösen
   hinter/fern/seitlich/langsam/zu Fuß, Tempo-3-Schwelle,
-  Rückwärtskorridor, Haltezeit 0,5 s hält und läuft aus,
-  canDodge-Sperre und -Löschung, Index-Guard, Reset).
+  Rückwärtskorridor, Haltezeit, F2-Yaw-Gegenprobe (max.
+  0,2 rad/Schritt bei dt=1/30, 180° in ≤16 Schritten,
+  Fade läuft aus), F4-Cancel, Index-Guard, Reset).
 - Ship (lokal, `lokal_lauf.py --type ship` über
   `starte_lauf.py`, Tag `518g2-20261216-231500`, gegen V35):
   Median 16,89 ms, verdict PASS, `degraded_retries=0`,
@@ -92,10 +96,34 @@ bleiben unverändert (Review-Befund 5).
   Fahrt-Route zeigt im Ausschnitt keine enge
   Fußgänger-Begegnung.
 
+## Übergabe / Parken (17.12.2026, _FAHRPLAN.md)
+
+- Spur ruht nach Einbau durch den Integrator (`release.py`
+  zieht nach, kein Spur-Nachzug mehr nötig). Branch
+  `paket/518g2` und dieser Bericht bleiben liegen; Neustart
+  später mit frischem Kontext.
+- Einbau-Stand: V37-Basis, Head 2f2754d (W1), merge_check
+  OK, F1–F6 + W1 umgesetzt, beide Tests ALL PASS.
+- Offene Messwerte (per Fahrplan entscheidet die VPS-Kette;
+  lokal nur Grobcheck): Ship- und Fahrt-Läufe laufen
+  entkoppelt über `starte_lauf.py` und sind mit
+  `warte_lauf.py <tag>` abzuholen:
+  Ship `518g2-20261216-003500`, Fahrt
+  `518g2fahrt-20261216-235900`. Bisherige Ship-Läufe gegen
+  die V36-Zwischenbasis (`...-234500`, `...-235500`) waren
+  mit `degraded_retries=1` ungültig und zählen nicht.
+  Δ nur gegen den lokalen Basiswert gleicher Version aus
+  `basis_medians.json`.
+- Sichtprüfung der Auflagen im Spiel steht mit dem
+  Funktionslauf des Integrators aus (Gegenprüfung war
+  lesend); die Fahrt-Route zeigt im Ausschnitt keine enge
+  Fußgänger-Begegnung, die Ausweich-Logik ist per Hosttest
+  belegt.
+
 ## Hinweise
 
-- 518g1 (`bac68a6`, für V36 vorgemerkt) bleibt unverändert;
-  518g2 läuft als eigene Spur auf V35 mit Ziel V37.
+- 518g1 (`bac68a6`) ist in V36 gelandet; 518g2 steht auf
+  V37 für den Einbau ab V38 bereit und ruht danach.
 - Der Ausweich-Anker wird nur bei Korridor-Eintritt gesetzt
   (nicht je Frame nachgeführt), damit der Schritt genau
   1,6 m beträgt und nicht mit dem Fahrzeug mitwandert.
