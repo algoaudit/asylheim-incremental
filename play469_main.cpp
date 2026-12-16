@@ -9284,19 +9284,19 @@ static bool movable489(int mesh) {
 struct Car509Dim {
     float len, wid, hgt, axleF, axleR, trackH, wheelR, hingeYL, hingeYR, headZ, cabFrac, cabOff;
 };
-static const Car509Dim kCar509Dim[7] = { // 509r: Masse aus car509r_config.json (1 Einh. = 1 m)
-    {4.70f, 1.80f, 1.45f, 1.50f, -1.32f, 0.75f, 0.31f, 0.86f, 0.86f, 0.64f, 0.413f, -0.150f},
-    {3.95f, 1.70f, 1.50f, 1.14f, -1.30f, 0.68f, 0.29f, 1.07f, 1.07f, 0.62f, 0.538f, -0.138f}, // 509r: Laenge an 523-Referenz (Klein 4,1±0,15)
-    {5.05f, 1.95f, 1.95f, 1.52f, -1.55f, 0.79f, 0.33f, 1.37f, 1.37f, 0.80f, 0.670f, -0.140f}, // 509r: 523-Transporter 5,0-5,3
-    {4.70f, 1.80f, 1.52f, 1.16f, -1.16f, 0.63f, 0.33f, 1.40f, 1.38f, 0.68f, 0.360f, -0.060f},
-    {4.70f, 2.01f, 1.74f, 1.39f, -1.12f, 0.65f, 0.34f, 1.40f, 1.40f, 0.72f, 0.622f, -0.152f},
-    {5.00f, 1.90f, 1.70f, 1.56f, -1.31f, 0.78f, 0.33f, 1.05f, 1.05f, 0.74f, 0.387f, 0.039f},
-    {4.90f, 2.06f, 1.95f, 1.27f, -1.16f, 0.69f, 0.36f, 1.45f, 1.45f, 0.86f, 0.682f, -0.082f},
+static const Car509Dim kCar509Dim[7] = { // 509r2: Masse aus car509r2_config.json (1 Einh. = 1 m)
+    {4.20f, 1.80f, 1.45f, 1.19f, -1.24f, 0.69f, 0.325f, 1.05f, 1.05f, 0.64f, 0.425f, -0.070f}, // LIMO (Quaternius NormalCar1)
+    {3.80f, 1.70f, 1.45f, 1.19f, -1.10f, 0.68f, 0.31f, 1.05f, 1.05f, 0.60f, 0.479f, -0.080f}, // KLEIN (Quaternius NormalCar2)
+    {5.05f, 1.95f, 1.95f, 1.52f, -1.55f, 0.79f, 0.33f, 1.37f, 1.37f, 0.80f, 0.670f, -0.140f}, // TRANSPORT
+    {4.20f, 1.80f, 1.45f, 1.29f, -1.30f, 0.71f, 0.33f, 0.94f, 0.94f, 0.65f, 0.329f, -0.123f}, // POLIZEI (Quaternius Cop)
+    {4.70f, 1.81f, 1.50f, 1.47f, -1.40f, 0.67f, 0.33f, 1.41f, 1.41f, 0.62f, 0.570f, -0.130f}, // KOMBI (Quaternius SUV)
+    {5.00f, 1.90f, 1.70f, 1.56f, -1.31f, 0.78f, 0.33f, 1.05f, 1.05f, 0.74f, 0.387f, 0.039f}, // BUNDESWEHR
+    {4.90f, 1.90f, 1.95f, 1.27f, -1.16f, 0.63f, 0.34f, 1.45f, 1.45f, 0.86f, 0.682f, -0.082f}, // BULLI
 };
 static const int kCar509Mesh[7] = {MESH_CAR2_LIMO, MESH_CAR2_KLEIN, MESH_CAR2_TRANS,
                                   MESH_CAR2_POLIZEI, MESH_CAR2_KOMBI, MESH_CAR2_BW, MESH_CAR2_BULLI};
-static const int kWheel509Mesh[7] = {MESH_WHEEL2_B, MESH_WHEEL2_A, MESH_WHEEL2_B, MESH_WHEEL2_C,
-                                     MESH_WHEEL2_C, MESH_WHEEL2_B, MESH_WHEEL2_C};
+static const int kWheel509Mesh[7] = {MESH_WHEEL2_B, MESH_WHEEL2_A, MESH_WHEEL2_C, MESH_WHEEL2_B,
+                                     MESH_WHEEL2_B, MESH_WHEEL2_C, MESH_WHEEL2_C}; // 509r2: wheel_for aus car509r2_config.json
 static const int kDoor509Mesh[7][2] = {
     {MESH_DOOR2_LIMO_L, MESH_DOOR2_LIMO_R}, {MESH_DOOR2_KLEIN_L, MESH_DOOR2_KLEIN_R},
     {MESH_DOOR2_TRANSPORT_L, MESH_DOOR2_TRANSPORT_R}, {MESH_DOOR2_POLIZEI_L, MESH_DOOR2_POLIZEI_R},
