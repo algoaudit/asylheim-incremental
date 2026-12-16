@@ -26747,8 +26747,13 @@ static const float kCullZ = 224.0f;
 // Geometrie; Tiefen < 0,60 m klemmen auf 65535 (Clamp unten).
 static const float kGsNearZ = 0.60f;
 static const float kGsZScale = 65535.0f * kGsNearZ;
+// 524a: Skalen-Faktor je Emissionsklasse. 1 = Welt (Near 0,60 m).
+// Ego-Viewmodel (Haende/Waffe in 0,40-0,68 m, poseViewModels) wird
+// von emitCpuBox mit 1/3 markiert = alte Abbildung (Near 0,20 m),
+// damit seine Ueberlappungen nicht auf 65535 klemmen.
+static float s_gsZScaleMul = 1.0f;
 static inline unsigned int gsZFromInvZ(float invZ) {
-    int z16 = (int)(kGsZScale * invZ);
+    int z16 = (int)(kGsZScale * s_gsZScaleMul * invZ);
     if (z16 < 1) z16 = 1;
     else if (z16 > 65535) z16 = 65535;
     return (unsigned int)z16;
@@ -27965,7 +27970,7 @@ struct Irreg505 {
         s_triSoftCap=cap;
     }
 };
-static void emitCpuBox(const CpuBox *b) { // 357-HAUSBELEG: nur Erfolg zaehlt
+static void emitCpuBoxImpl524(const CpuBox *b) { // 357-HAUSBELEG: nur Erfolg zaehlt
     int trisVor357 = numCpuTris; // 365-welt: nur emittierte Dreiecke zaehlen
     if(b->pattern==47){ Irreg505 w; w.drawWall(b); }
     else if(b->pattern==49){ Irreg505 w; w.drawRoof(b); }
@@ -28004,6 +28009,19 @@ static void emitCpuBox(const CpuBox *b) { // 357-HAUSBELEG: nur Erfolg zaehlt
     hausBelegNote357(s_boxHouse[slot357],
         slot357 >= PAK_BOX_WIN_START ? "pak-box" : "static-box",
         b->cen[0], b->cen[1]); // 357-HAUSBELEG
+}
+// 524a: Wrapper um emitCpuBoxImpl524 — Ego-Viewmodel-Boxen (vmCpu,
+21er-Tabelle) mit feiner Z-Abbildung emittieren (s. s_gsZScaleMul).
+static bool istVmBox524(const CpuBox *b) {
+    for (int i = 0; i < 16; i++)
+        if (vmCpu[i] >= 0 && b == &cpuBoxes[vmCpu[i]]) return true;
+    return false;
+}
+static void emitCpuBox(const CpuBox *b) {
+    float saved524 = s_gsZScaleMul;
+    if (istVmBox524(b)) s_gsZScaleMul = 1.0f / 3.0f;
+    emitCpuBoxImpl524(b);
+    s_gsZScaleMul = saved524;
 }
 static void emitCpuBoxBody(const CpuBox *b) { // 357-HAUSBELEG: Original-Impl
     if (b->pattern == 8) { emitGable412(b); return; } // 412-AUSSENHAUS: Giebelprisma statt Rechteckbox
