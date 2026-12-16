@@ -462,6 +462,7 @@ static int nb499RaceActive = 0;
 static int nb499RaceCp = 0;              // naechster Checkpoint 0..8
 static float nb499RaceT = 0.0f;          // Rennzeit s
 static int nb499CollectCpu[NB499_COLLECT_COUNT];
+static int nb499CollectCpuCount[NB499_COLLECT_COUNT]; // 514b: Teile je Marker (Flasche)
 static int nb499DestCpu[NB499_DELIVER_DESTS];
 static int nb499RaceCpu[NB499_RACE_CP_COUNT];
 static int nb499MarkBuilt = 0;
@@ -10416,7 +10417,8 @@ static void buildVillageBuilding(const VillageBuilding *b) {
             addBox(x - 1.4f, y + d * 0.5f + 1.7f, 0, 0.14f, 0.14f, 3.10f, makeColor(92, 96, 100));
             addBox(x + 1.4f, y + d * 0.5f + 1.7f, 0, 0.14f, 0.14f, 3.10f, makeColor(92, 96, 100));
             addBox(x + 4.2f, y + d * 0.5f + 1.7f, 0, 0.14f, 0.14f, 3.10f, makeColor(92, 96, 100));
-            addBox(x, y + d * 0.5f + 1.7f, 3.10f, 10.2f, 3.6f, 0.14f, makeColor(70, 76, 88)); // Bahnsteigdach ueber der 2,50-m-Tuer
+            addBoxTex(x, y + d * 0.5f + 1.7f, 3.10f, 10.2f, 3.6f, 0.14f, makeColor(116, 122, 134), TEX_ROOF, TEX_METAL); // 514b Bahnsteigdach texturiert
+            addBoxTex(x, y + d * 0.5f + 3.52f, 3.02f, 10.0f, 0.08f, 0.24f, makeColor(86, 90, 98), TEX_METAL, TEX_METAL); // 514b Dachtraufe (Oberkante 3,26 ueber Dach 3,24, kein Z-Kampf)
             addBox(x + 3.4f, y + d * 0.5f + 0.07f, 1.15f, 1.1f, 0.10f, 1.4f, makeColor(238, 240, 236));
             addBox(x + 3.4f, y + d * 0.5f + 0.13f, 1.55f, 0.9f, 0.04f, 0.10f, makeColor(23, 58, 107));
             addBox(x + 3.4f, y + d * 0.5f + 0.13f, 1.25f, 0.9f, 0.04f, 0.10f, makeColor(23, 58, 107));
@@ -18451,7 +18453,7 @@ static void buildRoom() {
     addBox(-7.0f, 0, 6.20f, 0.16f, 16.4f, 0.16f, makeColor(84, 64, 42));
     addBox(0, 0, 6.20f, 0.16f, 16.4f, 0.16f, makeColor(84, 64, 42));
     addBox(7.0f, 0, 6.20f, 0.16f, 16.4f, 0.16f, makeColor(84, 64, 42));
-    addBox(0, 0, 6.36f, 29.0f, 17.0f, 0.18f, makeColor(148, 148, 146)); // Dachdeck, Oberkante 6,54 m
+    addBoxPTex(0, 0, 6.36f, 29.0f, 17.0f, 0.18f, makeColor(152, 144, 132), 3, makeColor(122, 112, 98), TEX_ROOF, TEX_WOOD); // 514b Dachdeck texturiert (Ziegel oben, Bretter an den Kanten), Oberkante 6,54 m
     for (int li = 0; li < 6; li++) {
         float lx2 = li % 3 == 0 ? -8.0f : (li % 3 == 1 ? 0.0f : 8.0f);
         float ly2 = li < 3 ? -3.0f : 3.0f;
@@ -18865,28 +18867,38 @@ static void buildRoom() {
         addBoxP(25, -12, -0.12f, 9, 4.5f, 0.08f, makeColor(162, 96, 80), 4, makeColor(140, 82, 68));
         // Hintergrundbebauung: langer Block Nord, Langer Block West.
         // Fassaden mit Quader-Muster, Schindeldach mit Muster 7.
-        addBoxPTex(0, 17, -0.15f, 22, 6, 3.2f, blockCol, 7, makeColor(162, 156, 140), -1, TEX_BRICK);
+        addBoxPTex(0, 17, -0.15f, 22, 6, 3.2f, blockCol, 7, makeColor(162, 156, 140), TEX_ROOF, TEX_BRICK); // 514b Oberseite texturiert
         addBoxPTex(0, 17, 3.05f, 21, 5, 0.5f, makeColor(132, 108, 96), 7, makeColor(112, 90, 80), TEX_ROOF, TEX_ROOF);
         addBoxPTex(0, 17, 3.55f, 19, 3.2f, 0.4f, makeColor(120, 98, 88), 7, makeColor(102, 82, 74), TEX_ROOF, TEX_ROOF);
+        addBoxTex(0, 17, 3.95f, 19.0f, 0.55f, 0.16f, makeColor(104, 86, 76), TEX_ROOF, TEX_ROOF); // 514b Firstkappe Nordblock
+        addBoxTex(0, 17 - 2.50f, 3.05f, 21.0f, 0.09f, 0.30f, makeColor(112, 90, 80), TEX_METAL, TEX_METAL); // 514b Traufe Nord (Schattenkante)
         addBox(0, 13.94f, 1.3f, 20, 0.12f, 0.9f, bandCol);
-        addBoxPTex(-26, 4, -0.15f, 7, 20, 3.2f, blockCol, 7, makeColor(162, 156, 140), -1, TEX_BRICK);
+        addBoxPTex(-26, 4, -0.15f, 7, 20, 3.2f, blockCol, 7, makeColor(162, 156, 140), TEX_ROOF, TEX_BRICK); // 514b Oberseite texturiert
         addBoxPTex(-26, 4, 3.05f, 6, 19, 0.5f, makeColor(132, 108, 96), 7, makeColor(112, 90, 80), TEX_ROOF, TEX_ROOF);
         addBoxPTex(-26, 4, 3.55f, 4.2f, 17, 0.4f, makeColor(120, 98, 88), 7, makeColor(102, 82, 74), TEX_ROOF, TEX_ROOF);
+        addBoxTex(-26, 4, 3.95f, 0.55f, 17.0f, 0.16f, makeColor(104, 86, 76), TEX_ROOF, TEX_ROOF); // 514b Firstkappe Westblock
+        addBoxTex(-26 + 3.00f, 4, 3.05f, 0.09f, 19.0f, 0.30f, makeColor(112, 90, 80), TEX_METAL, TEX_METAL); // 514b Traufe West (Schattenkante)
         addBox(-22.44f, 4, 1.3f, 0.12f, 18, 0.9f, bandCol);
         // Helle Systemcontainer (Nordost, wie im Satellitenbild): Bretter/Riefen.
-        addBoxPTex(17, 9.5f, -0.15f, 9, 3, 2.6f, makeColor(222, 222, 216), 3, makeColor(196, 196, 190), -1, TEX_METAL); // Container: Metall-CC0
-        addBox(17, 9.5f, 2.45f, 9.2f, 3.2f, 0.18f, makeColor(168, 168, 164));
-        addBoxPTex(17, 13.3f, -0.15f, 9, 3, 2.6f, makeColor(222, 222, 216), 3, makeColor(196, 196, 190), -1, TEX_METAL); // Container: Metall-CC0
-        addBox(17, 13.3f, 2.45f, 9.2f, 3.2f, 0.18f, makeColor(168, 168, 164));
+        addBoxPTex(17, 9.5f, -0.15f, 9, 3, 2.6f, makeColor(222, 222, 216), 3, makeColor(196, 196, 190), TEX_METAL, TEX_METAL); // Container: Metall-CC0 // 514b Oberseite texturiert
+        addBoxTex(17, 9.5f, 2.45f, 9.2f, 3.2f, 0.18f, makeColor(178, 178, 174), TEX_METAL, TEX_METAL); // 514b Containerdach texturiert
+        addBoxTex(17, 9.5f - 1.62f, 2.38f, 9.0f, 0.07f, 0.27f, makeColor(120, 122, 118), TEX_METAL, TEX_METAL); // 514b Traufe (Oberkante 2,65 ueber Dach 2,63)
+        addBoxPTex(17, 13.3f, -0.15f, 9, 3, 2.6f, makeColor(222, 222, 216), 3, makeColor(196, 196, 190), TEX_METAL, TEX_METAL); // Container: Metall-CC0 // 514b Oberseite texturiert
+        addBoxTex(17, 13.3f, 2.45f, 9.2f, 3.2f, 0.18f, makeColor(178, 178, 174), TEX_METAL, TEX_METAL); // 514b Containerdach texturiert
+        addBoxTex(17, 13.3f - 1.62f, 2.38f, 9.0f, 0.07f, 0.27f, makeColor(120, 122, 118), TEX_METAL, TEX_METAL); // 514b Traufe (Oberkante 2,65 ueber Dach 2,63)
         // Weiterer Block Nordost und zwei Haeuser jenseits des Zauns
         // (Suedost = Wohngebiet am Gelaende, nur Kulisse).
-        addBoxPTex(27, 14, -0.15f, 11, 5, 3.0f, blockCol, 7, makeColor(162, 156, 140), -1, TEX_BRICK);
+        addBoxPTex(27, 14, -0.15f, 11, 5, 3.0f, blockCol, 7, makeColor(162, 156, 140), TEX_ROOF, TEX_BRICK); // 514b Oberseite texturiert
         addBoxPTex(27, 14, 2.85f, 10, 4, 0.5f, makeColor(132, 108, 96), 7, makeColor(112, 90, 80), TEX_ROOF, TEX_ROOF);
+        addBoxTex(27, 14, 3.35f, 10.0f, 0.55f, 0.16f, makeColor(104, 86, 76), TEX_ROOF, TEX_ROOF); // 514b Firstkappe Nordost
+        addBoxTex(27, 14 - 2.04f, 2.85f, 10.0f, 0.09f, 0.28f, makeColor(112, 90, 80), TEX_METAL, TEX_METAL); // 514b Traufe Nordost (Schattenkante)
         addBox(27, 11.44f, 1.2f, 9.5f, 0.12f, 0.9f, bandCol);
-        addBoxPTex(19, -19.5f, -0.15f, 5, 4, 2.4f, makeColor(205, 195, 180), 7, makeColor(172, 164, 150), -1, TEX_BRICK);
+        addBoxPTex(19, -19.5f, -0.15f, 5, 4, 2.4f, makeColor(205, 195, 180), 7, makeColor(172, 164, 150), TEX_ROOF, TEX_BRICK); // 514b Oberseite texturiert
         addBoxPTex(19, -19.5f, 2.25f, 5.4f, 4.4f, 0.35f, makeColor(164, 102, 82), 7, makeColor(140, 86, 68), TEX_ROOF, TEX_ROOF);
-        addBoxPTex(26, -20, -0.15f, 5, 4, 2.4f, makeColor(205, 195, 180), 7, makeColor(172, 164, 150), -1, TEX_BRICK);
+        addBoxTex(19, -19.5f, 2.60f, 5.4f, 0.50f, 0.14f, makeColor(140, 88, 70), TEX_ROOF, TEX_ROOF); // 514b Firstkappe Suedhaus 1
+        addBoxPTex(26, -20, -0.15f, 5, 4, 2.4f, makeColor(205, 195, 180), 7, makeColor(172, 164, 150), TEX_ROOF, TEX_BRICK); // 514b Oberseite texturiert
         addBoxPTex(26, -20, 2.25f, 5.4f, 4.4f, 0.35f, makeColor(164, 102, 82), 7, makeColor(140, 86, 68), TEX_ROOF, TEX_ROOF);
+        addBoxTex(26, -20, 2.60f, 5.4f, 0.50f, 0.14f, makeColor(140, 88, 70), TEX_ROOF, TEX_ROOF); // 514b Firstkappe Suedhaus 2
         // Zusaetzliche Baumreihen (Waldkulisse) + Felsen als 3D-Modelle.
         {
             static const float treeXY[6][2] = {{-32, 6}, {-30, 16}, {33, 18},
@@ -23858,8 +23870,11 @@ static void neben499RefreshMarkers(void) {
     if (!nb499MarkBuilt) return;
     for (int i = 0; i < NB499_COLLECT_COUNT; i++) {
         int idx = nb499CollectCpu[i];
-        if (idx >= 0 && idx < numCpuBoxes)
-            cpuBoxes[idx].hidden = (nb499Mask & (1u << i)) ? 1 : 0;
+        int cnt514 = nb499CollectCpuCount[i];
+        if (cnt514 < 1) cnt514 = 1;
+        for (int k514 = idx - cnt514 + 1; k514 <= idx; k514++)
+            if (k514 >= 0 && k514 < numCpuBoxes)
+                cpuBoxes[k514].hidden = (nb499Mask & (1u << i)) ? 1 : 0; // 514b alle Flaschenteile
     }
     for (int i = 0; i < NB499_DELIVER_DESTS; i++) {
         int idx = nb499DestCpu[i];
@@ -23910,13 +23925,19 @@ static void neben499BuildMarkers(void) {
     if (nb499MarkBuilt) return;
     for (int i = 0; i < NB499_COLLECT_COUNT; i++) {
         int nb499BoxesVorher = numCpuBoxes; // 499 A1: Index-Guard vor addGlowBox
-        addGlowBox(kNb499CollectX[i], kNb499CollectY[i], 0.55f, 0.34f, 0.34f, 0.34f,
-                   makeColor(255, 200, 60));
+        float mx514 = kNb499CollectX[i], my514 = kNb499CollectY[i];
+        addBoxTex(mx514, my514, -0.03f, 0.09f, 0.09f, 0.19f, makeColor(86, 140, 78), TEX_PLASTER, TEX_PLASTER); // 514b Pfandflasche Koerper (steht auf dem Gehweg, Platte -0.03)
+        addBoxTex(mx514, my514, 0.16f, 0.045f, 0.045f, 0.05f, makeColor(70, 115, 64), TEX_PLASTER, TEX_PLASTER); // 514b Flaschenhals
+        addGlowBox(mx514, my514, 0.21f, 0.05f, 0.05f, 0.03f, makeColor(255, 200, 60)); // 514b Verschluss (dezente Hervorhebung, sitzt auf dem Hals)
         nb499CollectCpu[i] = (numCpuBoxes > nb499BoxesVorher) ? lastCpuBoxIdx : -1; // 499 A1
+        nb499CollectCpuCount[i] = numCpuBoxes - nb499BoxesVorher; // 514b
     }
     // Start-Saeulen: Lieferung tuerkis am Bulli-Heim, Rennen orange am Ring.
-    addGlowBox(kNb499DeliverStartX, kNb499DeliverStartY, 0.0f, 0.5f, 0.5f, 2.2f,
-               makeColor(40, 220, 220));
+    addBoxTex(kNb499DeliverStartX, kNb499DeliverStartY, 0.0f, 0.44f, 0.44f, 0.32f, makeColor(168, 132, 84), TEX_WOOD, TEX_WOOD); // 514b Lieferkiste am Bulli-Heim
+    addBoxTex(kNb499DeliverStartX, kNb499DeliverStartY, 0.30f, 0.12f, 0.12f, 1.45f, makeColor(96, 100, 106), TEX_METAL, TEX_METAL); // 514b Pfosten
+    if (lastCpuBoxIdx >= 0 && lastCpuBoxIdx < numCpuBoxes) cpuBoxes[lastCpuBoxIdx].rad = 1.2f; // 514b Sichtradius wie die alte Leuchtsaeule
+    addBoxTex(kNb499DeliverStartX, kNb499DeliverStartY - 0.05f, 1.12f, 0.58f, 0.05f, 0.48f, makeColor(238, 232, 215), TEX_PLASTER, TEX_PLASTER); // 514b Tafel (ohne Aufschrift)
+    addGlowBox(kNb499DeliverStartX, kNb499DeliverStartY, 1.75f, 0.18f, 0.18f, 0.07f, makeColor(40, 190, 190)); // 514b Pfostenkappe
     addGlowBox(kNb499RaceStartX, kNb499RaceStartY, 0.0f, 0.6f, 0.6f, 2.4f,
                makeColor(255, 140, 40));
     for (int i = 0; i < NB499_DELIVER_DESTS; i++) {
@@ -23961,8 +23982,9 @@ static void neben499FrameHook(float dt, unsigned int pressed) {
                 nb499Mask |= (1u << i);
                 int cnt = nb499CollectCountNow();
                 int credited = nb499Credit(8);
-                if (nb499CollectCpu[i] >= 0 && nb499CollectCpu[i] < numCpuBoxes)
-                    cpuBoxes[nb499CollectCpu[i]].hidden = 1;
+                { int cnt514 = nb499CollectCpuCount[i]; if (cnt514 < 1) cnt514 = 1;
+                  for (int k514 = nb499CollectCpu[i] - cnt514 + 1; k514 <= nb499CollectCpu[i]; k514++)
+                      if (k514 >= 0 && k514 < numCpuBoxes) cpuBoxes[k514].hidden = 1; } // 514b alle Flaschenteile
                 char buf[48];
                 snprintf(buf, sizeof(buf), "SAMMELOBJEKT %d/30 +%d EUR", cnt, credited);
                 neben499Msg(buf, 2.0f);
