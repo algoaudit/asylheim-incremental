@@ -81,7 +81,7 @@ CFG = {
   -- aber Landkreis-Strafe 25 EUR, Ruf -8, Beschwerde moeglich (30 %).
   -- Spielen: europaeisches Rad 0..36 - Rot/Schwarz 1:1 (18/37), Null 35:1
   -- (1/37). Gewinne heizen die Aggression an (Schwelle 60) -> Abwehr in
-  -- 5 s (12 Taps). Abwehr verloren: 35 % Raub + 45 s beschmutzt (Duschen
+  -- 5 s (12 Taps). Abwehr verloren: 35 % Raub + 20 s beschmutzt (Duschen
   -- loescht, Arbeit langsamer). Keine Waffen in der Abwehr (feste C++-Regel).
   roulette_intervall_sek = 210,
   roulette_erster_sek = 120,
@@ -90,7 +90,7 @@ CFG = {
   roulette_melde_ruf = -8,
   roulette_aggr_schwelle = 60,
   roulette_raub_prozent = 35,
-  roulette_beschmutzt_sek = 45,
+  roulette_beschmutzt_sek = 20, -- Tap-Verlust-Beschmutzung (Dusche loescht)
   roulette_abwehr_taps = 12,
   roulette_beschwerde_chance = 30,
   roulette_einsatz1 = 5,
@@ -178,7 +178,10 @@ CFG = {
   gutachten_erfolg_pct = 60,
   entzug_dauer_sek = 180,
   zig_kosten = 5,
-  alkohol_kosten = 8,
+  alkohol_kosten = 3,
+  bier_kosten = 3, -- Bier (Nahversorger/Tankstelle)
+  wodka_kosten = 12, -- Wodka (Tankstelle)
+  rasier_kosten = 15, -- Rasiermesser (Baumarkt)
   haus_schlaf_ruf = 2,
   haus_essen_ruf = 1,
   haus_dusche_ruf = 1,
