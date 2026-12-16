@@ -9976,7 +9976,12 @@ static void buildVillageBuilding(const VillageBuilding *b) {
         float md = (hm == MESH_HOUSE_A || hm == MESH_HOUSE_A_HD) ? 5.66f : 4.18f;
         float hyaw = b->tuerNord ? 0.0f : 3.14159265f;
         int tr = 64 + (b->wr >> 1), tg = 64 + (b->wg >> 1), tb = 64 + (b->wb >> 1);
-        float hsz = (hm == MESH_HOUSE_A || hm == MESH_HOUSE_A_HD) ? 1.90f : 2.05f; // Vertikal-Skalierung: Gesamt ~9,7/9,8 m (vorher 4,2 m)
+        // 523 MASSSTAB: A ist nativ in Metern gebaut (Vordach 2,54 nativ) -> uniform zum Grundriss;
+        // B ist nativ vertikal gestaucht -> Traufe/First auf LoD2 (5,9/8,2 m). Vorher A 1,90 / B 2,05 (Tuer ~4 m).
+        float hsz523 = (hm == MESH_HOUSE_A || hm == MESH_HOUSE_A_HD) ? (w / mw) : 1.82f;
+        if (hsz523 < 1.0f) hsz523 = 1.0f;
+        if ((hm == MESH_HOUSE_A || hm == MESH_HOUSE_A_HD) && hsz523 > 1.20f) hsz523 = 1.20f;
+        float hsz = hsz523; // 523 MASSSTAB: A uniform w/mw, B 1,82 (Kit folgt ueber hOverride in emitCpuMeshFast)
         hausBelegInitTables357(); // 357-HAUSBELEG
         int hMesh357 = addMeshInst(hm, x, y, 0.0f, hyaw, w / mw, d / md, hsz, tr, tg, tb, 100.0f); // 357-HAUSBELEG
         if (hMesh357 >= 0) s_meshHouse[hMesh357] = (short)s_curHouse357; // 357-HAUSBELEG
@@ -27832,7 +27837,7 @@ struct House493 {
         }
         panel(a-.07f,b+.07f,z-.075f,z,f+.065f,0xc0b29c);
     }
-    void draw(const VillageBuilding *b,int seed,int code=-1,const float *axis=0){
+    void draw(const VillageBuilding *b,int seed,int code=-1,const float *axis=0,float hOverride=0.0f){ // 523-A1: hOverride>0 = Wandhoehe vom Aufrufer
         x=b->x;y=b->y;
         if(axis){cs=axis[0];sn=axis[1];}
         else {cs=1;sn=0;} // core aligned with world axes
@@ -27848,7 +27853,7 @@ struct House493 {
         Kind493 kind=code<0?kind493(b):(Kind493)(code%5);
         bool home=kind==HOME493,open=kind==CARPORT493;
         bool timber=home && seed%5==1,hip=code<0?(home && seed%3==0):(code/5==1);
-        float H=b->hoehe>.5f?b->hoehe:5.95f;
+        float H=hOverride>0.0f?hOverride:(b->hoehe>.5f?b->hoehe:5.95f); // 523-A1
         float rise=clampf(D*(home?.77f:kind==HALL493?.21f:.42f),.5f,home?4.8f:3.2f);
         if(code>=10)rise=.08f;
         if(code>=0 && code<10 && b->sg>0 && b->sg<=192)rise=b->sg*.025f; // 477 roof height in 25 mm steps (505 guard)
@@ -30037,7 +30042,7 @@ static void emitCpuMeshFast(const CpuMeshInst *m, float vz) { // 357-HAUSBELEG
         if(numCpuTris>=s_triSoftCap){
             emitCpuMeshFastBody(m, vz);
         }else{
-            House493 kit; kit.draw(&kVillageBuildings[core493],core493);
+            House493 kit; kit.draw(&kVillageBuildings[core493],core493,-1,0,((m->meshId==MESH_HOUSE_A||m->meshId==MESH_HOUSE_A_HD)?2.65f:3.08f)*m->sz); // 523-A1: Kit-Wandhoehe wie Mesh/Proxy
             if(droppedCpuTris!=lost505m){ numCpuTris=begin505m; droppedCpuTris=lost505m; emitCpuMeshFastBody(m, vz); } // 475: keine Teilfassade (V22 505-F3)
         }
     }else if((unsigned int)m>=(unsigned int)(cpuMeshes+PAK_MESH_WIN_START) && s_meshHouse[m-cpuMeshes]>=0 &&
@@ -35094,10 +35099,31 @@ static void renderFrame() {
         // 360-sichtbudget: auch die Ferne nach Tiefe sortieren (wie
         // near oben), damit bei vollem Puffer die naechsten Gebaeude
         // ihre Silhouette behalten statt der Speicherreihenfolge.
-        for (int i = 1; i < nFar; i++) {
-            int ki = farIdx[i]; float kv = farVz[i]; int j = i - 1;
-            while (j >= 0 && farVz[j] > kv) { farIdx[j+1] = farIdx[j]; farVz[j+1] = farVz[j]; j--; }
-            farIdx[j+1] = ki; farVz[j+1] = kv;
+        // 517: stabiler Radix-Sort (2x8 Bit) statt Einfuege-Sort O(n^2);
+        // Schluessel vz*16 (1/16-m-Quantisierung, geklemmt), innerhalb
+        // eines Schluessels stabile Reihenfolge wie beim Einfuege-Sort.
+        {
+            static int farTmpIdx517[2048];
+            static float farTmpVz517[2048];
+            static int farCnt517[256];
+            int pass517;
+            for (pass517 = 0; pass517 < 2; pass517++) {
+                int i517, sum517 = 0;
+                memset(farCnt517, 0, sizeof(farCnt517));
+                for (i517 = 0; i517 < nFar; i517++) {
+                    float kf517 = (pass517 == 0 ? farVz[i517] : farTmpVz517[i517]) * 16.0f;
+                    int key517 = kf517 <= 0.0f ? 0 : (kf517 >= 65535.0f ? 65535 : (int)kf517);
+                    farCnt517[(key517 >> (pass517 * 8)) & 255]++;
+                }
+                for (i517 = 0; i517 < 256; i517++) { int c517 = farCnt517[i517]; farCnt517[i517] = sum517; sum517 += c517; }
+                for (i517 = 0; i517 < nFar; i517++) {
+                    float kf517 = (pass517 == 0 ? farVz[i517] : farTmpVz517[i517]) * 16.0f;
+                    int key517 = kf517 <= 0.0f ? 0 : (kf517 >= 65535.0f ? 65535 : (int)kf517);
+                    int dst517 = farCnt517[(key517 >> (pass517 * 8)) & 255]++;
+                    if (pass517 == 0) { farTmpIdx517[dst517] = farIdx[i517]; farTmpVz517[dst517] = farVz[i517]; }
+                    else { farIdx[dst517] = farTmpIdx517[i517]; farVz[dst517] = farTmpVz517[i517]; }
+                }
+            }
         }
         for (int i = 0; i < nChar; i++) emitCpuMeshFast(&cpuMeshes[charIdx[i]], charVz[i]);
         for (int i = 0; i < nNear; i++) emitCpuMeshFast(&cpuMeshes[nearIdx[i]], nearVz[i]);
