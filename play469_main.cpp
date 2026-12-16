@@ -35076,10 +35076,31 @@ static void renderFrame() {
         // 360-sichtbudget: auch die Ferne nach Tiefe sortieren (wie
         // near oben), damit bei vollem Puffer die naechsten Gebaeude
         // ihre Silhouette behalten statt der Speicherreihenfolge.
-        for (int i = 1; i < nFar; i++) {
-            int ki = farIdx[i]; float kv = farVz[i]; int j = i - 1;
-            while (j >= 0 && farVz[j] > kv) { farIdx[j+1] = farIdx[j]; farVz[j+1] = farVz[j]; j--; }
-            farIdx[j+1] = ki; farVz[j+1] = kv;
+        // 517: stabiler Radix-Sort (2x8 Bit) statt Einfuege-Sort O(n^2);
+        // Schluessel vz*16 (1/16-m-Quantisierung, geklemmt), innerhalb
+        // eines Schluessels stabile Reihenfolge wie beim Einfuege-Sort.
+        {
+            static int farTmpIdx517[2048];
+            static float farTmpVz517[2048];
+            static int farCnt517[256];
+            int pass517;
+            for (pass517 = 0; pass517 < 2; pass517++) {
+                int i517, sum517 = 0;
+                memset(farCnt517, 0, sizeof(farCnt517));
+                for (i517 = 0; i517 < nFar; i517++) {
+                    float kf517 = (pass517 == 0 ? farVz[i517] : farTmpVz517[i517]) * 16.0f;
+                    int key517 = kf517 <= 0.0f ? 0 : (kf517 >= 65535.0f ? 65535 : (int)kf517);
+                    farCnt517[(key517 >> (pass517 * 8)) & 255]++;
+                }
+                for (i517 = 0; i517 < 256; i517++) { int c517 = farCnt517[i517]; farCnt517[i517] = sum517; sum517 += c517; }
+                for (i517 = 0; i517 < nFar; i517++) {
+                    float kf517 = (pass517 == 0 ? farVz[i517] : farTmpVz517[i517]) * 16.0f;
+                    int key517 = kf517 <= 0.0f ? 0 : (kf517 >= 65535.0f ? 65535 : (int)kf517);
+                    int dst517 = farCnt517[(key517 >> (pass517 * 8)) & 255]++;
+                    if (pass517 == 0) { farTmpIdx517[dst517] = farIdx[i517]; farTmpVz517[dst517] = farVz[i517]; }
+                    else { farIdx[dst517] = farTmpIdx517[i517]; farVz[dst517] = farTmpVz517[i517]; }
+                }
+            }
         }
         for (int i = 0; i < nChar; i++) emitCpuMeshFast(&cpuMeshes[charIdx[i]], charVz[i]);
         for (int i = 0; i < nNear; i++) emitCpuMeshFast(&cpuMeshes[nearIdx[i]], nearVz[i]);
