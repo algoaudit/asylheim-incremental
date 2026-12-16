@@ -32701,10 +32701,44 @@ static void ahpTextV(void *ctx, float x, float y, const char *text, // GTA-ACTIV
 // main menu, pause / world map, modal and photo mode, so
 // the photo frame is never covered by an effect.
 static P42State p42FxState; // GTA-PS2-GFX-P42-POSTFX HOOK: droplet clock via p42Tick (IDLE)
+// 520-F3: Glow/Flare als weiche Achteck-Scheibe (3 konzentrische Ringe)
+// statt hartem Rechteck; ABE=1 wie emitScreenQuadA, Alpha je Ring.
+static void emitScreenCelDiscA(qword_t **pq, float cx, float cy, float rx, float ry,
+                               int r, int g, int b, int a) {
+    static const float celRad520[3] = {1.0f, 0.62f, 0.30f};
+    static const int celAF520[3] = {32, 58, 102}; // Alpha-Anteil von 128 je Ring
+    for (int ring = 0; ring < 3; ring++) {
+        int aa = a * celAF520[ring] / 128;
+        if (aa <= 0) continue;
+        for (int k = 0; k < 8; k++) {
+            float a0 = (float)k * 0.7853981f;
+            float a1 = (float)(k + 1) * 0.7853981f;
+            float x0 = cx + cosf(a0) * rx * celRad520[ring];
+            float y0 = cy + sinf(a0) * ry * celRad520[ring];
+            float x1 = cx + cosf(a1) * rx * celRad520[ring];
+            float y1 = cy + sinf(a1) * ry * celRad520[ring];
+            if (*pq + 8 > gifPkt + kGifPktCap - 16) { pktDropped++; return; }
+            qword_t *q = *pq;
+            PACK_GIFTAG(q, GIF_SET_TAG(7, 1, 0, 0, 0, 1), GIF_REG_AD); q++;
+            PACK_GIFTAG(q, GIF_SET_PRIM(3, 1, 0, 0, 1, 0, 0, 0, 0), GS_REG_PRIM); q++; // 520-F3: ABE=1
+            PACK_GIFTAG(q, GIF_SET_RGBAQ(r, g, b, aa, 0x3F800000), GS_REG_RGBAQ); q++;
+            PACK_GIFTAG(q, GIF_SET_RGBAQ(r, g, b, aa, 0x3F800000), GS_REG_RGBAQ); q++;
+            PACK_GIFTAG(q, GIF_SET_RGBAQ(r, g, b, aa, 0x3F800000), GS_REG_RGBAQ); q++;
+            PACK_GIFTAG(q, GIF_SET_XYZ((int)((cx + 2048.0f) * 16.0f), (int)((cy + 2048.0f) * 16.0f), 0), GS_REG_XYZ2); q++;
+            PACK_GIFTAG(q, GIF_SET_XYZ((int)((x0 + 2048.0f) * 16.0f), (int)((y0 + 2048.0f) * 16.0f), 0), GS_REG_XYZ2); q++;
+            PACK_GIFTAG(q, GIF_SET_XYZ((int)((x1 + 2048.0f) * 16.0f), (int)((y1 + 2048.0f) * 16.0f), 0), GS_REG_XYZ2); q++;
+            *pq = q;
+        }
+    }
+}
 static void p42QuadSinkFn(void *ctx, float x, float y, float w, float h,
-                          int r, int g, int b, int a) { // GTA-PS2-GFX-P42-POSTFX HOOK: sink for p42DrawPostFx (like emitScreenQuadA)
-    emitScreenQuadA((qword_t **)ctx, x, y, w, h, r, g, b,
-                    a < 0 ? 0 : (a > 255 ? 255 : a));
+                          int r, int g, int b, int a) { // GTA-PS2-GFX-P42-POSTFX HOOK: sink for p42DrawPostFx (like emitScreenQuadA); 520-F3: Flare-Quads als Scheiben, Streifen/Tropfen bleiben
+    int aa = a < 0 ? 0 : (a > 255 ? 255 : a);
+    if (w >= 24.0f && h >= 20.0f && w <= 220.0f && h <= 180.0f) {
+        emitScreenCelDiscA((qword_t **)ctx, x + w * 0.5f, y + h * 0.5f, w * 0.5f, h * 0.5f, r, g, b, aa > 128 ? 128 : aa);
+    } else {
+        emitScreenQuadA((qword_t **)ctx, x, y, w, h, r, g, b, aa);
+    }
 }
 static void p42PostFxDraw(qword_t **q) {
     int blocked = (gameState != GS_PLAY || pauseOpen || msgModal
@@ -33825,9 +33859,13 @@ static void fxRenderTickHook() {
 // 2D-Senke fuer celDrawSky in emitSky (wie GTA-SKY-FX: Alpha auf
 // 128 geklemmt, Himmel ohne Z-Test vor der 3D-Szene).
 static void fxCelQuadSink(void *ctx, float x, float y, float w, float h,
-                          int r, int g, int b, int a) { // GTA-ACTIVE-FX-BUNDLE HOOK: Senke fuer celDrawSky (Alpha <= 128)
-    emitScreenQuadA((qword_t **)ctx, x, y, w, h, r, g, b,
-                    a < 0 ? 0 : (a > 128 ? 128 : a));
+                          int r, int g, int b, int a) { // GTA-ACTIVE-FX-BUNDLE HOOK: Senke fuer celDrawSky (Alpha <= 128); 520-F3: grosse Glow-Quads als Scheiben
+    int aa = a < 0 ? 0 : (a > 128 ? 128 : a);
+    if (w >= 40.0f && h >= 40.0f) {
+        emitScreenCelDiscA((qword_t **)ctx, x + w * 0.5f, y + h * 0.5f, w * 0.5f, h * 0.5f, r, g, b, aa);
+    } else {
+        emitScreenQuadA((qword_t **)ctx, x, y, w, h, r, g, b, aa);
+    }
 }
 static void emitSkyDisc(qword_t **pq, float sx, float sy, float rad, int r, int g, int b) {
     for (int k = 0; k < 8; k++) {
