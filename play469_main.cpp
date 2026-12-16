@@ -467,9 +467,9 @@ static int nb499MarkBuilt = 0;
 static const char *kNb499DestName[NB499_DELIVER_DESTS] = {
     "BANK", "BAUMARKT", "MARKT", "TANK", "SCHULE", "KIRCHE", "BAHNHOF", "PLATZ"};
 static const float kNb499DestX[NB499_DELIVER_DESTS] = {
-    -19.0f, -5.5f, 8.0f, 20.0f, -47.0f, 40.0f, 50.0f, -2.4f};
+    -19.0f, -5.5f, 8.0f, 20.0f, -16.5f, 40.0f, 50.0f, -2.4f};
 static const float kNb499DestY[NB499_DELIVER_DESTS] = {
-    -35.55f, -35.55f, -35.55f, -28.80f, -27.05f, -43.50f, -54.45f, -21.50f};
+    -35.55f, -35.55f, -35.55f, -28.80f, -283.0f, -43.50f, -54.45f, -21.50f};
 // Suedring-Checkpoints aus der 387-Ringtabelle (Indizes 4,8,...,32, Ziel=0).
 static const float kNb499RaceX[NB499_RACE_CP_COUNT] = {
     -95.81f, -101.92f, -135.15f, -200.08f, -206.74f, -188.13f, -165.01f, -150.92f, -122.0f};
@@ -2064,6 +2064,27 @@ static void publish473() {
     memcpy(s_pakSecMesh381,nextMesh473,sizeof(nextMesh473));
     memcpy(s_pakBoxSecE381,nextBE473,s_pakStageB408);
     memcpy(s_pakMeshSecE381,nextME473,s_pakStageM408);
+    // 522d3: generische PAK-Hauser an Schule/Sportheim ausblenden
+    // (Boxmitte in Huelle; Schule way/485670679 79x70 m + EZw-Kern
+    //  way/485670680, Sportheim-Nachbar EWg way/485629425; kein
+    //  Halbmass-Guard wie 522d1, nur z>0,2 m gegen Terrain/Strassen).
+    {
+        static const float k522d3[][9]={
+            // ox,oy,cos,sin, u0,v0,u1,v1, rand
+            {-2.7f,-289.9f,0.8090f,0.5878f,-40.0f,-35.0f,40.0f,35.0f,3.0f},
+            {-40.0f,-317.9f,0.8988f,-0.4384f,-16.0f,-7.5f,16.0f,7.5f,1.5f},
+            {-35.7f,-154.8f,0.8168f,0.5772f,-4.0f,-3.0f,4.0f,3.0f,1.0f}};
+        for(int i=PAK_BOX_WIN_START;i<PAK_BOX_WIN_START+s_pakStageB408;i++) {
+            CpuBox &b=cpuBoxes[i];
+            if(b.cen[2]<=0.2f) continue;
+            for(int r=0;r<3;r++) {
+                float dx=b.cen[0]-k522d3[r][0], dy=b.cen[1]-k522d3[r][1];
+                float u=dx*k522d3[r][2]+dy*k522d3[r][3], v=-dx*k522d3[r][3]+dy*k522d3[r][2];
+                float m=k522d3[r][8];
+                if(u>=k522d3[r][4]-m && u<=k522d3[r][6]+m && v>=k522d3[r][5]-m && v<=k522d3[r][7]+m) { b.hidden=1; break; }
+            }
+        }
+    }
     // 476: only the two replaced buildings lose generic PAK decoration.
     for(int i=PAK_BOX_WIN_START;i<PAK_BOX_WIN_START+s_pakStageB408;i++)
         if(shopRow476(s_boxHouse[i])) cpuBoxes[i].hidden=1;
@@ -14113,7 +14134,7 @@ static const T349Rect t349Rects[] = {
     {48.0f, -53.8f, 13.0f, 1.1f, 0.8f},    {-16.0f, -44.3f, 50.0f, 0.9f, 0.8f},
     {0.0f, -68.0f, 130.0f, 1.8f, 0.8f},    // Suedring, Rueck-/Hofgasse oben
     {0.0f, -17.8f, 1.8f, 4.25f, 0.25f},    // Hauptweg Heim
-    {40.0f, -39.9f, 1.0f, 4.5f, 0.25f},    {-47.0f, -27.55f, 1.0f, 1.05f, 0.25f},
+    {40.0f, -39.9f, 1.0f, 4.5f, 0.25f},
     {50.0f, -45.15f, 1.0f, 9.75f, 0.25f},  // Kirchen-/Schul-/Bahnhofsweg
     {-15.5f, -18.3f, 12.0f, 0.6f, 0.25f},  { 15.5f, -18.3f, 12.0f, 0.6f, 0.25f},
     {-44.0f, -20.6f, 12.0f, 0.8f, 0.25f},  {-18.5f, -20.6f, 9.5f, 0.8f, 0.25f},
@@ -17084,7 +17105,6 @@ static void buildVillage() {
     // Gleise im Suedosten, zwei Bushaltestellen und Strassennamen-
     // schilder an den Ortsenden (Ostlandstrasse Ost, Ueffelner West).
     addBoxTex(40.0f, -39.9f, -0.09f, 2.0f, 9.0f, 0.07f, makeColor(168, 160, 140), TEX_STONE, -1); // Kirchenweg
-    addBoxTex(-47.0f, -27.55f, -0.09f, 2.0f, 2.1f, 0.07f, makeColor(168, 160, 140), TEX_STONE, -1); // Schulweg
     addBoxTex(50.0f, -45.15f, -0.09f, 2.0f, 19.5f, 0.07f, makeColor(168, 160, 140), TEX_STONE, -1); // Bahnhofsweg
     addBoxPTex(50.0f, -55.6f, -0.02f, 13.0f, 1.4f, 0.30f, makeColor(150, 146, 138), 4, makeColor(122, 118, 110), TEX_STONE, -1); // Bahnsteig
     addBoxTex(50.0f, -60.5f, -0.06f, 24.0f, 1.5f, 0.05f, makeColor(175, 165, 145), TEX_GRAVEL, -1); // 508 Gleisbett
@@ -17231,15 +17251,6 @@ static void buildVillage() {
         addMeshInst(MESH_BENCH, 41.8f, -43.3f, 0.0f, 3.14159265f, 1.9f, 1.9f, 1.1f, 165, 140, 105, 58.0f);
         addCollisionBox(38.2f, -43.3f, 1.7f, 0.5f);
         addCollisionBox(41.8f, -43.3f, 1.7f, 0.5f);
-        addBoxPTex(-47.0f, -28.1f, -0.11f, 12.0f, 1.6f, 0.07f, pave, 4, makeColor(138, 130, 112), TEX_STONE, -1);
-        addMeshInst(MESH_BENCH, -50.0f, -27.9f, 0.0f, 0.0f, 1.9f, 1.9f, 1.1f, 165, 140, 105, 58.0f);
-        addMeshInst(MESH_BENCH, -44.0f, -27.9f, 0.0f, 0.0f, 1.9f, 1.9f, 1.1f, 165, 140, 105, 58.0f);
-        addCollisionBox(-50.0f, -27.9f, 1.7f, 0.5f);
-        addCollisionBox(-44.0f, -27.9f, 1.7f, 0.5f);
-        addBoxPTex(-50.5f, -28.75f, 0.0f, 5.0f, 0.3f, 0.55f, makeColor(62, 96, 58), 0, makeColor(62, 96, 58), TEX_HEDGE, TEX_HEDGE);
-        addBoxPTex(-43.5f, -28.75f, 0.0f, 5.0f, 0.3f, 0.55f, makeColor(62, 96, 58), 0, makeColor(62, 96, 58), TEX_HEDGE, TEX_HEDGE);
-        addCollisionBox(-50.5f, -28.75f, 5.0f, 0.45f);
-        addCollisionBox(-43.5f, -28.75f, 5.0f, 0.45f);
         addBoxPTex(50.0f, -53.9f, -0.12f, 12.0f, 3.2f, 0.07f, pave, 4, makeColor(138, 130, 112), TEX_STONE, -1);
         addMeshInst(MESH_BENCH, 46.0f, -53.9f, 0.0f, 0.0f, 1.9f, 1.9f, 1.1f, 165, 140, 105, 58.0f);
         addCollisionBox(46.0f, -53.9f, 1.7f, 0.5f);
@@ -17445,15 +17456,6 @@ static void buildVillage() {
         addCollisionBox(kx49, ky49, 0.6f, 0.6f);
         addMeshInst(MESH_TRASH_BIN, 45.6f, -44.6f, 0.0f, 0.0f, 1.4f, 1.4f, 1.3f, 110, 135, 115, 58.0f);
         addCollisionBox(45.6f, -44.6f, 0.55f, 0.55f);
-        addBoxPTex(-47.0f, -28.0f, -0.09f, 14.0f, 3.4f, 0.06f, pave, 4, makeColor(138, 130, 112), TEX_STONE, -1);
-        addBoxPTex(-54.75f, -28.75f, 0.0f, 3.5f, 0.3f, 0.55f, makeColor(62, 96, 58), 0, makeColor(62, 96, 58), TEX_HEDGE, TEX_HEDGE);
-        addBoxPTex(-39.25f, -28.75f, 0.0f, 3.5f, 0.3f, 0.55f, makeColor(62, 96, 58), 0, makeColor(62, 96, 58), TEX_HEDGE, TEX_HEDGE);
-        addCollisionBox(-54.75f, -28.75f, 3.5f, 0.45f);
-        addCollisionBox(-39.25f, -28.75f, 3.5f, 0.45f);
-        addBox(-52.0f, -27.7f, 0.0f, 0.12f, 0.12f, 3.0f, makeColor(90, 94, 98));
-        addBox(-52.0f, -27.55f, 2.4f, 1.6f, 0.08f, 1.0f, makeColor(230, 230, 225));
-        addBox(-52.0f, -27.7f, 2.2f, 0.45f, 0.3f, 0.08f, makeColor(220, 110, 50));
-        addCollisionBox(-52.0f, -27.7f, 0.35f, 0.35f);
         addBoxPTex(50.0f, -53.6f, -0.10f, 16.0f, 4.4f, 0.06f, pave, 4, makeColor(138, 130, 112), TEX_STONE, -1);
         addMeshInst(MESH_BENCH, 52.5f, -53.9f, 0.0f, 0.0f, 1.9f, 1.9f, 1.1f, 165, 140, 105, 58.0f);
         addCollisionBox(52.5f, -53.9f, 1.7f, 0.5f);
