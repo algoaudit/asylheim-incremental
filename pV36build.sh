@@ -1,52 +1,52 @@
 #!/bin/bash
-# pV33build.sh - VPS-Bau V33 OHNE Emulator (Neuregelung 16.12. 19:25):
+# pV36build.sh - VPS-Bau V33 OHNE Emulator (Neuregelung 16.12. 19:25):
 # Ship+Ride-ELF sind vom Aufrufer gebaut (cc-Sperre). Hier: Ship-Disc,
 # Release-ISO nach /var/tmp/asylheim-iso/release/, Disc415, ELF450,
 # Budget. Messung/Bilder laufen lokal (lokal_lauf.py --prio / schaufenster).
 # Kein pcsx2, keine Emulatorsperre. Helfer-Aufrauemen nur per PID.
 set +e
 cd /var/tmp/ship-release19/renderware/poc-ps2 || exit 70
-V=pV33_build_verdict.txt
+V=pV36_build_verdict.txt
 : > "$V"
 logv(){ echo "$1" | tee -a "$V"; }
 space_ok(){ test "$(df -Pm /dev/shm|awk 'END{print $4}')" -gt 1500 && test "$(df -Pm /tmp|awk 'END{print $4}')" -gt 600 && test "$(df -Pm .|awk 'END{print $4}')" -gt 200; }
-fail(){ logv "ABBRUCH $2"; echo "rc=$1 $2" > /tmp/pV33_build.done; exit "$1"; }
-rm -f /tmp/pV33_build.done
+fail(){ logv "ABBRUCH $2"; echo "rc=$1 $2" > /tmp/pV36_build.done; exit "$1"; }
+rm -f /tmp/pV36_build.done
 bash /var/tmp/ship-release19/asylheim_platz.sh tor >/dev/null 2>&1 || fail 70 "tor zu vor start"
 space_ok || fail 70 "platz vor start"
-SHIP_PAK=pV33world505.pak
+SHIP_PAK=pV36world505.pak
 test -s "$SHIP_PAK" || fail 72 "pak fehlt $SHIP_PAK"
-test -s pV33.elf && test -s pV33r.elf || fail 72 "elf fehlt"
+test -s pV36.elf && test -s pV36r.elf || fail 72 "elf fehlt"
 logv "BUILD_START $(date -u +%FT%TZ)"
 ISO_PATH_OUT=
 build_disc(){ # elf pak stage tag
   space_ok || { echo "SPACE_FAIL $4"; return 70; }
   export ELF_SRC="$PWD/$1" WORKBASE="$PWD" SYSTEM_CNF_SRC="$PWD/udf19/SYSTEM.CNF" STAGE_NAME="$3"
-  export SCRIPTS_SRC="$PWD/pV33scripts.lua"
+  export SCRIPTS_SRC="$PWD/pV36scripts.lua"
   export CANON_PAK="$PWD/compact415/HESEPE.PAK" EXPECTED_PAK_SIZE=711293218
   export EXPECTED_PAK_SHA256=d598b4ce4a8ff44d482099395a9e84765cada6bd29921c4c2e7140f355ab0276
   mkdir -p /var/tmp/asylheim-iso/work /var/tmp/asylheim-iso/release
-  export DISK_STAGE_MIN_MIB=256 ALLOW_NON_TMPFS=1 TMPFS_DIR=/var/tmp/asylheim-iso/work ISO_TMP_PREFIX="pV33$4."
+  export DISK_STAGE_MIN_MIB=256 ALLOW_NON_TMPFS=1 TMPFS_DIR=/var/tmp/asylheim-iso/work ISO_TMP_PREFIX="pV36$4."
   if test -e "$3.manifest.txt"; then
     if grep -qsx STATE=TRANSFER_PENDING "$3.manifest.txt"; then echo "TRANSFER_PENDING $3"; return 72; fi
     rm -f "$3.manifest.txt"
   fi
-  test -s "$ELF_SRC" && test -s "$2" && test -s pV33scripts.lua && test -s pV33credits.txt || { echo "DISC_INPUT_FEHLT $4"; return 72; }
-  sed -e '/^ln .*STAGE\/HESEPE.PAK"/a ln "$WORKBASE/'"$2"'" "$STAGE/WORLD477.PAK"' -e '/^ln .*STAGE\/HESEPE.PAK"/a ln "$WORKBASE/pV33credits.txt" "$STAGE/CREDITS.TXT"' ../../fullstorage-build.sh >"pV33disc$4.sh" || return 72
-  bash -n "pV33disc$4.sh" || return 72
-  bash "pV33disc$4.sh" || return 72
+  test -s "$ELF_SRC" && test -s "$2" && test -s pV36scripts.lua && test -s pV36credits.txt || { echo "DISC_INPUT_FEHLT $4"; return 72; }
+  sed -e '/^ln .*STAGE\/HESEPE.PAK"/a ln "$WORKBASE/'"$2"'" "$STAGE/WORLD477.PAK"' -e '/^ln .*STAGE\/HESEPE.PAK"/a ln "$WORKBASE/pV36credits.txt" "$STAGE/CREDITS.TXT"' ../../fullstorage-build.sh >"pV36disc$4.sh" || return 72
+  bash -n "pV36disc$4.sh" || return 72
+  bash "pV36disc$4.sh" || return 72
   I=$(sed -n 's/^ISO_PATH=//p' "$3.manifest.txt")
   test -s "$I" || return 72
   isoinfo -i "$I" -x '/WORLD477.PAK;1' | cmp - "$2" || return 72
-  isoinfo -i "$I" -x '/SCRIPTS.LUA;1' | cmp - pV33scripts.lua || return 72
-  isoinfo -i "$I" -x '/CREDITS.TXT;1' | cmp - pV33credits.txt || return 72
+  isoinfo -i "$I" -x '/SCRIPTS.LUA;1' | cmp - pV36scripts.lua || return 72
+  isoinfo -i "$I" -x '/CREDITS.TXT;1' | cmp - pV36credits.txt || return 72
   ISO_PATH_OUT="$I"
   echo "DISC_OK $4 $I"
 }
 release_disc(){ # stage iso
   if test -n "$2" && fuser -s "$2"; then echo "ISO_OFFEN $1"; return 75; fi
   rm -f "$1/WORLD477.PAK" "$1/SCRIPTS.LUA" "$1/CREDITS.TXT"
-  test -e "$1.manifest.txt" && bash ../../fullstorage-release.sh "$PWD/$1.manifest.txt" --abort-failed 2>"pV33rel-$1.err"
+  test -e "$1.manifest.txt" && bash ../../fullstorage-release.sh "$PWD/$1.manifest.txt" --abort-failed 2>"pV36rel-$1.err"
   return 0
 }
 build_disc_safe(){ # wie build_disc, raeumt bei Fehlschlag Stage+ISO selbst ab
@@ -58,29 +58,29 @@ build_disc_safe(){ # wie build_disc, raeumt bei Fehlschlag Stage+ISO selbst ab
 }
 
 # --- Ship-Disc (Release-ISO) + Disc/ELF-Pruefer + Budget ---
-if build_disc_safe pV33.elf "$SHIP_PAK" pV33dvd ship; then
+if build_disc_safe pV36.elf "$SHIP_PAK" pV36dvd ship; then
   SHIP_ISO="$ISO_PATH_OUT"
   mkdir -p /var/tmp/asylheim-iso/release
-  if cp "$ISO_PATH_OUT" /var/tmp/asylheim-iso/release/pV33-release.iso 2>pV33cp.err; then
-    sha256sum /var/tmp/asylheim-iso/release/pV33-release.iso | tee pV33-release.sha256
-    ls -l /var/tmp/asylheim-iso/release/pV33-release.iso
-    logv "RELEASE_ISO=/var/tmp/asylheim-iso/release/pV33-release.iso"
+  if cp "$ISO_PATH_OUT" /var/tmp/asylheim-iso/release/pV36-release.iso 2>pV36cp.err; then
+    sha256sum /var/tmp/asylheim-iso/release/pV36-release.iso | tee pV36-release.sha256
+    ls -l /var/tmp/asylheim-iso/release/pV36-release.iso
+    logv "RELEASE_ISO=/var/tmp/asylheim-iso/release/pV36-release.iso"
   else
     logv "RELEASE_COPY_FAIL"
   fi
-  ./compact415/build415 verify "$ISO_PATH_OUT" compact415/HESEPE.PAK >pV33-disc415.log 2>&1; echo "DISC415_RC=$?" >> pV33-disc415.log
-  ELFSHA=$(sha256sum pV33.elf | cut -d' ' -f1)
+  ./compact415/build415 verify "$ISO_PATH_OUT" compact415/HESEPE.PAK >pV36-disc415.log 2>&1; echo "DISC415_RC=$?" >> pV36-disc415.log
+  ELFSHA=$(sha256sum pV36.elf | cut -d' ' -f1)
   echo "ELF_SHA=$ELFSHA" >> "$V"
-  python3 pV33elf450.py "$ISO_PATH_OUT" --expect-elf-sha256 "$ELFSHA" >pV33-elf450.log 2>&1; echo "ELF450_RC=$?" >> pV33-elf450.log
-  tail -3 pV33-disc415.log | cut -c1-160; tail -3 pV33-elf450.log | cut -c1-160
-  python3 pV33budget.py --elf pV33.elf --src . >pV33budget.log 2>&1; echo "BUDGET_RC=$?"
-  tail -5 pV33budget.log | cut -c1-160
-  release_disc pV33dvd "$SHIP_ISO"
+  python3 pV36elf450.py "$ISO_PATH_OUT" --expect-elf-sha256 "$ELFSHA" >pV36-elf450.log 2>&1; echo "ELF450_RC=$?" >> pV36-elf450.log
+  tail -3 pV36-disc415.log | cut -c1-160; tail -3 pV36-elf450.log | cut -c1-160
+  python3 pV36budget.py --elf pV36.elf --src . >pV36budget.log 2>&1; echo "BUDGET_RC=$?"
+  tail -5 pV36budget.log | cut -c1-160
+  release_disc pV36dvd "$SHIP_ISO"
   logv "BUILD_DISC_OK=1"
 else
   logv "BUILD_DISC_OK=0"
 fi
 logv "BUILD_END $(date -u +%FT%TZ)"
-cp "$V" /tmp/pV33_build_verdict.txt 2>/dev/null || true
-echo "rc=0 done $(date -u +%FT%TZ)" > /tmp/pV33_build.done
+cp "$V" /tmp/pV36_build_verdict.txt 2>/dev/null || true
+echo "rc=0 done $(date -u +%FT%TZ)" > /tmp/pV36_build.done
 exit 0
