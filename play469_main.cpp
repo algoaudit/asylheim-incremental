@@ -6417,7 +6417,7 @@ static void meleeSwing() {
                 wanted490Event(W490_ASSAULT,rn->curX,rn->curY);
             } else {
                 downNpcPerson(best, "melee");
-                wanted490Event((rn->kind==NPC_POLICE || rn->kind==NPC_SECURITY)?W490_OFFICER:W490_ASSAULT,rn->curX,rn->curY);
+                if(!(rn->kind==NPC_POLICE || rn->kind==NPC_SECURITY)) wanted490Event(W490_ASSAULT,rn->curX,rn->curY); // 525-Auflage1: Beamter kein Doppel-Bonus (Down-Bonus in downNpcPerson)
             }
         } else {
             char l1[44];
@@ -21248,7 +21248,7 @@ static void tick490(float dt,bool stationary) {
     if(h.seen || near) { h.x=playerX; h.y=playerY; notorietyQuietT=0; }
     else if((notorietyQuietT+=dt)>=12) {
         notorietyQuietT=0; --notorietyStars;
-        if(!notorietyStars) { h.officerDown=false; showMsg("ENTKOMMEN","SPUR VERLOREN","","",150,240,170,2,false); } // 525
+        if(!notorietyStars) { h.officerDown=false; h.unit=false; h.unit2=false; showMsg("ENTKOMMEN","SPUR VERLOREN","","",150,240,170,2,false); } // 525 (+Auflage2: Phantomfiguren aus)
     }
     policeHold482(near,stationary && playerJumpZ<=.35f,dt);
     h.hold=custody482;
