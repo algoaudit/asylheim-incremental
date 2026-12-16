@@ -18372,6 +18372,12 @@ static double luaCfgNum(const char *field, double lo, double hi, double dflt) {
     lua_pop(luaState, 1);
     return v;
 }
+static int luaCfgHas(const char *field) {
+    lua_getfield(luaState, -1, field);
+    int has = lua_isnumber(luaState, -1) ? 1 : 0;
+    lua_pop(luaState, 1);
+    return has;
+}
 static void luaReadCfg(void) {
     if (lua_getglobal(luaState, "CFG") != LUA_TTABLE) {
         lua_pop(luaState, 1);
@@ -18449,10 +18455,11 @@ static void luaReadCfg(void) {
     cfgEntzugSek = (float)luaCfgNum("entzug_dauer_sek", 5, 3600, cfgEntzugSek);
     cfgZigKosten = (int)luaCfgNum("zig_kosten", 0, 100000, cfgZigKosten);
     cfgRasierKosten = (int)luaCfgNum("rasier_kosten", 0, 100000, cfgRasierKosten);
+    int bierSet = luaCfgHas("bier_kosten");
     cfgBierKosten = (int)luaCfgNum("bier_kosten", 0, 100000, cfgBierKosten);
     cfgWodkaKosten = (int)luaCfgNum("wodka_kosten", 0, 100000, cfgWodkaKosten);
     cfgAlkKosten = (int)luaCfgNum("alkohol_kosten", 0, 100000, cfgBierKosten);
-    cfgBierKosten = cfgAlkKosten; // Alias: alkohol_kosten bleibt kompatibel (bzw. Bier-Preis)
+    if (!bierSet) cfgBierKosten = cfgAlkKosten; // Alias: alkohol_kosten gilt nur ohne bier_kosten
     cfgHausSchlafRuf = (int)luaCfgNum("haus_schlaf_ruf", 0, 100, cfgHausSchlafRuf);
     cfgHausEssenRuf = (int)luaCfgNum("haus_essen_ruf", 0, 100, cfgHausEssenRuf);
     cfgHausDuscheRuf = (int)luaCfgNum("haus_dusche_ruf", 0, 100, cfgHausDuscheRuf);
