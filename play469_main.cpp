@@ -35430,6 +35430,8 @@ AppEventHandler(sk::Event e, void *param)
             vbHist528[vb]++;
             callsSinceRender528++;
         }
+        static int dbgFrames = 0; // 528: je IDLE-Aufruf (auch ohne Render), wie Baseline
+        dbgFrames++;
         if (dt < 0.0f) dt = 0.0f;
         if (dt > 0.05f) dt = 0.05f;
         // 528: Gesperrte 30 fps mit festem Schritt 1/30 s, gezaehlt
@@ -35498,8 +35500,7 @@ AppEventHandler(sk::Event e, void *param)
         { int rd = callsSinceRender528; if (rd < 1) rd = 1; if (rd > 4) rd = 4; rdHist528[rd]++; callsSinceRender528 = 0; } // 528: Render-Abstand
         { int fd = fieldsSinceRender528; if (fd < 1) fd = 1; if (fd > 4) fd = 4; fldHist528[fd]++; fieldsSinceRender528 = 0; } // 528-A1: Feldintervall je Bild
         renderFrame();
-        static int dbgFrames = 0;
-        if (dbgFrames < 5 || dbgFrames % 120 == 0) {
+        if (dbgFrames < 5 || dbgFrames % 120 == 0) { // 528: dbgFrames zaehlt IDLE-Aufrufe (Baseline-Semantik fuer QA-Harness)
             float inv = profCnt > 0 ? 1.0f / (294912.0f * (float)profCnt) : 0.0f;
             printf("frame %d tris=%d dropped=%d boxes=%d meshes=%d pkt=%d pkdrop=%d ms_box=%.2f ms_mesh=%.2f ms_pkt=%.2f ms_dma=%.2f ms_tot=%.2f max_ms=%.2f ovf=%d/%d/%d tcUp=%d tcMiss=%d tcSkip=%d tcRes=%d sec=%d,%d vb=%u/%u/%u/%u/%u rd=%u/%u/%u/%u fld=%u/%u/%u/%u ee50=%u ee100=%u p50=%.2f p90=%.2f p99=%.2f\n", dbgFrames,
                    numCpuTris, droppedCpuTris, numCpuBoxes, numCpuMeshes, lastPktUsed, pktDropped,
@@ -35516,7 +35517,6 @@ AppEventHandler(sk::Event e, void *param)
             profCnt = 0;
             tex502WinUp = 0; tex502WinMiss = 0; tex502WinSkip = 0;
         }
-        dbgFrames++;
         return EVENTPROCESSED;
     }
     default:
