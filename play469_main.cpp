@@ -27657,12 +27657,10 @@ static void updateGame(float dt, float elapsed) {
         } else if (rr.flee>0 && !n->dead && !pursuing && !mobChasing && !n->offStage) {
             tx=n->curX+rr.vx*5; ty=n->curY+rr.vy*5;
         }
-        { float g2prevTx518 = tx, g2prevTy518 = ty; // 518g2: Rueckgabe nutzt Anker + Wandprobe (F4)
-          if (h518g2Dodge518(dt, i, n->curX, n->curY, drivingBulli ? 1 : 0, bulliX, bulliY, bulliYaw, bulliSpeed, (!n->dead && !n->offStage && !pursuing && !mobChasing && rr.stagger <= 0.0f && rr.flee <= 0.0f && !(cbtBoutActive && i == cbtBoutNpc) && !(demenzAktiv && i == demenzIdx) && !(tanzActive && tanzIsDancer(i)) && !(westeActive && i == westeNpc)) ? 1 : 0, &tx, &ty) && blocked482(tx, ty, 0.35f)) {
-              float g2mx518 = 2.0f * n->curX - tx, g2my518 = 2.0f * n->curY - ty;
-              if (!blocked482(g2mx518, g2my518, 0.35f)) { tx = g2mx518; ty = g2my518; }
-              else { tx = g2prevTx518; ty = g2prevTy518; h518g2Cancel518(i); }
-          } }
+        { float g2prevTx518 = tx, g2prevTy518 = ty; // 518g2: Rueckgabe nutzt Anker + Wandprobe (F4/W1)
+          if (h518g2Dodge518(dt, i, n->curX, n->curY, drivingBulli ? 1 : 0, bulliX, bulliY, bulliYaw, bulliSpeed, (!n->dead && !n->offStage && !pursuing && !mobChasing && rr.stagger <= 0.0f && rr.flee <= 0.0f && !(cbtBoutActive && i == cbtBoutNpc) && !(demenzAktiv && i == demenzIdx) && !(tanzActive && tanzIsDancer(i)) && !(westeActive && i == westeNpc)) ? 1 : 0, &tx, &ty) && blocked482(tx, ty, 0.35f))
+              { tx = g2prevTx518; ty = g2prevTy518; h518g2Cancel518(i); } // W1: Anker blockiert -> stehen bleiben, kein Spiegelziel je Frame
+          }
         if (n->offStage) { n->curX = tx; n->curY = ty; }
         float oldCurX = n->curX, oldCurY = n->curY;
         float mdx = tx - n->curX, mdy = ty - n->curY;
