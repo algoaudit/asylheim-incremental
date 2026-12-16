@@ -728,10 +728,10 @@ struct CpuBox {
 enum { TEX_STONE = 0, TEX_PLASTER = 1, TEX_ASPHALT = 2, TEX_WOOD = 3,
        TEX_ROOF = 4, TEX_BRICK = 5, TEX_GRASS = 6, TEX_FLOOR_TILE = 7,
        TEX_HEDGE = 8, TEX_METAL = 9, TEX_SIGN = 10, TEX_WAND = 11,
-       TEX_FONT = 12, TEX_FELT = 13, TEX_GRAVEL = 14, TEX_KSK = 15, TEX_TP = 16, TEX_LEX = 17, TEX_ROAD478 = 18, TEX_FIELD478 = 19, TEX_FX = 20, TEX_COUNT = 21 }; // 500-effekte FX (ID-unabhaengig angehaengt) // 403-belag + 428-logoqualitaet
+       TEX_FONT = 12, TEX_FELT = 13, TEX_GRAVEL = 14, TEX_KSK = 15, TEX_TP = 16, TEX_LEX = 17, TEX_ROAD478 = 18, TEX_FIELD478 = 19, TEX_FX = 20, TEX_LEAF519 = 21, TEX_COUNT = 22 }; // 519a Blatt-Textur (502-API, ID-unabhaengig) // 500-effekte FX (ID-unabhaengig angehaengt) // 403-belag + 428-logoqualitaet
 static const float texTileWorld[TEX_COUNT] = {2.0f, 2.6f, 4.0f, 1.6f,
                                              2.0f, 2.4f, 5.0f, 1.8f, // 390-gras: 5 m teilt 30 m und 250 m ganzzahlig
-                                             2.2f, 2.4f, 1.2f, 4.4f, 1.0f, 1.6f, 4.5f, 1.2f, 1.2f, 1.2f, 9.0f, 4.0f, 1.0f}; // 500 TEX_FX-Kachel // 403-belag + 428: TEX_KSK/TEX_TP wie Schildtafel
+                                             2.2f, 2.4f, 1.2f, 4.4f, 1.0f, 1.6f, 4.5f, 1.2f, 1.2f, 1.2f, 9.0f, 4.0f, 1.0f, 1.6f}; // 519a TEX_LEAF519-Kachel 1,6 m // 500 TEX_FX-Kachel // 403-belag + 428: TEX_KSK/TEX_TP wie Schildtafel
 static CpuBox cpuBoxes[MAX_CPU_BOXES] __attribute__((aligned(64))); // Kern + OSM-Aussenring (typ 7/Strassen direkt, ohne Atomics)
 static int numCpuBoxes = 0;
 static int lastCpuBoxIdx = -1;
@@ -1217,6 +1217,8 @@ static void addWallBoxPTex(float x, float y, float w, float d, float h, RGBA col
 static void addCollisionBox(float x, float y, float w, float d) {
     addWallCol(x, y, w, d);
 }
+#include "feat_519.h" // 519a Natur-Platzierung (Baum/Hecke/Gras)
+#include "feat_519b.h" // 519b Strassenmoebel (Laterne/Bank/Zaun/Poller/...)
 
 // Player figure atomics, skipped when rendering (invisible in FP).
 static Atomic *playerAtomics[16];
@@ -17665,6 +17667,8 @@ static void buildVillage() {
             addMeshInst(tm, sx49, sy49, 0.0f, (float)i * 1.3f, ts * 0.82f, ts * 0.82f, ts, 107, 121, 98, 100.0f);
             addCollisionBox(sx49, sy49, 0.6f, 0.6f);
         }
+        build519Nature(); // 519a Baeume/Hecken/Gras Hauptstrasse+Hoefe
+        build519Furniture(); // 519b Strassenmoebel
         // Geparkte Autos an den neuen Strassen (6)
         makeCar(102.0f, -53.9f, makeColor(150, 90, 70));
         makeCar(-100.0f, -53.9f, makeColor(90, 120, 170));
@@ -28964,7 +28968,7 @@ static void tree440Face(const float a[3], const float b[3], const float c[3],
 // Kein Yaw-Parameter (wie 411): die Form folgt dem Blick.
 static void emitTreeFarForm440(const CpuMeshInst *m) {
     int id = m->meshId;
-    int pine = (id == MESH_TREE_PINE || id == MESH_TREE_PINE_HD) ? 1 : 0;
+    int pine = (id == MESH_TREE_PINE || id == MESH_TREE_PINE_HD || id == MESH_TREE_PINE519) ? 1 : 0; // 519a
     if (m->sx <= 0.001f || m->sy <= 0.001f || m->sz <= 0.001f) return;
     if (numCpuTris >= s_triSoftCap) return;
     float ax = viewRight[0], ay = viewRight[1];
@@ -29873,7 +29877,8 @@ static void emitMeshProxyLodImpl(const CpuMeshInst *m) {
         }
         return;
     }
-    if (id == MESH_TREE_OAK || id == MESH_TREE_PINE || id == MESH_TREE_OAK_HD || id == MESH_TREE_PINE_HD) {
+    if (id == MESH_TREE_OAK || id == MESH_TREE_PINE || id == MESH_TREE_OAK_HD || id == MESH_TREE_PINE_HD
+        || id == MESH_TREE_OAK519 || id == MESH_TREE_BIRCH519 || id == MESH_TREE_PINE519) { // 519a
         // 440-baum: 4-Ring-Fernform im View-Raum (Helfer
         // 440-BAUM oben), 379-Stufe-1-Profile, hoechstens
         // 17 sichtbare Dreiecke je Baum (411 + 4), keine
@@ -30189,6 +30194,7 @@ static void emitCpuMeshFastBody(const CpuMeshInst *m, float vz) { // 357-HAUSBEL
     // Props behalten ihre Distanzgrenze unten, sie sind nie Proxy).
     if (m->secSt == 1 && (id == MESH_HOUSE_A || id == MESH_HOUSE_B || id == MESH_HOUSE_A_HD || id == MESH_HOUSE_B_HD
         || id == MESH_TREE_OAK || id == MESH_TREE_PINE || id == MESH_TREE_OAK_HD || id == MESH_TREE_PINE_HD
+        || id == MESH_TREE_OAK519 || id == MESH_TREE_BIRCH519 || id == MESH_TREE_PINE519 // 519a
         || id == MESH_CAR_SEDAN || id == MESH_CAR_VAN
         || id == MESH_CAR_POLICE || id == MESH_CAR_HATCH || id == MESH_CAR_SEDAN_HD || id == MESH_CAR_VAN_HD || id == MESH_CAR_POLICE_HD || id == MESH_CAR_HATCH_HD
         || id == MESH_BARN || id == MESH_SILO || id == MESH_TRACTOR || id == MESH_TRAILER
@@ -30203,7 +30209,8 @@ static void emitCpuMeshFastBody(const CpuMeshInst *m, float vz) { // 357-HAUSBEL
     {
         float fullDist = -1.0f;
         if (id == MESH_HOUSE_A || id == MESH_HOUSE_B || id == MESH_HOUSE_A_HD || id == MESH_HOUSE_B_HD || id == MESH_BARN || id == MESH_SILO) fullDist = 46.0f; // R16, 353-sicht: 34 m -> 46 m
-        else if (id == MESH_TREE_OAK || id == MESH_TREE_PINE || id == MESH_TREE_OAK_HD || id == MESH_TREE_PINE_HD) fullDist = 48.0f; // 353-sicht: 38 m -> 48 m
+        else if (id == MESH_TREE_OAK || id == MESH_TREE_PINE || id == MESH_TREE_OAK_HD || id == MESH_TREE_PINE_HD
+             || id == MESH_TREE_OAK519 || id == MESH_TREE_BIRCH519 || id == MESH_TREE_PINE519) fullDist = 48.0f; // 519a // 353-sicht: 38 m -> 48 m
         else if (id == MESH_CAR_SEDAN || id == MESH_CAR_VAN || id == MESH_CAR_POLICE || id == MESH_CAR_HATCH || id == MESH_CAR_SEDAN_HD || id == MESH_CAR_VAN_HD || id == MESH_CAR_POLICE_HD || id == MESH_CAR_HATCH_HD || id == MESH_TRACTOR || id == MESH_TRAILER) fullDist = 52.0f; // 353-sicht: 42 m -> 52 m
         else if (id >= MESH_CAR2_KLEIN && id <= MESH_DOOR2_BW_R) fullDist = 52.0f; // 509: gleiche Volldistanz
         else if (id == MESH_CHAR_FULL) fullDist = 28.0f; // 353-sicht: 24 m -> 28 m
@@ -32206,6 +32213,8 @@ static void tex502RegisterBase(void) {
     tex502RegisterPal(TEX_FIELD478, 64, 64, (const unsigned char *)kFieldPal478, 256, 3,
                       kFieldIdx478, TEX502_PAL_PSM, 0);
 #endif
+    tex502RegisterPal(TEX_LEAF519, 64, 64, (const unsigned char *)kLeaf519Pal, 16, 3,
+                      kLeaf519Idx, TEX502_PAL_PSM, 0); // 519a Blatt (4 Bit, 502-Cache)
 }
 static void tex502Init(unsigned int fbAddrWords) {
     for (int i = 0; i < TEX502_MAXDESC; i++) {
@@ -33450,10 +33459,44 @@ static void ahpTextV(void *ctx, float x, float y, const char *text, // GTA-ACTIV
 // main menu, pause / world map, modal and photo mode, so
 // the photo frame is never covered by an effect.
 static P42State p42FxState; // GTA-PS2-GFX-P42-POSTFX HOOK: droplet clock via p42Tick (IDLE)
+// 520-F3: Glow/Flare als weiche Achteck-Scheibe (3 konzentrische Ringe)
+// statt hartem Rechteck; ABE=1 wie emitScreenQuadA, Alpha je Ring.
+static void emitScreenCelDiscA(qword_t **pq, float cx, float cy, float rx, float ry,
+                               int r, int g, int b, int a) {
+    static const float celRad520[3] = {1.0f, 0.62f, 0.30f};
+    static const int celAF520[3] = {32, 58, 102}; // Alpha-Anteil von 128 je Ring
+    for (int ring = 0; ring < 3; ring++) {
+        int aa = a * celAF520[ring] / 128;
+        if (aa <= 0) continue;
+        for (int k = 0; k < 8; k++) {
+            float a0 = (float)k * 0.7853981f;
+            float a1 = (float)(k + 1) * 0.7853981f;
+            float x0 = cx + cosf(a0) * rx * celRad520[ring];
+            float y0 = cy + sinf(a0) * ry * celRad520[ring];
+            float x1 = cx + cosf(a1) * rx * celRad520[ring];
+            float y1 = cy + sinf(a1) * ry * celRad520[ring];
+            if (*pq + 8 > gifPkt + kGifPktCap - 16) { pktDropped++; return; }
+            qword_t *q = *pq;
+            PACK_GIFTAG(q, GIF_SET_TAG(7, 1, 0, 0, 0, 1), GIF_REG_AD); q++;
+            PACK_GIFTAG(q, GIF_SET_PRIM(3, 1, 0, 0, 1, 0, 0, 0, 0), GS_REG_PRIM); q++; // 520-F3: ABE=1
+            PACK_GIFTAG(q, GIF_SET_RGBAQ(r, g, b, aa, 0x3F800000), GS_REG_RGBAQ); q++;
+            PACK_GIFTAG(q, GIF_SET_RGBAQ(r, g, b, aa, 0x3F800000), GS_REG_RGBAQ); q++;
+            PACK_GIFTAG(q, GIF_SET_RGBAQ(r, g, b, aa, 0x3F800000), GS_REG_RGBAQ); q++;
+            PACK_GIFTAG(q, GIF_SET_XYZ((int)((cx + 2048.0f) * 16.0f), (int)((cy + 2048.0f) * 16.0f), 0), GS_REG_XYZ2); q++;
+            PACK_GIFTAG(q, GIF_SET_XYZ((int)((x0 + 2048.0f) * 16.0f), (int)((y0 + 2048.0f) * 16.0f), 0), GS_REG_XYZ2); q++;
+            PACK_GIFTAG(q, GIF_SET_XYZ((int)((x1 + 2048.0f) * 16.0f), (int)((y1 + 2048.0f) * 16.0f), 0), GS_REG_XYZ2); q++;
+            *pq = q;
+        }
+    }
+}
 static void p42QuadSinkFn(void *ctx, float x, float y, float w, float h,
-                          int r, int g, int b, int a) { // GTA-PS2-GFX-P42-POSTFX HOOK: sink for p42DrawPostFx (like emitScreenQuadA)
-    emitScreenQuadA((qword_t **)ctx, x, y, w, h, r, g, b,
-                    a < 0 ? 0 : (a > 255 ? 255 : a));
+                          int r, int g, int b, int a) { // GTA-PS2-GFX-P42-POSTFX HOOK: sink for p42DrawPostFx (like emitScreenQuadA); 520-F3: Flare-Quads als Scheiben, Streifen/Tropfen bleiben
+    int aa = a < 0 ? 0 : (a > 255 ? 255 : a);
+    if (w >= 24.0f && h >= 20.0f && w <= 220.0f && h <= 180.0f) {
+        emitScreenCelDiscA((qword_t **)ctx, x + w * 0.5f, y + h * 0.5f, w * 0.5f, h * 0.5f, r, g, b, aa > 128 ? 128 : aa);
+    } else {
+        emitScreenQuadA((qword_t **)ctx, x, y, w, h, r, g, b, aa);
+    }
 }
 static void p42PostFxDraw(qword_t **q) {
     int blocked = (gameState != GS_PLAY || pauseOpen || msgModal
@@ -34584,9 +34627,13 @@ static void fxRenderTickHook() {
 // 2D-Senke fuer celDrawSky in emitSky (wie GTA-SKY-FX: Alpha auf
 // 128 geklemmt, Himmel ohne Z-Test vor der 3D-Szene).
 static void fxCelQuadSink(void *ctx, float x, float y, float w, float h,
-                          int r, int g, int b, int a) { // GTA-ACTIVE-FX-BUNDLE HOOK: Senke fuer celDrawSky (Alpha <= 128)
-    emitScreenQuadA((qword_t **)ctx, x, y, w, h, r, g, b,
-                    a < 0 ? 0 : (a > 128 ? 128 : a));
+                          int r, int g, int b, int a) { // GTA-ACTIVE-FX-BUNDLE HOOK: Senke fuer celDrawSky (Alpha <= 128); 520-F3: grosse Glow-Quads als Scheiben
+    int aa = a < 0 ? 0 : (a > 128 ? 128 : a);
+    if (w >= 40.0f && h >= 40.0f) {
+        emitScreenCelDiscA((qword_t **)ctx, x + w * 0.5f, y + h * 0.5f, w * 0.5f, h * 0.5f, r, g, b, aa);
+    } else {
+        emitScreenQuadA((qword_t **)ctx, x, y, w, h, r, g, b, aa);
+    }
 }
 static void emitSkyDisc(qword_t **pq, float sx, float sy, float rad, int r, int g, int b) {
     for (int k = 0; k < 8; k++) {
