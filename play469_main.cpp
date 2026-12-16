@@ -6259,17 +6259,24 @@ static void meleeSwing() {
         best = i;
     }
     int meleeHunt525 = -1; // 525: synthetische Einsatz-Figur im Nahkampf
+    float npcBestD525 = bestD; // 525c: NPC-Distanz getrennt merken (bzw. 2.1 ohne Treffer)
+    float huntBestD525 = 2.1f;
     for(int w=1;w<=2;w++) {
         if(w==1 && (!hunt490.unit || hunt490.unitDown)) continue;
         if(w==2 && (!hunt490.unit2 || hunt490.unit2Down)) continue;
         float hx=w==1?hunt490.unitX:hunt490.unit2X, hy=w==1?hunt490.unitY:hunt490.unit2Y;
         float dx=hx-playerX, dy=hy-playerY;
         float d=sqrtf(dx*dx+dy*dy);
-        if(d<0.3f || d>2.1f || d>=bestD) continue;
+        if(d<0.3f || d>2.1f || d>=huntBestD525) continue;
         if((dx*fx+dy*fy)/d<0.35f) continue;
         if(fabsf(dx*fy-dy*fx)>.52f+.28f*d || !clear488(playerX,playerY,hx,hy)) continue;
-        meleeHunt525=w; bestD=d;
+        meleeHunt525=w; huntBestD525=d;
     }
+    // 525c: stehen NPC und Einsatzfigur beide im Kegel, gilt das naehere Ziel
+    if(best>=0 && meleeHunt525>=0) {
+        if(huntBestD525<npcBestD525) { best=-1; bestD=huntBestD525; }
+        else { meleeHunt525=-1; bestD=npcBestD525; }
+    } else if(meleeHunt525>=0) bestD=huntBestD525;
     int boutTarget = (cbtBoutActive && best >= 0 && best == cbtBoutNpc) ? 1 : 0;
     int tgtGuard = (boutTarget && npcs[best].boxGuardT > 0.0f) ? 1 : 0;
     int tgtParry = (tgtGuard && npcs[best].boxGuardT > 0.72f) ? 1 : 0;
@@ -18906,19 +18913,22 @@ static void blast488(int p) {
 struct Trace488 { int npc,pump,hunt; float d,x,y; }; // 525: hunt=1/2 Einsatz-Figur
 static Trace488 trace488(float a,float range) {
     float u=cosf(a),v=sinf(a);
-    // 525b: 3D-Kegel-Anteil. Der Trace war reine Gier (Yaw) in der
-    // Bodenebene: steil in den Himmel gezielt traf trotzdem die
-    // Bodenperson in derselben Richtung. Erst ab steilem Hochblick
-    // (>0.45 rad, Waffenpose zeigt weiter horizontal) steigt der
-    // Strahl ueber die Person (Mitte 1.45 m, Kopf ~1.85 m) hinweg.
-    float tanE525 = viewPitch>0.45f ? tanf(viewPitch) : 0.f;
+    // 525b/c: 3D-Kegel-Anteil. Der Trace war reine Gier (Yaw) in der
+    // Bodenebene: in den Himmel oder in den Boden gezielt traf trotzdem
+    // die Person in derselben Richtung. Stetiger Uebergang: weiche
+    // Totzone +-0.25 rad (normale Zielhaltung bleibt horizontal wie die
+    // Waffenpose), darueber steigt/fallt der Strahl stetig aus der
+    // Schussmitte (1.45 m) ueber den Kopf (1.85 m) bzw. unter den
+    // Boden (-0.10 m) - kein Sprung an einer Schwelle.
+    float pe525 = viewPitch>0.25f ? viewPitch-0.25f : (viewPitch<-0.25f ? viewPitch+0.25f : 0.f);
+    float tanE525 = tanf(pe525);
     Trace488 hit;
     hit.npc=-1; hit.hunt=-1; hit.d=world488(playerX,playerY,u,v,range,hit.pump);
     for (int i=0;i<numNpcs;i++) {
         const Npc &n=npcs[i]; if (!live488(n)) continue;
         float x=n.curX-playerX,y=n.curY-playerY,t=x*u+y*v,q=x*v-y*u;
         if (t<=0 || q*q>.34f*.34f) continue;
-        if (tanE525>0.f && 1.45f+t*tanE525>1.85f) continue; // 525b: Strahl ueber der Person
+        { float zAt525=1.45f+t*tanE525; if(zAt525>1.85f || zAt525<-0.10f) continue; } // 525c: Strahl ueber der Person / im Boden
         float front=fmaxf(.0f,t-sqrtf(.34f*.34f-q*q));
         if (front<hit.d) { hit.d=front;hit.npc=i;hit.pump=-1;hit.hunt=-1; }
     }
@@ -18927,7 +18937,7 @@ static Trace488 trace488(float a,float range) {
         if(w==2 && (!hunt490.unit2 || hunt490.unit2Down || hunt490.unit2Hp<=0)) continue;
         float hx=(w==1?hunt490.unitX:hunt490.unit2X)-playerX,hy=(w==1?hunt490.unitY:hunt490.unit2Y)-playerY,t=hx*u+hy*v,q=hx*v-hy*u;
         if(t<=0 || q*q>.34f*.34f) continue;
-        if (tanE525>0.f && 1.45f+t*tanE525>1.85f) continue; // 525b: auch fuer Einsatz-Figuren
+        { float zAt525=1.45f+t*tanE525; if(zAt525>1.85f || zAt525<-0.10f) continue; } // 525c: auch fuer Einsatz-Figuren
         float front=fmaxf(.0f,t-sqrtf(.34f*.34f-q*q));
         if(front<hit.d) { hit.d=front;hit.hunt=w;hit.npc=-1;hit.pump=-1; }
     }
@@ -21077,7 +21087,7 @@ static void wanted490Event(Crime490 c,float x,float y) {
     Hunt490 &h=hunt490;
     // 525: Schuesse ohne Beamtenbezug (in die Luft, auf Leiche, auf
     // Bewohner) heben die Fahndung hoechstens auf Stufe 2.
-    if(c==W490_SHOT && notorietyStars>=2) return;
+    if(c==W490_SHOT && notorietyStars>=2) { notorietyQuietT=0; return; } // 525c: laufende Tat haelt die Spur warm
     if(!notorietyStars) {
         h.hold=0; h.seen=false; h.block=h.unit=false;
         h.airX=x+14; h.airY=y-3;
@@ -21089,16 +21099,17 @@ static void wanted490Event(Crime490 c,float x,float y) {
     int cap=h.officerDown?6:4;
     if(notorietyStars+w>cap) w=cap-notorietyStars;
     if(w>0) addNotoriety(w,names[c]);
+    else notorietyQuietT=0; // 525c: an der Kappe zerfaellt die Fahndung nicht mitten in der Tat
 }
 // 525: Die synthetischen Einsatz-Figuren sind echte Ziele: LP, Rueckstoss,
 // Umfallen wie bei downNpcPerson. which 1=Polizei (100 LP), 2=Bundeswehr (150 LP).
-static void hunt490Down(int which) {
+static void hunt490Down(int which,float fromX,float fromY) {
     Hunt490 &h=hunt490;
     if(which==1) { if(h.unitDown) return; h.unitDown=true; h.unitDownT=25.f; }
     else { if(h.unit2Down) return; h.unit2Down=true; h.unit2DownT=25.f; }
     h.officerDown=true; // oeffnet Stufen 5-6
     printf("huntunit down which=%d stars=%d\n",which,notorietyStars); fflush(stdout);
-    wanted490Event(W490_OFFICER,h.x,h.y); // Down-Bonus +2
+    wanted490Event(W490_OFFICER,fromX,fromY); // 525c: Down-Bonus +2 an der Tatposition (nicht am alten h.x/h.y)
 }
 static void hunt490Damage(int which,float dmg,float fromX,float fromY) {
     Hunt490 &h=hunt490;
@@ -21109,12 +21120,15 @@ static void hunt490Damage(int which,float dmg,float fromX,float fromY) {
     if(dmg<=0 || *hp<=0) return;
     *hp-=dmg; *stag=.36f;
     float dx=*ux-fromX, dy=*uy-fromY, d=sqrtf(dx*dx+dy*dy)+.001f;
+    float oldUx=*ux, oldUy=*uy;
     *ux+=dx/d*.45f; *uy+=dy/d*.45f; // Rueckstoss weg vom Angreifer
+    resolveWalls392(ux,uy,0.35f,oldUx,oldUy,1); // 525c: nicht durch duenne Waende schieben
+    resolvePakWalls482(ux,uy,0.35f,oldUx,oldUy);
     spawnBlood(*ux,*uy,.22f);
     printf("huntunit hit which=%d hp=%.0f dmg=%.0f\n",which,(double)(*hp>0?*hp:0),(double)dmg); fflush(stdout);
     if(*hp<=0) { // 525b: toedlicher Ausgang (Fahndung hinter der Pruefung)
         wanted490Event(W490_SHOT,fromX,fromY);
-        hunt490Down(which); // + Down-Bonus OFFICER in hunt490Down
+        hunt490Down(which,fromX,fromY); // + Down-Bonus OFFICER in hunt490Down
     } else wanted490Event(W490_OFFICER,fromX,fromY); // 525b: Ueberlebender +2
 }
 static void reset490() {
@@ -33746,7 +33760,7 @@ static void draw490() {
             part490(x,y+i*1.35f,.08f,.75f,.30f,.16f,black);
             part490(x,y+i*1.35f,1.04f,.18f,.18f,.18f,blink?blue:white,0,1);
         }
-        if(h.unit2) { // 525: Transporter kommt MIT der Bundeswehr-Einheit neu an
+        if(notorietyStars>=6) { // 525c: Transporter bleibt an Stufe 6 gekoppelt (nicht an unit2-Downzeiten)
             mesh490(MESH_CAR_VAN,x+3.1f,y,-.15f,88,103,54);
             part490(x+3.1f,y,2.06f,2.4f,1.53f,.22f,olive,-.15f);
             part490(x+3.1f,y,2.25f,.30f,.82f,.16f,blink?blue:black,-.15f,1);
