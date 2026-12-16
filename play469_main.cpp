@@ -727,10 +727,10 @@ struct CpuBox {
 enum { TEX_STONE = 0, TEX_PLASTER = 1, TEX_ASPHALT = 2, TEX_WOOD = 3,
        TEX_ROOF = 4, TEX_BRICK = 5, TEX_GRASS = 6, TEX_FLOOR_TILE = 7,
        TEX_HEDGE = 8, TEX_METAL = 9, TEX_SIGN = 10, TEX_WAND = 11,
-       TEX_FONT = 12, TEX_FELT = 13, TEX_GRAVEL = 14, TEX_KSK = 15, TEX_TP = 16, TEX_LEX = 17, TEX_ROAD478 = 18, TEX_FIELD478 = 19, TEX_FX = 20, TEX_COUNT = 21 }; // 500-effekte FX (ID-unabhaengig angehaengt) // 403-belag + 428-logoqualitaet
+       TEX_FONT = 12, TEX_FELT = 13, TEX_GRAVEL = 14, TEX_KSK = 15, TEX_TP = 16, TEX_LEX = 17, TEX_ROAD478 = 18, TEX_FIELD478 = 19, TEX_FX = 20, TEX_LEAF519 = 21, TEX_COUNT = 22 }; // 519a Blatt-Textur (502-API, ID-unabhaengig) // 500-effekte FX (ID-unabhaengig angehaengt) // 403-belag + 428-logoqualitaet
 static const float texTileWorld[TEX_COUNT] = {2.0f, 2.6f, 4.0f, 1.6f,
                                              2.0f, 2.4f, 5.0f, 1.8f, // 390-gras: 5 m teilt 30 m und 250 m ganzzahlig
-                                             2.2f, 2.4f, 1.2f, 4.4f, 1.0f, 1.6f, 4.5f, 1.2f, 1.2f, 1.2f, 9.0f, 4.0f, 1.0f}; // 500 TEX_FX-Kachel // 403-belag + 428: TEX_KSK/TEX_TP wie Schildtafel
+                                             2.2f, 2.4f, 1.2f, 4.4f, 1.0f, 1.6f, 4.5f, 1.2f, 1.2f, 1.2f, 9.0f, 4.0f, 1.0f, 1.6f}; // 519a TEX_LEAF519-Kachel 1,6 m // 500 TEX_FX-Kachel // 403-belag + 428: TEX_KSK/TEX_TP wie Schildtafel
 static CpuBox cpuBoxes[MAX_CPU_BOXES] __attribute__((aligned(64))); // Kern + OSM-Aussenring (typ 7/Strassen direkt, ohne Atomics)
 static int numCpuBoxes = 0;
 static int lastCpuBoxIdx = -1;
@@ -1214,6 +1214,8 @@ static void addWallBoxPTex(float x, float y, float w, float d, float h, RGBA col
 static void addCollisionBox(float x, float y, float w, float d) {
     addWallCol(x, y, w, d);
 }
+#include "feat_519.h" // 519a Natur-Platzierung (Baum/Hecke/Gras)
+#include "feat_519b.h" // 519b Strassenmoebel (Laterne/Bank/Zaun/Poller/...)
 
 // Player figure atomics, skipped when rendering (invisible in FP).
 static Atomic *playerAtomics[16];
@@ -17661,6 +17663,8 @@ static void buildVillage() {
             addMeshInst(tm, sx49, sy49, 0.0f, (float)i * 1.3f, ts * 0.82f, ts * 0.82f, ts, 107, 121, 98, 100.0f);
             addCollisionBox(sx49, sy49, 0.6f, 0.6f);
         }
+        build519Nature(); // 519a Baeume/Hecken/Gras Hauptstrasse+Hoefe
+        build519Furniture(); // 519b Strassenmoebel
         // Geparkte Autos an den neuen Strassen (6)
         makeCar(102.0f, -53.9f, makeColor(150, 90, 70));
         makeCar(-100.0f, -53.9f, makeColor(90, 120, 170));
@@ -28920,7 +28924,7 @@ static void tree440Face(const float a[3], const float b[3], const float c[3],
 // Kein Yaw-Parameter (wie 411): die Form folgt dem Blick.
 static void emitTreeFarForm440(const CpuMeshInst *m) {
     int id = m->meshId;
-    int pine = (id == MESH_TREE_PINE || id == MESH_TREE_PINE_HD) ? 1 : 0;
+    int pine = (id == MESH_TREE_PINE || id == MESH_TREE_PINE_HD || id == MESH_TREE_PINE519) ? 1 : 0; // 519a
     if (m->sx <= 0.001f || m->sy <= 0.001f || m->sz <= 0.001f) return;
     if (numCpuTris >= s_triSoftCap) return;
     float ax = viewRight[0], ay = viewRight[1];
@@ -29829,7 +29833,8 @@ static void emitMeshProxyLodImpl(const CpuMeshInst *m) {
         }
         return;
     }
-    if (id == MESH_TREE_OAK || id == MESH_TREE_PINE || id == MESH_TREE_OAK_HD || id == MESH_TREE_PINE_HD) {
+    if (id == MESH_TREE_OAK || id == MESH_TREE_PINE || id == MESH_TREE_OAK_HD || id == MESH_TREE_PINE_HD
+        || id == MESH_TREE_OAK519 || id == MESH_TREE_BIRCH519 || id == MESH_TREE_PINE519) { // 519a
         // 440-baum: 4-Ring-Fernform im View-Raum (Helfer
         // 440-BAUM oben), 379-Stufe-1-Profile, hoechstens
         // 17 sichtbare Dreiecke je Baum (411 + 4), keine
@@ -30145,6 +30150,7 @@ static void emitCpuMeshFastBody(const CpuMeshInst *m, float vz) { // 357-HAUSBEL
     // Props behalten ihre Distanzgrenze unten, sie sind nie Proxy).
     if (m->secSt == 1 && (id == MESH_HOUSE_A || id == MESH_HOUSE_B || id == MESH_HOUSE_A_HD || id == MESH_HOUSE_B_HD
         || id == MESH_TREE_OAK || id == MESH_TREE_PINE || id == MESH_TREE_OAK_HD || id == MESH_TREE_PINE_HD
+        || id == MESH_TREE_OAK519 || id == MESH_TREE_BIRCH519 || id == MESH_TREE_PINE519 // 519a
         || id == MESH_CAR_SEDAN || id == MESH_CAR_VAN
         || id == MESH_CAR_POLICE || id == MESH_CAR_HATCH || id == MESH_CAR_SEDAN_HD || id == MESH_CAR_VAN_HD || id == MESH_CAR_POLICE_HD || id == MESH_CAR_HATCH_HD
         || id == MESH_BARN || id == MESH_SILO || id == MESH_TRACTOR || id == MESH_TRAILER
@@ -30159,7 +30165,8 @@ static void emitCpuMeshFastBody(const CpuMeshInst *m, float vz) { // 357-HAUSBEL
     {
         float fullDist = -1.0f;
         if (id == MESH_HOUSE_A || id == MESH_HOUSE_B || id == MESH_HOUSE_A_HD || id == MESH_HOUSE_B_HD || id == MESH_BARN || id == MESH_SILO) fullDist = 46.0f; // R16, 353-sicht: 34 m -> 46 m
-        else if (id == MESH_TREE_OAK || id == MESH_TREE_PINE || id == MESH_TREE_OAK_HD || id == MESH_TREE_PINE_HD) fullDist = 48.0f; // 353-sicht: 38 m -> 48 m
+        else if (id == MESH_TREE_OAK || id == MESH_TREE_PINE || id == MESH_TREE_OAK_HD || id == MESH_TREE_PINE_HD
+             || id == MESH_TREE_OAK519 || id == MESH_TREE_BIRCH519 || id == MESH_TREE_PINE519) fullDist = 48.0f; // 519a // 353-sicht: 38 m -> 48 m
         else if (id == MESH_CAR_SEDAN || id == MESH_CAR_VAN || id == MESH_CAR_POLICE || id == MESH_CAR_HATCH || id == MESH_CAR_SEDAN_HD || id == MESH_CAR_VAN_HD || id == MESH_CAR_POLICE_HD || id == MESH_CAR_HATCH_HD || id == MESH_TRACTOR || id == MESH_TRAILER) fullDist = 52.0f; // 353-sicht: 42 m -> 52 m
         else if (id >= MESH_CAR2_KLEIN && id <= MESH_DOOR2_BW_R) fullDist = 52.0f; // 509: gleiche Volldistanz
         else if (id == MESH_CHAR_FULL) fullDist = 28.0f; // 353-sicht: 24 m -> 28 m
@@ -32162,6 +32169,8 @@ static void tex502RegisterBase(void) {
     tex502RegisterPal(TEX_FIELD478, 64, 64, (const unsigned char *)kFieldPal478, 256, 3,
                       kFieldIdx478, TEX502_PAL_PSM, 0);
 #endif
+    tex502RegisterPal(TEX_LEAF519, 64, 64, (const unsigned char *)kLeaf519Pal, 16, 3,
+                      kLeaf519Idx, TEX502_PAL_PSM, 0); // 519a Blatt (4 Bit, 502-Cache)
 }
 static void tex502Init(unsigned int fbAddrWords) {
     for (int i = 0; i < TEX502_MAXDESC; i++) {
