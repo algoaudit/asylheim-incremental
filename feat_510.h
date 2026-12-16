@@ -443,10 +443,63 @@ static bool feat510IsFarHouse(int id) {
            id == MESH_BARN;
 }
 
+
+// Geformte Proxys fuer Traktor/Anhaenger statt der generischen
+// Einheitsbox (Farbklotz, 514-Inventur): Fahrgestell dunkel,
+// Aufbau in der Lack-Mittelfarbe wie beim Auto-Proxy.
+static void emitFarTractor510(const CpuMeshInst *m) {
+    feat510CarAvgFor(m->meshId);
+    float cy = cosf(m->yaw), sy = sinf(m->yaw);
+    float ax0[3] = {-sy, cy, 0.0f};
+    float ax1[3] = {cy, sy, 0.0f};
+    float tintR = m->tr ? (float)m->tr / 128.0f : 1.0f;
+    float tintG = m->tg ? (float)m->tg / 128.0f : 1.0f;
+    float tintB = m->tb ? (float)m->tb / 128.0f : 1.0f;
+    float sR = tintR * dayLightR, sG = tintG * dayLightG, sB = tintB * dayLightB;
+    const Ps2MeshDef *d = &g_ps2Meshes[m->meshId];
+    float hTot = 2.0f * d->halfZ * m->sz;
+    if (hTot < 1.2f) hTot = 2.6f * m->sz;
+    int id = m->meshId;
+    int br = (id >= 0 && id < 64) ? s_carAvg510[id][0] : 120;
+    int bg = (id >= 0 && id < 64) ? s_carAvg510[id][1] : 110;
+    int bb = (id >= 0 && id < 64) ? s_carAvg510[id][2] : 90;
+    float z0 = m->z;
+    feat510BoxFlat510(ax0, ax1, m->x, m->y, 1.02f * m->sx, 1.85f * m->sy,
+                      z0, z0 + hTot * 0.36f, 38, 38, 40, sR, sG, sB);
+    float hcX = m->x + ax1[0] * (0.55f * m->sy), hcY = m->y + ax1[1] * (0.55f * m->sy);
+    feat510BoxFlat510(ax0, ax1, hcX, hcY, 0.92f * m->sx, 1.25f * m->sy,
+                      z0 + hTot * 0.30f, z0 + hTot * 0.64f, br, bg, bb, sR, sG, sB);
+    float kbX = m->x - ax1[0] * (0.85f * m->sy), kbY = m->y - ax1[1] * (0.85f * m->sy);
+    feat510BoxFlat510(ax0, ax1, kbX, kbY, 0.95f * m->sx, 0.78f * m->sy,
+                      z0 + hTot * 0.52f, z0 + hTot * 0.98f, br, bg, bb, sR, sG, sB);
+}
+
+static void emitFarTrailer510(const CpuMeshInst *m) {
+    float cy = cosf(m->yaw), sy = sinf(m->yaw);
+    float ax0[3] = {-sy, cy, 0.0f};
+    float ax1[3] = {cy, sy, 0.0f};
+    float tintR = m->tr ? (float)m->tr / 128.0f : 1.0f;
+    float tintG = m->tg ? (float)m->tg / 128.0f : 1.0f;
+    float tintB = m->tb ? (float)m->tb / 128.0f : 1.0f;
+    float sR = tintR * dayLightR, sG = tintG * dayLightG, sB = tintB * dayLightB;
+    const Ps2MeshDef *d = &g_ps2Meshes[m->meshId];
+    float hTot = 2.0f * d->halfZ * m->sz;
+    if (hTot < 0.8f) hTot = 1.6f * m->sz;
+    float z0 = m->z;
+    feat510BoxFlat510(ax0, ax1, m->x, m->y, 0.94f * m->sx, 2.10f * m->sy,
+                      z0, z0 + hTot * 0.30f, 42, 42, 44, sR, sG, sB);
+    feat510BoxFlat510(ax0, ax1, m->x, m->y, 1.00f * m->sx, 2.20f * m->sy,
+                      z0 + hTot * 0.28f, z0 + hTot * 0.58f, 122, 98, 72, sR, sG, sB);
+    feat510BoxFlat510(ax0, ax1, m->x, m->y, 0.92f * m->sx, 2.05f * m->sy,
+                      z0 + hTot * 0.58f, z0 + hTot * 0.82f, 134, 122, 104, sR, sG, sB);
+}
+
 // Einheitlicher Proxy-Einstieg fuer LOD-Band und Fernband.
 static void emitMeshProxy510(const CpuMeshInst *m, float vz) {
     int id = m->meshId;
     if (id == MESH_CHAR_FULL) { emitFarFigure510(m); return; }
+    if (id == MESH_TRACTOR) { emitFarTractor510(m); return; } // 510: kein Farbklotz-Fallback (514)
+    if (id == MESH_TRAILER) { emitFarTrailer510(m); return; } // 510: kein Farbklotz-Fallback (514)
     if (feat510IsShapedCar(id)) { emitFarCar510(m); return; }
     if (vz > 200.0f && (id == MESH_TREE_OAK || id == MESH_TREE_PINE || id == MESH_TREE_OAK_HD || id == MESH_TREE_PINE_HD)) { emitTreeUltraFar510(m); return; }
     if (vz > 224.0f && feat510IsFarHouse(id)) { emitFarHouse510(m); return; }
