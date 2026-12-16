@@ -1,5 +1,9 @@
 # Asylheim-Incremental
 
+## PS2-Version
+
+Die aktuelle PS2-Version steht unter Releases (ab V36, Tag V36). Die Datei unter `renderware/poc-ps2/` (82 MB) ist der alte Stand V20 und überholt. Es gibt nur noch die V-Nummern.
+
 3D-Incrementalspiel im Browser. Du bist Betreiber eines Asylheims.
 Du startest mit fast nichts. Du meldest Bewohner an, zeigst ihnen Betten,
 gibst Essen, begleitest Duschen und Beratung. Mit Geld baust du Betten,
