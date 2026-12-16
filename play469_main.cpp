@@ -18902,12 +18902,19 @@ static void blast488(int p) {
 struct Trace488 { int npc,pump,hunt; float d,x,y; }; // 525: hunt=1/2 Einsatz-Figur
 static Trace488 trace488(float a,float range) {
     float u=cosf(a),v=sinf(a);
+    // 525b: 3D-Kegel-Anteil. Der Trace war reine Gier (Yaw) in der
+    // Bodenebene: steil in den Himmel gezielt traf trotzdem die
+    // Bodenperson in derselben Richtung. Erst ab steilem Hochblick
+    // (>0.45 rad, Waffenpose zeigt weiter horizontal) steigt der
+    // Strahl ueber die Person (Mitte 1.45 m, Kopf ~1.85 m) hinweg.
+    float tanE525 = viewPitch>0.45f ? tanf(viewPitch) : 0.f;
     Trace488 hit;
     hit.npc=-1; hit.hunt=-1; hit.d=world488(playerX,playerY,u,v,range,hit.pump);
     for (int i=0;i<numNpcs;i++) {
         const Npc &n=npcs[i]; if (!live488(n)) continue;
         float x=n.curX-playerX,y=n.curY-playerY,t=x*u+y*v,q=x*v-y*u;
         if (t<=0 || q*q>.34f*.34f) continue;
+        if (tanE525>0.f && 1.45f+t*tanE525>1.85f) continue; // 525b: Strahl ueber der Person
         float front=fmaxf(.0f,t-sqrtf(.34f*.34f-q*q));
         if (front<hit.d) { hit.d=front;hit.npc=i;hit.pump=-1;hit.hunt=-1; }
     }
@@ -18916,6 +18923,7 @@ static Trace488 trace488(float a,float range) {
         if(w==2 && (!hunt490.unit2 || hunt490.unit2Down || hunt490.unit2Hp<=0)) continue;
         float hx=(w==1?hunt490.unitX:hunt490.unit2X)-playerX,hy=(w==1?hunt490.unitY:hunt490.unit2Y)-playerY,t=hx*u+hy*v,q=hx*v-hy*u;
         if(t<=0 || q*q>.34f*.34f) continue;
+        if (tanE525>0.f && 1.45f+t*tanE525>1.85f) continue; // 525b: auch fuer Einsatz-Figuren
         float front=fmaxf(.0f,t-sqrtf(.34f*.34f-q*q));
         if(front<hit.d) { hit.d=front;hit.hunt=w;hit.npc=-1;hit.pump=-1; }
     }
@@ -21100,8 +21108,10 @@ static void hunt490Damage(int which,float dmg,float fromX,float fromY) {
     *ux+=dx/d*.45f; *uy+=dy/d*.45f; // Rueckstoss weg vom Angreifer
     spawnBlood(*ux,*uy,.22f);
     printf("huntunit hit which=%d hp=%.0f dmg=%.0f\n",which,(double)(*hp>0?*hp:0),(double)dmg); fflush(stdout);
-    wanted490Event(W490_OFFICER,fromX,fromY); // Angriff auf Einsatzkraft
-    if(*hp<=0) hunt490Down(which);
+    if(*hp<=0) { // 525b: toedlicher Ausgang (Fahndung hinter der Pruefung)
+        wanted490Event(W490_SHOT,fromX,fromY);
+        hunt490Down(which); // + Down-Bonus OFFICER in hunt490Down
+    } else wanted490Event(W490_OFFICER,fromX,fromY); // 525b: Ueberlebender +2
 }
 static void reset490() {
     for(int i=0;i<53;i++) if(hunt490.paintSlot[i]>0 && hunt490.paintSlot[i]<=numCpuMeshes) {
@@ -24745,17 +24755,16 @@ static void updateGame(float dt, float elapsed) {
                     if (!isResident) {
                         spendMoney(kStaatsBusse, "STAATSBUERG");
                         missionVoiceFail(9); // Buße: Legenden-Ziel verwackelt
-                        wanted490Event(officer490(rn->kind)?W490_OFFICER:W490_SHOT,playerX,playerY);
-                    } else {
-                        wanted490Event(W490_SHOT,playerX,playerY);
-                    }
+                    } // 525b: Fahndung erst unten je Ausgang (toedlich/ueberlebt), nicht pauschal vor der Pruefung
                     if (rn->hp <= 0.0f) {
                         if (isResident) {
                             killResident(shotTarget);
+                            wanted490Event(W490_SHOT,playerX,playerY); // 525b: toedlicher Schuss +1
                             printf("shot resident lethal waste=%d ammo=%d\n",
                                    wasteCount, playerAmmo);
                         } else {
                             downNpcPerson(shotTarget, "shot");
+                            wanted490Event(W490_SHOT,playerX,playerY); // 525b: toedlich +1 (Down-Bonus steht in downNpcPerson)
                             char l2[44];
                             snprintf(l2, sizeof(l2), "%s AM BODEN - BUSSE 25 EUR",
                                      npcLabel(rn->kind));
@@ -24766,6 +24775,7 @@ static void updateGame(float dt, float elapsed) {
                                    npcLabel(rn->kind), playerAmmo, kStaatsBusse);
                         }
                     } else {
+                        wanted490Event(officer490(rn->kind)?W490_OFFICER:W490_SHOT,playerX,playerY); // 525b: Ueberlebender (Beamter +2, sonst +1)
                         char l1[44], l2[44];
                         snprintf(l1, sizeof(l1), "%s GETROFFEN", npcLabel(rn->kind));
                         snprintf(l2, sizeof(l2), "LP %.0f - BLUTET, NOTORIETY %d/6",
