@@ -1013,9 +1013,11 @@ static Geometry *makeBoxGeometry(float w, float d, float h, RGBA col, float czof
         t1->v[0] = b;     t1->v[1] = b + 3; t1->v[2] = b + 2; t1->matId = 0;
     }
     Material *mat = Material::create();
-    mat->color = col;
-    geo->matList.appendMaterial(mat);
-    mat->destroy();
+    if (mat) { // 519c: Heap-Erschoepfung darf kein Null-Material dereferenzieren (Seite-0-Zugriffe)
+        mat->color = col;
+        geo->matList.appendMaterial(mat);
+        mat->destroy();
+    }
     geo->calculateBoundingSphere();
     geo->unlock();
     return geo;
@@ -1046,11 +1048,12 @@ static Frame *addBoxP(float x, float y, float z0, float w, float d, float h,
     }
     Geometry *geo = makeBoxGeometry(w, d, h, col);
     Frame *frame = Frame::create();
+    Atomic *atomic = Atomic::create();
+    if (!geo || !frame || !atomic) return nil; // 519c: Heap-Erschoepfung -> nur die oben registrierte CpuBox, kein Null-Zugriff (TLB-Burst nach furn=79)
     V3d right = {1, 0, 0}, up = {0, 1, 0}, at = {0, 0, 1};
     // note: for a plain box the basis only needs to be orthonormal
     V3d pos = {x + gBuildOffX, y + gBuildOffY, z0 + h * 0.5f};
     setFrameMatrix(frame, right, up, at, pos);
-    Atomic *atomic = Atomic::create();
     atomic->setGeometry(geo, 0);
     geo->destroy();
     atomic->setFrame(frame);
