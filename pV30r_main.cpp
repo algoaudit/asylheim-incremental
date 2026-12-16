@@ -9501,7 +9501,7 @@ static void computeCameraPos(float eye[3], float tgt[3]) {
         if (eye[1] <  -7.45f) eye[1] =  -7.45f;
         if (eye[1] >   7.45f) eye[1] =   7.45f;
     }
-    eye[2] = 2.02f + playerJumpZ * 0.85f - sinf(viewPitch) * 1.1f + bob * 0.4f;
+    eye[2] = 2.02f + playerJumpZ * 0.85f - sinf(viewPitch) * 1.1f + bob * 0.4f + sinf(gameClock * 1.7f) * 0.03f * subSwayFactor(subStageNow()) + sinf(gameClock * 17.0f) * 0.004f * razorSt.tremor;
     if (eye[2] < 0.5f) eye[2] = 0.5f;
     tgt[0] = playerX + fy * kH518Shoulder + fx * 3.0f; // 518a: Blick parallel versetzt
     tgt[1] = playerY - fx * kH518Shoulder + fy * 3.0f;
@@ -9800,7 +9800,7 @@ static void poseViewModels(const float eye[3], const float tgt[3], float elapsed
             if (vmCpu[11] >= 0 && vmCpu[11] < numCpuBoxes) cpuBoxes[vmCpu[11]].glow = 1;
         }
     }
-    { // COMBAT-EXPANSION Guard-Pose: linke Faust vor das Gesicht (Slot 0)
+    if (!razorChanActive) { // COMBAT-EXPANSION Guard-Pose: linke Faust vor das Gesicht (Slot 0); RAZOR-Kanal hat Vorrang
         int pose = cbtPoseForSlot(equippedSlot, swingP, cbtGuardHeld ? 1 : 0);
         if (pose == CBT_POSE_BLOCK && equippedSlot == CBT_FIST) {
             vmBoxSet(vmCpu[5], eye, F, R, U, 0.58f, -0.10f, -0.30f,
@@ -17614,6 +17614,11 @@ static void buildPickup508(int slot, int item, float px, float py) {
         first = lastCpuBoxIdx; if (first < 0 || first >= numCpuBoxes) first = -1; else cpuBoxes[first].glow = 1; // 508 A2
         addBoxTex(px + 0.02f, py, 0.105f, 0.34f, 0.26f, 0.045f, makeColor(195, 70, 60), TEX_PLASTER, TEX_PLASTER);
         addBoxTex(px - 0.02f, py, 0.15f, 0.34f, 0.26f, 0.045f, makeColor(90, 120, 180), TEX_PLASTER, TEX_PLASTER);
+} else if (item == INV_RASIER) { // 529: liegendes Rasiermesser im WC
+        addBoxTex(px, py, 0.06f, 0.24f, 0.06f, 0.05f, makeColor(196, 202, 212), TEX_METAL, TEX_METAL);
+        first = lastCpuBoxIdx; if (first < 0 || first >= numCpuBoxes) first = -1; else cpuBoxes[first].glow = 1; // 508 A2
+        addBoxTex(px - 0.16f, py, 0.06f, 0.10f, 0.07f, 0.06f, makeColor(52, 52, 56), TEX_METAL, TEX_METAL);
+        addBox(px + 0.05f, py + 0.01f, 0.11f, 0.12f, 0.02f, 0.02f, makeColor(230, 46, 40));
     } else {
         addBoxTex(px, py, 0.06f, 0.4f, 0.4f, 0.35f, makeColor(235, 235, 230), TEX_WOOD, TEX_WOOD);
         first = lastCpuBoxIdx; if (first < 0 || first >= numCpuBoxes) first = -1; else cpuBoxes[first].glow = 1; // 508 A2
@@ -26058,22 +26063,20 @@ static void updateGame(float dt, float elapsed) {
                 printf("shot huntunit ammo=%d\n", playerAmmo); fflush(stdout);
             } else
             if (res == SHOT_SAFE) {
-                // Luftschuss-Staffel (Chunk 3, P1-1): ab 4 in 30 s
-                // genau 1 Stern je Serie (Deckel nie ueber 1 durch
-                // Luftschuesse allein). Treffer/30 s Ruhe resetten.
+                // 529: Luftschuss-Staffel in 525-Fahndung eingebettet (s. airShotNotoriety):
+                // ab 4 Luftschuessen in 30 s genau +1 Stern, nur wenn noch sternlos
+                // (Deckel 1 fuer Luftschuesse allein; 525-Cap Stufe 2 bleibt fuer
+                // die uebrigen Schuss-Tatbestaende in wanted490Event bestehen).
                 safeShotStreak++;
                 safeShotT = 30.0f;
-                if (airShotNotoriety(safeShotStreak) == 1 && !airStarGiven && notorietyStars < 1) { // 529: Stern nur sternlos (525-Deckel)
+                if (airShotNotoriety(safeShotStreak) == 1 && !airStarGiven) {
                     airStarGiven = 1;
-                    addNotoriety(1, "LUFTSCHUSS");
+                    if (notorietyStars < 1) wanted490Event(W490_SHOT,playerX,playerY);
                 }
-                wanted490Event(W490_SHOT,playerX,playerY);
                 showMsg("SCHUSS IN SICHERE RICHTUNG",
                         "KEINE PERSON GETROFFEN", "", "",
                         120, 220, 255, 2.5f, false);
-                printf("shot safe no person ammo=%d streak=%d stars=%d air_stars=%d\n",
-                       playerAmmo, safeShotStreak, notorietyStars,
-                       airShotNotoriety(safeShotStreak));
+                printf("shot safe no person ammo=%d streak=%d stars=%d\n", playerAmmo, safeShotStreak, notorietyStars);
             } else if (res == SHOT_WASTE) {
                 // Jeder Mensch ist verletzbar: Bewohner verbluten und
                 // sterben (Leiche/Muellabfuhr), Polizei/Personal/Dorf
