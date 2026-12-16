@@ -32,12 +32,12 @@ static void hud486Marker(int, float, float, bool);
 static void hud480Objective(const char *, const char *, float);
 #include "scene_tweaks.h" // GUI-Werte (gui/gui_server.py): Boden + 10 Zonen
 #define ASYLHEIM_WORLD477 1
-#include "pV28_village_data.h" // Dorfwelt Hesepe: Gebaeudetabelle (village.json)
-#include "pV28_textures_embedded_v2.h" // Prozedurale Texturen 128x128/64 Farben, 10 Slots (tools/build_textures_v3.py)
-#include "pV28_meshes_embedded.h"
+#include "pV29_village_data.h" // Dorfwelt Hesepe: Gebaeudetabelle (village.json)
+#include "pV29_textures_embedded_v2.h" // Prozedurale Texturen 128x128/64 Farben, 10 Slots (tools/build_textures_v3.py)
+#include "pV29_meshes_embedded.h"
 #include "audio_sfx_v2.h" // 36 echte CC0-3D-Modelle, mm-Shorts Z-up (tools/convert_meshes_ps2.py)
 #include "p486_signs.h" // 256x256-Atlas mit 16 lesbaren Schildern (tools/gen_signs_atlas.py)
-#include "pV28_logos_embedded.h" // 428: KSK/TP-Nahlogos 256x64 (apply_428.py)
+#include "pV29_logos_embedded.h" // 428: KSK/TP-Nahlogos 256x64 (apply_428.py)
 static const unsigned kTelefonSamples=115281; // 485, original recording at 22050 Hz
 #include "voice_pcm.h" // Deutsche Sprachbank: 43 Clips (Missionen, Story, NPCs), 8-Bit-Packung // Telefon-Sprache PCM 22050/16/1 (audio_src/erzeuge_sprache.sh)
 //397-CODEC-BEGIN (Decoder hpcm.h, Format: FORMAT.md)
@@ -401,7 +401,7 @@ static int hpcmSkipBlock(HpcmDec *d) {
 #include "gta_ps2_gfx_hero_polish.h" // PORT-DRESSING // Anti-Aliased-Schrift 256x128, proportional (tools/gen_ps2_font.py)
 #include "gta_ps2_gfx_postfx_p42.h" // GTA-PS2-GFX-P42-POSTFX HOOK: GTA sun lens flare, golden-hour / night vignette & lens rain droplets (max. 18 quads)
 #include "gta_ps2_gfx_streetlife_p19.h" // GTA-PS2-GFX-P19-STREETLIFE HOOK: Strassenleben Pfeiler 19 (Adapter unten)
-#include "pV28_gta_dorf_alltag.h" // 396-ALLTAG HOOK: Dorfleben an bestehenden Zielen (Adapter unten)
+#include "pV29_gta_dorf_alltag.h" // 396-ALLTAG HOOK: Dorfleben an bestehenden Zielen (Adapter unten)
 #include "leben494.h" // 494-LEBEN HOOK: Ambient-Verkehr/Fuss/Tiere (reine Logik)
 #include "routeleben465.h" // 465-ROUTELEBEN HOOK: FRIDA am Suedring-Aussenweg (Adapter unten)
 #include "gta_ps2_gfx_biergarten_park_p40.h" // GTA-PS2-GFX-P40-BIERGARTEN-PARK HOOK: Anleger/Biergarten/Park/Litfasssaeulen Pfeiler 40 (Adapter unten)
@@ -419,7 +419,7 @@ static int hpcmSkipBlock(HpcmDec *d) {
 #include "gta_ps2_photo_polish.h"
 #include "gta_gambling_den.h" // Illegales Gluecksspiel: ASYLANTEN-CASINO-Den (150 Boxen, TEX_FELT) // GTA-ACTIVE-HUD-PHOTO HOOK: Postkarten-/Sucher-Rahmen + Live-Lichtvorschau
 #include "gta_mob_mentality.h" // GTA-MOB HOOK: Asylanten-Meute Regeln (Adapter unten)
-#include "pV28_gta_dorf_mission394.h" // 394-DORFMISSION: erste Nebenmission (reine Logik)
+#include "pV29_gta_dorf_mission394.h" // 394-DORFMISSION: erste Nebenmission (reine Logik)
 static Dorf394State dorf394State; // 394-DORFMISSION: fluechtig; Done-Bit in milestoneMask
 static float intro479=0, left479=0, limit479=240;
 static int route479=0; // 0 bereit, 1 Markt, 2 Hof, 3 bezahlt
@@ -8761,45 +8761,93 @@ static void computeCameraPos(float eye[3], float tgt[3]) {
         float cyaw = bulliYaw + bulliLook;
         float fx2 = cosf(cyaw), fy2 = sinf(cyaw);
         float dist = 2.2f;
-        for (float d = 1.6f; d <= 8.4f; d += 0.35f) {
-            float cx = bulliX - fx2 * d, cy = bulliY - fy2 * d;
-            bool blocked = false;
+        float lat509 = 0.0f;
+        {
+            // 509-Fahrkamera: Segment/Wand-Slabtest (0,55 m Aufweitung).
+            // Zielabstand 8,40 m, auf ersten Wandkontakt gekuerzt,
+            // Minimum 1,10 m (enge Gasse: Kamera am Heck statt in der
+            // Wand). Seitenausweichen zur freien Seite bei Enge.
+            float want = 8.4f;
+            float rdx = -fx2, rdy = -fy2;
             for (int wi = 0; wi < numWallCols; wi++) {
                 const WallCol *wc = &wallCols[wi];
-                if (wc->secSt == 2) continue; // R12: ferne Abschnitte ueberspringen
-                if (cx > wc->minX - 0.85f && cx < wc->maxX + 0.85f
-                    && cy > wc->minY - 0.85f && cy < wc->maxY + 0.85f) { blocked = true; break; }
+                if (wc->secSt == 2) continue;
+                float ccx = (wc->minX + wc->maxX) * 0.5f - bulliX;
+                float ccy = (wc->minY + wc->maxY) * 0.5f - bulliY;
+                if (ccx * ccx + ccy * ccy > 144.0f) continue;
+                float tmin = 0.0f, tmax = 8.4f;
+                bool hit = true;
+                if (fabsf(rdx) < 1e-6f) { if (bulliX < wc->minX - 0.55f || bulliX > wc->maxX + 0.55f) hit = false; }
+                else {
+                    float t1 = (wc->minX - 0.55f - bulliX) / rdx, t2 = (wc->maxX + 0.55f - bulliX) / rdx;
+                    if (t1 > t2) { float tt = t1; t1 = t2; t2 = tt; }
+                    if (t1 > tmin) tmin = t1;
+                    if (t2 < tmax) tmax = t2;
+                }
+                if (hit) {
+                    if (fabsf(rdy) < 1e-6f) { if (bulliY < wc->minY - 0.55f || bulliY > wc->maxY + 0.55f) hit = false; }
+                    else {
+                        float t1 = (wc->minY - 0.55f - bulliY) / rdy, t2 = (wc->maxY + 0.55f - bulliY) / rdy;
+                        if (t1 > t2) { float tt = t1; t1 = t2; t2 = tt; }
+                        if (t1 > tmin) tmin = t1;
+                        if (t2 < tmax) tmax = t2;
+                    }
+                }
+                if (hit && tmax >= tmin && tmin <= 8.4f) {
+                    float allow = tmin - 0.10f;
+                    if (allow < want) want = allow;
+                }
             }
-            if (blocked) break;
-            dist = d;
+            if (want < 1.10f) want = 1.10f;
+            if (want > 8.4f) want = 8.4f;
+            dist = want;
+            if (dist < 3.2f) {
+                float rx2 = -fy2, ry2 = fx2;
+                float latWant = 0.0f;
+                for (int sgn = 0; sgn < 2; sgn++) {
+                    float lat = sgn == 0 ? 0.85f : -0.85f;
+                    float ex = bulliX - fx2 * dist + rx2 * lat;
+                    float ey = bulliY - fy2 * dist + ry2 * lat;
+                    bool blocked = false;
+                    for (int wi = 0; wi < numWallCols && !blocked; wi++) {
+                        const WallCol *wc = &wallCols[wi];
+                        if (wc->secSt == 2) continue;
+                        if (ex > wc->minX - 0.55f && ex < wc->maxX + 0.55f
+                            && ey > wc->minY - 0.55f && ey < wc->maxY + 0.55f) blocked = true;
+                    }
+                    if (!blocked) { latWant = lat; break; }
+                }
+                lat509 = latWant;
+            }
         }
-        {   // 423-FAHRGEFUEHL: Wand-Probe liefert dist in 0,35-m-Stufen;
-            // Ausfahren des Abstands gedrosselt (6 m/s), Einziehen
-            // sofort (Kamera nie in der Wand), Sprung bei Teleport
-            // sofort. Auge und Ziel bleiben starr am Bulli (kein Lag).
-            static float camDist423 = -1.0f; // 423-FAHRGEFUEHL
-            static float camClock423 = -1.0f; // 423-FAHRGEFUEHL
-            static float camLastX423 = 0.0f, camLastY423 = 0.0f; // 423-FAHRGEFUEHL
-            float dtCam = 0.0f; // 423-FAHRGEFUEHL
-            if (camClock423 >= 0.0f) dtCam = gameClock - camClock423; // 423-FAHRGEFUEHL
-            if (dtCam < 0.0f) dtCam = 0.0f; // 423-FAHRGEFUEHL
-            if (dtCam > 0.05f) dtCam = 0.05f; // 423-FAHRGEFUEHL
-            camClock423 = gameClock; // 423-FAHRGEFUEHL
-            float jx423 = bulliX - camLastX423, jy423 = bulliY - camLastY423; // 423-FAHRGEFUEHL
-            camLastX423 = bulliX; camLastY423 = bulliY; // 423-FAHRGEFUEHL
-            if (camDist423 < 0.0f || jx423 * jx423 + jy423 * jy423 > 9.0f) { // 423-FAHRGEFUEHL: Start/Teleport sofort
-                camDist423 = dist; // 423-FAHRGEFUEHL
-            } else if (dist < camDist423) { // 423-FAHRGEFUEHL: Einziehen sofort (nie in die Wand)
-                camDist423 = dist; // 423-FAHRGEFUEHL
-            } else { // 423-FAHRGEFUEHL: Ausfahren gedrosselt (keine 0,35-m-Spruenge)
-                float wd423 = 6.0f * dtCam; // 423-FAHRGEFUEHL
-                if (dist - camDist423 > wd423) camDist423 += wd423; else camDist423 = dist; // 423-FAHRGEFUEHL
-            } // 423-FAHRGEFUEHL
-            dist = camDist423; // 423-FAHRGEFUEHL
-        } // 423-FAHRGEFUEHL
-        eye[0] = bulliX - fx2 * dist;
-        eye[1] = bulliY - fy2 * dist;
-        eye[2] = 3.4f;
+        {   // 509: Einziehen sofort, Ausfahren weich (exp. Daempfung)
+            static float camDist509 = -1.0f;
+            static float camLat509 = 0.0f;
+            static float camClock509 = -1.0f;
+            static float camLastX509 = 0.0f, camLastY509 = 0.0f;
+            float dtCam = 0.0f;
+            if (camClock509 >= 0.0f) dtCam = gameClock - camClock509;
+            if (dtCam < 0.0f) dtCam = 0.0f;
+            if (dtCam > 0.05f) dtCam = 0.05f;
+            camClock509 = gameClock;
+            float jx509 = bulliX - camLastX509, jy509 = bulliY - camLastY509;
+            camLastX509 = bulliX; camLastY509 = bulliY;
+            if (camDist509 < 0.0f || jx509 * jx509 + jy509 * jy509 > 9.0f) {
+                camDist509 = dist; camLat509 = lat509;
+            } else if (dist < camDist509) {
+                camDist509 = dist;
+                camLat509 += (lat509 - camLat509) * ah423Damp(dtCam, 5.0f);
+            } else {
+                camDist509 += (dist - camDist509) * ah423Damp(dtCam, 2.2f);
+                camLat509 += (lat509 - camLat509) * ah423Damp(dtCam, 3.0f);
+            }
+            dist = camDist509;
+            lat509 = camLat509;
+        }
+        { float rx2 = -fy2, ry2 = fx2; // 509: Seitenversatz bei Enge
+          eye[0] = bulliX - fx2 * dist + rx2 * lat509;
+          eye[1] = bulliY - fy2 * dist + ry2 * lat509; }
+        eye[2] = 3.4f + clampf((3.2f - dist) * 0.35f, 0.0f, 0.9f); // 509: leicht anheben in Enge
         tgt[0] = bulliX + cosf(bulliYaw) * 3.0f;
         tgt[1] = bulliY + sinf(bulliYaw) * 3.0f;
         tgt[2] = 1.30f;
@@ -9172,39 +9220,95 @@ static bool movable489(int mesh) {
     for(int i=0;i<parkCount489;i++) if(park489[i].mesh==mesh) return true;
     return false;
 }
-static void makeCar(float cx, float cy, RGBA bodyCol) {
-    static const int carMesh[4] = {MESH_CAR_SEDAN, MESH_CAR_HATCH,
-                                   MESH_CAR_VAN, MESH_CAR_POLICE};
-    int mm = carMesh[(parkedCarCount++) % 4];
-    if (parkedCarCount <= 9) { // R16: erste 9 Parkwagen in HD (Rest SD = Tempo)
-        if (mm == MESH_CAR_SEDAN) mm = MESH_CAR_SEDAN_HD;
-        else if (mm == MESH_CAR_HATCH) mm = MESH_CAR_HATCH_HD;
-        else if (mm == MESH_CAR_VAN) mm = MESH_CAR_VAN_HD;
-        else if (mm == MESH_CAR_POLICE) mm = MESH_CAR_POLICE_HD;
+// ---- 509 Fahrzeugmodelle: Typ-Tabellen (CC0-Modelle, s. LIZENZEN.md) ----
+struct Car509Dim {
+    float len, wid, hgt, axleF, axleR, trackH, wheelR, hingeYL, hingeYR, headZ, cabFrac, cabOff;
+};
+static const Car509Dim kCar509Dim[7] = {
+    {4.55f, 1.95f, 1.38f, 1.46f, -1.28f, 0.89f, 0.30f, 0.83f, 0.83f, 0.62f, 0.48f, -0.04f},
+    {4.10f, 1.77f, 1.38f, 1.19f, -1.35f, 0.73f, 0.28f, 1.45f, 1.37f, 0.62f, 0.50f, -0.02f},
+    {4.95f, 1.97f, 1.74f, 1.50f, -1.52f, 0.88f, 0.31f, 1.34f, 1.34f, 0.78f, 0.34f, 0.12f},
+    {4.60f, 1.85f, 1.50f, 1.21f, -1.20f, 0.70f, 0.34f, 1.93f, 1.93f, 0.68f, 0.48f, -0.02f},
+    {4.60f, 1.88f, 1.62f, 1.25f, -0.98f, 0.73f, 0.34f, 1.54f, 1.57f, 0.72f, 0.52f, -0.04f},
+    {5.05f, 1.97f, 1.61f, 1.57f, -1.32f, 0.87f, 0.32f, 1.06f, 1.06f, 0.72f, 0.36f, 0.10f},
+    {4.85f, 1.95f, 1.92f, 1.36f, -1.29f, 0.75f, 0.35f, 1.54f, 1.63f, 0.86f, 0.36f, 0.12f},
+};
+static const int kCar509Mesh[7] = {MESH_CAR2_LIMO, MESH_CAR2_KLEIN, MESH_CAR2_TRANS,
+                                  MESH_CAR2_POLIZEI, MESH_CAR2_KOMBI, MESH_CAR2_BW, MESH_CAR2_BULLI};
+static const int kWheel509Mesh[7] = {MESH_WHEEL2_B, MESH_WHEEL2_A, MESH_WHEEL2_B, MESH_WHEEL2_C,
+                                     MESH_WHEEL2_C, MESH_WHEEL2_B, MESH_WHEEL2_C};
+static const int kDoor509Mesh[7][2] = {
+    {MESH_DOOR2_LIMO_L, MESH_DOOR2_LIMO_R}, {MESH_DOOR2_KLEIN_L, MESH_DOOR2_KLEIN_R},
+    {MESH_DOOR2_TRANSPORT_L, MESH_DOOR2_TRANSPORT_R}, {MESH_DOOR2_POLIZEI_L, MESH_DOOR2_POLIZEI_R},
+    {MESH_DOOR2_KOMBI_L, MESH_DOOR2_KOMBI_R}, {MESH_DOOR2_BW_L, MESH_DOOR2_BW_R},
+    {MESH_DOOR2_BULLI_L, MESH_DOOR2_BULLI_R},
+};
+static bool car509Palette(int kind) { return kind == 0 || kind == 1 || kind == 2 || kind == 4; }
+static float brake509Light = 0.0f;
+static float steer509Vis = 0.0f;
+static int bulliWheel509[4] = {-1, -1, -1, -1};
+static int bulliDoor509[2] = {-1, -1};
+static int bulliBlink509[2] = {-1, -1};
+static int privWheel509[4] = {-1, -1, -1, -1};
+static int privDoor509[2] = {-1, -1};
+static float bulliSpin509 = 0.0f;
+static float bulliDoorAng509[2] = {0.0f, 0.0f};
+static float bulliDoorTgt509[2] = {0.0f, 0.0f};
+static float bulliDoorT509 = 0.0f;
+static bool blinkPhase509() { float ph = gameClock * 1.6f; return (ph - floorf(ph)) < 0.55f; }
+static void car509Inst(int idx, float x, float y, float z, float yaw, float pitch, float scl, bool vis) {
+    if (idx < 0 || idx >= numCpuMeshes) return;
+    CpuMeshInst *m = &cpuMeshes[idx];
+    m->x = x; m->y = y; m->z = z; m->yaw = yaw; m->pitch = pitch; m->roll = 0.0f;
+    m->sx = scl; m->sy = scl; m->sz = scl;
+    m->hidden = vis ? 0 : 1; m->secSt = 0; m->lodProxy = 0;
+}
+static void car509Extras(int kind, float cx, float cy, float yaw, float spin, float steer,
+                         int wheelIdx[4], int doorIdx[2], float doorAng[2], bool nearCar) {
+    if (kind < 0 || kind > 6) return;
+    const Car509Dim &d = kCar509Dim[kind];
+    float fx = cosf(yaw), fy = sinf(yaw), rx = -fy, ry = fx;
+    float ws = 2.0f * d.wheelR;
+    for (int w = 0; w < 4; w++) {
+        float ay = w < 2 ? d.axleF : d.axleR;
+        float ax = (w % 2 == 0) ? -d.trackH : d.trackH;
+        car509Inst(wheelIdx[w], cx + fx * ay + rx * ax, cy + fy * ay + ry * ax, d.wheelR,
+                   w < 2 ? yaw + steer : yaw, spin, ws, nearCar);
     }
-    int tr = 64 + (bodyCol.red >> 1), tg = 64 + (bodyCol.green >> 1),
-        tb = 64 + (bodyCol.blue >> 1);
-    // Mesh-Laenge (Y) auf die Strassenrichtung (X) gedreht: yaw 0.
-    float csx = 0.954f, csy = 1.071f, csz = 1.068f, carLen = 4.5f, carWid = 1.85f;
-    if (mm == MESH_CAR_HATCH || mm == MESH_CAR_HATCH_HD) { csx = 0.928f; csy = 1.154f; csz = 1.045f; }
-    else if (mm == MESH_CAR_VAN || mm == MESH_CAR_VAN_HD) { csx = 0.965f; csy = 1.167f; csz = 1.022f; carLen = 4.9f; carWid = 2.0f; }
-    else if (mm == MESH_CAR_POLICE || mm == MESH_CAR_POLICE_HD) { csx = 0.931f; csy = 1.071f; csz = 0.979f; }
-    int mesh489=addMeshInst(mm, cx, cy, 0.0f, 0.0f, csx, csy, csz, tr, tg, tb, 100.0f);
-    int wall489=addWallCol(cx,cy,carLen,carWid);
+    for (int s = 0; s < 2; s++) {
+        float side = s ? 1.0f : -1.0f;
+        float hy = s ? d.hingeYR : d.hingeYL;
+        float hx = side * d.wid * 0.5f;
+        car509Inst(doorIdx[s], cx + fx * hy + rx * hx, cy + fy * hy + ry * hx, 0.0f,
+                   yaw - side * doorAng[s], 0.0f, 1.0f, nearCar);
+    }
+}
+static void makeCar(float cx, float cy, RGBA bodyCol) { // 509: 7 Typen
+    int kind509 = (parkedCarCount++) % 7;
+    const Car509Dim &d509 = kCar509Dim[kind509];
+    int tr509 = 128, tg509 = 128, tb509 = 128;
+    if (car509Palette(kind509)) {
+        tr509 = 32 + (bodyCol.red * 85) / 100;
+        tg509 = 32 + (bodyCol.green * 85) / 100;
+        tb509 = 32 + (bodyCol.blue * 85) / 100;
+    }
+    int mesh489=addMeshInst(kCar509Mesh[kind509], cx, cy, 0.0f, 0.0f, 1.0f, 1.0f, 1.0f, tr509, tg509, tb509, 100.0f);
+    int wall489=addWallCol(cx,cy,d509.len,d509.wid);
+    float latF = 0.30f * d509.wid;
     Park489 *p489=0;
     if(mesh489>=0 && wall489>=0 && parkCount489<48) {
         p489=&park489[parkCount489++];
-        p489->mesh=mesh489; p489->wall=wall489; p489->kind=(parkedCarCount-1)%4;
+        p489->mesh=mesh489; p489->wall=wall489; p489->kind=kind509;
     }
     // R12: Scheinwerfer vorn (+X, Mesh-Front) und Rueckleuchten
     // hinten als Leuchtboxen - am Tag dezent, abends sichtbar.
-    addGlowBox(cx + carLen * 0.5f - 0.05f, cy - 0.62f, 0.48f, 0.10f, 0.34f, 0.20f, makeColor(255, 214, 130));
+    addGlowBox(cx + d509.len * 0.5f - 0.05f, cy - latF, d509.headZ - 0.09f, 0.32f, 0.10f, 0.18f, makeColor(255, 214, 130));
     if(p489) p489->lights[0]=lastCpuBoxIdx;
-    addGlowBox(cx + carLen * 0.5f - 0.05f, cy + 0.62f, 0.48f, 0.10f, 0.34f, 0.20f, makeColor(255, 214, 130));
+    addGlowBox(cx + d509.len * 0.5f - 0.05f, cy + latF, d509.headZ - 0.09f, 0.32f, 0.10f, 0.18f, makeColor(255, 214, 130));
     if(p489) p489->lights[1]=lastCpuBoxIdx;
-    addGlowBox(cx - carLen * 0.5f + 0.05f, cy - 0.62f, 0.52f, 0.10f, 0.34f, 0.18f, makeColor(220, 60, 50));
+    addGlowBox(cx - d509.len * 0.5f + 0.05f, cy - latF, d509.headZ - 0.03f, 0.34f, 0.10f, 0.18f, makeColor(220, 60, 50));
     if(p489) p489->lights[2]=lastCpuBoxIdx;
-    addGlowBox(cx - carLen * 0.5f + 0.05f, cy + 0.62f, 0.52f, 0.10f, 0.34f, 0.18f, makeColor(220, 60, 50));
+    addGlowBox(cx - d509.len * 0.5f + 0.05f, cy + latF, d509.headZ - 0.03f, 0.34f, 0.10f, 0.18f, makeColor(220, 60, 50));
     if(p489) p489->lights[3]=lastCpuBoxIdx;
 }
 static void villageShelf(float cx, float cy, RGBA frameCol, const RGBA *goods, int nGoods) {
@@ -10019,7 +10123,7 @@ static void buildVillageBuilding(const VillageBuilding *b) {
         // R10: Wagen laengs am Ostende des Vorplatzes (frueher zwischen
         // den Saeulen: Kollisionsbox lag ueber der physischen Tuerlinie
         // und versperrte den einzigen Zugang zur Ladentuer).
-        addMeshInst(MESH_CAR_SEDAN_HD, 23.9f, -29.0f, 0.0f, 1.5708f, 0.954f, 1.071f, 1.068f,
+        addMeshInst(MESH_CAR2_LIMO, 23.9f, -29.0f, 0.0f, 1.5708f, 0.954f, 1.071f, 1.068f,
                     116, 121, 131, 100.0f);
         addCollisionBox(23.9f, -29.0f, 1.85f, 4.5f);
     }
@@ -18040,8 +18144,8 @@ static void buildRoom() {
         makeCar(-16.5f, -12.0f, makeColor(142, 104, 84));
         // Fahrbarer Heim-Bulli startklar suedlich des Zauns + Schild daneben.
         // 1:1-Skala: Van nativ 4,20 mal 2,07 mal 2,10 m auf Transporter 4,90 mal 2,00 mal 2,15 m skaliert.
-        bulliMeshIdx = addMeshInst(MESH_CAR_VAN_HD, bulliX, bulliY, 0.0f, bulliYaw,
-                                   0.965f, 1.167f, 1.022f, 150, 175, 195, 100.0f);
+        bulliMeshIdx = addMeshInst(MESH_CAR2_BULLI, bulliX, bulliY, 0.0f, bulliYaw,
+                                   1.0f, 1.0f, 1.0f, 128, 128, 128, 100.0f); // 509
         {
             float cenB0[3] = {0, -10, -5};
             float axB0[3] = {1, 0, 0}, axB1[3] = {0, 1, 0}, axB2[3] = {0, 0, 1};
@@ -18053,15 +18157,29 @@ static void buildRoom() {
                 if (li < 2 && bulliLightCpu[li] >= 0)
                     cpuBoxes[bulliLightCpu[li]].glow = 1;
             }
+            for (int wi509 = 0; wi509 < 4; wi509++) // 509: Bulli-Raeder
+                bulliWheel509[wi509] = addMeshInst(MESH_WHEEL2_C, bulliX, bulliY, 0.0f, bulliYaw, 0.70f, 0.70f, 0.70f, 128, 128, 128, 100.0f);
+            for (int wi509 = 0; wi509 < 2; wi509++) // 509: Bulli-Tueren
+                bulliDoor509[wi509] = addMeshInst(wi509 ? MESH_DOOR2_BULLI_R : MESH_DOOR2_BULLI_L, bulliX, bulliY, 0.0f, bulliYaw, 1.0f, 1.0f, 1.0f, 128, 128, 128, 100.0f);
+            for (int wi509 = 0; wi509 < 2; wi509++) { // 509: Bulli-Blinker
+                bulliBlink509[wi509] = appendCpuBox(cenB0, axB0, axB1, axB2, 0.07f, 0.04f, 0.07f, 0.0f, makeColor(110, 75, 28));
+                if (bulliBlink509[wi509] >= 0) cpuBoxes[bulliBlink509[wi509]].glow = 1;
+            }
         }
         addBox(-7.4f, -17.5f, 0, 0.1f, 0.1f, 1.3f, darkMetal);
         addBox(-5.6f, -17.5f, 0, 0.1f, 0.1f, 1.3f, darkMetal);
         addSignQuad(SIGN_HEIM_BULLI, -6.5f, -17.58f, 1.3f, 2.1f, 0.5126f, -1.5708f); // 386
         addSignQuad(SIGN_HEIM_BULLI, -6.5f, -17.42f, 1.3f, 2.1f, 0.5126f, 1.5708f); // 386
     // Privatauto auf dem Lot westlich von haus1 (sichtbar erst ab Stufe 1).
-    privAutoMeshIdx = addMeshInst(MESH_CAR_HATCH_HD, kPrivAutoX, kPrivAutoY, 0.0f, 1.5708f,
-                                  0.928f, 1.154f, 1.045f, 150, 155, 165, 100.0f);
+    privAutoMeshIdx = addMeshInst(MESH_CAR2_KLEIN, kPrivAutoX, kPrivAutoY, 0.0f, 1.5708f,
+                                  1.0f, 1.0f, 1.0f, 150, 155, 165, 100.0f); // 509
     if (privAutoMeshIdx >= 0) cpuMeshes[privAutoMeshIdx].hidden = 1;
+    for (int wi509 = 0; wi509 < 4; wi509++) // 509: Privatauto-Raeder (statisch)
+        privWheel509[wi509] = addMeshInst(MESH_WHEEL2_A, kPrivAutoX, kPrivAutoY, 0.0f, 1.5708f, 0.56f, 0.56f, 0.56f, 128, 128, 128, 100.0f);
+    for (int wi509 = 0; wi509 < 2; wi509++)
+        privDoor509[wi509] = addMeshInst(wi509 ? MESH_DOOR2_KLEIN_R : MESH_DOOR2_KLEIN_L, kPrivAutoX, kPrivAutoY, 0.0f, 1.5708f, 1.0f, 1.0f, 1.0f, 150, 155, 165, 100.0f);
+    { float privAng509[2] = {0.0f, 0.0f};
+      car509Extras(1, kPrivAutoX, kPrivAutoY, 1.5708f, 0.0f, 0.0f, privWheel509, privDoor509, privAng509, true); }
     printf("priv car ready mesh=%d x=%.1f y=%.1f\n", privAutoMeshIdx, (double)kPrivAutoX, (double)kPrivAutoY);
     fflush(stdout);
         // PARKEN-Schild an der Parkplatz-Einfahrt (Pfosten + Atlas-Quad).
@@ -20728,6 +20846,15 @@ struct TrafficCar {
     float honkCd;
     int stolen;              // 1 = geklaut/abgestellt (kein KI-Verkehr)
     float abandonT;          // Sekunden alleinstehend (Respawn am Rand)
+    int wheelIdx[4];           // 509: getrennte Raeder (drehbar)
+    int doorIdx[2];            // 509: Vordertueren [0]=links [1]=rechts
+    float spinA;               // 509: Rad-Drehwinkel (Summe)
+    float doorAng[2];          // 509: Tuerwinkel Ist
+    float doorTgt[2];          // 509: Tuerwinkel Ziel (rad)
+    float doorT509;            // 509: Restzeit Tuer offen (Aussteigen)
+    int doorSide509;           // 509: 0 links, 1 rechts, 2 beide
+    int blink509[2];           // 509: Blinkerboxen vorn
+    int bar509[2];             // 509: Polizei-Balken (nur Kind 3)
 };
 static TrafficCar trafficCars[4+48];
 static int numTrafficCars = 0;
@@ -20899,12 +21026,81 @@ static void tick490(float dt,bool stationary) {
     policeHold482(near,stationary && playerJumpZ<=.35f,dt);
     h.hold=custody482;
 }
+// ---- 509: Lichter, Stellungen und Teile-Erzeugung je Fahrzeug ----
+static void car509Lights(int ci, TrafficCar *c, float yaw, bool driven) {
+    const Car509Dim &d = kCar509Dim[c->kind];
+    float fx = cosf(yaw), fy = sinf(yaw), rx = -fy, ry = fx;
+    float hl = d.len * 0.5f - 0.02f;
+    float lat = 0.30f * d.wid;
+    poseWeaponBox(c->lights[0], c->x + fx * hl + rx * lat, c->y + fy * hl + ry * lat, d.headZ, yaw, 0.16f, 0.05f, 0.09f, true);
+    poseWeaponBox(c->lights[1], c->x + fx * hl - rx * lat, c->y + fy * hl - ry * lat, d.headZ, yaw, 0.16f, 0.05f, 0.09f, true);
+    poseWeaponBox(c->lights[2], c->x - fx * hl + rx * lat, c->y - fy * hl + ry * lat, d.headZ + 0.06f, yaw, 0.17f, 0.05f, 0.09f, true);
+    poseWeaponBox(c->lights[3], c->x - fx * hl - rx * lat, c->y - fy * hl - ry * lat, d.headZ + 0.06f, yaw, 0.17f, 0.05f, 0.09f, true);
+    bool tailBright = driven && brake509Light > 0.5f;
+    if (c->lights[2] >= 0) cpuBoxes[c->lights[2]].col = tailBright ? makeColor(255, 45, 35) : makeColor(170, 38, 32);
+    if (c->lights[3] >= 0) cpuBoxes[c->lights[3]].col = tailBright ? makeColor(255, 45, 35) : makeColor(170, 38, 32);
+    float bla = 0.44f * d.wid;
+    poseWeaponBox(c->blink509[0], c->x + fx * hl - rx * bla, c->y + fy * hl - ry * bla, d.headZ, yaw, 0.07f, 0.04f, 0.07f, true);
+    poseWeaponBox(c->blink509[1], c->x + fx * hl + rx * bla, c->y + fy * hl + ry * bla, d.headZ, yaw, 0.07f, 0.04f, 0.07f, true);
+    bool ph509 = blinkPhase509();
+    if (c->blink509[0] >= 0) cpuBoxes[c->blink509[0]].col = (driven && steer509Vis < -0.08f && ph509) ? makeColor(255, 170, 40) : makeColor(110, 75, 28);
+    if (c->blink509[1] >= 0) cpuBoxes[c->blink509[1]].col = (driven && steer509Vis > 0.08f && ph509) ? makeColor(255, 170, 40) : makeColor(110, 75, 28);
+    if (c->kind == 3) {
+        bool akt509 = driven || (!c->stolen && notorietyStars >= 4);
+        float by = 0.02f * d.len;
+        poseWeaponBox(c->bar509[0], c->x + fx * by - rx * 0.26f, c->y + fy * by - ry * 0.26f, d.hgt + 0.04f, yaw, 0.22f, 0.14f, 0.07f, true);
+        poseWeaponBox(c->bar509[1], c->x + fx * by + rx * 0.26f, c->y + fy * by + ry * 0.26f, d.hgt + 0.04f, yaw, 0.22f, 0.14f, 0.07f, true);
+        float ph2 = gameClock * 2.6f;
+        bool linksAn = (ph2 - floorf(ph2)) < 0.5f;
+        if (c->bar509[0] >= 0) cpuBoxes[c->bar509[0]].col = (akt509 && linksAn) ? makeColor(70, 110, 255) : makeColor(35, 55, 120);
+        if (c->bar509[1] >= 0) cpuBoxes[c->bar509[1]].col = (akt509 && !linksAn) ? makeColor(255, 60, 50) : makeColor(120, 35, 30);
+    }
+    (void)ci;
+}
+static void poseTraffic509(int ci) {
+    if (ci < 0 || ci >= numTrafficCars + parkCount489) return;
+    TrafficCar *c = &trafficCars[ci];
+    if (c->kind < 0 || c->kind > 6 || c->meshIdx < 0) return;
+    float yaw = c->stolen ? c->angle : (c->dir > 0 ? 0.0f : 3.14159265f);
+    float dx = playerX - c->x, dy = playerY - c->y;
+    bool driven = (ci == stolenCarIdx && drivingBulli);
+    bool nearCar = driven || (dx * dx + dy * dy < 2704.0f);
+    car509Extras(c->kind, c->x, c->y, yaw, c->spinA, driven ? steer509Vis : 0.0f,
+                 c->wheelIdx, c->doorIdx, c->doorAng, nearCar);
+    car509Lights(ci, c, yaw, driven);
+}
+static void car509CreateParts(TrafficCar *c, int tr, int tg, int tb) {
+    int kind = c->kind;
+    if (kind < 0 || kind > 6) return;
+    const Car509Dim &d = kCar509Dim[kind];
+    float ws = 2.0f * d.wheelR;
+    float yaw0 = c->stolen ? c->angle : (c->dir > 0 ? 0.0f : 3.14159265f);
+    for (int w = 0; w < 4; w++)
+        c->wheelIdx[w] = addMeshInst(kWheel509Mesh[kind], c->x, c->y, 0.0f, yaw0, ws, ws, ws, 128, 128, 128, 100.0f);
+    for (int s = 0; s < 2; s++)
+        c->doorIdx[s] = addMeshInst(kDoor509Mesh[kind][s], c->x, c->y, 0.0f, yaw0, 1.0f, 1.0f, 1.0f, tr, tg, tb, 100.0f);
+    float cen0[3] = {0, -10, -5};
+    float ax0[3] = {1, 0, 0}, ax1[3] = {0, 1, 0}, ax2[3] = {0, 0, 1};
+    for (int s = 0; s < 2; s++) {
+        c->blink509[s] = appendCpuBox(cen0, ax0, ax1, ax2, 0.07f, 0.04f, 0.07f, 0.0f, makeColor(110, 75, 28));
+        if (c->blink509[s] >= 0) cpuBoxes[c->blink509[s]].glow = 1;
+        c->bar509[s] = -1;
+    }
+    if (kind == 3) {
+        c->bar509[0] = appendCpuBox(cen0, ax0, ax1, ax2, 0.22f, 0.14f, 0.07f, 0.0f, makeColor(35, 55, 120));
+        c->bar509[1] = appendCpuBox(cen0, ax0, ax1, ax2, 0.22f, 0.14f, 0.07f, 0.0f, makeColor(120, 35, 30));
+        if (c->bar509[0] >= 0) cpuBoxes[c->bar509[0]].glow = 1;
+        if (c->bar509[1] >= 0) cpuBoxes[c->bar509[1]].glow = 1;
+    }
+}
+
 static void poseTrafficCar(int ci) {
     TrafficCar *c = &trafficCars[ci];
     float yaw = c->stolen ? c->angle : (c->dir > 0 ? 0.0f : 3.14159265f);
     if(ci>=numTrafficCars) {
         CpuMeshInst &m=cpuMeshes[c->meshIdx];
         m.x=c->x; m.y=c->y; m.yaw=yaw;
+        poseTraffic509(ci); // 509 (Sicherheitszweig, praktisch ungenutzt)
         return;
     }
     float fx = cosf(yaw), fy = sinf(yaw);
@@ -20928,6 +21124,7 @@ static void poseTrafficCar(int ci) {
         mi->x = c->x; mi->y = c->y; mi->z = 0.0f; mi->yaw = yaw; mi->hidden = 0;
     }
     for (int bi = 0; bi < 8; bi++) hideCpuBox(c->cpu[bi]); // Mesh zeichnet, Boxen aus
+    poseTraffic509(ci); // 509: Raeder/Tueren/Lichter am Mesh nachfuehren
 }
 
 
@@ -20955,6 +21152,13 @@ static void resetCars489() {
     hideDriver489();
     if (bulliMeshIdx >= 0) cpuMeshes[bulliMeshIdx].hidden = 0;
     if (playerMeshIdx >= 0) cpuMeshes[playerMeshIdx].hidden = 0;
+    for (int i = 0; i < numTrafficCars + parkCount489; i++) { // 509
+        trafficCars[i].doorAng[0] = trafficCars[i].doorAng[1] = 0.0f;
+        trafficCars[i].doorTgt[0] = trafficCars[i].doorTgt[1] = 0.0f;
+        trafficCars[i].doorT509 = 0.0f;
+    }
+    bulliDoorAng509[0] = bulliDoorAng509[1] = 0.0f;
+    bulliDoorT509 = 0.0f;
 }
 static float ease489(float t) {
     t=clampf(t,0,1);
@@ -20979,7 +21183,35 @@ static bool tryStealNearestCar() {
     sfxPlay(SFX_DOOR);
     return true;
 }
+// ---- 509: Tuer-Winkel je Bild weich nachfuehren (einmal je Schritt) ----
+static void updateDoors509(float dt) {
+    float k509 = fminf(1.0f, dt * 7.0f);
+    for (int i = 0; i < numTrafficCars + parkCount489; i++) {
+        TrafficCar &c = trafficCars[i];
+        if (i != entering489) {
+            if (c.doorT509 > 0.0f) {
+                c.doorT509 -= dt;
+                c.doorTgt[0] = (c.doorSide509 == 0 || c.doorSide509 == 2) ? 1.15f : 0.0f;
+                c.doorTgt[1] = (c.doorSide509 == 1 || c.doorSide509 == 2) ? 1.15f : 0.0f;
+            } else {
+                c.doorTgt[0] = 0.0f; c.doorTgt[1] = 0.0f;
+            }
+        }
+        c.doorAng[0] += (c.doorTgt[0] - c.doorAng[0]) * k509;
+        c.doorAng[1] += (c.doorTgt[1] - c.doorAng[1]) * k509;
+    }
+    if (bulliDoorT509 > 0.0f) {
+        bulliDoorT509 -= dt;
+        bulliDoorTgt509[0] = 1.15f; bulliDoorTgt509[1] = 0.0f;
+    } else {
+        bulliDoorTgt509[0] = 0.0f; bulliDoorTgt509[1] = 0.0f;
+    }
+    bulliDoorAng509[0] += (bulliDoorTgt509[0] - bulliDoorAng509[0]) * k509;
+    bulliDoorAng509[1] += (bulliDoorTgt509[1] - bulliDoorAng509[1]) * k509;
+}
+
 static void stepEntry489(float dt) {
+    updateDoors509(dt); // 509: Tuerwinkel einmal je Schritt
     if(flee489>0) {
         flee489-=dt;
         float x=dx489+cosf(heading489)*dt*3.4f, y=dy489+sinf(heading489)*dt*3.4f;
@@ -21002,6 +21234,9 @@ static void stepEntry489(float dt) {
     float reach=ease489(t/.35f), pull=occupied?ease489((t-.35f)/.65f):0;
     float seat=ease489((t-(occupied?1.0f:.35f))/.4f);
     float sep=1.48f+pull*.65f-seat*(1.15f+pull*.65f);
+    { int dsi509 = side489 > 0 ? 1 : 0; // 509: Einstiegstuer oeffnen/schliessen
+      c.doorTgt[dsi509] = 1.15f * reach * (1.0f - seat) + (occupied ? 0.45f * pull * (1.0f - seat) : 0.0f);
+      c.doorTgt[1 - dsi509] = 0.0f; }
     playerX=startX489+(c.x+fx*.38f+rx*sep-startX489)*reach;
     playerY=startY489+(c.y+fy*.38f+ry*sep-startY489)*reach;
     playerYaw=wrapYaw(startYaw489+wrapYaw(c.angle-side489*1.5708f-startYaw489)*reach+side489*seat*1.5708f);
@@ -21085,7 +21320,7 @@ static void initTrafficWalkers() {
     float ax0[3] = {1, 0, 0}, ax1[3] = {0, 1, 0}, ax2[3] = {0, 0, 1};
     for (int i = 0; i < 4; i++) {
         TrafficCar *c = &trafficCars[numTrafficCars];
-        c->wall=-1; c->kind=i==2?0:i;
+        c->wall=-1; c->kind=(i==0?1:(i==1?0:(i==2?2:3))); // 509: Klein, Limo, Transport, Polizei
         c->x = carDef[i].x; c->y = carDef[i].y;
         c->dir = carDef[i].dir; c->speed = carDef[i].maxSpeed * 0.7f;
         c->maxSpeed = carDef[i].maxSpeed; c->honkCd = 0.0f;
@@ -21101,17 +21336,22 @@ static void initTrafficWalkers() {
         c->cpu[7] = appendCpuBox(cen0, ax0, ax1, ax2, 0.08f, 0.7f, 0.12f, 0.0f,
                                  makeColor(242, 232, 172));
         {
-            // 1:1-Skala: Slot 2 Limousine statt Van-Mesh, damit alle Verkehrsautos im Dachkorridor 1,55 m bleiben.
-            static const int carMeshId[4] = {MESH_CAR_SEDAN, MESH_CAR_HATCH,
-                                             MESH_CAR_SEDAN, MESH_CAR_POLICE};
-            int ttr = 64 + (carDef[i].r >> 1), ttg = 64 + (carDef[i].g >> 1), ttb = 64 + (carDef[i].b >> 1);
-            // 1:1-Skala: je Mesh-Art auf 4,50 mal 1,85 m und Dach 1,55 m skaliert, Polizei-Balken 1,60 m.
-            static const float carSx[4] = {0.954f, 0.928f, 0.954f, 0.931f};
-            static const float carSy[4] = {1.071f, 1.154f, 1.071f, 1.071f};
-            static const float carSz[4] = {1.068f, 1.045f, 1.068f, 0.979f};
-            c->meshIdx = addMeshInst(carMeshId[i % 4], c->x, c->y, 0.0f,
+            // 509: CC0-Modelle in Zielgroesse (Skala 1), Palette ueber Tint.
+            int kk509 = c->kind;
+            int ttr = 128, ttg = 128, ttb = 128;
+            if (car509Palette(kk509)) {
+                ttr = 32 + (carDef[i].r * 85) / 100;
+                ttg = 32 + (carDef[i].g * 85) / 100;
+                ttb = 32 + (carDef[i].b * 85) / 100;
+            }
+            c->meshIdx = addMeshInst(kCar509Mesh[kk509], c->x, c->y, 0.0f,
                                      carDef[i].dir > 0 ? 0.0f : 3.14159265f,
-                                     carSx[i % 4], carSy[i % 4], carSz[i % 4], ttr, ttg, ttb, 100.0f);
+                                     1.0f, 1.0f, 1.0f, ttr, ttg, ttb, 100.0f);
+            for (int li2 = 0; li2 < 4; li2++) {
+                c->lights[li2] = appendCpuBox(cen0, ax0, ax1, ax2, 0.16f, 0.05f, 0.09f, 0.0f,
+                                              li2 < 2 ? makeColor(255, 240, 190) : makeColor(170, 38, 32));
+                if (c->lights[li2] >= 0) cpuBoxes[c->lights[li2]].glow = 1;
+            }
         }
         numTrafficCars++;
     }
@@ -21148,6 +21388,17 @@ static void initTrafficWalkers() {
         c.meshIdx=p.mesh; c.wall=p.wall; c.kind=p.kind; c.dir=1;
         c.x=cpuMeshes[p.mesh].x; c.y=cpuMeshes[p.mesh].y;
         memcpy(c.lights,p.lights,sizeof(c.lights));
+    }
+    for (int i = 0; i < numTrafficCars; i++) { // 509: Raeder/Tueren/Blinker/Balken
+        TrafficCar &c2 = trafficCars[i];
+        int mtr = 128, mtg = 128, mtb = 128;
+        if (c2.meshIdx >= 0 && c2.meshIdx < numCpuMeshes) {
+            mtr = cpuMeshes[c2.meshIdx].tr; mtg = cpuMeshes[c2.meshIdx].tg; mtb = cpuMeshes[c2.meshIdx].tb;
+            if (!mtr) mtr = 128;
+            if (!mtg) mtg = 128;
+            if (!mtb) mtb = 128;
+        }
+        car509CreateParts(&c2, mtr, mtg, mtb);
     }
     for (int i = 0; i < numTrafficCars; i++) poseTrafficCar(i);
     for (int i = 0; i < numWalkers; i++)
@@ -21291,6 +21542,7 @@ static void updateTrafficWalkers(float dt, float elapsed) {
             if(gap>0 && gap<8) c->speed=fminf(c->speed,fmaxf(0,(gap-2.7f)*1.5f));
         }
         c->x += (float)c->dir * c->speed * dt;
+        c->spinA -= c->speed * dt / kCar509Dim[c->kind].wheelR; // 509: Raeder drehen
         if (c->x > 148.0f) c->x = -148.0f;
         if (c->x < -148.0f) c->x = 148.0f;
         if (p504CarPose(i, c->x, c->y)) poseTrafficCar(i); // 504: ferne Wagenpose seltener
@@ -22056,6 +22308,23 @@ static void bulliSyncMesh() {
                   bulliY - fy * 2.35f + ry * 0.62f, 0.78f, bulliYaw, 0.09f, 0.28f, 0.13f, showLights);
     poseWeaponBox(bulliLightCpu[3], bulliX - fx * 2.35f - rx * 0.62f,
                   bulliY - fy * 2.35f - ry * 0.62f, 0.78f, bulliYaw, 0.09f, 0.28f, 0.13f, showLights);
+    { // 509: Bremslicht, Blinker, Bulli-Raeder/Tueren
+        float bx509 = showLights ? bulliX : savedBulliX;
+        float by509 = showLights ? bulliY : savedBulliY;
+        float byaw509 = showLights ? bulliYaw : savedBulliYaw;
+        float bdx509 = playerX - bx509, bdy509 = playerY - by509;
+        bool bNear509 = drivingBulli || (bdx509 * bdx509 + bdy509 * bdy509 < 2704.0f);
+        float bang509[2] = {bulliDoorAng509[0], bulliDoorAng509[1]};
+        float bsteer509 = (drivingBulli && stolenCarIdx < 0) ? steer509Vis : 0.0f;
+        car509Extras(6, bx509, by509, byaw509, bulliSpin509, bsteer509, bulliWheel509, bulliDoor509, bang509, bNear509);
+        poseWeaponBox(bulliBlink509[0], bulliX + fx * 2.40f - rx * 0.80f, bulliY + fy * 2.40f - ry * 0.80f, 0.86f, bulliYaw, 0.07f, 0.04f, 0.07f, showLights);
+        poseWeaponBox(bulliBlink509[1], bulliX + fx * 2.40f + rx * 0.80f, bulliY + fy * 2.40f + ry * 0.80f, 0.86f, bulliYaw, 0.07f, 0.04f, 0.07f, showLights);
+        bool bph509 = blinkPhase509();
+        if (bulliBlink509[0] >= 0) cpuBoxes[bulliBlink509[0]].col = (showLights && drivingBulli && steer509Vis < -0.08f && bph509) ? makeColor(255, 170, 40) : makeColor(110, 75, 28);
+        if (bulliBlink509[1] >= 0) cpuBoxes[bulliBlink509[1]].col = (showLights && drivingBulli && steer509Vis > 0.08f && bph509) ? makeColor(255, 170, 40) : makeColor(110, 75, 28);
+        if (bulliLightCpu[2] >= 0) cpuBoxes[bulliLightCpu[2]].col = (showLights && brake509Light > 0.5f) ? makeColor(255, 45, 35) : makeColor(210, 40, 40);
+        if (bulliLightCpu[3] >= 0) cpuBoxes[bulliLightCpu[3]].col = (showLights && brake509Light > 0.5f) ? makeColor(255, 45, 35) : makeColor(210, 40, 40);
+    }
 }
 // Kofferraum am Heim-Parkplatz auf einmal abladen (Sammelbonus je Kiste).
 static void bulliUnloadAll() {
@@ -22132,6 +22401,8 @@ static void updateBulliDriving(float dt, uint32 buttons, uint32 pressed, float e
     // Aussteigen (DREIECK) - Sperre gegen sofortiges Wiedereinsteigen.
     if ((pressed & (uint32)sk::PADTRIANGLE) && paperChannelNpc < 0 && tagesChannel < 0) {
         drivingBulli = false; pakRadioMode=0;
+        if (stolenCarIdx >= 0) { trafficCars[stolenCarIdx].doorT509 = 0.55f; trafficCars[stolenCarIdx].doorSide509 = 0; }
+        else bulliDoorT509 = 0.55f; // 509: Ausstiegstuer (links) schwenkt
         sfxPlay(12);
         bulliSpeed = 0.0f;
         bulliToggleGuard = 2;
@@ -22234,8 +22505,9 @@ static void updateBulliDriving(float dt, uint32 buttons, uint32 pressed, float e
     // Fahren: Gas/Bremse, Lenken (sanft), Tankverbrauch.
     bool gas = ((buttons & (uint32)sk::PADR2) != 0) || ((buttons & (uint32)sk::PADCROSS) != 0);
     bool brake = ((buttons & (uint32)sk::PADL2) != 0) || ((buttons & (uint32)sk::PADSQUARE) != 0);
+    brake509Light = brake ? 1.0f : 0.0f; // 509: Bremslicht-Zustand
     // Limousine, Kleinwagen, Transporter, Streife. SI-Einheiten, Spitze in km/h.
-    static const float tune489[][4]={{5.0f,9.2f,49,1.58f},{5.6f,9.6f,45,1.84f},{3.8f,7.8f,39,1.36f},{6.1f,10.2f,54,1.65f}};
+    static const float tune489[][4]={{5.0f,9.2f,49,1.58f},{5.6f,9.6f,45,1.84f},{3.8f,7.8f,39,1.36f},{6.1f,10.2f,54,1.65f},{4.6f,8.8f,47,1.55f},{4.4f,8.6f,44,1.45f},{4.0f,8.2f,42,1.40f}}; // 509: + Kombi/BW/Bulli
     const float *tune=stolenCarIdx>=0?tune489[trafficCars[stolenCarIdx].kind]:0;
     float accel=tune?tune[0]:4.2f*kBulliMotorAccel[clampBulliLv(bulliMotorLv)];
     float stop=tune?tune[1]:8.5f, top=tune?ahKmhToMps(tune[2]):bulliTopSpeed();
@@ -22289,6 +22561,10 @@ static void updateBulliDriving(float dt, uint32 buttons, uint32 pressed, float e
         bulliX = curBX482; bulliY = curBY482;
     }
     playerX = bulliX; playerY = bulliY; playerYaw = bulliYaw;
+    steer509Vis = -bulliSteer * 0.45f; // 509: sichtbare Vorderrad-Lenkung
+    if (stolenCarIdx >= 0 && stolenCarIdx < numTrafficCars + parkCount489) // 509: Radspin
+        trafficCars[stolenCarIdx].spinA -= bulliSpeed * dt / kCar509Dim[trafficCars[stolenCarIdx].kind].wheelR;
+    else bulliSpin509 -= bulliSpeed * dt / kCar509Dim[6].wheelR;
     float lookIn = clampf(sk::pad.rightx, -1.0f, 1.0f); // 423-FAHRGEFUEHL
     if(fabsf(lookIn)<.06f) lookIn=0;
     bulliLook = clampf(bulliLook - lookIn * 1.8f * dt, -1.2f, 1.2f); // 423-FAHRGEFUEHL: stetig ab Mitte statt 0,15-Sprung (Rate 1,8 rad/s bleibt)
@@ -24120,6 +24396,7 @@ static void updateGame(float dt, float elapsed) {
                    rouletteStakeIdx, stake, kRouletteBetName[rouletteBet]);
         } else if (bdx * bdx + bdy * bdy < 12.25f) {
             drivingBulli = true; bulliLook=0; pakRadioMode=ahpRadioMode;
+            bulliDoorT509 = 0.55f; // 509: Einstiegstuer (links) schwenkt
             sfxPlay(12);
             if (ahpRadioMode > 0) rebTrigger(ahpRadioMode); // GTA-ACTIVE-HUD-PHOTO HOOK: Banner beim Einsteigen mit aktivem Radio
             bulliSpeed = 0.0f;
@@ -28196,6 +28473,7 @@ static float meshEffMaxDist(const CpuMeshInst *m, float r) {
     if (id == MESH_HOUSE_A || id == MESH_HOUSE_B || id == MESH_HOUSE_A_HD || id == MESH_HOUSE_B_HD || id == MESH_BARN || id == MESH_SILO) return kCullZ;
     if (id == MESH_TREE_OAK || id == MESH_TREE_PINE || id == MESH_TREE_OAK_HD || id == MESH_TREE_PINE_HD) return kCullZ; // 475: Kronen bis hinter den Vollnebel
     if (id == MESH_CAR_SEDAN || id == MESH_CAR_VAN || id == MESH_CAR_POLICE || id == MESH_CAR_HATCH || id == MESH_CAR_SEDAN_HD || id == MESH_CAR_VAN_HD || id == MESH_CAR_POLICE_HD || id == MESH_CAR_HATCH_HD || id == MESH_TRACTOR || id == MESH_TRAILER) return 198.0f; // 353-sicht
+    if (id >= MESH_CAR2_KLEIN && id <= MESH_DOOR2_BW_R) return 198.0f; // 509: Koerper+Teile wie Bestand
     if (id == MESH_CHAR_FULL) return 168.0f; // 353-sicht
     if (id == MESH_STREET_LAMP || id == MESH_STREET_SIGN) return 140.0f; // 353-sicht
     (void)r;
@@ -29275,6 +29553,72 @@ static void emitVanProxy464(const CpuMeshInst *m) {
     disc464(m, cy, sy, -1.0f, 1012.0f, -1400.0f, 329.0f, 72.0f, 150, 150, 148, tintR, tintG, tintB);
 }
 // ===== 464-BULLI END =====
+// ---- 509: geformte Fahrzeug-Fernform (Unterwagen + Kabine + Dach + Raeder) ----
+// Ersetzt den allgemeinen Kasten-Fallback fuer die 509-Typen. Raeder und
+// Tueren zeichnen im Proxy nichts (die Fernform deckt sie ab).
+static void emitCarProxy509(const CpuMeshInst *m) {
+    int kind = -1;
+    switch (m->meshId) {
+        case MESH_CAR2_LIMO: kind = 0; break;
+        case MESH_CAR2_KLEIN: kind = 1; break;
+        case MESH_CAR2_TRANS: kind = 2; break;
+        case MESH_CAR2_POLIZEI: kind = 3; break;
+        case MESH_CAR2_KOMBI: kind = 4; break;
+        case MESH_CAR2_BW: kind = 5; break;
+        case MESH_CAR2_BULLI: kind = 6; break;
+        default: return;
+    }
+    const Car509Dim &d = kCar509Dim[kind];
+    float cy = cosf(m->yaw), sy = sinf(m->yaw);
+    float tintR = m->tr ? (float)m->tr / 128.0f : 1.0f;
+    float tintG = m->tg ? (float)m->tg / 128.0f : 1.0f;
+    float tintB = m->tb ? (float)m->tb / 128.0f : 1.0f;
+    int lr, lg, lb;
+    if (kind == 3) { lr = 232; lg = 232; lb = 232; }
+    else if (kind == 5) { lr = 92; lg = 100; lb = 68; }
+    else if (kind == 6) { lr = 105; lg = 130; lb = 185; }
+    else { lr = (int)(150.0f * tintR); lg = (int)(150.0f * tintG); lb = (int)(150.0f * tintB); }
+    if (lr > 255) lr = 255; if (lg > 255) lg = 255; if (lb > 255) lb = 255;
+    if (lr < 0) lr = 0; if (lg < 0) lg = 0; if (lb < 0) lb = 0;
+    float fx = cy, fy = sy, rx = -sy, ry = cy;
+    CpuBox bx;
+    memset(&bx, 0, sizeof(bx));
+    bx.texTop = -1; bx.texSide = -1;
+    bx.ax0[0] = rx; bx.ax0[1] = ry; bx.ax0[2] = 0.0f;
+    bx.ax1[0] = fx; bx.ax1[1] = fy; bx.ax1[2] = 0.0f;
+    bx.ax2[0] = 0.0f; bx.ax2[1] = 0.0f; bx.ax2[2] = 1.0f;
+    bx.hidden = 0; bx.secSt = 0;
+    float loZ1 = 0.62f * d.hgt;
+    bx.hx = d.wid * 0.48f; bx.hy = d.len * 0.49f; bx.hz = (loZ1 - 0.20f) * 0.5f;
+    bx.cen[0] = m->x; bx.cen[1] = m->y; bx.cen[2] = m->z + 0.20f + bx.hz;
+    bx.rad = sqrtf(bx.hx * bx.hx + bx.hy * bx.hy + bx.hz * bx.hz);
+    bx.col = makeColor(lr, lg, lb); bx.colB = bx.col;
+    emitCpuBox(&bx);
+    float cabY = d.cabOff * d.len;
+    float cabZ0 = 0.58f * d.hgt, cabZ1 = d.hgt * 0.97f;
+    bx.hx = d.wid * 0.44f; bx.hy = d.len * d.cabFrac * 0.5f; bx.hz = (cabZ1 - cabZ0) * 0.5f;
+    bx.cen[0] = m->x + fx * cabY; bx.cen[1] = m->y + fy * cabY; bx.cen[2] = m->z + cabZ0 + bx.hz;
+    bx.rad = sqrtf(bx.hx * bx.hx + bx.hy * bx.hy + bx.hz * bx.hz);
+    bx.col = makeColor(35, 48, 66); bx.colB = bx.col;
+    emitCpuBox(&bx);
+    bx.hz = 0.035f;
+    bx.cen[2] = m->z + cabZ1 + 0.035f;
+    bx.rad = sqrtf(bx.hx * bx.hx + bx.hy * bx.hy + bx.hz * bx.hz);
+    bx.col = makeColor(lr, lg, lb); bx.colB = bx.col;
+    emitCpuBox(&bx);
+    bx.col = makeColor(25, 25, 28); bx.colB = bx.col;
+    bx.hx = 0.14f; bx.hy = d.wheelR * 0.95f; bx.hz = d.wheelR * 0.9f;
+    bx.rad = sqrtf(bx.hx * bx.hx + bx.hy * bx.hy + bx.hz * bx.hz);
+    for (int w = 0; w < 4; w++) {
+        float ay = w < 2 ? d.axleF : d.axleR;
+        float ax = (w % 2 == 0) ? -d.trackH : d.trackH;
+        bx.cen[0] = m->x + fx * ay + rx * ax;
+        bx.cen[1] = m->y + fy * ay + ry * ax;
+        bx.cen[2] = m->z + d.wheelR;
+        emitCpuBox(&bx);
+    }
+}
+
 static void emitMeshProxyLodImpl(const CpuMeshInst *m) {
     const Ps2MeshDef *d = &g_ps2Meshes[m->meshId];
     float cy, sy; // 497-TRIGCACHE: gleiche Werte wie cosf/sinf(yaw)
@@ -29406,6 +29750,8 @@ static void emitMeshProxyLodImpl(const CpuMeshInst *m) {
         emitTreeFarForm440(m);
         return;
     }
+    if (id >= MESH_WHEEL2_A && id <= MESH_DOOR2_BW_R) return; // 509: Teile nie als Kasten (Koerper-Proxy deckt ab)
+    if (id >= MESH_CAR2_KLEIN && id <= MESH_CAR2_BW) { emitCarProxy509(m); return; } // 509: geformte Fernform
     if (id == MESH_CAR_VAN || id == MESH_CAR_VAN_HD) { emitVanProxy464(m); return; } // 464-BULLI: geformter Van-Proxy statt Box-Fallback
     float hz = d->halfZ * m->sz;
     if (hz < 0.45f) hz = 0.45f;
@@ -29715,6 +30061,7 @@ static void emitCpuMeshFastBody(const CpuMeshInst *m, float vz) { // 357-HAUSBEL
         || id == MESH_CAR_SEDAN || id == MESH_CAR_VAN
         || id == MESH_CAR_POLICE || id == MESH_CAR_HATCH || id == MESH_CAR_SEDAN_HD || id == MESH_CAR_VAN_HD || id == MESH_CAR_POLICE_HD || id == MESH_CAR_HATCH_HD
         || id == MESH_BARN || id == MESH_SILO || id == MESH_TRACTOR || id == MESH_TRAILER
+        || (id >= MESH_CAR2_KLEIN && id <= MESH_DOOR2_BW_R)
         || id == MESH_CHAR_FULL)) { emitMeshProxyLod(m); return; } // R16 Farm
     // Stabile Distanz-LOD mit Hysterese (+/- 4 m je Instanz), dazu die
     // rahmenstabile Qualitaetsstufe (oben): Feste Distanz-Schwellen je
@@ -29727,6 +30074,7 @@ static void emitCpuMeshFastBody(const CpuMeshInst *m, float vz) { // 357-HAUSBEL
         if (id == MESH_HOUSE_A || id == MESH_HOUSE_B || id == MESH_HOUSE_A_HD || id == MESH_HOUSE_B_HD || id == MESH_BARN || id == MESH_SILO) fullDist = 46.0f; // R16, 353-sicht: 34 m -> 46 m
         else if (id == MESH_TREE_OAK || id == MESH_TREE_PINE || id == MESH_TREE_OAK_HD || id == MESH_TREE_PINE_HD) fullDist = 48.0f; // 353-sicht: 38 m -> 48 m
         else if (id == MESH_CAR_SEDAN || id == MESH_CAR_VAN || id == MESH_CAR_POLICE || id == MESH_CAR_HATCH || id == MESH_CAR_SEDAN_HD || id == MESH_CAR_VAN_HD || id == MESH_CAR_POLICE_HD || id == MESH_CAR_HATCH_HD || id == MESH_TRACTOR || id == MESH_TRAILER) fullDist = 52.0f; // 353-sicht: 42 m -> 52 m
+        else if (id >= MESH_CAR2_KLEIN && id <= MESH_DOOR2_BW_R) fullDist = 52.0f; // 509: gleiche Volldistanz
         else if (id == MESH_CHAR_FULL) fullDist = 28.0f; // 353-sicht: 24 m -> 28 m
         if (fullDist > 0.0f) {
             if (s_qualityLevel == 1) fullDist *= 0.70f;
@@ -33079,7 +33427,7 @@ static void drawHud(qword_t **q) {
         if (drivingBulli && gameState == GS_PLAY && !pauseOpen && !msgModal && !(hud480ObjText[0] && gameClock >= hud480ObjSetAt && gameClock <= hud480ObjUntil)) {
             int kmh = (int)(ahMpsToKmh(fabsf(bulliSpeed)) + 0.5f); // 351-tempo: Anzeige via ahMpsToKmh
             if(stolenCarIdx>=0) {
-                static const char *names489[]={"Limousine","Kleinwagen","Transporter","Streife"};
+                static const char *names489[]={"Limousine","Kleinwagen","Transporter","Streife","Kombi","Bundeswehr","Bulli"}; // 509
                 snprintf(pbuf,sizeof(pbuf),"%s %d km/h . Tank %d%% . R1 Radio",
                          names489[trafficCars[stolenCarIdx].kind],kmh,(int)(bulliFuelPercent()+.5f));
             } else snprintf(pbuf, sizeof(pbuf),

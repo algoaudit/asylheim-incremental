@@ -21,7 +21,7 @@ CXXFLAGS := -O3 -fsingle-precision-constant -DRW_PS2 -DLODEPNG_NO_COMPILE_CPP -D
             -I$(LIBRW) -I$(LIBRW)/skeleton \
             -I$(PS2SDK)/ee/include -I$(PS2SDK)/common/include
 # 366-FAHRT QA-ELF (nie Ship): ASYLHEIM_QA_HOFKAMERA=1 make all
-# optional ASYLHEIM_QA_X/Y/YAW als Make-Variablen (Zahlen, s. pV28_main.cpp).
+# optional ASYLHEIM_QA_X/Y/YAW als Make-Variablen (Zahlen, s. pV29_main.cpp).
 ifdef ASYLHEIM_QA_HOFKAMERA
 CXXFLAGS += -DASYLHEIM_QA_HOFKAMERA=1
 endif
@@ -44,7 +44,7 @@ LIBOBJS := $(patsubst $(LIBRW)/%.cpp,$(OBJDIR)/%.o,$(wildcard $(LIBRW)/src/*.cpp
            $(patsubst $(LIBRW)/%.cpp,$(OBJDIR)/%.o,$(wildcard $(LIBRW)/src/ps2/*.cpp)) \
            $(OBJDIR)/src/lodepng/lodepng.o
 VUOBJS  := $(patsubst $(LIBRW)/src/ps2/vu1/%.dsm,$(OBJDIR)/vu1/%.o,$(wildcard $(LIBRW)/src/ps2/vu1/*.dsm))
-APPOBJS := $(OBJDIR)/pV28_main.o $(OBJDIR)/skeleton.o $(OBJDIR)/camera.o $(OBJDIR)/ps2skel.o $(OBJDIR)/pV28_compat.o
+APPOBJS := $(OBJDIR)/pV29_main.o $(OBJDIR)/skeleton.o $(OBJDIR)/camera.o $(OBJDIR)/ps2skel.o $(OBJDIR)/pV29_compat.o
 
 # Lua 5.4.7 (echte Quelle unter lualib/, MIT-Lizenz dort): nur Kern +
 # Basis-/String-/Table-/Math-Bibliothek; kein IO/OS/Package (EE-Stand).
@@ -55,7 +55,7 @@ LUAOBJS := $(patsubst %,$(OBJDIR)/lua/%.o,$(LUASRC))
 
 LIBS := -L$(PS2SDK)/ee/lib -lkernel -lpad -ldma -lgraph -ldraw -lpacket -lcdvd -ldebug -laudsrv -lmc -lm
 
-all: pV28.elf
+all: pV29.elf
 
 $(OBJDIR)/%.o: $(LIBRW)/%.cpp
 	mkdir -p $(dir $@)
@@ -65,14 +65,14 @@ $(OBJDIR)/vu1/%.o: $(LIBRW)/src/ps2/vu1/%.dsm
 	mkdir -p $(dir $@)
 	$(CPP) -x assembler-with-cpp "$<" | $(DVPAS) -I "$(dir $<)" -o "$@"
 
-# Lokale Header von pV28_main.cpp: alle direkten #include "..." plus
+# Lokale Header von pV29_main.cpp: alle direkten #include "..." plus
 # Lua-Kette (lua.h/lauxlib.h/lualib.h -> luaconf.h). Nur poc-ps2-eigene
 # Dateien; SDK-Header (<...>) fehlen bewusst. P69-P76 stehen unten
 # explizit (Pruefanker, kein Wildcard). Neuer Header: hier eintragen,
 # _test/verify_ps2_make_deps_311.py prueft die Vollstaendigkeit.
-MAINPS2_HDRS := gta_ps2_photo_polish.h scene_tweaks.h pV28_village_data.h \
-                pV28_textures_embedded_v2.h pV28_meshes_embedded.h audio_sfx_v2.h \
-                pV28_signs_embedded.h wandbild_embedded.h font_embedded.h \
+MAINPS2_HDRS := gta_ps2_photo_polish.h scene_tweaks.h pV29_village_data.h \
+                pV29_textures_embedded_v2.h pV29_meshes_embedded.h audio_sfx_v2.h \
+                pV29_signs_embedded.h wandbild_embedded.h font_embedded.h \
                 telefon_pcm.h voice_pcm.h \
                 gta_bed_arson.h gta_combat_expansion.h gta_gambling_den.h \
                 gta_mob_mentality.h gta_hesepe_discovery.h \
@@ -113,7 +113,7 @@ MAINPS2_HDRS := gta_ps2_photo_polish.h scene_tweaks.h pV28_village_data.h \
                 lualib/lua-5.4.7/src/lualib.h lualib/lua-5.4.7/src/luaconf.h \
                 $(LIBRW)/skeleton/skeleton.h
 
-$(OBJDIR)/pV28_main.o: pV28_main.cpp $(MAINPS2_HDRS) p477_map.h p485_bank.h p485_mixer.h p486_font.h p486_signs.h pV28_gta_dorf_alltag.h pV28_gta_dorf_mission394.h pV28_logos_embedded.h pV28_meshes_embedded.h pV28_signs_embedded.h pV28_textures_embedded_v2.h pV28_village_data.h routeleben465.h feat_518.h feat_518bc.h
+$(OBJDIR)/pV29_main.o: pV29_main.cpp $(MAINPS2_HDRS) p477_map.h p485_bank.h p485_mixer.h p486_font.h p486_signs.h pV29_gta_dorf_alltag.h pV29_gta_dorf_mission394.h pV29_logos_embedded.h pV29_meshes_embedded.h pV29_signs_embedded.h pV29_textures_embedded_v2.h pV29_village_data.h routeleben465.h feat_518.h feat_518bc.h
 	mkdir -p $(OBJDIR)
 	$(CXX) $(CXXFLAGS) -c $< -o $@
 
@@ -129,7 +129,7 @@ $(OBJDIR)/ps2skel.o: $(LIBRW)/skeleton/ps2.cpp
 	mkdir -p $(OBJDIR)
 	$(CXX) $(CXXFLAGS) -c $< -o $@
 
-$(OBJDIR)/pV28_compat.o: pV28_compat.cpp compat/libdma.h compat/libgraph.h compat/libpc.h
+$(OBJDIR)/pV29_compat.o: pV29_compat.cpp compat/libdma.h compat/libgraph.h compat/libpc.h
 	mkdir -p $(OBJDIR)
 	$(CXX) $(CXXFLAGS) -c $< -o $@
 
@@ -141,7 +141,7 @@ build/librw.a: $(LIBOBJS) $(VUOBJS)
 	mkdir -p build
 	$(AR) rcs $@ $(LIBOBJS) $(VUOBJS)
 
-# Embedded IOP modules: makes pV28.elf a single self-contained file.
+# Embedded IOP modules: makes pV29.elf a single self-contained file.
 EMBEDOBJS := $(OBJDIR)/embedded/sio2man_embed.o $(OBJDIR)/embedded/padman_embed.o \
              $(OBJDIR)/embedded/libsd_embed.o $(OBJDIR)/embedded/audsrv_embed.o \
              $(OBJDIR)/embedded/cdfs_embed.o
@@ -166,10 +166,10 @@ $(OBJDIR)/embedded/cdfs_embed.o: $(PS2SDK)/iop/irx/cdfs.irx
 	mkdir -p $(OBJDIR)/embedded
 	cd $(dir $<) && ee-objcopy -I binary -O elf32-littlemips cdfs.irx $(abspath $@)
 
-pV28.elf: $(APPOBJS) $(EMBEDOBJS) $(LUAOBJS) build/librw.a
+pV29.elf: $(APPOBJS) $(EMBEDOBJS) $(LUAOBJS) build/librw.a
 	$(CXX) -o $@ $(APPOBJS) $(EMBEDOBJS) $(LUAOBJS) build/librw.a $(LIBS)
 
 clean:
-	rm -rf build pV28.elf
+	rm -rf build pV29.elf
 
 .PHONY: all clean
