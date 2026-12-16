@@ -34735,6 +34735,7 @@ static void emitLand478(int i) {
 }
 #endif
 
+static void recordEE528(float ms); // 528: EE-Bildzeit-Zaehler (Definition unten)
 static void renderFrame() {
     unsigned int profT0 = cpu_ticks();
     // Qualitaetsstufe gilt fuer das ganze Bild (siehe s_qualityLevel).
@@ -35121,6 +35122,7 @@ static void renderFrame() {
     // <14,5 ms bei 300 Bildern in Folge = eine Stufe hoch.
     {
         float msTot = (float)(profEnd - profT0) / 294912.0f;
+        recordEE528(msTot); // 528: Verteilung der EE-Bildzeit
         if (msTot > 17.0f) {
             s_qualityUnderFrames = 0;
             if (++s_qualityOverFrames >= 30 && s_qualityLevel < 3) {
@@ -35159,6 +35161,37 @@ static bool attachPlugins() {
 
 static float elapsedTime = 0.0f;
 
+// 528: Frame-Pacing-Zaehler (kumulativ, Print in frame-Zeile).
+// vbHist: rohes dt je IDLE-Aufruf in Vblank-Schritten (NTSC-Feld
+// 16,683 ms; Index 4 = 4+). rdHist: IDLE-Aufrufe zwischen zwei
+// gerenderten Bildern (Ziel nach Sperre: 2). eeFine: EE-Bildzeit
+// 0,5-ms-Klassen bis 200 ms fuer Perzentile; ee50/ee100: Haenger.
+static unsigned int vbHist528[5] = {0, 0, 0, 0, 0};
+static unsigned int rdHist528[5] = {0, 0, 0, 0, 0};
+static unsigned int eeFine528[400];
+static unsigned int eeN528 = 0, ee50_528 = 0, ee100_528 = 0;
+static int callsSinceRender528 = 0;
+static void recordEE528(float ms) {
+    int idx = (int)(ms * 2.0f);
+    if (idx < 0) idx = 0;
+    if (idx > 399) idx = 399;
+    eeFine528[idx]++;
+    eeN528++;
+    if (ms > 50.0f) ee50_528++;
+    if (ms > 100.0f) ee100_528++;
+}
+static float pctEE528(float q) {
+    if (eeN528 == 0) return 0.0f;
+    unsigned int rank = (unsigned int)(q * (float)eeN528);
+    if (rank == 0) rank = 1;
+    unsigned int acc = 0;
+    for (int i = 0; i < 400; i++) {
+        acc += eeFine528[i];
+        if (acc >= rank) return ((float)i + 0.5f) * 0.5f;
+    }
+    return 200.0f;
+}
+
 sk::EventStatus
 AppEventHandler(sk::Event e, void *param)
 {
@@ -35188,6 +35221,13 @@ AppEventHandler(sk::Event e, void *param)
         return EVENTPROCESSED;
     case IDLE: {
         float dt = *(float*)param;
+        {   // 528: rohes dt vor der Klemmung in Vblank-Schritten zaehlen
+            int vb = (int)(dt / 0.016683f + 0.5f);
+            if (vb < 0) vb = 0;
+            if (vb > 4) vb = 4;
+            vbHist528[vb]++;
+            callsSinceRender528++;
+        }
         if (dt < 0.0f) dt = 0.0f;
         if (dt > 0.05f) dt = 0.05f;
         elapsedTime += dt;
@@ -35220,17 +35260,21 @@ AppEventHandler(sk::Event e, void *param)
                       ^ (frameSeed * 2654435761u) ^ 0x9e3779b9u);
             }
         }
+        { int rd = callsSinceRender528; if (rd < 1) rd = 1; if (rd > 4) rd = 4; rdHist528[rd]++; callsSinceRender528 = 0; } // 528: Render-Abstand
         updateGame(dt, elapsedTime);
         renderFrame();
         static int dbgFrames = 0;
         if (dbgFrames < 5 || dbgFrames % 120 == 0) {
             float inv = profCnt > 0 ? 1.0f / (294912.0f * (float)profCnt) : 0.0f;
-            printf("frame %d tris=%d dropped=%d boxes=%d meshes=%d pkt=%d pkdrop=%d ms_box=%.2f ms_mesh=%.2f ms_pkt=%.2f ms_dma=%.2f ms_tot=%.2f max_ms=%.2f ovf=%d/%d/%d tcUp=%d tcMiss=%d tcSkip=%d tcRes=%d sec=%d,%d\n", dbgFrames,
+            printf("frame %d tris=%d dropped=%d boxes=%d meshes=%d pkt=%d pkdrop=%d ms_box=%.2f ms_mesh=%.2f ms_pkt=%.2f ms_dma=%.2f ms_tot=%.2f max_ms=%.2f ovf=%d/%d/%d tcUp=%d tcMiss=%d tcSkip=%d tcRes=%d sec=%d,%d vb=%u/%u/%u/%u/%u rd=%u/%u/%u/%u ee50=%u ee100=%u p50=%.2f p90=%.2f p99=%.2f\n", dbgFrames,
                    numCpuTris, droppedCpuTris, numCpuBoxes, numCpuMeshes, lastPktUsed, pktDropped,
                    profAccBox * inv, profAccMesh * inv, profAccPkt * inv,
                    profAccDma * inv, profAccTot * inv,
                    (float)profMaxTot * (1.0f / 294912.0f),
-                   meshOverflow, boxOverflow, wallOverflow, tex502WinUp, tex502WinMiss, tex502WinSkip, tex502ResidentPages(), s_lastSecX, s_lastSecY);
+                   meshOverflow, boxOverflow, wallOverflow, tex502WinUp, tex502WinMiss, tex502WinSkip, tex502ResidentPages(), s_lastSecX, s_lastSecY,
+                   vbHist528[0], vbHist528[1], vbHist528[2], vbHist528[3], vbHist528[4],
+                   rdHist528[1], rdHist528[2], rdHist528[3], rdHist528[4],
+                   ee50_528, ee100_528, pctEE528(0.50f), pctEE528(0.90f), pctEE528(0.99f));
             fflush(stdout);
             profAccBox = profAccMesh = profAccPkt = profAccDma = profAccTot = profMaxTot = 0;
             profCnt = 0;
