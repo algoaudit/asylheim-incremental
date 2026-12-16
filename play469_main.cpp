@@ -34911,6 +34911,7 @@ static void emitLand478(int i) {
 }
 #endif
 
+static void recordEE528(float ms); // 528: EE-Bildzeit-Zaehler (Definition unten)
 static void renderFrame() {
     unsigned int profT0 = cpu_ticks();
     // Qualitaetsstufe gilt fuer das ganze Bild (siehe s_qualityLevel).
@@ -35318,6 +35319,7 @@ static void renderFrame() {
     // <14,5 ms bei 300 Bildern in Folge = eine Stufe hoch.
     {
         float msTot = (float)(profEnd - profT0) / 294912.0f;
+        recordEE528(msTot); // 528: Verteilung der EE-Bildzeit
         if (msTot > 17.0f) {
             s_qualityUnderFrames = 0;
             if (++s_qualityOverFrames >= 30 && s_qualityLevel < 3) {
@@ -35356,6 +35358,42 @@ static bool attachPlugins() {
 
 static float elapsedTime = 0.0f;
 
+// 528: Frame-Pacing-Zaehler (kumulativ, Print in frame-Zeile).
+// vbHist: rohes dt je IDLE-Aufruf in Vblank-Schritten (NTSC-Feld
+// 16,683 ms; Index 4 = 4+). rdHist: IDLE-Aufrufe zwischen zwei
+// gerenderten Bildern (Ziel nach Sperre: 2). eeFine: EE-Bildzeit
+// 0,5-ms-Klassen bis 200 ms fuer Perzentile; ee50/ee100: Haenger.
+static unsigned int vbHist528[5] = {0, 0, 0, 0, 0};
+static unsigned int rdHist528[5] = {0, 0, 0, 0, 0};
+// fld: Displayintervalle in Feldern je gerendertem Bild (1/2/3/4+).
+// Zielgroesse der Sperre ist fld=2; rd=1 ist bei 2-Feld-dt der
+// Normalfall (ein IDLE-Aufruf je Bild, zwei Felder je Aufruf).
+static unsigned int fldHist528[5] = {0, 0, 0, 0, 0};
+static int fieldsSinceRender528 = 0;
+static unsigned int eeFine528[400];
+static unsigned int eeN528 = 0, ee50_528 = 0, ee100_528 = 0;
+static int callsSinceRender528 = 0;
+static void recordEE528(float ms) {
+    int idx = (int)(ms * 2.0f);
+    if (idx < 0) idx = 0;
+    if (idx > 399) idx = 399;
+    eeFine528[idx]++;
+    eeN528++;
+    if (ms > 50.0f) ee50_528++;
+    if (ms > 100.0f) ee100_528++;
+}
+static float pctEE528(float q) {
+    if (eeN528 == 0) return 0.0f;
+    unsigned int rank = (unsigned int)(q * (float)eeN528);
+    if (rank == 0) rank = 1;
+    unsigned int acc = 0;
+    for (int i = 0; i < 400; i++) {
+        acc += eeFine528[i];
+        if (acc >= rank) return ((float)i + 0.5f) * 0.5f;
+    }
+    return 200.0f;
+}
+
 sk::EventStatus
 AppEventHandler(sk::Event e, void *param)
 {
@@ -35385,55 +35423,100 @@ AppEventHandler(sk::Event e, void *param)
         return EVENTPROCESSED;
     case IDLE: {
         float dt = *(float*)param;
+        {   // 528: rohes dt vor der Klemmung in Vblank-Schritten zaehlen
+            int vb = (int)(dt / 0.016683f + 0.5f);
+            if (vb < 0) vb = 0;
+            if (vb > 4) vb = 4;
+            vbHist528[vb]++;
+            callsSinceRender528++;
+        }
+        static int dbgFrames = 0; // 528: je IDLE-Aufruf (auch ohne Render), wie Baseline
+        dbgFrames++;
         if (dt < 0.0f) dt = 0.0f;
         if (dt > 0.05f) dt = 0.05f;
-        elapsedTime += dt;
-        dayClock += dt * (24.0f / cfgDaySeconds); // voller Tag in tag_dauer_sek (Standard 1440 s = 60 s je Spielstunde)
-        if (dayClock >= 24.0f) dayClock -= 24.0f;
-        updateWeather(dt); // Wetterzyklus KLAR/BEWOELKT/REGEN (CFG wetter_wechsel_sek)
-        p42Tick(&p42FxState, dt); // GTA-PS2-GFX-P42-POSTFX HOOK: Tropfen-Gleitzeit
-        {   // Stundennachweis fuer Pad-/Zeit-Tests: je Spielstunde eine
-            // Zeile mit gemessener Spielzeit; der Abstand zweier Zeilen
-            // ist die echte Dauer einer Spielstunde im Emulator-Log.
-            static int lastHourLogged = -1;
-            int hh = (int)dayClock;
-            if (hh != lastHourLogged) {
-                if (lastHourLogged >= 0) {
-                    printf("clock hour=%d elapsed=%.1f daysec=%.0f sec_per_hour=%.1f\n",
-                           hh, (double)elapsedTime, (double)cfgDaySeconds,
-                           (double)(cfgDaySeconds / 24.0f));
-                    fflush(stdout);
+        // 528: Gesperrte 30 fps mit festem Schritt 1/30 s, gezaehlt
+        // in FELDERN statt in Sekunden. Das rohe dt (Vblank-Takt
+        // der Skeleton-Schleife) wird auf ganze Felder gerundet
+        // (NTSC-Feld 1/59,94 s); die Simulation schreitet nur in
+        // vollen 1/30-Schritten (= 2 Felder) voran und gerendert
+        // wird hoechstens einmal je Aufruf. Ein Zeit-Akkumulator
+        // waere gegen Feld-Jitter empfindlich (2 x 0,01665 s knapp
+        // unter 1/30 -> Render erst im 3. Feld, periodische
+        // 3-Feld-Bilder); die Rundung auf Felder ist es nicht.
+        // Auf dem 60-Hz-Feldtakt heisst das: ein Bild je zwei
+        // Felder (gerades+ungerades Feld desselben Bildes,
+        // sauberes Feldpaar fuer PCSX2-Deinterlacing), kein
+        // 1-/3-Feld-Wechsel mehr. Liegt die EE-Arbeit ueber einem
+        // Schritt, wird der Rest (max. 3 Schritte) nachgeholt statt
+        // verworfen; mehr als 100 ms Rueckstand faellt weg
+        // (kurzes Zeitlupen-Gefuehl statt Todesspirale).
+        static int fieldAcc528 = 2; // Startwert: erstes Bild sofort
+        const float step528 = 1.0f / 30.0f;
+        {   // dt (geklammert <= 0,05 s) in Felder runden und zaehlen
+            int fields528 = (int)(dt / 0.0166833f + 0.5f);
+            if (dt > 0.004f && fields528 < 1) fields528 = 1; // 528-B3: Poll-Rauschen 4-8 ms als 1 Feld
+            if (fields528 < 0) fields528 = 0;
+            if (fields528 > 6) fields528 = 6;
+            fieldAcc528 += fields528;
+            fieldsSinceRender528 += fields528;
+        }
+        if (fieldAcc528 > 6) fieldAcc528 = 6; // Rueckstand deckeln
+        int steps528 = 0;
+        while (fieldAcc528 >= 2 && steps528 < 3) { fieldAcc528 -= 2; steps528++; }
+        if (steps528 == 0) return EVENTPROCESSED; // zweites Feld: Bild bleibt stehen
+        for (int s528 = 0; s528 < steps528; s528++) {
+            elapsedTime += step528;
+            dayClock += step528 * (24.0f / cfgDaySeconds); // voller Tag in tag_dauer_sek (Standard 1440 s = 60 s je Spielstunde)
+            if (dayClock >= 24.0f) dayClock -= 24.0f;
+            updateWeather(step528); // Wetterzyklus KLAR/BEWOELKT/REGEN (CFG wetter_wechsel_sek)
+            p42Tick(&p42FxState, step528); // GTA-PS2-GFX-P42-POSTFX HOOK: Tropfen-Gleitzeit
+            {   // Stundennachweis fuer Pad-/Zeit-Tests: je Spielstunde eine
+                // Zeile mit gemessener Spielzeit; der Abstand zweier Zeilen
+                // ist die echte Dauer einer Spielstunde im Emulator-Log.
+                static int lastHourLogged = -1;
+                int hh = (int)dayClock;
+                if (hh != lastHourLogged) {
+                    if (lastHourLogged >= 0) {
+                        printf("clock hour=%d elapsed=%.1f daysec=%.0f sec_per_hour=%.1f\n",
+                               hh, (double)elapsedTime, (double)cfgDaySeconds,
+                               (double)(cfgDaySeconds / 24.0f));
+                        fflush(stdout);
+                    }
+                    lastHourLogged = hh;
                 }
-                lastHourLogged = hh;
             }
-        }
-        {   // Zufall einmal aus der Frame-Uhr saeen (nicht je Boot gleich)
-            static bool srandDone = false;
-            static unsigned int frameSeed = 0;
-            frameSeed++;
-            if (!srandDone && elapsedTime > 0.25f) {
-                srandDone = true;
-                srand((unsigned int)(elapsedTime * 1000000.0f)
-                      ^ (frameSeed * 2654435761u) ^ 0x9e3779b9u);
+            {   // Zufall einmal aus der Frame-Uhr saeen (nicht je Boot gleich)
+                static bool srandDone = false;
+                static unsigned int frameSeed = 0;
+                frameSeed++;
+                if (!srandDone && elapsedTime > 0.25f) {
+                    srandDone = true;
+                    srand((unsigned int)(elapsedTime * 1000000.0f)
+                          ^ (frameSeed * 2654435761u) ^ 0x9e3779b9u);
+                }
             }
+            updateGame(step528, elapsedTime);
         }
-        updateGame(dt, elapsedTime);
+        { int rd = callsSinceRender528; if (rd < 1) rd = 1; if (rd > 4) rd = 4; rdHist528[rd]++; callsSinceRender528 = 0; } // 528: Render-Abstand
+        { int fd = fieldsSinceRender528; if (fd < 1) fd = 1; if (fd > 4) fd = 4; fldHist528[fd]++; fieldsSinceRender528 = 0; } // 528-A1: Feldintervall je Bild
         renderFrame();
-        static int dbgFrames = 0;
-        if (dbgFrames < 5 || dbgFrames % 120 == 0) {
+        if (dbgFrames < 5 || dbgFrames % 120 == 0) { // 528: dbgFrames zaehlt IDLE-Aufrufe (Baseline-Semantik fuer QA-Harness)
             float inv = profCnt > 0 ? 1.0f / (294912.0f * (float)profCnt) : 0.0f;
-            printf("frame %d tris=%d dropped=%d boxes=%d meshes=%d pkt=%d pkdrop=%d ms_box=%.2f ms_mesh=%.2f ms_pkt=%.2f ms_dma=%.2f ms_tot=%.2f max_ms=%.2f ovf=%d/%d/%d tcUp=%d tcMiss=%d tcSkip=%d tcRes=%d sec=%d,%d\n", dbgFrames,
+            printf("frame %d tris=%d dropped=%d boxes=%d meshes=%d pkt=%d pkdrop=%d ms_box=%.2f ms_mesh=%.2f ms_pkt=%.2f ms_dma=%.2f ms_tot=%.2f max_ms=%.2f ovf=%d/%d/%d tcUp=%d tcMiss=%d tcSkip=%d tcRes=%d sec=%d,%d vb=%u/%u/%u/%u/%u rd=%u/%u/%u/%u fld=%u/%u/%u/%u ee50=%u ee100=%u p50=%.2f p90=%.2f p99=%.2f\n", dbgFrames,
                    numCpuTris, droppedCpuTris, numCpuBoxes, numCpuMeshes, lastPktUsed, pktDropped,
                    profAccBox * inv, profAccMesh * inv, profAccPkt * inv,
                    profAccDma * inv, profAccTot * inv,
                    (float)profMaxTot * (1.0f / 294912.0f),
-                   meshOverflow, boxOverflow, wallOverflow, tex502WinUp, tex502WinMiss, tex502WinSkip, tex502ResidentPages(), s_lastSecX, s_lastSecY);
+                   meshOverflow, boxOverflow, wallOverflow, tex502WinUp, tex502WinMiss, tex502WinSkip, tex502ResidentPages(), s_lastSecX, s_lastSecY,
+                   vbHist528[0], vbHist528[1], vbHist528[2], vbHist528[3], vbHist528[4],
+                   rdHist528[1], rdHist528[2], rdHist528[3], rdHist528[4],
+                   fldHist528[1], fldHist528[2], fldHist528[3], fldHist528[4],
+                   ee50_528, ee100_528, pctEE528(0.50f), pctEE528(0.90f), pctEE528(0.99f));
             fflush(stdout);
             profAccBox = profAccMesh = profAccPkt = profAccDma = profAccTot = profMaxTot = 0;
             profCnt = 0;
             tex502WinUp = 0; tex502WinMiss = 0; tex502WinSkip = 0;
         }
-        dbgFrames++;
         return EVENTPROCESSED;
     }
     default:
