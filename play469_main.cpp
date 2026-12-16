@@ -2085,30 +2085,101 @@ static void publish473() {
     // 476: only the two replaced buildings lose generic PAK decoration.
     for(int i=PAK_BOX_WIN_START;i<PAK_BOX_WIN_START+s_pakStageB408;i++)
         if(shopRow476(s_boxHouse[i])) cpuBoxes[i].hidden=1;
-    // 522d2-KIRCHE: generische PAK-Hauser am Soll-Fussabdruck der Kirche
-    // (HES-01, Zentrum 122.9/-227.1, 21.8x19.7 m, Achse 68,5 Grad) aus-
-    // blenden; das orientierte Kirchenmodell steht im static-Bereich
-    // (Bank 0, orientierte Kollision). Huelle zzgl. 2 m Rand; der
-    // naechste Nachbar (129.5/-250, u=-18.9) bleibt ausserhalb.
+    // 522d2-KIRCHE (HART-1, Review 522d2): generische PAK-Hauser am
+    // Soll-Fussabdruck der Kirche (HES-01, Zentrum 122.9/-227.1,
+    // 21.8x19.7 m, Achse 68,5 Grad) ausblenden; das orientierte
+    // Kirchenmodell steht im static-Bereich (Bank 0, orientierte
+    // Kollision). Mittelpunkt-in-Huelle (zzgl. 2 m Rand) ODER
+    // Schnittmenge der Boxecken (ax0/ax1 +- hx/hy) mit dem
+    // Fussabdruck-Rechteck (+0,5 m) im Kirchenframe: eine lange
+    // PAK-Zaunbox (Mitte ausserhalb) durchquerte sonst Wand +
+    // Innenraum an der SE-Seite. Nur per Schnittmenge Ausgeblendete
+    // werden geloggt (PRE522D2-SCHNITT) fuer die Bericht-Liste;
+    // Nachbarn ausserhalb des Fussabdrucks bleiben stehen.
     for(int i=PAK_BOX_WIN_START;i<PAK_BOX_WIN_START+s_pakStageB408;i++) {
         CpuBox &b522d2 = cpuBoxes[i];
         if(b522d2.cen[2] <= 0.2f || b522d2.hx >= 45.0f || b522d2.hy >= 45.0f) continue;
         float dx522d2 = b522d2.cen[0] - 122.9f, dy522d2 = b522d2.cen[1] + 227.1f;
         float u522d2 = dx522d2 * 0.366501f + dy522d2 * 0.930418f;
         float v522d2 = -dx522d2 * 0.930418f + dy522d2 * 0.366501f;
-        if(u522d2 >= -12.9f && u522d2 <= 12.9f && v522d2 >= -11.85f && v522d2 <= 11.85f) b522d2.hidden = 1;
+        if(u522d2 >= -12.9f && u522d2 <= 12.9f && v522d2 >= -11.85f && v522d2 <= 11.85f) { b522d2.hidden = 1; continue; }
+        if(b522d2.hidden) continue;
+        float umin522d2 = 1e9f, umax522d2 = -1e9f, vmin522d2 = 1e9f, vmax522d2 = -1e9f;
+        for(int e522d2 = 0; e522d2 < 4; e522d2++) {
+            float su522d2 = (e522d2 & 1) ? 1.0f : -1.0f, sv522d2 = (e522d2 & 2) ? 1.0f : -1.0f;
+            float cx522d2 = b522d2.cen[0] + su522d2 * b522d2.ax0[0] * b522d2.hx + sv522d2 * b522d2.ax1[0] * b522d2.hy;
+            float cy522d2 = b522d2.cen[1] + su522d2 * b522d2.ax0[1] * b522d2.hx + sv522d2 * b522d2.ax1[1] * b522d2.hy;
+            float ex522d2 = cx522d2 - 122.9f, ey522d2 = cy522d2 + 227.1f;
+            float eu522d2 = ex522d2 * 0.366501f + ey522d2 * 0.930418f;
+            float ev522d2 = -ex522d2 * 0.930418f + ey522d2 * 0.366501f;
+            if(eu522d2 < umin522d2) umin522d2 = eu522d2;
+            if(eu522d2 > umax522d2) umax522d2 = eu522d2;
+            if(ev522d2 < vmin522d2) vmin522d2 = ev522d2;
+            if(ev522d2 > vmax522d2) vmax522d2 = ev522d2;
+        }
+        if(umin522d2 <= 11.4f && umax522d2 >= -11.4f && vmin522d2 <= 10.35f && vmax522d2 >= -10.35f) {
+            b522d2.hidden = 1;
+            printf("PRE522D2-SCHNITT kirche idx=%d cen=%.1f,%.1f hx=%.1f hy=%.1f hz=%.1f pat=%d u[%.1f..%.1f] v[%.1f..%.1f]\n",
+                   i, b522d2.cen[0], b522d2.cen[1], b522d2.hx, b522d2.hy, b522d2.hz, b522d2.pattern,
+                   umin522d2, umax522d2, vmin522d2, vmax522d2);
+            fflush(stdout);
+        }
     }
-    // 522d2-TURM: generische PAK-Hauser am Glockenturm (LoD2 Hql, Zentrum
-    // 129.5/-250.0, 5x5 m, Achse -22,4 Grad) ausblenden; der orientierte
-    // Turm steht im static-Bereich. Huelle +-6,5 m (Naechster Nachbar:
-    // Kirche 23,8 m, deren Fussabdruck-Ecke 16,3 m vom Turmzentrum).
+    // 522d2-TURM (HART-1 + WEICH-6): generische PAK-Hauser am
+    // Glockenturm (LoD2 Hql, Zentrum 129.5/-250.0, 5x5 m, Achse
+    // -22,4 Grad: u=(0.924,-0.381), v=(0.381,0.924) in Spiel-
+    // koordinaten, Ecken LoD2) ausblenden; der orientierte Turm
+    // steht im static-Bereich. Mittelpunkt-in-Huelle +-6,5 m ODER
+    // Ecken-Schnittmenge mit Fussabdruck +-3,0 m. Naechster Nachbar:
+    // Kirche 23,8 m, deren Fussabdruck-Ecke ~9,3 m vom Turmzentrum.
     for(int i=PAK_BOX_WIN_START;i<PAK_BOX_WIN_START+s_pakStageB408;i++) {
         CpuBox &b522d2t = cpuBoxes[i];
         if(b522d2t.cen[2] <= 0.2f || b522d2t.hx >= 45.0f || b522d2t.hy >= 45.0f) continue;
         float dx522d2t = b522d2t.cen[0] - 129.5f, dy522d2t = b522d2t.cen[1] + 250.0f;
-        float u522d2t = dx522d2t * 0.690f - dy522d2t * 0.724f;
-        float v522d2t = dx522d2t * 0.724f + dy522d2t * 0.690f;
-        if(u522d2t >= -6.5f && u522d2t <= 6.5f && v522d2t >= -6.5f && v522d2t <= 6.5f) b522d2t.hidden = 1;
+        float u522d2t = dx522d2t * 0.924f - dy522d2t * 0.381f;
+        float v522d2t = dx522d2t * 0.381f + dy522d2t * 0.924f;
+        if(u522d2t >= -6.5f && u522d2t <= 6.5f && v522d2t >= -6.5f && v522d2t <= 6.5f) { b522d2t.hidden = 1; continue; }
+        if(b522d2t.hidden) continue;
+        float umin522d2t = 1e9f, umax522d2t = -1e9f, vmin522d2t = 1e9f, vmax522d2t = -1e9f;
+        for(int e522d2t = 0; e522d2t < 4; e522d2t++) {
+            float su522d2t = (e522d2t & 1) ? 1.0f : -1.0f, sv522d2t = (e522d2t & 2) ? 1.0f : -1.0f;
+            float cx522d2t = b522d2t.cen[0] + su522d2t * b522d2t.ax0[0] * b522d2t.hx + sv522d2t * b522d2t.ax1[0] * b522d2t.hy;
+            float cy522d2t = b522d2t.cen[1] + su522d2t * b522d2t.ax0[1] * b522d2t.hx + sv522d2t * b522d2t.ax1[1] * b522d2t.hy;
+            float ex522d2t = cx522d2t - 129.5f, ey522d2t = cy522d2t + 250.0f;
+            float eu522d2t = ex522d2t * 0.924f - ey522d2t * 0.381f;
+            float ev522d2t = ex522d2t * 0.381f + ey522d2t * 0.924f;
+            if(eu522d2t < umin522d2t) umin522d2t = eu522d2t;
+            if(eu522d2t > umax522d2t) umax522d2t = eu522d2t;
+            if(ev522d2t < vmin522d2t) vmin522d2t = ev522d2t;
+            if(ev522d2t > vmax522d2t) vmax522d2t = ev522d2t;
+        }
+        if(umin522d2t <= 3.0f && umax522d2t >= -3.0f && vmin522d2t <= 3.0f && vmax522d2t >= -3.0f) {
+            b522d2t.hidden = 1;
+            printf("PRE522D2-SCHNITT turm idx=%d cen=%.1f,%.1f hx=%.1f hy=%.1f hz=%.1f pat=%d u[%.1f..%.1f] v[%.1f..%.1f]\n",
+                   i, b522d2t.cen[0], b522d2t.cen[1], b522d2t.hx, b522d2t.hy, b522d2t.hz, b522d2t.pattern,
+                   umin522d2t, umax522d2t, vmin522d2t, vmax522d2t);
+            fflush(stdout);
+        }
+    }
+    // 522d2 (HART-1): PAK-Meshes mit Instanzmitte in Kirchen-/
+    // Turmhuelle ebenfalls ausblenden (Meshes haben keine hx/hy-
+    // AABB; Punkt-Test auf x/y). Ausblendungen werden geloggt.
+    for(int i=PAK_MESH_WIN_START;i<PAK_MESH_WIN_START+s_pakStageM408;i++) {
+        CpuMeshInst &m522d2 = cpuMeshes[i];
+        if(m522d2.hidden || m522d2.z <= 0.2f) continue;
+        float dxm522d2 = m522d2.x - 122.9f, dym522d2 = m522d2.y + 227.1f;
+        float um522d2 = dxm522d2 * 0.366501f + dym522d2 * 0.930418f;
+        float vm522d2 = -dxm522d2 * 0.930418f + dym522d2 * 0.366501f;
+        float dxt522d2 = m522d2.x - 129.5f, dyt522d2 = m522d2.y + 250.0f;
+        float ut522d2 = dxt522d2 * 0.924f - dyt522d2 * 0.381f;
+        float vt522d2 = dxt522d2 * 0.381f + dyt522d2 * 0.924f;
+        if((um522d2 >= -12.9f && um522d2 <= 12.9f && vm522d2 >= -11.85f && vm522d2 <= 11.85f) ||
+           (ut522d2 >= -6.5f && ut522d2 <= 6.5f && vt522d2 >= -6.5f && vt522d2 <= 6.5f)) {
+            m522d2.hidden = 1;
+            printf("PRE522D2-SCHNITT mesh idx=%d id=%d x=%.1f y=%.1f z=%.1f sx=%.1f sy=%.1f sz=%.1f\n",
+                   i, (int)m522d2.meshId, m522d2.x, m522d2.y, m522d2.z, m522d2.sx, m522d2.sy, m522d2.sz);
+            fflush(stdout);
+        }
     }
     // 522d1: generische PAK-Hauser an den vier 476-Aussenmodellen ausblenden
     // (Boxmitte in Fluegel-Huelle; Rand nach Nachbarabstand: Bank 0,6 m
@@ -9675,7 +9746,7 @@ static void buildKirche522d2(const VillageBuilding *b) {
     // Kirchenweg: Streifen entlang der Achse ab der Tuer, dann ostwaerts
     // zur Lisztstrasse (Fahrbahnmitte ~30 m oestlich, s. BERICHT_522d2).
     addBoxK522d2(hw + 4.6f, 0.0f, -0.09f, 9.2f, 2.0f, 0.07f, makeColor(176, 168, 150), 0, makeColor(176, 168, 150), TEX_STONE, -1, 0);
-    addBoxTex(141.9f, -208.4f, -0.09f, 23.2f, 2.0f, 0.07f, makeColor(176, 168, 150), TEX_STONE, -1);
+    addBoxTex(140.0f, -208.4f, -0.09f, 20.4f, 2.0f, 0.07f, makeColor(176, 168, 150), TEX_STONE, -1); // WEICH-7: endet an der Lisztstr.-Westkante (~149,8), nicht auf Fahrbahnmitte
     // Innenraum: Altar, Baenke, Teppich (eigenbau, achsparallel-Teil oben).
     buildKircheInnen522d2(b);
     // Glockenturm (LoD2 DENILD7700005Hql): freistehend bei (129,5,-250,0),
@@ -9683,7 +9754,7 @@ static void buildKirche522d2(const VillageBuilding *b) {
     // Stein mit Schlitzfenstern, Glockenstube 19-24 m (Eckpfeiler, dunkle
     // Schalloeffnungen mit Mittelpfeilern, Bogenband, Sohlbank), Gesims,
     // Helm gestuft 24,5-30,6 m, Turmkreuz. Gleiche Box-/Kollisionshelfer
-    // im Turmframe (u=(0,690,-0,724), v=(0,724,0,690) in Spielkoordinaten).
+    // im Turmframe (u=(0,924,-0,381), v=(0,381,0,924) in Spielkoordinaten).
     {
         float saveX = s_kircheX522d2, saveY = s_kircheY522d2;
         float saveC = s_kircheCos522d2, saveS = s_kircheSin522d2;
@@ -9694,7 +9765,7 @@ static void buildKirche522d2(const VillageBuilding *b) {
         RGBA helmA = makeColor(150, 86, 68), helmB = makeColor(128, 72, 56);
         int sx, sy, s2;
         s_kircheX522d2 = 129.5f; s_kircheY522d2 = -250.0f;
-        s_kircheCos522d2 = 0.690f; s_kircheSin522d2 = -0.724f;
+        s_kircheCos522d2 = 0.924f; s_kircheSin522d2 = -0.381f; // WEICH-6: Achse -22,4 Grad (LoD2-Ecken), nicht -46,4
         // Sockel + Schaftwaende (orientierte Kollision wie Kirche).
         addBoxK522d2(0.0f, 0.0f, -0.15f, 5.5f, 5.5f, 1.0f, stoneB, 7, stoneB, TEX_STONE, -1, 0);
         addTileColK522d2(0.0f, 0.0f, 5.5f, 5.5f);
@@ -12632,6 +12703,16 @@ static P57State g_p57State;
 static P57Host g_p57Host;
 static int g_p57Enabled = 0;
 static void p57BootHook() {
+    // 522d2 (Auflage A2): Die P57-Anlage (Friedhofstor/Glockenturm/
+    // Wasserstelle, Zentrum (76,-60)) steht am Altstand (40,-49,5) und
+    // hat am Sollstand HES-01 kein Realvorbild (OSM-Extrakt 522: kein
+    // Cemetery-Landuse/Amenity im Bereich um die Kirche; auch LoD2 ohne
+    // Friedhofsobjekt). Wie P33/P51 am Altstand ausgeblendet statt
+    // falsch versetzt; kein Laufzeitbezug (g_p57Enabled wird sonst
+    // nirgends gelesen).
+    printf("friedhofstor AUS: 522d2 Altstand ohne OSM-Friedhof am Sollstand\n");
+    fflush(stdout);
+    return;
     int before = numCpuBoxes;
     if (playerCpuStart >= 0) {
         printf("friedhofstor AUS: spieler-block steht schon (start=%d)\n",
@@ -26063,6 +26144,10 @@ static void updateGame(float dt, float elapsed) {
                 if (staffIdx >= 0) {
                     tgtX = npcs[staffIdx].curX; tgtY = npcs[staffIdx].curY;
                     snprintf(bn, sizeof(bn), "%s", npcLabel(pb4->npcKind));
+                } else if (pb4->yaw != 0.0f) { // 522d2 WEICH-1: orientierte Tuerfront (Kirche HES-01)
+                    tgtX = pb4->x + cosf(pb4->yaw) * (pb4->w * 0.5f + 2.3f);
+                    tgtY = pb4->y + sinf(pb4->yaw) * (pb4->w * 0.5f + 2.3f);
+                    strcpy(bn, "TUER");
                 } else {
                     tgtX = pb4->x;
                     tgtY = pb4->y + (pb4->tuerNord ? pb4->d * 0.5f + 2.3f : -(pb4->d * 0.5f + 2.3f));
