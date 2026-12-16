@@ -26738,7 +26738,15 @@ static const float kCullZ = 224.0f;
 // des Z-Felds (GIF_SET_XYZ legt Z in Bits 32..47 des Paketworts).
 // z16 = 65535 * kNearZ / Tiefe (nah = gross, fern = klein); der
 // Z-Clear bleibt 0 (ZTST=GEQUAL: naher/dichteres Z gewinnt).
-static const float kGsZScale = 65535.0f * kNearZ;
+// 524a: Die Z-Abbildung nutzt einen eigenen, groesseren Near-Wert als
+// die Clip-Ebene (kNearZ bleibt 0,20 m fuer Clipping/Cull). Mit 0,20 m
+// standen am Fernrand (246 m) nur ~53 Codes zur Verfuegung, eine Stufe
+// war bei 30 m 6,9 cm und bei 100 m 76 cm gross — Bodenschichten,
+// Fenster und Fassadendetails flackerten ab mittlerer Distanz. Die
+// Abbildung 65535*0,60/Tiefe drittelt jede Stufe bei gleicher
+// Geometrie; Tiefen < 0,60 m klemmen auf 65535 (Clamp unten).
+static const float kGsNearZ = 0.60f;
+static const float kGsZScale = 65535.0f * kGsNearZ;
 static inline unsigned int gsZFromInvZ(float invZ) {
     int z16 = (int)(kGsZScale * invZ);
     if (z16 < 1) z16 = 1;
@@ -29229,9 +29237,12 @@ static void quadFace389(const CpuMeshInst *m, float cy, float sy, int face,
     int start475=numCpuTris;
     emitQuad389(m, a, b, c, d, br, bg, bb, tintR, tintG, tintB, glow, seed);
     // 475: untexturierte Fenster kommen vor der Wand (GEQUAL).
-    // Ein Z16-Schritt auch fuer geclippte Dreiecke, nie ueber 65535.
+    // Z16-Schritte auch fuer geclippte Dreiecke, nie ueber 65535.
+    // 524a: zwei Schritte — mit der feineren Z-Abbildung (kGsNearZ)
+    // bleibt der Code-Vorsprung gegen die Wand auch bei kraeftiger
+    // Quantisierung der Wandflaeche bestehen.
     for(int i=start475;i<numCpuTris;i++) for(int k=0;k<3;k++)
-        if(cpuTris[i].gv[k]<65535u) ++cpuTris[i].gv[k];
+        cpuTris[i].gv[k] = cpuTris[i].gv[k] > 65533u ? 65535u : cpuTris[i].gv[k] + 2u;
 }
 
 // 475: First entlang lokal X. Traufe und Giebel teilen alle Kanten.
