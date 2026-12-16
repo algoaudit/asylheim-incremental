@@ -1513,12 +1513,12 @@ static float playerY = -4.8f;
 // Nur der Spieler-Abschnitt und seine Nachbarn (+-1) sind voll aktiv,
 // der Ring +-2 ist LOD (Meshes nur Proxy), alles Ferne ist aus.
 // Zusaetzliche Euklid-Regeln verhindern sichtbares Aufpoppen an den
-// Abschnittkanten: unter 64 m immer voll, unter 340 m (Cull 320 m +
+// Abschnittkanten: unter 64 m immer voll, unter 300 m (Cull 224 m +
 // Reserve) mindestens LOD. Beim Kreuzen eines Abschnitts (oder beim
 // Tuerkreuzung) wird ohne Neustart neu
 // aktiviert; die Dauer steht in der section-load-Zeile. Dynamische
 // Boxen (Ego-Waffe, Figuren, Tuerblaetter) folgen dem Spieler und
-// fallen damit immer unter die 48-m-Regel. // 510-SECCOMMENT
+// fallen damit immer unter die 48-m-Regel.
 // 398-MESHGRID: Raster-AABBs der Statik-Meshes, einmal je Sektions-
 // wechsel aufgebaut; je Bild nur 100 AABB-Tests statt Einzeltests
 // je secSt-0/1-Slot. Dynamische/spaete Slots: -1 (immer einzeln).
@@ -1546,8 +1546,8 @@ static int secStateForSec(int sec, float x, float y, int psx, int psy) {
     float ex = x - playerX, ey = y - playerY;
     if (d == 2) return (ex * ex + ey * ey) < 4096.0f ? 0 : 1; // < 64 m immer voll
     // Achsen-Schnelltest: ferne Boxen ohne Multiplikation als aus.
-    if (ex > 300.0f || ex < -300.0f || ey > 300.0f || ey < -300.0f) return 2; // 510-Fix5 Bisektion
-    return (ex * ex + ey * ey) < 90000.0f ? 1 : 2; // 510: < 340 m mindestens LOD
+    if (ex > 300.0f || ex < -300.0f || ey > 300.0f || ey < -300.0f) return 2;
+    return (ex * ex + ey * ey) < 90000.0f ? 1 : 2; // < 300 m mindestens LOD
 }
 static int secStateFor(float x, float y, int psx, int psy) {
     return secStateForSec(secIndexOf(x, y), x, y, psx, psy);
@@ -26891,15 +26891,15 @@ static bool meshIsBuildingSilhouette(int id) {
 }
 static float viewEye[3], viewFwd[3], viewRight[3], viewUp[3];
 static const float kNearZ = 0.20f; // 475: 5/3 der bisherigen Z16-Aufloesung
-// 510: Fernclip 348 m hinter Tag-Cull 320 m und Vollnebel.
-static const float kFarZ = 348.0f;
+// 475: Fernclip 246 m hinter Cull und Vollnebel.
+static const float kFarZ = 246.0f;
 static const float kFocal = 415.0f;
 // 475: Smoothstep je Ecke, gleiche Tiefengrenzen fuer Haus und Baum.
-static const float kFogStart = 125.0f; // 510: Mindest-Start; Rampe s_fogStart510 in feat_510.h
-static const float kFogSpan = 85.0f; // 510: von fogFactor nicht mehr genutzt (Rampe in feat_510.h)
+static const float kFogStart = 125.0f;
+static const float kFogSpan = 85.0f; // 125 m -> 210 m
 static const float kFogMax = 1.0f;
 // Harte Sichtgrenze hinter der Vollnebelzone (siehe oben).
-static const float kCullZ = 320.0f; // 510: Tag-Cull; Nacht s_cull510=250 in feat_510.h
+static const float kCullZ = 224.0f;
 // Horizontfarbe: horR/horG/horB oben (Tag-/Nacht-Zyklus je Bild).
 // GS-Z (XYZ2, 32 Bit): PSMZ16 liest die untersten 16 Bit Z[15:0]
 // des Z-Felds (GIF_SET_XYZ legt Z in Bits 32..47 des Paketworts).
@@ -26952,11 +26952,11 @@ static void invBase506(int baseR, int baseG, int baseB, float *ir, float *ig, fl
     *ir = e->ir; *ig = e->ig; *ib = e->ib;
 }
 
-#include "feat_510.h" // 510: Nebelrampe/Cull/Globals, vor fogFactor eingefuegt
+#include "feat_510.h" // 510: Proxy-Formen (Traktor/Anhaenger/Ultra/Fern-Haus)
 static inline float fogFactor(float depth) {
-    if (depth <= s_fogStart510) return 0.0f;
-    float f = (depth - s_fogStart510) * s_fogInvSpan510;
-    return f >= 1.0f ? kFogMax : f * f * (3.0f - 2.0f * f);
+    if (depth <= kFogStart) return 0.0f;
+    float f = (depth - kFogStart) * (kFogMax / kFogSpan);
+    return f >= 1.0f ? kFogMax : f*f*(3.0f-2.0f*f);
 }
 // HUD-Text (Steuerpanel + Meldung) erzeugt je Zeichen mehrere
 // Quads; Szene (max. 8192 Dreiecke) plus volles Panel bleiben
@@ -27516,7 +27516,7 @@ static bool cpuBoxVisible(const CpuBox *b) {
     if (r < 0.75f)      maxD = (s_qualityLevel >= 2) ? 14.0f : (s_boxBudgetTight ? 20.0f : 32.0f); // 353-sicht
     else if (r < 1.65f) maxD = (s_qualityLevel >= 2) ? 26.0f : (s_boxBudgetTight ? 36.0f : 54.0f); // 353-sicht
     else if (r < 3.40f) maxD = (s_qualityLevel >= 2) ? 46.0f : (s_boxBudgetTight ? 64.0f : 88.0f); // 353-sicht
-    else                maxD = 224.0f; // 510-Fix6: Platten wie Basis (Himmel-Bisektion)
+    else                maxD = kCullZ; // grosse Boxen: erst hinter Vollnebel ausblenden
     if (vz - r > maxD) return false;
     // Einzelner fabsf-Test je Achse statt 4x planeDist()-Switch
     float vx = dx * viewRight[0] + dy * viewRight[1] + dz * viewRight[2];
@@ -28720,18 +28720,19 @@ struct MeshSlot474 {
 static int next474[3];
 
 static float meshEffMaxDist(const CpuMeshInst *m, float r) {
-    // 510: Fernband bis Tages-Cull (Nacht s_cull510 kuerzer, s. feat_510.h).
+    // Sichtweiten an der Fernkante (150 m) bzw. knapp davor, damit
+    // nichts mitten im Dorf hart wegblendet; kleine Props duerfen
+    // frueher auslaufen (sie sind im Nebel kaum zu erkennen).
     int id = m->meshId;
     float cap = m->maxDist;
-    if (id == MESH_HOUSE_A || id == MESH_HOUSE_B || id == MESH_HOUSE_A_HD || id == MESH_HOUSE_B_HD || id == MESH_BARN || id == MESH_SILO) return s_cull510;
-    if (id == MESH_TREE_OAK || id == MESH_TREE_PINE || id == MESH_TREE_OAK_HD || id == MESH_TREE_PINE_HD) return s_cull510; // 510: Kronen bis Tages-Cull
-    if (id == MESH_TREE_OAK519 || id == MESH_TREE_BIRCH519 || id == MESH_TREE_PINE519) return s_cull510; // 519a: wie 440-Baeume
-    if (id == MESH_CAR_SEDAN || id == MESH_CAR_VAN || id == MESH_CAR_POLICE || id == MESH_CAR_HATCH || id == MESH_CAR_SEDAN_HD || id == MESH_CAR_VAN_HD || id == MESH_CAR_POLICE_HD || id == MESH_CAR_HATCH_HD || id == MESH_TRACTOR || id == MESH_TRAILER) return s_cull510 > 210.0f ? 210.0f : s_cull510; // 510: Nacht-Cull deckelt
-    if (id >= MESH_CAR2_KLEIN && id <= MESH_DOOR2_BW_R) return s_cull510 > 210.0f ? 210.0f : s_cull510; // 510: CAR2 wie Bestand
-    if (id == MESH_CHAR_FULL) return 210.0f; // 510
-    if (id == MESH_STREET_LAMP || id == MESH_STREET_SIGN) return 170.0f; // 510
+    if (id == MESH_HOUSE_A || id == MESH_HOUSE_B || id == MESH_HOUSE_A_HD || id == MESH_HOUSE_B_HD || id == MESH_BARN || id == MESH_SILO) return kCullZ;
+    if (id == MESH_TREE_OAK || id == MESH_TREE_PINE || id == MESH_TREE_OAK_HD || id == MESH_TREE_PINE_HD) return kCullZ; // 475: Kronen bis hinter den Vollnebel
+    if (id == MESH_CAR_SEDAN || id == MESH_CAR_VAN || id == MESH_CAR_POLICE || id == MESH_CAR_HATCH || id == MESH_CAR_SEDAN_HD || id == MESH_CAR_VAN_HD || id == MESH_CAR_POLICE_HD || id == MESH_CAR_HATCH_HD || id == MESH_TRACTOR || id == MESH_TRAILER) return 198.0f; // 353-sicht
+    if (id >= MESH_CAR2_KLEIN && id <= MESH_DOOR2_BW_R) return 198.0f; // 509: Koerper+Teile wie Bestand
+    if (id == MESH_CHAR_FULL) return 168.0f; // 353-sicht
+    if (id == MESH_STREET_LAMP || id == MESH_STREET_SIGN) return 140.0f; // 353-sicht
     (void)r;
-    return cap < 150.0f ? cap : 150.0f; // 510
+    return cap < 110.0f ? cap : 110.0f; // 353-sicht
 }
 
 static bool cpuMeshVisibleEx(const CpuMeshInst *m, float *outVz, float *outRad) {
@@ -29205,8 +29206,7 @@ static void emitTreeFarForm440(const CpuMeshInst *m) {
     float skirtNv[3] = {-Zv[0], -Zv[1], -Zv[2]}; // nach unten
     const int *bc0 = pine ? kPineBandC[0] : kOakBandC[0];
     tree440Face(ringV[0][2], ringV[0][0], ringV[0][1], skirtNv, -sunZ,
-                bc0[0], bc0[1], bc0[2], scaleR, scaleG, scaleB);    // 510-Fix6: Quer-Stamm/Kronenoberseite entfernt (Himmel-Bisektion)
-
+                bc0[0], bc0[1], bc0[2], scaleR, scaleG, scaleB);
     // Drei Kronenbaender: je Band 3 Facetten als Quads.
     // Frontfacetten sind die mit FaceB=-0,5 (zum Auge),
     // die Rueckfacette (FaceB=1) cullt pushTriView weg.
@@ -30328,57 +30328,42 @@ static void emitCpuMeshFastBody(const CpuMeshInst *m, float vz) { // 357-HAUSBEL
     // das Flackern und Fragmentieren in der Ferne.
     {
         float fullDist = -1.0f;
-        float bandIn510 = 0.0f, bandOut510 = 0.0f;
-        if (id == MESH_HOUSE_A || id == MESH_HOUSE_B || id == MESH_HOUSE_A_HD || id == MESH_HOUSE_B_HD || id == MESH_BARN || id == MESH_SILO) { fullDist = 46.0f; bandIn510 = 3.0f; bandOut510 = 1.5f; } // R16, 353-sicht: 34 m -> 46 m
-        else if (id == MESH_TREE_OAK || id == MESH_TREE_PINE || id == MESH_TREE_OAK_HD || id == MESH_TREE_PINE_HD) { fullDist = 48.0f; bandIn510 = 4.0f; bandOut510 = 2.0f; } // 353-sicht: 38 m -> 48 m
-        else if (id == MESH_TREE_OAK519 || id == MESH_TREE_BIRCH519 || id == MESH_TREE_PINE519) { fullDist = 48.0f; bandIn510 = 4.0f; bandOut510 = 2.0f; } // 519a: gleiche Volldistanz wie 440-Baeume
-        else if (id == MESH_CAR_SEDAN || id == MESH_CAR_VAN || id == MESH_CAR_POLICE || id == MESH_CAR_HATCH || id == MESH_CAR_SEDAN_HD || id == MESH_CAR_VAN_HD || id == MESH_CAR_POLICE_HD || id == MESH_CAR_HATCH_HD || id == MESH_TRACTOR || id == MESH_TRAILER) { fullDist = 52.0f; bandIn510 = 5.0f; bandOut510 = 2.5f; } // 353-sicht: 42 m -> 52 m
-        else if (id >= MESH_CAR2_KLEIN && id <= MESH_DOOR2_BW_R) { fullDist = 52.0f; bandIn510 = 5.0f; bandOut510 = 2.5f; } // 509: gleiche Volldistanz
-        else if (id == MESH_CHAR_FULL) { fullDist = 28.0f; bandIn510 = 3.0f; bandOut510 = 2.0f; } // 353-sicht: 24 m -> 28 m
+        if (id == MESH_HOUSE_A || id == MESH_HOUSE_B || id == MESH_HOUSE_A_HD || id == MESH_HOUSE_B_HD || id == MESH_BARN || id == MESH_SILO) fullDist = 46.0f; // R16, 353-sicht: 34 m -> 46 m
+        else if (id == MESH_TREE_OAK || id == MESH_TREE_PINE || id == MESH_TREE_OAK_HD || id == MESH_TREE_PINE_HD
+             || id == MESH_TREE_OAK519 || id == MESH_TREE_BIRCH519 || id == MESH_TREE_PINE519) fullDist = 48.0f; // 519a // 353-sicht: 38 m -> 48 m
+        else if (id == MESH_CAR_SEDAN || id == MESH_CAR_VAN || id == MESH_CAR_POLICE || id == MESH_CAR_HATCH || id == MESH_CAR_SEDAN_HD || id == MESH_CAR_VAN_HD || id == MESH_CAR_POLICE_HD || id == MESH_CAR_HATCH_HD || id == MESH_TRACTOR || id == MESH_TRAILER) fullDist = 52.0f; // 353-sicht: 42 m -> 52 m
+        else if (id >= MESH_CAR2_KLEIN && id <= MESH_DOOR2_BW_R) fullDist = 52.0f; // 509: gleiche Volldistanz
+        else if (id == MESH_CHAR_FULL) fullDist = 28.0f; // 353-sicht: 24 m -> 28 m
         if (fullDist > 0.0f) {
-            float qScale510 = 1.0f;
-            if (s_qualityLevel == 1) qScale510 = 0.70f;
-            else if (s_qualityLevel == 2) qScale510 = 0.45f;
-            else if (s_qualityLevel >= 3) qScale510 = 0.30f;
-            fullDist *= qScale510;
-            bandIn510 *= qScale510; bandOut510 *= qScale510;
+            if (s_qualityLevel == 1) fullDist *= 0.70f;
+            else if (s_qualityLevel == 2) fullDist *= 0.45f;
+            else if (s_qualityLevel >= 3) fullDist *= 0.30f;
             // Keep dispatched meshes and the active patrol readable even if 469 switches its global quality tier.
-            bool keepFull510 = false;
             if(notorietyStars && (dispatchMesh490==m || (notorietyStars>=2 && numTrafficCars>3 &&
                trafficCars[3].meshIdx>=0 && trafficCars[3].meshIdx<numCpuMeshes && m==&cpuMeshes[trafficCars[3].meshIdx]))) {
                 if(fullDist<34.0f) fullDist=34.0f;
-                keepFull510 = true;
             }
-            // 510: Ditherband statt Hartwechsel. Der Proxy liegt
-            // innen als Unterlage; das Vollmodell loest sich
-            // dreiecksweise in den Proxy auf (feat_510.h).
-            float p510 = 1.0f;
-            if (!keepFull510 && vz > fullDist - bandIn510) {
-                p510 = (fullDist + bandOut510 - vz) / (bandIn510 + bandOut510);
-                if (p510 < 0.0f) p510 = 0.0f;
-                else if (p510 > 1.0f) p510 = 1.0f;
-            }
-            m->lodProxy = (p510 < 0.5f) ? 1 : 0;
-            if (p510 <= 0.0f) { emitMeshProxy510(m, vz); return; }
-            if (p510 < 1.0f) {
-                emitMeshProxy510(m, vz);
-                s_keep510 = p510;
-                s_ditherSeed510 = feat510ObjHash(m);
-            } else {
-                s_keep510 = 1.0f;
+            // 353-sicht: echte Hysterese. Eintritt in den Proxy bei
+            // vz > fullDist, Rueckkehr zum Vollmodell erst bei
+            // vz < fullDist-8. Alt war die Rueckkehr-Schwelle
+            // fullDist+4 (hoeher als der Eintritt): konstante Distanz
+            // im 34-38-m-Band wechselte je Bild Voll/Proxy (Flackern).
+            if (m->lodProxy) {
+                if (vz >= fullDist - 8.0f) { emitMeshProxyLod(m); return; }
+                m->lodProxy = 0;
+            } else if (vz > fullDist) {
+                m->lodProxy = 1; emitMeshProxyLod(m); return;
             }
         } else if (vz > (s_qualityLevel >= 3 ? 9.0f
                           : (s_qualityLevel == 2 ? 12.0f
                           : (s_qualityLevel == 1 ? 16.0f : 22.0f)))) { // 353-sicht
             return; // kleine Props: feste Grenze je Stufe statt Budget-Wippe
-        } else {
-            s_keep510 = 1.0f; // 510: Props ohne Band, kein Dither
         }
     }
     // 475: Vollmodell und Fernform nie doppelt zeichnen (Z-Konflikte).
     int begin475=numCpuTris, lost475=droppedCpuTris;
     bool building475=meshIsBuildingSilhouette(id);
-    if(building475 && numCpuTris>=s_triSoftCap) { if (s_keep510>=1.0f) emitMeshProxyLod(m); return; } // 510: Band-Proxy steht schon
+    if(building475 && numCpuTris>=s_triSoftCap) { emitMeshProxyLod(m); return; }
     if (g_ps2Meshes[id].tCount >= 400) s_heavyMeshesDrawn++;
 
     const Ps2MeshDef *d = &g_ps2Meshes[id];
@@ -30502,7 +30487,6 @@ static int px474[total474], py474[total474]; // 497-PKTINT: je Vertex einmal
         int ti = hit474 ? front474[it474] : it474;
         const Ps2MeshTri *t = &baseTris[ti];
         int ia = (int)t->a - vOff, ib = (int)t->b - vOff, ic = (int)t->c - vOff;
-        if (feat510TriDrop(ti)) continue; // 510-Dither
         if ((unsigned int)ia >= (unsigned int)vc || (unsigned int)ib >= (unsigned int)vc || (unsigned int)ic >= (unsigned int)vc) continue;
         float nx = (float)t->nx, ny = (float)t->ny, nz = (float)t->nz;
         if (!hit474) {
@@ -30618,7 +30602,7 @@ static int px474[total474], py474[total474]; // 497-PKTINT: je Vertex einmal
     if(building475 && droppedCpuTris!=lost475) {
         numCpuTris=begin475; // Keine Teilfassade bei erschoepftem Detailbudget.
         droppedCpuTris=lost475; // V22 R1-H11: Verwerfung nicht als Erfolg melden
-        if (s_keep510>=1.0f) emitMeshProxyLod(m); // 510: Band-Proxy bleibt
+        emitMeshProxyLod(m);
     }
 }
 // 500-effekte: PS2-Partikelsystem (ersetzt die 488-Flammenpolygone).
@@ -34933,7 +34917,6 @@ static void renderFrame() {
     // Qualitaetsstufe gilt fuer das ganze Bild (siehe s_qualityLevel).
     s_boxBudgetTight = (s_qualityLevel >= 1);
     updateDayLighting(); // Tagesphase fuer Himmel, Nebel und Lichtton
-    feat510UpdateFog(); // 510: Nebelrampe/Cull aus nightAmt
     fxRenderTickHook(); // GTA-ACTIVE-FX-BUNDLE HOOK: Partikel/Pfuetzen/Wasser/Fahrzeuglichter mit glowAmt dieses Bildes, vor Box-Emit
     float camEye[3], camTgt[3];
     computeCameraPos(camEye, camTgt);

@@ -1,6 +1,8 @@
-// feat_510.h - Fernsicht II (Spur A/B): Tageszeit-Nebel bis 305 m,
-// Cull 320 m (nachts 250 m), schlanke Fernsilhouetten statt
-// Proxy-Kaesten, Ditherband am LOD-Wechsel. Eingebunden in
+// feat_510.h - Fernsicht Schritt 1 (klein): geformte Traktor-/
+// Anhaenger-Proxys statt Farbklotz, Ultra-Baum ueber 200 m,
+// Fern-Haus-Silhouette (ruhig, erst >224 m). Nebel/Cull/Far und
+// LOD-Dither bleiben Basis (Ausweitung gab Himmelfehler + Kosten,
+// Bisektion s. BERICHT_510). Eingebunden in
 // main_ps2.cpp direkt vor fogFactor(); die Dreiecks-Emitter
 // (pushTriView/pushTriViewTex) und emitMeshProxyLod werden hier
 // vordeklariert und spaeter in derselben TU definiert. Texturen
@@ -22,38 +24,6 @@ static void tree440Face(const float a[3], const float b[3], const float c[3],
                         const float nv[3], float nd,
                         int br, int bg, int bb,
                         float scaleR, float scaleG, float scaleB);
-
-// Nebelrampe je Bild (gesetzt in feat510UpdateFog aus nightAmt):
-// Start 125 m (Basis), Vollnebel Tag 305 m / Nacht 235 m (510-Fix4).
-static float s_fogStart510 = 125.0f;
-static float s_fogInvSpan510 = 1.0f / 170.0f;
-// Dynamische Cull-Weite: Tag 320 m, Nacht 250 m (Vollnebel 235 m).
-static float s_cull510 = 320.0f;
-// LOD-Dither: s_keep510 = Anteil der Vollmodell-Dreiecke im Band.
-static float s_keep510 = 1.0f;
-static unsigned int s_ditherSeed510 = 0;
-
-static void feat510UpdateFog(void) {
-    float n = nightAmt;
-    if (n < 0.0f) n = 0.0f;
-    else if (n > 1.0f) n = 1.0f;
-    float start = 125.0f; // 510-Fix4: Basis-Start (Bisektion Himmel)
-    float full = 305.0f - 70.0f * n;
-    s_fogStart510 = start;
-    s_fogInvSpan510 = 1.0f / (full - start);
-    s_cull510 = 320.0f - 70.0f * n;
-}
-
-// Screen-door je Dreieck: stabiler Hash aus Objekt-Seed und
-// Dreiecksindex, Schwelle aus der Distanz (s_keep510). Bei
-// s_keep510>=1 (ausserhalb des Bandes) kein Verwerfen.
-static bool feat510TriDrop(int ti) {
-    if (s_keep510 >= 1.0f) return false;
-    unsigned int h = s_ditherSeed510 ^ (unsigned int)(ti + 1) * 2654435761u;
-    h ^= h >> 13;
-    h *= 1274126177u;
-    return (int)((h >> 24) & 0xffu) >= (int)(s_keep510 * 255.0f);
-}
 
 static unsigned int feat510ObjHash(const CpuMeshInst *m) {
     return (unsigned int)((int)(m->x * 12.9898f + m->y * 78.233f +
@@ -307,61 +277,6 @@ static void feat510CarAvgFor(int id) {
     }
 }
 
-// Geformter Auto-Proxy statt Einfarbe-Box: Karosserie + Kabine
-// in den Proxy-Massen, Lack aus der Mesh-Mittelfarbe mal Tint.
-static void emitFarCar510(const CpuMeshInst *m) {
-    feat510CarAvgFor(m->meshId);
-    float cy = cosf(m->yaw), sy = sinf(m->yaw);
-    float ax0[3] = {-sy, cy, 0.0f};
-    float ax1[3] = {cy, sy, 0.0f};
-    float tintR = m->tr ? (float)m->tr / 128.0f : 1.0f;
-    float tintG = m->tg ? (float)m->tg / 128.0f : 1.0f;
-    float tintB = m->tb ? (float)m->tb / 128.0f : 1.0f;
-    float sR = tintR * dayLightR, sG = tintG * dayLightG, sB = tintB * dayLightB;
-    const Ps2MeshDef *d = &g_ps2Meshes[m->meshId];
-    float hx = 0.95f * m->sx;
-    float hy = 2.05f * m->sy;
-    float hTot = 2.0f * d->halfZ * m->sz;
-    if (hTot < 0.8f) hTot = 0.8f;
-    int id = m->meshId;
-    int br = (id >= 0 && id < 64) ? s_carAvg510[id][0] : 140;
-    int bg = (id >= 0 && id < 64) ? s_carAvg510[id][1] : 148;
-    int bb = (id >= 0 && id < 64) ? s_carAvg510[id][2] : 164;
-    float bodyTop = m->z + hTot * 0.58f;
-    float bodyBot = m->z + hTot * 0.10f;
-    feat510BoxFlat510(ax0, ax1, m->x, m->y, hx, hy, bodyBot, bodyTop,
-                      br, bg, bb, sR, sG, sB);
-    float cabHx = hx * 0.82f, cabHy = hy * 0.52f;
-    float cabCx = m->x + ax1[0] * hy * 0.06f;
-    float cabCy = m->y + ax1[1] * hy * 0.06f;
-    feat510BoxFlat510(ax0, ax1, cabCx, cabCy, cabHx, cabHy,
-                      bodyTop - hTot * 0.06f, m->z + hTot * 0.97f,
-                      46, 58, 74, sR, sG, sB);
-}
-
-// Figuren-Proxy als Dreiklang (Beine/Oberteil/Kopf) statt
-// Einfarbe-Box; Masse aus der bisherigen Proxy-Hoehe.
-static void emitFarFigure510(const CpuMeshInst *m) {
-    float cy = cosf(m->yaw), sy = sinf(m->yaw);
-    float ax0[3] = {-sy, cy, 0.0f};
-    float ax1[3] = {cy, sy, 0.0f};
-    float tintR = m->tr ? (float)m->tr / 128.0f : 1.0f;
-    float tintG = m->tg ? (float)m->tg / 128.0f : 1.0f;
-    float tintB = m->tb ? (float)m->tb / 128.0f : 1.0f;
-    float sR = tintR * dayLightR, sG = tintG * dayLightG, sB = tintB * dayLightB;
-    const Ps2MeshDef *d = &g_ps2Meshes[m->meshId];
-    float hTot = 2.0f * d->halfZ * m->sz;
-    if (hTot < 1.0f) hTot = 1.7f * m->sz;
-    float z0 = m->z;
-    feat510BoxFlat510(ax0, ax1, m->x, m->y, 0.17f * m->sx, 0.13f * m->sy,
-                      z0, z0 + hTot * 0.45f, 52, 48, 44, sR, sG, sB);
-    feat510BoxFlat510(ax0, ax1, m->x, m->y, 0.21f * m->sx, 0.14f * m->sy,
-                      z0 + hTot * 0.42f, z0 + hTot * 0.78f,
-                      118, 110, 128, sR, sG, sB);
-    feat510BoxFlat510(ax0, ax1, m->x, m->y, 0.12f * m->sx, 0.12f * m->sy,
-                      z0 + hTot * 0.76f, z0 + hTot, 196, 158, 122, sR, sG, sB);
-}
-
 // Ultra-Fernbaum ueber 200 m: Stamm-Quad (A-Ebene), Kronen-
 // Trapez auf A- und B-Ebene, zwei Spitztriangel = hoechstens
 // 8 Dreiecke (440-Form ist 24+). Masse/Farben wie 440.
@@ -432,11 +347,6 @@ static void emitTreeUltraFar510(const CpuMeshInst *m) {
 }
 
 
-static bool feat510IsShapedCar(int id) {
-    return id == MESH_CAR_SEDAN || id == MESH_CAR_HATCH ||
-           id == MESH_CAR_POLICE || id == MESH_CAR_SEDAN_HD ||
-           id == MESH_CAR_HATCH_HD || id == MESH_CAR_POLICE_HD;
-}
 static bool feat510IsFarHouse(int id) {
     return id == MESH_HOUSE_A || id == MESH_HOUSE_B ||
            id == MESH_HOUSE_A_HD || id == MESH_HOUSE_B_HD ||
@@ -497,10 +407,8 @@ static void emitFarTrailer510(const CpuMeshInst *m) {
 // Einheitlicher Proxy-Einstieg fuer LOD-Band und Fernband.
 static void emitMeshProxy510(const CpuMeshInst *m, float vz) {
     int id = m->meshId;
-    if (id == MESH_CHAR_FULL) { emitFarFigure510(m); return; }
     if (id == MESH_TRACTOR) { emitFarTractor510(m); return; } // 510: kein Farbklotz-Fallback (514)
     if (id == MESH_TRAILER) { emitFarTrailer510(m); return; } // 510: kein Farbklotz-Fallback (514)
-    if (feat510IsShapedCar(id)) { emitFarCar510(m); return; }
     if (vz > 200.0f && (id == MESH_TREE_OAK || id == MESH_TREE_PINE || id == MESH_TREE_OAK_HD || id == MESH_TREE_PINE_HD)) { emitTreeUltraFar510(m); return; }
     if (vz > 224.0f && feat510IsFarHouse(id)) { emitFarHouse510(m); return; }
     emitMeshProxyLod(m);
