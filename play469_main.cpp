@@ -35598,7 +35598,7 @@ static void drawHud(qword_t **q) {
     // Umsatz, alle Missionen und Upgrades, Steuerung, Spielzeit.
     // Gleiche Glas-Karte und Schrift wie das HUD.
     if (pauseOpen && gameState == GS_PLAY && !msgModal) { // Modal gewinnt immer
-        float pw2 = pauseTab == 2 ? 580.0f : 490.0f, ph2 = 404.0f; // [[458-KARTE-WIDTH]]
+        float pw2 = pauseTab == 2 ? 580.0f : 490.0f, ph2 = pauseTab == 1 ? 420.0f : 404.0f; // [[458-KARTE-WIDTH]]
         float px2 = 320.0f - pw2 * 0.5f, py2 = 22.0f;
         emitScreenQuadA(q,px2,py2,pw2,ph2,10,19,30,164);
         emitGlassPanel(q, px2, py2, pw2, ph2, 255, 210, 90);
@@ -35632,12 +35632,12 @@ static void drawHud(qword_t **q) {
             oy += 24.0f;
             for (int ii = 0; ii < INV_COUNT; ii++) {
                 bool sel = ii == invSel;
-                if(sel) emitScreenQuadA(q,px2+12,oy-3,pw2-24,23,61,83,104,210);
+                if(sel) emitScreenQuadA(q,px2+12,oy-3,pw2-24,17,61,83,104,210);
                 snprintf(tbuf,sizeof(tbuf),"%dx",invCount[ii]);
                 drawUiTextFit(q,px2+19,oy,kInvName[ii],sel?255:207,sel?202:224,sel?98:236,149,1);
                 drawUiTextFit(q,px2+174,oy,tbuf,235,240,240,40,.95f);
                 drawUiTextFit(q,px2+220,oy,kInvDesc[ii],185,210,227,pw2-240,.87f);
-                oy+=26;
+                oy+=18;
             }
             drawUiTextFit(q,px2+16,oy,"Hoch/runter  Wahl     X  Benutzen     SELECT  Karte",255,210,90,pw2-32,1);
             oy += 19.0f;
