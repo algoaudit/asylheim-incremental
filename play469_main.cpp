@@ -6235,21 +6235,39 @@ static void meleeSwing() {
         audioTone(2);
         return;
     }
-    float viewYaw518r2 = thirdPerson ? h518CamYaw(playerYaw) : playerYaw; // 518a-r2 A1: Nahkampf trifft, was die Kamera sieht (Ego unveraendert)
-    float fx = cosf(viewYaw518r2), fy = sinf(viewYaw518r2);
+    // 526b: Trefferkugel um die Faust statt Kamera-Kegel (518-Kamera-Yaw
+    // wich von der Figuren-/Schlagrichtung ab) und ohne 504-Budget-Defer
+    // (leeres LOS-Budget markierte Ziele als blockiert = Schlag ins Leere).
+    // Reichweiten: Faust Zentrum bis ~1,10 m, Messer bis ~1,30 m (Aufgabe
+    // 0,8-1,0 / 1,0-1,2 m plus Figur-Radius 0,30 m); Header-Reichweite
+    // (1,25-1,55 m) bleibt Schaden-Grenze und wird von der Kugel nie
+    // ueberschritten. Alle stehenden Figuren: Koerperhoehe (Bodenebene).
+    float viewYaw526 = playerYaw;
+    float fx = cosf(viewYaw526), fy = sinf(viewYaw526);
+    bool isKnife526 = equippedSlot == CBT_KNIFE;
+    float fistFwd = isKnife526 ? 0.55f : 0.45f;
+    float fistR = isKnife526 ? 0.45f : 0.35f;
+    float fistX = playerX + fx * fistFwd, fistY = playerY + fy * fistFwd;
     int best = -1;
-    float bestD = 2.1f; // Suchradius; die Waffen-Reichweite entscheidet der Header
+    float bestFd = 1e9f;
     for (int i = 0; i < numNpcs; i++) {
         Npc *n = &npcs[i];
         if (n->offStage || n->dead) continue;
-        if (n->kind == NPC_RESIDENT && !n->joined) continue;
         float dx = n->curX - playerX, dy = n->curY - playerY;
         float d = sqrtf(dx * dx + dy * dy);
-        if (d < 0.3f || d > 2.1f || d >= bestD) continue;
-        if ((dx * fx + dy * fy) / d < 0.35f) continue;   // nur vor dem Spieler
-        if (fabsf(dx*fy-dy*fx)>.52f+.28f*d || !clear488(playerX,playerY,n->curX,n->curY)) continue;
-        bestD = d;
+        if (d < 0.15f || d > 2.2f) continue;
+        if ((dx * fx + dy * fy) / d < 0.25f) continue; // vor der Figur
+        float fdx = n->curX - fistX, fdy = n->curY - fistY;
+        float fd = sqrtf(fdx * fdx + fdy * fdy);
+        if (fd > fistR + 0.30f || fd >= bestFd) continue;
+        if (!p504LosExact504(playerX, playerY, n->curX, n->curY)) continue; // exakt, ohne Budget
+        bestFd = fd;
         best = i;
+    }
+    float bestD = 99.0f;
+    if (best >= 0) {
+        float bdx = npcs[best].curX - playerX, bdy = npcs[best].curY - playerY;
+        bestD = sqrtf(bdx * bdx + bdy * bdy);
     }
     int boutTarget = (cbtBoutActive && best >= 0 && best == cbtBoutNpc) ? 1 : 0;
     int tgtGuard = (boutTarget && npcs[best].boxGuardT > 0.0f) ? 1 : 0;
@@ -6276,6 +6294,19 @@ static void meleeSwing() {
         fflush(stdout);
         sfxPlay(SFX_STEP); // Schwung ins Leere: leises Wischen
         if (equippedSlot >= 1) mobAdapterProvoke(MOB_KIND_WEAPON, playerX, playerY, 1); // GTA-MOB: Waffe ohne Treffer geschwungen
+        // 526b: Beamte weichen dem Fehlschlag sichtbar zur Seite aus.
+        for (int i = 0; i < numNpcs; i++) {
+            Npc *n = &npcs[i];
+            if (n->offStage || n->dead || !(n->kind == NPC_POLICE || n->kind == NPC_SECURITY)) continue;
+            float dx = n->curX - playerX, dy = n->curY - playerY;
+            float d = sqrtf(dx * dx + dy * dy);
+            if (d < 0.4f || d > 2.2f || (dx * fx + dy * fy) / d < 0.2f) continue;
+            float sgn = (dx * fy - dy * fx) >= 0 ? 1.0f : -1.0f;
+            n->startled = true;
+            n->startleX = n->curX - fy * sgn * 0.7f;
+            n->startleY = n->curY + fx * sgn * 0.7f;
+            break;
+        }
         audioTone(0);
         return;
     }
