@@ -825,6 +825,8 @@ struct Actor481 {
     float phase, amp, run, turn, localX, localY, stride, gesture;
     float air, land, board, hit, fall;
 };
+static void handRightFK526(const CpuMeshInst *mi, const Actor481 *a, float work,
+                           float &hx, float &hy, float &hz, float &foreElev); // 526a Definition unten
 static Actor481 actors481[96];
 static int actorCount481;
 static float poseDt481;
@@ -2425,6 +2427,7 @@ struct Npc {
     float startleX, startleY;
     int weaponCpu;
     int weaponCpuB, weaponCpuC; // R13: Lauf vorn + Holzgriff (Weltwaffe dreiteilig)
+    int weaponMesh526; // 526a: CC0-Pistolenmesh an der FK-Hand (Beamte)
     int indicatorCpu;          // alert light above officers' heads
     // Tax papers (residents) and caregiver/tax-officer work targets.
     char name[12];
@@ -8712,6 +8715,11 @@ static void makeNpc(int kind, float x, float y, float yaw,
     n->phase = (float)numNpcs * 1.37f;
     // Only police/security carry a weapon (separate protection rules).
     n->armed = kind == NPC_POLICE || kind == NPC_SECURITY;
+    n->weaponMesh526 = -1; // 526a: CC0-Pistole folgt der FK-Hand (Pose unten)
+    if (n->armed) {
+        n->weaponMesh526 = addMeshInst(MESH_PISTOL526, x, y, 0.0f, yaw, 1.0f, 1.0f, 1.0f, 128, 128, 128, 75.0f);
+        if (n->weaponMesh526 >= 0 && n->weaponMesh526 < numCpuMeshes) cpuMeshes[n->weaponMesh526].hidden = 1;
+    }
     n->alert = 0.0f;
     n->startled = false;
     n->startleX = x; n->startleY = y;
@@ -26278,6 +26286,27 @@ static void updateGame(float dt, float elapsed) {
         if (n->kind == NPC_POLICE || n->kind == NPC_SECURITY) {
             float fx = cosf(n->yaw), fy = sinf(n->yaw);
             float rx = -fy, ry = fx;
+            // 526a: CC0-Pistole an der FK-Faust des Beamten statt Festoffset.
+            if (n->weaponMesh526 >= 0 && n->weaponMesh526 < numCpuMeshes) {
+                bool show526 = n->armed && !n->offStage && !n->dead;
+                CpuMeshInst &pm = cpuMeshes[n->weaponMesh526];
+                pm.hidden = show526 ? 0 : 1;
+                if (show526 && n->fig.meshIdx >= 0 && n->fig.meshIdx < numCpuMeshes) {
+                    const CpuMeshInst &mi = cpuMeshes[n->fig.meshIdx];
+                    Actor481 *aNpc = actor481(n->fig.meshIdx);
+                    float workNpc = aNpc ? (aNpc->gesture * (1.0f - aNpc->amp) + sinf(aNpc->phase) * 0.55f * aNpc->amp) : 0.0f;
+                    float hx, hy, hz, foreElev;
+                    handRightFK526(&mi, aNpc, workNpc, hx, hy, hz, foreElev);
+                    pm.x = hx + fx * 0.015f; pm.y = hy + fy * 0.015f; pm.z = hz + 0.005f;
+                    pm.yaw = n->yaw;
+                    float p = foreElev * 0.55f + 0.38f;
+                    if (p > 0.12f) p = 0.12f; else if (p < -0.85f) p = -0.85f;
+                    pm.pitch = p; pm.roll = 0.0f;
+                    pm.sx = pm.sy = pm.sz = 1.0f; pm.secSt = 0; pm.lodProxy = 0;
+                    hideCpuBox(n->weaponCpu); hideCpuBox(n->weaponCpuB); hideCpuBox(n->weaponCpuC);
+                }
+            }
+            if (!(n->weaponMesh526 >= 0 && n->weaponMesh526 < numCpuMeshes)) {
             poseWeaponBox(n->weaponCpu,
                           n->curX + fx * 0.50f + rx * 0.42f,
                           n->curY + fy * 0.50f + ry * 0.42f,
@@ -26290,6 +26319,7 @@ static void updateGame(float dt, float elapsed) {
                           n->curX + fx * 0.36f + rx * 0.42f,
                           n->curY + fy * 0.36f + ry * 0.42f,
                           1.00f, n->yaw, 0.07f, 0.06f, 0.14f, n->armed);
+            }
             if (n->indicatorCpu >= 0 && n->indicatorCpu < numCpuBoxes) {
                 CpuBox *b = &cpuBoxes[n->indicatorCpu];
                 b->cen[0] = n->curX; b->cen[1] = n->curY; b->cen[2] = 2.18f;
@@ -30162,22 +30192,22 @@ static void gait388DeformVert(int vi, float *lx, float *ly, float *lz) {
     *lz = z - gait388DropMm;
 }
 
-// 526a: 3rd-Person-Pistole an die rechte Spielerhand (388-FK wie gait388Begin,
-// nur rechte Armkette). Handspitze Ruhe (mm, Klasse 8): (260.5, 79, 730.5).
-// Griffursprung des Meshes = Griffmitte; Abstand Handpunkt<->Griff < 3 cm.
-static void posePistol526() {
-    if (pistolMesh526 < 0 || pistolMesh526 >= numCpuMeshes) return;
-    if (playerMeshIdx < 0 || playerMeshIdx >= numCpuMeshes) return;
-    const CpuMeshInst &mi = cpuMeshes[playerMeshIdx];
-    Actor481 *a = actor481(playerMeshIdx);
+// 526a: rechte Hand/Unterarm aus derselben FK wie der 388-Gang
+// (gait388Begin/gait388DeformVert, nur rechte Armkette; Ronnie-Ansatz
+// figureHandRight31 geprueft und auf die echten Mesh-Knochen
+// verfeinert: Faustmitte = Ellbogen + 72% zum Fingerspitzenpunkt
+// Ruhe (260.5, 79, 730.5) mm -> Ruheanker (258, 62.5, 868.3) mm,
+// statt Handgelenk-Punkt). Ergebnis: Welt-Handpunkt + Unterarm-
+// Winkel (0 = vorwaerts horizontal, -pi/2 = haengend).
+static void handRightFK526(const CpuMeshInst *mi, const Actor481 *a, float work,
+                           float &hx, float &hy, float &hz, float &foreElev) {
     float ampN = a ? a->amp : 0.0f, run = a ? a->run : 0.0f, psi = a ? a->phase : 0.0f;
-    float seed = (float)mi.actor481 * 1.73f;
-    float recoil = a && a->hit > 0 ? a->hit : sat481(-mi.pitch * 2.7f);
-    float falling = a && a->fall > 0 ? a->fall : sat481(mi.pitch * 0.74f);
+    float seed = (float)mi->actor481 * 1.73f;
+    float recoil = a && a->hit > 0 ? a->hit : sat481(-mi->pitch * 2.7f);
+    float falling = a && a->fall > 0 ? a->fall : sat481(mi->pitch * 0.74f);
     float idle = sinf(gameClock * 1.83f + seed);
     float crouch = (a ? a->land * 0.68f + a->board * 0.82f : 0.0f) + falling * 0.45f;
     float tuck = (a ? a->air : 0.0f) * (0.62f + 0.38f * sat481(playerJumpZ * 1.8f));
-    float work = gaitPoseSwing388;
     float pump = (0.82f + 0.42f * run) * work * (1.0f - ampN + ampN * (a ? a->localY : 1.0f));
     float brace = 0.39f * crouch + 0.57f * recoil + 0.32f * falling;
     float aphiR = pump + 0.61f * tuck + brace + (a ? 0.71f * a->board : 0.0f) - 0.036f * idle;
@@ -30187,7 +30217,7 @@ static void posePistol526() {
     float leanTan = (0.058f + 0.12f * run) * ampN * (a ? a->localY : 1.0f) + 0.21f * crouch - 0.32f * recoil + 0.09f * tuck;
     float swayMm = 21.0f * ampN * cosf(psi) + 63.0f * (a ? a->turn : 0.0f) + 24.0f * recoil;
     float dropMm = (36.0f + 19.0f * run) * ampN * sinf(psi) * sinf(psi) + 112.0f * crouch * crouch;
-    float lx = 260.5f, ly = 79.0f, lz = 730.5f; // Ruhe-Handspitze (mm)
+    float lx = 258.0f, ly = 62.5f, lz = 868.3f; // Faustmitte Ruhe (mm)
     if (lz < 878.0f) ly += -wrist; // wie gait388DeformVert Klasse 8 (Vorversatz)
     float sA = sinf(aphiR), cA = cosf(aphiR);
     gait388RotYZ(&ly, &lz, gait388ShoLy, gait388ShoLz, sA, cA);
@@ -30199,13 +30229,23 @@ static void posePistol526() {
     if (wgt < 0.0f) wgt = 0.0f; else if (wgt > 1.0f) wgt = 1.0f;
     lx += swayMm * wgt;
     lz -= dropMm;
-    float sx = 0.001f * mi.sz, sy = 0.001f * mi.sy, sz = 0.001f * mi.sz; // CHAR_FULL scl[0]=sz (Emit)
+    float sx = 0.001f * mi->sz, sy = 0.001f * mi->sy, sz = 0.001f * mi->sz; // CHAR_FULL scl[0]=sz (Emit)
     float ex = lx * sx, ey = ly * sy, ez = lz * sz;
-    float cy = cosf(mi.yaw), syv = sinf(mi.yaw);
-    float hx = mi.x - syv * ex + cy * ey;
-    float hy = mi.y + cy * ex + syv * ey;
-    float hz = mi.z + ez;
-    float foreElev = atan2f(lz - elbMovZ, ly - elbMovY); // 0 vorwaerts, -pi/2 haengend
+    float cy = cosf(mi->yaw), syv = sinf(mi->yaw);
+    hx = mi->x - syv * ex + cy * ey;
+    hy = mi->y + cy * ex + syv * ey;
+    hz = mi->z + ez;
+    foreElev = atan2f(lz - elbMovZ, ly - elbMovY);
+}
+// 526a: Spieler-Pistole an die FK-Faust (Griffursprung des Meshes =
+// Griffmitte; Abstand Faustpunkt<->Griff < 3 cm je Haltung).
+static void posePistol526() {
+    if (pistolMesh526 < 0 || pistolMesh526 >= numCpuMeshes) return;
+    if (playerMeshIdx < 0 || playerMeshIdx >= numCpuMeshes) return;
+    const CpuMeshInst &mi = cpuMeshes[playerMeshIdx];
+    Actor481 *a = actor481(playerMeshIdx);
+    float hx, hy, hz, foreElev;
+    handRightFK526(&mi, a, gaitPoseSwing388, hx, hy, hz, foreElev);
     CpuMeshInst &pm = cpuMeshes[pistolMesh526];
     float fwdx = cosf(playerYaw), fwdy = sinf(playerYaw);
     pm.x = hx + fwdx * 0.015f; pm.y = hy + fwdy * 0.015f; pm.z = hz + 0.005f;
@@ -30227,7 +30267,7 @@ static void posePistol526() {
         float ddx = pm.x - hx, ddy = pm.y - hy, ddz = pm.z - hz;
         printf("weapon526 grip_cm=%.1f mode=%s fore=%.2f\n",
                sqrtf(ddx * ddx + ddy * ddy + ddz * ddz) * 100.0f,
-               aiming ? "aim" : (ampN > 0.05f ? "run" : "idle"), (double)foreElev);
+               aiming ? "aim" : (a && a->amp > 0.05f ? "run" : "idle"), (double)foreElev);
         fflush(stdout);
     }
 }
