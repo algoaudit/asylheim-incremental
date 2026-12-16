@@ -215,7 +215,18 @@ static int daRoutePoints(int side, float startX, float laneOff, int dest,
     float tmp[DA_MAX_PTS][2];
     int n = 0;
     tmp[n][0] = startX; tmp[n][1] = laneY; n++;
-    if (kDaDestKind[dest] == DA_KIND_S_STUB || kDaDestKind[dest] == DA_KIND_N_STUB) {
+    if (dest == DA_DEST_SCHULE) {
+        // 522d3/D8: Schulweg ueber Kirchenweg (x=40), Hauptstrassen-
+        // Abzweig (11.8,-156) und Rudolf-Harbig-Str. (522e1 SOLL-147)
+        // zum Gehweg-Abzweig (-59,-280) und zur HES-10-Tuer statt der
+        // Stub-Geraden durch die Grundstuecke (Asphalt: Spur 503/522e1).
+        tmp[n][0] = 40.0f; tmp[n][1] = laneY; n++;
+        tmp[n][0] = 11.83f; tmp[n][1] = -156.14f; n++;
+        tmp[n][0] = -37.31f; tmp[n][1] = -223.0f; n++;
+        tmp[n][0] = -59.26f; tmp[n][1] = -280.23f; n++;
+        tmp[n][0] = -30.0f; tmp[n][1] = -284.0f; n++;
+        tmp[n][0] = sx; tmp[n][1] = sy; n++;
+    } else if (kDaDestKind[dest] == DA_KIND_S_STUB || kDaDestKind[dest] == DA_KIND_N_STUB) {
         tmp[n][0] = sx; tmp[n][1] = laneY; n++;
         tmp[n][0] = sx; tmp[n][1] = sy; n++;
     } else if (kDaDestKind[dest] == DA_KIND_PLATZ) {
