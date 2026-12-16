@@ -2266,9 +2266,15 @@ static int notorietyStars = 0; // 490: 0..6
 enum Crime490 { W490_THEFT, W490_POLICE_CAR, W490_ASSAULT, W490_OFFICER, W490_SHOT, W490_BLAST };
 static void wanted490Event(Crime490 crime,float x,float y);
 static bool wanted490Repaint();
+static void hunt490Damage(int which,float dmg,float fromX,float fromY); // 525
 struct Hunt490 {
     float x,y,hold,scan,road,airX,airY,unitX,unitY;
     bool seen,block,unit;
+    // 525: zweite, eigene Bundeswehr-Einheit (rueckt erst ab Stufe 6 NEU
+    // an; die Polizei-Einheit oben wechselt nie das Modell/Farbe).
+    // Beide Figuren sind echte Trefferziele mit LP und Down-Zustand.
+    float unit2X,unit2Y,unitHp,unit2Hp,unitDownT,unit2DownT,unitStagT,unit2StagT;
+    bool unit2,unitDown,unit2Down,officerDown;
     int paint[53][3],paintSlot[53];
 };
 static Hunt490 hunt490;
@@ -3428,6 +3434,10 @@ static void downNpcPerson(int idx, const char *why) {
     n->downT = 25.0f;
     n->startled = false;
     n->alert = 0.0f;
+    if (n->kind == NPC_POLICE || n->kind == NPC_SECURITY) {
+        hunt490.officerDown = true; // 525: gefallener Beamter oeffnet Stufe 5-6
+        wanted490Event(W490_OFFICER, n->curX, n->curY); // 525: Down-Bonus +2
+    }
     for (int i = 0; i < 3; i++) spawnBlood(n->curX, n->curY, 0.22f);
     printf("npc down idx=%d kind=%s why=%s respawn=25s\n", idx,
            npcLabel(n->kind), why ? why : "?");
@@ -6305,19 +6315,31 @@ static void meleeResolve526() {
         float bdx = npcs[best].curX - playerX, bdy = npcs[best].curY - playerY;
         bestD = sqrtf(bdx * bdx + bdy * bdy);
     }
+    int meleeHunt525 = -1; // 525: synthetische Einsatz-Figur im Nahkampf
+    for(int w=1;w<=2;w++) {
+        if(w==1 && (!hunt490.unit || hunt490.unitDown)) continue;
+        if(w==2 && (!hunt490.unit2 || hunt490.unit2Down)) continue;
+        float hx=w==1?hunt490.unitX:hunt490.unit2X, hy=w==1?hunt490.unitY:hunt490.unit2Y;
+        float dx=hx-playerX, dy=hy-playerY;
+        float d=sqrtf(dx*dx+dy*dy);
+        if(d<0.3f || d>2.1f || d>=bestD) continue;
+        if((dx*fx+dy*fy)/d<0.35f) continue;
+        if(fabsf(dx*fy-dy*fx)>.52f+.28f*d || !p504LosExact504(playerX,playerY,hx,hy)) continue; // 526b: exakt wie NPC-Ziele
+        meleeHunt525=w; bestD=d;
+    }
     int boutTarget = (cbtBoutActive && best >= 0 && best == cbtBoutNpc) ? 1 : 0;
     int tgtGuard = (boutTarget && npcs[best].boxGuardT > 0.0f) ? 1 : 0;
     int tgtParry = (tgtGuard && npcs[best].boxGuardT > 0.72f) ? 1 : 0;
     // 526b: 10 cm Bewegungs-Gnade (Ziel trat im Schwung einen Schritt).
     CbtStrike st = cbtResolveStrike(equippedSlot, kindIdx, cbtStamina,
-                                    quality, best >= 0 ? (bestD > 0.10f ? bestD - 0.10f : 0.0f) : 99.0f,
+                                    quality, (best >= 0 || meleeHunt525 >= 0) ? (bestD > 0.10f ? bestD - 0.10f : 0.0f) : 99.0f,
                                     tgtGuard, tgtParry);
     if (isBox) {
         if (st.whiff || quality == CBT_Q_LATE) cbtComboIdx = 0;
         else cbtComboIdx++;
     }
     int hitKind = best >= 0 && !st.whiff ? npcs[best].kind : -1;
-    if (best < 0 || st.whiff) {
+    if ((best < 0 && meleeHunt525 < 0) || st.whiff) {
         printf("combat swing slot=%d kind=%d qual=%d whiff=1 stam=%.0f combo=%d\n",
                equippedSlot, kindIdx, quality, (double)cbtStamina, cbtComboIdx);
         printf("melee swing slot=%d hit_kind=%d\n", equippedSlot, hitKind);
@@ -6338,6 +6360,18 @@ static void meleeResolve526() {
             break;
         }
         audioTone(0);
+        return;
+    }
+    if (best < 0 && meleeHunt525 >= 0) { // 525: Nahkampf gegen Einsatz-Figur (HP/Down wie Schuss)
+        float hdmg = st.dmg;
+        if (cbtCounterT > 0.0f && isBox) { hdmg *= 1.5f; cbtCounterT = 0.0f; }
+        if (equippedSlot==CBT_BAT && spade488) hdmg*=1.22f;
+        hunt490Damage(meleeHunt525, hdmg, playerX, playerY);
+        printf("melee huntunit which=%d dmg=%.0f\n", meleeHunt525, (double)hdmg); fflush(stdout);
+        showMsg("EINSATZKRAFT GETROFFEN", meleeHunt525==2?"BUNDESWEHR":"POLIZEI", "", "", 255, 200, 80, 1.6f, false);
+        sfxPlay(16);
+        printf("melee swing slot=%d hit_kind=%d\n", equippedSlot, meleeHunt525);
+        fflush(stdout);
         return;
     }
     Npc *rn = &npcs[best];
@@ -6449,7 +6483,7 @@ static void meleeResolve526() {
                 wanted490Event(W490_ASSAULT,rn->curX,rn->curY);
             } else {
                 downNpcPerson(best, "melee");
-                wanted490Event((rn->kind==NPC_POLICE || rn->kind==NPC_SECURITY)?W490_OFFICER:W490_ASSAULT,rn->curX,rn->curY);
+                if(!(rn->kind==NPC_POLICE || rn->kind==NPC_SECURITY)) wanted490Event(W490_ASSAULT,rn->curX,rn->curY); // 525-Auflage1: Beamter kein Doppel-Bonus (Down-Bonus in downNpcPerson)
             }
         } else {
             char l1[44];
@@ -18996,22 +19030,45 @@ static void blast488(int p) {
             if (n.kind==NPC_RESIDENT) killResident(i); else downNpcPerson(i,"pump");
         }
     }
+    for(int w=1;w<=2;w++) { // 525: Druckwelle trifft auch Einsatz-Figuren
+        if(w==1 && (!hunt490.unit || hunt490.unitDown)) continue;
+        if(w==2 && (!hunt490.unit2 || hunt490.unit2Down)) continue;
+        float ux=w==1?hunt490.unitX:hunt490.unit2X, uy=w==1?hunt490.unitY:hunt490.unit2Y;
+        float dx=ux-x,dy=uy-y,d=sqrtf(dx*dx+dy*dy);
+        if(d<6 && clear488(x,y,ux,uy,pumpWall488[p])) hunt490Damage(w,(6-d)*22,x,y);
+    }
     float dx=playerX-x,dy=playerY-y,d=sqrtf(dx*dx+dy*dy);
     if (d<6 && clear488(x,y,playerX,playerY,pumpWall488[p]))
         hurtPlayer((6-d)*20,x,y,"DRUCKWELLE");
     sound488(17,x,y,SFX_DOOR);
 }
-struct Trace488 { int npc,pump; float d,x,y; };
+struct Trace488 { int npc,pump,hunt; float d,x,y; }; // 525: hunt=1/2 Einsatz-Figur
 static Trace488 trace488(float a,float range) {
     float u=cosf(a),v=sinf(a);
+    // 525b: 3D-Kegel-Anteil. Der Trace war reine Gier (Yaw) in der
+    // Bodenebene: steil in den Himmel gezielt traf trotzdem die
+    // Bodenperson in derselben Richtung. Erst ab steilem Hochblick
+    // (>0.45 rad, Waffenpose zeigt weiter horizontal) steigt der
+    // Strahl ueber die Person (Mitte 1.45 m, Kopf ~1.85 m) hinweg.
+    float tanE525 = viewPitch>0.45f ? tanf(viewPitch) : 0.f;
     Trace488 hit;
-    hit.npc=-1; hit.d=world488(playerX,playerY,u,v,range,hit.pump);
+    hit.npc=-1; hit.hunt=-1; hit.d=world488(playerX,playerY,u,v,range,hit.pump);
     for (int i=0;i<numNpcs;i++) {
         const Npc &n=npcs[i]; if (!live488(n)) continue;
         float x=n.curX-playerX,y=n.curY-playerY,t=x*u+y*v,q=x*v-y*u;
         if (t<=0 || q*q>.34f*.34f) continue;
+        if (tanE525>0.f && 1.45f+t*tanE525>1.85f) continue; // 525b: Strahl ueber der Person
         float front=fmaxf(.0f,t-sqrtf(.34f*.34f-q*q));
-        if (front<hit.d) { hit.d=front;hit.npc=i;hit.pump=-1; }
+        if (front<hit.d) { hit.d=front;hit.npc=i;hit.pump=-1;hit.hunt=-1; }
+    }
+    for(int w=1;w<=2;w++) { // 525: Einsatz-Figuren als Trefferziele (Kreis 0.34 wie NPCs)
+        if(w==1 && (!hunt490.unit || hunt490.unitDown || hunt490.unitHp<=0)) continue;
+        if(w==2 && (!hunt490.unit2 || hunt490.unit2Down || hunt490.unit2Hp<=0)) continue;
+        float hx=(w==1?hunt490.unitX:hunt490.unit2X)-playerX,hy=(w==1?hunt490.unitY:hunt490.unit2Y)-playerY,t=hx*u+hy*v,q=hx*v-hy*u;
+        if(t<=0 || q*q>.34f*.34f) continue;
+        if (tanE525>0.f && 1.45f+t*tanE525>1.85f) continue; // 525b: auch fuer Einsatz-Figuren
+        float front=fmaxf(.0f,t-sqrtf(.34f*.34f-q*q));
+        if(front<hit.d) { hit.d=front;hit.hunt=w;hit.npc=-1;hit.pump=-1; }
     }
     hit.x=playerX+u*hit.d;hit.y=playerY+v*hit.d;
     return hit;
@@ -19031,6 +19088,15 @@ static float assist488() {
             a=atan2f(dy,dx);best=dot;
         }
     }
+    for(int w=1;w<=2;w++) { // 525: Zielhilfe fasst auch Einsatz-Figuren
+        if(w==1 && (!hunt490.unit || hunt490.unitDown)) continue;
+        if(w==2 && (!hunt490.unit2 || hunt490.unit2Down)) continue;
+        float x=(w==1?hunt490.unitX:hunt490.unit2X),y=(w==1?hunt490.unitY:hunt490.unit2Y);
+        float dx=x-playerX,dy=y-playerY,d=sqrtf(dx*dx+dy*dy);
+        if(d<.25f || d>range) continue;
+        float dot=(dx*u+dy*v)/d;
+        if(dot>best && clear488(playerX,playerY,x,y,-1)) { a=atan2f(dy,dx);best=dot; }
+    }
     return a;
 }
 static int findAimTarget() {
@@ -19038,7 +19104,7 @@ static int findAimTarget() {
 }
 static int shoot488(float &damage) {
     float a=assist488(),range=shotgun488?11.f:18.f;
-    int count=0,target=-1,pump=-1;
+    int count=0,target=-1,pump=-1,huntHit=-1,huntCount=0; // 525
     for (int j=0;j<(shotgun488?5:1);j++) {
         Trace488 h=trace488(a+(j%2?1:-1)*((j+1)/2)*.048f,range);
         if (h.d>=range) continue;
@@ -19046,6 +19112,7 @@ static int shoot488(float &damage) {
         fx500Impact(h.x,h.y,h.npc>=0);
         if (h.pump>=0 && burn488[h.pump]<0) pump=h.pump;
         if (h.npc>=0 && (target<0 || h.npc==target)) { target=h.npc;count++; }
+        if (h.hunt>=0) { if(huntHit<0) huntHit=h.hunt; if(h.hunt==huntHit) huntCount++; } // 525
     }
     damage=shotgun488?22.f*count:60.f;
     lb494OnShotAt(playerX,playerY); // 494-A2: Schusslaerm an 494
@@ -19054,6 +19121,10 @@ static int shoot488(float &damage) {
         react488(target,playerX,playerY,shotgun488?6.f:4.f);
         luaEvent("combat_hit",target,(int)damage);
         return target;
+    }
+    if (huntHit>=0) { // 525: Einsatz-Figur getroffen (LP/Down in hunt490Damage)
+        hunt490Damage(huntHit,shotgun488?22.f*huntCount:60.f,playerX,playerY);
+        return -3;
     }
     return -1;
 }
@@ -21139,16 +21210,51 @@ static bool witness490(float x,float y) {
 }
 static void wanted490Event(Crime490 c,float x,float y) {
     static const char *names[]={"AUTODIEBSTAHL","STREIFENWAGEN","KOERPERVERLETZUNG","ANGRIFF AUF BEAMTE","SCHUSS","EXPLOSION"};
-    static const int weight[]={1,2,1,3,1,2};
+    static const int weight[]={1,2,1,2,1,2}; // 525: OFFICER 3->2 (Down-Bonus in hunt490Down/downNpcPerson)
     if(gameState!=GS_PLAY || (unsigned)c>=6) return;
     if((c==W490_THEFT || c==W490_ASSAULT) && !witness490(x,y)) return;
     Hunt490 &h=hunt490;
+    // 525: Schuesse ohne Beamtenbezug (in die Luft, auf Leiche, auf
+    // Bewohner) heben die Fahndung hoechstens auf Stufe 2.
+    if(c==W490_SHOT && notorietyStars>=2) return;
     if(!notorietyStars) {
         h.hold=0; h.seen=false; h.block=h.unit=false;
         h.airX=x+14; h.airY=y-3;
     }
     h.x=x; h.y=y; h.scan=0;
-    addNotoriety(weight[c],names[c]);
+    int w=weight[c];
+    // 525: BUNDESPOLIZEI (5) / BUNDESWEHR (6) nur nach schwerer Tat mit
+    // gefallenem Beamten (officerDown), sonst Deckel 4 (SPEZIALEINHEIT).
+    int cap=h.officerDown?6:4;
+    if(notorietyStars+w>cap) w=cap-notorietyStars;
+    if(w>0) addNotoriety(w,names[c]);
+}
+// 525: Die synthetischen Einsatz-Figuren sind echte Ziele: LP, Rueckstoss,
+// Umfallen wie bei downNpcPerson. which 1=Polizei (100 LP), 2=Bundeswehr (150 LP).
+static void hunt490Down(int which) {
+    Hunt490 &h=hunt490;
+    if(which==1) { if(h.unitDown) return; h.unitDown=true; h.unitDownT=25.f; }
+    else { if(h.unit2Down) return; h.unit2Down=true; h.unit2DownT=25.f; }
+    h.officerDown=true; // oeffnet Stufen 5-6
+    printf("huntunit down which=%d stars=%d\n",which,notorietyStars); fflush(stdout);
+    wanted490Event(W490_OFFICER,h.x,h.y); // Down-Bonus +2
+}
+static void hunt490Damage(int which,float dmg,float fromX,float fromY) {
+    Hunt490 &h=hunt490;
+    float *hp = which==1?&h.unitHp:&h.unit2Hp;
+    float *ux = which==1?&h.unitX:&h.unit2X;
+    float *uy = which==1?&h.unitY:&h.unit2Y;
+    float *stag = which==1?&h.unitStagT:&h.unit2StagT;
+    if(dmg<=0 || *hp<=0) return;
+    *hp-=dmg; *stag=.36f;
+    float dx=*ux-fromX, dy=*uy-fromY, d=sqrtf(dx*dx+dy*dy)+.001f;
+    *ux+=dx/d*.45f; *uy+=dy/d*.45f; // Rueckstoss weg vom Angreifer
+    spawnBlood(*ux,*uy,.22f);
+    printf("huntunit hit which=%d hp=%.0f dmg=%.0f\n",which,(double)(*hp>0?*hp:0),(double)dmg); fflush(stdout);
+    if(*hp<=0) { // 525b: toedlicher Ausgang (Fahndung hinter der Pruefung)
+        wanted490Event(W490_SHOT,fromX,fromY);
+        hunt490Down(which); // + Down-Bonus OFFICER in hunt490Down
+    } else wanted490Event(W490_OFFICER,fromX,fromY); // 525b: Ueberlebender +2
 }
 static void reset490() {
     for(int i=0;i<53;i++) if(hunt490.paintSlot[i]>0 && hunt490.paintSlot[i]<=numCpuMeshes) {
@@ -21171,6 +21277,7 @@ static bool wanted490Repaint() {
     bool blue=m.tr!=54;
     m.tr=blue?54:188; m.tg=blue?120:88; m.tb=blue?198:46;
     notorietyStars=notorietyStars>2?notorietyStars-2:0;
+    if(!notorietyStars) h.officerDown=false; // 525
     notorietyQuietT=0; h.hold=0;
     showMsg("UMLACKIERT","NEUE FARBE - SPUR VERWISCHT","","",130,240,200,2,false);
     return true;
@@ -21231,23 +21338,56 @@ static void tick490(float dt,bool stationary) {
                 float a=j*.785398f, xx=h.x+17*cosf(a), yy=h.y+17*sinf(a);
                 if(sees490(xx,yy,h.x,h.y,18)) { h.unitX=xx; h.unitY=yy; break; }
             }
-            h.unit=true;
+            h.unit=true; h.unitHp=100.f; h.unitDown=false; h.unitDownT=0; h.unitStagT=0;
         }
-        float ox=h.unitX,oy=h.unitY;
-        float d=sqrtf(range490(ox,oy,h.x,h.y));
-        if(d>0.75f) {
-            float step=fminf(1,dt*(notorietyStars>=4?4.4f:2.6f)/d);
-            h.unitX+=(h.x-ox)*step; h.unitY+=(h.y-oy)*step;
-            resolveWalls392(&h.unitX,&h.unitY,0.35f,ox,oy,1);
-            resolvePakWalls482(&h.unitX,&h.unitY,0.35f,ox,oy);
+        if(h.unitDown) { // 525: liegt am Boden; Ersatz rueckt spaeter NEU an
+            if((h.unitDownT-=dt)<=0) { h.unit=false; h.unitDown=false; }
+        } else {
+            float ox=h.unitX,oy=h.unitY;
+            float d=sqrtf(range490(ox,oy,h.x,h.y));
+            if(h.unitStagT>0) h.unitStagT-=dt;
+            else if(d>0.75f) {
+                float step=fminf(1,dt*(notorietyStars>=4?4.4f:2.6f)/d);
+                h.unitX+=(h.x-ox)*step; h.unitY+=(h.y-oy)*step;
+                resolveWalls392(&h.unitX,&h.unitY,0.35f,ox,oy,1);
+                resolvePakWalls482(&h.unitX,&h.unitY,0.35f,ox,oy);
+            }
+            if(scan && sees490(h.unitX,h.unitY,playerX,playerY,32)) h.seen=true;
+            if(sees490(h.unitX,h.unitY,playerX,playerY,1.2f)) near=true;
         }
-        if(scan && sees490(h.unitX,h.unitY,playerX,playerY,32)) h.seen=true;
-        if(sees490(h.unitX,h.unitY,playerX,playerY,1.2f)) near=true;
     } else h.unit=false;
+    // 525: Bundeswehr-Einheit rueckt erst ab Stufe 6 NEU an (eigenes
+    // Modell, 150 LP). Sie wird nie aus der Polizei-Einheit umgemodelt.
+    if(notorietyStars>=6) {
+        if(!h.unit2) {
+            h.unit2X=h.x-26; h.unit2Y=h.y+10;
+            for(int j=0;j<8;j++) {
+                float a=j*.785398f+.39f, xx=h.x+26*cosf(a), yy=h.y+26*sinf(a);
+                if(sees490(xx,yy,h.x,h.y,18)) { h.unit2X=xx; h.unit2Y=yy; break; }
+            }
+            h.unit2=true; h.unit2Hp=150.f; h.unit2Down=false; h.unit2DownT=0; h.unit2StagT=0;
+            printf("huntunit arrive which=2 x=%.1f y=%.1f\n",h.unit2X,h.unit2Y); fflush(stdout);
+        }
+        if(h.unit2Down) {
+            if((h.unit2DownT-=dt)<=0) { h.unit2=false; h.unit2Down=false; }
+        } else {
+            float ox=h.unit2X,oy=h.unit2Y;
+            float d=sqrtf(range490(ox,oy,h.x,h.y));
+            if(h.unit2StagT>0) h.unit2StagT-=dt;
+            else if(d>0.75f) {
+                float step=fminf(1,dt*4.4f/d);
+                h.unit2X+=(h.x-ox)*step; h.unit2Y+=(h.y-oy)*step;
+                resolveWalls392(&h.unit2X,&h.unit2Y,0.35f,ox,oy,1);
+                resolvePakWalls482(&h.unit2X,&h.unit2Y,0.35f,ox,oy);
+            }
+            if(scan && sees490(h.unit2X,h.unit2Y,playerX,playerY,32)) h.seen=true;
+            if(sees490(h.unit2X,h.unit2Y,playerX,playerY,1.2f)) near=true;
+        }
+    } else { h.unit2=false; h.unit2Down=false; }
     if(h.seen || near) { h.x=playerX; h.y=playerY; notorietyQuietT=0; }
     else if((notorietyQuietT+=dt)>=12) {
         notorietyQuietT=0; --notorietyStars;
-        if(!notorietyStars) showMsg("ENTKOMMEN","SPUR VERLOREN","","",150,240,170,2,false);
+        if(!notorietyStars) { h.officerDown=false; h.unit=false; h.unit2=false; showMsg("ENTKOMMEN","SPUR VERLOREN","","",150,240,170,2,false); } // 525 (+Auflage2: Phantomfiguren aus)
     }
     policeHold482(near,stationary && playerJumpZ<=.35f,dt);
     h.hold=custody482;
@@ -24710,6 +24850,10 @@ static void updateGame(float dt, float elapsed) {
             ShotResult res = evaluateShot(shotTarget >= 0
                 ? npcs[shotTarget].kind : -1);
             if (shotTarget == -2) { /* Explosion meldet Schaden selbst. */ } else
+            if (shotTarget == -3) { // 525: Einsatz-Figur getroffen; hunt490Damage meldet HP/Down
+                showMsg("EINHEIT GETROFFEN", "EINSATZKRAFT VERLETZT", "", "", 255, 90, 70, 2.5f, false);
+                printf("shot huntunit ammo=%d\n", playerAmmo); fflush(stdout);
+            } else
             if (res == SHOT_SAFE) {
                 wanted490Event(W490_SHOT,playerX,playerY);
                 showMsg("SCHUSS IN SICHERE RICHTUNG",
@@ -24755,17 +24899,16 @@ static void updateGame(float dt, float elapsed) {
                     if (!isResident) {
                         spendMoney(kStaatsBusse, "STAATSBUERG");
                         missionVoiceFail(9); // Buße: Legenden-Ziel verwackelt
-                        wanted490Event(officer490(rn->kind)?W490_OFFICER:W490_SHOT,playerX,playerY);
-                    } else {
-                        wanted490Event(W490_SHOT,playerX,playerY);
-                    }
+                    } // 525b: Fahndung erst unten je Ausgang (toedlich/ueberlebt), nicht pauschal vor der Pruefung
                     if (rn->hp <= 0.0f) {
                         if (isResident) {
                             killResident(shotTarget);
+                            wanted490Event(W490_SHOT,playerX,playerY); // 525b: toedlicher Schuss +1
                             printf("shot resident lethal waste=%d ammo=%d\n",
                                    wasteCount, playerAmmo);
                         } else {
                             downNpcPerson(shotTarget, "shot");
+                            wanted490Event(W490_SHOT,playerX,playerY); // 525b: toedlich +1 (Down-Bonus steht in downNpcPerson)
                             char l2[44];
                             snprintf(l2, sizeof(l2), "%s AM BODEN - BUSSE 25 EUR",
                                      npcLabel(rn->kind));
@@ -24776,9 +24919,10 @@ static void updateGame(float dt, float elapsed) {
                                    npcLabel(rn->kind), playerAmmo, kStaatsBusse);
                         }
                     } else {
+                        wanted490Event(officer490(rn->kind)?W490_OFFICER:W490_SHOT,playerX,playerY); // 525b: Ueberlebender (Beamter +2, sonst +1)
                         char l1[44], l2[44];
                         snprintf(l1, sizeof(l1), "%s GETROFFEN", npcLabel(rn->kind));
-                        snprintf(l2, sizeof(l2), "LP %.0f - BLUTET, NOTORIETY %d/5",
+                        snprintf(l2, sizeof(l2), "LP %.0f - BLUTET, NOTORIETY %d/6",
                                  (double)rn->hp, notorietyStars);
                         showMsg(l1, l2,
                                 isResident ? "PERSON VERLETZT" : "BUSSE 25 EUR",
@@ -33856,13 +34000,26 @@ static void draw490() {
     RGBA black=makeColor(25,33,43), white=makeColor(235,236,215),red=makeColor(214,49,32);
     RGBA blue=makeColor(42,122,255),olive=makeColor(77,93,61);
     int blink=((int)(gameClock*5))&1;
-    if(h.unit) {
+    if(h.unit) { // 525: Polizei-Einheit behaelt immer ihr Modell (kein Farbwechsel bei hoeherer Stufe)
         float a=atan2f(h.y-h.unitY,h.x-h.unitX);
-        mesh490(MESH_CHAR_FULL,h.unitX,h.unitY,a,55,70,notorietyStars==6?42:135);
-        if(notorietyStars>=4) {
-            RGBA cap=notorietyStars==6?olive:black;
-            part490(h.unitX,h.unitY,1.71f,.25f,.245f,.085f,cap,a);
-            part490(h.unitX,h.unitY,1.77f,.18f,.19f,.05f,cap,a);
+        if(h.unitDown) { // 525: liegt am Boden
+            part490(h.unitX,h.unitY,.22f,.30f,1.70f,.24f,makeColor(35,52,80),a);
+            part490(h.unitX+cosf(a)*.75f,h.unitY+sinf(a)*.75f,.22f,.24f,.24f,.24f,makeColor(30,30,34),a);
+        } else {
+            mesh490(MESH_CHAR_FULL,h.unitX,h.unitY,a,55,70,135);
+            part490(h.unitX,h.unitY,1.71f,.25f,.245f,.085f,black,a);
+            part490(h.unitX,h.unitY,1.77f,.18f,.19f,.05f,black,a);
+        }
+    }
+    if(h.unit2) { // 525: Bundeswehr ist eine EIGENE neue Einheit (ab Stufe 6), oliv, besiegbar
+        float a=atan2f(h.y-h.unit2X,h.x-h.unit2Y);
+        if(h.unit2Down) {
+            part490(h.unit2X,h.unit2Y,.22f,.30f,1.70f,.24f,olive,a);
+            part490(h.unit2X+cosf(a)*.75f,h.unit2Y+sinf(a)*.75f,.22f,.24f,.24f,.24f,olive,a);
+        } else {
+            mesh490(MESH_CHAR_FULL,h.unit2X,h.unit2Y,a,55,70,42);
+            part490(h.unit2X,h.unit2Y,1.71f,.25f,.245f,.085f,olive,a);
+            part490(h.unit2X,h.unit2Y,1.77f,.18f,.19f,.05f,olive,a);
         }
     }
     if(notorietyStars>=3 && h.block) {
@@ -33874,7 +34031,7 @@ static void draw490() {
             part490(x,y+i*1.35f,.08f,.75f,.30f,.16f,black);
             part490(x,y+i*1.35f,1.04f,.18f,.18f,.18f,blink?blue:white,0,1);
         }
-        if(notorietyStars>=6) {
+        if(h.unit2) { // 525: Transporter kommt MIT der Bundeswehr-Einheit neu an
             mesh490(MESH_CAR_VAN,x+3.1f,y,-.15f,88,103,54);
             part490(x+3.1f,y,2.06f,2.4f,1.53f,.22f,olive,-.15f);
             part490(x+3.1f,y,2.25f,.30f,.82f,.16f,blink?blue:black,-.15f,1);
@@ -33882,7 +34039,7 @@ static void draw490() {
     }
     if(notorietyStars>=5) {
         float x=h.airX,y=h.airY,z=6.4f+.32f*sinf(gameClock*2);
-        RGBA body=notorietyStars==6?olive:makeColor(39,81,123);
+        RGBA body=makeColor(39,81,123); // 525: Heli bleibt immer Bundespolizei-Blau (faerbt nie um)
         part490(x,y,z,3.1f,1.56f,1.24f,body);
         part490(x-1.42f,y,z+.08f,1,1.46f,.92f,makeColor(80,146,170));
         part490(x,y,z-.46f,3.55f,1.60f,.18f,white);
