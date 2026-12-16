@@ -32,12 +32,12 @@ static void hud486Marker(int, float, float, bool);
 static void hud480Objective(const char *, const char *, float);
 #include "scene_tweaks.h" // GUI-Werte (gui/gui_server.py): Boden + 10 Zonen
 #define ASYLHEIM_WORLD477 1
-#include "pV29_village_data.h" // Dorfwelt Hesepe: Gebaeudetabelle (village.json)
-#include "pV29_textures_embedded_v2.h" // Prozedurale Texturen 128x128/64 Farben, 10 Slots (tools/build_textures_v3.py)
-#include "pV29_meshes_embedded.h"
+#include "play469_village_data.h" // Dorfwelt Hesepe: Gebaeudetabelle (village.json)
+#include "play469_textures_embedded_v2.h" // Prozedurale Texturen 128x128/64 Farben, 10 Slots (tools/build_textures_v3.py)
+#include "play469_meshes_embedded.h"
 #include "audio_sfx_v2.h" // 36 echte CC0-3D-Modelle, mm-Shorts Z-up (tools/convert_meshes_ps2.py)
 #include "p486_signs.h" // 256x256-Atlas mit 16 lesbaren Schildern (tools/gen_signs_atlas.py)
-#include "pV29_logos_embedded.h" // 428: KSK/TP-Nahlogos 256x64 (apply_428.py)
+#include "play469_logos_embedded.h" // 428: KSK/TP-Nahlogos 256x64 (apply_428.py)
 static const unsigned kTelefonSamples=115281; // 485, original recording at 22050 Hz
 #include "voice_pcm.h" // Deutsche Sprachbank: 43 Clips (Missionen, Story, NPCs), 8-Bit-Packung // Telefon-Sprache PCM 22050/16/1 (audio_src/erzeuge_sprache.sh)
 //397-CODEC-BEGIN (Decoder hpcm.h, Format: FORMAT.md)
@@ -391,6 +391,7 @@ static int hpcmSkipBlock(HpcmDec *d) {
 //397-CODEC-END
 #include "wandbild_embedded.h" // Wandbild armenisch 1024x256 (tools/gen_wandbild.py)
 #include "p486_font.h"
+#include "feat_518df.h" // 518df HOOK: Kanal-Abbruch per Bewegung (518d) + Zielwarnung-Einblendung (518f)
 #include "feat_518bc.h" // 518bc HOOK: weicher Steuerdialog (518c) + Sprint (518b)
 #include "feat_518.h" // 518a-SCHULTERKAMERA HOOK: freie Kamera, kamerarelativ laufen
 #include "feat_512.h" // 512-MENUE-HUD HOOK: Warteschlange, Umbruch, Zonen, Verlauf
@@ -401,7 +402,7 @@ static int hpcmSkipBlock(HpcmDec *d) {
 #include "gta_ps2_gfx_hero_polish.h" // PORT-DRESSING // Anti-Aliased-Schrift 256x128, proportional (tools/gen_ps2_font.py)
 #include "gta_ps2_gfx_postfx_p42.h" // GTA-PS2-GFX-P42-POSTFX HOOK: GTA sun lens flare, golden-hour / night vignette & lens rain droplets (max. 18 quads)
 #include "gta_ps2_gfx_streetlife_p19.h" // GTA-PS2-GFX-P19-STREETLIFE HOOK: Strassenleben Pfeiler 19 (Adapter unten)
-#include "pV29_gta_dorf_alltag.h" // 396-ALLTAG HOOK: Dorfleben an bestehenden Zielen (Adapter unten)
+#include "play469_gta_dorf_alltag.h" // 396-ALLTAG HOOK: Dorfleben an bestehenden Zielen (Adapter unten)
 #include "leben494.h" // 494-LEBEN HOOK: Ambient-Verkehr/Fuss/Tiere (reine Logik)
 #include "routeleben465.h" // 465-ROUTELEBEN HOOK: FRIDA am Suedring-Aussenweg (Adapter unten)
 #include "gta_ps2_gfx_biergarten_park_p40.h" // GTA-PS2-GFX-P40-BIERGARTEN-PARK HOOK: Anleger/Biergarten/Park/Litfasssaeulen Pfeiler 40 (Adapter unten)
@@ -419,7 +420,7 @@ static int hpcmSkipBlock(HpcmDec *d) {
 #include "gta_ps2_photo_polish.h"
 #include "gta_gambling_den.h" // Illegales Gluecksspiel: ASYLANTEN-CASINO-Den (150 Boxen, TEX_FELT) // GTA-ACTIVE-HUD-PHOTO HOOK: Postkarten-/Sucher-Rahmen + Live-Lichtvorschau
 #include "gta_mob_mentality.h" // GTA-MOB HOOK: Asylanten-Meute Regeln (Adapter unten)
-#include "pV29_gta_dorf_mission394.h" // 394-DORFMISSION: erste Nebenmission (reine Logik)
+#include "play469_gta_dorf_mission394.h" // 394-DORFMISSION: erste Nebenmission (reine Logik)
 static Dorf394State dorf394State; // 394-DORFMISSION: fluechtig; Done-Bit in milestoneMask
 static float intro479=0, left479=0, limit479=240;
 static int route479=0; // 0 bereit, 1 Markt, 2 Hof, 3 bezahlt
@@ -726,10 +727,10 @@ struct CpuBox {
 enum { TEX_STONE = 0, TEX_PLASTER = 1, TEX_ASPHALT = 2, TEX_WOOD = 3,
        TEX_ROOF = 4, TEX_BRICK = 5, TEX_GRASS = 6, TEX_FLOOR_TILE = 7,
        TEX_HEDGE = 8, TEX_METAL = 9, TEX_SIGN = 10, TEX_WAND = 11,
-       TEX_FONT = 12, TEX_FELT = 13, TEX_GRAVEL = 14, TEX_KSK = 15, TEX_TP = 16, TEX_LEX = 17, TEX_ROAD478 = 18, TEX_FIELD478 = 19, TEX_COUNT = 20 }; // 403-belag + 428-logoqualitaet
+       TEX_FONT = 12, TEX_FELT = 13, TEX_GRAVEL = 14, TEX_KSK = 15, TEX_TP = 16, TEX_LEX = 17, TEX_ROAD478 = 18, TEX_FIELD478 = 19, TEX_FX = 20, TEX_COUNT = 21 }; // 500-effekte FX (ID-unabhaengig angehaengt) // 403-belag + 428-logoqualitaet
 static const float texTileWorld[TEX_COUNT] = {2.0f, 2.6f, 4.0f, 1.6f,
                                              2.0f, 2.4f, 5.0f, 1.8f, // 390-gras: 5 m teilt 30 m und 250 m ganzzahlig
-                                             2.2f, 2.4f, 1.2f, 4.4f, 1.0f, 1.6f, 4.5f, 1.2f, 1.2f, 1.2f, 9.0f, 4.0f}; // 403-belag + 428: TEX_KSK/TEX_TP wie Schildtafel
+                                             2.2f, 2.4f, 1.2f, 4.4f, 1.0f, 1.6f, 4.5f, 1.2f, 1.2f, 1.2f, 9.0f, 4.0f, 1.0f}; // 500 TEX_FX-Kachel // 403-belag + 428: TEX_KSK/TEX_TP wie Schildtafel
 static CpuBox cpuBoxes[MAX_CPU_BOXES] __attribute__((aligned(64))); // Kern + OSM-Aussenring (typ 7/Strassen direkt, ohne Atomics)
 static int numCpuBoxes = 0;
 static int lastCpuBoxIdx = -1;
@@ -1170,6 +1171,21 @@ static Frame *addGlowBox(float x, float y, float z0, float w, float d, float h, 
     if (lastCpuBoxIdx >= 0 && lastCpuBoxIdx < numCpuBoxes)
         cpuBoxes[lastCpuBoxIdx].glow = 1;
     return f;
+}
+// 514: Form/Farb-Heuristik fuer Adapter-Boxen ohne Textur (wie 508 E0).
+// glow und Kleindetails bleiben flach; Gebaeudegroessen (>3 m) bleiben.
+static int tex514ByForm(float hx, float hy, float hz,
+                        int r, int g, int b, int glow) {
+    float mx = hx > hy ? hx : hy; if (hz > mx) mx = hz;
+    if (glow) return -1;
+    if (mx > 3.0f || hz > 4.0f) return -1;
+    if (mx < 0.05f) return -1;
+    if (hx < 0.12f && hy < 0.12f && hz > 0.35f) return TEX_METAL;
+    if (hz < 0.10f && mx > 0.35f) return (r - g > 20) ? TEX_WOOD : TEX_STONE;
+    if (r - g > 25 && g - b > 8) return TEX_WOOD;
+    if (g > r + 15 && g > b + 15 && hz > 0.12f) return TEX_HEDGE;
+    if (b >= r - 12 && r > g - 25) return TEX_METAL;
+    return TEX_PLASTER;
 }
 // 508-PLATZHALTER: Form/Farb-Heuristik fuer Adapter-Boxen ohne Textur.
 // glow und Kleindetails bleiben flach; Gebaeudegroessen (>3 m) bleiben
@@ -2331,10 +2347,10 @@ static void registerDoor(const char *id, float hx, float hy, float dx, float dy,
     }
     // Durchgehende Laibung. An der Doppeltuer bleibt die Mitte frei.
     RGBA trim = makeColor(64,55,43);
-    addBox(hx-dx*.053f,hy,0,.104f,.414f,leafH,trim);
+    addBoxTex(hx-dx*.053f,hy,0,.104f,.414f,leafH,trim,TEX_WOOD,TEX_WOOD); // 514 Laibung
     if (strcmp(id,"heim-halle"))
-        addBox(hx+dx*(w+.053f),hy,0,.104f,.414f,leafH,trim);
-    addBox(hx+dx*w*.5f,hy,leafH,w,.414f,.075f,trim);
+        addBoxTex(hx+dx*(w+.053f),hy,0,.104f,.414f,leafH,trim,TEX_WOOD,TEX_WOOD); // 514 Laibung
+    addBoxTex(hx+dx*w*.5f,hy,leafH,w,.414f,.075f,trim,TEX_WOOD,TEX_WOOD); // 514 Laibung
     d->col = addWallCol(hx + dx * w * 0.5f, hy + dy * w * 0.5f, w + 0.1f, 0.44f);
     poseDoor(numDoors);
     numDoors++;
@@ -2448,6 +2464,13 @@ static RGBA paint488[2][7]; // V22 R3-H7: Stuetze mitfassen
 static bool shotgun488,spade488;
 static bool clear488(float,float,float,float,int=-1);
 static void react488(int,float,float,float);
+extern int fx500Alive;
+extern int fx500StatSpawn, fx500StatBlast, fx500StatMuzzle, fx500StatImpact;
+static void fx500Reset();
+static void fx500Blast(float,float);
+static void fx500Muzzle(float,float,float);
+static void fx500Impact(float,float,bool);
+static void fx500Tick(float);
 
 static int playerWeaponCpu = -1;
 static int playerWeaponCpuB = -1, playerWeaponCpuC = -1; // R12 Weltwaffe: Lauf/Spitze + Griff
@@ -3871,6 +3894,7 @@ static void startCodebeutel() {
 }
 static void updateCodebeutel(float dt) {
     if (!comicActive) return;
+    if (h518dfMove518()) { comicTimer = 4.5f; printf("codebeutel walk-break\n"); fflush(stdout); } // 518df: Endzustand (Strafe einmalig ueber comicPenaltyDone)
     comicTimer += dt;
     int phase = comicTimer < 1.5f ? 1 : (comicTimer < 3.2f ? 2 : 3);
     if (phase != comicPhase) {
@@ -5401,6 +5425,7 @@ static void updateRouletteEvent(float dt, float elapsed, uint32 pressedButtons) 
         rouletteScuffleT -= dt;
         if (pressedButtons & (uint32)sk::PADCROSS) rouletteScuffleTaps++;
         if (pressedButtons & (uint32)sk::PADCIRCLE) rouletteScuffleTaps++;
+        if (h518dfMove518()) { rouletteScuffleT = 0.0f; printf("roulette scuffle walk-break taps=%d\n", rouletteScuffleTaps); fflush(stdout); } // 518df
         if (rouletteScuffleT <= 0.0f) {
             int taps = rouletteScuffleTaps;
             rouletteScuffleActive = false;
@@ -6863,7 +6888,7 @@ static void seminarInteract() {
         return;
     }
     seminarChannel = 0;
-    seminarProg = 0.0f;
+    seminarProg = (h518dfSemSavedDay == dayNumber) ? h518dfSemSavedProg : 0.0f; // 518df
     showMsg("SEMINAR CHECK-IN", "LAEUFT - WARTEN", "KREIS=ABBRECHEN", "",
             170, 230, 255, 1.4f, false);
     printf("seminar checkin start day=%d nr=%d\n",
@@ -6872,9 +6897,10 @@ static void seminarInteract() {
 }
 static void updateSeminarChannel(float dt, int circlePressed) {
     if (seminarChannel < 0) return;
-    if (circlePressed) {
+    if (circlePressed || h518dfMove518()) { // 518df
         printf("seminar checkin cancelled day=%d prog=%.2f\n",
                dayNumber, (double)seminarProg);
+        h518dfSemSavedProg = seminarProg; h518dfSemSavedDay = dayNumber; // 518df: Fortschritt bleibt
         seminarChannel = -1;
         seminarProg = 0.0f;
         return;
@@ -6886,12 +6912,14 @@ static void updateSeminarChannel(float dt, int circlePressed) {
     if (seminarProg >= 1.0f) {
         seminarChannel = -1;
         seminarProg = 0.0f;
+        h518dfSemSavedDay = -1000000; h518dfSemSavedProg = 0.0f; // 518df r2 (A2)
         completeSeminarCheckin();
     }
 }
 static void updateWealthDay(float dt) {
     if (dayClock < prevDayClock - 0.001f) {
         dayNumber++;
+        h518dfTagesSavedStation = -1; h518dfTagesSavedProg = 0.0f; // 518df r2 (A5)
         if (tagesCount < 6) missionVoiceFail(0); // Tag ohne vollen Kreis
         printf("wealth day=%d wohlstand=%d stress=%d\n",
                dayNumber, privWohlstand(), stressStatus);
@@ -7430,6 +7458,11 @@ static void confirmTaxAudit() {
 }
 // Per-frame tax systems: paper work, slow income, neglected-care errors.
 static void updateTaxSystems(float dt) {
+    if (paperChannelNpc >= 0 && paperChannelNpc < numNpcs && h518dfMove518()) { // 518df: Bewegung bricht ab, paperProg bleibt am NPC (r2 A3: Guard wie der Originalpfad)
+        printf("paper channel walk-break npc=%d prog=%.1f\n", paperChannelNpc,
+               (double)npcs[paperChannelNpc].paperProg); fflush(stdout);
+        paperChannelNpc = -1;
+    }
     if (paperChannelNpc >= 0 && paperChannelNpc < numNpcs) {
         Npc *r = &npcs[paperChannelNpc];
         if (r->paperStatus == PAPER_DONE) paperChannelNpc = -1;
@@ -8478,6 +8511,7 @@ static void loadCheckpoint() {
     memset(reactions488,0,sizeof(reactions488));
     memset(impact488,0,sizeof(impact488));
     hurt488=cool488=0; shotgun488=spade488=false;
+    fx500Reset();
     for (int p=0;p<2;p++) {
         burn488[p]=-1;
         for (int j=pumpFirst488[p];j<pumpEnd488[p];j++)
@@ -9338,7 +9372,10 @@ static void villageShelf(float cx, float cy, RGBA frameCol, const RGBA *goods, i
     addCollisionBox(cx, cy, 7.2f, 0.9f);
     for (int i = 0; i < nGoods; i++) {
         float gx = cx - 2.4f + (float)i * 2.4f;
-        addBox(gx, cy, 0.98f, 1.1f, 0.55f, 0.5f, goods[i % 4]);
+        RGBA gc514 = goods[i % 4];
+        addBoxTex(gx, cy, 0.98f, 1.02f, 0.5f, 0.34f, gc514, TEX_PLASTER, TEX_PLASTER); // 514 Waren
+        addBoxTex(gx + ((i % 2) ? 0.18f : -0.18f), cy, 1.32f, 0.62f, 0.44f, 0.26f, gc514, TEX_WOOD, TEX_WOOD); // 514 Warenkarton
+        addBoxTex(gx, cy + 0.26f, 1.05f, 0.7f, 0.03f, 0.18f, makeColor(240, 238, 230), TEX_PLASTER, TEX_PLASTER); // 514 Etikett
     }
 }
 // Fenster an einer Horizontalwand (Front/Rueck): Zarge, warmes Glas
@@ -9729,7 +9766,9 @@ static void buildPrivHausInterior(const VillageBuilding *b) {
     float ix = b->x, iy = b->y;
     addMeshInst(MESH_BED, ix - 3.2f, iy - 2.3f, 0.0f, 0.0f, 1.35f, 1.08f, 0.85f, 140, 130, 150, 30.0f);
     addCollisionBox(ix - 3.2f, iy - 2.3f, 2.2f, 1.6f);
-    addMeshInst(MESH_TABLE, ix + 0.3f, iy - 1.1f, 0.0f, 0.0f, 1.3f, 1.3f, 1.2f, 175, 160, 135, 30.0f);
+    addBoxTex(ix + 0.3f, iy - 1.1f, 0.70f, 1.55f, 1.05f, 0.07f, makeColor(205, 165, 110), TEX_WOOD, TEX_WOOD); // 514 Tischplatte
+    addBoxTex(ix + 0.3f, iy - 1.1f, 0.60f, 1.35f, 0.85f, 0.14f, makeColor(170, 130, 85), TEX_WOOD, TEX_WOOD); // 514 Tischzarge
+    for (int tl514 = 0; tl514 < 4; tl514++) addBoxTex(ix + 0.3f + ((tl514 & 1) ? 0.62f : -0.62f), iy - 1.1f + ((tl514 & 2) ? 0.40f : -0.40f), 0.0f, 0.09f, 0.09f, 0.60f, makeColor(150, 110, 70), TEX_WOOD, TEX_WOOD); // 514 Tischbein
     addCollisionBox(ix + 0.3f, iy - 1.1f, 1.8f, 1.4f);
     addBoxTex(ix + 2.7f, iy - 2.7f, 0.0f, 2.4f, 0.9f, 0.55f, makeColor(150, 175, 215), TEX_PLASTER, TEX_PLASTER); // 508 Sofa
     addBoxTex(ix + 2.7f, iy - 3.15f, 0.0f, 2.4f, 0.3f, 0.9f, makeColor(140, 165, 200), TEX_PLASTER, TEX_PLASTER); // 508 Sofaruecken
@@ -9745,7 +9784,10 @@ static void buildPrivHausInterior(const VillageBuilding *b) {
     addBoxTex(ix+3.56f,iy+.7f,1.74f,.43f,2.95f,.65f,makeColor(188,151,108),-1,TEX_WOOD);
     addGlowBox(ix+3.53f,iy+.7f,1.70f,.36f,2.78f,.04f,makeColor(252,215,156));
     addMeshInst(MESH_POT, ix - 1.3f, iy + 2.1f, 0.0f, 0.0f, 2.0f, 2.0f, 1.6f, 150, 170, 130, 30.0f);
-    addMeshInst(MESH_LAMP_FLOOR, ix + 1.7f, iy - 2.1f, 0.0f, 0.0f, 1.1f, 1.1f, 1.05f, 200, 190, 160, 30.0f);
+    addBoxTex(ix + 1.7f, iy - 2.1f, 0.0f, 0.34f, 0.34f, 0.05f, makeColor(90, 85, 80), TEX_METAL, TEX_METAL); // 514 Lampenfuss
+    addBoxTex(ix + 1.7f, iy - 2.1f, 0.05f, 0.05f, 0.05f, 1.30f, makeColor(120, 115, 110), TEX_METAL, TEX_METAL); // 514 Lampenschaft
+    addBoxTex(ix + 1.7f, iy - 2.1f, 1.35f, 0.42f, 0.42f, 0.30f, makeColor(250, 225, 175), TEX_PLASTER, TEX_PLASTER); // 514 Lampenschirm
+    addBoxTex(ix + 1.7f, iy - 2.1f, 1.65f, 0.30f, 0.30f, 0.05f, makeColor(210, 185, 140), TEX_PLASTER, TEX_PLASTER); // 514 Schirmkappe
     addBoxTex(ix - 1.8f, iy - 2.76f, 1.15f, 1.6f, 0.08f, 1.0f, makeColor(210, 140, 110), TEX_WOOD, TEX_PLASTER); // 508 Bild
     addBoxTex(ix + 1.2f, iy - 2.76f, 1.15f, 1.6f, 0.08f, 1.0f, makeColor(120, 175, 200), TEX_WOOD, TEX_PLASTER); // 508 Bild
 }
@@ -9818,18 +9860,18 @@ struct Shop476 {
         for(int side=-1;side<=1;side+=2) {
             float m=side*(half+.75f)*.5f, span=half-1.55f;
             float sill=kind==1?1.52f:.39f;
-            part(m,-.25f,sill,span,.13f,2.7f-sill,trim);
+            part(m,-.25f,sill,span,.13f,2.7f-sill,trim,TEX_STONE); // 514
             part(m,-.34f,sill+.09f,span-.2f,.07f,2.51f-sill,makeColor(114,159,171),-1,true);
             for(int j=-1;j<=1;j++)
-                part(m+j*span*.245f,-.395f,sill+.05f,.07f,.06f,2.6f-sill,trim);
-            part(side*1.01f,-.29f,0,.18f,.22f,2.78f,trim);
+                part(m+j*span*.245f,-.395f,sill+.05f,.07f,.06f,2.6f-sill,trim,TEX_STONE); // 514
+            part(side*1.01f,-.29f,0,.18f,.22f,2.78f,trim,TEX_STONE); // 514 Pfeiler
             if(kind==0) {
                 part(m,-.24f,5.25f,span,.12f,1.49f,silver);
                 part(m,-.32f,5.35f,span-.21f,.08f,1.27f,makeColor(108,149,164),-1,true);
                 part(m,-.38f,5.32f,.11f,.06f,1.34f,dark);
             }
         }
-        part(0,-.29f,2.55f,2.22f,.22f,.22f,trim);
+        part(0,-.29f,2.55f,2.22f,.22f,.22f,trim,TEX_STONE); // 514 Sturzbox
         if(full) part(0,-.19f,0,1.86f,.1f,2.52f,makeColor(67,100,112));
         if(kind==1) {
             part(0,-.26f,2.79f,width,.18f,3.8f,silver,TEX_METAL);
@@ -9866,7 +9908,7 @@ struct Shop476 {
         for(int i=-1;i<=1;i+=2) {
             float u=i*(full?6.f:2.f);
             part(u,0,.025f,1.22f,.92f,.14f,navy,TEX_METAL); // 508 A1 Sockel
-            part(u,0,.15f,.93f,.62f,1.83f,mint,TEX_METAL,false,full); // 508 A1 Pumpkoerper
+            part(u,0,.15f,.93f,.62f,1.83f,makeColor(255,135,35),TEX_METAL,false,full); // 514 Pumpenkoerper orange
             part(u,-.34f,1.15f,.76f,.09f,.64f,navy,TEX_METAL); // 508 A1 Anzeigeumfeld
             part(u,-.40f,1.43f,.52f,.05f,.24f,makeColor(187,231,222),-1,true);
             part(u+.52f,0,.39f,.095f,.27f,1.37f,navy,TEX_METAL); // 508 A1 Schlauchbox
@@ -10095,7 +10137,8 @@ static void buildVillageBuilding(const VillageBuilding *b) {
                    makeColor(148, 142, 128), TEX_STONE, -1);
         addBoxPTex(x, y, 0.0f, 3.4f, 3.4f, 0.35f, makeColor(150, 148, 140), 4,
                    makeColor(124, 122, 116), TEX_STONE, TEX_STONE);
-        addBoxTex(x, y, 0.35f, 2.6f, 2.6f, 0.16f, makeColor(150, 200, 220), TEX_PLASTER, -1); // 508 Wasser
+        addBoxTex(x, y, 0.35f, 2.6f, 2.6f, 0.16f, makeColor(70, 150, 245), TEX_PLASTER, -1); // 514 Wasser blau
+        addBoxTex(x, y, 0.51f, 1.7f, 1.7f, 0.015f, makeColor(140, 200, 250), TEX_PLASTER, -1); // 514 Wasser-Innenflaeche
         addBoxTex(x, y, 0.35f, 0.5f, 0.5f, 0.9f, makeColor(205, 200, 185), TEX_STONE, TEX_STONE); // 508 Brunnensaeule
         addBoxTex(x, y, 1.25f, 1.3f, 1.3f, 0.22f, makeColor(215, 210, 195), TEX_STONE, TEX_STONE); // 508 Brunnenkrone
         addCollisionBox(x, y, 3.4f, 3.4f);
@@ -10135,7 +10178,7 @@ static void buildVillageBuilding(const VillageBuilding *b) {
         float segW = (w - gap) * 0.5f;
         addWallBoxPTex(x - gap * 0.5f - segW * 0.5f, doorY, segW, wt, wh, wall, 7, wallB, TEX_BRICK);
         addWallBoxPTex(x + gap * 0.5f + segW * 0.5f, doorY, segW, wt, wh, wall, 7, wallB, TEX_BRICK);
-        addBox(x, doorY, 2.50f, gap + 0.24f, wt, wh - 2.50f, wallB); // Sturz ueber der 2,50-m-Tuer
+        addBoxTex(x, doorY, 2.50f, gap + 0.24f, wt, wh - 2.50f, wallB, TEX_BRICK, TEX_BRICK); // 514 Sturz Ziegel
     }
     addWallBoxPTex(x, otherY, w, wt, wh, wall, 7, wallB, TEX_BRICK);
     addWallBoxPTex(x - w * 0.5f, y, wt, d, wh, wall, 7, wallB, TEX_BRICK);
@@ -10294,8 +10337,10 @@ static void buildVillageBuilding(const VillageBuilding *b) {
         addCollisionBox(20.0f, -24.2f, 4.2f, 1.05f);
         static const RGBA goodsC[4] = {{200, 200, 205}, {220, 120, 40}, {90, 140, 190}, {150, 150, 155}};
         addBoxTex(17.2f, -23.8f, 0, 2.6f, 0.6f, 0.9f, wood, -1, TEX_WOOD);
-        addBox(16.6f, -23.8f, 0.9f, 0.7f, 0.45f, 0.45f, goodsC[1]);
-        addBox(18.0f, -23.8f, 0.9f, 0.7f, 0.45f, 0.45f, goodsC[2]);
+        addBoxTex(16.6f, -23.8f, 0.9f, 0.66f, 0.42f, 0.3f, goodsC[1], TEX_PLASTER, TEX_PLASTER); // 514 Waren
+        addBoxTex(16.6f, -23.8f, 1.2f, 0.7f, 0.44f, 0.07f, makeColor(150, 100, 60), TEX_WOOD, TEX_WOOD); // 514 Deckel
+        addBoxTex(18.0f, -23.8f, 0.9f, 0.66f, 0.42f, 0.3f, goodsC[2], TEX_PLASTER, TEX_PLASTER); // 514 Waren
+        addBoxTex(18.0f, -23.8f, 1.2f, 0.7f, 0.44f, 0.07f, makeColor(150, 100, 60), TEX_WOOD, TEX_WOOD); // 514 Deckel
         addCollisionBox(17.2f, -23.8f, 2.8f, 0.8f);
         gBuildOffX = 0.0f; gBuildOffY = 0.0f; // Tankstellen-Vorplatz bleibt aussen
         // Vorplatz, Saeulen, Dach, zwei Zapfsaeulen, Preisschild, Auto.
@@ -10592,8 +10637,8 @@ static int ccHostAddBox(void *ctx, float cx, float cy, float cz,
     ci = appendCpuBox(cen, ax0, ax1, ax2, hx, hy, hz, 0.0f,
                       makeColor(r, g, b));
     if (ci < 0) return -1;
-    cpuBoxes[ci].texTop = -1;
-    cpuBoxes[ci].texSide = -1;
+    cpuBoxes[ci].texTop = tex514ByForm(hx, hy, hz, r, g, b, glow); // 514
+    cpuBoxes[ci].texSide = cpuBoxes[ci].texTop; // 514
     cpuBoxes[ci].glow = glow ? 1 : 0;
     if (s_ccAddN522d2 >= 10 && s_ccAddN522d2 <= 15 && s_ccClockN522d2 < 6) {
         s_ccClock522d2[s_ccClockN522d2++] = ci; // 522d2: Kirchturm-Uhr am Altstand - kein Turm belegt (LoD2 10,64 m)
@@ -10766,8 +10811,8 @@ static int p29HostAddBox(void *ctx, float cx, float cy, float cz,
     ci = appendCpuBox(cen, ax0, ax1, ax2, hx, hy, hz, 0.0f,
                       makeColor(r, g, b));
     if (ci < 0) return -1;
-    cpuBoxes[ci].texTop = -1;
-    cpuBoxes[ci].texSide = -1;
+    cpuBoxes[ci].texTop = tex514ByForm(hx, hy, hz, r, g, b, glow); // 514
+    cpuBoxes[ci].texSide = cpuBoxes[ci].texTop; // 514
     cpuBoxes[ci].glow = glow ? 1 : 0;
     return ci;
 }
@@ -10896,8 +10941,8 @@ static int p33HostAddBox(void *ctx, float cx, float cy, float cz,
     ci = appendCpuBox(cen, ax0, ax1, ax2, hx, hy, hz, 0.0f,
                       makeColor(r, g, b));
     if (ci < 0) return -1;
-    cpuBoxes[ci].texTop = -1;
-    cpuBoxes[ci].texSide = -1;
+    cpuBoxes[ci].texTop = tex514ByForm(hx, hy, hz, r, g, b, glow); // 514
+    cpuBoxes[ci].texSide = cpuBoxes[ci].texTop; // 514
     cpuBoxes[ci].glow = glow ? 1 : 0;
     if (cx >= 37.5f && cx <= 42.5f && cy >= -44.2f && cy <= -42.2f) cpuBoxes[ci].hidden = 1; // 522d2: P33-Kirchenvorhof Altstand (40,-49.5) - neu am HES-01 gebaut
     return ci;
@@ -17301,7 +17346,12 @@ static void buildVillage() {
     addBoxTex(46.5f, -54.6f, 0, 0.14f, 0.14f, 2.3f, makeColor(120, 126, 132), TEX_METAL, TEX_METAL); // 508 Wartehaeuschen-Pfosten
     addBoxTex(49.5f, -54.6f, 0, 0.14f, 0.14f, 2.3f, makeColor(120, 126, 132), TEX_METAL, TEX_METAL); // 508
     addBoxTex(48.0f, -54.6f, 2.25f, 3.6f, 1.5f, 0.12f, makeColor(150, 160, 172), TEX_METAL, -1); // 508 Dach
-    addBoxTex(48.0f, -54.05f, 0.45f, 3.2f, 0.05f, 1.35f, makeColor(205, 212, 218), TEX_PLASTER, TEX_PLASTER); // 508 Rueckwand
+    addBoxTex(48.0f, -54.05f, 1.72f, 3.2f, 0.07f, 0.08f, makeColor(120, 126, 132), TEX_METAL, TEX_METAL); // 514 Rail oben
+    addBoxTex(48.0f, -54.05f, 0.45f, 3.2f, 0.07f, 0.08f, makeColor(120, 126, 132), TEX_METAL, TEX_METAL); // 514 Rail unten
+    addBoxTex(47.2f, -54.05f, 0.53f, 1.45f, 0.04f, 1.11f, makeColor(150, 190, 205), TEX_PLASTER, TEX_PLASTER); // 514 Glas links
+    addBoxTex(48.8f, -54.05f, 0.53f, 1.45f, 0.04f, 1.11f, makeColor(150, 190, 205), TEX_PLASTER, TEX_PLASTER); // 514 Glas rechts
+    addBoxTex(48.0f, -54.05f, 0.53f, 0.14f, 0.06f, 1.11f, makeColor(120, 126, 132), TEX_METAL, TEX_METAL); // 514 Mittelsteg
+    addBoxTex(48.0f, -54.10f, 0.68f, 1.15f, 0.03f, 0.80f, makeColor(238, 232, 215), TEX_PLASTER, TEX_PLASTER); // 514 Plakat
     for (int sl508 = 0; sl508 < 3; sl508++) // 508 Banklatten statt Klotz
         addBoxTex(48.0f, -54.85f + (float)sl508 * 0.13f, 0.45f, 2.8f, 0.09f, 0.06f, makeColor(205, 175, 130), TEX_WOOD, TEX_WOOD);
     addBoxTex(46.9f, -54.72f, 0, 0.08f, 0.34f, 0.45f, makeColor(120, 100, 75), TEX_WOOD, TEX_WOOD); // 508 Bankbeine
@@ -17316,7 +17366,12 @@ static void buildVillage() {
             addBoxTex(bx3 - 1.3f, by3, 0, 0.12f, 0.12f, 2.2f, makeColor(120, 126, 132), TEX_METAL, TEX_METAL);
             addBoxTex(bx3 + 1.3f, by3, 0, 0.12f, 0.12f, 2.2f, makeColor(120, 126, 132), TEX_METAL, TEX_METAL);
             addBoxTex(bx3, by3, 2.15f, 3.2f, 1.2f, 0.10f, makeColor(125, 175, 130), TEX_METAL, -1);
-            addBoxTex(bx3, by3 + bdir * 0.52f, 0.55f, 3.0f, 0.05f, 1.25f, makeColor(205, 212, 218), TEX_PLASTER, TEX_PLASTER);
+            addBoxTex(bx3, by3 + bdir * 0.52f, 1.72f, 3.0f, 0.07f, 0.08f, makeColor(120, 126, 132), TEX_METAL, TEX_METAL); // 514 Rail oben
+            addBoxTex(bx3, by3 + bdir * 0.52f, 0.50f, 3.0f, 0.07f, 0.08f, makeColor(120, 126, 132), TEX_METAL, TEX_METAL); // 514 Rail unten
+            addBoxTex(bx3 - 0.75f, by3 + bdir * 0.52f, 0.58f, 1.35f, 0.04f, 1.06f, makeColor(150, 190, 205), TEX_PLASTER, TEX_PLASTER); // 514 Glas links
+            addBoxTex(bx3 + 0.75f, by3 + bdir * 0.52f, 0.58f, 1.35f, 0.04f, 1.06f, makeColor(150, 190, 205), TEX_PLASTER, TEX_PLASTER); // 514 Glas rechts
+            addBoxTex(bx3, by3 + bdir * 0.52f, 0.58f, 0.14f, 0.06f, 1.06f, makeColor(120, 126, 132), TEX_METAL, TEX_METAL); // 514 Mittelsteg
+            addBoxTex(bx3, by3 + bdir * 0.50f, 0.72f, 1.15f, 0.03f, 0.78f, makeColor(238, 232, 215), TEX_PLASTER, TEX_PLASTER); // 514 Plakat
             for (int sl508 = 0; sl508 < 3; sl508++)
                 addBoxTex(bx3, by3 + bdir * 0.18f - bdir * 0.13f + bdir * (float)sl508 * 0.13f, 0.45f, 2.4f, 0.09f, 0.06f, makeColor(205, 175, 130), TEX_WOOD, TEX_WOOD);
             addBoxTex(bx3 - 1.0f, by3 + bdir * 0.18f, 0, 0.08f, 0.32f, 0.45f, makeColor(120, 100, 75), TEX_WOOD, TEX_WOOD);
@@ -18947,6 +19002,7 @@ static void blast488(int p) {
     lb494OnBlastAt(x,y); // 494-A2: Explosionslaerm an 494
     for (int j=pumpFirst488[p];j<pumpEnd488[p];j++) cpuBoxes[j].col=makeColor(50,44,40);
     luaEvent("pump_blast",p,2);
+    fx500Blast(x,y);
     hud486Message("Zapfsaeule explodiert",2.f);
 #ifdef WANTED490
     wanted490Event(W490_BLAST,x,y);
@@ -19010,6 +19066,7 @@ static int shoot488(float &damage) {
         Trace488 h=trace488(a+(j%2?1:-1)*((j+1)/2)*.048f,range);
         if (h.d>=range) continue;
         impact488[j].x=h.x;impact488[j].y=h.y;impact488[j].t=.19f;
+        fx500Impact(h.x,h.y,h.npc>=0);
         if (h.pump>=0 && burn488[h.pump]<0) pump=h.pump;
         if (h.npc>=0 && (target<0 || h.npc==target)) { target=h.npc;count++; }
     }
@@ -21421,10 +21478,11 @@ static void stepEntry489(float dt) {
     if(gameState!=GS_PLAY) { entering489=-1; hideDriver489(); return; }
     TrafficCar &c=trafficCars[entering489];
     bool occupied=entering489<numTrafficCars && !c.stolen;
+    if (h518dfEntrySkip518()) entryTime489 = 9.0f; // 518df: KREUZ/KREIS ueberspringt die Animation
     float t=(entryTime489+=dt), fx=cosf(c.angle),fy=sinf(c.angle);
     float rx=-fy*side489,ry=fx*side489;
-    float reach=ease489(t/.35f), pull=occupied?ease489((t-.35f)/.65f):0;
-    float seat=ease489((t-(occupied?1.0f:.35f))/.4f);
+    float reach=ease489(t/.18f), pull=occupied?ease489((t-.18f)/.33f):0; // 518df
+    float seat=ease489((t-(occupied?.51f:.18f))/.2f); // 518df
     float sep=1.48f+pull*.65f-seat*(1.15f+pull*.65f);
     { int dsi509 = side489 > 0 ? 1 : 0; // 509: Einstiegstuer oeffnen/schliessen
       c.doorTgt[dsi509] = 1.15f * reach * (1.0f - seat) + (occupied ? 0.45f * pull * (1.0f - seat) : 0.0f);
@@ -21432,7 +21490,7 @@ static void stepEntry489(float dt) {
     playerX=startX489+(c.x+fx*.38f+rx*sep-startX489)*reach;
     playerY=startY489+(c.y+fy*.38f+ry*sep-startY489)*reach;
     playerYaw=wrapYaw(startYaw489+wrapYaw(c.angle-side489*1.5708f-startYaw489)*reach+side489*seat*1.5708f);
-    if(occupied && t>.35f) {
+    if(occupied && t>.18f) { // 518df
         flee489=0;
         float out=.48f+pull*1.35f, back=.38f-pull*1.35f;
         dx489=c.x+fx*back+rx*out; dy489=c.y+fy*back+ry*out;
@@ -23783,6 +23841,7 @@ static void updateGame(float dt, float elapsed) {
         msgTtl -= dt;
         if (msgTtl < 0.0f) msgTtl = 0.0f;
     }
+    h518dfTick518(dt); // 518df
     {   // 512: naechste FIFO-Meldung zeigen, sobald die Karte abgelaufen ist
         H512Msg m512;
         bool can512 = !msgModal && !msgSticky && !pauseOpen && intro479 <= 0.0f
@@ -24048,15 +24107,16 @@ static void updateGame(float dt, float elapsed) {
         static float tagesTickT = 0.0f; // Arbeits-Tick beim Kanal (Hand-Sound)
         tagesTickT -= dt;
         if (tagesTickT <= 0.0f) { tagesTickT = 0.3f; audioTone(0); }
-        if (pressed & (uint32)sk::PADCIRCLE) {
+        if ((pressed & (uint32)sk::PADCIRCLE) || h518dfMove518()) { // 518df: Bewegung bricht ab wie KREIS
             printf("tageskreis channel cancelled station=%s prog=%.2f\n",
                    kTagesName[tagesChannel], tagesProg);
+            h518dfTagesSavedStation = tagesChannel; h518dfTagesSavedProg = tagesProg; // 518df: Fortschritt bleibt
             tagesChannel = -1;
-            tagesProg = 0.0f;
         } else if (tagesProg >= 1.0f) {
             int si = tagesChannel;
             tagesChannel = -1;
             tagesProg = 0.0f;
+            h518dfTagesSavedStation = -1; h518dfTagesSavedProg = 0.0f; // 518df
             completeTagesStation(si);
         }
     }
@@ -24096,6 +24156,7 @@ static void updateGame(float dt, float elapsed) {
     if (cool488>0) cool488-=dt;
     for (int p=0;p<2;p++) if (burn488[p]>=0 && burn488[p]<4) burn488[p]+=dt;
     for (int j=0;j<5;j++) if (impact488[j].t>0) impact488[j].t-=dt;
+    fx500Tick(dt);
     // COMBAT-EXPANSION Tick: Ausdauer/Combo-Fenster, Schocker-Ladung,
     // Guard/Parier (L2 im Kampf) und Ring-KI (Boxen/Messerduell).
     {
@@ -24550,8 +24611,7 @@ static void updateGame(float dt, float elapsed) {
         int q = 0;
         while (label[q] && p < 43) { line2[p] = label[q]; p++; q++; }
         line2[p] = 0;
-        showMsg("WARNUNG: NICHT AUF MENSCHEN ZIELEN", line2,
-                "WAFFE SENKEN", "", 255, 80, 80, 0.6f, false);
+        h518dfAimShow518(line2 + 6); // 518df: Einblendung statt showMsg-Karte (keine Warteschlange)
         if (aimTargetIdx != prevAimTarget) {
             printf("aim warning target=%s\n", label);
             audioTone(2);
@@ -24663,6 +24723,7 @@ static void updateGame(float dt, float elapsed) {
             playerAmmo = consumeRound(playerAmmo);
             vmRecoilT = 0.18f;   // Ego-Pistole tritt beim Schuss zurueck
             vmMuzzleT = 0.07f;   // Muendungsblitz im Viewmodel
+            fx500Muzzle(playerX+cosf(playerYaw)*.95f,playerY+sinf(playerYaw)*.95f,1.45f);
             sfxPlay(SFX_SHOT);   // Schussknall aus der synthetisierten Bank
             printf("shot fired ammo=%d sound=shot muzzle=1\n", playerAmmo);
             fflush(stdout);
@@ -25034,7 +25095,7 @@ static void updateGame(float dt, float elapsed) {
     potatoChannel = false;
     if (potatoActive && !comicActive && !drivingBulli
         && paperChannelNpc < 0 && tagesChannel < 0
-        && (buttons & (uint32)sk::PADSQUARE) && nearKitchenSpot()) {
+        && (buttons & (uint32)sk::PADSQUARE) && !h518dfMove518() && nearKitchenSpot()) { // 518df: Stick-Bewegung bricht ab (potatoProg bleibt)
         potatoChannel = true;
         potatoHeld = true;
         potatoProg += dt / potatoSecondsForLv(peelerLv);
@@ -25484,7 +25545,7 @@ static void updateGame(float dt, float elapsed) {
                         "", "", 200, 220, 160, 2.0f, false);
             } else {
                 tagesChannel = nearStation;
-                tagesProg = 0.0f;
+                tagesProg = (h518dfTagesSavedStation == nearStation) ? h518dfTagesSavedProg : 0.0f; // 518df
                 printf("tageskreis channel start station=%s\n",
                        kTagesName[nearStation]);
                 missionVoiceStart(0); // erster Tageskreis-Kanal: Start
@@ -30539,48 +30600,666 @@ static int px474[total474], py474[total474]; // 497-PKTINT: je Vertex einmal
         emitMeshProxyLod(m);
     }
 }
-// Depth-tested camera-facing fans; same clipping and soft cap as world geometry.
-static void flare488(float x,float y,float z,float w,float h,int r,int g,int b) {
-    float pos[3]={x,y,z},c[3],n[3]={0,0,-1};
-    toView(pos,c);
-    if (c[2]<.16f) return;
-    float a[3]={c[0]-w,c[1],c[2]},d[3]={c[0]+w,c[1],c[2]};
-    float top[3]={c[0]+w*.2f,c[1]+h,c[2]},bottom[3]={c[0],c[1]-h*.7f,c[2]};
-    pushTriView(a,top,d,n,r,g,b); pushTriView(a,d,bottom,n,r,g,b);
+// 500-effekte: PS2-Partikelsystem (ersetzt die 488-Flammenpolygone).
+// Pool mit fester Obergrenze, kompaktes Array mit Swap-Entfernung, je
+// Bild nach Tiefe sortiert (normal alpha far->near, dann additiv).
+// Alle Sprites aus EINEM 128x128-Atlas (TEX_FX, 4x4 Zellen a 32 px),
+// prozedural in fx500Pixel erzeugt und in uploadTextures geladen.
+// Es wird bewusst NICHT in cpuTris geschrieben: die Partikel gehen als
+// eigener Alpha-/Additiv-Pass nach der opaken Szene mit GS-Z-Test
+// (ZMSK=1) in gifPkt, ihre Dreieckszahl klaut kein Weltbudget.
+struct Tex502Desc; // nur fuer die 502-Fill-Signatur unten (dort definiert)
+static unsigned int floatBits(float f);
+static bool emitTex0Switch(qword_t **pq, int tex);
+static u64 *emitPrimStartDirect(qword_t *q, const prim_t *prim, const color_t *color);
+static qword_t *emitPrimEndDirect(qword_t *pkt, u64 *dw, int nreg);
+
+// ---- Sprite-Atlas-Pixel (128x128, Zelle 32 px, Indizes s. u.) ----
+static unsigned int fx500Hash(int x, int y, int seed) {
+    unsigned int h = (unsigned int)(x * 374761393 + y * 668265263 + seed * 2246822519);
+    h = (h ^ (h >> 13)) * 1274126177u;
+    return h ^ (h >> 16);
 }
-static void effects488() {
-    for (int j=0;j<5;j++) if (impact488[j].t>0) {
-        float t=.19f-impact488[j].t;
-        for (int i=0;i<5;i++) {
-            float a=i*2.4f;
-            flare488(impact488[j].x+t*cosf(a),impact488[j].y+t*sinf(a),
-                     1.07f+t*(i-1)-5*t*t,.014f,.055f,255,194+i*11,95);
+static float fx500Noise(int x, int y, int seed) {
+    return (float)(fx500Hash(x, y, seed) & 255u) * (1.0f / 255.0f);
+}
+static float fx500Clamp01(float v) { return v < 0.0f ? 0.0f : (v > 1.0f ? 1.0f : v); }
+// Zellen: 0 weiche Scheibe, 1 Rauchwolke, 2 Feuer klein, 3 Feuer gross,
+// 4 Feuer zerfasernd, 5 Stern (Muendung/Funke), 6 Funkenstrich,
+// 7 dichter Rauch, 8 Ring (Staub/Regen), 9 Splitter, 10 Glutnebel,
+// 11 Tropfenstrich, 12 Spritzer (Treffer), 13 Blitzstern, 14 Schwade,
+// 15 leer. RGB fast weiss (Vertex-Tint faerbt), Feuer mit Farbverlauf.
+static void fx500Pixel(int x, int y, int *r, int *g, int *b, int *a) {
+    int cell = (y >> 5) * 4 + (x >> 5);
+    float px = (float)(x & 31) - 15.5f, py = (float)(y & 31) - 15.5f;
+    float dx = px * (1.0f / 16.0f), dy = py * (1.0f / 16.0f);
+    float d = sqrtf(dx * dx + dy * dy);
+    float soft = fx500Clamp01(1.0f - d);
+    float sm = soft * soft * (3.0f - 2.0f * soft);
+    float ang = atan2f(dy, dx);
+    int sect = (int)((ang + 3.14159265f) * 2.5464791f); // 16 Sektoren
+    float sNoise = fx500Noise(x >> 2, y >> 2, cell * 3 + 1) * 0.65f
+                 + fx500Noise(x >> 1, y >> 1, cell * 5 + 7) * 0.35f;
+    float bright = 255.0f, alpha = 0.0f;
+    int cr = 255, cg = 255, cb = 255;
+    if (cell == 0) {                    // weiche Scheibe
+        alpha = sm * 255.0f;
+    } else if (cell == 1 || cell == 7 || cell == 14) { // Rauchwolken
+        float rad = cell == 14 ? 0.92f : 0.78f;
+        float edge = fx500Clamp01((rad - d) * 3.2f + (sNoise - 0.5f) * 1.1f);
+        float dens = cell == 7 ? 0.95f : (cell == 14 ? 0.55f : 0.8f);
+        alpha = edge * (0.35f + 0.65f * sm) * dens * 255.0f;
+        if (cell == 14) alpha *= fx500Clamp01(1.15f - fabsf(dx) * 1.3f);
+    } else if (cell >= 2 && cell <= 4) { // Feuer: unten breit, oben schmal
+        float up = fx500Clamp01(0.75f - dy * 0.5f); // 1 oben (dy=-1) .. 0.25 unten
+        float wob = (fx500Noise(sect, cell * 11, 31) - 0.5f) * 0.55f;
+        float rx = (0.86f + wob) * (1.0f - up * 0.45f) * (cell == 3 ? 1.05f : 1.0f);
+        float cenY = 15.0f;
+        float ed = sqrtf((px / (rx * 16.0f)) * (px / (rx * 16.0f))
+                         + ((float)(y & 31) - cenY) * ((float)(y & 31) - cenY) / (14.5f * 14.5f));
+        float core = fx500Clamp01(1.0f - ed);
+        float rag = cell == 4 ? (0.45f + 0.55f * sNoise) : (0.75f + 0.25f * sNoise);
+        alpha = core * core * rag * 255.0f * 1.75f;
+        float hot = fx500Clamp01(1.0f - ed * 1.15f);
+        cr = 225 + (int)(30.0f * hot); cg = (int)(70.0f + 185.0f * hot * hot);
+        cb = (int)(8.0f + 150.0f * hot * hot * hot);
+        if (cell == 4) alpha *= 0.72f;
+    } else if (cell == 5 || cell == 13) { // Sterne
+        float sx = fx500Clamp01(1.0f - fabsf(dy) * 2.6f) * fx500Clamp01(1.0f - fabsf(dx) * 0.9f);
+        float sy = fx500Clamp01(1.0f - fabsf(dx) * 2.6f) * fx500Clamp01(1.0f - fabsf(dy) * 0.9f);
+        float spike = fabsf(sinf(ang * 3.0f));
+        float star = cell == 13 ? fmaxf(sx, sy) * (0.45f + 0.55f * spike) : fmaxf(sx, sy);
+        alpha = fmaxf(sm, star * (cell == 13 ? 0.85f : 1.0f)) * 255.0f;
+        cr = 255; cg = 235; cb = 190;
+    } else if (cell == 6) {             // Funkenstrich (waagerecht, Rot. im Quad)
+        alpha = fx500Clamp01(1.0f - fabsf(dy) * 6.5f) * fx500Clamp01(1.0f - fabsf(dx) * 1.1f) * 255.0f;
+        cr = 255; cg = 205; cb = 120;
+    } else if (cell == 8) {             // Ring
+        float chunk = 0.55f + 0.45f * fx500Noise(sect, 3, 77);
+        alpha = fx500Clamp01(1.0f - fabsf(d - 0.72f) * 5.0f) * chunk * 255.0f;
+    } else if (cell == 9) {             // Splitter (eckige Silhouette)
+        float lim = 0.55f + 0.42f * fx500Noise(sect, 9, 123);
+        alpha = fx500Clamp01((lim - d) * 14.0f + 0.5f) * 255.0f;
+        bright = 215.0f;
+    } else if (cell == 10) {            // Glutnebel (outen weich)
+        float t = fx500Clamp01(1.0f - d * d);
+        alpha = t * 255.0f;
+    } else if (cell == 11) {            // Tropfenstrich (senkrecht)
+        alpha = fx500Clamp01(1.0f - fabsf(dx) * 6.0f) * fx500Clamp01(1.0f - fabsf(dy) * 1.05f) * 255.0f;
+        cr = 205; cg = 225; cb = 255;
+    } else if (cell == 12) {            // Spritzer: drei Kleckse
+        float a1 = fx500Clamp01(1.0f - sqrtf((px + 3.0f) * (px + 3.0f) + (py + 2.0f) * (py + 2.0f)) * (1.0f / 7.0f));
+        float a2 = fx500Clamp01(1.0f - sqrtf((px - 5.0f) * (px - 5.0f) + (py - 3.0f) * (py - 3.0f)) * (1.0f / 4.5f));
+        float a3 = fx500Clamp01(1.0f - sqrtf((px - 1.0f) * (px - 1.0f) + (py - 7.0f) * (py - 7.0f)) * (1.0f / 3.0f));
+        alpha = fmaxf(a1, fmaxf(a2, a3)) * 255.0f;
+    }
+    *r = (int)(cr * bright / 255.0f); *g = (int)(cg * bright / 255.0f);
+    *b = (int)(cb * bright / 255.0f); *a = (int)(fx500Clamp01(alpha / 255.0f) * 255.0f);
+    if (alpha < 0.0f) *a = 0;
+}
+
+// 502-Cache-Fill fuer TEX_FX (Signatur wie tex502FillUnused; im
+// 469+488-Build ungenutzt, dort laedt uploadTextures den Atlas direkt).
+static void fx500Fill502(Tex502Desc *d, unsigned int *px) {
+    (void)d;
+    for (int p = 0; p < 64 * 64; p++) {
+        int fr, fg, fb, fa;
+        fx500Pixel(((p & 63) << 1) + 1, ((p >> 6) << 1) + 1, &fr, &fg, &fb, &fa);
+        unsigned int aGs = (unsigned int)((fa * 128) / 255);
+        px[p] = (aGs << 24) | ((unsigned int)fb << 16) |
+                ((unsigned int)fg << 8) | (unsigned int)fr;
+    }
+}
+
+// ---- Partikel-Pool (feste Obergrenze, kompakt, Swap-Entfernung) ----
+enum Fx500Kind { FX500_PUFF = 0, FX500_FIRE = 1, FX500_SPARK = 2, FX500_DEBRIS = 3,
+                 FX500_GROUND = 4, FX500_MUZZLE = 5, FX500_RING = 6, FX500_BLOOD = 7 };
+struct Fx500P {
+    float x, y, z, vx, vy, vz;
+    float age, life, size0, size1, rot, rotV, aspect;
+    int cellA, cellB, cellC;
+    int r, g, b, alpha;
+    int kind, blend;                  // 1 normal alpha, 2 additiv
+    float grav, drag, rise, bounce;
+};
+static const int kFx500Max = 240;
+static Fx500P fx500Pool[kFx500Max];
+int fx500Alive = 0; // extern in den Deklarationen oben (QA/Tick-Zugriff)
+static unsigned int fx500Rng = 123456789u;
+int fx500StatSpawn = 0, fx500StatBlast = 0, fx500StatMuzzle = 0, fx500StatImpact = 0;
+static float fx500SmokeAcc = 0.0f, fx500FlameAcc = 0.0f, fx500DustAcc = 0.0f;
+static float fx500ExhAcc = 0.0f, fx500RainAcc = 0.0f, fx500StreakAcc = 0.0f;
+static float fx500ShakeT = 0.0f, fx500ShakeAmp = 0.0f;
+struct Fx500Flash { float x, y, z, radius, inten, t, dur; };
+static Fx500Flash fx500Flashes[2];
+static float fx500Rnd() { // deterministischer LCG, EE-billig
+    fx500Rng = fx500Rng * 1664525u + 1013904223u;
+    return (float)(fx500Rng >> 8) * (1.0f / 16777216.0f);
+}
+static float fx500RndR(float lo, float hi) { return lo + (hi - lo) * fx500Rnd(); }
+#ifndef FX500_HOST_TEST
+static void tex502RegisterCustom(int, int, int, void (*)(Tex502Desc *, unsigned int *), int); // 502: Definition weiter unten in der Datei
+static int tex502UploadNow(int); // 500-A3-Guard (Integrator-Shim): Definition weiter unten
+#endif
+static Fx500P *fx500New(int kind) {
+#ifndef FX500_HOST_TEST
+    {   // Lazy-Init: TEX_FX erst beim ersten Spawn registrieren.
+        // Boot/Warmup bleibt frei von Atlas-Upload und Cache-Belegung;
+        // ohne aktiven Effekt kostet 500 damit 0 ms.
+        static bool fxReady500 = false;
+        if (!fxReady500) {
+            fxReady500 = true;
+            tex502RegisterCustom(TEX_FX, 64, 64, fx500Fill502, 0);
         }
     }
-    for (int p=0;p<2;p++) {
-        float t=burn488[p]; if (t<0 || t>=4) continue;
-        float x=pumpX488[p],y=pumpY488[p];
-        if (t<.45f) for (int i=0;i<20;i++) {
-            float a=.314159f*i,r=8*t;
-            flare488(x+r*cosf(a),y+r*sinf(a),.18f+.3f*t,.08f+t,.08f,255,183,82);
+#endif
+    Fx500P *p;
+    if (fx500Alive < kFx500Max) {
+        p = &fx500Pool[fx500Alive++];
+    } else { // voll: aeltestes Partikel (max. Altersquote) ersetzen
+        int best = 0; float bestQ = -1.0f;
+        for (int i = 0; i < kFx500Max; i++) {
+            float q = fx500Pool[i].life > 0.0f ? fx500Pool[i].age / fx500Pool[i].life : 1.0f;
+            if (q > bestQ) { bestQ = q; best = i; }
         }
-        for (int i=0;i<26;i++) {
-            float a=2.4f*i,f=fmodf(i*.37f+t*(i<14?1.7f:.72f),1.f);
-            float hot=fmaxf(0.f,1.f-t*1.25f),fade=fminf(1.f,(4-t)*.8f);
-            float r=(.18f+f*.42f+hot*.85f)*fade;
-            float dx=x+cosf(a)*r,dy=y+sinf(a)*r;
-            if (i<14 && t<3.f) {
-                float s=(.18f+.25f*(1-f)+.6f*hot)*fade;
-                flare488(dx,dy,.45f+f*(1.55f+hot),s,s*1.65f,255,220-(int)(f*156),38);
-            } else {
-                int grey=60+(int)(f*66);
-                float s=(.28f+f*.5f)*fade;
-                flare488(dx+f*.7f,dy,1.3f+f*3.4f,s,s*1.35f,grey,grey-4,grey-8);
+        p = &fx500Pool[best];
+    }
+    memset(p, 0, sizeof(Fx500P));
+    p->kind = kind; p->aspect = 1.0f; p->r = p->g = p->b = 255; p->alpha = 255;
+    p->cellA = 0; p->cellB = -1; p->cellC = -1; p->life = 1.0f;
+    fx500StatSpawn++;
+    return p;
+}
+static void fx500FlashAdd(float x, float y, float z, float radius, float inten, float dur) {
+    int slot = 0;
+    if (fx500Flashes[0].t > 0.0f && fx500Flashes[1].t <= 0.0f) slot = 1;
+    else if (fx500Flashes[0].t > 0.0f && fx500Flashes[0].inten < fx500Flashes[1].inten) slot = 0;
+    else if (fx500Flashes[1].t > 0.0f && fx500Flashes[1].inten <= fx500Flashes[0].inten) slot = 1;
+    Fx500Flash &f = fx500Flashes[slot];
+    f.x = x; f.y = y; f.z = z; f.radius = radius; f.inten = inten; f.t = dur; f.dur = dur;
+}
+static void fx500Reset() {
+    fx500Alive = 0; fx500ShakeT = 0.0f; fx500ShakeAmp = 0.0f;
+    fx500SmokeAcc = fx500FlameAcc = fx500DustAcc = 0.0f;
+    fx500ExhAcc = fx500RainAcc = fx500StreakAcc = 0.0f;
+    fx500Flashes[0].t = fx500Flashes[1].t = 0.0f;
+    fx500Rng = 123456789u;
+}
+// Kleine Rauchwolke (Zellen 7 -> 1), normal alpha.
+static Fx500P *fx500SmokePuff(float x, float y, float z, float vx, float vy, float vz,
+                           float life, float s0, float s1, int grey, int alpha) {
+    Fx500P *p = fx500New(FX500_PUFF);
+    p->x = x; p->y = y; p->z = z; p->vx = vx; p->vy = vy; p->vz = vz;
+    p->life = life; p->size0 = s0; p->size1 = s1;
+    p->cellA = 7; p->cellB = 1; p->cellC = 1;
+    p->r = grey; p->g = grey - 3 > 0 ? grey - 3 : grey; p->b = grey - 7 > 0 ? grey - 7 : grey;
+    p->alpha = alpha; p->blend = 1; p->drag = 0.8f; p->rise = 0.35f;
+    p->rot = fx500RndR(0.0f, 6.2831853f); p->rotV = fx500RndR(-0.5f, 0.5f);
+    return p;
+}
+// Feuerpartikel (Zellen 2 -> 3 -> 4), additiv.
+static void fx500FirePuff(float x, float y, float z, float vx, float vy, float vz,
+                          float life, float s0, float s1, int alpha) {
+    Fx500P *p = fx500New(FX500_FIRE);
+    p->x = x; p->y = y; p->z = z; p->vx = vx; p->vy = vy; p->vz = vz;
+    p->life = life; p->size0 = s0; p->size1 = s1;
+    p->cellA = 2; p->cellB = 3; p->cellC = 4;
+    p->r = 255; p->g = 214; p->b = 150;
+    p->alpha = alpha; p->blend = 1; p->drag = 1.4f; p->rise = 0.6f;
+    p->rot = fx500RndR(0.0f, 6.2831853f); p->rotV = fx500RndR(-1.6f, 1.6f);
+}
+// Funke: schmaler Strich, additiv, Schwerkraft, ein Bodensprung.
+static void fx500Spark(float x, float y, float z, float vx, float vy, float vz, float life) {
+    Fx500P *p = fx500New(FX500_SPARK);
+    p->x = x; p->y = y; p->z = z; p->vx = vx; p->vy = vy; p->vz = vz;
+    p->life = life; p->size0 = 0.10f; p->size1 = 0.05f;
+    p->cellA = 6; p->aspect = 2.8f;
+    p->r = 255; p->g = 196; p->b = 96; p->alpha = 255; p->blend = 1;
+    p->grav = 5.5f; p->drag = 0.25f; p->bounce = 0.35f;
+    p->rot = fx500RndR(0.0f, 3.14159265f); p->rotV = fx500RndR(-9.0f, 9.0f);
+}
+static void fx500Blast(float x, float y) {
+    fx500StatBlast++;
+    fx500FlashAdd(x, y, 1.1f, 13.0f, 1.0f, 0.22f);
+    float pd = sqrtf((playerX - x) * (playerX - x) + (playerY - y) * (playerY - y));
+    fx500ShakeT = 0.38f;
+    fx500ShakeAmp = fx500Clamp01(2.2f / (pd + 1.5f)) * 0.14f + 0.015f;
+    // Kern: Blitzstern + Glutnebel + Bodenlicht (echte ebene Scheibe).
+    Fx500P *p = fx500New(FX500_MUZZLE);
+    p->x = x; p->y = y; p->z = 1.38f; p->life = 0.13f; p->size0 = 1.6f; p->size1 = 2.5f;
+    p->cellA = 13; p->cellB = 5; p->r = 255; p->g = 226; p->b = 170;
+    p->alpha = 230; p->blend = 1;
+    p = fx500New(FX500_PUFF);
+    p->x = x; p->y = y; p->z = 1.38f; p->life = 0.24f; p->size0 = 0.8f; p->size1 = 2.0f;
+    p->cellA = 10; p->r = 255; p->g = 186; p->b = 104; p->alpha = 255; p->blend = 1;
+    p = fx500New(FX500_GROUND);
+    p->x = x; p->y = y; p->z = 0.07f; p->life = 0.55f; p->size0 = 1.4f; p->size1 = 4.6f;
+    p->cellA = 10; p->r = 255; p->g = 150; p->b = 66; p->alpha = 175; p->blend = 1;
+    for (int i = 0; i < 12; i++) { // Feuerball
+        float a = fx500RndR(0.0f, 6.2831853f), sp = fx500RndR(0.4f, 2.2f);
+        fx500FirePuff(x, y, fx500RndR(0.95f, 1.55f), cosf(a) * sp, sinf(a) * sp,
+                      fx500RndR(0.8f, 2.6f), fx500RndR(0.35f, 0.75f), 0.40f, 1.05f, 255);
+    }
+    for (int i = 0; i < 6; i++) { // heisser Kern
+        float a = fx500RndR(0.0f, 6.2831853f);
+        fx500FirePuff(x, y, 1.30f, cosf(a) * 0.5f, sinf(a) * 0.5f, fx500RndR(0.5f, 1.3f),
+                      fx500RndR(0.18f, 0.3f), 0.30f, 0.85f, 255);
+    }
+    for (int i = 0; i < 20; i++) { // Funkenregen
+        float a = fx500RndR(0.0f, 6.2831853f), sp = fx500RndR(2.5f, 6.5f);
+        fx500Spark(x, y, fx500RndR(0.5f, 1.2f), cosf(a) * sp, sinf(a) * sp,
+                   fx500RndR(1.5f, 5.0f), fx500RndR(0.3f, 0.7f));
+    }
+    for (int i = 0; i < 12; i++) { // Truemmer/Splitter
+        float a = fx500RndR(0.0f, 6.2831853f), sp = fx500RndR(1.5f, 4.5f);
+        Fx500P *d = fx500New(FX500_DEBRIS);
+        d->x = x; d->y = y; d->z = fx500RndR(0.4f, 1.0f);
+        d->vx = cosf(a) * sp; d->vy = sinf(a) * sp; d->vz = fx500RndR(2.0f, 5.5f);
+        d->life = fx500RndR(0.7f, 1.3f); d->size0 = fx500RndR(0.07f, 0.16f); d->size1 = d->size0;
+        d->cellA = 9; d->r = 150; d->g = 122; d->b = 96; d->alpha = 255; d->blend = 1;
+        d->grav = 9.8f; d->drag = 0.15f; d->bounce = 0.3f;
+        d->rot = fx500RndR(0.0f, 6.2831853f); d->rotV = fx500RndR(-12.0f, 12.0f);
+    }
+    for (int i = 0; i < 6; i++) { // Druckstaub am Boden
+        float a = fx500RndR(0.0f, 6.2831853f), sp = fx500RndR(2.0f, 3.5f);
+        Fx500P *d2 = fx500New(FX500_PUFF);
+        d2->x = x; d2->y = y; d2->z = 0.3f;
+        d2->vx = cosf(a) * sp; d2->vy = sinf(a) * sp; d2->vz = fx500RndR(0.1f, 0.5f);
+        d2->life = fx500RndR(0.5f, 0.9f); d2->size0 = 0.45f; d2->size1 = 1.3f;
+        d2->cellA = 1; d2->cellB = 1; d2->r = 196; d2->g = 172; d2->b = 138;
+        d2->alpha = 115; d2->blend = 1; d2->drag = 1.6f; d2->rise = 0.1f;
+        d2->rot = fx500RndR(0.0f, 6.2831853f); d2->rotV = fx500RndR(-0.8f, 0.8f);
+    }
+    for (int i = 0; i < 6; i++) // Startwolke der Rauchsaule (Tick fuellt nach)
+        fx500SmokePuff(x + fx500RndR(-0.3f, 0.3f), y + fx500RndR(-0.3f, 0.3f), fx500RndR(1.0f, 1.6f),
+                       fx500RndR(-0.2f, 0.5f), fx500RndR(-0.2f, 0.2f), fx500RndR(0.8f, 1.6f),
+                       fx500RndR(2.8f, 4.2f), 0.75f, 2.6f, 102, 118);
+}
+static void fx500Muzzle(float x, float y, float z) {
+    fx500StatMuzzle++;
+    float fx = cosf(playerYaw), fy = sinf(playerYaw);
+    Fx500P *p = fx500New(FX500_MUZZLE);
+    p->x = x; p->y = y; p->z = z; p->life = 0.07f; p->size0 = 0.26f; p->size1 = 0.40f;
+    p->cellA = 13; p->cellB = 5; p->r = 255; p->g = 214; p->b = 132;
+    p->alpha = 240; p->blend = 1; p->rot = fx500RndR(0.0f, 3.14159265f);
+    for (int i = 0; i < 3; i++) {
+        float a = playerYaw + fx500RndR(-0.3f, 0.3f), sp = fx500RndR(2.0f, 4.0f);
+        fx500Spark(x, y, z, cosf(a) * sp, sinf(a) * sp, fx500RndR(-0.3f, 0.8f), fx500RndR(0.12f, 0.25f));
+    }
+    fx500SmokePuff(x, y, z + 0.05f, fx * 0.6f, fy * 0.6f, 0.45f, 0.7f, 0.14f, 0.42f, 150, 85);
+    fx500FlashAdd(x, y, z, 4.5f, 0.45f, 0.08f);
+}
+static void fx500Impact(float x, float y, bool figure) {
+    fx500StatImpact++;
+    float z = figure ? 1.05f : 1.07f;
+    if (figure) { // dezenter Treffer: Spritzer + Staub, kein Feuerwerk
+        for (int i = 0; i < 3; i++) {
+            Fx500P *p = fx500New(FX500_BLOOD);
+            p->x = x; p->y = y; p->z = z + fx500RndR(-0.15f, 0.25f);
+            p->vx = fx500RndR(-0.5f, 0.5f); p->vy = fx500RndR(-0.5f, 0.5f); p->vz = fx500RndR(-0.2f, 0.4f);
+            p->life = fx500RndR(0.25f, 0.4f); p->size0 = 0.16f; p->size1 = 0.30f;
+            p->cellA = 12; p->r = 148; p->g = 34; p->b = 30; p->alpha = 205; p->blend = 1;
+            p->drag = 2.0f; p->rot = fx500RndR(0.0f, 6.2831853f);
+        }
+        fx500SmokePuff(x, y, z, 0.0f, 0.0f, 0.25f, 0.45f, 0.14f, 0.4f, 175, 80);
+    } else { // Wand: Staubwolke + Funken + Staubring
+        for (int i = 0; i < 3; i++) {
+            float a = fx500RndR(0.0f, 6.2831853f), sp = fx500RndR(0.3f, 0.9f);
+            Fx500P *sp2 = fx500SmokePuff(x, y, z, cosf(a) * sp, sinf(a) * sp, fx500RndR(0.1f, 0.6f),
+                           fx500RndR(0.35f, 0.55f), 0.16f, 0.5f, 188, 125);
+            sp2->r = 192; sp2->g = 170; sp2->b = 138; // Wandstaub warm statt grau
+        }
+        for (int i = 0; i < 3; i++) {
+            float a = fx500RndR(0.0f, 6.2831853f), sp = fx500RndR(0.8f, 2.2f);
+            fx500Spark(x, y, z, cosf(a) * sp, sinf(a) * sp, fx500RndR(0.2f, 1.4f), fx500RndR(0.15f, 0.35f));
+        }
+        Fx500P *p = fx500New(FX500_RING);
+        p->x = x; p->y = y; p->z = z; p->life = 0.3f; p->size0 = 0.28f; p->size1 = 0.8f;
+        p->cellA = 8; p->r = 196; p->g = 176; p->b = 144; p->alpha = 105; p->blend = 1;
+    }
+}
+
+// ---- Tick: Integration, Nachbrand, Bulli-Staub/Abgas, Regen ----
+static void fx500Tick(float dt) {
+    if (dt <= 0.0f) return;
+    if (dt > 0.05f) dt = 0.05f;
+    for (int f = 0; f < 2; f++) if (fx500Flashes[f].t > 0.0f) fx500Flashes[f].t -= dt;
+    if (fx500ShakeT > 0.0f) fx500ShakeT -= dt;
+    for (int i = 0; i < fx500Alive; i++) {
+        Fx500P &p = fx500Pool[i];
+        p.age += dt;
+        if (p.age >= p.life) {
+            fx500Alive--;
+            if (i != fx500Alive) fx500Pool[i] = fx500Pool[fx500Alive];
+            i--;
+            continue;
+        }
+        float dr = 1.0f / (1.0f + p.drag * dt);
+        p.vx *= dr; p.vy *= dr; p.vz *= dr;
+        p.vz -= p.grav * dt;
+        p.vz += p.rise * dt;
+        if (p.kind == FX500_PUFF) p.vx += 0.35f * dt * 0.4f; // leichter Wind +x
+        p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt;
+        p.rot += p.rotV * dt;
+        if (p.bounce > 0.0f && p.z < 0.09f && p.vz < 0.0f) {
+            p.z = 0.09f; p.vz = -p.vz * p.bounce; p.vx *= 0.65f; p.vy *= 0.65f; p.bounce *= 0.5f;
+        }
+        if (p.z < 0.04f) p.z = 0.04f;
+    }
+    // Nachbrand an brennenden Saeulen: Rauchsaule + kurze Flammen.
+    for (int pi = 0; pi < 2; pi++) {
+        if (burn488[pi] < 0.0f || burn488[pi] >= 3.2f) continue;
+        fx500SmokeAcc += dt * 7.0f;
+        while (fx500SmokeAcc >= 1.0f) {
+            fx500SmokeAcc -= 1.0f;
+            fx500SmokePuff(pumpX488[pi] + fx500RndR(-0.3f, 0.3f), pumpY488[pi] + fx500RndR(-0.3f, 0.3f),
+                           fx500RndR(1.1f, 1.7f), fx500RndR(-0.15f, 0.45f), fx500RndR(-0.15f, 0.15f),
+                           fx500RndR(1.1f, 1.8f), fx500RndR(3.0f, 4.5f), 0.7f, 2.8f, 98, 112);
+        }
+        if (burn488[pi] < 1.1f) {
+            fx500FlameAcc += dt * 10.0f;
+            while (fx500FlameAcc >= 1.0f) {
+                fx500FlameAcc -= 1.0f;
+                fx500FirePuff(pumpX488[pi], pumpY488[pi], fx500RndR(1.0f, 1.55f),
+                              fx500RndR(-0.3f, 0.3f), fx500RndR(-0.3f, 0.3f), fx500RndR(1.0f, 2.0f),
+                              fx500RndR(0.25f, 0.45f), 0.34f, 1.0f, 200);
             }
         }
-        if (t<.32f) flare488(x,y,1.05f,1.25f-3*t,1.6f-4*t,255,245,177);
+    }
+    // Bulli: Staub an den Hinterraedern + Abgas am Auspuff (rechts hinten).
+    if (drivingBulli && bulliTank > 0.0f) {
+        float fwdx = cosf(bulliYaw), fwdy = sinf(bulliYaw);
+        float rgtx = -fwdy, rgty = fwdx;
+        float spd = fabsf(bulliSpeed);
+        fx500DustAcc += dt * spd * 2.0f;
+        while (fx500DustAcc >= 1.0f) {
+            fx500DustAcc -= 1.0f;
+            float side = fx500Rnd() < 0.5f ? -0.8f : 0.8f;
+            Fx500P *p = fx500New(FX500_PUFF);
+            p->x = bulliX - fwdx * 2.0f + rgtx * side; p->y = bulliY - fwdy * 2.0f + rgty * side;
+            p->z = 0.22f;
+            p->vx = -fwdx * 0.6f + fx500RndR(-0.3f, 0.3f); p->vy = -fwdy * 0.6f + fx500RndR(-0.3f, 0.3f);
+            p->vz = fx500RndR(0.2f, 0.55f);
+            p->life = fx500RndR(0.7f, 1.2f); p->size0 = 0.40f; p->size1 = 1.05f;
+            p->cellA = 1; p->cellB = 1; p->r = 205; p->g = 185; p->b = 150;
+            p->alpha = 138; p->blend = 1; p->drag = 1.1f; p->rise = 0.15f;
+            p->rot = fx500RndR(0.0f, 6.2831853f); p->rotV = fx500RndR(-0.7f, 0.7f);
+        }
+        fx500ExhAcc += dt * (spd > 0.3f ? 9.0f : 2.5f);
+        while (fx500ExhAcc >= 1.0f) {
+            fx500ExhAcc -= 1.0f;
+            Fx500P *p = fx500New(FX500_PUFF);
+            p->x = bulliX - fwdx * 2.3f + rgtx * 0.55f; p->y = bulliY - fwdy * 2.3f + rgty * 0.55f;
+            p->z = 0.38f;
+            p->vx = -fwdx * 1.1f + fx500RndR(-0.2f, 0.2f); p->vy = -fwdy * 1.1f + fx500RndR(-0.2f, 0.2f);
+            p->vz = fx500RndR(0.5f, 0.9f);
+            p->life = fx500RndR(0.5f, 0.9f); p->size0 = 0.15f; p->size1 = 0.55f;
+            p->cellA = 0; p->cellB = 1; p->r = 125; p->g = 125; p->b = 130;
+            p->alpha = 100; p->blend = 1; p->drag = 0.9f; p->rise = 0.3f;
+            p->rot = fx500RndR(0.0f, 6.2831853f); p->rotV = fx500RndR(-0.6f, 0.6f);
+        }
+    }
+    // Regen (Wetterzustand 2): Spritzringe am Boden + fallende Striche.
+    if (weatherState == 2 && !insideEnterableBuilding(playerX, playerY, 0)) {
+        float cx = drivingBulli ? bulliX : playerX, cy = drivingBulli ? bulliY : playerY;
+        fx500RainAcc += dt * 15.0f;
+        while (fx500RainAcc >= 1.0f) {
+            fx500RainAcc -= 1.0f;
+            float a = fx500RndR(0.0f, 6.2831853f), rad = sqrtf(fx500Rnd()) * 9.0f;
+            Fx500P *p = fx500New(FX500_GROUND); // r2: flache Scheibe am Boden, kein senkrechtes Billboard (blauer Fleck)
+            p->x = cx + cosf(a) * rad; p->y = cy + sinf(a) * rad; p->z = 0.06f;
+            p->life = 0.35f; p->size0 = 0.10f; p->size1 = 0.40f;
+            p->cellA = 8; p->r = 175; p->g = 200; p->b = 225; p->alpha = 125; p->blend = 1;
+        }
+        fx500StreakAcc += dt * 11.0f;
+        while (fx500StreakAcc >= 1.0f) {
+            fx500StreakAcc -= 1.0f;
+            float a = fx500RndR(0.0f, 6.2831853f), rad = 2.0f + sqrtf(fx500Rnd()) * 5.0f; // r2: Striche erst ab 2 m um den Spieler
+            Fx500P *p = fx500New(FX500_PUFF);
+            p->x = cx + cosf(a) * rad; p->y = cy + sinf(a) * rad; p->z = fx500RndR(3.2f, 5.2f);
+            p->vx = -1.1f; p->vy = 0.0f; p->vz = -7.5f;
+            p->life = 0.55f; p->size0 = 0.16f; p->size1 = 0.16f; p->aspect = 3.0f;
+            p->cellA = 11; p->r = 168; p->g = 198; p->b = 232; p->alpha = 85; p->blend = 1;
+            p->rot = 0.16f;
+        }
     }
 }
+// Kamerawackeln nach der Explosion: Versatz auf Auge + Ziel, sonst Ruhe.
+static void fx500ShakeCamera(float eye[3], float tgt[3]) {
+    if (fx500ShakeT <= 0.0f || fx500ShakeAmp <= 0.0f) return;
+    float k = fx500ShakeT / 0.38f;
+    float amp = fx500ShakeAmp * k * k;
+    float t = gameClock * 43.0f;
+    float ox = (sinf(t * 1.31f) * 0.62f + sinf(t * 2.87f) * 0.38f) * amp;
+    float oy = (sinf(t * 1.73f + 1.7f) * 0.62f + sinf(t * 3.41f) * 0.38f) * amp;
+    float oz = (sinf(t * 2.23f + 0.6f) * 0.7f + sinf(t * 4.13f) * 0.3f) * amp * 0.8f;
+    eye[0] += ox; eye[1] += oy; eye[2] += oz;
+    tgt[0] += ox * 0.55f; tgt[1] += oy * 0.55f; tgt[2] += sinf(t * 3.71f) * amp * 0.35f;
+}
+// Lichtblitz: warme Aufhellung der cpuTris im Radius, je Bild frisch
+// (Dreiecke werden ja je Bild neu gebaut). Nur solange Blitz aktiv.
+static void fx500ApplyFlashes500() {
+    float fv[2][3]; bool on[2] = {false, false};
+    for (int f = 0; f < 2; f++) {
+        if (fx500Flashes[f].t <= 0.0f || fx500Flashes[f].dur <= 0.0f) continue;
+        // Unter 30% Restintensitaet ist der Blitz unsichtbar; Schleife sparen.
+        if (fx500Flashes[f].inten * (fx500Flashes[f].t / fx500Flashes[f].dur) < 0.3f) continue;
+        float pos[3] = {fx500Flashes[f].x, fx500Flashes[f].y, fx500Flashes[f].z};
+        toView(pos, fv[f]);
+        if (fv[f][2] > 0.16f) on[f] = true;
+    }
+    if (!on[0] && !on[1]) return;
+    const float invFocal = 1.0f / kFocal;
+    for (int i = 0; i < numCpuTris; i++) {
+        CpuTri &tr = cpuTris[i];
+        float dep = tr.depth;
+        if (dep < 0.16f) continue;
+        // Tiefen-Vor reject zuerst (nur dep noetig): die meisten fernen
+        // Dreiecke fallen hier raus, Centroid wird gar nicht gerechnet.
+        bool nearAny = false;
+        for (int f = 0; f < 2; f++) {
+            if (!on[f]) continue;
+            float dz0 = dep - fv[f][2];
+            if (dz0 * dz0 <= fx500Flashes[f].radius * fx500Flashes[f].radius) nearAny = true;
+        }
+        if (!nearAny) continue;
+        // 497-PKTINT (ab V27): px/py int = sx*16+32768 statt sx/sy float.
+        float msx = ((tr.px[0] - 32768) + (tr.px[1] - 32768) + (tr.px[2] - 32768)) * (1.0f / 48.0f);
+        float msy = ((tr.py[0] - 32768) + (tr.py[1] - 32768) + (tr.py[2] - 32768)) * (1.0f / 48.0f);
+        float cx = (msx - 320.0f) * dep * invFocal;
+        float cy = (224.0f - msy) * dep * invFocal;
+        float addR = 0.0f, addG = 0.0f, addB = 0.0f;
+        for (int f = 0; f < 2; f++) {
+            if (!on[f]) continue;
+            float rad = fx500Flashes[f].radius;
+            float dz = dep - fv[f][2];
+            if (dz * dz > rad * rad) continue;
+            float dx = cx - fv[f][0], dy = cy - fv[f][1];
+            float d2 = dx * dx + dy * dy + dz * dz;
+            if (d2 >= rad * rad) continue;
+            float k = fx500Flashes[f].inten * (fx500Flashes[f].t / fx500Flashes[f].dur)
+                    * (1.0f - sqrtf(d2) / rad);
+            addR += 150.0f * k; addG += 98.0f * k; addB += 44.0f * k;
+        }
+        if (addR <= 0.5f) continue;
+        if (tr.tex >= 0) { addR *= 0.55f; addG *= 0.55f; addB *= 0.55f; } // Modulation skaliert
+        for (int k2 = 0; k2 < 3; k2++) {
+            int v;
+            v = tr.cv[k2][0] + (int)addR; tr.cv[k2][0] = (uint8)(v > 255 ? 255 : v);
+            v = tr.cv[k2][1] + (int)addG; tr.cv[k2][1] = (uint8)(v > 255 ? 255 : v);
+            v = tr.cv[k2][2] + (int)addB; tr.cv[k2][2] = (uint8)(v > 255 ? 255 : v);
+        }
+        tr.r = tr.cv[0][0]; tr.g = tr.cv[0][1]; tr.b = tr.cv[0][2];
+    }
+}
+static void effects488() { } // 500: ersetzt, Partikel laufen ueber Tick + Paketpass
+
+// ---- Paketpass: Bindung, Sortierung (far->near), Alpha/Additiv ----
+static float fx500View500[kFx500Max][3];
+static int fx500Order500[kFx500Max];
+static int fx500BuildOrder500() {
+    int n = 0;
+    for (int i = 0; i < fx500Alive; i++) {
+        float pos[3] = {fx500Pool[i].x, fx500Pool[i].y, fx500Pool[i].z};
+        toView(pos, fx500View500[i]);
+        fx500Order500[n++] = i;
+    }
+    // Einfuegesortierung nach Sicht-Tiefe absteigend (n <= 240).
+    for (int i = 1; i < n; i++) {
+        int idx = fx500Order500[i];
+        float dep = fx500View500[idx][2];
+        int j = i - 1;
+        while (j >= 0 && fx500View500[fx500Order500[j]][2] < dep) {
+            fx500Order500[j + 1] = fx500Order500[j];
+            j--;
+        }
+        fx500Order500[j + 1] = idx;
+    }
+    return n;
+}
+#ifndef FX500_HOST_TEST
+static void fx500SetAlpha500(qword_t **pq, int additive) {
+    if (*pq + 2 > gifPkt + kGifPktCap - 16) { pktDropped++; return; }
+    qword_t *q = *pq;
+    PACK_GIFTAG(q, GIF_SET_TAG(1, 1, 0, 0, 0, 1), GIF_REG_AD); q++;
+    // Beide PÃƒÂ¤sse Normal-Alpha (0,1,0,1) wie die UI. Der librw-Additivwert
+    // (0,2,0,1) war im PCSX2-Lauf unsichtbar (kampf_318 ohne Flamme bei
+    // fx=119); helle Tints im Normalpass lesen sich wie GTA-FEUER und sind
+    // belegt. Additiv bleibt eine Ein-Zeilen-Stellschraube hier.
+    (void)additive;
+    PACK_GIFTAG(q, GS_SET_ALPHA(0, 1, 0, 1, 0), GS_REG_ALPHA_1); q++;
+    *pq = q;
+}
+static void fx500Emit500(qword_t **pq) {
+    if (fx500Alive <= 0) return;
+    if (*pq + 32 > gifPkt + kGifPktCap - 16) { pktDropped++; return; }
+    int n = fx500BuildOrder500();
+    if (tex502UploadNow(TEX_FX) < 0) return; // 500-A3: kein Draw mit Weiss-Fallback (Integrator-Shim)
+    if (!emitTex0Switch(pq, TEX_FX)) return;
+    {   // TEST: ZTE=1, ZTST=GEQUAL(2), ZMSK=1 (kein Z-Schreiben, Test gegen Szene)
+        qword_t *q = *pq;
+        PACK_GIFTAG(q, GIF_SET_TAG(1, 1, 0, 0, 0, 1), GIF_REG_AD); q++;
+        PACK_GIFTAG(q, GS_SET_TEST(0, 0, 0, 0, 0, 0, 1, 2) | ((u64)1 << 19), GS_REG_TEST_1); q++;
+        PACK_GIFTAG(q, GIF_SET_TAG(1, 1, 0, 0, 0, 1), GIF_REG_AD); q++;
+        PACK_GIFTAG(q, GS_SET_COLCLAMP(1), GS_REG_COLCLAMP); q++; // Additiv klemmt statt wrappt
+        *pq = q;
+    }
+    for (int pass = 1; pass <= 2; pass++) {
+        fx500SetAlpha500(pq, pass == 2);
+        // Ein Prim je Pass (statt je Quad): Start/Ende einmal, Quads als
+        // 18-DWord-Folgen dazwischen. Das spart GS-Neustarts je Teilchen.
+        qword_t *pktStart = *pq;
+        u64 *dw = 0;
+        bool primOpen = false, pktFull = false;
+        for (int oi = 0; oi < n; oi++) {
+            int i = fx500Order500[oi];
+            Fx500P &p = fx500Pool[i];
+            if (p.blend != pass) continue;
+            float af = p.life > 0.0f ? p.age / p.life : 1.0f;
+            if (af < 0.0f) af = 0.0f; else if (af > 1.0f) af = 1.0f;
+            float ease = 1.0f - (1.0f - af) * (1.0f - af);
+            float size = p.size0 + (p.size1 - p.size0) * ease;
+            if (p.kind == FX500_FIRE && af > 0.35f) size *= 1.0f - (af - 0.35f) * 0.55f;
+            float fadeInT = p.kind == FX500_PUFF ? 0.22f : 0.07f;
+            float fi = fminf(1.0f, p.age / fadeInT);
+            float fo = af > 0.6f ? (1.0f - af) / 0.4f : 1.0f;
+            int alpha = (int)(p.alpha * fi * fo * fo * 0.5f + p.alpha * fi * fo * 0.5f);
+            if (alpha < 2) continue;
+            int aGs = alpha * 128 / 255;
+            if (aGs > 128) aGs = 128;
+            int cell = p.cellA;
+            if (p.cellC >= 0 && af > 0.66f) cell = p.cellC;
+            else if (p.cellB >= 0 && af > 0.33f) cell = p.cellB;
+            int col = cell & 3, row = cell >> 2;
+            float u0 = col * 0.25f + 0.004f, u1 = (col + 1) * 0.25f - 0.004f;
+            float v0 = row * 0.25f + 0.004f, v1 = (row + 1) * 0.25f - 0.004f;
+            int rGs = p.r >> 1, gGs = p.g >> 1, bGs = p.b >> 1;
+            float cornersV[4][3];
+            float cuv[4][2];
+            bool ok = true;
+            if (p.kind == FX500_GROUND) {
+                float wx[4] = {p.x - size, p.x + size, p.x + size, p.x - size};
+                float wy[4] = {p.y - size, p.y + size, p.y + size, p.y - size};
+                const float su[4] = {0.0f, 1.0f, 1.0f, 0.0f}, sv[4] = {1.0f, 1.0f, 0.0f, 0.0f};
+                for (int k2 = 0; k2 < 4; k2++) {
+                    float wp[3] = {wx[k2], wy[k2], p.z};
+                    toView(wp, cornersV[k2]);
+                    if (cornersV[k2][2] < 0.22f) ok = false;
+                    cuv[k2][0] = u0 + (u1 - u0) * su[k2];
+                    cuv[k2][1] = v0 + (v1 - v0) * sv[k2];
+                }
+            } else {
+                float cz = fx500View500[i][2];
+                if (cz < 0.25f) continue;
+                float cr = cosf(p.rot), sr = sinf(p.rot);
+                float w = size, h = size * p.aspect;
+                const float ox4[4] = {-w, w, w, -w}, oy4[4] = {h, h, -h, -h}; // TL TR BR BL
+                const float su[4] = {0.0f, 1.0f, 1.0f, 0.0f}, sv[4] = {0.0f, 0.0f, 1.0f, 1.0f};
+                for (int k2 = 0; k2 < 4; k2++) {
+                    float rx = ox4[k2] * cr - oy4[k2] * sr;
+                    float ry = ox4[k2] * sr + oy4[k2] * cr;
+                    cornersV[k2][0] = fx500View500[i][0] + rx;
+                    cornersV[k2][1] = fx500View500[i][1] + ry;
+                    cornersV[k2][2] = cz;
+                    cuv[k2][0] = u0 + (u1 - u0) * su[k2];
+                    cuv[k2][1] = v0 + (v1 - v0) * sv[k2];
+                }
+            }
+            if (!ok) continue;
+            float ssx[4], ssy[4], sq[4];
+            for (int k2 = 0; k2 < 4; k2++) {
+                float inv = 1.0f / cornersV[k2][2];
+                ssx[k2] = 320.0f + kFocal * cornersV[k2][0] * inv;
+                ssy[k2] = 224.0f - kFocal * cornersV[k2][1] * inv;
+                sq[k2] = inv;
+            }
+            float mnx = fminf(fminf(ssx[0], ssx[1]), fminf(ssx[2], ssx[3]));
+            float mxx = fmaxf(fmaxf(ssx[0], ssx[1]), fmaxf(ssx[2], ssx[3]));
+            float mny = fminf(fminf(ssy[0], ssy[1]), fminf(ssy[2], ssy[3]));
+            float mxy = fmaxf(fmaxf(ssy[0], ssy[1]), fmaxf(ssy[2], ssy[3]));
+            if (mxx < -8.0f || mnx > 648.0f || mxy < -8.0f || mny > 456.0f) continue;
+            if (pktFull) break;
+            // Reserve je Quad: 22 Qwords (18 Daten + Puffer fuer Start/Ende).
+            qword_t *cur = primOpen ? (qword_t *)(pktStart + (int)(((const char *)dw - (const char *)pktStart) >> 4)) : *pq;
+            if (cur + 22 > gifPkt + kGifPktCap - 16) { pktDropped++; pktFull = true; break; }
+            if (!primOpen) {
+                prim_t prim;
+                prim.type = PRIM_TRIANGLE; prim.shading = PRIM_SHADE_GOURAUD;
+                prim.mapping = DRAW_ENABLE; prim.fogging = DRAW_DISABLE;
+                prim.blending = DRAW_ENABLE; prim.antialiasing = DRAW_DISABLE;
+                prim.mapping_type = PRIM_MAP_ST; prim.colorfix = PRIM_UNFIXED;
+                color_t color;
+                color.r = (u8)rGs; color.g = (u8)gGs; color.b = (u8)bGs;
+                color.a = (u8)aGs; color.q = 1.0f;
+                pktStart = *pq;
+                dw = emitPrimStartDirect(*pq, &prim, &color);
+                primOpen = true;
+            }
+            const int triIdx[6] = {0, 1, 3, 1, 2, 3}; // TL TR BL, TR BR BL
+            for (int k2 = 0; k2 < 6; k2++) {
+                int c = triIdx[k2];
+                float q = sq[c];
+                *dw++ = GIF_SET_RGBAQ(rGs, gGs, bGs, aGs, floatBits(q));
+                *dw++ = GIF_SET_ST(floatBits(cuv[c][0] * q), floatBits(cuv[c][1] * q));
+                *dw++ = GIF_SET_XYZ((int)((ssx[c] + 2048.0f) * 16.0f),
+                                     (int)((ssy[c] + 2048.0f) * 16.0f),
+                                     (int)gsZFromInvZ(q));
+            }
+        }
+        if (primOpen) *pq = emitPrimEndDirect(pktStart, dw, 3);
+    }
+    {   // Zustand zurueck: ABE aus, TEST aus (HUD setzt danach eigenes).
+        qword_t *q = *pq;
+        if (q + 4 <= gifPkt + kGifPktCap - 16) {
+            PACK_GIFTAG(q, GIF_SET_TAG(1, 1, 0, 0, 0, 1), GIF_REG_AD); q++;
+            PACK_GIFTAG(q, GIF_SET_PRIM(6, 0, 0, 0, 0, 0, 0, 0, 0), GS_REG_PRIM); q++;
+            PACK_GIFTAG(q, GIF_SET_TAG(1, 1, 0, 0, 0, 1), GIF_REG_AD); q++;
+            PACK_GIFTAG(q, GS_SET_TEST(0, 0, 0, 0, 0, 0, 0, 0) | ((u64)1 << 19), GS_REG_TEST_1); q++;
+            *pq = q;
+        }
+    }
+}
+#endif // FX500_HOST_TEST
 // 504-AKTEURE Block B: Akteur-Gitter (4 m), gestaffelte Updates, Budgets.
 // Bildbeginn: Zaehler, Sichtlinien-Budget und Gitter-Schnappschuss vom
 // Anfangsstand dieses Bildes. Nahe/relevante Akteure laufen jedes Bild;
@@ -33214,6 +33893,16 @@ static void drawHud(qword_t **q) {
             }
         }
     }
+    if (h518dfAimTtl > 0.0f && !msgModal && gameState == GS_PLAY) { // 518df Zielwarnung-Einblendung
+        const char *aw1 = "WARNUNG: NICHT AUF MENSCHEN ZIELEN";
+        float aw = uiTextWidth(aw1, 0.9f);
+        float aw2 = uiTextWidth(h518dfAimLine, 0.8f);
+        float abw = (aw > aw2 ? aw : aw2) + 28.0f;
+        float abx = 320.0f - abw * 0.5f;
+        emitGlassPanel(q, abx, 104.0f, abw, 44.0f, 255, 80, 80);
+        drawUiTextSh(q, abx + (abw - aw) * 0.5f, 110.0f, aw1, 255, 120, 120, 0.9f);
+        drawUiTextSh(q, abx + (abw - aw2) * 0.5f, 130.0f, h518dfAimLine, 255, 200, 200, 0.8f);
+    }
     // 480-HUD: Die vier Einzelbanner oben Mitte (Roulette/Kot/Leyla/
     // Brandstifter) sind entfernt. Sie stehen jetzt als zeitbegrenzter
     // Kandidat in der Pille unten Mitte (s. Pillen-Block in drawHud);
@@ -34173,6 +34862,7 @@ static void renderFrame() {
     fxRenderTickHook(); // GTA-ACTIVE-FX-BUNDLE HOOK: Partikel/Pfuetzen/Wasser/Fahrzeuglichter mit glowAmt dieses Bildes, vor Box-Emit
     float camEye[3], camTgt[3];
     computeCameraPos(camEye, camTgt);
+    fx500ShakeCamera(camEye,camTgt);
     viewEye[0] = camEye[0]; viewEye[1] = camEye[1]; viewEye[2] = camEye[2];
     float fx = camTgt[0] - camEye[0], fy = camTgt[1] - camEye[1],
           fz = camTgt[2] - camEye[2];
@@ -34359,6 +35049,7 @@ static void renderFrame() {
     }
     effects488();
     emitSignQuads();
+    fx500ApplyFlashes500();
     unsigned int profMesh1 = cpu_ticks();
     // HW-Z-Buffer: kein Painter-Sortieren mehr (der GS-Test
     // sortiert je Bildpunkt); die Pufferreihenfolge ist egal.
@@ -34518,6 +35209,7 @@ static void renderFrame() {
             }
         }
     }
+    fx500Emit500(&q);
     emitTest1(&q, 0, 0, 1); // HUD ohne Z-Test/-Schreiben
     drawHud(&q);
     lastPktUsed = (int)(q - gifPkt);
