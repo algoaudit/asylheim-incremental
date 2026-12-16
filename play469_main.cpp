@@ -1051,6 +1051,9 @@ static Frame *addBoxP(float x, float y, float z0, float w, float d, float h,
         int ci = appendCpuBox(cen, ax0, ax1, ax2, w * 0.5f, d * 0.5f, h * 0.5f, 0.0f, col);
         if (ci >= 0) { cpuBoxes[ci].pattern = pattern; cpuBoxes[ci].colB = colB; }
     }
+    void *heapProbe519 = rwMalloc(8192, MEMDUR_EVENT); // 519c: Geometry::create unter Druck nie betreten (mustmalloc-Falle im Inneren)
+    if (!heapProbe519) { boxAllocFail519Bump(); return nil; }
+    rwFree(heapProbe519);
     Geometry *geo = makeBoxGeometry(w, d, h, col);
     Frame *frame = Frame::create();
     Atomic *atomic = Atomic::create();
