@@ -33732,8 +33732,8 @@ static void draw490() {
     if(h.unit) { // 525: Polizei-Einheit behaelt immer ihr Modell (kein Farbwechsel bei hoeherer Stufe)
         float a=atan2f(h.y-h.unitY,h.x-h.unitX);
         if(h.unitDown) { // 525: liegt am Boden
-            part490(h.unitX,h.unitY,.22f,.30f,1.70f,.24f,makeColor(35,52,80),a);
-            part490(h.unitX+cosf(a)*.75f,h.unitY+sinf(a)*.75f,.22f,.24f,.24f,.24f,makeColor(30,30,34),a);
+            part490(h.unitX,h.unitY,.12f,.30f,1.70f,.24f,makeColor(35,52,80),a);
+            part490(h.unitX+cosf(a)*.75f,h.unitY+sinf(a)*.75f,.12f,.24f,.24f,.24f,makeColor(30,30,34),a);
         } else {
             mesh490(MESH_CHAR_FULL,h.unitX,h.unitY,a,55,70,135);
             part490(h.unitX,h.unitY,1.71f,.25f,.245f,.085f,black,a);
@@ -33743,8 +33743,8 @@ static void draw490() {
     if(h.unit2) { // 525: Bundeswehr ist eine EIGENE neue Einheit (ab Stufe 6), oliv, besiegbar
         float a=atan2f(h.y-h.unit2X,h.x-h.unit2Y);
         if(h.unit2Down) {
-            part490(h.unit2X,h.unit2Y,.22f,.30f,1.70f,.24f,olive,a);
-            part490(h.unit2X+cosf(a)*.75f,h.unit2Y+sinf(a)*.75f,.22f,.24f,.24f,.24f,olive,a);
+            part490(h.unit2X,h.unit2Y,.12f,.30f,1.70f,.24f,olive,a);
+            part490(h.unit2X+cosf(a)*.75f,h.unit2Y+sinf(a)*.75f,.12f,.24f,.24f,.24f,olive,a);
         } else {
             mesh490(MESH_CHAR_FULL,h.unit2X,h.unit2Y,a,55,70,42);
             part490(h.unit2X,h.unit2Y,1.71f,.25f,.245f,.085f,olive,a);
