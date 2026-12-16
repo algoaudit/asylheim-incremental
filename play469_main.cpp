@@ -35339,6 +35339,11 @@ static float elapsedTime = 0.0f;
 // 0,5-ms-Klassen bis 200 ms fuer Perzentile; ee50/ee100: Haenger.
 static unsigned int vbHist528[5] = {0, 0, 0, 0, 0};
 static unsigned int rdHist528[5] = {0, 0, 0, 0, 0};
+// fld: Displayintervalle in Feldern je gerendertem Bild (1/2/3/4+).
+// Zielgroesse der Sperre ist fld=2; rd=1 ist bei 2-Feld-dt der
+// Normalfall (ein IDLE-Aufruf je Bild, zwei Felder je Aufruf).
+static unsigned int fldHist528[5] = {0, 0, 0, 0, 0};
+static int fieldsSinceRender528 = 0;
 static unsigned int eeFine528[400];
 static unsigned int eeN528 = 0, ee50_528 = 0, ee100_528 = 0;
 static int callsSinceRender528 = 0;
@@ -35421,9 +35426,11 @@ AppEventHandler(sk::Event e, void *param)
         const float step528 = 1.0f / 30.0f;
         {   // dt (geklammert <= 0,05 s) in Felder runden und zaehlen
             int fields528 = (int)(dt / 0.0166833f + 0.5f);
+            if (dt > 0.004f && fields528 < 1) fields528 = 1; // 528-B3: Poll-Rauschen 4-8 ms als 1 Feld
             if (fields528 < 0) fields528 = 0;
             if (fields528 > 6) fields528 = 6;
             fieldAcc528 += fields528;
+            fieldsSinceRender528 += fields528;
         }
         if (fieldAcc528 > 6) fieldAcc528 = 6; // Rueckstand deckeln
         int steps528 = 0;
@@ -35463,11 +35470,12 @@ AppEventHandler(sk::Event e, void *param)
             updateGame(step528, elapsedTime);
         }
         { int rd = callsSinceRender528; if (rd < 1) rd = 1; if (rd > 4) rd = 4; rdHist528[rd]++; callsSinceRender528 = 0; } // 528: Render-Abstand
+        { int fd = fieldsSinceRender528; if (fd < 1) fd = 1; if (fd > 4) fd = 4; fldHist528[fd]++; fieldsSinceRender528 = 0; } // 528-A1: Feldintervall je Bild
         renderFrame();
         static int dbgFrames = 0;
         if (dbgFrames < 5 || dbgFrames % 120 == 0) {
             float inv = profCnt > 0 ? 1.0f / (294912.0f * (float)profCnt) : 0.0f;
-            printf("frame %d tris=%d dropped=%d boxes=%d meshes=%d pkt=%d pkdrop=%d ms_box=%.2f ms_mesh=%.2f ms_pkt=%.2f ms_dma=%.2f ms_tot=%.2f max_ms=%.2f ovf=%d/%d/%d tcUp=%d tcMiss=%d tcSkip=%d tcRes=%d sec=%d,%d vb=%u/%u/%u/%u/%u rd=%u/%u/%u/%u ee50=%u ee100=%u p50=%.2f p90=%.2f p99=%.2f\n", dbgFrames,
+            printf("frame %d tris=%d dropped=%d boxes=%d meshes=%d pkt=%d pkdrop=%d ms_box=%.2f ms_mesh=%.2f ms_pkt=%.2f ms_dma=%.2f ms_tot=%.2f max_ms=%.2f ovf=%d/%d/%d tcUp=%d tcMiss=%d tcSkip=%d tcRes=%d sec=%d,%d vb=%u/%u/%u/%u/%u rd=%u/%u/%u/%u fld=%u/%u/%u/%u ee50=%u ee100=%u p50=%.2f p90=%.2f p99=%.2f\n", dbgFrames,
                    numCpuTris, droppedCpuTris, numCpuBoxes, numCpuMeshes, lastPktUsed, pktDropped,
                    profAccBox * inv, profAccMesh * inv, profAccPkt * inv,
                    profAccDma * inv, profAccTot * inv,
@@ -35475,6 +35483,7 @@ AppEventHandler(sk::Event e, void *param)
                    meshOverflow, boxOverflow, wallOverflow, tex502WinUp, tex502WinMiss, tex502WinSkip, tex502ResidentPages(), s_lastSecX, s_lastSecY,
                    vbHist528[0], vbHist528[1], vbHist528[2], vbHist528[3], vbHist528[4],
                    rdHist528[1], rdHist528[2], rdHist528[3], rdHist528[4],
+                   fldHist528[1], fldHist528[2], fldHist528[3], fldHist528[4],
                    ee50_528, ee100_528, pctEE528(0.50f), pctEE528(0.90f), pctEE528(0.99f));
             fflush(stdout);
             profAccBox = profAccMesh = profAccPkt = profAccDma = profAccTot = profMaxTot = 0;
