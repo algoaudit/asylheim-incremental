@@ -1,0 +1,13 @@
+Kartendaten © OpenStreetMap-Mitwirkende, bereitgestellt unter ODbL 1.0.
+Map data © OpenStreetMap contributors, available under ODbL 1.0.
+https://www.openstreetmap.org/copyright
+https://opendatacommons.org/licenses/odbl/1-0/
+
+Auszug vom 15.12.2026 über https://maps.mail.ru/osm/tools/overpass/api/interpreter
+WGS 84, BBox Süd 52.359°, West 7.800°, Nord 52.526°, Ost 8.107°.
+Die Rohdaten region.json.gz und rels.json.gz sowie die daraus abgeleiteten
+Kartendaten in der Geometrie-PAK und in p477_map.h stehen unter ODbL 1.0.
+Die maßgeblichen Abfragen stehen in fetch477.py und rels.py.
+Aufbereitung und Geometrieänderungen stehen in world477.py und map477.py.
+Bei Weitergabe diese Quellen, den Datenstand und die Lizenz mitliefern.
+Der handgebaute Spielkern, Figuren und Aufgaben sind keine OSM-Objekte.
