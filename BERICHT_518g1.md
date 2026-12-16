@@ -1,8 +1,8 @@
 # 518g1 — Fahrkamera: weiches Nachziehen + freier Orbit (Spur H)
 
-BASIS=V34
-Commit: 4cfd400 (A1-A3) auf da6fe66 (Merge V34) / d05c594
-merge_check: `518g1 OK Merge sauber auf V34`
+BASIS=V35
+Commit: d054941 (Merge V35) auf 4cfd400 (A1-A3) / da6fe66 (Merge V34)
+merge_check: `518g1 OK Merge sauber auf V35`
 
 ## Inhalt
 
@@ -26,11 +26,11 @@ Review-Nachbesserungen (21:50, Commit 4cfd400):
   423-Wandprobe, Distanz-Gliding und 509-Seitenversatz sind
   unverändert (nur die drei tgt-Zeilen ersetzt).
 - A2 Reset auf allen Pfaden: zweiter Einstiegspfad in
-  `updateGame` (play469_main.cpp:24642) setzt jetzt ebenfalls
+  `updateGame` (play469_main.cpp:24647) setzt jetzt ebenfalls
   zurück; Audit aller `drivingBulli`-Zuweisungen: Einstieg 489
-  (`stepEntry489`, :21516, schon vorhanden), Einstieg Bulli
-  (:24642, neu), Laden (`loadCheckpoint`, :8574, vorhanden),
-  Ausstieg (`updateBulliDriving`, :22645, neu). Alter Orbit und
+  (`stepEntry489`, :21521, schon vorhanden), Einstieg Bulli
+  (:24647, neu), Laden (`loadCheckpoint`, :8574, vorhanden),
+  Ausstieg (`updateBulliDriving`, :22650, neu). Alter Orbit und
   Kamera-Yaw bleiben beim Einsteigen nicht mehr stehen.
 - A3 Orbit-Rückführung: `h518g1Drive518` bekommt `bulliSpeed`
   (feat_518g1.h:27). Der Orbit hält, solange der Stick bewegt
@@ -42,9 +42,9 @@ Review-Nachbesserungen (21:50, Commit 4cfd400):
 ## Geänderte Funktionen
 
 - `updateBulliDriving`: Orbit-/Nachzieh-Aufruf je Fahr-Frame
-  (jetzt mit `bulliSpeed` für A3, :22813), Rückfederung entfernt,
-  Reset beim Einsteigen (489), Laden und Aussteigen (:22645).
-- `updateGame`: Reset beim Bulli-Einstieg (:24642, A2).
+  (jetzt mit `bulliSpeed` für A3, :22818), Rückfederung entfernt,
+  Reset beim Einsteigen (489), Laden und Aussteigen (:22650).
+- `updateGame`: Reset beim Bulli-Einstieg (:24647, A2).
 - `computeCameraPos` (Bulli-Zweig): `cyaw` aus dem 518g1-Zustand,
   Augenhöhe mit Tempo-Anteil, Blickziel aus `cyaw` (:8956, A1).
 - Neu: `feat_518g1.h` (`h518g1Drive518` mit `bulliSpeed`/A3-Uhr,
@@ -64,15 +64,19 @@ Review-Nachbesserungen (21:50, Commit 4cfd400):
   1,5 s hält, Rückführung gegen 0, Halten bei |speed| < 2 und
   bei Stick). Orbit bleibt stehen, Nachzieh-Dämpfung,
   Teleport-Sprung, Tempo-Deckel wie zuvor.
-- Ship (lokal, `lokal_lauf.py --type ship`, Tag
-  `518g1-20261216-195655`, gegen V32): Median 16,48 ms im
-  selben Harness (Basis V32: 17,1 ms) = Δ −0,62 ms, Gate
-  +0,3 ms klar gehalten. `degraded_retries=0`, dropped/
-  pkdrop/TLB = 0/0/0, GS 2048/2048 (Reserve 0 wie Basis),
-  EE-Reserve 6.222.880 B. Der Lauf startete vor der
-  V33-Freigabe gegen V32; der Code ist danach sauber auf
-  V33 gemergt (525 berührt die Fahrkamera nicht), die
-  Release-Messung bleibt maßgeblich.
+- Ship gegen V35 (lokal, `lokal_lauf.py --type ship` über
+  `starte_lauf.py`, Tag `518g1-20261216-230000`): Median
+  16,61 ms, verdict PASS, `degraded_retries=0`,
+  pct_realtime 98,6 %, dropped/pkdrop/TLB = 0/0/0,
+  steady_max 28,9 ms, GS 2048/2048, EE-Reserve 6.197.568 B.
+  Ein lokaler V35-Basis-Median ist in `basis_medians.json`
+  noch nicht gespeichert (Δ folgt mit dem Basis-Store-Lauf
+  des Integrators); gegen den V35-Freigabe-Median 17,24 ms
+  (VPS) läge der Wert bei −0,63 ms. Die Release-Messung
+  bleibt maßgeblich. Zwei Vorläufe gegen V34 zählen nicht:
+  Tag `518g1-20261216-215434` ERROR im Disc-Bau (fehlende
+  `disc_disc3.sh` im Laufbaum, kein Codefehler) und Tag
+  `518g1-20261216-223200` mit `degraded_retries=1`.
 - Fahrt (lokal, `--type fahrt`, Tag `518g1-20261216-210522`,
   gegen V33): Distanz 2085,59 m (> 2050 m), größter Schritt
   0,739 m, dropped/pkdrop/TLB = 0/0/0, `degraded_retries=0`,
@@ -88,6 +92,6 @@ Review-Nachbesserungen (21:50, Commit 4cfd400):
   die Kamera liest aber den 518g1-Zustand.
 - Der 17:30er Altformat-Branch `paket/518g1` (aus dem damaligen
   Applier) wurde nicht von Hand geändert; diese Git-Spur ist
-  frisch von V29 angelegt und auf V30/V31 nachgezogen worden.
-  Der Applier wurde seit der Branch-Anlage nur um den
-  V29/509-Augen-Anker (C2-Variante) ergänzt.
+  frisch von V29 angelegt und inzwischen bis V35 nachgezogen
+  worden. Der Applier wurde seit der Branch-Anlage um den
+  V29/509-Augen-Anker (C2) und die A1-A3-Anker ergänzt.
