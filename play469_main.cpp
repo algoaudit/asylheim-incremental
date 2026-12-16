@@ -31898,15 +31898,6 @@ static void posePistol526() {
     pm.roll = 0.0f;
     pm.sx = pm.sy = pm.sz = 1.0f;
     pm.secSt = 0; pm.lodProxy = 0; pm.hidden = 0;
-    static float gripPrintT = -1.0f;
-    if (gameClock - gripPrintT > 0.5f) {
-        gripPrintT = gameClock;
-        float ddx = pm.x - hx, ddy = pm.y - hy, ddz = pm.z - hz;
-        printf("weapon526 grip_cm=%.1f mode=%s fore=%.2f\n",
-               sqrtf(ddx * ddx + ddy * ddy + ddz * ddz) * 100.0f,
-               aiming ? "aim" : (a && a->amp > 0.05f ? "run" : "idle"), (double)foreElev);
-        fflush(stdout);
-    }
 }
 // 526c: Spieler-Messer an die FK-Faust (Griffursprung = Griffmitte;
 // Klinge laengs Unterarmachse, im Schwung Hub nach vorn).
@@ -31934,15 +31925,6 @@ static void poseKnife526() {
     pm.roll = 0.0f;
     pm.sx = pm.sy = pm.sz = 1.0f;
     pm.secSt = 0; pm.lodProxy = 0; pm.hidden = 0;
-    static float gripPrintT = -1.0f;
-    if (gameClock - gripPrintT > 0.5f) {
-        gripPrintT = gameClock;
-        float ddx = pm.x - hx, ddy = pm.y - hy, ddz = pm.z - hz;
-        printf("knife526 grip_cm=%.1f mode=%s fore=%.2f\n",
-               sqrtf(ddx * ddx + ddy * ddy + ddz * ddz) * 100.0f,
-               a && a->amp > 0.05f ? "run" : "idle", (double)foreElev);
-        fflush(stdout);
-    }
 }
 static const Ps2MeshTri *fabrics481(int style, const Ps2MeshTri *src, int vOff) {
     static Ps2MeshTri dyed[4][470];
