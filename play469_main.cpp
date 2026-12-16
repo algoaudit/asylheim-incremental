@@ -10361,8 +10361,8 @@ static Kind493 kind493(const VillageBuilding *b) {
 // Kulissen mit Kachel-Kollision (Shop476 solid). Quellen: LoD2
 // buildings522.json (LGLN CC BY 4.0), Landmarken HES-09..12 (OSM ODbL),
 // Strassen 522e1 (Rudolf-Harbig-Str. SOLL-147). WORLD477.PAK bleibt.
-// P55-Sportheim-Szenerie (VPS-Header, Altstandort 83,-24,5) bleibt
-// vorerst stehen (D7 raumt den Alt-Kernband auf) - s. BERICHT.
+// P55-Sportheim-Szenerie am Altstandort ist per D7 im p55BootHook
+// abgeschaltet (s. dort) - Alt-Kernband wie in D1 geraumt.
 struct Frame522d3 {
     float x, y, c, s;
     Frame522d3(float X, float Y, float A) : x(X), y(Y), c(cosf(A)), s(sinf(A)) {}
@@ -12965,6 +12965,13 @@ static P55State g_p55State;
 static P55Host g_p55Host;
 static int g_p55Enabled = 0;
 static void p55BootHook() {
+    // 522d3/D7: P55-Szenerie (Bude/Tennis/Fitness, absolute Koordinaten
+    // x 42..96 am Alt-Sportheim um 83,-25) ist mit dem Sportheim-Umzug
+    // nach HES-11/HES-12 (522d3) verwaist und im Luftbild dort nicht
+    // vorhanden - Hook aus, keine der 46 Boxen wird gebaut.
+    printf("p55 sportheim AUS: 522d3/D7 Altstandort-Szenerie abgeschaltet\n");
+    fflush(stdout);
+    return;
     int before = numCpuBoxes;
     if (playerCpuStart >= 0) {
         printf("p55 sportheim AUS: spieler-block steht schon (start=%d)\n",
