@@ -391,6 +391,7 @@ static int hpcmSkipBlock(HpcmDec *d) {
 //397-CODEC-END
 #include "wandbild_embedded.h" // Wandbild armenisch 1024x256 (tools/gen_wandbild.py)
 #include "p486_font.h"
+#include "feat_518g2.h" // 518g2 HOOK: Fussgaenger weichen Fahrzeugen aus
 #include "feat_518g1.h" // 518g1 HOOK: Fahrkamera weiches Nachziehen + Orbit
 #include "feat_518df.h" // 518df HOOK: Kanal-Abbruch per Bewegung (518d) + Zielwarnung-Einblendung (518f)
 #include "feat_518bc.h" // 518bc HOOK: weicher Steuerdialog (518c) + Sprint (518b)
@@ -2595,6 +2596,7 @@ struct Npc {
 };
 static const int kMaxNpcs = 28;
 static Npc npcs[28];
+typedef char h518g2NpcCount518[(kMaxNpcs == 28) ? 1 : -1]; // 518g2: feat_518g2.h-State (28) an kMaxNpcs binden
 #define USE_SHAPES488 1
 static int numNpcs = 0;
 struct Reaction488 { float vx,vy,stagger,flee,fall; };
@@ -9200,6 +9202,7 @@ static void loadCheckpoint() {
     vmAimBlend = 0.0f; vmRecoilT = 0.0f;
     drivingBulli = false;
     bulliSpeed = 0.0f; bulliSteer = 0.0f; bulliLook = 0.0f;
+    h518g2Reset518(); // 518g2
     h518g1Reset518(); // 518g1
     resetCars489();
     ck393ResetPoliceCar393(); // 393: Polizeiauto zurueck an den Spurstart
@@ -28062,6 +28065,10 @@ static void updateGame(float dt, float elapsed) {
         } else if (rr.flee>0 && !n->dead && !pursuing && !mobChasing && !n->offStage) {
             tx=n->curX+rr.vx*5; ty=n->curY+rr.vy*5;
         }
+        { float g2prevTx518 = tx, g2prevTy518 = ty; // 518g2: Rueckgabe nutzt Anker + Wandprobe (F4/W1)
+          if (h518g2Dodge518(dt, i, n->curX, n->curY, drivingBulli ? 1 : 0, bulliX, bulliY, bulliYaw, bulliSpeed, (!n->dead && !n->offStage && !pursuing && !mobChasing && rr.stagger <= 0.0f && rr.flee <= 0.0f && !(cbtBoutActive && i == cbtBoutNpc) && !(demenzAktiv && i == demenzIdx) && !(tanzActive && tanzIsDancer(i)) && !(westeActive && i == westeNpc)) ? 1 : 0, &tx, &ty) && blocked482(tx, ty, 0.35f))
+              { tx = g2prevTx518; ty = g2prevTy518; h518g2Cancel518(i); } // W1: Anker blockiert -> stehen bleiben, kein Spiegelziel je Frame
+          }
         if (n->offStage) { n->curX = tx; n->curY = ty; }
         float oldCurX = n->curX, oldCurY = n->curY;
         float mdx = tx - n->curX, mdy = ty - n->curY;
@@ -28090,6 +28097,7 @@ static void updateGame(float dt, float elapsed) {
                 n->curY = oldCurY + sy392 / sl392 * capStep392;
             }
         }
+        float yawBefore518g2 = n->yaw; // 518g2: Vorstep-Yaw fuer die Daempfung unten
         if (n->dead) {
             // Leiche behaelt die Fallrichtung (kein Wippen mehr).
         } else if (n->kind == NPC_INTRUDER) {
@@ -28125,6 +28133,12 @@ static void updateGame(float dt, float elapsed) {
         }
         if (westeActive && i == westeNpc && !n->dead)
             n->yaw = atan2f(playerY - n->curY, playerX - n->curX);
+        if (!n->dead && h518g2DodgeActive518(i)) { // 518g2: Blick weich zum Fahrzeug (F2, kein atan2 bei ~0 Abstand)
+            float g2dx518 = bulliX - n->curX, g2dy518 = bulliY - n->curY;
+            if (g2dx518 * g2dx518 + g2dy518 * g2dy518 > 0.0025f)
+                n->yaw = h518g2YawStep518(yawBefore518g2, atan2f(g2dy518, g2dx518), dt);
+        } else if (!n->dead && h518g2YawFade518(i)) // 518g2: Ablauf weich zum Arten-Yaw zurueck
+            n->yaw = h518g2YawStep518(yawBefore518g2, n->yaw, dt);
         // Gliedmassen schwingen nach echter Bewegung dieses Bildes:
         // jede laufende Figur (Betreuer, Steueramt, Eindringlinge,
         // zurueckweichende Bewohner) bewegt Beine und Arme im Takt.
@@ -28149,7 +28163,7 @@ static void updateGame(float dt, float elapsed) {
         // of counters and walls; parked figures keep authored spots.
         if (!n->offStage && mDist > 0.35f
             && (rr.flee>0 || rr.stagger>0 || pursuing || mobChasing || n->kind == NPC_CAREGIVER || n->kind == NPC_TAXOFFICER
-                || n->kind == NPC_INTRUDER || n->kind == NPC_RESIDENT)) { // 392-WAND HOOK: auch Bewohner beim Laufen an Waenden halten
+                || n->kind == NPC_INTRUDER || n->kind == NPC_RESIDENT || h518g2DodgeActive518(i))) { // 392-WAND HOOK: auch Bewohner beim Laufen an Waenden halten; 518g2: ausweichende Arten (Police etc.) ebenfalls
             resolveWalls392(&n->curX, &n->curY, 0.35f, oldCurX, oldCurY, 1); // 392-WAND HOOK
             resolvePakWalls482(&n->curX,&n->curY,0.35f,oldCurX,oldCurY); // V22 R1-H06: NPCs auch an PAK-Hausern
 
