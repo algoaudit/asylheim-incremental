@@ -2,7 +2,7 @@
 
 BASIS=V33
 Commit: edf91c1 (Merge V33) auf 6dc0c3a (Merge V32) / a102a75 (Merge V31)
-merge_check: `518g1 OK Merge sauber auf V33`
+merge_check: `518g1 OK Merge sauber auf V34` (Messbasis wie oben V32/V33)
 
 ## Inhalt
 
