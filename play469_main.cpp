@@ -9875,7 +9875,7 @@ static void buildSchule522d3(const VillageBuilding *b) {
                  makeColor(52, 72, 86), makeColor(255, 196, 105));
     // Einrichtung (Slot 6, gedreht): Tafel NW, Lehrer-Pult, 6 Pulte.
     RGBA woodL = makeColor(178, 152, 108);
-    f.box(0, D * 0.5f - 0.5f, 0.85f, 5.2f, 0.12f, 1.45f, makeColor(85, 130, 110), TEX_WOOD, TEX_WOOD, 0, 0);
+    f.box(0, D * 0.5f - 0.5f, 0.85f, 5.2f, 0.12f, 1.45f, makeColor(62, 96, 80), -1, -1, 0, 0); // 522d3fix: Tafel als dunkles Brett (ohne Holz-Textur)
     f.box(0, D * 0.5f - 1.4f, 0, 1.8f, 0.8f, 0.78f, makeColor(205, 165, 110), TEX_WOOD, TEX_WOOD, 0, 0);
     f.colAt(0, D * 0.5f - 1.4f, 1.9f, 0.9f);
     for (int r2 = 0; r2 < 2; r2++) {
@@ -9926,15 +9926,15 @@ static void buildSchule522d3(const VillageBuilding *b) {
 static void buildSport522d3(const VillageBuilding *b) {
     // Spielfeld HES-12: 61,4x43,1 m @-33,7 Grad, Mitte (-75,5,-181,1).
     Frame522d3 fp(-75.5f, -181.1f, -0.588f);
-    fp.box(0, 0, -0.05f, 61.4f, 43.1f, 0.10f, makeColor(96, 124, 78), TEX_GRASS, -1, 0, 0);
+    fp.box(0, 0, 0.30f, 61.4f, 43.1f, 0.10f, makeColor(96, 124, 78), TEX_GRASS, -1, 0, 0); // 522d3fix: Oberkante 0,40 m ueber PAK-Terrainplatten
     RGBA wht = makeColor(240, 240, 238);
-    fp.box(0, 0, 0.05f, 0.3f, 43.1f, 0.02f, wht, -1, -1, 0, 0); // Mittellinie
-    fp.box(0, 0, 0.05f, 0.6f, 0.6f, 0.02f, wht, -1, -1, 0, 0); // Mittelpunkt
+    fp.box(0, 0, 0.40f, 0.3f, 43.1f, 0.02f, wht, -1, -1, 0, 0); // Mittellinie
+    fp.box(0, 0, 0.40f, 0.6f, 0.6f, 0.02f, wht, -1, -1, 0, 0); // Mittelpunkt
     for (int s = -1; s <= 1; s += 2) { // Tore (7,32 x 2,44 m)
         float uu = (float)s * 29.0f;
-        fp.box(uu, -3.66f, 0, 0.12f, 0.12f, 2.44f, wht, -1, -1, 0, 0);
-        fp.box(uu, 3.66f, 0, 0.12f, 0.12f, 2.44f, wht, -1, -1, 0, 0);
-        fp.box(uu, 0, 2.32f, 0.12f, 7.44f, 0.12f, wht, -1, -1, 0, 0);
+        fp.box(uu, -3.66f, 0.40f, 0.12f, 0.12f, 2.44f, wht, -1, -1, 0, 0);
+        fp.box(uu, 3.66f, 0.40f, 0.12f, 0.12f, 2.44f, wht, -1, -1, 0, 0);
+        fp.box(uu, 0, 2.72f, 0.12f, 7.44f, 0.12f, wht, -1, -1, 0, 0);
     }
     // Sportheim-Gebaeude: naechste LoD2 an HES-11 (ESM 5,1 m vor der
     // Polygonkante, EWg 8,0 m) als Kulissen am Spielfeldrand NE.
