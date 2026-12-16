@@ -2098,6 +2098,18 @@ static void publish473() {
         float v522d2 = -dx522d2 * 0.930418f + dy522d2 * 0.366501f;
         if(u522d2 >= -12.9f && u522d2 <= 12.9f && v522d2 >= -11.85f && v522d2 <= 11.85f) b522d2.hidden = 1;
     }
+    // 522d2-TURM: generische PAK-Hauser am Glockenturm (LoD2 Hql, Zentrum
+    // 129.5/-250.0, 5x5 m, Achse -22,4 Grad) ausblenden; der orientierte
+    // Turm steht im static-Bereich. Huelle +-6,5 m (Naechster Nachbar:
+    // Kirche 23,8 m, deren Fussabdruck-Ecke 16,3 m vom Turmzentrum).
+    for(int i=PAK_BOX_WIN_START;i<PAK_BOX_WIN_START+s_pakStageB408;i++) {
+        CpuBox &b522d2t = cpuBoxes[i];
+        if(b522d2t.cen[2] <= 0.2f || b522d2t.hx >= 45.0f || b522d2t.hy >= 45.0f) continue;
+        float dx522d2t = b522d2t.cen[0] - 129.5f, dy522d2t = b522d2t.cen[1] + 250.0f;
+        float u522d2t = dx522d2t * 0.690f - dy522d2t * 0.724f;
+        float v522d2t = dx522d2t * 0.724f + dy522d2t * 0.690f;
+        if(u522d2t >= -6.5f && u522d2t <= 6.5f && v522d2t >= -6.5f && v522d2t <= 6.5f) b522d2t.hidden = 1;
+    }
     // 522d1: generische PAK-Hauser an den vier 476-Aussenmodellen ausblenden
     // (Boxmitte in Fluegel-Huelle; Rand nach Nachbarabstand: Bank 0,6 m
     //  zum Nachbarhaus way/485670685, TP 4,5 m zu way/239043382).
@@ -9467,9 +9479,9 @@ static void addShellWindowV(float wallX, float cy, float side, float winW, float
 // Achse 68,5 Grad (OBB; Firstlinie LoD2 (118,-235.9)-(127.7,-216.6): 63,3 Grad,
 // Laenge 21,6 m), First 10,64 m ueber Grund (55,925-45,284), Traufe ~7,53 m,
 // GableRoof (Dachneigung lt. GMD 62,7 Grad ist zur Firsthoehe unmoeglich und
-// wird nicht verwendet). Kein Turm: LoD2-Solid ohne Turmflaeche (16
-// Oberflaechen: 2 Dachschragen + Waende + Grund), DOP20-Schattensaum suedlich
-// der Traufe nur ~12-17 m (25,7-m-Turm-Altbaut waere >40 m). Alt-Turm und
+// wird nicht verwendet). Turm separat: LoD2-Objekt DENILD7700005Hql bei
+// (129,5,-250,0), 5,0x5,0 m, -22,4 Grad, TentRoof-Spitze 30,6 m (75,601-44,998)
+// - freistehender Glockenturm (Schaft, Glockenstube, Helm, s. u.). Alt-Turm und
 // Kirchturm-Uhr (cc-Boxen 10-15) entfallen; Vorhof-P33/Bogen-P51 am Altstand
 // werden in den Adaptern ausgeblendet und hier am Soll neu gebaut.
 // Tuer an der registrierten Front: NE-Giebelwand bei u=+10,9 (Frontmitte
@@ -9659,6 +9671,72 @@ static void buildKirche522d2(const VillageBuilding *b) {
     addBoxTex(141.9f, -208.4f, -0.09f, 23.2f, 2.0f, 0.07f, makeColor(176, 168, 150), TEX_STONE, -1);
     // Innenraum: Altar, Baenke, Teppich (eigenbau, achsparallel-Teil oben).
     buildKircheInnen522d2(b);
+    // Glockenturm (LoD2 DENILD7700005Hql): freistehend bei (129,5,-250,0),
+    // 5,0x5,0 m, Achse -22,4 Grad (Ecken LoD2), Spitze 30,6 m. Schaft 19 m
+    // Stein mit Schlitzfenstern, Glockenstube 19-24 m (Eckpfeiler, dunkle
+    // Schalloeffnungen mit Mittelpfeilern, Bogenband, Sohlbank), Gesims,
+    // Helm gestuft 24,5-30,6 m, Turmkreuz. Gleiche Box-/Kollisionshelfer
+    // im Turmframe (u=(0,690,-0,724), v=(0,724,0,690) in Spielkoordinaten).
+    {
+        float saveX = s_kircheX522d2, saveY = s_kircheY522d2;
+        float saveC = s_kircheCos522d2, saveS = s_kircheSin522d2;
+        RGBA stone = makeColor(158, 150, 136), stoneB = makeColor(130, 122, 110);
+        RGBA stoneL = makeColor(176, 168, 152);
+        RGBA dark = makeColor(30, 28, 26), core = makeColor(72, 66, 60);
+        RGBA woodT = makeColor(96, 70, 44), goldT = makeColor(150, 128, 72);
+        RGBA helmA = makeColor(150, 86, 68), helmB = makeColor(128, 72, 56);
+        int sx, sy, s2;
+        s_kircheX522d2 = 129.5f; s_kircheY522d2 = -250.0f;
+        s_kircheCos522d2 = 0.690f; s_kircheSin522d2 = -0.724f;
+        // Sockel + Schaftwaende (orientierte Kollision wie Kirche).
+        addBoxK522d2(0.0f, 0.0f, -0.15f, 5.5f, 5.5f, 1.0f, stoneB, 7, stoneB, TEX_STONE, -1, 0);
+        addTileColK522d2(0.0f, 0.0f, 5.5f, 5.5f);
+        addWallK522d2(0.0f, 2.3f, 5.0f, 0.4f, 19.0f, stone, stoneB, TEX_STONE);
+        addWallK522d2(0.0f, -2.3f, 5.0f, 0.4f, 19.0f, stone, stoneB, TEX_STONE);
+        addWallK522d2(2.3f, 0.0f, 0.4f, 4.2f, 19.0f, stone, stoneB, TEX_STONE);
+        addWallK522d2(-2.3f, 0.0f, 0.4f, 4.2f, 19.0f, stone, stoneB, TEX_STONE);
+        // Schlitzfenster an den Langseiten des Schafts.
+        for (s2 = -1; s2 <= 1; s2 += 2) {
+            addBoxK522d2(0.0f, s2 * 2.56f, 7.0f, 0.36f, 0.12f, 1.3f, dark, 0, dark, -1, -1, 0);
+            addBoxK522d2(0.0f, s2 * 2.56f, 13.0f, 0.36f, 0.12f, 1.3f, dark, 0, dark, -1, -1, 0);
+        }
+        // Turmtuer an der +v-Seite (zur Kirche hin), geschlossen, mit Stufe.
+        addBoxK522d2(-1.5f, 2.56f, 0.15f, 1.3f, 0.12f, 2.3f, makeColor(36, 30, 24), 0, makeColor(36, 30, 24), -1, -1, 0);
+        addBoxK522d2(-1.5f, 2.66f, 0.2f, 1.05f, 0.08f, 2.1f, woodT, 0, woodT, -1, TEX_WOOD, 0);
+        addBoxK522d2(-1.5f, 3.05f, 0.0f, 1.7f, 0.8f, 0.18f, stoneL, 0, stoneL, TEX_STONE, -1, 0);
+        addTileColK522d2(-1.5f, 3.05f, 1.7f, 0.8f);
+        // Glockenstube: Kern, Eckpfeiler, Schalloeffnungen je Seite.
+        addBoxK522d2(0.0f, 0.0f, 19.0f, 4.3f, 4.3f, 5.0f, core, 0, core, TEX_STONE, -1, 0);
+        for (sx = -1; sx <= 1; sx += 2) {
+            for (sy = -1; sy <= 1; sy += 2) {
+                addBoxK522d2(sx * 2.35f, sy * 2.35f, 19.0f, 0.8f, 0.8f, 5.0f, stoneL, 0, stoneL, TEX_STONE, -1, 0);
+            }
+        }
+        for (s2 = -1; s2 <= 1; s2 += 2) {
+            // +v/-v-Seiten: Oeffnung, Mittelpfeiler, Bogenband, Sohlbank.
+            addBoxK522d2(0.0f, s2 * 2.35f, 19.7f, 2.2f, 0.5f, 3.2f, dark, 0, dark, -1, -1, 0);
+            addBoxK522d2(-0.55f, s2 * 2.62f, 19.7f, 0.18f, 0.12f, 3.2f, stoneL, 0, stoneL, -1, -1, 0);
+            addBoxK522d2(0.55f, s2 * 2.62f, 19.7f, 0.18f, 0.12f, 3.2f, stoneL, 0, stoneL, -1, -1, 0);
+            addBoxK522d2(0.0f, s2 * 2.5f, 22.95f, 2.7f, 0.35f, 0.4f, stoneL, 0, stoneL, TEX_STONE, -1, 0);
+            addBoxK522d2(0.0f, s2 * 2.5f, 19.3f, 2.7f, 0.35f, 0.38f, stoneL, 0, stoneL, TEX_STONE, -1, 0);
+            // +u/-u-Seiten.
+            addBoxK522d2(s2 * 2.35f, 0.0f, 19.7f, 0.5f, 2.2f, 3.2f, dark, 0, dark, -1, -1, 0);
+            addBoxK522d2(s2 * 2.62f, -0.55f, 19.7f, 0.12f, 0.18f, 3.2f, stoneL, 0, stoneL, -1, -1, 0);
+            addBoxK522d2(s2 * 2.62f, 0.55f, 19.7f, 0.12f, 0.18f, 3.2f, stoneL, 0, stoneL, -1, -1, 0);
+            addBoxK522d2(s2 * 2.5f, 0.0f, 22.95f, 0.35f, 2.7f, 0.4f, stoneL, 0, stoneL, TEX_STONE, -1, 0);
+            addBoxK522d2(s2 * 2.5f, 0.0f, 19.3f, 0.35f, 2.7f, 0.38f, stoneL, 0, stoneL, TEX_STONE, -1, 0);
+        }
+        // Gesims, gestufter Helm (Zeltform) bis 30,6 m, Turmkreuz.
+        addBoxK522d2(0.0f, 0.0f, 24.0f, 5.9f, 5.9f, 0.5f, stoneL, 0, stoneL, TEX_STONE, -1, 0);
+        for (i = 0; i < 5; i++) {
+            float sz = 5.6f - 1.12f * i;
+            addBoxK522d2(0.0f, 0.0f, 24.5f + 1.22f * i, sz, sz, 1.22f, helmA, 7, helmB, TEX_ROOF, TEX_ROOF, 0);
+        }
+        addBoxK522d2(0.0f, 0.0f, 30.35f, 0.10f, 0.10f, 1.55f, goldT, 0, goldT, -1, -1, 0);
+        addBoxK522d2(0.0f, 0.0f, 31.3f, 0.7f, 0.09f, 0.09f, goldT, 0, goldT, -1, -1, 0);
+        s_kircheX522d2 = saveX; s_kircheY522d2 = saveY;
+        s_kircheCos522d2 = saveC; s_kircheSin522d2 = saveS;
+    }
 }
 
 static void buildEnterableShell(const VillageBuilding *b, float wallH, float gap,
@@ -10049,7 +10127,7 @@ static void buildVillageBuilding(const VillageBuilding *b) {
         RGBA roofB = isKirche ? makeColor(70, 76, 90) : makeColor(146, 82, 64);
         // Tuerblatt: haus1 gesperrt bis Stufe 1 (lockedKind 1), sonst offen.
         if (isKirche) {
-            buildKirche522d2(b); // 522d2: Kirche HES-01 orientiert (Huette, Innenraum, Weg); kein Turm belegt
+            buildKirche522d2(b); // 522d2: Kirche HES-01 orientiert (Huette, Innenraum, Weg) + Glockenturm Hql
             return;
         }
         buildEnterableShell(b, wallH, 1.8f,
