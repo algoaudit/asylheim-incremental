@@ -391,6 +391,7 @@ static int hpcmSkipBlock(HpcmDec *d) {
 //397-CODEC-END
 #include "wandbild_embedded.h" // Wandbild armenisch 1024x256 (tools/gen_wandbild.py)
 #include "p486_font.h"
+#include "feat_518g1.h" // 518g1 HOOK: Fahrkamera weiches Nachziehen + Orbit
 #include "feat_518df.h" // 518df HOOK: Kanal-Abbruch per Bewegung (518d) + Zielwarnung-Einblendung (518f)
 #include "feat_518bc.h" // 518bc HOOK: weicher Steuerdialog (518c) + Sprint (518b)
 #include "feat_518.h" // 518a-SCHULTERKAMERA HOOK: freie Kamera, kamerarelativ laufen
@@ -8570,6 +8571,7 @@ static void loadCheckpoint() {
     vmAimBlend = 0.0f; vmRecoilT = 0.0f;
     drivingBulli = false;
     bulliSpeed = 0.0f; bulliSteer = 0.0f; bulliLook = 0.0f;
+    h518g1Reset518(); // 518g1
     resetCars489();
     ck393ResetPoliceCar393(); // 393: Polizeiauto zurueck an den Spurstart
     if (bulliMeshIdx >= 0 && bulliMeshIdx < numCpuMeshes) {
@@ -8861,7 +8863,7 @@ static void computeCameraPos(float eye[3], float tgt[3]) {
     float bob = sinf(walkPhase) * 0.025f * swingAmp;
     float cp = cosf(viewPitch);
     if (drivingBulli) {
-        float cyaw = bulliYaw + bulliLook;
+        float cyaw = h518g1CamYaw518(bulliYaw, bulliLook); // 518g1
         float fx2 = cosf(cyaw), fy2 = sinf(cyaw);
         float dist = 2.2f;
         float lat509 = 0.0f;
@@ -8950,10 +8952,8 @@ static void computeCameraPos(float eye[3], float tgt[3]) {
         { float rx2 = -fy2, ry2 = fx2; // 509: Seitenversatz bei Enge
           eye[0] = bulliX - fx2 * dist + rx2 * lat509;
           eye[1] = bulliY - fy2 * dist + ry2 * lat509; }
-        eye[2] = 3.4f + clampf((3.2f - dist) * 0.35f, 0.0f, 0.9f); // 509: leicht anheben in Enge
-        tgt[0] = bulliX + cosf(bulliYaw) * 3.0f;
-        tgt[1] = bulliY + sinf(bulliYaw) * 3.0f;
-        tgt[2] = 1.30f;
+        eye[2] = 3.4f + clampf((3.2f - dist) * 0.35f, 0.0f, 0.9f) + h518g1SpeedBoost518(bulliSpeed) * 0.35f; // 509+518g1
+        h518g1BusTarget518(bulliX, bulliY, cyaw, tgt); // 518g1 A1: Ziel aus cyaw
         return;
     }
     if (!thirdPerson) {
@@ -21518,7 +21518,7 @@ static void stepEntry489(float dt) {
     if(!c.stolen) { c.fuel=bulliTankMax(); c.radio=1+c.kind%3; }
     ahpRadioMode=c.radio; pakRadioMode=c.radio; if(c.radio) rebTrigger(c.radio);
     bulliX=playerX=c.x; bulliY=playerY=c.y; bulliYaw=playerYaw=c.angle;
-    bulliTank=c.fuel; bulliSpeed=bulliSteer=bulliLook=0;
+    bulliTank=c.fuel; bulliSpeed=bulliSteer=bulliLook=0; h518g1Reset518(); // 518g1
     c.stolen=1; c.abandonT=0;
     stolenCarIdx=entering489; entering489=-1; drivingBulli=true;
     sfxPlay(SFX_DOOR);
@@ -22647,7 +22647,7 @@ static void updateBulliDriving(float dt, uint32 buttons, uint32 pressed, float e
     }
     // Aussteigen (DREIECK) - Sperre gegen sofortiges Wiedereinsteigen.
     if ((pressed & (uint32)sk::PADTRIANGLE) && paperChannelNpc < 0 && tagesChannel < 0) {
-        drivingBulli = false; pakRadioMode=0;
+        drivingBulli = false; pakRadioMode=0; h518g1Reset518(); // 518g1 A2: Ausstieg setzt Zustand zurueck
         if (stolenCarIdx >= 0) { trafficCars[stolenCarIdx].doorT509 = 0.55f; trafficCars[stolenCarIdx].doorSide509 = 0; }
         else bulliDoorT509 = 0.55f; // 509: Ausstiegstuer (links) schwenkt
         sfxPlay(12);
@@ -22815,8 +22815,8 @@ static void updateBulliDriving(float dt, uint32 buttons, uint32 pressed, float e
     float lookIn = clampf(sk::pad.rightx, -1.0f, 1.0f); // 423-FAHRGEFUEHL
     if(fabsf(lookIn)<.06f) lookIn=0;
     bulliLook = clampf(bulliLook - lookIn * 1.8f * dt, -1.2f, 1.2f); // 423-FAHRGEFUEHL: stetig ab Mitte statt 0,15-Sprung (Rate 1,8 rad/s bleibt)
-    if (lookIn == 0.0f) // 423-FAHRGEFUEHL: nur in der Pad-Totzone federt der Blick zur Mitte zurueck
-        bulliLook += (0.0f - bulliLook) * ah423Damp(dt, 3.2f); // 423-FAHRGEFUEHL
+    h518g1Drive518(dt, lookIn, bulliYaw, bulliSpeed); // 518g1: Orbit + weiches Nachziehen (+A3-Rueckfuehrung)
+    // 518g1: kein Zurueckfedern — der Orbit bleibt stehen; nur A3 fuehrt ihn bei Fahrt ohne Stick nach 1,5 s zurueck (bulliLook nur mitgefuehrt)
     bulliSyncMesh();
     portBulliFrame(dt); // PORT-BULLI
     static float bulliLogAt = -1.0f;
@@ -24644,7 +24644,7 @@ static void updateGame(float dt, float elapsed) {
             printf("roulette stake cycled idx=%d stake=%d auf=%s\n",
                    rouletteStakeIdx, stake, kRouletteBetName[rouletteBet]);
         } else if (bdx * bdx + bdy * bdy < 12.25f) {
-            drivingBulli = true; bulliLook=0; pakRadioMode=ahpRadioMode;
+            drivingBulli = true; bulliLook=0; pakRadioMode=ahpRadioMode; h518g1Reset518(); // 518g1 A2: Orbit/Yaw zuruecksetzen
             bulliDoorT509 = 0.55f; // 509: Einstiegstuer (links) schwenkt
             sfxPlay(12);
             if (ahpRadioMode > 0) rebTrigger(ahpRadioMode); // GTA-ACTIVE-HUD-PHOTO HOOK: Banner beim Einsteigen mit aktivem Radio
