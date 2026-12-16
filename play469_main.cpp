@@ -979,10 +979,17 @@ static RGBA makeColor(int r, int g, int b) {
 }
 
 static void boxAllocFail519Bump(); // 519c: Alloc-Fehler-Zaehler (Definition bei gameClock)
+static bool boxHeapProbe519() { // 519c (W1): gemeinsame 8-KiB-Drucksonde fuer addBoxP + Figuren
+    void *p = rwMalloc(8192, MEMDUR_EVENT);
+    if (!p) { boxAllocFail519Bump(); return false; }
+    rwFree(p);
+    return true;
+}
 
 // One flat-shaded box as a librw Geometry with a colored material.
 // czoff shifts the geometry center along z (used for limb pivots).
 static Geometry *makeBoxGeometry(float w, float d, float h, RGBA col, float czoff = 0.0f) {
+    if (!boxHeapProbe519()) return nil; // 519c (W1): Druckschutz vor Geometry::create fuer Boxen + Figuren
     static const int signs[6][4][3] = {
         {{-1,-1, 1}, { 1,-1, 1}, { 1, 1, 1}, {-1, 1, 1}}, // +Z
         {{ 1,-1,-1}, {-1,-1,-1}, {-1, 1,-1}, { 1, 1,-1}}, // -Z
@@ -997,7 +1004,8 @@ static Geometry *makeBoxGeometry(float w, float d, float h, RGBA col, float czof
     Geometry *geo = Geometry::create(24, 12,
         Geometry::POSITIONS | Geometry::NORMALS | Geometry::LIGHT);
     if (!geo) { boxAllocFail519Bump(); return nil; } // 519c
-    if (!geo->triangles || !geo->morphTargets || !geo->morphTargets[0].vertices || !geo->morphTargets[0].normals) {
+    if (!geo->triangles || !geo->morphTargets || !geo->morphTargets[0].vertices || !geo->morphTargets[0].normals ||
+        ((geo->flags & Geometry::PRELIT) && !geo->colors)) { // 519c (W3): colors nur mit PRELIT noetig (Feld heisst colors, nicht preLightColors)
         geo->destroy(); boxAllocFail519Bump(); return nil; // 519c (N1): Teil-Allokation in Geometry::create
     }
     MorphTarget *mt = &geo->morphTargets[0];
@@ -1022,11 +1030,10 @@ static Geometry *makeBoxGeometry(float w, float d, float h, RGBA col, float czof
         t1->v[0] = b;     t1->v[1] = b + 3; t1->v[2] = b + 2; t1->matId = 0;
     }
     Material *mat = Material::create();
-    if (mat) { // 519c: Heap-Erschoepfung darf kein Null-Material dereferenzieren (Seite-0-Zugriffe)
-        mat->color = col;
-        geo->matList.appendMaterial(mat);
-        mat->destroy();
-    } else boxAllocFail519Bump();
+    if (!mat) { geo->destroy(); boxAllocFail519Bump(); return nil; } // 519c (W2): kein 0-Material-Erfolg, sauber abbrechen
+    mat->color = col;
+    geo->matList.appendMaterial(mat);
+    mat->destroy();
     geo->calculateBoundingSphere();
     geo->unlock();
     return geo;
@@ -1055,14 +1062,11 @@ static Frame *addBoxP(float x, float y, float z0, float w, float d, float h,
         int ci = appendCpuBox(cen, ax0, ax1, ax2, w * 0.5f, d * 0.5f, h * 0.5f, 0.0f, col);
         if (ci >= 0) { cpuBoxes[ci].pattern = pattern; cpuBoxes[ci].colB = colB; }
     }
-    void *heapProbe519 = rwMalloc(8192, MEMDUR_EVENT); // 519c: Geometry::create unter Druck nie betreten (mustmalloc-Falle im Inneren)
-    if (!heapProbe519) { boxAllocFail519Bump(); return nil; }
-    rwFree(heapProbe519);
-    Geometry *geo = makeBoxGeometry(w, d, h, col);
+    Geometry *geo = makeBoxGeometry(w, d, h, col); // 519c (W1): Drucksonde sitzt in makeBoxGeometry selbst
     Frame *frame = Frame::create();
     Atomic *atomic = Atomic::create();
-    if (!geo || !frame || !atomic) { // 519c (N2): Teilerfolge freigeben; nur die oben registrierte CpuBox bleibt
-        boxAllocFail519Bump();
+    if (!geo || !frame || !atomic) { // 519c (N2/W3): Teilerfolge freigeben; nur hier zaehlen, wenn geo selbst ok war
+        if (geo) boxAllocFail519Bump();
         if (geo) geo->destroy();
         if (frame) frame->destroy();
         if (atomic) atomic->destroy();
