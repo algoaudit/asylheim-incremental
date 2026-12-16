@@ -32,12 +32,12 @@ static void hud486Marker(int, float, float, bool);
 static void hud480Objective(const char *, const char *, float);
 #include "scene_tweaks.h" // GUI-Werte (gui/gui_server.py): Boden + 10 Zonen
 #define ASYLHEIM_WORLD477 1
-#include "pV33_village_data.h" // Dorfwelt Hesepe: Gebaeudetabelle (village.json)
-#include "pV33_textures_embedded_v2.h" // Prozedurale Texturen 128x128/64 Farben, 10 Slots (tools/build_textures_v3.py)
-#include "pV33_meshes_embedded.h"
+#include "pV34_village_data.h" // Dorfwelt Hesepe: Gebaeudetabelle (village.json)
+#include "pV34_textures_embedded_v2.h" // Prozedurale Texturen 128x128/64 Farben, 10 Slots (tools/build_textures_v3.py)
+#include "pV34_meshes_embedded.h"
 #include "audio_sfx_v2.h" // 36 echte CC0-3D-Modelle, mm-Shorts Z-up (tools/convert_meshes_ps2.py)
 #include "p486_signs.h" // 256x256-Atlas mit 16 lesbaren Schildern (tools/gen_signs_atlas.py)
-#include "pV33_logos_embedded.h" // 428: KSK/TP-Nahlogos 256x64 (apply_428.py)
+#include "pV34_logos_embedded.h" // 428: KSK/TP-Nahlogos 256x64 (apply_428.py)
 static const unsigned kTelefonSamples=115281; // 485, original recording at 22050 Hz
 #include "voice_pcm.h" // Deutsche Sprachbank: 43 Clips (Missionen, Story, NPCs), 8-Bit-Packung // Telefon-Sprache PCM 22050/16/1 (audio_src/erzeuge_sprache.sh)
 //397-CODEC-BEGIN (Decoder hpcm.h, Format: FORMAT.md)
@@ -402,7 +402,7 @@ static int hpcmSkipBlock(HpcmDec *d) {
 #include "gta_ps2_gfx_hero_polish.h" // PORT-DRESSING // Anti-Aliased-Schrift 256x128, proportional (tools/gen_ps2_font.py)
 #include "gta_ps2_gfx_postfx_p42.h" // GTA-PS2-GFX-P42-POSTFX HOOK: GTA sun lens flare, golden-hour / night vignette & lens rain droplets (max. 18 quads)
 #include "gta_ps2_gfx_streetlife_p19.h" // GTA-PS2-GFX-P19-STREETLIFE HOOK: Strassenleben Pfeiler 19 (Adapter unten)
-#include "pV33_gta_dorf_alltag.h" // 396-ALLTAG HOOK: Dorfleben an bestehenden Zielen (Adapter unten)
+#include "pV34_gta_dorf_alltag.h" // 396-ALLTAG HOOK: Dorfleben an bestehenden Zielen (Adapter unten)
 #include "leben494.h" // 494-LEBEN HOOK: Ambient-Verkehr/Fuss/Tiere (reine Logik)
 #include "routeleben465.h" // 465-ROUTELEBEN HOOK: FRIDA am Suedring-Aussenweg (Adapter unten)
 #include "gta_ps2_gfx_biergarten_park_p40.h" // GTA-PS2-GFX-P40-BIERGARTEN-PARK HOOK: Anleger/Biergarten/Park/Litfasssaeulen Pfeiler 40 (Adapter unten)
@@ -420,7 +420,7 @@ static int hpcmSkipBlock(HpcmDec *d) {
 #include "gta_ps2_photo_polish.h"
 #include "gta_gambling_den.h" // Illegales Gluecksspiel: ASYLANTEN-CASINO-Den (150 Boxen, TEX_FELT) // GTA-ACTIVE-HUD-PHOTO HOOK: Postkarten-/Sucher-Rahmen + Live-Lichtvorschau
 #include "gta_mob_mentality.h" // GTA-MOB HOOK: Asylanten-Meute Regeln (Adapter unten)
-#include "pV33_gta_dorf_mission394.h" // 394-DORFMISSION: erste Nebenmission (reine Logik)
+#include "pV34_gta_dorf_mission394.h" // 394-DORFMISSION: erste Nebenmission (reine Logik)
 static Dorf394State dorf394State; // 394-DORFMISSION: fluechtig; Done-Bit in milestoneMask
 static float intro479=0, left479=0, limit479=240;
 static int route479=0; // 0 bereit, 1 Markt, 2 Hof, 3 bezahlt
@@ -33761,8 +33761,8 @@ static void draw490() {
     if(h.unit) { // 525: Polizei-Einheit behaelt immer ihr Modell (kein Farbwechsel bei hoeherer Stufe)
         float a=atan2f(h.y-h.unitY,h.x-h.unitX);
         if(h.unitDown) { // 525: liegt am Boden
-            part490(h.unitX,h.unitY,.22f,.30f,1.70f,.24f,makeColor(35,52,80),a);
-            part490(h.unitX+cosf(a)*.75f,h.unitY+sinf(a)*.75f,.22f,.24f,.24f,.24f,makeColor(30,30,34),a);
+            part490(h.unitX,h.unitY,.12f,.30f,1.70f,.24f,makeColor(35,52,80),a);
+            part490(h.unitX+cosf(a)*.75f,h.unitY+sinf(a)*.75f,.12f,.24f,.24f,.24f,makeColor(30,30,34),a);
         } else {
             mesh490(MESH_CHAR_FULL,h.unitX,h.unitY,a,55,70,135);
             part490(h.unitX,h.unitY,1.71f,.25f,.245f,.085f,black,a);
@@ -33772,8 +33772,8 @@ static void draw490() {
     if(h.unit2) { // 525: Bundeswehr ist eine EIGENE neue Einheit (ab Stufe 6), oliv, besiegbar
         float a=atan2f(h.y-h.unit2X,h.x-h.unit2Y);
         if(h.unit2Down) {
-            part490(h.unit2X,h.unit2Y,.22f,.30f,1.70f,.24f,olive,a);
-            part490(h.unit2X+cosf(a)*.75f,h.unit2Y+sinf(a)*.75f,.22f,.24f,.24f,.24f,olive,a);
+            part490(h.unit2X,h.unit2Y,.12f,.30f,1.70f,.24f,olive,a);
+            part490(h.unit2X+cosf(a)*.75f,h.unit2Y+sinf(a)*.75f,.12f,.24f,.24f,.24f,olive,a);
         } else {
             mesh490(MESH_CHAR_FULL,h.unit2X,h.unit2Y,a,55,70,42);
             part490(h.unit2X,h.unit2Y,1.71f,.25f,.245f,.085f,olive,a);
