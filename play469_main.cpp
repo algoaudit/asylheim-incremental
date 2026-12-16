@@ -23852,7 +23852,7 @@ static int nb499DeliverReward(float timeLeft, int streak, int kleidLv) {
     return 25 + bonus + s + kleidLv * 2;
 }
 static int nb499RaceReward(float sec, int kleidLv) {
-    int bonus = (int)((300.0f - sec) / 5.0f);
+    int bonus = (int)((340.0f - sec) / 5.0f); // 499B-FEINSCHLIFF B5: Par 340 s (echte Runde 328,8 s gemessen)
     if (bonus > 50) bonus = 50;
     if (bonus < 0) bonus = 0;
     return 40 + bonus + kleidLv * 5;
@@ -24154,9 +24154,9 @@ static void neben499FrameHook(float dt, unsigned int pressed) {
 }
 static const char *nb499ShopTitle(int typ) {
     if (typ == 0) return "GELDAUTOMAT - BANK";
-    if (typ == 1) return "BAUMARKT - 499";
-    if (typ == 2) return "NAHVERSORGER - 499";
-    return "TANKSTELLEN-SHOP - 499";
+    if (typ == 1) return "BAUMARKT";
+    if (typ == 2) return "NAHVERSORGER";
+    return "TANKSTELLEN-SHOP";
 }
 static void nb499ShopLine(int typ, int sel, char *buf, int bufLen, int *priceOut) {
     int price = 0;
@@ -24250,7 +24250,7 @@ static void nb499ShopBuy(int typ, int sel) {
             int debt = 0;
             for (int i = 0; i < penaltyCount; i++) debt += penalties[i].amount;
             char l2[44];
-            snprintf(l2, sizeof(l2), "GELD %d . SCHULD %d . 499 +%d", geld, debt, nb499Earned);
+            snprintf(l2, sizeof(l2), "GELD %d . SCHULD %d . NEBEN +%d", geld, debt, nb499Earned);
             showMsg("KONTOSTAND", l2, "AUTOMAT: 50 EUR FUER 60 EUR SCHULD",
                     "", 200, 220, 255, 3.0f, false);
             printf("[nb499] atm balance geld=%d debt=%d earned499=%d\n",
@@ -35198,7 +35198,7 @@ static void draw490() {
 }
 // 499-NEBENAKTIVITAETEN: Laden-/Automat-Overlay (D-Pad/Kreuz/Kreis)
 static void neben499DrawShop(qword_t **q) {
-    if (!nb499ShopOpen || gameState != GS_PLAY || pauseOpen) return;
+    if (!nb499ShopOpen || gameState != GS_PLAY || pauseOpen || msgModal) return; // 499B-FEINSCHLIFF B6
     int typ = nb499ShopOpen - 1;
     float sw = 302.0f, sh = 126.0f, sx = 10.0f, sy = 52.0f;
     emitGlassPanel(q, sx, sy, sw, sh, 255, 210, 90);
@@ -35677,18 +35677,18 @@ static void drawHud(qword_t **q) {
                           170, 230, 190, pw2 - 32.0f, 1.0f);
         oy += 19.0f;
         {   // 499-NEBENAKTIVITAETEN: Bestenliste aus dem Spielstand
-            drawUiText(q, px2 + 16.0f, oy, "NEBENAKTIVITAETEN (499)", 255, 210, 90, 0.85f);
+            drawUiText(q, px2 + 16.0f, oy, "NEBENAKTIVITAETEN", 255, 210, 90, 0.85f);
             oy += 13.0f;
             snprintf(tbuf, sizeof(tbuf), "Lieferungen %d . Beste Serie %d . Sammel %d/30",
                      nb499Deliveries, nb499BestStreak, nb499CollectCountNow());
             drawUiTextFit(q, px2 + 16.0f, oy, tbuf, 200, 230, 255, pw2 - 32.0f, 0.8f);
             oy += 13.0f;
             if (nb499RaceBestCs > 0)
-                snprintf(tbuf, sizeof(tbuf), "Renn-Bestzeit %d:%02d.%02d . 499-Einnahmen %d EUR",
+                snprintf(tbuf, sizeof(tbuf), "Renn-Bestzeit %d:%02d.%02d . Neben-Einnahmen %d EUR",
                          nb499RaceBestCs / 6000, (nb499RaceBestCs / 100) % 60,
                          nb499RaceBestCs % 100, nb499Earned);
             else
-                snprintf(tbuf, sizeof(tbuf), "Renn-Bestzeit --:--.-- . 499-Einnahmen %d EUR",
+                snprintf(tbuf, sizeof(tbuf), "Renn-Bestzeit --:--.-- . Neben-Einnahmen %d EUR",
                          nb499Earned);
             drawUiTextFit(q, px2 + 16.0f, oy, tbuf, 200, 230, 255, pw2 - 32.0f, 0.8f);
             oy += 13.0f;
