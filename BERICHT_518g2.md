@@ -1,7 +1,7 @@
 # 518g2 — Fußgänger weichen dem Fahrkorridor aus (Spur H)
 
-BASIS=V36
-Commit: 0fcc86a (Auflagen F1-F4/F6) auf 92b784c (Merge V36) / cf2cb51
+BASIS=V37
+Commit: auf bb86848 (Merge V37) / 0fcc86a (Auflagen F1-F4/F6)
 basis_check: `518g2 OK PAKET.json, geändert: feat_518g2.h, play469_main.cpp`
 merge_check: `518g2 OK Merge sauber auf V36`
 
