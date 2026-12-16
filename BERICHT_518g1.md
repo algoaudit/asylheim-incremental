@@ -77,14 +77,14 @@ Review-Nachbesserungen (21:50, Commit 4cfd400):
   Tag `518g1-20261216-215434` ERROR im Disc-Bau (fehlende
   `disc_disc3.sh` im Laufbaum, kein Codefehler) und Tag
   `518g1-20261216-223200` mit `degraded_retries=1`.
-- Fahrt (lokal, `--type fahrt`, Tag `518g1-20261216-210522`,
-  gegen V33): Distanz 2085,59 m (> 2050 m), größter Schritt
-  0,739 m, dropped/pkdrop/TLB = 0/0/0, `degraded_retries=0`,
-  GS 2048/2048, EE-Reserve 6.215.232 B. Bilder `ride_mid.png`
-  und `ride_end.png` gesichtet: Bulli aus der
-  Verfolgerperspektive bei Tag, keine Dialogkarte; als
-  Schaufensterbild `ride_end_full.png` (Anfahrt Kurve/
-  Ortseingang, Sonne nicht im Bild).
+- Fahrt gegen V35 (lokal, `--type fahrt` über
+  `starte_lauf.py`, Tag `518g1fahrt-20261216-230500`):
+  Distanz 2079,44 m (> 2050 m), größter Schritt 0,739 m,
+  dropped/pkdrop/TLB = 0/0/0, `degraded_retries=0`,
+  pct_realtime 94,6 %, GS 2048/2048, EE-Reserve 6.197.040 B.
+  Bilder `ride_mid_full.png` und `ride_end_full.png`
+  gesichtet: Bulli zentriert aus der Verfolgerperspektive
+  bei Tag, kein blockierendes Fenster (nur HUD-Banner).
 
 ## Hinweise
 
