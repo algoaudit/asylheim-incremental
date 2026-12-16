@@ -26911,18 +26911,19 @@ static const float kGsNearZ = 0.60f;
 static const float kGsZScale = 65535.0f * kGsNearZ;
 // 524a: Emissionsklassen-Schalter. 1.0 = Welt (Near 0,60 m).
 // Ego-Viewmodel (Haende/Waffe in 0,40-0,68 m, poseViewModels) wird
-// von emitCpuBox mit <0.99 markiert und in gsZFromInvZ additiv
+// von emitCpuBox per Skala+Bias markiert und in gsZFromInvZ additiv
 // behandelt (s. A1 unten), damit es weder klemmt noch verliert.
-static float s_gsZScaleMul = 1.0f;
+static float s_gsZScaleCur = 65535.0f * 0.60f; // = kGsZScale (Welt)
+static int s_gsZBiasCur = 0;
 static inline unsigned int gsZFromInvZ(float invZ) {
-    int z16;
     // A1 (Review 524a): Viewmodel additiv nach vorn biegen statt
-    // multiplikativ zu skalieren. VM (<0.99) = alte feine Abbildung
+    // multiplikativ zu skalieren. VM = alte feine Abbildung
     // (13107 = 65535*0,20) + 40000 Bias: Faust 0,64 m -> 60480 schlaegt
     // Wand 0,70 m (56173); die Welt gewinnt nur, wo sie echt naeher ist.
     // Ein multiplikativer Faktor 1/3 kehrte VM<->Welt um (S1).
-    if (s_gsZScaleMul < 0.99f) z16 = (int)(13107.0f * invZ) + 40000;
-    else z16 = (int)(kGsZScale * invZ);
+    // Kosten (V35-Lehre): Skala+Bias je Emission statt Branch je
+    // Vertex - Formel identisch (Truncation vor dem Bias).
+    int z16 = (int)(s_gsZScaleCur * invZ) + s_gsZBiasCur;
     if (z16 < 1) z16 = 1;
     else if (z16 > 65535) z16 = 65535;
     return (unsigned int)z16;
@@ -28180,17 +28181,19 @@ static void emitCpuBoxImpl524(const CpuBox *b) { // 357-HAUSBELEG: nur Erfolg za
         b->cen[0], b->cen[1]); // 357-HAUSBELEG
 }
 // 524a: Wrapper um emitCpuBoxImpl524 — Ego-Viewmodel-Boxen (vmCpu,
-// 16er-Tabelle) mit feiner Z-Abbildung emittieren (s. s_gsZScaleMul).
+// 16er-Tabelle) mit feiner Z-Abbildung emittieren (s. s_gsZScaleCur).
 static bool istVmBox524(const CpuBox *b) {
     for (int i = 0; i < 16; i++)
         if (vmCpu[i] >= 0 && b == &cpuBoxes[vmCpu[i]]) return true;
     return false;
 }
 static void emitCpuBox(const CpuBox *b) {
-    float saved524 = s_gsZScaleMul;
-    if (istVmBox524(b)) s_gsZScaleMul = 1.0f / 3.0f;
+    float savedScale524 = s_gsZScaleCur;
+    int savedBias524 = s_gsZBiasCur;
+    if (istVmBox524(b)) { s_gsZScaleCur = 13107.0f; s_gsZBiasCur = 40000; }
     emitCpuBoxImpl524(b);
-    s_gsZScaleMul = saved524;
+    s_gsZScaleCur = savedScale524;
+    s_gsZBiasCur = savedBias524;
 }
 static void emitCpuBoxBody(const CpuBox *b) { // 357-HAUSBELEG: Original-Impl
     if (b->pattern == 8) { emitGable412(b); return; } // 412-AUSSENHAUS: Giebelprisma statt Rechteckbox
