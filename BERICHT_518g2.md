@@ -1,9 +1,9 @@
 # 518g2 — Fußgänger weichen dem Fahrkorridor aus (Spur H)
 
-BASIS=V35
-Commit: 2ef9155 (Branch von V35 675fc48, `neues_paket.py 518g2`)
+BASIS=V36
+Commit: 0fcc86a (Auflagen F1-F4/F6) auf 92b784c (Merge V36) / cf2cb51
 basis_check: `518g2 OK PAKET.json, geändert: feat_518g2.h, play469_main.cpp`
-merge_check: `518g2 OK Merge sauber auf V35`
+merge_check: `518g2 OK Merge sauber auf V36`
 
 ## Inhalt
 
@@ -21,9 +21,37 @@ praktisch null Mehrkosten je Frame.
 
 Vorrang-Regeln (Aufrufer-`canDodge`): Tote und
 Off-Stage-NPCs, Verfolgung/Meute, Kampf-Reaktionen 488
-(Stagger/Flee), Demenz phase, Tanz und Weste weichen nie —
-Beamte in der Verfolgung und der Boxgegner bleiben
-handlungsfähig.
+(Stagger/Flee), Boxgegner (F3), Demenz phase, Tanz und
+Weste weichen nie — Beamte in der Verfolgung und der
+Boxgegner bleiben handlungsfähig.
+
+Umfang: nur Stations-NPCs aus `npcs[28]`. Straßen-Walker
+und die 494-Fußagenten (eigener Direktor in `leben494.h`)
+bleiben unverändert (Review-Befund 5).
+
+## Review-Auflagen F1–F6 (REVIEW_518g2, Commit 0fcc86a)
+
+- F1 Wand-Resolver-Gate (:27760) um
+  `|| h518g2DodgeActive518(i)` erweitert: auch POLICE,
+  SECURITY, BANK, BAUMARKT, MARKT und TANKWART laufen beim
+  Ausweichen über `resolveWalls392`/`resolvePakWalls482`
+  statt geradewegs durch Theke und Wand.
+- F2 Kein harter Yaw-Sprung: Blick und Ablauf laufen über
+  `h518g2YawStep518` (kürzester Bogen, max. 6 rad/s × dt;
+  bei 528-Festschritt 1/30 s = 0,2 rad = 11,5° je Schritt,
+  gegen 30°-Grenze im Hosttest geprüft). Vorstep-Yaw wird
+  in :27694 gesichert; Ein- und Austritt dämpfen, der
+  Ausblend-Fade klingt über 1 s aus. Bei Abstand < 0,05 m
+  kein `atan2` (Nullvektor-Guard, :27730-27733).
+- F3 `!(cbtBoutActive && i == cbtBoutNpc)` in `canDodge`
+  (:27661).
+- F4 Ausweichanker wird mit `blocked482(..., 0,35)` geprobt
+  (:27661-27664): blockiert → Gegenseite; beide blockiert →
+  kein Ausweichen (`h518g2Cancel518`, normales Ziel).
+- F5 Umfangsklarstellung „nur Stations-NPCs" (oben).
+- F6 Größe 28 per Typedef-Check an `kMaxNpcs` gebunden
+  (:2473) plus Querkommentar in `feat_518g2.h`; der
+  Dodge-Rückgabewert wird für die Probe genutzt (F6b).
 
 ## Geänderte Funktionen
 
