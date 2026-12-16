@@ -9865,7 +9865,12 @@ static void buildVillageBuilding(const VillageBuilding *b) {
         float md = (hm == MESH_HOUSE_A || hm == MESH_HOUSE_A_HD) ? 5.66f : 4.18f;
         float hyaw = b->tuerNord ? 0.0f : 3.14159265f;
         int tr = 64 + (b->wr >> 1), tg = 64 + (b->wg >> 1), tb = 64 + (b->wb >> 1);
-        float hsz = (hm == MESH_HOUSE_A || hm == MESH_HOUSE_A_HD) ? 1.90f : 2.05f; // Vertikal-Skalierung: Gesamt ~9,7/9,8 m (vorher 4,2 m)
+        // 523 MASSSTAB: A ist nativ in Metern gebaut (Vordach 2,54 nativ) -> uniform zum Grundriss;
+        // B ist nativ vertikal gestaucht -> Traufe/First auf LoD2 (5,9/8,2 m). Vorher A 1,90 / B 2,05 (Tuer ~4 m).
+        float hsz523 = (hm == MESH_HOUSE_A || hm == MESH_HOUSE_A_HD) ? (w / mw) : 1.82f;
+        if (hsz523 < 1.0f) hsz523 = 1.0f;
+        if ((hm == MESH_HOUSE_A || hm == MESH_HOUSE_A_HD) && hsz523 > 1.20f) hsz523 = 1.20f;
+        float hsz = hsz523; // Vertikal-Skalierung: Gesamt ~9,7/9,8 m (vorher 4,2 m)
         hausBelegInitTables357(); // 357-HAUSBELEG
         int hMesh357 = addMeshInst(hm, x, y, 0.0f, hyaw, w / mw, d / md, hsz, tr, tg, tb, 100.0f); // 357-HAUSBELEG
         if (hMesh357 >= 0) s_meshHouse[hMesh357] = (short)s_curHouse357; // 357-HAUSBELEG
