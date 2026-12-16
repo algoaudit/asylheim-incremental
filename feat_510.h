@@ -1,6 +1,7 @@
 // feat_510.h - Fernsicht Schritt 1 (klein): geformte Traktor-/
 // Anhaenger-Proxys statt Farbklotz, Ultra-Baum ueber 200 m,
-// Fern-Haus-Silhouette (ruhig, erst >224 m). Nebel/Cull/Far und
+// Fern-Haus-Silhouette (in 510 abgeschaltet, Review H1;
+// Aktivierung in 510c). Nebel/Cull/Far und
 // LOD-Dither bleiben Basis (Ausweitung gab Himmelfehler + Kosten,
 // Bisektion s. BERICHT_510). Eingebunden in
 // main_ps2.cpp direkt vor fogFactor(); die Dreiecks-Emitter
@@ -410,7 +411,6 @@ static void emitMeshProxy510(const CpuMeshInst *m, float vz) {
     if (id == MESH_TRACTOR) { emitFarTractor510(m); return; } // 510: kein Farbklotz-Fallback (514)
     if (id == MESH_TRAILER) { emitFarTrailer510(m); return; } // 510: kein Farbklotz-Fallback (514)
     if (vz > 200.0f && (id == MESH_TREE_OAK || id == MESH_TREE_PINE || id == MESH_TREE_OAK_HD || id == MESH_TREE_PINE_HD)) { emitTreeUltraFar510(m); return; }
-    if (vz > 224.0f && feat510IsFarHouse(id)) { emitFarHouse510(m); return; }
     emitMeshProxyLod(m);
 }
 

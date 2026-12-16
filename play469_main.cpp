@@ -32141,10 +32141,10 @@ static void emitCpuMeshFastBody(const CpuMeshInst *m, float vz) { // 357-HAUSBEL
             // fullDist+4 (hoeher als der Eintritt): konstante Distanz
             // im 34-38-m-Band wechselte je Bild Voll/Proxy (Flackern).
             if (m->lodProxy) {
-                if (vz >= fullDist - 8.0f) { emitMeshProxyLod(m); return; }
+                if (vz >= fullDist - 8.0f) { emitMeshProxy510(m, vz); return; } // 510-H2
                 m->lodProxy = 0;
             } else if (vz > fullDist) {
-                m->lodProxy = 1; emitMeshProxyLod(m); return;
+                m->lodProxy = 1; emitMeshProxy510(m, vz); return; // 510-H2
             }
         } else if (vz > (s_qualityLevel >= 3 ? 9.0f
                           : (s_qualityLevel == 2 ? 12.0f
