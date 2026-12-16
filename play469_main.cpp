@@ -391,6 +391,7 @@ static int hpcmSkipBlock(HpcmDec *d) {
 //397-CODEC-END
 #include "wandbild_embedded.h" // Wandbild armenisch 1024x256 (tools/gen_wandbild.py)
 #include "p486_font.h"
+#include "feat_518g2.h" // 518g2 HOOK: Fussgaenger weichen Fahrzeugen aus
 #include "feat_518df.h" // 518df HOOK: Kanal-Abbruch per Bewegung (518d) + Zielwarnung-Einblendung (518f)
 #include "feat_518bc.h" // 518bc HOOK: weicher Steuerdialog (518c) + Sprint (518b)
 #include "feat_518.h" // 518a-SCHULTERKAMERA HOOK: freie Kamera, kamerarelativ laufen
@@ -8570,6 +8571,7 @@ static void loadCheckpoint() {
     vmAimBlend = 0.0f; vmRecoilT = 0.0f;
     drivingBulli = false;
     bulliSpeed = 0.0f; bulliSteer = 0.0f; bulliLook = 0.0f;
+    h518g2Reset518(); // 518g2
     resetCars489();
     ck393ResetPoliceCar393(); // 393: Polizeiauto zurueck an den Spurstart
     if (bulliMeshIdx >= 0 && bulliMeshIdx < numCpuMeshes) {
@@ -26284,6 +26286,7 @@ static void updateGame(float dt, float elapsed) {
         } else if (rr.flee>0 && !n->dead && !pursuing && !mobChasing && !n->offStage) {
             tx=n->curX+rr.vx*5; ty=n->curY+rr.vy*5;
         }
+        h518g2Dodge518(dt, i, n->curX, n->curY, drivingBulli ? 1 : 0, bulliX, bulliY, bulliYaw, bulliSpeed, (!n->dead && !n->offStage && !pursuing && !mobChasing && rr.stagger <= 0.0f && rr.flee <= 0.0f && !(demenzAktiv && i == demenzIdx) && !(tanzActive && tanzIsDancer(i)) && !(westeActive && i == westeNpc)) ? 1 : 0, &tx, &ty); // 518g2: Ausweichen vor Fahrkorridor
         if (n->offStage) { n->curX = tx; n->curY = ty; }
         float oldCurX = n->curX, oldCurY = n->curY;
         float mdx = tx - n->curX, mdy = ty - n->curY;
@@ -26347,6 +26350,8 @@ static void updateGame(float dt, float elapsed) {
         }
         if (westeActive && i == westeNpc && !n->dead)
             n->yaw = atan2f(playerY - n->curY, playerX - n->curX);
+        if (h518g2DodgeActive518(i) && !n->dead) // 518g2: schaut zum ausweichenden Fahrzeug
+            n->yaw = atan2f(bulliY - n->curY, bulliX - n->curX);
         // Gliedmassen schwingen nach echter Bewegung dieses Bildes:
         // jede laufende Figur (Betreuer, Steueramt, Eindringlinge,
         // zurueckweichende Bewohner) bewegt Beine und Arme im Takt.
