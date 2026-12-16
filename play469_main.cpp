@@ -28737,7 +28737,7 @@ static void bxFloatBoot497(BxState *st) {
         g_bxCellCy[cell] = minY497 + half497;
         g_bxCellCzMid[cell] = (zlo497 + zhi497) * 0.5f;
         g_bxCellHz[cell] = (zhi497 - zlo497) * 0.5f;
-        g_bxCellLim2[cell] = lim497 * lim497;
+        g_bxCellLim2[cell] = (lim497 + 0.5f) * (lim497 + 0.5f); // 517c-HART1: Radiusgrenze um Reuse-Drift (<=0,5 m) geweitet, einzige Lesestelle in bxCollect497
         g_bxCellMaxDpl[cell] = bxTierMaxD(cmax497) + cmax497 + BX_PLANE_MARGIN;
         g_bxCellNear[cell] = -(cmax497 + BX_PLANE_MARGIN);
         g_bxCellSideX[cell] = 1.27f * cmax497 + BX_PLANE_MARGIN;
@@ -28760,6 +28760,11 @@ static int bxCollect497(BxState *st,
     st->candGridNum = 0;
     st->candLargeNum = 0;
     bxQueryRange(st, camX, camY, &gx0, &gx1, &gy0, &gy1);
+    gx0--; gx1++; gy0--; gy1++; // 517c-HART1: Query-Fenster um 1 Zellring weiten (zellquantisiertes Fenster kann bei Drift <=0,5 m um einen Ring wandern)
+    if (gx0 < 0) gx0 = 0;
+    if (gy0 < 0) gy0 = 0;
+    if (gx1 >= BX_COLS) gx1 = BX_COLS - 1;
+    if (gy1 >= BX_CELLS / BX_COLS) gy1 = BX_CELLS / BX_COLS - 1;
     a2x = rx - 0.7711f * fx; a2y = ry - 0.7711f * fy; a2z = rz - 0.7711f * fz;
     a3x = -rx - 0.7711f * fx; a3y = -ry - 0.7711f * fy; a3z = -rz - 0.7711f * fz;
     a4x = ux - 0.5398f * fx; a4y = uy - 0.5398f * fy; a4z = uz - 0.5398f * fz;
@@ -28857,6 +28862,9 @@ static int bxCollect497(BxState *st,
 // (sichtbare Boxen L <= 250 m, Zellenmittelpunkte <= 342 m);
 // der Tiefentest aendert sich um <= diese Verschiebung, der
 // Seitentest um <= Verschiebung*(1+0,7711) bzw. *(1+0,5398).
+// 517c-HART1: auch der Lim2-Radiustest beim Sammeln ist um die
+// Drift (lim+0,5 m, in bxFloatBoot497) und das zellquantisierte
+// Query-Fenster um einen Zellring geweitet; sonstige Tore exakt.
 // Sichtpruefung/Emit je Kandidat bleiben exakt je Bild;
 // die Large-Liste testet der Aufrufer je Bild neu exakt.
 static bool bxReuse517c(const BxState *st,
