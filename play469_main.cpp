@@ -2067,6 +2067,32 @@ static void publish473() {
     // 476: only the two replaced buildings lose generic PAK decoration.
     for(int i=PAK_BOX_WIN_START;i<PAK_BOX_WIN_START+s_pakStageB408;i++)
         if(shopRow476(s_boxHouse[i])) cpuBoxes[i].hidden=1;
+    // 522d1: generische PAK-Hauser an den vier 476-Aussenmodellen ausblenden
+    // (Boxmitte in Fluegel-Huelle; Rand nach Nachbarabstand: Bank 0,6 m
+    //  zum Nachbarhaus way/485670685, TP 4,5 m zu way/239043382).
+    {
+        static const float k522d1[][9]={
+            // ox,oy,cos,sin, u0,v0,u1,v1, rand
+            {83.837f,-284.102f,0.9024f,-0.4308f,-10.7f,0.0f,10.7f,17.4f,0.6f},
+            {83.837f,-284.102f,0.9024f,-0.4308f,-15.6f,16.37f,-0.8f,28.79f,0.6f},
+            {100.188f,505.503f,0.1324f,-0.9912f,-8.65f,0.0f,8.65f,4.3f,4.5f},
+            {100.188f,505.503f,0.1324f,-0.9912f,-22.65f,4.3f,27.75f,18.0f,4.5f},
+            {100.188f,505.503f,0.1324f,-0.9912f,-43.35f,18.0f,27.75f,45.0f,4.5f},
+            {100.188f,505.503f,0.1324f,-0.9912f,-28.45f,45.0f,27.75f,47.0f,4.5f},
+            {100.188f,505.503f,0.1324f,-0.9912f,-28.45f,47.0f,8.25f,55.5f,4.5f},
+            {127.7f,1046.81f,1.0f,0.0f,-13.32f,0.0f,13.32f,13.48f,2.0f},
+            {129.3f,1035.0f,1.0f,0.0f,-11.21f,-4.1f,11.21f,4.1f,2.0f}};
+        for(int i=PAK_BOX_WIN_START;i<PAK_BOX_WIN_START+s_pakStageB408;i++) {
+            CpuBox &b=cpuBoxes[i];
+            if(b.cen[2]<=0.2f || b.hx>=45.f || b.hy>=45.f) continue;
+            for(int r=0;r<9;r++) {
+                float dx=b.cen[0]-k522d1[r][0], dy=b.cen[1]-k522d1[r][1];
+                float u=dx*k522d1[r][2]+dy*k522d1[r][3], v=-dx*k522d1[r][3]+dy*k522d1[r][2];
+                float m=k522d1[r][8];
+                if(u>=k522d1[r][4]-m && u<=k522d1[r][6]+m && v>=k522d1[r][5]-m && v<=k522d1[r][7]+m) { b.hidden=1; break; }
+            }
+        }
+    }
     gPakBoxHi=PAK_BOX_WIN_START+s_pakStageB408;
     int meshSlot=gPakMeshHi=PAK_MESH_WIN_START+s_pakStageM408;
     t383PakReset383(); // 408-STREAM: alte Stammkollisionen am Fensterkopf zurueckspulen
@@ -9658,14 +9684,14 @@ struct Shop476 {
 static void outlets476() {
     // Measured wings instead of a bounding rectangle across the forecourt.
     RGBA brick=makeColor(170,105,82), metal=makeColor(161,170,177), ink=makeColor(42,53,60);
-    Shop476 bank(135.8f,-215.4f,-.308f); // V22 R3-H3: Nord-Sued-Strasse lief durch Bankfluegel (2 Records, 5,5 m Ueberlappung, OBB vermessen); 19 m west verlegt, danach 0 Strassen-/Haus-Ueberschneidungen
+    Shop476 bank(83.837f,-284.102f,-.4454f); // V22 R3-H3: Nord-Sued-Strasse lief durch Bankfluegel (2 Records, 5,5 m Ueberlappung, OBB vermessen); 19 m west verlegt, danach 0 Strassen-/Haus-Ueberschneidungen
     bank.part(0,8.7f,0,21.4f,17.4f,7.3f,brick,TEX_BRICK,false,true);
     bank.part(-8.2f,22.58f,0,14.8f,12.42f,7.26f,brick,TEX_BRICK,false,true);
     bank.part(0,8.7f,7.3f,21.85f,17.85f,.38f,ink);
     bank.part(-8.2f,22.58f,7.26f,15.2f,12.8f,.39f,ink);
     bank.front(0,16,true);
     bank.apron(0,-3.65f,21.65f,7.55f,TEX_STONE);
-    Shop476 tp(63.05f,569.2f,-1.3006f);
+    Shop476 tp(100.188f,505.503f,-1.438f);
     const float wings[][4]={{0,2.15f,17.3f,4.3f},{2.55f,11.15f,50.4f,13.7f},
         {-7.8f,31.5f,71.1f,27.f},{-.35f,46.f,56.2f,2.f},{-10.1f,51.25f,36.7f,8.5f}};
     for(int j=0;j<5;j++) {
@@ -9677,7 +9703,7 @@ static void outlets476() {
     tp.front(1,17.3f,true);
     tp.apron(0,-2.05f,17.6f,4.35f,TEX_STONE);
     tp.apron(-1,-9.6f,37.f,10.6f,TEX_ASPHALT);
-    Shop476 lex(15.96f,1109.2f,.1374f);
+    Shop476 lex(127.7f,1046.81f,0.0f);
     lex.part(0,6.74f,0,26.64f,13.48f,4.31f,metal,TEX_METAL,false,true);
     lex.part(0,6.74f,4.31f,27.1f,13.92f,.31f,ink);
     lex.front(3,26.64f,true);
@@ -9689,7 +9715,7 @@ static void outlets476() {
     lex.part(1.9f,-3.85f,4.45f,9.8f,7.7f,.36f,ink);
     lex.part(19.02f,5.2f,4.45f,11.4f,10,.42f,ink);
     for(int i=0;i<2;i++) lex.part(24.f,1.f+8*i,0,.35f,.35f,4.45f,metal,-1,false,true);
-    Shop476(19.15f,1097.7f,.1374f).pumps(22.42f,8.2f,true);
+    Shop476(129.3f,1035.0f,0.0f).pumps(22.42f,8.2f,true);
 }
 
 // 493: local metres, +Y faces north. No dependency on streamed roof boxes.
