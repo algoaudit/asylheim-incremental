@@ -35401,23 +35401,33 @@ AppEventHandler(sk::Event e, void *param)
         }
         if (dt < 0.0f) dt = 0.0f;
         if (dt > 0.05f) dt = 0.05f;
-        // 528: Gesperrte 30 fps mit festem Schritt 1/30 s. Das rohe
-        // dt (Vblank-Takt der Skeleton-Schleife) laeuft in einen
-        // Akkumulator; die Simulation schreitet nur in vollen
-        // 1/30-Schritten voran und gerendert wird hoechstens einmal
-        // je Aufruf. Auf einem 60-Hz-Feldtakt heisst das: ein Bild
-        // je zwei Felder (gerades+ungerades Feld desselben Bildes,
+        // 528: Gesperrte 30 fps mit festem Schritt 1/30 s, gezaehlt
+        // in FELDERN statt in Sekunden. Das rohe dt (Vblank-Takt
+        // der Skeleton-Schleife) wird auf ganze Felder gerundet
+        // (NTSC-Feld 1/59,94 s); die Simulation schreitet nur in
+        // vollen 1/30-Schritten (= 2 Felder) voran und gerendert
+        // wird hoechstens einmal je Aufruf. Ein Zeit-Akkumulator
+        // waere gegen Feld-Jitter empfindlich (2 x 0,01665 s knapp
+        // unter 1/30 -> Render erst im 3. Feld, periodische
+        // 3-Feld-Bilder); die Rundung auf Felder ist es nicht.
+        // Auf dem 60-Hz-Feldtakt heisst das: ein Bild je zwei
+        // Felder (gerades+ungerades Feld desselben Bildes,
         // sauberes Feldpaar fuer PCSX2-Deinterlacing), kein
         // 1-/3-Feld-Wechsel mehr. Liegt die EE-Arbeit ueber einem
         // Schritt, wird der Rest (max. 3 Schritte) nachgeholt statt
         // verworfen; mehr als 100 ms Rueckstand faellt weg
         // (kurzes Zeitlupen-Gefuehl statt Todesspirale).
-        static float acc528 = 1.0f / 30.0f; // Startwert: erstes Bild sofort
+        static int fieldAcc528 = 2; // Startwert: erstes Bild sofort
         const float step528 = 1.0f / 30.0f;
-        acc528 += dt;
-        if (acc528 > 3.0f * step528) acc528 = 3.0f * step528;
+        {   // dt (geklammert <= 0,05 s) in Felder runden und zaehlen
+            int fields528 = (int)(dt / 0.0166833f + 0.5f);
+            if (fields528 < 0) fields528 = 0;
+            if (fields528 > 6) fields528 = 6;
+            fieldAcc528 += fields528;
+        }
+        if (fieldAcc528 > 6) fieldAcc528 = 6; // Rueckstand deckeln
         int steps528 = 0;
-        while (acc528 >= step528 && steps528 < 3) { acc528 -= step528; steps528++; }
+        while (fieldAcc528 >= 2 && steps528 < 3) { fieldAcc528 -= 2; steps528++; }
         if (steps528 == 0) return EVENTPROCESSED; // zweites Feld: Bild bleibt stehen
         for (int s528 = 0; s528 < steps528; s528++) {
             elapsedTime += step528;
