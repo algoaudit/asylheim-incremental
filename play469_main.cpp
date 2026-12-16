@@ -818,6 +818,8 @@ static void hausBelegNote357(int bIdx, const char *src, float x, float y) { // 3
 #endif // 372-BELEG
 }
 static int playerMeshIdx = -1;
+static int pistolMesh526 = -1, pistolEgo526 = -1; // 526a: CC0-M1911 (Quaternius Ultimate Guns, CC0 1.0, MESH_PISTOL526) in der Hand
+static void posePistol526(); // 526a: 3rd-Person-Pistole an die FK-Spielerhand, Definition unten
 // 481-FIGUR: one independent pose per character, including street and village walkers.
 struct Actor481 {
     float phase, amp, run, turn, localX, localY, stride, gesture;
@@ -8970,6 +8972,7 @@ static void computeCameraPos(float eye[3], float tgt[3]) {
 // Gesamtkosten bleiben weit unter der Frame-Zeit des Turbo-Pfads.
 static void hideViewModels() {
     for (int i = 0; i < 16; i++) hideCpuBox(vmCpu[i]); // R16
+    if (pistolEgo526 >= 0 && pistolEgo526 < numCpuMeshes) cpuMeshes[pistolEgo526].hidden = 1; // 526a
 }
 // Eine Viewmodel-Box: Mittelpunkt = Auge + F*of + R*or + U*ou, Achsen
 // um pitchA (F Richtung U) und yawA (F Richtung R) gedreht.
@@ -9200,16 +9203,35 @@ static void poseViewModels(const float eye[3], const float tgt[3], float elapsed
         }
     } else {
         // Dienstpistole 9mm: Zweihand-Griff + Griffstueck + Schlitten + Lauf + Korn
+        // 526a: CC0-M1911-Mesh an der Griffhand (unten rechts, nicht zentriert);
+        // Schrotflinten-Variante behaelt die Boxen unten.
         float pt = 0.05f + rec * 0.34f;
         float yw = -0.04f + aim * 0.04f;
-        vmBoxSet(vmCpu[0], eye, F, R, U, sF, sR, sU, 0.115f, 0.032f, 0.030f,
+        float gF = 0.60f + aim * 0.05f - rec * 0.03f;
+        float gR = 0.185f - aim * 0.105f + bobR * 0.8f + swayR * 0.8f;
+        float gU = -0.175f + aim * 0.085f + bobU * 0.8f + swayU * 0.8f + rec * 0.02f + relDip;
+        bool egoMesh526 = !shotgun488 && pistolEgo526 >= 0 && pistolEgo526 < numCpuMeshes;
+        if (egoMesh526) {
+            CpuMeshInst &pm = cpuMeshes[pistolEgo526];
+            float fh526 = sqrtf(F[0] * F[0] + F[1] * F[1]);
+            pm.x = eye[0] + F[0] * gF + R[0] * gR + U[0] * gU;
+            pm.y = eye[1] + F[1] * gF + R[1] * gR + U[1] * gU;
+            pm.z = eye[2] + F[2] * gF + R[2] * gR + U[2] * gU;
+            pm.yaw = atan2f(F[1], F[0]);
+            pm.pitch = atan2f(F[2], fh526 < 1e-4f ? 1e-4f : fh526) + rec * 0.28f - (1.0f - aim) * 0.10f;
+            pm.roll = 0.0f;
+            pm.sx = pm.sy = pm.sz = 1.0f;
+            pm.secSt = 0; pm.lodProxy = 0; pm.hidden = 0;
+        }
+        vmBoxSet(vmCpu[0], eye, F, R, U, egoMesh526 ? gF - 0.09f : sF, egoMesh526 ? gR + 0.11f : sR, egoMesh526 ? gU - 0.07f : sU, 0.115f, 0.032f, 0.030f,
                  sleeve, 0.42f, -0.45f, true);
-        vmBoxSet(vmCpu[1], eye, F, R, U, rF - 0.050f, rR + 0.026f, rU - 0.036f,
+        vmBoxSet(vmCpu[1], eye, F, R, U, egoMesh526 ? gF - 0.045f : rF - 0.050f, egoMesh526 ? gR + 0.045f : rR + 0.026f, egoMesh526 ? gU - 0.040f : rU - 0.036f,
                  0.020f, 0.025f, 0.024f, cuff, 0.42f, -0.45f, true);
-        vmBoxSet(vmCpu[2], eye, F, R, U, rF, rR, rU - 0.012f, 0.030f, 0.024f, 0.032f,
+        vmBoxSet(vmCpu[2], eye, F, R, U, egoMesh526 ? gF - 0.008f : rF, egoMesh526 ? gR : rR, egoMesh526 ? gU - 0.010f : rU - 0.012f, egoMesh526 ? 0.035f : 0.030f, egoMesh526 ? 0.028f : 0.024f, egoMesh526 ? 0.045f : 0.032f,
                  skin, 0.12f + rec * 0.25f, -0.15f, true);
-        vmBoxSet(vmCpu[3], eye, F, R, U, lF, lR, lU - 0.010f, 0.028f, 0.024f, 0.024f,
+        vmBoxSet(vmCpu[3], eye, F, R, U, egoMesh526 ? gF + 0.012f : lF, egoMesh526 ? gR - 0.028f : lR, egoMesh526 ? gU - 0.038f : lU - 0.010f, 0.028f, 0.024f, 0.028f,
                  skinD, 0.18f, 0.28f, true);
+        if (!egoMesh526) {
         // Griffstueck (schwarz)
         vmBoxSet(vmCpu[5], eye, F, R, U, rF + 0.008f, rR, rU - 0.022f,
                  0.022f, 0.015f, 0.044f, makeColor(28, 30, 36), -0.34f + rec * 0.22f, yw, true);
@@ -9237,6 +9259,18 @@ static void poseViewModels(const float eye[3], const float tgt[3], float elapsed
                      0.026f + 0.045f * mf, 0.018f + 0.032f * mf, 0.018f + 0.032f * mf,
                      makeColor(255, 214, 110), pt, yw, true);
             vmBoxSet(vmCpu[11], eye, F, R, U, rF + 0.195f+(shotgun488?.26f:0), rR - 0.002f, rU + 0.044f,
+                     0.050f + 0.055f * mf, 0.005f, 0.026f + 0.036f * mf,
+                     makeColor(255, 242, 196), pt, yw, true);
+            if (vmCpu[10] >= 0 && vmCpu[10] < numCpuBoxes) cpuBoxes[vmCpu[10]].glow = 1;
+            if (vmCpu[11] >= 0 && vmCpu[11] < numCpuBoxes) cpuBoxes[vmCpu[11]].glow = 1;
+        }
+        } else if (vmMuzzleT > 0.0f) { // 526a: Muendungsblitz an der Mesh-Muendung
+            float mf = vmMuzzleT / 0.07f;
+            if (mf > 1.0f) mf = 1.0f;
+            vmBoxSet(vmCpu[10], eye, F, R, U, gF + 0.175f, gR, gU + 0.095f,
+                     0.026f + 0.045f * mf, 0.018f + 0.032f * mf, 0.018f + 0.032f * mf,
+                     makeColor(255, 214, 110), pt, yw, true);
+            vmBoxSet(vmCpu[11], eye, F, R, U, gF + 0.195f, gR, gU + 0.095f,
                      0.050f + 0.055f * mf, 0.005f, 0.026f + 0.036f * mf,
                      makeColor(255, 242, 196), pt, yw, true);
             if (vmCpu[10] >= 0 && vmCpu[10] < numCpuBoxes) cpuBoxes[vmCpu[10]].glow = 1;
@@ -18358,6 +18392,12 @@ static void buildRoom() {
     playerFig = makeFigure(makeColor(58, 63, 74), makeColor(51, 82, 107),
                            makeColor(224, 172, 105), makeColor(224, 123, 36));
     playerMeshIdx = addCharMesh(&playerFig, playerX, playerY, playerYaw, makeColor(51, 82, 107));
+    // 526a: CC0-Pistole (Quaternius M1911, CC0 1.0; 190x133x34 mm, Griffursprung)
+    // als 3rd-Person- und Ego-Instanz; Pose je Bild in posePistol526/poseViewModels.
+    pistolMesh526 = addMeshInst(MESH_PISTOL526, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 1.0f, 1.0f, 128, 128, 128, 75.0f);
+    pistolEgo526 = addMeshInst(MESH_PISTOL526, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 1.0f, 1.0f, 128, 128, 128, 75.0f);
+    if (pistolMesh526 >= 0 && pistolMesh526 < numCpuMeshes) cpuMeshes[pistolMesh526].hidden = 1;
+    if (pistolEgo526 >= 0 && pistolEgo526 < numCpuMeshes) cpuMeshes[pistolEgo526].hidden = 1;
     buildingPlayer = false;
     playerCpuCount = numCpuBoxes - playerCpuStart;
     boxSpatialBootHook(); // GTA-PS2-BOX-SPATIAL-TURBO HOOK: Raumgitter ueber allen statischen Boxen (0..playerCpuStart-1), vor dynamischen Boxen
@@ -26265,7 +26305,11 @@ static void updateGame(float dt, float elapsed) {
             }
         } }
     }
-    if (thirdPerson && !drivingBulli && equippedSlot == 3 && playerHasWeapon) {
+    if (pistolMesh526 >= 0 && pistolMesh526 < numCpuMeshes) cpuMeshes[pistolMesh526].hidden = 1; // 526a: je Bild neu zeigen
+    if (thirdPerson && !drivingBulli && equippedSlot == 3 && playerHasWeapon && !shotgun488) {
+        hideCpuBox(playerWeaponCpu); hideCpuBox(playerWeaponCpuB); hideCpuBox(playerWeaponCpuC);
+        posePistol526(); // 526a: CC0-M1911 (190 mm) an der FK-Hand statt Weltboxen
+    } else if (thirdPerson && !drivingBulli && equippedSlot == 3 && playerHasWeapon) {
         float fx = cosf(playerYaw), fy = sinf(playerYaw);
         float rx = -fy, ry = fx;
         if (playerWeaponCpu >= 0 && playerWeaponCpu < numCpuBoxes)
@@ -30118,6 +30162,75 @@ static void gait388DeformVert(int vi, float *lx, float *ly, float *lz) {
     *lz = z - gait388DropMm;
 }
 
+// 526a: 3rd-Person-Pistole an die rechte Spielerhand (388-FK wie gait388Begin,
+// nur rechte Armkette). Handspitze Ruhe (mm, Klasse 8): (260.5, 79, 730.5).
+// Griffursprung des Meshes = Griffmitte; Abstand Handpunkt<->Griff < 3 cm.
+static void posePistol526() {
+    if (pistolMesh526 < 0 || pistolMesh526 >= numCpuMeshes) return;
+    if (playerMeshIdx < 0 || playerMeshIdx >= numCpuMeshes) return;
+    const CpuMeshInst &mi = cpuMeshes[playerMeshIdx];
+    Actor481 *a = actor481(playerMeshIdx);
+    float ampN = a ? a->amp : 0.0f, run = a ? a->run : 0.0f, psi = a ? a->phase : 0.0f;
+    float seed = (float)mi.actor481 * 1.73f;
+    float recoil = a && a->hit > 0 ? a->hit : sat481(-mi.pitch * 2.7f);
+    float falling = a && a->fall > 0 ? a->fall : sat481(mi.pitch * 0.74f);
+    float idle = sinf(gameClock * 1.83f + seed);
+    float crouch = (a ? a->land * 0.68f + a->board * 0.82f : 0.0f) + falling * 0.45f;
+    float tuck = (a ? a->air : 0.0f) * (0.62f + 0.38f * sat481(playerJumpZ * 1.8f));
+    float work = gaitPoseSwing388;
+    float pump = (0.82f + 0.42f * run) * work * (1.0f - ampN + ampN * (a ? a->localY : 1.0f));
+    float brace = 0.39f * crouch + 0.57f * recoil + 0.32f * falling;
+    float aphiR = pump + 0.61f * tuck + brace + (a ? 0.71f * a->board : 0.0f) - 0.036f * idle;
+    float bend = 0.13f + (0.16f + 0.63f * run) * ampN + 0.55f * tuck + 0.43f * recoil;
+    float elbR = bend + 0.22f * work;
+    float wrist = work * 0.17f + 0.13f * (a ? a->air : 0.0f) + 0.28f * (a ? a->board : 0.0f);
+    float leanTan = (0.058f + 0.12f * run) * ampN * (a ? a->localY : 1.0f) + 0.21f * crouch - 0.32f * recoil + 0.09f * tuck;
+    float swayMm = 21.0f * ampN * cosf(psi) + 63.0f * (a ? a->turn : 0.0f) + 24.0f * recoil;
+    float dropMm = (36.0f + 19.0f * run) * ampN * sinf(psi) * sinf(psi) + 112.0f * crouch * crouch;
+    float lx = 260.5f, ly = 79.0f, lz = 730.5f; // Ruhe-Handspitze (mm)
+    if (lz < 878.0f) ly += -wrist; // wie gait388DeformVert Klasse 8 (Vorversatz)
+    float sA = sinf(aphiR), cA = cosf(aphiR);
+    gait388RotYZ(&ly, &lz, gait388ShoLy, gait388ShoLz, sA, cA);
+    float elbMovY, elbMovZ;
+    gait388MovePiv(gait388ShoLy, gait388ShoLz, gait388ElbLy, gait388ElbLz, sA, cA, &elbMovY, &elbMovZ);
+    gait388RotYZ(&ly, &lz, elbMovY, elbMovZ, sinf(elbR), cosf(elbR));
+    ly += (lz - gait388HipLz) * leanTan;
+    float wgt = (lz - 850.0f) * 0.001111111f;
+    if (wgt < 0.0f) wgt = 0.0f; else if (wgt > 1.0f) wgt = 1.0f;
+    lx += swayMm * wgt;
+    lz -= dropMm;
+    float sx = 0.001f * mi.sz, sy = 0.001f * mi.sy, sz = 0.001f * mi.sz; // CHAR_FULL scl[0]=sz (Emit)
+    float ex = lx * sx, ey = ly * sy, ez = lz * sz;
+    float cy = cosf(mi.yaw), syv = sinf(mi.yaw);
+    float hx = mi.x - syv * ex + cy * ey;
+    float hy = mi.y + cy * ex + syv * ey;
+    float hz = mi.z + ez;
+    float foreElev = atan2f(lz - elbMovZ, ly - elbMovY); // 0 vorwaerts, -pi/2 haengend
+    CpuMeshInst &pm = cpuMeshes[pistolMesh526];
+    float fwdx = cosf(playerYaw), fwdy = sinf(playerYaw);
+    pm.x = hx + fwdx * 0.015f; pm.y = hy + fwdy * 0.015f; pm.z = hz + 0.005f;
+    pm.yaw = playerYaw;
+    if (aiming) {
+        float fh = sqrtf(viewFwd[0] * viewFwd[0] + viewFwd[1] * viewFwd[1]);
+        pm.pitch = atan2f(viewFwd[2], fh < 1e-4f ? 1e-4f : fh);
+    } else {
+        float p = foreElev * 0.55f + 0.38f;
+        if (p > 0.12f) p = 0.12f; else if (p < -0.85f) p = -0.85f;
+        pm.pitch = p;
+    }
+    pm.roll = 0.0f;
+    pm.sx = pm.sy = pm.sz = 1.0f;
+    pm.secSt = 0; pm.lodProxy = 0; pm.hidden = 0;
+    static float gripPrintT = -1.0f;
+    if (gameClock - gripPrintT > 0.5f) {
+        gripPrintT = gameClock;
+        float ddx = pm.x - hx, ddy = pm.y - hy, ddz = pm.z - hz;
+        printf("weapon526 grip_cm=%.1f mode=%s fore=%.2f\n",
+               sqrtf(ddx * ddx + ddy * ddy + ddz * ddz) * 100.0f,
+               aiming ? "aim" : (ampN > 0.05f ? "run" : "idle"), (double)foreElev);
+        fflush(stdout);
+    }
+}
 static const Ps2MeshTri *fabrics481(int style, const Ps2MeshTri *src, int vOff) {
     static Ps2MeshTri dyed[4][470];
     static bool ready[4];
