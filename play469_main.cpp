@@ -2475,6 +2475,7 @@ static int pumpWall488[2]={-1,-1},pumpFirst488[2],pumpEnd488[2];
 static RGBA paint488[2][7]; // V22 R3-H7: Stuetze mitfassen
 static bool shotgun488,spade488;
 static bool clear488(float,float,float,float,int=-1);
+static bool p504LosExact504(float,float,float,float); // 526b Fwd (Definition unten, unbudgetiert exakt)
 static void react488(int,float,float,float);
 extern int fx500Alive;
 extern int fx500StatSpawn, fx500StatBlast, fx500StatMuzzle, fx500StatImpact;
