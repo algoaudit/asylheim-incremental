@@ -28011,7 +28011,7 @@ static void emitCpuBoxImpl524(const CpuBox *b) { // 357-HAUSBELEG: nur Erfolg za
         b->cen[0], b->cen[1]); // 357-HAUSBELEG
 }
 // 524a: Wrapper um emitCpuBoxImpl524 — Ego-Viewmodel-Boxen (vmCpu,
-16er-Tabelle) mit feiner Z-Abbildung emittieren (s. s_gsZScaleMul).
+// 16er-Tabelle) mit feiner Z-Abbildung emittieren (s. s_gsZScaleMul).
 static bool istVmBox524(const CpuBox *b) {
     for (int i = 0; i < 16; i++)
         if (vmCpu[i] >= 0 && b == &cpuBoxes[vmCpu[i]]) return true;
