@@ -118,12 +118,12 @@ typedef struct DaState {
 
 // Ziel-Tabelle: Standpunkt, Wegart, Grundpause (s), Pausenblick.
 static const float kDaDestX[DA_DEST_COUNT] = {
-    -19.0f, -5.5f, 8.0f, 20.0f, -47.0f, 40.0f, 50.0f, -2.4f,
+    -19.0f, -5.5f, 8.0f, 20.0f, -47.0f, 127.63f, 50.0f, -2.4f, // 522d2: KIRCHE vor NE-Tuer HES-01
     -30.0f, 18.5f, 28.0f, -39.0f, -48.0f, 35.5f, 47.0f, 56.0f,
     -12.0f, 8.0f, 32.0f, -24.0f, -36.0f, 44.0f, 52.0f
 };
 static const float kDaDestY[DA_DEST_COUNT] = {
-    -35.55f, -35.55f, -35.55f, -28.80f, -27.05f, -43.50f, -54.45f, -21.50f,
+    -35.55f, -35.55f, -35.55f, -28.80f, -27.05f, -215.10f, -54.45f, -21.50f, // 522d2: s. DestX
     -35.30f, -35.30f, -35.30f, -35.30f, -35.30f, -35.30f, -35.30f, -35.30f,
     -28.70f, -28.70f, -28.70f, -28.70f, -28.70f, -28.70f, -28.70f
 };
@@ -144,7 +144,7 @@ static const float kDaDestPause[DA_DEST_COUNT] = {
 // Tuer (Nord), Platz schaut zum Brunnen (West).
 static const float kDaDestYaw[DA_DEST_COUNT] = {
     -1.57079633f, -1.57079633f, -1.57079633f, 1.57079633f,
-    1.57079633f, -1.57079633f, -1.57079633f, DA_PI,
+    1.57079633f, -1.946275f, -1.57079633f, DA_PI, // 522d2: KIRCHE Blick SW (HES-01)
     -1.57079633f, -1.57079633f, -1.57079633f, -1.57079633f,
     -1.57079633f, -1.57079633f, -1.57079633f, -1.57079633f,
     1.57079633f, 1.57079633f, 1.57079633f, 1.57079633f,
@@ -159,9 +159,9 @@ static const int kDaDayN[4] = {DA_DEST_TANK, DA_DEST_PLATZ, DA_DEST_N_HAUS5, DA_
 static const int kDaEveN[3] = {DA_DEST_PLATZ, DA_DEST_N_HAUS14, DA_DEST_N_HAUS15};
 static const int kDaNightN[2] = {DA_DEST_PLATZ, DA_DEST_TANK};
 static const int kDaMorningS[3] = {DA_DEST_MARKT, DA_DEST_BANK, DA_DEST_BAHNHOF};
-static const int kDaDayS[4] = {DA_DEST_BAUMARKT, DA_DEST_MARKT, DA_DEST_BANK, DA_DEST_KIRCHE};
-static const int kDaEveS[4] = {DA_DEST_KIRCHE, DA_DEST_MARKT, DA_DEST_S_HAUS19, DA_DEST_S_HAUS13};
-static const int kDaNightS[2] = {DA_DEST_KIRCHE, DA_DEST_MARKT};
+static const int kDaDayS[4] = {DA_DEST_BAUMARKT, DA_DEST_MARKT, DA_DEST_BANK, DA_DEST_BAHNHOF}; // 522d2: KIRCHE->BAHNHOF (Kirche HES-01 bis D8 nicht zu Fuss erreichbar)
+static const int kDaEveS[4] = {DA_DEST_BAHNHOF, DA_DEST_MARKT, DA_DEST_S_HAUS19, DA_DEST_S_HAUS13}; // 522d2: KIRCHE->BAHNHOF (s. Tag)
+static const int kDaNightS[2] = {DA_DEST_PLATZ, DA_DEST_MARKT}; // 522d2: KIRCHE->DORFPLATZ (s. Tag)
 
 static int daBandOfHour(float hour) {
     float h = hour;
@@ -223,8 +223,8 @@ static int daRoutePoints(int side, float startX, float laneOff, int dest,
         tmp[n][0] = laneOff; tmp[n][1] = sy; n++;
         tmp[n][0] = sx; tmp[n][1] = sy; n++;
     } else if (kDaDestKind[dest] == DA_KIND_KIRCHE) {
-        tmp[n][0] = 40.0f; tmp[n][1] = laneY; n++;
-        tmp[n][0] = 40.0f; tmp[n][1] = sy; n++;
+        tmp[n][0] = sx; tmp[n][1] = laneY; n++; // 522d2: datengetrieben (Ziel HES-01); bis D8 nicht in Rotation
+        tmp[n][0] = sx; tmp[n][1] = sy; n++;
     } else { // BAHNHOF: Kirchenweg, Ostlinie, Streifen x=46.25, Tuervorplatz
         tmp[n][0] = 40.0f; tmp[n][1] = laneY; n++;
         tmp[n][0] = 40.0f; tmp[n][1] = -43.50f; n++;
