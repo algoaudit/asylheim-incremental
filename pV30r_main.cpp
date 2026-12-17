@@ -33248,7 +33248,8 @@ static bool emitFig550Hook(const CpuMeshInst *m, float vz) {
     if (a->fall > 0.05f) return false;   // Fallen: alte Figur (Pitch-Fake)
     if (m->pitch >= 1.30f) return false; // Liegen: poseFigureLie bleibt
     const short (*verts)[3];
-    const unsigned char *norms, *bones, *uvs;
+    const signed char *norms;
+    const unsigned char *bones, *uvs;
     const unsigned short (*tris)[3];
     int nv, nt;
     if (lod == 0) {
@@ -33354,7 +33355,7 @@ static bool emitFig550Hook(const CpuMeshInst *m, float vz) {
         float my = S[4] * bx + S[5] * by + S[6] * bz + S[7];
         float mz = S[8] * bx + S[9] * by + S[10] * bz + S[11];
         sMod[i][0] = mx; sMod[i][1] = my; sMod[i][2] = mz;
-        float nx0 = (float)norms[i * 3 + 0] * (1.0f / 127.0f);
+        float nx0 = (float)norms[i * 3 + 0] * (1.0f / 127.0f); // signed char (i8)
         float ny0 = (float)norms[i * 3 + 1] * (1.0f / 127.0f);
         float nz0 = (float)norms[i * 3 + 2] * (1.0f / 127.0f);
         float knx = S[0] * nx0 + S[1] * ny0 + S[2] * nz0;
