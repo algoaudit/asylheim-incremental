@@ -20146,6 +20146,7 @@ static void posePass535(Npc *n) { // 535 W5.2: Box-Pose wenn Boxen da, sonst Mes
                n->offStage ? 1 : 0, n->dead ? 1 : 0);
         fflush(stdout); }
     if (n->dead || n->offStage) { for (int pi = 0; pi < 16; pi++) hideCpuBox(passProp535[pi]); return; }
+    { float px535, py535, dx535, dy535; lab522World(-0.9f, 1.6f, px535, py535); lab522World(0.0f, -8.15f, dx535, dy535); n->yaw = atan2f(dy535 - py535, dx535 - px535); } // 535 Front (Bart/Pass) fest zur Tuer/Suedseite (Checkpoint-Reset ueberschreibt homeYaw)
     float fx = cosf(n->yaw), fy = sinf(n->yaw);
     float rx = -fy, ry = fx;
     float X = n->curX, Y = n->curY;
@@ -20171,7 +20172,7 @@ static void posePass535(Npc *n) { // 535 W5.2: Box-Pose wenn Boxen da, sonst Mes
         handRx = X + rx * 0.10f + fx * 0.28f; handRy = Y + ry * 0.10f + fy * 0.28f; handRz = 1.05f;
         handLx = X - rx * 0.33f + fx * 0.08f; handLy = Y - ry * 0.33f + fy * 0.08f; handLz = 0.80f;
     }
-    passSetBox535(passProp535[0], X + fx * 0.20f, Y + fy * 0.20f, 1.50f, rx, ry, 0, fx, fy, 0, 0, 0, 1, 0.16f, 0.06f, 0.12f); // Vollbart
+    passSetBox535(passProp535[0], X + fx * 0.22f, Y + fy * 0.22f, 1.49f, rx, ry, 0, fx, fy, 0, 0, 0, 1, 0.17f, 0.09f, 0.14f); // Vollbart
     passSetBox535(passProp535[1], X - fx * 0.155f, Y - fy * 0.155f, 1.62f, rx, ry, 0, fx, fy, 0, 0, 0, 1, 0.17f, 0.04f, 0.11f); // Haar hinten
     passSetBox535(passProp535[2], X + fx * 0.19f - rx * 0.065f, Y + fy * 0.19f - ry * 0.065f, 1.60f, rx, ry, 0, fx, fy, 0, 0, 0, 1, 0.035f, 0.015f, 0.025f);
     passSetBox535(passProp535[3], X + fx * 0.19f + rx * 0.065f, Y + fy * 0.19f + ry * 0.065f, 1.60f, rx, ry, 0, fx, fy, 0, 0, 0, 1, 0.035f, 0.015f, 0.025f);
