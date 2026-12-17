@@ -20122,6 +20122,7 @@ static void passSetBox535(int idx, float cx, float cy, float cz,
     b->ax2[0] = x2; b->ax2[1] = y2; b->ax2[2] = z2;
     b->hx = hx; b->hy = hy; b->hz = hz;
     b->rad = sqrtf(hx * hx + hy * hy + hz * hz);
+    b->sec = secIndexOf(cx, cy); b->secSt = 0; // 535: Sektor mitfuehren, sonst bleibt die Startposition (0,-10) und die Box wird weggekullt
 }
 static void passArm535(int idx, float sx, float sy, float sz, float hx2, float hy2, float hz2) {
     // Armbox von Schulter (s) zur Hand (h): ax2 entlang der Richtung.
@@ -20172,7 +20173,7 @@ static void posePass535(Npc *n) { // 535 W5.2: Box-Pose wenn Boxen da, sonst Mes
         handRx = X + rx * 0.10f + fx * 0.28f; handRy = Y + ry * 0.10f + fy * 0.28f; handRz = 1.05f;
         handLx = X - rx * 0.33f + fx * 0.08f; handLy = Y - ry * 0.33f + fy * 0.08f; handLz = 0.80f;
     }
-    passSetBox535(passProp535[0], X + fx * 0.30f, Y + fy * 0.30f, 1.49f, rx, ry, 0, fx, fy, 0, 0, 0, 1, 0.30f, 0.18f, 0.30f); // Vollbart DIAGNOSE 535-fig13
+    passSetBox535(passProp535[0], X + fx * 0.22f, Y + fy * 0.22f, 1.49f, rx, ry, 0, fx, fy, 0, 0, 0, 1, 0.17f, 0.09f, 0.14f); // Vollbart
     passSetBox535(passProp535[1], X - fx * 0.155f, Y - fy * 0.155f, 1.62f, rx, ry, 0, fx, fy, 0, 0, 0, 1, 0.17f, 0.04f, 0.11f); // Haar hinten
     passSetBox535(passProp535[2], X + fx * 0.19f - rx * 0.065f, Y + fy * 0.19f - ry * 0.065f, 1.60f, rx, ry, 0, fx, fy, 0, 0, 0, 1, 0.035f, 0.015f, 0.025f);
     passSetBox535(passProp535[3], X + fx * 0.19f + rx * 0.065f, Y + fy * 0.19f + ry * 0.065f, 1.60f, rx, ry, 0, fx, fy, 0, 0, 0, 1, 0.035f, 0.015f, 0.025f);
