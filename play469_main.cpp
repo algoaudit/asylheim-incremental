@@ -2793,6 +2793,18 @@ static int tennisProjMesh = -1;      // Mesh-Instanz fliegender Ball
 static int tennisGroundMesh[3] = {-1, -1, -1}; // Mesh-Instanzen Boden-Baelle
 static float tennisGroundX[3] = {1.8f, 5.4f, 1.4f};
 static float tennisGroundY[3] = {-5.6f, -34.2f, -35.0f};
+// TENNISBALL/LAB522: Boden-Ball 1 liegt in der Spielhalle (lokal
+// 1.8/-5.6 wie die alten Hallenkoordinaten) - im LAB-Layout in die
+// Weltposition umrechnen (wie Tages/Roulette-Spots). Baelle 2/3 sind
+// Dorf-/Baumarkt-Koordinaten und bleiben unveraendert.
+struct TennisGroundInit {
+    TennisGroundInit() {
+        float wx, wy;
+        lab522World(tennisGroundX[0], tennisGroundY[0], wx, wy);
+        tennisGroundX[0] = wx; tennisGroundY[0] = wy;
+    }
+};
+static TennisGroundInit tennisGroundInitInstance;
 static bool tennisGroundTaken[3] = {false, false, false};
 static float tennisGroundRespawnT[3] = {0.0f, 0.0f, 0.0f};
 static float tennisHeldRoll = 0.0f;  // Naht-Rotation des gehaltenen Balls
@@ -7048,7 +7060,16 @@ static void tennisHitNpcBall(int idx, int head, float dx, float dy) {
     n->startled = true;
     n->startleX = n->curX + dx / dl * push;
     n->startleY = n->curY + dy / dl * push;
-    if (n->kind == NPC_RESIDENT) {
+    if (n->kind == NPC_RESIDENT && altLayoutLab522) {
+        // LAB-Layout: Hallen-Grenzen gelten lokal (u/v), Ziel zurueckrechnen.
+        float lu, lv;
+        lab522Local(n->startleX, n->startleY, lu, lv);
+        if (lu < -13.2f) lu = -13.2f;
+        if (lu > 13.2f) lu = 13.2f;
+        if (lv < -7.2f) lv = -7.2f;
+        if (lv > 7.2f) lv = 7.2f;
+        lab522World(lu, lv, n->startleX, n->startleY);
+    } else if (n->kind == NPC_RESIDENT) {
         if (n->startleX < -13.2f) n->startleX = -13.2f;
         if (n->startleX > 13.2f) n->startleX = 13.2f;
         if (n->startleY < -7.2f) n->startleY = -7.2f;
