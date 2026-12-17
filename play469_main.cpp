@@ -32887,6 +32887,13 @@ static int px474[total474], py474[total474]; // 497-PKTINT: je Vertex einmal
     bool hit474 = eligible474 && slot474.valid && slot474.id == id &&
         !memcmp(slot474.mt, MT, sizeof MT) && !memcmp(slot474.mv, MV, sizeof MV) &&
         !memcmp(slot474.eye, eye474, sizeof eye474);
+    if (hit474) { // 510d: Cache-Treffer an Vertex 0 gegenrechnen; Fehlgriff -> Vollfuellung unten
+        const Ps2MeshVert *v510d = &baseVerts[0];
+        float vx510d = MT[0] + MV[0][0] * (float)v510d->x + MV[0][1] * (float)v510d->y + MV[0][2] * (float)v510d->z;
+        float vy510d = MT[1] + MV[1][0] * (float)v510d->x + MV[1][1] * (float)v510d->y + MV[1][2] * (float)v510d->z;
+        float vz510d = MT[2] + MV[2][0] * (float)v510d->x + MV[2][1] * (float)v510d->y + MV[2][2] * (float)v510d->z;
+        if (vx510d != s_meshView[0][0] || vy510d != s_meshView[0][1] || vz510d != s_meshView[0][2]) hit474 = false;
+    }
     if (!hit474) {
         slot474.valid = eligible474;
         slot474.id = id;
