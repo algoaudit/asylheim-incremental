@@ -9918,11 +9918,15 @@ static void poseViewModels(const float eye[3], const float tgt[3], float elapsed
     } else if (equippedSlot == 0) {
         // 526x: glaubwuerdige Haende statt Faustwuerfel (vmHand526);
         // rechte Faust schlaegt im Schwung vor (swingP), linke deckt.
+        // 526x v3: Haende dichter/hoeher (0,52 m statt 0,64 m) - bei
+        // 0,64 m verliert der VM-Z gegen das bodennahe Welt-Dreieck.
+        float fF = rF - 0.12f, fU = rU + 0.075f;
+        float lF2 = lF - 0.11f, lU2 = lU + 0.085f;
         vmHand526(eye, F, R, U, vmCpu[0], vmCpu[9], vmCpu[1], vmCpu[2], vmCpu[3],
-                  vmCpu[10], vmCpu[4], rF, rR, rU, -0.15f + swingP * 0.65f, -0.30f,
+                  vmCpu[10], vmCpu[4], fF, rR, fU, -0.15f + swingP * 0.65f, -0.30f,
                   1.0f, skin, skinD, sleeve, cuff, false);
         vmHand526(eye, F, R, U, vmCpu[5], vmCpu[11], vmCpu[6], vmCpu[7], vmCpu[8],
-                  vmCpu[12], vmCpu[13], lF, lR, lU, -0.12f, 0.30f,
+                  vmCpu[12], vmCpu[13], lF2, lR, lU2, -0.12f, 0.30f,
                   -1.0f, skin, skinD, sleeve, cuff, false);
     } else if (equippedSlot == 1) {
         // Messer: Aermel + Manschette + Griffhand + dunkler Griff + Parierstange + Stahlklinge
@@ -9931,9 +9935,9 @@ static void poseViewModels(const float eye[3], const float tgt[3], float elapsed
         float yw = -0.18f - swingP * 0.35f;
         // 526x: Stichpose bleibt im Bild - Faust schiebt im Schwung nur
         // wenig vor/hoch, Klinge kippt nur halb so steil aus der Faust.
-        float kF = rF - swingP * 0.085f;
+        float kF = rF - 0.13f - swingP * 0.085f; // 526x v3: 0,51 m statt 0,64 m (VM-Z gegen Boden)
         float kR = rR + swingP * 0.05f;
-        float kU = rU - swingP * 0.045f;
+        float kU = rU - swingP * 0.045f + 0.085f; // 526x v3: Hoehe -0,17 statt -0,255
         bool egoKnife526 = knifeEgo526 >= 0 && knifeEgo526 < numCpuMeshes;
         if (egoKnife526) {
             CpuMeshInst &pm = cpuMeshes[knifeEgo526];
@@ -10151,9 +10155,9 @@ static void poseViewModels(const float eye[3], const float tgt[3], float elapsed
     if (!razorChanActive) { // COMBAT-EXPANSION Guard-Pose: linke Faust vor das Gesicht (Slot 0); RAZOR-Kanal hat Vorrang
         int pose = cbtPoseForSlot(equippedSlot, swingP, cbtGuardHeld ? 1 : 0);
         if (pose == CBT_POSE_BLOCK && equippedSlot == CBT_FIST) {
-            vmBoxSet(vmCpu[5], eye, F, R, U, 0.58f, -0.10f, -0.30f,
+            vmBoxSet(vmCpu[5], eye, F, R, U, 0.52f, -0.10f, -0.22f,
                      0.110f, 0.031f, 0.029f, sleeve, 0.42f, 0.45f, true);
-            vmBoxSet(vmCpu[7], eye, F, R, U, 0.66f, -0.08f, -0.28f,
+            vmBoxSet(vmCpu[7], eye, F, R, U, 0.56f, -0.08f, -0.20f,
                      0.036f, 0.029f, 0.025f, skin, -0.12f, 0.30f, true);
             // 526x: uebrige Boxen der linken Hand ausblenden (keine zweite Hand)
             hideCpuBox(vmCpu[6]); hideCpuBox(vmCpu[8]); hideCpuBox(vmCpu[11]);
