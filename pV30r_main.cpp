@@ -71,7 +71,7 @@ typedef int (*HpcmReadFn)(void *ctx, unsigned char *buf, int want);
 typedef struct HpcmDec {
     HpcmReadFn read;
     void *ctx;
-    unsigned char inbuf[16384]; // Eight disc sectors per decoder read
+    unsigned char inbuf[1048576]; // 534b: 1 MB je Decoder -- Disc-Reads 64x seltener als Basis (16 KB)
     int inLen;
     int inPos;
     unsigned int bitAcc; /* naechste Bits linksbuendig */
@@ -1837,7 +1837,7 @@ static void pakLoadSector408(PakSlice408 *sl) { // 408-STREAM: eine Sektion in S
             got408 = 0;
             while (got408 < len) { // 511-VORLADUNG: ein Disc-Sektor je Leseschritt statt einer Zelle am Stueck
                 unsigned int rest511 = len - got408;
-                unsigned int want511 = rest511 > 2048u ? 2048u : rest511;
+                unsigned int want511 = rest511 > 16384u ? 16384u : rest511; // 534b: 16 KB je Disc-Read statt 2 KB (Abgabe je Scheibe bleibt)
                 unsigned int n511 = (unsigned int)fread(s_pakBlob377 + got408, 1, want511, f);
                 if (n511 != want511) { bad473=true; return; }
                 got408 += n511;
@@ -20972,7 +20972,7 @@ static bool audioFailLogged = false;  // nur Audio-Faden
 // im Audio-Faden erzeugt, damit im Spiel 0,00 ms CPU fuer Musik/SFX
 // anfallen (kein sinf()-Stottern im Takt der Musik mehr).
 static short bgMusicCache[16][8192] __attribute__((aligned(64)));
-#define PAK_RING_SPL 131072 // Shared capacity in samples, per stream.
+#define PAK_RING_SPL 262144 // Shared capacity in samples, per stream. 534b: verdoppelt, damit die Topup-Pause eine Lade-Episode (~9 s Wandzeit) ueberbrueckt
 static short pakAudioBuf[PAK_RING_SPL] __attribute__((aligned(64))); // Radio decode window
 static short pakAmbBuf[PAK_RING_SPL] __attribute__((aligned(64))); // Ambience decode window
 static short sfxCache[16][8192] __attribute__((aligned(64)));
@@ -21272,7 +21272,7 @@ static void audioWorkerMain(void *arg) {
                     if (found >= 0 && pakDirSamples[found] > 0 &&
                         pakDirSamples[found] <= 1323000u &&
                         fseek(pakAFR, (long)pakDirOff[found], SEEK_SET) == 0) {
-                        const int initial448 = s_pakCodec397 ? HPCM_BLOCK : PAK_RING_SPL; // 497-AUDIO: 1 Block Startfuellung
+                        const int initial448 = s_pakCodec397 ? HPCM_BLOCK : 131072; // 534b // 497-AUDIO: 1 Block Startfuellung
                         int fillSpl = (int)pakDirSamples[found] < initial448 ? (int)pakDirSamples[found] : initial448;
                         fade485=pakPlaying?pakLen-pakPos:0;
                         if(fade485<0)fade485=0; // V22 R3-H5
@@ -21316,7 +21316,7 @@ static void audioWorkerMain(void *arg) {
                     // 350-audio: Ring in Haeppchen nachfuellen statt 2,65-MB-Vollzugriff
                     // (der den audsrv-Ring leerlaufen liess). Max. 2x16 KB je Block.
                     int chunks = 0;
-                    while (pakFileLeft > 0 && pakLen - pakPos < (s_pakCodec397 ? 8192 : 65536) && chunks < (s_pakCodec397 ? 1 : 2)) {
+                    while (pakFileLeft > 0 && pakLen - pakPos < (s_pakCodec397 ? 245760 : 65536) && chunks < (s_pakCodec397 ? 1 : 2) && ((state473 != 1 && state473 != 2) || pakLen - pakPos <= 32768)) { // 534b v2
                         if (pakLen >= PAK_RING_SPL - (s_pakCodec397 ? HPCM_BLOCK : 0)) { // 397-CODEC: Platz fuer ganzen Block
                             if (pakPos <= 0) break;
                             memmove(pakAudioBuf, pakAudioBuf + pakPos, (size_t)(pakLen - pakPos) * 2);
@@ -21419,7 +21419,7 @@ static void audioWorkerMain(void *arg) {
                     if (found >= 0 && pakDirSamples[found] > 0 &&
                         pakDirSamples[found] <= 1323000u &&
                         fseek(pakAFA, (long)pakDirOff[found], SEEK_SET) == 0) {
-                        const int initial448 = s_pakCodec397 ? HPCM_BLOCK : PAK_RING_SPL; // 497-AUDIO: 1 Block Startfuellung
+                        const int initial448 = s_pakCodec397 ? HPCM_BLOCK : 131072; // 534b // 497-AUDIO: 1 Block Startfuellung
                         int fillSpl = (int)pakDirSamples[found] < initial448 ? (int)pakDirSamples[found] : initial448;
                         pakAmbLen = 0;
                         if (s_pakCodec397) { // 397-CODEC: HPC1-Bloecke dekodieren statt roh lesen
@@ -21453,7 +21453,7 @@ static void audioWorkerMain(void *arg) {
                 if (pakAmbPlaying && pakAmbFileLeft > 0 && pakAFA) {
                     // 350-audio: Ambiente wie Radio streamen (Haeppchen statt Vollzugriff)
                     int chunks = 0;
-                    while (pakAmbFileLeft > 0 && pakAmbLen - pakAmbPos < (s_pakCodec397 ? 8192 : 65536) && chunks < (s_pakCodec397 ? 1 : 2)) {
+                    while (pakAmbFileLeft > 0 && pakAmbLen - pakAmbPos < (s_pakCodec397 ? 245760 : 65536) && chunks < (s_pakCodec397 ? 1 : 2) && ((state473 != 1 && state473 != 2) || pakAmbLen - pakAmbPos <= 32768)) { // 534b v2
                         if (pakAmbLen >= PAK_RING_SPL - (s_pakCodec397 ? HPCM_BLOCK : 0)) { // 397-CODEC: Platz fuer ganzen Block
                             if (pakAmbPos <= 0) break;
                             memmove(pakAmbBuf, pakAmbBuf + pakAmbPos, (size_t)(pakAmbLen - pakAmbPos) * 2);
