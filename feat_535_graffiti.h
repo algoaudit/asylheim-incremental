@@ -1,4 +1,4 @@
-// 535b W5.1 Graffiti-Textur 128x64 PSM8 (gen_graffiti535.py).
+// 535b W5.1 Graffiti-Textur 128x64, Upload als PSM32-Expand (gen_graffiti535.py).
 // Eintrag 0: Alpha 0 (Transparent, Bucket-Alpha-Test), sonst opak.
 static const unsigned char kGraffiti535Pal[256 * 4] = {
     208,196,176,0,255,255,254,255,253,251,246,255,247,248,243,255,

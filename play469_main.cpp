@@ -34,7 +34,7 @@ static void hud480Objective(const char *, const char *, float);
 #define ASYLHEIM_WORLD477 1
 #include "play469_village_data.h" // Dorfwelt Hesepe: Gebaeudetabelle (village.json)
 #include "play469_textures_embedded_v2.h" // Prozedurale Texturen 128x128/64 Farben, 10 Slots (tools/build_textures_v3.py)
-#include "feat_535_graffiti.h" // 535 W5.1 Graffiti-Textur 128x64 PSM8 (gen_graffiti535.py)
+#include "feat_535_graffiti.h" // 535 W5.1 Graffiti-Textur 128x64, Upload als PSM32-Expand (gen_graffiti535.py)
 #include "play469_meshes_embedded.h"
 #include "audio_sfx_v2.h" // 36 echte CC0-3D-Modelle, mm-Shorts Z-up (tools/convert_meshes_ps2.py)
 #include "p486_signs.h" // 256x256-Atlas mit 16 lesbaren Schildern (tools/gen_signs_atlas.py)
@@ -20240,30 +20240,30 @@ static void posePass535(Npc *n) { // 535 W5.2: Box-Pose wenn Boxen da, sonst Mes
     } else { // Mesh-Figur: Arme haengen, Requisiten an Gesicht/Haende/Bart
         for (int ci = 0; ci < 7; ci++) hideCpuBox(n->fig.cpu[ci]);
         if (n->fig.meshIdx >= 0 && n->fig.meshIdx < numCpuMeshes) cpuMeshes[n->fig.meshIdx].hidden = 0;
-        handRx = X + rx * 0.10f + fx * 0.28f; handRy = Y + ry * 0.10f + fy * 0.28f; handRz = 1.05f;
-        handLx = X - rx * 0.33f + fx * 0.08f; handLy = Y - ry * 0.33f + fy * 0.08f; handLz = 0.92f; // 535c A2: Flaschenhand hoeher
+        handRx = X + rx * 0.10f + fx * 0.26f; handRy = Y + ry * 0.10f + fy * 0.26f; handRz = 1.05f; // 535e
+        handLx = X - rx * 0.185f + fx * 0.06f; handLy = Y - ry * 0.185f + fy * 0.06f; handLz = 0.84f; // 535e: Flasche in der Mesh-Hand (gemessen x0,17/z0,87)
     }
-    passSetBox535(passProp535[16], X + fx * (boxMode ? 0.15f : 0.195f), Y + fy * (boxMode ? 0.15f : 0.195f), 1.20f, rx, ry, 0, fx, fy, 0, 0, 0, 1, 0.20f, 0.015f, 0.030f); // Bruststreifen (535b/c, beide Modi; Mesh fx*0.195)
-    passSetBox535(passProp535[17], X + fx * (boxMode ? 0.15f : 0.195f), Y + fy * (boxMode ? 0.15f : 0.195f), 1.07f, rx, ry, 0, fx, fy, 0, 0, 0, 1, 0.20f, 0.015f, 0.030f); // Bruststreifen (535b/c)
-    passSetBox535(passProp535[0], X + fx * (boxMode ? 0.20f : 0.115f), Y + fy * (boxMode ? 0.20f : 0.115f), boxMode ? 1.45f : 1.405f, rx, ry, 0, fx, fy, 0, 0, 0, 1, boxMode ? 0.15f : 0.075f, boxMode ? 0.06f : 0.03f, boxMode ? 0.07f : 0.04f); // Vollbart nur Kinn/Kiefer, enger/tiefer (535d, Mesh fx*0.115 z1.405)
-    passSetBox535(passProp535[15], X + fx * (boxMode ? 0.205f : 0.13f), Y + fy * (boxMode ? 0.205f : 0.13f), boxMode ? 1.535f : 1.495f, rx, ry, 0, fx, fy, 0, 0, 0, 1, boxMode ? 0.055f : 0.045f, boxMode ? 0.025f : 0.02f, boxMode ? 0.016f : 0.014f); // Schnauzer Oberlippe (535b/c)
-    passSetBox535(passProp535[1], X - fx * (boxMode ? 0.155f : 0.10f), Y - fy * (boxMode ? 0.155f : 0.10f), boxMode ? 1.62f : 1.655f, rx, ry, 0, fx, fy, 0, 0, 0, 1, boxMode ? 0.17f : 0.088f, boxMode ? 0.04f : 0.03f, boxMode ? 0.11f : 0.06f); // Haar hinten kurz/glatt, keine Seitenbeulen (535d)
-    passSetBox535(passProp535[2], X + fx * (boxMode ? 0.20f : 0.19f) - rx * (boxMode ? 0.07f : 0.055f), Y + fy * (boxMode ? 0.20f : 0.19f) - ry * (boxMode ? 0.07f : 0.055f), boxMode ? 1.615f : 1.515f, rx, ry, 0, fx, fy, 0, 0, 0, 1, boxMode ? 0.045f : 0.04f, boxMode ? 0.02f : 0.025f, boxMode ? 0.03f : 0.026f); // Auge (535c A2 Mesh in Hautlinie z1.515)
-    passSetBox535(passProp535[3], X + fx * (boxMode ? 0.20f : 0.19f) + rx * (boxMode ? 0.07f : 0.055f), Y + fy * (boxMode ? 0.20f : 0.19f) + ry * (boxMode ? 0.07f : 0.055f), boxMode ? 1.615f : 1.515f, rx, ry, 0, fx, fy, 0, 0, 0, 1, boxMode ? 0.045f : 0.04f, boxMode ? 0.02f : 0.025f, boxMode ? 0.03f : 0.026f);
+    passSetBox535(passProp535[16], X + fx * (boxMode ? 0.15f : 0.115f), Y + fy * (boxMode ? 0.15f : 0.115f), 1.20f, rx, ry, 0, fx, fy, 0, 0, 0, 1, boxMode ? 0.20f : 0.13f, 0.015f, 0.030f); // Bruststreifen am Torso (535e, Mesh front gemessen +0,117)
+    passSetBox535(passProp535[17], X + fx * (boxMode ? 0.15f : 0.115f), Y + fy * (boxMode ? 0.15f : 0.115f), 1.07f, rx, ry, 0, fx, fy, 0, 0, 0, 1, boxMode ? 0.20f : 0.13f, 0.015f, 0.030f); // Bruststreifen am Torso (535e)
+    passSetBox535(passProp535[0], X + fx * (boxMode ? 0.20f : 0.078f), Y + fy * (boxMode ? 0.20f : 0.078f), boxMode ? 1.45f : 1.473f, rx, ry, 0, fx, fy, 0, 0, 0, 1, boxMode ? 0.15f : 0.062f, boxMode ? 0.06f : 0.032f, boxMode ? 0.07f : 0.045f); // Vollbart am Kinn/Kiefer (535e, Mesh-Kopf gemessen: Kinn z1,438, front +0,098)
+    passSetBox535(passProp535[15], X + fx * (boxMode ? 0.205f : 0.088f), Y + fy * (boxMode ? 0.205f : 0.088f), boxMode ? 1.535f : 1.495f, rx, ry, 0, fx, fy, 0, 0, 0, 1, boxMode ? 0.055f : 0.042f, boxMode ? 0.025f : 0.018f, boxMode ? 0.016f : 0.013f); // Schnauzer Oberlippe (535e, front buendig +0,103)
+    passSetBox535(passProp535[1], X - fx * (boxMode ? 0.155f : 0.085f), Y - fy * (boxMode ? 0.155f : 0.085f), boxMode ? 1.62f : 1.66f, rx, ry, 0, fx, fy, 0, 0, 0, 1, boxMode ? 0.17f : 0.058f, boxMode ? 0.04f : 0.028f, boxMode ? 0.11f : 0.055f); // Haar hinten kurz/glatt (535e, Kopf-Halbbreite gemessen ~0,06)
+    passSetBox535(passProp535[2], X + fx * (boxMode ? 0.20f : 0.088f) - rx * (boxMode ? 0.07f : 0.030f), Y + fy * (boxMode ? 0.20f : 0.088f) - ry * (boxMode ? 0.07f : 0.030f), boxMode ? 1.615f : 1.558f, rx, ry, 0, fx, fy, 0, 0, 0, 1, boxMode ? 0.045f : 0.015f, boxMode ? 0.02f : 0.010f, boxMode ? 0.03f : 0.013f); // Auge (535e, Mesh-Gesicht gemessen)
+    passSetBox535(passProp535[3], X + fx * (boxMode ? 0.20f : 0.088f) + rx * (boxMode ? 0.07f : 0.030f), Y + fy * (boxMode ? 0.20f : 0.088f) + ry * (boxMode ? 0.07f : 0.030f), boxMode ? 1.615f : 1.558f, rx, ry, 0, fx, fy, 0, 0, 0, 1, boxMode ? 0.045f : 0.015f, boxMode ? 0.02f : 0.010f, boxMode ? 0.03f : 0.013f);
     float pcx = handRx + fx * 0.10f, pcy = handRy + fy * 0.10f, pcz = handRz + 0.13f;
     float ca = cosf(0.5f), sa = sinf(0.5f); // Pass weiter aufgeklappt (535b)
     float prx = rx * ca - ry * sa, pry = rx * sa + ry * ca;
     float nrx = fx * ca - fy * sa, nry = fx * sa + fy * ca;
     float plx = rx * ca + ry * sa, ply = -rx * sa + ry * ca;
     float nlx = fx * ca + fy * sa, nly = -fx * sa + fy * ca;
-    float pgRx = pcx + prx * 0.078f, pgRy = pcy + pry * 0.078f;
-    float pgLx = pcx - plx * 0.078f, pgLy = pcy - ply * 0.078f;
-    passSetBox535(passProp535[4], pcx - fx * 0.014f, pcy - fy * 0.014f, pcz, rx, ry, 0, fx, fy, 0, 0, 0, 1, 0.16f, 0.006f, 0.115f);
-    passSetBox535(passProp535[5], pgRx, pgRy, pcz, prx, pry, 0, nrx, nry, 0, 0, 0, 1, 0.075f, 0.008f, 0.105f);
-    passSetBox535(passProp535[6], pgLx, pgLy, pcz, plx, ply, 0, nlx, nly, 0, 0, 0, 1, 0.075f, 0.008f, 0.105f);
+    float pgRx = pcx + prx * 0.052f, pgRy = pcy + pry * 0.052f; // 535e Pass schmaler
+    float pgLx = pcx - plx * 0.052f, pgLy = pcy - ply * 0.052f;
+    passSetBox535(passProp535[4], pcx - fx * 0.035f, pcy - fy * 0.035f, pcz, rx, ry, 0, fx, fy, 0, 0, 0, 1, 0.105f, 0.008f, 0.100f); // 535e Einband nur Rueckseite/Rand hinter den Seiten
+    passSetBox535(passProp535[5], pgRx, pgRy, pcz, prx, pry, 0, nrx, nry, 0, 0, 0, 1, 0.050f, 0.006f, 0.092f); // 535e helle Pass-Seite zum Betrachter
+    passSetBox535(passProp535[6], pgLx, pgLy, pcz, plx, ply, 0, nlx, nly, 0, 0, 0, 1, 0.050f, 0.006f, 0.092f);
     for (int li = 0; li < 3; li++) {
         float lz = pcz + 0.05f - 0.032f * (float)li;
-        passSetBox535(passProp535[7 + li], pgRx + nrx * 0.010f, pgRy + nry * 0.010f, lz, prx, pry, 0, nrx, nry, 0, 0, 0, 1, 0.045f, 0.004f, 0.008f);
+        passSetBox535(passProp535[7 + li], pgRx + nrx * 0.010f, pgRy + nry * 0.010f, lz, prx, pry, 0, nrx, nry, 0, 0, 0, 1, 0.034f, 0.004f, 0.008f); // 535e Druckzeile schmaler
     }
     passSetBox535(passProp535[10], pgRx + prx * 0.030f + nrx * 0.010f, pgRy + pry * 0.030f + nry * 0.010f, pcz - 0.055f, prx, pry, 0, nrx, nry, 0, 0, 0, 1, 0.02f, 0.004f, 0.013f);
     passSetBox535(passProp535[11], handLx, handLy, handLz + 0.09f, rx, ry, 0, fx, fy, 0, 0, 0, 1, 0.037f, 0.037f, 0.085f);

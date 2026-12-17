@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
-# 535b W5.1: Graffiti-Textur v2 (128x64, PSM8-Palette mit transparentem
-# Index 0, Alpha 0). Echter Sprueh-Look: unregelmaessige schraege
+# 535b W5.1: Graffiti-Textur v2 (128x64, Palette mit transparentem
+# Index 0, Alpha 0; Upload im Spiel als PSM32-Expand, 16 GS-Seiten).
+# Echter Sprueh-Look: unregelmaessige schraege
 # Buchstaben, dicke dunkle Outline, Doppelpass (Overspray-Schatten),
 # Tropfnasen, Tags/Krakel, blaues Auge + Geige als Symbole.
 # Erzeugt feat_535_graffiti.h im Worktree + Vorschau-PNG (auf Putz).
@@ -249,7 +250,7 @@ def to_palette(img):
 
 def write_header(path, pal, idx):
     lines = []
-    lines.append("// 535b W5.1 Graffiti-Textur 128x64 PSM8 (gen_graffiti535.py).")
+    lines.append("// 535b W5.1 Graffiti-Textur 128x64, Upload als PSM32-Expand (gen_graffiti535.py).")
     lines.append("// Eintrag 0: Alpha 0 (Transparent, Bucket-Alpha-Test), sonst opak.")
     lines.append("static const unsigned char kGraffiti535Pal[256 * 4] = {")
     for i in range(0, 256 * 4, 16):
