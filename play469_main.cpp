@@ -32936,14 +32936,14 @@ static int s_carFull509 = 0; // 509w: Nah-Originale je Bild (Deckel 6, Reihenfol
 static int s_carMid509 = 0; // 509w: Mitte-Karosserien je Bild (Deckel 12)
 static int s_figTex548 = 0; // 548: texturierte Figuren je Bild (Deckel 2, ms_mesh-Budget)
 static unsigned char s_figTexState548[MAX_CPU_MESHES]; // 548: Nah-Hysterese je Mesh-Instanz (1 = Textur an)
-struct FigPQ548 { float q, st0, st1; }; static FigPQ548 s_figPQ548[320];
-static unsigned int s_figQStamp548[320]; static unsigned int s_figQEpoch548 = 0; // 548: 1/vz + ST gepackt je Vertex (283), Fuellung im XFORM-Makro
+struct FigPQ548 { float q, st0, st1; unsigned int stamp; }; static FigPQ548 s_figPQ548[320]; // 548: 16B je Vertex = eine Cache-Zeile (Q/ST/Stempel)
+static unsigned int s_figQEpoch548 = 0; // 548: 1/vz + ST gepackt je Vertex (283), Fuellung im XFORM-Makro
 static inline void figFill548(float (*view548)[3], int vi548) { // 548: Fallfuellung (Cache-474 ohne XFORM); Normalweg fuellt das Makro aus invZ
     float q548 = 1.0f / view548[vi548][2];
     s_figPQ548[vi548].q = q548;
     s_figPQ548[vi548].st0 = g_figUvF548[vi548][0] * q548;
     s_figPQ548[vi548].st1 = g_figUvF548[vi548][1] * q548;
-    s_figQStamp548[vi548] = s_figQEpoch548;
+    s_figPQ548[vi548].stamp = s_figQEpoch548;
 }
 
 static void emitCpuMeshFastBody(const CpuMeshInst *m, float vz, bool figTex548); // 357-HAUSBELEG
@@ -32956,7 +32956,7 @@ static void emitCpuMeshFast(const CpuMeshInst *m, float vz) { // 357-HAUSBELEG
         figTex548 = st548 ? (vz <= 8.5f) : (vz <= 6.5f);
         if (figTex548 && s_figTex548 >= 2) figTex548 = false;
         if (mi548 >= 0 && mi548 < MAX_CPU_MESHES) s_figTexState548[mi548] = figTex548 ? 1 : 0;
-        if (figTex548) { s_figTex548++; if (++s_figQEpoch548 == 0u) { memset(s_figQStamp548, 0, sizeof(s_figQStamp548)); s_figQEpoch548 = 1u; } }
+        if (figTex548) { s_figTex548++; if (++s_figQEpoch548 == 0u) { memset(s_figPQ548, 0, sizeof(s_figPQ548)); // 548: Stempel sitzen in der PQ-Struktur s_figQEpoch548 = 1u; } }
     }
     int core493=((unsigned int)m>=(unsigned int)cpuMeshes && (unsigned int)m<(unsigned int)(cpuMeshes+PAK_MESH_WIN_START))?s_meshHouse[m-cpuMeshes]:-1;
     if(core493>=0 && kVillageBuildings[core493].typ==4 && vz<=224.0f){ // 510c: Kit nur bis 224 m, darueber Silhouette (528b-Hysterese bleibt unten)
@@ -33660,7 +33660,7 @@ static int px474[total474], py474[total474]; // 497-PKTINT: je Vertex einmal
     s_meshClip[(vi)] = oc; \
     if (oc == 0) { \
         float invZ = 1.0f / tvz; \
-        if (figTex548) { s_figPQ548[(vi)].q = invZ; s_figPQ548[(vi)].st0 = g_figUvF548[(vi)][0] * invZ; s_figPQ548[(vi)].st1 = g_figUvF548[(vi)][1] * invZ; s_figQStamp548[(vi)] = s_figQEpoch548; } \
+        if (figTex548) { s_figPQ548[(vi)].q = invZ; s_figPQ548[(vi)].st0 = g_figUvF548[(vi)][0] * invZ; s_figPQ548[(vi)].st1 = g_figUvF548[(vi)][1] * invZ; s_figPQ548[(vi)].stamp = s_figQEpoch548; } \
         s_mSx[(vi)] = 320.0f + kFocal * vx * invZ; \
         s_mSy[(vi)] = 224.0f - kFocal * vy * invZ; \
         s_mPx[(vi)] = (int)(s_mSx[(vi)] * 16.0f + 32768.0f); \
@@ -33714,9 +33714,9 @@ static int px474[total474], py474[total474]; // 497-PKTINT: je Vertex einmal
                 }
             }
             if (figTex548) { // 548: Atlas aus XFORM-Cache + Modulate cv>>1 (Texel x RGB/128)
-                if (s_figQStamp548[ia] != s_figQEpoch548) figFill548(s_meshView, ia); // 548: nur Cache-474-Fall (ohne XFORM)
-                if (s_figQStamp548[ib] != s_figQEpoch548) figFill548(s_meshView, ib);
-                if (s_figQStamp548[ic] != s_figQEpoch548) figFill548(s_meshView, ic);
+                if (s_figPQ548[ia].stamp != s_figQEpoch548) figFill548(s_meshView, ia); // 548: nur Cache-474-Fall (ohne XFORM)
+                if (s_figPQ548[ib].stamp != s_figQEpoch548) figFill548(s_meshView, ib);
+                if (s_figPQ548[ic].stamp != s_figQEpoch548) figFill548(s_meshView, ic);
                 ct->qv[0] = s_figPQ548[ia].q; ct->qv[1] = s_figPQ548[ib].q; ct->qv[2] = s_figPQ548[ic].q;
                 ct->stv[0][0] = s_figPQ548[ia].st0; ct->stv[0][1] = s_figPQ548[ia].st1;
                 ct->stv[1][0] = s_figPQ548[ib].st0; ct->stv[1][1] = s_figPQ548[ib].st1;
