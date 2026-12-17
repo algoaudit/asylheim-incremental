@@ -37102,6 +37102,32 @@ static void emitLand478(int i) {
 }
 #endif
 
+// 528d: Anzeigephase. Ein Framebuffer (initCpuGif), kein Flip:
+// sichtbar wird ein Bild erst zum naechsten Vblank nach sei-
+// nem GIF-Kick. Faellt der Kick vor den mittleren Vblank
+// (V1, 16,683 ms nach Render-Start V0), zaehlt das Bild ab
+// V1, sonst ab V2 - jeder Wechsel zeigt ein Bild 1 bzw. 3
+// Felder lang statt 2. Zaehler je gerendertem Bild: Kick
+// vor/nach V1 (GS-CSR-VSINT-Bit, bei IDLE-Eintritt geloe-
+// scht), Phasenwechsel, Zeichnen ueber einen Vblank,
+// Kick-Abstand zum IDLE-Eintritt als 0,5-ms-Histogramm
+// (68 Klassen bis 33,5 ms, Klasse 67 = darueber) und ab
+// dem Fix die Wartezeit vor dem Kick (wN/wMs/wMaxMs).
+extern void sceGsSyncV(int channel); // play469_compat.cpp
+static unsigned int phAnchor528d = 0;
+static unsigned int phBefore528d = 0, phAfter528d = 0, phSwitch528d = 0;
+static unsigned int phCross528d = 0, phCrossTick528d = 0;
+static int phPrevBucket528d = -1;
+static unsigned int phHist528d[68];
+static unsigned int wCount528d = 0;
+static unsigned int wTicks528d = 0, wMaxTicks528d = 0;
+static unsigned int gsVsint528d(void) {
+    return (*(volatile unsigned long long *)0x12001000 & 8ULL) ? 1u : 0u;
+}
+static void gsClearVsint528d(void) {
+    *(volatile unsigned long long *)0x12001000 = 8ULL; // VSINT: Write-1-to-clear
+}
+
 static void recordEE528(float ms); // 528: EE-Bildzeit-Zaehler (Definition unten)
 static void renderFrame() {
     unsigned int profT0 = cpu_ticks();
@@ -37519,6 +37545,16 @@ static void renderFrame() {
     q = draw_finish(q);
     unsigned int profPkt1 = cpu_ticks();
     FlushCache(0);
+    unsigned int profKick528d = cpu_ticks(); // 528d: Kick-Zeitpunkt (nach FlushCache)
+    unsigned int kickBit528d = gsVsint528d();
+    float kickMs528d = (float)(profKick528d - phAnchor528d) * (1.0f / 294912.0f);
+    { int bucket528d = kickBit528d ? 1 : 0;
+      if (bucket528d) phAfter528d++; else phBefore528d++;
+      if (phPrevBucket528d >= 0 && bucket528d != phPrevBucket528d) phSwitch528d++;
+      phPrevBucket528d = bucket528d;
+      int hb528d = (int)(kickMs528d * 2.0f);
+      if (hb528d < 0) hb528d = 0; if (hb528d > 67) hb528d = 67;
+      phHist528d[hb528d]++; }
     // 32k-Chunk-DMA: D2_QWC ist nur 16 Bit (max. 65535 Qwords) - ein
     // voller Frame darf nie in einem Rutsch gesendet werden, sonst
     // laeuft das Zaehlerfeld ueber und korrumpiert den GS-FIFO.
@@ -37532,6 +37568,10 @@ static void renderFrame() {
         }
     }
     unsigned int profEnd = cpu_ticks();
+    { unsigned int doneBit528d = gsVsint528d(); // 528d: Zeichnen ueber Vblank?
+      if (!kickBit528d && doneBit528d) phCross528d++;
+      float doneMs528d = (float)(profEnd - phAnchor528d) * (1.0f / 294912.0f);
+      if ((int)(kickMs528d / 0.0166833f) != (int)(doneMs528d / 0.0166833f)) phCrossTick528d++; }
     profAccBox += profBox1 - profBox0;
     profAccMesh += profMesh1 - profBox1;
     profAccPkt += profPkt1 - profMesh1;
@@ -37647,6 +37687,8 @@ AppEventHandler(sk::Event e, void *param)
         return EVENTPROCESSED;
     case IDLE: {
         float dt = *(float*)param;
+        phAnchor528d = cpu_ticks(); // 528d: Phasenanker (Skeleton-Vblank + epsilon)
+        gsClearVsint528d(); // 528d: VSINT frisch ab diesem Feld zaehlen
         {   // 528: rohes dt vor der Klemmung in Vblank-Schritten zaehlen
             int vb = (int)(dt / 0.016683f + 0.5f);
             if (vb < 0) vb = 0;
@@ -37726,7 +37768,7 @@ AppEventHandler(sk::Event e, void *param)
         renderFrame();
         if (dbgFrames < 5 || dbgFrames % 120 == 0) { // 528: dbgFrames zaehlt IDLE-Aufrufe (Baseline-Semantik fuer QA-Harness)
             float inv = profCnt > 0 ? 1.0f / (294912.0f * (float)profCnt) : 0.0f;
-            printf("frame %d tris=%d dropped=%d boxes=%d meshes=%d pkt=%d pkdrop=%d ms_box=%.2f ms_mesh=%.2f ms_pkt=%.2f ms_dma=%.2f ms_tot=%.2f max_ms=%.2f ovf=%d/%d/%d tcUp=%d tcMiss=%d tcSkip=%d tcRes=%d sec=%d,%d vb=%u/%u/%u/%u/%u rd=%u/%u/%u/%u fld=%u/%u/%u/%u ee50=%u ee100=%u p50=%.2f p90=%.2f p99=%.2f\n", dbgFrames,
+            printf("frame %d tris=%d dropped=%d boxes=%d meshes=%d pkt=%d pkdrop=%d ms_box=%.2f ms_mesh=%.2f ms_pkt=%.2f ms_dma=%.2f ms_tot=%.2f max_ms=%.2f ovf=%d/%d/%d tcUp=%d tcMiss=%d tcSkip=%d tcRes=%d sec=%d,%d vb=%u/%u/%u/%u/%u rd=%u/%u/%u/%u fld=%u/%u/%u/%u ee50=%u ee100=%u p50=%.2f p90=%.2f p99=%.2f phB=%u phA=%u phSw=%u phX=%u phXT=%u wN=%u wMs=%.2f wMaxMs=%.2f\n", dbgFrames,
                    numCpuTris, droppedCpuTris, numCpuBoxes, numCpuMeshes, lastPktUsed, pktDropped,
                    profAccBox * inv, profAccMesh * inv, profAccPkt * inv,
                    profAccDma * inv, profAccTot * inv,
@@ -37735,8 +37777,9 @@ AppEventHandler(sk::Event e, void *param)
                    vbHist528[0], vbHist528[1], vbHist528[2], vbHist528[3], vbHist528[4],
                    rdHist528[1], rdHist528[2], rdHist528[3], rdHist528[4],
                    fldHist528[1], fldHist528[2], fldHist528[3], fldHist528[4],
-                   ee50_528, ee100_528, pctEE528(0.50f), pctEE528(0.90f), pctEE528(0.99f));
+                   ee50_528, ee100_528, pctEE528(0.50f), pctEE528(0.90f), pctEE528(0.99f), phBefore528d, phAfter528d, phSwitch528d, phCross528d, phCrossTick528d, wCount528d, (float)wTicks528d * (1.0f / 294912.0f), (float)wMaxTicks528d * (1.0f / 294912.0f));
             fflush(stdout);
+            printf("phhist528d %u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u\n", phHist528d[0], phHist528d[1], phHist528d[2], phHist528d[3], phHist528d[4], phHist528d[5], phHist528d[6], phHist528d[7], phHist528d[8], phHist528d[9], phHist528d[10], phHist528d[11], phHist528d[12], phHist528d[13], phHist528d[14], phHist528d[15], phHist528d[16], phHist528d[17], phHist528d[18], phHist528d[19], phHist528d[20], phHist528d[21], phHist528d[22], phHist528d[23], phHist528d[24], phHist528d[25], phHist528d[26], phHist528d[27], phHist528d[28], phHist528d[29], phHist528d[30], phHist528d[31], phHist528d[32], phHist528d[33], phHist528d[34], phHist528d[35], phHist528d[36], phHist528d[37], phHist528d[38], phHist528d[39], phHist528d[40], phHist528d[41], phHist528d[42], phHist528d[43], phHist528d[44], phHist528d[45], phHist528d[46], phHist528d[47], phHist528d[48], phHist528d[49], phHist528d[50], phHist528d[51], phHist528d[52], phHist528d[53], phHist528d[54], phHist528d[55], phHist528d[56], phHist528d[57], phHist528d[58], phHist528d[59], phHist528d[60], phHist528d[61], phHist528d[62], phHist528d[63], phHist528d[64], phHist528d[65], phHist528d[66], phHist528d[67]);
             profAccBox = profAccMesh = profAccPkt = profAccDma = profAccTot = profMaxTot = 0;
             profCnt = 0;
             tex502WinUp = 0; tex502WinMiss = 0; tex502WinSkip = 0;
