@@ -10,6 +10,12 @@ wie 509v auf <=38 dezimiert. Raeder (56-58): prozeduraler 10-Eck-
 Zylinder mit Felgenscheibe, 60 Dreiecke (509v-Stand, Probe-verglichen).
 Alle uebrigen Meshes bleiben unveraendert.
 Aufruf: python -X utf8 build_meshes509w.py [header-pfad]
+
+539b: Bake-Schritt (bake539 unten) -- Prelight-Faktoren je Vertex fuer
+Auto-Meshes (49-55, 59-72, 85-91, 92-105) + geglaettete Karosserie-
+normalen; neues Array g_ps2MeshVertCols im Header. Laeuft auch als
+Nur-Bake auf 92/106-Def-Headern (509w-Segmente unveraendert, nur
+Tri-Normalen + VC-Array neu).
 """
 import math
 import re
@@ -30,9 +36,10 @@ dend = txt.index("};", di)
 verts = [(int(a), int(b), int(c)) for a, b, c in re.findall(r"\{(-?\d+),\s*(-?\d+),\s*(-?\d+)\}", txt[vi:vend])]
 tris_old = [tuple(int(x) for x in m) for m in re.findall(r"\{(-?\d+),\s*(-?\d+),\s*(-?\d+),\s*(-?\d+),\s*(-?\d+),\s*(-?\d+),\s*(-?\d+),\s*(-?\d+),\s*(-?\d+)\}", txt[ti:tend])]
 defs = []
-for m in re.finditer(r"\{(\d+),\s*(\d+),\s*(\d+),\s*(\d+),\s*([\d.]+f),\s*([\d.]+f)\}", txt[di:dend]):
+for m in re.finditer(r"\{(\d+),\s*(\d+),\s*(\d+),\s*(\d+),\s*([\d.]+f?),\s*([\d.]+f?)\}", txt[di:dend]):
     defs.append([int(m[1]), int(m[2]), int(m[3]), int(m[4]), m[5], m[6]])
-assert len(defs) == 85, len(defs)
+# 539b: 85 = V46-Ausgang (voller Lauf unten), 92/106 = 509w-/509y-
+# Ergebnis (Nur-Bake-Zweig nach bake539). Pruefung im jeweiligen Zweig.
 print("verts=%d tris=%d" % (len(verts), len(tris_old)))
 
 MID_TGT = {49: 990, 50: 990, 51: 990, 52: 990, 53: 990, 54: 990, 55: 1100}
@@ -53,6 +60,169 @@ def tri_normal(p, q, r):
     if ln < 1e-9:
         return None, 0.0
     return (n[0] / ln, n[1] / ln, n[2] / ln), ln * 0.5
+
+
+# --- 539b Auto-Prelight-Bake -------------------------------------------------
+# Je Vertex ein RGB-Faktor (Byte, 255 = neutral) aus Flaechen-AO ueber
+# geglaettete Stuetznormalen: Himmelsanteil (Normalen-Z), Konkavitaet
+# (Normalenstreuung der Inzidenzflaechen), Hoehe (Unterkante dunkler)
+# und Radhaus-Zone. Gebacken werden nur Nicht-Flach-Gruppen; Fenster,
+# Glas, Lichter und Reifen bleiben Faktor 255 (flach, harte Kanten).
+# Geteilt genutzte Vertices (Bas- + Park-Tueren) werden ueber die
+# Vereinigung ihrer Dreiecke gebacken. Tri-Normalen der Karosserie-
+# flaechen werden zusaetzlich in einem Durchgang ueber gleichfarbige
+# Kantennachbarn geglaettet (Jacobi, nur kleine Winkel).
+FLAT539 = {(30, 28, 26), (2, 2, 2), (0, 0, 0), (5, 5, 5), (30, 30, 34),
+           (52, 70, 92), (28, 38, 50), (204, 204, 204), (216, 240, 255)}
+BAKE539 = list(range(49, 56)) + list(range(85, 92)) + list(range(59, 73)) + list(range(92, 106))
+
+
+def _unit539(v):
+    ln = math.sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2])
+    if ln < 1e-9:
+        return None
+    return (v[0] / ln, v[1] / ln, v[2] / ln)
+
+
+def bake539(vlist, tlist, dlist):
+    vc = [(255, 255, 255)] * len(vlist)
+    newt = [list(t) for t in tlist]
+    groups539 = {}
+    for mid in BAKE539:
+        if mid >= len(dlist):
+            continue
+        d = dlist[mid]
+        groups539.setdefault((d[0], d[1]), []).append(mid)
+    baked_verts = 0
+    fac_sum = 0.0
+    fac_min, fac_max = 1.0, 0.0
+    for (vOff, vCnt), mids in groups539.items():
+        gtis = []
+        for mid in mids:
+            d = dlist[mid]
+            gtis.extend(range(d[2], d[2] + d[3]))
+        v2t = {}
+        for gi in gtis:
+            t = tlist[gi]
+            for k in t[:3]:
+                v2t.setdefault(k, []).append(gi)
+        zs = [vlist[vOff + k][2] for k in range(vCnt)]
+        zMin, zMax = min(zs), max(zs)
+        xMax = max(abs(vlist[vOff + k][0]) for k in range(vCnt)) or 1
+        zSpan = float(zMax - zMin) or 1.0
+        for gv in range(vOff, vOff + vCnt):
+            inc = [gi for gi in v2t.get(gv, ()) if tuple(tlist[gi][6:9]) not in FLAT539]
+            if not inc:
+                continue
+            acc = [0.0, 0.0, 0.0]
+            cnt = 0
+            for gi in inc:
+                t = tlist[gi]
+                n, _a = tri_normal(vlist[t[0]], vlist[t[1]], vlist[t[2]])
+                if n is None:
+                    n = _unit539((float(t[3]), float(t[4]), float(t[5])))
+                if n is None:
+                    continue
+                acc[0] += n[0]; acc[1] += n[1]; acc[2] += n[2]
+                cnt += 1
+            if cnt == 0:
+                continue
+            ln = math.sqrt(acc[0] * acc[0] + acc[1] * acc[1] + acc[2] * acc[2])
+            nz = acc[2] / ln if ln > 1e-9 else 0.0
+            ratio = ln / cnt
+            sky = 0.90 + 0.10 * nz
+            conc = 0.82 + 0.18 * ratio
+            zRel = (vlist[gv][2] - zMin) / zSpan
+            hgt = 0.85 + 0.15 * zRel
+            arch = 0.86 if (abs(vlist[gv][0]) >= 0.72 * xMax and zRel <= 0.30) else 1.0
+            f = sky * conc * hgt * arch
+            f = 0.42 if f < 0.42 else (1.0 if f > 1.0 else f)
+            b = int(round(f * 255.0))
+            vc[gv] = (b, b, b)
+            baked_verts += 1
+            fac_sum += f
+            fac_min = min(fac_min, f); fac_max = max(fac_max, f)
+    smoothed = 0
+    for mid in BAKE539:
+        if mid >= len(dlist):
+            continue
+        d = dlist[mid]
+        edge2t = {}
+        for gi in range(d[2], d[2] + d[3]):
+            t = tlist[gi]
+            for e in ((t[0], t[1]), (t[1], t[2]), (t[2], t[0])):
+                edge2t.setdefault(tuple(sorted(e)), []).append(gi)
+        for gi in range(d[2], d[2] + d[3]):
+            t = tlist[gi]
+            if tuple(t[6:9]) in FLAT539:
+                continue
+            n0 = _unit539((float(t[3]), float(t[4]), float(t[5])))
+            if n0 is None:
+                continue
+            acc = [n0[0], n0[1], n0[2]]
+            nb = 0
+            for e in ((t[0], t[1]), (t[1], t[2]), (t[2], t[0])):
+                for gj in edge2t.get(tuple(sorted(e)), ()):
+                    if gj == gi:
+                        continue
+                    tj = tlist[gj]
+                    if tuple(tj[6:9]) != tuple(t[6:9]):
+                        continue
+                    nj = _unit539((float(tj[3]), float(tj[4]), float(tj[5])))
+                    if nj is None:
+                        continue
+                    if n0[0] * nj[0] + n0[1] * nj[1] + n0[2] * nj[2] <= 0.707:
+                        continue
+                    acc[0] += nj[0]; acc[1] += nj[1]; acc[2] += nj[2]
+                    nb += 1
+            if nb == 0:
+                continue
+            na = _unit539(tuple(acc))
+            if na is None or na[0] * n0[0] + na[1] * n0[1] + na[2] * n0[2] <= 0.86:
+                continue
+            newt[gi][3] = max(-127, min(127, int(round(na[0] * 127))))
+            newt[gi][4] = max(-127, min(127, int(round(na[1] * 127))))
+            newt[gi][5] = max(-127, min(127, int(round(na[2] * 127))))
+            smoothed += 1
+    print("539b-Bake: %d Verts gebacken (Faktor %.3f..%.3f, Mittel %.3f), %d Tri-Normalen geglaettet" % (
+        baked_verts, fac_min, fac_max, (fac_sum / baked_verts if baked_verts else 1.0), smoothed))
+    return vc, [tuple(t) for t in newt]
+
+
+def _vc_block539(vc):
+    vc_lines = []
+    for i in range(0, len(vc), 8):
+        vc_lines.append("    " + ", ".join("{%d, %d, %d}" % v for v in vc[i:i + 8]) + ",")
+    return ("// 539b Auto-Prelight: Faktor je Vertex (255 = neutral/flach), parallel zu\n"
+            "// g_ps2MeshVerts. Nur Auto-Meshes gebacken (siehe build_meshes509w.py).\n"
+            "typedef struct { unsigned char r, g, b; } Ps2MeshVertCol;\n"
+            "static const Ps2MeshVertCol g_ps2MeshVertCols[] = {\n" + "\n".join(vc_lines) + "\n};\n")
+
+
+if len(defs) != 85:
+    # Nur-Bake auf 509w-/509y-Header: Segmente/Defs byte-gleich lassen,
+    # nur geaenderte Tri-Zeilen (Normalen) + VC-Array neu schreiben.
+    assert len(defs) in (92, 106), len(defs)
+    vc539, tris539 = bake539(verts, tris_old, defs)
+    tri_idx539 = 0
+    out_lines539 = []
+    tri_re539 = r"\{(-?\d+),\s*(-?\d+),\s*(-?\d+),\s*(-?\d+),\s*(-?\d+),\s*(-?\d+),\s*(-?\d+),\s*(-?\d+),\s*(-?\d+)\}"
+    for line539 in txt[ti:tend + 3].split("\n"):
+        found539 = re.findall(tri_re539, line539)
+        if not found539:
+            out_lines539.append(line539)
+            continue
+        idxs539 = list(range(tri_idx539, tri_idx539 + len(found539)))
+        tri_idx539 += len(found539)
+        if all(tris539[i] == tris_old[i] for i in idxs539):
+            out_lines539.append(line539)
+        else:
+            out_lines539.append("    " + ", ".join("{%d, %d, %d, %d, %d, %d, %d, %d, %d}" % tris539[i] for i in idxs539) + ",")
+    assert tri_idx539 == len(tris_old), tri_idx539
+    new_txt539 = txt[:vend + 3] + _vc_block539(vc539) + txt[vend + 3:ti] + "\n".join(out_lines539) + txt[tend + 3:]
+    open(P, "w", encoding="utf-8", newline="").write(new_txt539)
+    print("539b-Nur-Bake geschrieben: %d bytes; CR=%d" % (len(new_txt539), new_txt539.count(chr(13))))
+    raise SystemExit(0)
 
 
 def decimate(vseg, seg_tris, target, label):
@@ -613,6 +783,9 @@ for mid, d in enumerate(new_defs):
         assert vOff <= t[0] < vOff + vCnt and vOff <= t[1] < vOff + vCnt and vOff <= t[2] < vOff + vCnt, (mid, t)
 assert sum(d[3] for d in new_defs) == len(new_tris)
 
+vc539, new_tris = bake539(new_verts_all, new_tris, new_defs)
+vc_block539 = _vc_block539(vc539)
+
 vlines = []
 for i in range(0, len(new_verts_all), 6):
     chunk = new_verts_all[i:i + 6]
@@ -630,7 +803,7 @@ for d in new_defs:
     def_lines.append(f"    {{{d[0]}, {d[1]}, {d[2]}, {d[3]}, {d[4]}, {d[5]}}},")
 defs_block = "static const Ps2MeshDef g_ps2Meshes[MESH_COUNT] = {\n" + "\n".join(def_lines) + "\n};\n"
 
-new_txt = txt[:vi] + verts_block + txt[vend + 3:ti] + tris_block + txt[tend + 3:di] + defs_block + txt[dend + 3:]
+new_txt = txt[:vi] + verts_block + vc_block539 + txt[vend + 3:ti] + tris_block + txt[tend + 3:di] + defs_block + txt[dend + 3:]
 ENUM_OLD = "    MESH_KNIFE526 = 84,\n    MESH_COUNT = 85"
 ENUM_NEW = ("    MESH_KNIFE526 = 84,\n"
             "    MESH_CAR2_KLEIN_MID = 85,\n"
