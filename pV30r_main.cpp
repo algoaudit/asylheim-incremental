@@ -22748,8 +22748,13 @@ static void poseTraffic509(int ci) {
     float dx = playerX - c->x, dy = playerY - c->y;
     bool driven = (ci == stolenCarIdx && drivingBulli);
     bool nearCar = driven || (dx * dx + dy * dy < 2704.0f);
+    const CpuMeshInst *body509 = (c->meshIdx >= 0 && c->meshIdx < numCpuMeshes) ? &cpuMeshes[c->meshIdx] : 0;
+    if (ci >= numTrafficCars && !driven) { // 509x: Parkwagen-Teile nur in Nah-Stufe; ferne gar nicht posen
+        if (dx * dx + dy * dy >= 3600.0f && (c->wheelIdx[0] < 0 || c->wheelIdx[0] >= numCpuMeshes || cpuMeshes[c->wheelIdx[0]].hidden)) return;
+        if (body509 && body509->lodProxy >= 1) nearCar = false;
+    }
     car509Extras(c->kind, c->x, c->y, yaw, c->spinA, driven ? steer509Vis : 0.0f,
-                 c->wheelIdx, c->doorIdx, c->doorAng, nearCar, (c->meshIdx >= 0 && c->meshIdx < numCpuMeshes) ? &cpuMeshes[c->meshIdx] : 0); // 509u
+                 c->wheelIdx, c->doorIdx, c->doorAng, nearCar, body509); // 509u
     car509Lights(ci, c, yaw, driven);
 }
 static void car509CreateParts(TrafficCar *c, int tr, int tg, int tb) {
