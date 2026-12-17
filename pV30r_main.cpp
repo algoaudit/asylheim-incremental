@@ -19314,7 +19314,7 @@ static void buildRoom() {
     // folgend (westlich v=18.9, oestlich v=10.0, Stufe bei u=0.3).
     // Torbogen/ZAUN am Altort bleiben Kulisse (B19, Abbau C4).
     lab522.wallBox(0, 8.15f, 0, 28.4f, 0.35f, 6.20f, wallCol, -1, TEX_PLASTER, 7, wallColB); // Nordwand Halle
-    lab522.box(1.0f, 7.93f, 2.45f, 3.4f, 0.04f, 1.7f, makeColor(255, 255, 255), -1, TEX_GRAFFITI535, 0, makeColor(255, 255, 255), 0); // 535 W5.1 Graffiti-Decal hoch an der Nordwand (z 2,45..4,15 ueber den Moebeln; 2,5 cm vor der Wand)
+    lab522.box(3.4f, 7.93f, 2.45f, 3.4f, 0.04f, 1.7f, makeColor(255, 255, 255), -1, TEX_GRAFFITI535, 0, makeColor(255, 255, 255), 0); // 535 W5.1 Graffiti-Decal hoch an der Nordwand (z 2,45..4,15; u 1,7..5,1 frei neben Werkstatt-Schild/Regal; 2,5 cm vor der Wand)
     lab522.wallBox(-14.15f, 0, 0, 0.35f, 16.4f, 6.20f, wallCol, -1, TEX_PLASTER, 7, wallColB); // Westwand
     lab522.wallBox(14.15f, 0, 0, 0.35f, 16.4f, 6.20f, wallCol, -1, TEX_PLASTER, 7, wallColB); // Ostwand
     lab522.wallBox(-7.9f, -8.15f, 0, 12.4f, 0.35f, 6.84f, wallCol, -1, TEX_PLASTER, 7, wallColB); // SE-Wand Westteil (Tuergap -1.7..1.7)
@@ -19910,7 +19910,7 @@ static void buildRoom() {
     // 535 W5.2 Pass-Figur in der Halle (Ostseite am Door-Weg, blockiert nichts).
     {
         float passX535, passY535, doorX535, doorY535;
-        lab522World(-0.9f, 3.2f, passX535, passY535); // 535 W5.2 direkt an der Laufspur ab Spawn (v=3,2), Blick zur Tuer
+        lab522World(-0.9f, 1.6f, passX535, passY535); // 535 W5.2 an der Laufspur ab Spawn (v=1,6, vor den Regalen), Blick zur Tuer
         lab522World(0.0f, -8.15f, doorX535, doorY535);
         passNpc535Idx = numNpcs;
         makeNpc(NPC_PASS535, passX535, passY535, atan2f(doorY535 - passY535, doorX535 - passX535),
@@ -38198,7 +38198,7 @@ static void renderFrame() {
             int idx = texHead[tex + 1];
             if (idx < 0) continue;
             if (!emitTex0Switch(&q, tex)) continue;
-            if (tex == TEX_GRAFFITI535) { PACK_GIFTAG(q, GS_SET_TEST(1, 2, 64, 0, 0, 0, 1, 2), GS_REG_TEST_1); q++; } // 535 W5.1 Alpha-Test nur fuer dieses Bucket
+            if (tex == TEX_GRAFFITI535) { PACK_GIFTAG(q, GS_SET_TEST(1, 6, 64, 0, 0, 0, 1, 2), GS_REG_TEST_1); q++; } // 535 W5.1 Alpha-Test nur fuer dieses Bucket
             while (idx >= 0) {
                 qword_t *chunkStart = q;
                 int avail = (int)((gifPkt + kGifPktCap - 16) - q);
