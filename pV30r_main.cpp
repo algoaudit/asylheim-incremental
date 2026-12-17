@@ -33196,7 +33196,8 @@ static void vcColors539(CpuTri *ct, const Ps2MeshTri *t, const unsigned char *vc
 // 550: echte Figur (Rocketbox MIT, feat_550.h) - Rigid Skinning, ein Knochen
 // je Vertex (dominanter Knochen). Antrieb ueber Actor481 wie der 388-Gang:
 // phase -> Zykluslage, amp -> Stand/Gehen, run -> Gehen/Laufen-Blende.
-// Spieler LOD0 (1413 Dreiecke), NPCs LOD1 (669) nur im Nahbereich (<=14 m).
+// Spieler LOD0 (1003 Dreiecke). NPCs LOD1 (669) sind vorbereitet, aber aus
+// Budgetgruenden abgeschaltet (Messung 550-on2: +3,4 ms mit NPC-LOD1).
 // Liegen/Fallen faellt auf die alte Figur zurueck (Ruckgabe false).
 static void fig550Sample(const short *clip, int frames, float t, int bone,
                          float pos[3], float quat[4]) {
