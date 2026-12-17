@@ -20519,6 +20519,7 @@ struct MixSfxChan {
 #include "p485_mixer.h"
 #include "p495_spu2.h"
 #include "p495_stream.h"
+#include "p495_eemix.h"
 static short audioMixBuf[1024] __attribute__((aligned(64)));
 
 static int audioFeedChunk(const short *buf, int bytes) {
@@ -20714,7 +20715,7 @@ static void audioWorkerMain(void *arg) {
         }
 
         // Mix 512 stereo frames. Duck radio during dialogue.
-        stream495Tick();
+        eemixTick495();
         // R15 Disc-Radio: Senderwechsel/Trackende -> naechsten Track laden (495: nur ohne ADP-Stream)
         if(!g495skipRadio) {
             int want = (gameState==GS_MENU && gPakTrackCount>0) ? 1 : pakRadioMode;
@@ -21034,13 +21035,15 @@ static void audioWorkerMain(void *arg) {
                     acc += ((int)sfxCh[c].pcm[sfxCh[c].pos++] * sfxGain497) >> 16; // 350-audio: SFX-Headroom x0,72 (497: Festkomma statt /10000)
                 }
             }
+            int erl495,err495,eamb495; eemixNext495(&erl495,&err495,&eamb495);
+            acc += (eamb495 * emixAmbGain495) >> 8; // 495d EE-Mix Umgebung (mono)
             int l=0,r=0;
             for(int c=0;c<4;c++)if(space485[c].k){
                 Spatial485 &v=space485[c];int x=v.next();
                 l+=x*v.l;r+=x*v.r;
             }
-            audioMixBuf[i*2]=limit485(acc+((l>>8)*spatialGain485)/100);
-            audioMixBuf[i*2+1]=limit485(acc+((r>>8)*spatialGain485)/100);
+            audioMixBuf[i*2]=limit485(acc+((erl495*bgGain)>>8)+((l>>8)*spatialGain485)/100); // 495d EE-Mix Radio L
+            audioMixBuf[i*2+1]=limit485(acc+((err495*bgGain)>>8)+((r>>8)*spatialGain485)/100); // 495d EE-Mix Radio R
         }
 
         // 3. Gemischten Block an audsrv schicken; kurze 10-ms-Pause fuer Grafik-Vorrang
