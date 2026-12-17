@@ -7955,7 +7955,7 @@ static void openComplaintBanner(const char *sub) {
     showMsg(l1, sub ? sub : "SONDERSCHUTZ: KEINE BETREUUNG",
             l3, l4, 255, 120, 80, 0.0f, false);
     msgSticky = true;
-    complaintBannerSince544 = gameClock; // 544 W3.2a2      // Banner bleibt, Puls an (showMsg setzt ihn zurueck)
+    if (complaintBannerSince544 < 0.0f) complaintBannerSince544 = gameClock; // 544 W3.2a2: Uhr startet beim ersten Oeffnen; Auffrischung startet nicht neu      // Banner bleibt, Puls an (showMsg setzt ihn zurueck)
     msgPulse = true;
     msgTtl = 0.0f;
     modalSignal("complaint", 2);
