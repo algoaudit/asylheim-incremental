@@ -9839,7 +9839,7 @@ static void poseViewModels(const float eye[3], const float tgt[3], float elapsed
     // 526x: kein Early-out bei msgModal mehr - Haende/Waffe bleiben bei
     // Meldungen sichtbar (Modal-Dialog wird als HUD darueber gezeichnet);
     // nur Pause/Fahrt/3rd-Person blenden aus.
-    if (thirdPerson || drivingBulli || gameState != GS_PLAY || pauseOpen) {
+    if (thirdPerson || drivingBulli || gameState != GS_PLAY || pauseOpen || g518bcTaxSoft) { // 526y W2: weicher Steuerdialog blendet Haende/Waffe wirksam aus (Pose legt sie sonst am Funktionsende wieder hin)
         hideViewModels();
         return;
     }
@@ -9921,12 +9921,12 @@ static void poseViewModels(const float eye[3], const float tgt[3], float elapsed
         // 526x v3: Haende dichter/hoeher (0,52 m statt 0,64 m) - bei
         // 0,64 m verliert der VM-Z gegen das bodennahe Welt-Dreieck.
         float fF = rF - 0.12f, fU = rU + 0.075f;
-        float lF2 = lF - 0.11f, lU2 = lU + 0.085f;
+        float lF2 = lF - 0.11f, lU2 = lU + 0.100f, lR2 = lR + 0.060f; // 526y W4: linke Faust aus der Minimap-Ecke ins Bild (war hinter der Minimap verdeckt)
         vmHand526(eye, F, R, U, vmCpu[0], vmCpu[9], vmCpu[1], vmCpu[2], vmCpu[3],
                   vmCpu[10], vmCpu[4], fF, rR, fU, -0.15f + swingP * 0.65f, -0.30f,
                   1.0f, skin, skinD, sleeve, cuff, false);
         vmHand526(eye, F, R, U, vmCpu[5], vmCpu[11], vmCpu[6], vmCpu[7], vmCpu[8],
-                  vmCpu[12], vmCpu[13], lF2, lR, lU2, -0.12f, 0.30f,
+                  vmCpu[12], vmCpu[13], lF2, lR2, lU2, -0.12f, 0.30f,
                   -1.0f, skin, skinD, sleeve, cuff, false);
     } else if (equippedSlot == 1) {
         // Messer: Aermel + Manschette + Griffhand + dunkler Griff + Parierstange + Stahlklinge
@@ -10062,9 +10062,9 @@ static void poseViewModels(const float eye[3], const float tgt[3], float elapsed
         // Ursprung naeher (Huefte 0,565 m statt 0,625 m) + Mesh 1,45x,
         // Huefte rechts-unten, Ziel: Kimme knapp unter dem Fadenkreuz,
         // Schlitten parallel zur Blickachse (kleiner Seitenwinkel).
-        float gF = 0.54f + aim * 0.04f - rec * 0.03f;
-        float gR = 0.197f - aim * 0.122f + bobR * 0.8f + swayR * 0.8f;
-        float gU = -0.205f + aim * 0.012f + bobU * 0.8f + swayU * 0.8f + rec * 0.02f + relDip;
+        float gF = 0.54f + aim * 0.02f - rec * 0.03f; // 526y W3: Zielpose naeher/groesser im Bild
+        float gR = 0.197f - aim * 0.105f + bobR * 0.8f + swayR * 0.8f; // 526y W3: Ziel leicht rechts unter dem Fadenkreuz
+        float gU = -0.205f + aim * 0.045f + bobU * 0.8f + swayU * 0.8f + rec * 0.02f + relDip; // 526y W3: Haende/Waffe in der Zielpose angehoben (beidhaendig im Bild statt am Unterrand)
         bool egoMesh526 = !shotgun488 && pistolEgo526 >= 0 && pistolEgo526 < numCpuMeshes;
         if (egoMesh526) {
             CpuMeshInst &pm = cpuMeshes[pistolEgo526];
@@ -10072,7 +10072,7 @@ static void poseViewModels(const float eye[3], const float tgt[3], float elapsed
             pm.x = eye[0] + F[0] * (gF + 0.025f) + R[0] * gR + U[0] * (gU + 0.018f);
             pm.y = eye[1] + F[1] * (gF + 0.025f) + R[1] * gR + U[1] * (gU + 0.018f);
             pm.z = eye[2] + F[2] * (gF + 0.025f) + R[2] * gR + U[2] * (gU + 0.018f);
-            pm.yaw = atan2f(F[1], F[0]) + 0.28f - aim * 0.10f; // 526x: Huefte mehr Seitenprofil, Ziel fast parallel zur Blickachse
+            pm.yaw = atan2f(F[1], F[0]) + 0.28f + aim * 0.07f; // 526y W3: Zielpose Schlitten diagonal (Seitenprofil lesbar) statt fast parallel zur Blickachse (nur Splitter von hinten)
             pm.pitch = atan2f(F[2], fh526 < 1e-4f ? 1e-4f : fh526) + rec * 0.28f - (1.0f - aim) * 0.28f - aim * 0.04f; // 526x: Huefte Muendung leicht gesenkt
             pm.roll = 0.0f;
             pm.sx = pm.sy = pm.sz = 1.45f; // 526x: groesser im Bild
@@ -10095,7 +10095,7 @@ static void poseViewModels(const float eye[3], const float tgt[3], float elapsed
             // die Mesh-Luecke am Griffhals (REVIEW_524e W1, Geometrie).
             vmBoxSet(vmCpu[16], eye, F, R, U, gF + 0.055f, gR, gU + 0.115f,
                      0.045f, 0.017f, 0.028f, makeColor(45, 45, 46),
-                     -0.28f + aim * 0.24f + rec * 0.28f, 0.28f - aim * 0.10f, true);
+                     -0.28f + aim * 0.24f + rec * 0.28f, 0.28f + aim * 0.07f, true); // 526y: Rahmenbox-Yaw wie Mesh-Yaw
         } else {
         vmBoxSet(vmCpu[0], eye, F, R, U, sF, sR, sU, 0.115f, 0.032f, 0.030f,
                  sleeve, 0.42f, -0.45f, true);
@@ -32826,6 +32826,13 @@ static const Ps2MeshTri *fabrics481(int style, const Ps2MeshTri *src, int vOff) 
 
 static void emitCpuMeshFastBody(const CpuMeshInst *m, float vz) { // 357-HAUSBELEG: Original-Impl
     int id = m->meshId;
+    // 526y W1: Backface-Culling nur fuer die Ego-Pistole aus (Mesh 83
+    // ist ein 13-Teile-Verbund; zwischen Schlitten und Rahmen klaffen
+    // Culling-Loecher, Kleinteile stehen als gestrichelte Inseln).
+    // Welt-/Fremdmeshes und die 3.-Person-Pistole (eigene Instanz)
+    // bleiben unveraendert mit Culling. Kosten: nur die Rueckseiten
+    // dieser einen Instanz (~250 Dreiecke) werden zusaetzlich gezeichnet.
+    bool egoNoCull526y = (pistolEgo526 >= 0 && m == &cpuMeshes[pistolEgo526]);
     // R12: LOD-Abschnitt zeichnet Hauptklassen nur als Proxy (kleine
     // Props behalten ihre Distanzgrenze unten, sie sind nie Proxy).
     if (m->secSt == 1 && (id == MESH_HOUSE_A || id == MESH_HOUSE_B || id == MESH_HOUSE_A_HD || id == MESH_HOUSE_B_HD
@@ -32981,7 +32988,7 @@ static int px474[total474], py474[total474]; // 497-PKTINT: je Vertex einmal
     int vOff = d->vOff;
     float eye474[3] = {eyeLx,eyeLy,eyeLz};
     // Keine Wiederverwendung bei Animation oder zu langer Indexliste.
-    bool eligible474 = !gait388On && d->tCount <= 2*size474;
+    bool eligible474 = !gait388On && d->tCount <= 2*size474 && !egoNoCull526y; // 526y: Ego-Pistole ohne Front-Cache (Cache-Liste waere culling-gefiltert)
     bool hit474 = eligible474 && slot474.valid && slot474.id == id &&
         !memcmp(slot474.mt, MT, sizeof MT) && !memcmp(slot474.mv, MV, sizeof MV) &&
         !memcmp(slot474.eye, eye474, sizeof eye474);
@@ -33007,7 +33014,7 @@ static int px474[total474], py474[total474]; // 497-PKTINT: je Vertex einmal
         float nx = (float)t->nx, ny = (float)t->ny, nz = (float)t->nz;
         if (!hit474) {
         const Ps2MeshVert *va = &baseVerts[ia];
-        if (nx * ((float)va->x - eyeLx) + ny * ((float)va->y - eyeLy) + nz * ((float)va->z - eyeLz) >= 0.0f)
+        if (!egoNoCull526y && nx * ((float)va->x - eyeLx) + ny * ((float)va->y - eyeLy) + nz * ((float)va->z - eyeLz) >= 0.0f) // 526y: Ego-Pistole beidseitig
             continue;
         if (eligible474) front474[slot474.count++] = (unsigned short)ti;
         // 363-frame: erst vordere Dreiecke loesen Transformationen
@@ -33089,6 +33096,7 @@ static int px474[total474], py474[total474]; // 497-PKTINT: je Vertex einmal
             nv[1] = NV[1][0] * nx + NV[1][1] * ny + NV[1][2] * nz;
             nv[2] = NV[2][0] * nx + NV[2][1] * ny + NV[2][2] * nz;
             pushTriView(s_meshView[ia], s_meshView[ib], s_meshView[ic], nv, r, g, bl);
+            if (egoNoCull526y) { float nv2[3] = {-nv[0], -nv[1], -nv[2]}; pushTriView(s_meshView[ia], s_meshView[ib], s_meshView[ic], nv2, r, g, bl); } // 526y: Clip-Pfad beidseitig (genau eine Seite besteht den Test)
         }
     }
     slot474.fog = anyFog;
