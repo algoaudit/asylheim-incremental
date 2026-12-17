@@ -2142,10 +2142,12 @@ static void prepare473(int psx,int psy) {
                     if (slabRg412[i] == r) { slabZref = s_pakStageBox408[i].cen[2]; break; }
                 }
                 bool hasWall = false;
+                int houseRg522e = nextHouseB473[rgIdx412[r]]; // 522e: 357-Hausbeleg des Firsts
                 float pxC522e = kWorldMinX + (psx + 0.5f) * SEC_SIZE; // 522e: Spieler-Sektionsmitte (prepare473-Parameter)
                 float pyC522e = kWorldMinY + (psy + 0.5f) * SEC_SIZE;
                 for (int wi = 0; wi < nWall412; wi++) {
                     CpuBox *wb = &s_pakStageBox408[wallIdx412[wi]];
+                    if (houseRg522e >= 0 && nextHouseB473[wallIdx412[wi]] != houseRg522e) continue; // 522e: nur Waende dieses Hauses
                     float dx = wb->cen[0]-rg->cen[0], dy = wb->cen[1]-rg->cen[1], dz = wb->cen[2]-rg->cen[2];
                     if (dz > -0.8f || dz < -14.0f) continue;
                     if (wb->cen[2] + wb->hz * fabsf(wb->ax2[2]) < slabZref - 2.4f) continue; // 522e: Wand muss die Traufe erreichen
@@ -2161,6 +2163,15 @@ static void prepare473(int psx,int psy) {
                     else maxD522e = 224.0f;
                     if (dWall - wb->rad > maxD522e) continue;
                     hasWall = true; break;
+                }
+                if (!hasWall && houseRg522e >= 0) { // 522e: Hand-Wandbox exakt dieses Hauses
+                    for (int hi = 0; hi < PAK_BOX_WIN_START; hi++) {
+                        if ((hi & 255)==0) { budget473(); if (cancel473) return; }
+                        const CpuBox *hb = &cpuBoxes[hi];
+                        if (hb->pattern != 9 || hb->hidden || s_boxHouse[hi] != houseRg522e) continue;
+                        if (hb->cen[2] + hb->hz >= slabZref - 2.4f) hasWall = true;
+                        break;
+                    }
                 }
                 if (!hasWall) { // 522e: Hand-Wandbox (Pattern 9, 493-Zeichnung) traegt das Dach bis zur Traufe?
                     for (int hi = 0; hi < PAK_BOX_WIN_START; hi++) {
