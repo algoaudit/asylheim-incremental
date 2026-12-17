@@ -826,7 +826,9 @@ static void hausBelegNote357(int bIdx, const char *src, float x, float y) { // 3
 }
 static int playerMeshIdx = -1;
 static int pistolMesh526 = -1, pistolEgo526 = -1; // 526a: CC0-M1911 (Quaternius Ultimate Guns, CC0 1.0, MESH_PISTOL526) in der Hand
+static int knifeMesh526 = -1, knifeEgo526 = -1; // 526c: CC0-Messer (Quaternius Knife, CC0 1.0, MESH_KNIFE526) in der Hand
 static void posePistol526(); // 526a: 3rd-Person-Pistole an die FK-Spielerhand, Definition unten
+static void poseKnife526(); // 526c: 3rd-Person-Messer an die FK-Spielerhand, Definition unten
 // 481-FIGUR: one independent pose per character, including street and village walkers.
 struct Actor481 {
     float phase, amp, run, turn, localX, localY, stride, gesture;
@@ -9769,6 +9771,7 @@ static void computeCameraPos(float eye[3], float tgt[3]) {
 static void hideViewModels() {
     for (int i = 0; i < 16; i++) hideCpuBox(vmCpu[i]); // R16
     if (pistolEgo526 >= 0 && pistolEgo526 < numCpuMeshes) cpuMeshes[pistolEgo526].hidden = 1; // 526a
+    if (knifeEgo526 >= 0 && knifeEgo526 < numCpuMeshes) cpuMeshes[knifeEgo526].hidden = 1; // 526c
 }
 // Eine Viewmodel-Box: Mittelpunkt = Auge + F*of + R*or + U*ou, Achsen
 // um pitchA (F Richtung U) und yawA (F Richtung R) gedreht.
@@ -9899,14 +9902,29 @@ static void poseViewModels(const float eye[3], const float tgt[3], float elapsed
                  0.017f, 0.026f, 0.020f, skinD, -0.12f, 0.30f, true);
     } else if (equippedSlot == 1) {
         // Messer: Aermel + Manschette + Griffhand + dunkler Griff + Parierstange + Stahlklinge
+        // 526c: CC0-Messer-Mesh am Griff (Faust unten rechts, Stich-Hub im Schwung)
         float pt = 0.24f + swingP * 0.75f;
         float yw = -0.18f - swingP * 0.35f;
+        bool egoKnife526 = knifeEgo526 >= 0 && knifeEgo526 < numCpuMeshes;
+        if (egoKnife526) {
+            CpuMeshInst &pm = cpuMeshes[knifeEgo526];
+            float fh526 = sqrtf(F[0] * F[0] + F[1] * F[1]);
+            pm.x = eye[0] + F[0] * (rF + 0.010f) + R[0] * rR + U[0] * (rU - 0.010f);
+            pm.y = eye[1] + F[1] * (rF + 0.010f) + R[1] * rR + U[1] * (rU - 0.010f);
+            pm.z = eye[2] + F[2] * (rF + 0.010f) + R[2] * rR + U[2] * (rU - 0.010f);
+            pm.yaw = atan2f(F[1], F[0]) - 0.10f;
+            pm.pitch = atan2f(F[2], fh526 < 1e-4f ? 1e-4f : fh526) - 0.30f + swingP * 0.80f;
+            pm.roll = 0.0f;
+            pm.sx = pm.sy = pm.sz = 1.0f;
+            pm.secSt = 0; pm.lodProxy = 0; pm.hidden = 0;
+        }
         vmBoxSet(vmCpu[0], eye, F, R, U, sF, sR, sU, 0.115f, 0.032f, 0.030f,
                  sleeve, 0.42f, -0.45f, true);
         vmBoxSet(vmCpu[1], eye, F, R, U, rF - 0.052f, rR + 0.030f, rU - 0.038f,
                  0.022f, 0.027f, 0.025f, cuff, 0.42f, -0.45f, true);
-        vmBoxSet(vmCpu[2], eye, F, R, U, rF, rR, rU, 0.034f, 0.026f, 0.024f,
+        vmBoxSet(vmCpu[2], eye, F, R, U, rF, rR, rU, 0.034f, 0.026f, 0.030f,
                  skin, -0.10f + swingP * 0.65f, -0.25f, true);
+        if (!egoKnife526) {
         vmBoxSet(vmCpu[5], eye, F, R, U, rF + 0.025f, rR - 0.008f, rU + 0.016f,
                  0.052f, 0.012f, 0.014f, makeColor(54, 42, 34), pt, yw, true);
         vmBoxSet(vmCpu[6], eye, F, R, U, rF + 0.075f, rR - 0.016f, rU + 0.030f,
@@ -9915,6 +9933,7 @@ static void poseViewModels(const float eye[3], const float tgt[3], float elapsed
                  0.078f, 0.004f, 0.014f, makeColor(218, 224, 232), pt, yw, true);
         vmBoxSet(vmCpu[8], eye, F, R, U, rF + 0.238f, rR - 0.044f, rU + 0.074f,
                  0.024f, 0.003f, 0.008f, makeColor(238, 242, 248), pt + 0.08f, yw, true);
+        }
     } else if (equippedSlot == 2) {
         // Schlaeger: Aermel + Manschette + Griffhand + Tape-Griff + schlanker Holz-Baseballschlaeger
         float pt = 0.92f + swingP * 0.65f;
@@ -19616,6 +19635,11 @@ static void buildRoom() {
     pistolEgo526 = addMeshInst(MESH_PISTOL526, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 1.0f, 1.0f, 128, 128, 128, 75.0f);
     if (pistolMesh526 >= 0 && pistolMesh526 < numCpuMeshes) cpuMeshes[pistolMesh526].hidden = 1;
     if (pistolEgo526 >= 0 && pistolEgo526 < numCpuMeshes) cpuMeshes[pistolEgo526].hidden = 1;
+    // 526c: CC0-Messer (Quaternius Knife, CC0 1.0; 240 mm, Griffursprung)
+    knifeMesh526 = addMeshInst(MESH_KNIFE526, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 1.0f, 1.0f, 128, 128, 128, 75.0f);
+    knifeEgo526 = addMeshInst(MESH_KNIFE526, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 1.0f, 1.0f, 128, 128, 128, 75.0f);
+    if (knifeMesh526 >= 0 && knifeMesh526 < numCpuMeshes) cpuMeshes[knifeMesh526].hidden = 1;
+    if (knifeEgo526 >= 0 && knifeEgo526 < numCpuMeshes) cpuMeshes[knifeEgo526].hidden = 1;
     buildingPlayer = false;
     playerCpuCount = numCpuBoxes - playerCpuStart;
     boxSpatialBootHook(); // GTA-PS2-BOX-SPATIAL-TURBO HOOK: Raumgitter ueber allen statischen Boxen (0..playerCpuStart-1), vor dynamischen Boxen
@@ -28589,6 +28613,7 @@ static void updateGame(float dt, float elapsed) {
         } }
     }
     if (pistolMesh526 >= 0 && pistolMesh526 < numCpuMeshes) cpuMeshes[pistolMesh526].hidden = 1; // 526a: je Bild neu zeigen
+    if (knifeMesh526 >= 0 && knifeMesh526 < numCpuMeshes) cpuMeshes[knifeMesh526].hidden = 1; // 526c: je Bild neu zeigen
     if (thirdPerson && !drivingBulli && equippedSlot == 3 && playerHasWeapon && !shotgun488) {
         hideCpuBox(playerWeaponCpu); hideCpuBox(playerWeaponCpuB); hideCpuBox(playerWeaponCpuC);
         posePistol526(); // 526a: CC0-M1911 (190 mm) an der FK-Hand statt Weltboxen
@@ -28629,6 +28654,9 @@ static void updateGame(float dt, float elapsed) {
                           playerY + fy * 0.14f + ry * 0.32f,
                           0.90f, playerYaw, 0.07f, 0.06f, 0.15f, true);
         }
+    } else if (thirdPerson && !drivingBulli && equippedSlot == 1 && knifeMesh526 >= 0 && knifeMesh526 < numCpuMeshes) {
+        hideCpuBox(playerWeaponCpu); hideCpuBox(playerWeaponCpuB); hideCpuBox(playerWeaponCpuC);
+        poseKnife526(); // 526c: CC0-Messer an der FK-Faust (Klinge laengs Unterarm)
     } else if (thirdPerson && !drivingBulli && equippedSlot == 1) {
         float fx = cosf(playerYaw), fy = sinf(playerYaw);
         float rx = -fy, ry = fx;
@@ -32569,6 +32597,33 @@ static void posePistol526() {
         if (p > 0.12f) p = 0.12f; else if (p < -0.85f) p = -0.85f;
         pm.pitch = p;
     }
+    pm.roll = 0.0f;
+    pm.sx = pm.sy = pm.sz = 1.0f;
+    pm.secSt = 0; pm.lodProxy = 0; pm.hidden = 0;
+}
+// 526c: Spieler-Messer an die FK-Faust (Griffursprung = Griffmitte;
+// Klinge laengs Unterarmachse, im Schwung Hub nach vorn).
+static void poseKnife526() {
+    if (knifeMesh526 < 0 || knifeMesh526 >= numCpuMeshes) return;
+    if (playerMeshIdx < 0 || playerMeshIdx >= numCpuMeshes) return;
+    const CpuMeshInst &mi = cpuMeshes[playerMeshIdx];
+    Actor481 *a = actor481(playerMeshIdx);
+    float hx, hy, hz, foreElev;
+    handRightFK526(&mi, a, gaitPoseSwing388, hx, hy, hz, foreElev);
+    float swingP = 0.0f;
+    if (weaponSwingT > 0.0f) {
+        swingP = 1.0f - weaponSwingT / 0.32f;
+        if (swingP < 0.0f) swingP = 0.0f;
+        if (swingP > 1.0f) swingP = 1.0f;
+        swingP = sinf(swingP * 3.14159265f);
+    }
+    CpuMeshInst &pm = cpuMeshes[knifeMesh526];
+    float fwdx = cosf(playerYaw), fwdy = sinf(playerYaw);
+    pm.x = hx + fwdx * 0.015f; pm.y = hy + fwdy * 0.015f; pm.z = hz + 0.005f;
+    pm.yaw = playerYaw;
+    float p = foreElev * 0.85f + 0.30f + swingP * 0.45f;
+    if (p > 0.65f) p = 0.65f; else if (p < -1.25f) p = -1.25f;
+    pm.pitch = p;
     pm.roll = 0.0f;
     pm.sx = pm.sy = pm.sz = 1.0f;
     pm.secSt = 0; pm.lodProxy = 0; pm.hidden = 0;
