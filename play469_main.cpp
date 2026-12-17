@@ -19984,13 +19984,13 @@ static void buildRoom() {
         passNpc535Idx = numNpcs;
         makeNpc(NPC_PASS535, passX535, passY535, atan2f(doorY535 - passY535, doorX535 - passX535) + 3.14159f, // 535: Front (Bart/Pass) zeigt zur Tuer/Suedseite, Beleg 535-fig9/fig11
                 makeColor(38, 38, 44), makeColor(28, 46, 96),
-                makeColor(216, 170, 120), makeColor(32, 26, 22), "PASSMANN");
+                makeColor(216, 170, 120), makeColor(54, 42, 30), "PASSMANN"); // 535d Haar dunkelbraun statt schwarz
         // 535c A2: Mesh-Figur wie Spieler/NPCs (meshOnly aus makeFigure bleibt, kein Override)
         for (int pi = 0; pi < 18; pi++) passProp535[pi] = -1;
         float cen0[3] = {0, -10, -5};
         float ax0[3] = {1, 0, 0}, ax1[3] = {0, 1, 0}, ax2[3] = {0, 0, 1};
-        passProp535[0] = appendCpuBox(cen0, ax0, ax1, ax2, 0.145f, 0.045f, 0.10f, 0.0f, makeColor(30, 24, 18)); // Vollbart
-        passProp535[1] = appendCpuBox(cen0, ax0, ax1, ax2, 0.17f, 0.04f, 0.11f, 0.0f, makeColor(32, 26, 22)); // Haar hinten
+        passProp535[0] = appendCpuBox(cen0, ax0, ax1, ax2, 0.145f, 0.045f, 0.10f, 0.0f, makeColor(76, 54, 36)); // Vollbart dunkelbraun (535d)
+        passProp535[1] = appendCpuBox(cen0, ax0, ax1, ax2, 0.17f, 0.04f, 0.11f, 0.0f, makeColor(54, 42, 30)); // Haar hinten dunkelbraun (535d)
         passProp535[2] = appendCpuBox(cen0, ax0, ax1, ax2, 0.028f, 0.012f, 0.02f, 0.0f, makeColor(18, 14, 12)); // Auge
         passProp535[3] = appendCpuBox(cen0, ax0, ax1, ax2, 0.028f, 0.012f, 0.02f, 0.0f, makeColor(18, 14, 12)); // Auge
         passProp535[4] = appendCpuBox(cen0, ax0, ax1, ax2, 0.135f, 0.006f, 0.095f, 0.0f, makeColor(122, 32, 32)); // Pass-Einband
@@ -20004,7 +20004,7 @@ static void buildRoom() {
         passProp535[12] = appendCpuBox(cen0, ax0, ax1, ax2, 0.018f, 0.018f, 0.05f, 0.0f, makeColor(112, 62, 26)); // Flaschenhals
         passProp535[13] = appendCpuBox(cen0, ax0, ax1, ax2, 0.040f, 0.040f, 0.032f, 0.0f, makeColor(238, 234, 226)); // Etikett weiss (neutral)
         passProp535[14] = appendCpuBox(cen0, ax0, ax1, ax2, 0.0415f, 0.0415f, 0.010f, 0.0f, makeColor(204, 42, 42)); // Etikett rot (kein Markenlogo)
-        passProp535[15] = appendCpuBox(cen0, ax0, ax1, ax2, 0.055f, 0.025f, 0.016f, 0.0f, makeColor(30, 24, 18)); // Schnauzer (535b)
+        passProp535[15] = appendCpuBox(cen0, ax0, ax1, ax2, 0.055f, 0.025f, 0.016f, 0.0f, makeColor(76, 54, 36)); // Schnauzer dunkelbraun (535d)
         passProp535[16] = appendCpuBox(cen0, ax0, ax1, ax2, 0.20f, 0.015f, 0.030f, 0.0f, makeColor(96, 128, 190)); // Pullover-Streifen hell (535b)
         passProp535[17] = appendCpuBox(cen0, ax0, ax1, ax2, 0.20f, 0.015f, 0.030f, 0.0f, makeColor(96, 128, 190)); // Pullover-Streifen hell (535b)
     }
@@ -20245,9 +20245,9 @@ static void posePass535(Npc *n) { // 535 W5.2: Box-Pose wenn Boxen da, sonst Mes
     }
     passSetBox535(passProp535[16], X + fx * (boxMode ? 0.15f : 0.195f), Y + fy * (boxMode ? 0.15f : 0.195f), 1.20f, rx, ry, 0, fx, fy, 0, 0, 0, 1, 0.20f, 0.015f, 0.030f); // Bruststreifen (535b/c, beide Modi; Mesh fx*0.195)
     passSetBox535(passProp535[17], X + fx * (boxMode ? 0.15f : 0.195f), Y + fy * (boxMode ? 0.15f : 0.195f), 1.07f, rx, ry, 0, fx, fy, 0, 0, 0, 1, 0.20f, 0.015f, 0.030f); // Bruststreifen (535b/c)
-    passSetBox535(passProp535[0], X + fx * (boxMode ? 0.20f : 0.125f), Y + fy * (boxMode ? 0.20f : 0.125f), boxMode ? 1.45f : 1.42f, rx, ry, 0, fx, fy, 0, 0, 0, 1, boxMode ? 0.15f : 0.085f, boxMode ? 0.06f : 0.035f, boxMode ? 0.07f : 0.045f); // Vollbart nur Kinn/Wangen; Mesh fx*0.125 z1.42 (535c A2)
+    passSetBox535(passProp535[0], X + fx * (boxMode ? 0.20f : 0.115f), Y + fy * (boxMode ? 0.20f : 0.115f), boxMode ? 1.45f : 1.405f, rx, ry, 0, fx, fy, 0, 0, 0, 1, boxMode ? 0.15f : 0.075f, boxMode ? 0.06f : 0.03f, boxMode ? 0.07f : 0.04f); // Vollbart nur Kinn/Kiefer, enger/tiefer (535d, Mesh fx*0.115 z1.405)
     passSetBox535(passProp535[15], X + fx * (boxMode ? 0.205f : 0.13f), Y + fy * (boxMode ? 0.205f : 0.13f), boxMode ? 1.535f : 1.495f, rx, ry, 0, fx, fy, 0, 0, 0, 1, boxMode ? 0.055f : 0.045f, boxMode ? 0.025f : 0.02f, boxMode ? 0.016f : 0.014f); // Schnauzer Oberlippe (535b/c)
-    passSetBox535(passProp535[1], X - fx * (boxMode ? 0.155f : 0.10f), Y - fy * (boxMode ? 0.155f : 0.10f), 1.62f, rx, ry, 0, fx, fy, 0, 0, 0, 1, boxMode ? 0.17f : 0.13f, boxMode ? 0.04f : 0.03f, boxMode ? 0.11f : 0.08f); // Haar hinten (535c A2 Mesh -fx*0.10)
+    passSetBox535(passProp535[1], X - fx * (boxMode ? 0.155f : 0.10f), Y - fy * (boxMode ? 0.155f : 0.10f), boxMode ? 1.62f : 1.655f, rx, ry, 0, fx, fy, 0, 0, 0, 1, boxMode ? 0.17f : 0.088f, boxMode ? 0.04f : 0.03f, boxMode ? 0.11f : 0.06f); // Haar hinten kurz/glatt, keine Seitenbeulen (535d)
     passSetBox535(passProp535[2], X + fx * (boxMode ? 0.20f : 0.19f) - rx * (boxMode ? 0.07f : 0.055f), Y + fy * (boxMode ? 0.20f : 0.19f) - ry * (boxMode ? 0.07f : 0.055f), boxMode ? 1.615f : 1.515f, rx, ry, 0, fx, fy, 0, 0, 0, 1, boxMode ? 0.045f : 0.04f, boxMode ? 0.02f : 0.025f, boxMode ? 0.03f : 0.026f); // Auge (535c A2 Mesh in Hautlinie z1.515)
     passSetBox535(passProp535[3], X + fx * (boxMode ? 0.20f : 0.19f) + rx * (boxMode ? 0.07f : 0.055f), Y + fy * (boxMode ? 0.20f : 0.19f) + ry * (boxMode ? 0.07f : 0.055f), boxMode ? 1.615f : 1.515f, rx, ry, 0, fx, fy, 0, 0, 0, 1, boxMode ? 0.045f : 0.04f, boxMode ? 0.02f : 0.025f, boxMode ? 0.03f : 0.026f);
     float pcx = handRx + fx * 0.10f, pcy = handRy + fy * 0.10f, pcz = handRz + 0.13f;

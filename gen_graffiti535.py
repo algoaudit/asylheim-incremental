@@ -9,7 +9,7 @@ import math
 import os
 import random
 
-from PIL import Image, ImageDraw, ImageFilter, ImageFont
+from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageFont
 
 W, H = 128, 64
 SS = 4
@@ -28,6 +28,26 @@ def font(size):
     return _FONTCACHE[size]
 
 
+def paste_guarded(img, tile, px, py):
+    """535d: Dunkle Outline-/Schattenpixel duerfen das helle Fill des
+    vorherigen Buchstabens nicht uebermalen. Sonst frisst die Outline des
+    Folgezeichens Stiel (l, i) und Unterlaenge (g) weg -> "B'aues Auce"."""
+    x0 = max(0, px)
+    y0 = max(0, py)
+    x1 = min(img.width, px + tile.width)
+    y1 = min(img.height, py + tile.height)
+    if x1 <= x0 or y1 <= y0:
+        return
+    sub = tile.crop((x0 - px, y0 - py, x1 - px, y1 - py))
+    dest = img.crop((x0, y0, x1, y1))
+    dl = dest.convert("L").point(lambda v: 255 if v > 90 else 0)
+    tl = sub.convert("L").point(lambda v: 255 if v < 90 else 0)
+    block = ImageChops.multiply(dl, tl)
+    keep = block.point(lambda v: 255 - v)
+    mask = ImageChops.multiply(sub.split()[3], keep)
+    img.paste(sub, (x0, y0), mask)
+
+
 def draw_tracked(img, x, y, text, size, fill, tracking=-0.08):
     """Buchstabe fuer Buchstabe: Groessen-/Winkel-/Lage-Jitter,
     Schatten-Doppelpass (Spruehnebel) + Hauptpass mit Outline."""
@@ -44,7 +64,7 @@ def draw_tracked(img, x, y, text, size, fill, tracking=-0.08):
         ja = 0.0 if upper else rng.uniform(-0.10, 0.10)
         ol = int(1.3 * SS) if upper else int(2.2 * SS)
         pad = int((fs * 0.55) * SS) + 4 * SS
-        th = int(fs * 2.0 * SS)
+        th = int(fs * 2.3 * SS)  # 535d: mehr Raum unten (Unterlaenge g unter Rotation)
         tile = Image.new("RGBA", (int(w + 2 * pad), th), (0, 0, 0, 0))
         td = ImageDraw.Draw(tile)
         if not upper:
@@ -56,7 +76,7 @@ def draw_tracked(img, x, y, text, size, fill, tracking=-0.08):
                 stroke_width=ol, stroke_fill=(18, 13, 11, 255))
         if abs(ja) > 0.004:
             tile = tile.rotate(math.degrees(ja), resample=Image.BICUBIC, expand=False)
-        img.paste(tile, (int(cx + jx - pad), int(cy + jy - pad // 2)), tile)
+        paste_guarded(img, tile, int(cx + jx - pad), int(cy + jy - pad // 2))  # 535d Guard-Paste
         cx += w * (1.0 + tracking)
     return cx / SS
 
