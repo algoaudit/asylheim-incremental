@@ -389,7 +389,7 @@ static int hpcmSkipBlock(HpcmDec *d) {
 
 #endif /* HPC1_H */
 //397-CODEC-END
-#include "wandbild_embedded.h" // Wandbild armenisch 1024x256 (tools/gen_wandbild.py)
+#include "wandbild_pal8_embedded.h" // 539a: Wandbild PAL8 1024x256, affine Rampe (gen_wandbild_pal8.py)
 #include "p486_font.h"
 #include "feat_518g2.h" // 518g2 HOOK: Fussgaenger weichen Fahrzeugen aus
 #include "feat_518g1.h" // 518g1 HOOK: Fahrkamera weiches Nachziehen + Orbit
@@ -34422,9 +34422,11 @@ static void gifSendAll(qword_t *pkt, int qwc) {
 // Schild-, Logo-, Font-, 478-Paletten) und werden entweder
 // expandiert als GS_PSM_32 oder direkt als GS_PSM_8 mit CLUT
 // (CSM=0, CPSM=PSMCT32, CLD=1 wie librw) hochgeladen; TEX502_USE_PAL8
-// (generiert) schaltet die Basis-Texturen um. WAND (32-Bit-Quelle),
+// (generiert) schaltet die Basis-Texturen um. WAND ist seit 539a (W2.0b)
+// je Textur nachgewiesenem GS_PSM_8 (affine PCA-Rampe: Index-Bilinear =
+// Farb-Bilinear, s. gen_wandbild_pal8.py) und hiervon ausgenommen;
 // FELT (prozedural), LEX (RLE, 476) und TP (476-Beschriftung im
-// Expand-Schritt) bleiben Expand-Kindern.
+// Expand-Schritt) bleiben Expand-Kinder.
 //
 // API fuer spaetere Pakete (493 Gebaeude, 498 Licht, 500 Effekte,
 // 501 Figuren): beim Init registrieren, dann nichts weiter tun —
@@ -34448,11 +34450,12 @@ static void gifSendAll(qword_t *pkt, int qwc) {
 // Texturen groesser als das Budget laden nur in ruhigen Bildern
 // (upFrame < Budget/4), sonst naechstes Bild. Statistiken
 // (tcUp/tcMiss/tcSkip/tcRes) stehen in der frame-Zeile.
-// VRAM-Ziel (A1, REVIEW F1): Cache 1208 Seiten haelt den ganzen
-// Verbund resident (warm 1177 Seiten inkl. gepinnter WAND 512;
-// FELT laedt bei Bedarf nach). 2048 - 840 (FB+Z) - 1208 = 0 freie
-// Reserve — Stand vor 502; echte Reserve entsteht erst mit
-// nachgewiesenem GS_PSM_8 (siehe Bericht). Wer feste Bloecke
+// VRAM-Ziel (A1, REVIEW F1; 539a nachgewiesen): Cache 1208 Seiten
+// haelt den ganzen Verbund resident (warm 794 Seiten inkl. gepinnter
+// WAND 129 statt 512; FELT laedt bei Bedarf nach), 414 Seiten des
+// Cache-Blocks bleiben als Luecke fuer W2.1b/W2.2a frei.
+// 2048 - 840 (FB+Z) - 1208 = 0 freie Reserve ausserhalb des Caches;
+// echte Reserve im Cache (539a, s. Bericht). Wer feste Bloecke
 // braucht, senkt TEX502_CACHE_PAGES um dieselbe Zahl.
 // Einbaureihenfolge in der 496-Kette: 476, 478, (498), 502, dann
 // erst 493/500/501/507 (deren Upload-Hunks im ersetzten Span
@@ -34868,12 +34871,8 @@ static int tex502Upload(Tex502Desc *d) {
                                            clutAddr >> 6, 0, 0, 0, 1);
         bytes = d->w * d->h + 1024;
     } else {
-        if (d->kind == TEX502_K_WAND) {
-            tex502SendBands32((const unsigned int *)kWandbildPx, d, base);
-        } else {
-            tex502FillExpand(d, texChain);
-            tex502SendBands32(texChain, d, base);
-        }
+        tex502FillExpand(d, texChain);
+        tex502SendBands32(texChain, d, base);
         texVramAddr[d->texId] = base;
         tex0Value[d->texId] = GIF_SET_TEX0(base >> 6, d->w / 64,
                                            GS_PSM_32, draw_log2(d->w),
@@ -35027,8 +35026,8 @@ static void tex502RegisterBase(void) {
     tex502RegisterPal(TEX_TP, 256, 64, (const unsigned char *)kLogoPal, 256, 3,
                       kLogoTpIdx, GS_PSM_32, 0);
     tex502Desc[TEX_TP].kind = TEX502_K_TPLOGO; // Expand + Filialschrift
-    tex502RegisterCustom(TEX_WAND, 1024, 256, tex502FillUnused, 1); // A1: gepinnt
-    tex502Desc[TEX_WAND].kind = TEX502_K_WAND;
+    tex502RegisterPal(TEX_WAND, 1024, 256, (const unsigned char *)kWandbildPal, 256, 3,
+                      kWandbildIdx, GS_PSM_8, 1); // 539a: PAL8 gepinnt, affine Rampe (gen_wandbild_pal8.py)
     tex502RegisterCustom(TEX_FELT, 128, 128, tex502FillUnused, 0);
     tex502Desc[TEX_FELT].kind = TEX502_K_FELT;
 #ifdef TEX502_HAS_LEX
@@ -35089,7 +35088,7 @@ static void uploadTextures(unsigned int fbAddrWords) {
     tex502Init(fbAddrWords);
     // Abtastung + Wiederholung einmalig einstellen (Kontext 0).
     // Unveraendert zum 469-Stand (keine Mipmaps, LINEAR), damit
-    // expandierte Slots bildgleich bleiben.
+    // expandierte Slots bildgleich bleiben; WAND als PAL8 s. 539a.
     lod_t lod;
     lod.calculation = LOD_USE_K;
     lod.max_level = 0;
