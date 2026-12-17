@@ -11,3 +11,9 @@ Die maßgeblichen Abfragen stehen in fetch477.py und rels.py.
 Aufbereitung und Geometrieänderungen stehen in world477.py und map477.py.
 Bei Weitergabe diese Quellen, den Datenstand und die Lizenz mitliefern.
 Der handgebaute Spielkern, Figuren und Aufgaben sind keine OSM-Objekte.
+
+Fahrzeugmodelle (CC0 1.0; Details und SHA-256-Nachweise: LIZENZEN_509r.md):
+- Kenney, Car Kit 3.1 (CC0) - u. a. Bulli-Modell "van", Rad-Mesh C
+- byzmod3d, LOW POLY CAR UPDATE 2023 (CC0) - Transporter, Bundeswehr, Rad-Mesh B
+- byzmod3d, LOW POLY CAR 3D (CC0) - Kleinwagen-Vorlage der 509-Fahrzeuge
+- Quaternius, Realistic Car Pack - Nov 2018 (CC0) - Limousine, Kleinwagen, Kombi, Polizei, Rad-Meshes A/B

@@ -9995,7 +9995,7 @@ static void addSignTextRun(float cx, float cy, float cz, float pix,
 }
 
 static int parkedCarCount = 0;
-struct Park489 { int mesh, wall, kind, lights[4]; };
+struct Park489 { int mesh, wall, kind, lights[4]; float yaw; }; // 509r H2: Querparker-Yaw durchziehen
 static Park489 park489[48];
 static int parkCount489;
 static bool movable489(int mesh) {
@@ -10006,19 +10006,19 @@ static bool movable489(int mesh) {
 struct Car509Dim {
     float len, wid, hgt, axleF, axleR, trackH, wheelR, hingeYL, hingeYR, headZ, cabFrac, cabOff;
 };
-static const Car509Dim kCar509Dim[7] = {
-    {4.55f, 1.95f, 1.38f, 1.46f, -1.28f, 0.89f, 0.30f, 0.83f, 0.83f, 0.62f, 0.48f, -0.04f},
-    {4.10f, 1.77f, 1.38f, 1.19f, -1.35f, 0.73f, 0.28f, 1.45f, 1.37f, 0.62f, 0.50f, -0.02f},
-    {4.95f, 1.97f, 1.74f, 1.50f, -1.52f, 0.88f, 0.31f, 1.34f, 1.34f, 0.78f, 0.34f, 0.12f},
-    {4.60f, 1.85f, 1.50f, 1.21f, -1.20f, 0.70f, 0.34f, 1.93f, 1.93f, 0.68f, 0.48f, -0.02f},
-    {4.60f, 1.88f, 1.62f, 1.25f, -0.98f, 0.73f, 0.34f, 1.54f, 1.57f, 0.72f, 0.52f, -0.04f},
-    {5.05f, 1.97f, 1.61f, 1.57f, -1.32f, 0.87f, 0.32f, 1.06f, 1.06f, 0.72f, 0.36f, 0.10f},
-    {4.85f, 1.95f, 1.92f, 1.36f, -1.29f, 0.75f, 0.35f, 1.54f, 1.63f, 0.86f, 0.36f, 0.12f},
+static const Car509Dim kCar509Dim[7] = { // 509r2: Masse aus car509r2_config.json (1 Einh. = 1 m)
+    {4.20f, 1.80f, 1.45f, 1.19f, -1.24f, 0.69f, 0.325f, 1.05f, 1.05f, 0.64f, 0.425f, -0.070f}, // LIMO (Quaternius NormalCar1)
+    {3.80f, 1.70f, 1.45f, 1.19f, -1.10f, 0.68f, 0.31f, 1.05f, 1.05f, 0.60f, 0.479f, -0.080f}, // KLEIN (Quaternius NormalCar2)
+    {5.05f, 1.95f, 1.95f, 1.52f, -1.55f, 0.79f, 0.33f, 1.37f, 1.37f, 0.80f, 0.670f, -0.140f}, // TRANSPORT
+    {4.20f, 1.80f, 1.45f, 1.29f, -1.30f, 0.71f, 0.33f, 0.94f, 0.94f, 0.65f, 0.329f, -0.123f}, // POLIZEI (Quaternius Cop)
+    {4.70f, 1.81f, 1.50f, 1.47f, -1.40f, 0.67f, 0.33f, 1.41f, 1.41f, 0.62f, 0.570f, -0.130f}, // KOMBI (Quaternius SUV)
+    {5.00f, 1.90f, 1.70f, 1.56f, -1.31f, 0.78f, 0.33f, 1.05f, 1.05f, 0.74f, 0.387f, 0.039f}, // BUNDESWEHR
+    {4.90f, 1.90f, 1.95f, 1.27f, -1.16f, 0.63f, 0.34f, 1.45f, 1.45f, 0.86f, 0.682f, -0.082f}, // BULLI
 };
 static const int kCar509Mesh[7] = {MESH_CAR2_LIMO, MESH_CAR2_KLEIN, MESH_CAR2_TRANS,
                                   MESH_CAR2_POLIZEI, MESH_CAR2_KOMBI, MESH_CAR2_BW, MESH_CAR2_BULLI};
-static const int kWheel509Mesh[7] = {MESH_WHEEL2_B, MESH_WHEEL2_A, MESH_WHEEL2_B, MESH_WHEEL2_C,
-                                     MESH_WHEEL2_C, MESH_WHEEL2_B, MESH_WHEEL2_C};
+static const int kWheel509Mesh[7] = {MESH_WHEEL2_B, MESH_WHEEL2_A, MESH_WHEEL2_C, MESH_WHEEL2_B,
+                                     MESH_WHEEL2_B, MESH_WHEEL2_C, MESH_WHEEL2_C}; // 509r2: wheel_for aus car509r2_config.json
 static const int kDoor509Mesh[7][2] = {
     {MESH_DOOR2_LIMO_L, MESH_DOOR2_LIMO_R}, {MESH_DOOR2_KLEIN_L, MESH_DOOR2_KLEIN_R},
     {MESH_DOOR2_TRANSPORT_L, MESH_DOOR2_TRANSPORT_R}, {MESH_DOOR2_POLIZEI_L, MESH_DOOR2_POLIZEI_R},
@@ -10065,7 +10065,7 @@ static void car509Extras(int kind, float cx, float cy, float yaw, float spin, fl
                    yaw - side * doorAng[s], 0.0f, 1.0f, nearCar);
     }
 }
-static void makeCar(float cx, float cy, RGBA bodyCol) { // 509: 7 Typen
+static void makeCar(float cx, float cy, RGBA bodyCol, float yaw509 = 0.0f) { // 509: 7 Typen; 509r: yaw fuer Querparker (Parkplatz-Buchten)
     int kind509 = (parkedCarCount++) % 7;
     const Car509Dim &d509 = kCar509Dim[kind509];
     int tr509 = 128, tg509 = 128, tb509 = 128;
@@ -10074,23 +10074,28 @@ static void makeCar(float cx, float cy, RGBA bodyCol) { // 509: 7 Typen
         tg509 = 32 + (bodyCol.green * 85) / 100;
         tb509 = 32 + (bodyCol.blue * 85) / 100;
     }
-    int mesh489=addMeshInst(kCar509Mesh[kind509], cx, cy, 0.0f, 0.0f, 1.0f, 1.0f, 1.0f, tr509, tg509, tb509, 100.0f);
-    int wall489=addWallCol(cx,cy,d509.len,d509.wid);
+    int mesh489=addMeshInst(kCar509Mesh[kind509], cx, cy, 0.0f, yaw509, 1.0f, 1.0f, 1.0f, tr509, tg509, tb509, 100.0f);
+    bool side509 = fabsf(fabsf(yaw509) - 1.5708f) < 0.01f;
+    int wall489=addWallCol(cx,cy, side509 ? d509.wid : d509.len, side509 ? d509.len : d509.wid);
     float latF = 0.30f * d509.wid;
     Park489 *p489=0;
     if(mesh489>=0 && wall489>=0 && parkCount489<48) {
         p489=&park489[parkCount489++];
-        p489->mesh=mesh489; p489->wall=wall489; p489->kind=kind509;
+        p489->mesh=mesh489; p489->wall=wall489; p489->kind=kind509; p489->yaw=yaw509; // 509r H2
     }
-    // R12: Scheinwerfer vorn (+X, Mesh-Front) und Rueckleuchten
-    // hinten als Leuchtboxen - am Tag dezent, abends sichtbar.
-    addGlowBox(cx + d509.len * 0.5f - 0.05f, cy - latF, d509.headZ - 0.09f, 0.32f, 0.10f, 0.18f, makeColor(255, 214, 130));
+    // R12: Scheinwerfer vorn (Mesh-Front) und Rueckleuchten
+    // hinten als Leuchtboxen - am Tag dezent, abends sichtbar. (509r: yaw-abhaengig)
+    float fx509 = cosf(yaw509), fy509 = sinf(yaw509), rx509 = -fy509, ry509 = fx509;
+    float gsx509 = side509 ? 0.10f : 0.32f, gsy509 = side509 ? 0.32f : 0.10f;
+    float hfx509 = cx + fx509 * (d509.len * 0.5f - 0.05f), hfy509 = cy + fy509 * (d509.len * 0.5f - 0.05f);
+    float bfx509 = cx - fx509 * (d509.len * 0.5f - 0.05f), bfy509 = cy - fy509 * (d509.len * 0.5f - 0.05f);
+    addGlowBox(hfx509 - rx509 * latF, hfy509 - ry509 * latF, d509.headZ - 0.09f, gsx509, gsy509, 0.18f, makeColor(255, 214, 130));
     if(p489) p489->lights[0]=lastCpuBoxIdx;
-    addGlowBox(cx + d509.len * 0.5f - 0.05f, cy + latF, d509.headZ - 0.09f, 0.32f, 0.10f, 0.18f, makeColor(255, 214, 130));
+    addGlowBox(hfx509 + rx509 * latF, hfy509 + ry509 * latF, d509.headZ - 0.09f, gsx509, gsy509, 0.18f, makeColor(255, 214, 130));
     if(p489) p489->lights[1]=lastCpuBoxIdx;
-    addGlowBox(cx - d509.len * 0.5f + 0.05f, cy - latF, d509.headZ - 0.03f, 0.34f, 0.10f, 0.18f, makeColor(220, 60, 50));
+    addGlowBox(bfx509 - rx509 * latF, bfy509 - ry509 * latF, d509.headZ - 0.03f, gsx509, gsy509, 0.18f, makeColor(220, 60, 50));
     if(p489) p489->lights[2]=lastCpuBoxIdx;
-    addGlowBox(cx - d509.len * 0.5f + 0.05f, cy + latF, d509.headZ - 0.03f, 0.34f, 0.10f, 0.18f, makeColor(220, 60, 50));
+    addGlowBox(bfx509 + rx509 * latF, bfy509 + ry509 * latF, d509.headZ - 0.03f, gsx509, gsy509, 0.18f, makeColor(220, 60, 50));
     if(p489) p489->lights[3]=lastCpuBoxIdx;
 }
 static void villageShelf(float cx, float cy, RGBA frameCol, const RGBA *goods, int nGoods) {
@@ -11315,9 +11320,16 @@ static void buildVillageBuilding(const VillageBuilding *b) {
         // R10: Wagen laengs am Ostende des Vorplatzes (frueher zwischen
         // den Saeulen: Kollisionsbox lag ueber der physischen Tuerlinie
         // und versperrte den einzigen Zugang zur Ladentuer).
-        addMeshInst(MESH_CAR2_LIMO, 23.9f, -29.0f, 0.0f, 1.5708f, 0.954f, 1.071f, 1.068f,
-                    116, 121, 131, 100.0f);
-        addCollisionBox(23.9f, -29.0f, 1.85f, 4.5f);
+        addMeshInst(MESH_CAR2_LIMO, 23.9f, -29.0f, 0.0f, 1.5708f, 1.0f, 1.0f, 1.0f,
+                    116, 121, 131, 100.0f); // 509r: 1:1 statt Nicht-Einheit-Skalierung
+        { int tw509[4], td509[2]; // 509r: Raeder/Tueren ergaenzen (fehlten)
+          for (int wi509 = 0; wi509 < 4; wi509++)
+              tw509[wi509] = addMeshInst(MESH_WHEEL2_B, 23.9f, -29.0f, 0.0f, 1.5708f, 0.62f, 0.62f, 0.62f, 128, 128, 128, 100.0f);
+          for (int wi509 = 0; wi509 < 2; wi509++)
+              td509[wi509] = addMeshInst(wi509 ? MESH_DOOR2_LIMO_R : MESH_DOOR2_LIMO_L, 23.9f, -29.0f, 0.0f, 1.5708f, 1.0f, 1.0f, 1.0f, 116, 121, 131, 100.0f);
+          float ta509[2] = {0.0f, 0.0f};
+          car509Extras(0, 23.9f, -29.0f, 1.5708f, 0.0f, 0.0f, tw509, td509, ta509, true); }
+        addCollisionBox(23.9f, -29.0f, 1.95f, 4.85f); // 509r: Kasten an neue Masse
     }
     gBuildOffX = 0.0f; gBuildOffY = 0.0f;
 }
@@ -15330,8 +15342,8 @@ static const T349Rect t349Rects[] = {
     {-42.0f, -16.5f, 14.0f, 1.8f, 0.8f}, { -70.0f, -16.5f, 14.0f, 1.8f, 0.8f},
     {42.0f, -16.5f, 14.0f, 1.8f, 0.8f},   { 70.0f, -16.5f, 14.0f, 1.8f, 0.8f},
     {-30.0f, -24.4f, 1.8f, 7.6f, 0.8f},    { 38.0f, -24.4f, 1.8f, 7.6f, 0.8f},
-    {-10.5f, -53.8f, 45.5f, 1.1f, 0.8f},   { -82.0f, -53.8f, 22.0f, 1.1f, 0.8f},
-    {48.0f, -53.8f, 13.0f, 1.1f, 0.8f},    {-16.0f, -44.3f, 50.0f, 0.9f, 0.8f},
+    {-10.5f, -53.8f, 45.5f, 1.5f, 0.8f},   { -82.0f, -53.8f, 22.0f, 1.5f, 0.8f}, // 509r: an Pflasterbreite
+    {48.0f, -53.8f, 13.0f, 1.5f, 0.8f},    {-16.0f, -44.3f, 50.0f, 1.4f, 0.8f},
     {0.0f, -68.0f, 130.0f, 1.8f, 0.8f},    // Suedring, Rueck-/Hofgasse oben
     {0.0f, -17.8f, 1.8f, 4.25f, 0.25f},    // Hauptweg Heim
     /*522d2+522d3: alte Kirchenweg-/Schulweg-t349-Rechtecke entfallen*/
@@ -18450,14 +18462,14 @@ static void buildVillage() {
         addBoxPTex(38.0f, -24.4f, -0.09f, 3.6f, 15.2f, 0.06f, asphalt, 4, makeColor(78, 78, 82), TEX_ASPHALT, -1);
         addBoxTex(-42.0f, -18.85f, -0.08f, 28.0f, 1.1f, 0.05f, pave, TEX_STONE, -1);
         addBoxTex(42.0f, -18.85f, -0.08f, 28.0f, 1.1f, 0.05f, pave, TEX_STONE, -1);
-        addBoxTex(-10.5f, -53.8f, -0.09f, 91.0f, 2.2f, 0.07f, pave, TEX_STONE, -1);
+        addBoxTex(-10.5f, -53.8f, -0.09f, 91.0f, 3.0f, 0.07f, pave, TEX_STONE, -1); // 509r: breiter (Wagenbreite)
         // R10: Ringstrassen bis zu den Ortsenden + Rueckgasse verlaengert
         addBoxPTex(-70.0f, -16.5f, -0.10f, 28.0f, 3.6f, 0.06f, asphalt, 4, makeColor(78, 78, 82), TEX_ASPHALT, -1);
         addBoxPTex(70.0f, -16.5f, -0.10f, 28.0f, 3.6f, 0.06f, asphalt, 4, makeColor(78, 78, 82), TEX_ASPHALT, -1);
         addBoxTex(-70.0f, -18.85f, -0.08f, 28.0f, 1.1f, 0.05f, pave, TEX_STONE, -1);
         addBoxTex(70.0f, -18.85f, -0.08f, 28.0f, 1.1f, 0.05f, pave, TEX_STONE, -1);
-        addBoxPTex(-82.0f, -53.8f, -0.09f, 44.0f, 2.2f, 0.07f, pave, 4, makeColor(138, 130, 112), TEX_STONE, -1);
-        addBoxPTex(48.0f, -53.8f, -0.09f, 26.0f, 2.2f, 0.07f, pave, 4, makeColor(138, 130, 112), TEX_STONE, -1);
+        addBoxPTex(-82.0f, -53.8f, -0.09f, 44.0f, 3.0f, 0.07f, pave, 4, makeColor(138, 130, 112), TEX_STONE, -1); // 509r
+        addBoxPTex(48.0f, -53.8f, -0.09f, 26.0f, 3.0f, 0.07f, pave, 4, makeColor(138, 130, 112), TEX_STONE, -1); // 509r
     }
     {   // Feste Plaetze statt Gras: Kirchplatz-Vorhof am Ende des
         // Kirchenwegs, Schulhof suedlich der Schule mit Hecke und
@@ -18467,7 +18479,7 @@ static void buildVillage() {
         addBoxPTex(50.0f, -53.9f, -0.12f, 12.0f, 3.2f, 0.07f, pave, 4, makeColor(138, 130, 112), TEX_STONE, -1);
         addMeshInst(MESH_BENCH, 46.0f, -53.9f, 0.0f, 0.0f, 1.9f, 1.9f, 1.1f, 165, 140, 105, 58.0f);
         addCollisionBox(46.0f, -53.9f, 1.7f, 0.5f);
-        makeCar(53.2f, -53.9f, makeColor(150, 90, 70));
+        makeCar(51.0f, -53.9f, makeColor(150, 90, 70)); // 509r: zentriert auf dem Platz (war: Ostkante ueberlappend)
     }
     {   // Vorgaerten: Hecken mit Tuerluecke vor allen Wohnhaus-
         // Kulissen (ausser Kirche/Schule/Bahnhof und der
@@ -18549,8 +18561,8 @@ static void buildVillage() {
             addCollisionBox(lx, ly, 0.35f, 0.35f);
         }
         makeCar(-40.0f, -17.3f, makeColor(170, 80, 70));
-        makeCar(40.0f, -15.7f, makeColor(90, 120, 170));
-        makeCar(48.0f, -17.3f, makeColor(120, 160, 110));
+        makeCar(33.0f, -17.15f, makeColor(90, 120, 170)); // 509r: Nordring-Oststaffel entzerrt (war UEberlappung)
+        makeCar(39.6f, -17.15f, makeColor(120, 160, 110)); // 509r: s.o.
     }
     {   // Dichte2: Gaerten hinter der Nordfront, Hofgasse und
         // Beete/Schuppen im Mittelstreifen Heim<->Dorfstrasse. Wege-
@@ -18594,7 +18606,7 @@ static void buildVillage() {
             addCollisionBox(sx2, sy2, 2.4f, 1.8f);
         }
         // Hofgasse zwischen Suedfront und zweiter Reihe (y=-44,3).
-        addBoxPTex(-16.0f, -44.3f, -0.09f, 100.0f, 1.8f, 0.06f, pave, 4, makeColor(138, 130, 112), TEX_STONE, -1);
+        addBoxPTex(-16.0f, -44.3f, -0.09f, 100.0f, 2.8f, 0.06f, pave, 4, makeColor(138, 130, 112), TEX_STONE, -1); // 509r: breiter (Wagenbreite)
     }
     {   // Dichte2: Einfahrten, Parken, Baum-/Laternenreihen, Unterstaende.
         static const float driveXY2[6][2] = {{-52.0f, -15.5f}, {28.0f, -15.5f},
@@ -18607,12 +18619,12 @@ static void buildVillage() {
                        driveWD2[di2][0], driveWD2[di2][1], 0.05f, pave, 4,
                        makeColor(138, 130, 112), TEX_STONE, -1);
         // Geparkte Autos: Rueckgasse, Hofgasse, Ringstrassen.
-        makeCar(-30.0f, -54.3f, makeColor(150, 120, 80));
-        makeCar(8.0f, -54.3f, makeColor(90, 140, 120));
+        makeCar(-30.0f, -53.85f, makeColor(150, 120, 80)); // 509r: Rueckgassen-Mitte (Raeder auf Pflaster)
+        makeCar(8.0f, -53.85f, makeColor(90, 140, 120)); // 509r: s.o.
         makeCar(-44.0f, -44.3f, makeColor(120, 110, 160));
         makeCar(16.0f, -44.3f, makeColor(170, 150, 90));
         makeCar(-52.0f, -16.2f, makeColor(140, 90, 90));
-        makeCar(44.0f, -16.2f, makeColor(100, 130, 150));
+        makeCar(46.1f, -17.15f, makeColor(100, 130, 150)); // 509r: Nordring-Oststaffel
         // Baumreihen in den Frontluecken und Vergebereichen.
         static const float treeXY3[6][2] = {{-40.0f, -35.95f}, {24.0f, -35.95f},
                                             {58.0f, -35.95f}, {58.0f, -24.5f},
@@ -18789,10 +18801,10 @@ static void buildVillage() {
         build519Nature(); // 519a Baeume/Hecken/Gras Hauptstrasse+Hoefe
         build519Furniture(); // 519b Strassenmoebel
         // Geparkte Autos an den neuen Strassen (6)
-        makeCar(102.0f, -53.9f, makeColor(150, 90, 70));
+        makeCar(58.0f, -53.85f, makeColor(150, 90, 70)); // 509r: war jenseits des Pflasters (Gras)
         makeCar(-100.0f, -53.9f, makeColor(90, 120, 170));
-        makeCar(106.0f, -17.3f, makeColor(120, 160, 110));
-        makeCar(-106.0f, -17.3f, makeColor(170, 120, 80));
+        makeCar(80.0f, -17.15f, makeColor(120, 160, 110)); // 509r: war jenseits des Asphalts (Segment endet x=84)
+        makeCar(-80.0f, -17.15f, makeColor(170, 120, 80)); // 509r: s.o.
         makeCar(112.0f, -67.2f, makeColor(100, 130, 150));
         makeCar(-112.0f, -67.2f, makeColor(140, 90, 90));
         // Bushaltestellen an den Ortsenden (2 Unterstaende)
@@ -19348,9 +19360,9 @@ static void buildRoom() {
         addBoxPTex(-20, -10.5f, -0.12f, 11, 6, 0.08f, makeColor(138, 138, 136), 4, makeColor(116, 116, 114), TEX_ASPHALT, -1);
         addBox(-21.5f, -10.5f, -0.03f, 0.12f, 5.4f, 0.02f, makeColor(228, 226, 216));
         addBox(-17.5f, -10.5f, -0.03f, 0.12f, 5.4f, 0.02f, makeColor(228, 226, 216));
-        makeCar(-23.5f, -11.8f, makeColor(150, 152, 158));
-        makeCar(-19.5f, -9.0f, makeColor(105, 115, 135));
-        makeCar(-16.5f, -12.0f, makeColor(142, 104, 84));
+        makeCar(-23.5f, -10.5f, makeColor(150, 152, 158), 1.5708f); // 509r: laengs in der Bucht (Markierungslinien quer)
+        makeCar(-19.5f, -10.5f, makeColor(105, 115, 135), -1.5708f); // 509r: s.o., Nase suedwarts
+        makeCar(-16.0f, -10.5f, makeColor(142, 104, 84), 1.5708f); // 509r: s.o.
         // Fahrbarer Heim-Bulli startklar suedlich des Zauns + Schild daneben.
         // 1:1-Skala: Van nativ 4,20 mal 2,07 mal 2,10 m auf Transporter 4,90 mal 2,00 mal 2,15 m skaliert.
         bulliMeshIdx = addMeshInst(MESH_CAR2_BULLI, bulliX, bulliY, 0.0f, bulliYaw,
@@ -22521,7 +22533,7 @@ static bool tryStealNearestCar() {
     }
     if(entering489<0) return false;
     TrafficCar &c=trafficCars[entering489];
-    if(!c.stolen) c.angle=c.dir>0?0:3.14159265f;
+    if(!c.stolen && entering489<numTrafficCars) c.angle=c.dir>0?0:3.14159265f; // 509r H2: Parkwagen behaelt p.yaw
     c.speed=0;
     startX489=playerX; startY489=playerY; startYaw489=playerYaw;
     side489=(-(playerX-c.x)*sinf(c.angle)+(playerY-c.y)*cosf(c.angle))<0?-1:1;
@@ -22732,7 +22744,7 @@ static void initTrafficWalkers() {
     for(int i=0;i<parkCount489;i++) {
         Park489 &p=park489[i];
         TrafficCar &c=trafficCars[numTrafficCars+i];
-        c.meshIdx=p.mesh; c.wall=p.wall; c.kind=p.kind; c.dir=1;
+        c.meshIdx=p.mesh; c.wall=p.wall; c.kind=p.kind; c.dir=1; c.angle=p.yaw; // 509r H2: Querparker-Yaw statt 0
         c.x=cpuMeshes[p.mesh].x; c.y=cpuMeshes[p.mesh].y;
         memcpy(c.lights,p.lights,sizeof(c.lights));
     }
@@ -23140,9 +23152,9 @@ static int lb494LosBlockedCached(int i, float x, float y) {
 // 494er-Parkwagen (makeCar wie Bestand, s. kLb494CoreParked im Header)
 static int lb494ParkMesh[8]; // Mesh-Indizes der Zusatz-Parker (-1: keine)
 static const struct { float x, y; int r, g, b; } lb494NewParked[8] = {
-    {-24.0f, -70.8f, 96, 130, 80}, {66.0f, -70.8f, 170, 150, 90},
+    {-24.0f, -67.35f, 96, 130, 80}, {66.0f, -67.35f, 170, 150, 90}, // 509r: auf den Suedring-Asphalt (war Grasverge)
     {-68.0f, -16.2f, 120, 110, 160}, {68.0f, -17.3f, 185, 62, 52},
-    {-68.0f, -54.3f, 82, 165, 92}, {30.0f, -54.3f, 62, 95, 185},
+    {-68.0f, -53.85f, 82, 165, 92}, {30.0f, -53.85f, 62, 95, 185}, // 509r: Rueckgassen-Mitte
     {-58.0f, -44.3f, 224, 198, 64}, {26.0f, -44.3f, 150, 110, 170}
 };
 

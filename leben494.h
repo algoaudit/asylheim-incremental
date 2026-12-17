@@ -1632,19 +1632,19 @@ static const Lb494Graph kLb494CoreGraph = {kLb494CoreNodes, 44, kLb494CoreEdges,
 // (Suedring-Verges, Ring-Luecken, Hofgasse/Rueckgasse-Luecken;
 // Anlage im Adapter unten ueber makeCar).
 #define LB494_CORE_PARKED_N 28
-static const Lb494Obstacle kLb494CoreParked[LB494_CORE_PARKED_N] = {
-    {-23.5f, -11.8f, 1.5f}, {-19.5f, -9.0f, 1.5f}, {-16.5f, -12.0f, 1.5f},
+static const Lb494Obstacle kLb494CoreParked[LB494_CORE_PARKED_N] = { // 509r: Koordinaten an makeCar-Standorte angeglichen
+    {-23.5f, -10.5f, 1.5f}, {-19.5f, -10.5f, 1.5f}, {-16.0f, -10.5f, 1.5f},
     {23.9f, -29.0f, 2.3f}, // Tankstellen-Wagen: laengs, ueber dem Gehweg
-    {-40.0f, -17.3f, 1.5f}, {40.0f, -15.7f, 1.5f}, {48.0f, -17.3f, 1.5f},
-    {-52.0f, -16.2f, 1.5f}, {44.0f, -16.2f, 1.5f},
-    {106.0f, -17.3f, 1.5f}, {-106.0f, -17.3f, 1.5f},
-    {53.2f, -53.9f, 1.5f}, {-30.0f, -54.3f, 1.5f}, {8.0f, -54.3f, 1.5f},
-    {102.0f, -53.9f, 1.5f}, {-100.0f, -53.9f, 1.5f},
+    {-40.0f, -17.3f, 1.5f}, {33.0f, -17.15f, 1.5f}, {39.6f, -17.15f, 1.5f},
+    {-52.0f, -16.2f, 1.5f}, {46.1f, -17.15f, 1.5f},
+    {80.0f, -17.15f, 1.5f}, {-80.0f, -17.15f, 1.5f},
+    {51.0f, -53.9f, 1.5f}, {-30.0f, -53.85f, 1.5f}, {8.0f, -53.85f, 1.5f},
+    {58.0f, -53.85f, 1.5f}, {-100.0f, -53.9f, 1.5f},
     {-44.0f, -44.3f, 1.5f}, {16.0f, -44.3f, 1.5f},
     {112.0f, -67.2f, 1.5f}, {-112.0f, -67.2f, 1.5f},
-    {-24.0f, -70.8f, 1.5f}, {66.0f, -70.8f, 1.5f},
+    {-24.0f, -67.35f, 1.5f}, {66.0f, -67.35f, 1.5f},
     {-68.0f, -16.2f, 1.5f}, {68.0f, -17.3f, 1.5f},
-    {-68.0f, -54.3f, 1.5f}, {30.0f, -54.3f, 1.5f},
+    {-68.0f, -53.85f, 1.5f}, {30.0f, -53.85f, 1.5f},
     {-58.0f, -44.3f, 1.5f}, {26.0f, -44.3f, 1.5f}
 };
 
