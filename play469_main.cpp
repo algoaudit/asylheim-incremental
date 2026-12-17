@@ -29483,6 +29483,13 @@ static void pushTriView(const float a[3], const float b[3], const float c[3],
         float (*tmp)[3] = src; src = dst; dst = tmp;
     }
     if (na < 3) return;
+    { // 510d-Wache (Funnel): Quelle kreuzt die Augenebene, Polygon beruehrt beide Seitenkanten und liegt ganz oben -> Riesenflaeche
+        if (a[2] < 0.0f || b[2] < 0.0f || c[2] < 0.0f) {
+            float mnx510d = 9e9f, mxx510d = -9e9f, mny510d = 9e9f;
+            for (int j510d = 0; j510d < na; j510d++) { float rx510d = src[j510d][0] / src[j510d][2], ry510d = src[j510d][1] / src[j510d][2]; if (rx510d < mnx510d) mnx510d = rx510d; if (rx510d > mxx510d) mxx510d = rx510d; if (ry510d < mny510d) mny510d = ry510d; }
+            if (mnx510d < -0.76f && mxx510d > 0.76f && mny510d > 0.10f) return;
+        }
+    }
     if (numCpuTris >= s_triSoftCap) { droppedCpuTris += na - 2; return; }
     for (int i = 1; i + 1 < na; i++) {
         if (numCpuTris >= s_triSoftCap) { droppedCpuTris++; return; }
@@ -30282,6 +30289,7 @@ struct House493 {
     float origin[3],right[3],forward[3];
     float shade;
     int budgetCap505;
+    float radLim510d; // 510d-Wache: 8x Gebaeude-Diagonale (face()-Fernwache)
     Pt493 wall(float u,float v,float z) {
         if(side==0) return Pt493(u,v,z);
         if(side==1) return Pt493(-u,-v,z);
@@ -30299,6 +30307,10 @@ struct House493 {
         float p[4][3];view(a,p[0]);view(b,p[1]);view(c,p[2]);if(!tri)view(d,p[3]);
         unsigned ca=viewOutcode(p[0]),cb=viewOutcode(p[1]),cc=viewOutcode(p[2]),cd=tri?cc:viewOutcode(p[3]);
         if(ca&cb&cc&cd)return;
+        if (fabsf(p[0][0]-origin[0])>radLim510d || fabsf(p[0][1]-origin[1])>radLim510d || fabsf(p[0][2]-origin[2])>radLim510d ||
+            fabsf(p[1][0]-origin[0])>radLim510d || fabsf(p[1][1]-origin[1])>radLim510d || fabsf(p[1][2]-origin[2])>radLim510d ||
+            fabsf(p[2][0]-origin[0])>radLim510d || fabsf(p[2][1]-origin[1])>radLim510d || fabsf(p[2][2]-origin[2])>radLim510d ||
+            (tri?0.0f:fabsf(p[3][0]-origin[0]))>radLim510d || (tri?0.0f:fabsf(p[3][1]-origin[1]))>radLim510d || (tri?0.0f:fabsf(p[3][2]-origin[2]))>radLim510d) return; // 510d-Wache: Riesenflaeche ueberspringen (Feld-Band)
         // Already selected by wall plane. Use a vector pointing back from the
         // first corner to avoid a second rejection on near-plane crossings.
         float n[3]={-p[0][0],-p[0][1],-p[0][2]};
@@ -30351,6 +30363,7 @@ struct House493 {
     }
     void draw(const VillageBuilding *b,int seed,int code=-1,const float *axis=0,float hOverride=0.0f){ // 523-A1: hOverride>0 = Wandhoehe vom Aufrufer
         x=b->x;y=b->y;
+        { float hh510d = hOverride > b->hoehe ? hOverride : b->hoehe; radLim510d = 4.0f * sqrtf(b->w*b->w + b->d*b->d + hh510d*hh510d); if (!(radLim510d >= 32.0f)) radLim510d = 32.0f; } // 510d-Wache: 8x Radius (halbe Diagonale) vom Gebaeudezentrum, mind. 32 m
         if(axis){cs=axis[0];sn=axis[1];}
         else {cs=1;sn=0;} // core aligned with world axes
         float o[3]={x,y,0};toView(o,origin);
@@ -31241,7 +31254,7 @@ static float meshEffMaxDist(const CpuMeshInst *m, float r) {
     // frueher auslaufen (sie sind im Nebel kaum zu erkennen).
     int id = m->meshId;
     float cap = m->maxDist;
-    if (id == MESH_HOUSE_A || id == MESH_HOUSE_B || id == MESH_HOUSE_A_HD || id == MESH_HOUSE_B_HD || id == MESH_BARN || id == MESH_SILO) return kCullZ;
+    if (id == MESH_HOUSE_A || id == MESH_HOUSE_B || id == MESH_HOUSE_A_HD || id == MESH_HOUSE_B_HD || id == MESH_BARN || id == MESH_SILO) return kCullZ; // 510e: Hauptpfad bleibt 224 m; Fernhaeuser eigener Durchlauf (emitFarHouses510e)
     if (id == MESH_TREE_OAK || id == MESH_TREE_PINE || id == MESH_TREE_OAK_HD || id == MESH_TREE_PINE_HD) return kCullZ; // 475: Kronen bis hinter den Vollnebel
     if (id == MESH_CAR_SEDAN || id == MESH_CAR_VAN || id == MESH_CAR_POLICE || id == MESH_CAR_HATCH || id == MESH_CAR_SEDAN_HD || id == MESH_CAR_VAN_HD || id == MESH_CAR_POLICE_HD || id == MESH_CAR_HATCH_HD || id == MESH_TRACTOR || id == MESH_TRAILER) return 198.0f; // 353-sicht
     if (id >= MESH_CAR2_KLEIN && id <= MESH_DOOR2_BW_R) return 198.0f; // 509: Koerper+Teile wie Bestand
@@ -32552,7 +32565,7 @@ static void emitCpuMeshFastBody(const CpuMeshInst *m, float vz); // 357-HAUSBELE
 static void emitCpuMeshFast(const CpuMeshInst *m, float vz) { // 357-HAUSBELEG
     int trisVor357 = numCpuTris; // 365-welt: nur emittierte Dreiecke zaehlen
     int core493=((unsigned int)m>=(unsigned int)cpuMeshes && (unsigned int)m<(unsigned int)(cpuMeshes+PAK_MESH_WIN_START))?s_meshHouse[m-cpuMeshes]:-1;
-    if(core493>=0 && kVillageBuildings[core493].typ==4){
+    if(core493>=0 && kVillageBuildings[core493].typ==4 && vz<=224.0f){ // 510c: Kit nur bis 224 m, darueber Silhouette (528b-Hysterese bleibt unten)
         // 528b: Kit nur bis zur Haus-Volldistanz (46 m wie im Body,
         // Q-skaliert, 8-m-Hysterese ueber lodProxy); darueber Body
         // (389-Fernproxy, gleiche Masse) statt Kit-Fassade auf jede
@@ -32583,6 +32596,52 @@ static void emitCpuMeshFast(const CpuMeshInst *m, float vz) { // 357-HAUSBELEG
     hausBelegNote357(s_meshHouse[slot357],
         m->lodProxy ? "mesh-proxy" : (slot357 >= PAK_MESH_WIN_START ? "pak-mesh" : "static-mesh"),
         m->x, m->y); // 357-HAUSBELEG
+}
+static void emitFarHouses510e() { // 510e: billige Fernstufe 224-300 m, eigener Durchlauf nur ueber Haus-Instanzen
+    static int s_idx510e[512];
+    static int s_n510e = -1;
+    static int s_cnt510e = 0;
+    if (s_n510e != numCpuMeshes) { // Haus-Instanzen einmalig einsammeln (Neubau bei Anwachsen der Liste)
+        s_n510e = numCpuMeshes;
+        s_cnt510e = 0;
+        for (int i = 0; i < numCpuMeshes && s_cnt510e < 512; i++) {
+            const CpuMeshInst *m = &cpuMeshes[i];
+            if (!m->hidden && feat510IsFarHouse(m->meshId)) s_idx510e[s_cnt510e++] = i;
+        }
+    }
+    static int pickIdx510e[24];
+    static float pickD2_510e[24];
+    int nPick510e = 0;
+    for (int k = 0; k < s_cnt510e; k++) {
+        int idx = s_idx510e[k];
+        const CpuMeshInst *m = &cpuMeshes[idx];
+        if (m->hidden || !feat510IsFarHouse(m->meshId)) continue;
+        if (m->secSt == 2) continue; // R12 wie Hauptpfad
+        const Ps2MeshDef *d = &g_ps2Meshes[m->meshId];
+        float sc = m->sx > m->sy ? m->sx : m->sy;
+        if (m->sz > sc) sc = m->sz;
+        float r = d->radius * sc;
+        float dx = m->x - viewEye[0], dy = m->y - viewEye[1];
+        float dz = (m->z + d->halfZ * m->sz) - viewEye[2];
+        float vz = dx * viewFwd[0] + dy * viewFwd[1] + dz * viewFwd[2];
+        float lim510e = (idx >= PAK_MESH_WIN_START) ? 224.0f : 224.0f + r; // lueckenlos: Hauptpfad cullt bei vz-r>224, PAK-Kit bei vz>224
+        if (vz <= lim510e || vz > 300.0f) continue;
+        float vx = dx * viewRight[0] + dy * viewRight[1] + dz * viewRight[2];
+        if (fabsf(vx) > vz * 0.85f) continue;
+        float vy = dx * viewUp[0] + dy * viewUp[1] + dz * viewUp[2];
+        if (fabsf(vy) > vz * 0.65f) continue;
+        if (interiorCulled(m->x, m->y, m->z, r)) continue;
+        float d2 = dx * dx + dy * dy;
+        if (nPick510e >= 24 && d2 >= pickD2_510e[23]) continue;
+        int top510e = nPick510e < 24 ? nPick510e : 23;
+        int pos510e = top510e;
+        while (pos510e > 0 && pickD2_510e[pos510e - 1] > d2) pos510e--;
+        for (int j = top510e; j > pos510e; j--) { pickIdx510e[j] = pickIdx510e[j - 1]; pickD2_510e[j] = pickD2_510e[j - 1]; }
+        pickIdx510e[pos510e] = idx;
+        pickD2_510e[pos510e] = d2;
+        if (nPick510e < 24) nPick510e++;
+    }
+    for (int k = 0; k < nPick510e; k++) emitFarHouse510(&cpuMeshes[pickIdx510e[k]]);
 }
 // 481-FIGUR: FK using the 388 limb groups. Linear stance correction at
 // each ankle follows actual displacement. No changes to the camera or collision.
@@ -33094,6 +33153,13 @@ static int px474[total474], py474[total474]; // 497-PKTINT: je Vertex einmal
     bool hit474 = eligible474 && slot474.valid && slot474.id == id &&
         !memcmp(slot474.mt, MT, sizeof MT) && !memcmp(slot474.mv, MV, sizeof MV) &&
         !memcmp(slot474.eye, eye474, sizeof eye474);
+    if (hit474) { // 510d: Cache-Treffer an Vertex 0 gegenrechnen; Fehlgriff -> Vollfuellung unten
+        const Ps2MeshVert *v510d = &baseVerts[0];
+        float vx510d = MT[0] + MV[0][0] * (float)v510d->x + MV[0][1] * (float)v510d->y + MV[0][2] * (float)v510d->z;
+        float vy510d = MT[1] + MV[1][0] * (float)v510d->x + MV[1][1] * (float)v510d->y + MV[1][2] * (float)v510d->z;
+        float vz510d = MT[2] + MV[2][0] * (float)v510d->x + MV[2][1] * (float)v510d->y + MV[2][2] * (float)v510d->z;
+        if (vx510d != s_meshView[0][0] || vy510d != s_meshView[0][1] || vz510d != s_meshView[0][2]) hit474 = false;
+    }
     if (!hit474) {
         slot474.valid = eligible474;
         slot474.id = id;
@@ -37877,6 +37943,7 @@ static void renderFrame() {
                 emitCpuMeshFast(&cpuMeshes[i], pakVz357); // 357-HAUSBELEG
             }
         }
+        emitFarHouses510e(); // 510e: Fernhaeuser 224-300 m (billig, eigener Durchlauf)
     }
     effects488();
     emitSignQuads();
