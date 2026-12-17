@@ -29125,6 +29125,14 @@ static inline unsigned int gsZFromInvZ(float invZ) {
     else if (z16 > 65535) z16 = 65535;
     return (unsigned int)z16;
 }
+// 524f: gleiche Formel mit Skala/Bias als Parameter. Heisse Schleifen
+// lesen die Emissionsklasse einmal in Lokale statt je Vertex global.
+static inline unsigned int gsZFromInvZSt524f(float invZ, float zScale524f, int zBias524f) {
+    int z16 = (int)(zScale524f * invZ) + zBias524f;
+    if (z16 < 1) z16 = 1;
+    else if (z16 > 65535) z16 = 65535;
+    return (unsigned int)z16;
+}
 static inline unsigned int gsZFromDepth(float depth) {
     if (depth < kNearZ) depth = kNearZ;
     return gsZFromInvZ(1.0f / depth);
@@ -29232,6 +29240,7 @@ static void emitViewTriFlat(const float a[3], const float b[3], const float c[3]
     CpuTri *t = &cpuTris[numCpuTris];
     const float *vs[3] = {a, b, c};
     float dep = 0;
+    float zScale524f = s_gsZScaleCur; int zBias524f = s_gsZBiasCur; // 524f: einmal je Dreieck
     uint8 ur = (uint8)(r < 0 ? 0 : (r > 255 ? 255 : r));
     uint8 ug = (uint8)(g < 0 ? 0 : (g > 255 ? 255 : g));
     uint8 ub = (uint8)(bl < 0 ? 0 : (bl > 255 ? 255 : bl));
@@ -29253,7 +29262,7 @@ static void emitViewTriFlat(const float a[3], const float b[3], const float c[3]
             t->cv[k][1] = (uint8)(fg < 0 ? 0 : (fg > 255 ? 255 : fg));
             t->cv[k][2] = (uint8)(fb < 0 ? 0 : (fb > 255 ? 255 : fb));
         }
-        t->gv[k] = gsZFromInvZ(invZ);
+        t->gv[k] = gsZFromInvZSt524f(invZ, zScale524f, zBias524f);
     }
     t->depth = dep * (1.0f / 3.0f);
     t->r = t->cv[0][0]; t->g = t->cv[0][1]; t->b = t->cv[0][2];
@@ -29303,6 +29312,7 @@ static void pushTriView(const float a[3], const float b[3], const float c[3],
     }
     if (na < 3) return;
     if (numCpuTris >= s_triSoftCap) { droppedCpuTris += na - 2; return; }
+    float zScale524f = s_gsZScaleCur; int zBias524f = s_gsZBiasCur; // 524f: einmal je Fan
     for (int i = 1; i + 1 < na; i++) {
         if (numCpuTris >= s_triSoftCap) { droppedCpuTris++; return; }
         CpuTri *t = &cpuTris[numCpuTris];
@@ -29322,7 +29332,7 @@ static void pushTriView(const float a[3], const float b[3], const float c[3],
             t->cv[k][0] = (uint8)(fr < 0 ? 0 : (fr > 255 ? 255 : fr));
             t->cv[k][1] = (uint8)(fg < 0 ? 0 : (fg > 255 ? 255 : fg));
             t->cv[k][2] = (uint8)(fb < 0 ? 0 : (fb > 255 ? 255 : fb));
-            t->gv[k] = gsZFromInvZ(invZ);
+            t->gv[k] = gsZFromInvZSt524f(invZ, zScale524f, zBias524f);
         }
         t->depth = dep * (1.0f / 3.0f);
         t->r = t->cv[0][0]; t->g = t->cv[0][1]; t->b = t->cv[0][2];
@@ -29406,6 +29416,7 @@ static void pushTriViewTex(const float a[3], const float b[3], const float c[3],
     uint8 uFlatG = (uint8)(flatMg < 20 ? 20 : (flatMg > 160 ? 160 : flatMg));
     uint8 uFlatB = (uint8)(flatMb < 20 ? 20 : (flatMb > 160 ? 160 : flatMb));
     if (numCpuTris >= s_triSoftCap) { droppedCpuTris += na - 2; return; }
+    float zScale524f = s_gsZScaleCur; int zBias524f = s_gsZBiasCur; // 524f: einmal je Fan
     for (int i = 1; i + 1 < na; i++) {
         if (numCpuTris >= s_triSoftCap) { droppedCpuTris++; return; }
         CpuTri *t = &cpuTris[numCpuTris];
@@ -29449,7 +29460,7 @@ static void pushTriViewTex(const float a[3], const float b[3], const float c[3],
                 t->cv[k][2] = (uint8)(mb < 20 ? 20 : (mb > 160 ? 160 : mb));
             }
             if (tex==TEX_GRASS) meadow478(t->cv[k],vs[k]);
-            t->gv[k] = gsZFromInvZ(q);
+            t->gv[k] = gsZFromInvZSt524f(q, zScale524f, zBias524f);
         }
         t->depth = dep * (1.0f / 3.0f);
         t->r = t->cv[0][0]; t->g = t->cv[0][1]; t->b = t->cv[0][2];
@@ -29863,7 +29874,22 @@ static inline void boxProjCorner456(float vc[][3], float *bsx, float *bsy,
     bsy[i] = 224.0f - kFocal * vc[i][1] * invZ;
     bpx[i] = (int)(bsx[i] * 16.0f + 32768.0f); // 497-PKTINT: einmal je Ecke
     bpy[i] = (int)(bsy[i] * 16.0f + 32768.0f);
-    bgz[i] = gsZFromInvZ(invZ);
+    bgz[i] = gsZFromInvZSt524f(invZ, s_gsZScaleCur, s_gsZBiasCur); // 524f: gleiche Klassenwahl
+}
+static inline void boxProjCorner456Z(float vc[][3], float *bsx, float *bsy,
+                                    int *bpx, int *bpy,
+                                    unsigned int *bgz, float *bq,
+                                    int *projMask, int i, float zScale524f, int zBias524f) {
+    if ((*projMask & (1 << i)) != 0) return;
+    *projMask |= (1 << i);
+    float vz = vc[i][2];
+    float invZ = 1.0f / vz;
+    bq[i] = invZ;
+    bsx[i] = 320.0f + kFocal * vc[i][0] * invZ;
+    bsy[i] = 224.0f - kFocal * vc[i][1] * invZ;
+    bpx[i] = (int)(bsx[i] * 16.0f + 32768.0f); // 497-PKTINT: einmal je Ecke
+    bpy[i] = (int)(bsy[i] * 16.0f + 32768.0f);
+    bgz[i] = gsZFromInvZSt524f(invZ, zScale524f, zBias524f);
 }
 // 517d: Gold-/InvBase-Werte je Box statt je Quad fuellen (bitidentisch:
 // gleiche 506-Caches und Ausdruecke, nur seltener aufgerufen).
@@ -30490,19 +30516,48 @@ static void emitCpuBoxImpl524(const CpuBox *b) { // 357-HAUSBELEG: nur Erfolg za
 }
 // 524a: Wrapper um emitCpuBoxImpl524 — Ego-Viewmodel-Boxen (vmCpu,
 // 16er-Tabelle) mit feiner Z-Abbildung emittieren (s. s_gsZScaleCur).
+// 524f: VM-Boxen sind ein lueckenloser Block in cpuBoxes (eine
+// Registrierungs-Schleife in buildRoom). Einmalig per vmCpu[]
+// (Groesse massgeblich) als Bytebereich merken; die Entscheidung
+// ist exakt die Markenmenge, weil die Marke nur fuer vmCpu[i]>=0
+// gesetzt wird. Nicht lueckenlos -> alte Markenlogik als Fallback.
+static const CpuBox *vmBlock524f = 0;
+static unsigned int vmBlockBytes524f = 0;
+static bool vmBlockOk524f = false;
+static bool vmBlockTried524f = false;
 static bool istVmBox524(const CpuBox *b) {
-    // 524d: O(1) statt 16er-Scan je Box (5946 Boxen/Bild). Gleiche
-    // Entscheidung: Marke wird nur fuer vmCpu[i]>=0 gesetzt.
+    if (!vmBlockTried524f) {
+        vmBlockTried524f = true;
+        int n524f = (int)(sizeof(vmCpu) / sizeof(vmCpu[0]));
+        if (n524f > 0 && vmCpu[0] >= 0) {
+            bool ok524f = true;
+            for (int i = 0; i < n524f; i++)
+                if (vmCpu[i] != vmCpu[0] + i) { ok524f = false; break; }
+            if (ok524f) {
+                vmBlock524f = cpuBoxes + vmCpu[0];
+                vmBlockBytes524f = (unsigned int)n524f * (unsigned int)sizeof(CpuBox);
+                vmBlockOk524f = true;
+            }
+        }
+    }
+    if (vmBlockOk524f) {
+        unsigned int d524f = (unsigned int)(((const char *)b) - ((const char *)vmBlock524f));
+        return d524f < vmBlockBytes524f;
+    }
     if (b < cpuBoxes || b >= cpuBoxes + numCpuBoxes) return false;
     return cpuBoxVm524[b - cpuBoxes] != 0;
 }
 static void emitCpuBox(const CpuBox *b) {
-    float savedScale524 = s_gsZScaleCur;
-    int savedBias524 = s_gsZBiasCur;
-    if (istVmBox524(b)) { s_gsZScaleCur = 13107.0f; s_gsZBiasCur = 40000; }
-    emitCpuBoxImpl524(b);
-    s_gsZScaleCur = savedScale524;
-    s_gsZBiasCur = savedBias524;
+    if (istVmBox524(b)) {
+        float savedScale524 = s_gsZScaleCur;
+        int savedBias524 = s_gsZBiasCur;
+        s_gsZScaleCur = 13107.0f; s_gsZBiasCur = 40000;
+        emitCpuBoxImpl524(b);
+        s_gsZScaleCur = savedScale524;
+        s_gsZBiasCur = savedBias524;
+    } else {
+        emitCpuBoxImpl524(b); // 524f: Welt-Box ohne Global-Zugriff
+    }
 }
 static void emitCpuBoxBody(const CpuBox *b) { // 357-HAUSBELEG: Original-Impl
     if (b->pattern == 8) { emitGable412(b); return; } // 412-AUSSENHAUS: Giebelprisma statt Rechteckbox
@@ -30522,6 +30577,7 @@ static void emitCpuBoxBody(const CpuBox *b) { // 357-HAUSBELEG: Original-Impl
     bool useMask = (maskAmb & 64) == 0;
     if (useMask && faceMask == 0) return;
     int cornerMask = useMask ? ps2EmitBoxCornerMask(faceMask) : 255;
+    float zScale524f = s_gsZScaleCur; int zBias524f = s_gsZBiasCur; // 524f: einmal je Box
     float vc[8][3];
     unsigned int ocCorner[8] = {0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u}; // 456-BOX: Outcode je Ecke
     unsigned int ocAll = 0u, ocAnd = 0x3Fu;
@@ -30772,10 +30828,10 @@ static void emitCpuBoxBody(const CpuBox *b) { // 357-HAUSBELEG: Original-Impl
                     pushTriViewTex(c0, c1, c2, uv0, uv1, uv2, nv, r, g, bl, b->texTop, b->col.red, b->col.green, b->col.blue, invColR, invColG, invColB);
                     pushTriViewTex(c0, c2, c3, uv0, uv2, uv3, nv, r, g, bl, b->texTop, b->col.red, b->col.green, b->col.blue, invColR, invColG, invColB);
                 } else {
-                    boxProjCorner456(vc, bsx, bsy, bpx, bpy, bgz, bq, &projMask456, fq[0]);
-                    boxProjCorner456(vc, bsx, bsy, bpx, bpy, bgz, bq, &projMask456, fq[1]);
-                    boxProjCorner456(vc, bsx, bsy, bpx, bpy, bgz, bq, &projMask456, fq[2]);
-                    boxProjCorner456(vc, bsx, bsy, bpx, bpy, bgz, bq, &projMask456, fq[3]);
+                    boxProjCorner456Z(vc, bsx, bsy, bpx, bpy, bgz, bq, &projMask456, fq[0], zScale524f, zBias524f);
+                    boxProjCorner456Z(vc, bsx, bsy, bpx, bpy, bgz, bq, &projMask456, fq[1], zScale524f, zBias524f);
+                    boxProjCorner456Z(vc, bsx, bsy, bpx, bpy, bgz, bq, &projMask456, fq[2], zScale524f, zBias524f);
+                    boxProjCorner456Z(vc, bsx, bsy, bpx, bpy, bgz, bq, &projMask456, fq[3], zScale524f, zBias524f);
                     emitBoxTexQuad456Q(c0, c1, c2, c3, uv0, uv1, uv2, uv3, bsx, bsy, bgz, bq,
                                       fq[0], fq[1], fq[2], fq[3], r, g, bl, b->texTop,
                                       &bgq517d, bpx, bpy); // 517d
@@ -30848,10 +30904,10 @@ static void emitCpuBoxBody(const CpuBox *b) { // 357-HAUSBELEG: Original-Impl
                 pushTriViewTex(vc[fq[0]], vc[fq[2]], vc[fq[3]], w00, w11, w01,
                                nv, r, g, bl, b->texSide, b->col.red, b->col.green, b->col.blue, invColR, invColG, invColB);
             } else {
-                    boxProjCorner456(vc, bsx, bsy, bpx, bpy, bgz, bq, &projMask456, fq[0]);
-                    boxProjCorner456(vc, bsx, bsy, bpx, bpy, bgz, bq, &projMask456, fq[1]);
-                    boxProjCorner456(vc, bsx, bsy, bpx, bpy, bgz, bq, &projMask456, fq[2]);
-                    boxProjCorner456(vc, bsx, bsy, bpx, bpy, bgz, bq, &projMask456, fq[3]);
+                    boxProjCorner456Z(vc, bsx, bsy, bpx, bpy, bgz, bq, &projMask456, fq[0], zScale524f, zBias524f);
+                    boxProjCorner456Z(vc, bsx, bsy, bpx, bpy, bgz, bq, &projMask456, fq[1], zScale524f, zBias524f);
+                    boxProjCorner456Z(vc, bsx, bsy, bpx, bpy, bgz, bq, &projMask456, fq[2], zScale524f, zBias524f);
+                    boxProjCorner456Z(vc, bsx, bsy, bpx, bpy, bgz, bq, &projMask456, fq[3], zScale524f, zBias524f);
                 emitBoxTexQuad456Q(vc[fq[0]], vc[fq[1]], vc[fq[2]], vc[fq[3]], w00, w10, w11, w01, bsx, bsy, bgz, bq,
                                       fq[0], fq[1], fq[2], fq[3], r, g, bl, b->texSide,
                                   &bgq517d, bpx, bpy); // 517d
@@ -30867,10 +30923,10 @@ static void emitCpuBoxBody(const CpuBox *b) { // 357-HAUSBELEG: Original-Impl
                 pushTriViewTex(vc[fq[0]], vc[fq[2]], vc[fq[3]], w00, w11, w01,
                                nv, r, g, bl, b->texSide, b->col.red, b->col.green, b->col.blue, invColR, invColG, invColB);
             } else {
-                    boxProjCorner456(vc, bsx, bsy, bpx, bpy, bgz, bq, &projMask456, fq[0]);
-                    boxProjCorner456(vc, bsx, bsy, bpx, bpy, bgz, bq, &projMask456, fq[1]);
-                    boxProjCorner456(vc, bsx, bsy, bpx, bpy, bgz, bq, &projMask456, fq[2]);
-                    boxProjCorner456(vc, bsx, bsy, bpx, bpy, bgz, bq, &projMask456, fq[3]);
+                    boxProjCorner456Z(vc, bsx, bsy, bpx, bpy, bgz, bq, &projMask456, fq[0], zScale524f, zBias524f);
+                    boxProjCorner456Z(vc, bsx, bsy, bpx, bpy, bgz, bq, &projMask456, fq[1], zScale524f, zBias524f);
+                    boxProjCorner456Z(vc, bsx, bsy, bpx, bpy, bgz, bq, &projMask456, fq[2], zScale524f, zBias524f);
+                    boxProjCorner456Z(vc, bsx, bsy, bpx, bpy, bgz, bq, &projMask456, fq[3], zScale524f, zBias524f);
                 emitBoxTexQuad456Q(vc[fq[0]], vc[fq[1]], vc[fq[2]], vc[fq[3]], w00, w10, w11, w01, bsx, bsy, bgz, bq,
                                       fq[0], fq[1], fq[2], fq[3], r, g, bl, b->texSide,
                                   &bgq517d, bpx, bpy); // 517d
@@ -30896,10 +30952,10 @@ static void emitCpuBoxBody(const CpuBox *b) { // 357-HAUSBELEG: Original-Impl
                 pushTriViewTex(tc0, tc1, tc2, uv0, uv1, uv2, nv, r, g, bl, b->texSide, b->col.red, b->col.green, b->col.blue, invColR, invColG, invColB);
                 pushTriViewTex(tc0, tc2, tc3, uv0, uv2, uv3, nv, r, g, bl, b->texSide, b->col.red, b->col.green, b->col.blue, invColR, invColG, invColB);
             } else {
-                    boxProjCorner456(vc, bsx, bsy, bpx, bpy, bgz, bq, &projMask456, fq[0]);
-                    boxProjCorner456(vc, bsx, bsy, bpx, bpy, bgz, bq, &projMask456, fq[1]);
-                    boxProjCorner456(vc, bsx, bsy, bpx, bpy, bgz, bq, &projMask456, fq[2]);
-                    boxProjCorner456(vc, bsx, bsy, bpx, bpy, bgz, bq, &projMask456, fq[3]);
+                    boxProjCorner456Z(vc, bsx, bsy, bpx, bpy, bgz, bq, &projMask456, fq[0], zScale524f, zBias524f);
+                    boxProjCorner456Z(vc, bsx, bsy, bpx, bpy, bgz, bq, &projMask456, fq[1], zScale524f, zBias524f);
+                    boxProjCorner456Z(vc, bsx, bsy, bpx, bpy, bgz, bq, &projMask456, fq[2], zScale524f, zBias524f);
+                    boxProjCorner456Z(vc, bsx, bsy, bpx, bpy, bgz, bq, &projMask456, fq[3], zScale524f, zBias524f);
                 emitBoxTexQuad456Q(tc0, tc1, tc2, tc3, uv0, uv1, uv2, uv3, bsx, bsy, bgz, bq,
                                       fq[0], fq[1], fq[2], fq[3], r, g, bl, b->texSide,
                                   &bgq517d, bpx, bpy); // 517d
@@ -30969,7 +31025,7 @@ static void emitCpuBoxBody(const CpuBox *b) { // 357-HAUSBELEG: Original-Impl
             if (fastBox) {
                 for (int i = 0; i < 8; i++) {
                     if ((cornerMask & (1 << i)) == 0) continue;
-                    boxProjCorner456(vc, bsx, bsy, bpx, bpy, bgz, bq, &projMask456, i); // 456-BOX: Cache teilen
+                    boxProjCorner456Z(vc, bsx, bsy, bpx, bpy, bgz, bq, &projMask456, i, zScale524f, zBias524f); // 456-BOX: Cache teilen
                     float vz = vc[i][2];
                     if (vz > kFogStart) { bfog[i] = fogFactor(vz); anyBoxFog = true; }
                     else bfog[i] = 0.0f;
@@ -31015,10 +31071,10 @@ static void emitCpuBoxBody(const CpuBox *b) { // 357-HAUSBELEG: Original-Impl
                 ct->tex = -1;
             }
         } else if ((ocCorner[fq[0]] | ocCorner[fq[1]] | ocCorner[fq[2]] | ocCorner[fq[3]]) == 0u) { // 456-BOX
-            boxProjCorner456(vc, bsx, bsy, bpx, bpy, bgz, bq, &projMask456, fq[0]);
-            boxProjCorner456(vc, bsx, bsy, bpx, bpy, bgz, bq, &projMask456, fq[1]);
-            boxProjCorner456(vc, bsx, bsy, bpx, bpy, bgz, bq, &projMask456, fq[2]);
-            boxProjCorner456(vc, bsx, bsy, bpx, bpy, bgz, bq, &projMask456, fq[3]);
+            boxProjCorner456Z(vc, bsx, bsy, bpx, bpy, bgz, bq, &projMask456, fq[0], zScale524f, zBias524f);
+            boxProjCorner456Z(vc, bsx, bsy, bpx, bpy, bgz, bq, &projMask456, fq[1], zScale524f, zBias524f);
+            boxProjCorner456Z(vc, bsx, bsy, bpx, bpy, bgz, bq, &projMask456, fq[2], zScale524f, zBias524f);
+            boxProjCorner456Z(vc, bsx, bsy, bpx, bpy, bgz, bq, &projMask456, fq[3], zScale524f, zBias524f);
             int er456 = r, eg456 = g, eb456 = bl;
             if (winFront402) { // 402-GLAS Lichtkante wie im Langsam-Pfad
                 er456 = (int)(r * efR402); if (er456 > 255) er456 = 255;
@@ -32938,6 +32994,7 @@ static int px474[total474], py474[total474]; // 497-PKTINT: je Vertex einmal
         }
     } else anyFog = slot474.fog;
     unsigned int vertEpoch = slot474.epoch;
+    float zScale524f = s_gsZScaleCur; int zBias524f = s_gsZBiasCur; // 524f: einmal je Mesh
     int end474 = hit474 ? slot474.count : d->tCount;
     for (int it474 = 0; it474 < end474; it474++) {
         int ti = hit474 ? front474[it474] : it474;
@@ -32976,7 +33033,7 @@ static int px474[total474], py474[total474]; // 497-PKTINT: je Vertex einmal
         s_mSy[(vi)] = 224.0f - kFocal * vy * invZ; \
         s_mPx[(vi)] = (int)(s_mSx[(vi)] * 16.0f + 32768.0f); \
         s_mPy[(vi)] = (int)(s_mSy[(vi)] * 16.0f + 32768.0f); \
-        s_mGz[(vi)] = gsZFromInvZ(invZ); \
+        s_mGz[(vi)] = gsZFromInvZSt524f(invZ, zScale524f, zBias524f); \
         if (tvz > kFogStart) { s_mFog[(vi)] = fogFactor(tvz); anyFog = true; } \
         else s_mFog[(vi)] = 0.0f; \
     } \
