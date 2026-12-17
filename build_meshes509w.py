@@ -194,14 +194,34 @@ def bake539(vlist, tlist, dlist, smooth=False):
     return vc, [tuple(t) for t in newt]
 
 
-def _vc_block539(vc):
-    vc_lines = []
-    for i in range(0, len(vc), 8):
-        vc_lines.append("    " + ", ".join("{%d, %d, %d}" % v for v in vc[i:i + 8]) + ",")
-    return ("// 539b Auto-Prelight: Faktor je Vertex (255 = neutral/flach), parallel zu\n"
-            "// g_ps2MeshVerts. Nur Auto-Meshes gebacken (siehe build_meshes509w.py).\n"
-            "typedef struct { unsigned char r, g, b; } Ps2MeshVertCol;\n"
-            "static const Ps2MeshVertCol g_ps2MeshVertCols[] = {\n" + "\n".join(vc_lines) + "\n};\n")
+def _vc_block539(vc, dlist):
+    # Kompakt: ein Faktor-Byte je Vertex der gebackenen Bereiche
+    # (geteilte Bereiche einmal), Offset je Mesh-Id. Haelt das ELF
+    # klein (539b-Befund: 96-KB-Vollarray kippte Ship-Kosten, s. Bericht).
+    offs = []
+    facs = []
+    stored = {}
+    for mid in range(len(dlist)):
+        if mid not in BAKE539:
+            offs.append(0)
+            continue
+        d = dlist[mid]
+        key = (d[0], d[1])
+        if key not in stored:
+            stored[key] = len(facs)
+            for gv in range(d[0], d[0] + d[1]):
+                facs.append(vc[gv][0])
+        offs.append(stored[key])
+    flines = []
+    for i in range(0, len(facs), 16):
+        flines.append("    " + ", ".join(str(b) for b in facs[i:i + 16]) + ",")
+    olines = []
+    for i in range(0, len(offs), 16):
+        olines.append("    " + ", ".join(str(o) for o in offs[i:i + 16]) + ",")
+    return ("// 539b Auto-Prelight: Faktor (255 = neutral/flach) je gebackenem Vertex,\n"
+            "// kompakt je Mesh-Bereich; Offset je Mesh-Id (Bake: build_meshes509w.py).\n"
+            "static const unsigned char g_ps2MeshVertFactors539[] = {\n" + "\n".join(flines) + "\n};\n"
+            "static const unsigned short g_ps2MeshVertOff539[MESH_COUNT] = {\n" + "\n".join(olines) + "\n};\n")
 
 
 if len(defs) != 85:
@@ -226,7 +246,7 @@ if len(defs) != 85:
     assert tri_idx539 == len(tris_old), tri_idx539
     # VC-Array ans Ende (nach den Defs): alle bestehenden Array-Adressen
     # bleiben wie in der Referenz (Layout-Fix, s. 539b-Befund im Bericht).
-    new_txt539 = txt[:ti] + "\n".join(out_lines539) + txt[tend + 3:dend + 3] + _vc_block539(vc539) + txt[dend + 3:]
+    new_txt539 = txt[:ti] + "\n".join(out_lines539) + txt[tend + 3:dend + 3] + _vc_block539(vc539, defs) + txt[dend + 3:]
     open(P, "w", encoding="utf-8", newline="").write(new_txt539)
     print("539b-Nur-Bake geschrieben: %d bytes; CR=%d" % (len(new_txt539), new_txt539.count(chr(13))))
     raise SystemExit(0)
@@ -791,7 +811,7 @@ for mid, d in enumerate(new_defs):
 assert sum(d[3] for d in new_defs) == len(new_tris)
 
 vc539, new_tris = bake539(new_verts_all, new_tris, new_defs)
-vc_block539 = _vc_block539(vc539)
+vc_block539 = _vc_block539(vc539, new_defs)
 
 vlines = []
 for i in range(0, len(new_verts_all), 6):
