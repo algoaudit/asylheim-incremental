@@ -23037,9 +23037,9 @@ static void qa546NextStage() {
         wanted490Event(W490_SHOT, playerX - 25.0f, playerY); // Tatort 25 m westlich: Einheit muss zum Spieler laufen, nicht zum Tatort
         printf("qa546b stage=2 wanted stars=%d x=%.2f y=%.2f crimex=%.2f\n", notorietyStars, (double)playerX, (double)playerY, (double)(playerX - 25.0f));
         break;
-    case 3: // Bankbrief GO_BANK: Bulli 4,5 m vor der Bankzone, Spieler an der Tuer
+    case 3: // Bankbrief GO_BANK: Bulli auf der Oststrasse, Kurs aufs Bankzentrum (Zone wird durchfahren)
         qa546ForceSprint = false;
-        bulliX = -19.0f; bulliY = -40.5f; bulliYaw = 1.5707963f; bulliSpeed = 0.0f; bulliSteer = 0.0f; bulliTank = bulliTankMax();
+        bulliX = -23.5f; bulliY = -32.0f; bulliYaw = -0.4180f; bulliSpeed = 0.0f; bulliSteer = 0.0f; bulliTank = bulliTankMax();
         bulliSyncMesh();
         drivingBulli = true; // QA-Start im Fahrersitz (DREIECK oeffnet am Bankplatz den 499-Laden, kein Einsteigen)
         qa546Place(bulliX, bulliY, bulliYaw);
