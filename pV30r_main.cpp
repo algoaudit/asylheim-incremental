@@ -390,6 +390,7 @@ static int hpcmSkipBlock(HpcmDec *d) {
 #endif /* HPC1_H */
 //397-CODEC-END
 #include "wandbild_pal8_embedded.h" // 539a: Wandbild PAL8 1024x256, affine Rampe (gen_wandbild_pal8.py)
+#include "auto539d_embedded.h" // 539d Fahrzeug-Detailatlas + UVs (gen_auto539d.py)
 #include "p486_font.h"
 #include "feat_518g2.h" // 518g2 HOOK: Fussgaenger weichen Fahrzeugen aus
 #include "feat_518g1.h" // 518g1 HOOK: Fahrkamera weiches Nachziehen + Orbit
@@ -734,10 +735,10 @@ struct CpuBox {
 enum { TEX_STONE = 0, TEX_PLASTER = 1, TEX_ASPHALT = 2, TEX_WOOD = 3,
        TEX_ROOF = 4, TEX_BRICK = 5, TEX_GRASS = 6, TEX_FLOOR_TILE = 7,
        TEX_HEDGE = 8, TEX_METAL = 9, TEX_SIGN = 10, TEX_WAND = 11,
-       TEX_FONT = 12, TEX_FELT = 13, TEX_GRAVEL = 14, TEX_KSK = 15, TEX_TP = 16, TEX_LEX = 17, TEX_ROAD478 = 18, TEX_FIELD478 = 19, TEX_FX = 20, TEX_LEAF519 = 21, TEX_COUNT = 22 }; // 519a Blatt-Textur (502-API, ID-unabhaengig) // 500-effekte FX (ID-unabhaengig angehaengt) // 403-belag + 428-logoqualitaet
+       TEX_FONT = 12, TEX_FELT = 13, TEX_GRAVEL = 14, TEX_KSK = 15, TEX_TP = 16, TEX_LEX = 17, TEX_ROAD478 = 18, TEX_FIELD478 = 19, TEX_FX = 20, TEX_LEAF519 = 21, TEX_AUTO539 = 22, TEX_COUNT = 23 }; // 519a Blatt-Textur (502-API, ID-unabhaengig) // 500-effekte FX (ID-unabhaengig angehaengt) // 403-belag + 428-logoqualitaet
 static const float texTileWorld[TEX_COUNT] = {2.0f, 2.6f, 4.0f, 1.6f,
                                              2.0f, 2.4f, 5.0f, 1.8f, // 390-gras: 5 m teilt 30 m und 250 m ganzzahlig
-                                             2.2f, 2.4f, 1.2f, 4.4f, 1.0f, 1.6f, 4.5f, 1.2f, 1.2f, 1.2f, 9.0f, 4.0f, 1.0f, 1.6f}; // 519a TEX_LEAF519-Kachel 1,6 m // 500 TEX_FX-Kachel // 403-belag + 428: TEX_KSK/TEX_TP wie Schildtafel
+                                             2.2f, 2.4f, 1.2f, 4.4f, 1.0f, 1.6f, 4.5f, 1.2f, 1.2f, 1.2f, 9.0f, 4.0f, 1.0f, 1.6f, 1.0f}; // 519a TEX_LEAF519-Kachel 1,6 m // 500 TEX_FX-Kachel // 403-belag + 428: TEX_KSK/TEX_TP wie Schildtafel
 static CpuBox cpuBoxes[MAX_CPU_BOXES] __attribute__((aligned(64))); // Kern + OSM-Aussenring (typ 7/Strassen direkt, ohne Atomics)
 static int numCpuBoxes = 0;
 static int lastCpuBoxIdx = -1;
@@ -10468,13 +10469,13 @@ static void makeCar(float cx, float cy, RGBA bodyCol) { // 509: 7 Typen
     }
     // R12: Scheinwerfer vorn (+X, Mesh-Front) und Rueckleuchten
     // hinten als Leuchtboxen - am Tag dezent, abends sichtbar.
-    addGlowBox(cx + d509.len * 0.5f - 0.05f, cy - latF, d509.headZ - 0.09f, 0.32f, 0.10f, 0.18f, makeColor(255, 214, 130));
+    addGlowBox(cx + d509.len * 0.5f - 0.06f, cy - latF, d509.headZ - 0.09f, 0.10f, 0.32f, 0.18f, makeColor(255, 214, 130)); // 539d: Tiefe/Breite + buendig
     if(p489) p489->lights[0]=lastCpuBoxIdx;
-    addGlowBox(cx + d509.len * 0.5f - 0.05f, cy + latF, d509.headZ - 0.09f, 0.32f, 0.10f, 0.18f, makeColor(255, 214, 130));
+    addGlowBox(cx + d509.len * 0.5f - 0.06f, cy + latF, d509.headZ - 0.09f, 0.10f, 0.32f, 0.18f, makeColor(255, 214, 130));
     if(p489) p489->lights[1]=lastCpuBoxIdx;
-    addGlowBox(cx - d509.len * 0.5f + 0.05f, cy - latF, d509.headZ - 0.03f, 0.34f, 0.10f, 0.18f, makeColor(220, 60, 50));
+    addGlowBox(cx - d509.len * 0.5f + 0.06f, cy - latF, d509.headZ - 0.03f, 0.10f, 0.34f, 0.18f, makeColor(220, 60, 50));
     if(p489) p489->lights[2]=lastCpuBoxIdx;
-    addGlowBox(cx - d509.len * 0.5f + 0.05f, cy + latF, d509.headZ - 0.03f, 0.34f, 0.10f, 0.18f, makeColor(220, 60, 50));
+    addGlowBox(cx - d509.len * 0.5f + 0.06f, cy + latF, d509.headZ - 0.03f, 0.10f, 0.34f, 0.18f, makeColor(220, 60, 50));
     if(p489) p489->lights[3]=lastCpuBoxIdx;
 }
 static void villageShelf(float cx, float cy, RGBA frameCol, const RGBA *goods, int nGoods) {
@@ -22901,10 +22902,10 @@ static void car509Lights(int ci, TrafficCar *c, float yaw, bool driven) {
     float fx = cosf(yaw), fy = sinf(yaw), rx = -fy, ry = fx;
     float hl = d.len * 0.5f - 0.02f;
     float lat = 0.30f * d.wid;
-    poseWeaponBox(c->lights[0], c->x + fx * hl + rx * lat, c->y + fy * hl + ry * lat, d.headZ, yaw, 0.16f, 0.05f, 0.09f, true);
-    poseWeaponBox(c->lights[1], c->x + fx * hl - rx * lat, c->y + fy * hl - ry * lat, d.headZ, yaw, 0.16f, 0.05f, 0.09f, true);
-    poseWeaponBox(c->lights[2], c->x - fx * hl + rx * lat, c->y - fy * hl + ry * lat, d.headZ + 0.06f, yaw, 0.17f, 0.05f, 0.09f, true);
-    poseWeaponBox(c->lights[3], c->x - fx * hl - rx * lat, c->y - fy * hl - ry * lat, d.headZ + 0.06f, yaw, 0.17f, 0.05f, 0.09f, true);
+    poseWeaponBox(c->lights[0], c->x + fx * hl + rx * lat, c->y + fy * hl + ry * lat, d.headZ, yaw, 0.05f, 0.16f, 0.09f, true); // 539d: Tiefe/Breite vertauscht (vorher Hoerner)
+    poseWeaponBox(c->lights[1], c->x + fx * hl - rx * lat, c->y + fy * hl - ry * lat, d.headZ, yaw, 0.05f, 0.16f, 0.09f, true); // 539d: Tiefe/Breite vertauscht (vorher Hoerner)
+    poseWeaponBox(c->lights[2], c->x - fx * hl + rx * lat, c->y - fy * hl + ry * lat, d.headZ + 0.06f, yaw, 0.05f, 0.17f, 0.09f, true); // 539d: Tiefe/Breite vertauscht
+    poseWeaponBox(c->lights[3], c->x - fx * hl - rx * lat, c->y - fy * hl - ry * lat, d.headZ + 0.06f, yaw, 0.05f, 0.17f, 0.09f, true); // 539d: Tiefe/Breite vertauscht
     bool tailBright = driven && brake509Light > 0.5f;
     if (c->lights[2] >= 0) cpuBoxes[c->lights[2]].col = tailBright ? makeColor(255, 45, 35) : makeColor(170, 38, 32);
     if (c->lights[3] >= 0) cpuBoxes[c->lights[3]].col = tailBright ? makeColor(255, 45, 35) : makeColor(170, 38, 32);
@@ -33360,6 +33361,8 @@ static int px474[total474], py474[total474]; // 497-PKTINT: je Vertex einmal
     float sunK = daySunI * 0.42f;
     const Ps2MeshTri *baseTris = &g_ps2MeshTris[d->tOff];
     const unsigned char *vcBase539 = ((id >= MESH_CAR2_KLEIN && id <= MESH_CAR2_BW) || (id >= MESH_CAR2_KLEIN_MID && id <= MESH_CAR2_BW_MID) || (id >= MESH_DOOR2_KLEIN_L && id <= MESH_DOOR2_BW_R) || (id >= MESH_DOOR2_LIMO_L_PARK && id <= MESH_DOOR2_BULLI_R_PARK)) ? &g_ps2MeshVertFactors539[g_ps2MeshVertOff539[id]] : 0; // 539b: Kompakt-Faktor je Vertex // 539b: Prelight-Faktor je Mesh (Auto-Meshes inkl. Park-Tueren), Entscheidung vor der Schleife
+    const unsigned char *uvBase539d = 0, *clsBase539d = 0; // 539d: Detail-UVs nur Nah-Karosserien (49-55) + Park-Tueren (92-105)
+    if ((id >= MESH_CAR2_KLEIN && id <= MESH_CAR2_BW) || (id >= MESH_DOOR2_LIMO_L_PARK && id <= MESH_DOOR2_BULLI_R_PARK)) { unsigned int off539d = g_auto539Off[id]; uvBase539d = &g_auto539UV[off539d * 6]; clsBase539d = &g_auto539Cls[off539d]; }
     if (gait388On && d->tCount == 470) baseTris = fabrics481(m->actor481 & 3, baseTris, d->vOff);
     int vOff = d->vOff;
     float eye474[3] = {eyeLx,eyeLy,eyeLz};
@@ -33468,6 +33471,39 @@ static int px474[total474], py474[total474]; // 497-PKTINT: je Vertex einmal
                 }
             }
             ct->tex = -1;
+            if (clsBase539d && clsBase539d[ti] > 0) { // 539d: Detaildreieck texturiert (Atlas x Prelight-Farbe)
+                static const float gain539d[7] = {0.502f, 0.728f, 0.627f, 0.627f, 0.904f, 0.502f, 0.502f}; // 128/255 x Gain je Klasse
+                int cls539dV = clsBase539d[ti];
+                const unsigned char *uvp539d = uvBase539d + ti * 6;
+                const int idx539d[3] = {ia, ib, ic};
+                float g539d = gain539d[cls539dV];
+                ct->tex = TEX_AUTO539;
+                for (int k = 0; k < 3; k++) {
+                    float q539d = 1.0f / s_meshView[idx539d[k]][2];
+                    ct->stv[k][0] = ((float)uvp539d[k * 2] * (1.0f / 255.0f)) * q539d;
+                    ct->stv[k][1] = ((float)uvp539d[k * 2 + 1] * (1.0f / 255.0f)) * q539d;
+                    ct->qv[k] = q539d;
+                    if (cls539dV == 3 || (cls539dV == 2 && t->r < 170)) { // 539d: Rot/Creme aus Klasse (Flaechenfarbe dunkel/grau)
+                        float f539d = vcBase539 ? (float)vcBase539[idx539d[k]] : 255.0f;
+                        float bR = cls539dV == 3 ? 188.0f : 238.0f;
+                        float bG = cls539dV == 3 ? 34.0f : 240.0f;
+                        float bB = cls539dV == 3 ? 30.0f : 242.0f;
+                        int vr = (int)(bR * scaleR * shade * f539d * g539d * 0.00392157f);
+                        int vg = (int)(bG * scaleG * shade * f539d * g539d * 0.00392157f);
+                        int vb = (int)(bB * scaleB * shade * f539d * g539d * 0.00392157f);
+                        ct->cv[k][0] = (uint8)(vr < 0 ? 0 : (vr > 255 ? 255 : vr));
+                        ct->cv[k][1] = (uint8)(vg < 0 ? 0 : (vg > 255 ? 255 : vg));
+                        ct->cv[k][2] = (uint8)(vb < 0 ? 0 : (vb > 255 ? 255 : vb));
+                    } else {
+                        int vr = (int)(ct->cv[k][0] * g539d + 0.5f);
+                        int vg = (int)(ct->cv[k][1] * g539d + 0.5f);
+                        int vb = (int)(ct->cv[k][2] * g539d + 0.5f);
+                        ct->cv[k][0] = (uint8)(vr > 255 ? 255 : vr);
+                        ct->cv[k][1] = (uint8)(vg > 255 ? 255 : vg);
+                        ct->cv[k][2] = (uint8)(vb > 255 ? 255 : vb);
+                    }
+                }
+            }
         } else {
             float nv[3];
             nv[0] = NV[0][0] * nx + NV[0][1] * ny + NV[0][2] * nz;
@@ -35222,6 +35258,7 @@ static void tex502RegisterBase(void) {
     tex502Desc[TEX_TP].kind = TEX502_K_TPLOGO; // Expand + Filialschrift
     tex502RegisterPal(TEX_WAND, 1024, 256, (const unsigned char *)kWandbildPal, 256, 3,
                       kWandbildIdx, GS_PSM_8, 1); // 539a: PAL8 gepinnt, affine Rampe (gen_wandbild_pal8.py)
+    tex502RegisterPal(TEX_AUTO539, 256, 128, (const unsigned char *)kAuto539Pal, 256, 3, kAuto539Idx, GS_PSM_8, 1); // 539d Fahrzeug-Detailatlas (Graurampe), gepinnt
     tex502RegisterCustom(TEX_FELT, 128, 128, tex502FillUnused, 0);
     tex502Desc[TEX_FELT].kind = TEX502_K_FELT;
 #ifdef TEX502_HAS_LEX
