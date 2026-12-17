@@ -395,6 +395,7 @@ static int hpcmSkipBlock(HpcmDec *d) {
 #include "feat_518g1.h" // 518g1 HOOK: Fahrkamera weiches Nachziehen + Orbit
 #include "feat_518df.h" // 518df HOOK: Kanal-Abbruch per Bewegung (518d) + Zielwarnung-Einblendung (518f)
 #include "feat_518bc.h" // 518bc HOOK: weicher Steuerdialog (518c) + Sprint (518b)
+#include "feat_527.h" // 527 HOOK: Ego-Umsehen (Kurve/Raten) + Lauftempo mit Traegheit
 #include "feat_518.h" // 518a-SCHULTERKAMERA HOOK: freie Kamera, kamerarelativ laufen
 #include "feat_512.h" // 512-MENUE-HUD HOOK: Warteschlange, Umbruch, Zonen, Verlauf
 #include "gta_ps2_gfx_guardrails_posts.h" // PORT-DRESSING
@@ -857,7 +858,7 @@ static void advance481(Actor481 *a, float dx, float dy, float yaw, float oldYaw,
     float k = sat481(dt*13.0f);
     a->turn += (sat481(0.5f + dyaw/(6.0f*dt))*2-1-a->turn)*k;
     float speed = dist / dt;
-    float target = dist > 0.0003f ? 0.44f + 0.56f*sat481(speed/3.4f) : 0;
+    float target = dist > 0.0003f ? 0.55f + 0.45f*sat481(speed/6.0f) : 0; // 527: Bezug Sprinttempo 6,0 statt Alt-Gehen 3,4
     a->amp += (target-a->amp)*k;
     a->run += ((run < 0 ? sat481((speed-2.1f)*0.65f) : run)-a->run)*sat481(dt*8);
     a->gesture = gesture;
@@ -867,7 +868,9 @@ static void advance481(Actor481 *a, float dx, float dy, float yaw, float oldYaw,
         a->localY = (dx*c+dy*sn)/dist;
     }
     // Half-stride in mm. The support foot moves linearly against root travel.
-    a->stride = (359.0f + 65.0f*a->run)*a->amp;
+    a->stride = 260.0f + 90.0f*speed; // 527: halbe Schrittlange waechst mit dem Tempo (Gehen ~395 mm, Sprint ~780 mm)
+    if (a->stride > 780.0f) a->stride = 780.0f; // 527: Deckel
+    a->stride *= sat481(a->amp*1.6f); // 527: im Stand (amp=0) Fuesse zusammen statt gespreizt
     if (ground && dist > 0.0003f) {
         float step = dist*1570.79633f/(a->stride < 200 ? 200 : a->stride);
         a->phase += step > 1.5f ? 1.5f : step;
@@ -2846,8 +2849,9 @@ static const float kTagesY[6] = {-4.5f, 4.0f, 4.5f, 0.5f, 6.0f, -4.5f};
 static float kWeekSeconds = 480.0f;   // one game week (CFG: steuer_woche_sek)
 static float cfgDaySeconds = 1800.0f; // voller 24h-Tag: 60 Echtsekunden je Spielstunde (CFG: tag_dauer_sek)
 static float cfgGoalSeconds = 360.0f; // min. Verweildauer eines Ziels (CFG: ziel_dauer_sek)
-static float cfgWalkTempo = 3.4f;    // Gehen in m/s, ruhig (CFG: lauf_tempo)
-static float cfgSprintTempo = kH518bcSprintTempo; // 518b Sprinttempo (CFG: sprint_tempo; ein Lua-Wert wuerde weiter ueberschreiben)
+static float cfgWalkTempo = k527JogTempo;    // 527: Joggen bei Vollausschlag (CFG: lauf_tempo); Gehen 1,5 m/s bei halbem Ausschlag
+static float cfgSprintTempo = k527SprintTempo; // 527: Sprinten 6,0 m/s (CFG: sprint_tempo; ein Lua-Wert wuerde weiter ueberschreiben)
+static float cfgKopfwippen = 1.0f; // 527b: Kopfwippen an=1/aus=0 (CFG: kopfwippen; Standard an, Amplitude wie 527)
 static int kCaregiverHireCost = 30;
 static int kAssignCost = 5;           // papers wage per assignment
 static int cfgIncomePerResident = 2;  // slow-start income every 10 s
@@ -8962,6 +8966,7 @@ static void loadCheckpoint() {
     tanzActive = false; tanzTimer = 0.0f; // 482-RESET: Tanz-Event ruhig (Taenzer an Heimat, s. NPC-Loop)
     msgTtl = 0.0f; // 482-RESET: keine Alt-Meldung ueber dem Neustart
     viewPitch = -0.03f; // 482-RESET: Blickhoehe neutral
+    h527Reset(&g527); // 527-RESET: Lauf-Tempo, Blickraten und FOV neutral
     stamina = 1.0f; // 482-RESET: Sprint-Ausdauer voll
     if (playerMeshIdx >= 0 && playerMeshIdx < numCpuMeshes)
         cpuMeshes[playerMeshIdx].hidden = 0; // 482-RESET: Figur sichtbar (auch wenn im Bulli gespeichert)
@@ -9503,7 +9508,7 @@ static void computeCameraPos(float eye[3], float tgt[3]) {
         return;
     }
     // 1:1-Skala GTA-PS2-Weitgefuehl: Fuss dist 4,30 Auge 2,02 Ziel 1,68; Bulli dist 8,40 Auge 3,40 Ziel 1,30.
-    float bob = sinf(walkPhase) * 0.025f * swingAmp;
+    float bob = sinf(walkPhase) * 0.015f * swingAmp * cfgKopfwippen; // 527: Kopfwippen sehr klein (vorher 0,025); 527b: CFG-Schalter
     float cp = cosf(viewPitch);
     if (drivingBulli) {
         float cyaw = h518g1CamYaw518(bulliYaw, bulliLook); // 518g1
@@ -9708,8 +9713,8 @@ static void poseViewModels(const float eye[3], const float tgt[3], float elapsed
     U[2] = R[0] * F[1] - R[1] * F[0];
     hideViewModels();
 
-    float bobU = sinf(walkPhase * 2.0f) * 0.008f * swingAmp;
-    float bobR = cosf(walkPhase) * 0.007f * swingAmp;
+    float bobU = sinf(walkPhase * 2.0f) * 0.005f * swingAmp * cfgKopfwippen; // 527: Viewmodel-Wippen kleiner; 527b: CFG-Schalter
+    float bobR = cosf(walkPhase) * 0.004f * swingAmp * cfgKopfwippen; // 527/527b
     if (paperChannelNpc >= 0 || tagesChannel >= 0 || potatoChannel || seminarChannel >= 0) {
         bobU += sinf(elapsed * 7.0f) * 0.012f; // Arbeits-Hueftschwung am Kanal
         bobR += cosf(elapsed * 9.0f) * 0.008f;
@@ -21068,7 +21073,7 @@ static bool luaBroken = false;
 static long luaBudget = 0;
 static const char *kLuaBuiltin =
     "CFG={woche_sekunden=480,steuer_woche_sek=480,tag_dauer_sek=1800,"
-    "ziel_dauer_sek=360,lauf_tempo=3.4,sprint_tempo=5.9," // 518bc-r2 A2: Builtin-Sprint wie kH518bcSprintTempo
+    "ziel_dauer_sek=360,lauf_tempo=3.0,sprint_tempo=6.0,kopfwippen=1," // 527/527b: Builtin wie k527JogTempo/k527SprintTempo/kopfwippen an (518bc-r2 A2)
     "wochengeld_pro_bewohner=2,betreuer_kosten=30,"
     "zuweisungs_kosten=5,beschwerde_antwort=10,beschwerde_zahlen=18,"
     "anzeige_zahlen=30,bankkredit_limit=30,bankkredit_an=true,"
@@ -21192,6 +21197,8 @@ static void luaReadCfg(void) {
     cfgWalkTempo = (float)luaCfgNum("lauf_tempo", 1.0, 6.0, cfgWalkTempo);
     cfgSprintTempo = (float)luaCfgNum("sprint_tempo", 1.0, 9.0, cfgSprintTempo);
     if (cfgSprintTempo < cfgWalkTempo) cfgSprintTempo = cfgWalkTempo;
+    if (cfgSprintTempo > k527SprintMaxTempo) cfgSprintTempo = k527SprintMaxTempo; // 527: Sprintdeckel 6,5 m/s
+    cfgKopfwippen = (float)luaCfgNum("kopfwippen", 0, 1, cfgKopfwippen); // 527b: 0 = Kopfwippen aus
     kCaregiverHireCost = (int)luaCfgNum("betreuer_kosten", 0, 100000, kCaregiverHireCost);
     kAssignCost = (int)luaCfgNum("zuweisungs_kosten", 0, 100000, kAssignCost);
     cfgIncomePerResident = (int)luaCfgNum("wochengeld_pro_bewohner", 0, 1000, cfgIncomePerResident);
@@ -24860,6 +24867,7 @@ static void subDoBlackout() {
     int kitchen = (rand() % 2) == 0 ? 1 : 0;
     playerX = kitchen ? kTagesX[2] : kTagesX[5];
     playerY = kitchen ? kTagesY[2] : kTagesY[5];
+    g527.vx = g527.vy = 0.0f; g527.lx = playerX; g527.ly = playerY; g527.init = 1; // 527-H1: Nah-Teleport (Blackout) loescht Resttempo
     if (drivingBulli) { drivingBulli = false; bulliSpeed = 0.0f; }
     dayClock += 60.0f * (24.0f / cfgDaySeconds);
     if (dayClock >= 24.0f) dayClock -= 24.0f;
@@ -25514,6 +25522,7 @@ static void updateGame(float dt, float elapsed) {
         if(pressed & (uint32)sk::PADCROSS) audioTone(1);
         hideViewModels();
         updateMainMenu(pressed);
+        g527.vx = g527.vy = g527.yawRate = g527.pitchRate = 0.0f; // 527-H1: Freeze loescht Traegheit/Blickraten (FOV rampt beim Resume zurueck)
         return;
     }
     if (intro479>0) {
@@ -25620,6 +25629,7 @@ static void updateGame(float dt, float elapsed) {
             printf("pause closed\n");
             fflush(stdout);
         }
+        g527.vx = g527.vy = g527.yawRate = g527.pitchRate = 0.0f; // 527-H1: Freeze loescht Traegheit/Blickraten (FOV rampt beim Resume zurueck)
         return;
     }
     gameClock += dt;
@@ -25725,6 +25735,7 @@ static void updateGame(float dt, float elapsed) {
             if (complaintCount > 0) openComplaintBanner();
             else flushPending();
         }
+        g527.vx = g527.vy = g527.yawRate = g527.pitchRate = 0.0f; // 527-H1: Freeze loescht Traegheit/Blickraten (FOV rampt beim Resume zurueck)
         return; // mandatory message first, then play on
     }
     if (taxSoft518bc) { // 518c: weicher Steuerdialog: Eingabe ans Fenster, Welt laeuft weiter (Figur steht via jumpBound)
@@ -25939,18 +25950,30 @@ static void updateGame(float dt, float elapsed) {
     // down. Centered stick (righty == 0 after the deadzone) holds
     // the pitch calmly; the clamp prevents flipping over.
     {   // 518a: 3. Person = freie Schulterkamera (rechter Stick dreht nur die
-        // Kamera, die Figur bleibt stehen); Ego und Bulli bleiben unveraendert.
+        // Kamera, die Figur bleibt stehen); 527: Umsehen mit weicher Kurve,
+        // eigenen Raten (Ego 105, 3. Person 100 Grad/s) und leichter
+        // Glaettung. Die Totzone (20 % radial) liefert directPadPair;
+        // h527Curve gibt den weichen Anfang.
+        float yawMax527 = thirdPerson ? k527ThirdYawRad : k527EgoYawRad;
         float keyYaw518 = 0.0f;
-        if (sk::keys[sk::KEY_LEFT]) keyYaw518 += 1.9f;
-        if (sk::keys[sk::KEY_RIGHT]) keyYaw518 -= 1.9f;
+        if (sk::keys[sk::KEY_LEFT]) keyYaw518 += yawMax527;
+        if (sk::keys[sk::KEY_RIGHT]) keyYaw518 -= yawMax527;
+        float tgtYawRate527 = -h527Curve(sk::pad.rightx) * yawMax527 + keyYaw518;
+        if (tgtYawRate527 > yawMax527) tgtYawRate527 = yawMax527; // 527b W1: Stick+Pfeil gleiche Richtung nicht doppelt
+        if (tgtYawRate527 < -yawMax527) tgtYawRate527 = -yawMax527;
+        if (drivingBulli) { g527.yawRate = 0.0f; g527.pitchRate = 0.0f; }
+        else g527.yawRate = h527SmoothRate(g527.yawRate, tgtYawRate527, dt, k527LookSmoothRate);
         float pyaw518 = playerYaw;
-        h518SyncCam(&g518Cam, playerX, playerY, playerYaw, sk::pad.rightx,
-                    keyYaw518, dt, thirdPerson ? 1 : 0, drivingBulli ? 1 : 0,
-                    aiming ? 1 : 0, &pyaw518); // aiming = Wert vom Vorjahr-Frame
+        h518SyncCam(&g518Cam, playerX, playerY, playerYaw, -g527.yawRate * 0.5f,
+                    0.0f, dt, thirdPerson ? 1 : 0, drivingBulli ? 1 : 0,
+                    aiming ? 1 : 0, &pyaw518); // aiming = Vorjahr; -Rate/2 ersetzt rightx (Sync: yaw -= rightx*2*dt)
         playerYaw = pyaw518;
     }
     if (!drivingBulli) {
-        viewPitch -= sk::pad.righty * 1.7f * dt;
+        float pitchMax527 = thirdPerson ? k527ThirdPitchRad : k527EgoPitchRad; // 527: vertikal 70 Grad/s
+        float tgtPitchRate527 = h527Curve(sk::pad.righty) * pitchMax527;
+        g527.pitchRate = h527SmoothRate(g527.pitchRate, tgtPitchRate527, dt, k527LookSmoothRate);
+        viewPitch -= g527.pitchRate * dt; // 527: geglaettet statt 1,7 rad/s linear
         viewPitch = clampf(viewPitch, -kPitchMax, kPitchMax);
     } else {
         viewPitch = -0.06f; // Verfolgerkamera faellt auf computeCameraPos (Bulli-Zweig)
@@ -26150,24 +26173,56 @@ static void updateGame(float dt, float elapsed) {
     if (!sprinting && stamina > stamBefore518) { float subRegenF = subSt.fatigueT > 0.0f ? 0.65f : (subSt.smokeT > 0.0f ? 0.8f : 1.0f); stamina = stamBefore518 + (stamina - stamBefore518) * subRegenF; } // SUBSTANCE: Kippe/Kette daempft Ausdauer-Regen
     float pStepX = 0.0f, pStepY = 0.0f;
     float startX481 = playerX, startY481 = playerY; // 392-WAND HOOK: Laufschritt fuer Teilschritte unten
-    if (moving && !drivingBulli && entering489<0) {
-        float mvYaw518 = thirdPerson ? h518CamYaw(playerYaw) : playerYaw; // 518a: kamerarelativ laufen
-        float c = cosf(mvYaw518), s = sinf(mvYaw518);
-        float spd = sprinting ? cfgSprintTempo : cfgWalkTempo; // ruhiges Tempo zu Fuss (CFG lauf_tempo/sprint_tempo)
-        if (sprinting && subSt.smokeT > 0.0f) spd *= 0.9f; // SUBSTANCE: Kippe -10% Sprint
-        if (sprinting && subSt.hangoverT > 0.0f && spd > 4.4f) spd = 4.4f; // SUBSTANCE: Kater-Sprintdeckel 4,4
-        if (playerBunnyBoostT > 0.0f) // Bunny-Hop-Kette: Tempo faellt nicht auf dem Boden ein
-            spd *= 1.0f + 0.12f * (float)playerBunnyChain;
-        // forward (c, s), right (s, -c) wie der Renderer (viewRight):
-        // Stick rechts (strafe > 0) muss bildschirmrechts laufen.
-        pStepX = (c * fwd + s * strafe) * spd * dt;
-        pStepY = (s * fwd - c * strafe) * spd * dt;
-        if (subStageNow() >= 3) { pStepX += sinf(gameClock * 11.0f) * 0.12f * spd * dt; pStepY += cosf(gameClock * 9.0f) * 0.12f * spd * dt; } // SUBSTANCE: Steuerungsrauschen Stufe 3+
-        if (subStageNow() >= 2) { float lat518 = sinf(gameClock * 0.8f) * 0.3f * dt; pStepX += s * lat518; pStepY += -c * lat518; } // SUBSTANCE: Laufdrift 0,3 m/s
-        if (pStepX * pStepX + pStepY * pStepY > 0.00000001f) // 518a: Figur dreht weich zur Laufrichtung
-            playerYaw = h518TurnToward(playerYaw, atan2f(pStepY, pStepX), dt, 9.0f);
-        playerX += pStepX;
-        playerY += pStepY;
+    {   // 527: Traegheit statt Soforttempo. Zieltempo aus dem Stick-Betrag
+        // (halb = Gehen 1,5, voll = Joggen 3,0, L3 voll = Sprinten 6,0 m/s);
+        // die Ist-Geschwindigkeit naehert sich an (Anlauf 90 % in ~0,28 s,
+        // Bremsen 90 % in ~0,21 s): kein Sofortstopp, kein Eisrutschen.
+        if (drivingBulli || jumpBound || entering489>=0) {
+            g527.vx = 0.0f; g527.vy = 0.0f; // 527: kein Nachlaufen in Dialog/Fahrt/Einstieg
+        } else {
+            float mvYaw518 = thirdPerson ? h518CamYaw(playerYaw) : playerYaw; // 518a: kamerarelativ laufen
+            float c = cosf(mvYaw518), s = sinf(mvYaw518);
+            if (g527.init) { // 527: Teleport (>3 m seit letztem Frame) -> Tempo faellt weg
+                float tjx = playerX - g527.lx, tjy = playerY - g527.ly;
+                if (tjx*tjx + tjy*tjy > 9.0f) { g527.vx = 0.0f; g527.vy = 0.0f; }
+            }
+            float tgtSpd527 = h527TargetSpeed(len, sprinting ? 1 : 0, cfgWalkTempo, cfgSprintTempo);
+            tgtSpd527 *= h527DirFactor(fwd, strafe, len); // 527b: seitwaerts/rueckwaerts ~80 % vor dem Traegheitsschritt; Substanz-Deckel danach unveraendert
+            if (sprinting && subSt.smokeT > 0.0f) tgtSpd527 *= 0.9f; // SUBSTANCE: Kippe -10% Sprint (527-Merge V37)
+            if (sprinting && subSt.hangoverT > 0.0f && tgtSpd527 > 4.4f) tgtSpd527 = 4.4f; // SUBSTANCE: Kater-Sprintdeckel 4,4 (527-Merge V37)
+            if (playerBunnyBoostT > 0.0f) { // Bunny-Hop-Kette: kleiner Restbonus, Deckel 6,5
+                tgtSpd527 *= 1.0f + 0.06f * (float)playerBunnyChain;
+                if (tgtSpd527 > k527SprintMaxTempo) tgtSpd527 = k527SprintMaxTempo;
+            }
+            if (sprinting && subSt.hangoverT > 0.0f && tgtSpd527 > 4.4f) tgtSpd527 = 4.4f; // 527b W2: Kater-Deckel bleibt nach Bunny hart
+            float tx527 = 0.0f, ty527 = 0.0f;
+            if (moving && len > 0.0001f) { // forward (c, s), right (s, -c) wie der Renderer
+                float inv527 = 1.0f / len;
+                tx527 = (c * fwd + s * strafe) * inv527 * tgtSpd527;
+                ty527 = (s * fwd - c * strafe) * inv527 * tgtSpd527;
+            }
+            float curSpd527 = sqrtf(g527.vx*g527.vx + g527.vy*g527.vy);
+            float tgtTot527 = sqrtf(tx527*tx527 + ty527*ty527);
+            int brake527 = (!moving || tgtTot527 < curSpd527 * 0.98f) ? 1 : 0;
+            h527VelStep(&g527, tx527, ty527, dt, brake527);
+            pStepX = g527.vx * dt;
+            pStepY = g527.vy * dt;
+            float noiseBasis527 = len > 0.05f ? tgtSpd527 / len : tgtSpd527; // 527b W3: Rausch-Basis ohne Stick-Betrag (V37-Paritaet)
+            if (moving && subStageNow() >= 3) { pStepX += sinf(gameClock * 11.0f) * 0.12f * noiseBasis527 * dt; pStepY += cosf(gameClock * 9.0f) * 0.12f * noiseBasis527 * dt; } // SUBSTANCE: Steuerungsrauschen Stufe 3+ (527-Merge V37)
+            if (moving && subStageNow() >= 2) { float lat518 = sinf(gameClock * 0.8f) * 0.3f * dt; pStepX += s * lat518; pStepY += -c * lat518; } // SUBSTANCE: Laufdrift 0,3 m/s (527-Merge V37)
+            if (pStepX * pStepX + pStepY * pStepY > 0.00000001f) // 518a: Figur dreht weich zur Laufrichtung
+                playerYaw = h518TurnToward(playerYaw, atan2f(pStepY, pStepX), dt, 9.0f);
+            playerX += pStepX;
+            playerY += pStepY;
+        }
+        g527.lx = playerX; g527.ly = playerY; g527.init = 1; // 527: Basis fuer naechsten Frame
+    }
+    {   // 527: Sprint-FOV sanft +5 Grad, nur zu Fuss und nur bei echtem Tempo
+        float vel527 = sqrtf(g527.vx*g527.vx + g527.vy*g527.vy);
+        float tgtFov527 = (!drivingBulli && sprinting && vel527 > 3.5f) ? k527FovSprint : k527FovBase;
+        if (g527.fov < 1.0f) g527.fov = k527FovBase;
+        g527.fov = h527SmoothRate(g527.fov, tgtFov527, dt, 3.5f);
+        if (camera) camera->setFOV(g527.fov, 640.0f / 448.0f);
     }
     {   // Bewegungsnachweis fuer Pad-Tests (Emulator-Log/Screenshots)
         static float movedLogX = 0.0f, movedLogY = 0.0f;
@@ -26236,8 +26291,8 @@ static void updateGame(float dt, float elapsed) {
     }
     Actor481 *hero481 = actor481(playerMeshIdx);
     if (hero481) {
-        float dx = moving && !drivingBulli ? playerX-startX481 : 0;
-        float dy = moving && !drivingBulli ? playerY-startY481 : 0;
+        float dx = !drivingBulli ? playerX-startX481 : 0; // 527: Animationsdelta folgt auch dem Auslauf beim Bremsen
+        float dy = !drivingBulli ? playerY-startY481 : 0;
         advance481(hero481, dx, dy, playerYaw, cpuMeshes[playerMeshIdx].yaw,
                    dt, sprinting && moving ? 1 : 0, playerGrounded, 0);
         walkPhase = hero481->phase;

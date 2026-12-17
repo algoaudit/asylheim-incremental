@@ -14,7 +14,7 @@
 #include <math.h>
 
 // --- 518b: Sprint -----------------------------------------------------------
-static const float kH518bcSprintTempo = 5.9f;      // m/s (vorher 4,4)
+static const float kH518bcSprintTempo = 5.9f;      // m/s (vorher 4,4); 527b W6: nur noch Altstand pV30r_main liest ihn, Schiffsweg nutzt k527SprintTempo
 static const float kH518bcSprintDrainSek = 6.5f;   // Ausdauer-Vorrat beim Sprinten
 static const float kH518bcStaminaRegenLauf = 0.38f; // je Sekunde beim Gehen
 static const float kH518bcStaminaRegenStand = 0.5f; // je Sekunde im Stand
