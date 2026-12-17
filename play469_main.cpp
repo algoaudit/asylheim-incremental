@@ -11473,7 +11473,7 @@ static void buildBahnhof522d4(const VillageBuilding *b) {
     const float W = 12.0f, D = 11.9f, wallH = 8.21f, gap = 1.8f, wt = 0.35f;
     RGBA wall = makeColor(b->wr, b->wg, b->wb);
     RGBA wallB = makeColor(b->wr * 84 / 100, b->wg * 84 / 100, b->wb * 84 / 100);
-    RGBA roofA = makeColor(170, 98, 76), roofB = makeColor(146, 82, 64);
+    RGBA roofB = makeColor(74, 78, 90); // 522e: anthrazit wie Hauptdach (DOP)
     f.box(0, 0, -0.06f, W, D, 0.08f, makeColor(196, 192, 178), TEX_STONE, -1, 1, 0); // Boden
     float segW = (W - gap) * 0.5f;
     // Ostwand (+v, Bahnsteigseite) mit Tuerluecke.
@@ -11487,26 +11487,77 @@ static void buildBahnhof522d4(const VillageBuilding *b) {
     // Giebelwaende N/S (u -/+).
     f.wall(-W * 0.5f, 0, wt, D, wallH, wall, wallB, TEX_PLASTER);
     f.wall(W * 0.5f, 0, wt, D, wallH, wall, wallB, TEX_PLASTER);
-    // Fenster warm: Ost/West je zwei, Giebel je eins.
-    for (int s2 = -1; s2 <= 1; s2 += 2) {
-        f.box(-3.2f, s2 * (D * 0.5f + 0.22f), 1.0f, 1.15f, 0.08f, 1.25f, makeColor(255, 196, 105), -1, -1, 0, 1);
-        f.box(3.2f, s2 * (D * 0.5f + 0.22f), 1.0f, 1.15f, 0.08f, 1.25f, makeColor(255, 196, 105), -1, -1, 0, 1);
-        f.box(s2 * (W * 0.5f + 0.22f), 0, 1.0f, 0.08f, 1.15f, 1.25f, makeColor(255, 196, 105), -1, -1, 0, 1);
+    // 522e: Fassade mit Sockel, Gesims und Fenstern mit Zargen
+    // (Kirchen-Sprache): Erdgeschoss Ost/West gerahmt, Obergeschoss
+    // Scheiben, Giebel Erdgeschoss + Dachfenster im Prisma. Glas warm
+    // (402: tags Glas, nachts teils beleuchtet). Sockel Ost/West in
+    // zwei Segmenten je Seite (Tuerluecken frei).
+    {
+        RGBA trim522e = makeColor(92, 76, 58);
+        RGBA sock522e = makeColor(100, 94, 84);
+        RGBA glas522e = makeColor(255, 196, 105);
+        for (int s2 = -1; s2 <= 1; s2 += 2) {
+            float so522e = s2 * (D * 0.5f + 0.205f);
+            f.box(-3.55f, so522e, 0.0f, 5.3f, 0.16f, 0.55f, sock522e, TEX_STONE, TEX_STONE, 4, 0);
+            f.box(3.55f, so522e, 0.0f, 5.3f, 0.16f, 0.55f, sock522e, TEX_STONE, TEX_STONE, 4, 0);
+            f.box(s2 * (W * 0.5f + 0.205f), 0, 0.0f, 0.16f, D + 0.40f, 0.55f, sock522e, TEX_STONE, TEX_STONE, 4, 0);
+            f.box(0, s2 * (D * 0.5f + 0.195f), wallH - 0.30f, W + 0.35f, 0.12f, 0.22f, sock522e, -1, TEX_STONE, 0, 0); // Gesims Langseiten
+            for (int s3 = -1; s3 <= 1; s3 += 2) {
+                f.box(s3 * 3.45f, s2 * (D * 0.5f + 0.20f), 1.05f, 1.30f, 0.10f, 1.55f, trim522e, -1, -1, 0, 0); // Zarge EG
+                f.box(s3 * 3.45f, s2 * (D * 0.5f + 0.26f), 1.15f, 1.10f, 0.08f, 1.35f, glas522e, -1, -1, 0, 1); // Scheibe EG
+                f.box(s3 * 2.4f, s2 * (D * 0.5f + 0.20f), 4.65f, 1.00f, 0.08f, 1.25f, glas522e, -1, -1, 0, 1); // Scheibe OG
+                f.box(s3 * 4.9f, s2 * (D * 0.5f + 0.20f), 4.65f, 1.00f, 0.08f, 1.25f, glas522e, -1, -1, 0, 1);
+            }
+            f.box(s2 * (W * 0.5f + 0.22f), 0, 1.0f, 0.08f, 1.15f, 1.35f, glas522e, -1, -1, 0, 1); // Giebel EG
+            f.box(s2 * (W * 0.5f), 0, 9.05f, 0.08f, 0.80f, 0.95f, glas522e, -1, -1, 0, 1); // Giebel Dachfenster
+        }
+        // Tuerzargen Ost (Bahnsteigtuer): zwei Pfosten + Sturzleiste.
+        f.box(-1.05f, D * 0.5f + 0.10f, 0.0f, 0.14f, 0.30f, 2.50f, trim522e, -1, -1, 0, 0);
+        f.box(1.05f, D * 0.5f + 0.10f, 0.0f, 0.14f, 0.30f, 2.50f, trim522e, -1, -1, 0, 0);
+        f.box(0, D * 0.5f + 0.10f, 2.50f, 2.24f, 0.30f, 0.14f, trim522e, -1, -1, 0, 0);
     }
     // Decke + Leuchten.
     f.box(0, 0, wallH - 0.08f, W - 0.1f, D - 0.1f, 0.10f, makeColor(206, 198, 180), -1, -1, 0, 0);
     f.box(-2.5f, 0, wallH - 0.33f, 1.7f, 0.55f, 0.10f, makeColor(255, 214, 140), -1, -1, 0, 1);
     f.box(2.5f, 0, wallH - 0.33f, 1.7f, 0.55f, 0.10f, makeColor(255, 214, 140), -1, -1, 0, 1);
-    // Gestuftes Satteldach, First 11,14 m (Anstieg 2,93 m).
-    float sT = 0.977f;
-    f.box(0, 0, wallH, W + 0.5f, D * 0.82f, sT, roofA, TEX_ROOF, -1, 7, 0);
-    f.box(0, 0, wallH + sT, W + 0.3f, D * 0.58f, sT, roofB, TEX_ROOF, -1, 7, 0);
-    f.box(0, 0, wallH + 2.0f * sT, W + 0.1f, D * 0.34f, sT, roofA, TEX_ROOF, -1, 7, 0);
-    f.box(0, 0, wallH + 3.0f * sT, W + 0.1f, 0.28f, 0.10f, makeColor(96, 82, 70), -1, -1, 0, 0);
-    for (int i = 0; i < 3; i++) {
-        float gw = D - 0.6f - i * 1.6f;
-        f.box(W * 0.5f + 0.12f, 0, wallH + i * sT, 0.2f, gw, sT, wallB, -1, TEX_PLASTER, 0, 0);
-        f.box(-W * 0.5f - 0.12f, 0, wallH + i * sT, 0.2f, gw, sT, wallB, -1, TEX_PLASTER, 0, 0);
+    // 522e: Echtes Satteldach statt Box-Treppe: Giebelprisma
+    // (Pattern 8, emitGable412 wie bei PAK-Hausern) + zwei geneigte
+    // Dachplatten + Firstkasten. First 11,14 m, Traufe 8,21 m (LoD2),
+    // Ueberstand Traufe/Giebel 0,60/0,65 m. Dach anthrazit (DOP:
+    // dunkles Schieferdach) als Vertexfarbe ohne Textur (TEX_ROOF
+    // bliebe durch die 497-Kompensation immer rot).
+    {
+        int gn522e = f.box(0, 0, wallH, W - 0.10f, D - 0.24f, 2.60f, wall, -1, TEX_PLASTER, 8, 0);
+        if (gn522e >= 0) cpuBoxes[gn522e].rad += 0.65f; // 412: Spitzecken im Cull-Radius
+        float eaveV522e = D * 0.5f + 0.60f, eaveZ522e = wallH - 0.26f;
+        float ridgeZ522e = 11.14f;
+        float slope522e = sqrtf(eaveV522e * eaveV522e + (ridgeZ522e - eaveZ522e) * (ridgeZ522e - eaveZ522e));
+        float cosA522e = eaveV522e / slope522e, sinA522e = (ridgeZ522e - eaveZ522e) / slope522e;
+        for (int s2 = -1; s2 <= 1; s2 += 2) {
+            float cen522e[3];
+            float px522e, py522e;
+            f.pt(0, s2 * eaveV522e * 0.5f, px522e, py522e);
+            cen522e[0] = px522e; cen522e[1] = py522e;
+            cen522e[2] = (ridgeZ522e + eaveZ522e) * 0.5f;
+            float axA522e[3] = {f.c, f.s, 0.0f};
+            float axB522e[3], axN522e[3];
+            if (s2 > 0) { // Osthang: Achse hangabwaerts (+v), Normale ost/oben
+                axB522e[0] = -f.s * cosA522e; axB522e[1] = f.c * cosA522e; axB522e[2] = -sinA522e;
+                axN522e[0] = -f.s * sinA522e; axN522e[1] = f.c * sinA522e; axN522e[2] = cosA522e;
+            } else { // Westhang: Achse hangaufwaerts, Normale west/oben
+                axB522e[0] = -f.s * cosA522e; axB522e[1] = f.c * cosA522e; axB522e[2] = sinA522e;
+                axN522e[0] = f.s * sinA522e; axN522e[1] = -f.c * sinA522e; axN522e[2] = cosA522e;
+            }
+            int sn522e = appendCpuBox(cen522e, axA522e, axB522e, axN522e,
+                                      (W + 1.30f) * 0.5f, slope522e * 0.5f, 0.07f, 0.0f,
+                                      s2 > 0 ? makeColor(86, 90, 102) : makeColor(74, 78, 90));
+            if (sn522e >= 0) {
+                cpuBoxes[sn522e].pattern = 0;
+                cpuBoxes[sn522e].texTop = -1; cpuBoxes[sn522e].texSide = -1;
+                if (s_curHouse357 >= 0) s_boxHouse[sn522e] = (short)s_curHouse357;
+            }
+        }
+        f.box(0, 0, ridgeZ522e - 0.10f, W + 1.34f, 0.34f, 0.22f, makeColor(54, 58, 68), -1, -1, 0, 0); // Firstkasten
     }
     // Haupttuer Ost (Bahnsteig): Scharnier u=-gap/2 bei v=+D/2.
     float hx, hy; f.pt(-gap * 0.5f, D * 0.5f, hx, hy);
@@ -11517,9 +11568,9 @@ static void buildBahnhof522d4(const VillageBuilding *b) {
     // Stationsschilder Ost/West (Slot 20 = BAHNHOF HESEPE).
     for (int s2 = -1; s2 <= 1; s2 += 2) {
         float vv = s2 * (D * 0.5f + 0.30f);
-        f.box(0, vv, 3.95f, 3.4f, 0.12f, 0.7f, makeColor(238, 240, 236), -1, -1, 0, 0);
+        f.box(0, vv, 3.92f, 4.6f, 0.12f, 0.88f, makeColor(238, 240, 236), -1, -1, 0, 0); // 522e: Schildband groesser
         float sx3, sy3; f.pt(0, s2 * (D * 0.5f + 0.40f), sx3, sy3);
-        addSignQuad(20, sx3, sy3, 4.30f, 2.6f, 0.55f, s2 > 0 ? ANG + 1.57080f : ANG - 1.57080f);
+        addSignQuad(20, sx3, sy3, 4.36f, 3.8f, 0.70f, s2 > 0 ? ANG + 1.57080f : ANG - 1.57080f); // 522e
     }
     // Innenraum (Slot-7-Muster gedreht): Schalter Ost, Baenke, Fahrplan.
     // Schalter an der Nordwand (u=-W/2): Osttuer -> Raummitte -> Westtuer frei.
@@ -11530,10 +11581,8 @@ static void buildBahnhof522d4(const VillageBuilding *b) {
     int bn;
     bn = f.box(-3.2f, 0.5f, 0, 2.0f, 0.55f, 0.55f, makeColor(140, 120, 92), TEX_WOOD, TEX_WOOD, 0, 0);
     if (bn >= 0) d4Wall482[bn] = 1;
-    f.box(-3.2f, 0.22f, 0.55f, 2.0f, 0.10f, 0.5f, makeColor(140, 120, 92), TEX_WOOD, TEX_WOOD, 0, 0);
     bn = f.box(3.2f, 0.5f, 0, 2.0f, 0.55f, 0.55f, makeColor(140, 120, 92), TEX_WOOD, TEX_WOOD, 0, 0);
     if (bn >= 0) d4Wall482[bn] = 1;
-    f.box(3.2f, 0.22f, 0.55f, 2.0f, 0.10f, 0.5f, makeColor(140, 120, 92), TEX_WOOD, TEX_WOOD, 0, 0);
     f.box(3.2f, -D * 0.5f + 0.24f, 0.95f, 3.0f, 0.1f, 1.2f, makeColor(248, 248, 244), -1, -1, 0, 0); // 522d4-A2: aus West-Tuer-Achse
     f.box(-3.2f, D * 0.5f - 0.28f, 2.15f, 0.7f, 0.1f, 0.7f, makeColor(255, 214, 140), -1, -1, 0, 1); // 522d4-A2: aus Ost-Tuer-Achse
     // Zugang West: Vorplatz + Weg zur Strasse (DOP-Pfad).
@@ -11555,12 +11604,22 @@ static void buildBahnhof522d4(const VillageBuilding *b) {
     st.box(0, 0, 3.15f, 10.2f, 2.7f, 0.14f, makeColor(116, 122, 134), TEX_ROOF, TEX_METAL, 0, 0);
     float wx2, wy2; st.pt(0.0f, -0.6f, wx2, wy2);
     addMeshInst(MESH_BENCH, wx2, wy2, 0.25f, ANG, 1.9f, 1.9f, 1.1f, 165, 140, 105, 58.0f);
+    // 522e: zweite Bank suedlich + Stationsschilder unter dem
+    // Wartehallen-Dach (beidseitig entlang der Gleisachse lesbar).
+    {
+        float bx522e, by522e; st.pt(18.0f, -0.6f, bx522e, by522e);
+        addMeshInst(MESH_BENCH, bx522e, by522e, 0.25f, ANG, 1.9f, 1.9f, 1.1f, 165, 140, 105, 58.0f);
+        float hNx, hNy, hSx, hSy;
+        st.pt(-4.6f, 0, hNx, hNy); st.pt(4.6f, 0, hSx, hSy);
+        addSignQuad(20, hNx, hNy, 2.90f, 2.2f, 0.45f, 1.57080f);
+        addSignQuad(20, hSx, hSy, 2.90f, 2.2f, 0.45f, -1.57080f);
+    }
     // Haltepunkt-Stele HES-02 mit Stationsschild beidseitig.
     addBox(341.0f, -395.5f, 0.25f, 0.12f, 0.12f, 2.9f, makeColor(92, 96, 100));
     if (lastCpuBoxIdx >= 0 && lastCpuBoxIdx < MAX_CPU_BOXES) d4Wall482[lastCpuBoxIdx] = 1; // Stele markiert
-    addBox(341.0f, -395.5f, 2.45f, 0.10f, 1.7f, 0.55f, makeColor(23, 58, 107));
-    addSignQuad(20, 341.06f, -395.5f, 2.73f, 1.5f, 0.32f, 1.57080f);
-    addSignQuad(20, 340.94f, -395.5f, 2.73f, 1.5f, 0.32f, -1.57080f);
+    addBox(341.0f, -395.5f, 2.40f, 0.10f, 2.1f, 0.65f, makeColor(23, 58, 107)); // 522e: Stele-Schildtafel groesser
+    addSignQuad(20, 341.06f, -395.5f, 2.72f, 1.9f, 0.45f, 0.0f); // 522e: zur Tafel gedreht (Normalen +-x)
+    addSignQuad(20, 340.94f, -395.5f, 2.72f, 1.9f, 0.45f, 3.14159f); // 522e
 }
 
 static void buildVillageBuilding(const VillageBuilding *b) {
