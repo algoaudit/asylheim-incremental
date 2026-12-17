@@ -11,3 +11,5 @@ Die maßgeblichen Abfragen stehen in fetch477.py und rels.py.
 Aufbereitung und Geometrieänderungen stehen in world477.py und map477.py.
 Bei Weitergabe diese Quellen, den Datenstand und die Lizenz mitliefern.
 Der handgebaute Spielkern, Figuren und Aufgaben sind keine OSM-Objekte.
+Pistole: Quaternius Ultimate Guns (M1911), CC0 1.0
+Messer: Quaternius Knife, CC0 1.0

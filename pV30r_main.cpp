@@ -32,12 +32,12 @@ static void hud486Marker(int, float, float, bool);
 static void hud480Objective(const char *, const char *, float);
 #include "scene_tweaks.h" // GUI-Werte (gui/gui_server.py): Boden + 10 Zonen
 #define ASYLHEIM_WORLD477 1
-#include "pV42_village_data.h" // Dorfwelt Hesepe: Gebaeudetabelle (village.json)
-#include "pV42_textures_embedded_v2.h" // Prozedurale Texturen 128x128/64 Farben, 10 Slots (tools/build_textures_v3.py)
-#include "pV42_meshes_embedded.h"
+#include "pV43_village_data.h" // Dorfwelt Hesepe: Gebaeudetabelle (village.json)
+#include "pV43_textures_embedded_v2.h" // Prozedurale Texturen 128x128/64 Farben, 10 Slots (tools/build_textures_v3.py)
+#include "pV43_meshes_embedded.h"
 #include "audio_sfx_v2.h" // 36 echte CC0-3D-Modelle, mm-Shorts Z-up (tools/convert_meshes_ps2.py)
 #include "p486_signs.h" // 256x256-Atlas mit 16 lesbaren Schildern (tools/gen_signs_atlas.py)
-#include "pV42_logos_embedded.h" // 428: KSK/TP-Nahlogos 256x64 (apply_428.py)
+#include "pV43_logos_embedded.h" // 428: KSK/TP-Nahlogos 256x64 (apply_428.py)
 static const unsigned kTelefonSamples=115281; // 485, original recording at 22050 Hz
 #include "voice_pcm.h" // Deutsche Sprachbank: 43 Clips (Missionen, Story, NPCs), 8-Bit-Packung // Telefon-Sprache PCM 22050/16/1 (audio_src/erzeuge_sprache.sh)
 //397-CODEC-BEGIN (Decoder hpcm.h, Format: FORMAT.md)
@@ -405,7 +405,7 @@ static int hpcmSkipBlock(HpcmDec *d) {
 #include "gta_ps2_gfx_hero_polish.h" // PORT-DRESSING // Anti-Aliased-Schrift 256x128, proportional (tools/gen_ps2_font.py)
 #include "gta_ps2_gfx_postfx_p42.h" // GTA-PS2-GFX-P42-POSTFX HOOK: GTA sun lens flare, golden-hour / night vignette & lens rain droplets (max. 18 quads)
 #include "gta_ps2_gfx_streetlife_p19.h" // GTA-PS2-GFX-P19-STREETLIFE HOOK: Strassenleben Pfeiler 19 (Adapter unten)
-#include "pV42_gta_dorf_alltag.h" // 396-ALLTAG HOOK: Dorfleben an bestehenden Zielen (Adapter unten)
+#include "pV43_gta_dorf_alltag.h" // 396-ALLTAG HOOK: Dorfleben an bestehenden Zielen (Adapter unten)
 #include "leben494.h" // 494-LEBEN HOOK: Ambient-Verkehr/Fuss/Tiere (reine Logik)
 #include "routeleben465.h" // 465-ROUTELEBEN HOOK: FRIDA am Suedring-Aussenweg (Adapter unten)
 #include "gta_ps2_gfx_biergarten_park_p40.h" // GTA-PS2-GFX-P40-BIERGARTEN-PARK HOOK: Anleger/Biergarten/Park/Litfasssaeulen Pfeiler 40 (Adapter unten)
@@ -423,7 +423,7 @@ static int hpcmSkipBlock(HpcmDec *d) {
 #include "gta_ps2_photo_polish.h"
 #include "gta_gambling_den.h" // Illegales Gluecksspiel: ASYLANTEN-CASINO-Den (150 Boxen, TEX_FELT) // GTA-ACTIVE-HUD-PHOTO HOOK: Postkarten-/Sucher-Rahmen + Live-Lichtvorschau
 #include "gta_mob_mentality.h" // GTA-MOB HOOK: Asylanten-Meute Regeln (Adapter unten)
-#include "pV42_gta_dorf_mission394.h" // 394-DORFMISSION: erste Nebenmission (reine Logik)
+#include "pV43_gta_dorf_mission394.h" // 394-DORFMISSION: erste Nebenmission (reine Logik)
 static Dorf394State dorf394State; // 394-DORFMISSION: fluechtig; Done-Bit in milestoneMask
 static float intro479=0, left479=0, limit479=240;
 static int route479=0; // 0 bereit, 1 Markt, 2 Hof, 3 bezahlt
@@ -825,11 +825,17 @@ static void hausBelegNote357(int bIdx, const char *src, float x, float y) { // 3
 #endif // 372-BELEG
 }
 static int playerMeshIdx = -1;
+static int pistolMesh526 = -1, pistolEgo526 = -1; // 526a: CC0-M1911 (Quaternius Ultimate Guns, CC0 1.0, MESH_PISTOL526) in der Hand
+static int knifeMesh526 = -1, knifeEgo526 = -1; // 526c: CC0-Messer (Quaternius Knife, CC0 1.0, MESH_KNIFE526) in der Hand
+static void posePistol526(); // 526a: 3rd-Person-Pistole an die FK-Spielerhand, Definition unten
+static void poseKnife526(); // 526c: 3rd-Person-Messer an die FK-Spielerhand, Definition unten
 // 481-FIGUR: one independent pose per character, including street and village walkers.
 struct Actor481 {
     float phase, amp, run, turn, localX, localY, stride, gesture;
     float air, land, board, hit, fall;
 };
+static void handRightFK526(const CpuMeshInst *mi, const Actor481 *a, float work,
+                           float &hx, float &hy, float &hz, float &foreElev); // 526a Definition unten
 static Actor481 actors481[96];
 static int actorCount481;
 static float poseDt481;
@@ -2586,6 +2592,7 @@ struct Npc {
     float startleX, startleY;
     int weaponCpu;
     int weaponCpuB, weaponCpuC; // R13: Lauf vorn + Holzgriff (Weltwaffe dreiteilig)
+    int weaponMesh526; // 526a: CC0-Pistolenmesh an der FK-Hand (Beamte)
     int indicatorCpu;          // alert light above officers' heads
     // Tax papers (residents) and caregiver/tax-officer work targets.
     char name[12];
@@ -2632,6 +2639,7 @@ static int pumpWall488[2]={-1,-1},pumpFirst488[2],pumpEnd488[2];
 static RGBA paint488[2][7]; // V22 R3-H7: Stuetze mitfassen
 static bool shotgun488,spade488;
 static bool clear488(float,float,float,float,int=-1);
+static bool p504LosExact504(float,float,float,float); // 526b Fwd (Definition unten, unbudgetiert exakt)
 static void react488(int,float,float,float);
 extern int fx500Alive;
 extern int fx500StatSpawn, fx500StatBlast, fx500StatMuzzle, fx500StatImpact;
@@ -2669,6 +2677,10 @@ static int cfgPreisSchlaeger = 40;
 static int baumarktWaffSel = 0;   // 0 = Messer, 1 = Schlaeger (D-Pad horizontal am Baumarkt)
 static float weaponSwingT = 0.0f;
 static float weaponSwingCd = 0.0f;
+// 526b: ausstehender Nahkampf-Schwung (Treffer erst in der Schwungmitte);
+// vor cbtResetLive deklariert, damit Laden den Pending-Timer loescht (H1).
+static float meleePendT526 = 0.0f;
+static int meleePendSlot526 = 0, meleePendKind526 = 0, meleePendQual526 = 1;
 static float vmAimBlend = 0.0f;
 static float vmRecoilT = 0.0f;
 static float vmMuzzleT = 0.0f;   // Muendungsblitz-Zeit nach dem Schuss
@@ -2716,7 +2728,7 @@ static void cbtResetLive() { // Kampf/Shop ruhig (Laden, Bout-Ende, Neustart)
     cbtBoutActive = false; cbtBoutNpc = -1; cbtBoutMode = 0; cbtNpcActT = 0.0f;
     cbtPlayerBleedStacks = 0; cbtPlayerBleedT = 0.0f;
     williShopOpen = false; williSel = CBT_KNIFE;
-    weaponSwingT = 0.0f; weaponSwingCd = 0.0f;
+    weaponSwingT = 0.0f; weaponSwingCd = 0.0f; meleePendT526 = 0.0f; // 526b H1: kein Phantom-Schwung nach Laden
 }
 // ---- Item-Inventar (zweiter Tab im Pause-Panel, START oeffnet):
 // 13 zaehlbare Items. Besen/Knoblauch sind Werkzeuge und bleiben im
@@ -6647,21 +6659,67 @@ static void meleeSwing() {
         audioTone(2);
         return;
     }
-    float viewYaw518r2 = thirdPerson ? h518CamYaw(playerYaw) : playerYaw; // 518a-r2 A1: Nahkampf trifft, was die Kamera sieht (Ego unveraendert)
-    float fx = cosf(viewYaw518r2), fy = sinf(viewYaw518r2);
+    // 526b (Ronnie-Vorlage geprueft, ohne dessen printf): Schwung buchen,
+    // Treffer erst in der Schwungmitte (meleeResolve526/Tick) statt im
+    // Druckframe. Cooldown mindestens 0,26 s.
+    {
+        CbtStrike preview526 = cbtResolveStrike(equippedSlot, kindIdx, cbtStamina, quality, 0.0f, 0, 0);
+        weaponSwingCd = preview526.cooldown < 0.26f ? 0.26f : preview526.cooldown;
+        weaponSwingT = 0.32f;
+        cbtGapT = 0.0f;
+        cbtStamina -= preview526.stamCost;
+        if (cbtStamina < 0.0f) cbtStamina = 0.0f;
+        if (equippedSlot == CBT_TASER)
+            cbtElektroCharge = cbtElectroStep(cbtElektroCharge, 0.0f, 1);
+        float delay526 = 0.12f;
+        if (equippedSlot == CBT_KNIFE) delay526 = kindIdx == CBT_SLASH ? 0.14f : 0.08f;
+        else if (isBox) delay526 = kindIdx == CBT_JAB ? 0.10f : kindIdx == CBT_CROSS ? 0.12f : kindIdx == CBT_HOOK ? 0.15f : 0.18f;
+        else if (equippedSlot == CBT_BAT) delay526 = 0.16f;
+        else if (equippedSlot == CBT_CROWBAR) delay526 = 0.18f;
+        else if (equippedSlot == CBT_TASER) delay526 = 0.06f;
+        meleePendT526 = delay526;
+        meleePendSlot526 = equippedSlot; meleePendKind526 = kindIdx; meleePendQual526 = quality;
+    }
+    return;
+}
+static void meleeResolve526() {
+    int equippedSlot = meleePendSlot526;
+    int kindIdx = meleePendKind526;
+    int quality = meleePendQual526;
+    bool isBox = equippedSlot == CBT_FIST || equippedSlot == CBT_RING;
+    // 526b: Trefferkugel um die Faust statt Kamera-Kegel (518-Kamera-Yaw
+    // wich von der Figuren-/Schlagrichtung ab) und ohne 504-Budget-Defer
+    // (leeres LOS-Budget markierte Ziele als blockiert = Schlag ins Leere).
+    // Reichweiten: Faust Zentrum bis ~1,10 m, Messer bis ~1,30 m (Aufgabe
+    // 0,8-1,0 / 1,0-1,2 m plus Figur-Radius 0,30 m); Header-Reichweite
+    // (1,25-1,55 m) bleibt Schaden-Grenze und wird von der Kugel nie
+    // ueberschritten. Alle stehenden Figuren: Koerperhoehe (Bodenebene).
+    float viewYaw526 = playerYaw;
+    float fx = cosf(viewYaw526), fy = sinf(viewYaw526);
+    bool isKnife526 = equippedSlot == CBT_KNIFE;
+    float fistFwd = isKnife526 ? 0.55f : 0.45f;
+    float fistR = isKnife526 ? 0.45f : 0.35f;
+    float fistX = playerX + fx * fistFwd, fistY = playerY + fy * fistFwd;
     int best = -1;
-    float bestD = 2.1f; // Suchradius; die Waffen-Reichweite entscheidet der Header
+    float bestFd = 1e9f;
     for (int i = 0; i < numNpcs; i++) {
         Npc *n = &npcs[i];
         if (n->offStage || n->dead) continue;
-        if (n->kind == NPC_RESIDENT && !n->joined) continue;
         float dx = n->curX - playerX, dy = n->curY - playerY;
         float d = sqrtf(dx * dx + dy * dy);
-        if (d < 0.3f || d > 2.1f || d >= bestD) continue;
-        if ((dx * fx + dy * fy) / d < 0.35f) continue;   // nur vor dem Spieler
-        if (fabsf(dx*fy-dy*fx)>.52f+.28f*d || !clear488(playerX,playerY,n->curX,n->curY)) continue;
-        bestD = d;
+        if (d < 0.15f || d > 2.2f) continue;
+        if ((dx * fx + dy * fy) / d < 0.25f) continue; // vor der Figur
+        float fdx = n->curX - fistX, fdy = n->curY - fistY;
+        float fd = sqrtf(fdx * fdx + fdy * fdy);
+        if (fd > fistR + 0.30f || fd >= bestFd) continue;
+        if (!p504LosExact504(playerX, playerY, n->curX, n->curY)) continue; // exakt, ohne Budget
+        bestFd = fd;
         best = i;
+    }
+    float bestD = 99.0f;
+    if (best >= 0) {
+        float bdx = npcs[best].curX - playerX, bdy = npcs[best].curY - playerY;
+        bestD = sqrtf(bdx * bdx + bdy * bdy);
     }
     int meleeHunt525 = -1; // 525: synthetische Einsatz-Figur im Nahkampf
     float npcBestD525 = bestD; // 525c: NPC-Distanz getrennt merken (bzw. 2.1 ohne Treffer)
@@ -6674,7 +6732,7 @@ static void meleeSwing() {
         float d=sqrtf(dx*dx+dy*dy);
         if(d<0.3f || d>2.1f || d>=huntBestD525) continue;
         if((dx*fx+dy*fy)/d<0.35f) continue;
-        if(fabsf(dx*fy-dy*fx)>.52f+.28f*d || !clear488(playerX,playerY,hx,hy)) continue;
+        if(fabsf(dx*fy-dy*fx)>.52f+.28f*d || !p504LosExact504(playerX,playerY,hx,hy)) continue; // 526b: exakt wie NPC-Ziele
         meleeHunt525=w; huntBestD525=d;
     }
     // 525c: stehen NPC und Einsatzfigur beide im Kegel, gilt das naehere Ziel
@@ -6685,20 +6743,17 @@ static void meleeSwing() {
     int boutTarget = (cbtBoutActive && best >= 0 && best == cbtBoutNpc) ? 1 : 0;
     int tgtGuard = (boutTarget && npcs[best].boxGuardT > 0.0f) ? 1 : 0;
     int tgtParry = (tgtGuard && npcs[best].boxGuardT > 0.72f) ? 1 : 0;
+    // 526b: 10 cm Bewegungs-Gnade (Ziel trat im Schwung einen Schritt).
     CbtStrike st = cbtResolveStrike(equippedSlot, kindIdx, cbtStamina,
-                                    quality, (best >= 0 || meleeHunt525 >= 0) ? bestD : 99.0f,
+                                    quality, (best >= 0 || meleeHunt525 >= 0) ? (bestD > 0.10f ? bestD - 0.10f : 0.0f) : 99.0f,
                                     tgtGuard, tgtParry);
+    // 526b+V36 (529): nur die Modifikatoren aus V36 uebernehmen.
+    // Die Schwung-Buchung (Cooldown/Stamina/Taser) bleibt in
+    // meleeSwing (preview526); hier nicht doppelt buchen.
     { float whiffP = subWhiffChance(subStageNow()); // SUBSTANCE: Stufe 3 taumelt (20% Whiff), Mut steckt im Schaden
       if (whiffP > 0.0f && !st.whiff && subRollPct(&subSt) < (int)(whiffP * 100.0f)) st.whiff = 1;
       if (!st.whiff) { st.dmg *= subMeleeFactor(&subSt); // RAZOR: ab 3 Schnitten Mut +10% nur Faust/Messer
         if (equippedSlot == CBT_FIST || equippedSlot == CBT_KNIFE) st.dmg *= razorMeleeFactor(&razorSt); } }
-    weaponSwingCd = st.cooldown < 0.26f ? 0.26f : st.cooldown;
-    weaponSwingT = 0.32f;
-    cbtGapT = 0.0f;
-    cbtStamina -= st.stamCost;
-    if (cbtStamina < 0.0f) cbtStamina = 0.0f;
-    if (equippedSlot == CBT_TASER)
-        cbtElektroCharge = cbtElectroStep(cbtElektroCharge, 0.0f, 1);
     if (isBox) {
         if (st.whiff || quality == CBT_Q_LATE) cbtComboIdx = 0;
         else cbtComboIdx++;
@@ -6711,6 +6766,19 @@ static void meleeSwing() {
         fflush(stdout);
         sfxPlay(SFX_STEP); // Schwung ins Leere: leises Wischen
         if (equippedSlot >= 1) mobAdapterProvoke(MOB_KIND_WEAPON, playerX, playerY, 1); // GTA-MOB: Waffe ohne Treffer geschwungen
+        // 526b: Beamte weichen dem Fehlschlag sichtbar zur Seite aus.
+        for (int i = 0; i < numNpcs; i++) {
+            Npc *n = &npcs[i];
+            if (n->offStage || n->dead || !(n->kind == NPC_POLICE || n->kind == NPC_SECURITY)) continue;
+            float dx = n->curX - playerX, dy = n->curY - playerY;
+            float d = sqrtf(dx * dx + dy * dy);
+            if (d < 0.4f || d > 2.2f || (dx * fx + dy * fy) / d < 0.2f) continue;
+            float sgn = (dx * fy - dy * fx) >= 0 ? 1.0f : -1.0f;
+            n->startled = true;
+            n->startleX = n->curX - fy * sgn * 0.7f;
+            n->startleY = n->curY + fx * sgn * 0.7f;
+            break;
+        }
         audioTone(0);
         return;
     }
@@ -6751,6 +6819,7 @@ static void meleeSwing() {
             s->ty += dy / d * push;
         }
         rn->hp -= dmg * 0.5f;
+        rn->atkCd = 0.8f; // 526b: kein sofortiger Gegenschlag im selben Moment
         if (st.hitKind == CBT_HIT_BLUNT || st.hitKind == CBT_HIT_SHARP)
             spawnBlood(rn->curX, rn->curY, 0.14f);
         showMsg(st.hitKind == CBT_HIT_SPARK ? "UNTER STROM GESETZT"
@@ -6801,6 +6870,7 @@ static void meleeSwing() {
         // verbluten/sterben, alle anderen fallen um und stehen spaeter
         // wieder auf. Messer-Blutung stapelt jetzt auf dem Ziel.
         rn->hp -= dmg;
+        rn->atkCd = 0.8f; rn->boxGuardT = 0.0f; // 526b: kein Sofort-Konter, Block gebrochen
         if (equippedSlot == CBT_KNIFE && st.bleedAdd > 0) {
             rn->bleedStacks = cbtBleedAddStacks(rn->bleedStacks, st.bleedAdd);
             rn->bleedT = cbtBleedSecondsForStacks(rn->bleedStacks);
@@ -6856,6 +6926,15 @@ static void meleeSwing() {
     if (hitKind < 0 && equippedSlot >= 1) mobAdapterProvoke(MOB_KIND_WEAPON, playerX, playerY, 1); // GTA-MOB fuchteln
     if (hitKind < 0) sfxPlay(SFX_STEP); // Schwung ins Leere: leises Wischen
     audioTone(0);
+}
+// 526b: Schwungmitten-Tick (einmal je Frame aus updateGame).
+static void meleePendTick526(float dt) {
+    if (meleePendT526 <= 0.0f) return;
+    if (drivingBulli) { meleePendT526 = 0.0f; return; } // 526b W3: kein Phantom im Fahrzeug
+    meleePendT526 -= dt;
+    if (meleePendT526 > 0.0f) return;
+    meleePendT526 = 0.0f;
+    meleeResolve526();
 }
 // Delivery points in the home (SQUARE): workshop bench, kitchen
 // counter, parking car west. Returns true when something delivered.
@@ -9424,6 +9503,11 @@ static void makeNpc(int kind, float x, float y, float yaw,
     n->phase = (float)numNpcs * 1.37f;
     // Only police/security carry a weapon (separate protection rules).
     n->armed = kind == NPC_POLICE || kind == NPC_SECURITY;
+    n->weaponMesh526 = -1; // 526a: CC0-Pistole folgt der FK-Hand (Pose unten)
+    if (n->armed) {
+        n->weaponMesh526 = addMeshInst(MESH_PISTOL526, x, y, 0.0f, yaw, 1.0f, 1.0f, 1.0f, 128, 128, 128, 75.0f);
+        if (n->weaponMesh526 >= 0 && n->weaponMesh526 < numCpuMeshes) cpuMeshes[n->weaponMesh526].hidden = 1;
+    }
     n->alert = 0.0f;
     n->startled = false;
     n->startleX = x; n->startleY = y;
@@ -9686,6 +9770,8 @@ static void computeCameraPos(float eye[3], float tgt[3]) {
 // Gesamtkosten bleiben weit unter der Frame-Zeit des Turbo-Pfads.
 static void hideViewModels() {
     for (int i = 0; i < 16; i++) hideCpuBox(vmCpu[i]); // R16
+    if (pistolEgo526 >= 0 && pistolEgo526 < numCpuMeshes) cpuMeshes[pistolEgo526].hidden = 1; // 526a
+    if (knifeEgo526 >= 0 && knifeEgo526 < numCpuMeshes) cpuMeshes[knifeEgo526].hidden = 1; // 526c
 }
 // Eine Viewmodel-Box: Mittelpunkt = Auge + F*of + R*or + U*ou, Achsen
 // um pitchA (F Richtung U) und yawA (F Richtung R) gedreht.
@@ -9816,14 +9902,29 @@ static void poseViewModels(const float eye[3], const float tgt[3], float elapsed
                  0.017f, 0.026f, 0.020f, skinD, -0.12f, 0.30f, true);
     } else if (equippedSlot == 1) {
         // Messer: Aermel + Manschette + Griffhand + dunkler Griff + Parierstange + Stahlklinge
+        // 526c: CC0-Messer-Mesh am Griff (Faust unten rechts, Stich-Hub im Schwung)
         float pt = 0.24f + swingP * 0.75f;
         float yw = -0.18f - swingP * 0.35f;
+        bool egoKnife526 = knifeEgo526 >= 0 && knifeEgo526 < numCpuMeshes;
+        if (egoKnife526) {
+            CpuMeshInst &pm = cpuMeshes[knifeEgo526];
+            float fh526 = sqrtf(F[0] * F[0] + F[1] * F[1]);
+            pm.x = eye[0] + F[0] * (rF + 0.030f) + R[0] * rR + U[0] * (rU + 0.005f);
+            pm.y = eye[1] + F[1] * (rF + 0.030f) + R[1] * rR + U[1] * (rU + 0.005f);
+            pm.z = eye[2] + F[2] * (rF + 0.030f) + R[2] * rR + U[2] * (rU + 0.005f);
+            pm.yaw = atan2f(F[1], F[0]) + 0.15f; // 526w: Klinge nach vorn, leicht zum Fadenkreuz eingedreht
+            pm.pitch = atan2f(F[2], fh526 < 1e-4f ? 1e-4f : fh526) + 0.12f + swingP * 0.55f; // 526w: Klinge vorn-oben aus der Faust
+            pm.roll = 0.0f;
+            pm.sx = pm.sy = pm.sz = 1.0f;
+            pm.secSt = 0; pm.lodProxy = 0; pm.hidden = 0;
+        }
         vmBoxSet(vmCpu[0], eye, F, R, U, sF, sR, sU, 0.115f, 0.032f, 0.030f,
                  sleeve, 0.42f, -0.45f, true);
         vmBoxSet(vmCpu[1], eye, F, R, U, rF - 0.052f, rR + 0.030f, rU - 0.038f,
                  0.022f, 0.027f, 0.025f, cuff, 0.42f, -0.45f, true);
-        vmBoxSet(vmCpu[2], eye, F, R, U, rF, rR, rU, 0.034f, 0.026f, 0.024f,
+        vmBoxSet(vmCpu[2], eye, F, R, U, rF, rR, rU, 0.034f, 0.026f, 0.030f,
                  skin, -0.10f + swingP * 0.65f, -0.25f, true);
+        if (!egoKnife526) {
         vmBoxSet(vmCpu[5], eye, F, R, U, rF + 0.025f, rR - 0.008f, rU + 0.016f,
                  0.052f, 0.012f, 0.014f, makeColor(54, 42, 34), pt, yw, true);
         vmBoxSet(vmCpu[6], eye, F, R, U, rF + 0.075f, rR - 0.016f, rU + 0.030f,
@@ -9832,6 +9933,7 @@ static void poseViewModels(const float eye[3], const float tgt[3], float elapsed
                  0.078f, 0.004f, 0.014f, makeColor(218, 224, 232), pt, yw, true);
         vmBoxSet(vmCpu[8], eye, F, R, U, rF + 0.238f, rR - 0.044f, rU + 0.074f,
                  0.024f, 0.003f, 0.008f, makeColor(238, 242, 248), pt + 0.08f, yw, true);
+        }
     } else if (equippedSlot == 2) {
         // Schlaeger: Aermel + Manschette + Griffhand + Tape-Griff + schlanker Holz-Baseballschlaeger
         float pt = 0.92f + swingP * 0.65f;
@@ -9922,16 +10024,35 @@ static void poseViewModels(const float eye[3], const float tgt[3], float elapsed
         }
     } else {
         // Dienstpistole 9mm: Zweihand-Griff + Griffstueck + Schlitten + Lauf + Korn
+        // 526a: CC0-M1911-Mesh an der Griffhand (unten rechts, nicht zentriert);
+        // Schrotflinten-Variante behaelt die Boxen unten.
         float pt = 0.05f + rec * 0.34f;
         float yw = -0.04f + aim * 0.04f;
-        vmBoxSet(vmCpu[0], eye, F, R, U, sF, sR, sU, 0.115f, 0.032f, 0.030f,
+        float gF = 0.60f + aim * 0.05f - rec * 0.03f;
+        float gR = 0.185f - aim * 0.105f + bobR * 0.8f + swayR * 0.8f;
+        float gU = -0.175f + aim * 0.085f + bobU * 0.8f + swayU * 0.8f + rec * 0.02f + relDip;
+        bool egoMesh526 = !shotgun488 && pistolEgo526 >= 0 && pistolEgo526 < numCpuMeshes;
+        if (egoMesh526) {
+            CpuMeshInst &pm = cpuMeshes[pistolEgo526];
+            float fh526 = sqrtf(F[0] * F[0] + F[1] * F[1]);
+            pm.x = eye[0] + F[0] * (gF + 0.025f) + R[0] * gR + U[0] * (gU + 0.018f);
+            pm.y = eye[1] + F[1] * (gF + 0.025f) + R[1] * gR + U[1] * (gU + 0.018f);
+            pm.z = eye[2] + F[2] * (gF + 0.025f) + R[2] * gR + U[2] * (gU + 0.018f);
+            pm.yaw = atan2f(F[1], F[0]) + 0.21f - aim * 0.07f; // 526w: Lauf nach vorn, leicht zum Fadenkreuz eingedreht
+            pm.pitch = atan2f(F[2], fh526 < 1e-4f ? 1e-4f : fh526) + rec * 0.28f - (1.0f - aim) * 0.10f;
+            pm.roll = 0.0f;
+            pm.sx = pm.sy = pm.sz = 1.0f;
+            pm.secSt = 0; pm.lodProxy = 0; pm.hidden = 0;
+        }
+        vmBoxSet(vmCpu[0], eye, F, R, U, egoMesh526 ? gF - 0.09f : sF, egoMesh526 ? gR + 0.11f : sR, egoMesh526 ? gU - 0.07f : sU, 0.115f, 0.032f, 0.030f,
                  sleeve, 0.42f, -0.45f, true);
-        vmBoxSet(vmCpu[1], eye, F, R, U, rF - 0.050f, rR + 0.026f, rU - 0.036f,
+        vmBoxSet(vmCpu[1], eye, F, R, U, egoMesh526 ? gF - 0.045f : rF - 0.050f, egoMesh526 ? gR + 0.045f : rR + 0.026f, egoMesh526 ? gU - 0.040f : rU - 0.036f,
                  0.020f, 0.025f, 0.024f, cuff, 0.42f, -0.45f, true);
-        vmBoxSet(vmCpu[2], eye, F, R, U, rF, rR, rU - 0.012f, 0.030f, 0.024f, 0.032f,
+        vmBoxSet(vmCpu[2], eye, F, R, U, egoMesh526 ? gF - 0.008f : rF, egoMesh526 ? gR : rR, egoMesh526 ? gU - 0.010f : rU - 0.012f, egoMesh526 ? 0.035f : 0.030f, egoMesh526 ? 0.028f : 0.024f, egoMesh526 ? 0.045f : 0.032f,
                  skin, 0.12f + rec * 0.25f, -0.15f, true);
-        vmBoxSet(vmCpu[3], eye, F, R, U, lF, lR, lU - 0.010f, 0.028f, 0.024f, 0.024f,
+        vmBoxSet(vmCpu[3], eye, F, R, U, egoMesh526 ? gF + 0.012f : lF, egoMesh526 ? gR - 0.028f : lR, egoMesh526 ? gU - 0.038f : lU - 0.010f, 0.028f, 0.024f, 0.028f,
                  skinD, 0.18f, 0.28f, true);
+        if (!egoMesh526) {
         // Griffstueck (schwarz)
         vmBoxSet(vmCpu[5], eye, F, R, U, rF + 0.008f, rR, rU - 0.022f,
                  0.022f, 0.015f, 0.044f, makeColor(28, 30, 36), -0.34f + rec * 0.22f, yw, true);
@@ -9959,6 +10080,18 @@ static void poseViewModels(const float eye[3], const float tgt[3], float elapsed
                      0.026f + 0.045f * mf, 0.018f + 0.032f * mf, 0.018f + 0.032f * mf,
                      makeColor(255, 214, 110), pt, yw, true);
             vmBoxSet(vmCpu[11], eye, F, R, U, rF + 0.195f+(shotgun488?.26f:0), rR - 0.002f, rU + 0.044f,
+                     0.050f + 0.055f * mf, 0.005f, 0.026f + 0.036f * mf,
+                     makeColor(255, 242, 196), pt, yw, true);
+            if (vmCpu[10] >= 0 && vmCpu[10] < numCpuBoxes) cpuBoxes[vmCpu[10]].glow = 1;
+            if (vmCpu[11] >= 0 && vmCpu[11] < numCpuBoxes) cpuBoxes[vmCpu[11]].glow = 1;
+        }
+        } else if (vmMuzzleT > 0.0f) { // 526a: Muendungsblitz an der Mesh-Muendung
+            float mf = vmMuzzleT / 0.07f;
+            if (mf > 1.0f) mf = 1.0f;
+            vmBoxSet(vmCpu[10], eye, F, R, U, gF + 0.200f, gR, gU + 0.113f,
+                     0.026f + 0.045f * mf, 0.018f + 0.032f * mf, 0.018f + 0.032f * mf,
+                     makeColor(255, 214, 110), pt, yw, true);
+            vmBoxSet(vmCpu[11], eye, F, R, U, gF + 0.220f, gR, gU + 0.113f,
                      0.050f + 0.055f * mf, 0.005f, 0.026f + 0.036f * mf,
                      makeColor(255, 242, 196), pt, yw, true);
             if (vmCpu[10] >= 0 && vmCpu[10] < numCpuBoxes) cpuBoxes[vmCpu[10]].glow = 1;
@@ -19496,6 +19629,17 @@ static void buildRoom() {
     playerFig = makeFigure(makeColor(58, 63, 74), makeColor(51, 82, 107),
                            makeColor(224, 172, 105), makeColor(224, 123, 36));
     playerMeshIdx = addCharMesh(&playerFig, playerX, playerY, playerYaw, makeColor(51, 82, 107));
+    // 526a: CC0-Pistole (Quaternius M1911, CC0 1.0; 190x133x34 mm, Griffursprung)
+    // als 3rd-Person- und Ego-Instanz; Pose je Bild in posePistol526/poseViewModels.
+    pistolMesh526 = addMeshInst(MESH_PISTOL526, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 1.0f, 1.0f, 128, 128, 128, 75.0f);
+    pistolEgo526 = addMeshInst(MESH_PISTOL526, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 1.0f, 1.0f, 128, 128, 128, 75.0f);
+    if (pistolMesh526 >= 0 && pistolMesh526 < numCpuMeshes) cpuMeshes[pistolMesh526].hidden = 1;
+    if (pistolEgo526 >= 0 && pistolEgo526 < numCpuMeshes) cpuMeshes[pistolEgo526].hidden = 1;
+    // 526c: CC0-Messer (Quaternius Knife, CC0 1.0; 240 mm, Griffursprung)
+    knifeMesh526 = addMeshInst(MESH_KNIFE526, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 1.0f, 1.0f, 128, 128, 128, 75.0f);
+    knifeEgo526 = addMeshInst(MESH_KNIFE526, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 1.0f, 1.0f, 128, 128, 128, 75.0f);
+    if (knifeMesh526 >= 0 && knifeMesh526 < numCpuMeshes) cpuMeshes[knifeMesh526].hidden = 1;
+    if (knifeEgo526 >= 0 && knifeEgo526 < numCpuMeshes) cpuMeshes[knifeEgo526].hidden = 1;
     buildingPlayer = false;
     playerCpuCount = numCpuBoxes - playerCpuStart;
     boxSpatialBootHook(); // GTA-PS2-BOX-SPATIAL-TURBO HOOK: Raumgitter ueber allen statischen Boxen (0..playerCpuStart-1), vor dynamischen Boxen
@@ -25996,6 +26140,7 @@ static void updateGame(float dt, float elapsed) {
     if (actionAnimT > 0.0f) actionAnimT -= dt;
     if (weaponSwingCd > 0.0f) weaponSwingCd -= dt;
     if (weaponSwingT > 0.0f) weaponSwingT -= dt;
+    meleePendTick526(dt); // 526b: Nahkampf-Treffer in der Schwungmitte
     if (hurt488>0) hurt488-=dt;
     if (cool488>0) cool488-=dt;
     for (int p=0;p<2;p++) if (burn488[p]>=0 && burn488[p]<4) burn488[p]+=dt;
@@ -28447,6 +28592,27 @@ static void updateGame(float dt, float elapsed) {
         if (n->kind == NPC_POLICE || n->kind == NPC_SECURITY) {
             float fx = cosf(n->yaw), fy = sinf(n->yaw);
             float rx = -fy, ry = fx;
+            // 526a: CC0-Pistole an der FK-Faust des Beamten statt Festoffset.
+            if (n->weaponMesh526 >= 0 && n->weaponMesh526 < numCpuMeshes) {
+                bool show526 = n->armed && !n->offStage && !n->dead;
+                CpuMeshInst &pm = cpuMeshes[n->weaponMesh526];
+                pm.hidden = show526 ? 0 : 1;
+                if (show526 && n->fig.meshIdx >= 0 && n->fig.meshIdx < numCpuMeshes) {
+                    const CpuMeshInst &mi = cpuMeshes[n->fig.meshIdx];
+                    Actor481 *aNpc = actor481(n->fig.meshIdx);
+                    float workNpc = aNpc ? (aNpc->gesture * (1.0f - aNpc->amp) + sinf(aNpc->phase) * 0.55f * aNpc->amp) : 0.0f;
+                    float hx, hy, hz, foreElev;
+                    handRightFK526(&mi, aNpc, workNpc, hx, hy, hz, foreElev);
+                    pm.x = hx + fx * 0.015f; pm.y = hy + fy * 0.015f; pm.z = hz + 0.005f;
+                    pm.yaw = n->yaw;
+                    float p = foreElev * 0.55f + 0.38f;
+                    if (p > 0.12f) p = 0.12f; else if (p < -0.85f) p = -0.85f;
+                    pm.pitch = p; pm.roll = 0.0f;
+                    pm.sx = pm.sy = pm.sz = 1.0f; pm.secSt = 0; pm.lodProxy = 0;
+                    hideCpuBox(n->weaponCpu); hideCpuBox(n->weaponCpuB); hideCpuBox(n->weaponCpuC);
+                }
+            }
+            if (!(n->weaponMesh526 >= 0 && n->weaponMesh526 < numCpuMeshes)) {
             poseWeaponBox(n->weaponCpu,
                           n->curX + fx * 0.50f + rx * 0.42f,
                           n->curY + fy * 0.50f + ry * 0.42f,
@@ -28459,6 +28625,7 @@ static void updateGame(float dt, float elapsed) {
                           n->curX + fx * 0.36f + rx * 0.42f,
                           n->curY + fy * 0.36f + ry * 0.42f,
                           1.00f, n->yaw, 0.07f, 0.06f, 0.14f, n->armed);
+            }
             if (n->indicatorCpu >= 0 && n->indicatorCpu < numCpuBoxes) {
                 CpuBox *b = &cpuBoxes[n->indicatorCpu];
                 b->cen[0] = n->curX; b->cen[1] = n->curY; b->cen[2] = 2.18f;
@@ -28474,7 +28641,12 @@ static void updateGame(float dt, float elapsed) {
             }
         } }
     }
-    if (thirdPerson && !drivingBulli && equippedSlot == 3 && playerHasWeapon) {
+    if (pistolMesh526 >= 0 && pistolMesh526 < numCpuMeshes) cpuMeshes[pistolMesh526].hidden = 1; // 526a: je Bild neu zeigen
+    if (knifeMesh526 >= 0 && knifeMesh526 < numCpuMeshes) cpuMeshes[knifeMesh526].hidden = 1; // 526c: je Bild neu zeigen
+    if (thirdPerson && !drivingBulli && equippedSlot == 3 && playerHasWeapon && !shotgun488) {
+        hideCpuBox(playerWeaponCpu); hideCpuBox(playerWeaponCpuB); hideCpuBox(playerWeaponCpuC);
+        posePistol526(); // 526a: CC0-M1911 (190 mm) an der FK-Hand statt Weltboxen
+    } else if (thirdPerson && !drivingBulli && equippedSlot == 3 && playerHasWeapon) {
         float fx = cosf(playerYaw), fy = sinf(playerYaw);
         float rx = -fy, ry = fx;
         if (playerWeaponCpu >= 0 && playerWeaponCpu < numCpuBoxes)
@@ -28511,6 +28683,9 @@ static void updateGame(float dt, float elapsed) {
                           playerY + fy * 0.14f + ry * 0.32f,
                           0.90f, playerYaw, 0.07f, 0.06f, 0.15f, true);
         }
+    } else if (thirdPerson && !drivingBulli && equippedSlot == 1 && knifeMesh526 >= 0 && knifeMesh526 < numCpuMeshes) {
+        hideCpuBox(playerWeaponCpu); hideCpuBox(playerWeaponCpuB); hideCpuBox(playerWeaponCpuC);
+        poseKnife526(); // 526c: CC0-Messer an der FK-Faust (Klinge laengs Unterarm)
     } else if (thirdPerson && !drivingBulli && equippedSlot == 1) {
         float fx = cosf(playerYaw), fy = sinf(playerYaw);
         float rx = -fy, ry = fx;
@@ -32455,6 +32630,103 @@ static void gait388DeformVert(int vi, float *lx, float *ly, float *lz) {
     *lz = z - gait388DropMm;
 }
 
+// 526a: rechte Hand/Unterarm aus derselben FK wie der 388-Gang
+// (gait388Begin/gait388DeformVert, nur rechte Armkette; Ronnie-Ansatz
+// figureHandRight31 geprueft und auf die echten Mesh-Knochen
+// verfeinert: Faustmitte = Ellbogen + 72% zum Fingerspitzenpunkt
+// Ruhe (260.5, 79, 730.5) mm -> Ruheanker (258, 62.5, 868.3) mm,
+// statt Handgelenk-Punkt). Ergebnis: Welt-Handpunkt + Unterarm-
+// Winkel (0 = vorwaerts horizontal, -pi/2 = haengend).
+static void handRightFK526(const CpuMeshInst *mi, const Actor481 *a, float work,
+                           float &hx, float &hy, float &hz, float &foreElev) {
+    float ampN = a ? a->amp : 0.0f, run = a ? a->run : 0.0f, psi = a ? a->phase : 0.0f;
+    float seed = (float)mi->actor481 * 1.73f;
+    float recoil = a && a->hit > 0 ? a->hit : sat481(-mi->pitch * 2.7f);
+    float falling = a && a->fall > 0 ? a->fall : sat481(mi->pitch * 0.74f);
+    float idle = sinf(gameClock * 1.83f + seed);
+    float crouch = (a ? a->land * 0.68f + a->board * 0.82f : 0.0f) + falling * 0.45f;
+    float tuck = (a ? a->air : 0.0f) * (0.62f + 0.38f * sat481(playerJumpZ * 1.8f));
+    float pump = (0.82f + 0.42f * run) * work * (1.0f - ampN + ampN * (a ? a->localY : 1.0f));
+    float brace = 0.39f * crouch + 0.57f * recoil + 0.32f * falling;
+    float aphiR = pump + 0.61f * tuck + brace + (a ? 0.71f * a->board : 0.0f) - 0.036f * idle;
+    float bend = 0.13f + (0.16f + 0.63f * run) * ampN + 0.55f * tuck + 0.43f * recoil;
+    float elbR = bend + 0.22f * work;
+    float wrist = work * 0.17f + 0.13f * (a ? a->air : 0.0f) + 0.28f * (a ? a->board : 0.0f);
+    float leanTan = (0.058f + 0.12f * run) * ampN * (a ? a->localY : 1.0f) + 0.21f * crouch - 0.32f * recoil + 0.09f * tuck;
+    float swayMm = 21.0f * ampN * cosf(psi) + 63.0f * (a ? a->turn : 0.0f) + 24.0f * recoil;
+    float dropMm = (36.0f + 19.0f * run) * ampN * sinf(psi) * sinf(psi) + 112.0f * crouch * crouch;
+    float lx = 258.0f, ly = 62.5f, lz = 868.3f; // Faustmitte Ruhe (mm)
+    if (lz < 878.0f) ly += -wrist; // wie gait388DeformVert Klasse 8 (Vorversatz)
+    float sA = sinf(aphiR), cA = cosf(aphiR);
+    gait388RotYZ(&ly, &lz, gait388ShoLy, gait388ShoLz, sA, cA);
+    float elbMovY, elbMovZ;
+    gait388MovePiv(gait388ShoLy, gait388ShoLz, gait388ElbLy, gait388ElbLz, sA, cA, &elbMovY, &elbMovZ);
+    gait388RotYZ(&ly, &lz, elbMovY, elbMovZ, sinf(elbR), cosf(elbR));
+    ly += (lz - gait388HipLz) * leanTan;
+    float wgt = (lz - 850.0f) * 0.001111111f;
+    if (wgt < 0.0f) wgt = 0.0f; else if (wgt > 1.0f) wgt = 1.0f;
+    lx += swayMm * wgt;
+    lz -= dropMm;
+    float sx = 0.001f * mi->sz, sy = 0.001f * mi->sy, sz = 0.001f * mi->sz; // CHAR_FULL scl[0]=sz (Emit)
+    float ex = lx * sx, ey = ly * sy, ez = lz * sz;
+    float cy = cosf(mi->yaw), syv = sinf(mi->yaw);
+    hx = mi->x - syv * ex + cy * ey;
+    hy = mi->y + cy * ex + syv * ey;
+    hz = mi->z + ez;
+    foreElev = atan2f(lz - elbMovZ, ly - elbMovY);
+}
+// 526a: Spieler-Pistole an die FK-Faust (Griffursprung des Meshes =
+// Griffmitte; Abstand Faustpunkt<->Griff < 3 cm je Haltung).
+static void posePistol526() {
+    if (pistolMesh526 < 0 || pistolMesh526 >= numCpuMeshes) return;
+    if (playerMeshIdx < 0 || playerMeshIdx >= numCpuMeshes) return;
+    const CpuMeshInst &mi = cpuMeshes[playerMeshIdx];
+    Actor481 *a = actor481(playerMeshIdx);
+    float hx, hy, hz, foreElev;
+    handRightFK526(&mi, a, gaitPoseSwing388, hx, hy, hz, foreElev);
+    CpuMeshInst &pm = cpuMeshes[pistolMesh526];
+    float fwdx = cosf(playerYaw), fwdy = sinf(playerYaw);
+    pm.x = hx + fwdx * 0.015f; pm.y = hy + fwdy * 0.015f; pm.z = hz + 0.005f;
+    pm.yaw = playerYaw;
+    if (aiming) {
+        float fh = sqrtf(viewFwd[0] * viewFwd[0] + viewFwd[1] * viewFwd[1]);
+        pm.pitch = atan2f(viewFwd[2], fh < 1e-4f ? 1e-4f : fh);
+    } else {
+        float p = foreElev * 0.55f + 0.38f;
+        if (p > 0.12f) p = 0.12f; else if (p < -0.85f) p = -0.85f;
+        pm.pitch = p;
+    }
+    pm.roll = 0.0f;
+    pm.sx = pm.sy = pm.sz = 1.0f;
+    pm.secSt = 0; pm.lodProxy = 0; pm.hidden = 0;
+}
+// 526c: Spieler-Messer an die FK-Faust (Griffursprung = Griffmitte;
+// Klinge laengs Unterarmachse, im Schwung Hub nach vorn).
+static void poseKnife526() {
+    if (knifeMesh526 < 0 || knifeMesh526 >= numCpuMeshes) return;
+    if (playerMeshIdx < 0 || playerMeshIdx >= numCpuMeshes) return;
+    const CpuMeshInst &mi = cpuMeshes[playerMeshIdx];
+    Actor481 *a = actor481(playerMeshIdx);
+    float hx, hy, hz, foreElev;
+    handRightFK526(&mi, a, gaitPoseSwing388, hx, hy, hz, foreElev);
+    float swingP = 0.0f;
+    if (weaponSwingT > 0.0f) {
+        swingP = 1.0f - weaponSwingT / 0.32f;
+        if (swingP < 0.0f) swingP = 0.0f;
+        if (swingP > 1.0f) swingP = 1.0f;
+        swingP = sinf(swingP * 3.14159265f);
+    }
+    CpuMeshInst &pm = cpuMeshes[knifeMesh526];
+    float fwdx = cosf(playerYaw), fwdy = sinf(playerYaw);
+    pm.x = hx + fwdx * 0.015f; pm.y = hy + fwdy * 0.015f; pm.z = hz + 0.005f;
+    pm.yaw = playerYaw;
+    float p = foreElev * 0.85f + 0.30f + swingP * 0.45f;
+    if (p > 0.65f) p = 0.65f; else if (p < -1.25f) p = -1.25f;
+    pm.pitch = p;
+    pm.roll = 0.0f;
+    pm.sx = pm.sy = pm.sz = 1.0f;
+    pm.secSt = 0; pm.lodProxy = 0; pm.hidden = 0;
+}
 static const Ps2MeshTri *fabrics481(int style, const Ps2MeshTri *src, int vOff) {
     static Ps2MeshTri dyed[4][470];
     static bool ready[4];
@@ -37753,7 +38025,17 @@ AppEventHandler(sk::Event e, void *param)
         { int rd = callsSinceRender528; if (rd < 1) rd = 1; if (rd > 4) rd = 4; rdHist528[rd]++; callsSinceRender528 = 0; } // 528: Render-Abstand
         { int fd = fieldsSinceRender528; if (fd < 1) fd = 1; if (fd > 4) fd = 4; fldHist528[fd]++; fieldsSinceRender528 = 0; } // 528-A1: Feldintervall je Bild
         renderFrame();
-        if (dbgFrames < 5 || dbgFrames % 120 == 0) { // 528: dbgFrames zaehlt IDLE-Aufrufe (Baseline-Semantik fuer QA-Harness)
+        // 530a: paritaetsfest genau eine Zeile je angefangenem 120er-Block von
+        // dbgFrames. Gerendert wird nur mit 30/s, gezaehlt wird je IDLE-Aufruf
+        // (60/s); ein Bild mit 3 Feldern dreht die Paritaet um, dann trifft
+        // ein Restvergleich auf 0 an Renders nie zu. Blockwechsel statt
+        // Rest: der erste Render eines neuen Blocks druckt einmal, danach
+        // sperrt lastBlk530 bis zum naechsten Block (bei ~60 Renders je
+        // Block ist sicher einer dabei). Startzeilen (<5) bleiben wie bisher.
+        static int lastBlk530 = -1;
+        int blk530 = dbgFrames / 120;
+        if (dbgFrames < 5 || blk530 != lastBlk530) { // 528: dbgFrames zaehlt IDLE-Aufrufe (Baseline-Semantik fuer QA-Harness)
+            lastBlk530 = blk530;
             float inv = profCnt > 0 ? 1.0f / (294912.0f * (float)profCnt) : 0.0f;
             printf("frame %d tris=%d dropped=%d boxes=%d meshes=%d pkt=%d pkdrop=%d ms_box=%.2f ms_mesh=%.2f ms_pkt=%.2f ms_dma=%.2f ms_tot=%.2f max_ms=%.2f ovf=%d/%d/%d tcUp=%d tcMiss=%d tcSkip=%d tcRes=%d sec=%d,%d vb=%u/%u/%u/%u/%u rd=%u/%u/%u/%u fld=%u/%u/%u/%u ee50=%u ee100=%u p50=%.2f p90=%.2f p99=%.2f\n", dbgFrames,
                    numCpuTris, droppedCpuTris, numCpuBoxes, numCpuMeshes, lastPktUsed, pktDropped,
