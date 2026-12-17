@@ -19334,8 +19334,10 @@ static void buildRoom() {
     lab522.box(14.15f, 0, 0.0f, 0.42f, 16.5f, 0.14f, wallBaseCol, -1, -1, 0, wallBaseCol, 0);
     lab522.box(-7.9f, -8.15f, 0.0f, 12.5f, 0.42f, 0.14f, wallBaseCol, -1, -1, 0, wallBaseCol, 0);
     lab522.box(7.9f, -8.15f, 0.0f, 12.5f, 0.42f, 0.14f, wallBaseCol, -1, -1, 0, wallBaseCol, 0);
-    lab522.wallBox(-1.8f, -7.9f, 0, 0.18f, 0.18f, 2.55f, woodCol, -1, -1, 0, woodCol); // LABH: Tuerlaibung kollidiert
-    lab522.wallBox(1.8f, -7.9f, 0, 0.18f, 0.18f, 2.55f, woodCol, -1, -1, 0, woodCol); // LABH: Tuerlaibung kollidiert
+    { int nj = lab522.box(-1.8f, -7.9f, 0, 0.18f, 0.18f, 2.55f, woodCol, -1, -1, 0, woodCol, 0);
+      if (nj >= 0 && nj < MAX_CPU_BOXES) labWall482[nj] = 1; } // LABH: Laibung nur ueber CpuBox kollidieren (keine zusaetzliche WallCol)
+    { int nj = lab522.box(1.8f, -7.9f, 0, 0.18f, 0.18f, 2.55f, woodCol, -1, -1, 0, woodCol, 0);
+      if (nj >= 0 && nj < MAX_CPU_BOXES) labWall482[nj] = 1; } // LABH: Laibung nur ueber CpuBox kollidieren (keine zusaetzliche WallCol)
     lab522.box(0, -8.01f, 2.75f, 3.6f, 0.12f, 0.45f, makeColor(138, 59, 46), -1, -1, 6, makeColor(112, 48, 38), 0);
     lab522.box(0, -7.9f, 2.68f, 3.8f, 0.16f, 0.07f, goldCol, -1, -1, 0, goldCol, 0);
     // Sturz ueber der Haupttuer: Wand von 2,55 m bis Huellenoberkante.
