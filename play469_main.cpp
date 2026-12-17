@@ -33460,7 +33460,7 @@ static bool emitFig550Hook(const CpuMeshInst *m, float vz) {
     else return false; // NPCs in LOD1 erst, wenn das Budget reicht (Folgespur)
     Actor481 *a = actor481((int)(m - cpuMeshes));
     if (!a) return false;
-    if (a->fall > 0.05f) return false;   // Fallen: alte Figur (Pitch-Fake)
+    if (a->fall > 0.35f) return false;   // Fallen: alte Figur (Pitch-Fake)
     if (m->pitch >= 1.30f) return false; // Liegen: poseFigureLie bleibt
     const short (*verts)[3];
     const signed char *norms;
