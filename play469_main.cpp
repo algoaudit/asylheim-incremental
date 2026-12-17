@@ -24460,6 +24460,7 @@ static void subDoBlackout() {
     int kitchen = (rand() % 2) == 0 ? 1 : 0;
     playerX = kitchen ? kTagesX[2] : kTagesX[5];
     playerY = kitchen ? kTagesY[2] : kTagesY[5];
+    g527.vx = g527.vy = 0.0f; g527.lx = playerX; g527.ly = playerY; g527.init = 1; // 527-H1: Nah-Teleport (Blackout) loescht Resttempo
     if (drivingBulli) { drivingBulli = false; bulliSpeed = 0.0f; }
     dayClock += 60.0f * (24.0f / cfgDaySeconds);
     if (dayClock >= 24.0f) dayClock -= 24.0f;
@@ -25114,6 +25115,7 @@ static void updateGame(float dt, float elapsed) {
         if(pressed & (uint32)sk::PADCROSS) audioTone(1);
         hideViewModels();
         updateMainMenu(pressed);
+        g527.vx = g527.vy = g527.yawRate = g527.pitchRate = 0.0f; // 527-H1: Freeze loescht Traegheit/Blickraten (FOV rampt beim Resume zurueck)
         return;
     }
     if (intro479>0) {
@@ -25220,6 +25222,7 @@ static void updateGame(float dt, float elapsed) {
             printf("pause closed\n");
             fflush(stdout);
         }
+        g527.vx = g527.vy = g527.yawRate = g527.pitchRate = 0.0f; // 527-H1: Freeze loescht Traegheit/Blickraten (FOV rampt beim Resume zurueck)
         return;
     }
     gameClock += dt;
@@ -25325,6 +25328,7 @@ static void updateGame(float dt, float elapsed) {
             if (complaintCount > 0) openComplaintBanner();
             else flushPending();
         }
+        g527.vx = g527.vy = g527.yawRate = g527.pitchRate = 0.0f; // 527-H1: Freeze loescht Traegheit/Blickraten (FOV rampt beim Resume zurueck)
         return; // mandatory message first, then play on
     }
     if (taxSoft518bc) { // 518c: weicher Steuerdialog: Eingabe ans Fenster, Welt laeuft weiter (Figur steht via jumpBound)
