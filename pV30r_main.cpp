@@ -2808,6 +2808,7 @@ static TennisGroundInit tennisGroundInitInstance;
 static bool tennisGroundTaken[3] = {false, false, false};
 static float tennisGroundRespawnT[3] = {0.0f, 0.0f, 0.0f};
 static float tennisHeldRoll = 0.0f;  // Naht-Rotation des gehaltenen Balls
+static bool tennisLabLayout = true;    // TENNISBALL: LAB-Welt aktiv (Default wie LAB522; loadCheckpoint setzt es)
 // TENNISBALL-SFX-Arten (eigene Logik; gespielt auf Bestands-Kinds, s. tennisSfxPlay)
 static const int TENNIS_SFX_THROW = 0, TENNIS_SFX_BODY = 1, TENNIS_SFX_HEAD = 2, TENNIS_SFX_BOUNCE = 3;
 static int equippedSlot = 0;
@@ -7059,7 +7060,7 @@ static void tennisHitNpcBall(int idx, int head, float dx, float dy) {
     n->startled = true;
     n->startleX = n->curX + dx / dl * push;
     n->startleY = n->curY + dy / dl * push;
-    if (n->kind == NPC_RESIDENT && altLayoutLab522) {
+    if (n->kind == NPC_RESIDENT && tennisLabLayout) {
         // LAB-Layout: Hallen-Grenzen gelten lokal (u/v), Ziel zurueckrechnen.
         float lu, lv;
         lab522Local(n->startleX, n->startleY, lu, lv);
@@ -9641,7 +9642,8 @@ static void trafficReset482(); // 482-RESET Vorab-Deklaration (Def. unten)
 static void loadCheckpoint() {
     for (int di2 = 0; di2 < numDoors; di2++) { doors[di2].angle = 0.0f; doors[di2].openSign = 0.0f; doors[di2].side = 0; doors[di2].wasOpen = false; poseDoor(di2); } // 482-RESET: Tuerblaetter zu
     const bool current482=checkpoint.version482==482;
-    const bool altLayoutLab522 = checkpoint.heimLayoutLab != 1; // LAB522 J02
+    const bool altLayoutLab522 = checkpoint.heimLayoutLab != 1;
+    tennisLabLayout = altLayoutLab522; // TENNISBALL: Layout fuer Hallen-Klemmung merken // LAB522 J02
     if(outcome482!=ARREST482) festnahmeBusseOffen393=0;
     outcome482=LOAD482; custody482=failTimer=0;
     msgSticky=msgModal=pauseOpen=false; modalKind=MODAL_NONE; pendCount=complaintCount=0;
