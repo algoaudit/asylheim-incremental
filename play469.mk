@@ -53,7 +53,7 @@ LUASRC  := lapi lauxlib lbaselib lcode lctype ldebug ldo ldump lfunc lgc llex \
            ltable ltablib ltm lundump lvm lzio
 LUAOBJS := $(patsubst %,$(OBJDIR)/lua/%.o,$(LUASRC))
 
-LIBS := -L$(PS2SDK)/ee/lib -lkernel -lpad -ldma -lgraph -ldraw -lpacket -lcdvd -ldebug -laudsrv -lmc -lm
+LIBS := -L$(PS2SDK)/ee/lib -lkernel -lpad -ldma -lgraph -ldraw -lpacket -lcdvd -ldebug -laudsrv -lps2snd -lmc -lm
 
 all: play469.elf
 
@@ -114,7 +114,7 @@ MAINPS2_HDRS := gta_ps2_photo_polish.h scene_tweaks.h play469_village_data.h \
                 lualib/lua-5.4.7/src/lualib.h lualib/lua-5.4.7/src/luaconf.h \
                 $(LIBRW)/skeleton/skeleton.h
 
-$(OBJDIR)/play469_main.o: play469_main.cpp $(MAINPS2_HDRS) p477_map.h p485_bank.h p485_mixer.h p486_font.h p486_signs.h play469_gta_dorf_alltag.h play469_gta_dorf_mission394.h play469_logos_embedded.h play469_meshes_embedded.h play469_signs_embedded.h play469_textures_embedded_v2.h play469_village_data.h routeleben465.h feat_518.h feat_518bc.h
+$(OBJDIR)/play469_main.o: play469_main.cpp $(MAINPS2_HDRS) p477_map.h p485_bank.h p485_mixer.h p495_spu2.h p495_stream.h p486_font.h p486_signs.h play469_gta_dorf_alltag.h play469_gta_dorf_mission394.h play469_logos_embedded.h play469_meshes_embedded.h play469_signs_embedded.h play469_textures_embedded_v2.h play469_village_data.h routeleben465.h feat_518.h feat_518bc.h
 	mkdir -p $(OBJDIR)
 	$(CXX) $(CXXFLAGS) -c $< -o $@
 
@@ -145,7 +145,7 @@ build/librw.a: $(LIBOBJS) $(VUOBJS)
 # Embedded IOP modules: makes play469.elf a single self-contained file.
 EMBEDOBJS := $(OBJDIR)/embedded/sio2man_embed.o $(OBJDIR)/embedded/padman_embed.o \
              $(OBJDIR)/embedded/libsd_embed.o $(OBJDIR)/embedded/audsrv_embed.o \
-             $(OBJDIR)/embedded/cdfs_embed.o
+             $(OBJDIR)/embedded/cdfs_embed.o $(OBJDIR)/embedded/ps2snd_embed.o
 
 $(OBJDIR)/embedded/sio2man_embed.o: $(PS2SDK)/iop/irx/sio2man.irx
 	mkdir -p $(OBJDIR)/embedded
@@ -166,6 +166,10 @@ $(OBJDIR)/embedded/audsrv_embed.o: $(PS2SDK)/iop/irx/audsrv.irx
 $(OBJDIR)/embedded/cdfs_embed.o: $(PS2SDK)/iop/irx/cdfs.irx
 	mkdir -p $(OBJDIR)/embedded
 	cd $(dir $<) && ee-objcopy -I binary -O elf32-littlemips cdfs.irx $(abspath $@)
+
+$(OBJDIR)/embedded/ps2snd_embed.o: $(PS2SDK)/iop/irx/ps2snd.irx
+	mkdir -p $(OBJDIR)/embedded
+	cd $(dir $<) && ee-objcopy -I binary -O elf32-littlemips ps2snd.irx $(abspath $@)
 
 play469.elf: $(APPOBJS) $(EMBEDOBJS) $(LUAOBJS) build/librw.a
 	$(CXX) -o $@ $(APPOBJS) $(EMBEDOBJS) $(LUAOBJS) build/librw.a $(LIBS)
