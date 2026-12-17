@@ -64,8 +64,8 @@ enum Dorf394Choice {
 // in main_ps2.cpp). Spawn (0,-4.8) liegt 13,2 m entfernt - kein
 // Sofort-Trigger. 407-LEBEN-Fix: die 394-Zone (-4,-6) lag 11,8 m
 // neben der Figur und war so nicht ausloesbar wie beschrieben.
-static const float kDorf394HeimX = -3.4f; // 479: Aushang am Tor
-static const float kDorf394HeimY = -11.2f; // 479
+static const float kDorf394HeimX = -821.8993f; // LAB522 (LAB-b C01): lokal (-3.4,-11.2) -> LAB-Frame (Aushang an der SE-Fassade)
+static const float kDorf394HeimY = 548.4336f; // LAB522 (LAB-b C01)
 static const float kDorf394HeimR = 2.6f;
 // Bankfiliale Hesepe, Person des BERATER (village_data.h bank):
 // (-19,-42.9); Radius faengt den Schalterbereich im Laden ab.

@@ -481,7 +481,7 @@ static const float kNb499RaceX[NB499_RACE_CP_COUNT] = {
 static const float kNb499RaceY[NB499_RACE_CP_COUNT] = {
     -185.0f, -407.09f, -580.97f, -562.76f, -395.0f, -308.24f, -236.91f, -156.15f, -68.0f};
 static const float kNb499RaceStartX = -122.0f, kNb499RaceStartY = -68.0f;
-static const float kNb499DeliverStartX = -3.5f, kNb499DeliverStartY = -15.5f;
+static float kNb499DeliverStartX = 0.0f, kNb499DeliverStartY = 0.0f; // LAB522 (LAB-b C08): lokal (-3.5,-15.5), Init nach lab522World (s. Lab522EarlyInit)
 // 30 Sammelobjekte: Gehwege Nord/Sued, Torweg, Platz, Kirchenweg, Bahnhof.
 static const float kNb499CollectX[NB499_COLLECT_COUNT] = {
     -72.0f, -64.0f, -58.0f, -45.0f, -32.0f, -19.0f, -6.0f, 7.0f, 20.0f, 33.0f, 46.0f, 59.0f, 68.0f,
@@ -1560,6 +1560,11 @@ static inline void lab522World(float u, float v, float &x, float &y) {
 }
 static inline float lab522FwdU(float fx, float fy) { return fx * kLab522C + fy * kLab522S; }
 static inline float lab522FwdV(float fx, float fy) { return -fx * kLab522S + fy * kLab522C; }
+// LAB522 (LAB-b C08): frueh deklarierte Logik-Spots im LAB-Frame fuellen.
+struct Lab522EarlyInit {
+    Lab522EarlyInit() { lab522World(-3.5f, -15.5f, kNb499DeliverStartX, kNb499DeliverStartY); }
+};
+static Lab522EarlyInit lab522EarlyInitInstance;
 static float playerX = kLab522SpawnX;
 static float playerY = kLab522SpawnY;
 
@@ -2841,7 +2846,7 @@ static InvPickup invPickups[9] = {
     { 11.0f, -35.85f, INV_ESSENSKISTE,  -1, false, 0.0f},
     { 29.5f, -27.55f, INV_KNOBLAUCH,    -1, false, 0.0f},
     { -34.0f, -28.40f, INV_AKTENORDNER,  -1, false, 0.0f},
-    { 12.0f,   2.50f,   INV_RASIER,       -1, false, 0.0f},
+    { -820.7693f, 569.0145f, INV_RASIER, -1, false, 0.0f}, // LAB522 (LAB-b C13): lokal (12,2.5) -> LAB-Frame
 };
 static bool reloading = false;
 static float reloadTimer = 0.0f;
@@ -2934,8 +2939,16 @@ static int tagesCount = 0;
 static int nearStation = -1;   // von updateGame je Bildfolge gesetzt
 static const char *kTagesName[6] = {"AUFNAHME", "SCHLAFEN", "ESSEN",
                                   "DUSCHEN", "REINIGUNG", "BERATUNG"};
-static const float kTagesX[6] = {-8.0f, -8.0f, 8.5f, 11.0f, 0.8f, 9.0f};
-static const float kTagesY[6] = {-4.5f, 4.0f, 4.5f, 0.5f, 6.0f, -4.5f};
+// LAB522 (LAB-b C02/C16): Stationspunkte lokal -> LAB-Frame (Weltwerte).
+static const float kTagesLocalX[6] = {-8.0f, -8.0f, 8.5f, 11.0f, 0.8f, 9.0f};
+static const float kTagesLocalY[6] = {-4.5f, 4.0f, 4.5f, 0.5f, 6.0f, -4.5f};
+static float kTagesX[6], kTagesY[6];
+struct Lab522TagesInit {
+    Lab522TagesInit() {
+        for (int i = 0; i < 6; i++) lab522World(kTagesLocalX[i], kTagesLocalY[i], kTagesX[i], kTagesY[i]);
+    }
+};
+static Lab522TagesInit lab522TagesInitInstance;
 
 // ---- weekly tax audit state (slow-start economy) -----------------
 // Werte sind Variablen: die Lua-Schicht (CFG in SCRIPTS.LUA) darf sie
@@ -3972,8 +3985,16 @@ static float cfgRouletteDirtySek = 20.0f;    // Lua: roulette_beschmutzt_sek (Ch
 static int cfgRouletteAbwehrTaps = 12;       // Lua: roulette_abwehr_taps (in 5 s)
 static int cfgRouletteBeschwerdeChance = 30; // Lua: roulette_beschwerde_chance (%)
 static int rouletteStakes[3] = {5, 10, 20};  // Lua: roulette_einsatz1/2/3
-static const float kRouletteX[3] = {8.5f, -8.5f, 10.0f};
-static const float kRouletteY[3] = {5.2f, 4.5f, 0.5f};
+// LAB522 (LAB-b C15): Kasino-Spots lokal -> LAB-Frame (Weltwerte).
+static const float kRouletteLocalX[3] = {8.5f, -8.5f, 10.0f};
+static const float kRouletteLocalY[3] = {5.2f, 4.5f, 0.5f};
+static float kRouletteX[3], kRouletteY[3];
+struct Lab522RouletteInit {
+    Lab522RouletteInit() {
+        for (int i = 0; i < 3; i++) lab522World(kRouletteLocalX[i], kRouletteLocalY[i], kRouletteX[i], kRouletteY[i]);
+    }
+};
+static Lab522RouletteInit lab522RouletteInitInstance;
 static const char *kRouletteName[3] = {"KUECHE", "SCHLAFRAUM", "WC/DUSCHEN"};
 // Sichtbare Tisch-Stellung: in der Kueche steht der Tisch vor der Theke.
 static const float kRoulettePropX[3] = {8.5f, -8.5f, 10.0f};
@@ -4078,8 +4099,10 @@ static float potatoSecondsForLv(int lv) {
     return cfgPotatoSek * factor[lv];
 }
 static bool eisencodeRollOk(int roll) { return roll < cfgEisencodeChance; }
-static bool nearKitchenSpot() {
-    float dx = playerX - 8.5f, dy = playerY - 4.5f;
+static bool nearKitchenSpot() { // LAB522 (LAB-b C16): lokal (8.5,4.5)
+    float sx522, sy522;
+    lab522World(8.5f, 4.5f, sx522, sy522);
+    float dx = playerX - sx522, dy = playerY - sy522;
     return dx * dx + dy * dy < 7.84f;   // 2,8 m um die Kuechentheke
 }
 static bool playerInHall() {
@@ -4110,6 +4133,7 @@ static void synResetEvent() {
     }
 }
 static void synTrigger() {
+    return; // LAB522 (LAB-b D07): Synagogen-Event geparkt (Anbau B12 entfaellt an LAB-03; Spots bleiben ungebaut Altort-Kulisse)
     static const float spawnX[3] = {8.6f, 9.5f, 10.4f};
     static const float spotX[3] = {8.3f, 9.5f, 10.7f};
     static const float spotY[3] = {-9.6f, -10.2f, -9.6f};
@@ -4592,7 +4616,11 @@ static void updateNeeds(float dt) {
 // Anerkennung plus kleinen Geld-/Ruf-Bonus; Ignorieren (90 s) gibt eine
 // Beschwerde und eine schlechte Essence-Bewertung. Gewalt gegen die
 // Taenzer wird nie belohnt: sie sind Bewohner (evaluateShot = Waste).
-static const float kTanzX = 0.0f, kTanzY = 0.0f; // Hallenmittelpunkt
+static float kTanzX = 0.0f, kTanzY = 0.0f; // LAB522 (LAB-b C16): Hallenmittelpunkt lokal (0,0) = HC
+struct Lab522TanzInit {
+    Lab522TanzInit() { lab522World(0.0f, 0.0f, kTanzX, kTanzY); }
+};
+static Lab522TanzInit lab522TanzInitInstance;
 static int tanzStep = 0;              // 0,1,2 offen; danach geloest
 static float tanzTimer = 0.0f;        // 90-s-Limit wie Synagoge
 static float tanzNextIn = 210.0f;     // erster Tanz nach Intervall
@@ -8308,8 +8336,9 @@ static void syncPrivAutoMesh() {
 // 1,5 m wegwischen: +1 Sauberkeit, 1 EUR Trinkgeld. Alle weg = WC
 // WIEDER FREI. Nach 45 s ohne Hilfe: Beschwerde, DIE HALLE STINKT.
 // Eigener Pool, kein Konflikt mit dem Muell der Muellabfuhr.
-static const float kKotSpotX[8] = {10.0f, 9.0f, 11.0f, 0.0f, -4.0f, 5.0f, 0.0f, 12.0f};
-static const float kKotSpotY[8] = {0.5f, 2.0f, -1.5f, 2.5f, 3.0f, 4.0f, -2.0f, 2.5f};
+// LAB522 (LAB-b C09): Kot-Spots lokal (10,0.5)(9,2)(11,-1.5)(0,2.5)(-4,3)(5,4)(0,-2)(12,2.5) -> LAB-Frame.
+static const float kKotSpotX[8] = {-820.7594f, -822.5284f, -818.6356f, -829.2248f, -832.3981f, -826.7661f, -826.0317f, -820.7693f};
+static const float kKotSpotY[8] = {566.1861f, 566.5335f, 565.4864f, 560.4996f, 558.0136f, 565.1044f, 557.3287f, 569.0145f};
 static void kotSpawnPile() {
     if (kotCount >= kKotMax) return;
     int slot = -1;
@@ -9417,10 +9446,13 @@ static void loadCheckpoint() {
         kotAge[i] = checkpoint.kotAge[i];
         if (kotAge[i] < 0.0f) kotAge[i] = 0.0f;
         if (kotAge[i] > 3600.0f) kotAge[i] = 3600.0f;
-        if (kotX[i] < -13.5f) kotX[i] = -13.5f;
-        if (kotX[i] > 13.5f) kotX[i] = 13.5f;
-        if (kotY[i] < -6.0f) kotY[i] = -6.0f;
-        if (kotY[i] > 6.5f) kotY[i] = 6.5f;
+        { // LAB522 (LAB-b C09): Klemme im LAB-Frame (u +-13.5, v -6..6.5) statt Altort-Achsen
+            float ku522, kv522;
+            lab522Local(kotX[i], kotY[i], ku522, kv522);
+            float cu522 = ku522 < -13.5f ? -13.5f : (ku522 > 13.5f ? 13.5f : ku522);
+            float cv522 = kv522 < -6.0f ? -6.0f : (kv522 > 6.5f ? 6.5f : kv522);
+            if (cu522 != ku522 || cv522 != kv522) lab522World(cu522, cv522, kotX[i], kotY[i]);
+        }
     }
     kotActive = checkpoint.kotActive;
     kotRecount();
@@ -9459,7 +9491,8 @@ static void loadCheckpoint() {
         if(s_pakActive408 || secSX(playerX)!=s_lastSecX || secSY(playerY)!=s_lastSecY) updateSections(true);
         else updateSecStates408(secSX(playerX),secSY(playerY));
         slide482(&playerX,&playerY,0.38f,playerX,playerY);
-        float cx482=playerX+8.0f,cy482=playerY+4.5f;
+        float deskX482, deskY482; lab522World(-8.0f, -4.5f, deskX482, deskY482); // LAB522 (LAB-b C16): Anmelde-Schreibtisch lokal (-8,-4.5)
+        float cx482=playerX-deskX482,cy482=playerY-deskY482;
         checkpointInside=cx482*cx482+cy482*cy482<2.6f*2.6f;
         poseFigure(&playerFig,playerX,playerY,playerYaw,0.0f);
     }
@@ -9603,18 +9636,19 @@ static float ah423Damp(float dt, float rate) { // 423-FAHRGEFUEHL: 1-exp(-rate*d
     return a; // 423-FAHRGEFUEHL
 } // 423-FAHRGEFUEHL
 static void computeCameraPos(float eye[3], float tgt[3]) {
-    if (intro479>0) {
+    if (intro479>0) { // LAB522 (LAB-b F01): Fahrt lokal (-1.1,-33)->(1.05,-18), Ziel lokal (-0.4..0,-10) im LAB-Frame
         float t=1.f-intro479/9.f;
         t=t*t*(3.f-2.f*t);
-        eye[0]=-1.1f+2.15f*t; eye[1]=-33.f+15.f*t; eye[2]=6.5f-3.5f*t;
-        tgt[0]=-.4f+.4f*t; tgt[1]=-10.f; tgt[2]=1.7f;
+        lab522World(-1.1f+2.15f*t, -33.f+15.f*t, eye[0], eye[1]); eye[2]=6.5f-3.5f*t;
+        lab522World(-.4f+.4f*t, -10.f, tgt[0], tgt[1]); tgt[2]=1.7f;
         return;
     }
     if (gameState == GS_MENU) {
         // Open approach to the gate. Keep the camera inside the driveway.
+        // LAB522 (LAB-b F03): lokal Auge (1.7 sin, -19.8-1.6 cos), Ziel (-2.1+0.6 sin, -8.4)
         float t=modalAnimT*0.24f;
-        eye[0]=1.7f*sinf(t); eye[1]=-19.8f-1.6f*cosf(t); eye[2]=1.25f+0.22f*sinf(t);
-        tgt[0]=-2.1f+0.6f*sinf(t); tgt[1]=-8.4f; tgt[2]=3.5f;
+        lab522World(1.7f*sinf(t), -19.8f-1.6f*cosf(t), eye[0], eye[1]); eye[2]=1.25f+0.22f*sinf(t);
+        lab522World(-2.1f+0.6f*sinf(t), -8.4f, tgt[0], tgt[1]); tgt[2]=3.5f;
         return;
     }
     // 1:1-Skala GTA-PS2-Weitgefuehl: Fuss dist 4,30 Auge 2,02 Ziel 1,68; Bulli dist 8,40 Auge 3,40 Ziel 1,30.
@@ -19592,48 +19626,61 @@ static void buildRoom() {
     ccBootHook(); // GTA-ACTIVE-VILLAGE-INTERIOR HOOK: Uebergang/Uhr im dynamischen Bereich
     fxBootHook(); // GTA-ACTIVE-FX-BUNDLE HOOK: FX-Boxen im dynamischen Bereich
     // Residents (asylum seekers), police and security officers.
-    makeNpc(NPC_RESIDENT, -8, -3.1f, -1.5708f,
+    // LAB522 (LAB-b D01-D07/C07): Homes/Yaws lokal -> LAB-Frame.
+    float labNx, labNy;
+    lab522World(-8.0f, -3.1f, labNx, labNy);
+    makeNpc(NPC_RESIDENT, labNx, labNy, -1.5708f + kLab522A,
             makeColor(92, 84, 78), makeColor(178, 84, 62),
             makeColor(198, 136, 80), makeColor(178, 58, 46), "SARA");
     // Bewohner 2 stand frueher im Spawn-Punkt (0,-4.8): die FP-Kamera
     // startete in seiner Figur. Etwas nach Norden in den Flur gerueckt.
-    makeNpc(NPC_RESIDENT, -2.6f, -2.6f, 3.1415f,
+    lab522World(-2.6f, -2.6f, labNx, labNy);
+    makeNpc(NPC_RESIDENT, labNx, labNy, 3.1415f + kLab522A,
             makeColor(100, 84, 70), makeColor(178, 120, 40),
             makeColor(160, 110, 70), makeColor(61, 107, 122), "OMAR");
     // Bewohner 3+4 ziehen erst mit Betten-Ausbau Lv1/Lv2 ein (eigene
     // Betten im Schlafzimmer, siehe Bett-Positionen unten im Bau).
-    makeNpc(NPC_RESIDENT, -9.0f, 4.6f, -1.5708f,
+    lab522World(-9.0f, 4.6f, labNx, labNy);
+    makeNpc(NPC_RESIDENT, labNx, labNy, -1.5708f + kLab522A,
             makeColor(70, 60, 80), makeColor(150, 80, 120),
             makeColor(198, 140, 90), makeColor(120, 60, 140), "LEYLA");
-    makeNpc(NPC_RESIDENT, -6.5f, 4.6f, -1.5708f,
+    lab522World(-6.5f, 4.6f, labNx, labNy);
+    makeNpc(NPC_RESIDENT, labNx, labNy, -1.5708f + kLab522A,
             makeColor(60, 70, 60), makeColor(90, 120, 140),
             makeColor(150, 105, 70), makeColor(60, 90, 110), "TARIK");
     // Bewohner 5+6 (Paar aus Suedasien) ziehen mit Betten-Ausbau Lv3 ein.
-    makeNpc(NPC_RESIDENT, -4.0f, 4.6f, -1.5708f,
+    lab522World(-4.0f, 4.6f, labNx, labNy);
+    makeNpc(NPC_RESIDENT, labNx, labNy, -1.5708f + kLab522A,
             makeColor(120, 50, 90), makeColor(200, 90, 120),
             makeColor(160, 110, 70), makeColor(230, 140, 40), "PRIYA");
-    makeNpc(NPC_RESIDENT, -11.5f, 4.6f, -1.5708f,
+    lab522World(-11.5f, 4.6f, labNx, labNy);
+    makeNpc(NPC_RESIDENT, labNx, labNy, -1.5708f + kLab522A,
             makeColor(50, 60, 70), makeColor(40, 130, 130),
             makeColor(150, 105, 70), makeColor(40, 90, 90), "ARJUN");
-    makeNpc(NPC_POLICE, -9.9f, -6.1f, 1.5708f,
+    lab522World(-9.9f, -6.1f, labNx, labNy);
+    makeNpc(NPC_POLICE, labNx, labNy, 1.5708f + kLab522A,
             makeColor(28, 36, 60), makeColor(48, 70, 118),
             makeColor(224, 172, 105), makeColor(24, 38, 70));
-    makeNpc(NPC_SECURITY, 3.0f, -6.6f, 1.5708f,
+    lab522World(3.0f, -6.6f, labNx, labNy);
+    makeNpc(NPC_SECURITY, labNx, labNy, 1.5708f + kLab522A,
             makeColor(52, 58, 52), makeColor(74, 92, 74),
             makeColor(180, 130, 84), makeColor(30, 30, 30));
-    makeNpc(NPC_SECURITY, 9.0f, -3.9f, -1.5708f,
+    lab522World(9.0f, -3.9f, labNx, labNy);
+    makeNpc(NPC_SECURITY, labNx, labNy, -1.5708f + kLab522A,
             makeColor(52, 58, 52), makeColor(74, 92, 74),
             makeColor(120, 84, 52), makeColor(30, 30, 30));
     // Tax officer (arrives at the desk for the weekly audit) and the
     // three caregiver slots (off-stage until hired with L2).
     taxOfficerIdx = numNpcs;
-    makeNpc(NPC_TAXOFFICER, -6.5f, -3.2f, 1.5708f,
+    lab522World(-6.5f, -3.2f, labNx, labNy);
+    makeNpc(NPC_TAXOFFICER, labNx, labNy, 1.5708f + kLab522A,
             makeColor(52, 44, 38), makeColor(102, 80, 56),
             makeColor(224, 172, 105), makeColor(44, 36, 30), "STEUERAMT");
     for (int ci = 0; ci < kMaxCaregivers; ci++) {
         char cname[12];
         snprintf(cname, sizeof(cname), "HELFER%d", ci + 1);
-        makeNpc(NPC_CAREGIVER, 11.0f - 1.4f * (float)ci, 6.2f, -1.5708f,
+        lab522World(11.0f - 1.4f * (float)ci, 6.2f, labNx, labNy);
+        makeNpc(NPC_CAREGIVER, labNx, labNy, -1.5708f + kLab522A,
                 makeColor(60, 66, 70), makeColor(42, 157, 143),
                 makeColor(198, 136, 80), makeColor(224, 123, 36), cname);
     }
@@ -19645,7 +19692,8 @@ static void buildRoom() {
         synIntruders[ii].spotX = 9.5f; synIntruders[ii].spotY = -10.0f;
         synIntruders[ii].tx = 9.5f; synIntruders[ii].ty = -10.9f;
         static const RGBA intruderSkin[3] = {{198, 158, 116}, {150, 108, 72}, {104, 72, 48}};
-        makeNpc(NPC_INTRUDER, 9.5f, -13.4f, 1.5708f,
+        lab522World(9.5f, -13.4f, labNx, labNy); // LAB-b D07: Home im LAB-Frame (Event geparkt, s. synTrigger)
+        makeNpc(NPC_INTRUDER, labNx, labNy, 1.5708f + kLab522A,
                 makeColor(48, 44, 40), makeColor(70, 60, 52),
                 intruderSkin[ii % 3], makeColor(30, 28, 26));
     }
@@ -24197,10 +24245,11 @@ template<class T> static void hud486Message(T text, float seconds) {
 }
 // Original west stall is fenced in on 469. Only dispatch a van
 // still parked there, never a borrowed car or a player-parked van.
-static void story479Dispatch() {
+static void story479Dispatch() { // LAB522 (LAB-b C06): Bulli-Heimat lokal (-6.5,-15.5)=E01, Hof lokal (0,-18.5)
     if (!drivingBulli && stolenCarIdx<0 &&
-        dorf394InZone(bulliX,bulliY,-6.5f,-15.5f,0.65f)) {
-        bulliX=0; bulliY=-18.5f; bulliYaw=-1.5707963f;
+        dorf394InZone(bulliX,bulliY,kLab522BulliX,kLab522BulliY,0.65f)) {
+        lab522World(0.0f, -18.5f, bulliX, bulliY);
+        bulliYaw=-1.5707963f + kLab522A;
         bulliSyncMesh();
     }
 }
@@ -24250,8 +24299,8 @@ static bool story479Target(float &x,float &y,const char *&label) {
     } else if (route479 == 1) {
         x = kDaDestX[DA_DEST_MARKT]; y = kDaDestY[DA_DEST_MARKT]+2.5f;
         label = "2 MARKT HALT";
-    } else {
-        x = 0.f; y = -18.5f; label = "2 HOF HALT";
+    } else { // LAB522 (LAB-b C05/C06): Heimhof lokal (0,-18.5)
+        lab522World(0.0f, -18.5f, x, y); label = "2 HOF HALT";
     }
     return true;
 }
@@ -26634,16 +26683,20 @@ static void updateGame(float dt, float elapsed) {
     // DREIECK: am Bulli einsteigen (Vorrang), sonst Upgrade an Werkbank/
     // Anmeldung, sonst Nachladen. Aussteigen passiert in updateBulliDriving.
     bool atUpgSpot = false;
-    {
-        float ux = playerX - 0.8f, uy = playerY - 5.0f;
-        float vx = playerX + 8.0f, vy = playerY + 4.5f;
+    { // LAB522 (LAB-b C16): Werkbank lokal (0.8,5), Anmeldung lokal (-8,-4.5)
+        float wbX522, wbY522, anX522, anY522;
+        lab522World(0.8f, 5.0f, wbX522, wbY522);
+        lab522World(-8.0f, -4.5f, anX522, anY522);
+        float ux = playerX - wbX522, uy = playerY - wbY522;
+        float vx = playerX - anX522, vy = playerY - anY522;
         atUpgSpot = (ux * ux + uy * uy < 7.8f) || (vx * vx + vy * vy < 7.8f);
     }
     if (!drivingBulli && bulliToggleGuard == 0 && (pressed & (uint32)sk::PADTRIANGLE)
         && paperChannelNpc < 0 && tagesChannel < 0 && seminarChannel < 0 && !potatoChannel
         && !comicActive && !rouletteScuffleActive) {
         float bdx = playerX - bulliX, bdy = playerY - bulliY;
-        float berDx = playerX - 9.0f, berDy = playerY + 4.5f;
+        float berX522, berY522; lab522World(9.0f, -4.5f, berX522, berY522); // LAB522 (LAB-b C16): Beratung lokal (9,-4.5)
+        float berDx = playerX - berX522, berDy = playerY - berY522;
         bool berNah = berDx * berDx + berDy * berDy < 6.76f;
         if (rouletteNear && rouletteActive) {
             rouletteStakeIdx = (rouletteStakeIdx + 1) % 3;
@@ -27049,8 +27102,9 @@ static void updateGame(float dt, float elapsed) {
     // SUBSTANCE-Kauf (Chunk 1): VIERECK kauft die D-Pad-Wahl, ohne Gate.
     // Nahversorger: Schachtel/Bier/Verband (R3 bleibt Essen).
     // Tankstelle: Bier/Wodka (R3 bleibt Sprit). Bier an beiden Orten.
-    if (!squareUsed && !hasBroom && (pressed & (uint32)sk::PADSQUARE)) {
-        float dx = playerX + 0.4f, dy = playerY - 4.9f;
+    if (!squareUsed && !hasBroom && (pressed & (uint32)sk::PADSQUARE)) { // LAB522 (LAB-b C13): Besen lokal (-0.4,4.9)
+        float brX522, brY522; lab522World(-0.4f, 4.9f, brX522, brY522);
+        float dx = playerX - brX522, dy = playerY - brY522;
         if (sqrtf(dx * dx + dy * dy) < 1.9f) {
             hasBroom = true;
             invCount[INV_BESEN] = 1;
@@ -27062,8 +27116,9 @@ static void updateGame(float dt, float elapsed) {
             printf("synagogue item broom picked up\n");
         }
     }
-    if (!squareUsed && !hasGarlic && (pressed & (uint32)sk::PADSQUARE)) {
-        float dx = playerX - 8.6f, dy = playerY - 4.8f;
+    if (!squareUsed && !hasGarlic && (pressed & (uint32)sk::PADSQUARE)) { // LAB522 (LAB-b C13): Knoblauch lokal (8.6,4.8)
+        float gaX522, gaY522; lab522World(8.6f, 4.8f, gaX522, gaY522);
+        float dx = playerX - gaX522, dy = playerY - gaY522;
         if (sqrtf(dx * dx + dy * dy) < 2.4f) {
             hasGarlic = true;
             invCount[INV_KNOBLAUCH] = 1;
@@ -27543,9 +27598,10 @@ static void updateGame(float dt, float elapsed) {
         }
     }
     // Checkpoint at the registration desk (not with litter pending).
-    {
-        float dx = playerX + 8.0f;
-        float dy = playerY + 4.5f;
+    { // LAB522 (LAB-b C16): lokal (-8,-4.5)
+        float deskX522, deskY522; lab522World(-8.0f, -4.5f, deskX522, deskY522);
+        float dx = playerX - deskX522;
+        float dy = playerY - deskY522;
         float d = sqrtf(dx * dx + dy * dy);
         if (!drivingBulli && d < 2.6f && !checkpointInside && wasteCount == 0
             && gameState == GS_PLAY) {
@@ -27574,9 +27630,12 @@ static void updateGame(float dt, float elapsed) {
         rouletteSpinTable();
         crossUsed = true;
     } else if (airOk && (pressed & (uint32)sk::PADR3) && upgArmT > 0.0f
-               && paperChannelNpc < 0 && tagesChannel < 0) {
-        float ux = playerX - 0.8f, uy = playerY - 5.0f;
-        float vx = playerX + 8.0f, vy = playerY + 4.5f;
+               && paperChannelNpc < 0 && tagesChannel < 0) { // LAB522 (LAB-b C16): lokal (0.8,5)/(-8,-4.5)
+        float wbX522, wbY522, anX522, anY522;
+        lab522World(0.8f, 5.0f, wbX522, wbY522);
+        lab522World(-8.0f, -4.5f, anX522, anY522);
+        float ux = playerX - wbX522, uy = playerY - wbY522;
+        float vx = playerX - anX522, vy = playerY - anY522;
         if (ux * ux + uy * uy < 7.8f || vx * vx + vy * vy < 7.8f) {
             if (upgSel < 4) buyUpgrade(upgSel);
             else if (upgSel < 8) buyStaff(upgSel - 4, true);
@@ -27689,11 +27748,14 @@ static void updateGame(float dt, float elapsed) {
     if (!squareUsed && paperChannelNpc < 0 && tagesChannel < 0 && seminarChannel < 0
         && (pressed & (uint32)sk::PADSQUARE)) {
         float dx, dy, d;
-        dx = playerX - 0.8f; dy = playerY - 5.0f; // Werkbank (Reinigung/Werkzeug)
+        float wbX522, wbY522, ktX522, ktY522; // LAB522 (LAB-b C16): lokal (0.8,5)/(8,4.6)
+        lab522World(0.8f, 5.0f, wbX522, wbY522);
+        lab522World(8.0f, 4.6f, ktX522, ktY522);
+        dx = playerX - wbX522; dy = playerY - wbY522; // Werkbank (Reinigung/Werkzeug)
         d = sqrtf(dx * dx + dy * dy);
         if (d < 2.4f && villageDeliverWerkbank()) squareUsed = true;
         else {
-            dx = playerX - 8.0f; dy = playerY - 4.6f; // Kuechentheke (Essen)
+            dx = playerX - ktX522; dy = playerY - ktY522; // Kuechentheke (Essen)
             d = sqrtf(dx * dx + dy * dy);
             if (d < 3.0f && !potatoHeld && villageDeliverKueche()) squareUsed = true;
             else {
@@ -27705,8 +27767,9 @@ static void updateGame(float dt, float elapsed) {
     }
     // Ziel fuer Kompass, Hinweisziel und Goldmarker: Beschwerde, sonst
     // Synagoge, sonst naechste offene Station, sonst offener Bewohner.
-    {
-        float bx = -8.0f, by = -4.5f;
+    { // LAB522 (LAB-b C16): Standardziel Anmeldung lokal (-8,-4.5)
+        float bx, by;
+        lab522World(-8.0f, -4.5f, bx, by);
         char bn[16];
         strcpy(bn, "ANMELDUNG");
         bool found = false;
@@ -28023,7 +28086,7 @@ static void updateGame(float dt, float elapsed) {
         strcpy(hintText, hb);
     }
     else if ((stressStatus > 0 || seminarActive)
-             && (playerX - 9.0f) * (playerX - 9.0f) + (playerY + 4.5f) * (playerY + 4.5f) < 6.76f) {
+             && (playerX - kTagesX[5]) * (playerX - kTagesX[5]) + (playerY - kTagesY[5]) * (playerY - kTagesY[5]) < 6.76f) { // LAB522 (LAB-b C16): Beratung = Station 5
         char hb[56];
         snprintf(hb, sizeof(hb), "DREIECK: SEMINAR %s (%d EUR)",
                  seminarActive ? "CHECK-IN" : "BUCHEN", cfgSeminarKosten);
@@ -28081,13 +28144,13 @@ static void updateGame(float dt, float elapsed) {
                  walkers[nearWalkerIdx].name);
         strcpy(hintText, hb);
     }
-    else if ((stockReinigung > 0 || stockWerkzeug > 0)
-             && sqrtf((playerX - 0.8f) * (playerX - 0.8f)
-                      + (playerY - 5.0f) * (playerY - 5.0f)) < 2.4f)
+    else if ((stockReinigung > 0 || stockWerkzeug > 0) // LAB522 (LAB-b C16): lokal (0.8,5)/(8,4.6)
+             && sqrtf((playerX + 830.4351f) * (playerX + 830.4351f)
+                      + (playerY - 562.8288f) * (playerY - 562.8288f)) < 2.4f)
         strcpy(hintText, "QUADRAT: REINIGUNG/WERKZEUG LIEFERN");
     else if (stockEssen > 0
-             && sqrtf((playerX - 8.0f) * (playerX - 8.0f)
-                      + (playerY - 4.6f) * (playerY - 4.6f)) < 3.0f)
+             && sqrtf((playerX + 825.0780f) * (playerX + 825.0780f)
+                      + (playerY - 567.6559f) * (playerY - 567.6559f)) < 3.0f)
         strcpy(hintText, "QUADRAT: ESSEN IN KUECHE LIEFERN");
     else if (stockSprit > 0
              && sqrtf((playerX + 19.5f) * (playerX + 19.5f)
@@ -35026,16 +35089,19 @@ static void drawRadar(qword_t **q) {
     // Strassen: Hauptstrasse und Torweg zur Halle
     if (playerX > -85.0f && playerX < 85.0f && playerY > -79.0f && playerY < 37.0f) { // 444-radar: Hallenstrassen nur in Reichweite (kein Klemm-Schmierbild fernsued)
         radarQuad(q, -40.0f, -34.5f, 40.0f, -29.5f, 66, 70, 78);
-        radarQuad(q, -1.8f, -32.0f, 1.8f, -8.0f, 80, 80, 74);
+        // LAB522 (LAB-b F05): Altort-Torweg entfaellt mit der Halle; LAB-Zufahrt folgt in C4.
     }
-    // Hallen-Umriss mit Synagogen-Anbau
-    radarLine(q, -14.2f, -8.2f, 14.2f, -8.2f, 168, 176, 188, 2.0f);
-    radarLine(q, -14.2f, 8.2f, 14.2f, 8.2f, 168, 176, 188, 2.0f);
-    radarLine(q, -14.2f, -8.2f, -14.2f, 8.2f, 168, 176, 188, 2.0f);
-    radarLine(q, 14.2f, -8.2f, 14.2f, 8.2f, 168, 176, 188, 2.0f);
-    radarLine(q, 7.1f, -11.7f, 11.9f, -11.7f, 168, 176, 188, 2.0f);
-    radarLine(q, 7.1f, -11.7f, 7.1f, -8.2f, 168, 176, 188, 2.0f);
-    radarLine(q, 11.9f, -11.7f, 11.9f, -8.2f, 168, 176, 188, 2.0f);
+    { // LAB522 (LAB-b F05): Hallen-Umriss im LAB-Frame (ohne Synagogen-Anbau, B12)
+        float hSWx, hSWy, hSE522x, hSE522y, hNWx, hNWy, hNEx, hNEy;
+        lab522World(-14.2f, -8.2f, hSWx, hSWy);
+        lab522World(14.2f, -8.2f, hSE522x, hSE522y);
+        lab522World(-14.2f, 8.2f, hNWx, hNWy);
+        lab522World(14.2f, 8.2f, hNEx, hNEy);
+        radarLine(q, hSWx, hSWy, hSE522x, hSE522y, 168, 176, 188, 2.0f);
+        radarLine(q, hNWx, hNWy, hNEx, hNEy, 168, 176, 188, 2.0f);
+        radarLine(q, hSWx, hSWy, hNWx, hNWy, 168, 176, 188, 2.0f);
+        radarLine(q, hSE522x, hSE522y, hNEx, hNEy, 168, 176, 188, 2.0f);
+    }
     // Gebaeude-Blips aus der Tabelle (Bank blau, Baumarkt orange,
     // Markt gruen, Tankstelle gelb, Haeuser grau) + Synagoge violett.
     for (int i = 0; i < kNumVillageBuildings; i++) {
@@ -35049,7 +35115,7 @@ static void drawRadar(qword_t **q) {
         else if (vb->typ == 3) radarDot(q, vb->x, vb->y, 8.0f, 255, 215, 60);
         else radarDot(q, vb->x, vb->y, 5.0f, 120, 125, 135);
     }
-    radarDot(q, 9.5f, -9.9f, 8.0f, 185, 110, 255);
+    // LAB522 (LAB-b F04): Synagogen-Radarpunkt entfernt (B12/D07 geparkt).
     if (tanzActive) radarDot(q, kTanzX, kTanzY, 9.0f, 255, 205, 90); // Tanz: gold
     // Personen: Bewohner weiss, Polizei blau, Sicherheit gelb,
     // Eindringlinge rot, Steueramt orange (nur sichtbare Figuren).
@@ -35302,16 +35368,7 @@ static void drawPauseKarte458(qword_t **q, float px2, float topY, float pw2) {
             drawUiText(q, lx, sy - 5.0f, nm, pr, pg, pb, 0.62f);
         }
     }
-    // Synagoge (Radar-Ziel, gleiche Koordinate wie in drawRadar)
-    {
-        float sx, sy;
-        mapProj458(9.5f, -9.9f, cx, cy, scale, x0, y0, &sx, &sy);
-        if (sx >= x0 && sx <= x1 && sy >= y0 && sy <= y1) {
-            mapDot458(q, sx, sy, 6.0f, 185, 110, 255);
-            if (pauseMapLabels && pauseMapZoom >= 1)
-                drawUiText(q, sx + 6.0f, sy - 5.0f, "Synagoge", 185, 110, 255, 0.62f);
-        }
-    }
+    // LAB522 (LAB-b F04/F05): Synagogen-Punkt entfernt; LAB-Marker laeuft ueber Bulli/DeliverStart (Weltwerte).
     // 499-NEBENAKTIVITAETEN: Startpunkte + gefundene Sammelobjekte
     {
         float sx, sy;
