@@ -3114,6 +3114,13 @@ static void hud486Marker(int slot, float x, float y, bool visible) {
 }
 static bool firstPaperDone = false;         // erste erledigte Papierarbeit
 static bool msgSticky = false;              // Beschwerde-Banner (nicht-modal, bleibt)
+// 544: Beschwerde-Banner verfaellt nach 30 s (W3.2a2); weicher
+// Ueberfall-/394-Dialog (W3.2b, Muster g518bcTaxSoft).
+static float complaintBannerSince544 = -1.0f;
+static int complaintDeadRes544 = -1;
+static bool complaintDeadAnz544 = false;
+static int g544SoftDlg = 0;
+static float g544SoftHp544 = -1.0f;
 static char pendLines[4][44];               // eine wartende Meldung hinter Modal/Banner
 static int pendCount = 0, pendR = 255, pendG = 255, pendB = 255;
 static float pendTtl = 3.0f;
@@ -3607,6 +3614,19 @@ static bool h512ShowingSame512(const H512Msg &m) {
         if (strcmp(msgLines[i], m.lines[i]) != 0) return false;
     return true;
 }
+// 544 W3.2a1: kurze Rueckmeldung als Einzeiler-Pille (480-Kanal unten
+// mittig, Basis hud486Message). Kein Queue-Eintrag, kein Modal; die
+// neueste Meldung gewinnt. Story-/Missionstexte bleiben Karten.
+// Auch fuer 529c (Tennisball-Treffer) nutzbar: showPill(text) reicht.
+static void showPill(const char *l1, const char *l2 = "", float ttl = 1.2f) {
+    char buf[96];
+    const char *a = l1 ? l1 : "";
+    const char *b = l2 ? l2 : "";
+    if (b[0] && a[0]) snprintf(buf, sizeof(buf), "%s . %s", a, b);
+    else snprintf(buf, sizeof(buf), "%s", b[0] ? b : a);
+    if (!buf[0] || msgModal) return; // 544: nie ueber einem offenen Dialog
+    hud486Message(buf, ttl);
+}
 static void showMsg(const char *l1, const char *l2, const char *l3,
                     const char *l4, int r, int g, int b, float ttl, bool modal) {
     // 512: Pflichtdialoge (modal) gewinnen sofort wie bisher (512 A1).
@@ -3760,7 +3780,7 @@ static void hurtPlayer(float dmg, float srcX, float srcY, const char *src) {
     }
     char l2[44];
     snprintf(l2, sizeof(l2), "LP %.0f - VERBAND ODER ABWARTEN HEILT", (double)playerHp);
-    showMsg("AUTSCH", l2, src ? src : "", "", 255, 120, 90, 1.8f, false);
+    showPill("AUTSCH", l2); // 544 W3.2a1: Treffer-Rueckmeldung als Pille
     sfxPlay(SFX_STEP_IN);
 }
 // Nicht-Bewohner (Polizei, Personal, Dorf) fallen bei 0 LP um und
@@ -3789,6 +3809,22 @@ static void downNpcPerson(int idx, const char *why) {
 // Wartende Hinweiszeile zeigen, sobald kein Dialog/Banner mehr offen ist.
 // 512: alte Einfach-Warteschlange (pend) zuerst, danach die FIFO-Schlange.
 static void flushPending() {
+    // 544 W3.2a2: Banner nach 30 s ohne Antwort verfallen lassen. Die
+    // Beschwerde bleibt offen (Radar-Marker + R3 am Bewohner); nur
+    // Sticky/Puls gehen weg, die Schlange laeuft weiter.
+    if (msgSticky && !msgModal && complaintBannerSince544 >= 0.0f
+        && gameClock - complaintBannerSince544 >= 30.0f) {
+        if (complaintCount > 0) {
+            complaintDeadRes544 = complaints[0].resIdx;
+            complaintDeadAnz544 = complaints[0].anzeige;
+        }
+        msgSticky = false; msgPulse = false; msgCount = 0; msgTtl = 0.0f;
+        complaintBannerSince544 = -1.0f;
+        printf("complaint banner expired resident=%s open=%d\n",
+               complaintCount > 0 ? npcs[complaints[0].resIdx].name : "?", complaintCount);
+        fflush(stdout);
+        showPill("BESCHWERDE VERFALLEN", "R3 AM BEWOHNER");
+    }
     if (pendCount > 0 && !msgModal && !msgSticky) {
         H512Msg m;
         int i;
@@ -4410,7 +4446,7 @@ static void showPeelerInfo() {
 }
 static void buyPeeler() {
     if (peelerLv >= 5) {
-        showMsg("SCHALER MAX LV5", "", "", "", 255, 200, 80, 2.5f, false);
+        showPill("SCHALER MAX LV5"); // 544 W3.2a1
         audioTone(2);
         return;
     }
@@ -4421,8 +4457,7 @@ static void buyPeeler() {
     char l2[44];
     snprintf(l2, sizeof(l2), "%s JETZT LV %d",
              kPeelerName[peelerLv - 1], peelerLv);
-    showMsg("SCHALER GEKAUFT", l2, kPeelerInfo[peelerLv - 1], "",
-            120, 255, 140, 3.0f, false);
+    showPill("SCHALER GEKAUFT", l2); // 544 W3.2a1
     printf("peeler bought lv=%d cost=%d geld=%d\n", peelerLv, cost, geld);
     fflush(stdout);
     luaEvent("peeler_bought", peelerLv, cost);
@@ -6450,8 +6485,7 @@ static void villageBuy(int typ, int sub) {
     if (typ == 2 && sub == 1) { // Verbandskasten im Nahversorger (VIERECK)
         int vprice = cfgMarktVerband;
         if (geld < vprice) {
-            showMsg("VERBANDSKASTEN KOSTET 20 EUR", "GELD REICHT NICHT",
-                    "ATM AN DER BANKFRONT", "", 255, 200, 80, 2.5f, false);
+            showPill("VERBANDSKASTEN KOSTET 20 EUR", "GELD REICHT NICHT"); // 544 W3.2a1
             printf("village buy denied building=NAHVERSORGER item=verbandkasten price=%d geld=%d\n",
                    vprice, geld);
             fflush(stdout);
@@ -6466,8 +6500,7 @@ static void villageBuy(int typ, int sub) {
         char vl2[44];
         snprintf(vl2, sizeof(vl2), "VERBANDSKASTEN -%dEUR X%d", vprice,
                  invCount[INV_VERBAND]);
-        showMsg("KAUF ERLEDIGT", vl2, "INVENTAR: START", "",
-                120, 255, 140, 3.0f, false);
+        showPill(vl2); // 544 W3.2a1: Kaufdetail statt Generik-Karte
         printf("village buy building=NAHVERSORGER item=verbandkasten price=%d geld=%d count=%d first=%d\n",
                vprice, geld, invCount[INV_VERBAND], first ? 1 : 0);
         fflush(stdout);
@@ -6487,8 +6520,7 @@ static void villageBuy(int typ, int sub) {
     if (geld < price) {
         char l1[44];
         snprintf(l1, sizeof(l1), "%s KOSTET %d EUR", itemName, price);
-        showMsg(l1, "GELD REICHT NICHT", "BANK GIBT KREDIT", "",
-                255, 200, 80, 2.5f, false);
+        showPill(l1, "GELD REICHT NICHT"); // 544 W3.2a1
         printf("village buy denied building=%s item=%s price=%d geld=%d\n",
                kVillageName[typ], item, price, geld);
         missionVoiceFail(2); // Lieferkauf abgelehnt: Fehlschlag-Zeile
@@ -6509,9 +6541,8 @@ static void villageBuy(int typ, int sub) {
     char l2[44];
     snprintf(l2, sizeof(l2), "%s -%dEUR MARGE +%dEUR", itemName, price,
              deliver - price);
-    showMsg("KAUF ERLEDIGT", l2,
-            first ? "QUEST ERLEDIGT - LIEFERN IM HEIM" : "VORRAT IM PANEL",
-            "", 120, 255, 140, 3.0f, false);
+    if (first) showMsg("KAUF ERLEDIGT", l2, "QUEST ERLEDIGT - LIEFERN IM HEIM", "", 120, 255, 140, 3.0f, false); // 544: Erstkauf bleibt Karte (Missionsstart)
+    else showPill(l2); // 544 W3.2a1
     printf("village buy building=%s item=%s price=%d margin=%d geld=%d stock_r=%d stock_e=%d stock_w=%d stock_s=%d first=%d\n",
            kVillageName[typ], item, price, deliver - price, geld, stockReinigung, stockEssen,
            stockWerkzeug, stockSprit, first ? 1 : 0);
@@ -6527,7 +6558,7 @@ static void villageBuy(int typ, int sub) {
 // Muellabfuhr, Checkpoint-Fail kind=4); Polizei/Security fallen nur
 // um und stehen wieder auf (V31). Keine Schutzregeln, keine
 // unverletzten Personen - Zahlen dazu unveraendert lassen.
-static void equipWeaponSlot(int slot) {
+static void equipWeaponSlot(int slot, bool announce = true) { // 544: announce aus = Aufrufer meldet selbst (Willi-Kauf)
     if (slot < 0 || slot >= CBT_SLOT_COUNT || !weaponOwnedSlot(slot)) return;
     equippedSlot = slot;
     vmAimBlend = 0.0f;   // frisch aus der Huefte (Ziel-Blend laeuft danach)
@@ -6551,8 +6582,8 @@ static void equipWeaponSlot(int slot) {
     } else {
         strcpy(l2, "R2 = BOXKETTE - L2 = GUARD");
     }
-    strcpy(l3, "L/R = WAFFE WECHSELN");
-    showMsg(l1, l2, l3, "", 255, 210, 90, 2.2f, false);
+    (void)l3; // 544 W3.2a1: Kartenzeile 3 entfaellt in der Pille
+    if (announce) showPill(l1, l2);
     printf("weapon slot=%d name=%s ammo=%d messer=%d schlaeger=%d\n",
            slot, kWeaponName[slot], playerAmmo,
            hasMesser ? 1 : 0, hasSchlaeger ? 1 : 0);
@@ -6588,8 +6619,7 @@ static void cycleWeaponSlot(int dir = 1) {
             return;
         }
     }
-    showMsg("Slot leer: Waffen bei Willi kaufen", "", "", "",
-            255, 200, 80, 2.5f, false);
+    showPill("Slot leer: Waffen bei Willi kaufen"); // 544 W3.2a1
     audioTone(2);
 }
 static void buyBaumarktWeapon(int slot) {
@@ -6597,16 +6627,14 @@ static void buyBaumarktWeapon(int slot) {
         && slot != CBT_CROWBAR && slot != CBT_TASER) return;
     int price = cbtShopPrice(slot);
     if (weaponOwnedSlot(slot)) {
-        showMsg("SCHON IM INVENTAR", kWeaponName[slot],
-                "L/R = WAFFE WECHSELN", "", 255, 200, 80, 2.5f, false);
+        showPill("SCHON IM INVENTAR", kWeaponName[slot]); // 544 W3.2a1
         audioTone(2);
         return;
     }
     if (geld < price) {
         char l1[44];
         snprintf(l1, sizeof(l1), "%s KOSTET %d EUR", kWeaponName[slot], price);
-        showMsg(l1, "GELD REICHT NICHT", "BANK GIBT KREDIT", "",
-                255, 200, 80, 2.5f, false);
+        showPill(l1, "GELD REICHT NICHT"); // 544 W3.2a1
         printf("weapon buy denied slot=%d price=%d geld=%d\n",
                slot, price, geld);
         fflush(stdout);
@@ -6634,8 +6662,7 @@ static void buyBaumarktWeapon(int slot) {
 static void buyRazorBaumarkt() {
     int price = cfgRasierKosten;
     if (geld < price) {
-        showMsg("RASIERMESSER KOSTET 15 EUR", "GELD REICHT NICHT", "BANK GIBT KREDIT", "",
-                255, 200, 80, 2.5f, false);
+        showPill("RASIERMESSER KOSTET 15 EUR", "GELD REICHT NICHT"); // 544 W3.2a1
         printf("razor buy denied price=%d geld=%d\n", price, geld);
         fflush(stdout);
         audioTone(2);
@@ -6651,8 +6678,7 @@ static void buyRazorBaumarkt() {
     fflush(stdout);
     luaEvent("razor_buy", INV_RASIER, geld);
     sfxPlay(6);   // Kasse wie beim Dorfkauf
-    showMsg("RASIERMESSER GEKAUFT", "WERKZEUG - KEIN VERBRAUCH",
-            "QUADRAT HALTEN = RITZEN", "", 255, 210, 90, 2.5f, false);
+    showPill("RASIERMESSER GEKAUFT", "WERKZEUG - KEIN VERBRAUCH"); // 544 W3.2a1
 }
 // ---- COMBAT-EXPANSION: Kampf-Helfer (Ring, Laden, Etiketten) --------
 static void cbtHitLabel(char *buf, int bufLen, int slot, int kindIdx,
@@ -6693,16 +6719,10 @@ static void cbtEndBout(int won) { // K.o. = Aufgabe, Amt zahlt, Gegner steht auf
         if (won) {
             cbtBoxWins++;
             geld += kCbtBoxPrize;
-            showMsg(mode == 1 ? "MESSERDUELL GEWONNEN" : "BOXKAMPF GEWONNEN",
-                    "GEGNER K.O. - AMT ZAHLT 15 EUR",
-                    "ER STEHT GLEICH WIEDER AUF - AKTE ZU", "",
-                    120, 255, 140, 3.0f, false);
+            showPill(mode == 1 ? "MESSERDUELL GEWONNEN" : "BOXKAMPF GEWONNEN", "GEGNER K.O. - AMT ZAHLT 15 EUR"); // 544 W3.2a1
         } else {
             cbtBoxLosses++;
-            showMsg(mode == 1 ? "DUELL ABGEBROCHEN" : "KAMPF ABGEBROCHEN",
-                    "KEIN PREIS - VERLIERER ZAHLT NICHTS",
-                    "BEWOHNER GRINST - VERBUCHT", "",
-                    255, 200, 80, 2.5f, false);
+            showPill(mode == 1 ? "DUELL ABGEBROCHEN" : "KAMPF ABGEBROCHEN", "KEIN PREIS - VERLIERER ZAHLT NICHTS"); // 544 W3.2a1
         }
     }
     printf("combat bout end won=%d mode=%d wins=%d losses=%d geld=%d\n",
@@ -6722,8 +6742,7 @@ static void cbtStartBout() { // Ring in der Halle: naechster Bewohner boxt/messe
         if (d < bestD) { bestD = d; best = i; }
     }
     if (best < 0) {
-        showMsg("KEIN BEWOHNER AM RING", "ERST EINZIEHEN LASSEN", "", "",
-                255, 200, 80, 2.2f, false);
+        showPill("KEIN BEWOHNER AM RING", "ERST EINZIEHEN LASSEN"); // 544 W3.2a1
         audioTone(2);
         return;
     }
@@ -6758,14 +6777,11 @@ static void cbtBuyAtWilli(int slot) { // Waffen-Willi: reine Kauf-Regel + Anwend
                 snprintf(l1, sizeof(l1), "MUNITION KOSTET %d EUR", kCbtAmmoPrice);
             else
                 snprintf(l1, sizeof(l1), "%s KOSTET %d EUR", kWeaponName[slot], cbtShopPrice(slot));
-            showMsg(l1, "GELD REICHT NICHT", "WILLI BLEIBT FREUNDLICH", "",
-                    255, 200, 80, 2.2f, false);
+            showPill(l1, "GELD REICHT NICHT"); // 544 W3.2a1
         } else if (br.reason == 2) {
-            showMsg("SCHON IM INVENTAR", kWeaponName[slot],
-                    "L/R = WAFFE WECHSELN", "", 255, 200, 80, 2.2f, false);
+            showPill("SCHON IM INVENTAR", kWeaponName[slot]); // 544 W3.2a1
         } else {
-            showMsg("NICHT IM VERKAUF", "FAUST UND KUECHENKNOBLAUCH", "", "",
-                    255, 200, 80, 2.2f, false);
+            showPill("NICHT IM VERKAUF", "FAUST UND KUECHENKNOBLAUCH"); // 544 W3.2a1
         }
         printf("willi buy denied slot=%d reason=%d geld=%d\n", slot, br.reason, geld);
         fflush(stdout);
@@ -6787,12 +6803,11 @@ static void cbtBuyAtWilli(int slot) { // Waffen-Willi: reine Kauf-Regel + Anwend
     char l1[44], l2[44];
     snprintf(l1, sizeof(l1), "GEKAUFT: %s", kWeaponName[slot]);
     snprintf(l2, sizeof(l2), "GELD %d EUR - KEINE RUECKGABE", geld);
-    showMsg(l1, l2, "AMT SIEHT WEG - QUITTUNG IM MULL", "",
-            120, 255, 140, 2.5f, false);
+    showPill(l1, l2); // 544 W3.2a1: Kaufmeldung; Waffen-Pille meldet nicht doppelt
     printf("willi buy slot=%d geld=%d mask=%u\n", slot, geld, br.ownedAfter);
     fflush(stdout);
     luaEvent("willi_buy", slot, geld);
-    equipWeaponSlot(slot); // Kaufwaffe gleich in die Hand
+    equipWeaponSlot(slot, false); // 544: Kaufwaffe gleich in die Hand (Pille oben reicht)
     saveCheckpoint();
 }
 static void sound488(int id,float x,float y,int fallback) {
@@ -6951,7 +6966,7 @@ static void meleeResolve526() {
         if (equippedSlot==CBT_BAT && spade488) hdmg*=1.22f;
         hunt490Damage(meleeHunt525, hdmg, playerX, playerY);
         printf("melee huntunit which=%d dmg=%.0f\n", meleeHunt525, (double)hdmg); fflush(stdout);
-        showMsg("EINSATZKRAFT GETROFFEN", meleeHunt525==2?"BUNDESWEHR":"POLIZEI", "", "", 255, 200, 80, 1.6f, false);
+        showPill("EINSATZKRAFT GETROFFEN", meleeHunt525==2?"BUNDESWEHR":"POLIZEI"); // 544 W3.2a1
         sfxPlay(16);
         printf("melee swing slot=%d hit_kind=%d\n", equippedSlot, meleeHunt525);
         fflush(stdout);
@@ -6985,10 +7000,7 @@ static void meleeResolve526() {
         rn->atkCd = 0.8f; // 526b: kein sofortiger Gegenschlag im selben Moment
         if (st.hitKind == CBT_HIT_BLUNT || st.hitKind == CBT_HIT_SHARP)
             spawnBlood(rn->curX, rn->curY, 0.14f);
-        showMsg(st.hitKind == CBT_HIT_SPARK ? "UNTER STROM GESETZT"
-                : st.hitKind == CBT_HIT_STINK ? "STINKHIEB SITZT"
-                : "EINDRINGLING ZURUECKGEDRAENGT", "", "", "",
-                255, 200, 80, 1.4f, false);
+        showPill(st.hitKind == CBT_HIT_SPARK ? "UNTER STROM GESETZT" : st.hitKind == CBT_HIT_STINK ? "STINKHIEB SITZT" : "EINDRINGLING ZURUECKGEDRAENGT"); // 544 W3.2a1
         printf("melee hit npc=%d dmg=%.0f hp=%.0f intruder=1\n", best,
                (double)dmg * 0.5, (double)rn->hp);
     } else if (boutTarget) {
@@ -7018,8 +7030,7 @@ static void meleeResolve526() {
         char l2[44];
         snprintf(l2, sizeof(l2), "%s LP %.0f", npcLabel(rn->kind),
                  (double)(rn->hp > 0.0f ? rn->hp : 0.0f));
-        showMsg(l1, l2, st.parried ? "KONTER MIT R2" : "BLEIBT IM RING", "",
-                255, 200, 80, 1.6f, false);
+        showPill(l1, l2); // 544 W3.2a1
         printf("combat bout hit slot=%d kind=%d qual=%d dmg=%.0f hp=%.0f stacks=%d\n",
                equippedSlot, kindIdx, quality, (double)dmg, (double)rn->hp, rn->bleedStacks);
         fflush(stdout);
@@ -7074,7 +7085,7 @@ static void meleeResolve526() {
             char l2[44];
             snprintf(l2, sizeof(l2), "%s LP %.0f", npcLabel(rn->kind),
                      (double)rn->hp);
-            showMsg(l1, l2, "PERSON WEICHT ZURUECK", "", 255, 200, 80, 1.6f, false);
+            showPill(l1, l2); // 544 W3.2a1
 // Verletzung
             wanted490Event((rn->kind==NPC_POLICE || rn->kind==NPC_SECURITY)?W490_OFFICER:W490_ASSAULT,rn->curX,rn->curY);
             rn->alert = 1.0f;
@@ -7367,6 +7378,7 @@ static void triggerRobbery() {
     showMsg("UEBERFALL! EINBRECHER DA", l2, "KREUZ=VERHANDELN VIERECK=ABWEHR",
             "KREIS=HILFE RUFEN / FLUCHT", 255, 90, 80, 0.0f, true);
     modalKind = MODAL_ROBBERY;
+    g544SoftDlg = 1; g544SoftHp544 = playerHp; // 544 W3.2b: weicher Dialog (Welt tickt weiter)
     raubPending = false;
     printf("robbery triggered day=%d wohlstand=%d pct=%.1f\n",
            dayNumber, privWohlstand(), (double)pct);
@@ -7465,7 +7477,7 @@ static void subBuyPack() {
         char l1[44], l2[44];
         snprintf(l1, sizeof(l1), "SCHACHTEL %d EUR", cost);
         snprintf(l2, sizeof(l2), "GELD FEHLT %d EUR", cost - geld);
-        showMsg("NACHSCHUB", l1, l2, "", 255, 200, 80, 2.5f, false);
+        showPill(l1, l2); // 544 W3.2a1
         printf("substance buy denied kind=1 kosten=%d geld=%d\n", cost, geld);
         fflush(stdout);
         audioTone(2);
@@ -7480,8 +7492,7 @@ static void subBuyPack() {
     if (stressStatus == 1) { entzugTimer = cfgEntzugSek; entzugToastT = 0.0f; }
     char l2[44];
     snprintf(l2, sizeof(l2), "SCHACHTEL -%d EUR", cost);
-    showMsg("KAUF ERLEDIGT", l2, "START = INVENTAR - OEFFNEN/RAUCHEN", "",
-            120, 255, 140, 3.0f, false);
+    showPill(l2); // 544 W3.2a1
     printf("substance buy kind=1 kosten=%d geld=%d stock=%d packs=%d\n",
            cost, geld, subSt.zigStock, invCount[INV_ZIG]);
     printf("supply bought kind=1 kosten=%d timer=%.0f geld=%d\n",
@@ -7500,7 +7511,7 @@ static void subBuyDrink(int kind) {
         char l1[44], l2[44];
         snprintf(l1, sizeof(l1), "%s %d EUR", was, cost);
         snprintf(l2, sizeof(l2), "GELD FEHLT %d EUR", cost - geld);
-        showMsg("NACHSCHUB", l1, l2, "", 255, 200, 80, 2.5f, false);
+        showPill(l1, l2); // 544 W3.2a1
         printf("substance buy denied kind=%d kosten=%d geld=%d\n", kind, cost, geld);
         fflush(stdout);
         audioTone(2);
@@ -7511,8 +7522,7 @@ static void subBuyDrink(int kind) {
     if (stressStatus == 2) { entzugTimer = cfgEntzugSek; entzugToastT = 0.0f; }
     char l2[44];
     snprintf(l2, sizeof(l2), "%s -%d EUR", was, cost);
-    showMsg("KAUF ERLEDIGT", l2, "START = INVENTAR - TRINKEN", "",
-            120, 255, 140, 3.0f, false);
+    showPill(l2); // 544 W3.2a1
     printf("substance buy kind=%d kosten=%d geld=%d count=%d\n",
            kind, cost, geld, invCount[item]);
     if (kind == 2)
@@ -7930,6 +7940,7 @@ static bool hireCaregiver(bool loud) {
 static void openComplaintBanner(const char *sub) {
     if (complaintCount <= 0) { msgSticky = false; return; }
     Complaint *c = &complaints[0];
+    if (complaintDeadRes544 == c->resIdx && complaintDeadAnz544 == c->anzeige) { msgSticky = false; return; } // 544 W3.2a2: verfallenes Banner nicht wieder oeffnen
     char l1[44], l3[44], l4[44];
     int payCost = c->anzeige ? cfgComplaintAnzeigeCost : cfgComplaintPayCost;
     snprintf(l1, sizeof(l1), "%s FUER %s", c->anzeige ? "ANZEIGE" : "BESCHWERDE",
@@ -7942,7 +7953,8 @@ static void openComplaintBanner(const char *sub) {
     msgCount = 0; msgTtl = 0.0f; // 512 A1: laufende freie Karte sofort ersetzen, Beschwerde nicht einreihen
     showMsg(l1, sub ? sub : "SONDERSCHUTZ: KEINE BETREUUNG",
             l3, l4, 255, 120, 80, 0.0f, false);
-    msgSticky = true;      // Banner bleibt, Puls an (showMsg setzt ihn zurueck)
+    msgSticky = true;
+    complaintBannerSince544 = gameClock; // 544 W3.2a2      // Banner bleibt, Puls an (showMsg setzt ihn zurueck)
     msgPulse = true;
     msgTtl = 0.0f;
     modalSignal("complaint", 2);
@@ -7951,6 +7963,7 @@ static void openComplaintBanner(const char *sub) {
 }
 static void popComplaint() {
     for (int i = 1; i < complaintCount; i++) complaints[i - 1] = complaints[i];
+    complaintBannerSince544 = -1.0f; complaintDeadRes544 = -1; // 544 W3.2a2: Front gewechselt
     if (complaintCount > 0) complaintCount--;
     if (complaintCount > 0) openComplaintBanner();
     else {
@@ -8133,8 +8146,8 @@ static void invUseItem(int idx) {
         snprintf(l2, sizeof(l2), "UNBEKANNTE");
         break;
     }
-    showMsg(used ? "ITEM BENUTZT" : "GEHT GERADE NICHT", kInvName[idx], l2,
-            "", 120, 255, 140, 2.8f, false);
+    if (used) showPill(kInvName[idx], l2); // 544 W3.2a1
+    else showPill("GEHT GERADE NICHT", l2);
     printf("inventory use item=%d name=%s used=%d left=%d geld=%d ruf=%d "
            "tank=%.0f stockW=%d stockE=%d coffee=%.0f\n",
            idx, kInvName[idx], used ? 1 : 0, invCount[idx], geld, ruf,
@@ -24662,11 +24675,13 @@ static void dorf394FrameHook(float dt) { // 394-DORFMISSION je Spielbild
         showMsg("1 DOPPELT GEBUCHT / LEYLAS ZETTEL", "HOL DEN BELEG AM BANKFENSTER.",
                 "ZURUECK ZUM TOR. 8 MIN.", "", 255, 210, 90, 0.0f, true); // 543 W3.1a
         modalKind = MODAL_DORF394;
+        g544SoftDlg = 1; g544SoftHp544 = playerHp; // 544 W3.2b: weicher Dialog
         printf("dorf394 open heim dialog stage=%d\n", dorf394State.stage);
     } else if (ev == DM394_EV_OPEN_BANK) {
         showMsg("BERATER: ZWEI ABBUCHUNGEN.", "GEPRUEFT GIBT LEYLA DIR 60 EUR.",
                 "ODER DU NIMMST DIE KOPIE FUER 35.", "", 120, 255, 140, 0.0f, true);
         modalKind = MODAL_DORF394;
+        g544SoftDlg = 1; g544SoftHp544 = playerHp; // 544 W3.2b: weicher Dialog
         printf("dorf394 open bank dialog stage=%d\n", dorf394State.stage);
     } else if (ev == DM394_EV_PAY) {
         if (!dorf394DoneBit()) { // letzter Riegel: Bit vor jeder Auszahlung
@@ -26216,8 +26231,10 @@ static void updateGame(float dt, float elapsed) {
     if (bulliArmT > 0.0f) bulliArmT -= dt;
     if (peelerArmT > 0.0f) peelerArmT -= dt;
     g518bcTaxSoft = h518bcSoftStep(g518bcTaxSoft, msgModal ? 1 : 0, modalKind == MODAL_TAX ? 1 : 0); // 518c: Selbstheilung
+    g544SoftDlg = h518bcSoftStep(g544SoftDlg, msgModal ? 1 : 0, (modalKind == MODAL_ROBBERY || modalKind == MODAL_DORF394) ? 1 : 0); // 544 W3.2b: Selbstheilung wie Tax
     bool taxSoft518bc = g518bcTaxSoft != 0;
-    if (msgModal && !taxSoft518bc) {
+    bool soft544 = g544SoftDlg != 0; // 544 W3.2b
+    if (msgModal && !taxSoft518bc && !soft544) { // 544 W3.2b: weiche Dialoge fallen heraus (Welt laeuft)
         hideViewModels();
         if (modalKind == MODAL_ROBBERY) {
             if (pressed & (uint32)sk::PADCIRCLE) resolveRobbery(2);
@@ -26296,6 +26313,49 @@ static void updateGame(float dt, float elapsed) {
             pressed &= ~((uint32)sk::PADCROSS | (uint32)sk::PADL2 | (uint32)sk::PADR2
                        | (uint32)sk::PADR1 | (uint32)sk::PADL1 | (uint32)sk::PADSQUARE
                        | (uint32)sk::PADTRIANGLE | (uint32)sk::PADCIRCLE | (uint32)sk::PADR3);
+        }
+    }
+    if (soft544) { // 544 W3.2b: Ueberfall/Bankbrief weich wie Tax (Welt tickt, Figur steht via jumpBound)
+        hideViewModels();
+        int danger544 = 0; const char *why544 = "";
+        if (playerHp < g544SoftHp544 - 0.01f) { danger544 = 1; why544 = "hurt"; }
+        if (!danger544) for (int di = 0; di < numNpcs; di++) {
+            Npc *dn = &npcs[di];
+            if (dn->offStage || dn->dead) continue;
+            float ddx = dn->curX - playerX, ddy = dn->curY - playerY;
+            float dd = ddx * ddx + ddy * ddy;
+            if ((dn->kind == NPC_POLICE || dn->kind == NPC_SECURITY) && dd < 36.0f) { danger544 = 1; why544 = "police"; break; }
+            if (dn->kind == NPC_INTRUDER && dd < 16.0f) { danger544 = 1; why544 = "intruder"; break; }
+        }
+        if (danger544) { // 544: kein unbemerktes Festnehmen oder Verletzen im Dialog: abbrechen statt stillstehen
+            printf("544 soft dialog abort kind=%d why=%s hp=%.0f\n", modalKind, why544, (double)playerHp);
+            fflush(stdout);
+            g544SoftDlg = 0;
+            if (modalKind == MODAL_ROBBERY) resolveRobbery(2);
+            else {
+                if (dorf394State.stage == DM394_DIALOG_HEIM) dorf394State.stage = DM394_IDLE;
+                else if (dorf394State.stage == DM394_DIALOG_BANK) dorf394State.stage = DM394_GO_BANK;
+                dorf394CloseDialog();
+            }
+            showPill("GEFAHR", "DIALOG ABGEBROCHEN");
+            pressed &= ~((uint32)sk::PADCROSS | (uint32)sk::PADSQUARE | (uint32)sk::PADCIRCLE);
+            buttons &= ~((uint32)sk::PADCROSS | (uint32)sk::PADSQUARE | (uint32)sk::PADCIRCLE);
+        } else {
+            g544SoftHp544 = playerHp;
+            if (modalKind == MODAL_ROBBERY) {
+                if (pressed & (uint32)sk::PADCIRCLE) resolveRobbery(2);
+                else if (pressed & (uint32)sk::PADSQUARE) resolveRobbery(1);
+                else if (pressed & (uint32)sk::PADCROSS) resolveRobbery(0);
+            } else if (modalKind == MODAL_DORF394) {
+                if (pressed & (uint32)sk::PADCROSS) dorf394DialogChoose(DM394_CHOICE_CAREFUL);
+                else if (pressed & (uint32)sk::PADSQUARE) dorf394DialogChoose(DM394_CHOICE_QUICK);
+                else if (pressed & (uint32)sk::PADCIRCLE) dorf394DialogChoose(DM394_CHOICE_NO);
+            }
+            pressed &= ~((uint32)sk::PADCROSS | (uint32)sk::PADSQUARE | (uint32)sk::PADCIRCLE);
+            if (g544SoftDlg) {
+                buttons &= ~((uint32)sk::PADCROSS | (uint32)sk::PADL2 | (uint32)sk::PADR2 | (uint32)sk::PADR1 | (uint32)sk::PADL1 | (uint32)sk::PADSQUARE | (uint32)sk::PADTRIANGLE | (uint32)sk::PADCIRCLE | (uint32)sk::PADR3);
+                pressed &= ~((uint32)sk::PADCROSS | (uint32)sk::PADL2 | (uint32)sk::PADR2 | (uint32)sk::PADR1 | (uint32)sk::PADL1 | (uint32)sk::PADSQUARE | (uint32)sk::PADTRIANGLE | (uint32)sk::PADCIRCLE | (uint32)sk::PADR3);
+            }
         }
     }
     // Stations-Kanal (1,0 s seit 543 W3.2d, vorher 1,6 s; Tempo-Upgrade wirkt) laeuft vor der Bewegung.
@@ -26549,7 +26609,7 @@ static void updateGame(float dt, float elapsed) {
     bool moveInput = len > 0.15f;
     // Papers and station channels bind the player: no walking meanwhile.
     bool jumpBound = paperChannelNpc >= 0 || tagesChannel >= 0 || seminarChannel >= 0 || potatoChannel
-        || comicActive || rouletteScuffleActive || taxSoft518bc; // 518c: Figur steht, Welt laeuft
+        || comicActive || rouletteScuffleActive || taxSoft518bc || soft544; // 518c/544 W3.2b: Figur steht, Welt laeuft
     if (jumpBound) {
         fwd = 0.0f; strafe = 0.0f; len = 0.0f;
     }
@@ -27014,7 +27074,7 @@ static void updateGame(float dt, float elapsed) {
             showSelectionInfo();
         } else if (nearKitchenSpot()) {
             if (peelerLv >= 5) {
-                showMsg("SCHALER MAX LV5", "", "", "", 255, 200, 80, 2.5f, false);
+                showPill("SCHALER MAX LV5"); // 544 W3.2a1
             } else {
                 peelerArmT = 5.0f;
                 showPeelerInfo();
@@ -27036,11 +27096,9 @@ static void updateGame(float dt, float elapsed) {
         } else if (equippedSlot != CBT_PISTOL) {
             meleeSwing();   // Faust/Messer/Schlaeger brauchen kein Zielen
         } else if (!playerHasWeapon) {
-            showMsg("KEINE WAFFE IN DER HAND", "", "", "",
-                    255, 200, 80, 2.5f, false);
+            showPill("KEINE WAFFE IN DER HAND"); // 544 W3.2a1
         } else if (reloading) {
-            showMsg("WAFFE WIRD GELADEN", "BITTE WARTEN", "", "",
-                    255, 200, 80, 1.6f, false);
+            showPill("WAFFE WIRD GELADEN"); // 544 W3.2a1
         } else if (cool488>0) { /* Erholungsphase */
         } else if (playerAmmo <= 0) {
             startReload(true);
@@ -27060,7 +27118,7 @@ static void updateGame(float dt, float elapsed) {
             if (res != SHOT_SAFE) { safeShotStreak = 0; safeShotT = 0.0f; airStarGiven = 0; } // 529: Treffer bricht die Luftschuss-Serie
             if (shotTarget == -2) { /* Explosion meldet Schaden selbst. */ } else
             if (shotTarget == -3) { // 525: Einsatz-Figur getroffen; hunt490Damage meldet HP/Down
-                showMsg("EINHEIT GETROFFEN", "EINSATZKRAFT VERLETZT", "", "", 255, 90, 70, 2.5f, false);
+                showPill("EINHEIT GETROFFEN", "EINSATZKRAFT VERLETZT"); // 544 W3.2a1
                 printf("shot huntunit ammo=%d\n", playerAmmo); fflush(stdout);
             } else
             if (res == SHOT_SAFE) {
@@ -27074,9 +27132,7 @@ static void updateGame(float dt, float elapsed) {
                     airStarGiven = 1;
                     if (notorietyStars < 1) wanted490Event(W490_SHOT,playerX,playerY);
                 }
-                showMsg("SCHUSS IN SICHERE RICHTUNG",
-                        "KEINE PERSON GETROFFEN", "", "",
-                        120, 220, 255, 2.5f, false);
+                showPill("SCHUSS IN SICHERE RICHTUNG", "KEINE PERSON GETROFFEN"); // 544 W3.2a1
                 printf("shot safe no person ammo=%d streak=%d stars=%d\n", playerAmmo, safeShotStreak, notorietyStars);
             } else if (res == SHOT_WASTE) {
                 // Jeder Mensch ist verletzbar: Bewohner verbluten und
@@ -27087,9 +27143,7 @@ static void updateGame(float dt, float elapsed) {
                 Npc *rn = &npcs[shotTarget];
                 if (rn->dead) {
                     wanted490Event(W490_SHOT,playerX,playerY);
-                    showMsg("TREFFER AUF LEICHE", "DIE PERSON IST SCHON AM BODEN",
-                            "", "",
-                            160, 160, 170, 2.5f, false);
+                    showPill("TREFFER AUF LEICHE"); // 544 W3.2a1
                     printf("shot corpse kind=%s dead=1 ammo=%d\n",
                            npcLabel(rn->kind), playerAmmo);
                 } else {
@@ -27130,9 +27184,7 @@ static void updateGame(float dt, float elapsed) {
                             char l2[44];
                             snprintf(l2, sizeof(l2), "%s AM BODEN - BUSSE 25 EUR",
                                      npcLabel(rn->kind));
-                            showMsg("PERSON GESCHOSSEN", l2,
-                                    "STEHT IN 25S WIEDER AUF", "",
-                                    255, 90, 70, 3.0f, false);
+                            showPill("PERSON GESCHOSSEN", l2); // 544 W3.2a1
                             printf("shot protected person down kind=%s ammo=%d busse=%d\n",
                                    npcLabel(rn->kind), playerAmmo, kStaatsBusse);
                         }
@@ -27142,9 +27194,7 @@ static void updateGame(float dt, float elapsed) {
                         snprintf(l1, sizeof(l1), "%s GETROFFEN", npcLabel(rn->kind));
                         snprintf(l2, sizeof(l2), "LP %.0f - BLUTET, NOTORIETY %d/6",
                                  (double)rn->hp, notorietyStars);
-                        showMsg(l1, l2,
-                                isResident ? "PERSON VERLETZT" : "BUSSE 25 EUR",
-                                "", 255, 90, 70, 3.0f, false);
+                        showPill(l1, l2); // 544 W3.2a1
                         printf("shot person wound kind=%s hp=%.0f bleed=%.0f ammo=%d\n",
                                npcLabel(rn->kind), (double)rn->hp,
                                (double)rn->bleedT, playerAmmo);
@@ -27380,8 +27430,7 @@ static void updateGame(float dt, float elapsed) {
             squareUsed = true;
             saveCheckpoint();
             hideCpuBox(garlicPickupCpu);
-            showMsg("KNOBLAUCHZEHE AUFGENOMMEN", "KUECHE",
-                    "GERUCH SCHRECKT AB", "", 120, 255, 140, 3.0f, false);
+            showPill("KNOBLAUCHZEHE AUFGENOMMEN", "KUECHE"); // 544 W3.2a1
             printf("synagogue item garlic picked up\n");
         }
     }
@@ -27405,8 +27454,7 @@ static void updateGame(float dt, float elapsed) {
             char l2[48];
             snprintf(l2, sizeof(l2), "%s X%d . %s", kInvName[item],
                      invCount[item], kInvDesc[item]);
-            showMsg("ITEM AUFGENOMMEN", l2, "START = INVENTAR", "",
-                    120, 255, 140, 3.0f, false);
+            showPill(l2); // 544 W3.2a1: Pickup-Text ist einzeilig gedacht
             printf("inventory pickup item=%d name=%s count=%d x=%.1f y=%.1f\n",
                    item, kInvName[item], invCount[item],
                    invPickups[i].x, invPickups[i].y);
