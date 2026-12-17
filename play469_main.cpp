@@ -71,7 +71,7 @@ typedef int (*HpcmReadFn)(void *ctx, unsigned char *buf, int want);
 typedef struct HpcmDec {
     HpcmReadFn read;
     void *ctx;
-    unsigned char inbuf[262144]; // 534b: 256 KB je Decoder -- Disc-Reads 16x seltener (weniger IOP-Stalls)
+    unsigned char inbuf[1048576]; // 534b: 1 MB je Decoder -- Disc-Reads 64x seltener als Basis (16 KB)
     int inLen;
     int inPos;
     unsigned int bitAcc; /* naechste Bits linksbuendig */
@@ -1834,7 +1834,7 @@ static void pakLoadSector408(PakSlice408 *sl) { // 408-STREAM: eine Sektion in S
             got408 = 0;
             while (got408 < len) { // 511-VORLADUNG: ein Disc-Sektor je Leseschritt statt einer Zelle am Stueck
                 unsigned int rest511 = len - got408;
-                unsigned int want511 = rest511 > 2048u ? 2048u : rest511;
+                unsigned int want511 = rest511 > 16384u ? 16384u : rest511; // 534b: 16 KB je Disc-Read statt 2 KB (Abgabe je Scheibe bleibt)
                 unsigned int n511 = (unsigned int)fread(s_pakBlob377 + got408, 1, want511, f);
                 if (n511 != want511) { bad473=true; return; }
                 got408 += n511;
