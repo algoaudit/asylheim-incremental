@@ -6822,6 +6822,14 @@ static void cbtStartBout() { // Ring in der Halle: naechster Bewohner boxt/messe
 }
 static void cbtBuyAtWilli(int slot) { // Waffen-Willi: reine Kauf-Regel + Anwendung
     if (slot == CBT_TENNIS) { // TENNISBALL: Verbrauchsgut je 10 EUR, Besitz bleibt
+        if (tennisBallCount >= (int)kTennisMaxBalls) { // 529c3/W2: Vorrat voll -> kein Kauf, kein Geldabzug
+            showMsg("VORRAT VOLL - 12 TENNISBAELLE", "ERST WERFEN, DANN KAUFEN", "WILLI BLEIBT FREUNDLICH", "",
+                    255, 200, 80, 2.2f, false);
+            printf("willi buy denied slot=%d reason=2 geld=%d balls=%d\n", slot, geld, tennisBallCount);
+            fflush(stdout);
+            audioTone(2);
+            return;
+        }
         int price = cbtShopPrice(slot);
         if (geld < price) {
             showMsg("TENNISBALL KOSTET 10 EUR", "GELD REICHT NICHT", "WILLI BLEIBT FREUNDLICH", "",
@@ -7055,6 +7063,7 @@ static void tennisHitNpcBall(int idx, int head, float dx, float dy) {
         showMsg(head ? "KOPFBALL - EINDRINGLING TAUMELT" : "BALL TRIFFT EINDRINGLING",
                 tennisReactLine(head, 0, tennisNpcFemale(n, idx), idx & 1), "", "",
                 255, 200, 80, 1.6f, false);
+        if (n->hp <= 0.0f) downNpcPerson(idx, "tennis"); // 529c3/W4: Intruder faellt um wie im Nahkampf (nicht unsterblich)
         return;
     }
     n->hp -= dmg;
@@ -7099,19 +7108,18 @@ static void tennisHitNpcBall(int idx, int head, float dx, float dy) {
         showMsg(l1, l2, "BALL LIEGT AM BODEN - AUFSAMMELN", "",
                 255, 200, 80, 1.8f, false);
     }
-    if (n->hp <= 0.0f) {
+    if (n->hp <= 0.0f) { // 529c3/W3: Fahndung wie Nahkampf (wanted490Event, Zeugen-/Deckelpruefung)
         if (n->kind == NPC_RESIDENT && n->joined) {
             killResident(idx);
-            addNotoriety(2, "BALL TOEDLICH");
+            wanted490Event(W490_ASSAULT, n->curX, n->curY);
         } else {
             downNpcPerson(idx, "tennis");
-            addNotoriety(n->kind == NPC_POLICE || n->kind == NPC_SECURITY ? 2 : 1,
-                         "PERSON ABGEWORFEN");
+            if (!(n->kind == NPC_POLICE || n->kind == NPC_SECURITY))
+                wanted490Event(W490_ASSAULT, n->curX, n->curY); // Beamte: nur Down-Bonus in downNpcPerson, kein Doppel-Bonus
         }
     } else {
-        if (n->kind == NPC_RESIDENT) addNotoriety(1, "BEWOHNER ABGEWORFEN");
-        else if (n->kind == NPC_POLICE || n->kind == NPC_SECURITY)
-            addNotoriety(1, "BEAMTER ABGEWORFEN");
+        wanted490Event((n->kind == NPC_POLICE || n->kind == NPC_SECURITY) ? W490_OFFICER : W490_ASSAULT,
+                       n->curX, n->curY);
         if (n->kind == NPC_RESIDENT) mobAdapterHit(idx, dmg, n->curX, n->curY, 0);
     }
 }
@@ -27196,7 +27204,7 @@ static void updateGame(float dt, float elapsed) {
                 } else {
                     if (bn->boxGuardT > 0.0f) bn->boxGuardT -= dt;
                     if (bn->stunT > 0.0f) bn->stunT -= dt;
-                    if (bn->tennisImpactT > 0.0f) bn->tennisImpactT -= dt;
+                    // 529c3/W5: tennisImpactT laeuft nur in der Haupt-NPC-Schleife (kein Doppel-Dekrement im Bout)
                     bn->boxStam = cbtStaminaStep(bn->boxStam, dt, bn->boxGuardT > 0.0f ? 1 : 0);
                     cbtNpcActT -= dt;
                     if (cbtNpcActT <= 0.0f && bn->stunT <= 0.0f) {
@@ -37917,14 +37925,16 @@ static void drawHud(qword_t **q) {
         snprintf(tb, sizeof(tb), "GELD %d EUR - KEINE RUECKGABE", geld);
         drawUiText(q, sx + 12.0f, oy, tb, 245, 245, 245, 0.9f);
         oy += 16.0f;
-        static const int kShopRows[6] = {CBT_KNIFE, CBT_BAT, CBT_PISTOL, CBT_RING, CBT_CROWBAR, CBT_TASER};
-        for (int ri = 0; ri < 6; ri++) {
+        static const int kShopRows[7] = {CBT_KNIFE, CBT_BAT, CBT_PISTOL, CBT_RING, CBT_CROWBAR, CBT_TASER, CBT_TENNIS}; // 529c3/W1: Slot 8 sichtbar (Panel 252x148: 7 Zeilen + Fusszeile passen)
+        for (int ri = 0; ri < 7; ri++) {
             int slot = kShopRows[ri];
             bool sel = slot == williSel;
             bool owned = weaponOwnedSlot(slot);
             char rb[56];
             if (slot == CBT_PISTOL && owned)
                 snprintf(rb, sizeof(rb), "%s MUN %d/6 - 12 EUR", kWeaponName[slot], playerAmmo);
+            else if (slot == CBT_TENNIS) // 529c3/W1: Verbrauchsgut, Preis + Vorrat statt "im Inventar"
+                snprintf(rb, sizeof(rb), "%s X%d - %d EUR", kWeaponName[slot], tennisBallCount, cbtShopPrice(slot));
             else if (owned)
                 snprintf(rb, sizeof(rb), "%s - IM INVENTAR", kWeaponName[slot]);
             else

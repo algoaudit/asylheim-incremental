@@ -151,6 +151,8 @@ static TennisImpactPose tennisImpactPose(float ageSec, int head, float durSec) {
 // zeilen 81..84, sonst die Primarzeile.
 static const int kTennisVoiceFirst = 73;
 static const int kTennisVoiceCount = 12;
+// 529c3/W8: ohne Aufrufer im Hauptprogramm - die Voice-Bank endet bei 72,
+// Clips 73..84 existieren nicht; die Auswahl unten nutzt nur der Selbsttest.
 static int tennisVoiceClip(int head, int official, int female, int variant) {
     int idx = (official ? 77 : 73) + (female ? 1 : 0) + (head ? 2 : 0);
     if (variant == 1) {
