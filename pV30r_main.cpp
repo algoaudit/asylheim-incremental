@@ -32,12 +32,12 @@ static void hud486Marker(int, float, float, bool);
 static void hud480Objective(const char *, const char *, float);
 #include "scene_tweaks.h" // GUI-Werte (gui/gui_server.py): Boden + 10 Zonen
 #define ASYLHEIM_WORLD477 1
-#include "pV41_village_data.h" // Dorfwelt Hesepe: Gebaeudetabelle (village.json)
-#include "pV41_textures_embedded_v2.h" // Prozedurale Texturen 128x128/64 Farben, 10 Slots (tools/build_textures_v3.py)
-#include "pV41_meshes_embedded.h"
+#include "pV42_village_data.h" // Dorfwelt Hesepe: Gebaeudetabelle (village.json)
+#include "pV42_textures_embedded_v2.h" // Prozedurale Texturen 128x128/64 Farben, 10 Slots (tools/build_textures_v3.py)
+#include "pV42_meshes_embedded.h"
 #include "audio_sfx_v2.h" // 36 echte CC0-3D-Modelle, mm-Shorts Z-up (tools/convert_meshes_ps2.py)
 #include "p486_signs.h" // 256x256-Atlas mit 16 lesbaren Schildern (tools/gen_signs_atlas.py)
-#include "pV41_logos_embedded.h" // 428: KSK/TP-Nahlogos 256x64 (apply_428.py)
+#include "pV42_logos_embedded.h" // 428: KSK/TP-Nahlogos 256x64 (apply_428.py)
 static const unsigned kTelefonSamples=115281; // 485, original recording at 22050 Hz
 #include "voice_pcm.h" // Deutsche Sprachbank: 43 Clips (Missionen, Story, NPCs), 8-Bit-Packung // Telefon-Sprache PCM 22050/16/1 (audio_src/erzeuge_sprache.sh)
 //397-CODEC-BEGIN (Decoder hpcm.h, Format: FORMAT.md)
@@ -405,7 +405,7 @@ static int hpcmSkipBlock(HpcmDec *d) {
 #include "gta_ps2_gfx_hero_polish.h" // PORT-DRESSING // Anti-Aliased-Schrift 256x128, proportional (tools/gen_ps2_font.py)
 #include "gta_ps2_gfx_postfx_p42.h" // GTA-PS2-GFX-P42-POSTFX HOOK: GTA sun lens flare, golden-hour / night vignette & lens rain droplets (max. 18 quads)
 #include "gta_ps2_gfx_streetlife_p19.h" // GTA-PS2-GFX-P19-STREETLIFE HOOK: Strassenleben Pfeiler 19 (Adapter unten)
-#include "pV41_gta_dorf_alltag.h" // 396-ALLTAG HOOK: Dorfleben an bestehenden Zielen (Adapter unten)
+#include "pV42_gta_dorf_alltag.h" // 396-ALLTAG HOOK: Dorfleben an bestehenden Zielen (Adapter unten)
 #include "leben494.h" // 494-LEBEN HOOK: Ambient-Verkehr/Fuss/Tiere (reine Logik)
 #include "routeleben465.h" // 465-ROUTELEBEN HOOK: FRIDA am Suedring-Aussenweg (Adapter unten)
 #include "gta_ps2_gfx_biergarten_park_p40.h" // GTA-PS2-GFX-P40-BIERGARTEN-PARK HOOK: Anleger/Biergarten/Park/Litfasssaeulen Pfeiler 40 (Adapter unten)
@@ -423,7 +423,7 @@ static int hpcmSkipBlock(HpcmDec *d) {
 #include "gta_ps2_photo_polish.h"
 #include "gta_gambling_den.h" // Illegales Gluecksspiel: ASYLANTEN-CASINO-Den (150 Boxen, TEX_FELT) // GTA-ACTIVE-HUD-PHOTO HOOK: Postkarten-/Sucher-Rahmen + Live-Lichtvorschau
 #include "gta_mob_mentality.h" // GTA-MOB HOOK: Asylanten-Meute Regeln (Adapter unten)
-#include "pV41_gta_dorf_mission394.h" // 394-DORFMISSION: erste Nebenmission (reine Logik)
+#include "pV42_gta_dorf_mission394.h" // 394-DORFMISSION: erste Nebenmission (reine Logik)
 static Dorf394State dorf394State; // 394-DORFMISSION: fluechtig; Done-Bit in milestoneMask
 static float intro479=0, left479=0, limit479=240;
 static int route479=0; // 0 bereit, 1 Markt, 2 Hof, 3 bezahlt
@@ -29694,7 +29694,15 @@ static inline void boxProjCorner456(float vc[][3], float *bsx, float *bsy,
     bpy[i] = (int)(bsy[i] * 16.0f + 32768.0f);
     bgz[i] = gsZFromInvZ(invZ);
 }
-static void emitBoxTexQuad456(const float *c0, const float *c1,
+// 517d: Gold-/InvBase-Werte je Box statt je Quad fuellen (bitidentisch:
+// gleiche 506-Caches und Ausdruecke, nur seltener aufgerufen).
+struct BoxQuadGold517d { float gold, fogMul, lift, invBaseR, invBaseG, invBaseB; int baseR, baseG, baseB; };
+static inline void boxQuadGold517d(int baseR, int baseG, int baseB, BoxQuadGold517d *o) {
+    goldVals506(&o->gold, &o->fogMul, &o->lift);
+    invBase506(baseR, baseG, baseB, &o->invBaseR, &o->invBaseG, &o->invBaseB);
+    o->baseR = baseR; o->baseG = baseG; o->baseB = baseB;
+}
+static void emitBoxTexQuad456Q(const float *c0, const float *c1,
                               const float *c2, const float *c3,
                               const float *uv0, const float *uv1,
                               const float *uv2, const float *uv3,
@@ -29702,13 +29710,14 @@ static void emitBoxTexQuad456(const float *c0, const float *c1,
                               const unsigned int *bgz, const float *bq,
                               int ia, int ib, int ic, int id,
                               int r, int g, int bl, int tex,
-                              int baseR, int baseG, int baseB,
+                              const BoxQuadGold517d *bgq517d,
                               const int *bpx, const int *bpy) {
     // Golden-Hour-Werte einmal je Flaeche (wie bisher wortgleich
     // je Dreieck in pushTriViewTex). 506: je-Bild-Cache, wortgleich.
-    float gold, fogMul, lift, invBaseR, invBaseG, invBaseB;
-    goldVals506(&gold, &fogMul, &lift);
-    invBase506(baseR, baseG, baseB, &invBaseR, &invBaseG, &invBaseB);
+    // 517d: Werte kommen je Box vorgefuellt herein (s. o.).
+    const float gold = bgq517d->gold, fogMul = bgq517d->fogMul, lift = bgq517d->lift;
+    const float invBaseR = bgq517d->invBaseR, invBaseG = bgq517d->invBaseG, invBaseB = bgq517d->invBaseB;
+    const int baseR = bgq517d->baseR, baseG = bgq517d->baseG, baseB = bgq517d->baseB;
     int flatMr = baseR > 0 ? (int)((float)r * invBaseR) : 128;
     int flatMg = baseG > 0 ? (int)((float)g * invBaseG) : 128;
     int flatMb = baseB > 0 ? (int)((float)bl * invBaseB) : 128;
@@ -29778,6 +29787,21 @@ static void emitBoxTexQuad456(const float *c0, const float *c1,
         t->tex = tex;
         numCpuTris++;
     }
+}
+static void emitBoxTexQuad456(const float *c0, const float *c1,
+                              const float *c2, const float *c3,
+                              const float *uv0, const float *uv1,
+                              const float *uv2, const float *uv3,
+                              const float *bsx, const float *bsy,
+                              const unsigned int *bgz, const float *bq,
+                              int ia, int ib, int ic, int id,
+                              int r, int g, int bl, int tex,
+                              int baseR, int baseG, int baseB,
+                              const int *bpx, const int *bpy) { // 517d: Alt-Signatur, fuellt je Aufruf wie bisher
+    BoxQuadGold517d q517d;
+    boxQuadGold517d(baseR, baseG, baseB, &q517d);
+    emitBoxTexQuad456Q(c0, c1, c2, c3, uv0, uv1, uv2, uv3, bsx, bsy, bgz, bq,
+                       ia, ib, ic, id, r, g, bl, tex, &q517d, bpx, bpy);
 }
 static void emitBoxFlatQuad456(const float *c0, const float *c1,
                                const float *c2, const float *c3,
@@ -30437,16 +30461,11 @@ static void emitCpuBoxBody(const CpuBox *b) { // 357-HAUSBELEG: Original-Impl
 
     const float *sun = daySunDir;
     // 497-AXIS: rotierte Einheitsachsen + Sonnen-Dots je Achse einmal je Box
+    // 517d: Achsenzeilen erst auf Bedarf in der Flaechenschleife fuellen
+    // (bei useMask entfallen Zeilen nie gelesener Achsen; bitidentisch,
+    // gleiche Ausdruecke und Operandenreihenfolge je Element).
     float av497[3][3];
-    av497[0][0] = b->ax0[0] * viewRight[0] + b->ax0[1] * viewRight[1] + b->ax0[2] * viewRight[2];
-    av497[0][1] = b->ax0[0] * viewUp[0]    + b->ax0[1] * viewUp[1]    + b->ax0[2] * viewUp[2];
-    av497[0][2] = b->ax0[0] * viewFwd[0]   + b->ax0[1] * viewFwd[1]    + b->ax0[2] * viewFwd[2];
-    av497[1][0] = b->ax1[0] * viewRight[0] + b->ax1[1] * viewRight[1] + b->ax1[2] * viewRight[2];
-    av497[1][1] = b->ax1[0] * viewUp[0]    + b->ax1[1] * viewUp[1]    + b->ax1[2] * viewUp[2];
-    av497[1][2] = b->ax1[0] * viewFwd[0]   + b->ax1[1] * viewFwd[1]    + b->ax1[2] * viewFwd[2];
-    av497[2][0] = b->ax2[0] * viewRight[0] + b->ax2[1] * viewRight[1] + b->ax2[2] * viewRight[2];
-    av497[2][1] = b->ax2[0] * viewUp[0]    + b->ax2[1] * viewUp[1]    + b->ax2[2] * viewUp[2];
-    av497[2][2] = b->ax2[0] * viewFwd[0]   + b->ax2[1] * viewFwd[1]    + b->ax2[2] * viewFwd[2];
+    bool avOk517d[3] = {false, false, false};
     float ad497[3];
     ad497[0] = b->ax0[0] * sun[0] + b->ax0[1] * sun[1] + b->ax0[2] * sun[2];
     ad497[1] = b->ax1[0] * sun[0] + b->ax1[1] * sun[1] + b->ax1[2] * sun[2];
@@ -30458,6 +30477,8 @@ static void emitCpuBoxBody(const CpuBox *b) { // 357-HAUSBELEG: Original-Impl
     };
     static const int faceAx[6] = {2, 2, 0, 0, 1, 1};
     static const float faceSign[6] = {1, -1, 1, -1, 1, -1};
+    BoxQuadGold517d bgq517d; // 517d: Gold/InvBase je Box fuellen statt je Quad (bitidentisch)
+    boxQuadGold517d(b->col.red, b->col.green, b->col.blue, &bgq517d);
     float invColR = b->col.red > 0 ? (128.0f / (float)b->col.red) : 0.0f; // 497-TEXINV: je Box statt je Dreieck
     float invColG = b->col.green > 0 ? (128.0f / (float)b->col.green) : 0.0f;
     float invColB = b->col.blue > 0 ? (128.0f / (float)b->col.blue) : 0.0f;
@@ -30480,6 +30501,13 @@ static void emitCpuBoxBody(const CpuBox *b) { // 357-HAUSBELEG: Original-Impl
         if (useMask && (faceMask & (1 << f)) == 0) continue;
         float s = faceSign[f];
         int axi497 = faceAx[f]; // 497-AXIS: nv/nd aus dem Achsen-Cache (Vorzeichen exakt)
+        if (!avOk517d[axi497]) { // 517d: Zeile auf Bedarf wie oben (wortgleich je Element)
+            const float *ax517d = axi497 == 0 ? b->ax0 : (axi497 == 1 ? b->ax1 : b->ax2);
+            av497[axi497][0] = ax517d[0] * viewRight[0] + ax517d[1] * viewRight[1] + ax517d[2] * viewRight[2];
+            av497[axi497][1] = ax517d[0] * viewUp[0]    + ax517d[1] * viewUp[1]    + ax517d[2] * viewUp[2];
+            av497[axi497][2] = ax517d[0] * viewFwd[0]   + ax517d[1] * viewFwd[1]    + ax517d[2] * viewFwd[2];
+            avOk517d[axi497] = true;
+        }
         float nv[3] = {s * av497[axi497][0], s * av497[axi497][1], s * av497[axi497][2]};
         if (!useMask && nv[0] * vc[fq[0]][0] + nv[1] * vc[fq[0]][1] + nv[2] * vc[fq[0]][2] >= 0)
             continue;
@@ -30561,9 +30589,9 @@ static void emitCpuBoxBody(const CpuBox *b) { // 357-HAUSBELEG: Original-Impl
                     boxProjCorner456(vc, bsx, bsy, bpx, bpy, bgz, bq, &projMask456, fq[1]);
                     boxProjCorner456(vc, bsx, bsy, bpx, bpy, bgz, bq, &projMask456, fq[2]);
                     boxProjCorner456(vc, bsx, bsy, bpx, bpy, bgz, bq, &projMask456, fq[3]);
-                    emitBoxTexQuad456(c0, c1, c2, c3, uv0, uv1, uv2, uv3, bsx, bsy, bgz, bq,
+                    emitBoxTexQuad456Q(c0, c1, c2, c3, uv0, uv1, uv2, uv3, bsx, bsy, bgz, bq,
                                       fq[0], fq[1], fq[2], fq[3], r, g, bl, b->texTop,
-                                      b->col.red, b->col.green, b->col.blue, bpx, bpy);
+                                      &bgq517d, bpx, bpy); // 517d
                 }
             } else {
                 for (int j = 0; j < ny; j++) {
@@ -30637,9 +30665,9 @@ static void emitCpuBoxBody(const CpuBox *b) { // 357-HAUSBELEG: Original-Impl
                     boxProjCorner456(vc, bsx, bsy, bpx, bpy, bgz, bq, &projMask456, fq[1]);
                     boxProjCorner456(vc, bsx, bsy, bpx, bpy, bgz, bq, &projMask456, fq[2]);
                     boxProjCorner456(vc, bsx, bsy, bpx, bpy, bgz, bq, &projMask456, fq[3]);
-                emitBoxTexQuad456(vc[fq[0]], vc[fq[1]], vc[fq[2]], vc[fq[3]], w00, w10, w11, w01, bsx, bsy, bgz, bq,
+                emitBoxTexQuad456Q(vc[fq[0]], vc[fq[1]], vc[fq[2]], vc[fq[3]], w00, w10, w11, w01, bsx, bsy, bgz, bq,
                                       fq[0], fq[1], fq[2], fq[3], r, g, bl, b->texSide,
-                                  b->col.red, b->col.green, b->col.blue, bpx, bpy);
+                                  &bgq517d, bpx, bpy); // 517d
             }
             continue;
         }
@@ -30656,9 +30684,9 @@ static void emitCpuBoxBody(const CpuBox *b) { // 357-HAUSBELEG: Original-Impl
                     boxProjCorner456(vc, bsx, bsy, bpx, bpy, bgz, bq, &projMask456, fq[1]);
                     boxProjCorner456(vc, bsx, bsy, bpx, bpy, bgz, bq, &projMask456, fq[2]);
                     boxProjCorner456(vc, bsx, bsy, bpx, bpy, bgz, bq, &projMask456, fq[3]);
-                emitBoxTexQuad456(vc[fq[0]], vc[fq[1]], vc[fq[2]], vc[fq[3]], w00, w10, w11, w01, bsx, bsy, bgz, bq,
+                emitBoxTexQuad456Q(vc[fq[0]], vc[fq[1]], vc[fq[2]], vc[fq[3]], w00, w10, w11, w01, bsx, bsy, bgz, bq,
                                       fq[0], fq[1], fq[2], fq[3], r, g, bl, b->texSide,
-                                  b->col.red, b->col.green, b->col.blue, bpx, bpy);
+                                  &bgq517d, bpx, bpy); // 517d
             }
             continue;
         }
@@ -30685,9 +30713,9 @@ static void emitCpuBoxBody(const CpuBox *b) { // 357-HAUSBELEG: Original-Impl
                     boxProjCorner456(vc, bsx, bsy, bpx, bpy, bgz, bq, &projMask456, fq[1]);
                     boxProjCorner456(vc, bsx, bsy, bpx, bpy, bgz, bq, &projMask456, fq[2]);
                     boxProjCorner456(vc, bsx, bsy, bpx, bpy, bgz, bq, &projMask456, fq[3]);
-                emitBoxTexQuad456(tc0, tc1, tc2, tc3, uv0, uv1, uv2, uv3, bsx, bsy, bgz, bq,
+                emitBoxTexQuad456Q(tc0, tc1, tc2, tc3, uv0, uv1, uv2, uv3, bsx, bsy, bgz, bq,
                                       fq[0], fq[1], fq[2], fq[3], r, g, bl, b->texSide,
-                                  b->col.red, b->col.green, b->col.blue, bpx, bpy);
+                                  &bgq517d, bpx, bpy); // 517d
             }
             continue;
         }
