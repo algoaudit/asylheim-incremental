@@ -30068,6 +30068,7 @@ struct House493 {
     float origin[3],right[3],forward[3];
     float shade;
     int budgetCap505;
+    float radLim510d; // 510d-Wache: 8x Gebaeude-Diagonale (face()-Fernwache)
     Pt493 wall(float u,float v,float z) {
         if(side==0) return Pt493(u,v,z);
         if(side==1) return Pt493(-u,-v,z);
@@ -30085,6 +30086,10 @@ struct House493 {
         float p[4][3];view(a,p[0]);view(b,p[1]);view(c,p[2]);if(!tri)view(d,p[3]);
         unsigned ca=viewOutcode(p[0]),cb=viewOutcode(p[1]),cc=viewOutcode(p[2]),cd=tri?cc:viewOutcode(p[3]);
         if(ca&cb&cc&cd)return;
+        if (fabsf(p[0][0]-origin[0])>radLim510d || fabsf(p[0][1]-origin[1])>radLim510d || fabsf(p[0][2]-origin[2])>radLim510d ||
+            fabsf(p[1][0]-origin[0])>radLim510d || fabsf(p[1][1]-origin[1])>radLim510d || fabsf(p[1][2]-origin[2])>radLim510d ||
+            fabsf(p[2][0]-origin[0])>radLim510d || fabsf(p[2][1]-origin[1])>radLim510d || fabsf(p[2][2]-origin[2])>radLim510d ||
+            (tri?0.0f:fabsf(p[3][0]-origin[0]))>radLim510d || (tri?0.0f:fabsf(p[3][1]-origin[1]))>radLim510d || (tri?0.0f:fabsf(p[3][2]-origin[2]))>radLim510d) return; // 510d-Wache: Riesenflaeche ueberspringen (Feld-Band)
         // Already selected by wall plane. Use a vector pointing back from the
         // first corner to avoid a second rejection on near-plane crossings.
         float n[3]={-p[0][0],-p[0][1],-p[0][2]};
@@ -30137,6 +30142,7 @@ struct House493 {
     }
     void draw(const VillageBuilding *b,int seed,int code=-1,const float *axis=0,float hOverride=0.0f){ // 523-A1: hOverride>0 = Wandhoehe vom Aufrufer
         x=b->x;y=b->y;
+        { float hh510d = hOverride > b->hoehe ? hOverride : b->hoehe; radLim510d = 4.0f * sqrtf(b->w*b->w + b->d*b->d + hh510d*hh510d); if (!(radLim510d >= 32.0f)) radLim510d = 32.0f; } // 510d-Wache: 8x Radius (halbe Diagonale) vom Gebaeudezentrum, mind. 32 m
         if(axis){cs=axis[0];sn=axis[1];}
         else {cs=1;sn=0;} // core aligned with world axes
         float o[3]={x,y,0};toView(o,origin);
