@@ -37669,7 +37669,7 @@ static void renderFrame() {
                 int savedBias524e = s_gsZBiasCur;
                 s_gsZScaleCur = 13107.0f; s_gsZBiasCur = 40000;
                 emitCpuMeshFast(&cpuMeshes[idx524e], farVz[i]);
-                s_gsZScaleCur = savedScale524e; s_gsZBias524e = savedBias524e;
+                s_gsZScaleCur = savedScale524e; s_gsZBiasCur = savedBias524e;
             } else emitCpuMeshFast(&cpuMeshes[idx524e], farVz[i]);
         }
         // 357-HAUSBELEG: Disc-Meshes nach statisch far (char/near/far-
