@@ -9176,7 +9176,7 @@ static void loadCheckpoint() {
     const bool altLayoutLab522 = checkpoint.heimLayoutLab != 1; // LAB522 J02
     if(outcome482!=ARREST482) festnahmeBusseOffen393=0;
     outcome482=LOAD482; custody482=custodyTouch482=failTimer=0; // 543 W3.3a
-    msgSticky=msgModal=pauseOpen=false; modalKind=MODAL_NONE; pendCount=complaintCount=0;
+    msgSticky=msgModal=pauseOpen=false; modalKind=MODAL_NONE; pendCount=complaintCount=0; complaintBannerSince544=-1.0f; complaintDeadRes544=-1; complaintDeadAnz544=false; g544SoftDlg=0; // 544 W1: Banner-Uhr/Dead-Marker/Softdialog beim Laden zuruecksetzen
     pauseTab=0; pauseMapInit=false; nearStation=-1; hintText[0]=0;
     gameClock=current482?checkpoint.gameClock482:0;
     taxOfficerIn=false; taxOfficerLeaveIn=0; lastComplaintAt=-1000.0f;
@@ -26341,8 +26341,8 @@ static void updateGame(float dt, float elapsed) {
                 dorf394CloseDialog();
             }
             showPill("GEFAHR", "DIALOG ABGEBROCHEN");
-            pressed &= ~((uint32)sk::PADCROSS | (uint32)sk::PADSQUARE | (uint32)sk::PADCIRCLE);
-            buttons &= ~((uint32)sk::PADCROSS | (uint32)sk::PADSQUARE | (uint32)sk::PADCIRCLE);
+            pressed &= ~((uint32)sk::PADCROSS | (uint32)sk::PADL2 | (uint32)sk::PADR2 | (uint32)sk::PADR1 | (uint32)sk::PADL1 | (uint32)sk::PADSQUARE | (uint32)sk::PADTRIANGLE | (uint32)sk::PADCIRCLE | (uint32)sk::PADR3); // 544 W2: Abbruchbild maskiert wie der Normalzweig
+            buttons &= ~((uint32)sk::PADCROSS | (uint32)sk::PADL2 | (uint32)sk::PADR2 | (uint32)sk::PADR1 | (uint32)sk::PADL1 | (uint32)sk::PADSQUARE | (uint32)sk::PADTRIANGLE | (uint32)sk::PADCIRCLE | (uint32)sk::PADR3);
         } else {
             g544SoftHp544 = playerHp;
             if (modalKind == MODAL_ROBBERY) {
