@@ -10321,14 +10321,14 @@ static bool movable489(int mesh) {
 struct Car509Dim {
     float len, wid, hgt, axleF, axleR, trackH, wheelR, hingeYL, hingeYR, headZ, cabFrac, cabOff;
 };
-static const Car509Dim kCar509Dim[7] = { // 509r2: Masse aus car509r2_config.json (1 Einh. = 1 m)
-    {4.20f, 1.80f, 1.45f, 1.19f, -1.24f, 0.69f, 0.325f, 1.05f, 1.05f, 0.64f, 0.425f, -0.070f}, // LIMO (Quaternius NormalCar1)
-    {3.80f, 1.70f, 1.45f, 1.19f, -1.10f, 0.68f, 0.31f, 1.05f, 1.05f, 0.60f, 0.479f, -0.080f}, // KLEIN (Quaternius NormalCar2)
-    {5.05f, 1.95f, 1.95f, 1.52f, -1.55f, 0.79f, 0.33f, 1.37f, 1.37f, 0.80f, 0.670f, -0.140f}, // TRANSPORT
-    {4.20f, 1.80f, 1.45f, 1.29f, -1.30f, 0.71f, 0.33f, 0.94f, 0.94f, 0.65f, 0.329f, -0.123f}, // POLIZEI (Quaternius Cop)
-    {4.70f, 1.81f, 1.50f, 1.47f, -1.40f, 0.67f, 0.33f, 1.41f, 1.41f, 0.62f, 0.570f, -0.130f}, // KOMBI (Quaternius SUV)
-    {5.00f, 1.90f, 1.70f, 1.56f, -1.31f, 0.78f, 0.33f, 1.05f, 1.05f, 0.74f, 0.387f, 0.039f}, // BUNDESWEHR
-    {4.90f, 1.90f, 1.95f, 1.27f, -1.16f, 0.63f, 0.34f, 1.45f, 1.45f, 0.86f, 0.682f, -0.082f}, // BULLI
+static const Car509Dim kCar509Dim[7] = {
+    {4.55f, 1.95f, 1.38f, 1.46f, -1.28f, 0.89f, 0.30f, 0.83f, 0.83f, 0.62f, 0.48f, -0.04f},
+    {4.10f, 1.77f, 1.38f, 1.19f, -1.35f, 0.73f, 0.28f, 1.45f, 1.37f, 0.62f, 0.50f, -0.02f},
+    {4.95f, 1.97f, 1.74f, 1.50f, -1.52f, 0.88f, 0.31f, 1.34f, 1.34f, 0.78f, 0.34f, 0.12f},
+    {4.60f, 1.85f, 1.50f, 1.21f, -1.20f, 0.70f, 0.34f, 1.93f, 1.93f, 0.68f, 0.48f, -0.02f},
+    {4.60f, 1.88f, 1.62f, 1.25f, -0.98f, 0.73f, 0.34f, 1.54f, 1.57f, 0.72f, 0.52f, -0.04f},
+    {5.05f, 1.97f, 1.61f, 1.57f, -1.32f, 0.87f, 0.32f, 1.06f, 1.06f, 0.72f, 0.36f, 0.10f},
+    {4.85f, 1.95f, 1.92f, 1.36f, -1.29f, 0.75f, 0.35f, 1.54f, 1.63f, 0.86f, 0.36f, 0.12f},
 };
 static const int kCar509Mesh[7] = {MESH_CAR2_LIMO, MESH_CAR2_KLEIN, MESH_CAR2_TRANS,
                                   MESH_CAR2_POLIZEI, MESH_CAR2_KOMBI, MESH_CAR2_BW, MESH_CAR2_BULLI};

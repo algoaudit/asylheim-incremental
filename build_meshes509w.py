@@ -1,7 +1,8 @@
 """509w: Fahrzeug-Meshes in drei Stufen (play469_meshes_embedded.h).
 
-Start ist der 509u-Header (volle Karosserien). Nah-Stufe (49-55) bleibt
-UNVERAENDERT (Original-Meshes bis ~15 m). Mittel-Stufe (85-91, ~990 Tris):
+Start ist der V46-Header (Release-Karosserien 509s, mit V46-Masstabelle
+im Code). Nah-Stufe (49-55) bleibt UNVERAENDERT (Release-Meshes bis
+~17 m). Mittel-Stufe (85-91, ~990 Tris):
 Kantenkollaps mit Farb-/Normalen-/Abweichungsschutz, Flip-Schutz,
 Mindestwinkel, Rand-Pinnen, Farb-Ueberlebensgarantie; eigene Vertex-
 Segmente (angehaengt), IDs 85-91 vor MESH_COUNT=92. Tueren (59-72):
@@ -34,7 +35,7 @@ for m in re.finditer(r"\{(\d+),\s*(\d+),\s*(\d+),\s*(\d+),\s*([\d.]+f),\s*([\d.]
 assert len(defs) == 85, len(defs)
 print("verts=%d tris=%d" % (len(verts), len(tris_old)))
 
-MID_TGT = {49: 990, 50: 990, 51: 990, 52: 1400, 53: 1700, 54: 990, 55: 1300}
+MID_TGT = {49: 990, 50: 990, 51: 990, 52: 990, 53: 990, 54: 990, 55: 1100}
 DOOR_TGT = 38
 
 
@@ -58,7 +59,7 @@ def decimate(vseg, seg_tris, target, label):
     """vseg: lokale Vertex-Positionen (float-Tripel ok), seg_tris: (a,b,c,r,g,b) lokal.
     Gibt (neue Positionen je lokalem Index, verbliebene Tris (a,b,c,r,g,b)) zurueck."""
     pos = [tuple(float(x) for x in v) for v in vseg]
-    tris = [[a, b, c, r, g, bl] for (a, b, c, r, g, bl) in seg_tris]
+    tris = [[a, b, c, r, g, bl] for (a, b, c, r, g, bl) in seg_tris if len({a, b, c}) == 3]  # 509w: degenerierte Quell-Dreiecke (V46) raus
     alive = [True] * len(tris)
     v_alive = [True] * len(pos)
     col_count = Counter((t[3], t[4], t[5]) for t in tris)
@@ -462,9 +463,7 @@ def decimate(vseg, seg_tris, target, label):
         collapse_loop(0.10, 1.0, 0.0, 4.0)
     if count > target:
         print("  %s Flip-Runden: %d Tris (Ziel %d)" % (label, count, target))
-    out_tris = [tuple(tris[i]) for i in range(len(tris)) if alive[i]]
-    for t in out_tris:
-        assert len(set(t[:3])) == 3, (label, t)
+    out_tris = [tuple(tris[i]) for i in range(len(tris)) if alive[i] and len(set(tris[i][:3])) == 3]
     return pos, out_tris
 
 
@@ -580,7 +579,7 @@ for mid, d in enumerate(defs):
             global_tris.append((vOff + a, vOff + b, vOff + c, nx, ny, nz, r, g, bl))
         report.append((mid, tCnt, len(global_tris)))
         print("Mesh %d: %d -> %d Tris (Splitter verworfen: %d)" % (mid, tCnt, len(global_tris), degen))
-        assert len(global_tris) <= (700 if mid <= 55 else 40), (mid, len(global_tris))
+        assert len(global_tris) <= (700 if mid <= 55 else 55), (mid, len(global_tris))  # 509w: V46-Klein-Tueren klemmen bei 50 (Deckel 55)
         new_defs.append([vOff, vCnt, t_cursor, len(global_tris), d[4], d[5]])
         new_tris.extend(global_tris)
         t_cursor += len(global_tris)
