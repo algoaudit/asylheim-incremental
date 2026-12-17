@@ -11391,7 +11391,8 @@ struct Frame522d4 {
     }
     void wall(float u, float v, float w, float d, float h, RGBA col, RGBA colB, int texSide) const {
         box(u, v, 0, w, d, h, col, -1, texSide, 7, 0);
-        wallCol(u, v, w, d);
+        // 522d4bis2: keine WallCol (Zeichencull-Bisektion, s. Bericht);
+        // Kollision laeuft ueber die CpuBox-Form (shape482-Pfad).
     }
     void colAt(float u, float v, float w, float d) const {
         float px, py; pt(u, v, px, py);
