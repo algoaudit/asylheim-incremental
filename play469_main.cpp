@@ -28744,6 +28744,7 @@ static void invBase506(int baseR, int baseG, int baseB, float *ir, float *ig, fl
     *ir = e->ir; *ig = e->ig; *ib = e->ib;
 }
 
+#include "feat_510.h" // 510: Proxy-Formen (Traktor/Anhaenger/Ultra/Fern-Haus)
 static inline float fogFactor(float depth) {
     if (depth <= kFogStart) return 0.0f;
     float f = (depth - kFogStart) * (kFogMax / kFogSpan);
@@ -29721,7 +29722,7 @@ struct House493 {
             if(kind==BARN493 || kind==HALL493)front=side>=2;
             bool details=close&&pitch>2.2f&&H>=2.55f; // 505 (R1-S1): Schwelle angehoben
             // Shared wall/plinth edge. No nearly coplanar faces on Z16.
-            float lower=dist<80*80?.34f:-.18f;
+            float lower=.34f; // 510: Sockel ohne 80-m-Sprung (475-Rest)
             if(!details)panel(-A,A,lower,H,F,tint,mat);
             if(lower>0){
                 if(!front || pitch<1.4f || H<2.35f)panel(-A,A,-.18f,lower,F,0x675f56);
@@ -31190,7 +31191,7 @@ static void quadFace389(const CpuMeshInst *m, float cy, float sy, int face,
     // 475: untexturierte Fenster kommen vor der Wand (GEQUAL).
     // Ein Z16-Schritt auch fuer geclippte Dreiecke, nie ueber 65535.
     for(int i=start475;i<numCpuTris;i++) for(int k=0;k<3;k++)
-        if(cpuTris[i].gv[k]<65535u) ++cpuTris[i].gv[k];
+        if(cpuTris[i].depth>15.0f && cpuTris[i].gv[k]<65535u) ++cpuTris[i].gv[k]; // 510: Nahfenster ohne Z-Schritt
 }
 
 // 475: First entlang lokal X. Traufe und Giebel teilen alle Kanten.
@@ -32110,7 +32111,7 @@ static void emitCpuMeshFastBody(const CpuMeshInst *m, float vz) { // 357-HAUSBEL
         || id == MESH_CAR_POLICE || id == MESH_CAR_HATCH || id == MESH_CAR_SEDAN_HD || id == MESH_CAR_VAN_HD || id == MESH_CAR_POLICE_HD || id == MESH_CAR_HATCH_HD
         || id == MESH_BARN || id == MESH_SILO || id == MESH_TRACTOR || id == MESH_TRAILER
         || (id >= MESH_CAR2_KLEIN && id <= MESH_DOOR2_BW_R)
-        || id == MESH_CHAR_FULL)) { emitMeshProxyLod(m); return; } // R16 Farm
+        || id == MESH_CHAR_FULL)) { emitMeshProxy510(m, vz); return; } // R16 Farm // 510-SECSTPROXY
     // Stabile Distanz-LOD mit Hysterese (+/- 4 m je Instanz), dazu die
     // rahmenstabile Qualitaetsstufe (oben): Feste Distanz-Schwellen je
     // Klasse, bei Stufe 1/2 um 25/45 % gekuerzt. Frueher entschied ein
@@ -32140,10 +32141,10 @@ static void emitCpuMeshFastBody(const CpuMeshInst *m, float vz) { // 357-HAUSBEL
             // fullDist+4 (hoeher als der Eintritt): konstante Distanz
             // im 34-38-m-Band wechselte je Bild Voll/Proxy (Flackern).
             if (m->lodProxy) {
-                if (vz >= fullDist - 8.0f) { emitMeshProxyLod(m); return; }
+                if (vz >= fullDist - 8.0f) { emitMeshProxy510(m, vz); return; } // 510-H2
                 m->lodProxy = 0;
             } else if (vz > fullDist) {
-                m->lodProxy = 1; emitMeshProxyLod(m); return;
+                m->lodProxy = 1; emitMeshProxy510(m, vz); return; // 510-H2
             }
         } else if (vz > (s_qualityLevel >= 3 ? 9.0f
                           : (s_qualityLevel == 2 ? 12.0f
