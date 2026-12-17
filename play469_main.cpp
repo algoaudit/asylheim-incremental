@@ -32638,7 +32638,7 @@ static void emitFarHouses510e() { // 510e: billige Fernstufe 224-300 m, eigener 
         float dx = m->x - viewEye[0], dy = m->y - viewEye[1];
         float dz = (m->z + d->halfZ * m->sz) - viewEye[2];
         float vz = dx * viewFwd[0] + dy * viewFwd[1] + dz * viewFwd[2];
-        float lim510e = (idx >= PAK_MESH_WIN_START) ? 224.0f : 224.0f + r; // lueckenlos: Hauptpfad cullt bei vz-r>224, PAK-Kit bei vz>224
+        float lim510e = (idx >= PAK_MESH_WIN_START) ? 224.0f : 224.0f + r; // lueckenlos Statik: Hauptpfad cullt bei vz-r>224; PAK = Basis-Cull, keine Silhouette
         if (vz <= lim510e || vz > 300.0f) continue;
         float vx = dx * viewRight[0] + dy * viewRight[1] + dz * viewRight[2];
         if (fabsf(vx) > vz * 0.85f) continue;
