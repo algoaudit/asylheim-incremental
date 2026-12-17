@@ -33181,6 +33181,7 @@ static int px474[total474], py474[total474]; // 497-PKTINT: je Vertex einmal
     float scaleB = tintB * dayLightB * objVary;
     float sunK = daySunI * 0.42f;
     const Ps2MeshTri *baseTris = &g_ps2MeshTris[d->tOff];
+    const Ps2MeshVertCol *vcBase539 = ((id >= MESH_CAR2_KLEIN && id <= MESH_CAR2_BW) || (id >= MESH_CAR2_KLEIN_MID && id <= MESH_CAR2_BW_MID) || (id >= MESH_DOOR2_KLEIN_L && id <= MESH_DOOR2_BW_R) || (id >= MESH_DOOR2_LIMO_L_PARK && id <= MESH_DOOR2_BULLI_R_PARK)) ? &g_ps2MeshVertCols[d->vOff] : 0; // 539b: Prelight-Faktor je Mesh (Auto-Meshes inkl. Park-Tueren), Entscheidung vor der Schleife
     if (gait388On && d->tCount == 470) baseTris = fabrics481(m->actor481 & 3, baseTris, d->vOff);
     int vOff = d->vOff;
     float eye474[3] = {eyeLx,eyeLy,eyeLz};
@@ -33267,7 +33268,28 @@ static int px474[total474], py474[total474]; // 497-PKTINT: je Vertex einmal
             ct->px[0] = s_mPx[ia]; ct->py[0] = s_mPy[ia]; ct->gv[0] = s_mGz[ia]; // 497-PKTINT
             ct->px[1] = s_mPx[ib]; ct->py[1] = s_mPy[ib]; ct->gv[1] = s_mGz[ib];
             ct->px[2] = s_mPx[ic]; ct->py[2] = s_mPy[ic]; ct->gv[2] = s_mGz[ic];
-            if (!anyFog) {
+            if (vcBase539) { // 539b: Farbe je Ecke = Flaechenfarbe x Vertexfaktor x Tag/Sonne (r/g/bl oben bleibt der Clip-Pfad)
+                const int idxs539[3] = {ia, ib, ic};
+                float kR539 = scaleR * shade * (1.0f / 255.0f), kG539 = scaleG * shade * (1.0f / 255.0f), kB539 = scaleB * shade * (1.0f / 255.0f);
+                for (int k = 0; k < 3; k++) {
+                    const Ps2MeshVertCol *vcp539 = &vcBase539[idxs539[k]];
+                    int vr539 = (int)((float)t->r * (float)vcp539->r * kR539);
+                    int vg539 = (int)((float)t->g * (float)vcp539->g * kG539);
+                    int vb539 = (int)((float)t->b_col * (float)vcp539->b * kB539);
+                    if (vr539 < 0) vr539 = 0; else if (vr539 > 255) vr539 = 255;
+                    if (vg539 < 0) vg539 = 0; else if (vg539 > 255) vg539 = 255;
+                    if (vb539 < 0) vb539 = 0; else if (vb539 > 255) vb539 = 255;
+                    float hz539 = anyFog ? s_mFog[idxs539[k]] : 0.0f;
+                    if (hz539 <= 0.0f) {
+                        ct->cv[k][0] = (uint8)vr539; ct->cv[k][1] = (uint8)vg539; ct->cv[k][2] = (uint8)vb539;
+                    } else {
+                        float omh539 = 1.0f - hz539;
+                        ct->cv[k][0] = (uint8)(int)(vr539 * omh539 + horR * hz539);
+                        ct->cv[k][1] = (uint8)(int)(vg539 * omh539 + horG * hz539);
+                        ct->cv[k][2] = (uint8)(int)(vb539 * omh539 + horB * hz539);
+                    }
+                }
+            } else if (!anyFog) {
                 uint8 ur = (uint8)r, ug = (uint8)g, ub = (uint8)bl;
                 ct->cv[0][0] = ur; ct->cv[0][1] = ug; ct->cv[0][2] = ub;
                 ct->cv[1][0] = ur; ct->cv[1][1] = ug; ct->cv[1][2] = ub;
