@@ -35164,7 +35164,7 @@ static void tex502RegisterBase(void) {
 #endif
     tex502RegisterPal(TEX_LEAF519, 64, 64, (const unsigned char *)kLeaf519Pal, 16, 3,
                       kLeaf519Idx, TEX502_PAL_PSM, 0); // 519a Blatt (4 Bit, 502-Cache)
-    tex502RegisterPal(TEX_GRAFFITI535, 128, 64, kGraffiti535Pal, 256, 4, kGraffiti535Idx, GS_PSM_8, 0); // 535 W5.1 Decal: 4 Index-Seiten + 1 CLUT-Seite
+    tex502RegisterPal(TEX_GRAFFITI535, 128, 64, kGraffiti535Pal, 256, 4, kGraffiti535Idx, GS_PSM_32, 0); // 535 W5.1 Decal als Expand (PSM8-Pfad im Cache unbelegt): 16 Seiten
 }
 static void tex502Init(unsigned int fbAddrWords) {
     for (int i = 0; i < TEX502_MAXDESC; i++) {
