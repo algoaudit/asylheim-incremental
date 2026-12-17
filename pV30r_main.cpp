@@ -390,7 +390,7 @@ static int hpcmSkipBlock(HpcmDec *d) {
 #endif /* HPC1_H */
 //397-CODEC-END
 #include "wandbild_pal8_embedded.h" // 539a: Wandbild PAL8 1024x256, affine Rampe (gen_wandbild_pal8.py)
-#include "figur_atlas548_embedded.h" // 548: Figur-Atlas 256x128 PSMT4 + UVs (gen_figur_atlas548.py)
+#include "figur_atlas548_embedded.h" // 548: Figur-Atlas 128x128 PSMT8 + UVs (gen_figur_atlas548.py)
 #include "p486_font.h"
 #include "feat_518g2.h" // 518g2 HOOK: Fussgaenger weichen Fahrzeugen aus
 #include "feat_518g1.h" // 518g1 HOOK: Fahrkamera weiches Nachziehen + Orbit
@@ -33487,7 +33487,7 @@ static int px474[total474], py474[total474]; // 497-PKTINT: je Vertex einmal
                     if (s_figQStamp548[vi548] != s_figQEpoch548) { s_figQStamp548[vi548] = s_figQEpoch548; s_figQ548[vi548] = 1.0f / s_meshView[vi548][2]; }
                     float q548 = s_figQ548[vi548];
                     ct->qv[k] = q548;
-                    ct->stv[k][0] = (float)g_figUv548[vi548][0] * (1.0f / 256.0f) * q548;
+                    ct->stv[k][0] = (float)g_figUv548[vi548][0] * (1.0f / 128.0f) * q548;
                     ct->stv[k][1] = (float)g_figUv548[vi548][1] * (1.0f / 128.0f) * q548;
                     ct->cv[k][0] = (uint8)((int)ct->cv[k][0] * 128 / 255);
                     ct->cv[k][1] = (uint8)((int)ct->cv[k][1] * 128 / 255);
@@ -33501,9 +33501,9 @@ static int px474[total474], py474[total474]; // 497-PKTINT: je Vertex einmal
             nv[1] = NV[1][0] * nx + NV[1][1] * ny + NV[1][2] * nz;
             nv[2] = NV[2][0] * nx + NV[2][1] * ny + NV[2][2] * nz;
             if (figTex548) { // 548: Clip-Dreiecke ebenfalls texturiert (Modulate = Farbe x128/255 ueber Basis 255)
-                float uvA548[2] = {(float)g_figUv548[ia][0] * (1.0f / 256.0f), (float)g_figUv548[ia][1] * (1.0f / 128.0f)};
-                float uvB548[2] = {(float)g_figUv548[ib][0] * (1.0f / 256.0f), (float)g_figUv548[ib][1] * (1.0f / 128.0f)};
-                float uvC548[2] = {(float)g_figUv548[ic][0] * (1.0f / 256.0f), (float)g_figUv548[ic][1] * (1.0f / 128.0f)};
+                float uvA548[2] = {(float)g_figUv548[ia][0] * (1.0f / 128.0f), (float)g_figUv548[ia][1] * (1.0f / 128.0f)};
+                float uvB548[2] = {(float)g_figUv548[ib][0] * (1.0f / 128.0f), (float)g_figUv548[ib][1] * (1.0f / 128.0f)};
+                float uvC548[2] = {(float)g_figUv548[ic][0] * (1.0f / 128.0f), (float)g_figUv548[ic][1] * (1.0f / 128.0f)};
                 pushTriViewTex(s_meshView[ia], s_meshView[ib], s_meshView[ic], uvA548, uvB548, uvC548, nv, r, g, bl, TEX_FIGUR548, 255, 255, 255, (128.0f / 255.0f), (128.0f / 255.0f), (128.0f / 255.0f));
             } else pushTriView(s_meshView[ia], s_meshView[ib], s_meshView[ic], nv, r, g, bl);
             if (egoNoCull526y) { float nv2[3] = {-nv[0], -nv[1], -nv[2]}; pushTriView(s_meshView[ia], s_meshView[ib], s_meshView[ic], nv2, r, g, bl); } // 526y: Clip-Pfad beidseitig (genau eine Seite besteht den Test)
@@ -35301,8 +35301,8 @@ static void tex502RegisterBase(void) {
 #endif
     tex502RegisterPal(TEX_LEAF519, 64, 64, (const unsigned char *)kLeaf519Pal, 16, 3,
                       kLeaf519Idx, TEX502_PAL_PSM, 0); // 519a Blatt (4 Bit, 502-Cache)
-    tex502RegisterPal(TEX_FIGUR548, 256, 128, (const unsigned char *)kFigur548Pal, 16, 3,
-                      kFigur548Idx, GS_PSM_4, 1); // 548: Figur-Atlas PSMT4 gepinnt (8 Daten- + 1 CLUT-Seite)
+    tex502RegisterPal(TEX_FIGUR548, 128, 128, (const unsigned char *)kFigur548Pal, 256, 3,
+                      kFigur548Idx, GS_PSM_8, 1); // 548: Figur-Atlas PSMT8 gepinnt (8 Daten- + 1 CLUT-Seite; PSMT4-CLUT las die GS falsch)
 }
 static void tex502Init(unsigned int fbAddrWords) {
     for (int i = 0; i < TEX502_MAXDESC; i++) {
