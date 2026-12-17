@@ -37113,7 +37113,6 @@ static void emitLand478(int i) {
 // Kick-Abstand zum IDLE-Eintritt als 0,5-ms-Histogramm
 // (68 Klassen bis 33,5 ms, Klasse 67 = darueber) und ab
 // dem Fix die Wartezeit vor dem Kick (wN/wMs/wMaxMs).
-extern void sceGsSyncV(int channel); // play469_compat.cpp
 static unsigned int phAnchor528d = 0;
 static unsigned int phBefore528d = 0, phAfter528d = 0, phSwitch528d = 0;
 static unsigned int phCross528d = 0, phCrossTick528d = 0;
@@ -37546,16 +37545,17 @@ static void renderFrame() {
     unsigned int profPkt1 = cpu_ticks();
     // 528d Fix A: Kick nie vor den mittleren Vblank (V1). Ist
     // die EE-Arbeit vor V1 fertig (VSINT noch 0), auf V1 war-
-    // ten (gleiche SyncV-Pollung wie die Skeleton-Schleife),
-    // sonst sofort kicken. Jedes Bild wird dann ab V2 sicht-
-    // bar und genau 2 Felder lang gezeigt. Die Wartezeit
+    // ten (VSINT nur lesen; die Skeleton-Schleife quittiert ihn
+    // selbst und bleibt im Feldtakt - sonst sofort kicken.
+    // Jedes Bild wird dann ab V2 sichtbar
+    // und genau 2 Felder lang gezeigt. Die Wartezeit
     // geht nicht in ms_tot/ms_dma ein (Abzug unten), der
     // Feldzaehler bleibt unangetastet.
     unsigned int waitTicks528d = 0;
     int didWait528d = 0;
     if (!gsVsint528d()) {
         unsigned int wT0 = cpu_ticks();
-        sceGsSyncV(0); // wartet auf V1, quittiert VSINT
+        for (long i528d = 0; i528d < 5000000L && !gsVsint528d(); i528d++) { } // nur lesen: Skeleton quittiert VSINT selbst
         waitTicks528d = cpu_ticks() - wT0;
         didWait528d = 1;
         wCount528d++;
