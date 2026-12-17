@@ -2120,9 +2120,9 @@ static void prepare473(int psx,int psy) {
         // 522e: Firstkasten mit Platten/Giebeln, aber ohne Wandboxen
         // im Fenster (Haus an Sektionsgrenze, Waende draussen): das
         // Dach schwebt ueber der Hand-Wandbox -> komplett ausblenden.
+        static short wallIdx412[4096]; // 522e: Wandkandidaten (auch Plattenpruefung unten)
+        int nWall412 = 0;
         {
-            static short wallIdx412[4096];
-            int nWall412 = 0;
             for (int i = 0; i < boxSlot; i++) {
                 if ((i & 15)==0) { budget473(); if (cancel473) return; }
                 CpuBox *pb = &s_pakStageBox408[i];
@@ -2192,6 +2192,48 @@ static void prepare473(int psx,int psy) {
                         if (slabRg412[i] == r) s_pakStageBox408[i].hidden = 1;
                     }
                 }
+            }
+        }
+        // 522e: Tragpruefung je Platte fuer ihr eigenes 357-Haus:
+        // keine gezeichnete Wand dieses Hauses bis zur Traufe und
+        // keine Hand-Wandbox dieses Hauses bis zur Traufe -> Platte
+        // ausblenden (schwebt sonst ueber der fremden Wand).
+        {
+            float pxC522f = kWorldMinX + (psx + 0.5f) * SEC_SIZE;
+            float pyC522f = kWorldMinY + (psy + 0.5f) * SEC_SIZE;
+            for (int i = 0; i < boxSlot; i++) {
+                if ((i & 15)==0) { budget473(); if (cancel473) return; }
+                CpuBox *pb = &s_pakStageBox408[i];
+                if (pb->glow || pb->hidden) continue;
+                bool slx = (pb->hz == 0.07f && pb->pattern == 4 && fabsf(pb->ax2[2]) < 0.998f);
+                if (!slx) continue;
+                int houseH = nextHouseB473[i];
+                if (houseH < 0) continue; // kein 357-Haus: Bestand
+                float eaveZ = pb->cen[2] - pb->hy * fabsf(pb->ax1[2]) - 0.1f;
+                bool sup = false;
+                for (int wi = 0; wi < nWall412; wi++) {
+                    if (nextHouseB473[wallIdx412[wi]] != houseH) continue;
+                    CpuBox *wb = &s_pakStageBox408[wallIdx412[wi]];
+                    if (wb->cen[2] + wb->hz * fabsf(wb->ax2[2]) < eaveZ - 0.9f) continue;
+                    float dxp = wb->cen[0]-pxC522f, dyp = wb->cen[1]-pyC522f;
+                    float dWall = sqrtf(dxp*dxp + dyp*dyp);
+                    float maxD522f;
+                    if (wb->rad < 0.75f) maxD522f = 14.0f;
+                    else if (wb->rad < 1.65f) maxD522f = 26.0f;
+                    else if (wb->rad < 3.40f) maxD522f = 46.0f;
+                    else maxD522f = 224.0f;
+                    if (dWall - wb->rad > maxD522f) continue;
+                    sup = true; break;
+                }
+                if (!sup) {
+                    for (int hi = 0; hi < PAK_BOX_WIN_START; hi++) {
+                        const CpuBox *hb = &cpuBoxes[hi];
+                        if (hb->pattern != 9 || hb->hidden || s_boxHouse[hi] != houseH) continue;
+                        if (hb->cen[2] + hb->hz >= eaveZ - 0.9f) sup = true;
+                        break;
+                    }
+                }
+                if (!sup) pb->hidden = 1;
             }
         }
         // 522e: Dachplatten/Giebel ohne First-Partner (Haus an
