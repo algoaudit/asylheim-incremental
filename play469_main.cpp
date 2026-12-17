@@ -35127,6 +35127,7 @@ static int px474[total474], py474[total474]; // 497-PKTINT: je Vertex einmal
                     ct->cv[2][0] = hr; ct->cv[2][1] = hg; ct->cv[2][2] = hb;
                 } else { ct->cv[0][0] >>= 1; ct->cv[0][1] >>= 1; ct->cv[0][2] >>= 1; ct->cv[1][0] >>= 1; ct->cv[1][1] >>= 1; ct->cv[1][2] >>= 1; ct->cv[2][0] >>= 1; ct->cv[2][1] >>= 1; ct->cv[2][2] >>= 1; }
                 ct->tex = TEX_FIGUR548;
+            }
         } else {
             float nv[3];
             nv[0] = NV[0][0] * nx + NV[0][1] * ny + NV[0][2] * nz;
