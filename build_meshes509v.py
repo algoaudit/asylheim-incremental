@@ -159,6 +159,20 @@ def decimate(vseg, seg_tris, target, label):
                 if n_new is None or area < area_min:
                     ok = False
                     break
+                # Mindestwinkel: keine Nadel-Dreiecke (zerfranste Kanten)
+                angs_ok = True
+                for vi in range(3):
+                    e1 = sub(np_[(vi + 1) % 3], np_[vi])
+                    e2 = sub(np_[(vi + 2) % 3], np_[vi])
+                    l1 = math.sqrt(sum(x * x for x in e1)); l2 = math.sqrt(sum(x * x for x in e2))
+                    if l1 < 1e-6 or l2 < 1e-6:
+                        angs_ok = False; break
+                    cs = sum(e1[k] * e2[k] for k in range(3)) / (l1 * l2)
+                    if cs > 0.9925 or cs < -0.9925:
+                        angs_ok = False; break
+                if not angs_ok:
+                    ok = False
+                    break
                 if n_old is not None:
                     d = n_new[0] * n_old[0] + n_new[1] * n_old[1] + n_new[2] * n_old[2]
                     if d < dot_min:
@@ -277,7 +291,7 @@ def decimate(vseg, seg_tris, target, label):
             return True
         return False
 
-    for phase, cw, bf, dm, am, pin, maxlen in ((0, 1.0, 5.0, 0.10, 9.0, True, 260.0), (1, 0.35, 3.0, 0.02, 9.0, True, 450.0), (2, 0.10, 1.5, 0.0, 4.0, False, 1e18)):
+    for phase, cw, bf, dm, am, pin, maxlen in ((0, 1.0, 5.0, 0.10, 9.0, True, 260.0), (1, 0.35, 3.0, 0.02, 9.0, True, 380.0), (2, 0.10, 1.5, 0.0, 4.0, True, 420.0)):
         collapse_loop(cw, bf, dm, am, pin, maxlen)
         print("  %s Phase %d: %d Tris (Ziel %d)" % (label, phase, count, target))
         if count <= target:
