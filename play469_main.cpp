@@ -2762,7 +2762,8 @@ static int meleePendSlot526 = 0, meleePendKind526 = 0, meleePendQual526 = 1;
 static float vmAimBlend = 0.0f;
 static float vmRecoilT = 0.0f;
 static float vmMuzzleT = 0.0f;   // Muendungsblitz-Zeit nach dem Schuss
-static int vmCpu[16] = {-1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1}; // R16: 16 Slots (vorher griff Slot 12 daneben)
+static int vmCpu[24] = {-1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1}; // R16: 16 Slots; 526x: 24 Slots (Haende mit Fingern/Daumen)
+static unsigned char cpuBoxVm524[MAX_CPU_BOXES]; // 524d: O(1)-VM-Marke (Registrierung s. u.)
 // COMBAT-EXPANSION Live-Zustand (Box/Messer/Shop, nicht im Sprint-
 // Ausdauer-Flag `stamina` oben vermischt; Reset in cbtResetLive).
 static float cbtStamina = 100.0f;    // Box-Ausdauer 0..100
@@ -9946,12 +9947,13 @@ static void computeCameraPos(float eye[3], float tgt[3]) {
 }
 
 // ---- Ego-Haende und Waffe (nur 1st-Person) ------------------------
-// 12 CpuBoxes in Kamera-Koordinaten: je Bild aus Auge/Ziel neu gelegt,
-// deshalb immer an der Hand, nie hinter Waenden verklippt. Je Slot
-// wenige Flaechen (Faust 5 Boxen, Messer/Schlaeger/Pistole 6-7), die
-// Gesamtkosten bleiben weit unter der Frame-Zeit des Turbo-Pfads.
+// 24 CpuBox-Slots in Kamera-Koordinaten: je Bild aus Auge/Ziel neu
+// gelegt, deshalb immer an der Hand, nie hinter Waenden verklippt.
+// 526x: Haende aus Handflaeche, Fingerblock, Knoechelreihe, Daumen,
+// Manschette und zweistufig konischem Unterarm (vmHand526), je
+// sichtbarer Hand hoechstens 7 Boxen.
 static void hideViewModels() {
-    for (int i = 0; i < 16; i++) hideCpuBox(vmCpu[i]); // R16
+    for (int i = 0; i < 24; i++) hideCpuBox(vmCpu[i]); // R16; 526x: 24 Slots
     if (pistolEgo526 >= 0 && pistolEgo526 < numCpuMeshes) cpuMeshes[pistolEgo526].hidden = 1; // 526a
     if (knifeEgo526 >= 0 && knifeEgo526 < numCpuMeshes) cpuMeshes[knifeEgo526].hidden = 1; // 526c
 }
@@ -9981,11 +9983,45 @@ static void vmBoxSet(int idx, const float eye[3], const float F[3],
     b->pattern = 0; b->glow = 0;
     b->rad = sqrtf(hf * hf + hr * hr + hu * hu);
 }
+// 526x: glaubwuerdige Ego-Hand aus Boxen (Unterarm konisch in 2 Segmenten,
+// Manschette, Handflaeche, Fingerblock, Knoechelreihe, Daumen). sgn=+1
+// rechte Hand (Arm nach +R), -1 linke. gripWrap: Finger um einen Griff
+// (vor der Handflaeche, tiefer), sonst gefaltete Finger einer Faust.
+static void vmHand526(const float eye[3], const float F[3], const float R[3],
+                      const float U[3], int iSleeve, int iFore, int iCuff,
+                      int iPalm, int iFing, int iKnuckle, int iThumb,
+                      float f, float r, float u, float palmPitch, float palmYaw,
+                      float sgn, RGBA skin, RGBA skinD, RGBA sleeve, RGBA cuff,
+                      bool gripWrap) {
+    float armYaw = -0.45f * sgn;
+    vmBoxSet(iSleeve, eye, F, R, U, f - 0.135f, r + sgn * 0.095f, u - 0.065f,
+             0.070f, 0.029f, 0.027f, sleeve, 0.42f, armYaw, true);
+    vmBoxSet(iFore, eye, F, R, U, f - 0.082f, r + sgn * 0.055f, u - 0.038f,
+             0.042f, 0.024f, 0.022f, sleeve, 0.42f, armYaw, true);
+    vmBoxSet(iCuff, eye, F, R, U, f - 0.056f, r + sgn * 0.034f, u - 0.020f,
+             0.020f, 0.025f, 0.024f, cuff, 0.42f, armYaw, true);
+    vmBoxSet(iPalm, eye, F, R, U, f, r, u,
+             0.038f, 0.030f, 0.027f, skin, palmPitch, palmYaw, true);
+    if (gripWrap) {
+        vmBoxSet(iFing, eye, F, R, U, f + 0.030f, r - sgn * 0.004f, u - 0.008f,
+                 0.016f, 0.027f, 0.022f, skinD, palmPitch - 0.45f, palmYaw, true);
+    } else {
+        vmBoxSet(iFing, eye, F, R, U, f + 0.033f, r + sgn * 0.002f, u + 0.010f,
+                 0.017f, 0.028f, 0.020f, skinD, palmPitch - 0.35f, palmYaw, true);
+    }
+    vmBoxSet(iKnuckle, eye, F, R, U, f + 0.040f, r, u + 0.024f,
+             0.010f, 0.026f, 0.007f, skin, palmPitch, palmYaw, true);
+    vmBoxSet(iThumb, eye, F, R, U, f - 0.006f, r - sgn * 0.032f, u + 0.016f,
+             0.026f, 0.010f, 0.011f, skin, palmPitch + 0.30f, palmYaw + sgn * 0.45f, true);
+}
 // Waffen-VFX-Posen (gta_weapons_vfx.h): die Ritz-Pose wird unten in
 // poseViewModels aufgerufen; die Pistolenpose bleibt die Inline-Kopie.
 #include "gta_weapons_vfx.h"
 static void poseViewModels(const float eye[3], const float tgt[3], float elapsed) {
-    if (thirdPerson || drivingBulli || gameState != GS_PLAY || pauseOpen || msgModal) {
+    // 526x: kein Early-out bei msgModal mehr - Haende/Waffe bleiben bei
+    // Meldungen sichtbar (Modal-Dialog wird als HUD darueber gezeichnet);
+    // nur Pause/Fahrt/3rd-Person blenden aus.
+    if (thirdPerson || drivingBulli || gameState != GS_PLAY || pauseOpen || g518bcTaxSoft) { // 526y W2: weicher Steuerdialog blendet Haende/Waffe wirksam aus (Pose legt sie sonst am Funktionsende wieder hin)
         hideViewModels();
         return;
     }
@@ -10062,58 +10098,52 @@ static void poseViewModels(const float eye[3], const float tgt[3], float elapsed
         wvmPoseRazor(eye, F, R, U, rF, rR, rU, lF, lR, lU, sF, sR, sU,
                      razorChanProg, razorSt.tremor, elapsed);
     } else if (equippedSlot == 0) {
-        // Rechte Hand: Jackenaermel + weisse Manschette + schlanke Faust + Finger + Daumen
-        vmBoxSet(vmCpu[0], eye, F, R, U, sF, sR, sU, 0.115f, 0.032f, 0.030f,
-                 sleeve, 0.42f, -0.45f, true);
-        vmBoxSet(vmCpu[1], eye, F, R, U, rF - 0.055f, rR + 0.032f, rU - 0.040f,
-                 0.024f, 0.028f, 0.026f, cuff, 0.42f, -0.45f, true);
-        vmBoxSet(vmCpu[2], eye, F, R, U, rF, rR, rU, 0.038f, 0.030f, 0.026f,
-                 skin, -0.15f + swingP * 0.65f, -0.30f, true);
-        vmBoxSet(vmCpu[3], eye, F, R, U, rF + 0.032f, rR - 0.006f, rU + 0.008f,
-                 0.018f, 0.028f, 0.021f, skinD, -0.15f + swingP * 0.65f, -0.30f, true);
-        vmBoxSet(vmCpu[4], eye, F, R, U, rF + 0.012f, rR - 0.028f, rU + 0.015f,
-                 0.022f, 0.011f, 0.012f, skin, 0.10f + swingP * 0.45f, -0.60f, true);
-        // Linke Hand: Jackenaermel + Manschette + schlanke Deckungsfaust
-        vmBoxSet(vmCpu[5], eye, F, R, U, 0.50f, -0.345f - bobR * 0.5f, -0.355f + bobU * 0.7f,
-                 0.110f, 0.031f, 0.029f, sleeve, 0.42f, 0.45f, true);
-        vmBoxSet(vmCpu[6], eye, F, R, U, lF - 0.052f, lR - 0.032f, lU - 0.040f,
-                 0.022f, 0.027f, 0.025f, cuff, 0.42f, 0.45f, true);
-        vmBoxSet(vmCpu[7], eye, F, R, U, lF, lR, lU, 0.036f, 0.029f, 0.025f,
-                 skin, -0.12f, 0.30f, true);
-        vmBoxSet(vmCpu[8], eye, F, R, U, lF + 0.030f, lR + 0.006f, lU + 0.008f,
-                 0.017f, 0.026f, 0.020f, skinD, -0.12f, 0.30f, true);
+        // 526x: glaubwuerdige Haende statt Faustwuerfel (vmHand526);
+        // rechte Faust schlaegt im Schwung vor (swingP), linke deckt.
+        // 526x v3: Haende dichter/hoeher (0,52 m statt 0,64 m) - bei
+        // 0,64 m verliert der VM-Z gegen das bodennahe Welt-Dreieck.
+        float fF = rF - 0.12f, fU = rU + 0.075f;
+        float lF2 = lF - 0.11f, lU2 = lU + 0.100f, lR2 = lR + 0.060f; // 526y W4: linke Faust aus der Minimap-Ecke ins Bild (war hinter der Minimap verdeckt)
+        vmHand526(eye, F, R, U, vmCpu[0], vmCpu[9], vmCpu[1], vmCpu[2], vmCpu[3],
+                  vmCpu[10], vmCpu[4], fF, rR, fU, -0.15f + swingP * 0.65f, -0.30f,
+                  1.0f, skin, skinD, sleeve, cuff, false);
+        vmHand526(eye, F, R, U, vmCpu[5], vmCpu[11], vmCpu[6], vmCpu[7], vmCpu[8],
+                  vmCpu[12], vmCpu[13], lF2, lR2, lU2, -0.12f, 0.30f,
+                  -1.0f, skin, skinD, sleeve, cuff, false);
     } else if (equippedSlot == 1) {
         // Messer: Aermel + Manschette + Griffhand + dunkler Griff + Parierstange + Stahlklinge
         // 526c: CC0-Messer-Mesh am Griff (Faust unten rechts, Stich-Hub im Schwung)
         float pt = 0.24f + swingP * 0.75f;
         float yw = -0.18f - swingP * 0.35f;
+        // 526x: Stichpose bleibt im Bild - Faust schiebt im Schwung nur
+        // wenig vor/hoch, Klinge kippt nur halb so steil aus der Faust.
+        float kF = rF - 0.13f - swingP * 0.085f; // 526x v3: 0,51 m statt 0,64 m (VM-Z gegen Boden)
+        float kR = rR + swingP * 0.05f;
+        float kU = rU - swingP * 0.045f + 0.085f; // 526x v3: Hoehe -0,17 statt -0,255
         bool egoKnife526 = knifeEgo526 >= 0 && knifeEgo526 < numCpuMeshes;
         if (egoKnife526) {
             CpuMeshInst &pm = cpuMeshes[knifeEgo526];
             float fh526 = sqrtf(F[0] * F[0] + F[1] * F[1]);
-            pm.x = eye[0] + F[0] * (rF + 0.030f) + R[0] * rR + U[0] * (rU + 0.005f);
-            pm.y = eye[1] + F[1] * (rF + 0.030f) + R[1] * rR + U[1] * (rU + 0.005f);
-            pm.z = eye[2] + F[2] * (rF + 0.030f) + R[2] * rR + U[2] * (rU + 0.005f);
-            pm.yaw = atan2f(F[1], F[0]) + 0.15f; // 526w: Klinge nach vorn, leicht zum Fadenkreuz eingedreht
-            pm.pitch = atan2f(F[2], fh526 < 1e-4f ? 1e-4f : fh526) + 0.12f + swingP * 0.55f; // 526w: Klinge vorn-oben aus der Faust
+            pm.x = eye[0] + F[0] * (kF + 0.030f) + R[0] * kR + U[0] * (kU + 0.005f);
+            pm.y = eye[1] + F[1] * (kF + 0.030f) + R[1] * kR + U[1] * (kU + 0.005f);
+            pm.z = eye[2] + F[2] * (kF + 0.030f) + R[2] * kR + U[2] * (kU + 0.005f);
+            pm.yaw = atan2f(F[1], F[0]) + 0.15f - swingP * 0.12f; // 526w: Klinge nach vorn, leicht zum Fadenkreuz eingedreht
+            pm.pitch = atan2f(F[2], fh526 < 1e-4f ? 1e-4f : fh526) + 0.12f + swingP * 0.30f; // 526x: Klinge vorn-oben aus der Faust, im Schwung flacher
             pm.roll = 0.0f;
-            pm.sx = pm.sy = pm.sz = 1.0f;
+            pm.sx = pm.sy = pm.sz = 1.2f;
             pm.secSt = 0; pm.lodProxy = 0; pm.hidden = 0;
         }
-        vmBoxSet(vmCpu[0], eye, F, R, U, sF, sR, sU, 0.115f, 0.032f, 0.030f,
-                 sleeve, 0.42f, -0.45f, true);
-        vmBoxSet(vmCpu[1], eye, F, R, U, rF - 0.052f, rR + 0.030f, rU - 0.038f,
-                 0.022f, 0.027f, 0.025f, cuff, 0.42f, -0.45f, true);
-        vmBoxSet(vmCpu[2], eye, F, R, U, rF, rR, rU, 0.034f, 0.026f, 0.030f,
-                 skin, -0.10f + swingP * 0.65f, -0.25f, true);
+        vmHand526(eye, F, R, U, vmCpu[0], vmCpu[9], vmCpu[1], vmCpu[2], vmCpu[3],
+                  vmCpu[10], vmCpu[4], kF, kR, kU, -0.10f + swingP * 0.65f, -0.25f,
+                  1.0f, skin, skinD, sleeve, cuff, true);
         if (!egoKnife526) {
-        vmBoxSet(vmCpu[5], eye, F, R, U, rF + 0.025f, rR - 0.008f, rU + 0.016f,
+        vmBoxSet(vmCpu[5], eye, F, R, U, kF + 0.025f, kR - 0.008f, kU + 0.016f,
                  0.052f, 0.012f, 0.014f, makeColor(54, 42, 34), pt, yw, true);
-        vmBoxSet(vmCpu[6], eye, F, R, U, rF + 0.075f, rR - 0.016f, rU + 0.030f,
+        vmBoxSet(vmCpu[6], eye, F, R, U, kF + 0.075f, kR - 0.016f, kU + 0.030f,
                  0.008f, 0.016f, 0.026f, makeColor(168, 174, 184), pt, yw, true);
-        vmBoxSet(vmCpu[7], eye, F, R, U, rF + 0.155f, rR - 0.030f, rU + 0.052f,
+        vmBoxSet(vmCpu[7], eye, F, R, U, kF + 0.155f, kR - 0.030f, kU + 0.052f,
                  0.078f, 0.004f, 0.014f, makeColor(218, 224, 232), pt, yw, true);
-        vmBoxSet(vmCpu[8], eye, F, R, U, rF + 0.238f, rR - 0.044f, rU + 0.074f,
+        vmBoxSet(vmCpu[8], eye, F, R, U, kF + 0.238f, kR - 0.044f, kU + 0.074f,
                  0.024f, 0.003f, 0.008f, makeColor(238, 242, 248), pt + 0.08f, yw, true);
         }
     } else if (equippedSlot == 2) {
@@ -10210,9 +10240,13 @@ static void poseViewModels(const float eye[3], const float tgt[3], float elapsed
         // Schrotflinten-Variante behaelt die Boxen unten.
         float pt = 0.05f + rec * 0.34f;
         float yw = -0.04f + aim * 0.04f;
-        float gF = 0.60f + aim * 0.05f - rec * 0.03f;
-        float gR = 0.185f - aim * 0.105f + bobR * 0.8f + swayR * 0.8f;
-        float gU = -0.175f + aim * 0.085f + bobU * 0.8f + swayU * 0.8f + rec * 0.02f + relDip;
+        // 526x: Waffe groesser und im Bild (BERICHT_524e Vorschlag 1+2):
+        // Ursprung naeher (Huefte 0,565 m statt 0,625 m) + Mesh 1,45x,
+        // Huefte rechts-unten, Ziel: Kimme knapp unter dem Fadenkreuz,
+        // Schlitten parallel zur Blickachse (kleiner Seitenwinkel).
+        float gF = 0.54f - aim * 0.04f - rec * 0.03f; // 526y W3: Zielpose naeher (0,50 m, VM-Z ~65000 wie Faeuste v3) - bei 0,56 m verliert die Hand den Tiefentest gegen das bodennahe Welt-Dreieck in freier Szene
+        float gR = 0.197f - aim * 0.105f + bobR * 0.8f + swayR * 0.8f; // 526y W3: Ziel leicht rechts unter dem Fadenkreuz
+        float gU = -0.205f + aim * 0.045f + bobU * 0.8f + swayU * 0.8f + rec * 0.02f + relDip; // 526y W3: Haende/Waffe in der Zielpose angehoben (beidhaendig im Bild statt am Unterrand)
         bool egoMesh526 = !shotgun488 && pistolEgo526 >= 0 && pistolEgo526 < numCpuMeshes;
         if (egoMesh526) {
             CpuMeshInst &pm = cpuMeshes[pistolEgo526];
@@ -10220,20 +10254,40 @@ static void poseViewModels(const float eye[3], const float tgt[3], float elapsed
             pm.x = eye[0] + F[0] * (gF + 0.025f) + R[0] * gR + U[0] * (gU + 0.018f);
             pm.y = eye[1] + F[1] * (gF + 0.025f) + R[1] * gR + U[1] * (gU + 0.018f);
             pm.z = eye[2] + F[2] * (gF + 0.025f) + R[2] * gR + U[2] * (gU + 0.018f);
-            pm.yaw = atan2f(F[1], F[0]) + 0.21f - aim * 0.07f; // 526w: Lauf nach vorn, leicht zum Fadenkreuz eingedreht
-            pm.pitch = atan2f(F[2], fh526 < 1e-4f ? 1e-4f : fh526) + rec * 0.28f - (1.0f - aim) * 0.10f;
+            pm.yaw = atan2f(F[1], F[0]) + 0.28f + aim * 0.07f; // 526y W3: Zielpose Schlitten diagonal (Seitenprofil lesbar) statt fast parallel zur Blickachse (nur Splitter von hinten)
+            pm.pitch = atan2f(F[2], fh526 < 1e-4f ? 1e-4f : fh526) + rec * 0.28f - (1.0f - aim) * 0.28f - aim * 0.04f; // 526x: Huefte Muendung leicht gesenkt
             pm.roll = 0.0f;
-            pm.sx = pm.sy = pm.sz = 1.0f;
+            pm.sx = pm.sy = pm.sz = 1.45f; // 526x: groesser im Bild
             pm.secSt = 0; pm.lodProxy = 0; pm.hidden = 0;
         }
-        vmBoxSet(vmCpu[0], eye, F, R, U, egoMesh526 ? gF - 0.09f : sF, egoMesh526 ? gR + 0.11f : sR, egoMesh526 ? gU - 0.07f : sU, 0.115f, 0.032f, 0.030f,
+        if (egoMesh526) {
+            // 526x: rechte Hand umschliesst den Griff (Finger vor dem
+            // Griffstueck, Daumen an der Seite), Stuetzhand darunter
+            // (beidhaendig wie GTA). Griffmitte des Meshes liegt
+            // 0,035 m ueber dem Mesh-Ursprung (lokal z -17..65 mm x1,45).
+            vmHand526(eye, F, R, U, vmCpu[0], vmCpu[9], vmCpu[1], vmCpu[2], vmCpu[4],
+                      vmCpu[7], vmCpu[6], gF + 0.035f, gR + 0.002f, gU + 0.040f,
+                      -0.10f + aim * 0.22f + rec * 0.25f, -0.15f,
+                      1.0f, skin, skinD, sleeve, cuff, true);
+            vmHand526(eye, F, R, U, vmCpu[13], vmCpu[14], vmCpu[12], vmCpu[3], vmCpu[8],
+                      vmCpu[15], vmCpu[5], gF + 0.030f, gR - 0.042f, gU - 0.005f,
+                      -0.05f + aim * 0.20f, 0.28f,
+                      -1.0f, skin, skinD, sleeve, cuff, true);
+            // 526x: duenner Rahmen zwischen Griff und Schlitten schliesst
+            // die Mesh-Luecke am Griffhals (REVIEW_524e W1, Geometrie).
+            vmBoxSet(vmCpu[16], eye, F, R, U, gF + 0.055f, gR, gU + 0.115f,
+                     0.045f, 0.017f, 0.028f, makeColor(45, 45, 46),
+                     -0.28f + aim * 0.24f + rec * 0.28f, 0.28f + aim * 0.07f, true); // 526y: Rahmenbox-Yaw wie Mesh-Yaw
+        } else {
+        vmBoxSet(vmCpu[0], eye, F, R, U, sF, sR, sU, 0.115f, 0.032f, 0.030f,
                  sleeve, 0.42f, -0.45f, true);
-        vmBoxSet(vmCpu[1], eye, F, R, U, egoMesh526 ? gF - 0.045f : rF - 0.050f, egoMesh526 ? gR + 0.045f : rR + 0.026f, egoMesh526 ? gU - 0.040f : rU - 0.036f,
+        vmBoxSet(vmCpu[1], eye, F, R, U, rF - 0.050f, rR + 0.026f, rU - 0.036f,
                  0.020f, 0.025f, 0.024f, cuff, 0.42f, -0.45f, true);
-        vmBoxSet(vmCpu[2], eye, F, R, U, egoMesh526 ? gF - 0.008f : rF, egoMesh526 ? gR : rR, egoMesh526 ? gU - 0.010f : rU - 0.012f, egoMesh526 ? 0.035f : 0.030f, egoMesh526 ? 0.028f : 0.024f, egoMesh526 ? 0.045f : 0.032f,
+        vmBoxSet(vmCpu[2], eye, F, R, U, rF, rR, rU - 0.012f, 0.030f, 0.024f, 0.032f,
                  skin, 0.12f + rec * 0.25f, -0.15f, true);
-        vmBoxSet(vmCpu[3], eye, F, R, U, egoMesh526 ? gF + 0.012f : lF, egoMesh526 ? gR - 0.028f : lR, egoMesh526 ? gU - 0.038f : lU - 0.010f, 0.028f, 0.024f, 0.028f,
+        vmBoxSet(vmCpu[3], eye, F, R, U, lF, lR, lU - 0.010f, 0.028f, 0.024f, 0.028f,
                  skinD, 0.18f, 0.28f, true);
+        }
         if (!egoMesh526) {
         // Griffstueck (schwarz)
         vmBoxSet(vmCpu[5], eye, F, R, U, rF + 0.008f, rR, rU - 0.022f,
@@ -10270,10 +10324,10 @@ static void poseViewModels(const float eye[3], const float tgt[3], float elapsed
         } else if (vmMuzzleT > 0.0f) { // 526a: Muendungsblitz an der Mesh-Muendung
             float mf = vmMuzzleT / 0.07f;
             if (mf > 1.0f) mf = 1.0f;
-            vmBoxSet(vmCpu[10], eye, F, R, U, gF + 0.200f, gR, gU + 0.113f,
+            vmBoxSet(vmCpu[10], eye, F, R, U, gF + 0.255f, gR, gU + 0.165f,
                      0.026f + 0.045f * mf, 0.018f + 0.032f * mf, 0.018f + 0.032f * mf,
                      makeColor(255, 214, 110), pt, yw, true);
-            vmBoxSet(vmCpu[11], eye, F, R, U, gF + 0.220f, gR, gU + 0.113f,
+            vmBoxSet(vmCpu[11], eye, F, R, U, gF + 0.275f, gR, gU + 0.165f,
                      0.050f + 0.055f * mf, 0.005f, 0.026f + 0.036f * mf,
                      makeColor(255, 242, 196), pt, yw, true);
             if (vmCpu[10] >= 0 && vmCpu[10] < numCpuBoxes) cpuBoxes[vmCpu[10]].glow = 1;
@@ -10283,10 +10337,13 @@ static void poseViewModels(const float eye[3], const float tgt[3], float elapsed
     if (!razorChanActive) { // COMBAT-EXPANSION Guard-Pose: linke Faust vor das Gesicht (Slot 0); RAZOR-Kanal hat Vorrang
         int pose = cbtPoseForSlot(equippedSlot, swingP, cbtGuardHeld ? 1 : 0);
         if (pose == CBT_POSE_BLOCK && equippedSlot == CBT_FIST) {
-            vmBoxSet(vmCpu[5], eye, F, R, U, 0.58f, -0.10f, -0.30f,
+            vmBoxSet(vmCpu[5], eye, F, R, U, 0.52f, -0.10f, -0.22f,
                      0.110f, 0.031f, 0.029f, sleeve, 0.42f, 0.45f, true);
-            vmBoxSet(vmCpu[7], eye, F, R, U, 0.66f, -0.08f, -0.28f,
+            vmBoxSet(vmCpu[7], eye, F, R, U, 0.56f, -0.08f, -0.20f,
                      0.036f, 0.029f, 0.025f, skin, -0.12f, 0.30f, true);
+            // 526x: uebrige Boxen der linken Hand ausblenden (keine zweite Hand)
+            hideCpuBox(vmCpu[6]); hideCpuBox(vmCpu[8]); hideCpuBox(vmCpu[11]);
+            hideCpuBox(vmCpu[12]); hideCpuBox(vmCpu[13]);
         }
     }
 }
@@ -19966,16 +20023,17 @@ static void buildRoom() {
             bloodR[i] = 0.0f; bloodAge[i] = 0.0f;
         }
     }
-    // Ego-Haende/Waffe (nur 1st-Person): 12 Boxen, je Bild in den
+    // Ego-Haende/Waffe (nur 1st-Person): 24 Boxen, je Bild in den
     // Kamera-Raum gelegt (poseViewModels). Start versteckt.
     {
         float cen0[3] = {0, -20, -10};
         float ax0[3] = {1, 0, 0}, ax1[3] = {0, 1, 0}, ax2[3] = {0, 0, 1};
-        for (int i = 0; i < 16; i++) { // R16: 16 Viewmodel-Boxen
+        for (int i = 0; i < 24; i++) { // R16: 16 Viewmodel-Boxen; 526x: 24
             vmCpu[i] = appendCpuBox(cen0, ax0, ax1, ax2,
                                     0.05f, 0.05f, 0.05f, 0.0f,
                                     makeColor(216, 170, 128));
             hideCpuBox(vmCpu[i]);
+            if (vmCpu[i] >= 0) cpuBoxVm524[vmCpu[i]] = 1; // 524d: VM-Marke
         }
     }
     // Fahrender Verkehr + spazierende Dorfbewohner auf der Hauptstrasse.
@@ -20863,6 +20921,9 @@ struct MixSfxChan {
     unsigned int stamp;
 };
 #include "p485_mixer.h"
+#include "p495_spu2.h"
+#include "p495_stream.h"
+#include "p495_eemix.h"
 static short audioMixBuf[1024] __attribute__((aligned(64)));
 
 static int audioFeedChunk(const short *buf, int bytes) {
@@ -20904,6 +20965,7 @@ static void audioWorkerMain(void *arg) {
     if (sifLockSema >= 0) WaitSema(sifLockSema);
     int rcSd = sceSifLoadModule("libsd.irx", 0, NULL);
     int rcAu = sceSifLoadModule("audsrv.irx", 0, NULL);
+    g495sndRc = sceSifLoadModule("cdrom0:\\PS2SND.IRX;1", 0, NULL);
     int rcInit = -1;
     if (rcAu >= 0 && rcAu <= 1000) {
         rcInit = audsrv_init();
@@ -20927,7 +20989,7 @@ static void audioWorkerMain(void *arg) {
     fmt.channels = 2;
     int frc = audsrv_set_format(&fmt);
     audsrv_set_volume(MAX_VOLUME);
-    if (!frc) init485();
+    if (!frc) { init485(); init495(); stream495Init(); }
     if (frc != 0) {
         printf("audio format failed rc=%d err=%s\n", frc,
                audsrv_get_error_string());
@@ -20993,7 +21055,9 @@ static void audioWorkerMain(void *arg) {
             if (kind < 0 || kind == SFX_BG) continue;
             if (!optVoiceOn && (kind == 4 || (kind >= 100 && kind < 0x1000000))) continue;
             if (kind & 0x1000000) {
-                place485(kind&255,(kind>>8)&255,(kind>>16)&255);
+                int k495=kind&255;
+                if(spu495Play(k495,(kind>>8)&255,(kind>>16)&255,prio495(k495))<0)
+                    place485(k495,(kind>>8)&255,(kind>>16)&255);
             } else if (kind == 4) {
                 phoneLeft=kTelefonSamples;
                 phonePos=play485(4,92)<0?0:-1;
@@ -21014,7 +21078,11 @@ static void audioWorkerMain(void *arg) {
                 v.src=kVoicePcm+kVoiceClipOff[clip];v.left=kVoiceClipLen[clip];v.priority=pr;
                 audioVoiceSent++;
             } else if(kind<18 && p485data[kind] && kind!=11){
-                if(optVolSfx && play485(kind,optVolSfx*76/100)<0)place485(kind,160,160);
+                if(optVolSfx){
+                    int gv495=optVolSfx*76/100;
+                    if(kind==5||kind==14||kind==15){ if(play485(kind,gv495)<0)place485(kind,160,160); }
+                    else if(spu495Play(kind,gv495,gv495,prio495(kind))<0 && play485(kind,gv495)<0)place485(kind,160,160);
+                }
             } else if (kind >= 0 && kind < 16 && kind != SFX_ENGINE) {
                 int slen = 0;
                 const short *spcm = getCachedTone(kind, &slen);
@@ -21051,8 +21119,9 @@ static void audioWorkerMain(void *arg) {
         }
 
         // Mix 512 stereo frames. Duck radio during dialogue.
-        // R15 Disc-Radio: Senderwechsel/Trackende -> naechsten Track laden
-        {
+        eemixTick495();
+        // R15 Disc-Radio: Senderwechsel/Trackende -> naechsten Track laden (495: nur ohne ADP-Stream)
+        if(!g495skipRadio) {
             int want = (gameState==GS_MENU && gPakTrackCount>0) ? 1 : pakRadioMode;
             if (want >= 1 && want <= 3) {
                 if (!pakAFR) {
@@ -21184,8 +21253,8 @@ static void audioWorkerMain(void *arg) {
                 pakPlaying = false;
             }
         }
-        // R16 Ambiente von Disc: Auswahl nach Wetter/Tageszeit, innen aus
-        {
+        // R16 Ambiente von Disc: Auswahl nach Wetter/Tageszeit, innen aus (495: nur ohne ADP-Stream)
+        if(!g495skipAmb) {
             bool indoors = insideEnterableBuilding(playerX, playerY, 0) ||
                 playerInHall(); // LAB522 B17: Hallenframe statt Altort-Box
             int ambWant = 0;
@@ -21325,6 +21394,7 @@ static void audioWorkerMain(void *arg) {
         else if (bgGainTgt < bgGainCur - 10) bgGainCur -= 10;
         else bgGainCur = bgGainTgt;
         const int bgGain = bgGainCur;
+        radio495SetVolume(bgGainCur);
         engine485(drivingBulli);
         const bool engOn = motor485<0 && drivingBulli && sfxCacheLen[SFX_ENGINE] > 0;
         const int engLen = sfxCacheLen[SFX_ENGINE];
@@ -21342,7 +21412,7 @@ static void audioWorkerMain(void *arg) {
             if (pakPlaying && pakPos < pakLen) { // 350-audio: leeres Streaming-Fenster -> BG-Fallback
                 acc = ((int)pakAudioBuf[pakPos++] * bgGain) >> 8;
             } else {
-                acc = gameState==GS_MENU ? ((int)bgPtr[bgPos] * bgGain) >> 8 : 0;
+                acc = g495radioLive ? 0 : (gameState==GS_MENU ? ((int)bgPtr[bgPos] * bgGain) >> 8 : 0);
                 if (++bgPos >= 8192) {
                     bgPos = 0;
                     bgStep = (bgStep + 1) & 15;
@@ -21369,13 +21439,15 @@ static void audioWorkerMain(void *arg) {
                     acc += ((int)sfxCh[c].pcm[sfxCh[c].pos++] * sfxGain497) >> 16; // 350-audio: SFX-Headroom x0,72 (497: Festkomma statt /10000)
                 }
             }
+            int erl495,err495,eamb495; eemixNext495(&erl495,&err495,&eamb495);
+            acc += (eamb495 * emixAmbGain495) >> 8; // 495d EE-Mix Umgebung (mono)
             int l=0,r=0;
             for(int c=0;c<4;c++)if(space485[c].k){
                 Spatial485 &v=space485[c];int x=v.next();
                 l+=x*v.l;r+=x*v.r;
             }
-            audioMixBuf[i*2]=limit485(acc+((l>>8)*spatialGain485)/100);
-            audioMixBuf[i*2+1]=limit485(acc+((r>>8)*spatialGain485)/100);
+            audioMixBuf[i*2]=limit485(acc+((erl495*bgGain)>>8)+((l>>8)*spatialGain485)/100); // 495d EE-Mix Radio L
+            audioMixBuf[i*2+1]=limit485(acc+((err495*bgGain)>>8)+((r>>8)*spatialGain485)/100); // 495d EE-Mix Radio R
         }
 
         // 3. Gemischten Block an audsrv schicken; kurze 10-ms-Pause fuer Grafik-Vorrang
@@ -26196,7 +26268,11 @@ static void updateGame(float dt, float elapsed) {
     g518bcTaxSoft = h518bcSoftStep(g518bcTaxSoft, msgModal ? 1 : 0, modalKind == MODAL_TAX ? 1 : 0); // 518c: Selbstheilung
     bool taxSoft518bc = g518bcTaxSoft != 0;
     if (msgModal && !taxSoft518bc) {
-        hideViewModels();
+        // 526x: reine Meldungen (MODAL_NONE) lassen Haende/Waffe sichtbar
+        // (letzte Pose steht); nur Entscheidungs-Dialoge blenden aus.
+        if (modalKind == MODAL_ROBBERY || modalKind == MODAL_HOME ||
+            modalKind == MODAL_TAX || modalKind == MODAL_DORF394)
+            hideViewModels();
         if (modalKind == MODAL_ROBBERY) {
             if (pressed & (uint32)sk::PADCIRCLE) resolveRobbery(2);
             else if (pressed & (uint32)sk::PADSQUARE) resolveRobbery(1);
@@ -26726,7 +26802,7 @@ static void updateGame(float dt, float elapsed) {
             float noiseBasis527 = len > 0.05f ? tgtSpd527 / len : tgtSpd527; // 527b W3: Rausch-Basis ohne Stick-Betrag (V37-Paritaet)
             if (moving && subStageNow() >= 3) { pStepX += sinf(gameClock * 11.0f) * 0.12f * noiseBasis527 * dt; pStepY += cosf(gameClock * 9.0f) * 0.12f * noiseBasis527 * dt; } // SUBSTANCE: Steuerungsrauschen Stufe 3+ (527-Merge V37)
             if (moving && subStageNow() >= 2) { float lat518 = sinf(gameClock * 0.8f) * 0.3f * dt; pStepX += s * lat518; pStepY += -c * lat518; } // SUBSTANCE: Laufdrift 0,3 m/s (527-Merge V37)
-            if (pStepX * pStepX + pStepY * pStepY > 0.00000001f) // 518a: Figur dreht weich zur Laufrichtung
+            if (thirdPerson && pStepX * pStepX + pStepY * pStepY > 0.00000001f) // 518a: Figur dreht weich zur Laufrichtung (nur 3. Person; Ego behaelt Blickrichtung, Strafe dreht nicht mit)
                 playerYaw = h518TurnToward(playerYaw, atan2f(pStepY, pStepX), dt, 9.0f);
             playerX += pStepX;
             playerY += pStepY;
@@ -29313,9 +29389,40 @@ static const float kCullZ = 224.0f;
 // des Z-Felds (GIF_SET_XYZ legt Z in Bits 32..47 des Paketworts).
 // z16 = 65535 * kNearZ / Tiefe (nah = gross, fern = klein); der
 // Z-Clear bleibt 0 (ZTST=GEQUAL: naher/dichteres Z gewinnt).
-static const float kGsZScale = 65535.0f * kNearZ;
+// 524a: Die Z-Abbildung nutzt einen eigenen, groesseren Near-Wert als
+// die Clip-Ebene (kNearZ bleibt 0,20 m fuer Clipping/Cull). Mit 0,20 m
+// standen am Fernrand (246 m) nur ~53 Codes zur Verfuegung, eine Stufe
+// war bei 30 m 6,9 cm und bei 100 m 76 cm gross — Bodenschichten,
+// Fenster und Fassadendetails flackerten ab mittlerer Distanz. Die
+// Abbildung 65535*0,60/Tiefe drittelt jede Stufe bei gleicher
+// Geometrie; Tiefen < 0,60 m klemmen auf 65535 (Clamp unten).
+static const float kGsNearZ = 0.60f;
+static const float kGsZScale = 65535.0f * kGsNearZ;
+// 524a: Emissionsklassen-Schalter. 1.0 = Welt (Near 0,60 m).
+// Ego-Viewmodel (Haende/Waffe in 0,40-0,68 m, poseViewModels) wird
+// von emitCpuBox per Skala+Bias markiert und in gsZFromInvZ additiv
+// behandelt (s. A1 unten), damit es weder klemmt noch verliert.
+static float s_gsZScaleCur = 65535.0f * 0.60f; // = kGsZScale (Welt)
+static int s_gsZBiasCur = 0;
 static inline unsigned int gsZFromInvZ(float invZ) {
-    int z16 = (int)(kGsZScale * invZ);
+    // A1 (Review 524a): Viewmodel additiv nach vorn biegen statt
+    // multiplikativ zu skalieren. VM = alte feine Abbildung
+    // (13107 = 65535*0,20) + 40000 Bias: Faust 0,64 m -> 60480 schlaegt
+    // Wand 0,70 m (56173); die Welt gewinnt nur, wo sie echt naeher ist.
+    // Ein multiplikativer Faktor 1/3 kehrte VM<->Welt um (S1).
+    // Kosten (V35-Lehre): Skala+Bias je Emission statt Branch je
+    // Vertex - Formel identisch (Truncation vor dem Bias).
+    int z16;
+    if (s_gsZBiasCur == 0) z16 = (int)(kGsZScale * invZ); // 524d: Welt mit Konstante
+    else z16 = (int)(s_gsZScaleCur * invZ) + s_gsZBiasCur;
+    if (z16 < 1) z16 = 1;
+    else if (z16 > 65535) z16 = 65535;
+    return (unsigned int)z16;
+}
+// 524f: gleiche Formel mit Skala/Bias als Parameter. Heisse Schleifen
+// lesen die Emissionsklasse einmal in Lokale statt je Vertex global.
+static inline unsigned int gsZFromInvZSt524f(float invZ, float zScale524f, int zBias524f) {
+    int z16 = (int)(zScale524f * invZ) + zBias524f;
     if (z16 < 1) z16 = 1;
     else if (z16 > 65535) z16 = 65535;
     return (unsigned int)z16;
@@ -29427,6 +29534,7 @@ static void emitViewTriFlat(const float a[3], const float b[3], const float c[3]
     CpuTri *t = &cpuTris[numCpuTris];
     const float *vs[3] = {a, b, c};
     float dep = 0;
+    float zScale524f = s_gsZScaleCur; int zBias524f = s_gsZBiasCur; // 524f: einmal je Dreieck
     uint8 ur = (uint8)(r < 0 ? 0 : (r > 255 ? 255 : r));
     uint8 ug = (uint8)(g < 0 ? 0 : (g > 255 ? 255 : g));
     uint8 ub = (uint8)(bl < 0 ? 0 : (bl > 255 ? 255 : bl));
@@ -29448,7 +29556,7 @@ static void emitViewTriFlat(const float a[3], const float b[3], const float c[3]
             t->cv[k][1] = (uint8)(fg < 0 ? 0 : (fg > 255 ? 255 : fg));
             t->cv[k][2] = (uint8)(fb < 0 ? 0 : (fb > 255 ? 255 : fb));
         }
-        t->gv[k] = gsZFromInvZ(invZ);
+        t->gv[k] = gsZFromInvZSt524f(invZ, zScale524f, zBias524f);
     }
     t->depth = dep * (1.0f / 3.0f);
     t->r = t->cv[0][0]; t->g = t->cv[0][1]; t->b = t->cv[0][2];
@@ -29497,7 +29605,15 @@ static void pushTriView(const float a[3], const float b[3], const float c[3],
         float (*tmp)[3] = src; src = dst; dst = tmp;
     }
     if (na < 3) return;
+    { // 510d-Wache (Funnel): Quelle kreuzt die Augenebene, Polygon beruehrt beide Seitenkanten und liegt ganz oben -> Riesenflaeche
+        if (a[2] < 0.0f || b[2] < 0.0f || c[2] < 0.0f) {
+            float mnx510d = 9e9f, mxx510d = -9e9f, mny510d = 9e9f;
+            for (int j510d = 0; j510d < na; j510d++) { float rx510d = src[j510d][0] / src[j510d][2], ry510d = src[j510d][1] / src[j510d][2]; if (rx510d < mnx510d) mnx510d = rx510d; if (rx510d > mxx510d) mxx510d = rx510d; if (ry510d < mny510d) mny510d = ry510d; }
+            if (mnx510d < -0.76f && mxx510d > 0.76f && mny510d > 0.10f) return;
+        }
+    }
     if (numCpuTris >= s_triSoftCap) { droppedCpuTris += na - 2; return; }
+    float zScale524f = s_gsZScaleCur; int zBias524f = s_gsZBiasCur; // 524f: einmal je Fan
     for (int i = 1; i + 1 < na; i++) {
         if (numCpuTris >= s_triSoftCap) { droppedCpuTris++; return; }
         CpuTri *t = &cpuTris[numCpuTris];
@@ -29517,7 +29633,7 @@ static void pushTriView(const float a[3], const float b[3], const float c[3],
             t->cv[k][0] = (uint8)(fr < 0 ? 0 : (fr > 255 ? 255 : fr));
             t->cv[k][1] = (uint8)(fg < 0 ? 0 : (fg > 255 ? 255 : fg));
             t->cv[k][2] = (uint8)(fb < 0 ? 0 : (fb > 255 ? 255 : fb));
-            t->gv[k] = gsZFromInvZ(invZ);
+            t->gv[k] = gsZFromInvZSt524f(invZ, zScale524f, zBias524f);
         }
         t->depth = dep * (1.0f / 3.0f);
         t->r = t->cv[0][0]; t->g = t->cv[0][1]; t->b = t->cv[0][2];
@@ -29601,6 +29717,7 @@ static void pushTriViewTex(const float a[3], const float b[3], const float c[3],
     uint8 uFlatG = (uint8)(flatMg < 20 ? 20 : (flatMg > 160 ? 160 : flatMg));
     uint8 uFlatB = (uint8)(flatMb < 20 ? 20 : (flatMb > 160 ? 160 : flatMb));
     if (numCpuTris >= s_triSoftCap) { droppedCpuTris += na - 2; return; }
+    float zScale524f = s_gsZScaleCur; int zBias524f = s_gsZBiasCur; // 524f: einmal je Fan
     for (int i = 1; i + 1 < na; i++) {
         if (numCpuTris >= s_triSoftCap) { droppedCpuTris++; return; }
         CpuTri *t = &cpuTris[numCpuTris];
@@ -29644,7 +29761,7 @@ static void pushTriViewTex(const float a[3], const float b[3], const float c[3],
                 t->cv[k][2] = (uint8)(mb < 20 ? 20 : (mb > 160 ? 160 : mb));
             }
             if (tex==TEX_GRASS) meadow478(t->cv[k],vs[k]);
-            t->gv[k] = gsZFromInvZ(q);
+            t->gv[k] = gsZFromInvZSt524f(q, zScale524f, zBias524f);
         }
         t->depth = dep * (1.0f / 3.0f);
         t->r = t->cv[0][0]; t->g = t->cv[0][1]; t->b = t->cv[0][2];
@@ -30066,7 +30183,22 @@ static inline void boxProjCorner456(float vc[][3], float *bsx, float *bsy,
     bsy[i] = 224.0f - kFocal * vc[i][1] * invZ;
     bpx[i] = (int)(bsx[i] * 16.0f + 32768.0f); // 497-PKTINT: einmal je Ecke
     bpy[i] = (int)(bsy[i] * 16.0f + 32768.0f);
-    bgz[i] = gsZFromInvZ(invZ);
+    bgz[i] = gsZFromInvZSt524f(invZ, s_gsZScaleCur, s_gsZBiasCur); // 524f: gleiche Klassenwahl
+}
+static inline void boxProjCorner456Z(float vc[][3], float *bsx, float *bsy,
+                                    int *bpx, int *bpy,
+                                    unsigned int *bgz, float *bq,
+                                    int *projMask, int i, float zScale524f, int zBias524f) {
+    if ((*projMask & (1 << i)) != 0) return;
+    *projMask |= (1 << i);
+    float vz = vc[i][2];
+    float invZ = 1.0f / vz;
+    bq[i] = invZ;
+    bsx[i] = 320.0f + kFocal * vc[i][0] * invZ;
+    bsy[i] = 224.0f - kFocal * vc[i][1] * invZ;
+    bpx[i] = (int)(bsx[i] * 16.0f + 32768.0f); // 497-PKTINT: einmal je Ecke
+    bpy[i] = (int)(bsy[i] * 16.0f + 32768.0f);
+    bgz[i] = gsZFromInvZSt524f(invZ, zScale524f, zBias524f);
 }
 // 517d: Gold-/InvBase-Werte je Box statt je Quad fuellen (bitidentisch:
 // gleiche 506-Caches und Ausdruecke, nur seltener aufgerufen).
@@ -30296,6 +30428,7 @@ struct House493 {
     float origin[3],right[3],forward[3];
     float shade;
     int budgetCap505;
+    float radLim510d; // 510d-Wache: 8x Gebaeude-Diagonale (face()-Fernwache)
     Pt493 wall(float u,float v,float z) {
         if(side==0) return Pt493(u,v,z);
         if(side==1) return Pt493(-u,-v,z);
@@ -30313,6 +30446,10 @@ struct House493 {
         float p[4][3];view(a,p[0]);view(b,p[1]);view(c,p[2]);if(!tri)view(d,p[3]);
         unsigned ca=viewOutcode(p[0]),cb=viewOutcode(p[1]),cc=viewOutcode(p[2]),cd=tri?cc:viewOutcode(p[3]);
         if(ca&cb&cc&cd)return;
+        if (fabsf(p[0][0]-origin[0])>radLim510d || fabsf(p[0][1]-origin[1])>radLim510d || fabsf(p[0][2]-origin[2])>radLim510d ||
+            fabsf(p[1][0]-origin[0])>radLim510d || fabsf(p[1][1]-origin[1])>radLim510d || fabsf(p[1][2]-origin[2])>radLim510d ||
+            fabsf(p[2][0]-origin[0])>radLim510d || fabsf(p[2][1]-origin[1])>radLim510d || fabsf(p[2][2]-origin[2])>radLim510d ||
+            (tri?0.0f:fabsf(p[3][0]-origin[0]))>radLim510d || (tri?0.0f:fabsf(p[3][1]-origin[1]))>radLim510d || (tri?0.0f:fabsf(p[3][2]-origin[2]))>radLim510d) return; // 510d-Wache: Riesenflaeche ueberspringen (Feld-Band)
         // Already selected by wall plane. Use a vector pointing back from the
         // first corner to avoid a second rejection on near-plane crossings.
         float n[3]={-p[0][0],-p[0][1],-p[0][2]};
@@ -30365,6 +30502,7 @@ struct House493 {
     }
     void draw(const VillageBuilding *b,int seed,int code=-1,const float *axis=0,float hOverride=0.0f){ // 523-A1: hOverride>0 = Wandhoehe vom Aufrufer
         x=b->x;y=b->y;
+        { float hh510d = hOverride > b->hoehe ? hOverride : b->hoehe; radLim510d = 4.0f * sqrtf(b->w*b->w + b->d*b->d + hh510d*hh510d); if (!(radLim510d >= 32.0f)) radLim510d = 32.0f; } // 510d-Wache: 8x Radius (halbe Diagonale) vom Gebaeudezentrum, mind. 32 m
         if(axis){cs=axis[0];sn=axis[1];}
         else {cs=1;sn=0;} // core aligned with world axes
         float o[3]={x,y,0};toView(o,origin);
@@ -30651,7 +30789,7 @@ struct Irreg505 {
         s_triSoftCap=cap;
     }
 };
-static void emitCpuBox(const CpuBox *b) { // 357-HAUSBELEG: nur Erfolg zaehlt
+static void emitCpuBoxImpl524(const CpuBox *b) { // 357-HAUSBELEG: nur Erfolg zaehlt
     int trisVor357 = numCpuTris; // 365-welt: nur emittierte Dreiecke zaehlen
     if(b->pattern==47){ Irreg505 w; w.drawWall(b); }
     else if(b->pattern==49){ Irreg505 w; w.drawRoof(b); }
@@ -30691,6 +30829,51 @@ static void emitCpuBox(const CpuBox *b) { // 357-HAUSBELEG: nur Erfolg zaehlt
         slot357 >= PAK_BOX_WIN_START ? "pak-box" : "static-box",
         b->cen[0], b->cen[1]); // 357-HAUSBELEG
 }
+// 524a: Wrapper um emitCpuBoxImpl524 — Ego-Viewmodel-Boxen (vmCpu,
+// 16er-Tabelle) mit feiner Z-Abbildung emittieren (s. s_gsZScaleCur).
+// 524f: VM-Boxen sind ein lueckenloser Block in cpuBoxes (eine
+// Registrierungs-Schleife in buildRoom). Einmalig per vmCpu[]
+// (Groesse massgeblich) als Bytebereich merken; die Entscheidung
+// ist exakt die Markenmenge, weil die Marke nur fuer vmCpu[i]>=0
+// gesetzt wird. Nicht lueckenlos -> alte Markenlogik als Fallback.
+static const CpuBox *vmBlock524f = 0;
+// 0 = Block noch nicht ermittelt, 0xFFFFFFFF = kein Block (Fallback unten)
+static unsigned int vmBlockBytes524f = 0;
+static bool istVmBox524(const CpuBox *b) {
+    unsigned int bytes524f = vmBlockBytes524f;
+    if (bytes524f == 0) {
+        bytes524f = 0xFFFFFFFFu;
+        int n524f = (int)(sizeof(vmCpu) / sizeof(vmCpu[0]));
+        if (n524f > 0 && vmCpu[0] >= 0) {
+            bool ok524f = true;
+            for (int i = 0; i < n524f; i++)
+                if (vmCpu[i] != vmCpu[0] + i) { ok524f = false; break; }
+            if (ok524f) {
+                vmBlock524f = cpuBoxes + vmCpu[0];
+                bytes524f = (unsigned int)n524f * (unsigned int)sizeof(CpuBox);
+            }
+        }
+        vmBlockBytes524f = bytes524f;
+    }
+    if (bytes524f != 0xFFFFFFFFu) {
+        unsigned int d524f = (unsigned int)(((const char *)b) - ((const char *)vmBlock524f));
+        return d524f < bytes524f;
+    }
+    if (b < cpuBoxes || b >= cpuBoxes + numCpuBoxes) return false;
+    return cpuBoxVm524[b - cpuBoxes] != 0;
+}
+static void emitCpuBox(const CpuBox *b) {
+    if (istVmBox524(b)) {
+        float savedScale524 = s_gsZScaleCur;
+        int savedBias524 = s_gsZBiasCur;
+        s_gsZScaleCur = 13107.0f; s_gsZBiasCur = 40000;
+        emitCpuBoxImpl524(b);
+        s_gsZScaleCur = savedScale524;
+        s_gsZBiasCur = savedBias524;
+    } else {
+        emitCpuBoxImpl524(b); // 524f: Welt-Box ohne Global-Zugriff (Zustand unveraendert)
+    }
+}
 static void emitCpuBoxBody(const CpuBox *b) { // 357-HAUSBELEG: Original-Impl
     if (b->pattern == 8) { emitGable412(b); return; } // 412-AUSSENHAUS: Giebelprisma statt Rechteckbox
     // GTA-PS2-EMITBOX-FAST HOOK: sichtbare Flaechen im Box-Raum
@@ -30709,6 +30892,7 @@ static void emitCpuBoxBody(const CpuBox *b) { // 357-HAUSBELEG: Original-Impl
     bool useMask = (maskAmb & 64) == 0;
     if (useMask && faceMask == 0) return;
     int cornerMask = useMask ? ps2EmitBoxCornerMask(faceMask) : 255;
+    float zScale524f = s_gsZScaleCur; int zBias524f = s_gsZBiasCur; // 524f: einmal je Box
     float vc[8][3];
     unsigned int ocCorner[8] = {0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u}; // 456-BOX: Outcode je Ecke
     unsigned int ocAll = 0u, ocAnd = 0x3Fu;
@@ -30959,10 +31143,10 @@ static void emitCpuBoxBody(const CpuBox *b) { // 357-HAUSBELEG: Original-Impl
                     pushTriViewTex(c0, c1, c2, uv0, uv1, uv2, nv, r, g, bl, b->texTop, b->col.red, b->col.green, b->col.blue, invColR, invColG, invColB);
                     pushTriViewTex(c0, c2, c3, uv0, uv2, uv3, nv, r, g, bl, b->texTop, b->col.red, b->col.green, b->col.blue, invColR, invColG, invColB);
                 } else {
-                    boxProjCorner456(vc, bsx, bsy, bpx, bpy, bgz, bq, &projMask456, fq[0]);
-                    boxProjCorner456(vc, bsx, bsy, bpx, bpy, bgz, bq, &projMask456, fq[1]);
-                    boxProjCorner456(vc, bsx, bsy, bpx, bpy, bgz, bq, &projMask456, fq[2]);
-                    boxProjCorner456(vc, bsx, bsy, bpx, bpy, bgz, bq, &projMask456, fq[3]);
+                    boxProjCorner456Z(vc, bsx, bsy, bpx, bpy, bgz, bq, &projMask456, fq[0], zScale524f, zBias524f);
+                    boxProjCorner456Z(vc, bsx, bsy, bpx, bpy, bgz, bq, &projMask456, fq[1], zScale524f, zBias524f);
+                    boxProjCorner456Z(vc, bsx, bsy, bpx, bpy, bgz, bq, &projMask456, fq[2], zScale524f, zBias524f);
+                    boxProjCorner456Z(vc, bsx, bsy, bpx, bpy, bgz, bq, &projMask456, fq[3], zScale524f, zBias524f);
                     emitBoxTexQuad456Q(c0, c1, c2, c3, uv0, uv1, uv2, uv3, bsx, bsy, bgz, bq,
                                       fq[0], fq[1], fq[2], fq[3], r, g, bl, b->texTop,
                                       &bgq517d, bpx, bpy); // 517d
@@ -31035,10 +31219,10 @@ static void emitCpuBoxBody(const CpuBox *b) { // 357-HAUSBELEG: Original-Impl
                 pushTriViewTex(vc[fq[0]], vc[fq[2]], vc[fq[3]], w00, w11, w01,
                                nv, r, g, bl, b->texSide, b->col.red, b->col.green, b->col.blue, invColR, invColG, invColB);
             } else {
-                    boxProjCorner456(vc, bsx, bsy, bpx, bpy, bgz, bq, &projMask456, fq[0]);
-                    boxProjCorner456(vc, bsx, bsy, bpx, bpy, bgz, bq, &projMask456, fq[1]);
-                    boxProjCorner456(vc, bsx, bsy, bpx, bpy, bgz, bq, &projMask456, fq[2]);
-                    boxProjCorner456(vc, bsx, bsy, bpx, bpy, bgz, bq, &projMask456, fq[3]);
+                    boxProjCorner456Z(vc, bsx, bsy, bpx, bpy, bgz, bq, &projMask456, fq[0], zScale524f, zBias524f);
+                    boxProjCorner456Z(vc, bsx, bsy, bpx, bpy, bgz, bq, &projMask456, fq[1], zScale524f, zBias524f);
+                    boxProjCorner456Z(vc, bsx, bsy, bpx, bpy, bgz, bq, &projMask456, fq[2], zScale524f, zBias524f);
+                    boxProjCorner456Z(vc, bsx, bsy, bpx, bpy, bgz, bq, &projMask456, fq[3], zScale524f, zBias524f);
                 emitBoxTexQuad456Q(vc[fq[0]], vc[fq[1]], vc[fq[2]], vc[fq[3]], w00, w10, w11, w01, bsx, bsy, bgz, bq,
                                       fq[0], fq[1], fq[2], fq[3], r, g, bl, b->texSide,
                                   &bgq517d, bpx, bpy); // 517d
@@ -31054,10 +31238,10 @@ static void emitCpuBoxBody(const CpuBox *b) { // 357-HAUSBELEG: Original-Impl
                 pushTriViewTex(vc[fq[0]], vc[fq[2]], vc[fq[3]], w00, w11, w01,
                                nv, r, g, bl, b->texSide, b->col.red, b->col.green, b->col.blue, invColR, invColG, invColB);
             } else {
-                    boxProjCorner456(vc, bsx, bsy, bpx, bpy, bgz, bq, &projMask456, fq[0]);
-                    boxProjCorner456(vc, bsx, bsy, bpx, bpy, bgz, bq, &projMask456, fq[1]);
-                    boxProjCorner456(vc, bsx, bsy, bpx, bpy, bgz, bq, &projMask456, fq[2]);
-                    boxProjCorner456(vc, bsx, bsy, bpx, bpy, bgz, bq, &projMask456, fq[3]);
+                    boxProjCorner456Z(vc, bsx, bsy, bpx, bpy, bgz, bq, &projMask456, fq[0], zScale524f, zBias524f);
+                    boxProjCorner456Z(vc, bsx, bsy, bpx, bpy, bgz, bq, &projMask456, fq[1], zScale524f, zBias524f);
+                    boxProjCorner456Z(vc, bsx, bsy, bpx, bpy, bgz, bq, &projMask456, fq[2], zScale524f, zBias524f);
+                    boxProjCorner456Z(vc, bsx, bsy, bpx, bpy, bgz, bq, &projMask456, fq[3], zScale524f, zBias524f);
                 emitBoxTexQuad456Q(vc[fq[0]], vc[fq[1]], vc[fq[2]], vc[fq[3]], w00, w10, w11, w01, bsx, bsy, bgz, bq,
                                       fq[0], fq[1], fq[2], fq[3], r, g, bl, b->texSide,
                                   &bgq517d, bpx, bpy); // 517d
@@ -31083,10 +31267,10 @@ static void emitCpuBoxBody(const CpuBox *b) { // 357-HAUSBELEG: Original-Impl
                 pushTriViewTex(tc0, tc1, tc2, uv0, uv1, uv2, nv, r, g, bl, b->texSide, b->col.red, b->col.green, b->col.blue, invColR, invColG, invColB);
                 pushTriViewTex(tc0, tc2, tc3, uv0, uv2, uv3, nv, r, g, bl, b->texSide, b->col.red, b->col.green, b->col.blue, invColR, invColG, invColB);
             } else {
-                    boxProjCorner456(vc, bsx, bsy, bpx, bpy, bgz, bq, &projMask456, fq[0]);
-                    boxProjCorner456(vc, bsx, bsy, bpx, bpy, bgz, bq, &projMask456, fq[1]);
-                    boxProjCorner456(vc, bsx, bsy, bpx, bpy, bgz, bq, &projMask456, fq[2]);
-                    boxProjCorner456(vc, bsx, bsy, bpx, bpy, bgz, bq, &projMask456, fq[3]);
+                    boxProjCorner456Z(vc, bsx, bsy, bpx, bpy, bgz, bq, &projMask456, fq[0], zScale524f, zBias524f);
+                    boxProjCorner456Z(vc, bsx, bsy, bpx, bpy, bgz, bq, &projMask456, fq[1], zScale524f, zBias524f);
+                    boxProjCorner456Z(vc, bsx, bsy, bpx, bpy, bgz, bq, &projMask456, fq[2], zScale524f, zBias524f);
+                    boxProjCorner456Z(vc, bsx, bsy, bpx, bpy, bgz, bq, &projMask456, fq[3], zScale524f, zBias524f);
                 emitBoxTexQuad456Q(tc0, tc1, tc2, tc3, uv0, uv1, uv2, uv3, bsx, bsy, bgz, bq,
                                       fq[0], fq[1], fq[2], fq[3], r, g, bl, b->texSide,
                                   &bgq517d, bpx, bpy); // 517d
@@ -31156,7 +31340,7 @@ static void emitCpuBoxBody(const CpuBox *b) { // 357-HAUSBELEG: Original-Impl
             if (fastBox) {
                 for (int i = 0; i < 8; i++) {
                     if ((cornerMask & (1 << i)) == 0) continue;
-                    boxProjCorner456(vc, bsx, bsy, bpx, bpy, bgz, bq, &projMask456, i); // 456-BOX: Cache teilen
+                    boxProjCorner456Z(vc, bsx, bsy, bpx, bpy, bgz, bq, &projMask456, i, zScale524f, zBias524f); // 456-BOX: Cache teilen
                     float vz = vc[i][2];
                     if (vz > kFogStart) { bfog[i] = fogFactor(vz); anyBoxFog = true; }
                     else bfog[i] = 0.0f;
@@ -31202,10 +31386,10 @@ static void emitCpuBoxBody(const CpuBox *b) { // 357-HAUSBELEG: Original-Impl
                 ct->tex = -1;
             }
         } else if ((ocCorner[fq[0]] | ocCorner[fq[1]] | ocCorner[fq[2]] | ocCorner[fq[3]]) == 0u) { // 456-BOX
-            boxProjCorner456(vc, bsx, bsy, bpx, bpy, bgz, bq, &projMask456, fq[0]);
-            boxProjCorner456(vc, bsx, bsy, bpx, bpy, bgz, bq, &projMask456, fq[1]);
-            boxProjCorner456(vc, bsx, bsy, bpx, bpy, bgz, bq, &projMask456, fq[2]);
-            boxProjCorner456(vc, bsx, bsy, bpx, bpy, bgz, bq, &projMask456, fq[3]);
+            boxProjCorner456Z(vc, bsx, bsy, bpx, bpy, bgz, bq, &projMask456, fq[0], zScale524f, zBias524f);
+            boxProjCorner456Z(vc, bsx, bsy, bpx, bpy, bgz, bq, &projMask456, fq[1], zScale524f, zBias524f);
+            boxProjCorner456Z(vc, bsx, bsy, bpx, bpy, bgz, bq, &projMask456, fq[2], zScale524f, zBias524f);
+            boxProjCorner456Z(vc, bsx, bsy, bpx, bpy, bgz, bq, &projMask456, fq[3], zScale524f, zBias524f);
             int er456 = r, eg456 = g, eb456 = bl;
             if (winFront402) { // 402-GLAS Lichtkante wie im Langsam-Pfad
                 er456 = (int)(r * efR402); if (er456 > 255) er456 = 255;
@@ -31227,8 +31411,9 @@ static void emitCpuBoxBody(const CpuBox *b) { // 357-HAUSBELEG: Original-Impl
             } // 402-GLAS
         }
         // 475: gleicher Bias fuer Glas im Boxpfad inkl. Clip-Fan.
+        // A2 (Review 524a): +2 clamp-sicher wie quadFace389.
         if(winFront402) for(int j=first475;j<numCpuTris;j++) for(int k=0;k<3;k++)
-            if(cpuTris[j].gv[k]<65535u) ++cpuTris[j].gv[k];
+            cpuTris[j].gv[k] = cpuTris[j].gv[k] > 65533u ? 65535u : cpuTris[j].gv[k] + 2u;
     }
 }
 
@@ -31255,7 +31440,7 @@ static float meshEffMaxDist(const CpuMeshInst *m, float r) {
     // frueher auslaufen (sie sind im Nebel kaum zu erkennen).
     int id = m->meshId;
     float cap = m->maxDist;
-    if (id == MESH_HOUSE_A || id == MESH_HOUSE_B || id == MESH_HOUSE_A_HD || id == MESH_HOUSE_B_HD || id == MESH_BARN || id == MESH_SILO) return kCullZ;
+    if (id == MESH_HOUSE_A || id == MESH_HOUSE_B || id == MESH_HOUSE_A_HD || id == MESH_HOUSE_B_HD || id == MESH_BARN || id == MESH_SILO) return kCullZ; // 510e: Hauptpfad bleibt 224 m; Fernhaeuser eigener Durchlauf (emitFarHouses510e)
     if (id == MESH_TREE_OAK || id == MESH_TREE_PINE || id == MESH_TREE_OAK_HD || id == MESH_TREE_PINE_HD) return kCullZ; // 475: Kronen bis hinter den Vollnebel
     if (id == MESH_CAR_SEDAN || id == MESH_CAR_VAN || id == MESH_CAR_POLICE || id == MESH_CAR_HATCH || id == MESH_CAR_SEDAN_HD || id == MESH_CAR_VAN_HD || id == MESH_CAR_POLICE_HD || id == MESH_CAR_HATCH_HD || id == MESH_TRACTOR || id == MESH_TRAILER) return 198.0f; // 353-sicht
     if ((id >= MESH_CAR2_KLEIN && id <= MESH_DOOR2_BW_R) || (id >= MESH_CAR2_KLEIN_MID && id <= MESH_CAR2_BW_MID)) return 140.0f; // 509w: Mitte-IDs wie Nah // 509u: Koerper+Teile im Dunst auslaufen (war 198 m, kFogStart 125 m)
@@ -31927,9 +32112,12 @@ static void quadFace389(const CpuMeshInst *m, float cy, float sy, int face,
     int start475=numCpuTris;
     emitQuad389(m, a, b, c, d, br, bg, bb, tintR, tintG, tintB, glow, seed);
     // 475: untexturierte Fenster kommen vor der Wand (GEQUAL).
-    // Ein Z16-Schritt auch fuer geclippte Dreiecke, nie ueber 65535.
+    // Z16-Schritte auch fuer geclippte Dreiecke, nie ueber 65535.
+    // 524a: zwei Schritte — mit der feineren Z-Abbildung (kGsNearZ)
+    // bleibt der Code-Vorsprung gegen die Wand auch bei kraeftiger
+    // Quantisierung der Wandflaeche bestehen.
     for(int i=start475;i<numCpuTris;i++) for(int k=0;k<3;k++)
-        if(cpuTris[i].depth>15.0f && cpuTris[i].gv[k]<65535u) ++cpuTris[i].gv[k]; // 510: Nahfenster ohne Z-Schritt
+        if(cpuTris[i].depth>15.0f) cpuTris[i].gv[k] = cpuTris[i].gv[k] > 65533u ? 65535u : cpuTris[i].gv[k] + 2u; // 510: Schritt nur >15 m; 524a: +2 klemmsicher
 }
 
 // 475: First entlang lokal X. Traufe und Giebel teilen alle Kanten.
@@ -32557,7 +32745,7 @@ static void emitCpuMeshFastBody(const CpuMeshInst *m, float vz); // 357-HAUSBELE
 static void emitCpuMeshFast(const CpuMeshInst *m, float vz) { // 357-HAUSBELEG
     int trisVor357 = numCpuTris; // 365-welt: nur emittierte Dreiecke zaehlen
     int core493=((unsigned int)m>=(unsigned int)cpuMeshes && (unsigned int)m<(unsigned int)(cpuMeshes+PAK_MESH_WIN_START))?s_meshHouse[m-cpuMeshes]:-1;
-    if(core493>=0 && kVillageBuildings[core493].typ==4){
+    if(core493>=0 && kVillageBuildings[core493].typ==4 && vz<=224.0f){ // 510c: Kit nur bis 224 m, darueber Silhouette (528b-Hysterese bleibt unten)
         // 528b: Kit nur bis zur Haus-Volldistanz (46 m wie im Body,
         // Q-skaliert, 8-m-Hysterese ueber lodProxy); darueber Body
         // (389-Fernproxy, gleiche Masse) statt Kit-Fassade auf jede
@@ -32588,6 +32776,52 @@ static void emitCpuMeshFast(const CpuMeshInst *m, float vz) { // 357-HAUSBELEG
     hausBelegNote357(s_meshHouse[slot357],
         m->lodProxy ? "mesh-proxy" : (slot357 >= PAK_MESH_WIN_START ? "pak-mesh" : "static-mesh"),
         m->x, m->y); // 357-HAUSBELEG
+}
+static void emitFarHouses510e() { // 510e: billige Fernstufe 224-300 m, eigener Durchlauf nur ueber Haus-Instanzen
+    static int s_idx510e[512];
+    static int s_n510e = -1;
+    static int s_cnt510e = 0;
+    if (s_n510e != numCpuMeshes) { // Haus-Instanzen einmalig einsammeln (Neubau bei Anwachsen der Liste)
+        s_n510e = numCpuMeshes;
+        s_cnt510e = 0;
+        for (int i = 0; i < numCpuMeshes && s_cnt510e < 512; i++) {
+            const CpuMeshInst *m = &cpuMeshes[i];
+            if (!m->hidden && feat510IsFarHouse(m->meshId)) s_idx510e[s_cnt510e++] = i;
+        }
+    }
+    static int pickIdx510e[24];
+    static float pickD2_510e[24];
+    int nPick510e = 0;
+    for (int k = 0; k < s_cnt510e; k++) {
+        int idx = s_idx510e[k];
+        const CpuMeshInst *m = &cpuMeshes[idx];
+        if (m->hidden || !feat510IsFarHouse(m->meshId)) continue;
+        if (m->secSt == 2) continue; // R12 wie Hauptpfad
+        const Ps2MeshDef *d = &g_ps2Meshes[m->meshId];
+        float sc = m->sx > m->sy ? m->sx : m->sy;
+        if (m->sz > sc) sc = m->sz;
+        float r = d->radius * sc;
+        float dx = m->x - viewEye[0], dy = m->y - viewEye[1];
+        float dz = (m->z + d->halfZ * m->sz) - viewEye[2];
+        float vz = dx * viewFwd[0] + dy * viewFwd[1] + dz * viewFwd[2];
+        float lim510e = (idx >= PAK_MESH_WIN_START) ? 224.0f : 224.0f + r; // lueckenlos Statik: Hauptpfad cullt bei vz-r>224; PAK = Basis-Cull, keine Silhouette
+        if (vz <= lim510e || vz > 300.0f) continue;
+        float vx = dx * viewRight[0] + dy * viewRight[1] + dz * viewRight[2];
+        if (fabsf(vx) > vz * 0.85f) continue;
+        float vy = dx * viewUp[0] + dy * viewUp[1] + dz * viewUp[2];
+        if (fabsf(vy) > vz * 0.65f) continue;
+        if (interiorCulled(m->x, m->y, m->z, r)) continue;
+        float d2 = dx * dx + dy * dy;
+        if (nPick510e >= 24 && d2 >= pickD2_510e[23]) continue;
+        int top510e = nPick510e < 24 ? nPick510e : 23;
+        int pos510e = top510e;
+        while (pos510e > 0 && pickD2_510e[pos510e - 1] > d2) pos510e--;
+        for (int j = top510e; j > pos510e; j--) { pickIdx510e[j] = pickIdx510e[j - 1]; pickD2_510e[j] = pickD2_510e[j - 1]; }
+        pickIdx510e[pos510e] = idx;
+        pickD2_510e[pos510e] = d2;
+        if (nPick510e < 24) nPick510e++;
+    }
+    for (int k = 0; k < nPick510e; k++) emitFarHouse510(&cpuMeshes[pickIdx510e[k]]);
 }
 // 481-FIGUR: FK using the 388 limb groups. Linear stance correction at
 // each ankle follows actual displacement. No changes to the camera or collision.
@@ -32940,6 +33174,13 @@ static const Ps2MeshTri *fabrics481(int style, const Ps2MeshTri *src, int vOff) 
 
 static void emitCpuMeshFastBody(const CpuMeshInst *m, float vz) { // 357-HAUSBELEG: Original-Impl
     int id = m->meshId;
+    // 526y W1: Backface-Culling nur fuer die Ego-Pistole aus (Mesh 83
+    // ist ein 13-Teile-Verbund; zwischen Schlitten und Rahmen klaffen
+    // Culling-Loecher, Kleinteile stehen als gestrichelte Inseln).
+    // Welt-/Fremdmeshes und die 3.-Person-Pistole (eigene Instanz)
+    // bleiben unveraendert mit Culling. Kosten: nur die Rueckseiten
+    // dieser einen Instanz (~250 Dreiecke) werden zusaetzlich gezeichnet.
+    bool egoNoCull526y = (pistolEgo526 >= 0 && m == &cpuMeshes[pistolEgo526]);
     // R12: LOD-Abschnitt zeichnet Hauptklassen nur als Proxy (kleine
     // Props behalten ihre Distanzgrenze unten, sie sind nie Proxy).
     if (m->secSt == 1 && (id == MESH_HOUSE_A || id == MESH_HOUSE_B || id == MESH_HOUSE_A_HD || id == MESH_HOUSE_B_HD
@@ -33124,10 +33365,17 @@ static int px474[total474], py474[total474]; // 497-PKTINT: je Vertex einmal
     int vOff = d->vOff;
     float eye474[3] = {eyeLx,eyeLy,eyeLz};
     // Keine Wiederverwendung bei Animation oder zu langer Indexliste.
-    bool eligible474 = !gait388On && d->tCount <= 2*size474;
+    bool eligible474 = !gait388On && d->tCount <= 2*size474 && !egoNoCull526y; // 526y: Ego-Pistole ohne Front-Cache (Cache-Liste waere culling-gefiltert)
     bool hit474 = eligible474 && slot474.valid && slot474.id == id &&
         !memcmp(slot474.mt, MT, sizeof MT) && !memcmp(slot474.mv, MV, sizeof MV) &&
         !memcmp(slot474.eye, eye474, sizeof eye474);
+    if (hit474) { // 510d: Cache-Treffer an Vertex 0 gegenrechnen; Fehlgriff -> Vollfuellung unten
+        const Ps2MeshVert *v510d = &baseVerts[0];
+        float vx510d = MT[0] + MV[0][0] * (float)v510d->x + MV[0][1] * (float)v510d->y + MV[0][2] * (float)v510d->z;
+        float vy510d = MT[1] + MV[1][0] * (float)v510d->x + MV[1][1] * (float)v510d->y + MV[1][2] * (float)v510d->z;
+        float vz510d = MT[2] + MV[2][0] * (float)v510d->x + MV[2][1] * (float)v510d->y + MV[2][2] * (float)v510d->z;
+        if (vx510d != s_meshView[0][0] || vy510d != s_meshView[0][1] || vz510d != s_meshView[0][2]) hit474 = false;
+    }
     if (!hit474) {
         slot474.valid = eligible474;
         slot474.id = id;
@@ -33141,6 +33389,7 @@ static int px474[total474], py474[total474]; // 497-PKTINT: je Vertex einmal
         }
     } else anyFog = slot474.fog;
     unsigned int vertEpoch = slot474.epoch;
+    float zScale524f = s_gsZScaleCur; int zBias524f = s_gsZBiasCur; // 524f: einmal je Mesh
     int end474 = hit474 ? slot474.count : d->tCount;
     for (int it474 = 0; it474 < end474; it474++) {
         int ti = hit474 ? front474[it474] : it474;
@@ -33150,7 +33399,7 @@ static int px474[total474], py474[total474]; // 497-PKTINT: je Vertex einmal
         float nx = (float)t->nx, ny = (float)t->ny, nz = (float)t->nz;
         if (!hit474) {
         const Ps2MeshVert *va = &baseVerts[ia];
-        if (nx * ((float)va->x - eyeLx) + ny * ((float)va->y - eyeLy) + nz * ((float)va->z - eyeLz) >= 0.0f)
+        if (!egoNoCull526y && nx * ((float)va->x - eyeLx) + ny * ((float)va->y - eyeLy) + nz * ((float)va->z - eyeLz) >= 0.0f) // 526y: Ego-Pistole beidseitig
             continue;
         if (eligible474) front474[slot474.count++] = (unsigned short)ti;
         // 363-frame: erst vordere Dreiecke loesen Transformationen
@@ -33179,7 +33428,7 @@ static int px474[total474], py474[total474]; // 497-PKTINT: je Vertex einmal
         s_mSy[(vi)] = 224.0f - kFocal * vy * invZ; \
         s_mPx[(vi)] = (int)(s_mSx[(vi)] * 16.0f + 32768.0f); \
         s_mPy[(vi)] = (int)(s_mSy[(vi)] * 16.0f + 32768.0f); \
-        s_mGz[(vi)] = gsZFromInvZ(invZ); \
+        s_mGz[(vi)] = gsZFromInvZSt524f(invZ, zScale524f, zBias524f); \
         if (tvz > kFogStart) { s_mFog[(vi)] = fogFactor(tvz); anyFog = true; } \
         else s_mFog[(vi)] = 0.0f; \
     } \
@@ -33232,6 +33481,7 @@ static int px474[total474], py474[total474]; // 497-PKTINT: je Vertex einmal
             nv[1] = NV[1][0] * nx + NV[1][1] * ny + NV[1][2] * nz;
             nv[2] = NV[2][0] * nx + NV[2][1] * ny + NV[2][2] * nz;
             pushTriView(s_meshView[ia], s_meshView[ib], s_meshView[ic], nv, r, g, bl);
+            if (egoNoCull526y) { float nv2[3] = {-nv[0], -nv[1], -nv[2]}; pushTriView(s_meshView[ia], s_meshView[ib], s_meshView[ic], nv2, r, g, bl); } // 526y: Clip-Pfad beidseitig (genau eine Seite besteht den Test)
         }
     }
     slot474.fog = anyFog;
@@ -35093,8 +35343,15 @@ static void initCpuGif(void) {
     if (zVramAddr == 0) printf("WARN zbuffer alloc fehlgeschlagen, Z aus\n");
     // Display config exactly like the working ps2sdk test:
     // librw/compat programming leaves PCSX2 with "No Image".
+    // 532: kein graph_initialize - es wuerde intern FIELD+Flickerfilter
+    // setzen und diesen Aufruf ueberschreiben; der Filter mischt in
+    // PCSX2 zwei um eine Zeile versetzte Bilder (RC1+RC2). Explizit:
+    // FIELD ohne Filter, ein Lesekreis, beide Register gleich.
     graph_set_mode(GRAPH_MODE_INTERLACED, GRAPH_MODE_NTSC, GRAPH_MODE_FIELD, GRAPH_DISABLE);
-    graph_initialize(fbAddr, 640, 448, GS_PSM_32, 0, 0);
+    graph_set_screen(0, 0, 640, 448);
+    graph_set_bgcolor(0, 0, 0);
+    graph_set_framebuffer(0, fbAddr, 640, GS_PSM_32, 0, 0);
+    graph_set_framebuffer(1, fbAddr, 640, GS_PSM_32, 0, 0);
     graph_enable_output();
     // Drawing environment exactly like the ps2sdk graph sample:
     // context 0, framebuffer + 16-Bit-Z-Puffer (TEST_1 je Frame).
@@ -37897,8 +38154,28 @@ static void renderFrame() {
             }
         }
         for (int i = 0; i < nChar; i++) emitCpuMeshFast(&cpuMeshes[charIdx[i]], charVz[i]);
-        for (int i = 0; i < nNear; i++) emitCpuMeshFast(&cpuMeshes[nearIdx[i]], nearVz[i]);
-        for (int i = 0; i < nFar; i++)  emitCpuMeshFast(&cpuMeshes[farIdx[i]],  farVz[i]);
+        // 524e: Ego-Waffen-Meshes (526w) mit VM-Z emittieren wie die
+        // Faustboxen (524a-Bias), sonst Griff/Finger-Umkehr an der Hand.
+        for (int i = 0; i < nNear; i++) {
+            int idx524e = nearIdx[i];
+            if (idx524e == pistolEgo526 || idx524e == knifeEgo526) {
+                float savedScale524e = s_gsZScaleCur;
+                int savedBias524e = s_gsZBiasCur;
+                s_gsZScaleCur = 13107.0f; s_gsZBiasCur = 40000;
+                emitCpuMeshFast(&cpuMeshes[idx524e], nearVz[i]);
+                s_gsZScaleCur = savedScale524e; s_gsZBiasCur = savedBias524e;
+            } else emitCpuMeshFast(&cpuMeshes[idx524e], nearVz[i]);
+        }
+        for (int i = 0; i < nFar; i++) {
+            int idx524e = farIdx[i];
+            if (idx524e == pistolEgo526 || idx524e == knifeEgo526) {
+                float savedScale524e = s_gsZScaleCur;
+                int savedBias524e = s_gsZBiasCur;
+                s_gsZScaleCur = 13107.0f; s_gsZBiasCur = 40000;
+                emitCpuMeshFast(&cpuMeshes[idx524e], farVz[i]);
+                s_gsZScaleCur = savedScale524e; s_gsZBiasCur = savedBias524e;
+            } else emitCpuMeshFast(&cpuMeshes[idx524e], farVz[i]);
+        }
         // 357-HAUSBELEG: Disc-Meshes nach statisch far (char/near/far-
         // Kappen bleiben unveraendert; Fenster-Meshes haben secSt=0,
         // Voll<->Proxy entscheidet die Distanz in emitCpuMeshFast.)
@@ -37913,6 +38190,7 @@ static void renderFrame() {
                 emitCpuMeshFast(&cpuMeshes[i], pakVz357); // 357-HAUSBELEG
             }
         }
+        emitFarHouses510e(); // 510e: Fernhaeuser 224-300 m (billig, eigener Durchlauf)
     }
     effects488();
     emitSignQuads();
@@ -38310,6 +38588,7 @@ AppEventHandler(sk::Event e, void *param)
         // verworfen; mehr als 100 ms Rueckstand faellt weg
         // (kurzes Zeitlupen-Gefuehl statt Todesspirale).
         static int fieldAcc528 = 2; // Startwert: erstes Bild sofort
+        static unsigned int skip531 = 0; // 531: nach langem Bild verworfener Rest
         const float step528 = 1.0f / 30.0f;
         {   // dt (geklammert <= 0,05 s) in Felder runden und zaehlen
             int fields528 = (int)(dt / 0.0166833f + 0.5f);
@@ -38357,7 +38636,8 @@ AppEventHandler(sk::Event e, void *param)
             updateGame(step528, elapsedTime);
         }
         { int rd = callsSinceRender528; if (rd < 1) rd = 1; if (rd > 4) rd = 4; rdHist528[rd]++; callsSinceRender528 = 0; } // 528: Render-Abstand
-        { int fd = fieldsSinceRender528; if (fd < 1) fd = 1; if (fd > 4) fd = 4; fldHist528[fd]++; fieldsSinceRender528 = 0; } // 528-A1: Feldintervall je Bild
+        { int fd = fieldsSinceRender528; if (fd < 1) fd = 1; if (fd > 4) fd = 4; fldHist528[fd]++; fieldsSinceRender528 = 0;
+          if (fd >= 3) { fieldAcc528 = 0; skip531++; } } // 531: langes Bild (dt-Spike) -> Restfeld verwerfen, kein fld1-Folgebild
         renderFrame();
         // 530a: paritaetsfest genau eine Zeile je angefangenem 120er-Block von
         // dbgFrames. Gerendert wird nur mit 30/s, gezaehlt wird je IDLE-Aufruf
@@ -38371,7 +38651,7 @@ AppEventHandler(sk::Event e, void *param)
         if (dbgFrames < 5 || blk530 != lastBlk530) { // 528: dbgFrames zaehlt IDLE-Aufrufe (Baseline-Semantik fuer QA-Harness)
             lastBlk530 = blk530;
             float inv = profCnt > 0 ? 1.0f / (294912.0f * (float)profCnt) : 0.0f;
-            printf("frame %d tris=%d dropped=%d boxes=%d meshes=%d pkt=%d pkdrop=%d ms_box=%.2f ms_mesh=%.2f ms_pkt=%.2f ms_dma=%.2f ms_tot=%.2f max_ms=%.2f ovf=%d/%d/%d tcUp=%d tcMiss=%d tcSkip=%d tcRes=%d sec=%d,%d vb=%u/%u/%u/%u/%u rd=%u/%u/%u/%u fld=%u/%u/%u/%u ee50=%u ee100=%u p50=%.2f p90=%.2f p99=%.2f phB=%u phA=%u phSw=%u phX=%u phXT=%u wN=%u wMs=%.2f wMaxMs=%.2f gA=%u gB=%u gC=%u gWms=%.2f\n", dbgFrames,
+            printf("frame %d tris=%d dropped=%d boxes=%d meshes=%d pkt=%d pkdrop=%d ms_box=%.2f ms_mesh=%.2f ms_pkt=%.2f ms_dma=%.2f ms_tot=%.2f max_ms=%.2f ovf=%d/%d/%d tcUp=%d tcMiss=%d tcSkip=%d tcRes=%d sec=%d,%d vb=%u/%u/%u/%u/%u rd=%u/%u/%u/%u fld=%u/%u/%u/%u ee50=%u ee100=%u p50=%.2f p90=%.2f p99=%.2f phB=%u phA=%u phSw=%u phX=%u phXT=%u wN=%u wMs=%.2f wMaxMs=%.2f gA=%u gB=%u gC=%u gWms=%.2f sk531=%u\n", dbgFrames,
                    numCpuTris, droppedCpuTris, numCpuBoxes, numCpuMeshes, lastPktUsed, pktDropped,
                    profAccBox * inv, profAccMesh * inv, profAccPkt * inv,
                    profAccDma * inv, profAccTot * inv,
@@ -38380,7 +38660,7 @@ AppEventHandler(sk::Event e, void *param)
                    vbHist528[0], vbHist528[1], vbHist528[2], vbHist528[3], vbHist528[4],
                    rdHist528[1], rdHist528[2], rdHist528[3], rdHist528[4],
                    fldHist528[1], fldHist528[2], fldHist528[3], fldHist528[4],
-                   ee50_528, ee100_528, pctEE528(0.50f), pctEE528(0.90f), pctEE528(0.99f), phBefore528d, phAfter528d, phSwitch528d, phCross528d, phCrossTick528d, wCount528d, (float)wTicks528d * (1.0f / 294912.0f), (float)wMaxTicks528d * (1.0f / 294912.0f), gsNotReady528e, gsLate528e, gsBound528e, (float)gsWaitTicks528e * (1.0f / 294912.0f));
+                   ee50_528, ee100_528, pctEE528(0.50f), pctEE528(0.90f), pctEE528(0.99f), phBefore528d, phAfter528d, phSwitch528d, phCross528d, phCrossTick528d, wCount528d, (float)wTicks528d * (1.0f / 294912.0f), (float)wMaxTicks528d * (1.0f / 294912.0f), gsNotReady528e, gsLate528e, gsBound528e, (float)gsWaitTicks528e * (1.0f / 294912.0f), skip531);
             fflush(stdout);
             printf("phhist528d %u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u\n", phHist528d[0], phHist528d[1], phHist528d[2], phHist528d[3], phHist528d[4], phHist528d[5], phHist528d[6], phHist528d[7], phHist528d[8], phHist528d[9], phHist528d[10], phHist528d[11], phHist528d[12], phHist528d[13], phHist528d[14], phHist528d[15], phHist528d[16], phHist528d[17], phHist528d[18], phHist528d[19], phHist528d[20], phHist528d[21], phHist528d[22], phHist528d[23], phHist528d[24], phHist528d[25], phHist528d[26], phHist528d[27], phHist528d[28], phHist528d[29], phHist528d[30], phHist528d[31], phHist528d[32], phHist528d[33], phHist528d[34], phHist528d[35], phHist528d[36], phHist528d[37], phHist528d[38], phHist528d[39], phHist528d[40], phHist528d[41], phHist528d[42], phHist528d[43], phHist528d[44], phHist528d[45], phHist528d[46], phHist528d[47], phHist528d[48], phHist528d[49], phHist528d[50], phHist528d[51], phHist528d[52], phHist528d[53], phHist528d[54], phHist528d[55], phHist528d[56], phHist528d[57], phHist528d[58], phHist528d[59], phHist528d[60], phHist528d[61], phHist528d[62], phHist528d[63], phHist528d[64], phHist528d[65], phHist528d[66], phHist528d[67]);
             printf("gshist528e %u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u\n", gsHist528e[0], gsHist528e[1], gsHist528e[2], gsHist528e[3], gsHist528e[4], gsHist528e[5], gsHist528e[6], gsHist528e[7], gsHist528e[8], gsHist528e[9], gsHist528e[10], gsHist528e[11], gsHist528e[12], gsHist528e[13], gsHist528e[14], gsHist528e[15], gsHist528e[16], gsHist528e[17], gsHist528e[18], gsHist528e[19], gsHist528e[20], gsHist528e[21], gsHist528e[22]);

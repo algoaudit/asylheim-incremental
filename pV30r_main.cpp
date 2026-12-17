@@ -9985,7 +9985,7 @@ static void vmBoxSet(int idx, const float eye[3], const float F[3],
 // poseViewModels aufgerufen; die Pistolenpose bleibt die Inline-Kopie.
 #include "gta_weapons_vfx.h"
 static void poseViewModels(const float eye[3], const float tgt[3], float elapsed) {
-    if (thirdPerson || drivingBulli || gameState != GS_PLAY || pauseOpen || msgModal) {
+    if (thirdPerson || drivingBulli || gameState != GS_PLAY || pauseOpen || msgModal || g518bcTaxSoft) { // 526y W2-Ride: weicher Steuerdialog blendet aus (Ride deckt ihn zusaetzlich ueber msgModal ab)
         hideViewModels();
         return;
     }
@@ -26743,7 +26743,7 @@ static void updateGame(float dt, float elapsed) {
             float noiseBasis527 = len > 0.05f ? tgtSpd527 / len : tgtSpd527; // 527b W3: Rausch-Basis ohne Stick-Betrag (V37-Paritaet)
             if (moving && subStageNow() >= 3) { pStepX += sinf(gameClock * 11.0f) * 0.12f * noiseBasis527 * dt; pStepY += cosf(gameClock * 9.0f) * 0.12f * noiseBasis527 * dt; } // SUBSTANCE: Steuerungsrauschen Stufe 3+ (527-Merge V37)
             if (moving && subStageNow() >= 2) { float lat518 = sinf(gameClock * 0.8f) * 0.3f * dt; pStepX += s * lat518; pStepY += -c * lat518; } // SUBSTANCE: Laufdrift 0,3 m/s (527-Merge V37)
-            if (pStepX * pStepX + pStepY * pStepY > 0.00000001f) // 518a: Figur dreht weich zur Laufrichtung
+            if (thirdPerson && pStepX * pStepX + pStepY * pStepY > 0.00000001f) // 518a: Figur dreht weich zur Laufrichtung
                 playerYaw = h518TurnToward(playerYaw, atan2f(pStepY, pStepX), dt, 9.0f);
             playerX += pStepX;
             playerY += pStepY;
@@ -32957,6 +32957,13 @@ static const Ps2MeshTri *fabrics481(int style, const Ps2MeshTri *src, int vOff) 
 
 static void emitCpuMeshFastBody(const CpuMeshInst *m, float vz) { // 357-HAUSBELEG: Original-Impl
     int id = m->meshId;
+    // 526y W1: Backface-Culling nur fuer die Ego-Pistole aus (Mesh 83
+    // ist ein 13-Teile-Verbund; zwischen Schlitten und Rahmen klaffen
+    // Culling-Loecher, Kleinteile stehen als gestrichelte Inseln).
+    // Welt-/Fremdmeshes und die 3.-Person-Pistole (eigene Instanz)
+    // bleiben unveraendert mit Culling. Kosten: nur die Rueckseiten
+    // dieser einen Instanz (~250 Dreiecke) werden zusaetzlich gezeichnet.
+    bool egoNoCull526y = (pistolEgo526 >= 0 && m == &cpuMeshes[pistolEgo526]);
     // R12: LOD-Abschnitt zeichnet Hauptklassen nur als Proxy (kleine
     // Props behalten ihre Distanzgrenze unten, sie sind nie Proxy).
     if (m->secSt == 1 && (id == MESH_HOUSE_A || id == MESH_HOUSE_B || id == MESH_HOUSE_A_HD || id == MESH_HOUSE_B_HD
@@ -33141,7 +33148,7 @@ static int px474[total474], py474[total474]; // 497-PKTINT: je Vertex einmal
     int vOff = d->vOff;
     float eye474[3] = {eyeLx,eyeLy,eyeLz};
     // Keine Wiederverwendung bei Animation oder zu langer Indexliste.
-    bool eligible474 = !gait388On && d->tCount <= 2*size474;
+    bool eligible474 = !gait388On && d->tCount <= 2*size474 && !egoNoCull526y; // 526y: Ego-Pistole ohne Front-Cache (Cache-Liste waere culling-gefiltert)
     bool hit474 = eligible474 && slot474.valid && slot474.id == id &&
         !memcmp(slot474.mt, MT, sizeof MT) && !memcmp(slot474.mv, MV, sizeof MV) &&
         !memcmp(slot474.eye, eye474, sizeof eye474);
@@ -33167,7 +33174,7 @@ static int px474[total474], py474[total474]; // 497-PKTINT: je Vertex einmal
         float nx = (float)t->nx, ny = (float)t->ny, nz = (float)t->nz;
         if (!hit474) {
         const Ps2MeshVert *va = &baseVerts[ia];
-        if (nx * ((float)va->x - eyeLx) + ny * ((float)va->y - eyeLy) + nz * ((float)va->z - eyeLz) >= 0.0f)
+        if (!egoNoCull526y && nx * ((float)va->x - eyeLx) + ny * ((float)va->y - eyeLy) + nz * ((float)va->z - eyeLz) >= 0.0f) // 526y: Ego-Pistole beidseitig
             continue;
         if (eligible474) front474[slot474.count++] = (unsigned short)ti;
         // 363-frame: erst vordere Dreiecke loesen Transformationen
@@ -33249,6 +33256,7 @@ static int px474[total474], py474[total474]; // 497-PKTINT: je Vertex einmal
             nv[1] = NV[1][0] * nx + NV[1][1] * ny + NV[1][2] * nz;
             nv[2] = NV[2][0] * nx + NV[2][1] * ny + NV[2][2] * nz;
             pushTriView(s_meshView[ia], s_meshView[ib], s_meshView[ic], nv, r, g, bl);
+            if (egoNoCull526y) { float nv2[3] = {-nv[0], -nv[1], -nv[2]}; pushTriView(s_meshView[ia], s_meshView[ib], s_meshView[ic], nv2, r, g, bl); } // 526y: Clip-Pfad beidseitig (genau eine Seite besteht den Test)
         }
     }
     slot474.fog = anyFog;
@@ -35110,8 +35118,15 @@ static void initCpuGif(void) {
     if (zVramAddr == 0) printf("WARN zbuffer alloc fehlgeschlagen, Z aus\n");
     // Display config exactly like the working ps2sdk test:
     // librw/compat programming leaves PCSX2 with "No Image".
+    // 532: kein graph_initialize - es wuerde intern FIELD+Flickerfilter
+    // setzen und diesen Aufruf ueberschreiben; der Filter mischt in
+    // PCSX2 zwei um eine Zeile versetzte Bilder (RC1+RC2). Explizit:
+    // FIELD ohne Filter, ein Lesekreis, beide Register gleich.
     graph_set_mode(GRAPH_MODE_INTERLACED, GRAPH_MODE_NTSC, GRAPH_MODE_FIELD, GRAPH_DISABLE);
-    graph_initialize(fbAddr, 640, 448, GS_PSM_32, 0, 0);
+    graph_set_screen(0, 0, 640, 448);
+    graph_set_bgcolor(0, 0, 0);
+    graph_set_framebuffer(0, fbAddr, 640, GS_PSM_32, 0, 0);
+    graph_set_framebuffer(1, fbAddr, 640, GS_PSM_32, 0, 0);
     graph_enable_output();
     // Drawing environment exactly like the ps2sdk graph sample:
     // context 0, framebuffer + 16-Bit-Z-Puffer (TEST_1 je Frame).
@@ -38327,6 +38342,7 @@ AppEventHandler(sk::Event e, void *param)
         // verworfen; mehr als 100 ms Rueckstand faellt weg
         // (kurzes Zeitlupen-Gefuehl statt Todesspirale).
         static int fieldAcc528 = 2; // Startwert: erstes Bild sofort
+        static unsigned int skip531 = 0; // 531: nach langem Bild verworfener Rest
         const float step528 = 1.0f / 30.0f;
         {   // dt (geklammert <= 0,05 s) in Felder runden und zaehlen
             int fields528 = (int)(dt / 0.0166833f + 0.5f);
@@ -38374,7 +38390,8 @@ AppEventHandler(sk::Event e, void *param)
             updateGame(step528, elapsedTime);
         }
         { int rd = callsSinceRender528; if (rd < 1) rd = 1; if (rd > 4) rd = 4; rdHist528[rd]++; callsSinceRender528 = 0; } // 528: Render-Abstand
-        { int fd = fieldsSinceRender528; if (fd < 1) fd = 1; if (fd > 4) fd = 4; fldHist528[fd]++; fieldsSinceRender528 = 0; } // 528-A1: Feldintervall je Bild
+        { int fd = fieldsSinceRender528; if (fd < 1) fd = 1; if (fd > 4) fd = 4; fldHist528[fd]++; fieldsSinceRender528 = 0;
+          if (fd >= 3) { fieldAcc528 = 0; skip531++; } } // 531: langes Bild (dt-Spike) -> Restfeld verwerfen, kein fld1-Folgebild
         renderFrame();
         // 530a: paritaetsfest genau eine Zeile je angefangenem 120er-Block von
         // dbgFrames. Gerendert wird nur mit 30/s, gezaehlt wird je IDLE-Aufruf
@@ -38388,7 +38405,7 @@ AppEventHandler(sk::Event e, void *param)
         if (dbgFrames < 5 || blk530 != lastBlk530) { // 528: dbgFrames zaehlt IDLE-Aufrufe (Baseline-Semantik fuer QA-Harness)
             lastBlk530 = blk530;
             float inv = profCnt > 0 ? 1.0f / (294912.0f * (float)profCnt) : 0.0f;
-            printf("frame %d tris=%d dropped=%d boxes=%d meshes=%d pkt=%d pkdrop=%d ms_box=%.2f ms_mesh=%.2f ms_pkt=%.2f ms_dma=%.2f ms_tot=%.2f max_ms=%.2f ovf=%d/%d/%d tcUp=%d tcMiss=%d tcSkip=%d tcRes=%d sec=%d,%d vb=%u/%u/%u/%u/%u rd=%u/%u/%u/%u fld=%u/%u/%u/%u ee50=%u ee100=%u p50=%.2f p90=%.2f p99=%.2f phB=%u phA=%u phSw=%u phX=%u phXT=%u wN=%u wMs=%.2f wMaxMs=%.2f gA=%u gB=%u gC=%u gWms=%.2f\n", dbgFrames,
+            printf("frame %d tris=%d dropped=%d boxes=%d meshes=%d pkt=%d pkdrop=%d ms_box=%.2f ms_mesh=%.2f ms_pkt=%.2f ms_dma=%.2f ms_tot=%.2f max_ms=%.2f ovf=%d/%d/%d tcUp=%d tcMiss=%d tcSkip=%d tcRes=%d sec=%d,%d vb=%u/%u/%u/%u/%u rd=%u/%u/%u/%u fld=%u/%u/%u/%u ee50=%u ee100=%u p50=%.2f p90=%.2f p99=%.2f phB=%u phA=%u phSw=%u phX=%u phXT=%u wN=%u wMs=%.2f wMaxMs=%.2f gA=%u gB=%u gC=%u gWms=%.2f sk531=%u\n", dbgFrames,
                    numCpuTris, droppedCpuTris, numCpuBoxes, numCpuMeshes, lastPktUsed, pktDropped,
                    profAccBox * inv, profAccMesh * inv, profAccPkt * inv,
                    profAccDma * inv, profAccTot * inv,
@@ -38397,7 +38414,7 @@ AppEventHandler(sk::Event e, void *param)
                    vbHist528[0], vbHist528[1], vbHist528[2], vbHist528[3], vbHist528[4],
                    rdHist528[1], rdHist528[2], rdHist528[3], rdHist528[4],
                    fldHist528[1], fldHist528[2], fldHist528[3], fldHist528[4],
-                   ee50_528, ee100_528, pctEE528(0.50f), pctEE528(0.90f), pctEE528(0.99f), phBefore528d, phAfter528d, phSwitch528d, phCross528d, phCrossTick528d, wCount528d, (float)wTicks528d * (1.0f / 294912.0f), (float)wMaxTicks528d * (1.0f / 294912.0f), gsNotReady528e, gsLate528e, gsBound528e, (float)gsWaitTicks528e * (1.0f / 294912.0f));
+                   ee50_528, ee100_528, pctEE528(0.50f), pctEE528(0.90f), pctEE528(0.99f), phBefore528d, phAfter528d, phSwitch528d, phCross528d, phCrossTick528d, wCount528d, (float)wTicks528d * (1.0f / 294912.0f), (float)wMaxTicks528d * (1.0f / 294912.0f), gsNotReady528e, gsLate528e, gsBound528e, (float)gsWaitTicks528e * (1.0f / 294912.0f), skip531);
             fflush(stdout);
             printf("phhist528d %u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u\n", phHist528d[0], phHist528d[1], phHist528d[2], phHist528d[3], phHist528d[4], phHist528d[5], phHist528d[6], phHist528d[7], phHist528d[8], phHist528d[9], phHist528d[10], phHist528d[11], phHist528d[12], phHist528d[13], phHist528d[14], phHist528d[15], phHist528d[16], phHist528d[17], phHist528d[18], phHist528d[19], phHist528d[20], phHist528d[21], phHist528d[22], phHist528d[23], phHist528d[24], phHist528d[25], phHist528d[26], phHist528d[27], phHist528d[28], phHist528d[29], phHist528d[30], phHist528d[31], phHist528d[32], phHist528d[33], phHist528d[34], phHist528d[35], phHist528d[36], phHist528d[37], phHist528d[38], phHist528d[39], phHist528d[40], phHist528d[41], phHist528d[42], phHist528d[43], phHist528d[44], phHist528d[45], phHist528d[46], phHist528d[47], phHist528d[48], phHist528d[49], phHist528d[50], phHist528d[51], phHist528d[52], phHist528d[53], phHist528d[54], phHist528d[55], phHist528d[56], phHist528d[57], phHist528d[58], phHist528d[59], phHist528d[60], phHist528d[61], phHist528d[62], phHist528d[63], phHist528d[64], phHist528d[65], phHist528d[66], phHist528d[67]);
             printf("gshist528e %u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u\n", gsHist528e[0], gsHist528e[1], gsHist528e[2], gsHist528e[3], gsHist528e[4], gsHist528e[5], gsHist528e[6], gsHist528e[7], gsHist528e[8], gsHist528e[9], gsHist528e[10], gsHist528e[11], gsHist528e[12], gsHist528e[13], gsHist528e[14], gsHist528e[15], gsHist528e[16], gsHist528e[17], gsHist528e[18], gsHist528e[19], gsHist528e[20], gsHist528e[21], gsHist528e[22]);
