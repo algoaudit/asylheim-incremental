@@ -19982,7 +19982,7 @@ static void buildRoom() {
         lab522World(-0.9f, 1.6f, passX535, passY535); // 535 W5.2 an der Laufspur ab Spawn (v=1,6, vor den Regalen), Blick zur Tuer
         lab522World(0.0f, -8.15f, doorX535, doorY535);
         passNpc535Idx = numNpcs;
-        makeNpc(NPC_PASS535, passX535, passY535, atan2f(doorY535 - passY535, doorX535 - passX535) + 3.14159f, // 535: Figuren-Front = -(cos,sin) (Emulator-Beleg fig4)
+        makeNpc(NPC_PASS535, passX535, passY535, atan2f(doorY535 - passY535, doorX535 - passX535),
                 makeColor(38, 38, 44), makeColor(28, 46, 96),
                 makeColor(216, 170, 120), makeColor(32, 26, 22), "PASSMANN");
         npcs[passNpc535Idx].fig.meshOnly = 0; // Box-Figur: Bart/Pullover/Haar in echten Farben
@@ -20213,7 +20213,7 @@ static void posePass535(Npc *n) { // 535 W5.2: Box-Pose wenn Boxen da, sonst Mes
                n->offStage ? 1 : 0, n->dead ? 1 : 0);
         fflush(stdout); }
     if (n->dead || n->offStage) { for (int pi = 0; pi < 16; pi++) hideCpuBox(passProp535[pi]); return; }
-    float fx = -cosf(n->yaw), fy = -sinf(n->yaw); // 535: Front der Figur = -(cos,sin)
+    float fx = cosf(n->yaw), fy = sinf(n->yaw);
     float rx = -fy, ry = fx;
     float X = n->curX, Y = n->curY;
     bool boxMode = n->fig.cpu[2] >= 0 && n->fig.cpu[3] >= 0 && n->fig.cpu[4] >= 0;
