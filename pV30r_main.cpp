@@ -35088,8 +35088,15 @@ static void initCpuGif(void) {
     if (zVramAddr == 0) printf("WARN zbuffer alloc fehlgeschlagen, Z aus\n");
     // Display config exactly like the working ps2sdk test:
     // librw/compat programming leaves PCSX2 with "No Image".
-    graph_set_mode(GRAPH_MODE_INTERLACED, GRAPH_MODE_NTSC, GRAPH_MODE_FRAME, GRAPH_DISABLE);
-    graph_initialize(fbAddr, 640, 448, GS_PSM_32, 0, 0);
+    // 532: kein graph_initialize - es wuerde intern FIELD+Flickerfilter
+    // setzen und diesen Aufruf ueberschreiben; der Filter mischt in
+    // PCSX2 zwei um eine Zeile versetzte Bilder (RC1+RC2). Explizit:
+    // FIELD ohne Filter, ein Lesekreis, beide Register gleich.
+    graph_set_mode(GRAPH_MODE_INTERLACED, GRAPH_MODE_NTSC, GRAPH_MODE_FIELD, GRAPH_DISABLE);
+    graph_set_screen(0, 0, 640, 448);
+    graph_set_bgcolor(0, 0, 0);
+    graph_set_framebuffer(0, fbAddr, 640, GS_PSM_32, 0, 0);
+    graph_set_framebuffer(1, fbAddr, 640, GS_PSM_32, 0, 0);
     graph_enable_output();
     // Drawing environment exactly like the ps2sdk graph sample:
     // context 0, framebuffer + 16-Bit-Z-Puffer (TEST_1 je Frame).
