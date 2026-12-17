@@ -32338,7 +32338,7 @@ static void emitVanProxy464(const CpuMeshInst *m) {
     disc464(m, cy, sy, -1.0f, 1012.0f, -1400.0f, 329.0f, 72.0f, 150, 150, 148, tintR, tintG, tintB);
 }
 // ===== 464-BULLI END =====
-// ---- 509: geformte Fahrzeug-Fernform (Unterwagen + Kabine + Dach + Raeder) ----
+// ---- 509/509v: geformte Fahrzeug-Fernform (Unterwagen + Kabine + Dach, 36 Tris, ohne Raeder) ----
 // Ersetzt den allgemeinen Kasten-Fallback fuer die 509-Typen. Raeder und
 // Tueren zeichnen im Proxy nichts (die Fernform deckt sie ab).
 static void emitCarProxy509(const CpuMeshInst *m) {
@@ -32391,17 +32391,6 @@ static void emitCarProxy509(const CpuMeshInst *m) {
     bx.rad = sqrtf(bx.hx * bx.hx + bx.hy * bx.hy + bx.hz * bx.hz);
     bx.col = makeColor(lr, lg, lb); bx.colB = bx.col;
     emitCpuBox(&bx);
-    bx.col = makeColor(25, 25, 28); bx.colB = bx.col;
-    bx.hx = 0.14f; bx.hy = d.wheelR * 0.95f; bx.hz = d.wheelR * 0.9f;
-    bx.rad = sqrtf(bx.hx * bx.hx + bx.hy * bx.hy + bx.hz * bx.hz);
-    for (int w = 0; w < 4; w++) {
-        float ay = w < 2 ? d.axleF : d.axleR;
-        float ax = (w % 2 == 0) ? -d.trackH : d.trackH;
-        bx.cen[0] = m->x + fx * ay + rx * ax;
-        bx.cen[1] = m->y + fy * ay + ry * ax;
-        bx.cen[2] = m->z + d.wheelR;
-        emitCpuBox(&bx);
-    }
 }
 
 static void emitMeshProxyLodImpl(const CpuMeshInst *m) {
@@ -32973,11 +32962,7 @@ static void emitCpuMeshFastBody(const CpuMeshInst *m, float vz) { // 357-HAUSBEL
              || id == MESH_TREE_OAK519 || id == MESH_TREE_BIRCH519 || id == MESH_TREE_PINE519) fullDist = 48.0f; // 519a // 353-sicht: 38 m -> 48 m
         else if (id == MESH_CAR_SEDAN || id == MESH_CAR_VAN || id == MESH_CAR_POLICE || id == MESH_CAR_HATCH || id == MESH_CAR_SEDAN_HD || id == MESH_CAR_VAN_HD || id == MESH_CAR_POLICE_HD || id == MESH_CAR_HATCH_HD || id == MESH_TRACTOR || id == MESH_TRAILER) fullDist = 52.0f; // 353-sicht: 42 m -> 52 m
         else if (id >= MESH_WHEEL2_A && id <= MESH_DOOR2_BW_R) fullDist = 52.0f; // 509u: Raeder/Tueren eigene Grenze (Sicht folgt Koerper-Proxy per Extras-Kopplung)
-        else if (id == MESH_CAR2_BULLI) fullDist = 30.0f; // 509u: 3788 Tris (war 52 m)
-        else if (id == MESH_CAR2_TRANS || id == MESH_CAR2_BW) fullDist = 34.0f; // 509u: 2526/2696 Tris
-        else if (id == MESH_CAR2_KOMBI) fullDist = 36.0f; // 509u: 2214 Tris
-        else if (id == MESH_CAR2_POLIZEI) fullDist = 38.0f; // 509u: 1970 Tris
-        else if (id >= MESH_CAR2_KLEIN && id <= MESH_CAR2_BW) fullDist = 40.0f; // 509u: KLEIN/LIMO 1832/1674 Tris (war 52 m)
+        else if (id >= MESH_CAR2_KLEIN && id <= MESH_CAR2_BW) fullDist = 25.0f; // 509v: ausgeduennte Meshes (<=690 Tris), Proxy ab 25 m (Hysterese 8 m unten)
         else if (id == MESH_CHAR_FULL) fullDist = 28.0f; // 353-sicht: 24 m -> 28 m
         if (fullDist > 0.0f) {
             if (s_qualityLevel == 1) fullDist *= 0.70f;
@@ -32999,8 +32984,8 @@ static void emitCpuMeshFastBody(const CpuMeshInst *m, float vz) { // 357-HAUSBEL
             } else if (vz > fullDist) {
                 m->lodProxy = 1; emitMeshProxy510(m, vz); return; // 510-H2
             }
-            if (id >= MESH_CAR2_KLEIN && id <= MESH_CAR2_BW && !m->lodProxy) { // 509u: hoechstens 7 Voll-Karosserien je Bild (Listen naechste zuerst sortiert)
-                if (s_carFull509 >= 7) { m->lodProxy = 1; emitMeshProxy510(m, vz); return; }
+            if (id >= MESH_CAR2_KLEIN && id <= MESH_CAR2_BW && !m->lodProxy) { // 509v: hoechstens 10 Voll-Karosserien je Bild (Listen naechste zuerst sortiert)
+                if (s_carFull509 >= 10) { m->lodProxy = 1; emitMeshProxy510(m, vz); return; }
                 s_carFull509++;
             }
         } else if (vz > (s_qualityLevel >= 3 ? 9.0f
