@@ -392,6 +392,7 @@ static int hpcmSkipBlock(HpcmDec *d) {
 //397-CODEC-END
 #include "wandbild_pal8_embedded.h" // 539a: Wandbild PAL8 1024x256, affine Rampe (gen_wandbild_pal8.py)
 #include "auto539d_embedded.h" // 539d Fahrzeug-Detailatlas + UVs (gen_auto539d.py)
+#include "figur_atlas548_embedded.h" // 548: Figur-Atlas 128x128 PSMT4 + UVs (gen_figur_atlas548.py)
 #include "p486_font.h"
 #include "feat_518g2.h" // 518g2 HOOK: Fussgaenger weichen Fahrzeugen aus
 #include "feat_518g1.h" // 518g1 HOOK: Fahrkamera weiches Nachziehen + Orbit
@@ -740,10 +741,10 @@ struct CpuBox {
 enum { TEX_STONE = 0, TEX_PLASTER = 1, TEX_ASPHALT = 2, TEX_WOOD = 3,
        TEX_ROOF = 4, TEX_BRICK = 5, TEX_GRASS = 6, TEX_FLOOR_TILE = 7,
        TEX_HEDGE = 8, TEX_METAL = 9, TEX_SIGN = 10, TEX_WAND = 11,
-       TEX_FONT = 12, TEX_FELT = 13, TEX_GRAVEL = 14, TEX_KSK = 15, TEX_TP = 16, TEX_LEX = 17, TEX_ROAD478 = 18, TEX_FIELD478 = 19, TEX_FX = 20, TEX_LEAF519 = 21, TEX_GRAFFITI535 = 22, TEX_AUTO539 = 23, TEX_COUNT = 24 }; // 535 Graffiti-Decal // 519a Blatt-Textur (502-API, ID-unabhaengig) // 500-effekte FX (ID-unabhaengig angehaengt) // 403-belag + 428-logoqualitaet
+       TEX_FONT = 12, TEX_FELT = 13, TEX_GRAVEL = 14, TEX_KSK = 15, TEX_TP = 16, TEX_LEX = 17, TEX_ROAD478 = 18, TEX_FIELD478 = 19, TEX_FX = 20, TEX_LEAF519 = 21, TEX_GRAFFITI535 = 22, TEX_AUTO539 = 23, TEX_FIGUR548 = 24, TEX_COUNT = 25 }; // 535 Graffiti-Decal // 519a Blatt-Textur (502-API, ID-unabhaengig) // 500-effekte FX (ID-unabhaengig angehaengt) // 403-belag + 428-logoqualitaet
 static const float texTileWorld[TEX_COUNT] = {2.0f, 2.6f, 4.0f, 1.6f,
                                              2.0f, 2.4f, 5.0f, 1.8f, // 390-gras: 5 m teilt 30 m und 250 m ganzzahlig
-                                             2.2f, 2.4f, 1.2f, 4.4f, 1.0f, 1.6f, 4.5f, 1.2f, 1.2f, 1.2f, 9.0f, 4.0f, 1.0f, 1.6f, 3.4f, 1.0f}; // 519a TEX_LEAF519-Kachel 1,6 m // 500 TEX_FX-Kachel // 403-belag + 428: TEX_KSK/TEX_TP wie Schildtafel
+                                             2.2f, 2.4f, 1.2f, 4.4f, 1.0f, 1.6f, 4.5f, 1.2f, 1.2f, 1.2f, 9.0f, 4.0f, 1.0f, 1.6f, 3.4f, 1.0f, 3.4f}; // 519a TEX_LEAF519-Kachel 1,6 m // 500 TEX_FX-Kachel // 403-belag + 428: TEX_KSK/TEX_TP wie Schildtafel
 static CpuBox cpuBoxes[MAX_CPU_BOXES] __attribute__((aligned(64))); // Kern + OSM-Aussenring (typ 7/Strassen direkt, ohne Atomics)
 static int numCpuBoxes = 0;
 static int lastCpuBoxIdx = -1;
@@ -20729,8 +20730,8 @@ static void buildRoom() {
         float ax0[3] = {1, 0, 0}, ax1[3] = {0, 1, 0}, ax2[3] = {0, 0, 1};
         passProp535[0] = appendCpuBox(cen0, ax0, ax1, ax2, 0.145f, 0.045f, 0.10f, 0.0f, makeColor(76, 54, 36)); // Vollbart dunkelbraun (535d)
         passProp535[1] = appendCpuBox(cen0, ax0, ax1, ax2, 0.17f, 0.04f, 0.11f, 0.0f, makeColor(54, 42, 30)); // Haar hinten dunkelbraun (535d)
-        passProp535[2] = appendCpuBox(cen0, ax0, ax1, ax2, 0.028f, 0.012f, 0.02f, 0.0f, makeColor(18, 14, 12)); // Auge
-        passProp535[3] = appendCpuBox(cen0, ax0, ax1, ax2, 0.028f, 0.012f, 0.02f, 0.0f, makeColor(18, 14, 12)); // Auge
+        passProp535[2] = -1; // 548-Int: Atlas-Augen statt Box-Augen
+        passProp535[3] = -1; // 548-Int: Atlas-Augen statt Box-Augen
         passProp535[4] = appendCpuBox(cen0, ax0, ax1, ax2, 0.135f, 0.006f, 0.095f, 0.0f, makeColor(122, 32, 32)); // Pass-Einband
         passProp535[5] = appendCpuBox(cen0, ax0, ax1, ax2, 0.062f, 0.008f, 0.088f, 0.0f, makeColor(242, 236, 218)); // Pass-Seite
         passProp535[6] = appendCpuBox(cen0, ax0, ax1, ax2, 0.062f, 0.008f, 0.088f, 0.0f, makeColor(242, 236, 218)); // Pass-Seite
@@ -33785,10 +33786,30 @@ static void emitMeshProxyLod(const CpuMeshInst *m) {
 static int s_heavyMeshesDrawn = 0;
 static int s_carFull509 = 0; // 509w: Nah-Originale je Bild (Deckel 6, Reihenfolge naechste zuerst)
 static int s_carMid509 = 0; // 509w: Mitte-Karosserien je Bild (Deckel 12)
+static int s_figTex548 = 0; // 548: texturierte Figuren je Bild (Deckel 2, ms_mesh-Budget)
+static unsigned char s_figTexState548[MAX_CPU_MESHES]; // 548: Nah-Hysterese je Mesh-Instanz (1 = Textur an)
+struct FigPQ548 { float q, st0, st1; unsigned int stamp; }; static FigPQ548 s_figPQ548[320]; // 548: 16B je Vertex = eine Cache-Zeile (Q/ST/Stempel)
+static unsigned int s_figQEpoch548 = 0; // 548: 1/vz + ST gepackt je Vertex (283), Fuellung im XFORM-Makro
+static inline void figFill548(float (*view548)[3], int vi548) { // 548: Fallfuellung (Cache-474 ohne XFORM); Normalweg fuellt das Makro aus invZ
+    float q548 = 1.0f / view548[vi548][2];
+    s_figPQ548[vi548].q = q548;
+    s_figPQ548[vi548].st0 = g_figUvF548[vi548][0] * q548;
+    s_figPQ548[vi548].st1 = g_figUvF548[vi548][1] * q548;
+    s_figPQ548[vi548].stamp = s_figQEpoch548;
+}
 
-static void emitCpuMeshFastBody(const CpuMeshInst *m, float vz); // 357-HAUSBELEG
+static void emitCpuMeshFastBody(const CpuMeshInst *m, float vz, bool figTex548); // 357-HAUSBELEG
 static void emitCpuMeshFast(const CpuMeshInst *m, float vz) { // 357-HAUSBELEG
     int trisVor357 = numCpuTris; // 365-welt: nur emittierte Dreiecke zaehlen
+    bool figTex548 = false; // 548: Nahstufe texturiert (Hysterese 6.5/8.5 m, Deckel 2 je Bild; Entscheidung im Wrapper haelt den Body-Loop schlank)
+    if (m->meshId == MESH_CHAR_FULL && g_ps2Meshes[m->meshId].vCount == 283) {
+        int mi548 = (int)(m - cpuMeshes);
+        bool st548 = (mi548 >= 0 && mi548 < MAX_CPU_MESHES) ? (s_figTexState548[mi548] & 1) != 0 : false;
+        figTex548 = st548 ? (vz <= 8.5f) : (vz <= 6.5f);
+        if (figTex548 && s_figTex548 >= 2) figTex548 = false;
+        if (mi548 >= 0 && mi548 < MAX_CPU_MESHES) s_figTexState548[mi548] = figTex548 ? 1 : 0;
+        if (figTex548) { s_figTex548++; if (++s_figQEpoch548 == 0u) { memset(s_figPQ548, 0, sizeof(s_figPQ548)); s_figQEpoch548 = 1u; } } // 548: Stempel sitzen in der PQ-Struktur
+    }
     int core493=((unsigned int)m>=(unsigned int)cpuMeshes && (unsigned int)m<(unsigned int)(cpuMeshes+PAK_MESH_WIN_START))?s_meshHouse[m-cpuMeshes]:-1;
     if(core493>=0 && kVillageBuildings[core493].typ==4){
         // 528b: Kit nur bis zur Haus-Volldistanz (46 m wie im Body,
@@ -33806,15 +33827,15 @@ static void emitCpuMeshFast(const CpuMeshInst *m, float vz) { // 357-HAUSBELEG
         // 505 (475-Pfad): Kit nur mit Detailbudget; sonst/verworfen -> Body (Fernform)
         int begin505m=numCpuTris,lost505m=droppedCpuTris;
         if(far528b || numCpuTris>=s_triSoftCap){
-            emitCpuMeshFastBody(m, vz);
+            emitCpuMeshFastBody(m, vz, figTex548);
         }else{
             House493 kit; kit.draw(&kVillageBuildings[core493],core493,-1,0,((m->meshId==MESH_HOUSE_A||m->meshId==MESH_HOUSE_A_HD)?2.65f:3.08f)*m->sz); // 523-A1: Kit-Wandhoehe wie Mesh/Proxy
-            if(droppedCpuTris!=lost505m){ numCpuTris=begin505m; droppedCpuTris=lost505m; emitCpuMeshFastBody(m, vz); } // 475: keine Teilfassade (V22 505-F3)
+            if(droppedCpuTris!=lost505m){ numCpuTris=begin505m; droppedCpuTris=lost505m; emitCpuMeshFastBody(m, vz, figTex548); } // 475: keine Teilfassade (V22 505-F3)
         }
     }else if((unsigned int)m>=(unsigned int)(cpuMeshes+PAK_MESH_WIN_START) && s_meshHouse[m-cpuMeshes]>=0 &&
         (m->meshId==MESH_HOUSE_A||m->meshId==MESH_HOUSE_B||m->meshId==MESH_HOUSE_A_HD||m->meshId==MESH_HOUSE_B_HD||m->meshId==MESH_BARN||m->meshId==MESH_SILO)){
         // 505: PAK-Hausmesh eines zugeordneten typ7-Hauses – Kit zeichnet bereits (Altgeometrie)
-    }else emitCpuMeshFastBody(m, vz);
+    }else emitCpuMeshFastBody(m, vz, figTex548);
     if (numCpuTris <= trisVor357) return; // 365-welt: Verworfenes ist nicht gezeichnet
     if ((unsigned int)m < (unsigned int)cpuMeshes || (unsigned int)m >= (unsigned int)(cpuMeshes + MAX_CPU_MESHES)) return; // Adressvergleich statt Zeiger-Relation
     int slot357 = (int)(m - cpuMeshes);
@@ -34192,7 +34213,7 @@ static void vcColors539(CpuTri *ct, const Ps2MeshTri *t, const unsigned char *vc
         }
     }
 }
-static void emitCpuMeshFastBody(const CpuMeshInst *m, float vz) { // 357-HAUSBELEG: Original-Impl
+static void emitCpuMeshFastBody(const CpuMeshInst *m, float vz, bool figTex548) { // 357-HAUSBELEG: Original-Impl
     int id = m->meshId;
     // 526y W1: Backface-Culling nur fuer die Ego-Pistole aus (Mesh 83
     // ist ein 13-Teile-Verbund; zwischen Schlitten und Rahmen klaffen
@@ -34439,6 +34460,7 @@ static int px474[total474], py474[total474]; // 497-PKTINT: je Vertex einmal
     s_meshClip[(vi)] = oc; \
     if (oc == 0) { \
         float invZ = 1.0f / tvz; \
+        if (figTex548) { s_figPQ548[(vi)].q = invZ; s_figPQ548[(vi)].st0 = g_figUvF548[(vi)][0] * invZ; s_figPQ548[(vi)].st1 = g_figUvF548[(vi)][1] * invZ; s_figPQ548[(vi)].stamp = s_figQEpoch548; } \
         s_mSx[(vi)] = 320.0f + kFocal * vx * invZ; \
         s_mSy[(vi)] = 224.0f - kFocal * vy * invZ; \
         s_mPx[(vi)] = (int)(s_mSx[(vi)] * 16.0f + 32768.0f); \
@@ -34525,12 +34547,32 @@ static int px474[total474], py474[total474]; // 497-PKTINT: je Vertex einmal
                     }
                 }
             }
+            if (figTex548) { // 548: Atlas aus XFORM-Cache + Modulate cv>>1 (Texel x RGB/128)
+                if (s_figPQ548[ia].stamp != s_figQEpoch548) figFill548(s_meshView, ia); // 548: nur Cache-474-Fall (ohne XFORM)
+                if (s_figPQ548[ib].stamp != s_figQEpoch548) figFill548(s_meshView, ib);
+                if (s_figPQ548[ic].stamp != s_figQEpoch548) figFill548(s_meshView, ic);
+                ct->qv[0] = s_figPQ548[ia].q; ct->qv[1] = s_figPQ548[ib].q; ct->qv[2] = s_figPQ548[ic].q;
+                ct->stv[0][0] = s_figPQ548[ia].st0; ct->stv[0][1] = s_figPQ548[ia].st1;
+                ct->stv[1][0] = s_figPQ548[ib].st0; ct->stv[1][1] = s_figPQ548[ib].st1;
+                ct->stv[2][0] = s_figPQ548[ic].st0; ct->stv[2][1] = s_figPQ548[ic].st1;
+                if (!anyFog) { // 548: cv je Ecke gleich (r/g/bl je Dreieck), Halbierung einmal je Dreieck
+                    uint8 hr = (uint8)(r >> 1), hg = (uint8)(g >> 1), hb = (uint8)(bl >> 1);
+                    ct->cv[0][0] = hr; ct->cv[0][1] = hg; ct->cv[0][2] = hb;
+                    ct->cv[1][0] = hr; ct->cv[1][1] = hg; ct->cv[1][2] = hb;
+                    ct->cv[2][0] = hr; ct->cv[2][1] = hg; ct->cv[2][2] = hb;
+                } else { ct->cv[0][0] >>= 1; ct->cv[0][1] >>= 1; ct->cv[0][2] >>= 1; ct->cv[1][0] >>= 1; ct->cv[1][1] >>= 1; ct->cv[1][2] >>= 1; ct->cv[2][0] >>= 1; ct->cv[2][1] >>= 1; ct->cv[2][2] >>= 1; }
+                ct->tex = TEX_FIGUR548;
         } else {
             float nv[3];
             nv[0] = NV[0][0] * nx + NV[0][1] * ny + NV[0][2] * nz;
             nv[1] = NV[1][0] * nx + NV[1][1] * ny + NV[1][2] * nz;
             nv[2] = NV[2][0] * nx + NV[2][1] * ny + NV[2][2] * nz;
-            pushTriView(s_meshView[ia], s_meshView[ib], s_meshView[ic], nv, r, g, bl);
+            if (figTex548) { // 548: Clip-Dreiecke ebenfalls texturiert (Modulate = Farbe x128/255 ueber Basis 255)
+                float uvA548[2] = {g_figUvF548[ia][0], g_figUvF548[ia][1]};
+                float uvB548[2] = {g_figUvF548[ib][0], g_figUvF548[ib][1]};
+                float uvC548[2] = {g_figUvF548[ic][0], g_figUvF548[ic][1]};
+                pushTriViewTex(s_meshView[ia], s_meshView[ib], s_meshView[ic], uvA548, uvB548, uvC548, nv, r, g, bl, TEX_FIGUR548, 255, 255, 255, (128.0f / 255.0f), (128.0f / 255.0f), (128.0f / 255.0f));
+            } else pushTriView(s_meshView[ia], s_meshView[ib], s_meshView[ic], nv, r, g, bl);
             if (egoNoCull526y) { float nv2[3] = {-nv[0], -nv[1], -nv[2]}; pushTriView(s_meshView[ia], s_meshView[ib], s_meshView[ic], nv2, r, g, bl); } // 526y: Clip-Pfad beidseitig (genau eine Seite besteht den Test)
         }
     }
@@ -35784,8 +35826,8 @@ static void tex502RegisterPal(int tex, int w, int h,
     if (palStride != 3 && palStride != 4) {
         tex502BadReg(tex, "palStride nicht 3/4"); return;
     }
-    if (gsPsm != GS_PSM_8 && gsPsm != GS_PSM_32) { // V22 B1 (REVIEW_502_R2 R2-F3a)
-        tex502BadReg(tex, "gsPsm nicht 8/32"); return;
+    if ((gsPsm != GS_PSM_8 && gsPsm != GS_PSM_32 && gsPsm != GS_PSM_4) || (gsPsm == GS_PSM_4 && palCount > 16)) { // 548: PSMT4 max. 16 CLUT-Eintraege // V22 B1 (REVIEW_502_R2 R2-F3a)
+        tex502BadReg(tex, "gsPsm/palCount ungueltig (548: PSMT4 max 16)"); return;
     }
     if (gsPsm == GS_PSM_32 && w * h > 65536) {
         tex502BadReg(tex, "Expand >65536 px (texChain)"); return;
@@ -35813,14 +35855,15 @@ static void tex502RegisterCustom(int tex, int w, int h,
     d->slotPage = -1; d->slotPages = 0; d->lastFrame = 0; d->lastSeq = 0;
 }
 static int tex502TexBytes(const Tex502Desc *d) {
-    int b = d->w * d->h * (d->gsPsm == GS_PSM_8 ? 1 : 4);
+    int b = d->w * d->h * (d->gsPsm == GS_PSM_8 ? 1 : (d->gsPsm == GS_PSM_4 ? 1 : 4)) / (d->gsPsm == GS_PSM_4 ? 2 : 1); // 548: PSMT4 = 1/2 Byte je Texel
     if (d->gsPsm == GS_PSM_8) b += 1024;
+    if (d->gsPsm == GS_PSM_4) b += 64; // 548: CLUT 16x32 Bit
     return b;
 }
 static int tex502NeedPages(const Tex502Desc *d) {
-    int bytes = d->w * d->h * (d->gsPsm == GS_PSM_8 ? 1 : 4);
+    int bytes = d->w * d->h * (d->gsPsm == GS_PSM_8 ? 1 : (d->gsPsm == GS_PSM_4 ? 1 : 4)) / (d->gsPsm == GS_PSM_4 ? 2 : 1); // 548: PSMT4 wie oben
     int pages = (bytes + 2047) / 2048;
-    if (d->gsPsm == GS_PSM_8) pages += 1; // CLUT-Seite vor den Indizes
+    if (d->gsPsm == GS_PSM_8 || d->gsPsm == GS_PSM_4) pages += 1; // 548: CLUT-Seite auch bei PSMT4
     return pages;
 }
 static void tex502Sources(const Tex502Desc *d,
@@ -36121,6 +36164,38 @@ static int tex502Upload(Tex502Desc *d) {
                                            draw_log2(d->h), 1, 0,
                                            clutAddr >> 6, 0, 0, 0, 1);
         bytes = d->w * d->h + 1024;
+    } else if (d->gsPsm == GS_PSM_4) { // 548: PSMT4 direkt + 16er-CLUT als 8x2-Bild wie librw PAL4 (CSM=0; 16x16 wie PSMT8 las die GS fuer 4-Bit falsch)
+        const unsigned char *pal, *idx;
+        unsigned int clutAddr = base; // CLUT-Seite zuerst (4-Seiten-align)
+        unsigned int idxAddr = base + TEX502_PAGE_WORDS;
+        (void)pal;
+        tex502Sources(d, &pal, &idx);
+        tex502PackClut(d);
+        {
+            qword_t *q = texUpPkt;
+            q = draw_texture_transfer(q, tex502Clut, 8, 2, GS_PSM_32,
+                                      clutAddr, 64);
+            tex502SendPkt(q);
+        }
+        int qwPerRow = d->w / 32; // 4 Bit: 32 Texel je Qword, w>=64
+        int rowsBand = 16384 / qwPerRow;
+        if (rowsBand < 1) rowsBand = 1;
+        for (int r0 = 0; r0 < d->h; r0 += rowsBand) {
+            int rows = d->h - r0;
+            if (rows > rowsBand) rows = rowsBand;
+            qword_t *q = texUpPkt;
+            q = draw_texture_transfer(q, (void *)(idx + r0 * d->w / 2),
+                                      d->w, rows, GS_PSM_4,
+                                      idxAddr + (unsigned int)(r0 * d->w / 8),
+                                      d->w);
+            tex502SendPkt(q);
+        }
+        texVramAddr[d->texId] = idxAddr;
+        tex0Value[d->texId] = GIF_SET_TEX0(idxAddr >> 6, d->w / 64,
+                                           GS_PSM_4, draw_log2(d->w),
+                                           draw_log2(d->h), 1, 0,
+                                           clutAddr >> 6, 0, 0, 0, 1);
+        bytes = d->w * d->h / 2 + 64;
     } else {
         tex502FillExpand(d, texChain);
         tex502SendBands32(texChain, d, base);
@@ -36183,7 +36258,7 @@ static int tex502EvictVictim(int curTex) {
 }
 static int tex502Alloc(Tex502Desc *d) {
     int need = tex502NeedPages(d);
-    int align4 = (d->gsPsm == GS_PSM_8);
+    int align4 = (d->gsPsm == GS_PSM_8 || d->gsPsm == GS_PSM_4); // 548: CLUT-Seite zuerst
     if (d->mipLevels > 0) {
         static bool mipWarned = false;
         if (!mipWarned) {
@@ -36295,6 +36370,8 @@ static void tex502RegisterBase(void) {
     tex502RegisterPal(TEX_LEAF519, 64, 64, (const unsigned char *)kLeaf519Pal, 16, 3,
                       kLeaf519Idx, TEX502_PAL_PSM, 0); // 519a Blatt (4 Bit, 502-Cache)
     tex502RegisterPal(TEX_GRAFFITI535, 128, 64, kGraffiti535Pal, 256, 4, kGraffiti535Idx, GS_PSM_32, 0); // 535c PSM8-Direktpfad verworfen (CLUT-Farbshift im Schau6-Bild), Expand 16 Seiten
+    tex502RegisterPal(TEX_FIGUR548, 128, 128, (const unsigned char *)kFigur548Pal, 16, 3,
+                      kFigur548Idx, GS_PSM_4, 1); // 548: Figur-Atlas PSMT4 gepinnt (4 Daten- + 1 CLUT-Seite = 5)
 }
 static void tex502Init(unsigned int fbAddrWords) {
     for (int i = 0; i < TEX502_MAXDESC; i++) {
@@ -39017,6 +39094,7 @@ static void renderFrame() {
     // fuer das ganze Bild fest (spart auch die Polls je 32. Box).
     s_heavyMeshesDrawn = 0;
     s_carFull509 = 0; // 509w
+s_figTex548 = 0; // 548
     s_carMid509 = 0; // 509w
     next474[0] = next474[1] = next474[2] = 0;
     if (playerCpuStart >= 0) {
