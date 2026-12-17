@@ -1654,6 +1654,7 @@ static bool s_pakActive408 = false; // 408-STREAM: Episode laeuft (Fenster noch 
 // Separate heads keep live colliders intact until the graphics commit.
 static int dressFirst482, dressEnd482;
 static unsigned char oriented482[MAX_WALL_COLS];
+static unsigned char d4Wall482[MAX_CPU_BOXES]; // 522d4: Wand-CpuBoxen ohne WallCol sperren (LAB-h-Muster)
 struct Shape482 { float x,y,c,s,hx,hy; };
 static short next482[MAX_CPU_BOXES+MAX_CPU_MESHES], head482[2][1025];
 static int cell482(float v) { return (int)((v+32768.0f)/32.0f); }
@@ -1664,7 +1665,7 @@ static bool shape482(int slot,Shape482 &w) {
         if(b.hidden) return false;
         float z=fabsf(b.ax0[2])*b.hx+fabsf(b.ax1[2])*b.hy+fabsf(b.ax2[2])*b.hz;
         if(b.cen[2]+z<=0.35f || b.cen[2]-z>=1.15f) return false;
-        if(slot<PAK_BOX_WIN_START && b.texSide!=TEX_HEDGE &&
+        if(slot<PAK_BOX_WIN_START && !d4Wall482[slot] && b.texSide!=TEX_HEDGE &&
            !(slot>=dressFirst482 && slot<dressEnd482) &&
            !(b.pattern==3 && b.hz>0.3f && (b.hx<0.16f || b.hy<0.16f)) &&
            !(b.pattern==7 && b.hz>2.0f && s_boxHouse[slot]>=0)) return false;
@@ -11358,10 +11359,10 @@ static void buildSport522d3(const VillageBuilding *b) {
 // ---- 522d4: KSK/Feuerwehr Hauptstr. 7 (HES-05) + Bahnhof (HES-03/04) ----
 // Gedrehte Boxen wie Frame522d3; Wandkollision orientiert ueber den
 // shape482-Pfad (Pattern 7 + Hausindex: Gate hz>2,0 + s_boxHouse>=0,
-// s. shape482) plus AABB-WallCol (oriented482) fuer die NPC-Grob-
-// kollision. Kleine Teile (Tore/Pfosten <= 4 m) ueber Kachel-
-// Kollision statt WallCol (LAB-h-Lehre: keine kleinen Wandkollisionen
-// an Tueren). Tueren: Luecke + registerDoor. Quellen: LoD2
+// s. shape482; zusaetzlich d4Wall482-markierte Boxen ohne WallCol -
+// orientierte WallCols loesen den Zeichencull aus, s. Bisektion im
+// Bericht; Markierung allein nicht, LAB-h-Muster). Tueren: Luecke +
+// registerDoor. Quellen: LoD2
 // buildings522.json (DENILD7700005EDK/Exo, LGLN CC BY 4.0), OSM
 // landmarks522.json HES-02..05 (ODbL), DOP-Referenzkarte 0,5 m/px.
 struct Frame522d4 {
@@ -11390,9 +11391,8 @@ struct Frame522d4 {
         if (ci >= 0) oriented482[ci] = 1;
     }
     void wall(float u, float v, float w, float d, float h, RGBA col, RGBA colB, int texSide) const {
-        box(u, v, 0, w, d, h, col, -1, texSide, 7, 0);
-        // 522d4bis2: keine WallCol (Zeichencull-Bisektion, s. Bericht);
-        // Kollision laeuft ueber die CpuBox-Form (shape482-Pfad).
+        int nn = box(u, v, 0, w, d, h, col, -1, texSide, 7, 0);
+        if (nn >= 0) d4Wall482[nn] = 1; // Sperrung ueber shape482, keine WallCol
     }
     void colAt(float u, float v, float w, float d) const {
         float px, py; pt(u, v, px, py);
@@ -11416,17 +11416,19 @@ static void buildFeuerwehr522d4(const VillageBuilding *b) {
     RGBA band = makeColor(238, 240, 236);
     for (int t = 0; t < 2; t++) {
         float vv = t == 0 ? 3.5f : 11.0f;
-        f.box(tu, vv, 0, 0.18f, 3.8f, 3.6f, tor, -1, -1, 0, 0); // Torblatt
+        int tn = f.box(tu, vv, 0, 0.18f, 3.8f, 3.6f, tor, -1, -1, 0, 0); // Torblatt
+        if (tn >= 0) d4Wall482[tn] = 1;
         for (int s2 = 0; s2 < 3; s2++)
             f.box(tu + 0.11f, vv, 0.5f + s2 * 1.05f, 0.04f, 3.6f, 0.12f, torD, -1, -1, 0, 0);
         f.box(tu + 0.12f, vv, 3.62f, 0.10f, 3.9f, 0.16f, band, -1, -1, 0, 0); // Oberlichtkante
         f.box(tu + 0.16f, vv, 4.02f, 0.16f, 0.5f, 0.22f, makeColor(255, 80, 60), -1, -1, 0, 1); // Warnleuchte
-        // 522d4bis: Kachel-WallCol entfernt (Zeichencull-Bisektion, s. Bericht)
+        // Tor-Kollision: markierte CpuBox (shape482), keine WallCol
     }
     for (int p2 = 0; p2 < 3; p2++) {
         float vv = p2 == 0 ? 0.9f : (p2 == 1 ? 7.25f : 13.6f);
-        f.box(tu, vv, 0, 0.42f, 0.55f, 4.0f, makeColor(196, 192, 178), -1, TEX_PLASTER, 7, 0);
-        // 522d4bis: Pfeiler-Kachel entfernt (Bisektion)
+        int pn2 = f.box(tu, vv, 0, 0.42f, 0.55f, 4.0f, makeColor(196, 192, 178), -1, TEX_PLASTER, 7, 0);
+        if (pn2 >= 0) d4Wall482[pn2] = 1;
+        // Pfeiler-Kollision markiert (s. o.)
     }
     f.box(tu + 0.05f, 7.25f, 3.6f, 0.30f, 15.2f, 0.35f, band, -1, -1, 0, 0); // Sturz/Balance
     f.box(tu + 0.14f, 7.25f, 4.35f, 0.16f, 10.6f, 0.85f, tor, -1, -1, 0, 0); // Schildband FEUERWEHR (rot, kein Text-Slot)
@@ -11494,14 +11496,17 @@ static void buildBahnhof522d4(const VillageBuilding *b) {
         addSignQuad(20, sx3, sy3, 4.30f, 2.6f, 0.55f, s2 > 0 ? ANG + 1.57080f : ANG - 1.57080f);
     }
     // Innenraum (Slot-7-Muster gedreht): Schalter Ost, Baenke, Fahrplan.
-    f.box(0, D * 0.5f - 1.1f, 0, 6.5f, 0.9f, 1.05f, makeColor(115, 128, 155), TEX_METAL, TEX_METAL, 0, 0);
-    // 522d4bis: Schalter-Kachel entfernt (Bisektion)
-    float bx2, by2; f.pt(-3.2f, 0.5f, bx2, by2);
-    addMeshInst(MESH_BENCH, bx2, by2, 0.0f, ANG, 1.9f, 1.9f, 1.1f, 140, 120, 92, 30.0f);
-    // 522d4bis: Bank-Kachel entfernt (Bisektion)
-    f.pt(3.2f, 0.5f, bx2, by2);
-    addMeshInst(MESH_BENCH, bx2, by2, 0.0f, ANG, 1.9f, 1.9f, 1.1f, 140, 120, 92, 30.0f);
-    // 522d4bis: Bank-Kachel entfernt (Bisektion)
+    int sn = f.box(0, D * 0.5f - 1.1f, 0, 6.5f, 0.9f, 1.05f, makeColor(115, 128, 155), TEX_METAL, TEX_METAL, 0, 0);
+    if (sn >= 0) d4Wall482[sn] = 1;
+    // Schalter-Kollision markiert (s. wall)
+    // Baenke als markierte Boxen (Sitz+Lehne, Kollision ueber shape482).
+    int bn;
+    bn = f.box(-3.2f, 0.5f, 0, 2.0f, 0.55f, 0.55f, makeColor(140, 120, 92), TEX_WOOD, TEX_WOOD, 0, 0);
+    if (bn >= 0) d4Wall482[bn] = 1;
+    f.box(-3.2f, 0.22f, 0.55f, 2.0f, 0.10f, 0.5f, makeColor(140, 120, 92), TEX_WOOD, TEX_WOOD, 0, 0);
+    bn = f.box(3.2f, 0.5f, 0, 2.0f, 0.55f, 0.55f, makeColor(140, 120, 92), TEX_WOOD, TEX_WOOD, 0, 0);
+    if (bn >= 0) d4Wall482[bn] = 1;
+    f.box(3.2f, 0.22f, 0.55f, 2.0f, 0.10f, 0.5f, makeColor(140, 120, 92), TEX_WOOD, TEX_WOOD, 0, 0);
     f.box(0, -D * 0.5f + 0.24f, 0.95f, 3.0f, 0.1f, 1.2f, makeColor(248, 248, 244), -1, -1, 0, 0);
     f.box(0, D * 0.5f - 0.28f, 2.15f, 0.7f, 0.1f, 0.7f, makeColor(255, 214, 140), -1, -1, 0, 1);
     // Zugang West: Vorplatz + Weg zur Strasse (DOP-Pfad).
@@ -11516,15 +11521,16 @@ static void buildBahnhof522d4(const VillageBuilding *b) {
     // Wartehalle bei HES-02: 4 Pfosten + Dach + Bank (Ersatz p54-alt).
     for (int i2 = 0; i2 < 4; i2++) {
         float uu = (i2 & 1) ? 4.5f : -4.5f, vv = (i2 & 2) ? 0.95f : -0.95f;
-        st.box(uu, vv, 0.75f, 0.14f, 0.14f, 2.4f, makeColor(92, 96, 100), -1, -1, 0, 0);
-        // 522d4bis: Hallenpfosten-Kachel entfernt (Bisektion)
+        int pn = st.box(uu, vv, 0.75f, 0.14f, 0.14f, 2.4f, makeColor(92, 96, 100), -1, -1, 0, 0);
+        if (pn >= 0) d4Wall482[pn] = 1;
+        // Pfosten-Kollision markiert
     }
     st.box(0, 0, 3.15f, 10.2f, 2.7f, 0.14f, makeColor(116, 122, 134), TEX_ROOF, TEX_METAL, 0, 0);
     float wx2, wy2; st.pt(0.0f, -0.6f, wx2, wy2);
     addMeshInst(MESH_BENCH, wx2, wy2, 0.75f, ANG, 1.9f, 1.9f, 1.1f, 165, 140, 105, 58.0f);
     // Haltepunkt-Stele HES-02 mit Stationsschild beidseitig.
     addBox(341.0f, -395.5f, 0.75f, 0.12f, 0.12f, 2.6f, makeColor(92, 96, 100));
-    // 522d4bis: Stele-Kachel entfernt (Bisektion)
+    if (lastCpuBoxIdx >= 0 && lastCpuBoxIdx < MAX_CPU_BOXES) d4Wall482[lastCpuBoxIdx] = 1; // Stele markiert
     addBox(341.0f, -395.5f, 2.55f, 0.10f, 1.7f, 0.55f, makeColor(23, 58, 107));
     addSignQuad(20, 341.06f, -395.5f, 2.83f, 1.5f, 0.32f, 1.57080f);
     addSignQuad(20, 340.94f, -395.5f, 2.83f, 1.5f, 0.32f, -1.57080f);
