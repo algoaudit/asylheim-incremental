@@ -1,5 +1,5 @@
 #!/bin/bash
-# pV39qa.sh - Release-Kette V34 (Integrator, Basis V33 + freigegebene Pakete).
+# pV40qa.sh - Release-Kette V34 (Integrator, Basis V33 + freigegebene Pakete).
 # EIN Emulatorschritt = EINE Sperre: jeder Emulatorlauf nimmt
 # /tmp/asylheim_release.lock einzeln (flock -w je Lauf, Neuer Takt 16.12. 17:05).
 # Disc-Bau und Verifier laufen ausserhalb der Sperre.
@@ -10,18 +10,18 @@
 # Schritt flock -w 3600. Timeout nur je Emulatorjob (600/900 s).
 set +e
 cd /var/tmp/ship-release19/renderware/poc-ps2 || exit 70
-V=pV39_verdict.txt
+V=pV40_verdict.txt
 TS=$(date -u +%H%M%S)
-if test -s "$V"; then cp "$V" "pV39_verdict_prev_$TS.txt"; fi
-for mf in pV39ship_measure.txt pV39ship_measure.json pV39r_measure.txt pV39r_measure.json pV39s_measure.txt pV39s_measure.json; do test -s "$mf" && cp "$mf" "$mf.prev_$TS"; done
-for vd in pV39_visual pV39r_visual pV39s_visual; do test -d "$vd" && mv "$vd" "${vd}_keep_$TS"; done
+if test -s "$V"; then cp "$V" "pV40_verdict_prev_$TS.txt"; fi
+for mf in pV40ship_measure.txt pV40ship_measure.json pV40r_measure.txt pV40r_measure.json pV40s_measure.txt pV40s_measure.json; do test -s "$mf" && cp "$mf" "$mf.prev_$TS"; done
+for vd in pV40_visual pV40r_visual pV40s_visual; do test -d "$vd" && mv "$vd" "${vd}_keep_$TS"; done
 : > "$V"
 logv(){ echo "$1" | tee -a "$V"; }
 space_ok(){ test "$(df -Pm /dev/shm|awk 'END{print $4}')" -gt 1500 && test "$(df -Pm /tmp|awk 'END{print $4}')" -gt 600 && test "$(df -Pm .|awk 'END{print $4}')" -gt 200; }
-fail(){ logv "ABBRUCH $2"; echo "rc=$1 $2" > /tmp/pV39_qa.done; rm -f /tmp/pV39_qa_wartet; exit "$1"; }
-rm -f /tmp/pV39_qa.done
+fail(){ logv "ABBRUCH $2"; echo "rc=$1 $2" > /tmp/pV40_qa.done; rm -f /tmp/pV40_qa_wartet; exit "$1"; }
+rm -f /tmp/pV40_qa.done
 # Kein _wartet-Marker: Release-Lane (eigene Sperre), Agentenlane laeuft parallel.
-for st in pV39dvd pV39rdvd pV39dvdtest; do
+for st in pV40dvd pV40rdvd pV40dvdtest; do
   if test -e "$st.manifest.txt"; then
     iso_alt=$(sed -n 's/^ISO_PATH=//p' "$st.manifest.txt")
     if test -z "$iso_alt" || ! fuser -s "$iso_alt"; then
@@ -37,7 +37,7 @@ while true; do
   fr_tmp=$(df -Pm /tmp|awk 'END{print $4}')
   fr_shm=$(df -Pm /dev/shm|awk 'END{print $4}')
   alt=0
-  for st in pV39dvd pV39rdvd pV39dvdtest; do test -d "$st" && alt=1; done
+  for st in pV40dvd pV40rdvd pV40dvdtest; do test -d "$st" && alt=1; done
   if test "$(pgrep -x pcsx2-qt | wc -l)" -le 1 && test "$fr_tmp" -ge 1300 && test "$fr_shm" -ge 1600 && test "$alt" = 0; then break; fi
   sleep 30
 done
@@ -45,40 +45,40 @@ bash /var/tmp/ship-release19/asylheim_platz.sh tor >/dev/null 2>&1 || fail 70 "t
 space_ok || fail 70 "platz vor start"
 ORIG_TMPL=/tmp/poc-ps2-verify-home/.config/PCSX2/inis/PCSX2.ini
 test -s "$ORIG_TMPL" || fail 72 "ini-template fehlt"
-SHIP_PAK=pV39world505.pak
+SHIP_PAK=pV40world505.pak
 logv "PAK_CHOICE=505 SHIP_PAK=$SHIP_PAK"
 test -s "$SHIP_PAK" || fail 72 "pak fehlt $SHIP_PAK"
-test -s pV39.elf && test -s pV39r.elf || fail 72 "elf fehlt"
+test -s pV40.elf && test -s pV40r.elf || fail 72 "elf fehlt"
 logv "CHAIN_START $(date -u +%FT%TZ)"
 ISO_PATH_OUT=
 build_disc(){ # elf pak stage tag
   space_ok || { echo "SPACE_FAIL $4"; return 70; }
   export ELF_SRC="$PWD/$1" WORKBASE="$PWD" SYSTEM_CNF_SRC="$PWD/udf19/SYSTEM.CNF" STAGE_NAME="$3"
-  export SCRIPTS_SRC="$PWD/pV39scripts.lua"
+  export SCRIPTS_SRC="$PWD/pV40scripts.lua"
   export CANON_PAK="$PWD/compact415/HESEPE.PAK" EXPECTED_PAK_SIZE=711293218
   export EXPECTED_PAK_SHA256=d598b4ce4a8ff44d482099395a9e84765cada6bd29921c4c2e7140f355ab0276
   mkdir -p /var/tmp/asylheim-iso/work /var/tmp/asylheim-iso/release
-  export DISK_STAGE_MIN_MIB=256 ALLOW_NON_TMPFS=1 TMPFS_DIR=/var/tmp/asylheim-iso/work ISO_TMP_PREFIX="pV39$4."
+  export DISK_STAGE_MIN_MIB=256 ALLOW_NON_TMPFS=1 TMPFS_DIR=/var/tmp/asylheim-iso/work ISO_TMP_PREFIX="pV40$4."
   if test -e "$3.manifest.txt"; then
     if grep -qsx STATE=TRANSFER_PENDING "$3.manifest.txt"; then echo "TRANSFER_PENDING $3"; return 72; fi
     rm -f "$3.manifest.txt"
   fi
-  test -s "$ELF_SRC" && test -s "$2" && test -s pV39scripts.lua && test -s pV39credits.txt || { echo "DISC_INPUT_FEHLT $4"; return 72; }
-  sed -e '/^ln .*STAGE\/HESEPE.PAK"/a ln "$WORKBASE/'"$2"'" "$STAGE/WORLD477.PAK"' -e '/^ln .*STAGE\/HESEPE.PAK"/a ln "$WORKBASE/pV39credits.txt" "$STAGE/CREDITS.TXT"' ../../fullstorage-build.sh >"pV39disc$4.sh" || return 72
-  bash -n "pV39disc$4.sh" || return 72
-  bash "pV39disc$4.sh" || return 72
+  test -s "$ELF_SRC" && test -s "$2" && test -s pV40scripts.lua && test -s pV40credits.txt || { echo "DISC_INPUT_FEHLT $4"; return 72; }
+  sed -e '/^ln .*STAGE\/HESEPE.PAK"/a ln "$WORKBASE/'"$2"'" "$STAGE/WORLD477.PAK"' -e '/^ln .*STAGE\/HESEPE.PAK"/a ln "$WORKBASE/pV40credits.txt" "$STAGE/CREDITS.TXT"' ../../fullstorage-build.sh >"pV40disc$4.sh" || return 72
+  bash -n "pV40disc$4.sh" || return 72
+  bash "pV40disc$4.sh" || return 72
   I=$(sed -n 's/^ISO_PATH=//p' "$3.manifest.txt")
   test -s "$I" || return 72
   isoinfo -i "$I" -x '/WORLD477.PAK;1' | cmp - "$2" || return 72
-  isoinfo -i "$I" -x '/SCRIPTS.LUA;1' | cmp - pV39scripts.lua || return 72
-  isoinfo -i "$I" -x '/CREDITS.TXT;1' | cmp - pV39credits.txt || return 72
+  isoinfo -i "$I" -x '/SCRIPTS.LUA;1' | cmp - pV40scripts.lua || return 72
+  isoinfo -i "$I" -x '/CREDITS.TXT;1' | cmp - pV40credits.txt || return 72
   ISO_PATH_OUT="$I"
   echo "DISC_OK $4 $I"
 }
 release_disc(){ # stage iso
   if test -n "$2" && fuser -s "$2"; then echo "ISO_OFFEN $1"; return 75; fi
   rm -f "$1/WORLD477.PAK" "$1/SCRIPTS.LUA" "$1/CREDITS.TXT"
-  test -e "$1.manifest.txt" && bash ../../fullstorage-release.sh "$PWD/$1.manifest.txt" --abort-failed 2>"pV39rel-$1.err"
+  test -e "$1.manifest.txt" && bash ../../fullstorage-release.sh "$PWD/$1.manifest.txt" --abort-failed 2>"pV40rel-$1.err"
   return 0
 }
 build_disc_safe(){ # wie build_disc, raeumt bei Fehlschlag Stage+ISO selbst ab
@@ -109,21 +109,21 @@ jget(){ python3 -c "import json,sys; d=json.load(open(sys.argv[1])); print(eval(
 SHIP_RC=0
 SHIP_HELD=0
 SHIP_ISO=
-if build_disc_safe pV39.elf "$SHIP_PAK" pV39dvd ship; then
+if build_disc_safe pV40.elf "$SHIP_PAK" pV40dvd ship; then
   SHIP_ISO="$ISO_PATH_OUT"
   mkdir -p /var/tmp/asylheim-iso/release
-  if cp "$ISO_PATH_OUT" /var/tmp/asylheim-iso/release/pV39-release.iso 2>pV39cp.err; then
-    sha256sum /var/tmp/asylheim-iso/release/pV39-release.iso | tee pV39-release.sha256
-    ls -l /var/tmp/asylheim-iso/release/pV39-release.iso
-    logv "RELEASE_ISO=/var/tmp/asylheim-iso/release/pV39-release.iso"
+  if cp "$ISO_PATH_OUT" /var/tmp/asylheim-iso/release/pV40-release.iso 2>pV40cp.err; then
+    sha256sum /var/tmp/asylheim-iso/release/pV40-release.iso | tee pV40-release.sha256
+    ls -l /var/tmp/asylheim-iso/release/pV40-release.iso
+    logv "RELEASE_ISO=/var/tmp/asylheim-iso/release/pV40-release.iso"
   else
-    SHIP_HELD=1; logv "RELEASE_COPY_FAIL (Disc gehalten: pV39dvd)"
+    SHIP_HELD=1; logv "RELEASE_COPY_FAIL (Disc gehalten: pV40dvd)"
   fi
-  ./compact415/build415 verify "$ISO_PATH_OUT" compact415/HESEPE.PAK >pV39-disc415.log 2>&1; echo "DISC415_RC=$?" >> pV39-disc415.log
-  ELFSHA=$(sha256sum pV39.elf | cut -d' ' -f1)
+  ./compact415/build415 verify "$ISO_PATH_OUT" compact415/HESEPE.PAK >pV40-disc415.log 2>&1; echo "DISC415_RC=$?" >> pV40-disc415.log
+  ELFSHA=$(sha256sum pV40.elf | cut -d' ' -f1)
   echo "ELF_SHA=$ELFSHA" >> "$V"
-  python3 pV39elf450.py "$ISO_PATH_OUT" --expect-elf-sha256 "$ELFSHA" >pV39-elf450.log 2>&1; echo "ELF450_RC=$?" >> pV39-elf450.log
-  tail -3 pV39-disc415.log | cut -c1-160; tail -3 pV39-elf450.log | cut -c1-160
+  python3 pV40elf450.py "$ISO_PATH_OUT" --expect-elf-sha256 "$ELFSHA" >pV40-elf450.log 2>&1; echo "ELF450_RC=$?" >> pV40-elf450.log
+  tail -3 pV40-disc415.log | cut -c1-160; tail -3 pV40-elf450.log | cut -c1-160
 else
   SHIP_RC=72; logv "SHIP_DISC_FAIL"
 fi
@@ -131,43 +131,43 @@ fi
 # --- (a) Ship-Standardlauf mit PCM: ein Schritt, eine Sperre ---
 SHIP_OK=0
 if test "$SHIP_RC" = 0; then
-  if run_locked ship 900 bash pV39shipstep.sh "$SHIP_ISO"; then SHIP_OK=1; fi
+  if run_locked ship 900 bash pV40shipstep.sh "$SHIP_ISO"; then SHIP_OK=1; fi
   logv "SHIP_STEP_OK=$SHIP_OK"
-  if test "$SHIP_HELD" = 1; then logv "SHIP_DISC_HELD=1 manifest=pV39dvd.manifest.txt"; else release_disc pV39dvd "$SHIP_ISO"; fi
+  if test "$SHIP_HELD" = 1; then logv "SHIP_DISC_HELD=1 manifest=pV40dvd.manifest.txt"; else release_disc pV40dvd "$SHIP_ISO"; fi
 fi
 
 # --- (b) Fahrt: Ride-Hook (511-A1: Stillstaende + Ladesumme aus dem Emulog) ---
 F_OK=0
-if build_disc_safe pV39r.elf "$SHIP_PAK" pV39rdvd r; then
-  rm -rf pV39r_visual "pV39rtmp"; mkdir -p -m700 "pV39rtmp"
-  export TMPDIR="$PWD/pV39rtmp"
-  run_locked r 900 python3 -B pV39qaride.py --ini-template "$ORIG_TMPL" --iso "$ISO_PATH_OUT" --boot-timeout-s 38 --outdoor-macro LSTICK_DOWN:4.00,RSTICK_RIGHT:3.10 --out-dir "$PWD/pV39r_visual" >pV39r_visual.log 2>&1
+if build_disc_safe pV40r.elf "$SHIP_PAK" pV40rdvd r; then
+  rm -rf pV40r_visual "pV40rtmp"; mkdir -p -m700 "pV40rtmp"
+  export TMPDIR="$PWD/pV40rtmp"
+  run_locked r 900 python3 -B pV40qaride.py --ini-template "$ORIG_TMPL" --iso "$ISO_PATH_OUT" --boot-timeout-s 38 --outdoor-macro LSTICK_DOWN:4.00,RSTICK_RIGHT:3.10 --out-dir "$PWD/pV40r_visual" >pV40r_visual.log 2>&1
   echo "TOOL_RC r=$?"
   unset TMPDIR
-  rm -rf "pV39rtmp"
-  python3 pV39measure.py ride pV39r_visual/emulog.txt > pV39r_measure.txt 2>&1; tail -1 pV39r_measure.txt > pV39r_measure.json
-  F_OK=$(jget pV39r_measure.json "1 if d['ride_dist_max']>=2050 and d['ride_maxstep']<25 and d['frame_dropped_max']==0 and d['frame_pkdrop_max']==0 and d['tlb']==0 else 0")
-  logv "FAHRT_OK=$F_OK dist=$(jget pV39r_measure.json "d['ride_dist_max']") maxstep=$(jget pV39r_measure.json "d['ride_maxstep']")"
-  release_disc pV39rdvd "$ISO_PATH_OUT"
+  rm -rf "pV40rtmp"
+  python3 pV40measure.py ride pV40r_visual/emulog.txt > pV40r_measure.txt 2>&1; tail -1 pV40r_measure.txt > pV40r_measure.json
+  F_OK=$(jget pV40r_measure.json "1 if d['ride_dist_max']>=2050 and d['ride_maxstep']<25 and d['frame_dropped_max']==0 and d['frame_pkdrop_max']==0 and d['tlb']==0 else 0")
+  logv "FAHRT_OK=$F_OK dist=$(jget pV40r_measure.json "d['ride_dist_max']") maxstep=$(jget pV40r_measure.json "d['ride_maxstep']")"
+  release_disc pV40rdvd "$ISO_PATH_OUT"
 else logv "FAHRT_OK=0 (disc)"; fi
 
-# --- (c) 518df-A4-Probe: Kartoffel-Fortsetzung + Einsteigen-Skip (QA-ELF pV39q) ---
+# --- (c) 518df-A4-Probe: Kartoffel-Fortsetzung + Einsteigen-Skip (QA-ELF pV40q) ---
 EXTRA_OK=0
-if build_disc_safe pV39q.elf "$SHIP_PAK" pV39qdvd q; then
-  rm -rf pV39q_visual "pV39qtmp"; mkdir -p -m700 "pV39qtmp"
-  export TMPDIR="$PWD/pV39qtmp"
-  run_locked q 900 python3 -B tools/qa_iso_visual_proof.py --iso "$ISO_PATH_OUT" --boot-timeout-s 38 --ini-template "$ORIG_TMPL" --outdoor-macro LSTICK_DOWN:2.00,RSTICK_RIGHT:60.00 --out-dir "$PWD/pV39q_visual" >pV39q_visual.log 2>&1
+if build_disc_safe pV40q.elf "$SHIP_PAK" pV40qdvd q; then
+  rm -rf pV40q_visual "pV40qtmp"; mkdir -p -m700 "pV40qtmp"
+  export TMPDIR="$PWD/pV40qtmp"
+  run_locked q 900 python3 -B tools/qa_iso_visual_proof.py --iso "$ISO_PATH_OUT" --boot-timeout-s 38 --ini-template "$ORIG_TMPL" --outdoor-macro LSTICK_DOWN:2.00,RSTICK_RIGHT:60.00 --out-dir "$PWD/pV40q_visual" >pV40q_visual.log 2>&1
   echo "TOOL_RC q=$?"
-  unset TMPDIR; rm -rf "pV39qtmp"
-  LB=$(grep -n "qav30 potato walk-break" pV39q_visual/emulog.txt 2>/dev/null | head -1 | cut -d: -f1)
-  LP=$(grep -n "potato peeled 1/3" pV39q_visual/emulog.txt 2>/dev/null | head -1 | cut -d: -f1)
-  if test -n "$LB" && test -n "$LP" && test "$LP" -gt "$LB" && grep -q "qav30 entry OK driving" pV39q_visual/emulog.txt 2>/dev/null; then EXTRA_OK=1; fi
+  unset TMPDIR; rm -rf "pV40qtmp"
+  LB=$(grep -n "qav30 potato walk-break" pV40q_visual/emulog.txt 2>/dev/null | head -1 | cut -d: -f1)
+  LP=$(grep -n "potato peeled 1/3" pV40q_visual/emulog.txt 2>/dev/null | head -1 | cut -d: -f1)
+  if test -n "$LB" && test -n "$LP" && test "$LP" -gt "$LB" && grep -q "qav30 entry OK driving" pV40q_visual/emulog.txt 2>/dev/null; then EXTRA_OK=1; fi
   logv "EXTRA_OK=$EXTRA_OK break_line=${LB:-0} peel_line=${LP:-0}"
-  grep -E "qav30|potato peeled" pV39q_visual/emulog.txt 2>/dev/null | head -20 | cut -c1-160
-  release_disc pV39qdvd "$ISO_PATH_OUT"
+  grep -E "qav30|potato peeled" pV40q_visual/emulog.txt 2>/dev/null | head -20 | cut -c1-160
+  release_disc pV40qdvd "$ISO_PATH_OUT"
 else logv "EXTRA_OK=0 (disc)"; fi
 logv "CHAIN_END $(date -u +%FT%TZ)"
-cp "$V" /tmp/pV39_qa_verdict.txt 2>/dev/null || true
-rm -f /tmp/pV39_qa_wartet
-echo "rc=0 done $(date -u +%FT%TZ) elf=pV39.elf pak=$SHIP_PAK ship_ok=$SHIP_OK fahrt_ok=$F_OK extra_ok=$EXTRA_OK" > /tmp/pV39_qa.done
+cp "$V" /tmp/pV40_qa_verdict.txt 2>/dev/null || true
+rm -f /tmp/pV40_qa_wartet
+echo "rc=0 done $(date -u +%FT%TZ) elf=pV40.elf pak=$SHIP_PAK ship_ok=$SHIP_OK fahrt_ok=$F_OK extra_ok=$EXTRA_OK" > /tmp/pV40_qa.done
 exit 0

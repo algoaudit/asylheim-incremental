@@ -32,12 +32,12 @@ static void hud486Marker(int, float, float, bool);
 static void hud480Objective(const char *, const char *, float);
 #include "scene_tweaks.h" // GUI-Werte (gui/gui_server.py): Boden + 10 Zonen
 #define ASYLHEIM_WORLD477 1
-#include "pV39_village_data.h" // Dorfwelt Hesepe: Gebaeudetabelle (village.json)
-#include "pV39_textures_embedded_v2.h" // Prozedurale Texturen 128x128/64 Farben, 10 Slots (tools/build_textures_v3.py)
-#include "pV39_meshes_embedded.h"
+#include "pV40_village_data.h" // Dorfwelt Hesepe: Gebaeudetabelle (village.json)
+#include "pV40_textures_embedded_v2.h" // Prozedurale Texturen 128x128/64 Farben, 10 Slots (tools/build_textures_v3.py)
+#include "pV40_meshes_embedded.h"
 #include "audio_sfx_v2.h" // 36 echte CC0-3D-Modelle, mm-Shorts Z-up (tools/convert_meshes_ps2.py)
 #include "p486_signs.h" // 256x256-Atlas mit 16 lesbaren Schildern (tools/gen_signs_atlas.py)
-#include "pV39_logos_embedded.h" // 428: KSK/TP-Nahlogos 256x64 (apply_428.py)
+#include "pV40_logos_embedded.h" // 428: KSK/TP-Nahlogos 256x64 (apply_428.py)
 static const unsigned kTelefonSamples=115281; // 485, original recording at 22050 Hz
 #include "voice_pcm.h" // Deutsche Sprachbank: 43 Clips (Missionen, Story, NPCs), 8-Bit-Packung // Telefon-Sprache PCM 22050/16/1 (audio_src/erzeuge_sprache.sh)
 //397-CODEC-BEGIN (Decoder hpcm.h, Format: FORMAT.md)
@@ -395,6 +395,7 @@ static int hpcmSkipBlock(HpcmDec *d) {
 #include "feat_518g1.h" // 518g1 HOOK: Fahrkamera weiches Nachziehen + Orbit
 #include "feat_518df.h" // 518df HOOK: Kanal-Abbruch per Bewegung (518d) + Zielwarnung-Einblendung (518f)
 #include "feat_518bc.h" // 518bc HOOK: weicher Steuerdialog (518c) + Sprint (518b)
+#include "feat_527.h" // 527 HOOK: Ego-Umsehen (Kurve/Raten) + Lauftempo mit Traegheit
 #include "feat_518.h" // 518a-SCHULTERKAMERA HOOK: freie Kamera, kamerarelativ laufen
 #include "feat_512.h" // 512-MENUE-HUD HOOK: Warteschlange, Umbruch, Zonen, Verlauf
 #include "gta_ps2_gfx_guardrails_posts.h" // PORT-DRESSING
@@ -404,7 +405,7 @@ static int hpcmSkipBlock(HpcmDec *d) {
 #include "gta_ps2_gfx_hero_polish.h" // PORT-DRESSING // Anti-Aliased-Schrift 256x128, proportional (tools/gen_ps2_font.py)
 #include "gta_ps2_gfx_postfx_p42.h" // GTA-PS2-GFX-P42-POSTFX HOOK: GTA sun lens flare, golden-hour / night vignette & lens rain droplets (max. 18 quads)
 #include "gta_ps2_gfx_streetlife_p19.h" // GTA-PS2-GFX-P19-STREETLIFE HOOK: Strassenleben Pfeiler 19 (Adapter unten)
-#include "pV39_gta_dorf_alltag.h" // 396-ALLTAG HOOK: Dorfleben an bestehenden Zielen (Adapter unten)
+#include "pV40_gta_dorf_alltag.h" // 396-ALLTAG HOOK: Dorfleben an bestehenden Zielen (Adapter unten)
 #include "leben494.h" // 494-LEBEN HOOK: Ambient-Verkehr/Fuss/Tiere (reine Logik)
 #include "routeleben465.h" // 465-ROUTELEBEN HOOK: FRIDA am Suedring-Aussenweg (Adapter unten)
 #include "gta_ps2_gfx_biergarten_park_p40.h" // GTA-PS2-GFX-P40-BIERGARTEN-PARK HOOK: Anleger/Biergarten/Park/Litfasssaeulen Pfeiler 40 (Adapter unten)
@@ -422,7 +423,7 @@ static int hpcmSkipBlock(HpcmDec *d) {
 #include "gta_ps2_photo_polish.h"
 #include "gta_gambling_den.h" // Illegales Gluecksspiel: ASYLANTEN-CASINO-Den (150 Boxen, TEX_FELT) // GTA-ACTIVE-HUD-PHOTO HOOK: Postkarten-/Sucher-Rahmen + Live-Lichtvorschau
 #include "gta_mob_mentality.h" // GTA-MOB HOOK: Asylanten-Meute Regeln (Adapter unten)
-#include "pV39_gta_dorf_mission394.h" // 394-DORFMISSION: erste Nebenmission (reine Logik)
+#include "pV40_gta_dorf_mission394.h" // 394-DORFMISSION: erste Nebenmission (reine Logik)
 static Dorf394State dorf394State; // 394-DORFMISSION: fluechtig; Done-Bit in milestoneMask
 static float intro479=0, left479=0, limit479=240;
 static int route479=0; // 0 bereit, 1 Markt, 2 Hof, 3 bezahlt
@@ -471,9 +472,9 @@ static int nb499MarkBuilt = 0;
 static const char *kNb499DestName[NB499_DELIVER_DESTS] = {
     "BANK", "BAUMARKT", "MARKT", "TANK", "SCHULE", "KIRCHE", "BAHNHOF", "PLATZ"};
 static const float kNb499DestX[NB499_DELIVER_DESTS] = {
-    -19.0f, -5.5f, 8.0f, 20.0f, -47.0f, 127.63f, 50.0f, -2.4f}; // 522d2: KIRCHE vor NE-Tuer HES-01
+    -19.0f, -5.5f, 8.0f, 20.0f, -16.5f, 127.63f, 50.0f, -2.4f}; // 522d2+522d3: SCHULE HES-10 (-16,5/-283), KIRCHE vor NE-Tuer HES-01
 static const float kNb499DestY[NB499_DELIVER_DESTS] = {
-    -35.55f, -35.55f, -35.55f, -28.80f, -27.05f, -215.10f, -54.45f, -21.50f}; // 522d2: s. DestX
+    -35.55f, -35.55f, -35.55f, -28.80f, -283.0f, -215.10f, -54.45f, -21.50f}; // 522d2+522d3: s. DestX
 // Suedring-Checkpoints aus der 387-Ringtabelle (Indizes 4,8,...,32, Ziel=0).
 static const float kNb499RaceX[NB499_RACE_CP_COUNT] = {
     -95.81f, -101.92f, -135.15f, -200.08f, -206.74f, -188.13f, -165.01f, -150.92f, -122.0f};
@@ -857,7 +858,7 @@ static void advance481(Actor481 *a, float dx, float dy, float yaw, float oldYaw,
     float k = sat481(dt*13.0f);
     a->turn += (sat481(0.5f + dyaw/(6.0f*dt))*2-1-a->turn)*k;
     float speed = dist / dt;
-    float target = dist > 0.0003f ? 0.44f + 0.56f*sat481(speed/3.4f) : 0;
+    float target = dist > 0.0003f ? 0.55f + 0.45f*sat481(speed/6.0f) : 0; // 527: Bezug Sprinttempo 6,0 statt Alt-Gehen 3,4
     a->amp += (target-a->amp)*k;
     a->run += ((run < 0 ? sat481((speed-2.1f)*0.65f) : run)-a->run)*sat481(dt*8);
     a->gesture = gesture;
@@ -867,7 +868,9 @@ static void advance481(Actor481 *a, float dx, float dy, float yaw, float oldYaw,
         a->localY = (dx*c+dy*sn)/dist;
     }
     // Half-stride in mm. The support foot moves linearly against root travel.
-    a->stride = (359.0f + 65.0f*a->run)*a->amp;
+    a->stride = 260.0f + 90.0f*speed; // 527: halbe Schrittlange waechst mit dem Tempo (Gehen ~395 mm, Sprint ~780 mm)
+    if (a->stride > 780.0f) a->stride = 780.0f; // 527: Deckel
+    a->stride *= sat481(a->amp*1.6f); // 527: im Stand (amp=0) Fuesse zusammen statt gespreizt
     if (ground && dist > 0.0003f) {
         float step = dist*1570.79633f/(a->stride < 200 ? 200 : a->stride);
         a->phase += step > 1.5f ? 1.5f : step;
@@ -2109,6 +2112,27 @@ static void publish473() {
     memcpy(s_pakSecMesh381,nextMesh473,sizeof(nextMesh473));
     memcpy(s_pakBoxSecE381,nextBE473,s_pakStageB408);
     memcpy(s_pakMeshSecE381,nextME473,s_pakStageM408);
+    // 522d3: generische PAK-Hauser an Schule/Sportheim ausblenden
+    // (Boxmitte in Huelle; Schule way/485670679 79x70 m + EZw-Kern
+    //  way/485670680, Sportheim-Nachbar EWg way/485629425; kein
+    //  Halbmass-Guard wie 522d1, nur z>0,2 m gegen Terrain/Strassen).
+    {
+        static const float k522d3[][9]={
+            // ox,oy,cos,sin, u0,v0,u1,v1, rand
+            {-2.7f,-289.9f,0.8090f,0.5878f,-40.0f,-35.0f,40.0f,35.0f,3.0f},
+            {-40.0f,-317.9f,0.8988f,-0.4384f,-16.0f,-7.5f,16.0f,7.5f,1.5f},
+            {-35.7f,-154.8f,0.8168f,0.5772f,-4.0f,-3.0f,4.0f,3.0f,1.0f}};
+        for(int i=PAK_BOX_WIN_START;i<PAK_BOX_WIN_START+s_pakStageB408;i++) {
+            CpuBox &b=cpuBoxes[i];
+            if(b.cen[2]<=0.2f) continue;
+            for(int r=0;r<3;r++) {
+                float dx=b.cen[0]-k522d3[r][0], dy=b.cen[1]-k522d3[r][1];
+                float u=dx*k522d3[r][2]+dy*k522d3[r][3], v=-dx*k522d3[r][3]+dy*k522d3[r][2];
+                float m=k522d3[r][8];
+                if(u>=k522d3[r][4]-m && u<=k522d3[r][6]+m && v>=k522d3[r][5]-m && v<=k522d3[r][7]+m) { b.hidden=1; break; }
+            }
+        }
+    }
     // 476: only the two replaced buildings lose generic PAK decoration.
     for(int i=PAK_BOX_WIN_START;i<PAK_BOX_WIN_START+s_pakStageB408;i++)
         if(shopRow476(s_boxHouse[i])) cpuBoxes[i].hidden=1;
@@ -2846,8 +2870,9 @@ static const float kTagesY[6] = {-4.5f, 4.0f, 4.5f, 0.5f, 6.0f, -4.5f};
 static float kWeekSeconds = 480.0f;   // one game week (CFG: steuer_woche_sek)
 static float cfgDaySeconds = 1800.0f; // voller 24h-Tag: 60 Echtsekunden je Spielstunde (CFG: tag_dauer_sek)
 static float cfgGoalSeconds = 360.0f; // min. Verweildauer eines Ziels (CFG: ziel_dauer_sek)
-static float cfgWalkTempo = 3.4f;    // Gehen in m/s, ruhig (CFG: lauf_tempo)
-static float cfgSprintTempo = kH518bcSprintTempo; // 518b Sprinttempo (CFG: sprint_tempo; ein Lua-Wert wuerde weiter ueberschreiben)
+static float cfgWalkTempo = k527JogTempo;    // 527: Joggen bei Vollausschlag (CFG: lauf_tempo); Gehen 1,5 m/s bei halbem Ausschlag
+static float cfgSprintTempo = k527SprintTempo; // 527: Sprinten 6,0 m/s (CFG: sprint_tempo; ein Lua-Wert wuerde weiter ueberschreiben)
+static float cfgKopfwippen = 1.0f; // 527b: Kopfwippen an=1/aus=0 (CFG: kopfwippen; Standard an, Amplitude wie 527)
 static int kCaregiverHireCost = 30;
 static int kAssignCost = 5;           // papers wage per assignment
 static int cfgIncomePerResident = 2;  // slow-start income every 10 s
@@ -8962,6 +8987,7 @@ static void loadCheckpoint() {
     tanzActive = false; tanzTimer = 0.0f; // 482-RESET: Tanz-Event ruhig (Taenzer an Heimat, s. NPC-Loop)
     msgTtl = 0.0f; // 482-RESET: keine Alt-Meldung ueber dem Neustart
     viewPitch = -0.03f; // 482-RESET: Blickhoehe neutral
+    h527Reset(&g527); // 527-RESET: Lauf-Tempo, Blickraten und FOV neutral
     stamina = 1.0f; // 482-RESET: Sprint-Ausdauer voll
     if (playerMeshIdx >= 0 && playerMeshIdx < numCpuMeshes)
         cpuMeshes[playerMeshIdx].hidden = 0; // 482-RESET: Figur sichtbar (auch wenn im Bulli gespeichert)
@@ -9503,7 +9529,7 @@ static void computeCameraPos(float eye[3], float tgt[3]) {
         return;
     }
     // 1:1-Skala GTA-PS2-Weitgefuehl: Fuss dist 4,30 Auge 2,02 Ziel 1,68; Bulli dist 8,40 Auge 3,40 Ziel 1,30.
-    float bob = sinf(walkPhase) * 0.025f * swingAmp;
+    float bob = sinf(walkPhase) * 0.015f * swingAmp * cfgKopfwippen; // 527: Kopfwippen sehr klein (vorher 0,025); 527b: CFG-Schalter
     float cp = cosf(viewPitch);
     if (drivingBulli) {
         float cyaw = h518g1CamYaw518(bulliYaw, bulliLook); // 518g1
@@ -9708,8 +9734,8 @@ static void poseViewModels(const float eye[3], const float tgt[3], float elapsed
     U[2] = R[0] * F[1] - R[1] * F[0];
     hideViewModels();
 
-    float bobU = sinf(walkPhase * 2.0f) * 0.008f * swingAmp;
-    float bobR = cosf(walkPhase) * 0.007f * swingAmp;
+    float bobU = sinf(walkPhase * 2.0f) * 0.005f * swingAmp * cfgKopfwippen; // 527: Viewmodel-Wippen kleiner; 527b: CFG-Schalter
+    float bobR = cosf(walkPhase) * 0.004f * swingAmp * cfgKopfwippen; // 527/527b
     if (paperChannelNpc >= 0 || tagesChannel >= 0 || potatoChannel || seminarChannel >= 0) {
         bobU += sinf(elapsed * 7.0f) * 0.012f; // Arbeits-Hueftschwung am Kanal
         bobR += cosf(elapsed * 9.0f) * 0.008f;
@@ -10737,6 +10763,178 @@ static Kind493 kind493(const VillageBuilding *b) {
 #endif
 }
 
+
+// ---- 522d3: Schule HES-10/09 + Sportanlage HES-11/12 (Spur K, D3) ----
+// Gedrehte Boxen wie Shop476::part; Wandkollision orientiert
+// (Muster oriented482: CpuBox-Achsen + AABB-WallCol markiert),
+// Kulissen mit Kachel-Kollision (Shop476 solid). Quellen: LoD2
+// buildings522.json (LGLN CC BY 4.0), Landmarken HES-09..12 (OSM ODbL),
+// Strassen 522e1 (Rudolf-Harbig-Str. SOLL-147). WORLD477.PAK bleibt.
+// P55-Sportheim-Szenerie am Altstandort ist per D7 im p55BootHook
+// abgeschaltet (s. dort) - Alt-Kernband wie in D1 geraumt.
+struct Frame522d3 {
+    float x, y, c, s;
+    Frame522d3(float X, float Y, float A) : x(X), y(Y), c(cosf(A)), s(sinf(A)) {}
+    void pt(float u, float v, float &ox, float &oy) const {
+        ox = x + c * u - s * v; oy = y + s * u + c * v;
+    }
+    int box(float u, float v, float z, float w, float d, float h, RGBA col,
+            int texTop, int texSide, int pattern, int glow) const {
+        float p[3] = {x + c * u - s * v, y + s * u + c * v, z + h * .5f};
+        float i[3] = {c, s, 0}, j[3] = {-s, c, 0}, k[3] = {0, 0, 1};
+        int n = appendCpuBox(p, i, j, k, w * .5f, d * .5f, h * .5f, 0, col);
+        if (n >= 0) {
+            cpuBoxes[n].texTop = texTop; cpuBoxes[n].texSide = texSide;
+            cpuBoxes[n].pattern = pattern; cpuBoxes[n].glow = glow;
+            if (s_curHouse357 >= 0) s_boxHouse[n] = (short)s_curHouse357;
+        }
+        return n;
+    }
+    void wallCol(float u, float v, float w, float d) const {
+        float px, py; pt(u, v, px, py);
+        float ex = fabsf(c) * w * .5f + fabsf(s) * d * .5f;
+        float ey = fabsf(s) * w * .5f + fabsf(c) * d * .5f;
+        int ci = addWallCol(px, py, ex * 2.0f, ey * 2.0f);
+        if (ci >= 0) oriented482[ci] = 1;
+    }
+    void colAt(float u, float v, float w, float d) const {
+        float px, py; pt(u, v, px, py);
+        addCollisionBox(px, py, fabsf(c) * w + fabsf(s) * d,
+                        fabsf(s) * w + fabsf(c) * d);
+    }
+    void tiles(float L, float B) const {
+        int nx = 1 + (int)(L / 3.0f), ny = 1 + (int)(B / 3.0f);
+        float dw = L / nx, dd = B / ny;
+        for (int i = 0; i < nx; i++) for (int j = 0; j < ny; j++)
+            colAt((i + .5f) * dw - .5f * L, (j + .5f) * dd - .5f * B, dw, dd);
+    }
+};
+// Kulissen-Block: Wandkasten + Dachplatte + Kachel-Kollision.
+static void block522d3(float cx, float cy, float angDeg, float L, float B,
+                       float H, RGBA wall, RGBA roof, int texSide) {
+    Frame522d3 f(cx, cy, angDeg * 0.01745329f);
+    f.box(0, 0, 0, L, B, H, wall, -1, texSide, 0, 0);
+    f.box(0, 0, H, L + 0.3f, B + 0.3f, 0.3f, roof, TEX_ROOF, -1, 0, 0);
+    f.tiles(L, B);
+}
+static void buildSchule522d3(const VillageBuilding *b) {
+    // Hauptbaukoerper: 14OpO-Zentrum (LoD2 40x25,7 m ist eine gebogene
+    // Bandform aus 3 Pavillons; Huelle = Mittelblock 11x9 m @36 Grad,
+    // Rest als Kulissen-Rechtecke entlang des Polygons, s. Bericht).
+    const float ANG = 0.62832f; // 36 Grad
+    Frame522d3 f(-20.8f, -276.8f, ANG);
+    const float W = 11.0f, D = 9.0f, wallH = 5.0f, gap = 1.8f, wt = 0.35f;
+    RGBA wall = makeColor(b->wr, b->wg, b->wb);
+    RGBA wallB = makeColor(b->wr * 84 / 100, b->wg * 84 / 100, b->wb * 84 / 100);
+    RGBA roofA = makeColor(170, 98, 76), roofB = makeColor(146, 82, 64);
+    f.box(0, 0, -0.06f, W, D, 0.08f, makeColor(196, 192, 178), TEX_FLOOR_TILE, -1, 1, 0); // Boden
+    float segW = (W - gap) * 0.5f;
+    f.box(-gap * 0.5f - segW * 0.5f, -D * 0.5f, 0, segW, wt, wallH, wall, -1, TEX_PLASTER, 7, 0); // Tuerwand SE links
+    f.box(gap * 0.5f + segW * 0.5f, -D * 0.5f, 0, segW, wt, wallH, wall, -1, TEX_PLASTER, 7, 0);
+    f.wallCol(-gap * 0.5f - segW * 0.5f, -D * 0.5f, segW, wt);
+    f.wallCol(gap * 0.5f + segW * 0.5f, -D * 0.5f, segW, wt);
+    f.box(0, -D * 0.5f, 2.50f, gap + 0.24f, wt, wallH - 2.50f, wallB, -1, TEX_PLASTER, 0, 0); // Sturz
+    f.box(0, D * 0.5f, 0, W, wt, wallH, wall, -1, TEX_PLASTER, 7, 0); // NW-Wand
+    f.wallCol(0, D * 0.5f, W, wt);
+    f.box(-W * 0.5f, 0, 0, wt, D, wallH, wall, -1, TEX_PLASTER, 7, 0); // Westgiebel
+    f.wallCol(-W * 0.5f, 0, wt, D);
+    f.box(W * 0.5f, 0, 0, wt, D, wallH, wall, -1, TEX_PLASTER, 7, 0); // Ostgiebel
+    f.wallCol(W * 0.5f, 0, wt, D);
+    // Fenster: Tuerwand zwei, Rueckseite zwei, Giebel je eins (warm).
+    f.box(-W * 0.28f, -D * 0.5f - 0.22f, 1.0f, 1.15f, 0.08f, 1.25f, makeColor(255, 196, 105), -1, -1, 0, 1);
+    f.box(W * 0.28f, -D * 0.5f - 0.22f, 1.0f, 1.15f, 0.08f, 1.25f, makeColor(255, 196, 105), -1, -1, 0, 1);
+    f.box(-W * 0.22f, D * 0.5f + 0.22f, 1.0f, 1.15f, 0.08f, 1.25f, makeColor(255, 196, 105), -1, -1, 0, 1);
+    f.box(W * 0.24f, D * 0.5f + 0.22f, 1.0f, 1.15f, 0.08f, 1.25f, makeColor(255, 196, 105), -1, -1, 0, 1);
+    f.box(-W * 0.5f - 0.22f, 0, 1.0f, 0.08f, 1.15f, 1.25f, makeColor(255, 196, 105), -1, -1, 0, 1);
+    f.box(W * 0.5f + 0.22f, 0, 1.0f, 0.08f, 1.15f, 1.25f, makeColor(255, 196, 105), -1, -1, 0, 1);
+    // Decke, Leuchten, gestuftes Dach (wie buildEnterableShell).
+    f.box(0, 0, wallH - 0.08f, W - 0.1f, D - 0.1f, 0.10f, makeColor(206, 198, 180), -1, -1, 0, 0);
+    f.box(-W * 0.25f, 0, wallH - 0.33f, 1.7f, 0.55f, 0.10f, makeColor(255, 214, 140), -1, -1, 0, 1);
+    f.box(W * 0.25f, 0, wallH - 0.33f, 1.7f, 0.55f, 0.10f, makeColor(255, 214, 140), -1, -1, 0, 1);
+    float roofRise = wallH * 0.34f; if (roofRise < 1.6f) roofRise = 1.6f;
+    float rT1 = roofRise * 0.34f, rT2 = roofRise * 0.32f, rT3 = roofRise * 0.24f;
+    f.box(0, 0, wallH, W + 0.5f, D * 0.82f, rT1, roofA, TEX_ROOF, -1, 7, 0);
+    f.box(0, 0, wallH + rT1, W + 0.3f, D * 0.58f, rT2, roofB, TEX_ROOF, -1, 7, 0);
+    f.box(0, 0, wallH + rT1 + rT2, W + 0.1f, D * 0.34f, rT3, roofA, TEX_ROOF, -1, 7, 0);
+    f.box(0, 0, wallH + rT1 + rT2 + rT3, W + 0.1f, 0.28f, 0.10f, makeColor(96, 82, 70), -1, -1, 0, 0);
+    f.box(0, -D * 0.5f - 0.12f, wallH, W - 0.6f, 0.2f, rT1, wallB, -1, TEX_PLASTER, 7, 0);
+    f.box(0, D * 0.5f + 0.12f, wallH, W - 0.8f, 0.3f, rT1 + 0.18f, wallB, -1, TEX_PLASTER, 7, 0);
+    // Eingang SE (Hofseite): Stufen, Vordach, physische Tuer (gedreht).
+    f.box(0, -D * 0.5f - 0.55f, -0.03f, gap + 0.4f, 0.95f, 0.10f, makeColor(150, 146, 136), -1, -1, 0, 0);
+    f.box(0, -D * 0.5f - 0.55f, 2.85f, gap + 0.8f, 1.0f, 0.08f, roofB, TEX_ROOF, -1, 0, 0);
+    float hx, hy; f.pt(-gap * 0.5f, -D * 0.5f, hx, hy);
+    registerDoor(b->id, hx, hy, f.c, f.s, -f.s, f.c, gap, 2.50f, 0,
+                 makeColor(52, 72, 86), makeColor(255, 196, 105));
+    // Einrichtung (Slot 6, gedreht): Tafel NW, Lehrer-Pult, 6 Pulte.
+    RGBA woodL = makeColor(178, 152, 108);
+    f.box(0, D * 0.5f - 0.5f, 0.85f, 5.2f, 0.12f, 1.45f, makeColor(62, 96, 80), -1, -1, 0, 0); // 522d3fix: Tafel als dunkles Brett (ohne Holz-Textur)
+    f.box(0, D * 0.5f - 1.4f, 0, 1.8f, 0.8f, 0.78f, makeColor(205, 165, 110), TEX_WOOD, TEX_WOOD, 0, 0);
+    f.colAt(0, D * 0.5f - 1.4f, 1.9f, 0.9f);
+    for (int r2 = 0; r2 < 2; r2++) {
+        float vv = 1.4f - (float)r2 * 2.0f;
+        for (int c2 = 0; c2 < 3; c2++) {
+            float uu = -3.4f + (float)c2 * 3.4f;
+            f.box(uu, vv, 0, 1.35f, 0.65f, 0.72f, woodL, TEX_WOOD, TEX_WOOD, 0, 0);
+            f.box(uu, vv - 0.55f, 0, 1.2f, 0.3f, 0.45f, makeColor(210, 185, 140), TEX_WOOD, TEX_WOOD, 0, 0);
+            f.colAt(uu, vv, 1.5f, 0.9f);
+        }
+    }
+    float px2, py2; f.pt(-W * 0.38f, D * 0.5f - 0.9f, px2, py2);
+    addMeshInst(MESH_POT, px2, py2, 0.0f, ANG, 2.0f, 2.0f, 1.6f, 150, 170, 130, 30.0f);
+    // Schulschild an der Tuerwand + gedrehte Texttafel (Slot 22).
+    f.box(0, -D * 0.5f - 0.30f, 3.95f, 3.2f, 0.12f, 0.7f, makeColor(238, 240, 236), -1, -1, 0, 0);
+    float sx2, sy2; f.pt(0, -D * 0.5f - 0.40f, sx2, sy2);
+    addSignQuad(22, sx2, sy2, 4.30f, 2.3f, 0.5f, ANG - 1.57080f);
+    // Fahnenmast im Hof (wie alt, gedreht mitgefuehrt).
+    float fx2, fy2; f.pt(1.0f, -14.9f, fx2, fy2);
+    f.box(1.0f, -14.9f, 0, 0.10f, 0.10f, 6.6f, makeColor(150, 154, 158), -1, -1, 0, 0);
+    f.box(1.69f, -14.9f, 6.28f, 1.25f, 0.04f, 0.19f, makeColor(30, 30, 32), -1, -1, 0, 0);
+    f.box(1.69f, -14.9f, 6.09f, 1.25f, 0.04f, 0.19f, makeColor(200, 40, 36), -1, -1, 0, 0);
+    f.box(1.69f, -14.9f, 5.90f, 1.25f, 0.04f, 0.19f, makeColor(230, 190, 60), -1, -1, 0, 0);
+    f.colAt(1.0f, -14.9f, 0.3f, 0.3f);
+    (void)fx2; (void)fy2;
+    // Kulissen aus den LoD2-Teilbauten (14OpO-Rest + F0h/EBH/13Zlh/EZw/EIA).
+    RGBA wallK = makeColor(b->wr * 92 / 100, b->wg * 92 / 100, b->wb * 92 / 100);
+    RGBA roofD = makeColor(100, 104, 108);
+    block522d3(-32.1f, -275.7f, 36.0f, 7.0f, 8.0f, 5.0f, wallK, roofA, TEX_PLASTER); // NW-Pavillon
+    block522d3(-16.1f, -269.6f, 36.0f, 8.0f, 7.0f, 5.0f, wallK, roofA, TEX_PLASTER); // Link Nord
+    block522d3(-11.0f, -266.0f, -25.0f, 11.0f, 9.0f, 5.0f, wallK, roofA, TEX_PLASTER); // NE-Pavillon
+    block522d3(-4.6f, -273.6f, 36.0f, 11.0f, 7.0f, 5.0f, wallK, roofA, TEX_PLASTER); // Ostfluegel
+    block522d3(-24.8f, -288.3f, 62.0f, 11.0f, 5.0f, 5.0f, wallK, roofA, TEX_PLASTER); // Westzunge
+    block522d3(24.6f, -295.0f, 63.7f, 34.1f, 8.8f, 7.68f, wallK, roofD, TEX_PLASTER); // F0h Ostbau
+    block522d3(6.2f, -279.7f, 154.4f, 19.0f, 4.8f, 3.71f, wallK, makeColor(140, 140, 135), TEX_PLASTER); // EBH
+    block522d3(11.2f, -297.7f, 63.7f, 17.2f, 2.8f, 2.58f, wallK, makeColor(140, 140, 135), TEX_PLASTER); // 13Zlh
+    block522d3(-40.0f, -317.9f, -26.1f, 30.1f, 13.2f, 6.63f, wallK, roofD, TEX_PLASTER); // EZw Halle SW
+    block522d3(-34.2f, -304.0f, -26.7f, 20.0f, 4.2f, 2.25f, wallK, makeColor(140, 140, 135), TEX_PLASTER); // EIA
+    // Hofplatte + kurzer Zugang von der Rudolf-Harbig-Str. (Gehweg).
+    RGBA pave522 = makeColor(168, 160, 140);
+    Frame522d3 hof(-5.5f, -292.8f, ANG);
+    hof.box(0, 0, -0.07f, 28.0f, 18.0f, 0.10f, pave522, TEX_STONE, -1, 4, 0);
+    Frame522d3 weg1(-43.5f, -280.0f, -0.287f);
+    weg1.box(0, 0, -0.06f, 28.2f, 2.2f, 0.10f, pave522, TEX_STONE, -1, 4, 0);
+    Frame522d3 weg2(-24.1f, -282.2f, 0.297f);
+    weg2.box(0, 0, -0.06f, 12.6f, 2.2f, 0.10f, pave522, TEX_STONE, -1, 4, 0);
+}
+static void buildSport522d3(const VillageBuilding *b) {
+    // Spielfeld HES-12: 61,4x43,1 m @-33,7 Grad, Mitte (-75,5,-181,1).
+    Frame522d3 fp(-75.5f, -181.1f, -0.588f);
+    fp.box(0, 0, 0.30f, 61.4f, 43.1f, 0.10f, makeColor(72, 150, 62), -1, -1, 0, 0); // 522d3fix2: sattes Gruen ohne Textur-Multiplikation, Oberkante 0,40 m
+    RGBA wht = makeColor(240, 240, 238);
+    fp.box(0, 0, 0.40f, 0.3f, 43.1f, 0.02f, wht, -1, -1, 0, 0); // Mittellinie
+    fp.box(0, 0, 0.40f, 0.6f, 0.6f, 0.02f, wht, -1, -1, 0, 0); // Mittelpunkt
+    for (int s = -1; s <= 1; s += 2) { // Tore (7,32 x 2,44 m)
+        float uu = (float)s * 29.0f;
+        fp.box(uu, -3.66f, 0.40f, 0.12f, 0.12f, 2.44f, wht, -1, -1, 0, 0);
+        fp.box(uu, 3.66f, 0.40f, 0.12f, 0.12f, 2.44f, wht, -1, -1, 0, 0);
+        fp.box(uu, 0, 2.72f, 0.12f, 7.44f, 0.12f, wht, -1, -1, 0, 0);
+    }
+    // Sportheim-Gebaeude: naechste LoD2 an HES-11 (ESM 5,1 m vor der
+    // Polygonkante, EWg 8,0 m) als Kulissen am Spielfeldrand NE.
+    RGBA wallS = makeColor(b->wr * 90 / 100, b->wg * 90 / 100, b->wb * 90 / 100);
+    block522d3(-39.9f, -149.3f, -54.6f, 5.5f, 5.5f, 2.53f, wallS, makeColor(120, 110, 100), TEX_PLASTER);
+    block522d3(-35.7f, -154.8f, 35.3f, 6.0f, 4.0f, 3.56f, wallS, makeColor(150, 80, 64), TEX_PLASTER);
+}
+
 static void buildVillageBuilding(const VillageBuilding *b) {
     RGBA wall = makeColor(b->wr, b->wg, b->wb);
     RGBA sign = makeColor(b->sr, b->sg, b->sb);
@@ -10749,6 +10947,7 @@ static void buildVillageBuilding(const VillageBuilding *b) {
         // Huelle am Ort mit physischer Tuer; Einrichtung innen am Ort
         // (Privathaus haus1 gesperrt bis Stufe 1, sonst offen).
         bool isKirche = !strcmp(b->id, "kirche");
+        if (!strcmp(b->id, "schule")) { buildSchule522d3(b); return; } // 522d3: gedrehte Huelle HES-10
         float wallH = isKirche ? 9.5f : (!strcmp(b->id, "haus1") ? 6.8f : (!strcmp(b->id, "schule") ? 7.2f : 5.4f)); // Kirche 9,5 m, Schule 7,2 m, haus1 6,8 m, Bahnhof 5,4 m (Spieler ~1,75 m)
         RGBA roofA = isKirche ? makeColor(84, 90, 104) : makeColor(170, 98, 76);
         RGBA roofB = isKirche ? makeColor(70, 76, 90) : makeColor(146, 82, 64);
@@ -10759,29 +10958,9 @@ static void buildVillageBuilding(const VillageBuilding *b) {
         }
         buildEnterableShell(b, wallH, 1.8f,
                             !strcmp(b->id, "haus1") ? 1 : 0, roofA, roofB);
-        if (!strcmp(b->id, "schule")) { // Schulhof: Fahnenmast mit Bundesflagge
-            buildPublicInterior(b, 6);
-            float fx2 = x - w * 0.62f, fy2 = y + d * 0.72f;
-            addBox(fx2, fy2, 0, 0.10f, 0.10f, 6.6f, makeColor(150, 154, 158)); // Fahnenmast 6,6 m zur 7,2-m-Schule
-            addBox(fx2 + 0.06f, fy2, 6.28f, 1.25f, 0.04f, 0.19f, makeColor(30, 30, 32));
-            addBox(fx2 + 0.06f, fy2, 6.09f, 1.25f, 0.04f, 0.19f, makeColor(200, 40, 36));
-            addBox(fx2 + 0.06f, fy2, 5.90f, 1.25f, 0.04f, 0.19f, makeColor(230, 190, 60));
-            addCollisionBox(fx2, fy2, 0.3f, 0.3f);
-            // R12: Schulschild an der Front (tuerNord=0, Front -y) und
-            // Schulhof-Zaun mit Luecke am Schulweg (x wie Gebaeude).
-            addBox(x, y - d * 0.5f - 0.07f, 3.95f, 3.2f, 0.12f, 0.7f, makeColor(238, 240, 236)); // Schildband zur 7,2-m-Fassade
-            addSignTextRun(x, y - d * 0.5f - 0.16f, 4.30f, 0.05f, "SCHULE",
-                           makeColor(178, 34, 34), 0);
-            for (int fi = 0; fi < 6; fi++) {
-                float fxx = x - 5.0f + (float)fi * 2.0f;
-                if (fxx > x - 1.2f && fxx < x + 1.2f) continue; // Weg-Luecke
-                addBox(fxx, y - 6.0f, 0, 0.12f, 0.12f, 1.05f, makeColor(92, 96, 100));
-            }
-            addCollisionBox(x-3.4f,y-6.0f,3.4f,0.12f);
-            addCollisionBox(x+3.4f,y-6.0f,3.4f,0.12f);
-            addBox(x - 3.4f, y - 6.0f, 0.85f, 3.4f, 0.06f, 0.10f, makeColor(120, 124, 128));
-            addBox(x + 3.4f, y - 6.0f, 0.85f, 3.4f, 0.06f, 0.10f, makeColor(120, 124, 128));
-        } else if (!strcmp(b->id, "bahnhof")) { // Stationsschild an der Nordfront
+        // 522d2+522d3: Alt-Dispatch (Kirche Slot 5 / Schule Slot 6) entfallen -
+        // beide Gebaeude kehren oben ueber buildKirche522d2/buildSchule522d3 zurueck.
+        if (!strcmp(b->id, "bahnhof")) { // Stationsschild an der Nordfront
             buildPublicInterior(b, 7);
             addBox(x, y + d * 0.5f + 0.07f, 3.80f, 3.8f, 0.12f, 0.75f, makeColor(238, 240, 236)); // Schildband zur 5,4-m-Fassade
             addSignTextRun(x, y + d * 0.5f + 0.16f, 4.18f, 0.05f, "BAHNHOF HESEPE",
@@ -10863,6 +11042,7 @@ static void buildVillageBuilding(const VillageBuilding *b) {
         return;
     }
     if (b->typ == 4) { // Wohnhaus-Kulisse: echtes 3D-Haus (A/B im Wechsel)
+        if (!strcmp(b->id, "sportheim")) { buildSport522d3(b); return; } // 522d3: Spielfeld HES-12 + Sportheim
         static int houseIdx = 0;
         int hm = (houseIdx++ % 2 == 0) ? MESH_HOUSE_A_HD : MESH_HOUSE_B_HD; // R15 HD-Hauser
         float mw = (hm == MESH_HOUSE_A || hm == MESH_HOUSE_A_HD) ? 7.5f : 7.19f;
@@ -13183,6 +13363,13 @@ static P55State g_p55State;
 static P55Host g_p55Host;
 static int g_p55Enabled = 0;
 static void p55BootHook() {
+    // 522d3/D7: P55-Szenerie (Bude/Tennis/Fitness, absolute Koordinaten
+    // x 42..96 am Alt-Sportheim um 83,-25) ist mit dem Sportheim-Umzug
+    // nach HES-11/HES-12 (522d3) verwaist und im Luftbild dort nicht
+    // vorhanden - Hook aus, keine der 46 Boxen wird gebaut.
+    printf("p55 sportheim AUS: 522d3/D7 Altstandort-Szenerie abgeschaltet\n");
+    fflush(stdout);
+    return;
     int before = numCpuBoxes;
     if (playerCpuStart >= 0) {
         printf("p55 sportheim AUS: spieler-block steht schon (start=%d)\n",
@@ -15147,7 +15334,7 @@ static const T349Rect t349Rects[] = {
     {48.0f, -53.8f, 13.0f, 1.1f, 0.8f},    {-16.0f, -44.3f, 50.0f, 0.9f, 0.8f},
     {0.0f, -68.0f, 130.0f, 1.8f, 0.8f},    // Suedring, Rueck-/Hofgasse oben
     {0.0f, -17.8f, 1.8f, 4.25f, 0.25f},    // Hauptweg Heim
-    /*522d2: alter Kirchenweg-t349-Rechteck entfallen*/    {-47.0f, -27.55f, 1.0f, 1.05f, 0.25f},
+    /*522d2+522d3: alte Kirchenweg-/Schulweg-t349-Rechtecke entfallen*/
     {50.0f, -45.15f, 1.0f, 9.75f, 0.25f},  // Kirchen-/Schul-/Bahnhofsweg
     {-15.5f, -18.3f, 12.0f, 0.6f, 0.25f},  { 15.5f, -18.3f, 12.0f, 0.6f, 0.25f},
     {-44.0f, -20.6f, 12.0f, 0.8f, 0.25f},  {-18.5f, -20.6f, 9.5f, 0.8f, 0.25f},
@@ -18122,8 +18309,8 @@ static void buildVillage() {
     // Hesepe-Erweiterung: Wege zu Kirche/Schule/Bahnhof, Bahnsteig +
     // Gleise im Suedosten, zwei Bushaltestellen und Strassennamen-
     // schilder an den Ortsenden (Ostlandstrasse Ost, Ueffelner West).
-    // 522d2: alter Kirchenweg (40,-39.9) entfallen - neuer Kirchenweg am HES-01-Tuerbau (buildKirche522d2)
-    addBoxTex(-47.0f, -27.55f, -0.09f, 2.0f, 2.1f, 0.07f, makeColor(168, 160, 140), TEX_STONE, -1); // Schulweg
+    // 522d2+522d3: alter Kirchenweg (40,-39.9) und Schulweg (-47,-27.55) entfallen
+    // - neue Wege an HES-01 (buildKirche522d2) und HES-10 (buildSchule522d3)
     addBoxTex(50.0f, -45.15f, -0.09f, 2.0f, 19.5f, 0.07f, makeColor(168, 160, 140), TEX_STONE, -1); // Bahnhofsweg
     addBoxPTex(50.0f, -55.6f, -0.02f, 13.0f, 1.4f, 0.30f, makeColor(150, 146, 138), 4, makeColor(122, 118, 110), TEX_STONE, -1); // Bahnsteig
     addBoxTex(50.0f, -60.5f, -0.06f, 24.0f, 1.5f, 0.05f, makeColor(175, 165, 145), TEX_GRAVEL, -1); // 508 Gleisbett
@@ -18275,16 +18462,8 @@ static void buildVillage() {
     {   // Feste Plaetze statt Gras: Kirchplatz-Vorhof am Ende des
         // Kirchenwegs, Schulhof suedlich der Schule mit Hecke und
         // Torluecke am Schulweg, Bahnhofsvorplatz mit Bank + Auto.
-        // 522d2: Kirchplatz-Vorhof/Baenke am Altstand (40,-43.3) entfallen (neuer Vorplatz HES-01)
-        addBoxPTex(-47.0f, -28.1f, -0.11f, 12.0f, 1.6f, 0.07f, pave, 4, makeColor(138, 130, 112), TEX_STONE, -1);
-        addMeshInst(MESH_BENCH, -50.0f, -27.9f, 0.0f, 0.0f, 1.9f, 1.9f, 1.1f, 165, 140, 105, 58.0f);
-        addMeshInst(MESH_BENCH, -44.0f, -27.9f, 0.0f, 0.0f, 1.9f, 1.9f, 1.1f, 165, 140, 105, 58.0f);
-        addCollisionBox(-50.0f, -27.9f, 1.7f, 0.5f);
-        addCollisionBox(-44.0f, -27.9f, 1.7f, 0.5f);
-        addBoxPTex(-50.5f, -28.75f, 0.0f, 5.0f, 0.3f, 0.55f, makeColor(62, 96, 58), 0, makeColor(62, 96, 58), TEX_HEDGE, TEX_HEDGE);
-        addBoxPTex(-43.5f, -28.75f, 0.0f, 5.0f, 0.3f, 0.55f, makeColor(62, 96, 58), 0, makeColor(62, 96, 58), TEX_HEDGE, TEX_HEDGE);
-        addCollisionBox(-50.5f, -28.75f, 5.0f, 0.45f);
-        addCollisionBox(-43.5f, -28.75f, 5.0f, 0.45f);
+        // 522d2+522d3: Kirchplatz-Vorhof/Baenke (40,-43.3) und Schulhof alt (-47,-28.1)
+        // entfallen (neue Vorplaetze HES-01/HES-10 in den Buildern)
         addBoxPTex(50.0f, -53.9f, -0.12f, 12.0f, 3.2f, 0.07f, pave, 4, makeColor(138, 130, 112), TEX_STONE, -1);
         addMeshInst(MESH_BENCH, 46.0f, -53.9f, 0.0f, 0.0f, 1.9f, 1.9f, 1.1f, 165, 140, 105, 58.0f);
         addCollisionBox(46.0f, -53.9f, 1.7f, 0.5f);
@@ -18479,16 +18658,8 @@ static void buildVillage() {
     {   // Dichte2: feste Plaetze (Kirchplatz/Schulhof/Bahnhofsvorplatz
         // vergroessert und eingefriedet), Felder nur am Suedrand,
         // Strassennamen Alfhausener/Bramscher Strasse, Kleinteile.
-        // 522d2: Dichte2-Kirchplatz (Pflaster/Hecken/Eiche/Muelltonne) am Altstand entfallen
-        addBoxPTex(-47.0f, -28.0f, -0.09f, 14.0f, 3.4f, 0.06f, pave, 4, makeColor(138, 130, 112), TEX_STONE, -1);
-        addBoxPTex(-54.75f, -28.75f, 0.0f, 3.5f, 0.3f, 0.55f, makeColor(62, 96, 58), 0, makeColor(62, 96, 58), TEX_HEDGE, TEX_HEDGE);
-        addBoxPTex(-39.25f, -28.75f, 0.0f, 3.5f, 0.3f, 0.55f, makeColor(62, 96, 58), 0, makeColor(62, 96, 58), TEX_HEDGE, TEX_HEDGE);
-        addCollisionBox(-54.75f, -28.75f, 3.5f, 0.45f);
-        addCollisionBox(-39.25f, -28.75f, 3.5f, 0.45f);
-        addBox(-52.0f, -27.7f, 0.0f, 0.12f, 0.12f, 3.0f, makeColor(90, 94, 98));
-        addBox(-52.0f, -27.55f, 2.4f, 1.6f, 0.08f, 1.0f, makeColor(230, 230, 225));
-        addBox(-52.0f, -27.7f, 2.2f, 0.45f, 0.3f, 0.08f, makeColor(220, 110, 50));
-        addCollisionBox(-52.0f, -27.7f, 0.35f, 0.35f);
+        // 522d2+522d3: Dichte2-Kirchplatz (40,-43) und Schulhof alt (-47,-28)
+        // am Altstand entfallen (neue Plaetze HES-01/HES-10 in den Buildern)
         addBoxPTex(50.0f, -53.6f, -0.10f, 16.0f, 4.4f, 0.06f, pave, 4, makeColor(138, 130, 112), TEX_STONE, -1);
         addMeshInst(MESH_BENCH, 52.5f, -53.9f, 0.0f, 0.0f, 1.9f, 1.9f, 1.1f, 165, 140, 105, 58.0f);
         addCollisionBox(52.5f, -53.9f, 1.7f, 0.5f);
@@ -21071,7 +21242,7 @@ static bool luaBroken = false;
 static long luaBudget = 0;
 static const char *kLuaBuiltin =
     "CFG={woche_sekunden=480,steuer_woche_sek=480,tag_dauer_sek=1800,"
-    "ziel_dauer_sek=360,lauf_tempo=3.4,sprint_tempo=5.9," // 518bc-r2 A2: Builtin-Sprint wie kH518bcSprintTempo
+    "ziel_dauer_sek=360,lauf_tempo=3.0,sprint_tempo=6.0,kopfwippen=1," // 527/527b: Builtin wie k527JogTempo/k527SprintTempo/kopfwippen an (518bc-r2 A2)
     "wochengeld_pro_bewohner=2,betreuer_kosten=30,"
     "zuweisungs_kosten=5,beschwerde_antwort=10,beschwerde_zahlen=18,"
     "anzeige_zahlen=30,bankkredit_limit=30,bankkredit_an=true,"
@@ -21195,6 +21366,8 @@ static void luaReadCfg(void) {
     cfgWalkTempo = (float)luaCfgNum("lauf_tempo", 1.0, 6.0, cfgWalkTempo);
     cfgSprintTempo = (float)luaCfgNum("sprint_tempo", 1.0, 9.0, cfgSprintTempo);
     if (cfgSprintTempo < cfgWalkTempo) cfgSprintTempo = cfgWalkTempo;
+    if (cfgSprintTempo > k527SprintMaxTempo) cfgSprintTempo = k527SprintMaxTempo; // 527: Sprintdeckel 6,5 m/s
+    cfgKopfwippen = (float)luaCfgNum("kopfwippen", 0, 1, cfgKopfwippen); // 527b: 0 = Kopfwippen aus
     kCaregiverHireCost = (int)luaCfgNum("betreuer_kosten", 0, 100000, kCaregiverHireCost);
     kAssignCost = (int)luaCfgNum("zuweisungs_kosten", 0, 100000, kAssignCost);
     cfgIncomePerResident = (int)luaCfgNum("wochengeld_pro_bewohner", 0, 1000, cfgIncomePerResident);
@@ -24866,6 +25039,7 @@ static void subDoBlackout() {
     int kitchen = (rand() % 2) == 0 ? 1 : 0;
     playerX = kitchen ? kTagesX[2] : kTagesX[5];
     playerY = kitchen ? kTagesY[2] : kTagesY[5];
+    g527.vx = g527.vy = 0.0f; g527.lx = playerX; g527.ly = playerY; g527.init = 1; // 527-H1: Nah-Teleport (Blackout) loescht Resttempo
     if (drivingBulli) { drivingBulli = false; bulliSpeed = 0.0f; }
     dayClock += 60.0f * (24.0f / cfgDaySeconds);
     if (dayClock >= 24.0f) dayClock -= 24.0f;
@@ -25520,6 +25694,7 @@ static void updateGame(float dt, float elapsed) {
         if(pressed & (uint32)sk::PADCROSS) audioTone(1);
         hideViewModels();
         updateMainMenu(pressed);
+        g527.vx = g527.vy = g527.yawRate = g527.pitchRate = 0.0f; // 527-H1: Freeze loescht Traegheit/Blickraten (FOV rampt beim Resume zurueck)
         return;
     }
     if (intro479>0) {
@@ -25626,6 +25801,7 @@ static void updateGame(float dt, float elapsed) {
             printf("pause closed\n");
             fflush(stdout);
         }
+        g527.vx = g527.vy = g527.yawRate = g527.pitchRate = 0.0f; // 527-H1: Freeze loescht Traegheit/Blickraten (FOV rampt beim Resume zurueck)
         return;
     }
     gameClock += dt;
@@ -25731,6 +25907,7 @@ static void updateGame(float dt, float elapsed) {
             if (complaintCount > 0) openComplaintBanner();
             else flushPending();
         }
+        g527.vx = g527.vy = g527.yawRate = g527.pitchRate = 0.0f; // 527-H1: Freeze loescht Traegheit/Blickraten (FOV rampt beim Resume zurueck)
         return; // mandatory message first, then play on
     }
     if (taxSoft518bc) { // 518c: weicher Steuerdialog: Eingabe ans Fenster, Welt laeuft weiter (Figur steht via jumpBound)
@@ -25968,18 +26145,30 @@ static void updateGame(float dt, float elapsed) {
     // down. Centered stick (righty == 0 after the deadzone) holds
     // the pitch calmly; the clamp prevents flipping over.
     {   // 518a: 3. Person = freie Schulterkamera (rechter Stick dreht nur die
-        // Kamera, die Figur bleibt stehen); Ego und Bulli bleiben unveraendert.
+        // Kamera, die Figur bleibt stehen); 527: Umsehen mit weicher Kurve,
+        // eigenen Raten (Ego 105, 3. Person 100 Grad/s) und leichter
+        // Glaettung. Die Totzone (20 % radial) liefert directPadPair;
+        // h527Curve gibt den weichen Anfang.
+        float yawMax527 = thirdPerson ? k527ThirdYawRad : k527EgoYawRad;
         float keyYaw518 = 0.0f;
-        if (sk::keys[sk::KEY_LEFT]) keyYaw518 += 1.9f;
-        if (sk::keys[sk::KEY_RIGHT]) keyYaw518 -= 1.9f;
+        if (sk::keys[sk::KEY_LEFT]) keyYaw518 += yawMax527;
+        if (sk::keys[sk::KEY_RIGHT]) keyYaw518 -= yawMax527;
+        float tgtYawRate527 = -h527Curve(sk::pad.rightx) * yawMax527 + keyYaw518;
+        if (tgtYawRate527 > yawMax527) tgtYawRate527 = yawMax527; // 527b W1: Stick+Pfeil gleiche Richtung nicht doppelt
+        if (tgtYawRate527 < -yawMax527) tgtYawRate527 = -yawMax527;
+        if (drivingBulli) { g527.yawRate = 0.0f; g527.pitchRate = 0.0f; }
+        else g527.yawRate = h527SmoothRate(g527.yawRate, tgtYawRate527, dt, k527LookSmoothRate);
         float pyaw518 = playerYaw;
-        h518SyncCam(&g518Cam, playerX, playerY, playerYaw, sk::pad.rightx,
-                    keyYaw518, dt, thirdPerson ? 1 : 0, drivingBulli ? 1 : 0,
-                    aiming ? 1 : 0, &pyaw518); // aiming = Wert vom Vorjahr-Frame
+        h518SyncCam(&g518Cam, playerX, playerY, playerYaw, -g527.yawRate * 0.5f,
+                    0.0f, dt, thirdPerson ? 1 : 0, drivingBulli ? 1 : 0,
+                    aiming ? 1 : 0, &pyaw518); // aiming = Vorjahr; -Rate/2 ersetzt rightx (Sync: yaw -= rightx*2*dt)
         playerYaw = pyaw518;
     }
     if (!drivingBulli) {
-        viewPitch -= sk::pad.righty * 1.7f * dt;
+        float pitchMax527 = thirdPerson ? k527ThirdPitchRad : k527EgoPitchRad; // 527: vertikal 70 Grad/s
+        float tgtPitchRate527 = h527Curve(sk::pad.righty) * pitchMax527;
+        g527.pitchRate = h527SmoothRate(g527.pitchRate, tgtPitchRate527, dt, k527LookSmoothRate);
+        viewPitch -= g527.pitchRate * dt; // 527: geglaettet statt 1,7 rad/s linear
         viewPitch = clampf(viewPitch, -kPitchMax, kPitchMax);
     } else {
         viewPitch = -0.06f; // Verfolgerkamera faellt auf computeCameraPos (Bulli-Zweig)
@@ -26179,24 +26368,56 @@ static void updateGame(float dt, float elapsed) {
     if (!sprinting && stamina > stamBefore518) { float subRegenF = subSt.fatigueT > 0.0f ? 0.65f : (subSt.smokeT > 0.0f ? 0.8f : 1.0f); stamina = stamBefore518 + (stamina - stamBefore518) * subRegenF; } // SUBSTANCE: Kippe/Kette daempft Ausdauer-Regen
     float pStepX = 0.0f, pStepY = 0.0f;
     float startX481 = playerX, startY481 = playerY; // 392-WAND HOOK: Laufschritt fuer Teilschritte unten
-    if (moving && !drivingBulli && entering489<0) {
-        float mvYaw518 = thirdPerson ? h518CamYaw(playerYaw) : playerYaw; // 518a: kamerarelativ laufen
-        float c = cosf(mvYaw518), s = sinf(mvYaw518);
-        float spd = sprinting ? cfgSprintTempo : cfgWalkTempo; // ruhiges Tempo zu Fuss (CFG lauf_tempo/sprint_tempo)
-        if (sprinting && subSt.smokeT > 0.0f) spd *= 0.9f; // SUBSTANCE: Kippe -10% Sprint
-        if (sprinting && subSt.hangoverT > 0.0f && spd > 4.4f) spd = 4.4f; // SUBSTANCE: Kater-Sprintdeckel 4,4
-        if (playerBunnyBoostT > 0.0f) // Bunny-Hop-Kette: Tempo faellt nicht auf dem Boden ein
-            spd *= 1.0f + 0.12f * (float)playerBunnyChain;
-        // forward (c, s), right (s, -c) wie der Renderer (viewRight):
-        // Stick rechts (strafe > 0) muss bildschirmrechts laufen.
-        pStepX = (c * fwd + s * strafe) * spd * dt;
-        pStepY = (s * fwd - c * strafe) * spd * dt;
-        if (subStageNow() >= 3) { pStepX += sinf(gameClock * 11.0f) * 0.12f * spd * dt; pStepY += cosf(gameClock * 9.0f) * 0.12f * spd * dt; } // SUBSTANCE: Steuerungsrauschen Stufe 3+
-        if (subStageNow() >= 2) { float lat518 = sinf(gameClock * 0.8f) * 0.3f * dt; pStepX += s * lat518; pStepY += -c * lat518; } // SUBSTANCE: Laufdrift 0,3 m/s
-        if (pStepX * pStepX + pStepY * pStepY > 0.00000001f) // 518a: Figur dreht weich zur Laufrichtung
-            playerYaw = h518TurnToward(playerYaw, atan2f(pStepY, pStepX), dt, 9.0f);
-        playerX += pStepX;
-        playerY += pStepY;
+    {   // 527: Traegheit statt Soforttempo. Zieltempo aus dem Stick-Betrag
+        // (halb = Gehen 1,5, voll = Joggen 3,0, L3 voll = Sprinten 6,0 m/s);
+        // die Ist-Geschwindigkeit naehert sich an (Anlauf 90 % in ~0,28 s,
+        // Bremsen 90 % in ~0,21 s): kein Sofortstopp, kein Eisrutschen.
+        if (drivingBulli || jumpBound || entering489>=0) {
+            g527.vx = 0.0f; g527.vy = 0.0f; // 527: kein Nachlaufen in Dialog/Fahrt/Einstieg
+        } else {
+            float mvYaw518 = thirdPerson ? h518CamYaw(playerYaw) : playerYaw; // 518a: kamerarelativ laufen
+            float c = cosf(mvYaw518), s = sinf(mvYaw518);
+            if (g527.init) { // 527: Teleport (>3 m seit letztem Frame) -> Tempo faellt weg
+                float tjx = playerX - g527.lx, tjy = playerY - g527.ly;
+                if (tjx*tjx + tjy*tjy > 9.0f) { g527.vx = 0.0f; g527.vy = 0.0f; }
+            }
+            float tgtSpd527 = h527TargetSpeed(len, sprinting ? 1 : 0, cfgWalkTempo, cfgSprintTempo);
+            tgtSpd527 *= h527DirFactor(fwd, strafe, len); // 527b: seitwaerts/rueckwaerts ~80 % vor dem Traegheitsschritt; Substanz-Deckel danach unveraendert
+            if (sprinting && subSt.smokeT > 0.0f) tgtSpd527 *= 0.9f; // SUBSTANCE: Kippe -10% Sprint (527-Merge V37)
+            if (sprinting && subSt.hangoverT > 0.0f && tgtSpd527 > 4.4f) tgtSpd527 = 4.4f; // SUBSTANCE: Kater-Sprintdeckel 4,4 (527-Merge V37)
+            if (playerBunnyBoostT > 0.0f) { // Bunny-Hop-Kette: kleiner Restbonus, Deckel 6,5
+                tgtSpd527 *= 1.0f + 0.06f * (float)playerBunnyChain;
+                if (tgtSpd527 > k527SprintMaxTempo) tgtSpd527 = k527SprintMaxTempo;
+            }
+            if (sprinting && subSt.hangoverT > 0.0f && tgtSpd527 > 4.4f) tgtSpd527 = 4.4f; // 527b W2: Kater-Deckel bleibt nach Bunny hart
+            float tx527 = 0.0f, ty527 = 0.0f;
+            if (moving && len > 0.0001f) { // forward (c, s), right (s, -c) wie der Renderer
+                float inv527 = 1.0f / len;
+                tx527 = (c * fwd + s * strafe) * inv527 * tgtSpd527;
+                ty527 = (s * fwd - c * strafe) * inv527 * tgtSpd527;
+            }
+            float curSpd527 = sqrtf(g527.vx*g527.vx + g527.vy*g527.vy);
+            float tgtTot527 = sqrtf(tx527*tx527 + ty527*ty527);
+            int brake527 = (!moving || tgtTot527 < curSpd527 * 0.98f) ? 1 : 0;
+            h527VelStep(&g527, tx527, ty527, dt, brake527);
+            pStepX = g527.vx * dt;
+            pStepY = g527.vy * dt;
+            float noiseBasis527 = len > 0.05f ? tgtSpd527 / len : tgtSpd527; // 527b W3: Rausch-Basis ohne Stick-Betrag (V37-Paritaet)
+            if (moving && subStageNow() >= 3) { pStepX += sinf(gameClock * 11.0f) * 0.12f * noiseBasis527 * dt; pStepY += cosf(gameClock * 9.0f) * 0.12f * noiseBasis527 * dt; } // SUBSTANCE: Steuerungsrauschen Stufe 3+ (527-Merge V37)
+            if (moving && subStageNow() >= 2) { float lat518 = sinf(gameClock * 0.8f) * 0.3f * dt; pStepX += s * lat518; pStepY += -c * lat518; } // SUBSTANCE: Laufdrift 0,3 m/s (527-Merge V37)
+            if (pStepX * pStepX + pStepY * pStepY > 0.00000001f) // 518a: Figur dreht weich zur Laufrichtung
+                playerYaw = h518TurnToward(playerYaw, atan2f(pStepY, pStepX), dt, 9.0f);
+            playerX += pStepX;
+            playerY += pStepY;
+        }
+        g527.lx = playerX; g527.ly = playerY; g527.init = 1; // 527: Basis fuer naechsten Frame
+    }
+    {   // 527: Sprint-FOV sanft +5 Grad, nur zu Fuss und nur bei echtem Tempo
+        float vel527 = sqrtf(g527.vx*g527.vx + g527.vy*g527.vy);
+        float tgtFov527 = (!drivingBulli && sprinting && vel527 > 3.5f) ? k527FovSprint : k527FovBase;
+        if (g527.fov < 1.0f) g527.fov = k527FovBase;
+        g527.fov = h527SmoothRate(g527.fov, tgtFov527, dt, 3.5f);
+        if (camera) camera->setFOV(g527.fov, 640.0f / 448.0f);
     }
     {   // Bewegungsnachweis fuer Pad-Tests (Emulator-Log/Screenshots)
         static float movedLogX = 0.0f, movedLogY = 0.0f;
@@ -26265,8 +26486,8 @@ static void updateGame(float dt, float elapsed) {
     }
     Actor481 *hero481 = actor481(playerMeshIdx);
     if (hero481) {
-        float dx = moving && !drivingBulli ? playerX-startX481 : 0;
-        float dy = moving && !drivingBulli ? playerY-startY481 : 0;
+        float dx = !drivingBulli ? playerX-startX481 : 0; // 527: Animationsdelta folgt auch dem Auslauf beim Bremsen
+        float dy = !drivingBulli ? playerY-startY481 : 0;
         advance481(hero481, dx, dy, playerYaw, cpuMeshes[playerMeshIdx].yaw,
                    dt, sprinting && moving ? 1 : 0, playerGrounded, 0);
         walkPhase = hero481->phase;
@@ -29189,7 +29410,7 @@ static void bxFloatBoot497(BxState *st) {
         g_bxCellCy[cell] = minY497 + half497;
         g_bxCellCzMid[cell] = (zlo497 + zhi497) * 0.5f;
         g_bxCellHz[cell] = (zhi497 - zlo497) * 0.5f;
-        g_bxCellLim2[cell] = lim497 * lim497;
+        g_bxCellLim2[cell] = (lim497 + 0.5f) * (lim497 + 0.5f); // 517c-HART1: Radiusgrenze um Reuse-Drift (<=0,5 m) geweitet, einzige Lesestelle in bxCollect497
         g_bxCellMaxDpl[cell] = bxTierMaxD(cmax497) + cmax497 + BX_PLANE_MARGIN;
         g_bxCellNear[cell] = -(cmax497 + BX_PLANE_MARGIN);
         g_bxCellSideX[cell] = 1.27f * cmax497 + BX_PLANE_MARGIN;
@@ -29212,6 +29433,11 @@ static int bxCollect497(BxState *st,
     st->candGridNum = 0;
     st->candLargeNum = 0;
     bxQueryRange(st, camX, camY, &gx0, &gx1, &gy0, &gy1);
+    gx0--; gx1++; gy0--; gy1++; // 517c-HART1: Query-Fenster um 1 Zellring weiten (zellquantisiertes Fenster kann bei Drift <=0,5 m um einen Ring wandern)
+    if (gx0 < 0) gx0 = 0;
+    if (gy0 < 0) gy0 = 0;
+    if (gx1 >= BX_COLS) gx1 = BX_COLS - 1;
+    if (gy1 >= BX_CELLS / BX_COLS) gy1 = BX_CELLS / BX_COLS - 1;
     a2x = rx - 0.7711f * fx; a2y = ry - 0.7711f * fy; a2z = rz - 0.7711f * fz;
     a3x = -rx - 0.7711f * fx; a3y = -ry - 0.7711f * fy; a3z = -rz - 0.7711f * fz;
     a4x = ux - 0.5398f * fx; a4y = uy - 0.5398f * fy; a4z = uz - 0.5398f * fz;
@@ -29240,25 +29466,25 @@ static int bxCollect497(BxState *st,
             ctr = fx * ccx + fy * ccy + fz * ccz;
             ext = (fx < 0.0f ? -fx : fx) * 16.0f + (fy < 0.0f ? -fy : fy) * 16.0f +
                   (fz < 0.0f ? -fz : fz) * hz497;
-            if (ctr + ext < g_bxCellNear[cell]) continue;
-            if (ctr - ext > g_bxCellMaxDpl[cell]) continue;
+            if (ctr + ext < g_bxCellNear[cell] - 2.4f) continue; // 517c: Toleranzrand (s. bxReuse517c)
+            if (ctr - ext > g_bxCellMaxDpl[cell] + 2.4f) continue; // 517c
             // 4. Seiten-Ebenen
             ctr = a2x * ccx + a2y * ccy + a2z * ccz;
             ext = (a2x < 0.0f ? -a2x : a2x) * 16.0f + (a2y < 0.0f ? -a2y : a2y) * 16.0f +
                   (a2z < 0.0f ? -a2z : a2z) * hz497;
-            if (ctr - ext > g_bxCellSideX[cell]) continue;
+            if (ctr - ext > g_bxCellSideX[cell] + 4.3f) continue; // 517c: Toleranzrand
             ctr = a3x * ccx + a3y * ccy + a3z * ccz;
             ext = (a3x < 0.0f ? -a3x : a3x) * 16.0f + (a3y < 0.0f ? -a3y : a3y) * 16.0f +
                   (a3z < 0.0f ? -a3z : a3z) * hz497;
-            if (ctr - ext > g_bxCellSideX[cell]) continue;
+            if (ctr - ext > g_bxCellSideX[cell] + 4.3f) continue; // 517c
             ctr = a4x * ccx + a4y * ccy + a4z * ccz;
             ext = (a4x < 0.0f ? -a4x : a4x) * 16.0f + (a4y < 0.0f ? -a4y : a4y) * 16.0f +
                   (a4z < 0.0f ? -a4z : a4z) * hz497;
-            if (ctr - ext > g_bxCellSideY[cell]) continue;
+            if (ctr - ext > g_bxCellSideY[cell] + 4.3f) continue; // 517c
             ctr = a5x * ccx + a5y * ccy + a5z * ccz;
             ext = (a5x < 0.0f ? -a5x : a5x) * 16.0f + (a5y < 0.0f ? -a5y : a5y) * 16.0f +
                   (a5z < 0.0f ? -a5z : a5z) * hz497;
-            if (ctr - ext > g_bxCellSideY[cell]) continue;
+            if (ctr - ext > g_bxCellSideY[cell] + 4.3f) continue; // 517c
             begin = st->cellStart[cell];
             end = begin + st->cellCount[cell];
             for (k = begin; k < end; k++) {
@@ -29268,13 +29494,13 @@ static int bxCollect497(BxState *st,
                 dy = g_bxProxFy[k] - camY;
                 dz = g_bxProxFz[k] - camZ;
                 vz = dx * fx + dy * fy + dz * fz;
-                if (vz + rad497 < 0.12f - BX_PROX_EPS) continue;
-                if (vz - rad497 > g_bxProxTierD[k] + BX_PROX_EPS) continue;
+                if (vz + rad497 < 0.12f - BX_PROX_EPS - 1.9f) continue; // 517c: Toleranzrand
+                if (vz - rad497 > g_bxProxTierD[k] + BX_PROX_EPS + 1.9f) continue; // 517c
                 vx = dx * rx + dy * ry + dz * rz;
-                if (fabsf(vx) > vz * 0.7711f + rad497 * 1.27f + BX_PROX_SIDE_EPS)
+                if (fabsf(vx) > vz * 0.7711f + rad497 * 1.27f + BX_PROX_SIDE_EPS + 3.4f) // 517c
                     continue;
                 vy = dx * ux + dy * uy + dz * uz;
-                if (fabsf(vy) > vz * 0.5398f + rad497 * 1.14f + BX_PROX_SIDE_EPS)
+                if (fabsf(vy) > vz * 0.5398f + rad497 * 1.14f + BX_PROX_SIDE_EPS + 3.4f) // 517c
                     continue;
                 if (st->candGridNum < BX_MAX_BOXES)
                     st->candGrid[st->candGridNum++] = (unsigned short)k;
@@ -29296,6 +29522,57 @@ static int bxCollect497(BxState *st,
     st->candCam[10] = uy; st->candCam[11] = uz;
     st->candValid = 1;
     return 1;
+}
+
+// 517c: Toleranz-Wiederverwendung der Kandidatenliste statt
+// Neusammlung bei jeder Kamerabewegung. Die Liste stammt aus
+// bxCollect497 mit den dort geweiteten Raendern (Zelle Tiefe
+// +2,4 m / Seite +4,3 m, Box Tiefe +1,9 m / Seite +3,4 m) und
+// enthaelt damit jede Box, die von einer Kamera mit Augen-
+// Drift <= 0,5 m und Achsen-Dot >= 0,99999 (Drehwinkel
+// <= ~0,0055 rad) sichtbar waere. Herleitung: ein Punkt
+// verschiebt sich in View-Koordinaten um <= 0,5 m + L*0,0055
+// (sichtbare Boxen L <= 250 m, Zellenmittelpunkte <= 342 m);
+// der Tiefentest aendert sich um <= diese Verschiebung, der
+// Seitentest um <= Verschiebung*(1+0,7711) bzw. *(1+0,5398).
+// 517c-HART1: auch der Lim2-Radiustest beim Sammeln ist um die
+// Drift (lim+0,5 m, in bxFloatBoot497) und das zellquantisierte
+// Query-Fenster um einen Zellring geweitet; sonstige Tore exakt.
+// Sichtpruefung/Emit je Kandidat bleiben exakt je Bild;
+// die Large-Liste testet der Aufrufer je Bild neu exakt.
+static bool bxReuse517c(const BxState *st,
+                        float camX, float camY, float camZ,
+                        float fx, float fy, float fz,
+                        float rx, float ry, float rz,
+                        float ux, float uy, float uz) {
+    float dx, dy, dz, dot;
+    if (!st || !st->ready || !st->candValid || !g_bxFloatOk) return false;
+    dx = camX - st->candCam[0];
+    dy = camY - st->candCam[1];
+    dz = camZ - st->candCam[2];
+    if (!(dx * dx + dy * dy + dz * dz <= 0.25f)) return false;
+    dot = fx * st->candCam[3] + fy * st->candCam[4] + fz * st->candCam[5];
+    if (!(dot >= 0.99999f)) return false;
+    dot = rx * st->candCam[6] + ry * st->candCam[7] + rz * st->candCam[8];
+    if (!(dot >= 0.99999f)) return false;
+    dot = ux * st->candCam[9] + uy * st->candCam[10] + uz * st->candCam[11];
+    if (!(dot >= 0.99999f)) return false;
+    return true;
+}
+static void bxLargeRebuild517c(BxState *st,
+                               float camX, float camY, float camZ,
+                               float fx, float fy, float fz,
+                               float rx, float ry, float rz,
+                               float ux, float uy, float uz) {
+    int k;
+    st->candLargeNum = 0;
+    for (k = 0; k < st->numLarge; k++) {
+        if (!bxLargeVisible(st, k, camX, camY, camZ,
+                            fx, fy, fz, rx, ry, rz, ux, uy, uz))
+            continue;
+        if (st->candLargeNum < BX_MAX_LARGE)
+            st->candLarge[st->candLargeNum++] = (unsigned short)k;
+    }
 }
 
 static BxState g_bxState;
@@ -36836,11 +37113,22 @@ static void renderFrame() {
         }
         if (g_bxState.ready) { // GTA-PS2-BOX-SPATIAL-TURBO HOOK: Raumgitter v3 plus Kandidaten-Cache (bxCollectCandidates/bxCacheMatches): bei identischer Kamera (stationaerer Messfall) Zell-/Prox-/Large-Tests aus der Liste spielen statt wiederholen; danach unveraendert cpuBoxVisible/emitCpuBox je Kandidat in gleicher Reihenfolge
             int k2;
-            if (!bxCacheMatches(&g_bxState, viewEye[0], viewEye[1], viewEye[2],
+            bool bxHit517c = bxCacheMatches(&g_bxState, viewEye[0], viewEye[1], viewEye[2],
                                 viewFwd[0], viewFwd[1], viewFwd[2],
                                 viewRight[0], viewRight[1], viewRight[2],
-                                viewUp[0], viewUp[1], viewUp[2]))
+                                viewUp[0], viewUp[1], viewUp[2]) != 0;
+            bool bxTol517c = false;
+            if (!bxHit517c && bxReuse517c(&g_bxState, viewEye[0], viewEye[1], viewEye[2],
+                                viewFwd[0], viewFwd[1], viewFwd[2],
+                                viewRight[0], viewRight[1], viewRight[2],
+                                viewUp[0], viewUp[1], viewUp[2])) { bxHit517c = true; bxTol517c = true; }
+            if (!bxHit517c)
                 bxCollect497(&g_bxState, viewEye[0], viewEye[1], viewEye[2], // 497-COLLECT: gleiche Listen wie bxCollectCandidates
+                                viewFwd[0], viewFwd[1], viewFwd[2],
+                                viewRight[0], viewRight[1], viewRight[2],
+                                viewUp[0], viewUp[1], viewUp[2]);
+            else if (bxTol517c) // 517c: Grid-Liste gilt weiter, Large-Liste exakt je Bild neu
+                bxLargeRebuild517c(&g_bxState, viewEye[0], viewEye[1], viewEye[2],
                                 viewFwd[0], viewFwd[1], viewFwd[2],
                                 viewRight[0], viewRight[1], viewRight[2],
                                 viewUp[0], viewUp[1], viewUp[2]);
@@ -36947,10 +37235,32 @@ static void renderFrame() {
             while (j >= 0 && charVz[j] > kv) { charIdx[j+1] = charIdx[j]; charVz[j+1] = charVz[j]; j--; }
             charIdx[j+1] = ki; charVz[j+1] = kv;
         }
-        for (int i = 1; i < nNear; i++) {
-            int ki = nearIdx[i]; float kv = nearVz[i]; int j = i - 1;
-            while (j >= 0 && nearVz[j] > kv) { nearIdx[j+1] = nearIdx[j]; nearVz[j+1] = nearVz[j]; j--; }
-            nearIdx[j+1] = ki; nearVz[j+1] = kv;
+        // 517c: Nah-Liste wie die Ferne (517) mit stabilem Radix-Sort
+        // (2x8 Bit) statt Einfuege-Sort O(n^2); Schluessel vz*16
+        // (1/16-m-Quantisierung, geklemmt), stabile Reihenfolge
+        // innerhalb eines Schluessels wie beim Einfuege-Sort.
+        {
+            static int nearTmpIdx517c[1024];
+            static float nearTmpVz517c[1024];
+            static int nearCnt517c[256];
+            int pass517c;
+            for (pass517c = 0; pass517c < 2; pass517c++) {
+                int i517c, sum517c = 0;
+                memset(nearCnt517c, 0, sizeof(nearCnt517c));
+                for (i517c = 0; i517c < nNear; i517c++) {
+                    float kf517c = (pass517c == 0 ? nearVz[i517c] : nearTmpVz517c[i517c]) * 16.0f;
+                    int key517c = kf517c <= 0.0f ? 0 : (kf517c >= 65535.0f ? 65535 : (int)kf517c);
+                    nearCnt517c[(key517c >> (pass517c * 8)) & 255]++;
+                }
+                for (i517c = 0; i517c < 256; i517c++) { int c517c = nearCnt517c[i517c]; nearCnt517c[i517c] = sum517c; sum517c += c517c; }
+                for (i517c = 0; i517c < nNear; i517c++) {
+                    float kf517c = (pass517c == 0 ? nearVz[i517c] : nearTmpVz517c[i517c]) * 16.0f;
+                    int key517c = kf517c <= 0.0f ? 0 : (kf517c >= 65535.0f ? 65535 : (int)kf517c);
+                    int dst517c = nearCnt517c[(key517c >> (pass517c * 8)) & 255]++;
+                    if (pass517c == 0) { nearTmpIdx517c[dst517c] = nearIdx[i517c]; nearTmpVz517c[dst517c] = nearVz[i517c]; }
+                    else { nearIdx[dst517c] = nearTmpIdx517c[i517c]; nearVz[dst517c] = nearTmpVz517c[i517c]; }
+                }
+            }
         }
         // 360-sichtbudget: auch die Ferne nach Tiefe sortieren (wie
         // near oben), damit bei vollem Puffer die naechsten Gebaeude
