@@ -21,11 +21,13 @@ static long long adpBlocks495(FILE *f, int ch) {
     fseek(f, 0, SEEK_END); long sz = ftell(f); fseek(f, cur, SEEK_SET);
     return sz > 16 ? (sz - 16) / (16 * ch) : 0;
 }
+// 495e: Z-Praefix - die IOP-cdfs-Verzeichnissuche findet die Boot-ELF
+// (SLES_999.99) sonst hinter 390 Root-Dateien nicht (open fail).
 static void radioName495(char *out, int station, int track) {
-    snprintf(out, 24, "R%d%04d.ADP", station, track);
+    snprintf(out, 24, "ZR%d%04d.ADP", station, track);
 }
 static void ambName495(char *out, int sender) {
-    snprintf(out, 24, "A%d0000.ADP", sender);
+    snprintf(out, 24, "ZA%d0000.ADP", sender);
 }
 
 // ---------------- Umgebung: EE-Ring (Stimme 18) ----------------
