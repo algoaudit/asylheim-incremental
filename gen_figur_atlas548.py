@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 """548 Figur-Atlas (W2.2a): 128x128 PSMT8-Luminanz-Atlas + UVs fuer
 MESH_CHAR_FULL (283 Verts, 470 Tris, Geometrie unveraendert).
-Urspruenglich 256x128 PSMT4 geplant; die 16er-CLUT wurde von der GS
-falsch gelesen (helle Indizes auf schwarzen Eintraegen) -> bewährter
-PSMT8-Pfad (539a), gleiches Layout horizontal halbiert, 256 Grauwerte.
+Verlauf: 256x128 PSMT4 (1. Versuch) -> schwarze Silhouetten;
+128x128 PSMT8 (2. Stand, 9 Seiten) -> 128x128 PSMT4 (jetzt):
+gleiche Texelzahl wie PSMT8-Stand, 16 Grauwerte, 8192 B Indizes
+= 4 Daten-Seiten + 1 CLUT-Seite = 5 Seiten gesamt.
 
 Atlas ist reine Helligkeits-Detailkarte (weiss = unveraendert): Die
 Dreiecksfarben/Tönung des Meshes bleiben die Materialfarbe, der Atlas
@@ -142,27 +143,28 @@ for (u0, u1) in ((192, 224), (224, 256)):
     lum[121:128, u0:u1] = 1.0                                # Hand: Hautton rein
     lum[124, u0:u1] *= 0.90; lum[126, u0:u1] *= 0.90         # Fingerlinien-Andeutung
 
-# Auf 128x128 PSMT8: horizontal halbiert (Box-Mittel), 256 Grauwerte.
+# Auf 128x128 PSMT4: horizontal halbiert (Box-Mittel), dann 16 Grauwerte.
 lum128 = 0.5 * (lum[:, 0::2] + lum[:, 1::2])
-idx = np.clip(np.rint(lum128 * 255), 0, 255).astype(np.uint8)
+idx = np.clip(np.rint(lum128 * 15), 0, 15).astype(np.uint8)
 UVF = [(clamp(round(u / 2), 0, 127), v) for (u, v) in UV]
 print("atlas idx min/max/mean:", idx.min(), idx.max(), round(float(idx.mean()), 2))
-print("dunkle Texel (<64):", int((idx < 64).sum()), "von", idx.size)
-packed = idx.tobytes()
-assert len(packed) == 128 * 128
+print("dunkle Texel (<4):", int((idx < 4).sum()), "von", idx.size)
+packed = (idx[:, 0::2] | (idx[:, 1::2] << 4)).astype(np.uint8).tobytes()
+assert len(packed) == 128 * 128 // 2
 
 def emit_header(path):
     out = []
-    out.append("/* figur_atlas548_embedded.h - 548 Figur-Atlas 128x128 PSMT8")
+    out.append("/* figur_atlas548_embedded.h - 548 Figur-Atlas 128x128 PSMT4")
     out.append("   (Luminanz-Graurampe, Gen. gen_figur_atlas548.py).")
-    out.append("   kFigur548Pal: 256 Grauwerte idx (RGB). kFigur548Idx:")
-    out.append("   8-Bit-Indizes, Row-major.")
+    out.append("   kFigur548Pal: 16 Grauwerte idx*17 (RGB). kFigur548Idx:")
+    out.append("   gepackte 4-Bit-Indizes, Row-major, gerade x = Lo-Nibble.")
     out.append("   g_figUv548: UV-Texel je Vertex von MESH_CHAR_FULL (283). */")
     out.append("#ifndef FIGUR_ATLAS548_EMBEDDED_H")
     out.append("#define FIGUR_ATLAS548_EMBEDDED_H")
-    out.append("static const unsigned char kFigur548Pal[768] = {")
-    for i in range(256):
-        out.append(f"    {i},{i},{i}," + ("" if i % 8 < 7 else ""))
+    out.append("static const unsigned char kFigur548Pal[48] = {")
+    for i in range(16):
+        g = i * 17
+        out.append(f"    {g},{g},{g}," + ("" if i % 8 < 7 else ""))
     out.append("};")
     out.append("static const unsigned char kFigur548Idx[16384] = {")
     for r0 in range(0, len(packed), 24):
@@ -179,14 +181,14 @@ def emit_header(path):
 emit_header(OUT_H)
 
 # ---- Vorschau: Atlas + Figur-Ortho mit Textur (Zentroid-Sample) ----
-gray = idx
+gray = (idx * 17).astype(np.uint8)
 img = Image.fromarray(np.repeat(gray[:, :, None], 3, 2), "RGB").resize((512, 512), Image.NEAREST)
 img.save(PRE + r"\atlas548.png")
 
 def tri_lum(t):
     cu = sum(UVF[t[k]-voff][0] for k in range(3)) / 3
     cv = sum(UVF[t[k]-voff][1] for k in range(3)) / 3
-    return float(idx[int(round(cv)), int(round(cu))]) / 255
+    return float(idx[int(round(cv)), int(round(cu))]) / 15
 
 def render(name, proj, Wd=520, Hd=720):
     im = Image.new("RGB", (Wd, Hd), (24, 24, 28)); dr = ImageDraw.Draw(im)

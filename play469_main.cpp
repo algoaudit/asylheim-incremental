@@ -390,7 +390,7 @@ static int hpcmSkipBlock(HpcmDec *d) {
 #endif /* HPC1_H */
 //397-CODEC-END
 #include "wandbild_pal8_embedded.h" // 539a: Wandbild PAL8 1024x256, affine Rampe (gen_wandbild_pal8.py)
-#include "figur_atlas548_embedded.h" // 548: Figur-Atlas 128x128 PSMT8 + UVs (gen_figur_atlas548.py)
+#include "figur_atlas548_embedded.h" // 548: Figur-Atlas 128x128 PSMT4 + UVs (gen_figur_atlas548.py)
 #include "p486_font.h"
 #include "feat_518g2.h" // 518g2 HOOK: Fussgaenger weichen Fahrzeugen aus
 #include "feat_518g1.h" // 518g1 HOOK: Fahrkamera weiches Nachziehen + Orbit
@@ -35321,7 +35321,7 @@ static int tex502Upload(Tex502Desc *d) {
                                            draw_log2(d->h), 1, 0,
                                            clutAddr >> 6, 0, 0, 0, 1);
         bytes = d->w * d->h + 1024;
-    } else if (d->gsPsm == GS_PSM_4) { // 548: PSMT4 direkt + 16er-CLUT (CSM=0, natuerliche Reihenfolge wie PSMT8 oben)
+    } else if (d->gsPsm == GS_PSM_4) { // 548: PSMT4 direkt + 16er-CLUT als 8x2-Bild wie librw PAL4 (CSM=0; 16x16 wie PSMT8 las die GS fuer 4-Bit falsch)
         const unsigned char *pal, *idx;
         unsigned int clutAddr = base; // CLUT-Seite zuerst (4-Seiten-align)
         unsigned int idxAddr = base + TEX502_PAGE_WORDS;
@@ -35330,7 +35330,7 @@ static int tex502Upload(Tex502Desc *d) {
         tex502PackClut(d);
         {
             qword_t *q = texUpPkt;
-            q = draw_texture_transfer(q, tex502Clut, 16, 16, GS_PSM_32,
+            q = draw_texture_transfer(q, tex502Clut, 8, 2, GS_PSM_32,
                                       clutAddr, 64);
             tex502SendPkt(q);
         }
@@ -35525,8 +35525,8 @@ static void tex502RegisterBase(void) {
 #endif
     tex502RegisterPal(TEX_LEAF519, 64, 64, (const unsigned char *)kLeaf519Pal, 16, 3,
                       kLeaf519Idx, TEX502_PAL_PSM, 0); // 519a Blatt (4 Bit, 502-Cache)
-    tex502RegisterPal(TEX_FIGUR548, 128, 128, (const unsigned char *)kFigur548Pal, 256, 3,
-                      kFigur548Idx, GS_PSM_8, 1); // 548: Figur-Atlas PSMT8 gepinnt (8 Daten- + 1 CLUT-Seite; PSMT4-CLUT las die GS falsch)
+    tex502RegisterPal(TEX_FIGUR548, 128, 128, (const unsigned char *)kFigur548Pal, 16, 3,
+                      kFigur548Idx, GS_PSM_4, 1); // 548: Figur-Atlas PSMT4 gepinnt (4 Daten- + 1 CLUT-Seite = 5)
 }
 static void tex502Init(unsigned int fbAddrWords) {
     for (int i = 0; i < TEX502_MAXDESC; i++) {
