@@ -938,6 +938,7 @@ static void addSignQuad(int slot, float x, float y, float z,
 }
 
 static unsigned char labWall482[MAX_CPU_BOXES]; // LABH: FrameLab522-Wandboxen, shape482-Ausnahme s.u.
+static unsigned char d4Wall482[MAX_CPU_BOXES]; // 522d4-A4: vor appendCpuBox wie labWall482
 static int appendCpuBox(const float *cen, const float *ax0, const float *ax1,
                         const float *ax2, float hx, float hy, float hz,
                         float czoff, RGBA col) {
@@ -970,7 +971,8 @@ static int appendCpuBox(const float *cen, const float *ax0, const float *ax1,
     b->rad = sqrtf(hx * hx + hy * hy + hz * hz);
     b->sec = secIndexOf(cen[0], cen[1]);
     b->secSt = 0;
-    labWall482[numCpuBoxes] = 0; // LABH-A5: neue Box ohne Wandmarkierung
+    labWall482[numCpuBoxes] = 0;
+    d4Wall482[numCpuBoxes] = 0; // 522d4-A4 // LABH-A5: neue Box ohne Wandmarkierung
     lastCpuBoxIdx = numCpuBoxes;
     return numCpuBoxes++;
 }
@@ -1656,7 +1658,7 @@ static bool s_pakActive408 = false; // 408-STREAM: Episode laeuft (Fenster noch 
 // Separate heads keep live colliders intact until the graphics commit.
 static int dressFirst482, dressEnd482;
 static unsigned char oriented482[MAX_WALL_COLS];
-static unsigned char d4Wall482[MAX_CPU_BOXES]; // 522d4: Wand-CpuBoxen ohne WallCol sperren (LAB-h-Muster)
+// d4Wall482: Deklaration steht vor appendCpuBox (522d4-A4)
 // labWall482: Deklaration steht bei appendCpuBox (LABH-Zweig, V48)
 struct Shape482 { float x,y,c,s,hx,hy; };
 static short next482[MAX_CPU_BOXES+MAX_CPU_MESHES], head482[2][1025];
@@ -11456,33 +11458,33 @@ static void buildBahnhof522d4(const VillageBuilding *b) {
     bn = f.box(3.2f, 0.5f, 0, 2.0f, 0.55f, 0.55f, makeColor(140, 120, 92), TEX_WOOD, TEX_WOOD, 0, 0);
     if (bn >= 0) d4Wall482[bn] = 1;
     f.box(3.2f, 0.22f, 0.55f, 2.0f, 0.10f, 0.5f, makeColor(140, 120, 92), TEX_WOOD, TEX_WOOD, 0, 0);
-    f.box(0, -D * 0.5f + 0.24f, 0.95f, 3.0f, 0.1f, 1.2f, makeColor(248, 248, 244), -1, -1, 0, 0);
-    f.box(0, D * 0.5f - 0.28f, 2.15f, 0.7f, 0.1f, 0.7f, makeColor(255, 214, 140), -1, -1, 0, 1);
+    f.box(3.2f, -D * 0.5f + 0.24f, 0.95f, 3.0f, 0.1f, 1.2f, makeColor(248, 248, 244), -1, -1, 0, 0); // 522d4-A2: aus West-Tuer-Achse
+    f.box(-3.2f, D * 0.5f - 0.28f, 2.15f, 0.7f, 0.1f, 0.7f, makeColor(255, 214, 140), -1, -1, 0, 1); // 522d4-A2: aus Ost-Tuer-Achse
     // Zugang West: Vorplatz + Weg zur Strasse (DOP-Pfad).
     f.box(0, -D * 0.5f - 2.8f, -0.06f, 9.0f, 4.5f, 0.10f, makeColor(168, 160, 140), TEX_STONE, -1, 4, 0);
     Frame522d4 weg(316.0f, -409.3f, -0.12f);
     weg.box(0, 0, -0.06f, 28.0f, 2.2f, 0.10f, makeColor(168, 160, 140), TEX_STONE, -1, 4, 0);
-    // Bahnsteig HES-04: 67,7 m laengs Gleis, Oberkante 0,75 m.
+    // Bahnsteig HES-04: 67,7 m laengs Gleis, Oberkante 0,25 m (begehbar, Review-A1).
     Frame522d4 st(342.0f, -400.3f, -1.578f);
-    st.box(0, 0, -0.02f, 67.7f, 2.6f, 0.77f, makeColor(150, 146, 138), TEX_STONE, -1, 0, 0);
-    st.box(0, 1.02f, 0.75f, 67.7f, 0.35f, 0.03f, makeColor(240, 240, 238), -1, -1, 0, 0);
-    st.box(35.6f, 0, -0.02f, 3.6f, 2.6f, 0.37f, makeColor(150, 146, 138), TEX_STONE, -1, 0, 0); // Rampe Sued
+    st.box(0, 0, -0.02f, 67.7f, 2.6f, 0.27f, makeColor(150, 146, 138), TEX_STONE, -1, 0, 0);
+    st.box(0, 1.02f, 0.25f, 67.7f, 0.35f, 0.03f, makeColor(240, 240, 238), -1, -1, 0, 0);
+    st.box(35.6f, 0, -0.02f, 3.6f, 2.6f, 0.14f, makeColor(150, 146, 138), TEX_STONE, -1, 0, 0); // Rampe Sued
     // Wartehalle bei HES-02: 4 Pfosten + Dach + Bank (Ersatz p54-alt).
     for (int i2 = 0; i2 < 4; i2++) {
         float uu = (i2 & 1) ? 4.5f : -4.5f, vv = (i2 & 2) ? 0.95f : -0.95f;
-        int pn = st.box(uu, vv, 0.75f, 0.14f, 0.14f, 2.4f, makeColor(92, 96, 100), -1, -1, 0, 0);
+        int pn = st.box(uu, vv, 0.25f, 0.14f, 0.14f, 2.9f, makeColor(92, 96, 100), -1, -1, 0, 0);
         if (pn >= 0) d4Wall482[pn] = 1;
         // Pfosten-Kollision markiert
     }
     st.box(0, 0, 3.15f, 10.2f, 2.7f, 0.14f, makeColor(116, 122, 134), TEX_ROOF, TEX_METAL, 0, 0);
     float wx2, wy2; st.pt(0.0f, -0.6f, wx2, wy2);
-    addMeshInst(MESH_BENCH, wx2, wy2, 0.75f, ANG, 1.9f, 1.9f, 1.1f, 165, 140, 105, 58.0f);
+    addMeshInst(MESH_BENCH, wx2, wy2, 0.25f, ANG, 1.9f, 1.9f, 1.1f, 165, 140, 105, 58.0f);
     // Haltepunkt-Stele HES-02 mit Stationsschild beidseitig.
-    addBox(341.0f, -395.5f, 0.75f, 0.12f, 0.12f, 2.6f, makeColor(92, 96, 100));
+    addBox(341.0f, -395.5f, 0.25f, 0.12f, 0.12f, 2.9f, makeColor(92, 96, 100));
     if (lastCpuBoxIdx >= 0 && lastCpuBoxIdx < MAX_CPU_BOXES) d4Wall482[lastCpuBoxIdx] = 1; // Stele markiert
-    addBox(341.0f, -395.5f, 2.55f, 0.10f, 1.7f, 0.55f, makeColor(23, 58, 107));
-    addSignQuad(20, 341.06f, -395.5f, 2.83f, 1.5f, 0.32f, 1.57080f);
-    addSignQuad(20, 340.94f, -395.5f, 2.83f, 1.5f, 0.32f, -1.57080f);
+    addBox(341.0f, -395.5f, 2.45f, 0.10f, 1.7f, 0.55f, makeColor(23, 58, 107));
+    addSignQuad(20, 341.06f, -395.5f, 2.73f, 1.5f, 0.32f, 1.57080f);
+    addSignQuad(20, 340.94f, -395.5f, 2.73f, 1.5f, 0.32f, -1.57080f);
 }
 
 static void buildVillageBuilding(const VillageBuilding *b) {
@@ -18865,25 +18867,7 @@ static void buildVillage() {
     // 522d2+522d3: alter Kirchenweg (40,-39.9) und Schulweg (-47,-27.55) entfallen
     // - neue Wege an HES-01 (buildKirche522d2) und HES-10 (buildSchule522d3)
     // 522d4: Bahnhofsweg/Bahnsteig/Gleisbett am Kern-Altstand (50,-58) entfallen - Neubau HES-03/04 im Builder
-    addBoxTex(50.0f, -60.05f, 0.0f, 24.0f, 0.09f, 0.06f, makeColor(185, 190, 196), TEX_METAL, TEX_METAL); // 508 Schiene Nord
-    addBoxTex(50.0f, -60.95f, 0.0f, 24.0f, 0.09f, 0.06f, makeColor(185, 190, 196), TEX_METAL, TEX_METAL); // 508 Schiene Sued
-    for (int si2 = 0; si2 < 17; si2++)
-        addBoxTex(38.5f + (float)si2 * 1.45f, -60.5f, -0.02f, 0.32f, 1.7f, 0.05f, makeColor(165, 135, 95), TEX_WOOD, -1); // 508 Schwellen
-    addBoxTex(46.5f, -54.6f, 0, 0.14f, 0.14f, 2.3f, makeColor(120, 126, 132), TEX_METAL, TEX_METAL); // 508 Wartehaeuschen-Pfosten
-    addBoxTex(49.5f, -54.6f, 0, 0.14f, 0.14f, 2.3f, makeColor(120, 126, 132), TEX_METAL, TEX_METAL); // 508
-    addBoxTex(48.0f, -54.6f, 2.25f, 3.6f, 1.5f, 0.12f, makeColor(150, 160, 172), TEX_METAL, -1); // 508 Dach
-    addBoxTex(48.0f, -54.05f, 1.72f, 3.2f, 0.07f, 0.08f, makeColor(120, 126, 132), TEX_METAL, TEX_METAL); // 514 Rail oben
-    addBoxTex(48.0f, -54.05f, 0.45f, 3.2f, 0.07f, 0.08f, makeColor(120, 126, 132), TEX_METAL, TEX_METAL); // 514 Rail unten
-    addBoxTex(47.2f, -54.05f, 0.53f, 1.45f, 0.04f, 1.11f, makeColor(150, 190, 205), TEX_PLASTER, TEX_PLASTER); // 514 Glas links
-    addBoxTex(48.8f, -54.05f, 0.53f, 1.45f, 0.04f, 1.11f, makeColor(150, 190, 205), TEX_PLASTER, TEX_PLASTER); // 514 Glas rechts
-    addBoxTex(48.0f, -54.05f, 0.53f, 0.14f, 0.06f, 1.11f, makeColor(120, 126, 132), TEX_METAL, TEX_METAL); // 514 Mittelsteg
-    addBoxTex(48.0f, -54.10f, 0.68f, 1.15f, 0.03f, 0.80f, makeColor(238, 232, 215), TEX_PLASTER, TEX_PLASTER); // 514 Plakat
-    for (int sl508 = 0; sl508 < 3; sl508++) // 508 Banklatten statt Klotz
-        addBoxTex(48.0f, -54.85f + (float)sl508 * 0.13f, 0.45f, 2.8f, 0.09f, 0.06f, makeColor(205, 175, 130), TEX_WOOD, TEX_WOOD);
-    addBoxTex(46.9f, -54.72f, 0, 0.08f, 0.34f, 0.45f, makeColor(120, 100, 75), TEX_WOOD, TEX_WOOD); // 508 Bankbeine
-    addBoxTex(49.1f, -54.72f, 0, 0.08f, 0.34f, 0.45f, makeColor(120, 100, 75), TEX_WOOD, TEX_WOOD); // 508
-    addCollisionBox(46.5f, -54.6f, 0.35f, 0.35f);
-    addCollisionBox(49.5f, -54.6f, 0.35f, 0.35f);
+    // 522d4-A3: Schienen/Schwellen/Wartehaeuschen am Altort (50,-58) entfallen (Review); Gleis am Neubau spaeter eigenes Paket.
     {   // 508 Bushaltestellen: Metallpfosten/-dach, Holzlatten-Bank, Rueckwand
         static const float busXY[2][2] = {{-34.0f, -28.75f}, {34.0f, -35.15f}};
         for (int bi2 = 0; bi2 < 2; bi2++) {
