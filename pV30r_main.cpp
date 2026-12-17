@@ -7277,7 +7277,10 @@ static void tennisUpdate(float dt) {
             CpuMeshInst *mi = &cpuMeshes[gi];
             mi->x = tennisGroundX[i]; mi->y = tennisGroundY[i]; mi->z = 0.0f;
             mi->yaw = 0.7f * (float)i; mi->pitch = 0.4f * (float)i; mi->roll = 0.2f;
-            mi->hidden = tennisGroundTaken[i] ? 1 : 0;
+            // 529c2: Bodenball ueber 20 m nicht zeichnen (bei 68 mm < 2 px);
+            // billiger Distanztest vor dem Emit, kein Warten im Ruhezustand.
+            float gdx = tennisGroundX[i] - playerX, gdy = tennisGroundY[i] - playerY;
+            mi->hidden = (tennisGroundTaken[i] || gdx * gdx + gdy * gdy > 400.0f) ? 1 : 0;
         }
     }
     // Projektil-Mesh folgt dem Ball (Rotation aus dem Spin).
@@ -7290,7 +7293,9 @@ static void tennisUpdate(float dt) {
             mi->yaw = hsp > 0.01f ? atan2f(tennisProj.vy, tennisProj.vx) : 0.0f;
             mi->pitch = tennisProj.ang;
             mi->roll = 0.35f;
-            mi->hidden = 0;
+            // 529c2: fliegender/liegender Ball ueber 20 m nicht zeichnen.
+            float pdx = tennisProj.x - playerX, pdy = tennisProj.y - playerY;
+            mi->hidden = (pdx * pdx + pdy * pdy > 400.0f) ? 1 : 0;
         } else {
             mi->hidden = 1;
         }
