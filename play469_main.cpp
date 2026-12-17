@@ -3787,8 +3787,16 @@ static void requestOutcome482(Outcome482 reason) {
 static void policeHold482(bool nearOfficer,bool stationary,float dt) {
     float step482 = dt>0.10f?0.10f:dt; // wie bisher je Tick gedeckelt
     if(!nearOfficer || drivingBulli || notorietyStars<1 || gameState!=GS_PLAY) { custody482=0; custodyTouch482=0; }
-    else if(stationary) { custodyTouch482=0; if((custody482+=step482)>=3.0f) requestOutcome482(ARREST482); }
-    else { custody482=0; if((custodyTouch482+=step482)>=1.0f) requestOutcome482(ARREST482); }
+    else if(stationary) { custodyTouch482=0; if((custody482+=step482)>=3.0f) {
+#ifdef ASYLHEIM_QA546B // 546b QA-Beleg Festnahme im Stand (3 s)
+        printf("qa546b arrest still hold=%.2f\n", (double)custody482); fflush(stdout);
+#endif
+        requestOutcome482(ARREST482); } }
+    else { custody482=0; if((custodyTouch482+=step482)>=1.0f) {
+#ifdef ASYLHEIM_QA546B // 546b QA-Beleg Festnahme in Bewegung (1 s Beruehrung)
+        printf("qa546b arrest moving touch=%.2f\n", (double)custodyTouch482); fflush(stdout);
+#endif
+        requestOutcome482(ARREST482); } }
 }
 static void hurtPlayer(float dmg, float srcX, float srcY, const char *src) {
     if (dmg <= 0.0f || gameState != GS_PLAY) return;
@@ -9206,6 +9214,13 @@ static void updateSecStates408(int psx, int psy) { // 408-STREAM: secSt/Kollisio
     }
 } // 408-STREAM
 static void trafficReset482(); // 482-RESET Vorab-Deklaration (Def. unten)
+#ifdef ASYLHEIM_QA546B // 546b QA-Pruefstand (nur QA-ELF, nie Ship): Pistole + Stufen per SELECT
+static int qa546Stage = 0;
+static bool qa546ForceSprint = false;
+static bool qa546Placed = false;
+static void qa546OnLoad();
+static void qa546NextStage();
+#endif
 static void loadCheckpoint() {
     for (int di2 = 0; di2 < numDoors; di2++) { doors[di2].angle = 0.0f; doors[di2].openSign = 0.0f; doors[di2].side = 0; doors[di2].wasOpen = false; poseDoor(di2); } // 482-RESET: Tuerblaetter zu
     const bool current482=checkpoint.version482==482;
@@ -9697,6 +9712,9 @@ static void loadCheckpoint() {
            invCount[INV_ESSENSKISTE], invCount[INV_BESEN],
            invCount[INV_KNOBLAUCH], invCount[INV_AKTENORDNER]);
     fflush(stdout);
+#ifdef ASYLHEIM_QA546B // 546b QA: Pistole geben + Startplatz (nur QA-ELF)
+    qa546OnLoad();
+#endif
 }
 
 static int addCharMesh(Figure *fig, float x, float y, float yaw, RGBA bodyCol) {
@@ -22972,9 +22990,82 @@ static void tick490(float dt,bool stationary) {
         notorietyQuietT=0; --notorietyStars;
         if(!notorietyStars) { h.officerDown=false; h.unit=false; h.unit2=false; showMsg("ENTKOMMEN","SPUR VERLOREN","","",150,240,170,2,false); } // 525 (+Auflage2: Phantomfiguren aus)
     }
+#ifdef ASYLHEIM_QA546B // 546b QA-Beleg: Fuss-Einheit Ziel/Distanz je Sekunde
+    { static float qa546HuntT = 0.0f; qa546HuntT += dt;
+      if (qa546HuntT >= 1.0f) { qa546HuntT = 0.0f;
+        printf("qa546b hunt unit=%d ux=%.2f uy=%.2f px=%.2f py=%.2f seen=%d stars=%d touch=%.2f hold=%.2f driving=%d\n",
+               h.unit ? 1 : 0, (double)h.unitX, (double)h.unitY, (double)playerX, (double)playerY,
+               h.seen ? 1 : 0, notorietyStars, (double)custodyTouch482, (double)custody482, drivingBulli ? 1 : 0);
+        fflush(stdout); } }
+#endif
     policeHold482(near,stationary && playerJumpZ<=.35f,dt);
     h.hold=custody482;
 }
+#ifdef ASYLHEIM_QA546B // 546b QA-Pruefstand: Stufen 0..4 per SELECT (nur QA-ELF, Ship sieht nichts davon)
+static void qa546Arm() {
+    playerHasWeapon = true;
+    playerAmmo = kMagSize;
+    equipWeaponSlot(CBT_PISTOL);
+}
+static void qa546Place(float x, float y, float yaw) {
+    playerX = x; playerY = y; playerYaw = yaw; viewPitch = 0.0f;
+    g518Cam.init = 0; // Kamera resynct aufs gesetzte Yaw (wie Checkpoint-Laden)
+    h527Reset(&g527);
+    g527.lx = x; g527.ly = y; g527.init = 1;
+}
+static void qa546OnLoad() {
+    qa546Arm();
+    if (!qa546Placed) {
+        qa546Placed = true; qa546Stage = 0; qa546ForceSprint = false;
+        qa546Place(-100.0f, -32.0f, 0.0f); // offene Oststrasse (Schaufenster-Motiv sprint_ost)
+        printf("qa546b stage=0 start x=%.2f y=%.2f yaw=%.2f weapon=1 ammo=%d\n",
+               (double)playerX, (double)playerY, (double)playerYaw, playerAmmo);
+        fflush(stdout);
+    }
+}
+static void qa546NextStage() {
+    qa546Stage++;
+    switch (qa546Stage) {
+    case 1: // Sprint-Tempo: L3 im Makro nicht drueckbar -> QA-Zwang (nur QA-ELF)
+        qa546ForceSprint = true;
+        qa546Place(-100.0f, -32.0f, 0.0f);
+        qa546Arm();
+        printf("qa546b stage=1 sprint x=%.2f y=%.2f\n", (double)playerX, (double)playerY);
+        break;
+    case 2: // Fahndung Stufe 1 am Spieler (Fuss-Einheit rueckt an)
+        qa546ForceSprint = false;
+        qa546Place(-60.0f, -32.0f, 0.0f);
+        wanted490Event(W490_SHOT, playerX, playerY);
+        printf("qa546b stage=2 wanted stars=%d x=%.2f y=%.2f\n", notorietyStars, (double)playerX, (double)playerY);
+        break;
+    case 3: // Bankbrief GO_BANK: Bulli 4,5 m vor der Bankzone, Spieler an der Tuer
+        qa546ForceSprint = false;
+        bulliX = -19.0f; bulliY = -40.5f; bulliYaw = 1.5707963f; bulliSpeed = 0.0f; bulliSteer = 0.0f; bulliTank = bulliTankMax();
+        bulliSyncMesh();
+        drivingBulli = false;
+        qa546Place(-20.6f, -40.5f, 1.5707963f);
+        dorf394State.stage = DM394_GO_BANK;
+        dorf394State.choice = DM394_CHOICE_NONE;
+        dorf394State.timeLeft = kDorf394ZeitLimit;
+        dorf394State.cooldown = 0.0f;
+        dorf394State.latch = 0;
+        printf("qa546b stage=3 bankgo bulli=%.2f,%.2f heimzone=%.2f,%.2f\n",
+               (double)bulliX, (double)bulliY, (double)kDorf394HeimX, (double)kDorf394HeimY);
+        break;
+    case 4: // RETURN per Auto: Bulli 3,0 m vor dem Heimzentrum auf Kurs, Fahrt laeuft
+        bulliX = -821.41f; bulliY = 545.47f; bulliYaw = 1.7350f; bulliSpeed = 0.0f; bulliSteer = 0.0f; bulliTank = bulliTankMax();
+        bulliSyncMesh();
+        qa546Place(bulliX, bulliY, bulliYaw);
+        printf("qa546b stage=4 return bulli=%.2f,%.2f yaw=%.3f driving=%d stage394=%d\n",
+               (double)bulliX, (double)bulliY, (double)bulliYaw, drivingBulli ? 1 : 0, dorf394State.stage);
+        break;
+    default:
+        printf("qa546b stage ignored n=%d\n", qa546Stage);
+        break;
+    }
+    fflush(stdout);
+}
+#endif
 // ---- 509: Lichter, Stellungen und Teile-Erzeugung je Fahrzeug ----
 static void car509Lights(int ci, TrafficCar *c, float yaw, bool driven) {
     const Car509Dim &d = kCar509Dim[c->kind];
@@ -24908,11 +24999,17 @@ static void dorf394FrameHook(float dt) { // 394-DORFMISSION je Spielbild
                 "ZURUECK ZUM TOR. 8 MIN.", "", 255, 210, 90, 0.0f, true); // 543 W3.1a
         modalKind = MODAL_DORF394;
         printf("dorf394 open heim dialog stage=%d\n", dorf394State.stage);
+#ifdef ASYLHEIM_QA546B // 546b QA-Beleg: Dialog aus dem Fahrzeug?
+        printf("qa546b dialog heim driving=%d speed=%.2f\n", drivingBulli ? 1 : 0, (double)bulliSpeed); fflush(stdout);
+#endif
     } else if (ev == DM394_EV_OPEN_BANK) {
         showMsg("BERATER: ZWEI ABBUCHUNGEN.", "GEPRUEFT GIBT LEYLA DIR 60 EUR.",
                 "ODER DU NIMMST DIE KOPIE FUER 35.", "", 120, 255, 140, 0.0f, true);
         modalKind = MODAL_DORF394;
         printf("dorf394 open bank dialog stage=%d\n", dorf394State.stage);
+#ifdef ASYLHEIM_QA546B // 546b QA-Beleg: Dialog aus dem Fahrzeug?
+        printf("qa546b dialog bank driving=%d speed=%.2f\n", drivingBulli ? 1 : 0, (double)bulliSpeed); fflush(stdout);
+#endif
     } else if (ev == DM394_EV_PAY) {
         if (!dorf394DoneBit()) { // letzter Riegel: Bit vor jeder Auszahlung
             int g394 = dorf394RewardGeld(dorf394State.choice);
@@ -26272,6 +26369,12 @@ static void updateGame(float dt, float elapsed) {
     uint32 buttons = sk::pad.buttons;
     uint32 pressed = buttons & ~prevButtons;
     prevButtons = buttons;
+#ifdef ASYLHEIM_QA546B // 546b QA: SELECT = naechste Pruefstufe statt Pause (nur QA-ELF)
+    if ((pressed & (uint32)sk::PADSELECT) && gameState == GS_PLAY) {
+        pressed &= ~((uint32)sk::PADSELECT);
+        qa546NextStage();
+    }
+#endif
     if (pressed && !(gameState==GS_MENU && (pressed & (uint32)sk::PADCROSS))) audioTone(0);
     updateSections(false);        // R12: Abschnitt beim Kreuzen nachladen
     if (g_ccEnabled) ccRenderTickHook(dt); // GTA-ACTIVE-VILLAGE-INTERIOR HOOK: 0 Calls im Ruhezustand
@@ -26954,7 +27057,11 @@ static void updateGame(float dt, float elapsed) {
     }
     // Kaffee-Boost: 15 s Sprint ohne Ausdauer-Verbrauch.
     bool coffeeBoost = invCoffeeT > 0.0f;
-    sprinting = moving && (((buttons & (uint32)sk::PADL3) != 0 && stamina > 0.02f) || coffeeBoost);
+    sprinting = moving && (((buttons & (uint32)sk::PADL3) != 0 && stamina > 0.02f) || coffeeBoost
+#ifdef ASYLHEIM_QA546B
+        || qa546ForceSprint // 546b QA: Sprint im Makro ohne L3 (nur QA-ELF)
+#endif
+        );
     float stamBefore518 = stamina;
     stamina = h518bcStaminaStep(stamina, sprinting ? 1 : 0, coffeeBoost ? 1 : 0, moving ? 1 : 0, dt); // 518b/543 W3.1b: 10 s Vorrat, Regen 0,38/0,5
     if (!sprinting && stamina > stamBefore518) { float subRegenF = subSt.fatigueT > 0.0f ? 0.65f : (subSt.smokeT > 0.0f ? 0.8f : 1.0f); stamina = stamBefore518 + (stamina - stamBefore518) * subRegenF; } // SUBSTANCE: Kippe/Kette daempft Ausdauer-Regen
@@ -27020,6 +27127,17 @@ static void updateGame(float dt, float elapsed) {
             fflush(stdout);
         }
     }
+#ifdef ASYLHEIM_QA546B // 546b QA-Beleg Tempo: Spielzeit + Ist-Geschwindigkeit je 2-m-Schritt
+    {   static float qa546MovedX = 0.0f, qa546MovedY = 0.0f;
+        if (fabsf(playerX - qa546MovedX) + fabsf(playerY - qa546MovedY) > 2.0f) {
+            qa546MovedX = playerX; qa546MovedY = playerY;
+            printf("qa546b moved t=%.3f x=%.2f y=%.2f vx=%.3f vy=%.3f sprint=%d\n",
+                   (double)gameClock, (double)playerX, (double)playerY,
+                   (double)g527.vx, (double)g527.vy, sprinting ? 1 : 0);
+            fflush(stdout);
+        }
+    }
+#endif
     {   // Blickhoehen-Nachweis fuer Pad-Tests: jede merkliche
         // Aenderung der Blickhoehe mit Position (auch ohne Laufen),
         // hoechstens 4 Zeilen je Sekunde (kein Dauer-fflush je Bild).
