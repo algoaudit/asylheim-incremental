@@ -87,7 +87,7 @@ static const unsigned char kLeaf519Idx[4096] = {
 
 // Baeume: x, y, art (0 Eiche, 1 Birke, 2 Kiefer), mass, yaw, breit
 
-static const float kTree519[46][6] = {
+static const float kTree519[37][6] = {
     {-61.752f, -20.577f, 0.0f, 1.045f, 6.055f, 1.136f},
     {-54.407f, -20.496f, 1.0f, 0.895f, 0.844f, 1.109f},
     {-37.747f, -20.111f, 1.0f, 1.021f, 1.222f, 1.099f},
@@ -125,15 +125,7 @@ static const float kTree519[46][6] = {
     {28.037f, -16.680f, 0.0f, 0.989f, 4.735f, 1.114f},
     {37.408f, -16.416f, 2.0f, 1.016f, 0.172f, 1.063f},
     {55.970f, -16.220f, 0.0f, 0.898f, 1.469f, 1.044f},
-    {-98.152f, -72.211f, 2.0f, 1.079f, 4.912f, 1.129f},
-    {-37.435f, -71.713f, 2.0f, 1.120f, 5.908f, 1.174f},
-    {-6.304f, -71.059f, 2.0f, 0.945f, 4.833f, 0.971f},
-    {9.975f, -70.833f, 1.0f, 0.995f, 0.569f, 1.150f},
-    {24.561f, -72.116f, 2.0f, 1.104f, 2.912f, 0.956f},
-    {39.259f, -71.835f, 0.0f, 1.043f, 5.233f, 1.115f},
-    {55.441f, -70.772f, 2.0f, 1.171f, 6.103f, 0.994f},
-    {72.390f, -72.089f, 1.0f, 0.937f, 5.498f, 1.014f},
-    {86.006f, -71.347f, 2.0f, 0.934f, 3.418f, 1.026f},
+    // 536a-Fix A3: Baumreihe am gestrichenen Suedring (y~-71) gestrichen.
 };
 
 // Hecken: cx, cy, breite-x, tiefe-y, hoehe (TEX_LEAF519)
@@ -235,7 +227,7 @@ static const float kGrass519[35][4] = {
 
 static void build519Nature() {
 
-    for (int i = 0; i < 46; i++) {
+    for (int i = 0; i < 37; i++) { // 536a-Fix A3
 
         float tx = kTree519[i][0], ty = kTree519[i][1];
 
@@ -269,7 +261,7 @@ static void build519Nature() {
 
                     kGrass519[i][2], kGrass519[i][2], kGrass519[i][2], 128, 128, 128, 30.0f); // 519a Gras
 
-    printf("[519a] trees=%d hedges=%d grass=%d\n", 46, 52, 35);
+    printf("[519a] trees=%d hedges=%d grass=%d\n", 37, 52, 35); // 536a-Fix A3
 
     fflush(stdout);
 

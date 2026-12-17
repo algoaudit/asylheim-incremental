@@ -15646,12 +15646,12 @@ static const float t349RoadW[6] = {7.5f, 6.0f, 5.5f, 3.5f, 2.5f, 1.8f};
 static const T349Rect t349Rects[] = {
     {0.0f, -32.0f, 150.0f, 2.5f, 0.8f},    // Hauptstrasse
     {0.0f, -27.0f, 1.8f, 5.0f, 0.8f},      // Torweg (Ueberlappung ok)
-    {-42.0f, -16.5f, 14.0f, 1.8f, 0.8f}, { -70.0f, -16.5f, 14.0f, 1.8f, 0.8f},
-    {42.0f, -16.5f, 14.0f, 1.8f, 0.8f},   { 70.0f, -16.5f, 14.0f, 1.8f, 0.8f},
+    {-42.0f, -16.5f, 14.0f, 1.8f, 0.8f}, // 536a-Fix A5: Nordring-Aussen gestrichen
+    {42.0f, -16.5f, 14.0f, 1.8f, 0.8f},   // 536a-Fix A5
     {-30.0f, -24.4f, 1.8f, 7.6f, 0.8f},    { 38.0f, -24.4f, 1.8f, 7.6f, 0.8f},
-    {-10.5f, -53.8f, 45.5f, 1.1f, 0.8f},   { -82.0f, -53.8f, 22.0f, 1.1f, 0.8f},
+    {-10.5f, -53.8f, 45.5f, 1.1f, 0.8f},   // 536a-Fix A5: Rueckgasse-West gestrichen
     {48.0f, -53.8f, 13.0f, 1.1f, 0.8f},    {-16.0f, -44.3f, 50.0f, 0.9f, 0.8f},
-    {0.0f, -68.0f, 130.0f, 1.8f, 0.8f},    // Suedring, Rueck-/Hofgasse oben
+    // 536a-Fix A5: Suedring-t349-Rechteck gestrichen
     {0.0f, -17.8f, 1.8f, 4.25f, 0.25f},    // Hauptweg Heim
     /*522d2+522d3: alte Kirchenweg-/Schulweg-t349-Rechtecke entfallen*/
     {50.0f, -45.15f, 1.0f, 9.75f, 0.25f},  // Kirchen-/Schul-/Bahnhofsweg
@@ -15660,9 +15660,9 @@ static const T349Rect t349Rects[] = {
     {19.0f, -20.6f, 17.0f, 0.8f, 0.25f},   { 48.0f, -20.6f, 8.0f, 0.8f, 0.25f},
     {50.0f, -55.6f, 6.5f, 0.7f, 0.8f},     // Bahnsteig
     {0.0f, -29.2f, 147.0f, 0.6f, 0.25f},   { 0.0f, -34.8f, 147.0f, 0.6f, 0.25f},
-    {-42.0f, -18.85f, 14.0f, 0.55f, 0.25f}, {-70.0f, -18.85f, 14.0f, 0.55f, 0.25f},
-    {42.0f, -18.85f, 14.0f, 0.55f, 0.25f}, { 70.0f, -18.85f, 14.0f, 0.55f, 0.25f},
-    {0.0f, -65.2f, 130.0f, 0.55f, 0.25f},  // Gehwege Haupt/Ring/Suedring
+    {-42.0f, -18.85f, 14.0f, 0.55f, 0.25f}, // 536a-Fix A5
+    {42.0f, -18.85f, 14.0f, 0.55f, 0.25f}, // 536a-Fix A5
+    // 536a-Fix A5: Suedring-Gehweg-Rechteck gestrichen
     {50.0f, -60.5f, 12.0f, 0.75f, 1.2f},   // Gleisbett
     {0.0f, 17.0f, 11.0f, 3.0f, 0.8f},      { -26.0f, 4.0f, 3.5f, 10.0f, 0.8f},
     {19.0f, -19.5f, 2.5f, 2.0f, 0.8f},     { 26.0f, -20.0f, 2.5f, 2.0f, 0.8f},
@@ -19061,10 +19061,9 @@ static void buildVillage() {
         build519Nature(); // 519a Baeume/Hecken/Gras Hauptstrasse+Hoefe
         build519Furniture(); // 519b Strassenmoebel
         // Geparkte Autos an den neuen Strassen (6)
-        makeCar(102.0f, -53.9f, makeColor(150, 90, 70));
+        // 536a-Fix A4: Feldwagen (102,-53,9) gestrichen (Ride-Zwilling).
         // 536a: Parkwagen auf entfernter Rueckgasse-West (-100,-53,9) gestrichen.
-        makeCar(106.0f, -17.3f, makeColor(120, 160, 110));
-        makeCar(-106.0f, -17.3f, makeColor(170, 120, 80));
+        // 536a-Fix A4: Feldwagen (+/-106,-17,3) gestrichen (Ride-Zwilling).
         // 536a: Parkwagen auf dem Suedring (+/-112,-67,2) gestrichen (Ride-Zwilling).
         // Bushaltestellen an den Ortsenden (2 Unterstaende)
         static const float busX4[2] = {-118.0f, 118.0f};
@@ -23453,9 +23452,9 @@ static int lb494LosBlockedCached(int i, float x, float y) {
 // 494er-Parkwagen (makeCar wie Bestand, s. kLb494CoreParked im Header)
 static int lb494ParkMesh[8]; // Mesh-Indizes der Zusatz-Parker (-1: keine)
 static const struct { float x, y; int r, g, b; } lb494NewParked[8] = {
-    {-24.0f, -53.85f, 96, 130, 80}, {56.0f, -53.85f, 170, 150, 90}, // 536a: Rueckgasse statt Suedring
-    {-38.0f, -16.2f, 120, 110, 160}, {52.0f, -17.3f, 185, 62, 52}, // 536a: Nordring innen statt Aussen
-    {-50.0f, -53.85f, 82, 165, 92}, {30.0f, -54.3f, 62, 95, 185},
+    {-24.0f, -53.85f, 96, 130, 80}, {40.0f, -53.85f, 170, 150, 90}, // 536a-Fix A2: Abstand >=6 m zu jedem Bestandswagen
+    {-46.0f, -16.2f, 120, 110, 160}, {53.0f, -17.3f, 185, 62, 52}, // 536a-Fix A2
+    {-44.0f, -53.85f, 82, 165, 92}, {30.0f, -53.85f, 62, 95, 185}, // 536a-Fix A2: 8 m zur Rennsaeule (-52)
     {-58.0f, -44.3f, 224, 198, 64}, {26.0f, -44.3f, 150, 110, 170}
 };
 
