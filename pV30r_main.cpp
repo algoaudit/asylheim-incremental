@@ -20171,10 +20171,10 @@ static void posePass535(Npc *n) { // 535 W5.2: Box-Pose wenn Boxen da, sonst Mes
         handRx = X + rx * 0.10f + fx * 0.28f; handRy = Y + ry * 0.10f + fy * 0.28f; handRz = 1.05f;
         handLx = X - rx * 0.33f + fx * 0.08f; handLy = Y - ry * 0.33f + fy * 0.08f; handLz = 0.80f;
     }
-    passSetBox535(passProp535[0], X + fx * 0.175f, Y + fy * 0.175f, 1.50f, rx, ry, 0, fx, fy, 0, 0, 0, 1, 0.145f, 0.045f, 0.10f); // Vollbart
-    passSetBox535(passProp535[1], X - fx * 0.155f, Y - fy * 0.155f, 1.62f, rx, ry, 0, fx, fy, 0, 0, 0, 1, 0.17f, 0.04f, 0.11f); // Haar hinten
-    passSetBox535(passProp535[2], X + fx * 0.165f - rx * 0.065f, Y + fy * 0.165f - ry * 0.065f, 1.60f, rx, ry, 0, fx, fy, 0, 0, 0, 1, 0.028f, 0.012f, 0.02f);
-    passSetBox535(passProp535[3], X + fx * 0.165f + rx * 0.065f, Y + fy * 0.165f + ry * 0.065f, 1.60f, rx, ry, 0, fx, fy, 0, 0, 0, 1, 0.028f, 0.012f, 0.02f);
+    passSetBox535(passProp535[0], X - fx * 0.175f, Y - fy * 0.175f, 1.50f, // 535: Kopf-Front ist -fx (Beleg ship9) rx, ry, 0, fx, fy, 0, 0, 0, 1, 0.145f, 0.045f, 0.10f); // Vollbart
+    passSetBox535(passProp535[1], X + fx * 0.155f, Y + fy * 0.155f, 1.62f, rx, ry, 0, fx, fy, 0, 0, 0, 1, 0.17f, 0.04f, 0.11f); // Haar hinten
+    passSetBox535(passProp535[2], X - fx * 0.165f - rx * 0.065f, Y - fy * 0.165f - ry * 0.065f, 1.60f, rx, ry, 0, fx, fy, 0, 0, 0, 1, 0.028f, 0.012f, 0.02f);
+    passSetBox535(passProp535[3], X - fx * 0.165f + rx * 0.065f, Y - fy * 0.165f + ry * 0.065f, 1.60f, rx, ry, 0, fx, fy, 0, 0, 0, 1, 0.028f, 0.012f, 0.02f);
     float pcx = handRx + fx * 0.05f, pcy = handRy + fy * 0.05f, pcz = handRz + 0.13f;
     float ca = cosf(0.31f), sa = sinf(0.31f);
     float prx = rx * ca - ry * sa, pry = rx * sa + ry * ca;
