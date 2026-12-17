@@ -1945,6 +1945,8 @@ static void pakLoadSector408(PakSlice408 *sl) { // 408-STREAM: eine Sektion in S
     sl->mCnt = s_pakStageM408 - sl->mOff;
 }
 
+static int s_qualityLevel; // 522e Vorwaertsdeklaration (Definition spaeter)
+static bool s_boxBudgetTight; // 522e
 static void prepare473(int psx,int psy) {
     slice473=cpu_ticks(); bad473=false;
     s_pakStageB408=s_pakStageM408=nHidden473=0;
@@ -2142,14 +2144,38 @@ static void prepare473(int psx,int psy) {
                     if (slabRg412[i] == r) { slabZref = s_pakStageBox408[i].cen[2]; break; }
                 }
                 bool hasWall = false;
+                float pxC522e = kWorldMinX + (psx + 0.5f) * SEC_SIZE; // 522e: Spieler-Sektionsmitte (prepare473-Parameter)
+                float pyC522e = kWorldMinY + (psy + 0.5f) * SEC_SIZE;
                 for (int wi = 0; wi < nWall412; wi++) {
                     CpuBox *wb = &s_pakStageBox408[wallIdx412[wi]];
                     float dx = wb->cen[0]-rg->cen[0], dy = wb->cen[1]-rg->cen[1], dz = wb->cen[2]-rg->cen[2];
                     if (dz > -0.8f || dz < -14.0f) continue;
-                    if (wb->cen[2] + wb->hz * fabsf(wb->ax2[2]) < slabZref - 2.2f) continue; // 522e: Wand muss die Traufe erreichen
+                    if (wb->cen[2] + wb->hz * fabsf(wb->ax2[2]) < slabZref - 2.4f) continue; // 522e: Wand muss die Traufe erreichen
                     float along = dx*rg->ax0[0] + dy*rg->ax0[1];
                     float across = dx*rg->ax1[0] + dy*rg->ax1[1];
-                    if (fabsf(along) <= rg->hx + 2.0f && fabsf(across) <= 7.5f) { hasWall = true; break; }
+                    if (fabsf(along) > rg->hx + 2.0f || fabsf(across) > 7.5f) continue;
+                    float dxp = wb->cen[0]-pxC522e, dyp = wb->cen[1]-pyC522e; // 522e: wird die Wand am Spieler ueberhaupt gezeichnet? (Distanz-Cull wie cpuBoxVisible)
+                    float dWall = sqrtf(dxp*dxp + dyp*dyp);
+                    float maxD522e;
+                    if (wb->rad < 0.75f) maxD522e = (s_qualityLevel >= 2) ? 14.0f : (s_boxBudgetTight ? 20.0f : 32.0f);
+                    else if (wb->rad < 1.65f) maxD522e = (s_qualityLevel >= 2) ? 26.0f : (s_boxBudgetTight ? 36.0f : 54.0f);
+                    else if (wb->rad < 3.40f) maxD522e = (s_qualityLevel >= 2) ? 46.0f : (s_boxBudgetTight ? 64.0f : 88.0f);
+                    else maxD522e = 224.0f;
+                    if (dWall - wb->rad > maxD522e) continue;
+                    hasWall = true; break;
+                }
+                if (!hasWall) { // 522e: Hand-Wandbox (Pattern 9, 493-Zeichnung) traegt das Dach bis zur Traufe?
+                    for (int hi = 0; hi < PAK_BOX_WIN_START; hi++) {
+                        if ((hi & 255)==0) { budget473(); if (cancel473) return; }
+                        const CpuBox *hb = &cpuBoxes[hi];
+                        if (hb->pattern != 9 || hb->hidden) continue;
+                        float dx = hb->cen[0]-rg->cen[0], dy = hb->cen[1]-rg->cen[1], dz = hb->cen[2]-rg->cen[2];
+                        if (dz > -0.8f || dz < -14.0f) continue;
+                        if (hb->cen[2] + hb->hz < slabZref - 2.4f) continue;
+                        float along = dx*rg->ax0[0] + dy*rg->ax0[1];
+                        float across = dx*rg->ax1[0] + dy*rg->ax1[1];
+                        if (fabsf(along) <= rg->hx + 2.0f && fabsf(across) <= 7.5f) { hasWall = true; break; }
+                    }
                 }
                 if (!hasWall) {
                     rg->hidden = 1;
