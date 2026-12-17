@@ -39,6 +39,7 @@ static const float k527AccelRate = 8.3333f;       // 1/s: tau 0,12 s, 90 % in 0,
 static const float k527BrakeRate = 11.1111f;      // 1/s: tau 0,09 s, 90 % in 0,21 s
 static const float k527FovBase = 62.0f;           // wie setFOV beim Start
 static const float k527FovSprint = 67.0f;         // +5 Grad beim Sprinten
+static const float k527SideBackFactor = 0.80f;    // 527b: seitwaerts/rueckwaerts 80 %
 
 typedef struct H527State {
     float vx, vy;       // Ist-Geschwindigkeit des Spielers (m/s, Welt)
@@ -92,6 +93,21 @@ static float h527TargetSpeed(float mag, int sprinting, float cfgJog,
     if (mag < 0.0f) mag = 0.0f;
     if (mag > 1.0f) mag = 1.0f;
     return tempo * mag;
+}
+
+// 527b: Richtungsfaktor aus dem Vorwaertsanteil des Sticks. Rein
+// vorwaerts (fwd/len = 1) = 1,0; rein seitwaerts oder rueckwaerts
+// (fwd/len <= 0) = 0,80; diagonal vorwaerts steht zwischen beiden
+// (45 Grad: 0,94). Staetig, keine Richtungsspruenge. Die Richtung
+// selbst bleibt unveraendert, nur das Zieltempo wird gedrosselt.
+static float h527DirFactor(float fwd, float strafe, float len) {
+    (void)strafe;
+    if (len < 0.0001f) return 1.0f;
+    float fn = fwd / len;
+    if (fn > 1.0f) fn = 1.0f;
+    if (fn < -1.0f) fn = -1.0f;
+    if (fn <= 0.0f) return k527SideBackFactor;
+    return k527SideBackFactor + (1.0f - k527SideBackFactor) * fn;
 }
 
 // Ist-Geschwindigkeit einen Schritt zu (tx, ty) hin fuehren: beim
