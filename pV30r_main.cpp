@@ -2975,7 +2975,7 @@ static int gameState = GS_PLAY;
 static float failTimer = 0.0f;
 enum Outcome482 { LOAD482, KO482, ARREST482, ABORT482 };
 static Outcome482 outcome482=LOAD482;
-static float custody482=0, disarmCooldown=0;
+static float custody482=0, custodyTouch482=0, disarmCooldown=0; // 543 W3.3a: custodyTouch482 = Beruehrungs-Festnahme bei Bewegung (1 s)
 static volatile unsigned audioEpoch482=0;
 static volatile int audioCut482=0;
 static void resetAudio482();
@@ -3781,10 +3781,13 @@ static void requestOutcome482(Outcome482 reason) {
         audioTone(2);
     }
 }
-// Once per simulation tick, independent of pursuer count. Contact alone never arrests.
+// Once per simulation tick, independent of pursuer count. 543 W3.3a: Beruehrung
+// (<1,2 m, nearOfficer=true) nimmt bei Bewegung nach 1 s fest; Stillstand bleibt 3,0 s.
 static void policeHold482(bool nearOfficer,bool stationary,float dt) {
-    if(!nearOfficer || !stationary || drivingBulli || notorietyStars<1 || gameState!=GS_PLAY) custody482=0;
-    else if((custody482+=(dt>0.10f?0.10f:dt))>=3.0f) requestOutcome482(ARREST482);
+    float step482 = dt>0.10f?0.10f:dt; // wie bisher je Tick gedeckelt
+    if(!nearOfficer || drivingBulli || notorietyStars<1 || gameState!=GS_PLAY) { custody482=0; custodyTouch482=0; }
+    else if(stationary) { custodyTouch482=0; if((custody482+=step482)>=3.0f) requestOutcome482(ARREST482); }
+    else { custody482=0; if((custodyTouch482+=step482)>=1.0f) requestOutcome482(ARREST482); }
 }
 static void hurtPlayer(float dmg, float srcX, float srcY, const char *src) {
     if (dmg <= 0.0f || gameState != GS_PLAY) return;
@@ -3875,7 +3878,7 @@ static int taxRufDeltaFor(int paperStatus) { // Chunk 3 (P1-4): -5/-10 statt -3/
 }
 static float playerDirtyTimer = 0.0f; // Roulette-Beschmutzung (Restsekunden, 0 = sauber)
 static float paperWorkRate(bool byCaregiver) {
-    float base = byCaregiver ? 18.0f : 25.0f;
+    float base = byCaregiver ? 18.0f : 35.0f; // 543 W3.2d: Spieler-Papiere 35/s statt 25/s (100er in ~2,9 s); Betreuer unveraendert
     // Tempo-Upgrade wirkt mit; beschmutzt arbeitet der Spieler langsamer.
     float dirtyF = (!byCaregiver && playerDirtyTimer > 0.0f) ? 0.6f : 1.0f;
     return base * (1.0f + 0.35f * (float)upTempoLv) * dirtyF * (byCaregiver ? 1.0f : subChannelFactor(&subSt) * razorChannelFactor(&razorSt)); // SUBSTANCE+RAZOR: nur Spieler-Papiere
@@ -4004,7 +4007,7 @@ static bool comicPenaltyDone = false;
 // EUR, daher wird der Cent-Betrag nur humorvoll angezeigt (0,03 EUR).
 static int cfgPotatoMin = 22;
 static int cfgPotatoMax = 38;
-static float cfgPotatoSek = 4.5f;
+static float cfgPotatoSek = 3.0f; // 543 W3.2d: Kartoffel-Basis 3,0 s statt 4,5 s je Kartoffel (Lua-Builtin/-Skript mitgezogen)
 static int cfgPotatoLohnCent = 3;
 static int cfgPotatoRufSchwelle = 55;
 static int cfgPeelerCost[5] = {45, 95, 190, 360, 650};
@@ -6871,10 +6874,10 @@ static void meleeSwing() {
     }
     // 526b (Ronnie-Vorlage geprueft, ohne dessen printf): Schwung buchen,
     // Treffer erst in der Schwungmitte (meleeResolve526/Tick) statt im
-    // Druckframe. Cooldown mindestens 0,26 s.
+    // Druckframe. Cooldown mindestens 0,20 s (543 W3.1d).
     {
         CbtStrike preview526 = cbtResolveStrike(equippedSlot, kindIdx, cbtStamina, quality, 0.0f, 0, 0);
-        weaponSwingCd = preview526.cooldown < 0.26f ? 0.26f : preview526.cooldown;
+        weaponSwingCd = preview526.cooldown < 0.20f ? 0.20f : preview526.cooldown; // 543 W3.1d: Untergrenze 0,20 s statt 0,26 s
         weaponSwingT = 0.32f;
         cbtGapT = 0.0f;
         cbtStamina -= preview526.stamCost;
@@ -6883,7 +6886,7 @@ static void meleeSwing() {
             cbtElektroCharge = cbtElectroStep(cbtElektroCharge, 0.0f, 1);
         float delay526 = 0.12f;
         if (equippedSlot == CBT_KNIFE) delay526 = kindIdx == CBT_SLASH ? 0.14f : 0.08f;
-        else if (isBox) delay526 = kindIdx == CBT_JAB ? 0.10f : kindIdx == CBT_CROSS ? 0.12f : kindIdx == CBT_HOOK ? 0.15f : 0.18f;
+        else if (isBox) delay526 = kindIdx == CBT_JAB ? 0.05f : kindIdx == CBT_CROSS ? 0.07f : kindIdx == CBT_HOOK ? 0.09f : 0.11f; // 543 W3.1d: Faust-Schwung statt 0,10/0,12/0,15/0,18
         else if (equippedSlot == CBT_BAT) delay526 = 0.16f;
         else if (equippedSlot == CBT_CROWBAR) delay526 = 0.18f;
         else if (equippedSlot == CBT_TASER) delay526 = 0.06f;
@@ -7690,7 +7693,7 @@ static void updateSeminarChannel(float dt, int circlePressed) {
         seminarProg = 0.0f;
         return;
     }
-    seminarProg += dt * speedFactor() * withdrawalFactor() * subCoughFactor() / 1.6f; // SUBSTANCE: Husten pausiert kurz
+    seminarProg += dt * speedFactor() * withdrawalFactor() * subCoughFactor() / 1.0f; // 543 W3.2d: Seminar 1,0 s statt 1,6 s; SUBSTANCE: Husten pausiert kurz
     static float seminarTickT = 0.0f;
     seminarTickT -= dt;
     if (seminarTickT <= 0.0f) { seminarTickT = 0.3f; audioTone(0); }
@@ -9207,7 +9210,7 @@ static void loadCheckpoint() {
     const bool current482=checkpoint.version482==482;
     const bool altLayoutLab522 = checkpoint.heimLayoutLab != 1; // LAB522 J02
     if(outcome482!=ARREST482) festnahmeBusseOffen393=0;
-    outcome482=LOAD482; custody482=failTimer=0;
+    outcome482=LOAD482; custody482=custodyTouch482=failTimer=0; // 543 W3.3a
     msgSticky=msgModal=pauseOpen=false; modalKind=MODAL_NONE; pendCount=complaintCount=0;
     pauseTab=0; pauseMapInit=false; nearStation=-1; hintText[0]=0;
     gameClock=current482?checkpoint.gameClock482:0;
@@ -20631,8 +20634,12 @@ static float assist488() {
 static int findAimTarget() {
     return trace488(assist488(),shotgun488?11.f:18.f).npc;
 }
-static int shoot488(float &damage) {
-    float a=assist488(),range=shotgun488?11.f:18.f;
+static int shoot488(float &damage, bool hip = false) { // 543 W3.1c: hip = Hueftschuss ohne Zielhilfe
+    float range=shotgun488?11.f:18.f;
+    float a;
+    if (hip) { // 543 W3.1c: Schussachse Spieler-Yaw +-2,5 Grad, keine Zielhilfe; Schaden wie gezielt
+        a = playerYaw + (((float)(rand() % 1000) / 1000.0f) - 0.5f) * 0.08727f;
+    } else a = assist488();
     int count=0,target=-1,pump=-1,huntHit=-1,huntCount=0; // 525
     for (int j=0;j<(shotgun488?5:1);j++) {
         Trace488 h=trace488(a+(j%2?1:-1)*((j+1)/2)*.048f,range);
@@ -21809,7 +21816,7 @@ static const char *kLuaBuiltin =
     "dorf_liefer_kueche=16,dorf_liefer_fahrzeug=24,"
     "upgrade_betten=45,upgrade_tempo=55,upgrade_bot=80,upgrade_qualitaet=65,"
     "telefon_erster_anruf=60,telefon_wiederholung=300,"
-    "kartoffel_min=22,kartoffel_max=38,kartoffel_sek=4.5,kartoffel_lohn_cent=3,"
+    "kartoffel_min=22,kartoffel_max=38,kartoffel_sek=3.0,kartoffel_lohn_cent=3,"
     "kartoffel_ruf_schwelle=55,kartoffel_lv1=45,kartoffel_lv2=95,kartoffel_lv3=190,"
     "kartoffel_lv4=360,kartoffel_lv5=650,eisencode_chance=50,eisencode_sek=300,"
     "eisencode_bonus_geld=35,eisencode_bonus_ruf=6,eisencode_strafe_geld=30,"
@@ -22883,15 +22890,18 @@ static void tick490(float dt,bool stationary) {
             if((h.unitDownT-=dt)<=0) { h.unit=false; h.unitDown=false; }
         } else {
             float ox=h.unitX,oy=h.unitY;
-            float d=sqrtf(range490(ox,oy,h.x,h.y));
+            float txU=h.x, tyU=h.y; // 543 W3.3a: laeuft zum Spieler, wenn er in Sicht ist, sonst zum Tatort/Letztstand
+            bool uSees=sees490(h.unitX,h.unitY,playerX,playerY,32);
+            if(uSees) { txU=playerX; tyU=playerY; }
+            float dU=sqrtf(range490(ox,oy,txU,tyU));
             if(h.unitStagT>0) h.unitStagT-=dt;
-            else if(d>0.75f) {
-                float step=fminf(1,dt*(notorietyStars>=4?4.4f:2.6f)/d);
-                h.unitX+=(h.x-ox)*step; h.unitY+=(h.y-oy)*step;
+            else if(dU>0.75f) {
+                float step=fminf(1,dt*(notorietyStars>=4?5.2f:3.8f)/dU); // 543 W3.3a: 3,8/5,2 statt 2,6/4,4 m/s
+                h.unitX+=(txU-ox)*step; h.unitY+=(tyU-oy)*step;
                 resolveWalls392(&h.unitX,&h.unitY,0.35f,ox,oy,1);
                 resolvePakWalls482(&h.unitX,&h.unitY,0.35f,ox,oy);
             }
-            if(scan && sees490(h.unitX,h.unitY,playerX,playerY,32)) h.seen=true;
+            if(scan && uSees) h.seen=true;
             if(sees490(h.unitX,h.unitY,playerX,playerY,1.2f)) near=true;
         }
     } else h.unit=false;
@@ -22911,15 +22921,18 @@ static void tick490(float dt,bool stationary) {
             if((h.unit2DownT-=dt)<=0) { h.unit2=false; h.unit2Down=false; }
         } else {
             float ox=h.unit2X,oy=h.unit2Y;
-            float d=sqrtf(range490(ox,oy,h.x,h.y));
+            float txU2=h.x, tyU2=h.y; // 543 W3.3a: wie Fuss-Einheit zum Spieler bei Sicht, sonst Tatort
+            bool u2Sees=sees490(h.unit2X,h.unit2Y,playerX,playerY,32);
+            if(u2Sees) { txU2=playerX; tyU2=playerY; }
+            float dU2=sqrtf(range490(ox,oy,txU2,tyU2));
             if(h.unit2StagT>0) h.unit2StagT-=dt;
-            else if(d>0.75f) {
-                float step=fminf(1,dt*4.4f/d);
-                h.unit2X+=(h.x-ox)*step; h.unit2Y+=(h.y-oy)*step;
+            else if(dU2>0.75f) {
+                float step=fminf(1,dt*5.2f/dU2); // 543 W3.3a: BW-Einheit 5,2 statt 4,4 m/s (an Fuss-Einheit angeglichen)
+                h.unit2X+=(txU2-ox)*step; h.unit2Y+=(tyU2-oy)*step;
                 resolveWalls392(&h.unit2X,&h.unit2Y,0.35f,ox,oy,1);
                 resolvePakWalls482(&h.unit2X,&h.unit2Y,0.35f,ox,oy);
             }
-            if(scan && sees490(h.unit2X,h.unit2Y,playerX,playerY,32)) h.seen=true;
+            if(scan && u2Sees) h.seen=true;
             if(sees490(h.unit2X,h.unit2Y,playerX,playerY,1.2f)) near=true;
         }
     } else { h.unit2=false; h.unit2Down=false; }
@@ -23429,7 +23442,7 @@ static void updateTrafficWalkers(float dt, float elapsed) {
         float target = blocked ? 0.0f : c->maxSpeed;
         if (policePursuit) {
             c->dir = hunt490.x >= c->x ? 1 : -1;
-            target = fabsf(c->x-hunt490.x)<2.1f?0:7.5f; // 351-tempo: Polizei-Verfolgung 27 km/h (vorher 9,5 m/s = 34,2 km/h)
+            target = fabsf(c->x-hunt490.x)<2.1f?0:10.0f; // 543 W3.3a: Polizei-Verfolgung 10,0 m/s = 36 km/h (vorher 7,5; 351-tempo hatte 9,5 gesenkt)
             float wantY = clampf(hunt490.y, -34.6f, -29.4f);
             c->y += (wantY - c->y) * fminf(1.0f, dt * 1.5f);
             if (c->honkCd <= 0.0f) {
@@ -23452,7 +23465,7 @@ static void updateTrafficWalkers(float dt, float elapsed) {
         else c->speed -= 6.5f * dt; // 351-tempo: vorher 16,0 m/s^2 (Wandbremsung)
         if (c->speed < 0.0f) c->speed = 0.0f;
         if (c->speed > c->maxSpeed && !policePursuit) c->speed = c->maxSpeed;
-        if (c->speed > 8.0f) c->speed = 8.0f; // 351-tempo: harte Kappe 28,8 statt 37,8 km/h
+        if (c->speed > 8.0f && !policePursuit) c->speed = 8.0f; // 351-tempo: harte Kappe 28,8 statt 37,8 km/h; 543 A1: Verfolgung ausgenommen (Ziel 10,0)
         if (blocked && c->speed < 0.8f && c->honkCd <= 0.0f) {
             c->honkCd = 5.0f;
             sfxAt485(8,c->x,c->y);
@@ -24735,7 +24748,7 @@ static bool story479Target(float &x,float &y,const char *&label) {
         dorf394TargetFor(dorf394State.stage,&x,&y);
         label = drivingBulli ? "AUSSTEIGEN" :
                 dorf394State.stage == DM394_GO_BANK || dorf394State.stage == DM394_DIALOG_BANK
-                ? "1 BANK ZU FUSS" : "1 HEIMTOR";
+                ? "1 BANK" : "1 HEIMTOR"; // 543 W3.1a: Bank auch fahrbar
     } else if (route479 == 3) return false;
     else if (!drivingBulli || stolenCarIdx >= 0 || !route479) {
         x = stolenCarIdx >= 0 ? savedBulliX : bulliX;
@@ -24825,7 +24838,7 @@ static void dorf394DialogChoose(int choice) { // 394-DORFMISSION
     if (ev == DM394_EV_ACCEPTED) {
         saveCheckpoint();
         luaEvent("bank479",dorf394State.stage,geld);
-        hud486Message("ZU FUSS ZUM BANKFENSTER. 8 MINUTEN",3.5f);
+        hud486Message("ZUM BANKFENSTER. 8 MINUTEN",3.5f); // 543 W3.1a: auch fahrbar
         audioTone(1);
         printf("dorf394 accepted stage=%d timeLeft=%.0f\n",
                dorf394State.stage, (double)dorf394State.timeLeft);
@@ -24835,11 +24848,11 @@ static void dorf394DialogChoose(int choice) { // 394-DORFMISSION
         printf("dorf394 declined stage=%d ruf=%d\n", dorf394State.stage, ruf);
     } else if (ev == DM394_EV_PICKED_CAREFUL) {
         saveCheckpoint(); luaEvent("bank479",dorf394State.stage,dorf394State.choice);
-        hud486Message("GEPRUEFT. ZU FUSS ZUM HEIMTOR",3.5f);
+        hud486Message("GEPRUEFT. ZUM HEIMTOR",3.5f); // 543 W3.1a
         printf("dorf394 picked careful stage=%d\n", dorf394State.stage);
     } else if (ev == DM394_EV_PICKED_QUICK) {
         saveCheckpoint(); luaEvent("bank479",dorf394State.stage,dorf394State.choice);
-        hud486Message("KOPIE. ZU FUSS ZUM HEIMTOR",3.5f);
+        hud486Message("KOPIE. ZUM HEIMTOR",3.5f); // 543 W3.1a
         printf("dorf394 picked quick stage=%d\n", dorf394State.stage);
     } else if (ev == DM394_EV_ABORTED_BANK) {
         showMsg("BERATER: OK - KOMM EINFACH WIEDER", "", "", "",
@@ -24859,20 +24872,12 @@ static void dorf394FrameHook(float dt) { // 394-DORFMISSION je Spielbild
         if (!retry479) story479Drive(dt);
         return;
     }
-    if (drivingBulli) {
-        if (dorf394State.stage==DM394_GO_BANK || dorf394State.stage==DM394_RETURN) {
-            dorf394Init(&dorf394State);
-            hud486Message("ZU FUSS! AUFTRAG AM TOR NEU STARTEN",4.f);
-            luaEvent("bank479",0,geld);
-            saveCheckpoint();
-        }
-        return;
-    }
+    // 543 W3.1a: Bankbrief laeuft auch im Fahrzeug (playerX/Y folgen dem Wagen, s. Fahr-Sync).
     px=playerX; py=playerY;
     ev = dorf394Tick(&dorf394State, dt, px, py, 0, dorf394DoneBit());
     if (ev == DM394_EV_OPEN_HEIM) {
         showMsg("1 DOPPELT GEBUCHT / LEYLAS ZETTEL", "HOL DEN BELEG AM BANKFENSTER.",
-                "ZU FUSS ZURUECK ZUM TOR. 8 MIN.", "", 255, 210, 90, 0.0f, true);
+                "ZURUECK ZUM TOR. 8 MIN.", "", 255, 210, 90, 0.0f, true); // 543 W3.1a
         modalKind = MODAL_DORF394;
         printf("dorf394 open heim dialog stage=%d\n", dorf394State.stage);
     } else if (ev == DM394_EV_OPEN_BANK) {
@@ -26292,7 +26297,7 @@ static void updateGame(float dt, float elapsed) {
         return;
     }
     if (pauseOpen) { // Welt haelt an; START oder KREIS schliesst sofort
-        custody482=0;
+        custody482=custodyTouch482=0; // 543 W3.3a
         if(pauseTab==0 && (pressed & (uint32)sk::PADL2) &&
            dorf394State.stage!=DM394_IDLE && dorf394State.stage!=DM394_DONE) {
             pauseOpen=false; requestOutcome482(ABORT482); return;
@@ -26510,9 +26515,9 @@ static void updateGame(float dt, float elapsed) {
                        | (uint32)sk::PADTRIANGLE | (uint32)sk::PADCIRCLE | (uint32)sk::PADR3);
         }
     }
-    // Stations-Kanal (1,2 s, Tempo-Upgrade wirkt) laeuft vor der Bewegung.
+    // Stations-Kanal (1,0 s seit 543 W3.2d, vorher 1,6 s; Tempo-Upgrade wirkt) laeuft vor der Bewegung.
     if (tagesChannel >= 0) {
-        tagesProg += dt * speedFactor() * withdrawalFactor() * subCoughFactor() / 1.6f; // SUBSTANCE: Husten pausiert kurz
+        tagesProg += dt * speedFactor() * withdrawalFactor() * subCoughFactor() / 1.0f; // 543 W3.2d: Tages-Station 1,0 s statt 1,6 s; SUBSTANCE: Husten pausiert kurz
         static float tagesTickT = 0.0f; // Arbeits-Tick beim Kanal (Hand-Sound)
         tagesTickT -= dt;
         if (tagesTickT <= 0.0f) { tagesTickT = 0.3f; audioTone(0); }
@@ -26942,7 +26947,7 @@ static void updateGame(float dt, float elapsed) {
     bool coffeeBoost = invCoffeeT > 0.0f;
     sprinting = moving && (((buttons & (uint32)sk::PADL3) != 0 && stamina > 0.02f) || coffeeBoost);
     float stamBefore518 = stamina;
-    stamina = h518bcStaminaStep(stamina, sprinting ? 1 : 0, coffeeBoost ? 1 : 0, moving ? 1 : 0, dt); // 518b: 6,5 s Vorrat, Regen 0,38/0,5
+    stamina = h518bcStaminaStep(stamina, sprinting ? 1 : 0, coffeeBoost ? 1 : 0, moving ? 1 : 0, dt); // 518b/543 W3.1b: 10 s Vorrat, Regen 0,38/0,5
     if (!sprinting && stamina > stamBefore518) { float subRegenF = subSt.fatigueT > 0.0f ? 0.65f : (subSt.smokeT > 0.0f ? 0.8f : 1.0f); stamina = stamBefore518 + (stamina - stamBefore518) * subRegenF; } // SUBSTANCE: Kippe/Kette daempft Ausdauer-Regen
     float pStepX = 0.0f, pStepY = 0.0f;
     float startX481 = playerX, startY481 = playerY; // 392-WAND HOOK: Laufschritt fuer Teilschritte unten
@@ -27239,17 +27244,14 @@ static void updateGame(float dt, float elapsed) {
         }
     }
     if (!drivingBulli && (pressed & (uint32)sk::PADR2)) {
-        // Schuss nur mit gehaltenem R1 (Zielen) - nie aus Versehen, nie
-        // waehrend eines Papier-/Stations-Kanals.
-        if (paperChannelNpc >= 0 || tagesChannel >= 0 || potatoChannel
+        // 543 W3.1c: R2 mit Pistole schiesst auch ohne Zielen als Hueftschuss
+        // (Spieler-Yaw, +-2,5 Grad Streuung); nie in Kanaelen/Dialogen/Fahrt.
+        if (paperChannelNpc >= 0 || tagesChannel >= 0 || potatoChannel || seminarChannel >= 0
             || comicActive || rouletteScuffleActive) {
             showMsg("KANAL LAEUFT", "R2 GESPERRT", "", "",
                     255, 200, 80, 1.6f, false);
         } else if (equippedSlot != CBT_PISTOL) {
             meleeSwing();   // Faust/Messer/Schlaeger brauchen kein Zielen
-        } else if (!aiming) {
-            showMsg("L1 ODER R1 ZIELEN", "R2 SCHUSS   L1 + R3 WECHSEL", "", "",
-                    255, 200, 80, 2.0f, false);
         } else if (!playerHasWeapon) {
             showMsg("KEINE WAFFE IN DER HAND", "", "", "",
                     255, 200, 80, 2.5f, false);
@@ -27269,7 +27271,7 @@ static void updateGame(float dt, float elapsed) {
             printf("shot fired ammo=%d sound=shot muzzle=1\n", playerAmmo);
             fflush(stdout);
             float damage488=0;
-            int shotTarget=shoot488(damage488);
+            int shotTarget=shoot488(damage488, !aiming); // 543 W3.1c: ohne Zielen Hueftschuss
             ShotResult res = evaluateShot(shotTarget >= 0
                 ? npcs[shotTarget].kind : -1);
             if (res != SHOT_SAFE) { safeShotStreak = 0; safeShotT = 0.0f; airStarGiven = 0; } // 529: Treffer bricht die Luftschuss-Serie
@@ -37366,7 +37368,7 @@ static void drawHud(qword_t **q) {
                     float rdx480 = tx480 - playerX, rdy480 = ty480 - playerY;
                     const char *tn480 = (dorf394State.stage == DM394_GO_BANK
                                          || dorf394State.stage == DM394_DIALOG_BANK)
-                                            ? "BANK ZU FUSS" : "HEIMTOR";
+                                            ? "BANK" : "HEIMTOR"; // 543 W3.1a
                     int dist480 = (int)(sqrtf(rdx480 * rdx480 + rdy480 * rdy480) + 0.5f);
                     float tl480 = dorf394State.timeLeft;
                     if (tl480 > 0.0f)

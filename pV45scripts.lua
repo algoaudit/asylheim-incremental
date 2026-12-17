@@ -60,7 +60,7 @@ CFG = {
   -- wenn Ruf < kartoffel_ruf_schwelle oder Tageskreis < 3/6; Lohn 3 Cent).
   kartoffel_min = 22,
   kartoffel_max = 38,
-  kartoffel_sek = 4.5,
+  kartoffel_sek = 3.0, -- 543 W3.2d: wie C++-Basis (vorher 4.5); sonst ueberschreibt die Disc-Lua den C++-Wert
   kartoffel_lohn_cent = 3,
   kartoffel_ruf_schwelle = 55,
   kartoffel_lv1 = 45,
