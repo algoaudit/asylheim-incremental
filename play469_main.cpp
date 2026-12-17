@@ -32936,7 +32936,7 @@ static int s_carFull509 = 0; // 509w: Nah-Originale je Bild (Deckel 6, Reihenfol
 static int s_carMid509 = 0; // 509w: Mitte-Karosserien je Bild (Deckel 12)
 static int s_figTex548 = 0; // 548: texturierte Figuren je Bild (Deckel 3)
 static unsigned char s_figTexState548[MAX_CPU_MESHES]; // 548: Nah-Hysterese je Mesh-Instanz (1 = Textur an)
-struct FigPQ548 { float q, st0, st1; }; static FigPQ548 s_figPQ548[320]; static unsigned int s_figQStamp548[320]; static unsigned int s_figQEpoch548 = 0; // 548: 1/vz + ST gepackt je Vertex (283), Vorpass je Emit
+static float s_figQ548[320]; static float s_figST548[320][2]; static unsigned int s_figQStamp548[320]; static unsigned int s_figQEpoch548 = 0; // 548: 1/vz + ST je Vertex (283), einmal je Emit
 
 static void emitCpuMeshFastBody(const CpuMeshInst *m, float vz, bool figTex548); // 357-HAUSBELEG
 static void emitCpuMeshFast(const CpuMeshInst *m, float vz) { // 357-HAUSBELEG
@@ -33618,21 +33618,6 @@ static int px474[total474], py474[total474]; // 497-PKTINT: je Vertex einmal
     } else anyFog = slot474.fog;
     unsigned int vertEpoch = slot474.epoch;
     float zScale524f = s_gsZScaleCur; int zBias524f = s_gsZBiasCur; // 524f: einmal je Mesh
-    if (figTex548 && vc < 320) { // 548: ST/Q einmal je Vertex vor der Schleife (Transform-Mathe wie MESH_XFORM_VERT unten, nur tvz)
-        for (int vi548 = 0; vi548 < vc; vi548++) {
-            float tvz548 = s_meshView[vi548][2];
-            if (!hit474) {
-                const Ps2MeshVert *v548 = &baseVerts[vi548];
-                float lx = (float)v548->x, ly = (float)v548->y, lz = (float)v548->z;
-                if (gait388On) gait388DeformVert(vi548, &lx, &ly, &lz);
-                tvz548 = MT[2] + MV[2][0] * lx + MV[2][1] * ly + MV[2][2] * lz;
-            }
-            float q548 = 1.0f / tvz548;
-            s_figPQ548[vi548].q = q548;
-            s_figPQ548[vi548].st0 = g_figUvF548[vi548][0] * q548;
-            s_figPQ548[vi548].st1 = g_figUvF548[vi548][1] * q548;
-        }
-    }
     int end474 = hit474 ? slot474.count : d->tCount;
     for (int it474 = 0; it474 < end474; it474++) {
         int ti = hit474 ? front474[it474] : it474;
@@ -33719,17 +33704,22 @@ static int px474[total474], py474[total474]; // 497-PKTINT: je Vertex einmal
                     }
                 }
             }
-            if (figTex548) { // 548: Atlas aus Vorpass-Cache (gepackt) + Modulate cv>>1 (Texel x RGB/128)
-                ct->qv[0] = s_figPQ548[ia].q; ct->qv[1] = s_figPQ548[ib].q; ct->qv[2] = s_figPQ548[ic].q;
-                ct->stv[0][0] = s_figPQ548[ia].st0; ct->stv[0][1] = s_figPQ548[ia].st1;
-                ct->stv[1][0] = s_figPQ548[ib].st0; ct->stv[1][1] = s_figPQ548[ib].st1;
-                ct->stv[2][0] = s_figPQ548[ic].st0; ct->stv[2][1] = s_figPQ548[ic].st1;
-                if (!anyFog) { // 548: cv je Ecke gleich (r/g/bl je Dreieck), Halbierung einmal je Dreieck
-                    uint8 hr = (uint8)(r >> 1), hg = (uint8)(g >> 1), hb = (uint8)(bl >> 1);
-                    ct->cv[0][0] = hr; ct->cv[0][1] = hg; ct->cv[0][2] = hb;
-                    ct->cv[1][0] = hr; ct->cv[1][1] = hg; ct->cv[1][2] = hb;
-                    ct->cv[2][0] = hr; ct->cv[2][1] = hg; ct->cv[2][2] = hb;
-                } else { ct->cv[0][0] >>= 1; ct->cv[0][1] >>= 1; ct->cv[0][2] >>= 1; ct->cv[1][0] >>= 1; ct->cv[1][1] >>= 1; ct->cv[1][2] >>= 1; ct->cv[2][0] >>= 1; ct->cv[2][1] >>= 1; ct->cv[2][2] >>= 1; }
+            if (figTex548) { // 548: Atlas aus Vertex-Cache (ST einmal je Vertex) + Modulate cv>>1
+                const int idxs548[3] = {ia, ib, ic};
+                for (int k = 0; k < 3; k++) {
+                    int vi548 = idxs548[k];
+                    if (s_figQStamp548[vi548] != s_figQEpoch548) {
+                        s_figQStamp548[vi548] = s_figQEpoch548;
+                        float q548 = 1.0f / s_meshView[vi548][2];
+                        s_figQ548[vi548] = q548;
+                        s_figST548[vi548][0] = g_figUvF548[vi548][0] * q548;
+                        s_figST548[vi548][1] = g_figUvF548[vi548][1] * q548;
+                    }
+                    ct->qv[k] = s_figQ548[vi548];
+                    ct->stv[k][0] = s_figST548[vi548][0];
+                    ct->stv[k][1] = s_figST548[vi548][1];
+                    ct->cv[k][0] >>= 1; ct->cv[k][1] >>= 1; ct->cv[k][2] >>= 1;
+                }
                 ct->tex = TEX_FIGUR548;
             } else ct->tex = -1;
         } else {
