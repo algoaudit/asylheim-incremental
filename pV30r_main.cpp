@@ -561,6 +561,7 @@ static void ahpTrFrameHook(float dt); // GTA-ACTIVE-HUD-PHOTO HOOK fwd (Definiti
 #include "gta_ps2_box_spatial_turbo.h" // GTA-PS2-BOX-SPATIAL-TURBO HOOK: 64x64-Raumgitter v3 ueber statischen CpuBoxes (Adapter unten)
 #include "gta_ps2_emitbox_fast.h" // GTA-PS2-EMITBOX-FAST HOOK: Backface-Vorabauswahl + Ecken-Fast-Path (Adapter in emitCpuBox unten)
 #include "gta_combat_expansion.h" // COMBAT-EXPANSION: Box/Messer/8-Waffen/Waffen-Willi (reine Logik)
+#include "gta_tennis_ball.h" // TENNISBALL: Wurfwaffe Slot 8, Flugphysik/Spin/Wurfpose (reine Logik)
 #include "gta_substance.h" // SUBSTANCE: Alkohol/Kippen-Regeln (reine Logik, Adapter unten)
 #include "gta_razor.h" // RAZOR: Rasiermesser-Ritzen-Regeln (reine Logik, Adapter unten)
 #include "gta_shaman_ghost.h" // GHOST: Schamanengeister-Regeln (reine Logik, Adapter unten)
@@ -598,7 +599,9 @@ static void sfxAt485(int kind,float x,float y);
 static void phoneSpeechPlay(); // Telefon-Event: echte Sprache (Audio-Kind 4)
 static void fxBootHook();          // GTA-ACTIVE-FX-BUNDLE HOOK: FX-Boxen beim Weltbau (Adapter unten)
 static void fxFrameHook(float dt); // GTA-ACTIVE-FX-BUNDLE HOOK: dt fuer FX-Ticks im Renderer merken
-static void voicePlay(int clip);    // Sprachbank-Clip 0..72 (de-DE)
+static void voicePlay(int clip);
+static void tennisSfxPlay(int kind); // TENNISBALL: SFX auf Bestands-Kinds (Def. bei sfxPlay)
+static void tennisReact(int head, int official, int female, int variant); // TENNISBALL: Treffer-Spruch/Ton (Def. bei sfxPlay)    // Sprachbank-Clip 0..72 (de-DE)
 static void spawnBlood(float x, float y, float r); // Blutlache (Definition unten)
 static void killResident(int idx); // Leiche/Verbluten (Definition unten)
 static void parkStolenAtBulli(); // Fahrzeugdiebstahl-Aufraeumen (Definition unten)
@@ -612,6 +615,7 @@ static void runIncrementalSelfTest(); // Definition unten          // Definition
 static void runBulliWeatherSelfTest();  // Definition unten (Bulli-Umbau + Wetter)
 static void runMobSelfTest(); // Definition unten (Meute-Regeln)
 static void runCombatExpansionSelfTest(); // COMBAT-EXPANSION Selbsttest
+static void runTennisSelfTest(); // TENNISBALL Selbsttest
 static void saveCheckpoint(); // COMBAT-EXPANSION Fwd (Kauf/Runde)
 static void cbtResetLive(); // COMBAT-EXPANSION Kampf-Zustand zuruecksetzen
 static void cbtEndBout(int won);
@@ -1406,41 +1410,64 @@ static void fillCpuPart(const Figure *fig, int partIdx, V3d pos, V3d a0, V3d a1,
 }
 
 static void poseFigure(const Figure *fig, float x, float y, float yaw, float swing,
-                       float zoff = 0.0f) {
+                       float zoff = 0.0f, const TennisImpactPose *impact = 0) {
+    // TENNISBALL-Impact (0 = ruhige Pose wie bisher): Torso knickt vom
+    // Ball weg, Kopf nickt relativ dazu ein, Arme gehen zum Kopf
+    // (Kopftreffer) bzw. an den Koerper (Koerpertreffer), Beine
+    // gestaffelt, Schwerpunkt sinkt. Werte aus tennisImpactPose().
+    TennisImpactPose imp;
+    imp.amt = 0.0f; imp.headBend = 0.0f; imp.torsoBend = 0.0f;
+    imp.armHead = 0.0f; imp.armBody = 0.0f; imp.dip = 0.0f;
+    if (impact) imp = *impact;
     V3d right, up, at;
     yawBasis(yaw, &right, &up, &at);
     V3d r2, u2, a2;
     V3d pos;
 
-    swingBasis(right, up, at, swing, &r2, &u2, &a2);
-    pos.x = x - right.x * 0.115f; pos.y = y - right.y * 0.115f; pos.z = 0.84f + zoff;
+    swingBasis(right, up, at, swing + imp.amt * 0.20f, &r2, &u2, &a2);
+    pos.x = x - right.x * 0.115f; pos.y = y - right.y * 0.115f; pos.z = 0.84f + zoff - imp.dip;
     setFrameMatrix(fig->legL, r2, u2, a2, pos);
     fillCpuPart(fig, 0, pos, r2, u2, a2);
 
-    swingBasis(right, up, at, -swing, &r2, &u2, &a2);
-    pos.x = x + right.x * 0.115f; pos.y = y + right.y * 0.115f; pos.z = 0.84f + zoff;
+    swingBasis(right, up, at, -swing - imp.amt * 0.20f, &r2, &u2, &a2);
+    pos.x = x + right.x * 0.115f; pos.y = y + right.y * 0.115f; pos.z = 0.84f + zoff - imp.dip;
     setFrameMatrix(fig->legR, r2, u2, a2, pos);
     fillCpuPart(fig, 1, pos, r2, u2, a2);
 
-    swingBasis(right, up, at, -swing * 0.8f, &r2, &u2, &a2);
-    pos.x = x - right.x * 0.27f; pos.y = y - right.y * 0.27f; pos.z = 1.36f + zoff;
+    // Arme: negativer Zusatzwinkel = vorwaerts/hoch. Kopf: Haende hoch
+    // an den Kopf; Koerper: Haende vor den Bauch.
+    float armDelta = imp.armHead * 2.05f + imp.armBody * 1.20f;
+    float shoulderIn = 0.27f - imp.armHead * 0.07f - imp.armBody * 0.03f;
+    float shoulderZ = 1.36f + zoff - imp.dip + imp.armHead * 0.07f;
+    swingBasis(right, up, at, -swing * 0.8f - armDelta, &r2, &u2, &a2);
+    pos.x = x - right.x * shoulderIn; pos.y = y - right.y * shoulderIn; pos.z = shoulderZ;
     setFrameMatrix(fig->armL, r2, u2, a2, pos);
     fillCpuPart(fig, 2, pos, r2, u2, a2);
 
-    swingBasis(right, up, at, swing * 0.8f, &r2, &u2, &a2);
-    pos.x = x + right.x * 0.27f; pos.y = y + right.y * 0.27f; pos.z = 1.36f + zoff;
+    swingBasis(right, up, at, swing * 0.8f - armDelta, &r2, &u2, &a2);
+    pos.x = x + right.x * shoulderIn; pos.y = y + right.y * shoulderIn; pos.z = shoulderZ;
     setFrameMatrix(fig->armR, r2, u2, a2, pos);
     fillCpuPart(fig, 3, pos, r2, u2, a2);
 
-    pos.x = x; pos.y = y; pos.z = 1.13f + zoff;
-    setFrameMatrix(fig->body, right, up, at, pos);
-    fillCpuPart(fig, 4, pos, right, up, at);
-    pos.z = 1.57f + zoff;
-    setFrameMatrix(fig->head, right, up, at, pos);
-    fillCpuPart(fig, 5, pos, right, up, at);
-    pos.z = 1.705f + zoff;
-    setFrameMatrix(fig->cap, right, up, at, pos);
-    fillCpuPart(fig, 6, pos, right, up, at);
+    // Torso knickt vom Ball weg, Kopf nickt relativ zum Torso ein.
+    // Ohne Impact (alle Werte 0) exakt die fruehere aufrechte Pose:
+    // Kopf 1,57 = Torso 1,13 + 0,44 entlang up, Kappe +0,135 weiter.
+    V3d rt, ut, at2, rh, uh, ah;
+    swingBasis(right, up, at, -imp.torsoBend, &rt, &ut, &at2);
+    pos.x = x - at.x * imp.torsoBend * 0.14f;
+    pos.y = y - at.y * imp.torsoBend * 0.14f;
+    pos.z = 1.13f + zoff - imp.dip * 0.55f;
+    setFrameMatrix(fig->body, rt, ut, at2, pos);
+    fillCpuPart(fig, 4, pos, rt, ut, at2);
+    float torsoX = pos.x, torsoY = pos.y, torsoZ = pos.z;
+    swingBasis(right, up, at, imp.headBend - imp.torsoBend, &rh, &uh, &ah);
+    pos.x = torsoX + ut.x * 0.44f; pos.y = torsoY + ut.y * 0.44f;
+    pos.z = torsoZ + ut.z * 0.44f;
+    setFrameMatrix(fig->head, rh, uh, ah, pos);
+    fillCpuPart(fig, 5, pos, rh, uh, ah);
+    pos.x += uh.x * 0.135f; pos.y += uh.y * 0.135f; pos.z += uh.z * 0.135f;
+    setFrameMatrix(fig->cap, rh, uh, ah, pos);
+    fillCpuPart(fig, 6, pos, rh, uh, ah);
     // Echtes 3D-Modell an dieselbe Pose haengen (Lauf-Wippen/Neigen
     // aus dem Gliedmassen-Swing: z-Huepfer + Nick entlang der_phase).
     if (fig->meshIdx >= 0 && fig->meshIdx < numCpuMeshes) {
@@ -1456,9 +1483,10 @@ static void poseFigure(const Figure *fig, float x, float y, float yaw, float swi
             mi->roll = 0.0f;
             gaitPoseSwing388 = swing; // 388-GANG: Armphase auch bei Kanal-Arbeit (swing != sin(walkPhase)*swingAmp)
         } else {
-            mi->z = zoff;
+            mi->z = zoff - imp.dip * 0.5f;
             mi->yaw = yaw;
-            mi->pitch = mi->roll = 0;
+            mi->pitch = imp.amt > 0.0f ? -imp.torsoBend * 0.55f : 0.0f;
+            mi->roll = imp.amt > 0.0f ? imp.armHead * 0.18f : 0.0f;
         }
         if (a481 && a481->fall > 0) {
             mi->pitch = a481->fall*1.52f;
@@ -2700,6 +2728,9 @@ struct Npc {
     float bleedAcc;            // Takt fuer neue Blutstropfen
     int bleedStacks;             // COMBAT-EXPANSION: Messer-Blutung stapelt (0..5)
     float stunT;                 // Elektroschocker-Betaeubung (Sekunden)
+    float tennisImpactT;         // TENNISBALL: Restzeit der Trefferpose
+    float tennisImpactDur;       // TENNISBALL: Pose-Gesamtdauer (0,8/1,6 s)
+    int tennisImpactHead;        // TENNISBALL: 1 = Kopftreffer
     float boxGuardT;             // NPC-Block im Boxkampf/Messerduell
     float boxStam;               // NPC-Ausdauer im Kampf (0..100)
     float atkCd;               // Nahkampf-Timer gegen den Spieler
@@ -2745,7 +2776,7 @@ static int playerAmmo = 0;
 // verletzbar: evaluateShot unterscheidet nur SAFE/WASTE (s. u.).
 static const char *kWeaponName[CBT_SLOT_COUNT] = {
     "FAUST", "MESSER", "SCHLAEGER", "PISTOLE",
-    "KNOBLAUCH", "SCHLAGRING", "BRECHEISEN", "ELEKTROSCHOCKER"};
+    "KNOBLAUCH", "SCHLAGRING", "BRECHEISEN", "ELEKTROSCHOCKER", "TENNISBALL"};
 static bool hasMesser = false;
 static bool hasSchlaeger = false;
 static bool hasSchlagring = false;   // COMBAT-EXPANSION: Waffen-Willi
@@ -2753,6 +2784,20 @@ static bool hasBrecheisen = false;
 static bool hasElektro = false;
 static int cbtElektroCharge = 100;   // 0..100, Schock kostet 25
 static bool hasGarlic = false;       // Slot 4 (Definition hier, COMBAT-EXPANSION)
+static bool hasTennisBall = false;   // Slot 8: je ein Ball aufgehoben/gekauft
+static int tennisBallCount = 0;      // TENNISBALL: Baelle in der Hand/ im Vorrat (0..12)
+static float tennisThrowT = -1.0f;   // TENNISBALL: -1 ruhig, sonst Wurfzeit (Aushol/Release/Nachlauf)
+static TennisProj tennisProj;        // TENNISBALL: fliegender/ liegender Ball (ein Projektil)
+static int tennisHeldMesh = -1;      // Mesh-Instanz Ball in der Hand
+static int tennisProjMesh = -1;      // Mesh-Instanz fliegender Ball
+static int tennisGroundMesh[3] = {-1, -1, -1}; // Mesh-Instanzen Boden-Baelle
+static float tennisGroundX[3] = {1.8f, 5.4f, 1.4f};
+static float tennisGroundY[3] = {-5.6f, -34.2f, -35.0f};
+static bool tennisGroundTaken[3] = {false, false, false};
+static float tennisGroundRespawnT[3] = {0.0f, 0.0f, 0.0f};
+static float tennisHeldRoll = 0.0f;  // Naht-Rotation des gehaltenen Balls
+// TENNISBALL-SFX-Arten (eigene Logik; gespielt auf Bestands-Kinds, s. tennisSfxPlay)
+static const int TENNIS_SFX_THROW = 0, TENNIS_SFX_BODY = 1, TENNIS_SFX_HEAD = 2, TENNIS_SFX_BOUNCE = 3;
 static int equippedSlot = 0;
 static int cfgPreisMesser = 25;
 static int cfgPreisSchlaeger = 40;
@@ -2796,6 +2841,7 @@ static bool weaponOwnedSlot(int slot) {
     if (slot == CBT_RING) return hasSchlagring;
     if (slot == CBT_CROWBAR) return hasBrecheisen;
     if (slot == CBT_TASER) return hasElektro;
+    if (slot == CBT_TENNIS) return hasTennisBall;
     return false;
 }
 static unsigned int cbtOwnedMaskNow() { // COMBAT-EXPANSION Maske fuer Shop/Save
@@ -2811,6 +2857,7 @@ static void cbtResetLive() { // Kampf/Shop ruhig (Laden, Bout-Ende, Neustart)
     cbtPlayerBleedStacks = 0; cbtPlayerBleedT = 0.0f;
     williShopOpen = false; williSel = CBT_KNIFE;
     weaponSwingT = 0.0f; weaponSwingCd = 0.0f; meleePendT526 = 0.0f; // 526b H1: kein Phantom-Schwung nach Laden
+    tennisThrowT = -1.0f; // TENNISBALL: Wurfpose ruhig (Flug/Baelle bleiben)
 }
 // ---- Item-Inventar (zweiter Tab im Pause-Panel, START oeffnet):
 // 13 zaehlbare Items. Besen/Knoblauch sind Werkzeuge und bleiben im
@@ -3495,6 +3542,12 @@ struct CheckpointState {
     int razorScar;
     int razorBlood;
     int heimLayoutLab; // LAB522 J02 (append-only; Altstand 0)
+    // TENNISBALL (nur angehaengt; alte Staende -> kein Ball):
+    bool tennisHas;
+    int tennisCount;
+    unsigned int tennisGroundMask; // Bit je Boden-Ball: 1 = aufgenommen
+    float tennisRestX, tennisRestY;
+    int tennisRestActive;          // 1 = geworfener Ball liegt herum
 
 };
 static CheckpointState checkpoint;
@@ -6545,6 +6598,11 @@ static void equipWeaponSlot(int slot) {
         strcpy(l2, "R2 = SCHLAG - BRICHT BLOCK");
     } else if (slot == CBT_TASER) {
         snprintf(l2, sizeof(l2), "LADUNG %d%% - R2 = SCHOCK", cbtElektroCharge);
+    } else if (slot == CBT_TENNIS) {
+        if (tennisBallCount > 0)
+            snprintf(l2, sizeof(l2), "BALL X%d - R1 ZIELEN R2 WURF", tennisBallCount);
+        else
+            strcpy(l2, "KEIN BALL - BALL AUFSAMMELN");
     } else {
         strcpy(l2, "R2 = BOXKETTE - L2 = GUARD");
     }
@@ -6686,6 +6744,7 @@ static void cbtEndBout(int won) { // K.o. = Aufgabe, Amt zahlt, Gegner steht auf
         Npc *n = &npcs[idx];
         n->boxGuardT = 0.0f; n->alert = 0.0f;
         n->bleedT = 0.0f; n->bleedStacks = 0; n->stunT = 0.0f; n->startled = false;
+        n->tennisImpactT = 0.0f; n->tennisImpactDur = 0.0f; n->tennisImpactHead = 0;
         if (n->hp < 40.0f) n->hp = 40.0f; // steht aequivalent wieder auf
         if (won) {
             cbtBoxWins++;
@@ -6732,6 +6791,7 @@ static void cbtStartBout() { // Ring in der Halle: naechster Bewohner boxt/messe
     cbtPlayerBleedStacks = 0; cbtPlayerBleedT = 0.0f;
     bn->boxStam = 100.0f; bn->boxGuardT = 0.0f; bn->bleedStacks = 0;
     bn->stunT = 0.0f; bn->alert = 0.0f; bn->bleedT = 0.0f;
+    bn->tennisImpactT = 0.0f; bn->tennisImpactDur = 0.0f; bn->tennisImpactHead = 0;
     if (cbtBoutMode == 1) {
         showMsg(kCbtKnifeName, "R2 = STICH - SCHNELL DOPPELT = SCHNITT",
                 "L2 = BLOCK/PARIEREN - L1 = AUSWEICHEN", "",
@@ -6747,6 +6807,32 @@ static void cbtStartBout() { // Ring in der Halle: naechster Bewohner boxt/messe
     audioTone(1);
 }
 static void cbtBuyAtWilli(int slot) { // Waffen-Willi: reine Kauf-Regel + Anwendung
+    if (slot == CBT_TENNIS) { // TENNISBALL: Verbrauchsgut je 10 EUR, Besitz bleibt
+        int price = cbtShopPrice(slot);
+        if (geld < price) {
+            showMsg("TENNISBALL KOSTET 10 EUR", "GELD REICHT NICHT", "WILLI BLEIBT FREUNDLICH", "",
+                    255, 200, 80, 2.2f, false);
+            printf("willi buy denied slot=%d reason=1 geld=%d\n", slot, geld);
+            fflush(stdout);
+            audioTone(2);
+            return;
+        }
+        geld -= price;
+        hasTennisBall = true;
+        tennisBallCount = (int)tennisBallCountClamp((float)tennisBallCount + 1.0f);
+        cbtBuys++;
+        sfxPlay(6);
+        char l1[44], l2[44];
+        snprintf(l1, sizeof(l1), "GEKAUFT: TENNISBALL X%d", tennisBallCount);
+        snprintf(l2, sizeof(l2), "GELD %d EUR - R1 ZIELEN R2 WURF", geld);
+        showMsg(l1, l2, "AMT SIEHT WEG - QUITTUNG IM MUELL", "", 120, 255, 140, 2.5f, false);
+        printf("willi buy slot=%d balls=%d geld=%d\n", slot, tennisBallCount, geld);
+        fflush(stdout);
+        luaEvent("willi_buy", slot, geld);
+        equipWeaponSlot(slot);
+        saveCheckpoint();
+        return;
+    }
     CbtBuyResult br = cbtShopTryBuy(cbtOwnedMaskNow(), geld, playerAmmo, slot);
     if (!br.ok) {
         if (br.reason == 1) {
@@ -6799,7 +6885,7 @@ static void meleeSwing() {
     // COMBAT-EXPANSION: Boxkette (Faust/Ring), Messer Stich/Schnitt mit
     // Blut-Stapeln, Stink-Hieb, Strom-Betaeubung. Slot 3 schiesst separat
     // Jeder Treffer zaehlt: alle Personen sind verletzbar.
-    if (equippedSlot == CBT_PISTOL) return;
+    if (equippedSlot == CBT_PISTOL || equippedSlot == CBT_TENNIS) return; // Tennisball wird geworfen, nicht geschwungen
     if (weaponSwingCd > 0.0f) return;
     int kindIdx = 0;
     int quality = CBT_Q_GOOD;
@@ -6842,6 +6928,374 @@ static void meleeSwing() {
     }
     return;
 }
+static int tennisWalkerHitCheck(int head); // Definition beim Walker-Treffercode unten
+// ---- TENNISBALL (Slot 8): Wurfwaffe ----------------------------------
+// Ablauf: R1 = zielen (wie Pistole, freier Blick rechter Stick, Ziel-
+// kegel + Warnung), R2 = Aushol-/Wurfpose, Ball loest an der Hand;
+// Flug mit Spin/Schwerkraft/Wand/Boden, Personentreffer = Abwurf-
+// reaktion (Taumeln + Rueckstoss + Betaeubung, Kopf = Kopfball).
+// Liegengebliebene Baelle sind per Beruehrung wieder aufnehmbar.
+static void tennisMeshSet(int idx, float x, float y, float z, float yaw,
+                          float pitch, float roll, int vis) {
+    if (idx < 0 || idx >= numCpuMeshes) return;
+    CpuMeshInst *mi = &cpuMeshes[idx];
+    mi->x = x; mi->y = y; mi->z = z; // Mesh-Basispunkt: z = Mitte - Radius
+    mi->yaw = yaw; mi->pitch = pitch; mi->roll = roll;
+    mi->hidden = vis ? 0 : 1;
+}
+// Handposition in der Aussenansicht aus der Wurfpose (Armwinkel wie
+// poseFigure; die Handformel unten ist Hand = Schulter - 0,7*u2, darum
+// gilt: -PI/2 = Arm waagrecht vor, +2.35 = hoch zurueck ausgeholt,
+// -0.95 = Nachlauf vor-abwaerts). Balanciert mit dem Zielwinkel.
+static float tennisArmAngleTP() {
+    float a = aiming ? -(1.30f + viewPitch * 0.75f) : -0.45f;
+    if (tennisThrowT >= 0.0f) {
+        TennisPose pose = tennisThrowPose(tennisThrowT);
+        if (pose.back > 0.0f) a = a + (2.35f - a) * pose.back;
+        else if (pose.follow > 0.0f) a = 2.35f + (-0.95f - 2.35f) * pose.follow;
+    }
+    return a;
+}
+static void tennisHandWorldTP(float *hx, float *hy, float *hz) {
+    float fx = cosf(playerYaw), fy = sinf(playerYaw);
+    float rx = -fy, ry = fx;
+    float a = tennisArmAngleTP();
+    float ca = cosf(a), sa = sinf(a); // u2 = up*ca + at*sa (Armachse)
+    float ux = fx * sa, uy = fy * sa, uz = ca;
+    float sx = playerX + rx * 0.27f, sy = playerY + ry * 0.27f;
+    float sz = 1.36f + (playerGrounded ? 0.0f : playerJumpZ);
+    *hx = sx - ux * 0.70f + fx * 0.05f;
+    *hy = sy - uy * 0.70f + fy * 0.05f;
+    *hz = sz - uz * 0.70f + 0.05f;
+}
+static void tennisStartThrow() {
+    if (equippedSlot != CBT_TENNIS || drivingBulli) return;
+    if (tennisThrowT >= 0.0f) return;
+    if (!hasTennisBall || tennisBallCount <= 0) {
+        showMsg("KEIN TENNISBALL IN DER HAND", "BALL AUFSAMMELN ODER BEI WILLI KAUFEN",
+                "", "", 255, 200, 80, 2.0f, false);
+        audioTone(2);
+        return;
+    }
+    tennisThrowT = 0.0f;
+    cbtStamina -= 8.0f;
+    if (cbtStamina < 0.0f) cbtStamina = 0.0f;
+    printf("tennis windup start aiming=%d balls=%d\n", aiming ? 1 : 0, tennisBallCount);
+    fflush(stdout);
+    // Kein Wischen beim Ausholen: das Wurf-Wischen (TENNIS_SFX_THROW)
+    // kommt erst beim Release in tennisReleaseThrow().
+}
+static int tennisNpcOfficial(const Npc *n) {
+    return (n->kind == NPC_POLICE || n->kind == NPC_SECURITY
+            || n->kind == NPC_TAXOFFICER) ? 1 : 0;
+}
+static int tennisNpcFemale(const Npc *n, int idx) {
+    // Benannte Bewohnerinnen (SARA/LEYLA/PRIYA); benannte Maenner und
+    // STEUERAMT maennlich; unbenannte Beamte/Intruder: abwechselnd.
+    if (!strcmp(n->name, "SARA") || !strcmp(n->name, "LEYLA")
+        || !strcmp(n->name, "PRIYA")) return 1;
+    if (n->name[0] != '\0') return 0;
+    return (idx & 1) ? 1 : 0;
+}
+// Kurze Treffer-Reaktion als Spruch (Untertitel im Trefferfenster).
+static const char *tennisReactLine(int head, int official, int female, int variant) {
+    if (head) {
+        if (official) return "AU! MEIN KOPF! DAS KOMMT INS PROTOKOLL!";
+        return variant ? "AU! MEIN KOPF!" : "EY, WAS SOLL DER SCHEISS?!";
+    }
+    if (official) return "HEY! KOERPERVERLETZUNG!";
+    if (female) return "AU! DAS TUT WEH!";
+    return variant ? "EY, WAS SOLL DER SCHEISS?!" : "HE! SPINNST DU?";
+}
+static void tennisHitNpcBall(int idx, int head, float dx, float dy) {
+    Npc *n = &npcs[idx];
+    float sp = sqrtf(tennisProj.vx * tennisProj.vx + tennisProj.vy * tennisProj.vy
+                     + tennisProj.vz * tennisProj.vz);
+    float dmg = tennisHitDamage(sp, head);
+    float push = head ? 1.15f : 0.75f;
+    float dl = sqrtf(dx * dx + dy * dy);
+    if (dl < 0.001f) { dx = cosf(playerYaw); dy = sinf(playerYaw); dl = 1.0f; }
+    if (n->kind == NPC_INTRUDER) {
+        for (int si = 0; si < 3; si++) {
+            SynIntruder *s = &synIntruders[si];
+            if (s->npcIdx != idx) continue;
+            if (s->state != SYN_IN && s->state != SYN_ENTER) continue;
+            s->scare += head ? 30.0f : 16.0f;
+            if (s->scare > 100.0f) s->scare = 100.0f;
+            s->tx += dx / dl * push;
+            s->ty += dy / dl * push;
+        }
+        n->hp -= dmg * 0.5f;
+        n->startled = true;
+        n->startleX = n->curX + dx / dl * push;
+        n->startleY = n->curY + dy / dl * push;
+        n->stunT = head ? 1.4f : 0.7f;
+        n->tennisImpactT = n->tennisImpactDur = n->stunT;
+        n->tennisImpactHead = head;
+        tennisSfxPlay(head ? TENNIS_SFX_HEAD : TENNIS_SFX_BODY);
+        tennisReact(head, 0, tennisNpcFemale(n, idx), idx & 1);
+        printf("tennis hit npc=%d kind=%s dmg=%.0f head=%d intruder=1 impact=%.1f\n", idx,
+               npcLabel(n->kind), (double)dmg * 0.5, head,
+               (double)n->tennisImpactDur);
+        fflush(stdout);
+        showMsg(head ? "KOPFBALL - EINDRINGLING TAUMELT" : "BALL TRIFFT EINDRINGLING",
+                tennisReactLine(head, 0, tennisNpcFemale(n, idx), idx & 1), "", "",
+                255, 200, 80, 1.6f, false);
+        return;
+    }
+    n->hp -= dmg;
+    n->startled = true;
+    n->startleX = n->curX + dx / dl * push;
+    n->startleY = n->curY + dy / dl * push;
+    if (n->kind == NPC_RESIDENT) {
+        if (n->startleX < -13.2f) n->startleX = -13.2f;
+        if (n->startleX > 13.2f) n->startleX = 13.2f;
+        if (n->startleY < -7.2f) n->startleY = -7.2f;
+        if (n->startleY > 7.2f) n->startleY = 7.2f;
+    } else {
+        if (n->startleX < -146.0f) n->startleX = -146.0f;
+        if (n->startleX > 146.0f) n->startleX = 146.0f;
+        if (n->startleY < -132.0f) n->startleY = -132.0f;
+        if (n->startleY > 16.0f) n->startleY = 16.0f;
+    }
+    n->stunT = tennisStunSec(head);   // Abwurf: 0,8 s Koerper / 1,6 s Kopf
+    n->tennisImpactT = n->tennisImpactDur = n->stunT;
+    n->tennisImpactHead = head;
+    n->alert = 1.0f;
+    if (head) spawnBlood(n->curX, n->curY, 0.12f); // Kopfball: kleine Wunde
+    tennisSfxPlay(head ? TENNIS_SFX_HEAD : TENNIS_SFX_BODY);
+    tennisReact(head, tennisNpcOfficial(n), tennisNpcFemale(n, idx), idx & 1);
+    printf("tennis hit npc=%d kind=%s dmg=%.0f head=%d hp=%.0f impact=%.1f\n", idx,
+           npcLabel(n->kind), (double)dmg, head, (double)n->hp,
+           (double)n->tennisImpactDur);
+    fflush(stdout);
+    {
+        char l1[44], l2[44];
+        snprintf(l1, sizeof(l1), "%s", head ? "KOPFBALL - PERSON TAUMELT" : "BALL TRIFFT PERSON");
+        snprintf(l2, sizeof(l2), "%s", tennisReactLine(head, tennisNpcOfficial(n), tennisNpcFemale(n, idx), idx & 1));
+        showMsg(l1, l2, "BALL LIEGT AM BODEN - AUFSAMMELN", "",
+                255, 200, 80, 1.8f, false);
+    }
+    if (n->hp <= 0.0f) {
+        if (n->kind == NPC_RESIDENT && n->joined) {
+            killResident(idx);
+            addNotoriety(2, "BALL TOEDLICH");
+        } else {
+            downNpcPerson(idx, "tennis");
+            addNotoriety(n->kind == NPC_POLICE || n->kind == NPC_SECURITY ? 2 : 1,
+                         "PERSON ABGEWORFEN");
+        }
+    } else {
+        if (n->kind == NPC_RESIDENT) addNotoriety(1, "BEWOHNER ABGEWORFEN");
+        else if (n->kind == NPC_POLICE || n->kind == NPC_SECURITY)
+            addNotoriety(1, "BEAMTER ABGEWORFEN");
+        if (n->kind == NPC_RESIDENT) mobAdapterHit(idx, dmg, n->curX, n->curY, 0);
+    }
+}
+static void tennisReleaseThrow() {
+    float hx, hy, hz;
+    tennisHandWorldTP(&hx, &hy, &hz);
+    float speed = aiming ? kTennisAimSpeed : kTennisThrowSpeed;
+    float vx, vy, vz;
+    tennisThrowVelocity(playerYaw, viewPitch, speed, &vx, &vy, &vz);
+    // Zielhilfe wie GTA: im Zielkegel wird die Bahn auf die Brust des
+    // Ziels gebogen (Treffer bleibt Skill-Sache: Timing/Position).
+    float tx = 0.0f, ty = 0.0f;
+    int hasTgt = 0;
+    if (aiming && aimTargetIdx >= 0 && aimTargetIdx < numNpcs && !npcs[aimTargetIdx].dead) {
+        tx = npcs[aimTargetIdx].curX; ty = npcs[aimTargetIdx].curY; hasTgt = 1;
+    }
+    if (hasTgt) {
+        float dx = tx - hx, dy = ty - hy, dz = 1.30f - hz;
+        float dl = sqrtf(dx * dx + dy * dy + dz * dz);
+        if (dl > 0.5f && dl < 30.0f) {
+            float bx = dx / dl * speed, by = dy / dl * speed, bz = dz / dl * speed;
+            vx = vx * 0.35f + bx * 0.65f;
+            vy = vy * 0.35f + by * 0.65f;
+            vz = vz * 0.35f + bz * 0.65f;
+            float nl = sqrtf(vx * vx + vy * vy + vz * vz);
+            if (nl > 0.001f) { vx = vx / nl * speed; vy = vy / nl * speed; vz = vz / nl * speed; }
+        }
+    }
+    memset(&tennisProj, 0, sizeof(tennisProj));
+    tennisProj.x = hx; tennisProj.y = hy; tennisProj.z = hz;
+    tennisProj.vx = vx; tennisProj.vy = vy; tennisProj.vz = vz;
+    tennisProj.spin = aiming ? kTennisSpinBack : kTennisSpinTop;
+    tennisProj.ang = tennisHeldRoll;
+    tennisProj.active = 1;
+    tennisBallCount--;
+    if (tennisBallCount < 0) tennisBallCount = 0;
+    printf("tennis throw speed=%.1f spin=%.1f from=%.2f,%.2f,%.2f balls_left=%d assist=%d\n",
+           (double)speed, (double)tennisProj.spin, (double)hx, (double)hy, (double)hz,
+           tennisBallCount, hasTgt);
+    fflush(stdout);
+    tennisSfxPlay(TENNIS_SFX_THROW); // Wurf-Wischen beim Release
+}
+static void tennisStepProjectile(float dt) {
+    if (!tennisProj.active || tennisProj.resting) return;
+    float sp0 = sqrtf(tennisProj.vx * tennisProj.vx + tennisProj.vy * tennisProj.vy
+                      + tennisProj.vz * tennisProj.vz);
+    int steps = 1 + (int)(sp0 * dt / 0.09f);
+    if (steps > 8) steps = 8;
+    float sdt = dt / (float)steps;
+    int b0 = tennisProj.bounces;
+    for (int si = 0; si < steps; si++) {
+        tennisStepFlight(&tennisProj, sdt);
+        if (tennisProj.resting) break;
+        // Wand-AABB: kleinste Eindringtiefe spiegelt die Komponente.
+        if (tennisProj.z < 2.8f) {
+            for (int wi = 0; wi < numWallCols; wi++) {
+                WallCol *c = &wallCols[wi];
+                float r = kTennisRadius;
+                if (tennisProj.x > c->minX - r && tennisProj.x < c->maxX + r
+                    && tennisProj.y > c->minY - r && tennisProj.y < c->maxY + r) {
+                    float px = tennisProj.x - (c->minX - r);
+                    float px2 = (c->maxX + r) - tennisProj.x;
+                    float py = tennisProj.y - (c->minY - r);
+                    float py2 = (c->maxY + r) - tennisProj.y;
+                    float m = px;
+                    if (px2 < m) m = px2;
+                    if (py < m) m = py;
+                    if (py2 < m) m = py2;
+                    if (m == px) { tennisProj.x = c->minX - r - 0.001f; tennisProj.vx = -tennisProj.vx * 0.55f; }
+                    else if (m == px2) { tennisProj.x = c->maxX + r + 0.001f; tennisProj.vx = -tennisProj.vx * 0.55f; }
+                    else if (m == py) { tennisProj.y = c->minY - r - 0.001f; tennisProj.vy = -tennisProj.vy * 0.55f; }
+                    else { tennisProj.y = c->maxY + r + 0.001f; tennisProj.vy = -tennisProj.vy * 0.55f; }
+                    tennisProj.spin *= 0.5f;
+                    tennisProj.hitDone = 0;
+                    tennisSfxPlay(TENNIS_SFX_BOUNCE); // Abpraller an der Wand
+                    break;
+                }
+            }
+        }
+        // Personentreffer (einmal je Flug): Koerper/Kopfzone.
+        if (!tennisProj.hitDone) {
+            float hs = sqrtf(tennisProj.vx * tennisProj.vx + tennisProj.vy * tennisProj.vy);
+            if (hs > 3.0f && tennisProj.z > 0.25f && tennisProj.z < 1.85f) {
+                int head = tennisProj.z > 1.42f ? 1 : 0;
+                for (int ni = 0; ni < numNpcs; ni++) {
+                    Npc *n = &npcs[ni];
+                    if (n->offStage || n->dead) continue;
+                    if (n->kind == NPC_RESIDENT && !n->joined) continue;
+                    float dx = n->curX - tennisProj.x, dy = n->curY - tennisProj.y;
+                    if (dx * dx + dy * dy < 0.42f * 0.42f) {
+                        tennisHitNpcBall(ni, head, tennisProj.vx, tennisProj.vy);
+                        tennisProj.hitDone = 1;
+                        tennisProj.vx *= 0.22f; tennisProj.vy *= 0.22f;
+                        tennisProj.vz = tennisProj.vz * 0.2f - 1.5f;
+                        tennisProj.spin *= 0.4f;
+                        break;
+                    }
+                }
+                if (!tennisProj.hitDone && tennisWalkerHitCheck(head)) {
+                    tennisProj.hitDone = 1;
+                    tennisProj.vx *= 0.22f; tennisProj.vy *= 0.22f;
+                    tennisProj.vz = tennisProj.vz * 0.2f - 1.5f;
+                    tennisProj.spin *= 0.4f;
+                }
+            }
+        }
+    }
+    if (tennisProj.bounces > b0) {
+        printf("tennis bounce n=%d x=%.2f y=%.2f z=%.2f spin=%.1f resting=%d\n",
+               tennisProj.bounces, (double)tennisProj.x, (double)tennisProj.y,
+               (double)tennisProj.z, (double)tennisProj.spin, tennisProj.resting);
+        fflush(stdout);
+        tennisSfxPlay(TENNIS_SFX_BOUNCE); // Abpraller am Boden
+    }
+    if (tennisProj.resting) {
+        printf("tennis rest x=%.2f y=%.2f bounces=%d\n", (double)tennisProj.x,
+               (double)tennisProj.y, tennisProj.bounces);
+        fflush(stdout);
+    }
+}
+static void tennisGainBall(const char *src) {
+    float before = (float)tennisBallCount;
+    tennisBallCount = (int)tennisBallCountClamp((float)tennisBallCount + 1.0f);
+    bool first = !hasTennisBall;
+    hasTennisBall = true;
+    printf("tennis pickup src=%s count=%d first=%d\n", src, tennisBallCount, first ? 1 : 0);
+    fflush(stdout);
+    audioTone(1);
+    actionAnimT = 0.35f;
+    if (first) {
+        equipWeaponSlot(CBT_TENNIS); // gleich in die Hand + Erklaermeldung
+    } else {
+        char l2[44];
+        snprintf(l2, sizeof(l2), "TENNISBALL X%d - SELECT=WAFFE", tennisBallCount);
+        showMsg("TENNISBALL AUFGEHOBEN", l2, "R1=ZIELEN R2=WURF", "",
+                120, 255, 140, 2.2f, false);
+    }
+    (void)before;
+}
+static void tennisUpdate(float dt) {
+    // Handball je Bild verstecken; Ego-/Aussenansicht zeigen ihn frisch.
+    if (tennisHeldMesh >= 0 && tennisHeldMesh < numCpuMeshes)
+        cpuMeshes[tennisHeldMesh].hidden = 1;
+    // Wurfpose weiterdrehen, Release an der Hand ausloesen.
+    if (tennisThrowT >= 0.0f) {
+        float prev = tennisThrowT;
+        tennisThrowT += dt;
+        if (tennisThrowReleased(prev, tennisThrowT)) tennisReleaseThrow();
+        if (tennisThrowT > kTennisWindupSec + kTennisFollowSec + 0.15f) tennisThrowT = -1.0f;
+    }
+    tennisStepProjectile(dt);
+    // Boden-Baelle nach 180 s zurueck (wie Inventar-Pickups).
+    for (int i = 0; i < 3; i++) {
+        if (tennisGroundTaken[i]) {
+            tennisGroundRespawnT[i] -= dt;
+            if (tennisGroundRespawnT[i] <= 0.0f) {
+                tennisGroundTaken[i] = false;
+                printf("tennis ground respawn idx=%d\n", i);
+                fflush(stdout);
+            }
+        }
+        int gi = tennisGroundMesh[i];
+        if (gi >= 0 && gi < numCpuMeshes) {
+            CpuMeshInst *mi = &cpuMeshes[gi];
+            mi->x = tennisGroundX[i]; mi->y = tennisGroundY[i]; mi->z = 0.0f;
+            mi->yaw = 0.7f * (float)i; mi->pitch = 0.4f * (float)i; mi->roll = 0.2f;
+            mi->hidden = tennisGroundTaken[i] ? 1 : 0;
+        }
+    }
+    // Projektil-Mesh folgt dem Ball (Rotation aus dem Spin).
+    if (tennisProjMesh >= 0 && tennisProjMesh < numCpuMeshes) {
+        CpuMeshInst *mi = &cpuMeshes[tennisProjMesh];
+        if (tennisProj.active) {
+            float hsp = sqrtf(tennisProj.vx * tennisProj.vx + tennisProj.vy * tennisProj.vy);
+            mi->x = tennisProj.x; mi->y = tennisProj.y;
+            mi->z = tennisProj.z - kTennisRadius;
+            mi->yaw = hsp > 0.01f ? atan2f(tennisProj.vy, tennisProj.vx) : 0.0f;
+            mi->pitch = tennisProj.ang;
+            mi->roll = 0.35f;
+            mi->hidden = 0;
+        } else {
+            mi->hidden = 1;
+        }
+    }
+    // Aufnehmen per Beruehrung (Boden-Baelle + liegender Wurfball).
+    if (!drivingBulli && playerGrounded && gameState == GS_PLAY && !pauseOpen) {
+        for (int i = 0; i < 3; i++) {
+            if (tennisGroundTaken[i]) continue;
+            float dx = tennisGroundX[i] - playerX, dy = tennisGroundY[i] - playerY;
+            if (dx * dx + dy * dy < 0.72f) {
+                tennisGroundTaken[i] = true;
+                tennisGroundRespawnT[i] = 180.0f;
+                tennisGainBall("ground");
+                break;
+            }
+        }
+        if (tennisProj.active && tennisProj.resting) {
+            float dx = tennisProj.x - playerX, dy = tennisProj.y - playerY;
+            if (dx * dx + dy * dy < 0.72f) {
+                tennisProj.active = 0;
+                tennisProj.resting = 0;
+                tennisGainBall("field");
+            }
+        }
+    }
+}
+
 static void meleeResolve526() {
     int equippedSlot = meleePendSlot526;
     int kindIdx = meleePendKind526;
@@ -9086,6 +9540,17 @@ static void saveCheckpoint() {
         checkpoint.cmbBoxLosses = csv.boxLosses;
         checkpoint.cmbBuys = csv.buys;
     }
+    { // TENNISBALL: Besitz/Zahl/Boden-Maske/liegender Wurfball
+        checkpoint.tennisHas = hasTennisBall;
+        checkpoint.tennisCount = tennisBallCount < 0 ? 0
+                                 : (tennisBallCount > 12 ? 12 : tennisBallCount);
+        unsigned int gm = 0;
+        for (int gi = 0; gi < 3; gi++) if (tennisGroundTaken[gi]) gm |= (1u << gi);
+        checkpoint.tennisGroundMask = gm;
+        checkpoint.tennisRestActive = (tennisProj.active && tennisProj.resting) ? 1 : 0;
+        checkpoint.tennisRestX = tennisProj.x;
+        checkpoint.tennisRestY = tennisProj.y;
+    }
     checkpoint.version482=482;
     checkpoint.heimLayoutLab = 1; // LAB522 J02
     checkpoint.dayClock482=dayClock; checkpoint.gameClock482=gameClock;
@@ -9210,6 +9675,8 @@ static void loadCheckpoint() {
         npcs[i].bleedAcc = 0.0f;
         npcs[i].bleedStacks = 0; // COMBAT-EXPANSION: kein Blut-Stapel nach Laden
         npcs[i].stunT = 0.0f;
+        npcs[i].tennisImpactT = 0.0f; npcs[i].tennisImpactDur = 0.0f;
+        npcs[i].tennisImpactHead = 0;
         npcs[i].boxGuardT = 0.0f;
         npcs[i].boxStam = 100.0f;
         npcs[i].atkCd = 0.0f; npcs[i].shootCd = 0.0f; // 482-RESET: kein Sofort-Angriff nach dem Laden
@@ -9419,6 +9886,26 @@ static void loadCheckpoint() {
         cbtElektroCharge = csv.elektroCharge;
         if (!(csv.ownedMask & (1u << CBT_TASER))) cbtElektroCharge = 100;
         cbtBoxWins = csv.boxWins; cbtBoxLosses = csv.boxLosses; cbtBuys = csv.buys;
+    }
+    { // TENNISBALL: Altstand ohne Ball -> leer; Boden-Maske + Restball zurueck
+        hasTennisBall = checkpoint.tennisHas;
+        tennisBallCount = checkpoint.tennisCount < 0 ? 0
+                          : (checkpoint.tennisCount > 12 ? 12 : checkpoint.tennisCount);
+        if (!hasTennisBall) tennisBallCount = 0;
+        for (int gi = 0; gi < 3; gi++) {
+            tennisGroundTaken[gi] = (checkpoint.tennisGroundMask & (1u << gi)) != 0;
+            tennisGroundRespawnT[gi] = tennisGroundTaken[gi] ? 180.0f : 0.0f;
+        }
+        memset(&tennisProj, 0, sizeof(tennisProj));
+        tennisThrowT = -1.0f;
+        if (checkpoint.tennisRestActive) {
+            tennisProj.x = checkpoint.tennisRestX;
+            tennisProj.y = checkpoint.tennisRestY;
+            tennisProj.z = kTennisRadius;
+            tennisProj.active = 1;
+            tennisProj.resting = 1;
+        }
+        if (equippedSlot == CBT_TENNIS && !hasTennisBall) equippedSlot = 0;
     }
     // SUBSTANCE: angehaengte Felder laden, Altstand -> 0, Klemmen 0..100/0..40
     subSt.alkPeg = checkpoint.subAlkPeg;
@@ -10065,6 +10552,52 @@ static void poseViewModels(const float eye[3], const float tgt[3], float elapsed
     if (razorChanActive) { // RAZOR: Ritz-Pose ueber der Waffe (gta_weapons_vfx.h)
         wvmPoseRazor(eye, F, R, U, rF, rR, rU, lF, lR, lU, sF, sR, sU,
                      razorChanProg, razorSt.tremor, elapsed);
+    } else if (equippedSlot == CBT_TENNIS) {
+        // TENNISBALL Ego: rechte Hand traegt den Ball (Mesh 68 mm,
+        // Filz+Naht), Ausholen hoch-zurueck, Nachlauf vor-abwaerts
+        // ueber den Koerper; linke Hand als Gegengewicht unten.
+        TennisPose tpose = tennisThrowPose(tennisThrowT);
+        float bF = rF + 0.015f - aim * 0.02f;
+        float bR = rR - 0.045f - aim * 0.115f; // Huefte mittiger: Ball ueber der HUD-Leiste sichtbar
+        float bU = rU + 0.112f;                 // Ball hoeher getragen; im Ziel knapp unter dem Fadenkreuz
+        bF -= 0.10f * tpose.back;  bU += 0.17f * tpose.back;  bR += 0.07f * tpose.back;
+        bF += 0.16f * tpose.follow; bU -= 0.13f * tpose.follow; bR -= 0.13f * tpose.follow;
+        int ballInHand = (tennisBallCount > 0 && tennisThrowT < kTennisWindupSec) ? 1 : 0;
+        vmBoxSet(vmCpu[0], eye, F, R, U, bF - 0.12f, bR + 0.055f, bU - 0.100f, 0.115f, 0.033f, 0.031f,
+                 sleeve, 0.42f + tpose.back * 0.5f - tpose.follow * 0.4f, -0.45f, true);
+        vmBoxSet(vmCpu[1], eye, F, R, U, bF - 0.055f, bR + 0.028f, bU - 0.058f,
+                 0.024f, 0.029f, 0.027f, cuff, 0.42f + tpose.back * 0.5f - tpose.follow * 0.4f, -0.45f, true);
+        // Handflaechen-Backen direkt unter/hinter dem Ball + Finger
+        vmBoxSet(vmCpu[2], eye, F, R, U, bF - 0.012f, bR + 0.004f, bU - 0.046f,
+                 0.041f, 0.035f, 0.020f, skin, -0.10f + tpose.back * 0.55f + tpose.follow * 0.45f, -0.20f, true);
+        vmBoxSet(vmCpu[5], eye, F, R, U, bF + 0.030f, bR - 0.020f, bU - 0.008f,
+                 0.014f, 0.011f, 0.024f, skinD, -0.10f + tpose.back * 0.55f, -0.20f, ballInHand != 0);
+        vmBoxSet(vmCpu[6], eye, F, R, U, bF + 0.010f, bR - 0.034f, bU - 0.004f,
+                 0.012f, 0.010f, 0.022f, skinD, -0.10f + tpose.back * 0.55f, -0.20f, ballInHand != 0);
+        vmBoxSet(vmCpu[7], eye, F, R, U, bF - 0.012f, bR + 0.034f, bU - 0.006f,
+                 0.013f, 0.010f, 0.022f, skin, -0.10f + tpose.back * 0.55f, -0.20f, ballInHand != 0);
+        vmBoxSet(vmCpu[8], eye, F, R, U, bF - 0.030f, bR + 0.012f, bU + 0.004f,
+                 0.020f, 0.011f, 0.012f, skin, 0.25f + tpose.back * 0.4f, -0.65f, ballInHand != 0);
+        // Linke Hand unten als Gegengewicht (Aermel + Faust)
+        vmBoxSet(vmCpu[3], eye, F, R, U, 0.50f, -0.335f - bobR * 0.5f, -0.350f + bobU * 0.7f,
+                 0.110f, 0.031f, 0.029f, sleeve, 0.42f, 0.45f, true);
+        vmBoxSet(vmCpu[4], eye, F, R, U, lF - 0.05f, -0.265f - bobR * 0.7f, lU - 0.075f,
+                 0.036f, 0.028f, 0.025f, skin, -0.12f - tpose.back * 0.3f, 0.30f, true);
+        if (ballInHand) {
+            float cx = eye[0] + F[0] * bF + R[0] * bR + U[0] * bU;
+            float cy = eye[1] + F[1] * bF + R[1] * bR + U[1] * bU;
+            float cz = eye[2] + F[2] * bF + R[2] * bR + U[2] * bU;
+            tennisHeldRoll = sinf(elapsed * 0.8f) * 0.18f;
+            tennisMeshSet(tennisHeldMesh, cx, cy, cz - kTennisRadius,
+                          atan2f(F[1], F[0]), -0.45f - tpose.back * 1.1f + tpose.follow * 1.5f,
+                          tennisHeldRoll + tpose.back * 0.6f, 1);
+            if (tennisHeldMesh >= 0 && tennisHeldMesh < numCpuMeshes) {
+                CpuMeshInst *mi = &cpuMeshes[tennisHeldMesh];
+                mi->sx = 1.0f; mi->sy = 1.0f; mi->sz = 1.0f; // Ego: echtes Mass (Aussenansicht vergroessert nur optisch)
+            }
+        } else if (tennisHeldMesh >= 0 && tennisHeldMesh < numCpuMeshes) {
+            cpuMeshes[tennisHeldMesh].hidden = 1;
+        }
     } else if (equippedSlot == 0) {
         // Rechte Hand: Jackenaermel + weisse Manschette + schlanke Faust + Finger + Daumen
         vmBoxSet(vmCpu[0], eye, F, R, U, sF, sR, sU, 0.115f, 0.032f, 0.030f,
@@ -19823,6 +20356,21 @@ static void buildRoom() {
     knifeEgo526 = addMeshInst(MESH_KNIFE526, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 1.0f, 1.0f, 128, 128, 128, 75.0f);
     if (knifeMesh526 >= 0 && knifeMesh526 < numCpuMeshes) cpuMeshes[knifeMesh526].hidden = 1;
     if (knifeEgo526 >= 0 && knifeEgo526 < numCpuMeshes) cpuMeshes[knifeEgo526].hidden = 1;
+    // TENNISBALL: 3 Boden-Baelle + Hand-/Wurfball als echte Mesh-Instanz
+    // (MESH_TENNIS_BALL, 68 mm, Filz+Naht statt Primitivkugel).
+    for (int ti = 0; ti < 3; ti++) {
+        tennisGroundMesh[ti] = addMeshInst(MESH_TENNIS_BALL, tennisGroundX[ti], tennisGroundY[ti], 0.0f,
+                                           0.7f * (float)ti, 1.0f, 1.0f, 1.0f, 128, 128, 128, 90.0f);
+        if (tennisGroundMesh[ti] >= 0 && tennisGroundMesh[ti] < numCpuMeshes)
+            cpuMeshes[tennisGroundMesh[ti]].pitch = 0.4f * (float)ti;
+    }
+    tennisHeldMesh = addMeshInst(MESH_TENNIS_BALL, playerX, playerY, 1.0f, 0.0f, 1.0f, 1.0f, 1.0f, 128, 128, 128, 90.0f);
+    tennisProjMesh = addMeshInst(MESH_TENNIS_BALL, playerX, playerY, -5.0f, 0.0f, 1.0f, 1.0f, 1.0f, 128, 128, 128, 90.0f);
+    if (tennisHeldMesh >= 0 && tennisHeldMesh < numCpuMeshes) cpuMeshes[tennisHeldMesh].hidden = 1;
+    if (tennisProjMesh >= 0 && tennisProjMesh < numCpuMeshes) cpuMeshes[tennisProjMesh].hidden = 1;
+    printf("tennis mesh ground=%d held=%d proj=%d diam_mm=68\n",
+           tennisGroundMesh[0], tennisHeldMesh, tennisProjMesh);
+    fflush(stdout);
     buildingPlayer = false;
     playerCpuCount = numCpuBoxes - playerCpuStart;
     boxSpatialBootHook(); // GTA-PS2-BOX-SPATIAL-TURBO HOOK: Raumgitter ueber allen statischen Boxen (0..playerCpuStart-1), vor dynamischen Boxen
@@ -20009,6 +20557,7 @@ static void buildRoom() {
     runAirStaffelSelfTest(); // Chunk 3: Luftschuss-Staffel + 3D-Kegel (Zeile air_checks)
     runMobSelfTest(); // GTA-MOB: Meute-Regeln + Checkpoint-Rundlauf
     runCombatExpansionSelfTest(); // COMBAT-EXPANSION Box/Messer/Shop/Save
+    runTennisSelfTest(); // TENNISBALL Flug/Spin/Pose/Save
     showMsg("STEUERWOCHE 1 LAEUFT", "1. L-STICK LAUFEN R-STICK UMSCHAUEN",
             "2. KREIS AN SARA/OMAR R3 AN STATIONEN",
             "3. DORF IM SUEDEN - UPGRADE AN WERKBANK",
@@ -21548,6 +22097,35 @@ static void sfxPlay(int kind) {
     if (!audioReady) return;
     audioEnqueue(kind);
 }
+// TENNISBALL-SFX: eigene Ereignisse auf Bestands-Kinds der Bank
+// (Wurf = Wischen wie Nahkampf-Schwung, Treffer = Treffer-Kind 16
+// wie Nahkampf, Abpraller = Schritt innen), plus Logzeile als
+// Nachweis. Abpraller ist auf 0,12 s gedrosselt.
+static void tennisSfxPlay(int kind) {
+    static float tennisBounceLastAt = -99.0f;
+    if (kind == TENNIS_SFX_BOUNCE) {
+        if (audioNow - tennisBounceLastAt < 0.12f) return;
+        tennisBounceLastAt = audioNow;
+    }
+    int playKind = kind == TENNIS_SFX_THROW ? SFX_STEP
+                 : kind == TENNIS_SFX_BOUNCE ? SFX_STEP_IN : 16;
+    printf("tennis sfx kind=%d ready=%d\n", playKind, audioReady ? 1 : 0);
+    fflush(stdout);
+    sfxPlay(playKind);
+}
+// TENNISBALL-Trefferreaktion: Spruch (tennisReactLine) als Untertitel
+// im Trefferfenster + kurzer Warnton. Eigene Sperrzeit (2,5 s global),
+// damit wiederholte Treffer in der Bounce-Phase nicht spammen.
+static void tennisReact(int head, int official, int female, int variant) {
+    static float tennisReactLastAt = -99.0f;
+    if (audioNow - tennisReactLastAt < 2.5f) return;
+    tennisReactLastAt = audioNow;
+    printf("tennis react head=%d official=%d female=%d line=%s\n",
+           head, official, female,
+           tennisReactLine(head, official, female, variant));
+    fflush(stdout);
+    audioTone(2);
+}
 static void sfxAt485(int kind,float x,float y) {
     if(!audioReady || kind<0 || kind>=18 || !p485data[kind])return;
     float dx=x-playerX,dy=y-playerY,d=sqrtf(dx*dx+dy*dy);
@@ -22447,6 +23025,39 @@ static void runCombatExpansionSelfTest() {
            pass, fail, roundtrip);
     fflush(stdout);
 }
+// Boot-Selbsttest TENNISBALL (reine Flug-/Posenregeln + Checkpoint-
+// Rundlauf Besitz/Zahl/Boden-Maske/Restball, kein Spielstand veraendert).
+static void runTennisSelfTest() {
+    int pass = 0, fail = 0;
+    tennisRunChecks(&pass, &fail);
+    bool oHas = hasTennisBall;
+    int oCount = tennisBallCount;
+    bool oTaken[3]; float oResp[3];
+    for (int i2 = 0; i2 < 3; i2++) { oTaken[i2] = tennisGroundTaken[i2]; oResp[i2] = tennisGroundRespawnT[i2]; }
+    TennisProj oProj = tennisProj;
+    hasTennisBall = true; tennisBallCount = 4;
+    tennisGroundTaken[0] = true; tennisGroundTaken[1] = false; tennisGroundTaken[2] = true;
+    memset(&tennisProj, 0, sizeof(tennisProj));
+    tennisProj.x = 3.25f; tennisProj.y = -7.5f; tennisProj.z = kTennisRadius;
+    tennisProj.active = 1; tennisProj.resting = 1;
+    saveCheckpoint();
+    hasTennisBall = false; tennisBallCount = 0;
+    tennisGroundTaken[0] = tennisGroundTaken[1] = tennisGroundTaken[2] = false;
+    memset(&tennisProj, 0, sizeof(tennisProj));
+    loadCheckpoint();
+    int roundtrip = (hasTennisBall && tennisBallCount == 4
+                     && tennisGroundTaken[0] && !tennisGroundTaken[1] && tennisGroundTaken[2]
+                     && tennisProj.active && tennisProj.resting
+                     && tennisProj.x > 3.2f && tennisProj.x < 3.3f) ? 1 : 0;
+    if (roundtrip) pass++; else fail++;
+    hasTennisBall = oHas; tennisBallCount = oCount;
+    for (int i2 = 0; i2 < 3; i2++) { tennisGroundTaken[i2] = oTaken[i2]; tennisGroundRespawnT[i2] = oResp[i2]; }
+    tennisProj = oProj;
+    saveCheckpoint();
+    printf("tennis_checks pass=%d fail=%d roundtrip=%d mesh=MESH_TENNIS_BALL diam_mm=68\n",
+           pass, fail, roundtrip);
+    fflush(stdout);
+}
 // ---- Lebendige Welt: Verkehr auf der Hauptstrasse + Dorf-Fussgaenger --
 // 4 Autos (Nordspur westwaerts, Suedspur ostwaerts) mit Brems- und
 // Hup-Verhalten vor dem Spieler, 5 Fussgaenger auf den Gehwegen mit
@@ -22481,6 +23092,9 @@ struct Walker {
     int dir;
     const char *name;
     int talkIdx;
+    float tennisImpactT;   // TENNISBALL: Restzeit der Trefferpose
+    float tennisImpactDur; // TENNISBALL: Pose-Gesamtdauer (0,8/1,6 s)
+    int tennisImpactHead;  // TENNISBALL: 1 = Kopftreffer
 };
 static Walker walkers[5];
 static int numWalkers = 0;
@@ -23180,6 +23794,49 @@ static void trafficReset482() {
     }
 }
 
+// TENNISBALL: Walker-Treffer aus dem Flugschritt (Definition hier,
+// weil Walker erst ab hier vollstaendig ist). Unsere Walker haben
+// kein HP-System: Treffer = Taumeln (Impact-Pose) + Schub weg vom
+// Wurf, kein Zu-Fall-Bringen wie in der Parallel-Linie.
+static int tennisWalkerHitCheck(int head) {
+    for (int wi2 = 0; wi2 < numWalkers; wi2++) {
+        Walker *w = &walkers[wi2];
+        float dx = w->x - tennisProj.x, dy = w->y - tennisProj.y;
+        if (dx * dx + dy * dy >= 0.42f * 0.42f) continue;
+        float sp = sqrtf(tennisProj.vx * tennisProj.vx + tennisProj.vy * tennisProj.vy
+                         + tennisProj.vz * tennisProj.vz);
+        float dmg = tennisHitDamage(sp, head);
+        w->tennisImpactT = w->tennisImpactDur = tennisStunSec(head);
+        w->tennisImpactHead = head;
+        float hs = sqrtf(tennisProj.vx * tennisProj.vx + tennisProj.vy * tennisProj.vy);
+        float knock = (head ? 1.0f : 0.7f) * 0.5f;
+        if (knock > 1.2f) knock = 1.2f;
+        if (knock < 0.3f) knock = 0.3f;
+        if (hs > 0.001f) {
+            w->x += tennisProj.vx / hs * knock;
+            w->y += tennisProj.vy / hs * knock;
+            w->dir = tennisProj.vx >= 0.0f ? 1 : -1;
+        }
+        if (w->x > 140.0f) { w->x = 140.0f; w->dir = -1; }
+        else if (w->x < -140.0f) { w->x = -140.0f; w->dir = 1; }
+        w->y = w->y < -40.0f ? -40.0f : (w->y > 40.0f ? 40.0f : w->y);
+        w->yaw = w->dir > 0 ? 0.0f : 3.14159265f;
+        printf("tennis hit walker name=%s dmg=%.0f head=%d impact=%.1f\n",
+               w->name ? w->name : "?", (double)dmg, head,
+               (double)w->tennisImpactDur);
+        fflush(stdout);
+        tennisSfxPlay(head ? TENNIS_SFX_HEAD : TENNIS_SFX_BODY);
+        int fem2 = (wi2 % 5 == 0 || wi2 % 5 == 3) ? 1 : 0;
+        tennisReact(head, 0, fem2, wi2 & 1);
+        showMsg(head ? "KOPFBALL - DORFBEWOHNER TAUMELT" : "BALL TRIFFT DORFBEWOHNER",
+                tennisReactLine(head, 0, fem2, wi2 & 1),
+                "BALL LIEGT AM BODEN - AUFSAMMELN", "",
+                255, 200, 80, 1.8f, false);
+        addNotoriety(1, "PERSON ABGEWORFEN");
+        return 1;
+    }
+    return 0;
+}
 static void updateTrafficWalkers(float dt, float elapsed) {
     (void)elapsed;
     for (int i = 0; i < numTrafficCars; i++) {
@@ -23278,12 +23935,27 @@ static void updateTrafficWalkers(float dt, float elapsed) {
         if (step504 > 1 && ((p504Frame504 + i) % step504)) continue;
         float dt504in = dt;
         { float dt = dt504in * (float)step504; // 504: gestaffelt
-        w->x += (float)w->dir * w->speed * dt;
-        if (w->x > 140.0f) { w->x = 140.0f; w->dir = -1; }
-        if (w->x < -140.0f) { w->x = -140.0f; w->dir = 1; }
-        w->yaw = w->dir > 0 ? 0.0f : 3.14159265f;
-        w->phase += dt * w->speed * 3.4f;
-        poseFigure(&w->fig, w->x, w->y, w->yaw, sinf(w->phase) * 0.38f);
+        if (w->tennisImpactT > 0.0f) { // TENNISBALL: taumelt am Platz, laeuft nicht weiter
+            w->tennisImpactT -= dt;
+            if (w->tennisImpactT < 0.0f) w->tennisImpactT = 0.0f;
+        } else {
+            w->x += (float)w->dir * w->speed * dt;
+            if (w->x > 140.0f) { w->x = 140.0f; w->dir = -1; }
+            if (w->x < -140.0f) { w->x = -140.0f; w->dir = 1; }
+            w->yaw = w->dir > 0 ? 0.0f : 3.14159265f;
+            w->phase += dt * w->speed * 3.4f;
+        }
+        {
+            TennisImpactPose wImp;
+            const TennisImpactPose *wImpP = 0;
+            if (w->tennisImpactT > 0.0f && w->tennisImpactDur > 0.0f) {
+                wImp = tennisImpactPose(
+                    w->tennisImpactDur - w->tennisImpactT,
+                    w->tennisImpactHead, w->tennisImpactDur);
+                wImpP = &wImp;
+            }
+            poseFigure(&w->fig, w->x, w->y, w->yaw, sinf(w->phase) * 0.38f, 0.0f, wImpP);
+        }
         float dx = playerX - w->x, dy = playerY - w->y;
         float d = sqrtf(dx * dx + dy * dy);
         if (d < nearD) { nearD = d; nearWalkerIdx = i; }
@@ -26356,6 +27028,7 @@ static void updateGame(float dt, float elapsed) {
     if (actionAnimT > 0.0f) actionAnimT -= dt;
     if (weaponSwingCd > 0.0f) weaponSwingCd -= dt;
     if (weaponSwingT > 0.0f) weaponSwingT -= dt;
+    tennisUpdate(dt); // TENNISBALL: Wurfpose/Flug/Boden-Baelle/Aufnehmen
     meleePendTick526(dt); // 526b: Nahkampf-Treffer in der Schwungmitte
     if (hurt488>0) hurt488-=dt;
     if (cool488>0) cool488-=dt;
@@ -26413,6 +27086,7 @@ static void updateGame(float dt, float elapsed) {
                 } else {
                     if (bn->boxGuardT > 0.0f) bn->boxGuardT -= dt;
                     if (bn->stunT > 0.0f) bn->stunT -= dt;
+                    if (bn->tennisImpactT > 0.0f) bn->tennisImpactT -= dt;
                     bn->boxStam = cbtStaminaStep(bn->boxStam, dt, bn->boxGuardT > 0.0f ? 1 : 0);
                     cbtNpcActT -= dt;
                     if (cbtNpcActT <= 0.0f && bn->stunT <= 0.0f) {
@@ -26904,7 +27578,7 @@ static void updateGame(float dt, float elapsed) {
         rouletteNear = rouletteDist < 2.6f;
     }
     // --- weapon rules: aim warning, shot result, disarm, litter ---
-    aiming = equippedSlot == 3 && playerHasWeapon && paperChannelNpc < 0 && tagesChannel < 0
+    aiming = ((equippedSlot == 3 && playerHasWeapon) || (equippedSlot == CBT_TENNIS && hasTennisBall)) && paperChannelNpc < 0 && tagesChannel < 0
           && !potatoChannel && !comicActive && !rouletteScuffleActive && !taxSoft518bc // 518c
           && !drivingBulli && (buttons & ((uint32)sk::PADR1 | (uint32)sk::PADL1));
     {
@@ -26928,7 +27602,7 @@ static void updateGame(float dt, float elapsed) {
             audioTone(2);
         }
     }
-    if (equippedSlot != CBT_PISTOL && !drivingBulli && paperChannelNpc < 0 && tagesChannel < 0
+    if (equippedSlot != CBT_PISTOL && equippedSlot != CBT_TENNIS && !drivingBulli && paperChannelNpc < 0 && tagesChannel < 0
         && !rouletteScuffleActive && !taxSoft518bc && (pressed & (uint32)sk::PADR1)) { // 518c
         meleeSwing();   // Faust/Messer/Schlaeger: R1-Tap = Schlag wie R2
     }
@@ -27028,6 +27702,8 @@ static void updateGame(float dt, float elapsed) {
             || comicActive || rouletteScuffleActive) {
             showMsg("KANAL LAEUFT", "R2 GESPERRT", "", "",
                     255, 200, 80, 1.6f, false);
+        } else if (equippedSlot == CBT_TENNIS) {
+            tennisStartThrow();   // TENNISBALL: R2 = Wurf (mit R1 gezielt, sonst schnell vorwaerts)
         } else if (equippedSlot != CBT_PISTOL) {
             meleeSwing();   // Faust/Messer/Schlaeger brauchen kein Zielen
         } else if (!aiming) {
@@ -27200,6 +27876,10 @@ static void updateGame(float dt, float elapsed) {
     for (int i = 0; i < numNpcs; i++) {
         Npc *n = &npcs[i];
         if (n->stunT > 0.0f) n->stunT -= dt; // COMBAT-EXPANSION: Schocker-Betaeubung
+        if (n->tennisImpactT > 0.0f) { // TENNISBALL: Trefferpose laeuft mit der Stun-Dauer aus
+            n->tennisImpactT -= dt;
+            if (n->tennisImpactT < 0.0f) n->tennisImpactT = 0.0f;
+        }
         if (n->dead) continue;
         if (n->kind == NPC_RESIDENT && n->downT > 0.0f) { n->bleedStacks = 0; n->bleedT = 0.0f; continue; } // GHOST: KO-Bewohner blutet nicht weiter (Geist allein toetet nie)
         if (n->bleedT <= 0.0f) { n->bleedStacks = 0; continue; }
@@ -27521,11 +28201,11 @@ static void updateGame(float dt, float elapsed) {
     // dann dem Kampf, nicht dem Betreuer - Bloecke unten respektieren das).
     if (williShopOpen && !drivingBulli && !pauseOpen && paperChannelNpc < 0 && tagesChannel < 0) {
         squareUsed = true; // Laden offen: keine QUADRAT-Kette dahinter (kein H/D/Ring-Doppeltrigger)
-        static const int kWilliSlots[6] = {CBT_KNIFE, CBT_BAT, CBT_PISTOL, CBT_RING, CBT_CROWBAR, CBT_TASER};
+        static const int kWilliSlots[7] = {CBT_KNIFE, CBT_BAT, CBT_PISTOL, CBT_RING, CBT_CROWBAR, CBT_TASER, CBT_TENNIS};
         if ((pressed & (uint32)sk::PADUP) || (pressed & (uint32)sk::PADDOWN)) {
             int widx = 0;
-            for (int wi = 0; wi < 6; wi++) if (kWilliSlots[wi] == williSel) widx = wi;
-            widx = (widx + ((pressed & (uint32)sk::PADUP) ? 5 : 1)) % 6;
+            for (int wi = 0; wi < 7; wi++) if (kWilliSlots[wi] == williSel) widx = wi;
+            widx = (widx + ((pressed & (uint32)sk::PADUP) ? 6 : 1)) % 7;
             williSel = kWilliSlots[widx];
             char wl1[44];
             snprintf(wl1, sizeof(wl1), "WAFFEN-WILLI: %s", kWeaponName[williSel]);
@@ -28445,6 +29125,12 @@ static void updateGame(float dt, float elapsed) {
              + (playerY - kCbtRingY) * (playerY - kCbtRingY) < 6.76f
              && equippedSlot != CBT_PISTOL)
         strcpy(hintText, "RING: QUADRAT=BOXKAMPF/MESSERDUELL");
+    else if (equippedSlot == CBT_TENNIS && aiming)
+        strcpy(hintText, "R2=WURF - BALL FLIEGT ZUR BRUST");
+    else if (equippedSlot == CBT_TENNIS && tennisBallCount <= 0)
+        strcpy(hintText, "TENNISBALL LEER: BALL AUFSAMMELN");
+    else if (equippedSlot == CBT_TENNIS)
+        snprintf(hintText, sizeof(hintText), "BALL X%d: R1=ZIELEN R2=WURF LINKS=WECHSEL", tennisBallCount);
     else if (equippedSlot == CBT_TASER)
         snprintf(hintText, sizeof(hintText), "SCHOCKER %d%%: R2=BETAEUBUNG LINKS=WECHSEL", cbtElektroCharge);
     else if (equippedSlot == CBT_CROWBAR)
@@ -28457,7 +29143,7 @@ static void updateGame(float dt, float elapsed) {
         strcpy(hintText, "SCHLAEGER: R2=SCHWUNG LINKS=WECHSEL");
     else if (equippedSlot == CBT_KNIFE)
         strcpy(hintText, "MESSER: R2=STICH/SCHNITT LINKS=WECHSEL");
-    else if (hasMesser || hasSchlaeger || hasSchlagring || hasBrecheisen || hasElektro || hasGarlic || playerHasWeapon)
+    else if (hasMesser || hasSchlaeger || hasSchlagring || hasBrecheisen || hasElektro || hasGarlic || hasTennisBall || playerHasWeapon)
         strcpy(hintText, "FAUST: R2=BOXKETTE LINKS=WECHSEL");
     else if (complaintCount > 0) {
         char hb[56];
@@ -28563,6 +29249,35 @@ static void updateGame(float dt, float elapsed) {
     if(entering489>=0) swing=.96f*sinf(entryTime489*5.2f);
     poseFigure(&playerFig, playerX, playerY, playerYaw, swing,
                playerGrounded ? 0.0f : playerJumpZ);
+    if (equippedSlot == CBT_TENNIS && thirdPerson && !drivingBulli
+        && (tennisBallCount > 0 || tennisThrowT >= 0.0f || aiming)) {
+        // TENNISBALL Aussenansicht: rechter Arm folgt der Wurfpose
+        // (Ausholen hoch-zurueck, Nachlauf vor-abwaerts), Oberkoerper
+        // dreht gegen/beim Wurf mit - Hand und Ball bleiben deckungsgleich.
+        TennisPose tp2 = tennisThrowPose(tennisThrowT);
+        float tzoff = playerGrounded ? 0.0f : playerJumpZ;
+        V3d rgt, upv, atv;
+        yawBasis(playerYaw, &rgt, &upv, &atv);
+        V3d r3, u3, a3;
+        swingBasis(rgt, upv, atv, tennisArmAngleTP(), &r3, &u3, &a3);
+        V3d spos;
+        spos.x = playerX + rgt.x * 0.27f; spos.y = playerY + rgt.y * 0.27f; spos.z = 1.36f + tzoff;
+        setFrameMatrix(playerFig.armR, r3, u3, a3, spos);
+        fillCpuPart(&playerFig, 3, spos, r3, u3, a3);
+        if (tp2.twist != 0.0f || tp2.back > 0.0f || tp2.follow > 0.0f) {
+            V3d rt, ut, at2;
+            yawBasis(playerYaw + tp2.twist, &rt, &ut, &at2);
+            V3d bp; bp.x = playerX; bp.y = playerY; bp.z = 1.13f + tzoff;
+            setFrameMatrix(playerFig.body, rt, ut, at2, bp);
+            fillCpuPart(&playerFig, 4, bp, rt, ut, at2);
+            bp.z = 1.57f + tzoff;
+            setFrameMatrix(playerFig.head, rt, ut, at2, bp);
+            fillCpuPart(&playerFig, 5, bp, rt, ut, at2);
+            bp.z = 1.705f + tzoff;
+            setFrameMatrix(playerFig.cap, rt, ut, at2, bp);
+            fillCpuPart(&playerFig, 6, bp, rt, ut, at2);
+        }
+    }
     if (hero481 && t481 < 1) {
         CpuMeshInst &m = cpuMeshes[playerMeshIdx];
         m.x = fromX481+(playerX-fromX481)*b481;
@@ -28580,7 +29295,7 @@ static void updateGame(float dt, float elapsed) {
     for (int i = 0; i < numNpcs; i++) {
         Npc *n = &npcs[i];
         int step504 = p504NpcStep(i, n);
-        if (step504 > 1 && ((p504Frame504 + i) % step504)) { p504StatNpcSkip504++; continue; }
+        if (step504 > 1 && n->tennisImpactT <= 0.0f && ((p504Frame504 + i) % step504)) { p504StatNpcSkip504++; continue; }
         float dt504in = dt;
         { float dt = dt504in * (float)step504; // 504: gestaffelt, dt-Summe gleich
         float tx = n->startled ? n->startleX : n->homeX;
@@ -28797,8 +29512,17 @@ static void updateGame(float dt, float elapsed) {
         figureReaction481(n->fig.meshIdx,rr.stagger/.36f,n->dead?rr.fall/.43f:0);
         if (n->dead && !n->taken)
             poseFigureLie(&n->fig, n->curX, n->curY, n->yaw);
-        else
-            poseFigure(&n->fig, n->curX, n->curY, n->yaw, nswing);
+        else {
+            TennisImpactPose nImp;
+            const TennisImpactPose *nImpP = 0;
+            if (n->tennisImpactT > 0.0f && n->tennisImpactDur > 0.0f) {
+                nImp = tennisImpactPose(
+                    n->tennisImpactDur - n->tennisImpactT,
+                    n->tennisImpactHead, n->tennisImpactDur);
+                nImpP = &nImp;
+            }
+            poseFigure(&n->fig, n->curX, n->curY, n->yaw, nswing, 0.0f, nImpP);
+        }
         if (n->fig.meshIdx>=0 && n->fig.meshIdx<numCpuMeshes && !n->offStage) {
             CpuMeshInst &m=cpuMeshes[n->fig.meshIdx];
             // At quality 3 the stock 8 m hysteresis keeps a near actor in
@@ -28874,7 +29598,29 @@ static void updateGame(float dt, float elapsed) {
     }
     if (pistolMesh526 >= 0 && pistolMesh526 < numCpuMeshes) cpuMeshes[pistolMesh526].hidden = 1; // 526a: je Bild neu zeigen
     if (knifeMesh526 >= 0 && knifeMesh526 < numCpuMeshes) cpuMeshes[knifeMesh526].hidden = 1; // 526c: je Bild neu zeigen
-    if (thirdPerson && !drivingBulli && equippedSlot == 3 && playerHasWeapon && !shotgun488) {
+    if (thirdPerson && !drivingBulli && equippedSlot == CBT_TENNIS) {
+        // TENNISBALL Welt: kein Boxen-Prop, das echte Mesh liegt in
+        // der (oben posierten) Hand; nach dem Release Hand leer.
+        hideCpuBox(playerWeaponCpu);
+        hideCpuBox(playerWeaponCpuB);
+        hideCpuBox(playerWeaponCpuC);
+        int ballInHandTP = (tennisBallCount > 0 && tennisThrowT < kTennisWindupSec) ? 1 : 0;
+        if (ballInHandTP) {
+            float hx, hy, hz;
+            tennisHandWorldTP(&hx, &hy, &hz);
+            tennisMeshSet(tennisHeldMesh, hx, hy, hz - kTennisRadius,
+                          playerYaw, tennisArmAngleTP() * 0.6f, 0.35f, 1);
+            // Aussenansicht: der echte 68-mm-Ball ist klein und oft vom
+            // Torso verdeckt - nur fuer diese Anzeige x1,6 (Physik/Mesh
+            // unveraendert, Ego bleibt bei 1,0).
+            if (tennisHeldMesh >= 0 && tennisHeldMesh < numCpuMeshes) {
+                CpuMeshInst *mi = &cpuMeshes[tennisHeldMesh];
+                mi->sx = 1.6f; mi->sy = 1.6f; mi->sz = 1.6f;
+            }
+        } else if (tennisHeldMesh >= 0 && tennisHeldMesh < numCpuMeshes) {
+            cpuMeshes[tennisHeldMesh].hidden = 1;
+        }
+    } else if (thirdPerson && !drivingBulli && equippedSlot == 3 && playerHasWeapon && !shotgun488) {
         hideCpuBox(playerWeaponCpu); hideCpuBox(playerWeaponCpuB); hideCpuBox(playerWeaponCpuC);
         posePistol526(); // 526a: CC0-M1911 (190 mm) an der FK-Hand statt Weltboxen
     } else if (thirdPerson && !drivingBulli && equippedSlot == 3 && playerHasWeapon) {
@@ -36369,6 +37115,9 @@ static void hud395WeaponText(char *dst, int cap, int *ammoKind) {
     } else if (equippedSlot == CBT_TASER && hasElektro) {
         snprintf(ammoBuf, sizeof(ammoBuf), " %d%%", cbtElektroCharge);
         kind = 2;
+    } else if (equippedSlot == CBT_TENNIS && hasTennisBall) {
+        snprintf(ammoBuf, sizeof(ammoBuf), " X%d", tennisBallCount);
+        kind = 4;
     } else if (equippedSlot == 3 && playerHasWeapon) {
         kind = 3;
         if (reloading) strcpy(ammoBuf, " laedt");
@@ -36896,7 +37645,7 @@ static void drawHud(qword_t **q) {
                           200, 220, 255, bw3 - 24.0f, 0.85f);
         }
     }
-    if (aiming && playerHasWeapon) {
+    if (aiming && (playerHasWeapon || equippedSlot == CBT_TENNIS)) {
         int cr = aimTargetIdx >= 0 ? 255 : 240;
         int cg = aimTargetIdx >= 0 ? 60 : 240;
         int cb = aimTargetIdx >= 0 ? 60 : 240;
