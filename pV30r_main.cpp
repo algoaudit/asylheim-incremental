@@ -32979,6 +32979,7 @@ static void emitCpuMeshFastBody(const CpuMeshInst *m, float vz) { // 357-HAUSBEL
              || id == MESH_TREE_OAK519 || id == MESH_TREE_BIRCH519 || id == MESH_TREE_PINE519) fullDist = 48.0f; // 519a // 353-sicht: 38 m -> 48 m
         else if (id == MESH_CAR_SEDAN || id == MESH_CAR_VAN || id == MESH_CAR_POLICE || id == MESH_CAR_HATCH || id == MESH_CAR_SEDAN_HD || id == MESH_CAR_VAN_HD || id == MESH_CAR_POLICE_HD || id == MESH_CAR_HATCH_HD || id == MESH_TRACTOR || id == MESH_TRAILER) fullDist = 52.0f; // 353-sicht: 42 m -> 52 m
         else if (id >= MESH_WHEEL2_A && id <= MESH_DOOR2_BW_R) fullDist = 52.0f; // 509u: Raeder/Tueren eigene Grenze (Sicht folgt Koerper-Proxy per Extras-Kopplung)
+        else if (id == MESH_CAR2_BULLI) fullDist = 32.0f; // 509v: eigener Bulli bleibt in Fahrt/Schau voll (690 Tris)
         else if (id >= MESH_CAR2_KLEIN && id <= MESH_CAR2_BW) fullDist = 25.0f; // 509v: ausgeduennte Meshes (<=690 Tris), Proxy ab 25 m (Hysterese 8 m unten)
         else if (id == MESH_CHAR_FULL) fullDist = 28.0f; // 353-sicht: 24 m -> 28 m
         if (fullDist > 0.0f) {
