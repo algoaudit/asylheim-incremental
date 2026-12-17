@@ -37399,6 +37399,28 @@ static void gsClearVsint528d(void) {
     *(volatile unsigned long long *)0x12001000 = 8ULL; // VSINT: Write-1-to-clear
 }
 
+// 528e: GS-Ende hinter dem DMAC-Ende (nur Zaehler). Nach dem letzten
+// gifWaitDone das GS-CSR-FINISH-Bit (Bit 1) lesen: (a) steht noch
+// nicht beim DMAC-Ende, (b) faellt erst nach dem naechsten Vblank
+// (naechste Feldgrenze ab IDLE-Anker; GS zeichnet ueber den
+// Vblank, halbes Bild sichtbar), (c) 0,5-ms-Bound erschoepft.
+// Histogramm gsHist528e: GS-Ende relativ zu dieser Grenze in
+// 0,5-ms-Klassen, Index 10 = Grenze (negativ davor), 0..20, dazu
+// 21 = Bound ohne FINISH vor der Grenze (Ende unbekannt),
+// 22 = Bound nach der Grenze (Ende sicher dahinter, zaehlt als b).
+// draw_finish schreibt das FINISH-Register ans Paketende (Poll
+// in initCpuGif); das Bit loescht vor dem Kick nur Bit 1 (W1C),
+// VSINT bleibt fuer die Skeleton unangetastet.
+static unsigned int gsNotReady528e = 0, gsLate528e = 0, gsBound528e = 0;
+static unsigned int gsWaitTicks528e = 0;
+static unsigned int gsHist528e[23];
+static unsigned int gsFinish528e(void) {
+    return (*(volatile unsigned long long *)0x12001000 & 2ULL) ? 1u : 0u;
+}
+static void gsClearFinish528e(void) {
+    *(volatile unsigned long long *)0x12001000 = 2ULL; // FINISH: Write-1-to-clear (VSINT bleibt)
+}
+
 static void recordEE528(float ms); // 528: EE-Bildzeit-Zaehler (Definition unten)
 static void renderFrame() {
     unsigned int profT0 = cpu_ticks();
@@ -37845,6 +37867,7 @@ static void renderFrame() {
       int hb528d = (int)(kickMs528d * 2.0f);
       if (hb528d < 0) hb528d = 0; if (hb528d > 67) hb528d = 67;
       phHist528d[hb528d]++; }
+    gsClearFinish528e(); // 528e: FINISH frisch ab diesem Kick (VSINT unangetastet)
     // 32k-Chunk-DMA: D2_QWC ist nur 16 Bit (max. 65535 Qwords) - ein
     // voller Frame darf nie in einem Rutsch gesendet werden, sonst
     // laeuft das Zaehlerfeld ueber und korrumpiert den GS-FIFO.
@@ -37857,22 +37880,57 @@ static void renderFrame() {
             gifWaitDone();
         }
     }
+    unsigned int profDmaEnd528e = cpu_ticks(); // 528e: DMAC-Ende (letzter Chunk durch)
+    unsigned int finWaitTicks528e = 0;
+    { // 528e: GS-Ende messen, nur hier vor der Rueckkehr zur Skeleton
+      // (deren SyncV-Rueckschreiben FINISH mitloeschen kann). Bound
+      // 0,5 ms = 147456 Ticks, nie unbegrenzt; die Wartezeit wird
+      // unten wie waitTicks528d aus ms_tot/ms_dma herausgerechnet.
+        const unsigned int kFieldTicks528e = 4920120u; // 16,6833 ms je Feld
+        unsigned int kickDiff528e = profKick528d - phAnchor528d;
+        unsigned int boundDiff528e = (kickDiff528e / kFieldTicks528e + 1u) * kFieldTicks528e; // naechster Vblank nach dem Kick
+        unsigned int finAt528e = profDmaEnd528e - phAnchor528d; // GS-Ende spaetestens hier (Anker-Diff)
+        int finLate528e = 0, histDone528e = 0;
+        if (!gsFinish528e()) {
+            gsNotReady528e++; // (a) FINISH steht beim DMAC-Ende noch nicht
+            unsigned int fT0 = cpu_ticks();
+            while (!gsFinish528e() && (cpu_ticks() - fT0) < 147456u) { }
+            finWaitTicks528e = cpu_ticks() - fT0;
+            gsWaitTicks528e += finWaitTicks528e;
+            if (gsFinish528e()) {
+                finAt528e = cpu_ticks() - phAnchor528d;
+                finLate528e = (finAt528e >= boundDiff528e) ? 1 : 0;
+            } else {
+                gsBound528e++; // (c) Bound erschoepft
+                histDone528e = 1;
+                if ((cpu_ticks() - phAnchor528d) >= boundDiff528e) { gsLate528e++; gsHist528e[22]++; } // (b) sicher ueber dem Vblank
+                else gsHist528e[21]++;
+            }
+        }
+        if (!histDone528e) {
+            if (finLate528e) gsLate528e++; // (b) FINISH erst nach dem Vblank
+            int rel528e = (finAt528e >= boundDiff528e) ? (int)(finAt528e - boundDiff528e) : -(int)(boundDiff528e - finAt528e);
+            int hb528e = 10 + (int)((float)rel528e * (1.0f / 147456.0f));
+            if (hb528e < 0) hb528e = 0; if (hb528e > 20) hb528e = 20;
+            gsHist528e[hb528e]++;
+        }
+    }
     unsigned int profEnd = cpu_ticks();
     { unsigned int doneBit528d = gsVsint528d(); // 528d: Zeichnen ueber Vblank?
       if (!kickBit528d && doneBit528d) phCross528d++;
-      float doneMs528d = (float)(profEnd - phAnchor528d) * (1.0f / 294912.0f);
+      float doneMs528d = (float)(profDmaEnd528e - phAnchor528d) * (1.0f / 294912.0f);
       if ((int)(kickMs528d / 16.6833f) != (int)(doneMs528d / 16.6833f)) phCrossTick528d++; } // 528d: ms-Einheit
     profAccBox += profBox1 - profBox0;
     profAccMesh += profMesh1 - profBox1;
     profAccPkt += profPkt1 - profMesh1;
-    profAccDma += profEnd - profPkt1 - waitTicks528d; // 528d: ohne Wartezeit
-    { unsigned int dtTot = profEnd - profT0 - waitTicks528d; profAccTot += dtTot; if (dtTot > profMaxTot) profMaxTot = dtTot; } // 528d: ms_tot ohne Wartezeit
+    profAccDma += profEnd - profPkt1 - waitTicks528d - finWaitTicks528e; // 528d/528e: ohne Wartezeit
+    { unsigned int dtTot = profEnd - profT0 - waitTicks528d - finWaitTicks528e; profAccTot += dtTot; if (dtTot > profMaxTot) profMaxTot = dtTot; } // 528d/528e: ms_tot ohne Wartezeit
     profCnt++;
     // Qualitaetsstufe aus diesem Bild fuer die naechsten Bilder:
     // >17,5 ms bei 45 Bildern in Folge = eine Stufe runter,
     // <14,5 ms bei 300 Bildern in Folge = eine Stufe hoch.
     {
-        float msTot = (float)(profEnd - profT0 - waitTicks528d) / 294912.0f; // 528d: reine EE-Arbeit
+        float msTot = (float)(profEnd - profT0 - waitTicks528d - finWaitTicks528e) / 294912.0f; // 528d/528e: reine EE-Arbeit
         recordEE528(msTot); // 528: Verteilung der EE-Bildzeit
         if (msTot > 17.0f) {
             s_qualityUnderFrames = 0;
@@ -38068,7 +38126,7 @@ AppEventHandler(sk::Event e, void *param)
         if (dbgFrames < 5 || blk530 != lastBlk530) { // 528: dbgFrames zaehlt IDLE-Aufrufe (Baseline-Semantik fuer QA-Harness)
             lastBlk530 = blk530;
             float inv = profCnt > 0 ? 1.0f / (294912.0f * (float)profCnt) : 0.0f;
-            printf("frame %d tris=%d dropped=%d boxes=%d meshes=%d pkt=%d pkdrop=%d ms_box=%.2f ms_mesh=%.2f ms_pkt=%.2f ms_dma=%.2f ms_tot=%.2f max_ms=%.2f ovf=%d/%d/%d tcUp=%d tcMiss=%d tcSkip=%d tcRes=%d sec=%d,%d vb=%u/%u/%u/%u/%u rd=%u/%u/%u/%u fld=%u/%u/%u/%u ee50=%u ee100=%u p50=%.2f p90=%.2f p99=%.2f phB=%u phA=%u phSw=%u phX=%u phXT=%u wN=%u wMs=%.2f wMaxMs=%.2f\n", dbgFrames,
+            printf("frame %d tris=%d dropped=%d boxes=%d meshes=%d pkt=%d pkdrop=%d ms_box=%.2f ms_mesh=%.2f ms_pkt=%.2f ms_dma=%.2f ms_tot=%.2f max_ms=%.2f ovf=%d/%d/%d tcUp=%d tcMiss=%d tcSkip=%d tcRes=%d sec=%d,%d vb=%u/%u/%u/%u/%u rd=%u/%u/%u/%u fld=%u/%u/%u/%u ee50=%u ee100=%u p50=%.2f p90=%.2f p99=%.2f phB=%u phA=%u phSw=%u phX=%u phXT=%u wN=%u wMs=%.2f wMaxMs=%.2f gA=%u gB=%u gC=%u gWms=%.2f\n", dbgFrames,
                    numCpuTris, droppedCpuTris, numCpuBoxes, numCpuMeshes, lastPktUsed, pktDropped,
                    profAccBox * inv, profAccMesh * inv, profAccPkt * inv,
                    profAccDma * inv, profAccTot * inv,
@@ -38077,9 +38135,10 @@ AppEventHandler(sk::Event e, void *param)
                    vbHist528[0], vbHist528[1], vbHist528[2], vbHist528[3], vbHist528[4],
                    rdHist528[1], rdHist528[2], rdHist528[3], rdHist528[4],
                    fldHist528[1], fldHist528[2], fldHist528[3], fldHist528[4],
-                   ee50_528, ee100_528, pctEE528(0.50f), pctEE528(0.90f), pctEE528(0.99f), phBefore528d, phAfter528d, phSwitch528d, phCross528d, phCrossTick528d, wCount528d, (float)wTicks528d * (1.0f / 294912.0f), (float)wMaxTicks528d * (1.0f / 294912.0f));
+                   ee50_528, ee100_528, pctEE528(0.50f), pctEE528(0.90f), pctEE528(0.99f), phBefore528d, phAfter528d, phSwitch528d, phCross528d, phCrossTick528d, wCount528d, (float)wTicks528d * (1.0f / 294912.0f), (float)wMaxTicks528d * (1.0f / 294912.0f), gsNotReady528e, gsLate528e, gsBound528e, (float)gsWaitTicks528e * (1.0f / 294912.0f));
             fflush(stdout);
             printf("phhist528d %u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u\n", phHist528d[0], phHist528d[1], phHist528d[2], phHist528d[3], phHist528d[4], phHist528d[5], phHist528d[6], phHist528d[7], phHist528d[8], phHist528d[9], phHist528d[10], phHist528d[11], phHist528d[12], phHist528d[13], phHist528d[14], phHist528d[15], phHist528d[16], phHist528d[17], phHist528d[18], phHist528d[19], phHist528d[20], phHist528d[21], phHist528d[22], phHist528d[23], phHist528d[24], phHist528d[25], phHist528d[26], phHist528d[27], phHist528d[28], phHist528d[29], phHist528d[30], phHist528d[31], phHist528d[32], phHist528d[33], phHist528d[34], phHist528d[35], phHist528d[36], phHist528d[37], phHist528d[38], phHist528d[39], phHist528d[40], phHist528d[41], phHist528d[42], phHist528d[43], phHist528d[44], phHist528d[45], phHist528d[46], phHist528d[47], phHist528d[48], phHist528d[49], phHist528d[50], phHist528d[51], phHist528d[52], phHist528d[53], phHist528d[54], phHist528d[55], phHist528d[56], phHist528d[57], phHist528d[58], phHist528d[59], phHist528d[60], phHist528d[61], phHist528d[62], phHist528d[63], phHist528d[64], phHist528d[65], phHist528d[66], phHist528d[67]);
+            printf("gshist528e %u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u\n", gsHist528e[0], gsHist528e[1], gsHist528e[2], gsHist528e[3], gsHist528e[4], gsHist528e[5], gsHist528e[6], gsHist528e[7], gsHist528e[8], gsHist528e[9], gsHist528e[10], gsHist528e[11], gsHist528e[12], gsHist528e[13], gsHist528e[14], gsHist528e[15], gsHist528e[16], gsHist528e[17], gsHist528e[18], gsHist528e[19], gsHist528e[20], gsHist528e[21], gsHist528e[22]);
             profAccBox = profAccMesh = profAccPkt = profAccDma = profAccTot = profMaxTot = 0;
             profCnt = 0;
             tex502WinUp = 0; tex502WinMiss = 0; tex502WinSkip = 0;
