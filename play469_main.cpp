@@ -2120,6 +2120,10 @@ static void prepare473(int psx,int psy) {
     } // 424-HAEUSER Ende 412-Reset (412-E3 markiert frisch aus dem Endfenster)
     if (gPakGeoOk) { // 412-AUSSENHAUS: PAK-Dachplatten/First texturieren, Giebel als Prisma markieren (Fenster glow=1 nie anfassen)
         static int rgIdx412[512];
+        static unsigned char rgHit412[512]; // 522e
+        static short slabRg412[8192]; // 522e: Box -> First-Index (-1 = keiner)
+        for (int r412 = 0; r412 < 8192; r412++) slabRg412[r412] = -1; // 522e
+        for (int r412 = 0; r412 < 512; r412++) rgHit412[r412] = 0; // 522e
         int nRg412 = 0;
         for (int i = 0; i < boxSlot; i++) {
             if ((i & 7)==0) { budget473(); if (cancel473) return; }
@@ -2162,11 +2166,149 @@ static void prepare473(int psx,int psy) {
             if (best412 < 0) continue;
             if (slab412) {
                 pb->texTop = TEX_ROOF; // 412: Dachziegel massstaeblich (Kachel 2,0 m)
+                rgHit412[best412] = 1; // 522e
+                if (i < 8192) slabRg412[i] = (short)best412; // 522e
             } else {
                 pb->pattern = 8; // 412-GIEBEL: Dreiecksprisma in emitGable412 statt Rechteckbox
                 pb->texSide = wallTex412((int)pb->col.red * 10 / 7, (int)pb->col.green * 10 / 7, (int)pb->col.blue * 10 / 7);
                 pb->rad += 0.65f;
+                rgHit412[best412] = 1; // 522e
+                if (i < 8192) slabRg412[i] = (short)best412; // 522e
             }
+        }
+        // 522e: Firstkasten mit Platten/Giebeln, aber ohne Wandboxen
+        // im Fenster (Haus an Sektionsgrenze, Waende draussen): das
+        // Dach schwebt ueber der Hand-Wandbox -> komplett ausblenden.
+        static short wallIdx412[4096]; // 522e: Wandkandidaten (auch Plattenpruefung unten)
+        int nWall412 = 0;
+        {
+            for (int i = 0; i < boxSlot; i++) {
+                if ((i & 15)==0) { budget473(); if (cancel473) return; }
+                CpuBox *pb = &s_pakStageBox408[i];
+                if (pb->glow || pb->hz < 1.2f) continue; // 522e: nur Wandsegmente (keine Schornsteine)
+                if (pb->hx < 1.2f && pb->hy < 1.2f) continue; // 522e
+                bool slx = (pb->hz == 0.07f && pb->pattern == 4 && fabsf(pb->ax2[2]) < 0.998f);
+                bool gbx = (pb->hx == 0.09f && (pb->pattern == 0 || pb->pattern == 8) && fabsf(pb->ax2[2] - 1.0f) < 0.01f);
+                bool rgx = (pb->hy == 0.13f && pb->hz == 0.09f);
+                if (slx || gbx || rgx) continue;
+                if (nWall412 < 4096) wallIdx412[nWall412++] = (short)i;
+            }
+            for (int r = 0; r < nRg412; r++) {
+                if (!rgHit412[r]) continue; // partnerlos: Hide-Block unten
+                CpuBox *rg = &s_pakStageBox408[rgIdx412[r]];
+                float slabZref = rg->cen[2]; // 522e: erste zugeordnete Platte als Trauf-Referenz
+                for (int i = 0; i < boxSlot && i < 8192; i++) {
+                    if (slabRg412[i] == r) { slabZref = s_pakStageBox408[i].cen[2]; break; }
+                }
+                bool hasWall = false;
+                int houseRg522e = nextHouseB473[rgIdx412[r]]; // 522e: 357-Hausbeleg des Firsts
+                float pxC522e = kWorldMinX + (psx + 0.5f) * SEC_SIZE; // 522e: Spieler-Sektionsmitte (prepare473-Parameter)
+                float pyC522e = kWorldMinY + (psy + 0.5f) * SEC_SIZE;
+                for (int wi = 0; wi < nWall412; wi++) {
+                    CpuBox *wb = &s_pakStageBox408[wallIdx412[wi]];
+                    if (houseRg522e >= 0 && nextHouseB473[wallIdx412[wi]] != houseRg522e) continue; // 522e: nur Waende dieses Hauses
+                    float dx = wb->cen[0]-rg->cen[0], dy = wb->cen[1]-rg->cen[1], dz = wb->cen[2]-rg->cen[2];
+                    if (dz > -0.8f || dz < -14.0f) continue;
+                    if (wb->cen[2] + wb->hz * fabsf(wb->ax2[2]) < slabZref - 2.4f) continue; // 522e: Wand muss die Traufe erreichen
+                    float along = dx*rg->ax0[0] + dy*rg->ax0[1];
+                    float across = dx*rg->ax1[0] + dy*rg->ax1[1];
+                    if (fabsf(along) > rg->hx + 2.0f || fabsf(across) > 7.5f) continue;
+                    float dxp = wb->cen[0]-pxC522e, dyp = wb->cen[1]-pyC522e; // 522e: wird die Wand am Spieler ueberhaupt gezeichnet? (Distanz-Cull wie cpuBoxVisible)
+                    float dWall = sqrtf(dxp*dxp + dyp*dyp);
+                    float maxD522e;
+                    if (wb->rad < 0.75f) maxD522e = 14.0f; // 522e q2 wie cpuBoxVisible
+                    else if (wb->rad < 1.65f) maxD522e = 26.0f; // 522e
+                    else if (wb->rad < 3.40f) maxD522e = 46.0f; // 522e
+                    else maxD522e = 224.0f;
+                    if (dWall - wb->rad > maxD522e) continue;
+                    hasWall = true; break;
+                }
+                if (!hasWall && houseRg522e >= 0) { // 522e: Hand-Wandbox exakt dieses Hauses
+                    for (int hi = 0; hi < PAK_BOX_WIN_START; hi++) {
+                        if ((hi & 255)==0) { budget473(); if (cancel473) return; }
+                        const CpuBox *hb = &cpuBoxes[hi];
+                        if (hb->pattern != 9 || hb->hidden || s_boxHouse[hi] != houseRg522e) continue;
+                        if (hb->cen[2] + hb->hz >= slabZref - 2.4f) hasWall = true;
+                        break;
+                    }
+                }
+                if (!hasWall) { // 522e: Hand-Wandbox (Pattern 9, 493-Zeichnung) traegt das Dach bis zur Traufe?
+                    for (int hi = 0; hi < PAK_BOX_WIN_START; hi++) {
+                        if ((hi & 255)==0) { budget473(); if (cancel473) return; }
+                        const CpuBox *hb = &cpuBoxes[hi];
+                        if (hb->pattern != 9 || hb->hidden) continue;
+                        float dx = hb->cen[0]-rg->cen[0], dy = hb->cen[1]-rg->cen[1], dz = hb->cen[2]-rg->cen[2];
+                        if (dz > -0.8f || dz < -14.0f) continue;
+                        if (hb->cen[2] + hb->hz < slabZref - 2.4f) continue;
+                        float along = dx*rg->ax0[0] + dy*rg->ax0[1];
+                        float across = dx*rg->ax1[0] + dy*rg->ax1[1];
+                        if (fabsf(along) <= rg->hx + 2.0f && fabsf(across) <= 7.5f) { hasWall = true; break; }
+                    }
+                }
+                if (!hasWall) {
+                    rg->hidden = 1;
+                    for (int i = 0; i < boxSlot && i < 8192; i++) {
+                        if (slabRg412[i] == r) s_pakStageBox408[i].hidden = 1;
+                    }
+                }
+            }
+        }
+        // 522e: Tragpruefung je Platte fuer ihr eigenes 357-Haus:
+        // keine gezeichnete Wand dieses Hauses bis zur Traufe und
+        // keine Hand-Wandbox dieses Hauses bis zur Traufe -> Platte
+        // ausblenden (schwebt sonst ueber der fremden Wand).
+        {
+            float pxC522f = kWorldMinX + (psx + 0.5f) * SEC_SIZE;
+            float pyC522f = kWorldMinY + (psy + 0.5f) * SEC_SIZE;
+            for (int i = 0; i < boxSlot; i++) {
+                if ((i & 15)==0) { budget473(); if (cancel473) return; }
+                CpuBox *pb = &s_pakStageBox408[i];
+                if (pb->glow || pb->hidden) continue;
+                bool slx = (pb->hz == 0.07f && pb->pattern == 4 && fabsf(pb->ax2[2]) < 0.998f);
+                if (!slx) continue;
+                int houseH = nextHouseB473[i];
+                if (houseH < 0) continue; // kein 357-Haus: Bestand
+                float eaveZ = pb->cen[2] - pb->hy * fabsf(pb->ax1[2]) - 0.1f;
+                bool sup = false;
+                for (int wi = 0; wi < nWall412; wi++) {
+                    if (nextHouseB473[wallIdx412[wi]] != houseH) continue;
+                    CpuBox *wb = &s_pakStageBox408[wallIdx412[wi]];
+                    if (wb->cen[2] + wb->hz * fabsf(wb->ax2[2]) < eaveZ - 0.9f) continue;
+                    float dxp = wb->cen[0]-pxC522f, dyp = wb->cen[1]-pyC522f;
+                    float dWall = sqrtf(dxp*dxp + dyp*dyp);
+                    float maxD522f;
+                    if (wb->rad < 0.75f) maxD522f = 14.0f;
+                    else if (wb->rad < 1.65f) maxD522f = 26.0f;
+                    else if (wb->rad < 3.40f) maxD522f = 46.0f;
+                    else maxD522f = 224.0f;
+                    if (dWall - wb->rad > maxD522f) continue;
+                    sup = true; break;
+                }
+                if (!sup) {
+                    for (int hi = 0; hi < PAK_BOX_WIN_START; hi++) {
+                        const CpuBox *hb = &cpuBoxes[hi];
+                        if (hb->pattern != 9 || hb->hidden || s_boxHouse[hi] != houseH) continue;
+                        if (hb->cen[2] + hb->hz >= eaveZ - 0.9f) sup = true;
+                        break;
+                    }
+                }
+                if (!sup) pb->hidden = 1;
+            }
+        }
+        // 522e: Dachplatten/Giebel ohne First-Partner (Haus an
+        // Sektionsgrenze, Partner ausserhalb des 3x3-Fensters) nicht
+        // schwebend zeigen; partnerlose Firstkasten ebenso.
+        for (int i = 0; i < boxSlot; i++) {
+            if ((i & 7)==0) { budget473(); if (cancel473) return; }
+            CpuBox *pb = &s_pakStageBox408[i];
+            if (pb->glow) continue;
+            bool slab412x = (pb->hz == 0.07f && pb->pattern == 4 && fabsf(pb->ax2[2]) < 0.998f);
+            bool gab412x = (pb->hx == 0.09f && pb->pattern == 0 && fabsf(pb->ax2[2] - 1.0f) < 0.01f);
+            if (slab412x && pb->texTop != TEX_ROOF) pb->hidden = 1; // kein Partner: Fragment
+            else if (gab412x) pb->hidden = 1; // kein Partner (Gematchte haben Pattern 8)
+        }
+        for (int r = 0; r < nRg412; r++) {
+            if (!rgHit412[r]) s_pakStageBox408[rgIdx412[r]].hidden = 1; // Firstkasten ohne Platte/Giebel
         }
     } // 412-AUSSENHAUS Ende PAK-Dachnachbereitung
     for (int i = 0 + 1; i < boxSlot; i++) { // 424-HAEUSER: Rahmenhaus = Scheibenhaus (kein Staging-Index, kein Alt-Wert)
@@ -12130,7 +12272,7 @@ static void buildBahnhof522d4(const VillageBuilding *b) {
     const float W = 12.0f, D = 11.9f, wallH = 8.21f, gap = 1.8f, wt = 0.35f;
     RGBA wall = makeColor(b->wr, b->wg, b->wb);
     RGBA wallB = makeColor(b->wr * 84 / 100, b->wg * 84 / 100, b->wb * 84 / 100);
-    RGBA roofA = makeColor(170, 98, 76), roofB = makeColor(146, 82, 64);
+    RGBA roofB = makeColor(74, 78, 90); // 522e: anthrazit wie Hauptdach (DOP)
     f.box(0, 0, -0.06f, W, D, 0.08f, makeColor(196, 192, 178), TEX_STONE, -1, 1, 0); // Boden
     float segW = (W - gap) * 0.5f;
     // Ostwand (+v, Bahnsteigseite) mit Tuerluecke.
@@ -12144,26 +12286,77 @@ static void buildBahnhof522d4(const VillageBuilding *b) {
     // Giebelwaende N/S (u -/+).
     f.wall(-W * 0.5f, 0, wt, D, wallH, wall, wallB, TEX_PLASTER);
     f.wall(W * 0.5f, 0, wt, D, wallH, wall, wallB, TEX_PLASTER);
-    // Fenster warm: Ost/West je zwei, Giebel je eins.
-    for (int s2 = -1; s2 <= 1; s2 += 2) {
-        f.box(-3.2f, s2 * (D * 0.5f + 0.22f), 1.0f, 1.15f, 0.08f, 1.25f, makeColor(255, 196, 105), -1, -1, 0, 1);
-        f.box(3.2f, s2 * (D * 0.5f + 0.22f), 1.0f, 1.15f, 0.08f, 1.25f, makeColor(255, 196, 105), -1, -1, 0, 1);
-        f.box(s2 * (W * 0.5f + 0.22f), 0, 1.0f, 0.08f, 1.15f, 1.25f, makeColor(255, 196, 105), -1, -1, 0, 1);
+    // 522e: Fassade mit Sockel, Gesims und Fenstern mit Zargen
+    // (Kirchen-Sprache): Erdgeschoss Ost/West gerahmt, Obergeschoss
+    // Scheiben, Giebel Erdgeschoss + Dachfenster im Prisma. Glas warm
+    // (402: tags Glas, nachts teils beleuchtet). Sockel Ost/West in
+    // zwei Segmenten je Seite (Tuerluecken frei).
+    {
+        RGBA trim522e = makeColor(92, 76, 58);
+        RGBA sock522e = makeColor(100, 94, 84);
+        RGBA glas522e = makeColor(255, 196, 105);
+        for (int s2 = -1; s2 <= 1; s2 += 2) {
+            float so522e = s2 * (D * 0.5f + 0.205f);
+            f.box(-3.55f, so522e, 0.0f, 5.3f, 0.16f, 0.55f, sock522e, TEX_STONE, TEX_STONE, 4, 0);
+            f.box(3.55f, so522e, 0.0f, 5.3f, 0.16f, 0.55f, sock522e, TEX_STONE, TEX_STONE, 4, 0);
+            f.box(s2 * (W * 0.5f + 0.205f), 0, 0.0f, 0.16f, D + 0.40f, 0.55f, sock522e, TEX_STONE, TEX_STONE, 4, 0);
+            f.box(0, s2 * (D * 0.5f + 0.195f), wallH - 0.30f, W + 0.35f, 0.12f, 0.22f, sock522e, -1, TEX_STONE, 0, 0); // Gesims Langseiten
+            for (int s3 = -1; s3 <= 1; s3 += 2) {
+                f.box(s3 * 3.45f, s2 * (D * 0.5f + 0.20f), 1.05f, 1.30f, 0.10f, 1.55f, trim522e, -1, -1, 0, 0); // Zarge EG
+                f.box(s3 * 3.45f, s2 * (D * 0.5f + 0.26f), 1.15f, 1.10f, 0.08f, 1.35f, glas522e, -1, -1, 0, 1); // Scheibe EG
+                f.box(s3 * 2.4f, s2 * (D * 0.5f + 0.20f), 4.65f, 1.00f, 0.08f, 1.25f, glas522e, -1, -1, 0, 1); // Scheibe OG
+                f.box(s3 * 4.9f, s2 * (D * 0.5f + 0.20f), 4.65f, 1.00f, 0.08f, 1.25f, glas522e, -1, -1, 0, 1);
+            }
+            f.box(s2 * (W * 0.5f + 0.22f), 0, 1.0f, 0.08f, 1.15f, 1.35f, glas522e, -1, -1, 0, 1); // Giebel EG
+            f.box(s2 * (W * 0.5f), 0, 9.05f, 0.08f, 0.80f, 0.95f, glas522e, -1, -1, 0, 1); // Giebel Dachfenster
+        }
+        // Tuerzargen Ost (Bahnsteigtuer): zwei Pfosten + Sturzleiste.
+        f.box(-1.05f, D * 0.5f + 0.10f, 0.0f, 0.14f, 0.30f, 2.50f, trim522e, -1, -1, 0, 0);
+        f.box(1.05f, D * 0.5f + 0.10f, 0.0f, 0.14f, 0.30f, 2.50f, trim522e, -1, -1, 0, 0);
+        f.box(0, D * 0.5f + 0.10f, 2.50f, 2.24f, 0.30f, 0.14f, trim522e, -1, -1, 0, 0);
     }
     // Decke + Leuchten.
     f.box(0, 0, wallH - 0.08f, W - 0.1f, D - 0.1f, 0.10f, makeColor(206, 198, 180), -1, -1, 0, 0);
     f.box(-2.5f, 0, wallH - 0.33f, 1.7f, 0.55f, 0.10f, makeColor(255, 214, 140), -1, -1, 0, 1);
     f.box(2.5f, 0, wallH - 0.33f, 1.7f, 0.55f, 0.10f, makeColor(255, 214, 140), -1, -1, 0, 1);
-    // Gestuftes Satteldach, First 11,14 m (Anstieg 2,93 m).
-    float sT = 0.977f;
-    f.box(0, 0, wallH, W + 0.5f, D * 0.82f, sT, roofA, TEX_ROOF, -1, 7, 0);
-    f.box(0, 0, wallH + sT, W + 0.3f, D * 0.58f, sT, roofB, TEX_ROOF, -1, 7, 0);
-    f.box(0, 0, wallH + 2.0f * sT, W + 0.1f, D * 0.34f, sT, roofA, TEX_ROOF, -1, 7, 0);
-    f.box(0, 0, wallH + 3.0f * sT, W + 0.1f, 0.28f, 0.10f, makeColor(96, 82, 70), -1, -1, 0, 0);
-    for (int i = 0; i < 3; i++) {
-        float gw = D - 0.6f - i * 1.6f;
-        f.box(W * 0.5f + 0.12f, 0, wallH + i * sT, 0.2f, gw, sT, wallB, -1, TEX_PLASTER, 0, 0);
-        f.box(-W * 0.5f - 0.12f, 0, wallH + i * sT, 0.2f, gw, sT, wallB, -1, TEX_PLASTER, 0, 0);
+    // 522e: Echtes Satteldach statt Box-Treppe: Giebelprisma
+    // (Pattern 8, emitGable412 wie bei PAK-Hausern) + zwei geneigte
+    // Dachplatten + Firstkasten. First 11,14 m, Traufe 8,21 m (LoD2),
+    // Ueberstand Traufe/Giebel 0,60/0,65 m. Dach anthrazit (DOP:
+    // dunkles Schieferdach) als Vertexfarbe ohne Textur (TEX_ROOF
+    // bliebe durch die 497-Kompensation immer rot).
+    {
+        int gn522e = f.box(0, 0, wallH, W - 0.10f, D - 0.24f, 2.60f, wall, -1, TEX_PLASTER, 8, 0);
+        if (gn522e >= 0) cpuBoxes[gn522e].rad += 0.65f; // 412: Spitzecken im Cull-Radius
+        float eaveV522e = D * 0.5f + 0.60f, eaveZ522e = wallH - 0.26f;
+        float ridgeZ522e = 11.14f;
+        float slope522e = sqrtf(eaveV522e * eaveV522e + (ridgeZ522e - eaveZ522e) * (ridgeZ522e - eaveZ522e));
+        float cosA522e = eaveV522e / slope522e, sinA522e = (ridgeZ522e - eaveZ522e) / slope522e;
+        for (int s2 = -1; s2 <= 1; s2 += 2) {
+            float cen522e[3];
+            float px522e, py522e;
+            f.pt(0, s2 * eaveV522e * 0.5f, px522e, py522e);
+            cen522e[0] = px522e; cen522e[1] = py522e;
+            cen522e[2] = (ridgeZ522e + eaveZ522e) * 0.5f;
+            float axA522e[3] = {f.c, f.s, 0.0f};
+            float axB522e[3], axN522e[3];
+            if (s2 > 0) { // Osthang: Achse hangabwaerts (+v), Normale ost/oben
+                axB522e[0] = -f.s * cosA522e; axB522e[1] = f.c * cosA522e; axB522e[2] = -sinA522e;
+                axN522e[0] = -f.s * sinA522e; axN522e[1] = f.c * sinA522e; axN522e[2] = cosA522e;
+            } else { // Westhang: Achse hangaufwaerts, Normale west/oben
+                axB522e[0] = -f.s * cosA522e; axB522e[1] = f.c * cosA522e; axB522e[2] = sinA522e;
+                axN522e[0] = f.s * sinA522e; axN522e[1] = -f.c * sinA522e; axN522e[2] = cosA522e;
+            }
+            int sn522e = appendCpuBox(cen522e, axA522e, axB522e, axN522e,
+                                      (W + 1.30f) * 0.5f, slope522e * 0.5f, 0.07f, 0.0f,
+                                      s2 > 0 ? makeColor(86, 90, 102) : makeColor(74, 78, 90));
+            if (sn522e >= 0) {
+                cpuBoxes[sn522e].pattern = 0;
+                cpuBoxes[sn522e].texTop = -1; cpuBoxes[sn522e].texSide = -1;
+                if (s_curHouse357 >= 0) s_boxHouse[sn522e] = (short)s_curHouse357;
+            }
+        }
+        f.box(0, 0, ridgeZ522e - 0.10f, W + 1.34f, 0.34f, 0.22f, makeColor(54, 58, 68), -1, -1, 0, 0); // Firstkasten
     }
     // Haupttuer Ost (Bahnsteig): Scharnier u=-gap/2 bei v=+D/2.
     float hx, hy; f.pt(-gap * 0.5f, D * 0.5f, hx, hy);
@@ -12174,9 +12367,9 @@ static void buildBahnhof522d4(const VillageBuilding *b) {
     // Stationsschilder Ost/West (Slot 20 = BAHNHOF HESEPE).
     for (int s2 = -1; s2 <= 1; s2 += 2) {
         float vv = s2 * (D * 0.5f + 0.30f);
-        f.box(0, vv, 3.95f, 3.4f, 0.12f, 0.7f, makeColor(238, 240, 236), -1, -1, 0, 0);
+        f.box(0, vv, 3.84f, 7.4f, 0.12f, 0.78f, makeColor(238, 240, 236), -1, -1, 0, 0); // 522e: Schildband 11:1 wie Zelle 20
         float sx3, sy3; f.pt(0, s2 * (D * 0.5f + 0.40f), sx3, sy3);
-        addSignQuad(20, sx3, sy3, 4.30f, 2.6f, 0.55f, s2 > 0 ? ANG + 1.57080f : ANG - 1.57080f);
+        addSignQuad(20, sx3, sy3, 4.23f, 6.9f, 0.63f, s2 > 0 ? ANG + 1.57080f : ANG - 1.57080f); // 522e: Zelle waere 11:1 (addSignTextRun)
     }
     // Innenraum (Slot-7-Muster gedreht): Schalter Ost, Baenke, Fahrplan.
     // Schalter an der Nordwand (u=-W/2): Osttuer -> Raummitte -> Westtuer frei.
@@ -12187,10 +12380,8 @@ static void buildBahnhof522d4(const VillageBuilding *b) {
     int bn;
     bn = f.box(-3.2f, 0.5f, 0, 2.0f, 0.55f, 0.55f, makeColor(140, 120, 92), TEX_WOOD, TEX_WOOD, 0, 0);
     if (bn >= 0) d4Wall482[bn] = 1;
-    f.box(-3.2f, 0.22f, 0.55f, 2.0f, 0.10f, 0.5f, makeColor(140, 120, 92), TEX_WOOD, TEX_WOOD, 0, 0);
     bn = f.box(3.2f, 0.5f, 0, 2.0f, 0.55f, 0.55f, makeColor(140, 120, 92), TEX_WOOD, TEX_WOOD, 0, 0);
     if (bn >= 0) d4Wall482[bn] = 1;
-    f.box(3.2f, 0.22f, 0.55f, 2.0f, 0.10f, 0.5f, makeColor(140, 120, 92), TEX_WOOD, TEX_WOOD, 0, 0);
     f.box(3.2f, -D * 0.5f + 0.24f, 0.95f, 3.0f, 0.1f, 1.2f, makeColor(248, 248, 244), -1, -1, 0, 0); // 522d4-A2: aus West-Tuer-Achse
     f.box(-3.2f, D * 0.5f - 0.28f, 2.15f, 0.7f, 0.1f, 0.7f, makeColor(255, 214, 140), -1, -1, 0, 1); // 522d4-A2: aus Ost-Tuer-Achse
     // Zugang West: Vorplatz + Weg zur Strasse (DOP-Pfad).
@@ -12212,12 +12403,22 @@ static void buildBahnhof522d4(const VillageBuilding *b) {
     st.box(0, 0, 3.15f, 10.2f, 2.7f, 0.14f, makeColor(116, 122, 134), TEX_ROOF, TEX_METAL, 0, 0);
     float wx2, wy2; st.pt(0.0f, -0.6f, wx2, wy2);
     addMeshInst(MESH_BENCH, wx2, wy2, 0.25f, ANG, 1.9f, 1.9f, 1.1f, 165, 140, 105, 58.0f);
+    // 522e: zweite Bank suedlich + Stationsschilder unter dem
+    // Wartehallen-Dach (beidseitig entlang der Gleisachse lesbar).
+    {
+        float bx522e, by522e; st.pt(18.0f, -0.6f, bx522e, by522e);
+        addMeshInst(MESH_BENCH, bx522e, by522e, 0.25f, ANG, 1.9f, 1.9f, 1.1f, 165, 140, 105, 58.0f);
+        float hNx, hNy, hSx, hSy;
+        st.pt(-4.6f, 0, hNx, hNy); st.pt(4.6f, 0, hSx, hSy);
+        addSignQuad(20, hNx, hNy, 2.90f, 2.2f, 0.45f, 1.57080f);
+        addSignQuad(20, hSx, hSy, 2.90f, 2.2f, 0.45f, -1.57080f);
+    }
     // Haltepunkt-Stele HES-02 mit Stationsschild beidseitig.
     addBox(341.0f, -395.5f, 0.25f, 0.12f, 0.12f, 2.9f, makeColor(92, 96, 100));
     if (lastCpuBoxIdx >= 0 && lastCpuBoxIdx < MAX_CPU_BOXES) d4Wall482[lastCpuBoxIdx] = 1; // Stele markiert
-    addBox(341.0f, -395.5f, 2.45f, 0.10f, 1.7f, 0.55f, makeColor(23, 58, 107));
-    addSignQuad(20, 341.06f, -395.5f, 2.73f, 1.5f, 0.32f, 1.57080f);
-    addSignQuad(20, 340.94f, -395.5f, 2.73f, 1.5f, 0.32f, -1.57080f);
+    addBox(341.0f, -395.5f, 2.62f, 0.10f, 3.0f, 0.70f, makeColor(23, 58, 107)); // 522e: Stele-Schildtafel groesser
+    addSignQuad(20, 341.06f, -395.5f, 2.62f, 2.8f, 0.55f, 0.0f); // 522e: zur Tafel gedreht (Normalen +-x)
+    addSignQuad(20, 340.94f, -395.5f, 2.62f, 2.8f, 0.55f, 3.14159f); // 522e
 }
 
 static void buildVillageBuilding(const VillageBuilding *b) {
@@ -36440,7 +36641,7 @@ static void tex502FillExpand(Tex502Desc *d, unsigned int *px) {
     if (d->texId == TEX_SIGN) { // V22 B2: 493-Fensterkacheln nach generischem PAL-Loop (apply_493:64-66)
         for (int y = 0; y < 32; y++) for (int x = 0; x < 128; x++) {
             px[y * d->w + 128 + x] = join493(x, 2 * y);
-            px[(32 + y) * d->w + x] = join493(x, 64 + 2 * y);
+            px[(32 + y) * d->w + 128 + x] = join493(x, 64 + 2 * y); // 522e: 493-Zellen 2/3 rechts (links Schildzellen 19-24)
         }
     }
 }
