@@ -10366,7 +10366,7 @@ static void car509Extras(int kind, float cx, float cy, float yaw, float spin, fl
     const Car509Dim &d = kCar509Dim[kind];
     float fx = cosf(yaw), fy = sinf(yaw), rx = -fy, ry = fx;
     float ws = 2.0f * d.wheelR;
-    bool vis509 = nearCar && !(body509 && body509->lodProxy); // 509u: ohne Voll-Karosserie keine Teile (Proxy-Raeder abgedeckt)
+    bool vis509 = nearCar && !(body509 && body509->lodProxy >= 2); // 509w: Stufe 2 = Proxy // 509u: ohne Voll-Karosserie keine Teile (Proxy-Raeder abgedeckt)
     for (int w = 0; w < 4; w++) {
         float ay = w < 2 ? d.axleF : d.axleR;
         float ax = (w % 2 == 0) ? -d.trackH : d.trackH;
@@ -31258,7 +31258,7 @@ static float meshEffMaxDist(const CpuMeshInst *m, float r) {
     if (id == MESH_HOUSE_A || id == MESH_HOUSE_B || id == MESH_HOUSE_A_HD || id == MESH_HOUSE_B_HD || id == MESH_BARN || id == MESH_SILO) return kCullZ;
     if (id == MESH_TREE_OAK || id == MESH_TREE_PINE || id == MESH_TREE_OAK_HD || id == MESH_TREE_PINE_HD) return kCullZ; // 475: Kronen bis hinter den Vollnebel
     if (id == MESH_CAR_SEDAN || id == MESH_CAR_VAN || id == MESH_CAR_POLICE || id == MESH_CAR_HATCH || id == MESH_CAR_SEDAN_HD || id == MESH_CAR_VAN_HD || id == MESH_CAR_POLICE_HD || id == MESH_CAR_HATCH_HD || id == MESH_TRACTOR || id == MESH_TRAILER) return 198.0f; // 353-sicht
-    if (id >= MESH_CAR2_KLEIN && id <= MESH_DOOR2_BW_R) return 140.0f; // 509u: Koerper+Teile im Dunst auslaufen (war 198 m, kFogStart 125 m)
+    if ((id >= MESH_CAR2_KLEIN && id <= MESH_DOOR2_BW_R) || (id >= MESH_CAR2_KLEIN_MID && id <= MESH_CAR2_BW_MID)) return 140.0f; // 509w: Mitte-IDs wie Nah // 509u: Koerper+Teile im Dunst auslaufen (war 198 m, kFogStart 125 m)
     if (id == MESH_CHAR_FULL) return 168.0f; // 353-sicht
     if (id == MESH_STREET_LAMP || id == MESH_STREET_SIGN) return 140.0f; // 353-sicht
     (void)r;
@@ -32550,7 +32550,8 @@ static void emitMeshProxyLod(const CpuMeshInst *m) {
     s_triSoftCap = savedTriCap;
 }
 static int s_heavyMeshesDrawn = 0;
-static int s_carFull509 = 0; // 509u: Voll-Karosserien je Bild (Deckel, Reihenfolge naechste zuerst)
+static int s_carFull509 = 0; // 509w: Nah-Originale je Bild (Deckel 6, Reihenfolge naechste zuerst)
+static int s_carMid509 = 0; // 509w: Mitte-Karosserien je Bild (Deckel 12)
 
 static void emitCpuMeshFastBody(const CpuMeshInst *m, float vz); // 357-HAUSBELEG
 static void emitCpuMeshFast(const CpuMeshInst *m, float vz) { // 357-HAUSBELEG
@@ -32949,6 +32950,35 @@ static void emitCpuMeshFastBody(const CpuMeshInst *m, float vz) { // 357-HAUSBEL
         || id == MESH_BARN || id == MESH_SILO || id == MESH_TRACTOR || id == MESH_TRAILER
         || (id >= MESH_CAR2_KLEIN && id <= MESH_DOOR2_BW_R)
         || id == MESH_CHAR_FULL)) { emitMeshProxy510(m, vz); return; } // R16 Farm // 510-SECSTPROXY
+    // 509w: Fahrzeug-3-Stufen-LOD (Nah-Original <=15 m, Mitte ~990 Tris bis 25 m, Proxy ab 25 m; Bulli-Mitte bis 32 m)
+    if ((id >= MESH_CAR2_KLEIN && id <= MESH_CAR2_BW) || (id >= MESH_CAR2_KLEIN_MID && id <= MESH_CAR2_BW_MID)) {
+        int base509 = (id >= MESH_CAR2_KLEIN_MID) ? id - (MESH_CAR2_KLEIN_MID - MESH_CAR2_KLEIN) : id;
+        float near509 = 15.0f;
+        float mid509 = (base509 == MESH_CAR2_BULLI) ? 32.0f : 25.0f;
+        if (s_qualityLevel == 1) { near509 *= 0.70f; mid509 *= 0.70f; }
+        else if (s_qualityLevel == 2) { near509 *= 0.45f; mid509 *= 0.45f; }
+        else if (s_qualityLevel >= 3) { near509 *= 0.30f; mid509 *= 0.30f; }
+        if(notorietyStars && (dispatchMesh490==m || (notorietyStars>=2 && numTrafficCars>3 &&
+           trafficCars[3].meshIdx>=0 && trafficCars[3].meshIdx<numCpuMeshes && m==&cpuMeshes[trafficCars[3].meshIdx]))) {
+            if(mid509<34.0f) mid509=34.0f;
+        }
+        int tier509 = m->lodProxy;
+        if (tier509 > 2) tier509 = 0;
+        if (tier509 == 0) { if (vz > near509) tier509 = 1; }
+        else if (tier509 == 1) { if (vz > mid509) tier509 = 2; else if (vz < near509 - 4.0f) tier509 = 0; }
+        else if (vz < mid509 - 8.0f) tier509 = 1;
+        if (tier509 == 2) { m->lodProxy = 2; emitMeshProxy510(m, vz); return; }
+        if (tier509 == 0) {
+            if (s_carFull509 >= 6) tier509 = 1; // 509w: hoechstens 6 Nah-Originale je Bild, Rest Mitte
+            else s_carFull509++;
+        }
+        if (tier509 == 1) {
+            if (s_carMid509 >= 12) { m->lodProxy = 2; emitMeshProxy510(m, vz); return; } // 509w: Mitte-Deckel
+            s_carMid509++;
+        }
+        m->lodProxy = (uint8)tier509;
+        id = (tier509 == 0) ? base509 : base509 + (MESH_CAR2_KLEIN_MID - MESH_CAR2_KLEIN);
+    }
     // Stabile Distanz-LOD mit Hysterese (+/- 4 m je Instanz), dazu die
     // rahmenstabile Qualitaetsstufe (oben): Feste Distanz-Schwellen je
     // Klasse, bei Stufe 1/2 um 25/45 % gekuerzt. Frueher entschied ein
@@ -32962,8 +32992,6 @@ static void emitCpuMeshFastBody(const CpuMeshInst *m, float vz) { // 357-HAUSBEL
              || id == MESH_TREE_OAK519 || id == MESH_TREE_BIRCH519 || id == MESH_TREE_PINE519) fullDist = 48.0f; // 519a // 353-sicht: 38 m -> 48 m
         else if (id == MESH_CAR_SEDAN || id == MESH_CAR_VAN || id == MESH_CAR_POLICE || id == MESH_CAR_HATCH || id == MESH_CAR_SEDAN_HD || id == MESH_CAR_VAN_HD || id == MESH_CAR_POLICE_HD || id == MESH_CAR_HATCH_HD || id == MESH_TRACTOR || id == MESH_TRAILER) fullDist = 52.0f; // 353-sicht: 42 m -> 52 m
         else if (id >= MESH_WHEEL2_A && id <= MESH_DOOR2_BW_R) fullDist = 52.0f; // 509u: Raeder/Tueren eigene Grenze (Sicht folgt Koerper-Proxy per Extras-Kopplung)
-        else if (id == MESH_CAR2_BULLI) fullDist = 32.0f; // 509v: eigener Bulli bleibt in Fahrt/Schau voll (690 Tris)
-        else if (id >= MESH_CAR2_KLEIN && id <= MESH_CAR2_BW) fullDist = 25.0f; // 509v: ausgeduennte Meshes (<=690 Tris), Proxy ab 25 m (Hysterese 8 m unten)
         else if (id == MESH_CHAR_FULL) fullDist = 28.0f; // 353-sicht: 24 m -> 28 m
         if (fullDist > 0.0f) {
             if (s_qualityLevel == 1) fullDist *= 0.70f;
@@ -32984,10 +33012,6 @@ static void emitCpuMeshFastBody(const CpuMeshInst *m, float vz) { // 357-HAUSBEL
                 m->lodProxy = 0;
             } else if (vz > fullDist) {
                 m->lodProxy = 1; emitMeshProxy510(m, vz); return; // 510-H2
-            }
-            if (id >= MESH_CAR2_KLEIN && id <= MESH_CAR2_BW && !m->lodProxy) { // 509v: hoechstens 10 Voll-Karosserien je Bild (Listen naechste zuerst sortiert)
-                if (s_carFull509 >= 10) { m->lodProxy = 1; emitMeshProxy510(m, vz); return; }
-                s_carFull509++;
             }
         } else if (vz > (s_qualityLevel >= 3 ? 9.0f
                           : (s_qualityLevel == 2 ? 12.0f
@@ -37681,7 +37705,8 @@ static void renderFrame() {
     // Keine Takt-Abfragen in den Schleifen mehr: Stufe steht oben
     // fuer das ganze Bild fest (spart auch die Polls je 32. Box).
     s_heavyMeshesDrawn = 0;
-    s_carFull509 = 0; // 509u
+    s_carFull509 = 0; // 509w
+    s_carMid509 = 0; // 509w
     next474[0] = next474[1] = next474[2] = 0;
     if (playerCpuStart >= 0) {
         if (thirdPerson && !drivingBulli) {
