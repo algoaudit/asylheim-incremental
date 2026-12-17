@@ -33149,6 +33149,27 @@ static const Ps2MeshTri *fabrics481(int style, const Ps2MeshTri *src, int vOff) 
     return dyed[style];
 }
 
+static void vcColors539(CpuTri *ct, const Ps2MeshTri *t, const unsigned char *vcb, int ia, int ib, int ic, float kR, float kG, float kB, const float *fogArr, bool anyFog) { // 539b: eigene Funktion (Emit-Body klein halten)
+    const int idxs539[3] = {ia, ib, ic};
+    for (int k = 0; k < 3; k++) {
+        float f539 = (float)vcb[idxs539[k]]; // 539b: ein Faktor fuer alle Kanaele (Bake r=g=b)
+        int vr = (int)((float)t->r * f539 * kR);
+        int vg = (int)((float)t->g * f539 * kG);
+        int vb = (int)((float)t->b_col * f539 * kB);
+        if (vr < 0) vr = 0; else if (vr > 255) vr = 255;
+        if (vg < 0) vg = 0; else if (vg > 255) vg = 255;
+        if (vb < 0) vb = 0; else if (vb > 255) vb = 255;
+        float hz = anyFog ? fogArr[idxs539[k]] : 0.0f;
+        if (hz <= 0.0f) {
+            ct->cv[k][0] = (uint8)vr; ct->cv[k][1] = (uint8)vg; ct->cv[k][2] = (uint8)vb;
+        } else {
+            float omh = 1.0f - hz;
+            ct->cv[k][0] = (uint8)(int)(vr * omh + horR * hz);
+            ct->cv[k][1] = (uint8)(int)(vg * omh + horG * hz);
+            ct->cv[k][2] = (uint8)(int)(vb * omh + horB * hz);
+        }
+    }
+}
 static void emitCpuMeshFastBody(const CpuMeshInst *m, float vz) { // 357-HAUSBELEG: Original-Impl
     int id = m->meshId;
     // 526y W1: Backface-Culling nur fuer die Ego-Pistole aus (Mesh 83
@@ -33338,6 +33359,7 @@ static int px474[total474], py474[total474]; // 497-PKTINT: je Vertex einmal
     float scaleB = tintB * dayLightB * objVary;
     float sunK = daySunI * 0.42f;
     const Ps2MeshTri *baseTris = &g_ps2MeshTris[d->tOff];
+    const unsigned char *vcBase539 = ((id >= MESH_CAR2_KLEIN && id <= MESH_CAR2_BW) || (id >= MESH_CAR2_KLEIN_MID && id <= MESH_CAR2_BW_MID) || (id >= MESH_DOOR2_KLEIN_L && id <= MESH_DOOR2_BW_R) || (id >= MESH_DOOR2_LIMO_L_PARK && id <= MESH_DOOR2_BULLI_R_PARK)) ? &g_ps2MeshVertFactors539[g_ps2MeshVertOff539[id]] : 0; // 539b: Kompakt-Faktor je Vertex // 539b: Prelight-Faktor je Mesh (Auto-Meshes inkl. Park-Tueren), Entscheidung vor der Schleife
     if (gait388On && d->tCount == 470) baseTris = fabrics481(m->actor481 & 3, baseTris, d->vOff);
     int vOff = d->vOff;
     float eye474[3] = {eyeLx,eyeLy,eyeLz};
@@ -33424,7 +33446,9 @@ static int px474[total474], py474[total474]; // 497-PKTINT: je Vertex einmal
             ct->px[0] = s_mPx[ia]; ct->py[0] = s_mPy[ia]; ct->gv[0] = s_mGz[ia]; // 497-PKTINT
             ct->px[1] = s_mPx[ib]; ct->py[1] = s_mPy[ib]; ct->gv[1] = s_mGz[ib];
             ct->px[2] = s_mPx[ic]; ct->py[2] = s_mPy[ic]; ct->gv[2] = s_mGz[ic];
-            if (!anyFog) {
+            if (vcBase539) { // 539b: Farbe je Ecke = Flaechenfarbe x Vertexfaktor x Tag/Sonne (r/g/bl oben bleibt der Clip-Pfad)
+                vcColors539(ct, t, vcBase539, ia, ib, ic, scaleR * shade * (1.0f / 255.0f), scaleG * shade * (1.0f / 255.0f), scaleB * shade * (1.0f / 255.0f), s_mFog, anyFog); // 539b
+            } else if (!anyFog) {
                 uint8 ur = (uint8)r, ug = (uint8)g, ub = (uint8)bl;
                 ct->cv[0][0] = ur; ct->cv[0][1] = ug; ct->cv[0][2] = ub;
                 ct->cv[1][0] = ur; ct->cv[1][1] = ug; ct->cv[1][2] = ub;
