@@ -9214,10 +9214,9 @@ static void updateSecStates408(int psx, int psy) { // 408-STREAM: secSt/Kollisio
     }
 } // 408-STREAM
 static void trafficReset482(); // 482-RESET Vorab-Deklaration (Def. unten)
-#ifdef ASYLHEIM_QA546B // 546b QA-Pruefstand (nur QA-ELF, nie Ship): Pistole + Stufen per SELECT
+#ifdef ASYLHEIM_QA546B // 546b QA-Pruefstand (nur QA-ELF, nie Ship): Pistole + Stufen per START
 static int qa546Stage = 0;
 static bool qa546ForceSprint = false;
-static bool qa546Placed = false;
 static void qa546OnLoad();
 static void qa546NextStage();
 #endif
@@ -23001,7 +23000,7 @@ static void tick490(float dt,bool stationary) {
     policeHold482(near,stationary && playerJumpZ<=.35f,dt);
     h.hold=custody482;
 }
-#ifdef ASYLHEIM_QA546B // 546b QA-Pruefstand: Stufen 0..4 per SELECT (nur QA-ELF, Ship sieht nichts davon)
+#ifdef ASYLHEIM_QA546B // 546b QA-Pruefstand: Stufen 0..4 per START (nur QA-ELF, Ship sieht nichts davon)
 static void qa546Arm() {
     playerHasWeapon = true;
     playerAmmo = kMagSize;
@@ -23015,8 +23014,8 @@ static void qa546Place(float x, float y, float yaw) {
 }
 static void qa546OnLoad() {
     qa546Arm();
-    if (!qa546Placed) {
-        qa546Placed = true; qa546Stage = 0; qa546ForceSprint = false;
+    if (qa546Stage == 0) { // Stufe 0: Startplatz bei jedem Laden (Boot-Tests laden mehrmals vor dem Start)
+        qa546ForceSprint = false;
         qa546Place(-100.0f, -32.0f, 0.0f); // offene Oststrasse (Schaufenster-Motiv sprint_ost)
         printf("qa546b stage=0 start x=%.2f y=%.2f yaw=%.2f weapon=1 ammo=%d\n",
                (double)playerX, (double)playerY, (double)playerYaw, playerAmmo);
@@ -26369,9 +26368,9 @@ static void updateGame(float dt, float elapsed) {
     uint32 buttons = sk::pad.buttons;
     uint32 pressed = buttons & ~prevButtons;
     prevButtons = buttons;
-#ifdef ASYLHEIM_QA546B // 546b QA: SELECT = naechste Pruefstufe statt Pause (nur QA-ELF)
-    if ((pressed & (uint32)sk::PADSELECT) && gameState == GS_PLAY) {
-        pressed &= ~((uint32)sk::PADSELECT);
+#ifdef ASYLHEIM_QA546B // 546b QA: START = naechste Pruefstufe statt Pause (nur QA-ELF; SELECT/BackSpace kommt im Harness nicht im Spiel an)
+    if ((pressed & (uint32)sk::PADSTART) && gameState == GS_PLAY) {
+        pressed &= ~((uint32)sk::PADSTART);
         qa546NextStage();
     }
 #endif
