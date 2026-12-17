@@ -32,12 +32,12 @@ static void hud486Marker(int, float, float, bool);
 static void hud480Objective(const char *, const char *, float);
 #include "scene_tweaks.h" // GUI-Werte (gui/gui_server.py): Boden + 10 Zonen
 #define ASYLHEIM_WORLD477 1
-#include "pV38_village_data.h" // Dorfwelt Hesepe: Gebaeudetabelle (village.json)
-#include "pV38_textures_embedded_v2.h" // Prozedurale Texturen 128x128/64 Farben, 10 Slots (tools/build_textures_v3.py)
-#include "pV38_meshes_embedded.h"
+#include "pV39_village_data.h" // Dorfwelt Hesepe: Gebaeudetabelle (village.json)
+#include "pV39_textures_embedded_v2.h" // Prozedurale Texturen 128x128/64 Farben, 10 Slots (tools/build_textures_v3.py)
+#include "pV39_meshes_embedded.h"
 #include "audio_sfx_v2.h" // 36 echte CC0-3D-Modelle, mm-Shorts Z-up (tools/convert_meshes_ps2.py)
 #include "p486_signs.h" // 256x256-Atlas mit 16 lesbaren Schildern (tools/gen_signs_atlas.py)
-#include "pV38_logos_embedded.h" // 428: KSK/TP-Nahlogos 256x64 (apply_428.py)
+#include "pV39_logos_embedded.h" // 428: KSK/TP-Nahlogos 256x64 (apply_428.py)
 static const unsigned kTelefonSamples=115281; // 485, original recording at 22050 Hz
 #include "voice_pcm.h" // Deutsche Sprachbank: 43 Clips (Missionen, Story, NPCs), 8-Bit-Packung // Telefon-Sprache PCM 22050/16/1 (audio_src/erzeuge_sprache.sh)
 //397-CODEC-BEGIN (Decoder hpcm.h, Format: FORMAT.md)
@@ -404,7 +404,7 @@ static int hpcmSkipBlock(HpcmDec *d) {
 #include "gta_ps2_gfx_hero_polish.h" // PORT-DRESSING // Anti-Aliased-Schrift 256x128, proportional (tools/gen_ps2_font.py)
 #include "gta_ps2_gfx_postfx_p42.h" // GTA-PS2-GFX-P42-POSTFX HOOK: GTA sun lens flare, golden-hour / night vignette & lens rain droplets (max. 18 quads)
 #include "gta_ps2_gfx_streetlife_p19.h" // GTA-PS2-GFX-P19-STREETLIFE HOOK: Strassenleben Pfeiler 19 (Adapter unten)
-#include "pV38_gta_dorf_alltag.h" // 396-ALLTAG HOOK: Dorfleben an bestehenden Zielen (Adapter unten)
+#include "pV39_gta_dorf_alltag.h" // 396-ALLTAG HOOK: Dorfleben an bestehenden Zielen (Adapter unten)
 #include "leben494.h" // 494-LEBEN HOOK: Ambient-Verkehr/Fuss/Tiere (reine Logik)
 #include "routeleben465.h" // 465-ROUTELEBEN HOOK: FRIDA am Suedring-Aussenweg (Adapter unten)
 #include "gta_ps2_gfx_biergarten_park_p40.h" // GTA-PS2-GFX-P40-BIERGARTEN-PARK HOOK: Anleger/Biergarten/Park/Litfasssaeulen Pfeiler 40 (Adapter unten)
@@ -422,7 +422,7 @@ static int hpcmSkipBlock(HpcmDec *d) {
 #include "gta_ps2_photo_polish.h"
 #include "gta_gambling_den.h" // Illegales Gluecksspiel: ASYLANTEN-CASINO-Den (150 Boxen, TEX_FELT) // GTA-ACTIVE-HUD-PHOTO HOOK: Postkarten-/Sucher-Rahmen + Live-Lichtvorschau
 #include "gta_mob_mentality.h" // GTA-MOB HOOK: Asylanten-Meute Regeln (Adapter unten)
-#include "pV38_gta_dorf_mission394.h" // 394-DORFMISSION: erste Nebenmission (reine Logik)
+#include "pV39_gta_dorf_mission394.h" // 394-DORFMISSION: erste Nebenmission (reine Logik)
 static Dorf394State dorf394State; // 394-DORFMISSION: fluechtig; Done-Bit in milestoneMask
 static float intro479=0, left479=0, limit479=240;
 static int route479=0; // 0 bereit, 1 Markt, 2 Hof, 3 bezahlt
@@ -28773,6 +28773,7 @@ static void invBase506(int baseR, int baseG, int baseB, float *ir, float *ig, fl
     *ir = e->ir; *ig = e->ig; *ib = e->ib;
 }
 
+#include "feat_510.h" // 510: Proxy-Formen (Traktor/Anhaenger/Ultra/Fern-Haus)
 static inline float fogFactor(float depth) {
     if (depth <= kFogStart) return 0.0f;
     float f = (depth - kFogStart) * (kFogMax / kFogSpan);
@@ -29750,7 +29751,7 @@ struct House493 {
             if(kind==BARN493 || kind==HALL493)front=side>=2;
             bool details=close&&pitch>2.2f&&H>=2.55f; // 505 (R1-S1): Schwelle angehoben
             // Shared wall/plinth edge. No nearly coplanar faces on Z16.
-            float lower=dist<80*80?.34f:-.18f;
+            float lower=.34f; // 510: Sockel ohne 80-m-Sprung (475-Rest)
             if(!details)panel(-A,A,lower,H,F,tint,mat);
             if(lower>0){
                 if(!front || pitch<1.4f || H<2.35f)panel(-A,A,-.18f,lower,F,0x675f56);
@@ -31219,7 +31220,7 @@ static void quadFace389(const CpuMeshInst *m, float cy, float sy, int face,
     // 475: untexturierte Fenster kommen vor der Wand (GEQUAL).
     // Ein Z16-Schritt auch fuer geclippte Dreiecke, nie ueber 65535.
     for(int i=start475;i<numCpuTris;i++) for(int k=0;k<3;k++)
-        if(cpuTris[i].gv[k]<65535u) ++cpuTris[i].gv[k];
+        if(cpuTris[i].depth>15.0f && cpuTris[i].gv[k]<65535u) ++cpuTris[i].gv[k]; // 510: Nahfenster ohne Z-Schritt
 }
 
 // 475: First entlang lokal X. Traufe und Giebel teilen alle Kanten.
@@ -32139,7 +32140,7 @@ static void emitCpuMeshFastBody(const CpuMeshInst *m, float vz) { // 357-HAUSBEL
         || id == MESH_CAR_POLICE || id == MESH_CAR_HATCH || id == MESH_CAR_SEDAN_HD || id == MESH_CAR_VAN_HD || id == MESH_CAR_POLICE_HD || id == MESH_CAR_HATCH_HD
         || id == MESH_BARN || id == MESH_SILO || id == MESH_TRACTOR || id == MESH_TRAILER
         || (id >= MESH_CAR2_KLEIN && id <= MESH_DOOR2_BW_R)
-        || id == MESH_CHAR_FULL)) { emitMeshProxyLod(m); return; } // R16 Farm
+        || id == MESH_CHAR_FULL)) { emitMeshProxy510(m, vz); return; } // R16 Farm // 510-SECSTPROXY
     // Stabile Distanz-LOD mit Hysterese (+/- 4 m je Instanz), dazu die
     // rahmenstabile Qualitaetsstufe (oben): Feste Distanz-Schwellen je
     // Klasse, bei Stufe 1/2 um 25/45 % gekuerzt. Frueher entschied ein
@@ -32169,10 +32170,10 @@ static void emitCpuMeshFastBody(const CpuMeshInst *m, float vz) { // 357-HAUSBEL
             // fullDist+4 (hoeher als der Eintritt): konstante Distanz
             // im 34-38-m-Band wechselte je Bild Voll/Proxy (Flackern).
             if (m->lodProxy) {
-                if (vz >= fullDist - 8.0f) { emitMeshProxyLod(m); return; }
+                if (vz >= fullDist - 8.0f) { emitMeshProxy510(m, vz); return; } // 510-H2
                 m->lodProxy = 0;
             } else if (vz > fullDist) {
-                m->lodProxy = 1; emitMeshProxyLod(m); return;
+                m->lodProxy = 1; emitMeshProxy510(m, vz); return; // 510-H2
             }
         } else if (vz > (s_qualityLevel >= 3 ? 9.0f
                           : (s_qualityLevel == 2 ? 12.0f
