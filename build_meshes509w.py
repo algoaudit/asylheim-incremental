@@ -69,9 +69,9 @@ def tri_normal(p, q, r):
 # und Radhaus-Zone. Gebacken werden nur Nicht-Flach-Gruppen; Fenster,
 # Glas, Lichter und Reifen bleiben Faktor 255 (flach, harte Kanten).
 # Geteilt genutzte Vertices (Bas- + Park-Tueren) werden ueber die
-# Vereinigung ihrer Dreiecke gebacken. Tri-Normalen der Karosserie-
-# flaechen werden zusaetzlich in einem Durchgang ueber gleichfarbige
-# Kantennachbarn geglaettet (Jacobi, nur kleine Winkel).
+# Vereinigung ihrer Dreiecke gebacken. Die Stuetznormalen sind die
+# geglaetteten Karosserienormalen des Bakes selbst; die gespeicherten
+# Tri-Normalen bleiben original (Glatt-Schreiben verworfen, s. u.).
 FLAT539 = {(30, 28, 26), (2, 2, 2), (0, 0, 0), (5, 5, 5), (30, 30, 34),
            (52, 70, 92), (28, 38, 50), (204, 204, 204), (216, 240, 255)}
 BAKE539 = list(range(49, 56)) + list(range(85, 92)) + list(range(59, 73)) + list(range(92, 106))
@@ -84,7 +84,12 @@ def _unit539(v):
     return (v[0] / ln, v[1] / ln, v[2] / ln)
 
 
-def bake539(vlist, tlist, dlist):
+def bake539(vlist, tlist, dlist, smooth=False):
+    # smooth=False (539b-Befund): Tri-Normalen NICHT zurueckschreiben.
+    # Emit nutzt dieselbe Normale fuer Backface-Culling und Sonne;
+    # geglaettete Normalen liessen im Ship-Fenster ~25 % mehr Dreiecke
+    # durchs Culling (Frame 1: 2203 statt 1785) -- verworfen. Die
+    # Stuetznormalen oben (AO-Faktor) bleiben geglaettet.
     vc = [(255, 255, 255)] * len(vlist)
     newt = [list(t) for t in tlist]
     groups539 = {}
@@ -143,7 +148,7 @@ def bake539(vlist, tlist, dlist):
             fac_sum += f
             fac_min = min(fac_min, f); fac_max = max(fac_max, f)
     smoothed = 0
-    for mid in BAKE539:
+    for mid in (BAKE539 if smooth else ()):
         if mid >= len(dlist):
             continue
         d = dlist[mid]
