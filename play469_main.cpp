@@ -32829,6 +32829,7 @@ static void emitCpuMeshFastBody(const CpuMeshInst *m, float vz) { // 357-HAUSBEL
 static int px474[total474], py474[total474]; // 497-PKTINT: je Vertex einmal
     static unsigned int gz474[total474], stamp474[total474];
     static uint8 clip474[total474];
+    static uint8 bad474[total474]; // 510d-Wache: Vertex-Fern-Flag je Slot (Tri-Schleife unten)
     static unsigned short fronts474[total474*2];
     int cls474 = vc <= 320 ? 0 : (vc <= 704 ? 1 : 2);
     int size474 = cls474 == 0 ? 320 : (cls474 == 1 ? 704 : 2048);
@@ -32842,6 +32843,7 @@ static int px474[total474], py474[total474]; // 497-PKTINT: je Vertex einmal
     int *s_mPx = px474 + off474, *s_mPy = py474 + off474;
     unsigned int *s_mGz = gz474 + off474, *s_meshVertStamp = stamp474 + off474;
     uint8 *s_meshClip = clip474 + off474;
+    uint8 *s_meshBad = bad474 + off474; // 510d-Wache
     unsigned short *front474 = fronts474 + 2*off474;
     float MT[3];
     { float mp[3] = {m->x, m->y, m->z}; toView(mp, MT); }
@@ -32893,6 +32895,8 @@ static int px474[total474], py474[total474]; // 497-PKTINT: je Vertex einmal
             slot474.epoch = 1u;
         }
     } else anyFog = slot474.fog;
+    float radLim510d = d->radius * fabsf(m->sx > m->sy ? (m->sx > m->sz ? m->sx : m->sz) : (m->sy > m->sz ? m->sy : m->sz)) * 8.0f; // 510d-Wache: 8x Dekoradius, mind. 32 m
+    if (!(radLim510d >= 32.0f)) radLim510d = 32.0f; // 510d-Wache: NaN/kleine Radien -> Mindestgrenze
     unsigned int vertEpoch = slot474.epoch;
     int end474 = hit474 ? slot474.count : d->tCount;
     for (int it474 = 0; it474 < end474; it474++) {
@@ -32926,6 +32930,7 @@ static int px474[total474], py474[total474]; // 497-PKTINT: je Vertex einmal
     s_meshView[(vi)][0] = vx; s_meshView[(vi)][1] = vy; s_meshView[(vi)][2] = tvz; \
     uint8 oc = (uint8)viewOutcode(s_meshView[(vi)]); \
     s_meshClip[(vi)] = oc; \
+    s_meshBad[(vi)] = (fabsf(vx - MT[0]) > radLim510d || fabsf(vy - MT[1]) > radLim510d || fabsf(tvz - MT[2]) > radLim510d) ? 1 : 0; \
     if (oc == 0) { \
         float invZ = 1.0f / tvz; \
         s_mSx[(vi)] = 320.0f + kFocal * vx * invZ; \
@@ -32944,6 +32949,7 @@ static int px474[total474], py474[total474]; // 497-PKTINT: je Vertex einmal
         } // 474: Treffer hat bereits alle drei Ecken
         uint8 ca = s_meshClip[ia], cb = s_meshClip[ib], cc = s_meshClip[ic];
         if ((ca & cb & cc) != 0) continue;
+        if (s_meshBad[ia] | s_meshBad[ib] | s_meshBad[ic]) continue; // 510d-Wache: Riesen-Vertex -> Dreieck ueberspringen (Feld-Band)
         float nd = nx * sunLocal[0] + ny * sunLocal[1] + nz * sunLocal[2];
         if (nd < 0.0f) nd = 0.0f;
         float shade = dayAmb + sunK * nd;
