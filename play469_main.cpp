@@ -38,6 +38,7 @@ static void hud480Objective(const char *, const char *, float);
 #include "play469_meshes_embedded.h"
 #include "audio_sfx_v2.h" // 36 echte CC0-3D-Modelle, mm-Shorts Z-up (tools/convert_meshes_ps2.py)
 #include "p486_signs.h" // 256x256-Atlas mit 16 lesbaren Schildern (tools/gen_signs_atlas.py)
+#include "p549_signs.h" // 549 Ortstafel/Tempo-30/Parken-Verkehrszeichen (128x128 PAL8)
 #include "play469_logos_embedded.h" // 428: KSK/TP-Nahlogos 256x64 (apply_428.py)
 static const unsigned kTelefonSamples=115281; // 485, original recording at 22050 Hz
 #include "voice_pcm.h" // Deutsche Sprachbank: 43 Clips (Missionen, Story, NPCs), 8-Bit-Packung // Telefon-Sprache PCM 22050/16/1 (audio_src/erzeuge_sprache.sh)
@@ -741,10 +742,10 @@ struct CpuBox {
 enum { TEX_STONE = 0, TEX_PLASTER = 1, TEX_ASPHALT = 2, TEX_WOOD = 3,
        TEX_ROOF = 4, TEX_BRICK = 5, TEX_GRASS = 6, TEX_FLOOR_TILE = 7,
        TEX_HEDGE = 8, TEX_METAL = 9, TEX_SIGN = 10, TEX_WAND = 11,
-       TEX_FONT = 12, TEX_FELT = 13, TEX_GRAVEL = 14, TEX_KSK = 15, TEX_TP = 16, TEX_LEX = 17, TEX_ROAD478 = 18, TEX_FIELD478 = 19, TEX_FX = 20, TEX_LEAF519 = 21, TEX_GRAFFITI535 = 22, TEX_AUTO539 = 23, TEX_FIGUR548 = 24, TEX_COUNT = 25 }; // 535 Graffiti-Decal // 519a Blatt-Textur (502-API, ID-unabhaengig) // 500-effekte FX (ID-unabhaengig angehaengt) // 403-belag + 428-logoqualitaet
+       TEX_FONT = 12, TEX_FELT = 13, TEX_GRAVEL = 14, TEX_KSK = 15, TEX_TP = 16, TEX_LEX = 17, TEX_ROAD478 = 18, TEX_FIELD478 = 19, TEX_FX = 20, TEX_LEAF519 = 21, TEX_GRAFFITI535 = 22, TEX_AUTO539 = 23, TEX_FIGUR548 = 24, TEX_SIGN549 = 25, TEX_COUNT = 26 }; // 535 Graffiti-Decal // 519a Blatt-Textur (502-API, ID-unabhaengig) // 500-effekte FX (ID-unabhaengig angehaengt) // 403-belag + 428-logoqualitaet
 static const float texTileWorld[TEX_COUNT] = {2.0f, 2.6f, 4.0f, 1.6f,
                                              2.0f, 2.4f, 5.0f, 1.8f, // 390-gras: 5 m teilt 30 m und 250 m ganzzahlig
-                                             2.2f, 2.4f, 1.2f, 4.4f, 1.0f, 1.6f, 4.5f, 1.2f, 1.2f, 1.2f, 9.0f, 4.0f, 1.0f, 1.6f, 3.4f, 1.0f, 3.4f}; // 519a TEX_LEAF519-Kachel 1,6 m // 500 TEX_FX-Kachel // 403-belag + 428: TEX_KSK/TEX_TP wie Schildtafel
+                                             2.2f, 2.4f, 1.2f, 4.4f, 1.0f, 1.6f, 4.5f, 1.2f, 1.2f, 1.2f, 9.0f, 4.0f, 1.0f, 1.6f, 3.4f, 1.0f, 3.4f, 1.0f}; // 519a TEX_LEAF519-Kachel 1,6 m // 500 TEX_FX-Kachel // 403-belag + 428: TEX_KSK/TEX_TP wie Schildtafel
 static CpuBox cpuBoxes[MAX_CPU_BOXES] __attribute__((aligned(64))); // Kern + OSM-Aussenring (typ 7/Strassen direkt, ohne Atomics)
 static int numCpuBoxes = 0;
 static int lastCpuBoxIdx = -1;
@@ -19429,7 +19430,7 @@ static void buildOsmWorld() {
         float side = ((i / 4) % 2 == 0) ? 1.0f : -1.0f;
         float lx = (sg->x1 + sg->x2) * 0.5f - uy * (roadW[kl] * 0.5f + 1.3f) * side;
         float ly = (sg->y1 + sg->y2) * 0.5f + ux * (roadW[kl] * 0.5f + 1.3f) * side;
-        float lyaw = atan2f(uy * side, ux * side); // lokales +X zeigt zur Strasse
+        float lyaw = atan2f(-uy * side, -ux * side); // 549: lokales +X (Leuchtenarm) zeigt zur Strasse
         addMeshInst(MESH_STREET_LAMP, lx, ly, 0.0f, lyaw, 1.05f, 1.05f, 1.60f, 128, 128, 128, 58.0f);
     }
     for (int vi = 0; vi < kNumVillageBuildings; vi++) {
@@ -19666,8 +19667,8 @@ static void buildVillage() {
                 float lx = lampXY[i][0], ly = lampXY[i][1], ld = lampXY[i][2];
                 float lyaw = ld < 0.0f ? 3.14159265f : 0.0f;
                 addMeshInst(MESH_STREET_LAMP, lx, ly, 0.0f, lyaw, 1.05f, 1.05f, 1.60f, 128, 128, 128, 58.0f);
-                addGlowBox(lx, ly + ld * 0.38f, 6.35f, 0.36f, 0.26f, 0.18f, makeColor(255, 214, 130));
-            addBoxTex(lx, ly + ld * 0.38f, 6.53f, 0.46f, 0.36f, 0.07f, makeColor(110, 114, 118), TEX_METAL, TEX_METAL); // 508 Leuchtenkappe
+                addGlowBox(lx, ly + ld * 0.48f, 4.48f, 0.34f, 0.24f, 0.16f, makeColor(255, 214, 130)); // 549 Pilzkopf
+            // 549: Leuchtenkappe im Lampen-Mesh (508-Box entfaellt)
                 addCollisionBox(lx, ly, 0.35f, 0.35f);
             }
         }
@@ -19680,7 +19681,7 @@ static void buildVillage() {
                     addMeshInst(MESH_BENCH, bx2 - 0.75f + (float)bi * 0.75f, -28.75f, 0.0f, 0.0f,
                                 1.9f, 1.9f, 1.1f, 165, 140, 105, 58.0f);
                 addCollisionBox(bx2, -28.7f, 1.9f, 0.6f);
-                addMeshInst(MESH_TRASH_BIN, bx2 + 1.5f, -28.8f, 0.0f, 0.0f, 1.4f, 1.4f, 1.3f, 110, 135, 115, 58.0f);
+                addMeshInst(MESH_TRASH_BIN, bx2 + 1.5f, -28.8f, 0.0f, 0.0f, 1.4f, 1.4f, 1.3f, 85, 115, 200, 58.0f);
                 addCollisionBox(bx2 + 1.5f, -28.8f, 0.55f, 0.55f);
             }
         }
@@ -19700,6 +19701,14 @@ static void buildVillage() {
         addCollisionBox(15.2f, -24.3f, 1.3f, 1.1f);
         addMeshInst(MESH_STREET_SIGN, 2.9f, -14.1f, 0.0f, -1.5708f, 1.0f, 1.0f, 0.85f, 150, 160, 170, 58.0f);
         addCollisionBox(2.9f, -14.1f, 0.4f, 0.4f);
+        addSignQuad(SIGN549_PARK, 2.9f, -14.13f, 1.55f, 0.88f, 0.47f, -1.5708f); // 549 Parken am Tor
+        // 549: Ortstafeln an den Ortsenden der Hauptstrasse
+        addMeshInst(MESH_STREET_SIGN, -55.0f, -29.05f, 0.0f, 3.14159265f, 1.6f, 1.6f, 1.25f, 128, 128, 128, 58.0f);
+        addSignQuad(SIGN549_ORT, -55.03f, -29.05f, 2.28f, 1.44f, 0.72f, 3.14159265f);
+        addCollisionBox(-55.0f, -29.05f, 0.4f, 0.4f);
+        addMeshInst(MESH_STREET_SIGN, 55.0f, -29.05f, 0.0f, 0.0f, 1.6f, 1.6f, 1.25f, 128, 128, 128, 58.0f);
+        addSignQuad(SIGN549_ORT, 55.03f, -29.05f, 2.28f, 1.44f, 0.72f, 0.0f);
+        addCollisionBox(55.0f, -29.05f, 0.4f, 0.4f);
     }
     // 508: Item-Pickups als geformte Gegenstaende (siehe buildPickup508).
     {
@@ -19806,8 +19815,8 @@ static void buildVillage() {
             float lx = lampXY2[i][0], ly = lampXY2[i][1], ld = lampXY2[i][2];
             float lyaw = ld < 0.0f ? 3.14159265f : 0.0f;
             addMeshInst(MESH_STREET_LAMP, lx, ly, 0.0f, lyaw, 1.05f, 1.05f, 1.60f, 128, 128, 128, 58.0f);
-            addGlowBox(lx, ly + ld * 0.38f, 6.35f, 0.36f, 0.26f, 0.18f, makeColor(255, 214, 130));
-            addBoxTex(lx, ly + ld * 0.38f, 6.53f, 0.46f, 0.36f, 0.07f, makeColor(110, 114, 118), TEX_METAL, TEX_METAL); // 508 Leuchtenkappe
+            addGlowBox(lx, ly + ld * 0.48f, 4.48f, 0.34f, 0.24f, 0.16f, makeColor(255, 214, 130)); // 549 Pilzkopf
+            // 549: Leuchtenkappe im Lampen-Mesh (508-Box entfaellt)
             addCollisionBox(lx, ly, 0.35f, 0.35f);
         }
         makeCar(-40.0f, -17.3f, makeColor(170, 80, 70));
@@ -19901,8 +19910,8 @@ static void buildVillage() {
             float lx3 = lampXY3[li3][0], ly3 = lampXY3[li3][1], ld3 = lampXY3[li3][2];
             float lyaw3 = ld3 < 0.0f ? 3.14159265f : 0.0f;
             addMeshInst(MESH_STREET_LAMP, lx3, ly3, 0.0f, lyaw3, 1.05f, 1.05f, 1.60f, 128, 128, 128, 58.0f);
-            addGlowBox(lx3, ly3 + ld3 * 0.38f, 6.35f, 0.36f, 0.26f, 0.18f, makeColor(255, 214, 130));
-            addBoxTex(lx3, ly3 + ld3 * 0.38f, 6.53f, 0.46f, 0.36f, 0.07f, makeColor(110, 114, 118), TEX_METAL, TEX_METAL); // 508
+            addGlowBox(lx3, ly3 + ld3 * 0.48f, 4.48f, 0.34f, 0.24f, 0.16f, makeColor(255, 214, 130)); // 549 Pilzkopf
+            // 549: Leuchtenkappe im Lampen-Mesh (508-Box entfaellt)
             addCollisionBox(lx3, ly3, 0.35f, 0.35f);
         }
         // Bushaltestellen mit Unterstand an den Ringstrassen.
@@ -19980,8 +19989,8 @@ static void buildVillage() {
             float lx = lampX4[i][0], ly = lampX4[i][1], ld = lampX4[i][2];
             addMeshInst(MESH_STREET_LAMP, lx, ly, 0.0f, ld < 0.0f ? 3.14159265f : 0.0f,
                         1.05f, 1.05f, 1.60f, 128, 128, 128, 58.0f);
-            addGlowBox(lx, ly + ld * 0.38f, 6.35f, 0.36f, 0.26f, 0.18f, makeColor(255, 214, 130));
-            addBoxTex(lx, ly + ld * 0.38f, 6.53f, 0.46f, 0.36f, 0.07f, makeColor(110, 114, 118), TEX_METAL, TEX_METAL); // 508 Leuchtenkappe
+            addGlowBox(lx, ly + ld * 0.48f, 4.48f, 0.34f, 0.24f, 0.16f, makeColor(255, 214, 130)); // 549 Pilzkopf
+            // 549: Leuchtenkappe im Lampen-Mesh (508-Box entfaellt)
             addCollisionBox(lx, ly, 0.35f, 0.35f);
         }
         // 536a: Suedring-Laternen (11, y=-65) mit der Strasse entfallen.
@@ -20305,7 +20314,7 @@ static void buildRoom() {
         lab522.mesh(MESH_BENCH, 0.05f + (float)bi * 0.75f, -6.3f, 0.0f, 0.0f, 1.9f, 1.9f, 1.1f, 165, 140, 105, 30.0f);
     }
     lab522.mesh(MESH_POT, -4.6f, -6.35f, 0.0f, 0.0f, 2.4f, 2.4f, 1.9f, 150, 170, 130, 30.0f);
-    lab522.mesh(MESH_TRASH_BIN, 1.85f, -6.35f, 0.0f, 0.0f, 1.5f, 1.5f, 1.4f, 130, 150, 130, 30.0f);
+    lab522.mesh(MESH_TRASH_BIN, 1.85f, -6.35f, 0.0f, 0.0f, 1.5f, 1.5f, 1.4f, 155, 105, 65, 30.0f);
     lab522.obst(-3.2f, -6.3f, 1.2f);
     lab522.obst(0.8f, -6.3f, 1.2f);
     // Schlafzimmer: 8 Betten (lokale Slots wie frueher, transformiert)
@@ -20374,7 +20383,7 @@ static void buildRoom() {
     lab522.obst(0, 6.3f, 1.7f);
     lab522.mesh(MESH_TABLE, 0.8f, 5.3f, 0.0f, 0.0f, 1.25f, 1.1f, 1.2f, 175, 155, 120, 30.0f);
     lab522.mesh(MESH_COMPUTER, 1.5f, 5.15f, 0.92f, 0.0f, 1.4f, 1.4f, 1.25f, 185, 210, 190, 30.0f);
-    lab522.mesh(MESH_TRASH_BIN, 2.4f, 6.1f, 0.0f, 0.0f, 1.5f, 1.5f, 1.4f, 150, 150, 140, 30.0f);
+    lab522.mesh(MESH_TRASH_BIN, 2.4f, 6.1f, 0.0f, 0.0f, 1.5f, 1.5f, 1.4f, 240, 200, 70, 30.0f);
     lab522.mesh(MESH_CRATE, -1.9f, 5.4f, 0.0f, 0.4f, 1.7f, 1.7f, 1.5f, 185, 150, 110, 30.0f);
     lab522.obst(0.8f, 5.3f, 1.3f);
     lab522.sign(SIGN_WERKSTATT, 0.0f, 6.05f, 2.90f, 2.8f, 0.6835f, -1.5708f);
@@ -20630,8 +20639,8 @@ static void buildRoom() {
         lab522.mesh(MESH_BUSH, -4.2f, -8.9f, 0.0f, 1.1f, 1.7f, 1.0f, 0.9f, 110, 140, 105, 58.0f);
         lab522.mesh(MESH_BUSH, 4.2f, -8.9f, 0.0f, 2.0f, 1.7f, 1.0f, 0.9f, 110, 140, 105, 58.0f);
         lab522.mesh(MESH_BUSH, 7.5f, -8.9f, 0.0f, 2.8f, 1.7f, 1.0f, 0.9f, 110, 140, 105, 58.0f);
-        lab522.mesh(MESH_TRASH_BIN, -2.9f, -9.3f, 0.0f, 0.0f, 1.5f, 1.5f, 1.4f, 120, 135, 120, 58.0f);
-        lab522.mesh(MESH_TRASH_BIN, 2.9f, -9.3f, 0.0f, 0.5f, 1.5f, 1.5f, 1.4f, 120, 135, 120, 58.0f);
+        lab522.mesh(MESH_TRASH_BIN, -2.9f, -9.3f, 0.0f, 0.0f, 1.5f, 1.5f, 1.4f, 125, 125, 125, 58.0f);
+        lab522.mesh(MESH_TRASH_BIN, 2.9f, -9.3f, 0.0f, 0.5f, 1.5f, 1.5f, 1.4f, 100, 140, 100, 58.0f);
         // LAB522 B24: Spielplatz/Freiflaeche am Altort abgebaut.
         // Hintergrundbebauung: langer Block Nord, Langer Block West.
         // Fassaden mit Quader-Muster, Schindeldach mit Muster 7.
@@ -35804,6 +35813,7 @@ static void emitSignQuads() {
             uvTL[1]=uvTR[1]=.5f/64;
             signTex=sq->slot==SIGN_SPARKASSE?TEX_KSK:sq->slot==SIGN_BAUMARKT?TEX_TP:TEX_LEX;
         }
+        if (sq->slot >= 25) signTex = TEX_SIGN549; // 549: eigene 128er-Textur
         pushTriViewTex(vv[0], vv[1], vv[2], uvBL, uvBR, uvTR, nv, 255, 255, 255, signTex, 255, 255, 255, (128.0f / 255.0f), (128.0f / 255.0f), (128.0f / 255.0f));
         pushTriViewTex(vv[0], vv[2], vv[3], uvBL, uvTR, uvTL, nv, 255, 255, 255, signTex, 255, 255, 255, (128.0f / 255.0f), (128.0f / 255.0f), (128.0f / 255.0f));
     }
@@ -36727,6 +36737,8 @@ static void tex502RegisterBase(void) {
     tex502RegisterPal(TEX_GRAFFITI535, 128, 64, kGraffiti535Pal, 256, 4, kGraffiti535Idx, GS_PSM_32, 0); // 535c PSM8-Direktpfad verworfen (CLUT-Farbshift im Schau6-Bild), Expand 16 Seiten
     tex502RegisterPal(TEX_FIGUR548, 128, 128, (const unsigned char *)kFigur548Pal, 16, 3,
                       kFigur548Idx, GS_PSM_4, 1); // 548: Figur-Atlas PSMT4 gepinnt (4 Daten- + 1 CLUT-Seite = 5)
+    tex502RegisterPal(TEX_SIGN549, 128, 128, (const unsigned char *)kSign549Pal, 256, 3,
+                      kSign549Idx, GS_PSM_8, 0); // 549: 2 Bildseiten + CLUT
 }
 static void tex502Init(unsigned int fbAddrWords) {
     for (int i = 0; i < TEX502_MAXDESC; i++) {
