@@ -550,7 +550,10 @@ enum SignSlot {
     SIGN_HEIM_BULLI = 13, // HEIM-BULLI
     SIGN_TOR_HESEPE = 14, // TOR HESEPE
     SIGN_PARKEN = 15, // PARKEN
-    SIGN_COUNT = 25
+    SIGN549_ORT = 25, // 549 Ortstafel Hesepe (TEX_SIGN549)
+    SIGN549_T30 = 26, // 549 Tempo 30 (TEX_SIGN549)
+    SIGN549_PARK = 27, // 549 Parken-Verkehrszeichen (TEX_SIGN549)
+    SIGN_COUNT = 28
 };
 
 static const float kSignUv[SIGN_COUNT][4] __attribute__((unused)) = {
@@ -579,6 +582,9 @@ static const float kSignUv[SIGN_COUNT][4] __attribute__((unused)) = {
     {0.2519531f,0.1699219f,0.4980469f,0.2089844f},
     {0.0019531f,0.2128906f,0.2480469f,0.2480469f},
     {0.2519531f,0.2128906f,0.4980469f,0.2480469f},
+    {0.011719f, 0.011719f, 0.988281f, 0.410156f}, // 549 Ortstafel (TEX_SIGN549)
+    {0.011719f, 0.449219f, 0.472656f, 0.910156f}, // 549 Tempo 30 (TEX_SIGN549)
+    {0.511719f, 0.449219f, 0.972656f, 0.910156f}, // 549 Parken (TEX_SIGN549)
 };
 
 #endif // SIGNS_EMBEDDED_H
