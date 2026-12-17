@@ -11374,7 +11374,7 @@ static void buildFeuerwehr522d4(const VillageBuilding *b) {
     }
     for (int p2 = 0; p2 < 3; p2++) {
         float vv = p2 == 0 ? 0.9f : (p2 == 1 ? 7.25f : 13.6f);
-        int pn2 = f.box(tu, vv, 0, 0.42f, 0.55f, 4.0f, makeColor(196, 192, 178), -1, TEX_PLASTER, 7, 0);
+        int pn2 = f.box(tu, vv, 0, 0.42f, 0.55f, 4.0f, makeColor(196, 192, 178), -1, TEX_PLASTER, 0, 0); // 522d4fix: Pattern 0 (KSK-Boden-Cull, s. Bericht)
         if (pn2 >= 0) d4Wall482[pn2] = 1;
         // Pfeiler-Kollision markiert (s. o.)
     }
