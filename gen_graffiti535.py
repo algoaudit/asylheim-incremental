@@ -197,7 +197,7 @@ def to_palette(img):
         idx[y * W + x] = qp[x, y] + 1  # Eintrag 0 bleibt transparent
     used = max(idx) + 1 if idx else 1
     pal_rgba = bytearray()
-    pal_rgba += bytes([PLASTER[0], PLASTER[1], PLASTER[2], 0])
+    pal_rgba += bytes([PLASTER[0], PLASTER[1], PLASTER[2], 255])  # opak: kein Alpha-Test mehr (s. Bericht)
     for i in range(1, 256):
         pal_rgba += bytes([pal[(i - 1) * 3], pal[(i - 1) * 3 + 1], pal[(i - 1) * 3 + 2], 255])
     return bytes(pal_rgba), bytes(idx), used

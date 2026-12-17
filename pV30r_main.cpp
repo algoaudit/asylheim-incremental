@@ -20137,44 +20137,60 @@ static void passArm535(int idx, float sx, float sy, float sz, float hx2, float h
     passSetBox535(idx, (sx + hx2) * 0.5f, (sy + hy2) * 0.5f, (sz + hz2) * 0.5f,
                   a0x, a0y, a0z, a1x, a1y, a1z, ax2x, ax2y, ax2z, 0.08f, 0.09f, len * 0.5f);
 }
-static void posePass535(Npc *n) { // 535 W5.2: stehende Box-Figur, Pass + Flasche in Haenden
-    if (n->fig.meshIdx >= 0 && n->fig.meshIdx < numCpuMeshes)
-        cpuMeshes[n->fig.meshIdx].hidden = 1; // Box-Figur zeigt Bart/Haar/Pullover-Farben
+static void posePass535(Npc *n) { // 535 W5.2: Box-Pose wenn Boxen da, sonst Mesh + Requisiten
+    static bool dbg535 = false;
+    if (!dbg535) { dbg535 = true;
+        printf("pass535 pose mesh=%d cpu=%d,%d,%d,%d,%d,%d,%d prop=%d off=%d dead=%d\n",
+               n->fig.meshIdx, n->fig.cpu[0], n->fig.cpu[1], n->fig.cpu[2], n->fig.cpu[3],
+               n->fig.cpu[4], n->fig.cpu[5], n->fig.cpu[6], passProp535[0],
+               n->offStage ? 1 : 0, n->dead ? 1 : 0);
+        fflush(stdout); }
     if (n->dead || n->offStage) { for (int pi = 0; pi < 16; pi++) hideCpuBox(passProp535[pi]); return; }
     float fx = cosf(n->yaw), fy = sinf(n->yaw);
     float rx = -fy, ry = fx;
     float X = n->curX, Y = n->curY;
-    passSetBox535(n->fig.cpu[0], X - rx * 0.115f, Y - ry * 0.115f, 0.42f, rx, ry, 0, fx, fy, 0, 0, 0, 1, 0.095f, 0.105f, 0.42f);
-    passSetBox535(n->fig.cpu[1], X + rx * 0.115f, Y + ry * 0.115f, 0.42f, rx, ry, 0, fx, fy, 0, 0, 0, 1, 0.095f, 0.105f, 0.42f);
-    passSetBox535(n->fig.cpu[4], X, Y, 1.13f, rx, ry, 0, fx, fy, 0, 0, 0, 1, 0.24f, 0.14f, 0.29f);
-    passSetBox535(n->fig.cpu[5], X, Y, 1.57f, rx, ry, 0, fx, fy, 0, 0, 0, 1, 0.17f, 0.16f, 0.15f);
-    passSetBox535(n->fig.cpu[6], X, Y, 1.705f, rx, ry, 0, fx, fy, 0, 0, 0, 1, 0.20f, 0.19f, 0.045f); // Cap-Box = kurzes dunkles Haar
+    bool boxMode = n->fig.cpu[2] >= 0 && n->fig.cpu[3] >= 0 && n->fig.cpu[4] >= 0;
+    float handRx, handRy, handRz, handLx, handLy, handLz;
+    if (boxMode) {
+        if (n->fig.meshIdx >= 0 && n->fig.meshIdx < numCpuMeshes)
+            cpuMeshes[n->fig.meshIdx].hidden = 1; // Box-Figur zeigt Bart/Haar/Pullover-Farben
+        passSetBox535(n->fig.cpu[0], X - rx * 0.115f, Y - ry * 0.115f, 0.42f, rx, ry, 0, fx, fy, 0, 0, 0, 1, 0.095f, 0.105f, 0.42f);
+        passSetBox535(n->fig.cpu[1], X + rx * 0.115f, Y + ry * 0.115f, 0.42f, rx, ry, 0, fx, fy, 0, 0, 0, 1, 0.095f, 0.105f, 0.42f);
+        passSetBox535(n->fig.cpu[4], X, Y, 1.13f, rx, ry, 0, fx, fy, 0, 0, 0, 1, 0.24f, 0.14f, 0.29f);
+        passSetBox535(n->fig.cpu[5], X, Y, 1.57f, rx, ry, 0, fx, fy, 0, 0, 0, 1, 0.17f, 0.16f, 0.15f);
+        passSetBox535(n->fig.cpu[6], X, Y, 1.705f, rx, ry, 0, fx, fy, 0, 0, 0, 1, 0.20f, 0.19f, 0.045f);
+        float shRx = X + rx * 0.27f, shRy = Y + ry * 0.27f, shRz = 1.36f;
+        float shLx = X - rx * 0.27f, shLy = Y - ry * 0.27f, shLz = 1.36f;
+        handRx = X + rx * 0.17f + fx * 0.44f; handRy = Y + ry * 0.17f + fy * 0.44f; handRz = 1.14f;
+        handLx = X - rx * 0.36f + fx * 0.30f; handLy = Y - ry * 0.36f + fy * 0.30f; handLz = 1.02f;
+        passArm535(n->fig.cpu[3], shRx, shRy, shRz, handRx, handRy, handRz);
+        passArm535(n->fig.cpu[2], shLx, shLy, shLz, handLx, handLy, handLz);
+    } else { // Mesh-Figur: Arme haengen, Requisiten an Gesicht/Haende/Bart
+        for (int ci = 0; ci < 7; ci++) hideCpuBox(n->fig.cpu[ci]);
+        if (n->fig.meshIdx >= 0 && n->fig.meshIdx < numCpuMeshes) cpuMeshes[n->fig.meshIdx].hidden = 0;
+        handRx = X + rx * 0.10f + fx * 0.28f; handRy = Y + ry * 0.10f + fy * 0.28f; handRz = 1.05f;
+        handLx = X - rx * 0.33f + fx * 0.08f; handLy = Y - ry * 0.33f + fy * 0.08f; handLz = 0.80f;
+    }
     passSetBox535(passProp535[0], X + fx * 0.175f, Y + fy * 0.175f, 1.50f, rx, ry, 0, fx, fy, 0, 0, 0, 1, 0.145f, 0.045f, 0.10f); // Vollbart
     passSetBox535(passProp535[1], X - fx * 0.155f, Y - fy * 0.155f, 1.62f, rx, ry, 0, fx, fy, 0, 0, 0, 1, 0.17f, 0.04f, 0.11f); // Haar hinten
     passSetBox535(passProp535[2], X + fx * 0.165f - rx * 0.065f, Y + fy * 0.165f - ry * 0.065f, 1.60f, rx, ry, 0, fx, fy, 0, 0, 0, 1, 0.028f, 0.012f, 0.02f);
     passSetBox535(passProp535[3], X + fx * 0.165f + rx * 0.065f, Y + fy * 0.165f + ry * 0.065f, 1.60f, rx, ry, 0, fx, fy, 0, 0, 0, 1, 0.028f, 0.012f, 0.02f);
-    float shRx = X + rx * 0.27f, shRy = Y + ry * 0.27f, shRz = 1.36f;
-    float shLx = X - rx * 0.27f, shLy = Y - ry * 0.27f, shLz = 1.36f;
-    float handRx = X + rx * 0.17f + fx * 0.44f, handRy = Y + ry * 0.17f + fy * 0.44f, handRz = 1.14f; // rechte Hand: Pass
-    float handLx = X - rx * 0.36f + fx * 0.30f, handLy = Y - ry * 0.36f + fy * 0.30f, handLz = 1.02f; // linke Hand: Flasche
-    passArm535(n->fig.cpu[3], shRx, shRy, shRz, handRx, handRy, handRz);
-    passArm535(n->fig.cpu[2], shLx, shLy, shLz, handLx, handLy, handLz);
     float pcx = handRx + fx * 0.05f, pcy = handRy + fy * 0.05f, pcz = handRz + 0.13f;
     float ca = cosf(0.31f), sa = sinf(0.31f);
-    float prx = rx * ca - ry * sa, pry = rx * sa + ry * ca; // rechte Pass-Seite + Normale
+    float prx = rx * ca - ry * sa, pry = rx * sa + ry * ca;
     float nrx = fx * ca - fy * sa, nry = fx * sa + fy * ca;
-    float plx = rx * ca + ry * sa, ply = -rx * sa + ry * ca; // linke Pass-Seite + Normale
+    float plx = rx * ca + ry * sa, ply = -rx * sa + ry * ca;
     float nlx = fx * ca + fy * sa, nly = -fx * sa + fy * ca;
     float pgRx = pcx + prx * 0.064f, pgRy = pcy + pry * 0.064f;
     float pgLx = pcx - plx * 0.064f, pgLy = pcy - ply * 0.064f;
     passSetBox535(passProp535[4], pcx - fx * 0.014f, pcy - fy * 0.014f, pcz, rx, ry, 0, fx, fy, 0, 0, 0, 1, 0.135f, 0.006f, 0.095f);
     passSetBox535(passProp535[5], pgRx, pgRy, pcz, prx, pry, 0, nrx, nry, 0, 0, 0, 1, 0.062f, 0.008f, 0.088f);
     passSetBox535(passProp535[6], pgLx, pgLy, pcz, plx, ply, 0, nlx, nly, 0, 0, 0, 1, 0.062f, 0.008f, 0.088f);
-    for (int li = 0; li < 3; li++) { // Druckzeilen auf der rechten Seite
+    for (int li = 0; li < 3; li++) {
         float lz = pcz + 0.05f - 0.032f * (float)li;
         passSetBox535(passProp535[7 + li], pgRx + nrx * 0.010f, pgRy + nry * 0.010f, lz, prx, pry, 0, nrx, nry, 0, 0, 0, 1, 0.045f, 0.004f, 0.008f);
     }
-    passSetBox535(passProp535[10], pgRx + prx * 0.030f + nrx * 0.010f, pgRy + pry * 0.030f + nry * 0.010f, pcz - 0.055f, prx, pry, 0, nrx, nry, 0, 0, 0, 1, 0.02f, 0.004f, 0.013f); // Stempel
+    passSetBox535(passProp535[10], pgRx + prx * 0.030f + nrx * 0.010f, pgRy + pry * 0.030f + nry * 0.010f, pcz - 0.055f, prx, pry, 0, nrx, nry, 0, 0, 0, 1, 0.02f, 0.004f, 0.013f);
     passSetBox535(passProp535[11], handLx, handLy, handLz + 0.09f, rx, ry, 0, fx, fy, 0, 0, 0, 1, 0.037f, 0.037f, 0.085f);
     passSetBox535(passProp535[12], handLx, handLy, handLz + 0.21f, rx, ry, 0, fx, fy, 0, 0, 0, 1, 0.018f, 0.018f, 0.05f);
     passSetBox535(passProp535[13], handLx, handLy, handLz + 0.09f, rx, ry, 0, fx, fy, 0, 0, 0, 1, 0.040f, 0.040f, 0.032f);
@@ -38198,7 +38214,6 @@ static void renderFrame() {
             int idx = texHead[tex + 1];
             if (idx < 0) continue;
             if (!emitTex0Switch(&q, tex)) continue;
-            if (tex == TEX_GRAFFITI535) { PACK_GIFTAG(q, GS_SET_TEST(1, 6, 64, 0, 0, 0, 1, 2), GS_REG_TEST_1); q++; } // 535 W5.1 Alpha-Test nur fuer dieses Bucket
             while (idx >= 0) {
                 qword_t *chunkStart = q;
                 int avail = (int)((gifPkt + kGifPktCap - 16) - q);
@@ -38253,7 +38268,6 @@ static void renderFrame() {
                 q = (qword_t *)dw;
                 idx = j;
             }
-            if (tex == TEX_GRAFFITI535) { PACK_GIFTAG(q, GS_SET_TEST(0, 0, 0, 0, 0, 0, 1, 2), GS_REG_TEST_1); q++; } // 535: Szenen-TEST (Z: GEQUAL) zurueck
         }
     }
     fx500Emit500(&q);
