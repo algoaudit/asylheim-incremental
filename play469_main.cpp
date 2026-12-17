@@ -5443,11 +5443,13 @@ static void gambleDenAxes(float yaw, float ax0[3], float ax1[3], float ax2[3]) {
     ax2[0] = 0.0f; ax2[1] = 0.0f; ax2[2] = 1.0f;
 }
 // LAB-f: Parkstellung = gezeigte Stellung an Spot 0 (KUECHE), aber
-// versteckt. Das Spatial-Boot indiziert die Boxen zunaechst an der
-// Parkposition (LAB-f). LAB-f2: Spot 1 liegt 17 m quer zu Spot 0;
-// der Seitentest in bxCollect497 verwuerfe die Boot-Prox von
-// Spot 0 aus der Naehe von Spot 1, darum baut gambleDenShowSpot
-// das Gitter bei jedem Zeigen auf den gezeigten Spot neu auf.
+// versteckt. Das Spatial-Boot indiziert die Boxen an der
+// Parkposition. Spot 2 liegt nur 4 m daneben und bleibt sichtbar.
+// LAB-f3: Spot 1 (17 m quer) ist vorerst aus der Spotwahl
+// genommen, weil der Seitentest in bxCollect497 die Spot-0-Prox
+// aus der Naehe von Spot 1 verwuerfe und ein Gitter-Neuaufbau
+// beim Zeigen ~20 ms kostet (sichtbarer Ruckler). Gezielte
+// Neuindizierung nur der Den-Boxen folgt spaeter.
 // hidden=1 bleibt gesetzt: kein Zeichnen (cpuBoxVisible), keine
 // shape482-Kollision. hideCpuBox rueckt cen auf (0,-20,-20)
 // zurueck, darum nach jedem Verbergen erneut hierher parken.
@@ -5534,7 +5536,6 @@ static void gambleDenShowSpot(int spot) {
     gambleDenOx = kRoulettePropX[spot];
     gambleDenOy = kRoulettePropY[spot];
     for (i = 0; i < gambleDenBuilt; i++) gambleDenPlaceBox(i, gambleDenOx, gambleDenOy);
-    boxSpatialBootHook(); // LAB-f2: Gitter/Prox auf den gezeigten Spot neu indizieren (s. ParkBox)
     gambleDenVisibleNow = 1;
 }
 static void gambleDenBuildBoxes() {
@@ -5786,7 +5787,7 @@ static void rouletteCheckpointReset() {
     playerDirtyTimer = 0.0f;
 }
 static void rouletteTriggerTable() {
-    rouletteSpot = rand() % 3;
+    rouletteSpot = (rand() & 1) ? 2 : 0; // LAB-f3: nur Spots 0/2 (s. ParkBox)
     rouletteActive = true;
     rouletteAggr = 0;
     rouletteActiveT = cfgRouletteZeitSek;
