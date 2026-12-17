@@ -22825,7 +22825,7 @@ static void poseTraffic509(int ci) {
     if (ci < 0 || ci >= numTrafficCars + parkCount489) return;
     TrafficCar *c = &trafficCars[ci];
     if (c->kind < 0 || c->kind > 6 || c->meshIdx < 0) return;
-    float yaw = c->stolen ? c->angle : (c->dir > 0 ? 0.0f : 3.14159265f);
+    float yaw = (c->stolen || ci >= numTrafficCars) ? c->angle : (c->dir > 0 ? 0.0f : 3.14159265f); // 509x: Parkwagen-Yaw aus c->angle (Querparker)
     float dx = playerX - c->x, dy = playerY - c->y;
     bool driven = (ci == stolenCarIdx && drivingBulli);
     bool nearCar = driven || (dx * dx + dy * dy < 2704.0f);
@@ -23153,6 +23153,17 @@ static void initTrafficWalkers() {
         c.meshIdx=p.mesh; c.wall=p.wall; c.kind=p.kind; c.dir=1; c.angle=p.yaw; // 509r H2: Querparker-Yaw statt 0
         c.x=cpuMeshes[p.mesh].x; c.y=cpuMeshes[p.mesh].y;
         memcpy(c.lights,p.lights,sizeof(c.lights));
+    }
+    for(int i=0;i<parkCount489;i++) { // 509x: Parkwagen bekommen Raeder/Tueren wie Verkehr
+        TrafficCar &pc=trafficCars[numTrafficCars+i];
+        int ptr=128, ptg=128, ptb=128;
+        if (pc.meshIdx >= 0 && pc.meshIdx < numCpuMeshes) {
+            ptr = cpuMeshes[pc.meshIdx].tr; ptg = cpuMeshes[pc.meshIdx].tg; ptb = cpuMeshes[pc.meshIdx].tb;
+            if (!ptr) ptr = 128;
+            if (!ptg) ptg = 128;
+            if (!ptb) ptb = 128;
+        }
+        car509CreateParts(&pc, ptr, ptg, ptb);
     }
     for (int i = 0; i < numTrafficCars; i++) { // 509: Raeder/Tueren/Blinker/Balken
         TrafficCar &c2 = trafficCars[i];
@@ -29157,6 +29168,7 @@ static void updateGame(float dt, float elapsed) {
     }
     // Verkehr und Dorfbewohner je Bildfolge bewegen und zeichnen.
     updateTrafficWalkers(dt, elapsed);
+    for(int i=numTrafficCars;i<numTrafficCars+parkCount489;i++) poseTraffic509(i); // 509x: Parkwagen-Raeder/Tueren je Bild nachfuehren
     for(int i=numTrafficCars;i<numTrafficCars+parkCount489;i++)
         if(trafficCars[i].stolen && i!=stolenCarIdx && i!=entering489) separate489(trafficCars[i]);
     updateDorfAlltag(dt); // 396-alltag: Dorfleute zu bestehenden Zielen
