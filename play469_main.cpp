@@ -30522,12 +30522,12 @@ static void emitCpuBoxImpl524(const CpuBox *b) { // 357-HAUSBELEG: nur Erfolg za
 // ist exakt die Markenmenge, weil die Marke nur fuer vmCpu[i]>=0
 // gesetzt wird. Nicht lueckenlos -> alte Markenlogik als Fallback.
 static const CpuBox *vmBlock524f = 0;
+// 0 = Block noch nicht ermittelt, 0xFFFFFFFF = kein Block (Fallback unten)
 static unsigned int vmBlockBytes524f = 0;
-static bool vmBlockOk524f = false;
-static bool vmBlockTried524f = false;
 static bool istVmBox524(const CpuBox *b) {
-    if (!vmBlockTried524f) {
-        vmBlockTried524f = true;
+    unsigned int bytes524f = vmBlockBytes524f;
+    if (bytes524f == 0) {
+        bytes524f = 0xFFFFFFFFu;
         int n524f = (int)(sizeof(vmCpu) / sizeof(vmCpu[0]));
         if (n524f > 0 && vmCpu[0] >= 0) {
             bool ok524f = true;
@@ -30535,25 +30535,29 @@ static bool istVmBox524(const CpuBox *b) {
                 if (vmCpu[i] != vmCpu[0] + i) { ok524f = false; break; }
             if (ok524f) {
                 vmBlock524f = cpuBoxes + vmCpu[0];
-                vmBlockBytes524f = (unsigned int)n524f * (unsigned int)sizeof(CpuBox);
-                vmBlockOk524f = true;
+                bytes524f = (unsigned int)n524f * (unsigned int)sizeof(CpuBox);
             }
         }
+        vmBlockBytes524f = bytes524f;
     }
-    if (vmBlockOk524f) {
+    if (bytes524f != 0xFFFFFFFFu) {
         unsigned int d524f = (unsigned int)(((const char *)b) - ((const char *)vmBlock524f));
-        return d524f < vmBlockBytes524f;
+        return d524f < bytes524f;
     }
     if (b < cpuBoxes || b >= cpuBoxes + numCpuBoxes) return false;
     return cpuBoxVm524[b - cpuBoxes] != 0;
 }
 static void emitCpuBox(const CpuBox *b) {
-    float savedScale524 = s_gsZScaleCur;
-    int savedBias524 = s_gsZBiasCur;
-    if (istVmBox524(b)) { s_gsZScaleCur = 13107.0f; s_gsZBiasCur = 40000; }
-    emitCpuBoxImpl524(b);
-    s_gsZScaleCur = savedScale524;
-    s_gsZBiasCur = savedBias524;
+    if (istVmBox524(b)) {
+        float savedScale524 = s_gsZScaleCur;
+        int savedBias524 = s_gsZBiasCur;
+        s_gsZScaleCur = 13107.0f; s_gsZBiasCur = 40000;
+        emitCpuBoxImpl524(b);
+        s_gsZScaleCur = savedScale524;
+        s_gsZBiasCur = savedBias524;
+    } else {
+        emitCpuBoxImpl524(b); // 524f: Welt-Box ohne Global-Zugriff (Zustand unveraendert)
+    }
 }
 static void emitCpuBoxBody(const CpuBox *b) { // 357-HAUSBELEG: Original-Impl
     if (b->pattern == 8) { emitGable412(b); return; } // 412-AUSSENHAUS: Giebelprisma statt Rechteckbox
