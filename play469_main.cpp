@@ -6825,10 +6825,10 @@ static void meleeSwing() {
     }
     // 526b (Ronnie-Vorlage geprueft, ohne dessen printf): Schwung buchen,
     // Treffer erst in der Schwungmitte (meleeResolve526/Tick) statt im
-    // Druckframe. Cooldown mindestens 0,26 s.
+    // Druckframe. Cooldown mindestens 0,20 s (543 W3.1d).
     {
         CbtStrike preview526 = cbtResolveStrike(equippedSlot, kindIdx, cbtStamina, quality, 0.0f, 0, 0);
-        weaponSwingCd = preview526.cooldown < 0.26f ? 0.26f : preview526.cooldown;
+        weaponSwingCd = preview526.cooldown < 0.20f ? 0.20f : preview526.cooldown; // 543 W3.1d: Untergrenze 0,20 s statt 0,26 s
         weaponSwingT = 0.32f;
         cbtGapT = 0.0f;
         cbtStamina -= preview526.stamCost;
@@ -6837,7 +6837,7 @@ static void meleeSwing() {
             cbtElektroCharge = cbtElectroStep(cbtElektroCharge, 0.0f, 1);
         float delay526 = 0.12f;
         if (equippedSlot == CBT_KNIFE) delay526 = kindIdx == CBT_SLASH ? 0.14f : 0.08f;
-        else if (isBox) delay526 = kindIdx == CBT_JAB ? 0.10f : kindIdx == CBT_CROSS ? 0.12f : kindIdx == CBT_HOOK ? 0.15f : 0.18f;
+        else if (isBox) delay526 = kindIdx == CBT_JAB ? 0.05f : kindIdx == CBT_CROSS ? 0.07f : kindIdx == CBT_HOOK ? 0.09f : 0.11f; // 543 W3.1d: Faust-Schwung statt 0,10/0,12/0,15/0,18
         else if (equippedSlot == CBT_BAT) delay526 = 0.16f;
         else if (equippedSlot == CBT_CROWBAR) delay526 = 0.18f;
         else if (equippedSlot == CBT_TASER) delay526 = 0.06f;
