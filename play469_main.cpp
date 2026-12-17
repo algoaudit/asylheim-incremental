@@ -472,9 +472,9 @@ static int nb499MarkBuilt = 0;
 static const char *kNb499DestName[NB499_DELIVER_DESTS] = {
     "BANK", "BAUMARKT", "MARKT", "TANK", "SCHULE", "KIRCHE", "BAHNHOF", "PLATZ"};
 static const float kNb499DestX[NB499_DELIVER_DESTS] = {
-    -19.0f, -5.5f, 8.0f, 20.0f, -47.0f, 127.63f, 50.0f, -2.4f}; // 522d2: KIRCHE vor NE-Tuer HES-01
+    -19.0f, -5.5f, 8.0f, 20.0f, -16.5f, 127.63f, 50.0f, -2.4f}; // 522d2+522d3: SCHULE HES-10 (-16,5/-283), KIRCHE vor NE-Tuer HES-01
 static const float kNb499DestY[NB499_DELIVER_DESTS] = {
-    -35.55f, -35.55f, -35.55f, -28.80f, -27.05f, -215.10f, -54.45f, -21.50f}; // 522d2: s. DestX
+    -35.55f, -35.55f, -35.55f, -28.80f, -283.0f, -215.10f, -54.45f, -21.50f}; // 522d2+522d3: s. DestX
 // Suedring-Checkpoints aus der 387-Ringtabelle (Indizes 4,8,...,32, Ziel=0).
 static const float kNb499RaceX[NB499_RACE_CP_COUNT] = {
     -95.81f, -101.92f, -135.15f, -200.08f, -206.74f, -188.13f, -165.01f, -150.92f, -122.0f};
@@ -2112,6 +2112,27 @@ static void publish473() {
     memcpy(s_pakSecMesh381,nextMesh473,sizeof(nextMesh473));
     memcpy(s_pakBoxSecE381,nextBE473,s_pakStageB408);
     memcpy(s_pakMeshSecE381,nextME473,s_pakStageM408);
+    // 522d3: generische PAK-Hauser an Schule/Sportheim ausblenden
+    // (Boxmitte in Huelle; Schule way/485670679 79x70 m + EZw-Kern
+    //  way/485670680, Sportheim-Nachbar EWg way/485629425; kein
+    //  Halbmass-Guard wie 522d1, nur z>0,2 m gegen Terrain/Strassen).
+    {
+        static const float k522d3[][9]={
+            // ox,oy,cos,sin, u0,v0,u1,v1, rand
+            {-2.7f,-289.9f,0.8090f,0.5878f,-40.0f,-35.0f,40.0f,35.0f,3.0f},
+            {-40.0f,-317.9f,0.8988f,-0.4384f,-16.0f,-7.5f,16.0f,7.5f,1.5f},
+            {-35.7f,-154.8f,0.8168f,0.5772f,-4.0f,-3.0f,4.0f,3.0f,1.0f}};
+        for(int i=PAK_BOX_WIN_START;i<PAK_BOX_WIN_START+s_pakStageB408;i++) {
+            CpuBox &b=cpuBoxes[i];
+            if(b.cen[2]<=0.2f) continue;
+            for(int r=0;r<3;r++) {
+                float dx=b.cen[0]-k522d3[r][0], dy=b.cen[1]-k522d3[r][1];
+                float u=dx*k522d3[r][2]+dy*k522d3[r][3], v=-dx*k522d3[r][3]+dy*k522d3[r][2];
+                float m=k522d3[r][8];
+                if(u>=k522d3[r][4]-m && u<=k522d3[r][6]+m && v>=k522d3[r][5]-m && v<=k522d3[r][7]+m) { b.hidden=1; break; }
+            }
+        }
+    }
     // 476: only the two replaced buildings lose generic PAK decoration.
     for(int i=PAK_BOX_WIN_START;i<PAK_BOX_WIN_START+s_pakStageB408;i++)
         if(shopRow476(s_boxHouse[i])) cpuBoxes[i].hidden=1;
@@ -10742,6 +10763,178 @@ static Kind493 kind493(const VillageBuilding *b) {
 #endif
 }
 
+
+// ---- 522d3: Schule HES-10/09 + Sportanlage HES-11/12 (Spur K, D3) ----
+// Gedrehte Boxen wie Shop476::part; Wandkollision orientiert
+// (Muster oriented482: CpuBox-Achsen + AABB-WallCol markiert),
+// Kulissen mit Kachel-Kollision (Shop476 solid). Quellen: LoD2
+// buildings522.json (LGLN CC BY 4.0), Landmarken HES-09..12 (OSM ODbL),
+// Strassen 522e1 (Rudolf-Harbig-Str. SOLL-147). WORLD477.PAK bleibt.
+// P55-Sportheim-Szenerie am Altstandort ist per D7 im p55BootHook
+// abgeschaltet (s. dort) - Alt-Kernband wie in D1 geraumt.
+struct Frame522d3 {
+    float x, y, c, s;
+    Frame522d3(float X, float Y, float A) : x(X), y(Y), c(cosf(A)), s(sinf(A)) {}
+    void pt(float u, float v, float &ox, float &oy) const {
+        ox = x + c * u - s * v; oy = y + s * u + c * v;
+    }
+    int box(float u, float v, float z, float w, float d, float h, RGBA col,
+            int texTop, int texSide, int pattern, int glow) const {
+        float p[3] = {x + c * u - s * v, y + s * u + c * v, z + h * .5f};
+        float i[3] = {c, s, 0}, j[3] = {-s, c, 0}, k[3] = {0, 0, 1};
+        int n = appendCpuBox(p, i, j, k, w * .5f, d * .5f, h * .5f, 0, col);
+        if (n >= 0) {
+            cpuBoxes[n].texTop = texTop; cpuBoxes[n].texSide = texSide;
+            cpuBoxes[n].pattern = pattern; cpuBoxes[n].glow = glow;
+            if (s_curHouse357 >= 0) s_boxHouse[n] = (short)s_curHouse357;
+        }
+        return n;
+    }
+    void wallCol(float u, float v, float w, float d) const {
+        float px, py; pt(u, v, px, py);
+        float ex = fabsf(c) * w * .5f + fabsf(s) * d * .5f;
+        float ey = fabsf(s) * w * .5f + fabsf(c) * d * .5f;
+        int ci = addWallCol(px, py, ex * 2.0f, ey * 2.0f);
+        if (ci >= 0) oriented482[ci] = 1;
+    }
+    void colAt(float u, float v, float w, float d) const {
+        float px, py; pt(u, v, px, py);
+        addCollisionBox(px, py, fabsf(c) * w + fabsf(s) * d,
+                        fabsf(s) * w + fabsf(c) * d);
+    }
+    void tiles(float L, float B) const {
+        int nx = 1 + (int)(L / 3.0f), ny = 1 + (int)(B / 3.0f);
+        float dw = L / nx, dd = B / ny;
+        for (int i = 0; i < nx; i++) for (int j = 0; j < ny; j++)
+            colAt((i + .5f) * dw - .5f * L, (j + .5f) * dd - .5f * B, dw, dd);
+    }
+};
+// Kulissen-Block: Wandkasten + Dachplatte + Kachel-Kollision.
+static void block522d3(float cx, float cy, float angDeg, float L, float B,
+                       float H, RGBA wall, RGBA roof, int texSide) {
+    Frame522d3 f(cx, cy, angDeg * 0.01745329f);
+    f.box(0, 0, 0, L, B, H, wall, -1, texSide, 0, 0);
+    f.box(0, 0, H, L + 0.3f, B + 0.3f, 0.3f, roof, TEX_ROOF, -1, 0, 0);
+    f.tiles(L, B);
+}
+static void buildSchule522d3(const VillageBuilding *b) {
+    // Hauptbaukoerper: 14OpO-Zentrum (LoD2 40x25,7 m ist eine gebogene
+    // Bandform aus 3 Pavillons; Huelle = Mittelblock 11x9 m @36 Grad,
+    // Rest als Kulissen-Rechtecke entlang des Polygons, s. Bericht).
+    const float ANG = 0.62832f; // 36 Grad
+    Frame522d3 f(-20.8f, -276.8f, ANG);
+    const float W = 11.0f, D = 9.0f, wallH = 5.0f, gap = 1.8f, wt = 0.35f;
+    RGBA wall = makeColor(b->wr, b->wg, b->wb);
+    RGBA wallB = makeColor(b->wr * 84 / 100, b->wg * 84 / 100, b->wb * 84 / 100);
+    RGBA roofA = makeColor(170, 98, 76), roofB = makeColor(146, 82, 64);
+    f.box(0, 0, -0.06f, W, D, 0.08f, makeColor(196, 192, 178), TEX_FLOOR_TILE, -1, 1, 0); // Boden
+    float segW = (W - gap) * 0.5f;
+    f.box(-gap * 0.5f - segW * 0.5f, -D * 0.5f, 0, segW, wt, wallH, wall, -1, TEX_PLASTER, 7, 0); // Tuerwand SE links
+    f.box(gap * 0.5f + segW * 0.5f, -D * 0.5f, 0, segW, wt, wallH, wall, -1, TEX_PLASTER, 7, 0);
+    f.wallCol(-gap * 0.5f - segW * 0.5f, -D * 0.5f, segW, wt);
+    f.wallCol(gap * 0.5f + segW * 0.5f, -D * 0.5f, segW, wt);
+    f.box(0, -D * 0.5f, 2.50f, gap + 0.24f, wt, wallH - 2.50f, wallB, -1, TEX_PLASTER, 0, 0); // Sturz
+    f.box(0, D * 0.5f, 0, W, wt, wallH, wall, -1, TEX_PLASTER, 7, 0); // NW-Wand
+    f.wallCol(0, D * 0.5f, W, wt);
+    f.box(-W * 0.5f, 0, 0, wt, D, wallH, wall, -1, TEX_PLASTER, 7, 0); // Westgiebel
+    f.wallCol(-W * 0.5f, 0, wt, D);
+    f.box(W * 0.5f, 0, 0, wt, D, wallH, wall, -1, TEX_PLASTER, 7, 0); // Ostgiebel
+    f.wallCol(W * 0.5f, 0, wt, D);
+    // Fenster: Tuerwand zwei, Rueckseite zwei, Giebel je eins (warm).
+    f.box(-W * 0.28f, -D * 0.5f - 0.22f, 1.0f, 1.15f, 0.08f, 1.25f, makeColor(255, 196, 105), -1, -1, 0, 1);
+    f.box(W * 0.28f, -D * 0.5f - 0.22f, 1.0f, 1.15f, 0.08f, 1.25f, makeColor(255, 196, 105), -1, -1, 0, 1);
+    f.box(-W * 0.22f, D * 0.5f + 0.22f, 1.0f, 1.15f, 0.08f, 1.25f, makeColor(255, 196, 105), -1, -1, 0, 1);
+    f.box(W * 0.24f, D * 0.5f + 0.22f, 1.0f, 1.15f, 0.08f, 1.25f, makeColor(255, 196, 105), -1, -1, 0, 1);
+    f.box(-W * 0.5f - 0.22f, 0, 1.0f, 0.08f, 1.15f, 1.25f, makeColor(255, 196, 105), -1, -1, 0, 1);
+    f.box(W * 0.5f + 0.22f, 0, 1.0f, 0.08f, 1.15f, 1.25f, makeColor(255, 196, 105), -1, -1, 0, 1);
+    // Decke, Leuchten, gestuftes Dach (wie buildEnterableShell).
+    f.box(0, 0, wallH - 0.08f, W - 0.1f, D - 0.1f, 0.10f, makeColor(206, 198, 180), -1, -1, 0, 0);
+    f.box(-W * 0.25f, 0, wallH - 0.33f, 1.7f, 0.55f, 0.10f, makeColor(255, 214, 140), -1, -1, 0, 1);
+    f.box(W * 0.25f, 0, wallH - 0.33f, 1.7f, 0.55f, 0.10f, makeColor(255, 214, 140), -1, -1, 0, 1);
+    float roofRise = wallH * 0.34f; if (roofRise < 1.6f) roofRise = 1.6f;
+    float rT1 = roofRise * 0.34f, rT2 = roofRise * 0.32f, rT3 = roofRise * 0.24f;
+    f.box(0, 0, wallH, W + 0.5f, D * 0.82f, rT1, roofA, TEX_ROOF, -1, 7, 0);
+    f.box(0, 0, wallH + rT1, W + 0.3f, D * 0.58f, rT2, roofB, TEX_ROOF, -1, 7, 0);
+    f.box(0, 0, wallH + rT1 + rT2, W + 0.1f, D * 0.34f, rT3, roofA, TEX_ROOF, -1, 7, 0);
+    f.box(0, 0, wallH + rT1 + rT2 + rT3, W + 0.1f, 0.28f, 0.10f, makeColor(96, 82, 70), -1, -1, 0, 0);
+    f.box(0, -D * 0.5f - 0.12f, wallH, W - 0.6f, 0.2f, rT1, wallB, -1, TEX_PLASTER, 7, 0);
+    f.box(0, D * 0.5f + 0.12f, wallH, W - 0.8f, 0.3f, rT1 + 0.18f, wallB, -1, TEX_PLASTER, 7, 0);
+    // Eingang SE (Hofseite): Stufen, Vordach, physische Tuer (gedreht).
+    f.box(0, -D * 0.5f - 0.55f, -0.03f, gap + 0.4f, 0.95f, 0.10f, makeColor(150, 146, 136), -1, -1, 0, 0);
+    f.box(0, -D * 0.5f - 0.55f, 2.85f, gap + 0.8f, 1.0f, 0.08f, roofB, TEX_ROOF, -1, 0, 0);
+    float hx, hy; f.pt(-gap * 0.5f, -D * 0.5f, hx, hy);
+    registerDoor(b->id, hx, hy, f.c, f.s, -f.s, f.c, gap, 2.50f, 0,
+                 makeColor(52, 72, 86), makeColor(255, 196, 105));
+    // Einrichtung (Slot 6, gedreht): Tafel NW, Lehrer-Pult, 6 Pulte.
+    RGBA woodL = makeColor(178, 152, 108);
+    f.box(0, D * 0.5f - 0.5f, 0.85f, 5.2f, 0.12f, 1.45f, makeColor(62, 96, 80), -1, -1, 0, 0); // 522d3fix: Tafel als dunkles Brett (ohne Holz-Textur)
+    f.box(0, D * 0.5f - 1.4f, 0, 1.8f, 0.8f, 0.78f, makeColor(205, 165, 110), TEX_WOOD, TEX_WOOD, 0, 0);
+    f.colAt(0, D * 0.5f - 1.4f, 1.9f, 0.9f);
+    for (int r2 = 0; r2 < 2; r2++) {
+        float vv = 1.4f - (float)r2 * 2.0f;
+        for (int c2 = 0; c2 < 3; c2++) {
+            float uu = -3.4f + (float)c2 * 3.4f;
+            f.box(uu, vv, 0, 1.35f, 0.65f, 0.72f, woodL, TEX_WOOD, TEX_WOOD, 0, 0);
+            f.box(uu, vv - 0.55f, 0, 1.2f, 0.3f, 0.45f, makeColor(210, 185, 140), TEX_WOOD, TEX_WOOD, 0, 0);
+            f.colAt(uu, vv, 1.5f, 0.9f);
+        }
+    }
+    float px2, py2; f.pt(-W * 0.38f, D * 0.5f - 0.9f, px2, py2);
+    addMeshInst(MESH_POT, px2, py2, 0.0f, ANG, 2.0f, 2.0f, 1.6f, 150, 170, 130, 30.0f);
+    // Schulschild an der Tuerwand + gedrehte Texttafel (Slot 22).
+    f.box(0, -D * 0.5f - 0.30f, 3.95f, 3.2f, 0.12f, 0.7f, makeColor(238, 240, 236), -1, -1, 0, 0);
+    float sx2, sy2; f.pt(0, -D * 0.5f - 0.40f, sx2, sy2);
+    addSignQuad(22, sx2, sy2, 4.30f, 2.3f, 0.5f, ANG - 1.57080f);
+    // Fahnenmast im Hof (wie alt, gedreht mitgefuehrt).
+    float fx2, fy2; f.pt(1.0f, -14.9f, fx2, fy2);
+    f.box(1.0f, -14.9f, 0, 0.10f, 0.10f, 6.6f, makeColor(150, 154, 158), -1, -1, 0, 0);
+    f.box(1.69f, -14.9f, 6.28f, 1.25f, 0.04f, 0.19f, makeColor(30, 30, 32), -1, -1, 0, 0);
+    f.box(1.69f, -14.9f, 6.09f, 1.25f, 0.04f, 0.19f, makeColor(200, 40, 36), -1, -1, 0, 0);
+    f.box(1.69f, -14.9f, 5.90f, 1.25f, 0.04f, 0.19f, makeColor(230, 190, 60), -1, -1, 0, 0);
+    f.colAt(1.0f, -14.9f, 0.3f, 0.3f);
+    (void)fx2; (void)fy2;
+    // Kulissen aus den LoD2-Teilbauten (14OpO-Rest + F0h/EBH/13Zlh/EZw/EIA).
+    RGBA wallK = makeColor(b->wr * 92 / 100, b->wg * 92 / 100, b->wb * 92 / 100);
+    RGBA roofD = makeColor(100, 104, 108);
+    block522d3(-32.1f, -275.7f, 36.0f, 7.0f, 8.0f, 5.0f, wallK, roofA, TEX_PLASTER); // NW-Pavillon
+    block522d3(-16.1f, -269.6f, 36.0f, 8.0f, 7.0f, 5.0f, wallK, roofA, TEX_PLASTER); // Link Nord
+    block522d3(-11.0f, -266.0f, -25.0f, 11.0f, 9.0f, 5.0f, wallK, roofA, TEX_PLASTER); // NE-Pavillon
+    block522d3(-4.6f, -273.6f, 36.0f, 11.0f, 7.0f, 5.0f, wallK, roofA, TEX_PLASTER); // Ostfluegel
+    block522d3(-24.8f, -288.3f, 62.0f, 11.0f, 5.0f, 5.0f, wallK, roofA, TEX_PLASTER); // Westzunge
+    block522d3(24.6f, -295.0f, 63.7f, 34.1f, 8.8f, 7.68f, wallK, roofD, TEX_PLASTER); // F0h Ostbau
+    block522d3(6.2f, -279.7f, 154.4f, 19.0f, 4.8f, 3.71f, wallK, makeColor(140, 140, 135), TEX_PLASTER); // EBH
+    block522d3(11.2f, -297.7f, 63.7f, 17.2f, 2.8f, 2.58f, wallK, makeColor(140, 140, 135), TEX_PLASTER); // 13Zlh
+    block522d3(-40.0f, -317.9f, -26.1f, 30.1f, 13.2f, 6.63f, wallK, roofD, TEX_PLASTER); // EZw Halle SW
+    block522d3(-34.2f, -304.0f, -26.7f, 20.0f, 4.2f, 2.25f, wallK, makeColor(140, 140, 135), TEX_PLASTER); // EIA
+    // Hofplatte + kurzer Zugang von der Rudolf-Harbig-Str. (Gehweg).
+    RGBA pave522 = makeColor(168, 160, 140);
+    Frame522d3 hof(-5.5f, -292.8f, ANG);
+    hof.box(0, 0, -0.07f, 28.0f, 18.0f, 0.10f, pave522, TEX_STONE, -1, 4, 0);
+    Frame522d3 weg1(-43.5f, -280.0f, -0.287f);
+    weg1.box(0, 0, -0.06f, 28.2f, 2.2f, 0.10f, pave522, TEX_STONE, -1, 4, 0);
+    Frame522d3 weg2(-24.1f, -282.2f, 0.297f);
+    weg2.box(0, 0, -0.06f, 12.6f, 2.2f, 0.10f, pave522, TEX_STONE, -1, 4, 0);
+}
+static void buildSport522d3(const VillageBuilding *b) {
+    // Spielfeld HES-12: 61,4x43,1 m @-33,7 Grad, Mitte (-75,5,-181,1).
+    Frame522d3 fp(-75.5f, -181.1f, -0.588f);
+    fp.box(0, 0, 0.30f, 61.4f, 43.1f, 0.10f, makeColor(72, 150, 62), -1, -1, 0, 0); // 522d3fix2: sattes Gruen ohne Textur-Multiplikation, Oberkante 0,40 m
+    RGBA wht = makeColor(240, 240, 238);
+    fp.box(0, 0, 0.40f, 0.3f, 43.1f, 0.02f, wht, -1, -1, 0, 0); // Mittellinie
+    fp.box(0, 0, 0.40f, 0.6f, 0.6f, 0.02f, wht, -1, -1, 0, 0); // Mittelpunkt
+    for (int s = -1; s <= 1; s += 2) { // Tore (7,32 x 2,44 m)
+        float uu = (float)s * 29.0f;
+        fp.box(uu, -3.66f, 0.40f, 0.12f, 0.12f, 2.44f, wht, -1, -1, 0, 0);
+        fp.box(uu, 3.66f, 0.40f, 0.12f, 0.12f, 2.44f, wht, -1, -1, 0, 0);
+        fp.box(uu, 0, 2.72f, 0.12f, 7.44f, 0.12f, wht, -1, -1, 0, 0);
+    }
+    // Sportheim-Gebaeude: naechste LoD2 an HES-11 (ESM 5,1 m vor der
+    // Polygonkante, EWg 8,0 m) als Kulissen am Spielfeldrand NE.
+    RGBA wallS = makeColor(b->wr * 90 / 100, b->wg * 90 / 100, b->wb * 90 / 100);
+    block522d3(-39.9f, -149.3f, -54.6f, 5.5f, 5.5f, 2.53f, wallS, makeColor(120, 110, 100), TEX_PLASTER);
+    block522d3(-35.7f, -154.8f, 35.3f, 6.0f, 4.0f, 3.56f, wallS, makeColor(150, 80, 64), TEX_PLASTER);
+}
+
 static void buildVillageBuilding(const VillageBuilding *b) {
     RGBA wall = makeColor(b->wr, b->wg, b->wb);
     RGBA sign = makeColor(b->sr, b->sg, b->sb);
@@ -10754,6 +10947,7 @@ static void buildVillageBuilding(const VillageBuilding *b) {
         // Huelle am Ort mit physischer Tuer; Einrichtung innen am Ort
         // (Privathaus haus1 gesperrt bis Stufe 1, sonst offen).
         bool isKirche = !strcmp(b->id, "kirche");
+        if (!strcmp(b->id, "schule")) { buildSchule522d3(b); return; } // 522d3: gedrehte Huelle HES-10
         float wallH = isKirche ? 9.5f : (!strcmp(b->id, "haus1") ? 6.8f : (!strcmp(b->id, "schule") ? 7.2f : 5.4f)); // Kirche 9,5 m, Schule 7,2 m, haus1 6,8 m, Bahnhof 5,4 m (Spieler ~1,75 m)
         RGBA roofA = isKirche ? makeColor(84, 90, 104) : makeColor(170, 98, 76);
         RGBA roofB = isKirche ? makeColor(70, 76, 90) : makeColor(146, 82, 64);
@@ -10764,29 +10958,9 @@ static void buildVillageBuilding(const VillageBuilding *b) {
         }
         buildEnterableShell(b, wallH, 1.8f,
                             !strcmp(b->id, "haus1") ? 1 : 0, roofA, roofB);
-        if (!strcmp(b->id, "schule")) { // Schulhof: Fahnenmast mit Bundesflagge
-            buildPublicInterior(b, 6);
-            float fx2 = x - w * 0.62f, fy2 = y + d * 0.72f;
-            addBox(fx2, fy2, 0, 0.10f, 0.10f, 6.6f, makeColor(150, 154, 158)); // Fahnenmast 6,6 m zur 7,2-m-Schule
-            addBox(fx2 + 0.06f, fy2, 6.28f, 1.25f, 0.04f, 0.19f, makeColor(30, 30, 32));
-            addBox(fx2 + 0.06f, fy2, 6.09f, 1.25f, 0.04f, 0.19f, makeColor(200, 40, 36));
-            addBox(fx2 + 0.06f, fy2, 5.90f, 1.25f, 0.04f, 0.19f, makeColor(230, 190, 60));
-            addCollisionBox(fx2, fy2, 0.3f, 0.3f);
-            // R12: Schulschild an der Front (tuerNord=0, Front -y) und
-            // Schulhof-Zaun mit Luecke am Schulweg (x wie Gebaeude).
-            addBox(x, y - d * 0.5f - 0.07f, 3.95f, 3.2f, 0.12f, 0.7f, makeColor(238, 240, 236)); // Schildband zur 7,2-m-Fassade
-            addSignTextRun(x, y - d * 0.5f - 0.16f, 4.30f, 0.05f, "SCHULE",
-                           makeColor(178, 34, 34), 0);
-            for (int fi = 0; fi < 6; fi++) {
-                float fxx = x - 5.0f + (float)fi * 2.0f;
-                if (fxx > x - 1.2f && fxx < x + 1.2f) continue; // Weg-Luecke
-                addBox(fxx, y - 6.0f, 0, 0.12f, 0.12f, 1.05f, makeColor(92, 96, 100));
-            }
-            addCollisionBox(x-3.4f,y-6.0f,3.4f,0.12f);
-            addCollisionBox(x+3.4f,y-6.0f,3.4f,0.12f);
-            addBox(x - 3.4f, y - 6.0f, 0.85f, 3.4f, 0.06f, 0.10f, makeColor(120, 124, 128));
-            addBox(x + 3.4f, y - 6.0f, 0.85f, 3.4f, 0.06f, 0.10f, makeColor(120, 124, 128));
-        } else if (!strcmp(b->id, "bahnhof")) { // Stationsschild an der Nordfront
+        // 522d2+522d3: Alt-Dispatch (Kirche Slot 5 / Schule Slot 6) entfallen -
+        // beide Gebaeude kehren oben ueber buildKirche522d2/buildSchule522d3 zurueck.
+        if (!strcmp(b->id, "bahnhof")) { // Stationsschild an der Nordfront
             buildPublicInterior(b, 7);
             addBox(x, y + d * 0.5f + 0.07f, 3.80f, 3.8f, 0.12f, 0.75f, makeColor(238, 240, 236)); // Schildband zur 5,4-m-Fassade
             addSignTextRun(x, y + d * 0.5f + 0.16f, 4.18f, 0.05f, "BAHNHOF HESEPE",
@@ -10868,6 +11042,7 @@ static void buildVillageBuilding(const VillageBuilding *b) {
         return;
     }
     if (b->typ == 4) { // Wohnhaus-Kulisse: echtes 3D-Haus (A/B im Wechsel)
+        if (!strcmp(b->id, "sportheim")) { buildSport522d3(b); return; } // 522d3: Spielfeld HES-12 + Sportheim
         static int houseIdx = 0;
         int hm = (houseIdx++ % 2 == 0) ? MESH_HOUSE_A_HD : MESH_HOUSE_B_HD; // R15 HD-Hauser
         float mw = (hm == MESH_HOUSE_A || hm == MESH_HOUSE_A_HD) ? 7.5f : 7.19f;
@@ -13188,6 +13363,13 @@ static P55State g_p55State;
 static P55Host g_p55Host;
 static int g_p55Enabled = 0;
 static void p55BootHook() {
+    // 522d3/D7: P55-Szenerie (Bude/Tennis/Fitness, absolute Koordinaten
+    // x 42..96 am Alt-Sportheim um 83,-25) ist mit dem Sportheim-Umzug
+    // nach HES-11/HES-12 (522d3) verwaist und im Luftbild dort nicht
+    // vorhanden - Hook aus, keine der 46 Boxen wird gebaut.
+    printf("p55 sportheim AUS: 522d3/D7 Altstandort-Szenerie abgeschaltet\n");
+    fflush(stdout);
+    return;
     int before = numCpuBoxes;
     if (playerCpuStart >= 0) {
         printf("p55 sportheim AUS: spieler-block steht schon (start=%d)\n",
@@ -15152,7 +15334,7 @@ static const T349Rect t349Rects[] = {
     {48.0f, -53.8f, 13.0f, 1.1f, 0.8f},    {-16.0f, -44.3f, 50.0f, 0.9f, 0.8f},
     {0.0f, -68.0f, 130.0f, 1.8f, 0.8f},    // Suedring, Rueck-/Hofgasse oben
     {0.0f, -17.8f, 1.8f, 4.25f, 0.25f},    // Hauptweg Heim
-    /*522d2: alter Kirchenweg-t349-Rechteck entfallen*/    {-47.0f, -27.55f, 1.0f, 1.05f, 0.25f},
+    /*522d2+522d3: alte Kirchenweg-/Schulweg-t349-Rechtecke entfallen*/
     {50.0f, -45.15f, 1.0f, 9.75f, 0.25f},  // Kirchen-/Schul-/Bahnhofsweg
     {-15.5f, -18.3f, 12.0f, 0.6f, 0.25f},  { 15.5f, -18.3f, 12.0f, 0.6f, 0.25f},
     {-44.0f, -20.6f, 12.0f, 0.8f, 0.25f},  {-18.5f, -20.6f, 9.5f, 0.8f, 0.25f},
@@ -18127,8 +18309,8 @@ static void buildVillage() {
     // Hesepe-Erweiterung: Wege zu Kirche/Schule/Bahnhof, Bahnsteig +
     // Gleise im Suedosten, zwei Bushaltestellen und Strassennamen-
     // schilder an den Ortsenden (Ostlandstrasse Ost, Ueffelner West).
-    // 522d2: alter Kirchenweg (40,-39.9) entfallen - neuer Kirchenweg am HES-01-Tuerbau (buildKirche522d2)
-    addBoxTex(-47.0f, -27.55f, -0.09f, 2.0f, 2.1f, 0.07f, makeColor(168, 160, 140), TEX_STONE, -1); // Schulweg
+    // 522d2+522d3: alter Kirchenweg (40,-39.9) und Schulweg (-47,-27.55) entfallen
+    // - neue Wege an HES-01 (buildKirche522d2) und HES-10 (buildSchule522d3)
     addBoxTex(50.0f, -45.15f, -0.09f, 2.0f, 19.5f, 0.07f, makeColor(168, 160, 140), TEX_STONE, -1); // Bahnhofsweg
     addBoxPTex(50.0f, -55.6f, -0.02f, 13.0f, 1.4f, 0.30f, makeColor(150, 146, 138), 4, makeColor(122, 118, 110), TEX_STONE, -1); // Bahnsteig
     addBoxTex(50.0f, -60.5f, -0.06f, 24.0f, 1.5f, 0.05f, makeColor(175, 165, 145), TEX_GRAVEL, -1); // 508 Gleisbett
@@ -18280,16 +18462,8 @@ static void buildVillage() {
     {   // Feste Plaetze statt Gras: Kirchplatz-Vorhof am Ende des
         // Kirchenwegs, Schulhof suedlich der Schule mit Hecke und
         // Torluecke am Schulweg, Bahnhofsvorplatz mit Bank + Auto.
-        // 522d2: Kirchplatz-Vorhof/Baenke am Altstand (40,-43.3) entfallen (neuer Vorplatz HES-01)
-        addBoxPTex(-47.0f, -28.1f, -0.11f, 12.0f, 1.6f, 0.07f, pave, 4, makeColor(138, 130, 112), TEX_STONE, -1);
-        addMeshInst(MESH_BENCH, -50.0f, -27.9f, 0.0f, 0.0f, 1.9f, 1.9f, 1.1f, 165, 140, 105, 58.0f);
-        addMeshInst(MESH_BENCH, -44.0f, -27.9f, 0.0f, 0.0f, 1.9f, 1.9f, 1.1f, 165, 140, 105, 58.0f);
-        addCollisionBox(-50.0f, -27.9f, 1.7f, 0.5f);
-        addCollisionBox(-44.0f, -27.9f, 1.7f, 0.5f);
-        addBoxPTex(-50.5f, -28.75f, 0.0f, 5.0f, 0.3f, 0.55f, makeColor(62, 96, 58), 0, makeColor(62, 96, 58), TEX_HEDGE, TEX_HEDGE);
-        addBoxPTex(-43.5f, -28.75f, 0.0f, 5.0f, 0.3f, 0.55f, makeColor(62, 96, 58), 0, makeColor(62, 96, 58), TEX_HEDGE, TEX_HEDGE);
-        addCollisionBox(-50.5f, -28.75f, 5.0f, 0.45f);
-        addCollisionBox(-43.5f, -28.75f, 5.0f, 0.45f);
+        // 522d2+522d3: Kirchplatz-Vorhof/Baenke (40,-43.3) und Schulhof alt (-47,-28.1)
+        // entfallen (neue Vorplaetze HES-01/HES-10 in den Buildern)
         addBoxPTex(50.0f, -53.9f, -0.12f, 12.0f, 3.2f, 0.07f, pave, 4, makeColor(138, 130, 112), TEX_STONE, -1);
         addMeshInst(MESH_BENCH, 46.0f, -53.9f, 0.0f, 0.0f, 1.9f, 1.9f, 1.1f, 165, 140, 105, 58.0f);
         addCollisionBox(46.0f, -53.9f, 1.7f, 0.5f);
@@ -18484,16 +18658,8 @@ static void buildVillage() {
     {   // Dichte2: feste Plaetze (Kirchplatz/Schulhof/Bahnhofsvorplatz
         // vergroessert und eingefriedet), Felder nur am Suedrand,
         // Strassennamen Alfhausener/Bramscher Strasse, Kleinteile.
-        // 522d2: Dichte2-Kirchplatz (Pflaster/Hecken/Eiche/Muelltonne) am Altstand entfallen
-        addBoxPTex(-47.0f, -28.0f, -0.09f, 14.0f, 3.4f, 0.06f, pave, 4, makeColor(138, 130, 112), TEX_STONE, -1);
-        addBoxPTex(-54.75f, -28.75f, 0.0f, 3.5f, 0.3f, 0.55f, makeColor(62, 96, 58), 0, makeColor(62, 96, 58), TEX_HEDGE, TEX_HEDGE);
-        addBoxPTex(-39.25f, -28.75f, 0.0f, 3.5f, 0.3f, 0.55f, makeColor(62, 96, 58), 0, makeColor(62, 96, 58), TEX_HEDGE, TEX_HEDGE);
-        addCollisionBox(-54.75f, -28.75f, 3.5f, 0.45f);
-        addCollisionBox(-39.25f, -28.75f, 3.5f, 0.45f);
-        addBox(-52.0f, -27.7f, 0.0f, 0.12f, 0.12f, 3.0f, makeColor(90, 94, 98));
-        addBox(-52.0f, -27.55f, 2.4f, 1.6f, 0.08f, 1.0f, makeColor(230, 230, 225));
-        addBox(-52.0f, -27.7f, 2.2f, 0.45f, 0.3f, 0.08f, makeColor(220, 110, 50));
-        addCollisionBox(-52.0f, -27.7f, 0.35f, 0.35f);
+        // 522d2+522d3: Dichte2-Kirchplatz (40,-43) und Schulhof alt (-47,-28)
+        // am Altstand entfallen (neue Plaetze HES-01/HES-10 in den Buildern)
         addBoxPTex(50.0f, -53.6f, -0.10f, 16.0f, 4.4f, 0.06f, pave, 4, makeColor(138, 130, 112), TEX_STONE, -1);
         addMeshInst(MESH_BENCH, 52.5f, -53.9f, 0.0f, 0.0f, 1.9f, 1.9f, 1.1f, 165, 140, 105, 58.0f);
         addCollisionBox(52.5f, -53.9f, 1.7f, 0.5f);

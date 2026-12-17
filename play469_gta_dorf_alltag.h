@@ -118,12 +118,12 @@ typedef struct DaState {
 
 // Ziel-Tabelle: Standpunkt, Wegart, Grundpause (s), Pausenblick.
 static const float kDaDestX[DA_DEST_COUNT] = {
-    -19.0f, -5.5f, 8.0f, 20.0f, -47.0f, 127.63f, 50.0f, -2.4f, // 522d2: KIRCHE vor NE-Tuer HES-01
+    -19.0f, -5.5f, 8.0f, 20.0f, -16.5f, 127.63f, 50.0f, -2.4f, // 522d2+522d3: SCHULE Soll-Tuer HES-10, KIRCHE NE-Tuer HES-01
     -30.0f, 18.5f, 28.0f, -39.0f, -48.0f, 35.5f, 47.0f, 56.0f,
     -12.0f, 8.0f, 32.0f, -24.0f, -36.0f, 44.0f, 52.0f
 };
 static const float kDaDestY[DA_DEST_COUNT] = {
-    -35.55f, -35.55f, -35.55f, -28.80f, -27.05f, -215.10f, -54.45f, -21.50f, // 522d2: s. DestX
+    -35.55f, -35.55f, -35.55f, -28.80f, -283.0f, -215.10f, -54.45f, -21.50f, // 522d2+522d3: s. DestX
     -35.30f, -35.30f, -35.30f, -35.30f, -35.30f, -35.30f, -35.30f, -35.30f,
     -28.70f, -28.70f, -28.70f, -28.70f, -28.70f, -28.70f, -28.70f
 };
@@ -215,7 +215,18 @@ static int daRoutePoints(int side, float startX, float laneOff, int dest,
     float tmp[DA_MAX_PTS][2];
     int n = 0;
     tmp[n][0] = startX; tmp[n][1] = laneY; n++;
-    if (kDaDestKind[dest] == DA_KIND_S_STUB || kDaDestKind[dest] == DA_KIND_N_STUB) {
+    if (dest == DA_DEST_SCHULE) {
+        // 522d3/D8: Schulweg ueber Kirchenweg (x=40), Hauptstrassen-
+        // Abzweig (11.8,-156) und Rudolf-Harbig-Str. (522e1 SOLL-147)
+        // zum Gehweg-Abzweig (-59,-280) und zur HES-10-Tuer statt der
+        // Stub-Geraden durch die Grundstuecke (Asphalt: Spur 503/522e1).
+        tmp[n][0] = 40.0f; tmp[n][1] = laneY; n++;
+        tmp[n][0] = 11.83f; tmp[n][1] = -156.14f; n++;
+        tmp[n][0] = -37.31f; tmp[n][1] = -223.0f; n++;
+        tmp[n][0] = -59.26f; tmp[n][1] = -280.23f; n++;
+        tmp[n][0] = -30.0f; tmp[n][1] = -284.0f; n++;
+        tmp[n][0] = sx; tmp[n][1] = sy; n++;
+    } else if (kDaDestKind[dest] == DA_KIND_S_STUB || kDaDestKind[dest] == DA_KIND_N_STUB) {
         tmp[n][0] = sx; tmp[n][1] = laneY; n++;
         tmp[n][0] = sx; tmp[n][1] = sy; n++;
     } else if (kDaDestKind[dest] == DA_KIND_PLATZ) {
