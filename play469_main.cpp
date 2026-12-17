@@ -31040,8 +31040,7 @@ static float meshEffMaxDist(const CpuMeshInst *m, float r) {
     // frueher auslaufen (sie sind im Nebel kaum zu erkennen).
     int id = m->meshId;
     float cap = m->maxDist;
-    if (id == MESH_HOUSE_A || id == MESH_HOUSE_B || id == MESH_HOUSE_A_HD || id == MESH_HOUSE_B_HD || id == MESH_BARN) return 300.0f; // 510c: nur Haeuser-Silhouette bis ~300 m, Rest Basis-Cull
-    if (id == MESH_SILO) return kCullZ;
+    if (id == MESH_HOUSE_A || id == MESH_HOUSE_B || id == MESH_HOUSE_A_HD || id == MESH_HOUSE_B_HD || id == MESH_BARN || id == MESH_SILO) return kCullZ; // 510e: Hauptpfad bleibt 224 m; Fernhaeuser eigener Durchlauf (emitFarHouses510e)
     if (id == MESH_TREE_OAK || id == MESH_TREE_PINE || id == MESH_TREE_OAK_HD || id == MESH_TREE_PINE_HD) return kCullZ; // 475: Kronen bis hinter den Vollnebel
     if (id == MESH_CAR_SEDAN || id == MESH_CAR_VAN || id == MESH_CAR_POLICE || id == MESH_CAR_HATCH || id == MESH_CAR_SEDAN_HD || id == MESH_CAR_VAN_HD || id == MESH_CAR_POLICE_HD || id == MESH_CAR_HATCH_HD || id == MESH_TRACTOR || id == MESH_TRAILER) return 198.0f; // 353-sicht
     if (id >= MESH_CAR2_KLEIN && id <= MESH_DOOR2_BW_R) return 198.0f; // 509: Koerper+Teile wie Bestand
@@ -32384,6 +32383,52 @@ static void emitCpuMeshFast(const CpuMeshInst *m, float vz) { // 357-HAUSBELEG
         m->lodProxy ? "mesh-proxy" : (slot357 >= PAK_MESH_WIN_START ? "pak-mesh" : "static-mesh"),
         m->x, m->y); // 357-HAUSBELEG
 }
+static void emitFarHouses510e() { // 510e: billige Fernstufe 224-300 m, eigener Durchlauf nur ueber Haus-Instanzen
+    static int s_idx510e[512];
+    static int s_n510e = -1;
+    static int s_cnt510e = 0;
+    if (s_n510e != numCpuMeshes) { // Haus-Instanzen einmalig einsammeln (Neubau bei Anwachsen der Liste)
+        s_n510e = numCpuMeshes;
+        s_cnt510e = 0;
+        for (int i = 0; i < numCpuMeshes && s_cnt510e < 512; i++) {
+            const CpuMeshInst *m = &cpuMeshes[i];
+            if (!m->hidden && feat510IsFarHouse(m->meshId)) s_idx510e[s_cnt510e++] = i;
+        }
+    }
+    static int pickIdx510e[24];
+    static float pickD2_510e[24];
+    int nPick510e = 0;
+    for (int k = 0; k < s_cnt510e; k++) {
+        int idx = s_idx510e[k];
+        const CpuMeshInst *m = &cpuMeshes[idx];
+        if (m->hidden || !feat510IsFarHouse(m->meshId)) continue;
+        if (m->secSt == 2) continue; // R12 wie Hauptpfad
+        const Ps2MeshDef *d = &g_ps2Meshes[m->meshId];
+        float sc = m->sx > m->sy ? m->sx : m->sy;
+        if (m->sz > sc) sc = m->sz;
+        float r = d->radius * sc;
+        float dx = m->x - viewEye[0], dy = m->y - viewEye[1];
+        float dz = (m->z + d->halfZ * m->sz) - viewEye[2];
+        float vz = dx * viewFwd[0] + dy * viewFwd[1] + dz * viewFwd[2];
+        float lim510e = (idx >= PAK_MESH_WIN_START) ? 224.0f : 224.0f + r; // lueckenlos: Hauptpfad cullt bei vz-r>224, PAK-Kit bei vz>224
+        if (vz <= lim510e || vz > 300.0f) continue;
+        float vx = dx * viewRight[0] + dy * viewRight[1] + dz * viewRight[2];
+        if (fabsf(vx) > vz * 0.85f) continue;
+        float vy = dx * viewUp[0] + dy * viewUp[1] + dz * viewUp[2];
+        if (fabsf(vy) > vz * 0.65f) continue;
+        if (interiorCulled(m->x, m->y, m->z, r)) continue;
+        float d2 = dx * dx + dy * dy;
+        if (nPick510e >= 24 && d2 >= pickD2_510e[23]) continue;
+        int top510e = nPick510e < 24 ? nPick510e : 23;
+        int pos510e = top510e;
+        while (pos510e > 0 && pickD2_510e[pos510e - 1] > d2) pos510e--;
+        for (int j = top510e; j > pos510e; j--) { pickIdx510e[j] = pickIdx510e[j - 1]; pickD2_510e[j] = pickD2_510e[j - 1]; }
+        pickIdx510e[pos510e] = idx;
+        pickD2_510e[pos510e] = d2;
+        if (nPick510e < 24) nPick510e++;
+    }
+    for (int k = 0; k < nPick510e; k++) emitFarHouse510(&cpuMeshes[pickIdx510e[k]]);
+}
 // 481-FIGUR: FK using the 388 limb groups. Linear stance correction at
 // each ankle follows actual displacement. No changes to the camera or collision.
 static float footX481[2], footY481[2], footZ481[2], wrist481, breath481;
@@ -32913,8 +32958,6 @@ static int px474[total474], py474[total474]; // 497-PKTINT: je Vertex einmal
             slot474.epoch = 1u;
         }
     } else anyFog = slot474.fog;
-    float radLim510d = d->radius * fabsf(m->sx > m->sy ? (m->sx > m->sz ? m->sx : m->sz) : (m->sy > m->sz ? m->sy : m->sz)) * 8.0f; // 510d-Wache: 8x Dekoradius, mind. 32 m
-    if (!(radLim510d >= 32.0f)) radLim510d = 32.0f; // 510d-Wache: NaN/kleine Radien -> Mindestgrenze
     unsigned int vertEpoch = slot474.epoch;
     int end474 = hit474 ? slot474.count : d->tCount;
     for (int it474 = 0; it474 < end474; it474++) {
@@ -32966,9 +33009,6 @@ static int px474[total474], py474[total474]; // 497-PKTINT: je Vertex einmal
         } // 474: Treffer hat bereits alle drei Ecken
         uint8 ca = s_meshClip[ia], cb = s_meshClip[ib], cc = s_meshClip[ic];
         if ((ca & cb & cc) != 0) continue;
-        if (fabsf(s_meshView[ia][0] - MT[0]) > radLim510d || fabsf(s_meshView[ia][1] - MT[1]) > radLim510d || fabsf(s_meshView[ia][2] - MT[2]) > radLim510d ||
-            fabsf(s_meshView[ib][0] - MT[0]) > radLim510d || fabsf(s_meshView[ib][1] - MT[1]) > radLim510d || fabsf(s_meshView[ib][2] - MT[2]) > radLim510d ||
-            fabsf(s_meshView[ic][0] - MT[0]) > radLim510d || fabsf(s_meshView[ic][1] - MT[1]) > radLim510d || fabsf(s_meshView[ic][2] - MT[2]) > radLim510d) continue; // 510d-Wache: Ecke >8x Dekoradius vom Zentrum (Cache-Fehlgriff, Feld-Band)
         float nd = nx * sunLocal[0] + ny * sunLocal[1] + nz * sunLocal[2];
         if (nd < 0.0f) nd = 0.0f;
         float shade = dayAmb + sunK * nd;
@@ -37672,6 +37712,7 @@ static void renderFrame() {
                 emitCpuMeshFast(&cpuMeshes[i], pakVz357); // 357-HAUSBELEG
             }
         }
+        emitFarHouses510e(); // 510e: Fernhaeuser 224-300 m (billig, eigener Durchlauf)
     }
     effects488();
     emitSignQuads();

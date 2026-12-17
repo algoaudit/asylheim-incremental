@@ -173,7 +173,8 @@ static void emitFarHouse510(const CpuMeshInst *m) {
           m->sz >= 0.05f && m->sz <= 8.0f)) return; // 510c-Wache: Fehl-Skale nie emittieren
     float hx = hxW * m->sx, hy = hyW * m->sy;
     float wt = wallTop * m->sz, rz = ridgeZ * m->sz;
-    float cy = cosf(m->yaw), sy = sinf(m->yaw);
+    if (!m->yawOkC || m->yawKeyC != m->yaw) { m->yawCosC = cosf(m->yaw); m->yawSinC = sinf(m->yaw); m->yawKeyC = m->yaw; m->yawOkC = 1; } // 510e: Trig-Cache statt libm je Haus
+    float cy = m->yawCosC, sy = m->yawSinC;
     float tintR = m->tr ? (float)m->tr / 128.0f : 1.0f;
     float tintG = m->tg ? (float)m->tg / 128.0f : 1.0f;
     float tintB = m->tb ? (float)m->tb / 128.0f : 1.0f;
@@ -415,7 +416,6 @@ static void emitMeshProxy510(const CpuMeshInst *m, float vz) {
     if (id == MESH_TRACTOR) { emitFarTractor510(m); return; } // 510: kein Farbklotz-Fallback (514)
     if (id == MESH_TRAILER) { emitFarTrailer510(m); return; } // 510: kein Farbklotz-Fallback (514)
     if (vz > 200.0f && (id == MESH_TREE_OAK || id == MESH_TREE_PINE || id == MESH_TREE_OAK_HD || id == MESH_TREE_PINE_HD)) { emitTreeUltraFar510(m); return; }
-    if (vz > 224.0f && feat510IsFarHouse(id)) { emitFarHouse510(m); return; } // 510c
     emitMeshProxyLod(m);
 }
 
