@@ -2518,6 +2518,10 @@ static int cfgPreisSchlaeger = 40;
 static int baumarktWaffSel = 0;   // 0 = Messer, 1 = Schlaeger (D-Pad horizontal am Baumarkt)
 static float weaponSwingT = 0.0f;
 static float weaponSwingCd = 0.0f;
+// 526b: ausstehender Nahkampf-Schwung (Treffer erst in der Schwungmitte);
+// vor cbtResetLive deklariert, damit Laden den Pending-Timer loescht (H1).
+static float meleePendT526 = 0.0f;
+static int meleePendSlot526 = 0, meleePendKind526 = 0, meleePendQual526 = 1;
 static float vmAimBlend = 0.0f;
 static float vmRecoilT = 0.0f;
 static float vmMuzzleT = 0.0f;   // Muendungsblitz-Zeit nach dem Schuss
@@ -2565,7 +2569,7 @@ static void cbtResetLive() { // Kampf/Shop ruhig (Laden, Bout-Ende, Neustart)
     cbtBoutActive = false; cbtBoutNpc = -1; cbtBoutMode = 0; cbtNpcActT = 0.0f;
     cbtPlayerBleedStacks = 0; cbtPlayerBleedT = 0.0f;
     williShopOpen = false; williSel = CBT_KNIFE;
-    weaponSwingT = 0.0f; weaponSwingCd = 0.0f;
+    weaponSwingT = 0.0f; weaponSwingCd = 0.0f; meleePendT526 = 0.0f; // 526b H1: kein Phantom-Schwung nach Laden
 }
 // ---- Item-Inventar (zweiter Tab im Pause-Panel, START oeffnet):
 // 13 zaehlbare Items. Besen/Knoblauch sind Werkzeuge und bleiben im
@@ -6461,9 +6465,6 @@ static void cbtBuyAtWilli(int slot) { // Waffen-Willi: reine Kauf-Regel + Anwend
 static void sound488(int id,float x,float y,int fallback) {
     sfxAt485(id,x,y);
 }
-// 526b: ausstehender Nahkampf-Schwung (Treffer erst in der Schwungmitte).
-static float meleePendT526 = 0.0f;
-static int meleePendSlot526 = 0, meleePendKind526 = 0, meleePendQual526 = 1;
 static void meleeSwing() {
     // COMBAT-EXPANSION: Boxkette (Faust/Ring), Messer Stich/Schnitt mit
     // Blut-Stapeln, Stink-Hieb, Strom-Betaeubung. Slot 3 schiesst separat
@@ -6759,6 +6760,7 @@ static void meleeResolve526() {
 // 526b: Schwungmitten-Tick (einmal je Frame aus updateGame).
 static void meleePendTick526(float dt) {
     if (meleePendT526 <= 0.0f) return;
+    if (drivingBulli) { meleePendT526 = 0.0f; return; } // 526b W3: kein Phantom im Fahrzeug
     meleePendT526 -= dt;
     if (meleePendT526 > 0.0f) return;
     meleePendT526 = 0.0f;
