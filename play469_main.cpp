@@ -2061,6 +2061,8 @@ static void prepare473(int psx,int psy) {
     } // 424-HAEUSER Ende 412-Reset (412-E3 markiert frisch aus dem Endfenster)
     if (gPakGeoOk) { // 412-AUSSENHAUS: PAK-Dachplatten/First texturieren, Giebel als Prisma markieren (Fenster glow=1 nie anfassen)
         static int rgIdx412[512];
+        static unsigned char rgHit412[512]; // 522e
+        for (int r412 = 0; r412 < 512; r412++) rgHit412[r412] = 0; // 522e
         int nRg412 = 0;
         for (int i = 0; i < boxSlot; i++) {
             if ((i & 7)==0) { budget473(); if (cancel473) return; }
@@ -2103,11 +2105,28 @@ static void prepare473(int psx,int psy) {
             if (best412 < 0) continue;
             if (slab412) {
                 pb->texTop = TEX_ROOF; // 412: Dachziegel massstaeblich (Kachel 2,0 m)
+                rgHit412[best412] = 1; // 522e
             } else {
                 pb->pattern = 8; // 412-GIEBEL: Dreiecksprisma in emitGable412 statt Rechteckbox
                 pb->texSide = wallTex412((int)pb->col.red * 10 / 7, (int)pb->col.green * 10 / 7, (int)pb->col.blue * 10 / 7);
                 pb->rad += 0.65f;
+                rgHit412[best412] = 1; // 522e
             }
+        }
+        // 522e: Dachplatten/Giebel ohne First-Partner (Haus an
+        // Sektionsgrenze, Partner ausserhalb des 3x3-Fensters) nicht
+        // schwebend zeigen; partnerlose Firstkasten ebenso.
+        for (int i = 0; i < boxSlot; i++) {
+            if ((i & 7)==0) { budget473(); if (cancel473) return; }
+            CpuBox *pb = &s_pakStageBox408[i];
+            if (pb->glow) continue;
+            bool slab412x = (pb->hz == 0.07f && pb->pattern == 4 && fabsf(pb->ax2[2]) < 0.998f);
+            bool gab412x = (pb->hx == 0.09f && pb->pattern == 0 && fabsf(pb->ax2[2] - 1.0f) < 0.01f);
+            if (slab412x && pb->texTop != TEX_ROOF) pb->hidden = 1; // kein Partner: Fragment
+            else if (gab412x) pb->hidden = 1; // kein Partner (Gematchte haben Pattern 8)
+        }
+        for (int r = 0; r < nRg412; r++) {
+            if (!rgHit412[r]) s_pakStageBox408[rgIdx412[r]].hidden = 1; // Firstkasten ohne Platte/Giebel
         }
     } // 412-AUSSENHAUS Ende PAK-Dachnachbereitung
     for (int i = 0 + 1; i < boxSlot; i++) { // 424-HAEUSER: Rahmenhaus = Scheibenhaus (kein Staging-Index, kein Alt-Wert)
@@ -35258,7 +35277,7 @@ static void tex502FillExpand(Tex502Desc *d, unsigned int *px) {
     if (d->texId == TEX_SIGN) { // V22 B2: 493-Fensterkacheln nach generischem PAL-Loop (apply_493:64-66)
         for (int y = 0; y < 32; y++) for (int x = 0; x < 128; x++) {
             px[y * d->w + 128 + x] = join493(x, 2 * y);
-            px[(32 + y) * d->w + x] = join493(x, 64 + 2 * y);
+            px[(32 + y) * d->w + 128 + x] = join493(x, 64 + 2 * y); // 522e: 493-Zellen 2/3 rechts (links Schildzellen 19-24)
         }
     }
 }
