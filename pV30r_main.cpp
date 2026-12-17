@@ -19314,7 +19314,7 @@ static void buildRoom() {
     // folgend (westlich v=18.9, oestlich v=10.0, Stufe bei u=0.3).
     // Torbogen/ZAUN am Altort bleiben Kulisse (B19, Abbau C4).
     lab522.wallBox(0, 8.15f, 0, 28.4f, 0.35f, 6.20f, wallCol, -1, TEX_PLASTER, 7, wallColB); // Nordwand Halle
-    lab522.box(3.4f, 7.93f, 2.45f, 3.4f, 0.04f, 1.7f, makeColor(255, 255, 255), -1, TEX_GRAFFITI535, 0, makeColor(255, 255, 255), 0); // 535 W5.1 Graffiti-Decal hoch an der Nordwand (z 2,45..4,15; u 1,7..5,1 frei neben Werkstatt-Schild/Regal; 2,5 cm vor der Wand)
+    lab522.box(8.8f, 7.93f, 1.55f, 3.4f, 0.04f, 1.7f, makeColor(255, 255, 255), -1, TEX_GRAFFITI535, 0, makeColor(255, 255, 255), 0); // 535 W5.1 Graffiti-Decal Nordwand Ost (z 1,55..3,25 unter der Empore; u 7,1..10,5 frei von Schild/Brett/Regal)
     lab522.wallBox(-14.15f, 0, 0, 0.35f, 16.4f, 6.20f, wallCol, -1, TEX_PLASTER, 7, wallColB); // Westwand
     lab522.wallBox(14.15f, 0, 0, 0.35f, 16.4f, 6.20f, wallCol, -1, TEX_PLASTER, 7, wallColB); // Ostwand
     lab522.wallBox(-7.9f, -8.15f, 0, 12.4f, 0.35f, 6.84f, wallCol, -1, TEX_PLASTER, 7, wallColB); // SE-Wand Westteil (Tuergap -1.7..1.7)
@@ -19920,7 +19920,7 @@ static void buildRoom() {
         for (int pi = 0; pi < 16; pi++) passProp535[pi] = -1;
         float cen0[3] = {0, -10, -5};
         float ax0[3] = {1, 0, 0}, ax1[3] = {0, 1, 0}, ax2[3] = {0, 0, 1};
-        passProp535[0] = appendCpuBox(cen0, ax0, ax1, ax2, 0.145f, 0.045f, 0.10f, 0.0f, makeColor(46, 36, 28)); // Vollbart
+        passProp535[0] = appendCpuBox(cen0, ax0, ax1, ax2, 0.145f, 0.045f, 0.10f, 0.0f, makeColor(30, 24, 18)); // Vollbart
         passProp535[1] = appendCpuBox(cen0, ax0, ax1, ax2, 0.17f, 0.04f, 0.11f, 0.0f, makeColor(32, 26, 22)); // Haar hinten
         passProp535[2] = appendCpuBox(cen0, ax0, ax1, ax2, 0.028f, 0.012f, 0.02f, 0.0f, makeColor(18, 14, 12)); // Auge
         passProp535[3] = appendCpuBox(cen0, ax0, ax1, ax2, 0.028f, 0.012f, 0.02f, 0.0f, makeColor(18, 14, 12)); // Auge
@@ -20171,21 +20171,21 @@ static void posePass535(Npc *n) { // 535 W5.2: Box-Pose wenn Boxen da, sonst Mes
         handRx = X + rx * 0.10f + fx * 0.28f; handRy = Y + ry * 0.10f + fy * 0.28f; handRz = 1.05f;
         handLx = X - rx * 0.33f + fx * 0.08f; handLy = Y - ry * 0.33f + fy * 0.08f; handLz = 0.80f;
     }
-    passSetBox535(passProp535[0], X + fx * 0.175f, Y + fy * 0.175f, 1.50f, rx, ry, 0, fx, fy, 0, 0, 0, 1, 0.145f, 0.045f, 0.10f); // Vollbart
+    passSetBox535(passProp535[0], X + fx * 0.20f, Y + fy * 0.20f, 1.50f, rx, ry, 0, fx, fy, 0, 0, 0, 1, 0.16f, 0.06f, 0.12f); // Vollbart
     passSetBox535(passProp535[1], X - fx * 0.155f, Y - fy * 0.155f, 1.62f, rx, ry, 0, fx, fy, 0, 0, 0, 1, 0.17f, 0.04f, 0.11f); // Haar hinten
-    passSetBox535(passProp535[2], X + fx * 0.165f - rx * 0.065f, Y + fy * 0.165f - ry * 0.065f, 1.60f, rx, ry, 0, fx, fy, 0, 0, 0, 1, 0.028f, 0.012f, 0.02f);
-    passSetBox535(passProp535[3], X + fx * 0.165f + rx * 0.065f, Y + fy * 0.165f + ry * 0.065f, 1.60f, rx, ry, 0, fx, fy, 0, 0, 0, 1, 0.028f, 0.012f, 0.02f);
-    float pcx = handRx + fx * 0.05f, pcy = handRy + fy * 0.05f, pcz = handRz + 0.13f;
+    passSetBox535(passProp535[2], X + fx * 0.19f - rx * 0.065f, Y + fy * 0.19f - ry * 0.065f, 1.60f, rx, ry, 0, fx, fy, 0, 0, 0, 1, 0.035f, 0.015f, 0.025f);
+    passSetBox535(passProp535[3], X + fx * 0.19f + rx * 0.065f, Y + fy * 0.19f + ry * 0.065f, 1.60f, rx, ry, 0, fx, fy, 0, 0, 0, 1, 0.035f, 0.015f, 0.025f);
+    float pcx = handRx + fx * 0.10f, pcy = handRy + fy * 0.10f, pcz = handRz + 0.13f;
     float ca = cosf(0.31f), sa = sinf(0.31f);
     float prx = rx * ca - ry * sa, pry = rx * sa + ry * ca;
     float nrx = fx * ca - fy * sa, nry = fx * sa + fy * ca;
     float plx = rx * ca + ry * sa, ply = -rx * sa + ry * ca;
     float nlx = fx * ca + fy * sa, nly = -fx * sa + fy * ca;
-    float pgRx = pcx + prx * 0.064f, pgRy = pcy + pry * 0.064f;
-    float pgLx = pcx - plx * 0.064f, pgLy = pcy - ply * 0.064f;
-    passSetBox535(passProp535[4], pcx - fx * 0.014f, pcy - fy * 0.014f, pcz, rx, ry, 0, fx, fy, 0, 0, 0, 1, 0.135f, 0.006f, 0.095f);
-    passSetBox535(passProp535[5], pgRx, pgRy, pcz, prx, pry, 0, nrx, nry, 0, 0, 0, 1, 0.062f, 0.008f, 0.088f);
-    passSetBox535(passProp535[6], pgLx, pgLy, pcz, plx, ply, 0, nlx, nly, 0, 0, 0, 1, 0.062f, 0.008f, 0.088f);
+    float pgRx = pcx + prx * 0.078f, pgRy = pcy + pry * 0.078f;
+    float pgLx = pcx - plx * 0.078f, pgLy = pcy - ply * 0.078f;
+    passSetBox535(passProp535[4], pcx - fx * 0.014f, pcy - fy * 0.014f, pcz, rx, ry, 0, fx, fy, 0, 0, 0, 1, 0.16f, 0.006f, 0.115f);
+    passSetBox535(passProp535[5], pgRx, pgRy, pcz, prx, pry, 0, nrx, nry, 0, 0, 0, 1, 0.075f, 0.008f, 0.105f);
+    passSetBox535(passProp535[6], pgLx, pgLy, pcz, plx, ply, 0, nlx, nly, 0, 0, 0, 1, 0.075f, 0.008f, 0.105f);
     for (int li = 0; li < 3; li++) {
         float lz = pcz + 0.05f - 0.032f * (float)li;
         passSetBox535(passProp535[7 + li], pgRx + nrx * 0.010f, pgRy + nry * 0.010f, lz, prx, pry, 0, nrx, nry, 0, 0, 0, 1, 0.045f, 0.004f, 0.008f);
