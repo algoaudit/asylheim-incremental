@@ -37996,7 +37996,17 @@ AppEventHandler(sk::Event e, void *param)
         { int rd = callsSinceRender528; if (rd < 1) rd = 1; if (rd > 4) rd = 4; rdHist528[rd]++; callsSinceRender528 = 0; } // 528: Render-Abstand
         { int fd = fieldsSinceRender528; if (fd < 1) fd = 1; if (fd > 4) fd = 4; fldHist528[fd]++; fieldsSinceRender528 = 0; } // 528-A1: Feldintervall je Bild
         renderFrame();
-        if (dbgFrames < 5 || dbgFrames % 120 == 0) { // 528: dbgFrames zaehlt IDLE-Aufrufe (Baseline-Semantik fuer QA-Harness)
+        // 530a: paritaetsfest genau eine Zeile je angefangenem 120er-Block von
+        // dbgFrames. Gerendert wird nur mit 30/s, gezaehlt wird je IDLE-Aufruf
+        // (60/s); ein Bild mit 3 Feldern dreht die Paritaet um, dann trifft
+        // ein Restvergleich auf 0 an Renders nie zu. Blockwechsel statt
+        // Rest: der erste Render eines neuen Blocks druckt einmal, danach
+        // sperrt lastBlk530 bis zum naechsten Block (bei ~60 Renders je
+        // Block ist sicher einer dabei). Startzeilen (<5) bleiben wie bisher.
+        static int lastBlk530 = -1;
+        int blk530 = dbgFrames / 120;
+        if (dbgFrames < 5 || blk530 != lastBlk530) { // 528: dbgFrames zaehlt IDLE-Aufrufe (Baseline-Semantik fuer QA-Harness)
+            lastBlk530 = blk530;
             float inv = profCnt > 0 ? 1.0f / (294912.0f * (float)profCnt) : 0.0f;
             printf("frame %d tris=%d dropped=%d boxes=%d meshes=%d pkt=%d pkdrop=%d ms_box=%.2f ms_mesh=%.2f ms_pkt=%.2f ms_dma=%.2f ms_tot=%.2f max_ms=%.2f ovf=%d/%d/%d tcUp=%d tcMiss=%d tcSkip=%d tcRes=%d sec=%d,%d vb=%u/%u/%u/%u/%u rd=%u/%u/%u/%u fld=%u/%u/%u/%u ee50=%u ee100=%u p50=%.2f p90=%.2f p99=%.2f\n", dbgFrames,
                    numCpuTris, droppedCpuTris, numCpuBoxes, numCpuMeshes, lastPktUsed, pktDropped,
