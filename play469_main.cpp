@@ -5442,6 +5442,31 @@ static void gambleDenAxes(float yaw, float ax0[3], float ax1[3], float ax2[3]) {
     ax1[0] = -sn; ax1[1] = cs; ax1[2] = 0.0f;
     ax2[0] = 0.0f; ax2[1] = 0.0f; ax2[2] = 1.0f;
 }
+// LAB-f: Parkstellung = gezeigte Stellung an Spot 0 (KUECHE), aber
+// versteckt. Das Spatial-Boot indiziert die Boxen einmalig an der
+// Parkposition; Spot 0 trifft exakt, Spot 1/2 liegen <=17 m daneben
+// (Altort bewies ~26 m Abdeckung). hidden=1 bleibt gesetzt: kein
+// Zeichnen (cpuBoxVisible), keine shape482-Kollision. hideCpuBox
+// rueckt cen auf (0,-20,-20) zurueck, darum nach jedem Verbergen
+// erneut hierher parken statt auf die alte Parkposition.
+static void gambleDenParkBox(int idx) {
+    int ci;
+    float ax0[3], ax1[3], ax2[3];
+    float rdx, rdy;
+    if (idx < 0 || idx >= GAMBLE_DEN_TOTAL_BOXES) return;
+    ci = gambleDenCpu[idx];
+    if (ci < 0 || ci >= numCpuBoxes) return;
+    rdx = gambleDenBaseDx[idx] * kLab522C - gambleDenBaseDy[idx] * kLab522S;
+    rdy = gambleDenBaseDx[idx] * kLab522S + gambleDenBaseDy[idx] * kLab522C;
+    gambleDenAxes(gambleDenBaseYaw[idx] + kLab522A, ax0, ax1, ax2);
+    cpuBoxes[ci].cen[0] = kRoulettePropX[0] + rdx;
+    cpuBoxes[ci].cen[1] = kRoulettePropY[0] + rdy;
+    cpuBoxes[ci].cen[2] = gambleDenBaseDz[idx];
+    cpuBoxes[ci].ax0[0] = ax0[0]; cpuBoxes[ci].ax0[1] = ax0[1]; cpuBoxes[ci].ax0[2] = ax0[2];
+    cpuBoxes[ci].ax1[0] = ax1[0]; cpuBoxes[ci].ax1[1] = ax1[1]; cpuBoxes[ci].ax1[2] = ax1[2];
+    cpuBoxes[ci].ax2[0] = ax2[0]; cpuBoxes[ci].ax2[1] = ax2[1]; cpuBoxes[ci].ax2[2] = ax2[2];
+    cpuBoxes[ci].sec = secIndexOf(cpuBoxes[ci].cen[0], cpuBoxes[ci].cen[1]);
+}
 static int gambleDenAddBox(float dx, float dy, float dz, float yaw,
                            float hx, float hy, float hz,
                            int texTop, int texSide, int r, int g, int b,
@@ -5465,6 +5490,7 @@ static int gambleDenAddBox(float dx, float dy, float dz, float yaw,
     gambleDenBaseDz[idx] = dz;
     gambleDenBaseYaw[idx] = yaw;
     gambleDenBuilt++;
+    gambleDenParkBox(idx); // LAB-f: versteckt an Spot 0 parken (Boot-Gitter)
     return ci;
 }
 // LAB522 (LAB-d H1): Den-Offsets/Yaw sind Altort-lokal; Rotation um
@@ -5494,7 +5520,10 @@ static void gambleDenPlaceBox(int idx, float ox, float oy) {
 }
 static void gambleDenHideAll() {
     int i;
-    for (i = 0; i < gambleDenBuilt; i++) hideCpuBox(gambleDenCpu[i]);
+    for (i = 0; i < gambleDenBuilt; i++) {
+        hideCpuBox(gambleDenCpu[i]);
+        gambleDenParkBox(i); // LAB-f: hidden bleibt, cen zurueck an Spot 0
+    }
     gambleDenVisibleNow = 0;
 }
 static void gambleDenShowSpot(int spot) {
