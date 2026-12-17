@@ -224,7 +224,9 @@ if len(defs) != 85:
         else:
             out_lines539.append("    " + ", ".join("{%d, %d, %d, %d, %d, %d, %d, %d, %d}" % tris539[i] for i in idxs539) + ",")
     assert tri_idx539 == len(tris_old), tri_idx539
-    new_txt539 = txt[:vend + 3] + _vc_block539(vc539) + txt[vend + 3:ti] + "\n".join(out_lines539) + txt[tend + 3:]
+    # VC-Array ans Ende (nach den Defs): alle bestehenden Array-Adressen
+    # bleiben wie in der Referenz (Layout-Fix, s. 539b-Befund im Bericht).
+    new_txt539 = txt[:ti] + "\n".join(out_lines539) + txt[tend + 3:dend + 3] + _vc_block539(vc539) + txt[dend + 3:]
     open(P, "w", encoding="utf-8", newline="").write(new_txt539)
     print("539b-Nur-Bake geschrieben: %d bytes; CR=%d" % (len(new_txt539), new_txt539.count(chr(13))))
     raise SystemExit(0)
@@ -808,7 +810,7 @@ for d in new_defs:
     def_lines.append(f"    {{{d[0]}, {d[1]}, {d[2]}, {d[3]}, {d[4]}, {d[5]}}},")
 defs_block = "static const Ps2MeshDef g_ps2Meshes[MESH_COUNT] = {\n" + "\n".join(def_lines) + "\n};\n"
 
-new_txt = txt[:vi] + verts_block + vc_block539 + txt[vend + 3:ti] + tris_block + txt[tend + 3:di] + defs_block + txt[dend + 3:]
+new_txt = txt[:vi] + verts_block + txt[vend + 3:ti] + tris_block + txt[tend + 3:di] + defs_block + vc_block539 + txt[dend + 3:]
 ENUM_OLD = "    MESH_KNIFE526 = 84,\n    MESH_COUNT = 85"
 ENUM_NEW = ("    MESH_KNIFE526 = 84,\n"
             "    MESH_CAR2_KLEIN_MID = 85,\n"
