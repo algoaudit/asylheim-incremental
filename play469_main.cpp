@@ -9909,11 +9909,11 @@ static void poseViewModels(const float eye[3], const float tgt[3], float elapsed
         if (egoKnife526) {
             CpuMeshInst &pm = cpuMeshes[knifeEgo526];
             float fh526 = sqrtf(F[0] * F[0] + F[1] * F[1]);
-            pm.x = eye[0] + F[0] * (rF + 0.010f) + R[0] * rR + U[0] * (rU - 0.010f);
-            pm.y = eye[1] + F[1] * (rF + 0.010f) + R[1] * rR + U[1] * (rU - 0.010f);
-            pm.z = eye[2] + F[2] * (rF + 0.010f) + R[2] * rR + U[2] * (rU - 0.010f);
-            pm.yaw = atan2f(F[1], F[0]) + 1.570796f - 0.10f; // 526w: Klinge lokales +Y in Blickrichtung
-            pm.pitch = atan2f(F[2], fh526 < 1e-4f ? 1e-4f : fh526) - 0.30f + swingP * 0.80f;
+            pm.x = eye[0] + F[0] * (rF + 0.030f) + R[0] * rR + U[0] * (rU + 0.005f);
+            pm.y = eye[1] + F[1] * (rF + 0.030f) + R[1] * rR + U[1] * (rU + 0.005f);
+            pm.z = eye[2] + F[2] * (rF + 0.030f) + R[2] * rR + U[2] * (rU + 0.005f);
+            pm.yaw = atan2f(F[1], F[0]) + 0.15f; // 526w: Klinge nach vorn, leicht zum Fadenkreuz eingedreht
+            pm.pitch = atan2f(F[2], fh526 < 1e-4f ? 1e-4f : fh526) + 0.12f + swingP * 0.55f; // 526w: Klinge vorn-oben aus der Faust
             pm.roll = 0.0f;
             pm.sx = pm.sy = pm.sz = 1.0f;
             pm.secSt = 0; pm.lodProxy = 0; pm.hidden = 0;
@@ -10035,10 +10035,10 @@ static void poseViewModels(const float eye[3], const float tgt[3], float elapsed
         if (egoMesh526) {
             CpuMeshInst &pm = cpuMeshes[pistolEgo526];
             float fh526 = sqrtf(F[0] * F[0] + F[1] * F[1]);
-            pm.x = eye[0] + F[0] * gF + R[0] * gR + U[0] * gU;
-            pm.y = eye[1] + F[1] * gF + R[1] * gR + U[1] * gU;
-            pm.z = eye[2] + F[2] * gF + R[2] * gR + U[2] * gU;
-            pm.yaw = atan2f(F[1], F[0]) + 1.570796f; // 526w: Lauf lokales +Y in Blickrichtung
+            pm.x = eye[0] + F[0] * (gF + 0.025f) + R[0] * gR + U[0] * (gU + 0.018f);
+            pm.y = eye[1] + F[1] * (gF + 0.025f) + R[1] * gR + U[1] * (gU + 0.018f);
+            pm.z = eye[2] + F[2] * (gF + 0.025f) + R[2] * gR + U[2] * (gU + 0.018f);
+            pm.yaw = atan2f(F[1], F[0]) + 0.21f - aim * 0.07f; // 526w: Lauf nach vorn, leicht zum Fadenkreuz eingedreht
             pm.pitch = atan2f(F[2], fh526 < 1e-4f ? 1e-4f : fh526) + rec * 0.28f - (1.0f - aim) * 0.10f;
             pm.roll = 0.0f;
             pm.sx = pm.sy = pm.sz = 1.0f;
@@ -10088,10 +10088,10 @@ static void poseViewModels(const float eye[3], const float tgt[3], float elapsed
         } else if (vmMuzzleT > 0.0f) { // 526a: Muendungsblitz an der Mesh-Muendung
             float mf = vmMuzzleT / 0.07f;
             if (mf > 1.0f) mf = 1.0f;
-            vmBoxSet(vmCpu[10], eye, F, R, U, gF + 0.175f, gR, gU + 0.095f,
+            vmBoxSet(vmCpu[10], eye, F, R, U, gF + 0.200f, gR, gU + 0.113f,
                      0.026f + 0.045f * mf, 0.018f + 0.032f * mf, 0.018f + 0.032f * mf,
                      makeColor(255, 214, 110), pt, yw, true);
-            vmBoxSet(vmCpu[11], eye, F, R, U, gF + 0.195f, gR, gU + 0.095f,
+            vmBoxSet(vmCpu[11], eye, F, R, U, gF + 0.220f, gR, gU + 0.113f,
                      0.050f + 0.055f * mf, 0.005f, 0.026f + 0.036f * mf,
                      makeColor(255, 242, 196), pt, yw, true);
             if (vmCpu[10] >= 0 && vmCpu[10] < numCpuBoxes) cpuBoxes[vmCpu[10]].glow = 1;
@@ -28575,7 +28575,7 @@ static void updateGame(float dt, float elapsed) {
                     float hx, hy, hz, foreElev;
                     handRightFK526(&mi, aNpc, workNpc, hx, hy, hz, foreElev);
                     pm.x = hx + fx * 0.015f; pm.y = hy + fy * 0.015f; pm.z = hz + 0.005f;
-                    pm.yaw = n->yaw + 1.570796f; // 526w: Lauf lokales +Y in Blickrichtung
+                    pm.yaw = n->yaw;
                     float p = foreElev * 0.55f + 0.38f;
                     if (p > 0.12f) p = 0.12f; else if (p < -0.85f) p = -0.85f;
                     pm.pitch = p; pm.roll = 0.0f;
@@ -32588,7 +32588,7 @@ static void posePistol526() {
     CpuMeshInst &pm = cpuMeshes[pistolMesh526];
     float fwdx = cosf(playerYaw), fwdy = sinf(playerYaw);
     pm.x = hx + fwdx * 0.015f; pm.y = hy + fwdy * 0.015f; pm.z = hz + 0.005f;
-    pm.yaw = playerYaw + 1.570796f; // 526w: Lauf lokales +Y in Blickrichtung
+    pm.yaw = playerYaw;
     if (aiming) {
         float fh = sqrtf(viewFwd[0] * viewFwd[0] + viewFwd[1] * viewFwd[1]);
         pm.pitch = atan2f(viewFwd[2], fh < 1e-4f ? 1e-4f : fh);
@@ -32620,7 +32620,7 @@ static void poseKnife526() {
     CpuMeshInst &pm = cpuMeshes[knifeMesh526];
     float fwdx = cosf(playerYaw), fwdy = sinf(playerYaw);
     pm.x = hx + fwdx * 0.015f; pm.y = hy + fwdy * 0.015f; pm.z = hz + 0.005f;
-    pm.yaw = playerYaw + 1.570796f; // 526w: Klinge lokales +Y in Yaw-Richtung
+    pm.yaw = playerYaw;
     float p = foreElev * 0.85f + 0.30f + swingP * 0.45f;
     if (p > 0.65f) p = 0.65f; else if (p < -1.25f) p = -1.25f;
     pm.pitch = p;
