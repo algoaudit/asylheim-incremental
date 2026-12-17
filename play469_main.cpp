@@ -24596,7 +24596,7 @@ static bool story479Target(float &x,float &y,const char *&label) {
         dorf394TargetFor(dorf394State.stage,&x,&y);
         label = drivingBulli ? "AUSSTEIGEN" :
                 dorf394State.stage == DM394_GO_BANK || dorf394State.stage == DM394_DIALOG_BANK
-                ? "1 BANK ZU FUSS" : "1 HEIMTOR";
+                ? "1 BANK" : "1 HEIMTOR"; // 543 W3.1a: Bank auch fahrbar
     } else if (route479 == 3) return false;
     else if (!drivingBulli || stolenCarIdx >= 0 || !route479) {
         x = stolenCarIdx >= 0 ? savedBulliX : bulliX;
@@ -24686,7 +24686,7 @@ static void dorf394DialogChoose(int choice) { // 394-DORFMISSION
     if (ev == DM394_EV_ACCEPTED) {
         saveCheckpoint();
         luaEvent("bank479",dorf394State.stage,geld);
-        hud486Message("ZU FUSS ZUM BANKFENSTER. 8 MINUTEN",3.5f);
+        hud486Message("ZUM BANKFENSTER. 8 MINUTEN",3.5f); // 543 W3.1a: auch fahrbar
         audioTone(1);
         printf("dorf394 accepted stage=%d timeLeft=%.0f\n",
                dorf394State.stage, (double)dorf394State.timeLeft);
@@ -24696,11 +24696,11 @@ static void dorf394DialogChoose(int choice) { // 394-DORFMISSION
         printf("dorf394 declined stage=%d ruf=%d\n", dorf394State.stage, ruf);
     } else if (ev == DM394_EV_PICKED_CAREFUL) {
         saveCheckpoint(); luaEvent("bank479",dorf394State.stage,dorf394State.choice);
-        hud486Message("GEPRUEFT. ZU FUSS ZUM HEIMTOR",3.5f);
+        hud486Message("GEPRUEFT. ZUM HEIMTOR",3.5f); // 543 W3.1a
         printf("dorf394 picked careful stage=%d\n", dorf394State.stage);
     } else if (ev == DM394_EV_PICKED_QUICK) {
         saveCheckpoint(); luaEvent("bank479",dorf394State.stage,dorf394State.choice);
-        hud486Message("KOPIE. ZU FUSS ZUM HEIMTOR",3.5f);
+        hud486Message("KOPIE. ZUM HEIMTOR",3.5f); // 543 W3.1a
         printf("dorf394 picked quick stage=%d\n", dorf394State.stage);
     } else if (ev == DM394_EV_ABORTED_BANK) {
         showMsg("BERATER: OK - KOMM EINFACH WIEDER", "", "", "",
@@ -24720,20 +24720,12 @@ static void dorf394FrameHook(float dt) { // 394-DORFMISSION je Spielbild
         if (!retry479) story479Drive(dt);
         return;
     }
-    if (drivingBulli) {
-        if (dorf394State.stage==DM394_GO_BANK || dorf394State.stage==DM394_RETURN) {
-            dorf394Init(&dorf394State);
-            hud486Message("ZU FUSS! AUFTRAG AM TOR NEU STARTEN",4.f);
-            luaEvent("bank479",0,geld);
-            saveCheckpoint();
-        }
-        return;
-    }
+    // 543 W3.1a: Bankbrief laeuft auch im Fahrzeug (playerX/Y folgen dem Wagen, s. Fahr-Sync).
     px=playerX; py=playerY;
     ev = dorf394Tick(&dorf394State, dt, px, py, 0, dorf394DoneBit());
     if (ev == DM394_EV_OPEN_HEIM) {
         showMsg("1 DOPPELT GEBUCHT / LEYLAS ZETTEL", "HOL DEN BELEG AM BANKFENSTER.",
-                "ZU FUSS ZURUECK ZUM TOR. 8 MIN.", "", 255, 210, 90, 0.0f, true);
+                "ZURUECK ZUM TOR. 8 MIN.", "", 255, 210, 90, 0.0f, true); // 543 W3.1a
         modalKind = MODAL_DORF394;
         printf("dorf394 open heim dialog stage=%d\n", dorf394State.stage);
     } else if (ev == DM394_EV_OPEN_BANK) {
@@ -37374,7 +37366,7 @@ static void drawHud(qword_t **q) {
                     float rdx480 = tx480 - playerX, rdy480 = ty480 - playerY;
                     const char *tn480 = (dorf394State.stage == DM394_GO_BANK
                                          || dorf394State.stage == DM394_DIALOG_BANK)
-                                            ? "BANK ZU FUSS" : "HEIMTOR";
+                                            ? "BANK" : "HEIMTOR"; // 543 W3.1a
                     int dist480 = (int)(sqrtf(rdx480 * rdx480 + rdy480 * rdy480) + 0.5f);
                     float tl480 = dorf394State.timeLeft;
                     if (tl480 > 0.0f)
