@@ -35059,7 +35059,7 @@ static void initCpuGif(void) {
     if (zVramAddr == 0) printf("WARN zbuffer alloc fehlgeschlagen, Z aus\n");
     // Display config exactly like the working ps2sdk test:
     // librw/compat programming leaves PCSX2 with "No Image".
-    graph_set_mode(GRAPH_MODE_INTERLACED, GRAPH_MODE_NTSC, GRAPH_MODE_FIELD, GRAPH_DISABLE);
+    graph_set_mode(GRAPH_MODE_INTERLACED, GRAPH_MODE_NTSC, GRAPH_MODE_FRAME, GRAPH_DISABLE);
     graph_initialize(fbAddr, 640, 448, GS_PSM_32, 0, 0);
     graph_enable_output();
     // Drawing environment exactly like the ps2sdk graph sample:
