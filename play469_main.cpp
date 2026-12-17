@@ -33416,8 +33416,8 @@ static void vcColors539(CpuTri *ct, const Ps2MeshTri *t, const unsigned char *vc
 // 550: echte Figur (Rocketbox MIT, feat_550.h) - Rigid Skinning, ein Knochen
 // je Vertex (dominanter Knochen). Antrieb ueber Actor481 wie der 388-Gang:
 // phase -> Zykluslage, amp -> Stand/Gehen, run -> Gehen/Laufen-Blende.
-// Spieler LOD0 (1003 Dreiecke). NPCs LOD1 (669) sind vorbereitet, aber aus
-// Budgetgruenden abgeschaltet (Messung 550-on2: +3,4 ms mit NPC-LOD1).
+// Spieler LOD0 nah (<=8 m), sonst LOD1. NPCs abgeschaltet (Messung
+// 550-on2: +3,4 ms mit NPC-LOD1; Spieler immer-LOD0: +2,7 ms, s. Bericht).
 // Liegen/Fallen faellt auf die alte Figur zurueck (Ruckgabe false).
 static void fig550Sample(const short *clip, int frames, float t, int bone,
                          float pos[3], float quat[4]) {
@@ -33461,7 +33461,7 @@ static void fig550MulMat(const float A[12], const float B[12], float C[12]) {
 static bool emitFig550Hook(const CpuMeshInst *m, float vz) {
     bool isPlayer = (playerMeshIdx >= 0 && m == &cpuMeshes[playerMeshIdx]);
     int lod = -1;
-    if (isPlayer) lod = 0;
+    if (isPlayer) lod = (vz <= 8.0f) ? 0 : 1; // nah LOD0, fern LOD1 (Budget)
     else return false; // NPCs in LOD1 erst, wenn das Budget reicht (Folgespur)
     Actor481 *a = actor481((int)(m - cpuMeshes));
     if (!a) return false;
