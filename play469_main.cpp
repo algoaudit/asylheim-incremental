@@ -3809,10 +3809,9 @@ static void downNpcPerson(int idx, const char *why) {
 // Wartende Hinweiszeile zeigen, sobald kein Dialog/Banner mehr offen ist.
 // Wartende Hinweiszeile zeigen, sobald kein Dialog/Banner mehr offen ist.
 // 512: alte Einfach-Warteschlange (pend) zuerst, danach die FIFO-Schlange.
-static void flushPending() {
-    // 544 W3.2a2: Banner nach 30 s ohne Antwort verfallen lassen. Die
-    // Beschwerde bleibt offen (Radar-Marker + R3 am Bewohner); nur
-    // Sticky/Puls gehen weg, die Schlange laeuft weiter.
+// 544 W3.2a2: Banner nach 30 s verfallen lassen (Aufruf je Bild aus
+// updateGame; flushPending allein ist nur ereignisgetrieben).
+static void complaintBannerExpire544() {
     if (msgSticky && !msgModal && complaintBannerSince544 >= 0.0f
         && gameClock - complaintBannerSince544 >= 30.0f) {
         if (complaintCount > 0) {
@@ -3826,6 +3825,9 @@ static void flushPending() {
         fflush(stdout);
         showPill("BESCHWERDE VERFALLEN", "R3 AM BEWOHNER");
     }
+}
+static void flushPending() {
+    complaintBannerExpire544(); // 544 W3.2a2
     if (pendCount > 0 && !msgModal && !msgSticky) {
         H512Msg m;
         int i;
@@ -26128,6 +26130,7 @@ static void updateGame(float dt, float elapsed) {
         msgTtl -= dt;
         if (msgTtl < 0.0f) msgTtl = 0.0f;
     }
+    complaintBannerExpire544(); // 544 W3.2a2: Ablauf im Frame-Takt, danach laeuft die Schlange weiter
     h518dfTick518(dt); // 518df
     {   // 512: naechste FIFO-Meldung zeigen, sobald die Karte abgelaufen ist
         H512Msg m512;
