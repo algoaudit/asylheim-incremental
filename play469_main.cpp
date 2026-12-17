@@ -3829,7 +3829,7 @@ static int taxRufDeltaFor(int paperStatus) { // Chunk 3 (P1-4): -5/-10 statt -3/
 }
 static float playerDirtyTimer = 0.0f; // Roulette-Beschmutzung (Restsekunden, 0 = sauber)
 static float paperWorkRate(bool byCaregiver) {
-    float base = byCaregiver ? 18.0f : 25.0f;
+    float base = byCaregiver ? 18.0f : 35.0f; // 543 W3.2d: Spieler-Papiere 35/s statt 25/s (100er in ~2,9 s); Betreuer unveraendert
     // Tempo-Upgrade wirkt mit; beschmutzt arbeitet der Spieler langsamer.
     float dirtyF = (!byCaregiver && playerDirtyTimer > 0.0f) ? 0.6f : 1.0f;
     return base * (1.0f + 0.35f * (float)upTempoLv) * dirtyF * (byCaregiver ? 1.0f : subChannelFactor(&subSt) * razorChannelFactor(&razorSt)); // SUBSTANCE+RAZOR: nur Spieler-Papiere
@@ -3958,7 +3958,7 @@ static bool comicPenaltyDone = false;
 // EUR, daher wird der Cent-Betrag nur humorvoll angezeigt (0,03 EUR).
 static int cfgPotatoMin = 22;
 static int cfgPotatoMax = 38;
-static float cfgPotatoSek = 4.5f;
+static float cfgPotatoSek = 3.0f; // 543 W3.2d: Kartoffel-Basis 3,0 s statt 4,5 s je Kartoffel (Lua-Builtin/-Skript mitgezogen)
 static int cfgPotatoLohnCent = 3;
 static int cfgPotatoRufSchwelle = 55;
 static int cfgPeelerCost[5] = {45, 95, 190, 360, 650};
@@ -7644,7 +7644,7 @@ static void updateSeminarChannel(float dt, int circlePressed) {
         seminarProg = 0.0f;
         return;
     }
-    seminarProg += dt * speedFactor() * withdrawalFactor() * subCoughFactor() / 1.6f; // SUBSTANCE: Husten pausiert kurz
+    seminarProg += dt * speedFactor() * withdrawalFactor() * subCoughFactor() / 1.0f; // 543 W3.2d: Seminar 1,0 s statt 1,6 s; SUBSTANCE: Husten pausiert kurz
     static float seminarTickT = 0.0f;
     seminarTickT -= dt;
     if (seminarTickT <= 0.0f) { seminarTickT = 0.3f; audioTone(0); }
@@ -21682,7 +21682,7 @@ static const char *kLuaBuiltin =
     "dorf_liefer_kueche=16,dorf_liefer_fahrzeug=24,"
     "upgrade_betten=45,upgrade_tempo=55,upgrade_bot=80,upgrade_qualitaet=65,"
     "telefon_erster_anruf=60,telefon_wiederholung=300,"
-    "kartoffel_min=22,kartoffel_max=38,kartoffel_sek=4.5,kartoffel_lohn_cent=3,"
+    "kartoffel_min=22,kartoffel_max=38,kartoffel_sek=3.0,kartoffel_lohn_cent=3,"
     "kartoffel_ruf_schwelle=55,kartoffel_lv1=45,kartoffel_lv2=95,kartoffel_lv3=190,"
     "kartoffel_lv4=360,kartoffel_lv5=650,eisencode_chance=50,eisencode_sek=300,"
     "eisencode_bonus_geld=35,eisencode_bonus_ruf=6,eisencode_strafe_geld=30,"
@@ -26380,9 +26380,9 @@ static void updateGame(float dt, float elapsed) {
                        | (uint32)sk::PADTRIANGLE | (uint32)sk::PADCIRCLE | (uint32)sk::PADR3);
         }
     }
-    // Stations-Kanal (1,2 s, Tempo-Upgrade wirkt) laeuft vor der Bewegung.
+    // Stations-Kanal (1,0 s seit 543 W3.2d, vorher 1,6 s; Tempo-Upgrade wirkt) laeuft vor der Bewegung.
     if (tagesChannel >= 0) {
-        tagesProg += dt * speedFactor() * withdrawalFactor() * subCoughFactor() / 1.6f; // SUBSTANCE: Husten pausiert kurz
+        tagesProg += dt * speedFactor() * withdrawalFactor() * subCoughFactor() / 1.0f; // 543 W3.2d: Tages-Station 1,0 s statt 1,6 s; SUBSTANCE: Husten pausiert kurz
         static float tagesTickT = 0.0f; // Arbeits-Tick beim Kanal (Hand-Sound)
         tagesTickT -= dt;
         if (tagesTickT <= 0.0f) { tagesTickT = 0.3f; audioTone(0); }
