@@ -1,7 +1,7 @@
 // feat_510.h - Fernsicht Schritt 1 (klein): geformte Traktor-/
 // Anhaenger-Proxys statt Farbklotz, Ultra-Baum ueber 200 m,
-// Fern-Haus-Silhouette (in 510 abgeschaltet, Review H1;
-// Aktivierung in 510c). Nebel/Cull/Far und
+// Fern-Haus-Silhouette (510c: flach, 224-300 m, nur Haeuser).
+// Nebel/Cull/Far und
 // LOD-Dither bleiben Basis (Ausweitung gab Himmelfehler + Kosten,
 // Bisektion s. BERICHT_510). Eingebunden in
 // main_ps2.cpp direkt vor fogFactor(); die Dreiecks-Emitter
@@ -61,26 +61,6 @@ static void feat510Local510(const CpuMeshInst *m, float cy, float sy,
     out[2] = m->z + lz;
 }
 
-// Texturquad (Welt-Ecken) mit Flaechenlicht wie emitPrismTri389.
-static void feat510QuadTex510(const float a[3], const float b[3],
-                              const float c[3], const float d[3],
-                              const float ua[2], const float ub[2],
-                              const float uc[2], const float ud[2],
-                              const float nW[3], int br, int bg, int bb,
-                              float sR, float sG, float sB, int tex) {
-    int r, g, bl;
-    feat510FaceColor(nW, br, bg, bb, sR, sG, sB, &r, &g, &bl);
-    float av[3], bv[3], cv[3], dv[3], nv[3];
-    toView(a, av); toView(b, bv); toView(c, cv); toView(d, dv);
-    nv[0] = nW[0] * viewRight[0] + nW[1] * viewRight[1] + nW[2] * viewRight[2];
-    nv[1] = nW[0] * viewUp[0] + nW[1] * viewUp[1] + nW[2] * viewUp[2];
-    nv[2] = nW[0] * viewFwd[0] + nW[1] * viewFwd[1] + nW[2] * viewFwd[2];
-    float ir510, ig510, ib510;
-    invBase506(br, bg, bb, &ir510, &ig510, &ib510); // 510-Fix3: 497-Signatur
-    pushTriViewTex(av, bv, cv, ua, ub, uc, nv, r, g, bl, tex, br, bg, bb, ir510, ig510, ib510);
-    pushTriViewTex(av, cv, dv, ua, uc, ud, nv, r, g, bl, tex, br, bg, bb, ir510, ig510, ib510);
-}
-
 // Untexturiertes Quad (Welt-Ecken) mit Flaechenlicht.
 static void feat510QuadFlat510(const float a[3], const float b[3],
                                const float c[3], const float d[3],
@@ -125,34 +105,72 @@ static void feat510BoxFlat510(const float ax0[3], const float ax1[3],
     feat510QuadFlat510(c[4], c[6], c[7], c[5], up, br, bg, bb, sR, sG, sB);
 }
 
-// Fernsilhouette fuer Haeuser/Scheune nur ueber 224 m (alt: Cull).
-// Masse wie 475-Fernform minus ~7 cm, aber ohne Oeffnungen und
-// ohne Box-Koerper: Waende zweizeilig mit Sockel, Dach, Giebel.
+// Fernsilhouette fuer Haeuser/Scheune ueber 224 m (510c): flach,
+// untexturiert, nur kameraseitige Flaechen (hoechstens 9 Dreiecke
+// je Haus: 2 Waende, Dachschraenge, Giebel). View-Z je Ecke auf
+// 240 m geklemmt: Projektion (x/z) unveraendert, kFarZ 246 m gilt
+// fuer alles andere weiter; Nebel bei 240 m = Vollnebel (Basis ab
+// 210 m), Silhouette also in Horizontfarbe eingeblendet.
+// Wicklungen nach Review H1 korrigiert: Wand-Quads, Dach 0 und
+// Giebel +X gegenueber der 510-Fassung gedreht (Normale gleich).
+static void emitFarQuad510c(const float a[3], const float b[3],
+                            const float c[3], const float d[3],
+                            const float nW[3], int br, int bg, int bb,
+                            float sR, float sG, float sB) {
+    float nv[3];
+    nv[0] = nW[0] * viewRight[0] + nW[1] * viewRight[1] + nW[2] * viewRight[2];
+    nv[1] = nW[0] * viewUp[0] + nW[1] * viewUp[1] + nW[2] * viewUp[2];
+    nv[2] = nW[0] * viewFwd[0] + nW[1] * viewFwd[1] + nW[2] * viewFwd[2];
+    if (nv[0] * a[0] + nv[1] * a[1] + nv[2] * a[2] >= 0.0f) return; // Rueckseite (wie pushTriView)
+    int r, g, bl;
+    feat510FaceColor(nW, br, bg, bb, sR, sG, sB, &r, &g, &bl);
+    pushTriView(a, b, c, nv, r, g, bl);
+    pushTriView(a, c, d, nv, r, g, bl);
+}
+
+static void emitFarTri510c(const float a[3], const float b[3], const float c[3],
+                           const float nW[3], int br, int bg, int bb,
+                           float sR, float sG, float sB) {
+    float nv[3];
+    nv[0] = nW[0] * viewRight[0] + nW[1] * viewRight[1] + nW[2] * viewRight[2];
+    nv[1] = nW[0] * viewUp[0] + nW[1] * viewUp[1] + nW[2] * viewUp[2];
+    nv[2] = nW[0] * viewFwd[0] + nW[1] * viewFwd[1] + nW[2] * viewFwd[2];
+    if (nv[0] * a[0] + nv[1] * a[1] + nv[2] * a[2] >= 0.0f) return;
+    int r, g, bl;
+    feat510FaceColor(nW, br, bg, bb, sR, sG, sB, &r, &g, &bl);
+    pushTriView(a, b, c, nv, r, g, bl);
+}
+
 static void emitFarHouse510(const CpuMeshInst *m) {
     float hxW, hyW, wallTop, ridgeZ;
-    int wallTex, roofTex, roofR, roofG, roofB, wallR, wallG, wallB;
+    int roofR, roofG, roofB, wallR, wallG, wallB;
     int id = m->meshId;
     if (id == MESH_HOUSE_A) {
         hxW = 3.73f; hyW = 3.02f; wallTop = 2.50f; ridgeZ = 5.02f;
-        wallTex = TEX_PLASTER; roofTex = TEX_ROOF;
         roofR = 96; roofG = 94; roofB = 92; wallR = 206; wallG = 196; wallB = 182;
     } else if (id == MESH_HOUSE_A_HD) {
         hxW = 3.68f; hyW = 2.98f; wallTop = 2.65f; ridgeZ = 4.74f;
-        wallTex = TEX_PLASTER; roofTex = TEX_ROOF;
         roofR = 96; roofG = 94; roofB = 92; wallR = 206; wallG = 196; wallB = 182;
     } else if (id == MESH_HOUSE_B) {
         hxW = 3.66f; hyW = 2.43f; wallTop = 2.95f; ridgeZ = 4.72f;
-        wallTex = TEX_BRICK; roofTex = TEX_METAL;
         roofR = 92; roofG = 94; roofB = 104; wallR = 206; wallG = 196; wallB = 182;
     } else if (id == MESH_HOUSE_B_HD) {
         hxW = 3.61f; hyW = 2.40f; wallTop = 3.08f; ridgeZ = 4.44f;
-        wallTex = TEX_BRICK; roofTex = TEX_METAL;
         roofR = 92; roofG = 94; roofB = 104; wallR = 206; wallG = 196; wallB = 182;
     } else { // MESH_BARN
         hxW = 6.32f; hyW = 3.71f; wallTop = 3.30f; ridgeZ = 5.62f;
-        wallTex = TEX_WOOD; roofTex = TEX_METAL;
         roofR = 88; roofG = 102; roofB = 94; wallR = 150; wallG = 84; wallB = 62;
     }
+    // Harte Obergrenze je Bild (Far-Liste tiefensortiert: naechste
+    // Fernhaeuser zuerst). Reset am Ruecksprung von numCpuTris.
+    static int s_farHouseN510c = 0;
+    static int s_farHouseLast510c = -1;
+    if (numCpuTris < s_farHouseLast510c) s_farHouseN510c = 0;
+    s_farHouseLast510c = numCpuTris;
+    if (s_farHouseN510c >= 24) return;
+    s_farHouseN510c++;
+    if (!(m->sx >= 0.05f && m->sx <= 8.0f && m->sy >= 0.05f && m->sy <= 8.0f &&
+          m->sz >= 0.05f && m->sz <= 8.0f)) return; // 510c-Wache: Fehl-Skale nie emittieren
     float hx = hxW * m->sx, hy = hyW * m->sy;
     float wt = wallTop * m->sz, rz = ridgeZ * m->sz;
     float cy = cosf(m->yaw), sy = sinf(m->yaw);
@@ -166,7 +184,8 @@ static void emitFarHouse510(const CpuMeshInst *m) {
     float sB = tintB * dayLightB * vary;
     int savedCap = s_triSoftCap;
     if (meshIsBuildingSilhouette(id)) s_triSoftCap = kTriBudget;
-    // Ecken: 0..3 Fuss, 4..7 Traufe, 8/9 Firstenden (lokal).
+    // Ecken: 0..3 Fuss, 4..7 Traufe, 8/9 Firstenden (lokal), dann
+    // View-Raum mit Z-Klemme 240 m (s. Kopfkommentar).
     float P[10][3];
     feat510Local510(m, cy, sy, -hx, -hy, 0.0f, P[0]);
     feat510Local510(m, cy, sy, hx, -hy, 0.0f, P[1]);
@@ -178,61 +197,46 @@ static void emitFarHouse510(const CpuMeshInst *m) {
     feat510Local510(m, cy, sy, -hx, hy, wt, P[7]);
     feat510Local510(m, cy, sy, -hx, 0.0f, rz, P[8]);
     feat510Local510(m, cy, sy, hx, 0.0f, rz, P[9]);
+    float V[10][3];
+    for (int i = 0; i < 10; i++) {
+        toView(P[i], V[i]);
+        if (V[i][2] > 240.0f) {
+            float s510c = 240.0f / V[i][2];
+            V[i][0] *= s510c; V[i][1] *= s510c; V[i][2] = 240.0f;
+        } else if (V[i][2] < 1.0f) { s_triSoftCap = savedCap; return; }
+        if (!(V[i][2] >= 20.0f) || fabsf(V[i][0]) > V[i][2] * 1.3f ||
+            fabsf(V[i][1]) > V[i][2] * 1.0f) { s_triSoftCap = savedCap; return; } // 510c-Wache: NaN/Riesen-Ecke
+    }
     float nrm[4][3]; // 0:-Y 1:+X 2:+Y 3:-X (Seitenreihenfolge unten)
     feat510WorldNormal(cy, sy, 0.0f, -1.0f, 0.0f, nrm[0]);
     feat510WorldNormal(cy, sy, 1.0f, 0.0f, 0.0f, nrm[1]);
     feat510WorldNormal(cy, sy, 0.0f, 1.0f, 0.0f, nrm[2]);
     feat510WorldNormal(cy, sy, -1.0f, 0.0f, 0.0f, nrm[3]);
-    // Waende: Sockelzeile (Stein) + Oberwand (Putz/Ziegel/Holz).
-    // Seiten in Umlaufreihenfolge 0(-Y) 1(+X) 2(+Y) 3(-X).
-    static const float k510Uv00[2] = {0.0f, 0.0f};
-    static const float k510Uv10[2] = {1.0f, 0.0f};
-    static const float k510Uv11[2] = {1.0f, 1.0f};
-    static const float k510Uv01[2] = {0.0f, 1.0f};
-    static const float k510UvTop[2] = {0.5f, 1.0f};
+    // Waende einzeilig (H1-Wicklung: P[i1],P[i0],P[top0],P[top1]).
     for (int s = 0; s < 4; s++) {
         int i0 = (s == 0 ? 0 : s == 1 ? 1 : s == 2 ? 2 : 3);
         int i1 = (s == 0 ? 1 : s == 1 ? 2 : s == 2 ? 3 : 0);
-        // Texturquads (510-Fix3, Bisektion): flache Quads liessen
-        // den Himmel dunkel werden; Wand einzeilig wie Fix2.
         int top0 = i0 + 4, top1 = i1 + 4;
-        feat510QuadTex510(P[i0], P[i1], P[top1], P[top0],
-                          k510Uv00, k510Uv10, k510Uv11, k510Uv01,
-                          nrm[s], wallR, wallG, wallB, sR, sG, sB,
-                          wallTex); // 510-Fix3: Wand einzeilig texturiert
+        emitFarQuad510c(V[i1], V[i0], V[top0], V[top1],
+                        nrm[s], wallR, wallG, wallB, sR, sG, sB);
     }
-    // Dachschraegen + Giebel wie emitGable389 (UV/Wicklung).
+    // Dachschraegen: Schraenge 0 gedreht (H1), Schraenge 1 Basis.
     float dzSlope = rz - wt;
     float slopeLen = sqrtf(hy * hy + dzSlope * dzSlope);
     float nSlope[2][3];
     float invS = 1.0f / (slopeLen > 1e-6f ? slopeLen : 1.0f);
     feat510WorldNormal(cy, sy, 0.0f, -dzSlope * invS, hy * invS, nSlope[0]);
     feat510WorldNormal(cy, sy, 0.0f, dzSlope * invS, hy * invS, nSlope[1]);
-    feat510QuadTex510(P[4], P[5], P[9], P[8],
-                      k510Uv00, k510Uv10, k510Uv11, k510Uv01,
-                      nSlope[0], roofR, roofG, roofB, sR, sG, sB, roofTex);
-    feat510QuadTex510(P[7], P[6], P[9], P[8],
-                      k510Uv00, k510Uv10, k510Uv11, k510Uv01,
-                      nSlope[1], roofR, roofG, roofB, sR, sG, sB, roofTex);
-    float giR510, giG510, giB510;
-    invBase506(wallR, wallG, wallB, &giR510, &giG510, &giB510); // 510-Fix3
-    float av[3], bv[3], cv2[3];
-    toView(P[4], av); toView(P[7], bv); toView(P[8], cv2); // 510-Fix3: Giebel mit Textur
-    int gr, gg, gb;
-    feat510FaceColor(nrm[3], wallR, wallG, wallB, sR, sG, sB, &gr, &gg, &gb);
-    float nv[3];
-    nv[0] = nrm[3][0] * viewRight[0] + nrm[3][1] * viewRight[1] + nrm[3][2] * viewRight[2];
-    nv[1] = nrm[3][0] * viewUp[0] + nrm[3][1] * viewUp[1] + nrm[3][2] * viewUp[2];
-    nv[2] = nrm[3][0] * viewFwd[0] + nrm[3][1] * viewFwd[1] + nrm[3][2] * viewFwd[2];
-    pushTriViewTex(av, bv, cv2, k510Uv00, k510Uv10, k510UvTop, nv, gr, gg, gb, wallTex, wallR, wallG, wallB, giR510, giG510, giB510);
-    toView(P[5], av); toView(P[6], bv); toView(P[9], cv2);
-    feat510FaceColor(nrm[1], wallR, wallG, wallB, sR, sG, sB, &gr, &gg, &gb);
-    nv[0] = nrm[1][0] * viewRight[0] + nrm[1][1] * viewRight[1] + nrm[1][2] * viewRight[2];
-    nv[1] = nrm[1][0] * viewUp[0] + nrm[1][1] * viewUp[1] + nrm[1][2] * viewUp[2];
-    nv[2] = nrm[1][0] * viewFwd[0] + nrm[1][1] * viewFwd[1] + nrm[1][2] * viewFwd[2];
-    pushTriViewTex(av, bv, cv2, k510Uv00, k510Uv10, k510UvTop, nv, gr, gg, gb, wallTex, wallR, wallG, wallB, giR510, giG510, giB510);
+    emitFarQuad510c(V[5], V[4], V[8], V[9],
+                    nSlope[0], roofR, roofG, roofB, sR, sG, sB);
+    emitFarQuad510c(V[7], V[6], V[9], V[8],
+                    nSlope[1], roofR, roofG, roofB, sR, sG, sB);
+    // Giebel: -X Basis, +X gedreht (H1).
+    emitFarTri510c(V[4], V[7], V[8], nrm[3], wallR, wallG, wallB, sR, sG, sB);
+    emitFarTri510c(V[6], V[5], V[9], nrm[1], wallR, wallG, wallB, sR, sG, sB);
     s_triSoftCap = savedCap;
 }
+
 
 // Mittlere Karosseriefarbe je Mesh (flaechengewichtet, einmalig).
 static unsigned char s_carAvg510[64][3];
@@ -411,6 +415,7 @@ static void emitMeshProxy510(const CpuMeshInst *m, float vz) {
     if (id == MESH_TRACTOR) { emitFarTractor510(m); return; } // 510: kein Farbklotz-Fallback (514)
     if (id == MESH_TRAILER) { emitFarTrailer510(m); return; } // 510: kein Farbklotz-Fallback (514)
     if (vz > 200.0f && (id == MESH_TREE_OAK || id == MESH_TREE_PINE || id == MESH_TREE_OAK_HD || id == MESH_TREE_PINE_HD)) { emitTreeUltraFar510(m); return; }
+    if (vz > 224.0f && feat510IsFarHouse(id)) { emitFarHouse510(m); return; } // 510c
     emitMeshProxyLod(m);
 }
 
