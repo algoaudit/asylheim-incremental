@@ -158,7 +158,7 @@ def emit_header(path):
     out.append("   (Luminanz-Graurampe, Gen. gen_figur_atlas548.py).")
     out.append("   kFigur548Pal: 16 Grauwerte idx*17 (RGB). kFigur548Idx:")
     out.append("   gepackte 4-Bit-Indizes, Row-major, gerade x = Lo-Nibble.")
-    out.append("   g_figUv548: UV-Texel je Vertex von MESH_CHAR_FULL (283). */")
+    out.append("   g_figUvF548: UV je Vertex von MESH_CHAR_FULL (283), Float 0..1.")
     out.append("#ifndef FIGUR_ATLAS548_EMBEDDED_H")
     out.append("#define FIGUR_ATLAS548_EMBEDDED_H")
     out.append("static const unsigned char kFigur548Pal[48] = {")
@@ -170,9 +170,9 @@ def emit_header(path):
     for r0 in range(0, len(packed), 24):
         out.append("    " + ",".join(str(b) for b in packed[r0:r0+24]) + ",")
     out.append("};")
-    out.append("static const unsigned char g_figUv548[283][2] = {")
+    out.append("static const float g_figUvF548[283][2] = {")
     for i in range(283):
-        out.append(f"    {{{UVF[i][0]},{UVF[i][1]}}}" + ("," if i < 282 else ""))
+        out.append(f"    {{{UVF[i][0] / 128.0!r}f,{UVF[i][1] / 128.0!r}f}}" + ("," if i < 282 else ""))
     out.append("};")
     out.append("#endif")
     open(path, "w", newline="\n").write("\n".join(out) + "\n")

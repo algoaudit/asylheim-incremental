@@ -32938,9 +32938,18 @@ static int s_figTex548 = 0; // 548: texturierte Figuren je Bild (Deckel 3)
 static unsigned char s_figTexState548[MAX_CPU_MESHES]; // 548: Nah-Hysterese je Mesh-Instanz (1 = Textur an)
 static float s_figQ548[2048]; static unsigned int s_figQStamp548[2048]; static unsigned int s_figQEpoch548 = 0; // 548: 1/vz je Vertex, einmal je Emit
 
-static void emitCpuMeshFastBody(const CpuMeshInst *m, float vz); // 357-HAUSBELEG
+static void emitCpuMeshFastBody(const CpuMeshInst *m, float vz, bool figTex548); // 357-HAUSBELEG
 static void emitCpuMeshFast(const CpuMeshInst *m, float vz) { // 357-HAUSBELEG
     int trisVor357 = numCpuTris; // 365-welt: nur emittierte Dreiecke zaehlen
+    bool figTex548 = false; // 548: Nahstufe texturiert (Hysterese 9/11 m, Deckel 3 je Bild; Entscheidung im Wrapper haelt den Body-Loop schlank)
+    if (m->meshId == MESH_CHAR_FULL && g_ps2Meshes[m->meshId].vCount == 283) {
+        int mi548 = (int)(m - cpuMeshes);
+        bool st548 = (mi548 >= 0 && mi548 < MAX_CPU_MESHES) ? (s_figTexState548[mi548] & 1) != 0 : false;
+        figTex548 = st548 ? (vz <= 11.0f) : (vz <= 9.0f);
+        if (figTex548 && s_figTex548 >= 3) figTex548 = false;
+        if (mi548 >= 0 && mi548 < MAX_CPU_MESHES) s_figTexState548[mi548] = figTex548 ? 1 : 0;
+        if (figTex548) { s_figTex548++; if (++s_figQEpoch548 == 0u) { memset(s_figQStamp548, 0, sizeof(s_figQStamp548)); s_figQEpoch548 = 1u; } }
+    }
     int core493=((unsigned int)m>=(unsigned int)cpuMeshes && (unsigned int)m<(unsigned int)(cpuMeshes+PAK_MESH_WIN_START))?s_meshHouse[m-cpuMeshes]:-1;
     if(core493>=0 && kVillageBuildings[core493].typ==4 && vz<=224.0f){ // 510c: Kit nur bis 224 m, darueber Silhouette (528b-Hysterese bleibt unten)
         // 528b: Kit nur bis zur Haus-Volldistanz (46 m wie im Body,
@@ -32958,15 +32967,15 @@ static void emitCpuMeshFast(const CpuMeshInst *m, float vz) { // 357-HAUSBELEG
         // 505 (475-Pfad): Kit nur mit Detailbudget; sonst/verworfen -> Body (Fernform)
         int begin505m=numCpuTris,lost505m=droppedCpuTris;
         if(far528b || numCpuTris>=s_triSoftCap){
-            emitCpuMeshFastBody(m, vz);
+            emitCpuMeshFastBody(m, vz, figTex548);
         }else{
             House493 kit; kit.draw(&kVillageBuildings[core493],core493,-1,0,((m->meshId==MESH_HOUSE_A||m->meshId==MESH_HOUSE_A_HD)?2.65f:3.08f)*m->sz); // 523-A1: Kit-Wandhoehe wie Mesh/Proxy
-            if(droppedCpuTris!=lost505m){ numCpuTris=begin505m; droppedCpuTris=lost505m; emitCpuMeshFastBody(m, vz); } // 475: keine Teilfassade (V22 505-F3)
+            if(droppedCpuTris!=lost505m){ numCpuTris=begin505m; droppedCpuTris=lost505m; emitCpuMeshFastBody(m, vz, figTex548); } // 475: keine Teilfassade (V22 505-F3)
         }
     }else if((unsigned int)m>=(unsigned int)(cpuMeshes+PAK_MESH_WIN_START) && s_meshHouse[m-cpuMeshes]>=0 &&
         (m->meshId==MESH_HOUSE_A||m->meshId==MESH_HOUSE_B||m->meshId==MESH_HOUSE_A_HD||m->meshId==MESH_HOUSE_B_HD||m->meshId==MESH_BARN||m->meshId==MESH_SILO)){
         // 505: PAK-Hausmesh eines zugeordneten typ7-Hauses – Kit zeichnet bereits (Altgeometrie)
-    }else emitCpuMeshFastBody(m, vz);
+    }else emitCpuMeshFastBody(m, vz, figTex548);
     if (numCpuTris <= trisVor357) return; // 365-welt: Verworfenes ist nicht gezeichnet
     if ((unsigned int)m < (unsigned int)cpuMeshes || (unsigned int)m >= (unsigned int)(cpuMeshes + MAX_CPU_MESHES)) return; // Adressvergleich statt Zeiger-Relation
     int slot357 = (int)(m - cpuMeshes);
@@ -33390,7 +33399,7 @@ static void vcColors539(CpuTri *ct, const Ps2MeshTri *t, const unsigned char *vc
         }
     }
 }
-static void emitCpuMeshFastBody(const CpuMeshInst *m, float vz) { // 357-HAUSBELEG: Original-Impl
+static void emitCpuMeshFastBody(const CpuMeshInst *m, float vz, bool figTex548) { // 357-HAUSBELEG: Original-Impl
     int id = m->meshId;
     // 526y W1: Backface-Culling nur fuer die Ego-Pistole aus (Mesh 83
     // ist ein 13-Teile-Verbund; zwischen Schlitten und Rahmen klaffen
@@ -33579,15 +33588,6 @@ static int px474[total474], py474[total474]; // 497-PKTINT: je Vertex einmal
     float scaleB = tintB * dayLightB * objVary;
     float sunK = daySunI * 0.42f;
     const Ps2MeshTri *baseTris = &g_ps2MeshTris[d->tOff];
-    bool figTex548 = false; // 548: Nahstufe texturiert (Spieler + nahe NPCs; Hysterese 9/11 m, Deckel 3 je Bild)
-    if (id == MESH_CHAR_FULL && g_ps2Meshes[id].vCount == 283) {
-        int mi548 = (int)(m - cpuMeshes);
-        bool st548 = (mi548 >= 0 && mi548 < MAX_CPU_MESHES) ? (s_figTexState548[mi548] & 1) != 0 : false;
-        figTex548 = st548 ? (vz <= 11.0f) : (vz <= 9.0f);
-        if (figTex548 && s_figTex548 >= 3) figTex548 = false;
-        if (mi548 >= 0 && mi548 < MAX_CPU_MESHES) s_figTexState548[mi548] = figTex548 ? 1 : 0;
-        if (figTex548) { s_figTex548++; if (++s_figQEpoch548 == 0u) { memset(s_figQStamp548, 0, sizeof(s_figQStamp548)); s_figQEpoch548 = 1u; } }
-    }
     const unsigned char *vcBase539 = ((id >= MESH_CAR2_KLEIN && id <= MESH_CAR2_BW) || (id >= MESH_CAR2_KLEIN_MID && id <= MESH_CAR2_BW_MID) || (id >= MESH_DOOR2_KLEIN_L && id <= MESH_DOOR2_BW_R) || (id >= MESH_DOOR2_LIMO_L_PARK && id <= MESH_DOOR2_BULLI_R_PARK)) ? &g_ps2MeshVertFactors539[g_ps2MeshVertOff539[id]] : 0; // 539b: Kompakt-Faktor je Vertex // 539b: Prelight-Faktor je Mesh (Auto-Meshes inkl. Park-Tueren), Entscheidung vor der Schleife
     if (gait388On && d->tCount == 470) baseTris = fabrics481(m->actor481 & 3, baseTris, d->vOff);
     int vOff = d->vOff;
@@ -33704,18 +33704,16 @@ static int px474[total474], py474[total474]; // 497-PKTINT: je Vertex einmal
                     }
                 }
             }
-            if (figTex548) { // 548: Atlas-UVs + Modulate (cv x128/255; GS rechnet Texel x RGB/128)
+            if (figTex548) { // 548: Atlas-UVs + Modulate (cv>>1 = x128/255; GS rechnet Texel x RGB/128)
                 const int idxs548[3] = {ia, ib, ic};
                 for (int k = 0; k < 3; k++) {
                     int vi548 = idxs548[k];
                     if (s_figQStamp548[vi548] != s_figQEpoch548) { s_figQStamp548[vi548] = s_figQEpoch548; s_figQ548[vi548] = 1.0f / s_meshView[vi548][2]; }
                     float q548 = s_figQ548[vi548];
                     ct->qv[k] = q548;
-                    ct->stv[k][0] = (float)g_figUv548[vi548][0] * (1.0f / 128.0f) * q548;
-                    ct->stv[k][1] = (float)g_figUv548[vi548][1] * (1.0f / 128.0f) * q548;
-                    ct->cv[k][0] = (uint8)((int)ct->cv[k][0] * 128 / 255);
-                    ct->cv[k][1] = (uint8)((int)ct->cv[k][1] * 128 / 255);
-                    ct->cv[k][2] = (uint8)((int)ct->cv[k][2] * 128 / 255);
+                    ct->stv[k][0] = g_figUvF548[vi548][0] * q548;
+                    ct->stv[k][1] = g_figUvF548[vi548][1] * q548;
+                    ct->cv[k][0] >>= 1; ct->cv[k][1] >>= 1; ct->cv[k][2] >>= 1;
                 }
                 ct->tex = TEX_FIGUR548;
             } else ct->tex = -1;
@@ -33725,9 +33723,9 @@ static int px474[total474], py474[total474]; // 497-PKTINT: je Vertex einmal
             nv[1] = NV[1][0] * nx + NV[1][1] * ny + NV[1][2] * nz;
             nv[2] = NV[2][0] * nx + NV[2][1] * ny + NV[2][2] * nz;
             if (figTex548) { // 548: Clip-Dreiecke ebenfalls texturiert (Modulate = Farbe x128/255 ueber Basis 255)
-                float uvA548[2] = {(float)g_figUv548[ia][0] * (1.0f / 128.0f), (float)g_figUv548[ia][1] * (1.0f / 128.0f)};
-                float uvB548[2] = {(float)g_figUv548[ib][0] * (1.0f / 128.0f), (float)g_figUv548[ib][1] * (1.0f / 128.0f)};
-                float uvC548[2] = {(float)g_figUv548[ic][0] * (1.0f / 128.0f), (float)g_figUv548[ic][1] * (1.0f / 128.0f)};
+                float uvA548[2] = {g_figUvF548[ia][0], g_figUvF548[ia][1]};
+                float uvB548[2] = {g_figUvF548[ib][0], g_figUvF548[ib][1]};
+                float uvC548[2] = {g_figUvF548[ic][0], g_figUvF548[ic][1]};
                 pushTriViewTex(s_meshView[ia], s_meshView[ib], s_meshView[ic], uvA548, uvB548, uvC548, nv, r, g, bl, TEX_FIGUR548, 255, 255, 255, (128.0f / 255.0f), (128.0f / 255.0f), (128.0f / 255.0f));
             } else pushTriView(s_meshView[ia], s_meshView[ib], s_meshView[ic], nv, r, g, bl);
             if (egoNoCull526y) { float nv2[3] = {-nv[0], -nv[1], -nv[2]}; pushTriView(s_meshView[ia], s_meshView[ib], s_meshView[ic], nv2, r, g, bl); } // 526y: Clip-Pfad beidseitig (genau eine Seite besteht den Test)
