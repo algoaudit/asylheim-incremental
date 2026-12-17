@@ -472,9 +472,9 @@ static int nb499MarkBuilt = 0;
 static const char *kNb499DestName[NB499_DELIVER_DESTS] = {
     "BANK", "BAUMARKT", "MARKT", "TANK", "SCHULE", "KIRCHE", "BAHNHOF", "PLATZ"};
 static const float kNb499DestX[NB499_DELIVER_DESTS] = {
-    -19.0f, -5.5f, 8.0f, 20.0f, -16.5f, 127.63f, 50.0f, -2.4f}; // 522d2+522d3: SCHULE HES-10 (-16,5/-283), KIRCHE vor NE-Tuer HES-01
+    -19.0f, -5.5f, 8.0f, 20.0f, -16.5f, 127.63f, 320.0f, -2.4f}; // 522d2+522d3+522d4: SCHULE HES-10, KIRCHE HES-01, BAHNHOF HES-03 Zugang West (320,-409)
 static const float kNb499DestY[NB499_DELIVER_DESTS] = {
-    -35.55f, -35.55f, -35.55f, -28.80f, -283.0f, -215.10f, -54.45f, -21.50f}; // 522d2+522d3: s. DestX
+    -35.55f, -35.55f, -35.55f, -28.80f, -283.0f, -215.10f, -409.0f, -21.50f}; // 522d2+522d3+522d4: s. DestX
 // Suedring-Checkpoints aus der 387-Ringtabelle (Indizes 4,8,...,32, Ziel=0).
 static const float kNb499RaceX[NB499_RACE_CP_COUNT] = {
     -95.81f, -101.92f, -135.15f, -200.08f, -206.74f, -188.13f, -165.01f, -150.92f, -122.0f};
@@ -486,11 +486,11 @@ static float kNb499DeliverStartX = 0.0f, kNb499DeliverStartY = 0.0f; // LAB522 (
 static const float kNb499CollectX[NB499_COLLECT_COUNT] = {
     -72.0f, -64.0f, -58.0f, -45.0f, -32.0f, -19.0f, -6.0f, 7.0f, 20.0f, 33.0f, 46.0f, 59.0f, 68.0f,
     -52.0f, -39.0f, -26.0f, -13.0f, 0.0f, 13.0f, 26.0f, 39.0f, 52.0f, 65.0f,
-    0.9f, 0.9f, 0.9f, -4.5f, 128.21f, 129.13f, 50.0f}; // 522d2: Kirchenweg HES-01 (u=14,5/17,0)
+    0.9f, 0.9f, 0.9f, -4.5f, 128.21f, 129.13f, 328.0f}; // 522d2+522d4: Kirchenweg HES-01, Bahnhof HES-03 Westtuer
 static const float kNb499CollectY[NB499_COLLECT_COUNT] = {
     -29.15f, -29.15f, -29.15f, -29.15f, -29.15f, -29.15f, -29.15f, -29.15f, -29.15f, -29.15f, -29.15f, -29.15f, -29.15f,
     -34.95f, -34.95f, -34.95f, -34.95f, -34.95f, -34.95f, -34.95f, -34.95f, -34.95f, -34.95f,
-    -12.0f, -18.0f, -24.0f, -23.0f, -213.61f, -211.28f, -50.0f}; // 522d2: s. CollectX
+    -12.0f, -18.0f, -24.0f, -23.0f, -213.61f, -211.28f, -409.0f}; // 522d2+522d4: s. CollectX
 static void neben499ResetVolatile(void); // Definition vor updateGame
 static void neben499BuildMarkers(void);
 static void neben499Restore(void);       // Checkpoint -> Live (im loadCheckpoint)
@@ -2340,6 +2340,53 @@ static void publish473() {
                 float m=k522d1[r][8];
                 if(u>=k522d1[r][4]-m && u<=k522d1[r][6]+m && v>=k522d1[r][5]-m && v<=k522d1[r][7]+m) { b.hidden=1; break; }
             }
+        }
+    }
+    // 522d4-BAHNHOF: generische PAK-Hauser am Empfangsgebaude Exo
+    // (334.1/-409.5, 12.0x11.9 m, Achse -90,9 Grad: u=(-0.0157,-0.9999))
+    // ausblenden. Mittelpunkt-in-Huelle (|u|<=7.5, |v|<=6.9) ODER
+    // Ecken-Schnitt mit Fussabdruck (+-6.3/+-6.25); nur Schnitt-Faelle
+    // geloggt (PRE522D4-SCHNITT). Bahnsteig (v~7,7) bleibt.
+    for(int i=PAK_BOX_WIN_START;i<PAK_BOX_WIN_START+s_pakStageB408;i++) {
+        CpuBox &b522d4 = cpuBoxes[i];
+        if(b522d4.cen[2] <= 0.2f || b522d4.hx >= 45.0f || b522d4.hy >= 45.0f) continue;
+        float dx522d4 = b522d4.cen[0] - 334.1f, dy522d4 = b522d4.cen[1] + 409.5f;
+        float u522d4 = dx522d4 * -0.0157f + dy522d4 * -0.9999f;
+        float v522d4 = -dx522d4 * -0.9999f + dy522d4 * -0.0157f;
+        if(u522d4 >= -7.5f && u522d4 <= 7.5f && v522d4 >= -6.9f && v522d4 <= 6.9f) { b522d4.hidden = 1; continue; }
+        if(b522d4.hidden) continue;
+        float umin522d4 = 1e9f, umax522d4 = -1e9f, vmin522d4 = 1e9f, vmax522d4 = -1e9f;
+        for(int e522d4 = 0; e522d4 < 4; e522d4++) {
+            float su522d4 = (e522d4 & 1) ? 1.0f : -1.0f, sv522d4 = (e522d4 & 2) ? 1.0f : -1.0f;
+            float cx522d4 = b522d4.cen[0] + su522d4 * b522d4.ax0[0] * b522d4.hx + sv522d4 * b522d4.ax1[0] * b522d4.hy;
+            float cy522d4 = b522d4.cen[1] + su522d4 * b522d4.ax0[1] * b522d4.hx + sv522d4 * b522d4.ax1[1] * b522d4.hy;
+            float ex522d4 = cx522d4 - 334.1f, ey522d4 = cy522d4 + 409.5f;
+            float eu522d4 = ex522d4 * -0.0157f + ey522d4 * -0.9999f;
+            float ev522d4 = -ex522d4 * -0.9999f + ey522d4 * -0.0157f;
+            if(eu522d4 < umin522d4) umin522d4 = eu522d4;
+            if(eu522d4 > umax522d4) umax522d4 = eu522d4;
+            if(ev522d4 < vmin522d4) vmin522d4 = ev522d4;
+            if(ev522d4 > vmax522d4) vmax522d4 = ev522d4;
+        }
+        if(umin522d4 <= 6.3f && umax522d4 >= -6.3f && vmin522d4 <= 6.25f && vmax522d4 >= -6.25f) {
+            b522d4.hidden = 1;
+            printf("PRE522D4-SCHNITT bahnhof idx=%d cen=%.1f,%.1f hx=%.1f hy=%.1f hz=%.1f pat=%d u[%.1f..%.1f] v[%.1f..%.1f]\n",
+                   i, b522d4.cen[0], b522d4.cen[1], b522d4.hx, b522d4.hy, b522d4.hz, b522d4.pattern,
+                   umin522d4, umax522d4, vmin522d4, vmax522d4);
+            fflush(stdout);
+        }
+    }
+    for(int i=PAK_MESH_WIN_START;i<PAK_MESH_WIN_START+s_pakStageM408;i++) {
+        CpuMeshInst &m522d4 = cpuMeshes[i];
+        if(m522d4.hidden || m522d4.z <= 0.2f) continue;
+        float dxm522d4 = m522d4.x - 334.1f, dym522d4 = m522d4.y + 409.5f;
+        float um522d4 = dxm522d4 * -0.0157f + dym522d4 * -0.9999f;
+        float vm522d4 = -dxm522d4 * -0.9999f + dym522d4 * -0.0157f;
+        if(um522d4 >= -7.5f && um522d4 <= 7.5f && vm522d4 >= -6.9f && vm522d4 <= 6.9f) {
+            m522d4.hidden = 1;
+            printf("PRE522D4-SCHNITT mesh idx=%d id=%d x=%.1f y=%.1f z=%.1f\n",
+                   i, (int)m522d4.meshId, m522d4.x, m522d4.y, m522d4.z);
+            fflush(stdout);
         }
     }
     gPakBoxHi=PAK_BOX_WIN_START+s_pakStageB408;
@@ -11250,6 +11297,181 @@ static void buildSport522d3(const VillageBuilding *b) {
     block522d3(-35.7f, -154.8f, 35.3f, 6.0f, 4.0f, 3.56f, wallS, makeColor(150, 80, 64), TEX_PLASTER);
 }
 
+
+// ---- 522d4: KSK/Feuerwehr Hauptstr. 7 (HES-05) + Bahnhof (HES-03/04) ----
+// Gedrehte Boxen wie Frame522d3; Wandkollision orientiert ueber den
+// shape482-Pfad (Pattern 7 + Hausindex: Gate hz>2,0 + s_boxHouse>=0,
+// s. shape482) plus AABB-WallCol (oriented482) fuer die NPC-Grob-
+// kollision. Kleine Teile (Tore/Pfosten <= 4 m) ueber Kachel-
+// Kollision statt WallCol (LAB-h-Lehre: keine kleinen Wandkollisionen
+// an Tueren). Tueren: Luecke + registerDoor. Quellen: LoD2
+// buildings522.json (DENILD7700005EDK/Exo, LGLN CC BY 4.0), OSM
+// landmarks522.json HES-02..05 (ODbL), DOP-Referenzkarte 0,5 m/px.
+struct Frame522d4 {
+    float x, y, c, s;
+    Frame522d4(float X, float Y, float A) : x(X), y(Y), c(cosf(A)), s(sinf(A)) {}
+    void pt(float u, float v, float &ox, float &oy) const {
+        ox = x + c * u - s * v; oy = y + s * u + c * v;
+    }
+    int box(float u, float v, float z, float w, float d, float h, RGBA col,
+            int texTop, int texSide, int pattern, int glow) const {
+        float p[3] = {x + c * u - s * v, y + s * u + c * v, z + h * .5f};
+        float i[3] = {c, s, 0}, j[3] = {-s, c, 0}, k[3] = {0, 0, 1};
+        int n = appendCpuBox(p, i, j, k, w * .5f, d * .5f, h * .5f, 0, col);
+        if (n >= 0) {
+            cpuBoxes[n].texTop = texTop; cpuBoxes[n].texSide = texSide;
+            cpuBoxes[n].pattern = pattern; cpuBoxes[n].glow = glow;
+            if (s_curHouse357 >= 0) s_boxHouse[n] = (short)s_curHouse357;
+        }
+        return n;
+    }
+    void wallCol(float u, float v, float w, float d) const {
+        float px, py; pt(u, v, px, py);
+        float ex = fabsf(c) * w * .5f + fabsf(s) * d * .5f;
+        float ey = fabsf(s) * w * .5f + fabsf(c) * d * .5f;
+        int ci = addWallCol(px, py, ex * 2.0f, ey * 2.0f);
+        if (ci >= 0) oriented482[ci] = 1;
+    }
+    void wall(float u, float v, float w, float d, float h, RGBA col, RGBA colB, int texSide) const {
+        box(u, v, 0, w, d, h, col, -1, texSide, 7, 0);
+        wallCol(u, v, w, d);
+    }
+    void colAt(float u, float v, float w, float d) const {
+        float px, py; pt(u, v, px, py);
+        addCollisionBox(px, py, fabsf(c) * w + fabsf(s) * d,
+                        fabsf(s) * w + fabsf(c) * d);
+    }
+};
+static void buildFeuerwehr522d4(const VillageBuilding *b) {
+    // D4: Feuerwehr am bestehenden 476-KSK-Haus (HES-05, Hauptstr. 7):
+    // zwei rote Tore + Schildband an der SO-Langseite (+u) des
+    // Hauptfluegels (outlets476-Bank: Ursprung (83.837,-284.102),
+    // A=-0.4454; Fluegel u -10,7..10,7, v 0..17,4). KSK-Front (SW)
+    // bleibt frei. LoD2 EDK (22,7x11,5 m, Traufe 4,85 m, First 5,55 m)
+    // ist nur Teilmatch (31 %) des OSM-Polygons (28,8x26,3 m, 64,5 Grad);
+    // Tore an die verbaute Front, keine zweite Huelle. Die alte
+    // Kulisse (feuerwehr-kern) und das alte Tor entfallen (s. unten).
+    (void)b;
+    Frame522d4 f(83.837f, -284.102f, -0.4454f);
+    const float tu = 10.78f;
+    RGBA tor = makeColor(178, 40, 32), torD = makeColor(120, 28, 22);
+    RGBA band = makeColor(238, 240, 236);
+    for (int t = 0; t < 2; t++) {
+        float vv = t == 0 ? 3.5f : 11.0f;
+        f.box(tu, vv, 0, 0.18f, 3.8f, 3.6f, tor, -1, -1, 0, 0); // Torblatt
+        for (int s2 = 0; s2 < 3; s2++)
+            f.box(tu + 0.11f, vv, 0.5f + s2 * 1.05f, 0.04f, 3.6f, 0.12f, torD, -1, -1, 0, 0);
+        f.box(tu + 0.12f, vv, 3.62f, 0.10f, 3.9f, 0.16f, band, -1, -1, 0, 0); // Oberlichtkante
+        f.box(tu + 0.16f, vv, 4.02f, 0.16f, 0.5f, 0.22f, makeColor(255, 80, 60), -1, -1, 0, 1); // Warnleuchte
+        f.colAt(tu, vv, 0.6f, 3.8f); // Tor-Kollision (Kachel statt WallCol)
+    }
+    for (int p2 = 0; p2 < 3; p2++) {
+        float vv = p2 == 0 ? 0.9f : (p2 == 1 ? 7.25f : 13.6f);
+        f.box(tu, vv, 0, 0.42f, 0.55f, 4.0f, makeColor(196, 192, 178), -1, TEX_PLASTER, 7, 0);
+        f.colAt(tu, vv, 0.55f, 0.7f);
+    }
+    f.box(tu + 0.05f, 7.25f, 3.6f, 0.30f, 15.2f, 0.35f, band, -1, -1, 0, 0); // Sturz/Balance
+    f.box(tu + 0.14f, 7.25f, 4.35f, 0.16f, 10.6f, 0.85f, tor, -1, -1, 0, 0); // Schildband FEUERWEHR (rot, kein Text-Slot)
+    f.box(tu + 0.14f, 7.25f - 5.0f, 4.35f, 0.17f, 0.6f, 0.85f, band, -1, -1, 0, 0);
+    f.box(tu + 0.14f, 7.25f + 5.0f, 4.35f, 0.17f, 0.6f, 0.85f, band, -1, -1, 0, 0);
+}
+static void buildBahnhof522d4(const VillageBuilding *b) {
+    // D5: Empfangsgebaude Exo (DENILD7700005Exo) an HES-03:
+    // (334,1,-409,5), 12,0x11,9 m, Achse -90,9 Grad (Laengs N-S),
+    // Traufe 8,21 m (53,580-45,369), First 11,14 m (GableRoof).
+    // Achsen: u laengs (Sued), v quer (Ost zum Gleis). Bahnsteig
+    // HES-04 (OSM-Linie (342,-366..-434), 67,7 m) westlich Gleis,
+    // Haltepunkt HES-02 (345,2,-395,5) als Stele + Wartehalle.
+    const float ANG = -1.5865f;
+    Frame522d4 f(334.1f, -409.5f, ANG);
+    const float W = 12.0f, D = 11.9f, wallH = 8.21f, gap = 1.8f, wt = 0.35f;
+    RGBA wall = makeColor(b->wr, b->wg, b->wb);
+    RGBA wallB = makeColor(b->wr * 84 / 100, b->wg * 84 / 100, b->wb * 84 / 100);
+    RGBA roofA = makeColor(170, 98, 76), roofB = makeColor(146, 82, 64);
+    f.box(0, 0, -0.06f, W, D, 0.08f, makeColor(196, 192, 178), TEX_STONE, -1, 1, 0); // Boden
+    float segW = (W - gap) * 0.5f;
+    // Ostwand (+v, Bahnsteigseite) mit Tuerluecke.
+    f.wall(-gap * 0.5f - segW * 0.5f, D * 0.5f, segW, wt, wallH, wall, wallB, TEX_PLASTER);
+    f.wall(gap * 0.5f + segW * 0.5f, D * 0.5f, segW, wt, wallH, wall, wallB, TEX_PLASTER);
+    f.box(0, D * 0.5f, 2.50f, gap + 0.24f, wt, wallH - 2.50f, wallB, -1, TEX_PLASTER, 0, 0); // Sturz
+    // Westwand (-v, Strassenzugang): offene Luecke ohne Tuerblatt.
+    f.wall(-gap * 0.5f - segW * 0.5f, -D * 0.5f, segW, wt, wallH, wall, wallB, TEX_PLASTER);
+    f.wall(gap * 0.5f + segW * 0.5f, -D * 0.5f, segW, wt, wallH, wall, wallB, TEX_PLASTER);
+    f.box(0, -D * 0.5f, 2.50f, gap + 0.24f, wt, wallH - 2.50f, wallB, -1, TEX_PLASTER, 0, 0);
+    // Giebelwaende N/S (u -/+).
+    f.wall(-W * 0.5f, 0, wt, D, wallH, wall, wallB, TEX_PLASTER);
+    f.wall(W * 0.5f, 0, wt, D, wallH, wall, wallB, TEX_PLASTER);
+    // Fenster warm: Ost/West je zwei, Giebel je eins.
+    for (int s2 = -1; s2 <= 1; s2 += 2) {
+        f.box(-3.2f, s2 * (D * 0.5f + 0.22f), 1.0f, 1.15f, 0.08f, 1.25f, makeColor(255, 196, 105), -1, -1, 0, 1);
+        f.box(3.2f, s2 * (D * 0.5f + 0.22f), 1.0f, 1.15f, 0.08f, 1.25f, makeColor(255, 196, 105), -1, -1, 0, 1);
+        f.box(s2 * (W * 0.5f + 0.22f), 0, 1.0f, 0.08f, 1.15f, 1.25f, makeColor(255, 196, 105), -1, -1, 0, 1);
+    }
+    // Decke + Leuchten.
+    f.box(0, 0, wallH - 0.08f, W - 0.1f, D - 0.1f, 0.10f, makeColor(206, 198, 180), -1, -1, 0, 0);
+    f.box(-2.5f, 0, wallH - 0.33f, 1.7f, 0.55f, 0.10f, makeColor(255, 214, 140), -1, -1, 0, 1);
+    f.box(2.5f, 0, wallH - 0.33f, 1.7f, 0.55f, 0.10f, makeColor(255, 214, 140), -1, -1, 0, 1);
+    // Gestuftes Satteldach, First 11,14 m (Anstieg 2,93 m).
+    float sT = 0.977f;
+    f.box(0, 0, wallH, W + 0.5f, D * 0.82f, sT, roofA, TEX_ROOF, -1, 7, 0);
+    f.box(0, 0, wallH + sT, W + 0.3f, D * 0.58f, sT, roofB, TEX_ROOF, -1, 7, 0);
+    f.box(0, 0, wallH + 2.0f * sT, W + 0.1f, D * 0.34f, sT, roofA, TEX_ROOF, -1, 7, 0);
+    f.box(0, 0, wallH + 3.0f * sT, W + 0.1f, 0.28f, 0.10f, makeColor(96, 82, 70), -1, -1, 0, 0);
+    for (int i = 0; i < 3; i++) {
+        float gw = D - 0.6f - i * 1.6f;
+        f.box(W * 0.5f + 0.12f, 0, wallH + i * sT, 0.2f, gw, sT, wallB, -1, TEX_PLASTER, 0, 0);
+        f.box(-W * 0.5f - 0.12f, 0, wallH + i * sT, 0.2f, gw, sT, wallB, -1, TEX_PLASTER, 0, 0);
+    }
+    // Haupttuer Ost (Bahnsteig): Scharnier u=-gap/2 bei v=+D/2.
+    float hx, hy; f.pt(-gap * 0.5f, D * 0.5f, hx, hy);
+    registerDoor(b->id, hx, hy, f.c, f.s, f.s, -f.c, gap, 2.50f, 0,
+                 makeColor(82, 62, 42), makeColor(255, 196, 105));
+    f.box(0, D * 0.5f + 0.55f, -0.03f, gap + 0.4f, 0.95f, 0.10f, makeColor(150, 146, 136), -1, -1, 0, 0);
+    f.box(0, D * 0.5f + 0.55f, 2.85f, gap + 0.8f, 1.0f, 0.08f, roofB, TEX_ROOF, -1, 0, 0);
+    // Stationsschilder Ost/West (Slot 20 = BAHNHOF HESEPE).
+    for (int s2 = -1; s2 <= 1; s2 += 2) {
+        float vv = s2 * (D * 0.5f + 0.30f);
+        f.box(0, vv, 3.95f, 3.4f, 0.12f, 0.7f, makeColor(238, 240, 236), -1, -1, 0, 0);
+        float sx3, sy3; f.pt(0, s2 * (D * 0.5f + 0.40f), sx3, sy3);
+        addSignQuad(20, sx3, sy3, 4.30f, 2.6f, 0.55f, s2 > 0 ? ANG + 1.57080f : ANG - 1.57080f);
+    }
+    // Innenraum (Slot-7-Muster gedreht): Schalter Ost, Baenke, Fahrplan.
+    f.box(0, D * 0.5f - 1.1f, 0, 6.5f, 0.9f, 1.05f, makeColor(115, 128, 155), TEX_METAL, TEX_METAL, 0, 0);
+    f.colAt(0, D * 0.5f - 1.1f, 6.7f, 1.1f);
+    float bx2, by2; f.pt(-3.2f, 0.5f, bx2, by2);
+    addMeshInst(MESH_BENCH, bx2, by2, 0.0f, ANG, 1.9f, 1.9f, 1.1f, 140, 120, 92, 30.0f);
+    f.colAt(-3.2f, 0.5f, 0.6f, 2.0f);
+    f.pt(3.2f, 0.5f, bx2, by2);
+    addMeshInst(MESH_BENCH, bx2, by2, 0.0f, ANG, 1.9f, 1.9f, 1.1f, 140, 120, 92, 30.0f);
+    f.colAt(3.2f, 0.5f, 0.6f, 2.0f);
+    f.box(0, -D * 0.5f + 0.24f, 0.95f, 3.0f, 0.1f, 1.2f, makeColor(248, 248, 244), -1, -1, 0, 0);
+    f.box(0, D * 0.5f - 0.28f, 2.15f, 0.7f, 0.1f, 0.7f, makeColor(255, 214, 140), -1, -1, 0, 1);
+    // Zugang West: Vorplatz + Weg zur Strasse (DOP-Pfad).
+    f.box(0, -D * 0.5f - 2.8f, -0.06f, 9.0f, 4.5f, 0.10f, makeColor(168, 160, 140), TEX_STONE, -1, 4, 0);
+    Frame522d4 weg(316.0f, -409.3f, -0.12f);
+    weg.box(0, 0, -0.06f, 28.0f, 2.2f, 0.10f, makeColor(168, 160, 140), TEX_STONE, -1, 4, 0);
+    // Bahnsteig HES-04: 67,7 m laengs Gleis, Oberkante 0,75 m.
+    Frame522d4 st(342.0f, -400.3f, -1.578f);
+    st.box(0, 0, -0.02f, 67.7f, 2.6f, 0.77f, makeColor(150, 146, 138), TEX_STONE, -1, 0, 0);
+    st.box(0, 1.02f, 0.75f, 67.7f, 0.35f, 0.03f, makeColor(240, 240, 238), -1, -1, 0, 0);
+    st.box(35.6f, 0, -0.02f, 3.6f, 2.6f, 0.37f, makeColor(150, 146, 138), TEX_STONE, -1, 0, 0); // Rampe Sued
+    // Wartehalle bei HES-02: 4 Pfosten + Dach + Bank (Ersatz p54-alt).
+    for (int i2 = 0; i2 < 4; i2++) {
+        float uu = (i2 & 1) ? 4.5f : -4.5f, vv = (i2 & 2) ? 0.95f : -0.95f;
+        st.box(uu, vv, 0.75f, 0.14f, 0.14f, 2.4f, makeColor(92, 96, 100), -1, -1, 0, 0);
+        st.colAt(uu, vv, 0.3f, 0.3f);
+    }
+    st.box(0, 0, 3.15f, 10.2f, 2.7f, 0.14f, makeColor(116, 122, 134), TEX_ROOF, TEX_METAL, 0, 0);
+    float wx2, wy2; st.pt(0.0f, -0.6f, wx2, wy2);
+    addMeshInst(MESH_BENCH, wx2, wy2, 0.75f, ANG, 1.9f, 1.9f, 1.1f, 165, 140, 105, 58.0f);
+    // Haltepunkt-Stele HES-02 mit Stationsschild beidseitig.
+    addBox(341.0f, -395.5f, 0.75f, 0.12f, 0.12f, 2.6f, makeColor(92, 96, 100));
+    addCollisionBox(341.0f, -395.5f, 0.3f, 0.3f);
+    addBox(341.0f, -395.5f, 2.55f, 0.10f, 1.7f, 0.55f, makeColor(23, 58, 107));
+    addSignQuad(20, 341.06f, -395.5f, 2.83f, 1.5f, 0.32f, 1.57080f);
+    addSignQuad(20, 340.94f, -395.5f, 2.83f, 1.5f, 0.32f, -1.57080f);
+}
+
 static void buildVillageBuilding(const VillageBuilding *b) {
     RGBA wall = makeColor(b->wr, b->wg, b->wb);
     RGBA sign = makeColor(b->sr, b->sg, b->sb);
@@ -11263,6 +11485,7 @@ static void buildVillageBuilding(const VillageBuilding *b) {
         // (Privathaus haus1 gesperrt bis Stufe 1, sonst offen).
         bool isKirche = !strcmp(b->id, "kirche");
         if (!strcmp(b->id, "schule")) { buildSchule522d3(b); return; } // 522d3: gedrehte Huelle HES-10
+        if (!strcmp(b->id, "bahnhof")) { buildBahnhof522d4(b); return; } // 522d4: Empfangsgebaude HES-03 orientiert
         float wallH = isKirche ? 9.5f : (!strcmp(b->id, "haus1") ? 6.8f : (!strcmp(b->id, "schule") ? 7.2f : 5.4f)); // Kirche 9,5 m, Schule 7,2 m, haus1 6,8 m, Bahnhof 5,4 m (Spieler ~1,75 m)
         RGBA roofA = isKirche ? makeColor(84, 90, 104) : makeColor(170, 98, 76);
         RGBA roofB = isKirche ? makeColor(70, 76, 90) : makeColor(146, 82, 64);
@@ -11357,6 +11580,7 @@ static void buildVillageBuilding(const VillageBuilding *b) {
         return;
     }
     if (b->typ == 4) { // Wohnhaus-Kulisse: echtes 3D-Haus (A/B im Wechsel)
+        if (!strcmp(b->id, "feuerwehr")) { buildFeuerwehr522d4(b); return; } // 522d4: Tore/Schild am KSK-Haus HES-05
         if (!strcmp(b->id, "sportheim")) { buildSport522d3(b); return; } // 522d3: Spielfeld HES-12 + Sportheim
         static int houseIdx = 0;
         int hm = (houseIdx++ % 2 == 0) ? MESH_HOUSE_A_HD : MESH_HOUSE_B_HD; // R15 HD-Hauser
@@ -12290,6 +12514,7 @@ static P34State g_p34State;
 static P34Host g_p34Host;
 static int g_p34Enabled = 0;
 static void p34BootHook() {
+    printf("522d4: Bahnhof-Altstand p34 AUS (Neubau HES-03 im Builder)\n"); fflush(stdout); return; // 522d4
     int before = numCpuBoxes;
     if (playerCpuStart >= 0) {
         printf("bahnhof AUS: spieler-block steht schon (start=%d)\n",
@@ -13536,6 +13761,7 @@ static P54State g_p54State;
 static P54Host g_p54Host;
 static int g_p54Enabled = 0;
 static void p54BootHook() {
+    printf("522d4: Bahnsteig-Altstand p54 AUS (Neubau HES-04 im Builder)\n"); fflush(stdout); return; // 522d4
     int before = numCpuBoxes;
     if (playerCpuStart >= 0) {
         printf("bahnhof plattform AUS: spieler-block steht schon (start=%d)\n",
@@ -13832,6 +14058,7 @@ static P58State g_p58State;
 static P58Host g_p58Host;
 static int g_p58Enabled = 0;
 static void p58BootHook() {
+    printf("522d4: Feuerwehr-Uebungshof p58 AUS (Altstand; HES-05 Tore im Builder)\n"); fflush(stdout); return; // 522d4
     int before = numCpuBoxes;
     if (playerCpuStart >= 0) {
         printf("feuer uebungshof AUS: spieler-block steht schon (start=%d)\n",
@@ -15649,16 +15876,16 @@ static const T349Rect t349Rects[] = {
     {0.0f, -68.0f, 130.0f, 1.8f, 0.8f},    // Suedring, Rueck-/Hofgasse oben
     {0.0f, -17.8f, 1.8f, 4.25f, 0.25f},    // Hauptweg Heim
     /*522d2+522d3: alte Kirchenweg-/Schulweg-t349-Rechtecke entfallen*/
-    {50.0f, -45.15f, 1.0f, 9.75f, 0.25f},  // Kirchen-/Schul-/Bahnhofsweg
+    {315.0f, -408.0f, 14.0f, 1.1f, 0.25f},  // 522d4: Bahnhofszugang HES-03 (alt x=50 entfaellt)
     {-15.5f, -18.3f, 12.0f, 0.6f, 0.25f},  { 15.5f, -18.3f, 12.0f, 0.6f, 0.25f},
     {-44.0f, -20.6f, 12.0f, 0.8f, 0.25f},  {-18.5f, -20.6f, 9.5f, 0.8f, 0.25f},
     {19.0f, -20.6f, 17.0f, 0.8f, 0.25f},   { 48.0f, -20.6f, 8.0f, 0.8f, 0.25f},
-    {50.0f, -55.6f, 6.5f, 0.7f, 0.8f},     // Bahnsteig
+    {342.0f, -400.3f, 1.3f, 34.0f, 0.8f},     // 522d4: Bahnsteig HES-04
     {0.0f, -29.2f, 147.0f, 0.6f, 0.25f},   { 0.0f, -34.8f, 147.0f, 0.6f, 0.25f},
     {-42.0f, -18.85f, 14.0f, 0.55f, 0.25f}, {-70.0f, -18.85f, 14.0f, 0.55f, 0.25f},
     {42.0f, -18.85f, 14.0f, 0.55f, 0.25f}, { 70.0f, -18.85f, 14.0f, 0.55f, 0.25f},
     {0.0f, -65.2f, 130.0f, 0.55f, 0.25f},  // Gehwege Haupt/Ring/Suedring
-    {50.0f, -60.5f, 12.0f, 0.75f, 1.2f},   // Gleisbett
+    {346.0f, -400.3f, 1.8f, 34.0f, 1.2f},   // 522d4: Gleisbett HES-03
     {0.0f, 17.0f, 11.0f, 3.0f, 0.8f},      { -26.0f, 4.0f, 3.5f, 10.0f, 0.8f},
     {19.0f, -19.5f, 2.5f, 2.0f, 0.8f},     { 26.0f, -20.0f, 2.5f, 2.0f, 0.8f},
     {17.0f, 9.5f, 4.5f, 1.5f, 0.8f},       { 17.0f, 13.3f, 4.5f, 1.5f, 0.8f},
@@ -18624,9 +18851,7 @@ static void buildVillage() {
     // schilder an den Ortsenden (Ostlandstrasse Ost, Ueffelner West).
     // 522d2+522d3: alter Kirchenweg (40,-39.9) und Schulweg (-47,-27.55) entfallen
     // - neue Wege an HES-01 (buildKirche522d2) und HES-10 (buildSchule522d3)
-    addBoxTex(50.0f, -45.15f, -0.09f, 2.0f, 19.5f, 0.07f, makeColor(168, 160, 140), TEX_STONE, -1); // Bahnhofsweg
-    addBoxPTex(50.0f, -55.6f, -0.02f, 13.0f, 1.4f, 0.30f, makeColor(150, 146, 138), 4, makeColor(122, 118, 110), TEX_STONE, -1); // Bahnsteig
-    addBoxTex(50.0f, -60.5f, -0.06f, 24.0f, 1.5f, 0.05f, makeColor(175, 165, 145), TEX_GRAVEL, -1); // 508 Gleisbett
+    // 522d4: Bahnhofsweg/Bahnsteig/Gleisbett am Kern-Altstand (50,-58) entfallen - Neubau HES-03/04 im Builder
     addBoxTex(50.0f, -60.05f, 0.0f, 24.0f, 0.09f, 0.06f, makeColor(185, 190, 196), TEX_METAL, TEX_METAL); // 508 Schiene Nord
     addBoxTex(50.0f, -60.95f, 0.0f, 24.0f, 0.09f, 0.06f, makeColor(185, 190, 196), TEX_METAL, TEX_METAL); // 508 Schiene Sued
     for (int si2 = 0; si2 < 17; si2++)
@@ -18777,10 +19002,7 @@ static void buildVillage() {
         // Torluecke am Schulweg, Bahnhofsvorplatz mit Bank + Auto.
         // 522d2+522d3: Kirchplatz-Vorhof/Baenke (40,-43.3) und Schulhof alt (-47,-28.1)
         // entfallen (neue Vorplaetze HES-01/HES-10 in den Buildern)
-        addBoxPTex(50.0f, -53.9f, -0.12f, 12.0f, 3.2f, 0.07f, pave, 4, makeColor(138, 130, 112), TEX_STONE, -1);
-        addMeshInst(MESH_BENCH, 46.0f, -53.9f, 0.0f, 0.0f, 1.9f, 1.9f, 1.1f, 165, 140, 105, 58.0f);
-        addCollisionBox(46.0f, -53.9f, 1.7f, 0.5f);
-        makeCar(53.2f, -53.9f, makeColor(150, 90, 70));
+        // 522d4: Bahnhofsvorplatz alt (50,-53,9) mit Bank/Auto entfaellt - Vorplatz HES-03 im Builder
     }
     {   // Vorgaerten: Hecken mit Tuerluecke vor allen Wohnhaus-
         // Kulissen (ausser Kirche/Schule/Bahnhof und der
@@ -18973,24 +19195,14 @@ static void buildVillage() {
         // Strassennamen Alfhausener/Bramscher Strasse, Kleinteile.
         // 522d2+522d3: Dichte2-Kirchplatz (40,-43) und Schulhof alt (-47,-28)
         // am Altstand entfallen (neue Plaetze HES-01/HES-10 in den Buildern)
-        addBoxPTex(50.0f, -53.6f, -0.10f, 16.0f, 4.4f, 0.06f, pave, 4, makeColor(138, 130, 112), TEX_STONE, -1);
-        addMeshInst(MESH_BENCH, 52.5f, -53.9f, 0.0f, 0.0f, 1.9f, 1.9f, 1.1f, 165, 140, 105, 58.0f);
-        addCollisionBox(52.5f, -53.9f, 1.7f, 0.5f);
-        addBoxPTex(34.8f, -53.6f, 0.0f, 0.35f, 3.4f, 0.55f, makeColor(62, 96, 58), 0, makeColor(62, 96, 58), TEX_HEDGE, TEX_HEDGE);
-        addBoxPTex(58.5f, -51.1f, 0.0f, 0.35f, 1.6f, 0.55f, makeColor(62, 96, 58), 0, makeColor(62, 96, 58), TEX_HEDGE, TEX_HEDGE);
-        addCollisionBox(34.8f, -53.6f, 0.5f, 3.4f);
-        addCollisionBox(58.5f, -51.1f, 0.5f, 1.6f);
-        addMeshInst(MESH_TRASH_BIN, 57.8f, -51.9f, 0.0f, 0.0f, 1.4f, 1.4f, 1.3f, 110, 135, 115, 58.0f);
-        addCollisionBox(57.8f, -51.9f, 0.55f, 0.55f);
+        // 522d4: Dichte2-Bahnhofsvorplatz alt (50,-53,6) entfaellt - s. Vorplatz-Alt
         // Felder nur am Ortsrand suedlich der zweiten Reihe.
         addBoxTex(-30.0f, -63.0f, -0.18f, 28.0f, 6.0f, 0.06f, makeColor(124, 112, 78), TEX_GRASS, -1);
         addBoxTex(10.0f, -63.0f, -0.18f, 24.0f, 6.0f, 0.06f, makeColor(124, 112, 78), TEX_GRASS, -1);
         addBoxTex(-90.0f, -63.0f, -0.18f, 28.0f, 6.0f, 0.06f, makeColor(124, 112, 78), TEX_GRASS, -1); // Welt2: Felder Westende
         addBoxTex(90.0f, -63.0f, -0.18f, 24.0f, 6.0f, 0.06f, makeColor(124, 112, 78), TEX_GRASS, -1); // Welt2: Felder Ostende
         // Welt2: Feuerwehrtor (Suedwand) und Sportheim-Fahnenmast (Gehwegrand Ost).
-        addBox(-75.0f, -28.62f, 0.0f, 5.0f, 0.12f, 2.3f, makeColor(178, 40, 32));
-        addBox(-75.0f, -28.62f, 2.3f, 5.4f, 0.14f, 0.25f, makeColor(92, 76, 58));
-        addCollisionBox(-75.0f, -28.6f, 5.2f, 0.5f);
+        // 522d4: Feuerwehrtor alt (-75,-28,6) entfaellt - Tore am KSK-Haus HES-05 im Builder
         addBox(83.0f, -29.2f, 0.0f, 0.14f, 0.14f, 5.2f, makeColor(92, 96, 100));
         addBox(83.7f, -29.2f, 4.9f, 1.5f, 0.08f, 0.06f, makeColor(92, 96, 100));
         addBox(84.2f, -29.2f, 4.35f, 0.9f, 0.05f, 1.0f, makeColor(70, 150, 80));
@@ -26857,7 +27069,7 @@ static void updateGame(float dt, float elapsed) {
                        || (fabsf(playerY + 16.5f) < 2.2f && ((playerX > -58.0f && playerX < -16.0f) || (playerX > 22.0f && playerX < 58.0f))) // Ringstrassen Im Rehhagen
                        || (fabsf(playerY + 53.8f) < 2.0f && playerX > -124.0f && playerX < 124.0f) // Rueckgasse
                        || (fabsf(playerX + 5.0f) < 4.0f && fabsf(playerY + 21.5f) < 4.5f) // Dorfplatz
-                       || (fabsf(playerX - 50.0f) < 6.0f && fabsf(playerY + 58.0f) < 4.5f) // Bahnhofsvorplatz
+                       || (fabsf(playerX - 334.0f) < 7.0f && fabsf(playerY + 409.5f) < 7.0f) // 522d4: Bahnhof HES-03
                        || (fabsf(playerX - 40.0f) < 5.0f && fabsf(playerY + 44.0f) < 4.0f) // Kirchplatz
                        || (playerY > -21.4f && playerY < -19.8f && playerX > -56.0f && playerX < 56.0f) // Gartenweg Nordreihe (Dichte2)
                        || (playerY > -45.2f && playerY < -43.4f && playerX > -66.0f && playerX < 35.0f) // Hofgasse zweite Reihe (Dichte2)
