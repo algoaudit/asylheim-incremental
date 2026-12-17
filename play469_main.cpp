@@ -23329,7 +23329,7 @@ static void updateTrafficWalkers(float dt, float elapsed) {
         else c->speed -= 6.5f * dt; // 351-tempo: vorher 16,0 m/s^2 (Wandbremsung)
         if (c->speed < 0.0f) c->speed = 0.0f;
         if (c->speed > c->maxSpeed && !policePursuit) c->speed = c->maxSpeed;
-        if (c->speed > 8.0f) c->speed = 8.0f; // 351-tempo: harte Kappe 28,8 statt 37,8 km/h
+        if (c->speed > 8.0f && !policePursuit) c->speed = 8.0f; // 351-tempo: harte Kappe 28,8 statt 37,8 km/h; 543 A1: Verfolgung ausgenommen (Ziel 10,0)
         if (blocked && c->speed < 0.8f && c->honkCd <= 0.0f) {
             c->honkCd = 5.0f;
             sfxAt485(8,c->x,c->y);
