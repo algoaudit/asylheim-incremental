@@ -2,7 +2,7 @@
    (Luminanz-Graurampe, Gen. gen_figur_atlas548.py).
    kFigur548Pal: 16 Grauwerte idx*17 (RGB). kFigur548Idx:
    gepackte 4-Bit-Indizes, Row-major, gerade x = Lo-Nibble.
-   g_figUvF548: UV je Vertex von MESH_CHAR_FULL (283), Float 0..1.
+   g_figUvF548: UV je Vertex von MESH_CHAR_FULL (283), Float 0..1. */
 #ifndef FIGUR_ATLAS548_EMBEDDED_H
 #define FIGUR_ATLAS548_EMBEDDED_H
 static const unsigned char kFigur548Pal[48] = {

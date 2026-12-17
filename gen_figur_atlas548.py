@@ -158,7 +158,7 @@ def emit_header(path):
     out.append("   (Luminanz-Graurampe, Gen. gen_figur_atlas548.py).")
     out.append("   kFigur548Pal: 16 Grauwerte idx*17 (RGB). kFigur548Idx:")
     out.append("   gepackte 4-Bit-Indizes, Row-major, gerade x = Lo-Nibble.")
-    out.append("   g_figUvF548: UV je Vertex von MESH_CHAR_FULL (283), Float 0..1.")
+    out.append("   g_figUvF548: UV je Vertex von MESH_CHAR_FULL (283), Float 0..1. */")
     out.append("#ifndef FIGUR_ATLAS548_EMBEDDED_H")
     out.append("#define FIGUR_ATLAS548_EMBEDDED_H")
     out.append("static const unsigned char kFigur548Pal[48] = {")
