@@ -2632,6 +2632,7 @@ static int pumpWall488[2]={-1,-1},pumpFirst488[2],pumpEnd488[2];
 static RGBA paint488[2][7]; // V22 R3-H7: Stuetze mitfassen
 static bool shotgun488,spade488;
 static bool clear488(float,float,float,float,int=-1);
+static bool p504LosExact504(float,float,float,float); // 526b Fwd (Definition unten, unbudgetiert exakt)
 static void react488(int,float,float,float);
 extern int fx500Alive;
 extern int fx500StatSpawn, fx500StatBlast, fx500StatMuzzle, fx500StatImpact;
@@ -2669,6 +2670,10 @@ static int cfgPreisSchlaeger = 40;
 static int baumarktWaffSel = 0;   // 0 = Messer, 1 = Schlaeger (D-Pad horizontal am Baumarkt)
 static float weaponSwingT = 0.0f;
 static float weaponSwingCd = 0.0f;
+// 526b: ausstehender Nahkampf-Schwung (Treffer erst in der Schwungmitte);
+// vor cbtResetLive deklariert, damit Laden den Pending-Timer loescht (H1).
+static float meleePendT526 = 0.0f;
+static int meleePendSlot526 = 0, meleePendKind526 = 0, meleePendQual526 = 1;
 static float vmAimBlend = 0.0f;
 static float vmRecoilT = 0.0f;
 static float vmMuzzleT = 0.0f;   // Muendungsblitz-Zeit nach dem Schuss
@@ -2716,7 +2721,7 @@ static void cbtResetLive() { // Kampf/Shop ruhig (Laden, Bout-Ende, Neustart)
     cbtBoutActive = false; cbtBoutNpc = -1; cbtBoutMode = 0; cbtNpcActT = 0.0f;
     cbtPlayerBleedStacks = 0; cbtPlayerBleedT = 0.0f;
     williShopOpen = false; williSel = CBT_KNIFE;
-    weaponSwingT = 0.0f; weaponSwingCd = 0.0f;
+    weaponSwingT = 0.0f; weaponSwingCd = 0.0f; meleePendT526 = 0.0f; // 526b H1: kein Phantom-Schwung nach Laden
 }
 // ---- Item-Inventar (zweiter Tab im Pause-Panel, START oeffnet):
 // 13 zaehlbare Items. Besen/Knoblauch sind Werkzeuge und bleiben im
@@ -6647,21 +6652,67 @@ static void meleeSwing() {
         audioTone(2);
         return;
     }
-    float viewYaw518r2 = thirdPerson ? h518CamYaw(playerYaw) : playerYaw; // 518a-r2 A1: Nahkampf trifft, was die Kamera sieht (Ego unveraendert)
-    float fx = cosf(viewYaw518r2), fy = sinf(viewYaw518r2);
+    // 526b (Ronnie-Vorlage geprueft, ohne dessen printf): Schwung buchen,
+    // Treffer erst in der Schwungmitte (meleeResolve526/Tick) statt im
+    // Druckframe. Cooldown mindestens 0,26 s.
+    {
+        CbtStrike preview526 = cbtResolveStrike(equippedSlot, kindIdx, cbtStamina, quality, 0.0f, 0, 0);
+        weaponSwingCd = preview526.cooldown < 0.26f ? 0.26f : preview526.cooldown;
+        weaponSwingT = 0.32f;
+        cbtGapT = 0.0f;
+        cbtStamina -= preview526.stamCost;
+        if (cbtStamina < 0.0f) cbtStamina = 0.0f;
+        if (equippedSlot == CBT_TASER)
+            cbtElektroCharge = cbtElectroStep(cbtElektroCharge, 0.0f, 1);
+        float delay526 = 0.12f;
+        if (equippedSlot == CBT_KNIFE) delay526 = kindIdx == CBT_SLASH ? 0.14f : 0.08f;
+        else if (isBox) delay526 = kindIdx == CBT_JAB ? 0.10f : kindIdx == CBT_CROSS ? 0.12f : kindIdx == CBT_HOOK ? 0.15f : 0.18f;
+        else if (equippedSlot == CBT_BAT) delay526 = 0.16f;
+        else if (equippedSlot == CBT_CROWBAR) delay526 = 0.18f;
+        else if (equippedSlot == CBT_TASER) delay526 = 0.06f;
+        meleePendT526 = delay526;
+        meleePendSlot526 = equippedSlot; meleePendKind526 = kindIdx; meleePendQual526 = quality;
+    }
+    return;
+}
+static void meleeResolve526() {
+    int equippedSlot = meleePendSlot526;
+    int kindIdx = meleePendKind526;
+    int quality = meleePendQual526;
+    bool isBox = equippedSlot == CBT_FIST || equippedSlot == CBT_RING;
+    // 526b: Trefferkugel um die Faust statt Kamera-Kegel (518-Kamera-Yaw
+    // wich von der Figuren-/Schlagrichtung ab) und ohne 504-Budget-Defer
+    // (leeres LOS-Budget markierte Ziele als blockiert = Schlag ins Leere).
+    // Reichweiten: Faust Zentrum bis ~1,10 m, Messer bis ~1,30 m (Aufgabe
+    // 0,8-1,0 / 1,0-1,2 m plus Figur-Radius 0,30 m); Header-Reichweite
+    // (1,25-1,55 m) bleibt Schaden-Grenze und wird von der Kugel nie
+    // ueberschritten. Alle stehenden Figuren: Koerperhoehe (Bodenebene).
+    float viewYaw526 = playerYaw;
+    float fx = cosf(viewYaw526), fy = sinf(viewYaw526);
+    bool isKnife526 = equippedSlot == CBT_KNIFE;
+    float fistFwd = isKnife526 ? 0.55f : 0.45f;
+    float fistR = isKnife526 ? 0.45f : 0.35f;
+    float fistX = playerX + fx * fistFwd, fistY = playerY + fy * fistFwd;
     int best = -1;
-    float bestD = 2.1f; // Suchradius; die Waffen-Reichweite entscheidet der Header
+    float bestFd = 1e9f;
     for (int i = 0; i < numNpcs; i++) {
         Npc *n = &npcs[i];
         if (n->offStage || n->dead) continue;
-        if (n->kind == NPC_RESIDENT && !n->joined) continue;
         float dx = n->curX - playerX, dy = n->curY - playerY;
         float d = sqrtf(dx * dx + dy * dy);
-        if (d < 0.3f || d > 2.1f || d >= bestD) continue;
-        if ((dx * fx + dy * fy) / d < 0.35f) continue;   // nur vor dem Spieler
-        if (fabsf(dx*fy-dy*fx)>.52f+.28f*d || !clear488(playerX,playerY,n->curX,n->curY)) continue;
-        bestD = d;
+        if (d < 0.15f || d > 2.2f) continue;
+        if ((dx * fx + dy * fy) / d < 0.25f) continue; // vor der Figur
+        float fdx = n->curX - fistX, fdy = n->curY - fistY;
+        float fd = sqrtf(fdx * fdx + fdy * fdy);
+        if (fd > fistR + 0.30f || fd >= bestFd) continue;
+        if (!p504LosExact504(playerX, playerY, n->curX, n->curY)) continue; // exakt, ohne Budget
+        bestFd = fd;
         best = i;
+    }
+    float bestD = 99.0f;
+    if (best >= 0) {
+        float bdx = npcs[best].curX - playerX, bdy = npcs[best].curY - playerY;
+        bestD = sqrtf(bdx * bdx + bdy * bdy);
     }
     int meleeHunt525 = -1; // 525: synthetische Einsatz-Figur im Nahkampf
     float npcBestD525 = bestD; // 525c: NPC-Distanz getrennt merken (bzw. 2.1 ohne Treffer)
@@ -6674,7 +6725,7 @@ static void meleeSwing() {
         float d=sqrtf(dx*dx+dy*dy);
         if(d<0.3f || d>2.1f || d>=huntBestD525) continue;
         if((dx*fx+dy*fy)/d<0.35f) continue;
-        if(fabsf(dx*fy-dy*fx)>.52f+.28f*d || !clear488(playerX,playerY,hx,hy)) continue;
+        if(fabsf(dx*fy-dy*fx)>.52f+.28f*d || !p504LosExact504(playerX,playerY,hx,hy)) continue; // 526b: exakt wie NPC-Ziele
         meleeHunt525=w; huntBestD525=d;
     }
     // 525c: stehen NPC und Einsatzfigur beide im Kegel, gilt das naehere Ziel
@@ -6685,20 +6736,17 @@ static void meleeSwing() {
     int boutTarget = (cbtBoutActive && best >= 0 && best == cbtBoutNpc) ? 1 : 0;
     int tgtGuard = (boutTarget && npcs[best].boxGuardT > 0.0f) ? 1 : 0;
     int tgtParry = (tgtGuard && npcs[best].boxGuardT > 0.72f) ? 1 : 0;
+    // 526b: 10 cm Bewegungs-Gnade (Ziel trat im Schwung einen Schritt).
     CbtStrike st = cbtResolveStrike(equippedSlot, kindIdx, cbtStamina,
-                                    quality, (best >= 0 || meleeHunt525 >= 0) ? bestD : 99.0f,
+                                    quality, (best >= 0 || meleeHunt525 >= 0) ? (bestD > 0.10f ? bestD - 0.10f : 0.0f) : 99.0f,
                                     tgtGuard, tgtParry);
+    // 526b+V36 (529): nur die Modifikatoren aus V36 uebernehmen.
+    // Die Schwung-Buchung (Cooldown/Stamina/Taser) bleibt in
+    // meleeSwing (preview526); hier nicht doppelt buchen.
     { float whiffP = subWhiffChance(subStageNow()); // SUBSTANCE: Stufe 3 taumelt (20% Whiff), Mut steckt im Schaden
       if (whiffP > 0.0f && !st.whiff && subRollPct(&subSt) < (int)(whiffP * 100.0f)) st.whiff = 1;
       if (!st.whiff) { st.dmg *= subMeleeFactor(&subSt); // RAZOR: ab 3 Schnitten Mut +10% nur Faust/Messer
         if (equippedSlot == CBT_FIST || equippedSlot == CBT_KNIFE) st.dmg *= razorMeleeFactor(&razorSt); } }
-    weaponSwingCd = st.cooldown < 0.26f ? 0.26f : st.cooldown;
-    weaponSwingT = 0.32f;
-    cbtGapT = 0.0f;
-    cbtStamina -= st.stamCost;
-    if (cbtStamina < 0.0f) cbtStamina = 0.0f;
-    if (equippedSlot == CBT_TASER)
-        cbtElektroCharge = cbtElectroStep(cbtElektroCharge, 0.0f, 1);
     if (isBox) {
         if (st.whiff || quality == CBT_Q_LATE) cbtComboIdx = 0;
         else cbtComboIdx++;
@@ -6711,6 +6759,19 @@ static void meleeSwing() {
         fflush(stdout);
         sfxPlay(SFX_STEP); // Schwung ins Leere: leises Wischen
         if (equippedSlot >= 1) mobAdapterProvoke(MOB_KIND_WEAPON, playerX, playerY, 1); // GTA-MOB: Waffe ohne Treffer geschwungen
+        // 526b: Beamte weichen dem Fehlschlag sichtbar zur Seite aus.
+        for (int i = 0; i < numNpcs; i++) {
+            Npc *n = &npcs[i];
+            if (n->offStage || n->dead || !(n->kind == NPC_POLICE || n->kind == NPC_SECURITY)) continue;
+            float dx = n->curX - playerX, dy = n->curY - playerY;
+            float d = sqrtf(dx * dx + dy * dy);
+            if (d < 0.4f || d > 2.2f || (dx * fx + dy * fy) / d < 0.2f) continue;
+            float sgn = (dx * fy - dy * fx) >= 0 ? 1.0f : -1.0f;
+            n->startled = true;
+            n->startleX = n->curX - fy * sgn * 0.7f;
+            n->startleY = n->curY + fx * sgn * 0.7f;
+            break;
+        }
         audioTone(0);
         return;
     }
@@ -6751,6 +6812,7 @@ static void meleeSwing() {
             s->ty += dy / d * push;
         }
         rn->hp -= dmg * 0.5f;
+        rn->atkCd = 0.8f; // 526b: kein sofortiger Gegenschlag im selben Moment
         if (st.hitKind == CBT_HIT_BLUNT || st.hitKind == CBT_HIT_SHARP)
             spawnBlood(rn->curX, rn->curY, 0.14f);
         showMsg(st.hitKind == CBT_HIT_SPARK ? "UNTER STROM GESETZT"
@@ -6801,6 +6863,7 @@ static void meleeSwing() {
         // verbluten/sterben, alle anderen fallen um und stehen spaeter
         // wieder auf. Messer-Blutung stapelt jetzt auf dem Ziel.
         rn->hp -= dmg;
+        rn->atkCd = 0.8f; rn->boxGuardT = 0.0f; // 526b: kein Sofort-Konter, Block gebrochen
         if (equippedSlot == CBT_KNIFE && st.bleedAdd > 0) {
             rn->bleedStacks = cbtBleedAddStacks(rn->bleedStacks, st.bleedAdd);
             rn->bleedT = cbtBleedSecondsForStacks(rn->bleedStacks);
@@ -6856,6 +6919,15 @@ static void meleeSwing() {
     if (hitKind < 0 && equippedSlot >= 1) mobAdapterProvoke(MOB_KIND_WEAPON, playerX, playerY, 1); // GTA-MOB fuchteln
     if (hitKind < 0) sfxPlay(SFX_STEP); // Schwung ins Leere: leises Wischen
     audioTone(0);
+}
+// 526b: Schwungmitten-Tick (einmal je Frame aus updateGame).
+static void meleePendTick526(float dt) {
+    if (meleePendT526 <= 0.0f) return;
+    if (drivingBulli) { meleePendT526 = 0.0f; return; } // 526b W3: kein Phantom im Fahrzeug
+    meleePendT526 -= dt;
+    if (meleePendT526 > 0.0f) return;
+    meleePendT526 = 0.0f;
+    meleeResolve526();
 }
 // Delivery points in the home (SQUARE): workshop bench, kitchen
 // counter, parking car west. Returns true when something delivered.
@@ -25990,6 +26062,7 @@ static void updateGame(float dt, float elapsed) {
     if (actionAnimT > 0.0f) actionAnimT -= dt;
     if (weaponSwingCd > 0.0f) weaponSwingCd -= dt;
     if (weaponSwingT > 0.0f) weaponSwingT -= dt;
+    meleePendTick526(dt); // 526b: Nahkampf-Treffer in der Schwungmitte
     if (hurt488>0) hurt488-=dt;
     if (cool488>0) cool488-=dt;
     for (int p=0;p<2;p++) if (burn488[p]>=0 && burn488[p]<4) burn488[p]+=dt;
