@@ -20850,6 +20850,9 @@ struct MixSfxChan {
     unsigned int stamp;
 };
 #include "p485_mixer.h"
+#include "p495_spu2.h"
+#include "p495_stream.h"
+#include "p495_eemix.h"
 static short audioMixBuf[1024] __attribute__((aligned(64)));
 
 static int audioFeedChunk(const short *buf, int bytes) {
@@ -20891,6 +20894,7 @@ static void audioWorkerMain(void *arg) {
     if (sifLockSema >= 0) WaitSema(sifLockSema);
     int rcSd = sceSifLoadModule("libsd.irx", 0, NULL);
     int rcAu = sceSifLoadModule("audsrv.irx", 0, NULL);
+    g495sndRc = sceSifLoadModule("cdrom0:\\PS2SND.IRX;1", 0, NULL);
     int rcInit = -1;
     if (rcAu >= 0 && rcAu <= 1000) {
         rcInit = audsrv_init();
@@ -20914,7 +20918,7 @@ static void audioWorkerMain(void *arg) {
     fmt.channels = 2;
     int frc = audsrv_set_format(&fmt);
     audsrv_set_volume(MAX_VOLUME);
-    if (!frc) init485();
+    if (!frc) { init485(); init495(); stream495Init(); }
     if (frc != 0) {
         printf("audio format failed rc=%d err=%s\n", frc,
                audsrv_get_error_string());
@@ -20980,7 +20984,9 @@ static void audioWorkerMain(void *arg) {
             if (kind < 0 || kind == SFX_BG) continue;
             if (!optVoiceOn && (kind == 4 || (kind >= 100 && kind < 0x1000000))) continue;
             if (kind & 0x1000000) {
-                place485(kind&255,(kind>>8)&255,(kind>>16)&255);
+                int k495=kind&255;
+                if(spu495Play(k495,(kind>>8)&255,(kind>>16)&255,prio495(k495))<0)
+                    place485(k495,(kind>>8)&255,(kind>>16)&255);
             } else if (kind == 4) {
                 phoneLeft=kTelefonSamples;
                 phonePos=play485(4,92)<0?0:-1;
@@ -21001,7 +21007,11 @@ static void audioWorkerMain(void *arg) {
                 v.src=kVoicePcm+kVoiceClipOff[clip];v.left=kVoiceClipLen[clip];v.priority=pr;
                 audioVoiceSent++;
             } else if(kind<18 && p485data[kind] && kind!=11){
-                if(optVolSfx && play485(kind,optVolSfx*76/100)<0)place485(kind,160,160);
+                if(optVolSfx){
+                    int gv495=optVolSfx*76/100;
+                    if(kind==5||kind==14||kind==15){ if(play485(kind,gv495)<0)place485(kind,160,160); }
+                    else if(spu495Play(kind,gv495,gv495,prio495(kind))<0 && play485(kind,gv495)<0)place485(kind,160,160);
+                }
             } else if (kind >= 0 && kind < 16 && kind != SFX_ENGINE) {
                 int slen = 0;
                 const short *spcm = getCachedTone(kind, &slen);
@@ -21038,8 +21048,9 @@ static void audioWorkerMain(void *arg) {
         }
 
         // Mix 512 stereo frames. Duck radio during dialogue.
-        // R15 Disc-Radio: Senderwechsel/Trackende -> naechsten Track laden
-        {
+        eemixTick495();
+        // R15 Disc-Radio: Senderwechsel/Trackende -> naechsten Track laden (495: nur ohne ADP-Stream)
+        if(!g495skipRadio) {
             int want = (gameState==GS_MENU && gPakTrackCount>0) ? 1 : pakRadioMode;
             if (want >= 1 && want <= 3) {
                 if (!pakAFR) {
@@ -21171,8 +21182,8 @@ static void audioWorkerMain(void *arg) {
                 pakPlaying = false;
             }
         }
-        // R16 Ambiente von Disc: Auswahl nach Wetter/Tageszeit, innen aus
-        {
+        // R16 Ambiente von Disc: Auswahl nach Wetter/Tageszeit, innen aus (495: nur ohne ADP-Stream)
+        if(!g495skipAmb) {
             bool indoors = insideEnterableBuilding(playerX, playerY, 0) ||
                 playerInHall(); // LAB522 B17: Hallenframe statt Altort-Box
             int ambWant = 0;
@@ -21312,6 +21323,7 @@ static void audioWorkerMain(void *arg) {
         else if (bgGainTgt < bgGainCur - 10) bgGainCur -= 10;
         else bgGainCur = bgGainTgt;
         const int bgGain = bgGainCur;
+        radio495SetVolume(bgGainCur);
         engine485(drivingBulli);
         const bool engOn = motor485<0 && drivingBulli && sfxCacheLen[SFX_ENGINE] > 0;
         const int engLen = sfxCacheLen[SFX_ENGINE];
@@ -21329,7 +21341,7 @@ static void audioWorkerMain(void *arg) {
             if (pakPlaying && pakPos < pakLen) { // 350-audio: leeres Streaming-Fenster -> BG-Fallback
                 acc = ((int)pakAudioBuf[pakPos++] * bgGain) >> 8;
             } else {
-                acc = gameState==GS_MENU ? ((int)bgPtr[bgPos] * bgGain) >> 8 : 0;
+                acc = g495radioLive ? 0 : (gameState==GS_MENU ? ((int)bgPtr[bgPos] * bgGain) >> 8 : 0);
                 if (++bgPos >= 8192) {
                     bgPos = 0;
                     bgStep = (bgStep + 1) & 15;
@@ -21356,13 +21368,15 @@ static void audioWorkerMain(void *arg) {
                     acc += ((int)sfxCh[c].pcm[sfxCh[c].pos++] * sfxGain497) >> 16; // 350-audio: SFX-Headroom x0,72 (497: Festkomma statt /10000)
                 }
             }
+            int erl495,err495,eamb495; eemixNext495(&erl495,&err495,&eamb495);
+            acc += (eamb495 * emixAmbGain495) >> 8; // 495d EE-Mix Umgebung (mono)
             int l=0,r=0;
             for(int c=0;c<4;c++)if(space485[c].k){
                 Spatial485 &v=space485[c];int x=v.next();
                 l+=x*v.l;r+=x*v.r;
             }
-            audioMixBuf[i*2]=limit485(acc+((l>>8)*spatialGain485)/100);
-            audioMixBuf[i*2+1]=limit485(acc+((r>>8)*spatialGain485)/100);
+            audioMixBuf[i*2]=limit485(acc+((erl495*bgGain)>>8)+((l>>8)*spatialGain485)/100); // 495d EE-Mix Radio L
+            audioMixBuf[i*2+1]=limit485(acc+((err495*bgGain)>>8)+((r>>8)*spatialGain485)/100); // 495d EE-Mix Radio R
         }
 
         // 3. Gemischten Block an audsrv schicken; kurze 10-ms-Pause fuer Grafik-Vorrang
