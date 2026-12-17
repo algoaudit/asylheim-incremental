@@ -1654,6 +1654,7 @@ static bool s_pakActive408 = false; // 408-STREAM: Episode laeuft (Fenster noch 
 // Separate heads keep live colliders intact until the graphics commit.
 static int dressFirst482, dressEnd482;
 static unsigned char oriented482[MAX_WALL_COLS];
+static unsigned char labWall482[MAX_CPU_BOXES]; // LABH: FrameLab522-Wandboxen, shape482-Ausnahme s.u.
 struct Shape482 { float x,y,c,s,hx,hy; };
 static short next482[MAX_CPU_BOXES+MAX_CPU_MESHES], head482[2][1025];
 static int cell482(float v) { return (int)((v+32768.0f)/32.0f); }
@@ -1665,6 +1666,7 @@ static bool shape482(int slot,Shape482 &w) {
         float z=fabsf(b.ax0[2])*b.hx+fabsf(b.ax1[2])*b.hy+fabsf(b.ax2[2])*b.hz;
         if(b.cen[2]+z<=0.35f || b.cen[2]-z>=1.15f) return false;
         if(slot<PAK_BOX_WIN_START && b.texSide!=TEX_HEDGE &&
+           !labWall482[slot] &&
            !(slot>=dressFirst482 && slot<dressEnd482) &&
            !(b.pattern==3 && b.hz>0.3f && (b.hx<0.16f || b.hy<0.16f)) &&
            !(b.pattern==7 && b.hz>2.0f && s_boxHouse[slot]>=0)) return false;
@@ -19193,7 +19195,8 @@ struct FrameLab522 {
     }
     void wallBox(float u, float v, float z, float w, float d, float h, RGBA col,
                  int texTop, int texSide, int pattern, RGBA colB) const {
-        box(u, v, z, w, d, h, col, texTop, texSide, pattern, colB, 0);
+        int n = box(u, v, z, w, d, h, col, texTop, texSide, pattern, colB, 0);
+        if (n >= 0 && n < MAX_CPU_BOXES) labWall482[n] = 1; // LABH: s_curHouse357 ist hier -1, daher eigene Markierung statt s_boxHouse
         wallCol(u, v, w, d);
     }
     int mesh(int meshId, float u, float v, float z, float yaw,
@@ -19331,8 +19334,10 @@ static void buildRoom() {
     lab522.box(14.15f, 0, 0.0f, 0.42f, 16.5f, 0.14f, wallBaseCol, -1, -1, 0, wallBaseCol, 0);
     lab522.box(-7.9f, -8.15f, 0.0f, 12.5f, 0.42f, 0.14f, wallBaseCol, -1, -1, 0, wallBaseCol, 0);
     lab522.box(7.9f, -8.15f, 0.0f, 12.5f, 0.42f, 0.14f, wallBaseCol, -1, -1, 0, wallBaseCol, 0);
-    lab522.box(-1.8f, -7.9f, 0, 0.18f, 0.18f, 2.55f, woodCol, -1, -1, 0, woodCol, 0);
-    lab522.box(1.8f, -7.9f, 0, 0.18f, 0.18f, 2.55f, woodCol, -1, -1, 0, woodCol, 0);
+    { int nj = lab522.box(-1.8f, -7.9f, 0, 0.18f, 0.18f, 2.55f, woodCol, -1, -1, 0, woodCol, 0);
+      if (nj >= 0 && nj < MAX_CPU_BOXES) labWall482[nj] = 1; } // LABH: Laibung nur ueber CpuBox kollidieren (keine zusaetzliche WallCol)
+    { int nj = lab522.box(1.8f, -7.9f, 0, 0.18f, 0.18f, 2.55f, woodCol, -1, -1, 0, woodCol, 0);
+      if (nj >= 0 && nj < MAX_CPU_BOXES) labWall482[nj] = 1; } // LABH: Laibung nur ueber CpuBox kollidieren (keine zusaetzliche WallCol)
     lab522.box(0, -8.01f, 2.75f, 3.6f, 0.12f, 0.45f, makeColor(138, 59, 46), -1, -1, 6, makeColor(112, 48, 38), 0);
     lab522.box(0, -7.9f, 2.68f, 3.8f, 0.16f, 0.07f, goldCol, -1, -1, 0, goldCol, 0);
     // Sturz ueber der Haupttuer: Wand von 2,55 m bis Huellenoberkante.
