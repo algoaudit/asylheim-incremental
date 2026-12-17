@@ -11444,7 +11444,8 @@ static void buildBahnhof522d4(const VillageBuilding *b) {
         addSignQuad(20, sx3, sy3, 4.30f, 2.6f, 0.55f, s2 > 0 ? ANG + 1.57080f : ANG - 1.57080f);
     }
     // Innenraum (Slot-7-Muster gedreht): Schalter Ost, Baenke, Fahrplan.
-    int sn = f.box(0, D * 0.5f - 1.1f, 0, 6.5f, 0.9f, 1.05f, makeColor(115, 128, 155), TEX_METAL, TEX_METAL, 0, 0);
+    // Schalter an der Nordwand (u=-W/2): Osttuer -> Raummitte -> Westtuer frei.
+    int sn = f.box(-W * 0.5f + 1.1f, 0.8f, 0, 0.9f, 6.5f, 1.05f, makeColor(115, 128, 155), TEX_METAL, TEX_METAL, 0, 0);
     if (sn >= 0) d4Wall482[sn] = 1;
     // Schalter-Kollision markiert (s. wall)
     // Baenke als markierte Boxen (Sitz+Lehne, Kollision ueber shape482).
