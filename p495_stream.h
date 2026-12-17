@@ -3,7 +3,7 @@
 //        Fallback falls ps2snd nicht oeffnet: EE-Ring-Streamer (gleiche Stimmen, EE liest Bloecke).
 // Umgebung: EE-Ring-Streamer auf Kern-1-Stimme 18 (Doppelpuffer = Ring im SPU-RAM; ps2snd kann nur
 //        einen Stream, ein IOP-Compiler fehlt im Tree - DVD-Lesen EE-seitig, Dekodierung durch SPU2).
-// Dateien auf der Disc: R{s}{track:04}.ADP (Radio, 44100 Stereo), A{sender}{track:04}.ADP (Umgebung, 44100 Mono).
+// Dateien auf der Disc (495e): ZR{s}{track:04}.ADP (Radio, 22050 Stereo), ZA{sender}0000.ADP (Umgebung, 22050 Mono).
 // Fehlt eine Datei, greift der alte HPC1-Pfad aus 485 (Integrationssicherheit).
 
 static volatile int g495skipRadio = 0, g495skipAmb = 0;

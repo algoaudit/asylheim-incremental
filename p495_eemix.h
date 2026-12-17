@@ -95,7 +95,7 @@ static void eemixFill495(void) {
             emix495.rpos += got / 32;
         }
     }
-    if (emix495.aplay && emix495.acount < EEMIX_AMB_SAMPLES - 15000) {
+    if (emix495.aplay && emix495.acount < EEMIX_AMB_SAMPLES - 29000) {
         for (int c = 0; c < 2; c++) {
             if (emix495.apos >= emix495.aframes) {
                 fseek(emix495.af, 16, SEEK_SET); emix495.apos = 0; emix495.adec.reset(); g495eemixAmbWraps++;
