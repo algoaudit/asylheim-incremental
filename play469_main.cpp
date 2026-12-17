@@ -11568,9 +11568,9 @@ static void buildBahnhof522d4(const VillageBuilding *b) {
     // Stationsschilder Ost/West (Slot 20 = BAHNHOF HESEPE).
     for (int s2 = -1; s2 <= 1; s2 += 2) {
         float vv = s2 * (D * 0.5f + 0.30f);
-        f.box(0, vv, 3.92f, 4.6f, 0.12f, 0.88f, makeColor(238, 240, 236), -1, -1, 0, 0); // 522e: Schildband groesser
+        f.box(0, vv, 3.84f, 7.4f, 0.12f, 0.78f, makeColor(238, 240, 236), -1, -1, 0, 0); // 522e: Schildband 11:1 wie Zelle 20
         float sx3, sy3; f.pt(0, s2 * (D * 0.5f + 0.40f), sx3, sy3);
-        addSignQuad(20, sx3, sy3, 4.36f, 3.8f, 0.70f, s2 > 0 ? ANG + 1.57080f : ANG - 1.57080f); // 522e
+        addSignQuad(20, sx3, sy3, 4.23f, 6.9f, 0.63f, s2 > 0 ? ANG + 1.57080f : ANG - 1.57080f); // 522e: Zelle waere 11:1 (addSignTextRun)
     }
     // Innenraum (Slot-7-Muster gedreht): Schalter Ost, Baenke, Fahrplan.
     // Schalter an der Nordwand (u=-W/2): Osttuer -> Raummitte -> Westtuer frei.
@@ -11617,9 +11617,9 @@ static void buildBahnhof522d4(const VillageBuilding *b) {
     // Haltepunkt-Stele HES-02 mit Stationsschild beidseitig.
     addBox(341.0f, -395.5f, 0.25f, 0.12f, 0.12f, 2.9f, makeColor(92, 96, 100));
     if (lastCpuBoxIdx >= 0 && lastCpuBoxIdx < MAX_CPU_BOXES) d4Wall482[lastCpuBoxIdx] = 1; // Stele markiert
-    addBox(341.0f, -395.5f, 2.40f, 0.10f, 2.1f, 0.65f, makeColor(23, 58, 107)); // 522e: Stele-Schildtafel groesser
-    addSignQuad(20, 341.06f, -395.5f, 2.72f, 1.9f, 0.45f, 0.0f); // 522e: zur Tafel gedreht (Normalen +-x)
-    addSignQuad(20, 340.94f, -395.5f, 2.72f, 1.9f, 0.45f, 3.14159f); // 522e
+    addBox(341.0f, -395.5f, 2.62f, 0.10f, 3.0f, 0.70f, makeColor(23, 58, 107)); // 522e: Stele-Schildtafel groesser
+    addSignQuad(20, 341.06f, -395.5f, 2.62f, 2.8f, 0.55f, 0.0f); // 522e: zur Tafel gedreht (Normalen +-x)
+    addSignQuad(20, 340.94f, -395.5f, 2.62f, 2.8f, 0.55f, 3.14159f); // 522e
 }
 
 static void buildVillageBuilding(const VillageBuilding *b) {
