@@ -32786,7 +32786,7 @@ static void emitCpuMeshFast(const CpuMeshInst *m, float vz) { // 357-HAUSBELEG
         figTex548 = st548 ? (vz <= 8.5f) : (vz <= 6.5f);
         if (figTex548 && s_figTex548 >= 2) figTex548 = false;
         if (mi548 >= 0 && mi548 < MAX_CPU_MESHES) s_figTexState548[mi548] = figTex548 ? 1 : 0;
-        if (figTex548) { s_figTex548++; if (++s_figQEpoch548 == 0u) { memset(s_figPQ548, 0, sizeof(s_figPQ548)); // 548: Stempel sitzen in der PQ-Struktur s_figQEpoch548 = 1u; } }
+        if (figTex548) { s_figTex548++; if (++s_figQEpoch548 == 0u) { memset(s_figPQ548, 0, sizeof(s_figPQ548)); s_figQEpoch548 = 1u; } } // 548: Stempel sitzen in der PQ-Struktur
     }
     int core493=((unsigned int)m>=(unsigned int)cpuMeshes && (unsigned int)m<(unsigned int)(cpuMeshes+PAK_MESH_WIN_START))?s_meshHouse[m-cpuMeshes]:-1;
     if(core493>=0 && kVillageBuildings[core493].typ==4){
