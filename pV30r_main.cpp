@@ -937,6 +937,7 @@ static void addSignQuad(int slot, float x, float y, float z,
     sq->x = x; sq->y = y; sq->z = z; sq->w = w; sq->h = h; sq->yaw = yaw;
 }
 
+static unsigned char labWall482[MAX_CPU_BOXES]; // LABH: FrameLab522-Wandboxen, shape482-Ausnahme s.u.
 static int appendCpuBox(const float *cen, const float *ax0, const float *ax1,
                         const float *ax2, float hx, float hy, float hz,
                         float czoff, RGBA col) {
@@ -969,6 +970,7 @@ static int appendCpuBox(const float *cen, const float *ax0, const float *ax1,
     b->rad = sqrtf(hx * hx + hy * hy + hz * hz);
     b->sec = secIndexOf(cen[0], cen[1]);
     b->secSt = 0;
+    labWall482[numCpuBoxes] = 0; // LABH-A5: neue Box ohne Wandmarkierung
     lastCpuBoxIdx = numCpuBoxes;
     return numCpuBoxes++;
 }
@@ -1654,7 +1656,7 @@ static bool s_pakActive408 = false; // 408-STREAM: Episode laeuft (Fenster noch 
 // Separate heads keep live colliders intact until the graphics commit.
 static int dressFirst482, dressEnd482;
 static unsigned char oriented482[MAX_WALL_COLS];
-static unsigned char labWall482[MAX_CPU_BOXES]; // LABH: FrameLab522-Wandboxen, shape482-Ausnahme s.u.
+// labWall482: Deklaration steht bei appendCpuBox (LABH-A5)
 struct Shape482 { float x,y,c,s,hx,hy; };
 static short next482[MAX_CPU_BOXES+MAX_CPU_MESHES], head482[2][1025];
 static int cell482(float v) { return (int)((v+32768.0f)/32.0f); }
