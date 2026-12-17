@@ -37544,9 +37544,27 @@ static void renderFrame() {
     lastPktUsed = (int)(q - gifPkt);
     q = draw_finish(q);
     unsigned int profPkt1 = cpu_ticks();
+    // 528d Fix A: Kick nie vor den mittleren Vblank (V1). Ist
+    // die EE-Arbeit vor V1 fertig (VSINT noch 0), auf V1 war-
+    // ten (gleiche SyncV-Pollung wie die Skeleton-Schleife),
+    // sonst sofort kicken. Jedes Bild wird dann ab V2 sicht-
+    // bar und genau 2 Felder lang gezeigt. Die Wartezeit
+    // geht nicht in ms_tot/ms_dma ein (Abzug unten), der
+    // Feldzaehler bleibt unangetastet.
+    unsigned int waitTicks528d = 0;
+    int didWait528d = 0;
+    if (!gsVsint528d()) {
+        unsigned int wT0 = cpu_ticks();
+        sceGsSyncV(0); // wartet auf V1, quittiert VSINT
+        waitTicks528d = cpu_ticks() - wT0;
+        didWait528d = 1;
+        wCount528d++;
+        wTicks528d += waitTicks528d;
+        if (waitTicks528d > wMaxTicks528d) wMaxTicks528d = waitTicks528d;
+    }
     FlushCache(0);
     unsigned int profKick528d = cpu_ticks(); // 528d: Kick-Zeitpunkt (nach FlushCache)
-    unsigned int kickBit528d = gsVsint528d();
+    unsigned int kickBit528d = didWait528d ? 1u : gsVsint528d(); // nach Warten: Kick an V1 = nach V1
     float kickMs528d = (float)(profKick528d - phAnchor528d) * (1.0f / 294912.0f);
     { int bucket528d = kickBit528d ? 1 : 0;
       if (bucket528d) phAfter528d++; else phBefore528d++;
@@ -37571,18 +37589,18 @@ static void renderFrame() {
     { unsigned int doneBit528d = gsVsint528d(); // 528d: Zeichnen ueber Vblank?
       if (!kickBit528d && doneBit528d) phCross528d++;
       float doneMs528d = (float)(profEnd - phAnchor528d) * (1.0f / 294912.0f);
-      if ((int)(kickMs528d / 0.0166833f) != (int)(doneMs528d / 0.0166833f)) phCrossTick528d++; }
+      if ((int)(kickMs528d / 16.6833f) != (int)(doneMs528d / 16.6833f)) phCrossTick528d++; } // 528d: ms-Einheit
     profAccBox += profBox1 - profBox0;
     profAccMesh += profMesh1 - profBox1;
     profAccPkt += profPkt1 - profMesh1;
-    profAccDma += profEnd - profPkt1;
-    { unsigned int dtTot = profEnd - profT0; profAccTot += dtTot; if (dtTot > profMaxTot) profMaxTot = dtTot; }
+    profAccDma += profEnd - profPkt1 - waitTicks528d; // 528d: ohne Wartezeit
+    { unsigned int dtTot = profEnd - profT0 - waitTicks528d; profAccTot += dtTot; if (dtTot > profMaxTot) profMaxTot = dtTot; } // 528d: ms_tot ohne Wartezeit
     profCnt++;
     // Qualitaetsstufe aus diesem Bild fuer die naechsten Bilder:
     // >17,5 ms bei 45 Bildern in Folge = eine Stufe runter,
     // <14,5 ms bei 300 Bildern in Folge = eine Stufe hoch.
     {
-        float msTot = (float)(profEnd - profT0) / 294912.0f;
+        float msTot = (float)(profEnd - profT0 - waitTicks528d) / 294912.0f; // 528d: reine EE-Arbeit
         recordEE528(msTot); // 528: Verteilung der EE-Bildzeit
         if (msTot > 17.0f) {
             s_qualityUnderFrames = 0;
