@@ -29160,7 +29160,7 @@ static void bxFloatBoot497(BxState *st) {
         g_bxCellCy[cell] = minY497 + half497;
         g_bxCellCzMid[cell] = (zlo497 + zhi497) * 0.5f;
         g_bxCellHz[cell] = (zhi497 - zlo497) * 0.5f;
-        g_bxCellLim2[cell] = lim497 * lim497;
+        g_bxCellLim2[cell] = (lim497 + 0.5f) * (lim497 + 0.5f); // 517c-HART1: Radiusgrenze um Reuse-Drift (<=0,5 m) geweitet, einzige Lesestelle in bxCollect497
         g_bxCellMaxDpl[cell] = bxTierMaxD(cmax497) + cmax497 + BX_PLANE_MARGIN;
         g_bxCellNear[cell] = -(cmax497 + BX_PLANE_MARGIN);
         g_bxCellSideX[cell] = 1.27f * cmax497 + BX_PLANE_MARGIN;
@@ -29183,6 +29183,11 @@ static int bxCollect497(BxState *st,
     st->candGridNum = 0;
     st->candLargeNum = 0;
     bxQueryRange(st, camX, camY, &gx0, &gx1, &gy0, &gy1);
+    gx0--; gx1++; gy0--; gy1++; // 517c-HART1: Query-Fenster um 1 Zellring weiten (zellquantisiertes Fenster kann bei Drift <=0,5 m um einen Ring wandern)
+    if (gx0 < 0) gx0 = 0;
+    if (gy0 < 0) gy0 = 0;
+    if (gx1 >= BX_COLS) gx1 = BX_COLS - 1;
+    if (gy1 >= BX_CELLS / BX_COLS) gy1 = BX_CELLS / BX_COLS - 1;
     a2x = rx - 0.7711f * fx; a2y = ry - 0.7711f * fy; a2z = rz - 0.7711f * fz;
     a3x = -rx - 0.7711f * fx; a3y = -ry - 0.7711f * fy; a3z = -rz - 0.7711f * fz;
     a4x = ux - 0.5398f * fx; a4y = uy - 0.5398f * fy; a4z = uz - 0.5398f * fz;
@@ -29211,25 +29216,25 @@ static int bxCollect497(BxState *st,
             ctr = fx * ccx + fy * ccy + fz * ccz;
             ext = (fx < 0.0f ? -fx : fx) * 16.0f + (fy < 0.0f ? -fy : fy) * 16.0f +
                   (fz < 0.0f ? -fz : fz) * hz497;
-            if (ctr + ext < g_bxCellNear[cell]) continue;
-            if (ctr - ext > g_bxCellMaxDpl[cell]) continue;
+            if (ctr + ext < g_bxCellNear[cell] - 2.4f) continue; // 517c: Toleranzrand (s. bxReuse517c)
+            if (ctr - ext > g_bxCellMaxDpl[cell] + 2.4f) continue; // 517c
             // 4. Seiten-Ebenen
             ctr = a2x * ccx + a2y * ccy + a2z * ccz;
             ext = (a2x < 0.0f ? -a2x : a2x) * 16.0f + (a2y < 0.0f ? -a2y : a2y) * 16.0f +
                   (a2z < 0.0f ? -a2z : a2z) * hz497;
-            if (ctr - ext > g_bxCellSideX[cell]) continue;
+            if (ctr - ext > g_bxCellSideX[cell] + 4.3f) continue; // 517c: Toleranzrand
             ctr = a3x * ccx + a3y * ccy + a3z * ccz;
             ext = (a3x < 0.0f ? -a3x : a3x) * 16.0f + (a3y < 0.0f ? -a3y : a3y) * 16.0f +
                   (a3z < 0.0f ? -a3z : a3z) * hz497;
-            if (ctr - ext > g_bxCellSideX[cell]) continue;
+            if (ctr - ext > g_bxCellSideX[cell] + 4.3f) continue; // 517c
             ctr = a4x * ccx + a4y * ccy + a4z * ccz;
             ext = (a4x < 0.0f ? -a4x : a4x) * 16.0f + (a4y < 0.0f ? -a4y : a4y) * 16.0f +
                   (a4z < 0.0f ? -a4z : a4z) * hz497;
-            if (ctr - ext > g_bxCellSideY[cell]) continue;
+            if (ctr - ext > g_bxCellSideY[cell] + 4.3f) continue; // 517c
             ctr = a5x * ccx + a5y * ccy + a5z * ccz;
             ext = (a5x < 0.0f ? -a5x : a5x) * 16.0f + (a5y < 0.0f ? -a5y : a5y) * 16.0f +
                   (a5z < 0.0f ? -a5z : a5z) * hz497;
-            if (ctr - ext > g_bxCellSideY[cell]) continue;
+            if (ctr - ext > g_bxCellSideY[cell] + 4.3f) continue; // 517c
             begin = st->cellStart[cell];
             end = begin + st->cellCount[cell];
             for (k = begin; k < end; k++) {
@@ -29239,13 +29244,13 @@ static int bxCollect497(BxState *st,
                 dy = g_bxProxFy[k] - camY;
                 dz = g_bxProxFz[k] - camZ;
                 vz = dx * fx + dy * fy + dz * fz;
-                if (vz + rad497 < 0.12f - BX_PROX_EPS) continue;
-                if (vz - rad497 > g_bxProxTierD[k] + BX_PROX_EPS) continue;
+                if (vz + rad497 < 0.12f - BX_PROX_EPS - 1.9f) continue; // 517c: Toleranzrand
+                if (vz - rad497 > g_bxProxTierD[k] + BX_PROX_EPS + 1.9f) continue; // 517c
                 vx = dx * rx + dy * ry + dz * rz;
-                if (fabsf(vx) > vz * 0.7711f + rad497 * 1.27f + BX_PROX_SIDE_EPS)
+                if (fabsf(vx) > vz * 0.7711f + rad497 * 1.27f + BX_PROX_SIDE_EPS + 3.4f) // 517c
                     continue;
                 vy = dx * ux + dy * uy + dz * uz;
-                if (fabsf(vy) > vz * 0.5398f + rad497 * 1.14f + BX_PROX_SIDE_EPS)
+                if (fabsf(vy) > vz * 0.5398f + rad497 * 1.14f + BX_PROX_SIDE_EPS + 3.4f) // 517c
                     continue;
                 if (st->candGridNum < BX_MAX_BOXES)
                     st->candGrid[st->candGridNum++] = (unsigned short)k;
@@ -29267,6 +29272,57 @@ static int bxCollect497(BxState *st,
     st->candCam[10] = uy; st->candCam[11] = uz;
     st->candValid = 1;
     return 1;
+}
+
+// 517c: Toleranz-Wiederverwendung der Kandidatenliste statt
+// Neusammlung bei jeder Kamerabewegung. Die Liste stammt aus
+// bxCollect497 mit den dort geweiteten Raendern (Zelle Tiefe
+// +2,4 m / Seite +4,3 m, Box Tiefe +1,9 m / Seite +3,4 m) und
+// enthaelt damit jede Box, die von einer Kamera mit Augen-
+// Drift <= 0,5 m und Achsen-Dot >= 0,99999 (Drehwinkel
+// <= ~0,0055 rad) sichtbar waere. Herleitung: ein Punkt
+// verschiebt sich in View-Koordinaten um <= 0,5 m + L*0,0055
+// (sichtbare Boxen L <= 250 m, Zellenmittelpunkte <= 342 m);
+// der Tiefentest aendert sich um <= diese Verschiebung, der
+// Seitentest um <= Verschiebung*(1+0,7711) bzw. *(1+0,5398).
+// 517c-HART1: auch der Lim2-Radiustest beim Sammeln ist um die
+// Drift (lim+0,5 m, in bxFloatBoot497) und das zellquantisierte
+// Query-Fenster um einen Zellring geweitet; sonstige Tore exakt.
+// Sichtpruefung/Emit je Kandidat bleiben exakt je Bild;
+// die Large-Liste testet der Aufrufer je Bild neu exakt.
+static bool bxReuse517c(const BxState *st,
+                        float camX, float camY, float camZ,
+                        float fx, float fy, float fz,
+                        float rx, float ry, float rz,
+                        float ux, float uy, float uz) {
+    float dx, dy, dz, dot;
+    if (!st || !st->ready || !st->candValid || !g_bxFloatOk) return false;
+    dx = camX - st->candCam[0];
+    dy = camY - st->candCam[1];
+    dz = camZ - st->candCam[2];
+    if (!(dx * dx + dy * dy + dz * dz <= 0.25f)) return false;
+    dot = fx * st->candCam[3] + fy * st->candCam[4] + fz * st->candCam[5];
+    if (!(dot >= 0.99999f)) return false;
+    dot = rx * st->candCam[6] + ry * st->candCam[7] + rz * st->candCam[8];
+    if (!(dot >= 0.99999f)) return false;
+    dot = ux * st->candCam[9] + uy * st->candCam[10] + uz * st->candCam[11];
+    if (!(dot >= 0.99999f)) return false;
+    return true;
+}
+static void bxLargeRebuild517c(BxState *st,
+                               float camX, float camY, float camZ,
+                               float fx, float fy, float fz,
+                               float rx, float ry, float rz,
+                               float ux, float uy, float uz) {
+    int k;
+    st->candLargeNum = 0;
+    for (k = 0; k < st->numLarge; k++) {
+        if (!bxLargeVisible(st, k, camX, camY, camZ,
+                            fx, fy, fz, rx, ry, rz, ux, uy, uz))
+            continue;
+        if (st->candLargeNum < BX_MAX_LARGE)
+            st->candLarge[st->candLargeNum++] = (unsigned short)k;
+    }
 }
 
 static BxState g_bxState;
@@ -36807,11 +36863,22 @@ static void renderFrame() {
         }
         if (g_bxState.ready) { // GTA-PS2-BOX-SPATIAL-TURBO HOOK: Raumgitter v3 plus Kandidaten-Cache (bxCollectCandidates/bxCacheMatches): bei identischer Kamera (stationaerer Messfall) Zell-/Prox-/Large-Tests aus der Liste spielen statt wiederholen; danach unveraendert cpuBoxVisible/emitCpuBox je Kandidat in gleicher Reihenfolge
             int k2;
-            if (!bxCacheMatches(&g_bxState, viewEye[0], viewEye[1], viewEye[2],
+            bool bxHit517c = bxCacheMatches(&g_bxState, viewEye[0], viewEye[1], viewEye[2],
                                 viewFwd[0], viewFwd[1], viewFwd[2],
                                 viewRight[0], viewRight[1], viewRight[2],
-                                viewUp[0], viewUp[1], viewUp[2]))
+                                viewUp[0], viewUp[1], viewUp[2]) != 0;
+            bool bxTol517c = false;
+            if (!bxHit517c && bxReuse517c(&g_bxState, viewEye[0], viewEye[1], viewEye[2],
+                                viewFwd[0], viewFwd[1], viewFwd[2],
+                                viewRight[0], viewRight[1], viewRight[2],
+                                viewUp[0], viewUp[1], viewUp[2])) { bxHit517c = true; bxTol517c = true; }
+            if (!bxHit517c)
                 bxCollect497(&g_bxState, viewEye[0], viewEye[1], viewEye[2], // 497-COLLECT: gleiche Listen wie bxCollectCandidates
+                                viewFwd[0], viewFwd[1], viewFwd[2],
+                                viewRight[0], viewRight[1], viewRight[2],
+                                viewUp[0], viewUp[1], viewUp[2]);
+            else if (bxTol517c) // 517c: Grid-Liste gilt weiter, Large-Liste exakt je Bild neu
+                bxLargeRebuild517c(&g_bxState, viewEye[0], viewEye[1], viewEye[2],
                                 viewFwd[0], viewFwd[1], viewFwd[2],
                                 viewRight[0], viewRight[1], viewRight[2],
                                 viewUp[0], viewUp[1], viewUp[2]);
@@ -36918,10 +36985,32 @@ static void renderFrame() {
             while (j >= 0 && charVz[j] > kv) { charIdx[j+1] = charIdx[j]; charVz[j+1] = charVz[j]; j--; }
             charIdx[j+1] = ki; charVz[j+1] = kv;
         }
-        for (int i = 1; i < nNear; i++) {
-            int ki = nearIdx[i]; float kv = nearVz[i]; int j = i - 1;
-            while (j >= 0 && nearVz[j] > kv) { nearIdx[j+1] = nearIdx[j]; nearVz[j+1] = nearVz[j]; j--; }
-            nearIdx[j+1] = ki; nearVz[j+1] = kv;
+        // 517c: Nah-Liste wie die Ferne (517) mit stabilem Radix-Sort
+        // (2x8 Bit) statt Einfuege-Sort O(n^2); Schluessel vz*16
+        // (1/16-m-Quantisierung, geklemmt), stabile Reihenfolge
+        // innerhalb eines Schluessels wie beim Einfuege-Sort.
+        {
+            static int nearTmpIdx517c[1024];
+            static float nearTmpVz517c[1024];
+            static int nearCnt517c[256];
+            int pass517c;
+            for (pass517c = 0; pass517c < 2; pass517c++) {
+                int i517c, sum517c = 0;
+                memset(nearCnt517c, 0, sizeof(nearCnt517c));
+                for (i517c = 0; i517c < nNear; i517c++) {
+                    float kf517c = (pass517c == 0 ? nearVz[i517c] : nearTmpVz517c[i517c]) * 16.0f;
+                    int key517c = kf517c <= 0.0f ? 0 : (kf517c >= 65535.0f ? 65535 : (int)kf517c);
+                    nearCnt517c[(key517c >> (pass517c * 8)) & 255]++;
+                }
+                for (i517c = 0; i517c < 256; i517c++) { int c517c = nearCnt517c[i517c]; nearCnt517c[i517c] = sum517c; sum517c += c517c; }
+                for (i517c = 0; i517c < nNear; i517c++) {
+                    float kf517c = (pass517c == 0 ? nearVz[i517c] : nearTmpVz517c[i517c]) * 16.0f;
+                    int key517c = kf517c <= 0.0f ? 0 : (kf517c >= 65535.0f ? 65535 : (int)kf517c);
+                    int dst517c = nearCnt517c[(key517c >> (pass517c * 8)) & 255]++;
+                    if (pass517c == 0) { nearTmpIdx517c[dst517c] = nearIdx[i517c]; nearTmpVz517c[dst517c] = nearVz[i517c]; }
+                    else { nearIdx[dst517c] = nearTmpIdx517c[i517c]; nearVz[dst517c] = nearTmpVz517c[i517c]; }
+                }
+            }
         }
         // 360-sichtbudget: auch die Ferne nach Tiefe sortieren (wie
         // near oben), damit bei vollem Puffer die naechsten Gebaeude
