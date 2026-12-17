@@ -29373,6 +29373,36 @@ static void patternCell(int pattern, int i, int j, bool *alt, float *vary) {
 // Flaechen mit halfMax > 3 m bleiben immer gezeichnet). Dorf-Laeden
 // stehen am Ort: ihre Waende verdecken den Innenraum per Tiefenpuffer.
 static bool interiorCulled(float ox, float oy, float oz, float halfMax) {
+    // 528b: betretbare Dorfgebaeude (8): vollstaendig innen liegende
+    // kleine Objekte sind von aussen (Naehe/Tuerachse ausgenommen)
+    // hinter den Waenden unsichtbar; EE spart ihren Emit statt nur
+    // den Tiefenpuffer. Huelle (Waende/Boden/Dach) bleibt ueber den
+    // Vollstaendig-Test immer stehen, Auge drinnen nie gesperrt.
+    {
+        static int ebIdx528b[16]; static int ebNum528b = -1;
+        if (ebNum528b < 0) { ebNum528b = 0;
+            for (int vi = 0; vi < kNumVillageBuildings; vi++) {
+                const VillageBuilding *vb = &kVillageBuildings[vi];
+                bool en = vb->typ < 4 || !strcmp(vb->id, "haus1") || !strcmp(vb->id, "kirche")
+                    || !strcmp(vb->id, "schule") || !strcmp(vb->id, "bahnhof");
+                if (en && ebNum528b < 16) ebIdx528b[ebNum528b++] = vi;
+            } }
+        for (int ei = 0; ei < ebNum528b; ei++) {
+            const VillageBuilding *vb = &kVillageBuildings[ebIdx528b[ei]];
+            float hw = vb->w * 0.5f, hd = vb->d * 0.5f;
+            if (fabsf(ox - vb->x) + halfMax >= hw || fabsf(oy - vb->y) + halfMax >= hd || oz >= 7.5f) continue;
+            if (fabsf(viewEye[0] - vb->x) < hw && fabsf(viewEye[1] - vb->y) < hd) continue; // Auge drinnen
+            float doorY528b = vb->y + (vb->tuerNord ? hd : -hd);
+            float tx = vb->x - viewEye[0], ty = doorY528b - viewEye[1];
+            float t2 = tx * tx + ty * ty;
+            if (t2 < 196.0f) continue; // nahe Tuer: Durchblick offen
+            if (fabsf(viewEye[0] - vb->x) < 3.5f) { // Tuerachse, Blick zur Tuer
+                float tl = sqrtf(t2);
+                if (tl > 0.0001f && (tx * viewFwd[0] + ty * viewFwd[1]) / tl > 0.75f) continue;
+            }
+            return true;
+        }
+    }
     // LAB522: Hallen-Ausschnitt im LAB-Frame (lokale Achsen wie
     // frueher x/y am Altort; Tuer lokal Suedwand v=-8.15, Kegel bei
     // v=-10). Auge weit weg (Dorfkern) -> alle Tests falsch, kein Cull.
@@ -32202,9 +32232,21 @@ static void emitCpuMeshFast(const CpuMeshInst *m, float vz) { // 357-HAUSBELEG
     int trisVor357 = numCpuTris; // 365-welt: nur emittierte Dreiecke zaehlen
     int core493=((unsigned int)m>=(unsigned int)cpuMeshes && (unsigned int)m<(unsigned int)(cpuMeshes+PAK_MESH_WIN_START))?s_meshHouse[m-cpuMeshes]:-1;
     if(core493>=0 && kVillageBuildings[core493].typ==4){
+        // 528b: Kit nur bis zur Haus-Volldistanz (46 m wie im Body,
+        // Q-skaliert, 8-m-Hysterese ueber lodProxy); darueber Body
+        // (389-Fernproxy, gleiche Masse) statt Kit-Fassade auf jede
+        // Entfernung bis kCullZ. secSt==1 wie im Body nur Proxy.
+        float fullDist528b = 46.0f;
+        if (s_qualityLevel == 1) fullDist528b *= 0.70f;
+        else if (s_qualityLevel == 2) fullDist528b *= 0.45f;
+        else if (s_qualityLevel >= 3) fullDist528b *= 0.30f;
+        bool far528b = false;
+        if (m->secSt == 1) far528b = true;
+        else if (m->lodProxy) { if (vz >= fullDist528b - 8.0f) far528b = true; else m->lodProxy = 0; }
+        else if (vz > fullDist528b) { m->lodProxy = 1; far528b = true; }
         // 505 (475-Pfad): Kit nur mit Detailbudget; sonst/verworfen -> Body (Fernform)
         int begin505m=numCpuTris,lost505m=droppedCpuTris;
-        if(numCpuTris>=s_triSoftCap){
+        if(far528b || numCpuTris>=s_triSoftCap){
             emitCpuMeshFastBody(m, vz);
         }else{
             House493 kit; kit.draw(&kVillageBuildings[core493],core493,-1,0,((m->meshId==MESH_HOUSE_A||m->meshId==MESH_HOUSE_A_HD)?2.65f:3.08f)*m->sz); // 523-A1: Kit-Wandhoehe wie Mesh/Proxy
