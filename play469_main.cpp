@@ -9830,7 +9830,7 @@ static void addSignTextRun(float cx, float cy, float cz, float pix,
 }
 
 static int parkedCarCount = 0;
-struct Park489 { int mesh, wall, kind, lights[4]; };
+struct Park489 { int mesh, wall, kind, lights[4]; float yaw; }; // 509r H2: Querparker-Yaw durchziehen
 static Park489 park489[48];
 static int parkCount489;
 static bool movable489(int mesh) {
@@ -9916,7 +9916,7 @@ static void makeCar(float cx, float cy, RGBA bodyCol, float yaw509 = 0.0f) { // 
     Park489 *p489=0;
     if(mesh489>=0 && wall489>=0 && parkCount489<48) {
         p489=&park489[parkCount489++];
-        p489->mesh=mesh489; p489->wall=wall489; p489->kind=kind509;
+        p489->mesh=mesh489; p489->wall=wall489; p489->kind=kind509; p489->yaw=yaw509; // 509r H2
     }
     // R12: Scheinwerfer vorn (Mesh-Front) und Rueckleuchten
     // hinten als Leuchtboxen - am Tag dezent, abends sichtbar. (509r: yaw-abhaengig)
@@ -21963,7 +21963,7 @@ static bool tryStealNearestCar() {
     }
     if(entering489<0) return false;
     TrafficCar &c=trafficCars[entering489];
-    if(!c.stolen) c.angle=c.dir>0?0:3.14159265f;
+    if(!c.stolen && entering489<numTrafficCars) c.angle=c.dir>0?0:3.14159265f; // 509r H2: Parkwagen behaelt p.yaw
     c.speed=0;
     startX489=playerX; startY489=playerY; startYaw489=playerYaw;
     side489=(-(playerX-c.x)*sinf(c.angle)+(playerY-c.y)*cosf(c.angle))<0?-1:1;
@@ -22174,7 +22174,7 @@ static void initTrafficWalkers() {
     for(int i=0;i<parkCount489;i++) {
         Park489 &p=park489[i];
         TrafficCar &c=trafficCars[numTrafficCars+i];
-        c.meshIdx=p.mesh; c.wall=p.wall; c.kind=p.kind; c.dir=1;
+        c.meshIdx=p.mesh; c.wall=p.wall; c.kind=p.kind; c.dir=1; c.angle=p.yaw; // 509r H2: Querparker-Yaw statt 0
         c.x=cpuMeshes[p.mesh].x; c.y=cpuMeshes[p.mesh].y;
         memcpy(c.lights,p.lights,sizeof(c.lights));
     }
