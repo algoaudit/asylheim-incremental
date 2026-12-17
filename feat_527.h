@@ -17,7 +17,7 @@
 // Jetzt:
 // - Blickraten getrennt: Ego Yaw 105 Grad/s, Pitch 70 Grad/s; 3. Person
 //   Yaw 100 Grad/s, Pitch 70 Grad/s. Kurve mit weichem Anfang
-//   (vorzeichenbehaftetes Quadrat), leichte Glättung der Rate
+//   (543 W3.1b: x*(0,35+0,65*|x|)), leichte Glättung der Rate
 //   (14/s, ~55 ms Zeitkonstante, kein spürbarer Lag).
 // - Tempo aus dem Stick-Betrag: halb = Gehen 1,5 m/s, voll = Joggen
 //   3,0 m/s, L3 voll = Sprinten 6,0 m/s (Deckel 6,5). Trägheit als
@@ -30,8 +30,8 @@ static const float k527EgoYawRad = 1.8326f;       // 105 Grad/s bei Vollausschla
 static const float k527EgoPitchRad = 1.2217f;     // 70 Grad/s
 static const float k527ThirdYawRad = 1.7453f;     // 100 Grad/s (3. Person)
 static const float k527ThirdPitchRad = 1.2217f;   // 70 Grad/s (3. Person)
-static const float k527JogTempo = 3.0f;           // m/s bei Vollausschlag ohne Sprint (halb = Gehen 1,5 m/s)
-static const float k527SprintTempo = 6.0f;        // m/s bei Vollausschlag mit L3
+static const float k527JogTempo = 3.6f;           // m/s bei Vollausschlag ohne Sprint (halb = Gehen 1,8 m/s); 537: flotter
+static const float k527SprintTempo = 6.5f;        // m/s bei Vollausschlag mit L3; 537: bis zum Deckel
 static const float k527SprintMaxTempo = 6.5f;     // harter Deckel fuer jeden Tempoweg
 static const float k527LookSmoothRate = 14.0f;    // 1/s, Blickraten-Glaettung
 static const float k527AccelRate = 8.3333f;       // 1/s: tau 0,12 s, 90 % in 0,28 s
@@ -59,12 +59,12 @@ static void h527Reset(H527State *s) {
     s->lx = 0.0f; s->ly = 0.0f; s->init = 0;
 }
 
-// Ansprechkurve mit weichem Anfang: vorzeichenbehaftetes Quadrat.
-// Eingang ist der totzonen-bereinigte Stick (-1..1); 0,5 -> 0,25, 1 -> 1.
+// Ansprechkurve 543 W3.1b: weicher Anfang x*(0,35+0,65*|x|); halber Ausschlag 0,34 statt 0,25 (vorher Quadrat).
+// Eingang ist der totzonen-bereinigte Stick (-1..1); 0,5 -> 0,34, 1 -> 1.
 static float h527Curve(float x) {
     if (x > 1.0f) x = 1.0f;
     if (x < -1.0f) x = -1.0f;
-    return x * fabsf(x);
+    return x * (0.35f + 0.65f * fabsf(x)); // 543 W3.1b: 0,5 -> 0,34 (vorher x*|x| -> 0,25)
 }
 
 // Zeitfaktor 1-exp(-rate*dt), dt auf 0,05 s geklemmt (wie h518Damp,

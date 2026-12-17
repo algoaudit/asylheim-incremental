@@ -10,12 +10,12 @@
 // und alle Aktionsknopfe gehen ans Fenster (L2=Betreuer, KREUZ=weiter).
 // Die Beschwerde war schon immer ein Sticky-Banner ohne Weltstopp und
 // bleibt unveraendert; sie oeffnet wie bisher nach dem Steuerdialog.
-// 518b: Sprint 5,9 m/s statt 4,4 (Gehen 3,4), Ausdauer leert in ~6,5 s.
+// 518b: Sprint 5,9 m/s statt 4,4 (Gehen 3,4), Ausdauer leert in ~10 s (543 W3.1b).
 #include <math.h>
 
 // --- 518b: Sprint -----------------------------------------------------------
 static const float kH518bcSprintTempo = 5.9f;      // m/s (vorher 4,4); 527b W6: nur noch Altstand pV30r_main liest ihn, Schiffsweg nutzt k527SprintTempo
-static const float kH518bcSprintDrainSek = 6.5f;   // Ausdauer-Vorrat beim Sprinten
+static const float kH518bcSprintDrainSek = 10.0f;   // Ausdauer-Vorrat beim Sprinten (543 W3.1b: 10 s statt 6,5 s)
 static const float kH518bcStaminaRegenLauf = 0.38f; // je Sekunde beim Gehen
 static const float kH518bcStaminaRegenStand = 0.5f; // je Sekunde im Stand
 
