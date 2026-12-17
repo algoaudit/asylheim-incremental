@@ -34,6 +34,7 @@ static void hud480Objective(const char *, const char *, float);
 #define ASYLHEIM_WORLD477 1
 #include "pV45_village_data.h" // Dorfwelt Hesepe: Gebaeudetabelle (village.json)
 #include "pV45_textures_embedded_v2.h" // Prozedurale Texturen 128x128/64 Farben, 10 Slots (tools/build_textures_v3.py)
+#include "feat_535_graffiti.h" // 535 W5.1 Graffiti-Textur 128x64 PSM8 (gen_graffiti535.py)
 #include "pV45_meshes_embedded.h"
 #include "audio_sfx_v2.h" // 36 echte CC0-3D-Modelle, mm-Shorts Z-up (tools/convert_meshes_ps2.py)
 #include "p486_signs.h" // 256x256-Atlas mit 16 lesbaren Schildern (tools/gen_signs_atlas.py)
@@ -734,10 +735,10 @@ struct CpuBox {
 enum { TEX_STONE = 0, TEX_PLASTER = 1, TEX_ASPHALT = 2, TEX_WOOD = 3,
        TEX_ROOF = 4, TEX_BRICK = 5, TEX_GRASS = 6, TEX_FLOOR_TILE = 7,
        TEX_HEDGE = 8, TEX_METAL = 9, TEX_SIGN = 10, TEX_WAND = 11,
-       TEX_FONT = 12, TEX_FELT = 13, TEX_GRAVEL = 14, TEX_KSK = 15, TEX_TP = 16, TEX_LEX = 17, TEX_ROAD478 = 18, TEX_FIELD478 = 19, TEX_FX = 20, TEX_LEAF519 = 21, TEX_COUNT = 22 }; // 519a Blatt-Textur (502-API, ID-unabhaengig) // 500-effekte FX (ID-unabhaengig angehaengt) // 403-belag + 428-logoqualitaet
+       TEX_FONT = 12, TEX_FELT = 13, TEX_GRAVEL = 14, TEX_KSK = 15, TEX_TP = 16, TEX_LEX = 17, TEX_ROAD478 = 18, TEX_FIELD478 = 19, TEX_FX = 20, TEX_LEAF519 = 21, TEX_GRAFFITI535 = 22, TEX_COUNT = 23 }; // 535 Graffiti-Decal // 519a Blatt-Textur (502-API, ID-unabhaengig) // 500-effekte FX (ID-unabhaengig angehaengt) // 403-belag + 428-logoqualitaet
 static const float texTileWorld[TEX_COUNT] = {2.0f, 2.6f, 4.0f, 1.6f,
                                              2.0f, 2.4f, 5.0f, 1.8f, // 390-gras: 5 m teilt 30 m und 250 m ganzzahlig
-                                             2.2f, 2.4f, 1.2f, 4.4f, 1.0f, 1.6f, 4.5f, 1.2f, 1.2f, 1.2f, 9.0f, 4.0f, 1.0f, 1.6f}; // 519a TEX_LEAF519-Kachel 1,6 m // 500 TEX_FX-Kachel // 403-belag + 428: TEX_KSK/TEX_TP wie Schildtafel
+                                             2.2f, 2.4f, 1.2f, 4.4f, 1.0f, 1.6f, 4.5f, 1.2f, 1.2f, 1.2f, 9.0f, 4.0f, 1.0f, 1.6f, 3.4f}; // 519a TEX_LEAF519-Kachel 1,6 m // 500 TEX_FX-Kachel // 403-belag + 428: TEX_KSK/TEX_TP wie Schildtafel
 static CpuBox cpuBoxes[MAX_CPU_BOXES] __attribute__((aligned(64))); // Kern + OSM-Aussenring (typ 7/Strassen direkt, ohne Atomics)
 static int numCpuBoxes = 0;
 static int lastCpuBoxIdx = -1;
@@ -2655,7 +2656,7 @@ static float actionAnimT = 0.0f;    // Hand-Animation nach Kauf/Aufheben/Aktion
 // CROSS / pay SQUARE / assign caregiver CIRCLE in the dialog).
 enum NpcKind { NPC_RESIDENT = 0, NPC_POLICE = 1, NPC_SECURITY = 2,
                NPC_CAREGIVER = 3, NPC_TAXOFFICER = 4, NPC_INTRUDER = 5,
-               NPC_BANK = 6, NPC_BAUMARKT = 7, NPC_MARKT = 8, NPC_TANKWART = 9 };
+               NPC_BANK = 6, NPC_BAUMARKT = 7, NPC_MARKT = 8, NPC_TANKWART = 9, NPC_PASS535 = 10 }; // 535 Pass-Figur
 enum ShotResult { SHOT_SAFE = 0, SHOT_WASTE = 1, SHOT_FAIL = 2 };
 enum PaperStatus { PAPER_OPEN = 0, PAPER_FAULTY = 1, PAPER_DONE = 2 };
 enum ModalKind { MODAL_NONE = 0, MODAL_WASTE = 1, MODAL_COMPLAINT = 2,
@@ -3518,6 +3519,7 @@ static const char *npcLabel(int kind) {
     if (kind == NPC_BAUMARKT) return "VERKAEUFER";
     if (kind == NPC_MARKT) return "KASSIERER";
     if (kind == NPC_TANKWART) return "TANKWART";
+    if (kind == NPC_PASS535) return "PASSMANN"; // 535
     return "ASYLBEWERBER";
 }
 
@@ -19310,6 +19312,7 @@ static void buildRoom() {
     // folgend (westlich v=18.9, oestlich v=10.0, Stufe bei u=0.3).
     // Torbogen/ZAUN am Altort bleiben Kulisse (B19, Abbau C4).
     lab522.wallBox(0, 8.15f, 0, 28.4f, 0.35f, 6.20f, wallCol, -1, TEX_PLASTER, 7, wallColB); // Nordwand Halle
+    lab522.box(1.0f, 7.93f, 1.05f, 3.4f, 0.04f, 1.7f, makeColor(255, 255, 255), -1, TEX_GRAFFITI535, 0, makeColor(255, 255, 255), 0); // 535 W5.1 Graffiti-Decal an der Nordwand (2,5 cm vor der Wandflaeche, kein Z-Fighting)
     lab522.wallBox(-14.15f, 0, 0, 0.35f, 16.4f, 6.20f, wallCol, -1, TEX_PLASTER, 7, wallColB); // Westwand
     lab522.wallBox(14.15f, 0, 0, 0.35f, 16.4f, 6.20f, wallCol, -1, TEX_PLASTER, 7, wallColB); // Ostwand
     lab522.wallBox(-7.9f, -8.15f, 0, 12.4f, 0.35f, 6.84f, wallCol, -1, TEX_PLASTER, 7, wallColB); // SE-Wand Westteil (Tuergap -1.7..1.7)
@@ -19902,6 +19905,35 @@ static void buildRoom() {
                 makeColor(48, 44, 40), makeColor(70, 60, 52),
                 intruderSkin[ii % 3], makeColor(30, 28, 26));
     }
+    // 535 W5.2 Pass-Figur in der Halle (Ostseite am Door-Weg, blockiert nichts).
+    {
+        float passX535, passY535, doorX535, doorY535;
+        lab522World(7.0f, -6.5f, passX535, passY535);
+        lab522World(0.0f, -8.15f, doorX535, doorY535);
+        passNpc535Idx = numNpcs;
+        makeNpc(NPC_PASS535, passX535, passY535, atan2f(doorY535 - passY535, doorX535 - passX535),
+                makeColor(38, 38, 44), makeColor(28, 46, 96),
+                makeColor(216, 170, 120), makeColor(32, 26, 22), "PASSMANN");
+        npcs[passNpc535Idx].fig.meshOnly = 0; // Box-Figur: Bart/Pullover/Haar in echten Farben
+        for (int pi = 0; pi < 16; pi++) passProp535[pi] = -1;
+        float cen0[3] = {0, -10, -5};
+        float ax0[3] = {1, 0, 0}, ax1[3] = {0, 1, 0}, ax2[3] = {0, 0, 1};
+        passProp535[0] = appendCpuBox(cen0, ax0, ax1, ax2, 0.145f, 0.045f, 0.10f, 0.0f, makeColor(46, 36, 28)); // Vollbart
+        passProp535[1] = appendCpuBox(cen0, ax0, ax1, ax2, 0.17f, 0.04f, 0.11f, 0.0f, makeColor(32, 26, 22)); // Haar hinten
+        passProp535[2] = appendCpuBox(cen0, ax0, ax1, ax2, 0.028f, 0.012f, 0.02f, 0.0f, makeColor(18, 14, 12)); // Auge
+        passProp535[3] = appendCpuBox(cen0, ax0, ax1, ax2, 0.028f, 0.012f, 0.02f, 0.0f, makeColor(18, 14, 12)); // Auge
+        passProp535[4] = appendCpuBox(cen0, ax0, ax1, ax2, 0.135f, 0.006f, 0.095f, 0.0f, makeColor(122, 32, 32)); // Pass-Einband
+        passProp535[5] = appendCpuBox(cen0, ax0, ax1, ax2, 0.062f, 0.008f, 0.088f, 0.0f, makeColor(242, 236, 218)); // Pass-Seite
+        passProp535[6] = appendCpuBox(cen0, ax0, ax1, ax2, 0.062f, 0.008f, 0.088f, 0.0f, makeColor(242, 236, 218)); // Pass-Seite
+        passProp535[7] = appendCpuBox(cen0, ax0, ax1, ax2, 0.045f, 0.004f, 0.008f, 0.0f, makeColor(42, 48, 64)); // Druckzeile
+        passProp535[8] = appendCpuBox(cen0, ax0, ax1, ax2, 0.045f, 0.004f, 0.008f, 0.0f, makeColor(42, 48, 64)); // Druckzeile
+        passProp535[9] = appendCpuBox(cen0, ax0, ax1, ax2, 0.045f, 0.004f, 0.008f, 0.0f, makeColor(42, 48, 64)); // Druckzeile
+        passProp535[10] = appendCpuBox(cen0, ax0, ax1, ax2, 0.02f, 0.004f, 0.013f, 0.0f, makeColor(204, 42, 42)); // roter Stempel
+        passProp535[11] = appendCpuBox(cen0, ax0, ax1, ax2, 0.037f, 0.037f, 0.085f, 0.0f, makeColor(112, 62, 26)); // Bierflasche braun
+        passProp535[12] = appendCpuBox(cen0, ax0, ax1, ax2, 0.018f, 0.018f, 0.05f, 0.0f, makeColor(112, 62, 26)); // Flaschenhals
+        passProp535[13] = appendCpuBox(cen0, ax0, ax1, ax2, 0.040f, 0.040f, 0.032f, 0.0f, makeColor(238, 234, 226)); // Etikett weiss (neutral)
+        passProp535[14] = appendCpuBox(cen0, ax0, ax1, ax2, 0.0415f, 0.0415f, 0.010f, 0.0f, makeColor(204, 42, 42)); // Etikett rot (kein Markenlogo)
+    }
     // Village contact persons from the building table (bank advisor,
     // hardware-store keeper, market cashier, filling-station attendant).
     // They stand behind their counters/pumps and never move from home.
@@ -20074,6 +20106,90 @@ static void poseWeaponBox(int idx, float x, float y, float z, float yaw,
     b->ax2[0] = 0.0f; b->ax2[1] = 0.0f; b->ax2[2] = 1.0f;
     b->hx = hx; b->hy = hy; b->hz = hz;
     b->rad = sqrtf(hx * hx + hy * hy + hz * hz);
+}
+static int passNpc535Idx = -1; // 535 W5.2 Pass-Figur (Heim-NPC, Box-Figur mit Requisiten)
+static int passProp535[16];    // Bart/Haar/Augen/Pass/Flasche (CpuBox-Idx, -1 = aus)
+static int passTalk535Idx = 0;
+static void passSetBox535(int idx, float cx, float cy, float cz,
+                          float x0, float y0, float z0, float x1, float y1, float z1,
+                          float x2, float y2, float z2, float hx, float hy, float hz) {
+    if (idx < 0 || idx >= numCpuBoxes) return;
+    CpuBox *b = &cpuBoxes[idx];
+    b->hidden = 0;
+    b->cen[0] = cx; b->cen[1] = cy; b->cen[2] = cz;
+    b->ax0[0] = x0; b->ax0[1] = y0; b->ax0[2] = z0;
+    b->ax1[0] = x1; b->ax1[1] = y1; b->ax1[2] = z1;
+    b->ax2[0] = x2; b->ax2[1] = y2; b->ax2[2] = z2;
+    b->hx = hx; b->hy = hy; b->hz = hz;
+    b->rad = sqrtf(hx * hx + hy * hy + hz * hz);
+}
+static void passArm535(int idx, float sx, float sy, float sz, float hx2, float hy2, float hz2) {
+    // Armbox von Schulter (s) zur Hand (h): ax2 entlang der Richtung.
+    float dx = hx2 - sx, dy = hy2 - sy, dz = hz2 - sz;
+    float len = sqrtf(dx * dx + dy * dy + dz * dz);
+    if (len < 0.001f) len = 0.001f;
+    float ax2x = dx / len, ax2y = dy / len, ax2z = dz / len;
+    float a0x = -ax2y, a0y = ax2x, a0z = 0.0f;
+    float al = sqrtf(a0x * a0x + a0y * a0y + a0z * a0z);
+    if (al < 0.001f) { a0x = 1.0f; a0y = 0.0f; a0z = 0.0f; al = 1.0f; }
+    a0x /= al; a0y /= al;
+    float a1x = ax2y * a0z - ax2z * a0y, a1y = ax2z * a0x - ax2x * a0z, a1z = ax2x * a0y - ax2y * a0x;
+    passSetBox535(idx, (sx + hx2) * 0.5f, (sy + hy2) * 0.5f, (sz + hz2) * 0.5f,
+                  a0x, a0y, a0z, a1x, a1y, a1z, ax2x, ax2y, ax2z, 0.08f, 0.09f, len * 0.5f);
+}
+static void posePass535(Npc *n) { // 535 W5.2: stehende Box-Figur, Pass + Flasche in Haenden
+    if (n->fig.meshIdx >= 0 && n->fig.meshIdx < numCpuMeshes)
+        cpuMeshes[n->fig.meshIdx].hidden = 1; // Box-Figur zeigt Bart/Haar/Pullover-Farben
+    if (n->dead || n->offStage) { for (int pi = 0; pi < 16; pi++) hideCpuBox(passProp535[pi]); return; }
+    float fx = cosf(n->yaw), fy = sinf(n->yaw);
+    float rx = -fy, ry = fx;
+    float X = n->curX, Y = n->curY;
+    passSetBox535(n->fig.cpu[0], X - rx * 0.115f, Y - ry * 0.115f, 0.42f, rx, ry, 0, fx, fy, 0, 0, 0, 1, 0.095f, 0.105f, 0.42f);
+    passSetBox535(n->fig.cpu[1], X + rx * 0.115f, Y + ry * 0.115f, 0.42f, rx, ry, 0, fx, fy, 0, 0, 0, 1, 0.095f, 0.105f, 0.42f);
+    passSetBox535(n->fig.cpu[4], X, Y, 1.13f, rx, ry, 0, fx, fy, 0, 0, 0, 1, 0.24f, 0.14f, 0.29f);
+    passSetBox535(n->fig.cpu[5], X, Y, 1.57f, rx, ry, 0, fx, fy, 0, 0, 0, 1, 0.17f, 0.16f, 0.15f);
+    passSetBox535(n->fig.cpu[6], X, Y, 1.705f, rx, ry, 0, fx, fy, 0, 0, 0, 1, 0.20f, 0.19f, 0.045f); // Cap-Box = kurzes dunkles Haar
+    passSetBox535(passProp535[0], X + fx * 0.175f, Y + fy * 0.175f, 1.50f, rx, ry, 0, fx, fy, 0, 0, 0, 1, 0.145f, 0.045f, 0.10f); // Vollbart
+    passSetBox535(passProp535[1], X - fx * 0.155f, Y - fy * 0.155f, 1.62f, rx, ry, 0, fx, fy, 0, 0, 0, 1, 0.17f, 0.04f, 0.11f); // Haar hinten
+    passSetBox535(passProp535[2], X + fx * 0.165f - rx * 0.065f, Y + fy * 0.165f - ry * 0.065f, 1.60f, rx, ry, 0, fx, fy, 0, 0, 0, 1, 0.028f, 0.012f, 0.02f);
+    passSetBox535(passProp535[3], X + fx * 0.165f + rx * 0.065f, Y + fy * 0.165f + ry * 0.065f, 1.60f, rx, ry, 0, fx, fy, 0, 0, 0, 1, 0.028f, 0.012f, 0.02f);
+    float shRx = X + rx * 0.27f, shRy = Y + ry * 0.27f, shRz = 1.36f;
+    float shLx = X - rx * 0.27f, shLy = Y - ry * 0.27f, shLz = 1.36f;
+    float handRx = X + rx * 0.17f + fx * 0.44f, handRy = Y + ry * 0.17f + fy * 0.44f, handRz = 1.14f; // rechte Hand: Pass
+    float handLx = X - rx * 0.36f + fx * 0.30f, handLy = Y - ry * 0.36f + fy * 0.30f, handLz = 1.02f; // linke Hand: Flasche
+    passArm535(n->fig.cpu[3], shRx, shRy, shRz, handRx, handRy, handRz);
+    passArm535(n->fig.cpu[2], shLx, shLy, shLz, handLx, handLy, handLz);
+    float pcx = handRx + fx * 0.05f, pcy = handRy + fy * 0.05f, pcz = handRz + 0.13f;
+    float ca = cosf(0.31f), sa = sinf(0.31f);
+    float prx = rx * ca - ry * sa, pry = rx * sa + ry * ca; // rechte Pass-Seite + Normale
+    float nrx = fx * ca - fy * sa, nry = fx * sa + fy * ca;
+    float plx = rx * ca + ry * sa, ply = -rx * sa + ry * ca; // linke Pass-Seite + Normale
+    float nlx = fx * ca + fy * sa, nly = -fx * sa + fy * ca;
+    float pgRx = pcx + prx * 0.064f, pgRy = pcy + pry * 0.064f;
+    float pgLx = pcx - plx * 0.064f, pgLy = pcy - ply * 0.064f;
+    passSetBox535(passProp535[4], pcx - fx * 0.014f, pcy - fy * 0.014f, pcz, rx, ry, 0, fx, fy, 0, 0, 0, 1, 0.135f, 0.006f, 0.095f);
+    passSetBox535(passProp535[5], pgRx, pgRy, pcz, prx, pry, 0, nrx, nry, 0, 0, 0, 1, 0.062f, 0.008f, 0.088f);
+    passSetBox535(passProp535[6], pgLx, pgLy, pcz, plx, ply, 0, nlx, nly, 0, 0, 0, 1, 0.062f, 0.008f, 0.088f);
+    for (int li = 0; li < 3; li++) { // Druckzeilen auf der rechten Seite
+        float lz = pcz + 0.05f - 0.032f * (float)li;
+        passSetBox535(passProp535[7 + li], pgRx + nrx * 0.010f, pgRy + nry * 0.010f, lz, prx, pry, 0, nrx, nry, 0, 0, 0, 1, 0.045f, 0.004f, 0.008f);
+    }
+    passSetBox535(passProp535[10], pgRx + prx * 0.030f + nrx * 0.010f, pgRy + pry * 0.030f + nry * 0.010f, pcz - 0.055f, prx, pry, 0, nrx, nry, 0, 0, 0, 1, 0.02f, 0.004f, 0.013f); // Stempel
+    passSetBox535(passProp535[11], handLx, handLy, handLz + 0.09f, rx, ry, 0, fx, fy, 0, 0, 0, 1, 0.037f, 0.037f, 0.085f);
+    passSetBox535(passProp535[12], handLx, handLy, handLz + 0.21f, rx, ry, 0, fx, fy, 0, 0, 0, 1, 0.018f, 0.018f, 0.05f);
+    passSetBox535(passProp535[13], handLx, handLy, handLz + 0.09f, rx, ry, 0, fx, fy, 0, 0, 0, 1, 0.040f, 0.040f, 0.032f);
+    passSetBox535(passProp535[14], handLx, handLy, handLz + 0.09f, rx, ry, 0, fx, fy, 0, 0, 0, 1, 0.0415f, 0.0415f, 0.010f);
+}
+static void passTalk535() { // 535 W5.2: kurzer Spruch beim Ansprechen (R3)
+    static const char *kPassLines535[3] = {
+        "PAPIERE SIND GEDULDIG. ICH AUCH. PROST.",
+        "SPECIMEN STEHT DRAUF. MEINT WOHL MICH.",
+        "OHNE BIER KEIN ANTRAG. SO IST DAS GESETZ."};
+    int li = passTalk535Idx % 3;
+    passTalk535Idx++;
+    showMsg("PASSMANN", kPassLines535[li], "R3 = NOCHMAL ANSPRECHEN", "", 180, 220, 255, 3.5f, false);
+    printf("pass talk535 line=%d\n", li);
+    fflush(stdout);
 }
 
 // Sichtlinie frei? Segment gegen jede Wand-Kollision (Slab-Test). Ein
@@ -27990,7 +28106,10 @@ static void updateGame(float dt, float elapsed) {
     if (!crossUsed && !drivingBulli && paperChannelNpc < 0 && tagesChannel < 0 && seminarChannel < 0
         && !rouletteScuffleActive && !williShopOpen && (pressed & (uint32)sk::PADR3)) {
         if (nearBuyTyp >= 0) { villageBuy(nearBuyTyp, 0); crossUsed = true; } // KREUZ = Reinigung
-        else if (nearVillageNpc >= 0) {
+        else if (nearVillageNpc >= 0 && npcs[nearVillageNpc].kind == NPC_PASS535) {
+            passTalk535(); // 535 W5.2
+            crossUsed = true;
+        } else if (nearVillageNpc >= 0) {
             villageTalk(npcs[nearVillageNpc].kind - NPC_BANK);
             crossUsed = true;
         } else if (nearWalkerIdx >= 0) {
@@ -28870,7 +28989,9 @@ static void updateGame(float dt, float elapsed) {
                 else if (n->alert > 0.35f) b->col = makeColor(245, 190, 40);
                 else b->col = makeColor(40, 200, 80);
             }
-        } }
+        }
+        if (n->kind == NPC_PASS535) posePass535(n); // 535 W5.2 Box-Pose + Requisiten
+        }
     }
     if (pistolMesh526 >= 0 && pistolMesh526 < numCpuMeshes) cpuMeshes[pistolMesh526].hidden = 1; // 526a: je Bild neu zeigen
     if (knifeMesh526 >= 0 && knifeMesh526 < numCpuMeshes) cpuMeshes[knifeMesh526].hidden = 1; // 526c: je Bild neu zeigen
@@ -31067,7 +31188,7 @@ static void emitCpuBoxBody(const CpuBox *b) { // 357-HAUSBELEG: Original-Impl
                 continue;
             }
         }
-        if (f >= 2 && b->texSide == TEX_WAND && f == 4) {
+        if (f >= 2 && (b->texSide == TEX_WAND || b->texSide == TEX_GRAFFITI535) && f == 4) {
             const float w00[2] = {0.999512f, 0.998047f}, w10[2] = {0.000488f, 0.998047f};
             const float w11[2] = {0.000488f, 0.001953f}, w01[2] = {0.999512f, 0.001953f}; // 386: 0,5-Texel-Inset
             if ((ocCorner[fq[0]] | ocCorner[fq[1]] | ocCorner[fq[2]] | ocCorner[fq[3]]) != 0u) {
@@ -31086,7 +31207,7 @@ static void emitCpuBoxBody(const CpuBox *b) { // 357-HAUSBELEG: Original-Impl
             }
             continue;
         }
-        if (f >= 2 && b->texSide == TEX_WAND && f == 5) { // Suedflaeche: wie f==4 behandelt
+        if (f >= 2 && (b->texSide == TEX_WAND || b->texSide == TEX_GRAFFITI535) && f == 5) { // Suedflaeche: wie f==4 behandelt
             const float w00[2] = {0.000488f, 0.998047f}, w10[2] = {0.000488f, 0.001953f};
             const float w11[2] = {0.999512f, 0.001953f}, w01[2] = {0.999512f, 0.998047f}; // 386: 0,5-Texel-Inset
             if ((ocCorner[fq[0]] | ocCorner[fq[1]] | ocCorner[fq[2]] | ocCorner[fq[3]]) != 0u) {
@@ -35043,6 +35164,7 @@ static void tex502RegisterBase(void) {
 #endif
     tex502RegisterPal(TEX_LEAF519, 64, 64, (const unsigned char *)kLeaf519Pal, 16, 3,
                       kLeaf519Idx, TEX502_PAL_PSM, 0); // 519a Blatt (4 Bit, 502-Cache)
+    tex502RegisterPal(TEX_GRAFFITI535, 128, 64, kGraffiti535Pal, 256, 4, kGraffiti535Idx, GS_PSM_8, 0); // 535 W5.1 Decal: 4 Index-Seiten + 1 CLUT-Seite
 }
 static void tex502Init(unsigned int fbAddrWords) {
     for (int i = 0; i < TEX502_MAXDESC; i++) {
@@ -38076,6 +38198,7 @@ static void renderFrame() {
             int idx = texHead[tex + 1];
             if (idx < 0) continue;
             if (!emitTex0Switch(&q, tex)) continue;
+            if (tex == TEX_GRAFFITI535) { PACK_GIFTAG(q, GS_SET_TEST(1, 2, 64, 0, 0, 0, 1, 2), GS_REG_TEST_1); q++; } // 535 W5.1 Alpha-Test nur fuer dieses Bucket
             while (idx >= 0) {
                 qword_t *chunkStart = q;
                 int avail = (int)((gifPkt + kGifPktCap - 16) - q);
@@ -38130,6 +38253,7 @@ static void renderFrame() {
                 q = (qword_t *)dw;
                 idx = j;
             }
+            if (tex == TEX_GRAFFITI535) { PACK_GIFTAG(q, GS_SET_TEST(0, 0, 0, 0, 0, 0, 1, 2), GS_REG_TEST_1); q++; } // 535: Szenen-TEST (Z: GEQUAL) zurueck
         }
     }
     fx500Emit500(&q);
