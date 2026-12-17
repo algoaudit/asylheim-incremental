@@ -33436,7 +33436,7 @@ static int px474[total474], py474[total474]; // 497-PKTINT: je Vertex einmal
     s_meshClip[(vi)] = oc; \
     if (oc == 0) { \
         float invZ = 1.0f / tvz; \
-        if (figTex548) { s_figPQ548[(vi)].q = invZ; s_figPQ548[(vi)].st0 = g_figUvF548[(vi)][0] * invZ; s_figPQ548[(vi)].st1 = g_figUvF548[(vi)][1] * invZ; s_figQStamp548[(vi)] = s_figQEpoch548; } \ // 548: Atlas-ST gleich hier (invZ liegt vor)
+        if (figTex548) { s_figPQ548[(vi)].q = invZ; s_figPQ548[(vi)].st0 = g_figUvF548[(vi)][0] * invZ; s_figPQ548[(vi)].st1 = g_figUvF548[(vi)][1] * invZ; s_figQStamp548[(vi)] = s_figQEpoch548; } \
         s_mSx[(vi)] = 320.0f + kFocal * vx * invZ; \
         s_mSy[(vi)] = 224.0f - kFocal * vy * invZ; \
         s_mPx[(vi)] = (int)(s_mSx[(vi)] * 16.0f + 32768.0f); \
