@@ -11,11 +11,10 @@ Zylinder mit Felgenscheibe, 60 Dreiecke (509v-Stand, Probe-verglichen).
 Alle uebrigen Meshes bleiben unveraendert.
 Aufruf: python -X utf8 build_meshes509w.py [header-pfad]
 
-539b: Bake-Schritt (bake539 unten) -- Prelight-Faktoren je Vertex fuer
-Auto-Meshes (49-55, 59-72, 85-91, 92-105) + geglaettete Karosserie-
-normalen; neues Array g_ps2MeshVertCols im Header. Laeuft auch als
-Nur-Bake auf 92/106-Def-Headern (509w-Segmente unveraendert, nur
-Tri-Normalen + VC-Array neu).
+539b/539b2: Bake-Schritt (bake539 unten) -- Prelight-Faktor je Vertex
+fuer Auto-Meshes (49-55, 59-72, 85-91, 92-105) als kompakte Byte-Listen
+am Header-Ende (g_ps2MeshVertFactors539 + Offsets). Laeuft auch als
+Nur-Bake auf 92+-Def-Headern (509w-Segmente unveraendert, idempotent).
 """
 import math
 import re
@@ -63,15 +62,14 @@ def tri_normal(p, q, r):
 
 
 # --- 539b Auto-Prelight-Bake -------------------------------------------------
-# Je Vertex ein RGB-Faktor (Byte, 255 = neutral) aus Flaechen-AO ueber
-# geglaettete Stuetznormalen: Himmelsanteil (Normalen-Z), Konkavitaet
-# (Normalenstreuung der Inzidenzflaechen), Hoehe (Unterkante dunkler)
-# und Radhaus-Zone. Gebacken werden nur Nicht-Flach-Gruppen; Fenster,
-# Glas, Lichter und Reifen bleiben Faktor 255 (flach, harte Kanten).
-# Geteilt genutzte Vertices (Bas- + Park-Tueren) werden ueber die
-# Vereinigung ihrer Dreiecke gebacken. Die Stuetznormalen sind die
-# geglaetteten Karosserienormalen des Bakes selbst; die gespeicherten
-# Tri-Normalen bleiben original (Glatt-Schreiben verworfen, s. u.).
+# Je Vertex ein Faktor-Byte (255 = neutral) aus Flaechen-AO ueber die
+# Mittel-Stuetznormale der inzidenten Nicht-Flach-Dreiecke:
+# Himmelsanteil (Normalen-Z), Konkavitaet (Normalenstreuung), Hoehe
+# (Unterkante dunkler) und Radhaus-Zone. Gebacken werden nur
+# Nicht-Flach-Gruppen; Fenster, Glas, Lichter und Reifen bleiben
+# Faktor 255 (flach, harte Kanten). Geteilt genutzte Vertices
+# (Basis- + Park-Tueren) werden ueber die Vereinigung ihrer
+# Dreiecke gebacken. Gespeicherte Tri-Normalen bleiben original.
 FLAT539 = {(30, 28, 26), (2, 2, 2), (0, 0, 0), (5, 5, 5), (30, 30, 34),
            (52, 70, 92), (28, 38, 50), (204, 204, 204), (216, 240, 255)}
 BAKE539 = list(range(49, 56)) + list(range(85, 92)) + list(range(59, 73)) + list(range(92, 106))
@@ -84,14 +82,8 @@ def _unit539(v):
     return (v[0] / ln, v[1] / ln, v[2] / ln)
 
 
-def bake539(vlist, tlist, dlist, smooth=False):
-    # smooth=False (539b-Befund): Tri-Normalen NICHT zurueckschreiben.
-    # Emit nutzt dieselbe Normale fuer Backface-Culling und Sonne;
-    # geglaettete Normalen liessen im Ship-Fenster ~25 % mehr Dreiecke
-    # durchs Culling (Frame 1: 2203 statt 1785) -- verworfen. Die
-    # Stuetznormalen oben (AO-Faktor) bleiben geglaettet.
+def bake539(vlist, tlist, dlist):
     vc = [(255, 255, 255)] * len(vlist)
-    newt = [list(t) for t in tlist]
     groups539 = {}
     for mid in BAKE539:
         if mid >= len(dlist):
@@ -136,68 +128,26 @@ def bake539(vlist, tlist, dlist, smooth=False):
             nz = acc[2] / ln if ln > 1e-9 else 0.0
             ratio = ln / cnt
             sky = 0.90 + 0.10 * nz
-            conc = 0.82 + 0.18 * ratio
+            conc = 0.74 + 0.26 * ratio
             zRel = (vlist[gv][2] - zMin) / zSpan
-            hgt = 0.85 + 0.15 * zRel
-            arch = 0.86 if (abs(vlist[gv][0]) >= 0.72 * xMax and zRel <= 0.30) else 1.0
+            hgt = 0.72 + 0.28 * zRel
+            arch = 0.72 if (abs(vlist[gv][0]) >= 0.65 * xMax and zRel <= 0.40) else 1.0
             f = sky * conc * hgt * arch
-            f = 0.42 if f < 0.42 else (1.0 if f > 1.0 else f)
+            f = 0.35 if f < 0.35 else (1.0 if f > 1.0 else f)
             b = int(round(f * 255.0))
             vc[gv] = (b, b, b)
             baked_verts += 1
             fac_sum += f
             fac_min = min(fac_min, f); fac_max = max(fac_max, f)
-    smoothed = 0
-    for mid in (BAKE539 if smooth else ()):
-        if mid >= len(dlist):
-            continue
-        d = dlist[mid]
-        edge2t = {}
-        for gi in range(d[2], d[2] + d[3]):
-            t = tlist[gi]
-            for e in ((t[0], t[1]), (t[1], t[2]), (t[2], t[0])):
-                edge2t.setdefault(tuple(sorted(e)), []).append(gi)
-        for gi in range(d[2], d[2] + d[3]):
-            t = tlist[gi]
-            if tuple(t[6:9]) in FLAT539:
-                continue
-            n0 = _unit539((float(t[3]), float(t[4]), float(t[5])))
-            if n0 is None:
-                continue
-            acc = [n0[0], n0[1], n0[2]]
-            nb = 0
-            for e in ((t[0], t[1]), (t[1], t[2]), (t[2], t[0])):
-                for gj in edge2t.get(tuple(sorted(e)), ()):
-                    if gj == gi:
-                        continue
-                    tj = tlist[gj]
-                    if tuple(tj[6:9]) != tuple(t[6:9]):
-                        continue
-                    nj = _unit539((float(tj[3]), float(tj[4]), float(tj[5])))
-                    if nj is None:
-                        continue
-                    if n0[0] * nj[0] + n0[1] * nj[1] + n0[2] * nj[2] <= 0.707:
-                        continue
-                    acc[0] += nj[0]; acc[1] += nj[1]; acc[2] += nj[2]
-                    nb += 1
-            if nb == 0:
-                continue
-            na = _unit539(tuple(acc))
-            if na is None or na[0] * n0[0] + na[1] * n0[1] + na[2] * n0[2] <= 0.86:
-                continue
-            newt[gi][3] = max(-127, min(127, int(round(na[0] * 127))))
-            newt[gi][4] = max(-127, min(127, int(round(na[1] * 127))))
-            newt[gi][5] = max(-127, min(127, int(round(na[2] * 127))))
-            smoothed += 1
-    print("539b-Bake: %d Verts gebacken (Faktor %.3f..%.3f, Mittel %.3f), %d Tri-Normalen geglaettet" % (
-        baked_verts, fac_min, fac_max, (fac_sum / baked_verts if baked_verts else 1.0), smoothed))
-    return vc, [tuple(t) for t in newt]
+    print("539b-Bake: %d Verts gebacken (Faktor %.3f..%.3f, Mittel %.3f)" % (
+        baked_verts, fac_min, fac_max, (fac_sum / baked_verts if baked_verts else 1.0)))
+    return vc, [tuple(t) for t in tlist]
 
 
 def _vc_block539(vc, dlist):
     # Kompakt: ein Faktor-Byte je Vertex der gebackenen Bereiche
     # (geteilte Bereiche einmal), Offset je Mesh-Id. Haelt das ELF
-    # klein (539b-Befund: 96-KB-Vollarray kippte Ship-Kosten, s. Bericht).
+    # klein (13,7 KB statt 96-KB-Vollarray).
     offs = []
     facs = []
     stored = {}
@@ -225,9 +175,9 @@ def _vc_block539(vc, dlist):
 
 
 if len(defs) != 85:
-    # Nur-Bake auf 509w-/509y-Header: Segmente/Defs byte-gleich lassen,
-    # nur geaenderte Tri-Zeilen (Normalen) + VC-Array neu schreiben.
-    assert len(defs) in (92, 106), len(defs)
+    # Nur-Bake auf 509w-/509y-Header (92+ Defs): Segmente/Defs lassen,
+    # nur den 539b-Faktorenblock am Ende ersetzen (idempotent).
+    assert len(defs) >= 92, len(defs)
     vc539, tris539 = bake539(verts, tris_old, defs)
     tri_idx539 = 0
     out_lines539 = []
@@ -244,9 +194,17 @@ if len(defs) != 85:
         else:
             out_lines539.append("    " + ", ".join("{%d, %d, %d, %d, %d, %d, %d, %d, %d}" % tris539[i] for i in idxs539) + ",")
     assert tri_idx539 == len(tris_old), tri_idx539
-    # VC-Array ans Ende (nach den Defs): alle bestehenden Array-Adressen
-    # bleiben wie in der Referenz (Layout-Fix, s. 539b-Befund im Bericht).
-    new_txt539 = txt[:ti] + "\n".join(out_lines539) + txt[tend + 3:dend + 3] + _vc_block539(vc539, defs) + txt[dend + 3:]
+    txt539 = txt
+    bmark539 = "// 539b Auto-Prelight:"
+    if bmark539 in txt539:
+        b0_539 = txt539.index(bmark539)
+        boff539 = txt539.find("g_ps2MeshVertOff539[MESH_COUNT] = {", b0_539)
+        if boff539 >= 0:
+            b1_539 = txt539.index("};", boff539) + 3
+        else:
+            b1_539 = txt539.index("};", b0_539) + 3
+        txt539 = txt539[:b0_539] + txt539[b1_539:]
+    new_txt539 = txt539[:ti] + "\n".join(out_lines539) + txt539[tend + 3:dend + 3] + _vc_block539(vc539, defs) + txt539[dend + 3:]
     open(P, "w", encoding="utf-8", newline="").write(new_txt539)
     print("539b-Nur-Bake geschrieben: %d bytes; CR=%d" % (len(new_txt539), new_txt539.count(chr(13))))
     raise SystemExit(0)
