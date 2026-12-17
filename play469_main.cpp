@@ -9812,12 +9812,12 @@ static void vmHand526(const float eye[3], const float F[3], const float R[3],
                       float sgn, RGBA skin, RGBA skinD, RGBA sleeve, RGBA cuff,
                       bool gripWrap) {
     float armYaw = -0.45f * sgn;
-    vmBoxSet(iSleeve, eye, F, R, U, f - 0.175f, r + sgn * 0.115f, u - 0.082f,
-             0.088f, 0.033f, 0.030f, sleeve, 0.42f, armYaw, true);
-    vmBoxSet(iFore, eye, F, R, U, f - 0.102f, r + sgn * 0.066f, u - 0.046f,
-             0.048f, 0.026f, 0.024f, sleeve, 0.42f, armYaw, true);
+    vmBoxSet(iSleeve, eye, F, R, U, f - 0.135f, r + sgn * 0.095f, u - 0.065f,
+             0.070f, 0.029f, 0.027f, sleeve, 0.42f, armYaw, true);
+    vmBoxSet(iFore, eye, F, R, U, f - 0.082f, r + sgn * 0.055f, u - 0.038f,
+             0.042f, 0.024f, 0.022f, sleeve, 0.42f, armYaw, true);
     vmBoxSet(iCuff, eye, F, R, U, f - 0.056f, r + sgn * 0.034f, u - 0.020f,
-             0.020f, 0.028f, 0.026f, cuff, 0.42f, armYaw, true);
+             0.020f, 0.025f, 0.024f, cuff, 0.42f, armYaw, true);
     vmBoxSet(iPalm, eye, F, R, U, f, r, u,
              0.038f, 0.030f, 0.027f, skin, palmPitch, palmYaw, true);
     if (gripWrap) {
@@ -10089,8 +10089,8 @@ static void poseViewModels(const float eye[3], const float tgt[3], float elapsed
                       -1.0f, skin, skinD, sleeve, cuff, true);
             // 526x: duenner Rahmen zwischen Griff und Schlitten schliesst
             // die Mesh-Luecke am Griffhals (REVIEW_524e W1, Geometrie).
-            vmBoxSet(vmCpu[16], eye, F, R, U, gF + 0.035f, gR, gU + 0.100f,
-                     0.030f, 0.017f, 0.022f, makeColor(45, 45, 46),
+            vmBoxSet(vmCpu[16], eye, F, R, U, gF + 0.055f, gR, gU + 0.115f,
+                     0.045f, 0.017f, 0.028f, makeColor(45, 45, 46),
                      -0.28f + aim * 0.24f + rec * 0.28f, 0.28f - aim * 0.10f, true);
         } else {
         vmBoxSet(vmCpu[0], eye, F, R, U, sF, sR, sU, 0.115f, 0.032f, 0.030f,
@@ -26045,7 +26045,11 @@ static void updateGame(float dt, float elapsed) {
     g518bcTaxSoft = h518bcSoftStep(g518bcTaxSoft, msgModal ? 1 : 0, modalKind == MODAL_TAX ? 1 : 0); // 518c: Selbstheilung
     bool taxSoft518bc = g518bcTaxSoft != 0;
     if (msgModal && !taxSoft518bc) {
-        hideViewModels();
+        // 526x: reine Meldungen (MODAL_NONE) lassen Haende/Waffe sichtbar
+        // (letzte Pose steht); nur Entscheidungs-Dialoge blenden aus.
+        if (modalKind == MODAL_ROBBERY || modalKind == MODAL_HOME ||
+            modalKind == MODAL_TAX || modalKind == MODAL_DORF394)
+            hideViewModels();
         if (modalKind == MODAL_ROBBERY) {
             if (pressed & (uint32)sk::PADCIRCLE) resolveRobbery(2);
             else if (pressed & (uint32)sk::PADSQUARE) resolveRobbery(1);
