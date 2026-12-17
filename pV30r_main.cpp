@@ -2126,7 +2126,8 @@ static void prepare473(int psx,int psy) {
             for (int i = 0; i < boxSlot; i++) {
                 if ((i & 15)==0) { budget473(); if (cancel473) return; }
                 CpuBox *pb = &s_pakStageBox408[i];
-                if (pb->glow || pb->hz <= 0.4f) continue;
+                if (pb->glow || pb->hz < 1.2f) continue; // 522e: nur Wandsegmente (keine Schornsteine)
+                if (pb->hx < 1.2f && pb->hy < 1.2f) continue; // 522e
                 bool slx = (pb->hz == 0.07f && pb->pattern == 4 && fabsf(pb->ax2[2]) < 0.998f);
                 bool gbx = (pb->hx == 0.09f && (pb->pattern == 0 || pb->pattern == 8) && fabsf(pb->ax2[2] - 1.0f) < 0.01f);
                 bool rgx = (pb->hy == 0.13f && pb->hz == 0.09f);
