@@ -2136,14 +2136,19 @@ static void prepare473(int psx,int psy) {
             for (int r = 0; r < nRg412; r++) {
                 if (!rgHit412[r]) continue; // partnerlos: Hide-Block unten
                 CpuBox *rg = &s_pakStageBox408[rgIdx412[r]];
+                float slabZref = rg->cen[2]; // 522e: erste zugeordnete Platte als Trauf-Referenz
+                for (int i = 0; i < boxSlot && i < 8192; i++) {
+                    if (slabRg412[i] == r) { slabZref = s_pakStageBox408[i].cen[2]; break; }
+                }
                 bool hasWall = false;
                 for (int wi = 0; wi < nWall412; wi++) {
                     CpuBox *wb = &s_pakStageBox408[wallIdx412[wi]];
                     float dx = wb->cen[0]-rg->cen[0], dy = wb->cen[1]-rg->cen[1], dz = wb->cen[2]-rg->cen[2];
                     if (dz > -0.8f || dz < -14.0f) continue;
+                    if (wb->cen[2] + wb->hz * fabsf(wb->ax2[2]) < slabZref - 2.2f) continue; // 522e: Wand muss die Traufe erreichen
                     float along = dx*rg->ax0[0] + dy*rg->ax0[1];
                     float across = dx*rg->ax1[0] + dy*rg->ax1[1];
-                    if (fabsf(along) <= 9.5f && fabsf(across) <= 9.5f) { hasWall = true; break; }
+                    if (fabsf(along) <= rg->hx + 2.0f && fabsf(across) <= 7.5f) { hasWall = true; break; }
                 }
                 if (!hasWall) {
                     rg->hidden = 1;
