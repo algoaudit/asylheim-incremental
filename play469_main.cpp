@@ -21393,7 +21393,7 @@ static void audioWorkerMain(void *arg) {
                     // 350-audio: Ring in Haeppchen nachfuellen statt 2,65-MB-Vollzugriff
                     // (der den audsrv-Ring leerlaufen liess). Max. 2x16 KB je Block.
                     int chunks = 0;
-                    while (pakFileLeft > 0 && pakLen - pakPos < (s_pakCodec397 ? 245760 : 65536) && chunks < (s_pakCodec397 ? 1 : 2) && ((state473 != 1 && state473 != 2) || pakLen - pakPos <= 32768)) { // 534b v2
+                    while (pakFileLeft > 0 && pakLen - pakPos < (s_pakCodec397 ? 245760 : 65536) && chunks < (s_pakCodec397 ? 1 : 2) && ((state473 != 1 && state473 != 2) || pakLen - pakPos <= 32768)) { // 534b v6
                         if (pakLen >= PAK_RING_SPL - (s_pakCodec397 ? HPCM_BLOCK : 0)) { // 397-CODEC: Platz fuer ganzen Block
                             if (pakPos <= 0) break;
                             memmove(pakAudioBuf, pakAudioBuf + pakPos, (size_t)(pakLen - pakPos) * 2);
@@ -21530,7 +21530,7 @@ static void audioWorkerMain(void *arg) {
                 if (pakAmbPlaying && pakAmbFileLeft > 0 && pakAFA) {
                     // 350-audio: Ambiente wie Radio streamen (Haeppchen statt Vollzugriff)
                     int chunks = 0;
-                    while (pakAmbFileLeft > 0 && pakAmbLen - pakAmbPos < (s_pakCodec397 ? 245760 : 65536) && chunks < (s_pakCodec397 ? 1 : 2) && ((state473 != 1 && state473 != 2) || pakAmbLen - pakAmbPos <= 32768)) { // 534b v2
+                    while (pakAmbFileLeft > 0 && pakAmbLen - pakAmbPos < (s_pakCodec397 ? 245760 : 65536) && chunks < (s_pakCodec397 ? 1 : 2) && ((state473 != 1 && state473 != 2) || pakAmbLen - pakAmbPos <= 32768)) { // 534b v6
                         if (pakAmbLen >= PAK_RING_SPL - (s_pakCodec397 ? HPCM_BLOCK : 0)) { // 397-CODEC: Platz fuer ganzen Block
                             if (pakAmbPos <= 0) break;
                             memmove(pakAmbBuf, pakAmbBuf + pakAmbPos, (size_t)(pakAmbLen - pakAmbPos) * 2);
