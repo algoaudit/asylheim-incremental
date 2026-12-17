@@ -11363,12 +11363,12 @@ static void buildFeuerwehr522d4(const VillageBuilding *b) {
             f.box(tu + 0.11f, vv, 0.5f + s2 * 1.05f, 0.04f, 3.6f, 0.12f, torD, -1, -1, 0, 0);
         f.box(tu + 0.12f, vv, 3.62f, 0.10f, 3.9f, 0.16f, band, -1, -1, 0, 0); // Oberlichtkante
         f.box(tu + 0.16f, vv, 4.02f, 0.16f, 0.5f, 0.22f, makeColor(255, 80, 60), -1, -1, 0, 1); // Warnleuchte
-        f.colAt(tu, vv, 0.6f, 3.8f); // Tor-Kollision (Kachel statt WallCol)
+        // 522d4bis: Kachel-WallCol entfernt (Zeichencull-Bisektion, s. Bericht)
     }
     for (int p2 = 0; p2 < 3; p2++) {
         float vv = p2 == 0 ? 0.9f : (p2 == 1 ? 7.25f : 13.6f);
         f.box(tu, vv, 0, 0.42f, 0.55f, 4.0f, makeColor(196, 192, 178), -1, TEX_PLASTER, 7, 0);
-        f.colAt(tu, vv, 0.55f, 0.7f);
+        // 522d4bis: Pfeiler-Kachel entfernt (Bisektion)
     }
     f.box(tu + 0.05f, 7.25f, 3.6f, 0.30f, 15.2f, 0.35f, band, -1, -1, 0, 0); // Sturz/Balance
     f.box(tu + 0.14f, 7.25f, 4.35f, 0.16f, 10.6f, 0.85f, tor, -1, -1, 0, 0); // Schildband FEUERWEHR (rot, kein Text-Slot)
@@ -11437,13 +11437,13 @@ static void buildBahnhof522d4(const VillageBuilding *b) {
     }
     // Innenraum (Slot-7-Muster gedreht): Schalter Ost, Baenke, Fahrplan.
     f.box(0, D * 0.5f - 1.1f, 0, 6.5f, 0.9f, 1.05f, makeColor(115, 128, 155), TEX_METAL, TEX_METAL, 0, 0);
-    f.colAt(0, D * 0.5f - 1.1f, 6.7f, 1.1f);
+    // 522d4bis: Schalter-Kachel entfernt (Bisektion)
     float bx2, by2; f.pt(-3.2f, 0.5f, bx2, by2);
     addMeshInst(MESH_BENCH, bx2, by2, 0.0f, ANG, 1.9f, 1.9f, 1.1f, 140, 120, 92, 30.0f);
-    f.colAt(-3.2f, 0.5f, 0.6f, 2.0f);
+    // 522d4bis: Bank-Kachel entfernt (Bisektion)
     f.pt(3.2f, 0.5f, bx2, by2);
     addMeshInst(MESH_BENCH, bx2, by2, 0.0f, ANG, 1.9f, 1.9f, 1.1f, 140, 120, 92, 30.0f);
-    f.colAt(3.2f, 0.5f, 0.6f, 2.0f);
+    // 522d4bis: Bank-Kachel entfernt (Bisektion)
     f.box(0, -D * 0.5f + 0.24f, 0.95f, 3.0f, 0.1f, 1.2f, makeColor(248, 248, 244), -1, -1, 0, 0);
     f.box(0, D * 0.5f - 0.28f, 2.15f, 0.7f, 0.1f, 0.7f, makeColor(255, 214, 140), -1, -1, 0, 1);
     // Zugang West: Vorplatz + Weg zur Strasse (DOP-Pfad).
@@ -11459,14 +11459,14 @@ static void buildBahnhof522d4(const VillageBuilding *b) {
     for (int i2 = 0; i2 < 4; i2++) {
         float uu = (i2 & 1) ? 4.5f : -4.5f, vv = (i2 & 2) ? 0.95f : -0.95f;
         st.box(uu, vv, 0.75f, 0.14f, 0.14f, 2.4f, makeColor(92, 96, 100), -1, -1, 0, 0);
-        st.colAt(uu, vv, 0.3f, 0.3f);
+        // 522d4bis: Hallenpfosten-Kachel entfernt (Bisektion)
     }
     st.box(0, 0, 3.15f, 10.2f, 2.7f, 0.14f, makeColor(116, 122, 134), TEX_ROOF, TEX_METAL, 0, 0);
     float wx2, wy2; st.pt(0.0f, -0.6f, wx2, wy2);
     addMeshInst(MESH_BENCH, wx2, wy2, 0.75f, ANG, 1.9f, 1.9f, 1.1f, 165, 140, 105, 58.0f);
     // Haltepunkt-Stele HES-02 mit Stationsschild beidseitig.
     addBox(341.0f, -395.5f, 0.75f, 0.12f, 0.12f, 2.6f, makeColor(92, 96, 100));
-    addCollisionBox(341.0f, -395.5f, 0.3f, 0.3f);
+    // 522d4bis: Stele-Kachel entfernt (Bisektion)
     addBox(341.0f, -395.5f, 2.55f, 0.10f, 1.7f, 0.55f, makeColor(23, 58, 107));
     addSignQuad(20, 341.06f, -395.5f, 2.83f, 1.5f, 0.32f, 1.57080f);
     addSignQuad(20, 340.94f, -395.5f, 2.83f, 1.5f, 0.32f, -1.57080f);
