@@ -19224,6 +19224,8 @@ struct FrameLab522 {
 #include "gta_ps2_gfx_hall_arch_p32.h" // GTA-PS2-GFX-P32-HALL-ARCH HOOK: LAB-Hallen-Architektur (Pilaster, Empore, Tuerzargen & hohe Einrichtung, 48 Boxen, 0 wallCols; tools/apply_ps2_gfx_hall_arch_p32.py)
 // gta_weapons_vfx.h wird vor poseViewModels eingebunden
 // (Ritz-Pose aktiv + wvmRunChecks im Boot-Log).
+static int passNpc535Idx = -1; // 535 W5.2 Pass-Figur (vor buildRoom deklariert)
+static int passProp535[16];    // Bart/Haar/Augen/Pass/Flasche (CpuBox-Idx, -1 = aus)
 static void buildRoom() {
     BBox bb;
     bb.inf.x = bb.inf.y = bb.inf.z = -1000.0f;
@@ -20107,9 +20109,7 @@ static void poseWeaponBox(int idx, float x, float y, float z, float yaw,
     b->hx = hx; b->hy = hy; b->hz = hz;
     b->rad = sqrtf(hx * hx + hy * hy + hz * hz);
 }
-static int passNpc535Idx = -1; // 535 W5.2 Pass-Figur (Heim-NPC, Box-Figur mit Requisiten)
-static int passProp535[16];    // Bart/Haar/Augen/Pass/Flasche (CpuBox-Idx, -1 = aus)
-static int passTalk535Idx = 0;
+static int passTalk535Idx = 0; // 535 W5.2 (passNpc535Idx/passProp535 stehen vor buildRoom)
 static void passSetBox535(int idx, float cx, float cy, float cz,
                           float x0, float y0, float z0, float x1, float y1, float z1,
                           float x2, float y2, float z2, float hx, float hy, float hz) {
