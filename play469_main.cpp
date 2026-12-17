@@ -10062,7 +10062,7 @@ static void poseViewModels(const float eye[3], const float tgt[3], float elapsed
         // Ursprung naeher (Huefte 0,565 m statt 0,625 m) + Mesh 1,45x,
         // Huefte rechts-unten, Ziel: Kimme knapp unter dem Fadenkreuz,
         // Schlitten parallel zur Blickachse (kleiner Seitenwinkel).
-        float gF = 0.54f + aim * 0.02f - rec * 0.03f; // 526y W3: Zielpose naeher/groesser im Bild
+        float gF = 0.54f - aim * 0.04f - rec * 0.03f; // 526y W3: Zielpose naeher (0,50 m, VM-Z ~65000 wie Faeuste v3) - bei 0,56 m verliert die Hand den Tiefentest gegen das bodennahe Welt-Dreieck in freier Szene
         float gR = 0.197f - aim * 0.105f + bobR * 0.8f + swayR * 0.8f; // 526y W3: Ziel leicht rechts unter dem Fadenkreuz
         float gU = -0.205f + aim * 0.045f + bobU * 0.8f + swayU * 0.8f + rec * 0.02f + relDip; // 526y W3: Haende/Waffe in der Zielpose angehoben (beidhaendig im Bild statt am Unterrand)
         bool egoMesh526 = !shotgun488 && pistolEgo526 >= 0 && pistolEgo526 < numCpuMeshes;
