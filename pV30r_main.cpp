@@ -9985,7 +9985,7 @@ static void vmBoxSet(int idx, const float eye[3], const float F[3],
 // poseViewModels aufgerufen; die Pistolenpose bleibt die Inline-Kopie.
 #include "gta_weapons_vfx.h"
 static void poseViewModels(const float eye[3], const float tgt[3], float elapsed) {
-    if (thirdPerson || drivingBulli || gameState != GS_PLAY || pauseOpen || msgModal) {
+    if (thirdPerson || drivingBulli || gameState != GS_PLAY || pauseOpen || msgModal || g518bcTaxSoft) { // 526y W2-Ride: weicher Steuerdialog blendet aus (Ride deckt ihn zusaetzlich ueber msgModal ab)
         hideViewModels();
         return;
     }
@@ -32964,6 +32964,13 @@ static const Ps2MeshTri *fabrics481(int style, const Ps2MeshTri *src, int vOff) 
 
 static void emitCpuMeshFastBody(const CpuMeshInst *m, float vz) { // 357-HAUSBELEG: Original-Impl
     int id = m->meshId;
+    // 526y W1: Backface-Culling nur fuer die Ego-Pistole aus (Mesh 83
+    // ist ein 13-Teile-Verbund; zwischen Schlitten und Rahmen klaffen
+    // Culling-Loecher, Kleinteile stehen als gestrichelte Inseln).
+    // Welt-/Fremdmeshes und die 3.-Person-Pistole (eigene Instanz)
+    // bleiben unveraendert mit Culling. Kosten: nur die Rueckseiten
+    // dieser einen Instanz (~250 Dreiecke) werden zusaetzlich gezeichnet.
+    bool egoNoCull526y = (pistolEgo526 >= 0 && m == &cpuMeshes[pistolEgo526]);
     // R12: LOD-Abschnitt zeichnet Hauptklassen nur als Proxy (kleine
     // Props behalten ihre Distanzgrenze unten, sie sind nie Proxy).
     if (m->secSt == 1 && (id == MESH_HOUSE_A || id == MESH_HOUSE_B || id == MESH_HOUSE_A_HD || id == MESH_HOUSE_B_HD
@@ -33119,7 +33126,7 @@ static int px474[total474], py474[total474]; // 497-PKTINT: je Vertex einmal
     int vOff = d->vOff;
     float eye474[3] = {eyeLx,eyeLy,eyeLz};
     // Keine Wiederverwendung bei Animation oder zu langer Indexliste.
-    bool eligible474 = !gait388On && d->tCount <= 2*size474;
+    bool eligible474 = !gait388On && d->tCount <= 2*size474 && !egoNoCull526y; // 526y: Ego-Pistole ohne Front-Cache (Cache-Liste waere culling-gefiltert)
     bool hit474 = eligible474 && slot474.valid && slot474.id == id &&
         !memcmp(slot474.mt, MT, sizeof MT) && !memcmp(slot474.mv, MV, sizeof MV) &&
         !memcmp(slot474.eye, eye474, sizeof eye474);
@@ -33145,7 +33152,7 @@ static int px474[total474], py474[total474]; // 497-PKTINT: je Vertex einmal
         float nx = (float)t->nx, ny = (float)t->ny, nz = (float)t->nz;
         if (!hit474) {
         const Ps2MeshVert *va = &baseVerts[ia];
-        if (nx * ((float)va->x - eyeLx) + ny * ((float)va->y - eyeLy) + nz * ((float)va->z - eyeLz) >= 0.0f)
+        if (!egoNoCull526y && nx * ((float)va->x - eyeLx) + ny * ((float)va->y - eyeLy) + nz * ((float)va->z - eyeLz) >= 0.0f) // 526y: Ego-Pistole beidseitig
             continue;
         if (eligible474) front474[slot474.count++] = (unsigned short)ti;
         // 363-frame: erst vordere Dreiecke loesen Transformationen
@@ -33227,6 +33234,7 @@ static int px474[total474], py474[total474]; // 497-PKTINT: je Vertex einmal
             nv[1] = NV[1][0] * nx + NV[1][1] * ny + NV[1][2] * nz;
             nv[2] = NV[2][0] * nx + NV[2][1] * ny + NV[2][2] * nz;
             pushTriView(s_meshView[ia], s_meshView[ib], s_meshView[ic], nv, r, g, bl);
+            if (egoNoCull526y) { float nv2[3] = {-nv[0], -nv[1], -nv[2]}; pushTriView(s_meshView[ia], s_meshView[ib], s_meshView[ic], nv2, r, g, bl); } // 526y: Clip-Pfad beidseitig (genau eine Seite besteht den Test)
         }
     }
     slot474.fog = anyFog;

@@ -2762,7 +2762,7 @@ static int meleePendSlot526 = 0, meleePendKind526 = 0, meleePendQual526 = 1;
 static float vmAimBlend = 0.0f;
 static float vmRecoilT = 0.0f;
 static float vmMuzzleT = 0.0f;   // Muendungsblitz-Zeit nach dem Schuss
-static int vmCpu[16] = {-1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1}; // R16: 16 Slots (vorher griff Slot 12 daneben)
+static int vmCpu[24] = {-1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1}; // R16: 16 Slots; 526x: 24 Slots (Haende mit Fingern/Daumen)
 static unsigned char cpuBoxVm524[MAX_CPU_BOXES]; // 524d: O(1)-VM-Marke (Registrierung s. u.)
 // COMBAT-EXPANSION Live-Zustand (Box/Messer/Shop, nicht im Sprint-
 // Ausdauer-Flag `stamina` oben vermischt; Reset in cbtResetLive).
@@ -9947,12 +9947,13 @@ static void computeCameraPos(float eye[3], float tgt[3]) {
 }
 
 // ---- Ego-Haende und Waffe (nur 1st-Person) ------------------------
-// 12 CpuBoxes in Kamera-Koordinaten: je Bild aus Auge/Ziel neu gelegt,
-// deshalb immer an der Hand, nie hinter Waenden verklippt. Je Slot
-// wenige Flaechen (Faust 5 Boxen, Messer/Schlaeger/Pistole 6-7), die
-// Gesamtkosten bleiben weit unter der Frame-Zeit des Turbo-Pfads.
+// 24 CpuBox-Slots in Kamera-Koordinaten: je Bild aus Auge/Ziel neu
+// gelegt, deshalb immer an der Hand, nie hinter Waenden verklippt.
+// 526x: Haende aus Handflaeche, Fingerblock, Knoechelreihe, Daumen,
+// Manschette und zweistufig konischem Unterarm (vmHand526), je
+// sichtbarer Hand hoechstens 7 Boxen.
 static void hideViewModels() {
-    for (int i = 0; i < 16; i++) hideCpuBox(vmCpu[i]); // R16
+    for (int i = 0; i < 24; i++) hideCpuBox(vmCpu[i]); // R16; 526x: 24 Slots
     if (pistolEgo526 >= 0 && pistolEgo526 < numCpuMeshes) cpuMeshes[pistolEgo526].hidden = 1; // 526a
     if (knifeEgo526 >= 0 && knifeEgo526 < numCpuMeshes) cpuMeshes[knifeEgo526].hidden = 1; // 526c
 }
@@ -9982,11 +9983,45 @@ static void vmBoxSet(int idx, const float eye[3], const float F[3],
     b->pattern = 0; b->glow = 0;
     b->rad = sqrtf(hf * hf + hr * hr + hu * hu);
 }
+// 526x: glaubwuerdige Ego-Hand aus Boxen (Unterarm konisch in 2 Segmenten,
+// Manschette, Handflaeche, Fingerblock, Knoechelreihe, Daumen). sgn=+1
+// rechte Hand (Arm nach +R), -1 linke. gripWrap: Finger um einen Griff
+// (vor der Handflaeche, tiefer), sonst gefaltete Finger einer Faust.
+static void vmHand526(const float eye[3], const float F[3], const float R[3],
+                      const float U[3], int iSleeve, int iFore, int iCuff,
+                      int iPalm, int iFing, int iKnuckle, int iThumb,
+                      float f, float r, float u, float palmPitch, float palmYaw,
+                      float sgn, RGBA skin, RGBA skinD, RGBA sleeve, RGBA cuff,
+                      bool gripWrap) {
+    float armYaw = -0.45f * sgn;
+    vmBoxSet(iSleeve, eye, F, R, U, f - 0.135f, r + sgn * 0.095f, u - 0.065f,
+             0.070f, 0.029f, 0.027f, sleeve, 0.42f, armYaw, true);
+    vmBoxSet(iFore, eye, F, R, U, f - 0.082f, r + sgn * 0.055f, u - 0.038f,
+             0.042f, 0.024f, 0.022f, sleeve, 0.42f, armYaw, true);
+    vmBoxSet(iCuff, eye, F, R, U, f - 0.056f, r + sgn * 0.034f, u - 0.020f,
+             0.020f, 0.025f, 0.024f, cuff, 0.42f, armYaw, true);
+    vmBoxSet(iPalm, eye, F, R, U, f, r, u,
+             0.038f, 0.030f, 0.027f, skin, palmPitch, palmYaw, true);
+    if (gripWrap) {
+        vmBoxSet(iFing, eye, F, R, U, f + 0.030f, r - sgn * 0.004f, u - 0.008f,
+                 0.016f, 0.027f, 0.022f, skinD, palmPitch - 0.45f, palmYaw, true);
+    } else {
+        vmBoxSet(iFing, eye, F, R, U, f + 0.033f, r + sgn * 0.002f, u + 0.010f,
+                 0.017f, 0.028f, 0.020f, skinD, palmPitch - 0.35f, palmYaw, true);
+    }
+    vmBoxSet(iKnuckle, eye, F, R, U, f + 0.040f, r, u + 0.024f,
+             0.010f, 0.026f, 0.007f, skin, palmPitch, palmYaw, true);
+    vmBoxSet(iThumb, eye, F, R, U, f - 0.006f, r - sgn * 0.032f, u + 0.016f,
+             0.026f, 0.010f, 0.011f, skin, palmPitch + 0.30f, palmYaw + sgn * 0.45f, true);
+}
 // Waffen-VFX-Posen (gta_weapons_vfx.h): die Ritz-Pose wird unten in
 // poseViewModels aufgerufen; die Pistolenpose bleibt die Inline-Kopie.
 #include "gta_weapons_vfx.h"
 static void poseViewModels(const float eye[3], const float tgt[3], float elapsed) {
-    if (thirdPerson || drivingBulli || gameState != GS_PLAY || pauseOpen || msgModal) {
+    // 526x: kein Early-out bei msgModal mehr - Haende/Waffe bleiben bei
+    // Meldungen sichtbar (Modal-Dialog wird als HUD darueber gezeichnet);
+    // nur Pause/Fahrt/3rd-Person blenden aus.
+    if (thirdPerson || drivingBulli || gameState != GS_PLAY || pauseOpen || g518bcTaxSoft) { // 526y W2: weicher Steuerdialog blendet Haende/Waffe wirksam aus (Pose legt sie sonst am Funktionsende wieder hin)
         hideViewModels();
         return;
     }
@@ -10063,58 +10098,52 @@ static void poseViewModels(const float eye[3], const float tgt[3], float elapsed
         wvmPoseRazor(eye, F, R, U, rF, rR, rU, lF, lR, lU, sF, sR, sU,
                      razorChanProg, razorSt.tremor, elapsed);
     } else if (equippedSlot == 0) {
-        // Rechte Hand: Jackenaermel + weisse Manschette + schlanke Faust + Finger + Daumen
-        vmBoxSet(vmCpu[0], eye, F, R, U, sF, sR, sU, 0.115f, 0.032f, 0.030f,
-                 sleeve, 0.42f, -0.45f, true);
-        vmBoxSet(vmCpu[1], eye, F, R, U, rF - 0.055f, rR + 0.032f, rU - 0.040f,
-                 0.024f, 0.028f, 0.026f, cuff, 0.42f, -0.45f, true);
-        vmBoxSet(vmCpu[2], eye, F, R, U, rF, rR, rU, 0.038f, 0.030f, 0.026f,
-                 skin, -0.15f + swingP * 0.65f, -0.30f, true);
-        vmBoxSet(vmCpu[3], eye, F, R, U, rF + 0.032f, rR - 0.006f, rU + 0.008f,
-                 0.018f, 0.028f, 0.021f, skinD, -0.15f + swingP * 0.65f, -0.30f, true);
-        vmBoxSet(vmCpu[4], eye, F, R, U, rF + 0.012f, rR - 0.028f, rU + 0.015f,
-                 0.022f, 0.011f, 0.012f, skin, 0.10f + swingP * 0.45f, -0.60f, true);
-        // Linke Hand: Jackenaermel + Manschette + schlanke Deckungsfaust
-        vmBoxSet(vmCpu[5], eye, F, R, U, 0.50f, -0.345f - bobR * 0.5f, -0.355f + bobU * 0.7f,
-                 0.110f, 0.031f, 0.029f, sleeve, 0.42f, 0.45f, true);
-        vmBoxSet(vmCpu[6], eye, F, R, U, lF - 0.052f, lR - 0.032f, lU - 0.040f,
-                 0.022f, 0.027f, 0.025f, cuff, 0.42f, 0.45f, true);
-        vmBoxSet(vmCpu[7], eye, F, R, U, lF, lR, lU, 0.036f, 0.029f, 0.025f,
-                 skin, -0.12f, 0.30f, true);
-        vmBoxSet(vmCpu[8], eye, F, R, U, lF + 0.030f, lR + 0.006f, lU + 0.008f,
-                 0.017f, 0.026f, 0.020f, skinD, -0.12f, 0.30f, true);
+        // 526x: glaubwuerdige Haende statt Faustwuerfel (vmHand526);
+        // rechte Faust schlaegt im Schwung vor (swingP), linke deckt.
+        // 526x v3: Haende dichter/hoeher (0,52 m statt 0,64 m) - bei
+        // 0,64 m verliert der VM-Z gegen das bodennahe Welt-Dreieck.
+        float fF = rF - 0.12f, fU = rU + 0.075f;
+        float lF2 = lF - 0.11f, lU2 = lU + 0.100f, lR2 = lR + 0.060f; // 526y W4: linke Faust aus der Minimap-Ecke ins Bild (war hinter der Minimap verdeckt)
+        vmHand526(eye, F, R, U, vmCpu[0], vmCpu[9], vmCpu[1], vmCpu[2], vmCpu[3],
+                  vmCpu[10], vmCpu[4], fF, rR, fU, -0.15f + swingP * 0.65f, -0.30f,
+                  1.0f, skin, skinD, sleeve, cuff, false);
+        vmHand526(eye, F, R, U, vmCpu[5], vmCpu[11], vmCpu[6], vmCpu[7], vmCpu[8],
+                  vmCpu[12], vmCpu[13], lF2, lR2, lU2, -0.12f, 0.30f,
+                  -1.0f, skin, skinD, sleeve, cuff, false);
     } else if (equippedSlot == 1) {
         // Messer: Aermel + Manschette + Griffhand + dunkler Griff + Parierstange + Stahlklinge
         // 526c: CC0-Messer-Mesh am Griff (Faust unten rechts, Stich-Hub im Schwung)
         float pt = 0.24f + swingP * 0.75f;
         float yw = -0.18f - swingP * 0.35f;
+        // 526x: Stichpose bleibt im Bild - Faust schiebt im Schwung nur
+        // wenig vor/hoch, Klinge kippt nur halb so steil aus der Faust.
+        float kF = rF - 0.13f - swingP * 0.085f; // 526x v3: 0,51 m statt 0,64 m (VM-Z gegen Boden)
+        float kR = rR + swingP * 0.05f;
+        float kU = rU - swingP * 0.045f + 0.085f; // 526x v3: Hoehe -0,17 statt -0,255
         bool egoKnife526 = knifeEgo526 >= 0 && knifeEgo526 < numCpuMeshes;
         if (egoKnife526) {
             CpuMeshInst &pm = cpuMeshes[knifeEgo526];
             float fh526 = sqrtf(F[0] * F[0] + F[1] * F[1]);
-            pm.x = eye[0] + F[0] * (rF + 0.030f) + R[0] * rR + U[0] * (rU + 0.005f);
-            pm.y = eye[1] + F[1] * (rF + 0.030f) + R[1] * rR + U[1] * (rU + 0.005f);
-            pm.z = eye[2] + F[2] * (rF + 0.030f) + R[2] * rR + U[2] * (rU + 0.005f);
-            pm.yaw = atan2f(F[1], F[0]) + 0.15f; // 526w: Klinge nach vorn, leicht zum Fadenkreuz eingedreht
-            pm.pitch = atan2f(F[2], fh526 < 1e-4f ? 1e-4f : fh526) + 0.12f + swingP * 0.55f; // 526w: Klinge vorn-oben aus der Faust
+            pm.x = eye[0] + F[0] * (kF + 0.030f) + R[0] * kR + U[0] * (kU + 0.005f);
+            pm.y = eye[1] + F[1] * (kF + 0.030f) + R[1] * kR + U[1] * (kU + 0.005f);
+            pm.z = eye[2] + F[2] * (kF + 0.030f) + R[2] * kR + U[2] * (kU + 0.005f);
+            pm.yaw = atan2f(F[1], F[0]) + 0.15f - swingP * 0.12f; // 526w: Klinge nach vorn, leicht zum Fadenkreuz eingedreht
+            pm.pitch = atan2f(F[2], fh526 < 1e-4f ? 1e-4f : fh526) + 0.12f + swingP * 0.30f; // 526x: Klinge vorn-oben aus der Faust, im Schwung flacher
             pm.roll = 0.0f;
-            pm.sx = pm.sy = pm.sz = 1.0f;
+            pm.sx = pm.sy = pm.sz = 1.2f;
             pm.secSt = 0; pm.lodProxy = 0; pm.hidden = 0;
         }
-        vmBoxSet(vmCpu[0], eye, F, R, U, sF, sR, sU, 0.115f, 0.032f, 0.030f,
-                 sleeve, 0.42f, -0.45f, true);
-        vmBoxSet(vmCpu[1], eye, F, R, U, rF - 0.052f, rR + 0.030f, rU - 0.038f,
-                 0.022f, 0.027f, 0.025f, cuff, 0.42f, -0.45f, true);
-        vmBoxSet(vmCpu[2], eye, F, R, U, rF, rR, rU, 0.034f, 0.026f, 0.030f,
-                 skin, -0.10f + swingP * 0.65f, -0.25f, true);
+        vmHand526(eye, F, R, U, vmCpu[0], vmCpu[9], vmCpu[1], vmCpu[2], vmCpu[3],
+                  vmCpu[10], vmCpu[4], kF, kR, kU, -0.10f + swingP * 0.65f, -0.25f,
+                  1.0f, skin, skinD, sleeve, cuff, true);
         if (!egoKnife526) {
-        vmBoxSet(vmCpu[5], eye, F, R, U, rF + 0.025f, rR - 0.008f, rU + 0.016f,
+        vmBoxSet(vmCpu[5], eye, F, R, U, kF + 0.025f, kR - 0.008f, kU + 0.016f,
                  0.052f, 0.012f, 0.014f, makeColor(54, 42, 34), pt, yw, true);
-        vmBoxSet(vmCpu[6], eye, F, R, U, rF + 0.075f, rR - 0.016f, rU + 0.030f,
+        vmBoxSet(vmCpu[6], eye, F, R, U, kF + 0.075f, kR - 0.016f, kU + 0.030f,
                  0.008f, 0.016f, 0.026f, makeColor(168, 174, 184), pt, yw, true);
-        vmBoxSet(vmCpu[7], eye, F, R, U, rF + 0.155f, rR - 0.030f, rU + 0.052f,
+        vmBoxSet(vmCpu[7], eye, F, R, U, kF + 0.155f, kR - 0.030f, kU + 0.052f,
                  0.078f, 0.004f, 0.014f, makeColor(218, 224, 232), pt, yw, true);
-        vmBoxSet(vmCpu[8], eye, F, R, U, rF + 0.238f, rR - 0.044f, rU + 0.074f,
+        vmBoxSet(vmCpu[8], eye, F, R, U, kF + 0.238f, kR - 0.044f, kU + 0.074f,
                  0.024f, 0.003f, 0.008f, makeColor(238, 242, 248), pt + 0.08f, yw, true);
         }
     } else if (equippedSlot == 2) {
@@ -10211,9 +10240,13 @@ static void poseViewModels(const float eye[3], const float tgt[3], float elapsed
         // Schrotflinten-Variante behaelt die Boxen unten.
         float pt = 0.05f + rec * 0.34f;
         float yw = -0.04f + aim * 0.04f;
-        float gF = 0.60f + aim * 0.05f - rec * 0.03f;
-        float gR = 0.185f - aim * 0.105f + bobR * 0.8f + swayR * 0.8f;
-        float gU = -0.175f + aim * 0.085f + bobU * 0.8f + swayU * 0.8f + rec * 0.02f + relDip;
+        // 526x: Waffe groesser und im Bild (BERICHT_524e Vorschlag 1+2):
+        // Ursprung naeher (Huefte 0,565 m statt 0,625 m) + Mesh 1,45x,
+        // Huefte rechts-unten, Ziel: Kimme knapp unter dem Fadenkreuz,
+        // Schlitten parallel zur Blickachse (kleiner Seitenwinkel).
+        float gF = 0.54f - aim * 0.04f - rec * 0.03f; // 526y W3: Zielpose naeher (0,50 m, VM-Z ~65000 wie Faeuste v3) - bei 0,56 m verliert die Hand den Tiefentest gegen das bodennahe Welt-Dreieck in freier Szene
+        float gR = 0.197f - aim * 0.105f + bobR * 0.8f + swayR * 0.8f; // 526y W3: Ziel leicht rechts unter dem Fadenkreuz
+        float gU = -0.205f + aim * 0.045f + bobU * 0.8f + swayU * 0.8f + rec * 0.02f + relDip; // 526y W3: Haende/Waffe in der Zielpose angehoben (beidhaendig im Bild statt am Unterrand)
         bool egoMesh526 = !shotgun488 && pistolEgo526 >= 0 && pistolEgo526 < numCpuMeshes;
         if (egoMesh526) {
             CpuMeshInst &pm = cpuMeshes[pistolEgo526];
@@ -10221,20 +10254,40 @@ static void poseViewModels(const float eye[3], const float tgt[3], float elapsed
             pm.x = eye[0] + F[0] * (gF + 0.025f) + R[0] * gR + U[0] * (gU + 0.018f);
             pm.y = eye[1] + F[1] * (gF + 0.025f) + R[1] * gR + U[1] * (gU + 0.018f);
             pm.z = eye[2] + F[2] * (gF + 0.025f) + R[2] * gR + U[2] * (gU + 0.018f);
-            pm.yaw = atan2f(F[1], F[0]) + 0.21f - aim * 0.07f; // 526w: Lauf nach vorn, leicht zum Fadenkreuz eingedreht
-            pm.pitch = atan2f(F[2], fh526 < 1e-4f ? 1e-4f : fh526) + rec * 0.28f - (1.0f - aim) * 0.10f;
+            pm.yaw = atan2f(F[1], F[0]) + 0.28f + aim * 0.07f; // 526y W3: Zielpose Schlitten diagonal (Seitenprofil lesbar) statt fast parallel zur Blickachse (nur Splitter von hinten)
+            pm.pitch = atan2f(F[2], fh526 < 1e-4f ? 1e-4f : fh526) + rec * 0.28f - (1.0f - aim) * 0.28f - aim * 0.04f; // 526x: Huefte Muendung leicht gesenkt
             pm.roll = 0.0f;
-            pm.sx = pm.sy = pm.sz = 1.0f;
+            pm.sx = pm.sy = pm.sz = 1.45f; // 526x: groesser im Bild
             pm.secSt = 0; pm.lodProxy = 0; pm.hidden = 0;
         }
-        vmBoxSet(vmCpu[0], eye, F, R, U, egoMesh526 ? gF - 0.09f : sF, egoMesh526 ? gR + 0.11f : sR, egoMesh526 ? gU - 0.07f : sU, 0.115f, 0.032f, 0.030f,
+        if (egoMesh526) {
+            // 526x: rechte Hand umschliesst den Griff (Finger vor dem
+            // Griffstueck, Daumen an der Seite), Stuetzhand darunter
+            // (beidhaendig wie GTA). Griffmitte des Meshes liegt
+            // 0,035 m ueber dem Mesh-Ursprung (lokal z -17..65 mm x1,45).
+            vmHand526(eye, F, R, U, vmCpu[0], vmCpu[9], vmCpu[1], vmCpu[2], vmCpu[4],
+                      vmCpu[7], vmCpu[6], gF + 0.035f, gR + 0.002f, gU + 0.040f,
+                      -0.10f + aim * 0.22f + rec * 0.25f, -0.15f,
+                      1.0f, skin, skinD, sleeve, cuff, true);
+            vmHand526(eye, F, R, U, vmCpu[13], vmCpu[14], vmCpu[12], vmCpu[3], vmCpu[8],
+                      vmCpu[15], vmCpu[5], gF + 0.030f, gR - 0.042f, gU - 0.005f,
+                      -0.05f + aim * 0.20f, 0.28f,
+                      -1.0f, skin, skinD, sleeve, cuff, true);
+            // 526x: duenner Rahmen zwischen Griff und Schlitten schliesst
+            // die Mesh-Luecke am Griffhals (REVIEW_524e W1, Geometrie).
+            vmBoxSet(vmCpu[16], eye, F, R, U, gF + 0.055f, gR, gU + 0.115f,
+                     0.045f, 0.017f, 0.028f, makeColor(45, 45, 46),
+                     -0.28f + aim * 0.24f + rec * 0.28f, 0.28f + aim * 0.07f, true); // 526y: Rahmenbox-Yaw wie Mesh-Yaw
+        } else {
+        vmBoxSet(vmCpu[0], eye, F, R, U, sF, sR, sU, 0.115f, 0.032f, 0.030f,
                  sleeve, 0.42f, -0.45f, true);
-        vmBoxSet(vmCpu[1], eye, F, R, U, egoMesh526 ? gF - 0.045f : rF - 0.050f, egoMesh526 ? gR + 0.045f : rR + 0.026f, egoMesh526 ? gU - 0.040f : rU - 0.036f,
+        vmBoxSet(vmCpu[1], eye, F, R, U, rF - 0.050f, rR + 0.026f, rU - 0.036f,
                  0.020f, 0.025f, 0.024f, cuff, 0.42f, -0.45f, true);
-        vmBoxSet(vmCpu[2], eye, F, R, U, egoMesh526 ? gF - 0.008f : rF, egoMesh526 ? gR : rR, egoMesh526 ? gU - 0.010f : rU - 0.012f, egoMesh526 ? 0.035f : 0.030f, egoMesh526 ? 0.028f : 0.024f, egoMesh526 ? 0.045f : 0.032f,
+        vmBoxSet(vmCpu[2], eye, F, R, U, rF, rR, rU - 0.012f, 0.030f, 0.024f, 0.032f,
                  skin, 0.12f + rec * 0.25f, -0.15f, true);
-        vmBoxSet(vmCpu[3], eye, F, R, U, egoMesh526 ? gF + 0.012f : lF, egoMesh526 ? gR - 0.028f : lR, egoMesh526 ? gU - 0.038f : lU - 0.010f, 0.028f, 0.024f, 0.028f,
+        vmBoxSet(vmCpu[3], eye, F, R, U, lF, lR, lU - 0.010f, 0.028f, 0.024f, 0.028f,
                  skinD, 0.18f, 0.28f, true);
+        }
         if (!egoMesh526) {
         // Griffstueck (schwarz)
         vmBoxSet(vmCpu[5], eye, F, R, U, rF + 0.008f, rR, rU - 0.022f,
@@ -10271,10 +10324,10 @@ static void poseViewModels(const float eye[3], const float tgt[3], float elapsed
         } else if (vmMuzzleT > 0.0f) { // 526a: Muendungsblitz an der Mesh-Muendung
             float mf = vmMuzzleT / 0.07f;
             if (mf > 1.0f) mf = 1.0f;
-            vmBoxSet(vmCpu[10], eye, F, R, U, gF + 0.200f, gR, gU + 0.113f,
+            vmBoxSet(vmCpu[10], eye, F, R, U, gF + 0.255f, gR, gU + 0.165f,
                      0.026f + 0.045f * mf, 0.018f + 0.032f * mf, 0.018f + 0.032f * mf,
                      makeColor(255, 214, 110), pt, yw, true);
-            vmBoxSet(vmCpu[11], eye, F, R, U, gF + 0.220f, gR, gU + 0.113f,
+            vmBoxSet(vmCpu[11], eye, F, R, U, gF + 0.275f, gR, gU + 0.165f,
                      0.050f + 0.055f * mf, 0.005f, 0.026f + 0.036f * mf,
                      makeColor(255, 242, 196), pt, yw, true);
             if (vmCpu[10] >= 0 && vmCpu[10] < numCpuBoxes) cpuBoxes[vmCpu[10]].glow = 1;
@@ -10284,10 +10337,13 @@ static void poseViewModels(const float eye[3], const float tgt[3], float elapsed
     if (!razorChanActive) { // COMBAT-EXPANSION Guard-Pose: linke Faust vor das Gesicht (Slot 0); RAZOR-Kanal hat Vorrang
         int pose = cbtPoseForSlot(equippedSlot, swingP, cbtGuardHeld ? 1 : 0);
         if (pose == CBT_POSE_BLOCK && equippedSlot == CBT_FIST) {
-            vmBoxSet(vmCpu[5], eye, F, R, U, 0.58f, -0.10f, -0.30f,
+            vmBoxSet(vmCpu[5], eye, F, R, U, 0.52f, -0.10f, -0.22f,
                      0.110f, 0.031f, 0.029f, sleeve, 0.42f, 0.45f, true);
-            vmBoxSet(vmCpu[7], eye, F, R, U, 0.66f, -0.08f, -0.28f,
+            vmBoxSet(vmCpu[7], eye, F, R, U, 0.56f, -0.08f, -0.20f,
                      0.036f, 0.029f, 0.025f, skin, -0.12f, 0.30f, true);
+            // 526x: uebrige Boxen der linken Hand ausblenden (keine zweite Hand)
+            hideCpuBox(vmCpu[6]); hideCpuBox(vmCpu[8]); hideCpuBox(vmCpu[11]);
+            hideCpuBox(vmCpu[12]); hideCpuBox(vmCpu[13]);
         }
     }
 }
@@ -19954,12 +20010,12 @@ static void buildRoom() {
             bloodR[i] = 0.0f; bloodAge[i] = 0.0f;
         }
     }
-    // Ego-Haende/Waffe (nur 1st-Person): 12 Boxen, je Bild in den
+    // Ego-Haende/Waffe (nur 1st-Person): 24 Boxen, je Bild in den
     // Kamera-Raum gelegt (poseViewModels). Start versteckt.
     {
         float cen0[3] = {0, -20, -10};
         float ax0[3] = {1, 0, 0}, ax1[3] = {0, 1, 0}, ax2[3] = {0, 0, 1};
-        for (int i = 0; i < 16; i++) { // R16: 16 Viewmodel-Boxen
+        for (int i = 0; i < 24; i++) { // R16: 16 Viewmodel-Boxen; 526x: 24
             vmCpu[i] = appendCpuBox(cen0, ax0, ax1, ax2,
                                     0.05f, 0.05f, 0.05f, 0.0f,
                                     makeColor(216, 170, 128));
@@ -26198,7 +26254,11 @@ static void updateGame(float dt, float elapsed) {
     g518bcTaxSoft = h518bcSoftStep(g518bcTaxSoft, msgModal ? 1 : 0, modalKind == MODAL_TAX ? 1 : 0); // 518c: Selbstheilung
     bool taxSoft518bc = g518bcTaxSoft != 0;
     if (msgModal && !taxSoft518bc) {
-        hideViewModels();
+        // 526x: reine Meldungen (MODAL_NONE) lassen Haende/Waffe sichtbar
+        // (letzte Pose steht); nur Entscheidungs-Dialoge blenden aus.
+        if (modalKind == MODAL_ROBBERY || modalKind == MODAL_HOME ||
+            modalKind == MODAL_TAX || modalKind == MODAL_DORF394)
+            hideViewModels();
         if (modalKind == MODAL_ROBBERY) {
             if (pressed & (uint32)sk::PADCIRCLE) resolveRobbery(2);
             else if (pressed & (uint32)sk::PADSQUARE) resolveRobbery(1);
@@ -33109,6 +33169,13 @@ static const Ps2MeshTri *fabrics481(int style, const Ps2MeshTri *src, int vOff) 
 
 static void emitCpuMeshFastBody(const CpuMeshInst *m, float vz) { // 357-HAUSBELEG: Original-Impl
     int id = m->meshId;
+    // 526y W1: Backface-Culling nur fuer die Ego-Pistole aus (Mesh 83
+    // ist ein 13-Teile-Verbund; zwischen Schlitten und Rahmen klaffen
+    // Culling-Loecher, Kleinteile stehen als gestrichelte Inseln).
+    // Welt-/Fremdmeshes und die 3.-Person-Pistole (eigene Instanz)
+    // bleiben unveraendert mit Culling. Kosten: nur die Rueckseiten
+    // dieser einen Instanz (~250 Dreiecke) werden zusaetzlich gezeichnet.
+    bool egoNoCull526y = (pistolEgo526 >= 0 && m == &cpuMeshes[pistolEgo526]);
     // R12: LOD-Abschnitt zeichnet Hauptklassen nur als Proxy (kleine
     // Props behalten ihre Distanzgrenze unten, sie sind nie Proxy).
     if (m->secSt == 1 && (id == MESH_HOUSE_A || id == MESH_HOUSE_B || id == MESH_HOUSE_A_HD || id == MESH_HOUSE_B_HD
@@ -33264,7 +33331,7 @@ static int px474[total474], py474[total474]; // 497-PKTINT: je Vertex einmal
     int vOff = d->vOff;
     float eye474[3] = {eyeLx,eyeLy,eyeLz};
     // Keine Wiederverwendung bei Animation oder zu langer Indexliste.
-    bool eligible474 = !gait388On && d->tCount <= 2*size474;
+    bool eligible474 = !gait388On && d->tCount <= 2*size474 && !egoNoCull526y; // 526y: Ego-Pistole ohne Front-Cache (Cache-Liste waere culling-gefiltert)
     bool hit474 = eligible474 && slot474.valid && slot474.id == id &&
         !memcmp(slot474.mt, MT, sizeof MT) && !memcmp(slot474.mv, MV, sizeof MV) &&
         !memcmp(slot474.eye, eye474, sizeof eye474);
@@ -33298,7 +33365,7 @@ static int px474[total474], py474[total474]; // 497-PKTINT: je Vertex einmal
         float nx = (float)t->nx, ny = (float)t->ny, nz = (float)t->nz;
         if (!hit474) {
         const Ps2MeshVert *va = &baseVerts[ia];
-        if (nx * ((float)va->x - eyeLx) + ny * ((float)va->y - eyeLy) + nz * ((float)va->z - eyeLz) >= 0.0f)
+        if (!egoNoCull526y && nx * ((float)va->x - eyeLx) + ny * ((float)va->y - eyeLy) + nz * ((float)va->z - eyeLz) >= 0.0f) // 526y: Ego-Pistole beidseitig
             continue;
         if (eligible474) front474[slot474.count++] = (unsigned short)ti;
         // 363-frame: erst vordere Dreiecke loesen Transformationen
@@ -33380,6 +33447,7 @@ static int px474[total474], py474[total474]; // 497-PKTINT: je Vertex einmal
             nv[1] = NV[1][0] * nx + NV[1][1] * ny + NV[1][2] * nz;
             nv[2] = NV[2][0] * nx + NV[2][1] * ny + NV[2][2] * nz;
             pushTriView(s_meshView[ia], s_meshView[ib], s_meshView[ic], nv, r, g, bl);
+            if (egoNoCull526y) { float nv2[3] = {-nv[0], -nv[1], -nv[2]}; pushTriView(s_meshView[ia], s_meshView[ib], s_meshView[ic], nv2, r, g, bl); } // 526y: Clip-Pfad beidseitig (genau eine Seite besteht den Test)
         }
     }
     slot474.fog = anyFog;
