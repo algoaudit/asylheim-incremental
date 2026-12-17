@@ -126,7 +126,7 @@ def decimate(vseg, seg_tris, target, label):
                 break
         return cost
 
-    def try_collapse(u, v, inc, v2t, dot_min=0.10, area_min=9.0, bset=frozenset()):
+    def try_collapse(u, v, inc, v2t, dot_min=0.10, area_min=9.0, bset=frozenset(), endpoints=True):
         affected = set()
         for i in v2t.get(u, set()) | v2t.get(v, set()):
             if alive[i]:
@@ -145,8 +145,10 @@ def decimate(vseg, seg_tris, target, label):
             cands = [pos[u]]
         elif v in bset:
             cands = [pos[v]]
-        else:
+        elif endpoints:
             cands = [mid, pos[u], pos[v]]
+        else:
+            cands = [mid]
         for cand in cands:
             ok = True
             for i in affected:
@@ -168,7 +170,7 @@ def decimate(vseg, seg_tris, target, label):
                     if l1 < 1e-6 or l2 < 1e-6:
                         angs_ok = False; break
                     cs = sum(e1[k] * e2[k] for k in range(3)) / (l1 * l2)
-                    if cs > 0.9925 or cs < -0.9925:
+                    if cs > 0.978 or cs < -0.978:
                         angs_ok = False; break
                 if not angs_ok:
                     ok = False
@@ -199,7 +201,7 @@ def decimate(vseg, seg_tris, target, label):
             return True
         return False
 
-    def collapse_loop(color_w, bf, dot_min, area_min, pin=False, maxlen=1e18):
+    def collapse_loop(color_w, bf, dot_min, area_min, pin=False, maxlen=1e18, endpoints=True):
         nonlocal count
         while count > target:
             v2t, edges = build_index()
@@ -235,7 +237,7 @@ def decimate(vseg, seg_tris, target, label):
                 if drop == 0:
                     continue  # kein Gewinn
                 before = count
-                if try_collapse(u, v, inc_now, v2t, dot_min, area_min, bset):
+                if try_collapse(u, v, inc_now, v2t, dot_min, area_min, bset, endpoints):
                     count = sum(1 for a in alive if a)
                     progressed = True
                     gone.add(u)
@@ -291,8 +293,8 @@ def decimate(vseg, seg_tris, target, label):
             return True
         return False
 
-    for phase, cw, bf, dm, am, pin, maxlen in ((0, 1.0, 5.0, 0.10, 9.0, True, 260.0), (1, 0.35, 3.0, 0.02, 9.0, True, 380.0), (2, 0.10, 1.5, 0.0, 4.0, True, 420.0)):
-        collapse_loop(cw, bf, dm, am, pin, maxlen)
+    for phase, cw, bf, dm, am, pin, maxlen, ep in ((0, 1.0, 5.0, 0.10, 9.0, True, 260.0, False), (1, 0.35, 3.0, 0.02, 9.0, True, 380.0, False), (2, 0.10, 1.5, 0.0, 4.0, True, 420.0, True)):
+        collapse_loop(cw, bf, dm, am, pin, maxlen, ep)
         print("  %s Phase %d: %d Tris (Ziel %d)" % (label, phase, count, target))
         if count <= target:
             break
