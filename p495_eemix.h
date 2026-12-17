@@ -3,8 +3,8 @@
 // SPU-RAM (Ruecklesung nz16=0, pb=-1; Kanal 0/1, IO/DMA/Flush/MMIO und
 // 64er-Ausrichtung allesamt widerlegt) - darum hier: ADP-Dateien von Disc
 // (gleiche Namen/Form wie p495_stream.h), SPU2-ADPCM-Decode auf dem EE
-// (Filtermath wie Spatial485::next in p485_mixer.h), 44100 -> 22050 per
-// Mittelungs-Dezimierung, Einspeisung in den Mix-Loop von audioWorkerMain.
+// (Filtermath wie Spatial485::next in p485_mixer.h). Die ADP-Dateien liegen
+// nativ mit 22050 Hz vor - kein Mitteln, keine Dezimierung (495e).
 // Radio nur bei pakRadioMode 1..3 bzw. Menu-Sender 1 (wie R15/Radio495),
 // Pegel per bgGain (Ducking bei Dialog). Umgebung je Zone/Wetter/Tageszeit
 // wie R16/ambTick495, Pegel emixAmbGain495. Fehlt eine ADP-Datei, greift der
@@ -13,6 +13,7 @@
 // fuer diesen Kanal, alle anderen Kanaele laufen weiter (Polyphonie).
 // Nur der Audio-Faden ruft diese Funktionen (wie 485/495).
 static unsigned g495eemixTicks = 0, g495eemixBlocks = 0;
+static unsigned g495eemixAmbWraps = 0; // 495e: Umgebungs-Wraps (QA-Beleg)
 
 struct AdpDec495 {
     int a, b;
@@ -20,6 +21,7 @@ struct AdpDec495 {
     void block28(const unsigned char *p, short *out) {
         static const int f[5][2] = {{0,0},{60,0},{115,-52},{98,-55},{122,-60}};
         int ft = p[0] >> 4, scale = 4096 >> (p[0] & 15);
+        if (ft > 4) ft = 0; // 495e W3: ungueltigen Filterindex fremder ADP sicher dekodieren
         for (int i = 0; i < 28; i++) {
             int n = (p[2 + i/2] >> (4 * (i & 1))) & 15;
             int v = ((n >= 8 ? n - 16 : n) * scale) + ((a * f[ft][0] + b * f[ft][1] + 32) >> 6);
@@ -73,7 +75,7 @@ static void eemixAmbOpen495(int sender) {
 }
 static void eemixFill495(void) {
     unsigned t0 = cpu_ticks();
-    if (emix495.rplay && emix495.rcount < EEMIX_RAD_FRAMES - 8192) {
+    if (emix495.rplay && emix495.rcount < EEMIX_RAD_FRAMES - 15000) {
         for (int c = 0; c < 2 && emix495.rpos < emix495.rframes; c++) {
             long long left = (emix495.rframes - emix495.rpos) * 32;
             int want = left < 8192 ? (int)left : 8192;
@@ -83,12 +85,12 @@ static void eemixFill495(void) {
             for (int fr = 0; fr + 32 <= got; fr += 32) {
                 emix495.rdecL.block28(emix495.rraw + fr, tmpL);
                 emix495.rdecR.block28(emix495.rraw + fr + 16, tmpR);
-                for (int i = 0; i < 14; i++) {
-                    emix495.rring[emix495.rhead * 2] = (short)((tmpL[i*2] + tmpL[i*2+1]) / 2);
-                    emix495.rring[emix495.rhead * 2 + 1] = (short)((tmpR[i*2] + tmpR[i*2+1]) / 2);
+                for (int i = 0; i < 28; i++) {
+                    emix495.rring[emix495.rhead * 2] = tmpL[i];
+                    emix495.rring[emix495.rhead * 2 + 1] = tmpR[i];
                     emix495.rhead = (emix495.rhead + 1) & (EEMIX_RAD_FRAMES - 1);
                 }
-                emix495.rcount += 14;
+                emix495.rcount += 28;
             }
             emix495.rpos += got / 32;
         }
@@ -96,7 +98,7 @@ static void eemixFill495(void) {
     if (emix495.aplay && emix495.acount < EEMIX_AMB_SAMPLES - 15000) {
         for (int c = 0; c < 2; c++) {
             if (emix495.apos >= emix495.aframes) {
-                fseek(emix495.af, 16, SEEK_SET); emix495.apos = 0; emix495.adec.reset();
+                fseek(emix495.af, 16, SEEK_SET); emix495.apos = 0; emix495.adec.reset(); g495eemixAmbWraps++;
             }
             long long left = (emix495.aframes - emix495.apos) * 16;
             int want = left < 8192 ? (int)left : 8192;
@@ -105,11 +107,11 @@ static void eemixFill495(void) {
             short tmp[28];
             for (int bl = 0; bl + 16 <= got; bl += 16) {
                 emix495.adec.block28(emix495.araw + bl, tmp);
-                for (int i = 0; i < 14; i++) {
-                    emix495.aring[emix495.ahead2] = (short)((tmp[i*2] + tmp[i*2+1]) / 2);
+                for (int i = 0; i < 28; i++) {
+                    emix495.aring[emix495.ahead2] = tmp[i];
                     emix495.ahead2 = (emix495.ahead2 + 1) & (EEMIX_AMB_SAMPLES - 1);
                 }
-                emix495.acount += 14;
+                emix495.acount += 28;
             }
             emix495.apos += got / 16;
         }
