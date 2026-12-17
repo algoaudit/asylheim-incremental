@@ -105,7 +105,16 @@ def decimate(vseg, seg_tris, target, label):
             for j in range(i + 1, len(cols)):
                 d = math.dist(cols[i], cols[j])
                 spread_c = max(spread_c, d)
-        cost = L * (1.0 + 6.0 * spread_n + color_w * spread_c / 25.0)
+        # Ebenen-Abweichung der Zielposition (haelt die Flaeche ruhig/sauber)
+        mid = tuple((p[k] + q[k]) * 0.5 for k in range(3))
+        dev = 0.0
+        for idx2, i in enumerate(inc):
+            t = tris[i]
+            n = nors[idx2]
+            p0 = pos[t[0]]
+            dev += abs((mid[0] - p0[0]) * n[0] + (mid[1] - p0[1]) * n[1] + (mid[2] - p0[2]) * n[2])
+        dev /= max(len(inc), 1)
+        cost = L * (1.0 + 10.0 * spread_n + color_w * spread_c / 25.0) + 3.0 * dev
         if any(col_count[c] < 200 for c in cols):
             cost *= 300.0  # seltene Farben (Lichter/Glas-Details) schuetzen
         if len(inc) == 1:
@@ -117,7 +126,7 @@ def decimate(vseg, seg_tris, target, label):
                 break
         return cost
 
-    def try_collapse(u, v, inc, v2t, dot_min=0.10, area_min=9.0):
+    def try_collapse(u, v, inc, v2t, dot_min=0.10, area_min=9.0, bset=frozenset()):
         affected = set()
         for i in v2t.get(u, set()) | v2t.get(v, set()):
             if alive[i]:
@@ -126,8 +135,18 @@ def decimate(vseg, seg_tris, target, label):
         kills = Counter(tuple(tris[i][3:]) for i in affected if u in tris[i][:3] and v in tris[i][:3])
         if any(c in protected and rem_col[c] - n < 1 for c, n in kills.items()):
             return False
-        # Zielpositionen: Mitte, sonst Endpunkte (loest festsitzende Tueren)
-        cands = [tuple((pos[u][k] + pos[v][k]) * 0.5 for k in range(3)), pos[u], pos[v]]
+        # Zielpositionen: Mitte, sonst Endpunkte (loest festsitzende Tueren).
+        # Rand-Punkte (Silhouette: Radhaeuser/Fenster-/Bodenränder) festpinnen:
+        # ein Rand-Vertex wandert nie in die Mitte, hoechstens auf den Partner.
+        mid = tuple((pos[u][k] + pos[v][k]) * 0.5 for k in range(3))
+        if u in bset and v in bset:
+            cands = [pos[u], pos[v]]
+        elif u in bset:
+            cands = [pos[u]]
+        elif v in bset:
+            cands = [pos[v]]
+        else:
+            cands = [mid, pos[u], pos[v]]
         for cand in cands:
             ok = True
             for i in affected:
@@ -166,13 +185,22 @@ def decimate(vseg, seg_tris, target, label):
             return True
         return False
 
-    def collapse_loop(color_w, bf, dot_min, area_min):
+    def collapse_loop(color_w, bf, dot_min, area_min, pin=False, maxlen=1e18):
         nonlocal count
         while count > target:
             v2t, edges = build_index()
+            bset = set()
+            if pin:
+                for e2, inc2 in edges.items():
+                    if len(inc2) == 1:
+                        bset.add(e2[0]); bset.add(e2[1])
             cand = []
             for (u, v), inc in edges.items():
                 if not (v_alive[u] and v_alive[v]):
+                    continue
+                if pin and (u in bset or v in bset) and math.dist(pos[u], pos[v]) > maxlen:
+                    continue
+                if not pin and math.dist(pos[u], pos[v]) > maxlen:
                     continue
                 c = edge_cost(u, v, inc, edges, color_w, bf)
                 if c >= 0:
@@ -193,7 +221,7 @@ def decimate(vseg, seg_tris, target, label):
                 if drop == 0:
                     continue  # kein Gewinn
                 before = count
-                if try_collapse(u, v, inc_now, v2t, dot_min, area_min):
+                if try_collapse(u, v, inc_now, v2t, dot_min, area_min, bset):
                     count = sum(1 for a in alive if a)
                     progressed = True
                     gone.add(u)
@@ -249,8 +277,8 @@ def decimate(vseg, seg_tris, target, label):
             return True
         return False
 
-    for phase, cw, bf, dm, am in ((0, 1.0, 2.0, 0.10, 9.0), (1, 0.35, 1.4, 0.02, 9.0), (2, 0.10, 1.0, 0.0, 4.0)):
-        collapse_loop(cw, bf, dm, am)
+    for phase, cw, bf, dm, am, pin, maxlen in ((0, 1.0, 5.0, 0.10, 9.0, True, 260.0), (1, 0.35, 3.0, 0.02, 9.0, True, 450.0), (2, 0.10, 1.5, 0.0, 4.0, False, 1e18)):
+        collapse_loop(cw, bf, dm, am, pin, maxlen)
         print("  %s Phase %d: %d Tris (Ziel %d)" % (label, phase, count, target))
         if count <= target:
             break
