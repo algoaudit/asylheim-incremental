@@ -3997,8 +3997,17 @@ struct Lab522RouletteInit {
 static Lab522RouletteInit lab522RouletteInitInstance;
 static const char *kRouletteName[3] = {"KUECHE", "SCHLAFRAUM", "WC/DUSCHEN"};
 // Sichtbare Tisch-Stellung: in der Kueche steht der Tisch vor der Theke.
-static const float kRoulettePropX[3] = {8.5f, -8.5f, 10.0f};
-static const float kRoulettePropY[3] = {4.3f, 4.5f, 0.5f};
+// LAB522 (LAB-d H1): Prop-Ursprung lokal -> LAB-Frame (Weltwerte),
+// wie die Logik-Spots oben; Den-Achsen dreht gambleDenPlaceBox mit.
+static const float kRoulettePropLocalX[3] = {8.5f, -8.5f, 10.0f};
+static const float kRoulettePropLocalY[3] = {4.3f, 4.5f, 0.5f};
+static float kRoulettePropX[3], kRoulettePropY[3];
+struct Lab522RoulettePropInit {
+    Lab522RoulettePropInit() {
+        for (int i = 0; i < 3; i++) lab522World(kRoulettePropLocalX[i], kRoulettePropLocalY[i], kRoulettePropX[i], kRoulettePropY[i]);
+    }
+};
+static Lab522RoulettePropInit lab522RoulettePropInitInstance;
 enum RouletteBet { ROUL_RED = 0, ROUL_BLACK = 1, ROUL_ZERO = 2 };
 static const char *kRouletteBetName[3] = {"ROT", "SCHWARZ", "NULL"};
 static bool rouletteActive = false;
@@ -5446,15 +5455,23 @@ static int gambleDenAddBox(float dx, float dy, float dz, float yaw,
     gambleDenBuilt++;
     return ci;
 }
+// LAB522 (LAB-d H1): Den-Offsets/Yaw sind Altort-lokal; Rotation um
+// kLab522A auf den LAB-Frame (wie lab522World ohne HC-Anteil).
+static inline void gambleDenRot522(float dx, float dy, float &rx, float &ry) {
+    rx = dx * kLab522C - dy * kLab522S;
+    ry = dx * kLab522S + dy * kLab522C;
+}
 static void gambleDenPlaceBox(int idx, float ox, float oy) {
     int ci;
     float ax0[3], ax1[3], ax2[3];
+    float rdx, rdy;
     if (idx < 0 || idx >= GAMBLE_DEN_TOTAL_BOXES) return;
     ci = gambleDenCpu[idx];
     if (ci < 0 || ci >= numCpuBoxes) return;
-    gambleDenAxes(gambleDenBaseYaw[idx], ax0, ax1, ax2);
-    cpuBoxes[ci].cen[0] = ox + gambleDenBaseDx[idx];
-    cpuBoxes[ci].cen[1] = oy + gambleDenBaseDy[idx];
+    gambleDenRot522(gambleDenBaseDx[idx], gambleDenBaseDy[idx], rdx, rdy);
+    gambleDenAxes(gambleDenBaseYaw[idx] + kLab522A, ax0, ax1, ax2);
+    cpuBoxes[ci].cen[0] = ox + rdx;
+    cpuBoxes[ci].cen[1] = oy + rdy;
     cpuBoxes[ci].cen[2] = gambleDenBaseDz[idx];
     cpuBoxes[ci].ax0[0] = ax0[0]; cpuBoxes[ci].ax0[1] = ax0[1]; cpuBoxes[ci].ax0[2] = ax0[2];
     cpuBoxes[ci].ax1[0] = ax1[0]; cpuBoxes[ci].ax1[1] = ax1[1]; cpuBoxes[ci].ax1[2] = ax1[2];
@@ -5614,12 +5631,14 @@ static void gambleDenBuildBoxes() {
 static void gambleDenMoveBox(int idx, float dx, float dy, float dz, float yaw) {
     int ci;
     float ax0[3], ax1[3], ax2[3];
+    float rdx, rdy;
     if (idx < 0 || idx >= GAMBLE_DEN_TOTAL_BOXES) return;
     ci = gambleDenCpu[idx];
     if (ci < 0 || ci >= numCpuBoxes) return;
-    gambleDenAxes(yaw, ax0, ax1, ax2);
-    cpuBoxes[ci].cen[0] = gambleDenOx + dx;
-    cpuBoxes[ci].cen[1] = gambleDenOy + dy;
+    gambleDenRot522(dx, dy, rdx, rdy); // LAB522 (LAB-d H1): Anim-Offsets mitdrehen
+    gambleDenAxes(yaw + kLab522A, ax0, ax1, ax2);
+    cpuBoxes[ci].cen[0] = gambleDenOx + rdx;
+    cpuBoxes[ci].cen[1] = gambleDenOy + rdy;
     cpuBoxes[ci].cen[2] = dz;
     cpuBoxes[ci].ax0[0] = ax0[0]; cpuBoxes[ci].ax0[1] = ax0[1]; cpuBoxes[ci].ax0[2] = ax0[2];
     cpuBoxes[ci].ax1[0] = ax1[0]; cpuBoxes[ci].ax1[1] = ax1[1]; cpuBoxes[ci].ax1[2] = ax1[2];
@@ -11791,8 +11810,7 @@ static void ccBootHook() {
 static void ccRenderTickHook(float dt) {
     int inInterior;
     if (!g_ccEnabled) return;
-    inInterior = (fabsf(playerX) < 14.15f && playerY > -8.15f
-                  && playerY < 8.15f) ? 1 : 0;
+    inInterior = playerInHall() ? 1 : 0; // LAB522 (LAB-d W1): LAB-Frame statt Altort-Box
     if (!inInterior && insideEnterableBuilding(playerX, playerY, 0))
         inInterior = 1;
     ccTick(&g_ccState, &g_ccHost, dt, CC_CROSS_X + 10000.0f, CC_CROSS_Y,
@@ -19132,9 +19150,9 @@ static void buildRoom() {
         shC522.wallBox(-22.99f, 1.94f, 0, 0.35f, 33.9f, 6.84f, wallCol, -1, TEX_PLASTER, 7, wallColB); // Westgiebel
         shC522.wallBox(26.75f, -2.49f, 0, 0.35f, 25.0f, 6.84f, wallCol, -1, TEX_PLASTER, 7, wallColB); // Ostgiebel
         shC522.wallBox(-18.55f, -14.98f, 0, 8.9f, 0.35f, 6.84f, wallCol, -1, TEX_PLASTER, 7, wallColB); // SE-Fassade Westflanke
-        shC522.wallBox(20.50f, -14.98f, 0, 12.5f, 0.35f, 6.84f, wallCol, -1, TEX_PLASTER, 7, wallColB); // SE-Fassade Ostflanke
-        shC522.box(-11.35f, 1.96f, 6.66f, 23.9f, 34.5f, 0.18f, makeColor(152, 144, 132), TEX_ROOF, -1, 0, makeColor(152, 144, 132), 0); // Flachdach West, OK 6.84
-        shC522.box(13.53f, -2.48f, 6.66f, 27.1f, 25.6f, 0.18f, makeColor(152, 144, 132), TEX_ROOF, -1, 0, makeColor(152, 144, 132), 0); // Flachdach Ost
+        shC522.wallBox(20.39f, -14.98f, 0, 12.72f, 0.35f, 6.84f, wallCol, -1, TEX_PLASTER, 7, wallColB); // SE-Fassade Ostflanke (LAB-d W5: ab u 14.03, kein Spalt zur Halle)
+        shC522.box(-11.35f, 1.96f, 6.66f, 23.9f, 34.5f, 0.18f, makeColor(152, 144, 132), TEX_ROOF, -1, 0, makeColor(152, 144, 132), 0); // Flachdach West, OK 6.84 (u -23.3..0.6)
+        shC522.box(13.84f, -2.48f, 6.66f, 26.48f, 25.6f, 0.18f, makeColor(152, 144, 132), TEX_ROOF, -1, 0, makeColor(152, 144, 132), 0); // Flachdach Ost (LAB-d W5: u 0.6..27.08, keine Ueberlappung)
     }
     // Wandabschluss oben (helle Kante, innen bei 6.20) und Sockel unten.
     lab522.box(0, 8.15f, 6.20f, 28.5f, 0.45f, 0.07f, wallCapCol, -1, -1, 0, wallCapCol, 0);
@@ -19412,8 +19430,10 @@ static void buildRoom() {
     // Baeume an der Halle (LAB522: Hallenframe, Tuerpaar wie frueher
     // an der SE-Tuer, Rest um die Halle).
     {
+        // LAB522 (LAB-d W4): 4 Baeume aus der Huelle in den SE-Hof
+        // (sonst Kronen durchs Flachdach OK 6.66).
         static const float nearXY[8][2] = {{-3.5f,-8.2f},{3.5f,-8.2f},{-19,-11},{19,-12},
-                                           {-21,6},{21,5},{-13.5f,9.5f},{13.8f,9.8f}};
+                                           {-21,-11},{21,-11},{-13.5f,-10},{13.8f,-10}};
         static const RGBA leafPal[4] = {{86, 114, 68}, {76, 106, 60}, {96, 122, 72}, {70, 100, 58}};
         for (int i = 0; i < 8; i++) {
             float tx, ty;
@@ -26617,7 +26637,8 @@ static void updateGame(float dt, float elapsed) {
             && elapsed - stepSfxAt >= 0.24f) {
             stepSfxAt = elapsed;
             int stepKind = 5;
-            bool stepIndoor = (playerX > -14.2f && playerX < 14.2f
+            bool stepIndoor = playerInHall() // LAB522 (LAB-d W2): Halle am LAB ist innen
+                            || (playerX > -14.2f && playerX < 14.2f
                             && playerY > -6.2f && playerY < 6.8f)
                             || (playerX > -14.2f && playerX < 14.2f
                             && playerX > 7.1f && playerY < -8.2f && playerY > -11.7f)
