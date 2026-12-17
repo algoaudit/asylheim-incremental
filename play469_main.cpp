@@ -23792,6 +23792,7 @@ static void bulliUnloadAll() {
 static void walls477(float *x,float *y,float rad) {
     for (int i=PAK_BOX_WIN_START;i<gPakBoxHi;++i) {
         const CpuBox &b=cpuBoxes[i];
+        if (b.hidden) continue; // LAB522: ausgeblendete PAK-Hauser (522d2/LAB) duerfen nicht kollidieren
         if (b.hz<0.7f || b.cen[2]-b.hz>0.0f) continue;
         float dx=*x-b.cen[0],dy=*y-b.cen[1];
         if (fabsf(dx)>b.rad+rad || fabsf(dy)>b.rad+rad) continue;
