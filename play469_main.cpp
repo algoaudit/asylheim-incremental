@@ -37650,8 +37650,28 @@ static void renderFrame() {
             }
         }
         for (int i = 0; i < nChar; i++) emitCpuMeshFast(&cpuMeshes[charIdx[i]], charVz[i]);
-        for (int i = 0; i < nNear; i++) emitCpuMeshFast(&cpuMeshes[nearIdx[i]], nearVz[i]);
-        for (int i = 0; i < nFar; i++)  emitCpuMeshFast(&cpuMeshes[farIdx[i]],  farVz[i]);
+        // 524e: Ego-Waffen-Meshes (526w) mit VM-Z emittieren wie die
+        // Faustboxen (524a-Bias), sonst Griff/Finger-Umkehr an der Hand.
+        for (int i = 0; i < nNear; i++) {
+            int idx524e = nearIdx[i];
+            if (idx524e == pistolEgo526 || idx524e == knifeEgo526) {
+                float savedScale524e = s_gsZScaleCur;
+                int savedBias524e = s_gsZBiasCur;
+                s_gsZScaleCur = 13107.0f; s_gsZBiasCur = 40000;
+                emitCpuMeshFast(&cpuMeshes[idx524e], nearVz[i]);
+                s_gsZScaleCur = savedScale524e; s_gsZBiasCur = savedBias524e;
+            } else emitCpuMeshFast(&cpuMeshes[idx524e], nearVz[i]);
+        }
+        for (int i = 0; i < nFar; i++) {
+            int idx524e = farIdx[i];
+            if (idx524e == pistolEgo526 || idx524e == knifeEgo526) {
+                float savedScale524e = s_gsZScaleCur;
+                int savedBias524e = s_gsZBiasCur;
+                s_gsZScaleCur = 13107.0f; s_gsZBiasCur = 40000;
+                emitCpuMeshFast(&cpuMeshes[idx524e], farVz[i]);
+                s_gsZScaleCur = savedScale524e; s_gsZBias524e = savedBias524e;
+            } else emitCpuMeshFast(&cpuMeshes[idx524e], farVz[i]);
+        }
         // 357-HAUSBELEG: Disc-Meshes nach statisch far (char/near/far-
         // Kappen bleiben unveraendert; Fenster-Meshes haben secSt=0,
         // Voll<->Proxy entscheidet die Distanz in emitCpuMeshFast.)
