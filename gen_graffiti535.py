@@ -15,7 +15,7 @@ W, H = 128, 64
 SS = 4  # Supersampling-Faktor
 SW, SH = W * SS, H * SS
 PLASTER = (208, 196, 176)
-FLIP_H = True  # UV der Wandflaeche laeuft spiegelverkehrt (s. Bericht)
+FLIP_H = False  # Emulator-Beleg 535-ship7: Text war gespiegelt, daher ohne Flip
 
 FONT_PATH = r"C:\Windows\Fonts\arialbd.ttf"
 rng = random.Random(535)
