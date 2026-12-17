@@ -104,7 +104,7 @@ def band(v0, v1, u0, u1, f):
 # Kopfzone V0..63 (V0 = oben/Haar, Front U=128)
 lum[0:10, :] *= (0.90 + 0.07 * np.sin(xx[0:10, :] * 2 * math.pi / 7))
 for r in range(6, 16):  # Haaransatz-Schatten vorn (weiche Kante)
-    f = 1.0 - 0.20 * max(0.0, (15 - r) / 9) * np.clip(1 - np.abs(xx[r, :] - 128) / 52, 0, 1)
+    f = 1.0 - 0.42 * max(0.0, (15 - r) / 9) * np.clip(1 - np.abs(xx[r, :] - 128) / 52, 0, 1)
     lum[r, :] *= f
 for sgn in (-1, 1):     # Augenbrauen (V~18) + Augen (V~24)
     ell(128 + sgn * 13, 18, 4.6, 1.4, 0.38)
