@@ -1009,6 +1009,10 @@ static RGBA makeColor(int r, int g, int b) {
     return c;
 }
 
+#ifdef ASYLHEIM_FIG550
+#else
+#line 995
+#endif
 static void boxAllocFail519Bump(); // 519c: Alloc-Fehler-Zaehler (Definition bei gameClock)
 static bool boxHeapProbe519() { // 519c (W1): gemeinsame 8-KiB-Drucksonde fuer addBoxP + Figuren
     void *p = rwMalloc(8192, MEMDUR_EVENT);
