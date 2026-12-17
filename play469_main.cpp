@@ -2673,6 +2673,7 @@ static float vmAimBlend = 0.0f;
 static float vmRecoilT = 0.0f;
 static float vmMuzzleT = 0.0f;   // Muendungsblitz-Zeit nach dem Schuss
 static int vmCpu[16] = {-1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1}; // R16: 16 Slots (vorher griff Slot 12 daneben)
+static unsigned char cpuBoxVm524[MAX_CPU_BOXES]; // 524d: O(1)-VM-Marke (Registrierung s. u.)
 // COMBAT-EXPANSION Live-Zustand (Box/Messer/Shop, nicht im Sprint-
 // Ausdauer-Flag `stamina` oben vermischt; Reset in cbtResetLive).
 static float cbtStamina = 100.0f;    // Box-Ausdauer 0..100
@@ -19630,6 +19631,7 @@ static void buildRoom() {
                                     0.05f, 0.05f, 0.05f, 0.0f,
                                     makeColor(216, 170, 128));
             hideCpuBox(vmCpu[i]);
+            if (vmCpu[i] >= 0) cpuBoxVm524[vmCpu[i]] = 1; // 524d: VM-Marke
         }
     }
     // Fahrender Verkehr + spazierende Dorfbewohner auf der Hauptstrasse.
@@ -28941,7 +28943,9 @@ static inline unsigned int gsZFromInvZ(float invZ) {
     // Ein multiplikativer Faktor 1/3 kehrte VM<->Welt um (S1).
     // Kosten (V35-Lehre): Skala+Bias je Emission statt Branch je
     // Vertex - Formel identisch (Truncation vor dem Bias).
-    int z16 = (int)(s_gsZScaleCur * invZ) + s_gsZBiasCur;
+    int z16;
+    if (s_gsZBiasCur == 0) z16 = (int)(kGsZScale * invZ); // 524d: Welt mit Konstante
+    else z16 = (int)(s_gsZScaleCur * invZ) + s_gsZBiasCur;
     if (z16 < 1) z16 = 1;
     else if (z16 > 65535) z16 = 65535;
     return (unsigned int)z16;
@@ -30312,9 +30316,10 @@ static void emitCpuBoxImpl524(const CpuBox *b) { // 357-HAUSBELEG: nur Erfolg za
 // 524a: Wrapper um emitCpuBoxImpl524 — Ego-Viewmodel-Boxen (vmCpu,
 // 16er-Tabelle) mit feiner Z-Abbildung emittieren (s. s_gsZScaleCur).
 static bool istVmBox524(const CpuBox *b) {
-    for (int i = 0; i < 16; i++)
-        if (vmCpu[i] >= 0 && b == &cpuBoxes[vmCpu[i]]) return true;
-    return false;
+    // 524d: O(1) statt 16er-Scan je Box (5946 Boxen/Bild). Gleiche
+    // Entscheidung: Marke wird nur fuer vmCpu[i]>=0 gesetzt.
+    if (b < cpuBoxes || b >= cpuBoxes + numCpuBoxes) return false;
+    return cpuBoxVm524[b - cpuBoxes] != 0;
 }
 static void emitCpuBox(const CpuBox *b) {
     float savedScale524 = s_gsZScaleCur;
