@@ -25552,6 +25552,8 @@ static void updateGame(float dt, float elapsed) {
         if (sk::keys[sk::KEY_LEFT]) keyYaw518 += yawMax527;
         if (sk::keys[sk::KEY_RIGHT]) keyYaw518 -= yawMax527;
         float tgtYawRate527 = -h527Curve(sk::pad.rightx) * yawMax527 + keyYaw518;
+        if (tgtYawRate527 > yawMax527) tgtYawRate527 = yawMax527; // 527b W1: Stick+Pfeil gleiche Richtung nicht doppelt
+        if (tgtYawRate527 < -yawMax527) tgtYawRate527 = -yawMax527;
         if (drivingBulli) { g527.yawRate = 0.0f; g527.pitchRate = 0.0f; }
         else g527.yawRate = h527SmoothRate(g527.yawRate, tgtYawRate527, dt, k527LookSmoothRate);
         float pyaw518 = playerYaw;
@@ -25785,6 +25787,7 @@ static void updateGame(float dt, float elapsed) {
                 tgtSpd527 *= 1.0f + 0.06f * (float)playerBunnyChain;
                 if (tgtSpd527 > k527SprintMaxTempo) tgtSpd527 = k527SprintMaxTempo;
             }
+            if (sprinting && subSt.hangoverT > 0.0f && tgtSpd527 > 4.4f) tgtSpd527 = 4.4f; // 527b W2: Kater-Deckel bleibt nach Bunny hart
             float tx527 = 0.0f, ty527 = 0.0f;
             if (moving && len > 0.0001f) { // forward (c, s), right (s, -c) wie der Renderer
                 float inv527 = 1.0f / len;
@@ -25797,7 +25800,8 @@ static void updateGame(float dt, float elapsed) {
             h527VelStep(&g527, tx527, ty527, dt, brake527);
             pStepX = g527.vx * dt;
             pStepY = g527.vy * dt;
-            if (moving && subStageNow() >= 3) { pStepX += sinf(gameClock * 11.0f) * 0.12f * tgtSpd527 * dt; pStepY += cosf(gameClock * 9.0f) * 0.12f * tgtSpd527 * dt; } // SUBSTANCE: Steuerungsrauschen Stufe 3+ (527-Merge V37)
+            float noiseBasis527 = len > 0.05f ? tgtSpd527 / len : tgtSpd527; // 527b W3: Rausch-Basis ohne Stick-Betrag (V37-Paritaet)
+            if (moving && subStageNow() >= 3) { pStepX += sinf(gameClock * 11.0f) * 0.12f * noiseBasis527 * dt; pStepY += cosf(gameClock * 9.0f) * 0.12f * noiseBasis527 * dt; } // SUBSTANCE: Steuerungsrauschen Stufe 3+ (527-Merge V37)
             if (moving && subStageNow() >= 2) { float lat518 = sinf(gameClock * 0.8f) * 0.3f * dt; pStepX += s * lat518; pStepY += -c * lat518; } // SUBSTANCE: Laufdrift 0,3 m/s (527-Merge V37)
             if (pStepX * pStepX + pStepY * pStepY > 0.00000001f) // 518a: Figur dreht weich zur Laufrichtung
                 playerYaw = h518TurnToward(playerYaw, atan2f(pStepY, pStepX), dt, 9.0f);

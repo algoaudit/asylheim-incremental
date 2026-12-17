@@ -30,8 +30,7 @@ static const float k527EgoYawRad = 1.8326f;       // 105 Grad/s bei Vollausschla
 static const float k527EgoPitchRad = 1.2217f;     // 70 Grad/s
 static const float k527ThirdYawRad = 1.7453f;     // 100 Grad/s (3. Person)
 static const float k527ThirdPitchRad = 1.2217f;   // 70 Grad/s (3. Person)
-static const float k527WalkTempo = 1.5f;          // m/s bei halbem Ausschlag (Bezugspunkt)
-static const float k527JogTempo = 3.0f;           // m/s bei Vollausschlag ohne Sprint
+static const float k527JogTempo = 3.0f;           // m/s bei Vollausschlag ohne Sprint (halb = Gehen 1,5 m/s)
 static const float k527SprintTempo = 6.0f;        // m/s bei Vollausschlag mit L3
 static const float k527SprintMaxTempo = 6.5f;     // harter Deckel fuer jeden Tempoweg
 static const float k527LookSmoothRate = 14.0f;    // 1/s, Blickraten-Glaettung
