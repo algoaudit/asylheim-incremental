@@ -29,10 +29,10 @@ enum BedArsonEventState { BED_EV_IDLE = 0, BED_EV_ACTIVE = 1, BED_EV_COOLDOWN = 
 
 static const int kBedArsonCount = 8;
 static const int kBedArsonMaxBurning = 4;
-static const float kBedArsonX[8] = {-11.5f, -9.0f, -6.5f, -4.0f,
-                                    -11.5f, -9.0f, -6.5f, -4.0f};
-static const float kBedArsonY[8] = {5.8f, 5.8f, 5.8f, 5.8f,
-                                    2.6f, 2.6f, 2.6f, 2.6f};
+static const float kBedArsonX[8] = {-839.67f, -837.91f, -836.15f, -834.38f,
+                                    -837.40f, -835.64f, -833.88f, -832.11f}; // LAB522 D09 synchron B11
+static const float kBedArsonY[8] = {554.66f, 556.44f, 558.21f, 559.99f,
+                                    552.41f, 554.18f, 555.96f, 557.73f};
 static const float kBedArsonSpreadDist = 2.6f;
 static const float kBedArsonWitnessDist = 5.0f;
 static const int kBedArsonRepairCost = 20;

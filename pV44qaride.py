@@ -127,6 +127,49 @@ OUTDOOR_GEOMETRY = {
     "bulli": {"x": -6.5, "y": -15.5},
 }
 
+# LAB522 (LAB-c): Heimhalle an LAB-03 (Im Rehhagen 8). Dieselbe
+# Transformation wie lab522World in play469_main.cpp (kLab522C/S,
+# HC=kLab522HCx/y). Nur mit --lab (oder QA_LAB=1) aktiv; ohne bleibt
+# alles beim Altort-Stand oben. Die Fahrtstrecke (ride505) startet
+# unabhaengig vom Hallen-Spawn an fester Position - siehe Bericht LAB-c.
+LAB522_C, LAB522_S = 0.704626, 0.709579
+LAB522_HCX, LAB522_HCY = -827.4509, 558.7380
+LAB_OUTDOOR_MACRO = "LSTICK_DOWN:11.00,RSTICK_RIGHT:0.32"
+
+
+def lab522_world(u, v):
+    """LAB-lokal (u=NE, v=NW) -> Welt, wie lab522World im Spiel."""
+    return (LAB522_HCX + u * LAB522_C - v * LAB522_S,
+            LAB522_HCY + u * LAB522_S + v * LAB522_C)
+
+
+def _lab_outdoor_geometry():
+    sx, sy = lab522_world(0.0, -4.8)
+    dlx, dly = lab522_world(-1.7, -8.15)
+    drx, dry = lab522_world(1.7, -8.15)
+    bx, by = lab522_world(-6.5, -15.5)
+    yx, yy = lab522_world(0.0, -20.0)
+    return {
+        "basis": "LAB522 lab522World (play469_main.cpp)",
+        "spawn": {"x": sx, "y": sy, "yaw_rad": 2.359696},
+        "door_wall_local_v": -8.15,
+        "door_gap_u": [-1.7, 1.7],
+        "door_gap_world": [[dlx, dly], [drx, dry]],
+        "leaf_w_m": 1.7,
+        "leaf_h_m": 1.70,
+        "door_open": "Annaeherung <2.4m, 3.4 rad/s auf 1.85 rad, kein Knopf",
+        "walk_mps": 3.4,
+        "yaw_rad_s": 2.0,
+        "yard_target_local": [0.0, -20.0],
+        "yard_target_world": [yx, yy],
+        "bulli": {"x": bx, "y": by},
+    }
+
+
+def outdoor_geometry(lab=False):
+    """Report-Geometrie: LAB-Frame nur im LAB-Modus, sonst Bestand."""
+    return _lab_outdoor_geometry() if lab else dict(OUTDOOR_GEOMETRY)
+
 DEFAULT_PCSX2 = "/tmp/squashfs-root/usr/bin/pcsx2-qt"
 DEFAULT_INI_TEMPLATE = "/tmp/poc-ps2-verify-home/.config/PCSX2/inis/PCSX2.ini"
 DEFAULT_BIOS_DIR = "/tmp/poc-ps2-verify-home/.config/PCSX2/bios"
@@ -1279,13 +1322,15 @@ def emit(result):
                                    sort_keys=True), flush=True)
 
 
-def planned_sequence_lines(macro_steps):
+def planned_sequence_lines(macro_steps, lab=False):
     """Lesbare Plan-Zeilen fuer JSON (aus dem Aussen-Makro)."""
+    spawn_txt = ("Spawn LAB (-824.04,555.36) yaw 2.3597, SE-Tuer"
+                 if lab else "Spawn 0/-4.8 yaw PI/2")
     lines = [
         "wait ELF executing -> frame 0 (boot_s, limit 4.0s; "
         "elf_load_to_frame0_s informativ)",
         "menu.png (nach Boot)",
-        "tap CROSS -> ingame.png (NEUES SPIEL, Spawn 0/-4.8 yaw PI/2)",
+        "tap CROSS -> ingame.png (NEUES SPIEL, %s)" % spawn_txt,
     ]
     for pad_name, secs in macro_steps:
         lines.append("hold %s %.2fs (Aussen-Makro)" % (pad_name, secs))
@@ -1341,6 +1386,7 @@ def run_self_test(args, home, pad_keys):
         "tool": "qa_iso_visual_proof",
         "mode": "self_test",
         "synthetic": True,
+        "lab_mode": bool(getattr(args, "lab", False)),
         "iso": args.iso or "",
         "out_dir": args.out_dir,
         "isolated_home": home,
@@ -1349,9 +1395,11 @@ def run_self_test(args, home, pad_keys):
         "ini_template": args.ini_template,
         "bios_dir": args.bios_dir,
         "pad_keys": pad_keys,
-        "planned_sequence": planned_sequence_lines(steps),
+        "planned_sequence": planned_sequence_lines(
+            steps, lab=bool(getattr(args, "lab", False))),
         "outdoor_macro": [list(s) for s in steps],
-        "outdoor_geometry": dict(OUTDOOR_GEOMETRY),
+        "outdoor_geometry": outdoor_geometry(
+            bool(getattr(args, "lab", False))),
         "limits": {"boot_s": args.boot_limit_s,
                    "nonblack_pct": args.nonblack_min,
                    "steady_median_ms": args.steady_median_max_ms,
@@ -1434,16 +1482,28 @@ def main(argv=None):
                     help="keine 640x448-Zuschneidung")
     ap.add_argument("--dry-run", action="store_true",
                     help="ohne PCSX2/Xvfb: HOME+INI+Tasten pruefen")
-    ap.add_argument("--outdoor-macro", default=DEFAULT_OUTDOOR_MACRO,
+    ap.add_argument("--outdoor-macro", default=None,
                     help="Aussen-Makro NAME:SEK,... (Default: "
                          "LSTICK_DOWN:2.60,RSTICK_RIGHT:1.92; "
-                         "wt-147 Tuer-Sequenz fuer 3dc39e2)")
+                         "wt-147 Tuer-Sequenz fuer 3dc39e2; "
+                         "LAB-Modus: LAB_OUTDOOR_MACRO)")
+    ap.add_argument("--lab", action="store_true",
+                    help="LAB522-Modus (LAB-c): Halle LAB-03, Spawn "
+                         "(-824.04,555.36) yaw 2.3597, SE-Tuer; "
+                         "LAB-Geometrie + LAB-Makro-Default. Ohne "
+                         "Schalter (und ohne QA_LAB=1) unveraendert")
     ap.add_argument("--self-test", action="store_true",
                     help="ohne PCSX2: synthetische Frames + Pruefung")
     ap.add_argument("--keep-isolated-home", action="store_true",
                     help="isoliertes pcsx2-qa-<pid>-HOME nach dem Lauf "
                          "behalten (Inspektion statt Cleanup)")
     args = ap.parse_args(argv)
+    # LAB522 (LAB-c): --lab oder QA_LAB=1 schalten den LAB-Modus;
+    # ohne beides bleibt Makro-Default und Geometrie der Bestand.
+    args.lab = bool(getattr(args, "lab", False)) or os.environ.get("QA_LAB") == "1"
+    if not args.outdoor_macro:
+        args.outdoor_macro = (LAB_OUTDOOR_MACRO if args.lab
+                              else DEFAULT_OUTDOOR_MACRO)
     self_test = bool(getattr(args, "self_test", False))
     if not self_test and not args.iso:
         ap.error("--iso ist ausserhalb von --self-test erforderlich")
@@ -1471,6 +1531,7 @@ def main(argv=None):
     pad_keys = load_pad_keys(os.path.join(
         home, ".config", "PCSX2", "inis", "PCSX2.ini"))
     base_result = {
+        "lab_mode": bool(args.lab),
         "iso": args.iso,
         "out_dir": args.out_dir,
         "isolated_home": home,
@@ -1480,10 +1541,10 @@ def main(argv=None):
         "bios_dir": args.bios_dir,
         "pad_keys": pad_keys,
         "planned_sequence": planned_sequence_lines(
-            parse_outdoor_macro(args.outdoor_macro)),
+            parse_outdoor_macro(args.outdoor_macro), lab=args.lab),
         "outdoor_macro": [list(s) for s in parse_outdoor_macro(
             args.outdoor_macro)],
-        "outdoor_geometry": dict(OUTDOOR_GEOMETRY),
+        "outdoor_geometry": outdoor_geometry(args.lab),
         "limits": {"boot_s": args.boot_limit_s,
                    "nonblack_pct": args.nonblack_min,
                    "steady_median_ms": args.steady_median_max_ms,

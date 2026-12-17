@@ -56,7 +56,7 @@ static const CbtWeaponDef kCbtWeapons[CBT_SLOT_COUNT] = {
 };
 // Laden-/Ring-Stationen (PS2-Welt: Willi am Baumarkt, Ring in der Halle).
 static const float kCbtWilliX = 3.4f, kCbtWilliY = -34.6f; // Gehweg vor Baumarkt/Markt (frei von Tueren/Theken)
-static const float kCbtRingX = 2.2f, kCbtRingY = -2.2f; // Hallenmitte suedlich, frei von Betten/Stationspunkten
+static const float kCbtRingX = -824.34f, kCbtRingY = 558.75f; // Hallenmitte suedlich, frei von Betten/Stationspunkten
 static const char kCbtWilliName[] = "WAFFEN-WILLI";
 static const char kCbtBoxName[] = "HINTERHOF-BOXKAMPF";
 static const char kCbtKnifeName[] = "MESSERSTECHEREI IM HOF";
