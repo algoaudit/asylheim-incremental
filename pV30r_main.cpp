@@ -19225,7 +19225,7 @@ struct FrameLab522 {
 // gta_weapons_vfx.h wird vor poseViewModels eingebunden
 // (Ritz-Pose aktiv + wvmRunChecks im Boot-Log).
 static int passNpc535Idx = -1; // 535 W5.2 Pass-Figur (vor buildRoom deklariert)
-static int passProp535[16];    // Bart/Haar/Augen/Pass/Flasche (CpuBox-Idx, -1 = aus)
+static int passProp535[18];    // Bart/Haar/Augen/Pass/Flasche/Schnauzer/Streifen (CpuBox-Idx, -1 = aus)
 static void buildRoom() {
     BBox bb;
     bb.inf.x = bb.inf.y = bb.inf.z = -1000.0f;
@@ -19314,7 +19314,7 @@ static void buildRoom() {
     // folgend (westlich v=18.9, oestlich v=10.0, Stufe bei u=0.3).
     // Torbogen/ZAUN am Altort bleiben Kulisse (B19, Abbau C4).
     lab522.wallBox(0, 8.15f, 0, 28.4f, 0.35f, 6.20f, wallCol, -1, TEX_PLASTER, 7, wallColB); // Nordwand Halle
-    lab522.box(3.4f, 7.93f, 2.45f, 3.4f, 0.04f, 1.7f, makeColor(255, 255, 255), -1, TEX_GRAFFITI535, 0, makeColor(255, 255, 255), 0); // 535 W5.1 Graffiti-Decal Nordwand Mitte (z 2,45..4,15; Ostlage u=8,8 wird aus Vorwaertsansicht weggekullt, Befund 535-graf9)
+    lab522.box(-4.5f, 7.93f, 0.95f, 2.8f, 0.04f, 1.4f, makeColor(255, 255, 255), -1, TEX_GRAFFITI535, 0, makeColor(255, 255, 255), 0); // 535b W5.1 Graffiti Nordwand West auf Augenhoehe (z 0,95..2,35, frei ueber der Bank; Ost/Mitte-Lagen verdeckt/weggekullt)
     lab522.wallBox(-14.15f, 0, 0, 0.35f, 16.4f, 6.20f, wallCol, -1, TEX_PLASTER, 7, wallColB); // Westwand
     lab522.wallBox(14.15f, 0, 0, 0.35f, 16.4f, 6.20f, wallCol, -1, TEX_PLASTER, 7, wallColB); // Ostwand
     lab522.wallBox(-7.9f, -8.15f, 0, 12.4f, 0.35f, 6.84f, wallCol, -1, TEX_PLASTER, 7, wallColB); // SE-Wand Westteil (Tuergap -1.7..1.7)
@@ -19917,7 +19917,7 @@ static void buildRoom() {
                 makeColor(38, 38, 44), makeColor(28, 46, 96),
                 makeColor(216, 170, 120), makeColor(32, 26, 22), "PASSMANN");
         npcs[passNpc535Idx].fig.meshOnly = 0; // Box-Figur: Bart/Pullover/Haar in echten Farben
-        for (int pi = 0; pi < 16; pi++) passProp535[pi] = -1;
+        for (int pi = 0; pi < 18; pi++) passProp535[pi] = -1;
         float cen0[3] = {0, -10, -5};
         float ax0[3] = {1, 0, 0}, ax1[3] = {0, 1, 0}, ax2[3] = {0, 0, 1};
         passProp535[0] = appendCpuBox(cen0, ax0, ax1, ax2, 0.145f, 0.045f, 0.10f, 0.0f, makeColor(30, 24, 18)); // Vollbart
@@ -19935,6 +19935,9 @@ static void buildRoom() {
         passProp535[12] = appendCpuBox(cen0, ax0, ax1, ax2, 0.018f, 0.018f, 0.05f, 0.0f, makeColor(112, 62, 26)); // Flaschenhals
         passProp535[13] = appendCpuBox(cen0, ax0, ax1, ax2, 0.040f, 0.040f, 0.032f, 0.0f, makeColor(238, 234, 226)); // Etikett weiss (neutral)
         passProp535[14] = appendCpuBox(cen0, ax0, ax1, ax2, 0.0415f, 0.0415f, 0.010f, 0.0f, makeColor(204, 42, 42)); // Etikett rot (kein Markenlogo)
+        passProp535[15] = appendCpuBox(cen0, ax0, ax1, ax2, 0.055f, 0.025f, 0.016f, 0.0f, makeColor(30, 24, 18)); // Schnauzer (535b)
+        passProp535[16] = appendCpuBox(cen0, ax0, ax1, ax2, 0.20f, 0.015f, 0.030f, 0.0f, makeColor(96, 128, 190)); // Pullover-Streifen hell (535b)
+        passProp535[17] = appendCpuBox(cen0, ax0, ax1, ax2, 0.20f, 0.015f, 0.030f, 0.0f, makeColor(96, 128, 190)); // Pullover-Streifen hell (535b)
     }
     // Village contact persons from the building table (bank advisor,
     // hardware-store keeper, market cashier, filling-station attendant).
@@ -20146,7 +20149,7 @@ static void posePass535(Npc *n) { // 535 W5.2: Box-Pose wenn Boxen da, sonst Mes
                n->fig.cpu[4], n->fig.cpu[5], n->fig.cpu[6], passProp535[0],
                n->offStage ? 1 : 0, n->dead ? 1 : 0);
         fflush(stdout); }
-    if (n->dead || n->offStage) { for (int pi = 0; pi < 16; pi++) hideCpuBox(passProp535[pi]); return; }
+    if (n->dead || n->offStage) { for (int pi = 0; pi < 18; pi++) hideCpuBox(passProp535[pi]); return; }
     { float px535, py535, dx535, dy535; lab522World(-0.9f, 1.6f, px535, py535); lab522World(0.0f, -8.15f, dx535, dy535); n->yaw = atan2f(dy535 - py535, dx535 - px535); } // 535 Front (Bart/Pass) fest zur Tuer/Suedseite (Checkpoint-Reset ueberschreibt homeYaw)
     float fx = cosf(n->yaw), fy = sinf(n->yaw);
     float rx = -fy, ry = fx;
@@ -20159,12 +20162,14 @@ static void posePass535(Npc *n) { // 535 W5.2: Box-Pose wenn Boxen da, sonst Mes
         passSetBox535(n->fig.cpu[0], X - rx * 0.115f, Y - ry * 0.115f, 0.42f, rx, ry, 0, fx, fy, 0, 0, 0, 1, 0.095f, 0.105f, 0.42f);
         passSetBox535(n->fig.cpu[1], X + rx * 0.115f, Y + ry * 0.115f, 0.42f, rx, ry, 0, fx, fy, 0, 0, 0, 1, 0.095f, 0.105f, 0.42f);
         passSetBox535(n->fig.cpu[4], X, Y, 1.13f, rx, ry, 0, fx, fy, 0, 0, 0, 1, 0.24f, 0.14f, 0.29f);
+        passSetBox535(passProp535[16], X + fx * 0.145f, Y + fy * 0.145f, 1.20f, rx, ry, 0, fx, fy, 0, 0, 0, 1, 0.20f, 0.015f, 0.030f); // Bruststreifen (535b)
+        passSetBox535(passProp535[17], X + fx * 0.145f, Y + fy * 0.145f, 1.07f, rx, ry, 0, fx, fy, 0, 0, 0, 1, 0.20f, 0.015f, 0.030f); // Bruststreifen (535b)
         passSetBox535(n->fig.cpu[5], X, Y, 1.57f, rx, ry, 0, fx, fy, 0, 0, 0, 1, 0.17f, 0.16f, 0.15f);
-        passSetBox535(n->fig.cpu[6], X, Y, 1.705f, rx, ry, 0, fx, fy, 0, 0, 0, 1, 0.20f, 0.19f, 0.045f);
+        passSetBox535(n->fig.cpu[6], X, Y, 1.715f, rx, ry, 0, fx, fy, 0, 0, 0, 1, 0.19f, 0.18f, 0.032f); // Haar nur oben (535b)
         float shRx = X + rx * 0.27f, shRy = Y + ry * 0.27f, shRz = 1.36f;
         float shLx = X - rx * 0.27f, shLy = Y - ry * 0.27f, shLz = 1.36f;
-        handRx = X + rx * 0.17f + fx * 0.44f; handRy = Y + ry * 0.17f + fy * 0.44f; handRz = 1.14f;
-        handLx = X - rx * 0.36f + fx * 0.30f; handLy = Y - ry * 0.36f + fy * 0.30f; handLz = 1.02f;
+        handRx = X + rx * 0.20f + fx * 0.50f; handRy = Y + ry * 0.20f + fy * 0.50f; handRz = 1.16f; // Pass vor dem Koerper (535b)
+        handLx = X - rx * 0.38f + fx * 0.38f; handLy = Y - ry * 0.38f + fy * 0.38f; handLz = 1.04f;
         passArm535(n->fig.cpu[3], shRx, shRy, shRz, handRx, handRy, handRz);
         passArm535(n->fig.cpu[2], shLx, shLy, shLz, handLx, handLy, handLz);
     } else { // Mesh-Figur: Arme haengen, Requisiten an Gesicht/Haende/Bart
@@ -20173,12 +20178,13 @@ static void posePass535(Npc *n) { // 535 W5.2: Box-Pose wenn Boxen da, sonst Mes
         handRx = X + rx * 0.10f + fx * 0.28f; handRy = Y + ry * 0.10f + fy * 0.28f; handRz = 1.05f;
         handLx = X - rx * 0.33f + fx * 0.08f; handLy = Y - ry * 0.33f + fy * 0.08f; handLz = 0.80f;
     }
-    passSetBox535(passProp535[0], X + fx * 0.22f, Y + fy * 0.22f, 1.49f, rx, ry, 0, fx, fy, 0, 0, 0, 1, 0.17f, 0.09f, 0.14f); // Vollbart
+    passSetBox535(passProp535[0], X + fx * 0.20f, Y + fy * 0.20f, 1.475f, rx, ry, 0, fx, fy, 0, 0, 0, 1, 0.165f, 0.07f, 0.095f); // Vollbart nur Kinn/Wangen (535b)
+    passSetBox535(passProp535[15], X + fx * 0.205f, Y + fy * 0.205f, 1.555f, rx, ry, 0, fx, fy, 0, 0, 0, 1, 0.055f, 0.025f, 0.016f); // Schnauzer Oberlippe (535b)
     passSetBox535(passProp535[1], X - fx * 0.155f, Y - fy * 0.155f, 1.62f, rx, ry, 0, fx, fy, 0, 0, 0, 1, 0.17f, 0.04f, 0.11f); // Haar hinten
-    passSetBox535(passProp535[2], X + fx * 0.19f - rx * 0.065f, Y + fy * 0.19f - ry * 0.065f, 1.60f, rx, ry, 0, fx, fy, 0, 0, 0, 1, 0.035f, 0.015f, 0.025f);
-    passSetBox535(passProp535[3], X + fx * 0.19f + rx * 0.065f, Y + fy * 0.19f + ry * 0.065f, 1.60f, rx, ry, 0, fx, fy, 0, 0, 0, 1, 0.035f, 0.015f, 0.025f);
+    passSetBox535(passProp535[2], X + fx * 0.20f - rx * 0.07f, Y + fy * 0.20f - ry * 0.07f, 1.615f, rx, ry, 0, fx, fy, 0, 0, 0, 1, 0.045f, 0.02f, 0.03f);
+    passSetBox535(passProp535[3], X + fx * 0.20f + rx * 0.07f, Y + fy * 0.20f + ry * 0.07f, 1.615f, rx, ry, 0, fx, fy, 0, 0, 0, 1, 0.045f, 0.02f, 0.03f);
     float pcx = handRx + fx * 0.10f, pcy = handRy + fy * 0.10f, pcz = handRz + 0.13f;
-    float ca = cosf(0.31f), sa = sinf(0.31f);
+    float ca = cosf(0.5f), sa = sinf(0.5f); // Pass weiter aufgeklappt (535b)
     float prx = rx * ca - ry * sa, pry = rx * sa + ry * ca;
     float nrx = fx * ca - fy * sa, nry = fx * sa + fy * ca;
     float plx = rx * ca + ry * sa, ply = -rx * sa + ry * ca;
@@ -38216,6 +38222,10 @@ static void renderFrame() {
             int idx = texHead[tex + 1];
             if (idx < 0) continue;
             if (!emitTex0Switch(&q, tex)) continue;
+            if (tex == TEX_GRAFFITI535 && q + 3 <= gifPkt + kGifPktCap - 16) { // 535b Alpha-Test wie Font (Index 0 transparent)
+                PACK_GIFTAG(q, GIF_SET_TAG(1, 1, 0, 0, 0, 1), GIF_REG_AD); q++;
+                PACK_GIFTAG(q, GS_SET_TEST(1, 6, 4, 0, 0, 0, 1, 2), GS_REG_TEST_1); q++;
+            }
             while (idx >= 0) {
                 qword_t *chunkStart = q;
                 int avail = (int)((gifPkt + kGifPktCap - 16) - q);
@@ -38270,6 +38280,7 @@ static void renderFrame() {
                 q = (qword_t *)dw;
                 idx = j;
             }
+            if (tex == TEX_GRAFFITI535) emitTest1(&q, 1, 2, 0); // 535b Szene-TEST zurueck
         }
     }
     fx500Emit500(&q);

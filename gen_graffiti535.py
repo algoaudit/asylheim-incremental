@@ -1,168 +1,195 @@
 #!/usr/bin/env python3
-# 535 W5.1: Graffiti-Textur (128x64, PSM8-Palette) fuer
-# "Blaues Auge + Arschgeige = Blaues Arschgeige".
-# Erzeugt feat_535_graffiti.h (Paletten- und Index-Arrays) im
-# Worktree-Wurzelverzeichnis sowie eine Vorschau-PNG.
+# 535b W5.1: Graffiti-Textur v2 (128x64, PSM8-Palette mit transparentem
+# Index 0, Alpha 0). Echter Sprueh-Look: unregelmaessige schraege
+# Buchstaben, dicke dunkle Outline, Doppelpass (Overspray-Schatten),
+# Tropfnasen, Tags/Krakel, blaues Auge + Geige als Symbole.
+# Erzeugt feat_535_graffiti.h im Worktree + Vorschau-PNG (auf Putz).
 # Aufruf: python -X utf8 gen_graffiti535.py
 import math
 import os
 import random
-import sys
 
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 W, H = 128, 64
-SS = 4  # Supersampling-Faktor
+SS = 4
 SW, SH = W * SS, H * SS
 PLASTER = (208, 196, 176)
-FLIP_H = False  # Emulator-Beleg 535-ship7: Text war gespiegelt, daher ohne Flip
-
+FLIP_H = False
 FONT_PATH = r"C:\Windows\Fonts\arialbd.ttf"
-rng = random.Random(535)
+rng = random.Random(53511)
+_FONTCACHE = {}
 
 
 def font(size):
-    return ImageFont.truetype(FONT_PATH, int(size * SS))
+    size = int(size)
+    if size not in _FONTCACHE:
+        _FONTCACHE[size] = ImageFont.truetype(FONT_PATH, size * SS)
+    return _FONTCACHE[size]
 
 
-def draw_tracked(img, x, y, text, fnt, fill, stroke=0, stroke_fill=(20, 16, 14, 255),
-                 tracking=-0.06, jitter=0.0):
-    """Text Buchstabe fuer Buchstabe mit Krakel-Jitter auf img pasten."""
+def draw_tracked(img, x, y, text, size, fill, tracking=-0.08):
+    """Buchstabe fuer Buchstabe: Groessen-/Winkel-/Lage-Jitter,
+    Schatten-Doppelpass (Spruehnebel) + Hauptpass mit Outline."""
     d0 = ImageDraw.Draw(Image.new("RGBA", (8, 8)))
-    cx = x
-    pad = int(max(3, stroke + 1) * SS) + 2 * SS
-    th = int(fnt.size * 1.9)
+    cx = x * SS
+    cy = y * SS
     for ch in text:
+        fs = size + rng.choice([-1, 0, 0, 1])
+        fnt = font(fs)
         w = d0.textlength(ch, font=fnt)
-        jy = rng.uniform(-jitter, jitter) if jitter else 0.0
-        ja = rng.uniform(-0.05, 0.05) if jitter else 0.0
+        jy = rng.uniform(-1.6, 1.6) * SS
+        jx = rng.uniform(-0.8, 0.8) * SS
+        ja = rng.uniform(-0.10, 0.10)
+        pad = int((fs * 0.55) * SS) + 4 * SS
+        th = int(fs * 2.0 * SS)
         tile = Image.new("RGBA", (int(w + 2 * pad), th), (0, 0, 0, 0))
         td = ImageDraw.Draw(tile)
+        # Schattenpass: versetzt, halbtransparent (Spruehnebel)
+        td.text((pad + 1.3 * SS, pad // 2 + 1.3 * SS), ch, font=fnt,
+                fill=fill[:3] + (110,), stroke_width=int(2.2 * SS),
+                stroke_fill=(20, 16, 14, 110))
         td.text((pad, pad // 2), ch, font=fnt, fill=fill,
-                stroke_width=int(stroke * SS), stroke_fill=stroke_fill)
-        if abs(ja) > 0.001:
+                stroke_width=int(2.2 * SS), stroke_fill=(18, 13, 11, 255))
+        if abs(ja) > 0.004:
             tile = tile.rotate(math.degrees(ja), resample=Image.BICUBIC, expand=False)
-        img.paste(tile, (int(cx - pad), int(y + jy - pad // 2)), tile)
+        img.paste(tile, (int(cx + jx - pad), int(cy + jy - pad // 2)), tile)
         cx += w * (1.0 + tracking)
-    return cx
+    return cx / SS
 
 
-def spray_dots(img, n, bbox, colors):
+def spray_haze(img, n, colors):
+    """Spruehpunkte nur in Buchstabennähe (maskiert)."""
+    small = img.resize((W, H), Image.LANCZOS)
+    mask = small.split()[3].filter(ImageFilter.MaxFilter(11))
+    mp = mask.load()
     px = img.load()
-    x0, y0, x1, y1 = bbox
-    for _ in range(n):
-        x = rng.uniform(x0, x1) * SS
-        y = rng.uniform(y0, y1) * SS
-        r = rng.uniform(0.7, 1.8) * SS * 0.5
+    placed = 0
+    tries = 0
+    while placed < n and tries < n * 30:
+        tries += 1
+        x = rng.uniform(0, W - 1)
+        y = rng.uniform(0, H - 1)
+        if mp[int(x), int(y)] < 25:
+            continue
         c = rng.choice(colors)
-        a = int(rng.uniform(35, 150))
-        col = (c[0], c[1], c[2], a)
-        for yy in range(int(y - r), int(y + r) + 1):
-            for xx in range(int(x - r), int(x + r) + 1):
+        a = int(rng.uniform(80, 165))
+        r = rng.uniform(0.6, 1.5) * SS * 0.5
+        for yy in range(int(y * SS - r), int(y * SS + r) + 1):
+            for xx in range(int(x * SS - r), int(x * SS + r) + 1):
                 if 0 <= xx < SW and 0 <= yy < SH:
-                    if (xx - x) ** 2 + (yy - y) ** 2 <= r * r:
+                    if (xx - x * SS) ** 2 + (yy - y * SS) ** 2 <= r * r:
                         old = px[xx, yy]
                         inv = 255 - a
-                        px[xx, yy] = tuple((col[i] * a + old[i] * inv) // 255 for i in range(3)) + (max(old[3], a),)
+                        px[xx, yy] = tuple((c[i] * a + old[i] * inv) // 255 for i in range(3)) + (max(old[3], a),)
+        placed += 1
 
 
 def drip(draw, x, y, length, color):
     for i in range(int(length * SS)):
-        a = max(30, 230 - int(200 * i / (length * SS)))
-        wdt = max(1, int(1.6 * SS * (1.0 - i / (length * SS))))
+        a = max(60, 240 - int(190 * i / max(1, length * SS)))
+        wdt = max(1, int(1.5 * SS * (1.0 - i / max(1, length * SS))))
         draw.line([(x * SS, (y + i / SS) * SS), (x * SS, (y + i / SS) * SS)],
                   fill=color + (a,), width=wdt)
 
 
 def draw_eye(draw, cx, cy):
-    # Blaues (geschlagenes) Auge: weisses Mandel-Auge, blaue Iris.
-    w, h = 11 * SS, 6 * SS
-    # Bruise (blau-violetter Fleck unter dem Auge)
-    draw.ellipse([cx - w * 0.95, cy + h * 0.1, cx + w * 0.35, cy + h * 1.5],
-                 fill=(88, 70, 170, 120))
-    draw.ellipse([cx - w * 0.55, cy + h * 0.45, cx + w * 0.75, cy + h * 1.35],
-                 fill=(60, 60, 150, 110))
+    w, h = 13 * SS, 7 * SS
+    draw.ellipse([cx - w * 1.0, cy + h * 0.15, cx + w * 0.45, cy + h * 1.7],
+                 fill=(88, 70, 175, 150))
+    draw.ellipse([cx - w * 0.6, cy + h * 0.5, cx + w * 0.8, cy + h * 1.5],
+                 fill=(55, 62, 160, 140))
     pts = []
     for i in range(25):
         t = i / 24.0
-        ang = math.pi * t
-        pts.append((cx - w + 2 * w * t, cy - h * math.sin(ang) * 0.9))
+        pts.append((cx - w + 2 * w * t, cy - h * math.sin(math.pi * t) * 0.95))
     for i in range(24, -1, -1):
         t = i / 24.0
-        ang = math.pi * t
-        pts.append((cx - w + 2 * w * t, cy + h * math.sin(ang) * 0.9))
-    draw.polygon(pts, fill=(245, 244, 238, 255), outline=(15, 12, 10, 255), width=max(2, SS))
-    r = 3.4 * SS
-    draw.ellipse([cx - r, cy - r, cx + r, cy + r], fill=(30, 90, 200, 255),
-                 outline=(12, 10, 10, 255), width=max(2, SS))
-    r2 = 1.7 * SS
-    draw.ellipse([cx - r2, cy - r2, cx + r2, cy + r2], fill=(10, 8, 8, 255))
+        pts.append((cx - w + 2 * w * t, cy + h * math.sin(math.pi * t) * 0.95))
+    draw.polygon(pts, fill=(245, 244, 238, 255), outline=(12, 10, 9, 255), width=max(2, SS))
+    r = 4.0 * SS
+    draw.ellipse([cx - r, cy - r, cx + r, cy + r], fill=(28, 88, 205, 255),
+                 outline=(10, 8, 8, 255), width=max(2, SS))
+    r2 = 2.0 * SS
+    draw.ellipse([cx - r2, cy - r2, cx + r2, cy + r2], fill=(8, 6, 6, 255))
     draw.ellipse([cx - r2 - 1, cy - r2 - 1, cx - r2 + SS, cy - r2 + SS], fill=(255, 255, 255, 255))
-    # Braue
-    draw.arc([cx - w * 0.8, cy - h * 1.9, cx + w * 0.8, cy - h * 0.4],
-             start=200, end=340, fill=(15, 12, 10, 255), width=max(2, SS + 1))
+    draw.arc([cx - w * 0.85, cy - h * 2.0, cx + w * 0.85, cy - h * 0.4],
+             start=195, end=345, fill=(12, 10, 9, 255), width=max(2, SS + 1))
 
 
 def draw_violin(draw, cx, cy):
-    # Kleine Geige: Korpus (zwei Boegen), Hals diagonal, Bogen-Strich.
-    brown = (168, 98, 44, 255)
-    dark = (26, 18, 12, 255)
-    # Korpus unten gross, oben kleiner
-    draw.ellipse([cx - 5.5 * SS, cy - 1 * SS, cx + 5.5 * SS, cy + 10 * SS], fill=brown, outline=dark, width=max(2, SS))
-    draw.ellipse([cx - 4.2 * SS, cy - 7.5 * SS, cx + 4.2 * SS, cy + 1.5 * SS], fill=brown, outline=dark, width=max(2, SS))
-    # Taille dunkel nachzeichnen
-    draw.line([(cx - 5.2 * SS, cy + 0.5 * SS), (cx - 3.4 * SS, cy + 1.0 * SS)], fill=dark, width=max(2, SS))
-    draw.line([(cx + 5.2 * SS, cy + 0.5 * SS), (cx + 3.4 * SS, cy + 1.0 * SS)], fill=dark, width=max(2, SS))
-    # Steg + Loch dunkel
-    draw.line([(cx, cy + 2 * SS), (cx, cy + 6 * SS)], fill=dark, width=max(2, SS))
-    # Hals + Schnecke diagonal nach oben rechts
-    draw.line([(cx + 2 * SS, cy - 6 * SS), (cx + 9 * SS, cy - 12 * SS)], fill=(120, 66, 30, 255), width=int(2.2 * SS))
-    draw.ellipse([cx + 8 * SS, cy - 13.5 * SS, cx + 11 * SS, cy - 10.5 * SS], fill=(90, 48, 22, 255), outline=dark, width=max(1, SS // 2))
-    # Bogen: heller Strich quer ueber den Korpus
-    draw.line([(cx - 7 * SS, cy - 4 * SS), (cx + 6 * SS, cy + 9 * SS)], fill=(230, 220, 190, 255), width=max(2, SS))
+    brown = (176, 102, 46, 255)
+    dark = (24, 16, 11, 255)
+    draw.ellipse([cx - 6.5 * SS, cy - 1 * SS, cx + 6.5 * SS, cy + 12 * SS], fill=brown, outline=dark, width=max(2, SS))
+    draw.ellipse([cx - 5.0 * SS, cy - 9 * SS, cx + 5.0 * SS, cy + 2 * SS], fill=brown, outline=dark, width=max(2, SS))
+    draw.line([(cx - 6.2 * SS, cy + 0.5 * SS), (cx - 4.0 * SS, cy + 1.2 * SS)], fill=dark, width=max(2, SS))
+    draw.line([(cx + 6.2 * SS, cy + 0.5 * SS), (cx + 4.0 * SS, cy + 1.2 * SS)], fill=dark, width=max(2, SS))
+    draw.line([(cx, cy + 2.5 * SS), (cx, cy + 7 * SS)], fill=dark, width=max(2, SS))
+    draw.line([(cx + 2.5 * SS, cy - 7.5 * SS), (cx + 10.5 * SS, cy - 14 * SS)], fill=(128, 70, 32, 255), width=int(2.4 * SS))
+    draw.ellipse([cx + 9.5 * SS, cy - 15.5 * SS, cx + 12.5 * SS, cy - 12 * SS], fill=(96, 52, 24, 255), outline=dark, width=max(1, SS // 2))
+    draw.line([(cx - 8 * SS, cy - 5 * SS), (cx + 7 * SS, cy + 10 * SS)], fill=(232, 222, 192, 255), width=max(2, SS))
+
+
+def scribble(draw, x0, y0, x1, y1, color, width=1.1):
+    pts = []
+    x, y = x0 * SS, y0 * SS
+    steps = 26
+    for i in range(steps + 1):
+        t = i / steps
+        pts.append((x0 * SS + (x1 - x0) * SS * t + rng.uniform(-2.4, 2.4) * SS * 0.4,
+                    y0 * SS + (y1 - y0) * SS * t + rng.uniform(-1.8, 1.8) * SS * 0.4 +
+                    math.sin(t * 9.0) * 1.6 * SS))
+    draw.line(pts, fill=color, width=max(1, int(width * SS)), joint="curve")
 
 
 def build():
     img = Image.new("RGBA", (SW, SH), (0, 0, 0, 0))
     d = ImageDraw.Draw(img)
-    cyan = (64, 168, 255, 255)
-    magenta = (244, 76, 152, 255)
-    black = (18, 14, 12, 255)
+    cyan = (70, 175, 255, 255)
+    magenta = (248, 80, 155, 255)
+    black = (20, 15, 12, 235)
 
-    # Zeile 1: Blaues Auge +   (Auge rechts daneben auf Zeile 2)
-    draw_tracked(img, 3 * SS, 5 * SS, "Blaues Auge +", font(14), cyan,
-                 stroke=1.6, tracking=-0.10, jitter=1.2 * SS)
-    # Zeile 2: Arschgeige =    (Geige rechts daneben auf Zeile 1/2)
-    draw_tracked(img, 3 * SS, 23 * SS, "Arschgeige =", font(14), cyan,
-                 stroke=1.6, tracking=-0.10, jitter=1.2 * SS)
-    # Unterstrich-Wisch unter "Arschgeige"
-    d.line([(4 * SS, 39.5 * SS), (58 * SS, 38.2 * SS)], fill=cyan, width=2 * SS)
-    # Zeile 3: Blaues Arschgeige (fett, gross)
-    draw_tracked(img, 3 * SS, 42 * SS, "Blaues Arschgeige", font(15), magenta,
-                 stroke=2.0, tracking=-0.14, jitter=1.4 * SS)
+    # Zeile 1 + 2 cyan, Zeile 3 magenta (Satz aus 3 Zeilen)
+    draw_tracked(img, 3, 4, "Blaues Auge +", 13, cyan, tracking=-0.09)
+    draw_tracked(img, 3, 21, "Arschgeige =", 13, cyan, tracking=-0.09)
+    d.line([(4 * SS, 36.5 * SS), (56 * SS, 35.4 * SS)], fill=cyan, width=2 * SS)
+    draw_tracked(img, 3, 39, "Blaues Arschgeige", 14, magenta, tracking=-0.13)
+    d.line([(4 * SS, 55.5 * SS), (72 * SS, 54.2 * SS)], fill=magenta, width=2 * SS)
 
-    # Symbole rechts
-    draw_violin(d, 112 * SS, 16 * SS)
-    draw_eye(d, 113 * SS, 33 * SS)
+    # Symbole rechts: Auge oben, Geige darunter
+    draw_eye(d, 113 * SS, 11 * SS)
+    draw_violin(d, 112 * SS, 30 * SS)
 
-    # Kleiner Tag + Sternchen links unten / oben
-    d.line([(3 * SS, 61.5 * SS), (20 * SS, 60.8 * SS), (30 * SS, 61.8 * SS)],
-           fill=(18, 14, 12, 220), width=SS)
-    for (sx, sy) in [(87, 7), (93, 41)]:
-        r = 2.2 * SS
-        d.line([(sx * SS - r, sy * SS), (sx * SS + r, sy * SS)], fill=(240, 200, 60, 255), width=SS)
-        d.line([(sx * SS, sy * SS - r), (sx * SS, sy * SS + r)], fill=(240, 200, 60, 255), width=SS)
+    # Tags/Krakel: Signatur-Wisch links unten, Kleintag rechts unten, Stern
+    scribble(d, 4, 60, 34, 58, black)
+    scribble(d, 5, 57, 26, 61, (70, 175, 255, 235))
+    tagimg = Image.new("RGBA", (44 * SS, 14 * SS), (0, 0, 0, 0))
+    td = ImageDraw.Draw(tagimg)
+    td.text((2 * SS, 1 * SS), "AZZ!", font=font(8), fill=magenta,
+            stroke_width=int(1.2 * SS), stroke_fill=(18, 13, 11, 255))
+    tagimg = tagimg.rotate(-14, resample=Image.BICUBIC, expand=True)
+    img.paste(tagimg, (88 * SS, 50 * SS), tagimg)
+    for (sx, sy) in [(64, 8), (98, 36)]:
+        r = 2.4 * SS
+        d.line([(sx * SS - r, sy * SS), (sx * SS + r, sy * SS)], fill=(242, 198, 60, 255), width=SS)
+        d.line([(sx * SS, sy * SS - r), (sx * SS, sy * SS + r)], fill=(242, 198, 60, 255), width=SS)
+        d.line([(sx * SS - r * 0.7, sy * SS - r * 0.7), (sx * SS + r * 0.7, sy * SS + r * 0.7)], fill=(242, 198, 60, 255), width=SS)
+    # Pfeil zum Auge
+    d.line([(96 * SS, 13 * SS), (103 * SS, 12 * SS)], fill=black, width=SS)
+    d.line([(103 * SS, 12 * SS), (100 * SS, 10 * SS)], fill=black, width=SS)
+    d.line([(103 * SS, 12 * SS), (100 * SS, 14 * SS)], fill=black, width=SS)
 
-    # Tropfnasen unter Zeilen
-    drip(d, 12, 20, 5, cyan[:3])
-    drip(d, 30, 38, 6, cyan[:3])
-    drip(d, 48, 38, 4, cyan[:3])
-    drip(d, 20, 58, 5, magenta[:3])
-    drip(d, 66, 58, 6, magenta[:3])
-    drip(d, 96, 58, 4, magenta[:3])
+    # Tropfnasen unter den Buchstaben
+    drip(d, 12, 18, 6, cyan[:3])
+    drip(d, 34, 18, 4, cyan[:3])
+    drip(d, 20, 35, 5, cyan[:3])
+    drip(d, 52, 35, 7, cyan[:3])
+    drip(d, 16, 53, 6, magenta[:3])
+    drip(d, 46, 53, 4, magenta[:3])
+    drip(d, 80, 53, 5, magenta[:3])
 
-    # Overspray
-    spray_dots(img, 700, (0, 2, 128, 62), [cyan[:3], magenta[:3], (30, 26, 24)])
+    # Spruehnebel nur um die Buchstaben
+    spray_haze(img, 260, [cyan[:3], magenta[:3], (32, 27, 24)])
 
     small = img.resize((W, H), Image.LANCZOS)
     if FLIP_H:
@@ -172,21 +199,15 @@ def build():
 
 def to_palette(img):
     px = img.load()
-    # Alpha-Baender: <60 transparent, 60..190 Saum gegen Putzfarbe geblendet.
     rgb = Image.new("RGB", (W, H), PLASTER)
     rp = rgb.load()
     opaque = []
     for y in range(H):
         for x in range(W):
             r, g, b, a = px[x, y]
-            if a < 60:
+            if a < 110:
                 continue
-            if a < 190:
-                f = (190 - a) / 130.0 * 0.72
-                r = int(r * (1 - f) + PLASTER[0] * f)
-                g = int(g * (1 - f) + PLASTER[1] * f)
-                b = int(b * (1 - f) + PLASTER[2] * f)
-            n = rng.randint(-7, 7)
+            n = rng.randint(-6, 6)
             rp[x, y] = (max(0, min(255, r + n)), max(0, min(255, g + n)), max(0, min(255, b + n)))
             opaque.append((x, y))
     q = rgb.quantize(colors=250, method=Image.MEDIANCUT)
@@ -197,7 +218,7 @@ def to_palette(img):
         idx[y * W + x] = qp[x, y] + 1  # Eintrag 0 bleibt transparent
     used = max(idx) + 1 if idx else 1
     pal_rgba = bytearray()
-    pal_rgba += bytes([PLASTER[0], PLASTER[1], PLASTER[2], 255])  # opak: kein Alpha-Test mehr (s. Bericht)
+    pal_rgba += bytes([PLASTER[0], PLASTER[1], PLASTER[2], 0])  # Index 0: Alpha 0 (Alpha-Test)
     for i in range(1, 256):
         pal_rgba += bytes([pal[(i - 1) * 3], pal[(i - 1) * 3 + 1], pal[(i - 1) * 3 + 2], 255])
     return bytes(pal_rgba), bytes(idx), used
@@ -205,8 +226,8 @@ def to_palette(img):
 
 def write_header(path, pal, idx):
     lines = []
-    lines.append("// 535 W5.1 Graffiti-Textur 128x64 PSM8 (gen_graffiti535.py).")
-    lines.append("// Eintrag 0: transparent (Alpha-Test), RGB = Putzton als Fallback.")
+    lines.append("// 535b W5.1 Graffiti-Textur 128x64 PSM8 (gen_graffiti535.py).")
+    lines.append("// Eintrag 0: Alpha 0 (Transparent, Bucket-Alpha-Test), sonst opak.")
     lines.append("static const unsigned char kGraffiti535Pal[256 * 4] = {")
     for i in range(0, 256 * 4, 16):
         lines.append("    " + ",".join(str(v) for v in pal[i:i + 16]) + ",")
@@ -227,15 +248,8 @@ def main():
     pal, idx, used = to_palette(img)
     out_h = os.path.join(here, "feat_535_graffiti.h")
     write_header(out_h, pal, idx)
-    # Vorschau: auf Putzgrund komponiert, 4x
     prev = Image.new("RGBA", (W, H), PLASTER + (255,))
-    flat = Image.new("RGBA", (W, H), (0, 0, 0, 0))
-    fp = flat.load()
-    src = img.load()
-    for y in range(H):
-        for x in range(W):
-            fp[x, y] = src[x, y]
-    prev = Image.alpha_composite(prev, flat).resize((W * 4, H * 4), Image.NEAREST)
+    prev = Image.alpha_composite(prev, img).resize((W * 4, H * 4), Image.NEAREST)
     tmp = os.environ.get("TEMP", here)
     prev_path = os.path.join(tmp, "asylheim-patches", "535-graffiti-pass", "graffiti_vorschau.png")
     os.makedirs(os.path.dirname(prev_path), exist_ok=True)
@@ -243,7 +257,6 @@ def main():
     print("header:", out_h)
     print("preview:", prev_path)
     print("palette entries used (inkl. transparent):", used)
-    print("index bytes:", len(idx), "pages PSM8:", (W * H + 2047) // 2048, "+ 1 CLUT =", (W * H + 2047) // 2048 + 1)
 
 
 if __name__ == "__main__":
