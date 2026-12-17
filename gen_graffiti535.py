@@ -35,22 +35,25 @@ def draw_tracked(img, x, y, text, size, fill, tracking=-0.08):
     cx = x * SS
     cy = y * SS
     for ch in text:
-        fs = size + rng.choice([-1, 0, 0, 1])
+        upper = ch.isupper()  # 535c A1: Grossbuchstaben ohne Jitter/Doppelpass, duennere Outline (B lesbar)
+        fs = size if upper else size + rng.choice([-1, 0, 0, 1])
         fnt = font(fs)
         w = d0.textlength(ch, font=fnt)
-        jy = rng.uniform(-1.6, 1.6) * SS
-        jx = rng.uniform(-0.8, 0.8) * SS
-        ja = rng.uniform(-0.10, 0.10)
+        jy = 0.0 if upper else rng.uniform(-1.6, 1.6) * SS
+        jx = 0.0 if upper else rng.uniform(-0.8, 0.8) * SS
+        ja = 0.0 if upper else rng.uniform(-0.10, 0.10)
+        ol = int(1.3 * SS) if upper else int(2.2 * SS)
         pad = int((fs * 0.55) * SS) + 4 * SS
         th = int(fs * 2.0 * SS)
         tile = Image.new("RGBA", (int(w + 2 * pad), th), (0, 0, 0, 0))
         td = ImageDraw.Draw(tile)
-        # Schattenpass: versetzt, halbtransparent (Spruehnebel)
-        td.text((pad + 1.3 * SS, pad // 2 + 1.3 * SS), ch, font=fnt,
-                fill=fill[:3] + (110,), stroke_width=int(2.2 * SS),
-                stroke_fill=(20, 16, 14, 110))
+        if not upper:
+            # Schattenpass: versetzt, halbtransparent (Spruehnebel)
+            td.text((pad + 1.3 * SS, pad // 2 + 1.3 * SS), ch, font=fnt,
+                    fill=fill[:3] + (110,), stroke_width=ol,
+                    stroke_fill=(20, 16, 14, 110))
         td.text((pad, pad // 2), ch, font=fnt, fill=fill,
-                stroke_width=int(2.2 * SS), stroke_fill=(18, 13, 11, 255))
+                stroke_width=ol, stroke_fill=(18, 13, 11, 255))
         if abs(ja) > 0.004:
             tile = tile.rotate(math.degrees(ja), resample=Image.BICUBIC, expand=False)
         img.paste(tile, (int(cx + jx - pad), int(cy + jy - pad // 2)), tile)

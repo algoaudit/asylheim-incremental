@@ -19916,7 +19916,7 @@ static void buildRoom() {
         makeNpc(NPC_PASS535, passX535, passY535, atan2f(doorY535 - passY535, doorX535 - passX535) + 3.14159f, // 535: Front (Bart/Pass) zeigt zur Tuer/Suedseite, Beleg 535-fig9/fig11
                 makeColor(38, 38, 44), makeColor(28, 46, 96),
                 makeColor(216, 170, 120), makeColor(32, 26, 22), "PASSMANN");
-        npcs[passNpc535Idx].fig.meshOnly = 0; // Box-Figur: Bart/Pullover/Haar in echten Farben
+        // 535c A2: Mesh-Figur wie Spieler/NPCs (meshOnly aus makeFigure bleibt, kein Override)
         for (int pi = 0; pi < 18; pi++) passProp535[pi] = -1;
         float cen0[3] = {0, -10, -5};
         float ax0[3] = {1, 0, 0}, ax1[3] = {0, 1, 0}, ax2[3] = {0, 0, 1};
@@ -20154,7 +20154,7 @@ static void posePass535(Npc *n) { // 535 W5.2: Box-Pose wenn Boxen da, sonst Mes
     float fx = cosf(n->yaw), fy = sinf(n->yaw);
     float rx = -fy, ry = fx;
     float X = n->curX, Y = n->curY;
-    bool boxMode = n->fig.cpu[2] >= 0 && n->fig.cpu[3] >= 0 && n->fig.cpu[4] >= 0;
+    bool boxMode = !n->fig.meshOnly && n->fig.cpu[2] >= 0 && n->fig.cpu[3] >= 0 && n->fig.cpu[4] >= 0; // 535c A2 Mesh-Figur
     float handRx, handRy, handRz, handLx, handLy, handLz;
     if (boxMode) {
         if (n->fig.meshIdx >= 0 && n->fig.meshIdx < numCpuMeshes)
@@ -20162,8 +20162,6 @@ static void posePass535(Npc *n) { // 535 W5.2: Box-Pose wenn Boxen da, sonst Mes
         passSetBox535(n->fig.cpu[0], X - rx * 0.115f, Y - ry * 0.115f, 0.42f, rx, ry, 0, fx, fy, 0, 0, 0, 1, 0.095f, 0.105f, 0.42f);
         passSetBox535(n->fig.cpu[1], X + rx * 0.115f, Y + ry * 0.115f, 0.42f, rx, ry, 0, fx, fy, 0, 0, 0, 1, 0.095f, 0.105f, 0.42f);
         passSetBox535(n->fig.cpu[4], X, Y, 1.13f, rx, ry, 0, fx, fy, 0, 0, 0, 1, 0.24f, 0.14f, 0.29f);
-        passSetBox535(passProp535[16], X + fx * 0.145f, Y + fy * 0.145f, 1.20f, rx, ry, 0, fx, fy, 0, 0, 0, 1, 0.20f, 0.015f, 0.030f); // Bruststreifen (535b)
-        passSetBox535(passProp535[17], X + fx * 0.145f, Y + fy * 0.145f, 1.07f, rx, ry, 0, fx, fy, 0, 0, 0, 1, 0.20f, 0.015f, 0.030f); // Bruststreifen (535b)
         passSetBox535(n->fig.cpu[5], X, Y, 1.57f, rx, ry, 0, fx, fy, 0, 0, 0, 1, 0.17f, 0.16f, 0.15f);
         passSetBox535(n->fig.cpu[6], X, Y, 1.715f, rx, ry, 0, fx, fy, 0, 0, 0, 1, 0.19f, 0.18f, 0.032f); // Haar nur oben (535b)
         float shRx = X + rx * 0.27f, shRy = Y + ry * 0.27f, shRz = 1.36f;
@@ -20176,13 +20174,15 @@ static void posePass535(Npc *n) { // 535 W5.2: Box-Pose wenn Boxen da, sonst Mes
         for (int ci = 0; ci < 7; ci++) hideCpuBox(n->fig.cpu[ci]);
         if (n->fig.meshIdx >= 0 && n->fig.meshIdx < numCpuMeshes) cpuMeshes[n->fig.meshIdx].hidden = 0;
         handRx = X + rx * 0.10f + fx * 0.28f; handRy = Y + ry * 0.10f + fy * 0.28f; handRz = 1.05f;
-        handLx = X - rx * 0.33f + fx * 0.08f; handLy = Y - ry * 0.33f + fy * 0.08f; handLz = 0.80f;
+        handLx = X - rx * 0.33f + fx * 0.08f; handLy = Y - ry * 0.33f + fy * 0.08f; handLz = 0.92f; // 535c A2: Flaschenhand hoeher
     }
-    passSetBox535(passProp535[0], X + fx * 0.20f, Y + fy * 0.20f, 1.45f, rx, ry, 0, fx, fy, 0, 0, 0, 1, 0.15f, 0.06f, 0.07f); // Vollbart nur Kinn/Wangen (535b)
-    passSetBox535(passProp535[15], X + fx * 0.205f, Y + fy * 0.205f, 1.535f, rx, ry, 0, fx, fy, 0, 0, 0, 1, 0.055f, 0.025f, 0.016f); // Schnauzer Oberlippe (535b)
-    passSetBox535(passProp535[1], X - fx * 0.155f, Y - fy * 0.155f, 1.62f, rx, ry, 0, fx, fy, 0, 0, 0, 1, 0.17f, 0.04f, 0.11f); // Haar hinten
-    passSetBox535(passProp535[2], X + fx * 0.20f - rx * 0.07f, Y + fy * 0.20f - ry * 0.07f, 1.615f, rx, ry, 0, fx, fy, 0, 0, 0, 1, 0.045f, 0.02f, 0.03f);
-    passSetBox535(passProp535[3], X + fx * 0.20f + rx * 0.07f, Y + fy * 0.20f + ry * 0.07f, 1.615f, rx, ry, 0, fx, fy, 0, 0, 0, 1, 0.045f, 0.02f, 0.03f);
+    passSetBox535(passProp535[16], X + fx * 0.15f, Y + fy * 0.15f, 1.20f, rx, ry, 0, fx, fy, 0, 0, 0, 1, 0.20f, 0.015f, 0.030f); // Bruststreifen (535b/c, beide Modi)
+    passSetBox535(passProp535[17], X + fx * 0.15f, Y + fy * 0.15f, 1.07f, rx, ry, 0, fx, fy, 0, 0, 0, 1, 0.20f, 0.015f, 0.030f); // Bruststreifen (535b/c)
+    passSetBox535(passProp535[0], X + fx * (boxMode ? 0.20f : 0.125f), Y + fy * (boxMode ? 0.20f : 0.125f), boxMode ? 1.45f : 1.47f, rx, ry, 0, fx, fy, 0, 0, 0, 1, boxMode ? 0.15f : 0.085f, boxMode ? 0.06f : 0.035f, boxMode ? 0.07f : 0.055f); // Vollbart nur Kinn/Wangen; Mesh fx*0.125 z1.47 (535c A2)
+    passSetBox535(passProp535[15], X + fx * (boxMode ? 0.205f : 0.13f), Y + fy * (boxMode ? 0.205f : 0.13f), 1.535f, rx, ry, 0, fx, fy, 0, 0, 0, 1, boxMode ? 0.055f : 0.045f, boxMode ? 0.025f : 0.02f, boxMode ? 0.016f : 0.014f); // Schnauzer Oberlippe (535b/c)
+    passSetBox535(passProp535[1], X - fx * (boxMode ? 0.155f : 0.10f), Y - fy * (boxMode ? 0.155f : 0.10f), 1.62f, rx, ry, 0, fx, fy, 0, 0, 0, 1, boxMode ? 0.17f : 0.13f, boxMode ? 0.04f : 0.03f, boxMode ? 0.11f : 0.08f); // Haar hinten (535c A2 Mesh -fx*0.10)
+    passSetBox535(passProp535[2], X + fx * (boxMode ? 0.20f : 0.115f) - rx * (boxMode ? 0.07f : 0.055f), Y + fy * (boxMode ? 0.20f : 0.115f) - ry * (boxMode ? 0.07f : 0.055f), boxMode ? 1.615f : 1.61f, rx, ry, 0, fx, fy, 0, 0, 0, 1, boxMode ? 0.045f : 0.030f, boxMode ? 0.02f : 0.012f, boxMode ? 0.03f : 0.018f); // Auge (535c A2 Mesh fx*0.115)
+    passSetBox535(passProp535[3], X + fx * (boxMode ? 0.20f : 0.115f) + rx * (boxMode ? 0.07f : 0.055f), Y + fy * (boxMode ? 0.20f : 0.115f) + ry * (boxMode ? 0.07f : 0.055f), boxMode ? 1.615f : 1.61f, rx, ry, 0, fx, fy, 0, 0, 0, 1, boxMode ? 0.045f : 0.030f, boxMode ? 0.02f : 0.012f, boxMode ? 0.03f : 0.018f);
     float pcx = handRx + fx * 0.10f, pcy = handRy + fy * 0.10f, pcz = handRz + 0.13f;
     float ca = cosf(0.5f), sa = sinf(0.5f); // Pass weiter aufgeklappt (535b)
     float prx = rx * ca - ry * sa, pry = rx * sa + ry * ca;
@@ -35188,7 +35188,7 @@ static void tex502RegisterBase(void) {
 #endif
     tex502RegisterPal(TEX_LEAF519, 64, 64, (const unsigned char *)kLeaf519Pal, 16, 3,
                       kLeaf519Idx, TEX502_PAL_PSM, 0); // 519a Blatt (4 Bit, 502-Cache)
-    tex502RegisterPal(TEX_GRAFFITI535, 128, 64, kGraffiti535Pal, 256, 4, kGraffiti535Idx, GS_PSM_32, 0); // 535 W5.1 Decal als Expand (PSM8-Pfad im Cache unbelegt): 16 Seiten
+    tex502RegisterPal(TEX_GRAFFITI535, 128, 64, kGraffiti535Pal, 256, 4, kGraffiti535Idx, GS_PSM_8, 0); // 535c PSM8 direkt+CLUT (5 Seiten statt Expand 16)
 }
 static void tex502Init(unsigned int fbAddrWords) {
     for (int i = 0; i < TEX502_MAXDESC; i++) {
