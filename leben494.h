@@ -1643,7 +1643,7 @@ static const Lb494Obstacle kLb494CoreParked[LB494_CORE_PARKED_N] = { // 509r: Ko
     {23.9f, -29.0f, 2.3f}, // Tankstellen-Wagen: laengs, ueber dem Gehweg
     {-40.0f, -17.3f, 1.5f}, {33.0f, -17.15f, 1.5f}, {39.6f, -17.15f, 1.5f},
     {-52.0f, -16.2f, 1.5f}, {46.1f, -17.15f, 1.5f},
-    {-46.0f, -16.2f, 1.5f}, {53.0f, -17.3f, 1.5f}, // 536a-Fix: neue 494-Plaetze
+    {-46.0f, -16.2f, 1.5f}, {54.0f, -17.3f, 1.5f}, // 536a-Fix: neue 494-Plaetze
     {51.0f, -53.9f, 1.5f}, {-30.0f, -53.85f, 1.5f}, {8.0f, -53.85f, 1.5f},
     {58.0f, -53.85f, 1.5f}, {-44.0f, -53.85f, 1.5f}, // 536a-Fix (Rennsaeule -52 frei)
     {-44.0f, -44.3f, 1.5f}, {16.0f, -44.3f, 1.5f},

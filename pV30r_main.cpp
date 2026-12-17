@@ -23453,7 +23453,7 @@ static int lb494LosBlockedCached(int i, float x, float y) {
 static int lb494ParkMesh[8]; // Mesh-Indizes der Zusatz-Parker (-1: keine)
 static const struct { float x, y; int r, g, b; } lb494NewParked[8] = {
     {-24.0f, -53.85f, 96, 130, 80}, {40.0f, -53.85f, 170, 150, 90}, // 536a-Fix A2: Abstand >=6 m zu jedem Bestandswagen
-    {-46.0f, -16.2f, 120, 110, 160}, {53.0f, -17.3f, 185, 62, 52}, // 536a-Fix A2
+    {-46.0f, -16.2f, 120, 110, 160}, {54.0f, -17.3f, 185, 62, 52}, // 536a-Fix A2 (B1: 6 m zu Ride-Bestand 48)
     {-44.0f, -53.85f, 82, 165, 92}, {30.0f, -53.85f, 62, 95, 185}, // 536a-Fix A2: 8 m zur Rennsaeule (-52)
     {-58.0f, -44.3f, 224, 198, 64}, {26.0f, -44.3f, 150, 110, 170}
 };
