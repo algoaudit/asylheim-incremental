@@ -19913,7 +19913,7 @@ static void buildRoom() {
         lab522World(-0.9f, 1.6f, passX535, passY535); // 535 W5.2 an der Laufspur ab Spawn (v=1,6, vor den Regalen), Blick zur Tuer
         lab522World(0.0f, -8.15f, doorX535, doorY535);
         passNpc535Idx = numNpcs;
-        makeNpc(NPC_PASS535, passX535, passY535, atan2f(doorY535 - passY535, doorX535 - passX535),
+        makeNpc(NPC_PASS535, passX535, passY535, atan2f(doorY535 - passY535, doorX535 - passX535) + 3.14159f, // 535: Front (Bart/Pass) zeigt zur Tuer/Suedseite, Beleg 535-fig9/fig11
                 makeColor(38, 38, 44), makeColor(28, 46, 96),
                 makeColor(216, 170, 120), makeColor(32, 26, 22), "PASSMANN");
         npcs[passNpc535Idx].fig.meshOnly = 0; // Box-Figur: Bart/Pullover/Haar in echten Farben
