@@ -32764,7 +32764,7 @@ static void emitMeshProxyLod(const CpuMeshInst *m) {
 static int s_heavyMeshesDrawn = 0;
 static int s_carFull509 = 0; // 509w: Nah-Originale je Bild (Deckel 6, Reihenfolge naechste zuerst)
 static int s_carMid509 = 0; // 509w: Mitte-Karosserien je Bild (Deckel 12)
-static int s_figTex548 = 0; // 548: texturierte Figuren je Bild (Deckel 3)
+static int s_figTex548 = 0; // 548: texturierte Figuren je Bild (Deckel 2, ms_mesh-Budget)
 static unsigned char s_figTexState548[MAX_CPU_MESHES]; // 548: Nah-Hysterese je Mesh-Instanz (1 = Textur an)
 struct FigPQ548 { float q, st0, st1; }; static FigPQ548 s_figPQ548[320];
 static unsigned int s_figQStamp548[320]; static unsigned int s_figQEpoch548 = 0; // 548: 1/vz + ST gepackt je Vertex (283), Fuellung im XFORM-Makro
@@ -32779,12 +32779,12 @@ static inline void figFill548(float (*view548)[3], int vi548) { // 548: Fallfuel
 static void emitCpuMeshFastBody(const CpuMeshInst *m, float vz, bool figTex548); // 357-HAUSBELEG
 static void emitCpuMeshFast(const CpuMeshInst *m, float vz) { // 357-HAUSBELEG
     int trisVor357 = numCpuTris; // 365-welt: nur emittierte Dreiecke zaehlen
-    bool figTex548 = false; // 548: Nahstufe texturiert (Hysterese 9/11 m, Deckel 3 je Bild; Entscheidung im Wrapper haelt den Body-Loop schlank)
+    bool figTex548 = false; // 548: Nahstufe texturiert (Hysterese 6.5/8.5 m, Deckel 2 je Bild; Entscheidung im Wrapper haelt den Body-Loop schlank)
     if (m->meshId == MESH_CHAR_FULL && g_ps2Meshes[m->meshId].vCount == 283) {
         int mi548 = (int)(m - cpuMeshes);
         bool st548 = (mi548 >= 0 && mi548 < MAX_CPU_MESHES) ? (s_figTexState548[mi548] & 1) != 0 : false;
-        figTex548 = st548 ? (vz <= 11.0f) : (vz <= 9.0f);
-        if (figTex548 && s_figTex548 >= 3) figTex548 = false;
+        figTex548 = st548 ? (vz <= 8.5f) : (vz <= 6.5f);
+        if (figTex548 && s_figTex548 >= 2) figTex548 = false;
         if (mi548 >= 0 && mi548 < MAX_CPU_MESHES) s_figTexState548[mi548] = figTex548 ? 1 : 0;
         if (figTex548) { s_figTex548++; if (++s_figQEpoch548 == 0u) { memset(s_figQStamp548, 0, sizeof(s_figQStamp548)); s_figQEpoch548 = 1u; } }
     }
