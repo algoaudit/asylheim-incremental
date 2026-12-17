@@ -1945,8 +1945,6 @@ static void pakLoadSector408(PakSlice408 *sl) { // 408-STREAM: eine Sektion in S
     sl->mCnt = s_pakStageM408 - sl->mOff;
 }
 
-static int s_qualityLevel; // 522e Vorwaertsdeklaration (Definition spaeter)
-static bool s_boxBudgetTight; // 522e
 static void prepare473(int psx,int psy) {
     slice473=cpu_ticks(); bad473=false;
     s_pakStageB408=s_pakStageM408=nHidden473=0;
@@ -2157,9 +2155,9 @@ static void prepare473(int psx,int psy) {
                     float dxp = wb->cen[0]-pxC522e, dyp = wb->cen[1]-pyC522e; // 522e: wird die Wand am Spieler ueberhaupt gezeichnet? (Distanz-Cull wie cpuBoxVisible)
                     float dWall = sqrtf(dxp*dxp + dyp*dyp);
                     float maxD522e;
-                    if (wb->rad < 0.75f) maxD522e = (s_qualityLevel >= 2) ? 14.0f : (s_boxBudgetTight ? 20.0f : 32.0f);
-                    else if (wb->rad < 1.65f) maxD522e = (s_qualityLevel >= 2) ? 26.0f : (s_boxBudgetTight ? 36.0f : 54.0f);
-                    else if (wb->rad < 3.40f) maxD522e = (s_qualityLevel >= 2) ? 46.0f : (s_boxBudgetTight ? 64.0f : 88.0f);
+                    if (wb->rad < 0.75f) maxD522e = 14.0f; // 522e q2 wie cpuBoxVisible
+                    else if (wb->rad < 1.65f) maxD522e = 26.0f; // 522e
+                    else if (wb->rad < 3.40f) maxD522e = 46.0f; // 522e
                     else maxD522e = 224.0f;
                     if (dWall - wb->rad > maxD522e) continue;
                     hasWall = true; break;
