@@ -2062,6 +2062,8 @@ static void prepare473(int psx,int psy) {
     if (gPakGeoOk) { // 412-AUSSENHAUS: PAK-Dachplatten/First texturieren, Giebel als Prisma markieren (Fenster glow=1 nie anfassen)
         static int rgIdx412[512];
         static unsigned char rgHit412[512]; // 522e
+        static short slabRg412[8192]; // 522e: Box -> First-Index (-1 = keiner)
+        for (int r412 = 0; r412 < 8192; r412++) slabRg412[r412] = -1; // 522e
         for (int r412 = 0; r412 < 512; r412++) rgHit412[r412] = 0; // 522e
         int nRg412 = 0;
         for (int i = 0; i < boxSlot; i++) {
@@ -2106,11 +2108,49 @@ static void prepare473(int psx,int psy) {
             if (slab412) {
                 pb->texTop = TEX_ROOF; // 412: Dachziegel massstaeblich (Kachel 2,0 m)
                 rgHit412[best412] = 1; // 522e
+                if (i < 8192) slabRg412[i] = (short)best412; // 522e
             } else {
                 pb->pattern = 8; // 412-GIEBEL: Dreiecksprisma in emitGable412 statt Rechteckbox
                 pb->texSide = wallTex412((int)pb->col.red * 10 / 7, (int)pb->col.green * 10 / 7, (int)pb->col.blue * 10 / 7);
                 pb->rad += 0.65f;
                 rgHit412[best412] = 1; // 522e
+                if (i < 8192) slabRg412[i] = (short)best412; // 522e
+            }
+        }
+        // 522e: Firstkasten mit Platten/Giebeln, aber ohne Wandboxen
+        // im Fenster (Haus an Sektionsgrenze, Waende draussen): das
+        // Dach schwebt ueber der Hand-Wandbox -> komplett ausblenden.
+        {
+            static short wallIdx412[4096];
+            int nWall412 = 0;
+            for (int i = 0; i < boxSlot; i++) {
+                if ((i & 15)==0) { budget473(); if (cancel473) return; }
+                CpuBox *pb = &s_pakStageBox408[i];
+                if (pb->glow || pb->hz <= 0.4f) continue;
+                bool slx = (pb->hz == 0.07f && pb->pattern == 4 && fabsf(pb->ax2[2]) < 0.998f);
+                bool gbx = (pb->hx == 0.09f && (pb->pattern == 0 || pb->pattern == 8) && fabsf(pb->ax2[2] - 1.0f) < 0.01f);
+                bool rgx = (pb->hy == 0.13f && pb->hz == 0.09f);
+                if (slx || gbx || rgx) continue;
+                if (nWall412 < 4096) wallIdx412[nWall412++] = (short)i;
+            }
+            for (int r = 0; r < nRg412; r++) {
+                if (!rgHit412[r]) continue; // partnerlos: Hide-Block unten
+                CpuBox *rg = &s_pakStageBox408[rgIdx412[r]];
+                bool hasWall = false;
+                for (int wi = 0; wi < nWall412; wi++) {
+                    CpuBox *wb = &s_pakStageBox408[wallIdx412[wi]];
+                    float dx = wb->cen[0]-rg->cen[0], dy = wb->cen[1]-rg->cen[1], dz = wb->cen[2]-rg->cen[2];
+                    if (dz > -0.8f || dz < -14.0f) continue;
+                    float along = dx*rg->ax0[0] + dy*rg->ax0[1];
+                    float across = dx*rg->ax1[0] + dy*rg->ax1[1];
+                    if (fabsf(along) <= 9.5f && fabsf(across) <= 9.5f) { hasWall = true; break; }
+                }
+                if (!hasWall) {
+                    rg->hidden = 1;
+                    for (int i = 0; i < boxSlot && i < 8192; i++) {
+                        if (slabRg412[i] == r) s_pakStageBox408[i].hidden = 1;
+                    }
+                }
             }
         }
         // 522e: Dachplatten/Giebel ohne First-Partner (Haus an
