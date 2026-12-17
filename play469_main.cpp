@@ -5443,12 +5443,14 @@ static void gambleDenAxes(float yaw, float ax0[3], float ax1[3], float ax2[3]) {
     ax2[0] = 0.0f; ax2[1] = 0.0f; ax2[2] = 1.0f;
 }
 // LAB-f: Parkstellung = gezeigte Stellung an Spot 0 (KUECHE), aber
-// versteckt. Das Spatial-Boot indiziert die Boxen einmalig an der
-// Parkposition; Spot 0 trifft exakt, Spot 1/2 liegen <=17 m daneben
-// (Altort bewies ~26 m Abdeckung). hidden=1 bleibt gesetzt: kein
-// Zeichnen (cpuBoxVisible), keine shape482-Kollision. hideCpuBox
-// rueckt cen auf (0,-20,-20) zurueck, darum nach jedem Verbergen
-// erneut hierher parken statt auf die alte Parkposition.
+// versteckt. Das Spatial-Boot indiziert die Boxen zunaechst an der
+// Parkposition (LAB-f). LAB-f2: Spot 1 liegt 17 m quer zu Spot 0;
+// der Seitentest in bxCollect497 verwuerfe die Boot-Prox von
+// Spot 0 aus der Naehe von Spot 1, darum baut gambleDenShowSpot
+// das Gitter bei jedem Zeigen auf den gezeigten Spot neu auf.
+// hidden=1 bleibt gesetzt: kein Zeichnen (cpuBoxVisible), keine
+// shape482-Kollision. hideCpuBox rueckt cen auf (0,-20,-20)
+// zurueck, darum nach jedem Verbergen erneut hierher parken.
 static void gambleDenParkBox(int idx) {
     int ci;
     float ax0[3], ax1[3], ax2[3];
@@ -5532,6 +5534,7 @@ static void gambleDenShowSpot(int spot) {
     gambleDenOx = kRoulettePropX[spot];
     gambleDenOy = kRoulettePropY[spot];
     for (i = 0; i < gambleDenBuilt; i++) gambleDenPlaceBox(i, gambleDenOx, gambleDenOy);
+    boxSpatialBootHook(); // LAB-f2: Gitter/Prox auf den gezeigten Spot neu indizieren (s. ParkBox)
     gambleDenVisibleNow = 1;
 }
 static void gambleDenBuildBoxes() {
