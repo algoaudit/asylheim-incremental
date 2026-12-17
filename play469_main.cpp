@@ -21664,7 +21664,7 @@ static bool luaBroken = false;
 static long luaBudget = 0;
 static const char *kLuaBuiltin =
     "CFG={woche_sekunden=480,steuer_woche_sek=480,tag_dauer_sek=1800,"
-    "ziel_dauer_sek=360,lauf_tempo=3.0,sprint_tempo=6.0,kopfwippen=1," // 527/527b: Builtin wie k527JogTempo/k527SprintTempo/kopfwippen an (518bc-r2 A2)
+    "ziel_dauer_sek=360,lauf_tempo=3.6,sprint_tempo=6.5,kopfwippen=1," // 527/527b: Builtin wie k527JogTempo/k527SprintTempo/kopfwippen an (518bc-r2 A2); 537: Tempo-Werte wie Konstanten
     "wochengeld_pro_bewohner=2,betreuer_kosten=30,"
     "zuweisungs_kosten=5,beschwerde_antwort=10,beschwerde_zahlen=18,"
     "anzeige_zahlen=30,bankkredit_limit=30,bankkredit_an=true,"
@@ -24681,7 +24681,7 @@ static void dorf394CloseDialog(void) { // 394-DORFMISSION: wie Generik-Modal
 }
 static void dorf394DialogChoose(int choice) { // 394-DORFMISSION
     int ev = dorf394Choose(&dorf394State, choice);
-    if (ev == DM394_EV_NONE) return; // Taste passte nicht zur Etappe
+    if (ev == DM394_EV_NONE) { audioTone(2); return; } // 537: falsche Taste gibt Ton statt Schweigen
     dorf394CloseDialog();
     if (ev == DM394_EV_ACCEPTED) {
         saveCheckpoint();
@@ -26340,7 +26340,7 @@ static void updateGame(float dt, float elapsed) {
             if (pressed & (uint32)sk::PADCROSS) dorf394DialogChoose(DM394_CHOICE_CAREFUL);
             else if (pressed & (uint32)sk::PADSQUARE) dorf394DialogChoose(DM394_CHOICE_QUICK);
             else if (pressed & (uint32)sk::PADCIRCLE) dorf394DialogChoose(DM394_CHOICE_NO);
-        } else if (pressed & (uint32)sk::PADCROSS) {
+        } else if (pressed & ((uint32)sk::PADCROSS | (uint32)sk::PADCIRCLE)) { // 537: KREIS schliesst wie KREUZ (Abbruch-Taste ueberspringt)
             msgModal = false;
             msgTtl = 0.0f;
             modalKind = MODAL_NONE;
