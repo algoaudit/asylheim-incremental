@@ -20416,8 +20416,12 @@ static float assist488() {
 static int findAimTarget() {
     return trace488(assist488(),shotgun488?11.f:18.f).npc;
 }
-static int shoot488(float &damage) {
-    float a=assist488(),range=shotgun488?11.f:18.f;
+static int shoot488(float &damage, bool hip = false) { // 543 W3.1c: hip = Hueftschuss ohne Zielhilfe
+    float range=shotgun488?11.f:18.f;
+    float a;
+    if (hip) { // 543 W3.1c: Schussachse Spieler-Yaw +-2,5 Grad, keine Zielhilfe; Schaden wie gezielt
+        a = playerYaw + (((float)(rand() % 1000) / 1000.0f) - 0.5f) * 0.08727f;
+    } else a = assist488();
     int count=0,target=-1,pump=-1,huntHit=-1,huntCount=0; // 525
     for (int j=0;j<(shotgun488?5:1);j++) {
         Trace488 h=trace488(a+(j%2?1:-1)*((j+1)/2)*.048f,range);
@@ -27014,17 +27018,14 @@ static void updateGame(float dt, float elapsed) {
         }
     }
     if (!drivingBulli && (pressed & (uint32)sk::PADR2)) {
-        // Schuss nur mit gehaltenem R1 (Zielen) - nie aus Versehen, nie
-        // waehrend eines Papier-/Stations-Kanals.
-        if (paperChannelNpc >= 0 || tagesChannel >= 0 || potatoChannel
+        // 543 W3.1c: R2 mit Pistole schiesst auch ohne Zielen als Hueftschuss
+        // (Spieler-Yaw, +-2,5 Grad Streuung); nie in Kanaelen/Dialogen/Fahrt.
+        if (paperChannelNpc >= 0 || tagesChannel >= 0 || potatoChannel || seminarChannel >= 0
             || comicActive || rouletteScuffleActive) {
             showMsg("KANAL LAEUFT", "R2 GESPERRT", "", "",
                     255, 200, 80, 1.6f, false);
         } else if (equippedSlot != CBT_PISTOL) {
             meleeSwing();   // Faust/Messer/Schlaeger brauchen kein Zielen
-        } else if (!aiming) {
-            showMsg("L1 ODER R1 ZIELEN", "R2 SCHUSS   L1 + R3 WECHSEL", "", "",
-                    255, 200, 80, 2.0f, false);
         } else if (!playerHasWeapon) {
             showMsg("KEINE WAFFE IN DER HAND", "", "", "",
                     255, 200, 80, 2.5f, false);
@@ -27044,7 +27045,7 @@ static void updateGame(float dt, float elapsed) {
             printf("shot fired ammo=%d sound=shot muzzle=1\n", playerAmmo);
             fflush(stdout);
             float damage488=0;
-            int shotTarget=shoot488(damage488);
+            int shotTarget=shoot488(damage488, !aiming); // 543 W3.1c: ohne Zielen Hueftschuss
             ShotResult res = evaluateShot(shotTarget >= 0
                 ? npcs[shotTarget].kind : -1);
             if (res != SHOT_SAFE) { safeShotStreak = 0; safeShotT = 0.0f; airStarGiven = 0; } // 529: Treffer bricht die Luftschuss-Serie
