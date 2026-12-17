@@ -23034,8 +23034,8 @@ static void qa546NextStage() {
     case 2: // Fahndung Stufe 1 am Spieler (Fuss-Einheit rueckt an)
         qa546ForceSprint = false;
         qa546Place(-60.0f, -32.0f, 0.0f);
-        wanted490Event(W490_SHOT, playerX - 25.0f, playerY); // Tatort 25 m westlich: Einheit muss zum Spieler laufen, nicht zum Tatort
-        printf("qa546b stage=2 wanted stars=%d x=%.2f y=%.2f crimex=%.2f\n", notorietyStars, (double)playerX, (double)playerY, (double)(playerX - 25.0f));
+        wanted490Event(W490_SHOT, playerX - 20.0f, playerY); // Tatort 20 m westlich: Einheit spawnt 3 m hinter dem Spieler und holt ihn im Joggen ein (Festnahme in Bewegung)
+        printf("qa546b stage=2 wanted stars=%d x=%.2f y=%.2f crimex=%.2f\n", notorietyStars, (double)playerX, (double)playerY, (double)(playerX - 20.0f));
         break;
     case 3: // Bankbrief GO_BANK: Bulli auf der Oststrasse, Kurs aufs Bankzentrum (Zone wird durchfahren)
         qa546ForceSprint = false;
