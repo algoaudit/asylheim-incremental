@@ -7,7 +7,8 @@
 // in main_ps2.cpp; dieser Header entscheidet nur Nahkampf/Shop/Boxen.
 //
 // Slots (Parity zur Web-Fassung): 0 Faust, 1 Messer, 2 Schlaeger,
-// 3 Pistole, 4 Knoblauch, 5 Schlagring, 6 Brecheisen, 7 Elektroschocker.
+// 3 Pistole, 4 Knoblauch, 5 Schlagring, 6 Brecheisen, 7 Elektroschocker,
+// 8 Tennisball (Wurfwaffe, eigene Logik in gta_tennis_ball.h).
 // Trefferarten: stumpf (Faust/Schlaeger/Ring/Brecheisen), scharf (Messer,
 // Blutung stapelt), Stink (Knoblauch), Strom (Elektroschocker, Betaeubung).
 #ifndef GTA_COMBAT_EXPANSION_H
@@ -16,7 +17,8 @@
 enum CbtSlot {
     CBT_FIST = 0, CBT_KNIFE = 1, CBT_BAT = 2, CBT_PISTOL = 3,
     CBT_GARLIC = 4, CBT_RING = 5, CBT_CROWBAR = 6, CBT_TASER = 7,
-    CBT_SLOT_COUNT = 8
+    CBT_TENNIS = 8,
+    CBT_SLOT_COUNT = 9
 };
 // Trefferart fuer Blut-/Funken-Feedback im Aufrufer.
 enum CbtHitKind { CBT_HIT_BLUNT = 0, CBT_HIT_SHARP = 1, CBT_HIT_STINK = 2, CBT_HIT_SPARK = 3 };
@@ -52,7 +54,8 @@ static const CbtWeaponDef kCbtWeapons[CBT_SLOT_COUNT] = {
     {"KNOBLAUCH",      0,  4.0f, 1.45f,  4.0f, 0.50f, CBT_HIT_STINK},
     {"SCHLAGRING",    35, 11.0f, 1.35f,  4.0f, 0.30f, CBT_HIT_BLUNT},
     {"BRECHEISEN",    55, 27.0f, 1.75f, 15.0f, 0.68f, CBT_HIT_BLUNT},
-    {"ELEKTROSCHOCKER", 80, 6.0f, 1.50f,  3.0f, 0.45f, CBT_HIT_SPARK}
+    {"ELEKTROSCHOCKER", 80, 6.0f, 1.50f,  3.0f, 0.45f, CBT_HIT_SPARK},
+    {"TENNISBALL",    10, 12.0f, 20.0f,  8.0f, 0.72f, CBT_HIT_BLUNT} // je Ball; Flug in gta_tennis_ball.h
 };
 // Laden-/Ring-Stationen (PS2-Welt: Willi am Baumarkt, Ring in der Halle).
 static const float kCbtWilliX = 3.4f, kCbtWilliY = -34.6f; // Gehweg vor Baumarkt/Markt (frei von Tueren/Theken)
@@ -186,7 +189,7 @@ static CbtStrike cbtResolveStrike(int slot, int kindIdx, float stamina,
     r.dmg = 0.0f; r.push = 0.0f; r.stamCost = 0.0f; r.cooldown = 0.3f;
     r.range = 1.4f; r.bleedAdd = 0; r.stunSec = 0.0f;
     r.hitKind = CBT_HIT_BLUNT; r.whiff = 1; r.parried = 0; r.guardBroken = 0;
-    if (slot < 0 || slot >= CBT_SLOT_COUNT || slot == CBT_PISTOL) return r;
+    if (slot < 0 || slot >= CBT_SLOT_COUNT || slot == CBT_PISTOL || slot == CBT_TENNIS) return r; // Tennisball fliegt (eigene Physik)
     const CbtWeaponDef *w = &kCbtWeapons[slot];
     r.hitKind = w->hitKind;
     float stam01 = stamina * 0.01f;
@@ -329,7 +332,8 @@ static void cbtSaveClamp(CbtSave *s) {
 static void cbtRunChecks(int *pass, int *fail) {
     int p = 0, f = 0;
 #define CBT_CHECK(cond) do { if (cond) { p++; } else { f++; } } while (0)
-    CBT_CHECK(cbtSlotCount() == 8);
+    CBT_CHECK(cbtSlotCount() == 9);
+    CBT_CHECK(cbtShopPrice(CBT_TENNIS) == 10);
     CBT_CHECK(cbtShopPrice(CBT_KNIFE) == 25 && cbtShopPrice(CBT_RING) == 35
            && cbtShopPrice(CBT_CROWBAR) == 55 && cbtShopPrice(CBT_TASER) == 80);
     // Combo-Kette und Timing-Fenster
