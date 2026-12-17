@@ -10516,6 +10516,7 @@ static void poseCarLight539d(int idx, float fx, float fy, float rx, float ry, fl
     b->hx = 0.05f; b->hy = hy539d; b->hz = 0.09f;
     b->rad = 0.191f;
 }
+static const float kCarRecess539d[7] = {0.08f, 0.22f, 0.30f, 0.11f, 0.24f, 0.44f, 0.06f}; // 539d: Spitze->Leuchtenebene je Typ (KLEIN/LIMO/KOMBI/TRANS/BULLI/POLIZEI/BW), Inventur-Werte
 static void makeCar(float cx, float cy, RGBA bodyCol, float yaw509 = 0.0f) { // 509: 7 Typen; 509r: yaw fuer Querparker (Parkplatz-Buchten)
     int kind509 = (parkedCarCount++) % 7;
     const Car509Dim &d509 = kCar509Dim[kind509];
@@ -10537,7 +10538,7 @@ static void makeCar(float cx, float cy, RGBA bodyCol, float yaw509 = 0.0f) { // 
     // R12: Scheinwerfer vorn (Mesh-Front) und Rueckleuchten
     // hinten als Leuchtboxen - am Tag dezent, abends sichtbar. (509r: yaw-abhaengig)
     float fx509 = cosf(yaw509), fy509 = sinf(yaw509), rx509 = -fy509, ry509 = fx509;
-    float hl509 = d509.len * 0.5f - 0.06f; // 539d: buendig (vorher achsparallele Box = Hoerner bei Querparkern)
+    float hl509 = d509.len * 0.5f - kCarRecess539d[kind509]; // 539d: buendig (vorher achsparallele Box = Hoerner bei Querparkern)
     float hfx509 = cx + fx509 * hl509, hfy509 = cy + fy509 * hl509;
     float bfx509 = cx - fx509 * hl509, bfy509 = cy - fy509 * hl509;
     addGlowBox(hfx509 - rx509 * latF, hfy509 - ry509 * latF, d509.headZ - 0.09f, 0.32f, 0.10f, 0.18f, makeColor(255, 214, 130));
@@ -22993,7 +22994,7 @@ static void tick490(float dt,bool stationary) {
 static void car509Lights(int ci, TrafficCar *c, float yaw, bool driven) {
     const Car509Dim &d = kCar509Dim[c->kind];
     float fx = cosf(yaw), fy = sinf(yaw), rx = -fy, ry = fx;
-    float hl = d.len * 0.5f - 0.02f;
+    float hl = d.len * 0.5f - kCarRecess539d[c->kind]; // 539d: Leuchtenebene je Typ (vorher Spitze -> Hoerner an den Ecken)
     float lat = 0.30f * d.wid;
     poseWeaponBox(c->lights[0], c->x + fx * hl + rx * lat, c->y + fy * hl + ry * lat, d.headZ, yaw, 0.05f, 0.16f, 0.09f, true); // 539d: Tiefe/Breite vertauscht (vorher Hoerner)
     poseWeaponBox(c->lights[1], c->x + fx * hl - rx * lat, c->y + fy * hl - ry * lat, d.headZ, yaw, 0.05f, 0.16f, 0.09f, true); // 539d: Tiefe/Breite vertauscht (vorher Hoerner)

@@ -10450,6 +10450,7 @@ static void car509Extras(int kind, float cx, float cy, float yaw, float spin, fl
                    yaw - side * doorAng[s] + (doorTw509 ? doorTw509[s] : 0.0f), 0.0f, 1.0f, vis509); // 509y: Park-Entzerrung
     }
 }
+static const float kCarRecess539d[7] = {0.08f, 0.22f, 0.30f, 0.11f, 0.24f, 0.44f, 0.06f}; // 539d: Spitze->Leuchtenebene je Typ (KLEIN/LIMO/KOMBI/TRANS/BULLI/POLIZEI/BW), Inventur-Werte
 static void makeCar(float cx, float cy, RGBA bodyCol) { // 509: 7 Typen
     int kind509 = (parkedCarCount++) % 7;
     const Car509Dim &d509 = kCar509Dim[kind509];
@@ -10469,13 +10470,13 @@ static void makeCar(float cx, float cy, RGBA bodyCol) { // 509: 7 Typen
     }
     // R12: Scheinwerfer vorn (+X, Mesh-Front) und Rueckleuchten
     // hinten als Leuchtboxen - am Tag dezent, abends sichtbar.
-    addGlowBox(cx + d509.len * 0.5f - 0.06f, cy - latF, d509.headZ - 0.09f, 0.10f, 0.32f, 0.18f, makeColor(255, 214, 130)); // 539d: Tiefe/Breite + buendig
+    addGlowBox(cx + d509.len * 0.5f - kCarRecess539d[kind509], cy - latF, d509.headZ - 0.09f, 0.10f, 0.32f, 0.18f, makeColor(255, 214, 130)); // 539d: Tiefe/Breite + buendig
     if(p489) p489->lights[0]=lastCpuBoxIdx;
-    addGlowBox(cx + d509.len * 0.5f - 0.06f, cy + latF, d509.headZ - 0.09f, 0.10f, 0.32f, 0.18f, makeColor(255, 214, 130));
+    addGlowBox(cx + d509.len * 0.5f - kCarRecess539d[kind509], cy + latF, d509.headZ - 0.09f, 0.10f, 0.32f, 0.18f, makeColor(255, 214, 130));
     if(p489) p489->lights[1]=lastCpuBoxIdx;
-    addGlowBox(cx - d509.len * 0.5f + 0.06f, cy - latF, d509.headZ - 0.03f, 0.10f, 0.34f, 0.18f, makeColor(220, 60, 50));
+    addGlowBox(cx - d509.len * 0.5f + kCarRecess539d[kind509], cy - latF, d509.headZ - 0.03f, 0.10f, 0.34f, 0.18f, makeColor(220, 60, 50));
     if(p489) p489->lights[2]=lastCpuBoxIdx;
-    addGlowBox(cx - d509.len * 0.5f + 0.06f, cy + latF, d509.headZ - 0.03f, 0.10f, 0.34f, 0.18f, makeColor(220, 60, 50));
+    addGlowBox(cx - d509.len * 0.5f + kCarRecess539d[kind509], cy + latF, d509.headZ - 0.03f, 0.10f, 0.34f, 0.18f, makeColor(220, 60, 50));
     if(p489) p489->lights[3]=lastCpuBoxIdx;
 }
 static void villageShelf(float cx, float cy, RGBA frameCol, const RGBA *goods, int nGoods) {
@@ -22900,7 +22901,7 @@ static void tick490(float dt,bool stationary) {
 static void car509Lights(int ci, TrafficCar *c, float yaw, bool driven) {
     const Car509Dim &d = kCar509Dim[c->kind];
     float fx = cosf(yaw), fy = sinf(yaw), rx = -fy, ry = fx;
-    float hl = d.len * 0.5f - 0.02f;
+    float hl = d.len * 0.5f - kCarRecess539d[c->kind]; // 539d: Leuchtenebene je Typ (vorher Spitze -> Hoerner an den Ecken)
     float lat = 0.30f * d.wid;
     poseWeaponBox(c->lights[0], c->x + fx * hl + rx * lat, c->y + fy * hl + ry * lat, d.headZ, yaw, 0.05f, 0.16f, 0.09f, true); // 539d: Tiefe/Breite vertauscht (vorher Hoerner)
     poseWeaponBox(c->lights[1], c->x + fx * hl - rx * lat, c->y + fy * hl - ry * lat, d.headZ, yaw, 0.05f, 0.16f, 0.09f, true); // 539d: Tiefe/Breite vertauscht (vorher Hoerner)
