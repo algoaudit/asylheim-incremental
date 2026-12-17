@@ -74,7 +74,7 @@ MAINPS2_HDRS := gta_ps2_photo_polish.h scene_tweaks.h play469_village_data.h \
                 play469_textures_embedded_v2.h play469_meshes_embedded.h audio_sfx_v2.h \
                 play469_signs_embedded.h wandbild_embedded.h font_embedded.h \
                 telefon_pcm.h voice_pcm.h \
-                gta_bed_arson.h gta_combat_expansion.h gta_gambling_den.h \
+                gta_bed_arson.h gta_combat_expansion.h gta_tennis_ball.h gta_gambling_den.h \
                 gta_mob_mentality.h gta_hesepe_discovery.h \
                 gta_radio_eq_banner.h gta_trophies_toast.h gta_weapons_vfx.h \
                 gta_ps2_box_spatial_turbo.h gta_ps2_emitbox_fast.h \
