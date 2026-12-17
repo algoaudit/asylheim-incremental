@@ -477,10 +477,10 @@ static const float kNb499DestY[NB499_DELIVER_DESTS] = {
     -35.55f, -35.55f, -35.55f, -28.80f, -283.0f, -215.10f, -409.0f, -21.50f}; // 522d2+522d3+522d4: s. DestX
 // Suedring-Checkpoints aus der 387-Ringtabelle (Indizes 4,8,...,32, Ziel=0).
 static const float kNb499RaceX[NB499_RACE_CP_COUNT] = {
-    -95.81f, -101.92f, -135.15f, -200.08f, -206.74f, -188.13f, -165.01f, -150.92f, -122.0f};
+    -95.81f, -101.92f, -135.15f, -200.08f, -206.74f, -188.13f, -165.01f, -150.92f, -52.0f}; // 536a: Ziel = neuer Start (Rueckgasse)
 static const float kNb499RaceY[NB499_RACE_CP_COUNT] = {
-    -185.0f, -407.09f, -580.97f, -562.76f, -395.0f, -308.24f, -236.91f, -156.15f, -68.0f};
-static const float kNb499RaceStartX = -122.0f, kNb499RaceStartY = -68.0f;
+    -185.0f, -407.09f, -580.97f, -562.76f, -395.0f, -308.24f, -236.91f, -156.15f, -53.8f}; // 536a: s.o.
+static const float kNb499RaceStartX = -52.0f, kNb499RaceStartY = -53.8f; // 536a: Rueckgassen-Westende statt Suedring (-122,-68)
 static float kNb499DeliverStartX = 0.0f, kNb499DeliverStartY = 0.0f; // LAB522 (LAB-b C08): lokal (-3.5,-15.5), Init nach lab522World (s. Lab522EarlyInit)
 // 30 Sammelobjekte: Gehwege Nord/Sued, Torweg, Platz, Kirchenweg, Bahnhof.
 static const float kNb499CollectX[NB499_COLLECT_COUNT] = {
@@ -15966,12 +15966,12 @@ static const float t349RoadW[6] = {7.5f, 6.0f, 5.5f, 3.5f, 2.5f, 1.8f};
 static const T349Rect t349Rects[] = {
     {0.0f, -32.0f, 150.0f, 2.5f, 0.8f},    // Hauptstrasse
     {0.0f, -27.0f, 1.8f, 5.0f, 0.8f},      // Torweg (Ueberlappung ok)
-    {-42.0f, -16.5f, 14.0f, 1.8f, 0.8f}, { -70.0f, -16.5f, 14.0f, 1.8f, 0.8f},
-    {42.0f, -16.5f, 14.0f, 1.8f, 0.8f},   { 70.0f, -16.5f, 14.0f, 1.8f, 0.8f},
+    {-42.0f, -16.5f, 14.0f, 1.8f, 0.8f}, // 536a-Fix A5: Nordring-Aussen gestrichen
+    {42.0f, -16.5f, 14.0f, 1.8f, 0.8f},   // 536a-Fix A5
     {-30.0f, -24.4f, 1.8f, 7.6f, 0.8f},    { 38.0f, -24.4f, 1.8f, 7.6f, 0.8f},
-    {-10.5f, -53.8f, 45.5f, 1.5f, 0.8f},   { -82.0f, -53.8f, 22.0f, 1.5f, 0.8f}, // 509r: an Pflasterbreite
+    {-10.5f, -53.8f, 45.5f, 1.5f, 0.8f},   // 536a-Fix A5: Rueckgasse-West gestrichen
     {48.0f, -53.8f, 13.0f, 1.5f, 0.8f},    {-16.0f, -44.3f, 50.0f, 1.4f, 0.8f},
-    {0.0f, -68.0f, 130.0f, 1.8f, 0.8f},    // Suedring, Rueck-/Hofgasse oben
+    // 536a-Fix A5: Suedring-t349-Rechteck gestrichen
     {0.0f, -17.8f, 1.8f, 4.25f, 0.25f},    // Hauptweg Heim
     /*522d2+522d3: alte Kirchenweg-/Schulweg-t349-Rechtecke entfallen*/
     {315.0f, -408.0f, 14.0f, 1.1f, 0.25f},  // 522d4: Bahnhofszugang HES-03 (alt x=50 entfaellt)
@@ -15980,9 +15980,8 @@ static const T349Rect t349Rects[] = {
     {19.0f, -20.6f, 17.0f, 0.8f, 0.25f},   { 48.0f, -20.6f, 8.0f, 0.8f, 0.25f},
     {342.0f, -400.3f, 1.3f, 34.0f, 0.8f},     // 522d4: Bahnsteig HES-04
     {0.0f, -29.2f, 147.0f, 0.6f, 0.25f},   { 0.0f, -34.8f, 147.0f, 0.6f, 0.25f},
-    {-42.0f, -18.85f, 14.0f, 0.55f, 0.25f}, {-70.0f, -18.85f, 14.0f, 0.55f, 0.25f},
-    {42.0f, -18.85f, 14.0f, 0.55f, 0.25f}, { 70.0f, -18.85f, 14.0f, 0.55f, 0.25f},
-    {0.0f, -65.2f, 130.0f, 0.55f, 0.25f},  // Gehwege Haupt/Ring/Suedring
+    {-42.0f, -18.85f, 14.0f, 0.55f, 0.25f}, // 536a-Fix A5
+    {42.0f, -18.85f, 14.0f, 0.55f, 0.25f},  // 536a-Fix A5
     {346.0f, -400.3f, 1.8f, 34.0f, 1.2f},   // 522d4: Gleisbett HES-03
     {0.0f, 17.0f, 11.0f, 3.0f, 0.8f},      { -26.0f, 4.0f, 3.5f, 10.0f, 0.8f},
     {19.0f, -19.5f, 2.5f, 2.0f, 0.8f},     { 26.0f, -20.0f, 2.5f, 2.0f, 0.8f},
@@ -18891,13 +18890,8 @@ static void buildVillage() {
             addBoxTex(mx + 5.0f, -29.45f, -0.02f, 1.1f, 0.35f, 0.03f, makeColor(110, 113, 117), TEX_METAL, -1); // 508 Ablaufgitter
             if (mx < 140.0f) addBoxTex(mx + 15.0f, -34.55f, -0.02f, 1.1f, 0.35f, 0.03f, makeColor(110, 113, 117), TEX_METAL, -1); // 508
         }
-        // Zusaetzliche Zebrastreifen an den Ortsenden (West -102, Ost 102)
-        for (int zi = 0; zi < 5; zi++) {
-            addBox(-102.0f - 1.6f + (float)zi * 0.8f, -32.0f, -0.012f, 0.5f, 4.4f, 0.015f,
-                   makeColor(235, 232, 220));
-            addBox(102.0f - 1.6f + (float)zi * 0.8f, -32.0f, -0.012f, 0.5f, 4.4f, 0.015f,
-                   makeColor(235, 232, 220));
-        }
+        // 536a: Ortsenden-Zebrastreifen (x=+/-102) entfallen - Markierung auf
+        // dem leeren Strassenstueck jenseits der letzten Haeuser (s. BERICHT_536).
     }
     // Gestrichelte Mittellinie (3 m Strich, 9 m Luecke) statt Volllinie.
     for (float mx = -144.0f; mx <= 144.0f; mx += 12.0f)
@@ -19069,12 +19063,9 @@ static void buildVillage() {
         addBoxTex(-42.0f, -18.85f, -0.08f, 28.0f, 1.1f, 0.05f, pave, TEX_STONE, -1);
         addBoxTex(42.0f, -18.85f, -0.08f, 28.0f, 1.1f, 0.05f, pave, TEX_STONE, -1);
         addBoxTex(-10.5f, -53.8f, -0.09f, 91.0f, 3.0f, 0.07f, pave, TEX_STONE, -1); // 509r: breiter (Wagenbreite)
-        // R10: Ringstrassen bis zu den Ortsenden + Rueckgasse verlaengert
-        addBoxPTex(-70.0f, -16.5f, -0.10f, 28.0f, 3.6f, 0.06f, asphalt, 4, makeColor(78, 78, 82), TEX_ASPHALT, -1);
-        addBoxPTex(70.0f, -16.5f, -0.10f, 28.0f, 3.6f, 0.06f, asphalt, 4, makeColor(78, 78, 82), TEX_ASPHALT, -1);
-        addBoxTex(-70.0f, -18.85f, -0.08f, 28.0f, 1.1f, 0.05f, pave, TEX_STONE, -1);
-        addBoxTex(70.0f, -18.85f, -0.08f, 28.0f, 1.1f, 0.05f, pave, TEX_STONE, -1);
-        addBoxPTex(-82.0f, -53.8f, -0.09f, 44.0f, 3.0f, 0.07f, pave, 4, makeColor(138, 130, 112), TEX_STONE, -1); // 509r
+        // 536a: Nordring-Aussenstuecke (Mitte +/-70, x 56..84) entfallen - sie
+        // liefen hinter dem letzten Haus (x=+/-52) ins Feld (s. BERICHT_536).
+        // 536a: Rueckgasse-West (Mitte -82, x -104..-60) entfallen - kein Haus dort.
         addBoxPTex(48.0f, -53.8f, -0.09f, 26.0f, 3.0f, 0.07f, pave, 4, makeColor(138, 130, 112), TEX_STONE, -1); // 509r
     }
     {   // Feste Plaetze statt Gras: Kirchplatz-Vorhof am Ende des
@@ -19318,29 +19309,13 @@ static void buildVillage() {
         // Autos/Haltestellen/Schilder an Haupt- und Ringstrassen und
         // Grasbueschel auf den Verge-Streifen (alles kleine Boxen mit
         // Distanz-Culling; keine neue Kollision ausser Standmoebeln).
-        RGBA seamC2 = makeColor(52, 52, 56);
-        for (int si = 0; si < 26; si++) {
-            float cx3 = -125.0f + (float)si * 10.0f;
-            addBoxPTex(cx3, -68.0f, -0.10f, 10.0f, 3.6f, 0.06f,
-                       (si % 2 == 0) ? asphalt : makeColor(88, 88, 92), 4, makeColor(78, 78, 82), TEX_ASPHALT, -1);
-            if (si < 25) addBox(cx3 + 5.0f, -68.0f, -0.045f, 0.18f, 3.6f, 0.02f, seamC2);
-            addBox(cx3, -65.9f, -0.06f, 10.0f, 0.18f, 0.12f, makeColor(188, 182, 166));
-        }
-        for (int si = 0; si < 20; si++)
-            addBoxPTex(-123.5f + (float)si * 13.0f, -65.2f, -0.08f, 13.0f, 1.1f, 0.05f,
-                       pave, 4, makeColor(138, 130, 112), TEX_STONE, -1);
-        static const float linkX[3] = {-62.0f, 0.0f, 43.0f};
-        for (int li4 = 0; li4 < 3; li4++)
-            addBoxPTex(linkX[li4], -61.0f, -0.09f, 3.6f, 14.5f, 0.06f,
-                       pave, 4, makeColor(138, 130, 112), TEX_STONE, -1);
+        // 536a: Suedring-Fahrbahn (y=-68, x +/-130), Nordgehweg (y=-65,2) und die
+        // drei Verbindungspfade (x=-62/0/43) entfallen - die Achse kreuzte die
+        // Felder am Ortsrand ohne jede Bebauung (s. BERICHT_536).
         addBoxTex(-125.0f, -63.0f, -0.18f, 24.0f, 6.0f, 0.06f, makeColor(124, 112, 78), TEX_GRASS, -1);
         addBoxTex(125.0f, -63.0f, -0.18f, 24.0f, 6.0f, 0.06f, makeColor(124, 112, 78), TEX_GRASS, -1);
-        for (int fi3 = 0; fi3 < 4; fi3++) {
-            float fy5 = -65.2f + (float)fi3 * 1.4f;
-            addBox(-125.0f, fy5, -0.12f, 22.0f, 0.5f, 0.08f, makeColor(122, 110, 70)); // 390-gras
-            addBox(125.0f, fy5, -0.12f, 22.0f, 0.5f, 0.08f, makeColor(122, 110, 70)); // 390-gras
-        }
-        // Laternen Hauptstrasse Ortsenden (10) + Suedring (11) + Ring (4)
+        // 536a: Verge-Streifen an den Suedring-Enden (+/-125) mit dem Suedring weg.
+        // Laternen Hauptstrasse Ortsenden (10); Suedring(11)/Ring(4) s. 536a unten
         static const float lampX4[10][3] = {
             {-105, -29.05f, -1}, {-120, -29.05f, -1}, {-135, -29.05f, -1},
             {105, -29.05f, -1}, {120, -29.05f, -1}, {135, -29.05f, -1},
@@ -19353,22 +19328,8 @@ static void buildVillage() {
             addBoxTex(lx, ly + ld * 0.38f, 6.53f, 0.46f, 0.36f, 0.07f, makeColor(110, 114, 118), TEX_METAL, TEX_METAL); // 508 Leuchtenkappe
             addCollisionBox(lx, ly, 0.35f, 0.35f);
         }
-        for (int si = 0; si < 11; si++) {
-            float lx = -120.0f + (float)si * 24.0f;
-            addMeshInst(MESH_STREET_LAMP, lx, -65.0f, 0.0f, 3.14159265f,
-                        1.05f, 1.05f, 1.60f, 128, 128, 128, 58.0f);
-            addGlowBox(lx, -65.38f, 6.35f, 0.36f, 0.26f, 0.18f, makeColor(255, 214, 130));
-            addBoxTex(lx, -65.38f, 6.53f, 0.46f, 0.36f, 0.07f, makeColor(110, 114, 118), TEX_METAL, TEX_METAL); // 508
-            addCollisionBox(lx, -65.0f, 0.35f, 0.35f);
-        }
-        static const float lampRing4[4][2] = {{-64, -19.05f}, {-80, -19.05f}, {64, -19.05f}, {80, -19.05f}};
-        for (int i = 0; i < 4; i++) {
-            addMeshInst(MESH_STREET_LAMP, lampRing4[i][0], lampRing4[i][1], 0.0f, 0.0f,
-                        1.05f, 1.05f, 1.60f, 128, 128, 128, 58.0f);
-            addGlowBox(lampRing4[i][0], lampRing4[i][1] + 0.38f, 6.35f, 0.36f, 0.26f, 0.18f, makeColor(255, 214, 130));
-            addBoxTex(lampRing4[i][0], lampRing4[i][1] + 0.38f, 6.53f, 0.46f, 0.36f, 0.07f, makeColor(110, 114, 118), TEX_METAL, TEX_METAL); // 508
-            addCollisionBox(lampRing4[i][0], lampRing4[i][1], 0.35f, 0.35f);
-        }
+        // 536a: Suedring-Laternen (11, y=-65) mit der Strasse entfallen.
+        // 536a: Ring-Laternen an den Nordring-Aussenstuecken (+/-64, +/-80) entfallen.
         // Baeume Ortsenden + Suedring-Gaerten (16 Mesh-Instanzen)
         static const float treeX4[10][2] = {
             {-102, -28.3f}, {-117, -28.3f}, {-132, -28.3f},
@@ -19382,24 +19343,13 @@ static void buildVillage() {
             addMeshInst(tm, tx, ty, 0.0f, (float)i * 0.9f + 1.1f, ts * 0.82f, ts * 0.82f, ts, 107, 121, 98, 100.0f);
             addCollisionBox(tx, ty, 0.6f, 0.6f);
         }
-        static const float treeSued4[6] = {-72.0f, -40.0f, -8.0f, 24.0f, 56.0f, 88.0f};
-        for (int i = 0; i < 6; i++) {
-            int tm = (i % 2 == 0) ? MESH_TREE_OAK : MESH_TREE_PINE;
-            float ts = (tm == MESH_TREE_OAK ? 1.90f : 1.70f) * (1.0f + (float)(i % 3) * 0.07f); // 10,2-11,9 m gesamt
-            float sx49 = treeSued4[i], sy49 = -70.4f;
-            tree349Relocate(&sx49, &sy49); // 349-FAHRBAHN
-            addMeshInst(tm, sx49, sy49, 0.0f, (float)i * 1.3f, ts * 0.82f, ts * 0.82f, ts, 107, 121, 98, 100.0f);
-            addCollisionBox(sx49, sy49, 0.6f, 0.6f);
-        }
+        // 536a: Suedring-Baumreihe (y=-70,4) mit dem Suedring gestrichen.
         build519Nature(); // 519a Baeume/Hecken/Gras Hauptstrasse+Hoefe
         build519Furniture(); // 519b Strassenmoebel
         // Geparkte Autos an den neuen Strassen (6)
         makeCar(58.0f, -53.85f, makeColor(150, 90, 70)); // 509r: war jenseits des Pflasters (Gras)
-        makeCar(-100.0f, -53.9f, makeColor(90, 120, 170));
-        makeCar(80.0f, -17.15f, makeColor(120, 160, 110)); // 509r: war jenseits des Asphalts (Segment endet x=84)
-        makeCar(-80.0f, -17.15f, makeColor(170, 120, 80)); // 509r: s.o.
-        makeCar(112.0f, -67.2f, makeColor(100, 130, 150));
-        makeCar(-112.0f, -67.2f, makeColor(140, 90, 90));
+        // 536a: Parkwagen auf entfernter Rueckgasse-West (-100,-53,9) gestrichen.
+        // 536a: Parkwagen auf Nordring-Aussen (+/-80) und Suedring (+/-112) gestrichen.
         // Bushaltestellen an den Ortsenden (2 Unterstaende)
         static const float busX4[2] = {-118.0f, 118.0f};
         for (int bi4 = 0; bi4 < 2; bi4++) {
@@ -19424,11 +19374,11 @@ static void buildVillage() {
         }
         // Grasbueschel auf den Verge-Streifen (Kreuz aus 2 duennen
         // Boxen, jedes 4. mit Bluetenpunkt; Deterministisch aus x).
-        for (int line4 = 0; line4 < 3; line4++) {
-            float baseY = line4 == 0 ? -28.45f : (line4 == 1 ? -36.05f : -70.35f);
-            float step4 = line4 == 2 ? 8.0f : 4.0f;
-            float x0 = line4 == 2 ? -120.0f : -144.0f;
-            float x1 = line4 == 2 ? 120.0f : 144.0f;
+        for (int line4 = 0; line4 < 2; line4++) { // 536a: Suedring-Verge-Zeile (-70,35) mit dem Suedring entfallen
+            float baseY = line4 == 0 ? -28.45f : -36.05f;
+            float step4 = 4.0f;
+            float x0 = -144.0f;
+            float x1 = 144.0f;
             int gi4 = 0;
             for (float gx = x0; gx <= x1; gx += step4, gi4++) {
                 float jy = sinf(gx * 12.9898f + (float)line4 * 7.0f) * 0.30f;
@@ -23811,9 +23761,9 @@ static int lb494LosBlockedCached(int i, float x, float y) {
 // 494er-Parkwagen (makeCar wie Bestand, s. kLb494CoreParked im Header)
 static int lb494ParkMesh[8]; // Mesh-Indizes der Zusatz-Parker (-1: keine)
 static const struct { float x, y; int r, g, b; } lb494NewParked[8] = {
-    {-24.0f, -67.35f, 96, 130, 80}, {66.0f, -67.35f, 170, 150, 90}, // 509r: auf den Suedring-Asphalt (war Grasverge)
-    {-68.0f, -16.2f, 120, 110, 160}, {68.0f, -17.3f, 185, 62, 52},
-    {-68.0f, -53.85f, 82, 165, 92}, {30.0f, -53.85f, 62, 95, 185}, // 509r: Rueckgassen-Mitte
+    {-24.0f, -53.85f, 96, 130, 80}, {40.0f, -53.85f, 170, 150, 90}, // 536a-Fix A2: Abstand >=6 m zu jedem Bestandswagen
+    {-46.0f, -16.2f, 120, 110, 160}, {54.0f, -17.3f, 185, 62, 52}, // 536a-Fix A2 (B1: 6 m zu Ride-Bestand 48)
+    {-44.0f, -53.85f, 82, 165, 92}, {30.0f, -53.85f, 62, 95, 185}, // 536a-Fix A2: 8 m zur Rennsaeule (-52)
     {-58.0f, -44.3f, 224, 198, 64}, {26.0f, -44.3f, 150, 110, 170}
 };
 
@@ -24030,7 +23980,7 @@ static void initLeben494() {
         lb494DogSetLoop(&lb494Animals, 1, dogLoop1, 3);
         lb494DogSetLoop(&lb494Animals, 2, dogLoop2, 3);
         lb494CatSetAnchors(&lb494Animals, 0, 46.8f, -50.0f, 46.8f, -46.0f);
-        lb494CatSetAnchors(&lb494Animals, 1, -20.0f, -65.2f, -12.0f, -65.2f);
+        lb494CatSetAnchors(&lb494Animals, 1, -20.0f, -55.8f, -12.0f, -55.8f); // 536a: Gras suedlich Rueckgasse statt Suedring-Gehweg
     }
     for (int i = 0; i < LB494_MAX_AGENTS; i++) {
         lb494StepAcc[i] = 0.0f; lb494Stepped[i] = 0;
@@ -36221,9 +36171,7 @@ static void drawPauseKarte458(qword_t **q, float px2, float topY, float pw2) {
         mapProj458(0.0f, -32.0f, cx, cy, scale, x0, y0, &ax, &ay);
         mapProj458(0.0f, -8.0f, cx, cy, scale, x0, y0, &bx, &by);
         mapLine458(q, ax, ay, bx, by, hw, 255, 215, 110, x0, y0, x1, y1);
-        mapProj458(-122.0f, -68.0f, cx, cy, scale, x0, y0, &ax, &ay);
-        mapProj458(-118.0f, -68.0f, cx, cy, scale, x0, y0, &bx, &by);
-        mapLine458(q, ax, ay, bx, by, hw, 255, 215, 110, x0, y0, x1, y1);
+        // 536a: Radar-Suedring-Stummel (y=-68) mit dem Suedring entfallen.
     }
     // WORLD477 replaces the former fictional road loop.
     // Plotrand ueber den Strassen

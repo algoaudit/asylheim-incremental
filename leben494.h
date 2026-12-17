@@ -1548,9 +1548,10 @@ static int lb494BuildGraphFromSegs(const Lb494Seg *segs, int nSegs,
 // Torweg/Heimweg (x=0), Nordverbinder x=-30/x=38 zum Ring Nord
 // (y=-16.5), Gartenweg y=-20.6, Kirchenweg x=40, Bahnhofsweg
 // x=50, Ostweg ueber x=46.25 (daRoute 396), Hofgasse (y=-53.8),
-// Rueckgasse (y=-44.3), Suedring (y=-68) mit Links x=-62/0/43,
-// Schulweg x=-47 und der West-Feldweg (387-Anschluss, Punkte
-// aus 465). Autos nur auf Hauptstrasse/Suedring/Suedring-Links
+// Rueckgasse (y=-44.3), Schulweg x=-47 und der West-Feldweg
+// (387-Anschluss, Punkte aus 465). Autos nur auf Hauptstrasse.
+// 536a-Fix: Suedring/Links/Ring-Aussen/Rueckgasse-West gestrichen -
+// deren Kanten unten auf Flag 0 (Knoten bleiben, kein Agent faehrt mehr dort).
 // (Ring Nord ist mit Parkwagen und Haeusern beidseits 3,6 m eng:
 // nur Fuss/Rad); Hofgasse/Rueckgasse/Torweg sind zu eng
 // bzw. durch Parkwagen blockiert und bleiben Fuss/Rad.
@@ -1577,9 +1578,12 @@ static const Lb494Node kLb494CoreNodes[44] = {
     {-137.89f, -104.26f, 0}, {-143.78f, -126.14f, 0}, {-150.92f, -156.15f, 0}
 };
 // Kanten: Hauptstrasse(9) Torweg(4) Verbinder(4: je 2 Teilstuecke
-// ueber die Gartenweg-Knoten) Ring(2) Suedring(4) Links(2)
-// Hofgasse(2) Kirchenweg(1) Ostweg(3) Schulweg(1) Gartenweg(2)
-// Feldweg(2) = 36. Bewusst weggelassen (Fuss-Spur laege im
+// ueber die Gartenweg-Knoten) Ring(2) Hofgasse(2) Kirchenweg(1)
+// Ostweg(3) Schulweg(1) Gartenweg(2) Feldweg(2) = 36 Eintraege.
+// 536a-Fix: Suedring(4)/Links(2)/Ring-Aussen(2)/Rueckgasse-West(1)
+// auf Flag 0 stillgelegt (Knoten/Indizes unveraendert) - Agenten
+// betreten diese Kanten nicht mehr (Spawn/PickNext pruefen Flags).
+// Bewusst weggelassen (Fuss-Spur laege im
 // Bestand in Gebaeuden): Rueckgasse y=-44.3 (Bank/Baumarkt/Markt-
 // Rueckwaende), Bahnhofsweg x=50 (haus12/haus37), Hofgasse-Mitte
 // x=0..50 (Kirche-Suedwand), Link Ost x=43 (Kirche), Gartenweg
@@ -1604,15 +1608,15 @@ static const Lb494Edge kLb494CoreEdges[36] = {
     {37, 14, 1.8f, LB494_E_PED | LB494_E_RAD},
     {5, 39, 1.8f, LB494_E_PED | LB494_E_RAD},
     {39, 16, 1.8f, LB494_E_PED | LB494_E_RAD},
-    {15, 14, 1.8f, LB494_E_PED | LB494_E_RAD | LB494_E_FUSSSUED},
-    {16, 17, 1.8f, LB494_E_PED | LB494_E_RAD | LB494_E_FUSSSUED},
-    {18, 19, 1.8f, LB494_E_CAR | LB494_E_PED | LB494_E_RAD | LB494_E_TRAKTOR | LB494_E_FUSSNORD},
-    {19, 20, 1.8f, LB494_E_CAR | LB494_E_PED | LB494_E_RAD | LB494_E_TRAKTOR | LB494_E_FUSSNORD},
-    {20, 21, 1.8f, LB494_E_CAR | LB494_E_PED | LB494_E_RAD | LB494_E_TRAKTOR | LB494_E_FUSSNORD},
-    {21, 22, 1.8f, LB494_E_CAR | LB494_E_PED | LB494_E_RAD | LB494_E_TRAKTOR | LB494_E_FUSSNORD},
-    {19, 24, 1.8f, LB494_E_CAR | LB494_E_PED | LB494_E_RAD},
-    {20, 25, 1.8f, LB494_E_CAR | LB494_E_PED | LB494_E_RAD},
-    {23, 24, 1.1f, LB494_E_PED | LB494_E_RAD | LB494_E_NORTHSIDE},
+    {15, 14, 1.8f, 0}, // 536a-Fix: Nordring-Aussen gestrichen
+    {16, 17, 1.8f, 0}, // 536a-Fix: Nordring-Aussen gestrichen
+    {18, 19, 1.8f, 0}, // 536a-Fix: Suedring gestrichen
+    {19, 20, 1.8f, 0}, // 536a-Fix: Suedring gestrichen
+    {20, 21, 1.8f, 0}, // 536a-Fix: Suedring gestrichen
+    {21, 22, 1.8f, 0}, // 536a-Fix: Suedring gestrichen
+    {19, 24, 1.8f, 0}, // 536a-Fix: Sued-Link gestrichen
+    {20, 25, 1.8f, 0}, // 536a-Fix: Sued-Link gestrichen
+    {23, 24, 1.1f, 0}, // 536a-Fix: Rueckgasse-West gestrichen
     {24, 25, 1.1f, LB494_E_PED | LB494_E_RAD | LB494_E_NORTHSIDE},
     {6, 29, 1.0f, LB494_E_PED | LB494_E_RAD},
     {29, 30, 0.55f, LB494_E_PED},
@@ -1627,24 +1631,26 @@ static const Lb494Edge kLb494CoreEdges[36] = {
 static const Lb494Graph kLb494CoreGraph = {kLb494CoreNodes, 44, kLb494CoreEdges, 36, 1.0f};
 
 // Parkende Autos als Hindernisse (Kreis r=1.5): alle makeCar-
-// Standorte des Bestands (Heim-Parkplatz, Ring, Hofgasse,
-// Rueckgasse, Suedring, Ortsenden) plus die 494er-Erganzungen
-// (Suedring-Verges, Ring-Luecken, Hofgasse/Rueckgasse-Luecken;
-// Anlage im Adapter unten ueber makeCar).
+// Standorte des Bestands (Heim-Parkplatz, Ring innen, Hofgasse,
+// Rueckgasse) plus die 494er-Erganzungen (Anlage im Adapter unten
+// ueber makeCar). 536a-Fix: Plaetze der gestrichenen Wagen
+// (Suedring, Ring-Aussen, Rueckgasse-West) auf die neuen Plaetze
+// der 494er-Wagen umgesetzt; 28 unveraendert, die fuenf
+// ueberzaehligen Slots decken die Wagenenden der Neueren ab.
 #define LB494_CORE_PARKED_N 28
 static const Lb494Obstacle kLb494CoreParked[LB494_CORE_PARKED_N] = { // 509r: Koordinaten an makeCar-Standorte angeglichen
     {-23.5f, -10.5f, 1.5f}, {-19.5f, -10.5f, 1.5f}, {-16.0f, -10.5f, 1.5f},
     {23.9f, -29.0f, 2.3f}, // Tankstellen-Wagen: laengs, ueber dem Gehweg
     {-40.0f, -17.3f, 1.5f}, {33.0f, -17.15f, 1.5f}, {39.6f, -17.15f, 1.5f},
     {-52.0f, -16.2f, 1.5f}, {46.1f, -17.15f, 1.5f},
-    {80.0f, -17.15f, 1.5f}, {-80.0f, -17.15f, 1.5f},
+    {-46.0f, -16.2f, 1.5f}, {54.0f, -17.3f, 1.5f}, // 536a-Fix: neue 494-Plaetze
     {51.0f, -53.9f, 1.5f}, {-30.0f, -53.85f, 1.5f}, {8.0f, -53.85f, 1.5f},
-    {58.0f, -53.85f, 1.5f}, {-100.0f, -53.9f, 1.5f},
+    {58.0f, -53.85f, 1.5f}, {-44.0f, -53.85f, 1.5f}, // 536a-Fix (Rennsaeule -52 frei)
     {-44.0f, -44.3f, 1.5f}, {16.0f, -44.3f, 1.5f},
-    {112.0f, -67.2f, 1.5f}, {-112.0f, -67.2f, 1.5f},
-    {-24.0f, -67.35f, 1.5f}, {66.0f, -67.35f, 1.5f},
-    {-68.0f, -16.2f, 1.5f}, {68.0f, -17.3f, 1.5f},
-    {-68.0f, -53.85f, 1.5f}, {30.0f, -53.85f, 1.5f},
+    {-24.0f, -53.85f, 1.5f}, {40.0f, -53.85f, 1.5f}, // 536a-Fix
+    {-22.6f, -53.85f, 1.5f}, {41.4f, -53.85f, 1.5f}, // 536a-Fix: Wagenenden
+    {-44.6f, -16.2f, 1.5f}, {54.4f, -17.3f, 1.5f}, // 536a-Fix: Wagenenden
+    {-42.6f, -53.85f, 1.5f}, {30.0f, -53.85f, 1.5f}, // 536a-Fix: Wagenende zu (-44)
     {-58.0f, -44.3f, 1.5f}, {26.0f, -44.3f, 1.5f}
 };
 
