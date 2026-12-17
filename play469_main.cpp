@@ -32339,7 +32339,7 @@ static void emitCpuMeshFastBody(const CpuMeshInst *m, float vz); // 357-HAUSBELE
 static void emitCpuMeshFast(const CpuMeshInst *m, float vz) { // 357-HAUSBELEG
     int trisVor357 = numCpuTris; // 365-welt: nur emittierte Dreiecke zaehlen
     int core493=((unsigned int)m>=(unsigned int)cpuMeshes && (unsigned int)m<(unsigned int)(cpuMeshes+PAK_MESH_WIN_START))?s_meshHouse[m-cpuMeshes]:-1;
-    if(core493>=0 && kVillageBuildings[core493].typ==4){
+    if(core493>=0 && kVillageBuildings[core493].typ==4 && vz<=224.0f){ // 510c: Kit nur bis 224 m, darueber Silhouette (528b-Hysterese bleibt unten)
         // 528b: Kit nur bis zur Haus-Volldistanz (46 m wie im Body,
         // Q-skaliert, 8-m-Hysterese ueber lodProxy); darueber Body
         // (389-Fernproxy, gleiche Masse) statt Kit-Fassade auf jede
