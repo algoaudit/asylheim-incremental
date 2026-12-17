@@ -32967,10 +32967,10 @@ static void emitCpuMeshFastBody(const CpuMeshInst *m, float vz) { // 357-HAUSBEL
         || id == MESH_BARN || id == MESH_SILO || id == MESH_TRACTOR || id == MESH_TRAILER
         || (id >= MESH_CAR2_KLEIN && id <= MESH_DOOR2_BW_R)
         || id == MESH_CHAR_FULL)) { emitMeshProxy510(m, vz); return; } // R16 Farm // 510-SECSTPROXY
-    // 509w: Fahrzeug-3-Stufen-LOD (Nah-Original <=15 m, Mitte ~990 Tris bis 25 m, Proxy ab 25 m; Bulli-Mitte bis 32 m)
+    // 509w: Fahrzeug-3-Stufen-LOD (Nah-Original <=17 m, Mitte bis 25 m, Proxy ab 25 m; Bulli-Mitte bis 32 m)
     if ((id >= MESH_CAR2_KLEIN && id <= MESH_CAR2_BW) || (id >= MESH_CAR2_KLEIN_MID && id <= MESH_CAR2_BW_MID)) {
         int base509 = (id >= MESH_CAR2_KLEIN_MID) ? id - (MESH_CAR2_KLEIN_MID - MESH_CAR2_KLEIN) : id;
-        float near509 = 15.0f;
+        float near509 = 17.0f; // 509w: 17 statt 15 (Schulter-/Fahrt-Kamera sitzt hinter dem Spieler)
         float mid509 = (base509 == MESH_CAR2_BULLI) ? 32.0f : 25.0f;
         if (s_qualityLevel == 1) { near509 *= 0.70f; mid509 *= 0.70f; }
         else if (s_qualityLevel == 2) { near509 *= 0.45f; mid509 *= 0.45f; }

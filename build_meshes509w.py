@@ -34,7 +34,7 @@ for m in re.finditer(r"\{(\d+),\s*(\d+),\s*(\d+),\s*(\d+),\s*([\d.]+f),\s*([\d.]
 assert len(defs) == 85, len(defs)
 print("verts=%d tris=%d" % (len(verts), len(tris_old)))
 
-MID_TGT = 990
+MID_TGT = {49: 990, 50: 990, 51: 990, 52: 1400, 53: 1700, 54: 990, 55: 1300}
 DOOR_TGT = 38
 
 
@@ -532,7 +532,7 @@ for mid, d in enumerate(defs):
         vseg = verts[vOff:vOff + vCnt]
         tris_loc = [(t[0] - vOff, t[1] - vOff, t[2] - vOff, t[6], t[7], t[8]) for t in seg]
         label = "Mitte %d" % mid
-        pos, out_tris = decimate(vseg, tris_loc, MID_TGT, label)
+        pos, out_tris = decimate(vseg, tris_loc, MID_TGT[mid], label)
         base2 = len(new_verts_all)
         new_verts_all.extend(tuple(int(round(x)) for x in p) for p in pos)
         mtris = []
@@ -550,7 +550,7 @@ for mid, d in enumerate(defs):
                           max(-127, min(127, int(round(n[2] * 127)))))
             mtris.append((base2 + a, base2 + b, base2 + c, nx, ny, nz, r, g, bl))
         print("Mesh %d (Mitte): %d -> %d Tris (Splitter: %d)" % (mid, tCnt, len(mtris), degen))
-        assert len(mtris) <= 1000, (mid, len(mtris))
+        assert len(mtris) <= MID_TGT[mid] + 5, (mid, len(mtris))
         mid_defs.append([base2, vCnt, t_cursor, len(mtris), d[4], d[5]])
         new_tris.extend(mtris)
         t_cursor += len(mtris)
