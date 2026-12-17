@@ -30548,16 +30548,12 @@ static bool istVmBox524(const CpuBox *b) {
     return cpuBoxVm524[b - cpuBoxes] != 0;
 }
 static void emitCpuBox(const CpuBox *b) {
-    if (istVmBox524(b)) {
-        float savedScale524 = s_gsZScaleCur;
-        int savedBias524 = s_gsZBiasCur;
-        s_gsZScaleCur = 13107.0f; s_gsZBiasCur = 40000;
-        emitCpuBoxImpl524(b);
-        s_gsZScaleCur = savedScale524;
-        s_gsZBiasCur = savedBias524;
-    } else {
-        emitCpuBoxImpl524(b); // 524f: Welt-Box ohne Global-Zugriff
-    }
+    float savedScale524 = s_gsZScaleCur;
+    int savedBias524 = s_gsZBiasCur;
+    if (istVmBox524(b)) { s_gsZScaleCur = 13107.0f; s_gsZBiasCur = 40000; }
+    emitCpuBoxImpl524(b);
+    s_gsZScaleCur = savedScale524;
+    s_gsZBiasCur = savedBias524;
 }
 static void emitCpuBoxBody(const CpuBox *b) { // 357-HAUSBELEG: Original-Impl
     if (b->pattern == 8) { emitGable412(b); return; } // 412-AUSSENHAUS: Giebelprisma statt Rechteckbox
