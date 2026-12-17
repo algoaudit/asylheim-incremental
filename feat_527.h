@@ -17,7 +17,7 @@
 // Jetzt:
 // - Blickraten getrennt: Ego Yaw 105 Grad/s, Pitch 70 Grad/s; 3. Person
 //   Yaw 100 Grad/s, Pitch 70 Grad/s. Kurve mit weichem Anfang
-//   (vorzeichenbehaftetes Quadrat), leichte Glättung der Rate
+//   (543 W3.1b: x*(0,35+0,65*|x|)), leichte Glättung der Rate
 //   (14/s, ~55 ms Zeitkonstante, kein spürbarer Lag).
 // - Tempo aus dem Stick-Betrag: halb = Gehen 1,5 m/s, voll = Joggen
 //   3,0 m/s, L3 voll = Sprinten 6,0 m/s (Deckel 6,5). Trägheit als
@@ -59,12 +59,12 @@ static void h527Reset(H527State *s) {
     s->lx = 0.0f; s->ly = 0.0f; s->init = 0;
 }
 
-// Ansprechkurve mit weichem Anfang: vorzeichenbehaftetes Quadrat.
-// Eingang ist der totzonen-bereinigte Stick (-1..1); 0,5 -> 0,25, 1 -> 1.
+// Ansprechkurve 543 W3.1b: weicher Anfang x*(0,35+0,65*|x|); halber Ausschlag 0,34 statt 0,25 (vorher Quadrat).
+// Eingang ist der totzonen-bereinigte Stick (-1..1); 0,5 -> 0,34, 1 -> 1.
 static float h527Curve(float x) {
     if (x > 1.0f) x = 1.0f;
     if (x < -1.0f) x = -1.0f;
-    return x * fabsf(x);
+    return x * (0.35f + 0.65f * fabsf(x)); // 543 W3.1b: 0,5 -> 0,34 (vorher x*|x| -> 0,25)
 }
 
 // Zeitfaktor 1-exp(-rate*dt), dt auf 0,05 s geklemmt (wie h518Damp,

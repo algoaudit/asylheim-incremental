@@ -26730,7 +26730,7 @@ static void updateGame(float dt, float elapsed) {
     bool coffeeBoost = invCoffeeT > 0.0f;
     sprinting = moving && (((buttons & (uint32)sk::PADL3) != 0 && stamina > 0.02f) || coffeeBoost);
     float stamBefore518 = stamina;
-    stamina = h518bcStaminaStep(stamina, sprinting ? 1 : 0, coffeeBoost ? 1 : 0, moving ? 1 : 0, dt); // 518b: 6,5 s Vorrat, Regen 0,38/0,5
+    stamina = h518bcStaminaStep(stamina, sprinting ? 1 : 0, coffeeBoost ? 1 : 0, moving ? 1 : 0, dt); // 518b/543 W3.1b: 10 s Vorrat, Regen 0,38/0,5
     if (!sprinting && stamina > stamBefore518) { float subRegenF = subSt.fatigueT > 0.0f ? 0.65f : (subSt.smokeT > 0.0f ? 0.8f : 1.0f); stamina = stamBefore518 + (stamina - stamBefore518) * subRegenF; } // SUBSTANCE: Kippe/Kette daempft Ausdauer-Regen
     float pStepX = 0.0f, pStepY = 0.0f;
     float startX481 = playerX, startY481 = playerY; // 392-WAND HOOK: Laufschritt fuer Teilschritte unten
