@@ -19383,7 +19383,7 @@ static void buildRoom() {
     // folgend (westlich v=18.9, oestlich v=10.0, Stufe bei u=0.3).
     // Torbogen/ZAUN am Altort bleiben Kulisse (B19, Abbau C4).
     lab522.wallBox(0, 8.15f, 0, 28.4f, 0.35f, 6.20f, wallCol, -1, TEX_PLASTER, 7, wallColB); // Nordwand Halle
-    lab522.box(3.4f, 7.93f, 2.05f, 3.4f, 0.04f, 1.7f, makeColor(255, 255, 255), -1, TEX_GRAFFITI535, 0, makeColor(255, 255, 255), 0); // 535 W5.1 Graffiti-Decal Nordwand Mitte (z 2,05..3,75; Ostlage u=8,8 wird aus Vorwaertsansicht weggekullt, Befund 535-graf9)
+    lab522.box(3.4f, 7.93f, 2.45f, 3.4f, 0.04f, 1.7f, makeColor(255, 255, 255), -1, TEX_GRAFFITI535, 0, makeColor(255, 255, 255), 0); // 535 W5.1 Graffiti-Decal Nordwand Mitte (z 2,45..4,15; Ostlage u=8,8 wird aus Vorwaertsansicht weggekullt, Befund 535-graf9)
     lab522.wallBox(-14.15f, 0, 0, 0.35f, 16.4f, 6.20f, wallCol, -1, TEX_PLASTER, 7, wallColB); // Westwand
     lab522.wallBox(14.15f, 0, 0, 0.35f, 16.4f, 6.20f, wallCol, -1, TEX_PLASTER, 7, wallColB); // Ostwand
     lab522.wallBox(-7.9f, -8.15f, 0, 12.4f, 0.35f, 6.84f, wallCol, -1, TEX_PLASTER, 7, wallColB); // SE-Wand Westteil (Tuergap -1.7..1.7)
