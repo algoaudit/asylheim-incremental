@@ -1658,6 +1658,10 @@ static int secStateFor(float x, float y, int psx, int psy) {
 // allein aktiv - Spiel laeuft unveraendert weiter.
 static bool gPakGeoTried = false, gPakGeoOk = false;
 static bool gPakProbeOk473 = false; // V22 R1-H05: PAK-Probe in buildVillage (init473 oeffnet spaeter erneut)
+static unsigned int gPakOpenTry545 = 0; // 545: WORLD477-Oeffnungsversuche (Log-Zaehler je Versuch)
+static unsigned int gPakAudioFirstTick545 = 0; // 545: Tick des ersten Audio-Disc-Topups (0 = noch keins)
+static int gPakGeoRetries545 = 0; // 545: spaetere Lage-Versuche nach Fehlstart (hoechstens 5)
+static unsigned int gPakGeoNextTry545 = 0; // 545: Tick des naechsten Lage-Versuchs
 static int gPakBoxHi = PAK_BOX_WIN_START, gPakMeshHi = PAK_MESH_WIN_START;
 static unsigned int gPakTrackCount = 0, gPakAudioDirOff = 0;
 static int s_pakCodec397 = 0; // 397-CODEC: 1 = PAK mit HPC1-Bloecken, 0 = altes Roh-HSPK
@@ -1745,20 +1749,32 @@ static void index482(int bank,int boxes,int meshes) {
 static int s_pakStageB408 = 0, s_pakStageM408 = 0; // 408-STREAM: Staging-Anhangzeiger
 static unsigned int s_pakTicks408 = 0; // 408-STREAM: aktive Ladezeit der Episode (Summe der Schritte)
 static int s_pakSteps408 = 0, s_pakDiscSecs408 = 0, s_pakLiveCopies408 = 0; // 408-STREAM: Zaehler je Episode
+static void pakWait545(unsigned int ms) { // 545: kurze Wartezeit zwischen Oeffnungsversuchen, CPU dabei abgeben
+    unsigned int t0 = cpu_ticks();
+    unsigned int span = ms * 294912u; // 294912 Ticks je ms (wie die ms-Angaben im pak-Log)
+    while ((unsigned int)(cpu_ticks() - t0) < span) RotateThreadReadyQueue(0);
+}
+static int pakRelAudioMs545(unsigned int tick) { // 545: ms seit erstem Audio-Topup, -1 = noch keins
+    if (!gPakAudioFirstTick545) return -1;
+    return (int)((unsigned int)(tick - gPakAudioFirstTick545) / 294912u);
+}
 static FILE *pakOpenRead(void) {
     static const char *paths[4] = {
         "cdrom0:\\HESEPE.PAK;1", "host:HESEPE.PAK", "HESEPE.PAK", "./HESEPE.PAK"
     };
-    for (int i = 0; i < 4; i++) {
-        FILE *f = fopen(paths[i], "rb");
-        if (f) return f;
+    for (int att = 0; att < 10; att++) { // 545: cdrom0 kann vom Audio-Topup belegt sein -> bis zu 10 Versuche, 15 ms dazwischen
+        for (int i = 0; i < 4; i++) {
+            FILE *f = fopen(paths[i], "rb");
+            if (f) return f;
+        }
+        if (att < 9) pakWait545(15);
     }
     return nil;
 }
 static FILE *openGeometry473() {
 #ifdef ASYLHEIM_WORLD477
     // Keep the 469 audio directory on HESEPE.PAK. Cell zero in WORLD477 is real terrain.
-    FILE *audio=pakOpenRead();
+    FILE *audio=pakOpenRead(); // 545: Kopf-Lesen mit Retry in pakOpenRead
     if (audio) {
         unsigned head[7];
         if (fread(head,4,7,audio)==7 && !memcmp(head,"HSPK",4) && head[1]==1) {
@@ -1766,10 +1782,21 @@ static FILE *openGeometry473() {
         }
         fclose(audio);
     }
-    FILE *world=fopen("cdrom0:\\WORLD477.PAK;1","rb");
-    if (!world) world=fopen("host:WORLD477.PAK","rb");
-    if (!world) world=fopen("WORLD477.PAK","rb");
-    return world;
+    static const char *wpaths545[3] = { "cdrom0:\\WORLD477.PAK;1", "host:WORLD477.PAK", "WORLD477.PAK" };
+    static const char *wsrc545[3] = { "cdrom0", "host", "lokal" };
+    for (int att = 0; att < 10; att++) { // 545: bis zu 10 Versuche, 15 ms dazwischen (Audio-Topup kann cdrom0 kurz belegen)
+        ++gPakOpenTry545;
+        for (int i = 0; i < 3; i++) {
+            FILE *world = fopen(wpaths545[i], "rb");
+            if (world) {
+                printf("pak open WORLD477 try=%u ok=1 src=%s tick=%u relAudioMs=%d\n", gPakOpenTry545, wsrc545[i], cpu_ticks(), pakRelAudioMs545(cpu_ticks())); fflush(stdout); // 545
+                return world;
+            }
+        }
+        printf("pak open WORLD477 try=%u ok=0 src=none tick=%u relAudioMs=%d\n", gPakOpenTry545, cpu_ticks(), pakRelAudioMs545(cpu_ticks())); fflush(stdout); // 545
+        if (att < 9) pakWait545(15);
+    }
+    return nil;
 #else
     return pakOpenRead();
 #endif
@@ -2448,25 +2475,27 @@ static void worker473(void *) {
         fence473(); if (myGen473==gen473) state473=(bad473 || cancel473)?4:3;
     }
 }
+static bool pakGeoTryOpen545(int psx,int psy) { // 545: Geo-PAK oeffnen, Kopf+Index lesen, WarmCore (init473 + Lage-Versuch)
+    s_pakGeoF377 = openGeometry473();
+    if (!s_pakGeoF377) return false;
+    if (!pakReadHeader(s_pakGeoF377)) { fclose(s_pakGeoF377); s_pakGeoF377 = nil; return false; }
+    if (fread(s_pakSecIdx377, 4, PAK_SEC_COUNT377 * 2, s_pakGeoF377) != (size_t)(PAK_SEC_COUNT377 * 2)) {
+        fclose(s_pakGeoF377); s_pakGeoF377 = nil; return false;
+    }
+    for (int i=0;i<PAK_SEC_COUNT377;i++) { // V22 R1-H05: defekte Zelle leer statt Globalabbruch
+        unsigned off=s_pakSecIdx377[2*i], len=s_pakSecIdx377[2*i+1];
+        if (len && (len<4 || len>PAK_BLOB_MAX377 || off<28+8*PAK_SEC_COUNT377 ||
+                    off>0x7fffffffu-len)) { s_pakSecIdx377[2*i+1]=0; printf("pak cell %d bad, leer\n",i); fflush(stdout); }
+    }
+    warmCore469(s_pakGeoF377,psx,psy);
+    return true;
+}
 static void init473(int psx,int psy) {
     if (!gPakGeoTried) { // 377-STREAM: einmal oeffnen, Index einmal lesen, Handle behalten
         gPakGeoTried = true;
-        s_pakGeoF377 = openGeometry473();
-        if (s_pakGeoF377) {
-            gPakGeoOk = pakReadHeader(s_pakGeoF377);
-            if (gPakGeoOk && fread(s_pakSecIdx377, 4, PAK_SEC_COUNT377 * 2, s_pakGeoF377) != (size_t)(PAK_SEC_COUNT377 * 2)) {
-                fclose(s_pakGeoF377);
-                s_pakGeoF377 = nil;
-                gPakGeoOk = false;
-            }
-        }
-        if (gPakGeoOk) for (int i=0;i<PAK_SEC_COUNT377;i++) { // V22 R1-H05: defekte Zelle leer statt Globalabbruch
-            unsigned off=s_pakSecIdx377[2*i], len=s_pakSecIdx377[2*i+1];
-            if (len && (len<4 || len>PAK_BLOB_MAX377 || off<28+8*PAK_SEC_COUNT377 ||
-                        off>0x7fffffffu-len)) { s_pakSecIdx377[2*i+1]=0; printf("pak cell %d bad, leer\n",i); fflush(stdout); }
-        }
-        if (gPakGeoOk) warmCore469(s_pakGeoF377,psx,psy);
-        if (!gPakGeoOk) printf("pak missing fallback static only\n");
+        gPakGeoOk = pakGeoTryOpen545(psx,psy); // 545: Kopf+Index+WarmCore in pakGeoTryOpen545
+        if (!gPakGeoOk) printf("pak missing fallback static only\n"); // 545: Lage-Versuch in stream473 holt nach
+        if (!gPakGeoOk) gPakGeoNextTry545 = cpu_ticks() + 589824000u; // 545: naechster Versuch nach ~2 s
         fflush(stdout);
     }
     hausBelegInitTables357();
@@ -2487,6 +2516,14 @@ static bool stream473(bool force,int x,int y) {
     static unsigned badTick473; static int badTx473=9999, badTy473=9999; // V22 R1-H05
     float dx=playerX-px,dy=playerY-py; px=playerX; py=playerY;
     if (!initialized) { init473(x,y); initialized=true; }
+    if (!gPakGeoOk && gPakGeoTried && gPakGeoRetries545 < 5 && (state473 == 0 || state473 == 3) && (int)(cpu_ticks() - gPakGeoNextTry545) >= 0) { // 545: Lage-Versuch alle ~2 s, hoechstens 5x, am init473-Punkt statt im Renderpfad
+        ++gPakGeoRetries545; gPakGeoNextTry545 = cpu_ticks() + 589824000u; printf("pak545 retry=%d\n", gPakGeoRetries545); fflush(stdout); // 545
+        if (pakGeoTryOpen545(x,y)) {
+            gPakGeoOk = true;
+            printf("pak545 recovered retries=%d\n", gPakGeoRetries545); fflush(stdout); // 545
+            force = true; // 545: Abschnitt gleich synchron nachladen (wie Boot)
+        }
+    }
     bool crossing=x!=s_lastSecX || y!=s_lastSecY;
     int tx=x,ty=y;
     if (!force && !crossing) {
@@ -21815,6 +21852,7 @@ static void audioWorkerMain(void *arg) {
                     if (pakOpenCd > 0) pakOpenCd--;
                     else {
                         pakAFR = pakOpenRead();
+                        if (pakAFR && !gPakAudioFirstTick545) { gPakAudioFirstTick545 = cpu_ticks(); printf("pak545 audio first topup tick=%u\n", gPakAudioFirstTick545); fflush(stdout); } // 545
                         if (pakAFR && gPakTrackCount > 0 && pakTrackCountW <= 0) { // 432-AUDIOMIX: s.u.
                             pakTrackCountW = (int)gPakTrackCount < 512 ? (int)gPakTrackCount : 512; // R17
                             s_pakCodec397 = 0; // 397-CODEC: Tag @28 lesen (Alt-HSPK: 0)
@@ -21964,6 +22002,7 @@ static void audioWorkerMain(void *arg) {
                     if (pakAmbCd > 0) pakAmbCd--;
                     else {
                         pakAFA = pakOpenRead();
+                        if (pakAFA && !gPakAudioFirstTick545) { gPakAudioFirstTick545 = cpu_ticks(); printf("pak545 audio first topup tick=%u\n", gPakAudioFirstTick545); fflush(stdout); } // 545
                         if (pakAFA && gPakTrackCount > 0 && pakTrackCountW <= 0) { // 432-AUDIOMIX: s.u.
                             pakTrackCountW = (int)gPakTrackCount < 512 ? (int)gPakTrackCount : 512; // R17
                             s_pakCodec397 = 0; // 397-CODEC: Tag @28 lesen (Alt-HSPK: 0)
@@ -22700,8 +22739,11 @@ static void luaOpenScript(void) {
     char *buf = nil;
     size_t bufLen = 0;
     const char *usedPath = nil;
-    for (int i = 0; i < 4; i++) {
-        if (luaReadFile(paths[i], &buf, &bufLen)) { usedPath = paths[i]; break; }
+    for (int att545 = 0; att545 < 3 && !buf; att545++) { // 545: Disc-Oeffnung wiederholen (wie WORLD477), sonst eingebettetes Skript
+        for (int i = 0; i < 4; i++) {
+            if (luaReadFile(paths[i], &buf, &bufLen)) { usedPath = paths[i]; break; }
+        }
+        if (!buf && att545 < 2) pakWait545(15);
     }
     const char *chunkName = usedPath ? usedPath : "builtin";
     const char *code = buf ? buf : kLuaBuiltin;
