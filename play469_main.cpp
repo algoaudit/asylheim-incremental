@@ -29277,6 +29277,13 @@ static void pushTriView(const float a[3], const float b[3], const float c[3],
         float (*tmp)[3] = src; src = dst; dst = tmp;
     }
     if (na < 3) return;
+    { // 510d-Wache (Funnel): Quelle kreuzt die Augenebene, Polygon beruehrt beide Seitenkanten und liegt ganz oben -> Riesenflaeche
+        if (a[2] < 0.0f || b[2] < 0.0f || c[2] < 0.0f) {
+            float mnx510d = 9e9f, mxx510d = -9e9f, mny510d = 9e9f;
+            for (int j510d = 0; j510d < na; j510d++) { float rx510d = src[j510d][0] / src[j510d][2], ry510d = src[j510d][1] / src[j510d][2]; if (rx510d < mnx510d) mnx510d = rx510d; if (rx510d > mxx510d) mxx510d = rx510d; if (ry510d < mny510d) mny510d = ry510d; }
+            if (mnx510d < -0.76f && mxx510d > 0.76f && mny510d > 0.10f) return;
+        }
+    }
     if (numCpuTris >= s_triSoftCap) { droppedCpuTris += na - 2; return; }
     for (int i = 1; i + 1 < na; i++) {
         if (numCpuTris >= s_triSoftCap) { droppedCpuTris++; return; }
