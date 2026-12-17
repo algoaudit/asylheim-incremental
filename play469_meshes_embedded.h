@@ -15033,6 +15033,7 @@ static const Ps2MeshDef g_ps2Meshes[MESH_COUNT] = {
     {24014, 120, 44541, 232, 1.3392, 0.7795},
     {23350, 132, 44773, 152, 2.2739, 0.9245},
     {23482, 134, 44925, 152, 2.3884, 0.9245},
+    {32022, 42, 45077, 80, 0.0589f, 0.0340f}, // MESH_TENNIS_BALL
 };
 // 539b Auto-Prelight: Faktor (255 = neutral/flach) je gebackenem Vertex,
 // kompakt je Mesh-Bereich; Offset je Mesh-Id (Bake: build_meshes509w.py).
@@ -15889,7 +15890,6 @@ static const unsigned short g_ps2MeshVertOff539[MESH_COUNT] = {
     6375, 6503, 6631, 6759, 6891, 7025, 7159, 7303, 7423, 0, 0, 0, 0, 0, 0, 0,
     0, 0, 0, 0, 0, 7543, 8444, 9251, 10142, 10971, 11769, 12561, 6113, 6177, 5939, 6027,
     6503, 6631, 7025, 7159, 6241, 6375, 7303, 7423, 6759, 6891,
-    {32022, 42, 45077, 80, 0.0589f, 0.0340f}, // MESH_TENNIS_BALL
 };
 
 #endif
