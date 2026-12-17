@@ -34676,8 +34676,8 @@ static void gifSendAll(qword_t *pkt, int qwc) {
 // (upFrame < Budget/4), sonst naechstes Bild. Statistiken
 // (tcUp/tcMiss/tcSkip/tcRes) stehen in der frame-Zeile.
 // VRAM-Ziel (A1, REVIEW F1; 539a nachgewiesen): Cache 1208 Seiten
-// haelt den ganzen Verbund resident (warm 794 Seiten inkl. gepinnter
-// WAND 129 statt 512; FELT laedt bei Bedarf nach), 414 Seiten des
+// haelt den ganzen Verbund resident (warm 802 Seiten inkl. gepinnter
+// WAND 129 statt 512; FELT laedt bei Bedarf nach), 406 Seiten des
 // Cache-Blocks bleiben als Luecke fuer W2.1b/W2.2a frei.
 // 2048 - 840 (FB+Z) - 1208 = 0 freie Reserve ausserhalb des Caches;
 // echte Reserve im Cache (539a, s. Bericht). Wer feste Bloecke
