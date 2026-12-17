@@ -28918,9 +28918,30 @@ static const float kCullZ = 224.0f;
 // des Z-Felds (GIF_SET_XYZ legt Z in Bits 32..47 des Paketworts).
 // z16 = 65535 * kNearZ / Tiefe (nah = gross, fern = klein); der
 // Z-Clear bleibt 0 (ZTST=GEQUAL: naher/dichteres Z gewinnt).
-static const float kGsZScale = 65535.0f * kNearZ;
+// 524a: Die Z-Abbildung nutzt einen eigenen, groesseren Near-Wert als
+// die Clip-Ebene (kNearZ bleibt 0,20 m fuer Clipping/Cull). Mit 0,20 m
+// standen am Fernrand (246 m) nur ~53 Codes zur Verfuegung, eine Stufe
+// war bei 30 m 6,9 cm und bei 100 m 76 cm gross — Bodenschichten,
+// Fenster und Fassadendetails flackerten ab mittlerer Distanz. Die
+// Abbildung 65535*0,60/Tiefe drittelt jede Stufe bei gleicher
+// Geometrie; Tiefen < 0,60 m klemmen auf 65535 (Clamp unten).
+static const float kGsNearZ = 0.60f;
+static const float kGsZScale = 65535.0f * kGsNearZ;
+// 524a: Emissionsklassen-Schalter. 1.0 = Welt (Near 0,60 m).
+// Ego-Viewmodel (Haende/Waffe in 0,40-0,68 m, poseViewModels) wird
+// von emitCpuBox per Skala+Bias markiert und in gsZFromInvZ additiv
+// behandelt (s. A1 unten), damit es weder klemmt noch verliert.
+static float s_gsZScaleCur = 65535.0f * 0.60f; // = kGsZScale (Welt)
+static int s_gsZBiasCur = 0;
 static inline unsigned int gsZFromInvZ(float invZ) {
-    int z16 = (int)(kGsZScale * invZ);
+    // A1 (Review 524a): Viewmodel additiv nach vorn biegen statt
+    // multiplikativ zu skalieren. VM = alte feine Abbildung
+    // (13107 = 65535*0,20) + 40000 Bias: Faust 0,64 m -> 60480 schlaegt
+    // Wand 0,70 m (56173); die Welt gewinnt nur, wo sie echt naeher ist.
+    // Ein multiplikativer Faktor 1/3 kehrte VM<->Welt um (S1).
+    // Kosten (V35-Lehre): Skala+Bias je Emission statt Branch je
+    // Vertex - Formel identisch (Truncation vor dem Bias).
+    int z16 = (int)(s_gsZScaleCur * invZ) + s_gsZBiasCur;
     if (z16 < 1) z16 = 1;
     else if (z16 > 65535) z16 = 65535;
     return (unsigned int)z16;
@@ -30248,7 +30269,7 @@ struct Irreg505 {
         s_triSoftCap=cap;
     }
 };
-static void emitCpuBox(const CpuBox *b) { // 357-HAUSBELEG: nur Erfolg zaehlt
+static void emitCpuBoxImpl524(const CpuBox *b) { // 357-HAUSBELEG: nur Erfolg zaehlt
     int trisVor357 = numCpuTris; // 365-welt: nur emittierte Dreiecke zaehlen
     if(b->pattern==47){ Irreg505 w; w.drawWall(b); }
     else if(b->pattern==49){ Irreg505 w; w.drawRoof(b); }
@@ -30287,6 +30308,21 @@ static void emitCpuBox(const CpuBox *b) { // 357-HAUSBELEG: nur Erfolg zaehlt
     hausBelegNote357(s_boxHouse[slot357],
         slot357 >= PAK_BOX_WIN_START ? "pak-box" : "static-box",
         b->cen[0], b->cen[1]); // 357-HAUSBELEG
+}
+// 524a: Wrapper um emitCpuBoxImpl524 — Ego-Viewmodel-Boxen (vmCpu,
+// 16er-Tabelle) mit feiner Z-Abbildung emittieren (s. s_gsZScaleCur).
+static bool istVmBox524(const CpuBox *b) {
+    for (int i = 0; i < 16; i++)
+        if (vmCpu[i] >= 0 && b == &cpuBoxes[vmCpu[i]]) return true;
+    return false;
+}
+static void emitCpuBox(const CpuBox *b) {
+    float savedScale524 = s_gsZScaleCur;
+    int savedBias524 = s_gsZBiasCur;
+    if (istVmBox524(b)) { s_gsZScaleCur = 13107.0f; s_gsZBiasCur = 40000; }
+    emitCpuBoxImpl524(b);
+    s_gsZScaleCur = savedScale524;
+    s_gsZBiasCur = savedBias524;
 }
 static void emitCpuBoxBody(const CpuBox *b) { // 357-HAUSBELEG: Original-Impl
     if (b->pattern == 8) { emitGable412(b); return; } // 412-AUSSENHAUS: Giebelprisma statt Rechteckbox
@@ -30824,8 +30860,9 @@ static void emitCpuBoxBody(const CpuBox *b) { // 357-HAUSBELEG: Original-Impl
             } // 402-GLAS
         }
         // 475: gleicher Bias fuer Glas im Boxpfad inkl. Clip-Fan.
+        // A2 (Review 524a): +2 clamp-sicher wie quadFace389.
         if(winFront402) for(int j=first475;j<numCpuTris;j++) for(int k=0;k<3;k++)
-            if(cpuTris[j].gv[k]<65535u) ++cpuTris[j].gv[k];
+            cpuTris[j].gv[k] = cpuTris[j].gv[k] > 65533u ? 65535u : cpuTris[j].gv[k] + 2u;
     }
 }
 
@@ -31524,9 +31561,12 @@ static void quadFace389(const CpuMeshInst *m, float cy, float sy, int face,
     int start475=numCpuTris;
     emitQuad389(m, a, b, c, d, br, bg, bb, tintR, tintG, tintB, glow, seed);
     // 475: untexturierte Fenster kommen vor der Wand (GEQUAL).
-    // Ein Z16-Schritt auch fuer geclippte Dreiecke, nie ueber 65535.
+    // Z16-Schritte auch fuer geclippte Dreiecke, nie ueber 65535.
+    // 524a: zwei Schritte — mit der feineren Z-Abbildung (kGsNearZ)
+    // bleibt der Code-Vorsprung gegen die Wand auch bei kraeftiger
+    // Quantisierung der Wandflaeche bestehen.
     for(int i=start475;i<numCpuTris;i++) for(int k=0;k<3;k++)
-        if(cpuTris[i].depth>15.0f && cpuTris[i].gv[k]<65535u) ++cpuTris[i].gv[k]; // 510: Nahfenster ohne Z-Schritt
+        if(cpuTris[i].depth>15.0f) cpuTris[i].gv[k] = cpuTris[i].gv[k] > 65533u ? 65535u : cpuTris[i].gv[k] + 2u; // 510: Schritt nur >15 m; 524a: +2 klemmsicher
 }
 
 // 475: First entlang lokal X. Traufe und Giebel teilen alle Kanten.
