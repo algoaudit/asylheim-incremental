@@ -2925,7 +2925,7 @@ static int gameState = GS_PLAY;
 static float failTimer = 0.0f;
 enum Outcome482 { LOAD482, KO482, ARREST482, ABORT482 };
 static Outcome482 outcome482=LOAD482;
-static float custody482=0, disarmCooldown=0;
+static float custody482=0, custodyTouch482=0, disarmCooldown=0; // 543 W3.3a: custodyTouch482 = Beruehrungs-Festnahme bei Bewegung (1 s)
 static volatile unsigned audioEpoch482=0;
 static volatile int audioCut482=0;
 static void resetAudio482();
@@ -3731,10 +3731,13 @@ static void requestOutcome482(Outcome482 reason) {
         audioTone(2);
     }
 }
-// Once per simulation tick, independent of pursuer count. Contact alone never arrests.
+// Once per simulation tick, independent of pursuer count. 543 W3.3a: Beruehrung
+// (<1,2 m, nearOfficer=true) nimmt bei Bewegung nach 1 s fest; Stillstand bleibt 3,0 s.
 static void policeHold482(bool nearOfficer,bool stationary,float dt) {
-    if(!nearOfficer || !stationary || drivingBulli || notorietyStars<1 || gameState!=GS_PLAY) custody482=0;
-    else if((custody482+=(dt>0.10f?0.10f:dt))>=3.0f) requestOutcome482(ARREST482);
+    float step482 = dt>0.10f?0.10f:dt; // wie bisher je Tick gedeckelt
+    if(!nearOfficer || drivingBulli || notorietyStars<1 || gameState!=GS_PLAY) { custody482=0; custodyTouch482=0; }
+    else if(stationary) { custodyTouch482=0; if((custody482+=step482)>=3.0f) requestOutcome482(ARREST482); }
+    else { custody482=0; if((custodyTouch482+=step482)>=1.0f) requestOutcome482(ARREST482); }
 }
 static void hurtPlayer(float dmg, float srcX, float srcY, const char *src) {
     if (dmg <= 0.0f || gameState != GS_PLAY) return;
@@ -9157,7 +9160,7 @@ static void loadCheckpoint() {
     const bool current482=checkpoint.version482==482;
     const bool altLayoutLab522 = checkpoint.heimLayoutLab != 1; // LAB522 J02
     if(outcome482!=ARREST482) festnahmeBusseOffen393=0;
-    outcome482=LOAD482; custody482=failTimer=0;
+    outcome482=LOAD482; custody482=custodyTouch482=failTimer=0; // 543 W3.3a
     msgSticky=msgModal=pauseOpen=false; modalKind=MODAL_NONE; pendCount=complaintCount=0;
     pauseTab=0; pauseMapInit=false; nearStation=-1; hintText[0]=0;
     gameClock=current482?checkpoint.gameClock482:0;
@@ -22672,15 +22675,18 @@ static void tick490(float dt,bool stationary) {
             if((h.unitDownT-=dt)<=0) { h.unit=false; h.unitDown=false; }
         } else {
             float ox=h.unitX,oy=h.unitY;
-            float d=sqrtf(range490(ox,oy,h.x,h.y));
+            float txU=h.x, tyU=h.y; // 543 W3.3a: laeuft zum Spieler, wenn er in Sicht ist, sonst zum Tatort/Letztstand
+            bool uSees=sees490(h.unitX,h.unitY,playerX,playerY,32);
+            if(uSees) { txU=playerX; tyU=playerY; }
+            float dU=sqrtf(range490(ox,oy,txU,tyU));
             if(h.unitStagT>0) h.unitStagT-=dt;
-            else if(d>0.75f) {
-                float step=fminf(1,dt*(notorietyStars>=4?4.4f:2.6f)/d);
-                h.unitX+=(h.x-ox)*step; h.unitY+=(h.y-oy)*step;
+            else if(dU>0.75f) {
+                float step=fminf(1,dt*(notorietyStars>=4?5.2f:3.8f)/dU); // 543 W3.3a: 3,8/5,2 statt 2,6/4,4 m/s
+                h.unitX+=(txU-ox)*step; h.unitY+=(tyU-oy)*step;
                 resolveWalls392(&h.unitX,&h.unitY,0.35f,ox,oy,1);
                 resolvePakWalls482(&h.unitX,&h.unitY,0.35f,ox,oy);
             }
-            if(scan && sees490(h.unitX,h.unitY,playerX,playerY,32)) h.seen=true;
+            if(scan && uSees) h.seen=true;
             if(sees490(h.unitX,h.unitY,playerX,playerY,1.2f)) near=true;
         }
     } else h.unit=false;
@@ -22700,15 +22706,18 @@ static void tick490(float dt,bool stationary) {
             if((h.unit2DownT-=dt)<=0) { h.unit2=false; h.unit2Down=false; }
         } else {
             float ox=h.unit2X,oy=h.unit2Y;
-            float d=sqrtf(range490(ox,oy,h.x,h.y));
+            float txU2=h.x, tyU2=h.y; // 543 W3.3a: wie Fuss-Einheit zum Spieler bei Sicht, sonst Tatort
+            bool u2Sees=sees490(h.unit2X,h.unit2Y,playerX,playerY,32);
+            if(u2Sees) { txU2=playerX; tyU2=playerY; }
+            float dU2=sqrtf(range490(ox,oy,txU2,tyU2));
             if(h.unit2StagT>0) h.unit2StagT-=dt;
-            else if(d>0.75f) {
-                float step=fminf(1,dt*4.4f/d);
-                h.unit2X+=(h.x-ox)*step; h.unit2Y+=(h.y-oy)*step;
+            else if(dU2>0.75f) {
+                float step=fminf(1,dt*5.2f/dU2); // 543 W3.3a: BW-Einheit 5,2 statt 4,4 m/s (an Fuss-Einheit angeglichen)
+                h.unit2X+=(txU2-ox)*step; h.unit2Y+=(tyU2-oy)*step;
                 resolveWalls392(&h.unit2X,&h.unit2Y,0.35f,ox,oy,1);
                 resolvePakWalls482(&h.unit2X,&h.unit2Y,0.35f,ox,oy);
             }
-            if(scan && sees490(h.unit2X,h.unit2Y,playerX,playerY,32)) h.seen=true;
+            if(scan && u2Sees) h.seen=true;
             if(sees490(h.unit2X,h.unit2Y,playerX,playerY,1.2f)) near=true;
         }
     } else { h.unit2=false; h.unit2Down=false; }
@@ -23216,7 +23225,7 @@ static void updateTrafficWalkers(float dt, float elapsed) {
         float target = blocked ? 0.0f : c->maxSpeed;
         if (policePursuit) {
             c->dir = hunt490.x >= c->x ? 1 : -1;
-            target = fabsf(c->x-hunt490.x)<2.1f?0:7.5f; // 351-tempo: Polizei-Verfolgung 27 km/h (vorher 9,5 m/s = 34,2 km/h)
+            target = fabsf(c->x-hunt490.x)<2.1f?0:10.0f; // 543 W3.3a: Polizei-Verfolgung 10,0 m/s = 36 km/h (vorher 7,5; 351-tempo hatte 9,5 gesenkt)
             float wantY = clampf(hunt490.y, -34.6f, -29.4f);
             c->y += (wantY - c->y) * fminf(1.0f, dt * 1.5f);
             if (c->honkCd <= 0.0f) {
@@ -26071,7 +26080,7 @@ static void updateGame(float dt, float elapsed) {
         return;
     }
     if (pauseOpen) { // Welt haelt an; START oder KREIS schliesst sofort
-        custody482=0;
+        custody482=custodyTouch482=0; // 543 W3.3a
         if(pauseTab==0 && (pressed & (uint32)sk::PADL2) &&
            dorf394State.stage!=DM394_IDLE && dorf394State.stage!=DM394_DONE) {
             pauseOpen=false; requestOutcome482(ABORT482); return;
