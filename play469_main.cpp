@@ -37906,28 +37906,80 @@ static void radarProj(float wx, float wy, float *sx, float *sy) {
     *sx = radarClampX(*sx);
     *sy = radarClampY(*sy);
 }
+// 558d (nach Vorlage aus der Parallel-Linie): Clip im gedrehten Raum.
+// Die alte Eck-Klemmung (radarProj) zog ferne Linien/Quads als Schlieren
+// ueber die Karte (Innenstadt); jetzt Sutherland-Hodgman je Flaeche und
+// Liang-Barsky je Strecke ans Panel (+-44 m) VOR der Projektion.
+// radarSin474/radarCos474 setzt drawRadar je Bild vor allen Aufrufen.
+static void radarRot558(float wx, float wy, float *right, float *up) {
+    float dx = wx - playerX, dy = wy - playerY;
+    *right = dx * radarSin474 - dy * radarCos474;
+    *up = dx * radarCos474 + dy * radarSin474;
+}
+static void radarFillPoly558(qword_t **pq, const float corn[4][2], int r, int g, int b) {
+    float pa[12][2], pb[12][2];
+    int na = 4;
+    for (int i = 0; i < 4; i++) radarRot558(corn[i][0], corn[i][1], &pa[i][0], &pa[i][1]);
+    for (int plane = 0; plane < 4 && na > 0; plane++) {
+        int nb = 0;
+        for (int i = 0; i < na; i++) {
+            float cx0 = pa[i][0], cy0 = pa[i][1];
+            float nx0 = pa[(i + 1) % na][0], ny0 = pa[(i + 1) % na][1];
+            float d0 = plane == 0 ? cx0 + 44.0f : plane == 1 ? 44.0f - cx0 : plane == 2 ? cy0 + 44.0f : 44.0f - cy0;
+            float d1 = plane == 0 ? nx0 + 44.0f : plane == 1 ? 44.0f - nx0 : plane == 2 ? ny0 + 44.0f : 44.0f - ny0;
+            bool in0 = d0 >= 0.0f, in1 = d1 >= 0.0f;
+            if (in0) { pb[nb][0] = cx0; pb[nb][1] = cy0; nb++; }
+            if (in0 != in1) {
+                float t = d0 / (d0 - d1);
+                pb[nb][0] = cx0 + (nx0 - cx0) * t; pb[nb][1] = cy0 + (ny0 - cy0) * t; nb++;
+            }
+        }
+        na = nb;
+        memcpy(pa, pb, sizeof(pa));
+    }
+    if (na < 3) return;
+    for (int i = 1; i + 1 < na; i++) {
+        float ax = kRadarCX + pa[0][0] * kRadarScale;
+        float ay = kRadarCY - pa[0][1] * kRadarScale;
+        float bx = kRadarCX + pa[i][0] * kRadarScale;
+        float by = kRadarCY - pa[i][1] * kRadarScale;
+        float cx = kRadarCX + pa[i + 1][0] * kRadarScale;
+        float cy = kRadarCY - pa[i + 1][1] * kRadarScale;
+        emitPacketTri(pq, ax, ay, bx, by, cx, cy, r, g, b);
+    }
+}
 static void radarQuad(qword_t **pq, float x0, float y0, float x1, float y1,
                       int r, int g, int b) {
-    float ax, ay, bx, by, cx, cy, dx, dy;
-    radarProj(x0, y0, &ax, &ay);
-    radarProj(x1, y0, &bx, &by);
-    radarProj(x1, y1, &cx, &cy);
-    radarProj(x0, y1, &dx, &dy);
-    emitPacketTri(pq, ax, ay, bx, by, cx, cy, r, g, b);
-    emitPacketTri(pq, ax, ay, cx, cy, dx, dy, r, g, b);
+    const float corn[4][2] = {{x0, y0}, {x1, y0}, {x1, y1}, {x0, y1}};
+    radarFillPoly558(pq, corn, r, g, b); // 558d geclippt statt Eck-Klemmung
 }
 static void radarLine(qword_t **pq, float x0, float y0, float x1, float y1,
                       int r, int g, int b, float w) {
-    float ax, ay, bx, by;
-    radarProj(x0, y0, &ax, &ay);
-    radarProj(x1, y1, &bx, &by);
-    float dx = bx - ax, dy = by - ay;
-    float len = sqrtf(dx * dx + dy * dy);
+    float rx0, uy0, rx1, uy1;
+    radarRot558(x0, y0, &rx0, &uy0);
+    radarRot558(x1, y1, &rx1, &uy1);
+    float dx = rx1 - rx0, dy = uy1 - uy0, t0 = 0.0f, t1 = 1.0f;
+    const float pp[4] = {-dx, dx, -dy, dy};
+    const float qq[4] = {rx0 + 44.0f, 44.0f - rx0, uy0 + 44.0f, 44.0f - uy0};
+    for (int k = 0; k < 4; k++) {
+        if (pp[k] == 0.0f) { if (qq[k] < 0.0f) return; }
+        else {
+            float t = qq[k] / pp[k];
+            if (pp[k] < 0.0f) { if (t > t1) return; if (t > t0) t0 = t; }
+            else { if (t < t0) return; if (t < t1) t1 = t; }
+        }
+    }
+    float ax = kRadarCX + (rx0 + dx * t0) * kRadarScale;
+    float ay = kRadarCY - (uy0 + dy * t0) * kRadarScale;
+    float bx = kRadarCX + (rx0 + dx * t1) * kRadarScale;
+    float by = kRadarCY - (uy0 + dy * t1) * kRadarScale;
+    float sx2 = bx - ax, sy2 = by - ay;
+    float len = sqrtf(sx2 * sx2 + sy2 * sy2);
     if (len < 0.5f) return;
-    float px = -dy / len * w * 0.5f, py = dx / len * w * 0.5f;
+    float px = -sy2 / len * w * 0.5f, py = sx2 / len * w * 0.5f;
     emitPacketTri(pq, ax + px, ay + py, bx + px, by + py, ax - px, ay - py, r, g, b);
     emitPacketTri(pq, bx + px, by + py, bx - px, by - py, ax - px, ay - py, r, g, b);
-}
+} // 558d: Liang-Barsky im gedrehten Raum wie Vorlage
 static void radarDot(qword_t **pq, float wx, float wy, float size,
                      int r, int g, int b) {
     float sx, sy;
@@ -37941,8 +37993,8 @@ static void radarDot(qword_t **pq, float wx, float wy, float size,
 // (kRadarScale) und per Liang-Barsky ans Panel-Innenrechteck 20..104 x // 480-HUD
 // 344..428 geclippt (um die halbe Strassenbreite eingezogen). Keine
 // erfundenen Strassen; Feldwege/Pfade (Klasse 4/5) nie. Billig: ein
-// sin/cos je Frame, Weltachsen-Vorab-Ablehnung (70 m), hoechstens 24
-// Segmente (48 Dreiecke), Rueckwaerts-Lauf, damit der 387-Anschlussblock
+// sin/cos je Frame, Weltachsen-Vorab-Ablehnung (70 m), hoechstens 40 // 558d
+// Segmente (80 Dreiecke), Rueckwaerts-Lauf, damit der 387-Anschlussblock
 // am Tabellenende nie vom Budget verdraengt wird. Aufruf vor Punkten und
 // Spieler-Dreieck: Strassen verdecken nichts (keine Ueberdeckung).
 #include "p477_map.h"
@@ -37973,7 +38025,7 @@ static int radarOsmRoads444(qword_t **pq) {
     float cyaw444 = cosf(playerYaw);
     int drawn444 = 0;
     StreetIter477 it477(playerX-70,playerY-70,playerX+70,playerY+70);
-    while (drawn444<24) {
+    while (drawn444<40) { // 558d Budget 24->40 (dichte Innenstadt; Vorlage ohne Deckel)
         const OsmRoadSeg *sg=it477.next(); if (!sg) break;
         if (sg->klasse < 0 || sg->klasse > 3) continue;
         if ((sg->x1 < playerX - 70.0f && sg->x2 < playerX - 70.0f) ||
@@ -38071,14 +38123,32 @@ static void drawRadar(qword_t **q) {
     // Markt gruen, Tankstelle gelb, Haeuser grau) + Synagoge violett.
     for (int i = 0; i < kNumVillageBuildings; i++) {
         const VillageBuilding *vb = &kVillageBuildings[i];
-        // Radius 42 Pixel, ein Pixel Reserve vor der exakten Projektion.
-        if (fabsf(vb->x-playerX)*kRadarScale > 43.0f ||
-            fabsf(vb->y-playerY)*kRadarScale > 43.0f) continue;
+        float bdx = vb->x - playerX, bdy = vb->y - playerY;
+        if (bdx * bdx + bdy * bdy > 5625.0f) continue; // 558d: >75 m keine Grundriss-Ueberdeckung der 44er-Karte
+        {   // 558d: Gebaeude-Grundriss geclippt gefuellt (typ7 gedreht wie im Bau; Vorlage Parallel-Linie)
+            float corn[4][2];
+            if (vb->typ == 7) {
+                float cs = cosf(vb->yaw), sn = sinf(vb->yaw);
+                const float ox4[4] = {-0.5f, 0.5f, 0.5f, -0.5f};
+                const float oy4[4] = {-0.5f, -0.5f, 0.5f, -0.5f};
+                for (int k4 = 0; k4 < 4; k4++) {
+                    float lx4 = ox4[k4] * vb->w, ly4 = oy4[k4] * vb->d;
+                    corn[k4][0] = vb->x + lx4 * cs - ly4 * sn;
+                    corn[k4][1] = vb->y + lx4 * sn + ly4 * cs;
+                }
+            } else {
+                corn[0][0] = vb->x - vb->w * 0.5f; corn[0][1] = vb->y - vb->d * 0.5f;
+                corn[1][0] = vb->x + vb->w * 0.5f; corn[1][1] = vb->y - vb->d * 0.5f;
+                corn[2][0] = vb->x + vb->w * 0.5f; corn[2][1] = vb->y + vb->d * 0.5f;
+                corn[3][0] = vb->x - vb->w * 0.5f; corn[3][1] = vb->y + vb->d * 0.5f;
+            }
+            radarFillPoly558(q, corn, 96, 102, 116); // 558d Grundriss grau, Laden-Punkte darueber
+        }
         if (vb->typ == 0) radarDot(q, vb->x, vb->y, 8.0f, 70, 120, 255);
         else if (vb->typ == 1) radarDot(q, vb->x, vb->y, 8.0f, 255, 150, 40);
         else if (vb->typ == 2) radarDot(q, vb->x, vb->y, 8.0f, 70, 210, 100);
         else if (vb->typ == 3) radarDot(q, vb->x, vb->y, 8.0f, 255, 215, 60);
-        else radarDot(q, vb->x, vb->y, 5.0f, 120, 125, 135);
+        else if (fabsf(bdx) * kRadarScale <= 43.0f && fabsf(bdy) * kRadarScale <= 43.0f) radarDot(q, vb->x, vb->y, 5.0f, 120, 125, 135); // 558d: Punkt nur nah, Grundriss traegt fern
     }
     // LAB522 (LAB-b F04): Synagogen-Radarpunkt entfernt (B12/D07 geparkt).
     if (tanzActive) radarDot(q, kTanzX, kTanzY, 9.0f, 255, 205, 90); // Tanz: gold
