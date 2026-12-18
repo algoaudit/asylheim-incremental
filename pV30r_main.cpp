@@ -1888,6 +1888,7 @@ static signed char nextBE473[PAK408_WIN_BOXES], nextME473[PAK408_WIN_MESHES];
 static int wake473=-1;
 static volatile int state473; // 0 idle, 1 running, 2 yielded, 3 ready, 4 discarded
 static volatile unsigned wkY473; // 556 Ortung: kumulative Worker-Abgaben (budget473)
+static volatile bool wakeWant473; // 556b: Worker-Wake erst im 528d-Spin statt im Hauptpfad
 static unsigned f3w473, f3r473, rnW473, rnR473; // 556 Ortung: fld3/Renders nach Worker-Zustand
 static unsigned latDisp473, latN473, latMax473; static unsigned long long latTicks473; // 556: Dispatch->Publish-Latenz
 static volatile bool cancel473;
@@ -2714,7 +2715,7 @@ static bool stream473(bool force,int x,int y) {
             if (state473==2) { state473=1; SignalSema(wake473); }
             else RotateThreadReadyQueue(0);
         }
-        state473=0; cancel473=false; sync473=true; latDisp473=0; // 556
+        state473=0; cancel473=false; sync473=true; latDisp473=0; wakeWant473=false; // 556, 556b
         prepare473(x,y); sync473=false;
         if (bad473) return false;
         publish473(); return true;
@@ -2730,10 +2731,10 @@ static bool stream473(bool force,int x,int y) {
     if (status==0 && (crossing || predict) && !(tx==badTx473 && ty==badTy473 && cpu_ticks()-badTick473 < 589824u)) { // V22 R1-H05 Backoff ~2s
         s_pakTgtX408=tx; s_pakTgtY408=ty; cancel473=false;
         ++gen473; // V22 R1-H04
-        latDisp473=cpu_ticks(); fence473(); state473=1; SignalSema(wake473); // 556 Latenz
+        latDisp473=cpu_ticks(); fence473(); state473=1; wakeWant473=true; // 556 Latenz, 556b Wake im Spin
     } else if (status==1 || status==2) {
         if (!same && (crossing || predict)) cancel473=true;
-        if (status==2) { state473=1; SignalSema(wake473); }
+        if (status==2) { state473=1; wakeWant473=true; } // 556b
     }
     return false;
 }
@@ -39993,6 +39994,7 @@ s_figTex548 = 0; // 548
     unsigned int waitTicks528d = 0;
     int didWait528d = 0;
     if (!gsVsint528d()) {
+        if (wakeWant473) { wakeWant473=false; SignalSema(wake473); } // 556b: Worker-Scheibe im Spin statt im Hauptpfad
         unsigned int wT0 = cpu_ticks();
         for (long i528d = 0; i528d < 5000000L && !gsVsint528d(); i528d++) { } // nur lesen: Skeleton quittiert VSINT selbst
         waitTicks528d = cpu_ticks() - wT0;
