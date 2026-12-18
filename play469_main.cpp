@@ -28155,6 +28155,7 @@ static void updateGame(float dt, float elapsed) {
                     // 529c3/W5: tennisImpactT laeuft nur in der Haupt-NPC-Schleife (kein Doppel-Dekrement im Bout)
                     bn->boxStam = cbtStaminaStep(bn->boxStam, dt, bn->boxGuardT > 0.0f ? 1 : 0);
                     cbtNpcActT -= dt;
+                    if (s_fig560NpcSwingT565 > 0.0f) { s_fig560NpcSwingT565 -= dt; if (s_fig560NpcSwingT565 < 0.0f) s_fig560NpcSwingT565 = 0.0f; } // 565
                     if (cbtNpcActT <= 0.0f && bn->stunT <= 0.0f) {
                         int act = cbtNpcBoxAction(cbtNpcSeed++, bn->boxStam * 0.01f, bdd);
                         cbtNpcActT = cbtNpcActCooldown(act);
@@ -28171,6 +28172,7 @@ static void updateGame(float dt, float elapsed) {
                             if (bn->startleY < -7.2f) bn->startleY = -7.2f;
                             if (bn->startleY > 7.2f) bn->startleY = 7.2f;
                         } else if (act == CBT_ACT_JAB || act == CBT_ACT_CROSS || act == CBT_ACT_HEAVY) {
+                            if (cbtBoutMode == 0) { s_fig560NpcSwingMesh565 = bn->fig.meshIdx; s_fig560NpcSwingT565 = 0.32f; } // 565: Gegenschlag sichtbar schwingen
                             float base = act == CBT_ACT_JAB ? 6.0f : act == CBT_ACT_CROSS ? 9.0f : 12.0f;
                             if (cbtBoutMode == 1) base = act == CBT_ACT_JAB ? 7.0f : act == CBT_ACT_CROSS ? 10.0f : 13.0f;
                             if (bdd <= 1.6f && cbtDodgeT <= 0.0f) {
@@ -30629,7 +30631,7 @@ static void updateGame(float dt, float elapsed) {
                     float p = foreElev * 0.55f + 0.38f;
                     if (p > 0.12f) p = 0.12f; else if (p < -0.85f) p = -0.85f;
                     pm.pitch = p; pm.roll = 0.0f;
-                    pm.sx = pm.sy = pm.sz = 1.0f; pm.secSt = 0; pm.lodProxy = 0;
+                    pm.sx = pm.sy = pm.sz = 1.25f; pm.tr = pm.tg = pm.tb = 145; pm.secSt = 0; pm.lodProxy = 0; // 565: Pistole groesser/heller
                     hideCpuBox(n->weaponCpu); hideCpuBox(n->weaponCpuB); hideCpuBox(n->weaponCpuC);
                 }
             }
@@ -35031,7 +35033,8 @@ static void posePistol526() {
         pm.pitch = p;
     }
     pm.roll = 0.0f;
-    pm.sx = pm.sy = pm.sz = 1.0f;
+    if (aiming) { pm.sx = pm.sy = pm.sz = 1.25f; pm.tr = pm.tg = pm.tb = 150; } // 565: Pistole von hinten erkennbar (groesser/heller)
+    else { pm.sx = pm.sy = pm.sz = 1.0f; pm.tr = pm.tg = pm.tb = 128; }
     pm.secSt = 0; pm.lodProxy = 0; pm.hidden = 0;
 }
 // 526c: Spieler-Messer an die FK-Faust (Griffursprung = Griffmitte;
@@ -35178,6 +35181,7 @@ static int s_fig550NpcCount557 = 0; // 557: echte NPC-Figuren je Bild (Deckel 2)
 static float s_fig550HandNpc557[96][3];
 static float s_fig550ForeNpc557[96][3]; // 560 557d: Unterarm-Richtung je NPC (Pistolenwinkel)
 static unsigned char s_fig550HandOk557[96];
+static int s_fig560NpcSwingMesh565 = -1; static float s_fig560NpcSwingT565 = 0.0f; // 565: Bout-Gegenschlag-Presentation (Punch-Overlay wie Spieler)
 static void s_fig550Reset557() { s_fig550NpcCount557 = 0; for (int i = 0; i < 96; i++) s_fig550HandOk557[i] = 0; }
 static bool fig550HandNpc557(int meshIdx, float &hx, float &hy, float &hz) {
     if (meshIdx < 0 || meshIdx >= numCpuMeshes) return false;
@@ -35399,6 +35403,18 @@ static bool emitFig550Hook(const CpuMeshInst *m, float vz) {
             if (!haveRef) q[3] = 1.0f;
             float qln = sqrtf(q[0] * q[0] + q[1] * q[1] + q[2] * q[2] + q[3] * q[3]);
             if (qln > 1e-6f) { float iv = 1.0f / qln; q[0] *= iv; q[1] *= iv; q[2] *= iv; q[3] *= iv; }
+            if (b >= 1 && b <= 12 && s_fig560NpcSwingT565 > 0.0f && (int)(m - cpuMeshes) == s_fig560NpcSwingMesh565) { // 565: Bout-Gegenschlag als Oberkoerper-Overlay (Punch-Clip wie Spieler)
+                float prog565 = 1.0f - s_fig560NpcSwingT565 / 0.32f;
+                if (prog565 < 0.0f) prog565 = 0.0f; else if (prog565 > 1.0f) prog565 = 1.0f;
+                float w565 = sinf(prog565 * 3.14159265f) * 0.92f;
+                float pO565[3], qO565[4];
+                fig560Sample(kFig560Punch, KFIG560PUNCH_FRAMES, prog565 * (float)(KFIG560PUNCH_FRAMES - 1), b, pO565, qO565);
+                float sO565 = (q[0] * qO565[0] + q[1] * qO565[1] + q[2] * qO565[2] + q[3] * qO565[3]) < 0.0f ? -1.0f : 1.0f;
+                for (int k = 0; k < 3; k++) p[k] += (pO565[k] - p[k]) * w565;
+                for (int k = 0; k < 4; k++) q[k] += (qO565[k] * sO565 - q[k]) * w565;
+                float qln565 = sqrtf(q[0] * q[0] + q[1] * q[1] + q[2] * q[2] + q[3] * q[3]);
+                if (qln565 > 1e-6f) { float iv565 = 1.0f / qln565; q[0] *= iv565; q[1] *= iv565; q[2] *= iv565; q[3] *= iv565; }
+            }
             if (b == 0) p[2] += amp * 12.0f * sinf(a->phase * 2.0f); // Gangwippen wie Spieler
             float loc[12];
             fig550LocalMat(p, q, loc);
