@@ -397,6 +397,7 @@ static int hpcmSkipBlock(HpcmDec *d) {
 #include "figur_atlas548_embedded.h" // 548: Figur-Atlas 128x128 PSMT4 + UVs (gen_figur_atlas548.py)
 #ifdef ASYLHEIM_FIG550
 #include "feat_550.h" // 550: echte Figur (Rocketbox MIT, rigid)
+#include "feat_557f.h" // 557b: weibliche NPC-Figur (Rocketbox MIT)
 #endif
 #include "p486_font.h"
 #include "feat_518g2.h" // 518g2 HOOK: Fussgaenger weichen Fahrzeugen aus
@@ -748,7 +749,7 @@ enum { TEX_STONE = 0, TEX_PLASTER = 1, TEX_ASPHALT = 2, TEX_WOOD = 3,
        TEX_HEDGE = 8, TEX_METAL = 9, TEX_SIGN = 10, TEX_WAND = 11,
        TEX_FONT = 12, TEX_FELT = 13, TEX_GRAVEL = 14, TEX_KSK = 15, TEX_TP = 16, TEX_LEX = 17, TEX_ROAD478 = 18, TEX_FIELD478 = 19, TEX_FX = 20, TEX_LEAF519 = 21, TEX_GRAFFITI535 = 22, TEX_AUTO539 = 23, TEX_FIGUR548 = 24, TEX_SIGN549 = 25, TEX_FASSADE553K = 26, TEX_FASSADE553P = 27
 #ifdef ASYLHEIM_FIG550
-, TEX_FIG550 = 28, TEX_COUNT = 29 };
+, TEX_FIG550 = 28, TEX_FIG557F = 29, TEX_COUNT = 30 };
 #else
 , TEX_COUNT = 28 };
 #endif // 535 Graffiti-Decal // 519a Blatt-Textur (502-API, ID-unabhaengig) // 500-effekte FX (ID-unabhaengig angehaengt) // 403-belag + 428-logoqualitaet
@@ -34959,6 +34960,18 @@ static void fig550MulMat(const float A[12], const float B[12], float C[12]) {
         C[r * 4 + 3] = A[r * 4 + 0] * B[3] + A[r * 4 + 1] * B[7] + A[r * 4 + 2] * B[11] + A[r * 4 + 3];
     }
 }
+static bool fig557IsFemale557(const CpuMeshInst *m) { // 557b: weibliche NPCs (Rocketbox Female_Adult_01, MIT)
+    int idx = (int)(m - cpuMeshes);
+    for (int i = 0; i < numNpcs; i++) if (npcs[i].fig.meshIdx == idx) {
+        const char *nm = npcs[i].name;
+        return !strcmp(nm, "SARA") || !strcmp(nm, "LEYLA") || !strcmp(nm, "PRIYA");
+    }
+    for (int i = 0; i < numWalkers; i++) if (walkers[i].fig.meshIdx == idx && walkers[i].name) {
+        const char *nm = walkers[i].name;
+        return !strcmp(nm, "ANNA") || !strcmp(nm, "BERTA") || !strcmp(nm, "DORA");
+    }
+    return false;
+}
 static int s_fig550NpcCount557 = 0; // 557: echte NPC-Figuren je Bild (Deckel 2)
 static float s_fig550HandNpc557[96][3];
 static unsigned char s_fig550HandOk557[96];
@@ -34973,6 +34986,7 @@ static bool fig550HandNpc557(int meshIdx, float &hx, float &hy, float &hz) {
 static bool emitFig550Hook(const CpuMeshInst *m, float vz) {
     bool isPlayer = (playerMeshIdx >= 0 && m == &cpuMeshes[playerMeshIdx]);
     int lod = -1;
+    bool fem557 = false; // 557b: weibliche NPC-Variante (nur NPCs; Spieler bleibt FIG550)
     if (isPlayer) lod = (vz <= 8.0f) ? 0 : 1; // nah LOD0, fern LOD1 (Budget)
     else {
         // 557 W2.2b: NPCs als echte Figuren, gedeckelt (550b: <=2 nahe NPCs):
@@ -34982,6 +34996,7 @@ static bool emitFig550Hook(const CpuMeshInst *m, float vz) {
         if (vz > 14.0f) return false;
         if (s_fig550NpcCount557 >= 2) return false;
         lod = 1;
+        fem557 = fig557IsFemale557(m); // 557b
     }
     Actor481 *a = actor481((int)(m - cpuMeshes));
     if (!a) return false;
@@ -34998,6 +35013,10 @@ static bool emitFig550Hook(const CpuMeshInst *m, float vz) {
         verts = kFig550Lod0Vert; norms = kFig550Lod0Norm; bones = kFig550Lod0Bone;
         uvs = kFig550Lod0Uv; tris = kFig550Lod0Tri;
         nv = FIG550_LOD0_VERTS; nt = FIG550_LOD0_TRIS;
+    } else if (fem557) { // 557b: weibliche Figur LOD1 (230 Verts / 234 Dreiecke)
+        verts = kFig557FLod1Vert; norms = kFig557FLod1Norm; bones = kFig557FLod1Bone;
+        uvs = kFig557FLod1Uv; tris = kFig557FLod1Tri;
+        nv = FIG557F_LOD1_VERTS; nt = FIG557F_LOD1_TRIS;
     } else {
         verts = kFig550Lod1Vert; norms = kFig550Lod1Norm; bones = kFig550Lod1Bone;
         uvs = kFig550Lod1Uv; tris = kFig550Lod1Tri;
@@ -35007,9 +35026,12 @@ static bool emitFig550Hook(const CpuMeshInst *m, float vz) {
     float runF = a->run; if (runF < 0.0f) runF = 0.0f; else if (runF > 1.0f) runF = 1.0f;
     float wI = 1.0f - amp, wW = amp * (1.0f - runF), wR = amp * runF;
     float cyc = a->phase * (1.0f / 6.2831853f);
-    float tW = cyc * (float)FIG550_WALK_FRAMES;
-    float tR = cyc * (float)FIG550_RUN_FRAMES;
-    float tI = fmodf(gameClock * 15.0f, (float)FIG550_IDLE_FRAMES);
+    int nWalk557 = fem557 ? FIG557F_WALK_FRAMES : FIG550_WALK_FRAMES;
+    int nRun557 = fem557 ? FIG557F_RUN_FRAMES : FIG550_RUN_FRAMES;
+    int nIdle557 = fem557 ? FIG557F_IDLE_FRAMES : FIG550_IDLE_FRAMES;
+    float tW = cyc * (float)nWalk557;
+    float tR = cyc * (float)nRun557;
+    float tI = fmodf(gameClock * 15.0f, (float)nIdle557);
     float wmat[FIG550_BONES][12], skin[FIG550_BONES][12];
     if (isPlayer) {
     for (int b = 0; b < FIG550_BONES; b++) {
@@ -35035,20 +35057,26 @@ static bool emitFig550Hook(const CpuMeshInst *m, float vz) {
     } else {
         // 557 NPC-Pfad: nur aktive Clips sampeln (Restgewichte <0,1% entfallen),
         // FK wie der Spieler-Zweig oben. Deckel 2 NPCs/Bild (s. Hook-Kopf).
+        // 557b: weibliche Variante (eigene Clips/Eltern/BindInv) per Zeigerwahl.
+        const short *clipI557 = fem557 ? kFig557FIdle : kFig550Idle;
+        const short *clipW557 = fem557 ? kFig557FWalk : kFig550Walk;
+        const short *clipR557 = fem557 ? kFig557FRun : kFig550Run;
+        const signed char *par557 = fem557 ? kFig557FParent : kFig550Parent;
+        const float (*bind557)[12] = fem557 ? kFig557FBindInv : kFig550BindInv;
         for (int b = 0; b < FIG550_BONES; b++) {
             float p[3] = {0.0f, 0.0f, 0.0f}, q[4] = {0.0f, 0.0f, 0.0f, 0.0f};
             float refq[4] = {0.0f, 0.0f, 0.0f, 0.0f};
             bool haveRef = false;
             if (wI > 0.001f) {
                 float pI[3], qI[4];
-                fig550Sample(kFig550Idle, FIG550_IDLE_FRAMES, tI, b, pI, qI);
+                fig550Sample(clipI557, nIdle557, tI, b, pI, qI);
                 for (int k = 0; k < 3; k++) p[k] += pI[k] * wI;
                 for (int k = 0; k < 4; k++) { q[k] += qI[k] * wI; refq[k] = qI[k]; }
                 haveRef = true;
             }
             if (wW > 0.001f) {
                 float pW2[3], qW2[4];
-                fig550Sample(kFig550Walk, FIG550_WALK_FRAMES, tW, b, pW2, qW2);
+                fig550Sample(clipW557, nWalk557, tW, b, pW2, qW2);
                 float sW = 1.0f;
                 if (haveRef) sW = (refq[0] * qW2[0] + refq[1] * qW2[1] + refq[2] * qW2[2] + refq[3] * qW2[3]) < 0.0f ? -1.0f : 1.0f;
                 else { for (int k = 0; k < 4; k++) refq[k] = qW2[k]; haveRef = true; }
@@ -35057,7 +35085,7 @@ static bool emitFig550Hook(const CpuMeshInst *m, float vz) {
             }
             if (wR > 0.001f) {
                 float pR2[3], qR2[4];
-                fig550Sample(kFig550Run, FIG550_RUN_FRAMES, tR, b, pR2, qR2);
+                fig550Sample(clipR557, nRun557, tR, b, pR2, qR2);
                 float sR = 1.0f;
                 if (haveRef) sR = (refq[0] * qR2[0] + refq[1] * qR2[1] + refq[2] * qR2[2] + refq[3] * qR2[3]) < 0.0f ? -1.0f : 1.0f;
                 for (int k = 0; k < 3; k++) p[k] += pR2[k] * wR;
@@ -35069,10 +35097,10 @@ static bool emitFig550Hook(const CpuMeshInst *m, float vz) {
             if (b == 0) p[2] += amp * 12.0f * sinf(a->phase * 2.0f); // Gangwippen wie Spieler
             float loc[12];
             fig550LocalMat(p, q, loc);
-            int par = kFig550Parent[b];
+            int par = par557[b];
             if (par >= 0) fig550MulMat(wmat[par], loc, wmat[b]);
             else for (int k = 0; k < 12; k++) wmat[b][k] = loc[k];
-            fig550MulMat(wmat[b], kFig550BindInv[b], skin[b]);
+            fig550MulMat(wmat[b], bind557[b], skin[b]);
         }
     }
     // Instanz-Trafo wie emitCpuMeshFastBody (Yaw/Pitch/Roll + Skalierung).
@@ -35224,7 +35252,7 @@ static bool emitFig550Hook(const CpuMeshInst *m, float vz) {
                 ct->cv[k][1] = (uint8)(bg * (128.0f / 255.0f));
                 ct->cv[k][2] = (uint8)(bb * (128.0f / 255.0f));
             }
-            ct->tex = TEX_FIG550;
+            ct->tex = fem557 ? TEX_FIG557F : TEX_FIG550; // 557b
         } else {
             float nv2[3];
             nv2[0] = NV[0][0] * anx + NV[0][1] * any2 + NV[0][2] * anz;
@@ -35238,7 +35266,7 @@ static bool emitFig550Hook(const CpuMeshInst *m, float vz) {
             int gg = (int)(255.0f * scaleG * shAvg); if (gg > 255) gg = 255; if (gg < 0) gg = 0;
             int bb2 = (int)(255.0f * scaleB * shAvg); if (bb2 > 255) bb2 = 255; if (bb2 < 0) bb2 = 0;
             pushTriViewTex(sView[ia], sView[ib], sView[ic], uvA, uvB, uvC, nv2, rr, gg, bb2,
-                           TEX_FIG550, 255, 255, 255, (128.0f / 255.0f), (128.0f / 255.0f), (128.0f / 255.0f));
+                           fem557 ? TEX_FIG557F : TEX_FIG550, 255, 255, 255, (128.0f / 255.0f), (128.0f / 255.0f), (128.0f / 255.0f)); // 557b
         }
     }
     return true;
@@ -37414,6 +37442,8 @@ static void tex502RegisterBase(void) {
 #ifdef ASYLHEIM_FIG550
     tex502RegisterPal(TEX_FIG550, 256, 256, (const unsigned char *)kFig550Pal, 256, 3,
                       kFig550Idx, GS_PSM_32, 1); // 550b: Figur-Atlas Expand-32 gepinnt (128 Seiten; PSMT8+Bilinear filtert im Index-Raum = Konfetti, s. 539a)
+    tex502RegisterPal(TEX_FIG557F, 256, 256, (const unsigned char *)kFig557FPal, 256, 3,
+                      kFig557FIdx, GS_PSM_8, 1); // 557b: weibliche Figur, PSMT8 mit luminanz-sortierter Palette gepinnt (33 Seiten)
 #endif
 }
 static void tex502Init(unsigned int fbAddrWords) {
