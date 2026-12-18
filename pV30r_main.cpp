@@ -31862,6 +31862,7 @@ struct House493 {
     float origin[3],right[3],forward[3];
     float shade;
     int budgetCap505;
+    float curH553b=0,curA553b=0,curF553b=0; int aoOk553b=0; // 553b: Trauf-/Eckenband (panelAO)
     Pt493 wall(float u,float v,float z) {
         if(side==0) return Pt493(u,v,z);
         if(side==1) return Pt493(-u,-v,z);
@@ -31915,6 +31916,30 @@ struct House493 {
         }
         face(wall(a,f,z),wall(b,f,z),wall(b,f,t),wall(a,f,t),col,tex,u,v,U,V,0,false,cell==1);
     }
+    // 553b: Traufband (oberste 0,90 m zweistufig x0.85/x0.68) + Eckstreifen
+    // (0,55 m an den Wandenden x0.80) als Panel-Teilung; Emitter-Pfade bleiben
+    // unveraendert (kein Flimmern durch Pfadwechsel), 0 Zusatz-Dreiecke im Nahbereich
+    // ausser den Teilpanelen. Nur unter Budgetreserve (sonst wie bisher).
+    static int aoCol553b(int col,float f){
+        int r=(int)(((col>>16)&255)*f),g=(int)(((col>>8)&255)*f),bl=(int)((col&255)*f);
+        if(r>255)r=255; if(g>255)g=255; if(bl>255)bl=255;
+        return (r<<16)|(g<<8)|bl;
+    }
+    void panelAO(float a,float b,float z,float t,int col,int tex){
+        if(!aoOk553b){ panel(a,b,z,t,curF553b,col,tex); return; }
+        float sx0[3]={a,a,a},sx1[3]={b,b,b},sf[3]={1.0f,1.0f,1.0f}; int nsx=1;
+        if(a<=-curA553b+0.01f && b-a>1.30f){ sx1[0]=a+0.55f; sf[0]=0.80f; sx0[1]=a+0.55f; nsx=2; }
+        if(b>=curA553b-0.01f && sx1[nsx-1]-a>1.30f){ sx1[nsx-1]=b-0.55f; sx0[nsx]=b-0.55f; sx1[nsx]=b; sf[nsx]=0.80f; nsx++; }
+        float sz0[3]={z,z,z},sz1[3]={t,t,t},zf[3]={1.0f,1.0f,1.0f}; int nsz=1;
+        if(curH553b>=2.2f && t>=curH553b-0.01f){
+            float zb=curH553b-0.90f,zm=curH553b-0.45f;
+            if(z<zb-0.01f){ sz1[0]=zb; sz0[1]=zb; sz1[1]=zm; zf[1]=0.85f; sz0[2]=zm; zf[2]=0.68f; nsz=3; }
+            else if(z<zm-0.01f){ sz1[0]=zm; zf[0]=0.85f; sz0[1]=zm; zf[1]=0.68f; nsz=2; }
+            else zf[0]=0.68f;
+        }
+        for(int i=0;i<nsx;i++)for(int j=0;j<nsz;j++)
+            panel(sx0[i],sx1[i],sz0[j],sz1[j],curF553b,aoCol553b(col,sf[i]*zf[j]),tex);
+    }
     void opening(float a,float b,float z,float t,float f,int cell,bool detail,bool jambs){
         float back=detail?f-.14f:f+.055f;
         panel(a,b,z,t,back,cell==1?0x808080:0x929292,TEX_SIGN,cell);
@@ -31958,6 +31983,7 @@ struct House493 {
         int mat=timber?TEX_PLASTER:kind==HALL493?TEX_METAL:(seed%3==2?TEX_PLASTER:TEX_BRICK);
         int tint=mat==TEX_PLASTER?(timber?0x938e82:0x88857c):seed%2?0x907c71:0x757675;
         int cap=s_triSoftCap;budgetCap505=cap;
+        aoOk553b=(numCpuTris<budgetCap505-300)?1:0; // 553b: Band nur mit Tri-Reserve
         // 505 (475-Pfad): Grundgeruest aus Reserve bis kTriBudget; details/Zutaten
         // nur unter dem Aufrufer-Cap s_triSoftCap (360/475-Detailbudget).
         close=close && numCpuTris+300<cap;
@@ -31965,6 +31991,7 @@ struct House493 {
         for(side=0;side<4;side++){
             float s=(side&1)?-1:1;
             float eye=(side<2?ey:ex)*s,F=side<2?D:W,A=side<2?W:D;
+            curA553b=A;curF553b=F;curH553b=H; // 553b panelAO
             float sun=s*(side<2?cs*daySunDir[1]-sn*daySunDir[0]:cs*daySunDir[0]+sn*daySunDir[1]);
             shade=dayAmb+daySunI*.42f*clampf(.55f*daySunDir[2]+.8f*sun,0,1);
             int roof=kind==HALL493?TEX_METAL:TEX_ROOF;
@@ -32023,7 +32050,7 @@ struct House493 {
             bool details=close&&pitch>2.2f&&H>=2.55f; // 505 (R1-S1): Schwelle angehoben
             // Shared wall/plinth edge. No nearly coplanar faces on Z16.
             float lower=.34f; // 510: Sockel ohne 80-m-Sprung (475-Rest)
-            if(!details)panel(-A,A,lower,H,F,tint,mat);
+            if(!details)panelAO(-A,A,lower,H,tint,mat); // 553b
             if(lower>0){
                 if(!front || pitch<1.4f || H<2.35f)panel(-A,A,-.18f,lower,F,0x675f56);
                 else {
@@ -32041,17 +32068,17 @@ struct House493 {
                     float a=-A+pitch*i,m=a+pitch*.5f;
                     bool door=front&&i==bays/2&&!j;
                     if((!home&&!door)||pitch<1.4f||H<2.35f){
-                        if(details)panel(a,a+pitch,j?base:lower,top,F,tint,mat);
+                        if(details)panelAO(a,a+pitch,j?base:lower,top,tint,mat); // 553b
                         continue;
                     }
                     float hw=home?(door?.6f:.67f):clampf(A*.55f,.65f,3.2f);
                     if(hw>pitch*.43f)hw=pitch*.43f;
                     float z=base+(door?.025f:.85f),t=base+(door?(home?2.27f:clampf(H-.22f,2,4.6f)):2.22f);
                     if(details){
-                        panel(a,m-hw,j?base:lower,top,F,tint,mat);
-                        panel(m+hw,a+pitch,j?base:lower,top,F,tint,mat);
-                        panel(m-hw,m+hw,j?base:lower,z,F,tint,mat);
-                        panel(m-hw,m+hw,t,top,F,tint,mat);
+                        panelAO(a,m-hw,j?base:lower,top,tint,mat); // 553b
+                        panelAO(m+hw,a+pitch,j?base:lower,top,tint,mat); // 553b
+                        panelAO(m-hw,m+hw,j?base:lower,z,tint,mat); // 553b
+                        panelAO(m-hw,m+hw,t,top,tint,mat); // 553b
                     }
                     opening(m-hw,m+hw,z,t,F,door?(home?2:3):((seed+i+j+side)%3&&nightAmt>.4f?1:0),details,details&&dist<225.0f&&numCpuTris<budgetCap505-64);
                     if(timberNear)panel(a,a+.14f,base,top,F+.035f,0x503629);
@@ -32159,10 +32186,14 @@ struct Irreg505 {
         float dist2=dx*dx+dy*dy;
         bool winBudget505=numCpuTris<cap; // 475-Pfad: Fensterquads nur unter Aufrufer-Cap
         s_triSoftCap=kTriBudget; // Grundwand wie 475-Fernform aus der Reserve
+        int tr553b=(int)(((tint>>16)&255)*0.68f),tg553b=(int)(((tint>>8)&255)*0.68f),tb553b=(int)((tint&255)*0.68f);
+        int tintD553b=(tr553b<<16)|(tg553b<<8)|tb553b; float topBand553b=top-0.55f; // 553b: Traufband x0.68
         if(dist2<6400.0f){ // Sockelband nur nah; gemeinsame Kante bei z=0.34
-            wallQuad(-len*0.5f,len*0.5f,0.34f,top,tint,mat,light);
+            if(topBand553b>0.40f){ wallQuad(-len*0.5f,len*0.5f,0.34f,topBand553b,tint,mat,light); wallQuad(-len*0.5f,len*0.5f,topBand553b,top,tintD553b,mat,light); }
+            else wallQuad(-len*0.5f,len*0.5f,0.34f,top,tint,mat,light);
             if(H>0.8f)wallQuad(-len*0.5f,len*0.5f,-0.18f,0.34f,0x675f56,-1,light);
-        }else wallQuad(-len*0.5f,len*0.5f,-0.18f,top,tint,mat,light);
+        }else if(topBand553b>-0.10f){ wallQuad(-len*0.5f,len*0.5f,-0.18f,topBand553b,tint,mat,light); wallQuad(-len*0.5f,len*0.5f,topBand553b,top,tintD553b,mat,light); }
+        else wallQuad(-len*0.5f,len*0.5f,-0.18f,top,tint,mat,light);
         if(winBudget505&&dist2<12100.0f&&len>=2.6f&&H>=2.35f){ // Fenster ab Nebelbeginn (110 m) aus
             int bays=(int)(len/3.0f);if(bays<1)bays=1;if(bays>5)bays=5;
             float pitch=len/bays;
