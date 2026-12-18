@@ -31756,9 +31756,20 @@ static bool cpuBoxVisible(const CpuBox *b) {
     if (!isPlayer554 && hallOccludes478 && b->cen[2]<0 && b->hz<=0.11f &&
         (b->texTop==TEX_GRASS || b->texTop==TEX_ROAD478 ||
          b->texTop==TEX_GRAVEL || b->texTop==TEX_ASPHALT)) return false;
-    if (camOcclHide554c && b->cen[2] > 0.30f) { // 554c: Blend-Geometrie Auge->Figur ausblenden
-        WallCol wc554 = { b->cen[0] - b->hx, b->cen[0] + b->hx, b->cen[1] - b->hy, b->cen[1] + b->hy, 0, 0 };
-        if (segHitsBox(camOcclAx554c, camOcclAy554c, camOcclBx554c, camOcclBy554c, &wc554)) return false;
+    if (camOcclHide554c && b->cen[2] > 0.30f) { // 554c2: nur kleine Blend-Geometrie VOR der Figur ausblenden
+        float fp554 = (2.0f * b->hx) * (2.0f * b->hy); // Grundflaeche: Waende/Huellen nie ausblenden
+        if (fp554 <= 2.0f && (2.0f * b->hz) <= 2.2f) {
+            float sx554 = camOcclBx554c - camOcclAx554c, sy554 = camOcclBy554c - camOcclAy554c;
+            float sl554 = sqrtf(sx554 * sx554 + sy554 * sy554);
+            float tmin554 = 0.0f, tmax554 = 1.0f; bool hit554 = true;
+            if (fabsf(sx554) < 1e-6f) { if (camOcclAx554c < b->cen[0] - b->hx || camOcclAx554c > b->cen[0] + b->hx) hit554 = false; }
+            else { float t1 = (b->cen[0] - b->hx - camOcclAx554c) / sx554, t2 = (b->cen[0] + b->hx - camOcclAx554c) / sx554;
+                   if (t1 > t2) { float t = t1; t1 = t2; t2 = t; } if (t1 > tmin554) tmin554 = t1; if (t2 < tmax554) tmax554 = t2; if (tmin554 > tmax554) hit554 = false; }
+            if (hit554 && fabsf(sy554) >= 1e-6f) { float t1 = (b->cen[1] - b->hy - camOcclAy554c) / sy554, t2 = (b->cen[1] + b->hy - camOcclAy554c) / sy554;
+                   if (t1 > t2) { float t = t1; t1 = t2; t2 = t; } if (t1 > tmin554) tmin554 = t1; if (t2 < tmax554) tmax554 = t2; if (tmin554 > tmax554) hit554 = false; }
+            else if (hit554 && (camOcclAy554c < b->cen[1] - b->hy || camOcclAy554c > b->cen[1] + b->hy)) hit554 = false;
+            if (hit554 && sl554 > 0.31f && tmin554 * sl554 < sl554 - 0.30f) return false; // Treffer endet mind. 0,30 m vor der Figur
+        }
     }
     float r = b->rad;
     float dx = b->cen[0] - viewEye[0];
@@ -33110,7 +33121,7 @@ static bool cpuMeshVisibleEx(const CpuMeshInst *m, float *outVz, float *outRad) 
         float sx554 = camOcclBx554c - camOcclAx554c, sy554 = camOcclBy554c - camOcclAy554c;
         float sl554 = sx554 * sx554 + sy554 * sy554;
         float tt554 = sl554 > 1e-9f ? ((m->x - camOcclAx554c) * sx554 + (m->y - camOcclAy554c) * sy554) / sl554 : 0.0f;
-        if (tt554 > 0.03f && tt554 < 0.97f) {
+        if (tt554 > 0.03f && r < 2.5f && tt554 * sqrtf(sl554) < sqrtf(sl554) - 0.30f) { // 554c2: nur kleine Meshes vor der Figur
             float qx554 = camOcclAx554c + sx554 * tt554 - m->x, qy554 = camOcclAy554c + sy554 * tt554 - m->y;
             float lat554 = sqrtf(qx554 * qx554 + qy554 * qy554);
             if (lat554 < r * 0.85f) return false;
