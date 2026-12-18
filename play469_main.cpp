@@ -39,6 +39,7 @@ static void hud480Objective(const char *, const char *, float);
 #include "audio_sfx_v2.h" // 36 echte CC0-3D-Modelle, mm-Shorts Z-up (tools/convert_meshes_ps2.py)
 #include "p486_signs.h" // 256x256-Atlas mit 16 lesbaren Schildern (tools/gen_signs_atlas.py)
 #include "p549_signs.h" // 549 Ortstafel/Tempo-30/Parken-Verkehrszeichen (128x128 PAL8)
+#include "p558_signs.h" // 558c DIN-Ortsschilder 310/311 Hesepe/Bramsche (gen_ortsschilder558.py, nach Vorlage aus der Parallel-Linie)
 #include "play469_logos_embedded.h" // 428: KSK/TP-Nahlogos 256x64 (apply_428.py)
 static const unsigned kTelefonSamples=115281; // 485, original recording at 22050 Hz
 #include "voice_pcm.h" // Deutsche Sprachbank: 43 Clips (Missionen, Story, NPCs), 8-Bit-Packung // Telefon-Sprache PCM 22050/16/1 (audio_src/erzeuge_sprache.sh)
@@ -751,13 +752,13 @@ enum { TEX_STONE = 0, TEX_PLASTER = 1, TEX_ASPHALT = 2, TEX_WOOD = 3,
        TEX_HEDGE = 8, TEX_METAL = 9, TEX_SIGN = 10, TEX_WAND = 11,
        TEX_FONT = 12, TEX_FELT = 13, TEX_GRAVEL = 14, TEX_KSK = 15, TEX_TP = 16, TEX_LEX = 17, TEX_ROAD478 = 18, TEX_FIELD478 = 19, TEX_FX = 20, TEX_LEAF519 = 21, TEX_GRAFFITI535 = 22, TEX_AUTO539 = 23, TEX_FIGUR548 = 24, TEX_SIGN549 = 25, TEX_FASSADE553K = 26, TEX_FASSADE553P = 27
 #ifdef ASYLHEIM_FIG550
-, TEX_FIG550 = 28, TEX_FIG557F = 29, TEX_FIG557A = 30, TEX_FIG557B = 31, TEX_FIG557G = 32, TEX_FIG557S = 33, TEX_COUNT = 34 };
+, TEX_FIG550 = 28, TEX_FIG557F = 29, TEX_FIG557A = 30, TEX_FIG557B = 31, TEX_FIG557G = 32, TEX_FIG557S = 33, TEX_ORTS558 = 34, TEX_COUNT = 35 };
 #else
-, TEX_COUNT = 28 };
+, TEX_ORTS558 = 28, TEX_COUNT = 29 };
 #endif // 535 Graffiti-Decal // 519a Blatt-Textur (502-API, ID-unabhaengig) // 500-effekte FX (ID-unabhaengig angehaengt) // 403-belag + 428-logoqualitaet
 static const float texTileWorld[TEX_COUNT] = {2.0f, 2.6f, 4.0f, 1.6f,
                                              2.0f, 2.4f, 5.0f, 1.8f, // 390-gras: 5 m teilt 30 m und 250 m ganzzahlig
-                                             2.2f, 2.4f, 1.2f, 4.4f, 1.0f, 1.6f, 4.5f, 1.2f, 1.2f, 1.2f, 9.0f, 4.0f, 1.0f, 1.6f, 3.4f, 1.0f, 3.4f, 1.0f, 3.0f, 3.0f
+                                             2.2f, 2.4f, 1.2f, 4.4f, 1.0f, 1.6f, 4.5f, 1.2f, 1.2f, 1.2f, 9.0f, 4.0f, 1.0f, 1.6f, 3.4f, 1.0f, 3.4f, 1.0f, 3.0f, 3.0f, 1.2f
 #ifdef ASYLHEIM_FIG550
 , 1.0f
 #endif
@@ -967,6 +968,22 @@ static void addSignQuad(int slot, float x, float y, float z,
     SignQuad *sq = &signQuads[numSignQuads++];
     sq->slot = (short)slot;
     sq->x = x; sq->y = y; sq->z = z; sq->w = w; sq->h = h; sq->yaw = yaw;
+}
+// 558c DIN-Ortsschilder (Zeichen 310/311) aus p558_signs.h: gleiche
+// yaw-Konvention wie addSignQuad, eigene kleine Liste (nach Vorlage
+// aus der Parallel-Linie).
+struct Orts558Quad {
+    short slot; // ORTS558_HESEPE310/_HESEPE311/_BRAMSCHE310/_BRAMSCHE311
+    float x, y, z, w, h, yaw;
+};
+static Orts558Quad orts558Quads[16];
+static int numOrts558Quads = 0;
+static void addOrts558Quad(int slot, float x, float y, float z,
+                           float w, float h, float yaw) {
+    if (numOrts558Quads >= 16 || slot < 0 || slot >= ORTS558_COUNT) return;
+    Orts558Quad *oq = &orts558Quads[numOrts558Quads++];
+    oq->slot = (short)slot;
+    oq->x = x; oq->y = y; oq->z = z; oq->w = w; oq->h = h; oq->yaw = yaw;
 }
 
 static unsigned char labWall482[MAX_CPU_BOXES]; // LABH: FrameLab522-Wandboxen, shape482-Ausnahme s.u.
@@ -1675,8 +1692,8 @@ static int secStateForSec(int sec, float x, float y, int psx, int psy) {
     float ex = x - playerX, ey = y - playerY;
     if (d == 2) return (ex * ex + ey * ey) < 4096.0f ? 0 : 1; // < 64 m immer voll
     // Achsen-Schnelltest: ferne Boxen ohne Multiplikation als aus.
-    if (ex > 300.0f || ex < -300.0f || ey > 300.0f || ey < -300.0f) return 2;
-    return (ex * ex + ey * ey) < 90000.0f ? 1 : 2; // < 300 m mindestens LOD
+    if (ex > 180.0f || ex < -180.0f || ey > 180.0f || ey < -180.0f) return 2; // RONNIE58-V58
+    return (ex * ex + ey * ey) < 32400.0f ? 1 : 2; // RONNIE58-V58: < 180 m mindestens LOD
 }
 static int secStateFor(float x, float y, int psx, int psy) {
     return secStateForSec(secIndexOf(x, y), x, y, psx, psy);
@@ -3682,6 +3699,9 @@ static int clampBulliLv(int v) { return v < 0 ? 0 : (v > 3 ? 3 : v); }
 // ---- Fahrbarer Heim-Bulli (MESH_CAR_VAN, Incremental-Lieferwagen) ----
 static float bulliX = kLab522BulliX, bulliY = kLab522BulliY, bulliYaw = kLab522BulliYaw, bulliSpeed = 0.0f; // LAB522 E01
 static float bulliTank = 75.0f;
+static float bulliCrashDmg = 0.0f; // RONNIE58-558f Crash-Schaden 0..100 (Vorlage V58-Paket)
+static float bulliCrashCd = 0.0f; // RONNIE58-558f Crash-Sperre (s)
+static int bulliFireCpu[2] = {-1, -1}; // RONNIE58-558f Feuer/Rauch-Boxen am Bulli
 static int bulliCargo = 3;
 static bool drivingBulli = false;
 // Fahrzeugdiebstahl: Beim Klauen werden Bulli-Stand/-Tank gesichert,
@@ -3696,7 +3716,7 @@ static int bulliLightCpu[4] = {-1, -1, -1, -1};
 // ---- Heim-Bulli-Umbau (Tankstelle/Werkstatt, je Stufe 0..3) -------
 // Kofferraum: Basis 3/5/7/10 Kisten plus Heim-Upgrades, Deckel 10.
 // Grosser Tank: Fuelle 100/130/170/220 und Verbrauch x1/0.75/0.55/0.40.
-// Motor-Turbo: Tempo x1/1.18/1.35/1.52, Gas x1/1.15/1.30/1.45 (dt-basiert).
+// Motor-Turbo: 165 km/h Basis x1/1.18/1.35/1.52, Gas x1/1.15/1.30/1.45 (558b/RONNIE58-V58-Paket).
 static int bulliCargoLv = 0, bulliTankLv = 0, bulliMotorLv = 0;
 static int bulliSel = 0;                  // Tankstellen-Wahl (DREIECK)
 static float bulliArmT = 0.0f;            // KREUZ kauft Umbau, solange dies laeuft
@@ -3706,7 +3726,8 @@ static int cfgBulliMotorCost[3] = {110, 220, 380};
 static const int kBulliCargoBase[4] = {3, 5, 7, 10};
 static const float kBulliTankMax[4] = {100.0f, 130.0f, 170.0f, 220.0f};
 static const float kBulliFuelMult[4] = {1.0f, 0.75f, 0.55f, 0.40f};
-static const float kBulliMotorTop[4] = {1.0f, 1.18f, 1.35f, 1.52f};
+static const float kBulliMotorTop[4] = {1.0f, 1.18f, 1.35f, 1.52f}; // RONNIE58-V58: Basis 165 km/h x Stufen = 165..251 km/h
+static const float kStolenKindTopKmh[7] = {200.0f, 170.0f, 150.0f, 250.0f, 190.0f, 175.0f, 165.0f}; // RONNIE58-V58: je Art wie tune489-Spitzen unten (Streife 250, Limo 200)
 static const float kBulliMotorAccel[4] = {1.0f, 1.15f, 1.30f, 1.45f};
 static int bulliCargoMaxForLv(int lv) {
     int old = upBettenLv * 2 + upTempoLv + upBotLv + upQualLv;
@@ -3717,10 +3738,11 @@ static int bulliMaxLoad() { return bulliCargoMaxForLv(bulliCargoLv); }
 static float bulliTankMaxForLv(int lv) { return kBulliTankMax[clampBulliLv(lv)]; }
 static float bulliTankMax() { return bulliTankMaxForLv(bulliTankLv); }
 static float bulliFuelMultForLv(int lv) { return kBulliFuelMult[clampBulliLv(lv)]; }
-static float bulliMotorTopMultForLv(int lv) { return kBulliMotorTop[clampBulliLv(lv)]; }
+static float bulliMotorTopKmhForLv(int lv) { return 165.0f * kBulliMotorTop[clampBulliLv(lv)]; } // RONNIE58-V58
+static float bulliMotorTopMultForLv(int lv) { return kBulliMotorTop[clampBulliLv(lv)]; } // RONNIE58-V58 Stufenmultiplikatoren (Menue-Anzeige)
 static inline float ahKmhToMps(float kmh) { return kmh / 3.6f; } // 351-tempo: einzige m/s<->km/h-Umrechnung
 static inline float ahMpsToKmh(float mps) { return mps * 3.6f; } // 351-tempo
-static float bulliTopSpeed() { return ahKmhToMps(35.0f) * bulliMotorTopMultForLv(bulliMotorLv); } // 351-tempo: 35 km/h Basis (vorher 11 m/s = 39,6 km/h); Stufen x1/1,18/1,35/1,52 bleiben
+static float bulliTopSpeed() { return ahKmhToMps(165.0f) * bulliMotorTopMultForLv(bulliMotorLv); } // RONNIE58-V58-Tempo: 165..251 km/h (vorher 35..53)
 static float bulliFuelPercent() {
     float mx = bulliTankMax();
     return mx > 0.0f ? bulliTank * 100.0f / mx : 0.0f;
@@ -19951,7 +19973,7 @@ static void buildVillage() {
                 float lx = lampXY[i][0], ly = lampXY[i][1], ld = lampXY[i][2];
                 float lyaw = ld < 0.0f ? 3.14159265f : 0.0f;
                 addMeshInst(MESH_STREET_LAMP, lx, ly, 0.0f, lyaw, 1.05f, 1.05f, 1.60f, 128, 128, 128, 58.0f);
-                addGlowBox(lx, ly + ld * 0.48f, 4.48f, 0.34f, 0.24f, 0.16f, makeColor(255, 214, 130)); // 549 Pilzkopf
+                addGlowBox(lx, ly, 4.48f, 0.44f, 0.44f, 0.16f, makeColor(255, 214, 130)); // 558c: Leuchtflaeche zentriert im Pilzkopf-Glas (549-Mesh-Hoehe bleibt, Vorlage Parallel-Linie)
             // 549: Leuchtenkappe im Lampen-Mesh (508-Box entfaellt)
                 addCollisionBox(lx, ly, 0.35f, 0.35f);
             }
@@ -19993,6 +20015,29 @@ static void buildVillage() {
         addMeshInst(MESH_STREET_SIGN, 55.0f, -29.05f, 0.0f, 0.0f, 1.6f, 1.6f, 1.25f, 128, 128, 128, 58.0f);
         addSignQuad(SIGN549_ORT, 55.03f, -29.05f, 2.28f, 1.44f, 0.72f, 0.0f);
         addCollisionBox(55.0f, -29.05f, 0.4f, 0.4f);
+        // 558c DIN-Ortsschilder (nach Vorlage aus der Parallel-Linie):
+        // je Tor 310 zur einfahrenden Seite, 311 rueckwaertig, eigene Pfosten.
+        addBox(-58.0f, -28.6f, 0.0f, 0.12f, 0.12f, 3.3f, makeColor(92, 96, 100));
+        addBox(-58.0f, -26.6f, 0.0f, 0.12f, 0.12f, 3.3f, makeColor(92, 96, 100));
+        addBox(-58.0f, -27.6f, 1.75f, 0.08f, 2.5f, 1.7f, makeColor(30, 32, 36));
+        addCollisionBox(-58.0f, -28.6f, 0.35f, 0.35f);
+        addCollisionBox(-58.0f, -26.6f, 0.35f, 0.35f);
+        addOrts558Quad(ORTS558_HESEPE310, -58.06f, -27.6f, 2.6f, 2.4f, 1.6f, 3.14159265f);
+        addOrts558Quad(ORTS558_HESEPE311, -57.94f, -27.6f, 2.6f, 2.4f, 1.6f, 0.0f);
+        addBox(58.0f, -36.4f, 0.0f, 0.12f, 0.12f, 3.3f, makeColor(92, 96, 100)); // 558c: Osttor suedlich der Fahrbahn (Nordseite war von der Hausfront verdeckt)
+        addBox(58.0f, -34.4f, 0.0f, 0.12f, 0.12f, 3.3f, makeColor(92, 96, 100));
+        addBox(58.0f, -35.4f, 1.75f, 0.08f, 2.5f, 1.7f, makeColor(30, 32, 36));
+        addCollisionBox(58.0f, -36.4f, 0.35f, 0.35f);
+        addCollisionBox(58.0f, -34.4f, 0.35f, 0.35f);
+        addOrts558Quad(ORTS558_HESEPE310, 58.06f, -35.4f, 2.6f, 2.4f, 1.6f, 0.0f);
+        addOrts558Quad(ORTS558_HESEPE311, 57.94f, -35.4f, 2.6f, 2.4f, 1.6f, 3.14159265f);
+        addBox(304.0f, -407.9f, 0.0f, 0.12f, 0.12f, 3.3f, makeColor(92, 96, 100));
+        addBox(304.0f, -405.9f, 0.0f, 0.12f, 0.12f, 3.3f, makeColor(92, 96, 100));
+        addBox(304.0f, -406.9f, 1.75f, 0.08f, 2.5f, 1.7f, makeColor(30, 32, 36));
+        addCollisionBox(304.0f, -407.9f, 0.35f, 0.35f);
+        addCollisionBox(304.0f, -405.9f, 0.35f, 0.35f);
+        addOrts558Quad(ORTS558_BRAMSCHE310, 303.94f, -406.9f, 2.6f, 2.4f, 1.6f, 3.14159265f);
+        addOrts558Quad(ORTS558_BRAMSCHE311, 304.06f, -406.9f, 2.6f, 2.4f, 1.6f, 0.0f);
     }
     // 508: Item-Pickups als geformte Gegenstaende (siehe buildPickup508).
     {
@@ -20099,7 +20144,7 @@ static void buildVillage() {
             float lx = lampXY2[i][0], ly = lampXY2[i][1], ld = lampXY2[i][2];
             float lyaw = ld < 0.0f ? 3.14159265f : 0.0f;
             addMeshInst(MESH_STREET_LAMP, lx, ly, 0.0f, lyaw, 1.05f, 1.05f, 1.60f, 128, 128, 128, 58.0f);
-            addGlowBox(lx, ly + ld * 0.48f, 4.48f, 0.34f, 0.24f, 0.16f, makeColor(255, 214, 130)); // 549 Pilzkopf
+            addGlowBox(lx, ly, 4.48f, 0.44f, 0.44f, 0.16f, makeColor(255, 214, 130)); // 558c: Leuchtflaeche zentriert im Pilzkopf-Glas (549-Mesh-Hoehe bleibt, Vorlage Parallel-Linie)
             // 549: Leuchtenkappe im Lampen-Mesh (508-Box entfaellt)
             addCollisionBox(lx, ly, 0.35f, 0.35f);
         }
@@ -20194,7 +20239,7 @@ static void buildVillage() {
             float lx3 = lampXY3[li3][0], ly3 = lampXY3[li3][1], ld3 = lampXY3[li3][2];
             float lyaw3 = ld3 < 0.0f ? 3.14159265f : 0.0f;
             addMeshInst(MESH_STREET_LAMP, lx3, ly3, 0.0f, lyaw3, 1.05f, 1.05f, 1.60f, 128, 128, 128, 58.0f);
-            addGlowBox(lx3, ly3 + ld3 * 0.48f, 4.48f, 0.34f, 0.24f, 0.16f, makeColor(255, 214, 130)); // 549 Pilzkopf
+            addGlowBox(lx3, ly3, 4.48f, 0.44f, 0.44f, 0.16f, makeColor(255, 214, 130)); // 558c zentriert wie oben
             // 549: Leuchtenkappe im Lampen-Mesh (508-Box entfaellt)
             addCollisionBox(lx3, ly3, 0.35f, 0.35f);
         }
@@ -20273,7 +20318,7 @@ static void buildVillage() {
             float lx = lampX4[i][0], ly = lampX4[i][1], ld = lampX4[i][2];
             addMeshInst(MESH_STREET_LAMP, lx, ly, 0.0f, ld < 0.0f ? 3.14159265f : 0.0f,
                         1.05f, 1.05f, 1.60f, 128, 128, 128, 58.0f);
-            addGlowBox(lx, ly + ld * 0.48f, 4.48f, 0.34f, 0.24f, 0.16f, makeColor(255, 214, 130)); // 549 Pilzkopf
+            addGlowBox(lx, ly, 4.48f, 0.44f, 0.44f, 0.16f, makeColor(255, 214, 130)); // 558c: Leuchtflaeche zentriert im Pilzkopf-Glas (549-Mesh-Hoehe bleibt, Vorlage Parallel-Linie)
             // 549: Leuchtenkappe im Lampen-Mesh (508-Box entfaellt)
             addCollisionBox(lx, ly, 0.35f, 0.35f);
         }
@@ -20895,6 +20940,10 @@ static void buildRoom() {
             for (int wi509 = 0; wi509 < 2; wi509++) { // 509: Bulli-Blinker
                 bulliBlink509[wi509] = appendCpuBox(cenB0, axB0, axB1, axB2, 0.07f, 0.04f, 0.07f, 0.0f, makeColor(110, 75, 28));
                 if (bulliBlink509[wi509] >= 0) cpuBoxes[bulliBlink509[wi509]].glow = 1;
+            }
+            for (int fi58 = 0; fi58 < 2; fi58++) { // RONNIE58-558f Feuer/Rauch-Boxen an der Bulli-Front
+                bulliFireCpu[fi58] = appendCpuBox(cenB0, axB0, axB1, axB2, 0.30f, 0.22f, 0.35f, 0.0f, makeColor(255, 110, 30));
+                if (bulliFireCpu[fi58] >= 0) cpuBoxes[bulliFireCpu[fi58]].glow = 1;
             }
         }
         lab522.box(-7.4f, -17.5f, 0, 0.1f, 0.1f, 1.3f, darkMetal, -1, -1, 0, darkMetal, 0); // LAB522 E05 am E01-Stand
@@ -23792,8 +23841,8 @@ static void runBulliWeatherSelfTest() {
     int fuelOk = (bulliFuelMultForLv(0) == 1.0f && bulliFuelMultForLv(3) > 0.39f
                && bulliFuelMultForLv(3) < 0.41f
                && bulliTankMaxForLv(3) > bulliTankMaxForLv(0)
-               && bulliMotorTopMultForLv(3) > 1.50f
-               && bulliMotorTopMultForLv(0) == 1.0f) ? 1 : 0;
+               && bulliMotorTopKmhForLv(3) > 248.0f && bulliMotorTopKmhForLv(0) == 165.0f
+               && kStolenKindTopKmh[3] == 250.0f && kStolenKindTopKmh[1] == 170.0f) ? 1 : 0; // RONNIE58-V58
     int seen[3] = {0, 0, 0};
     for (int s = 0; s < 3; s++) seen[weatherNextFor(s)] = 1;
     int stateCount = seen[0] + seen[1] + seen[2];
@@ -24199,7 +24248,7 @@ static void qa546NextStage() {
         break;
     case 3: // Bankbrief GO_BANK: Bulli auf der Oststrasse, Kurs aufs Bankzentrum (Zone wird durchfahren)
         qa546ForceSprint = false;
-        bulliX = -23.5f; bulliY = -32.0f; bulliYaw = -0.4180f; bulliSpeed = 0.0f; bulliSteer = 0.0f; bulliTank = bulliTankMax();
+        bulliX = -23.5f; bulliY = -32.0f; bulliYaw = -0.4180f; bulliSpeed = 0.0f; bulliSteer = 0.0f; bulliTank = bulliTankMax(); bulliCrashDmg = 0.0f; // RONNIE58-558f
         bulliSyncMesh();
         drivingBulli = true; // QA-Start im Fahrersitz (DREIECK oeffnet am Bankplatz den 499-Laden, kein Einsteigen)
         qa546Place(bulliX, bulliY, bulliYaw);
@@ -24212,7 +24261,7 @@ static void qa546NextStage() {
                (double)bulliX, (double)bulliY, (double)kDorf394HeimX, (double)kDorf394HeimY);
         break;
     case 4: // RETURN per Auto: Bulli 3,0 m vor dem Heimzentrum auf Kurs, Fahrt laeuft
-        bulliX = -821.41f; bulliY = 545.47f; bulliYaw = 1.7350f; bulliSpeed = 0.0f; bulliSteer = 0.0f; bulliTank = bulliTankMax();
+        bulliX = -821.41f; bulliY = 545.47f; bulliYaw = 1.7350f; bulliSpeed = 0.0f; bulliSteer = 0.0f; bulliTank = bulliTankMax(); bulliCrashDmg = 0.0f; // RONNIE58-558f
         bulliSyncMesh();
         qa546Place(bulliX, bulliY, bulliYaw);
         printf("qa546b stage=4 return bulli=%.2f,%.2f yaw=%.3f driving=%d stage394=%d\n",
@@ -24740,6 +24789,10 @@ static void updateTrafficWalkers(float dt, float elapsed) {
     for (int i = 0; i < numTrafficCars; i++) {
         TrafficCar *c = &trafficCars[i];
         if(i==entering489) continue;
+        if (!c->stolen && !(i == 3 && notorietyStars >= 2)) { // RONNIE58-558f Auto-Sektionssperre: KI-Verkehr >180 m pausiert (Pose laeuft weiter)
+            float sdx58 = playerX - c->x, sdy58 = playerY - c->y;
+            if (sdx58 * sdx58 + sdy58 * sdy58 > 32400.0f) continue;
+        }
         if (c->honkCd > 0.0f) c->honkCd -= dt;
         if (c->stolen) {
             // Geklaut: kein KI-Verkehr. Faellt der Spieler in dem
@@ -25602,6 +25655,18 @@ static void bulliSyncMesh() {
         if (bulliBlink509[1] >= 0) cpuBoxes[bulliBlink509[1]].col = (showLights && drivingBulli && steer509Vis > 0.08f && bph509) ? makeColor(255, 170, 40) : makeColor(110, 75, 28);
         if (bulliLightCpu[2] >= 0) cpuBoxes[bulliLightCpu[2]].col = (showLights && brake509Light > 0.5f) ? makeColor(255, 45, 35) : makeColor(210, 40, 40);
         if (bulliLightCpu[3] >= 0) cpuBoxes[bulliLightCpu[3]].col = (showLights && brake509Light > 0.5f) ? makeColor(255, 45, 35) : makeColor(210, 40, 40);
+        { // RONNIE58-558f Feuer (ab 100) / Rauch (ab 65): Boxen an der Front, Flackern ueber gameClock
+            bool feuer58 = (showLights || drivingBulli) && bulliCrashDmg >= 100.0f;
+            bool rauch58 = (showLights || drivingBulli) && bulliCrashDmg >= 65.0f && bulliCrashDmg < 100.0f;
+            float fl58 = 0.75f + 0.25f * sinf(gameClock * 23.0f);
+            for (int fi58 = 0; fi58 < 2; fi58++) {
+                if (bulliFireCpu[fi58] < 0) continue;
+                float seit58 = fi58 ? 0.55f : -0.55f;
+                poseWeaponBox(bulliFireCpu[fi58], bulliX + fx * 1.9f + rx * seit58, bulliY + fy * 1.9f + ry * seit58, 1.05f, bulliYaw, feuer58 ? 0.30f * fl58 + 0.12f : 0.24f, 0.22f, feuer58 ? 0.35f : 0.28f, feuer58 || rauch58);
+                cpuBoxes[bulliFireCpu[fi58]].col = feuer58 ? makeColor(255, 105, 25) : makeColor(70, 68, 66);
+                cpuBoxes[bulliFireCpu[fi58]].glow = feuer58 ? 1 : 0;
+            }
+        }
     }
 }
 // Kofferraum am Heim-Parkplatz auf einmal abladen (Sammelbonus je Kiste).
@@ -25725,6 +25790,7 @@ static void updateBulliDriving(float dt, uint32 buttons, uint32 pressed, float e
             if (geld >= 10) {
                 geld -= 10;
                 bulliTank = bulliTankMax();
+                bulliCrashDmg = 0.0f; // RONNIE58-558f Reparatur beim Volltanken
                 sfxPlay(6);
                 showMsg("VOLLTANKT", "SPRIT VOLL - 10 EUR", "", "",
                         120, 255, 140, 2.5f, false);
@@ -25792,10 +25858,11 @@ static void updateBulliDriving(float dt, uint32 buttons, uint32 pressed, float e
     bool brake = ((buttons & (uint32)sk::PADL2) != 0) || ((buttons & (uint32)sk::PADSQUARE) != 0);
     brake509Light = brake ? 1.0f : 0.0f; // 509: Bremslicht-Zustand
     // Limousine, Kleinwagen, Transporter, Streife. SI-Einheiten, Spitze in km/h.
-    static const float tune489[][4]={{5.0f,9.2f,49,1.58f},{5.6f,9.6f,45,1.84f},{3.8f,7.8f,39,1.36f},{6.1f,10.2f,54,1.65f},{4.6f,8.8f,47,1.55f},{4.4f,8.6f,44,1.45f},{4.0f,8.2f,42,1.40f}}; // 509: + Kombi/BW/Bulli
+    static const float tune489[][4]={{11.0f,9.2f,200,1.58f},{10.0f,9.6f,170,1.84f},{8.0f,7.8f,150,1.36f},{13.0f,10.2f,250,1.65f},{10.5f,8.8f,190,1.55f},{9.5f,8.6f,175,1.45f},{9.0f,8.2f,165,1.40f}}; // 509 + RONNIE58-V58 Spitzen/Beschleunigung je Art 150..250 km/h (Vorlage V58-Paket)
     const float *tune=stolenCarIdx>=0?tune489[trafficCars[stolenCarIdx].kind]:0;
-    float accel=tune?tune[0]:4.2f*kBulliMotorAccel[clampBulliLv(bulliMotorLv)];
+    float accel=tune?tune[0]:7.5f*kBulliMotorAccel[clampBulliLv(bulliMotorLv)]; // RONNIE58-V58 Tempo
     float stop=tune?tune[1]:8.5f, top=tune?ahKmhToMps(tune[2]):bulliTopSpeed();
+    if (bulliCrashDmg > 0.0f) { float cf58 = bulliCrashDmg / 100.0f; top *= (1.0f - 0.5f * cf58); accel *= (1.0f - 0.45f * cf58); if (bulliCrashDmg >= 100.0f) { top = 0.0f; accel = 0.0f; } } // RONNIE58-558f Crash-Schaden bremst, Feuer = Motor aus
     static float reverseDelay489=0;
     if(!brake) reverseDelay489=0;
     if(brake && bulliSpeed>0) {
@@ -25804,7 +25871,7 @@ static void updateBulliDriving(float dt, uint32 buttons, uint32 pressed, float e
     }
     else if(brake && reverseDelay489>0) reverseDelay489-=dt;
     else if(brake && !gas && bulliTank>0) bulliSpeed-=3.5f*dt;
-    else if(gas && !brake && bulliTank>0) bulliSpeed+=accel*dt;
+    else if(gas && !brake && bulliTank>0) { float q558 = top > 0.0f ? fabsf(bulliSpeed) / top : 0.0f; float q2 = q558 * q558; float taper558 = clampf(1.0f - 0.85f * q2 * q2, 0.0f, 1.0f); bulliSpeed += accel * taper558 * dt; } // 558b Gas-Taper q^4 wie Vorlage (Top auf langer Geraden erreichbar)
     else if(bulliSpeed>0) bulliSpeed=clampf(bulliSpeed-1.8f*dt,0,top);
     else bulliSpeed=fminf(0,bulliSpeed+1.8f*dt);
     bulliSpeed=clampf(bulliSpeed,-ahKmhToMps(12),top);
@@ -25812,7 +25879,7 @@ static void updateBulliDriving(float dt, uint32 buttons, uint32 pressed, float e
     if (subStageNow() == 2) steerIn += sinf(gameClock * 0.9f) * 0.18f; // SUBSTANCE: Lenkdrift Stufe 2
     bulliSteer += (steerIn - bulliSteer) * ah423Damp(dt, 7.0f); // 423-FAHRGEFUEHL: Zeitkonstante 1/7 s bleibt
     float sf = fabsf(bulliSpeed);
-    float turnRate = (tune?tune[3]:1.5f) * clampf(sf / 5.0f, 0.0f, 1.0f) / (1.0f + sf * 0.06f); // 351-tempo: Lenkrate bei Tempo gedeckelt (vorher fest 1,5 rad/s)
+    float spdFac558 = clampf(sf / 5.0f, 0.0f, 1.0f); float creep558 = clampf(sf / 1.5f, 0.0f, 1.0f) * 0.4f; if (creep558 > spdFac558) spdFac558 = creep558; float turnTop558 = 1.5f; if (sf > 11.0f) turnTop558 = clampf(16.5f / sf, 0.7f, 1.5f); float turnRate = (tune ? tune[3] / 1.5f : 1.0f) * turnTop558 * spdFac558; // 558b Lenkdecke wie Vorlage: 250 km/h = 0,7 rad/s, Kriechtempo drehbar
     float turn = turnRate * (bulliSpeed >= 0.0f ? 1.0f : -1.0f);
     bulliYaw = wrapYaw(bulliYaw - bulliSteer * turn * dt);
     float bFromX482 = bulliX, bFromY482 = bulliY; // 482-KOLLISION: Schritt fuer Teilschritte unten
@@ -25821,7 +25888,7 @@ static void updateBulliDriving(float dt, uint32 buttons, uint32 pressed, float e
     bulliX += bStepX482;
     bulliY += bStepY482;
     if (sf > 0.3f && bulliTank > 0.0f) {
-        bulliTank -= dt * (0.30f + sf * 0.055f) * bulliFuelMultForLv(bulliTankLv);
+        bulliTank -= dt * (0.30f + sf * 0.030f) * bulliFuelMultForLv(bulliTankLv); // RONNIE58-V58: Verbrauch bei Tempo gedeckelt (vorher x0,055; ersetzt 558b-kubisch der Parallel-Linie)
         if (bulliTank < 0.0f) bulliTank = 0.0f;
     }
     bulliX = clampf(bulliX, kWorldMinX, kWorldMaxX);
@@ -25845,6 +25912,22 @@ static void updateBulliDriving(float dt, uint32 buttons, uint32 pressed, float e
             vehicleSlide482(&curBX482,&curBY482,pBX482,pBY482,bulliYaw);
         }
         bulliX = curBX482; bulliY = curBY482;
+    }
+    { // RONNIE58-558f Crash-Schaden: Soll-Weg vs. Ist-Weg nach der Kollision (Vorlage V58-Paket)
+        if (bulliCrashCd > 0.0f) bulliCrashCd -= dt;
+        float soll58 = sqrtf(bStepX482 * bStepX482 + bStepY482 * bStepY482);
+        float ist58 = sqrtf((bulliX - bFromX482) * (bulliX - bFromX482) + (bulliY - bFromY482) * (bulliY - bFromY482));
+        if (soll58 > 0.05f && sf > 8.0f && bulliCrashCd <= 0.0f && ist58 < soll58 * 0.55f) {
+            int alt58 = bulliCrashDmg >= 100.0f ? 3 : bulliCrashDmg >= 65.0f ? 2 : bulliCrashDmg >= 30.0f ? 1 : 0;
+            bulliCrashDmg += (sf - 8.0f) * 1.1f;
+            if (bulliCrashDmg > 100.0f) bulliCrashDmg = 100.0f;
+            int neu58 = bulliCrashDmg >= 100.0f ? 3 : bulliCrashDmg >= 65.0f ? 2 : bulliCrashDmg >= 30.0f ? 1 : 0;
+            bulliCrashCd = 1.0f;
+            printf("bulli crash dmg=%.0f sf=%.0fkmh\n", (double)bulliCrashDmg, (double)(sf * 3.6f)); fflush(stdout);
+            if (neu58 > alt58 && neu58 == 3) showMsg("AUTO BRENNT!", "SCHADEN 100 - MOTOR AUS", "AN DER TANKSAEULE TANKEN = REPARATUR", "", 255, 120, 60, 3.0f, false);
+            else if (neu58 > alt58 && neu58 == 2) showMsg("AUTO STARK BESCHAEDIGT", "RAUCH AUS DEM MOTOR", "LANGSAMER - AN DER TANKSAEULE REPARIEREN", "", 255, 170, 70, 2.5f, false);
+            else if (neu58 > alt58 && neu58 == 1) showMsg("AUTO BESCHAEDIGT", "KRATZER UND BEULEN", "", "", 255, 200, 90, 2.0f, false);
+        }
     }
     playerX = bulliX; playerY = bulliY; playerYaw = bulliYaw;
     steer509Vis = -bulliSteer * 0.45f; // 509: sichtbare Vorderrad-Lenkung
@@ -31067,15 +31150,17 @@ static bool meshIsBuildingSilhouette(int id) {
 }
 static float viewEye[3], viewFwd[3], viewRight[3], viewUp[3];
 static const float kNearZ = 0.20f; // 475: 5/3 der bisherigen Z16-Aufloesung
-// 475: Fernclip 246 m hinter Cull und Vollnebel.
-static const float kFarZ = 246.0f;
+// 558a/RONNIE58-V58: Fernclip 205 m, Cull 180 m, Vollnebel 140 m.
+static const float kFarZ = 205.0f;
 static const float kFocal = 415.0f;
-// 475: Smoothstep je Ecke, gleiche Tiefengrenzen fuer Haus und Baum.
-static const float kFogStart = 125.0f;
-static const float kFogSpan = 85.0f; // 125 m -> 210 m
+// 558a/RONNIE58-V58 (Hauptgrundlage, ersetzt die Fix3b-Linienwerte): Nebel je Ecke,
+// 80 m -> 140 m Vollnebel (Smoothstep wie V58). Die Sektorfenster-Kante liegt
+// ab ~128 m im dichten Nebel statt im Klaren; 556-Stromlogik bleibt unveraendert.
+static const float kFogStart = 80.0f;
+static const float kFogSpan = 60.0f; // 80 m -> 140 m Vollnebel (RONNIE58-V58)
 static const float kFogMax = 1.0f;
 // Harte Sichtgrenze hinter der Vollnebelzone (siehe oben).
-static const float kCullZ = 224.0f;
+static const float kCullZ = 180.0f;
 // Horizontfarbe: horR/horG/horB oben (Tag-/Nacht-Zyklus je Bild).
 // GS-Z (XYZ2, 32 Bit): PSMZ16 liest die untersten 16 Bit Z[15:0]
 // des Z-Felds (GIF_SET_XYZ legt Z in Bits 32..47 des Paketworts).
@@ -31163,7 +31248,7 @@ static void invBase506(int baseR, int baseG, int baseB, float *ir, float *ig, fl
 static inline float fogFactor(float depth) {
     if (depth <= kFogStart) return 0.0f;
     float f = (depth - kFogStart) * (kFogMax / kFogSpan);
-    return f >= 1.0f ? kFogMax : f*f*(3.0f-2.0f*f);
+    return f >= 1.0f ? kFogMax : f*f*(3.0f-2.0f*f); // RONNIE58-V58: Smoothstep wie V58 (Parallel-Linie linear verworfen)
 }
 // HUD-Text (Steuerpanel + Meldung) erzeugt je Zeichen mehrere
 // Quads; Szene (max. 8192 Dreiecke) plus volles Panel bleiben
@@ -31845,9 +31930,9 @@ static bool cpuBoxVisible(const CpuBox *b) {
     if (vz + r < kNearZ) return false;
     float maxD;
     if (b->pattern==47 || b->pattern==49 || b->pattern==50) maxD = kCullZ; // 553b: 505-Wand/Dach gleiche Sichtweite, keine Platte ohne Waende durch maxD-Cull
-    else if (r < 0.75f)      maxD = (s_qualityLevel >= 2) ? 14.0f : (s_boxBudgetTight ? 20.0f : 32.0f); // 353-sicht
-    else if (r < 1.65f) maxD = (s_qualityLevel >= 2) ? 26.0f : (s_boxBudgetTight ? 36.0f : 54.0f); // 353-sicht
-    else if (r < 3.40f) maxD = (s_qualityLevel >= 2) ? 46.0f : (s_boxBudgetTight ? 64.0f : 88.0f); // 353-sicht
+    else if (r < 0.75f)      maxD = (s_qualityLevel >= 2) ? 110.0f : (s_boxBudgetTight ? 125.0f : 145.0f); // 558a: kein Box-Cull unter der Nebellinie (Vorlage Parallel-Linie)
+    else if (r < 1.65f) maxD = (s_qualityLevel >= 2) ? 130.0f : (s_boxBudgetTight ? 145.0f : 165.0f); // 558a
+    else if (r < 3.40f) maxD = (s_qualityLevel >= 2) ? 145.0f : (s_boxBudgetTight ? 160.0f : 180.0f); // 558a
     else                maxD = kCullZ; // grosse Boxen: erst hinter Vollnebel ausblenden
     if (vz - r > maxD) return false;
     // Einzelner fabsf-Test je Achse statt 4x planeDist()-Switch
@@ -32481,7 +32566,7 @@ struct Irreg505 {
             if(H>0.8f)wallQuad(-len*0.5f,len*0.5f,-0.18f,0.34f,0x675f56,-1,light);
         }else if(topBand553b>-0.10f){ wallQuad(-len*0.5f,len*0.5f,-0.18f,topBand553b,tint,mat,light); wallQuad(-len*0.5f,len*0.5f,topBand553b,top,tintD553b,mat,light); }
         else wallQuad(-len*0.5f,len*0.5f,-0.18f,top,tint,mat,light);
-        if(winBudget505&&dist2<12100.0f&&len>=2.6f&&H>=2.35f){ // Fenster ab Nebelbeginn (110 m) aus
+        if(winBudget505&&dist2<21025.0f&&len>=2.6f&&H>=2.35f){ // 558a: Fenster bis 145 m (90-%-Fog-Linie, Vorlage), Budget-Guard bleibt
             int bays=(int)(len/3.0f);if(bays<1)bays=1;if(bays>5)bays=5;
             float pitch=len/bays;
             int rows=H>5.25f?2:1;
@@ -33224,12 +33309,12 @@ static float meshEffMaxDist(const CpuMeshInst *m, float r) {
     float cap = m->maxDist;
     if (id == MESH_HOUSE_A || id == MESH_HOUSE_B || id == MESH_HOUSE_A_HD || id == MESH_HOUSE_B_HD || id == MESH_BARN || id == MESH_SILO) return kCullZ; // 510e: Hauptpfad bleibt 224 m; Fernhaeuser eigener Durchlauf (emitFarHouses510e)
     if (id == MESH_TREE_OAK || id == MESH_TREE_PINE || id == MESH_TREE_OAK_HD || id == MESH_TREE_PINE_HD) return kCullZ; // 475: Kronen bis hinter den Vollnebel
-    if (id == MESH_CAR_SEDAN || id == MESH_CAR_VAN || id == MESH_CAR_POLICE || id == MESH_CAR_HATCH || id == MESH_CAR_SEDAN_HD || id == MESH_CAR_VAN_HD || id == MESH_CAR_POLICE_HD || id == MESH_CAR_HATCH_HD || id == MESH_TRACTOR || id == MESH_TRAILER) return 198.0f; // 353-sicht
-    if ((id >= MESH_CAR2_KLEIN && id <= MESH_DOOR2_BW_R) || (id >= MESH_CAR2_KLEIN_MID && id <= MESH_CAR2_BW_MID) || (id >= MESH_DOOR2_LIMO_L_PARK && id <= MESH_DOOR2_BW_R_PARK)) return 140.0f; // 509y: Park-Tueren // 509w: Mitte-IDs wie Nah // 509u: Koerper+Teile im Dunst auslaufen (war 198 m, kFogStart 125 m)
-    if (id == MESH_CHAR_FULL) return 168.0f; // 353-sicht
-    if (id == MESH_STREET_LAMP || id == MESH_STREET_SIGN) return 140.0f; // 353-sicht
+    if (id == MESH_CAR_SEDAN || id == MESH_CAR_VAN || id == MESH_CAR_POLICE || id == MESH_CAR_HATCH || id == MESH_CAR_SEDAN_HD || id == MESH_CAR_VAN_HD || id == MESH_CAR_POLICE_HD || id == MESH_CAR_HATCH_HD || id == MESH_TRACTOR || id == MESH_TRAILER) return kCullZ; // 558a (Vorlage Parallel-Linie)
+    if ((id >= MESH_CAR2_KLEIN && id <= MESH_DOOR2_BW_R) || (id >= MESH_CAR2_KLEIN_MID && id <= MESH_CAR2_BW_MID) || (id >= MESH_DOOR2_LIMO_L_PARK && id <= MESH_DOOR2_BW_R_PARK)) return kCullZ; // 558a: Tueren laufen wie der Koerper bis zur Fernkante (Vorlage)
+    if (id == MESH_CHAR_FULL) return kCullZ; // 558a
+    if (id == MESH_STREET_LAMP || id == MESH_STREET_SIGN) return kCullZ; // 558a (Vorlage: Laternen/Schilder voll bis Fernkante)
     (void)r;
-    return cap < 110.0f ? cap : 110.0f; // 353-sicht
+    return cap < 145.0f ? 145.0f : kCullZ; // 558a: Ablage-maxDist deckelt nicht mehr (Vorlage)
 }
 
 static bool cpuMeshVisibleEx(const CpuMeshInst *m, float *outVz, float *outRad) {
@@ -33493,9 +33578,9 @@ static void pakSecCullBuild381(int psx, int psy) { // 381-SEKCULL
     }
 }
 static float pakSecBoxMaxD381(float rmax) { // 381-SEKCULL: Klammern wie cpuBoxVisible
-    if (rmax < 0.75f) return (s_qualityLevel >= 2) ? 14.0f : (s_boxBudgetTight ? 20.0f : 32.0f);
-    if (rmax < 1.65f) return (s_qualityLevel >= 2) ? 26.0f : (s_boxBudgetTight ? 36.0f : 54.0f);
-    if (rmax < 3.40f) return (s_qualityLevel >= 2) ? 46.0f : (s_boxBudgetTight ? 64.0f : 88.0f);
+    if (rmax < 0.75f) return (s_qualityLevel >= 2) ? 110.0f : (s_boxBudgetTight ? 125.0f : 145.0f); // 558a wie cpuBoxVisible
+    if (rmax < 1.65f) return (s_qualityLevel >= 2) ? 130.0f : (s_boxBudgetTight ? 145.0f : 165.0f); // 558a
+    if (rmax < 3.40f) return (s_qualityLevel >= 2) ? 145.0f : (s_boxBudgetTight ? 160.0f : 180.0f); // 558a
     return kCullZ;
 }
 static bool pakSecAabbOut381(const float lo[3], const float hi[3], float rmax, float maxD) { // 381-SEKCULL: true = sicher draussen
@@ -34562,12 +34647,12 @@ static void emitCpuMeshFast(const CpuMeshInst *m, float vz) { // 357-HAUSBELEG
         if (figTex548) { s_figTex548++; if (++s_figQEpoch548 == 0u) { memset(s_figPQ548, 0, sizeof(s_figPQ548)); s_figQEpoch548 = 1u; } } // 548: Stempel sitzen in der PQ-Struktur
     }
     int core493=((unsigned int)m>=(unsigned int)cpuMeshes && (unsigned int)m<(unsigned int)(cpuMeshes+PAK_MESH_WIN_START))?s_meshHouse[m-cpuMeshes]:-1;
-    if(core493>=0 && kVillageBuildings[core493].typ==4 && vz<=224.0f){ // 510c: Kit nur bis 224 m, darueber Silhouette (528b-Hysterese bleibt unten)
-        // 528b: Kit nur bis zur Haus-Volldistanz (46 m wie im Body,
+    if(core493>=0 && kVillageBuildings[core493].typ==4 && vz<=kCullZ){ // 510c/558a: Kit nur bis zur Fernkante, darueber Silhouette (528b-Hysterese bleibt unten)
+        // 528b/558a: Kit nur bis zur Haus-Volldistanz (75 m wie im Body,
         // Q-skaliert, 8-m-Hysterese ueber lodProxy); darueber Body
         // (389-Fernproxy, gleiche Masse) statt Kit-Fassade auf jede
         // Entfernung bis kCullZ. secSt==1 wie im Body nur Proxy.
-        float fullDist528b = 46.0f;
+        float fullDist528b = 75.0f; // 558a wie Body-Vollgrenze
         if (s_qualityLevel == 1) fullDist528b *= 0.70f;
         else if (s_qualityLevel == 2) fullDist528b *= 0.45f;
         else if (s_qualityLevel >= 3) fullDist528b *= 0.30f;
@@ -34621,7 +34706,7 @@ static void emitFarHouses510e() { // 510e: billige Fernstufe 224-300 m, eigener 
         float dx = m->x - viewEye[0], dy = m->y - viewEye[1];
         float dz = (m->z + d->halfZ * m->sz) - viewEye[2];
         float vz = dx * viewFwd[0] + dy * viewFwd[1] + dz * viewFwd[2];
-        float lim510e = (idx >= PAK_MESH_WIN_START) ? 224.0f : 224.0f + r; // lueckenlos Statik: Hauptpfad cullt bei vz-r>224; PAK = Basis-Cull, keine Silhouette
+        float lim510e = (idx >= PAK_MESH_WIN_START) ? kCullZ : kCullZ + r; // 558a: lueckenlos Statik ab neuer Fernkante; PAK = Basis-Cull
         if (vz <= lim510e || vz > 300.0f) continue;
         float vx = dx * viewRight[0] + dy * viewRight[1] + dz * viewRight[2];
         if (fabsf(vx) > vz * 0.85f) continue;
@@ -35560,12 +35645,12 @@ static void emitCpuMeshFastBody(const CpuMeshInst *m, float vz, bool figTex548) 
     // das Flackern und Fragmentieren in der Ferne.
     {
         float fullDist = -1.0f;
-        if (id == MESH_HOUSE_A || id == MESH_HOUSE_B || id == MESH_HOUSE_A_HD || id == MESH_HOUSE_B_HD || id == MESH_BARN || id == MESH_SILO) fullDist = 46.0f; // R16, 353-sicht: 34 m -> 46 m
+        if (id == MESH_HOUSE_A || id == MESH_HOUSE_B || id == MESH_HOUSE_A_HD || id == MESH_HOUSE_B_HD || id == MESH_BARN || id == MESH_SILO) fullDist = 75.0f; // 558a (Vorlage Parallel-Linie, PAK-Dichte angepasst): Vollmodell tiefer in den Nebel
         else if (id == MESH_TREE_OAK || id == MESH_TREE_PINE || id == MESH_TREE_OAK_HD || id == MESH_TREE_PINE_HD
-             || id == MESH_TREE_OAK519 || id == MESH_TREE_BIRCH519 || id == MESH_TREE_PINE519) fullDist = 48.0f; // 519a // 353-sicht: 38 m -> 48 m
-        else if (id == MESH_CAR_SEDAN || id == MESH_CAR_VAN || id == MESH_CAR_POLICE || id == MESH_CAR_HATCH || id == MESH_CAR_SEDAN_HD || id == MESH_CAR_VAN_HD || id == MESH_CAR_POLICE_HD || id == MESH_CAR_HATCH_HD || id == MESH_TRACTOR || id == MESH_TRAILER) fullDist = 52.0f; // 353-sicht: 42 m -> 52 m
-        else if ((id >= MESH_WHEEL2_A && id <= MESH_DOOR2_BW_R) || (id >= MESH_DOOR2_LIMO_L_PARK && id <= MESH_DOOR2_BW_R_PARK)) fullDist = 52.0f; // 509y: Park-Tueren // 509u: Raeder/Tueren eigene Grenze (Sicht folgt Koerper-Proxy per Extras-Kopplung)
-        else if (id == MESH_CHAR_FULL) fullDist = 28.0f; // 353-sicht: 24 m -> 28 m
+             || id == MESH_TREE_OAK519 || id == MESH_TREE_BIRCH519 || id == MESH_TREE_PINE519) fullDist = 75.0f; // 519a // 558a wie Haeuser
+        else if (id == MESH_CAR_SEDAN || id == MESH_CAR_VAN || id == MESH_CAR_POLICE || id == MESH_CAR_HATCH || id == MESH_CAR_SEDAN_HD || id == MESH_CAR_VAN_HD || id == MESH_CAR_POLICE_HD || id == MESH_CAR_HATCH_HD || id == MESH_TRACTOR || id == MESH_TRAILER) fullDist = 80.0f; // 558a wie Haeuser
+        else if ((id >= MESH_WHEEL2_A && id <= MESH_DOOR2_BW_R) || (id >= MESH_DOOR2_LIMO_L_PARK && id <= MESH_DOOR2_BW_R_PARK)) fullDist = 80.0f; // 509y/558a: Raeder/Tueren folgen dem Koerper
+        else if (id == MESH_CHAR_FULL) fullDist = 45.0f; // 558a
         if (fullDist > 0.0f) {
             if (s_qualityLevel == 1) fullDist *= 0.70f;
             else if (s_qualityLevel == 2) fullDist *= 0.45f;
@@ -36754,6 +36839,32 @@ static void emitSignQuads() {
         pushTriViewTex(vv[0], vv[2], vv[3], uvBL, uvTR, uvTL, nv, 255, 255, 255, signTex, 255, 255, 255, (128.0f / 255.0f), (128.0f / 255.0f), (128.0f / 255.0f));
     }
 }
+// 558c: DIN-Ortsschilder emittieren (wie emitSignQuads, eigene Textur).
+static void emitOrts558Quads() {
+    for (int i = 0; i < numOrts558Quads; i++) {
+        const Orts558Quad *sq = &orts558Quads[i];
+        if (interiorCulled(sq->x, sq->y, sq->z, 0.5f)) continue;
+        float ca = cosf(sq->yaw), sa = sinf(sq->yaw);
+        float rx = -sa, ry = ca;
+        float hw = sq->w * 0.5f, hh = sq->h * 0.5f;
+        float wv[4][3];
+        wv[0][0] = sq->x - rx * hw; wv[0][1] = sq->y - ry * hw; wv[0][2] = sq->z - hh;
+        wv[1][0] = sq->x + rx * hw; wv[1][1] = sq->y + ry * hw; wv[1][2] = sq->z - hh;
+        wv[2][0] = sq->x + rx * hw; wv[2][1] = sq->y + ry * hw; wv[2][2] = sq->z + hh;
+        wv[3][0] = sq->x - rx * hw; wv[3][1] = sq->y - ry * hw; wv[3][2] = sq->z + hh;
+        float vv[4][3];
+        for (int k = 0; k < 4; k++) toView(wv[k], vv[k]);
+        float nv[3];
+        nv[0] = ca * viewRight[0] + sa * viewRight[1];
+        nv[1] = ca * viewUp[0] + sa * viewUp[1];
+        nv[2] = ca * viewFwd[0] + sa * viewFwd[1];
+        const float *uv = kOrts558Uv[sq->slot];
+        float uvBL[2] = {uv[0], uv[3]}, uvBR[2] = {uv[2], uv[3]};
+        float uvTR[2] = {uv[2], uv[1]}, uvTL[2] = {uv[0], uv[1]};
+        pushTriViewTex(vv[0], vv[1], vv[2], uvBL, uvBR, uvTR, nv, 255, 255, 255, TEX_ORTS558, 255, 255, 255, (128.0f / 255.0f), (128.0f / 255.0f), (128.0f / 255.0f));
+        pushTriViewTex(vv[0], vv[2], vv[3], uvBL, uvTR, uvTL, nv, 255, 255, 255, TEX_ORTS558, 255, 255, 255, (128.0f / 255.0f), (128.0f / 255.0f), (128.0f / 255.0f));
+    }
+}
 
 // Dreieck mit Farbe und GS-Z je Ecke (IIP=1: GS interpoliert die
 // drei RGBAQ-Werte ueber das Dreieck; XYZ2-Z steuert den HW-Test).
@@ -37675,6 +37786,8 @@ static void tex502RegisterBase(void) {
                       kFigur548Idx, GS_PSM_4, 1); // 548: Figur-Atlas PSMT4 gepinnt (4 Daten- + 1 CLUT-Seite = 5)
     tex502RegisterPal(TEX_SIGN549, 128, 128, (const unsigned char *)kSign549Pal, 256, 3,
                       kSign549Idx, GS_PSM_8, 0); // 549: 2 Bildseiten + CLUT
+    tex502RegisterPal(TEX_ORTS558, 256, 256, (const unsigned char *)kOrts558Pal, 16, 3,
+                      kOrts558Idx, GS_PSM_8, 0); // 558c DIN-Ortsschilder 310/311 (Gelb-Schwarz-Rampe, 33 Seiten unpinned wie SIGN549)
     tex502RegisterPal(TEX_FASSADE553K, 256, 128, (const unsigned char *)kFassade553Pal[0], 256, 3, kFassade553Idx[0], GS_PSM_8, 1); // 553: PAK-Fassade Klinker mit Fensterband, gepinnt
     tex502RegisterPal(TEX_FASSADE553P, 256, 128, (const unsigned char *)kFassade553Pal[1], 256, 3, kFassade553Idx[1], GS_PSM_8, 1); // 553: PAK-Fassade Putz mit Fensterband, gepinnt
 #ifdef ASYLHEIM_FIG550
@@ -38035,28 +38148,80 @@ static void radarProj(float wx, float wy, float *sx, float *sy) {
     *sx = radarClampX(*sx);
     *sy = radarClampY(*sy);
 }
+// 558d (nach Vorlage aus der Parallel-Linie): Clip im gedrehten Raum.
+// Die alte Eck-Klemmung (radarProj) zog ferne Linien/Quads als Schlieren
+// ueber die Karte (Innenstadt); jetzt Sutherland-Hodgman je Flaeche und
+// Liang-Barsky je Strecke ans Panel (+-44 m) VOR der Projektion.
+// radarSin474/radarCos474 setzt drawRadar je Bild vor allen Aufrufen.
+static void radarRot558(float wx, float wy, float *right, float *up) {
+    float dx = wx - playerX, dy = wy - playerY;
+    *right = dx * radarSin474 - dy * radarCos474;
+    *up = dx * radarCos474 + dy * radarSin474;
+}
+static void radarFillPoly558(qword_t **pq, const float corn[4][2], int r, int g, int b) {
+    float pa[12][2], pb[12][2];
+    int na = 4;
+    for (int i = 0; i < 4; i++) radarRot558(corn[i][0], corn[i][1], &pa[i][0], &pa[i][1]);
+    for (int plane = 0; plane < 4 && na > 0; plane++) {
+        int nb = 0;
+        for (int i = 0; i < na; i++) {
+            float cx0 = pa[i][0], cy0 = pa[i][1];
+            float nx0 = pa[(i + 1) % na][0], ny0 = pa[(i + 1) % na][1];
+            float d0 = plane == 0 ? cx0 + 44.0f : plane == 1 ? 44.0f - cx0 : plane == 2 ? cy0 + 44.0f : 44.0f - cy0;
+            float d1 = plane == 0 ? nx0 + 44.0f : plane == 1 ? 44.0f - nx0 : plane == 2 ? ny0 + 44.0f : 44.0f - ny0;
+            bool in0 = d0 >= 0.0f, in1 = d1 >= 0.0f;
+            if (in0) { pb[nb][0] = cx0; pb[nb][1] = cy0; nb++; }
+            if (in0 != in1) {
+                float t = d0 / (d0 - d1);
+                pb[nb][0] = cx0 + (nx0 - cx0) * t; pb[nb][1] = cy0 + (ny0 - cy0) * t; nb++;
+            }
+        }
+        na = nb;
+        memcpy(pa, pb, sizeof(pa));
+    }
+    if (na < 3) return;
+    for (int i = 1; i + 1 < na; i++) {
+        float ax = kRadarCX + pa[0][0] * kRadarScale;
+        float ay = kRadarCY - pa[0][1] * kRadarScale;
+        float bx = kRadarCX + pa[i][0] * kRadarScale;
+        float by = kRadarCY - pa[i][1] * kRadarScale;
+        float cx = kRadarCX + pa[i + 1][0] * kRadarScale;
+        float cy = kRadarCY - pa[i + 1][1] * kRadarScale;
+        emitPacketTri(pq, ax, ay, bx, by, cx, cy, r, g, b);
+    }
+}
 static void radarQuad(qword_t **pq, float x0, float y0, float x1, float y1,
                       int r, int g, int b) {
-    float ax, ay, bx, by, cx, cy, dx, dy;
-    radarProj(x0, y0, &ax, &ay);
-    radarProj(x1, y0, &bx, &by);
-    radarProj(x1, y1, &cx, &cy);
-    radarProj(x0, y1, &dx, &dy);
-    emitPacketTri(pq, ax, ay, bx, by, cx, cy, r, g, b);
-    emitPacketTri(pq, ax, ay, cx, cy, dx, dy, r, g, b);
+    const float corn[4][2] = {{x0, y0}, {x1, y0}, {x1, y1}, {x0, y1}};
+    radarFillPoly558(pq, corn, r, g, b); // 558d geclippt statt Eck-Klemmung
 }
 static void radarLine(qword_t **pq, float x0, float y0, float x1, float y1,
                       int r, int g, int b, float w) {
-    float ax, ay, bx, by;
-    radarProj(x0, y0, &ax, &ay);
-    radarProj(x1, y1, &bx, &by);
-    float dx = bx - ax, dy = by - ay;
-    float len = sqrtf(dx * dx + dy * dy);
+    float rx0, uy0, rx1, uy1;
+    radarRot558(x0, y0, &rx0, &uy0);
+    radarRot558(x1, y1, &rx1, &uy1);
+    float dx = rx1 - rx0, dy = uy1 - uy0, t0 = 0.0f, t1 = 1.0f;
+    const float pp[4] = {-dx, dx, -dy, dy};
+    const float qq[4] = {rx0 + 44.0f, 44.0f - rx0, uy0 + 44.0f, 44.0f - uy0};
+    for (int k = 0; k < 4; k++) {
+        if (pp[k] == 0.0f) { if (qq[k] < 0.0f) return; }
+        else {
+            float t = qq[k] / pp[k];
+            if (pp[k] < 0.0f) { if (t > t1) return; if (t > t0) t0 = t; }
+            else { if (t < t0) return; if (t < t1) t1 = t; }
+        }
+    }
+    float ax = kRadarCX + (rx0 + dx * t0) * kRadarScale;
+    float ay = kRadarCY - (uy0 + dy * t0) * kRadarScale;
+    float bx = kRadarCX + (rx0 + dx * t1) * kRadarScale;
+    float by = kRadarCY - (uy0 + dy * t1) * kRadarScale;
+    float sx2 = bx - ax, sy2 = by - ay;
+    float len = sqrtf(sx2 * sx2 + sy2 * sy2);
     if (len < 0.5f) return;
-    float px = -dy / len * w * 0.5f, py = dx / len * w * 0.5f;
+    float px = -sy2 / len * w * 0.5f, py = sx2 / len * w * 0.5f;
     emitPacketTri(pq, ax + px, ay + py, bx + px, by + py, ax - px, ay - py, r, g, b);
     emitPacketTri(pq, bx + px, by + py, bx - px, by - py, ax - px, ay - py, r, g, b);
-}
+} // 558d: Liang-Barsky im gedrehten Raum wie Vorlage
 static void radarDot(qword_t **pq, float wx, float wy, float size,
                      int r, int g, int b) {
     float sx, sy;
@@ -38070,8 +38235,8 @@ static void radarDot(qword_t **pq, float wx, float wy, float size,
 // (kRadarScale) und per Liang-Barsky ans Panel-Innenrechteck 20..104 x // 480-HUD
 // 344..428 geclippt (um die halbe Strassenbreite eingezogen). Keine
 // erfundenen Strassen; Feldwege/Pfade (Klasse 4/5) nie. Billig: ein
-// sin/cos je Frame, Weltachsen-Vorab-Ablehnung (70 m), hoechstens 24
-// Segmente (48 Dreiecke), Rueckwaerts-Lauf, damit der 387-Anschlussblock
+// sin/cos je Frame, Weltachsen-Vorab-Ablehnung (70 m), hoechstens 40 // 558d
+// Segmente (80 Dreiecke), Rueckwaerts-Lauf, damit der 387-Anschlussblock
 // am Tabellenende nie vom Budget verdraengt wird. Aufruf vor Punkten und
 // Spieler-Dreieck: Strassen verdecken nichts (keine Ueberdeckung).
 #include "p477_map.h"
@@ -38102,7 +38267,7 @@ static int radarOsmRoads444(qword_t **pq) {
     float cyaw444 = cosf(playerYaw);
     int drawn444 = 0;
     StreetIter477 it477(playerX-70,playerY-70,playerX+70,playerY+70);
-    while (drawn444<24) {
+    while (drawn444<40) { // 558d Budget 24->40 (dichte Innenstadt; Vorlage ohne Deckel)
         const OsmRoadSeg *sg=it477.next(); if (!sg) break;
         if (sg->klasse < 0 || sg->klasse > 3) continue;
         if ((sg->x1 < playerX - 70.0f && sg->x2 < playerX - 70.0f) ||
@@ -38200,14 +38365,32 @@ static void drawRadar(qword_t **q) {
     // Markt gruen, Tankstelle gelb, Haeuser grau) + Synagoge violett.
     for (int i = 0; i < kNumVillageBuildings; i++) {
         const VillageBuilding *vb = &kVillageBuildings[i];
-        // Radius 42 Pixel, ein Pixel Reserve vor der exakten Projektion.
-        if (fabsf(vb->x-playerX)*kRadarScale > 43.0f ||
-            fabsf(vb->y-playerY)*kRadarScale > 43.0f) continue;
+        float bdx = vb->x - playerX, bdy = vb->y - playerY;
+        if (bdx * bdx + bdy * bdy > 5625.0f) continue; // 558d: >75 m keine Grundriss-Ueberdeckung der 44er-Karte
+        {   // 558d: Gebaeude-Grundriss geclippt gefuellt (typ7 gedreht wie im Bau; Vorlage Parallel-Linie)
+            float corn[4][2];
+            if (vb->typ == 7) {
+                float cs = cosf(vb->yaw), sn = sinf(vb->yaw);
+                const float ox4[4] = {-0.5f, 0.5f, 0.5f, -0.5f};
+                const float oy4[4] = {-0.5f, -0.5f, 0.5f, -0.5f};
+                for (int k4 = 0; k4 < 4; k4++) {
+                    float lx4 = ox4[k4] * vb->w, ly4 = oy4[k4] * vb->d;
+                    corn[k4][0] = vb->x + lx4 * cs - ly4 * sn;
+                    corn[k4][1] = vb->y + lx4 * sn + ly4 * cs;
+                }
+            } else {
+                corn[0][0] = vb->x - vb->w * 0.5f; corn[0][1] = vb->y - vb->d * 0.5f;
+                corn[1][0] = vb->x + vb->w * 0.5f; corn[1][1] = vb->y - vb->d * 0.5f;
+                corn[2][0] = vb->x + vb->w * 0.5f; corn[2][1] = vb->y + vb->d * 0.5f;
+                corn[3][0] = vb->x - vb->w * 0.5f; corn[3][1] = vb->y + vb->d * 0.5f;
+            }
+            radarFillPoly558(q, corn, 96, 102, 116); // 558d Grundriss grau, Laden-Punkte darueber
+        }
         if (vb->typ == 0) radarDot(q, vb->x, vb->y, 8.0f, 70, 120, 255);
         else if (vb->typ == 1) radarDot(q, vb->x, vb->y, 8.0f, 255, 150, 40);
         else if (vb->typ == 2) radarDot(q, vb->x, vb->y, 8.0f, 70, 210, 100);
         else if (vb->typ == 3) radarDot(q, vb->x, vb->y, 8.0f, 255, 215, 60);
-        else radarDot(q, vb->x, vb->y, 5.0f, 120, 125, 135);
+        else if (fabsf(bdx) * kRadarScale <= 43.0f && fabsf(bdy) * kRadarScale <= 43.0f) radarDot(q, vb->x, vb->y, 5.0f, 120, 125, 135); // 558d: Punkt nur nah, Grundriss traegt fern
     }
     // LAB522 (LAB-b F04): Synagogen-Radarpunkt entfernt (B12/D07 geparkt).
     if (tanzActive) radarDot(q, kTanzX, kTanzY, 9.0f, 255, 205, 90); // Tanz: gold
@@ -40650,6 +40833,7 @@ s_figTex548 = 0; // 548
     }
     effects488();
     emitSignQuads();
+    emitOrts558Quads(); // 558c DIN-Ortsschilder
     fx500ApplyFlashes500();
     unsigned int profMesh1 = cpu_ticks();
     // HW-Z-Buffer: kein Painter-Sortieren mehr (der GS-Test
