@@ -32307,9 +32307,10 @@ struct Irreg505 {
         float z0=b->cen[2]-b->hz;
         gpt(-b->hx,b->hy,z0,A);
         gpt( b->hx,b->hy,z0,B);
-        gpt(0.0f,b->hy,b->cen[2]+b->hz,C);
+        float apexU553c=((int)b->glow-128)*b->hx/127.0f; // 553c: Giebelspitze an der Firstkreuzung (Generator kodiert Offset in glow)
+        gpt(apexU553c,b->hy,b->cen[2]+b->hz,C);
         float tile=texTileWorld[mat];
-        float uvA[2]={-b->hx/tile,-z0/tile},uvB[2]={b->hx/tile,-z0/tile},uvC[2]={0.0f,-(b->cen[2]+b->hz)/tile};
+        float uvA[2]={-b->hx/tile,-z0/tile},uvB[2]={b->hx/tile,-z0/tile},uvC[2]={apexU553c/tile,-(b->cen[2]+b->hz)/tile};
         float p0[3],p1[3],p2[3];toView(A,p0);toView(B,p1);toView(C,p2);
         if((viewOutcode(p0)&viewOutcode(p1)&viewOutcode(p2)))return;
         float n[3]={-p0[0],-p0[1],-p0[2]};
