@@ -394,6 +394,9 @@ static int hpcmSkipBlock(HpcmDec *d) {
 #include "wandbild_pal8_embedded.h" // 539a: Wandbild PAL8 1024x256, affine Rampe (gen_wandbild_pal8.py)
 #include "auto539d_embedded.h" // 539d Fahrzeug-Detailatlas + UVs (gen_auto539d.py)
 #include "figur_atlas548_embedded.h" // 548: Figur-Atlas 128x128 PSMT4 + UVs (gen_figur_atlas548.py)
+#ifdef ASYLHEIM_FIG550
+#include "feat_550.h" // 550: echte Figur (Rocketbox MIT, rigid)
+#endif
 #include "p486_font.h"
 #include "feat_518g2.h" // 518g2 HOOK: Fussgaenger weichen Fahrzeugen aus
 #include "feat_518g1.h" // 518g1 HOOK: Fahrkamera weiches Nachziehen + Orbit
@@ -742,10 +745,19 @@ struct CpuBox {
 enum { TEX_STONE = 0, TEX_PLASTER = 1, TEX_ASPHALT = 2, TEX_WOOD = 3,
        TEX_ROOF = 4, TEX_BRICK = 5, TEX_GRASS = 6, TEX_FLOOR_TILE = 7,
        TEX_HEDGE = 8, TEX_METAL = 9, TEX_SIGN = 10, TEX_WAND = 11,
-       TEX_FONT = 12, TEX_FELT = 13, TEX_GRAVEL = 14, TEX_KSK = 15, TEX_TP = 16, TEX_LEX = 17, TEX_ROAD478 = 18, TEX_FIELD478 = 19, TEX_FX = 20, TEX_LEAF519 = 21, TEX_GRAFFITI535 = 22, TEX_AUTO539 = 23, TEX_FIGUR548 = 24, TEX_SIGN549 = 25, TEX_COUNT = 26 }; // 535 Graffiti-Decal // 519a Blatt-Textur (502-API, ID-unabhaengig) // 500-effekte FX (ID-unabhaengig angehaengt) // 403-belag + 428-logoqualitaet
+       TEX_FONT = 12, TEX_FELT = 13, TEX_GRAVEL = 14, TEX_KSK = 15, TEX_TP = 16, TEX_LEX = 17, TEX_ROAD478 = 18, TEX_FIELD478 = 19, TEX_FX = 20, TEX_LEAF519 = 21, TEX_GRAFFITI535 = 22, TEX_AUTO539 = 23, TEX_FIGUR548 = 24, TEX_SIGN549 = 25
+#ifdef ASYLHEIM_FIG550
+, TEX_FIG550 = 26, TEX_COUNT = 27 };
+#else
+, TEX_COUNT = 26 };
+#endif // 535 Graffiti-Decal // 519a Blatt-Textur (502-API, ID-unabhaengig) // 500-effekte FX (ID-unabhaengig angehaengt) // 403-belag + 428-logoqualitaet
 static const float texTileWorld[TEX_COUNT] = {2.0f, 2.6f, 4.0f, 1.6f,
                                              2.0f, 2.4f, 5.0f, 1.8f, // 390-gras: 5 m teilt 30 m und 250 m ganzzahlig
-                                             2.2f, 2.4f, 1.2f, 4.4f, 1.0f, 1.6f, 4.5f, 1.2f, 1.2f, 1.2f, 9.0f, 4.0f, 1.0f, 1.6f, 3.4f, 1.0f, 3.4f, 1.0f}; // 519a TEX_LEAF519-Kachel 1,6 m // 500 TEX_FX-Kachel // 403-belag + 428: TEX_KSK/TEX_TP wie Schildtafel
+                                             2.2f, 2.4f, 1.2f, 4.4f, 1.0f, 1.6f, 4.5f, 1.2f, 1.2f, 1.2f, 9.0f, 4.0f, 1.0f, 1.6f, 3.4f, 1.0f, 3.4f, 1.0f
+#ifdef ASYLHEIM_FIG550
+, 1.0f
+#endif
+}; // 519a TEX_LEAF519-Kachel 1,6 m // 500 TEX_FX-Kachel // 403-belag + 428: TEX_KSK/TEX_TP wie Schildtafel
 static CpuBox cpuBoxes[MAX_CPU_BOXES] __attribute__((aligned(64))); // Kern + OSM-Aussenring (typ 7/Strassen direkt, ohne Atomics)
 static int numCpuBoxes = 0;
 static int lastCpuBoxIdx = -1;
@@ -833,6 +845,10 @@ static void hausBelegNote357(int bIdx, const char *src, float x, float y) { // 3
 #endif // 372-BELEG
 }
 static int playerMeshIdx = -1;
+#ifdef ASYLHEIM_FIG550
+static float s_fig550Hand[3]; // 550: Spieler-Handanker (Welt) fuer 526a/c
+static bool s_fig550HandOk = false;
+#endif
 static int pistolMesh526 = -1, pistolEgo526 = -1; // 526a: CC0-M1911 (Quaternius Ultimate Guns, CC0 1.0, MESH_PISTOL526) in der Hand
 static int knifeMesh526 = -1, knifeEgo526 = -1; // 526c: CC0-Messer (Quaternius Knife, CC0 1.0, MESH_KNIFE526) in der Hand
 static void posePistol526(); // 526a: 3rd-Person-Pistole an die FK-Spielerhand, Definition unten
@@ -1001,6 +1017,10 @@ static RGBA makeColor(int r, int g, int b) {
     return c;
 }
 
+#ifdef ASYLHEIM_FIG550
+#else
+#line 1003
+#endif
 static void boxAllocFail519Bump(); // 519c: Alloc-Fehler-Zaehler (Definition bei gameClock)
 static bool boxHeapProbe519() { // 519c (W1): gemeinsame 8-KiB-Drucksonde fuer addBoxP + Figuren
     void *p = rwMalloc(8192, MEMDUR_EVENT);
@@ -34685,6 +34705,9 @@ static void posePistol526() {
     Actor481 *a = actor481(playerMeshIdx);
     float hx, hy, hz, foreElev;
     handRightFK526(&mi, a, gaitPoseSwing388, hx, hy, hz, foreElev);
+#ifdef ASYLHEIM_FIG550
+    if (s_fig550HandOk) { hx = s_fig550Hand[0]; hy = s_fig550Hand[1]; hz = s_fig550Hand[2]; foreElev = 0.0f; } // 550: Handknochen der echten Figur
+#endif
     CpuMeshInst &pm = cpuMeshes[pistolMesh526];
     float fwdx = cosf(playerYaw), fwdy = sinf(playerYaw);
     pm.x = hx + fwdx * 0.015f; pm.y = hy + fwdy * 0.015f; pm.z = hz + 0.005f;
@@ -34710,6 +34733,9 @@ static void poseKnife526() {
     Actor481 *a = actor481(playerMeshIdx);
     float hx, hy, hz, foreElev;
     handRightFK526(&mi, a, gaitPoseSwing388, hx, hy, hz, foreElev);
+#ifdef ASYLHEIM_FIG550
+    if (s_fig550HandOk) { hx = s_fig550Hand[0]; hy = s_fig550Hand[1]; hz = s_fig550Hand[2]; foreElev = 0.0f; } // 550: Handknochen der echten Figur
+#endif
     float swingP = 0.0f;
     if (weaponSwingT > 0.0f) {
         swingP = 1.0f - weaponSwingT / 0.32f;
@@ -34770,8 +34796,265 @@ static void vcColors539(CpuTri *ct, const Ps2MeshTri *t, const unsigned char *vc
         }
     }
 }
+#ifdef ASYLHEIM_FIG550
+// 550: echte Figur (Rocketbox MIT, feat_550.h) - Rigid Skinning, ein Knochen
+// je Vertex (dominanter Knochen). Antrieb ueber Actor481 wie der 388-Gang:
+// phase -> Zykluslage, amp -> Stand/Gehen, run -> Gehen/Laufen-Blende.
+// Spieler LOD0 nah (<=8 m, 446 Dreiecke), sonst LOD1 (372). NPCs abgeschaltet
+// (550b-Kostenmessung mit sichtbarem Spieler, s. BERICHT_550b).
+// Liegen/Fallen faellt auf die alte Figur zurueck (Ruckgabe false).
+static void fig550Sample(const short *clip, int frames, float t, int bone,
+                         float pos[3], float quat[4]) {
+    int f0 = (int)floorf(t);
+    float tw = t - (float)f0;
+    f0 %= frames; if (f0 < 0) f0 += frames;
+    int f1 = f0 + 1; if (f1 >= frames) f1 = 0;
+    const short *a = clip + (f0 * FIG550_BONES + bone) * 7;
+    const short *b = clip + (f1 * FIG550_BONES + bone) * 7;
+    pos[0] = (float)a[0] + ((float)b[0] - (float)a[0]) * tw;
+    pos[1] = (float)a[1] + ((float)b[1] - (float)a[1]) * tw;
+    pos[2] = (float)a[2] + ((float)b[2] - (float)a[2]) * tw;
+    float qa[4], qb[4];
+    for (int k = 0; k < 4; k++) {
+        qa[k] = (float)a[3 + k] * (1.0f / 16000.0f);
+        qb[k] = (float)b[3 + k] * (1.0f / 16000.0f);
+    }
+    float dot = qa[0] * qb[0] + qa[1] * qb[1] + qa[2] * qb[2] + qa[3] * qb[3];
+    float s = dot < 0.0f ? -1.0f : 1.0f;
+    for (int k = 0; k < 4; k++) quat[k] = qa[k] + (qb[k] * s - qa[k]) * tw;
+    float ln = sqrtf(quat[0] * quat[0] + quat[1] * quat[1] + quat[2] * quat[2] + quat[3] * quat[3]);
+    if (ln > 1e-6f) { float iv = 1.0f / ln; quat[0] *= iv; quat[1] *= iv; quat[2] *= iv; quat[3] *= iv; }
+}
+static void fig550LocalMat(const float p[3], const float q[4], float m[12]) {
+    float x = q[0], y = q[1], z = q[2], w = q[3];
+    float xx = x * x, yy = y * y, zz = z * z;
+    float xy = x * y, xz = x * z, yz = y * z;
+    float wx = w * x, wy = w * y, wz = w * z;
+    m[0] = 1.0f - 2.0f * (yy + zz); m[1] = 2.0f * (xy - wz);        m[2] = 2.0f * (xz + wy);        m[3] = p[0];
+    m[4] = 2.0f * (xy + wz);        m[5] = 1.0f - 2.0f * (xx + zz); m[6] = 2.0f * (yz - wx);        m[7] = p[1];
+    m[8] = 2.0f * (xz - wy);        m[9] = 2.0f * (yz + wx);        m[10] = 1.0f - 2.0f * (xx + yy); m[11] = p[2];
+}
+static void fig550MulMat(const float A[12], const float B[12], float C[12]) {
+    for (int r = 0; r < 3; r++) {
+        C[r * 4 + 0] = A[r * 4 + 0] * B[0] + A[r * 4 + 1] * B[4] + A[r * 4 + 2] * B[8];
+        C[r * 4 + 1] = A[r * 4 + 0] * B[1] + A[r * 4 + 1] * B[5] + A[r * 4 + 2] * B[9];
+        C[r * 4 + 2] = A[r * 4 + 0] * B[2] + A[r * 4 + 1] * B[6] + A[r * 4 + 2] * B[10];
+        C[r * 4 + 3] = A[r * 4 + 0] * B[3] + A[r * 4 + 1] * B[7] + A[r * 4 + 2] * B[11] + A[r * 4 + 3];
+    }
+}
+static bool emitFig550Hook(const CpuMeshInst *m, float vz) {
+    bool isPlayer = (playerMeshIdx >= 0 && m == &cpuMeshes[playerMeshIdx]);
+    int lod = -1;
+    if (isPlayer) lod = (vz <= 8.0f) ? 0 : 1; // nah LOD0, fern LOD1 (Budget)
+    else return false; // NPCs in LOD1 erst, wenn das Budget reicht (Folgespur)
+    Actor481 *a = actor481((int)(m - cpuMeshes));
+    if (!a) return false;
+    if (a->fall > 0.35f) return false;   // Fallen: alte Figur (Pitch-Fake)
+    if (m->pitch >= 1.30f) return false; // Liegen: poseFigureLie bleibt
+    const short (*verts)[3];
+    const signed char *norms;
+    const unsigned char *bones, *uvs;
+    const unsigned short (*tris)[3];
+    int nv, nt;
+    if (lod == 0) {
+        verts = kFig550Lod0Vert; norms = kFig550Lod0Norm; bones = kFig550Lod0Bone;
+        uvs = kFig550Lod0Uv; tris = kFig550Lod0Tri;
+        nv = FIG550_LOD0_VERTS; nt = FIG550_LOD0_TRIS;
+    } else {
+        verts = kFig550Lod1Vert; norms = kFig550Lod1Norm; bones = kFig550Lod1Bone;
+        uvs = kFig550Lod1Uv; tris = kFig550Lod1Tri;
+        nv = FIG550_LOD1_VERTS; nt = FIG550_LOD1_TRIS;
+    }
+    float amp = a->amp; if (amp < 0.0f) amp = 0.0f; else if (amp > 1.0f) amp = 1.0f;
+    float runF = a->run; if (runF < 0.0f) runF = 0.0f; else if (runF > 1.0f) runF = 1.0f;
+    float wI = 1.0f - amp, wW = amp * (1.0f - runF), wR = amp * runF;
+    float cyc = a->phase * (1.0f / 6.2831853f);
+    float tW = cyc * (float)FIG550_WALK_FRAMES;
+    float tR = cyc * (float)FIG550_RUN_FRAMES;
+    float tI = fmodf(gameClock * 15.0f, (float)FIG550_IDLE_FRAMES);
+    float wmat[FIG550_BONES][12], skin[FIG550_BONES][12];
+    for (int b = 0; b < FIG550_BONES; b++) {
+        float pI[3], qI[4], pW2[3], qW2[4], pR2[3], qR2[4];
+        fig550Sample(kFig550Idle, FIG550_IDLE_FRAMES, tI, b, pI, qI);
+        fig550Sample(kFig550Walk, FIG550_WALK_FRAMES, tW, b, pW2, qW2);
+        fig550Sample(kFig550Run, FIG550_RUN_FRAMES, tR, b, pR2, qR2);
+        float p[3], q[4];
+        for (int k = 0; k < 3; k++) p[k] = pI[k] * wI + pW2[k] * wW + pR2[k] * wR;
+        float sW = (qI[0] * qW2[0] + qI[1] * qW2[1] + qI[2] * qW2[2] + qI[3] * qW2[3]) < 0.0f ? -1.0f : 1.0f;
+        float sR = (qI[0] * qR2[0] + qI[1] * qR2[1] + qI[2] * qR2[2] + qI[3] * qR2[3]) < 0.0f ? -1.0f : 1.0f;
+        for (int k = 0; k < 4; k++) q[k] = qI[k] * wI + qW2[k] * sW * wW + qR2[k] * sR * wR;
+        float qln = sqrtf(q[0] * q[0] + q[1] * q[1] + q[2] * q[2] + q[3] * q[3]);
+        if (qln > 1e-6f) { float iv = 1.0f / qln; q[0] *= iv; q[1] *= iv; q[2] *= iv; q[3] *= iv; }
+        if (b == 0) p[2] += amp * 12.0f * sinf(a->phase * 2.0f); // Gangwippen (Mocap-Wurzel z klemmt)
+        float loc[12];
+        fig550LocalMat(p, q, loc);
+        int par = kFig550Parent[b];
+        if (par >= 0) fig550MulMat(wmat[par], loc, wmat[b]);
+        else for (int k = 0; k < 12; k++) wmat[b][k] = loc[k];
+        fig550MulMat(wmat[b], kFig550BindInv[b], skin[b]);
+    }
+    // Instanz-Trafo wie emitCpuMeshFastBody (Yaw/Pitch/Roll + Skalierung).
+    float R[3][3];
+    {
+        float cy2 = cosf(m->yaw), sy2 = sinf(m->yaw);
+        if (m->pitch == 0.0f && m->roll == 0.0f) {
+            R[0][0] = -sy2; R[0][1] = cy2;  R[0][2] = 0.0f;
+            R[1][0] = cy2;  R[1][1] = sy2;  R[1][2] = 0.0f;
+            R[2][0] = 0.0f; R[2][1] = 0.0f; R[2][2] = 1.0f;
+        } else {
+            float cp = cosf(m->pitch), sp = sinf(m->pitch);
+            float cr = cosf(m->roll), sr = sinf(m->roll);
+            float Pm[3][3] = {{1.0f, 0.0f, 0.0f}, {0.0f, cp, -sp}, {0.0f, sp, cp}};
+            float Qm[3][3] = {{cr, 0.0f, sr}, {0.0f, 1.0f, 0.0f}, {-sr, 0.0f, cr}};
+            float T[3][3];
+            for (int r2 = 0; r2 < 3; r2++)
+                for (int c2 = 0; c2 < 3; c2++)
+                    T[r2][c2] = Qm[r2][0] * Pm[0][c2] + Qm[r2][1] * Pm[1][c2] + Qm[r2][2] * Pm[2][c2];
+            float Ym[3][3] = {{-sy2, cy2, 0.0f}, {cy2, sy2, 0.0f}, {0.0f, 0.0f, 1.0f}};
+            for (int r2 = 0; r2 < 3; r2++)
+                for (int c2 = 0; c2 < 3; c2++)
+                    R[r2][c2] = Ym[r2][0] * T[0][c2] + Ym[r2][1] * T[1][c2] + Ym[r2][2] * T[2][c2];
+        }
+    }
+    float NV[3][3], MV[3][3];
+    const float *vrows[3] = {viewRight, viewUp, viewFwd};
+    float scl[3] = {0.001f * m->sz, 0.001f * m->sy, 0.001f * m->sz}; // x wie CHAR_FULL: sz (kein Squash)
+    for (int r2 = 0; r2 < 3; r2++) {
+        for (int c2 = 0; c2 < 3; c2++) {
+            NV[r2][c2] = vrows[r2][0] * R[0][c2] + vrows[r2][1] * R[1][c2] + vrows[r2][2] * R[2][c2];
+            MV[r2][c2] = NV[r2][c2] * scl[c2];
+        }
+    }
+    float MT[3];
+    { float mp[3] = {m->x, m->y, m->z}; toView(mp, MT); }
+    float tintR = m->tr ? (float)m->tr / 128.0f : 1.0f;
+    float tintG = m->tg ? (float)m->tg / 128.0f : 1.0f;
+    float tintB = m->tb ? (float)m->tb / 128.0f : 1.0f;
+    float scaleR = tintR * dayLightR, scaleG = tintG * dayLightG, scaleB = tintB * dayLightB;
+    float sunK = daySunI * 0.42f;
+    float dwx = viewEye[0] - m->x, dwy = viewEye[1] - m->y, dwz = viewEye[2] - m->z;
+    float eyeLx = (R[0][0] * dwx + R[1][0] * dwy + R[2][0] * dwz) / scl[0];
+    float eyeLy = (R[0][1] * dwx + R[1][1] * dwy + R[2][1] * dwz) / scl[1];
+    float eyeLz = (R[0][2] * dwx + R[1][2] * dwy + R[2][2] * dwz) / scl[2];
+    // Spieler-Handanker (Knochen handR = Index 12 in kFig550Parent-Reihenfolge)
+    // fuer 526a/c: Weltposition des Handgelenks aus derselben FK.
+    if (isPlayer) {
+        float tx = wmat[12][3], ty = wmat[12][7], tz = wmat[12][11];
+        s_fig550Hand[0] = m->x + R[0][0] * tx * scl[0] + R[0][1] * ty * scl[1] + R[0][2] * tz * scl[2];
+        s_fig550Hand[1] = m->y + R[1][0] * tx * scl[0] + R[1][1] * ty * scl[1] + R[1][2] * tz * scl[2];
+        s_fig550Hand[2] = m->z + R[2][0] * tx * scl[0] + R[2][1] * ty * scl[1] + R[2][2] * tz * scl[2];
+        s_fig550HandOk = true;
+    }
+    static float sMod[2048][3], sNormM[2048][3], sView[2048][3];
+    static float sScrX[2048], sScrY[2048], sFogV[2048], sQv[2048], sShade[2048];
+    static int sPx[2048], sPy[2048];
+    static unsigned int sGz[2048];
+    static unsigned char sClip[2048];
+    float zScale = s_gsZScaleCur; int zBias = s_gsZBiasCur;
+    bool anyFog = false;
+    for (int i = 0; i < nv; i++) {
+        const float *S = skin[bones[i]];
+        float bx = (float)verts[i][0], by = (float)verts[i][1], bz = (float)verts[i][2];
+        float mx = S[0] * bx + S[1] * by + S[2] * bz + S[3];
+        float my = S[4] * bx + S[5] * by + S[6] * bz + S[7];
+        float mz = S[8] * bx + S[9] * by + S[10] * bz + S[11];
+        sMod[i][0] = mx; sMod[i][1] = my; sMod[i][2] = mz;
+        float nx0 = (float)norms[i * 3 + 0] * (1.0f / 127.0f); // signed char (i8)
+        float ny0 = (float)norms[i * 3 + 1] * (1.0f / 127.0f);
+        float nz0 = (float)norms[i * 3 + 2] * (1.0f / 127.0f);
+        float knx = S[0] * nx0 + S[1] * ny0 + S[2] * nz0;
+        float kny = S[4] * nx0 + S[5] * ny0 + S[6] * nz0;
+        float knz = S[8] * nx0 + S[9] * ny0 + S[10] * nz0;
+        sNormM[i][0] = knx; sNormM[i][1] = kny; sNormM[i][2] = knz;
+        float wnx = R[0][0] * knx + R[0][1] * kny + R[0][2] * knz;
+        float wny = R[1][0] * knx + R[1][1] * kny + R[1][2] * knz;
+        float wnz = R[2][0] * knx + R[2][1] * kny + R[2][2] * knz;
+        float nd = (wnx * daySunDir[0] + wny * daySunDir[1] + wnz * daySunDir[2]) * (1.0f / 127.0f);
+        if (nd < 0.0f) nd = 0.0f;
+        sShade[i] = dayAmb + sunK * nd;
+        float vx = MT[0] + MV[0][0] * mx + MV[0][1] * my + MV[0][2] * mz;
+        float vy = MT[1] + MV[1][0] * mx + MV[1][1] * my + MV[1][2] * mz;
+        float tvz = MT[2] + MV[2][0] * mx + MV[2][1] * my + MV[2][2] * mz;
+        sView[i][0] = vx; sView[i][1] = vy; sView[i][2] = tvz;
+        uint8 oc = (uint8)viewOutcode(sView[i]);
+        sClip[i] = oc;
+        sQv[i] = 0.0f; sFogV[i] = 0.0f;
+        if (oc == 0) {
+            float invZ = 1.0f / tvz;
+            sScrX[i] = 320.0f + kFocal * vx * invZ;
+            sScrY[i] = 224.0f - kFocal * vy * invZ;
+            sPx[i] = (int)(sScrX[i] * 16.0f + 32768.0f);
+            sPy[i] = (int)(sScrY[i] * 16.0f + 32768.0f);
+            sGz[i] = gsZFromInvZSt524f(invZ, zScale, zBias);
+            sQv[i] = invZ;
+            if (tvz > kFogStart) { sFogV[i] = fogFactor(tvz); anyFog = true; }
+        }
+    }
+    for (int ti = 0; ti < nt; ti++) {
+        int ia = tris[ti][0], ib = tris[ti][1], ic = tris[ti][2];
+        if ((unsigned)ia >= (unsigned)nv || (unsigned)ib >= (unsigned)nv || (unsigned)ic >= (unsigned)nv) continue;
+        float anx = (sNormM[ia][0] + sNormM[ib][0] + sNormM[ic][0]) * (1.0f / 3.0f);
+        float any2 = (sNormM[ia][1] + sNormM[ib][1] + sNormM[ic][1]) * (1.0f / 3.0f);
+        float anz = (sNormM[ia][2] + sNormM[ib][2] + sNormM[ic][2]) * (1.0f / 3.0f);
+        float amx = (sMod[ia][0] + sMod[ib][0] + sMod[ic][0]) * (1.0f / 3.0f);
+        float amy = (sMod[ia][1] + sMod[ib][1] + sMod[ic][1]) * (1.0f / 3.0f);
+        float amz = (sMod[ia][2] + sMod[ib][2] + sMod[ic][2]) * (1.0f / 3.0f);
+        if (anx * (amx - eyeLx) + any2 * (amy - eyeLy) + anz * (amz - eyeLz) >= 0.0f) continue; // Rueckseite
+        uint8 ca = sClip[ia], cb = sClip[ib], cc = sClip[ic];
+        if ((ca & cb & cc) != 0) continue;
+        if ((ca | cb | cc) == 0) {
+            if (numCpuTris >= s_triSoftCap) { droppedCpuTris++; continue; }
+            CpuTri *ct = &cpuTris[numCpuTris++];
+            ct->px[0] = sPx[ia]; ct->py[0] = sPy[ia]; ct->gv[0] = sGz[ia];
+            ct->px[1] = sPx[ib]; ct->py[1] = sPy[ib]; ct->gv[1] = sGz[ib];
+            ct->px[2] = sPx[ic]; ct->py[2] = sPy[ic]; ct->gv[2] = sGz[ic];
+            const int idxs[3] = {ia, ib, ic};
+            for (int k = 0; k < 3; k++) {
+                int vi = idxs[k];
+                float q = sQv[vi];
+                ct->qv[k] = q;
+                ct->stv[k][0] = (float)uvs[vi * 2 + 0] * (1.0f / 256.0f) * q;
+                ct->stv[k][1] = (float)uvs[vi * 2 + 1] * (1.0f / 256.0f) * q;
+                float br = 255.0f * scaleR * sShade[vi];
+                float bg = 255.0f * scaleG * sShade[vi];
+                float bb = 255.0f * scaleB * sShade[vi];
+                if (br > 255.0f) br = 255.0f; if (bg > 255.0f) bg = 255.0f; if (bb > 255.0f) bb = 255.0f;
+                if (anyFog) {
+                    float hz = sFogV[vi];
+                    if (hz > 0.0f) {
+                        float omh = 1.0f - hz;
+                        br = br * omh + horR * hz; bg = bg * omh + horG * hz; bb = bb * omh + horB * hz;
+                    }
+                }
+                ct->cv[k][0] = (uint8)(br * (128.0f / 255.0f));
+                ct->cv[k][1] = (uint8)(bg * (128.0f / 255.0f));
+                ct->cv[k][2] = (uint8)(bb * (128.0f / 255.0f));
+            }
+            ct->tex = TEX_FIG550;
+        } else {
+            float nv2[3];
+            nv2[0] = NV[0][0] * anx + NV[0][1] * any2 + NV[0][2] * anz;
+            nv2[1] = NV[1][0] * anx + NV[1][1] * any2 + NV[1][2] * anz;
+            nv2[2] = NV[2][0] * anx + NV[2][1] * any2 + NV[2][2] * anz;
+            float uvA[2] = {(float)uvs[ia * 2 + 0] * (1.0f / 256.0f), (float)uvs[ia * 2 + 1] * (1.0f / 256.0f)};
+            float uvB[2] = {(float)uvs[ib * 2 + 0] * (1.0f / 256.0f), (float)uvs[ib * 2 + 1] * (1.0f / 256.0f)};
+            float uvC[2] = {(float)uvs[ic * 2 + 0] * (1.0f / 256.0f), (float)uvs[ic * 2 + 1] * (1.0f / 256.0f)};
+            float shAvg = (sShade[ia] + sShade[ib] + sShade[ic]) * (1.0f / 3.0f);
+            int rr = (int)(255.0f * scaleR * shAvg); if (rr > 255) rr = 255; if (rr < 0) rr = 0;
+            int gg = (int)(255.0f * scaleG * shAvg); if (gg > 255) gg = 255; if (gg < 0) gg = 0;
+            int bb2 = (int)(255.0f * scaleB * shAvg); if (bb2 > 255) bb2 = 255; if (bb2 < 0) bb2 = 0;
+            pushTriViewTex(sView[ia], sView[ib], sView[ic], uvA, uvB, uvC, nv2, rr, gg, bb2,
+                           TEX_FIG550, 255, 255, 255, (128.0f / 255.0f), (128.0f / 255.0f), (128.0f / 255.0f));
+        }
+    }
+    return true;
+}
+#endif // ASYLHEIM_FIG550
 static void emitCpuMeshFastBody(const CpuMeshInst *m, float vz, bool figTex548) { // 357-HAUSBELEG: Original-Impl
     int id = m->meshId;
+#ifdef ASYLHEIM_FIG550
+    if (emitFig550Hook(m, vz)) return; // 550: echte Spieler/NPC-Figur (rigid skinning)
+#endif
     // 526y W1: Backface-Culling nur fuer die Ego-Pistole aus (Mesh 83
     // ist ein 13-Teile-Verbund; zwischen Schlitten und Rahmen klaffen
     // Culling-Loecher, Kleinteile stehen als gestrichelte Inseln).
@@ -36941,6 +37224,10 @@ static void tex502RegisterBase(void) {
                       kFigur548Idx, GS_PSM_4, 1); // 548: Figur-Atlas PSMT4 gepinnt (4 Daten- + 1 CLUT-Seite = 5)
     tex502RegisterPal(TEX_SIGN549, 128, 128, (const unsigned char *)kSign549Pal, 256, 3,
                       kSign549Idx, GS_PSM_8, 0); // 549: 2 Bildseiten + CLUT
+#ifdef ASYLHEIM_FIG550
+    tex502RegisterPal(TEX_FIG550, 256, 256, (const unsigned char *)kFig550Pal, 256, 3,
+                      kFig550Idx, GS_PSM_32, 1); // 550b: Figur-Atlas Expand-32 gepinnt (128 Seiten; PSMT8+Bilinear filtert im Index-Raum = Konfetti, s. 539a)
+#endif
 }
 static void tex502Init(unsigned int fbAddrWords) {
     for (int i = 0; i < TEX502_MAXDESC; i++) {

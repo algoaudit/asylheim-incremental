@@ -38,6 +38,10 @@ endif
 ifdef ASYLHEIM_QA546B
 CXXFLAGS += -DASYLHEIM_QA546B=1
 endif
+# 550: echte Figur (nie Ship-Default): ASYLHEIM_FIG550=1 make all
+ifdef ASYLHEIM_FIG550
+CXXFLAGS += -DASYLHEIM_FIG550=1
+endif
 CC       := ee-gcc
 CFLAGS   := -O2 -DLUA_USE_C89=1 -DLUA_USE_APICHECK=0 -fno-common -Wall -Wno-unused-parameter \
             -Ilualib/lua-5.4.7/src \
