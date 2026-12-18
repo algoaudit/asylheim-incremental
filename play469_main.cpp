@@ -3701,6 +3701,7 @@ static float bulliX = kLab522BulliX, bulliY = kLab522BulliY, bulliYaw = kLab522B
 static float bulliTank = 75.0f;
 static float bulliCrashDmg = 0.0f; // RONNIE58-558f Crash-Schaden 0..100 (Vorlage V58-Paket)
 static float bulliCrashCd = 0.0f; // RONNIE58-558f Crash-Sperre (s)
+static float bulliDmgOwn = 0.0f; // 558g Schaden des echten Bulli (Fremdautos fuehren eigenen Schaden in TrafficCar.crashDmg)
 static int bulliFireCpu[2] = {-1, -1}; // RONNIE58-558f Feuer/Rauch-Boxen am Bulli
 static int bulliCargo = 3;
 static bool drivingBulli = false;
@@ -20008,13 +20009,7 @@ static void buildVillage() {
         addMeshInst(MESH_STREET_SIGN, 2.9f, -14.1f, 0.0f, -1.5708f, 1.0f, 1.0f, 0.85f, 150, 160, 170, 58.0f);
         addCollisionBox(2.9f, -14.1f, 0.4f, 0.4f);
         addSignQuad(SIGN549_PARK, 2.9f, -14.13f, 1.55f, 0.88f, 0.47f, -1.5708f); // 549 Parken am Tor
-        // 549: Ortstafeln an den Ortsenden der Hauptstrasse
-        addMeshInst(MESH_STREET_SIGN, -55.0f, -29.05f, 0.0f, 3.14159265f, 1.6f, 1.6f, 1.25f, 128, 128, 128, 58.0f);
-        addSignQuad(SIGN549_ORT, -55.03f, -29.05f, 2.28f, 1.44f, 0.72f, 3.14159265f);
-        addCollisionBox(-55.0f, -29.05f, 0.4f, 0.4f);
-        addMeshInst(MESH_STREET_SIGN, 55.0f, -29.05f, 0.0f, 0.0f, 1.6f, 1.6f, 1.25f, 128, 128, 128, 58.0f);
-        addSignQuad(SIGN549_ORT, 55.03f, -29.05f, 2.28f, 1.44f, 0.72f, 0.0f);
-        addCollisionBox(55.0f, -29.05f, 0.4f, 0.4f);
+        // 549-Ortstafeln entfernt (V60/W1): DIN-Schilder 310/311 von 558 ersetzen sie.
         // 558c DIN-Ortsschilder (nach Vorlage aus der Parallel-Linie):
         // je Tor 310 zur einfahrenden Seite, 311 rueckwaertig, eigene Pfosten.
         addBox(-58.0f, -28.6f, 0.0f, 0.12f, 0.12f, 3.3f, makeColor(92, 96, 100));
@@ -23942,6 +23937,7 @@ struct TrafficCar {
     int wheelIdx[4];           // 509: getrennte Raeder (drehbar)
     int doorIdx[2];            // 509: Vordertueren [0]=links [1]=rechts
     float spinA;               // 509: Rad-Drehwinkel (Summe)
+    float crashDmg;            // 558g Crash-Schaden dieses Fahrzeugs 0..100
     float doorAng[2];          // 509: Tuerwinkel Ist
     float doorTgt[2];          // 509: Tuerwinkel Ziel (rad)
     float doorT509;            // 509: Restzeit Tuer offen (Aussteigen)
@@ -24248,7 +24244,7 @@ static void qa546NextStage() {
         break;
     case 3: // Bankbrief GO_BANK: Bulli auf der Oststrasse, Kurs aufs Bankzentrum (Zone wird durchfahren)
         qa546ForceSprint = false;
-        bulliX = -23.5f; bulliY = -32.0f; bulliYaw = -0.4180f; bulliSpeed = 0.0f; bulliSteer = 0.0f; bulliTank = bulliTankMax(); bulliCrashDmg = 0.0f; // RONNIE58-558f
+        bulliX = -23.5f; bulliY = -32.0f; bulliYaw = -0.4180f; bulliSpeed = 0.0f; bulliSteer = 0.0f; bulliTank = bulliTankMax(); bulliCrashDmg = 0.0f; bulliDmgOwn = 0.0f; // RONNIE58-558f+558g
         bulliSyncMesh();
         drivingBulli = true; // QA-Start im Fahrersitz (DREIECK oeffnet am Bankplatz den 499-Laden, kein Einsteigen)
         qa546Place(bulliX, bulliY, bulliYaw);
@@ -24261,7 +24257,7 @@ static void qa546NextStage() {
                (double)bulliX, (double)bulliY, (double)kDorf394HeimX, (double)kDorf394HeimY);
         break;
     case 4: // RETURN per Auto: Bulli 3,0 m vor dem Heimzentrum auf Kurs, Fahrt laeuft
-        bulliX = -821.41f; bulliY = 545.47f; bulliYaw = 1.7350f; bulliSpeed = 0.0f; bulliSteer = 0.0f; bulliTank = bulliTankMax(); bulliCrashDmg = 0.0f; // RONNIE58-558f
+        bulliX = -821.41f; bulliY = 545.47f; bulliYaw = 1.7350f; bulliSpeed = 0.0f; bulliSteer = 0.0f; bulliTank = bulliTankMax(); bulliCrashDmg = 0.0f; bulliDmgOwn = 0.0f; // RONNIE58-558f+558g
         bulliSyncMesh();
         qa546Place(bulliX, bulliY, bulliYaw);
         printf("qa546b stage=4 return bulli=%.2f,%.2f yaw=%.3f driving=%d stage394=%d\n",
@@ -24524,13 +24520,16 @@ static void stepEntry489(float dt) {
         for(int i=0;i<4;i++) hideCpuBox(c.lights[i]);
     }
     savedBulliX=bulliX; savedBulliY=bulliY; savedBulliYaw=bulliYaw; savedBulliTank=bulliTank;
+    bulliDmgOwn=bulliCrashDmg; // 558g Bulli-Schaden sichern, Fremdauto startet mit eigenem (frisch 0)
     savedRadio489=ahpRadioMode;
     if(!c.stolen) { c.fuel=bulliTankMax(); c.radio=1+c.kind%3; }
     ahpRadioMode=c.radio; pakRadioMode=c.radio; if(c.radio) rebTrigger(c.radio);
     bulliX=playerX=c.x; bulliY=playerY=c.y; bulliYaw=playerYaw=c.angle;
     bulliTank=c.fuel; bulliSpeed=bulliSteer=bulliLook=0; h518g1Reset518(); // 518g1
     c.stolen=1; c.abandonT=0;
+    bulliCrashDmg=c.crashDmg; // 558g
     stolenCarIdx=entering489; entering489=-1; drivingBulli=true;
+    printf("558g stolen enter idx=%d dmg=%.0f\n", stolenCarIdx, (double)bulliCrashDmg); fflush(stdout);
     sfxPlay(SFX_DOOR);
 }
 static void separate489(TrafficCar &c) {
@@ -24550,6 +24549,7 @@ static void parkStolenAtBulli() {
     if (stolenCarIdx < 0 || stolenCarIdx >= numTrafficCars+parkCount489) return;
     TrafficCar *c = &trafficCars[stolenCarIdx];
     c->x = bulliX; c->y = bulliY;
+    c->crashDmg = bulliCrashDmg; // 558g Schaden im Fremdauto lassen
     c->angle=bulliYaw; c->fuel=bulliTank; c->radio=ahpRadioMode;
     ahpRadioMode=savedRadio489; pakRadioMode=0;
     c->dir = cosf(bulliYaw) >= 0.0f ? 1 : -1;
@@ -24558,6 +24558,7 @@ static void parkStolenAtBulli() {
     poseTrafficCar(stolenCarIdx);
     bulliX = savedBulliX; bulliY = savedBulliY; bulliYaw = savedBulliYaw;
     bulliTank = savedBulliTank;
+    bulliCrashDmg = bulliDmgOwn; // 558g eigenen Bulli-Schaden zurueckholen
     bulliSpeed = 0.0f;
     stolenCarIdx = -1;
     if (bulliMeshIdx >= 0 && bulliMeshIdx < numCpuMeshes)
@@ -24804,6 +24805,7 @@ static void updateTrafficWalkers(float dt, float elapsed) {
             float pdx = playerX - c->x, pdy = playerY - c->y;
             if (c->abandonT > 20.0f && pdx * pdx + pdy * pdy > 625.0f) {
                 c->stolen = 0; c->abandonT = 0.0f;
+                c->crashDmg = 0.0f; // 558g frisch respawned = intakt
                 c->dir = 1; c->x = -148.0f; c->y = -32.85f; c->speed = 3.0f;
                 printf("stolen car recovered respawn idx=%d\n", i);
                 fflush(stdout);
@@ -25785,12 +25787,13 @@ static void updateBulliDriving(float dt, uint32 buttons, uint32 pressed, float e
         if (pd<3.8f && notorietyStars && (pressed & (uint32)sk::PADR3)) {
             driveAct560 = true; // 560 F6
             if(!wanted490Repaint()) showMsg("LACKIEREREI","ANHALTEN UND SICHTKONTAKT VERLIEREN","","",255,195,90,2,false);
-        } else if ((pressed & (uint32)sk::PADCROSS) && pd < 3.8f && bulliTank < bulliTankMax() - 0.5f) {
+        } else if ((pressed & (uint32)sk::PADCROSS) && pd < 3.8f && (bulliTank < bulliTankMax() - 0.5f || bulliCrashDmg > 0.0f)) { // 558g Reparatur auch bei vollem Tank
             driveAct560 = true; // 560 F6
             if (geld >= 10) {
                 geld -= 10;
                 bulliTank = bulliTankMax();
                 bulliCrashDmg = 0.0f; // RONNIE58-558f Reparatur beim Volltanken
+                bulliDmgOwn = 0.0f; if (stolenCarIdx >= 0) trafficCars[stolenCarIdx].crashDmg = 0.0f; // 558g
                 sfxPlay(6);
                 showMsg("VOLLTANKT", "SPRIT VOLL - 10 EUR", "", "",
                         120, 255, 140, 2.5f, false);
@@ -25862,7 +25865,7 @@ static void updateBulliDriving(float dt, uint32 buttons, uint32 pressed, float e
     const float *tune=stolenCarIdx>=0?tune489[trafficCars[stolenCarIdx].kind]:0;
     float accel=tune?tune[0]:7.5f*kBulliMotorAccel[clampBulliLv(bulliMotorLv)]; // RONNIE58-V58 Tempo
     float stop=tune?tune[1]:8.5f, top=tune?ahKmhToMps(tune[2]):bulliTopSpeed();
-    if (bulliCrashDmg > 0.0f) { float cf58 = bulliCrashDmg / 100.0f; top *= (1.0f - 0.5f * cf58); accel *= (1.0f - 0.45f * cf58); if (bulliCrashDmg >= 100.0f) { top = 0.0f; accel = 0.0f; } } // RONNIE58-558f Crash-Schaden bremst, Feuer = Motor aus
+    if (bulliCrashDmg > 0.0f) { float cf58 = bulliCrashDmg / 100.0f; top *= (1.0f - 0.5f * cf58); accel *= (1.0f - 0.45f * cf58); if (bulliCrashDmg >= 100.0f) { top = ahKmhToMps(22.0f); } // 558g Notlauf 22 km/h (accel bleibt durch cf58 gedrosselt) } // RONNIE58-558f/558g Crash-Schaden bremst, Feuer + Notlauf
     static float reverseDelay489=0;
     if(!brake) reverseDelay489=0;
     if(brake && bulliSpeed>0) {
@@ -25924,7 +25927,7 @@ static void updateBulliDriving(float dt, uint32 buttons, uint32 pressed, float e
             int neu58 = bulliCrashDmg >= 100.0f ? 3 : bulliCrashDmg >= 65.0f ? 2 : bulliCrashDmg >= 30.0f ? 1 : 0;
             bulliCrashCd = 1.0f;
             printf("bulli crash dmg=%.0f sf=%.0fkmh\n", (double)bulliCrashDmg, (double)(sf * 3.6f)); fflush(stdout);
-            if (neu58 > alt58 && neu58 == 3) showMsg("AUTO BRENNT!", "SCHADEN 100 - MOTOR AUS", "AN DER TANKSAEULE TANKEN = REPARATUR", "", 255, 120, 60, 3.0f, false);
+            if (neu58 > alt58 && neu58 == 3) showMsg("AUTO BRENNT!", "SCHADEN 100 - NOTLAUF 22 KM/H", "AN DER TANKSAEULE TANKEN = REPARATUR", "", 255, 120, 60, 3.0f, false);
             else if (neu58 > alt58 && neu58 == 2) showMsg("AUTO STARK BESCHAEDIGT", "RAUCH AUS DEM MOTOR", "LANGSAMER - AN DER TANKSAEULE REPARIEREN", "", 255, 170, 70, 2.5f, false);
             else if (neu58 > alt58 && neu58 == 1) showMsg("AUTO BESCHAEDIGT", "KRATZER UND BEULEN", "", "", 255, 200, 90, 2.0f, false);
         }
@@ -28730,6 +28733,7 @@ static void updateGame(float dt, float elapsed) {
             audioTone(2);
         } else if (bdx * bdx + bdy * bdy < 12.25f) {
             drivingBulli = true; bulliLook=0; pakRadioMode=ahpRadioMode; h518g1Reset518(); // 518g1 A2: Orbit/Yaw zuruecksetzen
+            bulliCrashDmg = bulliDmgOwn; // 558g
             bulliDoorT509 = 0.55f; // 509: Einstiegstuer (links) schwenkt
             sfxPlay(12);
             if (ahpRadioMode > 0) rebTrigger(ahpRadioMode); // GTA-ACTIVE-HUD-PHOTO HOOK: Banner beim Einsteigen mit aktivem Radio
