@@ -392,6 +392,7 @@ static int hpcmSkipBlock(HpcmDec *d) {
 #endif /* HPC1_H */
 //397-CODEC-END
 #include "wandbild_pal8_embedded.h" // 539a: Wandbild PAL8 1024x256, affine Rampe (gen_wandbild_pal8.py)
+#include "fassade553_embedded.h" // 553: PAK-Fassaden 256x128 PSMT8 (Klinker/Putz, Fensterband+AO)
 #include "auto539d_embedded.h" // 539d Fahrzeug-Detailatlas + UVs (gen_auto539d.py)
 #include "figur_atlas548_embedded.h" // 548: Figur-Atlas 128x128 PSMT4 + UVs (gen_figur_atlas548.py)
 #ifdef ASYLHEIM_FIG550
@@ -745,15 +746,15 @@ struct CpuBox {
 enum { TEX_STONE = 0, TEX_PLASTER = 1, TEX_ASPHALT = 2, TEX_WOOD = 3,
        TEX_ROOF = 4, TEX_BRICK = 5, TEX_GRASS = 6, TEX_FLOOR_TILE = 7,
        TEX_HEDGE = 8, TEX_METAL = 9, TEX_SIGN = 10, TEX_WAND = 11,
-       TEX_FONT = 12, TEX_FELT = 13, TEX_GRAVEL = 14, TEX_KSK = 15, TEX_TP = 16, TEX_LEX = 17, TEX_ROAD478 = 18, TEX_FIELD478 = 19, TEX_FX = 20, TEX_LEAF519 = 21, TEX_GRAFFITI535 = 22, TEX_AUTO539 = 23, TEX_FIGUR548 = 24, TEX_SIGN549 = 25
+       TEX_FONT = 12, TEX_FELT = 13, TEX_GRAVEL = 14, TEX_KSK = 15, TEX_TP = 16, TEX_LEX = 17, TEX_ROAD478 = 18, TEX_FIELD478 = 19, TEX_FX = 20, TEX_LEAF519 = 21, TEX_GRAFFITI535 = 22, TEX_AUTO539 = 23, TEX_FIGUR548 = 24, TEX_SIGN549 = 25, TEX_FASSADE553K = 26, TEX_FASSADE553P = 27
 #ifdef ASYLHEIM_FIG550
-, TEX_FIG550 = 26, TEX_COUNT = 27 };
+, TEX_FIG550 = 28, TEX_COUNT = 29 };
 #else
-, TEX_COUNT = 26 };
+, TEX_COUNT = 28 };
 #endif // 535 Graffiti-Decal // 519a Blatt-Textur (502-API, ID-unabhaengig) // 500-effekte FX (ID-unabhaengig angehaengt) // 403-belag + 428-logoqualitaet
 static const float texTileWorld[TEX_COUNT] = {2.0f, 2.6f, 4.0f, 1.6f,
                                              2.0f, 2.4f, 5.0f, 1.8f, // 390-gras: 5 m teilt 30 m und 250 m ganzzahlig
-                                             2.2f, 2.4f, 1.2f, 4.4f, 1.0f, 1.6f, 4.5f, 1.2f, 1.2f, 1.2f, 9.0f, 4.0f, 1.0f, 1.6f, 3.4f, 1.0f, 3.4f, 1.0f
+                                             2.2f, 2.4f, 1.2f, 4.4f, 1.0f, 1.6f, 4.5f, 1.2f, 1.2f, 1.2f, 9.0f, 4.0f, 1.0f, 1.6f, 3.4f, 1.0f, 3.4f, 1.0f, 3.0f, 3.0f
 #ifdef ASYLHEIM_FIG550
 , 1.0f
 #endif
@@ -1962,6 +1963,8 @@ static void pakLoadSector408(PakSlice408 *sl) { // 408-STREAM: eine Sektion in S
                 b->pattern = pat408;
                 b->colB = pat408 ? makeColor(rgb408[0] * 82 / 100, rgb408[1] * 82 / 100, rgb408[2] * 82 / 100) : b->col;
                 b->texTop = tt408; b->texSide = ts408;
+                if (ts408 == TEX_BRICK) b->texSide = TEX_FASSADE553K; // 553: PAK-Hauswand Klinker -> Fassade mit Fensterband (0 Zusatz-Dreiecke)
+                else if (ts408 == TEX_PLASTER) b->texSide = TEX_FASSADE553P; // 553: PAK-Hauswand Putz -> Fassade mit Fensterband
                 b->hidden = 0; b->glow = glow408;
                 b->rad = sqrtf(half408[0] * half408[0] + half408[1] * half408[1] + half408[2] * half408[2]);
                 if(pat408>=32 && pat408<=46)b->rad+=6; // 493: roof inside 473 staging bounds
@@ -36105,14 +36108,6 @@ static unsigned int join493(int x,int y){
     int h=92-y+(x+y/2<36?16:0)+fold;
     return texPack(h-21,h,h+12);
 }
-// Curved clay pantiles, glazed crest, shadow under lap, eight rows.
-static unsigned int clay493(int x,int y){
-    int a=x&15,b=y&15;
-    int k=(int)(texHash2(x>>4,y>>4,493)%29)-14+(int)(texHash2(x,y,7)%9)-4;
-    k+=b<2?-32:b==15?14:0;
-    k+=a<2?-24:a<7?(a-2)*7-12:19-(a-7)*4;
-    return texPack(150+k,76+k*3/4,54+k/2);
-}
 static void __attribute__((unused)) genTexture(int id, unsigned int *px) {
     // CC0-Texturen (IDs 0..6) expandiert uploadTextures direkt aus
     // kCc0Pal/kCc0Idx; hier nur die verfahrensmaessige Schildtafel.
@@ -36492,10 +36487,9 @@ static const unsigned int tex502Lex476Len = sizeof(tex502Lex476);
 // 476-Filialschrift (nur Verbund), LEX aus RLE (476), FELT
 // prozedural. WAND/Ziel-GS_PSM_8 und CUSTOM(fillFn) s.u.
 static unsigned int join493(int x, int y); // V22 B2: Definition aus atlas493 (493-Hunk vor genTexture)
-static unsigned int clay493(int x, int y);
-static void fillClay493(Tex502Desc *d, unsigned int *px) { // V22 B2: ROOF-Clay-Fill (apply_493:69)
+static void fillClay493(Tex502Desc *d, unsigned int *px) { // 553: Dach=CC0-Zeile 4 (Poly Haven clay_roof_tiles_02)
     (void)d;
-    for (int p = 0; p < 128 * 128; p++) px[p] = clay493(p & 127, p >> 7);
+    for (int p = 0; p < 128 * 128; p++) { const unsigned char *c = kCc0Pal[4][kCc0Idx[4][p]]; px[p] = texPack(c[0], c[1], c[2]); }
 }
 static void tex502FillExpand(Tex502Desc *d, unsigned int *px) {
     const unsigned char *pal, *idx;
@@ -36869,6 +36863,8 @@ static void tex502RegisterBase(void) {
                       kFigur548Idx, GS_PSM_4, 1); // 548: Figur-Atlas PSMT4 gepinnt (4 Daten- + 1 CLUT-Seite = 5)
     tex502RegisterPal(TEX_SIGN549, 128, 128, (const unsigned char *)kSign549Pal, 256, 3,
                       kSign549Idx, GS_PSM_8, 0); // 549: 2 Bildseiten + CLUT
+    tex502RegisterPal(TEX_FASSADE553K, 256, 128, (const unsigned char *)kFassade553Pal[0], 256, 3, kFassade553Idx[0], GS_PSM_8, 1); // 553: PAK-Fassade Klinker mit Fensterband, gepinnt
+    tex502RegisterPal(TEX_FASSADE553P, 256, 128, (const unsigned char *)kFassade553Pal[1], 256, 3, kFassade553Idx[1], GS_PSM_8, 1); // 553: PAK-Fassade Putz mit Fensterband, gepinnt
 #ifdef ASYLHEIM_FIG550
     tex502RegisterPal(TEX_FIG550, 256, 256, (const unsigned char *)kFig550Pal, 256, 3,
                       kFig550Idx, GS_PSM_32, 1); // 550b: Figur-Atlas Expand-32 gepinnt (128 Seiten; PSMT8+Bilinear filtert im Index-Raum = Konfetti, s. 539a)
