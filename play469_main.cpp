@@ -1690,8 +1690,8 @@ static int secStateForSec(int sec, float x, float y, int psx, int psy) {
     float ex = x - playerX, ey = y - playerY;
     if (d == 2) return (ex * ex + ey * ey) < 4096.0f ? 0 : 1; // < 64 m immer voll
     // Achsen-Schnelltest: ferne Boxen ohne Multiplikation als aus.
-    if (ex > 300.0f || ex < -300.0f || ey > 300.0f || ey < -300.0f) return 2;
-    return (ex * ex + ey * ey) < 90000.0f ? 1 : 2; // < 300 m mindestens LOD
+    if (ex > 180.0f || ex < -180.0f || ey > 180.0f || ey < -180.0f) return 2; // RONNIE58-V58
+    return (ex * ex + ey * ey) < 32400.0f ? 1 : 2; // RONNIE58-V58: < 180 m mindestens LOD
 }
 static int secStateFor(float x, float y, int psx, int psy) {
     return secStateForSec(secIndexOf(x, y), x, y, psx, psy);
@@ -31082,17 +31082,17 @@ static bool meshIsBuildingSilhouette(int id) {
 }
 static float viewEye[3], viewFwd[3], viewRight[3], viewUp[3];
 static const float kNearZ = 0.20f; // 475: 5/3 der bisherigen Z16-Aufloesung
-// 558a (nach Vorlage aus der Parallel-Linie): Fernclip 205 m, Cull 190 m, Vollnebel 155 m.
+// 558a/RONNIE58-V58: Fernclip 205 m, Cull 180 m, Vollnebel 140 m.
 static const float kFarZ = 205.0f;
 static const float kFocal = 415.0f;
-// 558a (nach Vorlage aus der Parallel-Linie): linearer Entfernungsnebel je Ecke,
-// 50 m -> 155 m Vollnebel (90-%-Linie 144,5 m). Die Sektorfenster-Kante liegt
+// 558a/RONNIE58-V58 (Hauptgrundlage, ersetzt die Fix3b-Linienwerte): Nebel je Ecke,
+// 80 m -> 140 m Vollnebel (Smoothstep wie V58). Die Sektorfenster-Kante liegt
 // ab ~128 m im dichten Nebel statt im Klaren; 556-Stromlogik bleibt unveraendert.
-static const float kFogStart = 50.0f;
-static const float kFogSpan = 105.0f; // 50 m -> 155 m
+static const float kFogStart = 80.0f;
+static const float kFogSpan = 60.0f; // 80 m -> 140 m Vollnebel (RONNIE58-V58)
 static const float kFogMax = 1.0f;
 // Harte Sichtgrenze hinter der Vollnebelzone (siehe oben).
-static const float kCullZ = 190.0f;
+static const float kCullZ = 180.0f;
 // Horizontfarbe: horR/horG/horB oben (Tag-/Nacht-Zyklus je Bild).
 // GS-Z (XYZ2, 32 Bit): PSMZ16 liest die untersten 16 Bit Z[15:0]
 // des Z-Felds (GIF_SET_XYZ legt Z in Bits 32..47 des Paketworts).
@@ -31180,7 +31180,7 @@ static void invBase506(int baseR, int baseG, int baseB, float *ir, float *ig, fl
 static inline float fogFactor(float depth) {
     if (depth <= kFogStart) return 0.0f;
     float f = (depth - kFogStart) * (kFogMax / kFogSpan);
-    return f >= 1.0f ? kFogMax : f; // 558a linear wie Vorlage
+    return f >= 1.0f ? kFogMax : f*f*(3.0f-2.0f*f); // RONNIE58-V58: Smoothstep wie V58 (Parallel-Linie linear verworfen)
 }
 // HUD-Text (Steuerpanel + Meldung) erzeugt je Zeichen mehrere
 // Quads; Szene (max. 8192 Dreiecke) plus volles Panel bleiben
