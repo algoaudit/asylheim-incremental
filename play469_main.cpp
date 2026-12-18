@@ -32496,7 +32496,10 @@ struct Irreg505 {
         float uv[4][2]={{-b->hx/tile,b->hy/tile},{b->hx/tile,b->hy/tile},
                         {b->hx/tile,-b->hy/tile},{-b->hx/tile,-b->hy/tile}};
         int r,g,bl;shadeCol(tint,light,false,r,g,bl);
-        face4(A,B,C,D,uv,mat,r,g,bl);
+        if((viewEye[0]-A[0])*nx+(viewEye[1]-A[1])*ny+(viewEye[2]-A[2])*nz<=0){ // W7.2: Unterseite umgekehrt (GS-Windung)
+            float uvR[4][2]={{uv[0][0],uv[0][1]},{uv[3][0],uv[3][1]},{uv[2][0],uv[2][1]},{uv[1][0],uv[1][1]}};
+            face4(A,D,C,B,uvR,mat,r,g,bl);
+        }else face4(A,B,C,D,uv,mat,r,g,bl);
         s_triSoftCap=cap;
     }
     void gpt(float u,float deta,float z,float o[3]){ // 553b W7.2: Giebelpunkt (Pattern 50)
@@ -32527,8 +32530,8 @@ struct Irreg505 {
         if((viewOutcode(p0)&viewOutcode(p1)&viewOutcode(p2)))return;
         float n[3]={-p0[0],-p0[1],-p0[2]};
         int cap=s_triSoftCap;s_triSoftCap=kTriBudget;
-        if(innen553c)pushTriViewTex(p1,p0,p2,uvB,uvA,uvC,n,r,g,bl,mat,128,128,128,1.0f,1.0f,1.0f);
-        else pushTriViewTex(p0,p1,p2,uvA,uvB,uvC,n,r,g,bl,mat,128,128,128,1.0f,1.0f,1.0f);
+        pushTriViewTex(p0,p1,p2,uvA,uvB,uvC,n,r,g,bl,mat,128,128,128,1.0f,1.0f,1.0f); // W7.2: beidseitig per Windung
+        pushTriViewTex(p1,p0,p2,uvB,uvA,uvC,n,r,g,bl,mat,128,128,128,1.0f,1.0f,1.0f);
         s_triSoftCap=cap;
     }
 };
