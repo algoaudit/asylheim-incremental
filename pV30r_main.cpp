@@ -30851,15 +30851,17 @@ static bool meshIsBuildingSilhouette(int id) {
 }
 static float viewEye[3], viewFwd[3], viewRight[3], viewUp[3];
 static const float kNearZ = 0.20f; // 475: 5/3 der bisherigen Z16-Aufloesung
-// 475: Fernclip 246 m hinter Cull und Vollnebel.
-static const float kFarZ = 246.0f;
+// 558a (nach Vorlage aus der Parallel-Linie): Fernclip 205 m, Cull 190 m, Vollnebel 155 m.
+static const float kFarZ = 205.0f;
 static const float kFocal = 415.0f;
-// 475: Smoothstep je Ecke, gleiche Tiefengrenzen fuer Haus und Baum.
-static const float kFogStart = 125.0f;
-static const float kFogSpan = 85.0f; // 125 m -> 210 m
+// 558a (nach Vorlage aus der Parallel-Linie): linearer Entfernungsnebel je Ecke,
+// 50 m -> 155 m Vollnebel (90-%-Linie 144,5 m). Die Sektorfenster-Kante liegt
+// ab ~128 m im dichten Nebel statt im Klaren; 556-Stromlogik bleibt unveraendert.
+static const float kFogStart = 50.0f;
+static const float kFogSpan = 105.0f; // 50 m -> 155 m
 static const float kFogMax = 1.0f;
 // Harte Sichtgrenze hinter der Vollnebelzone (siehe oben).
-static const float kCullZ = 224.0f;
+static const float kCullZ = 190.0f;
 // Horizontfarbe: horR/horG/horB oben (Tag-/Nacht-Zyklus je Bild).
 // GS-Z (XYZ2, 32 Bit): PSMZ16 liest die untersten 16 Bit Z[15:0]
 // des Z-Felds (GIF_SET_XYZ legt Z in Bits 32..47 des Paketworts).
@@ -30916,7 +30918,7 @@ static void invBase506(int baseR, int baseG, int baseB, float *ir, float *ig, fl
 static inline float fogFactor(float depth) {
     if (depth <= kFogStart) return 0.0f;
     float f = (depth - kFogStart) * (kFogMax / kFogSpan);
-    return f >= 1.0f ? kFogMax : f*f*(3.0f-2.0f*f);
+    return f >= 1.0f ? kFogMax : f; // 558a linear wie Vorlage
 }
 // HUD-Text (Steuerpanel + Meldung) erzeugt je Zeichen mehrere
 // Quads; Szene (max. 8192 Dreiecke) plus volles Panel bleiben
@@ -31588,9 +31590,9 @@ static bool cpuBoxVisible(const CpuBox *b) {
     if (vz + r < kNearZ) return false;
     float maxD;
     if (b->pattern==47 || b->pattern==49 || b->pattern==50) maxD = kCullZ; // 553b: 505-Wand/Dach gleiche Sichtweite, keine Platte ohne Waende durch maxD-Cull
-    else if (r < 0.75f)      maxD = (s_qualityLevel >= 2) ? 14.0f : (s_boxBudgetTight ? 20.0f : 32.0f); // 353-sicht
-    else if (r < 1.65f) maxD = (s_qualityLevel >= 2) ? 26.0f : (s_boxBudgetTight ? 36.0f : 54.0f); // 353-sicht
-    else if (r < 3.40f) maxD = (s_qualityLevel >= 2) ? 46.0f : (s_boxBudgetTight ? 64.0f : 88.0f); // 353-sicht
+    else if (r < 0.75f)      maxD = (s_qualityLevel >= 2) ? 110.0f : (s_boxBudgetTight ? 125.0f : 145.0f); // 558a: kein Box-Cull unter der Nebellinie (Vorlage Parallel-Linie)
+    else if (r < 1.65f) maxD = (s_qualityLevel >= 2) ? 130.0f : (s_boxBudgetTight ? 145.0f : 165.0f); // 558a
+    else if (r < 3.40f) maxD = (s_qualityLevel >= 2) ? 145.0f : (s_boxBudgetTight ? 160.0f : 180.0f); // 558a
     else                maxD = kCullZ; // grosse Boxen: erst hinter Vollnebel ausblenden
     if (vz - r > maxD) return false;
     // Einzelner fabsf-Test je Achse statt 4x planeDist()-Switch
@@ -32203,7 +32205,7 @@ struct Irreg505 {
             if(H>0.8f)wallQuad(-len*0.5f,len*0.5f,-0.18f,0.34f,0x675f56,-1,light);
         }else if(topBand553b>-0.10f){ wallQuad(-len*0.5f,len*0.5f,-0.18f,topBand553b,tint,mat,light); wallQuad(-len*0.5f,len*0.5f,topBand553b,top,tintD553b,mat,light); }
         else wallQuad(-len*0.5f,len*0.5f,-0.18f,top,tint,mat,light);
-        if(winBudget505&&dist2<12100.0f&&len>=2.6f&&H>=2.35f){ // Fenster ab Nebelbeginn (110 m) aus
+        if(winBudget505&&dist2<21025.0f&&len>=2.6f&&H>=2.35f){ // 558a: Fenster bis 145 m (90-%-Fog-Linie, Vorlage), Budget-Guard bleibt
             int bays=(int)(len/3.0f);if(bays<1)bays=1;if(bays>5)bays=5;
             float pitch=len/bays;
             int rows=H>5.25f?2:1;
@@ -32899,12 +32901,12 @@ static float meshEffMaxDist(const CpuMeshInst *m, float r) {
     float cap = m->maxDist;
     if (id == MESH_HOUSE_A || id == MESH_HOUSE_B || id == MESH_HOUSE_A_HD || id == MESH_HOUSE_B_HD || id == MESH_BARN || id == MESH_SILO) return kCullZ;
     if (id == MESH_TREE_OAK || id == MESH_TREE_PINE || id == MESH_TREE_OAK_HD || id == MESH_TREE_PINE_HD) return kCullZ; // 475: Kronen bis hinter den Vollnebel
-    if (id == MESH_CAR_SEDAN || id == MESH_CAR_VAN || id == MESH_CAR_POLICE || id == MESH_CAR_HATCH || id == MESH_CAR_SEDAN_HD || id == MESH_CAR_VAN_HD || id == MESH_CAR_POLICE_HD || id == MESH_CAR_HATCH_HD || id == MESH_TRACTOR || id == MESH_TRAILER) return 198.0f; // 353-sicht
-    if ((id >= MESH_CAR2_KLEIN && id <= MESH_DOOR2_BW_R) || (id >= MESH_CAR2_KLEIN_MID && id <= MESH_CAR2_BW_MID) || (id >= MESH_DOOR2_LIMO_L_PARK && id <= MESH_DOOR2_BW_R_PARK)) return 140.0f; // 509y: Park-Tueren // 509w: Mitte-IDs wie Nah // 509u: Koerper+Teile im Dunst auslaufen (war 198 m, kFogStart 125 m)
-    if (id == MESH_CHAR_FULL) return 168.0f; // 353-sicht
-    if (id == MESH_STREET_LAMP || id == MESH_STREET_SIGN) return 140.0f; // 353-sicht
+    if (id == MESH_CAR_SEDAN || id == MESH_CAR_VAN || id == MESH_CAR_POLICE || id == MESH_CAR_HATCH || id == MESH_CAR_SEDAN_HD || id == MESH_CAR_VAN_HD || id == MESH_CAR_POLICE_HD || id == MESH_CAR_HATCH_HD || id == MESH_TRACTOR || id == MESH_TRAILER) return kCullZ; // 558a (Vorlage Parallel-Linie)
+    if ((id >= MESH_CAR2_KLEIN && id <= MESH_DOOR2_BW_R) || (id >= MESH_CAR2_KLEIN_MID && id <= MESH_CAR2_BW_MID) || (id >= MESH_DOOR2_LIMO_L_PARK && id <= MESH_DOOR2_BW_R_PARK)) return kCullZ; // 558a: Tueren laufen wie der Koerper bis zur Fernkante (Vorlage)
+    if (id == MESH_CHAR_FULL) return kCullZ; // 558a
+    if (id == MESH_STREET_LAMP || id == MESH_STREET_SIGN) return kCullZ; // 558a (Vorlage: Laternen/Schilder voll bis Fernkante)
     (void)r;
-    return cap < 110.0f ? cap : 110.0f; // 353-sicht
+    return cap < 145.0f ? 145.0f : kCullZ; // 558a: Ablage-maxDist deckelt nicht mehr (Vorlage)
 }
 
 static bool cpuMeshVisibleEx(const CpuMeshInst *m, float *outVz, float *outRad) {
@@ -33168,9 +33170,9 @@ static void pakSecCullBuild381(int psx, int psy) { // 381-SEKCULL
     }
 }
 static float pakSecBoxMaxD381(float rmax) { // 381-SEKCULL: Klammern wie cpuBoxVisible
-    if (rmax < 0.75f) return (s_qualityLevel >= 2) ? 14.0f : (s_boxBudgetTight ? 20.0f : 32.0f);
-    if (rmax < 1.65f) return (s_qualityLevel >= 2) ? 26.0f : (s_boxBudgetTight ? 36.0f : 54.0f);
-    if (rmax < 3.40f) return (s_qualityLevel >= 2) ? 46.0f : (s_boxBudgetTight ? 64.0f : 88.0f);
+    if (rmax < 0.75f) return (s_qualityLevel >= 2) ? 110.0f : (s_boxBudgetTight ? 125.0f : 145.0f); // 558a wie cpuBoxVisible
+    if (rmax < 1.65f) return (s_qualityLevel >= 2) ? 130.0f : (s_boxBudgetTight ? 145.0f : 165.0f); // 558a
+    if (rmax < 3.40f) return (s_qualityLevel >= 2) ? 145.0f : (s_boxBudgetTight ? 160.0f : 180.0f); // 558a
     return kCullZ;
 }
 static bool pakSecAabbOut381(const float lo[3], const float hi[3], float rmax, float maxD) { // 381-SEKCULL: true = sicher draussen
@@ -34235,11 +34237,11 @@ static void emitCpuMeshFast(const CpuMeshInst *m, float vz) { // 357-HAUSBELEG
     }
     int core493=((unsigned int)m>=(unsigned int)cpuMeshes && (unsigned int)m<(unsigned int)(cpuMeshes+PAK_MESH_WIN_START))?s_meshHouse[m-cpuMeshes]:-1;
     if(core493>=0 && kVillageBuildings[core493].typ==4){
-        // 528b: Kit nur bis zur Haus-Volldistanz (46 m wie im Body,
+        // 528b/558a: Kit nur bis zur Haus-Volldistanz (75 m wie im Body,
         // Q-skaliert, 8-m-Hysterese ueber lodProxy); darueber Body
         // (389-Fernproxy, gleiche Masse) statt Kit-Fassade auf jede
         // Entfernung bis kCullZ. secSt==1 wie im Body nur Proxy.
-        float fullDist528b = 46.0f;
+        float fullDist528b = 75.0f; // 558a wie Body-Vollgrenze
         if (s_qualityLevel == 1) fullDist528b *= 0.70f;
         else if (s_qualityLevel == 2) fullDist528b *= 0.45f;
         else if (s_qualityLevel >= 3) fullDist528b *= 0.30f;
@@ -35080,12 +35082,12 @@ static void emitCpuMeshFastBody(const CpuMeshInst *m, float vz, bool figTex548) 
     // das Flackern und Fragmentieren in der Ferne.
     {
         float fullDist = -1.0f;
-        if (id == MESH_HOUSE_A || id == MESH_HOUSE_B || id == MESH_HOUSE_A_HD || id == MESH_HOUSE_B_HD || id == MESH_BARN || id == MESH_SILO) fullDist = 46.0f; // R16, 353-sicht: 34 m -> 46 m
+        if (id == MESH_HOUSE_A || id == MESH_HOUSE_B || id == MESH_HOUSE_A_HD || id == MESH_HOUSE_B_HD || id == MESH_BARN || id == MESH_SILO) fullDist = 75.0f; // 558a (Vorlage Parallel-Linie, PAK-Dichte angepasst): Vollmodell tiefer in den Nebel
         else if (id == MESH_TREE_OAK || id == MESH_TREE_PINE || id == MESH_TREE_OAK_HD || id == MESH_TREE_PINE_HD
-             || id == MESH_TREE_OAK519 || id == MESH_TREE_BIRCH519 || id == MESH_TREE_PINE519) fullDist = 48.0f; // 519a // 353-sicht: 38 m -> 48 m
-        else if (id == MESH_CAR_SEDAN || id == MESH_CAR_VAN || id == MESH_CAR_POLICE || id == MESH_CAR_HATCH || id == MESH_CAR_SEDAN_HD || id == MESH_CAR_VAN_HD || id == MESH_CAR_POLICE_HD || id == MESH_CAR_HATCH_HD || id == MESH_TRACTOR || id == MESH_TRAILER) fullDist = 52.0f; // 353-sicht: 42 m -> 52 m
-        else if ((id >= MESH_WHEEL2_A && id <= MESH_DOOR2_BW_R) || (id >= MESH_DOOR2_LIMO_L_PARK && id <= MESH_DOOR2_BW_R_PARK)) fullDist = 52.0f; // 509y: Park-Tueren // 509u: Raeder/Tueren eigene Grenze (Sicht folgt Koerper-Proxy per Extras-Kopplung)
-        else if (id == MESH_CHAR_FULL) fullDist = 28.0f; // 353-sicht: 24 m -> 28 m
+             || id == MESH_TREE_OAK519 || id == MESH_TREE_BIRCH519 || id == MESH_TREE_PINE519) fullDist = 75.0f; // 519a // 558a wie Haeuser
+        else if (id == MESH_CAR_SEDAN || id == MESH_CAR_VAN || id == MESH_CAR_POLICE || id == MESH_CAR_HATCH || id == MESH_CAR_SEDAN_HD || id == MESH_CAR_VAN_HD || id == MESH_CAR_POLICE_HD || id == MESH_CAR_HATCH_HD || id == MESH_TRACTOR || id == MESH_TRAILER) fullDist = 80.0f; // 558a wie Haeuser
+        else if ((id >= MESH_WHEEL2_A && id <= MESH_DOOR2_BW_R) || (id >= MESH_DOOR2_LIMO_L_PARK && id <= MESH_DOOR2_BW_R_PARK)) fullDist = 80.0f; // 509y/558a: Raeder/Tueren folgen dem Koerper
+        else if (id == MESH_CHAR_FULL) fullDist = 45.0f; // 558a
         if (fullDist > 0.0f) {
             if (s_qualityLevel == 1) fullDist *= 0.70f;
             else if (s_qualityLevel == 2) fullDist *= 0.45f;
