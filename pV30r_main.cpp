@@ -20352,6 +20352,7 @@ struct FrameLab522 {
 // (Ritz-Pose aktiv + wvmRunChecks im Boot-Log).
 static int passNpc535Idx = -1; // 535 W5.2 Pass-Figur (vor buildRoom deklariert)
 static int passProp535[18];    // Bart/Haar/Augen/Pass/Flasche/Schnauzer/Streifen (CpuBox-Idx, -1 = aus)
+static int s_ringBoxLo564 = -1, s_ringBoxHi564 = -1; // 564: Horizont-Ring-Boxen (buildRoom)
 static void buildRoom() {
     BBox bb;
     bb.inf.x = bb.inf.y = bb.inf.z = -1000.0f;
@@ -20404,6 +20405,7 @@ static void buildRoom() {
         for (int gx = 0; gx < 6; gx++)
             addBoxTex(-75.0f + gx * 30.0f, -100.0f + gy * 30.0f, -0.35f,
                       30.0f, 30.0f, 0.2f, makeColor(118, 134, 100), TEX_GRASS, -1);
+    s_ringBoxLo564 = numCpuBoxes; // 564: Horizont-Ring (s. cpuBoxVisible)
     {
         RGBA ringCol = makeColor(96, 124, 118);
         for (int ri = 0; ri < 12; ri++) {
@@ -20416,6 +20418,7 @@ static void buildRoom() {
             addBox(87.5f, -105.0f + (float)ri * 15.0f, -0.15f, 2.5f, 15.0f, rh2, ringCol);
         }
     }
+    s_ringBoxHi564 = numCpuBoxes; // 564: Ende Horizont-Ring
     // LAB522: Hallenboden + Zonenmatten (scene_tweaks lokal) im
     // LAB-Frame; Grasplatte davor (B26) bleibt unveraendert.
     FrameLab522 lab522(kLab522HCx, kLab522HCy, kLab522A);
@@ -31671,6 +31674,7 @@ static void boxSpatialBootHook() {
 static bool hallOccludes478=false;
 static bool cpuBoxVisible(const CpuBox *b) {
     if (b->hidden) return false;
+    if (gPakGeoOk && s_ringBoxHi564 > s_ringBoxLo564 && b >= &cpuBoxes[s_ringBoxLo564] && b < &cpuBoxes[s_ringBoxHi564]) return false; // 564: PAK-Welt laeuft ueber den 180-m-Kernring hinaus; Ringwaende quer ueber Strassen/Felder entfallen (Fallback ohne PAK behaelt den Horizontschluss)
     bool isPlayer554 = false; // 554: Spieler-Boxen nie per Frustum-/Interior-Test verwerfen
     if (playerCpuStart >= 0 && playerCpuCount > 0) {
         const CpuBox *pb0 = &cpuBoxes[playerCpuStart];
