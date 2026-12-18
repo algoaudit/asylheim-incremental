@@ -866,6 +866,7 @@ static void handRightFK526(const CpuMeshInst *mi, const Actor481 *a, float work,
                            float &hx, float &hy, float &hz, float &foreElev); // 526a Definition unten
 #ifdef ASYLHEIM_FIG550
 static bool fig550HandNpc557(int meshIdx, float &hx, float &hy, float &hz); // 557: FIG550-Handanker (Vorframe)
+static bool fig550ForeNpc557(int meshIdx, float &dx, float &dy, float &dz); // 560 557d: Unterarm-Richtung Ellbogen->Hand (Welt)
 #endif
 static Actor481 actors481[96];
 static int actorCount481;
@@ -30527,7 +30528,14 @@ static void updateGame(float dt, float elapsed) {
                     float hx, hy, hz, foreElev;
                     handRightFK526(&mi, aNpc, workNpc, hx, hy, hz, foreElev);
 #ifdef ASYLHEIM_FIG550
-                    { float fx550, fy550, fz550; if (fig550HandNpc557(n->fig.meshIdx, fx550, fy550, fz550)) { hx = fx550; hy = fy550; hz = fz550; } } // 557: Pistole am echten Handgelenk
+                    { float fx550, fy550, fz550, dx550, dy550, dz550; // 560 557d: Pistole an der Faustmitte, Winkel aus dem echten Unterarm
+                      if (fig550HandNpc557(n->fig.meshIdx, fx550, fy550, fz550) && fig550ForeNpc557(n->fig.meshIdx, dx550, dy550, dz550)) {
+                          hx = fx550 + dx550 * 0.075f + fx * 0.010f;
+                          hy = fy550 + dy550 * 0.075f + fy * 0.010f;
+                          hz = fz550 + dz550 * 0.075f;
+                          float fwdC560 = dx550 * fx + dy550 * fy;
+                          foreElev = atan2f(dz550, fwdC560 < 0.31f ? 0.31f : fwdC560); // wie FK: 0 = vorwaerts horizontal, -PI/2 = haengend
+                      } }
 #endif
                     pm.x = hx + fx * 0.015f; pm.y = hy + fy * 0.015f; pm.z = hz + 0.005f;
                     pm.yaw = n->yaw;
@@ -35010,6 +35018,7 @@ static int fig557Variant557(const CpuMeshInst *m) { // 557c: 0=weiblich, 1=Mann 
 }
 static int s_fig550NpcCount557 = 0; // 557: echte NPC-Figuren je Bild (Deckel 2)
 static float s_fig550HandNpc557[96][3];
+static float s_fig550ForeNpc557[96][3]; // 560 557d: Unterarm-Richtung je NPC (Pistolenwinkel)
 static unsigned char s_fig550HandOk557[96];
 static void s_fig550Reset557() { s_fig550NpcCount557 = 0; for (int i = 0; i < 96; i++) s_fig550HandOk557[i] = 0; }
 static bool fig550HandNpc557(int meshIdx, float &hx, float &hy, float &hz) {
@@ -35017,6 +35026,13 @@ static bool fig550HandNpc557(int meshIdx, float &hx, float &hy, float &hz) {
     int slot = cpuMeshes[meshIdx].actor481;
     if (slot <= 0 || slot > 96 || !s_fig550HandOk557[slot - 1]) return false;
     hx = s_fig550HandNpc557[slot - 1][0]; hy = s_fig550HandNpc557[slot - 1][1]; hz = s_fig550HandNpc557[slot - 1][2];
+    return true;
+}
+static bool fig550ForeNpc557(int meshIdx, float &dx, float &dy, float &dz) { // 560 557d
+    if (meshIdx < 0 || meshIdx >= numCpuMeshes) return false;
+    int slot = cpuMeshes[meshIdx].actor481;
+    if (slot <= 0 || slot > 96 || !s_fig550HandOk557[slot - 1]) return false;
+    dx = s_fig550ForeNpc557[slot - 1][0]; dy = s_fig550ForeNpc557[slot - 1][1]; dz = s_fig550ForeNpc557[slot - 1][2];
     return true;
 }
 // 560: Aktions-Overlay fuer die echte Spielerfigur (nur Oberkoerper, Knochen
@@ -35297,6 +35313,19 @@ static bool emitFig550Hook(const CpuMeshInst *m, float vz) {
         s_fig550HandNpc557[slot557][0] = m->x + R[0][0] * tx * scl[0] + R[0][1] * ty * scl[1] + R[0][2] * tz * scl[2];
         s_fig550HandNpc557[slot557][1] = m->y + R[1][0] * tx * scl[0] + R[1][1] * ty * scl[1] + R[1][2] * tz * scl[2];
         s_fig550HandNpc557[slot557][2] = m->z + R[2][0] * tx * scl[0] + R[2][1] * ty * scl[1] + R[2][2] * tz * scl[2];
+        { // 560 557d: Unterarm-Richtung (Ellbogen wmat[11] -> Hand) fuer Pistolenwinkel/-griffmitte
+            float ex = m->x + R[0][0] * wmat[11][3] * scl[0] + R[0][1] * wmat[11][7] * scl[1] + R[0][2] * wmat[11][11] * scl[2];
+            float ey = m->y + R[1][0] * wmat[11][3] * scl[0] + R[1][1] * wmat[11][7] * scl[1] + R[1][2] * wmat[11][11] * scl[2];
+            float ez = m->z + R[2][0] * wmat[11][3] * scl[0] + R[2][1] * wmat[11][7] * scl[1] + R[2][2] * wmat[11][11] * scl[2];
+            float dx557 = s_fig550HandNpc557[slot557][0] - ex;
+            float dy557 = s_fig550HandNpc557[slot557][1] - ey;
+            float dz557 = s_fig550HandNpc557[slot557][2] - ez;
+            float dl557 = sqrtf(dx557 * dx557 + dy557 * dy557 + dz557 * dz557);
+            if (dl557 > 1e-5f) { float iv557 = 1.0f / dl557; dx557 *= iv557; dy557 *= iv557; dz557 *= iv557; }
+            s_fig550ForeNpc557[slot557][0] = dx557;
+            s_fig550ForeNpc557[slot557][1] = dy557;
+            s_fig550ForeNpc557[slot557][2] = dz557;
+        }
         s_fig550HandOk557[slot557] = 1;
     }
     static float sMod[2048][3], sNormM[2048][3], sView[2048][3];
