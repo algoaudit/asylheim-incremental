@@ -3693,6 +3693,9 @@ static int clampBulliLv(int v) { return v < 0 ? 0 : (v > 3 ? 3 : v); }
 // ---- Fahrbarer Heim-Bulli (MESH_CAR_VAN, Incremental-Lieferwagen) ----
 static float bulliX = kLab522BulliX, bulliY = kLab522BulliY, bulliYaw = kLab522BulliYaw, bulliSpeed = 0.0f; // LAB522 E01
 static float bulliTank = 75.0f;
+static float bulliCrashDmg = 0.0f; // RONNIE58-558f Crash-Schaden 0..100 (Vorlage V58-Paket)
+static float bulliCrashCd = 0.0f; // RONNIE58-558f Crash-Sperre (s)
+static int bulliFireCpu[2] = {-1, -1}; // RONNIE58-558f Feuer/Rauch-Boxen am Bulli
 static int bulliCargo = 3;
 static bool drivingBulli = false;
 // Fahrzeugdiebstahl: Beim Klauen werden Bulli-Stand/-Tank gesichert,
@@ -20835,6 +20838,10 @@ static void buildRoom() {
                 bulliBlink509[wi509] = appendCpuBox(cenB0, axB0, axB1, axB2, 0.07f, 0.04f, 0.07f, 0.0f, makeColor(110, 75, 28));
                 if (bulliBlink509[wi509] >= 0) cpuBoxes[bulliBlink509[wi509]].glow = 1;
             }
+            for (int fi58 = 0; fi58 < 2; fi58++) { // RONNIE58-558f Feuer/Rauch-Boxen an der Bulli-Front
+                bulliFireCpu[fi58] = appendCpuBox(cenB0, axB0, axB1, axB2, 0.30f, 0.22f, 0.35f, 0.0f, makeColor(255, 110, 30));
+                if (bulliFireCpu[fi58] >= 0) cpuBoxes[bulliFireCpu[fi58]].glow = 1;
+            }
         }
         lab522.box(-7.4f, -17.5f, 0, 0.1f, 0.1f, 1.3f, darkMetal, -1, -1, 0, darkMetal, 0); // LAB522 E05 am E01-Stand
         lab522.box(-5.6f, -17.5f, 0, 0.1f, 0.1f, 1.3f, darkMetal, -1, -1, 0, darkMetal, 0);
@@ -24590,6 +24597,10 @@ static void updateTrafficWalkers(float dt, float elapsed) {
     for (int i = 0; i < numTrafficCars; i++) {
         TrafficCar *c = &trafficCars[i];
         if(i==entering489) continue;
+        if (!c->stolen && !(i == 3 && notorietyStars >= 2)) { // RONNIE58-558f Auto-Sektionssperre: KI-Verkehr >180 m pausiert (Pose laeuft weiter)
+            float sdx58 = playerX - c->x, sdy58 = playerY - c->y;
+            if (sdx58 * sdx58 + sdy58 * sdy58 > 32400.0f) continue;
+        }
         if (c->honkCd > 0.0f) c->honkCd -= dt;
         if (c->stolen) {
             // Geklaut: kein KI-Verkehr. Faellt der Spieler in dem
@@ -25452,6 +25463,18 @@ static void bulliSyncMesh() {
         if (bulliBlink509[1] >= 0) cpuBoxes[bulliBlink509[1]].col = (showLights && drivingBulli && steer509Vis > 0.08f && bph509) ? makeColor(255, 170, 40) : makeColor(110, 75, 28);
         if (bulliLightCpu[2] >= 0) cpuBoxes[bulliLightCpu[2]].col = (showLights && brake509Light > 0.5f) ? makeColor(255, 45, 35) : makeColor(210, 40, 40);
         if (bulliLightCpu[3] >= 0) cpuBoxes[bulliLightCpu[3]].col = (showLights && brake509Light > 0.5f) ? makeColor(255, 45, 35) : makeColor(210, 40, 40);
+        { // RONNIE58-558f Feuer (ab 100) / Rauch (ab 65): Boxen an der Front, Flackern ueber gameClock
+            bool feuer58 = (showLights || drivingBulli) && bulliCrashDmg >= 100.0f;
+            bool rauch58 = (showLights || drivingBulli) && bulliCrashDmg >= 65.0f && bulliCrashDmg < 100.0f;
+            float fl58 = 0.75f + 0.25f * sinf(gameClock * 23.0f);
+            for (int fi58 = 0; fi58 < 2; fi58++) {
+                if (bulliFireCpu[fi58] < 0) continue;
+                float seit58 = fi58 ? 0.55f : -0.55f;
+                poseWeaponBox(bulliFireCpu[fi58], bulliX + fx * 1.9f + rx * seit58, bulliY + fy * 1.9f + ry * seit58, 1.05f, bulliYaw, feuer58 ? 0.30f * fl58 + 0.12f : 0.24f, 0.22f, feuer58 ? 0.35f : 0.28f, feuer58 || rauch58);
+                cpuBoxes[bulliFireCpu[fi58]].col = feuer58 ? makeColor(255, 105, 25) : makeColor(70, 68, 66);
+                cpuBoxes[bulliFireCpu[fi58]].glow = feuer58 ? 1 : 0;
+            }
+        }
     }
 }
 // Kofferraum am Heim-Parkplatz auf einmal abladen (Sammelbonus je Kiste).
@@ -25570,6 +25593,7 @@ static void updateBulliDriving(float dt, uint32 buttons, uint32 pressed, float e
             if (geld >= 10) {
                 geld -= 10;
                 bulliTank = bulliTankMax();
+                bulliCrashDmg = 0.0f; // RONNIE58-558f Reparatur beim Volltanken
                 sfxPlay(6);
                 showMsg("VOLLTANKT", "SPRIT VOLL - 10 EUR", "", "",
                         120, 255, 140, 2.5f, false);
@@ -25640,6 +25664,7 @@ static void updateBulliDriving(float dt, uint32 buttons, uint32 pressed, float e
     const float *tune=stolenCarIdx>=0?tune489[trafficCars[stolenCarIdx].kind]:0;
     float accel=tune?tune[0]:7.5f*kBulliMotorAccel[clampBulliLv(bulliMotorLv)]; // RONNIE58-V58 Tempo
     float stop=tune?tune[1]:8.5f, top=tune?ahKmhToMps(tune[2]):bulliTopSpeed();
+    if (bulliCrashDmg > 0.0f) { float cf58 = bulliCrashDmg / 100.0f; top *= (1.0f - 0.5f * cf58); accel *= (1.0f - 0.45f * cf58); if (bulliCrashDmg >= 100.0f) { top = 0.0f; accel = 0.0f; } } // RONNIE58-558f Crash-Schaden bremst, Feuer = Motor aus
     static float reverseDelay489=0;
     if(!brake) reverseDelay489=0;
     if(brake && bulliSpeed>0) {
@@ -25689,6 +25714,22 @@ static void updateBulliDriving(float dt, uint32 buttons, uint32 pressed, float e
             vehicleSlide482(&curBX482,&curBY482,pBX482,pBY482,bulliYaw);
         }
         bulliX = curBX482; bulliY = curBY482;
+    }
+    { // RONNIE58-558f Crash-Schaden: Soll-Weg vs. Ist-Weg nach der Kollision (Vorlage V58-Paket)
+        if (bulliCrashCd > 0.0f) bulliCrashCd -= dt;
+        float soll58 = sqrtf(bStepX482 * bStepX482 + bStepY482 * bStepY482);
+        float ist58 = sqrtf((bulliX - bFromX482) * (bulliX - bFromX482) + (bulliY - bFromY482) * (bulliY - bFromY482));
+        if (soll58 > 0.05f && sf > 8.0f && bulliCrashCd <= 0.0f && ist58 < soll58 * 0.55f) {
+            int alt58 = bulliCrashDmg >= 100.0f ? 3 : bulliCrashDmg >= 65.0f ? 2 : bulliCrashDmg >= 30.0f ? 1 : 0;
+            bulliCrashDmg += (sf - 8.0f) * 1.1f;
+            if (bulliCrashDmg > 100.0f) bulliCrashDmg = 100.0f;
+            int neu58 = bulliCrashDmg >= 100.0f ? 3 : bulliCrashDmg >= 65.0f ? 2 : bulliCrashDmg >= 30.0f ? 1 : 0;
+            bulliCrashCd = 1.0f;
+            printf("bulli crash dmg=%.0f sf=%.0fkmh\n", (double)bulliCrashDmg, (double)(sf * 3.6f)); fflush(stdout);
+            if (neu58 > alt58 && neu58 == 3) showMsg("AUTO BRENNT!", "SCHADEN 100 - MOTOR AUS", "AN DER TANKSAEULE TANKEN = REPARATUR", "", 255, 120, 60, 3.0f, false);
+            else if (neu58 > alt58 && neu58 == 2) showMsg("AUTO STARK BESCHAEDIGT", "RAUCH AUS DEM MOTOR", "LANGSAMER - AN DER TANKSAEULE REPARIEREN", "", 255, 170, 70, 2.5f, false);
+            else if (neu58 > alt58 && neu58 == 1) showMsg("AUTO BESCHAEDIGT", "KRATZER UND BEULEN", "", "", 255, 200, 90, 2.0f, false);
+        }
     }
     playerX = bulliX; playerY = bulliY; playerYaw = bulliYaw;
     steer509Vis = -bulliSteer * 0.45f; // 509: sichtbare Vorderrad-Lenkung
