@@ -20450,6 +20450,7 @@ struct FrameLab522 {
 // (Ritz-Pose aktiv + wvmRunChecks im Boot-Log).
 static int passNpc535Idx = -1; // 535 W5.2 Pass-Figur (vor buildRoom deklariert)
 static int passProp535[18];    // Bart/Haar/Augen/Pass/Flasche/Schnauzer/Streifen (CpuBox-Idx, -1 = aus)
+static int s_ringBoxLo564 = -1, s_ringBoxHi564 = -1; // 564: Horizont-Ring-Boxen (buildRoom)
 static void buildRoom() {
     BBox bb;
     bb.inf.x = bb.inf.y = bb.inf.z = -1000.0f;
@@ -20502,6 +20503,7 @@ static void buildRoom() {
         for (int gx = 0; gx < 6; gx++)
             addBoxTex(-75.0f + gx * 30.0f, -100.0f + gy * 30.0f, -0.35f,
                       30.0f, 30.0f, 0.2f, makeColor(118, 134, 100), TEX_GRASS, -1);
+    s_ringBoxLo564 = numCpuBoxes; // 564: Horizont-Ring (s. cpuBoxVisible)
     {
         RGBA ringCol = makeColor(96, 124, 118);
         for (int ri = 0; ri < 12; ri++) {
@@ -20514,6 +20516,7 @@ static void buildRoom() {
             addBox(87.5f, -105.0f + (float)ri * 15.0f, -0.15f, 2.5f, 15.0f, rh2, ringCol);
         }
     }
+    s_ringBoxHi564 = numCpuBoxes; // 564: Ende Horizont-Ring
     // LAB522: Hallenboden + Zonenmatten (scene_tweaks lokal) im
     // LAB-Frame; Grasplatte davor (B26) bleibt unveraendert.
     FrameLab522 lab522(kLab522HCx, kLab522HCy, kLab522A);
@@ -31537,9 +31540,9 @@ static void pushTriViewTex(const float a[3], const float b[3], const float c[3],
                     mg = (int)(mg + (128.0f - (float)mg) * lift + 0.5f);
                     mb = (int)(mb + (128.0f - (float)mb) * lift + 0.5f);
                 }
-                t->cv[k][0] = (uint8)(mr < 20 ? 20 : (mr > 160 ? 160 : mr));
-                t->cv[k][1] = (uint8)(mg < 20 ? 20 : (mg > 160 ? 160 : mg));
-                t->cv[k][2] = (uint8)(mb < 20 ? 20 : (mb > 160 ? 160 : mb));
+                t->cv[k][0] = (uint8)(mr < 20 ? 20 : (mr > 255 ? 255 : mr)); // 564: Vollnebel = Horizontfarbe statt Texel x1,25-Klemme
+                t->cv[k][1] = (uint8)(mg < 20 ? 20 : (mg > 255 ? 255 : mg));
+                t->cv[k][2] = (uint8)(mb < 20 ? 20 : (mb > 255 ? 255 : mb));
             }
             if (tex==TEX_GRASS) meadow478(t->cv[k],vs[k]);
             t->gv[k] = gsZFromInvZSt524f(q, zScale524f, zBias524f);
@@ -31901,6 +31904,7 @@ static void boxSpatialBootHook() {
 static bool hallOccludes478=false;
 static bool cpuBoxVisible(const CpuBox *b) {
     if (b->hidden) return false;
+    if (gPakGeoOk && s_ringBoxHi564 > s_ringBoxLo564 && b >= &cpuBoxes[s_ringBoxLo564] && b < &cpuBoxes[s_ringBoxHi564]) return false; // 564: PAK-Welt laeuft ueber den 180-m-Kernring hinaus; Ringwaende quer ueber Strassen/Felder entfallen (Fallback ohne PAK behaelt den Horizontschluss)
     bool isPlayer554 = false; // 554: Spieler-Boxen nie per Frustum-/Interior-Test verwerfen
     if (playerCpuStart >= 0 && playerCpuCount > 0) {
         const CpuBox *pb0 = &cpuBoxes[playerCpuStart];
@@ -32069,9 +32073,9 @@ static void emitBoxTexQuad456Q(const float *c0, const float *c1,
                 mg = (int)(mg + (128.0f - (float)mg) * lift + 0.5f);
                 mb = (int)(mb + (128.0f - (float)mb) * lift + 0.5f);
             }
-            ccv[k][0] = (uint8)(mr < 20 ? 20 : (mr > 160 ? 160 : mr));
-            ccv[k][1] = (uint8)(mg < 20 ? 20 : (mg > 160 ? 160 : mg));
-            ccv[k][2] = (uint8)(mb < 20 ? 20 : (mb > 160 ? 160 : mb));
+            ccv[k][0] = (uint8)(mr < 20 ? 20 : (mr > 255 ? 255 : mr)); // 564: s. pushTriViewTex
+            ccv[k][1] = (uint8)(mg < 20 ? 20 : (mg > 255 ? 255 : mg));
+            ccv[k][2] = (uint8)(mb < 20 ? 20 : (mb > 255 ? 255 : mb));
         }
     }
     const int triIdx[2][3] = {{0, 1, 2}, {0, 2, 3}};
