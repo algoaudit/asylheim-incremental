@@ -1886,6 +1886,9 @@ static PakSecMesh381 nextMesh473[PAK_SEC_E381];
 static signed char nextBE473[PAK408_WIN_BOXES], nextME473[PAK408_WIN_MESHES];
 static int wake473=-1;
 static volatile int state473; // 0 idle, 1 running, 2 yielded, 3 ready, 4 discarded
+static volatile unsigned wkY473; // 556 Ortung: kumulative Worker-Abgaben (budget473)
+static unsigned f3w473, f3r473, rnW473, rnR473; // 556 Ortung: fld3/Renders nach Worker-Zustand
+static unsigned latDisp473, latN473, latMax473; static unsigned long long latTicks473; // 556: Dispatch->Publish-Latenz
 static volatile bool cancel473;
 static bool sync473, bad473;
 static volatile unsigned gen473; // V22 R1-H04: Worker-Generationszaehler
@@ -1894,7 +1897,7 @@ static void fence473() { __asm__ volatile ("sync" ::: "memory"); }
 static void budget473() {
     if (sync473 || cancel473 || cpu_ticks()-slice473 < 176947u) return; // 0.60 ms at 294.912 MHz
     s_pakTicks408+=cpu_ticks()-slice473;
-    fence473(); state473=2;
+    fence473(); state473=2; ++wkY473; // 556 Ortung
     WaitSema(wake473);
     slice473=cpu_ticks();
     ++s_pakSteps408;
@@ -2625,7 +2628,8 @@ static void publish473() {
         if (!m408->hidden && (m408->meshId == MESH_TREE_OAK_HD || m408->meshId == MESH_TREE_PINE_HD)) tree383PakColAppend(m408->x, m408->y); // 408-STREAM + LAB522 K03
     }
     gPakWallLoad383 = false; // 408-STREAM: Ladephase beendet (wie Frischladung)
-    printf("pak section load %d,%d %.2f ms\n",s_pakTgtX408,s_pakTgtY408,s_pakTicks408/294912.0f); fflush(stdout); // V22 R1-H11
+    { unsigned int lt473x = latDisp473 ? (cpu_ticks()-latDisp473) : 0; if (lt473x) { ++latN473; latTicks473 += lt473x; if (lt473x > latMax473) latMax473 = lt473x; latDisp473 = 0; } } // 556 Latenz
+    printf("pak section load %d,%d %.2f ms disc=%d\n",s_pakTgtX408,s_pakTgtY408,s_pakTicks408/294912.0f,s_pakDiscSecs408); fflush(stdout); // V22 R1-H11, 556 disc
     index482(1,gPakBoxHi,meshSlot); // 496: Index von 482 am Publish-Punkt neu aufbauen
     s_pakLiveOk408 = 1; // 408-STREAM
 }
@@ -2709,7 +2713,7 @@ static bool stream473(bool force,int x,int y) {
             if (state473==2) { state473=1; SignalSema(wake473); }
             else RotateThreadReadyQueue(0);
         }
-        state473=0; cancel473=false; sync473=true;
+        state473=0; cancel473=false; sync473=true; latDisp473=0; // 556
         prepare473(x,y); sync473=false;
         if (bad473) return false;
         publish473(); return true;
@@ -2725,7 +2729,7 @@ static bool stream473(bool force,int x,int y) {
     if (status==0 && (crossing || predict) && !(tx==badTx473 && ty==badTy473 && cpu_ticks()-badTick473 < 589824u)) { // V22 R1-H05 Backoff ~2s
         s_pakTgtX408=tx; s_pakTgtY408=ty; cancel473=false;
         ++gen473; // V22 R1-H04
-        fence473(); state473=1; SignalSema(wake473);
+        latDisp473=cpu_ticks(); fence473(); state473=1; SignalSema(wake473); // 556 Latenz
     } else if (status==1 || status==2) {
         if (!same && (crossing || predict)) cancel473=true;
         if (status==2) { state473=1; SignalSema(wake473); }
@@ -40629,7 +40633,7 @@ AppEventHandler(sk::Event e, void *param)
             updateGame(step528, elapsedTime);
         }
         { int rd = callsSinceRender528; if (rd < 1) rd = 1; if (rd > 4) rd = 4; rdHist528[rd]++; callsSinceRender528 = 0; } // 528: Render-Abstand
-        { int fd = fieldsSinceRender528; if (fd < 1) fd = 1; if (fd > 4) fd = 4; fldHist528[fd]++; fieldsSinceRender528 = 0;
+        { int fd = fieldsSinceRender528; if (fd < 1) fd = 1; if (fd > 4) fd = 4; fldHist528[fd]++; fieldsSinceRender528 = 0; if (state473==1||state473==2) { rnW473++; if (fd>=3) f3w473++; } else { rnR473++; if (fd>=3) f3r473++; } // 556 Ortung
           if (fd >= 3) { fieldAcc528 = 0; skip531++; } } // 531: langes Bild (dt-Spike) -> Restfeld verwerfen, kein fld1-Folgebild
         renderFrame();
         // 530a: paritaetsfest genau eine Zeile je angefangenem 120er-Block von
@@ -40644,7 +40648,7 @@ AppEventHandler(sk::Event e, void *param)
         if (dbgFrames < 5 || blk530 != lastBlk530) { // 528: dbgFrames zaehlt IDLE-Aufrufe (Baseline-Semantik fuer QA-Harness)
             lastBlk530 = blk530;
             float inv = profCnt > 0 ? 1.0f / (294912.0f * (float)profCnt) : 0.0f;
-            printf("frame %d tris=%d dropped=%d boxes=%d meshes=%d pkt=%d pkdrop=%d ms_box=%.2f ms_mesh=%.2f ms_pkt=%.2f ms_dma=%.2f ms_tot=%.2f max_ms=%.2f ovf=%d/%d/%d tcUp=%d tcMiss=%d tcSkip=%d tcRes=%d sec=%d,%d vb=%u/%u/%u/%u/%u rd=%u/%u/%u/%u fld=%u/%u/%u/%u ee50=%u ee100=%u p50=%.2f p90=%.2f p99=%.2f phB=%u phA=%u phSw=%u phX=%u phXT=%u wN=%u wMs=%.2f wMaxMs=%.2f gA=%u gB=%u gC=%u gWms=%.2f sk531=%u\n", dbgFrames,
+            printf("frame %d tris=%d dropped=%d boxes=%d meshes=%d pkt=%d pkdrop=%d ms_box=%.2f ms_mesh=%.2f ms_pkt=%.2f ms_dma=%.2f ms_tot=%.2f max_ms=%.2f ovf=%d/%d/%d tcUp=%d tcMiss=%d tcSkip=%d tcRes=%d sec=%d,%d vb=%u/%u/%u/%u/%u rd=%u/%u/%u/%u fld=%u/%u/%u/%u ee50=%u ee100=%u p50=%.2f p90=%.2f p99=%.2f phB=%u phA=%u phSw=%u phX=%u phXT=%u wN=%u wMs=%.2f wMaxMs=%.2f gA=%u gB=%u gC=%u gWms=%.2f sk531=%u wkY=%u f3w=%u f3r=%u rnW=%u rnR=%u latN=%u latMs=%.1f latMx=%.1f\n", dbgFrames,
                    numCpuTris, droppedCpuTris, numCpuBoxes, numCpuMeshes, lastPktUsed, pktDropped,
                    profAccBox * inv, profAccMesh * inv, profAccPkt * inv,
                    profAccDma * inv, profAccTot * inv,
@@ -40653,7 +40657,7 @@ AppEventHandler(sk::Event e, void *param)
                    vbHist528[0], vbHist528[1], vbHist528[2], vbHist528[3], vbHist528[4],
                    rdHist528[1], rdHist528[2], rdHist528[3], rdHist528[4],
                    fldHist528[1], fldHist528[2], fldHist528[3], fldHist528[4],
-                   ee50_528, ee100_528, pctEE528(0.50f), pctEE528(0.90f), pctEE528(0.99f), phBefore528d, phAfter528d, phSwitch528d, phCross528d, phCrossTick528d, wCount528d, (float)wTicks528d * (1.0f / 294912.0f), (float)wMaxTicks528d * (1.0f / 294912.0f), gsNotReady528e, gsLate528e, gsBound528e, (float)gsWaitTicks528e * (1.0f / 294912.0f), skip531);
+                   ee50_528, ee100_528, pctEE528(0.50f), pctEE528(0.90f), pctEE528(0.99f), phBefore528d, phAfter528d, phSwitch528d, phCross528d, phCrossTick528d, wCount528d, (float)wTicks528d * (1.0f / 294912.0f), (float)wMaxTicks528d * (1.0f / 294912.0f), gsNotReady528e, gsLate528e, gsBound528e, (float)gsWaitTicks528e * (1.0f / 294912.0f), skip531, wkY473, f3w473, f3r473, rnW473, rnR473, latN473, (double)latTicks473 / 294912.0, (double)latMax473 / 294912.0); // 556
             fflush(stdout);
             printf("phhist528d %u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u\n", phHist528d[0], phHist528d[1], phHist528d[2], phHist528d[3], phHist528d[4], phHist528d[5], phHist528d[6], phHist528d[7], phHist528d[8], phHist528d[9], phHist528d[10], phHist528d[11], phHist528d[12], phHist528d[13], phHist528d[14], phHist528d[15], phHist528d[16], phHist528d[17], phHist528d[18], phHist528d[19], phHist528d[20], phHist528d[21], phHist528d[22], phHist528d[23], phHist528d[24], phHist528d[25], phHist528d[26], phHist528d[27], phHist528d[28], phHist528d[29], phHist528d[30], phHist528d[31], phHist528d[32], phHist528d[33], phHist528d[34], phHist528d[35], phHist528d[36], phHist528d[37], phHist528d[38], phHist528d[39], phHist528d[40], phHist528d[41], phHist528d[42], phHist528d[43], phHist528d[44], phHist528d[45], phHist528d[46], phHist528d[47], phHist528d[48], phHist528d[49], phHist528d[50], phHist528d[51], phHist528d[52], phHist528d[53], phHist528d[54], phHist528d[55], phHist528d[56], phHist528d[57], phHist528d[58], phHist528d[59], phHist528d[60], phHist528d[61], phHist528d[62], phHist528d[63], phHist528d[64], phHist528d[65], phHist528d[66], phHist528d[67]);
             printf("gshist528e %u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u\n", gsHist528e[0], gsHist528e[1], gsHist528e[2], gsHist528e[3], gsHist528e[4], gsHist528e[5], gsHist528e[6], gsHist528e[7], gsHist528e[8], gsHist528e[9], gsHist528e[10], gsHist528e[11], gsHist528e[12], gsHist528e[13], gsHist528e[14], gsHist528e[15], gsHist528e[16], gsHist528e[17], gsHist528e[18], gsHist528e[19], gsHist528e[20], gsHist528e[21], gsHist528e[22]);
