@@ -1773,6 +1773,7 @@ static void index482(int bank,int boxes,int meshes) {
 static int s_pakStageB408 = 0, s_pakStageM408 = 0; // 408-STREAM: Staging-Anhangzeiger
 static unsigned int s_pakTicks408 = 0; // 408-STREAM: aktive Ladezeit der Episode (Summe der Schritte)
 static int s_pakSteps408 = 0, s_pakDiscSecs408 = 0, s_pakLiveCopies408 = 0; // 408-STREAM: Zaehler je Episode
+static unsigned int s_pakRdTicks408 = 0; // 556: Zeit in fread je Episode
 static void pakWait545(unsigned int ms) { // 545: kurze Wartezeit zwischen Oeffnungsversuchen, CPU dabei abgeben
     unsigned int t0 = cpu_ticks();
     unsigned int span = ms * 294912u; // 294912 Ticks je ms (wie die ms-Angaben im pak-Log)
@@ -1919,7 +1920,7 @@ static void pakLoadSector408(PakSlice408 *sl) { // 408-STREAM: eine Sektion in S
             got408 = 0;
             while (got408 < len) { // 511-VORLADUNG: ein Disc-Sektor je Leseschritt statt einer Zelle am Stueck
                 unsigned int rest511 = len - got408;
-                unsigned int n511 = (unsigned int)fread(s_pakBlob377 + got408, 1, rest511, f); // 556a: Sektor am Stueck statt 16-KB-Scheiben (Abgabe je Scheibe bleibt)
+                unsigned int rdT0x=cpu_ticks(); unsigned int n511 = (unsigned int)fread(s_pakBlob377 + got408, 1, rest511, f); s_pakRdTicks408 += cpu_ticks()-rdT0x; // 556: fread-Zeit, 556a Sektor am Stueck
                 if (n511 != rest511) { bad473=true; return; }
                 got408 += n511;
                 budget473(); // 511-VORLADUNG: nach jedem Sektor abgeben, Haupt- und Audiopfad laufen weiter
@@ -2029,7 +2030,7 @@ static void pakLoadSector408(PakSlice408 *sl) { // 408-STREAM: eine Sektion in S
 static void prepare473(int psx,int psy) {
     slice473=cpu_ticks(); bad473=false;
     s_pakStageB408=s_pakStageM408=nHidden473=0;
-    s_pakTicks408=s_pakDiscSecs408=s_pakLiveCopies408=0;
+    s_pakTicks408=s_pakDiscSecs408=s_pakLiveCopies408=0; s_pakRdTicks408=0; // 556
     s_pakSteps408=1;
     for (int pos=0; pos<9; ++pos) {
         if (cancel473 || bad473) return;
@@ -2628,7 +2629,7 @@ static void publish473() {
     }
     gPakWallLoad383 = false; // 408-STREAM: Ladephase beendet (wie Frischladung)
     { unsigned int lt473x = latDisp473 ? (cpu_ticks()-latDisp473) : 0; if (lt473x) { ++latN473; latTicks473 += lt473x; if (lt473x > latMax473) latMax473 = lt473x; latDisp473 = 0; } } // 556 Latenz
-    printf("pak section load %d,%d %.2f ms disc=%d\n",s_pakTgtX408,s_pakTgtY408,s_pakTicks408/294912.0f,s_pakDiscSecs408); fflush(stdout); // V22 R1-H11, 556 disc
+    printf("pak section load %d,%d %.2f ms disc=%d rdMs=%.1f\n",s_pakTgtX408,s_pakTgtY408,s_pakTicks408/294912.0f,s_pakDiscSecs408,(double)s_pakRdTicks408/294912.0); // 556 rdMs fflush(stdout); // V22 R1-H11, 556 disc
     index482(1,gPakBoxHi,meshSlot); // 496: Index von 482 am Publish-Punkt neu aufbauen
     s_pakLiveOk408 = 1; // 408-STREAM
 }
