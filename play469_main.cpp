@@ -24153,7 +24153,7 @@ static void car509Lights(int ci, TrafficCar *c, float yaw, bool driven) {
     if (c->lights[2] >= 0) cpuBoxes[c->lights[2]].col = tailBright ? makeColor(255, 45, 35) : makeColor(170, 38, 32);
     if (c->lights[3] >= 0) cpuBoxes[c->lights[3]].col = tailBright ? makeColor(255, 45, 35) : makeColor(170, 38, 32);
     float bla = 0.44f * d.wid;
-    float hlB = hl - 0.12f; // 555: Blinker an der Ecke buendig versenkt (vorher Eckblock an der Frontkante)
+    float hlB = hl - 0.17f; // 555: Blinker an der Ecke buendig versenkt (vorher Eckblock an der Frontkante)
     poseWeaponBox(c->blink509[0], c->x + fx * hlB - rx * bla, c->y + fy * hlB - ry * bla, d.headZ, yaw, 0.055f, 0.035f, 0.06f, true);
     poseWeaponBox(c->blink509[1], c->x + fx * hlB + rx * bla, c->y + fy * hlB + ry * bla, d.headZ, yaw, 0.055f, 0.035f, 0.06f, true);
     bool ph509 = blinkPhase509();
