@@ -31310,9 +31310,9 @@ static void pushTriViewTex(const float a[3], const float b[3], const float c[3],
                     mg = (int)(mg + (128.0f - (float)mg) * lift + 0.5f);
                     mb = (int)(mb + (128.0f - (float)mb) * lift + 0.5f);
                 }
-                t->cv[k][0] = (uint8)(mr < 20 ? 20 : (mr > 255 ? 255 : mr)); // 564: Vollnebel = Horizontfarbe statt Texel x1,25-Klemme
-                t->cv[k][1] = (uint8)(mg < 20 ? 20 : (mg > 255 ? 255 : mg));
-                t->cv[k][2] = (uint8)(mb < 20 ? 20 : (mb > 255 ? 255 : mb));
+                t->cv[k][0] = (uint8)(mr < 20 ? 20 : (mr > 160 ? 160 : mr));
+                t->cv[k][1] = (uint8)(mg < 20 ? 20 : (mg > 160 ? 160 : mg));
+                t->cv[k][2] = (uint8)(mb < 20 ? 20 : (mb > 160 ? 160 : mb));
             }
             if (tex==TEX_GRASS) meadow478(t->cv[k],vs[k]);
             t->gv[k] = gsZFromInvZ(q);
@@ -31828,9 +31828,9 @@ static void emitBoxTexQuad456Q(const float *c0, const float *c1,
                 mg = (int)(mg + (128.0f - (float)mg) * lift + 0.5f);
                 mb = (int)(mb + (128.0f - (float)mb) * lift + 0.5f);
             }
-            ccv[k][0] = (uint8)(mr < 20 ? 20 : (mr > 255 ? 255 : mr)); // 564: s. pushTriViewTex
-            ccv[k][1] = (uint8)(mg < 20 ? 20 : (mg > 255 ? 255 : mg));
-            ccv[k][2] = (uint8)(mb < 20 ? 20 : (mb > 255 ? 255 : mb));
+            ccv[k][0] = (uint8)(mr < 20 ? 20 : (mr > 160 ? 160 : mr));
+            ccv[k][1] = (uint8)(mg < 20 ? 20 : (mg > 160 ? 160 : mg));
+            ccv[k][2] = (uint8)(mb < 20 ? 20 : (mb > 160 ? 160 : mb));
         }
     }
     const int triIdx[2][3] = {{0, 1, 2}, {0, 2, 3}};
