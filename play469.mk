@@ -37,7 +37,7 @@ endif
 # 546b QA-ELF (nie Ship): ASYLHEIM_QA546B=1 make -f play469.mk
 ifdef ASYLHEIM_QA546B
 CXXFLAGS += -DASYLHEIM_QA546B=1
-#endif
+endif
 # 550: echte Figur (nie Ship-Default): ASYLHEIM_FIG550=1 make all
 ifdef ASYLHEIM_FIG550
 CXXFLAGS += -DASYLHEIM_FIG550=1
