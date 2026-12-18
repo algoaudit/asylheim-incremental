@@ -32507,7 +32507,7 @@ struct Irreg505 {
     void drawGable(const CpuBox *bb){ // 553b W7.2: Giebeldreieck schliesst Dachenden (Pattern 50)
         b=bb;
         float dx=viewEye[0]-b->cen[0],dy=viewEye[1]-b->cen[1];
-        if(dx*b->ax1[0]+dy*b->ax1[1]<=b->hy)return; // Auge innen
+        bool innen553c=(dx*b->ax1[0]+dy*b->ax1[1]<=b->hy); // W7.2: Giebel beidseitig (Innenseite durch offenes Fernende sichtbar)
         int mat=b->texSide; // 553-Remap: 26/27 = Fassade K/P -> Basiswand fuer Giebel
         if(mat==TEX_FASSADE553K)mat=TEX_BRICK; else if(mat==TEX_FASSADE553P)mat=TEX_PLASTER;
         if(mat!=TEX_BRICK&&mat!=TEX_PLASTER&&mat!=TEX_METAL)mat=TEX_BRICK;
@@ -32527,7 +32527,8 @@ struct Irreg505 {
         if((viewOutcode(p0)&viewOutcode(p1)&viewOutcode(p2)))return;
         float n[3]={-p0[0],-p0[1],-p0[2]};
         int cap=s_triSoftCap;s_triSoftCap=kTriBudget;
-        pushTriViewTex(p0,p1,p2,uvA,uvB,uvC,n,r,g,bl,mat,128,128,128,1.0f,1.0f,1.0f);
+        if(innen553c)pushTriViewTex(p1,p0,p2,uvB,uvA,uvC,n,r,g,bl,mat,128,128,128,1.0f,1.0f,1.0f);
+        else pushTriViewTex(p0,p1,p2,uvA,uvB,uvC,n,r,g,bl,mat,128,128,128,1.0f,1.0f,1.0f);
         s_triSoftCap=cap;
     }
 };
