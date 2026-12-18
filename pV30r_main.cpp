@@ -31862,7 +31862,7 @@ struct House493 {
     float origin[3],right[3],forward[3];
     float shade;
     int budgetCap505;
-    float curH553b=0,curA553b=0,curF553b=0; int aoOk553b=0; // 553b: Trauf-/Eckenband (panelAO)
+    float curH553b,curA553b,curF553b; int aoOk553b; // 553b: Trauf-/Eckenband (panelAO)
     Pt493 wall(float u,float v,float z) {
         if(side==0) return Pt493(u,v,z);
         if(side==1) return Pt493(-u,-v,z);
