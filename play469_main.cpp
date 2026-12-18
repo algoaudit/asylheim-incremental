@@ -34969,19 +34969,19 @@ static int fig557Variant557(const CpuMeshInst *m) { // 557c: 0=weiblich, 1=Mann 
         if (n->kind == NPC_SECURITY) return 4;
         const char *nm = n->name;
         if (!strcmp(nm, "SARA") || !strcmp(nm, "LEYLA") || !strcmp(nm, "PRIYA")) return 0;
-        if (!strcmp(nm, "OMAR") || !strcmp(nm, "ARJUN")) return 1;
+        if (!strcmp(nm, "OMAR") || !strcmp(nm, "ARJUN")) return 2; // 557c-Fallback: Zivil nur B
         if (!strcmp(nm, "TARIK")) return 2;
         if (n->kind == NPC_TAXOFFICER || n->kind == NPC_PASS535) return 2;
-        return (i & 1) ? 2 : 1; // HELFER/Intruder/Dorfkontakte: stabil je Index
+        return 2; // 557c-Fallback: Zivil nur B
     }
     for (int i = 0; i < numWalkers; i++) if (walkers[i].fig.meshIdx == idx && walkers[i].name) {
         const char *nm = walkers[i].name;
         if (!strcmp(nm, "ANNA") || !strcmp(nm, "BERTA") || !strcmp(nm, "DORA")) return 0;
-        if (!strcmp(nm, "CARL")) return 1;
+        if (!strcmp(nm, "CARL")) return 2; // 557c-Fallback: Zivil nur B
         if (!strcmp(nm, "EMIL")) return 2;
-        return (i & 1) ? 2 : 1;
+        return 2; // 557c-Fallback: Zivil nur B
     }
-    return (idx & 1) ? 2 : 1; // DorfAlltag/Route u.a.: stabil je Mesh-Slot, nie Spieler-Figur
+    return 2; // 557c-Fallback: Zivil nur B, nie Spieler-Figur
 }
 static int s_fig550NpcCount557 = 0; // 557: echte NPC-Figuren je Bild (Deckel 2)
 static float s_fig550HandNpc557[96][3];
