@@ -10550,7 +10550,10 @@ static float ah423Damp(float dt, float rate) { // 423-FAHRGEFUEHL: 1-exp(-rate*d
     if (a > 1.0f) a = 1.0f; // 423-FAHRGEFUEHL
     return a; // 423-FAHRGEFUEHL
 } // 423-FAHRGEFUEHL
+static bool camOcclHide554c = false; // 554c: Blendsegment Auge->Figur (Innenraum) aktiv
+static float camOcclAx554c, camOcclAy554c, camOcclBx554c, camOcclBy554c; // Segmentenden (2D)
 static void computeCameraPos(float eye[3], float tgt[3]) {
+    camOcclHide554c = false; // 554c: je Aufruf zuruecksetzen
     if (intro479>0) { // LAB522 (LAB-b F01): Fahrt lokal (-1.1,-33)->(1.05,-18), Ziel lokal (-0.4..0,-10) im LAB-Frame
         float t=1.f-intro479/9.f;
         t=t*t*(3.f-2.f*t);
@@ -10716,6 +10719,47 @@ static void computeCameraPos(float eye[3], float tgt[3]) {
     tgt[0] = playerX + fy * kH518Shoulder + fx * 3.0f; // 518a: Blick parallel versetzt
     tgt[1] = playerY - fx * kH518Shoulder + fy * 3.0f;
     tgt[2] = 1.68f + playerJumpZ + sinf(viewPitch) * 3.0f;
+    // 554c Innenraum: nur bei echtem Innenraum (betretbares Gebaeude oder
+    // LAB-Halle). Bei kurzer Probe (dist < 2,20 m; innen fast immer der
+    // 0,45-m-Fall grosser Wandspalten-AABBs) steht das Auge mindestens
+    // 1,35 m hinter der Figur; Geometrie auf dem Segment Auge->Figur
+    // (Regale, Waende, Tische) wird ausgeblendet (cpuBoxVisible /
+    // cpuMeshVisibleEx), damit die Figur nie hinter einem Posten
+    // verschwindet oder aus dem Bild faellt. Ziel: Brust (Basis
+    // 1,25 m), kleiner Vorausblick - Neigung ~20 Grad. Ab 2,20 m
+    // bleibt die flache V53-Linie mit Zielbasis 1,45 m.
+    if (insideEnterableBuilding(playerX, playerY, 0) || playerInHall()) {
+        if (dist < 2.20f) {
+            float distE554 = dist < 1.35f ? 1.35f : dist;
+            float eyeBlend554 = dist / 1.75f;
+            if (eyeBlend554 < 0.35f) eyeBlend554 = 0.35f;
+            if (eyeBlend554 > 1.0f) eyeBlend554 = 1.0f;
+            eye[0] = playerX + fy * kH518Shoulder * eyeBlend554 - fx * distE554;
+            eye[1] = playerY - fx * kH518Shoulder * eyeBlend554 - fy * distE554;
+            {
+                float plu554, plv554, peu554, pev554;
+                lab522Local(playerX, playerY, plu554, plv554);
+                if (playerInHall() && plv554 > -7.35f) {
+                    lab522Local(eye[0], eye[1], peu554, pev554);
+                    if (peu554 < -13.45f) peu554 = -13.45f;
+                    if (peu554 >  13.45f) peu554 =  13.45f;
+                    if (pev554 <  -7.45f) pev554 =  -7.45f;
+                    if (pev554 >   7.45f) pev554 =   7.45f;
+                    lab522World(peu554, pev554, eye[0], eye[1]);
+                }
+            }
+            float tgtAhead554 = distE554 * 0.55f;
+            if (tgtAhead554 < 0.75f) tgtAhead554 = 0.75f;
+            tgt[0] = playerX + fy * kH518Shoulder * eyeBlend554 + fx * tgtAhead554;
+            tgt[1] = playerY - fx * kH518Shoulder * eyeBlend554 + fy * tgtAhead554;
+            tgt[2] = 1.25f + playerJumpZ + sinf(viewPitch) * tgtAhead554 * 0.6f;
+            camOcclHide554c = true;
+            camOcclAx554c = eye[0]; camOcclAy554c = eye[1];
+            camOcclBx554c = playerX; camOcclBy554c = playerY;
+        } else {
+            tgt[2] = 1.45f + playerJumpZ + sinf(viewPitch) * 3.0f;
+        }
+    }
     // In der hohen LAB-Halle (Binder-Unterkante 5,80 m) Kamera leicht
     // anheben, damit Binder und Deckenlichter im Bild bleiben.
     // Basis bleibt die Kamera (Fuss 4,30 m, Auge 2,02 m, Ziel 1,68 m);
@@ -31482,6 +31526,10 @@ static bool cpuBoxVisible(const CpuBox *b) {
     if (!isPlayer554 && hallOccludes478 && b->cen[2]<0 && b->hz<=0.11f &&
         (b->texTop==TEX_GRASS || b->texTop==TEX_ROAD478 ||
          b->texTop==TEX_GRAVEL || b->texTop==TEX_ASPHALT)) return false;
+    if (camOcclHide554c && b->cen[2] > 0.30f) { // 554c: Blend-Geometrie Auge->Figur ausblenden
+        WallCol wc554 = { b->cen[0] - b->hx, b->cen[0] + b->hx, b->cen[1] - b->hy, b->cen[1] + b->hy, 0, 0 };
+        if (segHitsBox(camOcclAx554c, camOcclAy554c, camOcclBx554c, camOcclBy554c, &wc554)) return false;
+    }
     float r = b->rad;
     float dx = b->cen[0] - viewEye[0];
     float dy = b->cen[1] - viewEye[1];
@@ -32759,6 +32807,16 @@ static bool cpuMeshVisibleEx(const CpuMeshInst *m, float *outVz, float *outRad) 
         *outVz = vz;
         *outRad = r;
         return true;
+    }
+    if (camOcclHide554c) { // 554c: Mesh auf dem Segment Auge->Figur ausblenden
+        float sx554 = camOcclBx554c - camOcclAx554c, sy554 = camOcclBy554c - camOcclAy554c;
+        float sl554 = sx554 * sx554 + sy554 * sy554;
+        float tt554 = sl554 > 1e-9f ? ((m->x - camOcclAx554c) * sx554 + (m->y - camOcclAy554c) * sy554) / sl554 : 0.0f;
+        if (tt554 > 0.03f && tt554 < 0.97f) {
+            float qx554 = camOcclAx554c + sx554 * tt554 - m->x, qy554 = camOcclAy554c + sy554 * tt554 - m->y;
+            float lat554 = sqrtf(qx554 * qx554 + qy554 * qy554);
+            if (lat554 < r * 0.85f) return false;
+        }
     }
     float vx = dx * viewRight[0] + dy * viewRight[1] + dz * viewRight[2];
     if (fabsf(vx) > vz * 0.7711f + r * 1.27f) return false;
