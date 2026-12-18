@@ -39,6 +39,7 @@ static void hud480Objective(const char *, const char *, float);
 #include "audio_sfx_v2.h" // 36 echte CC0-3D-Modelle, mm-Shorts Z-up (tools/convert_meshes_ps2.py)
 #include "p486_signs.h" // 256x256-Atlas mit 16 lesbaren Schildern (tools/gen_signs_atlas.py)
 #include "p549_signs.h" // 549 Ortstafel/Tempo-30/Parken-Verkehrszeichen (128x128 PAL8)
+#include "p558_signs.h" // 558c DIN-Ortsschilder 310/311 Hesepe/Bramsche (gen_ortsschilder558.py, nach Vorlage aus der Parallel-Linie)
 #include "pV45_logos_embedded.h" // 428: KSK/TP-Nahlogos 256x64 (apply_428.py)
 static const unsigned kTelefonSamples=115281; // 485, original recording at 22050 Hz
 #include "voice_pcm.h" // Deutsche Sprachbank: 43 Clips (Missionen, Story, NPCs), 8-Bit-Packung // Telefon-Sprache PCM 22050/16/1 (audio_src/erzeuge_sprache.sh)
@@ -750,13 +751,13 @@ enum { TEX_STONE = 0, TEX_PLASTER = 1, TEX_ASPHALT = 2, TEX_WOOD = 3,
        TEX_HEDGE = 8, TEX_METAL = 9, TEX_SIGN = 10, TEX_WAND = 11,
        TEX_FONT = 12, TEX_FELT = 13, TEX_GRAVEL = 14, TEX_KSK = 15, TEX_TP = 16, TEX_LEX = 17, TEX_ROAD478 = 18, TEX_FIELD478 = 19, TEX_FX = 20, TEX_LEAF519 = 21, TEX_GRAFFITI535 = 22, TEX_AUTO539 = 23, TEX_FIGUR548 = 24, TEX_SIGN549 = 25, TEX_FASSADE553K = 26, TEX_FASSADE553P = 27
 #ifdef ASYLHEIM_FIG550
-, TEX_FIG550 = 28, TEX_FIG557F = 29, TEX_FIG557A = 30, TEX_FIG557B = 31, TEX_FIG557G = 32, TEX_FIG557S = 33, TEX_COUNT = 34 };
+, TEX_FIG550 = 28, TEX_FIG557F = 29, TEX_FIG557A = 30, TEX_FIG557B = 31, TEX_FIG557G = 32, TEX_FIG557S = 33, TEX_ORTS558 = 34, TEX_COUNT = 35 };
 #else
-, TEX_COUNT = 28 };
+, TEX_ORTS558 = 28, TEX_COUNT = 29 };
 #endif // 535 Graffiti-Decal // 519a Blatt-Textur (502-API, ID-unabhaengig) // 500-effekte FX (ID-unabhaengig angehaengt) // 403-belag + 428-logoqualitaet
 static const float texTileWorld[TEX_COUNT] = {2.0f, 2.6f, 4.0f, 1.6f,
                                              2.0f, 2.4f, 5.0f, 1.8f, // 390-gras: 5 m teilt 30 m und 250 m ganzzahlig
-                                             2.2f, 2.4f, 1.2f, 4.4f, 1.0f, 1.6f, 4.5f, 1.2f, 1.2f, 1.2f, 9.0f, 4.0f, 1.0f, 1.6f, 3.4f, 1.0f, 3.4f, 1.0f, 3.0f, 3.0f
+                                             2.2f, 2.4f, 1.2f, 4.4f, 1.0f, 1.6f, 4.5f, 1.2f, 1.2f, 1.2f, 9.0f, 4.0f, 1.0f, 1.6f, 3.4f, 1.0f, 3.4f, 1.0f, 3.0f, 3.0f, 1.2f
 #ifdef ASYLHEIM_FIG550
 , 1.0f
 #endif
@@ -965,6 +966,22 @@ static void addSignQuad(int slot, float x, float y, float z,
     SignQuad *sq = &signQuads[numSignQuads++];
     sq->slot = (short)slot;
     sq->x = x; sq->y = y; sq->z = z; sq->w = w; sq->h = h; sq->yaw = yaw;
+}
+// 558c DIN-Ortsschilder (Zeichen 310/311) aus p558_signs.h: gleiche
+// yaw-Konvention wie addSignQuad, eigene kleine Liste (nach Vorlage
+// aus der Parallel-Linie).
+struct Orts558Quad {
+    short slot; // ORTS558_HESEPE310/_HESEPE311/_BRAMSCHE310/_BRAMSCHE311
+    float x, y, z, w, h, yaw;
+};
+static Orts558Quad orts558Quads[16];
+static int numOrts558Quads = 0;
+static void addOrts558Quad(int slot, float x, float y, float z,
+                           float w, float h, float yaw) {
+    if (numOrts558Quads >= 16 || slot < 0 || slot >= ORTS558_COUNT) return;
+    Orts558Quad *oq = &orts558Quads[numOrts558Quads++];
+    oq->slot = (short)slot;
+    oq->x = x; oq->y = y; oq->z = z; oq->w = w; oq->h = h; oq->yaw = yaw;
 }
 
 static unsigned char labWall482[MAX_CPU_BOXES]; // LABH: FrameLab522-Wandboxen, shape482-Ausnahme s.u.
@@ -19891,6 +19908,29 @@ static void buildVillage() {
         addMeshInst(MESH_STREET_SIGN, 55.0f, -29.05f, 0.0f, 0.0f, 1.6f, 1.6f, 1.25f, 128, 128, 128, 58.0f);
         addSignQuad(SIGN549_ORT, 55.03f, -29.05f, 2.28f, 1.44f, 0.72f, 0.0f);
         addCollisionBox(55.0f, -29.05f, 0.4f, 0.4f);
+        // 558c DIN-Ortsschilder (nach Vorlage aus der Parallel-Linie):
+        // je Tor 310 zur einfahrenden Seite, 311 rueckwaertig, eigene Pfosten.
+        addBox(-58.0f, -28.6f, 0.0f, 0.12f, 0.12f, 3.3f, makeColor(92, 96, 100));
+        addBox(-58.0f, -26.6f, 0.0f, 0.12f, 0.12f, 3.3f, makeColor(92, 96, 100));
+        addBox(-58.0f, -27.6f, 1.75f, 0.08f, 2.5f, 1.7f, makeColor(30, 32, 36));
+        addCollisionBox(-58.0f, -28.6f, 0.35f, 0.35f);
+        addCollisionBox(-58.0f, -26.6f, 0.35f, 0.35f);
+        addOrts558Quad(ORTS558_HESEPE310, -58.06f, -27.6f, 2.6f, 2.4f, 1.6f, 3.14159265f);
+        addOrts558Quad(ORTS558_HESEPE311, -57.94f, -27.6f, 2.6f, 2.4f, 1.6f, 0.0f);
+        addBox(58.0f, -28.6f, 0.0f, 0.12f, 0.12f, 3.3f, makeColor(92, 96, 100));
+        addBox(58.0f, -26.6f, 0.0f, 0.12f, 0.12f, 3.3f, makeColor(92, 96, 100));
+        addBox(58.0f, -27.6f, 1.75f, 0.08f, 2.5f, 1.7f, makeColor(30, 32, 36));
+        addCollisionBox(58.0f, -28.6f, 0.35f, 0.35f);
+        addCollisionBox(58.0f, -26.6f, 0.35f, 0.35f);
+        addOrts558Quad(ORTS558_HESEPE310, 58.06f, -27.6f, 2.6f, 2.4f, 1.6f, 0.0f);
+        addOrts558Quad(ORTS558_HESEPE311, 57.94f, -27.6f, 2.6f, 2.4f, 1.6f, 3.14159265f);
+        addBox(304.0f, -407.9f, 0.0f, 0.12f, 0.12f, 3.3f, makeColor(92, 96, 100));
+        addBox(304.0f, -405.9f, 0.0f, 0.12f, 0.12f, 3.3f, makeColor(92, 96, 100));
+        addBox(304.0f, -406.9f, 1.75f, 0.08f, 2.5f, 1.7f, makeColor(30, 32, 36));
+        addCollisionBox(304.0f, -407.9f, 0.35f, 0.35f);
+        addCollisionBox(304.0f, -405.9f, 0.35f, 0.35f);
+        addOrts558Quad(ORTS558_BRAMSCHE310, 303.94f, -406.9f, 2.6f, 2.4f, 1.6f, 3.14159265f);
+        addOrts558Quad(ORTS558_BRAMSCHE311, 304.06f, -406.9f, 2.6f, 2.4f, 1.6f, 0.0f);
     }
     // 508: Item-Pickups als geformte Gegenstaende (siehe buildPickup508).
     {
@@ -36270,6 +36310,32 @@ static void emitSignQuads() {
         pushTriViewTex(vv[0], vv[2], vv[3], uvBL, uvTR, uvTL, nv, 255, 255, 255, signTex, 255, 255, 255, (128.0f / 255.0f), (128.0f / 255.0f), (128.0f / 255.0f));
     }
 }
+// 558c: DIN-Ortsschilder emittieren (wie emitSignQuads, eigene Textur).
+static void emitOrts558Quads() {
+    for (int i = 0; i < numOrts558Quads; i++) {
+        const Orts558Quad *sq = &orts558Quads[i];
+        if (interiorCulled(sq->x, sq->y, sq->z, 0.5f)) continue;
+        float ca = cosf(sq->yaw), sa = sinf(sq->yaw);
+        float rx = -sa, ry = ca;
+        float hw = sq->w * 0.5f, hh = sq->h * 0.5f;
+        float wv[4][3];
+        wv[0][0] = sq->x - rx * hw; wv[0][1] = sq->y - ry * hw; wv[0][2] = sq->z - hh;
+        wv[1][0] = sq->x + rx * hw; wv[1][1] = sq->y + ry * hw; wv[1][2] = sq->z - hh;
+        wv[2][0] = sq->x + rx * hw; wv[2][1] = sq->y + ry * hw; wv[2][2] = sq->z + hh;
+        wv[3][0] = sq->x - rx * hw; wv[3][1] = sq->y - ry * hw; wv[3][2] = sq->z + hh;
+        float vv[4][3];
+        for (int k = 0; k < 4; k++) toView(wv[k], vv[k]);
+        float nv[3];
+        nv[0] = ca * viewRight[0] + sa * viewRight[1];
+        nv[1] = ca * viewUp[0] + sa * viewUp[1];
+        nv[2] = ca * viewFwd[0] + sa * viewFwd[1];
+        const float *uv = kOrts558Uv[sq->slot];
+        float uvBL[2] = {uv[0], uv[3]}, uvBR[2] = {uv[2], uv[3]};
+        float uvTR[2] = {uv[2], uv[1]}, uvTL[2] = {uv[0], uv[1]};
+        pushTriViewTex(vv[0], vv[1], vv[2], uvBL, uvBR, uvTR, nv, 255, 255, 255, TEX_ORTS558, 255, 255, 255, (128.0f / 255.0f), (128.0f / 255.0f), (128.0f / 255.0f));
+        pushTriViewTex(vv[0], vv[2], vv[3], uvBL, uvTR, uvTL, nv, 255, 255, 255, TEX_ORTS558, 255, 255, 255, (128.0f / 255.0f), (128.0f / 255.0f), (128.0f / 255.0f));
+    }
+}
 
 // Dreieck mit Farbe und GS-Z je Ecke (IIP=1: GS interpoliert die
 // drei RGBAQ-Werte ueber das Dreieck; XYZ2-Z steuert den HW-Test).
@@ -37191,6 +37257,8 @@ static void tex502RegisterBase(void) {
                       kFigur548Idx, GS_PSM_4, 1); // 548: Figur-Atlas PSMT4 gepinnt (4 Daten- + 1 CLUT-Seite = 5)
     tex502RegisterPal(TEX_SIGN549, 128, 128, (const unsigned char *)kSign549Pal, 256, 3,
                       kSign549Idx, GS_PSM_8, 0); // 549: 2 Bildseiten + CLUT
+    tex502RegisterPal(TEX_ORTS558, 256, 256, (const unsigned char *)kOrts558Pal, 16, 3,
+                      kOrts558Idx, GS_PSM_8, 0); // 558c DIN-Ortsschilder 310/311 (Gelb-Schwarz-Rampe, 33 Seiten unpinned wie SIGN549)
     tex502RegisterPal(TEX_FASSADE553K, 256, 128, (const unsigned char *)kFassade553Pal[0], 256, 3, kFassade553Idx[0], GS_PSM_8, 1); // 553: PAK-Fassade Klinker mit Fensterband, gepinnt
     tex502RegisterPal(TEX_FASSADE553P, 256, 128, (const unsigned char *)kFassade553Pal[1], 256, 3, kFassade553Idx[1], GS_PSM_8, 1); // 553: PAK-Fassade Putz mit Fensterband, gepinnt
 #ifdef ASYLHEIM_FIG550
@@ -40215,6 +40283,7 @@ s_figTex548 = 0; // 548
     }
     effects488();
     emitSignQuads();
+    emitOrts558Quads(); // 558c DIN-Ortsschilder
     fx500ApplyFlashes500();
     unsigned int profMesh1 = cpu_ticks();
     // HW-Z-Buffer: kein Painter-Sortieren mehr (der GS-Test
