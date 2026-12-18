@@ -50,7 +50,7 @@ static const CbtWeaponDef kCbtWeapons[CBT_SLOT_COUNT] = {
     {"FAUST",          0,  8.0f, 1.35f,  6.0f, 0.34f, CBT_HIT_BLUNT},
     {"MESSER",        25, 14.0f, 1.45f,  5.0f, 0.32f, CBT_HIT_SHARP},
     {"SCHLAEGER",     40, 24.0f, 1.70f, 11.0f, 0.55f, CBT_HIT_BLUNT},
-    {"PISTOLE",      120, 60.0f, 14.0f,  0.0f, 0.55f, CBT_HIT_BLUNT},
+    {"PISTOLE",      120, 80.0f, 14.0f,  0.0f, 0.55f, CBT_HIT_BLUNT}, // 560: Tabellenwert = Schuss-Schaden Koerper
     {"KNOBLAUCH",      0,  4.0f, 1.45f,  4.0f, 0.50f, CBT_HIT_STINK},
     {"SCHLAGRING",    35, 11.0f, 1.35f,  4.0f, 0.30f, CBT_HIT_BLUNT},
     {"BRECHEISEN",    55, 27.0f, 1.75f, 15.0f, 0.68f, CBT_HIT_BLUNT},
