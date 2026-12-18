@@ -861,6 +861,9 @@ struct Actor481 {
 };
 static void handRightFK526(const CpuMeshInst *mi, const Actor481 *a, float work,
                            float &hx, float &hy, float &hz, float &foreElev); // 526a Definition unten
+#ifdef ASYLHEIM_FIG550
+static bool fig550HandNpc557(int meshIdx, float &hx, float &hy, float &hz); // 557: FIG550-Handanker (Vorframe)
+#endif
 static Actor481 actors481[96];
 static int actorCount481;
 static float poseDt481;
@@ -30307,6 +30310,9 @@ static void updateGame(float dt, float elapsed) {
                     float workNpc = aNpc ? (aNpc->gesture * (1.0f - aNpc->amp) + sinf(aNpc->phase) * 0.55f * aNpc->amp) : 0.0f;
                     float hx, hy, hz, foreElev;
                     handRightFK526(&mi, aNpc, workNpc, hx, hy, hz, foreElev);
+#ifdef ASYLHEIM_FIG550
+                    { float fx550, fy550, fz550; if (fig550HandNpc557(n->fig.meshIdx, fx550, fy550, fz550)) { hx = fx550; hy = fy550; hz = fz550; } } // 557: Pistole am echten Handgelenk
+#endif
                     pm.x = hx + fx * 0.015f; pm.y = hy + fy * 0.015f; pm.z = hz + 0.005f;
                     pm.yaw = n->yaw;
                     float p = foreElev * 0.55f + 0.38f;
@@ -34606,15 +34612,36 @@ static void fig550MulMat(const float A[12], const float B[12], float C[12]) {
         C[r * 4 + 3] = A[r * 4 + 0] * B[3] + A[r * 4 + 1] * B[7] + A[r * 4 + 2] * B[11] + A[r * 4 + 3];
     }
 }
+static int s_fig550NpcCount557 = 0; // 557: echte NPC-Figuren je Bild (Deckel 2)
+static float s_fig550HandNpc557[96][3];
+static unsigned char s_fig550HandOk557[96];
+static void s_fig550Reset557() { s_fig550NpcCount557 = 0; for (int i = 0; i < 96; i++) s_fig550HandOk557[i] = 0; }
+static bool fig550HandNpc557(int meshIdx, float &hx, float &hy, float &hz) {
+    if (meshIdx < 0 || meshIdx >= numCpuMeshes) return false;
+    int slot = cpuMeshes[meshIdx].actor481;
+    if (slot <= 0 || slot > 96 || !s_fig550HandOk557[slot - 1]) return false;
+    hx = s_fig550HandNpc557[slot - 1][0]; hy = s_fig550HandNpc557[slot - 1][1]; hz = s_fig550HandNpc557[slot - 1][2];
+    return true;
+}
 static bool emitFig550Hook(const CpuMeshInst *m, float vz) {
     bool isPlayer = (playerMeshIdx >= 0 && m == &cpuMeshes[playerMeshIdx]);
     int lod = -1;
     if (isPlayer) lod = (vz <= 8.0f) ? 0 : 1; // nah LOD0, fern LOD1 (Budget)
-    else return false; // NPCs in LOD1 erst, wenn das Budget reicht (Folgespur)
+    else {
+        // 557 W2.2b: NPCs als echte Figuren, gedeckelt (550b: <=2 nahe NPCs):
+        // nur MESH_CHAR_FULL, nur nah (vz<=14 m), LOD1 (276 Dreiecke).
+        // Ferne bleibt der alte 548-Weg. Zaehler erst nach Fallbacks unten.
+        if (m->meshId != MESH_CHAR_FULL) return false;
+        if (vz > 14.0f) return false;
+        if (s_fig550NpcCount557 >= 2) return false;
+        lod = 1;
+    }
     Actor481 *a = actor481((int)(m - cpuMeshes));
     if (!a) return false;
     if (a->fall > 0.35f) return false;   // Fallen: alte Figur (Pitch-Fake)
     if (m->pitch >= 1.30f) return false; // Liegen: poseFigureLie bleibt
+    if (!isPlayer && a->hit > 0.35f) return false; // 557: Treffer-/Taumelpose bleibt alte Figur
+    if (!isPlayer) s_fig550NpcCount557++; // 557: Emission ab hier sicher, Deckel verbraucht
     const short (*verts)[3];
     const signed char *norms;
     const unsigned char *bones, *uvs;
@@ -34637,6 +34664,7 @@ static bool emitFig550Hook(const CpuMeshInst *m, float vz) {
     float tR = cyc * (float)FIG550_RUN_FRAMES;
     float tI = fmodf(gameClock * 15.0f, (float)FIG550_IDLE_FRAMES);
     float wmat[FIG550_BONES][12], skin[FIG550_BONES][12];
+    if (isPlayer) {
     for (int b = 0; b < FIG550_BONES; b++) {
         float pI[3], qI[4], pW2[3], qW2[4], pR2[3], qR2[4];
         fig550Sample(kFig550Idle, FIG550_IDLE_FRAMES, tI, b, pI, qI);
@@ -34656,6 +34684,49 @@ static bool emitFig550Hook(const CpuMeshInst *m, float vz) {
         if (par >= 0) fig550MulMat(wmat[par], loc, wmat[b]);
         else for (int k = 0; k < 12; k++) wmat[b][k] = loc[k];
         fig550MulMat(wmat[b], kFig550BindInv[b], skin[b]);
+    }
+    } else {
+        // 557 NPC-Pfad: nur aktive Clips sampeln (Restgewichte <0,1% entfallen),
+        // FK wie der Spieler-Zweig oben. Deckel 2 NPCs/Bild (s. Hook-Kopf).
+        for (int b = 0; b < FIG550_BONES; b++) {
+            float p[3] = {0.0f, 0.0f, 0.0f}, q[4] = {0.0f, 0.0f, 0.0f, 0.0f};
+            float refq[4] = {0.0f, 0.0f, 0.0f, 0.0f};
+            bool haveRef = false;
+            if (wI > 0.001f) {
+                float pI[3], qI[4];
+                fig550Sample(kFig550Idle, FIG550_IDLE_FRAMES, tI, b, pI, qI);
+                for (int k = 0; k < 3; k++) p[k] += pI[k] * wI;
+                for (int k = 0; k < 4; k++) { q[k] += qI[k] * wI; refq[k] = qI[k]; }
+                haveRef = true;
+            }
+            if (wW > 0.001f) {
+                float pW2[3], qW2[4];
+                fig550Sample(kFig550Walk, FIG550_WALK_FRAMES, tW, b, pW2, qW2);
+                float sW = 1.0f;
+                if (haveRef) sW = (refq[0] * qW2[0] + refq[1] * qW2[1] + refq[2] * qW2[2] + refq[3] * qW2[3]) < 0.0f ? -1.0f : 1.0f;
+                else { for (int k = 0; k < 4; k++) refq[k] = qW2[k]; haveRef = true; }
+                for (int k = 0; k < 3; k++) p[k] += pW2[k] * wW;
+                for (int k = 0; k < 4; k++) q[k] += qW2[k] * sW * wW;
+            }
+            if (wR > 0.001f) {
+                float pR2[3], qR2[4];
+                fig550Sample(kFig550Run, FIG550_RUN_FRAMES, tR, b, pR2, qR2);
+                float sR = 1.0f;
+                if (haveRef) sR = (refq[0] * qR2[0] + refq[1] * qR2[1] + refq[2] * qR2[2] + refq[3] * qR2[3]) < 0.0f ? -1.0f : 1.0f;
+                for (int k = 0; k < 3; k++) p[k] += pR2[k] * wR;
+                for (int k = 0; k < 4; k++) q[k] += qR2[k] * sR * wR;
+            }
+            if (!haveRef) q[3] = 1.0f;
+            float qln = sqrtf(q[0] * q[0] + q[1] * q[1] + q[2] * q[2] + q[3] * q[3]);
+            if (qln > 1e-6f) { float iv = 1.0f / qln; q[0] *= iv; q[1] *= iv; q[2] *= iv; q[3] *= iv; }
+            if (b == 0) p[2] += amp * 12.0f * sinf(a->phase * 2.0f); // Gangwippen wie Spieler
+            float loc[12];
+            fig550LocalMat(p, q, loc);
+            int par = kFig550Parent[b];
+            if (par >= 0) fig550MulMat(wmat[par], loc, wmat[b]);
+            else for (int k = 0; k < 12; k++) wmat[b][k] = loc[k];
+            fig550MulMat(wmat[b], kFig550BindInv[b], skin[b]);
+        }
     }
     // Instanz-Trafo wie emitCpuMeshFastBody (Yaw/Pitch/Roll + Skalierung).
     float R[3][3];
@@ -34694,6 +34765,11 @@ static bool emitFig550Hook(const CpuMeshInst *m, float vz) {
     float tintR = m->tr ? (float)m->tr / 128.0f : 1.0f;
     float tintG = m->tg ? (float)m->tg / 128.0f : 1.0f;
     float tintB = m->tb ? (float)m->tb / 128.0f : 1.0f;
+    if (!isPlayer) { // 557: Rollen-Toene (bodyCol) auf 0,68..1,00: Gesicht bleibt Haut, Kleidung faerbt (Wache dunkelblau)
+        tintR = 0.68f + 0.64f * ((float)(m->tr - 64) * (2.0f / 255.0f));
+        tintG = 0.68f + 0.64f * ((float)(m->tg - 64) * (2.0f / 255.0f));
+        tintB = 0.68f + 0.64f * ((float)(m->tb - 64) * (2.0f / 255.0f));
+    }
     float scaleR = tintR * dayLightR, scaleG = tintG * dayLightG, scaleB = tintB * dayLightB;
     float sunK = daySunI * 0.42f;
     float dwx = viewEye[0] - m->x, dwy = viewEye[1] - m->y, dwz = viewEye[2] - m->z;
@@ -34708,6 +34784,13 @@ static bool emitFig550Hook(const CpuMeshInst *m, float vz) {
         s_fig550Hand[1] = m->y + R[1][0] * tx * scl[0] + R[1][1] * ty * scl[1] + R[1][2] * tz * scl[2];
         s_fig550Hand[2] = m->z + R[2][0] * tx * scl[0] + R[2][1] * ty * scl[1] + R[2][2] * tz * scl[2];
         s_fig550HandOk = true;
+    } else if (m->actor481 > 0 && m->actor481 <= 96) { // 557: Handanker je NPC (Pistole folgt Vorframe)
+        float tx = wmat[12][3], ty = wmat[12][7], tz = wmat[12][11];
+        int slot557 = m->actor481 - 1;
+        s_fig550HandNpc557[slot557][0] = m->x + R[0][0] * tx * scl[0] + R[0][1] * ty * scl[1] + R[0][2] * tz * scl[2];
+        s_fig550HandNpc557[slot557][1] = m->y + R[1][0] * tx * scl[0] + R[1][1] * ty * scl[1] + R[1][2] * tz * scl[2];
+        s_fig550HandNpc557[slot557][2] = m->z + R[2][0] * tx * scl[0] + R[2][1] * ty * scl[1] + R[2][2] * tz * scl[2];
+        s_fig550HandOk557[slot557] = 1;
     }
     static float sMod[2048][3], sNormM[2048][3], sView[2048][3];
     static float sScrX[2048], sScrY[2048], sFogV[2048], sQv[2048], sShade[2048];
@@ -39700,6 +39783,9 @@ static void renderFrame() {
     s_heavyMeshesDrawn = 0;
     s_carFull509 = 0; // 509w
 s_figTex548 = 0; // 548
+#ifdef ASYLHEIM_FIG550
+    s_fig550Reset557(); // 557
+#endif
     s_carMid509 = 0; // 509w
     next474[0] = next474[1] = next474[2] = 0;
     if (playerCpuStart >= 0) {
