@@ -399,6 +399,7 @@ static int hpcmSkipBlock(HpcmDec *d) {
 #include "feat_550.h" // 550: echte Figur (Rocketbox MIT, rigid)
 #include "feat_557f.h" // 557b: weibliche NPC-Figur (Rocketbox MIT)
 #include "feat_557m.h" // 557c: Maenner-A/B + Uniform-CLUTs (Rocketbox MIT)
+#include "feat_560.h" // 560: Aktions-Clips Spieler (Rocketbox MIT + Synthese)
 #endif
 #include "p486_font.h"
 #include "feat_518g2.h" // 518g2 HOOK: Fussgaenger weichen Fahrzeugen aus
@@ -865,6 +866,7 @@ static void handRightFK526(const CpuMeshInst *mi, const Actor481 *a, float work,
                            float &hx, float &hy, float &hz, float &foreElev); // 526a Definition unten
 #ifdef ASYLHEIM_FIG550
 static bool fig550HandNpc557(int meshIdx, float &hx, float &hy, float &hz); // 557: FIG550-Handanker (Vorframe)
+static bool fig550ForeNpc557(int meshIdx, float &dx, float &dy, float &dz); // 560 557d: Unterarm-Richtung Ellbogen->Hand (Welt)
 #endif
 static Actor481 actors481[96];
 static int actorCount481;
@@ -2938,6 +2940,9 @@ static bool insideEnterableBuilding(float x, float y, int *outBi) {
 // das Personal steht die ganze Zeit an der Theke im selben Raum.
 // Heim-Halle/Synagoge laufen ueber dasselbe System. Kulissen bleiben zu.
 static float actionAnimT = 0.0f;    // Hand-Animation nach Kauf/Aufheben/Aktion
+static float doorAnimT560 = 0.0f;    // 560: Tuer-Overlay Restzeit (Start = FIG560_DOOR_SEC)
+static float fig560ActT560 = 0.0f;   // 560: Aufheben/Kaufen-Overlay Fortschritt (0 = aus)
+static float fig560PrevAct560 = 0.0f; // 560: actionAnimT-Vorframe (Startkante)
 
 // ---- NPCs, weapon rules, checkpoint, messages (PS2 rules layer) --
 // Weekly tax audit layer (PS2 main focus): a game-week timer runs a
@@ -3863,7 +3868,7 @@ static const char *npcLabel(int kind) {
 }
 
 // One pure rule used by every shot. EVERY person can be wounded:
-// a shot deals 60 damage with bleeding to residents (second hit
+// a shot deals 80 damage (head 160, close 100) with bleeding to residents (second hit // 560
 // kills, corpse via Muellabfuhr) and to police, staff and villagers
 // alike (they go down and recover). Shooting a state person books
 // the 25 EUR Staatsbuesse and raises Notoriety instead of the old
@@ -21590,7 +21595,7 @@ static void blast488(int p) {
         hurtPlayer((6-d)*20,x,y,"DRUCKWELLE");
     sound488(17,x,y,SFX_DOOR);
 }
-struct Trace488 { int npc,pump,hunt; float d,x,y; }; // 525: hunt=1/2 Einsatz-Figur
+struct Trace488 { int npc,pump,hunt,head; float d,x,y; }; // 560: head = Strahlhoehe >=1,62 m // 525: hunt=1/2 Einsatz-Figur
 static Trace488 trace488(float a,float range) {
     float u=cosf(a),v=sinf(a);
     // 525b/c: 3D-Kegel-Anteil. Der Trace war reine Gier (Yaw) in der
@@ -21603,23 +21608,23 @@ static Trace488 trace488(float a,float range) {
     float pe525 = viewPitch>0.25f ? viewPitch-0.25f : (viewPitch<-0.25f ? viewPitch+0.25f : 0.f);
     float tanE525 = tanf(pe525);
     Trace488 hit;
-    hit.npc=-1; hit.hunt=-1; hit.d=world488(playerX,playerY,u,v,range,hit.pump);
+    hit.npc=-1; hit.hunt=-1; hit.head=0; hit.d=world488(playerX,playerY,u,v,range,hit.pump); // 560
     for (int i=0;i<numNpcs;i++) {
         const Npc &n=npcs[i]; if (!live488(n)) continue;
         float x=n.curX-playerX,y=n.curY-playerY,t=x*u+y*v,q=x*v-y*u;
         if (t<=0 || q*q>.34f*.34f) continue;
-        { float zAt525=1.45f+t*tanE525; if(zAt525>1.85f || zAt525<-0.10f) continue; } // 525c: Strahl ueber der Person / im Boden
+        float zAt525=1.45f+t*tanE525; if(zAt525>1.85f || zAt525<-0.10f) continue; // 525c/560: Strahlhoehe (Kopf ab 1,62 m)
         float front=fmaxf(.0f,t-sqrtf(.34f*.34f-q*q));
-        if (front<hit.d) { hit.d=front;hit.npc=i;hit.pump=-1;hit.hunt=-1; }
+        if (front<hit.d) { hit.d=front;hit.npc=i;hit.pump=-1;hit.hunt=-1; hit.head = zAt525 >= 1.62f ? 1 : 0; } // 560
     }
     for(int w=1;w<=2;w++) { // 525: Einsatz-Figuren als Trefferziele (Kreis 0.34 wie NPCs)
         if(w==1 && (!hunt490.unit || hunt490.unitDown || hunt490.unitHp<=0)) continue;
         if(w==2 && (!hunt490.unit2 || hunt490.unit2Down || hunt490.unit2Hp<=0)) continue;
         float hx=(w==1?hunt490.unitX:hunt490.unit2X)-playerX,hy=(w==1?hunt490.unitY:hunt490.unit2Y)-playerY,t=hx*u+hy*v,q=hx*v-hy*u;
         if(t<=0 || q*q>.34f*.34f) continue;
-        { float zAt525=1.45f+t*tanE525; if(zAt525>1.85f || zAt525<-0.10f) continue; } // 525c: auch fuer Einsatz-Figuren
+        float zAt525=1.45f+t*tanE525; if(zAt525>1.85f || zAt525<-0.10f) continue; // 525c/560: auch fuer Einsatz-Figuren
         float front=fmaxf(.0f,t-sqrtf(.34f*.34f-q*q));
-        if(front<hit.d) { hit.d=front;hit.hunt=w;hit.npc=-1;hit.pump=-1; }
+        if(front<hit.d) { hit.d=front;hit.hunt=w;hit.npc=-1;hit.pump=-1; hit.head = zAt525 >= 1.62f ? 1 : 0; } // 560
     }
     hit.x=playerX+u*hit.d;hit.y=playerY+v*hit.d;
     return hit;
@@ -21660,25 +21665,28 @@ static int shoot488(float &damage, bool hip = false) { // 543 W3.1c: hip = Hueft
         a = playerYaw + (((float)(rand() % 1000) / 1000.0f) - 0.5f) * 0.08727f;
     } else a = assist488();
     int count=0,target=-1,pump=-1,huntHit=-1,huntCount=0; // 525
+    float hitD560 = 1e9f; int hitHead560 = 0; // 560: Kopf/Naehe fuer Pistolen-Schaden
     for (int j=0;j<(shotgun488?5:1);j++) {
         Trace488 h=trace488(a+(j%2?1:-1)*((j+1)/2)*.048f,range);
         if (h.d>=range) continue;
         impact488[j].x=h.x;impact488[j].y=h.y;impact488[j].t=.19f;
         fx500Impact(h.x,h.y,h.npc>=0);
         if (h.pump>=0 && burn488[h.pump]<0) pump=h.pump;
-        if (h.npc>=0 && (target<0 || h.npc==target)) { target=h.npc;count++; }
-        if (h.hunt>=0) { if(huntHit<0) huntHit=h.hunt; if(h.hunt==huntHit) huntCount++; } // 525
+        if (h.npc>=0 && (target<0 || h.npc==target)) { target=h.npc;count++; hitD560=h.d; hitHead560=h.head; } // 560
+        if (h.hunt>=0) { if(huntHit<0) huntHit=h.hunt; if(h.hunt==huntHit) huntCount++; hitD560=h.d; hitHead560=h.head; } // 525/560
     }
-    damage=shotgun488?22.f*count:60.f;
+    if (shotgun488) damage = 28.0f * count; // 560: Schrot 22->28 je Pellet
+    else if (target >= 0 || huntHit >= 0) damage = hitHead560 ? 160.0f : (hitD560 < 3.5f ? 100.0f : 80.0f); // 560: Pistole Koerper 80, Kopf 160, Naehe 100
+    else damage = 80.0f;
     lb494OnShotAt(playerX,playerY); // 494-A2: Schusslaerm an 494
     if (pump>=0) { blast488(pump); return -2; }
     if (target>=0 && !npcs[target].dead) {
-        react488(target,playerX,playerY,shotgun488?6.f:4.f);
+        react488(target,playerX,playerY,shotgun488?6.f:5.f); // 560: Pistolen-Taumel staerker
         luaEvent("combat_hit",target,(int)damage);
         return target;
     }
     if (huntHit>=0) { // 525: Einsatz-Figur getroffen (LP/Down in hunt490Damage)
-        hunt490Damage(huntHit,shotgun488?22.f*huntCount:60.f,playerX,playerY);
+        hunt490Damage(huntHit, shotgun488 ? 28.0f * huntCount : damage, playerX, playerY); // 560
         return -3;
     }
     return -1;
@@ -25479,12 +25487,14 @@ static void updateBulliDriving(float dt, uint32 buttons, uint32 pressed, float e
         printf("bulli radio mode=%d name=%s\n", ahpRadioMode, rebStationName(ahpRadioMode));
         fflush(stdout);
     }
-    if (((pressed & (uint32)sk::PADL3) || (pressed & (uint32)sk::PADR3)) && bulliHornCd <= 0.0f) {
+    { float hdx560 = bulliX - 20.0f, hdy560 = bulliY + 25.2f;
+      bool hornBlock560 = (hdx560 * hdx560 + hdy560 * hdy560 < 14.44f) && notorietyStars > 0; // 560 F6: R3 an der Tankstelle = Lackieren statt Hupe
+      if (!hornBlock560 && ((pressed & (uint32)sk::PADL3) || (pressed & (uint32)sk::PADR3)) && bulliHornCd <= 0.0f) {
         bulliHornCd = 0.4f;
         sfxPlay(8); // Hupe
         printf("bulli horn\n");
         fflush(stdout);
-    }
+      } }
     // Aussteigen (DREIECK) - Sperre gegen sofortiges Wiedereinsteigen.
     if ((pressed & (uint32)sk::PADTRIANGLE) && paperChannelNpc < 0 && tagesChannel < 0) {
         drivingBulli = false; pakRadioMode=0; h518g1Reset518(); // 518g1 A2: Ausstieg setzt Zustand zurueck
@@ -25516,6 +25526,7 @@ static void updateBulliDriving(float dt, uint32 buttons, uint32 pressed, float e
         return;
     }
     // Tanken an der Tankstelle: KREUZ, 10 EUR voll (Vorrang vor Laden).
+    bool driveAct560 = false; // 560 F6: Tanken/Einladen/Lackieren sperrt Gas in diesem Bild
     {
         float tdx = bulliX - 20.0f, tdy = bulliY + 27.0f;
         float pd = sqrtf(tdx * tdx + tdy * tdy);
@@ -25523,8 +25534,10 @@ static void updateBulliDriving(float dt, uint32 buttons, uint32 pressed, float e
         float pd2 = sqrtf(pdx * pdx + pdy * pdy);
         if (pd2 < pd) pd = pd2;
         if (pd<3.8f && notorietyStars && (pressed & (uint32)sk::PADR3)) {
+            driveAct560 = true; // 560 F6
             if(!wanted490Repaint()) showMsg("LACKIEREREI","ANHALTEN UND SICHTKONTAKT VERLIEREN","","",255,195,90,2,false);
         } else if ((pressed & (uint32)sk::PADCROSS) && pd < 3.8f && bulliTank < bulliTankMax() - 0.5f) {
+            driveAct560 = true; // 560 F6
             if (geld >= 10) {
                 geld -= 10;
                 bulliTank = bulliTankMax();
@@ -25538,6 +25551,7 @@ static void updateBulliDriving(float dt, uint32 buttons, uint32 pressed, float e
                         255, 200, 80, 2.5f, false);
             }
         } else if (pressed & (uint32)sk::PADCROSS) {
+            driveAct560 = true; // 560 F6
             // Einladen: Baumarkt (Reinigung) oder Markt (Essen), je Kiste.
             float mdx = bulliX + 2.0f, mdy = bulliY + 41.8f;
             float bd = sqrtf(mdx * mdx + mdy * mdy);
@@ -25590,7 +25604,7 @@ static void updateBulliDriving(float dt, uint32 buttons, uint32 pressed, float e
             bulliUnloadAll();
     }
     // Fahren: Gas/Bremse, Lenken (sanft), Tankverbrauch.
-    bool gas = ((buttons & (uint32)sk::PADR2) != 0) || ((buttons & (uint32)sk::PADCROSS) != 0);
+    bool gas = ((buttons & (uint32)sk::PADR2) != 0) || (((buttons & (uint32)sk::PADCROSS) != 0) && !driveAct560); // 560 F6
     bool brake = ((buttons & (uint32)sk::PADL2) != 0) || ((buttons & (uint32)sk::PADSQUARE) != 0);
     brake509Light = brake ? 1.0f : 0.0f; // 509: Bremslicht-Zustand
     // Limousine, Kleinwagen, Transporter, Streife. SI-Einheiten, Spitze in km/h.
@@ -27453,6 +27467,25 @@ static void updateGame(float dt, float elapsed) {
            dorf394State.stage!=DM394_IDLE && dorf394State.stage!=DM394_DONE) {
             pauseOpen=false; requestOutcome482(ABORT482); return;
         }
+        if (pauseTab == 0 && (pressed & (uint32)sk::PADL2) && penaltyCount > 0) { // 560 F3: aelteste Strafe zahlen (START oeffnet nur noch)
+            if (geld >= penalties[0].amount) {
+                int amt560 = penalties[0].amount;
+                char nm560[12];
+                strncpy(nm560, penalties[0].name, 11); nm560[11] = 0;
+                geld -= amt560;
+                for (int i = 1; i < penaltyCount; i++) penalties[i - 1] = penalties[i];
+                penaltyCount--;
+                ruf = clampRufVal(ruf + 1);
+                showMsg("STRAFE GEZAHLT", nm560, "", "", 120, 255, 140, 2.0f, false);
+                printf("penalty paid pause name=%s amount=%d geld=%d left=%d\n", nm560, amt560, geld, penaltyCount);
+                fflush(stdout);
+                if (!strcmp(nm560, "KREDIT") && villageKreditOffen()) missionVoiceMid(6);
+                if (!strcmp(nm560, "KREDIT") && !villageKreditOffen()) missionComplete(6);
+            } else {
+                showMsg("GELD FEHLT", penalties[0].name, "", "", 255, 200, 80, 2.0f, false);
+                audioTone(2);
+            }
+        }
         hideViewModels();
         // Tab-Wechsel Status <-> Inventar mit L1/R1, Auswahl mit
         // D-Pad hoch/runter, Benutzen mit KREUZ (Inventar-Tab).
@@ -27771,6 +27804,10 @@ static void updateGame(float dt, float elapsed) {
             printf("reload done ammo=%d\n", playerAmmo);
         }
     }
+    if (actionAnimT > 0.0f && fig560PrevAct560 <= 0.0f) fig560ActT560 = 0.0001f; // 560: Startkante Aufheben/Kaufen
+    fig560PrevAct560 = actionAnimT;
+    if (fig560ActT560 > 0.0f) { fig560ActT560 += dt; if (fig560ActT560 >= FIG560_GRAB_SEC) fig560ActT560 = 0.0f; }
+    if (doorAnimT560 > 0.0f) { doorAnimT560 -= dt; if (doorAnimT560 < 0.0f) doorAnimT560 = 0.0f; }
     if (actionAnimT > 0.0f) actionAnimT -= dt;
     if (weaponSwingCd > 0.0f) weaponSwingCd -= dt;
     if (weaponSwingT > 0.0f) weaponSwingT -= dt;
@@ -28092,6 +28129,9 @@ static void updateGame(float dt, float elapsed) {
     static float r3HeldT = 0.0f;
     static bool r3PhotoFired = false;
     static bool r3WeaponBlocked = false; // 554: L1+R3-Waffenwechsel in diesem R3-Druck sperrt Kamera/Foto
+    static float r3InteractHoldT560 = 0.0f; // 560 F1: R3-Interaktion sperrt Kamera/Foto desselben Drucks
+    static bool l3Sprint560 = false; // 560 F2: L3 unter Bewegung = Sprint, kein Kamera-Tipp
+    if (r3InteractHoldT560 > 0.0f) r3InteractHoldT560 -= dt; // 560 F1
     {
         bool camToggled = false;
         if ((pressed & (uint32)sk::PADR3) && (buttons & (uint32)sk::PADL1)
@@ -28107,7 +28147,7 @@ static void updateGame(float dt, float elapsed) {
         // R3 = Interaktion. R3 kurz/loslassen oder L3-Tipp schaltet die Kamera, R3 lang den Fotomodus.
         if (buttons & (uint32)sk::PADR3) {
             r3HeldT += dt;
-            if (r3HeldT >= 0.70f && !r3PhotoFired && camGate && !r3WeaponBlocked) {
+            if (r3HeldT >= 0.70f && !r3PhotoFired && camGate && !r3WeaponBlocked && r3InteractHoldT560 <= 0.0f) { // 560 F1
                 r3PhotoFired = true;
                 if (!ahpPhotoOn) {
                     ppOnEnter(dayClock, weatherState);
@@ -28123,15 +28163,16 @@ static void updateGame(float dt, float elapsed) {
                 audioTone(0);
             }
         } else {
-            if (r3HeldT > 0.0f && r3HeldT < 0.70f && !r3PhotoFired && !r3WeaponBlocked) camToggled = true;
+            if (r3HeldT > 0.0f && r3HeldT < 0.70f && !r3PhotoFired && !r3WeaponBlocked && r3InteractHoldT560 <= 0.0f) camToggled = true; // 560 F1
             r3HeldT = 0.0f;
             r3PhotoFired = false;
             r3WeaponBlocked = false;
         }
-        if (buttons & (uint32)sk::PADL3) l3HeldT += dt;
+        if (buttons & (uint32)sk::PADL3) { l3HeldT += dt; if (moving) l3Sprint560 = true; } // 560 F2
         else {
-            if (l3HeldT > 0.0f && l3HeldT < 0.30f) camToggled = true;
+            if (l3HeldT > 0.0f && l3HeldT < 0.30f && !l3Sprint560) camToggled = true; // 560 F2: Sprint-Tipp wechselt nicht die Kamera
             l3HeldT = 0.0f;
+            l3Sprint560 = false;
         }
         if (camToggled && camGate) {
             thirdPerson = !thirdPerson;
@@ -28697,6 +28738,7 @@ static void updateGame(float dt, float elapsed) {
         float d = sqrtf(dx * dx + dy * dy);
         if (d < nearResidentDist) { nearResidentDist = d; nearResident = i; }
     }
+    bool circUsed560 = false; // 560 F4: KREIS loest genau eine Aktion aus
     if (paperChannelNpc >= 0) {
         if (pressed & (uint32)sk::PADCIRCLE) {
             printf("paper work cancelled resident=%s prog=%.0f\n",
@@ -28708,10 +28750,12 @@ static void updateGame(float dt, float elapsed) {
                && npcs[nearResident].paperStatus == PAPER_DONE
                && gMobState.mood >= 10.0f) {
         mobAdapterApologize(nearResident); // GTA-MOB Entschuldigung 15 EUR
+        circUsed560 = true; // 560 F4
     } else if (!danceButtonUsed && !drivingBulli && (pressed & (uint32)sk::PADCIRCLE) && nearResident >= 0
                && !rouletteScuffleActive && tagesChannel < 0
                && npcs[nearResident].paperStatus != PAPER_DONE) {
         paperChannelNpc = nearResident;
+        circUsed560 = true; // 560 F4
         printf("paper work start resident=%s prog=%.0f\n",
                npcs[nearResident].name, npcs[nearResident].paperProg);
         missionVoiceStart(1); // Papierarbeit beginnt: Betreuer-Mission
@@ -28720,7 +28764,7 @@ static void updateGame(float dt, float elapsed) {
     // gewaehlte Waffe (Messer/Schlaeger). Die Papierarbeit per KREIS
     // (oben) gilt nur fuer Bewohner in der Halle und bleibt unberuehrt.
     if (!drivingBulli && paperChannelNpc < 0 && tagesChannel < 0
-        && (pressed & (uint32)sk::PADCIRCLE)) {
+        && !circUsed560 && !williShopOpen && (pressed & (uint32)sk::PADCIRCLE)) { // 560 F4
         float bx = playerX + 2.5f, by = playerY + 39.8f; // Baumarkt-Theke
         if (sqrtf(bx * bx + by * by) < 1.9f) {
             if (baumarktWaffSel == 2) buyRazorBaumarkt(); // Chunk 2: Rasiermesser
@@ -28855,7 +28899,7 @@ static void updateGame(float dt, float elapsed) {
     }
     if (!drivingBulli && synActive && (buttons & (uint32)sk::PADSQUARE)
         && paperChannelNpc < 0 && tagesChannel < 0 && !potatoChannel
-        && !comicActive) {
+        && !comicActive && !squareUsed) { // 560 F5: Abwehr gehoert der VIERECK-Kette
         for (int si = 0; si < 3; si++) {
             SynIntruder *s = &synIntruders[si];
             if (s->state != SYN_IN && s->state != SYN_ENTER) continue;
@@ -28867,6 +28911,7 @@ static void updateGame(float dt, float elapsed) {
                 if (s->scare > 100.0f) s->scare = 100.0f;
                 if (s->scare >= 50.0f) missionVoiceMid(5); // halb erschreckt
                 repellingNow = true;
+                squareUsed = true; // 560 F5
             }
         }
     }
@@ -28877,7 +28922,7 @@ static void updateGame(float dt, float elapsed) {
     potatoChannel = false;
     if (potatoActive && !comicActive && !drivingBulli
         && paperChannelNpc < 0 && tagesChannel < 0
-        && (buttons & (uint32)sk::PADSQUARE) && !h518dfMove518() && nearKitchenSpot()) { // 518df: Stick-Bewegung bricht ab (potatoProg bleibt)
+        && (buttons & (uint32)sk::PADSQUARE) && !h518dfMove518() && nearKitchenSpot() && !repellingNow) { // 518df/560 F5: Stick-Bewegung oder Abwehr bricht ab (potatoProg bleibt)
         potatoChannel = true;
         potatoHeld = true;
         potatoProg += dt / potatoSecondsForLv(peelerLv);
@@ -29017,7 +29062,7 @@ static void updateGame(float dt, float elapsed) {
     }
     // L1: Beschwerde-Betreuer hat Vorrang, sonst Bewohner vor Ort.
     if (!drivingBulli && paperChannelNpc < 0 && tagesChannel < 0
-        && !rouletteScuffleActive && !cbtBoutActive && !williShopOpen && !aiming && equippedSlot!=CBT_BAT && (pressed & (uint32)sk::PADL1)) {
+        && !rouletteScuffleActive && !cbtBoutActive && !williShopOpen && !aiming && (pressed & (uint32)sk::PADL1)) { // 560: Schlaeger-L1 wie alle Slots (Zielen gilt nur fuer Pistole/Tennis)
         if (rouletteNear && rouletteActive && !potatoChannel && !comicActive) {
             rouletteReportTable();
         } else if (complaintCount > 0) {
@@ -29055,45 +29100,17 @@ static void updateGame(float dt, float elapsed) {
             openComplaintBanner();
         }
     }
-    // START: ohne offene Strafe oeffnet das Pause-Panel, sonst zahlt
-    // es den aeltesten (ersten) offenen Posten mit klarer Meldung.
+    // START: oeffnet immer das Pause-Panell (560 W7.12 F3: keine Doppelbelegung
+    // mit Strafzahlung; die aelteste Strafe zahlt L2 in Pause-Tab 0, s. Pause-Zweig oben).
     if (!drivingBulli && paperChannelNpc < 0 && tagesChannel < 0
         && (pressed & (uint32)sk::PADSTART)) {
-        if (penaltyCount <= 0) {
-            pauseOpen = true;
-            pauseTab = 0;
-            pauseMapInit = false; // [[458-KARTE-OPEN]]
-            printf("pause open geld=%d ruf=%d rank=%d\n", geld, ruf, rankIndex());
-            fflush(stdout);
-            luaEvent("pause_open", rankIndex(), totalEarned);
-            sfxPlay(9); // Stempel: Panel oeffnet
-        } else if (geld >= penalties[0].amount) {
-            int amt = penalties[0].amount;
-            char nm[12];
-            strncpy(nm, penalties[0].name, 11); nm[11] = 0;
-            geld -= amt;
-            for (int i = 1; i < penaltyCount; i++) penalties[i - 1] = penalties[i];
-            penaltyCount--;
-            ruf = clampRufVal(ruf + 1);
-            int rest = 0;
-            for (int i = 0; i < penaltyCount; i++) rest += penalties[i].amount;
-            char l2[44];
-            snprintf(l2, sizeof(l2), "%s %d EUR - REST %d EUR", nm, amt, rest);
-            showMsg("STRAFE GEZAHLT", l2, "", "", 120, 255, 140, 2.5f, false);
-            printf("penalty paid name=%s amount=%d geld=%d left=%d\n",
-                   nm, amt, geld, penaltyCount);
-            if (strcmp(nm, "KREDIT") == 0 && villageKreditOffen())
-                missionVoiceMid(6); // Teil der Schuld zurueckgezahlt
-            if (strcmp(nm, "KREDIT") == 0 && !villageKreditOffen())
-                missionComplete(6); // Bankkredit getilgt
-        } else {
-            char l1[44], l2[44];
-            snprintf(l1, sizeof(l1), "START: %s %d EUR FAELLIG",
-                     penalties[0].name, penalties[0].amount);
-            snprintf(l2, sizeof(l2), "GELD FEHLT %d EUR",
-                     penalties[0].amount - geld);
-            showMsg(l1, l2, "", "", 255, 200, 80, 2.5f, false);
-        }
+        pauseOpen = true;
+        pauseTab = 0;
+        pauseMapInit = false; // [[458-KARTE-OPEN]]
+        printf("pause open geld=%d ruf=%d rank=%d\n", geld, ruf, rankIndex());
+        fflush(stdout);
+        luaEvent("pause_open", rankIndex(), totalEarned);
+        sfxPlay(9); // Stempel: Panel oeffnet
     }
     // Chunk C2: Demenz-Rettung (VIERECK in 2 m) vor der Muellabfuhr.
     if (!squareUsed && demenzAktiv && demenzIdx >= 0
@@ -29309,6 +29326,7 @@ static void updateGame(float dt, float elapsed) {
     // R3 ist an eine einzelne Bodenaktion gebunden.
     bool airOk = playerGrounded && !drivingBulli && !williShopOpen;
     bool crossUsed = danceButtonUsed || !airOk;
+    bool crossInit560 = crossUsed; // 560 F1: Ausganswert vor der R3-Kette
     if (airOk && (pressed & (uint32)sk::PADR3) && complaintCount > 0
                && nearResident == complaints[0].resIdx
                && paperChannelNpc < 0 && tagesChannel < 0 && !rouletteScuffleActive) {
@@ -29388,6 +29406,7 @@ static void updateGame(float dt, float elapsed) {
         && seminarChannel < 0 && (pressed & (uint32)sk::PADR3)) {
         if (nearPrivHaus) {
             crossUsed = true;
+            doorAnimT560 = FIG560_DOOR_SEC; // 560: Tuer-Pose (R3 an der Privathaus-Tuer)
             if (privHausStufe >= 1) openHomeMenu();
             else buyPrivHausTier();
         } else if (nearPrivAuto) {
@@ -29438,6 +29457,7 @@ static void updateGame(float dt, float elapsed) {
             crossUsed = true;
         }
     }
+    if (crossUsed && !crossInit560 && (pressed & (uint32)sk::PADR3)) r3InteractHoldT560 = 1.0f; // 560 F1: Interaktion vor Kamera
     if (!squareUsed && paperChannelNpc < 0 && tagesChannel < 0 && seminarChannel < 0
         && (pressed & (uint32)sk::PADSQUARE)) {
         float dx, dy, d;
@@ -30319,7 +30339,14 @@ static void updateGame(float dt, float elapsed) {
                     float hx, hy, hz, foreElev;
                     handRightFK526(&mi, aNpc, workNpc, hx, hy, hz, foreElev);
 #ifdef ASYLHEIM_FIG550
-                    { float fx550, fy550, fz550; if (fig550HandNpc557(n->fig.meshIdx, fx550, fy550, fz550)) { hx = fx550; hy = fy550; hz = fz550; } } // 557: Pistole am echten Handgelenk
+                    { float fx550, fy550, fz550, dx550, dy550, dz550; // 560 557d: Pistole an der Faustmitte, Winkel aus dem echten Unterarm
+                      if (fig550HandNpc557(n->fig.meshIdx, fx550, fy550, fz550) && fig550ForeNpc557(n->fig.meshIdx, dx550, dy550, dz550)) {
+                          hx = fx550 + dx550 * 0.075f + fx * 0.010f;
+                          hy = fy550 + dy550 * 0.075f + fy * 0.010f;
+                          hz = fz550 + dz550 * 0.075f;
+                          float fwdC560 = dx550 * fx + dy550 * fy;
+                          foreElev = atan2f(dz550, fwdC560 < 0.31f ? 0.31f : fwdC560); // wie FK: 0 = vorwaerts horizontal, -PI/2 = haengend
+                      } }
 #endif
                     pm.x = hx + fx * 0.015f; pm.y = hy + fy * 0.015f; pm.z = hz + 0.005f;
                     pm.yaw = n->yaw;
@@ -34712,6 +34739,7 @@ static int fig557Variant557(const CpuMeshInst *m) { // 557c: 0=weiblich, 1=Mann 
 }
 static int s_fig550NpcCount557 = 0; // 557: echte NPC-Figuren je Bild (Deckel 2)
 static float s_fig550HandNpc557[96][3];
+static float s_fig550ForeNpc557[96][3]; // 560 557d: Unterarm-Richtung je NPC (Pistolenwinkel)
 static unsigned char s_fig550HandOk557[96];
 static void s_fig550Reset557() { s_fig550NpcCount557 = 0; for (int i = 0; i < 96; i++) s_fig550HandOk557[i] = 0; }
 static bool fig550HandNpc557(int meshIdx, float &hx, float &hy, float &hz) {
@@ -34720,6 +34748,46 @@ static bool fig550HandNpc557(int meshIdx, float &hx, float &hy, float &hz) {
     if (slot <= 0 || slot > 96 || !s_fig550HandOk557[slot - 1]) return false;
     hx = s_fig550HandNpc557[slot - 1][0]; hy = s_fig550HandNpc557[slot - 1][1]; hz = s_fig550HandNpc557[slot - 1][2];
     return true;
+}
+static bool fig550ForeNpc557(int meshIdx, float &dx, float &dy, float &dz) { // 560 557d
+    if (meshIdx < 0 || meshIdx >= numCpuMeshes) return false;
+    int slot = cpuMeshes[meshIdx].actor481;
+    if (slot <= 0 || slot > 96 || !s_fig550HandOk557[slot - 1]) return false;
+    dx = s_fig550ForeNpc557[slot - 1][0]; dy = s_fig550ForeNpc557[slot - 1][1]; dz = s_fig550ForeNpc557[slot - 1][2];
+    return true;
+}
+// 560: Aktions-Overlay fuer die echte Spielerfigur (nur Oberkoerper, Knochen
+// 1..12; Beine laufen mit Idle/Walk/Run weiter). Clips: feat_560.h
+// (Rocketbox MIT Greifen/Tuer + synthetische Schlagposen, s. gen560_synth.py).
+static void fig560Sample(const short *clip, int frames, float t, int bone,
+                         float pos[3], float quat[4]) {
+    if (t < 0.0f) t = 0.0f;
+    float tmax = (float)(frames - 1);
+    if (t > tmax) t = tmax;
+    int f0 = (int)floorf(t);
+    float tw = t - (float)f0;
+    int f1 = f0 + 1; if (f1 >= frames) f1 = frames - 1;
+    const short *a = clip + (f0 * FIG550_BONES + bone) * 7;
+    const short *b = clip + (f1 * FIG550_BONES + bone) * 7;
+    for (int k = 0; k < 3; k++) pos[k] = (float)a[k] + ((float)b[k] - (float)a[k]) * tw;
+    float qa[4], qb[4];
+    for (int k = 0; k < 4; k++) {
+        qa[k] = (float)a[3 + k] * (1.0f / 16000.0f);
+        qb[k] = (float)b[3 + k] * (1.0f / 16000.0f);
+    }
+    float dot = qa[0] * qb[0] + qa[1] * qb[1] + qa[2] * qb[2] + qa[3] * qb[3];
+    float s = dot < 0.0f ? -1.0f : 1.0f;
+    for (int k = 0; k < 4; k++) quat[k] = qa[k] + (qb[k] * s - qa[k]) * tw;
+    float ln = sqrtf(quat[0] * quat[0] + quat[1] * quat[1] + quat[2] * quat[2] + quat[3] * quat[3]);
+    if (ln > 1e-6f) { float iv = 1.0f / ln; quat[0] *= iv; quat[1] *= iv; quat[2] *= iv; quat[3] *= iv; }
+}
+static void fig560PostMulZ(float q[4], float ang) { // q = q * AxisZ(ang)
+    float s = sinf(ang * 0.5f), c = cosf(ang * 0.5f);
+    float x = q[0], y = q[1], z = q[2], w = q[3];
+    q[0] = x * c + y * s;
+    q[1] = -x * s + y * c;
+    q[2] = w * s + z * c;
+    q[3] = w * c - z * s;
 }
 static bool emitFig550Hook(const CpuMeshInst *m, float vz) {
     bool isPlayer = (playerMeshIdx >= 0 && m == &cpuMeshes[playerMeshIdx]);
@@ -34742,7 +34810,6 @@ static bool emitFig550Hook(const CpuMeshInst *m, float vz) {
     if (!a) return false;
     if (a->fall > 0.35f) return false;   // Fallen: alte Figur (Pitch-Fake)
     if (m->pitch >= 1.30f) return false; // Liegen: poseFigureLie bleibt
-    if (!isPlayer && a->hit > 0.35f) return false; // 557: Treffer-/Taumelpose bleibt alte Figur
     if (!isPlayer) s_fig550NpcCount557++; // 557: Emission ab hier sicher, Deckel verbraucht
     const short (*verts)[3];
     const signed char *norms;
@@ -34781,6 +34848,45 @@ static bool emitFig550Hook(const CpuMeshInst *m, float vz) {
     float tR = cyc * (float)nRun557;
     float tI = fmodf(gameClock * 15.0f, (float)nIdle557);
     float wmat[FIG550_BONES][12], skin[FIG550_BONES][12];
+    // 560: Aktions-Overlay waehlen (nur Spieler; Vorrang: Nahkampf/Wurf > Tuer > Greifen > Zielen)
+    const short *ovClip560 = 0;
+    int ovFrames560 = 0;
+    float ovT560 = 0.0f, ovW560 = 0.0f;
+    bool ovAim560 = false;
+    if (isPlayer) {
+        float prog560 = 0.0f;
+        if (weaponSwingT > 0.0f) {
+            prog560 = 1.0f - weaponSwingT / 0.32f;
+            if (prog560 < 0.0f) prog560 = 0.0f; else if (prog560 > 1.0f) prog560 = 1.0f;
+            if (meleePendSlot526 == CBT_FIST || meleePendSlot526 == CBT_RING) { ovClip560 = kFig560Punch; ovFrames560 = KFIG560PUNCH_FRAMES; }
+            else if (meleePendSlot526 == CBT_TASER || (meleePendSlot526 == CBT_KNIFE && meleePendKind526 != CBT_SLASH)) { ovClip560 = kFig560Thrust; ovFrames560 = KFIG560THRUST_FRAMES; }
+            else { ovClip560 = kFig560Swing; ovFrames560 = KFIG560SWING_FRAMES; }
+            ovT560 = prog560 * (float)(ovFrames560 - 1);
+            ovW560 = sinf(prog560 * 3.14159265f);
+        } else if (equippedSlot == CBT_TENNIS && tennisThrowT >= 0.0f) {
+            prog560 = tennisThrowT / (kTennisWindupSec + kTennisFollowSec + 0.15f);
+            if (prog560 < 0.0f) prog560 = 0.0f; else if (prog560 > 1.0f) prog560 = 1.0f;
+            ovClip560 = kFig560Throw; ovFrames560 = KFIG560THROW_FRAMES;
+            ovT560 = prog560 * (float)(ovFrames560 - 1);
+            ovW560 = sinf(prog560 * 3.14159265f);
+        } else if (doorAnimT560 > 0.0f) {
+            prog560 = 1.0f - doorAnimT560 / FIG560_DOOR_SEC;
+            if (prog560 < 0.0f) prog560 = 0.0f; else if (prog560 > 1.0f) prog560 = 1.0f;
+            ovClip560 = kFig560Door; ovFrames560 = KFIG560DOOR_FRAMES;
+            ovT560 = prog560 * (float)(ovFrames560 - 1);
+            ovW560 = sinf(prog560 * 3.14159265f);
+        } else if (fig560ActT560 > 0.0f) {
+            prog560 = fig560ActT560 / FIG560_GRAB_SEC;
+            if (prog560 < 0.0f) prog560 = 0.0f; else if (prog560 > 1.0f) prog560 = 1.0f;
+            ovClip560 = kFig560Grab; ovFrames560 = KFIG560GRAB_FRAMES;
+            ovT560 = prog560 * (float)(ovFrames560 - 1);
+            ovW560 = sinf(prog560 * 3.14159265f) * 0.95f;
+        } else if (aiming && (equippedSlot == CBT_PISTOL || equippedSlot == CBT_TENNIS)) {
+            ovClip560 = kFig560Aim; ovFrames560 = KFIG560AIM_FRAMES;
+            ovT560 = 0.0f; ovW560 = vmAimBlend; ovAim560 = true;
+        }
+        if (ovW560 < 0.0f) ovW560 = 0.0f; else if (ovW560 > 1.0f) ovW560 = 1.0f;
+    }
     if (isPlayer) {
     for (int b = 0; b < FIG550_BONES; b++) {
         float pI[3], qI[4], pW2[3], qW2[4], pR2[3], qR2[4];
@@ -34794,6 +34900,20 @@ static bool emitFig550Hook(const CpuMeshInst *m, float vz) {
         for (int k = 0; k < 4; k++) q[k] = qI[k] * wI + qW2[k] * sW * wW + qR2[k] * sR * wR;
         float qln = sqrtf(q[0] * q[0] + q[1] * q[1] + q[2] * q[2] + q[3] * q[3]);
         if (qln > 1e-6f) { float iv = 1.0f / qln; q[0] *= iv; q[1] *= iv; q[2] *= iv; q[3] *= iv; }
+        if (ovClip560 && b >= 1 && b <= 12) { // 560: Oberkoerper-Overlay auf die Laufpose legen
+            float pO560[3], qO560[4];
+            fig560Sample(ovClip560, ovFrames560, ovT560, b, pO560, qO560);
+            float sO560 = (q[0] * qO560[0] + q[1] * qO560[1] + q[2] * qO560[2] + q[3] * qO560[3]) < 0.0f ? -1.0f : 1.0f;
+            for (int k = 0; k < 3; k++) p[k] += (pO560[k] - p[k]) * ovW560;
+            for (int k = 0; k < 4; k++) q[k] += (qO560[k] * sO560 - q[k]) * ovW560;
+            float qln5602 = sqrtf(q[0] * q[0] + q[1] * q[1] + q[2] * q[2] + q[3] * q[3]);
+            if (qln5602 > 1e-6f) { float iv5602 = 1.0f / qln5602; q[0] *= iv5602; q[1] *= iv5602; q[2] *= iv5602; q[3] *= iv5602; }
+            if (ovAim560 && b == 10) { // 560: Zielarm folgt der Blickpitch (lokale Z-Achse)
+                float adj560 = -viewPitch * FIG560_AIM_PITCHK * ovW560;
+                if (adj560 < -0.9f) adj560 = -0.9f; else if (adj560 > 0.9f) adj560 = 0.9f;
+                fig560PostMulZ(q, adj560);
+            }
+        }
         if (b == 0) p[2] += amp * 12.0f * sinf(a->phase * 2.0f); // Gangwippen (Mocap-Wurzel z klemmt)
         float loc[12];
         fig550LocalMat(p, q, loc);
@@ -34914,6 +35034,19 @@ static bool emitFig550Hook(const CpuMeshInst *m, float vz) {
         s_fig550HandNpc557[slot557][0] = m->x + R[0][0] * tx * scl[0] + R[0][1] * ty * scl[1] + R[0][2] * tz * scl[2];
         s_fig550HandNpc557[slot557][1] = m->y + R[1][0] * tx * scl[0] + R[1][1] * ty * scl[1] + R[1][2] * tz * scl[2];
         s_fig550HandNpc557[slot557][2] = m->z + R[2][0] * tx * scl[0] + R[2][1] * ty * scl[1] + R[2][2] * tz * scl[2];
+        { // 560 557d: Unterarm-Richtung (Ellbogen wmat[11] -> Hand) fuer Pistolenwinkel/-griffmitte
+            float ex = m->x + R[0][0] * wmat[11][3] * scl[0] + R[0][1] * wmat[11][7] * scl[1] + R[0][2] * wmat[11][11] * scl[2];
+            float ey = m->y + R[1][0] * wmat[11][3] * scl[0] + R[1][1] * wmat[11][7] * scl[1] + R[1][2] * wmat[11][11] * scl[2];
+            float ez = m->z + R[2][0] * wmat[11][3] * scl[0] + R[2][1] * wmat[11][7] * scl[1] + R[2][2] * wmat[11][11] * scl[2];
+            float dx557 = s_fig550HandNpc557[slot557][0] - ex;
+            float dy557 = s_fig550HandNpc557[slot557][1] - ey;
+            float dz557 = s_fig550HandNpc557[slot557][2] - ez;
+            float dl557 = sqrtf(dx557 * dx557 + dy557 * dy557 + dz557 * dz557);
+            if (dl557 > 1e-5f) { float iv557 = 1.0f / dl557; dx557 *= iv557; dy557 *= iv557; dz557 *= iv557; }
+            s_fig550ForeNpc557[slot557][0] = dx557;
+            s_fig550ForeNpc557[slot557][1] = dy557;
+            s_fig550ForeNpc557[slot557][2] = dz557;
+        }
         s_fig550HandOk557[slot557] = 1;
     }
     static float sMod[2048][3], sNormM[2048][3], sView[2048][3];
