@@ -35034,7 +35034,7 @@ static bool emitFig550Hook(const CpuMeshInst *m, float vz) {
         verts = kFig557BLod1Vert; norms = kFig557BLod1Norm; bones = kFig557BLod1Bone;
         uvs = kFig557BLod1Uv; tris = kFig557BLod1Tri;
         nv = FIG557B_LOD1_VERTS; nt = FIG557B_LOD1_TRIS;
-    } else if (var557 == 1 || var557 == 3 || var557 == 4) { // 557c: Maenner-A LOD1 (214 Verts / 203 Dreiecke, Male_Adult_08; Wache/Security per CLUT)
+    } else if (var557 == 1 || var557 == 3 || var557 == 4) { // 557c: Maenner-A LOD1 (350 Verts / 358 Dreiecke (Ratio 0,06, saubere Naehte), Male_Adult_08; Wache/Security per CLUT)
         verts = kFig557ALod1Vert; norms = kFig557ALod1Norm; bones = kFig557ALod1Bone;
         uvs = kFig557ALod1Uv; tris = kFig557ALod1Tri;
         nv = FIG557A_LOD1_VERTS; nt = FIG557A_LOD1_TRIS;
