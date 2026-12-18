@@ -1920,8 +1920,9 @@ static void pakLoadSector408(PakSlice408 *sl) { // 408-STREAM: eine Sektion in S
             got408 = 0;
             while (got408 < len) { // 511-VORLADUNG: ein Disc-Sektor je Leseschritt statt einer Zelle am Stueck
                 unsigned int rest511 = len - got408;
-                unsigned int rdT0x=cpu_ticks(); unsigned int n511 = (unsigned int)fread(s_pakBlob377 + got408, 1, rest511, f); s_pakRdTicks408 += cpu_ticks()-rdT0x; // 556: fread-Zeit, 556a Sektor am Stueck
-                if (n511 != rest511) { bad473=true; return; }
+                unsigned int want511 = rest511 > 16384u ? 16384u : rest511; // 534b: 16 KB je Disc-Read (556a am Stueck war wirkungslos, s. Bericht)
+                unsigned int rdT0x=cpu_ticks(); unsigned int n511 = (unsigned int)fread(s_pakBlob377 + got408, 1, want511, f); s_pakRdTicks408 += cpu_ticks()-rdT0x; // 556: fread-Zeit
+                if (n511 != want511) { bad473=true; return; }
                 got408 += n511;
                 budget473(); // 511-VORLADUNG: nach jedem Sektor abgeben, Haupt- und Audiopfad laufen weiter
                 if (cancel473) return;
