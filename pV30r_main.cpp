@@ -3707,7 +3707,7 @@ static int bulliLightCpu[4] = {-1, -1, -1, -1};
 // ---- Heim-Bulli-Umbau (Tankstelle/Werkstatt, je Stufe 0..3) -------
 // Kofferraum: Basis 3/5/7/10 Kisten plus Heim-Upgrades, Deckel 10.
 // Grosser Tank: Fuelle 100/130/170/220 und Verbrauch x1/0.75/0.55/0.40.
-// Motor-Turbo: Top 180/200/220/250 km/h je Stufe, Gas x1/1.15/1.30/1.45 (558b nach Vorlage aus der Parallel-Linie).
+// Motor-Turbo: 165 km/h Basis x1/1.18/1.35/1.52, Gas x1/1.15/1.30/1.45 (558b/RONNIE58-V58-Paket).
 static int bulliCargoLv = 0, bulliTankLv = 0, bulliMotorLv = 0;
 static int bulliSel = 0;                  // Tankstellen-Wahl (DREIECK)
 static float bulliArmT = 0.0f;            // KREUZ kauft Umbau, solange dies laeuft
@@ -3717,8 +3717,8 @@ static int cfgBulliMotorCost[3] = {110, 220, 380};
 static const int kBulliCargoBase[4] = {3, 5, 7, 10};
 static const float kBulliTankMax[4] = {100.0f, 130.0f, 170.0f, 220.0f};
 static const float kBulliFuelMult[4] = {1.0f, 0.75f, 0.55f, 0.40f};
-static const float kBulliTopKmh[4] = {180.0f, 200.0f, 220.0f, 250.0f}; // 558b (Vorlage Parallel-Linie)
-static const float kStolenKindTopKmh[7] = {220.0f, 180.0f, 190.0f, 250.0f, 200.0f, 180.0f, 180.0f}; // 558b: je Art Limousine/Kleinwagen/Transporter/Streife/Kombi/Bundeswehr/Bulli, wie tune489-Spitzen unten
+static const float kBulliMotorTop[4] = {1.0f, 1.18f, 1.35f, 1.52f}; // RONNIE58-V58: Basis 165 km/h x Stufen = 165..251 km/h
+static const float kStolenKindTopKmh[7] = {200.0f, 170.0f, 150.0f, 250.0f, 190.0f, 175.0f, 165.0f}; // RONNIE58-V58: je Art wie tune489-Spitzen unten (Streife 250, Limo 200)
 static const float kBulliMotorAccel[4] = {1.0f, 1.15f, 1.30f, 1.45f};
 static int bulliCargoMaxForLv(int lv) {
     int old = upBettenLv * 2 + upTempoLv + upBotLv + upQualLv;
@@ -3729,11 +3729,11 @@ static int bulliMaxLoad() { return bulliCargoMaxForLv(bulliCargoLv); }
 static float bulliTankMaxForLv(int lv) { return kBulliTankMax[clampBulliLv(lv)]; }
 static float bulliTankMax() { return bulliTankMaxForLv(bulliTankLv); }
 static float bulliFuelMultForLv(int lv) { return kBulliFuelMult[clampBulliLv(lv)]; }
-static float bulliMotorTopKmhForLv(int lv) { return kBulliTopKmh[clampBulliLv(lv)]; }
-static float bulliMotorTopMultForLv(int lv) { return bulliMotorTopKmhForLv(lv) / 180.0f; } // 558b: Anzeige/Menue relativ zu Lv0
+static float bulliMotorTopKmhForLv(int lv) { return 165.0f * kBulliMotorTop[clampBulliLv(lv)]; } // RONNIE58-V58
+static float bulliMotorTopMultForLv(int lv) { return kBulliMotorTop[clampBulliLv(lv)]; } // RONNIE58-V58 Stufenmultiplikatoren (Menue-Anzeige)
 static inline float ahKmhToMps(float kmh) { return kmh / 3.6f; } // 351-tempo: einzige m/s<->km/h-Umrechnung
 static inline float ahMpsToKmh(float mps) { return mps * 3.6f; } // 351-tempo
-static float bulliTopSpeed() { return ahKmhToMps(bulliMotorTopKmhForLv(bulliMotorLv)); } // 558b: 180/200/220/250 km/h je Motorstufe (Vorlage Parallel-Linie)
+static float bulliTopSpeed() { return ahKmhToMps(165.0f) * bulliMotorTopMultForLv(bulliMotorLv); } // RONNIE58-V58-Tempo: 165..251 km/h (vorher 35..53)
 static float bulliFuelPercent() {
     float mx = bulliTankMax();
     return mx > 0.0f ? bulliTank * 100.0f / mx : 0.0f;
@@ -23715,8 +23715,8 @@ static void runBulliWeatherSelfTest() {
     int fuelOk = (bulliFuelMultForLv(0) == 1.0f && bulliFuelMultForLv(3) > 0.39f
                && bulliFuelMultForLv(3) < 0.41f
                && bulliTankMaxForLv(3) > bulliTankMaxForLv(0)
-               && bulliMotorTopKmhForLv(3) == 250.0f && bulliMotorTopKmhForLv(0) == 180.0f
-               && kStolenKindTopKmh[3] == 250.0f && kStolenKindTopKmh[1] == 180.0f) ? 1 : 0; // 558b
+               && bulliMotorTopKmhForLv(3) > 248.0f && bulliMotorTopKmhForLv(0) == 165.0f
+               && kStolenKindTopKmh[3] == 250.0f && kStolenKindTopKmh[1] == 170.0f) ? 1 : 0; // RONNIE58-V58
     int seen[3] = {0, 0, 0};
     for (int s = 0; s < 3; s++) seen[weatherNextFor(s)] = 1;
     int stateCount = seen[0] + seen[1] + seen[2];
@@ -25636,9 +25636,9 @@ static void updateBulliDriving(float dt, uint32 buttons, uint32 pressed, float e
     bool brake = ((buttons & (uint32)sk::PADL2) != 0) || ((buttons & (uint32)sk::PADSQUARE) != 0);
     brake509Light = brake ? 1.0f : 0.0f; // 509: Bremslicht-Zustand
     // Limousine, Kleinwagen, Transporter, Streife. SI-Einheiten, Spitze in km/h.
-    static const float tune489[][4]={{5.0f,9.2f,220,1.58f},{5.6f,9.6f,180,1.84f},{3.8f,7.8f,190,1.36f},{6.1f,10.2f,250,1.65f},{4.6f,8.8f,200,1.55f},{4.4f,8.6f,180,1.45f},{4.0f,8.2f,180,1.40f}}; // 509 + 558b Spitzen je Art 180-250 km/h wie kStolenKindTopKmh (Vorlage Parallel-Linie)
+    static const float tune489[][4]={{11.0f,9.2f,200,1.58f},{10.0f,9.6f,170,1.84f},{8.0f,7.8f,150,1.36f},{13.0f,10.2f,250,1.65f},{10.5f,8.8f,190,1.55f},{9.5f,8.6f,175,1.45f},{9.0f,8.2f,165,1.40f}}; // 509 + RONNIE58-V58 Spitzen/Beschleunigung je Art 150..250 km/h (Vorlage V58-Paket)
     const float *tune=stolenCarIdx>=0?tune489[trafficCars[stolenCarIdx].kind]:0;
-    float accel=tune?tune[0]:4.2f*kBulliMotorAccel[clampBulliLv(bulliMotorLv)];
+    float accel=tune?tune[0]:7.5f*kBulliMotorAccel[clampBulliLv(bulliMotorLv)]; // RONNIE58-V58 Tempo
     float stop=tune?tune[1]:8.5f, top=tune?ahKmhToMps(tune[2]):bulliTopSpeed();
     static float reverseDelay489=0;
     if(!brake) reverseDelay489=0;
@@ -25665,7 +25665,7 @@ static void updateBulliDriving(float dt, uint32 buttons, uint32 pressed, float e
     bulliX += bStepX482;
     bulliY += bStepY482;
     if (sf > 0.3f && bulliTank > 0.0f) {
-        float frac558 = clampf(ahMpsToKmh(sf) / 250.0f, 0.0f, 1.0f); float pct558 = 0.02f + 0.98f * frac558 * frac558 * frac558; bulliTank -= dt * (pct558 * 0.01f * bulliTankMax()) * bulliFuelMultForLv(bulliTankLv); // 558b kubisch wie Vorlage: 250 km/h = 1 %/s, 100 km/h ~0,08 %/s
+        bulliTank -= dt * (0.30f + sf * 0.030f) * bulliFuelMultForLv(bulliTankLv); // RONNIE58-V58: Verbrauch bei Tempo gedeckelt (vorher x0,055; ersetzt 558b-kubisch der Parallel-Linie)
         if (bulliTank < 0.0f) bulliTank = 0.0f;
     }
     bulliX = clampf(bulliX, kWorldMinX, kWorldMaxX);
