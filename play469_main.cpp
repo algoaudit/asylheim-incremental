@@ -31809,7 +31809,7 @@ static bool cpuBoxVisible(const CpuBox *b) {
     float vz = dx * viewFwd[0] + dy * viewFwd[1] + dz * viewFwd[2];
     if (vz + r < kNearZ) return false;
     float maxD;
-    if (b->pattern==47 || b->pattern==49) maxD = kCullZ; // 553b: 505-Wand/Dach gleiche Sichtweite, keine Platte ohne Waende durch maxD-Cull
+    if (b->pattern==47 || b->pattern==49 || b->pattern==50) maxD = kCullZ; // 553b: 505-Wand/Dach gleiche Sichtweite, keine Platte ohne Waende durch maxD-Cull
     else if (r < 0.75f)      maxD = (s_qualityLevel >= 2) ? 14.0f : (s_boxBudgetTight ? 20.0f : 32.0f); // 353-sicht
     else if (r < 1.65f) maxD = (s_qualityLevel >= 2) ? 26.0f : (s_boxBudgetTight ? 36.0f : 54.0f); // 353-sicht
     else if (r < 3.40f) maxD = (s_qualityLevel >= 2) ? 46.0f : (s_boxBudgetTight ? 64.0f : 88.0f); // 353-sicht
@@ -32162,7 +32162,7 @@ struct House493 {
         float scale=tex>=0?1/texTileWorld[tex]:1;
         float u=a*scale,v=-z*scale,U=b*scale,V=-t*scale;
         if(cell>=0){
-            u=((cell<2?128:0)+(cell&1)*64+1.5f)/256; U=u+61.f/256;
+            u=(128+(cell&1)*64+1.5f)/256; U=u+61.f/256;
             V=((cell>>1)*32+.5f)/256;v=V+31.f/256;
         }
         face(wall(a,f,z),wall(b,f,z),wall(b,f,t),wall(a,f,t),col,tex,u,v,U,V,0,false,cell==1);
@@ -32415,7 +32415,7 @@ struct Irreg505 {
         float A[3],B[3],C[3],D[3];
         float off=cell==2?0.06f:0.055f;
         wpt(u0,off,z0,A);wpt(u1,off,z0,B);wpt(u1,off,z1,C);wpt(u0,off,z1,D);
-        float uu=((cell<2?128:0)+(cell&1)*64+1.5f)/256.0f;
+        float uu=(128+(cell&1)*64+1.5f)/256.0f;
         float UU=uu+61.0f/256.0f;
         float vv=((cell>>1)*32+0.5f)/256.0f;
         float VV=vv+31.0f/256.0f;
@@ -32484,7 +32484,7 @@ struct Irreg505 {
         float nl=sqrtf(nx*nx+ny*ny+nz*nz);if(nl<0.000001f)return;
         nx/=nl;ny/=nl;nz/=nl;
         if(nz<0){nx=-nx;ny=-ny;nz=-nz;}
-        if((viewEye[0]-A[0])*nx+(viewEye[1]-A[1])*ny+(viewEye[2]-A[2])*nz<=0)return; // von unten
+        // 553b W7.2: kein Eye-Gate (Dach beidseitig; Fernhang per Tiefe verdeckt, Unterseite statt Himmel an Giebeloeoffnungen)
         int mat=b->texTop;
         if(mat!=TEX_ROOF&&mat!=TEX_METAL)mat=TEX_ROOF;
         int seed=b->col.green&15;
@@ -32499,11 +32499,43 @@ struct Irreg505 {
         face4(A,B,C,D,uv,mat,r,g,bl);
         s_triSoftCap=cap;
     }
+    void gpt(float u,float deta,float z,float o[3]){ // 553b W7.2: Giebelpunkt (Pattern 50)
+        o[0]=b->cen[0]+b->ax0[0]*u+b->ax1[0]*deta;
+        o[1]=b->cen[1]+b->ax0[1]*u+b->ax1[1]*deta;
+        o[2]=z;
+    }
+    void drawGable(const CpuBox *bb){ // 553b W7.2: Giebeldreieck schliesst Dachenden (Pattern 50)
+        b=bb;
+        float dx=viewEye[0]-b->cen[0],dy=viewEye[1]-b->cen[1];
+        if(dx*b->ax1[0]+dy*b->ax1[1]<=b->hy)return; // Auge innen
+        int mat=b->texSide; // 553-Remap: 26/27 = Fassade K/P -> Basiswand fuer Giebel
+        if(mat==TEX_FASSADE553K)mat=TEX_BRICK; else if(mat==TEX_FASSADE553P)mat=TEX_PLASTER;
+        if(mat!=TEX_BRICK&&mat!=TEX_PLASTER&&mat!=TEX_METAL)mat=TEX_BRICK;
+        int seed=b->col.green&15;
+        int tint=mat==TEX_PLASTER?0x8f8a80:(mat==TEX_METAL?0x9a9da2:(seed&1?0x9c887a:0x817b76));
+        float sun=clampf(b->ax1[0]*daySunDir[0]+b->ax1[1]*daySunDir[1],0.0f,1.0f);
+        float light=dayAmb+daySunI*0.42f*sun;
+        int r,g,bl;shadeCol(tint,light,false,r,g,bl);
+        float A[3],B[3],C[3];
+        float z0=b->cen[2]-b->hz;
+        gpt(-b->hx,b->hy,z0,A);
+        gpt( b->hx,b->hy,z0,B);
+        gpt(0.0f,b->hy,b->cen[2]+b->hz,C);
+        float tile=texTileWorld[mat];
+        float uvA[2]={-b->hx/tile,-z0/tile},uvB[2]={b->hx/tile,-z0/tile},uvC[2]={0.0f,-(b->cen[2]+b->hz)/tile};
+        float p0[3],p1[3],p2[3];toView(A,p0);toView(B,p1);toView(C,p2);
+        if((viewOutcode(p0)&viewOutcode(p1)&viewOutcode(p2)))return;
+        float n[3]={-p0[0],-p0[1],-p0[2]};
+        int cap=s_triSoftCap;s_triSoftCap=kTriBudget;
+        pushTriViewTex(p0,p1,p2,uvA,uvB,uvC,n,r,g,bl,mat,128,128,128,1.0f,1.0f,1.0f);
+        s_triSoftCap=cap;
+    }
 };
 static void emitCpuBoxImpl524(const CpuBox *b) { // 357-HAUSBELEG: nur Erfolg zaehlt
     int trisVor357 = numCpuTris; // 365-welt: nur emittierte Dreiecke zaehlen
     if(b->pattern==47){ Irreg505 w; w.drawWall(b); }
     else if(b->pattern==49){ Irreg505 w; w.drawRoof(b); }
+    else if(b->pattern==50){ Irreg505 w; w.drawGable(b); } // 553b W7.2
     else if(b->pattern>=32 && b->pattern<=46){
         if(numCpuTris>=s_triSoftCap){ emitCpuBoxBody(b); } // 505 (475-Pfad): Budget voll -> Body
         else{
