@@ -513,7 +513,7 @@ static int dorf394LeylaPresent(void); // 407-LEBEN: Leyla-Gate (Definition beim 
 static GtaHesepeDiscovery ahpHdState; // GTA-ACTIVE-HUD-PHOTO HOOK: Entdeckungs-Stand (Maske im Checkpoint)
 static int ahpRadioMode = 0;
 static volatile int pakRadioMode = 0; // R15: Disc-Sender 0..3 fuer Audio-Faden // GTA-ACTIVE-HUD-PHOTO HOOK: Bulli-Sender 0..3 (R1 im Bulli)
-static bool ahpPhotoOn = false; // GTA-ACTIVE-HUD-PHOTO HOOK: Fotomodus ueber R3 (Kamera-Schalter)
+static bool ahpPhotoOn = false; // GTA-ACTIVE-HUD-PHOTO HOOK: Fotomodus nur ueber R3 lang halten (554: portiert aus v51fix3b, Quelle d6d81543, getrennt vom Kamerawechsel)
 static int ahpLastDeliveries = 0; // GTA-ACTIVE-HUD-PHOTO HOOK: Adapter fuer AUFTRAGS-SERIE X3
 static int ahpDeliveryStreak = 0; // GTA-ACTIVE-HUD-PHOTO HOOK: Lieferungen in Folge (Adapter)
 static void ahpTrFrameHook(float dt); // GTA-ACTIVE-HUD-PHOTO HOOK fwd (Definition vor updateGame)
@@ -28198,9 +28198,18 @@ static void updateGame(float dt, float elapsed) {
         if (odx * odx + ody * ody > 9.0f) onboardMoved = true;
     }
     bool moving = len > 0.15f;
-    // Kamera: L3-Tipp (kurz) beim Loslassen.
+    // Kamera: R3 kurz (<0,7 s, loslassen) oder L3-Tipp (<0,30 s) wechselt
+    // 3./1. Person. R3 lang halten (>=0,7 s) schaltet NUR den Fotomodus
+    // (Lichtvorschau) um - 554: portiert aus v51fix3b (Quelle d6d81543).
+    // Frueher aktivierte jeder Wechsel in die 3. Person den Fotomodus,
+    // sodass L1/R1 im Normspiel die Tageszeit umgestellt haben.
+    // Kamerawechsel fasst dayClock/weatherState nie an; Fotomodus aus
+    // stellt per ppOnExit das beim Eintritt gesicherte Paar exakt zurueck.
     // Sprint: L3 halten (1,55x) mit Ausdauer (4 s Sprint, Ruhe laedt).
     static float l3HeldT = 0.0f;
+    static float r3HeldT = 0.0f;
+    static bool r3PhotoFired = false;
+    static bool r3WeaponBlocked = false; // 554: L1+R3-Waffenwechsel in diesem R3-Druck sperrt Kamera/Foto
     {
         bool camToggled = false;
         if ((pressed & (uint32)sk::PADR3) && (buttons & (uint32)sk::PADL1)
@@ -28209,24 +28218,41 @@ static void updateGame(float dt, float elapsed) {
             showMsg(equippedSlot==CBT_BAT?(spade488?"SPATEN":"SCHLAEGER"):(shotgun488?"SCHROTFLINTE":"PISTOLE"),
                     "L1 + R3 WECHSELN","","",255,210,105,1.3f,false);
             pressed&=~(uint32)sk::PADR3;
+            r3WeaponBlocked = true;
         }
-        // R3 = Interaktion. Kurzer L3-Druck schaltet die Kamera.
+        bool camGate = !drivingBulli && paperChannelNpc < 0 && tagesChannel < 0 && seminarChannel < 0
+            && !potatoChannel && !comicActive;
+        // R3 = Interaktion. R3 kurz/loslassen oder L3-Tipp schaltet die Kamera, R3 lang den Fotomodus.
+        if (buttons & (uint32)sk::PADR3) {
+            r3HeldT += dt;
+            if (r3HeldT >= 0.70f && !r3PhotoFired && camGate && !r3WeaponBlocked) {
+                r3PhotoFired = true;
+                if (!ahpPhotoOn) {
+                    ppOnEnter(dayClock, weatherState);
+                    ahpPhotoOn = true;
+                    printf("photo mode on hour=%.2f weather=%d\n", dayClock, weatherState);
+                } else {
+                    ppOnExit(&dayClock, &weatherState);
+                    prevDayClock = dayClock;
+                    ahpPhotoOn = false;
+                    printf("photo mode off hour=%.2f weather=%d\n", dayClock, weatherState);
+                }
+                fflush(stdout);
+                audioTone(0);
+            }
+        } else {
+            if (r3HeldT > 0.0f && r3HeldT < 0.70f && !r3PhotoFired && !r3WeaponBlocked) camToggled = true;
+            r3HeldT = 0.0f;
+            r3PhotoFired = false;
+            r3WeaponBlocked = false;
+        }
         if (buttons & (uint32)sk::PADL3) l3HeldT += dt;
         else {
             if (l3HeldT > 0.0f && l3HeldT < 0.30f) camToggled = true;
             l3HeldT = 0.0f;
         }
-        if (camToggled && !drivingBulli && paperChannelNpc < 0 && tagesChannel < 0 && seminarChannel < 0
-            && !potatoChannel && !comicActive) {
+        if (camToggled && camGate) {
             thirdPerson = !thirdPerson;
-            if (thirdPerson) { // GTA-ACTIVE-HUD-PHOTO HOOK: R3 an = Fotomodus (echte Stunde/Wetter sichern)
-                ppOnEnter(dayClock, weatherState);
-                ahpPhotoOn = true;
-            } else { // GTA-ACTIVE-HUD-PHOTO HOOK: R3 aus = exakt gesichertes Paar zurueck (kein Cheat)
-                ppOnExit(&dayClock, &weatherState);
-                prevDayClock = dayClock;
-                ahpPhotoOn = false;
-            }
             printf("camera thirdperson=%d yaw=%.2f\n",
                    thirdPerson ? 1 : 0, playerYaw);
             fflush(stdout);
@@ -31700,8 +31726,13 @@ static void boxSpatialBootHook() {
 static bool hallOccludes478=false;
 static bool cpuBoxVisible(const CpuBox *b) {
     if (b->hidden) return false;
-    if (b->secSt == 2) return false; // R12: ferner Abschnitt aus
-    if (hallOccludes478 && b->cen[2]<0 && b->hz<=0.11f &&
+    bool isPlayer554 = false; // 554: Spieler-Boxen nie per Frustum-/Interior-Test verwerfen
+    if (playerCpuStart >= 0 && playerCpuCount > 0) {
+        const CpuBox *pb0 = &cpuBoxes[playerCpuStart];
+        isPlayer554 = (b >= pb0 && b < pb0 + playerCpuCount);
+    }
+    if (!isPlayer554 && b->secSt == 2) return false; // R12: ferner Abschnitt aus
+    if (!isPlayer554 && hallOccludes478 && b->cen[2]<0 && b->hz<=0.11f &&
         (b->texTop==TEX_GRASS || b->texTop==TEX_ROAD478 ||
          b->texTop==TEX_GRAVEL || b->texTop==TEX_ASPHALT)) return false;
     float r = b->rad;
@@ -31718,13 +31749,15 @@ static bool cpuBoxVisible(const CpuBox *b) {
     else                maxD = kCullZ; // grosse Boxen: erst hinter Vollnebel ausblenden
     if (vz - r > maxD) return false;
     // Einzelner fabsf-Test je Achse statt 4x planeDist()-Switch
-    float vx = dx * viewRight[0] + dy * viewRight[1] + dz * viewRight[2];
-    if (fabsf(vx) > vz * 0.7711f + r * 1.27f) return false;
-    float vy = dx * viewUp[0] + dy * viewUp[1] + dz * viewUp[2];
-    if (fabsf(vy) > vz * 0.5398f + r * 1.14f) return false;
-    float halfMax = b->hx > b->hy ? (b->hx > b->hz ? b->hx : b->hz)
-                                  : (b->hy > b->hz ? b->hy : b->hz);
-    if (interiorCulled(b->cen[0], b->cen[1], b->cen[2], halfMax)) return false;
+    if (!isPlayer554) { // 554: Seiten-/Hoehen-Frustum und Interior-Cull gelten nicht fuer den Spieler
+        float vx = dx * viewRight[0] + dy * viewRight[1] + dz * viewRight[2];
+        if (fabsf(vx) > vz * 0.7711f + r * 1.27f) return false;
+        float vy = dx * viewUp[0] + dy * viewUp[1] + dz * viewUp[2];
+        if (fabsf(vy) > vz * 0.5398f + r * 1.14f) return false;
+        float halfMax = b->hx > b->hy ? (b->hx > b->hz ? b->hx : b->hz)
+                                      : (b->hy > b->hz ? b->hy : b->hz);
+        if (interiorCulled(b->cen[0], b->cen[1], b->cen[2], halfMax)) return false;
+    }
     return true;
 }
 
@@ -33040,9 +33073,14 @@ static bool cpuMeshVisibleEx(const CpuMeshInst *m, float *outVz, float *outRad) 
     float dy = m->y - viewEye[1];
     float dz = (m->z + d->halfZ * m->sz) - viewEye[2];
     float vz = dx * viewFwd[0] + dy * viewFwd[1] + dz * viewFwd[2];
-    if (vz + r < kNearZ) return false;
+    if (vz + r < kNearZ) return false; // 554: echter Hinter-der-Kamera-Test bleibt auch fuer den Spieler
     float maxD = meshEffMaxDist(m, r);
     if (vz - r > maxD) return false;
+    if (playerMeshIdx >= 0 && m == &cpuMeshes[playerMeshIdx]) { // 554: Spieler nie per Frustum-/Interior-Test verwerfen (Naehe zur Schulterkamera)
+        *outVz = vz;
+        *outRad = r;
+        return true;
+    }
     float vx = dx * viewRight[0] + dy * viewRight[1] + dz * viewRight[2];
     if (fabsf(vx) > vz * 0.7711f + r * 1.27f) return false;
     float vy = dx * viewUp[0] + dy * viewUp[1] + dz * viewUp[2];
