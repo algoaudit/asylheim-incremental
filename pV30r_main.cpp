@@ -19917,13 +19917,13 @@ static void buildVillage() {
         addCollisionBox(-58.0f, -26.6f, 0.35f, 0.35f);
         addOrts558Quad(ORTS558_HESEPE310, -58.06f, -27.6f, 2.6f, 2.4f, 1.6f, 3.14159265f);
         addOrts558Quad(ORTS558_HESEPE311, -57.94f, -27.6f, 2.6f, 2.4f, 1.6f, 0.0f);
-        addBox(58.0f, -28.6f, 0.0f, 0.12f, 0.12f, 3.3f, makeColor(92, 96, 100));
-        addBox(58.0f, -26.6f, 0.0f, 0.12f, 0.12f, 3.3f, makeColor(92, 96, 100));
-        addBox(58.0f, -27.6f, 1.75f, 0.08f, 2.5f, 1.7f, makeColor(30, 32, 36));
-        addCollisionBox(58.0f, -28.6f, 0.35f, 0.35f);
-        addCollisionBox(58.0f, -26.6f, 0.35f, 0.35f);
-        addOrts558Quad(ORTS558_HESEPE310, 58.06f, -27.6f, 2.6f, 2.4f, 1.6f, 0.0f);
-        addOrts558Quad(ORTS558_HESEPE311, 57.94f, -27.6f, 2.6f, 2.4f, 1.6f, 3.14159265f);
+        addBox(58.0f, -36.4f, 0.0f, 0.12f, 0.12f, 3.3f, makeColor(92, 96, 100)); // 558c: Osttor suedlich der Fahrbahn (Nordseite war von der Hausfront verdeckt)
+        addBox(58.0f, -34.4f, 0.0f, 0.12f, 0.12f, 3.3f, makeColor(92, 96, 100));
+        addBox(58.0f, -35.4f, 1.75f, 0.08f, 2.5f, 1.7f, makeColor(30, 32, 36));
+        addCollisionBox(58.0f, -36.4f, 0.35f, 0.35f);
+        addCollisionBox(58.0f, -34.4f, 0.35f, 0.35f);
+        addOrts558Quad(ORTS558_HESEPE310, 58.06f, -35.4f, 2.6f, 2.4f, 1.6f, 0.0f);
+        addOrts558Quad(ORTS558_HESEPE311, 57.94f, -35.4f, 2.6f, 2.4f, 1.6f, 3.14159265f);
         addBox(304.0f, -407.9f, 0.0f, 0.12f, 0.12f, 3.3f, makeColor(92, 96, 100));
         addBox(304.0f, -405.9f, 0.0f, 0.12f, 0.12f, 3.3f, makeColor(92, 96, 100));
         addBox(304.0f, -406.9f, 1.75f, 0.08f, 2.5f, 1.7f, makeColor(30, 32, 36));
