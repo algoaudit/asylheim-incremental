@@ -2,8 +2,8 @@
 // feat_550.h - generiert von build_fig550_header.py aus convert550.py (JSON).
 // Quelle: Microsoft Rocketbox Male_Adult_01 + m_walk/run/idle_neutral_01 (MIT).
 // Rigid Skinning: ein Knochen je Vertex. Einheiten mm, x=rechts y=vor z=hoch.
-#ifndef FEAT_550_H
-#define FEAT_550_H
+#ifndef FEAT_557F_H
+#define FEAT_557F_H
 static const signed char kFig557FParent[21] = {-1,0,1,2,3,3,5,6,7,3,9,10,11,1,13,14,15,1,17,18,19};
 static const float kFig557FBindInv[21][12] = {
 {0.000001f,-1.000000f,0.000000f,-0.000181f,-0.000001f,0.000000f,1.000000f,-958.018311f,-1.000000f,-0.000001f,-0.000001f,0.001412f},
@@ -3275,4 +3275,4 @@ static const unsigned char kFig557FIdx[256*256] = {
 #define FIG557F_WALK_FRAMES 19
 #define FIG557F_RUN_FRAMES 12
 #define FIG557F_IDLE_FRAMES 120
-#endif // FEAT_550_H
+#endif // FEAT_557F_H
