@@ -34603,7 +34603,7 @@ static bool emitFig550Hook(const CpuMeshInst *m, float vz) {
     static int sPx[2048], sPy[2048];
     static unsigned int sGz[2048];
     static unsigned char sClip[2048];
-    float zScale = s_gsZScaleCur; int zBias = s_gsZBiasCur;
+    // 550b-Ride: Z16 fest (kein 524f-Scale/Bias in dieser Main)
     bool anyFog = false;
     for (int i = 0; i < nv; i++) {
         const float *S = skin[bones[i]];
@@ -34638,7 +34638,7 @@ static bool emitFig550Hook(const CpuMeshInst *m, float vz) {
             sScrY[i] = 224.0f - kFocal * vy * invZ;
             sPx[i] = (int)(sScrX[i] * 16.0f + 32768.0f);
             sPy[i] = (int)(sScrY[i] * 16.0f + 32768.0f);
-            sGz[i] = gsZFromInvZSt524f(invZ, zScale, zBias);
+            sGz[i] = gsZFromInvZ(invZ); // 550b-Ride
             sQv[i] = invZ;
             if (tvz > kFogStart) { sFogV[i] = fogFactor(tvz); anyFog = true; }
         }
