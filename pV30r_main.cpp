@@ -23997,7 +23997,7 @@ static void poseTraffic509(int ci) {
     const CpuMeshInst *body509 = (c->meshIdx >= 0 && c->meshIdx < numCpuMeshes) ? &cpuMeshes[c->meshIdx] : 0;
     if (ci >= numTrafficCars && !driven) { // 509x: Parkwagen-Teile nur in Nah-Stufe; ferne gar nicht posen
         if (dx * dx + dy * dy >= 3600.0f && (c->wheelIdx[0] < 0 || c->wheelIdx[0] >= numCpuMeshes || cpuMeshes[c->wheelIdx[0]].hidden)) return;
-        if (body509 && body509->lodProxy >= 1) nearCar = false;
+        if (body509 && body509->lodProxy >= 2) nearCar = false; // 555: Raeder/Tueren auch in der Mittelstufe (tier 1) zeigen, sonst offene Seite/Radluecke
     }
     const float *dMnt509 = (ci >= numTrafficCars) ? kDoorMount509[c->kind] : 0; // 509y: nur Parkbereich
     const float *dTw509 = (ci >= numTrafficCars) ? kDoorTwist509[c->kind] : 0; // 509y
