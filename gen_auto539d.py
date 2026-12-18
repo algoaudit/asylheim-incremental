@@ -35,7 +35,7 @@ vseg = txt[vi:vend]
 verts = [[int(a), int(b), int(c)] for a, b, c in re.findall(r"\{(-?\d+),\s*(-?\d+),\s*(-?\d+)\}", vseg)]
 tris = [tuple(int(x) for x in m) for m in re.findall(r"\{(-?\d+),\s*(-?\d+),\s*(-?\d+),\s*(-?\d+),\s*(-?\d+),\s*(-?\d+),\s*(-?\d+),\s*(-?\d+),\s*(-?\d+)\}", txt[ti:tend])]
 defs = [[int(m[1]), int(m[2]), int(m[3]), int(m[4])] for m in re.finditer(r"\{(\d+),\s*(\d+),\s*(\d+),\s*(\d+),", txt[di:dend])]
-assert len(defs) == 106, len(defs)
+assert len(defs) == 107, len(defs) # 555: Tennisball 106 mitzaehlen
 print("verts=%d tris=%d defs=%d" % (len(verts), len(tris), len(defs)))
 
 
@@ -396,7 +396,7 @@ for k in range(256):
 assert len(pal) == 768 and len(idx) == AW * AH
 
 # ---------------------------------------------------------------- Arrays + Header
-offs = [0] * 106
+offs = [0] * 107 # 555: MESH_COUNT
 cls_arr = []
 uv_arr = []
 for mid in TARGETS:
@@ -433,7 +433,7 @@ out.append("#ifndef AUTO539D_EMBEDDED_H\n#define AUTO539D_EMBEDDED_H\n")
 out.append(fmt_bytes("kAuto539Pal", pal))
 out.append(fmt_bytes("kAuto539Idx", list(idx), 24))
 off_lines = []
-for i in range(0, 106, 16):
+for i in range(0, 107, 16): # 555: MESH_COUNT
     off_lines.append("    " + ", ".join(str(o) for o in offs[i:i + 16]) + ",")
 out.append("static const unsigned short g_auto539Off[MESH_COUNT] = {\n" + "\n".join(off_lines) + "\n};\n")
 out.append(fmt_bytes("g_auto539Cls", cls_arr))

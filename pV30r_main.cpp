@@ -24036,8 +24036,9 @@ static void car509Lights(int ci, TrafficCar *c, float yaw, bool driven) {
     if (c->lights[2] >= 0) cpuBoxes[c->lights[2]].col = tailBright ? makeColor(255, 45, 35) : makeColor(170, 38, 32);
     if (c->lights[3] >= 0) cpuBoxes[c->lights[3]].col = tailBright ? makeColor(255, 45, 35) : makeColor(170, 38, 32);
     float bla = 0.44f * d.wid;
-    poseWeaponBox(c->blink509[0], c->x + fx * hl - rx * bla, c->y + fy * hl - ry * bla, d.headZ, yaw, 0.07f, 0.04f, 0.07f, true);
-    poseWeaponBox(c->blink509[1], c->x + fx * hl + rx * bla, c->y + fy * hl + ry * bla, d.headZ, yaw, 0.07f, 0.04f, 0.07f, true);
+    float hlB = hl - 0.17f; // 555: Blinker an der Ecke buendig versenkt (vorher Eckblock an der Frontkante)
+    poseWeaponBox(c->blink509[0], c->x + fx * hlB - rx * bla, c->y + fy * hlB - ry * bla, d.headZ, yaw, 0.055f, 0.035f, 0.06f, true);
+    poseWeaponBox(c->blink509[1], c->x + fx * hlB + rx * bla, c->y + fy * hlB + ry * bla, d.headZ, yaw, 0.055f, 0.035f, 0.06f, true);
     bool ph509 = blinkPhase509();
     if (c->blink509[0] >= 0) cpuBoxes[c->blink509[0]].col = (driven && steer509Vis < -0.08f && ph509) ? makeColor(255, 170, 40) : makeColor(110, 75, 28);
     if (c->blink509[1] >= 0) cpuBoxes[c->blink509[1]].col = (driven && steer509Vis > 0.08f && ph509) ? makeColor(255, 170, 40) : makeColor(110, 75, 28);
@@ -24064,7 +24065,7 @@ static void poseTraffic509(int ci) {
     const CpuMeshInst *body509 = (c->meshIdx >= 0 && c->meshIdx < numCpuMeshes) ? &cpuMeshes[c->meshIdx] : 0;
     if (ci >= numTrafficCars && !driven) { // 509x: Parkwagen-Teile nur in Nah-Stufe; ferne gar nicht posen
         if (dx * dx + dy * dy >= 3600.0f && (c->wheelIdx[0] < 0 || c->wheelIdx[0] >= numCpuMeshes || cpuMeshes[c->wheelIdx[0]].hidden)) return;
-        if (body509 && body509->lodProxy >= 1) nearCar = false;
+        if (body509 && body509->lodProxy >= 2) nearCar = false; // 555: Raeder/Tueren auch in der Mittelstufe (tier 1) zeigen, sonst offene Seite/Radluecke
     }
     const float *dMnt509 = (ci >= numTrafficCars) ? kDoorMount509[c->kind] : 0; // 509y: nur Parkbereich
     const float *dTw509 = (ci >= numTrafficCars) ? kDoorTwist509[c->kind] : 0; // 509y
