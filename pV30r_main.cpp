@@ -25681,7 +25681,7 @@ static void updateBulliDriving(float dt, uint32 buttons, uint32 pressed, float e
     const float *tune=stolenCarIdx>=0?tune489[trafficCars[stolenCarIdx].kind]:0;
     float accel=tune?tune[0]:7.5f*kBulliMotorAccel[clampBulliLv(bulliMotorLv)]; // RONNIE58-V58 Tempo
     float stop=tune?tune[1]:8.5f, top=tune?ahKmhToMps(tune[2]):bulliTopSpeed();
-    if (bulliCrashDmg > 0.0f) { float cf58 = bulliCrashDmg / 100.0f; top *= (1.0f - 0.5f * cf58); accel *= (1.0f - 0.45f * cf58); if (bulliCrashDmg >= 100.0f) { top = ahKmhToMps(22.0f); } // 558g Notlauf 22 km/h (accel bleibt durch cf58 gedrosselt) } // RONNIE58-558f/558g Crash-Schaden bremst, Feuer + Notlauf
+    if (bulliCrashDmg > 0.0f) { float cf58 = bulliCrashDmg / 100.0f; top *= (1.0f - 0.5f * cf58); accel *= (1.0f - 0.45f * cf58); if (bulliCrashDmg >= 100.0f) { top = ahKmhToMps(22.0f); } } // 558g Notlauf 22 km/h (accel bleibt durch cf58 gedrosselt)
     static float reverseDelay489=0;
     if(!brake) reverseDelay489=0;
     if(brake && bulliSpeed>0) {
