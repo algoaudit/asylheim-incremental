@@ -1019,7 +1019,7 @@ static RGBA makeColor(int r, int g, int b) {
 
 #ifdef ASYLHEIM_FIG550
 #else
-#line 995
+#line 1003
 #endif
 static void boxAllocFail519Bump(); // 519c: Alloc-Fehler-Zaehler (Definition bei gameClock)
 static bool boxHeapProbe519() { // 519c (W1): gemeinsame 8-KiB-Drucksonde fuer addBoxP + Figuren
@@ -34453,8 +34453,8 @@ static void vcColors539(CpuTri *ct, const Ps2MeshTri *t, const unsigned char *vc
 // 550: echte Figur (Rocketbox MIT, feat_550.h) - Rigid Skinning, ein Knochen
 // je Vertex (dominanter Knochen). Antrieb ueber Actor481 wie der 388-Gang:
 // phase -> Zykluslage, amp -> Stand/Gehen, run -> Gehen/Laufen-Blende.
-// Spieler LOD0 nah (<=8 m), sonst LOD1. NPCs abgeschaltet (Messung
-// 550-on2: +3,4 ms mit NPC-LOD1; Spieler immer-LOD0: +2,7 ms, s. Bericht).
+// Spieler LOD0 nah (<=8 m, 446 Dreiecke), sonst LOD1 (372). NPCs abgeschaltet
+// (550b-Kostenmessung mit sichtbarem Spieler, s. BERICHT_550b).
 // Liegen/Fallen faellt auf die alte Figur zurueck (Ruckgabe false).
 static void fig550Sample(const short *clip, int frames, float t, int bone,
                          float pos[3], float quat[4]) {
@@ -34589,10 +34589,10 @@ static bool emitFig550Hook(const CpuMeshInst *m, float vz) {
     float eyeLx = (R[0][0] * dwx + R[1][0] * dwy + R[2][0] * dwz) / scl[0];
     float eyeLy = (R[0][1] * dwx + R[1][1] * dwy + R[2][1] * dwz) / scl[1];
     float eyeLz = (R[0][2] * dwx + R[1][2] * dwy + R[2][2] * dwz) / scl[2];
-    // Spieler-Handanker (Knochen handR = Index 11 in kFig550Parent-Reihenfolge)
+    // Spieler-Handanker (Knochen handR = Index 12 in kFig550Parent-Reihenfolge)
     // fuer 526a/c: Weltposition des Handgelenks aus derselben FK.
     if (isPlayer) {
-        float tx = wmat[11][3], ty = wmat[11][7], tz = wmat[11][11];
+        float tx = wmat[12][3], ty = wmat[12][7], tz = wmat[12][11];
         s_fig550Hand[0] = m->x + R[0][0] * tx * scl[0] + R[0][1] * ty * scl[1] + R[0][2] * tz * scl[2];
         s_fig550Hand[1] = m->y + R[1][0] * tx * scl[0] + R[1][1] * ty * scl[1] + R[1][2] * tz * scl[2];
         s_fig550Hand[2] = m->z + R[2][0] * tx * scl[0] + R[2][1] * ty * scl[1] + R[2][2] * tz * scl[2];
@@ -36871,7 +36871,7 @@ static void tex502RegisterBase(void) {
                       kSign549Idx, GS_PSM_8, 0); // 549: 2 Bildseiten + CLUT
 #ifdef ASYLHEIM_FIG550
     tex502RegisterPal(TEX_FIG550, 256, 256, (const unsigned char *)kFig550Pal, 256, 3,
-                      kFig550Idx, GS_PSM_8, 1); // 550: Figur-Atlas PSMT8 gepinnt (33 Seiten im Cache)
+                      kFig550Idx, GS_PSM_32, 1); // 550b: Figur-Atlas Expand-32 gepinnt (128 Seiten; PSMT8+Bilinear filtert im Index-Raum = Konfetti, s. 539a)
 #endif
 }
 static void tex502Init(unsigned int fbAddrWords) {
