@@ -30985,7 +30985,8 @@ static bool boxIsBuildingSilhouette(const CpuBox *b) {
 static bool meshIsBuildingSilhouette(int id) {
     return id == MESH_HOUSE_A || id == MESH_HOUSE_B
         || id == MESH_HOUSE_A_HD || id == MESH_HOUSE_B_HD
-        || id == MESH_BARN || id == MESH_SILO;
+        || id == MESH_HOUSE566_A || id == MESH_HOUSE566_A_MID || id == MESH_HOUSE566_B || id == MESH_HOUSE566_B_MID
+        || id == MESH_BARN || id == MESH_SILO; // 566
 }
 static float viewEye[3], viewFwd[3], viewRight[3], viewUp[3];
 static const float kNearZ = 0.20f; // 475: 5/3 der bisherigen Z16-Aufloesung
@@ -34242,7 +34243,7 @@ static void emitVanProxy464(const CpuMeshInst *m) {
 // Tueren zeichnen im Proxy nichts (die Fernform deckt sie ab).
 // Reparatur V67: Farbmittel je MeshId (Mittel der Tri-Farben aus
 // play469_meshes_embedded.h, offline vorberechnet) fuer Proxy-Pfade.
-static const unsigned char kProxyMeanCol679[111][3] = {
+static const unsigned char kProxyMeanCol679[115][3] = {
     {66,37,42}, {39,49,78}, {94,91,100}, {34,62,48}, {69,66,34}, {33,61,31},
     {49,87,38}, {129,129,124}, {90,80,88}, {105,87,86}, {84,83,103}, {65,63,76},
     {231,200,187}, {227,156,106}, {229,153,100}, {81,102,102}, {142,155,153}, {227,241,234},
@@ -34261,8 +34262,8 @@ static const unsigned char kProxyMeanCol679[111][3] = {
     {107,105,114}, {53,57,49}, {103,106,108}, {103,106,108}, {66,66,67}, {60,61,61},
     {109,110,112}, {109,110,112}, {109,110,122}, {107,108,121}, {100,102,113}, {101,103,114},
     {69,76,54}, {69,76,54}, {89,96,124}, {91,97,124}, {192,208,88}, {40,53,72},
-    {40,53,72}, {53,53,53}, {46,46,47},
-};
+    {40,53,72}, {53,53,53}, {46,46,47}, {105,96,88}, {89,79,71}, {116,112,105}, {101,96,90},
+}; // 566: IDs 111-114 Farbmittel (Bake)
 static void emitCarProxy509(const CpuMeshInst *m) {
     int kind = -1;
     switch (m->meshId) {
@@ -34481,6 +34482,7 @@ static void emitMeshProxyLod(const CpuMeshInst *m) {
 static int s_heavyMeshesDrawn = 0;
 static int s_carFull509 = 0; // 509w: Nah-Originale je Bild (Deckel 6, Reihenfolge naechste zuerst)
 static int s_568near = 0, s_568mid = 0, s_568far = 0; // 568 LOD-Zeilen je Bild
+static int s_566near = 0, s_566mid = 0; // 566 modellierte Haeuser je Bild
 static int s_carMid509 = 0; // 509w: Mitte-Karosserien je Bild (Deckel 12)
 static int s_figTex548 = 0; // 548: texturierte Figuren je Bild (Deckel 2, ms_mesh-Budget)
 static unsigned char s_figTexState548[MAX_CPU_MESHES]; // 548: Nah-Hysterese je Mesh-Instanz (1 = Textur an)
@@ -34525,6 +34527,8 @@ static void emitCpuMeshFast(const CpuMeshInst *m, float vz) { // 357-HAUSBELEG
         int begin505m=numCpuTris,lost505m=droppedCpuTris;
         if(far528b || numCpuTris>=s_triSoftCap){
             emitCpuMeshFastBody(m, vz, figTex548);
+        }else if(s_qualityLevel<=1){
+            emitCpuMeshFastBody(m, vz, figTex548); // 566: modellierte Haeuser Nah/Mittel (Remap im Body, Budget-Rollback dort)
         }else{
             House493 kit; kit.draw(&kVillageBuildings[core493],core493,-1,0,((m->meshId==MESH_HOUSE_A||m->meshId==MESH_HOUSE_A_HD)?2.65f:3.08f)*m->sz); // 523-A1: Kit-Wandhoehe wie Mesh/Proxy
             if(droppedCpuTris!=lost505m){ numCpuTris=begin505m; droppedCpuTris=lost505m; emitCpuMeshFastBody(m, vz, figTex548); } // 475: keine Teilfassade (V22 505-F3)
@@ -35481,13 +35485,26 @@ static void emitCpuMeshFastBody(const CpuMeshInst *m, float vz, bool figTex548) 
         if (tier568 == 0) s_568near++; else s_568mid++;
         id = (tier568 == 0) ? (istLampe568 ? MESH_LAMP568 : MESH_CAR568) : (istLampe568 ? MESH_LAMP568_MID : MESH_CAR568_MID);
     }
+    bool skipStable566 = false; // 566: stabile LOD unten fuer modellierte Haeuser ueberspringen (Band/Kopplung hier)
+    if ((id == MESH_HOUSE_A_HD || id == MESH_HOUSE_B_HD) && s_qualityLevel <= 1) { // 566: modellierte Haeuser, Nah nur q0
+        float kitBand566 = 75.0f;
+        if (s_qualityLevel == 1) kitBand566 *= 0.70f;
+        if (kitBand566 < 50.0f) kitBand566 = 50.0f; // 569n-Untergrenze wie fullDist528b
+        int core566 = ((unsigned int)m >= (unsigned int)cpuMeshes && (unsigned int)m < (unsigned int)(cpuMeshes + PAK_MESH_WIN_START)) ? s_meshHouse[m - cpuMeshes] : -1;
+        if (core566 >= 0 && kVillageBuildings[core566].typ == 4 && vz <= kitBand566) {
+            bool istA566 = (id == MESH_HOUSE_A_HD);
+            if (s_qualityLevel == 0 && vz <= 22.0f) { id = istA566 ? MESH_HOUSE566_A : MESH_HOUSE566_B; s_566near++; }
+            else { id = istA566 ? MESH_HOUSE566_A_MID : MESH_HOUSE566_B_MID; s_566mid++; }
+            skipStable566 = true;
+        }
+    }
     // Stabile Distanz-LOD mit Hysterese (+/- 4 m je Instanz), dazu die
     // rahmenstabile Qualitaetsstufe (oben): Feste Distanz-Schwellen je
     // Klasse, bei Stufe 1/2 um 25/45 % gekuerzt. Frueher entschied ein
     // Echtzeit-Taktvergleich mitten im Bild (11,8 ms) je Mesh neu:
     // dasselbe Haus war ein Bild Vollmodell, das naechste Proxy -
     // das Flackern und Fragmentieren in der Ferne.
-    {
+    if (!skipStable566) { // 566-Ausklammerung
         float fullDist = -1.0f;
         if (id == MESH_HOUSE_A || id == MESH_HOUSE_B || id == MESH_HOUSE_A_HD || id == MESH_HOUSE_B_HD || id == MESH_BARN || id == MESH_SILO) fullDist = 75.0f; // 558a (Vorlage Parallel-Linie, PAK-Dichte angepasst): Vollmodell tiefer in den Nebel
         else if (id == MESH_TREE_OAK || id == MESH_TREE_PINE || id == MESH_TREE_OAK_HD || id == MESH_TREE_PINE_HD
@@ -40919,6 +40936,7 @@ s_figTex548 = 0; // 548
         float msTot = (float)(profEnd - profT0 - waitTicks528d - finWaitTicks528e) / 294912.0f; // 528d/528e: reine EE-Arbeit
         recordEE528(msTot); // 528: Verteilung der EE-Bildzeit
         if ((profCnt & 63) == 0) { if ((s_568near + s_568mid + s_568far) > 0) { printf("[568lod] q=%d near=%d mid=%d far=%d ms=%.2f\n", s_qualityLevel, s_568near, s_568mid, s_568far, msTot); fflush(stdout); } s_568near = s_568mid = s_568far = 0; } // 568 Fenster-Summen
+        if ((profCnt & 63) == 0) { if ((s_566near + s_566mid) > 0) { printf("[566lod] q=%d near=%d mid=%d ms=%.2f\n", s_qualityLevel, s_566near, s_566mid, msTot); fflush(stdout); } s_566near = s_566mid = 0; } // 566 Fenster-Summen
         if (msTot > 17.0f) {
             s_qualityUnderFrames = 0;
             if (++s_qualityOverFrames >= 30 && s_qualityLevel < 3) {
