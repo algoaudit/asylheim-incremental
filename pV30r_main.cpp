@@ -3129,6 +3129,7 @@ static int cbtBoutNpc = -1;
 static int cbtBoutMode = 0;          // 0 Boxen, 1 Messer
 static float cbtNpcActT = 0.0f;
 static int cbtNpcSeed = 1;
+static int s_fig560NpcSwingMesh565 = -1; static float s_fig560NpcSwingT565 = 0.0f; // 565: Bout-Gegenschlag-Presentation (Punch-Overlay wie Spieler)
 static int cbtPlayerBleedStacks = 0; // Spieler-Blutung im Messerduell
 static float cbtPlayerBleedT = 0.0f;
 static int cbtBoxWins = 0, cbtBoxLosses = 0, cbtBuys = 0;
@@ -34834,7 +34835,6 @@ static int s_fig550NpcCount557 = 0; // 557: echte NPC-Figuren je Bild (Deckel 2)
 static float s_fig550HandNpc557[96][3];
 static float s_fig550ForeNpc557[96][3]; // 560 557d: Unterarm-Richtung je NPC (Pistolenwinkel)
 static unsigned char s_fig550HandOk557[96];
-static int s_fig560NpcSwingMesh565 = -1; static float s_fig560NpcSwingT565 = 0.0f; // 565: Bout-Gegenschlag-Presentation (Punch-Overlay wie Spieler)
 static void s_fig550Reset557() { s_fig550NpcCount557 = 0; for (int i = 0; i < 96; i++) s_fig550HandOk557[i] = 0; }
 static bool fig550HandNpc557(int meshIdx, float &hx, float &hy, float &hz) {
     if (meshIdx < 0 || meshIdx >= numCpuMeshes) return false;
