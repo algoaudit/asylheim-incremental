@@ -399,7 +399,7 @@ static int hpcmSkipBlock(HpcmDec *d) {
 #ifdef ASYLHEIM_FIG550
 #include "feat_550.h" // 550: echte Figur (Rocketbox MIT, rigid)
 #include "feat_557f.h" // 557b: weibliche NPC-Figur (Rocketbox MIT)
-#include "feat_557m.h" // 557c: Maenner-A/B + Uniform-CLUTs (Rocketbox MIT)
+#include "feat_565.h" // 565: Maenner-A/B LOD0 neu (Ratio 0.22) + LOD1 wie V61, Atlas 256x256, Uniform-CLUTs (Rocketbox MIT)
 #include "feat_560.h" // 560: Aktions-Clips Spieler (Rocketbox MIT + Synthese)
 #endif
 #include "p486_font.h"
@@ -34883,7 +34883,7 @@ static void fig560PostMulZ(float q[4], float ang) { // q = q * AxisZ(ang)
 static bool emitFig550Hook(const CpuMeshInst *m, float vz) {
     bool isPlayer = (playerMeshIdx >= 0 && m == &cpuMeshes[playerMeshIdx]);
     int lod = -1;
-    bool fem557 = false; // 557b: weibliche NPC-Variante (nur NPCs; Spieler bleibt FIG550)
+    bool fem557 = false; bool hi557 = false; // 557b/565: weibliche NPC-Variante bzw. Nahstufe LOD0 (nur NPCs; Spieler bleibt FIG550)
     int var557 = -1; // 557c: NPC-Variante (fig557Variant557); Spieler = -1
     if (isPlayer) lod = (vz <= 8.0f) ? 0 : 1; // nah LOD0, fern LOD1 (Budget)
     else {
@@ -34893,7 +34893,7 @@ static bool emitFig550Hook(const CpuMeshInst *m, float vz) {
         if (m->meshId != MESH_CHAR_FULL) return false;
         if (vz > 14.0f) return false;
         if (s_fig550NpcCount557 >= 2) return false;
-        lod = 1;
+        lod = 1; hi557 = (vz <= 8.0f); // 565: Nahstufe LOD0 fuer A/B (Deckel oben: max. 2 echte Figuren)
         var557 = fig557Variant557(m); // 557c
         fem557 = (var557 == 0); // weiblich
     }
@@ -34911,6 +34911,14 @@ static bool emitFig550Hook(const CpuMeshInst *m, float vz) {
         verts = kFig550Lod0Vert; norms = kFig550Lod0Norm; bones = kFig550Lod0Bone;
         uvs = kFig550Lod0Uv; tris = kFig550Lod0Tri;
         nv = FIG550_LOD0_VERTS; nt = FIG550_LOD0_TRIS;
+    } else if (!isPlayer && hi557 && var557 == 2) { // 565: Zivil-B Nahstufe LOD0 (1050 Verts / 1452 Dreiecke, Kopf 371)
+        verts = kFig557BLod0Vert; norms = kFig557BLod0Norm; bones = kFig557BLod0Bone;
+        uvs = kFig557BLod0Uv; tris = kFig557BLod0Tri;
+        nv = FIG557B_LOD0_VERTS; nt = FIG557B_LOD0_TRIS;
+    } else if (!isPlayer && hi557 && (var557 == 1 || var557 == 3 || var557 == 4)) { // 565: Maenner-A Nahstufe LOD0 (1034 Verts / 1402 Dreiecke, Kopf 344)
+        verts = kFig557ALod0Vert; norms = kFig557ALod0Norm; bones = kFig557ALod0Bone;
+        uvs = kFig557ALod0Uv; tris = kFig557ALod0Tri;
+        nv = FIG557A_LOD0_VERTS; nt = FIG557A_LOD0_TRIS;
     } else if (fem557) { // 557b: weibliche Figur LOD1 (230 Verts / 234 Dreiecke)
         verts = kFig557FLod1Vert; norms = kFig557FLod1Norm; bones = kFig557FLod1Bone;
         uvs = kFig557FLod1Uv; tris = kFig557FLod1Tri;
@@ -37446,9 +37454,9 @@ static void tex502RegisterBase(void) {
                       kFig550Idx, GS_PSM_32, 1); // 550b: Figur-Atlas Expand-32 gepinnt (128 Seiten; PSMT8+Bilinear filtert im Index-Raum = Konfetti, s. 539a)
     tex502RegisterPal(TEX_FIG557F, 256, 256, (const unsigned char *)kFig557FPal, 256, 3,
                       kFig557FIdx, GS_PSM_8, 1); // 557b: weibliche Figur, PSMT8 mit luminanz-sortierter Palette gepinnt (33 Seiten)
-    tex502RegisterPal(TEX_FIG557A, 128, 256, (const unsigned char *)kFig557APal, 256, 3,
+    tex502RegisterPal(TEX_FIG557A, 256, 256, (const unsigned char *)kFig557APal, 256, 3,
                       kFig557AIdx, GS_PSM_8, 1); // 557c: Maenner-A (Male_Adult_08, MIT) PSMT8 gepinnt (17 Seiten)
-    tex502RegisterPal(TEX_FIG557B, 128, 256, (const unsigned char *)kFig557BPal, 256, 3,
+    tex502RegisterPal(TEX_FIG557B, 256, 256, (const unsigned char *)kFig557BPal, 256, 3,
                       kFig557BIdx, GS_PSM_8, 1); // 557c: Maenner-B (Male_Adult_03, MIT) PSMT8 gepinnt (17 Seiten)
     tex502RegisterPal(TEX_FIG557G, 128, 256, (const unsigned char *)kFig557GPal, 256, 3,
                       kFig557AIdx, GS_PSM_8, 1); // 557c: Wache-Uniform (Marineblau-CLUT auf A-Indexdaten, +1 Seite)
