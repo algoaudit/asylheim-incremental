@@ -35325,9 +35325,9 @@ static void emitCpuMeshFastBody(const CpuMeshInst *m, float vz, bool figTex548) 
         else if ((id >= MESH_WHEEL2_A && id <= MESH_DOOR2_BW_R) || (id >= MESH_DOOR2_LIMO_L_PARK && id <= MESH_DOOR2_BW_R_PARK)) fullDist = 80.0f; // 509y/558a: Raeder/Tueren folgen dem Koerper
         else if (id == MESH_CHAR_FULL) fullDist = 45.0f; // 558a
         if (fullDist > 0.0f) {
-            if (s_qualityLevel == 1) fullDist *= 0.70f;
-            else if (s_qualityLevel == 2) fullDist *= 0.45f;
-            else if (s_qualityLevel >= 3) fullDist *= 0.30f;
+            if (id != MESH_CHAR_FULL && s_qualityLevel == 1) fullDist *= 0.70f; // 565j: Figuren nie Qualitaets-Proxy (blauer Klotz statt Figur), 45-m-Volldistanz bei jeder Stufe
+            else if (id != MESH_CHAR_FULL && s_qualityLevel == 2) fullDist *= 0.45f;
+            else if (id != MESH_CHAR_FULL && s_qualityLevel >= 3) fullDist *= 0.30f;
             // Keep dispatched meshes and the active patrol readable even if 469 switches its global quality tier.
             if(notorietyStars && (dispatchMesh490==m || (notorietyStars>=2 && numTrafficCars>3 &&
                trafficCars[3].meshIdx>=0 && trafficCars[3].meshIdx<numCpuMeshes && m==&cpuMeshes[trafficCars[3].meshIdx]))) {
@@ -35344,9 +35344,9 @@ static void emitCpuMeshFastBody(const CpuMeshInst *m, float vz, bool figTex548) 
             } else if (vz > fullDist) {
                 m->lodProxy = 1; emitMeshProxy510(m, vz); return; // 510-H2
             }
-        } else if (vz > (s_qualityLevel >= 3 ? 9.0f
-                          : (s_qualityLevel == 2 ? 12.0f
-                          : (s_qualityLevel == 1 ? 16.0f : 22.0f)))) { // 353-sicht
+        } else if (vz > (s_qualityLevel >= 3 ? 15.0f
+                          : (s_qualityLevel == 2 ? 17.0f
+                          : (s_qualityLevel == 1 ? 20.0f : 22.0f)))) { // 353-sicht // 565j: Untergrenze angehoben, Requisiten (Lampe/Pflanze) bleiben bei Stufe 3 sichtbar
             return; // kleine Props: feste Grenze je Stufe statt Budget-Wippe
         }
     }
