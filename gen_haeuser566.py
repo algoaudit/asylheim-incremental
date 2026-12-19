@@ -76,38 +76,50 @@ class Builder:
             self.schluessel[k] = len(self.verts)
             self.verts.append(list(k))
         return self.schluessel[k]
-    def tri(self, a, b, c, col):
+    def tri(self, a, b, c, col, mat=255, uv=None):
         ia, ib, ic = self.vid(a), self.vid(b), self.vid(c)
         if len({ia, ib, ic}) < 3:
             return
-        self.tris.append([ia, ib, ic, col[0], col[1], col[2]])
-    def quad(self, p, col):
-        """p: 4 Punkte CCW von aussen gesehen."""
-        self.tri(p[0], p[1], p[2], col)
-        self.tri(p[0], p[2], p[3], col)
-    def box(self, cx, cy, z0, z1, hx, hy, col_seite, col_oben=None, col_unten=None):
+        if uv is None: uv = [(0.0, 0.0), (0.0, 0.0), (0.0, 0.0)]
+        self.tris.append([ia, ib, ic, col[0], col[1], col[2], mat,
+                          uv[0][0], uv[0][1], uv[1][0], uv[1][1], uv[2][0], uv[2][1]])
+    def quad(self, p, col, mat=255, uvs=None):
+        """p: 4 Punkte CCW von aussen gesehen. uvs: 4 (u,v) zu p (566v5)."""
+        if uvs is None:
+            self.tri(p[0], p[1], p[2], col, mat)
+            self.tri(p[0], p[2], p[3], col, mat)
+        else:
+            self.tri(p[0], p[1], p[2], col, mat, [uvs[0], uvs[1], uvs[2]])
+            self.tri(p[0], p[2], p[3], col, mat, [uvs[0], uvs[2], uvs[3]])
+    def box(self, cx, cy, z0, z1, hx, hy, col_seite, col_oben=None, col_unten=None, mat=255, tile=2.4):
         x0, x1, y0, y1 = cx-hx, cx+hx, cy-hy, cy+hy
         co = col_oben if col_oben is not None else col_seite
         cu = col_unten if col_unten is not None else col_seite
-        self.quad([(x0,y0,z1),(x1,y0,z1),(x1,y1,z1),(x0,y1,z1)], co)       # oben +Z
-        self.quad([(x1,y0,z0),(x0,y0,z0),(x0,y1,z0),(x1,y1,z0)], cu)       # unten -Z
-        self.quad([(x0,y1,z0),(x1,y1,z0),(x1,y1,z1),(x0,y1,z1)], col_seite) # +Y
-        self.quad([(x1,y0,z0),(x0,y0,z0),(x0,y0,z1),(x1,y0,z1)], col_seite) # -Y
-        self.quad([(x1,y0,z0),(x1,y1,z0),(x1,y1,z1),(x1,y0,z1)], col_seite) # +X
-        self.quad([(x0,y1,z0),(x0,y0,z0),(x0,y0,z1),(x0,y1,z1)], col_seite) # -X
+        def uvxy(p): return (p[0]/1000.0/tile, p[1]/1000.0/tile)
+        def uvxz(p): return (p[0]/1000.0/tile, -p[2]/1000.0/tile)
+        def uvyz(p): return (p[1]/1000.0/tile, -p[2]/1000.0/tile)
+        def Q(pts, col, uvf):
+            self.quad(pts, col, mat, [uvf(p) for p in pts] if mat != 255 else None)
+        Q([(x0,y0,z1),(x1,y0,z1),(x1,y1,z1),(x0,y1,z1)], co, uvxy)        # oben +Z
+        Q([(x1,y0,z0),(x0,y0,z0),(x0,y1,z0),(x1,y1,z0)], cu, uvxy)        # unten -Z
+        Q([(x0,y1,z0),(x1,y1,z0),(x1,y1,z1),(x0,y1,z1)], col_seite, uvxz) # +Y
+        Q([(x1,y0,z0),(x0,y0,z0),(x0,y0,z1),(x1,y0,z1)], col_seite, uvxz) # -Y
+        Q([(x1,y0,z0),(x1,y1,z0),(x1,y1,z1),(x1,y0,z1)], col_seite, uvyz) # +X
+        Q([(x0,y1,z0),(x0,y0,z0),(x0,y1,z1),(x0,y0,z1)], col_seite, uvyz) # -X
     def export(self):
         tris = []
-        for ia, ib, ic, r, g, b in self.tris:
+        for ia, ib, ic, r, g, b, mat, u0, v0, u1, v1, u2, v2 in self.tris:
             pa, pb, pc = self.verts[ia], self.verts[ib], self.verts[ic]
             ax, ay, az = pb[0]-pa[0], pb[1]-pa[1], pb[2]-pa[2]
             bx, by, bz = pc[0]-pa[0], pc[1]-pa[1], pc[2]-pa[2]
             nx, ny, nz = ay*bz-az*by, az*bx-ax*bz, ax*by-ay*bx
             ln = math.sqrt(nx*nx + ny*ny + nz*nz) or 1.0
+            def s256(x): return max(-32768, min(32767, int(round(x*256))))
             tris.append([ia, ib, ic,
                          max(-127, min(127, int(round(nx/ln*127)))),
                          max(-127, min(127, int(round(ny/ln*127)))),
                          max(-127, min(127, int(round(nz/ln*127)))),
-                         r, g, b])
+                         r, g, b, mat, s256(u0), s256(v0), s256(u1), s256(v1), s256(u2), s256(v2)])
         bb = [[min(v[i] for v in self.verts), max(v[i] for v in self.verts)] for i in range(3)]
         return {"verts": self.verts, "tris": tris,
                 "meta": {"verts": len(self.verts), "tris": len(tris), "bbox_mm": bb}}
@@ -122,14 +134,23 @@ class Wand:
         return (self.ea[0]*a + self.eo[0]*(self.ebene+off),
                 self.ea[1]*a + self.eo[1]*(self.ebene+off),
                 z)
-    def quad_az(self, b, a0, a1, z0, z1, off, col):
+    def quad_az(self, b, a0, a1, z0, z1, off, col, mat=255, tile=2.4, uv4=None):
         pts = [self.P(a0, z0, off), self.P(a1, z0, off), self.P(a1, z1, off), self.P(a0, z1, off)]
-        if self.vflip: pts = pts[::-1]
-        b.quad(pts, col)
-    def quad_az_punkte(self, b, pts_az_off, col):
+        if uv4 is not None: uvs = list(uv4)
+        elif mat != 255: uvs = [(a0/1000.0/tile, -z0/1000.0/tile), (a1/1000.0/tile, -z0/1000.0/tile),
+                                (a1/1000.0/tile, -z1/1000.0/tile), (a0/1000.0/tile, -z1/1000.0/tile)]
+        else: uvs = None
+        if self.vflip:
+            pts = pts[::-1]
+            if uvs is not None: uvs = uvs[::-1]
+        b.quad(pts, col, mat, uvs)
+    def quad_az_punkte(self, b, pts_az_off, col, mat=255, tile=2.4):
         pts = [self.P(a, z, o) for (a, z, o) in pts_az_off]
-        if self.vflip: pts = pts[::-1]
-        b.quad(pts, col)
+        uvs = [(a/1000.0/tile, -z/1000.0/tile) for (a, z, o) in pts_az_off] if mat != 255 else None
+        if self.vflip:
+            pts = pts[::-1]
+            if uvs is not None: uvs = uvs[::-1]
+        b.quad(pts, col, mat, uvs)
     def hquad(self, b, a0, a1, z, off0, off1, col):
         pts = [self.P(a0, z, off0), self.P(a1, z, off0), self.P(a1, z, off1), self.P(a0, z, off1)]
         if self.hflip: pts = pts[::-1]
@@ -138,7 +159,7 @@ class Wand:
 def wand_col(tex, a0, a1, z0, z1, tile, faktor=1.0):
     return tex_mittel(tex, ((a0/tile, z0/tile), (a1/tile, z1/tile)), faktor)
 
-def oeffnung(b, w, op, nah, tex, tile, seedv):
+def oeffnung(b, w, op, nah, tex, tile, seedv, wallmat=255, tilewelt=2.4):
     a0, a1, z0, z1, kind = op["a0"], op["a1"], op["z0"], op["z1"], op["kind"]
     tiefe = 140 if nah else 70
     jamb = wand_col(tex, a0, a1, z0, z1, tile, 0.80)
@@ -160,7 +181,7 @@ def oeffnung(b, w, op, nah, tex, tile, seedv):
         glas = flach((92+hv, 118+hv, 142+hv))
         # Glas 45 mm ueberdeckend groesser als die Oeffnung (hinter der Wandebene):
         # kein Durchblick-Spalt an den Laibungen, gleiche Dreieckszahl
-        w.quad_az(b, a0-45, a1+45, z0-45, z1+45, -tiefe, glas)
+        w.quad_az(b, a0-90, a1+90, z0-90, z1+90, -tiefe, glas, mat=10, uv4=[(129.5/256, 31.5/256), (190.5/256, 31.5/256), (190.5/256, 0.5/256), (129.5/256, 0.5/256)])
         if nah:
             fr = 75; proud = 25
             fc = flach((215, 210, 200))
@@ -187,13 +208,13 @@ def oeffnung(b, w, op, nah, tex, tile, seedv):
             w.quad_az(b, a0-30, a1+30, z0-70, z0, 30, flach((160, 154, 144)))
     else: # Tuer
         tuer = flach((98, 86, 70))
-        w.quad_az(b, a0-45, a1+45, z0-45, z1+45, -tiefe, tuer)
+        w.quad_az(b, a0-90, a1+90, z0-90, z1+90, -tiefe, tuer)
         if nah:
             dunkel = flach((52, 44, 38))
             mc = (a0+a1)/2
             w.quad_az(b, mc-260, mc-235, z0+150, z1-250, -tiefe+8, dunkel)
             w.quad_az(b, mc+235, mc+260, z0+150, z1-250, -tiefe+8, dunkel)
-            w.quad_az(b, a0+180, a1-180, z1-560, z1-300, -tiefe+8, flach((118, 140, 165))) # Tuerfenster
+            w.quad_az(b, a0+180, a1-180, z1-560, z1-300, -tiefe+8, flach((118, 140, 165)), mat=10, uv4=[(129.5/256, 31.5/256), (190.5/256, 31.5/256), (190.5/256, 0.5/256), (129.5/256, 0.5/256)]) # Tuerfenster: Kit-Schildzelle 0
             w.quad_az(b, a1-260, a1-170, 980, 1100, -tiefe+14, flach((190, 160, 90)))   # Griff
         # Stufe vor der Tuer
         stone = flach((158, 152, 142))
@@ -207,7 +228,7 @@ def oeffnung(b, w, op, nah, tex, tile, seedv):
             w.hquad(b, a0-120, a1+120, 115, 510, -90, stone)
             w.quad_az(b, a0-120, a1+120, -10, 115, 510, stone)
 
-def wand_feld(b, w, a0, a1, z0, z1, off, tex, tile, teil):
+def wand_feld(b, w, a0, a1, z0, z1, off, tex, tile, teil, wallmat=255, tilewelt=2.4):
     """Wandfeld in Zellen <= teil mm zerlegen (Texturvariation je Zelle)."""
     na = max(1, int(math.ceil((a1 - a0) / teil)))
     nz = max(1, int(math.ceil((z1 - z0) / teil)))
@@ -215,9 +236,9 @@ def wand_feld(b, w, a0, a1, z0, z1, off, tex, tile, teil):
         for j in range(nz):
             aa0 = a0 + (a1 - a0) * i / na; aa1 = a0 + (a1 - a0) * (i + 1) / na
             zz0 = z0 + (z1 - z0) * j / nz; zz1 = z0 + (z1 - z0) * (j + 1) / nz
-            w.quad_az(b, aa0, aa1, zz0, zz1, off, wand_col(tex, aa0, aa1, zz0, zz1, tile))
+            w.quad_az(b, aa0, aa1, zz0, zz1, off, wand_col(tex, aa0, aa1, zz0, zz1, tile), mat=wallmat, tile=tilewelt)
 
-def wand_rechteck(b, w, a0, a1, z0, z1, op_liste, nah, tex, tile, seedv):
+def wand_rechteck(b, w, a0, a1, z0, z1, op_liste, nah, tex, tile, seedv, wallmat=255, tilewelt=2.4):
     """Wand-Rechteck mit Oeffnungen: Spaltenzerlegung an allen Oeffnungskanten
     (deckt auch gestapelte Fenster gleicher a-Lage korrekt ab)."""
     ops = sorted(op_liste, key=lambda o: (o["a0"], o["z0"]))
@@ -232,18 +253,18 @@ def wand_rechteck(b, w, a0, a1, z0, z1, op_liste, nah, tex, tile, seedv):
         cur = z0
         for o in deck:
             if o["z0"] > cur:
-                wand_feld(b, w, x0, x1, cur, o["z0"], 0, tex, tile, teil)
+                wand_feld(b, w, x0, x1, cur, o["z0"], 0, tex, tile, teil, wallmat, tilewelt)
                 emittiert.append((x0, x1, cur, o["z0"]))
             cur = max(cur, o["z1"])
         if cur < z1:
-            wand_feld(b, w, x0, x1, cur, z1, 0, tex, tile, teil)
+            wand_feld(b, w, x0, x1, cur, z1, 0, tex, tile, teil, wallmat, tilewelt)
             emittiert.append((x0, x1, cur, z1))
     for o in ops:
         ac, zc = (o["a0"] + o["a1"]) / 2, (o["z0"] + o["z1"]) / 2
         for (rx0, rx1, rz0, rz1) in emittiert:
             assert not (rx0 + 20 < ac < rx1 - 20 and rz0 + 20 < zc < rz1 - 20), \
                 ("Wandfeld deckt Oeffnung", w.name, o)
-        oeffnung(b, w, o, nah, tex, tile, seedv)
+        oeffnung(b, w, o, nah, tex, tile, seedv, wallmat, tilewelt)
     # Sockel (nur am Erdboden-Rechteck z0==0): Streifen ausserhalb der Tueren
     if z0 == 0:
         pl = flach((112, 104, 96)); pld = flach((92, 86, 78))
@@ -259,40 +280,40 @@ def wand_rechteck(b, w, a0, a1, z0, z1, op_liste, nah, tex, tile, seedv):
             w.hquad(b, s0, s1, 360, 60, -15, pld)
     if nah and z1 > 1500: # Gesimsband oben (nur Nah)
         gc = wand_col(tex, a0, a1, z1-170, z1-90, tile, 0.88)
-        w.quad_az(b, a0, a1, z1-170, z1-90, 35, gc)
+        w.quad_az(b, a0, a1, z1-170, z1-90, 35, gc, mat=wallmat, tile=tilewelt)
         w.hquad(b, a0, a1, z1-90, 35, -10, gc)
 
-def giebelwand(b, w, L, eaveH, peakH, ops_rect, attic, nah, tex, tile, seedv):
-    wand_rechteck(b, w, -L/2, L/2, 0, eaveH, ops_rect, nah, tex, tile, seedv)
+def giebelwand(b, w, L, eaveH, peakH, ops_rect, attic, nah, tex, tile, seedv, wallmat=255, tilewelt=2.4):
+    wand_rechteck(b, w, -L/2, L/2, 0, eaveH, ops_rect, nah, tex, tile, seedv, wallmat, tilewelt)
     def hw(z): return (L/2) * (peakH - z) / max(peakH - eaveH, 1)
     if attic is None:
         if nah:
             # Giebeldreieck in 2 Haelften (Texturvariation, degenerierte Quads = Dreiecke)
             w.quad_az_punkte(b, [(-hw(eaveH), eaveH, 0), (0, eaveH, 0),
-                                 (0, peakH, 0), (0, peakH, 0)], wand_col(tex, -L/2, 0, eaveH, peakH, tile))
+                                 (0, peakH, 0), (0, peakH, 0)], wand_col(tex, -L/2, 0, eaveH, peakH, tile), mat=wallmat, tile=tilewelt)
             w.quad_az_punkte(b, [(0, eaveH, 0), (hw(eaveH), eaveH, 0),
-                                 (0, peakH, 0), (0, peakH, 0)], wand_col(tex, 0, L/2, eaveH, peakH, tile))
+                                 (0, peakH, 0), (0, peakH, 0)], wand_col(tex, 0, L/2, eaveH, peakH, tile), mat=wallmat, tile=tilewelt)
         else:
             w.quad_az_punkte(b, [(-hw(eaveH), eaveH, 0), (hw(eaveH), eaveH, 0),
-                                 (0, peakH, 0), (0, peakH, 0)], wand_col(tex, -L/2, L/2, eaveH, peakH, tile))
+                                 (0, peakH, 0), (0, peakH, 0)], wand_col(tex, -L/2, L/2, eaveH, peakH, tile), mat=wallmat, tile=tilewelt)
         return
     az0, az1, aa0, aa1 = attic["z0"], attic["z1"], attic["a0"], attic["a1"]
     if nah:
         w.quad_az_punkte(b, [(-hw(eaveH), eaveH, 0), (0, eaveH, 0),
-                             (0, az0, 0), (-hw(az0), az0, 0)], wand_col(tex, -L/2, 0, eaveH, az0, tile))
+                             (0, az0, 0), (-hw(az0), az0, 0)], wand_col(tex, -L/2, 0, eaveH, az0, tile), mat=wallmat, tile=tilewelt)
         w.quad_az_punkte(b, [(0, eaveH, 0), (hw(eaveH), eaveH, 0),
-                             (hw(az0), az0, 0), (0, az0, 0)], wand_col(tex, 0, L/2, eaveH, az0, tile))
+                             (hw(az0), az0, 0), (0, az0, 0)], wand_col(tex, 0, L/2, eaveH, az0, tile), mat=wallmat, tile=tilewelt)
     else:
         w.quad_az_punkte(b, [(-hw(eaveH), eaveH, 0), (hw(eaveH), eaveH, 0),
-                             (hw(az0), az0, 0), (-hw(az0), az0, 0)], wand_col(tex, -L/2, L/2, eaveH, az0, tile))
+                             (hw(az0), az0, 0), (-hw(az0), az0, 0)], wand_col(tex, -L/2, L/2, eaveH, az0, tile), mat=wallmat, tile=tilewelt)
     lc = wand_col(tex, -L/2, aa0, az0, az1, tile); rc = wand_col(tex, aa1, L/2, az0, az1, tile)
-    w.quad_az_punkte(b, [(-hw(az0), az0, 0), (aa0, az0, 0), (aa0, az1, 0), (-hw(az1), az1, 0)], lc)
-    w.quad_az_punkte(b, [(aa1, az0, 0), (hw(az0), az0, 0), (hw(az1), az1, 0), (aa1, az1, 0)], rc)
+    w.quad_az_punkte(b, [(-hw(az0), az0, 0), (aa0, az0, 0), (aa0, az1, 0), (-hw(az1), az1, 0)], lc, mat=wallmat, tile=tilewelt)
+    w.quad_az_punkte(b, [(aa1, az0, 0), (hw(az0), az0, 0), (hw(az1), az1, 0), (aa1, az1, 0)], rc, mat=wallmat, tile=tilewelt)
     w.quad_az_punkte(b, [(aa0, az1, 0), (0, az1, 0),
-                         (0, peakH, 0), (0, peakH, 0)], wand_col(tex, aa0, 0, az1, peakH, tile))
+                         (0, peakH, 0), (0, peakH, 0)], wand_col(tex, aa0, 0, az1, peakH, tile), mat=wallmat, tile=tilewelt)
     w.quad_az_punkte(b, [(0, az1, 0), (aa1, az1, 0),
-                         (0, peakH, 0), (0, peakH, 0)], wand_col(tex, 0, aa1, az1, peakH, tile))
-    oeffnung(b, w, attic, nah, tex, tile, seedv)
+                         (0, peakH, 0), (0, peakH, 0)], wand_col(tex, 0, aa1, az1, peakH, tile), mat=wallmat, tile=tilewelt)
+    oeffnung(b, w, attic, nah, tex, tile, seedv, wallmat, tilewelt)
 
 # ---------- Dach, Rinne, Schornstein ----------
 def dach(b, cfg, nah, rooftex, rooffaktor):
@@ -308,6 +329,8 @@ def dach(b, cfg, nah, rooftex, rooffaktor):
         nxk = 3 if nah else 1; nsk = 2 if nah else 1
         def pkt(fx, fs):
             return (-rx + 2*rx*fx, s*ey*(1.0-fs), zt + (zr-zt)*fs)
+        slopeLen = math.hypot(ey, zr-zt)
+        def ruv(fx, fs): return (2*rx*fx/1000.0, (1.0-fs)*slopeLen/1000.0)
         for i in range(nxk):
             for j in range(nsk):
                 x0 = -rx + 2*rx*i/nxk; x1 = -rx + 2*rx*(i+1)/nxk
@@ -315,9 +338,11 @@ def dach(b, cfg, nah, rooftex, rooffaktor):
                 p00, p10 = pkt(i/nxk, j/nsk), pkt((i+1)/nxk, j/nsk)
                 p01, p11 = pkt(i/nxk, (j+1)/nsk), pkt((i+1)/nxk, (j+1)/nsk)
                 if s > 0:
-                    b.quad([p10, p00, p01, p11], col)
+                    b.quad([p10, p00, p01, p11], col, mat=4,
+                           uvs=[ruv((i+1)/nxk, j/nsk), ruv(i/nxk, j/nsk), ruv(i/nxk, (j+1)/nsk), ruv((i+1)/nxk, (j+1)/nsk)])
                 else:
-                    b.quad([p00, p10, p11, p01], col)
+                    b.quad([p00, p10, p11, p01], col, mat=4,
+                           uvs=[ruv(i/nxk, j/nsk), ruv((i+1)/nxk, j/nsk), ruv((i+1)/nxk, (j+1)/nsk), ruv(i/nxk, (j+1)/nsk)])
         # Unterseite (Soffitte am Ortgang sichtbar)
         b.quad([(-rx, 0, zrb), (rx, 0, zrb), (rx, s*ey, zb), (-rx, s*ey, zb)] if s < 0
                else [(rx, 0, zrb), (-rx, 0, zrb), (-rx, s*ey, zb), (rx, s*ey, zb)], soff)
@@ -357,7 +382,7 @@ def dach(b, cfg, nah, rooftex, rooffaktor):
     # Schornstein
     cx = cfg["chimX"]; top = cfg["chimTopZ"]
     stack = tex_mittel(TEX["brick"], (((cx-330)/3000, 0), ((cx+330)/3000, 1.4)), 0.95)
-    b.box(cx, 0, zr-950, top-90, 330, 330, stack)
+    b.box(cx, 0, zr-950, top-90, 330, 330, stack, mat=5, tile=2.4)
     b.box(cx, 0, top-90, top, 385, 385, flach((165, 160, 150)))
     b.quad([(cx-190, -190, top+3), (cx+190, -190, top+3), (cx+190, 190, top+3), (cx-190, 190, top+3)],
            flach((40, 38, 36)))
@@ -376,6 +401,7 @@ def haus(typ, nah):
                    roofX=4050, eaveY=3210, eaveTopZ=2540, ridgeTopZ=4740, eaveBotZ=2430, ridgeBotZ=4630,
                    chimX=2200, chimTopZ=4810)
         tex, tile, rooftex, rf = TEX["brick"], 3000, TEX["roofA"], 0.85
+        wallmat, tilewelt = 5, 2.4  # 566v5: TEX_BRICK, Kachel 2.4 m wie Kit texTileWorld
         front_ops = [dict(a0=250, a1=1450, z0=0, z1=2270, kind="door"),
                      dict(a0=-3070, a1=-1730, z0=850, z1=2220, kind="win"),
                      dict(a0=-1570, a1=-230, z0=850, z1=2220, kind="win"),
@@ -391,6 +417,7 @@ def haus(typ, nah):
                    roofX=3985, eaveY=2396, eaveTopZ=2920, ridgeTopZ=4440, eaveBotZ=2810, ridgeBotZ=4330,
                    chimX=-2400, chimTopZ=4510)
         tex, tile, rooftex, rf = TEX["plaster"], 3000, TEX["roofB"], 0.85
+        wallmat, tilewelt = 1, 2.6  # 566v5: TEX_PLASTER, Kachel 2.6 m wie Kit
         front_ops = [dict(a0=1600, a1=2800, z0=0, z1=2270, kind="door"),
                      dict(a0=-2870, a1=-1530, z0=615, z1=1485, kind="win"),
                      dict(a0=-270, a1=1070, z0=615, z1=1485, kind="win"),
@@ -410,21 +437,12 @@ def haus(typ, nah):
     wb = Wand("back", (1, 0), (0, -1), cfg["wallY"], False, True)
     wr = Wand("right", (0, 1), (1, 0), cfg["wallX"], False, True)
     wl = Wand("left", (0, 1), (-1, 0), cfg["wallX"], True, False)
-    wand_rechteck(b, wf, -cfg["W"]/2, cfg["W"]/2, 0, cfg["eaveH"], front_ops, nah, tex, tile, seedv)
-    wand_rechteck(b, wb, -cfg["W"]/2, cfg["W"]/2, 0, cfg["eaveH"], back_ops, nah, tex, tile, seedv)
-    giebelwand(b, wr, cfg["D"], cfg["eaveH"], cfg["peakH"], side_ops, attic if nah else None, nah, tex, tile, seedv)
-    giebelwand(b, wl, cfg["D"], cfg["eaveH"], cfg["peakH"], side_ops, attic if nah else None, nah, tex, tile, seedv)
+    wand_rechteck(b, wf, -cfg["W"]/2, cfg["W"]/2, 0, cfg["eaveH"], front_ops, nah, tex, tile, seedv, wallmat, tilewelt)
+    wand_rechteck(b, wb, -cfg["W"]/2, cfg["W"]/2, 0, cfg["eaveH"], back_ops, nah, tex, tile, seedv, wallmat, tilewelt)
+    giebelwand(b, wr, cfg["D"], cfg["eaveH"], cfg["peakH"], side_ops, attic if nah else None, nah, tex, tile, seedv, wallmat, tilewelt)
+    giebelwand(b, wl, cfg["D"], cfg["eaveH"], cfg["peakH"], side_ops, attic if nah else None, nah, tex, tile, seedv, wallmat, tilewelt)
     dach(b, cfg, nah, rooftex, rf)
-    if typ == "B":
-        # Vordach ueber der Haustuer (Front +Y, Neigung zur Wand)
-        x0, x1, y0, y1 = 1350, 3050, cfg["wallY"], cfg["wallY"]+600
-        zhi, zlo = 2480, 2260
-        rc = tex_mittel(rooftex, ((x0/2600, 0), (x1/2600, 0.4)), rf)
-        b.quad([(x0, y0, zhi), (x1, y0, zhi), (x1, y1, zlo), (x0, y1, zlo)], rc)
-        b.quad([(x0, y0, zhi-90), (x0, y1, zlo-90), (x1, y1, zlo-90), (x1, y0, zhi-90)], flach((96, 86, 74)))
-        b.quad([(x0, y1, zlo-90), (x0, y1, zlo), (x1, y1, zlo), (x1, y1, zlo-90)], flach((110, 100, 88)))
-        b.quad([(x0, y0, zhi-90), (x0, y0, zhi), (x0, y1, zlo), (x0, y1, zlo-90)], flach((96, 86, 74)))
-        b.quad([(x1, y0, zhi), (x1, y0, zhi-90), (x1, y1, zlo-90), (x1, y1, zlo)], flach((96, 86, 74)))
+    # 566v5: B-Vordach entfaellt (lag vor dem Obergeschossfenster, kreuzung K3)
     return b.export()
 
 def komponenten(daten):
