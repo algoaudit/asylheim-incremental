@@ -36,6 +36,13 @@ CXXFLAGS += -DASYLHEIM_QA_YAW=$(ASYLHEIM_QA_YAW)
 endif
 # 550 (V54): echte Spielerfigur als fester Stand (Default AN)
 CXXFLAGS += -DASYLHEIM_FIG550=1
+# 551c VU1 (Default aus; ASYLHEIM_VU1_551=1 make aktiviert den VU1-Renderpfad)
+ifdef ASYLHEIM_VU1_551
+CXXFLAGS += -DASYLHEIM_VU1_551=1
+endif
+ifdef ASYLHEIM_VU1_551_REPEAT
+CXXFLAGS += -DASYLHEIM_VU1_551_REPEAT=$(ASYLHEIM_VU1_551_REPEAT)
+endif
 CC       := ee-gcc
 CFLAGS   := -O2 -DLUA_USE_C89=1 -DLUA_USE_APICHECK=0 -fno-common -Wall -Wno-unused-parameter \
             -Ilualib/lua-5.4.7/src \
