@@ -156,7 +156,7 @@ def oeffnung(b, w, op, nah, tex, tile, seedv):
     # Glas / Tuerblatt in der Tiefe
     if kind == "win":
         hv = ((a0*7 + z0*13 + seedv*29) % 21) - 10
-        glas = flach((58+hv, 78+hv, 96+hv))
+        glas = flach((92+hv, 118+hv, 142+hv))
         w.quad_az(b, a0, a1, z0, z1, -tiefe, glas)
         if nah:
             fr = 75; proud = 25
@@ -177,21 +177,20 @@ def oeffnung(b, w, op, nah, tex, tile, seedv):
         else:
             fr = 60; proud = 12
             fc = flach((205, 200, 190))
-            w.quad_az(b, a0-fr, a1+fr, z1, z1+fr, proud, fc)
             w.quad_az(b, a0-fr, a1+fr, z0-fr, z0, proud, fc)
             mc = (a0+a1)/2
             if w.name == "front":
                 w.quad_az(b, mc-20, mc+20, z0, z1, -tiefe+14, fc)
             w.quad_az(b, a0-30, a1+30, z0-70, z0, 30, flach((160, 154, 144)))
     else: # Tuer
-        tuer = flach((72, 62, 52))
+        tuer = flach((98, 86, 70))
         w.quad_az(b, a0, a1, z0, z1, -tiefe, tuer)
         if nah:
             dunkel = flach((52, 44, 38))
             mc = (a0+a1)/2
             w.quad_az(b, mc-260, mc-235, z0+150, z1-250, -tiefe+8, dunkel)
             w.quad_az(b, mc+235, mc+260, z0+150, z1-250, -tiefe+8, dunkel)
-            w.quad_az(b, a0+180, a1-180, z1-560, z1-300, -tiefe+8, flach((58, 74, 92))) # Tuerfenster
+            w.quad_az(b, a0+180, a1-180, z1-560, z1-300, -tiefe+8, flach((118, 140, 165))) # Tuerfenster
             w.quad_az(b, a1-260, a1-170, 980, 1100, -tiefe+14, flach((190, 160, 90)))   # Griff
         # Stufe vor der Tuer
         stone = flach((158, 152, 142))
@@ -205,23 +204,42 @@ def oeffnung(b, w, op, nah, tex, tile, seedv):
             w.hquad(b, a0-120, a1+120, 115, 510, -90, stone)
             w.quad_az(b, a0-120, a1+120, -10, 115, 510, stone)
 
+def wand_feld(b, w, a0, a1, z0, z1, off, tex, tile, teil):
+    """Wandfeld in Zellen <= teil mm zerlegen (Texturvariation je Zelle)."""
+    na = max(1, int(math.ceil((a1 - a0) / teil)))
+    nz = max(1, int(math.ceil((z1 - z0) / teil)))
+    for i in range(na):
+        for j in range(nz):
+            aa0 = a0 + (a1 - a0) * i / na; aa1 = a0 + (a1 - a0) * (i + 1) / na
+            zz0 = z0 + (z1 - z0) * j / nz; zz1 = z0 + (z1 - z0) * (j + 1) / nz
+            w.quad_az(b, aa0, aa1, zz0, zz1, off, wand_col(tex, aa0, aa1, zz0, zz1, tile))
+
 def wand_rechteck(b, w, a0, a1, z0, z1, op_liste, nah, tex, tile, seedv):
-    """Wand-Rechteck mit Oeffnungen (op_liste in a sortiert, alle innerhalb)."""
-    ops = sorted(op_liste, key=lambda o: o["a0"])
-    grenzen = [a0] + [o["a0"] for o in ops]
-    # Vertikalstreifen zwischen den Oeffnungen, volle Hoehe
-    cur = a0
+    """Wand-Rechteck mit Oeffnungen: Spaltenzerlegung an allen Oeffnungskanten
+    (deckt auch gestapelte Fenster gleicher a-Lage korrekt ab)."""
+    ops = sorted(op_liste, key=lambda o: (o["a0"], o["z0"]))
+    teil = 1200 if nah else 2600
+    emittiert = []
+    breaks = sorted(set([a0, a1] + [o["a0"] for o in ops] + [o["a1"] for o in ops]))
+    for bi in range(len(breaks) - 1):
+        x0, x1 = breaks[bi], breaks[bi + 1]
+        if x1 - x0 < 1:
+            continue
+        deck = sorted([o for o in ops if o["a0"] <= x0 and o["a1"] >= x1], key=lambda o: o["z0"])
+        cur = z0
+        for o in deck:
+            if o["z0"] > cur:
+                wand_feld(b, w, x0, x1, cur, o["z0"], 0, tex, tile, teil)
+                emittiert.append((x0, x1, cur, o["z0"]))
+            cur = max(cur, o["z1"])
+        if cur < z1:
+            wand_feld(b, w, x0, x1, cur, z1, 0, tex, tile, teil)
+            emittiert.append((x0, x1, cur, z1))
     for o in ops:
-        if o["a0"] > cur:
-            w.quad_az(b, cur, o["a0"], z0, z1, 0, wand_col(tex, cur, o["a0"], z0, z1, tile))
-        cur = max(cur, o["a1"])
-    if cur < a1:
-        w.quad_az(b, cur, a1, z0, z1, 0, wand_col(tex, cur, a1, z0, z1, tile))
-    for o in ops:
-        if o["z0"] > z0:
-            w.quad_az(b, o["a0"], o["a1"], z0, o["z0"], 0, wand_col(tex, o["a0"], o["a1"], z0, o["z0"], tile))
-        if o["z1"] < z1:
-            w.quad_az(b, o["a0"], o["a1"], o["z1"], z1, 0, wand_col(tex, o["a0"], o["a1"], o["z1"], z1, tile))
+        ac, zc = (o["a0"] + o["a1"]) / 2, (o["z0"] + o["z1"]) / 2
+        for (rx0, rx1, rz0, rz1) in emittiert:
+            assert not (rx0 + 20 < ac < rx1 - 20 and rz0 + 20 < zc < rz1 - 20), \
+                ("Wandfeld deckt Oeffnung", w.name, o)
         oeffnung(b, w, o, nah, tex, tile, seedv)
     # Sockel (nur am Erdboden-Rechteck z0==0): Streifen ausserhalb der Tueren
     if z0 == 0:
@@ -245,18 +263,32 @@ def giebelwand(b, w, L, eaveH, peakH, ops_rect, attic, nah, tex, tile, seedv):
     wand_rechteck(b, w, -L/2, L/2, 0, eaveH, ops_rect, nah, tex, tile, seedv)
     def hw(z): return (L/2) * (peakH - z) / max(peakH - eaveH, 1)
     if attic is None:
-        w.quad_az_punkte(b, [(-hw(eaveH), eaveH, 0), (hw(eaveH), eaveH, 0),
-                             (0, peakH, 0), (0, peakH, 0)], wand_col(tex, -L/2, L/2, eaveH, peakH, tile))
-        # quad_az_punkte mit degeneriertem Punkt -> Dreieck (P2=P3): zweites Tri degeneriert
+        if nah:
+            # Giebeldreieck in 2 Haelften (Texturvariation, degenerierte Quads = Dreiecke)
+            w.quad_az_punkte(b, [(-hw(eaveH), eaveH, 0), (0, eaveH, 0),
+                                 (0, peakH, 0), (0, peakH, 0)], wand_col(tex, -L/2, 0, eaveH, peakH, tile))
+            w.quad_az_punkte(b, [(0, eaveH, 0), (hw(eaveH), eaveH, 0),
+                                 (0, peakH, 0), (0, peakH, 0)], wand_col(tex, 0, L/2, eaveH, peakH, tile))
+        else:
+            w.quad_az_punkte(b, [(-hw(eaveH), eaveH, 0), (hw(eaveH), eaveH, 0),
+                                 (0, peakH, 0), (0, peakH, 0)], wand_col(tex, -L/2, L/2, eaveH, peakH, tile))
         return
     az0, az1, aa0, aa1 = attic["z0"], attic["z1"], attic["a0"], attic["a1"]
-    w.quad_az_punkte(b, [(-hw(eaveH), eaveH, 0), (hw(eaveH), eaveH, 0),
-                         (hw(az0), az0, 0), (-hw(az0), az0, 0)], wand_col(tex, -L/2, L/2, eaveH, az0, tile))
+    if nah:
+        w.quad_az_punkte(b, [(-hw(eaveH), eaveH, 0), (0, eaveH, 0),
+                             (0, az0, 0), (-hw(az0), az0, 0)], wand_col(tex, -L/2, 0, eaveH, az0, tile))
+        w.quad_az_punkte(b, [(0, eaveH, 0), (hw(eaveH), eaveH, 0),
+                             (hw(az0), az0, 0), (0, az0, 0)], wand_col(tex, 0, L/2, eaveH, az0, tile))
+    else:
+        w.quad_az_punkte(b, [(-hw(eaveH), eaveH, 0), (hw(eaveH), eaveH, 0),
+                             (hw(az0), az0, 0), (-hw(az0), az0, 0)], wand_col(tex, -L/2, L/2, eaveH, az0, tile))
     lc = wand_col(tex, -L/2, aa0, az0, az1, tile); rc = wand_col(tex, aa1, L/2, az0, az1, tile)
     w.quad_az_punkte(b, [(-hw(az0), az0, 0), (aa0, az0, 0), (aa0, az1, 0), (-hw(az1), az1, 0)], lc)
     w.quad_az_punkte(b, [(aa1, az0, 0), (hw(az0), az0, 0), (hw(az1), az1, 0), (aa1, az1, 0)], rc)
-    w.quad_az_punkte(b, [(aa0, az1, 0), (aa1, az1, 0), (0, peakH, 0), (0, peakH, 0)],
-                     wand_col(tex, aa0, aa1, az1, peakH, tile))
+    w.quad_az_punkte(b, [(aa0, az1, 0), (0, az1, 0),
+                         (0, peakH, 0), (0, peakH, 0)], wand_col(tex, aa0, 0, az1, peakH, tile))
+    w.quad_az_punkte(b, [(0, az1, 0), (aa1, az1, 0),
+                         (0, peakH, 0), (0, peakH, 0)], wand_col(tex, 0, aa1, az1, peakH, tile))
     oeffnung(b, w, attic, nah, tex, tile, seedv)
 
 # ---------- Dach, Rinne, Schornstein ----------
@@ -269,10 +301,20 @@ def dach(b, cfg, nah, rooftex, rooffaktor):
         return tex_mittel(rooftex, ((x0/tile, y0/tile), (x1/tile, y1/tile)), rooffaktor*f)
     soff = flach((96, 86, 74)); fasz = flach((110, 100, 88))
     for s in (1, -1):
-        # Oberseite (Flaechennormale schraeg aussen/oben)
-        b.quad([(-rx, s*ey, zt), (rx, s*ey, zt), (rx, 0, zr), (-rx, 0, zr)] if s < 0
-               else [(rx, s*ey, zt), (-rx, s*ey, zt), (-rx, 0, zr), (rx, 0, zr)],
-               rcol(-rx, rx, 0, ey))
+        # Oberseite in Zellen (Texturvariation je Zelle)
+        nxk = 3 if nah else 1; nsk = 2 if nah else 1
+        def pkt(fx, fs):
+            return (-rx + 2*rx*fx, s*ey*(1.0-fs), zt + (zr-zt)*fs)
+        for i in range(nxk):
+            for j in range(nsk):
+                x0 = -rx + 2*rx*i/nxk; x1 = -rx + 2*rx*(i+1)/nxk
+                col = tex_mittel(rooftex, ((x0/tile, j/nsk*1.4), (x1/tile, (j+1)/nsk*1.4)), rooffaktor)
+                p00, p10 = pkt(i/nxk, j/nsk), pkt((i+1)/nxk, j/nsk)
+                p01, p11 = pkt(i/nxk, (j+1)/nsk), pkt((i+1)/nxk, (j+1)/nsk)
+                if s > 0:
+                    b.quad([p10, p00, p01, p11], col)
+                else:
+                    b.quad([p00, p10, p11, p01], col)
         # Unterseite (Soffitte am Ortgang sichtbar)
         b.quad([(-rx, 0, zrb), (rx, 0, zrb), (rx, s*ey, zb), (-rx, s*ey, zb)] if s < 0
                else [(rx, 0, zrb), (-rx, 0, zrb), (-rx, s*ey, zb), (rx, s*ey, zb)], soff)
@@ -330,7 +372,7 @@ def haus(typ, nah):
         cfg = dict(W=7500, D=5660, wallX=3750, wallY=2830, eaveH=2690, peakH=4600,
                    roofX=4050, eaveY=3210, eaveTopZ=2540, ridgeTopZ=4740, eaveBotZ=2430, ridgeBotZ=4630,
                    chimX=2200, chimTopZ=4810)
-        tex, tile, rooftex, rf = TEX["brick"], 3000, TEX["roofA"], 0.78
+        tex, tile, rooftex, rf = TEX["brick"], 3000, TEX["roofA"], 0.85
         front_ops = [dict(a0=250, a1=1450, z0=0, z1=2270, kind="door"),
                      dict(a0=-3070, a1=-1730, z0=850, z1=2220, kind="win"),
                      dict(a0=-1570, a1=-230, z0=850, z1=2220, kind="win"),
