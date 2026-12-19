@@ -19977,7 +19977,7 @@ static void buildVillage() {
                 float lx = lampXY[i][0], ly = lampXY[i][1], ld = lampXY[i][2];
                 float lyaw = ld < 0.0f ? 3.14159265f : 0.0f;
                 addMeshInst(MESH_LAMP568, lx, ly, 0.0f, lyaw, 1.05f, 1.05f, 1.60f, 128, 128, 128, 58.0f); // 568
-                addGlowBox(lx, ly, 3.88f, 0.42f, 0.42f, 0.36f, makeColor(255, 214, 130)); // 568 // 558c: Leuchtflaeche zentriert im Pilzkopf-Glas (549-Mesh-Hoehe bleibt, Vorlage Parallel-Linie)
+                addGlowBox(lx, ly, 3.88f, 0.26f, 0.26f, 0.24f, makeColor(255, 214, 130)); // 568 // 558c: Leuchtflaeche zentriert im Pilzkopf-Glas (549-Mesh-Hoehe bleibt, Vorlage Parallel-Linie)
             // 549: Leuchtenkappe im Lampen-Mesh (508-Box entfaellt)
                 addCollisionBox(lx, ly, 0.35f, 0.35f);
             }
@@ -20142,7 +20142,7 @@ static void buildVillage() {
             float lx = lampXY2[i][0], ly = lampXY2[i][1], ld = lampXY2[i][2];
             float lyaw = ld < 0.0f ? 3.14159265f : 0.0f;
             addMeshInst(MESH_LAMP568, lx, ly, 0.0f, lyaw, 1.05f, 1.05f, 1.60f, 128, 128, 128, 58.0f); // 568
-            addGlowBox(lx, ly, 3.88f, 0.42f, 0.42f, 0.36f, makeColor(255, 214, 130)); // 568 // 558c: Leuchtflaeche zentriert im Pilzkopf-Glas (549-Mesh-Hoehe bleibt, Vorlage Parallel-Linie)
+            addGlowBox(lx, ly, 3.88f, 0.26f, 0.26f, 0.24f, makeColor(255, 214, 130)); // 568 // 558c: Leuchtflaeche zentriert im Pilzkopf-Glas (549-Mesh-Hoehe bleibt, Vorlage Parallel-Linie)
             // 549: Leuchtenkappe im Lampen-Mesh (508-Box entfaellt)
             addCollisionBox(lx, ly, 0.35f, 0.35f);
         }
@@ -20237,7 +20237,7 @@ static void buildVillage() {
             float lx3 = lampXY3[li3][0], ly3 = lampXY3[li3][1], ld3 = lampXY3[li3][2];
             float lyaw3 = ld3 < 0.0f ? 3.14159265f : 0.0f;
             addMeshInst(MESH_LAMP568, lx3, ly3, 0.0f, lyaw3, 1.05f, 1.05f, 1.60f, 128, 128, 128, 58.0f); // 568
-            addGlowBox(lx3, ly3, 3.88f, 0.42f, 0.42f, 0.36f, makeColor(255, 214, 130)); // 568 // 558c zentriert wie oben
+            addGlowBox(lx3, ly3, 3.88f, 0.26f, 0.26f, 0.24f, makeColor(255, 214, 130)); // 568 // 558c zentriert wie oben
             // 549: Leuchtenkappe im Lampen-Mesh (508-Box entfaellt)
             addCollisionBox(lx3, ly3, 0.35f, 0.35f);
         }
@@ -20316,7 +20316,7 @@ static void buildVillage() {
             float lx = lampX4[i][0], ly = lampX4[i][1], ld = lampX4[i][2];
             addMeshInst(MESH_LAMP568, lx, ly, 0.0f, ld < 0.0f ? 3.14159265f : 0.0f, // 568
                         1.05f, 1.05f, 1.60f, 128, 128, 128, 58.0f);
-            addGlowBox(lx, ly, 3.88f, 0.42f, 0.42f, 0.36f, makeColor(255, 214, 130)); // 568 // 558c: Leuchtflaeche zentriert im Pilzkopf-Glas (549-Mesh-Hoehe bleibt, Vorlage Parallel-Linie)
+            addGlowBox(lx, ly, 3.88f, 0.26f, 0.26f, 0.24f, makeColor(255, 214, 130)); // 568 // 558c: Leuchtflaeche zentriert im Pilzkopf-Glas (549-Mesh-Hoehe bleibt, Vorlage Parallel-Linie)
             // 549: Leuchtenkappe im Lampen-Mesh (508-Box entfaellt)
             addCollisionBox(lx, ly, 0.35f, 0.35f);
         }
@@ -20909,7 +20909,7 @@ static void buildRoom() {
                 float lx3 = lampXY[i][0];
                 float lyaw = lx3 < 0.0f ? -1.5708f : 1.5708f;
                 lab522.mesh(MESH_LAMP568, lx3, lampXY[i][1], 0.0f, lyaw, 0.85f, 0.85f, 0.70f, 128, 128, 128, 58.0f); // 568
-                lab522.box(lx3, lampXY[i][1], 1.70f, 0.42f, 0.42f, 0.36f, makeColor(255, 214, 130), -1, -1, 0, makeColor(255, 214, 130), 1); // 568 Kopfmitte
+                lab522.box(lx3, lampXY[i][1], 1.70f, 0.26f, 0.26f, 0.24f, makeColor(255, 214, 130), -1, -1, 0, makeColor(255, 214, 130), 1); // 568 Kopfmitte
             }
         }
         // Parkplatz (West) mit drei Fahrzeugen (echte 3D-Autos) und Linien.
