@@ -31001,24 +31001,6 @@ static inline unsigned int gsZFromDepth(float depth) {
 // zwischenspeichern. Die Nachberechnung ist wortgleich zu den bisherigen
 // Ausdruecken (gleiche Operanden, gleiche Reihenfolge); ein Treffer liefert
 // bitidentische Floats, kein Wert wird gerundet oder genahert.
-static float gold506v, fogMul506v, lift506v;
-static unsigned int gold506k0, gold506k1;
-static bool gold506ok = false;
-static void goldVals506(float *gold, float *fogMul, float *lift) {
-    unsigned int k0, k1;
-    memcpy(&k0, &glowAmt, sizeof k0);
-    memcpy(&k1, &nightAmt, sizeof k1);
-    if (!gold506ok || k0 != gold506k0 || k1 != gold506k1) {
-        float g = glowAmt * (1.0f - nightAmt);
-        gold506v = g;
-        fogMul506v = g > 0.02f ? (1.0f - 0.45f * g) : 1.0f;
-        lift506v = 0.35f * g;
-        gold506k0 = k0; gold506k1 = k1; gold506ok = true;
-    }
-    *gold = gold506v; *fogMul = fogMul506v; *lift = lift506v;
-}
-struct InvBase506 { int r, g, b; float ir, ig, ib; bool valid; };
-static InvBase506 invBaseCache506[32];
 static const float texAvgInv569[20][3] = { // 569: 128/Texturmittel je TEX-ID (CC0-Basis); 0 = Alt-Formel
     {0.888889f,0.962406f,1.066667f},
     {0.820513f,0.859060f,0.984615f},
@@ -31040,6 +31022,34 @@ static const float texAvgInv569[20][3] = { // 569: 128/Texturmittel je TEX-ID (C
     {0.0f,0.0f,0.0f},
     {1.523810f,1.580247f,1.505882f},
     {1.163636f,1.306122f,1.580247f}};
+static float horTex569[20][3]; // 569: hor x 128/Texturmittel, je Bild in goldVals506 gefuellt
+static int horTexKey569R = -1, horTexKey569G = -1, horTexKey569B = -1;
+static float gold506v, fogMul506v, lift506v;
+static unsigned int gold506k0, gold506k1;
+static bool gold506ok = false;
+static void goldVals506(float *gold, float *fogMul, float *lift) {
+    unsigned int k0, k1;
+    memcpy(&k0, &glowAmt, sizeof k0);
+    memcpy(&k1, &nightAmt, sizeof k1);
+    if (!gold506ok || k0 != gold506k0 || k1 != gold506k1) {
+        float g = glowAmt * (1.0f - nightAmt);
+        gold506v = g;
+        fogMul506v = g > 0.02f ? (1.0f - 0.45f * g) : 1.0f;
+        lift506v = 0.35f * g;
+        gold506k0 = k0; gold506k1 = k1; gold506ok = true;
+    }
+    if (horR != horTexKey569R || horG != horTexKey569G || horB != horTexKey569B) { // 569: einmal je Horizontwert
+        horTexKey569R = horR; horTexKey569G = horG; horTexKey569B = horB;
+        for (int t = 0; t < 20; t++) {
+            horTex569[t][0] = (float)horR * texAvgInv569[t][0];
+            horTex569[t][1] = (float)horG * texAvgInv569[t][1];
+            horTex569[t][2] = (float)horB * texAvgInv569[t][2];
+        }
+    }
+    *gold = gold506v; *fogMul = fogMul506v; *lift = lift506v;
+}
+struct InvBase506 { int r, g, b; float ir, ig, ib; bool valid; };
+static InvBase506 invBaseCache506[32];
 static void invBase506(int baseR, int baseG, int baseB, float *ir, float *ig, float *ib) {
     unsigned int h = (unsigned int)(baseR * 3 + baseG * 5 + baseB * 7) & 31u;
     InvBase506 *e = &invBaseCache506[h];
@@ -31327,9 +31337,9 @@ static void pushTriViewTex(const float a[3], const float b[3], const float c[3],
                     float fr = baseR > 0 ? (float)r * invBaseR : 128.0f;
                     float fg = baseG > 0 ? (float)g * invBaseG : 128.0f;
                     float fb = baseB > 0 ? (float)bl * invBaseB : 128.0f;
-                    mr = (int)(fr * omh + (float)horR * texAvgInv569[tex][0] * hz + 0.5f);
-                    mg = (int)(fg * omh + (float)horG * texAvgInv569[tex][1] * hz + 0.5f);
-                    mb = (int)(fb * omh + (float)horB * texAvgInv569[tex][2] * hz + 0.5f);
+                    mr = (int)(fr * omh + horTex569[tex][0] * hz + 0.5f);
+                    mg = (int)(fg * omh + horTex569[tex][1] * hz + 0.5f);
+                    mb = (int)(fb * omh + horTex569[tex][2] * hz + 0.5f);
                     lim569 = 255;
                 } else {
                     float omh = 1.0f - hz;
@@ -31858,9 +31868,9 @@ static void emitBoxTexQuad456Q(const float *c0, const float *c1,
                 float fr = baseR > 0 ? (float)r * invBaseR : 128.0f;
                 float fg = baseG > 0 ? (float)g * invBaseG : 128.0f;
                 float fb = baseB > 0 ? (float)bl * invBaseB : 128.0f;
-                mr = (int)(fr * omh + (float)horR * texAvgInv569[tex][0] * hz + 0.5f);
-                mg = (int)(fg * omh + (float)horG * texAvgInv569[tex][1] * hz + 0.5f);
-                mb = (int)(fb * omh + (float)horB * texAvgInv569[tex][2] * hz + 0.5f);
+                mr = (int)(fr * omh + horTex569[tex][0] * hz + 0.5f);
+                mg = (int)(fg * omh + horTex569[tex][1] * hz + 0.5f);
+                mb = (int)(fb * omh + horTex569[tex][2] * hz + 0.5f);
                 lim569 = 255;
             } else {
                 float omh = 1.0f - hz;
