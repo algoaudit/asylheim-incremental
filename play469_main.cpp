@@ -399,7 +399,8 @@ static int hpcmSkipBlock(HpcmDec *d) {
 #ifdef ASYLHEIM_FIG550
 #include "feat_550.h" // 550: echte Figur (Rocketbox MIT, rigid)
 #include "feat_557f.h" // 557b: weibliche NPC-Figur (Rocketbox MIT)
-#include "feat_557m.h" // 557c: Maenner-A/B + Uniform-CLUTs (Rocketbox MIT)
+#include "feat_565.h"
+#include "feat_565_lod0_data.h" // 565: LOD0 extern (eigene TU) // 565: Maenner-A/B LOD0 neu (Ratio 0.22) + LOD1 wie V61, Atlas 256x256, Uniform-CLUTs (Rocketbox MIT)
 #include "feat_560.h" // 560: Aktions-Clips Spieler (Rocketbox MIT + Synthese)
 #endif
 #include "p486_font.h"
@@ -30632,7 +30633,7 @@ static void updateGame(float dt, float elapsed) {
                     float p = foreElev * 0.55f + 0.38f;
                     if (p > 0.12f) p = 0.12f; else if (p < -0.85f) p = -0.85f;
                     pm.pitch = p; pm.roll = 0.0f;
-                    pm.sx = pm.sy = pm.sz = 1.0f; pm.secSt = 0; pm.lodProxy = 0;
+                    pm.sx = pm.sy = pm.sz = 1.25f; pm.tr = pm.tg = pm.tb = 145; pm.secSt = 0; pm.lodProxy = 0; // 565: Pistole groesser/heller
                     hideCpuBox(n->weaponCpu); hideCpuBox(n->weaponCpuB); hideCpuBox(n->weaponCpuC);
                 }
             }
@@ -35035,7 +35036,8 @@ static void posePistol526() {
         pm.pitch = p;
     }
     pm.roll = 0.0f;
-    pm.sx = pm.sy = pm.sz = 1.0f;
+    if (aiming) { pm.sx = pm.sy = pm.sz = 1.45f; pm.tr = pm.tg = pm.tb = 180; pm.x -= fwdx * 0.02f; pm.y -= fwdy * 0.02f; pm.z += 0.03f; } // 565: Pistole von hinten erkennbar (groesser/heller/hoeher)
+    else { pm.sx = pm.sy = pm.sz = 1.0f; pm.tr = pm.tg = pm.tb = 128; }
     pm.secSt = 0; pm.lodProxy = 0; pm.hidden = 0;
 }
 // 526c: Spieler-Messer an die FK-Faust (Griffursprung = Griffmitte;
@@ -35233,7 +35235,7 @@ static void fig560PostMulZ(float q[4], float ang) { // q = q * AxisZ(ang)
 static bool emitFig550Hook(const CpuMeshInst *m, float vz) {
     bool isPlayer = (playerMeshIdx >= 0 && m == &cpuMeshes[playerMeshIdx]);
     int lod = -1;
-    bool fem557 = false; // 557b: weibliche NPC-Variante (nur NPCs; Spieler bleibt FIG550)
+    bool fem557 = false; bool hi557 = false; // 557b/565: Nahstufe LOD0 (nur NPCs)
     int var557 = -1; // 557c: NPC-Variante (fig557Variant557); Spieler = -1
     if (isPlayer) lod = (vz <= 8.0f) ? 0 : 1; // nah LOD0, fern LOD1 (Budget)
     else {
@@ -35243,7 +35245,7 @@ static bool emitFig550Hook(const CpuMeshInst *m, float vz) {
         if (m->meshId != MESH_CHAR_FULL) return false;
         if (vz > 14.0f) return false;
         if (s_fig550NpcCount557 >= 2) return false;
-        lod = 1;
+        lod = 1; hi557 = (vz <= 8.0f); // 565: Nahstufe LOD0 fuer A/B (Deckel oben: max. 2)
         var557 = fig557Variant557(m); // 557c
         fem557 = (var557 == 0); // weiblich
     }
@@ -35261,6 +35263,15 @@ static bool emitFig550Hook(const CpuMeshInst *m, float vz) {
         verts = kFig550Lod0Vert; norms = kFig550Lod0Norm; bones = kFig550Lod0Bone;
         uvs = kFig550Lod0Uv; tris = kFig550Lod0Tri;
         nv = FIG550_LOD0_VERTS; nt = FIG550_LOD0_TRIS;
+
+    } else if (!isPlayer && hi557 && var557 == 2) { // 565: Zivil-B Nahstufe LOD0 (841 Verts / 1111 Dreiecke, Kopf 285)
+        verts = kFig557BLod0Vert; norms = kFig557BLod0Norm; bones = kFig557BLod0Bone;
+        uvs = kFig557BLod0Uv; tris = kFig557BLod0Tri;
+        nv = FIG557B_LOD0_VERTS; nt = FIG557B_LOD0_TRIS;
+    } else if (!isPlayer && hi557 && (var557 == 1 || var557 == 3 || var557 == 4)) { // 565: Maenner-A Nahstufe LOD0 (823 Verts / 1061 Dreiecke, Kopf 268)
+        verts = kFig557ALod0Vert; norms = kFig557ALod0Norm; bones = kFig557ALod0Bone;
+        uvs = kFig557ALod0Uv; tris = kFig557ALod0Tri;
+        nv = FIG557A_LOD0_VERTS; nt = FIG557A_LOD0_TRIS;
     } else if (fem557) { // 557b: weibliche Figur LOD1 (230 Verts / 234 Dreiecke)
         verts = kFig557FLod1Vert; norms = kFig557FLod1Norm; bones = kFig557FLod1Bone;
         uvs = kFig557FLod1Uv; tris = kFig557FLod1Tri;
@@ -35615,8 +35626,7 @@ static void emitCpuMeshFastBody(const CpuMeshInst *m, float vz, bool figTex548) 
         || id == MESH_CAR_SEDAN || id == MESH_CAR_VAN
         || id == MESH_CAR_POLICE || id == MESH_CAR_HATCH || id == MESH_CAR_SEDAN_HD || id == MESH_CAR_VAN_HD || id == MESH_CAR_POLICE_HD || id == MESH_CAR_HATCH_HD
         || id == MESH_BARN || id == MESH_SILO || id == MESH_TRACTOR || id == MESH_TRAILER
-        || (id >= MESH_CAR2_KLEIN && id <= MESH_DOOR2_BW_R) || (id >= MESH_DOOR2_LIMO_L_PARK && id <= MESH_DOOR2_BW_R_PARK)
-        || id == MESH_CHAR_FULL)) { emitMeshProxy510(m, vz); return; } // R16 Farm // 510-SECSTPROXY
+        || (id >= MESH_CAR2_KLEIN && id <= MESH_DOOR2_BW_R) || (id >= MESH_DOOR2_LIMO_L_PARK && id <= MESH_DOOR2_BW_R_PARK))) { emitMeshProxy510(m, vz); return; } // R16 Farm // 510-SECSTPROXY // 565j: Figuren nie Proxy, Originalmesh auch im fernen Abschnitt
     // 509w: Fahrzeug-3-Stufen-LOD (Nah-Original <=17 m, Mitte bis 25 m, Proxy ab 25 m; Bulli-Mitte bis 32 m)
     if ((id >= MESH_CAR2_KLEIN && id <= MESH_CAR2_BW) || (id >= MESH_CAR2_KLEIN_MID && id <= MESH_CAR2_BW_MID)) {
         int base509 = (id >= MESH_CAR2_KLEIN_MID) ? id - (MESH_CAR2_KLEIN_MID - MESH_CAR2_KLEIN) : id;
@@ -35661,9 +35671,9 @@ static void emitCpuMeshFastBody(const CpuMeshInst *m, float vz, bool figTex548) 
         else if ((id >= MESH_WHEEL2_A && id <= MESH_DOOR2_BW_R) || (id >= MESH_DOOR2_LIMO_L_PARK && id <= MESH_DOOR2_BW_R_PARK)) fullDist = 80.0f; // 509y/558a: Raeder/Tueren folgen dem Koerper
         else if (id == MESH_CHAR_FULL) fullDist = 45.0f; // 558a
         if (fullDist > 0.0f) {
-            if (s_qualityLevel == 1) fullDist *= 0.70f;
-            else if (s_qualityLevel == 2) fullDist *= 0.45f;
-            else if (s_qualityLevel >= 3) fullDist *= 0.30f;
+            if (id != MESH_CHAR_FULL && s_qualityLevel == 1) fullDist *= 0.70f; // 565j: Figuren nie Qualitaets-Proxy (blauer Klotz statt Figur), 45-m-Volldistanz bei jeder Stufe
+            else if (id != MESH_CHAR_FULL && s_qualityLevel == 2) fullDist *= 0.45f;
+            else if (id != MESH_CHAR_FULL && s_qualityLevel >= 3) fullDist *= 0.30f;
             // Keep dispatched meshes and the active patrol readable even if 469 switches its global quality tier.
             if(notorietyStars && (dispatchMesh490==m || (notorietyStars>=2 && numTrafficCars>3 &&
                trafficCars[3].meshIdx>=0 && trafficCars[3].meshIdx<numCpuMeshes && m==&cpuMeshes[trafficCars[3].meshIdx]))) {
@@ -35675,14 +35685,14 @@ static void emitCpuMeshFastBody(const CpuMeshInst *m, float vz, bool figTex548) 
             // fullDist+4 (hoeher als der Eintritt): konstante Distanz
             // im 34-38-m-Band wechselte je Bild Voll/Proxy (Flackern).
             if (m->lodProxy) {
-                if (vz >= fullDist - 8.0f) { emitMeshProxy510(m, vz); return; } // 510-H2
+                if (id != MESH_CHAR_FULL && vz >= fullDist - 8.0f) { emitMeshProxy510(m, vz); return; } // 510-H2 // 565j: Figuren nie Proxy (Originalmesh in jeder Entfernung)
                 m->lodProxy = 0;
-            } else if (vz > fullDist) {
+            } else if (id != MESH_CHAR_FULL && vz > fullDist) {
                 m->lodProxy = 1; emitMeshProxy510(m, vz); return; // 510-H2
             }
-        } else if (vz > (s_qualityLevel >= 3 ? 9.0f
-                          : (s_qualityLevel == 2 ? 12.0f
-                          : (s_qualityLevel == 1 ? 16.0f : 22.0f)))) { // 353-sicht
+        } else if (vz > (s_qualityLevel >= 3 ? 15.0f
+                          : (s_qualityLevel == 2 ? 17.0f
+                          : (s_qualityLevel == 1 ? 20.0f : 22.0f)))) { // 353-sicht // 565j: Untergrenze angehoben, Requisiten (Lampe/Pflanze) bleiben bei Stufe 3 sichtbar
             return; // kleine Props: feste Grenze je Stufe statt Budget-Wippe
         }
     }
