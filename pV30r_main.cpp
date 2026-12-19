@@ -31069,6 +31069,11 @@ static inline float fogFactor(float depth) {
     float f = (depth - kFogStart) * (kFogMax / kFogSpan);
     return f >= 1.0f ? kFogMax : f*f*(3.0f-2.0f*f); // RONNIE58-V58: Smoothstep wie V58 (Parallel-Linie linear verworfen)
 }
+static inline float fogFactorMesh(float depth) { // 569i: Untexturiert-Nebel ab 40 m, Vollnebel 65 m
+    if (depth <= 40.0f) return 0.0f;
+    float f = (depth - 40.0f) * (1.0f / 25.0f);
+    return f >= 1.0f ? 1.0f : f*f*(3.0f-2.0f*f);
+}
 // HUD-Text (Steuerpanel + Meldung) erzeugt je Zeichen mehrere
 // Quads; Szene (max. 8192 Dreiecke) plus volles Panel bleiben
 // unter etwa 36.000 Paketwoertern je Bild. Der Puffer haelt
@@ -31139,10 +31144,10 @@ static void emitViewTriFlat(const float a[3], const float b[3], const float c[3]
         t->px[k] = (int)((320.0f + kFocal * vx * invZ) * 16.0f + 32768.0f); // 497-PKTINT
         t->py[k] = (int)((224.0f - kFocal * vy * invZ) * 16.0f + 32768.0f);
         dep += vz;
-        if (vz <= kFogStart) {
+        if (vz <= 40.0f) { // 569i
             t->cv[k][0] = ur; t->cv[k][1] = ug; t->cv[k][2] = ub;
         } else {
-            float hz = fogFactor(vz);
+            float hz = fogFactorMesh(vz); // 569i
             float omh = 1.0f - hz;
             int fr = (int)(r * omh + horR * hz);
             int fg = (int)(g * omh + horG * hz);
@@ -31212,7 +31217,7 @@ static void pushTriView(const float a[3], const float b[3], const float c[3],
             t->px[k] = (int)((320.0f + kFocal * vx * invZ) * 16.0f + 32768.0f); // 497-PKTINT
             t->py[k] = (int)((224.0f - kFocal * vy * invZ) * 16.0f + 32768.0f);
             dep += vz;
-            float hz = fogFactor(vz);
+            float hz = fogFactorMesh(vz); // 569i
             float omh = 1.0f - hz;
             int fr = (int)(r * omh + horR * hz);
             int fg = (int)(g * omh + horG * hz);
@@ -31943,7 +31948,7 @@ static void emitBoxFlatQuad456(const float *c0, const float *c1,
     const float *vs[4] = {c0, c1, c2, c3};
     const int ci4[4] = {ia, ib, ic, id};
     float chz[4]; // 497-NEBCACHE: Nebelfaktor je Ecke einmal
-    for (int k = 0; k < 4; k++) chz[k] = vs[k][2] > kFogStart ? fogFactor(vs[k][2]) : 0.0f;
+    for (int k = 0; k < 4; k++) chz[k] = vs[k][2] > 40.0f ? fogFactorMesh(vs[k][2]) : 0.0f; // 569i
     const int triIdx[2][3] = {{0, 1, 2}, {0, 2, 3}};
     for (int ti = 0; ti < 2; ti++) {
         if (numCpuTris >= s_triSoftCap) { droppedCpuTris++; continue; } // je Dreieck wie emitViewTriFlat
@@ -33002,7 +33007,7 @@ static void emitCpuBoxBody(const CpuBox *b) { // 357-HAUSBELEG: Original-Impl
                     if ((cornerMask & (1 << i)) == 0) continue;
                     boxProjCorner456(vc, bsx, bsy, bpx, bpy, bgz, bq, &projMask456, i); // 456-BOX: Cache teilen
                     float vz = vc[i][2];
-                    if (vz > kFogStart) { bfog[i] = fogFactor(vz); anyBoxFog = true; }
+                    if (vz > 40.0f) { bfog[i] = fogFactorMesh(vz); anyBoxFog = true; } // 569i
                     else bfog[i] = 0.0f;
                 }
             }
