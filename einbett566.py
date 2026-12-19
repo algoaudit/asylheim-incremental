@@ -67,7 +67,7 @@ def haenge_an_defs(txt, neue_zeilen):
     i = txt.index("static const Ps2MeshDef g_ps2Meshes[MESH_COUNT]")
     j = txt.index("}};", i)
     sep = sep_von(txt[i:j])
-    return txt[:j] + "}," + sep + ("," + sep).join(neue_zeilen) + "};" + txt[j + 3:]
+    return txt[:j] + "}," + sep + sep.join(neue_zeilen) + "};" + txt[j + 3:]
 
 txt = haenge_an(txt, "static const Ps2MeshVert g_ps2MeshVerts[]", v_lines)
 txt = haenge_an(txt, "static const Ps2MeshTri g_ps2MeshTris[]", t_lines)
