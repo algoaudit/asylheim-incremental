@@ -32465,7 +32465,7 @@ struct House493 {
             float eye=(side<2?ey:ex)*s,F=side<2?D:W,A=side<2?W:D;
             curA553b=A;curF553b=F;curH553b=H; // 553b panelAO
             float sun=s*(side<2?cs*daySunDir[1]-sn*daySunDir[0]:cs*daySunDir[0]+sn*daySunDir[1]);
-            shade=dayAmb+daySunI*.42f*clampf(.55f*daySunDir[2]+.8f*sun,0,1);
+            shade=dayAmb+daySunI*.42f*clampf(.55f*daySunDir[2]+.8f*sun,0,1); if(shade>1.15f)shade=1.15f; // 67z Kit-Weiss-Klemme
             int roof=kind==HALL493?TEX_METAL:TEX_ROOF;
             int rc=seed%4?0x978073:0x555f70;
             if(eye<=F && viewEye[2]<=E && !open && dist>12*12)continue;
@@ -32498,7 +32498,7 @@ struct House493 {
                     }
                 }
             }
-            shade=dayAmb+daySunI*.42f*clampf(sun,0,1);
+            shade=dayAmb+daySunI*.42f*clampf(sun,0,1); if(shade>1.15f)shade=1.15f; // 67z Kit-Weiss-Klemme
             if(open){
                 for(int j=-1;j<=1;j+=2)panel(j*(A-.13f)-.09f,j*(A-.13f)+.09f,0,H,F,0x725542);
                 panel(-A,A,H-.24f,H,F,0x705543);
@@ -32567,7 +32567,7 @@ struct House493 {
                 float shift=side==0?cx:side==1?-cx:0;
                 float f=side<2?.33f:.33f+(side==2?cx:-cx);
                 if((side<2?ey:ex)*((side&1)?-1:1)<=f)continue;
-                shade=dayAmb+daySunI*(side%2?.1f:.3f);
+                shade=dayAmb+daySunI*(side%2?.1f:.3f); if(shade>1.15f)shade=1.15f; // 67z Kit-Weiss-Klemme
                 panel(shift-.34f,shift+.34f,H,T+.82f,f,0x766c61,TEX_BRICK);
                 panel(shift-.39f,shift+.39f,T+.82f,T+.96f,f+.05f,0x574f49);
             }
@@ -34819,7 +34819,7 @@ static void emitCpuMeshFast(const CpuMeshInst *m, float vz) { // 357-HAUSBELEG
         if (s_qualityLevel == 1) fullDist528b *= 0.70f;
         else if (s_qualityLevel == 2) fullDist528b *= 0.45f;
         else if (s_qualityLevel >= 3) fullDist528b *= 0.30f;
-        if (fullDist528b < 50.0f) fullDist528b = 50.0f; // 569n: Untergrenze 50 m statt fest 75 m (Frame-240-Last im Tor; Fenster bis 50 m)
+        if (s_qualityLevel == 2 && fullDist528b < 50.0f) fullDist528b = 50.0f; // 569n: Untergrenze 50 m nur bei Q2 (Fenster auch unter Last); Q3 bleibt 22,5 m wie V66 (Kit-Fassade bei Q3 reinweiss gesaettigt, Polizei-Pin-Beleg)
         bool far528b = false;
         if (m->secSt == 1) far528b = true;
         else if (m->lodProxy) { if (vz >= fullDist528b - 8.0f) far528b = true; else m->lodProxy = 0; }
