@@ -11319,12 +11319,20 @@ static void car509Extras(int kind, float cx, float cy, float yaw, float spin, fl
     for (int s = 0; s < 2; s++) {
         float side = s ? 1.0f : -1.0f;
         float hy = s ? d.hingeYR : d.hingeYL;
-        float hx = side * (d.wid * 0.5f + (doorMnt509 ? doorMnt509[s] : 0.0f)); // 509y: Park-Offset
+        float hx = side * (kDoorPlane509[kind] + (doorMnt509 ? doorMnt509[s] : 0.0f)); // 569n: Vollmesh-Ebene statt wid/2
+        bool doorVis509 = vis509 && doorAng[s] > 0.001f; // 569n: geschlossene Tuer aus (Karosserie zeigt Paneel; offene schwingt sichtbar)
         car509Inst(doorIdx[s], cx + fx * hy + rx * hx, cy + fy * hy + ry * hx, 0.0f,
-                   yaw - side * doorAng[s] + (doorTw509 ? doorTw509[s] : 0.0f), 0.0f, 1.0f, vis509); // 509y: Park-Entzerrung
+                   yaw - side * doorAng[s] + (doorTw509 ? doorTw509[s] : 0.0f), 0.0f, 1.0f, doorVis509); // 509y: Park-Entzerrung
     }
 }
 static const float kCarRecess539d[7] = {0.08f, 0.22f, 0.30f, 0.11f, 0.24f, 0.44f, 0.06f}; // 539d: Spitze->Leuchtenebene je Typ (KLEIN/LIMO/KOMBI/TRANS/BULLI/POLIZEI/BW), Inventur-Werte
+static const float kCarLightHead509[7][2] = {{2.013f,0.585f},{1.872f,0.531f},{2.059f,0.591f},{1.889f,0.555f},{2.090f,0.564f},{2.327f,0.591f},{2.214f,0.585f}}; // 569n: Scheinwerfer-Mitte {y,lat} auf Vollmesh-Huelle (LIMO,KLEIN,TRANS,POLIZEI,KOMBI,BW,BULLI)
+static const float kCarLightTail509[7][2] = {{-2.042f,0.585f},{-1.822f,0.531f},{-2.358f,0.591f},{-2.186f,0.555f},{-1.918f,0.564f},{-2.370f,0.591f},{-2.297f,0.585f}}; // 569n: Rueckleuchten-Mitte {y,lat}
+static const float kCarBlink509[7][2] = {{1.913f,0.741f},{1.737f,0.673f},{1.982f,0.749f},{1.517f,0.703f},{1.688f,0.714f},{2.256f,0.749f},{1.732f,0.741f}}; // 569n: Blinker-Mitte {y,lat} an der Ecke (Mitte-Stufe)
+static const float kCarHeadNah509[7] = {2.013f,1.885f,2.139f,1.889f,2.090f,2.327f,2.214f}; // 569n: Scheinwerfer-Y Nah-Stufe (nur KLEIN/TRANS != Mitte)
+static const float kCarTailNah509[7] = {-2.042f,-1.833f,-2.358f,-2.186f,-1.918f,-2.370f,-2.297f}; // 569n: Heck-Y Nah-Stufe
+static const float kCarBlinkNah509[7] = {1.913f,1.796f,2.047f,1.517f,1.688f,2.256f,1.732f}; // 569n: Blinker-Y Nah-Stufe
+static const float kDoorPlane509[7] = {0.932f,0.857f,0.992f,0.807f,0.820f,0.942f,0.850f}; // 569n: Tuer-Aussenhaut-Ebene aus Vollmesh (max |x| in Tuerzone)
 static void makeCar(float cx, float cy, RGBA bodyCol) { // 509: 7 Typen
     int kind509 = (parkedCarCount++) % 7;
     const Car509Dim &d509 = kCar509Dim[kind509];
@@ -11336,7 +11344,7 @@ static void makeCar(float cx, float cy, RGBA bodyCol) { // 509: 7 Typen
     }
     int mesh489=addMeshInst(kCar509Mesh[kind509], cx, cy, 0.0f, 0.0f, 1.0f, 1.0f, 1.0f, tr509, tg509, tb509, 100.0f);
     int wall489=addWallCol(cx,cy,d509.len,d509.wid);
-    float latF = 0.30f * d509.wid;
+    float latF = kCarLightHead509[kind509][1]; // 569n: Vollmesh-Lat (Proxy innen, fern unsichtbar)
     Park489 *p489=0;
     if(mesh489>=0 && wall489>=0 && parkCount489<48) {
         p489=&park489[parkCount489++];
@@ -11344,13 +11352,13 @@ static void makeCar(float cx, float cy, RGBA bodyCol) { // 509: 7 Typen
     }
     // R12: Scheinwerfer vorn (+X, Mesh-Front) und Rueckleuchten
     // hinten als Leuchtboxen - am Tag dezent, abends sichtbar.
-    addGlowBox(cx + d509.len * 0.5f - kCarRecess539d[kind509], cy - latF, d509.headZ - 0.09f, 0.10f, 0.32f, 0.18f, makeColor(255, 214, 130)); // 539d: Tiefe/Breite + buendig
+    addGlowBox(cx + kCarHeadNah509[kind509], cy - latF, d509.headZ - 0.09f, 0.10f, 0.32f, 0.18f, makeColor(255, 214, 130)); // 539d: Tiefe/Breite + buendig
     if(p489) p489->lights[0]=lastCpuBoxIdx;
-    addGlowBox(cx + d509.len * 0.5f - kCarRecess539d[kind509], cy + latF, d509.headZ - 0.09f, 0.10f, 0.32f, 0.18f, makeColor(255, 214, 130));
+    addGlowBox(cx + kCarHeadNah509[kind509], cy + latF, d509.headZ - 0.09f, 0.10f, 0.32f, 0.18f, makeColor(255, 214, 130));
     if(p489) p489->lights[1]=lastCpuBoxIdx;
-    addGlowBox(cx - d509.len * 0.5f + kCarRecess539d[kind509], cy - latF, d509.headZ - 0.03f, 0.10f, 0.34f, 0.18f, makeColor(220, 60, 50));
+    addGlowBox(cx + kCarTailNah509[kind509], cy - latF, d509.headZ - 0.03f, 0.10f, 0.34f, 0.18f, makeColor(220, 60, 50));
     if(p489) p489->lights[2]=lastCpuBoxIdx;
-    addGlowBox(cx - d509.len * 0.5f + kCarRecess539d[kind509], cy + latF, d509.headZ - 0.03f, 0.10f, 0.34f, 0.18f, makeColor(220, 60, 50));
+    addGlowBox(cx + kCarTailNah509[kind509], cy + latF, d509.headZ - 0.03f, 0.10f, 0.34f, 0.18f, makeColor(220, 60, 50));
     if(p489) p489->lights[3]=lastCpuBoxIdx;
 }
 static void villageShelf(float cx, float cy, RGBA frameCol, const RGBA *goods, int nGoods) {
@@ -24092,20 +24100,23 @@ static void tick490(float dt,bool stationary) {
     h.hold=custody482;
 }
 // ---- 509: Lichter, Stellungen und Teile-Erzeugung je Fahrzeug ----
-static void car509Lights(int ci, TrafficCar *c, float yaw, bool driven) {
+static void car509Lights(int ci, TrafficCar *c, float yaw, bool driven, const CpuMeshInst *body509) { // 569n: body509 waehlt Proxy/Vollmesh-Station
     const Car509Dim &d = kCar509Dim[c->kind];
     float fx = cosf(yaw), fy = sinf(yaw), rx = -fy, ry = fx;
-    float hl = d.len * 0.5f - kCarRecess539d[c->kind]; // 539d: Leuchtenebene je Typ (vorher Spitze -> Hoerner an den Ecken)
-    float lat = 0.30f * d.wid;
+    bool proxy509 = body509 && (body509->lodProxy >= 2 || body509->secSt == 1); // 569n: Proxy zeigt AABB-Kasten (alte Werte), Vollmesh die Huelle
+    bool mid509 = !proxy509 && body509 && body509->lodProxy == 1; // 569n: Stufe 1 = Mitte-Mesh, sonst Nah
+    float hl = proxy509 ? (d.len * 0.5f - kCarRecess539d[c->kind]) : (mid509 ? kCarLightHead509[c->kind][0] : kCarHeadNah509[c->kind]); // 539d/569n
+    float hlt = proxy509 ? -hl : (mid509 ? kCarLightTail509[c->kind][0] : kCarTailNah509[c->kind]); // 569n: Heck-Mitte (negativ)
+    float lat = proxy509 ? 0.30f * d.wid : kCarLightHead509[c->kind][1]; // 569n
     poseWeaponBox(c->lights[0], c->x + fx * hl + rx * lat, c->y + fy * hl + ry * lat, d.headZ, yaw, 0.05f, 0.16f, 0.09f, true); // 539d: Tiefe/Breite vertauscht (vorher Hoerner)
     poseWeaponBox(c->lights[1], c->x + fx * hl - rx * lat, c->y + fy * hl - ry * lat, d.headZ, yaw, 0.05f, 0.16f, 0.09f, true); // 539d: Tiefe/Breite vertauscht (vorher Hoerner)
-    poseWeaponBox(c->lights[2], c->x - fx * hl + rx * lat, c->y - fy * hl + ry * lat, d.headZ + 0.06f, yaw, 0.05f, 0.17f, 0.09f, true); // 539d: Tiefe/Breite vertauscht
-    poseWeaponBox(c->lights[3], c->x - fx * hl - rx * lat, c->y - fy * hl - ry * lat, d.headZ + 0.06f, yaw, 0.05f, 0.17f, 0.09f, true); // 539d: Tiefe/Breite vertauscht
+    poseWeaponBox(c->lights[2], c->x + fx * hlt + rx * lat, c->y + fy * hlt + ry * lat, d.headZ + 0.06f, yaw, 0.05f, 0.17f, 0.09f, true); // 569n: Heck-Station
+    poseWeaponBox(c->lights[3], c->x + fx * hlt - rx * lat, c->y + fy * hlt - ry * lat, d.headZ + 0.06f, yaw, 0.05f, 0.17f, 0.09f, true); // 569n
     bool tailBright = driven && brake509Light > 0.5f;
     if (c->lights[2] >= 0) cpuBoxes[c->lights[2]].col = tailBright ? makeColor(255, 45, 35) : makeColor(170, 38, 32);
     if (c->lights[3] >= 0) cpuBoxes[c->lights[3]].col = tailBright ? makeColor(255, 45, 35) : makeColor(170, 38, 32);
-    float bla = 0.44f * d.wid;
-    float hlB = hl - 0.17f; // 555: Blinker an der Ecke buendig versenkt (vorher Eckblock an der Frontkante)
+    float bla = proxy509 ? 0.44f * d.wid : kCarBlink509[c->kind][1]; // 569n: Ecke der Vollmesh-Huelle
+    float hlB = proxy509 ? (hl - 0.17f) : (mid509 ? kCarBlink509[c->kind][0] : kCarBlinkNah509[c->kind]); // 555/569n: Blinker-Station
     poseWeaponBox(c->blink509[0], c->x + fx * hlB - rx * bla, c->y + fy * hlB - ry * bla, d.headZ, yaw, 0.055f, 0.035f, 0.06f, true);
     poseWeaponBox(c->blink509[1], c->x + fx * hlB + rx * bla, c->y + fy * hlB + ry * bla, d.headZ, yaw, 0.055f, 0.035f, 0.06f, true);
     bool ph509 = blinkPhase509();
@@ -24114,8 +24125,8 @@ static void car509Lights(int ci, TrafficCar *c, float yaw, bool driven) {
     if (c->kind == 3) {
         bool akt509 = driven || (!c->stolen && notorietyStars >= 4);
         float by = 0.02f * d.len;
-        poseWeaponBox(c->bar509[0], c->x + fx * by - rx * 0.26f, c->y + fy * by - ry * 0.26f, d.hgt + 0.04f, yaw, 0.22f, 0.14f, 0.07f, true);
-        poseWeaponBox(c->bar509[1], c->x + fx * by + rx * 0.26f, c->y + fy * by + ry * 0.26f, d.hgt + 0.04f, yaw, 0.22f, 0.14f, 0.07f, true);
+        poseWeaponBox(c->bar509[0], c->x + fx * by - rx * 0.26f, c->y + fy * by - ry * 0.26f, d.hgt - 0.05f, yaw, 0.22f, 0.14f, 0.07f, true);
+        poseWeaponBox(c->bar509[1], c->x + fx * by + rx * 0.26f, c->y + fy * by + ry * 0.26f, d.hgt - 0.05f, yaw, 0.22f, 0.14f, 0.07f, true);
         float ph2 = gameClock * 2.6f;
         bool linksAn = (ph2 - floorf(ph2)) < 0.5f;
         if (c->bar509[0] >= 0) cpuBoxes[c->bar509[0]].col = (akt509 && linksAn) ? makeColor(70, 110, 255) : makeColor(35, 55, 120);
@@ -24140,7 +24151,7 @@ static void poseTraffic509(int ci) {
     const float *dTw509 = (ci >= numTrafficCars) ? kDoorTwist509[c->kind] : 0; // 509y
     car509Extras(c->kind, c->x, c->y, yaw, c->spinA, driven ? steer509Vis : 0.0f,
                  c->wheelIdx, c->doorIdx, c->doorAng, nearCar, body509, dMnt509, dTw509); // 509u/509y
-    car509Lights(ci, c, yaw, driven);
+    car509Lights(ci, c, yaw, driven, body509); // 569n: Station nach Stufe
 }
 static void car509CreateParts(TrafficCar *c, int tr, int tg, int tb, bool park509 = false) { // 509y: park509 = Park-Tuer-Meshes
     int kind = c->kind;
@@ -25453,14 +25464,21 @@ static void bulliSyncMesh() {
     }
     float fx = cosf(bulliYaw), fy = sinf(bulliYaw);
     float rx = -fy, ry = fx;
-    poseWeaponBox(bulliLightCpu[0], bulliX + fx * 2.35f + rx * 0.62f,
-                  bulliY + fy * 2.35f + ry * 0.62f, 0.72f, bulliYaw, 0.09f, 0.28f, 0.13f, showLights);
-    poseWeaponBox(bulliLightCpu[1], bulliX + fx * 2.35f - rx * 0.62f,
-                  bulliY + fy * 2.35f - ry * 0.62f, 0.72f, bulliYaw, 0.09f, 0.28f, 0.13f, showLights);
-    poseWeaponBox(bulliLightCpu[2], bulliX - fx * 2.35f + rx * 0.62f,
-                  bulliY - fy * 2.35f + ry * 0.62f, 0.78f, bulliYaw, 0.09f, 0.28f, 0.13f, showLights);
-    poseWeaponBox(bulliLightCpu[3], bulliX - fx * 2.35f - rx * 0.62f,
-                  bulliY - fy * 2.35f - ry * 0.62f, 0.78f, bulliYaw, 0.09f, 0.28f, 0.13f, showLights);
+    const CpuMeshInst *bb509 = (bulliMeshIdx >= 0 && bulliMeshIdx < numCpuMeshes) ? &cpuMeshes[bulliMeshIdx] : 0; // 569n
+    bool bProxy509 = bb509 && (bb509->lodProxy >= 2 || bb509->secSt == 1); // 569n
+    float bHeadY509 = bProxy509 ? 2.35f : kCarLightHead509[6][0]; // 569n: Bulli Vollmesh-Station
+    float bTailY509 = bProxy509 ? -2.35f : kCarLightTail509[6][0]; // 569n
+    float bHeadLat509 = bProxy509 ? 0.62f : kCarLightHead509[6][1]; // 569n
+    float bBlinkY509 = bProxy509 ? 2.40f : kCarBlink509[6][0]; // 569n
+    float bBlinkLat509 = bProxy509 ? 0.80f : kCarBlink509[6][1]; // 569n
+    poseWeaponBox(bulliLightCpu[0], bulliX + fx * bHeadY509 + rx * bHeadLat509,
+                  bulliY + fy * bHeadY509 + ry * bHeadLat509, 0.72f, bulliYaw, 0.09f, 0.28f, 0.13f, showLights);
+    poseWeaponBox(bulliLightCpu[1], bulliX + fx * bHeadY509 - rx * bHeadLat509,
+                  bulliY + fy * bHeadY509 - ry * bHeadLat509, 0.72f, bulliYaw, 0.09f, 0.28f, 0.13f, showLights);
+    poseWeaponBox(bulliLightCpu[2], bulliX + fx * bTailY509 + rx * bHeadLat509,
+                  bulliY + fy * bTailY509 + ry * bHeadLat509, 0.78f, bulliYaw, 0.09f, 0.28f, 0.13f, showLights);
+    poseWeaponBox(bulliLightCpu[3], bulliX + fx * bTailY509 - rx * bHeadLat509,
+                  bulliY + fy * bTailY509 - ry * bHeadLat509, 0.78f, bulliYaw, 0.09f, 0.28f, 0.13f, showLights);
     { // 509: Bremslicht, Blinker, Bulli-Raeder/Tueren
         float bx509 = showLights ? bulliX : savedBulliX;
         float by509 = showLights ? bulliY : savedBulliY;
@@ -25471,8 +25489,8 @@ static void bulliSyncMesh() {
         float bsteer509 = (drivingBulli && stolenCarIdx < 0) ? steer509Vis : 0.0f;
         const CpuMeshInst *bbody509 = (bulliMeshIdx >= 0 && bulliMeshIdx < numCpuMeshes) ? &cpuMeshes[bulliMeshIdx] : 0; // 509u
         car509Extras(6, bx509, by509, byaw509, bulliSpin509, bsteer509, bulliWheel509, bulliDoor509, bang509, bNear509, bbody509); // 509u
-        poseWeaponBox(bulliBlink509[0], bulliX + fx * 2.40f - rx * 0.80f, bulliY + fy * 2.40f - ry * 0.80f, 0.86f, bulliYaw, 0.07f, 0.04f, 0.07f, showLights);
-        poseWeaponBox(bulliBlink509[1], bulliX + fx * 2.40f + rx * 0.80f, bulliY + fy * 2.40f + ry * 0.80f, 0.86f, bulliYaw, 0.07f, 0.04f, 0.07f, showLights);
+        poseWeaponBox(bulliBlink509[0], bulliX + fx * bBlinkY509 - rx * bBlinkLat509, bulliY + fy * bBlinkY509 - ry * bBlinkLat509, 0.86f, bulliYaw, 0.07f, 0.04f, 0.07f, showLights);
+        poseWeaponBox(bulliBlink509[1], bulliX + fx * bBlinkY509 + rx * bBlinkLat509, bulliY + fy * bBlinkY509 + ry * bBlinkLat509, 0.86f, bulliYaw, 0.07f, 0.04f, 0.07f, showLights);
         bool bph509 = blinkPhase509();
         if (bulliBlink509[0] >= 0) cpuBoxes[bulliBlink509[0]].col = (showLights && drivingBulli && steer509Vis < -0.08f && bph509) ? makeColor(255, 170, 40) : makeColor(110, 75, 28);
         if (bulliBlink509[1] >= 0) cpuBoxes[bulliBlink509[1]].col = (showLights && drivingBulli && steer509Vis > 0.08f && bph509) ? makeColor(255, 170, 40) : makeColor(110, 75, 28);
@@ -31830,6 +31848,7 @@ static inline void boxQuadGold517d(int baseR, int baseG, int baseB, BoxQuadGold5
     invBase506(baseR, baseG, baseB, &o->invBaseR, &o->invBaseG, &o->invBaseB);
     o->baseR = baseR; o->baseG = baseG; o->baseB = baseB;
 }
+static int s_texQuadFlatFog569n = 0; // 569n: 1 = Pattern-0-Flaeche (emitCpuBoxBody), ab 76m Vollnebel wie Flaechenpfad
 static void emitBoxTexQuad456Q(const float *c0, const float *c1,
                               const float *c2, const float *c3,
                               const float *uv0, const float *uv1,
@@ -31871,10 +31890,10 @@ static void emitBoxTexQuad456Q(const float *c0, const float *c1,
         cvzq[k] = vz;
         cstv[k][0] = suv[k][0] * bq[bi];
         cstv[k][1] = suv[k][1] * bq[bi];
-        if (vz <= kFogStart) {
+        if (vz <= kFogStart && !(s_texQuadFlatFog569n && vz > 76.0f)) { // 569n: Pattern-0 ab 76m in den Nebelzweig
             ccv[k][0] = uFlatR; ccv[k][1] = uFlatG; ccv[k][2] = uFlatB;
         } else {
-            float hz = fogFactor(vz) * fogMul;
+            float hz = s_texQuadFlatFog569n ? fogFactorMesh(vz) : fogFactor(vz) * fogMul; // 569n: Strich-Oberkante zugnebelt
             int mr, mg, mb;
             int lim569 = 160;
             if (false) { // 569-Adapter AUS V66-Probe
@@ -32187,7 +32206,7 @@ struct House493 {
         aoOk553b=(numCpuTris<budgetCap505-300)?1:0; // 553b: Band nur mit Tri-Reserve
         // 505 (475-Pfad): Grundgeruest aus Reserve bis kTriBudget; details/Zutaten
         // nur unter dem Aufrufer-Cap s_triSoftCap (360/475-Detailbudget).
-        close=close && numCpuTris+300<cap;
+        close=close; // 569n: Details nur Distanz (V64) - Tri-Zaehler-Gate kippte Fenster durch 569-Schuerzen
         s_triSoftCap=kTriBudget;
         for(side=0;side<4;side++){
             float s=(side&1)?-1:1;
@@ -32508,6 +32527,7 @@ struct Irreg505 {
     }
 };
 static void emitCpuBox(const CpuBox *b) { // 357-HAUSBELEG: nur Erfolg zaehlt
+    s_texQuadFlatFog569n = 0; // 569n: Haus-/Irreg-Pfade nie Pattern-0-Nebel
     int trisVor357 = numCpuTris; // 365-welt: nur emittierte Dreiecke zaehlen
     if(b->pattern==47){ Irreg505 w; w.drawWall(b); }
     else if(b->pattern==49){ Irreg505 w; w.drawRoof(b); }
@@ -32551,6 +32571,7 @@ static void emitCpuBox(const CpuBox *b) { // 357-HAUSBELEG: nur Erfolg zaehlt
 }
 static void emitCpuBoxBody(const CpuBox *b) { // 357-HAUSBELEG: Original-Impl
     if (b->pattern == 8) { emitGable412(b); return; } // 412-AUSSENHAUS: Giebelprisma statt Rechteckbox
+    s_texQuadFlatFog569n = (b->pattern == 0); // 569n: Horizont-Strich
     // GTA-PS2-EMITBOX-FAST HOOK: sichtbare Flaechen im Box-Raum
     // vorab auswaehlen (gta_ps2_emitbox_fast.h), dann nur Ecken
     // sichtbarer Flaechen transformieren und projizieren.
