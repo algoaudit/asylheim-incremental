@@ -36119,6 +36119,7 @@ static int px474[total474], py474[total474]; // 497-PKTINT: je Vertex einmal
                 else if (mat566 == TEX_PLASTER) { bR566 = 136; bG566 = 133; bB566 = 124; }
                 else if (mat566 == TEX_ROOF) { bR566 = 151; bG566 = 128; bB566 = 115; }
                 else if (mat566 == TEX_SIGN) { bR566 = 146; bG566 = 146; bB566 = 146; }
+                float gain566 = (mat566 == TEX_PLASTER) ? 0.73f : 0.54f; // 566v5c: Putz-Mittel wie V67 (Messung)
                 ct->tex = mat566;
                 for (int k = 0; k < 3; k++) {
                     float q566 = 1.0f / s_meshView[idx566[k]][2];
@@ -36127,9 +36128,9 @@ static int px474[total474], py474[total474]; // 497-PKTINT: je Vertex einmal
                     ct->qv[k] = q566;
                     float hz566 = s_mFog[idx566[k]];
                     float omh566 = 1.0f - hz566;
-                    int vr566 = (int)(bR566 * scaleR * shade * omh566 * 0.54f + horR * hz566);
-                    int vg566 = (int)(bG566 * scaleG * shade * omh566 * 0.54f + horG * hz566);
-                    int vb566 = (int)(bB566 * scaleB * shade * omh566 * 0.54f + horB * hz566);
+                    int vr566 = (int)(bR566 * scaleR * shade * omh566 * gain566 + horR * hz566);
+                    int vg566 = (int)(bG566 * scaleG * shade * omh566 * gain566 + horG * hz566);
+                    int vb566 = (int)(bB566 * scaleB * shade * omh566 * gain566 + horB * hz566);
                     ct->cv[k][0] = (uint8)(vr566 < 0 ? 0 : (vr566 > 255 ? 255 : vr566));
                     ct->cv[k][1] = (uint8)(vg566 < 0 ? 0 : (vg566 > 255 ? 255 : vg566));
                     ct->cv[k][2] = (uint8)(vb566 < 0 ? 0 : (vb566 > 255 ? 255 : vb566));
@@ -36200,9 +36201,10 @@ static int px474[total474], py474[total474]; // 497-PKTINT: je Vertex einmal
                 else if (mat566 == TEX_PLASTER) { bR566 = 136; bG566 = 133; bB566 = 124; }
                 else if (mat566 == TEX_ROOF) { bR566 = 151; bG566 = 128; bB566 = 115; }
                 else if (mat566 == TEX_SIGN) { bR566 = 146; bG566 = 146; bB566 = 146; }
-                int rr566 = (int)(bR566 * scaleR * shade * 0.54f); if (rr566 < 0) rr566 = 0; else if (rr566 > 255) rr566 = 255;
-                int gg566 = (int)(bG566 * scaleG * shade * 0.54f); if (gg566 < 0) gg566 = 0; else if (gg566 > 255) gg566 = 255;
-                int bb566 = (int)(bB566 * scaleB * shade * 0.54f); if (bb566 < 0) bb566 = 0; else if (bb566 > 255) bb566 = 255;
+                float gain566 = (mat566 == TEX_PLASTER) ? 0.73f : 0.54f;
+                int rr566 = (int)(bR566 * scaleR * shade * gain566); if (rr566 < 0) rr566 = 0; else if (rr566 > 255) rr566 = 255;
+                int gg566 = (int)(bG566 * scaleG * shade * gain566); if (gg566 < 0) gg566 = 0; else if (gg566 > 255) gg566 = 255;
+                int bb566 = (int)(bB566 * scaleB * shade * gain566); if (bb566 < 0) bb566 = 0; else if (bb566 > 255) bb566 = 255;
                 pushTriViewTex(s_meshView[ia], s_meshView[ib], s_meshView[ic], uvA566, uvB566, uvC566, nv, rr566, gg566, bb566, mat566, 128, 128, 128, 1.0f, 1.0f, 1.0f);
             } else if (figTex548) { // 548: Clip-Dreiecke ebenfalls texturiert (Modulate = Farbe x128/255 ueber Basis 255)
                 float uvA548[2] = {g_figUvF548[ia][0], g_figUvF548[ia][1]};
