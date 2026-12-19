@@ -31019,6 +31019,22 @@ static void goldVals506(float *gold, float *fogMul, float *lift) {
 }
 struct InvBase506 { int r, g, b; float ir, ig, ib; bool valid; };
 static InvBase506 invBaseCache506[32];
+static const float texAvgInv569[15][3] = { // 569: 128/Texturmittel je TEX-ID (CC0-Basis); 0 = Alt-Formel
+    {0.888889f,0.962406f,1.066667f},
+    {0.820513f,0.859060f,0.984615f},
+    {1.580247f,1.641026f,1.560976f},
+    {0.864865f,1.292929f,2.285714f},
+    {0.0f,0.0f,0.0f},
+    {0.901408f,1.254902f,1.600000f},
+    {1.230769f,1.376344f,1.882353f},
+    {0.780488f,0.820513f,0.920863f},
+    {2.909091f,1.939394f,3.657143f},
+    {1.196262f,1.142857f,1.230769f},
+    {0.0f,0.0f,0.0f},
+    {0.0f,0.0f,0.0f},
+    {0.0f,0.0f,0.0f},
+    {0.0f,0.0f,0.0f},
+    {1.103448f,1.361702f,1.777778f}};
 static void invBase506(int baseR, int baseG, int baseB, float *ir, float *ig, float *ib) {
     unsigned int h = (unsigned int)(baseR * 3 + baseG * 5 + baseB * 7) & 31u;
     InvBase506 *e = &invBaseCache506[h];
@@ -31299,21 +31315,34 @@ static void pushTriViewTex(const float a[3], const float b[3], const float c[3],
                 t->cv[k][0] = uFlatR; t->cv[k][1] = uFlatG; t->cv[k][2] = uFlatB;
             } else {
                 float hz = fogFactor(vz) * fogMul;
-                float omh = 1.0f - hz;
-                float hr = r * omh + horR * hz;
-                float hg = g * omh + horG * hz;
-                float hb = bl * omh + horB * hz;
-                int mr = baseR > 0 ? (int)(hr * invBaseR) : 128;
-                int mg = baseG > 0 ? (int)(hg * invBaseG) : 128;
-                int mb = baseB > 0 ? (int)(hb * invBaseB) : 128;
+                int mr, mg, mb;
+                int lim569 = 160;
+                if (tex >= 0 && tex < 15 && texAvgInv569[tex][0] > 0.0f) { // 569: Ziel Horizont ueber Texturmittel
+                    float omh = 1.0f - hz;
+                    float fr = baseR > 0 ? (float)r * invBaseR : 128.0f;
+                    float fg = baseG > 0 ? (float)g * invBaseG : 128.0f;
+                    float fb = baseB > 0 ? (float)bl * invBaseB : 128.0f;
+                    mr = (int)(fr * omh + (float)horR * texAvgInv569[tex][0] * hz + 0.5f);
+                    mg = (int)(fg * omh + (float)horG * texAvgInv569[tex][1] * hz + 0.5f);
+                    mb = (int)(fb * omh + (float)horB * texAvgInv569[tex][2] * hz + 0.5f);
+                    lim569 = 255;
+                } else {
+                    float omh = 1.0f - hz;
+                    float hr = r * omh + horR * hz;
+                    float hg = g * omh + horG * hz;
+                    float hb = bl * omh + horB * hz;
+                    mr = baseR > 0 ? (int)(hr * invBaseR) : 128;
+                    mg = baseG > 0 ? (int)(hg * invBaseG) : 128;
+                    mb = baseB > 0 ? (int)(hb * invBaseB) : 128;
+                }
                 if (gold > 0.02f) {
                     mr = (int)(mr + (128.0f - (float)mr) * lift + 0.5f);
                     mg = (int)(mg + (128.0f - (float)mg) * lift + 0.5f);
                     mb = (int)(mb + (128.0f - (float)mb) * lift + 0.5f);
                 }
-                t->cv[k][0] = (uint8)(mr < 20 ? 20 : (mr > 160 ? 160 : mr)); // 569c: Klemme bleibt 160 (255 = Mauve-Platten, 564-Befund; Horizontband kommt aus Adapter-Basis)
-                t->cv[k][1] = (uint8)(mg < 20 ? 20 : (mg > 160 ? 160 : mg));
-                t->cv[k][2] = (uint8)(mb < 20 ? 20 : (mb > 160 ? 160 : mb));
+                t->cv[k][0] = (uint8)(mr < 20 ? 20 : (mr > lim569 ? lim569 : mr)); // 569: Adapter-Pfad 255, sonst 160
+                t->cv[k][1] = (uint8)(mg < 20 ? 20 : (mg > lim569 ? lim569 : mg));
+                t->cv[k][2] = (uint8)(mb < 20 ? 20 : (mb > lim569 ? lim569 : mb));
             }
             if (tex==TEX_GRASS) meadow478(t->cv[k],vs[k]);
             t->gv[k] = gsZFromInvZ(q);
@@ -31817,21 +31846,34 @@ static void emitBoxTexQuad456Q(const float *c0, const float *c1,
             ccv[k][0] = uFlatR; ccv[k][1] = uFlatG; ccv[k][2] = uFlatB;
         } else {
             float hz = fogFactor(vz) * fogMul;
-            float omh = 1.0f - hz;
-            float hr = r * omh + horR * hz;
-            float hg = g * omh + horG * hz;
-            float hb = bl * omh + horB * hz;
-            int mr = baseR > 0 ? (int)(hr * invBaseR) : 128;
-            int mg = baseG > 0 ? (int)(hg * invBaseG) : 128;
-            int mb = baseB > 0 ? (int)(hb * invBaseB) : 128;
+            int mr, mg, mb;
+            int lim569 = 160;
+            if (tex >= 0 && tex < 15 && texAvgInv569[tex][0] > 0.0f) { // 569: Ziel Horizont ueber Texturmittel
+                float omh = 1.0f - hz;
+                float fr = baseR > 0 ? (float)r * invBaseR : 128.0f;
+                float fg = baseG > 0 ? (float)g * invBaseG : 128.0f;
+                float fb = baseB > 0 ? (float)bl * invBaseB : 128.0f;
+                mr = (int)(fr * omh + (float)horR * texAvgInv569[tex][0] * hz + 0.5f);
+                mg = (int)(fg * omh + (float)horG * texAvgInv569[tex][1] * hz + 0.5f);
+                mb = (int)(fb * omh + (float)horB * texAvgInv569[tex][2] * hz + 0.5f);
+                lim569 = 255;
+            } else {
+                float omh = 1.0f - hz;
+                float hr = r * omh + horR * hz;
+                float hg = g * omh + horG * hz;
+                float hb = bl * omh + horB * hz;
+                mr = baseR > 0 ? (int)(hr * invBaseR) : 128;
+                mg = baseG > 0 ? (int)(hg * invBaseG) : 128;
+                mb = baseB > 0 ? (int)(hb * invBaseB) : 128;
+            }
             if (gold > 0.02f) {
                 mr = (int)(mr + (128.0f - (float)mr) * lift + 0.5f);
                 mg = (int)(mg + (128.0f - (float)mg) * lift + 0.5f);
                 mb = (int)(mb + (128.0f - (float)mb) * lift + 0.5f);
             }
-            ccv[k][0] = (uint8)(mr < 20 ? 20 : (mr > 160 ? 160 : mr)); // 569c: s. Klemme oben
-            ccv[k][1] = (uint8)(mg < 20 ? 20 : (mg > 160 ? 160 : mg));
-            ccv[k][2] = (uint8)(mb < 20 ? 20 : (mb > 160 ? 160 : mb));
+            ccv[k][0] = (uint8)(mr < 20 ? 20 : (mr > lim569 ? lim569 : mr)); // 569: s. Klemme oben
+            ccv[k][1] = (uint8)(mg < 20 ? 20 : (mg > lim569 ? lim569 : mg));
+            ccv[k][2] = (uint8)(mb < 20 ? 20 : (mb > lim569 ? lim569 : mb));
         }
     }
     const int triIdx[2][3] = {{0, 1, 2}, {0, 2, 3}};
