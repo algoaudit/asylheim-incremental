@@ -78,11 +78,9 @@ static void build519Furniture() {
 
         if (art == 0 || art == 1) { // Laterne Bestand + Glow-Kopf
 
-            addMeshInst(MESH_STREET_LAMP, fx, fy, 0.0f, fyaw, 1.05f * fs, 1.05f * fs, 1.60f * fs, 128, 128, 128, 60.0f);
+            addMeshInst(MESH_LAMP568, fx, fy, 0.0f, fyaw, 1.05f * fs, 1.05f * fs, 1.60f * fs, 128, 128, 128, 60.0f); // 568 CC0 street_lamp_01
 
-            float gy = art == 0 ? fy - 0.48f : fy + 0.48f; // 549: Leuchtenkopf am Armende
-
-            addGlowBox(fx, gy, 4.48f, 0.34f, 0.24f, 0.16f, makeColor(255, 214, 130)); // 549
+            addGlowBox(fx, fy, 3.88f, 0.42f, 0.42f, 0.36f, makeColor(255, 214, 130)); // 568 Kopfmitte Glas 2427mm x1,60
 
         } else if (art == 2) addMeshInst(MESH_BENCH, fx, fy, 0.0f, fyaw, fs, fs, fs, 128, 128, 128, 30.0f);
 
