@@ -35034,7 +35034,7 @@ static void posePistol526() {
         pm.pitch = p;
     }
     pm.roll = 0.0f;
-    if (aiming) { pm.sx = pm.sy = pm.sz = 1.25f; pm.tr = pm.tg = pm.tb = 150; } // 565: Pistole von hinten erkennbar (groesser/heller)
+    if (aiming) { pm.sx = pm.sy = pm.sz = 1.45f; pm.tr = pm.tg = pm.tb = 180; pm.x -= fwdx * 0.02f; pm.y -= fwdy * 0.02f; pm.z += 0.03f; } // 565: Pistole von hinten erkennbar (groesser/heller/hoeher)
     else { pm.sx = pm.sy = pm.sz = 1.0f; pm.tr = pm.tg = pm.tb = 128; }
     pm.secSt = 0; pm.lodProxy = 0; pm.hidden = 0;
 }
