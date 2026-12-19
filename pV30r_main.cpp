@@ -31362,7 +31362,7 @@ static void pushTriViewTex(const float a[3], const float b[3], const float c[3],
             if (vz <= kFogStart && !(s_texQuadFlatFog569n && vz > 76.0f)) { // 569n: Clipping-Pfad gleich Q
                 t->cv[k][0] = uFlatR; t->cv[k][1] = uFlatG; t->cv[k][2] = uFlatB;
             } else {
-                float hz = s_texQuadFlatFog569n ? fogFactorMesh(vz) : fogFactor(vz) * fogMul; // 569n
+                float hz = s_texQuadFlatFog569n ? (vz > 76.0f ? (fogFactorMesh(vz) * 1.6f > 1.0f ? 1.0f : fogFactorMesh(vz) * 1.6f) : fogFactorMesh(vz)) : fogFactor(vz) * fogMul; // 569n
                 int mr, mg, mb;
                 int lim569 = 160;
                 if (false) { // 569-Adapter AUS V66-Probe
@@ -31893,7 +31893,7 @@ static void emitBoxTexQuad456Q(const float *c0, const float *c1,
         if (vz <= kFogStart && !(s_texQuadFlatFog569n && vz > 76.0f)) { // 569n: Pattern-0 ab 76m in den Nebelzweig
             ccv[k][0] = uFlatR; ccv[k][1] = uFlatG; ccv[k][2] = uFlatB;
         } else {
-            float hz = s_texQuadFlatFog569n ? fogFactorMesh(vz) : fogFactor(vz) * fogMul; // 569n: Strich-Oberkante zugnebelt
+            float hz = s_texQuadFlatFog569n ? (vz > 76.0f ? (fogFactorMesh(vz) * 1.6f > 1.0f ? 1.0f : fogFactorMesh(vz) * 1.6f) : fogFactorMesh(vz)) : fogFactor(vz) * fogMul; // 569n: Strich-Oberkante zugnebelt
             int mr, mg, mb;
             int lim569 = 160;
             if (false) { // 569-Adapter AUS V66-Probe
@@ -31996,6 +31996,7 @@ static void emitBoxFlatQuad456(const float *c0, const float *c1,
             t->py[k] = bpy[bi];
             dep += vz;
             float hz = fogFactorMeshFarbe(vz, cr456, cg456, cb456); // 569m
+            if (s_texQuadFlatFog569n && vz > 76.0f && hz < 1.0f) hz = hz * 1.6f > 1.0f ? 1.0f : hz * 1.6f; // 569n: Pattern-0 ab 76m Vollnebel (Strich)
             if (hz <= 0.0f) {
                 t->cv[k][0] = ur; t->cv[k][1] = ug; t->cv[k][2] = ub;
             } else {
@@ -34486,7 +34487,7 @@ static void emitCpuMeshFast(const CpuMeshInst *m, float vz) { // 357-HAUSBELEG
         else if (vz > fullDist528b) { m->lodProxy = 1; far528b = true; }
         // 505 (475-Pfad): Kit nur mit Detailbudget; sonst/verworfen -> Body (Fernform)
         int begin505m=numCpuTris,lost505m=droppedCpuTris;
-        if(far528b || numCpuTris>=kTriBudget-300){ // 569n: Haus-Silhouette aus Reserve statt Detailbudget (Fenster wie V64)
+        if(far528b){ // 569n: Kit immer zeichnen (Draw-Cap kTriBudget + Rollback unten schuetzen)
             emitCpuMeshFastBody(m, vz, figTex548);
         }else{
             House493 kit; kit.draw(&kVillageBuildings[core493],core493,-1,0,((m->meshId==MESH_HOUSE_A||m->meshId==MESH_HOUSE_A_HD)?2.65f:3.08f)*m->sz); // 523-A1: Kit-Wandhoehe wie Mesh/Proxy
