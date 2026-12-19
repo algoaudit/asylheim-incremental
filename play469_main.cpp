@@ -11377,6 +11377,13 @@ static void car509Inst(int idx, float x, float y, float z, float yaw, float pitc
     m->sx = scl; m->sy = scl; m->sz = scl;
     m->hidden = vis ? 0 : 1; m->secSt = 0; m->lodProxy = 0;
 }
+static const float kCarLightHead509[7][2] = {{2.013f,0.585f},{1.872f,0.531f},{2.059f,0.591f},{1.889f,0.555f},{2.090f,0.564f},{2.327f,0.591f},{2.214f,0.585f}}; // 569n: Scheinwerfer-Mitte {y,lat} auf Vollmesh-Huelle (LIMO,KLEIN,TRANS,POLIZEI,KOMBI,BW,BULLI)
+static const float kCarLightTail509[7][2] = {{-2.042f,0.585f},{-1.822f,0.531f},{-2.358f,0.591f},{-2.186f,0.555f},{-1.918f,0.564f},{-2.370f,0.591f},{-2.297f,0.585f}}; // 569n: Rueckleuchten-Mitte {y,lat}
+static const float kCarBlink509[7][2] = {{1.913f,0.741f},{1.737f,0.673f},{1.982f,0.749f},{1.517f,0.703f},{1.688f,0.714f},{2.256f,0.749f},{1.732f,0.741f}}; // 569n: Blinker-Mitte {y,lat} an der Ecke (Mitte-Stufe)
+static const float kCarHeadNah509[7] = {2.013f,1.885f,2.139f,1.889f,2.090f,2.327f,2.214f}; // 569n: Scheinwerfer-Y Nah-Stufe (nur KLEIN/TRANS != Mitte)
+static const float kCarTailNah509[7] = {-2.042f,-1.833f,-2.358f,-2.186f,-1.918f,-2.370f,-2.297f}; // 569n: Heck-Y Nah-Stufe
+static const float kCarBlinkNah509[7] = {1.913f,1.796f,2.047f,1.517f,1.688f,2.256f,1.732f}; // 569n: Blinker-Y Nah-Stufe
+static const float kDoorPlane509[7] = {0.932f,0.857f,0.992f,0.807f,0.820f,0.942f,0.850f}; // 569n: Tuer-Aussenhaut-Ebene aus Vollmesh (max |x| in Tuerzone)
 static void car509Extras(int kind, float cx, float cy, float yaw, float spin, float steer,
                          int wheelIdx[4], int doorIdx[2], float doorAng[2], bool nearCar, const CpuMeshInst *body509, const float *doorMnt509 = 0, const float *doorTw509 = 0) { // 509u/509y: Park-Montage nur Parkbereich
     if (kind < 0 || kind > 6) return;
@@ -11409,13 +11416,6 @@ static void poseCarLight539d(int idx, float fx, float fy, float rx, float ry, fl
     b->rad = 0.191f;
 }
 static const float kCarRecess539d[7] = {0.08f, 0.22f, 0.30f, 0.11f, 0.24f, 0.44f, 0.06f}; // 539d: Spitze->Leuchtenebene je Typ (KLEIN/LIMO/KOMBI/TRANS/BULLI/POLIZEI/BW), Inventur-Werte
-static const float kCarLightHead509[7][2] = {{2.013f,0.585f},{1.872f,0.531f},{2.059f,0.591f},{1.889f,0.555f},{2.090f,0.564f},{2.327f,0.591f},{2.214f,0.585f}}; // 569n: Scheinwerfer-Mitte {y,lat} auf Vollmesh-Huelle (LIMO,KLEIN,TRANS,POLIZEI,KOMBI,BW,BULLI)
-static const float kCarLightTail509[7][2] = {{-2.042f,0.585f},{-1.822f,0.531f},{-2.358f,0.591f},{-2.186f,0.555f},{-1.918f,0.564f},{-2.370f,0.591f},{-2.297f,0.585f}}; // 569n: Rueckleuchten-Mitte {y,lat}
-static const float kCarBlink509[7][2] = {{1.913f,0.741f},{1.737f,0.673f},{1.982f,0.749f},{1.517f,0.703f},{1.688f,0.714f},{2.256f,0.749f},{1.732f,0.741f}}; // 569n: Blinker-Mitte {y,lat} an der Ecke (Mitte-Stufe)
-static const float kCarHeadNah509[7] = {2.013f,1.885f,2.139f,1.889f,2.090f,2.327f,2.214f}; // 569n: Scheinwerfer-Y Nah-Stufe (nur KLEIN/TRANS != Mitte)
-static const float kCarTailNah509[7] = {-2.042f,-1.833f,-2.358f,-2.186f,-1.918f,-2.370f,-2.297f}; // 569n: Heck-Y Nah-Stufe
-static const float kCarBlinkNah509[7] = {1.913f,1.796f,2.047f,1.517f,1.688f,2.256f,1.732f}; // 569n: Blinker-Y Nah-Stufe
-static const float kDoorPlane509[7] = {0.932f,0.857f,0.992f,0.807f,0.820f,0.942f,0.850f}; // 569n: Tuer-Aussenhaut-Ebene aus Vollmesh (max |x| in Tuerzone)
 static void makeCar(float cx, float cy, RGBA bodyCol, float yaw509 = 0.0f) { // 509: 7 Typen; 509r: yaw fuer Querparker (Parkplatz-Buchten)
     int kind509 = (parkedCarCount++) % 7;
     const Car509Dim &d509 = kCar509Dim[kind509];
