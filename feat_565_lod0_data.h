@@ -17,8 +17,8 @@ extern const signed char kFig550Lod0Norm[];
 extern const unsigned char kFig550Lod0Bone[];
 extern const unsigned char kFig550Lod0Uv[];
 extern const unsigned short kFig550Lod0Tri[][3];
-#define FIG550_LOD0_TRIS 743
-#define FIG550_LOD0_VERTS 739
+#define FIG550_LOD0_TRIS 326
+#define FIG550_LOD0_VERTS 315
 #define FIG557A_LOD0_TRIS 1061
 #define FIG557A_LOD0_VERTS 823
 #define FIG557B_LOD0_TRIS 1111
