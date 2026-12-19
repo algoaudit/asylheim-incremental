@@ -1770,7 +1770,7 @@ static bool shape482(int slot,Shape482 &w) {
         if(m.hidden) return false;
         w.x=m.x; w.y=m.y; w.c=1; w.s=0;
         switch(m.meshId) {
-        case MESH_STREET_LAMP: w.hx=w.hy=0.13f; return true;
+        case MESH_STREET_LAMP: case MESH_LAMP568: case MESH_LAMP568_MID: w.hx=w.hy=0.13f; return true; // 568
         case MESH_TREE_OAK: case MESH_TREE_PINE: case MESH_TREE_OAK_HD: case MESH_TREE_PINE_HD:
             w.hx=w.hy=0.30f; return true;
         case MESH_HOUSE_A: case MESH_HOUSE_A_HD: w.hx=3.75f; w.hy=2.83f; break;
@@ -19664,7 +19664,7 @@ static void buildLand478() {
     for (int i=0;i<plotCount478;i++) {
         const Plot478 &p=plots478[i];
         if (p.use==Pole478) {
-            if(addMeshInst(MESH_STREET_LAMP,p.x,p.y,-0.2f,p.yaw,0.70f,0.7f,1.9f,95,96,98,140.0f)>=0)
+            if(addMeshInst(MESH_LAMP568,p.x,p.y,-0.2f,p.yaw,0.70f,0.7f,1.9f,95,96,98,140.0f) // 568>=0)
                 addCollisionBox(p.x,p.y,0.3f,0.3f);
             continue;
         }
@@ -19741,7 +19741,7 @@ static void buildOsmWorld() {
         float lx = (sg->x1 + sg->x2) * 0.5f - uy * (roadW[kl] * 0.5f + 1.3f) * side;
         float ly = (sg->y1 + sg->y2) * 0.5f + ux * (roadW[kl] * 0.5f + 1.3f) * side;
         float lyaw = atan2f(-uy * side, -ux * side); // 549: lokales +X (Leuchtenarm) zeigt zur Strasse
-        addMeshInst(MESH_STREET_LAMP, lx, ly, 0.0f, lyaw, 1.05f, 1.05f, 1.60f, 128, 128, 128, 58.0f);
+        addMeshInst(MESH_LAMP568, lx, ly, 0.0f, lyaw, 1.05f, 1.05f, 1.60f, 128, 128, 128, 58.0f); // 568
     }
     for (int vi = 0; vi < kNumVillageBuildings; vi++) {
         const VillageBuilding *vb = &kVillageBuildings[vi];
@@ -19976,8 +19976,8 @@ static void buildVillage() {
             for (int i = 0; i < 10; i++) {
                 float lx = lampXY[i][0], ly = lampXY[i][1], ld = lampXY[i][2];
                 float lyaw = ld < 0.0f ? 3.14159265f : 0.0f;
-                addMeshInst(MESH_STREET_LAMP, lx, ly, 0.0f, lyaw, 1.05f, 1.05f, 1.60f, 128, 128, 128, 58.0f);
-                addGlowBox(lx, ly, 4.48f, 0.44f, 0.44f, 0.16f, makeColor(255, 214, 130)); // 558c: Leuchtflaeche zentriert im Pilzkopf-Glas (549-Mesh-Hoehe bleibt, Vorlage Parallel-Linie)
+                addMeshInst(MESH_LAMP568, lx, ly, 0.0f, lyaw, 1.05f, 1.05f, 1.60f, 128, 128, 128, 58.0f); // 568
+                addGlowBox(lx, ly, 3.88f, 0.42f, 0.42f, 0.36f, makeColor(255, 214, 130)); // 568 // 558c: Leuchtflaeche zentriert im Pilzkopf-Glas (549-Mesh-Hoehe bleibt, Vorlage Parallel-Linie)
             // 549: Leuchtenkappe im Lampen-Mesh (508-Box entfaellt)
                 addCollisionBox(lx, ly, 0.35f, 0.35f);
             }
@@ -20141,8 +20141,8 @@ static void buildVillage() {
         for (int i = 0; i < 8; i++) {
             float lx = lampXY2[i][0], ly = lampXY2[i][1], ld = lampXY2[i][2];
             float lyaw = ld < 0.0f ? 3.14159265f : 0.0f;
-            addMeshInst(MESH_STREET_LAMP, lx, ly, 0.0f, lyaw, 1.05f, 1.05f, 1.60f, 128, 128, 128, 58.0f);
-            addGlowBox(lx, ly, 4.48f, 0.44f, 0.44f, 0.16f, makeColor(255, 214, 130)); // 558c: Leuchtflaeche zentriert im Pilzkopf-Glas (549-Mesh-Hoehe bleibt, Vorlage Parallel-Linie)
+            addMeshInst(MESH_LAMP568, lx, ly, 0.0f, lyaw, 1.05f, 1.05f, 1.60f, 128, 128, 128, 58.0f); // 568
+            addGlowBox(lx, ly, 3.88f, 0.42f, 0.42f, 0.36f, makeColor(255, 214, 130)); // 568 // 558c: Leuchtflaeche zentriert im Pilzkopf-Glas (549-Mesh-Hoehe bleibt, Vorlage Parallel-Linie)
             // 549: Leuchtenkappe im Lampen-Mesh (508-Box entfaellt)
             addCollisionBox(lx, ly, 0.35f, 0.35f);
         }
@@ -20236,8 +20236,8 @@ static void buildVillage() {
         for (int li3 = 0; li3 < 9; li3++) {
             float lx3 = lampXY3[li3][0], ly3 = lampXY3[li3][1], ld3 = lampXY3[li3][2];
             float lyaw3 = ld3 < 0.0f ? 3.14159265f : 0.0f;
-            addMeshInst(MESH_STREET_LAMP, lx3, ly3, 0.0f, lyaw3, 1.05f, 1.05f, 1.60f, 128, 128, 128, 58.0f);
-            addGlowBox(lx3, ly3, 4.48f, 0.44f, 0.44f, 0.16f, makeColor(255, 214, 130)); // 558c zentriert wie oben
+            addMeshInst(MESH_LAMP568, lx3, ly3, 0.0f, lyaw3, 1.05f, 1.05f, 1.60f, 128, 128, 128, 58.0f); // 568
+            addGlowBox(lx3, ly3, 3.88f, 0.42f, 0.42f, 0.36f, makeColor(255, 214, 130)); // 568 // 558c zentriert wie oben
             // 549: Leuchtenkappe im Lampen-Mesh (508-Box entfaellt)
             addCollisionBox(lx3, ly3, 0.35f, 0.35f);
         }
@@ -20314,9 +20314,9 @@ static void buildVillage() {
             {-112, -34.75f, 1}, {-128, -34.75f, 1}, {112, -34.75f, 1}, {128, -34.75f, 1}};
         for (int i = 0; i < 10; i++) {
             float lx = lampX4[i][0], ly = lampX4[i][1], ld = lampX4[i][2];
-            addMeshInst(MESH_STREET_LAMP, lx, ly, 0.0f, ld < 0.0f ? 3.14159265f : 0.0f,
+            addMeshInst(MESH_LAMP568, lx, ly, 0.0f, ld < 0.0f ? 3.14159265f : 0.0f, // 568
                         1.05f, 1.05f, 1.60f, 128, 128, 128, 58.0f);
-            addGlowBox(lx, ly, 4.48f, 0.44f, 0.44f, 0.16f, makeColor(255, 214, 130)); // 558c: Leuchtflaeche zentriert im Pilzkopf-Glas (549-Mesh-Hoehe bleibt, Vorlage Parallel-Linie)
+            addGlowBox(lx, ly, 3.88f, 0.42f, 0.42f, 0.36f, makeColor(255, 214, 130)); // 568 // 558c: Leuchtflaeche zentriert im Pilzkopf-Glas (549-Mesh-Hoehe bleibt, Vorlage Parallel-Linie)
             // 549: Leuchtenkappe im Lampen-Mesh (508-Box entfaellt)
             addCollisionBox(lx, ly, 0.35f, 0.35f);
         }
@@ -20908,9 +20908,8 @@ static void buildRoom() {
             for (int i = 0; i < 4; i++) {
                 float lx3 = lampXY[i][0];
                 float lyaw = lx3 < 0.0f ? -1.5708f : 1.5708f;
-                lab522.mesh(MESH_STREET_LAMP, lx3, lampXY[i][1], 0.0f, lyaw, 0.85f, 0.85f, 0.70f, 128, 128, 128, 58.0f);
-                float ax3 = lx3 < 0.0f ? lx3 + 0.30f : lx3 - 0.30f;
-                lab522.box(ax3, lampXY[i][1], 2.95f, 0.34f, 0.34f, 0.16f, makeColor(255, 214, 130), -1, -1, 0, makeColor(255, 214, 130), 1);
+                lab522.mesh(MESH_LAMP568, lx3, lampXY[i][1], 0.0f, lyaw, 0.85f, 0.85f, 0.70f, 128, 128, 128, 58.0f); // 568
+                lab522.box(lx3, lampXY[i][1], 1.70f, 0.42f, 0.42f, 0.36f, makeColor(255, 214, 130), -1, -1, 0, makeColor(255, 214, 130), 1); // 568 Kopfmitte
             }
         }
         // Parkplatz (West) mit drei Fahrzeugen (echte 3D-Autos) und Linien.
@@ -33325,7 +33324,7 @@ static float meshEffMaxDist(const CpuMeshInst *m, float r) {
     if (id == MESH_CAR_SEDAN || id == MESH_CAR_VAN || id == MESH_CAR_POLICE || id == MESH_CAR_HATCH || id == MESH_CAR_SEDAN_HD || id == MESH_CAR_VAN_HD || id == MESH_CAR_POLICE_HD || id == MESH_CAR_HATCH_HD || id == MESH_TRACTOR || id == MESH_TRAILER) return kCullZ; // 558a (Vorlage Parallel-Linie)
     if ((id >= MESH_CAR2_KLEIN && id <= MESH_DOOR2_BW_R) || (id >= MESH_CAR2_KLEIN_MID && id <= MESH_CAR2_BW_MID) || (id >= MESH_DOOR2_LIMO_L_PARK && id <= MESH_DOOR2_BW_R_PARK)) return kCullZ; // 558a: Tueren laufen wie der Koerper bis zur Fernkante (Vorlage)
     if (id == MESH_CHAR_FULL) return kCullZ; // 558a
-    if (id == MESH_STREET_LAMP || id == MESH_STREET_SIGN) return kCullZ; // 558a (Vorlage: Laternen/Schilder voll bis Fernkante)
+    if (id == MESH_STREET_LAMP || id == MESH_LAMP568 || id == MESH_LAMP568_MID || id == MESH_CAR568 || id == MESH_CAR568_MID || id == MESH_STREET_SIGN) return kCullZ; // 568 // 558a (Vorlage: Laternen/Schilder voll bis Fernkante)
     (void)r;
     return cap < 145.0f ? 145.0f : kCullZ; // 558a: Ablage-maxDist deckelt nicht mehr (Vorlage)
 }
