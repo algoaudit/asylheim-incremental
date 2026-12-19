@@ -31239,7 +31239,7 @@ static void goldVals506(float *gold, float *fogMul, float *lift) {
 }
 struct InvBase506 { int r, g, b; float ir, ig, ib; bool valid; };
 static InvBase506 invBaseCache506[32];
-static const float texAvgInv569[15][3] = { // 569: 128/Texturmittel je TEX-ID (CC0-Basis); 0 = Alt-Formel
+static const float texAvgInv569[20][3] = { // 569: 128/Texturmittel je TEX-ID (CC0-Basis); 0 = Alt-Formel
     {0.888889f,0.962406f,1.066667f},
     {0.820513f,0.859060f,0.984615f},
     {1.580247f,1.641026f,1.560976f},
@@ -31254,7 +31254,12 @@ static const float texAvgInv569[15][3] = { // 569: 128/Texturmittel je TEX-ID (C
     {0.0f,0.0f,0.0f},
     {0.0f,0.0f,0.0f},
     {0.0f,0.0f,0.0f},
-    {1.103448f,1.361702f,1.777778f}};
+    {1.103448f,1.361702f,1.777778f},
+    {0.0f,0.0f,0.0f},
+    {0.0f,0.0f,0.0f},
+    {0.0f,0.0f,0.0f},
+    {1.523810f,1.580247f,1.505882f},
+    {1.163636f,1.306122f,1.580247f}};
 static void invBase506(int baseR, int baseG, int baseB, float *ir, float *ig, float *ib) {
     unsigned int h = (unsigned int)(baseR * 3 + baseG * 5 + baseB * 7) & 31u;
     InvBase506 *e = &invBaseCache506[h];
@@ -31547,7 +31552,7 @@ static void pushTriViewTex(const float a[3], const float b[3], const float c[3],
                 float hz = fogFactor(vz) * fogMul;
                 int mr, mg, mb;
                 int lim569 = 160;
-                if (tex >= 0 && tex < 15 && texAvgInv569[tex][0] > 0.0f) { // 569: Ziel Horizont ueber Texturmittel
+                if (tex >= 0 && tex < 20 && texAvgInv569[tex][0] > 0.0f) { // 569: Ziel Horizont ueber Texturmittel
                     float omh = 1.0f - hz;
                     float fr = baseR > 0 ? (float)r * invBaseR : 128.0f;
                     float fg = baseG > 0 ? (float)g * invBaseG : 128.0f;
@@ -32093,7 +32098,7 @@ static void emitBoxTexQuad456Q(const float *c0, const float *c1,
             float hz = fogFactor(vz) * fogMul;
             int mr, mg, mb;
             int lim569 = 160;
-            if (tex >= 0 && tex < 15 && texAvgInv569[tex][0] > 0.0f) { // 569: Ziel Horizont ueber Texturmittel
+            if (tex >= 0 && tex < 20 && texAvgInv569[tex][0] > 0.0f) { // 569: Ziel Horizont ueber Texturmittel
                 float omh = 1.0f - hz;
                 float fr = baseR > 0 ? (float)r * invBaseR : 128.0f;
                 float fg = baseG > 0 ? (float)g * invBaseG : 128.0f;
