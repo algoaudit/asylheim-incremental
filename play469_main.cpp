@@ -19975,7 +19975,7 @@ static void buildVillage() {
                 float lx = lampXY[i][0], ly = lampXY[i][1], ld = lampXY[i][2];
                 float lyaw = ld < 0.0f ? 3.14159265f : 0.0f;
                 addMeshInst(MESH_STREET_LAMP, lx, ly, 0.0f, lyaw, 1.05f, 1.05f, 1.60f, 128, 128, 128, 58.0f);
-                addGlowBox(lx, ly, 4.48f, 0.44f, 0.44f, 0.16f, makeColor(255, 214, 130)); // 558c: Leuchtflaeche zentriert im Pilzkopf-Glas (549-Mesh-Hoehe bleibt, Vorlage Parallel-Linie)
+                addGlowBox(lx - sinf(lyaw) * 0.452f, ly + cosf(lyaw) * 0.452f, 4.48f, 0.44f, 0.44f, 0.16f, makeColor(255, 214, 130)); // 569: Leuchtflaeche am Pilzkopf (Mesh-Kopfmitte roh x=+0,43, sx 1,05) // 558c: zentriert (569: am Kopf statt am Mastfuss)
             // 549: Leuchtenkappe im Lampen-Mesh (508-Box entfaellt)
                 addCollisionBox(lx, ly, 0.35f, 0.35f);
             }
@@ -20140,7 +20140,7 @@ static void buildVillage() {
             float lx = lampXY2[i][0], ly = lampXY2[i][1], ld = lampXY2[i][2];
             float lyaw = ld < 0.0f ? 3.14159265f : 0.0f;
             addMeshInst(MESH_STREET_LAMP, lx, ly, 0.0f, lyaw, 1.05f, 1.05f, 1.60f, 128, 128, 128, 58.0f);
-            addGlowBox(lx, ly, 4.48f, 0.44f, 0.44f, 0.16f, makeColor(255, 214, 130)); // 558c: Leuchtflaeche zentriert im Pilzkopf-Glas (549-Mesh-Hoehe bleibt, Vorlage Parallel-Linie)
+            addGlowBox(lx - sinf(lyaw) * 0.452f, ly + cosf(lyaw) * 0.452f, 4.48f, 0.44f, 0.44f, 0.16f, makeColor(255, 214, 130)); // 569: Leuchtflaeche am Pilzkopf (Mesh-Kopfmitte roh x=+0,43, sx 1,05) // 558c: zentriert (569: am Kopf statt am Mastfuss)
             // 549: Leuchtenkappe im Lampen-Mesh (508-Box entfaellt)
             addCollisionBox(lx, ly, 0.35f, 0.35f);
         }
@@ -20235,7 +20235,7 @@ static void buildVillage() {
             float lx3 = lampXY3[li3][0], ly3 = lampXY3[li3][1], ld3 = lampXY3[li3][2];
             float lyaw3 = ld3 < 0.0f ? 3.14159265f : 0.0f;
             addMeshInst(MESH_STREET_LAMP, lx3, ly3, 0.0f, lyaw3, 1.05f, 1.05f, 1.60f, 128, 128, 128, 58.0f);
-            addGlowBox(lx3, ly3, 4.48f, 0.44f, 0.44f, 0.16f, makeColor(255, 214, 130)); // 558c zentriert wie oben
+            addGlowBox(lx3 - sinf(lyaw3) * 0.452f, ly3 + cosf(lyaw3) * 0.452f, 4.48f, 0.44f, 0.44f, 0.16f, makeColor(255, 214, 130)); // 569: Leuchtflaeche am Pilzkopf (Mesh-Kopfmitte roh x=+0,43, sx 1,05) // 558c: zentriert (569: am Kopf statt am Mastfuss)
             // 549: Leuchtenkappe im Lampen-Mesh (508-Box entfaellt)
             addCollisionBox(lx3, ly3, 0.35f, 0.35f);
         }
@@ -20312,9 +20312,10 @@ static void buildVillage() {
             {-112, -34.75f, 1}, {-128, -34.75f, 1}, {112, -34.75f, 1}, {128, -34.75f, 1}};
         for (int i = 0; i < 10; i++) {
             float lx = lampX4[i][0], ly = lampX4[i][1], ld = lampX4[i][2];
-            addMeshInst(MESH_STREET_LAMP, lx, ly, 0.0f, ld < 0.0f ? 3.14159265f : 0.0f,
+            float lyaw4 = ld < 0.0f ? 3.14159265f : 0.0f;
+            addMeshInst(MESH_STREET_LAMP, lx, ly, 0.0f, lyaw4,
                         1.05f, 1.05f, 1.60f, 128, 128, 128, 58.0f);
-            addGlowBox(lx, ly, 4.48f, 0.44f, 0.44f, 0.16f, makeColor(255, 214, 130)); // 558c: Leuchtflaeche zentriert im Pilzkopf-Glas (549-Mesh-Hoehe bleibt, Vorlage Parallel-Linie)
+            addGlowBox(lx - sinf(lyaw4) * 0.452f, ly + cosf(lyaw4) * 0.452f, 4.48f, 0.44f, 0.44f, 0.16f, makeColor(255, 214, 130)); // 569: Leuchtflaeche am Pilzkopf (Mesh-Kopfmitte roh x=+0,43, sx 1,05)
             // 549: Leuchtenkappe im Lampen-Mesh (508-Box entfaellt)
             addCollisionBox(lx, ly, 0.35f, 0.35f);
         }
@@ -31165,7 +31166,7 @@ static const float kFocal = 415.0f;
 // 80 m -> 140 m Vollnebel (Smoothstep wie V58). Die Sektorfenster-Kante liegt
 // ab ~128 m im dichten Nebel statt im Klaren; 556-Stromlogik bleibt unveraendert.
 static const float kFogStart = 80.0f;
-static const float kFogSpan = 60.0f; // 80 m -> 140 m Vollnebel (RONNIE58-V58)
+static const float kFogSpan = 30.0f; // 80 m -> 110 m Vollnebel (569: Mittelstreifen aufloesen)
 static const float kFogMax = 1.0f;
 // Harte Sichtgrenze hinter der Vollnebelzone (siehe oben).
 static const float kCullZ = 180.0f;
@@ -31221,6 +31222,29 @@ static inline unsigned int gsZFromDepth(float depth) {
 // zwischenspeichern. Die Nachberechnung ist wortgleich zu den bisherigen
 // Ausdruecken (gleiche Operanden, gleiche Reihenfolge); ein Treffer liefert
 // bitidentische Floats, kein Wert wird gerundet oder genahert.
+static const float texAvgInv569[20][3] = { // 569: 128/Texturmittel je TEX-ID (CC0-Basis); 0 = Alt-Formel
+    {0.888889f,0.962406f,1.066667f},
+    {0.820513f,0.859060f,0.984615f},
+    {1.580247f,1.641026f,1.560976f},
+    {0.864865f,1.292929f,2.285714f},
+    {0.0f,0.0f,0.0f},
+    {0.901408f,1.254902f,1.600000f},
+    {1.230769f,1.376344f,1.882353f},
+    {0.780488f,0.820513f,0.920863f},
+    {2.909091f,1.939394f,3.657143f},
+    {1.196262f,1.142857f,1.230769f},
+    {0.0f,0.0f,0.0f},
+    {0.0f,0.0f,0.0f},
+    {0.0f,0.0f,0.0f},
+    {0.0f,0.0f,0.0f},
+    {1.103448f,1.361702f,1.777778f},
+    {0.0f,0.0f,0.0f},
+    {0.0f,0.0f,0.0f},
+    {0.0f,0.0f,0.0f},
+    {1.523810f,1.580247f,1.505882f},
+    {1.163636f,1.306122f,1.580247f}};
+static float horTex569[20][3]; // 569: hor x 128/Texturmittel, je Bild in goldVals506 gefuellt
+static int horTexKey569R = -1, horTexKey569G = -1, horTexKey569B = -1;
 static float gold506v, fogMul506v, lift506v;
 static unsigned int gold506k0, gold506k1;
 static bool gold506ok = false;
@@ -31234,6 +31258,14 @@ static void goldVals506(float *gold, float *fogMul, float *lift) {
         fogMul506v = g > 0.02f ? (1.0f - 0.45f * g) : 1.0f;
         lift506v = 0.35f * g;
         gold506k0 = k0; gold506k1 = k1; gold506ok = true;
+    }
+    if (horR != horTexKey569R || horG != horTexKey569G || horB != horTexKey569B) { // 569: einmal je Horizontwert
+        horTexKey569R = horR; horTexKey569G = horG; horTexKey569B = horB;
+        for (int t = 0; t < 20; t++) {
+            horTex569[t][0] = (float)horR * texAvgInv569[t][0];
+            horTex569[t][1] = (float)horG * texAvgInv569[t][1];
+            horTex569[t][2] = (float)horB * texAvgInv569[t][2];
+        }
     }
     *gold = gold506v; *fogMul = fogMul506v; *lift = lift506v;
 }
@@ -31257,6 +31289,11 @@ static inline float fogFactor(float depth) {
     if (depth <= kFogStart) return 0.0f;
     float f = (depth - kFogStart) * (kFogMax / kFogSpan);
     return f >= 1.0f ? kFogMax : f*f*(3.0f-2.0f*f); // RONNIE58-V58: Smoothstep wie V58 (Parallel-Linie linear verworfen)
+}
+static inline float fogFactorMesh(float depth) { // 569i: Untexturiert-Nebel ab 40 m, Vollnebel 65 m
+    if (depth <= 40.0f) return 0.0f;
+    float f = (depth - 40.0f) * (1.0f / 25.0f);
+    return f >= 1.0f ? 1.0f : f*f*(3.0f-2.0f*f);
 }
 // HUD-Text (Steuerpanel + Meldung) erzeugt je Zeichen mehrere
 // Quads; Szene (max. 8192 Dreiecke) plus volles Panel bleiben
@@ -31329,10 +31366,10 @@ static void emitViewTriFlat(const float a[3], const float b[3], const float c[3]
         t->px[k] = (int)((320.0f + kFocal * vx * invZ) * 16.0f + 32768.0f); // 497-PKTINT
         t->py[k] = (int)((224.0f - kFocal * vy * invZ) * 16.0f + 32768.0f);
         dep += vz;
-        if (vz <= kFogStart) {
+        if (vz <= 40.0f) { // 569i
             t->cv[k][0] = ur; t->cv[k][1] = ug; t->cv[k][2] = ub;
         } else {
-            float hz = fogFactor(vz);
+            float hz = fogFactorMesh(vz); // 569i
             float omh = 1.0f - hz;
             int fr = (int)(r * omh + horR * hz);
             int fg = (int)(g * omh + horG * hz);
@@ -31410,7 +31447,7 @@ static void pushTriView(const float a[3], const float b[3], const float c[3],
             t->px[k] = (int)((320.0f + kFocal * vx * invZ) * 16.0f + 32768.0f); // 497-PKTINT
             t->py[k] = (int)((224.0f - kFocal * vy * invZ) * 16.0f + 32768.0f);
             dep += vz;
-            float hz = fogFactor(vz);
+            float hz = fogFactorMesh(vz); // 569i
             float omh = 1.0f - hz;
             int fr = (int)(r * omh + horR * hz);
             int fg = (int)(g * omh + horG * hz);
@@ -31529,21 +31566,34 @@ static void pushTriViewTex(const float a[3], const float b[3], const float c[3],
                 t->cv[k][0] = uFlatR; t->cv[k][1] = uFlatG; t->cv[k][2] = uFlatB;
             } else {
                 float hz = fogFactor(vz) * fogMul;
-                float omh = 1.0f - hz;
-                float hr = r * omh + horR * hz;
-                float hg = g * omh + horG * hz;
-                float hb = bl * omh + horB * hz;
-                int mr = baseR > 0 ? (int)(hr * invBaseR) : 128;
-                int mg = baseG > 0 ? (int)(hg * invBaseG) : 128;
-                int mb = baseB > 0 ? (int)(hb * invBaseB) : 128;
+                int mr, mg, mb;
+                int lim569 = 160;
+                if (tex >= 0 && tex < 20 && texAvgInv569[tex][0] > 0.0f) { // 569: Ziel Horizont ueber Texturmittel
+                    float omh = 1.0f - hz;
+                    float fr = baseR > 0 ? (float)r * invBaseR : 128.0f;
+                    float fg = baseG > 0 ? (float)g * invBaseG : 128.0f;
+                    float fb = baseB > 0 ? (float)bl * invBaseB : 128.0f;
+                    mr = (int)(fr * omh + horTex569[tex][0] * hz + 0.5f);
+                    mg = (int)(fg * omh + horTex569[tex][1] * hz + 0.5f);
+                    mb = (int)(fb * omh + horTex569[tex][2] * hz + 0.5f);
+                    lim569 = 255;
+                } else {
+                    float omh = 1.0f - hz;
+                    float hr = r * omh + horR * hz;
+                    float hg = g * omh + horG * hz;
+                    float hb = bl * omh + horB * hz;
+                    mr = baseR > 0 ? (int)(hr * invBaseR) : 128;
+                    mg = baseG > 0 ? (int)(hg * invBaseG) : 128;
+                    mb = baseB > 0 ? (int)(hb * invBaseB) : 128;
+                }
                 if (gold > 0.02f) {
                     mr = (int)(mr + (128.0f - (float)mr) * lift + 0.5f);
                     mg = (int)(mg + (128.0f - (float)mg) * lift + 0.5f);
                     mb = (int)(mb + (128.0f - (float)mb) * lift + 0.5f);
                 }
-                t->cv[k][0] = (uint8)(mr < 20 ? 20 : (mr > 160 ? 160 : mr));
-                t->cv[k][1] = (uint8)(mg < 20 ? 20 : (mg > 160 ? 160 : mg));
-                t->cv[k][2] = (uint8)(mb < 20 ? 20 : (mb > 160 ? 160 : mb));
+                t->cv[k][0] = (uint8)(mr < 20 ? 20 : (mr > lim569 ? lim569 : mr)); // 569: Adapter-Pfad 255, sonst 160
+                t->cv[k][1] = (uint8)(mg < 20 ? 20 : (mg > lim569 ? lim569 : mg));
+                t->cv[k][2] = (uint8)(mb < 20 ? 20 : (mb > lim569 ? lim569 : mb));
             }
             if (tex==TEX_GRASS) meadow478(t->cv[k],vs[k]);
             t->gv[k] = gsZFromInvZSt524f(q, zScale524f, zBias524f);
@@ -31938,7 +31988,7 @@ static bool cpuBoxVisible(const CpuBox *b) {
     float vz = dx * viewFwd[0] + dy * viewFwd[1] + dz * viewFwd[2];
     if (vz + r < kNearZ) return false;
     float maxD;
-    if (b->pattern==47 || b->pattern==49 || b->pattern==50) maxD = kCullZ; // 553b: 505-Wand/Dach gleiche Sichtweite, keine Platte ohne Waende durch maxD-Cull
+    if (b->pattern==47 || b->pattern==49 || b->pattern==50 || b->pattern==51) maxD = kCullZ; // 569: Pattern 51 Traufschuerze wie 47/49/50 // 553b: 505-Wand/Dach gleiche Sichtweite, keine Platte ohne Waende durch maxD-Cull
     else if (r < 0.75f)      maxD = (s_qualityLevel >= 2) ? 110.0f : (s_boxBudgetTight ? 125.0f : 145.0f); // 558a: kein Box-Cull unter der Nebellinie (Vorlage Parallel-Linie)
     else if (r < 1.65f) maxD = (s_qualityLevel >= 2) ? 130.0f : (s_boxBudgetTight ? 145.0f : 165.0f); // 558a
     else if (r < 3.40f) maxD = (s_qualityLevel >= 2) ? 145.0f : (s_boxBudgetTight ? 160.0f : 180.0f); // 558a
@@ -32062,21 +32112,34 @@ static void emitBoxTexQuad456Q(const float *c0, const float *c1,
             ccv[k][0] = uFlatR; ccv[k][1] = uFlatG; ccv[k][2] = uFlatB;
         } else {
             float hz = fogFactor(vz) * fogMul;
-            float omh = 1.0f - hz;
-            float hr = r * omh + horR * hz;
-            float hg = g * omh + horG * hz;
-            float hb = bl * omh + horB * hz;
-            int mr = baseR > 0 ? (int)(hr * invBaseR) : 128;
-            int mg = baseG > 0 ? (int)(hg * invBaseG) : 128;
-            int mb = baseB > 0 ? (int)(hb * invBaseB) : 128;
+            int mr, mg, mb;
+            int lim569 = 160;
+            if (tex >= 0 && tex < 20 && texAvgInv569[tex][0] > 0.0f) { // 569: Ziel Horizont ueber Texturmittel
+                float omh = 1.0f - hz;
+                float fr = baseR > 0 ? (float)r * invBaseR : 128.0f;
+                float fg = baseG > 0 ? (float)g * invBaseG : 128.0f;
+                float fb = baseB > 0 ? (float)bl * invBaseB : 128.0f;
+                mr = (int)(fr * omh + horTex569[tex][0] * hz + 0.5f);
+                mg = (int)(fg * omh + horTex569[tex][1] * hz + 0.5f);
+                mb = (int)(fb * omh + horTex569[tex][2] * hz + 0.5f);
+                lim569 = 255;
+            } else {
+                float omh = 1.0f - hz;
+                float hr = r * omh + horR * hz;
+                float hg = g * omh + horG * hz;
+                float hb = bl * omh + horB * hz;
+                mr = baseR > 0 ? (int)(hr * invBaseR) : 128;
+                mg = baseG > 0 ? (int)(hg * invBaseG) : 128;
+                mb = baseB > 0 ? (int)(hb * invBaseB) : 128;
+            }
             if (gold > 0.02f) {
                 mr = (int)(mr + (128.0f - (float)mr) * lift + 0.5f);
                 mg = (int)(mg + (128.0f - (float)mg) * lift + 0.5f);
                 mb = (int)(mb + (128.0f - (float)mb) * lift + 0.5f);
             }
-            ccv[k][0] = (uint8)(mr < 20 ? 20 : (mr > 160 ? 160 : mr));
-            ccv[k][1] = (uint8)(mg < 20 ? 20 : (mg > 160 ? 160 : mg));
-            ccv[k][2] = (uint8)(mb < 20 ? 20 : (mb > 160 ? 160 : mb));
+            ccv[k][0] = (uint8)(mr < 20 ? 20 : (mr > lim569 ? lim569 : mr)); // 569: s. Klemme oben
+            ccv[k][1] = (uint8)(mg < 20 ? 20 : (mg > lim569 ? lim569 : mg));
+            ccv[k][2] = (uint8)(mb < 20 ? 20 : (mb > lim569 ? lim569 : mb));
         }
     }
     const int triIdx[2][3] = {{0, 1, 2}, {0, 2, 3}};
@@ -32131,7 +32194,7 @@ static void emitBoxFlatQuad456(const float *c0, const float *c1,
     const float *vs[4] = {c0, c1, c2, c3};
     const int ci4[4] = {ia, ib, ic, id};
     float chz[4]; // 497-NEBCACHE: Nebelfaktor je Ecke einmal
-    for (int k = 0; k < 4; k++) chz[k] = vs[k][2] > kFogStart ? fogFactor(vs[k][2]) : 0.0f;
+    for (int k = 0; k < 4; k++) chz[k] = vs[k][2] > 40.0f ? fogFactorMesh(vs[k][2]) : 0.0f; // 569i
     const int triIdx[2][3] = {{0, 1, 2}, {0, 2, 3}};
     for (int ti = 0; ti < 2; ti++) {
         if (numCpuTris >= s_triSoftCap) { droppedCpuTris++; continue; } // je Dreieck wie emitViewTriFlat
@@ -32664,12 +32727,35 @@ struct Irreg505 {
         pushTriViewTex(p1,p0,p2,uvB,uvA,uvC,n,r,g,bl,mat,128,128,128,1.0f,1.0f,1.0f);
         s_triSoftCap=cap;
     }
+    void drawSkirt(const CpuBox *bb){ // 569: Traufschuerze unter Dachstreifen-Kante (Pattern 51), Band cen+-hz
+        b=bb;
+        float dx=viewEye[0]-b->cen[0],dy=viewEye[1]-b->cen[1];
+        if(dx*b->ax1[0]+dy*b->ax1[1]<=b->hy)return; // Auge innen: Schuerze nicht sichtbar
+        int mat=b->texSide;
+        if(mat==TEX_FASSADE553K)mat=TEX_BRICK; else if(mat==TEX_FASSADE553P)mat=TEX_PLASTER;
+        if(mat!=TEX_BRICK&&mat!=TEX_PLASTER&&mat!=TEX_METAL)mat=TEX_BRICK;
+        int seed=b->col.green&15;
+        int tint=mat==TEX_PLASTER?0x8f8a80:(mat==TEX_METAL?0x9a9da2:(seed&1?0x9c887a:0x817b76));
+        float sun=clampf(b->ax1[0]*daySunDir[0]+b->ax1[1]*daySunDir[1],0.0f,1.0f);
+        float light=dayAmb+daySunI*0.42f*sun;
+        int cap=s_triSoftCap;s_triSoftCap=kTriBudget;
+        float dz569=(float)(signed char)b->col.blue*0.025f; // 569: Oberkante folgt der Dachneigung (Endkante), Langkante dz=0
+        float topM569=b->cen[2]+b->hz+0.03f, bot569=b->cen[2]-b->hz-0.03f;
+        float A[3],B[3],C[3],D[3];
+        wpt(-b->hx,0.0f,bot569,A);wpt(b->hx,0.0f,bot569,B);wpt(b->hx,0.0f,topM569+dz569*0.5f,C);wpt(-b->hx,0.0f,topM569-dz569*0.5f,D);
+        float tile569=texTileWorld[mat];
+        float uv569[4][2]={{-b->hx/tile569,-bot569/tile569},{b->hx/tile569,-bot569/tile569},{b->hx/tile569,-topM569/tile569},{-b->hx/tile569,-topM569/tile569}};
+        int rr569,gg569,bb569;shadeCol(tint,light,false,rr569,gg569,bb569);
+        face4(A,B,C,D,uv569,mat,rr569,gg569,bb569);
+        s_triSoftCap=cap;
+    }
 };
 static void emitCpuBoxImpl524(const CpuBox *b) { // 357-HAUSBELEG: nur Erfolg zaehlt
     int trisVor357 = numCpuTris; // 365-welt: nur emittierte Dreiecke zaehlen
     if(b->pattern==47){ Irreg505 w; w.drawWall(b); }
     else if(b->pattern==49){ Irreg505 w; w.drawRoof(b); }
     else if(b->pattern==50){ Irreg505 w; w.drawGable(b); } // 553b W7.2
+    else if(b->pattern==51){ Irreg505 w; w.drawSkirt(b); } // 569: Traufschuerze
     else if(b->pattern>=32 && b->pattern<=46){
         if(numCpuTris>=s_triSoftCap){ emitCpuBoxBody(b); } // 505 (475-Pfad): Budget voll -> Body
         else{
@@ -33219,7 +33305,7 @@ static void emitCpuBoxBody(const CpuBox *b) { // 357-HAUSBELEG: Original-Impl
                     if ((cornerMask & (1 << i)) == 0) continue;
                     boxProjCorner456Z(vc, bsx, bsy, bpx, bpy, bgz, bq, &projMask456, i, zScale524f, zBias524f); // 456-BOX: Cache teilen
                     float vz = vc[i][2];
-                    if (vz > kFogStart) { bfog[i] = fogFactor(vz); anyBoxFog = true; }
+                    if (vz > 40.0f) { bfog[i] = fogFactorMesh(vz); anyBoxFog = true; } // 569i
                     else bfog[i] = 0.0f;
                 }
             }
@@ -35641,9 +35727,11 @@ static void emitCpuMeshFastBody(const CpuMeshInst *m, float vz, bool figTex548) 
         }
         int tier509 = m->lodProxy;
         if (tier509 > 2) tier509 = 0;
+        float hystN509 = near509 - fminf(4.0f, near509 * 0.25f); // 569: Hysterese relativ (absolut klebte die Stufe bei Qualitaetsstufe 2/3 auf Proxy-Platten)
+        float hystM509 = mid509 - fminf(8.0f, mid509 * 0.20f);
         if (tier509 == 0) { if (vz > near509) tier509 = 1; }
-        else if (tier509 == 1) { if (vz > mid509) tier509 = 2; else if (vz < near509 - 4.0f) tier509 = 0; }
-        else if (vz < mid509 - 8.0f) tier509 = 1;
+        else if (tier509 == 1) { if (vz > mid509) tier509 = 2; else if (vz < hystN509) tier509 = 0; }
+        else if (vz < hystM509) tier509 = 1;
         if (tier509 == 2) { m->lodProxy = 2; emitMeshProxy510(m, vz); return; }
         if (tier509 == 0) {
             if (s_carFull509 >= 6) tier509 = 1; // 509w: hoechstens 6 Nah-Originale je Bild, Rest Mitte
