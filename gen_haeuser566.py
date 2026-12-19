@@ -144,13 +144,14 @@ def oeffnung(b, w, op, nah, tex, tile, seedv):
     jamb = wand_col(tex, a0, a1, z0, z1, tile, 0.80)
     # Laibungen: links (+a), rechts (-a), oben (-z), unten/Fensterbank-Unterseite (+z)
     b_ord = []
-    def jamb_quad(p0, p1, p2, p3, umkehren):
+    def jamb_quad(p0, p1, p2, p3, umkehren, doppelt=False):
         pts = [p0, p1, p2, p3]
         if umkehren != w.vflip: pts = pts[::-1]
         b.quad(pts, jamb)
-    jamb_quad(w.P(a0,z0,0), w.P(a0,z1,0), w.P(a0,z1,-tiefe), w.P(a0,z0,-tiefe), False)   # links
-    jamb_quad(w.P(a1,z0,0), w.P(a1,z1,0), w.P(a1,z1,-tiefe), w.P(a1,z0,-tiefe), True)    # rechts
-    jamb_quad(w.P(a0,z1,0), w.P(a1,z1,0), w.P(a1,z1,-tiefe), w.P(a0,z1,-tiefe), False)   # oben
+        if doppelt: b.quad(pts[::-1], jamb)  # 566 v4: kein Durchblick (Rueckseite)
+    jamb_quad(w.P(a0,z0,0), w.P(a0,z1,0), w.P(a0,z1,-tiefe), w.P(a0,z0,-tiefe), False, kind == "door")   # links
+    jamb_quad(w.P(a1,z0,0), w.P(a1,z1,0), w.P(a1,z1,-tiefe), w.P(a1,z0,-tiefe), True, kind == "door")    # rechts
+    jamb_quad(w.P(a0,z1,0), w.P(a1,z1,0), w.P(a1,z1,-tiefe), w.P(a0,z1,-tiefe), False, kind == "door")   # oben
     if kind == "win" and nah:
         jamb_quad(w.P(a0,z0,0), w.P(a1,z0,0), w.P(a1,z0,-tiefe), w.P(a0,z0,-tiefe), True) # unten (Mittel: Rahmenband deckt)
     # Glas / Tuerblatt in der Tiefe
