@@ -31507,6 +31507,7 @@ static inline void meadow478(uint8 *v, const float *p) {
     v[1]=(uint8)(v[1]*(1.0f+0.16f*dry));
     v[2]=(uint8)(v[2]*(1.0f-0.15f*dry));
 }
+static int s_texQuadFlatFog569n = 0; // 569n: 1 = Pattern-0-Flaeche (emitCpuBoxBody), ab 76m Vollnebel wie Flaechenpfad
 static void pushTriViewTex(const float a[3], const float b[3], const float c[3],
                            const float ua[2], const float ub[2], const float uc[2],
                            const float outN[3], int r, int g, int bl, int tex,
@@ -31588,10 +31589,10 @@ static void pushTriViewTex(const float a[3], const float b[3], const float c[3],
             t->stv[k][1] = suv[k][1] * q;
             t->qv[k] = q;
             dep += vz;
-            if (vz <= kFogStart) {
+            if (vz <= kFogStart && !(s_texQuadFlatFog569n && vz > 76.0f)) { // 569n: Clipping-Pfad gleich Q
                 t->cv[k][0] = uFlatR; t->cv[k][1] = uFlatG; t->cv[k][2] = uFlatB;
             } else {
-                float hz = fogFactor(vz) * fogMul;
+                float hz = s_texQuadFlatFog569n ? fogFactorMesh(vz) : fogFactor(vz) * fogMul; // 569n
                 int mr, mg, mb;
                 int lim569 = 160;
                 if (false) { // 569-Adapter AUS V66-Probe
@@ -32093,7 +32094,6 @@ static inline void boxQuadGold517d(int baseR, int baseG, int baseB, BoxQuadGold5
     invBase506(baseR, baseG, baseB, &o->invBaseR, &o->invBaseG, &o->invBaseB);
     o->baseR = baseR; o->baseG = baseG; o->baseB = baseB;
 }
-static int s_texQuadFlatFog569n = 0; // 569n: 1 = Pattern-0-Flaeche (emitCpuBoxBody), ab 76m Vollnebel wie Flaechenpfad
 static void emitBoxTexQuad456Q(const float *c0, const float *c1,
                               const float *c2, const float *c3,
                               const float *uv0, const float *uv1,
@@ -34787,7 +34787,7 @@ static void emitCpuMeshFast(const CpuMeshInst *m, float vz) { // 357-HAUSBELEG
         else if (vz > fullDist528b) { m->lodProxy = 1; far528b = true; }
         // 505 (475-Pfad): Kit nur mit Detailbudget; sonst/verworfen -> Body (Fernform)
         int begin505m=numCpuTris,lost505m=droppedCpuTris;
-        if(far528b || numCpuTris>=s_triSoftCap){
+        if(far528b || numCpuTris>=kTriBudget-300){ // 569n: Haus-Silhouette aus Reserve statt Detailbudget (Fenster wie V64)
             emitCpuMeshFastBody(m, vz, figTex548);
         }else{
             House493 kit; kit.draw(&kVillageBuildings[core493],core493,-1,0,((m->meshId==MESH_HOUSE_A||m->meshId==MESH_HOUSE_A_HD)?2.65f:3.08f)*m->sz); // 523-A1: Kit-Wandhoehe wie Mesh/Proxy
