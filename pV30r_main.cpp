@@ -31278,12 +31278,6 @@ static inline void meadow478(uint8 *v, const float *p) {
     v[1]=(uint8)(v[1]*(1.0f+0.16f*dry));
     v[2]=(uint8)(v[2]*(1.0f-0.15f*dry));
 }
-static inline float fogFactorP0_569n(float depth) { // 569n: Pattern-0-Kurve 65-86m (Strich bei ~70m)
-    if (depth <= 65.0f) return 0.0f;
-    float f = (depth - 65.0f) * (1.0f / 21.0f);
-    return f >= 1.0f ? 1.0f : f*f*(3.0f-2.0f*f);
-}
-static int s_texQuadFlatFog569n = 0; // 569n: 1 = Pattern-0-Flaeche (emitCpuBoxBody), Nebelkurve 65-86m (Patch 7)
 static void pushTriViewTex(const float a[3], const float b[3], const float c[3],
                            const float ua[2], const float ub[2], const float uc[2],
                            const float outN[3], int r, int g, int bl, int tex,
@@ -31364,10 +31358,10 @@ static void pushTriViewTex(const float a[3], const float b[3], const float c[3],
             t->stv[k][1] = suv[k][1] * q;
             t->qv[k] = q;
             dep += vz;
-            if (vz <= kFogStart && !(s_texQuadFlatFog569n && vz > 65.0f)) { // 569n: Clipping-Pfad gleich Q
+            if (vz <= kFogStart) {
                 t->cv[k][0] = uFlatR; t->cv[k][1] = uFlatG; t->cv[k][2] = uFlatB;
             } else {
-                float hz = s_texQuadFlatFog569n ? fogFactorP0_569n(vz) : fogFactor(vz) * fogMul; // 569n
+                float hz = fogFactor(vz) * fogMul;
                 int mr, mg, mb;
                 int lim569 = 160;
                 if (false) { // 569-Adapter AUS V66-Probe
@@ -31895,10 +31889,10 @@ static void emitBoxTexQuad456Q(const float *c0, const float *c1,
         cvzq[k] = vz;
         cstv[k][0] = suv[k][0] * bq[bi];
         cstv[k][1] = suv[k][1] * bq[bi];
-        if (vz <= kFogStart && !(s_texQuadFlatFog569n && vz > 65.0f)) { // 569n: Pattern-0 ab 65m in den Nebelzweig
+        if (vz <= kFogStart) {
             ccv[k][0] = uFlatR; ccv[k][1] = uFlatG; ccv[k][2] = uFlatB;
         } else {
-            float hz = s_texQuadFlatFog569n ? fogFactorP0_569n(vz) : fogFactor(vz) * fogMul; // 569n: Strich-Oberkante zugnebelt
+            float hz = fogFactor(vz) * fogMul;
             int mr, mg, mb;
             int lim569 = 160;
             if (false) { // 569-Adapter AUS V66-Probe
@@ -32001,7 +31995,6 @@ static void emitBoxFlatQuad456(const float *c0, const float *c1,
             t->py[k] = bpy[bi];
             dep += vz;
             float hz = fogFactorMeshFarbe(vz, cr456, cg456, cb456); // 569m
-            if (s_texQuadFlatFog569n && vz > 65.0f) hz = fogFactorP0_569n(vz); // 569n: Pattern-0-Kurve 65-86m (Strich)
             if (hz <= 0.0f) {
                 t->cv[k][0] = ur; t->cv[k][1] = ug; t->cv[k][2] = ub;
             } else {
@@ -32212,7 +32205,7 @@ struct House493 {
         aoOk553b=(numCpuTris<budgetCap505-300)?1:0; // 553b: Band nur mit Tri-Reserve
         // 505 (475-Pfad): Grundgeruest aus Reserve bis kTriBudget; details/Zutaten
         // nur unter dem Aufrufer-Cap s_triSoftCap (360/475-Detailbudget).
-        close=close; // 569n: Details nur Distanz (V64) - Tri-Zaehler-Gate kippte Fenster durch 569-Schuerzen
+        close=close && numCpuTris+300<cap;
         s_triSoftCap=kTriBudget;
         for(side=0;side<4;side++){
             float s=(side&1)?-1:1;
@@ -32533,7 +32526,6 @@ struct Irreg505 {
     }
 };
 static void emitCpuBox(const CpuBox *b) { // 357-HAUSBELEG: nur Erfolg zaehlt
-    s_texQuadFlatFog569n = 0; // 569n: Haus-/Irreg-Pfade nie Pattern-0-Nebel
     int trisVor357 = numCpuTris; // 365-welt: nur emittierte Dreiecke zaehlen
     if(b->pattern==47){ Irreg505 w; w.drawWall(b); }
     else if(b->pattern==49){ Irreg505 w; w.drawRoof(b); }
@@ -32577,7 +32569,6 @@ static void emitCpuBox(const CpuBox *b) { // 357-HAUSBELEG: nur Erfolg zaehlt
 }
 static void emitCpuBoxBody(const CpuBox *b) { // 357-HAUSBELEG: Original-Impl
     if (b->pattern == 8) { emitGable412(b); return; } // 412-AUSSENHAUS: Giebelprisma statt Rechteckbox
-    s_texQuadFlatFog569n = (b->pattern == 0); // 569n: Horizont-Strich
     // GTA-PS2-EMITBOX-FAST HOOK: sichtbare Flaechen im Box-Raum
     // vorab auswaehlen (gta_ps2_emitbox_fast.h), dann nur Ecken
     // sichtbarer Flaechen transformieren und projizieren.
@@ -34482,17 +34473,14 @@ static void emitCpuMeshFast(const CpuMeshInst *m, float vz) { // 357-HAUSBELEG
         // Q-skaliert, 8-m-Hysterese ueber lodProxy); darueber Body
         // (389-Fernproxy, gleiche Masse) statt Kit-Fassade auf jede
         // Entfernung bis kCullZ. secSt==1 wie im Body nur Proxy.
-        float fullDist528b = 75.0f; // 558a wie Body-Vollgrenze
-        if (s_qualityLevel == 1) fullDist528b *= 0.70f;
-        else if (s_qualityLevel == 2) fullDist528b *= 0.45f;
-        else if (s_qualityLevel >= 3) fullDist528b *= 0.30f;
+        float fullDist528b = 75.0f; // 558a wie Body-Vollgrenze; 569n: ohne Qualitaets-Skalierung (Q3 kippte ferne Kit-Haeuser ab 22,5m auf Body/Proxy ohne Fenster/Schornstein)
         bool far528b = false;
         if (m->secSt == 1) far528b = true;
         else if (m->lodProxy) { if (vz >= fullDist528b - 8.0f) far528b = true; else m->lodProxy = 0; }
         else if (vz > fullDist528b) { m->lodProxy = 1; far528b = true; }
         // 505 (475-Pfad): Kit nur mit Detailbudget; sonst/verworfen -> Body (Fernform)
         int begin505m=numCpuTris,lost505m=droppedCpuTris;
-        if(far528b){ // 569n: Kit immer zeichnen (Draw-Cap kTriBudget + Rollback unten schuetzen)
+        if(far528b || numCpuTris>=s_triSoftCap){
             emitCpuMeshFastBody(m, vz, figTex548);
         }else{
             House493 kit; kit.draw(&kVillageBuildings[core493],core493,-1,0,((m->meshId==MESH_HOUSE_A||m->meshId==MESH_HOUSE_A_HD)?2.65f:3.08f)*m->sz); // 523-A1: Kit-Wandhoehe wie Mesh/Proxy
