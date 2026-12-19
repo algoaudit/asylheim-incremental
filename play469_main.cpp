@@ -11403,7 +11403,7 @@ static void car509Extras(int kind, float cx, float cy, float yaw, float spin, fl
         float side = s ? 1.0f : -1.0f;
         float hy = s ? d.hingeYR : d.hingeYL;
         float hx = side * (kDoorPlane509[kind] + (doorMnt509 ? doorMnt509[s] : 0.0f)); // 569n: Vollmesh-Ebene statt wid/2
-        bool doorVis509 = vis509 && doorAng[s] > 0.001f; // 569n: geschlossene Tuer aus (Karosserie zeigt Paneel; offene schwingt sichtbar)
+        bool doorVis509 = vis509; // Reparatur V67: geschlossene Tuer mitzeichnen (Karosserie hat Tuerloch; kDoorPlane509)
         car509Inst(doorIdx[s], cx + fx * hy + rx * hx, cy + fy * hy + ry * hx, 0.0f,
                    yaw - side * doorAng[s] + (doorTw509 ? doorTw509[s] : 0.0f), 0.0f, 1.0f, doorVis509); // 509y: Park-Entzerrung
     }
@@ -33082,6 +33082,13 @@ static void emitCpuBoxBody(const CpuBox *b) { // 357-HAUSBELEG: Original-Impl
             effG402 = 86.0f * winGv402 * om402 + nG402 * gm402;
             effB402 = 98.0f * winGv402 * om402 + nB402 * gm402;
         } // 402-GLAS
+        bool lampGlow679 = b->glow && b->col.red == 255 && b->col.green == 214 && b->col.blue == 130 &&
+            b->hx > 0.09f && b->hx < 0.17f && fabsf(b->hx - b->hy) < 0.02f && b->hz > 0.04f && b->hz < 0.15f; // Reparatur V67: Laternen-Glas statt Creme-Wuerfel
+        if (lampGlow679) { // Tag: Schieferglas; Nacht: warm (wie 402-GLAS)
+            effR402 = 64.0f * (1.0f - gm402) + 255.0f * gm402;
+            effG402 = 86.0f * (1.0f - gm402) + 214.0f * gm402;
+            effB402 = 98.0f * (1.0f - gm402) + 130.0f * gm402;
+        }
         int r = (int)(effR402 * shade * lr);
         int g = (int)(effG402 * shade * lg);
         int bl = (int)(effB402 * shade * lb);
@@ -34551,12 +34558,14 @@ static void emitCarProxy509(const CpuMeshInst *m) {
     float tintR = m->tr ? (float)m->tr / 128.0f : 1.0f;
     float tintG = m->tg ? (float)m->tg / 128.0f : 1.0f;
     float tintB = m->tb ? (float)m->tb / 128.0f : 1.0f;
-    int lr, lg, lb;
-    if (kind == 3) { lr = 232; lg = 232; lb = 232; }
-    else if (kind == 5) { lr = 92; lg = 100; lb = 68; }
-    else if (kind == 6) { lr = 105; lg = 130; lb = 185; }
-    else { lr = (int)(150.0f * tintR); lg = (int)(150.0f * tintG); lb = (int)(150.0f * tintB); }
-    if (lr > 255) lr = 255; if (lg > 255) lg = 255; if (lb > 255) lb = 255;
+    // Reparatur V67: Proxy-Farbe = Mesh-Farbmittel x Tint geklemmt (nie 255 weiss)
+    float tR = tintR < 0.35f ? 0.35f : (tintR > 1.45f ? 1.45f : tintR);
+    float tG = tintG < 0.35f ? 0.35f : (tintG > 1.45f ? 1.45f : tintG);
+    float tB = tintB < 0.35f ? 0.35f : (tintB > 1.45f ? 1.45f : tintB);
+    int lr = (int)(kProxyMeanCol679[m->meshId][0] * tR);
+    int lg = (int)(kProxyMeanCol679[m->meshId][1] * tG);
+    int lb = (int)(kProxyMeanCol679[m->meshId][2] * tB);
+    if (lr > 240) lr = 240; if (lg > 240) lg = 240; if (lb > 240) lb = 240;
     if (lr < 0) lr = 0; if (lg < 0) lg = 0; if (lb < 0) lb = 0;
     float fx = cy, fy = sy, rx = -sy, ry = cy;
     CpuBox bx;
@@ -34586,6 +34595,29 @@ static void emitCarProxy509(const CpuMeshInst *m) {
     emitCpuBox(&bx);
 }
 
+// Reparatur V67: Farbmittel je MeshId (Mittel der Tri-Farben aus
+// play469_meshes_embedded.h, offline vorberechnet) fuer Proxy-Pfade.
+static const unsigned char kProxyMeanCol679[111][3] = {
+    {66,37,42}, {39,49,78}, {94,91,100}, {34,62,48}, {69,66,34}, {33,61,31},
+    {49,87,38}, {129,129,124}, {90,80,88}, {105,87,86}, {84,83,103}, {65,63,76},
+    {231,200,187}, {227,156,106}, {229,153,100}, {81,102,102}, {142,155,153}, {227,241,234},
+    {217,195,174}, {239,248,247}, {246,253,252}, {229,153,100}, {100,78,59}, {229,153,100},
+    {229,153,100}, {197,159,105}, {203,203,203}, {231,225,174}, {74,80,66}, {203,108,86},
+    {144,148,145}, {241,168,134}, {182,169,159}, {176,176,172}, {152,159,191}, {216,213,213},
+    {60,63,68}, {72,46,50}, {96,96,102}, {44,68,57}, {58,77,37}, {38,64,33},
+    {127,108,98}, {134,134,130}, {62,76,64}, {61,58,55}, {105,109,110}, {90,78,66},
+    {195,164,88}, {89,89,89}, {77,78,79}, {85,85,91}, {77,76,77}, {78,80,92},
+    {95,94,101}, {58,62,50}, {57,57,61}, {64,64,68}, {70,70,73}, {88,89,90},
+    {74,75,77}, {106,106,106}, {112,114,115}, {84,85,92}, {91,92,100}, {109,109,110},
+    {109,109,110}, {85,91,119}, {80,84,108}, {131,133,145}, {123,125,137}, {70,77,54},
+    {68,75,53}, {75,73,44}, {129,150,98}, {61,62,44}, {85,123,58}, {141,104,71},
+    {132,98,69}, {114,117,119}, {163,111,107}, {148,122,43}, {152,157,162}, {76,72,70},
+    {107,98,88}, {93,92,92}, {74,75,76}, {94,94,101}, {71,71,71}, {87,88,102},
+    {107,105,114}, {53,57,49}, {103,106,108}, {103,106,108}, {66,66,67}, {60,61,61},
+    {109,110,112}, {109,110,112}, {109,110,122}, {107,108,121}, {100,102,113}, {101,103,114},
+    {69,76,54}, {69,76,54}, {89,96,124}, {91,97,124}, {192,208,88}, {40,53,72},
+    {40,53,72}, {53,53,53}, {46,46,47},
+};
 static void emitMeshProxyLodImpl(const CpuMeshInst *m) {
     const Ps2MeshDef *d = &g_ps2Meshes[m->meshId];
     float cy, sy; // 497-TRIGCACHE: gleiche Werte wie cosf/sinf(yaw)
@@ -34725,11 +34757,16 @@ static void emitMeshProxyLodImpl(const CpuMeshInst *m) {
     if (hz < 0.45f) hz = 0.45f;
     float hx = (id == MESH_CHAR_FULL) ? 0.30f * m->sx : 0.95f * m->sx;
     float hy = (id == MESH_CHAR_FULL) ? 0.25f * m->sy : 2.05f * m->sy;
+    if (id == MESH_LAMP568 || id == MESH_LAMP568_MID) { hx = 0.16f * m->sx; hy = 0.16f * m->sy; } // Reparatur V67
     bx.cen[0] = m->x; bx.cen[1] = m->y; bx.cen[2] = m->z + hz;
     bx.hx = hx; bx.hy = hy; bx.hz = hz;
     bx.rad = sqrtf(hx*hx + hy*hy + hz*hz);
-    int cr = (int)(140.0f * tintR), cg = (int)(148.0f * tintG), cb = (int)(164.0f * tintB);
-    bx.col = makeColor(cr > 255 ? 255 : cr, cg > 255 ? 255 : cg, cb > 255 ? 255 : cb);
+    // Reparatur V67: Farbmittel je Mesh statt Festwert; Ferne-Laterne schlank statt 2-m-Kasten
+    float tR = tintR < 0.35f ? 0.35f : (tintR > 1.45f ? 1.45f : tintR);
+    float tG = tintG < 0.35f ? 0.35f : (tintG > 1.45f ? 1.45f : tintG);
+    float tB = tintB < 0.35f ? 0.35f : (tintB > 1.45f ? 1.45f : tintB);
+    int cr = (int)(kProxyMeanCol679[id][0] * tR), cg = (int)(kProxyMeanCol679[id][1] * tG), cb = (int)(kProxyMeanCol679[id][2] * tB);
+    bx.col = makeColor(cr > 240 ? 240 : cr, cg > 240 ? 240 : cg, cb > 240 ? 240 : cb);
     bx.colB = bx.col;
     emitCpuBox(&bx);
 }
