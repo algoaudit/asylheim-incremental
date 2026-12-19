@@ -31165,7 +31165,7 @@ static const float kFocal = 415.0f;
 // 80 m -> 140 m Vollnebel (Smoothstep wie V58). Die Sektorfenster-Kante liegt
 // ab ~128 m im dichten Nebel statt im Klaren; 556-Stromlogik bleibt unveraendert.
 static const float kFogStart = 80.0f;
-static const float kFogSpan = 60.0f; // 80 m -> 140 m Vollnebel (RONNIE58-V58)
+static const float kFogSpan = 30.0f; // 80 m -> 110 m Vollnebel (569: Mittelstreifen aufloesen)
 static const float kFogMax = 1.0f;
 // Harte Sichtgrenze hinter der Vollnebelzone (siehe oben).
 static const float kCullZ = 180.0f;
