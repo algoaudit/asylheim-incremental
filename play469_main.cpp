@@ -19975,7 +19975,7 @@ static void buildVillage() {
                 float lx = lampXY[i][0], ly = lampXY[i][1], ld = lampXY[i][2];
                 float lyaw = ld < 0.0f ? 3.14159265f : 0.0f;
                 addMeshInst(MESH_STREET_LAMP, lx, ly, 0.0f, lyaw, 1.05f, 1.05f, 1.60f, 128, 128, 128, 58.0f);
-                addGlowBox(lx - sinf(lyaw) * 0.452f, ly + cosf(lyaw) * 0.452f, 4.48f, 0.44f, 0.44f, 0.16f, makeColor(255, 214, 130)); // 569: Leuchtflaeche am Pilzkopf (Mesh-Kopfmitte roh x=+0,43, sx 1,05) // 558c: zentriert (569: am Kopf statt am Mastfuss)
+                addGlowBox(lx - sinf(lyaw) * 0.483f, ly + cosf(lyaw) * 0.483f, 4.34f, 0.20f, 0.20f, 0.06f, makeColor(255, 214, 130)); // 569: Leuchtflaeche am Pilzkopf (Mesh-Kopfmitte roh x=+0,43, sx 1,05) // 558c: zentriert (569: am Kopf statt am Mastfuss)
             // 549: Leuchtenkappe im Lampen-Mesh (508-Box entfaellt)
                 addCollisionBox(lx, ly, 0.35f, 0.35f);
             }
@@ -20140,7 +20140,7 @@ static void buildVillage() {
             float lx = lampXY2[i][0], ly = lampXY2[i][1], ld = lampXY2[i][2];
             float lyaw = ld < 0.0f ? 3.14159265f : 0.0f;
             addMeshInst(MESH_STREET_LAMP, lx, ly, 0.0f, lyaw, 1.05f, 1.05f, 1.60f, 128, 128, 128, 58.0f);
-            addGlowBox(lx - sinf(lyaw) * 0.452f, ly + cosf(lyaw) * 0.452f, 4.48f, 0.44f, 0.44f, 0.16f, makeColor(255, 214, 130)); // 569: Leuchtflaeche am Pilzkopf (Mesh-Kopfmitte roh x=+0,43, sx 1,05) // 558c: zentriert (569: am Kopf statt am Mastfuss)
+            addGlowBox(lx - sinf(lyaw) * 0.483f, ly + cosf(lyaw) * 0.483f, 4.34f, 0.20f, 0.20f, 0.06f, makeColor(255, 214, 130)); // 569: Leuchtflaeche am Pilzkopf (Mesh-Kopfmitte roh x=+0,43, sx 1,05) // 558c: zentriert (569: am Kopf statt am Mastfuss)
             // 549: Leuchtenkappe im Lampen-Mesh (508-Box entfaellt)
             addCollisionBox(lx, ly, 0.35f, 0.35f);
         }
@@ -20235,7 +20235,7 @@ static void buildVillage() {
             float lx3 = lampXY3[li3][0], ly3 = lampXY3[li3][1], ld3 = lampXY3[li3][2];
             float lyaw3 = ld3 < 0.0f ? 3.14159265f : 0.0f;
             addMeshInst(MESH_STREET_LAMP, lx3, ly3, 0.0f, lyaw3, 1.05f, 1.05f, 1.60f, 128, 128, 128, 58.0f);
-            addGlowBox(lx3 - sinf(lyaw3) * 0.452f, ly3 + cosf(lyaw3) * 0.452f, 4.48f, 0.44f, 0.44f, 0.16f, makeColor(255, 214, 130)); // 569: Leuchtflaeche am Pilzkopf (Mesh-Kopfmitte roh x=+0,43, sx 1,05) // 558c: zentriert (569: am Kopf statt am Mastfuss)
+            addGlowBox(lx3 - sinf(lyaw3) * 0.483f, ly3 + cosf(lyaw3) * 0.483f, 4.34f, 0.20f, 0.20f, 0.06f, makeColor(255, 214, 130)); // 569: Leuchtflaeche am Pilzkopf (Mesh-Kopfmitte roh x=+0,43, sx 1,05) // 558c: zentriert (569: am Kopf statt am Mastfuss)
             // 549: Leuchtenkappe im Lampen-Mesh (508-Box entfaellt)
             addCollisionBox(lx3, ly3, 0.35f, 0.35f);
         }
@@ -20315,7 +20315,7 @@ static void buildVillage() {
             float lyaw4 = ld < 0.0f ? 3.14159265f : 0.0f;
             addMeshInst(MESH_STREET_LAMP, lx, ly, 0.0f, lyaw4,
                         1.05f, 1.05f, 1.60f, 128, 128, 128, 58.0f);
-            addGlowBox(lx - sinf(lyaw4) * 0.452f, ly + cosf(lyaw4) * 0.452f, 4.48f, 0.44f, 0.44f, 0.16f, makeColor(255, 214, 130)); // 569: Leuchtflaeche am Pilzkopf (Mesh-Kopfmitte roh x=+0,43, sx 1,05)
+            addGlowBox(lx - sinf(lyaw4) * 0.483f, ly + cosf(lyaw4) * 0.483f, 4.34f, 0.20f, 0.20f, 0.06f, makeColor(255, 214, 130)); // 569: Leuchtflaeche am Pilzkopf (Mesh-Kopfmitte roh x=+0,43, sx 1,05)
             // 549: Leuchtenkappe im Lampen-Mesh (508-Box entfaellt)
             addCollisionBox(lx, ly, 0.35f, 0.35f);
         }
@@ -31166,7 +31166,7 @@ static const float kFocal = 415.0f;
 // 80 m -> 140 m Vollnebel (Smoothstep wie V58). Die Sektorfenster-Kante liegt
 // ab ~128 m im dichten Nebel statt im Klaren; 556-Stromlogik bleibt unveraendert.
 static const float kFogStart = 80.0f;
-static const float kFogSpan = 30.0f; // 80 m -> 110 m Vollnebel (569: Mittelstreifen aufloesen)
+static const float kFogSpan = 60.0f; // 80 m -> 140 m Vollnebel (569: Spanne 30 gab Fernloescher ab 110 m, zurueck auf 60)
 static const float kFogMax = 1.0f;
 // Harte Sichtgrenze hinter der Vollnebelzone (siehe oben).
 static const float kCullZ = 180.0f;
