@@ -40639,7 +40639,6 @@ static void renderFrame() {
     // fuer das ganze Bild fest (spart auch die Polls je 32. Box).
     s_heavyMeshesDrawn = 0;
     s_carFull509 = 0; // 509w
-    s_568near = s_568mid = s_568far = 0; // 568
 s_figTex548 = 0; // 548
 #ifdef ASYLHEIM_FIG550
     s_fig550Reset557(); // 557
@@ -41143,7 +41142,7 @@ s_figTex548 = 0; // 548
     {
         float msTot = (float)(profEnd - profT0 - waitTicks528d - finWaitTicks528e) / 294912.0f; // 528d/528e: reine EE-Arbeit
         recordEE528(msTot); // 528: Verteilung der EE-Bildzeit
-        if ((profCnt & 63) == 0 && (s_568near + s_568mid + s_568far) > 0) { printf("[568lod] q=%d near=%d mid=%d far=%d ms=%.2f\n", s_qualityLevel, s_568near, s_568mid, s_568far, msTot); fflush(stdout); } // 568
+        if ((profCnt & 63) == 0) { if ((s_568near + s_568mid + s_568far) > 0) { printf("[568lod] q=%d near=%d mid=%d far=%d ms=%.2f\n", s_qualityLevel, s_568near, s_568mid, s_568far, msTot); fflush(stdout); } s_568near = s_568mid = s_568far = 0; } // 568 Fenster-Summen
         if (msTot > 17.0f) {
             s_qualityUnderFrames = 0;
             if (++s_qualityOverFrames >= 30 && s_qualityLevel < 3) {
