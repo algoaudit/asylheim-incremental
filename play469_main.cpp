@@ -35626,7 +35626,7 @@ static void emitCpuMeshFastBody(const CpuMeshInst *m, float vz, bool figTex548) 
         || id == MESH_CAR_SEDAN || id == MESH_CAR_VAN
         || id == MESH_CAR_POLICE || id == MESH_CAR_HATCH || id == MESH_CAR_SEDAN_HD || id == MESH_CAR_VAN_HD || id == MESH_CAR_POLICE_HD || id == MESH_CAR_HATCH_HD
         || id == MESH_BARN || id == MESH_SILO || id == MESH_TRACTOR || id == MESH_TRAILER
-        || (id >= MESH_CAR2_KLEIN && id <= MESH_DOOR2_BW_R) || (id >= MESH_DOOR2_LIMO_L_PARK && id <= MESH_DOOR2_BW_R_PARK)) { emitMeshProxy510(m, vz); return; } // R16 Farm // 510-SECSTPROXY // 565j: Figuren nie Proxy, Originalmesh auch im fernen Abschnitt
+        || (id >= MESH_CAR2_KLEIN && id <= MESH_DOOR2_BW_R) || (id >= MESH_DOOR2_LIMO_L_PARK && id <= MESH_DOOR2_BW_R_PARK))) { emitMeshProxy510(m, vz); return; } // R16 Farm // 510-SECSTPROXY // 565j: Figuren nie Proxy, Originalmesh auch im fernen Abschnitt
     // 509w: Fahrzeug-3-Stufen-LOD (Nah-Original <=17 m, Mitte bis 25 m, Proxy ab 25 m; Bulli-Mitte bis 32 m)
     if ((id >= MESH_CAR2_KLEIN && id <= MESH_CAR2_BW) || (id >= MESH_CAR2_KLEIN_MID && id <= MESH_CAR2_BW_MID)) {
         int base509 = (id >= MESH_CAR2_KLEIN_MID) ? id - (MESH_CAR2_KLEIN_MID - MESH_CAR2_KLEIN) : id;
