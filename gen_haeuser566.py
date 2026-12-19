@@ -181,7 +181,7 @@ def oeffnung(b, w, op, nah, tex, tile, seedv, wallmat=255, tilewelt=2.4):
         glas = flach((92+hv, 118+hv, 142+hv))
         # Glas 45 mm ueberdeckend groesser als die Oeffnung (hinter der Wandebene):
         # kein Durchblick-Spalt an den Laibungen, gleiche Dreieckszahl
-        w.quad_az(b, a0-90, a1+90, z0-90, z1+90, -tiefe, glas, mat=10, uv4=[(129.5/256, 31.5/256), (190.5/256, 31.5/256), (190.5/256, 0.5/256), (129.5/256, 0.5/256)])
+        w.quad_az(b, a0-90, a1+90, z0-90, z1+90, -tiefe, glas, mat=10, uv4=[(135/256, 57.5/512), (186/256, 57.5/512), (186/256, 7.5/512), (135/256, 7.5/512)])
         if nah:
             fr = 75; proud = 25
             fc = flach((215, 210, 200))
@@ -189,9 +189,9 @@ def oeffnung(b, w, op, nah, tex, tile, seedv, wallmat=255, tilewelt=2.4):
             w.quad_az(b, a0-fr, a1+fr, z0-fr, z0, proud, fc)
             w.quad_az(b, a0-fr, a0, z0, z1, proud, fc)
             w.quad_az(b, a1, a1+fr, z0, z1, proud, fc)
-            mc = (a0+a1)/2; mz = (z0+z1)/2
-            w.quad_az(b, mc-22, mc+22, z0, z1, -tiefe+18, fc)          # Vertikalsprosse
-            w.quad_az(b, a0, a1, mz-22, mz+22, -tiefe+18, fc)          # Horizontalsprosse
+            mc = (a0+a1)/2; mz = z1 - 0.31*(z1-z0)  # 566v5d: auf Textur-Horizontalsprosse (join y21-23)
+            w.quad_az(b, mc-45, mc+45, z0, z1, -tiefe+18, fc)          # Vertikalsprosse (Texturbreite)
+            w.quad_az(b, a0, a1, mz-35, mz+35, -tiefe+18, fc)          # Horizontalsprosse
             # Fensterbank als Kasten (Bodenfront) bzw. Frontquad (Mittel gestaffelt)
             sill = flach((168, 162, 152))
             cxw = (w.ea[0]*mc + w.eo[0]*(w.ebene+15), w.ea[1]*mc + w.eo[1]*(w.ebene+15))
@@ -204,7 +204,7 @@ def oeffnung(b, w, op, nah, tex, tile, seedv, wallmat=255, tilewelt=2.4):
             w.quad_az(b, a0-fr, a1+fr, z0-fr, z0, proud, fc)
             mc = (a0+a1)/2
             if w.name == "front":
-                w.quad_az(b, mc-20, mc+20, z0, z1, -tiefe+14, fc)
+                w.quad_az(b, mc-40, mc+40, z0, z1, -tiefe+14, fc)
             w.quad_az(b, a0-30, a1+30, z0-70, z0, 30, flach((160, 154, 144)))
     else: # Tuer
         tuer = flach((98, 86, 70))
@@ -214,7 +214,7 @@ def oeffnung(b, w, op, nah, tex, tile, seedv, wallmat=255, tilewelt=2.4):
             mc = (a0+a1)/2
             w.quad_az(b, mc-260, mc-235, z0+150, z1-250, -tiefe+8, dunkel)
             w.quad_az(b, mc+235, mc+260, z0+150, z1-250, -tiefe+8, dunkel)
-            w.quad_az(b, a0+180, a1-180, z1-560, z1-300, -tiefe+8, flach((118, 140, 165)), mat=10, uv4=[(129.5/256, 31.5/256), (190.5/256, 31.5/256), (190.5/256, 0.5/256), (129.5/256, 0.5/256)]) # Tuerfenster: Kit-Schildzelle 0
+            w.quad_az(b, a0+180, a1-180, z1-560, z1-300, -tiefe+8, flach((118, 140, 165)), mat=10, uv4=[(135/256, 57.5/512), (186/256, 57.5/512), (186/256, 7.5/512), (135/256, 7.5/512)]) # Tuerfenster: Kit-Schildzelle 0
             w.quad_az(b, a1-260, a1-170, 980, 1100, -tiefe+14, flach((190, 160, 90)))   # Griff
         # Stufe vor der Tuer
         stone = flach((158, 152, 142))
