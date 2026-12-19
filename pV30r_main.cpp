@@ -31278,7 +31278,12 @@ static inline void meadow478(uint8 *v, const float *p) {
     v[1]=(uint8)(v[1]*(1.0f+0.16f*dry));
     v[2]=(uint8)(v[2]*(1.0f-0.15f*dry));
 }
-static int s_texQuadFlatFog569n = 0; // 569n: 1 = Pattern-0-Flaeche (emitCpuBoxBody), ab 76m Vollnebel wie Flaechenpfad
+static inline float fogFactorP0_569n(float depth) { // 569n: Pattern-0-Kurve 65-86m (Strich bei ~70m)
+    if (depth <= 65.0f) return 0.0f;
+    float f = (depth - 65.0f) * (1.0f / 21.0f);
+    return f >= 1.0f ? 1.0f : f*f*(3.0f-2.0f*f);
+}
+static int s_texQuadFlatFog569n = 0; // 569n: 1 = Pattern-0-Flaeche (emitCpuBoxBody), Nebelkurve 65-86m (Patch 7)
 static void pushTriViewTex(const float a[3], const float b[3], const float c[3],
                            const float ua[2], const float ub[2], const float uc[2],
                            const float outN[3], int r, int g, int bl, int tex,
@@ -31359,10 +31364,10 @@ static void pushTriViewTex(const float a[3], const float b[3], const float c[3],
             t->stv[k][1] = suv[k][1] * q;
             t->qv[k] = q;
             dep += vz;
-            if (vz <= kFogStart && !(s_texQuadFlatFog569n && vz > 76.0f)) { // 569n: Clipping-Pfad gleich Q
+            if (vz <= kFogStart && !(s_texQuadFlatFog569n && vz > 65.0f)) { // 569n: Clipping-Pfad gleich Q
                 t->cv[k][0] = uFlatR; t->cv[k][1] = uFlatG; t->cv[k][2] = uFlatB;
             } else {
-                float hz = s_texQuadFlatFog569n ? (vz > 76.0f ? (fogFactorMesh(vz) * 1.6f > 1.0f ? 1.0f : fogFactorMesh(vz) * 1.6f) : fogFactorMesh(vz)) : fogFactor(vz) * fogMul; // 569n
+                float hz = s_texQuadFlatFog569n ? fogFactorP0_569n(vz) : fogFactor(vz) * fogMul; // 569n
                 int mr, mg, mb;
                 int lim569 = 160;
                 if (false) { // 569-Adapter AUS V66-Probe
@@ -31890,10 +31895,10 @@ static void emitBoxTexQuad456Q(const float *c0, const float *c1,
         cvzq[k] = vz;
         cstv[k][0] = suv[k][0] * bq[bi];
         cstv[k][1] = suv[k][1] * bq[bi];
-        if (vz <= kFogStart && !(s_texQuadFlatFog569n && vz > 76.0f)) { // 569n: Pattern-0 ab 76m in den Nebelzweig
+        if (vz <= kFogStart && !(s_texQuadFlatFog569n && vz > 65.0f)) { // 569n: Pattern-0 ab 65m in den Nebelzweig
             ccv[k][0] = uFlatR; ccv[k][1] = uFlatG; ccv[k][2] = uFlatB;
         } else {
-            float hz = s_texQuadFlatFog569n ? (vz > 76.0f ? (fogFactorMesh(vz) * 1.6f > 1.0f ? 1.0f : fogFactorMesh(vz) * 1.6f) : fogFactorMesh(vz)) : fogFactor(vz) * fogMul; // 569n: Strich-Oberkante zugnebelt
+            float hz = s_texQuadFlatFog569n ? fogFactorP0_569n(vz) : fogFactor(vz) * fogMul; // 569n: Strich-Oberkante zugnebelt
             int mr, mg, mb;
             int lim569 = 160;
             if (false) { // 569-Adapter AUS V66-Probe
@@ -31996,7 +32001,7 @@ static void emitBoxFlatQuad456(const float *c0, const float *c1,
             t->py[k] = bpy[bi];
             dep += vz;
             float hz = fogFactorMeshFarbe(vz, cr456, cg456, cb456); // 569m
-            if (s_texQuadFlatFog569n && vz > 76.0f && hz < 1.0f) hz = hz * 1.6f > 1.0f ? 1.0f : hz * 1.6f; // 569n: Pattern-0 ab 76m Vollnebel (Strich)
+            if (s_texQuadFlatFog569n && vz > 65.0f) hz = fogFactorP0_569n(vz); // 569n: Pattern-0-Kurve 65-86m (Strich)
             if (hz <= 0.0f) {
                 t->cv[k][0] = ur; t->cv[k][1] = ug; t->cv[k][2] = ub;
             } else {
