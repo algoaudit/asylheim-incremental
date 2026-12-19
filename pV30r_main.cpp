@@ -437,6 +437,7 @@ static int hpcmSkipBlock(HpcmDec *d) {
 #include "gta_gambling_den.h" // Illegales Gluecksspiel: ASYLANTEN-CASINO-Den (150 Boxen, TEX_FELT) // GTA-ACTIVE-HUD-PHOTO HOOK: Postkarten-/Sucher-Rahmen + Live-Lichtvorschau
 #include "gta_mob_mentality.h" // GTA-MOB HOOK: Asylanten-Meute Regeln (Adapter unten)
 #include "pV45_gta_dorf_mission394.h" // 394-DORFMISSION: erste Nebenmission (reine Logik)
+#include "play469_stempel.h" // STEMPEL-P0 HOOK: Story-Geruest (Zustand + Daten, keine Gameplay-Logik)
 static Dorf394State dorf394State; // 394-DORFMISSION: fluechtig; Done-Bit in milestoneMask
 static float intro479=0, left479=0, limit479=240;
 static int route479=0; // 0 bereit, 1 Markt, 2 Hof, 3 bezahlt
@@ -3865,7 +3866,7 @@ struct CheckpointState {
     unsigned int tennisGroundMask; // Bit je Boden-Ball: 1 = aufgenommen
     float tennisRestX, tennisRestY;
     int tennisRestActive;          // 1 = geworfener Ball liegt herum
-
+    StempelState stempel; // STEMPEL-P0 (nur angehaengt; alte Staende version 0 -> Defaults)
 };
 static CheckpointState checkpoint;
 // Hauptmenue (GS_MENU): Start-Snapshot fuer "Neues Spiel", Sitzungs-
@@ -9942,6 +9943,7 @@ static void saveCheckpoint() {
     checkpoint.razorTremor = razorSt.tremor;
     checkpoint.razorScar = razorSt.scar;
     checkpoint.razorBlood = razorSt.bloodDirty;
+    checkpoint.stempel = gStempel; // STEMPEL-P0
     if (!initialCheckpointReady) { // erster Save im Init = Startstand
         initialCheckpoint = checkpoint;
         initialCheckpointReady = true;
@@ -9969,6 +9971,7 @@ static void updateSecStates408(int psx, int psy) { // 408-STREAM: secSt/Kollisio
 } // 408-STREAM
 static void trafficReset482(); // 482-RESET Vorab-Deklaration (Def. unten)
 static void loadCheckpoint() {
+    gStempel = checkpoint.stempel; stempelNormalizeState(&gStempel); // STEMPEL-P0
     for (int di2 = 0; di2 < numDoors; di2++) { doors[di2].angle = 0.0f; doors[di2].openSign = 0.0f; doors[di2].side = 0; doors[di2].wasOpen = false; poseDoor(di2); } // 482-RESET: Tuerblaetter zu
     const bool current482=checkpoint.version482==482;
     const bool altLayoutLab522 = checkpoint.heimLayoutLab != 1;
@@ -25804,6 +25807,7 @@ static void menuStartGame(int modeNew) { // 1 = Neues Spiel, 0 = Weiter
     if (modeNew && initialCheckpointReady) checkpoint = initialCheckpoint;
     festnahmeBusseOffen393 = 0; // 393: kein Bust-Rest im neuen Stand
     loadCheckpoint();
+    if (modeNew) gStempel = stempelDefaultState(); // STEMPEL-P0: Neustart startet die Story sauber
     optVolMusic = keepM;
     optVolSfx = keepS;
     optVoiceOn = keepV;
