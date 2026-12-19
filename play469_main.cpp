@@ -34664,10 +34664,10 @@ static void emitMeshProxyLodImpl(const CpuMeshInst *m) {
         bx.cen[0] = m->x; bx.cen[1] = m->y; bx.cen[2] = m->z + hz;
         bx.hx = hx; bx.hy = hy; bx.hz = hz;
         bx.rad = sqrtf(hx*hx + hy*hy + hz*hz);
-        int wr = (int)(206.0f * tintR), wg = (int)(196.0f * tintG), wb = (int)(182.0f * tintB);
-        bx.col = makeColor(wr > 255 ? 255 : wr, wg > 255 ? 255 : wg, wb > 255 ? 255 : wb);
+        int wr = (int)(206.0f * tintR), wg = (int)(196.0f * tintG), wb = (int)(182.0f * tintB); // Reparatur V67: auf 235 klemmen (Tint bis 1.99 -> sonst 255 weiss)
+        bx.col = makeColor(wr > 235 ? 235 : wr, wg > 235 ? 235 : wg, wb > 235 ? 235 : wb);
         bx.colB = bx.col;
-        bx.texSide = wallTex; // 389-ferne: Putz/Ziegel statt Einfarbe
+        bx.texSide = -1; // Reparatur V67: Wand flach (texturiert saettigt bei Weiss-Tint auf 255)
         emitCpuBox(&bx);
         emitGable389(m, eaveX * m->sx, hxW * m->sx, hyW * m->sy, wallTop * m->sz, ridgeZ * m->sz,
                      roofR, roofG, roofB, roofTex, 206, 196, 182, wallTex); // 389-ferne
@@ -34681,9 +34681,9 @@ static void emitMeshProxyLodImpl(const CpuMeshInst *m) {
         bx.cen[0] = m->x; bx.cen[1] = m->y; bx.cen[2] = m->z + hz;
         bx.hx = hx; bx.hy = hy; bx.hz = hz;
         bx.rad = sqrtf(hx * hx + hy * hy + hz * hz);
-        bx.col = makeColor((int)(150.0f * tintR), (int)(84.0f * tintG), (int)(62.0f * tintB));
+        bx.col = makeColor((int)(150.0f * tintR) > 235 ? 235 : (int)(150.0f * tintR), (int)(84.0f * tintG) > 235 ? 235 : (int)(84.0f * tintG), (int)(62.0f * tintB) > 235 ? 235 : (int)(62.0f * tintB)); // Reparatur V67: Weiss-Klemme 235
         bx.colB = bx.col;
-        bx.texSide = TEX_WOOD; // 389-ferne
+        bx.texSide = -1; // Reparatur V67: Wand flach wie Haus (kein Weiss-Saettigen)
         emitCpuBox(&bx);
         emitGable389(m, 6.33f * m->sx, hx, hy, 3.30f * m->sz, 5.62f * m->sz, // 475-fernsicht: First echt 5,70 m
                      88, 102, 94, TEX_METAL, 150, 84, 62, TEX_WOOD); // 389-ferne
