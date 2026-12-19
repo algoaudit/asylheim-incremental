@@ -35267,6 +35267,7 @@ static bool emitFig550Hook(const CpuMeshInst *m, float vz) {
         float nd = (wnx * daySunDir[0] + wny * daySunDir[1] + wnz * daySunDir[2]) * (1.0f / 127.0f);
         if (nd < 0.0f) nd = 0.0f;
         sShade[i] = dayAmb + sunK * nd;
+        if (bz < 220.0f) sShade[i] *= 0.12f; // 565k: Schuhe an beiden Fuessen dunkel (alle Stufen/Figuren)
         float vx = MT[0] + MV[0][0] * mx + MV[0][1] * my + MV[0][2] * mz;
         float vy = MT[1] + MV[1][0] * mx + MV[1][1] * my + MV[1][2] * mz;
         float tvz = MT[2] + MV[2][0] * mx + MV[2][1] * my + MV[2][2] * mz;
