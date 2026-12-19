@@ -61,7 +61,13 @@ emit_block = '''    _sk569 = False  # 569: strips + skirts (Pattern 51) sampled 
     def _rot569(_lx, _ly):
         _dx, _dy = _lx - x, _ly - y
         return (x + math.cos(a) * _dx - math.sin(a) * _dy, y + math.sin(a) * _dx + math.cos(a) * _dy)
+    _minsa569 = min((_s[0] for _s in _strips569), default=0.0); _maxsb569 = max((_s[1] for _s in _strips569), default=0.0)
     for sa, sb, _x0, _x1, za, zb in _strips569:
+        # 569: eave rows extended 0.5 m past the wall line (closes corner wedges under the eave)
+        if sa <= _minsa569 + 0.01: sa -= 0.5; za = prof(sa - y)
+        if sb >= _maxsb569 - 0.01: sb += 0.5; zb = prof(sb - y)
+        if zb - za > 3.1: zb = za + 3.1
+        elif zb - za < -3.1: zb = za - 3.1
         encb = int(round((zb - za) * 40)) & 255
         colr = (seed | ((oid % 4) << 4), encg, encb)
         mcx, mcy = (_x0 + _x1) / 2, (sa + sb) / 2
