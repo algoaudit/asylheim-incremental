@@ -34880,25 +34880,10 @@ static void fig560PostMulZ(float q[4], float ang) { // q = q * AxisZ(ang)
     q[2] = w * s + z * c;
     q[3] = w * c - z * s;
 }
-// 565: LOD0-Auswahl bewusst in kleiner Funktion (EE-GCC 3.2.3 stirbt sonst in emitFig550Hook unter -O3)
-struct FigPick565 { const short (*v)[3]; const signed char *n; const unsigned char *b; const unsigned char *uv; const unsigned short (*t)[3]; int nv, nt; };
-static FigPick565 fig557Pick565(int var557) {
-    FigPick565 r;
-    if (var557 == 2) {
-        r.v = (const short (*)[3])kFig557BLod0Vert; r.n = kFig557BLod0Norm; r.b = kFig557BLod0Bone;
-        r.uv = kFig557BLod0Uv; r.t = (const unsigned short (*)[3])kFig557BLod0Tri;
-        r.nv = FIG557B_LOD0_VERTS; r.nt = FIG557B_LOD0_TRIS;
-    } else {
-        r.v = (const short (*)[3])kFig557ALod0Vert; r.n = kFig557ALod0Norm; r.b = kFig557ALod0Bone;
-        r.uv = kFig557ALod0Uv; r.t = (const unsigned short (*)[3])kFig557ALod0Tri;
-        r.nv = FIG557A_LOD0_VERTS; r.nt = FIG557A_LOD0_TRIS;
-    }
-    return r;
-}
 static bool emitFig550Hook(const CpuMeshInst *m, float vz) {
     bool isPlayer = (playerMeshIdx >= 0 && m == &cpuMeshes[playerMeshIdx]);
     int lod = -1;
-    bool fem557 = false; bool hi557 = false; // 557b/565: weibliche NPC-Variante bzw. Nahstufe LOD0 (nur NPCs; Spieler bleibt FIG550)
+    bool fem557 = false; // 557b: weibliche NPC-Variante (nur NPCs; Spieler bleibt FIG550)
     int var557 = -1; // 557c: NPC-Variante (fig557Variant557); Spieler = -1
     if (isPlayer) lod = (vz <= 8.0f) ? 0 : 1; // nah LOD0, fern LOD1 (Budget)
     else {
@@ -34908,7 +34893,7 @@ static bool emitFig550Hook(const CpuMeshInst *m, float vz) {
         if (m->meshId != MESH_CHAR_FULL) return false;
         if (vz > 14.0f) return false;
         if (s_fig550NpcCount557 >= 2) return false;
-        lod = 1; hi557 = (vz <= 8.0f); // 565: Nahstufe LOD0 fuer A/B (Deckel oben: max. 2 echte Figuren)
+        lod = 1;
         var557 = fig557Variant557(m); // 557c
         fem557 = (var557 == 0); // weiblich
     }
@@ -34926,12 +34911,7 @@ static bool emitFig550Hook(const CpuMeshInst *m, float vz) {
         verts = kFig550Lod0Vert; norms = kFig550Lod0Norm; bones = kFig550Lod0Bone;
         uvs = kFig550Lod0Uv; tris = kFig550Lod0Tri;
         nv = FIG550_LOD0_VERTS; nt = FIG550_LOD0_TRIS;
-    } else if (!isPlayer && hi557 && var557 == 2) { // 565: Zivil-B Nahstufe LOD0 (841 Verts / 1111 Dreiecke, Kopf 285)
-        FigPick565 pk565 = fig557Pick565(var557);
-        verts = pk565.v; norms = pk565.n; bones = pk565.b; uvs = pk565.uv; tris = pk565.t; nv = pk565.nv; nt = pk565.nt;
-    } else if (!isPlayer && hi557 && (var557 == 1 || var557 == 3 || var557 == 4)) { // 565: Maenner-A Nahstufe LOD0 (823 Verts / 1061 Dreiecke, Kopf 268)
-        FigPick565 pk565 = fig557Pick565(var557);
-        verts = pk565.v; norms = pk565.n; bones = pk565.b; uvs = pk565.uv; tris = pk565.t; nv = pk565.nv; nt = pk565.nt;
+
     } else if (fem557) { // 557b: weibliche Figur LOD1 (230 Verts / 234 Dreiecke)
         verts = kFig557FLod1Vert; norms = kFig557FLod1Norm; bones = kFig557FLod1Bone;
         uvs = kFig557FLod1Uv; tris = kFig557FLod1Tri;
