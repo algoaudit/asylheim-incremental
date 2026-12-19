@@ -399,7 +399,8 @@ static int hpcmSkipBlock(HpcmDec *d) {
 #ifdef ASYLHEIM_FIG550
 #include "feat_550.h" // 550: echte Figur (Rocketbox MIT, rigid)
 #include "feat_557f.h" // 557b: weibliche NPC-Figur (Rocketbox MIT)
-#include "feat_565.h" // 565: Maenner-A/B LOD0 neu (Ratio 0.22) + LOD1 wie V61, Atlas 256x256, Uniform-CLUTs (Rocketbox MIT)
+#include "feat_565.h"
+#include "feat_565_lod0_data.h" // 565: LOD0 extern (eigene TU) // 565: Maenner-A/B LOD0 neu (Ratio 0.22) + LOD1 wie V61, Atlas 256x256, Uniform-CLUTs (Rocketbox MIT)
 #include "feat_560.h" // 560: Aktions-Clips Spieler (Rocketbox MIT + Synthese)
 #endif
 #include "p486_font.h"
@@ -35230,7 +35231,7 @@ static void fig560PostMulZ(float q[4], float ang) { // q = q * AxisZ(ang)
 static bool emitFig550Hook(const CpuMeshInst *m, float vz) {
     bool isPlayer = (playerMeshIdx >= 0 && m == &cpuMeshes[playerMeshIdx]);
     int lod = -1;
-    bool fem557 = false; // 557b: weibliche NPC-Variante (nur NPCs; Spieler bleibt FIG550)
+    bool fem557 = false; bool hi557 = false; // 557b/565: Nahstufe LOD0 (nur NPCs)
     int var557 = -1; // 557c: NPC-Variante (fig557Variant557); Spieler = -1
     if (isPlayer) lod = (vz <= 8.0f) ? 0 : 1; // nah LOD0, fern LOD1 (Budget)
     else {
@@ -35240,7 +35241,7 @@ static bool emitFig550Hook(const CpuMeshInst *m, float vz) {
         if (m->meshId != MESH_CHAR_FULL) return false;
         if (vz > 14.0f) return false;
         if (s_fig550NpcCount557 >= 2) return false;
-        lod = 1;
+        lod = 1; hi557 = (vz <= 8.0f); // 565: Nahstufe LOD0 fuer A/B (Deckel oben: max. 2)
         var557 = fig557Variant557(m); // 557c
         fem557 = (var557 == 0); // weiblich
     }
@@ -35259,6 +35260,14 @@ static bool emitFig550Hook(const CpuMeshInst *m, float vz) {
         uvs = kFig550Lod0Uv; tris = kFig550Lod0Tri;
         nv = FIG550_LOD0_VERTS; nt = FIG550_LOD0_TRIS;
 
+    } else if (!isPlayer && hi557 && var557 == 2) { // 565: Zivil-B Nahstufe LOD0 (841 Verts / 1111 Dreiecke, Kopf 285)
+        verts = kFig557BLod0Vert; norms = kFig557BLod0Norm; bones = kFig557BLod0Bone;
+        uvs = kFig557BLod0Uv; tris = kFig557BLod0Tri;
+        nv = FIG557B_LOD0_VERTS; nt = FIG557B_LOD0_TRIS;
+    } else if (!isPlayer && hi557 && (var557 == 1 || var557 == 3 || var557 == 4)) { // 565: Maenner-A Nahstufe LOD0 (823 Verts / 1061 Dreiecke, Kopf 268)
+        verts = kFig557ALod0Vert; norms = kFig557ALod0Norm; bones = kFig557ALod0Bone;
+        uvs = kFig557ALod0Uv; tris = kFig557ALod0Tri;
+        nv = FIG557A_LOD0_VERTS; nt = FIG557A_LOD0_TRIS;
     } else if (fem557) { // 557b: weibliche Figur LOD1 (230 Verts / 234 Dreiecke)
         verts = kFig557FLod1Vert; norms = kFig557FLod1Norm; bones = kFig557FLod1Bone;
         uvs = kFig557FLod1Uv; tris = kFig557FLod1Tri;

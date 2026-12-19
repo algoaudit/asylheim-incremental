@@ -50,7 +50,7 @@ LIBOBJS := $(patsubst $(LIBRW)/%.cpp,$(OBJDIR)/%.o,$(wildcard $(LIBRW)/src/*.cpp
            $(patsubst $(LIBRW)/%.cpp,$(OBJDIR)/%.o,$(wildcard $(LIBRW)/src/ps2/*.cpp)) \
            $(OBJDIR)/src/lodepng/lodepng.o
 VUOBJS  := $(patsubst $(LIBRW)/src/ps2/vu1/%.dsm,$(OBJDIR)/vu1/%.o,$(wildcard $(LIBRW)/src/ps2/vu1/*.dsm))
-APPOBJS := $(OBJDIR)/play469_main.o $(OBJDIR)/skeleton.o $(OBJDIR)/camera.o $(OBJDIR)/ps2skel.o $(OBJDIR)/play469_compat.o
+APPOBJS := $(OBJDIR)/play469_main.o $(OBJDIR)/skeleton.o $(OBJDIR)/camera.o $(OBJDIR)/ps2skel.o $(OBJDIR)/play469_compat.o $(OBJDIR)/feat_565_lod0.o
 
 # Lua 5.4.7 (echte Quelle unter lualib/, MIT-Lizenz dort): nur Kern +
 # Basis-/String-/Table-/Math-Bibliothek; kein IO/OS/Package (EE-Stand).
@@ -78,7 +78,7 @@ $(OBJDIR)/vu1/%.o: $(LIBRW)/src/ps2/vu1/%.dsm
 # _test/verify_ps2_make_deps_311.py prueft die Vollstaendigkeit.
 MAINPS2_HDRS := gta_ps2_photo_polish.h scene_tweaks.h play469_village_data.h \
                 play469_textures_embedded_v2.h play469_meshes_embedded.h audio_sfx_v2.h \
-                play469_signs_embedded.h wandbild_pal8_embedded.h figur_atlas548_embedded.h feat_557f.h feat_565.h feat_560.h font_embedded.h \
+                play469_signs_embedded.h wandbild_pal8_embedded.h figur_atlas548_embedded.h feat_557f.h feat_565.h feat_565_lod0_data.h feat_560.h font_embedded.h \
                 telefon_pcm.h voice_pcm.h \
                 gta_bed_arson.h gta_combat_expansion.h gta_tennis_ball.h gta_gambling_den.h \
                 gta_mob_mentality.h gta_hesepe_discovery.h \
@@ -133,6 +133,10 @@ $(OBJDIR)/camera.o: $(LIBRW)/skeleton/camera.cpp
 	$(CXX) $(CXXFLAGS) -c $< -o $@
 
 $(OBJDIR)/ps2skel.o: $(LIBRW)/skeleton/ps2.cpp
+	mkdir -p $(OBJDIR)
+	$(CXX) $(CXXFLAGS) -c $< -o $@
+
+$(OBJDIR)/feat_565_lod0.o: feat_565_lod0.cpp feat_565_lod0_data.h
 	mkdir -p $(OBJDIR)
 	$(CXX) $(CXXFLAGS) -c $< -o $@
 
