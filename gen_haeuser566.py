@@ -157,7 +157,9 @@ def oeffnung(b, w, op, nah, tex, tile, seedv):
     if kind == "win":
         hv = ((a0*7 + z0*13 + seedv*29) % 21) - 10
         glas = flach((92+hv, 118+hv, 142+hv))
-        w.quad_az(b, a0, a1, z0, z1, -tiefe, glas)
+        # Glas 45 mm ueberdeckend groesser als die Oeffnung (hinter der Wandebene):
+        # kein Durchblick-Spalt an den Laibungen, gleiche Dreieckszahl
+        w.quad_az(b, a0-45, a1+45, z0-45, z1+45, -tiefe, glas)
         if nah:
             fr = 75; proud = 25
             fc = flach((215, 210, 200))
@@ -184,7 +186,7 @@ def oeffnung(b, w, op, nah, tex, tile, seedv):
             w.quad_az(b, a0-30, a1+30, z0-70, z0, 30, flach((160, 154, 144)))
     else: # Tuer
         tuer = flach((98, 86, 70))
-        w.quad_az(b, a0, a1, z0, z1, -tiefe, tuer)
+        w.quad_az(b, a0-45, a1+45, z0-45, z1+45, -tiefe, tuer)
         if nah:
             dunkel = flach((52, 44, 38))
             mc = (a0+a1)/2
