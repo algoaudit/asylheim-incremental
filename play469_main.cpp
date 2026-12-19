@@ -34563,7 +34563,7 @@ static const unsigned char kProxyMeanCol679[115][3] = {
     {107,105,114}, {53,57,49}, {103,106,108}, {103,106,108}, {66,66,67}, {60,61,61},
     {109,110,112}, {109,110,112}, {109,110,122}, {107,108,121}, {100,102,113}, {101,103,114},
     {69,76,54}, {69,76,54}, {89,96,124}, {91,97,124}, {192,208,88}, {40,53,72},
-    {40,53,72}, {53,53,53}, {46,46,47}, {101,89,80}, {86,73,65}, {115,110,103}, {99,94,88},
+    {40,53,72}, {53,53,53}, {46,46,47}, {97,85,76}, {86,73,65}, {111,106,99}, {99,94,88},
 }; // 566: IDs 111-114 Farbmittel (Bake)
 static void emitCarProxy509(const CpuMeshInst *m) {
     int kind = -1;
@@ -36114,7 +36114,7 @@ static int px474[total474], py474[total474]; // 497-PKTINT: je Vertex einmal
                 int mat566 = texBase566[ti];
                 const short *uvp566 = uvBase566 + ti * 6;
                 const int idx566[3] = {ia, ib, ic};
-                int bR566 = 255, bG566 = 255, bB566 = 255; // Kit-Tint; Faktor 1/1.28 gegen Instanz-Toenung in scaleR
+                int bR566 = 255, bG566 = 255, bB566 = 255; // Kit-Tint; Gain 0.54: Kit-Mittelwert (Messung 566v5b, s. Bericht)
                 if (mat566 == TEX_BRICK) { bR566 = 130; bG566 = 121; bB566 = 115; }
                 else if (mat566 == TEX_PLASTER) { bR566 = 136; bG566 = 133; bB566 = 124; }
                 else if (mat566 == TEX_ROOF) { bR566 = 151; bG566 = 128; bB566 = 115; }
@@ -36127,12 +36127,12 @@ static int px474[total474], py474[total474]; // 497-PKTINT: je Vertex einmal
                     ct->qv[k] = q566;
                     float hz566 = s_mFog[idx566[k]];
                     float omh566 = 1.0f - hz566;
-                    int vr566 = (int)(bR566 * scaleR * shade * omh566 * 0.78125f + horR * hz566);
-                    int vg566 = (int)(bG566 * scaleG * shade * omh566 * 0.78125f + horG * hz566);
-                    int vb566 = (int)(bB566 * scaleB * shade * omh566 * 0.78125f + horB * hz566);
-                    ct->cv[k][0] = (uint8)((vr566 < 0 ? 0 : (vr566 > 255 ? 255 : vr566)) >> 1);
-                    ct->cv[k][1] = (uint8)((vg566 < 0 ? 0 : (vg566 > 255 ? 255 : vg566)) >> 1);
-                    ct->cv[k][2] = (uint8)((vb566 < 0 ? 0 : (vb566 > 255 ? 255 : vb566)) >> 1);
+                    int vr566 = (int)(bR566 * scaleR * shade * omh566 * 0.54f + horR * hz566);
+                    int vg566 = (int)(bG566 * scaleG * shade * omh566 * 0.54f + horG * hz566);
+                    int vb566 = (int)(bB566 * scaleB * shade * omh566 * 0.54f + horB * hz566);
+                    ct->cv[k][0] = (uint8)(vr566 < 0 ? 0 : (vr566 > 255 ? 255 : vr566));
+                    ct->cv[k][1] = (uint8)(vg566 < 0 ? 0 : (vg566 > 255 ? 255 : vg566));
+                    ct->cv[k][2] = (uint8)(vb566 < 0 ? 0 : (vb566 > 255 ? 255 : vb566));
                 }
             }
             if (clsBase539d && clsBase539d[ti] > 0) { // 539d: Detaildreieck texturiert (Atlas x Prelight-Farbe)
@@ -36200,9 +36200,9 @@ static int px474[total474], py474[total474]; // 497-PKTINT: je Vertex einmal
                 else if (mat566 == TEX_PLASTER) { bR566 = 136; bG566 = 133; bB566 = 124; }
                 else if (mat566 == TEX_ROOF) { bR566 = 151; bG566 = 128; bB566 = 115; }
                 else if (mat566 == TEX_SIGN) { bR566 = 146; bG566 = 146; bB566 = 146; }
-                int rr566 = (int)(bR566 * scaleR * shade * 0.78125f); if (rr566 < 0) rr566 = 0; else if (rr566 > 255) rr566 = 255;
-                int gg566 = (int)(bG566 * scaleG * shade * 0.78125f); if (gg566 < 0) gg566 = 0; else if (gg566 > 255) gg566 = 255;
-                int bb566 = (int)(bB566 * scaleB * shade * 0.78125f); if (bb566 < 0) bb566 = 0; else if (bb566 > 255) bb566 = 255;
+                int rr566 = (int)(bR566 * scaleR * shade * 0.54f); if (rr566 < 0) rr566 = 0; else if (rr566 > 255) rr566 = 255;
+                int gg566 = (int)(bG566 * scaleG * shade * 0.54f); if (gg566 < 0) gg566 = 0; else if (gg566 > 255) gg566 = 255;
+                int bb566 = (int)(bB566 * scaleB * shade * 0.54f); if (bb566 < 0) bb566 = 0; else if (bb566 > 255) bb566 = 255;
                 pushTriViewTex(s_meshView[ia], s_meshView[ib], s_meshView[ic], uvA566, uvB566, uvC566, nv, rr566, gg566, bb566, mat566, 128, 128, 128, 1.0f, 1.0f, 1.0f);
             } else if (figTex548) { // 548: Clip-Dreiecke ebenfalls texturiert (Modulate = Farbe x128/255 ueber Basis 255)
                 float uvA548[2] = {g_figUvF548[ia][0], g_figUvF548[ia][1]};
