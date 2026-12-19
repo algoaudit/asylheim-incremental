@@ -35255,16 +35255,16 @@ static bool emitFig550Hook(const CpuMeshInst *m, float vz) {
     const unsigned short (*tris)[3];
     int nv, nt;
     if (lod == 0) {
-        verts = kFig550Lod0Vert; norms = kFig550Lod0Norm; bones = kFig550Lod0Bone;
-        uvs = kFig550Lod0Uv; tris = kFig550Lod0Tri;
+        verts = (const short (*)[3])kFig550Lod0Vert; norms = kFig550Lod0Norm; bones = kFig550Lod0Bone;
+        uvs = kFig550Lod0Uv; tris = (const unsigned short (*)[3])kFig550Lod0Tri;
         nv = FIG550_LOD0_VERTS; nt = FIG550_LOD0_TRIS;
     } else if (!isPlayer && hi557 && var557 == 2) { // 565: Zivil-B Nahstufe LOD0 (1050 Verts / 1452 Dreiecke, Kopf 371)
-        verts = kFig557BLod0Vert; norms = kFig557BLod0Norm; bones = kFig557BLod0Bone;
-        uvs = kFig557BLod0Uv; tris = kFig557BLod0Tri;
+        verts = (const short (*)[3])kFig557BLod0Vert; norms = kFig557BLod0Norm; bones = kFig557BLod0Bone;
+        uvs = kFig557BLod0Uv; tris = (const unsigned short (*)[3])kFig557BLod0Tri;
         nv = FIG557B_LOD0_VERTS; nt = FIG557B_LOD0_TRIS;
     } else if (!isPlayer && hi557 && (var557 == 1 || var557 == 3 || var557 == 4)) { // 565: Maenner-A Nahstufe LOD0 (1034 Verts / 1402 Dreiecke, Kopf 344)
-        verts = kFig557ALod0Vert; norms = kFig557ALod0Norm; bones = kFig557ALod0Bone;
-        uvs = kFig557ALod0Uv; tris = kFig557ALod0Tri;
+        verts = (const short (*)[3])kFig557ALod0Vert; norms = kFig557ALod0Norm; bones = kFig557ALod0Bone;
+        uvs = kFig557ALod0Uv; tris = (const unsigned short (*)[3])kFig557ALod0Tri;
         nv = FIG557A_LOD0_VERTS; nt = FIG557A_LOD0_TRIS;
     } else if (fem557) { // 557b: weibliche Figur LOD1 (230 Verts / 234 Dreiecke)
         verts = kFig557FLod1Vert; norms = kFig557FLod1Norm; bones = kFig557FLod1Bone;
