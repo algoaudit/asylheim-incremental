@@ -19664,7 +19664,7 @@ static void buildLand478() {
     for (int i=0;i<plotCount478;i++) {
         const Plot478 &p=plots478[i];
         if (p.use==Pole478) {
-            if(addMeshInst(MESH_LAMP568,p.x,p.y,-0.2f,p.yaw,0.70f,0.7f,1.9f,95,96,98,140.0f) // 568>=0)
+            if(addMeshInst(MESH_LAMP568,p.x,p.y,-0.2f,p.yaw,0.70f,0.7f,1.9f,95,96,98,140.0f)>=0) // 568
                 addCollisionBox(p.x,p.y,0.3f,0.3f);
             continue;
         }
