@@ -80,9 +80,9 @@ static void build519Furniture() {
 
             addMeshInst(MESH_STREET_LAMP, fx, fy, 0.0f, fyaw, 1.05f * fs, 1.05f * fs, 1.60f * fs, 128, 128, 128, 60.0f);
 
-            float gy = art == 0 ? fy - 0.48f : fy + 0.48f; // 549: Leuchtenkopf am Armende
+            float gx569 = fx - sinf(fyaw) * 0.452f * fs, gy = fy + cosf(fyaw) * 0.452f * fs; // 569: Kopfmitte laengs Armachse (Mesh roh x=+0,43, sx 1,05*fs)
 
-            addGlowBox(fx, gy, 4.48f, 0.34f, 0.24f, 0.16f, makeColor(255, 214, 130)); // 549
+            addGlowBox(gx569, gy, 4.48f, 0.34f, 0.24f, 0.16f, makeColor(255, 214, 130)); // 549/569: am Pilzkopf
 
         } else if (art == 2) addMeshInst(MESH_BENCH, fx, fy, 0.0f, fyaw, fs, fs, fs, 128, 128, 128, 30.0f);
 

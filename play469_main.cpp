@@ -19974,7 +19974,7 @@ static void buildVillage() {
                 float lx = lampXY[i][0], ly = lampXY[i][1], ld = lampXY[i][2];
                 float lyaw = ld < 0.0f ? 3.14159265f : 0.0f;
                 addMeshInst(MESH_STREET_LAMP, lx, ly, 0.0f, lyaw, 1.05f, 1.05f, 1.60f, 128, 128, 128, 58.0f);
-                addGlowBox(lx, ly, 4.48f, 0.44f, 0.44f, 0.16f, makeColor(255, 214, 130)); // 558c: Leuchtflaeche zentriert im Pilzkopf-Glas (549-Mesh-Hoehe bleibt, Vorlage Parallel-Linie)
+                addGlowBox(lx - sinf(lyaw) * 0.452f, ly + cosf(lyaw) * 0.452f, 4.48f, 0.44f, 0.44f, 0.16f, makeColor(255, 214, 130)); // 569: Leuchtflaeche am Pilzkopf (Mesh-Kopfmitte roh x=+0,43, sx 1,05) // 558c: zentriert (569: am Kopf statt am Mastfuss)
             // 549: Leuchtenkappe im Lampen-Mesh (508-Box entfaellt)
                 addCollisionBox(lx, ly, 0.35f, 0.35f);
             }
@@ -20139,7 +20139,7 @@ static void buildVillage() {
             float lx = lampXY2[i][0], ly = lampXY2[i][1], ld = lampXY2[i][2];
             float lyaw = ld < 0.0f ? 3.14159265f : 0.0f;
             addMeshInst(MESH_STREET_LAMP, lx, ly, 0.0f, lyaw, 1.05f, 1.05f, 1.60f, 128, 128, 128, 58.0f);
-            addGlowBox(lx, ly, 4.48f, 0.44f, 0.44f, 0.16f, makeColor(255, 214, 130)); // 558c: Leuchtflaeche zentriert im Pilzkopf-Glas (549-Mesh-Hoehe bleibt, Vorlage Parallel-Linie)
+            addGlowBox(lx - sinf(lyaw) * 0.452f, ly + cosf(lyaw) * 0.452f, 4.48f, 0.44f, 0.44f, 0.16f, makeColor(255, 214, 130)); // 569: Leuchtflaeche am Pilzkopf (Mesh-Kopfmitte roh x=+0,43, sx 1,05) // 558c: zentriert (569: am Kopf statt am Mastfuss)
             // 549: Leuchtenkappe im Lampen-Mesh (508-Box entfaellt)
             addCollisionBox(lx, ly, 0.35f, 0.35f);
         }
@@ -20234,7 +20234,7 @@ static void buildVillage() {
             float lx3 = lampXY3[li3][0], ly3 = lampXY3[li3][1], ld3 = lampXY3[li3][2];
             float lyaw3 = ld3 < 0.0f ? 3.14159265f : 0.0f;
             addMeshInst(MESH_STREET_LAMP, lx3, ly3, 0.0f, lyaw3, 1.05f, 1.05f, 1.60f, 128, 128, 128, 58.0f);
-            addGlowBox(lx3, ly3, 4.48f, 0.44f, 0.44f, 0.16f, makeColor(255, 214, 130)); // 558c zentriert wie oben
+            addGlowBox(lx3 - sinf(lyaw3) * 0.452f, ly3 + cosf(lyaw3) * 0.452f, 4.48f, 0.44f, 0.44f, 0.16f, makeColor(255, 214, 130)); // 569: Leuchtflaeche am Pilzkopf (Mesh-Kopfmitte roh x=+0,43, sx 1,05) // 558c: zentriert (569: am Kopf statt am Mastfuss)
             // 549: Leuchtenkappe im Lampen-Mesh (508-Box entfaellt)
             addCollisionBox(lx3, ly3, 0.35f, 0.35f);
         }
@@ -20311,9 +20311,10 @@ static void buildVillage() {
             {-112, -34.75f, 1}, {-128, -34.75f, 1}, {112, -34.75f, 1}, {128, -34.75f, 1}};
         for (int i = 0; i < 10; i++) {
             float lx = lampX4[i][0], ly = lampX4[i][1], ld = lampX4[i][2];
-            addMeshInst(MESH_STREET_LAMP, lx, ly, 0.0f, ld < 0.0f ? 3.14159265f : 0.0f,
+            float lyaw4 = ld < 0.0f ? 3.14159265f : 0.0f;
+            addMeshInst(MESH_STREET_LAMP, lx, ly, 0.0f, lyaw4,
                         1.05f, 1.05f, 1.60f, 128, 128, 128, 58.0f);
-            addGlowBox(lx, ly, 4.48f, 0.44f, 0.44f, 0.16f, makeColor(255, 214, 130)); // 558c: Leuchtflaeche zentriert im Pilzkopf-Glas (549-Mesh-Hoehe bleibt, Vorlage Parallel-Linie)
+            addGlowBox(lx - sinf(lyaw4) * 0.452f, ly + cosf(lyaw4) * 0.452f, 4.48f, 0.44f, 0.44f, 0.16f, makeColor(255, 214, 130)); // 569: Leuchtflaeche am Pilzkopf (Mesh-Kopfmitte roh x=+0,43, sx 1,05)
             // 549: Leuchtenkappe im Lampen-Mesh (508-Box entfaellt)
             addCollisionBox(lx, ly, 0.35f, 0.35f);
         }
@@ -31540,9 +31541,9 @@ static void pushTriViewTex(const float a[3], const float b[3], const float c[3],
                     mg = (int)(mg + (128.0f - (float)mg) * lift + 0.5f);
                     mb = (int)(mb + (128.0f - (float)mb) * lift + 0.5f);
                 }
-                t->cv[k][0] = (uint8)(mr < 20 ? 20 : (mr > 160 ? 160 : mr));
-                t->cv[k][1] = (uint8)(mg < 20 ? 20 : (mg > 160 ? 160 : mg));
-                t->cv[k][2] = (uint8)(mb < 20 ? 20 : (mb > 160 ? 160 : mb));
+                t->cv[k][0] = (uint8)(mr < 20 ? 20 : (mr > 255 ? 255 : mr)); // 569: Klemme 160 frisst B-Kanal im Vollnebel (sattgruenes Horizontband)
+                t->cv[k][1] = (uint8)(mg < 20 ? 20 : (mg > 255 ? 255 : mg));
+                t->cv[k][2] = (uint8)(mb < 20 ? 20 : (mb > 255 ? 255 : mb));
             }
             if (tex==TEX_GRASS) meadow478(t->cv[k],vs[k]);
             t->gv[k] = gsZFromInvZSt524f(q, zScale524f, zBias524f);
@@ -31937,7 +31938,7 @@ static bool cpuBoxVisible(const CpuBox *b) {
     float vz = dx * viewFwd[0] + dy * viewFwd[1] + dz * viewFwd[2];
     if (vz + r < kNearZ) return false;
     float maxD;
-    if (b->pattern==47 || b->pattern==49 || b->pattern==50) maxD = kCullZ; // 553b: 505-Wand/Dach gleiche Sichtweite, keine Platte ohne Waende durch maxD-Cull
+    if (b->pattern==47 || b->pattern==49 || b->pattern==50 || b->pattern==51) maxD = kCullZ; // 569: Pattern 51 Traufschuerze wie 47/49/50 // 553b: 505-Wand/Dach gleiche Sichtweite, keine Platte ohne Waende durch maxD-Cull
     else if (r < 0.75f)      maxD = (s_qualityLevel >= 2) ? 110.0f : (s_boxBudgetTight ? 125.0f : 145.0f); // 558a: kein Box-Cull unter der Nebellinie (Vorlage Parallel-Linie)
     else if (r < 1.65f) maxD = (s_qualityLevel >= 2) ? 130.0f : (s_boxBudgetTight ? 145.0f : 165.0f); // 558a
     else if (r < 3.40f) maxD = (s_qualityLevel >= 2) ? 145.0f : (s_boxBudgetTight ? 160.0f : 180.0f); // 558a
@@ -32073,9 +32074,9 @@ static void emitBoxTexQuad456Q(const float *c0, const float *c1,
                 mg = (int)(mg + (128.0f - (float)mg) * lift + 0.5f);
                 mb = (int)(mb + (128.0f - (float)mb) * lift + 0.5f);
             }
-            ccv[k][0] = (uint8)(mr < 20 ? 20 : (mr > 160 ? 160 : mr));
-            ccv[k][1] = (uint8)(mg < 20 ? 20 : (mg > 160 ? 160 : mg));
-            ccv[k][2] = (uint8)(mb < 20 ? 20 : (mb > 160 ? 160 : mb));
+            ccv[k][0] = (uint8)(mr < 20 ? 20 : (mr > 255 ? 255 : mr)); // 569: s. Klemme oben
+            ccv[k][1] = (uint8)(mg < 20 ? 20 : (mg > 255 ? 255 : mg));
+            ccv[k][2] = (uint8)(mb < 20 ? 20 : (mb > 255 ? 255 : mb));
         }
     }
     const int triIdx[2][3] = {{0, 1, 2}, {0, 2, 3}};
@@ -32663,12 +32664,35 @@ struct Irreg505 {
         pushTriViewTex(p1,p0,p2,uvB,uvA,uvC,n,r,g,bl,mat,128,128,128,1.0f,1.0f,1.0f);
         s_triSoftCap=cap;
     }
+    void drawSkirt(const CpuBox *bb){ // 569: Traufschuerze unter Dachstreifen-Kante (Pattern 51), Band cen+-hz
+        b=bb;
+        float dx=viewEye[0]-b->cen[0],dy=viewEye[1]-b->cen[1];
+        if(dx*b->ax1[0]+dy*b->ax1[1]<=b->hy)return; // Auge innen: Schuerze nicht sichtbar
+        int mat=b->texSide;
+        if(mat==TEX_FASSADE553K)mat=TEX_BRICK; else if(mat==TEX_FASSADE553P)mat=TEX_PLASTER;
+        if(mat!=TEX_BRICK&&mat!=TEX_PLASTER&&mat!=TEX_METAL)mat=TEX_BRICK;
+        int seed=b->col.green&15;
+        int tint=mat==TEX_PLASTER?0x8f8a80:(mat==TEX_METAL?0x9a9da2:(seed&1?0x9c887a:0x817b76));
+        float sun=clampf(b->ax1[0]*daySunDir[0]+b->ax1[1]*daySunDir[1],0.0f,1.0f);
+        float light=dayAmb+daySunI*0.42f*sun;
+        int cap=s_triSoftCap;s_triSoftCap=kTriBudget;
+        float dz569=(float)(signed char)b->col.blue*0.025f; // 569: Oberkante folgt der Dachneigung (Endkante), Langkante dz=0
+        float topM569=b->cen[2]+b->hz+0.03f, bot569=b->cen[2]-b->hz-0.03f;
+        float A[3],B[3],C[3],D[3];
+        wpt(-b->hx,0.0f,bot569,A);wpt(b->hx,0.0f,bot569,B);wpt(b->hx,0.0f,topM569+dz569*0.5f,C);wpt(-b->hx,0.0f,topM569-dz569*0.5f,D);
+        float tile569=texTileWorld[mat];
+        float uv569[4][2]={{-b->hx/tile569,-bot569/tile569},{b->hx/tile569,-bot569/tile569},{b->hx/tile569,-topM569/tile569},{-b->hx/tile569,-topM569/tile569}};
+        int rr569,gg569,bb569;shadeCol(tint,light,false,rr569,gg569,bb569);
+        face4(A,B,C,D,uv569,mat,rr569,gg569,bb569);
+        s_triSoftCap=cap;
+    }
 };
 static void emitCpuBoxImpl524(const CpuBox *b) { // 357-HAUSBELEG: nur Erfolg zaehlt
     int trisVor357 = numCpuTris; // 365-welt: nur emittierte Dreiecke zaehlen
     if(b->pattern==47){ Irreg505 w; w.drawWall(b); }
     else if(b->pattern==49){ Irreg505 w; w.drawRoof(b); }
     else if(b->pattern==50){ Irreg505 w; w.drawGable(b); } // 553b W7.2
+    else if(b->pattern==51){ Irreg505 w; w.drawSkirt(b); } // 569: Traufschuerze
     else if(b->pattern>=32 && b->pattern<=46){
         if(numCpuTris>=s_triSoftCap){ emitCpuBoxBody(b); } // 505 (475-Pfad): Budget voll -> Body
         else{
@@ -35631,9 +35655,11 @@ static void emitCpuMeshFastBody(const CpuMeshInst *m, float vz, bool figTex548) 
         }
         int tier509 = m->lodProxy;
         if (tier509 > 2) tier509 = 0;
+        float hystN509 = near509 - fminf(4.0f, near509 * 0.25f); // 569: Hysterese relativ (absolut klebte die Stufe bei Qualitaetsstufe 2/3 auf Proxy-Platten)
+        float hystM509 = mid509 - fminf(8.0f, mid509 * 0.20f);
         if (tier509 == 0) { if (vz > near509) tier509 = 1; }
-        else if (tier509 == 1) { if (vz > mid509) tier509 = 2; else if (vz < near509 - 4.0f) tier509 = 0; }
-        else if (vz < mid509 - 8.0f) tier509 = 1;
+        else if (tier509 == 1) { if (vz > mid509) tier509 = 2; else if (vz < hystN509) tier509 = 0; }
+        else if (vz < hystM509) tier509 = 1;
         if (tier509 == 2) { m->lodProxy = 2; emitMeshProxy510(m, vz); return; }
         if (tier509 == 0) {
             if (s_carFull509 >= 6) tier509 = 1; // 509w: hoechstens 6 Nah-Originale je Bild, Rest Mitte
