@@ -35626,8 +35626,7 @@ static void emitCpuMeshFastBody(const CpuMeshInst *m, float vz, bool figTex548) 
         || id == MESH_CAR_SEDAN || id == MESH_CAR_VAN
         || id == MESH_CAR_POLICE || id == MESH_CAR_HATCH || id == MESH_CAR_SEDAN_HD || id == MESH_CAR_VAN_HD || id == MESH_CAR_POLICE_HD || id == MESH_CAR_HATCH_HD
         || id == MESH_BARN || id == MESH_SILO || id == MESH_TRACTOR || id == MESH_TRAILER
-        || (id >= MESH_CAR2_KLEIN && id <= MESH_DOOR2_BW_R) || (id >= MESH_DOOR2_LIMO_L_PARK && id <= MESH_DOOR2_BW_R_PARK)
-        || id == MESH_CHAR_FULL)) { emitMeshProxy510(m, vz); return; } // R16 Farm // 510-SECSTPROXY
+        || (id >= MESH_CAR2_KLEIN && id <= MESH_DOOR2_BW_R) || (id >= MESH_DOOR2_LIMO_L_PARK && id <= MESH_DOOR2_BW_R_PARK)) { emitMeshProxy510(m, vz); return; } // R16 Farm // 510-SECSTPROXY // 565j: Figuren nie Proxy, Originalmesh auch im fernen Abschnitt
     // 509w: Fahrzeug-3-Stufen-LOD (Nah-Original <=17 m, Mitte bis 25 m, Proxy ab 25 m; Bulli-Mitte bis 32 m)
     if ((id >= MESH_CAR2_KLEIN && id <= MESH_CAR2_BW) || (id >= MESH_CAR2_KLEIN_MID && id <= MESH_CAR2_BW_MID)) {
         int base509 = (id >= MESH_CAR2_KLEIN_MID) ? id - (MESH_CAR2_KLEIN_MID - MESH_CAR2_KLEIN) : id;
@@ -35686,9 +35685,9 @@ static void emitCpuMeshFastBody(const CpuMeshInst *m, float vz, bool figTex548) 
             // fullDist+4 (hoeher als der Eintritt): konstante Distanz
             // im 34-38-m-Band wechselte je Bild Voll/Proxy (Flackern).
             if (m->lodProxy) {
-                if (vz >= fullDist - 8.0f) { emitMeshProxy510(m, vz); return; } // 510-H2
+                if (id != MESH_CHAR_FULL && vz >= fullDist - 8.0f) { emitMeshProxy510(m, vz); return; } // 510-H2 // 565j: Figuren nie Proxy (Originalmesh in jeder Entfernung)
                 m->lodProxy = 0;
-            } else if (vz > fullDist) {
+            } else if (id != MESH_CHAR_FULL && vz > fullDist) {
                 m->lodProxy = 1; emitMeshProxy510(m, vz); return; // 510-H2
             }
         } else if (vz > (s_qualityLevel >= 3 ? 15.0f
