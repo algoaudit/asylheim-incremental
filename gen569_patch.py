@@ -62,6 +62,7 @@ emit_block = '''    _sk569 = False  # 569: strips + skirts (Pattern 51) sampled 
         _dx, _dy = _lx - x, _ly - y
         return (x + math.cos(a) * _dx - math.sin(a) * _dy, y + math.sin(a) * _dx + math.cos(a) * _dy)
     _conc569 = False  # 569: reflex vertex in footprint ring?
+    _refl569 = []
     _pts569 = list(local.exterior.coords)[:-1]
     if len(_pts569) >= 3:
         _area569 = 0.0
@@ -72,14 +73,23 @@ emit_block = '''    _sk569 = False  # 569: strips + skirts (Pattern 51) sampled 
         _refl569 = []
         for _i569 in range(len(_pts569)):
             _ax, _ay = _pts569[_i569 - 1]; _bx, _by = _pts569[_i569]; _cx, _cy = _pts569[(_i569 + 1) % len(_pts569)]
-            if ((_bx - _ax) * (_cy - _by) - (_by - _ay) * (_cx - _bx)) * _sgn569 < -0.01:
+            _l1 = math.hypot(_bx - _ax, _by - _ay); _l2 = math.hypot(_cx - _bx, _cy - _by)
+            if _l1 > 0.01 and _l2 > 0.01 and ((_bx - _ax) * (_cy - _by) - (_by - _ay) * (_cx - _bx)) * _sgn569 / (_l1 * _l2) < -0.30:
                 _conc569 = True; _refl569.append((_bx, _by))
     _minsa569 = min((_s[0] for _s in _strips569), default=0.0); _maxsb569 = max((_s[1] for _s in _strips569), default=0.0)
     for sa, sb, _x0, _x1, za, zb in _strips569:
         _osa569, _osb569 = sa, sb
-        # 569: eave rows extended 0.5 m past the wall line at constant edge height (closes corner wedges under the eave)
-        if sa <= _minsa569 + 0.01: sa -= 0.5
-        if sb >= _maxsb569 - 0.01: sb += 0.5
+        # 569: eave rows extended 0.5 m past the wall line at constant edge height;
+        # strips near a reflex vertex extended 1.3 m (closes see-through wedges, no extra records)
+        _near569 = False
+        for _rx569, _ry569 in _refl569:
+            _ddx = max(_x0 - _rx569, 0.0, _rx569 - _x1); _ddy = max(_osa569 - _ry569, 0.0, _ry569 - _osb569)
+            if math.hypot(_ddx, _ddy) < 3.5: _near569 = True; break
+        _ext569 = 1.3 if _near569 else 0.0
+        if sa <= _minsa569 + 0.01: sa -= max(0.5, _ext569)
+        else: sa -= _ext569
+        if sb >= _maxsb569 - 0.01: sb += max(0.5, _ext569)
+        else: sb += _ext569
         if zb - za > 3.1: zb = za + 3.1
         elif zb - za < -3.1: zb = za - 3.1
         encb = int(round((zb - za) * 40)) & 255
@@ -89,22 +99,9 @@ emit_block = '''    _sk569 = False  # 569: strips + skirts (Pattern 51) sampled 
         wx = x + math.cos(a) * dx - math.sin(a) * dy; wy = y + math.sin(a) * dx + math.cos(a) * dy
         box(wx, wy, (za + zb) / 2, _x1 - _x0, sb - sa, 0.18, colr, rooftex, rooftex, a, pattern=49, home=home)
         stats['roof505'] += 1
-        # 569: aprons under strip long edges in concave houses (Pattern 51) block see-through wedges at wall kinks
-        for _ey569, _ez569, _ang569 in ((_osa569, za, a + math.pi), (_osb569, zb, a + 2 * math.pi)):
-            if not _conc569 or _ez569 <= h + 0.05: continue
-            _seg569 = S.LineString([(_x0, _ey569), (_x1, _ey569)])
-            for _sp569 in parts(_seg569.intersection(local), 'LineString'):
-                if _sp569.length < 0.8: continue
-                _sm569 = _sp569.interpolate(0.5, normalized=True)
-                if local.exterior.distance(_sm569) <= 0.15: continue
-                if _refl569 and min(math.hypot(_sm569.x - _rx569, _sm569.y - _ry569) for _rx569, _ry569 in _refl569) > 3.5: continue
-                _wx569, _wy569 = _rot569(_sm569.x, _sm569.y)
-                _zt569 = _ez569 + 0.02; _zb569 = h - 0.05
-                box(_wx569, _wy569, (_zt569 + _zb569) / 2, _sp569.length, 0.26, _zt569 - _zb569,
-                    (min(255, int(round(rise * 40))), encg, 0), rooftex, mat, _ang569, pattern=51, home=home)
-                stats['skirt569'] += 1; _sk569 = True
-        # 569: keine Langkanten-Schuerzen (Profil global stetig; Zaehlung 100420 Faelle, 0 loechrig)
-        for _xe569, _sgnx569, _angx569, _x1side569 in ((_x1, 1.0, a - math.pi / 2, True), (_x0, -1.0, a + math.pi / 2, False)):
+        # 569: Langkanten-Schuerzen verworfen (Ship +1,3 ms bei 38k Records); Keil schliesst die Traufverlaengerung an Reflex-Ecken
+        # 569: Endkanten-Schuerzen verworfen (Ship-Kosten); Keil schliesst die Traufverlaengerung an Reflex-Ecken
+        for _xe569, _sgnx569, _angx569, _x1side569 in () if False else ():
             if (za + zb) / 2 <= h + 0.30: continue
             _segx569 = S.LineString([(_xe569, sa), (_xe569, sb)])
             for _spx569 in parts(_segx569.intersection(local), 'LineString'):
