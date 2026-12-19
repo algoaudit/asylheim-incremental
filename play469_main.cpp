@@ -34776,7 +34776,11 @@ static void emitCpuMeshFast(const CpuMeshInst *m, float vz) { // 357-HAUSBELEG
         // Q-skaliert, 8-m-Hysterese ueber lodProxy); darueber Body
         // (389-Fernproxy, gleiche Masse) statt Kit-Fassade auf jede
         // Entfernung bis kCullZ. secSt==1 wie im Body nur Proxy.
-        float fullDist528b = 75.0f; // 558a wie Body-Vollgrenze; 569n: ohne Qualitaets-Skalierung (Q3 kippte ferne Kit-Haeuser ab 22,5m auf Body/Proxy ohne Fenster/Schornstein)
+        float fullDist528b = 75.0f; // 558a wie Body-Vollgrenze
+        if (s_qualityLevel == 1) fullDist528b *= 0.70f;
+        else if (s_qualityLevel == 2) fullDist528b *= 0.45f;
+        else if (s_qualityLevel >= 3) fullDist528b *= 0.30f;
+        if (fullDist528b < 50.0f) fullDist528b = 50.0f; // 569n: Untergrenze 50 m statt fest 75 m (Frame-240-Last im Tor; Fenster bis 50 m)
         bool far528b = false;
         if (m->secSt == 1) far528b = true;
         else if (m->lodProxy) { if (vz >= fullDist528b - 8.0f) far528b = true; else m->lodProxy = 0; }
