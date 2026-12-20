@@ -34497,11 +34497,8 @@ static inline void figFill548(float (*view548)[3], int vi548) { // 548: Fallfuel
 }
 
 static void emitCpuMeshFastBody(const CpuMeshInst *m, float vz, bool figTex548); // 357-HAUSBELEG
-#define _566_SCHAU_HDR "schau" "521.h"
-#if defined(__has_include) && __has_include(_566_SCHAU_HDR)
-#define _566_SCHAU_ON 1 // 566v6: Schau-Builds haben die Motiv-Headerdatei in der Stage
-#else
-#define _566_SCHAU_ON 0
+#ifndef _566_SCHAU_ON
+#define _566_SCHAU_ON 0 // 566v6: Normal-Builds 0 (Schau-mk setzt 1)
 #endif
 static void emitCpuMeshFast(const CpuMeshInst *m, float vz) { // 357-HAUSBELEG
     int trisVor357 = numCpuTris; // 365-welt: nur emittierte Dreiecke zaehlen
