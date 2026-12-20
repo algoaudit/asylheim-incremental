@@ -783,6 +783,7 @@ struct CpuMeshInst {
     uint8 hidden;
     mutable uint8 lodProxy; // Hysterese-Zustand: 1 = reduzierte Ferndarstellung
     uint8 secSt;     // 0 voll, 1 LOD (nur Proxy), 2 aus (updateSections)
+    short pair559;   // 559: Koerper-Instanz fuer NearB-Teil, sonst -1
     uint8 actor481; // 481-FIGUR: use padding before maxDist
     float maxDist;
     float pitch, roll;
@@ -954,6 +955,7 @@ static int addMeshInst(int meshId, float x, float y, float z, float yaw,
     m->tg = (uint8)(tg < 0 ? 0 : (tg > 255 ? 255 : tg));
     m->tb = (uint8)(tb < 0 ? 0 : (tb > 255 ? 255 : tb));
     m->maxDist = maxDist;
+    m->pair559 = -1; // 559
     return numCpuMeshes++;
 }
 // Lesbares Schild aus dem Atlas (signs_embedded.h): yaw = Richtung
@@ -11320,7 +11322,7 @@ static void addSignTextRun(float cx, float cy, float cz, float pix,
 }
 
 static int parkedCarCount = 0;
-struct Park489 { int mesh, wall, kind, lights[4]; float yaw; }; // 509r H2: Querparker-Yaw durchziehen
+struct Park489 { int mesh, wall, kind, lights[4]; float yaw; int part; }; // 559: part = NearB-Instanz // 509r H2: Querparker-Yaw durchziehen
 static Park489 park489[48];
 static int parkCount489;
 static bool movable489(int mesh) {
@@ -11332,41 +11334,27 @@ struct Car509Dim {
     float len, wid, hgt, axleF, axleR, trackH, wheelR, hingeYL, hingeYR, headZ, cabFrac, cabOff;
 };
 static const Car509Dim kCar509Dim[8] = {
-    {4.55f, 1.95f, 1.38f, 1.46f, -1.28f, 0.89f, 0.30f, 0.83f, 0.83f, 0.62f, 0.48f, -0.04f},
-    {4.10f, 1.77f, 1.38f, 1.19f, -1.35f, 0.73f, 0.28f, 1.45f, 1.37f, 0.62f, 0.50f, -0.02f},
-    {4.95f, 1.97f, 1.74f, 1.50f, -1.52f, 0.88f, 0.31f, 1.34f, 1.34f, 0.78f, 0.34f, 0.12f},
-    {4.60f, 1.85f, 1.50f, 1.21f, -1.20f, 0.70f, 0.34f, 1.93f, 1.93f, 0.68f, 0.48f, -0.02f},
-    {4.60f, 1.88f, 1.62f, 1.25f, -0.98f, 0.73f, 0.34f, 1.54f, 1.57f, 0.72f, 0.52f, -0.04f},
-    {5.05f, 1.97f, 1.61f, 1.57f, -1.32f, 0.87f, 0.32f, 1.06f, 1.06f, 0.72f, 0.36f, 0.10f},
-    {4.85f, 1.95f, 1.92f, 1.36f, -1.29f, 0.75f, 0.35f, 1.54f, 1.63f, 0.86f, 0.36f, 0.12f},
-    {4.10f, 2.08f, 1.62f, 1.19f, -1.35f, 0.73f, 0.28f, 1.45f, 1.37f, 0.62f, 0.50f, -0.02f}, // 568 Mint-Hatch (Masse aus Modell)
-};
-static const int kCar509Mesh[8] = {MESH_CAR2_LIMO, MESH_CAR2_KLEIN, MESH_CAR2_TRANS,
-                                  MESH_CAR2_POLIZEI, MESH_CAR2_KOMBI, MESH_CAR2_BW, MESH_CAR2_BULLI, MESH_CAR568}; // 568
+    {4.501f, 1.776f, 1.398f, 1.343f, -1.154f, 0.776f, 0.306f, 1.579f, 1.491f, 0.375f, 0.48f, -0.04f},
+    {4.098f, 1.880f, 1.704f, 1.233f, -1.385f, 0.818f, 0.320f, 1.449f, 1.369f, 0.831f, 0.50f, -0.02f},
+    {4.934f, 2.184f, 1.908f, 1.389f, -1.471f, 0.944f, 0.330f, 1.284f, 1.303f, 0.643f, 0.34f, 0.12f},
+    {4.590f, 2.118f, 1.794f, 1.316f, -1.468f, 0.902f, 0.312f, 1.925f, 1.925f, 0.569f, 0.48f, -0.02f},
+    {4.596f, 2.076f, 1.884f, 1.375f, -1.297f, 0.896f, 0.315f, 1.387f, 1.483f, 0.568f, 0.52f, -0.04f},
+    {5.033f, 2.040f, 2.712f, 1.448f, -1.275f, 0.884f, 0.321f, 1.056f, 1.056f, 0.717f, 0.36f, 0.10f},
+    {4.841f, 2.292f, 2.430f, 1.552f, -1.605f, 1.028f, 0.321f, 1.369f, 1.626f, 0.858f, 0.36f, 0.12f},
+    {4.10f, 2.08f, 1.62f, 1.19f, -1.35f, 0.73f, 0.28f, 1.45f, 1.37f, 0.62f, 0.50f, -0.02f}};
+static const int kCar509Mesh[8] = {115, 122, 129, 136, 143, 150, 155, MESH_CAR568}; // 568
 static const int kWheel509Mesh[8] = {MESH_WHEEL2_B, MESH_WHEEL2_A, MESH_WHEEL2_C, MESH_WHEEL2_B,
                                      MESH_WHEEL2_B, MESH_WHEEL2_C, MESH_WHEEL2_C, MESH_WHEEL2_A}; // 568 kind7 ungenutzt // 509r2: wheel_for aus car509r2_config.json
-static const int kDoor509Mesh[8][2] = {
-    {MESH_DOOR2_LIMO_L, MESH_DOOR2_LIMO_R}, {MESH_DOOR2_KLEIN_L, MESH_DOOR2_KLEIN_R},
-    {MESH_DOOR2_TRANSPORT_L, MESH_DOOR2_TRANSPORT_R}, {MESH_DOOR2_POLIZEI_L, MESH_DOOR2_POLIZEI_R},
-    {MESH_DOOR2_KOMBI_L, MESH_DOOR2_KOMBI_R}, {MESH_DOOR2_BW_L, MESH_DOOR2_BW_R},
-    {MESH_DOOR2_BULLI_L, MESH_DOOR2_BULLI_R}, {MESH_DOOR2_KLEIN_L, MESH_DOOR2_KLEIN_R}, // 568 dummy kind7
-};
-static const int kDoorPark509Mesh[8][2] = { // 509y: Parkwagen-Tueren mit V46-Flaechen (IDs 92..105)
-    {MESH_DOOR2_LIMO_L_PARK, MESH_DOOR2_LIMO_R_PARK}, {MESH_DOOR2_KLEIN_L_PARK, MESH_DOOR2_KLEIN_R_PARK},
-    {MESH_DOOR2_TRANS_L_PARK, MESH_DOOR2_TRANS_R_PARK}, {MESH_DOOR2_POL_L_PARK, MESH_DOOR2_POL_R_PARK},
-    {MESH_DOOR2_KOMBI_L_PARK, MESH_DOOR2_KOMBI_R_PARK}, {MESH_DOOR2_BW_L_PARK, MESH_DOOR2_BW_R_PARK},
-    {MESH_DOOR2_BULLI_L_PARK, MESH_DOOR2_BULLI_R_PARK}, {MESH_DOOR2_KLEIN_L_PARK, MESH_DOOR2_KLEIN_R_PARK}}; // 568 dummy
-static const float kDoorMount509[8][2] = { // 509y: Park-Montage lateral nach aussen [m] je Seite L/R
-    {0.008f, 0.008f}, {0.004f, 0.008f}, {0.065f, 0.059f}, {0.098f, 0.091f},
-    {0.053f, 0.085f}, {0.006f, 0.011f}, {0.093f, 0.091f}, {0.0f, 0.0f}}; // 568 dummy
-static const float kDoorTwist509[8][2] = { // 509y: Park-Montage Yaw-Entzerrung [rad] je Seite L/R
-    {0.009f, -0.007f}, {-0.012f, -0.008f}, {0.0f, 0.0f}, {-0.069f, 0.056f},
-    {-0.033f, 0.083f}, {0.013f, -0.003f}, {-0.113f, 0.093f}, {0.0f, 0.0f}}; // 568 dummy
+static const int kDoor509Mesh[8][2] = {{118, 119}, {125, 126}, {132, 133}, {139, 140}, {146, 147}, {153, 154}, {158, 159}, {-1, -1}};
+static const int kDoorPark509Mesh[8][2] = {{118, 119}, {125, 126}, {132, 133}, {139, 140}, {146, 147}, {153, 154}, {158, 159}, {-1, -1}}; // 568 dummy
+static const float kDoorMount509[8][2] = {0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f}; // 568 dummy
+static const float kDoorTwist509[8][2] = {0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f}; // 568 dummy
 static bool car509Palette(int kind) { return kind == 0 || kind == 1 || kind == 2 || kind == 4; }
 static float brake509Light = 0.0f;
 static float steer509Vis = 0.0f;
 static int bulliWheel509[4] = {-1, -1, -1, -1};
 static int bulliDoor509[2] = {-1, -1};
+static int bulliPart559 = -1; // 559: Bulli-NearB-Teilinstanz
 static int bulliBlink509[2] = {-1, -1};
 static int privWheel509[4] = {-1, -1, -1, -1};
 static int privDoor509[2] = {-1, -1};
@@ -11382,27 +11370,35 @@ static void car509Inst(int idx, float x, float y, float z, float yaw, float pitc
     m->sx = scl; m->sy = scl; m->sz = scl;
     m->hidden = vis ? 0 : 1; m->secSt = 0; m->lodProxy = 0;
 }
-static const float kCarLightHead509[7][2] = {{2.013f,0.585f},{1.872f,0.531f},{2.059f,0.591f},{1.889f,0.555f},{2.090f,0.564f},{2.327f,0.591f},{2.214f,0.585f}}; // 569n: Scheinwerfer-Mitte {y,lat} auf Vollmesh-Huelle (LIMO,KLEIN,TRANS,POLIZEI,KOMBI,BW,BULLI)
-static const float kCarLightTail509[7][2] = {{-2.042f,0.585f},{-1.822f,0.531f},{-2.358f,0.591f},{-2.186f,0.555f},{-1.918f,0.564f},{-2.370f,0.591f},{-2.297f,0.585f}}; // 569n: Rueckleuchten-Mitte {y,lat}
-static const float kCarBlink509[7][2] = {{1.913f,0.741f},{1.737f,0.673f},{1.982f,0.749f},{1.517f,0.703f},{1.688f,0.714f},{2.256f,0.749f},{1.732f,0.741f}}; // 569n: Blinker-Mitte {y,lat} an der Ecke (Mitte-Stufe)
-static const float kCarHeadNah509[7] = {2.013f,1.885f,2.139f,1.889f,2.090f,2.327f,2.214f}; // 569n: Scheinwerfer-Y Nah-Stufe (nur KLEIN/TRANS != Mitte)
-static const float kCarTailNah509[7] = {-2.042f,-1.833f,-2.358f,-2.186f,-1.918f,-2.370f,-2.297f}; // 569n: Heck-Y Nah-Stufe
-static const float kCarBlinkNah509[7] = {1.913f,1.796f,2.047f,1.517f,1.688f,2.256f,1.732f}; // 569n: Blinker-Y Nah-Stufe
-static const float kDoorPlane509[7] = {0.932f,0.857f,0.992f,0.807f,0.820f,0.942f,0.850f}; // 569n: Tuer-Aussenhaut-Ebene aus Vollmesh (max |x| in Tuerzone)
-static const float kDoorFront509[7][2] = {{0.048f,0.048f},{0.056f,0.056f},{0.106f,0.076f},{0.251f,0.253f},{0.125f,0.125f},{0.115f,0.115f},{0.142f,0.130f}}; // 569r: |x| Vorderkanten-Aussenhaut je Seite L/R aus Tuer-Mesh
-static const float kDoorFrontY509[7][2] = {{0.0f,0.0f},{0.0f,0.0f},{0.0f,0.0f},{0.0f,0.0f},{-0.087f,0.0f},{0.0f,0.0f},{-0.022f,0.0f}}; // 569r: y der Vorderkante je Seite L/R
+// 559: echte Modelle je Typ (Nah A/B, Mitte, Tueren, Raeder)
+static const int kCar559NearA[7] = {115, 122, 129, 136, 143, 150, 155};
+static const int kCar559NearB[7] = {116, 123, 130, 137, 144, 151, 156};
+static const int kCar559Mid[7] = {117, 124, 131, 138, 145, 152, 157};
+static const int kCar559DoorL[7] = {118, 125, 132, 139, 146, 153, 158};
+static const int kCar559DoorR[7] = {119, 126, 133, 140, 147, 154, 159};
+static const int kCar559WheelL[7] = {120, 127, 134, 141, 148, -1, 160};
+static const int kCar559WheelR[7] = {121, 128, 135, 142, 149, -1, 161};
+static const float kCarLightHead509[7][2] = {{1.443f,0.828f}, {1.865f,0.557f}, {2.030f,0.650f}, {1.851f,0.724f}, {2.231f,0.622f}, {2.113f,0.612f}, {2.033f,0.687f}}; // 569n: Scheinwerfer-Mitte {y,lat} auf Vollmesh-Huelle (LIMO,KLEIN,TRANS,POLIZEI,KOMBI,BW,BULLI)
+static const float kCarLightTail509[7][2] = {{-1.980f,0.532f}, {-1.604f,0.626f}, {-2.259f,0.868f}, {-2.013f,0.783f}, {-2.022f,0.622f}, {-2.214f,0.612f}, {-2.199f,0.904f}}; // 569n: Rueckleuchten-Mitte {y,lat}
+static const float kCarBlink509[7][2] = {{1.353f,0.768f}, {1.775f,0.697f}, {1.940f,0.790f}, {1.761f,0.864f}, {2.141f,0.762f}, {2.023f,0.752f}, {1.943f,0.827f}}; // 569n: Blinker-Mitte {y,lat} an der Ecke (Mitte-Stufe)
+static const float kCarHeadNah509[7] = {1.443f, 1.865f, 2.030f, 1.851f, 2.231f, 2.113f, 2.033f}; // 569n: Scheinwerfer-Y Nah-Stufe (nur KLEIN/TRANS != Mitte)
+static const float kCarTailNah509[7] = {-1.980f, -1.604f, -2.259f, -2.013f, -2.022f, -2.214f, -2.199f}; // 569n: Heck-Y Nah-Stufe
+static const float kCarBlinkNah509[7] = {1.353f, 1.775f, 1.940f, 1.761f, 2.141f, 2.023f, 1.943f}; // 569n: Blinker-Y Nah-Stufe
+static const float kDoorPlane509[7] = {0.873f, 0.936f, 1.089f, 0.960f, 0.981f, 0.942f, 1.122f}; // 569n: Tuer-Aussenhaut-Ebene aus Vollmesh (max |x| in Tuerzone)
+static const float kDoorFront509[7][2] = {{0.0f, 0.0f}, {0.0f, 0.0f}, {0.0f, 0.0f}, {0.0f, 0.0f}, {0.0f, 0.0f}, {0.0f, 0.0f}, {0.0f, 0.0f}}; // 569r: |x| Vorderkanten-Aussenhaut je Seite L/R aus Tuer-Mesh
+static const float kDoorFrontY509[7][2] = {{0.0f, 0.0f}, {0.0f, 0.0f}, {0.0f, 0.0f}, {0.0f, 0.0f}, {0.0f, 0.0f}, {0.0f, 0.0f}, {0.0f, 0.0f}}; // 569r: y der Vorderkante je Seite L/R
 static void car509Extras(int kind, float cx, float cy, float yaw, float spin, float steer,
                          int wheelIdx[4], int doorIdx[2], float doorAng[2], bool nearCar, const CpuMeshInst *body509, const float *doorMnt509 = 0, const float *doorTw509 = 0) { // 509u/509y: Park-Montage nur Parkbereich
     if (kind < 0 || kind > 6) return;
     const Car509Dim &d = kCar509Dim[kind];
     float fx = cosf(yaw), fy = sinf(yaw), rx = -fy, ry = fx;
-    float ws = 2.0f * d.wheelR;
+    float ws = 1.0f; // 559: Raeder in Laufgroesse gebacken
     bool vis509 = nearCar && !(body509 && body509->lodProxy >= 2); // 509w: Stufe 2 = Proxy // 509u: ohne Voll-Karosserie keine Teile (Proxy-Raeder abgedeckt)
     for (int w = 0; w < 4; w++) {
         float ay = w < 2 ? d.axleF : d.axleR;
         float ax = (w % 2 == 0) ? -d.trackH : d.trackH;
         car509Inst(wheelIdx[w], cx + fx * ay + rx * ax, cy + fy * ay + ry * ax, d.wheelR,
-                   w < 2 ? yaw + steer : yaw, spin, ws, vis509);
+                   w < 2 ? yaw + steer : yaw, spin, ws, vis509 && !(body509 && body509->lodProxy == 1)); // 559: Mitte mit gebackenen Raedern
     }
     for (int s = 0; s < 2; s++) {
         float side = s ? 1.0f : -1.0f;
@@ -11414,7 +11410,7 @@ static void car509Extras(int kind, float cx, float cy, float yaw, float spin, fl
         float cosD509 = cosf(dAng509), sinD509 = sinf(dAng509);
         float oxLat509 = hx + xf509 - (cosD509 * xf509 + sinD509 * yf509); // 569r: Ursprung, sodass Vorderkante fest am Scharnier bleibt
         float oxAlong509 = hy + yf509 - (-sinD509 * xf509 + cosD509 * yf509);
-        bool doorVis509 = vis509; // Reparatur V67: geschlossene Tuer mitzeichnen (Karosserie hat Tuerloch; kDoorPlane509)
+        bool doorVis509 = vis509 && !(body509 && body509->lodProxy == 1); // 559: Mitte mit gebackener Tuer (vorher V67)
         car509Inst(doorIdx[s], cx + fx * oxAlong509 + rx * oxLat509, cy + fy * oxAlong509 + ry * oxLat509, 0.0f,
                    yaw + dAng509, 0.0f, 1.0f, doorVis509); // 509y: Park-Entzerrung // 569r: Scharnier Vorderkante
     }
@@ -11428,7 +11424,7 @@ static void poseCarLight539d(int idx, float fx, float fy, float rx, float ry, fl
     b->hx = 0.05f; b->hy = hy539d; b->hz = 0.09f;
     b->rad = 0.191f;
 }
-static const float kCarRecess539d[8] = {0.08f, 0.22f, 0.30f, 0.11f, 0.24f, 0.44f, 0.06f, 0.20f}; // 568 kind7 // 539d: Spitze->Leuchtenebene je Typ (KLEIN/LIMO/KOMBI/TRANS/BULLI/POLIZEI/BW), Inventur-Werte
+static const float kCarRecess539d[8] = {0.807f, 0.184f, 0.437f, 0.444f, 0.067f, 0.404f, 0.388f, 0.20f}; // 568 kind7 // 539d: Spitze->Leuchtenebene je Typ (KLEIN/LIMO/KOMBI/TRANS/BULLI/POLIZEI/BW), Inventur-Werte
 static void makeCar(float cx, float cy, RGBA bodyCol, float yaw509 = 0.0f) { // 509: 7 Typen; 509r: yaw fuer Querparker (Parkplatz-Buchten)
     int kind509 = (parkedCarCount++) % 7;
     const Car509Dim &d509 = kCar509Dim[kind509];
@@ -11439,13 +11435,15 @@ static void makeCar(float cx, float cy, RGBA bodyCol, float yaw509 = 0.0f) { // 
         tb509 = 32 + (bodyCol.blue * 85) / 100;
     }
     int mesh489=addMeshInst(kCar509Mesh[kind509], cx, cy, 0.0f, yaw509, 1.0f, 1.0f, 1.0f, tr509, tg509, tb509, 100.0f);
+    int part559 = addMeshInst(kCar559NearB[kind509], cx, cy, 0.0f, yaw509, 1.0f, 1.0f, 1.0f, tr509, tg509, tb509, 100.0f); // 559
+    if (part559 >= 0 && mesh489 >= 0) cpuMeshes[part559].pair559 = (short)mesh489; // 559
     bool side509 = fabsf(fabsf(yaw509) - 1.5708f) < 0.01f;
     int wall489=addWallCol(cx,cy, side509 ? d509.wid : d509.len, side509 ? d509.len : d509.wid);
     float latF = kCarLightHead509[kind509][1]; // 569n: Vollmesh-Lat (Proxy innen, fern unsichtbar)
     Park489 *p489=0;
     if(mesh489>=0 && wall489>=0 && parkCount489<48) {
         p489=&park489[parkCount489++];
-        p489->mesh=mesh489; p489->wall=wall489; p489->kind=kind509; p489->yaw=yaw509; // 509r H2
+        p489->mesh=mesh489; p489->wall=wall489; p489->kind=kind509; p489->yaw=yaw509; p489->part=part559; // 509r H2, 559
     }
     // R12: Scheinwerfer vorn (Mesh-Front) und Rueckleuchten
     // hinten als Leuchtboxen - am Tag dezent, abends sichtbar. (509r: yaw-abhaengig)
@@ -12931,13 +12929,14 @@ static void buildVillageBuilding(const VillageBuilding *b) {
         // R10: Wagen laengs am Ostende des Vorplatzes (frueher zwischen
         // den Saeulen: Kollisionsbox lag ueber der physischen Tuerlinie
         // und versperrte den einzigen Zugang zur Ladentuer).
-        addMeshInst(MESH_CAR2_LIMO, 23.9f, -29.0f, 0.0f, 1.5708f, 1.0f, 1.0f, 1.0f,
+        int limo559 = addMeshInst(kCar559NearA[0], 23.9f, -29.0f, 0.0f, 1.5708f, 1.0f, 1.0f, 1.0f, // 559
                     116, 121, 131, 100.0f); // 509r: 1:1 statt Nicht-Einheit-Skalierung
+        { int limoPart559 = addMeshInst(kCar559NearB[0], 23.9f, -29.0f, 0.0f, 1.5708f, 1.0f, 1.0f, 1.0f, 116, 121, 131, 100.0f); if (limoPart559 >= 0 && limo559 >= 0) cpuMeshes[limoPart559].pair559 = (short)limo559; } // 559
         { int tw509[4], td509[2]; // 509r: Raeder/Tueren ergaenzen (fehlten)
           for (int wi509 = 0; wi509 < 4; wi509++)
-              tw509[wi509] = addMeshInst(MESH_WHEEL2_B, 23.9f, -29.0f, 0.0f, 1.5708f, 0.62f, 0.62f, 0.62f, 128, 128, 128, 100.0f);
+              tw509[wi509] = addMeshInst((wi509 % 2 == 0) ? kCar559WheelR[0] : kCar559WheelL[0], 23.9f, -29.0f, 0.0f, 1.5708f, 1.0f, 1.0f, 1.0f, 128, 128, 128, 100.0f); // 559
           for (int wi509 = 0; wi509 < 2; wi509++)
-              td509[wi509] = addMeshInst(wi509 ? MESH_DOOR2_LIMO_R : MESH_DOOR2_LIMO_L, 23.9f, -29.0f, 0.0f, 1.5708f, 1.0f, 1.0f, 1.0f, 116, 121, 131, 100.0f);
+              td509[wi509] = addMeshInst(wi509 ? kCar559DoorR[0] : kCar559DoorL[0], 23.9f, -29.0f, 0.0f, 1.5708f, 1.0f, 1.0f, 1.0f, 116, 121, 131, 100.0f); // 559
           float ta509[2] = {0.0f, 0.0f};
           car509Extras(0, 23.9f, -29.0f, 1.5708f, 0.0f, 0.0f, tw509, td509, ta509, true, 0); } // 509u: statisch, keine Kopplung
         addCollisionBox(23.9f, -29.0f, 1.95f, 4.85f); // 509r: Kasten an neue Masse
@@ -20940,8 +20939,10 @@ static void buildRoom() {
         makeCar(-16.0f, -10.5f, makeColor(142, 104, 84), 1.5708f); // 509r: s.o.
         // Fahrbarer Heim-Bulli startklar suedlich des Zauns + Schild daneben.
         // 1:1-Skala: Van nativ 4,20 mal 2,07 mal 2,10 m auf Transporter 4,90 mal 2,00 mal 2,15 m skaliert.
-        bulliMeshIdx = addMeshInst(MESH_CAR2_BULLI, bulliX, bulliY, 0.0f, bulliYaw,
+        bulliMeshIdx = addMeshInst(kCar559NearA[6], bulliX, bulliY, 0.0f, bulliYaw, // 559
                                    1.0f, 1.0f, 1.0f, 128, 128, 128, 100.0f); // 509
+        bulliPart559 = addMeshInst(kCar559NearB[6], bulliX, bulliY, 0.0f, bulliYaw, 1.0f, 1.0f, 1.0f, 128, 128, 128, 100.0f); // 559
+        if (bulliPart559 >= 0 && bulliMeshIdx >= 0) cpuMeshes[bulliPart559].pair559 = (short)bulliMeshIdx; // 559
         {
             float cenB0[3] = {0, -10, -5};
             float axB0[3] = {1, 0, 0}, axB1[3] = {0, 1, 0}, axB2[3] = {0, 0, 1};
@@ -20954,9 +20955,9 @@ static void buildRoom() {
                     cpuBoxes[bulliLightCpu[li]].glow = 1;
             }
             for (int wi509 = 0; wi509 < 4; wi509++) // 509: Bulli-Raeder
-                bulliWheel509[wi509] = addMeshInst(MESH_WHEEL2_C, bulliX, bulliY, 0.0f, bulliYaw, 0.70f, 0.70f, 0.70f, 128, 128, 128, 100.0f);
+                bulliWheel509[wi509] = addMeshInst((wi509 % 2 == 0) ? kCar559WheelR[6] : kCar559WheelL[6], bulliX, bulliY, 0.0f, bulliYaw, 1.0f, 1.0f, 1.0f, 128, 128, 128, 100.0f); // 559
             for (int wi509 = 0; wi509 < 2; wi509++) // 509: Bulli-Tueren
-                bulliDoor509[wi509] = addMeshInst(wi509 ? MESH_DOOR2_BULLI_R : MESH_DOOR2_BULLI_L, bulliX, bulliY, 0.0f, bulliYaw, 1.0f, 1.0f, 1.0f, 128, 128, 128, 100.0f);
+                bulliDoor509[wi509] = addMeshInst(wi509 ? kCar559DoorR[6] : kCar559DoorL[6], bulliX, bulliY, 0.0f, bulliYaw, 1.0f, 1.0f, 1.0f, 128, 128, 128, 100.0f); // 559
             for (int wi509 = 0; wi509 < 2; wi509++) { // 509: Bulli-Blinker
                 bulliBlink509[wi509] = appendCpuBox(cenB0, axB0, axB1, axB2, 0.07f, 0.04f, 0.07f, 0.0f, makeColor(110, 75, 28));
                 if (bulliBlink509[wi509] >= 0) cpuBoxes[bulliBlink509[wi509]].glow = 1;
@@ -23961,6 +23962,7 @@ struct TrafficCar {
     float abandonT;          // Sekunden alleinstehend (Respawn am Rand)
     int wheelIdx[4];           // 509: getrennte Raeder (drehbar)
     int doorIdx[2];            // 509: Vordertueren [0]=links [1]=rechts
+    int partIdx;             // 559: NearB-Teilinstanz
     float spinA;               // 509: Rad-Drehwinkel (Summe)
     float crashDmg;            // 558g Crash-Schaden dieses Fahrzeugs 0..100
     float doorAng[2];          // 509: Tuerwinkel Ist
@@ -24339,6 +24341,11 @@ static void poseTraffic509(int ci) {
     bool driven = (ci == stolenCarIdx && drivingBulli);
     bool nearCar = driven || (dx * dx + dy * dy < 2704.0f);
     const CpuMeshInst *body509 = (c->meshIdx >= 0 && c->meshIdx < numCpuMeshes) ? &cpuMeshes[c->meshIdx] : 0;
+    if (c->partIdx >= 0 && c->partIdx < numCpuMeshes) { // 559: NearB folgt dem Koerper
+        CpuMeshInst *pb559 = &cpuMeshes[c->partIdx];
+        pb559->x = c->x; pb559->y = c->y; pb559->z = 0.0f; pb559->yaw = yaw;
+        pb559->sx = pb559->sy = pb559->sz = 1.0f; pb559->secSt = 0;
+    }
     if (ci >= numTrafficCars && !driven) { // 509x: Parkwagen-Teile nur in Nah-Stufe; ferne gar nicht posen
         if (dx * dx + dy * dy >= 3600.0f && (c->wheelIdx[0] < 0 || c->wheelIdx[0] >= numCpuMeshes || cpuMeshes[c->wheelIdx[0]].hidden)) return;
         if (body509 && body509->lodProxy >= 2) nearCar = false; // 555: Raeder/Tueren auch in der Mittelstufe (tier 1) zeigen, sonst offene Seite/Radluecke
@@ -24355,10 +24362,17 @@ static void car509CreateParts(TrafficCar *c, int tr, int tg, int tb, bool park50
     const Car509Dim &d = kCar509Dim[kind];
     float ws = 2.0f * d.wheelR;
     float yaw0 = c->stolen ? c->angle : (c->dir > 0 ? 0.0f : 3.14159265f);
-    for (int w = 0; w < 4; w++)
-        c->wheelIdx[w] = addMeshInst(kWheel509Mesh[kind], c->x, c->y, 0.0f, yaw0, ws, ws, ws, 128, 128, 128, 100.0f);
+    for (int w = 0; w < 4; w++) { // 559: Rad je Seite (BW kind5: Raeder im Koerper gebacken)
+        int wm559 = (w % 2 == 0) ? kCar559WheelR[kind] : kCar559WheelL[kind];
+        c->wheelIdx[w] = (wm559 < 0) ? -1 : addMeshInst(wm559, c->x, c->y, 0.0f, yaw0, 1.0f, 1.0f, 1.0f, 128, 128, 128, 100.0f);
+    }
+    (void)ws; (void)park509; // 559: ein Tuer-Mesh je Seite, park509 entfaellt
     for (int s = 0; s < 2; s++)
-        c->doorIdx[s] = addMeshInst(park509 ? kDoorPark509Mesh[kind][s] : kDoor509Mesh[kind][s], c->x, c->y, 0.0f, yaw0, 1.0f, 1.0f, 1.0f, tr, tg, tb, 100.0f); // 509y
+        c->doorIdx[s] = addMeshInst(s ? kCar559DoorR[kind] : kCar559DoorL[kind], c->x, c->y, 0.0f, yaw0, 1.0f, 1.0f, 1.0f, tr, tg, tb, 100.0f); // 559
+    if (c->partIdx < 0 && c->meshIdx >= 0) { // 559: NearB-Teilinstanz
+        c->partIdx = addMeshInst(kCar559NearB[kind], c->x, c->y, 0.0f, yaw0, 1.0f, 1.0f, 1.0f, tr, tg, tb, 100.0f);
+        if (c->partIdx >= 0) cpuMeshes[c->partIdx].pair559 = (short)c->meshIdx;
+    }
     float cen0[3] = {0, -10, -5};
     float ax0[3] = {1, 0, 0}, ax1[3] = {0, 1, 0}, ax2[3] = {0, 0, 1};
     for (int s = 0; s < 2; s++) {
@@ -24598,8 +24612,8 @@ static void parkStolenAtBulli() {
 static void initTrafficWalkers() {
     static const struct { float x, y, maxSpeed; int dir, r, g, b; } carDef[4] = {
         {-20.0f, -31.15f, 5.6f, -1, 185, 62, 52},   // Nordspur westwaerts (351-tempo: 20,2 km/h, vorher 7,2 m/s)
-        {18.0f, -31.15f, 5.0f, -1, 62, 95, 185}, // 351-tempo: 18,0 km/h (vorher 6,4 m/s)
-        {-14.0f, -32.85f, 5.3f, 1, 224, 198, 64},   // Suedspur ostwaerts (351-tempo: 19,1 km/h, vorher 6,8 m/s)
+        {18.0f, -31.15f, 5.0f, -1, 200, 210, 235}, // 351-tempo: 18,0 km/h (vorher 6,4 m/s)
+        {-14.0f, -32.85f, 5.3f, 1, 238, 238, 238},   // Suedspur ostwaerts (351-tempo: 19,1 km/h, vorher 6,8 m/s)
         {24.0f, -32.85f, 5.8f, 1, 82, 165, 92}, // 351-tempo: 20,9 km/h (vorher 7,6 m/s)
     };
     float cen0[3] = {0, -10, -5};
@@ -24671,7 +24685,7 @@ static void initTrafficWalkers() {
     for(int i=0;i<parkCount489;i++) {
         Park489 &p=park489[i];
         TrafficCar &c=trafficCars[numTrafficCars+i];
-        c.meshIdx=p.mesh; c.wall=p.wall; c.kind=p.kind; c.dir=1; c.angle=p.yaw; // 509r H2: Querparker-Yaw statt 0
+        c.meshIdx=p.mesh; c.wall=p.wall; c.kind=p.kind; c.dir=1; c.angle=p.yaw; c.partIdx=p.part; // 509r H2: Querparker-Yaw statt 0, 559
         c.x=cpuMeshes[p.mesh].x; c.y=cpuMeshes[p.mesh].y;
         memcpy(c.lights,p.lights,sizeof(c.lights));
     }
@@ -24695,6 +24709,7 @@ static void initTrafficWalkers() {
             if (!mtg) mtg = 128;
             if (!mtb) mtb = 128;
         }
+        c2.partIdx = -1; // 559
         car509CreateParts(&c2, mtr, mtg, mtb);
     }
     for (int i = 0; i < numTrafficCars; i++) poseTrafficCar(i);
@@ -25651,6 +25666,7 @@ static void bulliSyncMesh() {
         mi->x = showLights ? bulliX : savedBulliX;
         mi->y = showLights ? bulliY : savedBulliY; mi->z = 0.0f;
         mi->yaw = showLights ? bulliYaw : savedBulliYaw;
+        if (bulliPart559 >= 0 && bulliPart559 < numCpuMeshes) { CpuMeshInst *pb559 = &cpuMeshes[bulliPart559]; pb559->x = mi->x; pb559->y = mi->y; pb559->z = 0.0f; pb559->yaw = mi->yaw; pb559->sx = pb559->sy = pb559->sz = 1.0f; pb559->secSt = 0; } // 559
     }
     if (stolenCarIdx >= 0 && stolenCarIdx < numTrafficCars+parkCount489 && drivingBulli) {
         TrafficCar *sc = &trafficCars[stolenCarIdx];
@@ -35864,8 +35880,48 @@ static void emitCpuMeshFastBody(const CpuMeshInst *m, float vz, bool figTex548) 
         || id == MESH_CAR_SEDAN || id == MESH_CAR_VAN
         || id == MESH_CAR_POLICE || id == MESH_CAR_HATCH || id == MESH_CAR_SEDAN_HD || id == MESH_CAR_VAN_HD || id == MESH_CAR_POLICE_HD || id == MESH_CAR_HATCH_HD
         || id == MESH_BARN || id == MESH_SILO || id == MESH_TRACTOR || id == MESH_TRAILER
-        || (id >= MESH_CAR2_KLEIN && id <= MESH_DOOR2_BW_R) || (id >= MESH_DOOR2_LIMO_L_PARK && id <= MESH_DOOR2_BW_R_PARK))) { emitMeshProxy510(m, vz); return; } // R16 Farm // 510-SECSTPROXY // 565j: Figuren nie Proxy, Originalmesh auch im fernen Abschnitt
+        || (id >= MESH_CAR2_KLEIN && id <= MESH_DOOR2_BW_R) || (id >= MESH_DOOR2_LIMO_L_PARK && id <= MESH_DOOR2_BW_R_PARK) || (id >= 115 && id <= 161))) { emitMeshProxy510(m, vz); return; } // 559 // R16 Farm // 510-SECSTPROXY // 565j: Figuren nie Proxy, Originalmesh auch im fernen Abschnitt
     // 509w: Fahrzeug-3-Stufen-LOD (Nah-Original <=17 m, Mitte bis 25 m, Proxy ab 25 m; Bulli-Mitte bis 32 m)
+    if (id >= 115 && id <= 161) { // 559: echte Modelle, Nah A/B + Mitte (Verlauf wie 509w)
+        int kind559 = -1, teil559 = -1;
+        for (int k559 = 0; k559 < 7; k559++) {
+            if (id == kCar559NearA[k559]) { kind559 = k559; teil559 = 0; }
+            else if (id == kCar559NearB[k559]) { kind559 = k559; teil559 = 1; }
+            else if (id == kCar559Mid[k559]) { kind559 = k559; teil559 = 2; }
+        }
+        if (teil559 == 1) { // NearB folgt der Koerper-Instanz (wird vorher gezeichnet)
+            int tierB559 = (m->pair559 >= 0 && m->pair559 < numCpuMeshes) ? cpuMeshes[m->pair559].lodProxy : 0;
+            if (tierB559 != 0) return;
+        } else if (teil559 == 0) {
+            float near559 = 17.0f;
+            float mid559 = (kind559 == 6) ? 32.0f : 25.0f;
+            if (s_qualityLevel == 1) { near559 *= 0.70f; mid559 *= 0.70f; }
+            else if (s_qualityLevel == 2) { near559 *= 0.45f; mid559 *= 0.45f; }
+            else if (s_qualityLevel >= 3) { near559 *= 0.30f; mid559 *= 0.30f; }
+            if (notorietyStars && (dispatchMesh490 == m || (notorietyStars >= 2 && numTrafficCars > 3 &&
+               trafficCars[3].meshIdx >= 0 && trafficCars[3].meshIdx < numCpuMeshes && m == &cpuMeshes[trafficCars[3].meshIdx]))) {
+                if (mid559 < 34.0f) mid559 = 34.0f;
+            }
+            int tier559 = m->lodProxy;
+            if (tier559 > 2) tier559 = 0;
+            float hystN559 = near559 - fminf(4.0f, near559 * 0.25f);
+            float hystM559 = mid559 - fminf(8.0f, mid559 * 0.20f);
+            if (tier559 == 0) { if (vz > near559) tier559 = 1; }
+            else if (tier559 == 1) { if (vz > mid559) tier559 = 2; else if (vz < hystN559) tier559 = 0; }
+            else if (vz < hystM559) tier559 = 1;
+            if (tier559 == 2) { m->lodProxy = 2; emitMeshProxy510(m, vz); return; }
+            if (tier559 == 0) {
+                if (s_carFull509 >= 6) tier559 = 1;
+                else s_carFull509++;
+            }
+            if (tier559 == 1) {
+                if (s_carMid509 >= 12) { m->lodProxy = 2; emitMeshProxy510(m, vz); return; }
+                s_carMid509++;
+            }
+            m->lodProxy = (uint8)tier559;
+            id = (tier559 == 0) ? kCar559NearA[kind559] : kCar559Mid[kind559];
+        }
+    }
     if ((id >= MESH_CAR2_KLEIN && id <= MESH_CAR2_BW) || (id >= MESH_CAR2_KLEIN_MID && id <= MESH_CAR2_BW_MID)) {
         int base509 = (id >= MESH_CAR2_KLEIN_MID) ? id - (MESH_CAR2_KLEIN_MID - MESH_CAR2_KLEIN) : id;
         float near509 = 17.0f; // 509w: 17 statt 15 (Schulter-/Fahrt-Kamera sitzt hinter dem Spieler)
@@ -35938,7 +35994,7 @@ static void emitCpuMeshFastBody(const CpuMeshInst *m, float vz, bool figTex548) 
         else if (id == MESH_TREE_OAK || id == MESH_TREE_PINE || id == MESH_TREE_OAK_HD || id == MESH_TREE_PINE_HD
              || id == MESH_TREE_OAK519 || id == MESH_TREE_BIRCH519 || id == MESH_TREE_PINE519) fullDist = 75.0f; // 519a // 558a wie Haeuser
         else if (id == MESH_CAR_SEDAN || id == MESH_CAR_VAN || id == MESH_CAR_POLICE || id == MESH_CAR_HATCH || id == MESH_CAR_SEDAN_HD || id == MESH_CAR_VAN_HD || id == MESH_CAR_POLICE_HD || id == MESH_CAR_HATCH_HD || id == MESH_TRACTOR || id == MESH_TRAILER) fullDist = 80.0f; // 558a wie Haeuser
-        else if ((id >= MESH_WHEEL2_A && id <= MESH_DOOR2_BW_R) || (id >= MESH_DOOR2_LIMO_L_PARK && id <= MESH_DOOR2_BW_R_PARK)) fullDist = 80.0f; // 509y/558a: Raeder/Tueren folgen dem Koerper
+        else if ((id >= MESH_WHEEL2_A && id <= MESH_DOOR2_BW_R) || (id >= MESH_DOOR2_LIMO_L_PARK && id <= MESH_DOOR2_BW_R_PARK) || (id >= 115 && id <= 161)) fullDist = 80.0f; // 559 // 509y/558a: Raeder/Tueren folgen dem Koerper
         else if (id == MESH_CAR568 || id == MESH_CAR568_MID) fullDist = 80.0f; // 568
         else if (id == MESH_LAMP568 || id == MESH_LAMP568_MID) fullDist = 75.0f; // 568
         else if (id == MESH_CHAR_FULL) fullDist = 45.0f; // 558a
