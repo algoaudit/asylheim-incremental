@@ -394,7 +394,8 @@ static int hpcmSkipBlock(HpcmDec *d) {
 //397-CODEC-END
 #include "wandbild_pal8_embedded.h" // 539a: Wandbild PAL8 1024x256, affine Rampe (gen_wandbild_pal8.py)
 #include "fassade553_embedded.h" // 553: PAK-Fassaden 256x128 PSMT8 (Klinker/Putz, Fensterband+AO)
-#include "auto539d_embedded.h" // 539d Fahrzeug-Detailatlas + UVs (gen_auto539d.py)
+#include "auto539d_embedded.h" // 539d Fahrzeug-Detailatlas (Bestand)
+#include "car559_embedded.h" // 559 Karosserie-Atlas + UVs (gen_tex559.py) // 539d Fahrzeug-Detailatlas + UVs (gen_auto539d.py)
 #include "figur_atlas548_embedded.h" // 548: Figur-Atlas 128x128 PSMT4 + UVs (gen_figur_atlas548.py)
 #ifdef ASYLHEIM_FIG550
 #include "feat_550.h" // 550: echte Figur (Rocketbox MIT, rigid)
@@ -752,7 +753,7 @@ struct CpuBox {
 enum { TEX_STONE = 0, TEX_PLASTER = 1, TEX_ASPHALT = 2, TEX_WOOD = 3,
        TEX_ROOF = 4, TEX_BRICK = 5, TEX_GRASS = 6, TEX_FLOOR_TILE = 7,
        TEX_HEDGE = 8, TEX_METAL = 9, TEX_SIGN = 10, TEX_WAND = 11,
-       TEX_FONT = 12, TEX_FELT = 13, TEX_GRAVEL = 14, TEX_KSK = 15, TEX_TP = 16, TEX_LEX = 17, TEX_ROAD478 = 18, TEX_FIELD478 = 19, TEX_FX = 20, TEX_LEAF519 = 21, TEX_GRAFFITI535 = 22, TEX_AUTO539 = 23, TEX_FIGUR548 = 24, TEX_SIGN549 = 25, TEX_FASSADE553K = 26, TEX_FASSADE553P = 27
+       TEX_FONT = 12, TEX_FELT = 13, TEX_GRAVEL = 14, TEX_KSK = 15, TEX_TP = 16, TEX_LEX = 17, TEX_ROAD478 = 18, TEX_FIELD478 = 19, TEX_FX = 20, TEX_LEAF519 = 21, TEX_GRAFFITI535 = 22, TEX_AUTO539 = 23, TEX_FIGUR548 = 24, TEX_SIGN549 = 25, TEX_FASSADE553K = 26, TEX_FASSADE553P = 27, TEX_CAR559 = 28 // 559 Karosserie-Atlas
 #ifdef ASYLHEIM_FIG550
 , TEX_FIG550 = 28, TEX_FIG557F = 29, TEX_FIG557A = 30, TEX_FIG557B = 31, TEX_FIG557G = 32, TEX_FIG557S = 33, TEX_ORTS558 = 34, TEX_COUNT = 35 };
 #else
@@ -36126,10 +36127,12 @@ static int px474[total474], py474[total474]; // 497-PKTINT: je Vertex einmal
     float sunK = daySunI * 0.42f;
     const Ps2MeshTri *baseTris = &g_ps2MeshTris[d->tOff];
     const unsigned char *vcBase539 = ((id >= MESH_CAR2_KLEIN && id <= MESH_CAR2_BW) || (id >= MESH_CAR2_KLEIN_MID && id <= MESH_CAR2_BW_MID) || (id >= MESH_DOOR2_KLEIN_L && id <= MESH_DOOR2_BW_R) || (id >= MESH_DOOR2_LIMO_L_PARK && id <= MESH_DOOR2_BULLI_R_PARK)) ? &g_ps2MeshVertFactors539[g_ps2MeshVertOff539[id]] : 0; // 539b: Kompakt-Faktor je Vertex // 539b: Prelight-Faktor je Mesh (Auto-Meshes inkl. Park-Tueren), Entscheidung vor der Schleife
-    const unsigned char *uvBase539d = 0, *clsBase539d = 0; // 539d: Detail-UVs nur Nah-Karosserien (49-55) + Park-Tueren (92-105)
+    const unsigned char *uvBase539d = 0, *clsBase539d = 0;
+    const unsigned short *uvBase559 = 0; const unsigned char *clsBase559 = 0; // 559 // 539d: Detail-UVs nur Nah-Karosserien (49-55) + Park-Tueren (92-105)
     const unsigned char *texBase566 = 0; const short *uvBase566 = 0; // 566v5: Kit-Textur je Dreieck (Meshes 111-114)
     if (id >= MESH_HOUSE566_A && id <= MESH_HOUSE566_B_MID) { int off566 = g_house566TriOff[id - MESH_HOUSE566_A]; texBase566 = &g_house566Tex[off566]; uvBase566 = &g_house566Uv[off566 * 6]; }
     if ((id >= MESH_CAR2_KLEIN && id <= MESH_CAR2_BW) || (id >= MESH_DOOR2_LIMO_L_PARK && id <= MESH_DOOR2_BULLI_R_PARK)) { unsigned int off539d = g_auto539Off[id]; uvBase539d = &g_auto539UV[off539d * 6]; clsBase539d = &g_auto539Cls[off539d]; }
+    if ((id >= 115 && id <= 161) || id == MESH_CAR568) { int off559 = g_car559Off[id]; if (off559 >= 0) { uvBase559 = &g_car559UV[off559 * 6]; clsBase559 = &g_car559Cls[off559]; } } // 559
     if (gait388On && d->tCount == 470) baseTris = fabrics481(m->actor481 & 3, baseTris, d->vOff);
     int vOff = d->vOff;
     float eye474[3] = {eyeLx,eyeLy,eyeLz};
@@ -36306,6 +36309,25 @@ static int px474[total474], py474[total474]; // 497-PKTINT: je Vertex einmal
                     }
                 }
             }
+            if (uvBase559 && clsBase559[ti] > 0) { // 559: Karosserie-Textur (Atlas x Schattierung/Tint)
+                const unsigned short *uvp559 = uvBase559 + ti * 6;
+                const int idx559[3] = {ia, ib, ic};
+                ct->tex = TEX_CAR559;
+                for (int k = 0; k < 3; k++) {
+                    float q559 = 1.0f / s_meshView[idx559[k]][2];
+                    ct->stv[k][0] = ((float)uvp559[k * 2] * (1.0f / 4095.0f)) * q559;
+                    ct->stv[k][1] = ((float)uvp559[k * 2 + 1] * (1.0f / 4095.0f)) * q559;
+                    ct->qv[k] = q559;
+                    float hz559 = s_mFog[idx559[k]];
+                    float omh559 = 1.0f - hz559;
+                    int vr559 = (int)(255.0f * scaleR * shade * omh559 + horR * hz559);
+                    int vg559 = (int)(255.0f * scaleG * shade * omh559 + horG * hz559);
+                    int vb559 = (int)(255.0f * scaleB * shade * omh559 + horB * hz559);
+                    ct->cv[k][0] = (uint8)(vr559 < 0 ? 0 : (vr559 > 255 ? 255 : vr559));
+                    ct->cv[k][1] = (uint8)(vg559 < 0 ? 0 : (vg559 > 255 ? 255 : vg559));
+                    ct->cv[k][2] = (uint8)(vb559 < 0 ? 0 : (vb559 > 255 ? 255 : vb559));
+                }
+            }
             if (figTex548) { // 548: Atlas aus XFORM-Cache + Modulate cv>>1 (Texel x RGB/128)
                 if (s_figPQ548[ia].stamp != s_figQEpoch548) figFill548(s_meshView, ia); // 548: nur Cache-474-Fall (ohne XFORM)
                 if (s_figPQ548[ib].stamp != s_figQEpoch548) figFill548(s_meshView, ib);
@@ -36343,6 +36365,15 @@ static int px474[total474], py474[total474]; // 497-PKTINT: je Vertex einmal
                 int gg566 = (int)(bG566 * scaleG * shade * gain566); if (gg566 < 0) gg566 = 0; else if (gg566 > 255) gg566 = 255;
                 int bb566 = (int)(bB566 * scaleB * shade * gain566); if (bb566 < 0) bb566 = 0; else if (bb566 > 255) bb566 = 255;
                 pushTriViewTex(s_meshView[ia], s_meshView[ib], s_meshView[ic], uvA566, uvB566, uvC566, nv, rr566, gg566, bb566, mat566, 128, 128, 128, 1.0f, 1.0f, 1.0f);
+            } else if (uvBase559 && clsBase559[ti] > 0) { // 559: Clip-Pfad wie 566 (Basis 128, Inv 1)
+                const unsigned short *uvp559 = uvBase559 + ti * 6;
+                float uvA559[2] = {(float)uvp559[0] * (1.0f / 4095.0f), (float)uvp559[1] * (1.0f / 4095.0f)};
+                float uvB559[2] = {(float)uvp559[2] * (1.0f / 4095.0f), (float)uvp559[3] * (1.0f / 4095.0f)};
+                float uvC559[2] = {(float)uvp559[4] * (1.0f / 4095.0f), (float)uvp559[5] * (1.0f / 4095.0f)};
+                int rr559 = (int)(255.0f * scaleR * shade); if (rr559 < 0) rr559 = 0; else if (rr559 > 255) rr559 = 255;
+                int gg559 = (int)(255.0f * scaleG * shade); if (gg559 < 0) gg559 = 0; else if (gg559 > 255) gg559 = 255;
+                int bb559 = (int)(255.0f * scaleB * shade); if (bb559 < 0) bb559 = 0; else if (bb559 > 255) bb559 = 255;
+                pushTriViewTex(s_meshView[ia], s_meshView[ib], s_meshView[ic], uvA559, uvB559, uvC559, nv, rr559, gg559, bb559, TEX_CAR559, 128, 128, 128, 1.0f, 1.0f, 1.0f);
             } else if (figTex548) { // 548: Clip-Dreiecke ebenfalls texturiert (Modulate = Farbe x128/255 ueber Basis 255)
                 float uvA548[2] = {g_figUvF548[ia][0], g_figUvF548[ia][1]};
                 float uvB548[2] = {g_figUvF548[ib][0], g_figUvF548[ib][1]};
@@ -38157,7 +38188,8 @@ static void tex502RegisterBase(void) {
     tex502Desc[TEX_TP].kind = TEX502_K_TPLOGO; // Expand + Filialschrift
     tex502RegisterPal(TEX_WAND, 1024, 256, (const unsigned char *)kWandbildPal, 256, 3,
                       kWandbildIdx, GS_PSM_8, 1); // 539a: PAL8 gepinnt, affine Rampe (gen_wandbild_pal8.py)
-    tex502RegisterPal(TEX_AUTO539, 256, 128, (const unsigned char *)kAuto539Pal, 256, 3, kAuto539Idx, GS_PSM_8, 1); // 539d Fahrzeug-Detailatlas (Graurampe), gepinnt
+    tex502RegisterPal(TEX_AUTO539, 256, 128, (const unsigned char *)kAuto539Pal, 256, 3, kAuto539Idx, GS_PSM_8, 1);
+    tex502RegisterPal(TEX_CAR559, 1024, 512, (const unsigned char *)kCar559Pal, 256, 3, kCar559Idx, GS_PSM_8, 1); // 559 Karosserie-Atlas, gepinnt // 539d Fahrzeug-Detailatlas (Graurampe), gepinnt
     tex502RegisterCustom(TEX_FELT, 128, 128, tex502FillUnused, 0);
     tex502Desc[TEX_FELT].kind = TEX502_K_FELT;
 #ifdef TEX502_HAS_LEX
