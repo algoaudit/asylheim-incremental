@@ -35539,7 +35539,7 @@ static void emitCpuMeshFastBody(const CpuMeshInst *m, float vz, bool figTex548) 
         || id == MESH_CAR_SEDAN || id == MESH_CAR_VAN
         || id == MESH_CAR_POLICE || id == MESH_CAR_HATCH || id == MESH_CAR_SEDAN_HD || id == MESH_CAR_VAN_HD || id == MESH_CAR_POLICE_HD || id == MESH_CAR_HATCH_HD
         || id == MESH_BARN || id == MESH_SILO || id == MESH_TRACTOR || id == MESH_TRAILER
-        || (id >= MESH_CAR2_KLEIN && id <= MESH_DOOR2_BW_R) || (id >= MESH_DOOR2_LIMO_L_PARK && id <= MESH_DOOR2_BW_R_PARK) || (id >= 115 && id <= 161))) { emitMeshProxy510(m, vz); return; } // 559 // R16 Farm // 510-SECSTPROXY // 565j: Figuren nie Proxy, Originalmesh auch im fernen Abschnitt
+        || (id >= MESH_CAR2_KLEIN && id <= MESH_DOOR2_BW_R) || (id >= MESH_DOOR2_LIMO_L_PARK && id <= MESH_DOOR2_BW_R_PARK) || (id >= 115 && id <= 161))) { if (id >= 115 && id <= 161 && (id >= 155 ? id == 155 : (id - 115) % 7 == 0)) m->lodProxy = 2; emitMeshProxy510(m, vz); return; } // 559n: Koerper meldet Proxy-Stufe (Tueren/Raeder aus) // 559 // R16 Farm // 510-SECSTPROXY // 565j: Figuren nie Proxy, Originalmesh auch im fernen Abschnitt
     // 509w: Fahrzeug-3-Stufen-LOD (Nah-Original <=17 m, Mitte bis 25 m, Proxy ab 25 m; Bulli-Mitte bis 32 m)
     if (id >= 115 && id <= 161) { // 559: echte Modelle, Nah A/B + Mitte (Verlauf wie 509w)
         int kind559 = -1, teil559 = -1;
@@ -35795,7 +35795,7 @@ static int px474[total474], py474[total474]; // 497-PKTINT: je Vertex einmal
     int vOff = d->vOff;
     float eye474[3] = {eyeLx,eyeLy,eyeLz};
     // Keine Wiederverwendung bei Animation oder zu langer Indexliste.
-    bool dopp559 = (id >= 115 && id <= 159) && (id >= 155 ? id != 157 : ((id - 115) % 7 <= 4 && (id - 115) % 7 != 2)); // 559i: Nah-Karosserie A/B + Tueren doppelseitig (Quellnaehte), Mitte/Raeder einseitig
+    bool dopp559 = (id >= 118 && id <= 159) && (id >= 158 || (id - 115) % 7 == 3 || (id - 115) % 7 == 4); // 559m: nur Tueren doppelseitig; Karosserie-Naehte schliesst die Innenhuelle (cut559f), Rueckseiten kosteten +3 ms p99
     bool eligible474 = !gait388On && d->tCount <= 2*size474 && !egoNoCull526y; // 526y: Ego-Pistole ohne Front-Cache (Cache-Liste waere culling-gefiltert)
     bool hit474 = eligible474 && slot474.valid && slot474.id == id &&
         !memcmp(slot474.mt, MT, sizeof MT) && !memcmp(slot474.mv, MV, sizeof MV) &&
