@@ -35903,9 +35903,10 @@ static void emitCpuMeshFastBody(const CpuMeshInst *m, float vz, bool figTex548) 
             float near559 = 6.0f; // 559p/559r: Nahmodell nur direkt am Auto (Profil-Tor), Mitte traegt 6..25 m
             { // 559r: eigenes Fahrzeug (gefahren oder beim Einsteigen) bleibt bis 12 m nah
                 int own559 = -1;
-                if (drivingBulli) own559 = (stolenCarIdx >= 0 && stolenCarIdx < numTrafficCars) ? trafficCars[stolenCarIdx].meshIdx : bulliMeshIdx;
+                if (stolenCarIdx >= 0 && stolenCarIdx < numTrafficCars && (drivingBulli || trafficCars[stolenCarIdx].doorAng[0] > 0.02f || trafficCars[stolenCarIdx].doorAng[1] > 0.02f)) own559 = trafficCars[stolenCarIdx].meshIdx; // 559r2: auch beim Aussteigen
                 else if (entering489 >= 0 && entering489 < numTrafficCars) own559 = trafficCars[entering489].meshIdx;
                 if (own559 >= 0 && own559 < numCpuMeshes && m == &cpuMeshes[own559]) near559 = 12.0f;
+                if (bulliMeshIdx >= 0 && bulliMeshIdx < numCpuMeshes && m == &cpuMeshes[bulliMeshIdx] && ((drivingBulli && stolenCarIdx < 0) || bulliDoorT509 > 0.0f || bulliDoorAng509[0] > 0.02f)) near559 = 12.0f; // 559r2
             }
             float mid559 = (kind559 == 6) ? 32.0f : 25.0f;
             if (s_qualityLevel == 1) { near559 *= 0.70f; mid559 *= 0.70f; }
