@@ -37154,8 +37154,8 @@ static int vuReady551 = 0, vuBroken551 = 0;
 static unsigned int vuTicks551 = 0;
 static int vuTris551 = 0, vuInst551 = 0, vuFall551 = 0;
 static unsigned int vuStat551 = 0;
-struct VuQ551 { int id; int tCount; float uni[128]; };
-static VuQ551 vuQ551[96]; // 551e: Autos + Welt (vorher 24)
+struct VuQ551 { unsigned int hdr[4]; float uni[128]; int id; int tCount; int pad[2]; } __attribute__((aligned(16))); // 551e-i: hdr+uni = 33 Quads, per REF gesendet
+static VuQ551 vuQ551[96] __attribute__((aligned(16))); // 551e: Autos + Welt (vorher 24)
 static int vuQn551 = 0;
 static void vuFrameReset551(void) { vuQn551 = 0; }
 static unsigned int vuPhDma551 = 0, vuPhGrace551 = 0, vuPhClear551 = 0, vuPollMax551 = 0;
@@ -37270,12 +37270,12 @@ static int vuSoupBuild551(int id) {
 // 551e Display-Listen: je Mesh einmal aus der Soup gebaut (VIF1-Strom
 // mit FLUSHE/STCYCL/UNPACK/MSCAL je Batch, Daten komprimiert: pos V3-16,
 // col V4-8u (Farbe/255), nrm V4-8, uv V2-8u; Mikrocode vu551g wandelt
-// per ITOF0). Je Instanz schickt vuFlush551 nur Uniforms (CNT) und
+// per ITOF0). Je Instanz schickt vuFlush551 nur Uniforms (REF) und
 // verweist per REF auf die Liste - keine Vertex-Arbeit der EE je Bild.
 // Pool voll -> nur leeren, wenn in diesem Bild noch nichts eingereiht
 // ist (Vorbild per Drain fertig), sonst CPU-Pfad fuer die Instanz.
 #ifndef ASYLHEIM_VU1_551_POOL_KB
-#define ASYLHEIM_VU1_551_POOL_KB 320
+#define ASYLHEIM_VU1_551_POOL_KB 192 // 551e-i: EE-Reserve >= 2,0 MiB (vorher 320)
 #endif
 static unsigned int vuPool551[ASYLHEIM_VU1_551_POOL_KB * 256] __attribute__((aligned(16)));
 static int vuPoolUsed551 = 0, vuPoolEpoch551 = 1, vuListBuilds551 = 0, vuPoolResets551 = 0;
@@ -37364,6 +37364,8 @@ static int vuQueue551(const CpuMeshInst *m, int id, const Ps2MeshDef *d,
     if (!vuListEnsure551(id)) { vuFall551++; return 0; } // 551e: Display-Liste
     float (*uu)[4] = (float (*)[4])vuQ551[vuQn551].uni;
     for (int i = 0; i < 128; i++) vuQ551[vuQn551].uni[i] = 0.0f;
+    vuQ551[vuQn551].hdr[0] = 0x00000000u; vuQ551[vuQn551].hdr[1] = 0x10000000u; vuQ551[vuQn551].hdr[2] = 0x01000101u; // NOP, FLUSHE, STCYCL
+    vuQ551[vuQn551].hdr[3] = 0x6C000000u | (32u << 16) | 0x3E0u; // UNPACK V4-32 Uniforms
     uu[0][0] = MV[0][0]; uu[0][1] = MV[1][0]; uu[0][2] = MV[2][0]; uu[0][3] = MV[2][0];
     uu[1][0] = MV[0][1]; uu[1][1] = MV[1][1]; uu[1][2] = MV[2][1]; uu[1][3] = MV[2][1];
     uu[2][0] = MV[0][2]; uu[2][1] = MV[1][2]; uu[2][2] = MV[2][2]; uu[2][3] = MV[2][2];
@@ -37423,21 +37425,16 @@ static void vuFlush551(void) {
         gifWaitDone();
         vuPhPre551 += cpu_ticks() - tPre551;
     }
-    // 551e: eine VIF1-Kette je Bild: je Instanz CNT (FLUSHE + 32 Uniform-Quads)
+    // 551e: eine VIF1-Kette je Bild: je Instanz REF (FLUSHE + 32 Uniform-Quads)
     // und REF auf die Display-Listen (flach, Detail); END. Die EE baut nur
     // ~36 Quads je Instanz, VU1 arbeitet die Listen allein ab.
-    static unsigned long long vuChain551[2 * (96 * (34 + 2 * ASYLHEIM_VU1_551_REPEAT) + 2)] __attribute__((aligned(16)));
+    static unsigned long long vuChain551[2 * (96 * (1 + 2 * ASYLHEIM_VU1_551_REPEAT) + 2)] __attribute__((aligned(16)));
     unsigned long long *c551 = vuChain551;
     for (int oi = 0; oi < vuQn551; oi++) {
         int i = ord551[oi];
         const VuList551 *Ls = &vuList551[vuQ551[i].id];
         if (Ls->epoch != vuPoolEpoch551) continue;
-        c551[0] = 33ULL | (1ULL << 28); c551[1] = 0ULL; c551 += 2; // CNT
-        unsigned int *w551 = (unsigned int *)c551;
-        w551[0] = 0x00000000u; w551[1] = 0x10000000u; w551[2] = 0x01000101u; // NOP, FLUSHE, STCYCL
-        w551[3] = 0x6C000000u | (32u << 16) | 0x3E0u; // UNPACK V4-32 Uniforms
-        memcpy(w551 + 4, vuQ551[i].uni, 32 * 16);
-        c551 += 2 * 33;
+        c551[0] = 33ULL | (3ULL << 28) | ((unsigned long long)(unsigned int)vuQ551[i].hdr << 32); c551[1] = 0ULL; c551 += 2; // REF hdr+Uniforms (551e-i)
         for (int rep = 0; rep < ASYLHEIM_VU1_551_REPEAT; rep++)
             for (int pass = 0; pass < 2; pass++) if (Ls->qwc[pass] > 0) {
                 c551[0] = (unsigned long long)Ls->qwc[pass] | (3ULL << 28) | ((unsigned long long)(unsigned int)&vuPool551[Ls->off[pass]] << 32); // REF
