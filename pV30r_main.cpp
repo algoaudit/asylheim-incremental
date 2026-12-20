@@ -11312,6 +11312,8 @@ static const float kCarHeadNah509[7] = {2.013f,1.885f,2.139f,1.889f,2.090f,2.327
 static const float kCarTailNah509[7] = {-2.042f,-1.833f,-2.358f,-2.186f,-1.918f,-2.370f,-2.297f}; // 569n: Heck-Y Nah-Stufe
 static const float kCarBlinkNah509[7] = {1.913f,1.796f,2.047f,1.517f,1.688f,2.256f,1.732f}; // 569n: Blinker-Y Nah-Stufe
 static const float kDoorPlane509[7] = {0.932f,0.857f,0.992f,0.807f,0.820f,0.942f,0.850f}; // 569n: Tuer-Aussenhaut-Ebene aus Vollmesh (max |x| in Tuerzone)
+static const float kDoorFront509[7][2] = {{0.048f,0.048f},{0.056f,0.056f},{0.106f,0.076f},{0.251f,0.253f},{0.125f,0.125f},{0.115f,0.115f},{0.142f,0.130f}}; // 569r: |x| Vorderkanten-Aussenhaut je Seite L/R aus Tuer-Mesh
+static const float kDoorFrontY509[7][2] = {{0.0f,0.0f},{0.0f,0.0f},{0.0f,0.0f},{0.0f,0.0f},{-0.087f,0.0f},{0.0f,0.0f},{-0.022f,0.0f}}; // 569r: y der Vorderkante je Seite L/R
 static void car509Extras(int kind, float cx, float cy, float yaw, float spin, float steer,
                          int wheelIdx[4], int doorIdx[2], float doorAng[2], bool nearCar, const CpuMeshInst *body509, const float *doorMnt509 = 0, const float *doorTw509 = 0) { // 509u/509y: Park-Montage nur Parkbereich
     if (kind < 0 || kind > 6) return;
@@ -11329,9 +11331,15 @@ static void car509Extras(int kind, float cx, float cy, float yaw, float spin, fl
         float side = s ? 1.0f : -1.0f;
         float hy = s ? d.hingeYR : d.hingeYL;
         float hx = side * (kDoorPlane509[kind] + (doorMnt509 ? doorMnt509[s] : 0.0f)); // 569n: Vollmesh-Ebene statt wid/2
+        float dAng509 = -side * doorAng[s] + (doorTw509 ? doorTw509[s] : 0.0f); // 569r: Instanz-Yaw-Delta
+        float xf509 = -side * kDoorFront509[kind][s]; // 569r: lokales x der Vorderkanten-Aussenhaut (L+, R-)
+        float yf509 = kDoorFrontY509[kind][s];
+        float cosD509 = cosf(dAng509), sinD509 = sinf(dAng509);
+        float oxLat509 = hx + xf509 - (cosD509 * xf509 + sinD509 * yf509); // 569r: Ursprung, sodass Vorderkante fest am Scharnier bleibt
+        float oxAlong509 = hy + yf509 - (-sinD509 * xf509 + cosD509 * yf509);
         bool doorVis509 = vis509; // Reparatur V67: geschlossene Tuer mitzeichnen (Karosserie hat Tuerloch; kDoorPlane509)
-        car509Inst(doorIdx[s], cx + fx * hy + rx * hx, cy + fy * hy + ry * hx, 0.0f,
-                   yaw - side * doorAng[s] + (doorTw509 ? doorTw509[s] : 0.0f), 0.0f, 1.0f, doorVis509); // 509y: Park-Entzerrung
+        car509Inst(doorIdx[s], cx + fx * oxAlong509 + rx * oxLat509, cy + fy * oxAlong509 + ry * oxLat509, 0.0f,
+                   yaw + dAng509, 0.0f, 1.0f, doorVis509); // 509y: Park-Entzerrung // 569r: Scharnier Vorderkante
     }
 }
 static const float kCarRecess539d[8] = {0.08f, 0.22f, 0.30f, 0.11f, 0.24f, 0.44f, 0.06f, 0.20f}; // 568 kind7 // 539d: Spitze->Leuchtenebene je Typ (KLEIN/LIMO/KOMBI/TRANS/BULLI/POLIZEI/BW), Inventur-Werte
