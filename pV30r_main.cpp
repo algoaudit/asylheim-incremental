@@ -31189,12 +31189,12 @@ static void emitViewTriFlat(const float a[3], const float b[3], const float c[3]
     if (numCpuTris >= s_triSoftCap) { droppedCpuTris++; return; }
     CpuTri *t = &cpuTris[numCpuTris];
     const float *vs[3] = {a, b, c};
-    float syA569r[3], hzA569r[3]; // 569r-Opt: hz fuer die Schleife wiederverwenden
+    float syA569r[3], hzA569r[3], invZA569r[3]; // 569r-Opt: hz+invZ fuer die Schleife wiederverwenden
     { // 569r-1d: Horizontschlitz nicht zeichnen, wenn oberste Ecke voll vernebelt (Debug 569rDBG: hz=1,1,0.87 am Strich)
         float mnY569r = 1e9f, mxY569r = -1e9f; float sumHz569r = 0.0f; int top569r = 0;
         for (int k = 0; k < 3; k++) {
-            syA569r[k] = 224.0f - kFocal * vs[k][1] / vs[k][2];
-            hzA569r[k] = fogFactorMeshFarbe(vs[k][2], r, g, bl); sumHz569r += hzA569r[k];
+            invZA569r[k] = 1.0f / vs[k][2]; syA569r[k] = 224.0f - kFocal * vs[k][1] * invZA569r[k];
+            hzA569r[k] = vs[k][2] > 40.0f ? fogFactorMeshFarbe(vs[k][2], r, g, bl) : 0.0f; sumHz569r += hzA569r[k];
             if (syA569r[k] < mnY569r) { mnY569r = syA569r[k]; top569r = k; }
             if (syA569r[k] > mxY569r) mxY569r = syA569r[k];
         }
@@ -31206,7 +31206,7 @@ static void emitViewTriFlat(const float a[3], const float b[3], const float c[3]
     uint8 ub = (uint8)(bl < 0 ? 0 : (bl > 255 ? 255 : bl));
     for (int k = 0; k < 3; k++) {
         float vx = vs[k][0], vy = vs[k][1], vz = vs[k][2];
-        float invZ = 1.0f / vz;
+        float invZ = invZA569r[k]; // 569r-Opt2
         float sy569r = 224.0f - kFocal * vy * invZ;
         t->px[k] = (int)((320.0f + kFocal * vx * invZ) * 16.0f + 32768.0f); // 497-PKTINT
         t->py[k] = (int)((224.0f - kFocal * vy * invZ) * 16.0f + 32768.0f);
@@ -31277,13 +31277,13 @@ static void pushTriView(const float a[3], const float b[3], const float c[3],
         if (numCpuTris >= s_triSoftCap) { droppedCpuTris++; return; }
         CpuTri *t = &cpuTris[numCpuTris];
         const float *vs[3] = {src[0], src[i], src[i + 1]};
-        float hzA569r[3]; // 569r-Opt: hz fuer die Schleife wiederverwenden
+        float hzA569r[3], invZA569r[3]; // 569r-Opt: hz+invZ fuer die Schleife wiederverwenden
         { // 569r-1d: Horizontschlitz nicht zeichnen, wenn oberste Ecke voll vernebelt (Debug 569rDBG)
             float syA569r[3]; float mnY569r = 1e9f, mxY569r = -1e9f; float sumHz569r = 0.0f; int top569r = 0;
             const float *vs569r[3] = {src[0], src[i], src[i + 1]};
             for (int k = 0; k < 3; k++) {
-                syA569r[k] = 224.0f - kFocal * vs569r[k][1] / vs569r[k][2];
-                hzA569r[k] = fogFactorMeshFarbe(vs569r[k][2], r, g, bl); sumHz569r += hzA569r[k];
+                invZA569r[k] = 1.0f / vs569r[k][2]; syA569r[k] = 224.0f - kFocal * vs569r[k][1] * invZA569r[k];
+                hzA569r[k] = vs569r[k][2] > 40.0f ? fogFactorMeshFarbe(vs569r[k][2], r, g, bl) : 0.0f; sumHz569r += hzA569r[k];
                 if (syA569r[k] < mnY569r) { mnY569r = syA569r[k]; top569r = k; }
                 if (syA569r[k] > mxY569r) mxY569r = syA569r[k];
             }
@@ -31292,7 +31292,7 @@ static void pushTriView(const float a[3], const float b[3], const float c[3],
         float dep = 0;
         for (int k = 0; k < 3; k++) {
             float vx = vs[k][0], vy = vs[k][1], vz = vs[k][2];
-            float invZ = 1.0f / vz;
+            float invZ = invZA569r[k]; // 569r-Opt2
             float sy569r = 224.0f - kFocal * vy * invZ;
             t->px[k] = (int)((320.0f + kFocal * vx * invZ) * 16.0f + 32768.0f); // 497-PKTINT
             t->py[k] = (int)(sy569r * 16.0f + 32768.0f);
@@ -32036,7 +32036,7 @@ static void emitBoxFlatQuad456(const float *c0, const float *c1,
             int mnY569r = 0x7fffffff, mxY569r = -0x7fffffff; float sumHz569r = 0.0f; float topHz569r = 0.0f;
             for (int k = 0; k < 3; k++) {
                 int ck569r = triIdx[ti][k];
-                float hz569r = fogFactorMeshFarbe(vs[ck569r][2], ti == 0 ? r : r2, ti == 0 ? g : g2, ti == 0 ? bl : b2); hzTri569r[k] = hz569r;
+                float hz569r = vs[ck569r][2] > 40.0f ? fogFactorMeshFarbe(vs[ck569r][2], ti == 0 ? r : r2, ti == 0 ? g : g2, ti == 0 ? bl : b2) : 0.0f; hzTri569r[k] = hz569r; // 569r-Opt2
                 sumHz569r += hz569r;
                 if (bpy[ci4[ck569r]] < mnY569r) { mnY569r = bpy[ci4[ck569r]]; topHz569r = hz569r; }
                 if (bpy[ci4[ck569r]] > mxY569r) mxY569r = bpy[ci4[ck569r]];
