@@ -227,17 +227,17 @@ processVert:
 	nop				nop
 	nop				sq vf12,1(vi05)		; RGBAQ quad
 	nop				sq vf10,0(vi05)		; STQ (s*q,t*q,q)
+	nop				iaddi vi13,vi13,-1	; 551e: Zaehler frueh aendern - ibne direkt nach dem Schreiben liest den ALTEN VI-Wert (Schleife lief 4 Vertices/Dreieck)
 	nop				iaddiu vi05,vi05,3
 	nop				iaddiu vi02,vi02,1
 	nop				iaddiu vi03,vi03,1
 	nop				iaddiu vi04,vi04,1
 	nop				iaddiu vi08,vi08,1
-	nop				iaddi vi13,vi13,-1	; 551e: iaddiu kennt nur +imm15 (-1 wurde +0x7FFF -> Endlosschleife)
 	nop				ibne vi13,vi00,vertLoop
 	nop				nop			; delay
+	nop				iaddiu vi09,vi09,1	; 551e: vor vi06, damit ibne den neuen Wert liest (sonst nTri+1 Dreiecke)
 	nop				iaddiu vi06,vi06,1	; tri count (all emitted)
 triDone:
-	nop				iaddiu vi09,vi09,1
 	nop				ibne vi09,vi10,triLoop
 	nop				nop			; delay
 
