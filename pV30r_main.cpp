@@ -37155,7 +37155,7 @@ static unsigned int vuTicks551 = 0;
 static int vuTris551 = 0, vuInst551 = 0, vuFall551 = 0;
 static unsigned int vuStat551 = 0;
 struct VuQ551 { unsigned int hdr[4]; float uni[128]; int id; int tCount; int pad[2]; } __attribute__((aligned(16))); // 551e-i: hdr+uni = 33 Quads, per REF gesendet
-static VuQ551 vuQ551[96] __attribute__((aligned(16))); // 551e: Autos + Welt (vorher 24)
+static VuQ551 vuQ551[64] __attribute__((aligned(16))); // 551e: Autos + Welt (vorher 24; 551e-j 96 -> 64, Pin 9/Bild)
 static int vuQn551 = 0;
 static void vuFrameReset551(void) { vuQn551 = 0; }
 static unsigned int vuPhDma551 = 0, vuPhGrace551 = 0, vuPhClear551 = 0, vuPollMax551 = 0;
@@ -37275,7 +37275,7 @@ static int vuSoupBuild551(int id) {
 // Pool voll -> nur leeren, wenn in diesem Bild noch nichts eingereiht
 // ist (Vorbild per Drain fertig), sonst CPU-Pfad fuer die Instanz.
 #ifndef ASYLHEIM_VU1_551_POOL_KB
-#define ASYLHEIM_VU1_551_POOL_KB 192 // 551e-i: EE-Reserve >= 2,0 MiB (vorher 320)
+#define ASYLHEIM_VU1_551_POOL_KB 320 // 551e-j: 192 KB zeigte Bildfehler bei Pool-Ueberlauf (offen)
 #endif
 static unsigned int vuPool551[ASYLHEIM_VU1_551_POOL_KB * 256] __attribute__((aligned(16)));
 static int vuPoolUsed551 = 0, vuPoolEpoch551 = 1, vuListBuilds551 = 0, vuPoolResets551 = 0;
@@ -37351,7 +37351,7 @@ static int vuQueue551(const CpuMeshInst *m, int id, const Ps2MeshDef *d,
     if (m->pitch != 0.0f || m->roll != 0.0f) { vuFall551++; return 0; }
     if (m->sx != m->sy || m->sy != m->sz) { vuFall551++; return 0; }
     if (numCpuTris + d->tCount > s_triSoftCap) { vuFall551++; return 0; }
-    if (d->tCount > kVuMaxTri551 || vuQn551 >= 96) { vuFall551++; return 0; }
+    if (d->tCount > kVuMaxTri551 || vuQn551 >= 64) { vuFall551++; return 0; }
     float msx = m->sx > m->sy ? m->sx : m->sy; if (m->sz > msx) msx = m->sz;
     float rs = d->radius * msx;
     if (MT[2] - rs < 0.60f) { vuFall551++; return 0; }
@@ -37428,7 +37428,7 @@ static void vuFlush551(void) {
     // 551e: eine VIF1-Kette je Bild: je Instanz REF (FLUSHE + 32 Uniform-Quads)
     // und REF auf die Display-Listen (flach, Detail); END. Die EE baut nur
     // ~36 Quads je Instanz, VU1 arbeitet die Listen allein ab.
-    static unsigned long long vuChain551[2 * (96 * (1 + 2 * ASYLHEIM_VU1_551_REPEAT) + 2)] __attribute__((aligned(16)));
+    static unsigned long long vuChain551[2 * (64 * (1 + 2 * ASYLHEIM_VU1_551_REPEAT) + 2)] __attribute__((aligned(16)));
     unsigned long long *c551 = vuChain551;
     for (int oi = 0; oi < vuQn551; oi++) {
         int i = ord551[oi];
