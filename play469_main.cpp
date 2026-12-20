@@ -37713,7 +37713,7 @@ static int vuQueue551(const CpuMeshInst *m, int id, const Ps2MeshDef *d,
     uu[9][3] = dayAmb;
     uu[10][0] = scaleR * (1.0f / 255.0f); uu[10][1] = scaleG * (1.0f / 255.0f); uu[10][2] = scaleB * (1.0f / 255.0f);
     uu[11][0] = (float)horR; uu[11][1] = (float)horG; uu[11][2] = (float)horB;
-    uu[12][0] = 21504.0f; uu[12][1] = 19968.0f;
+    uu[12][0] = 3.0f; uu[12][1] = 2.0f; // 551e: Smoothstep-Konstanten fuer vu551f (Nebel 3h^2-2h^3)
     uu[13][0] = 255.0f; uu[13][1] = 255.0f; uu[13][2] = 255.0f; uu[13][3] = 255.0f;
     uu[14][0] = 37888.0f; uu[14][1] = 36384.0f; uu[14][2] = 80.0f; uu[14][3] = 1.0f / 60.0f; // 551c: V64-Nebel 80..140 m
     uu[15][0] = sunK; uu[15][1] = 65535.0f; uu[15][2] = s_gsZScaleCur; uu[15][3] = 1.0f; // 551e: XYZF2-Z liegt in Bit 68..91 -> FTOI4 (x16) passt ohne /16
