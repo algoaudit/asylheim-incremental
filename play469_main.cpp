@@ -31402,15 +31402,15 @@ static void emitViewTriFlat(const float a[3], const float b[3], const float c[3]
     if (numCpuTris >= s_triSoftCap) { droppedCpuTris++; return; }
     CpuTri *t = &cpuTris[numCpuTris];
     const float *vs[3] = {a, b, c};
-    { // 569r: voll vernebelte Horizontschlitz-Dreiecke nicht zeichnen (Strich)
-        float mnY569r = 1e9f, mxY569r = -1e9f; bool allFog569r = true;
+    { // 569r-1d: Horizontschlitz nicht zeichnen, wenn oberste Ecke voll vernebelt (Debug 569rDBG: hz=1,1,0.87 am Strich)
+        float syA569r[3], hzA569r[3]; float mnY569r = 1e9f, mxY569r = -1e9f; float sumHz569r = 0.0f; int top569r = 0;
         for (int k = 0; k < 3; k++) {
-            float sy569r = 224.0f - kFocal * vs[k][1] / vs[k][2];
-            if (sy569r < mnY569r) mnY569r = sy569r;
-            if (sy569r > mxY569r) mxY569r = sy569r;
-            if (fogFactorMeshFarbe(vs[k][2], r, g, bl) < 1.0f) allFog569r = false;
+            syA569r[k] = 224.0f - kFocal * vs[k][1] / vs[k][2];
+            hzA569r[k] = fogFactorMeshFarbe(vs[k][2], r, g, bl); sumHz569r += hzA569r[k];
+            if (syA569r[k] < mnY569r) { mnY569r = syA569r[k]; top569r = k; }
+            if (syA569r[k] > mxY569r) mxY569r = syA569r[k];
         }
-        if (allFog569r && mxY569r - mnY569r <= 10.0f) return;
+        if (mxY569r - mnY569r <= 10.0f && hzA569r[top569r] >= 1.0f && sumHz569r >= 2.55f) return;
     }
     float dep = 0;
     float zScale524f = s_gsZScaleCur; int zBias524f = s_gsZBiasCur; // 524f: einmal je Dreieck
@@ -31498,16 +31498,16 @@ static void pushTriView(const float a[3], const float b[3], const float c[3],
         if (numCpuTris >= s_triSoftCap) { droppedCpuTris++; return; }
         CpuTri *t = &cpuTris[numCpuTris];
         const float *vs[3] = {src[0], src[i], src[i + 1]};
-        { // 569r: voll vernebelte Horizontschlitz-Dreiecke nicht zeichnen (Strich)
-            float mnY569r = 1e9f, mxY569r = -1e9f; bool allFog569r = true;
+        { // 569r-1d: Horizontschlitz nicht zeichnen, wenn oberste Ecke voll vernebelt (Debug 569rDBG)
+            float syA569r[3], hzA569r[3]; float mnY569r = 1e9f, mxY569r = -1e9f; float sumHz569r = 0.0f; int top569r = 0;
             const float *vs569r[3] = {src[0], src[i], src[i + 1]};
             for (int k = 0; k < 3; k++) {
-                float sy569r = 224.0f - kFocal * vs569r[k][1] / vs569r[k][2];
-                if (sy569r < mnY569r) mnY569r = sy569r;
-                if (sy569r > mxY569r) mxY569r = sy569r;
-                if (fogFactorMeshFarbe(vs569r[k][2], r, g, bl) < 1.0f) allFog569r = false;
+                syA569r[k] = 224.0f - kFocal * vs569r[k][1] / vs569r[k][2];
+                hzA569r[k] = fogFactorMeshFarbe(vs569r[k][2], r, g, bl); sumHz569r += hzA569r[k];
+                if (syA569r[k] < mnY569r) { mnY569r = syA569r[k]; top569r = k; }
+                if (syA569r[k] > mxY569r) mxY569r = syA569r[k];
             }
-            if (allFog569r && mxY569r - mnY569r <= 10.0f) continue;
+            if (mxY569r - mnY569r <= 10.0f && hzA569r[top569r] >= 1.0f && sumHz569r >= 2.55f) continue;
         }
         float dep = 0;
         for (int k = 0; k < 3; k++) {
@@ -32267,16 +32267,16 @@ static void emitBoxFlatQuad456(const float *c0, const float *c1,
     const int triIdx[2][3] = {{0, 1, 2}, {0, 2, 3}};
     for (int ti = 0; ti < 2; ti++) {
         if (numCpuTris >= s_triSoftCap) { droppedCpuTris++; continue; } // je Dreieck wie emitViewTriFlat
-        { // 569r: voll vernebelte Horizontschlitz-Dreiecke nicht zeichnen (Strich)
-            bool allFog569r = true;
-            int mnY569r = 0x7fffffff, mxY569r = -0x7fffffff;
+        { // 569r-1d: Horizontschlitz nicht zeichnen, wenn oberste Ecke voll vernebelt (Debug 569rDBG)
+            int mnY569r = 0x7fffffff, mxY569r = -0x7fffffff; float sumHz569r = 0.0f; float topHz569r = 0.0f;
             for (int k = 0; k < 3; k++) {
                 int ck569r = triIdx[ti][k];
-                if (bpy[ci4[ck569r]] < mnY569r) mnY569r = bpy[ci4[ck569r]];
+                float hz569r = fogFactorMeshFarbe(vs[ck569r][2], ti == 0 ? r : r2, ti == 0 ? g : g2, ti == 0 ? bl : b2);
+                sumHz569r += hz569r;
+                if (bpy[ci4[ck569r]] < mnY569r) { mnY569r = bpy[ci4[ck569r]]; topHz569r = hz569r; }
                 if (bpy[ci4[ck569r]] > mxY569r) mxY569r = bpy[ci4[ck569r]];
-                if (fogFactorMeshFarbe(vs[ck569r][2], ti == 0 ? r : r2, ti == 0 ? g : g2, ti == 0 ? bl : b2) < 1.0f) allFog569r = false;
             }
-            if (allFog569r && mxY569r - mnY569r <= 160) continue; // 10 px x16
+            if (mxY569r - mnY569r <= 160 && topHz569r >= 1.0f && sumHz569r >= 2.55f) continue; // 10 px x16
         }
         CpuTri *t = &cpuTris[numCpuTris];
         int cr456 = ti == 0 ? r : r2;
