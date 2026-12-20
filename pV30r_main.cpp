@@ -37227,6 +37227,7 @@ static int vuSendBatch551(const int *idx551, int nTri, int predTex551) {
     ((unsigned int *)vuUni551[21])[0] = (unsigned int)nTri;
     unsigned long long tag551 = ((unsigned long long *)vuUni551[20])[0];
     if (predTex551) ((unsigned long long *)vuUni551[20])[0] = tag551 | (1ULL << 51); // PRIM.TME
+    *p++ = 0x10000000u; // 551e: FLUSHE - UNPACK erst nach Ende des vorigen Mikroprogramms (EE wartet nur auf VIF-Leerlauf, nicht auf VU-Ende)
     *p++ = 0x01000101u; // STCYCL CL1 WL1
     *p++ = 0x6C000000u | ((32u & 0xFFu) << 16) | 0x3E0u; // UNPACK V4-32 uniforms
     memcpy(p, vuUni551, 32 * 16); p += 128;
