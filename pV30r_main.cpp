@@ -35814,9 +35814,12 @@ static int px474[total474], py474[total474]; // 497-PKTINT: je Vertex einmal
         int ia = (int)t->a - vOff, ib = (int)t->b - vOff, ic = (int)t->c - vOff;
         if ((unsigned int)ia >= (unsigned int)vc || (unsigned int)ib >= (unsigned int)vc || (unsigned int)ic >= (unsigned int)vc) continue;
         float nx = (float)t->nx, ny = (float)t->ny, nz = (float)t->nz;
+        bool flip559 = false; // 559: doppelseitig (Tueren/Karosserie innen)
         if (!hit474) {
         const Ps2MeshVert *va = &baseVerts[ia];
-        if (!egoNoCull526y && nx * ((float)va->x - eyeLx) + ny * ((float)va->y - eyeLy) + nz * ((float)va->z - eyeLz) >= 0.0f) // 526y: Ego-Pistole beidseitig
+        float bdot559 = nx * ((float)va->x - eyeLx) + ny * ((float)va->y - eyeLy) + nz * ((float)va->z - eyeLz);
+        if (bdot559 >= 0.0f && (id >= 115 && id <= 161)) { flip559 = true; nx = -nx; ny = -ny; nz = -nz; }
+        if (!egoNoCull526y && !flip559 && nx * ((float)va->x - eyeLx) + ny * ((float)va->y - eyeLy) + nz * ((float)va->z - eyeLz) >= 0.0f) // 526y: Ego-Pistole beidseitig
             continue;
         if (eligible474) front474[slot474.count++] = (unsigned short)ti;
         // 363-frame: erst vordere Dreiecke loesen Transformationen
@@ -35861,6 +35864,7 @@ static int px474[total474], py474[total474]; // 497-PKTINT: je Vertex einmal
         float nd = nx * sunLocal[0] + ny * sunLocal[1] + nz * sunLocal[2];
         if (nd < 0.0f) nd = 0.0f;
         float shade = dayAmb + sunK * nd;
+        if (flip559) shade *= 0.55f; // 559: Innenseite (Verkleidung/Innenraum) dunkler
         int r = (int)((float)t->r * scaleR * shade);
         int g = (int)((float)t->g * scaleG * shade);
         int bl = (int)((float)t->b_col * scaleB * shade);
@@ -36024,7 +36028,8 @@ static int px474[total474], py474[total474]; // 497-PKTINT: je Vertex einmal
                 float uvB548[2] = {g_figUvF548[ib][0], g_figUvF548[ib][1]};
                 float uvC548[2] = {g_figUvF548[ic][0], g_figUvF548[ic][1]};
                 pushTriViewTex(s_meshView[ia], s_meshView[ib], s_meshView[ic], uvA548, uvB548, uvC548, nv, r, g, bl, TEX_FIGUR548, 255, 255, 255, (128.0f / 255.0f), (128.0f / 255.0f), (128.0f / 255.0f));
-            } else pushTriView(s_meshView[ia], s_meshView[ib], s_meshView[ic], nv, r, g, bl);
+            } else if (flip559) pushTriView(s_meshView[ia], s_meshView[ic], s_meshView[ib], nv, r, g, bl); // 559: Rueckseite mit gedrehtem Winding (Clip)
+            else pushTriView(s_meshView[ia], s_meshView[ib], s_meshView[ic], nv, r, g, bl);
             if (egoNoCull526y) { float nv2[3] = {-nv[0], -nv[1], -nv[2]}; pushTriView(s_meshView[ia], s_meshView[ib], s_meshView[ic], nv2, r, g, bl); } // 526y: Clip-Pfad beidseitig (genau eine Seite besteht den Test)
         }
     }
