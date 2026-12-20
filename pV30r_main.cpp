@@ -37140,6 +37140,7 @@ static VuQ551 vuQ551[24];
 static int vuQn551 = 0;
 static void vuFrameReset551(void) { vuQn551 = 0; }
 static unsigned int vuPhDma551 = 0, vuPhGrace551 = 0, vuPhClear551 = 0, vuPollMax551 = 0;
+static unsigned int vuPhWelt551 = 0, vuPhFlush551 = 0, vuPhHud551 = 0, vuPhPre551 = 0; // 551e: Ticks je Abschnitt des Bildversands
 static int vuWait551(void) {
     volatile unsigned int *st = (volatile unsigned int *)0x10003C00; // VIF1_STAT
     unsigned int wT0 = cpu_ticks();
@@ -37389,9 +37390,11 @@ static void vuFlush551(void) {
             PACK_GIFTAG(q, tex502AcquireTex0(TEX_AUTO539), GS_REG_TEX0_1); q++;
             PACK_GIFTAG(q, GS_SET_TEXFLUSH(0), GS_REG_TEXFLUSH); q++;
         }
+        unsigned int tPre551 = cpu_ticks();
         FlushCache(0);
         dma_channel_send_normal(DMA_CHANNEL_GIF, pre551, (int)(q - pre551), 0, 0);
         gifWaitDone();
+        vuPhPre551 += cpu_ticks() - tPre551;
     }
     for (int i = 0; i < vuQn551 && !vuBroken551; i++) {
         if (vuSoupId551 != vuQ551[i].id && !vuSoupBuild551(vuQ551[i].id)) { vuBroken551 = 1; break; }
@@ -41338,19 +41341,23 @@ s_figTex548 = 0; // 548
     {
         int totalQ = (int)(q - gifPkt);
         int hudQ551 = (int)(hudStart551 - gifPkt);
+        unsigned int tW551 = cpu_ticks();
         for (int off = 0; off < hudQ551; off += 32768) {
             int chunk = hudQ551 - off;
             if (chunk > 32768) chunk = 32768;
             dma_channel_send_normal(DMA_CHANNEL_GIF, gifPkt + off, chunk, 0, 0);
             gifWaitDone();
         }
+        unsigned int tF551 = cpu_ticks(); vuPhWelt551 += tF551 - tW551;
         vuFlush551(); // 551c: VU-Autos nach Welt-CPU, vor HUD (FIFO-Reihenfolge)
+        unsigned int tH551 = cpu_ticks(); vuPhFlush551 += tH551 - tF551;
         for (int off = hudQ551; off < totalQ; off += 32768) {
             int chunk = totalQ - off;
             if (chunk > 32768) chunk = 32768;
             dma_channel_send_normal(DMA_CHANNEL_GIF, gifPkt + off, chunk, 0, 0);
             gifWaitDone();
         }
+        vuPhHud551 += cpu_ticks() - tH551;
     }
 #else
     {
@@ -41625,7 +41632,7 @@ AppEventHandler(sk::Event e, void *param)
                    ee50_528, ee100_528, pctEE528(0.50f), pctEE528(0.90f), pctEE528(0.99f), phBefore528d, phAfter528d, phSwitch528d, phCross528d, phCrossTick528d, wCount528d, (float)wTicks528d * (1.0f / 294912.0f), (float)wMaxTicks528d * (1.0f / 294912.0f), gsNotReady528e, gsLate528e, gsBound528e, (float)gsWaitTicks528e * (1.0f / 294912.0f), skip531, wkY473, f3w473, f3r473, rnW473, rnR473, latN473, (double)latTicks473 / 294912.0, (double)latMax473 / 294912.0); // 556
             fflush(stdout);
 #if defined(ASYLHEIM_VU1_551)
-            if (vuTris551 || vuFall551) printf("vu551c tris=%d inst=%d usPerTri=%.3f fall=%d broken=%d ticks=%u phDma=%u phGrace=%u phClear=%u pollMax=%u\n", vuTris551, vuInst551, vuTris551 ? (double)vuTicks551 * 1000.0 / (294912.0 * (double)vuTris551) : 0.0, vuFall551, vuBroken551, vuTicks551, vuPhDma551, vuPhGrace551, vuPhClear551, vuPollMax551);
+            if (vuTris551 || vuFall551) printf("vu551c tris=%d inst=%d usPerTri=%.3f fall=%d broken=%d ticks=%u phDma=%u phGrace=%u phClear=%u pollMax=%u welt=%u flush=%u hud=%u pre=%u\n", vuTris551, vuInst551, vuTris551 ? (double)vuTicks551 * 1000.0 / (294912.0 * (double)vuTris551) : 0.0, vuFall551, vuBroken551, vuTicks551, vuPhDma551, vuPhGrace551, vuPhClear551, vuPollMax551, vuPhWelt551, vuPhFlush551, vuPhHud551, vuPhPre551);
 #endif
             printf("phhist528d %u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u\n", phHist528d[0], phHist528d[1], phHist528d[2], phHist528d[3], phHist528d[4], phHist528d[5], phHist528d[6], phHist528d[7], phHist528d[8], phHist528d[9], phHist528d[10], phHist528d[11], phHist528d[12], phHist528d[13], phHist528d[14], phHist528d[15], phHist528d[16], phHist528d[17], phHist528d[18], phHist528d[19], phHist528d[20], phHist528d[21], phHist528d[22], phHist528d[23], phHist528d[24], phHist528d[25], phHist528d[26], phHist528d[27], phHist528d[28], phHist528d[29], phHist528d[30], phHist528d[31], phHist528d[32], phHist528d[33], phHist528d[34], phHist528d[35], phHist528d[36], phHist528d[37], phHist528d[38], phHist528d[39], phHist528d[40], phHist528d[41], phHist528d[42], phHist528d[43], phHist528d[44], phHist528d[45], phHist528d[46], phHist528d[47], phHist528d[48], phHist528d[49], phHist528d[50], phHist528d[51], phHist528d[52], phHist528d[53], phHist528d[54], phHist528d[55], phHist528d[56], phHist528d[57], phHist528d[58], phHist528d[59], phHist528d[60], phHist528d[61], phHist528d[62], phHist528d[63], phHist528d[64], phHist528d[65], phHist528d[66], phHist528d[67]);
             printf("gshist528e %u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u\n", gsHist528e[0], gsHist528e[1], gsHist528e[2], gsHist528e[3], gsHist528e[4], gsHist528e[5], gsHist528e[6], gsHist528e[7], gsHist528e[8], gsHist528e[9], gsHist528e[10], gsHist528e[11], gsHist528e[12], gsHist528e[13], gsHist528e[14], gsHist528e[15], gsHist528e[16], gsHist528e[17], gsHist528e[18], gsHist528e[19], gsHist528e[20], gsHist528e[21], gsHist528e[22]);
