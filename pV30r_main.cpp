@@ -34545,7 +34545,7 @@ static void emitMeshProxyLodImpl(const CpuMeshInst *m) {
         return;
     }
     if ((id >= MESH_WHEEL2_A && id <= MESH_DOOR2_BW_R) || (id >= MESH_DOOR2_LIMO_L_PARK && id <= MESH_DOOR2_BW_R_PARK)) return; // 509/509y: Teile nie als Kasten
-    if (id >= 115 && id <= 161) { int r559 = (id >= 155) ? id - 155 : (id - 115) % 7; if (r559 == 0) emitCarProxy509(m); return; } // 559: nur der Koerper als geformte Fernform, NearB/Tueren/Raeder nie als Kasten
+    if (id >= 115 && id <= 161) { int r559 = (id >= 155) ? id - 155 : (id - 115) % 7; if (r559 == 0) { m->lodProxy = 2; emitCarProxy509(m); } return; } // 559: nur der Koerper als geformte Fernform, NearB/Tueren/Raeder nie als Kasten
     if (id >= MESH_CAR2_KLEIN && id <= MESH_CAR2_BW) { emitCarProxy509(m); return; } // 509: geformte Fernform
     if (id == MESH_CAR_VAN || id == MESH_CAR_VAN_HD) { emitVanProxy464(m); return; } // 464-BULLI: geformter Van-Proxy statt Box-Fallback
     float hz = d->halfZ * m->sz;
@@ -35541,6 +35541,7 @@ static void emitCpuMeshFastBody(const CpuMeshInst *m, float vz, bool figTex548) 
         || id == MESH_BARN || id == MESH_SILO || id == MESH_TRACTOR || id == MESH_TRAILER
         || (id >= MESH_CAR2_KLEIN && id <= MESH_DOOR2_BW_R) || (id >= MESH_DOOR2_LIMO_L_PARK && id <= MESH_DOOR2_BW_R_PARK) || (id >= 115 && id <= 161))) { if (id >= 115 && id <= 161 && (id >= 155 ? id == 155 : (id - 115) % 7 == 0)) m->lodProxy = 2; emitMeshProxy510(m, vz); return; } // 559n: Koerper meldet Proxy-Stufe (Tueren/Raeder aus) // 559 // R16 Farm // 510-SECSTPROXY // 565j: Figuren nie Proxy, Originalmesh auch im fernen Abschnitt
     // 509w: Fahrzeug-3-Stufen-LOD (Nah-Original <=17 m, Mitte bis 25 m, Proxy ab 25 m; Bulli-Mitte bis 32 m)
+    bool body559 = false; // 559o: Koerper mit eigener 3-Stufen-LOD (allgemeiner Distanzblock unten entfaellt)
     if (id >= 115 && id <= 161) { // 559: echte Modelle, Nah A/B + Mitte (Verlauf wie 509w)
         int kind559 = -1, teil559 = -1;
         for (int k559 = 0; k559 < 7; k559++) {
@@ -35578,6 +35579,7 @@ static void emitCpuMeshFastBody(const CpuMeshInst *m, float vz, bool figTex548) 
                 s_carMid509++;
             }
             m->lodProxy = (uint8)tier559;
+            body559 = true; // 559o
             id = (tier559 == 0) ? kCar559NearA[kind559] : kCar559Mid[kind559];
         }
     }
@@ -35647,7 +35649,7 @@ static void emitCpuMeshFastBody(const CpuMeshInst *m, float vz, bool figTex548) 
     // Echtzeit-Taktvergleich mitten im Bild (11,8 ms) je Mesh neu:
     // dasselbe Haus war ein Bild Vollmodell, das naechste Proxy -
     // das Flackern und Fragmentieren in der Ferne.
-    if (!skipStable566) { // 566-Ausklammerung
+    if (!skipStable566 && !body559) { // 566-Ausklammerung // 559o: 559-Koerper behalten ihre Stufe (sonst lodProxy 1->0, Teile doppelt)
         float fullDist = -1.0f;
         if (id == MESH_HOUSE_A || id == MESH_HOUSE_B || id == MESH_HOUSE_A_HD || id == MESH_HOUSE_B_HD || id == MESH_BARN || id == MESH_SILO) fullDist = 75.0f; // 558a (Vorlage Parallel-Linie, PAK-Dichte angepasst): Vollmodell tiefer in den Nebel
         else if (id == MESH_TREE_OAK || id == MESH_TREE_PINE || id == MESH_TREE_OAK_HD || id == MESH_TREE_PINE_HD
