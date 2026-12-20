@@ -35785,7 +35785,7 @@ static int px474[total474], py474[total474]; // 497-PKTINT: je Vertex einmal
     const unsigned char *texBase566 = 0; const short *uvBase566 = 0; // 566v5: Kit-Textur je Dreieck (Meshes 111-114)
     if (id >= MESH_HOUSE566_A && id <= MESH_HOUSE566_B_MID) { int off566 = g_house566TriOff[id - MESH_HOUSE566_A]; texBase566 = &g_house566Tex[off566]; uvBase566 = &g_house566Uv[off566 * 6]; }
     if ((id >= MESH_CAR2_KLEIN && id <= MESH_CAR2_BW) || (id >= MESH_DOOR2_LIMO_L_PARK && id <= MESH_DOOR2_BULLI_R_PARK)) { unsigned int off539d = g_auto539Off[id]; uvBase539d = &g_auto539UV[off539d * 6]; clsBase539d = &g_auto539Cls[off539d]; }
-    if (false) { int off559 // 559 TEX deaktiviert: Tri-Farben (Atlas-Falschfarben im Emulator, s. BERICHT_559) = g_car559Off[id]; if (off559 >= 0) { uvBase559 = &g_car559UV[off559 * 6]; clsBase559 = &g_car559Cls[off559]; } } // 559
+    if (false) { int off559 = g_car559Off[id]; if (off559 >= 0) { uvBase559 = &g_car559UV[off559 * 6]; clsBase559 = &g_car559Cls[off559]; } } // 559
     if (gait388On && d->tCount == 470) baseTris = fabrics481(m->actor481 & 3, baseTris, d->vOff);
     int vOff = d->vOff;
     float eye474[3] = {eyeLx,eyeLy,eyeLz};
