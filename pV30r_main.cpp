@@ -31113,14 +31113,21 @@ static inline float fogFactorMeshFarbe(float depth, int r, int g, int b) { // 56
 // 569r: Himmelband-Farbe (emitSky, 32 Baender) zur Bildzeile sy; voll vernebelte
 // FLAT-Dreiecke stehen damit exakt auf dem Himmelsverlauf statt als Strich dagegen.
 static inline void fogSkyRow569r(float sy, int *orr, int *ogg, int *obb) {
-    float hy569r = 224.0f + kFocal * tanf(viewPitch);
+    static float skyPitch569r = 1e9f; static int skyBand569r[32][3]; // 569r-Opt: 32 Baender je Pitch einmal (statt tanf je Vertex)
+    if (viewPitch != skyPitch569r) {
+        skyPitch569r = viewPitch;
+        float hy569r = 224.0f + kFocal * tanf(viewPitch);
+        for (int b569r = 0; b569r < 32; b569r++) {
+            float t569r = hy569r > 1.0f ? (((float)b569r + 0.5f) * 14.0f) / hy569r : 1.0f;
+            if (t569r < 0.0f) t569r = 0.0f; else if (t569r > 1.0f) t569r = 1.0f;
+            skyBand569r[b569r][0] = (int)(skyZenR + (horR - skyZenR) * t569r);
+            skyBand569r[b569r][1] = (int)(skyZenG + (horG - skyZenG) * t569r);
+            skyBand569r[b569r][2] = (int)(skyZenB + (horB - skyZenB) * t569r);
+        }
+    }
     int band569r = (int)(sy * (1.0f / 14.0f));
     if (band569r < 0) band569r = 0; else if (band569r > 31) band569r = 31;
-    float t569r = hy569r > 1.0f ? (((float)band569r + 0.5f) * 14.0f) / hy569r : 1.0f;
-    if (t569r < 0.0f) t569r = 0.0f; else if (t569r > 1.0f) t569r = 1.0f;
-    *orr = (int)(skyZenR + (horR - skyZenR) * t569r);
-    *ogg = (int)(skyZenG + (horG - skyZenG) * t569r);
-    *obb = (int)(skyZenB + (horB - skyZenB) * t569r);
+    *orr = skyBand569r[band569r][0]; *ogg = skyBand569r[band569r][1]; *obb = skyBand569r[band569r][2];
 }
 // HUD-Text (Steuerpanel + Meldung) erzeugt je Zeichen mehrere
 // Quads; Szene (max. 8192 Dreiecke) plus volles Panel bleiben
@@ -31182,8 +31189,9 @@ static void emitViewTriFlat(const float a[3], const float b[3], const float c[3]
     if (numCpuTris >= s_triSoftCap) { droppedCpuTris++; return; }
     CpuTri *t = &cpuTris[numCpuTris];
     const float *vs[3] = {a, b, c};
+    float syA569r[3], hzA569r[3]; // 569r-Opt: hz fuer die Schleife wiederverwenden
     { // 569r-1d: Horizontschlitz nicht zeichnen, wenn oberste Ecke voll vernebelt (Debug 569rDBG: hz=1,1,0.87 am Strich)
-        float syA569r[3], hzA569r[3]; float mnY569r = 1e9f, mxY569r = -1e9f; float sumHz569r = 0.0f; int top569r = 0;
+        float mnY569r = 1e9f, mxY569r = -1e9f; float sumHz569r = 0.0f; int top569r = 0;
         for (int k = 0; k < 3; k++) {
             syA569r[k] = 224.0f - kFocal * vs[k][1] / vs[k][2];
             hzA569r[k] = fogFactorMeshFarbe(vs[k][2], r, g, bl); sumHz569r += hzA569r[k];
@@ -31207,7 +31215,7 @@ static void emitViewTriFlat(const float a[3], const float b[3], const float c[3]
         if (vz <= 40.0f) { // 569i
             t->cv[k][0] = ur; t->cv[k][1] = ug; t->cv[k][2] = ub;
         } else {
-            float hz = fogFactorMeshFarbe(vz, r, g, bl); // 569m
+            float hz = hzA569r[k]; // 569m (569r-Opt: aus Schlitz-Pruefung)
             int fr, fg, fb;
             if (hz >= 1.0f) fogSkyRow569r(sy569r, &fr, &fg, &fb); // 569r: kein Horizontstrich
             else { float omh = 1.0f - hz; fr = (int)(r * omh + horR * hz); fg = (int)(g * omh + horG * hz); fb = (int)(bl * omh + horB * hz); }
@@ -31269,8 +31277,9 @@ static void pushTriView(const float a[3], const float b[3], const float c[3],
         if (numCpuTris >= s_triSoftCap) { droppedCpuTris++; return; }
         CpuTri *t = &cpuTris[numCpuTris];
         const float *vs[3] = {src[0], src[i], src[i + 1]};
+        float hzA569r[3]; // 569r-Opt: hz fuer die Schleife wiederverwenden
         { // 569r-1d: Horizontschlitz nicht zeichnen, wenn oberste Ecke voll vernebelt (Debug 569rDBG)
-            float syA569r[3], hzA569r[3]; float mnY569r = 1e9f, mxY569r = -1e9f; float sumHz569r = 0.0f; int top569r = 0;
+            float syA569r[3]; float mnY569r = 1e9f, mxY569r = -1e9f; float sumHz569r = 0.0f; int top569r = 0;
             const float *vs569r[3] = {src[0], src[i], src[i + 1]};
             for (int k = 0; k < 3; k++) {
                 syA569r[k] = 224.0f - kFocal * vs569r[k][1] / vs569r[k][2];
@@ -31288,7 +31297,7 @@ static void pushTriView(const float a[3], const float b[3], const float c[3],
             t->px[k] = (int)((320.0f + kFocal * vx * invZ) * 16.0f + 32768.0f); // 497-PKTINT
             t->py[k] = (int)(sy569r * 16.0f + 32768.0f);
             dep += vz;
-            float hz = fogFactorMeshFarbe(vz, r, g, bl); // 569m
+            float hz = hzA569r[k]; // 569m (569r-Opt: aus Schlitz-Pruefung)
             int fr, fg, fb;
             if (hz >= 1.0f) fogSkyRow569r(sy569r, &fr, &fg, &fb); // 569r: kein Horizontstrich
             else { float omh = 1.0f - hz; fr = (int)(r * omh + horR * hz); fg = (int)(g * omh + horG * hz); fb = (int)(bl * omh + horB * hz); }
@@ -32022,11 +32031,12 @@ static void emitBoxFlatQuad456(const float *c0, const float *c1,
     const int triIdx[2][3] = {{0, 1, 2}, {0, 2, 3}};
     for (int ti = 0; ti < 2; ti++) {
         if (numCpuTris >= s_triSoftCap) { droppedCpuTris++; continue; } // je Dreieck wie emitViewTriFlat
+        float hzTri569r[3]; // 569r-Opt: hz je Ecke fuer die Schleife
         { // 569r-1d: Horizontschlitz nicht zeichnen, wenn oberste Ecke voll vernebelt (Debug 569rDBG)
             int mnY569r = 0x7fffffff, mxY569r = -0x7fffffff; float sumHz569r = 0.0f; float topHz569r = 0.0f;
             for (int k = 0; k < 3; k++) {
                 int ck569r = triIdx[ti][k];
-                float hz569r = fogFactorMeshFarbe(vs[ck569r][2], ti == 0 ? r : r2, ti == 0 ? g : g2, ti == 0 ? bl : b2);
+                float hz569r = fogFactorMeshFarbe(vs[ck569r][2], ti == 0 ? r : r2, ti == 0 ? g : g2, ti == 0 ? bl : b2); hzTri569r[k] = hz569r;
                 sumHz569r += hz569r;
                 if (bpy[ci4[ck569r]] < mnY569r) { mnY569r = bpy[ci4[ck569r]]; topHz569r = hz569r; }
                 if (bpy[ci4[ck569r]] > mxY569r) mxY569r = bpy[ci4[ck569r]];
@@ -32048,7 +32058,7 @@ static void emitBoxFlatQuad456(const float *c0, const float *c1,
             t->px[k] = bpx[bi]; // 497-PKTINT
             t->py[k] = bpy[bi];
             dep += vz;
-            float hz = fogFactorMeshFarbe(vz, cr456, cg456, cb456); // 569m
+            float hz = hzTri569r[k]; // 569m (569r-Opt: aus Schlitz-Pruefung)
             if (hz >= 1.0f) { // 569r: kein Horizontstrich
                 int fr569r, fg569r, fb569r;
                 fogSkyRow569r(((float)bpy[bi] - 32768.0f) * (1.0f / 16.0f), &fr569r, &fg569r, &fb569r);
