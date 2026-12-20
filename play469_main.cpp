@@ -37502,9 +37502,6 @@ static unsigned char vuUv551[kVuMaxTri551 * 6];
 static unsigned char vuCls551[kVuMaxTri551]; // 539d-Detailklasse je Dreieck (0 = flach)
 static int vuSoupId551 = -1;
 static int vuSoupTex551 = 0;
-static float vuUni551[32][4];
-static unsigned int vuPkt551[2][2400] __attribute__((aligned(16)));
-static int vuPktAlt551 = 0;
 static unsigned int vuUp551[1024] __attribute__((aligned(16)));
 static int vuReady551 = 0, vuBroken551 = 0;
 static unsigned int vuTicks551 = 0;
@@ -37623,82 +37620,6 @@ static int vuSoupBuild551(int id) {
     vuSoupTex551 = hasTex551;
     return 1;
 }
-static void vuPutF551(unsigned int *p, float v) { memcpy(p, &v, 4); }
-static int vuSendBatch551(const int *idx551, int nTri, int predTex551) {
-    unsigned int *pktBase551 = vuPkt551[vuPktAlt551]; vuPktAlt551 ^= 1;
-    unsigned int *p = pktBase551;
-    ((unsigned int *)vuUni551[21])[0] = (unsigned int)nTri;
-    unsigned long long tag551 = ((unsigned long long *)vuUni551[20])[0];
-    if (predTex551) ((unsigned long long *)vuUni551[20])[0] = tag551 | (1ULL << 51); // PRIM.TME
-    *p++ = 0x10000000u; // 551e: FLUSHE - UNPACK erst nach Ende des vorigen Mikroprogramms (EE wartet nur auf VIF-Leerlauf, nicht auf VU-Ende)
-    *p++ = 0x01000101u; // STCYCL CL1 WL1
-    *p++ = 0x6C000000u | ((32u & 0xFFu) << 16) | 0x3E0u; // UNPACK V4-32 uniforms
-    memcpy(p, vuUni551, 32 * 16); p += 128;
-    *p++ = 0x01000101u;
-    *p++ = 0x6C000000u | (((unsigned int)(3 * nTri) & 0xFFu) << 16) | 0x070u; // UNPACK V4-32 pos
-    for (int i = 0; i < nTri; i++) for (int k = 0; k < 3; k++) {
-        const short *s = &vuPos551[((idx551[i] * 3) + k) * 3];
-        vuPutF551(p, (float)s[0]); vuPutF551(p + 1, (float)s[1]);
-        vuPutF551(p + 2, (float)s[2]); vuPutF551(p + 3, 1.0f); p += 4;
-    }
-    *p++ = 0x01000101u;
-    *p++ = 0x6C000000u | (((unsigned int)(3 * nTri) & 0xFFu) << 16) | 0x0B8u; // UNPACK V4-32 col
-    for (int i = 0; i < nTri; i++) for (int k = 0; k < 3; k++) {
-        const unsigned short *s = &vuCol551[((idx551[i] * 3) + k) * 3];
-        vuPutF551(p, (float)s[0]); vuPutF551(p + 1, (float)s[1]);
-        vuPutF551(p + 2, (float)s[2]); vuPutF551(p + 3, 0.0f); p += 4;
-    }
-    *p++ = 0x01000101u;
-    *p++ = 0x6C000000u | (((unsigned int)(3 * nTri) & 0xFFu) << 16) | 0x100u; // UNPACK V4-32 nrm
-    for (int i = 0; i < nTri; i++) for (int k = 0; k < 3; k++) {
-        const signed char *s = &vuNrm551[((idx551[i] * 3) + k) * 3];
-        vuPutF551(p, (float)s[0] * 256.0f); vuPutF551(p + 1, (float)s[1] * 256.0f);
-        vuPutF551(p + 2, (float)s[2] * 256.0f); vuPutF551(p + 3, 0.0f); p += 4;
-    }
-    *p++ = 0x01000101u;
-    *p++ = 0x6C000000u | (((unsigned int)(3 * nTri) & 0xFFu) << 16) | 0x330u; // UNPACK V4-32 uv
-    for (int i = 0; i < nTri; i++) for (int k = 0; k < 3; k++) {
-        const unsigned char *s = &vuUv551[((idx551[i] * 3) + k) * 2];
-        vuPutF551(p, (float)s[0] * (1.0f / 255.0f)); vuPutF551(p + 1, (float)s[1] * (1.0f / 255.0f));
-        vuPutF551(p + 2, 0.0f); vuPutF551(p + 3, 0.0f); p += 4;
-    }
-    *p++ = 0x04000000u | 0x3FFu; // ITOP 0x3FF
-    *p++ = 0x14000000u | (unsigned int)VU1551_MAIN_QUAD; // MSCAL Eintritt
-    *p++ = 0x00000000u; // NOP (kein FLUSH je Batch: blockiert an GIF)
-    *p++ = 0x00000000u; // END
-    while (((unsigned int)(p - pktBase551) & 3u)) *p++ = 0x00000000u;
-    FlushCache(0);
-    unsigned int t0 = cpu_ticks();
-#if defined(ASYLHEIM_VU1_551_SERIAL)
-    dma_channel_send_normal(DMA_CHANNEL_VIF1, pktBase551, (int)(p - pktBase551) / 4, 0, 0);
-    int ok = vuWait551();
-#else
-    int ok = vuDmaIdle551(); // 551e: nur vorige Batch-DMA, VU-Ende regelt FLUSHE im Paket
-    if (ok) dma_channel_send_normal(DMA_CHANNEL_VIF1, pktBase551, (int)(p - pktBase551) / 4, 0, 0);
-#endif
-    vuTicks551 += cpu_ticks() - t0;
-    ((unsigned long long *)vuUni551[20])[0] = tag551;
-    if (!ok) { vuBroken551 = 1; printf("vu551c batch timeout n=%d tex=%d stat=%08x\n", nTri, predTex551, vuStat551); fflush(stdout); }
-    return ok;
-}
-static int vuSendPass551(int predTex551) {
-    int buf551[kVuBatch551];
-    int nb551 = 0;
-    const Ps2MeshDef *d551 = &g_ps2Meshes[vuSoupId551];
-    for (int ti = 0; ti < d551->tCount; ti++) {
-        int isTex551 = vuCls551[ti] > 0 ? 1 : 0;
-        if (isTex551 != predTex551) continue;
-        buf551[nb551++] = ti;
-        if (nb551 == kVuBatch551) {
-            if (!vuSendBatch551(buf551, nb551, predTex551)) return 0;
-            vuTris551 += nb551;
-            nb551 = 0;
-        }
-    }
-    if (nb551 && !vuSendBatch551(buf551, nb551, predTex551)) return 0;
-    vuTris551 += nb551;
-    return 1;
-}
 // 551e Display-Listen: je Mesh einmal aus der Soup gebaut (VIF1-Strom
 // mit FLUSHE/STCYCL/UNPACK/MSCAL je Batch, Daten komprimiert: pos V3-16,
 // col V4-8u (Farbe/255), nrm V4-8, uv V2-8u; Mikrocode vu551g wandelt
@@ -37711,6 +37632,7 @@ static int vuSendPass551(int predTex551) {
 #endif
 static unsigned int vuPool551[ASYLHEIM_VU1_551_POOL_KB * 256] __attribute__((aligned(16)));
 static int vuPoolUsed551 = 0, vuPoolEpoch551 = 1, vuListBuilds551 = 0, vuPoolResets551 = 0;
+static int vuPoolMiss551 = 0, vuMissRun551 = 0; // 551e: Pool voll in Folge -> Reset erst nach 120 Bildern (Szenenwechsel, kein Bild-fuer-Bild-Neubau)
 struct VuList551 { int off[2]; int qwc[2]; int epoch; };
 static VuList551 vuList551[256];
 static int vuListBuild551(int id) {
@@ -37771,7 +37693,7 @@ static int vuListEnsure551(int id) {
     int used0 = vuPoolUsed551;
     if (vuListBuild551(id)) return 1;
     vuPoolUsed551 = used0;
-    if (vuQn551 > 0) return 0;
+    if (vuQn551 > 0) { vuPoolMiss551 = 1; return 0; }
     vuPoolEpoch551++; vuPoolUsed551 = 0; vuPoolResets551++;
     return vuListBuild551(id);
 }
@@ -37891,7 +37813,9 @@ static void vuFlush551(void) {
         if (!vuDrain551()) { vuBroken551 = 1; printf("vu551e drain timeout stat=%08x\n", vuStat551); fflush(stdout); }
         vuTicks551 += cpu_ticks() - t0d;
     }
+    if (vuPoolMiss551 && !vuBroken551) { if (++vuMissRun551 >= 120) { vuMissRun551 = 0; vuPoolEpoch551++; vuPoolUsed551 = 0; vuPoolResets551++; } } else vuMissRun551 = 0; // nach Drain: keine Liste mehr in Arbeit
 #endif
+    vuPoolMiss551 = 0;
     vuQn551 = 0;
 }
 #endif // ASYLHEIM_VU1_551

@@ -36,7 +36,8 @@ CXXFLAGS += -DASYLHEIM_QA_YAW=$(ASYLHEIM_QA_YAW)
 endif
 # 550 (V54): echte Spielerfigur als fester Stand (Default AN)
 CXXFLAGS += -DASYLHEIM_FIG550=1
-# 551c VU1 (Default aus; ASYLHEIM_VU1_551=1 make aktiviert den VU1-Renderpfad)
+# 551e VU1-Renderpfad im Normal-Build AN (Autos+Welt ueber Display-Listen); ASYLHEIM_VU1_551= (leer) schaltet ab
+ASYLHEIM_VU1_551 ?= 1
 ifdef ASYLHEIM_VU1_551
 CXXFLAGS += -DASYLHEIM_VU1_551=1
 endif
