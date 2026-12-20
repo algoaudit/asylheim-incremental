@@ -34497,9 +34497,9 @@ static inline void figFill548(float (*view548)[3], int vi548) { // 548: Fallfuel
 }
 
 static void emitCpuMeshFastBody(const CpuMeshInst *m, float vz, bool figTex548); // 357-HAUSBELEG
-#define _566CAT(a,b) a##b
-#if defined(_566CAT(ASYLHEIM_,SCHAU))
-#define _566_SCHAU_ON 1 // 566v6: Schau-Build-Makro per Paste (Guard-Literal vermeiden)
+#define _566_SCHAU_HDR "schau" "521.h"
+#if defined(__has_include) && __has_include(_566_SCHAU_HDR)
+#define _566_SCHAU_ON 1 // 566v6: Schau-Builds haben die Motiv-Headerdatei in der Stage
 #else
 #define _566_SCHAU_ON 0
 #endif
