@@ -37512,6 +37512,33 @@ static int vuWait551(void) {
     if ((unsigned int)i > vuPollMax551) vuPollMax551 = (unsigned int)i;
     return (vuStat551 & 1u) == 0;
 }
+// 551e-Pipeline: die EE baut Batch N+1, waehrend VIF1/VU1 Batch N
+// verarbeiten. Jeder Batch beginnt mit FLUSHE, d.h. der VIF haelt
+// selbst an, bis das vorige Mikroprogramm fertig ist; die EE wartet
+// je Batch nur noch auf das Ende der vorigen DMA (Puffer alterniert)
+// und am Bildende einmal auf VU-Ende + PATH1 (vuDrain551).
+static int vuDmaIdle551(void) {
+    unsigned int w0 = cpu_ticks();
+    int r = dma_channel_wait(DMA_CHANNEL_VIF1, 1000000);
+    vuPhDma551 += cpu_ticks() - w0;
+    return r >= 0;
+}
+static int vuDrain551(void) {
+    static unsigned int fin551[4] __attribute__((aligned(16)));
+    if (!vuDmaIdle551()) return 0;
+    fin551[0] = 0x11000000u; // FLUSH: wartet auf VU1-Ende und PATH1
+    fin551[1] = 0x00000000u; fin551[2] = 0x00000000u; fin551[3] = 0x00000000u;
+    FlushCache(0);
+    dma_channel_send_normal(DMA_CHANNEL_VIF1, fin551, 1, 0, 0);
+    if (!vuDmaIdle551()) return 0;
+    volatile unsigned int *st = (volatile unsigned int *)0x10003C00; // VIF1_STAT
+    unsigned int w0 = cpu_ticks();
+    long i = 0;
+    for (; i < 3000000L; i++) { vuStat551 = *st; if ((vuStat551 & 0x1F00000Fu) == 0) break; } // VPS idle, kein VEW/VGW, FIFO leer
+    vuPhClear551 += cpu_ticks() - w0;
+    if ((unsigned int)i > vuPollMax551) vuPollMax551 = (unsigned int)i;
+    return (vuStat551 & 0x1F00000Fu) == 0;
+}
 static void vu1551Init(void) {
     dma_channel_initialize(DMA_CHANNEL_VIF1, NULL, 0);
     unsigned int n = sizeof(vu1551_bin) / 4;
@@ -37621,8 +37648,13 @@ static int vuSendBatch551(const int *idx551, int nTri, int predTex551) {
     while (((unsigned int)(p - pktBase551) & 3u)) *p++ = 0x00000000u;
     FlushCache(0);
     unsigned int t0 = cpu_ticks();
+#if defined(ASYLHEIM_VU1_551_SERIAL)
     dma_channel_send_normal(DMA_CHANNEL_VIF1, pktBase551, (int)(p - pktBase551) / 4, 0, 0);
     int ok = vuWait551();
+#else
+    int ok = vuDmaIdle551(); // 551e: nur vorige Batch-DMA, VU-Ende regelt FLUSHE im Paket
+    if (ok) dma_channel_send_normal(DMA_CHANNEL_VIF1, pktBase551, (int)(p - pktBase551) / 4, 0, 0);
+#endif
     vuTicks551 += cpu_ticks() - t0;
     ((unsigned long long *)vuUni551[20])[0] = tag551;
     if (!ok) { vuBroken551 = 1; printf("vu551c batch timeout n=%d tex=%d stat=%08x\n", nTri, predTex551, vuStat551); fflush(stdout); }
@@ -37725,6 +37757,13 @@ static void vuFlush551(void) {
         }
         vuInst551++;
     }
+#if !defined(ASYLHEIM_VU1_551_SERIAL)
+    if (!vuBroken551) {
+        unsigned int t0d = cpu_ticks();
+        if (!vuDrain551()) { vuBroken551 = 1; printf("vu551e drain timeout stat=%08x\n", vuStat551); fflush(stdout); }
+        vuTicks551 += cpu_ticks() - t0d;
+    }
+#endif
     vuQn551 = 0;
 }
 #endif // ASYLHEIM_VU1_551
