@@ -31821,7 +31821,7 @@ static bool cpuBoxVisible(const CpuBox *b) {
         isPlayer554 = (b >= pb0 && b < pb0 + playerCpuCount);
     }
     bool isVm571 = false; // 571: Ego-Handboxen sind kamera-verankert, kein Abschnitt-Cull
-    if ((unsigned int)b >= (unsigned int)cpuBoxes && (unsigned int)b < (unsigned int)(cpuBoxes + numCpuBoxes)) isVm571 = cpuBoxVm524[b - cpuBoxes] != 0;
+    if ((unsigned int)b >= (unsigned int)cpuBoxes && (unsigned int)b < (unsigned int)(cpuBoxes + numCpuBoxes)) { int bi571 = (int)(b - cpuBoxes); for (int vi571 = 0; vi571 < 16; vi571++) if (vmCpu[vi571] == bi571) { isVm571 = true; break; } } // 571: Ride-Main ohne 524d-Marke -> vmCpu-Slots
     if (!isPlayer554 && !isVm571 && b->secSt == 2) return false; // R12: ferner Abschnitt aus
     if (!isPlayer554 && hallOccludes478 && b->cen[2]<0 && b->hz<=0.11f &&
         (b->texTop==TEX_GRASS || b->texTop==TEX_ROAD478 ||
