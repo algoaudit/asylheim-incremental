@@ -31019,6 +31019,8 @@ static const float kCullZ = 180.0f;
 // z16 = 65535 * kNearZ / Tiefe (nah = gross, fern = klein); der
 // Z-Clear bleibt 0 (ZTST=GEQUAL: naher/dichteres Z gewinnt).
 static const float kGsZScale = 65535.0f * kNearZ;
+static float s_gsZScaleCur = kGsZScale; // 551e: wie play469 (524f), hier fest = Welt-Skala
+static int s_gsZBiasCur = 0; // 551e: Fahrt-Main kennt keinen Z-Bias -> VU1-Haken immer frei
 static inline unsigned int gsZFromInvZ(float invZ) {
     int z16 = (int)(kGsZScale * invZ);
     if (z16 < 1) z16 = 1;
