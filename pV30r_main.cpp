@@ -35565,7 +35565,7 @@ static void emitCpuMeshFastBody(const CpuMeshInst *m, float vz, bool figTex548) 
             else if (vz < hystM559) tier559 = 1;
             if (tier559 == 2) { m->lodProxy = 2; emitMeshProxy510(m, vz); return; }
             if (tier559 == 0) {
-                if (s_carFull509 >= 6) tier559 = 1;
+                if (s_carFull509 >= 3) tier559 = 1; // 559h: hoechstens 3 Nah-Modelle (je ~4000 V mit Raedern), Rest Mitte
                 else s_carFull509++;
             }
             if (tier559 == 1) {
@@ -35790,7 +35790,8 @@ static int px474[total474], py474[total474]; // 497-PKTINT: je Vertex einmal
     int vOff = d->vOff;
     float eye474[3] = {eyeLx,eyeLy,eyeLz};
     // Keine Wiederverwendung bei Animation oder zu langer Indexliste.
-    bool eligible474 = !gait388On && d->tCount <= 2*size474 && !egoNoCull526y; // 526y: Ego-Pistole ohne Front-Cache (Cache-Liste waere culling-gefiltert)
+    bool dopp559 = (id >= 118 && id <= 159) && (id >= 158 || (id - 115) % 7 == 3 || (id - 115) % 7 == 4); // 559h: nur Tueren doppelseitig (Karosserie innen durch 559f-Platten geschlossen)
+    bool eligible474 = !gait388On && d->tCount <= 2*size474 && !egoNoCull526y && !dopp559; // 559h: Tueren ohne Front-Cache (Cache kennt die Rueckseiten-Spiegelung nicht) // 526y: Ego-Pistole ohne Front-Cache (Cache-Liste waere culling-gefiltert)
     bool hit474 = eligible474 && slot474.valid && slot474.id == id &&
         !memcmp(slot474.mt, MT, sizeof MT) && !memcmp(slot474.mv, MV, sizeof MV) &&
         !memcmp(slot474.eye, eye474, sizeof eye474);
@@ -35818,7 +35819,7 @@ static int px474[total474], py474[total474]; // 497-PKTINT: je Vertex einmal
         if (!hit474) {
         const Ps2MeshVert *va = &baseVerts[ia];
         float bdot559 = nx * ((float)va->x - eyeLx) + ny * ((float)va->y - eyeLy) + nz * ((float)va->z - eyeLz);
-        if (bdot559 >= 0.0f && (id >= 115 && id <= 161)) { flip559 = true; nx = -nx; ny = -ny; nz = -nz; }
+        if (bdot559 >= 0.0f && dopp559) { flip559 = true; nx = -nx; ny = -ny; nz = -nz; } // 559h
         if (!egoNoCull526y && !flip559 && nx * ((float)va->x - eyeLx) + ny * ((float)va->y - eyeLy) + nz * ((float)va->z - eyeLz) >= 0.0f) // 526y: Ego-Pistole beidseitig
             continue;
         if (eligible474) front474[slot474.count++] = (unsigned short)ti;
