@@ -35553,7 +35553,7 @@ static void emitCpuMeshFastBody(const CpuMeshInst *m, float vz, bool figTex548) 
             int tierB559 = (m->pair559 >= 0 && m->pair559 < numCpuMeshes) ? cpuMeshes[m->pair559].lodProxy : 0;
             if (tierB559 != 0) return;
         } else if (teil559 == 0) {
-            float near559 = 17.0f;
+            float near559 = 9.0f; // 559p: Nahmodell nur direkt am Auto (Profil-Tor), Mitte traegt 9..25 m
             float mid559 = (kind559 == 6) ? 32.0f : 25.0f;
             if (s_qualityLevel == 1) { near559 *= 0.70f; mid559 *= 0.70f; }
             else if (s_qualityLevel == 2) { near559 *= 0.45f; mid559 *= 0.45f; }
