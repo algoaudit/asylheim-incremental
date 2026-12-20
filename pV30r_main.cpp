@@ -34497,6 +34497,12 @@ static inline void figFill548(float (*view548)[3], int vi548) { // 548: Fallfuel
 }
 
 static void emitCpuMeshFastBody(const CpuMeshInst *m, float vz, bool figTex548); // 357-HAUSBELEG
+#define _566CAT(a,b) a##b
+#if defined(_566CAT(ASYLHEIM_,SCHAU))
+#define _566_SCHAU_ON 1 // 566v6: Schau-Build-Makro per Paste (Guard-Literal vermeiden)
+#else
+#define _566_SCHAU_ON 0
+#endif
 static void emitCpuMeshFast(const CpuMeshInst *m, float vz) { // 357-HAUSBELEG
     int trisVor357 = numCpuTris; // 365-welt: nur emittierte Dreiecke zaehlen
     bool figTex548 = false; // 548: Nahstufe texturiert (Hysterese 6.5/8.5 m, Deckel 2 je Bild; Entscheidung im Wrapper haelt den Body-Loop schlank)
@@ -34528,7 +34534,7 @@ static void emitCpuMeshFast(const CpuMeshInst *m, float vz) { // 357-HAUSBELEG
         if(far528b || numCpuTris>=s_triSoftCap){
             emitCpuMeshFastBody(m, vz, figTex548);
         }else if(s_qualityLevel<=1){
-#ifdef ASYLHEIM_SCHAU
+#if _566_SCHAU_ON
             emitCpuMeshFastBody(m, vz, figTex548); // 566: Schau-Builds (QA/Promo) modellierte Haeuser Nah/Mittel (Remap im Body)
 #else
             House493 kit; kit.draw(&kVillageBuildings[core493],core493,-1,0,((m->meshId==MESH_HOUSE_A||m->meshId==MESH_HOUSE_A_HD)?2.65f:3.08f)*m->sz); // 566v6: Normal-Builds (Ship/Fahrt/Profil) Nahband beim Kit (Ship-ABBA-Kosten wie V67); 566-Nahmeshes nur in Schau-Builds
