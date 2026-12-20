@@ -37327,7 +37327,7 @@ static int vuQueue551(const CpuMeshInst *m, int id, const Ps2MeshDef *d,
     uu[12][0] = 21504.0f; uu[12][1] = 19968.0f;
     uu[13][0] = 255.0f; uu[13][1] = 255.0f; uu[13][2] = 255.0f; uu[13][3] = 255.0f;
     uu[14][0] = 37888.0f; uu[14][1] = 36384.0f; uu[14][2] = 80.0f; uu[14][3] = 1.0f / 60.0f; // 551c: V64-Nebel 80..140 m
-    uu[15][0] = sunK; uu[15][1] = 65535.0f; uu[15][2] = s_gsZScaleCur * (1.0f / 16.0f); uu[15][3] = 1.0f; // Z vor FTOI4 /16 (s. o.)
+    uu[15][0] = sunK; uu[15][1] = 65535.0f; uu[15][2] = s_gsZScaleCur; uu[15][3] = 1.0f; // 551e: XYZF2-Z liegt in Bit 68..91 -> FTOI4 (x16) passt ohne /16
     uu[16][0] = 1.0f; uu[16][1] = 1.0f; uu[16][2] = 1.0f; uu[16][3] = 1.0f;
     uu[17][0] = 0.5f; uu[17][1] = 0.5f; uu[17][2] = 0.5f; uu[17][3] = 0.5f;
     uu[18][3] = 128.0f;

@@ -1,4 +1,4 @@
-/* vu551c microcode bytes, assembled with dvp-as from vu551c.dsm (551c:
+/* vu551 microcode bytes, assembled with dvp-as from vu551e.dsm (551e:
    inputs pos/col/nrm/uv at 0x70/0xB8/0x100/0x330, double output
    buffer 0x150/0x250 by persistent vi15 toggle, real STQ and
    backface keep active). Own code written for this game
@@ -6,7 +6,7 @@
    librw/src/ps2/vu1); no librw code copied. */
 #ifndef FEAT_551_VU1_H
 #define FEAT_551_VU1_H
-static const unsigned int vu1551_bin[412] __attribute__((aligned(16))) = {
+static const unsigned int vu1551_bin[416] __attribute__((aligned(16))) = {
     0x090A03F5u,0x000002FFu,0x10020070u,0x000002FFu,
     0x100300B8u,0x000002FFu,0x10040100u,0x000002FFu,
     0x10100001u,0x000002FFu,0x80107BF0u,0x000002FFu,
@@ -15,7 +15,7 @@ static const unsigned int vu1551_bin[412] __attribute__((aligned(16))) = {
     0x80118C70u,0x000002FFu,0x80118C70u,0x000002FFu,
     0x80118C70u,0x000002FFu,0x80118C70u,0x000002FFu,
     0x80118C70u,0x000002FFu,0x80118C70u,0x000002FFu,
-    0x80115AF5u,0x000002FFu,0x800B0330u,0x000002FFu,
+    0x80115AF0u,0x000002FFu,0x800B0330u,0x000002FFu,
     0x10055801u,0x000002FFu,0x10080330u,0x000002FFu,
     0x800001B0u,0x000002FFu,0x80000270u,0x000002FFu,
     0x100E0003u,0x000002FFu,0x01F403E0u,0x000002FFu,
@@ -32,8 +32,8 @@ static const unsigned int vu1551_bin[412] __attribute__((aligned(16))) = {
     0x8000033Cu,0x000002FFu,0x8000033Cu,0x000002FFu,
     0x03EB0800u,0x000002FFu,0x01EB2000u,0x000002FFu,
     0x8000033Cu,0x000002FFu,0x8000033Cu,0x000002FFu,
-    0x8000033Cu,0x01FA59BCu,0x8000033Cu,0x01FB58BDu,
-    0x8000033Cu,0x01FC58CAu,0x01EA1000u,0x000002FFu,
+    0x8000033Cu,0x01EBD1BCu,0x8000033Cu,0x01EBD8BDu,
+    0x8000033Cu,0x01EBE0CAu,0x01EA1000u,0x000002FFu,
     0x8000033Cu,0x000002FFu,0x8000033Cu,0x000002FFu,
     0x8000033Cu,0x01EAB9BFu,0x8000033Cu,0x01EAA0BCu,
     0x8000033Cu,0x01EAA8BDu,0x8000033Cu,0x01EAB08Au,
@@ -74,7 +74,7 @@ static const unsigned int vu1551_bin[412] __attribute__((aligned(16))) = {
     0x8000033Cu,0x01F10868u,0x8000033Cu,0x01F2086Au,
     0x8000033Cu,0x01E80AECu,0x8000033Cu,0x01EB59FDu,
     0x8000033Cu,0x01E80B28u,0x8000033Cu,0x01EB632Cu,
-    0x8000033Cu,0x01F2632Au,0x8000033Cu,0x004C4A43u,
+    0x8000033Cu,0x01F2632Au,0x8000033Cu,0x004C4A42u,
     0x8000033Cu,0x01E9497Du,0x8000033Cu,0x000002FFu,
     0x8000033Cu,0x000002FFu,0x8000033Cu,0x000002FFu,
     0x03E54802u,0x000002FFu,0x8000033Cu,0x01FE29AAu,
@@ -110,6 +110,7 @@ static const unsigned int vu1551_bin[412] __attribute__((aligned(16))) = {
     0x800D39F5u,0x000002FFu,0x0B076000u,0x000002FFu,
     0x50060002u,0x000002FFu,0x8000033Cu,0x000002FFu,
     0x800066FCu,0x000002FFu,0x8000033Cu,0x400002FFu,
+    0x8000033Cu,0x000002FFu,0x00000000u,0x00000000u,
 };
 #define VU1551_MAIN_QUAD 0 /* MSCAL entry: main ist micro quad 0 */
 #endif

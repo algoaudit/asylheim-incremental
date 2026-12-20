@@ -1,0 +1,257 @@
+; vu551c.dsm - VU1 transform for static opaque prelit meshes (CAR2 nah/mid).
+; Own code for this game, packet pattern after librw ps2 vu1 (MIT):
+; resident microcode, uniforms in micro memory, XGICK to PATH1.
+; Input per batch (VIF1 unpack): pos V4-16, col V4-16, nrm V4-16, uv V4-16,
+; each 3 verts per triangle, soup order. Output: PACKED GIFtag
+; (PRE=1, PRIM=triangle+Gouraud(+TME je Batch), NREG=3 STQ/RGBAQ/XYZF2).
+; STQ wird immer echt gerechnet (s*q,t*q,q); bei flachen Batches (TME=0)
+; ignoriert die GS den STQ-Inhalt. Backface-Cull zweiglos ueber den
+; Keep-Faktor (0 = Punkt in Bildmitte, degeneriert). Kein Clipping:
+; die EE-Seite behaelt Instanzen, deren Kugel Near-/Guard-Ebenen
+; schneidet, auf dem CPU-Pfad. Z16 aus miscA.z (EE verlangt Bias 0).
+; Uniforms bei 0x3E0 (32 Quads, je Instanz von der EE geschrieben):
+;  +0 M0 +1 M1 +2 M2 +3 MT +4 posScale +5 posOff
+;  +6 N0 +7 N1 +8 N2 +9 sunView/dayAmb +10 colScale +11 horizon
+;  +12 guardLim +13 c255 +14 fogC(cx,cy,fogStart,1/fogSpan) +15 miscA
+;  +16 ones +17 half +18 alphaVec +19 c65535 +20 gifTag +21 ctrl
+; miscA = (sunK, 65535, zScale, 1); EE-Zeilen tragen MV-Zeile 2 in .w,
+; damit viewPos.w = vz fuer DIV. ctrl.x = nTri. EE-gifTag-Vorlage hat
+; NLOOP=0/EOP=1; VU patcht NLOOP+EOP vor XGICK.
+
+.equ INPOS,	0x070
+.equ INCOL,	0x0B8
+.equ INNRM,	0x100
+.equ OUTBUF,	0x150
+.equ INUV,	0x330
+.equ CTRL,	0x3F5
+
+.balign 16,0
+.global vu1551
+vu1551:
+.vu
+main:
+	nop				ilw.x vi10,CTRL(vi00)	; nTri
+	nop				iaddiu vi02,vi00,INPOS
+	nop				iaddiu vi03,vi00,INCOL
+	nop				iaddiu vi04,vi00,INNRM
+; 551b: Doppelpuffer - vi15 bleibt ueber MSCAL-Laeufe erhalten (0/1)
+	nop				iaddiu vi16,vi00,1
+	nop				iadd vi15,vi15,vi16
+	nop				iand vi15,vi15,vi16
+	nop				iaddiu vi11,vi00,OUTBUF
+	nop				iadd vi17,vi15,vi15
+	nop				iadd vi17,vi17,vi17
+	nop				iadd vi17,vi17,vi17
+	nop				iadd vi17,vi17,vi17
+	nop				iadd vi17,vi17,vi17
+	nop				iadd vi17,vi17,vi17
+	nop				iadd vi17,vi17,vi17
+	nop				iadd vi17,vi17,vi17
+	nop				iadd vi11,vi11,vi17	; 551e: OUTBUF + (toggle<<8) = 0x150/0x250 (ior blieb 0x150)
+	nop				iadd vi12,vi00,vi11	; tag ptr
+	nop				iaddiu vi05,vi11,1	; out ptr
+	nop				iaddiu vi08,vi00,INUV
+	nop				iadd vi06,vi00,vi00	; emitted = 0 (all tris emitted, culled collapse)
+	nop				iadd vi09,vi00,vi00	; tri idx = 0
+	nop				iaddiu vi14,vi00,3	; const 3
+	nop				lq vf20,0x3E0(vi00)	; M0
+	nop				lq vf21,0x3E1(vi00)	; M1
+	nop				lq vf22,0x3E2(vi00)	; M2
+	nop				lq vf23,0x3E3(vi00)	; MT
+	nop				lq vf24,0x3E4(vi00)	; posScale
+	nop				lq vf25,0x3E5(vi00)	; posOff
+	nop				lq vf26,0x3E6(vi00)	; N0
+	nop				lq vf27,0x3E7(vi00)	; N1
+	nop				lq vf28,0x3E8(vi00)	; N2
+	nop				lq vf29,0x3E9(vi00)	; sun view + dayAmb
+	nop				lq vf30,0x3EA(vi00)	; colScale (RGB scale/255)
+	nop				lq vf31,0x3EB(vi00)	; horizon colour
+	nop				lq vf13,0x3EC(vi00)	; guardLim (unused spare)
+	nop				lq vf14,0x3ED(vi00)	; 255 vec
+	nop				lq vf15,0x3EE(vi00)	; fogGuardC
+	nop				lq vf16,0x3EF(vi00)	; miscA
+	nop				lq vf17,0x3F0(vi00)	; ones
+	nop				lq vf18,0x3F1(vi00)	; half
+	nop				lq vf19,0x3F2(vi00)	; alpha vec (0,0,0,128)
+	nop				lq vf08,0x3F3(vi00)	; 65535 vec
+	nop				lq vf01,0x3F4(vi00)	; gifTag template
+	nop				nop			; Ladelatenz
+	nop				nop
+	nop				sq vf01,0(vi11)		; store at outBuf+0
+
+triLoop:
+	nop				lq vf11,0(vi04)		; n0
+	nop				nop			; Ladelatenz
+	nop				nop
+	mulax acc,vf26,vf11	nop			; 551e: Spalte N0 * n.x (wie Position M0 * pos.x)
+	madday acc,vf27,vf11	nop
+	maddz vf03,vf28,vf11	nop			; vf03 = nView
+	nop				lq vf10,0(vi02)		; posA
+	nop				nop			; Ladelatenz
+	nop				nop
+	mulaw acc,vf23,vf10	nop			; acc = MT * pos.w (1)
+	maddax acc,vf20,vf10	nop
+	madday acc,vf21,vf10	nop
+	maddz vf02,vf22,vf10	nop			; vf02 = viewPosA
+	mul vf01,vf03,vf02	nop			; dot(nView,posA) componentwise
+	addy.x vf01,vf01,vf01	nop
+	addz.x vf01,vf01,vf01	nop			; vf01.x = dot
+	nop				lq vf05,0(vi03)		; colA
+	; keep01 in vf12.x = clamp01(max0(-dot)*65535) (branchless cull)
+	sub vf12,vf00,vf01	nop			; x = -dot
+	abs vf01,vf12		nop			; |x|
+	add vf12,vf12,vf01	nop
+	mul vf12,vf12,vf18	nop			; max0(-dot) in .x
+	mul vf12,vf12,vf08	nop			; *65535
+	sub vf10,vf12,vf17	nop			; a-1 (vf10 posA dead)
+	abs vf10,vf10		nop
+	add vf12,vf12,vf17	nop			; a+1
+	sub vf12,vf12,vf10	nop
+	mul vf12,vf12,vf18	nop			; keep01 in .x
+	; shade vec in vf04 (nd from vf03 nView)
+	mul vf01,vf03,vf29	nop
+	addy.x vf01,vf01,vf01	nop
+	addz.x vf01,vf01,vf01	nop			; vf01.x = nd
+	abs vf10,vf01		nop
+	add vf10,vf10,vf01	nop
+	mul vf10,vf10,vf18	nop			; .x = max0(nd)
+	mulax acc,vf17,vf10	nop			; broadcast ones*max0
+	maddz vf04,vf00,vf00	nop			; vf04 = acc
+	mulax acc,vf04,vf16	nop			; * sunK (miscA.x)
+	maddz vf04,vf00,vf00	nop			; vf04 = acc
+	mulaw acc,vf17,vf29	nop			; ones * dayAmb
+	maddaw acc,vf04,vf17	nop			; acc += vf04*1
+	maddz vf04,vf00,vf00	nop			; shade vec ready
+	; keepVec broadcast into vf03 (nView dead now)
+	mulax acc,vf17,vf12	nop			; keepVec = ones * vf12.x (Broadcast)
+	maddz vf03,vf00,vf00	nop			; vf03 = keepVec
+vertHead:
+	nop				iaddiu vi13,vi00,3
+	nop				b vertLoop
+	nop				nop
+
+vertLoop:
+	nop				ibne vi13,vi14,loadVert
+	nop				nop			; delay
+	nop				b processVert
+	nop				nop
+loadVert:
+	nop				lq vf10,0(vi02)
+	nop				lq vf05,0(vi03)
+	nop				nop
+	mulaw acc,vf23,vf10	nop
+	maddax acc,vf20,vf10	nop
+	madday acc,vf21,vf10	nop
+	maddz vf02,vf22,vf10	nop
+processVert:
+	nop				div q,vf17w,vf02z	; q = 1/vz
+	nop				lq vf10,0(vi08)
+	nop				nop
+	nop				nop			; DIV-Latenz (Beispiel: 14 Quads bis mulq)
+	nop				nop			; DIV-Latenz (Beispiel: 14 Quads bis mulq)
+	nop				nop			; DIV-Latenz (Beispiel: 14 Quads bis mulq)
+	nop				nop			; DIV-Latenz (Beispiel: 14 Quads bis mulq)
+	nop				nop			; DIV-Latenz (Beispiel: 14 Quads bis mulq)
+	nop				nop			; DIV-Latenz (Beispiel: 14 Quads bis mulq)
+	nop				nop			; DIV-Latenz (Beispiel: 14 Quads bis mulq)
+	nop				nop			; DIV-Latenz (Beispiel: 14 Quads bis mulq)
+	nop				nop			; DIV-Latenz (Beispiel: 14 Quads bis mulq)
+	nop				nop			; DIV-Latenz (Beispiel: 14 Quads bis mulq)
+	nop				nop			; DIV-Latenz (Beispiel: 14 Quads bis mulq)
+	mulq vf07,vf02,q	nop			; t = view*q
+	mul vf07,vf07,vf03	nop			; * keepVec
+	mulq vf10,vf10,q	nop			; s*q, t*q (uv in .x/.y, .z/.w = 0)
+	mulq vf11,vf17,q	nop			; qvec = (q,q,q,q)
+	addw.z vf10,vf10,vf11	nop			; STQ.z = q
+	mul vf09,vf24,vf07	nop			; posScale*t
+	add vf09,vf09,vf25	nop			; xf,yf in .x,.y (.z=0,.w=0)
+	; Z clamp in vf12 (.z valid): max(z,1), min(z,65535); zScale in miscA.z
+	mulq vf12,vf16,q	nop
+	sub vf01,vf12,vf17	nop
+	abs vf01,vf01		nop
+	add vf01,vf01,vf12	nop
+	add vf01,vf01,vf17	nop
+	mul vf01,vf01,vf18	nop			; max(z,1)
+	sub vf11,vf01,vf08	nop			; a-65535
+	abs vf11,vf11		nop
+	add vf12,vf01,vf08	nop
+	sub vf12,vf12,vf11	nop
+	mul vf12,vf12,vf18	nop			; clamped Z in vf12.z
+	addz.z vf09,vf09,vf12	nop			; 551e: Z aus vf12.z (vorher addw = geklemmtes q = 1)
+	ftoi4 vf09,vf09	nop			; FTOI-Latenz vor SQ (librw-Abstand)
+	nop				nop
+	nop				nop
+	nop				nop
+	nop				sq vf09,2(vi05)		; XYZF2 quad (nach STQ,RGBA)
+	; colour: colIn * colScale * shade, clamp 0..255
+	mul vf06,vf05,vf30	nop
+	mul vf06,vf06,vf04	nop
+	abs vf01,vf06		nop
+	add vf01,vf01,vf06	nop
+	mul vf01,vf01,vf18	nop			; max0
+	sub vf11,vf01,vf14	nop
+	abs vf11,vf11		nop
+	add vf06,vf01,vf14	nop
+	sub vf06,vf06,vf11	nop
+	mul vf06,vf06,vf18	nop			; clamped rgb in vf06
+	; fog smoothstep 125..210 m -> vf07 (all elems same)
+	mulaz acc,vf17,vf02	nop			; acc = ones*vz
+	maddz vf07,vf00,vf00	nop
+	sub vf07,vf07,vf15	nop			; vz-fogStart in .z (fogC.z)
+	mulax acc,vf17,vf07	nop			; ones * vf07.z
+	maddz vf07,vf00,vf00	nop
+	mulaw acc,vf07,vf15	nop			; *vf15.w (1/fogSpan)
+	maddz vf07,vf00,vf00	nop
+	abs vf01,vf07		nop
+	add vf01,vf01,vf07	nop
+	mul vf01,vf01,vf18	nop			; max0
+	sub vf11,vf01,vf17	nop
+	abs vf11,vf11		nop
+	add vf07,vf01,vf17	nop
+	sub vf07,vf07,vf11	nop
+	mul vf07,vf07,vf18	nop			; clamp01
+	mul vf01,vf07,vf07	nop			; hz^2
+	add vf11,vf07,vf07	nop			; 2hz
+	add vf12,vf17,vf17	nop			; 2
+	add vf12,vf12,vf17	nop			; 3
+	sub vf11,vf12,vf11	nop			; 3-2hz
+	mul vf07,vf01,vf11	nop			; smoothstep
+	sub vf01,vf17,vf07	nop			; 1-hz
+	mul vf06,vf06,vf01	nop
+	mul vf11,vf31,vf07	nop			; hor*hz
+	add vf06,vf06,vf11	nop
+	add vf06,vf06,vf19	nop			; alpha 128
+	ftoi0 vf12,vf06	nop			; FTOI-Latenz vor SQ
+	nop				nop
+	nop				nop
+	nop				nop
+	nop				sq vf12,1(vi05)		; RGBAQ quad
+	nop				sq vf10,0(vi05)		; STQ (s*q,t*q,q)
+	nop				iaddiu vi05,vi05,3
+	nop				iaddiu vi02,vi02,1
+	nop				iaddiu vi03,vi03,1
+	nop				iaddiu vi04,vi04,1
+	nop				iaddiu vi08,vi08,1
+	nop				iaddiu vi13,vi13,-1
+	nop				ibne vi13,vi00,vertLoop
+	nop				nop			; delay
+	nop				iaddiu vi06,vi06,1	; tri count (all emitted)
+triDone:
+	nop				iaddiu vi09,vi09,1
+	nop				ibne vi09,vi10,triLoop
+	nop				nop			; delay
+
+done:
+	nop				iadd vi07,vi06,vi06
+	nop				iadd vi07,vi07,vi06	; NLOOP = tris*3 = vertices (NREG=3)
+	nop				ilw.x vi13,0(vi12)	; Tag-Vorlage (NREG/PRE/EOP)
+	nop				nop
+	nop				nop
+	nop				ior vi07,vi07,vi13	; NLOOP|Vorlage
+	nop				isw.x vi07,0(vi12)
+	nop				ibeq vi06,vi00,ende
+	nop				nop			; delay
+	nop				xgkick vi12
+ende:
+	nop[e]				nop
+	nop				nop			; 551e: Delay-Slot nach E-Bit
