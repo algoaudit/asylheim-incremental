@@ -11332,16 +11332,16 @@ static bool movable489(int mesh) {
 }
 // ---- 509 Fahrzeugmodelle: Typ-Tabellen (CC0-Modelle, s. LIZENZEN.md) ----
 struct Car509Dim {
-    float len, wid, hgt, axleF, axleR, trackH, wheelR, hingeYL, hingeYR, headZ, cabFrac, cabOff;
+    float len, wid, hgt, axleF, axleR, trackH, wheelR, hingeYL, hingeYR, headZ, cabFrac, cabOff; // 559f: hingeY = Tuer-Vorderkante aus Schnitt 559f (Tuer-Ursprung)
 };
 static const Car509Dim kCar509Dim[8] = {
-    {4.501f, 1.776f, 1.398f, 1.343f, -1.154f, 0.776f, 0.306f, 1.579f, 1.491f, 0.375f, 0.48f, -0.04f},
-    {4.098f, 1.880f, 1.704f, 1.233f, -1.385f, 0.818f, 0.320f, 1.449f, 1.369f, 0.831f, 0.50f, -0.02f},
-    {4.934f, 2.184f, 1.908f, 1.389f, -1.471f, 0.944f, 0.330f, 1.284f, 1.303f, 0.643f, 0.34f, 0.12f},
-    {4.590f, 2.118f, 1.794f, 1.316f, -1.468f, 0.902f, 0.312f, 1.925f, 1.925f, 0.569f, 0.48f, -0.02f},
-    {4.596f, 2.076f, 1.884f, 1.375f, -1.297f, 0.896f, 0.315f, 1.387f, 1.483f, 0.568f, 0.52f, -0.04f},
-    {5.033f, 2.040f, 2.712f, 1.448f, -1.275f, 0.884f, 0.321f, 1.056f, 1.056f, 0.717f, 0.36f, 0.10f},
-    {4.841f, 2.292f, 2.430f, 1.552f, -1.605f, 1.028f, 0.321f, 1.369f, 1.626f, 0.858f, 0.36f, 0.12f},
+    {4.501f, 1.776f, 1.398f, 1.343f, -1.154f, 0.776f, 0.306f, 0.907f, 0.907f, 0.375f, 0.48f, -0.04f},
+    {4.098f, 1.880f, 1.704f, 1.233f, -1.385f, 0.818f, 0.320f, 0.783f, 0.783f, 0.831f, 0.50f, -0.02f},
+    {4.934f, 2.184f, 1.908f, 1.389f, -1.471f, 0.944f, 0.330f, 0.929f, 0.929f, 0.643f, 0.34f, 0.12f},
+    {4.590f, 2.118f, 1.794f, 1.316f, -1.468f, 0.902f, 0.312f, 0.874f, 0.874f, 0.569f, 0.48f, -0.02f},
+    {4.596f, 2.076f, 1.884f, 1.375f, -1.297f, 0.896f, 0.315f, 0.930f, 0.930f, 0.568f, 0.52f, -0.04f},
+    {5.033f, 2.040f, 2.712f, 1.448f, -1.275f, 0.884f, 0.321f, 1.175f, 1.175f, 0.717f, 0.36f, 0.10f},
+    {4.841f, 2.292f, 2.430f, 1.552f, -1.605f, 1.028f, 0.321f, 1.101f, 1.101f, 0.858f, 0.36f, 0.12f},
     {4.10f, 2.08f, 1.62f, 1.19f, -1.35f, 0.73f, 0.28f, 1.45f, 1.37f, 0.62f, 0.50f, -0.02f}};
 static const int kCar509Mesh[8] = {115, 122, 129, 136, 143, 150, 155, MESH_CAR568}; // 568
 static const int kWheel509Mesh[8] = {MESH_WHEEL2_B, MESH_WHEEL2_A, MESH_WHEEL2_C, MESH_WHEEL2_B,
