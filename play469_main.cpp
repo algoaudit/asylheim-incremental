@@ -1774,7 +1774,7 @@ static bool shape482(int slot,Shape482 &w) {
         case MESH_STREET_LAMP: case MESH_LAMP568: case MESH_LAMP568_MID: w.hx=w.hy=0.13f; return true; // 568
         case MESH_TREE_OAK: case MESH_TREE_PINE: case MESH_TREE_OAK_HD: case MESH_TREE_PINE_HD:
             w.hx=w.hy=0.30f; return true;
-        case MESH_HOUSE_A: case MESH_HOUSE_A_HD: w.hx=3.75f; w.hy=2.83f; break;
+        case MESH_HOUSE_A: case MESH_HOUSE_A_HD: case MESH_HOUSE_C_HD: w.hx=3.75f; w.hy=2.83f; break;
         case MESH_HOUSE_B: case MESH_HOUSE_B_HD: w.hx=3.60f; w.hy=2.36f; break;
         case MESH_BARN: w.hx=6.15f; w.hy=3.45f; break;
         case MESH_SILO: w.hx=w.hy=1.65f; break;
@@ -11957,10 +11957,10 @@ static void addHouseDetail(const VillageBuilding *b, int hm, float mw, float md,
     float sx = b->w / mw, sy = b->d / md;
     float dir = b->tuerNord ? 1.0f : -1.0f;
     float flip = b->tuerNord ? 1.0f : -1.0f;
-    float doorOffX = (hm == MESH_HOUSE_A || hm == MESH_HOUSE_A_HD) ? 0.85f : 2.2f;
-    float doorOffY = (hm == MESH_HOUSE_A || hm == MESH_HOUSE_A_HD) ? 2.60f : 2.05f;
-    float chimOffX = (hm == MESH_HOUSE_A || hm == MESH_HOUSE_A_HD) ? 2.2f : -2.4f;
-    float chimTopZ = ((hm == MESH_HOUSE_A || hm == MESH_HOUSE_A_HD) ? 4.81f : 4.51f) * hsz; // Schornstein in neuer Vertikalskalierung
+    float doorOffX = (hm == MESH_HOUSE_A || hm == MESH_HOUSE_A_HD || hm == MESH_HOUSE_C_HD) ? 0.85f : 2.2f;
+    float doorOffY = (hm == MESH_HOUSE_A || hm == MESH_HOUSE_A_HD || hm == MESH_HOUSE_C_HD) ? 2.60f : 2.05f;
+    float chimOffX = (hm == MESH_HOUSE_C_HD) ? 0.0f : ((hm == MESH_HOUSE_A || hm == MESH_HOUSE_A_HD) ? 2.2f : -2.4f); // 566f: C-Schornstein x=0
+    float chimTopZ = ((hm == MESH_HOUSE_A || hm == MESH_HOUSE_A_HD || hm == MESH_HOUSE_C_HD) ? 4.81f : 4.51f) * hsz; // Schornstein in neuer Vertikalskalierung
     float dx2 = b->x + flip * doorOffX * sx;
     float fy2 = b->y + dir * doorOffY * sy;
     RGBA roofD = makeColor(120, 74, 58), stone = makeColor(150, 146, 136);
@@ -12652,16 +12652,16 @@ static void buildVillageBuilding(const VillageBuilding *b) {
         if (!strcmp(b->id, "feuerwehr")) { buildFeuerwehr522d4(b); return; } // 522d4: Tore/Schild am KSK-Haus HES-05
         if (!strcmp(b->id, "sportheim")) { buildSport522d3(b); return; } // 522d3: Spielfeld HES-12 + Sportheim
         static int houseIdx = 0;
-        int hm = (houseIdx++ % 2 == 0) ? MESH_HOUSE_A_HD : MESH_HOUSE_B_HD; // R15 HD-Hauser
-        float mw = (hm == MESH_HOUSE_A || hm == MESH_HOUSE_A_HD) ? 7.5f : 7.19f;
-        float md = (hm == MESH_HOUSE_A || hm == MESH_HOUSE_A_HD) ? 5.66f : 4.18f;
+        int hmPar566f = houseIdx++; int hm = (s_curHouse357 % 3 == 0) ? MESH_HOUSE_C_HD : ((hmPar566f % 2 == 0) ? MESH_HOUSE_A_HD : MESH_HOUSE_B_HD); // 566f: Kit-Walmdach (seed%3==0) Typ C, sonst V68-Paritaet
+        float mw = (hm == MESH_HOUSE_A || hm == MESH_HOUSE_A_HD || hm == MESH_HOUSE_C_HD) ? 7.5f : 7.19f;
+        float md = (hm == MESH_HOUSE_A || hm == MESH_HOUSE_A_HD || hm == MESH_HOUSE_C_HD) ? 5.66f : 4.18f;
         float hyaw = b->tuerNord ? 0.0f : 3.14159265f;
         int tr = 64 + (b->wr >> 1), tg = 64 + (b->wg >> 1), tb = 64 + (b->wb >> 1);
         // 523 MASSSTAB: A ist nativ in Metern gebaut (Vordach 2,54 nativ) -> uniform zum Grundriss;
         // B ist nativ vertikal gestaucht -> Traufe/First auf LoD2 (5,9/8,2 m). Vorher A 1,90 / B 2,05 (Tuer ~4 m).
-        float hsz523 = (hm == MESH_HOUSE_A || hm == MESH_HOUSE_A_HD) ? (w / mw) : 1.82f;
+        float hsz523 = (hm == MESH_HOUSE_A || hm == MESH_HOUSE_A_HD || hm == MESH_HOUSE_C_HD) ? (w / mw) : 1.82f;
         if (hsz523 < 1.0f) hsz523 = 1.0f;
-        if ((hm == MESH_HOUSE_A || hm == MESH_HOUSE_A_HD) && hsz523 > 1.20f) hsz523 = 1.20f;
+        if ((hm == MESH_HOUSE_A || hm == MESH_HOUSE_A_HD || hm == MESH_HOUSE_C_HD) && hsz523 > 1.20f) hsz523 = 1.20f;
         float hsz = hsz523; // 523 MASSSTAB: A uniform w/mw, B 1,82 (Kit folgt ueber hOverride in emitCpuMeshFast)
         hausBelegInitTables357(); // 357-HAUSBELEG
         int hMesh357 = addMeshInst(hm, x, y, 0.0f, hyaw, w / mw, d / md, hsz, tr, tg, tb, 100.0f); // 357-HAUSBELEG
@@ -12677,7 +12677,7 @@ static void buildVillageBuilding(const VillageBuilding *b) {
             {
                 static const float kWinA[3][2] = {{-2.4f, 1.55f}, {-0.9f, 1.55f}, {2.3f, 1.55f}};
                 static const float kWinB[5][2] = {{-2.2f, 1.05f}, {-2.2f, 2.35f}, {0.4f, 2.35f}, {2.2f, 2.35f}, {0.4f, 1.05f}};
-                bool hA = (hm == MESH_HOUSE_A || hm == MESH_HOUSE_A_HD);
+                bool hA = (hm == MESH_HOUSE_A || hm == MESH_HOUSE_A_HD || hm == MESH_HOUSE_C_HD);
                 float sxG = w / (hA ? 7.5f : 7.19f), syG = d / (hA ? 5.66f : 4.18f);
                 float fyG = y + (b->tuerNord ? 1.0f : -1.0f) *
                             (((hA ? 2.60f : 2.05f) - 0.11f) * syG);
@@ -31177,8 +31177,8 @@ static bool boxIsBuildingSilhouette(const CpuBox *b) {
 // Vollmodell-Dreieck.
 static bool meshIsBuildingSilhouette(int id) {
     return id == MESH_HOUSE_A || id == MESH_HOUSE_B
-        || id == MESH_HOUSE_A_HD || id == MESH_HOUSE_B_HD
-        || id == MESH_HOUSE566_A || id == MESH_HOUSE566_A_MID || id == MESH_HOUSE566_B || id == MESH_HOUSE566_B_MID
+        || id == MESH_HOUSE_A_HD || id == MESH_HOUSE_B_HD || id == MESH_HOUSE_C_HD
+        || id == MESH_HOUSE566_A || id == MESH_HOUSE566_A_MID || id == MESH_HOUSE566_B || id == MESH_HOUSE566_B_MID || id == MESH_HOUSE566_C || id == MESH_HOUSE566_C_MID
         || id == MESH_BARN || id == MESH_SILO; // 566
 }
 static float viewEye[3], viewFwd[3], viewRight[3], viewUp[3];
@@ -33442,7 +33442,7 @@ static float meshEffMaxDist(const CpuMeshInst *m, float r) {
     // frueher auslaufen (sie sind im Nebel kaum zu erkennen).
     int id = m->meshId;
     float cap = m->maxDist;
-    if (id == MESH_HOUSE_A || id == MESH_HOUSE_B || id == MESH_HOUSE_A_HD || id == MESH_HOUSE_B_HD || id == MESH_BARN || id == MESH_SILO) return kCullZ; // 510e: Hauptpfad bleibt 224 m; Fernhaeuser eigener Durchlauf (emitFarHouses510e)
+    if (id == MESH_HOUSE_A || id == MESH_HOUSE_B || id == MESH_HOUSE_A_HD || id == MESH_HOUSE_B_HD || id == MESH_HOUSE_C_HD || id == MESH_BARN || id == MESH_SILO) return kCullZ; // 510e: Hauptpfad bleibt 224 m; Fernhaeuser eigener Durchlauf (emitFarHouses510e)
     if (id == MESH_TREE_OAK || id == MESH_TREE_PINE || id == MESH_TREE_OAK_HD || id == MESH_TREE_PINE_HD) return kCullZ; // 475: Kronen bis hinter den Vollnebel
     if (id == MESH_CAR_SEDAN || id == MESH_CAR_VAN || id == MESH_CAR_POLICE || id == MESH_CAR_HATCH || id == MESH_CAR_SEDAN_HD || id == MESH_CAR_VAN_HD || id == MESH_CAR_POLICE_HD || id == MESH_CAR_HATCH_HD || id == MESH_TRACTOR || id == MESH_TRAILER) return kCullZ; // 558a (Vorlage Parallel-Linie)
     if ((id >= MESH_CAR2_KLEIN && id <= MESH_DOOR2_BW_R) || (id >= MESH_CAR2_KLEIN_MID && id <= MESH_CAR2_BW_MID) || (id >= MESH_DOOR2_LIMO_L_PARK && id <= MESH_DOOR2_BW_R_PARK)) return kCullZ; // 558a: Tueren laufen wie der Koerper bis zur Fernkante (Vorlage)
@@ -34641,7 +34641,7 @@ static void emitMeshProxyLodImpl(const CpuMeshInst *m) {
     float tintG = m->tg ? (float)m->tg / 128.0f : 1.0f;
     float tintB = m->tb ? (float)m->tb / 128.0f : 1.0f;
     int id = m->meshId;
-    if (id == MESH_HOUSE_A || id == MESH_HOUSE_B || id == MESH_HOUSE_A_HD || id == MESH_HOUSE_B_HD) {
+    if (id == MESH_HOUSE_A || id == MESH_HOUSE_B || id == MESH_HOUSE_A_HD || id == MESH_HOUSE_B_HD || id == MESH_HOUSE_C_HD) {
         // 389-ferne: texturierte Wandbox + Giebelprisma + Fensterquads
         // (Helfer 389-FERNE oben). Masse aus den echten Meshes,
         // ueberall leicht INSIDE (Unterlage unter dem Vollmesh).
@@ -34651,7 +34651,7 @@ static void emitMeshProxyLodImpl(const CpuMeshInst *m) {
             hxW = 3.73f; hyW = 3.02f; wallTop = 2.50f;
             eaveX = 3.74f; ridgeZ = 5.02f;
             wallTex = TEX_PLASTER; roofTex = TEX_ROOF; roofR = 96; roofG = 94; roofB = 92;
-        } else if (id == MESH_HOUSE_A_HD) { // 475-fernsicht: echte Masse (7,50 m, First 4,81) minus ~7 cm
+        } else if (id == MESH_HOUSE_A_HD || id == MESH_HOUSE_C_HD) { // 475-fernsicht: echte Masse (7,50 m, First 4,81) minus ~7 cm // 566f: Typ C wie A_HD
             hxW = 3.68f; hyW = 2.98f; wallTop = 2.65f;
             eaveX = 3.69f; ridgeZ = 4.74f;
             wallTex = TEX_PLASTER; roofTex = TEX_ROOF; roofR = 96; roofG = 94; roofB = 92;
@@ -34839,11 +34839,11 @@ static void emitCpuMeshFast(const CpuMeshInst *m, float vz) { // 357-HAUSBELEG
 #if _566_SCHAU_ON
             emitCpuMeshFastBody(m, vz, figTex548); // 566: Schau-Builds (QA/Promo) modellierte Haeuser Nah/Mittel (Remap im Body)
 #else
-            House493 kit; kit.draw(&kVillageBuildings[core493],core493,-1,0,((m->meshId==MESH_HOUSE_A||m->meshId==MESH_HOUSE_A_HD)?2.65f:3.08f)*m->sz); // 566v6: Normal-Builds (Ship/Fahrt/Profil) Nahband beim Kit (Ship-ABBA-Kosten wie V67); 566-Nahmeshes nur in Schau-Builds
+            House493 kit; kit.draw(&kVillageBuildings[core493],core493,-1,0,((m->meshId==MESH_HOUSE_A||m->meshId==MESH_HOUSE_A_HD||m->meshId==MESH_HOUSE_C_HD)?2.65f:3.08f)*m->sz); // 566v6: Normal-Builds (Ship/Fahrt/Profil) Nahband beim Kit (Ship-ABBA-Kosten wie V67); 566-Nahmeshes nur in Schau-Builds
             if(droppedCpuTris!=lost505m){ numCpuTris=begin505m; droppedCpuTris=lost505m; emitCpuMeshFastBody(m, vz, figTex548); }
 #endif
         }else{
-            House493 kit; kit.draw(&kVillageBuildings[core493],core493,-1,0,((m->meshId==MESH_HOUSE_A||m->meshId==MESH_HOUSE_A_HD)?2.65f:3.08f)*m->sz); // 523-A1: Kit-Wandhoehe wie Mesh/Proxy
+            House493 kit; kit.draw(&kVillageBuildings[core493],core493,-1,0,((m->meshId==MESH_HOUSE_A||m->meshId==MESH_HOUSE_A_HD||m->meshId==MESH_HOUSE_C_HD)?2.65f:3.08f)*m->sz); // 523-A1: Kit-Wandhoehe wie Mesh/Proxy
             if(droppedCpuTris!=lost505m){ numCpuTris=begin505m; droppedCpuTris=lost505m; emitCpuMeshFastBody(m, vz, figTex548); } // 475: keine Teilfassade (V22 505-F3)
         }
     }else if((unsigned int)m>=(unsigned int)(cpuMeshes+PAK_MESH_WIN_START) && s_meshHouse[m-cpuMeshes]>=0 &&
@@ -35789,7 +35789,7 @@ static void emitCpuMeshFastBody(const CpuMeshInst *m, float vz, bool figTex548) 
     bool egoNoCull526y = (pistolEgo526 >= 0 && m == &cpuMeshes[pistolEgo526]);
     // R12: LOD-Abschnitt zeichnet Hauptklassen nur als Proxy (kleine
     // Props behalten ihre Distanzgrenze unten, sie sind nie Proxy).
-    if (m->secSt == 1 && (id == MESH_HOUSE_A || id == MESH_HOUSE_B || id == MESH_HOUSE_A_HD || id == MESH_HOUSE_B_HD
+    if (m->secSt == 1 && (id == MESH_HOUSE_A || id == MESH_HOUSE_B || id == MESH_HOUSE_A_HD || id == MESH_HOUSE_B_HD || id == MESH_HOUSE_C_HD
         || id == MESH_TREE_OAK || id == MESH_TREE_PINE || id == MESH_TREE_OAK_HD || id == MESH_TREE_PINE_HD
         || id == MESH_TREE_OAK519 || id == MESH_TREE_BIRCH519 || id == MESH_TREE_PINE519 // 519a
         || id == MESH_CAR_SEDAN || id == MESH_CAR_VAN
@@ -35845,15 +35845,15 @@ static void emitCpuMeshFastBody(const CpuMeshInst *m, float vz, bool figTex548) 
         id = (tier568 == 0) ? (istLampe568 ? MESH_LAMP568 : MESH_CAR568) : (istLampe568 ? MESH_LAMP568_MID : MESH_CAR568_MID);
     }
     bool skipStable566 = false; // 566: stabile LOD unten fuer modellierte Haeuser ueberspringen (Band/Kopplung hier)
-    if ((id == MESH_HOUSE_A_HD || id == MESH_HOUSE_B_HD) && s_qualityLevel <= 1) { // 566: modellierte Haeuser, Nah nur q0
+    if ((id == MESH_HOUSE_A_HD || id == MESH_HOUSE_B_HD || id == MESH_HOUSE_C_HD) && s_qualityLevel <= 1) { // 566/566f: modellierte Haeuser, Nah nur q0
         float kitBand566 = 75.0f;
         if (s_qualityLevel == 1) kitBand566 *= 0.70f;
         if (kitBand566 < 50.0f) kitBand566 = 50.0f; // 569n-Untergrenze wie fullDist528b
         int core566 = ((unsigned int)m >= (unsigned int)cpuMeshes && (unsigned int)m < (unsigned int)(cpuMeshes + PAK_MESH_WIN_START)) ? s_meshHouse[m - cpuMeshes] : -1;
         if (core566 >= 0 && kVillageBuildings[core566].typ == 4 && vz <= kitBand566) {
-            bool istA566 = (id == MESH_HOUSE_A_HD);
-            if (s_qualityLevel == 0 && vz <= 22.0f) { id = istA566 ? MESH_HOUSE566_A : MESH_HOUSE566_B; s_566near++; }
-            else { id = istA566 ? MESH_HOUSE566_A_MID : MESH_HOUSE566_B_MID; s_566mid++; }
+            int typ566 = (id == MESH_HOUSE_C_HD) ? 2 : ((id == MESH_HOUSE_B_HD) ? 1 : 0); // 566f: Typ C
+            if (s_qualityLevel == 0 && vz <= 22.0f) { id = typ566 == 2 ? MESH_HOUSE566_C : (typ566 == 1 ? MESH_HOUSE566_B : MESH_HOUSE566_A); s_566near++; }
+            else { id = typ566 == 2 ? MESH_HOUSE566_C_MID : (typ566 == 1 ? MESH_HOUSE566_B_MID : MESH_HOUSE566_A_MID); s_566mid++; }
             skipStable566 = true;
         }
     }
@@ -35865,7 +35865,7 @@ static void emitCpuMeshFastBody(const CpuMeshInst *m, float vz, bool figTex548) 
     // das Flackern und Fragmentieren in der Ferne.
     if (!skipStable566) { // 566-Ausklammerung
         float fullDist = -1.0f;
-        if (id == MESH_HOUSE_A || id == MESH_HOUSE_B || id == MESH_HOUSE_A_HD || id == MESH_HOUSE_B_HD || id == MESH_BARN || id == MESH_SILO) fullDist = 75.0f; // 558a (Vorlage Parallel-Linie, PAK-Dichte angepasst): Vollmodell tiefer in den Nebel
+        if (id == MESH_HOUSE_A || id == MESH_HOUSE_B || id == MESH_HOUSE_A_HD || id == MESH_HOUSE_B_HD || id == MESH_HOUSE_C_HD || id == MESH_BARN || id == MESH_SILO) fullDist = 75.0f; // 558a (Vorlage Parallel-Linie, PAK-Dichte angepasst): Vollmodell tiefer in den Nebel
         else if (id == MESH_TREE_OAK || id == MESH_TREE_PINE || id == MESH_TREE_OAK_HD || id == MESH_TREE_PINE_HD
              || id == MESH_TREE_OAK519 || id == MESH_TREE_BIRCH519 || id == MESH_TREE_PINE519) fullDist = 75.0f; // 519a // 558a wie Haeuser
         else if (id == MESH_CAR_SEDAN || id == MESH_CAR_VAN || id == MESH_CAR_POLICE || id == MESH_CAR_HATCH || id == MESH_CAR_SEDAN_HD || id == MESH_CAR_VAN_HD || id == MESH_CAR_POLICE_HD || id == MESH_CAR_HATCH_HD || id == MESH_TRACTOR || id == MESH_TRAILER) fullDist = 80.0f; // 558a wie Haeuser
@@ -36003,7 +36003,7 @@ static int px474[total474], py474[total474]; // 497-PKTINT: je Vertex einmal
     const unsigned char *vcBase539 = ((id >= MESH_CAR2_KLEIN && id <= MESH_CAR2_BW) || (id >= MESH_CAR2_KLEIN_MID && id <= MESH_CAR2_BW_MID) || (id >= MESH_DOOR2_KLEIN_L && id <= MESH_DOOR2_BW_R) || (id >= MESH_DOOR2_LIMO_L_PARK && id <= MESH_DOOR2_BULLI_R_PARK)) ? &g_ps2MeshVertFactors539[g_ps2MeshVertOff539[id]] : 0; // 539b: Kompakt-Faktor je Vertex // 539b: Prelight-Faktor je Mesh (Auto-Meshes inkl. Park-Tueren), Entscheidung vor der Schleife
     const unsigned char *uvBase539d = 0, *clsBase539d = 0; // 539d: Detail-UVs nur Nah-Karosserien (49-55) + Park-Tueren (92-105)
     const unsigned char *texBase566 = 0; const short *uvBase566 = 0; // 566v5: Kit-Textur je Dreieck (Meshes 111-114)
-    if (id >= MESH_HOUSE566_A && id <= MESH_HOUSE566_B_MID) { int off566 = g_house566TriOff[id - MESH_HOUSE566_A]; texBase566 = &g_house566Tex[off566]; uvBase566 = &g_house566Uv[off566 * 6]; }
+    if (id >= MESH_HOUSE566_A && id <= MESH_HOUSE566_C_MID) { int off566 = g_house566TriOff[id - MESH_HOUSE566_A]; texBase566 = &g_house566Tex[off566]; uvBase566 = &g_house566Uv[off566 * 6]; }
     if ((id >= MESH_CAR2_KLEIN && id <= MESH_CAR2_BW) || (id >= MESH_DOOR2_LIMO_L_PARK && id <= MESH_DOOR2_BULLI_R_PARK)) { unsigned int off539d = g_auto539Off[id]; uvBase539d = &g_auto539UV[off539d * 6]; clsBase539d = &g_auto539Cls[off539d]; }
     if (gait388On && d->tCount == 470) baseTris = fabrics481(m->actor481 & 3, baseTris, d->vOff);
     int vOff = d->vOff;

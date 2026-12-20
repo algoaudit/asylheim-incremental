@@ -355,7 +355,7 @@ static void emitTreeUltraFar510(const CpuMeshInst *m) {
 
 static bool feat510IsFarHouse(int id) {
     return id == MESH_HOUSE_A || id == MESH_HOUSE_B ||
-           id == MESH_HOUSE_A_HD || id == MESH_HOUSE_B_HD ||
+           id == MESH_HOUSE_A_HD || id == MESH_HOUSE_B_HD || id == MESH_HOUSE_C_HD ||
            id == MESH_BARN;
 }
 
