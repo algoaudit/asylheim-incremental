@@ -34528,7 +34528,12 @@ static void emitCpuMeshFast(const CpuMeshInst *m, float vz) { // 357-HAUSBELEG
         if(far528b || numCpuTris>=s_triSoftCap){
             emitCpuMeshFastBody(m, vz, figTex548);
         }else if(s_qualityLevel<=1){
-            emitCpuMeshFastBody(m, vz, figTex548); // 566: modellierte Haeuser Nah/Mittel (Remap im Body, Budget-Rollback dort)
+#ifdef ASYLHEIM_SCHAU
+            emitCpuMeshFastBody(m, vz, figTex548); // 566: Schau-Builds (QA/Promo) modellierte Haeuser Nah/Mittel (Remap im Body)
+#else
+            House493 kit; kit.draw(&kVillageBuildings[core493],core493,-1,0,((m->meshId==MESH_HOUSE_A||m->meshId==MESH_HOUSE_A_HD)?2.65f:3.08f)*m->sz); // 566v6: Normal-Builds (Ship/Fahrt/Profil) Nahband beim Kit (Ship-ABBA-Kosten wie V67); 566-Nahmeshes nur in Schau-Builds
+            if(droppedCpuTris!=lost505m){ numCpuTris=begin505m; droppedCpuTris=lost505m; emitCpuMeshFastBody(m, vz, figTex548); }
+#endif
         }else{
             House493 kit; kit.draw(&kVillageBuildings[core493],core493,-1,0,((m->meshId==MESH_HOUSE_A||m->meshId==MESH_HOUSE_A_HD)?2.65f:3.08f)*m->sz); // 523-A1: Kit-Wandhoehe wie Mesh/Proxy
             if(droppedCpuTris!=lost505m){ numCpuTris=begin505m; droppedCpuTris=lost505m; emitCpuMeshFastBody(m, vz, figTex548); } // 475: keine Teilfassade (V22 505-F3)
