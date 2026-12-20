@@ -2963,6 +2963,7 @@ static float actionAnimT = 0.0f;    // Hand-Animation nach Kauf/Aufheben/Aktion
 static float doorAnimT560 = 0.0f;    // 560: Tuer-Overlay Restzeit (Start = FIG560_DOOR_SEC)
 static float fig560ActT560 = 0.0f;   // 560: Aufheben/Kaufen-Overlay Fortschritt (0 = aus)
 static float fig560PrevAct560 = 0.0f; // 560: actionAnimT-Vorframe (Startkante)
+static float npcPunchT571[28]; // 571: NPC-Gegenschlag-Fortschritt fuer FIG550-Punch-Overlay (Restzeit, 0 = aus)
 
 // ---- NPCs, weapon rules, checkpoint, messages (PS2 rules layer) --
 // Weekly tax audit layer (PS2 main focus): a game-week timer runs a
@@ -5394,6 +5395,7 @@ static void mobAdapterMemberHit(int i) {
     lethal = playerHp - (float)dmg <= 0.0f ? 1 : 0;
     if (lethal) addPenalty("PRUEGELSTRAFE", 10);
     hurtPlayer((float)dmg, n->curX, n->curY, "MEUTE");
+    if (i >= 0 && i < 28) npcPunchT571[i] = 0.32f; // 571: Meute-Schlag sichtbar (FIG550-Punch)
     poseFigure(&n->fig, n->curX, n->curY, n->yaw, 0.55f);
     printf("[mob] member hit npc=%d dmg=%d hp=%.0f level=%d mood=%.0f lethal=%d bark=%s\n",
            i, dmg, (double)playerHp, gMobState.level,
@@ -10865,7 +10867,7 @@ static void vmBoxSet(int idx, const float eye[3], const float F[3],
         b->ax2[k] = U[k] * cP - F[k] * sP;
         b->cen[k] = eye[k] + F[k] * of_ + R[k] * or_ + U[k] * ou;
     }
-    b->hidden = 0;
+    b->hidden = 0; b->secSt = 0; // 571: Ego-Boxen nie per Abschnitt-Cull verlieren (Boot-Sektion der VM-Boxen ist der Weltursprung)
     b->hx = hf; b->hy = hr; b->hz = hu;
     b->col = col; b->colB = col;
     b->pattern = 0; b->glow = 0;
@@ -10992,7 +10994,7 @@ static void poseViewModels(const float eye[3], const float tgt[3], float elapsed
                           tennisHeldRoll + tpose.back * 0.6f, 1);
             if (tennisHeldMesh >= 0 && tennisHeldMesh < numCpuMeshes) {
                 CpuMeshInst *mi = &cpuMeshes[tennisHeldMesh];
-                mi->sx = 1.0f; mi->sy = 1.0f; mi->sz = 1.0f; // Ego: echtes Mass (Aussenansicht vergroessert nur optisch)
+                mi->sx = 1.0f; mi->sy = 1.0f; mi->sz = 1.0f; mi->secSt = 0; // 571: wie Ego-Waffenmeshes, kein Abschnitt-Cull in der Hand
             }
         } else if (tennisHeldMesh >= 0 && tennisHeldMesh < numCpuMeshes) {
             cpuMeshes[tennisHeldMesh].hidden = 1;
@@ -28010,6 +28012,7 @@ static void updateGame(float dt, float elapsed) {
                             if (bn->startleY < -7.2f) bn->startleY = -7.2f;
                             if (bn->startleY > 7.2f) bn->startleY = 7.2f;
                         } else if (act == CBT_ACT_JAB || act == CBT_ACT_CROSS || act == CBT_ACT_HEAVY) {
+                            if (cbtBoutNpc >= 0 && cbtBoutNpc < 28) npcPunchT571[cbtBoutNpc] = 0.32f; // 571: Bout-Gegenschlag sichtbar
                             float base = act == CBT_ACT_JAB ? 6.0f : act == CBT_ACT_CROSS ? 9.0f : 12.0f;
                             if (cbtBoutMode == 1) base = act == CBT_ACT_JAB ? 7.0f : act == CBT_ACT_CROSS ? 10.0f : 13.0f;
                             if (bdd <= 1.6f && cbtDodgeT <= 0.0f) {
@@ -30093,6 +30096,7 @@ static void updateGame(float dt, float elapsed) {
             if (n->kind == NPC_CAREGIVER && !n->hired) continue;
             if (n->kind == NPC_TAXOFFICER && !taxOfficerIn && notorietyStars < 3) continue;
             if (n->atkCd > 0.0f) n->atkCd -= dt;
+            if (i >= 0 && i < 28 && npcPunchT571[i] > 0.0f) npcPunchT571[i] -= dt; // 571: Gegenschlag-Overlay tickt
             if (n->shootCd > 0.0f) n->shootCd -= dt;
             float dx = playerX - n->curX, dy = playerY - n->curY;
             float d = sqrtf(dx * dx + dy * dy);
@@ -30107,6 +30111,7 @@ static void updateGame(float dt, float elapsed) {
                 n->alert = 1.0f;
                 hurtPlayer(n->kind == NPC_INTRUDER ? 7.0f : 10.0f,
                            n->curX, n->curY, npcLabel(n->kind));
+                if (i >= 0 && i < 28) npcPunchT571[i] = 0.32f; // 571: Gegenschlag sichtbar (FIG550-Punch)
                 poseFigure(&n->fig, n->curX, n->curY, n->yaw, 0.55f);
             } else if ((n->kind == NPC_POLICE || n->kind == NPC_SECURITY)
                        && n->armed && notorietyStars >= 2
@@ -30122,6 +30127,7 @@ static void updateGame(float dt, float elapsed) {
                 if (d < 1.5f && facing > 0.0f && n->atkCd <= 0.0f) { // Feature d-beds
                     n->atkCd = 1.2f;
                     hurtPlayer(8.0f, n->curX, n->curY, "BEWOHNER-PRUEGEL");
+                    if (i >= 0 && i < 28) npcPunchT571[i] = 0.32f; // 571: Gegenschlag sichtbar
                     poseFigure(&n->fig, n->curX, n->curY, n->yaw, 0.55f);
                 }
             } else if (n->kind == NPC_RESIDENT && i != cbtBoutNpc && mobIsMember(&gMobState, i))
@@ -31814,7 +31820,9 @@ static bool cpuBoxVisible(const CpuBox *b) {
         const CpuBox *pb0 = &cpuBoxes[playerCpuStart];
         isPlayer554 = (b >= pb0 && b < pb0 + playerCpuCount);
     }
-    if (!isPlayer554 && b->secSt == 2) return false; // R12: ferner Abschnitt aus
+    bool isVm571 = false; // 571: Ego-Handboxen sind kamera-verankert, kein Abschnitt-Cull
+    if ((unsigned int)b >= (unsigned int)cpuBoxes && (unsigned int)b < (unsigned int)(cpuBoxes + numCpuBoxes)) isVm571 = cpuBoxVm524[b - cpuBoxes] != 0;
+    if (!isPlayer554 && !isVm571 && b->secSt == 2) return false; // R12: ferner Abschnitt aus
     if (!isPlayer554 && hallOccludes478 && b->cen[2]<0 && b->hz<=0.11f &&
         (b->texTop==TEX_GRASS || b->texTop==TEX_ROAD478 ||
          b->texTop==TEX_GRAVEL || b->texTop==TEX_ASPHALT)) return false;
@@ -35256,6 +35264,7 @@ static bool emitFig550Hook(const CpuMeshInst *m, float vz) {
                 fig560PostMulZ(q, adj560);
             }
         }
+        if (b == 1 && a->hit > 0.001f) fig560PostMulZ(q, a->hit * 0.42f); // 571: Spieler-Trefferzucken in 3rd Person (hurt488 -> a->hit)
         if (b == 0) p[2] += amp * 12.0f * sinf(a->phase * 2.0f); // Gangwippen (Mocap-Wurzel z klemmt)
         float loc[12];
         fig550LocalMat(p, q, loc);
@@ -35273,6 +35282,14 @@ static bool emitFig550Hook(const CpuMeshInst *m, float vz) {
         const short *clipR557 = fem557 ? kFig557FRun : kFig550Run;
         const signed char *par557 = fem557 ? kFig557FParent : (var557 == 2) ? kFig557BParent : (var557 >= 1) ? kFig557AParent : kFig550Parent; // 557c
         const float (*bind557)[12] = fem557 ? kFig557FBindInv : (var557 == 2) ? kFig557BBindInv : (var557 >= 1) ? kFig557ABindInv : kFig550BindInv; // 557c
+        int npcIdx571 = -1; float npcPunchW571 = 0.0f, npcPunchPhase571 = 0.0f; // 571: Gegenschlag-Punch auf dieser Figur
+        for (int ni571 = 0; ni571 < numNpcs; ni571++) if (npcs[ni571].fig.meshIdx == (int)(m - cpuMeshes)) { npcIdx571 = ni571; break; }
+        if (npcIdx571 >= 0 && npcIdx571 < 28 && npcPunchT571[npcIdx571] > 0.0f) {
+            float prog571 = 1.0f - npcPunchT571[npcIdx571] / 0.32f;
+            if (prog571 < 0.0f) prog571 = 0.0f; else if (prog571 > 1.0f) prog571 = 1.0f;
+            npcPunchPhase571 = prog571 * (float)(KFIG560PUNCH_FRAMES - 1);
+            npcPunchW571 = sinf(prog571 * 3.14159265f);
+        }
         for (int b = 0; b < FIG550_BONES; b++) {
             float p[3] = {0.0f, 0.0f, 0.0f}, q[4] = {0.0f, 0.0f, 0.0f, 0.0f};
             float refq[4] = {0.0f, 0.0f, 0.0f, 0.0f};
@@ -35304,6 +35321,16 @@ static bool emitFig550Hook(const CpuMeshInst *m, float vz) {
             if (!haveRef) q[3] = 1.0f;
             float qln = sqrtf(q[0] * q[0] + q[1] * q[1] + q[2] * q[2] + q[3] * q[3]);
             if (qln > 1e-6f) { float iv = 1.0f / qln; q[0] *= iv; q[1] *= iv; q[2] *= iv; q[3] *= iv; }
+            if (b >= 1 && b <= 12 && npcPunchW571 > 0.0f) { // 571: Gegenschlag als Punch-Overlay (Oberkoerper wie Spieler, 560)
+                float pO571[3], qO571[4];
+                fig560Sample(kFig560Punch, KFIG560PUNCH_FRAMES, npcPunchPhase571, b, pO571, qO571);
+                float sO571 = (q[0] * qO571[0] + q[1] * qO571[1] + q[2] * qO571[2] + q[3] * qO571[3]) < 0.0f ? -1.0f : 1.0f;
+                for (int k571 = 0; k571 < 3; k571++) p[k571] += (pO571[k571] - p[k571]) * npcPunchW571; // 571
+                for (int k571 = 0; k571 < 4; k571++) q[k571] += (qO571[k571] * sO571 - q[k571]) * npcPunchW571; // 571
+                float qln571 = sqrtf(q[0] * q[0] + q[1] * q[1] + q[2] * q[2] + q[3] * q[3]);
+                if (qln571 > 1e-6f) { float iv571 = 1.0f / qln571; q[0] *= iv571; q[1] *= iv571; q[2] *= iv571; q[3] *= iv571; }
+            }
+            if (b == 1 && a->hit > 0.001f) fig560PostMulZ(q, a->hit * 0.42f); // 571: Treffer-Zucken an der Wirbelsaeule (Opfer weicht zurueck)
             if (b == 0) p[2] += amp * 12.0f * sinf(a->phase * 2.0f); // Gangwippen wie Spieler
             float loc[12];
             fig550LocalMat(p, q, loc);
