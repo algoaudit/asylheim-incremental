@@ -396,6 +396,120 @@ def dach(b, cfg, nah, rooftex, rooffaktor):
     b.quad([(px-h, py+h, 120), (px-h, py-h, 120), (px-h, py-h, zb-120), (px-h, py+h, zb-120)], met)  # links -X
     b.quad([(px+h, py-h, 120), (px+h, py+h, 120), (px+h, py+h, zb-120), (px+h, py-h, zb-120)], met)  # rechts +X
 
+# ---------- Dach Typ C (566f: Walmdach, Firstsegment ridgeHalfX) ----------
+def dach_hip(b, cfg, nah, rooftex, rooffaktor):
+    rx = cfg["roofX"]; ey = cfg["eaveY"]
+    zt, zr = cfg["eaveTopZ"], cfg["ridgeTopZ"]
+    zb, zrb = cfg["eaveBotZ"], cfg["ridgeBotZ"]
+    rh = cfg["ridgeHalfX"]
+    tile = 2600
+    def rcol(x0, x1, y0, y1, f=1.0):
+        return tex_mittel(rooftex, ((x0/tile, y0/tile), (x1/tile, y1/tile)), rooffaktor*f)
+    soff = flach((96, 86, 74)); fasz = flach((110, 100, 88))
+    slopeLen = math.hypot(ey, zr-zt)
+    def ruv(fx, fs): return (2*rx*fx/1000.0, (1.0-fs)*slopeLen/1000.0) if nah else (0.0, 0.0)
+    nxk = 3 if nah else 1; nsk = 2 if nah else 1
+    # Front-/Rueckseite: Trapeze Traufe (volle Breite) -> Firstsegment
+    for s in (1, -1):
+        def pkt(fx, fs):
+            bx_, by_, bz_ = -rx + 2*rx*fx, s*ey, zt
+            tx_, ty_, tz_ = -rh + 2*rh*fx, 0.0, zr
+            return (bx_ + (tx_-bx_)*fs, by_ + (ty_-by_)*fs, bz_ + (tz_-bz_)*fs)
+        for i in range(nxk):
+            for j in range(nsk):
+                x0 = -rx + 2*rx*i/nxk; x1 = -rx + 2*rx*(i+1)/nxk
+                col = tex_mittel(rooftex, ((x0/tile, j/nsk*1.4), (x1/tile, (j+1)/nsk*1.4)), rooffaktor)
+                p00, p10 = pkt(i/nxk, j/nsk), pkt((i+1)/nxk, j/nsk)
+                p01, p11 = pkt(i/nxk, (j+1)/nsk), pkt((i+1)/nxk, (j+1)/nsk)
+                if s > 0:
+                    b.quad([p10, p00, p01, p11], col, mat=(4 if nah else 255),
+                           uvs=[ruv((i+1)/nxk, j/nsk), ruv(i/nxk, j/nsk), ruv(i/nxk, (j+1)/nsk), ruv((i+1)/nxk, (j+1)/nsk)])
+                else:
+                    b.quad([p00, p10, p11, p01], col, mat=(4 if nah else 255),
+                           uvs=[ruv(i/nxk, j/nsk), ruv((i+1)/nxk, j/nsk), ruv((i+1)/nxk, (j+1)/nsk), ruv(i/nxk, (j+1)/nsk)])
+    # Giebelseiten: Dreiecke Traufkante (+-ey) -> Firstende
+    for sx in (1, -1):
+        def spkt(fy, fs):
+            bx_, by_, bz_ = sx*rx, -ey + 2*ey*fy, zt
+            tx_, ty_, tz_ = sx*rh, 0.0, zr
+            return (bx_ + (tx_-bx_)*fs, by_ + (ty_-by_)*fs, bz_ + (tz_-bz_)*fs)
+        def suv(fy, fs): return (2*ey*fy/1000.0, (1.0-fs)*slopeLen/1000.0) if nah else (0.0, 0.0)
+        for j in range(nsk):
+            for i in range(2 if nah else 1):
+                fy0, fy1 = i/2.0, (i+1)/2.0
+                col = tex_mittel(rooftex, ((fy0*2*ey/tile, j/nsk*1.4), (fy1*2*ey/tile, (j+1)/nsk*1.4)), rooffaktor)
+                p00, p10 = spkt(fy0, j/nsk), spkt(fy1, j/nsk)
+                p01, p11 = spkt(fy0, (j+1)/nsk), spkt(fy1, (j+1)/nsk)
+                if sx > 0:
+                    b.quad([p00, p10, p11, p01], col, mat=(4 if nah else 255),
+                           uvs=[suv(fy0, j/nsk), suv(fy1, j/nsk), suv(fy1, (j+1)/nsk), suv(fy0, (j+1)/nsk)])
+                else:
+                    b.quad([p10, p00, p01, p11], col, mat=(4 if nah else 255),
+                           uvs=[suv(fy1, j/nsk), suv(fy0, j/nsk), suv(fy0, (j+1)/nsk), suv(fy1, (j+1)/nsk)])
+    # Unterseiten (Soffitte unter den Dachflaechen)
+    for s in (1, -1):
+        b.quad([(-rh, 0, zrb), (rh, 0, zrb), (rx, s*ey, zb), (-rx, s*ey, zb)] if s < 0
+               else [(rh, 0, zrb), (-rh, 0, zrb), (-rx, s*ey, zb), (rx, s*ey, zb)], soff)
+    for sx in (1, -1):
+        pts = [(sx*rh, 0, zrb), (sx*rx, -ey, zb), (sx*rx, ey, zb), (sx*rh, 0, zrb)]
+        b.quad(pts if sx > 0 else pts[::-1], soff)
+    # Trauffaszien vorn/hinten + Giebelseiten (vertikale Baender an der Traufkante)
+    for s in (1, -1):
+        b.quad([(rx, s*ey, zb-40), (-rx, s*ey, zb-40), (-rx, s*ey, zt), (rx, s*ey, zt)] if s > 0
+               else [(-rx, s*ey, zb-40), (rx, s*ey, zb-40), (rx, s*ey, zt), (-rx, s*ey, zt)], fasz)
+    for sx in (1, -1):
+        pts = [(sx*rx, -ey, zb-40), (sx*rx, ey, zb-40), (sx*rx, ey, zt), (sx*rx, -ey, zt)]
+        b.quad(pts if sx > 0 else pts[::-1], fasz)
+    # Traufsoffitten (horizontal Wand -> Faszie) vorn/hinten + Seiten
+    for s in (1, -1):
+        wy = s * cfg["wallY"]
+        b.quad([(-rx, wy, zb+30), (-rx, s*ey, zb-40), (rx, s*ey, zb-40), (rx, wy, zb+30)] if s > 0
+               else [(rx, wy, zb+30), (rx, s*ey, zb-40), (-rx, s*ey, zb-40), (-rx, wy, zb+30)], soff)
+    for sx in (1, -1):
+        wx = sx * cfg["wallX"]
+        pts = [(wx, -ey, zb+30), (sx*rx, -ey, zb-40), (sx*rx, ey, zb-40), (wx, ey, zb+30)]
+        b.quad(pts[::-1] if sx > 0 else pts, soff)
+    # Regenrinnen vorn/hinten (wie A)
+    met = flach((118, 122, 126))
+    for s in (1, -1):
+        yin = s*(ey-330); yout = s*(ey-210); zlo = zb-120; zhi = zb+20
+        if nah:
+            b.quad([(rx, yin, zlo), (-rx, yin, zlo), (-rx, yout, zlo), (rx, yout, zlo)] if s > 0
+                   else [(-rx, yin, zlo), (rx, yin, zlo), (rx, yout, zlo), (-rx, yout, zlo)], met)
+            b.quad([(rx, yout, zlo), (-rx, yout, zlo), (-rx, yout, zhi), (rx, yout, zhi)] if s > 0
+                   else [(-rx, yout, zlo), (rx, yout, zlo), (rx, yout, zhi), (-rx, yout, zhi)], met)
+            b.quad([(-rx, yin, zlo), (-rx, yin, zhi), (rx, yin, zhi), (rx, yin, zlo)] if s > 0
+                   else [(rx, yin, zlo), (rx, yin, zhi), (-rx, yin, zhi), (-rx, yin, zlo)], met)
+        else:
+            b.quad([(-rx, yin, zb-60), (rx, yin, zb-60), (rx, yout, zlo), (-rx, yout, zlo)], met)
+    # Walmdach-Gratbaender (Ecke Traufe -> Firstende, wie Ortgang bei A)
+    for sx in (1, -1):
+        for s in (1, -1):
+            b.quad([(sx*rx, s*ey, zt), (sx*rh, 0, zr), (sx*rh, 0, zr-150), (sx*rx, s*ey, zt-150)] if sx > 0
+                   else [(sx*rh, 0, zr), (sx*rx, s*ey, zt), (sx*rx, s*ey, zt-150), (sx*rh, 0, zr-150)], fasz)
+    # Firstkappe ueber dem Firstsegment
+    if nah:
+        b.box(0, 0, zr-70, zr+55, rh, 95, rcol(-rh, rh, 0, 200, 0.72))
+    else:
+        rc = rcol(-rh, rh, 0, 200, 0.72)
+        b.quad([(-rh, -95, zr+55), (rh, -95, zr+55), (rh, 95, zr+55), (-rh, 95, zr+55)], rc)
+        b.quad([(rh, 95, zr-70), (-rh, 95, zr-70), (-rh, 95, zr+55), (rh, 95, zr+55)], rc)
+        b.quad([(-rh, -95, zr-70), (rh, -95, zr-70), (rh, -95, zr+55), (-rh, -95, zr+55)], rc)
+    # Schornstein am First (Mitte, durch beide Flaechen gestapelt)
+    cx = cfg["chimX"]; top = cfg["chimTopZ"]
+    stack = tex_mittel(TEX["brick"], (((cx-330)/3000, 0), ((cx+330)/3000, 1.4)), 0.95)
+    b.box(cx, 0, zr-950, top-90, 330, 330, stack, mat=(5 if nah else 255), tile=2.4)
+    b.box(cx, 0, top-90, top, 385, 385, flach((165, 160, 150)))
+    b.quad([(cx-190, -190, top+3), (cx+190, -190, top+3), (cx+190, 190, top+3), (cx-190, 190, top+3)],
+           flach((40, 38, 36)))
+    # Fallrohr an der Front-Ecke (in die Wand eingelassen, wie A)
+    px = cfg["wallX"] - 190; py = cfg["wallY"] + 40
+    met2 = flach((122, 126, 130)); h = 55
+    b.quad([(px+h, py+h, 120), (px-h, py+h, 120), (px-h, py+h, zb-120), (px+h, py+h, zb-120)], met2)
+    b.quad([(px-h, py-h, 120), (px+h, py-h, 120), (px+h, py-h, zb-120), (px-h, py-h, zb-120)], met2)
+    b.quad([(px-h, py+h, 120), (px-h, py-h, 120), (px-h, py-h, zb-120), (px-h, py+h, zb-120)], met2)
+    b.quad([(px+h, py-h, 120), (px+h, py+h, 120), (px+h, py+h, zb-120), (px+h, py-h, zb-120)], met2)
+
 # ---------- Hausmontage ----------
 def pruefe_ops_ueberlappung(ops, name):
     """566v8-Guard: erweiterte Oeffnungen (Blatt/Glas +-90mm) duerfen sich
@@ -424,6 +538,22 @@ def haus(typ, nah):
         side_ops = [dict(a0=-600, a1=600, z0=950, z1=2150, kind="win")]
         attic = dict(a0=-300, a1=300, z0=3050, z1=3650, kind="win")
         seedv = 3
+    elif typ == "C":  # 566f: Walmdach-Ziegel (Kit-Variante hip seed%3==0, 28 Haeuser), Grundriss/Oeffnungen wie A
+        cfg = dict(W=7500, D=5660, wallX=3750, wallY=2830, eaveH=2690, peakH=4600,
+                   roofX=4050, eaveY=3210, eaveTopZ=2540, ridgeTopZ=4740, eaveBotZ=2430, ridgeBotZ=4630,
+                   chimX=0, chimTopZ=4810, ridgeHalfX=840)
+        tex, tile, rooftex, rf = TEX["brick"], 3000, TEX["roofA"], 0.85
+        wallmat, tilewelt = (5, 2.4) if nah else (255, 2.4)
+        front_ops = [dict(a0=250, a1=1450, z0=0, z1=2270, kind="door"),
+                     dict(a0=-3210, a1=-1870, z0=850, z1=2220, kind="win"),
+                     dict(a0=-1430, a1=-90, z0=850, z1=2220, kind="win"),
+                     dict(a0=1630, a1=2970, z0=850, z1=2220, kind="win")]
+        back_ops = [dict(a0=-2400, a1=-1200, z0=0, z1=2270, kind="door"),
+                    dict(a0=-800, a1=540, z0=850, z1=2220, kind="win"),
+                    dict(a0=1230, a1=2570, z0=850, z1=2220, kind="win")]
+        side_ops = [dict(a0=-600, a1=600, z0=950, z1=2150, kind="win")]
+        attic = None  # Walmdach: kein Giebel/Dachfenster
+        seedv = 5
     else:
         cfg = dict(W=7370, D=4180, wallX=3685, wallY=2090, eaveH=3004, peakH=4310,
                    roofX=3985, eaveY=2396, eaveTopZ=2920, ridgeTopZ=4440, eaveBotZ=2810, ridgeBotZ=4330,
@@ -454,9 +584,14 @@ def haus(typ, nah):
     wl = Wand("left", (0, 1), (-1, 0), cfg["wallX"], True, False)
     wand_rechteck(b, wf, -cfg["W"]/2, cfg["W"]/2, 0, cfg["eaveH"], front_ops, nah, tex, tile, seedv, wallmat, tilewelt)
     wand_rechteck(b, wb, -cfg["W"]/2, cfg["W"]/2, 0, cfg["eaveH"], back_ops, nah, tex, tile, seedv, wallmat, tilewelt)
-    giebelwand(b, wr, cfg["D"], cfg["eaveH"], cfg["peakH"], side_ops, attic if nah else None, nah, tex, tile, seedv, wallmat, tilewelt)
-    giebelwand(b, wl, cfg["D"], cfg["eaveH"], cfg["peakH"], side_ops, attic if nah else None, nah, tex, tile, seedv, wallmat, tilewelt)
-    dach(b, cfg, nah, rooftex, rf)
+    if typ == "C":
+        wand_rechteck(b, wr, -cfg["D"]/2, cfg["D"]/2, 0, cfg["eaveH"], side_ops, nah, tex, tile, seedv, wallmat, tilewelt)
+        wand_rechteck(b, wl, -cfg["D"]/2, cfg["D"]/2, 0, cfg["eaveH"], side_ops, nah, tex, tile, seedv, wallmat, tilewelt)
+        dach_hip(b, cfg, nah, rooftex, rf)
+    else:
+        giebelwand(b, wr, cfg["D"], cfg["eaveH"], cfg["peakH"], side_ops, attic if nah else None, nah, tex, tile, seedv, wallmat, tilewelt)
+        giebelwand(b, wl, cfg["D"], cfg["eaveH"], cfg["peakH"], side_ops, attic if nah else None, nah, tex, tile, seedv, wallmat, tilewelt)
+        dach(b, cfg, nah, rooftex, rf)
     # 566v5: B-Vordach entfaellt (lag vor dem Obergeschossfenster, kreuzung K3)
     return b.export()
 
@@ -557,7 +692,7 @@ def main():
         if a.startswith("--out="): outdir = a[6:]
     os.makedirs(outdir, exist_ok=True)
     mittel = {}
-    for typ in ("A", "B"):
+    for typ in ("A", "B", "C"):
         for nah, suffix in ((True, ""), (False, "_mid")):
             daten = haus(typ, nah)
             name = "HOUSE566_" + typ + suffix
