@@ -173,7 +173,7 @@ MESH_CAR559_BULLI_WHEEL_R = 161,
 };
 
 typedef struct { short x, y, z; } Ps2MeshVert;
-typedef struct { unsigned short a, b, c; signed char nx, ny, nz; unsigned char r, g, b_col; } Ps2MeshTri;
+typedef struct { unsigned int a, b, c; signed char nx, ny, nz; unsigned char r, g, b_col; } Ps2MeshTri; // 559: 32-Bit-Indizes (Verts gesamt > 65535)
 typedef struct { int vOff, vCount, tOff, tCount; float radius; float halfZ; } Ps2MeshDef;
 
 static const Ps2MeshVert g_ps2MeshVerts[] = {    {-741, -1978, 203},
@@ -145011,7 +145011,7 @@ static const Ps2MeshDef g_ps2Meshes[MESH_COUNT] = {    {0, 356, 0, 506, 2.3243f,
     {35956, 720, 49058, 768, 5.1678f, 2.4515f},
     {36676, 354, 49826, 304, 5.1678f, 2.4515f},
     {37030, 948, 50130, 1028, 4.6498f, 2.3015f},
-    {37978, 472, 51158, 382,
+    {37978, 472, 51158, 382, 4.6498f, 2.3015f},
     {38450, 1057, 51540, 877, 2.2285f, 0.6060f},
     {39507, 954, 52417, 875, 2.2889f, 0.6120f},
     {40461, 1001, 53292, 690, 2.2886f, 0.6870f},
