@@ -36137,8 +36137,8 @@ static int px474[total474], py474[total474]; // 497-PKTINT: je Vertex einmal
     int vOff = d->vOff;
     float eye474[3] = {eyeLx,eyeLy,eyeLz};
     // Keine Wiederverwendung bei Animation oder zu langer Indexliste.
-    bool dopp559 = (id >= 118 && id <= 159) && (id >= 158 || (id - 115) % 7 == 3 || (id - 115) % 7 == 4); // 559h: nur Tueren doppelseitig (Karosserie innen durch 559f-Platten geschlossen)
-    bool eligible474 = !gait388On && d->tCount <= 2*size474 && !egoNoCull526y && !dopp559; // 559h: Tueren ohne Front-Cache (Cache kennt die Rueckseiten-Spiegelung nicht) // 526y: Ego-Pistole ohne Front-Cache (Cache-Liste waere culling-gefiltert)
+    bool dopp559 = (id >= 115 && id <= 159) && (id >= 155 ? id != 157 : ((id - 115) % 7 <= 4 && (id - 115) % 7 != 2)); // 559i: Nah-Karosserie A/B + Tueren doppelseitig (Quellnaehte), Mitte/Raeder einseitig
+    bool eligible474 = !gait388On && d->tCount <= 2*size474 && !egoNoCull526y; // 526y: Ego-Pistole ohne Front-Cache (Cache-Liste waere culling-gefiltert)
     bool hit474 = eligible474 && slot474.valid && slot474.id == id &&
         !memcmp(slot474.mt, MT, sizeof MT) && !memcmp(slot474.mv, MV, sizeof MV) &&
         !memcmp(slot474.eye, eye474, sizeof eye474);
@@ -36171,11 +36171,12 @@ static int px474[total474], py474[total474]; // 497-PKTINT: je Vertex einmal
         if ((unsigned int)ia >= (unsigned int)vc || (unsigned int)ib >= (unsigned int)vc || (unsigned int)ic >= (unsigned int)vc) continue;
         float nx = (float)t->nx, ny = (float)t->ny, nz = (float)t->nz;
         bool flip559 = false; // 559: doppelseitig (Tueren/Karosserie innen)
+        if (dopp559 && hit474) { const Ps2MeshVert *vh559 = &baseVerts[ia]; if (nx * ((float)vh559->x - eyeLx) + ny * ((float)vh559->y - eyeLy) + nz * ((float)vh559->z - eyeLz) >= 0.0f) { flip559 = true; nx = -nx; ny = -ny; nz = -nz; } } // 559i: Cache-Treffer spiegelt die Rueckseite wie der Vollpfad
         if (!hit474) {
         const Ps2MeshVert *va = &baseVerts[ia];
         float bdot559 = nx * ((float)va->x - eyeLx) + ny * ((float)va->y - eyeLy) + nz * ((float)va->z - eyeLz);
         if (bdot559 >= 0.0f && dopp559) { flip559 = true; nx = -nx; ny = -ny; nz = -nz; } // 559h
-        if (!egoNoCull526y && !flip559 && nx * ((float)va->x - eyeLx) + ny * ((float)va->y - eyeLy) + nz * ((float)va->z - eyeLz) >= 0.0f) // 526y: Ego-Pistole beidseitig
+        if (!egoNoCull526y && !flip559 && bdot559 >= 0.0f) // 526y: Ego-Pistole beidseitig // 559i: Rueckseitentest einmal gerechnet (n ungespiegelt)
             continue;
         if (eligible474) front474[slot474.count++] = (unsigned short)ti;
         // 363-frame: erst vordere Dreiecke loesen Transformationen
