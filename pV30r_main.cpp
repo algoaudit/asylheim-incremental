@@ -30989,7 +30989,8 @@ static bool boxIsBuildingSilhouette(const CpuBox *b) {
 static bool meshIsBuildingSilhouette(int id) {
     return id == MESH_HOUSE_A || id == MESH_HOUSE_B
         || id == MESH_HOUSE_A_HD || id == MESH_HOUSE_B_HD
-        || id == MESH_BARN || id == MESH_SILO;
+        || id == MESH_HOUSE566_A || id == MESH_HOUSE566_A_MID || id == MESH_HOUSE566_B || id == MESH_HOUSE566_B_MID
+        || id == MESH_BARN || id == MESH_SILO; // 566
 }
 static float viewEye[3], viewFwd[3], viewRight[3], viewUp[3];
 static const float kNearZ = 0.20f; // 475: 5/3 der bisherigen Z16-Aufloesung
@@ -34246,7 +34247,7 @@ static void emitVanProxy464(const CpuMeshInst *m) {
 // Tueren zeichnen im Proxy nichts (die Fernform deckt sie ab).
 // Reparatur V67: Farbmittel je MeshId (Mittel der Tri-Farben aus
 // play469_meshes_embedded.h, offline vorberechnet) fuer Proxy-Pfade.
-static const unsigned char kProxyMeanCol679[111][3] = {
+static const unsigned char kProxyMeanCol679[115][3] = {
     {66,37,42}, {39,49,78}, {94,91,100}, {34,62,48}, {69,66,34}, {33,61,31},
     {49,87,38}, {129,129,124}, {90,80,88}, {105,87,86}, {84,83,103}, {65,63,76},
     {231,200,187}, {227,156,106}, {229,153,100}, {81,102,102}, {142,155,153}, {227,241,234},
@@ -34265,8 +34266,8 @@ static const unsigned char kProxyMeanCol679[111][3] = {
     {107,105,114}, {53,57,49}, {103,106,108}, {103,106,108}, {66,66,67}, {60,61,61},
     {109,110,112}, {109,110,112}, {109,110,122}, {107,108,121}, {100,102,113}, {101,103,114},
     {69,76,54}, {69,76,54}, {89,96,124}, {91,97,124}, {192,208,88}, {40,53,72},
-    {40,53,72}, {53,53,53}, {46,46,47},
-};
+    {40,53,72}, {53,53,53}, {46,46,47}, {97,85,76}, {86,73,65}, {111,106,99}, {99,94,88},
+}; // 566: IDs 111-114 Farbmittel (Bake)
 static void emitCarProxy509(const CpuMeshInst *m) {
     int kind = -1;
     switch (m->meshId) {
@@ -34485,6 +34486,7 @@ static void emitMeshProxyLod(const CpuMeshInst *m) {
 static int s_heavyMeshesDrawn = 0;
 static int s_carFull509 = 0; // 509w: Nah-Originale je Bild (Deckel 6, Reihenfolge naechste zuerst)
 static int s_568near = 0, s_568mid = 0, s_568far = 0; // 568 LOD-Zeilen je Bild
+static int s_566near = 0, s_566mid = 0; // 566 modellierte Haeuser je Bild
 static int s_carMid509 = 0; // 509w: Mitte-Karosserien je Bild (Deckel 12)
 static int s_figTex548 = 0; // 548: texturierte Figuren je Bild (Deckel 2, ms_mesh-Budget)
 static unsigned char s_figTexState548[MAX_CPU_MESHES]; // 548: Nah-Hysterese je Mesh-Instanz (1 = Textur an)
@@ -34499,6 +34501,9 @@ static inline void figFill548(float (*view548)[3], int vi548) { // 548: Fallfuel
 }
 
 static void emitCpuMeshFastBody(const CpuMeshInst *m, float vz, bool figTex548); // 357-HAUSBELEG
+#ifndef _566_SCHAU_ON
+#define _566_SCHAU_ON 1 // 566v7: Nahband Standard AN (Normal-Builds; Schau-mk setzt 1)
+#endif
 static void emitCpuMeshFast(const CpuMeshInst *m, float vz) { // 357-HAUSBELEG
     int trisVor357 = numCpuTris; // 365-welt: nur emittierte Dreiecke zaehlen
     bool figTex548 = false; // 548: Nahstufe texturiert (Hysterese 6.5/8.5 m, Deckel 2 je Bild; Entscheidung im Wrapper haelt den Body-Loop schlank)
@@ -34529,6 +34534,13 @@ static void emitCpuMeshFast(const CpuMeshInst *m, float vz) { // 357-HAUSBELEG
         int begin505m=numCpuTris,lost505m=droppedCpuTris;
         if(far528b || numCpuTris>=s_triSoftCap){
             emitCpuMeshFastBody(m, vz, figTex548);
+        }else if(s_qualityLevel<=1){
+#if _566_SCHAU_ON
+            emitCpuMeshFastBody(m, vz, figTex548); // 566: Schau-Builds (QA/Promo) modellierte Haeuser Nah/Mittel (Remap im Body)
+#else
+            House493 kit; kit.draw(&kVillageBuildings[core493],core493,-1,0,((m->meshId==MESH_HOUSE_A||m->meshId==MESH_HOUSE_A_HD)?2.65f:3.08f)*m->sz); // 566v6: Normal-Builds (Ship/Fahrt/Profil) Nahband beim Kit (Ship-ABBA-Kosten wie V67); 566-Nahmeshes nur in Schau-Builds
+            if(droppedCpuTris!=lost505m){ numCpuTris=begin505m; droppedCpuTris=lost505m; emitCpuMeshFastBody(m, vz, figTex548); }
+#endif
         }else{
             House493 kit; kit.draw(&kVillageBuildings[core493],core493,-1,0,((m->meshId==MESH_HOUSE_A||m->meshId==MESH_HOUSE_A_HD)?2.65f:3.08f)*m->sz); // 523-A1: Kit-Wandhoehe wie Mesh/Proxy
             if(droppedCpuTris!=lost505m){ numCpuTris=begin505m; droppedCpuTris=lost505m; emitCpuMeshFastBody(m, vz, figTex548); } // 475: keine Teilfassade (V22 505-F3)
@@ -35485,13 +35497,26 @@ static void emitCpuMeshFastBody(const CpuMeshInst *m, float vz, bool figTex548) 
         if (tier568 == 0) s_568near++; else s_568mid++;
         id = (tier568 == 0) ? (istLampe568 ? MESH_LAMP568 : MESH_CAR568) : (istLampe568 ? MESH_LAMP568_MID : MESH_CAR568_MID);
     }
+    bool skipStable566 = false; // 566: stabile LOD unten fuer modellierte Haeuser ueberspringen (Band/Kopplung hier)
+    if ((id == MESH_HOUSE_A_HD || id == MESH_HOUSE_B_HD) && s_qualityLevel <= 1) { // 566: modellierte Haeuser, Nah nur q0
+        float kitBand566 = 75.0f;
+        if (s_qualityLevel == 1) kitBand566 *= 0.70f;
+        if (kitBand566 < 50.0f) kitBand566 = 50.0f; // 569n-Untergrenze wie fullDist528b
+        int core566 = ((unsigned int)m >= (unsigned int)cpuMeshes && (unsigned int)m < (unsigned int)(cpuMeshes + PAK_MESH_WIN_START)) ? s_meshHouse[m - cpuMeshes] : -1;
+        if (core566 >= 0 && kVillageBuildings[core566].typ == 4 && vz <= kitBand566) {
+            bool istA566 = (id == MESH_HOUSE_A_HD);
+            if (s_qualityLevel == 0 && vz <= 22.0f) { id = istA566 ? MESH_HOUSE566_A : MESH_HOUSE566_B; s_566near++; }
+            else { id = istA566 ? MESH_HOUSE566_A_MID : MESH_HOUSE566_B_MID; s_566mid++; }
+            skipStable566 = true;
+        }
+    }
     // Stabile Distanz-LOD mit Hysterese (+/- 4 m je Instanz), dazu die
     // rahmenstabile Qualitaetsstufe (oben): Feste Distanz-Schwellen je
     // Klasse, bei Stufe 1/2 um 25/45 % gekuerzt. Frueher entschied ein
     // Echtzeit-Taktvergleich mitten im Bild (11,8 ms) je Mesh neu:
     // dasselbe Haus war ein Bild Vollmodell, das naechste Proxy -
     // das Flackern und Fragmentieren in der Ferne.
-    {
+    if (!skipStable566) { // 566-Ausklammerung
         float fullDist = -1.0f;
         if (id == MESH_HOUSE_A || id == MESH_HOUSE_B || id == MESH_HOUSE_A_HD || id == MESH_HOUSE_B_HD || id == MESH_BARN || id == MESH_SILO) fullDist = 75.0f; // 558a (Vorlage Parallel-Linie, PAK-Dichte angepasst): Vollmodell tiefer in den Nebel
         else if (id == MESH_TREE_OAK || id == MESH_TREE_PINE || id == MESH_TREE_OAK_HD || id == MESH_TREE_PINE_HD
@@ -35629,7 +35654,9 @@ static int px474[total474], py474[total474]; // 497-PKTINT: je Vertex einmal
     float sunK = daySunI * 0.42f;
     const Ps2MeshTri *baseTris = &g_ps2MeshTris[d->tOff];
     const unsigned char *vcBase539 = ((id >= MESH_CAR2_KLEIN && id <= MESH_CAR2_BW) || (id >= MESH_CAR2_KLEIN_MID && id <= MESH_CAR2_BW_MID) || (id >= MESH_DOOR2_KLEIN_L && id <= MESH_DOOR2_BW_R) || (id >= MESH_DOOR2_LIMO_L_PARK && id <= MESH_DOOR2_BULLI_R_PARK)) ? &g_ps2MeshVertFactors539[g_ps2MeshVertOff539[id]] : 0; // 539b: Kompakt-Faktor je Vertex // 539b: Prelight-Faktor je Mesh (Auto-Meshes inkl. Park-Tueren), Entscheidung vor der Schleife
-    const unsigned char *uvBase539d = 0, *clsBase539d = 0; // 539d: Detail-UVs nur Nah-Karosserien (49-55) + Park-Tueren (92-105)
+    const unsigned char *uvBase539d = 0, *clsBase539d = 0; // 539d: Detail-UVs nur Nah-Karosserien (49-55) + Park-Tueren (92-105)
+    const unsigned char *texBase566 = 0; const short *uvBase566 = 0; // 566v5: Kit-Textur je Dreieck (Meshes 111-114)
+    if (id >= MESH_HOUSE566_A && id <= MESH_HOUSE566_B_MID) { int off566 = g_house566TriOff[id - MESH_HOUSE566_A]; texBase566 = &g_house566Tex[off566]; uvBase566 = &g_house566Uv[off566 * 6]; }
     if ((id >= MESH_CAR2_KLEIN && id <= MESH_CAR2_BW) || (id >= MESH_DOOR2_LIMO_L_PARK && id <= MESH_DOOR2_BULLI_R_PARK)) { unsigned int off539d = g_auto539Off[id]; uvBase539d = &g_auto539UV[off539d * 6]; clsBase539d = &g_auto539Cls[off539d]; }
     if (gait388On && d->tCount == 470) baseTris = fabrics481(m->actor481 & 3, baseTris, d->vOff);
     int vOff = d->vOff;
@@ -35740,6 +35767,32 @@ static int px474[total474], py474[total474]; // 497-PKTINT: je Vertex einmal
                 }
             }
             ct->tex = -1;
+            if (texBase566 && texBase566[ti] != 255) { // 566v5: Kit-Material (gleiche GS-Seiten/Hashes wie House493, 570-Ersatz greift mit)
+                int mat566 = texBase566[ti];
+                const short *uvp566 = uvBase566 + ti * 6;
+                const int idx566[3] = {ia, ib, ic};
+                int bR566 = 255, bG566 = 255, bB566 = 255; // Kit-Tint; Gain 0.54: Kit-Mittelwert (Messung 566v5b, s. Bericht)
+                if (mat566 == TEX_BRICK) { bR566 = 130; bG566 = 121; bB566 = 115; }
+                else if (mat566 == TEX_PLASTER) { bR566 = 136; bG566 = 133; bB566 = 124; }
+                else if (mat566 == TEX_ROOF) { bR566 = 151; bG566 = 128; bB566 = 115; }
+                else if (mat566 == TEX_SIGN) { bR566 = 146; bG566 = 146; bB566 = 146; }
+                float gain566 = (mat566 == TEX_PLASTER) ? 0.73f : 0.54f; // 566v5c: Putz-Mittel wie V67 (Messung)
+                ct->tex = mat566;
+                for (int k = 0; k < 3; k++) {
+                    float q566 = 1.0f / s_meshView[idx566[k]][2];
+                    ct->stv[k][0] = ((float)uvp566[k * 2] * (1.0f / 256.0f)) * q566;
+                    ct->stv[k][1] = ((float)uvp566[k * 2 + 1] * (1.0f / 256.0f)) * q566;
+                    ct->qv[k] = q566;
+                    float hz566 = s_mFog[idx566[k]];
+                    float omh566 = 1.0f - hz566;
+                    int vr566 = (int)(bR566 * scaleR * shade * omh566 * gain566 + horR * hz566);
+                    int vg566 = (int)(bG566 * scaleG * shade * omh566 * gain566 + horG * hz566);
+                    int vb566 = (int)(bB566 * scaleB * shade * omh566 * gain566 + horB * hz566);
+                    ct->cv[k][0] = (uint8)(vr566 < 0 ? 0 : (vr566 > 255 ? 255 : vr566));
+                    ct->cv[k][1] = (uint8)(vg566 < 0 ? 0 : (vg566 > 255 ? 255 : vg566));
+                    ct->cv[k][2] = (uint8)(vb566 < 0 ? 0 : (vb566 > 255 ? 255 : vb566));
+                }
+            }
             if (clsBase539d && clsBase539d[ti] > 0) { // 539d: Detaildreieck texturiert (Atlas x Prelight-Farbe)
                 static const float gain539d[7] = {0.502f, 0.728f, 0.627f, 0.627f, 0.904f, 0.502f, 0.502f}; // 128/255 x Gain je Klasse
                 int cls539dV = clsBase539d[ti];
@@ -35794,7 +35847,23 @@ static int px474[total474], py474[total474]; // 497-PKTINT: je Vertex einmal
             nv[0] = NV[0][0] * nx + NV[0][1] * ny + NV[0][2] * nz;
             nv[1] = NV[1][0] * nx + NV[1][1] * ny + NV[1][2] * nz;
             nv[2] = NV[2][0] * nx + NV[2][1] * ny + NV[2][2] * nz;
-            if (figTex548) { // 548: Clip-Dreiecke ebenfalls texturiert (Modulate = Farbe x128/255 ueber Basis 255)
+            if (texBase566 && texBase566[ti] != 255) { // 566v5: Clip-Pfad wie House493::face (Basis 128, Inv 1)
+                int mat566 = texBase566[ti];
+                const short *uvp566 = uvBase566 + ti * 6;
+                float uvA566[2] = {(float)uvp566[0] * (1.0f / 256.0f), (float)uvp566[1] * (1.0f / 256.0f)};
+                float uvB566[2] = {(float)uvp566[2] * (1.0f / 256.0f), (float)uvp566[3] * (1.0f / 256.0f)};
+                float uvC566[2] = {(float)uvp566[4] * (1.0f / 256.0f), (float)uvp566[5] * (1.0f / 256.0f)};
+                int bR566 = 255, bG566 = 255, bB566 = 255;
+                if (mat566 == TEX_BRICK) { bR566 = 130; bG566 = 121; bB566 = 115; }
+                else if (mat566 == TEX_PLASTER) { bR566 = 136; bG566 = 133; bB566 = 124; }
+                else if (mat566 == TEX_ROOF) { bR566 = 151; bG566 = 128; bB566 = 115; }
+                else if (mat566 == TEX_SIGN) { bR566 = 146; bG566 = 146; bB566 = 146; }
+                float gain566 = (mat566 == TEX_PLASTER) ? 0.73f : 0.54f;
+                int rr566 = (int)(bR566 * scaleR * shade * gain566); if (rr566 < 0) rr566 = 0; else if (rr566 > 255) rr566 = 255;
+                int gg566 = (int)(bG566 * scaleG * shade * gain566); if (gg566 < 0) gg566 = 0; else if (gg566 > 255) gg566 = 255;
+                int bb566 = (int)(bB566 * scaleB * shade * gain566); if (bb566 < 0) bb566 = 0; else if (bb566 > 255) bb566 = 255;
+                pushTriViewTex(s_meshView[ia], s_meshView[ib], s_meshView[ic], uvA566, uvB566, uvC566, nv, rr566, gg566, bb566, mat566, 128, 128, 128, 1.0f, 1.0f, 1.0f);
+            } else if (figTex548) { // 548: Clip-Dreiecke ebenfalls texturiert (Modulate = Farbe x128/255 ueber Basis 255)
                 float uvA548[2] = {g_figUvF548[ia][0], g_figUvF548[ia][1]};
                 float uvB548[2] = {g_figUvF548[ib][0], g_figUvF548[ib][1]};
                 float uvC548[2] = {g_figUvF548[ic][0], g_figUvF548[ic][1]};
@@ -40923,6 +40992,7 @@ s_figTex548 = 0; // 548
         float msTot = (float)(profEnd - profT0 - waitTicks528d - finWaitTicks528e) / 294912.0f; // 528d/528e: reine EE-Arbeit
         recordEE528(msTot); // 528: Verteilung der EE-Bildzeit
         if ((profCnt & 63) == 0) { if ((s_568near + s_568mid + s_568far) > 0) { printf("[568lod] q=%d near=%d mid=%d far=%d ms=%.2f\n", s_qualityLevel, s_568near, s_568mid, s_568far, msTot); fflush(stdout); } s_568near = s_568mid = s_568far = 0; } // 568 Fenster-Summen
+        if ((profCnt & 63) == 0) { if ((s_566near + s_566mid) > 0) { printf("[566lod] q=%d near=%d mid=%d ms=%.2f\n", s_qualityLevel, s_566near, s_566mid, msTot); fflush(stdout); } s_566near = s_566mid = 0; } // 566 Fenster-Summen
         if (msTot > 17.0f) {
             s_qualityUnderFrames = 0;
             if (++s_qualityOverFrames >= 30 && s_qualityLevel < 3) {

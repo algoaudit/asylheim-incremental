@@ -13,3 +13,14 @@
 CC0 erfordert keine Namensnennung; die Eintraege stehen hier zur
 Nachvollziehbarkeit. Weitere Uebernahmen folgen der Lizenzregel aus
 Paket 568 (nur CC0, MIT oder CC-BY mit Eintrag in dieser Datei).
+
+## Paket 566: modellierte Haeuser (CC0-Farbbake, keine uebernommenen Modelle)
+
+- Haus-Meshes MESH_HOUSE566_A/A_MID/B/B_MID sind eigenmodelliert
+  (gen_haeuser566.py, parametrische Haeuser in HD-BBox-Massen).
+  Die Farbgebung je Dreieck (Backen568-Methode) stammt aus CC0-Texturen:
+  Brick Wall 001 (Klinker A) - Poly Haven (https://polyhaven.com/a/brick_wall_001), CC0;
+  Plastered Wall 03 (Putz B) - Poly Haven (https://polyhaven.com/a/plastered_wall_03), CC0;
+  Clay Roof Tiles 02 (Dach A) - Poly Haven (https://polyhaven.com/a/clay_roof_tiles_02), CC0;
+  Grey Roof Tiles (Dach B) - Poly Haven (https://polyhaven.com/a/grey_roof_tiles), CC0.
+  Quelle lokal: assets_quellen/566/<asset> (*.QUELLE.txt je Datei).
