@@ -37142,13 +37142,6 @@ static void gifSendAll(qword_t *pkt, int qwc) {
 #endif
 static const int kVuMaxTri551 = 1700; // >= groesstes CAR2-Mesh (1649)
 static const int kVuBatch551 = 24;    // Dreiecke je VIF1-Batch
-static short vuPos551[kVuMaxTri551 * 9];
-static unsigned short vuCol551[kVuMaxTri551 * 9]; // Flaechenfarbe x 539-Faktor (x Detail-Gain/Basis)
-static signed char vuNrm551[kVuMaxTri551 * 9];
-static unsigned char vuUv551[kVuMaxTri551 * 6];
-static unsigned char vuCls551[kVuMaxTri551]; // 539d-Detailklasse je Dreieck (0 = flach)
-static int vuSoupId551 = -1;
-static int vuSoupTex551 = 0;
 static unsigned int vuUp551[1024] __attribute__((aligned(16)));
 static int vuReady551 = 0, vuBroken551 = 0;
 static unsigned int vuTicks551 = 0;
@@ -37226,46 +37219,31 @@ static void vu1551Init(void) {
     fflush(stdout);
 }
 static const float kVuGain539d551[7] = {0.0f, 0.728f, 0.627f, 0.627f, 0.904f, 0.502f, 0.502f}; // wie CPU gain539d[cls], cls 1..6
+// 551e-k: keine Soup-Puffer mehr (88 KB EE) - die Display-Liste liest Mesh-Daten direkt
+static const Ps2MeshVert *vuSbv551 = 0; static const Ps2MeshTri *vuSbt551 = 0;
+static const unsigned char *vuSfc551 = 0, *vuScls551 = 0, *vuSuv551 = 0; static int vuSvOff551 = 0;
 static int vuSoupBuild551(int id) {
     const Ps2MeshDef *d = &g_ps2Meshes[id];
     if (d->tCount > kVuMaxTri551) return 0;
-    const Ps2MeshVert *bv = &g_ps2MeshVerts[d->vOff];
-    const Ps2MeshTri *bt = &g_ps2MeshTris[d->tOff];
-    const unsigned char *fc = vuIsCar551(id) ? &g_ps2MeshVertFactors539[g_ps2MeshVertOff539[id]] : 0; // 551e: Welt-Meshes ohne Prelight-Faktor (CPU: Flaechenfarbe x Schatten)
-    int nah551 = vuHasDetail551(id);
-    const unsigned char *uvB551 = 0, *clsB551 = 0;
-    if (nah551) { unsigned int off551 = g_auto539Off[id]; uvB551 = &g_auto539UV[off551 * 6]; clsB551 = &g_auto539Cls[off551]; }
-    short *pp = vuPos551;
-    unsigned short *pc = vuCol551;
-    signed char *pn = vuNrm551;
-    unsigned char *pu = vuUv551;
-    int hasTex551 = 0;
-    for (int ti = 0; ti < d->tCount; ti++) {
-        const Ps2MeshTri *t = &bt[ti];
-        int cls551 = clsB551 ? (int)clsB551[ti] : 0;
-        vuCls551[ti] = (unsigned char)cls551;
-        if (cls551 > 0) hasTex551 = 1;
-        float gain551 = cls551 > 0 ? kVuGain539d551[cls551] : 1.0f;
-        int bcR551 = t->r, bcG551 = t->g, bcB551 = t->b_col;
-        if (cls551 == 3) { bcR551 = 188; bcG551 = 34; bcB551 = 30; }
-        else if (cls551 == 2 && t->r < 170) { bcR551 = 238; bcG551 = 240; bcB551 = 242; }
-        int idx551[3] = {(int)t->a - d->vOff, (int)t->b - d->vOff, (int)t->c - d->vOff};
-        for (int k = 0; k < 3; k++) {
-            const Ps2MeshVert *v = &bv[idx551[k]];
-            float f551 = fc ? (float)fc[idx551[k]] : 255.0f;
-            pp[0] = v->x; pp[1] = v->y; pp[2] = v->z;
-            pc[0] = (unsigned short)((float)bcR551 * f551 * gain551);
-            pc[1] = (unsigned short)((float)bcG551 * f551 * gain551);
-            pc[2] = (unsigned short)((float)bcB551 * f551 * gain551);
-            pn[0] = t->nx; pn[1] = t->ny; pn[2] = t->nz;
-            if (uvB551) { pu[0] = uvB551[ti * 6 + k * 2]; pu[1] = uvB551[ti * 6 + k * 2 + 1]; }
-            else { pu[0] = 0; pu[1] = 0; }
-            pp += 3; pc += 3; pn += 3; pu += 2;
-        }
-    }
-    vuSoupId551 = id;
-    vuSoupTex551 = hasTex551;
+    vuSbv551 = &g_ps2MeshVerts[d->vOff]; vuSbt551 = &g_ps2MeshTris[d->tOff]; vuSvOff551 = d->vOff;
+    vuSfc551 = vuIsCar551(id) ? &g_ps2MeshVertFactors539[g_ps2MeshVertOff539[id]] : 0; // 551e: Welt-Meshes ohne Prelight-Faktor (CPU: Flaechenfarbe x Schatten)
+    vuScls551 = 0; vuSuv551 = 0;
+    if (vuHasDetail551(id)) { unsigned int off551 = g_auto539Off[id]; vuSuv551 = &g_auto539UV[off551 * 6]; vuScls551 = &g_auto539Cls[off551]; }
     return 1;
+}
+static inline int vuSCls551(int ti) { return vuScls551 ? (int)vuScls551[ti] : 0; }
+static inline int vuSVi551(int ti, int k) { const Ps2MeshTri *t = &vuSbt551[ti]; return (int)(k == 0 ? t->a : (k == 1 ? t->b : t->c)) - vuSvOff551; }
+static inline void vuSCol551(int ti, int k, unsigned short c[3]) {
+    const Ps2MeshTri *t = &vuSbt551[ti];
+    int cls551 = vuSCls551(ti);
+    float gain551 = cls551 > 0 ? kVuGain539d551[cls551] : 1.0f;
+    int bcR551 = t->r, bcG551 = t->g, bcB551 = t->b_col;
+    if (cls551 == 3) { bcR551 = 188; bcG551 = 34; bcB551 = 30; }
+    else if (cls551 == 2 && t->r < 170) { bcR551 = 238; bcG551 = 240; bcB551 = 242; }
+    float f551 = vuSfc551 ? (float)vuSfc551[vuSVi551(ti, k)] : 255.0f;
+    c[0] = (unsigned short)((float)bcR551 * f551 * gain551);
+    c[1] = (unsigned short)((float)bcG551 * f551 * gain551);
+    c[2] = (unsigned short)((float)bcB551 * f551 * gain551);
 }
 // 551e Display-Listen: je Mesh einmal aus der Soup gebaut (VIF1-Strom
 // mit FLUSHE/STCYCL/UNPACK/MSCAL je Batch, Daten komprimiert: pos V3-16,
@@ -37275,7 +37253,7 @@ static int vuSoupBuild551(int id) {
 // Pool voll -> nur leeren, wenn in diesem Bild noch nichts eingereiht
 // ist (Vorbild per Drain fertig), sonst CPU-Pfad fuer die Instanz.
 #ifndef ASYLHEIM_VU1_551_POOL_KB
-#define ASYLHEIM_VU1_551_POOL_KB 320 // 551e-j: 192 KB zeigte Bildfehler bei Pool-Ueberlauf (offen)
+#define ASYLHEIM_VU1_551_POOL_KB 288 // 551e-k: 192 KB zeigte Bildfehler bei Pool-Ueberlauf (offen); 320 KB Fahrt-Heap zu knapp
 #endif
 static unsigned int vuPool551[ASYLHEIM_VU1_551_POOL_KB * 256] __attribute__((aligned(16)));
 static int vuPoolUsed551 = 0, vuPoolEpoch551 = 1, vuListBuilds551 = 0, vuPoolResets551 = 0;
@@ -37293,7 +37271,7 @@ static int vuListBuild551(int id) {
         int ti = 0;
         for (;;) {
             int nb = 0;
-            while (ti < d->tCount && nb < kVuBatch551) { if ((vuCls551[ti] > 0 ? 1 : 0) == pass) idx[nb++] = ti; ti++; }
+            while (ti < d->tCount && nb < kVuBatch551) { if ((vuSCls551(ti) > 0 ? 1 : 0) == pass) idx[nb++] = ti; ti++; }
             if (nb == 0) break;
             int wPos = (18 * nb + 3) / 4, wUv = (6 * nb + 3) / 4;
             if (p + 3 + 8 + 1 + wPos + 1 + 3 * nb + 1 + 3 * nb + 1 + wUv + 1 + 4 > end) return 0;
@@ -37305,23 +37283,23 @@ static int vuListBuild551(int id) {
             p[0] = (unsigned int)nb; p[1] = 0u; p[2] = 0u; p[3] = 0u; p += 4;
             *p++ = 0x69000000u | ((unsigned int)(3 * nb) << 16) | 0x070u; // UNPACK V3-16 pos
             p[wPos - 1] = 0u;
-            { short *s = (short *)p; for (int i = 0; i < nb; i++) for (int k = 0; k < 3; k++) { const short *v = &vuPos551[(idx[i] * 3 + k) * 3]; *s++ = v[0]; *s++ = v[1]; *s++ = v[2]; } }
+            { short *s = (short *)p; for (int i = 0; i < nb; i++) for (int k = 0; k < 3; k++) { const Ps2MeshVert *v = &vuSbv551[vuSVi551(idx[i], k)]; *s++ = v->x; *s++ = v->y; *s++ = v->z; } }
             p += wPos;
             *p++ = 0x6E000000u | ((unsigned int)(3 * nb) << 16) | 0x4000u | 0x0B8u; // UNPACK V4-8 unsigned col
             for (int i = 0; i < nb; i++) for (int k = 0; k < 3; k++) {
-                const unsigned short *c = &vuCol551[(idx[i] * 3 + k) * 3];
+                unsigned short c[3]; vuSCol551(idx[i], k, c);
                 unsigned int r = ((unsigned int)c[0] + 127u) / 255u, g = ((unsigned int)c[1] + 127u) / 255u, bb = ((unsigned int)c[2] + 127u) / 255u;
                 if (r > 255u) r = 255u; if (g > 255u) g = 255u; if (bb > 255u) bb = 255u;
                 *p++ = r | (g << 8) | (bb << 16);
             }
             *p++ = 0x6E000000u | ((unsigned int)(3 * nb) << 16) | 0x100u; // UNPACK V4-8 signed nrm
             for (int i = 0; i < nb; i++) for (int k = 0; k < 3; k++) {
-                const signed char *n = &vuNrm551[(idx[i] * 3 + k) * 3];
-                *p++ = (unsigned int)(unsigned char)n[0] | ((unsigned int)(unsigned char)n[1] << 8) | ((unsigned int)(unsigned char)n[2] << 16);
+                const Ps2MeshTri *nt = &vuSbt551[idx[i]]; (void)k;
+                *p++ = (unsigned int)(unsigned char)nt->nx | ((unsigned int)(unsigned char)nt->ny << 8) | ((unsigned int)(unsigned char)nt->nz << 16);
             }
             *p++ = 0x66000000u | ((unsigned int)(3 * nb) << 16) | 0x4000u | 0x330u; // UNPACK V2-8 unsigned uv
             p[wUv - 1] = 0u;
-            { unsigned char *u = (unsigned char *)p; for (int i = 0; i < nb; i++) for (int k = 0; k < 3; k++) { const unsigned char *s = &vuUv551[(idx[i] * 3 + k) * 2]; *u++ = s[0]; *u++ = s[1]; } }
+            { unsigned char *u = (unsigned char *)p; for (int i = 0; i < nb; i++) for (int k = 0; k < 3; k++) { if (vuSuv551) { *u++ = vuSuv551[idx[i] * 6 + k * 2]; *u++ = vuSuv551[idx[i] * 6 + k * 2 + 1]; } else { *u++ = 0; *u++ = 0; } } }
             p += wUv;
             *p++ = 0x14000000u | (unsigned int)VU1551_MAIN_QUAD; // MSCAL
         }
