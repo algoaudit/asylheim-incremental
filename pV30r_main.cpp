@@ -31102,6 +31102,18 @@ static inline float fogFactorMeshStark(float depth) { // 569m: gruene Flaechen w
 static inline float fogFactorMeshFarbe(float depth, int r, int g, int b) { // 569m: nur gruene Untexturiert-Flaechen stark
     return (g - (r + b) / 2 > 25) ? fogFactorMeshStark(depth) : fogFactorMesh(depth);
 }
+// 569r: Himmelband-Farbe (emitSky, 32 Baender) zur Bildzeile sy; voll vernebelte
+// FLAT-Dreiecke stehen damit exakt auf dem Himmelsverlauf statt als Strich dagegen.
+static inline void fogSkyRow569r(float sy, int *orr, int *ogg, int *obb) {
+    float hy569r = 224.0f + kFocal * tanf(viewPitch);
+    int band569r = (int)(sy * (1.0f / 14.0f));
+    if (band569r < 0) band569r = 0; else if (band569r > 31) band569r = 31;
+    float t569r = hy569r > 1.0f ? (((float)band569r + 0.5f) * 14.0f) / hy569r : 1.0f;
+    if (t569r < 0.0f) t569r = 0.0f; else if (t569r > 1.0f) t569r = 1.0f;
+    *orr = (int)(skyZenR + (horR - skyZenR) * t569r);
+    *ogg = (int)(skyZenG + (horG - skyZenG) * t569r);
+    *obb = (int)(skyZenB + (horB - skyZenB) * t569r);
+}
 // HUD-Text (Steuerpanel + Meldung) erzeugt je Zeichen mehrere
 // Quads; Szene (max. 8192 Dreiecke) plus volles Panel bleiben
 // unter etwa 36.000 Paketwoertern je Bild. Der Puffer haelt
@@ -31169,17 +31181,18 @@ static void emitViewTriFlat(const float a[3], const float b[3], const float c[3]
     for (int k = 0; k < 3; k++) {
         float vx = vs[k][0], vy = vs[k][1], vz = vs[k][2];
         float invZ = 1.0f / vz;
+        float sy569r = 224.0f - kFocal * vy * invZ;
         t->px[k] = (int)((320.0f + kFocal * vx * invZ) * 16.0f + 32768.0f); // 497-PKTINT
         t->py[k] = (int)((224.0f - kFocal * vy * invZ) * 16.0f + 32768.0f);
+        t->py[k] = (int)(sy569r * 16.0f + 32768.0f);
         dep += vz;
         if (vz <= 40.0f) { // 569i
             t->cv[k][0] = ur; t->cv[k][1] = ug; t->cv[k][2] = ub;
         } else {
             float hz = fogFactorMeshFarbe(vz, r, g, bl); // 569m
-            float omh = 1.0f - hz;
-            int fr = (int)(r * omh + horR * hz);
-            int fg = (int)(g * omh + horG * hz);
-            int fb = (int)(bl * omh + horB * hz);
+            int fr, fg, fb;
+            if (hz >= 1.0f) fogSkyRow569r(sy569r, &fr, &fg, &fb); // 569r: kein Horizontstrich
+            else { float omh = 1.0f - hz; fr = (int)(r * omh + horR * hz); fg = (int)(g * omh + horG * hz); fb = (int)(bl * omh + horB * hz); }
             t->cv[k][0] = (uint8)(fr < 0 ? 0 : (fr > 255 ? 255 : fr));
             t->cv[k][1] = (uint8)(fg < 0 ? 0 : (fg > 255 ? 255 : fg));
             t->cv[k][2] = (uint8)(fb < 0 ? 0 : (fb > 255 ? 255 : fb));
@@ -31242,14 +31255,14 @@ static void pushTriView(const float a[3], const float b[3], const float c[3],
         for (int k = 0; k < 3; k++) {
             float vx = vs[k][0], vy = vs[k][1], vz = vs[k][2];
             float invZ = 1.0f / vz;
+            float sy569r = 224.0f - kFocal * vy * invZ;
             t->px[k] = (int)((320.0f + kFocal * vx * invZ) * 16.0f + 32768.0f); // 497-PKTINT
-            t->py[k] = (int)((224.0f - kFocal * vy * invZ) * 16.0f + 32768.0f);
+            t->py[k] = (int)(sy569r * 16.0f + 32768.0f);
             dep += vz;
             float hz = fogFactorMeshFarbe(vz, r, g, bl); // 569m
-            float omh = 1.0f - hz;
-            int fr = (int)(r * omh + horR * hz);
-            int fg = (int)(g * omh + horG * hz);
-            int fb = (int)(bl * omh + horB * hz);
+            int fr, fg, fb;
+            if (hz >= 1.0f) fogSkyRow569r(sy569r, &fr, &fg, &fb); // 569r: kein Horizontstrich
+            else { float omh = 1.0f - hz; fr = (int)(r * omh + horR * hz); fg = (int)(g * omh + horG * hz); fb = (int)(bl * omh + horB * hz); }
             t->cv[k][0] = (uint8)(fr < 0 ? 0 : (fr > 255 ? 255 : fr));
             t->cv[k][1] = (uint8)(fg < 0 ? 0 : (fg > 255 ? 255 : fg));
             t->cv[k][2] = (uint8)(fb < 0 ? 0 : (fb > 255 ? 255 : fb));
@@ -31996,7 +32009,13 @@ static void emitBoxFlatQuad456(const float *c0, const float *c1,
             t->py[k] = bpy[bi];
             dep += vz;
             float hz = fogFactorMeshFarbe(vz, cr456, cg456, cb456); // 569m
-            if (hz <= 0.0f) {
+            if (hz >= 1.0f) { // 569r: kein Horizontstrich
+                int fr569r, fg569r, fb569r;
+                fogSkyRow569r(((float)bpy[bi] - 32768.0f) * (1.0f / 16.0f), &fr569r, &fg569r, &fb569r);
+                t->cv[k][0] = (uint8)(fr569r < 0 ? 0 : (fr569r > 255 ? 255 : fr569r));
+                t->cv[k][1] = (uint8)(fg569r < 0 ? 0 : (fg569r > 255 ? 255 : fg569r));
+                t->cv[k][2] = (uint8)(fb569r < 0 ? 0 : (fb569r > 255 ? 255 : fb569r));
+            } else if (hz <= 0.0f) {
                 t->cv[k][0] = ur; t->cv[k][1] = ug; t->cv[k][2] = ub;
             } else {
                 float omh = 1.0f - hz;
