@@ -160,6 +160,8 @@ def wand_col(tex, a0, a1, z0, z1, tile, faktor=1.0):
     return tex_mittel(tex, ((a0/tile, z0/tile), (a1/tile, z1/tile)), faktor)
 
 def oeffnung(b, w, op, nah, tex, tile, seedv, wallmat=255, tilewelt=2.4):
+    gmat = 10 if nah else 255  # 566v5e: Glas nur Nah texturiert, Mittel flach
+    guv = [(135/256, 57.5/512), (186/256, 57.5/512), (186/256, 7.5/512), (135/256, 7.5/512)] if nah else None
     a0, a1, z0, z1, kind = op["a0"], op["a1"], op["z0"], op["z1"], op["kind"]
     tiefe = 140 if nah else 70
     jamb = wand_col(tex, a0, a1, z0, z1, tile, 0.80)
@@ -181,7 +183,7 @@ def oeffnung(b, w, op, nah, tex, tile, seedv, wallmat=255, tilewelt=2.4):
         glas = flach((92+hv, 118+hv, 142+hv))
         # Glas 45 mm ueberdeckend groesser als die Oeffnung (hinter der Wandebene):
         # kein Durchblick-Spalt an den Laibungen, gleiche Dreieckszahl
-        w.quad_az(b, a0-90, a1+90, z0-90, z1+90, -tiefe, glas, mat=10, uv4=[(135/256, 57.5/512), (186/256, 57.5/512), (186/256, 7.5/512), (135/256, 7.5/512)])
+        w.quad_az(b, a0-90, a1+90, z0-90, z1+90, -tiefe, glas, mat=gmat, uv4=guv)
         if nah:
             fr = 75; proud = 25
             fc = flach((215, 210, 200))
@@ -214,7 +216,7 @@ def oeffnung(b, w, op, nah, tex, tile, seedv, wallmat=255, tilewelt=2.4):
             mc = (a0+a1)/2
             w.quad_az(b, mc-260, mc-235, z0+150, z1-250, -tiefe+8, dunkel)
             w.quad_az(b, mc+235, mc+260, z0+150, z1-250, -tiefe+8, dunkel)
-            w.quad_az(b, a0+180, a1-180, z1-560, z1-300, -tiefe+8, flach((118, 140, 165)), mat=10, uv4=[(135/256, 57.5/512), (186/256, 57.5/512), (186/256, 7.5/512), (135/256, 7.5/512)]) # Tuerfenster: Kit-Schildzelle 0
+            w.quad_az(b, a0+180, a1-180, z1-560, z1-300, -tiefe+8, flach((118, 140, 165)), mat=gmat, uv4=guv) # Tuerfenster: Kit-Schildzelle 0
             w.quad_az(b, a1-260, a1-170, 980, 1100, -tiefe+14, flach((190, 160, 90)))   # Griff
         # Stufe vor der Tuer
         stone = flach((158, 152, 142))
@@ -330,7 +332,7 @@ def dach(b, cfg, nah, rooftex, rooffaktor):
         def pkt(fx, fs):
             return (-rx + 2*rx*fx, s*ey*(1.0-fs), zt + (zr-zt)*fs)
         slopeLen = math.hypot(ey, zr-zt)
-        def ruv(fx, fs): return (2*rx*fx/1000.0, (1.0-fs)*slopeLen/1000.0)
+        def ruv(fx, fs): return (2*rx*fx/1000.0, (1.0-fs)*slopeLen/1000.0) if nah else (0.0, 0.0)  # 566v5e
         for i in range(nxk):
             for j in range(nsk):
                 x0 = -rx + 2*rx*i/nxk; x1 = -rx + 2*rx*(i+1)/nxk
@@ -338,10 +340,10 @@ def dach(b, cfg, nah, rooftex, rooffaktor):
                 p00, p10 = pkt(i/nxk, j/nsk), pkt((i+1)/nxk, j/nsk)
                 p01, p11 = pkt(i/nxk, (j+1)/nsk), pkt((i+1)/nxk, (j+1)/nsk)
                 if s > 0:
-                    b.quad([p10, p00, p01, p11], col, mat=4,
+                    b.quad([p10, p00, p01, p11], col, mat=(4 if nah else 255),
                            uvs=[ruv((i+1)/nxk, j/nsk), ruv(i/nxk, j/nsk), ruv(i/nxk, (j+1)/nsk), ruv((i+1)/nxk, (j+1)/nsk)])
                 else:
-                    b.quad([p00, p10, p11, p01], col, mat=4,
+                    b.quad([p00, p10, p11, p01], col, mat=(4 if nah else 255),
                            uvs=[ruv(i/nxk, j/nsk), ruv((i+1)/nxk, j/nsk), ruv((i+1)/nxk, (j+1)/nsk), ruv(i/nxk, (j+1)/nsk)])
         # Unterseite (Soffitte am Ortgang sichtbar)
         b.quad([(-rx, 0, zrb), (rx, 0, zrb), (rx, s*ey, zb), (-rx, s*ey, zb)] if s < 0
@@ -382,7 +384,7 @@ def dach(b, cfg, nah, rooftex, rooffaktor):
     # Schornstein
     cx = cfg["chimX"]; top = cfg["chimTopZ"]
     stack = tex_mittel(TEX["brick"], (((cx-330)/3000, 0), ((cx+330)/3000, 1.4)), 0.95)
-    b.box(cx, 0, zr-950, top-90, 330, 330, stack, mat=5, tile=2.4)
+    b.box(cx, 0, zr-950, top-90, 330, 330, stack, mat=(5 if nah else 255), tile=2.4)
     b.box(cx, 0, top-90, top, 385, 385, flach((165, 160, 150)))
     b.quad([(cx-190, -190, top+3), (cx+190, -190, top+3), (cx+190, 190, top+3), (cx-190, 190, top+3)],
            flach((40, 38, 36)))
@@ -401,7 +403,7 @@ def haus(typ, nah):
                    roofX=4050, eaveY=3210, eaveTopZ=2540, ridgeTopZ=4740, eaveBotZ=2430, ridgeBotZ=4630,
                    chimX=2200, chimTopZ=4810)
         tex, tile, rooftex, rf = TEX["brick"], 3000, TEX["roofA"], 0.85
-        wallmat, tilewelt = 5, 2.4  # 566v5: TEX_BRICK, Kachel 2.4 m wie Kit texTileWorld
+        wallmat, tilewelt = (5, 2.4) if nah else (255, 2.4)  # 566v5e: Mittelband flach (Ship-ABBA), Nah TEX_BRICK 2,4 m
         front_ops = [dict(a0=250, a1=1450, z0=0, z1=2270, kind="door"),
                      dict(a0=-3070, a1=-1730, z0=850, z1=2220, kind="win"),
                      dict(a0=-1570, a1=-230, z0=850, z1=2220, kind="win"),
@@ -417,7 +419,7 @@ def haus(typ, nah):
                    roofX=3985, eaveY=2396, eaveTopZ=2920, ridgeTopZ=4440, eaveBotZ=2810, ridgeBotZ=4330,
                    chimX=-2400, chimTopZ=4510)
         tex, tile, rooftex, rf = TEX["plaster"], 3000, TEX["roofB"], 0.85
-        wallmat, tilewelt = 1, 2.6  # 566v5: TEX_PLASTER, Kachel 2.6 m wie Kit
+        wallmat, tilewelt = (1, 2.6) if nah else (255, 2.6)  # 566v5e: Mittelband flach, Nah TEX_PLASTER 2,6 m
         front_ops = [dict(a0=1600, a1=2800, z0=0, z1=2270, kind="door"),
                      dict(a0=-2870, a1=-1530, z0=615, z1=1485, kind="win"),
                      dict(a0=-270, a1=1070, z0=615, z1=1485, kind="win"),
