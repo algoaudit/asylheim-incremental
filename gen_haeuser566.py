@@ -397,6 +397,16 @@ def dach(b, cfg, nah, rooftex, rooffaktor):
     b.quad([(px+h, py-h, 120), (px+h, py+h, 120), (px+h, py+h, zb-120), (px+h, py-h, zb-120)], met)  # rechts +X
 
 # ---------- Hausmontage ----------
+def pruefe_ops_ueberlappung(ops, name):
+    """566v8-Guard: erweiterte Oeffnungen (Blatt/Glas +-90mm) duerfen sich
+    weder in a noch in z ueberlappen (sonst Tuer-im-Fenster / Glas-Doppel)."""
+    for i in range(len(ops)):
+        for j in range(i + 1, len(ops)):
+            a, b = ops[i], ops[j]
+            a_ov = min(a["a1"], b["a1"]) - max(a["a0"], b["a0"]) > -180
+            z_ov = min(a["z1"], b["z1"]) - max(a["z0"], b["z0"]) > -180
+            assert not (a_ov and z_ov), (name, a, b)
+
 def haus(typ, nah):
     if typ == "A":
         cfg = dict(W=7500, D=5660, wallX=3750, wallY=2830, eaveH=2690, peakH=4600,
@@ -405,8 +415,8 @@ def haus(typ, nah):
         tex, tile, rooftex, rf = TEX["brick"], 3000, TEX["roofA"], 0.85
         wallmat, tilewelt = (5, 2.4) if nah else (255, 2.4)  # 566v5e: Mittelband flach (Ship-ABBA), Nah TEX_BRICK 2,4 m
         front_ops = [dict(a0=250, a1=1450, z0=0, z1=2270, kind="door"),
-                     dict(a0=-3070, a1=-1730, z0=850, z1=2220, kind="win"),
-                     dict(a0=-1570, a1=-230, z0=850, z1=2220, kind="win"),
+                     dict(a0=-3210, a1=-1870, z0=850, z1=2220, kind="win"),  # 566v8: Paar 140mm auseinander (Mauerstueck statt Doppelpfosten, Rahmenlücke 290mm)
+                     dict(a0=-1430, a1=-90, z0=850, z1=2220, kind="win"),
                      dict(a0=1630, a1=2970, z0=850, z1=2220, kind="win")]
         back_ops = [dict(a0=-2400, a1=-1200, z0=0, z1=2270, kind="door"),
                     dict(a0=-800, a1=540, z0=850, z1=2220, kind="win"),
@@ -420,12 +430,12 @@ def haus(typ, nah):
                    chimX=-2400, chimTopZ=4510)
         tex, tile, rooftex, rf = TEX["plaster"], 3000, TEX["roofB"], 0.85
         wallmat, tilewelt = (1, 2.6) if nah else (255, 2.6)  # 566v5e: Mittelband flach, Nah TEX_PLASTER 2,6 m
-        front_ops = [dict(a0=1600, a1=2800, z0=0, z1=2270, kind="door"),
+        front_ops = [dict(a0=1600, a1=2800, z0=0, z1=2100, kind="door"),  # 566v8: Tuer 2,10m (vorher 2,27m + Blattueberstand 90mm im OG-Fenster)
                      dict(a0=-2870, a1=-1530, z0=615, z1=1485, kind="win"),
                      dict(a0=-270, a1=1070, z0=615, z1=1485, kind="win"),
                      dict(a0=-2870, a1=-1530, z0=1915, z1=2785, kind="win"),
                      dict(a0=-270, a1=1070, z0=1915, z1=2785, kind="win"),
-                     dict(a0=1530, a1=2870, z0=1915, z1=2785, kind="win")]
+                     dict(a0=1530, a1=2870, z0=2320, z1=2820, kind="win")]  # 566v8: OG-Fenster ueber der Tuer frei ueber dem Sturz (vorher z0=1915: Ueberlappung)
         back_ops = [dict(a0=-2170, a1=-830, z0=615, z1=1485, kind="win"),
                     dict(a0=830, a1=2170, z0=615, z1=1485, kind="win"),
                     dict(a0=-2170, a1=-830, z0=1915, z1=2785, kind="win"),
@@ -434,6 +444,9 @@ def haus(typ, nah):
                     dict(a0=-500, a1=500, z0=2150, z1=2900, kind="win")]
         attic = dict(a0=-350, a1=350, z0=3300, z1=3950, kind="win")
         seedv = 7
+    pruefe_ops_ueberlappung(front_ops, typ + " front")
+    pruefe_ops_ueberlappung(back_ops, typ + " back")
+    pruefe_ops_ueberlappung(side_ops, typ + " side")
     b = Builder()
     wf = Wand("front", (1, 0), (0, 1), cfg["wallY"], True, False)
     wb = Wand("back", (1, 0), (0, -1), cfg["wallY"], False, True)
