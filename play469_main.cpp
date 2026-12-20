@@ -34655,6 +34655,9 @@ static const unsigned char kProxyMeanCol679[115][3] = {
     {69,76,54}, {69,76,54}, {89,96,124}, {91,97,124}, {192,208,88}, {40,53,72},
     {40,53,72}, {53,53,53}, {46,46,47}, {97,85,76}, {86,74,66}, {111,106,99}, {99,94,88},
 }; // 566: IDs 111-114 Farbmittel (Bake)
+static const unsigned char kProxyCol559[7][3] = { // 559: Aussenhaut-Farbmittel je Typ (proxyfarbe559.py), kProxyMeanCol679 reicht nur bis Mesh 114
+    {39, 45, 61}, {115, 79, 83}, {58, 73, 78}, {99, 108, 121}, {54, 58, 69}, {83, 91, 60}, {120, 121, 123}
+};
 static void emitCarProxy509(const CpuMeshInst *m) {
     int kind = -1;
     switch (m->meshId) {
@@ -34665,7 +34668,7 @@ static void emitCarProxy509(const CpuMeshInst *m) {
         case MESH_CAR2_KOMBI: kind = 4; break;
         case MESH_CAR2_BW: kind = 5; break;
         case MESH_CAR2_BULLI: kind = 6; break;
-        default: return;
+        default: for (int k559 = 0; k559 < 7; k559++) if (m->meshId == kCar559NearA[k559]) kind = k559; if (kind < 0) return; break; // 559: Koerper der echten Modelle
     }
     const Car509Dim &d = kCar509Dim[kind];
     float cy = cosf(m->yaw), sy = sinf(m->yaw);
@@ -34676,9 +34679,10 @@ static void emitCarProxy509(const CpuMeshInst *m) {
     float tR = tintR < 0.35f ? 0.35f : (tintR > 1.45f ? 1.45f : tintR);
     float tG = tintG < 0.35f ? 0.35f : (tintG > 1.45f ? 1.45f : tintG);
     float tB = tintB < 0.35f ? 0.35f : (tintB > 1.45f ? 1.45f : tintB);
-    int lr = (int)(kProxyMeanCol679[m->meshId][0] * tR);
-    int lg = (int)(kProxyMeanCol679[m->meshId][1] * tG);
-    int lb = (int)(kProxyMeanCol679[m->meshId][2] * tB);
+    const unsigned char *mc559 = (m->meshId >= 115) ? kProxyCol559[kind] : kProxyMeanCol679[m->meshId]; // 559
+    int lr = (int)(mc559[0] * tR);
+    int lg = (int)(mc559[1] * tG);
+    int lb = (int)(mc559[2] * tB);
     if (lr > 240) lr = 240; if (lg > 240) lg = 240; if (lb > 240) lb = 240;
     if (lr < 0) lr = 0; if (lg < 0) lg = 0; if (lb < 0) lb = 0;
     float fx = cy, fy = sy, rx = -sy, ry = cy;
@@ -34842,6 +34846,7 @@ static void emitMeshProxyLodImpl(const CpuMeshInst *m) {
         return;
     }
     if ((id >= MESH_WHEEL2_A && id <= MESH_DOOR2_BW_R) || (id >= MESH_DOOR2_LIMO_L_PARK && id <= MESH_DOOR2_BW_R_PARK)) return; // 509/509y: Teile nie als Kasten
+    if (id >= 115 && id <= 161) { int r559 = (id >= 155) ? id - 155 : (id - 115) % 7; if (r559 == 0) emitCarProxy509(m); return; } // 559: nur der Koerper als geformte Fernform, NearB/Tueren/Raeder nie als Kasten
     if (id >= MESH_CAR2_KLEIN && id <= MESH_CAR2_BW) { emitCarProxy509(m); return; } // 509: geformte Fernform
     if (id == MESH_CAR_VAN || id == MESH_CAR_VAN_HD) { emitVanProxy464(m); return; } // 464-BULLI: geformter Van-Proxy statt Box-Fallback
     float hz = d->halfZ * m->sz;
