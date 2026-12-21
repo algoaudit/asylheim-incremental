@@ -32809,6 +32809,28 @@ struct Irreg505 {
             float uvR[4][2]={{uv[0][0],uv[0][1]},{uv[3][0],uv[3][1]},{uv[2][0],uv[2][1]},{uv[1][0],uv[1][1]}};
             face4(A,D,C,B,uvR,mat,r,g,bl);
         }else face4(A,B,C,D,uv,mat,r,g,bl);
+        { // 572: Schuerzenband unter Streifenkanten (Trauf-/L-Kerben <=0,65 m schliessen; 569-P51 ergaenzt)
+            int sr572,sg572,sb572; shadeCol(0x453e39,light,false,sr572,sg572,sb572);
+            float uvZ[4][2]={{0,0},{0,0},{0,0},{0,0}};
+            float ex572=viewEye[0]-b->cen[0], ey572=viewEye[1]-b->cen[1];
+            float du572=ex572*b->ax0[0]+ey572*b->ax0[1], dv572=ex572*b->ax1[0]+ey572*b->ax1[1];
+            for(int s572=-1;s572<=1;s572+=2){ // Langkanten (v=+-hy)
+                if(dv572*s572<=b->hy)continue;
+                float ze=b->cen[2]+s572*dz*0.5f; float P[4][3];
+                rpt(-b->hx,s572*b->hy,ze,P[0]); rpt(b->hx,s572*b->hy,ze,P[1]);
+                rpt(b->hx,s572*b->hy,ze-0.65f,P[2]); rpt(-b->hx,s572*b->hy,ze-0.65f,P[3]);
+                if(s572>0)face4(P[0],P[1],P[2],P[3],uvZ,-1,sr572,sg572,sb572);
+                else face4(P[1],P[0],P[3],P[2],uvZ,-1,sr572,sg572,sb572);
+            }
+            for(int e572=-1;e572<=1;e572+=2){ // Endkanten (u=+-hx)
+                if(du572*e572<=b->hx)continue;
+                float P[4][3];
+                rpt(e572*b->hx,-b->hy,b->cen[2]-dz*0.5f,P[0]); rpt(e572*b->hx,b->hy,b->cen[2]+dz*0.5f,P[1]);
+                rpt(e572*b->hx,b->hy,b->cen[2]+dz*0.5f-0.65f,P[2]); rpt(e572*b->hx,-b->hy,b->cen[2]-dz*0.5f-0.65f,P[3]);
+                if(e572>0)face4(P[1],P[0],P[3],P[2],uvZ,-1,sr572,sg572,sb572);
+                else face4(P[0],P[1],P[2],P[3],uvZ,-1,sr572,sg572,sb572);
+            }
+        }
         s_triSoftCap=cap;
     }
     void gpt(float u,float deta,float z,float o[3]){ // 553b W7.2: Giebelpunkt (Pattern 50)
