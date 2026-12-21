@@ -36283,7 +36283,7 @@ static int vuHasDetail551(int id) { // 539d-UV/Klasse wie CPU (Nah-Karosserien +
 static int vuClassOn551(int id) {
     if (vuIsCar551(id)) return ASYLHEIM_VU1_551_AUTO;
     if (id == MESH_CHAR_FULL) return 0; // Figuren: eigener Schritt (Skinning/548-Atlas)
-    if ((id >= MESH_HOUSE566_A && id <= MESH_HOUSE566_B_MID) || (id >= MESH_HOUSE_C_HD && id <= MESH_HOUSE566_C_MID)) return 0; // 566-Kit: mehrere Texturen je Mesh
+    // 551f-c: 566-Kit laeuft ueber WELT (Kit-Material-Paesse 3..6 im VU-Strom)
     return ASYLHEIM_VU1_551_WELT;
 }
 static void vu1551Init(void);
@@ -36563,7 +36563,7 @@ static int px474[total474], py474[total474]; // 497-PKTINT: je Vertex einmal
         if (vuQueueFig551(m, id, d, MV, NV, MT, scaleR, scaleG, scaleB, sunK, figTex548 ? 1 : 0)) {
             return; // 574b: VU ohne CPU-Bucket-Slots, kein DegFill noetig
         }
-    } else if (vuClassOn551(id) && (vcBase539 || !vuIsCar551(id)) && !texBase566 && !figTex548 && !egoNoCull526y && !gait388On && s_gsZBiasCur == 0) { // 551e: Klassen-Schalter
+    } else if (vuClassOn551(id) && (vcBase539 || !vuIsCar551(id)) && !figTex548 && !egoNoCull526y && !gait388On && s_gsZBiasCur == 0) { // 551e: Klassen-Schalter
         if (vuQueue551(m, id, d, MV, NV, MT, scaleR, scaleG, scaleB, sunK)) {
             // 574b: VU-Dreiecke ohne CPU-Bucket-Slots (Bucket-Listen je Bild aus numCpuTris neu aufgebaut; kein Vorruecken, keine Alt-Eintraege gelesen)
             return;
@@ -38191,16 +38191,20 @@ static const float kVuGain539d551[7] = {0.0f, 0.728f, 0.627f, 0.627f, 0.904f, 0.
 // 551e-k: keine Soup-Puffer mehr (88 KB EE) - die Display-Liste liest Mesh-Daten direkt
 static const Ps2MeshVert *vuSbv551 = 0; static const Ps2MeshTri *vuSbt551 = 0;
 static const unsigned char *vuSfc551 = 0, *vuScls551 = 0, *vuSuv551 = 0; static int vuSvOff551 = 0;
+static const unsigned char *vuSm566_551 = 0; static const short *vuSu566_551 = 0; // 551f-c: Kit-Material/UV je Dreieck
 static int vuSoupBuild551(int id) {
     const Ps2MeshDef *d = &g_ps2Meshes[id];
     if (d->tCount > kVuMaxTri551) return 0;
     vuSbv551 = &g_ps2MeshVerts[d->vOff]; vuSbt551 = &g_ps2MeshTris[d->tOff]; vuSvOff551 = d->vOff;
     vuSfc551 = vuIsCar551(id) ? &g_ps2MeshVertFactors539[g_ps2MeshVertOff539[id]] : 0; // 551e: Welt-Meshes ohne Prelight-Faktor (CPU: Flaechenfarbe x Schatten)
-    vuScls551 = 0; vuSuv551 = 0;
+    vuScls551 = 0; vuSuv551 = 0; vuSm566_551 = 0; vuSu566_551 = 0;
+    if ((id >= MESH_HOUSE566_A && id <= MESH_HOUSE566_B_MID) || (id >= MESH_HOUSE_C_HD && id <= MESH_HOUSE566_C_MID)) { int o566 = g_house566TriOff[id >= MESH_HOUSE_C_HD ? id - MESH_HOUSE_C_HD + 4 : id - MESH_HOUSE566_A]; vuSm566_551 = &g_house566Tex[o566]; vuSu566_551 = &g_house566Uv[o566 * 6]; } // 551f-c: Offset wie Call-Site 36236
     if (vuHasDetail551(id)) { unsigned int off551 = g_auto539Off[id]; vuSuv551 = &g_auto539UV[off551 * 6]; vuScls551 = &g_auto539Cls[off551]; }
     return 1;
 }
 static inline int vuSCls551(int ti) { return vuScls551 ? (int)vuScls551[ti] : 0; }
+static const int kVuKitTex551[7] = {-1, TEX_AUTO539, -1, TEX_BRICK, TEX_PLASTER, TEX_ROOF, TEX_SIGN}; // 551f-c: Pass->Textur (1/3..6)
+static inline int vuSPass551(int ti) { int mt = vuSm566_551[ti]; if (mt == 255) return 0; for (int p2 = 3; p2 < 7; p2++) if (kVuKitTex551[p2] == mt) return p2; return 0; } // 551f-c
 static inline int vuSVi551(int ti, int k) { const Ps2MeshTri *t = &vuSbt551[ti]; return (int)(k == 0 ? t->a : (k == 1 ? t->b : t->c)); } // 574a: u16-lokal
 static inline void vuSCol551(int ti, int k, unsigned short c[3]) {
     const Ps2MeshTri *t = &vuSbt551[ti];
@@ -38209,6 +38213,10 @@ static inline void vuSCol551(int ti, int k, unsigned short c[3]) {
     int bcR551 = t->r, bcG551 = t->g, bcB551 = t->b_col;
     if (cls551 == 3) { bcR551 = 188; bcG551 = 34; bcB551 = 30; }
     else if (cls551 == 2 && t->r < 170) { bcR551 = 238; bcG551 = 240; bcB551 = 242; }
+    if (vuSm566_551) { int mt566 = vuSm566_551[ti]; float gn566 = 1.0f; int bR566 = bcR551, bG566 = bcG551, bB566 = bcB551;
+        if (mt566 != 255) { gn566 = (mt566 == TEX_PLASTER) ? 0.73f : 0.54f; bR566 = 255; bG566 = 255; bB566 = 255;
+            if (mt566 == TEX_BRICK) { bR566 = 130; bG566 = 121; bB566 = 115; } else if (mt566 == TEX_PLASTER) { bR566 = 136; bG566 = 133; bB566 = 124; } else if (mt566 == TEX_ROOF) { bR566 = 151; bG566 = 128; bB566 = 115; } else if (mt566 == TEX_SIGN) { bR566 = 146; bG566 = 146; bB566 = 146; } }
+        c[0] = (unsigned short)((float)bR566 * 255.0f * gn566); c[1] = (unsigned short)((float)bG566 * 255.0f * gn566); c[2] = (unsigned short)((float)bB566 * 255.0f * gn566); return; }
     float f551 = vuSfc551 ? (float)vuSfc551[vuSVi551(ti, k)] : 255.0f;
     c[0] = (unsigned short)((float)bcR551 * f551 * gain551);
     c[1] = (unsigned short)((float)bcG551 * f551 * gain551);
@@ -38227,27 +38235,27 @@ static inline void vuSCol551(int ti, int k, unsigned short c[3]) {
 static unsigned int vuPool551[ASYLHEIM_VU1_551_POOL_KB * 256] __attribute__((aligned(16)));
 static int vuPoolUsed551 = 0, vuPoolEpoch551 = 1, vuListBuilds551 = 0, vuPoolResets551 = 0;
 static int vuPoolMiss551 = 0, vuMissRun551 = 0; // 551e: Pool voll in Folge -> Reset erst nach 120 Bildern (Szenenwechsel, kein Bild-fuer-Bild-Neubau)
-struct VuList551 { int off[3]; int qwc[3]; int epoch; }; // 574a: Pass 2 = Glas
+struct VuList551 { int off[7]; int qwc[7]; int epoch; }; // 551f-c: 0 flach / 1 AUTO539 / 2 Glas / 3..6 Kit-Materialien
 static VuList551 vuList551[256];
 static int vuListBuild551(int id) {
     if (!vuSoupBuild551(id)) return 0;
     const Ps2MeshDef *d = &g_ps2Meshes[id];
     VuList551 *Ls = &vuList551[id];
     unsigned int *end = &vuPool551[ASYLHEIM_VU1_551_POOL_KB * 256];
-    for (int pass = 0; pass < 3; pass++) {
+    for (int pass = 0; pass < 7; pass++) {
         unsigned int *p0 = &vuPool551[vuPoolUsed551], *p = p0;
         int idx[kVuBatch551];
         int ti = 0;
         for (;;) {
             int nb = 0;
-            while (ti < d->tCount && nb < kVuBatch551) { int clsW574 = vuIsGlass574(id) ? 2 : (vuSCls551(ti) > 0 ? 1 : 0); if (clsW574 == pass) idx[nb++] = ti; ti++; } // 574a: Pass 2 = Glas-Segment
+            while (ti < d->tCount && nb < kVuBatch551) { int clsW574 = vuSm566_551 ? vuSPass551(ti) : (vuIsGlass574(id) ? 2 : (vuSCls551(ti) > 0 ? 1 : 0)); if (clsW574 == pass) idx[nb++] = ti; ti++; } // 551f-c: Kit-Paesse 3..6, sonst 574a (Pass 2 = Glas)
             if (nb == 0) break;
-            int wPos = (18 * nb + 3) / 4, wUv = (6 * nb + 3) / 4;
+            int wPos = (18 * nb + 3) / 4, wUv = (pass >= 3 ? (12 * nb + 3) / 4 : (6 * nb + 3) / 4); // 551f-c: Kit-UV V2-16
             if (p + 3 + 8 + 1 + wPos + 1 + 3 * nb + 1 + 3 * nb + 1 + wUv + 1 + 4 > end) return 0;
             *p++ = 0x10000000u; // FLUSHE
             *p++ = 0x01000101u; // STCYCL CL1 WL1
             *p++ = 0x6C000000u | (2u << 16) | 0x3F4u; // UNPACK V4-32: GIF-Tag-Vorlage + ctrl
-            unsigned long long tag = GIF_SET_TAG(0, 1, 1, 3 | (1 << 3) | (pass == 2 ? (1 << 6) : 0), 0, 3) | (pass == 1 ? (1ULL << 51) : 0ULL); // 574a: Glas=ABE, Detail=TME
+            unsigned long long tag = GIF_SET_TAG(0, 1, 1, 3 | (1 << 3) | (pass == 2 ? (1 << 6) : 0), 0, 3) | ((pass == 1 || pass >= 3) ? (1ULL << 51) : 0ULL); // 574a/551f-c: Glas=ABE, Detail+Kit=TME
             p[0] = (unsigned int)tag; p[1] = (unsigned int)(tag >> 32); p[2] = 0x412u; p[3] = 0u; p += 4;
             p[0] = (unsigned int)nb; p[1] = 0u; p[2] = 0u; p[3] = 0u; p += 4;
             *p++ = 0x69000000u | ((unsigned int)(3 * nb) << 16) | 0x070u; // UNPACK V3-16 pos
@@ -38266,9 +38274,11 @@ static int vuListBuild551(int id) {
                 const Ps2MeshTri *nt = &vuSbt551[idx[i]]; (void)k;
                 *p++ = (unsigned int)(unsigned char)nt->nx | ((unsigned int)(unsigned char)nt->ny << 8) | ((unsigned int)(unsigned char)nt->nz << 16);
             }
-            *p++ = 0x66000000u | ((unsigned int)(3 * nb) << 16) | 0x4000u | 0x330u; // UNPACK V2-8 unsigned uv
-            p[wUv - 1] = 0u;
-            { unsigned char *u = (unsigned char *)p; for (int i = 0; i < nb; i++) for (int k = 0; k < 3; k++) { if (vuSuv551) { *u++ = vuSuv551[idx[i] * 6 + k * 2]; *u++ = vuSuv551[idx[i] * 6 + k * 2 + 1]; } else { *u++ = 0; *u++ = 0; } } }
+            if (pass >= 3) { *p++ = 0x65000000u | ((unsigned int)(3 * nb) << 16) | 0x330u; // UNPACK V2-16 signed uv (Kit, /256 per Uniform)
+                p[wUv - 1] = 0u; { short *u16 = (short *)p; for (int i = 0; i < nb; i++) for (int k = 0; k < 3; k++) { *u16++ = vuSu566_551[idx[i] * 6 + k * 2]; *u16++ = vuSu566_551[idx[i] * 6 + k * 2 + 1]; } } }
+            else { *p++ = 0x66000000u | ((unsigned int)(3 * nb) << 16) | 0x4000u | 0x330u; // UNPACK V2-8 unsigned uv
+                p[wUv - 1] = 0u;
+                { unsigned char *u = (unsigned char *)p; for (int i = 0; i < nb; i++) for (int k = 0; k < 3; k++) { if (vuSuv551) { *u++ = vuSuv551[idx[i] * 6 + k * 2]; *u++ = vuSuv551[idx[i] * 6 + k * 2 + 1]; } else { *u++ = 0; *u++ = 0; } } } }
             p += wUv;
             *p++ = 0x14000000u | (unsigned int)VU1551_MAIN_QUAD; // MSCAL
         }
@@ -38328,7 +38338,7 @@ static int vuQueue551(const CpuMeshInst *m, int id, const Ps2MeshDef *d,
     uu[9][3] = dayAmb;
     uu[10][0] = scaleR; uu[10][1] = scaleG; uu[10][2] = scaleB; // 551e: Liste traegt Farbe/255 als V4-8
     uu[11][0] = (float)horR; uu[11][1] = (float)horG; uu[11][2] = (float)horB;
-    uu[12][0] = 3.0f; uu[12][1] = 2.0f; uu[12][2] = 1.0f / 255.0f; // 551e: Smoothstep-Konstanten (Nebel 3h^2-2h^3) + UV-Skala (V2-8)
+    uu[12][0] = 3.0f; uu[12][1] = 2.0f; uu[12][2] = ((id >= MESH_HOUSE566_A && id <= MESH_HOUSE566_B_MID) || (id >= MESH_HOUSE_C_HD && id <= MESH_HOUSE566_C_MID)) ? (1.0f / 256.0f) : (1.0f / 255.0f); // 551f-c: Kit-UV /256, sonst /255
     uu[13][0] = 255.0f; uu[13][1] = 255.0f; uu[13][2] = 255.0f; uu[13][3] = 255.0f;
     uu[14][0] = 37888.0f; uu[14][1] = 36384.0f; uu[14][2] = 80.0f; uu[14][3] = 1.0f / 60.0f; // 551c: V64-Nebel 80..140 m
     uu[15][0] = sunK; uu[15][1] = 65535.0f; uu[15][2] = s_gsZScaleCur; uu[15][3] = 1.0f; // 551e: XYZF2-Z liegt in Bit 68..91 -> FTOI4 (x16) passt ohne /16
@@ -38500,9 +38510,9 @@ static void vuFlush551(void) {
     static unsigned long long vuChain551[2 * (96 * (1 + ASYLHEIM_VU1_551_REPEAT) + 2)] __attribute__((aligned(16)));
     static unsigned char seen551[96];
     for (int i551 = 0; i551 < 96; i551++) seen551[i551] = 0;
-    static const int segPass551[4] = {0, 1, 2, -1};
-    static const int segTex551[4] = {-1, -1, -1, TEX_FIGUR548};
-    for (int segIdx = 0; segIdx < 4 && !vuBroken551; segIdx++) {
+    static const int segPass551[8] = {0, 1, 2, -1, 3, 4, 5, 6};
+    static const int segTex551[8] = {-1, -1, -1, TEX_FIGUR548, TEX_BRICK, TEX_PLASTER, TEX_ROOF, TEX_SIGN};
+    for (int segIdx = 0; segIdx < 8 && !vuBroken551; segIdx++) {
         int segPass = segPass551[segIdx];
         int segN551 = 0;
         for (int oi = 0; oi < vuQn551; oi++) { int qi551 = ord551[oi];
