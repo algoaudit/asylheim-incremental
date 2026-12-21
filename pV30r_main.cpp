@@ -3057,6 +3057,7 @@ extern int fx500StatSpawn, fx500StatBlast, fx500StatMuzzle, fx500StatImpact;
 static void fx500Reset();
 static void fx500Blast(float,float);
 static void fx500CrashBurst(float x, float y, float dvKmh); // 561b Aufprall-FX
+static void fx500CrashFireball(float x, float y);              // 561c Feuerball
 static void crash561Explode(float x, float y);              // 561b Wagen-Explosion
 static void crash561TintWreckIdx(int meshIdx);              // 561b Wrack faerben
 static void fx500Muzzle(float,float,float);
@@ -25693,7 +25694,7 @@ static void crash561Msg(int alt, int neu) { // 561b Stufen-Rueckmeldung (Texte w
     else if (neu == 1) showMsg("AUTO BESCHAEDIGT", "KRATZER UND BEULEN - WEISSER RAUCH", "", "", 255, 200, 90, 2.0f, false);
 }
 static void crash561TintWreckIdx(int meshIdx) { // 561b ausgebrannt = dunkles Wrack (kein Mesh-Eingriff)
-    if (meshIdx >= 0 && meshIdx < numCpuMeshes) { CpuMeshInst &m = cpuMeshes[meshIdx]; m.tr = 30; m.tg = 27; m.tb = 24; }
+    if (meshIdx >= 0 && meshIdx < numCpuMeshes) { CpuMeshInst &m = cpuMeshes[meshIdx]; m.tr = 20; m.tg = 18; m.tb = 16; } // 561c verrusst
 }
 static void crash561TintRestore() { // 561b Reparatur: Original-Lack zurueck
     if (stolenCarIdx >= 0 && stolenCarIdx < numTrafficCars + parkCount489) {
@@ -25708,6 +25709,8 @@ static void crash561Explode(float x, float y) { // 561b Totalschaden-Explosion: 
     bulliCrashWreck561 = 1; bulliCrashFuse561 = 0.0f; bulliCrashWreckT561 = 25;
     lb494OnBlastAt(x, y);
     fx500Blast(x, y);
+    fx500FlashAdd(x, y, 1.6f, 16.0f, 1.5f, 0.40f); // 561c Blitz: Umgebung kurz hell
+    fx500CrashFireball(x, y); // 561c Feuerball + Trümmer + Rauchsaule
     hud486Message("AUTO EXPLODIERT", 3.0f);
     sfxPlay(16); audioTone(2);
 #ifdef WANTED490
@@ -26070,7 +26073,7 @@ static void updateBulliDriving(float dt, uint32 buttons, uint32 pressed, float e
         else bulliDoorT509 = 0.55f;
         sfxPlay(12);
         float efx561 = cosf(bulliYaw), efy561 = sinf(bulliYaw), erx561 = -efy561, ery561 = efx561;
-        playerX = bulliX + efx561 * 3.2f + erx561 * 1.1f; playerY = bulliY + efy561 * 3.2f + ery561 * 1.1f;
+        playerX = bulliX + efx561 * 1.0f + erx561 * 2.6f; playerY = bulliY + efy561 * 1.0f + ery561 * 2.6f; // 561c seitlich (Fahrerseite) statt vorwaerts in die Wand
         playerYaw = bulliYaw; bulliSpeed = 0.0f; bulliToggleGuard = 2;
         if (playerMeshIdx >= 0 && playerMeshIdx < numCpuMeshes) cpuMeshes[playerMeshIdx].hidden = 0;
         playerJumpVel = 4.2f; playerGrounded = false;
@@ -36679,16 +36682,51 @@ static void fx500Impact(float x, float y, bool figure) {
     }
 }
 
+static void fx500CrashFireball(float x, float y) { // 561c Feuerball: expandierender Kern + Flammen + dunkle Teile + Rauchsaule
+    for (int i = 0; i < 10; i++) { // heisser Kern (Zelle 10 Glutnebel, gross und kurz)
+        Fx500P *p = fx500New(FX500_PUFF);
+        p->x = x + fx500RndR(-0.4f, 0.4f); p->y = y + fx500RndR(-0.4f, 0.4f); p->z = fx500RndR(1.0f, 1.8f);
+        p->vx = fx500RndR(-0.6f, 0.6f); p->vy = fx500RndR(-0.6f, 0.6f); p->vz = fx500RndR(0.8f, 2.0f);
+        p->life = fx500RndR(0.30f, 0.55f); p->size0 = 0.9f; p->size1 = 2.8f;
+        p->cellA = 10; p->r = 255; p->g = 190; p->b = 95; p->alpha = 255; p->blend = 1; p->drag = 1.0f; p->rise = 0.4f;
+        p->rot = fx500RndR(0.0f, 6.2831853f); p->rotV = fx500RndR(-3.0f, 3.0f);
+    }
+    for (int i = 0; i < 26; i++) { // Flammenkugel: nach aussen + hoch, 0,5-1 s Lebensdauer
+        float a = fx500RndR(0.0f, 6.2831853f), sp = fx500RndR(1.0f, 3.6f);
+        fx500FirePuff(x + fx500RndR(-0.5f, 0.5f), y + fx500RndR(-0.5f, 0.5f), fx500RndR(0.9f, 1.9f),
+                      cosf(a) * sp, sinf(a) * sp, fx500RndR(1.2f, 3.2f),
+                      fx500RndR(0.5f, 1.05f), 0.55f, 1.7f, 255);
+    }
+    for (int i = 0; i < 10; i++) { // dunkle Trümmer mit Schwung
+        float a = fx500RndR(0.0f, 6.2831853f), sp = fx500RndR(2.0f, 5.5f);
+        Fx500P *d = fx500New(FX500_DEBRIS);
+        d->x = x; d->y = y; d->z = fx500RndR(0.8f, 1.6f);
+        d->vx = cosf(a) * sp; d->vy = sinf(a) * sp; d->vz = fx500RndR(2.5f, 6.0f);
+        d->life = fx500RndR(0.8f, 1.5f); d->size0 = fx500RndR(0.10f, 0.22f); d->size1 = d->size0;
+        d->cellA = 9; d->r = 110; d->g = 95; d->b = 80; d->alpha = 255; d->blend = 1;
+        d->grav = 9.8f; d->drag = 0.1f; d->bounce = 0.35f;
+        d->rot = fx500RndR(0.0f, 6.2831853f); d->rotV = fx500RndR(-14.0f, 14.0f);
+    }
+    for (int i = 0; i < 8; i++) // Rauchsaule (Tick-Brand fuellt weiter)
+        fx500SmokePuff(x + fx500RndR(-0.6f, 0.6f), y + fx500RndR(-0.6f, 0.6f), fx500RndR(1.4f, 2.2f),
+                       fx500RndR(-0.3f, 0.3f), fx500RndR(-0.3f, 0.3f), fx500RndR(1.4f, 2.4f),
+                       fx500RndR(3.0f, 5.0f), 1.0f, 3.2f, 62, 135);
+}
 static void fx500CrashBurst(float x, float y, float dvKmh) { // 561b Funken/Glas/Staub/Kamera je Aufprall
     fx500ShakeT = 0.30f;
     fx500ShakeAmp = 0.015f + 0.11f * fx500Clamp01(dvKmh / 180.0f);
     int ns = dvKmh < 25.0f ? 4 : (dvKmh < 60.0f ? 8 : 14);
-    for (int i = 0; i < ns; i++) {
+    for (int i = 0; i < ns; i++) { // 561c: keine Spawn-Quads in der Spieler-Figur (Billboard-Schnitt=Artefakt)
         float a = fx500RndR(0.0f, 6.2831853f), sp = fx500RndR(1.5f, 4.0f);
-        fx500Spark(x + fx500RndR(-0.4f, 0.4f), y + fx500RndR(-0.4f, 0.4f), fx500RndR(0.5f, 1.1f),
+        float sx561c = x + fx500RndR(-0.4f, 0.4f), sy561c = y + fx500RndR(-0.4f, 0.4f);
+        float pdx561c = sx561c - playerX, pdy561c = sy561c - playerY;
+        if (pdx561c * pdx561c + pdy561c * pdy561c < 1.82f) continue;
+        fx500Spark(sx561c, sy561c, fx500RndR(0.5f, 1.1f),
                    cosf(a) * sp, sinf(a) * sp, fx500RndR(1.0f, 3.0f), fx500RndR(0.25f, 0.5f));
     }
     if (dvKmh >= 50.0f) for (int i = 0; i < 6; i++) { // Glas/Splitter
+        float pdx561c = x - playerX, pdy561c = y - playerY;
+        if (pdx561c * pdx561c + pdy561c * pdy561c < 1.82f) continue; // 561c
         float a = fx500RndR(0.0f, 6.2831853f), sp = fx500RndR(1.5f, 3.5f);
         Fx500P *d = fx500New(FX500_DEBRIS);
         d->x = x; d->y = y; d->z = fx500RndR(0.8f, 1.3f);
@@ -36698,10 +36736,14 @@ static void fx500CrashBurst(float x, float y, float dvKmh) { // 561b Funken/Glas
         d->grav = 9.8f; d->drag = 0.15f; d->bounce = 0.3f;
         d->rot = fx500RndR(0.0f, 6.2831853f); d->rotV = fx500RndR(-12.0f, 12.0f);
     }
-    for (int i = 0; i < 3; i++) // Staubwolke am Aufprallpunkt
-        fx500SmokePuff(x + fx500RndR(-0.3f, 0.3f), y + fx500RndR(-0.3f, 0.3f), fx500RndR(0.7f, 1.1f),
+    for (int i = 0; i < 3; i++) { // Staubwolke am Aufprallpunkt
+        float sx561c = x + fx500RndR(-0.3f, 0.3f), sy561c = y + fx500RndR(-0.3f, 0.3f);
+        float pdx561c = sx561c - playerX, pdy561c = sy561c - playerY;
+        if (pdx561c * pdx561c + pdy561c * pdy561c < 1.82f) continue; // 561c
+        fx500SmokePuff(sx561c, sy561c, fx500RndR(0.7f, 1.1f),
                        fx500RndR(-0.4f, 0.4f), fx500RndR(-0.4f, 0.4f), fx500RndR(0.3f, 0.7f),
                        fx500RndR(0.5f, 0.9f), 0.25f, 0.8f, 185, 110);
+    }
 }
 // ---- Tick: Integration, Nachbrand, Bulli-Staub/Abgas, Regen ----
 static void fx500Tick(float dt) {
@@ -36795,19 +36837,34 @@ static void fx500Tick(float dt) {
             crashSmokeAcc561 -= 1.0f;
             float seit561 = fx500Rnd() < 0.5f ? -0.55f : 0.55f;
             int grey561 = (bulliCrashWreck561 || bulliCrashDmg >= 65.0f) ? 55 + (int)fx500RndR(0.0f, 30.0f) : 190 + (int)fx500RndR(0.0f, 25.0f); // 561b weiss -> dunkel
-            fx500SmokePuff(bulliX + cfx561 * 1.9f + crx561 * seit561 + fx500RndR(-0.2f, 0.2f), bulliY + cfy561 * 1.9f + cry561 * seit561 + fx500RndR(-0.2f, 0.2f),
-                           fx500RndR(1.0f, 1.5f), fx500RndR(-0.2f, 0.3f), fx500RndR(-0.2f, 0.2f), fx500RndR(0.7f, 1.3f),
-                           fx500RndR(1.8f, 3.0f), 0.30f, 1.35f, grey561, (bulliCrashDmg >= 65.0f || bulliCrashWreck561) ? 135 : 95);
+            float sx561c = bulliX + cfx561 * 1.9f + crx561 * seit561 + fx500RndR(-0.2f, 0.2f);
+            float sy561c = bulliY + cfy561 * 1.9f + cry561 * seit561 + fx500RndR(-0.2f, 0.2f);
+            float pdx561c = sx561c - playerX, pdy561c = sy561c - playerY;
+            if (!drivingBulli && pdx561c * pdx561c + pdy561c * pdy561c < 1.44f) continue; // 561c kein Rauch-Quad durch die Figur
+            fx500SmokePuff(sx561c, sy561c, fx500RndR(1.35f, 1.9f),
+                           fx500RndR(-0.2f, 0.3f) - cfx561 * 1.1f, fx500RndR(-0.2f, 0.2f) - cfy561 * 1.1f, fx500RndR(1.3f, 2.1f),
+                           fx500RndR(1.8f, 3.0f), 0.32f, 1.6f, grey561, (bulliCrashDmg >= 65.0f || bulliCrashWreck561) ? 150 : 100); // 561c hoeher + ueber das Dach (von hinten sichtbar)
         }
         bool brennt561 = (bulliCrashDmg >= 100.0f && !bulliCrashWreck561) || (bulliCrashWreck561 && bulliCrashWreckT561 > 0);
         if (brennt561) {
-            crashFireAcc561 += dt * (bulliCrashWreck561 ? 3.0f : 7.0f);
+            crashFireAcc561 += dt * (bulliCrashWreck561 ? 5.0f : 11.0f); // 561c dichter
             while (crashFireAcc561 >= 1.0f) {
                 crashFireAcc561 -= 1.0f;
                 float seit561 = fx500Rnd() < 0.5f ? -0.55f : 0.55f;
-                fx500FirePuff(bulliX + cfx561 * 1.9f + crx561 * seit561, bulliY + cfy561 * 1.9f + cry561 * seit561, fx500RndR(1.0f, 1.3f),
-                              fx500RndR(-0.2f, 0.2f), fx500RndR(-0.2f, 0.2f), fx500RndR(0.8f, 1.6f),
-                              fx500RndR(0.3f, 0.55f), 0.28f, 0.75f, 255);
+                float sx561c = bulliX + cfx561 * 1.9f + crx561 * seit561;
+                float sy561c = bulliY + cfy561 * 1.9f + cry561 * seit561;
+                float pdx561c = sx561c - playerX, pdy561c = sy561c - playerY;
+                if (!drivingBulli && pdx561c * pdx561c + pdy561c * pdy561c < 1.44f) continue; // 561c
+                fx500FirePuff(sx561c, sy561c, fx500RndR(1.25f, 1.7f),
+                              fx500RndR(-0.2f, 0.2f), fx500RndR(-0.2f, 0.2f), fx500RndR(1.6f, 2.6f),
+                              fx500RndR(0.45f, 0.85f), 0.38f, 1.15f, 255); // 561c hoeher/groesser/langer
+                Fx500P *gl561c = fx500New(FX500_PUFF); // 561c Glutkern an der Haube
+                gl561c->x = sx561c; gl561c->y = sy561c; gl561c->z = fx500RndR(1.15f, 1.45f);
+                gl561c->vx = 0.0f; gl561c->vy = 0.0f; gl561c->vz = fx500RndR(0.6f, 1.2f);
+                gl561c->life = fx500RndR(0.25f, 0.4f); gl561c->size0 = 0.55f; gl561c->size1 = 1.35f;
+                gl561c->cellA = 10; gl561c->r = 255; gl561c->g = 165; gl561c->b = 70; gl561c->alpha = 220; gl561c->blend = 1;
+                gl561c->drag = 1.2f; gl561c->rise = 0.5f;
+                gl561c->rot = fx500RndR(0.0f, 6.2831853f); gl561c->rotV = fx500RndR(-2.0f, 2.0f);
             }
         }
     }
@@ -36912,12 +36969,26 @@ static void fx500ApplyFlashes500() {
             addR += 150.0f * k; addG += 98.0f * k; addB += 44.0f * k;
         }
         if (addR <= 0.5f) continue;
-        if (tr.tex >= 0) { addR *= 0.55f; addG *= 0.55f; addB *= 0.55f; } // Modulation skaliert
-        for (int k2 = 0; k2 < 3; k2++) {
+        for (int k2 = 0; k2 < 3; k2++) { // 561c: Falloff je Vertex statt Centroid (keine harten Dreieckskanten, z. B. blaue Dreiecke auf dem Hemd)
+            float vsx = (float)(tr.px[k2] - 32768) * (1.0f / 16.0f), vsy = (float)(tr.py[k2] - 32768) * (1.0f / 16.0f);
+            float vcx = (vsx - 320.0f) * dep * invFocal, vcy = (224.0f - vsy) * dep * invFocal;
+            float vR = 0.0f, vG = 0.0f, vB = 0.0f;
+            for (int f = 0; f < 2; f++) {
+                if (!on[f]) continue;
+                float rad = fx500Flashes[f].radius;
+                float dz = dep - fv[f][2];
+                if (dz * dz > rad * rad) continue;
+                float dx = vcx - fv[f][0], dy = vcy - fv[f][1];
+                float d2 = dx * dx + dy * dy + dz * dz;
+                if (d2 >= rad * rad) continue;
+                float k = fx500Flashes[f].inten * (fx500Flashes[f].t / fx500Flashes[f].dur) * (1.0f - sqrtf(d2) / rad);
+                vR += 150.0f * k; vG += 98.0f * k; vB += 44.0f * k;
+            }
+            if (tr.tex >= 0) { vR *= 0.55f; vG *= 0.55f; vB *= 0.55f; } // Modulation skaliert
             int v;
-            v = tr.cv[k2][0] + (int)addR; tr.cv[k2][0] = (uint8)(v > 255 ? 255 : v);
-            v = tr.cv[k2][1] + (int)addG; tr.cv[k2][1] = (uint8)(v > 255 ? 255 : v);
-            v = tr.cv[k2][2] + (int)addB; tr.cv[k2][2] = (uint8)(v > 255 ? 255 : v);
+            v = tr.cv[k2][0] + (int)vR; tr.cv[k2][0] = (uint8)(v > 255 ? 255 : v);
+            v = tr.cv[k2][1] + (int)vG; tr.cv[k2][1] = (uint8)(v > 255 ? 255 : v);
+            v = tr.cv[k2][2] + (int)vB; tr.cv[k2][2] = (uint8)(v > 255 ? 255 : v);
         }
         tr.r = tr.cv[0][0]; tr.g = tr.cv[0][1]; tr.b = tr.cv[0][2];
     }
