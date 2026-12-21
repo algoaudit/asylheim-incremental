@@ -36789,7 +36789,7 @@ static void fx500Tick(float dt) {
     if (bulliCrashDmg >= 25.0f || bulliCrashWreck561) {
         float cfx561 = cosf(bulliYaw), cfy561 = sinf(bulliYaw), crx561 = -cfy561, cry561 = cfx561;
         static float crashSmokeAcc561 = 0.0f, crashFireAcc561 = 0.0f;
-        float srate561 = bulliCrashWreck561 ? 5.0f : (bulliCrashDmg >= 100.0f ? 9.0f : (bulliCrashDmg >= 65.0f ? 10.0f : 6.0f));
+        float srate561 = bulliCrashWreck561 ? 5.0f : (bulliCrashDmg >= 100.0f ? 11.0f : (bulliCrashDmg >= 65.0f ? 13.0f : 7.0f));
         crashSmokeAcc561 += dt * srate561;
         while (crashSmokeAcc561 >= 1.0f) {
             crashSmokeAcc561 -= 1.0f;
@@ -36797,7 +36797,7 @@ static void fx500Tick(float dt) {
             int grey561 = (bulliCrashWreck561 || bulliCrashDmg >= 65.0f) ? 55 + (int)fx500RndR(0.0f, 30.0f) : 190 + (int)fx500RndR(0.0f, 25.0f); // 561b weiss -> dunkel
             fx500SmokePuff(bulliX + cfx561 * 1.9f + crx561 * seit561 + fx500RndR(-0.2f, 0.2f), bulliY + cfy561 * 1.9f + cry561 * seit561 + fx500RndR(-0.2f, 0.2f),
                            fx500RndR(1.0f, 1.5f), fx500RndR(-0.2f, 0.3f), fx500RndR(-0.2f, 0.2f), fx500RndR(0.7f, 1.3f),
-                           fx500RndR(1.6f, 2.6f), 0.25f, 1.05f, grey561, (bulliCrashDmg >= 65.0f || bulliCrashWreck561) ? 135 : 95);
+                           fx500RndR(1.8f, 3.0f), 0.30f, 1.35f, grey561, (bulliCrashDmg >= 65.0f || bulliCrashWreck561) ? 135 : 95);
         }
         bool brennt561 = (bulliCrashDmg >= 100.0f && !bulliCrashWreck561) || (bulliCrashWreck561 && bulliCrashWreckT561 > 0);
         if (brennt561) {

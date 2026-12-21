@@ -24374,36 +24374,24 @@ static void qa546NextStage() {
         printf("qa546b stage=4 return bulli=%.2f,%.2f yaw=%.3f driving=%d stage394=%d\n",
                (double)bulliX, (double)bulliY, (double)bulliYaw, drivingBulli ? 1 : 0, dorf394State.stage);
         break;
-    case 5: // 561b Pin 30: Bulli, Start 4,7 m vor dem Giebel (nur QA-ELF)
-        qa561bPlaceBulli(-123.0f, -28.0f);
-        printf("qa561b stage=5 pin30 x=%.2f y=%.2f\n", (double)bulliX, (double)bulliY); fflush(stdout);
+    case 5: // 561b Pin Bulli: freie Fahrbahn y=-31.5 ostwaerts, Gas-Hold steuert Zieltempo (nur QA-ELF)
+        qa561bPlaceBulli(180.0f, -31.5f);
+        printf("qa561b stage=5 pin bulli x=%.2f y=%.2f\n", (double)bulliX, (double)bulliY); fflush(stdout);
         break;
-    case 6: // 561b Pin 60: Bulli, Start 18,8 m vor dem Giebel (nur QA-ELF)
-        qa561bPlaceBulli(-137.0f, -28.0f);
-        printf("qa561b stage=6 pin60 x=%.2f y=%.2f\n", (double)bulliX, (double)bulliY); fflush(stdout);
-        break;
-    case 7: // 561b Pin 90: Bulli, Start 43 m vor dem Giebel (nur QA-ELF)
-        qa561bPlaceBulli(-161.0f, -28.0f);
-        printf("qa561b stage=7 pin90 x=%.2f y=%.2f\n", (double)bulliX, (double)bulliY); fflush(stdout);
-        break;
-    case 8: // 561b Pin 120: Bulli, Start 81 m vor dem Giebel (nur QA-ELF)
-        qa561bPlaceBulli(-200.0f, -28.0f);
-        printf("qa561b stage=8 pin120 x=%.2f y=%.2f\n", (double)bulliX, (double)bulliY); fflush(stdout);
-        break;
-    case 9: // 561b Pin 180: Streifenwagen (Top 250), Start 105 m vor dem Giebel (nur QA-ELF)
+    case 6: // 561b Pin Streife: gleiche Linie, Spitze 250 (nur QA-ELF)
         if (stolenCarIdx >= 0) parkStolenAtBulli();
         { TrafficCar &pc561 = trafficCars[3];
           savedBulliX = bulliX; savedBulliY = bulliY; savedBulliYaw = bulliYaw; savedBulliTank = bulliTank;
           bulliDmgOwn = 0.0f; bulliCrashOwnPull561 = 0.0f; bulliCrashOwnFuse561 = 0.0f; bulliCrashOwnWreck561 = 0;
           if (!pc561.stolen) pc561.fuel = bulliTankMax();
           pc561.stolen = 1; pc561.abandonT = 0.0f; pc561.speed = 0.0f;
-          bulliX = pc561.x = -223.0f; bulliY = pc561.y = -28.0f; bulliYaw = pc561.angle = 0.0f;
+          bulliX = pc561.x = 180.0f; bulliY = pc561.y = -31.5f; bulliYaw = pc561.angle = 0.0f;
           bulliTank = pc561.fuel; bulliSpeed = bulliSteer = 0.0f;
           bulliCrashDmg = pc561.crashDmg; bulliCrashPull561 = pc561.pull561; bulliCrashFuse561 = pc561.fuse561; bulliCrashWreck561 = pc561.wreck561;
           stolenCarIdx = 3; drivingBulli = true;
           bulliSyncMesh();
           qa546Place(bulliX, bulliY, bulliYaw);
-          printf("qa561b stage=9 pin180 police x=%.2f y=%.2f kind=%d\n", (double)bulliX, (double)bulliY, pc561.kind);
+          printf("qa561b stage=6 pin police x=%.2f y=%.2f kind=%d\n", (double)bulliX, (double)bulliY, pc561.kind);
           fflush(stdout); }
         break;
     default:
@@ -37183,7 +37171,7 @@ static void fx500Tick(float dt) {
     if (bulliCrashDmg >= 25.0f || bulliCrashWreck561) {
         float cfx561 = cosf(bulliYaw), cfy561 = sinf(bulliYaw), crx561 = -cfy561, cry561 = cfx561;
         static float crashSmokeAcc561 = 0.0f, crashFireAcc561 = 0.0f;
-        float srate561 = bulliCrashWreck561 ? 5.0f : (bulliCrashDmg >= 100.0f ? 9.0f : (bulliCrashDmg >= 65.0f ? 10.0f : 6.0f));
+        float srate561 = bulliCrashWreck561 ? 5.0f : (bulliCrashDmg >= 100.0f ? 11.0f : (bulliCrashDmg >= 65.0f ? 13.0f : 7.0f));
         crashSmokeAcc561 += dt * srate561;
         while (crashSmokeAcc561 >= 1.0f) {
             crashSmokeAcc561 -= 1.0f;
@@ -37191,7 +37179,7 @@ static void fx500Tick(float dt) {
             int grey561 = (bulliCrashWreck561 || bulliCrashDmg >= 65.0f) ? 55 + (int)fx500RndR(0.0f, 30.0f) : 190 + (int)fx500RndR(0.0f, 25.0f); // 561b weiss -> dunkel
             fx500SmokePuff(bulliX + cfx561 * 1.9f + crx561 * seit561 + fx500RndR(-0.2f, 0.2f), bulliY + cfy561 * 1.9f + cry561 * seit561 + fx500RndR(-0.2f, 0.2f),
                            fx500RndR(1.0f, 1.5f), fx500RndR(-0.2f, 0.3f), fx500RndR(-0.2f, 0.2f), fx500RndR(0.7f, 1.3f),
-                           fx500RndR(1.6f, 2.6f), 0.25f, 1.05f, grey561, (bulliCrashDmg >= 65.0f || bulliCrashWreck561) ? 135 : 95);
+                           fx500RndR(1.8f, 3.0f), 0.30f, 1.35f, grey561, (bulliCrashDmg >= 65.0f || bulliCrashWreck561) ? 135 : 95);
         }
         bool brennt561 = (bulliCrashDmg >= 100.0f && !bulliCrashWreck561) || (bulliCrashWreck561 && bulliCrashWreckT561 > 0);
         if (brennt561) {
