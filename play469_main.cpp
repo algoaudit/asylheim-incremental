@@ -2407,7 +2407,7 @@ static void publish473() {
     memcpy(s_boxHouse+PAK_BOX_WIN_START,nextHouseB473,s_pakStageB408*sizeof(short));
     { // 572: Pattern-49-Kanten markieren (glow-Bits 1=+hy,2=-hy,4=+hx,8=-hx aussen) fuer drawRoof-Schuerzen
         static short s_head572[152*136]; static short s_next572[MAX_CPU_BOXES-PAK_BOX_WIN_START];
-        for(int i572=0;i572<152*136;i572++)s_head572[i572]=-1;
+        for(int i572=0;i572<152*136;i572++)s_head572[i572]=0; // 572: 0=leer (Listenwerte sind Index+1)
         int n572=s_pakStageB408; if(n572>MAX_CPU_BOXES-PAK_BOX_WIN_START)n572=MAX_CPU_BOXES-PAK_BOX_WIN_START; if(n572<0)n572=0;
         for(int i572=0;i572<n572;i572++){ CpuBox &b572=cpuBoxes[PAK_BOX_WIN_START+i572];
             if(b572.pattern!=49){ continue; }
