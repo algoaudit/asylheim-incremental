@@ -32714,6 +32714,8 @@ static void emitGable412(const CpuBox *b) { // 412-AUSSENHAUS: Giebel-Dreieckspr
         }
     }
 }
+static int s_575n = 0, s_575m = 0, s_575f = 0, s_575tn = 0, s_575tm = 0, s_575tf = 0; // 575 Kit-Haeuser/Tris je Fenster
+static int s_575pn = 0, s_575pm = 0, s_575pf = 0, s_575ptn = 0, s_575ptm = 0, s_575ptf = 0; // 575 PAK-Waende/Tris je Fenster
 struct Pt493 { float x,y,z; Pt493(float X,float Y,float Z):x(X),y(Y),z(Z){} };
 struct House493 {
     float x,y,cs,sn,ex,ey;
@@ -35431,8 +35433,6 @@ static int s_heavyMeshesDrawn = 0;
 static int s_carFull509 = 0; // 509w: Nah-Originale je Bild (Deckel 6, Reihenfolge naechste zuerst)
 static int s_568near = 0, s_568mid = 0, s_568far = 0; // 568 LOD-Zeilen je Bild
 static int s_566near = 0, s_566mid = 0; // 566 modellierte Haeuser je Bild
-static int s_575n = 0, s_575m = 0, s_575f = 0, s_575tn = 0, s_575tm = 0, s_575tf = 0; // 575 Kit-Haeuser/Tris je Fenster
-static int s_575pn = 0, s_575pm = 0, s_575pf = 0, s_575ptn = 0, s_575ptm = 0, s_575ptf = 0; // 575 PAK-Waende/Tris je Fenster
 static int s_carMid509 = 0; // 509w: Mitte-Karosserien je Bild (Deckel 12)
 static int s_figTex548 = 0; // 548: texturierte Figuren je Bild (Deckel 2, ms_mesh-Budget)
 static unsigned char s_figTexState548[MAX_CPU_MESHES]; // 548: Nah-Hysterese je Mesh-Instanz (1 = Textur an)
