@@ -37734,7 +37734,7 @@ static int vuTrisFrame551 = 0; // 574b: VU-Dreiecke je Bild (eigenes Budget stat
 static int vuBuildTrisFrame551 = 0; // 574c: Listenbau-Budget je Bild (Erstframe-Spike glaetten)
 static unsigned int vuDyn551[32768] __attribute__((aligned(16))); // 551h: 128 KB Strom je Bild (~5 Body-Figuren je Kick, EE aus 551h-a); voll -> Spill-Rebuild im Flush // 551f-e: 32 KB
 static int vuDynUsed551 = 0, vuFigRun551 = 0;
-static void vuFrameReset551(void) { vuQn551 = 0; vuSpN551 = 0; vuTrisFrame551 = 0; vuBuildTrisFrame551 = 0; vuDynUsed551 = 0; vuFigRun551 = 0; vuUniBn551 = 0; } // 551h: Spill je Bild leer
+static void vuFrameReset551(void) { vuQn551 = 0; vuSpN551 = 0; vuTrisFrame551 = 0; vuBuildTrisFrame551 = 0; vuDynUsed551 = 0; vuFigRun551 = 0; vuUniBn551 = 0; tex502UploadNow(TEX_AUTO539); } // 551h-f: Auto-Textur zu Frame-Beginn resident sichern (CPU-Pass akquiriert sie bei VU-Autos nicht; Flush-Zeit-Upload ist beim Detail-Seg noch nicht sichtbar -> weisse/graue Karosserie) // 551h: Spill je Bild leer
 static unsigned int vuPhDma551 = 0, vuPhGrace551 = 0, vuPhClear551 = 0, vuPollMax551 = 0;
 static unsigned int vuPhWelt551 = 0, vuPhFlush551 = 0, vuPhHud551 = 0, vuPhPre551 = 0; // 551e: Ticks je Abschnitt des Bildversands
 static int vuWait551(void) {
