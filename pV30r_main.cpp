@@ -2405,6 +2405,46 @@ static void publish473() {
     copyWindow473(cpuBoxes+PAK_BOX_WIN_START,s_pakStageBox408,s_pakStageB408*sizeof(CpuBox));
     copyWindow473(cpuMeshes+PAK_MESH_WIN_START,s_pakStageMesh408,s_pakStageM408*sizeof(CpuMeshInst));
     memcpy(s_boxHouse+PAK_BOX_WIN_START,nextHouseB473,s_pakStageB408*sizeof(short));
+    { // 572: Pattern-49-Kanten markieren (glow-Bits 1=+hy,2=-hy,4=+hx,8=-hx aussen) fuer drawRoof-Schuerzen
+        static short s_head572[152*136]; static short s_next572[MAX_CPU_BOXES-PAK_BOX_WIN_START];
+        for(int i572=0;i572<152*136;i572++)s_head572[i572]=-1;
+        int n572=s_pakStageB408; if(n572>MAX_CPU_BOXES-PAK_BOX_WIN_START)n572=MAX_CPU_BOXES-PAK_BOX_WIN_START; if(n572<0)n572=0;
+        for(int i572=0;i572<n572;i572++){ CpuBox &b572=cpuBoxes[PAK_BOX_WIN_START+i572];
+            if(b572.pattern!=49){ continue; }
+            int si572=(int)((b572.cen[0]+9728.0f)/128.0f), sj572=(int)((b572.cen[1]+8704.0f)/128.0f);
+            if(si572<0)si572=0; if(si572>151)si572=151; if(sj572<0)sj572=0; if(sj572>135)sj572=135;
+            int cell572=sj572*152+si572; s_next572[i572]=s_head572[cell572]; s_head572[cell572]=(short)(i572+1);
+        }
+        for(int i572=0;i572<n572;i572++){ CpuBox &b572=cpuBoxes[PAK_BOX_WIN_START+i572];
+            if(b572.pattern!=49)continue;
+            int si572=(int)((b572.cen[0]+9728.0f)/128.0f), sj572=(int)((b572.cen[1]+8704.0f)/128.0f);
+            if(si572<0)si572=0; if(si572>151)si572=151; if(sj572<0)sj572=0; if(sj572>135)sj572=135;
+            unsigned char bits572=0;
+            for(int k572=0;k572<4;k572++){
+                float ox572,oy572,mx572,my572;
+                if(k572==0){ox572=b572.ax1[0];oy572=b572.ax1[1];mx572=b572.cen[0]+ox572*b572.hy;my572=b572.cen[1]+oy572*b572.hy;}
+                else if(k572==1){ox572=-b572.ax1[0];oy572=-b572.ax1[1];mx572=b572.cen[0]-b572.ax1[0]*b572.hy;my572=b572.cen[1]-b572.ax1[1]*b572.hy;}
+                else if(k572==2){ox572=b572.ax0[0];oy572=b572.ax0[1];mx572=b572.cen[0]+ox572*b572.hx;my572=b572.cen[1]+oy572*b572.hx;}
+                else{ox572=-b572.ax0[0];oy572=-b572.ax0[1];mx572=b572.cen[0]-b572.ax0[0]*b572.hx;my572=b572.cen[1]-b572.ax0[1]*b572.hx;}
+                float px572=mx572+ox572*2.2f, py572=my572+oy572*2.2f; bool nach572=false;
+                for(int sj2=sj572-1;sj2<=sj572+1&&!nach572;sj2++){ if(sj2<0||sj2>135)continue;
+                    for(int si2=si572-1;si2<=si572+1&&!nach572;si2++){ if(si2<0||si2>151)continue;
+                        for(int j572=s_head572[sj2*152+si2];j572!=0;j572=s_next572[j572-1]){
+                            int qi572=j572-1; if(qi572==i572)continue;
+                            CpuBox &q572=cpuBoxes[PAK_BOX_WIN_START+qi572];
+                            float dx572=px572-q572.cen[0], dy572=py572-q572.cen[1];
+                            if(dx572>40.0f||dx572<-40.0f||dy572>40.0f||dy572<-40.0f)continue;
+                            float uu572=dx572*q572.ax0[0]+dy572*q572.ax0[1], vv572=dx572*q572.ax1[0]+dy572*q572.ax1[1];
+                            if(uu572<=q572.hx+0.8f&&uu572>=-q572.hx-0.8f&&vv572<=q572.hy+0.8f&&vv572>=-q572.hy-0.8f){ nach572=true; break; }
+                        }
+                    }
+                }
+                if(!nach572)bits572|=(unsigned char)(k572==0?1:(k572==1?2:(k572==2?4:8)));
+            }
+            b572.glow=bits572;
+        }
+    }
+
     memcpy(s_meshHouse+PAK_MESH_WIN_START,nextHouseM473,s_pakStageM408*sizeof(short));
     memcpy(s_pakSecBox381,nextBox473,sizeof(nextBox473));
     memcpy(s_pakSecMesh381,nextMesh473,sizeof(nextMesh473));
@@ -32558,13 +32598,14 @@ struct Irreg505 {
             float uvR[4][2]={{uv[0][0],uv[0][1]},{uv[3][0],uv[3][1]},{uv[2][0],uv[2][1]},{uv[1][0],uv[1][1]}};
             face4(A,D,C,B,uvR,mat,r,g,bl);
         }else face4(A,B,C,D,uv,mat,r,g,bl);
-        { // 572: Schuerzenband unter Streifenkanten (Trauf-/L-Kerben <=0,65 m schliessen; 569-P51 ergaenzt)
+        { // 572: Schuerzenband nur an markierten Aussen-/Endkanten (glow-Bits aus publish473; Kerben <=0,65 m)
             int sr572,sg572,sb572; shadeCol(0x453e39,light,false,sr572,sg572,sb572);
             float uvZ[4][2]={{0,0},{0,0},{0,0},{0,0}};
             float ex572=viewEye[0]-b->cen[0], ey572=viewEye[1]-b->cen[1];
             float du572=ex572*b->ax0[0]+ey572*b->ax0[1], dv572=ex572*b->ax1[0]+ey572*b->ax1[1];
             for(int s572=-1;s572<=1;s572+=2){ // Langkanten (v=+-hy)
                 if(dv572*s572<=b->hy)continue;
+                if(!(b->glow&(s572>0?1:2)))continue;
                 float ze=b->cen[2]+s572*dz*0.5f; float P[4][3];
                 rpt(-b->hx,s572*b->hy,ze,P[0]); rpt(b->hx,s572*b->hy,ze,P[1]);
                 rpt(b->hx,s572*b->hy,ze-0.65f,P[2]); rpt(-b->hx,s572*b->hy,ze-0.65f,P[3]);
@@ -32573,6 +32614,7 @@ struct Irreg505 {
             }
             for(int e572=-1;e572<=1;e572+=2){ // Endkanten (u=+-hx)
                 if(du572*e572<=b->hx)continue;
+                if(!(b->glow&(e572>0?4:8)))continue;
                 float P[4][3];
                 rpt(e572*b->hx,-b->hy,b->cen[2]-dz*0.5f,P[0]); rpt(e572*b->hx,b->hy,b->cen[2]+dz*0.5f,P[1]);
                 rpt(e572*b->hx,b->hy,b->cen[2]+dz*0.5f-0.65f,P[2]); rpt(e572*b->hx,-b->hy,b->cen[2]-dz*0.5f-0.65f,P[3]);
