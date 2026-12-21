@@ -37892,8 +37892,7 @@ static int vuQueue551(const CpuMeshInst *m, int id, const Ps2MeshDef *d,
                       float MV[3][3], float NV[3][3], const float MT[3],
                       float scaleR, float scaleG, float scaleB, float sunK) {
     if (!vuReady551 || vuBroken551) { vuFall551++; return 0; }
-    if (m->pitch != 0.0f || m->roll != 0.0f) { vuFall551++; return 0; }
-    if (m->sx != m->sy || m->sy != m->sz) { vuFall551++; return 0; }
+    if ((m->sx * m->sy * m->sz) < 0.0f) { vuFall551++; return 0; } // 551f: Pitch/Roll/Form allgemein im MV (Wrapper-R vollstaendig); nur Spiegelung (Determinante < 0, Winding kippt) bleibt CPU
     if (vuTrisFrame551 + d->tCount > 131072) { vuFall551++; return 0; } // 574b: VU-eigenes Frame-Budget (vorher CPU-Bucket-Zaehler -> HD-Fallbacks/Drops)
     if (d->tCount > kVuMaxTri551 || vuQn551 >= 96) { vuFall551++; return 0; }
     float msx = m->sx > m->sy ? m->sx : m->sy; if (m->sz > msx) msx = m->sz;
