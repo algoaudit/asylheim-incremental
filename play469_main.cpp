@@ -32928,6 +32928,23 @@ struct House493 {
                     if(detNear575)face(wall(-X,Y,E-.135f),wall(X,Y,E-.135f),wall(X,Y-.15f,E-.135f),wall(-X,Y-.15f,E-.135f),0x302a26,-1,0,0,0,0);
                     panel(-X,X,E-.035f,E+.012f,Y+.018f,0x938777);
                 }
+                if((detNear575||detMid575)&&eye>Y){ // 575: Halbrund-Rinne an der Traufe (nur sichtbare Seite)
+                    float gy0=Y+0.10f,gz575=E-0.13f; // Rinnenmitte: 10 cm vor Dachkante, unter Traufband
+                    float pr575[5]={0.075f,0.053f,0.0f,-0.053f,-0.075f};
+                    float pz575[5]={0.0f,-0.053f,-0.075f,-0.053f,0.0f};
+                    int nf575=detNear575?4:2, st575=detNear575?1:2;
+                    for(int f575=0;f575<nf575;f575++){
+                        int k1=f575*st575,k2=k1+st575;
+                        face(wall(-X,gy0+pr575[k1],gz575+pz575[k1]),wall(X,gy0+pr575[k1],gz575+pz575[k1]),wall(X,gy0+pr575[k2],gz575+pz575[k2]),wall(-X,gy0+pr575[k2],gz575+pz575[k2]),0x43484d,-1,0,0,0,0);
+                        face(wall(-X,gy0+pr575[k2],gz575+pz575[k2]),wall(X,gy0+pr575[k2],gz575+pz575[k2]),wall(X,gy0+pr575[k1],gz575+pz575[k1]),wall(-X,gy0+pr575[k1],gz575+pz575[k1]),0x43484d,-1,0,0,0,0);
+                    }
+                    if(detNear575){ // Endkappen (beidseitig, je 1 sichtbar)
+                        face(wall(-X,gy0-0.075f,gz575),wall(-X,gy0+0.075f,gz575),wall(-X,gy0,gz575-0.075f),wall(-X,gy0-0.075f,gz575),0x43484d,-1,0,0,0,0,true);
+                        face(wall(-X,gy0+0.075f,gz575),wall(-X,gy0-0.075f,gz575),wall(-X,gy0,gz575-0.075f),wall(-X,gy0+0.075f,gz575),0x43484d,-1,0,0,0,0,true);
+                        face(wall(X,gy0+0.075f,gz575),wall(X,gy0-0.075f,gz575),wall(X,gy0,gz575-0.075f),wall(X,gy0+0.075f,gz575),0x43484d,-1,0,0,0,0,true);
+                        face(wall(X,gy0-0.075f,gz575),wall(X,gy0+0.075f,gz575),wall(X,gy0,gz575-0.075f),wall(X,gy0+0.075f,gz575),0x43484d,-1,0,0,0,0,true);
+                    }
+                }
             }else if(hip){
                 face(wall(-Y,X,E),wall(Y,X,E),wall(0,R,T),wall(0,R,T),rc,roof,0,sqrtf((X-R)*(X-R)+(T-E)*(T-E))*.5f,Y,0,0,true);
                 panel(-Y,Y,E-.135f,E+.01f,X,0x453e39);
@@ -33017,6 +33034,46 @@ struct House493 {
                 }
                 if(timberNear)panel(-A,A,top-.18f,top,F+.04f,0x503629);
             }
+            if(rows==2&&(detNear575||detMid575))panel(-A,A,H*.5f-.07f,H*.5f+.07f,F+.035f,0xb5a996); // 575: Geschossband
+            if(detNear575){panel(-A-.02f,-A+.22f,lower,H,F+.03f,0xa89888);panel(A-.22f,A+.02f,lower,H,F+.03f,0xa89888);} // 575: Eckpilaster nah
+        }
+        if(home&&code<10&&(detNear575||detMid575)){ // 575: Fallrohr + Firstziegel (Anbauteile, Dachflaeche unveraendert)
+            int fs575=b->tuerNord?0:1; float fd575=fs575<2?D:W, pA575=fs575<2?W:D;
+            float fEye575=fs575==0?ey:fs575==1?-ey:fs575==2?ex:-ex;
+            float sun575=fs575==0?cs*daySunDir[1]-sn*daySunDir[0]:fs575==1?-(cs*daySunDir[1]-sn*daySunDir[0]):fs575==2?cs*daySunDir[0]+sn*daySunDir[1]:-(cs*daySunDir[0]+sn*daySunDir[1]);
+            shade=dayAmb+daySunI*.42f*clampf(sun575,0,1); if(shade>1.15f)shade=1.15f;
+            if(doorU575<1e8f&&fEye575>fd575){ // 575: Fallrohr neben der Tuer, Traufe -> Boden
+                float pu575=doorU575+0.85f;
+                if(pu575>pA575-0.12f)pu575=pA575-0.12f; if(pu575<-pA575+0.12f)pu575=-pA575+0.12f;
+                side=fs575;
+                face(wall(pu575-.045f,fd575+.12f,0.02f),wall(pu575+.045f,fd575+.12f,0.02f),wall(pu575+.045f,fd575+.12f,E+.28f),wall(pu575-.045f,fd575+.12f,E+.28f),0x3a3f44,-1,0,0,0,0);
+                face(wall(pu575-.045f,fd575+.03f,0.02f),wall(pu575-.045f,fd575+.12f,0.02f),wall(pu575-.045f,fd575+.12f,E+.28f),wall(pu575-.045f,fd575+.03f,E+.28f),0x3a3f44,-1,0,0,0,0);
+                face(wall(pu575-.045f,fd575+.12f,0.02f),wall(pu575-.045f,fd575+.03f,0.02f),wall(pu575-.045f,fd575+.03f,E+.28f),wall(pu575-.045f,fd575+.12f,E+.28f),0x3a3f44,-1,0,0,0,0);
+                face(wall(pu575+.045f,fd575+.12f,0.02f),wall(pu575+.045f,fd575+.03f,0.02f),wall(pu575+.045f,fd575+.03f,E+.28f),wall(pu575+.045f,fd575+.12f,E+.28f),0x3a3f44,-1,0,0,0,0);
+                face(wall(pu575+.045f,fd575+.03f,0.02f),wall(pu575+.045f,fd575+.12f,0.02f),wall(pu575+.045f,fd575+.12f,E+.28f),wall(pu575+.045f,fd575+.03f,E+.28f),0x3a3f44,-1,0,0,0,0);
+                face(wall(pu575-.045f,fd575+.12f,E+.02f),wall(pu575+.045f,fd575+.12f,E+.02f),wall(pu575+.045f,Y+0.10f,E-0.14f),wall(pu575-.045f,Y+0.10f,E-0.14f),0x3a3f44,-1,0,0,0,0);
+                face(wall(pu575-.045f,Y+0.10f,E-0.14f),wall(pu575+.045f,Y+0.10f,E-0.14f),wall(pu575+.045f,fd575+.12f,E+.02f),wall(pu575-.045f,fd575+.12f,E+.02f),0x3a3f44,-1,0,0,0,0);
+            }
+            if(R>0.35f){ // 575: Firstziegel-Reihe (nah) / Firstkappe (mittel), sitzt auf dem First E/T
+                shade=1.0f;
+                int rc575=seed%4?0x8a6a55:0x4a525e;
+                if(detNear575){
+                    for(float rx575=-R;rx575<R-0.05f;rx575+=0.46f){
+                        float rx1=rx575+0.44f; if(rx1>R)rx1=R;
+                        face(Pt493(rx575,-.17f,T+.115f),Pt493(rx1,-.17f,T+.115f),Pt493(rx1,.17f,T+.115f),Pt493(rx575,.17f,T+.115f),rc575,-1,0,0,0,0);
+                        face(Pt493(rx575,.17f,T+.115f),Pt493(rx1,.17f,T+.115f),Pt493(rx1,.17f,T-.03f),Pt493(rx575,.17f,T-.03f),rc575,-1,0,0,0,0);
+                        face(Pt493(rx575,-.17f,T-.03f),Pt493(rx1,-.17f,T-.03f),Pt493(rx1,-.17f,T+.115f),Pt493(rx575,-.17f,T+.115f),rc575,-1,0,0,0,0);
+                    }
+                    face(Pt493(-R,-.17f,T-.03f),Pt493(-R,.17f,T-.03f),Pt493(-R,.17f,T+.115f),Pt493(-R,-.17f,T+.115f),rc575,-1,0,0,0,0);
+                    face(Pt493(-R,.17f,T-.03f),Pt493(-R,-.17f,T-.03f),Pt493(-R,-.17f,T+.115f),Pt493(-R,.17f,T+.115f),rc575,-1,0,0,0,0);
+                    face(Pt493(R,-.17f,T-.03f),Pt493(R,.17f,T-.03f),Pt493(R,.17f,T+.115f),Pt493(R,-.17f,T+.115f),rc575,-1,0,0,0,0);
+                    face(Pt493(R,.17f,T-.03f),Pt493(R,-.17f,T-.03f),Pt493(R,-.17f,T+.115f),Pt493(R,.17f,T+.115f),rc575,-1,0,0,0,0);
+                }else{
+                    face(Pt493(-R,-.17f,T+.115f),Pt493(R,-.17f,T+.115f),Pt493(R,.17f,T+.115f),Pt493(-R,.17f,T+.115f),rc575,-1,0,0,0,0);
+                    face(Pt493(-R,.17f,T+.115f),Pt493(R,.17f,T+.115f),Pt493(R,.17f,T-.03f),Pt493(-R,.17f,T-.03f),rc575,-1,0,0,0,0);
+                    face(Pt493(-R,-.17f,T-.03f),Pt493(R,-.17f,T-.03f),Pt493(R,-.17f,T+.115f),Pt493(-R,-.17f,T+.115f),rc575,-1,0,0,0,0);
+                }
+            }
         }
         if(home && code<10 && dist<6400.0f){ // 505: Schornstein nur bis 80 m
             float cx=W*.34f;
@@ -33030,6 +33087,23 @@ struct House493 {
                 shade=dayAmb+daySunI*(side%2?.1f:.3f); if(shade>1.15f)shade=1.15f; // 67z Kit-Weiss-Klemme
                 panel(shift-.34f,shift+.34f,H,T+.82f,f,0x766c61,TEX_BRICK);
                 panel(shift-.39f,shift+.39f,T+.82f,T+.96f,f+.05f,0x574f49);
+            }
+            if(detNear575||detMid575){ // 575: Schornstein-Kopf (Kappe; nah zusaetzlich Topf)
+                shade=1.0f;
+                float cx575=W*.34f;
+                face(Pt493(cx575-.49f,-.45f,T+1.02f),Pt493(cx575+.49f,-.45f,T+1.02f),Pt493(cx575+.49f,.45f,T+1.02f),Pt493(cx575-.49f,.45f,T+1.02f),0x4a443e,-1,0,0,0,0);
+                face(Pt493(cx575-.49f,.45f,T+1.02f),Pt493(cx575+.49f,.45f,T+1.02f),Pt493(cx575+.49f,.45f,T+.94f),Pt493(cx575-.49f,.45f,T+.94f),0x574f49,-1,0,0,0,0);
+                face(Pt493(cx575-.49f,-.45f,T+.94f),Pt493(cx575+.49f,-.45f,T+.94f),Pt493(cx575+.49f,-.45f,T+1.02f),Pt493(cx575-.49f,-.45f,T+1.02f),0x574f49,-1,0,0,0,0);
+                face(Pt493(cx575+.49f,-.45f,T+.94f),Pt493(cx575+.49f,.45f,T+.94f),Pt493(cx575+.49f,.45f,T+1.02f),Pt493(cx575+.49f,-.45f,T+1.02f),0x574f49,-1,0,0,0,0);
+                face(Pt493(cx575-.49f,.45f,T+.94f),Pt493(cx575-.49f,-.45f,T+.94f),Pt493(cx575-.49f,-.45f,T+1.02f),Pt493(cx575-.49f,.45f,T+1.02f),0x574f49,-1,0,0,0,0);
+                if(detNear575){
+                    float tB575=texTileWorld[TEX_BRICK];
+                    face(Pt493(cx575-.17f,.17f,T+1.30f),Pt493(cx575+.17f,.17f,T+1.30f),Pt493(cx575+.17f,.17f,T+1.02f),Pt493(cx575-.17f,.17f,T+1.02f),0x766c61,TEX_BRICK,(cx575-.17f)/tB575,-(T+1.30f)/tB575,(cx575+.17f)/tB575,-(T+1.02f)/tB575);
+                    face(Pt493(cx575-.17f,-.17f,T+1.02f),Pt493(cx575+.17f,-.17f,T+1.02f),Pt493(cx575+.17f,-.17f,T+1.30f),Pt493(cx575-.17f,-.17f,T+1.30f),0x766c61,TEX_BRICK,(cx575-.17f)/tB575,-(T+1.02f)/tB575,(cx575+.17f)/tB575,-(T+1.30f)/tB575);
+                    face(Pt493(cx575+.17f,-.17f,T+1.02f),Pt493(cx575+.17f,.17f,T+1.02f),Pt493(cx575+.17f,.17f,T+1.30f),Pt493(cx575+.17f,-.17f,T+1.30f),0x766c61,TEX_BRICK,(cx575-.17f)/tB575,-(T+1.02f)/tB575,(cx575+.17f)/tB575,-(T+1.30f)/tB575);
+                    face(Pt493(cx575-.17f,.17f,T+1.02f),Pt493(cx575-.17f,-.17f,T+1.02f),Pt493(cx575-.17f,-.17f,T+1.30f),Pt493(cx575-.17f,.17f,T+1.30f),0x766c61,TEX_BRICK,(cx575-.17f)/tB575,-(T+1.02f)/tB575,(cx575+.17f)/tB575,-(T+1.30f)/tB575);
+                    face(Pt493(cx575-.17f,-.17f,T+1.30f),Pt493(cx575+.17f,-.17f,T+1.30f),Pt493(cx575+.17f,.17f,T+1.30f),Pt493(cx575-.17f,.17f,T+1.30f),0x1a1714,-1,0,0,0,0);
+                }
             }
         }
         { int dTris575=numCpuTris-triVor575; if(detNear575){s_575n++;s_575tn+=dTris575;} else if(detMid575){s_575m++;s_575tm+=dTris575;} else {s_575f++;s_575tf+=dTris575;} } // 575: Poly-Bilanz je Haus
@@ -33123,12 +33197,12 @@ struct Irreg505 {
         int r,g,bl;shadeCol(cell==1?0x808080:0x929292,light,cell==1,r,g,bl);
         face4(A,B,C,D,uv,TEX_SIGN,r,g,bl);
     }
-    void jamb575(float u0,float u1,float z0,float z1,float dep,int color,float light){ // 575: Laibung 4 Flaechen (Tiefe dep ins Haus)
+    void jamb575(float u0,float u1,float z0,float z1,float dep,int color,int colorV,float light){ // 575: Laibung 4 Flaechen (Tiefe dep ins Haus, Seiten dunkler)
         float uvZ[4][2]={{0,0},{0,0},{0,0},{0,0}};
-        int r,g,bl;shadeCol(color,light,false,r,g,bl);
+        int r,g,bl,rv,gv,bv;shadeCol(color,light,false,r,g,bl); shadeCol(colorV,light,false,rv,gv,bv);
         float A[3],B[3],C[3],D[3];
-        wpt(u0,0.0f,z0,A);wpt(u0,-dep,z0,B);wpt(u0,-dep,z1,C);wpt(u0,0.0f,z1,D); face4(A,B,C,D,uvZ,-1,r,g,bl);
-        wpt(u1,-dep,z0,A);wpt(u1,0.0f,z0,B);wpt(u1,0.0f,z1,C);wpt(u1,-dep,z1,D); face4(A,B,C,D,uvZ,-1,r,g,bl);
+        wpt(u0,0.0f,z0,A);wpt(u0,-dep,z0,B);wpt(u0,-dep,z1,C);wpt(u0,0.0f,z1,D); face4(A,B,C,D,uvZ,-1,rv,gv,bv);
+        wpt(u1,-dep,z0,A);wpt(u1,0.0f,z0,B);wpt(u1,0.0f,z1,C);wpt(u1,-dep,z1,D); face4(A,B,C,D,uvZ,-1,rv,gv,bv);
         wpt(u0,-dep,z1,A);wpt(u1,-dep,z1,B);wpt(u1,0.0f,z1,C);wpt(u0,0.0f,z1,D); face4(A,B,C,D,uvZ,-1,r,g,bl);
         wpt(u0,0.0f,z0,A);wpt(u1,0.0f,z0,B);wpt(u1,-dep,z0,C);wpt(u0,-dep,z0,D); face4(A,B,C,D,uvZ,-1,r,g,bl);
     }
@@ -33209,7 +33283,7 @@ struct Irreg505 {
                 float u0=ou0[k575],u1=ou1[k575],z0=oz0[k575],z1=oz1[k575];
                 if(oDoor575[k575]){
                     qOff575(u0,u1,z0,z1,-0.10f,0x8a6a4a,TEX_WOOD,light); // 575: Tuerblatt Holz in Tiefe
-                    jamb575(u0,u1,z0,z1,0.10f,0x9c9284,light);
+                    jamb575(u0,u1,z0,z1,0.10f,0x9c9284,0x776c5e,light);
                     float fw575=0.08f;
                     qOff575(u0,u0+fw575,z0,z1,-0.07f,0xcfc4b2,-1,light); qOff575(u1-fw575,u1,z0,z1,-0.07f,0xcfc4b2,-1,light);
                     qOff575(u0+fw575,u1-fw575,z1-fw575,z1,-0.07f,0xcfc4b2,-1,light);
@@ -33230,7 +33304,7 @@ struct Irreg505 {
                     }
                 }else{
                     cellQuadOff575(u0,u1,z0,z1,oCell575[k575],light,-0.13f); // 575: Glas in Tiefe
-                    jamb575(u0,u1,z0,z1,0.13f,0x9c9284,light);
+                    jamb575(u0,u1,z0,z1,0.13f,0x9c9284,0x776c5e,light);
                     float fw575=0.065f;
                     qOff575(u0,u0+fw575,z0,z1,-0.095f,0xd6d0c2,-1,light); qOff575(u1-fw575,u1,z0,z1,-0.095f,0xd6d0c2,-1,light);
                     qOff575(u0+fw575,u1-fw575,z1-fw575,z1,-0.095f,0xd6d0c2,-1,light); qOff575(u0+fw575,u1-fw575,z0,z0+fw575,-0.095f,0xd6d0c2,-1,light);
@@ -33274,6 +33348,28 @@ struct Irreg505 {
             }else if(topBand553b>-0.10f){ wallQuad(-len*0.5f,len*0.5f,-0.18f,topBand553b,tint,mat,light); wallQuad(-len*0.5f,len*0.5f,topBand553b,top,tintD553b,mat,light); }
             else wallQuad(-len*0.5f,len*0.5f,-0.18f,top,tint,mat,light);
             for(int k575=0;k575<nOp575;k575++)cellQuad(ou0[k575],ou1[k575],oz0[k575],oz1[k575],oCell575[k575],light);
+        }
+        if(detN575&&nOp575>0){ // 575: Rinne + Fallrohr an der Wand (Traufe -> Boden)
+            float gTop575=top-0.02f;
+            quad575(-len*0.5f,0.11f,gTop575-0.07f,len*0.5f,0.16f,gTop575,0x43484d,light);
+            quad575(-len*0.5f,0.05f,gTop575,len*0.5f,0.11f,gTop575-0.07f,0x43484d,light);
+            { float pu575=-len*0.5f+0.30f; bool hatTuer575=false;
+              for(int k575=0;k575<nOp575;k575++)if(oDoor575[k575]){pu575=ou1[k575]+0.28f;hatTuer575=true;}
+              if(pu575>len*0.5f-0.15f)pu575=len*0.5f-0.15f;
+              qOff575(pu575-0.045f,pu575+0.045f,0.02f,top-0.04f,0.10f,0x3a3f44,-1,light);
+              float A[3],B[3],C[3],D[3]; float uvZ575[4][2]={{0,0},{0,0},{0,0},{0,0}}; int rr575,rg575,rb575; shadeCol(0x3a3f44,light,false,rr575,rg575,rb575);
+              wpt(pu575+0.045f,0.055f,0.02f,A);wpt(pu575+0.045f,0.10f,0.02f,B);wpt(pu575+0.045f,0.10f,top-0.04f,C);wpt(pu575+0.045f,0.055f,top-0.04f,D);
+              face4(A,B,C,D,uvZ575,-1,rr575,rg575,rb575); face4(B,A,D,C,uvZ575,-1,rr575,rg575,rb575);
+              wpt(pu575-0.045f,0.10f,0.02f,A);wpt(pu575-0.045f,0.055f,0.02f,B);wpt(pu575-0.045f,0.055f,top-0.04f,C);wpt(pu575-0.045f,0.10f,top-0.04f,D);
+              face4(A,B,C,D,uvZ575,-1,rr575,rg575,rb575); face4(B,A,D,C,uvZ575,-1,rr575,rg575,rb575); }
+        }else if(detM575){ // 575: Rinne + Fallrohr mittel (reduziert)
+            float gTop575=top-0.02f;
+            quad575(-len*0.5f,0.11f,gTop575-0.07f,len*0.5f,0.16f,gTop575,0x43484d,light);
+            quad575(-len*0.5f,0.05f,gTop575,len*0.5f,0.11f,gTop575-0.07f,0x43484d,light);
+            { float pu575=-len*0.5f+0.30f;
+              for(int k575=0;k575<nOp575;k575++)if(oDoor575[k575])pu575=ou1[k575]+0.28f;
+              if(pu575>len*0.5f-0.15f)pu575=len*0.5f-0.15f;
+              qOff575(pu575-0.045f,pu575+0.045f,0.02f,top-0.04f,0.10f,0x3a3f44,-1,light); }
         }
         { int dTris575=numCpuTris-triVor575; if(detN575&&nOp575>0){s_575pn++;s_575ptn+=dTris575;} else if(detM575){s_575pm++;s_575ptm+=dTris575;} else {s_575pf++;s_575ptf+=dTris575;} } // 575: Poly-Bilanz
         s_triSoftCap=cap;
