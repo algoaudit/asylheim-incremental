@@ -37717,7 +37717,7 @@ static inline void vuSCol551(int ti, int k, unsigned short c[3]) {
 // Pool voll -> nur leeren, wenn in diesem Bild noch nichts eingereiht
 // ist (Vorbild per Drain fertig), sonst CPU-Pfad fuer die Instanz.
 #ifndef ASYLHEIM_VU1_551_POOL_KB
-#define ASYLHEIM_VU1_551_POOL_KB 1024 // 574a: HD-Listen (vorher 288) // 551e-k: 192 KB zeigte Bildfehler bei Pool-Ueberlauf (offen); 320 KB Fahrt-Heap zu knapp
+#define ASYLHEIM_VU1_551_POOL_KB 768 // 574a: HD-Listen (vorher 288/1024; EE-Reserve) // 551e-k: 192 KB zeigte Bildfehler bei Pool-Ueberlauf (offen); 320 KB Fahrt-Heap zu knapp
 #endif
 static unsigned int vuPool551[ASYLHEIM_VU1_551_POOL_KB * 256] __attribute__((aligned(16)));
 static int vuPoolUsed551 = 0, vuPoolEpoch551 = 1, vuListBuilds551 = 0, vuPoolResets551 = 0;
@@ -37796,7 +37796,7 @@ static int vuQueue551(const CpuMeshInst *m, int id, const Ps2MeshDef *d,
     if (d->tCount > kVuMaxTri551 || vuQn551 >= 96) { vuFall551++; return 0; }
     float msx = m->sx > m->sy ? m->sx : m->sy; if (m->sz > msx) msx = m->sz;
     float rs = d->radius * msx;
-    if (MT[2] - rs < 0.60f) { vuFall551++; return 0; }
+    if (MT[2] - rs < 0.10f /* 574a: Guard gelockert (Mikrocode-Nahverwerfung + GS-Clip tragen), sonst HD-Karosserie bei <2,8 m CPU */) { vuFall551++; return 0; }
     if (MT[2] + rs > kFarZ) { vuFall551++; return 0; }
     const float g551 = 4.932f, gn551 = 5.032f;
     if (MT[0] - g551 * MT[2] + gn551 * rs > 0.0f) { vuFall551++; return 0; }
