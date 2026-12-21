@@ -2395,6 +2395,8 @@ static void copyWindow473(void *dst,const void *src,unsigned bytes) {
     memcpy(dst,src,bytes);
 #endif
 }
+static short s_head572[152*136]; static short s_next572[MAX_CPU_BOXES-PAK_BOX_WIN_START]; static unsigned int s_key572[MAX_CPU_BOXES-PAK_BOX_WIN_START]; static unsigned char s_glow572[MAX_CPU_BOXES-PAK_BOX_WIN_START]; // 572: Pattern-49-Gitter + Glow-Cache (Lazy-Markierung in drawRoof)
+static int s_budget572=0; static unsigned int s_budgetTick572=0; // 572: Lazy-Suchbudget je Frame (cpu_ticks/9830 = 1/30s-Fenster)
 static void publish473() {
     for (int i=0;i<s_numPakHiddenSlabs357;++i) cpuBoxes[s_pakHiddenSlabs357[i]].hidden=1; /* 493 keep legacy slab hidden */
     s_numPakHiddenSlabs357=nHidden473;
@@ -2405,8 +2407,7 @@ static void publish473() {
     copyWindow473(cpuBoxes+PAK_BOX_WIN_START,s_pakStageBox408,s_pakStageB408*sizeof(CpuBox));
     copyWindow473(cpuMeshes+PAK_MESH_WIN_START,s_pakStageMesh408,s_pakStageM408*sizeof(CpuMeshInst));
     memcpy(s_boxHouse+PAK_BOX_WIN_START,nextHouseB473,s_pakStageB408*sizeof(short));
-    { // 572: Pattern-49-Kanten markieren (glow-Bits 1=+hy,2=-hy,4=+hx,8=-hx aussen) fuer drawRoof-Schuerzen
-        static short s_head572[152*136]; static short s_next572[MAX_CPU_BOXES-PAK_BOX_WIN_START];
+    { // 572: Pattern-49-Gitter fuer Lazy-Markierung in drawRoof (nur Listenaufbau O(n); Nachbarsuche erst bei Sichtbarkeit, sonst dt-Spitzen im Publish-Pfad)
         for(int i572=0;i572<152*136;i572++)s_head572[i572]=0; // 572: 0=leer (Listenwerte sind Index+1)
         int n572=s_pakStageB408; if(n572>MAX_CPU_BOXES-PAK_BOX_WIN_START)n572=MAX_CPU_BOXES-PAK_BOX_WIN_START; if(n572<0)n572=0;
         for(int i572=0;i572<n572;i572++){ CpuBox &b572=cpuBoxes[PAK_BOX_WIN_START+i572];
@@ -2415,36 +2416,7 @@ static void publish473() {
             if(si572<0)si572=0; if(si572>151)si572=151; if(sj572<0)sj572=0; if(sj572>135)sj572=135;
             int cell572=sj572*152+si572; s_next572[i572]=s_head572[cell572]; s_head572[cell572]=(short)(i572+1);
         }
-        for(int i572=0;i572<n572;i572++){ CpuBox &b572=cpuBoxes[PAK_BOX_WIN_START+i572];
-            if(b572.pattern!=49)continue;
-            int si572=(int)((b572.cen[0]+9728.0f)/128.0f), sj572=(int)((b572.cen[1]+8704.0f)/128.0f);
-            if(si572<0)si572=0; if(si572>151)si572=151; if(sj572<0)sj572=0; if(sj572>135)sj572=135;
-            unsigned char bits572=0;
-            for(int k572=0;k572<4;k572++){
-                float ox572,oy572,mx572,my572;
-                if(k572==0){ox572=b572.ax1[0];oy572=b572.ax1[1];mx572=b572.cen[0]+ox572*b572.hy;my572=b572.cen[1]+oy572*b572.hy;}
-                else if(k572==1){ox572=-b572.ax1[0];oy572=-b572.ax1[1];mx572=b572.cen[0]-b572.ax1[0]*b572.hy;my572=b572.cen[1]-b572.ax1[1]*b572.hy;}
-                else if(k572==2){ox572=b572.ax0[0];oy572=b572.ax0[1];mx572=b572.cen[0]+ox572*b572.hx;my572=b572.cen[1]+oy572*b572.hx;}
-                else{ox572=-b572.ax0[0];oy572=-b572.ax0[1];mx572=b572.cen[0]-b572.ax0[0]*b572.hx;my572=b572.cen[1]-b572.ax0[1]*b572.hx;}
-                float px572=mx572+ox572*2.2f, py572=my572+oy572*2.2f; bool nach572=false;
-                for(int sj2=sj572-1;sj2<=sj572+1&&!nach572;sj2++){ if(sj2<0||sj2>135)continue;
-                    for(int si2=si572-1;si2<=si572+1&&!nach572;si2++){ if(si2<0||si2>151)continue;
-                        for(int j572=s_head572[sj2*152+si2];j572!=0;j572=s_next572[j572-1]){
-                            int qi572=j572-1; if(qi572==i572)continue;
-                            CpuBox &q572=cpuBoxes[PAK_BOX_WIN_START+qi572];
-                            float dx572=px572-q572.cen[0], dy572=py572-q572.cen[1];
-                            if(dx572>40.0f||dx572<-40.0f||dy572>40.0f||dy572<-40.0f)continue;
-                            float uu572=dx572*q572.ax0[0]+dy572*q572.ax0[1], vv572=dx572*q572.ax1[0]+dy572*q572.ax1[1];
-                            if(uu572<=q572.hx+0.8f&&uu572>=-q572.hx-0.8f&&vv572<=q572.hy+0.8f&&vv572>=-q572.hy-0.8f){ nach572=true; break; }
-                        }
-                    }
-                }
-                if(!nach572)bits572|=(unsigned char)(k572==0?1:(k572==1?2:(k572==2?4:8)));
-            }
-            b572.glow=bits572;
-        }
     }
-
     memcpy(s_meshHouse+PAK_MESH_WIN_START,nextHouseM473,s_pakStageM408*sizeof(short));
     memcpy(s_pakSecBox381,nextBox473,sizeof(nextBox473));
     memcpy(s_pakSecMesh381,nextMesh473,sizeof(nextMesh473));
@@ -32603,9 +32575,47 @@ struct Irreg505 {
             float uvZ[4][2]={{0,0},{0,0},{0,0},{0,0}};
             float ex572=viewEye[0]-b->cen[0], ey572=viewEye[1]-b->cen[1];
             float du572=ex572*b->ax0[0]+ey572*b->ax0[1], dv572=ex572*b->ax1[0]+ey572*b->ax1[1];
+            unsigned char bits572=b->glow; // 572: Lazy-Markierung je Slot mit Identitaets-Cache (Nachbarsuche nur fuer sichtbare Boxen, einmalig je Box)
+            { int slot572=(int)(b-cpuBoxes)-PAK_BOX_WIN_START;
+              if(slot572>=0&&slot572<(MAX_CPU_BOXES-PAK_BOX_WIN_START)){
+                unsigned int h572=2166136261u;
+                h572=(h572^(unsigned int)(int)(b->cen[0]*4.0f))*16777619u; h572=(h572^(unsigned int)(int)(b->cen[1]*4.0f))*16777619u; h572=(h572^(unsigned int)(int)(b->cen[2]*4.0f))*16777619u;
+                h572=(h572^(unsigned int)(int)(b->hx*16.0f))*16777619u; h572=(h572^(unsigned int)(int)(b->hy*16.0f))*16777619u;
+                h572=(h572^(unsigned int)(int)(b->ax0[0]*64.0f))*16777619u; h572=(h572^(unsigned int)(int)(b->ax0[1]*64.0f))*16777619u; h572=(h572^(unsigned int)(int)(b->ax1[0]*64.0f))*16777619u; h572=(h572^(unsigned int)(int)(b->ax1[1]*64.0f))*16777619u;
+                h572|=1u;
+                { unsigned int tw572=cpu_ticks()/9830u; if(tw572!=s_budgetTick572){ s_budgetTick572=tw572; s_budget572=24; } }
+                if(s_key572[slot572]==h572)bits572=s_glow572[slot572];
+                else if(s_budget572>0){ s_budget572--;
+                    int si572=(int)((b->cen[0]+9728.0f)/128.0f), sj572=(int)((b->cen[1]+8704.0f)/128.0f);
+                    if(si572<0)si572=0; if(si572>151)si572=151; if(sj572<0)sj572=0; if(sj572>135)sj572=135;
+                    unsigned char nb572=0;
+                    for(int k572=0;k572<4;k572++){
+                        float ox572,oy572,mx572,my572;
+                        if(k572==0){ox572=b->ax1[0];oy572=b->ax1[1];mx572=b->cen[0]+ox572*b->hy;my572=b->cen[1]+oy572*b->hy;}
+                        else if(k572==1){ox572=-b->ax1[0];oy572=-b->ax1[1];mx572=b->cen[0]-b->ax1[0]*b->hy;my572=b->cen[1]-b->ax1[1]*b->hy;}
+                        else if(k572==2){ox572=b->ax0[0];oy572=b->ax0[1];mx572=b->cen[0]+ox572*b->hx;my572=b->cen[1]+oy572*b->hx;}
+                        else{ox572=-b->ax0[0];oy572=-b->ax0[1];mx572=b->cen[0]-b->ax0[0]*b->hx;my572=b->cen[1]-b->ax0[1]*b->hy;}
+                        float px572=mx572+ox572*2.2f, py572=my572+oy572*2.2f; bool nach572=false;
+                        for(int sj2=sj572-1;sj2<=sj572+1&&!nach572;sj2++){ if(sj2<0||sj2>135)continue;
+                            for(int si2=si572-1;si2<=si572+1&&!nach572;si2++){ if(si2<0||si2>151)continue;
+                                for(int j572=s_head572[sj2*152+si2];j572!=0;j572=s_next572[j572-1]){
+                                    int qi572=j572-1; if(qi572==slot572)continue;
+                                    CpuBox &q572=cpuBoxes[PAK_BOX_WIN_START+qi572];
+                                    float dx572=px572-q572.cen[0], dy572=py572-q572.cen[1];
+                                    if(dx572>40.0f||dx572<-40.0f||dy572>40.0f||dy572<-40.0f)continue;
+                                    float uu572=dx572*q572.ax0[0]+dy572*q572.ax0[1], vv572=dx572*q572.ax1[0]+dy572*q572.ax1[1];
+                                    if(uu572<=q572.hx+0.8f&&uu572>=-q572.hx-0.8f&&vv572<=q572.hy+0.8f&&vv572>=-q572.hy-0.8f){ nach572=true; break; }
+                                }
+                            }
+                        }
+                        if(!nach572)nb572|=(unsigned char)(k572==0?1:(k572==1?2:(k572==2?4:8)));
+                    }
+                    bits572=nb572; s_key572[slot572]=h572; s_glow572[slot572]=nb572;
+                }
+              } }
             for(int s572=-1;s572<=1;s572+=2){ // Langkanten (v=+-hy)
                 if(dv572*s572<=b->hy)continue;
-                if(!(b->glow&(s572>0?1:2)))continue;
+                if(!(bits572&(s572>0?1:2)))continue;
                 float ze=b->cen[2]+s572*dz*0.5f; float P[4][3];
                 rpt(-b->hx,s572*b->hy,ze,P[0]); rpt(b->hx,s572*b->hy,ze,P[1]);
                 rpt(b->hx,s572*b->hy,ze-0.65f,P[2]); rpt(-b->hx,s572*b->hy,ze-0.65f,P[3]);
@@ -32614,7 +32624,7 @@ struct Irreg505 {
             }
             for(int e572=-1;e572<=1;e572+=2){ // Endkanten (u=+-hx)
                 if(du572*e572<=b->hx)continue;
-                if(!(b->glow&(e572>0?4:8)))continue;
+                if(!(bits572&(e572>0?4:8)))continue;
                 float P[4][3];
                 rpt(e572*b->hx,-b->hy,b->cen[2]-dz*0.5f,P[0]); rpt(e572*b->hx,b->hy,b->cen[2]+dz*0.5f,P[1]);
                 rpt(e572*b->hx,b->hy,b->cen[2]+dz*0.5f-0.65f,P[2]); rpt(e572*b->hx,-b->hy,b->cen[2]-dz*0.5f-0.65f,P[3]);
