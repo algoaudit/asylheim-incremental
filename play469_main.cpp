@@ -35926,15 +35926,8 @@ static void emitCpuMeshFastBody(const CpuMeshInst *m, float vz, bool figTex548) 
             int tierB559 = (m->pair559 >= 0 && m->pair559 < numCpuMeshes) ? cpuMeshes[m->pair559].lodProxy : 0;
             if (tierB559 != 0) return;
         } else if (teil559 == 0) {
-            float near559 = 6.0f; // 559p/559r: Nahmodell nur direkt am Auto (Profil-Tor), Mitte traegt 6..25 m
-            { // 559r: eigenes Fahrzeug (gefahren oder beim Einsteigen) bleibt bis 12 m nah
-                int own559 = -1;
-                if (stolenCarIdx >= 0 && stolenCarIdx < numTrafficCars && (drivingBulli || trafficCars[stolenCarIdx].doorAng[0] > 0.02f || trafficCars[stolenCarIdx].doorAng[1] > 0.02f)) own559 = trafficCars[stolenCarIdx].meshIdx; // 559r2: auch beim Aussteigen
-                else if (entering489 >= 0 && entering489 < numTrafficCars) own559 = trafficCars[entering489].meshIdx;
-                if (own559 >= 0 && own559 < numCpuMeshes && m == &cpuMeshes[own559]) near559 = 12.0f;
-                if (bulliMeshIdx >= 0 && bulliMeshIdx < numCpuMeshes && m == &cpuMeshes[bulliMeshIdx] && ((drivingBulli && stolenCarIdx < 0) || bulliDoorT509 > 0.0f || bulliDoorAng509[0] > 0.02f)) near559 = 12.0f; // 559r2
-            }
-            float mid559 = (kind559 == 6) ? 32.0f : 25.0f;
+            float near559 = 25.0f; // 574a: Nahstufe 25 m (Kuerzungen 559p/559r/559r2 zurueckgenommen, VU1 traegt die Dreiecke)
+            float mid559 = (kind559 == 6) ? 60.0f : 50.0f; // 574a: Mitte 25..50/60 m, danach Proxy
             if (s_qualityLevel == 1) { near559 *= 0.70f; mid559 *= 0.70f; }
             else if (s_qualityLevel == 2) { near559 *= 0.45f; mid559 *= 0.45f; }
             else if (s_qualityLevel >= 3) { near559 *= 0.30f; mid559 *= 0.30f; }
@@ -35951,8 +35944,7 @@ static void emitCpuMeshFastBody(const CpuMeshInst *m, float vz, bool figTex548) 
             else if (vz < hystM559) tier559 = 1;
             if (tier559 == 2) { m->lodProxy = 2; emitMeshProxy510(m, vz); return; }
             if (tier559 == 0) {
-                if (s_carFull509 >= 3) tier559 = 1; // 559h: hoechstens 3 Nah-Modelle (je ~4000 V mit Raedern), Rest Mitte
-                else s_carFull509++;
+                s_carFull509++; // 574a: kein Nah-Deckel je Bild mehr (VU1)
             }
             if (tier559 == 1) {
                 if (s_carMid509 >= 12) { m->lodProxy = 2; emitMeshProxy510(m, vz); return; }
