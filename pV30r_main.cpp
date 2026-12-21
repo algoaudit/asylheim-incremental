@@ -3724,7 +3724,7 @@ static int bulliFireCpu[2] = {-1, -1}; // RONNIE58-558f Feuer/Rauch-Boxen am Bul
 // geben keinen nennenswerten Schaden - kein Total durch Anstupsen.
 static const float kCrash561Dv[8] = {0.0f, 20.0f, 30.0f, 50.0f, 80.0f, 110.0f, 130.0f, 150.0f}; // Delta-v-Anker km/h
 static const float kCrash561Dmg[8] = {0.0f, 4.0f, 12.0f, 34.0f, 70.0f, 88.0f, 97.0f, 118.0f}; // Schaden je Anker (150 -> Total-Cap 100)
-static const float kCrash561Hp[8] = {0.0f, 0.0f, 2.0f, 8.0f, 20.0f, 34.0f, 55.0f, 85.0f}; // Fahrer-HP je Anker (ohne Gurt)
+static const float kCrash561Hp[8] = {0.0f, 0.0f, 2.0f, 7.0f, 17.0f, 28.0f, 42.0f, 62.0f}; // Fahrer-HP je Anker (ohne Gurt; Tod erst >~190 oder durch Explosion)
 static const float kCrash561Mass[8] = {1.00f, 0.80f, 1.30f, 1.05f, 1.05f, 1.30f, 1.05f, 0.85f}; // 0 Limo 1 Klein 2 Trans 3 Polizei 4 Kombi 5 BW 6 Bulli 7 Mint
 static float bulliCrashPull561 = 0.0f; // 561b Lenkzug-Richtung -1..1 (aus schwerem Treffer, bleibt bis Reparatur)
 static float bulliCrashFuse561 = 0.0f; // 561b Zuendzeit Totalschaden -> Explosion (s, 0 = aus)
