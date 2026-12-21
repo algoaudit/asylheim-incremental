@@ -37726,7 +37726,7 @@ static int vuSoupBuild551(int id) {
     return 1;
 }
 static inline int vuSCls551(int ti) { return vuScls551 ? (int)vuScls551[ti] : 0; }
-static inline int vuSVi551(int ti, int k) { const Ps2MeshTri *t = &vuSbt551[ti]; return (int)(k == 0 ? t->a : (k == 1 ? t->b : t->c)); // 574a: u16-lokal }
+static inline int vuSVi551(int ti, int k) { const Ps2MeshTri *t = &vuSbt551[ti]; return (int)(k == 0 ? t->a : (k == 1 ? t->b : t->c)); } // 574a: u16-lokal
 static inline void vuSCol551(int ti, int k, unsigned short c[3]) {
     const Ps2MeshTri *t = &vuSbt551[ti];
     int cls551 = vuSCls551(ti);
@@ -37903,7 +37903,7 @@ static void vuFlush551(void) {
     // 551e: eine VIF1-Kette je Bild: je Instanz REF (FLUSHE + 32 Uniform-Quads)
     // und REF auf die Display-Listen (flach, Detail); END. Die EE baut nur
     // ~36 Quads je Instanz, VU1 arbeitet die Listen allein ab.
-    static unsigned long long vuChain551[2 * (96 * (1 + 3 * ASYLHEIM_VU1_551_REPEAT) + 2)] // 574a: 96 Instanzen x 3 Paesse __attribute__((aligned(16)));
+    static unsigned long long vuChain551[2 * (96 * (1 + 3 * ASYLHEIM_VU1_551_REPEAT) + 2)] __attribute__((aligned(16))); // 574a: 96 Instanzen x 3 Paesse
     unsigned long long *c551 = vuChain551;
     for (int oi = 0; oi < vuQn551; oi++) {
         int i = ord551[oi];
