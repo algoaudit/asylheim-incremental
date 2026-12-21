@@ -37754,7 +37754,7 @@ static int vuListBuild551(int id) {
                 unsigned short c[3]; vuSCol551(idx[i], k, c);
                 unsigned int r = ((unsigned int)c[0] + 127u) / 255u, g = ((unsigned int)c[1] + 127u) / 255u, bb = ((unsigned int)c[2] + 127u) / 255u;
                 if (r > 255u) r = 255u; if (g > 255u) g = 255u; if (bb > 255u) bb = 255u;
-                *p++ = r | (g << 8) | (bb << 16) | (pass == 2 ? (120u << 24) : 0u); // 574a: Glas-Alpha 120
+                *p++ = r | (g << 8) | (bb << 16) | (pass == 2 ? (64u << 24) : 0u); // 574a: Glas-Alpha 64 (Innenraum durchscheint)
             }
             *p++ = 0x6E000000u | ((unsigned int)(3 * nb) << 16) | 0x100u; // UNPACK V4-8 signed nrm
             for (int i = 0; i < nb; i++) for (int k = 0; k < 3; k++) {
@@ -37858,7 +37858,7 @@ static void vuFlush551(void) {
         qword_t *q = pre551;
         PACK_GIFTAG(q, GIF_SET_TAG(1, 1, 0, 0, 0, 1), GIF_REG_AD); q++;
         PACK_GIFTAG(q, GS_SET_TEST(0, 0, 0, 0, 0, 0, 1, 2), GS_REG_TEST_1); q++;
-        if (anyGlass551) { PACK_GIFTAG(q, GIF_SET_TAG(1, 1, 0, 0, 0, 1), GIF_REG_AD); q++; PACK_GIFTAG(q, GS_SET_ALPHA(2, 1, 0, 3, 0), GS_REG_ALPHA_1); q++; } // 574a: Glas-Blend As*Cs + Cd*(1-As)
+        if (anyGlass551) { PACK_GIFTAG(q, GIF_SET_TAG(1, 1, 0, 0, 0, 1), GIF_REG_AD); q++; PACK_GIFTAG(q, GS_SET_ALPHA(0, 1, 0, 1, 0), GS_REG_ALPHA_1); q++; } // 574a: Glas-Blend As*Cs + Cd*(1-As)
         if (anyTex551) {
             PACK_GIFTAG(q, GIF_SET_TAG(2, 1, 0, 0, 0, 1), GIF_REG_AD); q++;
             PACK_GIFTAG(q, tex502AcquireTex0(TEX_AUTO539), GS_REG_TEX0_1); q++;
