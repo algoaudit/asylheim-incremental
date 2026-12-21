@@ -37904,12 +37904,6 @@ static void vuFlush551(void) {
     }
     if (vuPoolMiss551 && !vuBroken551) { if (++vuMissRun551 >= 120) { vuMissRun551 = 0; vuPoolEpoch551++; vuPoolUsed551 = 0; vuPoolResets551++; } } else vuMissRun551 = 0; // nach Drain: keine Liste mehr in Arbeit
 #endif
-    for (int ci574 = 0; ci574 < numCpuMeshes; ci574++) { // 574a: Auto-Listen zuerst bauen (Pool-Prioritaet; Welt fuellt sonst den Pool vor den Autos)
-        CpuMeshInst *cm574 = &cpuMeshes[ci574];
-        if (cm574->hidden) continue;
-        int mid574 = cm574->meshId;
-        if (mid574 >= 115 && mid574 < 256 && kind574of(mid574) >= 0) vuListEnsure551(mid574);
-    }
     vuPoolMiss551 = 0;
     vuQn551 = 0;
 }
