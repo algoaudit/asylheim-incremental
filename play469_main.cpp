@@ -75,7 +75,7 @@ typedef int (*HpcmReadFn)(void *ctx, unsigned char *buf, int want);
 typedef struct HpcmDec {
     HpcmReadFn read;
     void *ctx;
-    unsigned char inbuf[262144]; // 574b: 256 KB je Decoder (EE-Reserve; Refill liest sizeof(inbuf))
+    unsigned char inbuf[131072]; // 551h-a (574d-tex-ee): 128 KB je Decoder (Refill liest sizeof(inbuf)) // 574b: 256 KB je Decoder (EE-Reserve)
     int inLen;
     int inPos;
     unsigned int bitAcc; /* naechste Bits linksbuendig */
@@ -22024,7 +22024,8 @@ static void startReload(bool wasEmpty) {
 // ==================================================================
 static unsigned char directPadBuf[256] __attribute__((aligned(64)));
 static bool directPadBufActive = false; // true wenn DMA in directPadBuf laeuft
-static char directPadStack[65536] __attribute__((aligned(64)));
+static char directPadStack[16384] // 551h-a (574d-tex-ee): ungenutzter Reserve-Puffer
+ __attribute__((aligned(64)));
 static int directPadSema = -1;
 static int sifLockSema = -1; // serialisiert SIF-RPC: Pad-Modus + audsrv
 static volatile int directPadInitRc = -99;
@@ -31678,8 +31679,9 @@ static inline void fogSkyRow569r(float sy, int *orr, int *ogg, int *obb) {
 // mit Reserve dafuer; die harte Grenze in emitPacketTri schuetzt
 // den Speicher dahinter (syspad/Pad- und RPC-Bereiche) und
 // zaehlt verworfene Pakete fuer das Frame-Protokoll.
-static const int kGifPktCap = 131072; // 574b: EE-Reserve (Peak pkt/frame ~36k Qwords gemessen)
-static qword_t gifPkt[196608] __attribute__((aligned(16)));
+static const int kGifPktCap = 73728; // 551h-a (574d-tex-ee): EE-Reserve (Peak pkt/frame ~36k Qwords gemessen) // 574b: 131072
+static qword_t gifPkt[73728] // 551h-a (574d-tex-ee): Array = Cap (war 196608, Ueberstand finanziert VU-Pool)
+ __attribute__((aligned(16)));
 static int pktDropped = 0;    // Pakete, die der Puffer je Bild fallen liess (Schutz)
 static int lastPktUsed = 0;   // Paketwoerter des letzten Bildes vor draw_finish
 static int triNext[12288];    // Verkettete Dreiecklisten je Textur-Bucket (renderFrame)
@@ -38233,7 +38235,7 @@ static inline void vuSCol551(int ti, int k, unsigned short c[3]) {
 // Pool voll -> nur leeren, wenn in diesem Bild noch nichts eingereiht
 // ist (Vorbild per Drain fertig), sonst CPU-Pfad fuer die Instanz.
 #ifndef ASYLHEIM_VU1_551_POOL_KB
-#define ASYLHEIM_VU1_551_POOL_KB 768 // 574a: HD-Listen (vorher 288/1024; EE-Reserve) // 551e-k: 192 KB zeigte Bildfehler bei Pool-Ueberlauf (offen); 320 KB Fahrt-Heap zu knapp
+#define ASYLHEIM_VU1_551_POOL_KB 2048 // 551h-a: HD-Listen + 566-Kit + Welt-Bestand in einem Pool (EE durch gifPkt/texUpPkt/inbuf gedeckt); Ueberlauf -> Spill-Kick (551h-b) // 574a: 768
 #endif
 static unsigned int vuPool551[ASYLHEIM_VU1_551_POOL_KB * 256] __attribute__((aligned(16)));
 static int vuPoolUsed551 = 0, vuPoolEpoch551 = 1, vuListBuilds551 = 0, vuPoolResets551 = 0;
@@ -38659,7 +38661,8 @@ static unsigned int tex502Frame = 0;
 static bool tex502InWarmup = false; // Init: Bildpaket im Flug keins
 static unsigned int tex502Seq = 0;
 static unsigned int tex502UpFrame = 0;
-static qword_t texUpPkt[68000] __attribute__((aligned(16)));
+static qword_t texUpPkt[34000] // 551h-a (574d-tex-ee): Band-Pakete <=16384 Daten-Qwords + Tag-Overhead
+ __attribute__((aligned(16)));
 static unsigned int tex502Clut[256];
 static void tex502FillExpand(Tex502Desc *d, unsigned int *px);
 // A3-Guards: ungueltige Registrierung wird abgelehnt (Descriptor
