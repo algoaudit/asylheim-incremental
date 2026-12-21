@@ -28901,15 +28901,9 @@ static void updateGame(float dt, float elapsed) {
         g527.fov = h527SmoothRate(g527.fov, tgtFov527, dt, 3.5f);
         if (camera) camera->setFOV(g527.fov, 640.0f / 448.0f);
     }
-    {   // Bewegungsnachweis fuer Pad-Tests (Emulator-Log/Screenshots)
-        static float movedLogX = 0.0f, movedLogY = 0.0f;
-        if (fabsf(playerX - movedLogX) + fabsf(playerY - movedLogY) > 2.0f) {
-            movedLogX = playerX; movedLogY = playerY;
-            printf("player moved x=%.2f y=%.2f yaw=%.2f pitch=%.2f\n",
-                   playerX, playerY, playerYaw, viewPitch);
-            fflush(stdout);
-        }
-    }
+    // 551g: Bewegungs-Log-printf entfernt: TTY-Write (printf+fflush) blockierte
+    // bei CDVD-Last (Streaming-Loads) 85-190 ms je Sektionswechsel (Messung
+    // 551g: log=85-174 ms in Slip-Vorframes) und zog fld3-Slips nach sich.
 #ifdef ASYLHEIM_QA546B // 546b QA-Beleg Tempo: Spielzeit + Ist-Geschwindigkeit je 2-m-Schritt
     {   static float qa546MovedX = 0.0f, qa546MovedY = 0.0f;
         if (fabsf(playerX - qa546MovedX) + fabsf(playerY - qa546MovedY) > 2.0f) {
@@ -28921,20 +28915,7 @@ static void updateGame(float dt, float elapsed) {
         }
     }
 #endif
-    {   // Blickhoehen-Nachweis fuer Pad-Tests: jede merkliche
-        // Aenderung der Blickhoehe mit Position (auch ohne Laufen),
-        // hoechstens 4 Zeilen je Sekunde (kein Dauer-fflush je Bild).
-        static float pitchLogLast = -0.03f;
-        static float pitchLogAt = -1.0f;
-        if (fabsf(viewPitch - pitchLogLast) > 0.03f
-            && elapsed - pitchLogAt >= 0.25f) {
-            pitchLogLast = viewPitch;
-            pitchLogAt = elapsed;
-            printf("player pitch=%.2f x=%.2f y=%.2f yaw=%.2f\n",
-                   viewPitch, playerX, playerY, playerYaw);
-            fflush(stdout);
-        }
-    }
+    // 551g: Pitch-Log-printf entfernt (gleiche TTY/CDVD-Blockade wie oben).
 
     // Physische Tueren vor der Kollision oeffnen/schliessen (Annaeherung).
     updateDoors(dt);
