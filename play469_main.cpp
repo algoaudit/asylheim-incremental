@@ -32903,7 +32903,7 @@ struct Irreg505 {
         float p0[3],p1[3],p2[3];toView(A,p0);toView(B,p1);toView(C,p2);
         if((viewOutcode(p0)&viewOutcode(p1)&viewOutcode(p2)))return;
         float n[3]={-p0[0],-p0[1],-p0[2]};
-        int cap=s_triSoftCap;s_triSoftCap=kTriBudget;
+        int cap=s_triSoftCap;s_triSoftCap=numCpuTris+16; // 572: Giebel immer zeichnen (Budget-Hunger am Listenende)
         pushTriViewTex(p0,p1,p2,uvA,uvB,uvC,n,r,g,bl,mat,128,128,128,1.0f,1.0f,1.0f); // W7.2: beidseitig per Windung
         pushTriViewTex(p1,p0,p2,uvB,uvA,uvC,n,r,g,bl,mat,128,128,128,1.0f,1.0f,1.0f);
         s_triSoftCap=cap;
@@ -32919,7 +32919,7 @@ struct Irreg505 {
         int tint=mat==TEX_PLASTER?0x8f8a80:(mat==TEX_METAL?0x9a9da2:(seed&1?0x9c887a:0x817b76));
         float sun=clampf(b->ax1[0]*daySunDir[0]+b->ax1[1]*daySunDir[1],0.0f,1.0f);
         float light=dayAmb+daySunI*0.42f*sun;
-        int cap=s_triSoftCap;s_triSoftCap=kTriBudget;
+        int cap=s_triSoftCap;s_triSoftCap=numCpuTris+8; // 572: Schuerze immer zeichnen
         float dz569=(float)(signed char)b->col.blue*0.025f; // 569: Oberkante folgt der Dachneigung (Endkante), Langkante dz=0
         float topM569=b->cen[2]+b->hz+0.03f, bot569=b->cen[2]-b->hz-0.03f;
         float A[3],B[3],C[3],D[3];
