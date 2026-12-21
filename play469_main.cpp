@@ -23477,6 +23477,7 @@ static void engineInit(void) {
     engineAudioStart();
     enginePadStart();
     luaOpenScript();
+    g495luaGate = 0; // V71 Boot-Race-Fix: Disc-Streaming ab hier erlaubt
     printf("engine ready pad=direct audio=audsrv lua=5.4.7\n");
     fflush(stdout);
 }

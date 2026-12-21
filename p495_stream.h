@@ -8,6 +8,7 @@
 
 static volatile int g495skipRadio = 0, g495skipAmb = 0;
 static int g495radioLive = 0;
+static volatile int g495luaGate = 1; // V71 Boot-Race: Disc-Streaming erst nach Lua-Load (engineInit gibt frei)
 
 static FILE *open495(const char *name) {
     char p[80];
@@ -366,6 +367,7 @@ static void radio495SetVolume(int bgGain) {
 
 static void stream495Tick(void) {
     g495block++;
+    if (g495luaGate) { g495skipRadio = 0; g495skipAmb = 0; g495radioLive = 0; return; } // V71: kein ZA/ZR-fread parallel zum SCRIPTS.LUA-Laden (EE100%-Heapkorruption)
     if (!g495bankOk) { g495skipRadio = 0; g495skipAmb = 0; g495radioLive = 0; return; } // ps2snd fehlt: EE-RPC wuerde haengen, HPC1/485-Fallback
     radioTick495();
     ambTick495();
