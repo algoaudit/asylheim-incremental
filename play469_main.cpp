@@ -3725,7 +3725,7 @@ static int bulliFireCpu[2] = {-1, -1}; // RONNIE58-558f Feuer/Rauch-Boxen am Bul
 // geben keinen nennenswerten Schaden - kein Total durch Anstupsen.
 static const float kCrash561Dv[8] = {0.0f, 20.0f, 30.0f, 50.0f, 80.0f, 110.0f, 130.0f, 150.0f}; // Delta-v-Anker km/h
 static const float kCrash561Dmg[8] = {0.0f, 4.0f, 12.0f, 34.0f, 70.0f, 88.0f, 97.0f, 118.0f}; // Schaden je Anker (150 -> Total-Cap 100)
-static const float kCrash561Hp[8] = {0.0f, 0.0f, 2.0f, 8.0f, 20.0f, 34.0f, 55.0f, 85.0f}; // Fahrer-HP je Anker (ohne Gurt)
+static const float kCrash561Hp[8] = {0.0f, 0.0f, 2.0f, 7.0f, 17.0f, 28.0f, 42.0f, 62.0f}; // Fahrer-HP je Anker (ohne Gurt; Tod erst >~190 oder durch Explosion)
 static const float kCrash561Mass[8] = {1.00f, 0.80f, 1.30f, 1.05f, 1.05f, 1.30f, 1.05f, 0.85f}; // 0 Limo 1 Klein 2 Trans 3 Polizei 4 Kombi 5 BW 6 Bulli 7 Mint
 static float bulliCrashPull561 = 0.0f; // 561b Lenkzug-Richtung -1..1 (aus schwerem Treffer, bleibt bis Reparatur)
 static float bulliCrashFuse561 = 0.0f; // 561b Zuendzeit Totalschaden -> Explosion (s, 0 = aus)
@@ -24330,6 +24330,14 @@ static void qa546OnLoad() {
         fflush(stdout);
     }
 }
+static void qa561bPlaceBulli(float x, float y) { // 561b Pin: Bulli fahrbereit, Linie y=-28 ostwaerts auf Hausgiebel (x=-116)
+    if (stolenCarIdx >= 0) parkStolenAtBulli();
+    bulliX = x; bulliY = y; bulliYaw = 0.0f; bulliSpeed = 0.0f; bulliSteer = 0.0f; bulliTank = bulliTankMax();
+    bulliCrashDmg = 0.0f; bulliCrashPull561 = 0.0f; bulliCrashFuse561 = 0.0f; bulliCrashWreck561 = 0; bulliCrashWreckT561 = 0;
+    bulliSyncMesh();
+    drivingBulli = true; // QA-Start im Fahrersitz wie Stufe 3
+    qa546Place(bulliX, bulliY, bulliYaw);
+}
 static void qa546NextStage() {
     qa546Stage++;
     switch (qa546Stage) {
@@ -24366,30 +24374,36 @@ static void qa546NextStage() {
         printf("qa546b stage=4 return bulli=%.2f,%.2f yaw=%.3f driving=%d stage394=%d\n",
                (double)bulliX, (double)bulliY, (double)bulliYaw, drivingBulli ? 1 : 0, dorf394State.stage);
         break;
-    case 5: // 561b Crash-Pin: Bulli fahrbereit, lange Oststrasse Richtung suedliche Haeuser (nur QA-ELF)
-        if (stolenCarIdx >= 0) parkStolenAtBulli();
-        bulliX = -120.0f; bulliY = -26.0f; bulliYaw = -0.14f; bulliSpeed = 0.0f; bulliSteer = 0.0f; bulliTank = bulliTankMax();
-        bulliCrashDmg = 0.0f; bulliCrashPull561 = 0.0f; bulliCrashFuse561 = 0.0f; bulliCrashWreck561 = 0; bulliCrashWreckT561 = 0;
-        bulliSyncMesh();
-        drivingBulli = true; // QA-Start im Fahrersitz wie Stufe 3
-        qa546Place(bulliX, bulliY, bulliYaw);
-        printf("qa561b stage=5 pin bulli x=%.2f y=%.2f yaw=%.3f\n", (double)bulliX, (double)bulliY, (double)bulliYaw);
-        fflush(stdout);
+    case 5: // 561b Pin 30: Bulli, Start 4,7 m vor dem Giebel (nur QA-ELF)
+        qa561bPlaceBulli(-123.0f, -28.0f);
+        printf("qa561b stage=5 pin30 x=%.2f y=%.2f\n", (double)bulliX, (double)bulliY); fflush(stdout);
         break;
-    case 6: // 561b Crash-Pin: Streifenwagen (Spitze 250) gleiche Linie fuer den 180er (nur QA-ELF)
+    case 6: // 561b Pin 60: Bulli, Start 18,8 m vor dem Giebel (nur QA-ELF)
+        qa561bPlaceBulli(-137.0f, -28.0f);
+        printf("qa561b stage=6 pin60 x=%.2f y=%.2f\n", (double)bulliX, (double)bulliY); fflush(stdout);
+        break;
+    case 7: // 561b Pin 90: Bulli, Start 43 m vor dem Giebel (nur QA-ELF)
+        qa561bPlaceBulli(-161.0f, -28.0f);
+        printf("qa561b stage=7 pin90 x=%.2f y=%.2f\n", (double)bulliX, (double)bulliY); fflush(stdout);
+        break;
+    case 8: // 561b Pin 120: Bulli, Start 81 m vor dem Giebel (nur QA-ELF)
+        qa561bPlaceBulli(-200.0f, -28.0f);
+        printf("qa561b stage=8 pin120 x=%.2f y=%.2f\n", (double)bulliX, (double)bulliY); fflush(stdout);
+        break;
+    case 9: // 561b Pin 180: Streifenwagen (Top 250), Start 105 m vor dem Giebel (nur QA-ELF)
         if (stolenCarIdx >= 0) parkStolenAtBulli();
         { TrafficCar &pc561 = trafficCars[3];
           savedBulliX = bulliX; savedBulliY = bulliY; savedBulliYaw = bulliYaw; savedBulliTank = bulliTank;
           bulliDmgOwn = 0.0f; bulliCrashOwnPull561 = 0.0f; bulliCrashOwnFuse561 = 0.0f; bulliCrashOwnWreck561 = 0;
           if (!pc561.stolen) pc561.fuel = bulliTankMax();
           pc561.stolen = 1; pc561.abandonT = 0.0f; pc561.speed = 0.0f;
-          bulliX = pc561.x = -120.0f; bulliY = pc561.y = -26.0f; bulliYaw = pc561.angle = -0.14f;
+          bulliX = pc561.x = -223.0f; bulliY = pc561.y = -28.0f; bulliYaw = pc561.angle = 0.0f;
           bulliTank = pc561.fuel; bulliSpeed = bulliSteer = 0.0f;
           bulliCrashDmg = pc561.crashDmg; bulliCrashPull561 = pc561.pull561; bulliCrashFuse561 = pc561.fuse561; bulliCrashWreck561 = pc561.wreck561;
           stolenCarIdx = 3; drivingBulli = true;
           bulliSyncMesh();
           qa546Place(bulliX, bulliY, bulliYaw);
-          printf("qa561b stage=6 pin police x=%.2f y=%.2f yaw=%.3f kind=%d\n", (double)bulliX, (double)bulliY, (double)bulliYaw, pc561.kind);
+          printf("qa561b stage=9 pin180 police x=%.2f y=%.2f kind=%d\n", (double)bulliX, (double)bulliY, pc561.kind);
           fflush(stdout); }
         break;
     default:
