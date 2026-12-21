@@ -40,6 +40,7 @@ static void hud480Objective(const char *, const char *, float);
 #include "p486_signs.h" // 256x256-Atlas mit 16 lesbaren Schildern (tools/gen_signs_atlas.py)
 #include "p549_signs.h" // 549 Ortstafel/Tempo-30/Parken-Verkehrszeichen (128x128 PAL8)
 #include "p558_signs.h" // 558c DIN-Ortsschilder 310/311 Hesepe/Bramsche (gen_ortsschilder558.py, nach Vorlage aus der Parallel-Linie)
+#include "p573_signs.h" // 573 LAB-Behoerdenschild (TEX_LAB573, 512x128 PAL8, gen_lab573.py)
 #include "pV45_logos_embedded.h" // 428: KSK/TP-Nahlogos 256x64 (apply_428.py)
 static const unsigned kTelefonSamples=115281; // 485, original recording at 22050 Hz
 #include "voice_pcm.h" // Deutsche Sprachbank: 43 Clips (Missionen, Story, NPCs), 8-Bit-Packung // Telefon-Sprache PCM 22050/16/1 (audio_src/erzeuge_sprache.sh)
@@ -754,14 +755,16 @@ enum { TEX_STONE = 0, TEX_PLASTER = 1, TEX_ASPHALT = 2, TEX_WOOD = 3,
        TEX_HEDGE = 8, TEX_METAL = 9, TEX_SIGN = 10, TEX_WAND = 11,
        TEX_FONT = 12, TEX_FELT = 13, TEX_GRAVEL = 14, TEX_KSK = 15, TEX_TP = 16, TEX_LEX = 17, TEX_ROAD478 = 18, TEX_FIELD478 = 19, TEX_FX = 20, TEX_LEAF519 = 21, TEX_GRAFFITI535 = 22, TEX_AUTO539 = 23, TEX_FIGUR548 = 24, TEX_SIGN549 = 25, TEX_FASSADE553K = 26, TEX_FASSADE553P = 27
 #ifdef ASYLHEIM_FIG550
-, TEX_FIG550 = 28, TEX_FIG557F = 29, TEX_FIG557A = 30, TEX_FIG557B = 31, TEX_FIG557G = 32, TEX_FIG557S = 33, TEX_ORTS558 = 34, TEX_COUNT = 35 };
+, TEX_FIG550 = 28, TEX_FIG557F = 29, TEX_FIG557A = 30, TEX_FIG557B = 31, TEX_FIG557G = 32, TEX_FIG557S = 33, TEX_ORTS558 = 34, TEX_LAB573 = 35, TEX_COUNT = 36 };
 #else
-, TEX_ORTS558 = 28, TEX_COUNT = 29 };
+, TEX_ORTS558 = 28, TEX_LAB573 = 29, TEX_COUNT = 30 }; // 573 LAB-Behoerdenschild
 #endif // 535 Graffiti-Decal // 519a Blatt-Textur (502-API, ID-unabhaengig) // 500-effekte FX (ID-unabhaengig angehaengt) // 403-belag + 428-logoqualitaet
 static const float texTileWorld[TEX_COUNT] = {2.0f, 2.6f, 4.0f, 1.6f,
                                              2.0f, 2.4f, 5.0f, 1.8f, // 390-gras: 5 m teilt 30 m und 250 m ganzzahlig
                                              2.2f, 2.4f, 1.2f, 4.4f, 1.0f, 1.6f, 4.5f, 1.2f, 1.2f, 1.2f, 9.0f, 4.0f, 1.0f, 1.6f, 3.4f, 1.0f, 3.4f, 1.0f, 3.0f, 3.0f, 1.2f
 #ifdef ASYLHEIM_FIG550
+, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.2f, 1.0f // 573: TEX_LAB573-Kachel 1,0 (Schildflaeche, ungenutzt)
+#else
 , 1.0f
 #endif
 }; // 519a TEX_LEAF519-Kachel 1,6 m // 500 TEX_FX-Kachel // 403-belag + 428: TEX_KSK/TEX_TP wie Schildtafel
@@ -20504,10 +20507,11 @@ static void buildRoom() {
     lab522.box(0, -7.9f, 2.68f, 3.8f, 0.16f, 0.07f, goldCol, -1, -1, 0, goldCol, 0);
     // Sturz ueber der Haupttuer: Wand von 2,55 m bis Huellenoberkante.
     lab522.box(0, -8.15f, 2.55f, 3.4f, 0.35f, 4.29f, wallCol, -1, TEX_PLASTER, 7, wallColB, 0);
-    // LAB-Aussenschild an der SE-Wand (wie frueher Suedwand).
-    lab522.box(0, -8.42f, 2.80f, 4.4f, 0.12f, 1.15f, makeColor(238, 232, 214), -1, -1, 0, makeColor(238, 232, 214), 0);
-    lab522.box(-1.55f, -8.52f, 3.03f, 0.66f, 0.06f, 0.78f, makeColor(178, 34, 34), -1, -1, 0, makeColor(178, 34, 34), 0);
-    lab522.sign(SIGN_ASYLHEIM_HESEPE, 0.0f, -8.55f, 3.38f, 4.4f, 1.0740f, -1.5708f);
+    // 573 LAB-Behoerdenschild an der SE-Wand ueber der Haupttuer: Rueckkante,
+    // Schildplatte und Beschriftungsflaeche (DIN 1451, Wappen links, s. p573_signs.h).
+    lab522.box(0, -8.36f, 2.885f, 5.08f, 0.06f, 1.33f, makeColor(74, 74, 72), -1, -1, 0, makeColor(74, 74, 72), 0); // Rueckkante
+    lab522.box(0, -8.44f, 2.925f, 5.0f, 0.10f, 1.25f, makeColor(240, 238, 230), -1, -1, 0, makeColor(240, 238, 230), 0); // Schildplatte
+    lab522.sign(SIGN_ASYLHEIM_HESEPE, 0.0f, -8.52f, 3.55f, 4.92f, 1.23f, -1.5708f); // 573 Flaeche (Texelsprung 16px wie Master)
     // Physische Doppeltuer in der SE-Luecke (x -1.7..1.7 lokal):
     // Angeln/Richtungen/Innennormale gedreht (Mitte der 522b-Punkte,
     // auf der OSM-SE-Fassade feinjustiert, s. Konstanten oben).
@@ -36841,6 +36845,11 @@ static void emitSignQuads() {
             uvTL[1]=uvTR[1]=.5f/64;
             signTex=sq->slot==SIGN_SPARKASSE?TEX_KSK:sq->slot==SIGN_BAUMARKT?TEX_TP:TEX_LEX;
         }
+        if (sq->slot == SIGN_ASYLHEIM_HESEPE) { // 573 LAB-Behoerdenschild: eigene 512x128-Textur, volle Flaeche
+            uvBL[0]=uvTL[0]=0.5f/512.0f; uvBR[0]=uvTR[0]=511.5f/512.0f;
+            uvBL[1]=uvBR[1]=127.5f/128.0f; uvTL[1]=uvTR[1]=0.5f/128.0f;
+            signTex = TEX_LAB573;
+        }
         if (sq->slot >= 25) signTex = TEX_SIGN549; // 549: eigene 128er-Textur
         pushTriViewTex(vv[0], vv[1], vv[2], uvBL, uvBR, uvTR, nv, 255, 255, 255, signTex, 255, 255, 255, (128.0f / 255.0f), (128.0f / 255.0f), (128.0f / 255.0f));
         pushTriViewTex(vv[0], vv[2], vv[3], uvBL, uvTR, uvTL, nv, 255, 255, 255, signTex, 255, 255, 255, (128.0f / 255.0f), (128.0f / 255.0f), (128.0f / 255.0f));
@@ -37793,6 +37802,8 @@ static void tex502RegisterBase(void) {
                       kFigur548Idx, GS_PSM_4, 1); // 548: Figur-Atlas PSMT4 gepinnt (4 Daten- + 1 CLUT-Seite = 5)
     tex502RegisterPal(TEX_SIGN549, 128, 128, (const unsigned char *)kSign549Pal, 256, 3,
                       kSign549Idx, GS_PSM_8, 0); // 549: 2 Bildseiten + CLUT
+    tex502RegisterPal(TEX_LAB573, 512, 128, (const unsigned char *)kLab573Pal, 256, 3,
+                      kLab573Idx, GS_PSM_8, 0); // 573 LAB-Behoerdenschild (8 Bildseiten + CLUT, unpinned)
     tex502RegisterPal(TEX_ORTS558, 256, 256, (const unsigned char *)kOrts558Pal, 16, 3,
                       kOrts558Idx, GS_PSM_8, 0); // 558c DIN-Ortsschilder 310/311 (Gelb-Schwarz-Rampe, 33 Seiten unpinned wie SIGN549)
     tex502RegisterPal(TEX_FASSADE553K, 256, 128, (const unsigned char *)kFassade553Pal[0], 256, 3, kFassade553Idx[0], GS_PSM_8, 1); // 553: PAK-Fassade Klinker mit Fensterband, gepinnt
