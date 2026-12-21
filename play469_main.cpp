@@ -38551,6 +38551,7 @@ static int vuKick551(VuQ551 *qtab551, int qn551) {
             dma_channel_send_normal(DMA_CHANNEL_GIF, preTx551, (int)(qt - preTx551), 0, 0);
             gifWaitDone(); vuPhPre551 += cpu_ticks() - tTx551;
         }
+        vuDmaIdle551(); // 551h-c: Vorgaenger-Kette erst vollstaendig aus vuChain551 lesen lassen (dma_channel_wait), bevor der Segmentaufbau den Puffer ueberschreibt - sonst REF-Korruption der vorigen Segmentkette unter Spill-/Multi-Kick-Last (Cap-Gegenprobe ohne Klone: Baeume/Auto/Fahrrad zerlegt, mit Sync pixelgleich)
         unsigned long long *c551 = vuChain551;
         for (int oi = 0; oi < qn551; oi++) {
             int i = ord551[oi];
