@@ -74,7 +74,7 @@ typedef int (*HpcmReadFn)(void *ctx, unsigned char *buf, int want);
 typedef struct HpcmDec {
     HpcmReadFn read;
     void *ctx;
-    unsigned char inbuf[1048576]; // 534b: 1 MB je Decoder -- Disc-Reads 64x seltener als Basis (16 KB)
+    unsigned char inbuf[262144]; // 574b: 256 KB je Decoder (EE-Reserve; Refill liest sizeof(inbuf))
     int inLen;
     int inPos;
     unsigned int bitAcc; /* naechste Bits linksbuendig */
@@ -31200,7 +31200,7 @@ static inline void fogSkyRow569r(float sy, int *orr, int *ogg, int *obb) {
 // mit Reserve dafuer; die harte Grenze in emitPacketTri schuetzt
 // den Speicher dahinter (syspad/Pad- und RPC-Bereiche) und
 // zaehlt verworfene Pakete fuer das Frame-Protokoll.
-static const int kGifPktCap = 196608;
+static const int kGifPktCap = 131072; // 574b: EE-Reserve (Peak pkt/frame ~36k Qwords gemessen)
 static qword_t gifPkt[196608] __attribute__((aligned(16)));
 static int pktDropped = 0;    // Pakete, die der Puffer je Bild fallen liess (Schutz)
 static int lastPktUsed = 0;   // Paketwoerter des letzten Bildes vor draw_finish
@@ -35861,8 +35861,7 @@ static int px474[total474], py474[total474]; // 497-PKTINT: je Vertex einmal
 #if defined(ASYLHEIM_VU1_551)
     if (vuClassOn551(id) && (vcBase539 || !vuIsCar551(id)) && !texBase566 && !figTex548 && !egoNoCull526y && !gait388On && s_gsZBiasCur == 0) { // 551e: Klassen-Schalter
         if (vuQueue551(m, id, d, MV, NV, MT, scaleR, scaleG, scaleB, sunK)) {
-            { CpuTri *hx551 = &cpuTris[numCpuTris]; int hn551 = d->tCount; numCpuTris += hn551; // 551e-l: VU-Luecke degeneriert (kein Alt-Dreieck im Bucket-Strom)
-              for (int hi551 = 0; hi551 < hn551; hi551++) { CpuTri *ht551 = &hx551[hi551]; ht551->px[0] = ht551->px[1] = ht551->px[2] = 37888; ht551->py[0] = ht551->py[1] = ht551->py[2] = 36384; ht551->gv[0] = ht551->gv[1] = ht551->gv[2] = 65535u; ht551->tex = -1; ht551->depth = 1.0e9f; ht551->r = ht551->g = ht551->b = 0; ht551->cv[0][0] = ht551->cv[0][1] = ht551->cv[0][2] = ht551->cv[1][0] = ht551->cv[1][1] = ht551->cv[1][2] = ht551->cv[2][0] = ht551->cv[2][1] = ht551->cv[2][2] = 0; ht551->qv[0] = ht551->qv[1] = ht551->qv[2] = 1.0f; ht551->stv[0][0] = ht551->stv[0][1] = ht551->stv[1][0] = ht551->stv[1][1] = ht551->stv[2][0] = ht551->stv[2][1] = 0.0f; } }
+            // 574b: VU-Dreiecke ohne CPU-Bucket-Slots (Bucket-Listen je Bild aus numCpuTris neu aufgebaut; kein Vorruecken, keine Alt-Eintraege gelesen)
             return;
         }
     }
@@ -37261,7 +37260,8 @@ static unsigned int vuStat551 = 0;
 struct VuQ551 { unsigned int hdr[4]; float uni[128]; int id; int tCount; int pad[2]; } __attribute__((aligned(16))); // 551e-i: hdr+uni = 33 Quads, per REF gesendet
 static VuQ551 vuQ551[96] __attribute__((aligned(16))); // 551e: Autos + Welt (vorher 24; 551e-j 96 -> 64, Pin 9/Bild)
 static int vuQn551 = 0;
-static void vuFrameReset551(void) { vuQn551 = 0; }
+static int vuTrisFrame551 = 0; // 574b: VU-Dreiecke je Bild (eigenes Budget statt CPU-Bucket)
+static void vuFrameReset551(void) { vuQn551 = 0; vuTrisFrame551 = 0; }
 static unsigned int vuPhDma551 = 0, vuPhGrace551 = 0, vuPhClear551 = 0, vuPollMax551 = 0;
 static unsigned int vuPhWelt551 = 0, vuPhFlush551 = 0, vuPhHud551 = 0, vuPhPre551 = 0; // 551e: Ticks je Abschnitt des Bildversands
 static int vuWait551(void) {
@@ -37439,7 +37439,7 @@ static int vuQueue551(const CpuMeshInst *m, int id, const Ps2MeshDef *d,
     if (!vuReady551 || vuBroken551) { vuFall551++; return 0; }
     if (m->pitch != 0.0f || m->roll != 0.0f) { vuFall551++; return 0; }
     if (m->sx != m->sy || m->sy != m->sz) { vuFall551++; return 0; }
-    if (numCpuTris + d->tCount > s_triSoftCap) { vuFall551++; return 0; }
+    if (vuTrisFrame551 + d->tCount > 131072) { vuFall551++; return 0; } // 574b: VU-eigenes Frame-Budget (vorher CPU-Bucket-Zaehler -> HD-Fallbacks/Drops)
     if (d->tCount > kVuMaxTri551 || vuQn551 >= 96) { vuFall551++; return 0; }
     float msx = m->sx > m->sy ? m->sx : m->sy; if (m->sz > msx) msx = m->sz;
     float rs = d->radius * msx;
@@ -37483,7 +37483,7 @@ static int vuQueue551(const CpuMeshInst *m, int id, const Ps2MeshDef *d,
     ((unsigned int *)uu[21])[0] = (unsigned int)d->tCount;
     vuQ551[vuQn551].id = id;
     vuQ551[vuQn551].tCount = d->tCount;
-    vuQn551++;
+    vuQn551++; vuTrisFrame551 += d->tCount;
     return 1;
 }
 static void vuFlush551(void) {
