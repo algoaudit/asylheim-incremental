@@ -14,7 +14,7 @@ AR      := ee-ar
 CPP     := cpp
 DVPAS   := ee-dvp-as
 
-CXXFLAGS := -O3 -G0 -fsingle-precision-constant -DRW_PS2 -DLODEPNG_NO_COMPILE_CPP -DNDEBUG -DASYLHEIM_504=1 -DLUA_USE_C89=1 \
+CXXFLAGS := -O3 -fsingle-precision-constant -DRW_PS2 -DLODEPNG_NO_COMPILE_CPP -DNDEBUG -DASYLHEIM_504=1 -DLUA_USE_C89=1 \
             -Wall -Wno-unused-parameter \
             -fno-exceptions -fno-common \
             -Icompat -Ilualib/lua-5.4.7/src \
@@ -190,7 +190,7 @@ $(OBJDIR)/embedded/ps2snd_embed.o: $(PS2SDK)/iop/irx/ps2snd.irx
 	cd $(dir $<) && ee-objcopy -I binary -O elf32-littlemips ps2snd.irx $(abspath $@)
 
 play469.elf: $(APPOBJS) $(EMBEDOBJS) $(LUAOBJS) build/librw.a
-	$(CXX) -o $@ $(APPOBJS) $(EMBEDOBJS) $(LUAOBJS) build/librw.a $(LIBS)
+	$(CXX) -o $@ $(APPOBJS) $(EMBEDOBJS) $(LUAOBJS) build/librw.a $(LIBS) -Wl,--defsym,_gp=ADDR(.sdata)+0x8000
 
 clean:
 	rm -rf build play469.elf
