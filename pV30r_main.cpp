@@ -35883,6 +35883,10 @@ static void vuFrameReset551(void);
 #ifndef ASYLHEIM_VU1_551_WELT
 #define ASYLHEIM_VU1_551_WELT 1 // uebrige statische Flach-Meshes (Laternen, Baeume, Props, Haus-Bodies ohne 566-Kit)
 #endif
+#ifndef ASYLHEIM_VU1_551_FIG
+#define ASYLHEIM_VU1_551_FIG 1 // 551f-b: CHAR_FULL-Body-Figuren (dynamischer Strom) ueber VU1
+#endif
+static int vuQueueFig551(const CpuMeshInst *m, int id, const Ps2MeshDef *d, float MV[3][3], float NV[3][3], const float MT[3], float scaleR, float scaleG, float scaleB, float sunK, int tex548);
 static int vuIsCar551(int id) {
     return (id >= MESH_CAR2_KLEIN && id <= MESH_CAR2_BW) || (id >= MESH_CAR2_KLEIN_MID && id <= MESH_CAR2_BW_MID)
         || (id >= MESH_DOOR2_KLEIN_L && id <= MESH_DOOR2_BW_R) || (id >= MESH_DOOR2_LIMO_L_PARK && id <= MESH_DOOR2_BULLI_R_PARK);
@@ -36169,7 +36173,11 @@ static int px474[total474], py474[total474]; // 497-PKTINT: je Vertex einmal
     if ((id >= MESH_HOUSE566_A && id <= MESH_HOUSE566_B_MID) || (id >= MESH_HOUSE_C_HD && id <= MESH_HOUSE566_C_MID)) { int off566 = g_house566TriOff[id >= MESH_HOUSE_C_HD ? id - MESH_HOUSE_C_HD + 4 : id - MESH_HOUSE566_A]; texBase566 = &g_house566Tex[off566]; uvBase566 = &g_house566Uv[off566 * 6]; }
     if ((id >= MESH_CAR2_KLEIN && id <= MESH_CAR2_BW) || (id >= MESH_DOOR2_LIMO_L_PARK && id <= MESH_DOOR2_BULLI_R_PARK)) { unsigned int off539d = g_auto539Off[id]; uvBase539d = &g_auto539UV[off539d * 6]; clsBase539d = &g_auto539Cls[off539d]; }
 #if defined(ASYLHEIM_VU1_551)
-    if (vuClassOn551(id) && (vcBase539 || !vuIsCar551(id)) && !texBase566 && !figTex548 && !egoNoCull526y && !gait388On && s_gsZBiasCur == 0) { // 551e: Klassen-Schalter
+    if (id == MESH_CHAR_FULL && ASYLHEIM_VU1_551_FIG && !egoNoCull526y && !gait388On && s_gsZBiasCur == 0) { // 551f-b: Body-Figur dynamisch (Hook 550/557 bleibt CPU; Gang bleibt CPU)
+        if (vuQueueFig551(m, id, d, MV, NV, MT, scaleR, scaleG, scaleB, sunK, figTex548 ? 1 : 0)) {
+            return; // 574b: VU ohne CPU-Bucket-Slots, kein DegFill noetig
+        }
+    } else if (vuClassOn551(id) && (vcBase539 || !vuIsCar551(id)) && !texBase566 && !figTex548 && !egoNoCull526y && !gait388On && s_gsZBiasCur == 0) { // 551e: Klassen-Schalter
         if (vuQueue551(m, id, d, MV, NV, MT, scaleR, scaleG, scaleB, sunK)) {
             // 574b: VU-Dreiecke ohne CPU-Bucket-Slots (Bucket-Listen je Bild aus numCpuTris neu aufgebaut; kein Vorruecken, keine Alt-Eintraege gelesen)
             return;
@@ -37710,12 +37718,14 @@ static int vuReady551 = 0, vuBroken551 = 0;
 static unsigned int vuTicks551 = 0;
 static int vuTris551 = 0, vuInst551 = 0, vuFall551 = 0;
 static unsigned int vuStat551 = 0;
-struct VuQ551 { unsigned int hdr[4]; float uni[128]; int id; int tCount; int pad[2]; } __attribute__((aligned(16))); // 551e-i: hdr+uni = 33 Quads, per REF gesendet
+struct VuQ551 { unsigned int hdr[4]; float uni[128]; int id; int tCount; int dynOff[2]; int dynQwc[2]; int dyn; int pad0; } __attribute__((aligned(16))); // 551f-b: dyn = dynamischer Figuren-Strom statt Pool-Liste
 static VuQ551 vuQ551[96] __attribute__((aligned(16))); // 551e: Autos + Welt (vorher 24; 551e-j 96 -> 64, Pin 9/Bild)
 static int vuQn551 = 0;
 static int vuTrisFrame551 = 0; // 574b: VU-Dreiecke je Bild (eigenes Budget statt CPU-Bucket)
 static int vuBuildTrisFrame551 = 0; // 574c: Listenbau-Budget je Bild (Erstframe-Spike glaetten)
-static void vuFrameReset551(void) { vuQn551 = 0; vuTrisFrame551 = 0; vuBuildTrisFrame551 = 0; }
+static unsigned int vuDyn551[16384] __attribute__((aligned(16))); // 551f-b: 64 KB Strom je Bild (2 Body-Figuren)
+static int vuDynUsed551 = 0, vuFigRun551 = 0;
+static void vuFrameReset551(void) { vuQn551 = 0; vuTrisFrame551 = 0; vuBuildTrisFrame551 = 0; vuDynUsed551 = 0; vuFigRun551 = 0; }
 static unsigned int vuPhDma551 = 0, vuPhGrace551 = 0, vuPhClear551 = 0, vuPollMax551 = 0;
 static unsigned int vuPhWelt551 = 0, vuPhFlush551 = 0, vuPhHud551 = 0, vuPhPre551 = 0; // 551e: Ticks je Abschnitt des Bildversands
 static int vuWait551(void) {
@@ -37940,6 +37950,125 @@ static int vuQueue551(const CpuMeshInst *m, int id, const Ps2MeshDef *d,
     vuQn551++; vuTrisFrame551 += d->tCount;
     return 1;
 }
+// 551f-b: dynamischer Figuren-Strom (ein Pass: flach oder 548-texturiert).
+// Position deformiert wie CPU-XFORM (Gang nur Spieler, Call-Site sperrt),
+// Farbe Flaeche x (tex? 1/2 : 1), UV 548 je Vertex. Batch-Format =
+// Display-Liste. Budget/Guard wie vuQueue551 (574a/b + 551f-a-Spiegelung).
+static int vuBuildFig551(const Ps2MeshDef *d, int tex548, int *offOut, int *qwcOut) {
+    unsigned int *p0 = &vuDyn551[vuDynUsed551], *p = p0;
+    unsigned int *endDyn = &vuDyn551[16384];
+    const Ps2MeshVert *bv551 = &g_ps2MeshVerts[d->vOff];
+    const Ps2MeshTri *bt551 = &g_ps2MeshTris[d->tOff];
+    int pass = tex548 ? 1 : 0;
+    for (int t0 = 0; t0 < d->tCount; t0 += kVuBatch551) {
+        int nb = d->tCount - t0; if (nb > kVuBatch551) nb = kVuBatch551;
+        int wPos = (18 * nb + 3) / 4, wUv = (6 * nb + 3) / 4;
+        if (p + 3 + 8 + 1 + wPos + 1 + 3 * nb + 1 + 3 * nb + 1 + wUv + 1 + 4 > endDyn) { vuDynUsed551 = (int)(p0 - vuDyn551); return 0; }
+        *p++ = 0x10000000u;
+        *p++ = 0x01000101u;
+        *p++ = 0x6C000000u | (2u << 16) | 0x3F4u;
+        unsigned long long tag551 = GIF_SET_TAG(0, 1, 1, 3 | (1 << 3), 0, 3) | (pass ? (1ULL << 51) : 0ULL);
+        p[0] = (unsigned int)tag551; p[1] = (unsigned int)(tag551 >> 32); p[2] = 0x412u; p[3] = 0u; p += 4;
+        p[0] = (unsigned int)nb; p[1] = 0u; p[2] = 0u; p[3] = 0u; p += 4;
+        *p++ = 0x69000000u | ((unsigned int)(3 * nb) << 16) | 0x070u;
+        p[wPos - 1] = 0u;
+        { short *s551 = (short *)p;
+          for (int i = 0; i < nb; i++) for (int k = 0; k < 3; k++) {
+              const Ps2MeshTri *tt551 = &bt551[t0 + i];
+              int vi551fg = (int)(k == 0 ? tt551->a : (k == 1 ? tt551->b : tt551->c)) - d->vOff;
+              const Ps2MeshVert *vv551 = &bv551[vi551fg];
+              float lx551 = (float)vv551->x, ly551 = (float)vv551->y, lz551 = (float)vv551->z;
+              if (gait388On) gait388DeformVert(vi551fg, &lx551, &ly551, &lz551);
+              *s551++ = (short)lx551; *s551++ = (short)ly551; *s551++ = (short)lz551;
+          } }
+        p += wPos;
+        *p++ = 0x6E000000u | ((unsigned int)(3 * nb) << 16) | 0x4000u | 0x0B8u;
+        for (int i = 0; i < nb; i++) for (int k = 0; k < 3; k++) {
+            const Ps2MeshTri *tt551 = &bt551[t0 + i];
+            unsigned int cr551 = tt551->r, cg551 = tt551->g, cb551 = tt551->b_col;
+            if (tex548) { cr551 >>= 1; cg551 >>= 1; cb551 >>= 1; }
+            *p++ = cr551 | (cg551 << 8) | (cb551 << 16);
+        }
+        *p++ = 0x6E000000u | ((unsigned int)(3 * nb) << 16) | 0x100u;
+        for (int i = 0; i < nb; i++) for (int k = 0; k < 3; k++) {
+            const Ps2MeshTri *nt551 = &bt551[t0 + i]; (void)k;
+            *p++ = (unsigned int)(unsigned char)nt551->nx | ((unsigned int)(unsigned char)nt551->ny << 8) | ((unsigned int)(unsigned char)nt551->nz << 16);
+        }
+        *p++ = 0x66000000u | ((unsigned int)(3 * nb) << 16) | 0x4000u | 0x330u;
+        p[wUv - 1] = 0u;
+        { unsigned char *u551 = (unsigned char *)p;
+          for (int i = 0; i < nb; i++) for (int k = 0; k < 3; k++) {
+              if (tex548) { const Ps2MeshTri *tt551 = &bt551[t0 + i]; int vi551fg = (int)(k == 0 ? tt551->a : (k == 1 ? tt551->b : tt551->c)) - d->vOff;
+                  *u551++ = (unsigned char)(g_figUvF548[vi551fg][0] * 255.0f + 0.5f); *u551++ = (unsigned char)(g_figUvF548[vi551fg][1] * 255.0f + 0.5f); }
+              else { *u551++ = 0; *u551++ = 0; }
+          } }
+        p += wUv;
+        *p++ = 0x14000000u | (unsigned int)VU1551_MAIN_QUAD;
+    }
+    while (((unsigned int)(p - vuDyn551)) & 3u) *p++ = 0u;
+    *offOut = (int)(p0 - vuDyn551); *qwcOut = (int)(p - p0) / 4;
+    vuDynUsed551 = (int)(p - vuDyn551);
+    return 1;
+}
+static int vuQueueFig551(const CpuMeshInst *m, int id, const Ps2MeshDef *d,
+                         float MV[3][3], float NV[3][3], const float MT[3],
+                         float scaleR, float scaleG, float scaleB, float sunK, int tex548) {
+    (void)m;
+    if (!vuReady551 || vuBroken551) { vuFall551++; return 0; }
+    if ((m->sx * m->sy * m->sz) < 0.0f) { vuFall551++; return 0; } // 551f-a/b: nur Spiegelung bleibt CPU
+    if (vuTrisFrame551 + d->tCount > 131072) { vuFall551++; return 0; } // 574b-Budget wie vuQueue551
+    if (d->tCount > kVuMaxTri551 || vuQn551 >= 96 || vuFigRun551 >= 2) { vuFall551++; return 0; }
+    float msx = m->sx > m->sy ? m->sx : m->sy; if (m->sz > msx) msx = m->sz;
+    float rs = d->radius * msx;
+    if (MT[2] - rs < 0.10f) { vuFall551++; return 0; } // Guard wie vuQueue551 (574a)
+    if (MT[2] + rs > kFarZ) { vuFall551++; return 0; }
+    const float g551 = 4.932f, gn551 = 5.032f;
+    if (MT[0] - g551 * MT[2] + gn551 * rs > 0.0f) { vuFall551++; return 0; }
+    if (-MT[0] - g551 * MT[2] + gn551 * rs > 0.0f) { vuFall551++; return 0; }
+    if (MT[1] - g551 * MT[2] + gn551 * rs > 0.0f) { vuFall551++; return 0; }
+    if (-MT[1] - g551 * MT[2] + gn551 * rs > 0.0f) { vuFall551++; return 0; }
+    int dynOff551 = 0, dynQwc551 = 0;
+    if (!vuBuildFig551(d, tex548, &dynOff551, &dynQwc551)) { vuFall551++; return 0; }
+    float (*uu)[4] = (float (*)[4])vuQ551[vuQn551].uni;
+    for (int i = 0; i < 128; i++) vuQ551[vuQn551].uni[i] = 0.0f;
+    vuQ551[vuQn551].hdr[0] = 0x00000000u; vuQ551[vuQn551].hdr[1] = 0x10000000u; vuQ551[vuQn551].hdr[2] = 0x01000101u;
+    vuQ551[vuQn551].hdr[3] = 0x6C000000u | (32u << 16) | 0x3E0u;
+    uu[0][0] = MV[0][0]; uu[0][1] = MV[1][0]; uu[0][2] = MV[2][0]; uu[0][3] = MV[2][0];
+    uu[1][0] = MV[0][1]; uu[1][1] = MV[1][1]; uu[1][2] = MV[2][1]; uu[1][3] = MV[2][1];
+    uu[2][0] = MV[0][2]; uu[2][1] = MV[1][2]; uu[2][2] = MV[2][2]; uu[2][3] = MV[2][2];
+    uu[3][0] = MT[0]; uu[3][1] = MT[1]; uu[3][2] = MT[2]; uu[3][3] = MT[2];
+    uu[4][0] = 415.0f; uu[4][1] = -415.0f;
+    uu[5][0] = 2368.0f; uu[5][1] = 2272.0f;
+    const float invN551 = 1.0f / 127.0f;
+    for (int r = 0; r < 3; r++)
+        for (int c = 0; c < 3; c++) uu[6 + c][r] = NV[r][c] * invN551;
+    uu[9][0] = viewRight[0] * daySunDir[0] + viewRight[1] * daySunDir[1] + viewRight[2] * daySunDir[2];
+    uu[9][1] = viewUp[0] * daySunDir[0] + viewUp[1] * daySunDir[1] + viewUp[2] * daySunDir[2];
+    uu[9][2] = viewFwd[0] * daySunDir[0] + viewFwd[1] * daySunDir[1] + viewFwd[2] * daySunDir[2];
+    uu[9][3] = dayAmb;
+    uu[10][0] = scaleR; uu[10][1] = scaleG; uu[10][2] = scaleB;
+    uu[11][0] = (float)horR; uu[11][1] = (float)horG; uu[11][2] = (float)horB;
+    uu[12][0] = 3.0f; uu[12][1] = 2.0f; uu[12][2] = 1.0f / 255.0f;
+    uu[13][0] = 255.0f; uu[13][1] = 255.0f; uu[13][2] = 255.0f; uu[13][3] = 255.0f;
+    uu[14][0] = 37888.0f; uu[14][1] = 36384.0f; uu[14][2] = 80.0f; uu[14][3] = 1.0f / 60.0f;
+    uu[15][0] = sunK; uu[15][1] = 65535.0f; uu[15][2] = s_gsZScaleCur; uu[15][3] = 1.0f;
+    uu[16][0] = 1.0f; uu[16][1] = 1.0f; uu[16][2] = 1.0f; uu[16][3] = 1.0f;
+    uu[17][0] = 0.5f; uu[17][1] = 0.5f; uu[17][2] = 0.5f; uu[17][3] = 0.5f;
+    uu[18][3] = 128.0f;
+    uu[19][0] = 65535.0f; uu[19][1] = 65535.0f; uu[19][2] = 65535.0f; uu[19][3] = 65535.0f;
+    ((unsigned long long *)uu[20])[0] = GIF_SET_TAG(0, 1, 1, 3 | (1 << 3), 0, 3);
+    ((unsigned long long *)uu[20])[1] = 0x412ULL;
+    ((unsigned int *)uu[21])[0] = (unsigned int)d->tCount;
+    vuQ551[vuQn551].id = id;
+    vuQ551[vuQn551].tCount = d->tCount;
+    vuQ551[vuQn551].dynOff[tex548 ? 1 : 0] = dynOff551;
+    vuQ551[vuQn551].dynQwc[tex548 ? 1 : 0] = dynQwc551;
+    vuQ551[vuQn551].dynOff[tex548 ? 0 : 1] = 0;
+    vuQ551[vuQn551].dynQwc[tex548 ? 0 : 1] = 0;
+    vuQ551[vuQn551].dyn = 1;
+    vuQn551++; vuFigRun551++; vuTrisFrame551 += d->tCount;
+    return 1;
+}
 static void vuFlush551(void) {
     if (vuQn551 == 0) return;
     if (!vuReady551 || vuBroken551) { vuQn551 = 0; return; }
@@ -37974,28 +38103,55 @@ static void vuFlush551(void) {
     // 551e: eine VIF1-Kette je Bild: je Instanz REF (FLUSHE + 32 Uniform-Quads)
     // und REF auf die Display-Listen (flach, Detail); END. Die EE baut nur
     // ~36 Quads je Instanz, VU1 arbeitet die Listen allein ab.
-    static unsigned long long vuChain551[2 * (96 * (1 + 3 * ASYLHEIM_VU1_551_REPEAT) + 2)] __attribute__((aligned(16))); // 574a: 96 Instanzen x 3 Paesse
-    unsigned long long *c551 = vuChain551;
-    for (int oi = 0; oi < vuQn551; oi++) {
-        int i = ord551[oi];
-        const VuList551 *Ls = &vuList551[vuQ551[i].id];
-        if (Ls->epoch != vuPoolEpoch551) continue;
-        c551[0] = 33ULL | (3ULL << 28) | ((unsigned long long)(unsigned int)vuQ551[i].hdr << 32); c551[1] = 0ULL; c551 += 2; // REF hdr+Uniforms (551e-i)
-        for (int rep = 0; rep < ASYLHEIM_VU1_551_REPEAT; rep++)
-            for (int pass = 0; pass < 3; pass++) if (Ls->qwc[pass] > 0) {
-                c551[0] = (unsigned long long)Ls->qwc[pass] | (3ULL << 28) | ((unsigned long long)(unsigned int)&vuPool551[Ls->off[pass]] << 32); // REF
+    static unsigned long long vuChain551[2 * (96 * (1 + ASYLHEIM_VU1_551_REPEAT) + 2)] __attribute__((aligned(16)));
+    static unsigned char seen551[96];
+    for (int i551 = 0; i551 < 96; i551++) seen551[i551] = 0;
+    static const int segPass551[4] = {0, 1, 2, -1};
+    static const int segTex551[4] = {-1, -1, -1, TEX_FIGUR548};
+    for (int segIdx = 0; segIdx < 4 && !vuBroken551; segIdx++) {
+        int segPass = segPass551[segIdx];
+        int segN551 = 0;
+        for (int oi = 0; oi < vuQn551; oi++) { int qi551 = ord551[oi];
+            if (vuQ551[qi551].dyn) { if (segPass < 0 ? vuQ551[qi551].dynQwc[1] > 0 : (segPass == 0 && vuQ551[qi551].dynQwc[0] > 0)) segN551++; }
+            else if (segPass >= 0) { const VuList551 *Lx = &vuList551[vuQ551[qi551].id]; if (Lx->epoch == vuPoolEpoch551 && Lx->qwc[segPass] > 0) segN551++; } }
+        if (!segN551) continue;
+        if (segTex551[segIdx] >= 0) {
+            if (!vuDrain551()) { vuBroken551 = 1; printf("vu551e figseg drain timeout\n"); fflush(stdout); break; }
+            static qword_t preTx551[4] __attribute__((aligned(16)));
+            qword_t *qt = preTx551;
+            PACK_GIFTAG(qt, GIF_SET_TAG(2, 1, 0, 0, 0, 1), GIF_REG_AD); qt++;
+            PACK_GIFTAG(qt, tex502AcquireTex0(segTex551[segIdx]), GS_REG_TEX0_1); qt++;
+            PACK_GIFTAG(qt, GS_SET_TEXFLUSH(0), GS_REG_TEXFLUSH); qt++;
+            unsigned int tTx551 = cpu_ticks(); FlushCache(0);
+            dma_channel_send_normal(DMA_CHANNEL_GIF, preTx551, (int)(qt - preTx551), 0, 0);
+            gifWaitDone(); vuPhPre551 += cpu_ticks() - tTx551;
+        }
+        unsigned long long *c551 = vuChain551;
+        for (int oi = 0; oi < vuQn551; oi++) {
+            int i = ord551[oi];
+            int off551seg = 0, qwc551seg = 0; const unsigned int *base551seg = 0;
+            if (vuQ551[i].dyn) {
+                if (segPass < 0 && vuQ551[i].dynQwc[1] > 0) { off551seg = vuQ551[i].dynOff[1]; qwc551seg = vuQ551[i].dynQwc[1]; base551seg = vuDyn551; }
+                else if (segPass == 0 && vuQ551[i].dynQwc[0] > 0) { off551seg = vuQ551[i].dynOff[0]; qwc551seg = vuQ551[i].dynQwc[0]; base551seg = vuDyn551; }
+                else continue;
+            } else {
+                if (segPass < 0) continue;
+                const VuList551 *Ls = &vuList551[vuQ551[i].id];
+                if (Ls->epoch != vuPoolEpoch551 || Ls->qwc[segPass] == 0) continue;
+                off551seg = Ls->off[segPass]; qwc551seg = Ls->qwc[segPass]; base551seg = vuPool551;
+            }
+            c551[0] = 33ULL | (3ULL << 28) | ((unsigned long long)(unsigned int)vuQ551[i].hdr << 32); c551[1] = 0ULL; c551 += 2; // REF hdr+Uniforms
+            for (int rep = 0; rep < ASYLHEIM_VU1_551_REPEAT; rep++) {
+                c551[0] = (unsigned long long)qwc551seg | (3ULL << 28) | ((unsigned long long)(unsigned int)&base551seg[off551seg]) << 32; // REF
                 c551[1] = 0ULL; c551 += 2;
             }
-        vuTris551 += vuQ551[i].tCount * ASYLHEIM_VU1_551_REPEAT;
-        vuInst551++;
-    }
-    c551[0] = 7ULL << 28; c551[1] = 0ULL; c551 += 2; // END
-    {
-        unsigned int t0c = cpu_ticks();
-        FlushCache(0);
-        if (vuDmaIdle551()) dma_channel_send_chain(DMA_CHANNEL_VIF1, vuChain551, (int)((c551 - vuChain551) / 2), 0, 0);
-        else vuBroken551 = 1;
-        vuTicks551 += cpu_ticks() - t0c;
+            if (!seen551[i]) { seen551[i] = 1; vuTris551 += vuQ551[i].tCount * ASYLHEIM_VU1_551_REPEAT; vuInst551++; }
+        }
+        c551[0] = 7ULL << 28; c551[1] = 0ULL; c551 += 2; // END
+        { unsigned int t0c = cpu_ticks(); FlushCache(0);
+          if (vuDmaIdle551()) dma_channel_send_chain(DMA_CHANNEL_VIF1, vuChain551, (int)((c551 - vuChain551) / 2), 0, 0);
+          else vuBroken551 = 1;
+          vuTicks551 += cpu_ticks() - t0c; }
     }
 #if !defined(ASYLHEIM_VU1_551_SERIAL)
     if (!vuBroken551) {
