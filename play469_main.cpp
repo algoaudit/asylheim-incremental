@@ -33254,28 +33254,33 @@ struct Irreg505 {
             }
         }
         if(detN575&&nOp575>0){
-            // 575 nah: Wandgitter mit echten Oeffnungen (kein Vollquad mit Platten)
-            float uB575[24],zB575[16]; int nU575=0,nZ575=0;
-            uB575[nU575++]=-len*0.5f; uB575[nU575++]=len*0.5f;
-            zB575[nZ575++]=-0.18f; zB575[nZ575++]=top;
-            if(0.34f<top-0.02f)zB575[nZ575++]=0.34f;
-            if(topBand553b>0.40f)zB575[nZ575++]=topBand553b;
-            for(int k575=0;k575<nOp575;k575++){
-                if(nU575<22){uB575[nU575++]=ou0[k575];uB575[nU575++]=ou1[k575];}
-                if(nZ575<14){zB575[nZ575++]=oz0[k575];zB575[nZ575++]=oz1[k575];}
-            }
-            for(int a575=1;a575<nU575;a575++){float v575=uB575[a575];int b575=a575-1;while(b575>=0&&uB575[b575]>v575){uB575[b575+1]=uB575[b575];b575--;}uB575[b575+1]=v575;}
-            for(int a575=1;a575<nZ575;a575++){float v575=zB575[a575];int b575=a575-1;while(b575>=0&&zB575[b575]>v575){zB575[b575+1]=zB575[b575];b575--;}zB575[b575+1]=v575;}
-            for(int iu575=0;iu575+1<nU575;iu575++){
-                float gu0=uB575[iu575],gu1=uB575[iu575+1]; if(gu1-gu0<0.005f)continue;
-                for(int iz575=0;iz575+1<nZ575;iz575++){
-                    float gz0=zB575[iz575],gz1=zB575[iz575+1]; if(gz1-gz0<0.005f)continue;
-                    float cu=(gu0+gu1)*0.5f,cz=(gz0+gz1)*0.5f; bool inOp=false;
-                    for(int k575=0;k575<nOp575;k575++)if(cu>ou0[k575]-0.01f&&cu<ou1[k575]+0.01f&&cz>oz0[k575]-0.01f&&cz<oz1[k575]+0.01f){inOp=true;break;}
-                    if(inOp)continue;
-                    if(gz1<=0.345f)wallQuad(gu0,gu1,gz0,gz1,0x675f56,-1,light);
-                    else if(gz0>=topBand553b-0.01f)wallQuad(gu0,gu1,gz0,gz1,tintD553b,mat,light);
-                    else wallQuad(gu0,gu1,gz0,gz1,tint,mat,light);
+            // 575 nah: Wand in Baendern mit Luecken an den Oeffnungen (wenig Quads: Frame-1-Spike klein)
+            float bandZ575[4]={-0.18f,0.34f,topBand553b,top};
+            if(topBand553b<=0.40f)bandZ575[2]=top; // ohne Traufband wie Fernform nur ein Wandband
+            for(int bd575=0;bd575<3;bd575++){
+                float bz0=bandZ575[bd575],bz1=bandZ575[bd575+1];
+                if(bz1-bz0<0.005f)continue;
+                if(bd575==2&&topBand553b<=0.40f)continue;
+                float gu0_[10],gu1_[10]; int ng575=0;
+                for(int k575=0;k575<nOp575;k575++){
+                    if(oz1[k575]<=bz0+0.005f||oz0[k575]>=bz1-0.005f)continue;
+                    float a575=ou0[k575],b575v=ou1[k575];
+                    int p575=ng575++;
+                    while(p575>0&&gu0_[p575-1]>a575){gu0_[p575]=gu0_[p575-1];gu1_[p575]=gu1_[p575-1];p575--;}
+                    gu0_[p575]=a575;gu1_[p575]=b575v;
+                }
+                { int mg575=0; // ueberlappende Luecken (2 Reihen im selben Band) verschmelzen
+                  for(int g575=1;g575<ng575;g575++){ if(gu0_[g575]<=gu1_[mg575]+0.001f){ if(gu1_[g575]>gu1_[mg575])gu1_[mg575]=gu1_[g575]; } else { mg575++; gu0_[mg575]=gu0_[g575]; gu1_[mg575]=gu1_[g575]; } }
+                  if(ng575>0)ng575=mg575+1; }
+                float cur575=-len*0.5f;
+                for(int g575=0;g575<=ng575;g575++){
+                    float seg1=(g575<ng575)?gu0_[g575]:len*0.5f;
+                    if(seg1-cur575>0.005f){
+                        if(bd575==0)wallQuad(cur575,seg1,bz0,bz1,0x675f56,-1,light);
+                        else if(bd575==2)wallQuad(cur575,seg1,bz0,bz1,tintD553b,mat,light);
+                        else wallQuad(cur575,seg1,bz0,bz1,tint,mat,light);
+                    }
+                    if(g575<ng575)cur575=gu1_[g575];
                 }
             }
             if(rows575==2)qOff575(-len*0.5f,len*0.5f,H*0.5f-0.07f,H*0.5f+0.07f,0.03f,0xb5a996,-1,light); // 575: Geschossband
