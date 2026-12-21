@@ -14,7 +14,7 @@ AR      := ee-ar
 CPP     := cpp
 DVPAS   := ee-dvp-as
 
-CXXFLAGS := -O3 -fsingle-precision-constant -DRW_PS2 -DLODEPNG_NO_COMPILE_CPP -DNDEBUG -DASYLHEIM_504=1 -DLUA_USE_C89=1 \
+CXXFLAGS := -O3 -G0 -fsingle-precision-constant -DRW_PS2 -DLODEPNG_NO_COMPILE_CPP -DNDEBUG -DASYLHEIM_504=1 -DLUA_USE_C89=1 \
             -Wall -Wno-unused-parameter \
             -fno-exceptions -fno-common \
             -Icompat -Ilualib/lua-5.4.7/src \
@@ -55,8 +55,6 @@ LIBOBJS := $(patsubst $(LIBRW)/%.cpp,$(OBJDIR)/%.o,$(wildcard $(LIBRW)/src/*.cpp
            $(OBJDIR)/src/lodepng/lodepng.o
 VUOBJS  := $(patsubst $(LIBRW)/src/ps2/vu1/%.dsm,$(OBJDIR)/vu1/%.o,$(wildcard $(LIBRW)/src/ps2/vu1/*.dsm))
 APPOBJS := $(OBJDIR)/pV30r_main.o $(OBJDIR)/skeleton.o $(OBJDIR)/camera.o $(OBJDIR)/ps2skel.o $(OBJDIR)/play469_compat.o $(OBJDIR)/feat_565_lod0.o
-# 575: Hauptmodul ohne GP-Relativdaten (GP-Fenster der Basis voll: .sbss-Ende sonst >32K um _gp, GPREL16-Linkfehler)
-$(OBJDIR)/pV30r_main.o: CXXFLAGS += -G0
 
 # Lua 5.4.7 (echte Quelle unter lualib/, MIT-Lizenz dort): nur Kern +
 # Basis-/String-/Table-/Math-Bibliothek; kein IO/OS/Package (EE-Stand).
