@@ -32430,8 +32430,19 @@ static void emitGable412(const CpuBox *b) { // 412-AUSSENHAUS: Giebel-Dreieckspr
         }
     }
 }
-static int s_575n = 0, s_575m = 0, s_575f = 0, s_575tn = 0, s_575tm = 0, s_575tf = 0; // 575 Kit-Haeuser/Tris je Fenster
-static int s_575pn = 0, s_575pm = 0, s_575pf = 0, s_575ptn = 0, s_575ptm = 0, s_575ptf = 0; // 575 PAK-Waende/Tris je Fenster
+static int s_575b[24]; // 575: Poly-Zaehler je Fenster (.bss statt .sdata: GP-Fenster der Basis schon voll, Link sonst GPREL16)
+#define s_575n (s_575b[0])
+#define s_575m (s_575b[1])
+#define s_575f (s_575b[2])
+#define s_575tn (s_575b[3])
+#define s_575tm (s_575b[4])
+#define s_575tf (s_575b[5])
+#define s_575pn (s_575b[6])
+#define s_575pm (s_575b[7])
+#define s_575pf (s_575b[8])
+#define s_575ptn (s_575b[9])
+#define s_575ptm (s_575b[10])
+#define s_575ptf (s_575b[11])
 struct Pt493 { float x,y,z; Pt493(float X,float Y,float Z):x(X),y(Y),z(Z){} };
 struct House493 {
     float x,y,cs,sn,ex,ey;
