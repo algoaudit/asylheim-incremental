@@ -3056,6 +3056,7 @@ extern int fx500Alive;
 extern int fx500StatSpawn, fx500StatBlast, fx500StatMuzzle, fx500StatImpact;
 static void fx500Reset();
 static void fx500Blast(float,float);
+static void fx500FlashAdd(float,float,float,float,float,float); // 561c Blitz (Def. bei fx500)
 static void fx500CrashBurst(float x, float y, float dvKmh); // 561b Aufprall-FX
 static void fx500CrashFireball(float x, float y);              // 561c Feuerball
 static void crash561Explode(float x, float y);              // 561b Wagen-Explosion
