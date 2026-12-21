@@ -37718,14 +37718,17 @@ static int vuReady551 = 0, vuBroken551 = 0;
 static unsigned int vuTicks551 = 0;
 static int vuTris551 = 0, vuInst551 = 0, vuFall551 = 0;
 static unsigned int vuStat551 = 0;
-struct VuQ551 { unsigned int hdr[4]; float uni[128]; int id; int tCount; int dynOff[2]; int dynQwc[2]; int dyn; int pad0; unsigned int hdrB[4]; float uniB[128]; } __attribute__((aligned(16))); // 551f-d: hdrB/uniB = Detail-Z-Bias-Kopie (zScale x1.15)
+struct VuQ551 { unsigned int hdr[4]; float uni[128]; int id; int tCount; int dynOff[2]; int dynQwc[2]; int dyn; int pad0; } __attribute__((aligned(16))); // 551f-e: pad0 = Index in vuHdrB551/vuUniB551 (-1 = keine Bias-Kopie)
+static unsigned int vuHdrB551[32][4] __attribute__((aligned(16))); // 551f-e/d: Bias-Kopien (Detail-Instanzen/Bild)
+static float vuUniB551[32][128];
+static int vuUniBn551 = 0;
 static VuQ551 vuQ551[96] __attribute__((aligned(16))); // 551e: Autos + Welt (vorher 24; 551e-j 96 -> 64, Pin 9/Bild)
 static int vuQn551 = 0;
 static int vuTrisFrame551 = 0; // 574b: VU-Dreiecke je Bild (eigenes Budget statt CPU-Bucket)
 static int vuBuildTrisFrame551 = 0; // 574c: Listenbau-Budget je Bild (Erstframe-Spike glaetten)
-static unsigned int vuDyn551[16384] __attribute__((aligned(16))); // 551f-b: 64 KB Strom je Bild (2 Body-Figuren)
+static unsigned int vuDyn551[8192] __attribute__((aligned(16))); // 551f-e: 32 KB Strom je Bild (1 Body-Figur sicher, 2. nur bei kleinen Meshes sonst CPU)
 static int vuDynUsed551 = 0, vuFigRun551 = 0;
-static void vuFrameReset551(void) { vuQn551 = 0; vuTrisFrame551 = 0; vuBuildTrisFrame551 = 0; vuDynUsed551 = 0; vuFigRun551 = 0; }
+static void vuFrameReset551(void) { vuQn551 = 0; vuTrisFrame551 = 0; vuBuildTrisFrame551 = 0; vuDynUsed551 = 0; vuFigRun551 = 0; vuUniBn551 = 0; }
 static unsigned int vuPhDma551 = 0, vuPhGrace551 = 0, vuPhClear551 = 0, vuPollMax551 = 0;
 static unsigned int vuPhWelt551 = 0, vuPhFlush551 = 0, vuPhHud551 = 0, vuPhPre551 = 0; // 551e: Ticks je Abschnitt des Bildversands
 static int vuWait551(void) {
@@ -37957,9 +37960,11 @@ static int vuQueue551(const CpuMeshInst *m, int id, const Ps2MeshDef *d,
     ((unsigned int *)uu[21])[0] = (unsigned int)d->tCount;
     vuQ551[vuQn551].id = id;
     vuQ551[vuQn551].tCount = d->tCount;
-    for (int i551 = 0; i551 < 4; i551++) vuQ551[vuQn551].hdrB[i551] = vuQ551[vuQn551].hdr[i551];
-    for (int i551 = 0; i551 < 128; i551++) vuQ551[vuQn551].uniB[i551] = vuQ551[vuQn551].uni[i551];
-    if (vuHasDetail551(id)) vuQ551[vuQn551].uniB[15 * 4 + 2] *= 1.15f; // 551f-d: Detail-Z-Bias (Mikrocode Z=q*zScale)
+    vuQ551[vuQn551].dyn = 0; vuQ551[vuQn551].dynOff[0] = vuQ551[vuQn551].dynOff[1] = 0; vuQ551[vuQn551].dynQwc[0] = vuQ551[vuQn551].dynQwc[1] = 0; vuQ551[vuQn551].pad0 = -1; // 551f-e: Slot sauber (kein stale dyn)
+    if (vuHasDetail551(id) && vuUniBn551 < 32) { int ib551 = vuUniBn551++; vuQ551[vuQn551].pad0 = ib551;
+        for (int i551 = 0; i551 < 4; i551++) vuHdrB551[ib551][i551] = vuQ551[vuQn551].hdr[i551];
+        for (int i551 = 0; i551 < 128; i551++) vuUniB551[ib551][i551] = vuQ551[vuQn551].uni[i551];
+        vuUniB551[ib551][15 * 4 + 2] *= 1.15f; } // 551f-d/e: Detail-Z-Bias (Mikrocode Z=q*zScale)
     vuQn551++; vuTrisFrame551 += d->tCount;
     return 1;
 }
@@ -37969,7 +37974,7 @@ static int vuQueue551(const CpuMeshInst *m, int id, const Ps2MeshDef *d,
 // Display-Liste. Budget/Guard wie vuQueue551 (574a/b + 551f-a-Spiegelung).
 static int vuBuildFig551(const Ps2MeshDef *d, int tex548, int *offOut, int *qwcOut) {
     unsigned int *p0 = &vuDyn551[vuDynUsed551], *p = p0;
-    unsigned int *endDyn = &vuDyn551[16384];
+    unsigned int *endDyn = &vuDyn551[8192];
     const Ps2MeshVert *bv551 = &g_ps2MeshVerts[d->vOff];
     const Ps2MeshTri *bt551 = &g_ps2MeshTris[d->tOff];
     int pass = tex548 ? 1 : 0;
@@ -38078,7 +38083,7 @@ static int vuQueueFig551(const CpuMeshInst *m, int id, const Ps2MeshDef *d,
     vuQ551[vuQn551].dynQwc[tex548 ? 1 : 0] = dynQwc551;
     vuQ551[vuQn551].dynOff[tex548 ? 0 : 1] = 0;
     vuQ551[vuQn551].dynQwc[tex548 ? 0 : 1] = 0;
-    vuQ551[vuQn551].dyn = 1;
+    vuQ551[vuQn551].dyn = 1; vuQ551[vuQn551].pad0 = -1;
     vuQn551++; vuFigRun551++; vuTrisFrame551 += d->tCount;
     return 1;
 }
@@ -38153,7 +38158,7 @@ static void vuFlush551(void) {
                 if (Ls->epoch != vuPoolEpoch551 || Ls->qwc[segPass] == 0) continue;
                 off551seg = Ls->off[segPass]; qwc551seg = Ls->qwc[segPass]; base551seg = vuPool551;
             }
-            unsigned int *hdrRef551seg = (segPass == 1 && !vuQ551[i].dyn && vuHasDetail551(vuQ551[i].id)) ? vuQ551[i].hdrB : vuQ551[i].hdr; // 551f-d: Detail-Segment mit Bias-Uniforms
+            unsigned int *hdrRef551seg = (segPass == 1 && !vuQ551[i].dyn && vuQ551[i].pad0 >= 0) ? vuHdrB551[vuQ551[i].pad0] : vuQ551[i].hdr; // 551f-e/d: Detail-Segment mit Bias-Uniforms
             c551[0] = 33ULL | (3ULL << 28) | ((unsigned long long)(unsigned int)hdrRef551seg << 32); c551[1] = 0ULL; c551 += 2; // REF hdr+Uniforms
             for (int rep = 0; rep < ASYLHEIM_VU1_551_REPEAT; rep++) {
                 c551[0] = (unsigned long long)qwc551seg | (3ULL << 28) | ((unsigned long long)(unsigned int)&base551seg[off551seg]) << 32; // REF
