@@ -35758,7 +35758,8 @@ static int px474[total474], py474[total474]; // 497-PKTINT: je Vertex einmal
 #if defined(ASYLHEIM_VU1_551)
     if (vuClassOn551(id) && (vcBase539 || !vuIsCar551(id)) && !texBase566 && !figTex548 && !egoNoCull526y && !gait388On && s_gsZBiasCur == 0) { // 551e: Klassen-Schalter
         if (vuQueue551(m, id, d, MV, NV, MT, scaleR, scaleG, scaleB, sunK)) {
-            numCpuTris += d->tCount; // 551c: VU-Dreiecke gegen das Budget zaehlen
+            { CpuTri *hx551 = &cpuTris[numCpuTris]; int hn551 = d->tCount; numCpuTris += hn551; // 551e-l: VU-Luecke degeneriert (kein Alt-Dreieck im Bucket-Strom)
+              for (int hi551 = 0; hi551 < hn551; hi551++) { CpuTri *ht551 = &hx551[hi551]; ht551->px[0] = ht551->px[1] = ht551->px[2] = 37888; ht551->py[0] = ht551->py[1] = ht551->py[2] = 36384; ht551->gv[0] = ht551->gv[1] = ht551->gv[2] = 65535u; ht551->tex = -1; ht551->depth = 1.0e9f; ht551->r = ht551->g = ht551->b = 0; ht551->cv[0][0] = ht551->cv[0][1] = ht551->cv[0][2] = ht551->cv[1][0] = ht551->cv[1][1] = ht551->cv[1][2] = ht551->cv[2][0] = ht551->cv[2][1] = ht551->cv[2][2] = 0; ht551->qv[0] = ht551->qv[1] = ht551->qv[2] = 1.0f; ht551->stv[0][0] = ht551->stv[0][1] = ht551->stv[1][0] = ht551->stv[1][1] = ht551->stv[2][0] = ht551->stv[2][1] = 0.0f; } }
             return;
         }
     }
