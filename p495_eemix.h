@@ -121,6 +121,7 @@ static void eemixFill495(void) {
 }
 static void eemixTick495(void) {
     g495block++;
+    if (g495luaGate) { g495skipRadio = 1; g495skipAmb = 1; g495radioLive = 0; return; } // V71 Boot-Race: kein ZA/ZR-fread + kein HPC1-Open parallel zum SCRIPTS.LUA-Laden
     int want = (gameState == GS_MENU && gPakTrackCount > 0) ? 1 : pakRadioMode;
     if (want >= 1 && want <= 3) {
         if (!emix495.rplay && emix495.rst == want && emix495.rretry > g495block) {
