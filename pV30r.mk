@@ -55,6 +55,8 @@ LIBOBJS := $(patsubst $(LIBRW)/%.cpp,$(OBJDIR)/%.o,$(wildcard $(LIBRW)/src/*.cpp
            $(OBJDIR)/src/lodepng/lodepng.o
 VUOBJS  := $(patsubst $(LIBRW)/src/ps2/vu1/%.dsm,$(OBJDIR)/vu1/%.o,$(wildcard $(LIBRW)/src/ps2/vu1/*.dsm))
 APPOBJS := $(OBJDIR)/pV30r_main.o $(OBJDIR)/skeleton.o $(OBJDIR)/camera.o $(OBJDIR)/ps2skel.o $(OBJDIR)/play469_compat.o $(OBJDIR)/feat_565_lod0.o
+# 575: Hauptmodul ohne GP-Relativdaten (GP-Fenster der Basis voll: .sbss-Ende sonst >32K um _gp, GPREL16-Linkfehler)
+$(OBJDIR)/pV30r_main.o: CXXFLAGS += -G0
 
 # Lua 5.4.7 (echte Quelle unter lualib/, MIT-Lizenz dort): nur Kern +
 # Basis-/String-/Table-/Math-Bibliothek; kein IO/OS/Package (EE-Stand).
