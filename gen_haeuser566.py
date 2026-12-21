@@ -366,13 +366,14 @@ def dach(b, cfg, nah, rooftex, rooffaktor):
             b.quad([(-rx, yin, zlo), (-rx, yin, zhi), (rx, yin, zhi), (rx, yin, zlo)] if s > 0
                    else [(rx, yin, zlo), (rx, yin, zhi), (-rx, yin, zhi), (-rx, yin, zlo)], met)
         else:
-            b.quad([(-rx, yin, zb-60), (rx, yin, zb-60), (rx, yout, zlo), (-rx, yout, zlo)], met)
+            _rg = [(-rx, yin, zb-60), (rx, yin, zb-60), (rx, yout, zlo), (-rx, yout, zlo)]
+            b.quad(_rg if s > 0 else _rg[::-1], met)  # 572 G3: Rueckseite umgekehrt
     # Ortgang-Faszien an beiden Giebeln (Band entlang der Schraege)
     for sx in (1, -1):
         x = sx*rx
         for s in (1, -1):
-            b.quad([(x, s*ey, zt), (x, 0, zr), (x, 0, zr-150), (x, s*ey, zt-150)] if sx > 0
-                   else [(x, 0, zr), (x, s*ey, zt), (x, s*ey, zt-150), (x, 0, zr-150)], fasz)
+            _og = [(x, s*ey, zt), (x, 0, zr), (x, 0, zr-150), (x, s*ey, zt-150)] if sx > 0 else [(x, 0, zr), (x, s*ey, zt), (x, s*ey, zt-150), (x, 0, zr-150)]
+            b.quad(_og if s > 0 else _og[::-1], fasz)  # 572 G2: Rueckseite wie Vorderseite gewickelt (nx-Vorzeichen)
     # Firstkappe (Nah: Vollkasten, Mittel: 3 Flaechen)
     if nah:
         b.box(0, 0, zr-70, zr+55, rx, 95, rcol(-rx, rx, 0, 200, 0.72))
@@ -435,7 +436,7 @@ def dach_hip(b, cfg, nah, rooftex, rooffaktor):
             return (bx_ + (tx_-bx_)*fs, by_ + (ty_-by_)*fs, bz_ + (tz_-bz_)*fs)
         def suv(fy, fs): return (2*ey*fy/1000.0, (1.0-fs)*slopeLen/1000.0) if nah else (0.0, 0.0)
         for j in range(nsk):
-            for i in range(2 if nah else 1):
+            for i in range(2):  # 572 G4 volle Hip-Breite auch mittel (vorher halbes Dreieck offen)
                 fy0, fy1 = i/2.0, (i+1)/2.0
                 col = tex_mittel(rooftex, ((fy0*2*ey/tile, j/nsk*1.4), (fy1*2*ey/tile, (j+1)/nsk*1.4)), rooffaktor)
                 p00, p10 = spkt(fy0, j/nsk), spkt(fy1, j/nsk)
@@ -452,7 +453,7 @@ def dach_hip(b, cfg, nah, rooftex, rooffaktor):
                else [(rh, 0, zrb), (-rh, 0, zrb), (-rx, s*ey, zb), (rx, s*ey, zb)], soff)
     for sx in (1, -1):
         pts = [(sx*rh, 0, zrb), (sx*rx, -ey, zb), (sx*rx, ey, zb), (sx*rh, 0, zrb)]
-        b.quad(pts if sx > 0 else pts[::-1], soff)
+        b.quad(pts[::-1] if sx > 0 else pts, soff)  # 572 G1: Ost-Hip-Unterseite war nach oben gewickelt
     # Trauffaszien vorn/hinten + Giebelseiten (vertikale Baender an der Traufkante)
     for s in (1, -1):
         b.quad([(rx, s*ey, zb-40), (-rx, s*ey, zb-40), (-rx, s*ey, zt), (rx, s*ey, zt)] if s > 0
@@ -481,12 +482,13 @@ def dach_hip(b, cfg, nah, rooftex, rooffaktor):
             b.quad([(-rx, yin, zlo), (-rx, yin, zhi), (rx, yin, zhi), (rx, yin, zlo)] if s > 0
                    else [(rx, yin, zlo), (rx, yin, zhi), (-rx, yin, zhi), (-rx, yin, zlo)], met)
         else:
-            b.quad([(-rx, yin, zb-60), (rx, yin, zb-60), (rx, yout, zlo), (-rx, yout, zlo)], met)
+            _rg = [(-rx, yin, zb-60), (rx, yin, zb-60), (rx, yout, zlo), (-rx, yout, zlo)]
+            b.quad(_rg if s > 0 else _rg[::-1], met)  # 572 G3: Rueckseite umgekehrt
     # Walmdach-Gratbaender (Ecke Traufe -> Firstende, wie Ortgang bei A)
     for sx in (1, -1):
         for s in (1, -1):
-            b.quad([(sx*rx, s*ey, zt), (sx*rh, 0, zr), (sx*rh, 0, zr-150), (sx*rx, s*ey, zt-150)] if sx > 0
-                   else [(sx*rh, 0, zr), (sx*rx, s*ey, zt), (sx*rx, s*ey, zt-150), (sx*rh, 0, zr-150)], fasz)
+            _gb = [(sx*rx, s*ey, zt), (sx*rh, 0, zr), (sx*rh, 0, zr-150), (sx*rx, s*ey, zt-150)] if sx > 0 else [(sx*rh, 0, zr), (sx*rx, s*ey, zt), (sx*rx, s*ey, zt-150), (sx*rh, 0, zr-150)]
+            b.quad(_gb if s > 0 else _gb[::-1], fasz)  # 572 G2: Rueckseite wie Vorderseite
     # Firstkappe ueber dem Firstsegment
     if nah:
         b.box(0, 0, zr-70, zr+55, rh, 95, rcol(-rh, rh, 0, 200, 0.72))

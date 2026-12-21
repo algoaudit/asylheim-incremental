@@ -157,6 +157,9 @@ static void emitFarHouse510(const CpuMeshInst *m) {
     } else if (id == MESH_HOUSE_B_HD) {
         hxW = 3.61f; hyW = 2.40f; wallTop = 3.08f; ridgeZ = 4.44f;
         roofR = 92; roofG = 94; roofB = 104; wallR = 206; wallG = 196; wallB = 182;
+    } else if (id == MESH_HOUSE_C_HD) { // 572: fehlte, fiel auf BARN-Masse
+        hxW = 3.75f; hyW = 2.83f; wallTop = 2.69f; ridgeZ = 4.74f;
+        roofR = 96; roofG = 94; roofB = 92; wallR = 206; wallG = 196; wallB = 182;
     } else { // MESH_BARN
         hxW = 6.32f; hyW = 3.71f; wallTop = 3.30f; ridgeZ = 5.62f;
         roofR = 88; roofG = 102; roofB = 94; wallR = 150; wallG = 84; wallB = 62;
