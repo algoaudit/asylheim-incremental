@@ -190,7 +190,7 @@ $(OBJDIR)/embedded/ps2snd_embed.o: $(PS2SDK)/iop/irx/ps2snd.irx
 	cd $(dir $<) && ee-objcopy -I binary -O elf32-littlemips ps2snd.irx $(abspath $@)
 
 play469.elf: $(APPOBJS) $(EMBEDOBJS) $(LUAOBJS) build/librw.a
-	$(CXX) -o $@ $(APPOBJS) $(EMBEDOBJS) $(LUAOBJS) build/librw.a $(LIBS) -Wl,--defsym,_gp=ADDR(.sdata)+0x8000
+	$(CXX) -o $@ $(APPOBJS) $(EMBEDOBJS) $(LUAOBJS) build/librw.a $(LIBS) -Wl,--defsym,_gp='ADDR(.sdata)+0x8000'
 
 clean:
 	rm -rf build play469.elf

@@ -181,7 +181,7 @@ $(OBJDIR)/embedded/cdfs_embed.o: $(PS2SDK)/iop/irx/cdfs.irx
 	cd $(dir $<) && ee-objcopy -I binary -O elf32-littlemips cdfs.irx $(abspath $@)
 
 pV30r.elf: $(APPOBJS) $(EMBEDOBJS) $(LUAOBJS) build/librw.a
-	$(CXX) -o $@ $(APPOBJS) $(EMBEDOBJS) $(LUAOBJS) build/librw.a $(LIBS) -Wl,--defsym,_gp=ADDR(.sdata)+0x8000
+	$(CXX) -o $@ $(APPOBJS) $(EMBEDOBJS) $(LUAOBJS) build/librw.a $(LIBS) -Wl,--defsym,_gp='ADDR(.sdata)+0x8000'
 
 clean:
 	rm -rf build pV30r.elf
