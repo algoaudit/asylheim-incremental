@@ -2400,6 +2400,8 @@ static void copyWindow473(void *dst,const void *src,unsigned bytes) {
     memcpy(dst,src,bytes);
 #endif
 }
+static short s_head572[152*136]; static short s_next572[MAX_CPU_BOXES-PAK_BOX_WIN_START]; static unsigned int s_key572[MAX_CPU_BOXES-PAK_BOX_WIN_START]; static unsigned char s_glow572[MAX_CPU_BOXES-PAK_BOX_WIN_START]; // 572: Pattern-49-Gitter + Glow-Cache (Lazy-Markierung in drawRoof)
+static int s_budget572=0; static unsigned int s_budgetTick572=0; // 572: Lazy-Suchbudget je Frame (cpu_ticks/9830 = 1/30s-Fenster)
 static void publish473() {
     for (int i=0;i<s_numPakHiddenSlabs357;++i) cpuBoxes[s_pakHiddenSlabs357[i]].hidden=1; /* 493 keep legacy slab hidden */
     s_numPakHiddenSlabs357=nHidden473;
@@ -2410,6 +2412,16 @@ static void publish473() {
     copyWindow473(cpuBoxes+PAK_BOX_WIN_START,s_pakStageBox408,s_pakStageB408*sizeof(CpuBox));
     copyWindow473(cpuMeshes+PAK_MESH_WIN_START,s_pakStageMesh408,s_pakStageM408*sizeof(CpuMeshInst));
     memcpy(s_boxHouse+PAK_BOX_WIN_START,nextHouseB473,s_pakStageB408*sizeof(short));
+    { // 572: Pattern-49-Gitter fuer Lazy-Markierung in drawRoof (nur Listenaufbau O(n); Nachbarsuche erst bei Sichtbarkeit, sonst dt-Spitzen im Publish-Pfad)
+        for(int i572=0;i572<152*136;i572++)s_head572[i572]=0; // 572: 0=leer (Listenwerte sind Index+1)
+        int n572=s_pakStageB408; if(n572>MAX_CPU_BOXES-PAK_BOX_WIN_START)n572=MAX_CPU_BOXES-PAK_BOX_WIN_START; if(n572<0)n572=0;
+        for(int i572=0;i572<n572;i572++){ CpuBox &b572=cpuBoxes[PAK_BOX_WIN_START+i572];
+            if(b572.pattern!=49){ continue; }
+            int si572=(int)((b572.cen[0]+9728.0f)/128.0f), sj572=(int)((b572.cen[1]+8704.0f)/128.0f);
+            if(si572<0)si572=0; if(si572>151)si572=151; if(sj572<0)sj572=0; if(sj572>135)sj572=135;
+            int cell572=sj572*152+si572; s_next572[i572]=s_head572[cell572]; s_head572[cell572]=(short)(i572+1);
+        }
+    }
     memcpy(s_meshHouse+PAK_MESH_WIN_START,nextHouseM473,s_pakStageM408*sizeof(short));
     memcpy(s_pakSecBox381,nextBox473,sizeof(nextBox473));
     memcpy(s_pakSecMesh381,nextMesh473,sizeof(nextMesh473));
@@ -32578,7 +32590,7 @@ struct House493 {
             shade=dayAmb+daySunI*.42f*clampf(.55f*daySunDir[2]+.8f*sun,0,1); if(shade>1.15f)shade=1.15f; // 67z Kit-Weiss-Klemme
             int roof=kind==HALL493?TEX_METAL:TEX_ROOF;
             int rc=seed%4?0x978073:0x555f70;
-            if(eye<=F && viewEye[2]<=E && !open && dist>12*12)continue;
+            if(eye<=F && viewEye[2]<=E && !open && dist>12*12 && fabsf(side<2?ex:ey)<=(side<2?W:D))continue; // 572: Dachflaeche nur bei achsbuendig verdeckter Seite cullen (Schraegsicht unten sonst Spalte)
             if(side<2){
                 float L=sqrtf(Y*Y+(T-E)*(T-E));
                 face(wall(-X,Y,E),wall(X,Y,E),wall(R,0,T),wall(-R,0,T),rc,roof,0,L*.5f,X,0,(X-R)*.5f);
@@ -32590,6 +32602,9 @@ struct House493 {
             }else if(hip){
                 face(wall(-Y,X,E),wall(Y,X,E),wall(0,R,T),wall(0,R,T),rc,roof,0,sqrtf((X-R)*(X-R)+(T-E)*(T-E))*.5f,Y,0,0,true);
                 panel(-Y,Y,E-.135f,E+.01f,X,0x453e39);
+                { float c572=clampf(.84f*Y,.3f,.64f*X); float d572=rise*((1.0f+.42f/D)*.36f/c572-.42f/D);
+                  float s572=d572+.02f; if(s572<.02f)s572=.02f; if(s572>.14f)s572=.14f;
+                  panel(-A,A,H,H+s572,F,tint,mat); } // 572: Hip-Ecke, Wandkopf bis Dachflaeche
             }
             if(eye<=F && !open)continue;
             // Cull off-screen facades before constructing recessed bays.
@@ -32614,8 +32629,13 @@ struct House493 {
                 panel(-A,A,H-.24f,H,F,0x705543);
                 continue;
             }
-            if(side>=2&&!hip)
+            if(side>=2&&!hip){
                 face(wall(-A,F,H),wall(A,F,H),wall(0,F,T),wall(0,F,T),tint,mat,-A/texTileWorld[mat],-H/texTileWorld[mat],A/texTileWorld[mat],-T/texTileWorld[mat],0,true);
+                { float sxw=side==2?W:-W; float sxx=side==2?X:-X; float sxr=side==2?R:-R;
+                  for(int sgn572=-1;sgn572<=1;sgn572+=2){
+                    Pt493 kA(sxw,sgn572*D,H),kB(sxx,sgn572*Y,E),kC(sxr,0,T),kD(sxw,0,T);
+                    face(kA,kB,kC,kD,0x302a26,-1,0,0,0,0); face(kA,kD,kC,kB,0x302a26,-1,0,0,0,0); } } // 572: Ortgang-Keil geschlossen
+            }
             if(timberNear && side>=2 && !hip){
                 panel(-.095f,.095f,H,T-.09f,F+.03f,0x563a2d);
                 for(int k=-1;k<=1;k+=2){
@@ -32830,6 +32850,68 @@ struct Irreg505 {
             float uvR[4][2]={{uv[0][0],uv[0][1]},{uv[3][0],uv[3][1]},{uv[2][0],uv[2][1]},{uv[1][0],uv[1][1]}};
             face4(A,D,C,B,uvR,mat,r,g,bl);
         }else face4(A,B,C,D,uv,mat,r,g,bl);
+        { // 572: Schuerzenband nur an markierten Aussen-/Endkanten (glow-Bits aus publish473; Kerben <=0,65 m)
+            int sr572,sg572,sb572; shadeCol(0x453e39,light,false,sr572,sg572,sb572);
+            float uvZ[4][2]={{0,0},{0,0},{0,0},{0,0}};
+            float ex572=viewEye[0]-b->cen[0], ey572=viewEye[1]-b->cen[1];
+            float du572=ex572*b->ax0[0]+ey572*b->ax0[1], dv572=ex572*b->ax1[0]+ey572*b->ax1[1];
+            unsigned char bits572=b->glow; // 572: Lazy-Markierung je Slot mit Identitaets-Cache (Nachbarsuche nur fuer sichtbare Boxen, einmalig je Box)
+            { int slot572=(int)(b-cpuBoxes)-PAK_BOX_WIN_START;
+              if(slot572>=0&&slot572<(MAX_CPU_BOXES-PAK_BOX_WIN_START)){
+                unsigned int h572=2166136261u;
+                h572=(h572^(unsigned int)(int)(b->cen[0]*4.0f))*16777619u; h572=(h572^(unsigned int)(int)(b->cen[1]*4.0f))*16777619u; h572=(h572^(unsigned int)(int)(b->cen[2]*4.0f))*16777619u;
+                h572=(h572^(unsigned int)(int)(b->hx*16.0f))*16777619u; h572=(h572^(unsigned int)(int)(b->hy*16.0f))*16777619u;
+                h572=(h572^(unsigned int)(int)(b->ax0[0]*64.0f))*16777619u; h572=(h572^(unsigned int)(int)(b->ax0[1]*64.0f))*16777619u; h572=(h572^(unsigned int)(int)(b->ax1[0]*64.0f))*16777619u; h572=(h572^(unsigned int)(int)(b->ax1[1]*64.0f))*16777619u;
+                h572|=1u;
+                { unsigned int tw572=cpu_ticks()/9830u; if(tw572!=s_budgetTick572){ s_budgetTick572=tw572; s_budget572=24; } }
+                if(s_key572[slot572]==h572)bits572=s_glow572[slot572];
+                else if(s_budget572>0){ s_budget572--;
+                    int si572=(int)((b->cen[0]+9728.0f)/128.0f), sj572=(int)((b->cen[1]+8704.0f)/128.0f);
+                    if(si572<0)si572=0; if(si572>151)si572=151; if(sj572<0)sj572=0; if(sj572>135)sj572=135;
+                    unsigned char nb572=0;
+                    for(int k572=0;k572<4;k572++){
+                        float ox572,oy572,mx572,my572;
+                        if(k572==0){ox572=b->ax1[0];oy572=b->ax1[1];mx572=b->cen[0]+ox572*b->hy;my572=b->cen[1]+oy572*b->hy;}
+                        else if(k572==1){ox572=-b->ax1[0];oy572=-b->ax1[1];mx572=b->cen[0]-b->ax1[0]*b->hy;my572=b->cen[1]-b->ax1[1]*b->hy;}
+                        else if(k572==2){ox572=b->ax0[0];oy572=b->ax0[1];mx572=b->cen[0]+ox572*b->hx;my572=b->cen[1]+oy572*b->hx;}
+                        else{ox572=-b->ax0[0];oy572=-b->ax0[1];mx572=b->cen[0]-b->ax0[0]*b->hx;my572=b->cen[1]-b->ax0[1]*b->hy;}
+                        float px572=mx572+ox572*2.2f, py572=my572+oy572*2.2f; bool nach572=false;
+                        for(int sj2=sj572-1;sj2<=sj572+1&&!nach572;sj2++){ if(sj2<0||sj2>135)continue;
+                            for(int si2=si572-1;si2<=si572+1&&!nach572;si2++){ if(si2<0||si2>151)continue;
+                                for(int j572=s_head572[sj2*152+si2];j572!=0;j572=s_next572[j572-1]){
+                                    int qi572=j572-1; if(qi572==slot572)continue;
+                                    CpuBox &q572=cpuBoxes[PAK_BOX_WIN_START+qi572];
+                                    float dx572=px572-q572.cen[0], dy572=py572-q572.cen[1];
+                                    if(dx572>40.0f||dx572<-40.0f||dy572>40.0f||dy572<-40.0f)continue;
+                                    float uu572=dx572*q572.ax0[0]+dy572*q572.ax0[1], vv572=dx572*q572.ax1[0]+dy572*q572.ax1[1];
+                                    if(uu572<=q572.hx+0.8f&&uu572>=-q572.hx-0.8f&&vv572<=q572.hy+0.8f&&vv572>=-q572.hy-0.8f){ nach572=true; break; }
+                                }
+                            }
+                        }
+                        if(!nach572)nb572|=(unsigned char)(k572==0?1:(k572==1?2:(k572==2?4:8)));
+                    }
+                    bits572=nb572; s_key572[slot572]=h572; s_glow572[slot572]=nb572;
+                }
+              } }
+            for(int s572=-1;s572<=1;s572+=2){ // Langkanten (v=+-hy)
+                if(dv572*s572<=b->hy)continue;
+                if(!(bits572&(s572>0?1:2)))continue;
+                float ze=b->cen[2]+s572*dz*0.5f; float P[4][3];
+                rpt(-b->hx,s572*b->hy,ze,P[0]); rpt(b->hx,s572*b->hy,ze,P[1]);
+                rpt(b->hx,s572*b->hy,ze-0.65f,P[2]); rpt(-b->hx,s572*b->hy,ze-0.65f,P[3]);
+                if(s572>0)face4(P[0],P[1],P[2],P[3],uvZ,-1,sr572,sg572,sb572);
+                else face4(P[1],P[0],P[3],P[2],uvZ,-1,sr572,sg572,sb572);
+            }
+            for(int e572=-1;e572<=1;e572+=2){ // Endkanten (u=+-hx)
+                if(du572*e572<=b->hx)continue;
+                if(!(bits572&(e572>0?4:8)))continue;
+                float P[4][3];
+                rpt(e572*b->hx,-b->hy,b->cen[2]-dz*0.5f,P[0]); rpt(e572*b->hx,b->hy,b->cen[2]+dz*0.5f,P[1]);
+                rpt(e572*b->hx,b->hy,b->cen[2]+dz*0.5f-0.65f,P[2]); rpt(e572*b->hx,-b->hy,b->cen[2]-dz*0.5f-0.65f,P[3]);
+                if(e572>0)face4(P[1],P[0],P[3],P[2],uvZ,-1,sr572,sg572,sb572);
+                else face4(P[0],P[1],P[2],P[3],uvZ,-1,sr572,sg572,sb572);
+            }
+        }
         s_triSoftCap=cap;
     }
     void gpt(float u,float deta,float z,float o[3]){ // 553b W7.2: Giebelpunkt (Pattern 50)
@@ -32860,7 +32942,7 @@ struct Irreg505 {
         float p0[3],p1[3],p2[3];toView(A,p0);toView(B,p1);toView(C,p2);
         if((viewOutcode(p0)&viewOutcode(p1)&viewOutcode(p2)))return;
         float n[3]={-p0[0],-p0[1],-p0[2]};
-        int cap=s_triSoftCap;s_triSoftCap=kTriBudget;
+        int cap=s_triSoftCap;s_triSoftCap=numCpuTris+16; // 572: Giebel immer zeichnen (Budget-Hunger am Listenende)
         pushTriViewTex(p0,p1,p2,uvA,uvB,uvC,n,r,g,bl,mat,128,128,128,1.0f,1.0f,1.0f); // W7.2: beidseitig per Windung
         pushTriViewTex(p1,p0,p2,uvB,uvA,uvC,n,r,g,bl,mat,128,128,128,1.0f,1.0f,1.0f);
         s_triSoftCap=cap;
@@ -32876,7 +32958,7 @@ struct Irreg505 {
         int tint=mat==TEX_PLASTER?0x8f8a80:(mat==TEX_METAL?0x9a9da2:(seed&1?0x9c887a:0x817b76));
         float sun=clampf(b->ax1[0]*daySunDir[0]+b->ax1[1]*daySunDir[1],0.0f,1.0f);
         float light=dayAmb+daySunI*0.42f*sun;
-        int cap=s_triSoftCap;s_triSoftCap=kTriBudget;
+        int cap=s_triSoftCap;s_triSoftCap=numCpuTris+8; // 572: Schuerze immer zeichnen
         float dz569=(float)(signed char)b->col.blue*0.025f; // 569: Oberkante folgt der Dachneigung (Endkante), Langkante dz=0
         float topM569=b->cen[2]+b->hz+0.03f, bot569=b->cen[2]-b->hz-0.03f;
         float A[3],B[3],C[3],D[3];
