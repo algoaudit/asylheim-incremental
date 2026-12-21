@@ -38139,7 +38139,7 @@ static int vuKick551(VuQ551 *qtab551, int qn551) {
     // 551e: eine VIF1-Kette je Segment: je Instanz REF (FLUSHE + 32 Uniform-Quads)
     // und REF auf die Display-Listen (flach, Detail); END. Die EE baut nur
     // ~36 Quads je Instanz, VU1 arbeitet die Listen allein ab.
-    static unsigned long long vuChain551[2 * (160 * (1 + ASYLHEIM_VU1_551_REPEAT) + 2)] __attribute__((aligned(16)));
+    static unsigned long long vuChain551[8][2 * (160 * (1 + ASYLHEIM_VU1_551_REPEAT) + 2)] __attribute__((aligned(16))); // 551h-e: ein Kettenpuffer je Segment (551c/551h: einer fuer alle - naechstes Segment ueberschreibt, waehrend DMAC/VIF die vorige Kette noch liest; Wartezeit 551h-c allein traegt unter Emulator-Last nicht)
     static unsigned char seen551[160];
     for (int i551 = 0; i551 < 160; i551++) seen551[i551] = 0;
     static const int segPass551[8] = {0, 1, 2, -1, 3, 4, 5, 6};
@@ -38163,7 +38163,7 @@ static int vuKick551(VuQ551 *qtab551, int qn551) {
             gifWaitDone(); vuPhPre551 += cpu_ticks() - tTx551;
         }
         vuDmaIdle551(); // 551h-c: Vorgaenger-Kette erst vollstaendig aus vuChain551 lesen lassen (dma_channel_wait), bevor der Segmentaufbau den Puffer ueberschreibt - sonst REF-Korruption der vorigen Segmentkette unter Spill-/Multi-Kick-Last (Cap-Gegenprobe ohne Klone: Baeume/Auto/Fahrrad zerlegt, mit Sync pixelgleich)
-        unsigned long long *c551 = vuChain551;
+        unsigned long long *c551 = vuChain551[segIdx]; // 551h-e
         for (int oi = 0; oi < qn551; oi++) {
             int i = ord551[oi];
             int off551seg = 0, qwc551seg = 0; const unsigned int *base551seg = 0;
@@ -38187,7 +38187,7 @@ static int vuKick551(VuQ551 *qtab551, int qn551) {
         }
         c551[0] = 7ULL << 28; c551[1] = 0ULL; c551 += 2; // END
         { unsigned int t0c = cpu_ticks(); FlushCache(0);
-          if (vuDmaIdle551()) dma_channel_send_chain(DMA_CHANNEL_VIF1, vuChain551, (int)((c551 - vuChain551) / 2), 0, 0);
+          if (vuDmaIdle551()) dma_channel_send_chain(DMA_CHANNEL_VIF1, vuChain551[segIdx], (int)((c551 - vuChain551[segIdx]) / 2), 0, 0); // 551h-e
           else vuBroken551 = 1;
           vuTicks551 += cpu_ticks() - t0c; }
     }
