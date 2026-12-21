@@ -31231,6 +31231,7 @@ static unsigned int zVramAddr = 0; // GS-Z-Puffer (16 Bit)
 static unsigned long long tex0Value[TEX_COUNT];
 // 502: Cache-Zugriff (Definitionen im 502-Block bei uploadTextures)
 static unsigned long long tex502AcquireTex0(int tex);
+static int tex502UploadNow(int tex); // 551h-d: budgetfreie Akquise fuer VU-Kick (nie Fallback-Textur)
 static void tex502BeginFrame(void);
 static int tex502ResidentPages(void);
 static unsigned long long tex502FallbackTex0 = 0;
@@ -38101,6 +38102,10 @@ static int vuQueueFig551(const CpuMeshInst *m, int id, const Ps2MeshDef *d,
 // 2 Glas, -1 Figur-548, 3..6 Kit-Materialien), TEX0-Gruppen und
 // Drains unveraendert. Garantie: der Aufrufer (vuFlush551) stellt sicher,
 // dass jede Queue-Instanz eine gueltige Liste/einen Dyn-Strom hat.
+static unsigned long long vuEnsureTex0_551(int tex) { // 551h-d: VU-Kick sichert seine Textur budgetfrei (UploadNow): das Frame-Budget ist beim Flush oft verbraucht, Acquire faellt dann auf die Fallback-Seite zurueck (Detail-Segmente weiss/grau/schwarz statt Textur)
+    tex502UploadNow(tex);
+    return tex0Value[tex];
+}
 static int vuKick551(VuQ551 *qtab551, int qn551) {
     if (qn551 == 0) return 1;
     int anyTex551 = 0;
@@ -38122,7 +38127,7 @@ static int vuKick551(VuQ551 *qtab551, int qn551) {
         if (anyGlass551) { PACK_GIFTAG(q, GIF_SET_TAG(1, 1, 0, 0, 0, 1), GIF_REG_AD); q++; PACK_GIFTAG(q, GS_SET_ALPHA(0, 1, 0, 1, 0), GS_REG_ALPHA_1); q++; } // 574a: Glas-Blend As*Cs + Cd*(1-As)
         if (anyTex551) {
             PACK_GIFTAG(q, GIF_SET_TAG(2, 1, 0, 0, 0, 1), GIF_REG_AD); q++;
-            PACK_GIFTAG(q, tex502AcquireTex0(TEX_AUTO539), GS_REG_TEX0_1); q++;
+            PACK_GIFTAG(q, vuEnsureTex0_551(TEX_AUTO539), GS_REG_TEX0_1); q++;
             PACK_GIFTAG(q, GS_SET_TEXFLUSH(0), GS_REG_TEXFLUSH); q++;
         }
         unsigned int tPre551 = cpu_ticks();
@@ -38151,7 +38156,7 @@ static int vuKick551(VuQ551 *qtab551, int qn551) {
             static qword_t preTx551[4] __attribute__((aligned(16)));
             qword_t *qt = preTx551;
             PACK_GIFTAG(qt, GIF_SET_TAG(2, 1, 0, 0, 0, 1), GIF_REG_AD); qt++;
-            PACK_GIFTAG(qt, tex502AcquireTex0(segTex551[segIdx]), GS_REG_TEX0_1); qt++;
+            PACK_GIFTAG(qt, vuEnsureTex0_551(segTex551[segIdx]), GS_REG_TEX0_1); qt++;
             PACK_GIFTAG(qt, GS_SET_TEXFLUSH(0), GS_REG_TEXFLUSH); qt++;
             unsigned int tTx551 = cpu_ticks(); FlushCache(0);
             dma_channel_send_normal(DMA_CHANNEL_GIF, preTx551, (int)(qt - preTx551), 0, 0);
