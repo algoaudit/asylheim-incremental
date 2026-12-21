@@ -3056,6 +3056,11 @@ extern int fx500Alive;
 extern int fx500StatSpawn, fx500StatBlast, fx500StatMuzzle, fx500StatImpact;
 static void fx500Reset();
 static void fx500Blast(float,float);
+static void fx500FlashAdd(float,float,float,float,float,float); // 561c Blitz (Def. bei fx500)
+static void fx500CrashBurst(float x, float y, float dvKmh); // 561b Aufprall-FX
+static void fx500CrashFireball(float x, float y);              // 561c Feuerball
+static void crash561Explode(float x, float y);              // 561b Wagen-Explosion
+static void crash561TintWreckIdx(int meshIdx);              // 561b Wrack faerben
 static void fx500Muzzle(float,float,float);
 static void fx500Impact(float,float,bool);
 static void fx500Tick(float);
@@ -3712,6 +3717,24 @@ static float bulliCrashDmg = 0.0f; // RONNIE58-558f Crash-Schaden 0..100 (Vorlag
 static float bulliCrashCd = 0.0f; // RONNIE58-558f Crash-Sperre (s)
 static float bulliDmgOwn = 0.0f; // 558g Schaden des echten Bulli (Fremdautos fuehren eigenen Schaden in TrafficCar.crashDmg)
 static int bulliFireCpu[2] = {-1, -1}; // RONNIE58-558f Feuer/Rauch-Boxen am Bulli
+// ---- 561b Crash-Schaden realistisch (ersetzt 558f linear ab Tempo): Schaden
+// aus Delta-v (Soll-Ist-Weg), Energie ~ dv^2, je Fahrzeugart (Masse) und
+// Gegner (Wand/Baum 1,0 / Auto anteilig / Figur 0,12). Zentrale Tabelle:
+// Anker Delta-v [km/h] -> Schaden 0..100 (Masse 1,0, Wand, frontal).
+// Stufen: <30 Kratzer, 30..64 LEICHT/MITTEL (weisser Rauch), 65..99 SCHWER
+// (dunkler Rauch, Stottern, Notlauf-Teil, Lenkzug), 100 TOTAL (Motorbrand,
+// Explosion nach Zuendzeit, ausgebranntes Wrack). Rempler (<~20 km/h dv)
+// geben keinen nennenswerten Schaden - kein Total durch Anstupsen.
+static const float kCrash561Dv[8] = {0.0f, 20.0f, 30.0f, 50.0f, 80.0f, 110.0f, 130.0f, 150.0f}; // Delta-v-Anker km/h
+static const float kCrash561Dmg[8] = {0.0f, 4.0f, 12.0f, 34.0f, 70.0f, 88.0f, 97.0f, 118.0f}; // Schaden je Anker (150 -> Total-Cap 100)
+static const float kCrash561Hp[8] = {0.0f, 0.0f, 2.0f, 7.0f, 17.0f, 28.0f, 42.0f, 62.0f}; // Fahrer-HP je Anker (ohne Gurt; Tod erst >~190 oder durch Explosion)
+static const float kCrash561Mass[8] = {1.00f, 0.80f, 1.30f, 1.05f, 1.05f, 1.30f, 1.05f, 0.85f}; // 0 Limo 1 Klein 2 Trans 3 Polizei 4 Kombi 5 BW 6 Bulli 7 Mint
+static float bulliCrashPull561 = 0.0f; // 561b Lenkzug-Richtung -1..1 (aus schwerem Treffer, bleibt bis Reparatur)
+static float bulliCrashFuse561 = 0.0f; // 561b Zuendzeit Totalschaden -> Explosion (s, 0 = aus)
+static int bulliCrashWreck561 = 0;     // 561b 1 = ausgebrannt (nach Explosion)
+static short bulliCrashWreckT561 = 0;  // 561b Rest-Flammenzeit des Wracks (s)
+static float bulliCrashOwnPull561 = 0.0f, bulliCrashOwnFuse561 = 0.0f; // 561b Swap wie bulliDmgOwn
+static int bulliCrashOwnWreck561 = 0;
 static int bulliCargo = 3;
 static bool drivingBulli = false;
 // Fahrzeugdiebstahl: Beim Klauen werden Bulli-Stand/-Tank gesichert,
@@ -10136,6 +10159,9 @@ static void loadCheckpoint() {
     if (bulliTank < 0.0f) bulliTank = 0.0f;
     if (bulliCargo > bulliMaxLoad()) bulliCargo = bulliMaxLoad();
     if (bulliCargo < 0) bulliCargo = 0;
+    bulliCrashDmg = 0.0f; bulliCrashPull561 = 0.0f; bulliCrashFuse561 = 0.0f; bulliCrashWreck561 = 0; bulliCrashWreckT561 = 0; // 561b Neustart sauber (Wrack weg)
+    bulliCrashOwnPull561 = 0.0f; bulliCrashOwnFuse561 = 0.0f; bulliCrashOwnWreck561 = 0; // 561b
+    if (bulliMeshIdx >= 0 && bulliMeshIdx < numCpuMeshes) { CpuMeshInst &bm561 = cpuMeshes[bulliMeshIdx]; bm561.tr = 128; bm561.tg = 128; bm561.tb = 128; } // 561b Bulli-Lack neu
     { float sx393 = playerX, sy393 = playerY;
       ck393SeparateFromBulli(playerX, playerY, bulliX, bulliY, bulliYaw,
                              &sx393, &sy393);
@@ -24014,6 +24040,9 @@ struct TrafficCar {
     int partIdx[10];        // 574a: Folge-Segment-Instanzen (Koerperteile/Innenraum/Glas/MitteB)
     float spinA;               // 509: Rad-Drehwinkel (Summe)
     float crashDmg;            // 558g Crash-Schaden dieses Fahrzeugs 0..100
+    float pull561, fuse561;    // 561b Lenkzug/Zuendzeit (Fremdauto-Swap)
+    int wreck561;              // 561b 1 = ausgebrannt
+    int tintR, tintG, tintB;   // 561b Original-Mesh-Tint (Wrack dunkel, Reparatur stellt zurueck)
     float doorAng[2];          // 509: Tuerwinkel Ist
     float doorTgt[2];          // 509: Tuerwinkel Ziel (rad)
     float doorT509;            // 509: Restzeit Tuer offen (Aussteigen)
@@ -24303,6 +24332,14 @@ static void qa546OnLoad() {
         fflush(stdout);
     }
 }
+static void qa561bPlaceBulli(float x, float y) { // 561b Pin: Bulli fahrbereit, Linie y=-28 ostwaerts auf Hausgiebel (x=-116)
+    if (stolenCarIdx >= 0) parkStolenAtBulli();
+    bulliX = x; bulliY = y; bulliYaw = 0.0f; bulliSpeed = 0.0f; bulliSteer = 0.0f; bulliTank = bulliTankMax();
+    bulliCrashDmg = 0.0f; bulliCrashPull561 = 0.0f; bulliCrashFuse561 = 0.0f; bulliCrashWreck561 = 0; bulliCrashWreckT561 = 0;
+    bulliSyncMesh();
+    drivingBulli = true; // QA-Start im Fahrersitz wie Stufe 3
+    qa546Place(bulliX, bulliY, bulliYaw);
+}
 static void qa546NextStage() {
     qa546Stage++;
     switch (qa546Stage) {
@@ -24338,6 +24375,38 @@ static void qa546NextStage() {
         qa546Place(bulliX, bulliY, bulliYaw);
         printf("qa546b stage=4 return bulli=%.2f,%.2f yaw=%.3f driving=%d stage394=%d\n",
                (double)bulliX, (double)bulliY, (double)bulliYaw, drivingBulli ? 1 : 0, dorf394State.stage);
+        break;
+    case 5: // 561b Pin 30: Bulli Vollgas, Start 4,7 m vor der Wand (nur QA-ELF)
+        qa561bPlaceBulli(455.0f, -32.5f);
+        printf("qa561b stage=5 pin30 x=%.2f y=%.2f\n", (double)bulliX, (double)bulliY); fflush(stdout);
+        break;
+    case 6: // 561b Pin 60: Bulli Vollgas, Start 18,8 m vor der Wand (nur QA-ELF)
+        qa561bPlaceBulli(441.0f, -32.5f);
+        printf("qa561b stage=6 pin60 x=%.2f y=%.2f\n", (double)bulliX, (double)bulliY); fflush(stdout);
+        break;
+    case 7: // 561b Pin 90: Bulli Vollgas, Start 43 m vor der Wand (nur QA-ELF)
+        qa561bPlaceBulli(417.0f, -32.5f);
+        printf("qa561b stage=7 pin90 x=%.2f y=%.2f\n", (double)bulliX, (double)bulliY); fflush(stdout);
+        break;
+    case 8: // 561b Pin 120: Bulli Vollgas, Start 81 m vor der Wand (nur QA-ELF)
+        qa561bPlaceBulli(379.0f, -32.5f);
+        printf("qa561b stage=8 pin120 x=%.2f y=%.2f\n", (double)bulliX, (double)bulliY); fflush(stdout);
+        break;
+    case 9: // 561b Pin 180: Streifenwagen Vollgas, Start 105 m vor der Wand (nur QA-ELF)
+        if (stolenCarIdx >= 0) parkStolenAtBulli();
+        { TrafficCar &pc561 = trafficCars[3];
+          savedBulliX = bulliX; savedBulliY = bulliY; savedBulliYaw = bulliYaw; savedBulliTank = bulliTank;
+          bulliDmgOwn = 0.0f; bulliCrashOwnPull561 = 0.0f; bulliCrashOwnFuse561 = 0.0f; bulliCrashOwnWreck561 = 0;
+          if (!pc561.stolen) pc561.fuel = bulliTankMax();
+          pc561.stolen = 1; pc561.abandonT = 0.0f; pc561.speed = 0.0f;
+          bulliX = pc561.x = 355.0f; bulliY = pc561.y = -32.5f; bulliYaw = pc561.angle = 0.0f;
+          bulliTank = pc561.fuel; bulliSpeed = bulliSteer = 0.0f;
+          bulliCrashDmg = pc561.crashDmg; bulliCrashPull561 = pc561.pull561; bulliCrashFuse561 = pc561.fuse561; bulliCrashWreck561 = pc561.wreck561;
+          stolenCarIdx = 3; drivingBulli = true;
+          bulliSyncMesh();
+          qa546Place(bulliX, bulliY, bulliYaw);
+          printf("qa561b stage=9 pin180 police x=%.2f y=%.2f kind=%d\n", (double)bulliX, (double)bulliY, pc561.kind);
+          fflush(stdout); }
         break;
     default:
         printf("qa546b stage ignored n=%d\n", qa546Stage);
@@ -24612,6 +24681,7 @@ static void stepEntry489(float dt) {
     }
     savedBulliX=bulliX; savedBulliY=bulliY; savedBulliYaw=bulliYaw; savedBulliTank=bulliTank;
     bulliDmgOwn=bulliCrashDmg; // 558g Bulli-Schaden sichern, Fremdauto startet mit eigenem (frisch 0)
+    bulliCrashOwnPull561=bulliCrashPull561; bulliCrashOwnFuse561=bulliCrashFuse561; bulliCrashOwnWreck561=bulliCrashWreck561; // 561b
     savedRadio489=ahpRadioMode;
     if(!c.stolen) { c.fuel=bulliTankMax(); c.radio=1+c.kind%3; }
     ahpRadioMode=c.radio; pakRadioMode=c.radio; if(c.radio) rebTrigger(c.radio);
@@ -24619,6 +24689,7 @@ static void stepEntry489(float dt) {
     bulliTank=c.fuel; bulliSpeed=bulliSteer=bulliLook=0; h518g1Reset518(); // 518g1
     c.stolen=1; c.abandonT=0;
     bulliCrashDmg=c.crashDmg; // 558g
+    bulliCrashPull561=c.pull561; bulliCrashFuse561=c.fuse561; bulliCrashWreck561=c.wreck561; // 561b
     stolenCarIdx=entering489; entering489=-1; drivingBulli=true;
     printf("558g stolen enter idx=%d dmg=%.0f\n", stolenCarIdx, (double)bulliCrashDmg); fflush(stdout);
     sfxPlay(SFX_DOOR);
@@ -24641,6 +24712,7 @@ static void parkStolenAtBulli() {
     TrafficCar *c = &trafficCars[stolenCarIdx];
     c->x = bulliX; c->y = bulliY;
     c->crashDmg = bulliCrashDmg; // 558g Schaden im Fremdauto lassen
+    c->pull561 = bulliCrashPull561; c->fuse561 = bulliCrashFuse561; c->wreck561 = bulliCrashWreck561; // 561b
     c->angle=bulliYaw; c->fuel=bulliTank; c->radio=ahpRadioMode;
     ahpRadioMode=savedRadio489; pakRadioMode=0;
     c->dir = cosf(bulliYaw) >= 0.0f ? 1 : -1;
@@ -24650,6 +24722,7 @@ static void parkStolenAtBulli() {
     bulliX = savedBulliX; bulliY = savedBulliY; bulliYaw = savedBulliYaw;
     bulliTank = savedBulliTank;
     bulliCrashDmg = bulliDmgOwn; // 558g eigenen Bulli-Schaden zurueckholen
+    bulliCrashPull561 = bulliCrashOwnPull561; bulliCrashFuse561 = bulliCrashOwnFuse561; bulliCrashWreck561 = bulliCrashOwnWreck561; // 561b
     bulliSpeed = 0.0f;
     stolenCarIdx = -1;
     if (bulliMeshIdx >= 0 && bulliMeshIdx < numCpuMeshes)
@@ -24696,6 +24769,8 @@ static void initTrafficWalkers() {
             c->meshIdx = addMeshInst(kCar509Mesh[kk509], c->x, c->y, 0.0f,
                                      carDef[i].dir > 0 ? 0.0f : 3.14159265f,
                                      1.0f, 1.0f, 1.0f, ttr, ttg, ttb, 100.0f);
+            c->tintR = ttr; c->tintG = ttg; c->tintB = ttb; // 561b Wrack-Tint merken
+            c->pull561 = 0.0f; c->fuse561 = 0.0f; c->wreck561 = 0;
             for (int li2 = 0; li2 < 4; li2++) {
                 c->lights[li2] = appendCpuBox(cen0, ax0, ax1, ax2, 0.16f, 0.05f, 0.09f, 0.0f,
                                               li2 < 2 ? makeColor(255, 240, 190) : makeColor(170, 38, 32));
@@ -24898,6 +24973,7 @@ static void updateTrafficWalkers(float dt, float elapsed) {
             if (c->abandonT > 20.0f && pdx * pdx + pdy * pdy > 625.0f) {
                 c->stolen = 0; c->abandonT = 0.0f;
                 c->crashDmg = 0.0f; // 558g frisch respawned = intakt
+                c->pull561 = 0.0f; c->fuse561 = 0.0f; c->wreck561 = 0; if (c->meshIdx >= 0 && c->meshIdx < numCpuMeshes) { CpuMeshInst &cm561 = cpuMeshes[c->meshIdx]; cm561.tr = (uint8)c->tintR; cm561.tg = (uint8)c->tintG; cm561.tb = (uint8)c->tintB; } // 561b frisch = Originallack
                 c->dir = 1; c->x = -148.0f; c->y = -32.85f; c->speed = 3.0f;
                 printf("stolen car recovered respawn idx=%d\n", i);
                 fflush(stdout);
@@ -24912,6 +24988,8 @@ static void updateTrafficWalkers(float dt, float elapsed) {
         float lat = fabsf(playerY - c->y);
         bool blocked = !policePursuit && ahead > 0.0f && ahead < 7.5f && lat < 1.4f;
         float target = blocked ? 0.0f : c->maxSpeed;
+        if (c->crashDmg >= 100.0f) target = 0.0f; // 561b Fahrer verletzt/Wagen total: bleibt stehen
+        else if (c->crashDmg >= 65.0f && target > 1.2f) target = 1.2f; // 561b schwer beschaedigt: Kriechtempo
         if (policePursuit) {
             c->dir = hunt490.x >= c->x ? 1 : -1;
             target = fabsf(c->x-hunt490.x)<2.1f?0:10.0f; // 543 W3.3a: Polizei-Verfolgung 10,0 m/s = 36 km/h (vorher 7,5; 351-tempo hatte 9,5 gesenkt)
@@ -25758,14 +25836,14 @@ static void bulliSyncMesh() {
         if (bulliLightCpu[2] >= 0) cpuBoxes[bulliLightCpu[2]].col = (showLights && brake509Light > 0.5f) ? makeColor(255, 45, 35) : makeColor(210, 40, 40);
         if (bulliLightCpu[3] >= 0) cpuBoxes[bulliLightCpu[3]].col = (showLights && brake509Light > 0.5f) ? makeColor(255, 45, 35) : makeColor(210, 40, 40);
         { // RONNIE58-558f Feuer (ab 100) / Rauch (ab 65): Boxen an der Front, Flackern ueber gameClock
-            bool feuer58 = (showLights || drivingBulli) && bulliCrashDmg >= 100.0f;
-            bool rauch58 = (showLights || drivingBulli) && bulliCrashDmg >= 65.0f && bulliCrashDmg < 100.0f;
+            bool feuer58 = (showLights || drivingBulli) && bulliCrashDmg >= 100.0f && !bulliCrashWreck561; // 561b
+            bool rauch58 = (showLights || drivingBulli) && bulliCrashDmg >= 30.0f && bulliCrashDmg < 100.0f && !bulliCrashWreck561; // 561b weiss ab 30
             float fl58 = 0.75f + 0.25f * sinf(gameClock * 23.0f);
             for (int fi58 = 0; fi58 < 2; fi58++) {
                 if (bulliFireCpu[fi58] < 0) continue;
                 float seit58 = fi58 ? 0.55f : -0.55f;
                 poseWeaponBox(bulliFireCpu[fi58], bulliX + fx * 1.9f + rx * seit58, bulliY + fy * 1.9f + ry * seit58, 1.05f, bulliYaw, feuer58 ? 0.30f * fl58 + 0.12f : 0.24f, 0.22f, feuer58 ? 0.35f : 0.28f, feuer58 || rauch58);
-                cpuBoxes[bulliFireCpu[fi58]].col = feuer58 ? makeColor(255, 105, 25) : makeColor(70, 68, 66);
+                cpuBoxes[bulliFireCpu[fi58]].col = feuer58 ? makeColor(255, 105, 25) : (bulliCrashDmg >= 65.0f ? makeColor(70, 68, 66) : makeColor(185, 185, 185)); // 561b weiss -> dunkel
                 cpuBoxes[bulliFireCpu[fi58]].glow = feuer58 ? 1 : 0;
             }
         }
@@ -25824,6 +25902,82 @@ static void walls477(float *x,float *y,float rad) {
         else {dv=(v<0?-1:1)*(b.hy+rad)-v;du=0;}
         *x+=du*b.ax0[0]+dv*b.ax1[0]; *y+=du*b.ax0[1]+dv*b.ax1[1];
     }
+}
+// ---- 561b Helfer: Tabelle, Stufen-Meldung, Wrack-Tint, Explosion ----
+static float crash561Lerp(const float *dvT, const float *vT, int n, float dv) {
+    if (dv <= dvT[0]) return vT[0];
+    for (int i = 1; i < n; i++) if (dv <= dvT[i]) { float t = (dv - dvT[i-1]) / (dvT[i] - dvT[i-1]); return vT[i-1] + (vT[i] - vT[i-1]) * t; }
+    float slope = (vT[n-1] - vT[n-2]) / (dvT[n-1] - dvT[n-2]);
+    return vT[n-1] + slope * (dv - dvT[n-1]);
+}
+static float crash561DmgForDv(float dvKmh) { float d = crash561Lerp(kCrash561Dv, kCrash561Dmg, 8, dvKmh); return d > 130.0f ? 130.0f : d; }
+static float crash561HpForDv(float dvKmh) { return crash561Lerp(kCrash561Dv, kCrash561Hp, 8, dvKmh); }
+static int crash561StageOf(float dmg) { return dmg >= 100.0f ? 3 : dmg >= 65.0f ? 2 : dmg >= 30.0f ? 1 : 0; }
+static void crash561Msg(int alt, int neu) { // 561b Stufen-Rueckmeldung (Texte wie 558f, schaerfer)
+    if (neu <= alt) return;
+    if (neu >= 3) showMsg("AUTO BRENNT!", "SCHADEN 100 - NOTLAUF 22 KM/H", "AUSSTEIGEN - EXPLOSION DROHT!", "", 255, 120, 60, 3.0f, false);
+    else if (neu == 2) showMsg("AUTO STARK BESCHAEDIGT", "MOTOR STOTTERT - DUNKELRAUCH", "LANGSAMER - AN DER TANKSAEULE REPARIEREN", "", 255, 170, 70, 2.5f, false);
+    else if (neu == 1) showMsg("AUTO BESCHAEDIGT", "KRATZER UND BEULEN - WEISSER RAUCH", "", "", 255, 200, 90, 2.0f, false);
+}
+static void crash561TintWreckIdx(int meshIdx) { // 561b ausgebrannt = dunkles Wrack (kein Mesh-Eingriff)
+    if (meshIdx >= 0 && meshIdx < numCpuMeshes) { CpuMeshInst &m = cpuMeshes[meshIdx]; m.tr = 20; m.tg = 18; m.tb = 16; } // 561c verrusst
+}
+static void crash561TintRestore() { // 561b Reparatur: Original-Lack zurueck
+    if (stolenCarIdx >= 0 && stolenCarIdx < numTrafficCars + parkCount489) {
+        TrafficCar &c = trafficCars[stolenCarIdx];
+        if (c.meshIdx >= 0 && c.meshIdx < numCpuMeshes) { CpuMeshInst &m = cpuMeshes[c.meshIdx]; m.tr = (uint8)c.tintR; m.tg = (uint8)c.tintG; m.tb = (uint8)c.tintB; }
+    } else if (bulliMeshIdx >= 0 && bulliMeshIdx < numCpuMeshes) {
+        CpuMeshInst &m = cpuMeshes[bulliMeshIdx]; m.tr = 128; m.tg = 128; m.tb = 128;
+    }
+}
+static void crash561Explode(float x, float y) { // 561b Totalschaden-Explosion: fx500-Blast + Druckwelle wie blast488
+    if (bulliCrashWreck561) return;
+    bulliCrashWreck561 = 1; bulliCrashFuse561 = 0.0f; bulliCrashWreckT561 = 25;
+    lb494OnBlastAt(x, y);
+    fx500Blast(x, y);
+    fx500FlashAdd(x, y, 1.6f, 16.0f, 1.5f, 0.40f); // 561c Blitz: Umgebung kurz hell
+    fx500CrashFireball(x, y); // 561c Feuerball + Trümmer + Rauchsaule
+    hud486Message("AUTO EXPLODIERT", 3.0f);
+    sfxPlay(16); audioTone(2);
+#ifdef WANTED490
+    wanted490Event(W490_BLAST, x, y);
+#else
+    addNotoriety(2, "EXPLOSION");
+#endif
+    for (int i = 0; i < numNpcs; i++) {
+        Npc &n = npcs[i]; if (!live488(n)) continue;
+        float dx = n.curX - x, dy = n.curY - y, d = sqrtf(dx * dx + dy * dy);
+        if (d >= 6.0f || !clear488(x, y, n.curX, n.curY, -1)) continue;
+        react488(i, x, y, 8.0f - d);
+        n.hp -= (6.0f - d) * 22.0f;
+        if (n.hp <= 0.0f) { if (n.kind == NPC_RESIDENT) killResident(i); else downNpcPerson(i, "car561"); }
+    }
+    for (int w = 1; w <= 2; w++) {
+        if (w == 1 && (!hunt490.unit || hunt490.unitDown)) continue;
+        if (w == 2 && (!hunt490.unit2 || hunt490.unit2Down)) continue;
+        float ux = w == 1 ? hunt490.unitX : hunt490.unit2X, uy = w == 1 ? hunt490.unitY : hunt490.unit2Y;
+        float dx = ux - x, dy = uy - y, d = sqrtf(dx * dx + dy * dy);
+        if (d < 6.0f && clear488(x, y, ux, uy, -1)) hunt490Damage(w, (6.0f - d) * 22.0f, x, y);
+    }
+    for (int i = 0; i < numWalkers; i++) { // 561b Druckwelle wirft Strassen-Fussgaenger um (Taumelpose)
+        Walker &w = walkers[i];
+        float dx = w.x - x, dy = w.y - y;
+        if (dx * dx + dy * dy < 36.0f) { w.tennisImpactT = w.tennisImpactDur = 1.6f; w.tennisImpactHead = 1; }
+    }
+    for (int i = 0; i < numTrafficCars + parkCount489 && i < 52; i++) { // 561b Nachbarschafts-Schaden (Kette: Folgepunkte)
+        if (i == stolenCarIdx) continue;
+        TrafficCar &oc = trafficCars[i];
+        float dx = oc.x - x, dy = oc.y - y, d = sqrtf(dx * dx + dy * dy);
+        if (d >= 7.0f) continue;
+        oc.crashDmg += (7.0f - d) * 9.0f; if (oc.crashDmg > 100.0f) oc.crashDmg = 100.0f;
+        if (oc.crashDmg >= 100.0f && !oc.wreck561) { oc.wreck561 = 1; crash561TintWreckIdx(oc.meshIdx); oc.speed = 0.0f; }
+    }
+    { float dx = playerX - x, dy = playerY - y, d = sqrtf(dx * dx + dy * dy);
+      if (d < 6.0f && clear488(x, y, playerX, playerY, -1)) hurtPlayer((6.0f - d) * 20.0f, x, y, "AUTOEXPLOSION"); }
+    crash561TintWreckIdx(stolenCarIdx >= 0 && stolenCarIdx < numTrafficCars + parkCount489 ? trafficCars[stolenCarIdx].meshIdx : bulliMeshIdx);
+    bulliSpeed = 0.0f;
+    showMsg("AUTO EXPLODIERT", "WAGEN AUSGEBRANNT - TOTALSCHADEN", "REPARATUR AN DER TANKSAEULE", "", 255, 120, 60, 3.0f, false);
+    printf("561b explosion x=%.1f y=%.1f\n", (double)x, (double)y); fflush(stdout);
 }
 static void updateBulliDriving(float dt, uint32 buttons, uint32 pressed, float elapsed) {
     (void)elapsed;
@@ -25894,6 +26048,10 @@ static void updateBulliDriving(float dt, uint32 buttons, uint32 pressed, float e
                 bulliTank = bulliTankMax();
                 bulliCrashDmg = 0.0f; // RONNIE58-558f Reparatur beim Volltanken
                 bulliDmgOwn = 0.0f; if (stolenCarIdx >= 0) trafficCars[stolenCarIdx].crashDmg = 0.0f; // 558g
+                bulliCrashPull561 = 0.0f; bulliCrashFuse561 = 0.0f; bulliCrashWreck561 = 0; bulliCrashWreckT561 = 0; // 561b
+                bulliCrashOwnPull561 = 0.0f; bulliCrashOwnFuse561 = 0.0f; bulliCrashOwnWreck561 = 0; // 561b
+                if (stolenCarIdx >= 0 && stolenCarIdx < numTrafficCars + parkCount489) { TrafficCar &rc561 = trafficCars[stolenCarIdx]; rc561.pull561 = 0.0f; rc561.fuse561 = 0.0f; rc561.wreck561 = 0; } // 561b
+                crash561TintRestore(); // 561b Lack zurueck (Wrack-Farbe weg)
                 sfxPlay(6);
                 showMsg("VOLLTANKT", "SPRIT VOLL - 10 EUR", "", "",
                         120, 255, 140, 2.5f, false);
@@ -25966,6 +26124,8 @@ static void updateBulliDriving(float dt, uint32 buttons, uint32 pressed, float e
     float accel=tune?tune[0]:7.5f*kBulliMotorAccel[clampBulliLv(bulliMotorLv)]; // RONNIE58-V58 Tempo
     float stop=tune?tune[1]:8.5f, top=tune?ahKmhToMps(tune[2]):bulliTopSpeed();
     if (bulliCrashDmg > 0.0f) { float cf58 = bulliCrashDmg / 100.0f; top *= (1.0f - 0.5f * cf58); accel *= (1.0f - 0.45f * cf58); if (bulliCrashDmg >= 100.0f) { top = ahKmhToMps(22.0f); } } // 558g Notlauf 22 km/h (accel bleibt durch cf58 gedrosselt)
+    if (bulliCrashWreck561) { top = 0.0f; accel = 0.0f; } // 561b ausgebrannt: kein Start mehr
+    else if (bulliCrashDmg >= 65.0f) { float st561 = (gameClock * 1.4f - floorf(gameClock * 1.4f)) < 0.35f ? 0.35f : 1.0f; accel *= st561; } // 561b Motor stottert schwer
     static float reverseDelay489=0;
     if(!brake) reverseDelay489=0;
     if(brake && bulliSpeed>0) {
@@ -25981,6 +26141,7 @@ static void updateBulliDriving(float dt, uint32 buttons, uint32 pressed, float e
     float steerIn = clampf(sk::pad.leftx, -1.0f, 1.0f);
     if (subStageNow() == 2) steerIn += sinf(gameClock * 0.9f) * 0.18f; // SUBSTANCE: Lenkdrift Stufe 2
     bulliSteer += (steerIn - bulliSteer) * ah423Damp(dt, 7.0f); // 423-FAHRGEFUEHL: Zeitkonstante 1/7 s bleibt
+    if (bulliCrashDmg >= 30.0f && !bulliCrashWreck561) { float pull561 = bulliCrashPull561 * clampf((bulliCrashDmg - 30.0f) / 70.0f, 0.0f, 1.0f) * 0.30f; bulliSteer = clampf(bulliSteer + pull561 * dt, -1.0f, 1.0f); } // 561b Lenkung zieht zur Trefferseite
     float sf = fabsf(bulliSpeed);
     float spdFac558 = clampf(sf / 5.0f, 0.0f, 1.0f); float creep558 = clampf(sf / 1.5f, 0.0f, 1.0f) * 0.4f; if (creep558 > spdFac558) spdFac558 = creep558; float turnTop558 = 1.5f; if (sf > 11.0f) turnTop558 = clampf(16.5f / sf, 0.7f, 1.5f); float turnRate = (tune ? tune[3] / 1.5f : 1.0f) * turnTop558 * spdFac558; // 558b Lenkdecke wie Vorlage: 250 km/h = 0,7 rad/s, Kriechtempo drehbar
     float turn = turnRate * (bulliSpeed >= 0.0f ? 1.0f : -1.0f);
@@ -26016,20 +26177,101 @@ static void updateBulliDriving(float dt, uint32 buttons, uint32 pressed, float e
         }
         bulliX = curBX482; bulliY = curBY482;
     }
-    { // RONNIE58-558f Crash-Schaden: Soll-Weg vs. Ist-Weg nach der Kollision (Vorlage V58-Paket)
+    bool eject561 = false; // 561b Schleuder-Flag (Anwendung am Funktionsende, s.u.)
+    { // 561b Crash-Schaden: Delta-v aus Soll/Ist-Weg statt Tempo; Reihenfolge Auto-Auto, Figur, Wand/Baum
         if (bulliCrashCd > 0.0f) bulliCrashCd -= dt;
         float soll58 = sqrtf(bStepX482 * bStepX482 + bStepY482 * bStepY482);
         float ist58 = sqrtf((bulliX - bFromX482) * (bulliX - bFromX482) + (bulliY - bFromY482) * (bulliY - bFromY482));
-        if (soll58 > 0.05f && sf > 8.0f && bulliCrashCd <= 0.0f && ist58 < soll58 * 0.55f) {
-            int alt58 = bulliCrashDmg >= 100.0f ? 3 : bulliCrashDmg >= 65.0f ? 2 : bulliCrashDmg >= 30.0f ? 1 : 0;
-            bulliCrashDmg += (sf - 8.0f) * 1.1f;
-            if (bulliCrashDmg > 100.0f) bulliCrashDmg = 100.0f;
-            int neu58 = bulliCrashDmg >= 100.0f ? 3 : bulliCrashDmg >= 65.0f ? 2 : bulliCrashDmg >= 30.0f ? 1 : 0;
-            bulliCrashCd = 1.0f;
-            printf("bulli crash dmg=%.0f sf=%.0fkmh\n", (double)bulliCrashDmg, (double)(sf * 3.6f)); fflush(stdout);
-            if (neu58 > alt58 && neu58 == 3) showMsg("AUTO BRENNT!", "SCHADEN 100 - NOTLAUF 22 KM/H", "AN DER TANKSAEULE TANKEN = REPARATUR", "", 255, 120, 60, 3.0f, false);
-            else if (neu58 > alt58 && neu58 == 2) showMsg("AUTO STARK BESCHAEDIGT", "RAUCH AUS DEM MOTOR", "LANGSAMER - AN DER TANKSAEULE REPARIEREN", "", 255, 170, 70, 2.5f, false);
-            else if (neu58 > alt58 && neu58 == 1) showMsg("AUTO BESCHAEDIGT", "KRATZER UND BEULEN", "", "", 255, 200, 90, 2.0f, false);
+        float ownMass561 = (stolenCarIdx >= 0 && stolenCarIdx < numTrafficCars + parkCount489) ? kCrash561Mass[trafficCars[stolenCarIdx].kind >= 0 && trafficCars[stolenCarIdx].kind < 8 ? trafficCars[stolenCarIdx].kind : 6] : kCrash561Mass[6];
+        if (bulliCrashCd <= 0.0f && sf > 2.0f && !bulliCrashWreck561) { // Auto gegen Auto: Anteil an Delta-v nach Masse
+            float pvx561 = cosf(bulliYaw) * bulliSpeed, pvy561 = sinf(bulliYaw) * bulliSpeed;
+            for (int ci561 = 0; ci561 < numTrafficCars + parkCount489 && ci561 < 52; ci561++) {
+                if (ci561 == stolenCarIdx) continue;
+                TrafficCar &oc561 = trafficCars[ci561];
+                if (!(oc561.speed > 0.5f || oc561.stolen)) continue; // 561b nur fahrende/gesetzte Autos (Park-Yaw sonst unsicher)
+                float ox561 = playerX - oc561.x, oy561 = playerY - oc561.y;
+                float u561 = cosf(oc561.angle), v561 = sinf(oc561.angle), a561 = ox561 * u561 + oy561 * v561, b561 = oy561 * u561 - ox561 * v561;
+                float da561 = (oc561.kind == 2 ? 2.45f : 2.25f) + 1.0f - fabsf(a561), db561 = 1.0f + 1.0f - fabsf(b561);
+                if (da561 <= 0.0f || db561 <= 0.0f) continue;
+                float rdvx561 = pvx561 - u561 * oc561.speed, rdvy561 = pvy561 - v561 * oc561.speed;
+                float relDv561 = sqrtf(rdvx561 * rdvx561 + rdvy561 * rdvy561) * 3.6f;
+                if (relDv561 < 10.0f) continue; // 561b Rempler: kein Schaden
+                float oMass561 = kCrash561Mass[oc561.kind >= 0 && oc561.kind < 8 ? oc561.kind : 0];
+                float ownShare561 = oMass561 / (ownMass561 + oMass561), othShare561 = ownMass561 / (ownMass561 + oMass561);
+                float ownDv561 = relDv561 * ownShare561, othDv561 = relDv561 * othShare561;
+                int alt561 = crash561StageOf(bulliCrashDmg);
+                bulliCrashDmg += crash561DmgForDv(ownDv561) * ownMass561 * 0.85f; if (bulliCrashDmg > 100.0f) bulliCrashDmg = 100.0f;
+                oc561.crashDmg += crash561DmgForDv(othDv561) * oMass561 * 0.85f; if (oc561.crashDmg > 100.0f) oc561.crashDmg = 100.0f;
+                if (oc561.crashDmg >= 100.0f && !oc561.wreck561) { oc561.wreck561 = 1; crash561TintWreckIdx(oc561.meshIdx); oc561.speed = 0.0f; } // 561b KI total: Fahrer verletzt, Wagen bleibt stehen
+                float lat561 = rdvx561 * -sinf(bulliYaw) + rdvy561 * cosf(bulliYaw);
+                if (relDv561 >= 50.0f) bulliCrashPull561 = clampf(lat561 / 8.0f, -1.0f, 1.0f);
+                if (bulliSpeed > 0.0f) bulliSpeed *= clampf(1.0f - ownShare561 * 0.85f, 0.0f, 1.0f);
+                fx500CrashBurst((bulliX + oc561.x) * 0.5f, (bulliY + oc561.y) * 0.5f, relDv561);
+                sfxPlay(16);
+                printf("561b carcar dv=%.0f ownDv=%.0f dmg=%.0f othDmg=%.0f idx=%d\n", (double)relDv561, (double)ownDv561, (double)bulliCrashDmg, (double)oc561.crashDmg, ci561); fflush(stdout);
+                if (ownDv561 >= 35.0f) hurtPlayer(crash561HpForDv(ownDv561), bulliX + cosf(bulliYaw) * 3.0f, bulliY + sinf(bulliYaw) * 3.0f, "CRASH561");
+                if (bulliCrashDmg >= 100.0f && bulliCrashFuse561 <= 0.0f) bulliCrashFuse561 = 5.0f;
+                crash561Msg(alt561, crash561StageOf(bulliCrashDmg));
+                if (relDv561 >= 125.0f) eject561 = true;
+                bulliCrashCd = 0.8f;
+                break;
+            }
+        }
+        if (bulliCrashCd <= 0.0f && sf > 2.5f && !bulliCrashWreck561) { // Figur vor dem Wagen: Person schwer, Auto kaum
+            bool pedHit561 = false;
+            for (int wi561 = 0; wi561 < numWalkers; wi561++) {
+                Walker &w561 = walkers[wi561];
+                float dx561 = w561.x - bulliX, dy561 = w561.y - bulliY;
+                if (dx561 * dx561 + dy561 * dy561 < 2.89f && w561.tennisImpactT <= 0.0f) {
+                    w561.tennisImpactT = w561.tennisImpactDur = 1.6f; w561.tennisImpactHead = 1; pedHit561 = true;
+                    printf("561b ped walker spd=%.0f\n", (double)(sf * 3.6f)); fflush(stdout);
+                }
+            }
+            for (int ni561 = 0; ni561 < numNpcs; ni561++) {
+                if (!live488(npcs[ni561])) continue;
+                float dx561 = npcs[ni561].curX - bulliX, dy561 = npcs[ni561].curY - bulliY;
+                if (dx561 * dx561 + dy561 * dy561 >= 2.25f) continue;
+                Npc &n561 = npcs[ni561];
+                react488(ni561, bulliX, bulliY, 3.0f);
+                n561.hp -= 4.0f + sf * 2.4f; pedHit561 = true;
+                printf("561b ped npc idx=%d spd=%.0f hp=%.0f\n", ni561, (double)(sf * 3.6f), (double)n561.hp); fflush(stdout);
+                if (n561.hp <= 0.0f) { if (n561.kind == NPC_RESIDENT) killResident(ni561); else downNpcPerson(ni561, "car561"); }
+            }
+            if (pedHit561) {
+                int alt561 = crash561StageOf(bulliCrashDmg);
+                bulliCrashDmg += crash561DmgForDv(sf * 3.6f) * 0.12f; if (bulliCrashDmg > 100.0f) bulliCrashDmg = 100.0f; // 561b Auto vs Figur Faktor 0,12
+                fx500CrashBurst(bulliX + cosf(bulliYaw) * 2.0f, bulliY + sinf(bulliYaw) * 2.0f, sf * 1.8f);
+                sfxPlay(16);
+                if (bulliCrashDmg >= 100.0f && bulliCrashFuse561 <= 0.0f) bulliCrashFuse561 = 5.0f;
+                crash561Msg(alt561, crash561StageOf(bulliCrashDmg));
+                bulliCrashCd = 0.8f;
+            }
+        }
+        if (dt > 0.0001f && soll58 > 0.05f && sf > 3.0f && bulliCrashCd <= 0.0f && ist58 < soll58 * 0.92f && !bulliCrashWreck561) { // Wand/Baum/fest: Delta-v voll
+            float vxS561 = bStepX482 / dt, vyS561 = bStepY482 / dt;
+            float vxI561 = (bulliX - bFromX482) / dt, vyI561 = (bulliY - bFromY482) / dt;
+            float dvx561 = vxS561 - vxI561, dvy561 = vyS561 - vyI561;
+            float dvKmh561 = sqrtf(dvx561 * dvx561 + dvy561 * dvy561) * 3.6f;
+            if (dvKmh561 >= 20.0f) {
+                int alt561 = crash561StageOf(bulliCrashDmg);
+                bulliCrashDmg += crash561DmgForDv(dvKmh561) * ownMass561; if (bulliCrashDmg > 100.0f) bulliCrashDmg = 100.0f;
+                float istAlong561 = vxI561 * cosf(bulliYaw) + vyI561 * sinf(bulliYaw);
+                if (bulliSpeed >= 0.0f) bulliSpeed = clampf(istAlong561, 0.0f, bulliSpeed); else bulliSpeed = clampf(istAlong561, bulliSpeed, 0.0f); // 561b Tempo = Ist-Tempo
+                float lat561 = dvx561 * -sinf(bulliYaw) + dvy561 * cosf(bulliYaw);
+                if (dvKmh561 >= 50.0f) bulliCrashPull561 = clampf(lat561 / 8.0f, -1.0f, 1.0f);
+                bulliCrashCd = 1.0f;
+                printf("561b crash dv=%.0fkmh dmg=%.0f sf=%.0fkmh obj=wand mass=%.2f\n", (double)dvKmh561, (double)bulliCrashDmg, (double)(sf * 3.6f), (double)ownMass561); fflush(stdout);
+                fx500CrashBurst(bulliX + cosf(bulliYaw) * 1.5f, bulliY + sinf(bulliYaw) * 1.5f, dvKmh561);
+                sfxPlay(16);
+                if (dvKmh561 >= 35.0f) hurtPlayer(crash561HpForDv(dvKmh561), bulliX + cosf(bulliYaw) * 3.0f, bulliY + sinf(bulliYaw) * 3.0f, "CRASH561");
+                if (bulliCrashDmg >= 100.0f) { if (bulliCrashFuse561 <= 0.0f) bulliCrashFuse561 = 5.0f; audioTone(2); }
+                crash561Msg(alt561, crash561StageOf(bulliCrashDmg));
+                if (dvKmh561 >= 125.0f) eject561 = true;
+            } else if (ist58 < soll58 * 0.70f && sf > 8.0f) { // 561b Schrammen: Funken, kein Schaden
+                fx500CrashBurst(bulliX + cosf(bulliYaw) * 1.5f, bulliY + sinf(bulliYaw) * 1.5f, dvKmh561);
+                printf("561b scrape dv=%.0fkmh sf=%.0fkmh\n", (double)dvKmh561, (double)(sf * 3.6f)); fflush(stdout);
+                bulliCrashCd = 0.35f;
+            }
         }
     }
     playerX = bulliX; playerY = bulliY; playerYaw = bulliYaw;
@@ -26050,6 +26292,20 @@ static void updateBulliDriving(float dt, uint32 buttons, uint32 pressed, float e
         printf("bulli drive kmh=%.0f tank=%.0f cargo=%d x=%.1f y=%.1f\n",
                ahMpsToKmh(sf), bulliTank, bulliCargo, bulliX, bulliY); // 351-tempo
         fflush(stdout);
+    }
+    if (eject561 && drivingBulli && gameState == GS_PLAY) { // 561b ohne Gurt durch die Scheibe: vor den Wagen
+        drivingBulli = false; pakRadioMode = 0; h518g1Reset518();
+        if (stolenCarIdx >= 0 && stolenCarIdx < numTrafficCars + parkCount489) { trafficCars[stolenCarIdx].doorT509 = 0.55f; trafficCars[stolenCarIdx].doorSide509 = 0; }
+        else bulliDoorT509 = 0.55f;
+        sfxPlay(12);
+        float efx561 = cosf(bulliYaw), efy561 = sinf(bulliYaw), erx561 = -efy561, ery561 = efx561;
+        playerX = bulliX + efx561 * 1.0f + erx561 * 2.6f; playerY = bulliY + efy561 * 1.0f + ery561 * 2.6f; // 561c seitlich (Fahrerseite) statt vorwaerts in die Wand
+        playerYaw = bulliYaw; bulliSpeed = 0.0f; bulliToggleGuard = 2;
+        if (playerMeshIdx >= 0 && playerMeshIdx < numCpuMeshes) cpuMeshes[playerMeshIdx].hidden = 0;
+        playerJumpVel = 4.2f; playerGrounded = false;
+        showMsg("RAUSGESCHLEUDERT!", "KEIN GURT BEIM AUFPRALL", "", "", 255, 120, 60, 2.5f, false);
+        printf("561b eject x=%.1f y=%.1f\n", (double)playerX, (double)playerY); fflush(stdout);
+        audioTone(2);
     }
 }
 
@@ -36821,6 +37077,69 @@ static void fx500Impact(float x, float y, bool figure) {
     }
 }
 
+static void fx500CrashFireball(float x, float y) { // 561c Feuerball: expandierender Kern + Flammen + dunkle Teile + Rauchsaule
+    for (int i = 0; i < 10; i++) { // heisser Kern (Zelle 10 Glutnebel, gross und kurz)
+        Fx500P *p = fx500New(FX500_PUFF);
+        p->x = x + fx500RndR(-0.4f, 0.4f); p->y = y + fx500RndR(-0.4f, 0.4f); p->z = fx500RndR(1.0f, 1.8f);
+        p->vx = fx500RndR(-0.6f, 0.6f); p->vy = fx500RndR(-0.6f, 0.6f); p->vz = fx500RndR(0.8f, 2.0f);
+        p->life = fx500RndR(0.30f, 0.55f); p->size0 = 0.9f; p->size1 = 2.8f;
+        p->cellA = 10; p->r = 255; p->g = 190; p->b = 95; p->alpha = 255; p->blend = 1; p->drag = 1.0f; p->rise = 0.4f;
+        p->rot = fx500RndR(0.0f, 6.2831853f); p->rotV = fx500RndR(-3.0f, 3.0f);
+    }
+    for (int i = 0; i < 26; i++) { // Flammenkugel: nach aussen + hoch, 0,5-1 s Lebensdauer
+        float a = fx500RndR(0.0f, 6.2831853f), sp = fx500RndR(1.0f, 3.6f);
+        fx500FirePuff(x + fx500RndR(-0.5f, 0.5f), y + fx500RndR(-0.5f, 0.5f), fx500RndR(0.9f, 1.9f),
+                      cosf(a) * sp, sinf(a) * sp, fx500RndR(1.2f, 3.2f),
+                      fx500RndR(0.5f, 1.05f), 0.55f, 1.7f, 255);
+    }
+    for (int i = 0; i < 10; i++) { // dunkle Trümmer mit Schwung
+        float a = fx500RndR(0.0f, 6.2831853f), sp = fx500RndR(2.0f, 5.5f);
+        Fx500P *d = fx500New(FX500_DEBRIS);
+        d->x = x; d->y = y; d->z = fx500RndR(0.8f, 1.6f);
+        d->vx = cosf(a) * sp; d->vy = sinf(a) * sp; d->vz = fx500RndR(2.5f, 6.0f);
+        d->life = fx500RndR(0.8f, 1.5f); d->size0 = fx500RndR(0.10f, 0.22f); d->size1 = d->size0;
+        d->cellA = 9; d->r = 110; d->g = 95; d->b = 80; d->alpha = 255; d->blend = 1;
+        d->grav = 9.8f; d->drag = 0.1f; d->bounce = 0.35f;
+        d->rot = fx500RndR(0.0f, 6.2831853f); d->rotV = fx500RndR(-14.0f, 14.0f);
+    }
+    for (int i = 0; i < 8; i++) // Rauchsaule (Tick-Brand fuellt weiter)
+        fx500SmokePuff(x + fx500RndR(-0.6f, 0.6f), y + fx500RndR(-0.6f, 0.6f), fx500RndR(1.4f, 2.2f),
+                       fx500RndR(-0.3f, 0.3f), fx500RndR(-0.3f, 0.3f), fx500RndR(1.4f, 2.4f),
+                       fx500RndR(3.0f, 5.0f), 1.0f, 3.2f, 62, 135);
+}
+static void fx500CrashBurst(float x, float y, float dvKmh) { // 561b Funken/Glas/Staub/Kamera je Aufprall
+    fx500ShakeT = 0.30f;
+    fx500ShakeAmp = 0.015f + 0.11f * fx500Clamp01(dvKmh / 180.0f);
+    int ns = dvKmh < 25.0f ? 4 : (dvKmh < 60.0f ? 8 : 14);
+    for (int i = 0; i < ns; i++) { // 561c: keine Spawn-Quads in der Spieler-Figur (Billboard-Schnitt=Artefakt)
+        float a = fx500RndR(0.0f, 6.2831853f), sp = fx500RndR(1.5f, 4.0f);
+        float sx561c = x + fx500RndR(-0.4f, 0.4f), sy561c = y + fx500RndR(-0.4f, 0.4f);
+        float pdx561c = sx561c - playerX, pdy561c = sy561c - playerY;
+        if (pdx561c * pdx561c + pdy561c * pdy561c < 1.82f) continue;
+        fx500Spark(sx561c, sy561c, fx500RndR(0.5f, 1.1f),
+                   cosf(a) * sp, sinf(a) * sp, fx500RndR(1.0f, 3.0f), fx500RndR(0.25f, 0.5f));
+    }
+    if (dvKmh >= 50.0f) for (int i = 0; i < 6; i++) { // Glas/Splitter
+        float pdx561c = x - playerX, pdy561c = y - playerY;
+        if (pdx561c * pdx561c + pdy561c * pdy561c < 1.82f) continue; // 561c
+        float a = fx500RndR(0.0f, 6.2831853f), sp = fx500RndR(1.5f, 3.5f);
+        Fx500P *d = fx500New(FX500_DEBRIS);
+        d->x = x; d->y = y; d->z = fx500RndR(0.8f, 1.3f);
+        d->vx = cosf(a) * sp; d->vy = sinf(a) * sp; d->vz = fx500RndR(1.5f, 4.0f);
+        d->life = fx500RndR(0.6f, 1.1f); d->size0 = fx500RndR(0.04f, 0.09f); d->size1 = d->size0;
+        d->cellA = 9; d->r = 165; d->g = 200; d->b = 212; d->alpha = 255; d->blend = 1;
+        d->grav = 9.8f; d->drag = 0.15f; d->bounce = 0.3f;
+        d->rot = fx500RndR(0.0f, 6.2831853f); d->rotV = fx500RndR(-12.0f, 12.0f);
+    }
+    for (int i = 0; i < 3; i++) { // Staubwolke am Aufprallpunkt
+        float sx561c = x + fx500RndR(-0.3f, 0.3f), sy561c = y + fx500RndR(-0.3f, 0.3f);
+        float pdx561c = sx561c - playerX, pdy561c = sy561c - playerY;
+        if (pdx561c * pdx561c + pdy561c * pdy561c < 1.82f) continue; // 561c
+        fx500SmokePuff(sx561c, sy561c, fx500RndR(0.7f, 1.1f),
+                       fx500RndR(-0.4f, 0.4f), fx500RndR(-0.4f, 0.4f), fx500RndR(0.3f, 0.7f),
+                       fx500RndR(0.5f, 0.9f), 0.25f, 0.8f, 185, 110);
+    }
+}
 // ---- Tick: Integration, Nachbrand, Bulli-Staub/Abgas, Regen ----
 static void fx500Tick(float dt) {
     if (dt <= 0.0f) return;
@@ -36900,6 +37219,67 @@ static void fx500Tick(float dt) {
             p->alpha = 100; p->blend = 1; p->drag = 0.9f; p->rise = 0.3f;
             p->rot = fx500RndR(0.0f, 6.2831853f); p->rotV = fx500RndR(-0.6f, 0.6f);
         }
+    }
+    // 561b: Zuendzeit Totalschaden, Rauch (weiss->dunkel)/Flammen am Wagen, Wrack-Nachbrand, KI-Rauch
+    if (bulliCrashFuse561 > 0.0f) { bulliCrashFuse561 -= dt; if (bulliCrashFuse561 <= 0.0f && bulliCrashDmg >= 100.0f) crash561Explode(bulliX, bulliY); }
+    if (bulliCrashWreckT561 > 0) { static float wreckAcc561 = 0.0f; wreckAcc561 += dt; while (wreckAcc561 >= 1.0f) { wreckAcc561 -= 1.0f; if (bulliCrashWreckT561 > 0) bulliCrashWreckT561--; } }
+    if (bulliCrashDmg >= 25.0f || bulliCrashWreck561) {
+        float cfx561 = cosf(bulliYaw), cfy561 = sinf(bulliYaw), crx561 = -cfy561, cry561 = cfx561;
+        static float crashSmokeAcc561 = 0.0f, crashFireAcc561 = 0.0f;
+        float srate561 = bulliCrashWreck561 ? 5.0f : (bulliCrashDmg >= 100.0f ? 11.0f : (bulliCrashDmg >= 65.0f ? 13.0f : 7.0f));
+        crashSmokeAcc561 += dt * srate561;
+        while (crashSmokeAcc561 >= 1.0f) {
+            crashSmokeAcc561 -= 1.0f;
+            float seit561 = fx500Rnd() < 0.5f ? -0.55f : 0.55f;
+            int grey561 = (bulliCrashWreck561 || bulliCrashDmg >= 65.0f) ? 55 + (int)fx500RndR(0.0f, 30.0f) : 190 + (int)fx500RndR(0.0f, 25.0f); // 561b weiss -> dunkel
+            float sx561c = bulliX + cfx561 * 1.9f + crx561 * seit561 + fx500RndR(-0.2f, 0.2f);
+            float sy561c = bulliY + cfy561 * 1.9f + cry561 * seit561 + fx500RndR(-0.2f, 0.2f);
+            float pdx561c = sx561c - playerX, pdy561c = sy561c - playerY;
+            if (!drivingBulli && pdx561c * pdx561c + pdy561c * pdy561c < 1.44f) continue; // 561c kein Rauch-Quad durch die Figur
+            fx500SmokePuff(sx561c, sy561c, fx500RndR(1.35f, 1.9f),
+                           fx500RndR(-0.2f, 0.3f) - cfx561 * 1.1f, fx500RndR(-0.2f, 0.2f) - cfy561 * 1.1f, fx500RndR(1.3f, 2.1f),
+                           fx500RndR(1.8f, 3.0f), 0.32f, 1.6f, grey561, (bulliCrashDmg >= 65.0f || bulliCrashWreck561) ? 150 : 100); // 561c hoeher + ueber das Dach (von hinten sichtbar)
+        }
+        bool brennt561 = (bulliCrashDmg >= 100.0f && !bulliCrashWreck561) || (bulliCrashWreck561 && bulliCrashWreckT561 > 0);
+        if (brennt561) {
+            crashFireAcc561 += dt * (bulliCrashWreck561 ? 5.0f : 11.0f); // 561c dichter
+            while (crashFireAcc561 >= 1.0f) {
+                crashFireAcc561 -= 1.0f;
+                float seit561 = fx500Rnd() < 0.5f ? -0.55f : 0.55f;
+                float sx561c = bulliX + cfx561 * 1.9f + crx561 * seit561;
+                float sy561c = bulliY + cfy561 * 1.9f + cry561 * seit561;
+                float pdx561c = sx561c - playerX, pdy561c = sy561c - playerY;
+                if (!drivingBulli && pdx561c * pdx561c + pdy561c * pdy561c < 1.44f) continue; // 561c
+                fx500FirePuff(sx561c, sy561c, fx500RndR(1.25f, 1.7f),
+                              fx500RndR(-0.2f, 0.2f), fx500RndR(-0.2f, 0.2f), fx500RndR(1.6f, 2.6f),
+                              fx500RndR(0.45f, 0.85f), 0.38f, 1.15f, 255); // 561c hoeher/groesser/langer
+                Fx500P *gl561c = fx500New(FX500_PUFF); // 561c Glutkern an der Haube
+                gl561c->x = sx561c; gl561c->y = sy561c; gl561c->z = fx500RndR(1.15f, 1.45f);
+                gl561c->vx = 0.0f; gl561c->vy = 0.0f; gl561c->vz = fx500RndR(0.6f, 1.2f);
+                gl561c->life = fx500RndR(0.25f, 0.4f); gl561c->size0 = 0.55f; gl561c->size1 = 1.35f;
+                gl561c->cellA = 10; gl561c->r = 255; gl561c->g = 165; gl561c->b = 70; gl561c->alpha = 220; gl561c->blend = 1;
+                gl561c->drag = 1.2f; gl561c->rise = 0.5f;
+                gl561c->rot = fx500RndR(0.0f, 6.2831853f); gl561c->rotV = fx500RndR(-2.0f, 2.0f);
+            }
+        }
+    }
+    { static float kiSmokeAcc561 = 0.0f; static int kiRot561 = 0; // 561b KI-Wagen dunkler Rauch ab schwer (rotierend)
+      kiSmokeAcc561 += dt * 6.0f;
+      if (kiSmokeAcc561 >= 1.0f && numTrafficCars > 0) {
+          kiSmokeAcc561 = 0.0f;
+          for (int k561 = 0; k561 < numTrafficCars; k561++) {
+              int ci561 = (kiRot561 + k561) % numTrafficCars; kiRot561 = ci561 + 1;
+              TrafficCar &cc561 = trafficCars[ci561];
+              if (cc561.crashDmg < 65.0f || ci561 == stolenCarIdx) continue;
+              float ddx561 = cc561.x - playerX, ddy561 = cc561.y - playerY;
+              if (ddx561 * ddx561 + ddy561 * ddy561 > 900.0f) continue;
+              float fx561 = cosf(cc561.angle), fy561 = sinf(cc561.angle);
+              fx500SmokePuff(cc561.x + fx561 * 1.9f, cc561.y + fy561 * 1.9f, fx500RndR(1.0f, 1.4f),
+                             fx500RndR(-0.2f, 0.3f), fx500RndR(-0.2f, 0.2f), fx500RndR(0.7f, 1.2f),
+                             fx500RndR(1.6f, 2.6f), 0.25f, 1.05f, 55 + (int)fx500RndR(0.0f, 30.0f), 135);
+              break;
+          }
+      }
     }
     // Regen (Wetterzustand 2): Spritzringe am Boden + fallende Striche.
     if (weatherState == 2 && !insideEnterableBuilding(playerX, playerY, 0)) {
@@ -36984,12 +37364,26 @@ static void fx500ApplyFlashes500() {
             addR += 150.0f * k; addG += 98.0f * k; addB += 44.0f * k;
         }
         if (addR <= 0.5f) continue;
-        if (tr.tex >= 0) { addR *= 0.55f; addG *= 0.55f; addB *= 0.55f; } // Modulation skaliert
-        for (int k2 = 0; k2 < 3; k2++) {
+        for (int k2 = 0; k2 < 3; k2++) { // 561c: Falloff je Vertex statt Centroid (keine harten Dreieckskanten, z. B. blaue Dreiecke auf dem Hemd)
+            float vsx = (float)(tr.px[k2] - 32768) * (1.0f / 16.0f), vsy = (float)(tr.py[k2] - 32768) * (1.0f / 16.0f);
+            float vcx = (vsx - 320.0f) * dep * invFocal, vcy = (224.0f - vsy) * dep * invFocal;
+            float vR = 0.0f, vG = 0.0f, vB = 0.0f;
+            for (int f = 0; f < 2; f++) {
+                if (!on[f]) continue;
+                float rad = fx500Flashes[f].radius;
+                float dz = dep - fv[f][2];
+                if (dz * dz > rad * rad) continue;
+                float dx = vcx - fv[f][0], dy = vcy - fv[f][1];
+                float d2 = dx * dx + dy * dy + dz * dz;
+                if (d2 >= rad * rad) continue;
+                float k = fx500Flashes[f].inten * (fx500Flashes[f].t / fx500Flashes[f].dur) * (1.0f - sqrtf(d2) / rad);
+                vR += 150.0f * k; vG += 98.0f * k; vB += 44.0f * k;
+            }
+            if (tr.tex >= 0) { vR *= 0.55f; vG *= 0.55f; vB *= 0.55f; } // Modulation skaliert
             int v;
-            v = tr.cv[k2][0] + (int)addR; tr.cv[k2][0] = (uint8)(v > 255 ? 255 : v);
-            v = tr.cv[k2][1] + (int)addG; tr.cv[k2][1] = (uint8)(v > 255 ? 255 : v);
-            v = tr.cv[k2][2] + (int)addB; tr.cv[k2][2] = (uint8)(v > 255 ? 255 : v);
+            v = tr.cv[k2][0] + (int)vR; tr.cv[k2][0] = (uint8)(v > 255 ? 255 : v);
+            v = tr.cv[k2][1] + (int)vG; tr.cv[k2][1] = (uint8)(v > 255 ? 255 : v);
+            v = tr.cv[k2][2] + (int)vB; tr.cv[k2][2] = (uint8)(v > 255 ? 255 : v);
         }
         tr.r = tr.cv[0][0]; tr.g = tr.cv[0][1]; tr.b = tr.cv[0][2];
     }
@@ -40813,6 +41207,7 @@ static void drawHud(qword_t **q) {
             if (route479==1 || route479==2)
                 snprintf(pbuf,sizeof(pbuf),"%s %dm . %ds . %d km/h . Tank %d%%",
                          tgtName,tgtDist,(int)(left479+.99f),kmh,(int)bulliFuelPercent());
+            if (bulliCrashDmg >= 1.0f) strncat(pbuf, bulliCrashWreck561 ? " . AUSGEBRANNT" : (bulliCrashDmg >= 100.0f ? " . TOTAL - EXPLOSION!" : (bulliCrashDmg >= 65.0f ? " . SCHADEN SCHWER" : (bulliCrashDmg >= 30.0f ? " . SCHADEN MITTEL" : " . SCHADEN LEICHT"))), sizeof(pbuf) - strlen(pbuf) - 1); // 561b Schadensstufe im HUD
             pill = pbuf;
             bulliPill = true;
             hud480LastT = gameClock; // Objective-Uhr haelt waehrend der Fahrt an
