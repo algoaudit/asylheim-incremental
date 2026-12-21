@@ -37614,7 +37614,8 @@ struct VuQ551 { unsigned int hdr[4]; float uni[128]; int id; int tCount; int pad
 static VuQ551 vuQ551[96] __attribute__((aligned(16))); // 551e: Autos + Welt (vorher 24; 551e-j 96 -> 64, Pin 9/Bild)
 static int vuQn551 = 0;
 static int vuTrisFrame551 = 0; // 574b: VU-Dreiecke je Bild (eigenes Budget statt CPU-Bucket)
-static void vuFrameReset551(void) { vuQn551 = 0; vuTrisFrame551 = 0; }
+static int vuBuildTrisFrame551 = 0; // 574c: Listenbau-Budget je Bild (Erstframe-Spike glaetten)
+static void vuFrameReset551(void) { vuQn551 = 0; vuTrisFrame551 = 0; vuBuildTrisFrame551 = 0; }
 static unsigned int vuPhDma551 = 0, vuPhGrace551 = 0, vuPhClear551 = 0, vuPollMax551 = 0;
 static unsigned int vuPhWelt551 = 0, vuPhFlush551 = 0, vuPhHud551 = 0, vuPhPre551 = 0; // 551e: Ticks je Abschnitt des Bildversands
 static int vuWait551(void) {
@@ -37779,12 +37780,13 @@ static int vuListBuild551(int id) {
 static int vuListEnsure551(int id) {
     if (id < 0 || id >= 256) return 0;
     if (vuList551[id].epoch == vuPoolEpoch551) return 1;
+    if (vuBuildTrisFrame551 + g_ps2Meshes[id].tCount > 4096) return 0; // 574c: Bau aufs Folgenbild (CPU-Pfad diesen Frame)
     int used0 = vuPoolUsed551;
-    if (vuListBuild551(id)) return 1;
+    if (vuListBuild551(id)) { vuBuildTrisFrame551 += g_ps2Meshes[id].tCount; return 1; }
     vuPoolUsed551 = used0;
     if (vuQn551 > 0) { vuPoolMiss551 = 1; return 0; }
     vuPoolEpoch551++; vuPoolUsed551 = 0; vuPoolResets551++;
-    return vuListBuild551(id);
+    { int ok574c = vuListBuild551(id); if (ok574c) vuBuildTrisFrame551 += g_ps2Meshes[id].tCount; return ok574c; }
 }
 static int vuQueue551(const CpuMeshInst *m, int id, const Ps2MeshDef *d,
                       float MV[3][3], float NV[3][3], const float MT[3],
