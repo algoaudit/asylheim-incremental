@@ -37754,7 +37754,7 @@ static int vuListBuild551(int id) {
                 unsigned short c[3]; vuSCol551(idx[i], k, c);
                 unsigned int r = ((unsigned int)c[0] + 127u) / 255u, g = ((unsigned int)c[1] + 127u) / 255u, bb = ((unsigned int)c[2] + 127u) / 255u;
                 if (r > 255u) r = 255u; if (g > 255u) g = 255u; if (bb > 255u) bb = 255u;
-                *p++ = r | (g << 8) | (bb << 16) | (pass == 2 ? (64u << 24) : 0u); // 574a: Glas-Alpha 64 (Innenraum durchscheint)
+                *p++ = r | (g << 8) | (bb << 16) | (pass == 2 ? (64u << 24) : (128u << 24)); // 574a: Glas-Alpha 64, Opaque-Alpha 128 (Ad fuer Glas-Blend)
             }
             *p++ = 0x6E000000u | ((unsigned int)(3 * nb) << 16) | 0x100u; // UNPACK V4-8 signed nrm
             for (int i = 0; i < nb; i++) for (int k = 0; k < 3; k++) {
