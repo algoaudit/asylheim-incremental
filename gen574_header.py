@@ -184,11 +184,102 @@ def find_block(atlas, seg_lo, seg_hi, pal_view, pref, lum_lo, lum_hi):
     return [u8, v8]
 
 
+def atlas_from_header(path, pname, iname, W, H):
+    t = path.read_bytes().decode("utf-8", "surrogateescape")
+    def vals_of(name):
+        m = re.search(r"static const unsigned char " + name + r"(?:\[[^\]]*\])?(?:\[[^\]]*\])? = \{(.*?)\};", t, re.S)
+        assert m, name
+        return [int(x) for x in re.findall(r"-?\d+", m.group(1))]
+    pal, idx = vals_of(pname), vals_of(iname)
+    assert len(idx) == W * H and len(pal) == 768, (pname, len(pal), iname, len(idx))
+    pix = [tuple(pal[idx[i] * 3:idx[i] * 3 + 3]) for i in range(W * H)]
+    return {"W": W, "H": H, "pix": pix, "mode": "header"}
+
+
+def atlas_from_json(A):
+    W, H = 128, 256
+    pix = [tuple(c) for c in A["pal"]]
+    idx = A["idx_blender_rows"]
+    grid = [pix[idx[i]] for i in range(W * H)]
+    return {"W": W, "H": H, "pix": grid, "mode": "blender"}
+
+
+def texel_uv8(atl, u8, v8):
+    W, H = atl["W"], atl["H"]
+    if atl["mode"] == "header":
+        gx = max(0, min(W - 1, round(u8 * (W - 1) / 255.0)))
+        gy = max(0, min(H - 1, round(v8 * (H - 1) / 255.0)))
+    else:
+        gx = max(0, min(W - 1, round(u8 * (W - 1) / 255.0)))
+        gy = max(0, min(H - 1, round((255 - v8) * (H - 1) / 255.0)))
+    return gx, gy
+
+
+def uv8_from_texel(atl, gx, gy):
+    W, H = atl["W"], atl["H"]
+    u8 = round(gx * 255.0 / max(W - 1, 1))
+    if atl["mode"] == "header":
+        v8 = round(gy * 255.0 / max(H - 1, 1))
+    else:
+        v8 = round(255 - gy * 255.0 / max(H - 1, 1))
+    return [max(0, min(255, u8)), max(0, min(255, v8))]
+
+
+def lum_of(c):
+    return 0.299 * c[0] + 0.587 * c[1] + 0.114 * c[2]
+
+
+def fix_uvs(mesh, atl, do_crown):
+    """574b Nachfix: (a) Kronen-Flecken (Hauttexel im Haar, dunkle Haare P/A),
+    (b) tiefschwarze Nahttexel an Schultern/Oberarmen -> naechste passende Texel."""
+    verts, norms, bones, uvs = mesh["verts"], mesh["normals"], mesh["bones"], mesh["uv"]
+    W, H = atl["W"], atl["H"]
+    def rgb_at(u8, v8):
+        gx, gy = texel_uv8(atl, u8, v8)
+        return atl["pix"][gy * W + gx]
+    def nearest(u8, v8, pred, maxr):
+        gx0, gy0 = texel_uv8(atl, u8, v8)
+        half = gy0 // (H // 2)
+        for r in range(1, maxr + 1):
+            ring = []
+            for dx in range(-r, r + 1):
+                ring.append((dx, -r)); ring.append((dx, r))
+            for dy in range(-r + 1, r):
+                ring.append((-r, dy)); ring.append((r, dy))
+            for dx, dy in ring:
+                gx, gy = gx0 + dx, gy0 + dy
+                if not (0 <= gx < W and 0 <= gy < H) or gy // (H // 2) != half:
+                    continue
+                if pred(atl["pix"][gy * W + gx]):
+                    return uv8_from_texel(atl, gx, gy)
+        return None
+    nfix = [0, 0]
+    cz = rz = None
+    if do_crown:
+        hi = [i for i, bn in enumerate(bones) if bn == 4]
+        zs = [verts[i][2] for i in hi]
+        cz = (min(zs) + max(zs)) / 2.0; rz = (max(zs) - min(zs)) / 2.0
+    for i in range(len(verts)):
+        u8, v8 = uvs[i]
+        c = rgb_at(u8, v8)
+        if do_crown and bones[i] == 4 and verts[i][2] > cz + 0.30 * rz and norms[i][1] < 0.62:
+            if c[0] > 135 and c[0] > c[2] + 22 and lum_of(c) > 90:
+                nu = nearest(u8, v8, lambda cc: lum_of(cc) < 80 and cc[0] < 125, 30)
+                if nu:
+                    uvs[i] = nu; nfix[0] += 1; continue
+        if bones[i] in (1, 2, 3, 5, 6, 7, 9, 10, 11) and verts[i][2] > 1120.0 and lum_of(c) < 16:
+            nu = nearest(u8, v8, lambda cc: 45 < lum_of(cc) < 215, 24)
+            if nu:
+                uvs[i] = nu; nfix[1] += 1
+    print("UVFIX kronen %d naehte %d" % (nfix[0], nfix[1]))
+
+
 def fmt_flat(vals, per=24):
     return "\r\n".join(",".join(str(v) for v in vals[i:i + per]) + "," for i in range(0, len(vals), per))
 
 
-def emit_mesh(lines_cpp, lines_h, tag, tier, mesh, atlas_blocks):
+def emit_mesh(lines_cpp, lines_h, tag, tier, mesh, atlas_blocks, atl, do_crown):
+    fix_uvs(mesh, atl, do_crown)
     P = "kFig574%s%s" % (tag, tier)
     verts = [[round(v[0]), round(v[1]), round(v[2])] for v in mesh["verts"]]
     norms = [norm_i8(n) for n in mesh["normals"]]
@@ -294,11 +385,18 @@ def main():
         "#ifndef FEAT_574_LOD0_DATA_H",
         "#define FEAT_574_LOD0_DATA_H",
     ]
+    atl_by_tag = {
+        "P": atlas_from_header(WT / "feat_550.h", "kFig550Pal", "kFig550Idx", 256, 256),
+        "A": atlas_from_json(atlasA),
+        "B": atlas_from_json(atlasB),
+        "F": atlas_from_header(WT / "feat_557f.h", "kFig557FPal", "kFig557FIdx", 256, 256),
+    }
+    crown_by_tag = {"P": True, "A": True, "B": False, "F": False}  # B grauhaarig, F blond: kein Kronen-Fix
     figs = {t: load_fig(t) for t in "PABF"}
     for tag in "PABF":
         blobs = blocksA if tag == "A" else (blocksB if tag == "B" else {})
-        emit_mesh(lines_cpp, lines_h, tag, "Hd", figs[tag]["lod0"], blobs)
-        emit_mesh(lines_cpp, lines_h, tag, "Mid", figs[tag]["lod1"], blobs)
+        emit_mesh(lines_cpp, lines_h, tag, "Hd", figs[tag]["lod0"], blobs, atl_by_tag[tag], crown_by_tag[tag])
+        emit_mesh(lines_cpp, lines_h, tag, "Mid", figs[tag]["lod1"], blobs, atl_by_tag[tag], crown_by_tag[tag])
     lines_h.append("#endif")
     (WT / "feat_574_lod0.cpp").write_bytes(("\r\n".join(lines_cpp) + "\r\n").encode("utf-8"))
     (WT / "feat_574_lod0_data.h").write_bytes(("\r\n".join(lines_h) + "\r\n").encode("utf-8"))

@@ -1,5 +1,17 @@
 # Credits - Asylheim PS2 (Homebrew)
 
+## Paket 574b: Hochpolygon-Figuren (Rocketbox, MIT)
+
+- Spieler/NPC-Meshes (feat_574_lod0, HD/MID) und Atlas-Texturen sind
+  frische Dezimierungen bzw. Backe der Rocketbox-Avatare Male_Adult_01
+  (Spieler), Male_Adult_08 (Wache/Security), Male_Adult_03 (Bewohner/
+  Beamter/Arbeiter) und Female_Adult_01 (Bewohnerinnen) - Rocketbox
+  Unity Avatar Meshes, MIT-Lizenz (assets_quellen\550\rocketbox\LICENSE.md).
+  Quelle lokal: assets_quellen\550\rocketbox (Male_Adult_01) und
+  assets_quellen\557\rocketbox (Male_Adult_08/03, Female_Adult_01).
+  HD-Ersatztexturen fuer das PCSX2-Profil (.QUELLE.txt beim Lieferpaket)
+  sind eigene Backe aus denselben Rocketbox-Diffuse-Texturen.
+
 ## Paket 568: uebernommene freie Modelle (Lizenzen CC0/MIT/CC-BY)
 
 - Street Lamp 01 (Mesh MESH_LAMP568 nah/mittel, Dezimierung +
